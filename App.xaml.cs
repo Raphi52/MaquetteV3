@@ -17,4 +17,13 @@ public partial class App : Application
 
     /// <summary>Passe-plat vers les fenetres detachees du document (VDossier, zone 3).</summary>
     public static DocumentPartage Partage { get; } = new();
+
+    /// <summary>Le dernier recours : Windows ferme la session, ou l'application s'arrete sans passer par MainWindow.OnClosing. Rien
+    /// d'asynchrone ne tourne plus apres cette methode ; elle attend donc, au plus cinq secondes. Deja fait, elle ne coute rien.</summary>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try { RigV3Desktop.MainWindow.DernierEnvoiAsync().Wait(TimeSpan.FromSeconds(5)); }
+        catch (AggregateException erreur) { System.Diagnostics.Trace.WriteLine($"RigV3 : dernier envoi incomplet ({erreur.InnerException?.GetType().Name})."); }
+        base.OnExit(e);
+    }
 }

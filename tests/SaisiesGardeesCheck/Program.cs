@@ -185,6 +185,9 @@ try
     Exiger(statuts.All(s => s == 200) && croisees == 125,
         $"150 envois croises sur les memes lignes neuves, tous acceptes ({statuts.Count(s => s != 200)} en erreur), une ligne par cle ({croisees} sur 125)");
 
+    await Poste.Jouer(app.GetTestServer(), GreffeA, Agent1, Exiger, () => Lire(Agent1),
+        async cles => await Effacer(Agent1, cles));
+
     Console.WriteLine("--- Menage : 30 jours sans changement");
     foreach (var b in new[] { a, c })
         await Sql<int>(b.Connexion, """

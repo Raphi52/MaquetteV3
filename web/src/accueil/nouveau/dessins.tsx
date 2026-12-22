@@ -4,19 +4,16 @@
 // dessin des objets d'or. dessins.test.tsx refuse un objet sans son image, et une image que personne ne montre.
 // Les dates des délais et des ordonnances reprennent un motif dans la liste, aux couleurs du thème.
 
-import { useContext, useEffect, useState, useSyncExternalStore, type ReactElement } from 'react'
-import { suivreTheme } from '../../ecrans/commandesWeb/Illustrations'
-import { IconesAccueil, imageDe, jeuDe } from './jeux'
+import { useEffect, useState, type ReactElement } from 'react'
+import { useApparence } from './apparence'
+import { imageDe, jeuDe } from './jeux'
 import { objetPeint, peindreObjet } from './teinte'
 
-const themeAffiche = () => document.documentElement.dataset.rigTheme ?? 'clair'
-
-/** Un objet du jeu de l'accueil, aux couleurs du thème ; la popup montre ceux des autres jeux (`jeu`). Il est décoratif : le
+/** Un objet du jeu choisi, aux couleurs du thème ; la popup montre ceux des autres jeux (`jeu`). Il est décoratif : le
  *  nom de la carte ou du bouton est écrit à côté. Caché le temps d'être peint : l'or passerait sinon à l'écran. Au changement
  *  de thème ou de jeu, l'ancien reste jusqu'au nouveau. */
 export function Objet({ nom, classe, jeu: impose }: { nom: string, classe: string, jeu?: string }) {
-  const theme = useSyncExternalStore(suivreTheme, themeAffiche), accueil = useContext(IconesAccueil)
-  const jeu = impose ?? accueil.jeu, { nuit } = accueil
+  const { theme, nuit, jeu: affiche } = useApparence(), jeu = impose ?? affiche
   const [montre, montrer] = useState(() => objetPeint(nom, theme, jeu, nuit))
   useEffect(() => {
     let perime = false

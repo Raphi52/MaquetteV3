@@ -32,8 +32,12 @@
 // par enrolement ; sans XML, le champ dit pourquoi. Sans serveur, les quatre enrolements de demonstration du pont,
 // marques « exemple » (ProvenanceEcran) ; en panne, le motif et aucune ligne. La vue « Non dematerialisees » est retiree :
 // aucun etat de RIG v2 ne la porte (DematEtat.cs:13-49).
+//
+// LE TRAITEMENT COMMENCE REVIENT APRES FERMETURE (22/12/2026, plan-faba250a, lot 5) : l'affaire choisie (son identifiant, relue) et ce que
+// l'agent a change. Traitee entre-temps, ou disparue, elle le dit : la saisie ne vise jamais une autre affaire.
 
 import { Fragment, useEffect, useState } from 'react'
+import { useBrouillon, useFinDeSaisie, useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 import {
@@ -133,8 +137,14 @@ const NonLu = 'Non lu par RIG v3 : la V2 le compte dans le flux entrant de la ba
 /** Les colonnes du tableau a une ligne : case, chevron, Affaire, Etat demat., Etat traitement, Date creation, Pieces, menu. */
 const NbColonnes = 8
 
+/** Ce qui nomme une affaire : son enrolement en base (son role change quand elle est acceptee), sinon son numero. */
+const cleDe = (d: DossierJud) => d.id ?? d.affaire
+
+interface Traitement { etat: string; type: string; motif: string }
+const TraitementDeDepart: Traitement = { etat: 'R', type: 'MQPIECE', motif: '' }
+
 /** Le libelle d'un traitement saisi (« Saisie de la demande ») : ce que « Traiter » en lot ecrira sur chaque affaire cochee. */
-function libelleTraitement(t: { etat: string; type: string; motif: string }): string {
+function libelleTraitement(t: Traitement): string {
   if (t.etat === 'A') return 'Accepté'
   const type = t.type === 'PAIEMENT' ? 'Paiement incorrect' : 'Manque pièce'
   return `Refusé (${type}${t.motif.trim() !== '' ? ` : ${t.motif.trim()}` : ''})`
@@ -143,23 +153,35 @@ function libelleTraitement(t: { etat: string; type: string; motif: string }): st
 export function EcranConsultationJud({ ouvrirDossier, dossier = null }: ProprietesEcranConsultationJud) {
   // « Aller a une affaire… » de la tete (l'ancien critere « Affaire / dossier ») : ouvert depuis une affaire,
   // elle y est cherchee par son numero.
-  const [critTexte, setCritTexte] = useState(dossier?.numero ?? '')
-  const [critDemat, setCritDemat] = useState('')
-  const [critTraitement, setCritTraitement] = useState('')
-  const [critCreationDu, setCritCreationDu] = useState('')
-  const [critTraitementAu, setCritTraitementAu] = useState('')
-  const [rejetsSeuls, setRejetsSeuls] = useState(false)
-  const [xmlOuvert, setXmlOuvert] = useState(false)
+  const [critTexte, setCritTexte] = useRepere('recherche', dossier?.numero ?? '')
+  const [critDemat, setCritDemat] = useRepere('dématérialisation', '')
+  const [critTraitement, setCritTraitement] = useRepere('traitement cherché', '')
+  const [critCreationDu, setCritCreationDu] = useRepere('créée depuis', '')
+  const [critTraitementAu, setCritTraitementAu] = useRepere('traitée jusqu’au', '')
+  const [rejetsSeuls, setRejetsSeuls] = useRepere('rejets seuls', false)
+  const [xmlOuvert, setXmlOuvert] = useRepere('XML ouvert', false)
   // Le XML et les anomalies lus a la demande, par enrolement (id) : une lecture chacun.
   const [lus, setLus] = useState<Record<string, XmlConsultationJud>>({})
-  const [selection, setSelection] = useState<DossierJud | null>(null)
+  const [choisie, setChoisie] = useRepere<string | null>('affaire', null)
   // La ligne depliee par son chevron (une a la fois).
-  const [ouverte, setOuverte] = useState<string | null>(null)
+  const [ouverte, setOuverte] = useRepere<string | null>('ligne dépliée', null)
   // null tant que le pont n'a pas repondu : aucune ligne, jamais la demonstration a la place de la base.
   const [vue, setVue] = useState<VueConsultationJud | null>(null)
   // « Saisie de la demande » de RIG v2 (OPE_CJUDINFOG, lot 8 du plan « parcours complet ») : l'etat de traitement, et pour un refus
   // son type et son motif ; le serveur l'ecrit (Pont/EcranConsultationJudBase.cs, Traiter), la liste se relit ensuite.
-  const [traitement, setTraitement] = useState({ etat: 'R', type: 'MQPIECE', motif: '' })
+  // Ecrit, il reste a l'ecran pour l'affaire suivante sans etre une saisie a finir.
+  const [saisie, setSaisie] = useBrouillon<Partial<Traitement>>('traitement', {}, { resteApresEcriture: true })
+  const traitement: Traitement = { ...TraitementDeDepart, ...saisie }
+  const [ecrit, setEcrit] = useState(false)
+  const changer = (champ: keyof Traitement, valeur: string) => {
+    setEcrit(false)
+    setSaisie((avant) => {
+      const { [champ]: _, ...reste } = avant
+      return valeur === TraitementDeDepart[champ] ? reste : { ...reste, [champ]: valeur }
+    })
+  }
+  // Un refus puis le meme geste fait, sans rien changer : brouillons.tsx attend une frappe pour oublier le refus. L'ecran le dit lui-meme.
+  const finirSaisie = useFinDeSaisie()
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   const [relecture, setRelecture] = useState(0)
@@ -171,8 +193,6 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
     void appeler<VueConsultationJud>('EcranConsultationJud.Vue').then((v) => {
       if (perime) return
       setVue(v)
-      // La ligne choisie est relue avec la liste : son etat de traitement suit la base.
-      setSelection((avant) => avant === null ? null : v.lignes.find((l) => l.id === avant.id && l.affaire === avant.affaire) ?? avant)
     })
     return () => { perime = true }
   }, [relecture])
@@ -182,7 +202,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
     try {
       const r = await appeler<ResultatGesteVue>('EcranConsultationJud.Traiter', dos.id ?? '', traitement.etat, traitement.type, traitement.motif)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) setRelecture((n) => n + 1)
+      if (r.fait) { finirSaisie(); setEcrit(true); setRelecture((n) => n + 1) }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -196,6 +216,8 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
     let faits = 0
     const refus: string[] = []
     let sansEcrivain: string | null = null
+    // La premiere affaire ecrite finit la saisie (src/brouillons.tsx) : tant qu'il en reste une a reprendre, elle est encore a finir.
+    const reprendre = () => { if (faits > 0) setSaisie((avant) => ({ ...avant })) }
     try {
       for (const dos of lot) {
         const r = await appeler<ResultatGesteVue>('EcranConsultationJud.Traiter', dos.id ?? '', traitement.etat, traitement.type, traitement.motif)
@@ -205,9 +227,12 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
       }
       const bilan = sansEcrivain ?? `Traitement en lot : ${faits} affaire(s) traitée(s) sur ${lot.length}.`
       setAnnonce(refus.length > 0 ? { refus: `${bilan} ${refus.join(' ; ')}` } : bilan)
+      if (refus.length > 0) reprendre()
+      else if (faits > 0) { finirSaisie(); setEcrit(true) }
       if (faits > 0) { selectionLot.vider(); setRelecture((n) => n + 1) }
     } catch {
       setAnnonce({ refus: `Le pont n'a pas répondu : ${faits} affaire(s) traitée(s) avant la coupure.` })
+      reprendre()
       if (faits > 0) setRelecture((n) => n + 1)
     } finally {
       setEnvoi(false)
@@ -215,6 +240,10 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
   }
 
   const source = vue?.lignes ?? []
+  // L'affaire choisie est relue avec la liste : son etat de traitement suit la base.
+  const s = choisie === null ? null : source.find((d) => cleDe(d) === choisie) ?? null
+  const enSaisie = !ecrit && Object.keys(saisie).length > 0
+  const disparue = vue?.mode === 'serveur' && enSaisie && choisie !== null && s === null
   const criteres: CriteresConsultation = { critTexte, critDemat, critTraitement, critCreationDu, critTraitementAu, rejetsSeuls }
   const trouves = filtrer(source, criteres)
   // Les affaires cochees parmi les affichees ; seules celles en attente se traitent (la « Saisie de la demande » de RIG v2).
@@ -242,11 +271,9 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
 
   /** « Visualiser le XML » d'une ligne : la choisit et montre son XML dans le detail. */
   function voirXml(dos: DossierJud) {
-    setSelection(dos)
+    setChoisie(cleDe(dos))
     setXmlOuvert(true)
   }
-
-  const s = selection
 
   // Un enrolement de la base choisi ou deplie : son XML et ses anomalies se lisent au pont, une fois par enrolement.
   const aLire = (d: DossierJud | null | undefined) => (d && d.xml === null && d.id ? d.id : null)
@@ -271,7 +298,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
   const xmlDe = (d: DossierJud) => d.xml ?? (d.id && lus[d.id] ? lus[d.id]!.xml ?? lus[d.id]!.message ?? '' : 'Lecture du XML…')
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres de consultation</div>
@@ -318,7 +345,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                      synthese={<>{trouves.length}{trouves.length > 1 ? ' affaires · ' : ' affaire · '}<b>{enAttente}</b>
                        {' en attente · '}<b>{rejets}</b>{rejets > 1 ? ' rejets' : ' rejet'}</>}
                      filtre={{ valeur: critTexte, changer: setCritTexte, indication: 'Aller a une affaire…',
-                               valider: () => { if (trouves.length === 1) setSelection(trouves[0]!) } }} />
+                               valider: () => { if (trouves.length === 1) setChoisie(cleDe(trouves[0]!)) } }} />
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Enrôlements" />}
 
@@ -375,7 +402,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                   .filter(Boolean).join(' ')
                 return (
                   <Fragment key={dos.affaire}>
-                  <tr className={classes || undefined} onClick={() => setSelection(dos)}>
+                  <tr className={classes || undefined} onClick={() => setChoisie(cleDe(dos))}>
                     <CelluleCase cochee={selectionLot.estCochee(dos.affaire)} basculer={(plage) => selectionLot.basculer(dos.affaire, plage)}
                                  libelle={`Cocher l'affaire ${dos.affaire}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : dos.affaire)} />
@@ -412,16 +439,20 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
           </table>
         </div>
 
+        {disparue && <p className="rig-eg-note" role="note">L’affaire que vous traitiez n’est plus dans la liste : votre saisie attend une autre affaire en attente, ou « Repartir à vide ».</p>}
         {s && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
             <div className="rig-kicker">Detail de {s.affaire}</div>
+            {enSaisie && s.etatTraitement !== 'En attente' && (
+              <p className="rig-eg-note" role="note">{s.affaire} n’est plus en attente ({s.etatTraitement}) : votre saisie ne s’y applique pas, elle attend une autre affaire.</p>
+            )}
             {s.etatTraitement === 'En attente' && (
               <>
                 <ZoneSaisir titre="Saisie de la demande" nombre={traitement.etat === 'R' ? 3 : 1}>
                   <label className="rig-saisie-champ">
                     <span className="rig-saisie-champ__libelle">Etat traitement</span>
                     <select className="rig-saisie-champ__saisie" value={traitement.etat}
-                            onChange={(e) => setTraitement({ ...traitement, etat: e.target.value })}>
+                            onChange={(e) => changer('etat', e.target.value)}>
                       <option value="A">Accepté</option>
                       <option value="R">Refusé</option>
                     </select>
@@ -431,7 +462,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                       <label className="rig-saisie-champ">
                         <span className="rig-saisie-champ__libelle">Type rejet</span>
                         <select className="rig-saisie-champ__saisie" value={traitement.type}
-                                onChange={(e) => setTraitement({ ...traitement, type: e.target.value })}>
+                                onChange={(e) => changer('type', e.target.value)}>
                           <option value="MQPIECE">Manque pièce</option>
                           <option value="PAIEMENT">Paiement incorrect</option>
                         </select>
@@ -439,7 +470,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                       <label className="rig-saisie-champ rig-saisie-champ--pleine">
                         <span className="rig-saisie-champ__libelle">Motif rejet</span>
                         <textarea className="rig-saisie-champ__saisie" rows={2} maxLength={300} value={traitement.motif}
-                                  onChange={(e) => setTraitement({ ...traitement, motif: e.target.value })} />
+                                  onChange={(e) => changer('motif', e.target.value)} />
                       </label>
                     </>
                   )}

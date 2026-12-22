@@ -7,9 +7,10 @@
 // Le pont : Pont/EcranDemandesBase.cs ; le serveur : Serveur/Socle/Demandes/ ; les regles et leurs sources V2 y sont citees.
 
 import { useEffect, useState } from 'react'
-import { useBrouillon } from '../../brouillons'
+import { useRepere } from '../../brouillons'
 import { appeler } from '../../pont'
 import { dateSaisie } from '../../saisie'
+import { useFicheModifiee } from '../ficheModifiee'
 import { Annonce, type CompteRendu } from '../formes/commun'
 
 export interface VueTraitement<T> { mode: string; message?: string | null; valeur: T | null }
@@ -65,11 +66,15 @@ interface ProprietesModifier {
   corrigee: () => void
 }
 
+/** Ce qui ne se change plus sur la fiche relue ne repart pas : le serveur le refuserait, et la liste montrerait autre chose. */
+const admis = (champ: keyof FicheDemande, valeur: unknown, lue: FicheDemande) =>
+  champ === 'etat' ? lue.etatsPossibles.some((e) => e.valeur === valeur) : champ !== 'processus' || lue.processusModifiable
+
 export function PanneauModifier({ numero, traitements, libellesTraitements, corrigee }: ProprietesModifier) {
   const [vue, setVue] = useState<VueTraitement<FicheDemande> | null>(null)
   // Chaque demande garde la correction commencee quand l'agent passe a une autre (src/brouillons.tsx) : les SEULS champs changes, poses sur
   // la fiche relue -- garder toute la fiche reecrirait, sous son empreinte neuve, ce qu'un collegue a corrige entre-temps.
-  const [brouillon, setBrouillon] = useBrouillon<Partial<FicheDemande>>(`demande ${numero}`, {})
+  const { fiche: saisie, modifiee, changer: poser, oublier } = useFicheModifiee(`demande ${numero}`, vue?.valeur ?? null, { admis })
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
 
@@ -84,14 +89,12 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
 
   if (vue === null) return <p className="rig-eg-annonce">Lecture de la demande…</p>
   const fiche = vue.valeur
-  if (fiche === null) return <Annonce texte={{ refus: vue.message ?? 'La demande ne se lit pas.' }} />
-  const saisie = { ...fiche, ...brouillon }
+  if (fiche === null || saisie === null) return <Annonce texte={{ refus: vue.message ?? 'La demande ne se lit pas.' }} />
 
-  const changer = (champ: keyof FicheDemande, valeur: string) => setBrouillon((avant) => ({ ...avant, [champ]: valeur }))
-  const modifiee = (['nom', 'libelle', 'libelleEcran', 'dossier', 'liaison', 'processus', 'etat'] as const).some((c) => saisie[c] !== fiche[c])
+  const changer = (champ: keyof FicheDemande, valeur: string) => poser((f) => ({ ...f, [champ]: valeur }))
 
   async function enregistrer() {
-    if (fiche === null) return
+    if (fiche === null || saisie === null) return
     setEnvoi(true)
     try {
       const r = await appeler<ResultatDemande>('EcranDemandes.Corriger', {
@@ -100,11 +103,9 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
         processus: saisie.processus, etat: saisie.etat,
       })
       setAnnonce(compteRendu(r.fait, r.avertissement ? `${r.message} ${r.avertissement}` : r.message))
-      if (r.fiche) {
-        setVue({ mode: 'serveur', valeur: r.fiche })
-        setBrouillon({})
-      }
-      if (r.fait) corrigee()
+      if (r.fiche) setVue({ mode: 'serveur', valeur: r.fiche })
+      // Refusee, la correction reste, posee sur la fiche relue.
+      if (r.fait) { oublier(); corrigee() }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est modifié." })
     } finally {
@@ -156,7 +157,7 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
         <button type="button" className="rig-bouton rig-bouton--fort" disabled={!fiche.peutCorriger || !modifiee || envoi}
                 title={fiche.peutCorriger ? undefined : 'Il vous faut la fonction MDEMANDE (Modifier une demande)'}
                 onClick={() => { void enregistrer() }}>Enregistrer</button>
-        <button type="button" className="rig-bouton" disabled={!modifiee || envoi} onClick={() => { setBrouillon({}); setAnnonce(null) }}>Annuler</button>
+        <button type="button" className="rig-bouton" disabled={!modifiee || envoi} onClick={() => { oublier(); setAnnonce(null) }}>Annuler</button>
       </div>
     </div>
   )
@@ -237,13 +238,13 @@ export function PanneauReprise({ reprise, ouvrir, qualifier }: { reprise: Repris
 export function PanneauActivite({ traitements, libellesTraitements, fermer }: {
   traitements: string[]; libellesTraitements: string[]; fermer: () => void
 }) {
-  const [du, setDu] = useState('')
-  const [au, setAu] = useState('')
-  const [agent, setAgent] = useState('')
-  const [processus, setProcessus] = useState('')
-  const [etat, setEtat] = useState('')
-  const [service, setService] = useState('')
-  const [dossier, setDossier] = useState('')
+  const [du, setDu] = useRepere('activité : du', '')
+  const [au, setAu] = useRepere('activité : au', '')
+  const [agent, setAgent] = useRepere('activité : agent', '')
+  const [processus, setProcessus] = useRepere('activité : processus', '')
+  const [etat, setEtat] = useRepere('activité : etat', '')
+  const [service, setService] = useRepere('activité : service', '')
+  const [dossier, setDossier] = useRepere('activité : dossier', '')
   const [vue, setVue] = useState<VueTraitement<ActiviteAgents> | null>(null)
 
   async function controler() {

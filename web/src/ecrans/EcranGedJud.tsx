@@ -43,9 +43,13 @@
 // « Envoyer par e-mail » le diffuse a des destinataires saisis (PROC_GEDJUD_EDITION) ; « Inserer un document » range un fichier recu
 // dans la GED de son affaire (PROC_GED_MODIF en mode ajout) ; « Modifier le document » change aussi sa nature (« Nature doc GED »).
 // Un document pas encore range (la reprise de la GED de RIG v2 n'est pas faite) le dit au lieu d'agir.
+//
+// CE QUI EST COMMENCE REVIENT APRES FERMETURE (22/12/2026, plan-faba250a, lot 5) : chaque document a sa modification, ses liens, son envoi et
+// son depot. Seuls le CHANGE et des identifiants sont tenus, poses sur le document et les decisions relus ; le fichier recu n'est jamais
+// garde. Un document, une decision ou une piece a envoyer disparus se disent et ne partent pas.
 
 import { Fragment, useEffect, useState } from 'react'
-import { useBrouillon } from '../brouillons'
+import { useBrouillon, useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
@@ -100,6 +104,23 @@ interface VueDocumentOuvert { mode: string; message: string | null; document: { 
 /** Un destinataire d'une diffusion (DestinataireGed). */
 interface DestinataireSaisi { designation: string; adresse: string }
 
+/** Ce que l'agent a ouvert sous un document : un seul de ces trois panneaux a la fois. */
+type Volet = { genre: 'liaison' } | { genre: 'diffusion'; numeros: string[] } | { genre: 'depot' }
+interface Modification { etat: string; motif: string; commentaire: string; nature: string }
+/** Les cases touchees : la liste des decisions liees, elle, est relue. */
+interface Liens { coches: number[]; decoches: number[] }
+interface Diffusion { destinataires: DestinataireSaisi[]; objet: string; texte: string; modele: string }
+interface Depot { nom: string; contenu: string; libelle: string; nature: string }
+const DepotVide: Depot = { nom: '', contenu: '', libelle: '', nature: '' }
+
+/** Les champs de <change> qui different de <depart> : une valeur remise a celle de depart n'est plus une saisie. */
+const changesDe = <T extends object>(depart: T, change: Partial<T>): Partial<T> =>
+  Object.fromEntries(Object.entries(change).filter(([c, v]) => JSON.stringify(v) !== JSON.stringify(depart[c as keyof T]))) as Partial<T>
+const sansFichier = (d: Partial<Depot>): Partial<Depot> => {
+  const { nom, contenu, ...reste } = d
+  return nom || contenu ? reste : d
+}
+
 /** Le contenu d'un fichier choisi, en base64 (sans l'entete « data:...;base64, »). */
 function lireEnBase64(fichier: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -126,8 +147,8 @@ const Docs: DocGed[] = [
 ]
 
 /** La modification d'un document, a ses valeurs de la base. */
-const modificationDe = (doc: DocGed) => ({
-  id: doc.id!, etat: doc.codeEtat ?? '', motif: doc.motifRejet ?? '', commentaire: doc.commentaire ?? '', nature: doc.codeNature ?? '',
+const modificationDe = (doc: DocGed): Modification => ({
+  etat: doc.codeEtat ?? '', motif: doc.motifRejet ?? '', commentaire: doc.commentaire ?? '', nature: doc.codeNature ?? '',
 })
 
 export interface ProprietesEcranGedJud {
@@ -232,7 +253,6 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
       .then((v) => {
         if (perime || v.mode === undefined || v.mode === 'demo') return
         setVue(v)
-        setSelection((avant) => avant === null ? null : v.lignes.find((l) => l.id !== undefined && l.id === avant.id) ?? avant)
       })
       .catch(() => { /* pas de pont (tests, page hors WebView2) : la demonstration reste */ })
     return () => { perime = true }
@@ -246,11 +266,21 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
       .catch(() => { /* pas de pont : pas de geste */ })
     return () => { perime = true }
   }, [])
-  const [selection, setSelection] = useState<DocGed | null>(null)
-  // Chaque document garde la modification commencee quand l'agent passe a un autre.
-  const [modif, setModif] = useBrouillon<ReturnType<typeof modificationDe> | null>(`document ${selection?.id ?? ''}`, null, {
-    commence: (m) => m !== null && selection !== null && JSON.stringify(m) !== JSON.stringify(modificationDe(selection)),
-  })
+  const docs = vue ? vue.lignes : Docs
+  // Le document choisi, par sa cle : il est relu avec la liste.
+  const [choisi, setChoisi] = useRepere<string | null>('document', null)
+  const s = choisi === null ? null : docs.find((d) => cleDoc(d) === choisi) ?? null
+  const choisir = (doc: DocGed) => setChoisi(cleDoc(doc))
+  // Chaque document garde ce qui y est commence quand l'agent passe a un autre.
+  const [modif, setModif] = useBrouillon<Partial<Modification>>(`document ${choisi ?? ''}`, {})
+  const [enModification, setEnModification] = useRepere(`document ${choisi ?? ''} en modification`, false)
+  const [liens, setLiens] = useBrouillon<Partial<Liens>>(`liens ${choisi ?? ''}`, {})
+  const [diffusion, setDiffusion] = useBrouillon<Partial<Diffusion>>(`envoi ${choisi ?? ''}`, {})
+  const [depot, setDepot] = useBrouillon<Partial<Depot>>(`dépôt ${choisi ?? ''}`, {}, { jamaisGarde: sansFichier })
+  const [volets, setVolets] = useRepere<Record<string, Volet>>('panneaux ouverts', {})
+  const volet = s ? volets[cleDoc(s)] ?? null : null
+  const montrerVolet = (doc: DocGed, v: Volet | null) => setVolets(({ [cleDoc(doc)]: _, ...autres }) => (v ? { ...autres, [cleDoc(doc)]: v } : autres))
+  const disparu = vue?.mode === 'serveur' && choisi !== null && s === null && [modif, liens, diffusion, depot].some((b) => Object.keys(b).length > 0)
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   // La GED du greffe (lot 15) : les natures (classer), le document ouvert, les decisions (lier), la diffusion, le depot d'un fichier recu.
@@ -263,11 +293,19 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
     return () => { perime = true }
   }, [])
   const [ouvert, setOuvert] = useState<DocumentVisionneuse | null>(null)
-  const [liaison, setLiaison] = useState<{ numero: string; decisions: DecisionGedVue[]; choisies: number[] } | null>(null)
-  const [diffusion, setDiffusion] = useState<{ numeros: string[]; destinataires: DestinataireSaisi[]; objet: string; texte: string; modele: string } | null>(null)
+  // Les decisions de l'affaire du document `numero`, lues a l'ouverture de « Lier a une decision », et relues quand il revient ouvert.
+  const [decisionsLues, setDecisionsLues] = useState<{ numero: string; decisions: DecisionGedVue[] } | null>(null)
   // Les modeles de courriel du greffe (RIG v2 : ult_cbb_modele_mail) : choisi, un modele remplit l'objet et le texte et donne l'expediteur.
   const [modeles, setModeles] = useState<{ type: string; libelle: string; sujet: string; corps: string }[]>([])
-  const [depot, setDepot] = useState<{ typeEntite: string; idEntite: number; affaire: string; nom: string; contenu: string; libelle: string; nature: string } | null>(null)
+  const envoiOuvert = volet?.genre === 'diffusion'
+  useEffect(() => {
+    if (!envoiOuvert) return
+    let perime = false
+    void appeler<{ modeles: { type: string; libelle: string; sujet: string; corps: string }[] }>('EcranGedJud.Modeles')
+      .then((v) => { if (!perime) setModeles(v.modeles ?? []) })
+      .catch(() => { if (!perime) setModeles([]) })
+    return () => { perime = true }
+  }, [envoiOuvert])
 
   /** Un geste de la GED : son compte rendu, la liste relue s'il est fait ; vrai s'il l'est. */
   async function jouer(nom: string, ...args: unknown[]): Promise<boolean> {
@@ -305,80 +343,88 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
     }
   }
 
-  /** « Lier a une decision » : les decisions de l'affaire du document, celles deja liees cochees. */
-  async function preparerLiaison(doc: DocGed) {
-    setAnnonce(null); setDiffusion(null); setDepot(null)
-    const motif = horsGed(doc)
-    if (motif) { setAnnonce({ refus: motif }); return }
+  /** Lit les decisions de l'affaire d'un document ; faux, le motif dit, si elles ne se lisent pas. */
+  async function lireDecisions(doc: DocGed): Promise<boolean> {
     try {
       const v = await appeler<VueDecisionsGed>('EcranGedJud.Decisions', doc.document)
-      if (!v.decisions) { setAnnonce({ refus: v.message ?? 'Les décisions ne se lisent pas.' }); return }
-      if (v.decisions.motif) { setLiaison(null); setAnnonce({ refus: v.decisions.motif }); return }
-      setLiaison({ numero: v.decisions.numero, decisions: v.decisions.decisions,
-                   choisies: v.decisions.decisions.filter((d) => d.ordre !== null).map((d) => d.id) })
+      const motif = v.decisions ? v.decisions.motif : v.message ?? 'Les décisions ne se lisent pas.'
+      if (!v.decisions || motif) { setAnnonce({ refus: motif ?? '' }); return false }
+      setDecisionsLues({ numero: v.decisions.numero, decisions: v.decisions.decisions })
+      return true
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : les décisions ne se lisent pas." })
+      return false
     }
   }
 
+  /** « Lier a une decision » : les decisions de l'affaire du document, celles deja liees cochees. */
+  async function preparerLiaison(doc: DocGed) {
+    setAnnonce(null)
+    const motif = horsGed(doc)
+    if (motif) { setAnnonce({ refus: motif }); return }
+    montrerVolet(doc, await lireDecisions(doc) ? { genre: 'liaison' } : null)
+  }
+  // Revenu ouvert, le panneau relit ses decisions.
+  const aLier = volet?.genre === 'liaison' && s?.document && decisionsLues?.numero !== s.document ? s.document : null
+  useEffect(() => { if (aLier !== null && s) void lireDecisions(s) }, [aLier])
+
   /** « Envoyer par e-mail » : le document choisi et les documents coches ranges, a des destinataires saisis. */
   function preparerDiffusion(doc: DocGed) {
-    setAnnonce(null); setLiaison(null); setDepot(null)
+    setAnnonce(null)
     const motif = horsGed(doc)
     if (motif) { setAnnonce({ refus: motif }); return }
     const numeros = [...new Set([doc.document!, ...coches.filter((c) => c.document).map((c) => c.document!)])]
-    setDiffusion({ numeros, destinataires: [{ designation: '', adresse: '' }], objet: doc.decision, texte: '', modele: '' })
-    void appeler<{ modeles: { type: string; libelle: string; sujet: string; corps: string }[] }>('EcranGedJud.Modeles')
-      .then((v) => setModeles(v.modeles ?? []))
-      .catch(() => setModeles([]))
+    montrerVolet(doc, { genre: 'diffusion', numeros })
   }
 
   /** « Inserer un document » : un fichier recu, range dans la GED de l'affaire du document choisi. */
   function preparerDepot(doc: DocGed | null) {
-    setAnnonce(null); setLiaison(null); setDiffusion(null)
+    setAnnonce(null)
     if (!doc || doc.id === undefined || !doc.codeTypeEntite || doc.idEntite == null) {
       setAnnonce({ refus: "Choisissez d'abord un document de l'affaire : le fichier reçu se range dans la GED de son affaire." })
       return
     }
-    setDepot({ typeEntite: doc.codeTypeEntite, idEntite: doc.idEntite, affaire: `${doc.typeEntite ?? ''} ${doc.instance}`.trim(), nom: '', contenu: '',
-               libelle: '', nature: '' })
+    montrerVolet(doc, { genre: 'depot' })
   }
 
-  async function enregistrerDocument() {
-    if (!modif) return
+  function fermerModification() {
+    setModif({})
+    setEnModification(false)
+  }
+
+  async function enregistrerDocument(id: string, m: Modification) {
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranGedJud.Modifier', modif.id, modif.etat, modif.motif, modif.commentaire, modif.nature)
+      const r = await appeler<ResultatGesteVue>('EcranGedJud.Modifier', id, m.etat, m.motif, m.commentaire, m.nature)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) { setModif(null); setRelecture((n) => n + 1) }
+      if (r.fait) { fermerModification(); setRelecture((n) => n + 1) }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
       setEnvoi(false)
     }
   }
-  const docs = vue ? vue.lignes : Docs
   const etats = vue ? etatsDeLaBase(docs) : Etats
   const vues = vue ? vuesDeLaBase(etats) : VuesDocuments
 
   // Criteres de OPE_RECHERCHE_DOC (RIG v2).
-  const [receptionDebut, setReceptionDebut] = useState('')
-  const [receptionFin, setReceptionFin] = useState('')
-  const [audienceCabinet, setAudienceCabinet] = useState('')
-  const [critCommentaire, setCritCommentaire] = useState('')
-  const [minutesNonNumerisees, setMinutesNonNumerisees] = useState(false)
-  const [afficherTout, setAfficherTout] = useState(false)
+  const [receptionDebut, setReceptionDebut] = useRepere('reçu du', '')
+  const [receptionFin, setReceptionFin] = useRepere('reçu au', '')
+  const [audienceCabinet, setAudienceCabinet] = useRepere('audience ou cabinet', '')
+  const [critCommentaire, setCritCommentaire] = useRepere('commentaire cherché', '')
+  const [minutesNonNumerisees, setMinutesNonNumerisees] = useRepere('minutes non numérisées', false)
+  const [afficherTout, setAfficherTout] = useRepere('afficher tout', false)
 
   // « Aller a une decision… » de la tete (l'ancien critere « Instance / decision ») : ouvert depuis une affaire,
   // ses documents y sont cherches par son numero.
-  const [recherche, setRecherche] = useState(dossier?.numero ?? '')
-  const [critNature, setCritNature] = useState('')
-  const [critEtat, setCritEtat] = useState('')
-  const [sansDecision, setSansDecision] = useState(false)
-  const [historique, setHistorique] = useState(false)
+  const [recherche, setRecherche] = useRepere('recherche', dossier?.numero ?? '')
+  const [critNature, setCritNature] = useRepere('nature', '')
+  const [critEtat, setCritEtat] = useRepere('état', '')
+  const [sansDecision, setSansDecision] = useRepere('sans décision', false)
+  const [historique, setHistorique] = useRepere('historique', false)
   const [action, setAction] = useState<string | null>(null)
   // La ligne depliee par son chevron (une a la fois).
-  const [ouverte, setOuverte] = useState<string | null>(null)
+  const [ouverte, setOuverte] = useRepere<string | null>('ligne dépliée', null)
 
   const criteres: CriteresGed = { recherche, critNature, critEtat, sansDecision }
   const criteresBase: CriteresBase = { receptionDebut, receptionFin, commentaire: critCommentaire, afficherTout }
@@ -399,20 +445,44 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
 
   /** « Historique » d'une ligne : la choisit et deplie son historique dans le bloc du document. */
   function voirHistorique(doc: DocGed) {
-    setSelection(doc)
+    choisir(doc)
     setHistorique(true)
   }
 
   /** Une action de ligne (Imprimer, Envoyer…) vise SON document : il devient le document choisi, comme au clic. */
   function agirSur(doc: DocGed, libelle: string) {
-    setSelection(doc)
+    choisir(doc)
     setAction(libelle)
   }
 
-  const s = selection
+  // Ce que montrent les panneaux : les valeurs relues, et par-dessus ce que l'agent a change.
+  const modification: Modification | null = s && s.id !== undefined && (enModification || Object.keys(modif).length > 0) ? { ...modificationDe(s), ...modif } : null
+  const changerModif = (champs: Partial<Modification>) => { if (s) setModif((avant) => changesDe(modificationDe(s), { ...avant, ...champs })) }
+
+  const decisionsDuDocument = volet?.genre === 'liaison' && decisionsLues !== null && decisionsLues.numero === s?.document ? decisionsLues.decisions : null
+  const { coches: decisionsCochees = [], decoches: decisionsDecochees = [] } = liens
+  const dejaLiees = (decisionsDuDocument ?? []).filter((d) => d.ordre !== null).map((d) => d.id)
+  const choisies = [...dejaLiees.filter((id) => !decisionsDecochees.includes(id)),
+                    ...decisionsCochees.filter((id) => !dejaLiees.includes(id) && decisionsDuDocument?.some((d) => d.id === id))]
+  const decisionsPerdues = decisionsDuDocument ? decisionsCochees.filter((id) => !decisionsDuDocument.some((d) => d.id === id)).length : 0
+  const cocherDecision = (id: number, coche: boolean) => setLiens(({ coches: c = [], decoches: r = [] }) => {
+    const [autresCochees, autresDecochees] = [c.filter((x) => x !== id), r.filter((x) => x !== id)]
+    const liee = dejaLiees.includes(id)
+    return changesDe<Liens>({ coches: [], decoches: [] }, { coches: coche && !liee ? [...autresCochees, id] : autresCochees,
+                                                            decoches: !coche && liee ? [...autresDecochees, id] : autresDecochees })
+  })
+
+  const envoiDeDepart: Diffusion = { destinataires: [{ designation: '', adresse: '' }], objet: s?.decision ?? '', texte: '', modele: '' }
+  const courriel: Diffusion = { ...envoiDeDepart, ...diffusion }
+  const changerCourriel = (champs: Partial<Diffusion>) => setDiffusion((avant) => changesDe(envoiDeDepart, { ...avant, ...champs }))
+  const numerosVoulus = volet?.genre === 'diffusion' ? volet.numeros : []
+  const numeros = numerosVoulus.filter((n) => docs.some((d) => d.document === n))
+
+  const recu: Depot = { ...DepotVide, ...depot }
+  const changerDepot = (champs: Partial<Depot>) => setDepot((avant) => changesDe(DepotVide, { ...avant, ...champs }))
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Documents de la GED</div>
@@ -479,9 +549,9 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         </button>
 
         <div className="rig-criteres__actions">
-          <button className="rig-bouton" onClick={() => { if (vue) preparerDepot(selection); else setAction('Inserer un document') }}>Inserer un document</button>{' '}
+          <button className="rig-bouton" onClick={() => { if (vue) preparerDepot(s); else setAction('Inserer un document') }}>Inserer un document</button>{' '}
           <button className="rig-bouton rig-bouton--plat"
-                  onClick={() => { if (vue && selection?.id !== undefined) void preparerLiaison(selection); else setAction('Lier a une decision judiciaire') }}>
+                  onClick={() => { if (vue && s?.id !== undefined) void preparerLiaison(s); else setAction('Lier a une decision judiciaire') }}>
             Lier a une decision</button>
         </div>
       </aside>
@@ -492,7 +562,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                        {!vue && <><b>{brouillons}</b>{brouillons > 1 ? ' brouillons · ' : ' brouillon · '}</>}<b>{lies}</b>{' docs lies'}
                        {action === null ? '' : ' — ' + action}</>}
                      filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller a une decision…',
-                               valider: () => { if (trouves.length === 1) setSelection(trouves[0]!) } }} />
+                               valider: () => { if (trouves.length === 1) choisir(trouves[0]!) } }} />
         {vue ? <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Documents" /> : <ProvenanceEcran mode="demo" quoi="Documents" />}
 
         <CartesChiffrees cartes={[
@@ -546,15 +616,15 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                 const cle = cleDoc(doc)
                 const estOuverte = ouverte === cle
                 const actions: ActionLigne[] = [
-                  { libelle: 'Afficher le document', fort: true, agir: () => { setSelection(doc); void afficher(doc) } },
+                  { libelle: 'Afficher le document', fort: true, agir: () => { choisir(doc); void afficher(doc) } },
                   { libelle: 'Imprimer', agir: () => agirSur(doc, 'Imprimer') },
-                  { libelle: 'Envoyer par e-mail', agir: () => { if (doc.id === undefined) agirSur(doc, 'Envoyer par e-mail'); else { setSelection(doc); preparerDiffusion(doc) } } },
+                  { libelle: 'Envoyer par e-mail', agir: () => { if (doc.id === undefined) agirSur(doc, 'Envoyer par e-mail'); else { choisir(doc); preparerDiffusion(doc) } } },
                   { libelle: 'Envoyer par courrier', agir: () => agirSur(doc, 'Envoyer par courrier') },
                   { libelle: 'Historique', agir: () => voirHistorique(doc) },
                 ]
                 return (
                   <Fragment key={cle}>
-                  <tr className={estOuverte ? 'rig-lm-ouverte' : undefined} onClick={() => setSelection(doc)}>
+                  <tr className={estOuverte ? 'rig-lm-ouverte' : undefined} onClick={() => choisir(doc)}>
                     <CelluleCase cochee={selectionLot.estCochee(cle)} basculer={(plage) => selectionLot.basculer(cle, plage)}
                                  libelle={`Cocher le document ${doc.decision} · ${doc.instance}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : cle)} />
@@ -610,119 +680,127 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
               <button className="rig-bouton rig-bouton--plat" onClick={() => setHistorique(!historique)}>Historique</button>
               {s.id !== undefined && etatsGed.length > 0 && (
                 <>{' '}<button className="rig-bouton rig-bouton--plat"
-                  onClick={() => { setAnnonce(null); setModif(modificationDe(s)) }}>
+                  onClick={() => { setAnnonce(null); setEnModification(true) }}>
                   Modifier le document</button></>
               )}
             </div>
-            {modif !== null && modif.id === s.id && (
-              <div className="rig-criteres__bloc" data-saisie-tenue="">
+            {modification !== null && (
+              <div className="rig-criteres__bloc">
                 <div className="rig-kicker">Modifier le document</div>
-                <ZoneSaisir titre="Modifier le document" nombre={(modif.etat === 'R' ? 3 : 2) + (natures.length > 0 ? 1 : 0)}>
+                <ZoneSaisir titre="Modifier le document" nombre={(modification.etat === 'R' ? 3 : 2) + (natures.length > 0 ? 1 : 0)}>
                   {natures.length > 0 && (
                     <label className="rig-saisie-champ">
                       <span className="rig-saisie-champ__libelle">Nature doc GED</span>
-                      <select className="rig-saisie-champ__saisie" value={modif.nature} onChange={(e) => setModif({ ...modif, nature: e.target.value })}>
-                        {modif.nature !== '' && !natures.some((n) => n.code === modif.nature) && <option value={modif.nature}>{modif.nature}</option>}
-                        {modif.nature === '' && <option value="">(aucune)</option>}
+                      <select className="rig-saisie-champ__saisie" value={modification.nature} onChange={(e) => changerModif({ nature: e.target.value })}>
+                        {modification.nature !== '' && !natures.some((n) => n.code === modification.nature) && <option value={modification.nature}>{modification.nature}</option>}
+                        {modification.nature === '' && <option value="">(aucune)</option>}
                         {natures.map((n) => <option key={n.code} value={n.code}>{n.libelle || n.code}</option>)}
                       </select>
                     </label>
                   )}
                   <label className="rig-saisie-champ">
                     <span className="rig-saisie-champ__libelle">Etat</span>
-                    <select className="rig-saisie-champ__saisie" value={modif.etat} onChange={(e) => setModif({ ...modif, etat: e.target.value })}>
+                    <select className="rig-saisie-champ__saisie" value={modification.etat} onChange={(e) => changerModif({ etat: e.target.value })}>
+                      {!etatsGed.some((e) => e.code === modification.etat) && <option value={modification.etat}>{modification.etat}</option>}
                       {etatsGed.map((e) => <option key={e.code} value={e.code}>{e.libelle || e.code}</option>)}
                     </select>
                   </label>
-                  {modif.etat === 'R' && (
+                  {modification.etat === 'R' && (
                     <label className="rig-saisie-champ">
                       <span className="rig-saisie-champ__libelle">Motif rejet</span>
-                      <input className="rig-saisie-champ__saisie" maxLength={1000} value={modif.motif}
-                             onChange={(e) => setModif({ ...modif, motif: e.target.value })} />
+                      <input className="rig-saisie-champ__saisie" maxLength={1000} value={modification.motif}
+                             onChange={(e) => changerModif({ motif: e.target.value })} />
                     </label>
                   )}
                   <label className="rig-saisie-champ rig-saisie-champ--pleine">
                     <span className="rig-saisie-champ__libelle">Libellé</span>
-                    <input className="rig-saisie-champ__saisie" maxLength={1000} value={modif.commentaire}
-                           onChange={(e) => setModif({ ...modif, commentaire: e.target.value })} />
+                    <input className="rig-saisie-champ__saisie" maxLength={1000} value={modification.commentaire}
+                           onChange={(e) => changerModif({ commentaire: e.target.value })} />
                   </label>
                 </ZoneSaisir>
                 <div className="rig-criteres__actions">
-                  <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void enregistrerDocument()}>Enregistrer</button>{' '}
-                  <button className="rig-bouton rig-bouton--plat" onClick={() => setModif(null)}>Annuler</button>
+                  <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void enregistrerDocument(s.id!, modification)}>Enregistrer</button>{' '}
+                  <button className="rig-bouton rig-bouton--plat" onClick={fermerModification}>Annuler</button>
                 </div>
               </div>
             )}
-            {liaison !== null && liaison.numero === s.document && (
+            {volet !== null && volet.genre !== 'depot' && horsGed(s) !== null && <p className="rig-eg-note" role="note">{horsGed(s)}</p>}
+            {decisionsDuDocument !== null && (
               <div className="rig-criteres__bloc">
                 <div className="rig-kicker">Lier à une décision judiciaire</div>
-                <ZoneSaisir titre="Décisions de l'affaire" nombre={liaison.decisions.length}>
-                  {liaison.decisions.map((d) => (
+                <ZoneSaisir titre="Décisions de l'affaire" nombre={decisionsDuDocument.length}>
+                  {decisionsDuDocument.map((d) => (
                     <label key={d.id} className="rig-saisie-champ rig-saisie-champ--pleine">
                       <span className="rig-saisie-champ__libelle">{`${d.role} — ${d.libelle}${d.date ? ' du ' + dateCourte(d.date.slice(0, 10)) : ''}`}</span>
-                      <input type="checkbox" checked={liaison.choisies.includes(d.id)}
-                             onChange={(e) => setLiaison({ ...liaison, choisies: e.target.checked ? [...liaison.choisies, d.id] : liaison.choisies.filter((x) => x !== d.id) })} />
+                      <input type="checkbox" checked={choisies.includes(d.id)}
+                             onChange={(e) => cocherDecision(d.id, e.target.checked)} />
                     </label>
                   ))}
                 </ZoneSaisir>
+                {decisionsPerdues > 0 && (
+                  <p className="rig-eg-note" role="note">{decisionsPerdues > 1 ? `${decisionsPerdues} décisions que vous aviez cochées ne sont plus` : '1 décision que vous aviez cochée n’est plus'} dans cette affaire : rien n’y sera lié.</p>
+                )}
                 <div className="rig-criteres__actions">
                   <button className="rig-bouton rig-bouton--fort" disabled={envoi}
-                          onClick={() => void jouer('EcranGedJud.Lier', liaison.numero, liaison.choisies).then((fait) => { if (fait) setLiaison(null) })}>Enregistrer</button>{' '}
-                  <button className="rig-bouton rig-bouton--plat" onClick={() => setLiaison(null)}>Annuler</button>
+                          onClick={() => void jouer('EcranGedJud.Lier', s.document, choisies).then((fait) => { if (fait) { setLiens({}); montrerVolet(s, null) } })}>Enregistrer</button>{' '}
+                  <button className="rig-bouton rig-bouton--plat" onClick={() => { setLiens({}); montrerVolet(s, null) }}>Annuler</button>
                 </div>
               </div>
             )}
-            {diffusion !== null && (
+            {volet?.genre === 'diffusion' && horsGed(s) === null && (
               <div className="rig-criteres__bloc">
-                <div className="rig-kicker">{`Envoyer par e-mail — ${diffusion.numeros.length} document${diffusion.numeros.length > 1 ? 's' : ''}`}</div>
-                <ZoneSaisir titre="Destinataires" nombre={diffusion.destinataires.length * 2 + 3}>
+                <div className="rig-kicker">{`Envoyer par e-mail — ${numeros.length} document${numeros.length > 1 ? 's' : ''}`}</div>
+                {numeros.length < numerosVoulus.length && (
+                  <p className="rig-eg-note" role="note">{numerosVoulus.length - numeros.length > 1 ? `${numerosVoulus.length - numeros.length} documents à envoyer ne sont plus` : '1 document à envoyer n’est plus'} dans la GED : {numerosVoulus.length - numeros.length > 1 ? 'ils ne partiront pas' : 'il ne partira pas'}.</p>
+                )}
+                <ZoneSaisir titre="Destinataires" nombre={courriel.destinataires.length * 2 + 3}>
                   <label className="rig-saisie-champ rig-saisie-champ--pleine">
                     <span className="rig-saisie-champ__libelle">Modèle de courriel</span>
-                    <select className="rig-saisie-champ__saisie" value={diffusion.modele}
+                    <select className="rig-saisie-champ__saisie" value={courriel.modele}
                             onChange={(e) => {
                               const m = modeles.find((x) => x.type === e.target.value)
-                              setDiffusion({ ...diffusion, modele: e.target.value, ...(m ? { objet: m.sujet, texte: m.corps } : {}) })
+                              changerCourriel({ modele: e.target.value, ...(m ? { objet: m.sujet, texte: m.corps } : {}) })
                             }}>
                       <option value="">Choisir un modèle</option>
                       {modeles.map((m) => <option key={m.type} value={m.type}>{m.libelle}</option>)}
                     </select>
                   </label>
-                  {diffusion.destinataires.map((d, i) => (
+                  {courriel.destinataires.map((d, i) => (
                     <Fragment key={i}>
                       <label className="rig-saisie-champ">
                         <span className="rig-saisie-champ__libelle">{`Destinataire ${i + 1}`}</span>
                         <input className="rig-saisie-champ__saisie" value={d.designation}
-                               onChange={(e) => setDiffusion({ ...diffusion, destinataires: diffusion.destinataires.map((x, j) => j === i ? { ...x, designation: e.target.value } : x) })} />
+                               onChange={(e) => changerCourriel({ destinataires: courriel.destinataires.map((x, j) => j === i ? { ...x, designation: e.target.value } : x) })} />
                       </label>
                       <label className="rig-saisie-champ">
                         <span className="rig-saisie-champ__libelle">{`Adresse mail ${i + 1}`}</span>
                         <input className="rig-saisie-champ__saisie" type="email" value={d.adresse}
-                               onChange={(e) => setDiffusion({ ...diffusion, destinataires: diffusion.destinataires.map((x, j) => j === i ? { ...x, adresse: e.target.value } : x) })} />
+                               onChange={(e) => changerCourriel({ destinataires: courriel.destinataires.map((x, j) => j === i ? { ...x, adresse: e.target.value } : x) })} />
                       </label>
                     </Fragment>
                   ))}
                   <label className="rig-saisie-champ rig-saisie-champ--pleine">
                     <span className="rig-saisie-champ__libelle">Objet</span>
-                    <input className="rig-saisie-champ__saisie" value={diffusion.objet} onChange={(e) => setDiffusion({ ...diffusion, objet: e.target.value })} />
+                    <input className="rig-saisie-champ__saisie" value={courriel.objet} onChange={(e) => changerCourriel({ objet: e.target.value })} />
                   </label>
                   <label className="rig-saisie-champ rig-saisie-champ--pleine">
                     <span className="rig-saisie-champ__libelle">Texte</span>
-                    <textarea className="rig-saisie-champ__saisie" rows={3} value={diffusion.texte} onChange={(e) => setDiffusion({ ...diffusion, texte: e.target.value })} />
+                    <textarea className="rig-saisie-champ__saisie" rows={3} value={courriel.texte} onChange={(e) => changerCourriel({ texte: e.target.value })} />
                   </label>
                 </ZoneSaisir>
                 <div className="rig-criteres__actions">
                   <button className="rig-bouton rig-bouton--plat"
-                          onClick={() => setDiffusion({ ...diffusion, destinataires: [...diffusion.destinataires, { designation: '', adresse: '' }] })}>Ajouter un destinataire</button>{' '}
+                          onClick={() => changerCourriel({ destinataires: [...courriel.destinataires, { designation: '', adresse: '' }] })}>Ajouter un destinataire</button>{' '}
                   <button className="rig-bouton rig-bouton--fort" disabled={envoi}
-                          onClick={() => void jouer('EcranGedJud.Diffuser', diffusion.numeros, diffusion.destinataires.filter((d) => d.designation.trim() !== '' || d.adresse.trim() !== ''),
-                                                    diffusion.objet, diffusion.texte, diffusion.modele).then((fait) => { if (fait) setDiffusion(null) })}>Envoyer</button>{' '}
-                  <button className="rig-bouton rig-bouton--plat" onClick={() => setDiffusion(null)}>Annuler</button>
+                          onClick={() => void jouer('EcranGedJud.Diffuser', numeros, courriel.destinataires.filter((d) => d.designation.trim() !== '' || d.adresse.trim() !== ''),
+                                                    courriel.objet, courriel.texte, courriel.modele).then((fait) => { if (fait) { setDiffusion({}); montrerVolet(s, null) } })}>Envoyer</button>{' '}
+                  <button className="rig-bouton rig-bouton--plat" onClick={() => { setDiffusion({}); montrerVolet(s, null) }}>Annuler</button>
                 </div>
               </div>
             )}
-            {depot !== null && (
+            {volet?.genre === 'depot' && (
               <div className="rig-criteres__bloc">
-                <div className="rig-kicker">{`Insérer un document — ${depot.affaire}`}</div>
+                <div className="rig-kicker">{`Insérer un document — ${`${s.typeEntite ?? ''} ${s.instance}`.trim()}`}</div>
                 <ZoneSaisir titre="Document reçu" nombre={natures.length > 0 ? 3 : 2}>
                   <label className="rig-saisie-champ rig-saisie-champ--pleine">
                     <span className="rig-saisie-champ__libelle">Fichier (PDF, JPG, PNG, TIFF)</span>
@@ -730,28 +808,29 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                            onChange={(e) => {
                              const f = e.target.files?.[0]
                              if (!f) return
-                             void lireEnBase64(f).then((contenu) => setDepot((avant) => avant && { ...avant, nom: f.name, contenu, libelle: avant.libelle || f.name.replace(/\.[^.]*$/, '') }))
+                             void lireEnBase64(f).then((contenu) => setDepot((avant) => ({ ...avant, nom: f.name, contenu, libelle: avant.libelle || f.name.replace(/\.[^.]*$/, '') })))
                            }} />
                   </label>
                   <label className="rig-saisie-champ">
                     <span className="rig-saisie-champ__libelle">Libellé</span>
-                    <input className="rig-saisie-champ__saisie" maxLength={200} value={depot.libelle} onChange={(e) => setDepot({ ...depot, libelle: e.target.value })} />
+                    <input className="rig-saisie-champ__saisie" maxLength={200} value={recu.libelle} onChange={(e) => changerDepot({ libelle: e.target.value })} />
                   </label>
                   {natures.length > 0 && (
                     <label className="rig-saisie-champ">
                       <span className="rig-saisie-champ__libelle">Nature doc GED</span>
-                      <select className="rig-saisie-champ__saisie" value={depot.nature} onChange={(e) => setDepot({ ...depot, nature: e.target.value })}>
+                      <select className="rig-saisie-champ__saisie" value={recu.nature} onChange={(e) => changerDepot({ nature: e.target.value })}>
                         <option value="">Celle du greffe par défaut</option>
+                        {recu.nature !== '' && !natures.some((n) => n.code === recu.nature) && <option value={recu.nature}>{recu.nature} (n’est plus proposée)</option>}
                         {natures.map((n) => <option key={n.code} value={n.code}>{n.libelle || n.code}</option>)}
                       </select>
                     </label>
                   )}
                 </ZoneSaisir>
                 <div className="rig-criteres__actions">
-                  <button className="rig-bouton rig-bouton--fort" disabled={envoi || depot.contenu === ''}
-                          onClick={() => void jouer('EcranGedJud.Deposer', depot.typeEntite, depot.idEntite, depot.nom, depot.contenu, depot.libelle, depot.nature)
-                                          .then((fait) => { if (fait) setDepot(null) })}>Ranger</button>{' '}
-                  <button className="rig-bouton rig-bouton--plat" onClick={() => setDepot(null)}>Annuler</button>
+                  <button className="rig-bouton rig-bouton--fort" disabled={envoi || recu.contenu === ''}
+                          onClick={() => void jouer('EcranGedJud.Deposer', s.codeTypeEntite, s.idEntite, recu.nom, recu.contenu, recu.libelle, recu.nature)
+                                          .then((fait) => { if (fait) { setDepot({}); montrerVolet(s, null) } })}>Ranger</button>{' '}
+                  <button className="rig-bouton rig-bouton--plat" onClick={() => { setDepot({}); montrerVolet(s, null) }}>Annuler</button>
                 </div>
               </div>
             )}
@@ -768,6 +847,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         )}
 
         {!s && <Annonce texte={annonce} />}
+        {disparu && <p className="rig-eg-note" role="note">Le document que vous traitiez n’est plus dans la liste. Votre saisie n’est reportée sur aucun autre : « Repartir à vide » l’efface.</p>}
         {ouvert && (
           <section aria-label="Visionneuse" style={{ height: 'min(70vh, 640px)', minHeight: 320, marginTop: 'var(--rig-esp-3)' }}>
             <VisionneuseDocument document={ouvert} enCours={envoi} fermer={() => setOuvert(null)}

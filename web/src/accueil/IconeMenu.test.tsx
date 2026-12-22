@@ -6,16 +6,16 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ICONE_ECRAN, ICONE_OPERATION, IconeMenu, dessinMenu } from './IconeMenu'
+import { ICONE_ECRAN, ICONE_OPERATION, IconeMenu, dessinMenu, dessinVue } from './IconeMenu'
 import { Menu } from './Menu'
 import type { MenuVue } from './types'
 
 afterEach(cleanup)
 
-/** Le trace d'une icone tel que le DOM le relit (guillemets doubles) : ce que `innerHTML` d'un <svg> rendu rend. */
-function trace(nom: string): string {
+/** L'icone d'une vue telle que le DOM la relit (guillemets doubles) : ce que `innerHTML` d'un <svg> rendu rend. */
+function trace(nom: string, dessin = dessinVue): string {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  svg.innerHTML = dessinMenu(nom)
+  svg.innerHTML = dessin(nom)
   return svg.innerHTML
 }
 
@@ -71,16 +71,22 @@ describe('IconeMenu : une icone par operation et par ecran du menu', () => {
     }
   })
 
-  it('trace au trait currentColor, masque aux lecteurs d\'ecran ; un code inconnu prend la feuille', () => {
+  it('l\'icone d\'une vue est habillee dans le jeu d\'icones, masquee aux lecteurs d\'ecran ; un code inconnu prend la feuille', () => {
     const { container } = render(<IconeMenu ecran="PROC_DCA" />)
     const svg = container.querySelector('svg')!
-    expect(svg.getAttribute('class')).toBe('rig-menu__icone')
-    expect(svg.getAttribute('stroke')).toBe('currentColor')
-    expect(svg.getAttribute('fill')).toBe('none')
+    expect(svg.getAttribute('class')).toMatch(/^rig-menu__icone rig-vue rig-vue--[0-5]$/)
+    // Aucune couleur a lui : elles viennent toutes du jeu (StyleDessinsBarre).
+    expect(svg.outerHTML).not.toMatch(/ (fill|stroke)=/)
     expect(svg.getAttribute('aria-hidden')).toBe('true')
     expect(svg.innerHTML).toBe(trace('calculatrice'))
     const inconnu = render(<IconeMenu ecran="PROC_INCONNU" />).container.querySelector('svg')!
     expect(inconnu.innerHTML).toBe(trace('feuille'))
+  })
+
+  it('un dessin nomme (un bouton, pas une vue) reste un trait a la couleur de sa ligne', () => {
+    const svg = render(<IconeMenu dessin="cloche" classe="na-icone" />).container.querySelector('svg')!
+    expect([svg.getAttribute('class'), svg.getAttribute('stroke'), svg.getAttribute('fill')]).toEqual(['na-icone', 'currentColor', 'none'])
+    expect(svg.innerHTML).toBe(trace('cloche', dessinMenu))
   })
 })
 
@@ -115,7 +121,7 @@ describe('Menu : les icones devant les operations et les ecrans', () => {
     expect(tetes.map((t) => t.querySelector('svg.rig-menu__icone')!.innerHTML))
       .toEqual([trace('histogramme'), trace('etiquette')])
     const lien = container.querySelector('.rig-menu__ligne .rig-menu__lien')!
-    expect(lien.firstElementChild!.getAttribute('class')).toBe('rig-menu__icone')
+    expect(lien.firstElementChild!.getAttribute('class')).toMatch(/^rig-menu__icone rig-vue /)
     expect(lien.firstElementChild!.innerHTML).toBe(trace('calculatrice'))
     expect(lien.textContent).toBe('Comptes annuels')
   })

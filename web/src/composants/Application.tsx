@@ -22,7 +22,8 @@ import { SignalementDefaut, type EcranOuvert } from './SignalementDefaut'
 import { appeler } from '../pont'
 import { Procedure } from '../plan/Procedure'
 import { SaisieCourante, SaisieDeLEcran } from '../brouillons'
-import { garderEcrans, type EcranGarde } from '../plan/ecransGardes'
+import { ecranNeuf, garderEcrans, type EcranGarde } from '../plan/ecransGardes'
+import { DepotSaisies } from '../saisies'
 import type { GestePlan, VueApplication } from '../plan/types'
 import { Visionneuse } from '../plan/Visionneuse'
 
@@ -37,9 +38,11 @@ export interface ProprietesApplication {
   vue: VueApplication
   geste: (g: GesteIle) => unknown
   plan: (g: GestePlanIle) => unknown
+  /** Le C# garde les saisies commencees (Pont/Racines.cs) : la page les lit avant de monter ses ecrans. */
+  saisies?: boolean
 }
 
-export function Application({ vue, geste, plan }: ProprietesApplication) {
+export function Application({ vue, geste, plan, saisies = false }: ProprietesApplication) {
   // UNE VUE PERIMEE N'EST JAMAIS AFFICHEE. Chaque geste du plan de travail
   // part numerote ; la vue dit le dernier numero joue par le C#. Tant que la
   // reponse au DERNIER geste n'est pas arrivee, la page garde la vue qu'elle
@@ -107,40 +110,82 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
 
   // Les ecrans des onglets ouverts, et ceux dont la saisie n'est pas finie (ecransGardes.ts).
   const ecrans = useRef<EcranGarde[]>([])
-  garderEcrans(ecrans.current, v.onglets ?? [], v.proc)
-  const repartir = useCallback((saisie: SaisieDeLEcran) => {
-    saisie.abandonner()
-    ecrans.current = ecrans.current.filter((g) => g.saisie !== saisie)
+  // Aucun ecran avant les saisies gardees : il nait avec la sienne (src/saisies.ts).
+  const [depot, poserDepot] = useState<DepotSaisies | null>(null)
+  useEffect(() => {
+    if (!saisies) return
+    let vivant = true
+    void DepotSaisies.ouvrir().then((d) => { if (vivant) poserDepot(d) })
+    return () => { vivant = false }
+  }, [saisies])
+  if (!saisies || depot) garderEcrans(ecrans.current, v.onglets ?? [], v.proc, depot)
+  const abandonnees = useRef(new WeakSet<SaisieDeLEcran>())
+  const repartir = useCallback((saisie: SaisieDeLEcran, illisible = false) => {
+    const g = ecrans.current.find((x) => x.saisie === saisie)
+    if (!g) return
+    abandonnees.current.add(saisie)
+    const gardee = depot?.prendre(g.proc.code, g.contexte)
+    if (illisible) ecrans.current = ecrans.current.map((x) => (x === g ? { ...ecranNeuf(g.proc, new SaisieDeLEcran(gardee, true)), ouvert: g.ouvert } : x))
+    else {
+      saisie.abandonner()
+      depot?.deposer(g.proc.code, g.contexte, null)
+      ecrans.current = ecrans.current.filter((x) => x !== g)
+    }
     redessiner()
-  }, [])
+  }, [depot])
+  // Une autre fenetre, ou le serveur revenu d'une panne : l'ecran d'ici qui n'a rien commence reprend ce qui est garde.
+  useEffect(() => depot?.ecouter((c) => {
+    const g = ecrans.current.find((x) => x.proc.code === c.ecran && x.contexte === c.contexte)
+    if (!g) return
+    if (c.quoi === 'jugee') { g.saisie.juger(c.refus); return }
+    if (g.ouvert && (g.saisie.enCours() || c.quoi === 'effacee')) return
+    ecrans.current = ecrans.current.filter((x) => x !== g)
+    redessiner()
+  }), [depot])
   // Ce qui est commence dans une affaire (le Fil), range par code d'onglet : il revient avec elle.
   const [affaires] = useState(() => new SaisieDeLEcran())
 
   // Le C# sait quels onglets portent une saisie en cours : il ne les sort pas dans une autre fenetre, dont la page neuve ne l'aurait pas
-  // (Pont/PlanTravail.cs, DetacherOnglet), et garde la fenetre d'un onglet sorti qui en porte une (FenetreVue).
+  // (Pont/PlanTravail.cs, DetacherOnglet), et garde la fenetre d'un onglet sorti qui en porte une (FenetreVue). Une saisie gardee en entier
+  // suit son onglet : elle ne le retient pas.
   const ouverts = ecrans.current.filter((g) => g.ouvert)
   const annoncees = useRef('')
   const annoncer = useCallback(() => {
     const codes = [...new Set([
-      ...ecrans.current.filter((g) => g.ouvert && g.saisie.enCours()).map((g) => g.proc.code),
+      ...ecrans.current.filter((g) => g.ouvert && g.saisie.enCours() && !(depot && g.saisie.entiere())).map((g) => g.proc.code),
       ...affaires.cles().map((cle) => cle.split('\u0000')[0]!),
     ])].sort()
     if (codes.join() === annoncees.current) return
     annoncees.current = codes.join()
     gestePlan('saisiesEnCours', codes)
-  }, [affaires, gestePlan])
+  }, [affaires, depot, gestePlan])
+  // Chaque changement part au C#, qui le retient aussitot et le groupe (Pont/SaisiesServeur.cs). Une fois par tour de boucle : un geste qui
+  // change plusieurs brouillons n'en depose que le resultat.
+  const aDeposer = useRef(new Set<EcranGarde>())
+  const deposer = useCallback((g: EcranGarde) => {
+    if (!depot || aDeposer.current.has(g)) return
+    aDeposer.current.add(g)
+    queueMicrotask(() => {
+      aDeposer.current.delete(g)
+      const contenu = g.saisie.contenu()
+      if (contenu !== undefined && !abandonnees.current.has(g.saisie)) depot.deposer(g.proc.code, g.contexte, contenu, g.saisie.prendrePresse())
+    })
+  }, [depot])
   const suivis = ouverts.map((g) => g.id).join()
   useEffect(() => {
     annoncer()
-    const fins = [affaires, ...ecrans.current.map((g) => g.saisie)].map((s) => s.abonner(annoncer))
+    const fins = [affaires.abonner(annoncer), ...ecrans.current.map((g) => {
+      deposer(g)   // un ecran a pu commencer sa saisie en se montant, avant cette ecoute
+      return g.saisie.abonner(() => { deposer(g); annoncer() })
+    })]
     return () => { for (const fin of fins) fin() }
-  }, [annoncer, affaires, suivis])
+  }, [annoncer, deposer, affaires, suivis])
 
   return (
     <div data-rig-theme={v.theme}
          style={{ background: 'var(--rig-fond)', color: 'var(--rig-texte)', height: '100vh', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <div className="rig-filet-marque"></div>
-      <ThemeRig theme={v.theme} panneaux={v.panneaux} />
+      <ThemeRig theme={v.theme} panneaux={v.panneaux} icones={v.icones} />
       {/* JARVITEL, AU-DESSUS DES ONGLETS (14/12/2026) : son champ toujours visible,
           l'echange se deplie dessous sans couvrir la fenetre d'un voile ; au bout
           de la ligne, la roue « Paramètres » et les boutons de la fenetre. */}

@@ -1,25 +1,15 @@
 // Les 19 illustrations de Commandes web (conv-2983). Le papier et les métaux
 // suivent la palette de l’accueil. Les objets appartiennent à la commande.
-import { memo, useSyncExternalStore } from 'react'
-import { habitDe } from '../../accueil/nouveau/habits'
+import { memo, useMemo, useSyncExternalStore } from 'react'
+import { habitAffiche, suivreApparence, useApparence } from '../../accueil/nouveau/apparence'
+import { jeuDe } from '../../accueil/nouveau/jeux'
+import { matieresDe } from '../../accueil/nouveau/matieres'
+import { FEUILLE_VUES } from '../../accueil/vues'
 import styles from './Illustrations.css?inline'
-
-/** Previent quand le theme ou les panneaux de l'application changent (useSyncExternalStore). */
-export function suivreTheme(actualiser: () => void) {
-  const suivi = new MutationObserver(actualiser)
-  suivi.observe(document.documentElement, { attributeFilter: ['data-rig-theme', 'data-rig-panneaux'] })
-  return () => suivi.disconnect()
-}
-
-function palette() {
-  const { rigTheme, rigPanneaux } = document.documentElement.dataset
-  const matiere = rigPanneaux === 'clair' || rigPanneaux === 'sombre' || rigPanneaux === 'verre' ? rigPanneaux : 'theme'
-  return habitDe(rigTheme ?? 'clair', matiere)
-}
 
 /** Les couleurs des dessins (papier, encre, metaux du theme) posees sur `portee` : hors de l'accueil, les variables
  *  --na-* n'existent pas. */
-function tons(portee: string, habit: ReturnType<typeof palette>) {
+function tons(portee: string, habit: ReturnType<typeof habitAffiche>) {
   const tons = Object.entries(habit.style).map(([nom, valeur]) => `${nom}:${valeur}`).join(';')
   const ombre = habit.nuit ? 'color-mix(in srgb, rgb(var(--na-ombre)) 90%, var(--na-texte))' : 'rgb(var(--na-ombre))'
   const feuille = habit.nuit ? '57%, var(--na-texte)' : '38%, var(--na-surface)'
@@ -28,41 +18,31 @@ function tons(portee: string, habit: ReturnType<typeof palette>) {
 
 // Un seul abonnement pour l'écran entier, y compris dans une fenêtre détachée.
 export const StyleIllustrations = memo(function StyleIllustrations() {
-  const habit = useSyncExternalStore(suivreTheme, palette)
+  const habit = useSyncExternalStore(suivreApparence, habitAffiche)
   return <style>{tons('.rig-tcw .tcw-dessin', habit) + styles}</style>
 })
 
-/** Les tons des petits objets de la barre du haut (illustrationsBarre.tsx) : la teinte du metal et du rouge du theme, a une clarte
- *  fixe. Un metal pale (Barbie) reste ainsi lisible sur du blanc, et l'objet garde le relief des grands de l'accueil. */
-function tonsObjets(nuit: boolean) {
-  const ton = (clarte: number, part = 1, vif = .2) => `oklch(from var(--na-metal-1) ${clarte} calc(min(c, ${vif}) * ${part}) h)`
-  const rouge = (clarte: number) => `oklch(from var(--na-relancer) ${clarte} c h)`
-  return Object.entries({
-    bord: ton(nuit ? .36 : .4, 1, .15), lien: ton(nuit ? .74 : .4, 1, .15), ombre: ton(nuit ? .62 : .54), metal: ton(nuit ? .74 : .66),
-    clair: ton(.82, .85), reflet: ton(.94, .4), ivoire: ton(.9, .25), blanc: ton(.98, .1), rouge: rouge(.55), 'rouge-clair': rouge(.68),
-  }).map(([nom, valeur]) => `--objet-${nom}:${valeur}`).join(';')
-}
-
-/** Leurs quatre matieres : un degrade, la lumiere en haut a gauche. */
-const MATIERES: [string, number, [number, string][]][] = [
-  ['metal', .5, [[0, 'reflet'], [.35, 'clair'], [1, 'metal']]],
-  ['fonce', .5, [[0, 'clair'], [.45, 'metal'], [1, 'ombre']]],
-  ['ivoire', .4, [[0, 'blanc'], [1, 'ivoire']]],
-  ['email', .4, [[0, 'rouge-clair'], [1, 'rouge']]],
-]
-
-/** Les couleurs et les matieres des dessins de la barre du haut (onglets, maison, Jarvitel), hors de l'accueil, et le lisere du
- *  dock autour de chaque onglet (.rig-vonglet::before, conv-3025). Une seule fois par page : les matieres ont un identifiant. */
+/** Les couleurs et les matieres des petits dessins : onglets, maison, Jarvitel (illustrationsBarre.tsx) et icones des vues
+ *  (accueil/vues.ts), dans le jeu d'icones montre (matieres.ts) ; et le lisere du dock autour de chaque onglet
+ *  (.rig-vonglet::before, conv-3025). Hors de l'accueil, le theme ne les pose pas. Une seule fois par page : les matieres ont
+ *  un identifiant. */
 export const StyleDessinsBarre = memo(function StyleDessinsBarre() {
-  const habit = useSyncExternalStore(suivreTheme, palette)
+  const habit = useSyncExternalStore(suivreApparence, habitAffiche), { theme, jeu, nuit } = useApparence()
+  const { tons: objet, fonds, feuille } = useMemo(() => matieresDe(jeuDe(jeu), theme, nuit), [jeu, theme, nuit])
+  const enTons = Object.entries(objet).map(([nom, valeur]) => `--objet-${nom}:${valeur}`).join(';')
   return <>
-    <style>{`${tons('.rig-matieres,.rig-dessin-barre,.rig-vonglet', habit)}.rig-matieres,.rig-dessin-barre{${tonsObjets(habit.nuit)}}`}</style>
+    <style>{`${tons('.rig-matieres,.rig-dessin-barre,.rig-vonglet,.rig-vue', habit)}.rig-matieres,.rig-dessin-barre,.rig-vue{${enTons}}${FEUILLE_VUES}${feuille}`}</style>
     {/* Sans place, mais pas « display: none » : un degrade non affiche ne peint rien. */}
     <svg className="rig-matieres" width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" focusable="false">
       <defs>
-        {MATIERES.map(([nom, x2, arrets]) => (
-          <linearGradient key={nom} id={`rig-objet-${nom}`} x1="0" y1="0" x2={x2} y2="1">
-            {arrets.map(([place, ton]) => <stop key={place} offset={place} stopColor={`var(--objet-${ton})`} />)}
+        {Object.entries(fonds).map(([nom, f]) => 'hachures' in f ? (
+          <pattern key={nom} id={`rig-objet-${nom}`} width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+            <rect width="3.2" height="3.2" fill={f.hachures} />
+            <rect width="3.2" height=".9" fill={f.encre} />
+          </pattern>
+        ) : (
+          <linearGradient key={nom} id={`rig-objet-${nom}`} x1="0" y1="0" x2={f.x} y2={f.y}>
+            {f.arrets.map(([place, couleur], i) => <stop key={i} offset={place} stopColor={couleur} />)}
           </linearGradient>
         ))}
       </defs>

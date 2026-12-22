@@ -14,7 +14,7 @@
 // refuse avec la raison (EcrivainComptesAnnuels.FluxAnalyseAsync) ; vide, une reclamation saisie a la main, comme avant.
 
 import { useEffect, useRef, useState } from 'react'
-import { useBrouillon } from '../../brouillons'
+import { useBrouillon, useRepere } from '../../brouillons'
 import { appeler } from '../../pont'
 import { Pastille, PointEtat, type Teinte } from '../../composants/ListeModerne'
 import { dateCourte } from '../../criteres'
@@ -186,13 +186,12 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
   /** Preremplit l'etape « Réclamation ou refus » avec ce texte et le flux analyse (sans rien enregistrer). */
   reclamer: (texte: string, idFlux: number) => void
 }) {
-  const [ouvert, poserOuvert] = useState(true)
+  const [ouvert, poserOuvert] = useRepere('analyse : panneau ouvert', true)
   const [fluxLus, poserFluxLus] = useState<VueAnalyseDca<FluxDuDossier> | null>(null)
-  const [choisi, poserChoisi] = useState<number | null>(null)
+  const [choisi, poserChoisi] = useRepere<number | null>('analyse : flux', null)
   const [vue, poserVue] = useState<VueAnalyseDca<AnalyseDuFlux> | null>(null)
   const [annonce, poserAnnonce] = useState<string | null>(null)
   const [occupe, poserOccupe] = useState(false)
-  const [commentaires, poserCommentaires] = useBrouillon<Record<string, string>>('analyse : commentaires', {})
 
   const cle = dossier.trim()
   // Les flux du dossier saisi (relus quand le dossier change).
@@ -207,6 +206,8 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
   const liste = fluxLus?.valeur?.flux ?? []
   const parDefaut = liste.find((f) => f.cloture !== null && f.cloture === isoDe(cloture)) ?? liste[0]
   const idFlux = choisi !== null && liste.some((f) => f.idFlux === choisi) ? choisi : (parDefaut?.idFlux ?? null)
+  // Un commentaire est celui d'UN flux : le meme controle existe sur chacun.
+  const [commentaires, poserCommentaires] = useBrouillon<Record<string, string>>(`analyse : commentaires ${idFlux ?? ''}`, {})
 
   // Le flux courant : une reponse d'un autre flux (l'agent en a choisi un autre entre-temps) est ignoree.
   const courant = useRef<number | null>(null)
@@ -245,6 +246,9 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
   }
 
   const avisDe = (controle: string) => analyse?.avis.find((a) => a.controle === controle)
+  /** Revenu a ce que l'avis donne en disait, un commentaire n'est plus une saisie. */
+  const commenter = (controle: string, texte: string) => poserCommentaires(({ [controle]: _, ...autres }) =>
+    (texte === (avisDe(controle)?.commentaire ?? '') ? autres : { ...autres, [controle]: texte }))
   const donnerAvis = (r: ResultatControle, dAccord: boolean) => {
     if (!analyse || idFlux === null) return
     const commentaire = commentaires[r.id] ?? avisDe(r.id)?.commentaire ?? ''
@@ -271,7 +275,7 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
     : pourquoiPasCeFlux(fluxAnalyse, liste, cloture)
 
   return (
-    <section className="rig-adca" aria-label="Analyse du dépôt">
+    <section className="rig-adca" aria-label="Analyse du dépôt" data-saisie-tenue="">
       <div className="rig-adca__barre">
         <span className="rig-kicker">Analyse du dépôt dématérialisé</span>
         <span className="rig-eg-espace" />
@@ -322,7 +326,7 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
                 {g.controles.map((r) => (
                   <Controle key={r.id} r={r} avis={avisDe(r.id)} ferme={avisFermes} occupe={occupe}
                             commentaire={commentaires[r.id] ?? avisDe(r.id)?.commentaire ?? ''}
-                            commenter={(t) => poserCommentaires((avant) => ({ ...avant, [r.id]: t }))}
+                            commenter={(t) => commenter(r.id, t)}
                             donner={(dAccord) => donnerAvis(r, dAccord)} />
                 ))}
               </ul>

@@ -20,17 +20,19 @@
 // (ResultatGesteVue.erreurs sans id : « Retour › Date de réception » d'un AR d'opposition) -- l'ecran revient aux CONSEQUENCES, ou le
 // champ se corrige -- et chaque objet coche qu'il refuse (avec son id : un pli de surveillance), l'ecran revenant au CHOIX ; la
 // synthese compte « À corriger : N ». Un champ corrige perd son rouge.
+// LE PROGRAMME ROUVERT (plan-faba250a, lot 3, 22/12/2026) : les objets choisis, les consequences, le temps et le mode « Par lot » reviennent. Des
+// objets choisis, plus un seul n'est la : l'ecran revient au CHOIX et le dit ; les consequences saisies restent.
 
 import { useEffect, useMemo, useState } from 'react'
-import { useBrouillon } from '../../brouillons'
+import { useBrouillon, useRepere } from '../../brouillons'
 import { BarreSelection, EnteteListe, ListeModerne, normaliser, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   SAISIES,
   Annonce, ChampSaisie, Exemple, FicheLue, NoteRecherche, PanneauCriteres, Provenance, Sections, TableLignes, aCorriger, cleChamp,
   controlerSaisies, erreursDeChamps, erreursDeLignes, etatDe, figee, gestesDe, refus, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
-  useRecherche, type Saisies,
-  actionsCopieLignes, useCocheesVisibles,
+  useRecherche, versLaBase, type DemandeGeste, type Saisies,
+  actionsCopieLignes, sansFichiers, useCocheesVisibles,
 } from './commun'
 import { ApercuKbisLu } from './ApercuKbisLu'
 import { useRechercheEtFacettes } from './facettes'
@@ -46,26 +48,28 @@ export function FormeOperation({ d }: { d: DescripteurEcranVue }) {
 function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
   const { vue, lignes, relire } = lues
-  const [temps, poserTemps] = useState(0)
-  const [texte, poserTexte] = useState('')
-  const [criteres, poserCriteres] = useState<Saisies>({})
-  const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
-  const [saisies, poserSaisies] = useBrouillon<Saisies>('conséquences', {}, SAISIES)
+  const [tempsGarde, poserTemps] = useRepere('temps', 0)
+  const [texte, poserTexte] = useRepere('recherche', '')
+  const [criteres, poserCriteres] = useRepere<Saisies>('critères', {})
+  const [saisies, poserSaisies] = useBrouillon<Saisies>('conséquences', {}, { ...SAISIES, jamaisGarde: sansFichiers(d.sections) })
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
   // En rouge : les champs des sections (par cle « Section › Libelle ») et les objets refuses (par cleLigne).
   const rouges = useErreurs()
 
-  const { visibles, enBase, facettes } = useRechercheEtFacettes(d, lues, texte, criteres)
+  const { visibles, enBase, etablie, facettes } = useRechercheEtFacettes(d, lues, texte, criteres, { garde: 'filtres' })
   // Resserrees sur les lignes affichees (plan-d19f5870, lot 2) : un filtre ne laisse jamais une ligne masquee cochee.
-  const choisies = useCocheesVisibles(visibles, cochees, poserCochees)
-  const basculer = (i: number) => poserCochees((avant) => {
+  const coches = useCocheesVisibles('objets choisis', lues, visibles, etablie)
+  const { choisies } = coches
+  // Un objet d'une autre procedure repart de lui.
+  const basculer = (i: number) => {
     const ligne = lignes.find((l) => l.i === i)
-    const autre = ligne && choisies[0] && ligne.groupe !== choisies[0].groupe
-    const apres = new Set(autre ? [] : avant)
-    if (!apres.delete(i)) apres.add(i)
-    return apres
-  })
+    coches.basculer(i, ligne !== undefined && choisies[0] !== undefined && ligne.groupe !== choisies[0].groupe)
+  }
+  // Sans objet choisi, il n'y a rien a confirmer.
+  const sansObjet = etablie && choisies.length === 0
+  const temps = sansObjet ? 0 : tempsGarde
+  useEffect(() => { if (sansObjet) poserTemps(0) }, [sansObjet, poserTemps])
   const gestes = gestesDe(d)
   // LES CONTROLES AVANT L'ENVOI (lot 1 du plan-0b5d53ce, repasse du lot 46) : chaque champ des sections (exige vide, format faux) et
   // chaque section obligatoire de la fiche RIG v2 sans aucun champ rempli passent en ROUGE, l'ecran revient aux CONSEQUENCES et l'agent
@@ -86,10 +90,14 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
     // sections ont la cle « Section › Libelle », sans collision.
     const remplies = Object.fromEntries([...Object.entries(criteres), ...Object.entries(saisies)].filter(([, v]) => v.trim() !== ''))
     const groupe = choisies[0]?.groupe ?? d.titre
-    void jouer({ type: 'Confirmer', nom: geste, groupe, ids: choisies.map((l) => l.id), valeurs: remplies, verifier },
+    const demande: DemandeGeste = { type: 'Confirmer', nom: geste, groupe, ids: choisies.map((l) => l.id), valeurs: remplies, verifier }
+    const part = !verifier && versLaBase(vue, demande)
+    if (part) coches.suivi.partir(choisies)
+    void jouer(demande,
       refus(verifier ? 'Vérifier' : geste, `sur ${choisies.length} objet${choisies.length > 1 ? 's' : ''} : rien n’est ${verifier ? 'vérifié' : 'modifié'} dans la base`),
-      () => { poserCochees(new Set()); poserSaisies({}); poserTemps(0); relire() })
+      () => { coches.vider(); poserSaisies({}); poserTemps(0); relire() })
       .then((r) => {
+        if (part) coches.suivi.revenir(choisies, false)   // ecrits, apres() les a deja decoches
         if (r === null || r.fait || r.controlesPasses) { rouges.poser({}); return }
         const champs = erreursDeChamps(r)
         const objets = erreursDeLignes([{ groupe, resultat: r }])
@@ -130,12 +138,11 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
             <NoteRecherche enBase={enBase} />
             <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
                          detail={(l) => <FicheLue d={d} l={l} vue={vue} />}
-                         cases={{ cochees, basculer, toutes: (cocher) => poserCochees(cocher
-                           ? new Set(visibles.filter((l) => !figee(l.etat) && (!choisies[0] || l.groupe === choisies[0].groupe)).map((l) => l.i))
-                           : new Set()) }} />
+                         cases={{ ...coches, basculer,
+                                  toutes: (cocher) => coches.toutes(cocher, visibles.filter((l) => !choisies[0] || l.groupe === choisies[0].groupe)) }} />
             {/* Les objets coches partent aux CONSEQUENCES par la barre noire de selection sous la liste (regle d'interface du 09/12/2026,
                 conv-2427 : une action sur les lignes cochees n'est ni au pied ni en haut) ; elle n'est la qu'avec au moins un objet coche. */}
-            <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())}
+            <BarreSelection nombre={choisies.length} vider={coches.vider}
                             actions={[{ libelle: 'Suivant', fort: true, agir: () => poserTemps(1), titre: 'Voir les conséquences sur les objets cochés' },
                                      ...actionsCopieLignes(d, () => choisies)]} />
           </>
@@ -156,6 +163,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
           </div>
         )}
         <Annonce texte={annonce} />
+        {coches.reprise}
         <PiedListe aide={temps === 0 ? 'Cochez les objets, puis « Suivant » dans la barre de sélection.' : undefined}>
           {temps > 0 && <button type="button" className="rig-lm-outil" onClick={() => poserTemps(temps - 1)}>Précédent</button>}
           {temps === 0 ? null : temps === 1 ? (
@@ -163,10 +171,10 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
                     onClick={() => poserTemps(temps + 1)}>Suivant</button>
           ) : (
             <>
-              <button type="button" className="rig-lm-outil" onClick={() => confirmer(gestes[0]!, true)}
+              <button type="button" className="rig-lm-outil" disabled={choisies.length === 0} onClick={() => confirmer(gestes[0]!, true)}
                       title={`Joue les contrôles de RIG v2 de « ${gestes[0]} », sans rien écrire`}>Vérifier</button>
               {gestes.map((g, k) => (
-                <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`} onClick={() => confirmer(g)}>{g}</button>
+                <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`} disabled={choisies.length === 0} onClick={() => confirmer(g)}>{g}</button>
               ))}
             </>
           )}
@@ -195,11 +203,11 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
   const resultat = d.resultat ?? []
   const critere = d.criteres[0] ?? 'Numéro'
   const [numero, poserNumero] = useBrouillon('numéro', '', { resteApresEcriture: true })
-  const [temps, poserTemps] = useState(0)
+  const [tempsGarde, poserTemps] = useRepere('temps', 0)
   const [aConfirmer, poserAConfirmer] = useState(false)
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
-  const [parLot, poserParLot] = useState(false)
+  const [parLot, poserParLot] = useRepere('par lot', false)
   const lotOffert = d.parLot !== false
 
   const trouver = (texte: string) => {
@@ -208,8 +216,9 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
   }
   // Le numero cherche aussi dans la base (son seul critere) : l'objet n'a pas a etre parmi les lignes deja lues.
   const parNumero = useMemo(() => ({ [critere]: numero }), [critere, numero])
-  const { enBase } = useRecherche(lues, '', parNumero)
+  const { enBase, etablie } = useRecherche(lues, '', parNumero)
   const objet = trouver(numero)
+  const temps = objet ? tempsGarde : 0
   const { fiche } = useFiche(d, objet, vue)
   const traite = objet !== undefined && figee(objet.etat)
   const etat = objet ? etatDe(d, objet) : undefined
@@ -269,7 +278,7 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
                 <NoteRecherche enBase={enBase} />
               </>
             )}
-            {numero.trim() !== '' && !objet && (
+            {numero.trim() !== '' && !objet && (etablie || vue?.mode === 'erreur') && (
               <p className="rig-eg-annonce" role="status">Aucune ligne ne porte le numéro « {numero.trim()} ».</p>
             )}
             {objet && (

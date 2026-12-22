@@ -29,9 +29,11 @@
 // en champs a saisir et valeurs a lire -- FicheSommaire.tsx et Sections (commun.tsx).
 // UNE FICHE QUITTEE GARDE SA SAISIE (22/12/2026, conv-3074) : chaque objet a la sienne (useBrouillon, src/brouillons.tsx). « ← Résultats »
 // ne l'efface plus : rouverte, la fiche la montre et le dit ; « Abandonner la saisie » remet les valeurs de la base.
+// LE PROGRAMME ROUVERT (22/12/2026, conv-3081) : la fiche ouverte et sa section reviennent avec la saisie (useRepere). Seuls ses identifiants
+// sont gardes : la fiche est RELUE, et ne s'y reposent que les champs changes -- ce qu'un collegue a corrige entre-temps ailleurs reste, un
+// champ remis a sa valeur lue n'est plus une saisie. Absente de la liste de travail (trouvee par une recherche), elle est lue par sa route.
 
-import { useState } from 'react'
-import { useBrouillon, useBrouillonCommence } from '../../brouillons'
+import { useBrouillon, useBrouillonCommence, useRepere } from '../../brouillons'
 import { PiedListe, PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { FicheParLot } from './FicheParLot'
@@ -39,34 +41,38 @@ import { FicheSommaire } from './FicheSommaire'
 import { Resultats } from './Resultats'
 import { ChoixMode, ModeParLot } from './SaisieParLot'
 import {
-  SAISIES, Annonce, aCorriger, champLu, cleChamp, controlerSections, erreursDeChamps, etatDe, figee, refus, teinteEtat, useAnnonce,
+  SAISIES, Annonce, aCorriger, champLu, cleChamp, controlerSections, deLaBase, erreursDeChamps, etatDe, figee, refus, sansFichiers, teinteEtat, useAnnonce,
   useErreurs, useFiche, useFicheOuverte, useGeste, useLignes, type Erreurs, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies,
 } from './commun'
 
 /** Le brouillon de la fiche d'une ligne : son groupe et son id -- deux registres peuvent porter le meme id ; sans id, son rang. */
 const cleFiche = (l: LigneTenue) => `fiche ${l.groupe}\u0000${l.id ?? l.i}`
 
+/** La ligne ouverte. Elle se retrouve par son objet apres une relecture, qui renumerote les lignes : son groupe et son id -- deux registres
+ *  peuvent porter le meme id. Sans id (une ligne d'exemple), par son rang. */
+interface Ouverte { groupe: string; id: string | null; i: number }
+
 export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const lignesLues = useLignes(d)
   const { vue, lignes, relire } = lignesLues
-  const [ouverte, poserOuverte] = useState<number | null>(null)
+  const [ouverte, poserOuverte] = useRepere<Ouverte | null>('fiche ouverte', null)
+  const [section, poserSection] = useRepere<{ fiche: string; titre: string } | null>('section de la fiche', null)
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
   const rouges = useErreurs()
-  const [parLot, poserParLot] = useState(false)
-  // La ligne ouverte se retrouve par son objet apres une relecture, qui renumerote les lignes : son groupe et son
-  // id -- deux registres peuvent porter le meme id.
-  const [objet, poserObjet] = useState<{ groupe: string; id: string } | null>(null)
+  const [parLot, poserParLot] = useRepere('par lot', false)
   // La fiche qu'un geste a fait ouvrir dans cet ecran (ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce), sinon la ligne choisie.
   const [ouverteParGeste, fermerOuverteParGeste] = useFicheOuverte()
   const sel = ouverteParGeste ?? (ouverte === null ? undefined
-    : (objet !== null ? lignes.find((l) => l.groupe === objet.groupe && l.id === objet.id) : undefined) ?? lignes.find((l) => l.i === ouverte))
+    : ouverte.id === null ? lignes.find((l) => l.i === ouverte.i)
+      : lignes.find((l) => l.groupe === ouverte.groupe && l.id === ouverte.id)
+        ?? (deLaBase(vue, ouverte) ? { nom: '', precisions: '', etat: '', faites: [], ...ouverte } : undefined))
   const { fiche: vueFiche, relire: relireFiche } = useFiche(d, sel, vue)
   const fiche = vueFiche?.fiche ?? null
-  const [saisies, poserSaisies] = useBrouillon<Saisies>(sel ? cleFiche(sel) : 'fiche', {}, SAISIES)
+  const [saisies, poserSaisies] = useBrouillon<Saisies>(sel ? cleFiche(sel) : 'fiche', {}, { ...SAISIES, jamaisGarde: sansFichiers(d.sections) })
   const commencee = useBrouillonCommence()
 
-  const fermer = () => { fermerOuverteParGeste(); poserOuverte(null); poserObjet(null); annoncer(null); rouges.poser({}) }
+  const fermer = () => { fermerOuverteParGeste(); poserOuverte(null); annoncer(null); rouges.poser({}) }
   // Un geste nomme part avec ce que l'agent VOIT (la saisie, sinon la valeur lue) : un champ rouge « obligatoire » ne peut pas etre un
   // champ affiche rempli. Il part de la fiche ouverte, ou de l'apercu d'une ligne, sans rien saisir.
   const agir = (geste: string, l: LigneTenue, lueIci: FicheVue | null, saisiesIci: Saisies) => {
@@ -94,11 +100,14 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
                           : d.gestes.map((g) => ({ libelle: g, agir: () => agir(g, l, lueIci, {}) }))),
                       }}
                       ouvrir={(l) => {
-                        poserOuverte(l.i); poserObjet(l.id ? { groupe: l.groupe, id: l.id } : null); rouges.poser({})
+                        poserOuverte({ groupe: l.groupe, id: l.id ?? null, i: l.i }); rouges.poser({})
+                        if (!commencee(cleFiche(l))) poserSection(null)
                         annoncer(commencee(cleFiche(l)) ? 'Votre saisie est revenue, elle n’est pas encore enregistrée.' : null)
                       }} />{lot}</>
   }
 
+  // Une fiche relue hors de la liste n'a pas de ligne : la base dit son nom.
+  const nom = sel.nom || (fiche?.nom ?? '')
   const etat = etatDe(d, sel)
   // fix-ok: mesure sur le bureau cache (26/11/2026, instance 2026OP01662 de la base de dev) -- apres un Enregistrer, la
   // ligne relue passe « Modifiée » (Validee), que figee() fige : la fiche se rouvrait en lecture seule, alors que RIG v2
@@ -136,19 +145,19 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     // Sans fiche lue, « change » = rempli : la meme regle que sectionFaite (la demonstration d'avant le lot 2).
     if (Object.keys(changes).length === 0) {
       annoncer(fiche
-        ? `Aucun champ n’est modifié : « ${sel.nom} » garde les valeurs de la base.`
-        : refus('Enregistrer', `: aucun champ n’est modifié, « ${sel.nom} » garde les valeurs de la base`))
+        ? `Aucun champ n’est modifié : « ${nom} » garde les valeurs de la base.`
+        : refus('Enregistrer', `: aucun champ n’est modifié, « ${nom} » garde les valeurs de la base`))
       return
     }
     void jouer({ type: 'Enregistrer', groupe: sel.groupe, ids: [sel.id], valeurs: changes },
-      refus('Enregistrer', `: « ${sel.nom} » n’est pas modifiée dans la base, la fiche reste ouverte`),
+      refus('Enregistrer', `: « ${nom} » n’est pas modifiée dans la base, la fiche reste ouverte`),
       () => { poserSaisies({}); relireFiche(); relire() }).then(montrer)
   }
   // « Vérifier » : les controles de l'ecran, puis ceux de l'ecrivain sur les champs changes ; rien n'est ecrit, la saisie reste.
   const verifier = () => {
     if (bloque('Vérification : ')) return
     void jouer({ type: 'Enregistrer', groupe: sel.groupe, ids: [sel.id], valeurs: changes, verifier: true },
-      refus('Vérifier', `: « ${sel.nom} » n’est pas vérifiée dans la base`)).then(montrer)
+      refus('Vérifier', `: « ${nom} » n’est pas vérifiée dans la base`)).then(montrer)
   }
   // Ce que l'ecrivain rend : ses champs en rouge, et ce qu'il PROPOSE (ResultatGeste.Propositions -- les articles d'une mention en marge,
   // EcrivainMentionsEnMarge) pose dans les champs modifiables restes vides, comme la Saisie ; le rouge reste, son message dit quoi verifier.
@@ -166,7 +175,10 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     if (cles.length > 0) poserSaisies((avant) => ({ ...avant, ...Object.fromEntries(cles.map((c) => [c, p[c]!])) }))
   }
   const changer = (cle: string, v: string) => {
-    poserSaisies((avant) => ({ ...avant, [cle]: v }))
+    // Remis a sa valeur lue, le champ n'est plus une saisie : garde, il reviendrait effacer la correction d'un collegue.
+    const [titre = '', libelle = ''] = cle.split(' › ')
+    const inchange = fiche !== null && champLu(fiche, titre, libelle)?.valeur === v
+    poserSaisies((avant) => (inchange ? Object.fromEntries(Object.entries(avant).filter(([c]) => c !== cle)) : { ...avant, [cle]: v }))
     rouges.retirer(cle, cle.split(' › ')[0]!)
   }
   // Le pied ne porte que ce qui sert, hors lecture seule : Enregistrer et Vérifier si un champ se saisit (fiche lue : un champ modifiable ;
@@ -180,9 +192,11 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     <><div className="rig-proc__corps rig-eg" data-forme="Fiche" ref={rouges.racine}>
       {/* Le passeport et une section a la fois, en deux panneaux (FicheSommaire.tsx) ; une autre fiche ouverte repart de sa premiere section. */}
       <FicheSommaire key={`${sel.groupe}|${sel.id ?? sel.i}`} sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche}
-                     erreurs={rouges.erreurs} tourRouges={rouges.tour} changer={changer} etiquette={`${d.titre} — ${sel.nom}`}
+                     erreurs={rouges.erreurs} tourRouges={rouges.tour} changer={changer} etiquette={`${d.titre} — ${nom}`}
+                     sectionGardee={section?.fiche === cleFiche(sel) ? section.titre : undefined}
+                     surSection={(titre) => { if (section?.fiche !== cleFiche(sel) || section.titre !== titre) poserSection({ fiche: cleFiche(sel), titre }) }}
                      passeport={{
-                       procedure: d.titre, nom: sel.nom, precisions: sel.precisions, retour: fermer,
+                       procedure: d.titre, nom, precisions: sel.precisions, retour: fermer,
                        etat: <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>,
                        source: fiche ? `Fiche lue dans la base du greffe${vue?.greffe ? ` ${vue.greffe}` : ''}.` : null,
                      }}

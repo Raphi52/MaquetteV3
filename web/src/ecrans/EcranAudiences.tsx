@@ -26,15 +26,20 @@
 // la chambre (leur code contient celui de la chambre, OPE_CREATION_AUDIENCE.cs:84-98). Fait : la liste relit la base et montre
 // l'audience creee ; refuse : le motif de RIG v2, rien d'ajoute. La case de RIG v2 est « Non disponible dans les choix d'Audience WEB »
 // (decochee par defaut, AUDIENCE_CABINET.cs:271) : l'ecran la reprend telle quelle. Sans serveur, rien n'est enregistre et l'ecran le dit.
+//
+// LA CREATION COMMENCEE REVIENT APRES FERMETURE (22/12/2026, plan-faba250a, lot 5) : seuls les champs que l'agent a CHANGES sont tenus ; les
+// valeurs proposees (la date, la premiere de chaque liste) se calculent a l'affichage. Un choix que la base ne propose plus se dit et reste
+// a refaire : la premiere valeur de la liste ne prend jamais sa place.
 
 import { Fragment, useEffect, useState } from 'react'
+import { useBrouillon, useFinDeSaisie, useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import { Annonce, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { dateCourte } from '../criteres'
 import {
   BarreChoixMultiples, BarreSelection, CelluleCase, CelluleChevron, EnteteCase, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe,
-  PointEtat, actionsExportCopie, normaliser, useSelectionListe, type Teinte,
+  PointEtat, actionsExportCopie, normaliser, rouvrirCriteres, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
 
 export interface AudienceLigne {
@@ -90,6 +95,23 @@ const TeinteType: Record<string, Teinte> = {
 /** Les colonnes du tableau a une ligne : case, chevron, Date, Heure, Type, Chambre, Publique, Affaires. */
 const NbColonnes = 8
 
+/** Ce que l'agent a change dans la creation ; absent : la valeur proposee. */
+interface CreationSaisie {
+  date: string
+  /** Tel que tape, et la derniere heure LISIBLE. */
+  heureTexte: string
+  heure: string
+  type: string
+  chambre: string
+  section: string
+  publique: boolean
+  nonWeb: boolean
+  admis: ReadonlySet<string>
+}
+
+const memeValeur = (a: unknown, b: unknown): boolean =>
+  a instanceof Set && b instanceof Set ? a.size === b.size && [...a].every((v) => b.has(v)) : a === b
+
 export function EcranAudiences() {
   // null tant que le pont n'a pas repondu : aucune ligne ni liste, jamais la demonstration a la place de la base.
   const [vue, setVue] = useState<VueAudiences | null>(null)
@@ -98,72 +120,73 @@ export function EcranAudiences() {
   const TypesAudience = choixDe(vue, 'type', vue?.types ?? [])
   const Chambres = choixDe(vue, 'chambre', vue?.chambres ?? [])
   const Classements = choixDe(vue, 'classement', vue?.classements ?? [])
-  // null tant que le pont n'a pas repondu (ou une fois la date effacee).
-  const [dateAudience, setDateAudience] = useState<string | null>(null)
-  const [heureTexte, setHeureTexte] = useState('09:00:00')
-  const [heure, setHeure] = useState('09:00')
-  // Les choix partent sur la premiere valeur de chaque liste, une fois les listes arrivees.
-  const [typeAudience, setTypeAudience] = useState('')
-  const [chambre, setChambre] = useState('')
-  const [section, setSection] = useState('')
-  const [publique, setPublique] = useState(true)
-  // « Non disponible dans les choix d'Audience WEB » (ULTCheckBChoixWeb de RIG v2) : decochee par defaut.
-  const [nonWeb, setNonWeb] = useState(false)
+  // La date proposee par le pont ('' tant qu'il n'a pas repondu).
+  const [dateProposee, setDateProposee] = useState('')
+  // Creee, l'audience laisse ses champs remplis pour la suivante : ils ne sont alors plus une saisie a finir.
+  const [saisie, setSaisie] = useBrouillon<Partial<CreationSaisie>>('création', {}, { resteApresEcriture: true })
+  // Le panneau de saisie est replie a chaque demarrage : une creation qui revient s'y montre.
+  useEffect(() => { if (Object.keys(saisie).length > 0) rouvrirCriteres() }, [])
+  const [chambresLues, sectionsLues] = [Chambres, choixDe(vue, 'section', vue?.sections ?? [])]
+  // Les choix partent sur la premiere valeur de chaque liste, une fois les listes arrivees ; en base, sans section.
+  const proposee: CreationSaisie = {
+    date: dateProposee, heureTexte: '09:00:00', heure: '09:00', type: TypesAudience[0]?.valeur ?? '', chambre: chambresLues[0]?.valeur ?? '',
+    section: avecCodes ? '' : sectionsLues[0]?.valeur ?? '', publique: true,
+    // « Non disponible dans les choix d'Audience WEB » (ULTCheckBChoixWeb de RIG v2) : decochee par defaut.
+    nonWeb: false,
+    admis: new Set(Classements.slice(0, 1).map((c) => c.valeur)),
+  }
+  const { date: dateAudience, heureTexte, heure, type: typeVoulu, chambre: chambreVoulue, section: sectionVoulue, publique, nonWeb, admis } = { ...proposee, ...saisie }
+  /** Un champ remis a sa valeur proposee n'est plus une saisie ; sauf la date, qui change chaque jour : choisie, elle reste. */
+  const changer = (champs: Partial<CreationSaisie>) => setSaisie((avant) => Object.fromEntries(Object.entries({ ...avant, ...champs })
+    .filter(([c, v]) => c === 'date' || !memeValeur(v, proposee[c as keyof CreationSaisie]))))
   const mailActif = true
-  const [admis, setAdmis] = useState<ReadonlySet<string>>(new Set())
   // Le filtre des « Types de classement admis » : il ne resserre que les choix montres ; « Tout » / « Aucun » porte sur eux.
-  const [filtreClassements, setFiltreClassements] = useState('')
+  const [filtreClassements, setFiltreClassements] = useRepere('filtre des classements', '')
+  // Un refus puis le meme geste fait, sans rien changer : brouillons.tsx attend une frappe pour oublier le refus. L'ecran le dit lui-meme.
+  const finirSaisie = useFinDeSaisie()
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
 
   // Les sections de la chambre choisie : leur code contient celui de la chambre (RIG v2) ; dans la demonstration, toutes.
-  const Sections = choixDe(vue, 'section', vue?.sections ?? []).filter((s) => !avecCodes || chambre === '' || s.valeur.includes(chambre))
-
-  function recevoir(v: VueAudiences) {
-    setVue(v)
-    const premier = (liste: OptionAudience['liste'], libelles: string[]) => choixDe(v, liste, libelles)[0]?.valeur ?? ''
-    setTypeAudience((avant) => avant || premier('type', v.types))
-    setChambre((avant) => avant || premier('chambre', v.chambres))
-    setSection((avant) => avant || ((v.options ?? []).length > 0 ? '' : premier('section', v.sections)))
-    setAdmis((avant) => (avant.size > 0 || v.classements.length === 0 ? avant : new Set([premier('classement', v.classements)])))
-  }
+  const sectionsDe = (c: string) => sectionsLues.filter((s) => !avecCodes || c === '' || s.valeur.includes(c))
+  const Sections = sectionsDe(chambreVoulue)
+  // Un choix que la base ne propose plus : vide a l'ecran, a refaire, et dit.
+  const propose = (choix: Choix[], valeur: string) => (choix.some((c) => c.valeur === valeur) ? valeur : '')
+  const [typeAudience, chambre, section] = [propose(TypesAudience, typeVoulu), propose(chambresLues, chambreVoulue), propose(Sections, sectionVoulue)]
+  const plusProposes = vue === null || vue.mode === 'erreur' ? [] : [
+    typeAudience !== typeVoulu && 'type d’audience', chambre !== chambreVoulue && 'chambre', section !== sectionVoulue && 'section',
+    [...admis].some((c) => propose(Classements, c) === '') && 'type de classement',
+  ].filter((c) => c !== false)
 
   useEffect(() => {
     let perime = false
     void appeler<string>('EcranAudiences.DateProposee')
-      .then((d) => { if (!perime) setDateAudience((avant) => avant ?? d) })
-    void appeler<VueAudiences>('EcranAudiences.Vue').then((v) => { if (!perime) recevoir(v) })
+      .then((d) => { if (!perime) setDateProposee(d) })
+    void appeler<VueAudiences>('EcranAudiences.Vue').then((v) => { if (!perime) setVue(v) })
     return () => { perime = true }
   }, [])
 
   // Une section qui n'est pas de la chambre choisie ne reste pas choisie.
-  const sectionValable = section === '' || Sections.some((s) => s.valeur === section)
-  useEffect(() => {
-    if (avecCodes && !sectionValable) setSection('')
-  }, [avecCodes, sectionValable])
+  function choisirChambre(c: string) {
+    changer({ chambre: c, ...(sectionsDe(c).some((s) => s.valeur === sectionVoulue) ? {} : { section: '' }) })
+  }
 
   function saisirHeure(texte: string) {
-    setHeureTexte(texte)
-    const h = heureLisible(texte)
-    if (h !== null) setHeure(h)
+    changer({ heureTexte: texte, heure: heureLisible(texte) ?? heure })
   }
 
   const classementsMontres = Classements.filter((c) => filtreClassements.trim() === ''
     || normaliser(c.libelle).includes(normaliser(filtreClassements.trim())))
   function basculerAdmisMontres(cocher: boolean) {
-    setAdmis((avant) => {
-      const s = new Set(avant)
-      for (const c of classementsMontres) { if (cocher) s.add(c.valeur); else s.delete(c.valeur) }
-      return s
-    })
+    const s = new Set(admis)
+    for (const c of classementsMontres) { if (cocher) s.add(c.valeur); else s.delete(c.valeur) }
+    changer({ admis: s })
   }
 
   function basculerAdmis(c: string) {
-    setAdmis((avant) => {
-      const s = new Set(avant)
-      if (!s.delete(c)) s.add(c)
-      return s
-    })
+    const s = new Set(admis)
+    if (!s.delete(c)) s.add(c)
+    changer({ admis: s })
   }
 
   /** Le geste : ecrit par le serveur (controles de RIG v2) ; fait, la liste relit la base. Sans serveur : rien n'est enregistre. */
@@ -175,11 +198,11 @@ export function EcranAudiences() {
     setEnvoi(true)
     try {
       const r = await appeler<ResultatGesteVue>('EcranAudiences.Creer', {
-        date: dateAudience ?? '', heure, type: typeAudience, chambre, section,
+        date: dateAudience, heure, type: typeAudience, chambre, section,
         classements: Classements.filter((c) => admis.has(c.valeur)).map((c) => c.valeur), publique, nonDisponibleWeb: nonWeb,
       })
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) recevoir(await appeler<VueAudiences>('EcranAudiences.Vue'))
+      if (r.fait) { finirSaisie(); setVue(await appeler<VueAudiences>('EcranAudiences.Vue')) }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -191,7 +214,7 @@ export function EcranAudiences() {
   const [ouverte, setOuverte] = useState<AudienceLigne | null>(null)
 
   // « Aller a une audience… » (Ctrl K) : filtre la liste AFFICHEE.
-  const [filtreRapide, setFiltreRapide] = useState('')
+  const [filtreRapide, setFiltreRapide] = useRepere('recherche', '')
   const cherche = filtreRapide.trim()
   const affichees = cherche === '' ? programmees
     : programmees.filter((a) => normaliser([dateCourte(a.date), a.heure, a.type, a.chambre, a.section].join(' ')).includes(normaliser(cherche)))
@@ -206,7 +229,7 @@ export function EcranAudiences() {
   const affaires = affichees.reduce((n, a) => n + a.nbAffaires, 0)
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Creation d'une audience</div>
@@ -214,8 +237,8 @@ export function EcranAudiences() {
         <ZoneSaisir titre="Creation d'une audience" nombre={7 + Classements.length}>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Date d'audience</span>
-            <input className="rig-saisie-champ__saisie" type="date" value={dateAudience ?? ''}
-                   onChange={(e) => setDateAudience(e.target.value || null)} />
+            <input className="rig-saisie-champ__saisie" type="date" value={dateAudience}
+                   onChange={(e) => changer({ date: e.target.value })} />
           </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Heure de debut</span>
@@ -225,31 +248,33 @@ export function EcranAudiences() {
           <label className="rig-saisie-champ rig-saisie-champ--pleine">
             <span className="rig-saisie-champ__libelle">Type d'audience</span>
             <select className="rig-saisie-champ__saisie" value={typeAudience}
-                    onChange={(e) => setTypeAudience(e.target.value)}>
+                    onChange={(e) => changer({ type: e.target.value })}>
+              {typeAudience === '' && vue && <option value="">—</option>}
               {TypesAudience.map((t) => <option key={t.valeur} value={t.valeur}>{t.libelle}</option>)}
             </select>
           </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Chambre</span>
-            <select className="rig-saisie-champ__saisie" value={chambre} onChange={(e) => setChambre(e.target.value)}>
+            <select className="rig-saisie-champ__saisie" value={chambre} onChange={(e) => choisirChambre(e.target.value)}>
+              {chambre === '' && Chambres.length > 0 && <option value="">—</option>}
               {Chambres.map((c) => <option key={c.valeur} value={c.valeur}>{c.libelle}</option>)}
             </select>
           </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Section</span>
-            <select className="rig-saisie-champ__saisie" value={section} onChange={(e) => setSection(e.target.value)}>
+            <select className="rig-saisie-champ__saisie" value={section} onChange={(e) => changer({ section: e.target.value })}>
               {avecCodes && <option value="">—</option>}
               {Sections.map((s) => <option key={s.valeur} value={s.valeur}>{s.libelle}</option>)}
             </select>
           </label>
           <div className="rig-eg-groupe">
             <button className={`rig-bascule${publique ? ' rig-bascule--actif' : ''}`}
-                    onClick={() => setPublique(!publique)}>
+                    onClick={() => changer({ publique: !publique })}>
               <span className="rig-bascule__temoin"></span>
               <span>Audience publique</span>
             </button>
             <button className={`rig-bascule${nonWeb ? ' rig-bascule--actif' : ''}`}
-                    onClick={() => setNonWeb(!nonWeb)}>
+                    onClick={() => changer({ nonWeb: !nonWeb })}>
               <span className="rig-bascule__temoin"></span>
               <span>Non disponible dans les choix d'audience web</span>
             </button>
@@ -268,6 +293,9 @@ export function EcranAudiences() {
             ))}
           </div>
         </ZoneSaisir>
+        {plusProposes.length > 0 && (
+          <p className="rig-eg-note" role="note">Ce que vous aviez choisi n’est plus proposé par la base, choisissez de nouveau : {plusProposes.join(', ')}.</p>
+        )}
 
         <div className="rig-criteres__actions">
           <button className="rig-bouton rig-bouton--fort" onClick={() => void creer()} disabled={envoi}>Creer l'audience</button>

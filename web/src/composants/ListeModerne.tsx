@@ -53,7 +53,7 @@
 
 import {
   createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
-  type CSSProperties, type KeyboardEvent, type ReactNode,
+  type CSSProperties, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { normaliser } from '../format'
@@ -920,15 +920,20 @@ export interface SelectionListe {
 
 /**
  * Les lignes cochees d'une liste. Une ligne qui quitte la liste (filtre, nouvelle recherche, ligne supprimee) quitte
- * la selection : les actions ne portent jamais sur une ligne que l'utilisateur ne voit plus.
+ * la selection : les actions ne portent jamais sur une ligne que l'utilisateur ne voit plus. `gardees` : les cles tenues ailleurs, pour
+ * survivre a la fermeture du programme (useRepere) -- des identifiants, pas des rangs ; `etablie` faux, la liste n'est pas encore relue : elles attendent.
  */
-export function useSelectionListe(cles: readonly string[]): SelectionListe {
-  const [choisies, setChoisies] = useState<ReadonlySet<string>>(() => new Set())
+export function useSelectionListe(cles: readonly string[],
+                                  gardees?: { tenues: [ReadonlySet<string>, Dispatch<SetStateAction<ReadonlySet<string>>>]; etablie: boolean }): SelectionListe {
+  const propres = useState<ReadonlySet<string>>(() => new Set())
+  const [choisies, setChoisies] = gardees?.tenues ?? propres
+  const etablie = gardees?.etablie ?? true
   const derniere = useRef<string | null>(null)
   const visibles = new Set(cles)
   const restantes = [...choisies].filter((c) => visibles.has(c))
   // La selection se resserre sur les lignes affichees : revenue apres un filtre, une ligne n'est plus cochee.
   useEffect(() => {
+    if (!etablie) return
     if (restantes.length !== choisies.size) setChoisies(new Set(restantes))
     if (derniere.current !== null && !visibles.has(derniere.current)) derniere.current = null
   })

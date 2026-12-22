@@ -1,14 +1,20 @@
 // LES ICONES DE LA BARRE DU HAUT (onglets, maison, champ Jarvitel) : les objets de l'accueil (dessins.tsx) en petit, conv-3057
-// du 22/12/2026. Une image reduite a 20 px devient une tache : chacun est redessine pour cette taille, sur une grille de 20.
+// du 22/12/2026. L'or poli reduit a 20 px devient une tache : chacun est redessine pour cette taille, sur une grille de 20.
 // Une unite = un pixel, chaque bord tombe sur un pixel entier. Lumiere en haut a gauche ; aucun trait d'encre, le bord est le
 // metal dans l'ombre ; une seule touche de rouge.
 //
-// Les matieres (metal, ivoire, email) et leurs tons viennent du theme par StyleDessinsBarre (commandesWeb/Illustrations.tsx).
+// LES AUTRES JEUX D'ICONES (jeux.ts, conv-3066) se lisent a cette taille : un onglet y montre l'image meme de son bouton. La
+// maison et Jarvitel, qui n'en ont pas, gardent leur trace d'ici dans les matieres du jeu.
+//
+// Les matieres (metal, ivoire, email) et leurs tons viennent de matieres.ts, par StyleDessinsBarre (commandesWeb/Illustrations.tsx).
 //
 // Memes cles que la barre du bas (cleOnglet) : un onglet prend l'objet du bouton de son operation.
 // illustrationsBarre.test.tsx exige un dessin du haut pour chaque bouton de la barre du bas.
 
 import type { ReactNode } from 'react'
+import { useApparence } from './apparence'
+import { Objet } from './dessins'
+import { OBJETS_DOCK } from './illustrationsDock'
 
 const metal = 'url(#rig-objet-metal)', fonce = 'url(#rig-objet-fonce)', ivoire = 'url(#rig-objet-ivoire)', email = 'url(#rig-objet-email)'
 const bord = 'var(--objet-bord)', blanc = 'var(--objet-blanc)', moyen = 'var(--objet-metal)', clair = 'var(--objet-clair)'
@@ -187,6 +193,8 @@ export function cleOnglet(verbe: { titre: string, teinte: string }): string {
 
 /** L'icone de la barre du haut ; une cle inconnue prend la feuille. */
 export function IconeHaut({ cle, classe = '' }: { cle: string, classe?: string }) {
+  const { jeu } = useApparence(), image = jeu === 'or' ? undefined : OBJETS_DOCK[DESSINS_HAUT[cle] ? cle : 'feuille']
+  if (image) return <Objet nom={image} classe={`rig-dessin-barre rig-dessin-haut ${classe}`.trim()} />
   return (
     <svg className={`rig-dessin-barre rig-dessin-haut ${classe}`.trim()} data-dessin={DESSINS_HAUT[cle] ? cle : 'feuille'}
          viewBox="0 0 20 20" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">

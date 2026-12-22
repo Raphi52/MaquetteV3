@@ -42,20 +42,20 @@ public abstract class RacineWeb : IAsyncDisposable
     protected void Changer() => Change?.Invoke();
 
     private SessionPlanTravail? source;
-    private (string Theme, string Panneaux)? locale;
+    private (string Theme, string Panneaux, string Icones, int TailleTextes)? locale;
 
-    // Avant l'admission (ou en lancement autonome), une seule lecture locale pour les deux valeurs.
+    // Avant l'admission (ou en lancement autonome), une seule lecture locale pour toutes les valeurs.
     // Dans une fenetre fille, la session de la principale est la seule source, y compris a la reouverture.
-    internal (string Theme, string Panneaux) Apparence
+    internal (string Theme, string Panneaux, string Icones, int TailleTextes) Apparence
     {
         get => source?.Apparence ?? (locale ??= LireApparence());
         init => locale = value;
     }
 
-    private static (string, string) LireApparence()
+    private static (string, string, string, int) LireApparence()
     {
         var etat = AccueilEtat.Charger();
-        return (etat.Theme, etat.Panneaux);
+        return (etat.Theme, etat.Panneaux, etat.Icones, etat.TailleTextes);
     }
 
     public void SuivreApparenceDe(SessionPlanTravail principale)
@@ -138,7 +138,8 @@ public sealed class RacinePlanTravail(FenetreInterop? fenetre, DocumentPartage? 
     public override bool Bords => !modeFenetreVue && fenetre is not null && fenetre.Redimensionnable;
 
     public override IReadOnlyDictionary<string, object?> Proprietes()
-        => new Dictionary<string, object?> { ["vue"] = Plan.Vue() };
+        // saisies : la page lit les saisies gardees (Pont/SaisiesServeur.cs) avant de monter ses ecrans.
+        => new Dictionary<string, object?> { ["vue"] = Plan.Vue(), ["saisies"] = true };
 
     public override void Ouvrir()
     {

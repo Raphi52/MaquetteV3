@@ -46,7 +46,7 @@ function ApercusThemes({ panneau, geste }: { panneau: PanneauTuilesVue, geste: G
 const ATTENTE_ESSAI = 180
 
 /** Les jeux d'icones, six par ligne (/draft conv-3066). La souris posee sur un jeu l'essaie : le reste du panneau s'efface
- *  (rig-nouvel-accueil.css) et l'accueil le porte ; un clic le garde. */
+ *  (rig-nouvel-accueil.css), et l'accueil comme les onglets le portent ; un clic le garde. */
 function ChoixIcones({ icones, essai, essayer, geste }: { icones: string, essai: string | null, essayer: (jeu: string | null) => void, geste: GesteAccueil }) {
   const attente = useRef(0)
   const viser = (jeu: string | null) => {
@@ -60,7 +60,7 @@ function ChoixIcones({ icones, essai, essayer, geste }: { icones: string, essai:
   useEffect(() => () => { clearTimeout(attente.current); quitter.current(null) }, [])
   return (
     <div className={'na-icones' + (essai === null ? '' : ' na-icones--essai')}>
-      <p className="na-themes__titre" id="rig-icones-titre">Icônes <small>survoler pour les essayer sur l'accueil, cliquer pour garder</small></p>
+      <p className="na-themes__titre" id="rig-icones-titre">Icônes <small>survoler pour les essayer, cliquer pour garder</small></p>
       <div role="group" aria-labelledby="rig-icones-titre" onPointerLeave={() => viser(null)}>
         {JEUX.map(({ code, nom }) => (
           <button type="button" key={code} aria-pressed={icones === code} onPointerEnter={() => viser(code)} onClick={() => geste('icones', code)}>

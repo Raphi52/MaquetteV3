@@ -613,9 +613,10 @@ foreach (var (nom, texte) in feuilles)
         "la page porte le code du theme choisi");
     Exiger(themeTsx.Contains("document.documentElement.setAttribute('data-rig-theme', theme)")
            && themeTsx.Contains("document.documentElement.setAttribute('data-rig-panneaux', panneaux)")
-           && application.Contains("<ThemeRig theme={v.theme} panneaux={v.panneaux} />")
-           && File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")).Contains("Theme,\r\n            Etat.Panneaux,".Replace("\r\n", Environment.NewLine)),
-        "<html> porte aussi le theme et la matiere des panneaux (AccueilEtat.Panneaux), dans toutes les fenetres (ile ThemeRig)");
+           && themeTsx.Contains("document.documentElement.setAttribute('data-rig-icones', icones)")
+           && application.Contains("<ThemeRig theme={v.theme} panneaux={v.panneaux} icones={v.icones} />")
+           && File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")).Contains("Theme,\r\n            Etat.Panneaux,\r\n            Etat.Icones,".Replace("\r\n", Environment.NewLine)),
+        "<html> porte aussi le theme, la matiere des panneaux (AccueilEtat.Panneaux) et le jeu d'icones (AccueilEtat.Icones), dans toutes les fenetres (ile ThemeRig)");
 }
 
 // --- 8. Listes deroulantes lisibles dans TOUS les themes. La liste ouverte

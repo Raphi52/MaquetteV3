@@ -781,12 +781,12 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// <html> aussi (ile ThemeRig).</summary>
     private string Theme => Accueil.Theme;
 
-    internal (string Theme, string Panneaux) Apparence
+    internal (string Theme, string Panneaux, string Icones, int TailleTextes) Apparence
     {
-        get => (Theme, Etat.Panneaux);
+        get => (Theme, Etat.Panneaux, Etat.Icones, Etat.TailleTextes);
         // La copie de l'onglet doit aussi etre a jour pour son prochain Enregistrer().
         // Seul le geste de l'accueil enregistre le changement.
-        set => (Etat.Theme, Etat.Panneaux) = value;
+        set => (Etat.Theme, Etat.Panneaux, Etat.Icones, Etat.TailleTextes) = value;
     }
 
     internal event Action? ApparenceChange;

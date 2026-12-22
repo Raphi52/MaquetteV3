@@ -12,14 +12,15 @@ namespace RigV3Desktop.Pont;
 //     montree. Une demande de modification commencee la garde de cote, et l'affaire
 //     la retrouve. Chaque affaire a la sienne : la meme session passait de l'une a
 //     l'autre, la modification de la premiere avec ;
-//   - LES FENETRES : un onglet sorti a SA page, neuve ; ce qui est saisi dans l'une
-//     ne passe pas dans l'autre. On ne sort donc pas un onglet dont la saisie est en
-//     cours, et la fenetre qui en porte une se cache au lieu de se fermer : son onglet
+//   - LES FENETRES : un onglet sorti a SA page, neuve. La saisie d'un ecran converti
+//     l'y suit (Pont/SaisiesServeur.cs fait foi entre les pages). Celle d'un ecran qui
+//     ne sait pas encore la rendre n'y passerait pas : on ne sort donc pas son onglet,
+//     et la fenetre qui en porte une se cache au lieu de se fermer : son onglet
 //     reste sorti dans la barre, un clic dessus la ramene telle quelle.
 // ============================================================
 public sealed partial class SessionPlanTravail
 {
-    /// <summary>Les onglets de cette fenetre dont la saisie n'est pas finie, tels que la page les annonce (geste « saisiesEnCours »).</summary>
+    /// <summary>Les onglets de cette fenetre dont la saisie n'est pas finie et ne sait pas passer dans une autre page, tels que la page les annonce (geste « saisiesEnCours »).</summary>
     private HashSet<string> SaisiesEnCours = new(StringComparer.Ordinal);
 
     /// <summary>Pourquoi un onglet n'a pas ete sorti ou ferme ; efface au geste suivant.</summary>

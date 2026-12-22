@@ -1,12 +1,13 @@
-// LES JEUX D'ICONES DE L'ACCUEIL (/draft conv-3066, 22/12/2026) : dix-huit facons de dessiner les memes objets, choisies dans
-// la popup des themes (Reglages.tsx, « Icônes »). Un jeu est un dossier de wwwroot/objets/, une image par carte et par bouton
-// de la barre du bas ; l'ordre d'ici est celui de la popup, six par ligne.
+// LES JEUX D'ICONES (/draft conv-3066, 22/12/2026) : dix-huit facons de dessiner les memes objets, choisies dans la popup des
+// themes (Reglages.tsx, « Icônes »). Un jeu est un dossier de wwwroot/objets/, une image par carte et par bouton de la barre du
+// bas, que les onglets reprennent (illustrationsBarre.tsx) ; et ses matieres (matieres.ts), qui habillent l'icone de chaque vue
+// (accueil/vues.ts). L'ordre d'ici est celui de la popup, six par ligne.
 //
-// Le C# retient le code (AccueilEtat.Icones, geste « icones ») ; jeux.test.ts compare les deux listes et compte les images.
+// Le C# retient le code (AccueilEtat.Icones, geste « icones ») et ThemeRig le pose sur <html> (data-rig-icones), ou tout le lit
+// (apparence.ts) ; jeux.test.ts compare les deux listes et compte les images.
 // Les six derniers viennent des anciennes icones de l'accueil et de « Commandes web » : outils/icones-anciennes.mjs.
 // Les autres sont dessines par ChatGPT : leurs consignes sont dans outils/planches-icones.md.
 
-import { createContext } from 'react'
 import type { Palette } from './habits'
 
 /** La matiere d'un jeu qui prend une couleur du theme : sa teinte dans l'image, et ce que le theme en fait. */
@@ -67,6 +68,3 @@ export const EMPRUNTS: Readonly<Record<string, string>> = {
 
 /** L'image d'un objet dans un jeu. */
 export const imageDe = (nom: string, jeu: Jeu) => `objets/${jeu.code}/${jeu.emprunte ? EMPRUNTS[nom] ?? nom : nom}.webp`
-
-/** Le jeu que l'accueil porte, et si ses panneaux sont sombres. NouvelAccueil.tsx le pose, chaque Objet le lit. */
-export const IconesAccueil = createContext<{ jeu: string, nuit: boolean }>({ jeu: 'or', nuit: false })

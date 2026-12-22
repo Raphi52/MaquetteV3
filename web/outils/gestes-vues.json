@@ -1,0 +1,7 @@
+[
+  {"exige": "[...document.querySelectorAll('[data-widget=favoris] .rig-vue')].length > 0", "quoi": "les favoris portent l'icone de leur ecran"},
+  {"clic": ".na-touche[data-cle='Audiences']", "pause": 700, "image": "1-audiences"},
+  {"exige": "(l => l.length === 8 && new Set(l.map(s => s.innerHTML)).size === 8 && l.every(s => s.classList.contains('rig-vue')))([...document.querySelectorAll('.na-ecrans__liste svg')])", "quoi": "huit ecrans, huit icones differentes dans la matiere du jeu"},
+  {"exige": "getComputedStyle(document.querySelector('.na-ecrans__liste .v-m, .na-ecrans__liste .v-p')).fill.includes('#rig-objet-')", "quoi": "leur corps est peint par le jeu"},
+  {"clic": ".na-touche[data-cle='Formalités']", "pause": 700, "image": "2-formalites"}
+]

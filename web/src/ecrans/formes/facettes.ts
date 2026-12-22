@@ -14,6 +14,7 @@
 // lue dans les precisions, « ISERE DECOUPE », « juge-commissaire ROZAND » ou « sans cabinet » passaient pour des natures.
 
 import { useContext, useEffect, useState } from 'react'
+import { useRepere } from '../../brouillons'
 import { normaliser, type Facette } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import { GroupeOuvert, etatDe, teinteEtat, teinteGroupe, useRecherche, type LignesTenues, type LigneTenue, type Saisies } from './commun'
@@ -59,20 +60,23 @@ export function naturesDe(d: DescripteurEcranVue, l: LigneEcranVue): string[] {
 const enMinuscule = (t: string) => (/^.[A-Z]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1))
 
 export function useRechercheEtFacettes(d: DescripteurEcranVue, lues: LignesTenues, texte: string, criteres: Saisies,
-                                       { criteresALEcran = true, etats = true }: {
+                                       { criteresALEcran = true, etats = true, garde }: {
                                          criteresALEcran?: boolean
                                          /** Faux : les etats ont deja leurs tuiles (File). */
                                          etats?: boolean
+                                         /** Ou garder les puces posees a la fermeture du programme (useRepere) ; absent : elles ne se gardent pas. */
+                                         garde?: string
                                        } = {}): {
   visibles: LigneTenue[]; enBase: boolean
   /** Une recherche, un critere ou une puce filtre la liste. */
   filtre: boolean
+  /** Voir useRecherche : une ligne absente l'est vraiment. */
+  etablie: boolean
   facettes: Facette[]
 } {
   const { vue, cherchee } = lues
   const groupeOuvert = useContext(GroupeOuvert)
-  const [poses, poser] = useState<Partial<Record<Genre, string>>>(() =>
-    groupeOuvert !== null && d.groupes.includes(groupeOuvert) ? { groupe: groupeOuvert } : {})
+  const [poses, poser] = usePuces(d, groupeOuvert, garde)
   const [anneeAuDehors, poserAnneeAuDehors] = useState(false)
   const annee = poses.annee
   const anneeEnBase = annee !== undefined && vue?.recherche === true && texte.trim() === '' && !anneeAuDehors
@@ -133,5 +137,20 @@ export function useRechercheEtFacettes(d: DescripteurEcranVue, lues: LignesTenue
     ...colonnesDonnees(toutes).flatMap((c) => genre(`filtre:${c}`,
       distinctes(`filtre:${c}`).map((v) => facette(`filtre:${c}`, v, v)).sort((a, b) => b.compte! - a.compte!))),
   ]
-  return { visibles: r.visibles.filter((l) => passe(l)), enBase: r.enBase, filtre: r.filtre || Object.keys(poses).length > 0, facettes }
+  return {
+    visibles: r.visibles.filter((l) => passe(l)), enBase: r.enBase, filtre: r.filtre || Object.keys(poses).length > 0,
+    etablie: r.etablie && !baseMuette, facettes,
+  }
+}
+
+type Puces = Partial<Record<Genre, string>>
+
+/** Les puces posees : celle du groupe ouvert d'abord. Gardees, elles reviennent, sauf si l'agent rouvre l'ecran par une AUTRE entree a groupe. */
+function usePuces(d: DescripteurEcranVue, groupeOuvert: string | null, garde: string | undefined): [Puces, (maj: (avant: Puces) => Puces) => void] {
+  const [depart] = useState<Puces>(() => (groupeOuvert !== null && d.groupes.includes(groupeOuvert) ? { groupe: groupeOuvert } : {}))
+  const [ici, poserIci] = useState(depart)
+  const [gardees, poserGardees] = useRepere<{ groupe: string | null; puces: Puces } | null>(garde ?? 'puces', null)
+  if (garde === undefined) return [ici, poserIci]
+  const puces = gardees !== null && (groupeOuvert === null || gardees.groupe === groupeOuvert) ? gardees.puces : depart
+  return [puces, (maj) => poserGardees({ groupe: groupeOuvert, puces: maj(puces) })]
 }

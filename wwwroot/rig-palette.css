@@ -82,6 +82,9 @@
   stroke-linejoin: round;
   color: var(--rig-texte-3);
 }
+/* Un ecran trouve porte SON icone (accueil/IconeMenu.tsx), dans le jeu d'icones choisi. */
+.rig-palette__vue { flex: none; width: 20px; height: 20px; margin: -2px; }
+.rig-palette__an .rig-palette__vue { width: 34px; height: 34px; margin: 0; }
 
 /* ---- la saisie ---- */
 .rig-palette__saisie {

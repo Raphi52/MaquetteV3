@@ -2,7 +2,7 @@
 // la maison et Jarvitel ont le leur. Leurs matieres viennent toutes du theme : une matiere oubliee serait un trou transparent
 // dans le dessin, sans la moindre erreur.
 
-import { cleanup, render } from '@testing-library/react'
+import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { OBJETS_DOCK } from './illustrationsDock'
 import { StyleDessinsBarre } from '../../ecrans/commandesWeb/Illustrations'
@@ -56,7 +56,24 @@ describe('IconeHaut : la barre du haut', () => {
     const css = render(<StyleDessinsBarre />).container.querySelector('style')!.textContent!
     for (const nom of ['--na-metal-1:', '--na-metal-3:', '--na-relancer:']) expect(css, nom).toContain(nom)
     // Les onglets aussi : le lisere du dock les entoure avec les metaux du theme (conv-3025).
-    expect(css.startsWith('.rig-matieres,.rig-dessin-barre,.rig-vonglet{')).toBe(true)
+    expect(css.startsWith('.rig-matieres,.rig-dessin-barre,.rig-vonglet,.rig-vue{')).toBe(true)
+  })
+
+  it('dans un autre jeu, un onglet montre l\'image de son bouton ; la maison et Jarvitel, leur dessin dans ses matieres', async () => {
+    const { dataset } = document.documentElement
+    // Un jeu qui garde ses couleurs : son image se montre sans etre peinte (jsdom ne peint pas).
+    dataset.rigIcones = 'vives'
+    try {
+      const { container } = render(<><StyleDessinsBarre /><IconeHaut cle="DCA" /><IconeHaut cle="inconnu" /><IconeHaut cle="Accueil" /><IconeHaut cle="Jarvitel" /></>)
+      expect([...container.querySelectorAll('img')].map((i) => [i.getAttribute('src'), i.className])).toEqual([
+        ['objets/vives/dca.webp', 'rig-dessin-barre rig-dessin-haut'], ['objets/vives/feuille.webp', 'rig-dessin-barre rig-dessin-haut'],
+      ])
+      expect([...container.querySelectorAll<SVGElement>('svg[data-dessin]')].map((s) => s.dataset.dessin)).toEqual(['Accueil', 'Jarvitel'])
+      expect(container.querySelector('style')!.textContent).toContain('--objet-bord:#6B4A2A')
+      await act(async () => { dataset.rigIcones = 'or' })
+      expect(container.querySelectorAll('img')).toHaveLength(0)
+      expect([...container.querySelectorAll<SVGElement>('svg[data-dessin]')].map((s) => s.dataset.dessin)).toEqual(['DCA', 'feuille', 'Accueil', 'Jarvitel'])
+    } finally { delete dataset.rigIcones }
   })
 
   it('un onglet prend le dessin du bouton qui range son operation, ou celui de son domaine regroupe', () => {

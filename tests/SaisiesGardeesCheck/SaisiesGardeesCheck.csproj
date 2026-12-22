@@ -12,6 +12,12 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <!-- La part du poste (lot 2) : le depot de l'application et le client qu'il emploie, joues contre le vrai serveur. -->
+    <Compile Include="Poste.cs" />
+    <Compile Include="../../Pont/SaisiesServeur.cs" Link="Pont/SaisiesServeur.cs" />
+    <Compile Include="../../Pont/ClientServeur.cs" Link="Pont/ClientServeur.cs" />
+    <Compile Include="../../Pont/SessionAgent.cs" Link="Pont/SessionAgent.cs" />
+    <Compile Include="../../Pont/JSInvokable.cs" Link="Pont/JSInvokable.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />

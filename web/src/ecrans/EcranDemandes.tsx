@@ -39,13 +39,18 @@
 // la ligne porte « Modifier la demande » (TRA-001, MDEMANDE), « Rapport de la demande » (TRA-002, RAP_DEM) et « Traiter » (TRA-021, la
 // reprise la ou on l'a laissee) du menu de la grille de RIG v2 (OPE_RESULTATS.cs:380-404) ; chacun s'ouvre dans la ligne depliee. Le
 // bouton « Activité des agents » des filtres ouvre le controle d'activite (TRA-002, CTRLACT) au-dessus des resultats.
+//
+// LE PROGRAMME ROUVERT (plan-faba250a, lot 6, 22/12/2026) : la demande en cours de correction revient ouverte avec ses champs changes
+// (demandes/TraitementDemande.tsx), dans la meme recherche. Les criteres sont des reperes : ils reviennent avec elle, jamais seuls.
 
 import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
 // « Rattacher à une affaire… » (TRA-006, plan « Reconstruction de RIG — phase 3 », lot 7) : la recherche d'affaire de RIG v2 (RECHAFF) sur
 // la demande cochee ; faite, la liste relit la base.
 import { RechercheAffaire } from './affaires/RechercheAffaire'
-import { dateSaisie, useNombreSaisi } from '../saisie'
+import { useRepere } from '../brouillons'
+import { useNombreRepere } from './guichet/saisie'
+import { dateSaisie } from '../saisie'
 import type { ContexteDossierVue } from '../plan/types'
 import {
   BarreSelection, BoutonOuvrir, CartesChiffrees, CelluleCase, CelluleChevron, CelluleDouble, CelluleIdentite, EnteteCase,
@@ -179,25 +184,27 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   // Ouvert depuis une affaire : ses demandes, cherchees par son numero dans le
   // critere « Demande » (une demande RCS porte le numero de son dossier,
   // JeuDemo.Demandes), sans saisie. « Effacer » le vide, comme tout critere.
-  const [critDemande, setCritDemande] = useState(dossier?.numero ?? '')
-  const [critClient, setCritClient] = useState('')
-  const [critProcessus, setCritProcessus] = useState('')
-  const [critDu, setCritDu] = useState('')
-  const [critAu, setCritAu] = useState('')
-  const [critAlerte, setCritAlerte] = useState(false)
-  const [critEnCours, setCritEnCours] = useState(false)
-  const [critEtats, setCritEtats] = useState<string[]>([])
-  const topMax = useNombreSaisi(50)
+  const [critDemande, setCritDemande] = useRepere('demande cherchée', dossier?.numero ?? '')
+  const [critClient, setCritClient] = useRepere('client', '')
+  const [critProcessus, setCritProcessus] = useRepere('processus', '')
+  const [critDu, setCritDu] = useRepere('du', '')
+  const [critAu, setCritAu] = useRepere('au', '')
+  const [critAlerte, setCritAlerte] = useRepere('alerte', false)
+  const [critEnCours, setCritEnCours] = useRepere('en cours', false)
+  const [critEtats, setCritEtats] = useRepere<string[]>('états', [])
+  const topMax = useNombreRepere('nombre maxi.', 50)
   // null tant que le pont n'a pas repondu : ni ligne ni « aucune demande ».
   const [vue, setVue] = useState<VueDemandes | null>(null)
-  // La ligne depliee par son chevron (une a la fois).
-  const [ouverte, setOuverte] = useState<string | null>(null)
+  // La ligne depliee par son chevron (une a la fois), par sa cle stable (cles, plus bas).
+  const [ouverte, setOuverte] = useRepere<string | null>('ligne dépliée', null)
   // « Supprimer l'etat en cours » : son compte rendu, et la relecture de la liste apres un geste fait.
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [relecture, setRelecture] = useState(0)
   // Le traitement ouvert dans une ligne depliee (« Modifier la demande », « Rapport », « Traiter ») ; le controle d'activite.
-  const [traitement, setTraitement] = useState<{ cle: string; numero: string; mode: 'modifier' | 'rapport' | 'reprise'; reprise?: RepriseDemande } | null>(null)
-  const [activite, setActivite] = useState(false)
+  // Ce que « Traiter » a rendu n'est pas garde : le programme rouvert ne le rejoue pas.
+  const [traitement, setTraitement] = useRepere<{ cle: string; numero: string; mode: 'modifier' | 'rapport' | 'reprise' } | null>('traitement', null)
+  const [reprise, setReprise] = useState<RepriseDemande | null>(null)
+  const [activite, setActivite] = useRepere('activité des agents', false)
 
   const criteres: CriteresDemandes = { critDemande, critClient, critProcessus, critDu, critAu, critEtats, critAlerte, critEnCours }
   function poserCriteres(c: CriteresDemandes) {
@@ -252,7 +259,8 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
     setOuverte(cle)
     try {
       const r = await appeler<RepriseDemande>('EcranDemandes.Reprendre', numero)
-      setTraitement({ cle, numero, mode: 'reprise', reprise: r })
+      setReprise(r)
+      setTraitement({ cle, numero, mode: 'reprise' })
       if (r.fait) setRelecture((n) => n + 1)
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est repris." })
@@ -266,7 +274,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   const trouvees = vue?.lignes ?? []
 
   // « Aller a une demande… » (Ctrl K) : filtre la liste AFFICHEE, sans toucher aux criteres du pont.
-  const [filtreRapide, setFiltreRapide] = useState('')
+  const [filtreRapide, setFiltreRapide] = useRepere('filtre rapide', '')
   const cherche = filtreRapide.trim()
   const chercheNormal = normaliser(cherche)
   const affichees = cherche === '' ? trouvees : trouvees.filter((d) => normaliser(
@@ -310,7 +318,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   const etats = vue?.etats ?? []
 
   // Le tri par les titres de colonnes : sur la liste AFFICHEE ; null = l'ordre rendu par le pont.
-  const [tri, setTri] = useState<{ cle: CleTri; ascendant: boolean } | null>(null)
+  const [tri, setTri] = useRepere<{ cle: CleTri; ascendant: boolean } | null>('tri', null)
   const trier = (cle: string) => setTri((avant) => (avant?.cle === cle ? { cle, ascendant: !avant.ascendant }
                                                                          : { cle: cle as CleTri, ascendant: true }))
   const rangees = tri === null ? affichees : [...affichees].sort((a, b) => {
@@ -319,9 +327,25 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   })
 
   // Les demandes cochees, dans l'ordre affiche.
-  const selection = useSelectionListe(rangees.map((d) => d.numero))
+  const selection = useSelectionListe(rangees.map((d) => d.numero),
+    { tenues: useRepere<ReadonlySet<string>>('demandes cochées', new Set()), etablie: vue !== null })
   const cochees = rangees.filter((d) => selection.estCochee(d.numero))
   const cocheesEnCours = cochees.filter((d) => d.enCours)
+  // La cle d'une ligne : son numero, pas son rang -- la liste rouverte n'est plus dans le meme ordre --, et son rang parmi les siens s'il revient.
+  const rencontres = new Map<string, number>()
+  const cles = rangees.map(({ numero }) => {
+    const deja = rencontres.get(numero) ?? 0
+    rencontres.set(numero, deja + 1)
+    return deja === 0 ? numero : `${numero}:${deja}`
+  })
+  const fermerDetail = () => { setOuverte(null); setTraitement(null) }
+  // La demande en cours de correction n'est plus dans la liste (depassee par de plus recentes, sortie du filtre) : sa saisie se montre au-dessus.
+  const horsListe = vue !== null && traitement?.mode === 'modifier' && ouverte === traitement.cle
+    && !trouvees.some((d) => d.numero === traitement.numero) ? traitement.numero : null
+  const panneauModifier = (numero: string) => (
+    <PanneauModifier key={numero} numero={numero} traitements={vue?.traitements ?? []} libellesTraitements={vue?.libellesTraitements ?? []}
+                     corrigee={() => setRelecture((n) => n + 1)} />
+  )
   // La demande dont on cherche l'affaire (« Rattacher à une affaire… »), ou null.
   const [aRattacher, setARattacher] = useState<string | null>(null)
 
@@ -336,7 +360,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   const [copier] = actionsExportCopie({ fichier: 'demandes-selection.csv', entetes: entetesExport, lignes: () => cochees.map(ligneExport) })
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
@@ -429,6 +453,14 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                            fermer={() => setActivite(false)} />
         )}
 
+        {horsListe !== null && (
+          <section aria-label="Demande hors de la liste">
+            <p className="rig-eg-annonce" role="status">{`La demande ${horsListe} n’est plus dans la liste affichée : votre correction est ici.`}</p>
+            {panneauModifier(horsListe)}
+            <button type="button" className="rig-bouton" onClick={fermerDetail}>Fermer</button>
+          </section>
+        )}
+
         {vue && (
           <CartesChiffrees cartes={[
             { cle: 'etats', titre: 'Etats', valeur: affichees.length, complement: affichees.length > 1 ? 'demandes' : 'demande',
@@ -476,7 +508,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
             </thead>
             <tbody>
               {rangees.map((dem, i) => {
-                const cle = `${i}:${dem.numero}`
+                const cle = cles[i]!
                 const estOuverte = ouverte === cle
                 const cochee = selection.estCochee(dem.numero)
                 const { societe, objet } = identiteDemande(dem.nom)
@@ -512,7 +544,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                     <CelluleChevron aDroite ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : cle)} />
                   </tr>
                   {estOuverte && (
-                    <LigneDetail nom={societe} precisions={dem.numero} fermer={() => { setOuverte(null); setTraitement(null) }}
+                    <LigneDetail nom={societe} precisions={dem.numero} fermer={fermerDetail}
                                  colonnes={NbColonnes} actions={[ouvrirDossier]} champs={[
                       { libelle: 'N Demande', valeur: dem.numero },
                       { libelle: 'N Dossier', valeur: dem.dossier },
@@ -521,13 +553,10 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                       { libelle: 'En cours', valeur: dem.enCours ? 'oui' : 'non' },
                       { libelle: 'Date de validation', valeur: dem.validation },
                     ]}>
-                      {traitement?.cle === cle && traitement.mode === 'modifier' && (
-                        <PanneauModifier numero={dem.numero} traitements={vue?.traitements ?? []} libellesTraitements={vue?.libellesTraitements ?? []}
-                                         corrigee={() => setRelecture((n) => n + 1)} />
-                      )}
+                      {traitement?.cle === cle && traitement.mode === 'modifier' && panneauModifier(dem.numero)}
                       {traitement?.cle === cle && traitement.mode === 'rapport' && <PanneauRapport numero={dem.numero} />}
-                      {traitement?.cle === cle && traitement.mode === 'reprise' && traitement.reprise && (
-                        <PanneauReprise reprise={traitement.reprise} ouvrir={ouvrir}
+                      {traitement?.cle === cle && traitement.mode === 'reprise' && reprise && (
+                        <PanneauReprise reprise={reprise} ouvrir={ouvrir}
                                         qualifier={() => ouvrirTraitement(cle, dem.numero, 'modifier')} />
                       )}
                     </LigneDetail>

@@ -95,7 +95,7 @@ internal static class Programme
         var racines = File.ReadAllText(Path.Combine(racine, "Pont/Racines.cs"));
         Exiger(!File.Exists(Path.Combine(racine, "Components/Pages/Home.razor"))
                && racines.Contains("public override string Composant => \"Application\";")
-               && racines.Contains("new Dictionary<string, object?> { [\"vue\"] = Plan.Vue() }"),
+               && racines.Contains("new Dictionary<string, object?> { [\"vue\"] = Plan.Vue(), [\"saisies\"] = true }"),
             "la racine de la fenetre monte UNE composante : l'application React entiere, avec la vue du plan de travail");
         var razor = Directory.EnumerateFiles(racine, "*.razor", SearchOption.AllDirectories)
             .Where(f => !Regex.IsMatch(f, @"[\\/](bin|obj|node_modules|binverif)[\\/]")).ToList();
@@ -365,6 +365,13 @@ internal static class Programme
         Exiger(documents == 2 && onglets == 2 && Matiere(rouvert) is "sombre" &&
                sorti.Plan.Vue().Panneaux == "sombre" && AccueilEtat.Charger().Panneaux == "sombre",
             "fenetres : fermeture sans rappel residuel, preference retrouvee a la reouverture");
+        // Les icones et la taille des textes aussi : l'onglet sorti ecrit ses reglages entiers, et rendrait sinon les anciens (conv-3066).
+        await principale.Rappeler("geste", Valeur(new { nom = "icones", valeur = "encre" }));
+        await principale.Rappeler("geste", Valeur(new { nom = "tailleTextes", valeur = 80 }));
+        await sorti.Rappeler("geste", Valeur(new { nom = "favori", valeur = "PROC_DCA" }));
+        Exiger(principale.Plan.Vue().Icones == "encre" && sorti.Plan.Vue().Icones == "encre"
+               && AccueilEtat.Charger() is { Icones: "encre", TailleTextes: 80 },
+            "fenetres : le jeu d'icones habille toute l'application, et l'onglet sorti ne remet pas l'ancien");
         var refus = new IdentiteAgent("inconnu", "test", null, "Refus simule", null);
         await using var choix = new RacineChoixGreffe(new(null, "test", [], []), _ => Task.FromResult(refus), principale, null);
         await using var ferme = new RacineRefus(refus, null);

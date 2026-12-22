@@ -54,10 +54,15 @@
 // classement, Heure d'appel, « Huissier utilisé si vide ci-dessus » : les huissiers du répertoire) ; chaque PC est appelée à l'audience de
 // la ligne de SON liquidateur, et une PC sans huissier prend celui de sa ligne. Le serveur refuse comme RIG v2 (:1689-1726). L'onglet
 // « Enrolement / requete » relit aussi l'huissier de la convocation.
+//
+// LES GRILLES COMMENCEES REVIENNENT APRES FERMETURE (22/12/2026, plan-faba250a, lot 5) : celle d'enrôlement par liquidateur, celle des
+// requêtes par PC. Seuls les champs remplis et l'identifiant de chaque PC sont tenus ; les PC sont relues. Une requête ÉCRITE n'est plus une
+// saisie : elle ne revient ni ne repart (« requêtes écrites »), le reste revient. Une PC, un liquidateur sortis de la liste se disent.
 // fix-ok: pas un correctif -- lot 22 du plan-f4fb097f : écart mesuré, une seule audience pour toutes les PC et aucun huissier à choisir
 // (en-tête « NON REPRIS » d'EcritureCloture.EnrolerAsync) ; retouches d'un même ajout (grille, envoi, relecture).
 
 import { Fragment, useEffect, useState } from 'react'
+import { useBrouillon, useFinDeSaisie, useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 import {
@@ -140,6 +145,15 @@ interface ChampsGrille {
   huissier: string
 }
 
+/** Une PC de la grille des requêtes : son identifiant (négatif : saisie par son numéro, le serveur la cherche) et son numéro. */
+interface PcDeRequete { id: number; numPc: string }
+
+/** Les champs remplis seulement : un champ vidé n'est plus une saisie. */
+const remplis = <T extends object>(champs: T): Partial<T> => Object.fromEntries(Object.entries(champs).filter(([, v]) => v !== '')) as Partial<T>
+/** <de> sans les clés <cles>. */
+const sans = <T,>(de: Record<string, T>, cles: readonly (string | number)[]): Record<string, T> =>
+  Object.fromEntries(Object.entries(de).filter(([c]) => !cles.some((x) => String(x) === c)))
+
 const GrilleVide: ChampsGrille = { dateAudience: '', heureAudience: '', classement: '', heureAppel: '', huissier: '' }
 
 /** Ligne de la grille d'enrôlement (ultDGVEnrolement) : un liquidateur, ses PC affichées sur ses PC de la liste, et celles sans huissier. */
@@ -185,8 +199,8 @@ const ColonnesRequete: { champ: keyof ChampsRequete; libelle: string; cle: strin
   { champ: 'articles', libelle: 'Articles de la facture', cle: 'Facturation › Articles', type: 'lignes', indication: '801 x 2 (un par ligne)' },
 ]
 
-/** Le résultat d'une requête du lot (Pont/EcranClotureBase.cs, ResultatRequeteCloture) : écrite, refusée (ses champs en rouge), ou démonstration. */
-interface ResultatRequete { etat: 'ecrite' | 'refusee' | 'demonstration'; message: string; erreurs: Record<string, string> }
+/** Le résultat d'une requête du lot (Pont/EcranClotureBase.cs, ResultatRequeteCloture) : écrite, refusée (ses champs en rouge), ou démonstration ; et ce qui a été envoyé. */
+interface ResultatRequete { etat: 'ecrite' | 'refusee' | 'demonstration'; message: string; erreurs: Record<string, string>; champs: ChampsRequete }
 
 /** Ce que rend le lot des requêtes (Pont/EcranClotureBase.cs, LotRequetesCloture). */
 interface LotRequetes { lignes: { idPc: number; resultat: ResultatGesteVue }[]; recapitulatif: ResultatGesteVue | null }
@@ -311,63 +325,88 @@ export interface ProprietesEcranCloture {
 export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranCloture) {
   // v2 presente ces affaires a deux etapes distinctes, avec des colonnes
   // differentes : « Selection PC » puis « Enrolement / requete ».
-  const [etapeSelection, setEtapeSelection] = useState(true)
+  const [etapeSelection, setEtapeSelection] = useRepere('étape sélection', true)
   // Ouvert depuis une affaire : cherchee par son NOM, ce que prend le critere
   // « Affaire » (nom ou n de role) -- son numero de dossier n'est pas un n de role.
-  const [critAffaire, setCritAffaire] = useState(dossier?.nom ?? '')
-  const [critChambre, setCritChambre] = useState('')
-  const [critDu, setCritDu] = useState('')
-  const [critAu, setCritAu] = useState('')
-  const [critAFacturer, setCritAFacturer] = useState(false)
-  const [critExamenDepasse, setCritExamenDepasse] = useState(false)
-  const [critTypes, setCritTypes] = useState<ReadonlySet<string>>(new Set())
+  const [critAffaire, setCritAffaire] = useRepere('affaire cherchée', dossier?.nom ?? '')
+  const [critChambre, setCritChambre] = useRepere('chambre', '')
+  const [critDu, setCritDu] = useRepere('du', '')
+  const [critAu, setCritAu] = useRepere('au', '')
+  const [critAFacturer, setCritAFacturer] = useRepere('à facturer', false)
+  const [critExamenDepasse, setCritExamenDepasse] = useRepere('examen dépassé', false)
+  const [critTypes, setCritTypes] = useRepere<ReadonlySet<string>>('classements', new Set())
   // La vue du pont : null tant qu'il n'a pas repondu (aucune ligne, aucune n'est en retard).
   const [vue, setVue] = useState<VueCloture | null>(null)
   // La ligne depliee par son chevron (etape « Selection PC »).
-  const [ouverte, setOuverte] = useState<string | null>(null)
+  const [ouverte, setOuverte] = useRepere<string | null>('ligne dépliée', null)
   // Ce que le courrier aux debiteurs a repondu ; un geste fait relit les procedures (leur dernier courrier).
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [relecture, setRelecture] = useState(0)
   const [envoi, setEnvoi] = useState(false)
   // Les lignes de la grille d'enrôlement de RIG v2 (OPE_SELECT_PC.cs:345-407), par liquidateur : l'audience par sa date et son heure,
   // le type de classement (vide : CLOT_SO_TYPECLA), l'heure d'appel, l'huissier pris pour ses PC sans huissier.
-  const [grille, setGrille] = useState<Record<string, ChampsGrille>>({})
-  const champsDe = (liquidateur: string): ChampsGrille => grille[liquidateur] ?? GrilleVide
+  const [grille, setGrille] = useBrouillon<Record<string, Partial<ChampsGrille>>>('grille d’enrôlement', {})
+  const champsDe = (liquidateur: string): ChampsGrille => ({ ...GrilleVide, ...grille[liquidateur] })
   const changerChamp = (liquidateur: string, champ: keyof ChampsGrille, valeur: string) =>
-    setGrille((avant) => ({ ...avant, [liquidateur]: { ...(avant[liquidateur] ?? GrilleVide), [champ]: valeur } }))
+    setGrille((avant) => {
+      const champs = remplis({ ...avant[liquidateur], [champ]: valeur })
+      return Object.keys(champs).length > 0 ? { ...avant, [liquidateur]: champs } : sans(avant, [liquidateur])
+    })
   // Les instances de clôture enrôlées, lues quand l'onglet « Enrolement / requete » s'ouvre en base.
   const [enrolements, setEnrolements] = useState<VueEnrolements | null>(null)
   // fix-ok: pas un correctif -- lot 25 (plan-0b5d53ce, 04/12/2026) : AJOUT du sous-choix « A imprimer en convocation » (mode 3 de RIG v2 :
   // état, relecture, cases, geste « Imprimer les convocations ») sur l'onglet « Enrolement / requete » ; trois ajouts d'un même écran, aucun défaut corrigé.
   // « A imprimer en convocation » (mode 3 de RIG v2, OPE_RESULTATS.cs:546-600) : les instances sur requête à convoquer, cochées pour l'impression.
-  const [convocations, setConvocations] = useState(false)
+  const [convocations, setConvocations] = useRepere('convocations', false)
   const [aConvoquer, setAConvoquer] = useState<VueEnrolements | null>(null)
   // fix-ok: ajout, pas un correctif -- lot 36 (plan-0b5d53ce, 08/12/2026) : le mode 2 « Enrôlement sur requête » n'existait pas à l'écran.
   // « Enrôlement sur requête » (mode 2 de RIG v2) : une requête par PC affichée, PAR LOT ; chaque ligne garde son résultat (écrite, ou refusée
   // avec ses champs en rouge). La grille garde les PC affichées à son ouverture : une PC enrôlée quitte la sélection relue, sa ligne reste
   // avec son résultat.
-  const [requetesOuvertes, setRequetesOuvertes] = useState(false)
-  const [pcsRequetes, setPcsRequetes] = useState<LigneClot[]>([])
-  const [requetes, setRequetes] = useState<Record<number, ChampsRequete>>({})
+  const [requetesOuvertes, setRequetesOuvertes] = useRepere('requêtes ouvertes', false)
+  const [pcsRequetes, setPcsRequetes] = useRepere<PcDeRequete[]>('PC des requêtes', [])
+  const [requetes, setRequetes] = useBrouillon<Record<string, Partial<ChampsRequete>>>('requêtes', {})
+  // Les PC dont la requête est ÉCRITE : jamais renvoyées, et absentes de la grille rouverte.
+  const [requetesEcrites, setRequetesEcrites] = useRepere<number[]>('requêtes écrites', [])
+  // Les requêtes parties dont la réponse n'est pas revenue (programme coupé pendant l'envoi, pont muet) : le serveur accepte une seconde
+  // instance sur la même PC (EcritureCloture.cs:916), donc aucune ne repart sans que l'agent ait vérifié.
+  const [requetesParties, setRequetesParties] = useRepere<number[]>('requêtes parties', [])
+  // Les PC lues depuis l'ouverture de l'écran : une PC de la grille y reste connue quand les dates cherchées changent.
+  const [pcsLues, setPcsLues] = useState<Record<string, LigneClot>>({})
+  const finirSaisie = useFinDeSaisie()
   const [resultatsRequetes, setResultatsRequetes] = useState<Record<number, ResultatRequete>>({})
-  const [facturerRequetes, setFacturerRequetes] = useState(true)
-  const requeteDe = (id: number): ChampsRequete => requetes[id] ?? RequeteVide
+  const [facturerRequetes, setFacturerRequetes] = useRepere('facturer les requêtes', true)
+  const requeteDe = (id: number): ChampsRequete => ({ ...RequeteVide, ...requetes[id] })
   // Une PC hors de la grille, saisie par son NUMÉRO (la recherche de PC d'OPE_ENROLEMENT_REQUETE, :129-232) : une ligne de plus, d'id négatif.
-  const [pcAjoutee, setPcAjoutee] = useState('')
+  const [pcAjoutee, setPcAjoutee] = useBrouillon('PC à ajouter', '')
   function ajouterPcRequete() {
     const numero = pcAjoutee.trim()
-    if (!numero || pcsRequetes.some((l) => l.numPc.trim().toUpperCase() === numero.toUpperCase())) return
-    const id = -1 - pcsRequetes.filter((l) => (l.id ?? 0) < 0).length
-    setPcsRequetes((avant) => [...avant, { ...LigneSaisieParNumero, numPc: numero, id }])
+    const deja = pcsRequetes.find((l) => l.numPc.trim().toUpperCase() === numero.toUpperCase())
+    if (deja && requetesEcrites.includes(deja.id)) setAnnonce({ refus: `La requête de la PC ${numero} est déjà enrôlée.` })
+    if (!numero || deja) return
+    const id = Math.min(0, ...pcsRequetes.map((l) => l.id), ...requetesEcrites) - 1
+    setPcsRequetes((avant) => [...avant, { id, numPc: numero }])
+    setRequetes((avant) => ({ ...avant, [id]: {} }))   // la PC ajoutée est déjà une saisie, même sans champ rempli
     setPcAjoutee('')
   }
   const changerRequete = (id: number, champ: keyof ChampsRequete, valeur: string) =>
-    setRequetes((avant) => ({ ...avant, [id]: { ...(avant[id] ?? RequeteVide), [champ]: valeur } }))
+    setRequetes((avant) => {
+      const champs = remplis({ ...avant[id], [champ]: valeur })
+      return id < 0 || Object.keys(champs).length > 0 ? { ...avant, [id]: champs } : sans(avant, [id])
+    })
+  function retirerRequete(id: number) {
+    setPcsRequetes((avant) => avant.filter((l) => l.id !== id))
+    setRequetes((avant) => sans(avant, [id]))
+  }
 
   // Du / Au sont les dates de la recherche de RIG v2 : en base, chaque changement relit les procedures.
   useEffect(() => {
     let perime = false
-    void appeler<VueCloture>('EcranCloture.Affaires', critDu, critAu).then((v) => { if (!perime) setVue(v) })
+    void appeler<VueCloture>('EcranCloture.Affaires', critDu, critAu).then((v) => {
+      if (perime) return
+      setVue(v)
+      if (v.mode === 'serveur') setPcsLues((avant) => ({ ...avant, ...Object.fromEntries(v.lignes.filter((l) => typeof l.id === 'number').map((l) => [l.id, l])) }))
+    })
     return () => { perime = true }
   }, [critDu, critAu, relecture])
   const aujourdhui = vue?.aujourdhui ?? null
@@ -410,7 +449,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
       const lignesGrille = lignesEnrolement.map((g) => ({ liquidateur: g.liquidateur, ...champsDe(g.liquidateur) }))
       const r = await appeler<ResultatGesteVue>('EcranCloture.EnrolerSurSaisineOffice', ids, lignesGrille, false)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) { setRelecture((n) => n + 1); setEtapeSelection(false) }
+      if (r.fait) { setGrille((avant) => sans(avant, lignesGrille.map((g) => g.liquidateur))); setRelecture((n) => n + 1); setEtapeSelection(false) }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -420,10 +459,11 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
 
   /** « Enrôlement sur requête » (mode 2 de RIG v2) des PC de la grille des requêtes, PAR LOT : une requête par PC, chacune enregistrée seule
    *  (une PC refusée n'empêche pas les autres) ; chaque ligne montre son résultat, ses champs fautifs en rouge ; puis le récapitulatif. */
-  async function enrolerRequetes(lignesRequete: LigneClot[]) {
+  async function enrolerRequetes(envoyees: PcDeRequete[]) {
     setEnvoi(true)
+    setRequetesParties(envoyees.map((l) => l.id))
+    finirSaisie()   // noté tout de suite, avant que l'envoi parte
     try {
-      const envoyees = lignesRequete.filter((l): l is LigneClot & { id: number } => typeof l.id === 'number' && resultatsRequetes[l.id]?.etat !== 'ecrite')
       const lot = await appeler<LotRequetes>('EcranCloture.EnrolerSurRequete',
         // Une PC ajoutée par son numéro (id négatif à l'écran) part par son numéro : le serveur la cherche comme la recherche de PC de RIG v2.
         envoyees.map((l) => ({ idPc: l.id, numPc: l.id < 0 ? l.numPc : null, ...requeteDe(l.id), articles: facturerRequetes ? requeteDe(l.id).articles : '' })),
@@ -432,17 +472,24 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
       for (const { idPc, resultat } of lot.lignes) {
         const erreurs: Record<string, string> = {}
         for (const e of resultat.erreurs ?? []) erreurs[e.champ] = erreurs[e.champ] ? `${erreurs[e.champ]} ${e.message}` : e.message
-        resultats[idPc] = { etat: resultat.fait ? 'ecrite' : resultat.sansEcrivain ? 'demonstration' : 'refusee', message: resultat.message, erreurs }
+        resultats[idPc] = { etat: resultat.fait ? 'ecrite' : resultat.sansEcrivain ? 'demonstration' : 'refusee', message: resultat.message, erreurs, champs: requeteDe(idPc) }
       }
       setResultatsRequetes(resultats)
-      const faites = lot.lignes.filter((l) => l.resultat.fait).length
+      setRequetesParties([])
+      const ecrites = lot.lignes.filter((l) => l.resultat.fait).map((l) => l.idPc)
+      if (ecrites.length > 0) {
+        setRequetesEcrites((avant) => [...avant, ...ecrites])
+        setRequetes((avant) => sans(avant, ecrites))
+        finirSaisie()   // garde tout de suite : un arrêt brutal ne doit pas les faire revenir
+      }
+      const faites = ecrites.length
       const refusees = lot.lignes.length - faites
       const bilan = `Enrôlement sur requête : ${faites} requête(s) enrôlée(s), ${refusees} à corriger (en rouge dans la grille).`
       const recap = lot.recapitulatif ? ` ${lot.recapitulatif.message}` : ''
       setAnnonce(refusees > 0 ? { refus: bilan + recap } : bilan + recap)
       if (faites > 0) setRelecture((n) => n + 1)
     } catch {
-      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+      setAnnonce({ aVerifier: "Le pont n'a pas répondu : des requêtes ont pu être enrôlées. Vérifiez-les avant de les renvoyer." })
     } finally {
       setEnvoi(false)
     }
@@ -518,6 +565,25 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
   // La grille d'enrôlement des PC affichées (en base seulement : le geste est écrit par le serveur).
   const lignesEnrolement = enBase ? grilleEnrolement(trouvees, lignes) : []
   const huissiers = vue?.huissiers ?? []
+  // Une ligne remplie dont le liquidateur n'a plus aucune PC dans la liste : elle ne part pas, et se dit.
+  const liquidateursAbsents = enBase ? Object.keys(grille).filter((nom) => !lignes.some((l) => liquidateursDe(l).includes(nom))) : []
+  // La grille des requêtes : chaque PC relue. `lue` absente : pas encore relue, ou (disparue) sortie de la sélection depuis la fermeture.
+  const lignesRequetes = pcsRequetes.map(({ id, numPc }) => {
+    const lue = id < 0 ? { ...LigneSaisieParNumero, numPc } : pcsLues[id]
+    return { id, numPc, lue, resultat: resultatsRequetes[id], ecrite: requetesEcrites.includes(id), disparue: enBase && !lue,
+             sansReponse: !envoi && requetesParties.includes(id) }
+  }).filter((l) => !l.ecrite || l.resultat)
+  const requetesAEnvoyer = lignesRequetes.filter((l) => l.lue && !l.ecrite && !l.sansReponse)
+
+  function basculerRequetes() {
+    if (!requetesOuvertes) {
+      // Les PC affichées, et celles dont une requête est déjà commencée.
+      const affichees = trouvees.flatMap((l) => (typeof l.id === 'number' && !requetesEcrites.includes(l.id) ? [{ id: l.id, numPc: l.numPc }] : []))
+      setPcsRequetes((avant) => [...affichees, ...avant.filter((p) => requetes[p.id] !== undefined && !affichees.some((a) => a.id === p.id))])
+      setResultatsRequetes({})
+    }
+    setRequetesOuvertes(!requetesOuvertes)
+  }
 
   const { vues, active: vueActive, enregistrer: enregistrerVue } = useVuesDeSession('Cloture', VuesPrereglees, criteres, memesCriteres)
 
@@ -565,7 +631,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
         })
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres d'examen</div>
@@ -626,10 +692,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
           {enBase && etapeSelection && (
             <button className="rig-bouton" disabled={envoi || (!requetesOuvertes && trouvees.length === 0)} aria-pressed={requetesOuvertes}
                     title="Mode de clôture « Enrôlement sur requête » de RIG v2 : une requête saisie par PC affichée (saisine, acte, nature, demandeur, audience facultative), par lot ; chaque PC reçoit son instance de clôture, sa demande, sa facture et son examen de clôture survenu"
-                    onClick={() => {
-                      if (!requetesOuvertes) { setPcsRequetes(trouvees.filter((l) => typeof l.id === 'number')); setResultatsRequetes({}) }
-                      setRequetesOuvertes(!requetesOuvertes)
-                    }}>Enrôler sur requête</button>
+                    onClick={basculerRequetes}>Enrôler sur requête</button>
           )}
           {enBase && (
             <button className="rig-bouton" disabled={envoi || trouvees.length === 0}
@@ -881,6 +944,13 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                                agir: () => void imprimerConvocations() }, ...exportCoches]
                           : exportCoches} />
 
+        {etapeSelection && liquidateursAbsents.length > 0 && (
+          <p className="rig-eg-note" role="note">
+            Vous avez rempli l’enrôlement d’un liquidateur qui n’a plus de procédure à clôturer dans cette liste : {liquidateursAbsents.join(', ')}.{' '}
+            <button type="button" className="rig-bouton rig-bouton--plat" onClick={() => setGrille((avant) => sans(avant, liquidateursAbsents))}>Retirer cette saisie</button>
+          </p>
+        )}
+
         {etapeSelection && lignesEnrolement.length > 0 && (
           // La grille d'enrôlement de RIG v2 (ultDGVEnrolement, OPE_SELECT_PC.cs:311-409) : une ligne par liquidateur des PC affichées.
           <section aria-label="Grille d'enrolement" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
@@ -927,6 +997,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                                 aria-label={`Huissier utilisé si vide ci-dessus — ${g.liquidateur}`} value={c.huissier}
                                 onChange={(e) => changerChamp(g.liquidateur, 'huissier', e.target.value)}>
                           <option value="">(aucun)</option>
+                          {c.huissier !== '' && !huissiers.some((h) => String(h.id) === c.huissier) && <option value={c.huissier}>n° {c.huissier} (n’est plus au répertoire)</option>}
                           {huissiers.map((h) => <option key={h.id} value={String(h.id)}>{h.nom}</option>)}
                         </select>
                         {g.sansHuissier > 0 && (
@@ -949,7 +1020,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
           // L'« Enrôlement sur requête » de RIG v2 (2-3 Enrolement Requete\OPE_ENROLEMENT_REQUETE.cs) : une requête PAR PC, par lot. Chaque ligne
           // part seule (son refus n'empêche pas les autres) ; un champ refusé est rouge avec son message, une ligne écrite montre ce qu'elle a fait.
           <section aria-label="Enrolement sur requete" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
-            <div className="rig-kicker">Enrôlement sur requête : une requête par procédure ({pcsRequetes.length})</div>
+            <div className="rig-kicker">Enrôlement sur requête : une requête par procédure ({lignesRequetes.length})</div>
             <div className="rig-table-cadre">
               <table className="rig-table rig-eg-table rig-eg-parlot__grille">
                 <thead>
@@ -960,46 +1031,50 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                   </tr>
                 </thead>
                 <tbody>
-                  {pcsRequetes.map((l) => {
-                    const id = l.id as number
-                    const r = resultatsRequetes[id]
-                    const ecrite = r?.etat === 'ecrite'
+                  {lignesRequetes.map(({ id, numPc, lue, resultat: r, ecrite, disparue, sansReponse }) => {
+                    const champs = ecrite && r ? r.champs : requeteDe(id)
                     const colonnes = ColonnesRequete.filter((c) => facturerRequetes || c.champ !== 'articles')
                     // Un refus sans champ de la grille (la PC bloquée, le client de la facture…) : sous la ligne.
                     const autres = r ? Object.entries(r.erreurs).filter(([cle]) => cle !== ClePcRequete && !colonnes.some((c) => c.cle === cle)).map(([, m]) => m) : []
                     const erreurLigne = r?.etat === 'refusee' && (Object.keys(r.erreurs).length === 0 || autres.length > 0)
-                      ? (autres.length > 0 ? autres.join(' ') : r.message) : null
+                      ? (autres.length > 0 ? autres.join(' ') : r.message)
+                      : disparue ? `${numPc} n’est plus à clôturer : enrôlée ou sortie de la sélection depuis. Sa requête ne part pas.`
+                      : sansReponse ? `${numPc} est partie sans réponse : vérifiez dans « Enrolement / requete » si elle est enrôlée.` : null
                     return (
                       <Fragment key={id}>
                         <tr className={r?.etat === 'refusee' ? 'rig-eg-ligne--erreur' : ecrite ? 'rig-eg-parlot__ecrite' : undefined} data-etat={r?.etat ?? 'a-faire'}>
-                          <td title={l.affaire} className={r?.erreurs[ClePcRequete] ? 'rig-eg-parlot__cellule rig-eg-parlot__cellule--erreur' : undefined}
+                          <td title={lue?.affaire} className={r?.erreurs[ClePcRequete] ? 'rig-eg-parlot__cellule rig-eg-parlot__cellule--erreur' : undefined}
                               aria-invalid={r?.erreurs[ClePcRequete] ? true : undefined}>
-                            {l.numPc}<div className="rig-lm-identite__objet">{l.affaire}{l.auForfait ? ' · au forfait' : ''}</div>
+                            {numPc}<div className="rig-lm-identite__objet">{lue?.affaire}{lue?.auForfait ? ' · au forfait' : ''}</div>
                             {r?.erreurs[ClePcRequete] && <span className="rig-saisie-champ__erreur">{r.erreurs[ClePcRequete]}</span>}
                           </td>
                           {colonnes.map((c) => {
                             const message = r?.erreurs[c.cle]
-                            const valeur = requeteDe(id)[c.champ]
-                            const libelle = `${c.libelle} — ${l.numPc}`
+                            const valeur = champs[c.champ]
+                            const libelle = `${c.libelle} — ${numPc}`
                             return (
                               <td key={c.champ} className={message ? 'rig-eg-parlot__cellule rig-eg-parlot__cellule--erreur' : 'rig-eg-parlot__cellule'}>
                                 {c.type === 'lignes'
                                   ? <textarea className="rig-saisie-champ__saisie" rows={2} aria-label={libelle} aria-invalid={message ? true : undefined}
-                                              placeholder={c.indication} value={valeur} readOnly={ecrite} onChange={(e) => changerRequete(id, c.champ, e.target.value)} />
+                                              placeholder={c.indication} value={valeur} readOnly={ecrite || !lue} onChange={(e) => changerRequete(id, c.champ, e.target.value)} />
                                   : <input className="rig-saisie-champ__saisie" type={c.type} aria-label={libelle} aria-invalid={message ? true : undefined}
-                                           placeholder={c.indication} value={valeur} readOnly={ecrite} onChange={(e) => changerRequete(id, c.champ, e.target.value)} />}
+                                           placeholder={c.indication} value={valeur} readOnly={ecrite || !lue} onChange={(e) => changerRequete(id, c.champ, e.target.value)} />}
                                 {message && <span className="rig-saisie-champ__erreur">{message}</span>}
                               </td>
                             )
                           })}
                           <td>{r ? <PointEtat teinte={ecrite ? 'vert' : r.etat === 'refusee' ? 'rouge' : 'gris'}>
                                      {ecrite ? 'enrôlée' : r.etat === 'refusee' ? 'à corriger' : 'démonstration'}</PointEtat>
-                                 : <PointEtat teinte="gris">à enrôler</PointEtat>}</td>
+                                 : <PointEtat teinte={disparue || sansReponse ? 'orange' : 'gris'}>{disparue ? 'ne part pas' : sansReponse ? 'à vérifier' : lue ? 'à enrôler' : 'pas encore relue'}</PointEtat>}</td>
                         </tr>
                         {erreurLigne && (
-                          <tr className="rig-eg-ligne-erreur"><td colSpan={colonnes.length + 2}><span className="rig-eg-ligne__erreur">{erreurLigne}</span></td></tr>
+                          <tr className="rig-eg-ligne-erreur"><td colSpan={colonnes.length + 2}><span className="rig-eg-ligne__erreur">{erreurLigne}</span>
+                            {sansReponse && !disparue && <>{' '}<button type="button" className="rig-bouton rig-bouton--plat"
+                              onClick={() => setRequetesParties((avant) => avant.filter((x) => x !== id))}>{numPc} n’est pas enrôlée : la renvoyer</button></>}
+                            {(disparue || sansReponse) && <>{' '}<button type="button" className="rig-bouton rig-bouton--plat" onClick={() => retirerRequete(id)}>Retirer {numPc} de la grille</button></>}
+                          </td></tr>
                         )}
-                        {ecrite && <tr className="rig-eg-parlot__message"><td colSpan={colonnes.length + 2}>{r.message}</td></tr>}
+                        {ecrite && <tr className="rig-eg-parlot__message"><td colSpan={colonnes.length + 2}>{r?.message}</td></tr>}
                       </Fragment>
                     )
                   })}
@@ -1020,9 +1095,9 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
               <span>Facturation : la facture de chaque enrôlement, au compte de la PC hors forfait (articles saisis, sinon ceux des évènements)</span>
             </label>
             <div>
-              <button className="rig-bouton rig-bouton--fort" disabled={envoi || pcsRequetes.every((l) => resultatsRequetes[l.id as number]?.etat === 'ecrite')}
-                      onClick={() => void enrolerRequetes(pcsRequetes)}>
-                Enrôler les requêtes ({pcsRequetes.filter((l) => resultatsRequetes[l.id as number]?.etat !== 'ecrite').length})
+              <button className="rig-bouton rig-bouton--fort" disabled={envoi || requetesAEnvoyer.length === 0}
+                      onClick={() => void enrolerRequetes(requetesAEnvoyer)}>
+                Enrôler les requêtes ({requetesAEnvoyer.length})
               </button>
             </div>
           </section>

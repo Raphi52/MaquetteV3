@@ -23,6 +23,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
+import { IconeMenu } from '../accueil/IconeMenu'
 import { BarreListe } from '../composants/BarreListe'
 import { annonceRepond, Avatar, ouvrirHorsGreffe, Picto, Surligne, Touche } from '../composants/Palette'
 import {
@@ -222,7 +223,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
             {titre('Ecrans', vue.ecrans.length)}
             {vue.ecrans.map((e) => (
               <div key={e.code} className="rig-palette__ligne" onClick={() => aller('ecran', e.code)}>
-                <Picto nom="ecran" />
+                <IconeMenu ecran={e.code} classe="rig-palette__vue" />
                 <span className="rig-palette__texte"><span className="rig-palette__t1"><Surligne texte={e.libelle} saisie={texte} /></span>
                   <span className="rig-palette__t2">Ouvrir l ecran</span></span>
               </div>

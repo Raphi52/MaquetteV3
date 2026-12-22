@@ -295,7 +295,7 @@ export const WIDGETS: Readonly<Record<string, Widget>> = {
     Corps: ({ vue: { favoris }, large, haut, agir }) => {
       if (large < ETROIT) return <Petit nombre={favoris.length} texte={pluriel(favoris.length, 'écran', 'écrans')} noms={favoris.map((f) => [f.nom, 0])} haut={haut} />
       if (!favoris.length) return <Vide>L'étoile d'un écran, dans les volets du dock, le met ici.</Vide>
-      return <Liste large={large} haut={haut} lignes={favoris.map((f) => <Ligne key={f.code} nom={f.nom} detail={f.detail} repere={somme(f.attentes) || ''} calme icone={<u className="na-w__avatar"><IconeMenu ecran={f.code} classe="na-icone" /></u>} ouvrir={() => agir({ geste: 'ouvrir', valeur: f.code })} />)} />
+      return <Liste large={large} haut={haut} lignes={favoris.map((f) => <Ligne key={f.code} nom={f.nom} detail={f.detail} repere={somme(f.attentes) || ''} calme icone={<IconeMenu ecran={f.code} classe="na-w__vue" />} ouvrir={() => agir({ geste: 'ouvrir', valeur: f.code })} />)} />
     },
   },
   equipe: {
