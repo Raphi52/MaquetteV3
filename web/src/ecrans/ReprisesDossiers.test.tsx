@@ -239,7 +239,8 @@ describe('Messagerie', () => {
     saisir('Texte du modèle', 'Texte saisi')
     expect(poste.entiere()).toBe(true)
     expect(poste.garde()).toContain('Texte saisi')
-    expect(poste.garde()).not.toMatch(/Sujet lu|Texte lu/)
+    expect(poste.garde()).not.toMatch(/Sujet lu/)
+    expect(poste.garde()!.match(/Texte lu/g)).toHaveLength(1)   // ce que l'agent avait sous les yeux du champ touche, seul
 
     let ok = false
     const corrige = modele({ type: 'RELANCE', libelleEcran: 'Relance', sujet: 'Sujet du collègue' })
@@ -326,19 +327,19 @@ describe('Modèles de courriers', () => {
   const corps = (...p: string[]) => `<div class="WordSection1">${p.map((t) => `<p class="MsoNormal">${t}</p>`).join('')}</div>`
   const [Debut, Un, Deux, Fin] = ['Madame, Monsieur,', 'Premier passage.', 'Second passage.', 'Salutations.'] as const
   const Lu = [Debut, Un, Deux, Fin]
-  const dossiers = [{ edition: 10, libelle: 'A', demande: 'D1', le: '2026-11-23T09:00:00' }, { edition: 11, libelle: 'B', demande: 'D2', le: '2026-11-20T09:00:00' }]
+  const dossiers = [{ cle: 'E10', libelle: 'A', demande: 'D1', le: '2026-11-23T09:00:00' }, { cle: 'E11', libelle: 'B', demande: 'D2', le: '2026-11-20T09:00:00' }]
   /** Les versions du modele, de la premiere a la derniere : sans numero, le serveur rend la derniere. */
   const pont = (versions: string[], plus: object = {}) => ({
     'EcranModelesCourriers.Ouvrir': () => ({ mode: 'serveur', message: null,
-      modeles: ['KBIS', 'RELANCE'].map((code) => ({ code, libelle: `Lettre ${code}`, editions: 1, version: 1, modifieLe: null })) }),
+      modeles: ['KBIS', 'RELANCE'].map((code) => ({ code, libelle: `Lettre ${code}`, editions: 1, version: 1, modifieLe: null, entite: null, retire: false })) }),
     'EcranModelesCourriers.Modele': (code: unknown, version: unknown) => {
       const n = (version as number | null) ?? versions.length
       return { message: null, modele: { code, libelle: `Lettre ${String(code)}`, styles: '@page WordSection1 {size:595.3pt 841.9pt;}', corps: versions[n - 1],
-        version: n, derniere: versions.length, versions: [], images: [], fusion: [], dossiers, peutModifier: true } }
+        version: n, derniere: versions.length, versions: [], images: [], fusion: [], dossiers, peutModifier: true, entite: null, retire: false } }
     },
     'EcranModelesCourriers.Passages': () => [],
-    'EcranModelesCourriers.Remplir': (_: unknown, c: unknown, editions: unknown) => ({ message: null,
-      lettres: (editions as number[]).map((edition) => ({ edition, motif: null, corps: c ?? '', entete: null, images: [], champs: [] })) }),
+    'EcranModelesCourriers.Remplir': (_: unknown, c: unknown, cles: unknown) => ({ message: null,
+      lettres: (cles as string[]).map((dossier) => ({ dossier, motif: null, corps: c ?? '', entete: null, images: [], champs: [] })) }),
     ...plus,
   })
   const lettre = () => screen.getByRole('textbox', { name: 'Texte de la lettre' })
@@ -373,6 +374,23 @@ describe('Modèles de courriers', () => {
     cliquer('Enregistrer la version 2')
     await screen.findByText('Version 2 enregistrée.')
     expect(envoye(p, 'EcranModelesCourriers.Enregistrer')![0]).toMatchObject({ code: 'RELANCE', base: 1, corps: corps(Debut, 'Passage saisi.', Deux, Fin) })
+    expect(poste.garde()).toBeNull()
+  })
+
+  it('un courrier neuf commencé revient avec son nom et son genre ; annulé, il n’est plus gardé', async () => {
+    const poste = programme(<EcranModelesCourriers />)
+    poste.ouvrir(pont([corps(...Lu)]))
+    await waitFor(() => expect(texte()).toEqual(Lu))
+    cliquer('Nouveau courrier…')
+    fireEvent.change(screen.getByRole('textbox', { name: /^Nom du courrier/ }), { target: { value: 'Rappel de pièces' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Les affaires' }))
+    expect(poste.entiere()).toBe(true)
+
+    poste.ouvrir(pont([corps(...Lu)]))
+    await waitFor(() => expect(texte()).toEqual(Lu))
+    expect(screen.getByRole('textbox', { name: /^Nom du courrier/ })).toHaveProperty('value', 'Rappel de pièces')
+    expect(screen.getByRole('radio', { name: 'Les affaires' })).toHaveProperty('checked', true)
+    cliquer('Annuler')
     expect(poste.garde()).toBeNull()
   })
 

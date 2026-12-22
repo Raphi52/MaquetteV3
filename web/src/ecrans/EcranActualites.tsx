@@ -40,7 +40,7 @@ import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Saisie, useSession, type PontDeSession, type VueDeSession } from '../session'
 import {
   BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, Pastille, PiedListe,
-  actionsExportCopie, normaliser, useSelectionListe, type Teinte,
+  actionsExportCopie, normaliser, rouvrirCriteres, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
 import { Exemple, ZoneSaisir } from './formes/commun'
 
@@ -115,9 +115,11 @@ const Editions = {
 
 const pont: PontDeSession<VueActualites> = {
   ouvrir: () => appeler<VueActualites>('EcranActualites.Ouvrir'),
+  rouvrir: (saisie) => appeler<VueActualites>('EcranActualites.Rouvrir', saisie),
   agir: (session, geste, valeur) => appeler<VueActualites>('EcranActualites.Agir', session, geste, valeur),
   fermer: (session) => appeler<void>('EcranActualites.Fermer', session),
   finit: (geste, vue) => (geste === 'Publier' || geste === 'Enregistrer') && vue.statutRendu === 'ok',
+  ecrit: (geste) => geste === 'Publier' || geste === 'Enregistrer',
 }
 
 type AttributsZone = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'defaultValue' | 'onChange' | 'onInput'>
@@ -137,7 +139,7 @@ function ZoneDeSaisie({ valeur, changer, ...attributs }: AttributsZone & { valeu
 }
 
 export function EcranActualites() {
-  const [vue, geste] = useSession(pont)
+  const [vue, geste, reprise] = useSession(pont)
   const [filtreRapide, setFiltreRapide] = useState('')
   const liste = vue?.liste ?? []
   const cherche = filtreRapide.trim()
@@ -146,6 +148,8 @@ export function EcranActualites() {
   const affichees = cherche === ''
     ? lignesIndexees
     : lignesIndexees.filter(({ b }) => normaliser([b.libelle, b.titre, b.message, b.auteur].join(' ')).includes(chercheNormal))
+  // « Saisie » (la colonne de gauche) est repliee a chaque demarrage : une actualite revenue y resterait cachee.
+  useEffect(() => { if (reprise) rouvrirCriteres() }, [reprise])
   const selection = useSelectionListe(affichees.map((x) => x.cle))
   if (vue === null) return <div className="rig-proc__corps rig-proc__corps--simple"><p className="rig-vide rig-panneau" role="status">Chargement des actualités…</p></div>
   const n = affichees.length
@@ -158,7 +162,7 @@ export function EcranActualites() {
   const edition = Editions[branchee ? vue.edition ?? 'ajout' : 'ajout']
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>{edition.titre}</div>

@@ -16,7 +16,9 @@
 //  - un CHAMP est une pastille qu'on ne casse pas en tapant ; elle montre la valeur du dossier, comme sur le papier. « { » ouvre la liste ;
 //  - un PASSAGE COMMUN (un paragraphe que d'autres modeles portent aussi) modifie se change, au choix de l'agent, dans ce courrier ou dans tous ;
 //  - l'ESSAI remplit la lettre avec les derniers vrais courriers du modele et dit ce qui cloche (champ vide, adresse trop longue, page de plus) ;
-//  - chaque enregistrement est une VERSION, qu'on retablit.
+//  - chaque enregistrement est une VERSION, qu'on retablit ;
+//  - un COURRIER NEUF part d'une page blanche ou de la copie de la lettre ouverte (conv-3072) : il ne vit que dans la V3, se remplit avec n'importe quel dossier
+//    de son genre (affaire, procedure collective, registre), et les agents le trouvent dans ces dossiers des sa creation.
 //
 // LE PROGRAMME ROUVERT (plan-faba250a, lot 6, 22/12/2026) : la lettre en cours revient avec ses changements. Seuls les passages changes sont gardes
 // (modelesCourriers/reprise.ts), reposes sur la derniere version du modele : ce qu'un collegue y a enregistre entre-temps reste.
@@ -34,6 +36,7 @@ import { BarreFamilles } from './modelesCourriers/BarreFamilles'
 import { Carte, Geste, LigneModele, ListeModeles, parcourir, pluriel, type ModeleResume } from './modelesCourriers/Cartes'
 import { Editeur, dessinerLettre, type ChampAPoser, type MenuChamps, type StyleAuCurseur } from './modelesCourriers/editeur'
 import { FAMILLES, rangFamille } from './modelesCourriers/familles'
+import { Genres, genre, type Entite } from './modelesCourriers/genres'
 import { Habit } from './modelesCourriers/habit'
 import { lireModele, plier, reperesEntiers, resume, type Changements } from './modelesCourriers/modele'
 import { preparerPolices, zonesTropPleines, type Feuille } from './modelesCourriers/page'
@@ -41,23 +44,35 @@ import { appliquer, comparer, couper, reunir, type LettreGardee } from './modele
 
 interface Version { numero: number; auteur: string; le: string | null; resume: string }
 interface Image { nom: string; donnees: string }
-interface Dossier { edition: number; libelle: string; demande: string; le: string }
+/** « E448… » : un courrier deja demande ; « D279… » : un dossier du greffe. */
+interface Dossier { cle: string; libelle: string; demande: string; le: string | null }
 interface Modele {
   code: string; libelle: string; styles: string; corps: string; version: number; derniere: number; versions: Version[]
-  images: Image[]; fusion: Image[]; dossiers: Dossier[]; peutModifier: boolean
+  images: Image[]; fusion: Image[]; dossiers: Dossier[]; peutModifier: boolean; entite?: Entite | null; retire?: boolean
 }
 interface Lettre {
-  edition: number; motif: string | null; corps: string; entete: string | null; images: Image[]
+  dossier: string; motif: string | null; corps: string; entete: string | null; images: Image[]
   champs: { etape: string; operation: string; ult: string; valeur: string }[]
 }
 interface Vue { mode: string; message: string | null; modeles: ModeleResume[] }
 interface Resultat { ok: boolean; message: string; version: { numero: number; autresModeles: string[] } | null }
+
+/** Le courrier a creer, tel que l'agent le remplit : la copie de la lettre ouverte, une page a l'en-tete du greffe ou une page blanche. */
+interface Creation { nom: string; depart: 'copie' | 'entete' | 'blanche'; entite: Entite | null }
 
 /** Un dossier essaye : ses pages, et ce qui cloche. */
 interface Essai { dossier: Dossier; pages: number; problemes: string[] }
 
 /** Au-dela, la liste des modeles trouves demande de preciser ; et ce que montre la carte des plus envoyes. */
 const TROUVES_AU_PLUS = 200, PLUS_ENVOYES = 60
+
+/** Le genre de dossier que les champs d'une lettre demandent (etapes du dossier, Serveur/Socle/Editions/CourriersNeufs.cs) : propose, l'agent en decide. */
+function genreDe(m: Modele): Entite | null {
+  if (m.entite) return m.entite
+  if (/\{~\s*(enteteEditionRcs|caractéristiques|greffe)\b/i.test(m.corps)) return 'DOSSIER_RCS'
+  if (/\{~\s*(Instance|Partie|appel affaire|décision judiciaire)/i.test(m.corps)) return 'INSTANCE'
+  return /\{~\s*(Affichage|Organes)/i.test(m.corps) ? 'PROC_COLL' : null
+}
 
 /** Les balises que tout modele peut porter : elles viennent du greffe ou de la demande, pas du dossier. */
 const BalisesDuGreffe: readonly { brut: string; libelle: string }[] = [
@@ -101,7 +116,12 @@ export function EcranModelesCourriers() {
   const [modele, setModele] = useState<Modele | null>(null)
   const [ouverture, setOuverture] = useState<string | null>(null)
   const [enAttente, setEnAttente] = useState<string | null>(null)
-  const [edition, setEdition] = useRepere<number | null>('dossier de la lettre', null)
+  const [dossier, setDossier] = useRepere<string | null>('dossier de la lettre', null)
+  /** Les dossiers que l'agent a cherches pour ce courrier, avant ceux que le serveur propose. */
+  const [trouves, setTrouves] = useState<readonly Dossier[]>([])
+  const [autre, setAutre] = useState('')
+  const [creation, setCreation] = useBrouillon<Creation | null>('courrier neuf', null)
+  const [retrait, setRetrait] = useState(false)
   const [lettre, setLettre] = useState<Lettre | null>(null)
   const [communs, setCommuns] = useState<ReadonlyMap<number, number>>(new Map())
   const [ecarts, setEcarts] = useState<Changements | null>(null)
@@ -186,8 +206,13 @@ export function EcranModelesCourriers() {
       setEssais(null)
       setConfirmer(false)
       setFinale(false)
+      setTrouves([])
+      setAutre('')
+      // A l'ouverture de l'ecran (liste pas encore lue), le courrier neuf que l'agent nommait revient avec lui.
+      if (vue) setCreation(null)
+      setRetrait(false)
       const { dossiers } = r.modele
-      setEdition((avant) => (reprise && dossiers.some((d) => d.edition === avant) ? avant : dossiers[0]?.edition ?? null))
+      setDossier((avant) => (reprise && dossiers.some((d) => d.cle === avant) ? avant : dossiers[0]?.cle ?? null))
       setModele(r.modele)
       void appeler<{ paragraphe: number; modeles: number }[]>('EcranModelesCourriers.Passages', code)
         .then((p) => setCommuns(new Map((p ?? []).map((x) => [x.paragraphe, x.modeles]))))
@@ -302,23 +327,23 @@ export function EcranModelesCourriers() {
     }
   }, [modele, relire])
 
-  /** Le texte en cours, rempli par le serveur avec ces editions (aucune : sans dossier). */
-  const remplir = useCallback(async (code: string, editions: number[]): Promise<Lettre[] | null> => {
+  /** Le texte en cours, rempli par le serveur avec ces dossiers (aucun : la lettre nue). */
+  const remplir = useCallback(async (code: string, dossiers: string[]): Promise<Lettre[] | null> => {
     const e = editeur.current
     if (!e) return null
-    const r = await appeler<{ message: string | null; lettres: Lettre[] }>('EcranModelesCourriers.Remplir', code, e.corpsARemplir() + Sondes, editions)
+    const r = await appeler<{ message: string | null; lettres: Lettre[] }>('EcranModelesCourriers.Remplir', code, e.corpsARemplir() + Sondes, dossiers)
     if (r.message) { setMessage(r.message); return null }
     return r.lettres
   }, [])
 
   /** Remplit la feuille avec le dossier choisi. */
-  const rafraichir = useCallback(async (m: Modele, ed: number | null): Promise<Lettre | null> => {
+  const rafraichir = useCallback(async (m: Modele, cle: string | null): Promise<Lettre | null> => {
     const tour = ++demande.current
     try {
-      const l = (await remplir(m.code, ed === null ? [] : [ed]))?.[0]
+      const l = (await remplir(m.code, cle === null ? [] : [cle]))?.[0]
       if (!l || tour !== demande.current || !editeur.current) return null
       if (l.motif) { setMessage(l.motif); return null }
-      editeur.current.remplir({ corps: sansSondes(l.corps).corps, entete: l.entete, images: table(l.images) }, ed === null)
+      editeur.current.remplir({ corps: sansSondes(l.corps).corps, entete: l.entete, images: table(l.images) }, cle === null)
       setPages(editeur.current.pages)
       setFois(editeur.current.repetitions())
       setLettre(l)
@@ -329,7 +354,7 @@ export function EcranModelesCourriers() {
     }
   }, [remplir])
 
-  useEffect(() => { if (modele) void rafraichir(modele, edition) }, [modele, edition, rafraichir])
+  useEffect(() => { if (modele) void rafraichir(modele, dossier) }, [modele, dossier, rafraichir])
 
   useEffect(() => {
     editeur.current?.marquer(communs, editeur.current.changements().modifies)
@@ -380,7 +405,7 @@ export function EcranModelesCourriers() {
     if (!editeur.current?.poserChamp(c) || !modele) return
     setMessage(null)
     // Le serveur dit la vraie valeur (une date de generation, une adresse sur plusieurs lignes, un passage qui sort plusieurs fois).
-    void rafraichir(modele, edition)
+    void rafraichir(modele, dossier)
   }
 
   function choisir(i: number) {
@@ -422,11 +447,12 @@ export function EcranModelesCourriers() {
       const r = await appeler<Resultat>('EcranModelesCourriers.Enregistrer',
         { code: modele.code, base: modele.derniere, corps: e.corps(), resume: resumeDe(ecarts), communs: aussi })
       if (r.ok) {
-        const garde = edition
+        const garde = { dossier, trouves }
         setGardee(null)
         finDeSaisie()
         await ouvrir(modele.code)
-        setEdition(garde)
+        setTrouves(garde.trouves)
+        setDossier(garde.dossier)
         setVue((v) => (v ? { ...v, modeles: v.modeles.map((m) => (m.code === modele.code ? { ...m, version: r.version?.numero ?? m.version } : m)) } : v))
       }
       setMessage(r.message)
@@ -446,7 +472,7 @@ export function EcranModelesCourriers() {
     editeur.current.ouvrir(r.modele.corps, table(r.modele.images), modele.peutModifier, true)
     remise.current = { numero: v.numero, corps: editeur.current.corps() }
     relire()
-    void rafraichir(modele, edition)
+    void rafraichir(modele, dossier)
     setMessage(`La version ${v.numero} est dans la lettre : enregistrez pour la garder.`)
   }
 
@@ -457,19 +483,78 @@ export function EcranModelesCourriers() {
     setGardee(null)
     setConfirmer(false)
     relire()
-    void rafraichir(modele, edition)
+    void rafraichir(modele, dossier)
     setMessage('Changements annulés.')
+  }
+
+  // ------------------------------------------------------------------ creer, retirer, choisir un dossier
+
+  /** Relit la liste : le courrier cree (ou retire) y prend sa place. */
+  const relireListe = async () => {
+    const v = await appeler<Vue>('EcranModelesCourriers.Ouvrir')
+    if (v.mode === 'serveur') setVue(v)
+  }
+
+  const creer = async () => {
+    if (!creation?.entite) return
+    setOccupe(true)
+    try {
+      const r = await appeler<{ ok: boolean; message: string; code: string | null }>('EcranModelesCourriers.Creer', {
+        libelle: creation.nom.trim(), entite: creation.entite, depuis: creation.depart === 'copie' ? modele?.code ?? null : null, enTete: creation.depart === 'entete' })
+      if (r.ok && r.code) {
+        await Promise.all([ouvrir(r.code), relireListe()])
+        setRecherche('')
+      }
+      setMessage(r.message)
+    } catch {
+      setMessage('Aucun courrier n’est créé : le serveur n’a pas répondu.')
+    } finally { setOccupe(false) }
+  }
+
+  const retirer = async (retire: boolean) => {
+    if (!modele) return
+    setOccupe(true)
+    try {
+      const r = await appeler<{ ok: boolean; message: string }>('EcranModelesCourriers.Retirer', modele.code, retire)
+      if (r.ok) {
+        setModele({ ...modele, retire })
+        await relireListe()
+      }
+      setMessage(r.message)
+    } catch {
+      setMessage('Rien n’est changé : le serveur n’a pas répondu.')
+    } finally {
+      setOccupe(false)
+      setRetrait(false)
+    }
+  }
+
+  /** Remplit le courrier avec un dossier du greffe, cherche par son numero ou son nom : le premier trouve, les autres a la suite dans la liste. */
+  const chercherDossier = async () => {
+    if (!modele || autre.trim() === '') return
+    const r = await appeler<Dossier[] | null>('EcranModelesCourriers.Dossiers', modele.code, autre.trim()).catch(() => null)
+    if (!r) { setMessage('Le serveur n’a pas pu chercher ce dossier.'); return }
+    if (r.length === 0) { setMessage(`Aucun dossier ne porte « ${autre.trim()} ».`); return }
+    setTrouves(r)
+    setDossier(r[0]!.cle)
+    setMessage(r.length === 1 ? null : `${r.length} dossiers correspondent : la lettre montre le premier, les autres sont dans la liste.`)
   }
 
   // ------------------------------------------------------------------ l'essai
 
+  const dossiers = useMemo<readonly Dossier[]>(() => {
+    const vus = new Set(trouves.map((d) => d.cle))
+    return [...trouves, ...(modele?.dossiers ?? []).filter((d) => !vus.has(d.cle))].slice(0, 30)
+  }, [modele, trouves])
+
   const essayer = async () => {
     const e = editeur.current
     const racine = hoteEssai.current
-    if (!e || !modele || !racine || modele.dossiers.length === 0) return
+    if (!e || !modele || !racine || dossiers.length === 0) return
     setOccupe(true)
     try {
-      const ids = modele.dossiers.map((d) => d.edition)
+      const essayes = dossiers.slice(0, 10)
+      const ids = essayes.map((d) => d.cle)
       const lettres = await remplir(modele.code, ids)
       const avant = ecarts ? (await appeler<{ lettres: Lettre[] }>('EcranModelesCourriers.Remplir', modele.code, null, ids)).lettres : null
       if (!lettres) return
@@ -479,8 +564,8 @@ export function EcranModelesCourriers() {
         racine.append(h)
         return dessinerLettre(h, modele.styles, sansSondes(l.corps).corps, l.entete, new Map([...table(modele.images), ...table(l.images)]))
       }
-      const bilan = modele.dossiers.map((d): Essai => {
-        const l = lettres.find((x) => x.edition === d.edition)
+      const bilan = essayes.map((d): Essai => {
+        const l = lettres.find((x) => x.dossier === d.cle)
         if (!l || l.motif) return { dossier: d, pages: 0, problemes: [l?.motif ?? 'Ce dossier n’a pas été rempli.'] }
         const f = mettre(l)
         const vides = new Set<string>()
@@ -489,7 +574,7 @@ export function EcranModelesCourriers() {
         })
         const problemes = [...vides].map((v) => `« ${v} » est vide dans ce dossier`)
         if (zonesTropPleines(f) > 0) problemes.push('Un cadre de l’en-tête (adresse, références) est trop petit pour ce dossier')
-        const base = avant?.find((x) => x.edition === d.edition && !x.motif)
+        const base = avant?.find((x) => x.dossier === d.cle && !x.motif)
         const pagesAvant = base ? mettre(base).pages : f.pages
         if (f.pages > pagesAvant) problemes.push(`La lettre passe de ${pluriel(pagesAvant, 'page')} à ${f.pages}`)
         return { dossier: d, pages: f.pages, problemes }
@@ -509,8 +594,8 @@ export function EcranModelesCourriers() {
 
   /** Dessine la lettre telle qu'elle s'imprime, avec le texte et le dossier du moment. */
   const dessinerFinale = async (dans: HTMLElement | null): Promise<Feuille | null> => {
-    if (!modele || edition === null || !dans) return null
-    const l = await rafraichir(modele, edition)
+    if (!modele || dossier === null || !dans) return null
+    const l = await rafraichir(modele, dossier)
     return l ? dessinerLettre(dans, modele.styles, sansSondes(l.corps).corps, l.entete, new Map([...table(modele.images), ...table(l.images)])) : null
   }
 
@@ -518,7 +603,7 @@ export function EcranModelesCourriers() {
     if (!finale) return
     void dessinerFinale(hoteFinale.current).then((f) => { if (f) setPages(f.pages) })
     // Redessinee a chaque dossier choisi ; le texte ne change pas tant qu'elle est montree.
-  }, [finale, edition, modele])
+  }, [finale, dossier, modele])
 
   const imprimer = async () => {
     setOccupe(true)
@@ -539,7 +624,7 @@ export function EcranModelesCourriers() {
     try {
       if (!await dessinerFinale(hoteImpression.current) || !modele) return
       document.body.classList.add('rig-mc-imprime')
-      const chemin = await appeler<string | null>('EcranModelesCourriers.Pdf', `${modele.code}-${edition}`, true)
+      const chemin = await appeler<string | null>('EcranModelesCourriers.Pdf', `${modele.code}-${dossier}`, true)
       if (chemin) setReflet((n) => n + 1)
       setMessage(chemin
         ? `Aperçu PDF ouvert (${chemin.split(/[\\/]/).pop()}) : la feuille imprimée, fabriquée par le même moteur que l’écran.`
@@ -564,12 +649,13 @@ export function EcranModelesCourriers() {
   const placeMenu = menu && boiteCadre ? {
     top: Math.max(8, Math.min(menu.haut - boiteCadre.top + 4, boiteCadre.height - 330)), left: Math.max(8, Math.min(menu.gauche - boiteCadre.left, boiteCadre.width - 340)),
   } : { top: 8, left: 8 }
-  const sansPapier = edition === null ? 'Aucun courrier de ce modèle n’a ses données dans la base : il n’y a pas de dossier avec lequel l’imprimer.' : undefined
+  const sansPapier = dossier === null ? 'Aucun courrier de ce modèle n’a ses données dans la base : il n’y a pas de dossier avec lequel l’imprimer.' : undefined
   const forme = (c: 'gras' | 'italique' | 'souligne' | 'puces' | 'numeros', nom: string, dessin: React.ReactNode) => (
     <button type="button" className="rig-mc-forme" aria-label={nom} title={nom} aria-pressed={style[c]} disabled={!modifiable}
             onMouseDown={(e) => e.preventDefault()} onClick={() => editeur.current?.commande(c)}>{dessin}</button>
   )
   const modeles = vue?.modeles ?? [], ouvert = modeles.find((m) => m.code === modele?.code)
+  const crees = modeles.filter((m) => m.entite), repris = modeles.filter((m) => !m.entite)
   /** Un modele choisi dans une liste : elle se referme. */
   const prendre = (code: string) => { setCherche(false); choisirModele(code) }
   const attente = !vue ? 'Lecture des modèles du greffe…' : ouverture ? `Ouverture de ${ouverture}…` : vue.message
@@ -599,8 +685,15 @@ export function EcranModelesCourriers() {
                 <Objet nom={FAMILLES[rangFamille(modele)]!.objet} classe="rig-mc-objet" />
                 <b title={modele.libelle}>{modele.libelle || modele.code}</b>
                 <small>{modele.code}{ouvert && ouvert.editions > 0 ? ` · ${pluriel(ouvert.editions, 'courrier')}` : ''} · {pluriel(pages, 'page')}</small>
-                {modele.dossiers.length === 0 && <span className="rig-etat rig-etat--attente" title={sansPapier}>Sans dossier</span>}
+                {modele.entite && <span className="rig-etat" title="Les dossiers où les agents trouvent ce courrier">{genre(modele.entite)?.nom}</span>}
+                {modele.retire && <span className="rig-etat rig-etat--attente" title="Les dossiers ne le proposent plus">Retiré</span>}
+                {dossiers.length === 0 && <span className="rig-etat rig-etat--attente" title={sansPapier}>Sans dossier</span>}
                 {!modele.peutModifier && <span className="rig-etat rig-etat--attente">Lecture seule</span>}
+                {modele.entite && modele.peutModifier && (
+                  <button type="button" className="rig-mc-lien" disabled={occupe}
+                          title={modele.retire ? 'Le proposer de nouveau dans les dossiers' : 'Ne plus le proposer dans les dossiers ; les lettres déjà écrites restent'}
+                          onClick={() => (modele.retire ? void retirer(false) : setRetrait(true))}>{modele.retire ? 'Remettre en service' : 'Retirer…'}</button>
+                )}
               </div>
             )}
           </div>
@@ -619,11 +712,24 @@ export function EcranModelesCourriers() {
         <div className="rig-mc-colonne">
           <Carte objet="fichier" titre="Modèles" nombre={vue ? modeles.length : undefined} aide="les plus envoyés d’abord" classe="rig-mc-modeles">
             <div className="rig-mc-defile">
+              {crees.length > 0 && (
+                <>
+                  <p className="rig-mc-aide rig-mc-vide">Créés par le greffe</p>
+                  <ul className="rig-mc-liste" aria-label="Créés par le greffe">
+                    {crees.map((m) => <li key={m.code}><LigneModele modele={m} ouvert={m.code === modele?.code} choisir={prendre} /></li>)}
+                  </ul>
+                  <p className="rig-mc-aide rig-mc-vide">Les autres modèles</p>
+                </>
+              )}
               <ul className="rig-mc-liste" aria-label="Modèles les plus envoyés">
-                {modeles.slice(0, PLUS_ENVOYES).map((m) => <li key={m.code}><LigneModele modele={m} ouvert={m.code === modele?.code} choisir={prendre} /></li>)}
+                {repris.slice(0, PLUS_ENVOYES).map((m) => <li key={m.code}><LigneModele modele={m} ouvert={m.code === modele?.code} choisir={prendre} /></li>)}
               </ul>
-              {modeles.length > PLUS_ENVOYES && <p className="rig-mc-aide rig-mc-vide">Les {modeles.length - PLUS_ENVOYES} autres : par la recherche ou les familles du bas.</p>}
+              {repris.length > PLUS_ENVOYES && <p className="rig-mc-aide rig-mc-vide">Les {repris.length - PLUS_ENVOYES} autres : par la recherche ou les familles du bas.</p>}
             </div>
+            {modele?.peutModifier && (
+              <button type="button" className="rig-mc-essayer" disabled={occupe || creation !== null} title="Depuis une page blanche, l’en-tête du greffe ou la copie de la lettre ouverte"
+                      onClick={() => { setRetrait(false); setConfirmer(false); setCreation({ nom: '', depart: 'copie', entite: genreDe(modele) }) }}>Nouveau courrier…</button>
+            )}
           </Carte>
           <Carte objet="versions" titre="Versions" nombre={modele?.versions.length} classe="rig-mc-versions">
             <div className="rig-mc-defile">
@@ -665,7 +771,7 @@ export function EcranModelesCourriers() {
             <Geste objet="reperes" aria-pressed={repere} disabled={!modele || finale}
                    title="Montre à l’écran les champs, les passages communs, les paragraphes modifiés et ce que ce dossier ne remplit pas ; rien ne s’imprime"
                    onClick={() => setRepere((r) => !r)}>Afficher les repères</Geste>
-            <Geste objet="finale" aria-pressed={finale} disabled={!modele || edition === null} title={sansPapier ?? 'La lettre telle qu’elle sort de l’imprimante'}
+            <Geste objet="finale" aria-pressed={finale} disabled={!modele || dossier === null} title={sansPapier ?? 'La lettre telle qu’elle sort de l’imprimante'}
                    onClick={() => { if (!finale) setReflet((n) => n + 1); setFinale(!finale) }}>Lettre finale</Geste>
           </div>
         </div>
@@ -680,6 +786,46 @@ export function EcranModelesCourriers() {
                   <button type="button" className="rig-bouton" onClick={() => void ouvrir(enAttente)}>Perdre les changements</button>
                 </div>
               </div>
+            )}
+
+            {retrait && modele && (
+              <div className="rig-mc-dialogue rig-panneau" role="dialog" aria-label="Retirer ce courrier">
+                <div>Les agents ne trouveront plus <b>{modele.libelle}</b> dans {genre(modele.entite)?.pluriel}. Les lettres déjà écrites restent, et vous pourrez le remettre.</div>
+                <div className="rig-zone__actions">
+                  <button type="button" className="rig-bouton rig-bouton--fort" disabled={occupe} onClick={() => void retirer(true)}>Retirer</button>
+                  <button type="button" className="rig-bouton" onClick={() => setRetrait(false)}>Le garder</button>
+                </div>
+              </div>
+            )}
+
+            {creation && (
+              <form className="rig-mc-dialogue rig-panneau" role="dialog" aria-label="Nouveau courrier" onSubmit={(e) => { e.preventDefault(); void creer() }}>
+                <label>
+                  <b>Nom du courrier</b>, celui que les agents verront dans leurs dossiers<br />
+                  <input type="text" className="rig-saisie-champ__saisie" autoFocus maxLength={100} value={creation.nom} onChange={(e) => setCreation({ ...creation, nom: e.target.value })} />
+                </label>
+                <fieldset>
+                  <legend><b>Partir de</b></legend>
+                  {modele && (
+                    <label><input type="radio" name="depart" checked={creation.depart === 'copie'} onChange={() => setCreation({ ...creation, depart: 'copie', entite: creation.entite ?? genreDe(modele) })} />
+                      {' '}La copie de « {modele.libelle} », la lettre ouverte{ecarts ? ' (sans vos changements non enregistrés)' : ''}</label>
+                  )}
+                  <label><input type="radio" name="depart" checked={creation.depart === 'entete'} onChange={() => setCreation({ ...creation, depart: 'entete' })} />
+                    {' '}Une page à l’en-tête du greffe, avec l’adresse du destinataire et la date</label>
+                  <label><input type="radio" name="depart" checked={creation.depart === 'blanche'} onChange={() => setCreation({ ...creation, depart: 'blanche' })} /> Une page blanche</label>
+                </fieldset>
+                <fieldset>
+                  <legend><b>Pour quels dossiers ?</b> Les agents l’y trouveront, et ses champs s’y rempliront.</legend>
+                  {Genres.map((g) => (
+                    <label key={g.entite}><input type="radio" name="genre" checked={creation.entite === g.entite} onChange={() => setCreation({ ...creation, entite: g.entite })} />
+                      {' '}{g.pluriel[0]!.toUpperCase() + g.pluriel.slice(1)}</label>
+                  ))}
+                </fieldset>
+                <div className="rig-zone__actions">
+                  <button type="submit" className="rig-bouton rig-bouton--fort" disabled={occupe || creation.nom.trim() === '' || !creation.entite}>Créer le courrier</button>
+                  <button type="button" className="rig-bouton" onClick={() => setCreation(null)}>Annuler</button>
+                </div>
+              </form>
             )}
 
             {confirmer && ecarts && modele && (
@@ -701,7 +847,7 @@ export function EcranModelesCourriers() {
                   </fieldset>
                 )}
                 {essais && !essaiPerime && aRevoir > 0 && <div>L’essai trouve <b>{pluriel(aRevoir, 'dossier')} à revoir</b> sur {essais.length}.</div>}
-                {(!essais || essaiPerime) && modele.dossiers.length > 0 && (
+                {(!essais || essaiPerime) && dossiers.length > 0 && (
                   <div>Ce texte n’a pas été essayé sur de vrais dossiers.{' '}
                     <button type="button" className="rig-mc-lien" disabled={occupe} onClick={() => void essayer()}>L’essayer</button></div>
                 )}
@@ -755,7 +901,8 @@ export function EcranModelesCourriers() {
         </section>
 
         <div className="rig-mc-colonne rig-mc-colonne--droite">
-          <Carte objet="essai" titre="Essai" nombre={modele?.dossiers.length} aide={modele && modele.dossiers.length > 0 ? 'les derniers vrais courriers' : undefined} classe="rig-mc-essai">
+          <Carte objet="essai" titre="Essai" nombre={modele ? dossiers.length : undefined}
+                 aide={dossiers.length > 0 ? (modele?.entite ? 'les derniers vrais dossiers' : 'les derniers vrais courriers') : undefined} classe="rig-mc-essai">
             {essais && (
               <p className="rig-mc-bilan">
                 <span><b>{essais.length - aRevoir}</b> correcte{essais.length - aRevoir > 1 ? 's' : ''}</span>{' '}
@@ -763,19 +910,23 @@ export function EcranModelesCourriers() {
               </p>
             )}
             {essais && essaiPerime && ecarts && <p className="rig-mc-aide rig-mc-vide">La lettre a changé depuis cet essai.</p>}
+            {modele?.entite && (
+              <input type="search" className="rig-saisie-champ__saisie" aria-label="Chercher un dossier" placeholder="Autre dossier : numéro ou nom, Entrée" value={autre}
+                     onChange={(e) => setAutre(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void chercherDossier() } }} />
+            )}
             <div className="rig-mc-defile">
-              {modele && modele.dossiers.length > 0 && (
+              {modele && dossiers.length > 0 && (
                 <ul className="rig-mc-liste" aria-label="Dossiers de la lettre">
-                  {modele.dossiers.map((d) => {
-                    const r = essais?.find((x) => x.dossier.edition === d.edition)
+                  {dossiers.map((d) => {
+                    const r = essais?.find((x) => x.dossier.cle === d.cle)
                     return (
-                      <li key={d.edition}>
-                        <button type="button" className="rig-mc-ligne" aria-current={d.edition === edition} title="Remplir la lettre avec ce dossier" onClick={() => setEdition(d.edition)}>
+                      <li key={d.cle}>
+                        <button type="button" className="rig-mc-ligne" aria-current={d.cle === dossier} title="Remplir la lettre avec ce dossier" onClick={() => setDossier(d.cle)}>
                           <span className="rig-mc-ligne__tete">
                             <b>{d.libelle}</b>
                             {r && <span className={`rig-etat ${r.problemes.length > 0 ? 'rig-etat--alerte' : 'rig-etat--ok'}`}>{r.problemes.length > 0 ? 'À revoir' : 'Correcte'}</span>}
                           </span>
-                          <span className="rig-mc-aide">{[d.demande, jour(d.le), r && r.pages > 0 ? pluriel(r.pages, 'page') : ''].filter(Boolean).join(' · ')}</span>
+                          <span className="rig-mc-aide">{[d.demande, d.le ? jour(d.le) : '', r && r.pages > 0 ? pluriel(r.pages, 'page') : ''].filter(Boolean).join(' · ')}</span>
                           {r?.problemes.map((pb) => <span key={pb} className="rig-mc-probleme">{pb}</span>)}
                         </button>
                       </li>
@@ -783,23 +934,23 @@ export function EcranModelesCourriers() {
                   })}
                 </ul>
               )}
-              {modele && modele.dossiers.length === 0 && (
+              {modele && dossiers.length === 0 && (
                 <p className="rig-mc-aide rig-mc-vide">Aucun courrier de ce modèle n’a ses données dans la base : il n’y a pas de dossier pour l’essayer.</p>
               )}
               {!finale && fois > 1 && (
                 <p className="rig-mc-aide rig-mc-vide">Un passage sort {fois} fois avec ce dossier : ici vous en écrivez le modèle une fois, « Lettre finale » les montre toutes.</p>
               )}
             </div>
-            {modele && modele.dossiers.length > 0 && (
+            {modele && dossiers.length > 0 && (
               <button type="button" className="rig-mc-essayer" disabled={occupe} onClick={() => void essayer()}
-                      title="Remplit la lettre en cours avec chacun de ces courriers : un champ vide, un cadre d’adresse trop petit ou une page de plus ressortent">
-                {essais ? 'Essayer de nouveau' : `Essayer sur ${pluriel(modele.dossiers.length, 'vrai')} ${modele.dossiers.length > 1 ? 'courriers' : 'courrier'}`}
+                      title="Remplit la lettre en cours avec chacun de ces dossiers : un champ vide, un cadre d’adresse trop petit ou une page de plus ressortent">
+                {essais ? 'Essayer de nouveau' : `Essayer sur ${pluriel(Math.min(10, dossiers.length), 'vrai')} ${modele.entite ? 'dossier' : 'courrier'}${dossiers.length > 1 ? 's' : ''}`}
               </button>
             )}
           </Carte>
           <div className="rig-mc-carte rig-mc-gestes rig-panneau" role="group" aria-label="La lettre : PDF, impression, enregistrement">
-            <Geste objet="pdf" disabled={occupe || !modele || edition === null} title={sansPapier} onClick={() => void apercuPdf()}>Aperçu PDF</Geste>
-            <Geste objet="imprimante" disabled={occupe || !modele || edition === null} title={sansPapier} onClick={() => void imprimer()}>Imprimer…</Geste>
+            <Geste objet="pdf" disabled={occupe || !modele || dossier === null} title={sansPapier} onClick={() => void apercuPdf()}>Aperçu PDF</Geste>
+            <Geste objet="imprimante" disabled={occupe || !modele || dossier === null} title={sansPapier} onClick={() => void imprimer()}>Imprimer…</Geste>
             <Geste objet="enregistrer" className={'rig-mc-geste' + (ecarts ? ' rig-mc-geste--pret' : '')} disabled={!ecarts || occupe || finale}
                    title={ecarts ? resumeDe(ecarts) : 'Rien n’a changé dans la lettre'} onClick={() => { setPartout(null); setConfirmer(true) }}>Enregistrer…</Geste>
           </div>

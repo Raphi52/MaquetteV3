@@ -1000,6 +1000,44 @@ Exiger(RigV3Desktop.Pont.EcranTachesLot.Parametrer(sLot, etatLot, "R. VILAIN", "
     "rouvrir l'ecran sur une autre recette change la vue ; une tache a repetition y est refusee, motif nomme");
 RigV3Desktop.Pont.EcranTachesLot.Fermer(sLot);
 
+// LE PROGRAMME FERME PUIS ROUVERT (plan-faba250a, lot 7), sur un autre serveur RDS : l'etat local est neuf, le lot prepare revient, rien ne repart.
+{
+    JsonElement Reprise(RigV3Desktop.Pont.SaisieDeSession? x) => JsonSerializer.SerializeToElement(x ?? new(new { }), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    RigV3Desktop.AccueilEtat EtatNeuf() { var e = new RigV3Desktop.AccueilEtat(); e.Modifications.Clear(); e.TachesFaites.Clear(); e.EffetsTraites.Clear(); return e; }
+    var etat1 = EtatNeuf();
+    var s1 = RigV3Desktop.Pont.EcranTachesLot.Ouvrir(etat1, "R. VILAIN", "");
+    var v1 = RigV3Desktop.Pont.EcranTachesLot.Vue(s1);
+    Exiger(v1.Saisie is null, "reprise du lot : rien de saisi, rien a garder");
+    var (d0, d1) = (v1.Dossiers[0].Dossier, v1.Dossiers[1].Dossier);
+    for (var j = 0; j < v1.Recette!.Champs.Length; j++)
+        RigV3Desktop.Pont.EcranTachesLot.Agir(s1, "Ecrire", Geste(new { dossier = d0, champ = j, valeur = "REPRISE " + j }));
+    RigV3Desktop.Pont.EcranTachesLot.Agir(s1, "Ecrire", Geste(new { dossier = d1, champ = 0, valeur = "SECOND" }));
+    var prepare = RigV3Desktop.Pont.EcranTachesLot.Agir(s1, "ToutPropager", Geste(d0));
+    var garde = Reprise(prepare.Saisie);
+    RigV3Desktop.Pont.EcranTachesLot.Fermer(s1);
+
+    var etat2 = EtatNeuf();
+    var s2 = RigV3Desktop.Pont.EcranTachesLot.Ouvrir(etat2, "R. VILAIN", "");
+    var v2 = RigV3Desktop.Pont.EcranTachesLot.Reprendre(s2, garde);
+    var repris = v2.Dossiers.First(d => d.Dossier == d0);
+    Exiger(prepare.Saisie is not null && repris.Valeurs.SequenceEqual(prepare.Dossiers.First(d => d.Dossier == d0).Valeurs)
+           && v2.Dossiers.First(d => d.Dossier == d1).Valeurs[0] == "SECOND" && Reprise(v2.Saisie).GetRawText() == garde.GetRawText(),
+        $"reprise du lot : les valeurs preparees reviennent dans leurs dossiers (lu : {string.Join(", ", repris.Valeurs)})");
+    Exiger(!etat2.TacheFaite("DENO", d0) && !etat2.TacheFaite("DENO", d1) && repris is { EffetsRestants: > 0, Pret: false } && v2.DernierMessage.Contains("publications"),
+        $"reprise du lot : rien n'est termine ni publie tout seul, et c'est dit (« {v2.DernierMessage} »)");
+    RigV3Desktop.Pont.EcranTachesLot.Fermer(s2);
+
+    var etat3 = EtatNeuf();
+    etat3.CloreTache("DENO", d0, "COLLEGUE");
+    var s3 = RigV3Desktop.Pont.EcranTachesLot.Ouvrir(etat3, "R. VILAIN", "");
+    var v3 = RigV3Desktop.Pont.EcranTachesLot.Reprendre(s3, garde);
+    Exiger(v3.Dossiers.All(d => d.Dossier != d0) && etat3.DerniereValeur(d0, "x") is null && !etat3.Modifications.ContainsKey(d0) && v3.DernierMessage.Contains(d0),
+        $"reprise du lot : un dossier termine entre-temps est dit, rien n'y est reecrit (« {v3.DernierMessage} »)");
+    var oublie = RigV3Desktop.Pont.EcranTachesLot.Agir(s3, "Oublier", Geste(null));
+    Exiger(oublie.Saisie is null && oublie.Dossiers.First(d => d.Dossier == d1).Valeurs[0] == "", "« Repartir à vide » : la saisie du lot est retiree");
+    RigV3Desktop.Pont.EcranTachesLot.Fermer(s3);
+}
+
 // --- RELECTURE EN BASE des recettes sigle / forme juridique / nom d'usage
 // (ULT_OP_ET_EVENEMENT_RCS et CODE_EVENEMENT_RCS, RIG_AMIENS, 16/09/2026).
 // Ces valeurs viennent d'une lecture, pas d'une deduction : si quelqu'un les

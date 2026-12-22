@@ -50,7 +50,7 @@ import {
 import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Exemple, TuileLue, ZoneLire, ZoneSaisir } from './formes/commun'
-import { Saisie, useSession, type PontDeSession } from '../session'
+import { Saisie, useSession, type PontDeSession, type VueDeSession } from '../session'
 import type { ContexteDossierVue } from '../plan/types'
 import { toucheDeRecherche } from '../plan/clavier'
 
@@ -152,8 +152,7 @@ export interface ArticlesRequi {
   nbInscr: number
 }
 
-export interface VueRequisitions {
-  session: string
+export interface VueRequisitions extends VueDeSession {
   nbATraiter: number
   masquerTraitees: boolean
   cleTri: string | null
@@ -183,8 +182,12 @@ export interface VueRequisitions {
 
 const pont: PontDeSession<VueRequisitions> = {
   ouvrir: () => appeler<VueRequisitions>('EcranRequisitions.Ouvrir'),
+  rouvrir: (saisie) => appeler<VueRequisitions>('EcranRequisitions.Rouvrir', saisie),
   agir: (session, geste, valeur) => appeler<VueRequisitions>('EcranRequisitions.Agir', session, geste, valeur),
   fermer: (session) => appeler<void>('EcranRequisitions.Fermer', session),
+  // Le panier part au serveur ; ecrit, la session le vide et n'a plus rien a garder.
+  finit: (geste, vue) => geste === 'Terminer' && vue.nbPanier === 0,
+  ecrit: (geste) => geste === 'Terminer',
 }
 
 /** Les colonnes triables de la zone haute : libelle, cle (celle du pont), classe. */
@@ -228,7 +231,7 @@ export interface ProprietesEcranRequisitions {
 }
 
 export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisitions) {
-  const [vue, geste] = useSession(pont)
+  const [vue, geste, reprise] = useSession(pont)
   // Les lignes depliees par leur chevron (une par liste), par rang ; reglage d'affichage, hors session.
   const [webOuverte, setWebOuverte] = useState<number | null>(null)
   const [societeOuverte, setSocieteOuverte] = useState<number | null>(null)
@@ -268,15 +271,16 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
   // Ouvert depuis une affaire : des que la session repond, son entreprise est
   // cherchee par son SIREN -- les gestes de l'agent qui le saisit puis clique
   // « Rechercher ». Une seule fois : ensuite, les criteres sont les siens. Sans
-  // SIREN (affaire de test), rien n'est pose : le critere reste a saisir.
+  // SIREN (affaire de test), rien n'est pose : le critere reste a saisir. Rouvert
+  // avec un panier commence, ses criteres sont deja ceux de l'agent.
   const preRempli = useRef(false)
   const ouverte = vue !== null
   useEffect(() => {
-    if (!ouverte || dossier === null || dossier.siren.length === 0 || preRempli.current) return
+    if (!ouverte || dossier === null || dossier.siren.length === 0 || preRempli.current || reprise) return
     preRempli.current = true
     geste('Critere', { champ: 'CritSiren', valeur: dossier.siren })
     geste('Rechercher')
-  }, [ouverte, dossier, geste])
+  }, [ouverte, dossier, geste, reprise])
 
   // Avant la premiere reponse du pont : le cadre seul, sans aucune valeur fausse.
   if (!vue) return <div className="rig-proc__corps rig-proc__corps--cmdweb"></div>
@@ -306,7 +310,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
   // La zone haute n'est montree que sur la demonstration : le REQUI de RIG v2 n'en a pas (Pont/EcranRequisitionsBase.cs).
   const zoneWeb = vue.zoneCommandesWeb !== false
   return (
-    <div className={zoneWeb ? 'rig-proc__corps rig-proc__corps--cmdweb' : 'rig-proc__corps'}>
+    <div className={zoneWeb ? 'rig-proc__corps rig-proc__corps--cmdweb' : 'rig-proc__corps'} data-saisie-tenue="">
 
       {/* Zone HAUTE : les commandes passees sur le web et arrivees par EDI.
           C est le raccordement demande par la fiche 275 : choisir une commande

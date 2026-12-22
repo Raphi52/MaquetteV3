@@ -44,17 +44,18 @@
 // LE PROGRAMME ROUVERT (plan-faba250a, lot 6, 22/12/2026) : le modele ou la liste en cours de modification revient ouvert. Seuls les champs
 // changes sont gardes (ficheModifiee.ts), poses sur la fiche relue : ce qu'un collegue a corrige ailleurs dans le modele reste.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { BarreListe } from '../composants/BarreListe'
 import { useFinDeSaisie, useRepere } from '../brouillons'
-import { useFicheModifiee, type ReglagesFiche } from './ficheModifiee'
+import { AvisCroises, ChampTenu, ChangeEntreTemps, enErreurs, type ChoixCroises } from './formes/entreTemps'
+import { choixDe, useFicheModifiee, type ReglagesFiche } from './ficheModifiee'
 import { appeler } from '../pont'
 import { contientSansCasse, estBlanc } from '../criteres'
 import {
   BarreChoixMultiples, BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat,
   VuesListe, actionsExportCopie, useSelectionListe, type ActionLigne, type QuestionSelection,
 } from '../composants/ListeModerne'
-import { TuileLue, ZoneLire, ZoneSaisir } from './formes/commun'
+import { TuileLue, ZoneLire, ZoneSaisir, useErreurs } from './formes/commun'
 
 export interface ModeleMessage {
   type: string
@@ -400,17 +401,28 @@ const ReglagesModele: ReglagesFiche<FicheModele> = { avec: { champ: 'texte', sui
 // Une liste publique ne redevient pas privee.
 const ReglagesListe: ReglagesFiche<FicheListe> = { admis: (champ, _, lue) => champ !== 'publique' || lue.id === null || !lue.publique }
 
-function Saisie({ libelle, valeur, changer, requis, taille, lecture, titre }: {
-  libelle: string; valeur: string; changer: (v: string) => void; requis?: boolean; taille: number; lecture?: boolean; titre?: string | undefined
+// Les champs qu'un collegue a corriges aussi (entreTemps.tsx) : leurs noms a l'ecran.
+const LibellesModele: Partial<Record<keyof FicheModele, string>> = {
+  libelleEcran: 'Libellé écran', sujet: 'Sujet', expediteur: 'Expéditeur', reponse: 'Répondre à', copie: 'Copie cachée', destinataireDefaut: 'Destinataire par défaut',
+  listes: 'Listes par défaut', texte: 'Texte du modèle', signature: 'Signature',
+}
+const LibellesListe: Partial<Record<keyof FicheListe, string>> = { libelle: 'Libellé', adresses: 'Adresses (une par ligne)' }
+
+function Saisie({ libelle, valeur, changer, requis = false, taille, lecture, titre, erreur }: {
+  libelle: string; valeur: string; changer: (v: string) => void; requis?: boolean; taille: number; lecture?: boolean; titre?: string | undefined; erreur?: ReactNode
 }) {
   return (
-    <label className="rig-saisie-champ">
-      <span className="rig-saisie-champ__libelle">{libelle}{requis && <span className="rig-saisie-champ__requis">requis</span>}</span>
-      {/* Le nom du champ est son libelle seul : la marque « requis » n'en fait pas partie. */}
-      <input className="rig-saisie-champ__saisie" aria-label={libelle} value={valeur} maxLength={taille} readOnly={lecture}
-             title={titre} onChange={(e) => changer(e.target.value)} />
-    </label>
+    <ChampTenu libelle={libelle} requis={requis} erreur={erreur}>{(controle) => (
+      // Le nom du champ est son libelle seul : la marque « requis » n'en fait pas partie.
+      <input {...controle} aria-label={libelle} value={valeur} maxLength={taille} readOnly={lecture} title={titre} onChange={(e) => changer(e.target.value)} />
+    )}</ChampTenu>
   )
+}
+
+/** Sous le titre d'un groupe de choix (des boites, des listes) : le groupe entier a change entre-temps. */
+function GroupeCroise({ choix, champ }: { choix: ChoixCroises; champ: keyof FicheModele }) {
+  const c = choix[champ]
+  return c ? <div className="rig-saisie-champ__erreur" style={Pleine}><ChangeEntreTemps choix={c} /></div> : null
 }
 
 function Bascule({ libelle, vrai, basculer, inactif, titre }: {
@@ -460,7 +472,8 @@ const BoutonsEditeur: ({ texte: string; nom: string; titre: string; commande: st
  * chaque saisie, collage ou mise en forme le rend par <c>changer</c>. Le HTML n'est pas nettoye ici : le serveur en retire le
  * contenu actif a chaque enregistrement (script, attributs on…, liens javascript:), seul juge de ce qui est garde.
  */
-function EditeurHtml({ libelle, valeur, changer }: { libelle: string; valeur: string; changer: (html: string) => void }) {
+function EditeurHtml({ libelle, valeur, changer, erreur }: { libelle: string; valeur: string; changer: (html: string) => void; erreur?: ReactNode }) {
+  const idErreur = useId()
   const zone = useRef<HTMLDivElement>(null)
   // La selection de l'agent dans la zone : un clic sur la barre ou la saisie de l'adresse d'un lien la lui ferait perdre (la
   // V2 agissait au MouseDown pour la garder, Bouton_MouseDown).
@@ -500,7 +513,7 @@ function EditeurHtml({ libelle, valeur, changer }: { libelle: string; valeur: st
   }
 
   return (
-    <div className="rig-saisie-champ rig-saisie-champ--pleine">
+    <div className={`rig-saisie-champ rig-saisie-champ--pleine${erreur ? ' rig-saisie-champ--erreur' : ''}`}>
       <span className="rig-saisie-champ__libelle">{libelle}<span className="rig-saisie-champ__requis">requis</span></span>
       <div role="toolbar" aria-label="Mise en forme du texte" style={BarreEditeur}>
         {BoutonsEditeur.map((b, i) => b === null ? <span key={`sep${i}`} style={Separateur} aria-hidden="true"></span> : (
@@ -523,10 +536,11 @@ function EditeurHtml({ libelle, valeur, changer }: { libelle: string; valeur: st
         </div>
       )}
       <div ref={zone} className="rig-saisie-champ__saisie" role="textbox" aria-multiline="true" aria-label={libelle}
-           contentEditable suppressContentEditableWarning style={ZoneEditeur}
+           contentEditable suppressContentEditableWarning style={ZoneEditeur} aria-invalid={erreur ? true : undefined} aria-describedby={erreur ? idErreur : undefined}
            // La saisie seule change la valeur (comme _userEdited de la V2) : entrer dans la zone et en sortir ne « modifie » rien,
            // meme si le navigateur ecrit autrement le HTML de la base (<BR> devient <br>).
            onInput={lire} onKeyUp={retenir} onMouseUp={retenir} />
+      {erreur && <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span>}
     </div>
   )
 }
@@ -561,16 +575,17 @@ export function EcranMessagerie() {
   // Le formulaire (agent GESTEMAIL) : le modele relu et ce que l'agent y a change. Seuls ces changements sont gardes, meme programme ferme.
   const habillageRegle = vue?.boites?.habillageRegle === true
   const initiale = useMemo(() => (neuf ? ModeleNeuf : fiche?.apercu ? ficheDe(fiche.apercu, habillageRegle) : null), [neuf, fiche, habillageRegle])
-  const { fiche: saisie, modifiee: modifie, changer: setSaisie, oublier: oublierModele } =
-    useFicheModifiee(`modèle ${neuf ? 'neuf' : initiale?.type ?? choisi ?? ''}`, initiale, ReglagesModele)
+  const modeleTenu = useFicheModifiee(`modèle ${neuf ? 'neuf' : initiale?.type ?? choisi ?? ''}`, initiale, ReglagesModele)
+  const { fiche: saisie, modifiee: modifie, changer: setSaisie, oublier: oublierModele } = modeleTenu
   // La liste de distribution ouverte : son numero, « neuve », ou aucune.
   const [listeOuverte, setListeOuverte] = useRepere<number | 'neuve' | null>('liste ouverte', null)
   const listeInitiale = useMemo(() => {
     const lue = vue?.listes.find((l) => l.id === listeOuverte)
     return listeOuverte === 'neuve' ? ListeNeuve : lue ? ficheListeDe(lue) : null
   }, [vue, listeOuverte])
-  const { fiche: liste, modifiee: listeModifiee, changer: setListe, oublier: oublierListe } =
-    useFicheModifiee(`liste ${listeOuverte ?? ''}`, listeInitiale, ReglagesListe)
+  const listeTenue = useFicheModifiee(`liste ${listeOuverte ?? ''}`, listeInitiale, ReglagesListe)
+  const { fiche: liste, modifiee: listeModifiee, changer: setListe, oublier: oublierListe } = listeTenue
+  const rouges = useErreurs()
   const finDeSaisie = useFinDeSaisie()
   const [resultat, setResultat] = useState<{ ok: boolean; texte: string } | null>(null)
   const [occupe, setOccupe] = useState(false)
@@ -682,6 +697,19 @@ export function EcranMessagerie() {
   const courant = saisie?.origine ? vue.modeles.find((m) => m.type === saisie.origine) : undefined
   const listeCourante = liste?.id != null ? vue.listes.find((l) => l.id === liste.id) : undefined
 
+  // Les champs qu'un collegue a corriges aussi : l'agent choisit avant d'enregistrer, la base en clair (l'adresse d'une boite, pas son etiquette).
+  const enClair = (etiquettes: string[], libre: string) => [libre, ...etiquettes.map((b) => libelleBoite(b, adresseDe(b)))].filter((x) => x !== '').join(', ')
+  const choixFait = () => setResultat(null)
+  const choixModele = choixDe(modeleTenu, { libelles: LibellesModele, choisi: choixFait, cache: (c) => c === 'signature' && saisie?.signatureActive !== true,
+    dire: (c, lue) => c === 'expediteur' ? [lue.expediteur.libelle, enClair(lue.expediteur.boite ? [lue.expediteur.boite] : [], lue.expediteur.adresse)].filter((x) => x !== '').join(' — ')
+      : c === 'reponse' || c === 'copie' ? enClair(lue[c].boites, lue[c].libre)
+      : c === 'listes' ? lue.listes.map((id) => vue.listes.find((l) => l.id === id)?.code ?? String(id)).join(', ')
+      : c === 'texte' && lue.editeur ? lue.texte.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : undefined })
+  const choixListe = choixDe(listeTenue, { libelles: LibellesListe, choisi: choixFait })
+  const [rougeModele, rougeListe] = [enErreurs(choixModele), enErreurs(choixListe)]
+  /** Rien ne part tant qu'un champ croise n'est pas choisi : l'agent est amene au premier. */
+  const aChoisirDAbord = (choix: ChoixCroises) => rouges.retenir(choix, ({ refus }) => setResultat({ ok: false, texte: refus }))
+
   const changer = <K extends keyof FicheModele>(cle: K, valeur: FicheModele[K]) => setSaisie((f) => ({ ...f, [cle]: valeur }))
   /** Les cases « Utilisable … » : sans RCS, l'envoi automatique est remis a faux (_SetVisibilityChkEnvoiAuto) ; cocher une case
    *  coche son accuse d'envoi en copie cachee (CheckBoxUtilisableEn_ChangementValeur -> CheckUtilisableEn). */
@@ -720,6 +748,7 @@ export function EcranMessagerie() {
 
   /** Enregistre, le modele n'est plus une saisie ; refuse, elle reste. */
   const envoyerModele = (f: FicheModele, suite?: () => void) => {
+    if (aChoisirDAbord(choixModele)) return
     void agir(() => appeler<ResultatMessagerie>('EcranMessagerie.EnregistrerModele', saisieDe(f), f.origine), (r) => {
       oublierModele()
       finDeSaisie()
@@ -776,7 +805,7 @@ export function EcranMessagerie() {
     setResultat(null)
   }
   const enregistrerListe = () => {
-    if (!liste) return
+    if (!liste || aChoisirDAbord(choixListe)) return
     const demande: SaisieListe = {
       code: liste.code, libelle: liste.libelle, adresses: liste.adresses, rcs: liste.rcs, judiciaire: liste.judiciaire,
       publique: liste.publique, ecran: null,
@@ -865,7 +894,7 @@ export function EcranMessagerie() {
   })
 
   return (
-    <div className="rig-proc__corps" data-saisie-tenue="">
+    <div className="rig-proc__corps" data-saisie-tenue="" ref={rouges.racine}>
       {/* La barre des modeles ; l'onglet des listes de distribution a la sienne, sur son tableau. */}
       {onglet === 'modele' && (
         <BarreListe classe="rig-panneau" titre="Modèles de mail" synthese={<><b>{trouves.length}</b>{trouves.length > 1 ? ' modèles' : ' modèle'}</>}
@@ -1019,14 +1048,14 @@ export function EcranMessagerie() {
                   )}
                 </div>
                 {listeCourante && !listeModifiee && questionSur(`liste:${listeCourante.id}`)}
+                <AvisCroises choix={choixListe} />
                 <ZoneSaisir titre="Liste de distribution">
                   {liste.id === null && <Saisie libelle="Code" valeur={liste.code} changer={(v) => changerListe('code', v)} requis taille={35} />}
-                  <Saisie libelle="Libellé" valeur={liste.libelle} changer={(v) => changerListe('libelle', v)} requis taille={200} />
-                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                    <span className="rig-saisie-champ__libelle">Adresses (une par ligne)<span className="rig-saisie-champ__requis">requis</span></span>
-                    <textarea className="rig-saisie-champ__saisie" aria-label="Adresses (une par ligne)" rows={4} value={liste.adresses}
+                  <Saisie libelle="Libellé" valeur={liste.libelle} changer={(v) => changerListe('libelle', v)} requis taille={200} erreur={rougeListe.libelle} />
+                  <ChampTenu libelle="Adresses (une par ligne)" pleine requis erreur={rougeListe.adresses}>{(controle) => (
+                    <textarea {...controle} aria-label="Adresses (une par ligne)" rows={4} value={liste.adresses}
                               onChange={(e) => changerListe('adresses', e.target.value)} />
-                  </label>
+                  )}</ChampTenu>
                   <div style={{ ...Pleine, ...Bascules }}>
                     <Bascule libelle="Liste RCS" vrai={liste.rcs} basculer={() => changerListe('rcs', !liste.rcs)} />
                     <Bascule libelle="Liste judiciaire" vrai={liste.judiciaire} basculer={() => changerListe('judiciaire', !liste.judiciaire)} />
@@ -1064,15 +1093,17 @@ export function EcranMessagerie() {
               )}
             </div>
             {courant && !modifie && questionSur(`modele:${courant.type}`)}
+            <AvisCroises choix={choixModele} />
             <ZoneSaisir titre="Modèle de mail">
               {saisie.origine === null && <Saisie libelle="Nom du modèle" valeur={saisie.type} changer={(v) => changer('type', v)} requis taille={40} />}
-              <Saisie libelle="Libellé écran" valeur={saisie.libelleEcran} changer={(v) => changer('libelleEcran', v)} requis taille={100} />
-              <Saisie libelle="Sujet" valeur={saisie.sujet} changer={(v) => changer('sujet', v)} requis taille={200} />
+              <Saisie libelle="Libellé écran" valeur={saisie.libelleEcran} changer={(v) => changer('libelleEcran', v)} requis taille={100} erreur={rougeModele.libelleEcran} />
+              <Saisie libelle="Sujet" valeur={saisie.sujet} changer={(v) => changer('sujet', v)} requis taille={200} erreur={rougeModele.sujet} />
               {/* OPE_EDIT_EMAILMODEL_ONE_CHOICE : « Saisie libre » ou une boite du greffe, montree par son ADRESSE ; la base garde
                   l'etiquette (« Libellé <[ADRESSE_MAIL_RCS]> »). L'adresse d'une boite se lit, celle de la saisie libre se tape. */}
               {/* La marque « requis » espacee comme dans le libelle d'un champ (.rig-saisie-champ__libelle : flex, gap esp-2) ;
                   collee au titre sur la capture claire du 2026-11-21 (« EXPÉDITEURREQUIS »). */}
               <div className="rig-kicker" style={{ ...Pleine, ...TitreRequis }}>Expéditeur<span className="rig-saisie-champ__requis">requis</span></div>
+              <GroupeCroise choix={choixModele} champ="expediteur" />
               <div style={{ ...Pleine, ...Bascules }} role="radiogroup" aria-label="Expéditeur">
                 <Choix libelle="Saisie libre" vrai={saisie.expediteur.boite === null} choisir={() => changerExpediteur({ boite: null })} />
                 {BoitesExpediteur.map((b) => (
@@ -1088,6 +1119,7 @@ export function EcranMessagerie() {
                       changer={(v) => changerExpediteur({ adresse: v })} />
               {/* MANY_CHOICES « RA » : les memes boites, a cocher ; « ne pas répondre » seule ou rien. */}
               <div className="rig-kicker" style={Pleine}>Répondre à</div>
+              <GroupeCroise choix={choixModele} champ="reponse" />
               <div style={{ ...Pleine, ...Bascules }} role="group" aria-label="Répondre à">
                 {BoitesExpediteur.map((b) => {
                   const autres = saisie.reponse.boites.some((x) => x !== NoReply)
@@ -1104,6 +1136,7 @@ export function EcranMessagerie() {
                       changer={(v) => changer('reponse', { ...saisie.reponse, libre: v })} />
               {/* MANY_CHOICES « CC » : sans « ne pas répondre », avec les accuses d'envoi du greffe. */}
               <div className="rig-kicker" style={Pleine}>Copie cachée</div>
+              <GroupeCroise choix={choixModele} champ="copie" />
               <div style={Pleine}>
                 <BarreChoixMultiples etiquette="Copie cachée" total={BoitesCopie.length} visibles={copieVisibles.length}
                                      actifs={copieVisibles.filter((b) => saisie.copie.boites.includes(b)).length} basculerTout={toutCopie}
@@ -1117,8 +1150,9 @@ export function EcranMessagerie() {
               </div>
               <Saisie libelle="Copie cachée à (saisie libre)" valeur={saisie.copie.libre} taille={200}
                       changer={(v) => changer('copie', { ...saisie.copie, libre: v })} />
-              <Saisie libelle="Destinataire par défaut" valeur={saisie.destinataireDefaut} changer={(v) => changer('destinataireDefaut', v)} taille={200} />
+              <Saisie libelle="Destinataire par défaut" valeur={saisie.destinataireDefaut} changer={(v) => changer('destinataireDefaut', v)} taille={200} erreur={rougeModele.destinataireDefaut} />
               <div className="rig-kicker" style={Pleine}>Listes par défaut</div>
+              <GroupeCroise choix={choixModele} champ="listes" />
               {listesACocher.length > 0 && (
                 <div style={Pleine}>
                   <BarreChoixMultiples etiquette="Listes par défaut" total={listesACocher.length} visibles={listesDefautVisibles.length}
@@ -1153,13 +1187,11 @@ export function EcranMessagerie() {
               {/* La condition de la V2 (LinkDonnees) : l'editeur mis en forme pour un modele HTML quand le greffe a un habillage
                   regle ; sinon la zone de texte, HTML compris. */}
               {saisie.editeur ? (
-                <EditeurHtml libelle="Texte du modèle" valeur={saisie.texte} changer={(v) => changer('texte', v)} />
+                <EditeurHtml libelle="Texte du modèle" valeur={saisie.texte} changer={(v) => changer('texte', v)} erreur={rougeModele.texte} />
               ) : (
-                <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                  <span className="rig-saisie-champ__libelle">Texte du modèle<span className="rig-saisie-champ__requis">requis</span></span>
-                  <textarea className="rig-saisie-champ__saisie" aria-label="Texte du modèle" rows={7} value={saisie.texte}
-                            onChange={(e) => changer('texte', e.target.value)} />
-                </label>
+                <ChampTenu libelle="Texte du modèle" pleine requis erreur={rougeModele.texte}>{(controle) => (
+                  <textarea {...controle} aria-label="Texte du modèle" rows={7} value={saisie.texte} onChange={(e) => changer('texte', e.target.value)} />
+                )}</ChampTenu>
               )}
               {/* La barre sous le texte, comme la V2 (ToolbarAddSignature) : le logo, la signature, le dictionnaire. */}
               <div style={{ ...Pleine, ...Bascules }}>
@@ -1175,11 +1207,9 @@ export function EcranMessagerie() {
                 )}
               </div>
               {saisie.signatureActive && (
-                <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                  <span className="rig-saisie-champ__libelle">Signature</span>
-                  <textarea className="rig-saisie-champ__saisie" rows={3} maxLength={2000} value={saisie.signature}
-                            onChange={(e) => changer('signature', e.target.value)} />
-                </label>
+                <ChampTenu libelle="Signature" pleine erreur={rougeModele.signature}>{(controle) => (
+                  <textarea {...controle} rows={3} maxLength={2000} value={saisie.signature} onChange={(e) => changer('signature', e.target.value)} />
+                )}</ChampTenu>
               )}
             </ZoneSaisir>
             <ZoneLire titre="Modèle de mail">

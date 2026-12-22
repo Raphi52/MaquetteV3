@@ -37,7 +37,8 @@ import {
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
 import { ChampCommune, codePostalDuChamp } from '../../composants/SaisieAdresse'
-import { ListeEditable } from './ListeEditable'
+import { aChoisir, type ChoixCroises } from './entreTemps'
+import { ListeEditable, direLignes, ecrireLignes, lireLignes } from './ListeEditable'
 
 /** Les lignes que le pont rend (Pont/EcranGenere.cs, VueLignesEcran). */
 export interface VueLignesEcran {
@@ -645,6 +646,8 @@ export function manquantes(sections: MarcheEcranVue[], saisies: Saisies): string
 /** Ce qui est en rouge : le message par cle de champ (« Section › Libelle », le libelle d'un parametre), par titre de section (une
  *  section obligatoire vide), ou par cleLigne (une ligne de liste). */
 export type Erreurs = Readonly<Record<string, string>>
+/** Ce qui se montre en rouge : ces messages, et les choix d'un champ change entre-temps (entreTemps.tsx, enErreurs). */
+export type ErreursMontrees = Readonly<Record<string, ReactNode>>
 
 // LES CONTROLES AVANT L'ENVOI : ceux que RIG v2 fait dans le champ meme, au mot pres de ses messages.
 /** Un champ exige vide (MetierObligatoire) : le refus du moteur de RIG v2 (Serveur/Socle/EcransGeneres/CreationV2.cs, Obligatoire). */
@@ -779,8 +782,9 @@ export function erreursDeChamps(r: ResultatGesteVue | null): Erreurs {
 /** Le refus AVANT l'envoi : les champs en rouge disent quoi corriger, rien ne part au serveur. */
 export const aCorriger = (n: number) => `${n} ${n > 1 ? 'erreurs' : 'erreur'} à corriger, en rouge : rien n’est envoyé.`
 
-/** Le premier element en erreur, dans l'ordre de l'ecran : un champ (aria-invalid), le premier champ d'une section en erreur, une ligne. */
-const PREMIERE_ERREUR = '[aria-invalid="true"], .rig-eg-section--erreur :is(input, select, textarea), tr.rig-eg-ligne--erreur'
+/** Le premier element en erreur, dans l'ordre de l'ecran : un champ (aria-invalid), le premier champ d'une section en erreur, une ligne, un choix a
+ *  faire hors de son champ (entreTemps.tsx). */
+const PREMIERE_ERREUR = '[aria-invalid="true"], .rig-eg-section--erreur :is(input, select, textarea), tr.rig-eg-ligne--erreur, [data-a-choisir] button'
 
 /**
  * Ce qui est en rouge dans une forme, et l'agent amene au PREMIER : poser(e) met les erreurs puis, apres le rendu, le focus va au premier
@@ -793,6 +797,8 @@ const PREMIERE_ERREUR = '[aria-invalid="true"], .rig-eg-section--erreur :is(inpu
  */
 export function useErreurs(): {
   erreurs: Erreurs; poser: (e: Erreurs) => void; retirer: (...cles: string[]) => void; racine: RefObject<HTMLDivElement | null>; tour: number
+  /** Des champs ont change entre-temps (entreTemps.tsx) : vrai, rien ne part, l'agent est amene au premier et lit pourquoi. */
+  retenir: (croises: ChoixCroises, annoncer: (texte: { refus: string }) => void, prefixe?: string) => boolean
 } {
   const [erreurs, poserErreurs] = useState<Erreurs>({})
   const [tour, poserTour] = useState(0)
@@ -814,7 +820,15 @@ export function useErreurs(): {
     if (!cles.some((c) => c in avant)) return avant
     return Object.fromEntries(Object.entries(avant).filter(([c]) => !cles.includes(c)))
   }), [])
-  return { erreurs, poser, retirer, racine, tour }
+  const retenir = useCallback((croises: ChoixCroises, annoncer: (texte: { refus: string }) => void, prefixe = '') => {
+    const n = Object.keys(croises).length
+    if (n === 0) return false
+    poserErreurs({})
+    poserTour((t) => t + 1)
+    annoncer({ refus: `${prefixe}${aChoisir(n)}` })
+    return true
+  }, [])
+  return { erreurs, poser, retirer, racine, tour, retenir }
 }
 
 /** Un fichier du poste pour un champ Fichier (TypeChamp.Fichier, Pont/EcransGeneres/Descripteur.cs) : « nom|contenu en base64 », comme
@@ -836,12 +850,14 @@ export function lireFichier(f: File): Promise<string> {
  *  modifiee d'un Referentiel) aussi : le message se lit sous la cellule, pas seulement dans une bulle. */
 // fix-ok: cause lue le 10/12/2026 (repasse du lot 46) -- en compact, le message n'etait qu'un title (bulle au survol) : une cellule refusee
 // d'un Referentiel etait rouge sans dire pourquoi, et SaisieParLot recopiait le message a la main sous sa cellule.
-export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false, erreur }: {
+export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false, erreur, decritPar }: {
   champ: ChampEcranVue; valeur: string; changer: (valeur: string) => void; lecture?: boolean; compact?: boolean
-  erreur?: string | undefined
+  erreur?: ReactNode
+  /** En rouge aussi, mais son message se lit ailleurs, sous cet id : une cellule est trop etroite pour un choix (FormeReferentiel). */
+  decritPar?: string | undefined
 }) {
   const idErreur = useId()
-  const enErreur = erreur ? { 'aria-invalid': true as const, 'aria-describedby': idErreur } : {}
+  const enErreur = erreur || decritPar ? { 'aria-invalid': true as const, 'aria-describedby': decritPar ?? idErreur } : {}
   const message = erreur ? <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span> : null
   const commun = { 'aria-label': champ.libelle, disabled: lecture, className: 'rig-saisie-champ__saisie', ...enErreur }
   let controle: ReactNode
@@ -944,6 +960,14 @@ const lue = (c: ChampEcranVue, valeur: string) =>
     : valeur === '' ? '—'
       : c.type === 'Date' && /^\d{4}-\d{2}-\d{2}$/.test(valeur) ? valeur.split('-').reverse().join('/') : valeur
 
+/** Ce que la base dit d'un champ croise (entreTemps.tsx) ; une liste editable, ligne a ligne. */
+export const enClair = (c: ChampEcranVue, valeur: string): string =>
+  valeur === '' ? '' : c.type === 'ListeEditable' ? direLignes(lireLignes(valeur))
+    : c.type === 'Periode' ? valeur.split('|').map((d) => lue({ ...c, type: 'Date' }, d)).join(' au ') : lue(c, valeur)
+/** Deux valeurs d'un champ : une liste editable se compare lue, le serveur n'ecrit pas son JSON comme la page. */
+export const memeValeur = (c: ChampEcranVue) => (a: string, b: string): boolean =>
+  a === b || (c.type === 'ListeEditable' && ecrireLignes(lireLignes(a)) === ecrireLignes(lireLignes(b)))
+
 /**
  * Une sous-liste lue avec l'objet (Tableau) : ses colonnes et ses lignes. Avec choix (ChampFicheVue.choix, lot 48 du plan-0b5d53ce,
  * 10/12/2026 : l'evenement, l'etablissement ou l'intervenant a modifier se choisit dans la grille, pas par un numero tape) : une case par
@@ -1043,7 +1067,7 @@ const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
 const courante = (s: MarcheEcranVue, libelle: string, saisies: Saisies, fiche: FicheVue | null) =>
   saisies[cleChamp(s.titre, libelle)] ?? champLu(fiche, s.titre, libelle)?.valeur ?? ''
 /** Masque : sa case visibleSi n'est pas cochee. */
-const masque = (s: MarcheEcranVue, c: ChampEcranVue, saisies: Saisies, fiche: FicheVue | null) =>
+export const masque = (s: MarcheEcranVue, c: ChampEcranVue, saisies: Saisies, fiche: FicheVue | null) =>
   !!c.visibleSi && courante(s, c.visibleSi, saisies, fiche) !== 'oui'
 /** Bloque : sa case bloqueSi est cochee (il se montre sans se saisir). */
 const bloque = (s: MarcheEcranVue, c: ChampEcranVue, saisies: Saisies, fiche: FicheVue | null) =>
@@ -1193,7 +1217,7 @@ function ZoneLireDeLEcran({ titre, enRouge = false, children }: ProprietesZoneLi
 /** Une valeur lue, en tuile : son libelle, puis sa valeur (le vide en « — ») ou ce que la section montre a sa place (children : une
  *  sous-liste, « non lu ») ; un rouge de l'ecrivain dessous. pleine : toute la largeur. */
 export function TuileLue({ libelle, valeur = '', pleine = false, titre, erreur, children }: {
-  libelle: string; valeur?: string | number; pleine?: boolean; titre?: string | undefined; erreur?: string | undefined; children?: ReactNode
+  libelle: string; valeur?: string | number; pleine?: boolean; titre?: string | undefined; erreur?: ReactNode; children?: ReactNode
 }) {
   return (
     <div className={`rig-saisie-champ rig-eg-lu rig-eg-tuile${pleine ? ' rig-saisie-champ--pleine' : ''}${erreur ? ' rig-saisie-champ--erreur' : ''}`}
@@ -1209,7 +1233,7 @@ type ProprietesSections = {
   sections: MarcheEcranVue[]; saisies: Saisies; changer: (cle: string, valeur: string) => void; lecture?: boolean
   fiche?: FicheVue | null
   /** Ce qui est en rouge (useErreurs) : un champ par sa cle, une section par son titre. */
-  erreurs?: Erreurs | undefined
+  erreurs?: ErreursMontrees | undefined
   /** Une section a la fois (FicheSommaire.tsx) ; sans lui, toutes montrees, comme avant. */
   onglets?: Onglets | undefined
 }

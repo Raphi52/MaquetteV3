@@ -21,7 +21,12 @@ public sealed record DossierLotVue(string Dossier, string Nom, string[] Valeurs,
 /// <summary>Ce que l'ecran affiche.</summary>
 /// <param name="Recette">null tant qu'aucune tache n'est choisie.</param>
 public sealed record VueTachesLot(string Session, LotVue[] Lots, RecetteLotVue? Recette,
-                                  DossierLotVue[] Dossiers, string DernierMessage);
+                                  DossierLotVue[] Dossiers, string DernierMessage, SaisieDeSession? Saisie = null);
+
+/// <summary>Le lot prepare : la recette ouverte et les valeurs ecrites par l'agent, recette par recette, dans les dossiers pas encore termines (le champ par sa
+/// colonne, RecetteTache.Cle). Ni les publications marquees, ni les clotures : la reprise ne les rejoue pas.</summary>
+public sealed record SaisieTachesLot(string Recette, ValeurDuLot[] Valeurs);
+public sealed record ValeurDuLot(string Recette, string Dossier, string Champ, string Valeur);
 
 /// <summary>
 /// Pont de l'ecran PROC_TACHES_LOT (web/src/ecrans/EcranTachesLot.tsx) : la MEME
@@ -53,6 +58,15 @@ public static class EcranTachesLot
 
     [JSInvokable("EcranTachesLot.Vue")]
     public static VueTachesLot Vue(string session) => Sessions.Lire(session).Vue(session);
+
+    /// <summary>Le lot prepare avant la fermeture du programme, repose dans la session que la coquille vient d'ouvrir (plan-faba250a, lot 7).</summary>
+    [JSInvokable("EcranTachesLot.Reprendre")]
+    public static VueTachesLot Reprendre(string session, JsonElement reprise)
+    {
+        var s = Sessions.Lire(session);
+        s.Reprendre(SaisieDeSession.Lire<SaisieTachesLot, object>(reprise).Rempli);
+        return s.Vue(session);
+    }
 
     [JSInvokable("EcranTachesLot.Agir")]
     public static VueTachesLot Agir(string session, string geste, JsonElement valeur)
@@ -143,7 +157,52 @@ public sealed class SessionTachesLot
                         .ToArray(),
                     restants, effets, restants == 0 && effets == 0);
             }).ToArray(),
-            DernierMessage);
+            DernierMessage,
+            RecetteChoisie is null || Ecrites.Count == 0 ? null : new(new SaisieTachesLot(RecetteChoisie.Code, [.. Ecrites.Select(e => e.Valeur)])));
+    }
+
+    /// <summary>Ce que l'agent a ecrit, recette et dossier, et la valeur d'avant : garde tant que le dossier n'est pas
+    /// termine, pour revenir a la fermeture du programme (l'etat de l'accueil est celui du poste, un autre serveur RDS ne l'a pas).</summary>
+    private readonly List<(ValeurDuLot Valeur, string Avant)> Ecrites = [];
+
+    /// <summary>
+    /// Repose les valeurs preparees dans leurs dossiers, comme l'agent les avait ecrites (une valeur deja la ne se reecrit pas). RIEN d'autre :
+    /// les publications sont a revoir et chaque dossier se termine d'un clic. Un dossier termine entre-temps est dit, rien n'y est ecrit.
+    /// </summary>
+    internal void Reprendre(SaisieTachesLot saisie)
+    {
+        if (Lots.FirstOrDefault(l => l.Recette.Code == saisie.Recette).Recette is { } ouverte) Choisir(ouverte);
+        var absents = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var v in saisie.Valeurs)
+        {
+            var (recette, dossiers) = Lots.FirstOrDefault(l => l.Recette.Code == v.Recette);
+            var d = dossiers?.FirstOrDefault(x => x.Dossier == v.Dossier);
+            var c = recette?.ChampsObligatoires.FirstOrDefault(x => RecetteTache.Cle(x) == v.Champ);
+            if (d is null || c is null) absents.Add(v.Dossier);
+            // Sur le meme poste, la trace du dossier la porte deja : elle reste a finir, sans s'y ecrire une seconde fois.
+            else if (Etat.DerniereValeur(v.Dossier, v.Champ) == v.Valeur)
+                Ecrites.Add((v, Etat.Modifications[v.Dossier].Last(m => m.Colonne == v.Champ).Avant));
+            else Ecrire(recette!, d, c, v.Champ, v.Valeur);
+        }
+        DernierMessage = string.Join(" ", new[]
+        {
+            Ecrites.Count > 0 ? "Votre lot est revenu : rien n'a été terminé ni publié. Vérifiez les publications, puis terminez chaque dossier." : "",
+            absents.Count > 0 ? $"Déjà terminé ou retiré entre-temps : {string.Join(", ", absents)}." : "",
+        }.Where(m => m.Length > 0));
+    }
+
+    /// <summary>« Repartir à vide » : les valeurs preparees reprennent celles d'avant.</summary>
+    private void Oublier()
+    {
+        foreach (var (v, avant) in Ecrites.ToArray())
+        {
+            var (recette, dossiers) = Lots.FirstOrDefault(l => l.Recette.Code == v.Recette);
+            if (dossiers?.FirstOrDefault(d => d.Dossier == v.Dossier) is { } dossier
+                && recette.ChampsObligatoires.FirstOrDefault(c => RecetteTache.Cle(c) == v.Champ) is { } champ)
+                Ecrire(recette, dossier, champ, v.Champ, avant);
+        }
+        Ecrites.Clear();
+        DernierMessage = "";
     }
 
     internal void Agir(string geste, JsonElement valeur)
@@ -158,9 +217,10 @@ public sealed class SessionTachesLot
             {
                 var d = DossierNomme(Texte(valeur, "dossier"));
                 var c = RecetteChoisie!.ChampsObligatoires[valeur.GetProperty("champ").GetInt32()];
-                if (d is not null) Ecrire(d, c, RecetteTache.Cle(c), Texte(valeur, "valeur"));
+                if (d is not null) Ecrire(RecetteChoisie, d, c, RecetteTache.Cle(c), Texte(valeur, "valeur"));
                 break;
             }
+            case "Oublier": Oublier(); break;
             case "ToutPropager": ToutPropager(Texte(valeur)); break;
             case "Terminer":
             {
@@ -243,13 +303,18 @@ public sealed class SessionTachesLot
     /// Ecrire dans le tableau note la modification DANS LE DOSSIER concerne :
     /// la trace reste par affaire, le lot n'est qu'une facon de saisir.
     /// </summary>
-    private void Ecrire(DossierDuLot d, ChampRecette c, string cle, string apres)
+    private void Ecrire(RecetteTache recette, DossierDuLot d, ChampRecette c, string cle, string apres)
     {
         var avant = Etat.DerniereValeur(d.Dossier, cle) ?? string.Empty;
         if (avant == apres) return;
         Etat.NoterModification(d.Dossier, new ModificationChamp(
-            DateTime.Now, Utilisateur, $"Traitement en lot > {RecetteChoisie!.Titre}",
+            DateTime.Now, Utilisateur, $"Traitement en lot > {recette.Titre}",
             c.Libelle, cle, avant, apres));
+        var rang = Ecrites.FindIndex(e => e.Valeur.Recette == recette.Code && e.Valeur.Dossier == d.Dossier && e.Valeur.Champ == cle);
+        var dOrigine = rang < 0 ? avant : Ecrites[rang].Avant;
+        if (rang >= 0 && apres != dOrigine) Ecrites[rang] = (new(recette.Code, d.Dossier, cle, apres), dOrigine);
+        else if (rang >= 0) Ecrites.RemoveAt(rang);   // remise a sa valeur d'avant : plus une saisie
+        else Ecrites.Add((new(recette.Code, d.Dossier, cle, apres), dOrigine));
     }
 
     private void ToutPropager(string dossier)
@@ -277,6 +342,7 @@ public sealed class SessionTachesLot
         var valeurs = string.Join(", ", RecetteChoisie.ChampsObligatoires
             .Select(c => $"{c.Libelle} = {Etat.DerniereValeur(d.Dossier, RecetteTache.Cle(c))}"));
         Etat.CloreTache(RecetteChoisie.Code, d.Dossier, Utilisateur);
+        Ecrites.RemoveAll(e => e.Valeur.Recette == RecetteChoisie.Code && e.Valeur.Dossier == d.Dossier);
         Etat.Journaliser(d.Dossier,
             $"Tache {RecetteChoisie.Code} terminee en lot par {Utilisateur} : {valeurs}");
         DernierMessage = $"{d.Dossier} termine. Son alerte ne reviendra plus.";

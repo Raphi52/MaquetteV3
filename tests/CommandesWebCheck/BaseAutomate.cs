@@ -380,6 +380,13 @@ internal static partial class BancAutomate
                 string[] bloc = ["ETUDE AUTOMATE BANC","12 bis Rue DE LA LIBERTÉ","38000 GRENOBLE"];
                 Exiger(apercu.Coordonnees?.Lignes.SequenceEqual(bloc) == true && apercu.Coordonnees.Alertes.Length == 0,
                     "aperçu exact du pli sans fausse alerte hors UE");
+                // LE PROGRAMME FERME PUIS ROUVERT (plan-faba250a, lot 7) : l'adresse corrigee et pas encore enregistree revient, l'apercu avec elle.
+                var gardee = JsonSerializer.SerializeToElement(apercu.Saisie ?? new(new { }), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                EcranCommandesWeb.Fermer(vueAgent.Session);
+                vueAgent = await EcranCommandesWeb.RouvrirAsync(client, Greffe, gardee);
+                Exiger(vueAgent.Panneau?.Id == id && vueAgent.Coordonnees is { AdresseCorrigee: false } reprise && reprise.Lignes.SequenceEqual(bloc)
+                    && reprise.Champs.Single(c => c.Cle == "Voie").Valeur == "12 bis Rue DE LA LIBERTÉ",
+                    $"reprise : l'adresse corrigée revient dans sa fenêtre ({string.Join(" / ", vueAgent.Coordonnees?.Lignes ?? [])}, « {vueAgent.Message?.Texte} »)");
                 var sauvee = await Geste("EnregistrerAdresse", new { id });
                 var rouverteAdresse = await Geste("OuvrirCoordonnees");
                 Exiger(sauvee.Message?.Severite == "succes" && rouverteAdresse.Coordonnees is { AdresseCorrigee: true } corrigee

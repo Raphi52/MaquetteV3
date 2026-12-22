@@ -36,6 +36,9 @@ namespace RigV3.Serveur.Socle.Courriers;
 /// (LecturePiecesDossier.RequeteEditions), ni supprimable (« Documents produits », lot 12) ; et le canal (courrier ou courriel et son modele) est
 /// choisi avant d'ecrire, comme le tableau d'edition lot 2 de RIG v2 le propose a la validation (CanalAsync) -- sans lui, « Envoyer par courriel »
 /// restait grise (ReglesEnvoi.MotifNonEnvoyable : pas de modele). Mode d'emploi : docs/reconstruction/transverse-courriers.md.
+/// LES COURRIERS CREES DANS L'APPLICATION (conv-3072, 22/12/2026) : ceux de l'ecran « Modèles de courriers » pour ce genre de dossier (CourriersNeufs,
+/// edi.ModeleCourrier) sont proposes avec les autres, au meme destinataire et au meme canal ; leur document sort du moteur des modeles RIG .html
+/// (MoteurModelesHtml), range en GED a la fin du geste (ProductionV3).
 /// </summary>
 internal static class CourriersDuDossier
 {
@@ -98,6 +101,7 @@ internal static class CourriersDuDossier
     /// <summary>
     /// Les courriers que l'agent peut ecrire a partir de <paramref name="d"/>, dans l'ordre de la liste de RIG v2 (libelle) : chacun avec ce qui
     /// empeche la V3 de le produire, s'il y a lieu. Une affaire judiciaire : les modeles ACTIFS de son type d'entite ; un dossier RCS : COURRIER_DIV.
+    /// Puis ceux que le greffe a crees dans l'application pour ce genre de dossier.
     /// </summary>
     internal static async Task<ModeleCourrierLu[]> ModelesAsync(SqlConnection cn, SqlTransaction? tx, Dossier d, CancellationToken ct)
     {
@@ -117,6 +121,7 @@ internal static class CourriersDuDossier
         foreach (var (code, libelle, parametre, avecDestinataire) in lus)
             modeles.Add(new ModeleCourrierLu(code, libelle, parametre, avecDestinataire, code == RoutesCourriers.CodeLibre,
                                              await NonProduitAsync(cn, tx, libelle, parametre, d.Entite, ct)));
+        modeles.AddRange((await CourriersNeufs.ListerAsync(cn, tx, d.Entite, ct)).Select(n => new ModeleCourrierLu(n.Code, n.Libelle, "", true, false, null, Neuf: true)));
         return [.. modeles];
     }
 
@@ -240,11 +245,30 @@ internal static class CourriersDuDossier
             autres["DMNED_EMAIL_TYPE"] = courriel.Modele;
             autres["DMNED_IMPRESSION"] = false;
         }
-        var (id, refus) = await EditionsV2.DemandeEditionWordAsync(geste, demandeEcrite.Id, modele.Parametre, ct, autres, flux);
-        if (refus is not null) return IssueGeste.Refuser(refus);
-        var production = await MoteurEditions.ProduireUneAsync(geste, codeGreffe, id, ct);
-        if (production.Edition is null || production.Trace is null)
-            return IssueGeste.Refuser(production.Motif ?? $"Le document du courrier « {modele.Libelle} » n'est pas produit.");
+        int id;
+        EditionGeste edition;
+        TraceGeste? traceProduction = null;
+        var pages = "";
+        if (modele.Neuf)
+        {
+            // Fabrique et range apres le geste (ModuleCourriers, ProductionV3.ProduireAsync) : le moteur relit la demande d'edition validee, son numero compris.
+            autres["DMNED_CODE_MAQUETTE"] = modele.Code;
+            autres["DMNED_CODE_PROCESSUS"] = CourriersNeufs.Processus;
+            autres["DMNED_CODE_ENTITE_DESTINATAIRE"] = CourriersNeufs.DestinataireLibre;
+            id = await EditionsV2.DemandeEditionAsync(geste, demandeEcrite.Id, EditionsV2.SansParametre(modele.Libelle, MoteurModelesHtml.TypeGeneration), modele.Libelle,
+                                                      d.Entite, d.Id, null, null, ct, autres);
+            edition = (await EditionsV2.DuGesteAsync(geste, [demandeEcrite.Id], ct)).First(x => x.IdEdition == id);
+        }
+        else
+        {
+            (id, var refus) = await EditionsV2.DemandeEditionWordAsync(geste, demandeEcrite.Id, modele.Parametre, ct, autres, flux);
+            if (refus is not null) return IssueGeste.Refuser(refus);
+            var production = await MoteurEditions.ProduireUneAsync(geste, codeGreffe, id, ct);
+            if (production.Edition is null || production.Trace is null)
+                return IssueGeste.Refuser(production.Motif ?? $"Le document du courrier « {modele.Libelle} » n'est pas produit.");
+            (edition, traceProduction) = (production.Edition, production.Trace);
+            pages = $" ({production.Pages} page{(production.Pages > 1 ? "s" : "")})";
+        }
         var idTexte = id.ToString(CultureInfo.InvariantCulture);
         var objet = $"le courrier « {modele.Libelle} » de {d.Libelle} pour {designation}";
         var creation = new TraceGeste("demande", objet.Length > 120 ? objet[..120] : objet, idTexte, "a cree", null,
@@ -254,11 +278,11 @@ internal static class CourriersDuDossier
         var suite = canal is { } c
             ? $" Envoi par courriel à {c.Adresse} (modèle {c.Modele}) : « Envoyer par courriel » dans « Documents produits »."
             : "";
-        return new IssueGeste.Fait($"Courrier « {modele.Libelle} » produit pour {designation} ({production.Pages} page{(production.Pages > 1 ? "s" : "")}) : " +
+        return new IssueGeste.Fait($"Courrier « {modele.Libelle} » produit pour {designation}{pages} : " +
                                    $"demande {demandeEcrite.Numero} rattachée à {d.Libelle}.{suite}",
-                                   [traceDemande!, creation, production.Trace], [idTexte])
+                                   traceProduction is null ? [traceDemande!, creation] : [traceDemande!, creation, traceProduction], [idTexte])
         {
-            Editions = [production.Edition],
+            Editions = [edition],
         };
     }
 

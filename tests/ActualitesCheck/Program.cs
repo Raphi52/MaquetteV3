@@ -189,6 +189,32 @@ Exiger(v4.Liste.Length == 2 && depotEcran.Tous().Length == 2 && v4.CompteRendu =
     "« Retirer » enleve l'actualite du fichier partage");
 RigV3Desktop.Pont.EcranActualites.Fermer(s);
 
+// LE PROGRAMME FERME PUIS ROUVERT (plan-faba250a, lot 7) : la vue rend ce que l'agent a rempli, la session rouverte le reprend.
+JsonElement Reprise(RigV3Desktop.Pont.SaisieDeSession? saisie) => JsonSerializer.SerializeToElement(saisie, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+{
+    var neuve = RigV3Desktop.Pont.EcranActualites.Ouvrir(depotEcran);
+    Exiger(neuve.Saisie is null, "reprise : rien de saisi, rien a garder");
+    var a = neuve.Session;
+    RigV3Desktop.Pont.EcranActualites.Agir(a, "ChoisirType", Valeur(TypeActualite.Panne));
+    RigV3Desktop.Pont.EcranActualites.Agir(a, "Titre", Valeur("Coupure du greffe"));
+    RigV3Desktop.Pont.EcranActualites.Agir(a, "Message", Valeur("Jeudi, de 12 h a 14 h."));
+    var saisie = RigV3Desktop.Pont.EcranActualites.Agir(a, "Jours", Valeur("3")).Saisie;
+    RigV3Desktop.Pont.EcranActualites.Fermer(a);
+    var rouverte = RigV3Desktop.Pont.EcranActualites.Rouvrir(depotEcran, Reprise(saisie ?? new(new { })));
+    Exiger(saisie is not null && rouverte is { Titre: "Coupure du greffe", Message: "Jeudi, de 12 h a 14 h.", Type: TypeActualite.Panne, Jours: "3", PeutPublier: true }
+           && Reprise(rouverte.Saisie).GetRawText() == Reprise(saisie).GetRawText(),
+        $"reprise : l'actualite en cours d'ecriture revient, champ par champ (lu : « {rouverte.Titre} », {rouverte.Type}, {rouverte.Jours} j)");
+    Exiger(rouverte.Liste.Length == depotEcran.Tous().Length && depotEcran.Tous().All(x => x.Titre != "Coupure du greffe"),
+        "reprise : rien n'est publie tout seul");
+    var publiee = RigV3Desktop.Pont.EcranActualites.Agir(rouverte.Session, "Publier", Valeur(null));
+    Exiger(publiee.Saisie is null && depotEcran.Tous()[0] is { Titre: "Coupure du greffe", Statut: "alerte" }, "reprise : publiee, il n'y a plus rien a garder");
+    var parti = RigV3Desktop.Pont.EcranActualites.Rouvrir(depotEcran, Reprise((saisie ?? new(new { })) with { Envoi = "Publier" }));
+    Exiger(parti.StatutRendu == "alerte" && parti.CompteRendu.Contains("Coupure du greffe") && parti.CompteRendu.Contains("déjà dans la liste"),
+        $"reprise : « Publier » parti sans reponse, l'actualite est deja dans la liste : l'agent le lit (« {parti.CompteRendu} »)");
+    RigV3Desktop.Pont.EcranActualites.Fermer(rouverte.Session);
+    RigV3Desktop.Pont.EcranActualites.Fermer(parti.Session);
+}
+
 // Un depot qu'on ne peut pas ecrire ne se tait pas.
 var bloque = Path.Combine(bac, "fichier-bloquant");
 File.WriteAllText(bloque, "pas un dossier");
@@ -197,6 +223,7 @@ var depotBloque = new DepotActualites { CheminPartage = Path.Combine(bloque, "so
 var sb = RigV3Desktop.Pont.EcranActualites.Ouvrir(depotBloque).Session;
 RigV3Desktop.Pont.EcranActualites.Agir(sb, "Titre", Valeur("Rien ne part"));
 var vb = RigV3Desktop.Pont.EcranActualites.Agir(sb, "Publier", Valeur(null));
+Exiger(vb.Saisie is not null, "reprise : un refus garde la saisie");
 Exiger(vb.StatutRendu == "alerte" && vb.CompteRendu.StartsWith("ECHEC"),
     "un echec d'ecriture est DIT au redacteur : rien n'est parti");
 RigV3Desktop.Pont.EcranActualites.Fermer(sb);
