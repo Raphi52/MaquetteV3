@@ -1,14 +1,15 @@
 # Courriers d'un dossier (TRA-013) et étiquettes des déclarations et des instances (TRA-014)
 
-<!-- fix-ok: notice écrite en plusieurs temps (création au lot 9, preuves rejouées sur main f99aaaa8, la barre « Écrire » au lot 23, la demande COURRIER et le canal au lot 24), pas un correctif : les seuls rouges du banc sont ses contre-épreuves voulues (lot 9 : code 1, 4 échecs ; lot 23 : code 1, 2 échecs ; lot 24 : code 1, 6 échecs), et le rouge RecopieTransfertCheck est mesuré hors lot (section Preuves). -->
+<!-- fix-ok: notice écrite en plusieurs temps (création au lot 9, preuves rejouées sur main f99aaaa8, la barre « Écrire » au lot 23, la demande COURRIER et le canal au lot 24), pas un correctif : les seuls rouges du banc sont ses contre-épreuves voulues (lot 9 : code 1, 4 échecs ; lot 23 : code 1, 2 échecs ; lot 24 : code 1, 6 échecs ; lot 37 : code 1, 2 échecs, deux fois, et un test vitest rouge), et le rouge RecopieTransfertCheck est mesuré hors lot (section Preuves). -->
 
 Lot 9 du plan-78e3a1ea (« Reconstruction de RIG — phase 3 », fil chef conv-892), 20/12/2026, puis lot 23 (la barre « Écrire » du plan de
 travail branchée sur ces routes), puis lot 24 (21/12/2026 : le courrier sur sa demande `COURRIER`, son canal et son destinataire choisis
-avant d'écrire, comme RIG v2 ; le parcours de bout en bout rejoué sur un même dossier). Stories TRA-013 et TRA-014 de
+avant d'écrire, comme RIG v2 ; le parcours de bout en bout rejoué sur un même dossier), puis lot 37 (22/12/2026 : les étiquettes
+depuis l'interface — la barre « Écrire » d'une instance et l'écran « Étiquettes des déclarations »). Stories TRA-013 et TRA-014 de
 `R\carnet\socle-transverse.json`.
 
 > **Le carnet n'est pas sur ce poste** (décision du chef : ne plus le chercher). Les critères cités par le banc (`TRA-013 CA01` à `CA10`,
-> `TRA-014 CA01` à `CA04`) sont numérotés par ce lot d'après le comportement de RIG v2 décrit ici : **à recaler sur les CAxx du carnet**.
+> `TRA-014 CA01` à `CA07`) sont numérotés par ce lot d'après le comportement de RIG v2 décrit ici : **à recaler sur les CAxx du carnet**.
 > La mesure `avancement_carnet.py --fichier socle-transverse.json --reste` reste à jouer sur un poste qui a le carnet.
 
 ## Pour les autres lots
@@ -22,6 +23,8 @@ avant d'écrire, comme RIG v2 ; le parcours de bout en bout rejoué sur un même
 | Lire les modèles de `v2.COURRIER_JUDICIAIRE` (une étape courrier d'une fiche) | `CourriersDuDossier.ModelesAsync(cn, tx, types, ct, code)` : **la seule lecture** de ces modèles (lot 23) ; les actifs des types donnés, ou un modèle par son code quel que soit son état |
 | Les entités dont la V3 écrit les courriers | `RoutesCourriers.EntiteInstance`, `EntiteProcedureCollective`, `EntiteDossierRcs` (`Contrats\Socle\Courriers.cs`) |
 | Une planche d'étiquettes | `POST /socle/greffes/{greffe}/etiquettes` (`RoutesCourriers.Etiquettes`, corps `DemandeEtiquettes`) → `PlancheEtiquettes` (le PDF) |
+| Une planche depuis le pont (barre, écran) | `EcranEtiquettes.PlancheAsync(serveur, greffe, demande)` (`Pont\EcranEtiquettes.cs`) → `PlancheLue` : `Mode` « serveur » (la planche), « refuse » (403, motif du serveur), « rejete » (400/422, refus de RIG v2), « erreur » ; jamais une planche de démonstration (lot 37) |
+| Griser une action de la barre sans le droit de RIG v2 | `ActionDossierVue.Refus` (`Pont\PlanTravailVue.cs`) : le motif du serveur ; `web\src\plan\ActionsDossier.tsx` la montre grisée (`aria-disabled`, motif en infobulle), le clic remonte et la session dit le refus (lot 37) |
 | Les données d'une instance ou d'un dossier RCS pour une maquette | les extracteurs `INSTANCE` et `DOSSIER_RCS` (`ExtracteursCourriers.cs`), trouvés seuls par le moteur commun du lot 1 |
 
 Tout document sort du **moteur commun du lot 1** : `MoteurEditions.ProduireUneAsync` pour un courrier (édition posée puis produite dans le
@@ -155,12 +158,29 @@ processus VB6 ETIQ1 (`ULT_0CCETIQ.cls`, date de travail) et la maquette lot 1 `L
 **La V3** (`Serveur\Socle\Courriers\EtiquettesDuGreffe.cs`) : une planche Word de la V3 (deux étiquettes par ligne) fusionnée par le moteur
 commun ; la route rend le PDF sans rien écrire, comme RIG v2 montre l'état Crystal à l'écran.
 
+**Depuis l'interface (lot 37).** Là où RIG v2 les offre (menu de RIG_DEV, lu en lecture seule : `MENU_SOUSMENU_PROCESSUS`) :
+- **les étiquettes des parties d'une instance** — JREG est l'écran « Consultations, statistiques, surveillance, éditions en masse » du menu
+  JUD (`CONSJUD`) ; la V3 les donne **depuis la page de l'instance** : « Étiquettes des parties », dernière action de la barre « Écrire »
+  (après ses courriers, touche E ; `Metier\ActionsDossier.cs` `EtiquettesDesParties`, `Pont\PlanTravailActions.cs`). Un clic fait produire
+  la planche par la route, et la colonne du document (la visionneuse de la page) montre le PDF ;
+- **les étiquettes des déclarations d'un jour** — RETIQ1 est au menu RCS, « Administration du RCS » (`ADMI_RCS`) ; la V3 en fait un
+  **écran neuf fait main**, « Étiquettes des déclarations » (`PROC_RETIQ1`, menu « Dossiers RCS » ; `Pont\EcranEtiquettes.cs`,
+  `web\src\ecrans\EcranEtiquettes.tsx`) : le jour des formalités (pré-rempli du jour), « Éditer les étiquettes », la planche dans
+  `VisionneuseDocument` (`web\src\plan\Visionneuse.tsx`, sans rotation : rien ne garde la planche). Mode/Message de l'écran : le droit lu
+  au serveur ; sonde du parcours complet `tests\ParcoursCompletCheck\Sondes\Etiquettes.cs`.
+- **Sans le droit** (JREG ou RETIQ1, lu au serveur par `RoutesDroits.Verifier` à l'ouverture, ou refusé au clic par la route, 403) : le
+  bouton est **grisé, le motif du serveur en infobulle** (« Vous n'êtes pas autorisé à exécuter le processus 'JREG'. ») ; son clic dit ce
+  motif sans rien demander au serveur. La route serveur n'est pas modifiée.
+
 | Critère (à recaler) | Ce qui est fait | Contrôle du banc |
 | --- | --- | --- |
 | CA01 (clé) | une étiquette par partie à mode de présentation, dans l'ordre des parties, plusieurs instances dans l'ordre demandé | 3 contrôles |
 | CA02 | une étiquette par inscription RCS du jour (chrono, date, type, dénomination, gestion, SIREN), par chrono, pas celles de la veille | 2 contrôles |
 | CA03 | la planche : deux étiquettes par ligne, 25 étiquettes sur 2 pages, aucune perdue | 2 contrôles |
 | CA04 | `JREG` / `RETIQ1` exigés ; rien à étiqueter « Aucun élément trouvé » (message de RIG v2) ; nature inconnue 400, jour ou instance manquants 422 ; aucune édition écrite | 4 contrôles |
+| CA05 (clé, lot 37) | depuis la page d'une instance, « Étiquettes des parties » (barre « Écrire », après les courriers) appelle la route et la colonne du document montre le PDF, une étiquette par partie ; rien d'écrit | 1 contrôle de banc (vraie session du plan de travail), 1 test vitest |
+| CA06 (lot 37) | sans JREG, le bouton est grisé avec le motif du serveur avant tout clic, et le clic le dit sans appeler la route ; refusé au clic (403), le motif du serveur est affiché et grise le bouton | 2 contrôles de banc, 1 test vitest |
+| CA07 (lot 37) | l'écran « Étiquettes des déclarations » du menu édite par le pont la planche du jour choisi ; jour vide « Aucun élément trouvé » ; sans RETIQ1, bouton grisé avec le motif du serveur, refus 403 rendu tel quel ; rien d'écrit | 2 contrôles de banc, 3 tests vitest |
 
 ## Preuves
 
@@ -215,6 +235,47 @@ Le lot a d'abord été prouvé sur `main` 47a925ae, puis reporté tel quel sur `
   préférences de l'agent de test remises à l'identique (thème, onglets). Les quatre lignes du journal des gestes (31444 à 31447) restent : le
   journal ne s'efface pas, par conception (`Base\migrations\SOC-016_gestes.sql:73-80`, SOC-016 CA04).
 
+### Lot 37 (22/12/2026, copie partie d'origin f37f556b, `main` c6363c35 puis 864a43bc réunis)
+
+- `.\compiler.ps1` : **code 0** (application, serveur, écrans React), après la réunion de `main` 864a43bc.
+- `.\tests.ps1 TransverseCourriers` : **56 contrôles, 0 échec, code 0** (51 avant le lot) : `TRA-014 CA05` (contrôle clé : la vraie session du
+  plan de travail ouvre l'instance 2025R09001 ; « Étiquettes des parties », dernière action de « Écrire », touche E ; un clic = un appel à la
+  route ; PDF affiché : « Rôle n° 2025R09001 », « La SAS BANC DEMANDE », « Monsieur Jean DUPONT », « Postulant : Maître Paul POSTULANT », pas la
+  partie sans mode de présentation ; « 2 étiquettes sur 1 page(s) pour l'instance 2025R09001 » ; ni édition ni ligne au journal des gestes),
+  `TRA-014 CA06` ×2 (sans JREG : `Refus` = « Vous n'êtes pas autorisé à exécuter le processus 'JREG'. », clic sans appel ; JREG retiré entre
+  l'ouverture et le clic : 403, motif affiché, bouton grisé), `TRA-014 CA07` ×2 (le pont de l'écran : jour du jour proposé, planche du
+  14/12/2026 = 2 étiquettes avec gestion et SIREN, entrée du menu « Dossiers RCS » ; jour vide « Aucun élément trouvé » ; sans RETIQ1 refus
+  et 403 au motif du serveur ; rien d'écrit). `TRA-013 CA01` dit désormais « puis ses seules étiquettes » (la barre d'une instance).
+- **Contre-épreuves rouges** : l'ancienne barre rebranchée dans `Pont\PlanTravailActions.cs` (courriers seuls) → **code 1, 2 échecs**
+  (`TRA-013 CA01`, puis « Action « etiquettesInstance » indisponible sur l'affaire 2025R09001. » au clic de CA05) ; le refus jamais retenu par
+  la session → **code 1, 2 échecs** (`TRA-014 CA06` ×2 : bouton actif, 1 appel à la route). Fichier remis à l'identique (`cmp`), banc revenu vert.
+- **Vitest** : `web\src\plan\ActionsDossier.test.tsx` (« TRA-014 CA05 », « TRA-014 CA06 » : grisé, infobulle = motif, clic remonté ; jumeau
+  actif) et `web\src\ecrans\EcranEtiquettes.test.tsx` (trois « TRA-014 CA07 » : jour envoyé au pont, planche dans la visionneuse sans
+  rotation ; grisé sans appel ; 403 au clic qui grise, jour vide). Suite complète : **176 fichiers, 2 324 tests, code 0**. Contre-épreuve :
+  sans le marquage du refus dans `ActionsDossier.tsx` → **1 échec** (« TRA-014 CA06 »), fichier remis à l'identique.
+- Bancs voisins **verts, code 0**, sur l'état réuni : `MenuGestesCheck` (`PROC_RETIQ1` déclaré sans fiche RIG v2), `PlanTravailCheck`,
+  `NomMetierCheck`, `PaletteCheck`, `SaisieCheck`, `SimuEdiCheck` (qui compilent `Pont\CatalogueEcrans.cs` seul), `DossierReelCheck`,
+  `EcransGeneresCheck` ; icône du menu (`web\src\accueil\IconeMenu.tsx`, exigée par `IconeMenu.test.tsx`).
+- **Rouges hors lot**, rejoués sans ce lot : `ParcoursCompletCheck` (code 2) — `EcransGeneresBaseCheck` n'y garde pas ses bases : « Invalid
+  object name 'rcs.ParametreNatureDiligence' », table retirée par RCS-002 et encore lue par `Serveur\Socle\EcransGeneres\OrdonnancesPresidentV2.cs:98`
+  dans `main` (décision du lot 32) : **la sonde de `PROC_RETIQ1` n'a pas pu être mesurée** ; `CouvertureV2Check` (code 1, 3 échecs identiques
+  avec et sans ce lot : codes et maquettes des sources de RIG v2 du poste absents de l'inventaire). Les lignes JREG et RETIQ1 de
+  `couverture-v2\ecrans.md` passent d'« absent » à « partiel ».
+- **Captures sur bureau caché** (`verifier-copie.ps1 -Theme clair|sombre`, `RIGV3_ETAT` copié). Le SQL de dev partagé était saturé (le
+  complément de mon jeu de copie attendait 338 Mo de mémoire et bloquait la file d'un autre travail : arrêté, lui seul) ; captures prises sur
+  un **SQL privé** (décision du lot 33 : même image, port 14337, conteneur supprimé après), jeu de dev recopié de RIG_DEV en lecture seule.
+  Agent arthur.lepley (JREG, RETIQ1) : la barre « Écrire » de l'instance 2025R00406 ouverte, puis sa planche (« 9 étiquettes sur 1 page(s) »,
+  « PM La SAS GCA POMPAGE — Demandeur — Représenté(e) par — Postulant : ME DETROYAT Sophie… ») ; l'écran des déclarations, planche du
+  18/06/2026 (2 étiquettes : chrono, « Modification », ACSTRADUCTION, « Gestion 2016B00248 — RCS 802 383 026 » ; le jeu est une copie
+  réduite). Agent WEB (sans JREG) : l'action grisée et le refus dit au clic.
+  [`lot37-01-barre-etiquettes-clair.png`](captures/lot37-01-barre-etiquettes-clair.png),
+  [`lot37-02-planche-instance-clair.png`](captures/lot37-02-planche-instance-clair.png),
+  [`lot37-03-declarations-clair.png`](captures/lot37-03-declarations-clair.png),
+  [`lot37-04-barre-etiquettes-sombre.png`](captures/lot37-04-barre-etiquettes-sombre.png),
+  [`lot37-05-planche-instance-sombre.png`](captures/lot37-05-planche-instance-sombre.png),
+  [`lot37-06-declarations-sombre.png`](captures/lot37-06-declarations-sombre.png),
+  [`lot37-07-sans-jreg-grise-clair.png`](captures/lot37-07-sans-jreg-grise-clair.png). Une planche ne s'écrit nulle part : rien à remettre en état.
+
 ## Le « module en double » des courriers d'un événement
 
 La demande du lot 9 signalait deux modules en double pour les courriers d'un événement. Constat sur `main` (47a925ae, revu sur f99aaaa8) : les deux
@@ -239,6 +300,9 @@ une trentaine d'écrivains d'écran. Ce lot n'a donc rien retiré : retirer l'un
 | Dossiers repris : instance, procédure collective, dossier RCS | prévention et mesure : pas d'extracteur de leurs données dans la V3, la route rend 400 en le disant |
 | Lot 1 de `PROC_COURRIER` (courrier vide, retour DCA INPI, NPAI) | maquettes HTML lot 1 (`RIG_LOT_UN`) : pas produites par la V3 |
 | Code-barre `{# … #}` des maquettes | non posé par le moteur du lot 1 (écart nommé dans `editions-moteur.md`) : il reste en texte |
+| JREG : l'écran des « éditions en masse » de RIG v2 (choix de plusieurs instances, registres du judiciaire) | la V3 donne les étiquettes d'**une** instance depuis sa page (lot 37) ; la route accepte jusqu'à `InstancesAuPlus` instances, aucun écran ne les choisit en masse ; les registres ne sont pas repris |
+| RETIQ1 : le jour proposé est celui du poste | RIG v2 pré-remplit la date de travail du processus (`ULT_0CCETIQ.cls`, `FonctionMoteur.DateTravail`) ; RETIQ1 n'a pas de code de date de travail dans RIG_DEV (`PROCF_CODE_DATE_TRAVAIL` NULL, lu le 22/12/2026) : la règle exacte de `FonctionsDates.RecuperationDate` reste à valider |
+| « Étiquettes des déclarations » au menu « Dossiers RCS » | RIG v2 la range sous « Administration du RCS » ; la V3 n'a pas cette opération, et « Formalités » a ses huit écrans (`MenuGestesCheck`) |
 | La date du courrier et de la planche est l'heure du serveur (`DateTime.Now`, comme `ModuleEditions`) | `HorlogeGreffe` (lot 17, heure d'un greffe d'outre-mer) n'est pas encore dans `main` : à y passer quand il le sera |
 
 ## Ce qui reste
@@ -247,6 +311,7 @@ une trentaine d'écrivains d'écran. Ce lot n'a donc rien retiré : retirer l'un
   le destinataire s'y saisit aujourd'hui librement (lot 24). Le représentant légal d'un dossier RCS de même.
 - **Rouvrir la fenêtre sur un refus** : un courrier refusé par le serveur le dit dans la colonne du document ; un nouveau clic rouvre la
   saisie telle qu'elle était (lot 24), mais la fenêtre ne reste pas ouverte d'elle-même.
-- **Les étiquettes depuis la page d'une instance** : la route existe (`RoutesCourriers.Etiquettes`), aucune action de la barre ne l'appelle.
+- **Mesurer la sonde de `PROC_RETIQ1` au parcours complet** (`tests\ParcoursCompletCheck\Sondes\Etiquettes.cs`) dès que
+  `EcransGeneresBaseCheck` garde ses bases (`OrdonnancesPresidentV2.cs:98` lit encore `rcs.ParametreNatureDiligence`).
 - **Les autres actions de la page d'une affaire judiciaire du greffe** : décision du plan-000b8029 (aucune aujourd'hui, hors ses courriers).
 - Ce qui ne se fait pas depuis ce poste : la mesure `avancement_carnet.py` (carnet absent).

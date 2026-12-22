@@ -80,23 +80,26 @@ export function EcranEtiquettes() {
           <input className="rig-saisie-champ__saisie" type="date" aria-label="Jour des formalités" value={jour}
                  onChange={(e) => setJour(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && jour) void editer() }} />
         </label>
-        <div className="rig-criteres__bloc">
-          <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || jour === ''}
-                  title={refus ?? 'Une étiquette par inscription au RCS de ce jour'}
-                  {...(refus ? { 'aria-disabled': 'true' as const, style: { opacity: 0.5 } } : {})}
-                  onClick={() => void editer()}>
-            Éditer les étiquettes
-          </button>
-        </div>
-        <p className="rig-eg-note" role="note">
-          Une étiquette par inscription au RCS du jour : chrono, date, type d'inscription, dénomination, gestion et SIREN.
-        </p>
       </aside>
 
       <ListeModerne etiquette="Étiquettes des déclarations">
         <EnteteListe titre="Planche d'étiquettes"
                      synthese={planche ? <>{nombre(planche.etiquettes)}{' · déclarations du '}{enClair(planche.jour)}</> : 'aucune planche éditée'} />
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Étiquettes" />}
+        {/* Le geste, dans la zone principale : la liste replie le panneau des criteres derriere « Filtres » (le jour y reste, en puce). */}
+        <section className="rig-panneau" aria-label="Éditer les étiquettes"
+                 style={{ padding: 'var(--rig-esp-3)', display: 'flex', gap: 'var(--rig-esp-3)', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || jour === ''}
+                  title={refus ?? 'Une étiquette par inscription au RCS de ce jour'}
+                  {...(refus ? { 'aria-disabled': 'true' as const, style: { opacity: 0.5 } } : {})}
+                  onClick={() => void editer()}>
+            Éditer les étiquettes
+          </button>
+          <span>{jour ? <>{'Déclarations inscrites au RCS le '}<b>{enClair(jour)}</b></> : 'Choisissez le jour des formalités.'}</span>
+          <span className="rig-eg-note" role="note">
+            Une étiquette par inscription : chrono, date, type d'inscription, dénomination, gestion et SIREN.
+          </span>
+        </section>
         <Annonce texte={annonce} />
         {planche ? (
           <section aria-label="Visionneuse" style={{ height: 'min(70vh, 640px)', minHeight: 320, marginTop: 'var(--rig-esp-3)' }}>
