@@ -9,7 +9,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// « Injonctions comptes annuels » (PROC_DCA_INJ) : « Générer les injonctions » enjoint les dossiers coches (lignes « A traiter » du
 /// groupe « Relance restee sans effet », Id « dossier:<id> »), avec le cabinet et la decision saisis. Mode d'emploi : EcrivainEcran.cs ;
 /// la liste : LecteurInjonctionsComptesAnnuels.cs ; le moteur (ce qui s'ecrit, ce qui n'est pas repris) : InjonctionsIsurv.cs. Plan
-/// « RIG v3 100 % fonctionnel », lot 8, 26/11/2026.
+/// « RIG v3 100 % fonctionnel », lot 8, 26/11/2026. « Facturer les ordonnances » (lot 4 du plan-2e5c5f29, 21/12/2026) facture les lignes
+/// « Ordonnance à facturer » (Id « instance:<id> ») comme une MJUD facturee chacune : OrdonnancesPresidentV2.cs.
 ///
 /// SOURCE (ancien RIG) : PROC_ISURV, nature SDCA -- UNE injonction PAR EXERCICE trouve du dossier (« on créé 1 instance par exercice et
 /// non pas par dossier », PROC_ISURV.cs:218-234, le commentaire :229), triees par date de cloture (reglage TriDateCloture « 1 » dans RIG_DEV).
@@ -51,6 +52,8 @@ internal sealed class EcrivainInjonctionsComptesAnnuels : IEcrivainEcran
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
+        // « Facturer les ordonnances » (lot 4 du plan-2e5c5f29) : les lignes « Ordonnance à facturer », facturées comme une MJUD chacune.
+        if (geste.Demande.Nom == OrdonnancesPresidentV2.Facturer) return await OrdonnancesPresidentV2.FacturerAsync(geste, Nature, "IDCA", ct);
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
         if (ids.Length == 0) return IssueGeste.Refuser(InjonctionsIsurv.AucunElement);
         var (contexte, refus) = await InjonctionsIsurv.PreparerAsync(geste, Nature, ct);

@@ -326,21 +326,8 @@ internal static class FacturationV2
         List<ArticleDemande>? saisis = null;
         if (Saisi(geste, ChampArticles) is { Length: > 0 } texte)
         {
-            saisis = [];
-            foreach (var ligne in texte.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                // La composition d'un titre (« ↳ ») suit son titre : elle n'est pas relue. Sinon, le code et la quantité (ce qui précède le
-                // premier « · ») et le commentaire (ce qui suit « · commentaire : »).
-                if (ligne.StartsWith(Compose, StringComparison.Ordinal)) continue;
-                var m = CodeQuantite.Match(ligne.Split(" · ", 2)[0].Trim());
-                var quantite = 1;
-                if (!m.Success || (m.Groups["quantite"].Success
-                                   && !int.TryParse(m.Groups["quantite"].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out quantite)))
-                    return (null, Erreur(ChampArticles, $"la ligne « {ligne} » est illisible : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »)."));
-                var i = ligne.IndexOf(SeparateurCommentaire, StringComparison.Ordinal);
-                var commentaire = i < 0 ? "" : ligne[(i + SeparateurCommentaire.Length)..].Trim();
-                saisis.Add(new ArticleDemande(m.Groups["code"].Value, quantite, commentaire.Length > 0 ? commentaire : null));
-            }
+            (saisis, var illisible) = ArticlesSaisis(texte);
+            if (saisis is null) return (null, Erreur(ChampArticles, illisible!));
         }
 
         // Le client et le client d'expédition.
@@ -554,6 +541,29 @@ internal static class FacturationV2
     /// entre deux blancs) ou « code×quantité ». Un X DANS le code n'est pas un séparateur : RIG_DEV a 61 codes actifs qui en portent un
     /// (26-REFX, 26-OPTAXE, 26-GREFEX...).</summary>
     private static readonly Regex CodeQuantite = new(@"^(?<code>[^\s×·]+)(?:(?:\s+[xX]\s+|\s*×\s*)(?<quantite>[+-]?\d+))?$", RegexOptions.CultureInvariant);
+
+    /// <summary>Les articles tapés dans un champ « Articles » (le tableau de facturation tel que l'agent le voit) : une ligne par article,
+    /// seules les fins de ligne séparent (un libellé de RIG_DEV contient « ; » : 26-REF4 « Prov; sur ordonnance... ») ; la composition d'un
+    /// titre (« ↳ ») suit son titre, elle n'est pas relue ; sinon le code et la quantité (ce qui précède le premier « · ») et le commentaire
+    /// (ce qui suit « · commentaire : »). Rend la ligne illisible au lieu des articles. Partagé par l'étape « Facturation »
+    /// (<see cref="PreparerAsync"/>) et la facture des ordonnances du président en série (OrdonnancesPresidentV2).</summary>
+    internal static (List<ArticleDemande>? Articles, string? Illisible) ArticlesSaisis(string texte)
+    {
+        var saisis = new List<ArticleDemande>();
+        foreach (var ligne in texte.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (ligne.StartsWith(Compose, StringComparison.Ordinal)) continue;
+            var m = CodeQuantite.Match(ligne.Split(" · ", 2)[0].Trim());
+            var quantite = 1;
+            if (!m.Success || (m.Groups["quantite"].Success
+                               && !int.TryParse(m.Groups["quantite"].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out quantite)))
+                return (null, $"la ligne « {ligne} » est illisible : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »).");
+            var i = ligne.IndexOf(SeparateurCommentaire, StringComparison.Ordinal);
+            var commentaire = i < 0 ? "" : ligne[(i + SeparateurCommentaire.Length)..].Trim();
+            saisis.Add(new ArticleDemande(m.Groups["code"].Value, quantite, commentaire.Length > 0 ? commentaire : null));
+        }
+        return (saisis, null);
+    }
 
     /// <summary>Une ligne de « Facturation › Articles » proposée par « Vérifier » : « code [x quantité] · libellé · prix HT · TVA · TTC
     /// [· commentaire : texte] » -- relue telle quelle par « Créer » (code, quantité, commentaire).</summary>
@@ -1422,7 +1432,7 @@ internal static class FacturationV2
     /// Client.GetPremiereAdresseParDefaut) : son adresse de base quand la ligne la porte (IdAdresse, CLIAD_ID_ADRBS), et son bloc
     /// « ligne|suite|code postal localité|pays » ; null s'il n'en a aucune. Un client écrit par la V3 recopie ses lignes sans adresse de base
     /// (CreationPcV2.AjouterAdresseClientAsync).</summary>
-    private static async Task<(int? IdAdresse, string Bloc)?> AdresseClientAsync(GesteEnCours geste, int idClient, CancellationToken ct)
+    internal static async Task<(int? IdAdresse, string Bloc)?> AdresseClientAsync(GesteEnCours geste, int idClient, CancellationToken ct)
     {
         int? idAdresse;
         string bloc;

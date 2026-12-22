@@ -136,3 +136,102 @@ RIG_DEV : 0 sur 26 450). Prouvé au banc (`PROC_MJUD.gestes` blocs 8, 9, 11 ; `P
 Facture de la citation et du renvoi (lot 16, 04/12/2026, objection du juge) : mesuré sur RIG_DEV — la citation porte toujours un article (CEP_ARTICLE CITATION/I/21-INJCIT, sans condition ; 788 citations depuis 2024, 786 demandes GCONV avec articles, 763 factures, 747 éditions « Facture » ; D2615200067 : 24-INJCIT + 24-35, 24-12, 24-902, références = le rôle, commentaire « rôle nom courant », édition à « M. BOUZRIBA Driss ») ; 21 des 250 codes de renvoi en saisie portent un article, et les 242 demandes MJUDS avec articles depuis 2024 sont toutes d'une affaire seule (95 factures, 277 articles tarifés). Prouvé au banc avec les formes de RIG_DEV (`tests\EcransGeneresBaseCheck\Jeux\Apres\PROC_GCONV.gestes`, joué après les autres jeux pour ne décaler aucun numéro ; `PROC_RETAUD.gestes`, blocs 28 et 32 à 36). Sur la copie de dev, la facture ne se joue pas : ses tarifs n'ont ni INJCIT ni la composition (16 articles, décision du chef).
 
 Sur une copie de dev refaite à part le 04/12/2026 (RIG_DEV lu en lecture seule, serveur SQL du poste 127.0.0.1,14366, base `rigv3_rep_RIGDEV_v3_20261204_020223`, agent `adminjouguet`), **des convocations par lot** à l'audience de cabinet du 09/04/2026 : 6 citées par la route des lots (une transaction chacune, huissier H_LAPORTE comme les 299 citations de RIG v2 en 2026, 4 éditions en file chacune), puis 4 depuis l'écran (capture : « Citer par huissier : 4 affaires traitées », les 10 passées « Citées ») ; une convocation dont la LRAR est revenue refusée seule, **en rouge** (« La LRAR de l'instance 2025OP06701 est revenue (RECEPTION) : sa ligne est grisée, elle ne se cite pas. ») ; l'événement écrit, « CITATION · Citation d'injonction » du jour, est celui que RIG v2 écrit (RIG_DEV : « Le 01/06/2026, Citation d'injonction »).
+
+## Ordonnances présidentielles (JROP) : ce que la V3 écrit déjà sans MJUD (lot 4 du plan-2e5c5f29, 21/12/2026)
+
+Mesure sur RIG_DEV en lecture seule (`sqlcmd -S SQL-DEV\DEV -d RIG_DEV -E -C`, copie arrêtée au 23/07/2026). La base des requêtes, « m » :
+les MJUD validées depuis 2025 sur une instance de type de rôle JROP.
+
+```sql
+SELECT d.DMND_ID_DMND id, d.DMND_NUM_DEMANDE num, d.DMND_DATE_CREATION cre, d.DMND_FACTURE fact, d.DMND_ID_UTLST ag,
+       i.INSTN_ID_INSTN instn, i.INSTN_CODE_AFFAIRE caff INTO #m
+FROM DEMANDE d JOIN DOSSIER_DEMANDE j ON j.DSSDM_ID_DMND = d.DMND_ID_DMND AND j.DSSDM_CODE_SEQUENCEUR = '2J'
+JOIN INSTANCE i ON i.INSTN_ID_INSTN = TRY_CONVERT(int, j.DSSDM_VALEUR_SEQUENCEUR)
+JOIN CODE_AFFAIRE ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE AND ca.R_CODEAFFAIR_TYPE_NUM_ROLE = 'JROP'
+WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_DATE_VALIDATION >= '20250101'
+-- 4 171 demandes, 2 236 facturées (DMND_FACTURE = 1)
+```
+
+**Ce qu'elles sont.**
+- Par code affaire (`GROUP BY caff`) : POP5 « saisine du Président » (injonction DCA) 2 995, dont 1 786 facturées ; INJRBE (injonction DBE) 891 (447) ;
+  POP4 « requête au Président » 107 (0) ; OPRAG 49, OPINJFEP 19, puis moins de 20 chacun.
+- Par modèle d'édition (`DEMANDE_EDITION.DMNED_CODE_MAQUETTE` des demandes de m, nombre de demandes) : FACT_3_IMP 1 625, G38DCAORDRETDEP 944,
+  G38DBEORDRETNPAI 208, G38DBEINJREQUETE 182, G38DCAORDRET 121, G38DCAORDRETNPAI 118, G38DBEORDRETDEP 105, puis moins de 30 chacun ;
+  1 230 demandes n'ont aucune édition.
+- Par décision (dossier 2W de la demande, `DCJDC_TYPE_DECISION`) : RETROLEOP 783, OPNPAIDBE 213, OPRETDCA 208, RETROLELIQ 122, OPRETDBE 111,
+  OPMAND 106, RETROLNPAI 99, OPRBEINJAA 51… ; 2 372 demandes sans décision.
+- **Leur écran d'origine.** Rien en base ne garde le lancement : `DMND_TEXTE_PARAMETRE` et `DMND_ID_DMND_MERE` sont vides sur les 4 171. Par le temps :
+  3 760 (90 %) suivent une autre MJUD du même agent dans les 30 minutes (`TOP 1` des demandes de `DMND_ID_UTLST` créées dans la demi-heure
+  avant) ; un dépôt DCA ou DCADEMAT du même dossier RCS (instance → `RELANCE_RCS` → `DILIGENCE_RCS` → `ACTION_RCS.ACTRC_ID_DSRCS`) dans le jour
+  qui précède ou suit n'en touche que 47 (28 DCA, 19 DCADEMAT ; tous agents, donc un majorant) ; une formalité (MOF 42, MB1 8, MD1 7…) moins de 70.
+  Le lancement « Facturer=1 » depuis un dépôt (PROC_DCA.cs:1945, `ExecuterProcessusMjud`) ou depuis le bouton d'une formalité (ULT_1BTMJUD.cs:40,
+  étape E_RCS_FENT, pas la console des surveillances) est donc marginal : **la MJUD JROP est ouverte seule, en série** — 3 841 (92 %) dans une
+  série de 10 et plus d'un agent un même jour, 59,5 en moyenne.
+- **Qui écrit l'ordonnance dans RIG v2** (décisions JROP prévues depuis 2025, processus de la demande qui porte leur 2W) : le retrait après dépôt
+  par la régularisation automatique (SURV_REGUL : OPRETDCA 431, RETROLEOP 393, OPRETDBE 68) ou par la MJUD (RETROLEOP 741, OPRETDCA 201, OPRETDBE 105) ;
+  le retrait NPAI par le retour LRAR (RETOURLRAR : OPNPAIDBE 154, RETROLNPAI 45, OPNPAIDCA 22) ou la MJUD ; l'astreinte liquidée par le retour de
+  cabinet (MJUDS : OPDCAASTRE 357, DCAASTR15 295, RETROLELIQ 145, RETROLNPAI 131, OPLIQDBE10 29) ; l'injonction elle-même par ISURV (OPE :
+  OPDCAINJF 3 485, OPRBEINJAA 420). Mais la demande automatique ne fait pas tout : sur les 703 MJUD qui reprennent une ordonnance de SURV_REGUL,
+  la régularisation ne l'avait éditée que 69 fois et facturée 17 fois ; sur les 216 qui reprennent celle d'un retour LRAR, 0 et 0.
+
+**Les familles, et ce que la V3 écrit déjà sans MJUD.** Chaque MJUD de m est classée par ce qu'elle écrit (2W, 2V, facture `FACTURE.FACTU_NUM_DEMANDE`,
+édition hors FACT_3_IMP et codes-barres) et, sans 2W, par la décision de l'instance que la demande précédente a écrite (2W des autres demandes,
+la plus récente avant la MJUD). « Séries » : la MJUD est dans une série de 10 et plus (agent, jour).
+
+| Famille (ce que la MJUD fait) | MJUD | facturées | en séries | Ce que la V3 écrit sans MJUD | Couverte / restante |
+|---|---|---|---|---|---|
+| A. Reprend le retrait du rôle écrit par le dépôt (SURV_REGUL, 703) ou le retour NPAI (RETOURLRAR, 216) pour l'éditer (869) et le facturer | 905 | 670 (679 factures) | 901 | Le dépôt DCA et DCADEMAT (`EcrivainComptesAnnuels` → `RegularisationInjonctionV2`) et le retour NPAI (`EcrivainRetourNotificationDemat`) écrivent l'ordonnance **et son édition** dans le même geste ; sa facture reste tarifée, comme RIG v2 (une ordonnance se tarife, `GenererFacture`) | Édition **couverte** (869) ; facture **restante** : 477 DCA et 202 DBE → **« Facturer les ordonnances »** |
+| A2. Reprend le retrait écrit au retour de cabinet, pour l'éditer | 33 | 2 | 31 | « Renvoyer » du retour d'audience (`EcrivainRetourAudience`) écrit la décision et son édition, par lot | **Couverte** |
+| A3. Facture un retrait du dépôt ou du NPAI sans le reprendre | 80 | 19 | 80 | — | Facture **restante** : 19 DCA et 1 DBE → **« Facturer les ordonnances »** |
+| B. Rend l'ordonnance de retrait dans la MJUD (décision neuve, édition 592, facture 489) : la régularisation ne l'a pas rendue (mention, hors délai, liquidation RETROLELIQ 99) | 618 | 487 | 618 | — (« Modifier une instance », une à une : décision, édition, facture) | **Restante** (511 DCA, 107 DBE) |
+| C. Facture l'ordonnance que le retour de cabinet vient de rendre (astreinte OPDCAASTRE 365, DCAASTR15 261, retrait NPAI 110, divers 91…), sans rien d'autre | 954 | 914 (917 factures) | 942 | Le retour de cabinet écrit la décision et son édition par lot, **sans facture en lot** (RIG v2 : `MetierFacture` faux, PROC_MJUDS.cs:324) | Facture **restante** : 886 DCA et 31 DBE → **« Facturer les ordonnances »** |
+| D. Après un retrait déjà rendu dans une MJUD | 196 | 18 | 69 | — | 13 factures DCA → **« Facturer les ordonnances »** ; le reste n'écrit ni décision ni facture |
+| E. Requête en injonction DBE (événement INJREQDBE, édition G38DBEINJREQUETE) | 183 | 60 | 182 | L'injonction DBE (`InjonctionsIsurv`, PROC_DBE_INJ) écrit l'événement et son édition à la création | Événement et édition **couverts** ; aucune depuis juillet 2025 |
+| F. Remplacement du mandataire (OPMAND, POP4 ; ni édition ni facture) | 106 | 0 | 99 | — | **Restante**, hors des injonctions : « Modifier une instance » |
+| G. Autres décisions (report d'AG RAGSARL, astreintes rendues en MJUD…) | 120 | 55 | 74 | — | Restante, une à une |
+| H. Autres événements | 66 | 1 | 22 | — | Restante, une à une |
+| I. Injonction pas encore jugée : ni décision, ni événement, ni facture (consultation, retouche de parties, d'appels, de notes) | 910 | 10 | 823 | — | Pas un geste JROP : « Modifier une instance » |
+| **Total** | **4 171** | **2 236** | **3 841** | | |
+
+**La part restante faite en séries est la facture** des ordonnances qui closent une injonction : 1 634 factures (familles A, A3, C, D), dont
+1 395 sur des injonctions DCA et 234 sur des injonctions DBE (A, A3, C). Elle est faite **dans les écrans existants qui portent ces injonctions**,
+« Injonctions comptes annuels » (PROC_DCA_INJ) et « Injonctions bénéficiaires » (PROC_DBE_INJ), par le même geste **« Facturer les
+ordonnances »** (`Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs`, nature SDCA ou SDBE) sur un groupe neuf de chaque liste,
+« Ordonnance à facturer » (`LecteurInjonctionsComptesAnnuels`, `LecteurInjonctionsBeneficiaires`) : une injonction dont la dernière décision n'est plus l'injonction (le type du
+réglage ISURV `TypeDecision`) et que rien n'a facturée : aucune demande facturée, hors celle de l'injonction (OPE), ni liée à l'instance (2J),
+ni dans son affaire (le dépôt qui régularise y passe et y paie la surveillance, FT 18040 ; un avoir aussi). Mesuré sur les instances POP5 et
+INJRBE enrôlées depuis 2024 : ces ordonnances finissent facturées (DCAASTR15 435 sur 440, OPDCAASTRE 388/397, RETROLNPAI 331/351, OPNPAIDBE
+220/221) ; par le seul lien 2J, 507 resteraient à facturer, dont 102 payées au dépôt DCA et 131 soldées par un avoir ; par les deux, 280 au
+23/07/2026 (OPRETDCA 103, RETROLEOP 129…). L'agent coche les instances, saisit une fois les articles (le titre que l'ordonnance appelle,
+24-DCAINJF_ASTR, _NPAI, _RET ou _DEPO — un titre par type dans RIG_DEV, aucun réglage ne les lie —, et 801 ; en DBE 24-DBEINJF_NPAI,
+_DEPO ou _ASTR) ; chacune reçoit ce qu'une MJUD
+facturée écrit, à la forme de RIG_DEV (les 2 255 factures de m lues colonne à colonne) : la demande MJUD validée au nom des parties, cochée
+facturée ; la facture au client de la société, références = le rôle, sans commentaire ; le titre, sa composition et 801, le premier article portant
+« rôle nom courant » ; l'édition FACT_3_IMP « Facture » au client facturé, imprimée (`GenererEditionFacture`, OPE_FACTU_GESTCOM.cs:1555-1577).
+Une instance refusée (verrouillée par une autre demande, encore à l'injonction, déjà facturée, sans partie à facturer) passe seule en rouge ; un
+article refusé pour toutes est le champ « Articles à facturer » en rouge. Banc : `tests\EcransGeneresBaseCheck\Jeux\Apres\PROC_DCA_INJ.gestes`,
+blocs 2 à 7 (la série de trois instances, deux facturées et une refusée, comparée à la forme de RIG_DEV ; chaque refus avec son jumeau, dont
+le retrait payé au dépôt, bloc 5 bis).
+
+**Les injonctions DBE et le droit MJUD** (reprise du lot 4, 22/12/2026). Mesuré sur RIG_DEV (lecture seule) : les 455 factures des MJUD validées
+depuis 2025 sur une instance INJRBE ont la forme des factures DCA — références = le rôle (455/455), sans commentaire ni « à l'attention de »
+(455/455), le premier article porte « rôle nom courant » (453), tous les articles dans l'affaire de l'instance (2 520/2 520) ; titres
+24-DBEINJF_NPAI (OPNPAIDBE, 203), 24-DBEINJF_DEPO (OPRETDBE, 96), 24-DBEINJF_ASTR (OPLIQDBE10, 24) ; D2534501962 (2025OP06130) :
+24-DBEINJF_NPAI « rôle nom courant », 24-23, 24-9, 24-902. Requête : la base « m » ci-dessus restreinte à `i.INSTN_CODE_AFFAIRE = 'INJRBE'`,
+jointe à `FACTURE` par `FACTU_NUM_DEMANDE` et à `ARTICLE_UTILISE` par `ARTUT_NUMERO_FACTURE`. Le geste est branché dans « Injonctions
+bénéficiaires » (ses lignes « Ordonnance à facturer » ont l'état « À facturer », celui qu'aucune injonction n'avait). **Le droit** : RIG v2 facture
+dans la MJUD, que l'accueil n'ouvre qu'avec la fonction MJUD (FormRigClientAccueil.cs:1925-1947) ; le geste l'exige en plus de celle de l'écran
+(IDCA, IDBE), avant toute lecture. Banc : `Jeux\Apres\PROC_DBE_INJ.gestes`, blocs 2 à 4 — un agent qui a IDBE sans MJUD est refusé au mot
+près, rien n'est écrit (jumeau : l'agent du banc) ; la série de trois retraits NPAI, deux facturés à la forme de RIG_DEV et un, tenu par la MJUD
+d'un collègue, refusé seul en rouge ; la ligne facturée recochée, refusée. Sans le contrôle du droit, le bloc 2 passe au rouge (« obtenu fait »).
+
+**Reste, nommé :**
+- l'ordonnance **rendue dans la MJUD** (famille B, 618) : décision, édition et facture, dans « Modifier une instance », une à une ;
+- **l'édition de la facture DBE** : RIG_DEV n'a l'édition FACT_3_IMP que sur 157 des 455 factures DBE (55 sur 86 en 12/2025), quand les factures
+  DCA l'ont toutes depuis 12/2025 ; `GenererEditionFacture` est pourtant appelée sans condition dans ce cas (OPE_FACTU_GESTCOM.cs:1549-1551).
+  Le geste la pose, comme RIG v2 l'écrit ; la cause des éditions absentes n'est pas trouvée (hypothèse : retirées par l'agent avant validation) ;
+- **un écart de la MJUD de la V3** (« Modifier une instance », `EcrivainInstanceJudiciaire.cs`, facture) : elle écrit « rôle nom courant » dans
+  `FACTU_COMMENTAIRE` et ne pose pas l'édition FACT_3_IMP ; RIG_DEV porte ce commentaire sur le premier article (2 260 articles commentés, 0 facture
+  commentée sur 2 255) et l'édition sur la demande (1 658). Le geste par lot suit RIG_DEV ; la fiche reste à corriger ;
+- le réglage d'édition LOT2_FACTURE de la base du banc n'avait pas sa liste (`PRMED_LISTE`, posé en colonnes par `PROC_CINS.sql`) : le jeu
+  Apres/PROC_DCA_INJ la complète à la valeur de RIG_DEV ; `PROC_CINS.sql` reste à aligner.
