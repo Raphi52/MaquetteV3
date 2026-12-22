@@ -3,13 +3,20 @@
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { cleanup, render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { act, cleanup, render } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WIDGETS } from './contenus'
-import { DESSINS } from './dessins'
+import { DESSINS, Objet } from './dessins'
 import { OBJETS_DOCK } from './illustrationsDock'
 
-afterEach(cleanup)
+// jsdom ne peint pas : l'image peinte est ici le nom de l'objet et de son theme. teinte.test.ts mesure les couleurs.
+const peintes = vi.hoisted(() => new Map<string, string>())
+vi.mock('./teinte', () => ({
+  objetPeint: (nom: string, theme: string) => peintes.get(`${theme}|${nom}`),
+  peindreObjet: (nom: string, theme: string) => { peintes.set(`${theme}|${nom}`, `blob:${nom}-${theme}`); return Promise.resolve(`blob:${nom}-${theme}`) },
+}))
+
+afterEach(() => { cleanup(); peintes.clear(); delete document.documentElement.dataset.rigTheme })
 
 const dossier = join(import.meta.dirname, '../../../../wwwroot/objets')
 const image = (id: string) => render(DESSINS[id]!.dessin).container.querySelector('img')!
@@ -36,5 +43,16 @@ describe('les objets d\'or de l\'accueil', () => {
 
   it('un objet ne se tire pas a la souris (c\'est la carte qu\'on deplace) et ne dit rien au lecteur d\'ecran', () => {
     expect([image('delais').draggable, image('delais').alt, image('delais').className]).toEqual([false, '', 'na-w__dessin'])
+  })
+
+  it('un objet prend les couleurs du theme, et en change avec lui', async () => {
+    document.documentElement.dataset.rigTheme = 'nympheas'
+    const vue = render(<Objet nom="delais" classe="x" />), img = vue.container.querySelector('img')!
+    // Pas encore peint : cache, sinon l'or passerait a l'ecran avant la couleur du theme.
+    expect(img.style.visibility).toBe('hidden')
+    await act(async () => {})
+    expect([img.getAttribute('src'), img.style.visibility]).toEqual(['blob:delais-nympheas', ''])
+    await act(async () => { document.documentElement.dataset.rigTheme = 'glacier' })
+    expect([img.getAttribute('src'), img.style.visibility]).toEqual(['blob:delais-glacier', ''])
   })
 })

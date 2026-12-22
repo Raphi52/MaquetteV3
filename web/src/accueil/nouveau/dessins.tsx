@@ -1,14 +1,26 @@
 // LES OBJETS D'OR DE L'ACCUEIL (/draft conv-3057, 21/12/2026) : un par carte dans son rond, un par bouton de la barre du bas
-// (illustrationsDock.tsx). Des images de wwwroot/objets/, or satiné, émail ivoire et une touche de corail : elles gardent
-// leurs couleurs dans tous les thèmes. Pour en ajouter une : web/outils/decouper-objets.py, qui donne aussi la consigne de
+// (illustrationsDock.tsx). Des images de wwwroot/objets/, or satiné, émail ivoire et une touche de corail, que teinte.ts
+// repeint au métal et au rouge du thème. Pour en ajouter une : web/outils/decouper-objets.py, qui donne aussi la consigne de
 // dessin. dessins.test.tsx refuse un objet sans son image, et une image que personne ne montre.
 // Les dates des délais et des ordonnances reprennent un motif dans la liste, aux couleurs du thème.
 
-import type { ReactElement } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react'
+import { suivreTheme } from '../../ecrans/commandesWeb/Illustrations'
+import { objetPeint, peindreObjet } from './teinte'
 
-/** Un objet de wwwroot/objets/. Il est décoratif : le nom de la carte ou du bouton est écrit à côté. */
+const themeAffiche = () => document.documentElement.dataset.rigTheme ?? 'clair'
+
+/** Un objet de wwwroot/objets/, aux couleurs du thème. Il est décoratif : le nom de la carte ou du bouton est écrit à côté.
+ *  Caché le temps d'être peint : l'or passerait sinon à l'écran. Au changement de thème, l'ancien reste jusqu'au nouveau. */
 export function Objet({ nom, classe }: { nom: string, classe: string }) {
-  return <img className={classe} src={`objets/${nom}.webp`} alt="" draggable={false} />
+  const theme = useSyncExternalStore(suivreTheme, themeAffiche)
+  const [montre, montrer] = useState(() => objetPeint(nom, theme))
+  useEffect(() => {
+    let perime = false
+    void peindreObjet(nom, theme).then((url) => { if (!perime) montrer(url) })
+    return () => { perime = true }
+  }, [nom, theme])
+  return <img className={classe} src={montre ?? `objets/${nom}.webp`} style={montre ? undefined : { visibility: 'hidden' }} alt="" draggable={false} />
 }
 
 /** La plume du stylo qui signe un acte. L'origine est au bout de la pointe. */

@@ -4,7 +4,8 @@ import { memo, useSyncExternalStore } from 'react'
 import { habitDe } from '../../accueil/nouveau/habits'
 import styles from './Illustrations.css?inline'
 
-function suivreTheme(actualiser: () => void) {
+/** Previent quand le theme ou les panneaux de l'application changent (useSyncExternalStore). */
+export function suivreTheme(actualiser: () => void) {
   const suivi = new MutationObserver(actualiser)
   suivi.observe(document.documentElement, { attributeFilter: ['data-rig-theme', 'data-rig-panneaux'] })
   return () => suivi.disconnect()
