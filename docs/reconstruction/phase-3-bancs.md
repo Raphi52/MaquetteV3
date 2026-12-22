@@ -269,7 +269,7 @@ Ce qui change depuis le lot 29 :
   `TemoinsCheck` (c82c7d1e, base figée du poste à préparer) ; la fiche de formation de `SoclePassageCheck` (e67b938f, plan-2e5c5f29).
 - **Effet de la suite sur la copie de dev partagée** : `AnalyseDcaStockageCheck` y a joué REF-002, RCS-002 à 004, PCOL-002, TRA-017,
   SED-900, TRA-900 et SOC-029 (11:02) ; `rcs.Identite`, `rcs.Adresse`, `rcs.Personne` et `rcs.ReglageDiligence` y sont à 0 ligne jusqu'au
-  prochain import de `donnees-dev.ps1` (geste d'arthur.lepley).
+  prochain import de `donnees-dev.ps1` (geste d'arthur.lepley). **Levé au lot 42** (passe 4).
 
 ## LecturesV2Check vert : les lectures v2 du plan inscrites, aucun plafond monté (lot 41, 22/12/2026)
 
@@ -410,3 +410,43 @@ Le comportement reste identique (mêmes tables, même ordre, mêmes DELETE). Pre
 - **bancs des trois fichiers** : `EditionsExploitationCheck` = 0 (SED-015, SED-016 : la purge), `EditionsChronologiqueCheck` = 0 (garde
   des lettres à facturer, lot 16), `TransverseEntreprisesAgentsCheck` = 0 (58 contrôles OK, dont la fiche d'ALPHA BANC : 2 PC,
   2 préventions, 1 partie, 1 débiteur, rapprochement, dissociation), `EcransGeneresBaseCheck` = 0 (13 239 contrôles OK ; jeu PROC_RCS_RAPP : 92 contrôles OK, lignes, recherches et gestes).
+
+## Passe 4 — la copie de dev partagée ne se migre plus à moitié (lot 42, 22/12/2026)
+
+**À l'attention de R. VILAIN : ton banc `tests\AnalyseDcaStockageCheck` change de comportement.** Jusqu'ici, `MigrationCopieDevAsync`
+jouait sur la copie de dev partagée (`%LOCALAPPDATA%\RigV3\donnees-dev.json` : `rigv3_rep_RIGDEV_v3_20261204_110028` et sa base
+commune) **toute** migration en attente, depuis n'importe quelle copie de travail ; la décision du lot 15 était d'y jouer SOC-026. Le 22/12
+à 11:02, dans la suite du lot 38, il y a joué SED-900, SOC-029, REF-002, PCOL-002, RCS-002 à 004, TRA-017 et TRA-900, sans l'import.
+Résultat pour toutes les copies du poste : `rcs.Identite`, `rcs.Adresse`, `rcs.Personne` et `rcs.ReglageDiligence` à 0 ligne,
+`ref.DateTravail` sans libellé (`phase-3-bilan.md` § 1.1). Chaque suite complète l'aurait refait après une migration nouvelle.
+
+Désormais :
+- il joue **SOC-026 seule**, si elle attend (`SaMigration`) ;
+- si **une autre migration attend** sur la base V3 ou la base commune, un contrôle `ECHEC` les nomme, puis « ROUGE : la copie de dev
+  partagée n'est pas à jour de ce code ; rien n'y a été joué », code 1, avant tout le reste. Le remède est dit : « .\donnees-dev.ps1
+  depuis le dossier principal, à jour de main ; puis relancer ce banc ». C'est le seul chemin qui fait trois choses : jouer une migration
+  sur la copie partagée **puis** l'import (`Outils\Repetition\DonneesDev.cs`, `MettreAJourAsync` et `ImporterAsync`) ; donner un jeu à
+  part à une copie de travail dont une migration retire ou renomme (`JeuDeCopie.cs`) ; raccorder les brouillons (`BrouillonJoue.cs`) ;
+- le reste du banc ne change pas : base jetable, routes, lancement réel, `v2.*` inchangé.
+
+Le chef proposait deux options. « Refuser » est retenue plutôt qu'« enchaîner l'import », pour deux raisons. L'import « seulement les
+nouveaux » n'aurait pas rendu les libellés des dates de travail : il saute un domaine déjà importé (`Serveur\Import\MoteurImport.cs:104-110`).
+Et le banc aurait continué de contourner les garde-fous de `donnees-dev.ps1`.
+
+Preuve. Le journal `rigv3.Migration` de la copie a été relu avant et après chaque essai : 83 lignes à chaque fois.
+
+| Essai | Code | Ce que le banc a dit |
+| --- | --- | --- |
+| ancien code + migration d'essai `ESSAI-999_lot42.sql` (passe sur une base jetable, lève une erreur ailleurs ; jamais commitée, retirée après) | plantage (exception non rattrapée) | « Unhandled exception. RigV3.Base.ErreurMigration: ESSAI-999_lot42.sql, lot 1/1 (ligne 3) : ESSAI-999 : migration d'essai du lot 42, jamais sur une base partagee » : il la jouait sur la copie partagée, et son erreur l'a annulée |
+| nouveau code + la même migration | **1** | « ECHEC la copie de dev partagée attend 2 migration(s) de ce code qui ne sont pas celle de ce banc (rigv3_rep_RIGDEV_v3_20261204_110028 : ESSAI-999_lot42, rigv3_rep_dev_commun_20261204_111846 : ESSAI-999_lot42) : le banc n'y joue rien » ; aucune tentative |
+| nouveau code, migration d'essai retirée (jumeau) | **0** | « OK aucune autre migration que SOC-026 n'attend sur la copie de dev partagée », « rien à jouer » sur les deux bases, « VERT : 75 contrôles » |
+
+**Aussi pour R. VILAIN (`Serveur\Import`)** : sur une copie déjà importée, l'import « seulement les nouveaux » ne remplit pas une colonne
+remise à une table importée (TRA-017 après REF-002). Le lot 42 a réparé `ref.DateTravail` à la main : 12 lignes, puis `--controle-seul`
+sur `ref` sans écart. Il ne reprend pas non plus, c'est une hypothèse, les lignes ajoutées depuis : 21 écarts sur `pcol` et les
+diligences RCS, laissés tels quels. Réimport, captures et détail : `phase-3-bilan.md` § 1.5.
+
+**Rejeu du lot 42** (16 bancs, sur d5774f95 avec ce correctif). **14 verts** : `AnalyseDcaStockageCheck`, `AnalyseDcaJarvitelCheck`
+(rouge au lot 38), `LecturesV2Check`, `EcransGeneresBaseCheck` (rouge au lot 38) et les 10 `Transverse*`. **2 rouges**, pour des causes
+hors de ce plan : `ParcoursCompletCheck` (les 27 du lot 38) et `EditionsCheck` (353 : 275 copie partielle, 14 poste, 64 comparaisons ;
+bilan § 1.5). `SocleIdentiteCheck` n'a pas été rejoué ; il reste rouge jusqu'au choix A/B/C du compte VidiGED (plus haut).
