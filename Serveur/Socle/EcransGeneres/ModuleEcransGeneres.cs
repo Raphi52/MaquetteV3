@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
 
@@ -10,7 +11,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// <summary>
 /// Les routes des ecrans generes : les LIGNES (cherchees ou non), UNE FICHE, et les GESTES (modes d'emploi :
 /// LecteurEcran.cs, EcrivainEcran.cs). La base est la base V3 du greffe de l'adresse, ouverte par le catalogue commun
-/// (aucune chaine ici, aucun repli sur une autre base) ; l'agent y est admis (PolitiquesSocle.AgentAdmis). Une procedure
+/// (aucune chaine ici, aucun repli sur une autre base) ; l'agent y est admis (PolitiquesSocle.AgentAdmis), et un geste ou un lot exige en
+/// plus la fonction RIG v2 de l'ecran (DroitsDesGestes.cs : 403 avec le motif de la V2, rien d'ecrit). Une procedure
 /// sans lecteur rend Branchee = faux (l'ecran garde ses exemples) ; sans ecrivain, un geste rend SansEcrivain (rien
 /// d'ecrit, l'ecran dit « Demonstration »).
 /// </summary>
@@ -78,18 +80,28 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
         routes.MapGet(RoutesEcransGeneres.EditionsDemande, async (string greffe, int id, CatalogueGreffes c, CancellationToken ct) =>
             await SurLaBase(c, greffe, ct, async cn => Results.Ok(await EditionsV2.DeLaDemandeAsync(cn, id, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
-        routes.MapGet(RoutesEcransGeneres.DocumentEdition, async (string greffe, int id, CatalogueGreffes c, CancellationToken ct) =>
-            await SurLaBase(c, greffe, ct, async cn => await EditionsV2.DocumentAsync(cn, id, ct) is { } document
-                ? Results.Ok(document)
-                : Results.NotFound(new { motif = $"Aucune édition ne porte l'identifiant {id} dans la base du greffe {greffe}." })))
+        // Un document que la V3 fabrique a ce « Visualiser » est date et range a l'heure du greffe (SED-015 CA05), pas a celle du serveur.
+        routes.MapGet(RoutesEcransGeneres.DocumentEdition, async (string greffe, int id, CatalogueGreffes c, TimeProvider horloge, CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+                return await EditionsV2.DocumentAsync(cn, id, maintenant, ct) is { } document
+                    ? Results.Ok(document)
+                    : Results.NotFound(new { motif = $"Aucune édition ne porte l'identifiant {id} dans la base du greffe {greffe}." });
+            }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
         // La minute REDA que le Word du poste vient d'assembler, rangee dans la GED et liee a son edition (lot 5 du plan-e7d4ca9f, ProductionV3) :
         // le prochain « Visualiser » la relit sans la refaire. Rend le document range.
-        routes.MapPost(RoutesEcransGeneres.DocumentEdition, async (string greffe, int id, DocumentEdition minute, CatalogueGreffes c, CancellationToken ct) =>
-            await SurLaBase(c, greffe, ct, async cn => await Editions.ProductionV3.RangerMinuteAsync(cn, id, minute, ct) is { } refus
-                ? Results.BadRequest(new { motif = refus })
-                : Results.Ok(await EditionsV2.DocumentAsync(cn, id, ct))))
+        routes.MapPost(RoutesEcransGeneres.DocumentEdition, async (string greffe, int id, DocumentEdition minute, CatalogueGreffes c, TimeProvider horloge,
+                                                                  CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+                return await Editions.ProductionV3.RangerMinuteAsync(cn, id, minute, maintenant, ct) is { } refus
+                    ? Results.BadRequest(new { motif = refus })
+                    : Results.Ok(await EditionsV2.DocumentAsync(cn, id, maintenant, ct));
+            }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
         // Le fichier d'une piece numerisee de RIG v2, lu dans la GED de la base V3 (lot 1 du plan-e7d4ca9f, PiecesNumerisees) : lecture seule.
@@ -117,6 +129,7 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
             {
                 var moi = await droits.AppelantAsync(http, commune, cn, ct);
                 if (moi is null) return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
+                if (await NonAutoriseAsync(procedure, http, droits, commune, moi, ct) is { } refus) return refus;
                 var resultat = await EcrivainsEcrans.JouerAsync(ecrivain, cn, geste, moi, DateTime.Now, numeros, ct, Courriels(http, greffe));
                 // « Vérifier » dont les controles passent : rien d'ecrit, mais rien de refuse (200, ControlesPasses).
                 return resultat.Fait || resultat.ControlesPasses ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
@@ -144,6 +157,8 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
             {
                 var moi = await droits.AppelantAsync(http, commune, cn, ct);
                 if (moi is null) return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
+                // Le droit de l'ecran, une fois pour tout le lot : refuse, aucune ligne n'est jouee.
+                if (await NonAutoriseAsync(procedure, http, droits, commune, moi, ct) is { } refus) return refus;
                 return Results.Ok(await EcrivainsEcrans.JouerLotAsync(ecrivain, cn, lot, moi, () => DateTime.Now, numeros,
                     (ligne, e) => journal.LogError(e, "Lot {Procedure} du greffe {Greffe}, ligne {Cle} : erreur, ligne annulee.", procedure, greffe, ligne.Cle),
                     ct, Courriels(http, greffe)));
@@ -152,11 +167,22 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
     }
 
     /// <summary>
+    /// 403 avec le motif de RIG v2 si l'agent n'a aucune fonction de l'ecran <paramref name="procedure"/> (DroitsDesGestes.cs : la regle,
+    /// la fonction de chaque ecran et sa source V2) ; null s'il peut jouer ses gestes. Lot 20 du plan-78e3a1ea.
+    /// </summary>
+    private static async Task<IResult?> NonAutoriseAsync(string procedure, HttpContext http, ServiceDroits droits, BaseRig commune, Appelant moi,
+                                                         CancellationToken ct)
+        => await DroitsDesGestes.RefusAsync(procedure, async (fonction, c) => (await droits.VerifierAsync(http, commune, moi, fonction, c)).Autorise, ct)
+               is { } motif
+            ? Results.Json(new { motif }, statusCode: StatusCodes.Status403Forbidden)
+            : null;
+
+    /// <summary>
     /// L'envoi des courriels d'un geste ecrit (GesteEnCours.EnvoyerApres), apres sa validation, par le socle des courriels du greffe
     /// (ServiceCourriels.EnvoyerComposeAsync : hors production, un .eml dans la boite de depot) ; rend la phrase du message du geste. Le geste
     /// est deja enregistre : une panne de l'envoi est dite, jamais levee (comme RejetCommandesWeb.NotifierAsync). Lot 55 du plan-0b5d53ce.
     /// </summary>
-    private static Func<RigV3.Serveur.Socle.Courriels.CourrielCompose, CancellationToken, Task<string>> Courriels(HttpContext http, string greffe)
+    internal static Func<RigV3.Serveur.Socle.Courriels.CourrielCompose, CancellationToken, Task<string>> Courriels(HttpContext http, string greffe)
         => async (courriel, ct) =>
         {
             try

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Banc du lot 6 du plan « Reconstruction de RIG — phase 3 » : TRA-004 (enregistrer un pli à l'arrivée et créer ses demandes) et
+       TRA-005 (rechercher une arrivée et éditer le registre des arrivées). Un contrôle par critère CAxx, qui cite son id, sur une base
+       jetable où toutes les migrations du dépôt sont jouées, avec le vrai serveur en mémoire et le pont de l'écran « Arrivée du courrier ».
+       Il lui faut le SQL Server de développement : docker compose up -d. Mode d'emploi : docs/reconstruction/transverse-arrivees.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>TransverseArriveesCheck</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../Communs/HorlogeBanc.cs" />
+    <Compile Include="../Communs/ImportReferentiels.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../RigV3Desktop.csproj" />
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+    <ProjectReference Include="../../Contrats/RigV3.Contrats.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.13" />
+  </ItemGroup>
+</Project>

@@ -68,19 +68,34 @@ internal static partial class Programme
         if (SerieProcessus) return await SerieProcessusAsync(v3, v2, sortie);
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }
         if (SeulementProduction) { await ProductionAsync(dev, v2, sortie); return Bilan(); }
-        await CourrierLrarAsync(v3, v2);
+        await Section("courrier LRAR", () => CourrierLrarAsync(v3, v2));
         if (Environment.GetCommandLineArgs().Contains("--lrar") || SeulementImprimeLrar) return Echecs.Count == 0 ? 0 : 1;
 
-        await AvisAdmissionAsync(v3, v2, sortie);
-        await BordereauLrarAsync(v3, v2, dev.Greffe, sortie);
-        await ReleveComptePcAsync(v3, v2, sortie);
-        await ModelesHtmlAsync(v3, v2, sortie);
-        await FacturesAsync(v3, v2, sortie);
-        await DocumentsWordAsync(v3, v2, sortie);
-        await ModelesHtmlProcessusAsync(v3, v2, sortie);
-        await KbisAsync(v3, v2, sortie);
-        await ProductionAsync(dev, v2, sortie);
+        await Section("avis d'admission", () => AvisAdmissionAsync(v3, v2, sortie));
+        await Section("bordereau LRAR", () => BordereauLrarAsync(v3, v2, dev.Greffe, sortie));
+        await Section("releve de compte PC", () => ReleveComptePcAsync(v3, v2, sortie));
+        await Section("modeles RIG .html", () => ModelesHtmlAsync(v3, v2, sortie));
+        await Section("factures", () => FacturesAsync(v3, v2, sortie));
+        await Section("documents Word", () => DocumentsWordAsync(v3, v2, sortie));
+        await Section("modeles par processus", () => ModelesHtmlProcessusAsync(v3, v2, sortie));
+        await Section("Kbis", () => KbisAsync(v3, v2, sortie));
+        await Section("circuit du document", () => ProductionAsync(dev, v2, sortie));
         return Bilan();
+    }
+
+    /// <summary>
+    /// Une section qui lève (une donnée de la copie de dev absente : « LRAR 4435276 : extraction impossible ») est un ÉCHEC nommé, et les
+    /// suivantes se jouent. Avant (lot 26 du plan-78e3a1ea, 21/12/2026), l'exception arrêtait le banc dès la première section (code
+    /// -532462766, aucune ligne ECHEC) et cachait les autres. Le banc reste rouge : rien n'est desserré.
+    /// </summary>
+    private static async Task Section(string nom, Func<Task> section)
+    {
+        try { await section(); }
+        catch (Exception e)
+        {
+            var lieu = e.StackTrace?.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Contains(" in ", StringComparison.Ordinal)) ?? "";
+            Exiger(false, $"section « {nom} » interrompue : {e.GetType().Name} : {e.Message} {lieu}".Trim());
+        }
     }
 
     /// <summary>Le circuit du document seul (Production.cs) : « --production ».</summary>
@@ -152,7 +167,7 @@ internal static partial class Programme
                 continue;
             }
             var destinataire = new AvisAdmissionCreance.Destinataire(designation, Lignes(bloc));
-            var pdfV3 = await AvisAdmissionCreance.PdfAsync(v3, creances[rang - 1], destinataire, $"Avis {source}", CancellationToken.None);
+            var pdfV3 = await AvisAdmissionCreance.PdfAsync(v3, creances[rang - 1], destinataire, $"Avis {source}", DateTime.Now, CancellationToken.None);
             if (pdfV3 is null) { Exiger(false, $"edition {id} : la V3 ne fabrique pas l'avis de la creance {creances[rang - 1]}"); continue; }
             await File.WriteAllBytesAsync(Path.Combine(sortie, $"avis-{id}-v3.pdf"), pdfV3);
             var docV2 = await DocumentV2Async(v2, document);
@@ -172,7 +187,7 @@ internal static partial class Programme
                 new System.Xml.Linq.XAttribute("AdrDesti", string.Join("\r\n", Lignes(bloc))),
                 new System.Xml.Linq.XAttribute("NOMRPT", AvisAdmissionCreance.Maquette),
                 new System.Xml.Linq.XAttribute("REQUETE", $"SELECT c.*, cr.* FROM CREANCE_PC AS c JOIN CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC WHERE c.CRNPC_ID_CRNPC = {creances[rang - 1]}")).ToString();
-            var vue = await MaquettesV3.DocumentAsync(v3, liste, CancellationToken.None);
+            var vue = await MaquettesV3.DocumentAsync(v3, liste, DateTime.Now, CancellationToken.None);
             Exiger(vue is { Type: "application/pdf", Contenu: { } octets } && MotsPdf(octets).Select(w => w.Texte).SequenceEqual(motsV3.Select(w => w.Texte)),
                 $"{prefixe} : « Visualiser » de l'avis posé par la V3 rend ce document ({vue?.Nom ?? "rien"})");
         }

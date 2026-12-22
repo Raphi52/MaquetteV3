@@ -145,7 +145,7 @@ internal static partial class Programme
         {
             if (edition > 0)
             {
-                var document = await MaquettesV3.DocumentEditionAsync(v3, edition, ct);
+                var document = await MaquettesV3.DocumentEditionAsync(v3, edition, DateTime.Now, ct);
                 Exiger(document is { Type: "application/pdf", Contenu: { } c } && MotsPdf(c).Any(m => m.Texte == "Kbis"),
                     $"kbis : « Visualiser » l'edition {edition} non produite rend le Kbis de la V3 ({document?.Nom}, {document?.Contenu?.Length ?? 0} octets)");
             }

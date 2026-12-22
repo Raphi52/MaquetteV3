@@ -37,7 +37,8 @@ import {
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
-  erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes,
+  erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, gestesParGroupe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot,
+  useLignes,
   type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
   actionsCopieLignes, partAuServeur, useCocheesVisibles, useOuvrirDossier,
 } from './commun'
@@ -108,14 +109,21 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   const choisies = useCocheesVisibles(visibles, cochees, poserCochees)
   // Un geste vise une ligne dans un etat qu'il declare (gesteVaut : a faire et en cours par defaut). Une ligne se coche si
   // au moins un geste la vise : « Désactiver » une demande FNIG envoyee (lot 16). Une ligne lue en erreur, aucun (CanSignature).
-  const vaut = (geste: string, l: LigneTenue) => !l.erreur && gestes.includes(geste) && gesteVaut(d, geste, l.etat)
+  // Un geste qui declare ses groupes (groupesGestes) ne vise que leurs lignes : « Facturer les ordonnances » (lot 6 du plan-2e5c5f29).
+  const vaut = (geste: string, l: LigneTenue) => !l.erreur && gestes.includes(geste) && gesteVaut(d, geste, l.etat, l.groupe)
   const cochable = (l: LigneTenue) => gestes.some((g) => vaut(g, l))
   const portee = (geste: string) => choisies.filter((l) => vaut(geste, l))
-  // Pourquoi une action de la barre de selection est grisee : les lignes cochees sont dans un etat qu'elle ne vise pas.
+  // Pourquoi une action de la barre de selection est grisee : les lignes cochees sont dans un etat, ou un groupe, qu'elle ne vise pas.
   const pourquoiGrise = (geste: string) => {
     const etats = d.etats.filter((e) => gesteVaut(d, geste, e.code)).map((e) => `« ${e.libelle} »`)
-    return `« ${geste} » ne s’applique pas aux lignes cochées : il ne vaut que pour les lignes ${etats.join(', ')}`
+    const groupes = d.groupesGestes?.[geste]?.map((g) => `« ${g} »`)
+    return `« ${geste} » ne s’applique pas aux lignes cochées : il ne vaut que pour les lignes ${etats.join(', ')}` +
+      (groupes && groupes.length > 0 ? ` du groupe ${groupes.join(', ')}` : '')
   }
+  // Le geste mis en avant dans la barre : le premier. Un ecran dont chaque geste vise ses groupes met en avant le premier qui vaut pour
+  // les lignes cochees -- une seule « Ordonnance à facturer » cochee : « Facturer les ordonnances », pas « Générer les injonctions » que
+  // l'ecrivain refuse sur elle (lot 6 du plan-2e5c5f29). Les autres ecrans gardent le premier geste.
+  const enAvant = gestesParGroupe(d) ? Math.max(0, gestes.findIndex((g) => portee(g).length > 0)) : 0
   const enLot = useGesteEnLot(d, vue, annoncer)
   // Les editions que le dernier geste a mises dans la file (ResultatGeste.Editions : les avis d'admission d'« Intégrer les créances »),
   // montrees sous son message comme le recapitulatif d'une Saisie (lot 8 du plan-0b5d53ce, 04/12/2026) ; le geste suivant les remplace.
@@ -273,7 +281,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
                         question={aConfirmer && { geste: aConfirmer.geste, texte: aConfirmer.question, oui: confirmer, non: () => poserAConfirmer(null) }}
                         actions={[...gestes.map((g, k): ActionLigne => {
                           const visees = portee(g)
-                          return { libelle: g, fort: k === 0, desactive: visees.length === 0, agir: () => demander(g, visees),
+                          return { libelle: g, fort: k === enAvant, desactive: visees.length === 0, agir: () => demander(g, visees),
                                    titre: visees.length === 0 ? pourquoiGrise(g) : undefined }
                         }), ...actionsCopieLignes(d, () => choisies)]} />
         <PiedListe aide={dossier ? 'Un clic ouvre le dossier ; cochez des lignes, puis choisissez l’action.' : 'Cochez des lignes, puis choisissez l’action.'}>

@@ -151,6 +151,7 @@ internal static class BancEnvoiLrar
         exiger(await Nombre("""
             SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE WHERE IENV_CIP_REF_CLIENT='REFTEST/XX' AND IENV_NB_FEUILLE=5 AND IENV_NB_PAGES=7
             """) == 1 && await Nombre("SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE WHERE IENV_CIP_REF_CLIENT='EVTEST/XX'") == 1
+            && await Nombre("SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE WHERE IENV_CIP_REF_CLIENT='2020B00020/XX'") == 1
             && await Nombre("SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE WHERE INFDS_LOT_TRANSMIS=1 AND INFDS_ID_INFDS=31") == 1
             && await Nombre("SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION WHERE GPIMP_PHASE_TRAITEMENT='E'") == 1,
             "LRAR : référence, papier sécurisé recto verso, exemplaires, un groupe émis et destinataire transmis");
@@ -188,7 +189,7 @@ internal static class BancEnvoiLrar
         // Deux demandes de la même affaire mais deux adresses : l'algorithme AFFAIRE_DOSSIER_RCS
         // garde celle du premier id. Le délai de processus prend le pas sur celui de la file.
         await Sql("""
-            INSERT v2.DEMANDE VALUES(91,'D91','PRIORITE','20261221 11:00:00',91,91,NULL),(92,'D92','PRIORITE','20261221 11:00:00',91,91,NULL);
+            INSERT v2.DEMANDE(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST) VALUES(91,'D91','PRIORITE','20261221 11:00:00',91,91,NULL),(92,'D92','PRIORITE','20261221 11:00:00',91,91,NULL);
             INSERT v2.DEMANDE_EDITION VALUES
               (91,91,'AMIJUD','G','P',2,64,'TEST J','RUE J',NULL,'LETTRE','A',1,1,0,'NORMAL',NULL,NULL,NULL,NULL),
               (92,92,'AMIJUD','G','P',1,64,'TEST K','RUE K',NULL,'ENTETE',NULL,1,1,0,'NORMAL',NULL,NULL,NULL,NULL);
@@ -235,8 +236,9 @@ internal static class BancEnvoiLrar
         if (attendus != 0)
         {
             await Sql($"""
-                INSERT v2.DEMANDE
-                SELECT DISTINCT m.DMND_ID_DMND,m.DMND_NUM_DEMANDE,m.DMND_CODE_PROSS,m.DMND_DATE_VALIDATION,m.DMND_ID_AFFRE,m.DMND_ID_DSRCS,m.DMND_ID_UTLST
+                INSERT v2.DEMANDE(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST,DMND_NUM_INDICATIF)
+                SELECT DISTINCT m.DMND_ID_DMND,m.DMND_NUM_DEMANDE,m.DMND_CODE_PROSS,m.DMND_DATE_VALIDATION,m.DMND_ID_AFFRE,m.DMND_ID_DSRCS,m.DMND_ID_UTLST,
+                    m.DMND_NUM_INDICATIF
                 FROM {source}.v2.DEMANDE m JOIN {source}.v2.DEMANDE_EDITION d ON m.DMND_ID_DMND=d.DMNED_ID_DMND JOIN #reference ON id=d.DMNED_ID_DMNED;
                 INSERT v2.DEMANDE_EDITION
                 SELECT DMNED_ID_DMNED,DMNED_ID_DMND,DMNED_LOT,'G','P',DMNED_NUM_ORDRE_GROUPE,DMNED_MODE_ENVOI,
@@ -305,7 +307,7 @@ internal static class BancEnvoiLrar
         CREATE TABLE v2.INSTANCE(INSTN_ID_INSTN int PRIMARY KEY,INSTN_NUM_ROLE varchar(30),INSTN_NUMERO_SOURCE varchar(40));
         CREATE TABLE v2.EVENEMENT_PROCEDURE(EVNPR_ID_EVNPR int PRIMARY KEY,EVNPR_ID_INSTN int,EVNPR_NUMERO_SOURCE varchar(40));
         CREATE TABLE v2.DEMANDE(DMND_ID_DMND int PRIMARY KEY,DMND_NUM_DEMANDE varchar(32),DMND_CODE_PROSS varchar(50),
-            DMND_DATE_VALIDATION datetime,DMND_ID_AFFRE int,DMND_ID_DSRCS int,DMND_ID_UTLST int);
+            DMND_DATE_VALIDATION datetime,DMND_ID_AFFRE int,DMND_ID_DSRCS int,DMND_ID_UTLST int,DMND_NUM_INDICATIF varchar(14));
         CREATE TABLE v2.GROUPE_IMPRESSION(GPIMP_NUM_GROUPE varchar(40) PRIMARY KEY,GPIMP_NOM_LOT varchar(255),GPIMP_PHASE_TRAITEMENT varchar(10));
         CREATE TABLE v2.DEMANDE_EDITION(DMNED_ID_DMNED int PRIMARY KEY, DMNED_ID_DMND int,DMNED_LOT varchar(255),
             DMNED_NUM_GROUPE varchar(40),DMNED_PHASE_TRAITEMENT varchar(10),DMNED_NUM_ORDRE_GROUPE int,DMNED_MODE_ENVOI int,
@@ -337,9 +339,20 @@ internal static class BancEnvoiLrar
         INSERT v2.EVENEMENT_PROCEDURE VALUES(1,9,'EV-1');
         INSERT v2.MAQUETTE VALUES('LETTRE',0),('ENTETE',1);
         INSERT v2.GROUPE_IMPRESSION VALUES('G','AMIJUD','I'),('Z','AUTRE','P');
-        INSERT v2.DEMANDE VALUES (1,'D1','TEST','20200101',10,20,1),(2,'D2','TEST','20200101',10,20,1),
+        INSERT v2.DEMANDE(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST) VALUES (1,'D1','TEST','20200101',10,20,1),(2,'D2','TEST','20200101',10,20,1),
             (3,'D3','TEST','20200101',10,20,1),(4,'D4','TEST','20200101',10,20,1),(5,'D5','TEST','20200101',11,20,1),
             (6,'D6','TEST','20200101',12,20,1),(7,'D7','TEST','20200101',12,20,1),(8,'D8','TEST','20200101',13,20,1);
+        -- La référence du pli de la demande 3, sans entité mère (V2 ddc54e7cd, DemandeEdition.cs:1124-1158) : son n° indicatif, blanc, est
+        -- passé comme en V2 (IsNullOrWhiteSpace) ; c'est le n° de gestion de son dossier RCS 20 qui s'imprime, « 2020B00020/XX ».
+        UPDATE v2.DEMANDE SET DMND_NUM_INDICATIF='   ' WHERE DMND_ID_DMND=3;
+        SET IDENTITY_INSERT rec.Entreprise ON;
+        INSERT rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES (20, '437000020', '', 'TEST B SARL', 'RL', 'C', 0);
+        SET IDENTITY_INSERT rec.Entreprise OFF;
+        SET IDENTITY_INSERT rec.DossierRcs ON;
+        INSERT rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
+            DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+        VALUES (20, 20, 'B1', '2020B00020', '437000020', '20200115', 'C', 0, 0, '20200115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
+        SET IDENTITY_INSERT rec.DossierRcs OFF;
         INSERT v2.DEMANDE_EDITION VALUES
             (11,1,'AMIJUD','G','P',2,72,'TEST A','RUE A',NULL,'LETTRE','A',1,2,0,'SB',NULL,'INSTANCE','INST-8',NULL),
             (12,1,'AMIJUD','G','P',1,64,'TEST A','RUE A',NULL,'ENTETE','B',1,1,0,'NORMAL',NULL,NULL,NULL,NULL),

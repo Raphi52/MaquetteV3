@@ -1,0 +1,44 @@
+# La recherche de « Rapprocher des entreprises » (LecteurRapprochementEntreprises.ChercherAsync) : TOUT le registre, comme la recherche de
+# l'entreprise de RIG v2 (ULT 1RC_ENDSNI) -- chaque mot dans la denomination, le nom, le prenom, le sigle, le SIREN ou un numero de gestion.
+# Bloc 1 : DELTA, absente de la liste d'ouverture (ni doublon ni second dossier), retrouvee par son nom ; personne physique (A1).
+texte: delta rapp
+lignes:
+DELTA RAPP JEAN | Dossier 2004 A 33007 · radié · SIREN 933 000 036 | Personnes physiques | AFaire | []
+---
+# Bloc 2 : le SIREN (les blancs retires) trouve les deux entreprises du doublon ALPHA -- jumeau ecarte : BETA, autre SIREN.
+texte: 933000010
+lignes:
+ALPHA RAPP SERVICES | Dossier 2001 B 33001 · radié · SIREN 933 000 010 · 2 entreprises à ce SIREN | Personnes morales | AFaire | []
+ALPHA RAPP SERVICES SAS | Dossier 2011 B 33002 · SIREN 933 000 010 · 2 entreprises à ce SIREN | Personnes morales | AFaire | []
+---
+# Bloc 3 : un numero de gestion d'un dossier de l'entreprise rend TOUS ses dossiers (GAMMA par 2013B33006).
+texte: 2013B33006
+lignes:
+GAMMA RAPP | Dossier 2003 B 33005 · radié · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+GAMMA RAPP | Dossier 2013 B 33006 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+---
+# Bloc 4 : chaque mot doit se trouver -- « epsilon rapp gamma » ne designe aucune entreprise (jumeau : bloc 5, sans « gamma »).
+texte: epsilon rapp gamma
+lignes:
+---
+# Bloc 5 : EPSILON RAPP, absente de la liste d'ouverture.
+texte: epsilon rapp
+lignes:
+EPSILON RAPP | Dossier 2014 B 33008 · SIREN 933 000 044 | Personnes morales | AFaire | []
+---
+# Bloc 6 : le critere SIREN (blancs retires), egalite exacte -- les deux entreprises du doublon BETA ; jumeau ecarte : ALPHA, autre SIREN.
+critere: SIREN = 933 000 028
+lignes:
+BETA RAPP | Dossier 2012 B 33004 · SIREN 933 000 028 · 2 entreprises à ce SIREN | Personnes morales | AFaire | []
+BETA RAPP NON RADIE | Dossier 2002 B 33003 · SIREN 933 000 028 · 2 entreprises à ce SIREN | Personnes morales | AFaire | []
+---
+# Bloc 7 : le critere Numero de gestion d'un des dossiers rend tous les dossiers de l'entreprise (GAMMA) ; un numero partiel ne suffit pas
+# (bloc 8, son jumeau).
+critere: Numéro de gestion = 2003 B 33005
+lignes:
+GAMMA RAPP | Dossier 2003 B 33005 · radié · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+GAMMA RAPP | Dossier 2013 B 33006 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+---
+# Bloc 8 : un numero de gestion incomplet (egalite exacte du critere, pas un morceau) : aucune ligne.
+critere: Numéro de gestion = 2003B3300
+lignes:

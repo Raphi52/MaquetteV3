@@ -268,9 +268,21 @@ try
     var temoinFaute = Avalement.Dans("x.cs", "try { F(); } catch (Exception) { return null; }").Count;
     var temoinBon = Avalement.Dans("x.cs", "try { F(); } catch (Exception e) when (e is not OperationCanceledException) { log.LogError(e, \"x\"); }").Count
                   + Avalement.Dans("x.cs", "try { F(); } catch (IOException) { return null; }").Count;
-    Exiger(avalees.Count == 0 && temoinFaute == 1 && temoinBon == 0,
+    // Le detour suivi jusqu'au journal (lot 25) : un delegue de l'appelant qui journalise, une liste ecrite ensuite au journal.
+    // Jumeaux : le meme detour dont le bout ne journalise pas est un avalement.
+    const string Delegue = "class Lots { static void Jouer(int x, Action<int, Exception> signaler) { try { F(); } "
+                         + "catch (Exception e) when (e is not OperationCanceledException) { signaler(x, e); } } "
+                         + "static void Route() { Lots.Jouer(1, (i, e) => log.LogError(e, \"ligne {I}, annulee\", i)); } }";
+    const string Liste = "async Task P() { var erreurs = new List<string>(); foreach (var f in fs) { try { F(f); } "
+                       + "catch (Exception e) { erreurs.Add($\"{f}, a reprendre : {e.Message}\"); } } "
+                       + "foreach (var erreur in erreurs) await journal.EcrireAsync(erreur, ct); }";
+    var temoinDetourBon = Avalement.Dans("x.cs", Delegue).Count + Avalement.Dans("x.cs", Liste).Count;
+    var temoinDetourFaute = Avalement.Dans("x.cs", Delegue.Replace("log.LogError(e, \"ligne {I}, annulee\", i)", "{ }")).Count
+                          + Avalement.Dans("x.cs", Liste.Replace("await journal.EcrireAsync(erreur, ct)", "Console.WriteLine(erreur)")).Count;
+    Exiger(avalees.Count == 0 && temoinFaute == 1 && temoinBon == 0 && temoinDetourBon == 0 && temoinDetourFaute == 2,
         $"SOC-017 CA03 : recherche statique -- aucune exception avalee dans Serveur\\ ni Pont\\Repartiteur.cs " +
-        $"({(avalees.Count == 0 ? "aucune" : string.Join(", ", avalees))}) ; la recherche trouve un avalement ecrit expres et laisse passer un catch journalise ou type");
+        $"({(avalees.Count == 0 ? "aucune" : string.Join(", ", avalees))}) ; la recherche trouve un avalement ecrit expres et laisse passer un catch journalise ou type ; " +
+        $"elle suit un delegue ou une liste jusqu'au journal (accepte {2 - temoinDetourBon}/2, sans journal refuse {temoinDetourFaute}/2)");
 
     // CA04 : purge selon des durees ecrites, les graves gardees plus longtemps.
     var durees = (await Lignes(commune.Nom, "SELECT Niveau, Jours FROM soc.ConservationTechnique WHERE Journal = 'erreurs';"))
@@ -606,6 +618,12 @@ public sealed class TraitementDuBanc : ITraitementDeFond
 /// SOC-017 CA03, recherche statique : un « catch » qui attrape TOUT (sans type, Exception, ou un filtre « is not ») doit
 /// relancer, journaliser (Log…, EcrireAsync) ou repondre a l'appelant avec l'identifiant (RepondreAsync, Signaler…).
 /// Un catch d'un type precis est une decision du code (format illisible -> 400), pas un avalement.
+/// L'erreur peut aussi aller au journal par un detour, que la recherche SUIT jusqu'au journal au lieu de le croire sur un nom
+/// (lot 25 du plan-78e3a1ea, 21/12/2026 ; faux positifs EcrivainEcran.cs et AutomateCommandesWeb.cs nommes au lot 19) :
+///   (1) passee a un delegue recu en parametre (« Action&lt;LigneLot, Exception&gt; signaler ») : la methode a au moins un appel
+///       dans les fichiers relus, et chacun passe a cette place un delegue qui journalise ;
+///   (2) gardee dans une liste (« erreurs.Add($"... {e.Message}") ») qu'une boucle de la methode, apres le catch et dans la
+///       portee de la liste, ecrit ensuite au journal element par element.
 /// </summary>
 public static class Avalement
 {
@@ -614,16 +632,20 @@ public static class Avalement
         RegexOptions.CultureInvariant);
     private static readonly Regex Traite = new(
         @"\bthrow\b|\.Log(Error|Critical|Warning)\s*\(|\bEcrireAsync\s*\(|\bRepondreAsync\s*\(|\bSignaler\w*Async\s*\(", RegexOptions.CultureInvariant);
+    private static readonly Regex TypeEnglobant = new(@"\b(?:class|record|struct)\s+(?<t>\w+)", RegexOptions.CultureInvariant);
 
     public static List<string> Chercher(string chemin, string racine)
     {
         var fichiers = File.Exists(chemin) ? [chemin]
             : Directory.EnumerateFiles(chemin, "*.cs", SearchOption.AllDirectories)
                 .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(p => p is "obj" or "bin")).ToList();
-        return [.. fichiers.SelectMany(f => Dans(Path.GetRelativePath(racine, f), File.ReadAllText(f)))];
+        var textes = fichiers.Select(f => (Nom: Path.GetRelativePath(racine, f), Texte: File.ReadAllText(f))).ToList();
+        var corpus = textes.Select(t => t.Texte).ToList();
+        return [.. textes.SelectMany(t => Dans(t.Nom, t.Texte, corpus))];
     }
 
-    public static List<string> Dans(string nom, string texte)
+    /// <param name="corpus">Les fichiers ou chercher les appels d'une methode qui rend l'erreur a son appelant (defaut : le seul texte).</param>
+    public static List<string> Dans(string nom, string texte, IReadOnlyList<string>? corpus = null)
     {
         var fautes = new List<string>();
         foreach (Match m in Entete.Matches(texte))
@@ -634,15 +656,167 @@ public static class Avalement
                               && (quand is null || quand.Contains(" is not ") || !quand.Contains(" is "));
             if (!attrapeTout) continue;
             var debut = m.Index + m.Length - 1;
-            int profondeur = 0, fin = debut;
-            for (var i = debut; i < texte.Length; i++)
-            {
-                if (texte[i] == '{') profondeur++;
-                else if (texte[i] == '}' && --profondeur == 0) { fin = i; break; }
-            }
-            if (!Traite.IsMatch(texte[debut..(fin + 1)]))
-                fautes.Add($"{nom}:{texte[..m.Index].Count(c => c == '\n') + 1}");
+            var fin = FinDuBloc(texte, debut + 1);
+            var corps = texte[debut..(fin + 1)];
+            if (Traite.IsMatch(corps)) continue;
+            // L'exception nommee par le catch (« Exception e ») : rendue a l'appelant, ou gardee pour le journal ?
+            var variable = Regex.Match(type, @"^\S+\s+(?<v>\w+)$") is { Success: true } v ? v.Groups["v"].Value : null;
+            if (variable is not null && (RendueAuDelegue(texte, m.Index, corps, variable, corpus ?? [texte])
+                                         || GardeePourLeJournal(texte, m.Index, fin, corps, variable))) continue;
+            fautes.Add($"{nom}:{texte[..m.Index].Count(c => c == '\n') + 1}");
         }
         return fautes;
+    }
+
+    /// <summary>L'exception <paramref name="variable"/> elle-meme (« e », « e.Message »), pas un mot qui lui ressemble.</summary>
+    private static string Nomme(string variable) => @"(?<![\w.'""])" + Regex.Escape(variable) + @"(?=\s*[.,)}])";
+
+    // (1) Le catch passe l'exception a un delegue recu en parametre de la methode englobante : l'appelant en decide, et la
+    // recherche suit l'appel (meme fichier sans prefixe, ou Type.Methode dans tout fichier relu).
+    private static bool RendueAuDelegue(string texte, int position, string corps, string variable, IReadOnlyList<string> corpus)
+    {
+        foreach (Match appel in Regex.Matches(corps, @"(?<![\w.])(?<d>\w+)\s*\("))
+        {
+            var ouvrante = appel.Index + appel.Length - 1;
+            if (!Regex.IsMatch(corps[ouvrante..(Fermante(corps, ouvrante) + 1)], Nomme(variable))) continue;
+            var d = Regex.Escape(appel.Groups["d"].Value);
+            var declaration = Regex.Matches(texte[..position],
+                @"(?<![\w.])(?<m>\w+)\s*\((?<p>[^;{}()]*\bAction<[^;{}()]*\bException>\s+" + d + @"\b[^;{}()]*)\)\s*\{").LastOrDefault();
+            // La methode qui recoit le delegue doit ENGLOBER le catch.
+            if (declaration is null || FinDuBloc(texte, declaration.Index + declaration.Length) < position) continue;
+            var rang = Arguments(declaration.Groups["p"].Value, chevrons: true).FindIndex(p => Regex.IsMatch(p, @"\b" + d + @"\s*$"));
+            if (rang < 0) continue;
+            var methode = Regex.Escape(declaration.Groups["m"].Value);
+            var typeEnglobant = TypeEnglobant.Matches(texte[..declaration.Index]).LastOrDefault()?.Groups["t"].Value;
+            var places = Appels(texte, @"(?<![\w.])" + methode)
+                .Concat(typeEnglobant is null ? []
+                    : corpus.SelectMany(t => Appels(t, @"\b" + Regex.Escape(typeEnglobant) + @"\s*\.\s*" + methode)))
+                .Where(a => a.Count > rang).ToList();
+            if (places.Count > 0 && places.All(a => Traite.IsMatch(a[rang]))) return true;
+        }
+        return false;
+    }
+
+    // (2) Le catch garde l'erreur dans une liste : une boucle « foreach (var x in liste) » apres le catch, dans la portee de la
+    // liste, dont l'instruction journalise x.
+    private static bool GardeePourLeJournal(string texte, int position, int fin, string corps, string variable)
+    {
+        foreach (Match ajout in Regex.Matches(corps, @"(?<![\w.])(?<l>\w+)\s*\.\s*Add\s*\("))
+        {
+            var ouvrante = ajout.Index + ajout.Length - 1;
+            if (!Regex.IsMatch(corps[ouvrante..(Fermante(corps, ouvrante) + 1)], Nomme(variable))) continue;
+            var l = Regex.Escape(ajout.Groups["l"].Value);
+            var declaration = Regex.Matches(texte[..position], @"\b(?:var|List<[^;{}()]*>)\s+" + l + @"\s*=").LastOrDefault();
+            if (declaration is null) continue;
+            var finPortee = FinDuBloc(texte, declaration.Index);
+            if (finPortee < fin) continue;
+            foreach (Match boucle in Regex.Matches(texte[(fin + 1)..finPortee], @"\bforeach\s*\(\s*var\s+(?<x>\w+)\s+in\s+" + l + @"\s*\)"))
+            {
+                var instruction = Instruction(texte, fin + 1 + boucle.Index + boucle.Length);
+                if (Traite.IsMatch(instruction) && Regex.IsMatch(instruction, @"\b" + boucle.Groups["x"].Value + @"\b")) return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Les arguments de chaque appel (pas de la declaration) que <paramref name="motif"/> nomme dans <paramref name="texte"/>.</summary>
+    private static IEnumerable<List<string>> Appels(string texte, string motif)
+    {
+        foreach (Match m in Regex.Matches(texte, motif + @"\s*\("))
+        {
+            var ouvrante = m.Index + m.Length - 1;
+            var fermante = Fermante(texte, ouvrante);
+            var i = fermante + 1;
+            while (i < texte.Length && char.IsWhiteSpace(texte[i])) i++;
+            if (i < texte.Length && (texte[i] == '{' || texte[i] == '=' && i + 1 < texte.Length && texte[i + 1] == '>')) continue;
+            yield return Arguments(texte[(ouvrante + 1)..fermante], chevrons: false);
+        }
+    }
+
+    /// <summary>La fin du bloc ouvert avant <paramref name="depuis"/> : la premiere accolade fermante sans ouvrante.</summary>
+    private static int FinDuBloc(string texte, int depuis)
+    {
+        var profondeur = 0;
+        for (var i = depuis; i < texte.Length; i++)
+        {
+            if (texte[i] == '{') profondeur++;
+            else if (texte[i] == '}' && --profondeur < 0) return i;
+        }
+        return texte.Length - 1;
+    }
+
+    /// <summary>La parenthese qui ferme celle de <paramref name="ouvrante"/>, chaines et caracteres sautes.</summary>
+    private static int Fermante(string texte, int ouvrante)
+    {
+        var profondeur = 0;
+        for (var i = ouvrante; i < texte.Length; i++)
+        {
+            var apres = ApresLitteral(texte, i);
+            if (apres != i) { i = apres - 1; continue; }
+            if (texte[i] == '(') profondeur++;
+            else if (texte[i] == ')' && --profondeur == 0) return i;
+        }
+        return texte.Length - 1;
+    }
+
+    /// <summary>L'instruction qui commence en <paramref name="depuis"/> : un bloc entier, ou jusqu'au point-virgule.</summary>
+    private static string Instruction(string texte, int depuis)
+    {
+        var i = depuis;
+        while (i < texte.Length && char.IsWhiteSpace(texte[i])) i++;
+        if (i < texte.Length && texte[i] == '{') return texte[i..(FinDuBloc(texte, i + 1) + 1)];
+        var profondeur = 0;
+        for (var j = i; j < texte.Length; j++)
+        {
+            var apres = ApresLitteral(texte, j);
+            if (apres != j) { j = apres - 1; continue; }
+            if (texte[j] == '(') profondeur++;
+            else if (texte[j] == ')') profondeur--;
+            else if (texte[j] == ';' && profondeur == 0) return texte[i..(j + 1)];
+        }
+        return texte[i..];
+    }
+
+    /// <summary>Une liste d'arguments ou de parametres coupee a ses virgules de premier niveau (et entre chevrons pour des types).</summary>
+    private static List<string> Arguments(string liste, bool chevrons)
+    {
+        var morceaux = new List<string>();
+        int profondeur = 0, debut = 0;
+        for (var i = 0; i < liste.Length; i++)
+        {
+            var apres = ApresLitteral(liste, i);
+            if (apres != i) { i = apres - 1; continue; }
+            var c = liste[i];
+            if (c is '(' or '[' or '{' || chevrons && c == '<') profondeur++;
+            else if (c is ')' or ']' or '}' || chevrons && c == '>') profondeur--;
+            else if (c == ',' && profondeur == 0) { morceaux.Add(liste[debut..i]); debut = i + 1; }
+        }
+        morceaux.Add(liste[debut..]);
+        return morceaux;
+    }
+
+    /// <summary>L'indice qui suit le litteral (chaine ou caractere) commence en <paramref name="i"/>, ou <paramref name="i"/> sans litteral.</summary>
+    private static int ApresLitteral(string texte, int i)
+    {
+        if (texte[i] == '\'')
+        {
+            var j = i + 1;
+            while (j < texte.Length && texte[j] != '\'' && texte[j] != '\n') j += texte[j] == '\\' ? 2 : 1;
+            return Math.Min(j + 1, texte.Length);
+        }
+        if (texte[i] != '"') return i;
+        if (string.CompareOrdinal(texte, i, "\"\"\"", 0, 3) == 0)
+        {
+            var finBrute = texte.IndexOf("\"\"\"", i + 3, StringComparison.Ordinal);
+            return finBrute < 0 ? texte.Length : finBrute + 3;
+        }
+        var verbatim = i > 0 && texte[i - 1] == '@' || i > 1 && texte[i - 1] == '$' && texte[i - 2] == '@';
+        for (var k = i + 1; k < texte.Length; k++)
+        {
+            if (verbatim && texte[k] == '"' && k + 1 < texte.Length && texte[k + 1] == '"') { k++; continue; }
+            if (!verbatim && texte[k] == '\\') { k++; continue; }
+            if (texte[k] == '"' || !verbatim && texte[k] == '\n') return k + 1;
+        }
+        return texte.Length;
     }
 }

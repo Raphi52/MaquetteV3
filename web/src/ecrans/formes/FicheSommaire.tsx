@@ -8,8 +8,12 @@
 // montre la premiere section qui en porte si la section montree n'en porte aucun : l'agent est amene au champ fautif (useErreurs), jamais
 // cache derriere une autre section. Corriger un champ ne change jamais de section.
 // Maquette : D:\AutoWinOS\.autowin-tmp\conv-2477\generer3.mjs (v3) ; preuve : FicheSommaire.test.tsx.
+// LES SECTIONS UTILES D'ABORD (plan-2e5c5f29, lot 2, 21/12/2026) : quand la fiche lue dit les sections dont le metier de l'objet se sert
+// (FicheVue.sectionsUtiles ; « Modifier une instance » : LecteurInstanceJudiciaire.SectionsUtilesDe, mesure sur RIG_DEV), le passeport les
+// numerote d'abord et replie les autres sous « Autres étapes ». Rien n'est retire : un clic sur le pli les montre, Ctrl+chiffre suit la meme
+// numerotation, et le pli s'ouvre de lui-meme quand la section montree ou un champ en rouge y est. Sans cette liste, rien ne change.
 
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ListeModerne } from '../../composants/ListeModerne'
 import { EcranVisible } from '../../plan/visibilite'
 import type { MarcheEcranVue } from '../../plan/types'
@@ -47,7 +51,14 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
   entete?: ReactNode
   children?: ReactNode
 }) {
-  const [active, poserActive] = useState<string | undefined>(sections[0]?.titre)
+  // Les sections utiles du metier d'abord, dans l'ordre du descripteur, puis les autres (repliees) : la numerotation, Ctrl+chiffre et le
+  // rang de la section montree suivent cet ordre.
+  const utiles = fiche?.sectionsUtiles
+  const { ordre, autres } = useMemo(() => {
+    const autres = utiles ? sections.filter((s) => !utiles.includes(s.titre)) : []
+    return { ordre: autres.length > 0 ? [...sections.filter((s) => utiles!.includes(s.titre)), ...autres] : sections, autres }
+  }, [sections, utiles])
+  const [active, poserActive] = useState<string | undefined>(ordre[0]?.titre)
   const enRouge = (titre: string | undefined) => titre !== undefined && Object.keys(erreurs).some((k) => k === titre || k.startsWith(`${titre} › `))
   // Des rouges POSES (un refus, un controle : tourRouges avance) : si la section montree n'en porte aucun, la premiere qui en porte se montre
   // -- AVANT que useErreurs, apres le rendu, donne le focus au premier champ fautif visible. Pose pendant le rendu (l'etat precedent garde a
@@ -58,7 +69,7 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
   const [tourVu, poserTourVu] = useState(tourRouges)
   if (tourRouges !== tourVu) {
     poserTourVu(tourRouges)
-    const premiere = sections.find((s) => enRouge(s.titre))
+    const premiere = ordre.find((s) => enRouge(s.titre))
     if (premiere && !enRouge(active)) poserActive(premiere.titre)
   }
   // Apres un clic ou Ctrl+chiffre : la section montree vient en vue (tour : un second appel sur la meme).
@@ -81,7 +92,7 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
     if (!visible) return
     const touche = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !/^[1-9]$/.test(e.key)) return
-      const s = sections[Number(e.key) - 1]
+      const s = ordre[Number(e.key) - 1]
       if (!s) return
       e.preventDefault()
       poserActive(s.titre)
@@ -89,9 +100,32 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
     }
     window.addEventListener('keydown', touche)
     return () => window.removeEventListener('keydown', touche)
-  }, [sections, visible])
+  }, [ordre, visible])
   const requisDe = (s: MarcheEcranVue) => requisDeSection(s, saisies, fiche, lecture).total
   const requis = sections.reduce((n, s) => n + requisDe(s), 0)
+  // Le pli « Autres étapes » : ferme d'abord, ouvert par l'agent, ou de lui-meme quand la section montree ou un rouge y est.
+  const [autresOuvertes, poserAutresOuvertes] = useState(false)
+  const autresAMontrer = autres.some((s) => s.titre === active || enRouge(s.titre))
+  const entreeDe = (s: MarcheEcranVue, i: number) => {
+    const r = requisDe(s)
+    const lignes = listesLues(s, fiche).reduce((n, l) => n + l.lignes.length, 0)
+    const compte = r > 0 ? `${r} requis` : lignes > 0 ? String(lignes) : null
+    const estActive = active === s.titre
+    return (
+      <button key={s.titre} type="button" onClick={() => aller(s.titre)} aria-current={estActive ? 'true' : undefined}
+              title={i < 9 ? `Ctrl+${i + 1}` : undefined}
+              className={`rig-eg-sommaire__entree${estActive ? ' rig-eg-sommaire__entree--active' : ''}${enRouge(s.titre) ? ' rig-eg-sommaire__entree--erreur' : ''}`}>
+        <span className="rig-eg-sommaire__rang">{i + 1}</span>
+        <span className="rig-eg-sommaire__titre">{s.titre}</span>
+        {compte !== null && (
+          <span className="rig-eg-sommaire__compte" title={r > 0 ? pluriel(r, 'champ') + ' à remplir' : pluriel(lignes, 'ligne') + ' lue' + (lignes > 1 ? 's' : '')}>
+            {compte}
+          </span>
+        )}
+      </button>
+    )
+  }
+  const nbUtiles = ordre.length - autres.length
 
   return (
     <>
@@ -103,25 +137,17 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
           {passeport.precisions && <span className="rig-eg-passeport__precisions">{passeport.precisions}</span>}
         </div>
         <nav className="rig-eg-sommaire" aria-label="Sections de la fiche">
-          {sections.map((s, i) => {
-            const r = requisDe(s)
-            const lignes = listesLues(s, fiche).reduce((n, l) => n + l.lignes.length, 0)
-            const compte = r > 0 ? `${r} requis` : lignes > 0 ? String(lignes) : null
-            const estActive = active === s.titre
-            return (
-              <button key={s.titre} type="button" onClick={() => aller(s.titre)} aria-current={estActive ? 'true' : undefined}
-                      title={i < 9 ? `Ctrl+${i + 1}` : undefined}
-                      className={`rig-eg-sommaire__entree${estActive ? ' rig-eg-sommaire__entree--active' : ''}${enRouge(s.titre) ? ' rig-eg-sommaire__entree--erreur' : ''}`}>
-                <span className="rig-eg-sommaire__rang">{i + 1}</span>
-                <span className="rig-eg-sommaire__titre">{s.titre}</span>
-                {compte !== null && (
-                  <span className="rig-eg-sommaire__compte" title={r > 0 ? pluriel(r, 'champ') + ' à remplir' : pluriel(lignes, 'ligne') + ' lue' + (lignes > 1 ? 's' : '')}>
-                    {compte}
-                  </span>
-                )}
-              </button>
-            )
-          })}
+          {ordre.slice(0, nbUtiles).map(entreeDe)}
+          {autres.length > 0 && (
+            <details className="rig-eg-sommaire__autres" open={autresOuvertes || autresAMontrer}
+                     onToggle={(e) => poserAutresOuvertes(e.currentTarget.open)}>
+              <summary className="rig-eg-sommaire__pli" title={`${pluriel(autres.length, 'section')} dont ce métier se sert peu`}>
+                <span className="rig-eg-sommaire__titre">Autres étapes</span>
+                <span className="rig-eg-sommaire__compte">{autres.length}</span>
+              </summary>
+              {autres.map((s, k) => entreeDe(s, nbUtiles + k))}
+            </details>
+          )}
         </nav>
         <div className="rig-eg-passeport__pied">
           {passeport.etat}
@@ -134,7 +160,7 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
       <ListeModerne etiquette={etiquette}>
         {entete}
         <div className="rig-eg-fiche" ref={racine}>
-          <Sections sections={sections} saisies={saisies} lecture={lecture} fiche={fiche} erreurs={erreurs} changer={changer}
+          <Sections sections={ordre} saisies={saisies} lecture={lecture} fiche={fiche} erreurs={erreurs} changer={changer}
                     onglets={{ montree: active }} />
         </div>
         {children}

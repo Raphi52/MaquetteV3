@@ -1,0 +1,313 @@
+// LE TRAITEMENT D'UNE DEMANDE dans l'ecran « Demandes » (plan « Reconstruction de RIG — phase 3 », lot 2, 18/12/2026) :
+//   - « Modifier la demande » (TRA-001, MDEMANDE de RIG v2) : la fiche, ses etats permis, le traitement modifiable seulement a
+//     l'arrivee ou qualifiee ; « Enregistrer » envoie l'empreinte lue (une demande modifiee depuis est refusee) ;
+//   - « Rapport de la demande » (TRA-002, RAP_DEM) : les lignes du rapport general ;
+//   - « Traiter » (TRA-021, _ReprendreProcessus) : la reprise, et la saisie gardee a l'interruption (l'etape, les valeurs) ;
+//   - « Activité des agents » (TRA-002, CTRLACT) : les sessions d'une periode, par agent.
+// Le pont : Pont/EcranDemandesBase.cs ; le serveur : Serveur/Socle/Demandes/ ; les regles et leurs sources V2 y sont citees.
+
+import { useEffect, useState } from 'react'
+import { appeler } from '../../pont'
+import { dateSaisie } from '../../saisie'
+import { Annonce, type CompteRendu } from '../formes/commun'
+
+export interface VueTraitement<T> { mode: string; message?: string | null; valeur: T | null }
+export interface EtatPossible { valeur: string; libelle: string }
+export interface FicheDemande {
+  numero: string; nom: string; libelle: string; libelleEcran: string; dossier: string; liaison: string
+  processus: string; processusLibelle: string; etat: string; etatLibelle: string; enCours: boolean; enCoursPar: string; agent: string
+  creation: string | null; validation: string | null; etatsPossibles: EtatPossible[]; processusModifiable: boolean; peutCorriger: boolean
+  empreinte: string; saisieGardee: boolean
+}
+export interface ResultatDemande { fait: boolean; message: string; fiche?: FicheDemande | null; avertissement?: string | null }
+export interface LigneHistorique {
+  ligne: number; le: string | null; etatSortie: string; etatSortieLibelle: string; debut: string | null; fin: string | null; poste: string; agent: string
+}
+export interface HistoriqueDemande { numero: string; nom: string; etat: string; lignes: LigneHistorique[] }
+export interface RepriseDemande {
+  fait: boolean; message: string; dossier: string; processus: string; etape: number | null; saisie: string | null
+  interrompueLe: string | null; aQualifier: boolean
+}
+export interface ChoixActivite { valeur: string; libelle: string }
+export interface LigneActivite {
+  agent: string; debut: string | null; fin: string | null; numero: string; processus: string; etat: string; etatLibelle: string; dossier: string; poste: string
+}
+export interface ActiviteAgents {
+  nombre: number; lignes: LigneActivite[]; message: string | null; agents: ChoixActivite[]; services: ChoixActivite[]; etats: ChoixActivite[]
+}
+
+/** « 2026-03-02T09:00:00 » -> « 02/03/2026 09:00 » ; sans heure si minuit et <paramref name="jourSeul"/>. */
+export function horodatage(iso: string | null | undefined, jourSeul = false): string {
+  if (!iso) return ''
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(iso)
+  if (!m) return iso
+  const jour = `${m[3]}/${m[2]}/${m[1]}`
+  return jourSeul || m[4] === undefined ? jour : `${jour} ${m[4]}:${m[5]}`
+}
+
+/** La mise en page d'un panneau : ses blocs les uns sous les autres, espaces comme les criteres (aucune feuille de style a part). */
+const Cadre = { display: 'grid', gap: 'var(--rig-esp-2)', padding: 'var(--rig-esp-2) 0' } as const
+
+/** Le compte rendu d'un geste : son message, en refus s'il n'est pas fait. */
+function compteRendu(fait: boolean, message: string): CompteRendu {
+  return fait ? message : { refus: message }
+}
+
+// ---------------------------------------------------------------- Modifier la demande (TRA-001)
+
+interface ProprietesModifier {
+  numero: string
+  /** Les traitements de la liste « Processus » de l'ecran (codes et libelles). */
+  traitements: string[]
+  libellesTraitements: string[]
+  /** Apres un enregistrement fait : la liste relit la base. */
+  corrigee: () => void
+}
+
+export function PanneauModifier({ numero, traitements, libellesTraitements, corrigee }: ProprietesModifier) {
+  const [vue, setVue] = useState<VueTraitement<FicheDemande> | null>(null)
+  const [saisie, setSaisie] = useState<FicheDemande | null>(null)
+  const [annonce, setAnnonce] = useState<CompteRendu>(null)
+  const [envoi, setEnvoi] = useState(false)
+
+  useEffect(() => {
+    let perime = false
+    void appeler<VueTraitement<FicheDemande>>('EcranDemandes.Fiche', numero).then((v) => {
+      if (perime) return
+      setVue(v)
+      setSaisie(v.valeur)
+    })
+    return () => { perime = true }
+  }, [numero])
+
+  if (vue === null) return <p className="rig-eg-annonce">Lecture de la demande…</p>
+  const fiche = vue.valeur
+  if (fiche === null || saisie === null) return <Annonce texte={{ refus: vue.message ?? 'La demande ne se lit pas.' }} />
+
+  const changer = (champ: keyof FicheDemande, valeur: string) => setSaisie({ ...saisie, [champ]: valeur })
+  const modifiee = (['nom', 'libelle', 'libelleEcran', 'dossier', 'liaison', 'processus', 'etat'] as const).some((c) => saisie[c] !== fiche[c])
+
+  async function enregistrer() {
+    if (fiche === null || saisie === null) return
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatDemande>('EcranDemandes.Corriger', {
+        numero: fiche.numero, empreinte: fiche.empreinte,
+        nom: saisie.nom, libelle: saisie.libelle, libelleEcran: saisie.libelleEcran, dossier: saisie.dossier, liaison: saisie.liaison,
+        processus: saisie.processus, etat: saisie.etat,
+      })
+      setAnnonce(compteRendu(r.fait, r.avertissement ? `${r.message} ${r.avertissement}` : r.message))
+      if (r.fiche) {
+        setVue({ mode: 'serveur', valeur: r.fiche })
+        setSaisie(r.fiche)
+      }
+      if (r.fait) corrigee()
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est modifié." })
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  const champ = (libelle: string, cle: 'nom' | 'libelle' | 'libelleEcran' | 'dossier' | 'liaison', max: number) => (
+    <label className="rig-saisie-champ">
+      <span className="rig-saisie-champ__libelle">{libelle}</span>
+      <input className="rig-saisie-champ__saisie" value={saisie[cle]} maxLength={max} disabled={!fiche.peutCorriger}
+             onChange={(e) => changer(cle, e.target.value)} />
+    </label>
+  )
+  return (
+    <div className="rig-demande-traitement" style={Cadre} aria-label={`Modifier la demande ${fiche.numero}`}>
+      <div className="rig-kicker">Modifier la demande</div>
+      {fiche.enCours && <p className="rig-eg-annonce" role="status">{`En cours${fiche.enCoursPar}.`}</p>}
+      {fiche.saisieGardee && <p className="rig-eg-annonce" role="status">Une saisie interrompue attend sa reprise (« Traiter »).</p>}
+      {champ('Nom de la demande', 'nom', 255)}
+      <div className="rig-criteres__paire">
+        {champ('Libellé complet', 'libelle', 70)}
+        {champ('Libellé écran', 'libelleEcran', 35)}
+      </div>
+      <div className="rig-criteres__paire">
+        {champ('N° du dossier affecté', 'dossier', 14)}
+        {champ('N° de liaison', 'liaison', 14)}
+      </div>
+      <div className="rig-criteres__paire">
+        <label className="rig-saisie-champ">
+          <span className="rig-saisie-champ__libelle">Traitement</span>
+          <select className="rig-saisie-champ__saisie" value={saisie.processus} disabled={!fiche.peutCorriger || !fiche.processusModifiable}
+                  title={fiche.processusModifiable ? undefined : 'Le traitement ne se change qu’à l’arrivée ou qualifiée'}
+                  onChange={(e) => changer('processus', e.target.value)}>
+            {!traitements.includes(fiche.processus) && <option value={fiche.processus}>{fiche.processusLibelle}</option>}
+            {traitements.map((t, i) => <option key={t} value={t}>{libellesTraitements[i] ?? t}</option>)}
+          </select>
+        </label>
+        <label className="rig-saisie-champ">
+          <span className="rig-saisie-champ__libelle">État de la demande</span>
+          <select className="rig-saisie-champ__saisie" value={saisie.etat} disabled={!fiche.peutCorriger}
+                  onChange={(e) => changer('etat', e.target.value)}>
+            {fiche.etatsPossibles.map((e) => <option key={e.valeur} value={e.valeur}>{e.libelle}</option>)}
+          </select>
+        </label>
+      </div>
+      <Annonce texte={annonce} />
+      <div className="rig-criteres__actions">
+        <button type="button" className="rig-bouton rig-bouton--fort" disabled={!fiche.peutCorriger || !modifiee || envoi}
+                title={fiche.peutCorriger ? undefined : 'Il vous faut la fonction MDEMANDE (Modifier une demande)'}
+                onClick={() => { void enregistrer() }}>Enregistrer</button>
+        <button type="button" className="rig-bouton" disabled={!modifiee || envoi} onClick={() => { setSaisie(fiche); setAnnonce(null) }}>Annuler</button>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- Rapport de la demande (TRA-002)
+
+export function PanneauRapport({ numero }: { numero: string }) {
+  const [vue, setVue] = useState<VueTraitement<HistoriqueDemande> | null>(null)
+  useEffect(() => {
+    let perime = false
+    void appeler<VueTraitement<HistoriqueDemande>>('EcranDemandes.Historique', numero).then((v) => { if (!perime) setVue(v) })
+    return () => { perime = true }
+  }, [numero])
+  if (vue === null) return <p className="rig-eg-annonce">Lecture du rapport…</p>
+  if (vue.valeur === null) return <Annonce texte={{ refus: vue.message ?? 'Le rapport ne se lit pas.' }} />
+  const h = vue.valeur
+  return (
+    <div className="rig-demande-traitement" style={Cadre} aria-label={`Rapport de la demande ${h.numero}`}>
+      <div className="rig-kicker">{`Rapport général · ${h.lignes.length} session(s) · ${h.etat}`}</div>
+      {/* Une session sur deux lignes : le panneau de la ligne depliee est etroit, un tableau a 7 colonnes y collait ses cellules
+          (capture du 18/12/2026, copie de dev, demande D2632000017). */}
+      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--rig-esp-2)' }}>
+        {h.lignes.map((l) => (
+          <li key={l.ligne + ':' + (l.debut ?? '')} className="rig-demande-traitement__session">
+            <div><b>{`Session ${l.ligne}`}</b>{` · ${horodatage(l.le, true)} · `}<b>{l.etatSortie === '' ? 'en cours' : l.etatSortieLibelle}</b></div>
+            <div>{`${horodatage(l.debut)}${l.fin ? ` → ${horodatage(l.fin)}` : ''}${l.agent ? ` · ${l.agent}` : ''}${l.poste ? ` · ${l.poste}` : ''}`}</div>
+          </li>
+        ))}
+        {h.lignes.length === 0 && <li>Aucune ligne au rapport général.</li>}
+      </ol>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- Traiter : la reprise (TRA-021)
+
+/** La saisie gardee, lisible : « etape › champ : valeur », un par ligne (le JSON envoye par la saisie guidee, Etapes.tsx). */
+export function lignesSaisie(saisie: string | null): string[] {
+  if (!saisie) return []
+  const lignes: string[] = []
+  const parcourir = (v: unknown, chemin: string) => {
+    if (v !== null && typeof v === 'object') {
+      for (const [k, x] of Object.entries(v as Record<string, unknown>)) parcourir(x, chemin === '' ? k : `${chemin} › ${k}`)
+    } else if (v !== '' && v !== null && v !== undefined) {
+      lignes.push(`${chemin} : ${String(v)}`)
+    }
+  }
+  try { parcourir(JSON.parse(saisie), '') } catch { return [saisie] }
+  return lignes
+}
+
+export function PanneauReprise({ reprise, ouvrir, qualifier }: { reprise: RepriseDemande; ouvrir: (dossier: string) => void; qualifier: () => void }) {
+  const saisie = lignesSaisie(reprise.saisie)
+  return (
+    <div className="rig-demande-traitement" style={Cadre} aria-label="Reprise de la demande">
+      <div className="rig-kicker">Traiter</div>
+      <Annonce texte={compteRendu(reprise.fait, reprise.message)} />
+      {reprise.etape !== null && (
+        <>
+          <p className="rig-eg-annonce">{`Vous en étiez à l’étape ${reprise.etape + 1}` +
+            (reprise.interrompueLe ? `, interrompue le ${horodatage(reprise.interrompueLe)}.` : '.')}</p>
+          {saisie.length > 0 && <ul className="rig-demande-traitement__saisie">{saisie.map((l) => <li key={l}>{l}</li>)}</ul>}
+        </>
+      )}
+      <div className="rig-criteres__actions">
+        {reprise.fait && reprise.dossier !== '' && (
+          <button type="button" className="rig-bouton rig-bouton--fort" onClick={() => ouvrir(reprise.dossier)}>{`Ouvrir le dossier ${reprise.dossier}`}</button>
+        )}
+        {reprise.aQualifier && <button type="button" className="rig-bouton rig-bouton--fort" onClick={qualifier}>Modifier la demande</button>}
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- Activité des agents (TRA-002)
+
+export function PanneauActivite({ traitements, libellesTraitements, fermer }: {
+  traitements: string[]; libellesTraitements: string[]; fermer: () => void
+}) {
+  const [du, setDu] = useState('')
+  const [au, setAu] = useState('')
+  const [agent, setAgent] = useState('')
+  const [processus, setProcessus] = useState('')
+  const [etat, setEtat] = useState('')
+  const [service, setService] = useState('')
+  const [dossier, setDossier] = useState('')
+  const [vue, setVue] = useState<VueTraitement<ActiviteAgents> | null>(null)
+
+  async function controler() {
+    setVue(await appeler<VueTraitement<ActiviteAgents>>('EcranDemandes.Activite', {
+      du: dateSaisie(du), au: dateSaisie(au), agent: agent || null, processus: processus || null, etat: etat || null,
+      service: service === '' ? null : Number(service), dossier: dossier || null,
+    }))
+  }
+  // Les listes (agents, services, etats) viennent du serveur : une premiere lecture sans periode les rend.
+  useEffect(() => { void controler() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const a = vue?.valeur ?? null
+  return (
+    <section className="rig-demande-traitement rig-demande-traitement--activite" style={Cadre} aria-label="Activité des agents">
+      <div className="rig-kicker">Activité des agents</div>
+      <div className="rig-criteres__paire">
+        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Du</span>
+          <input className="rig-saisie-champ__saisie" type="date" value={du} onChange={(e) => setDu(e.target.value)} /></label>
+        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Au</span>
+          <input className="rig-saisie-champ__saisie" type="date" value={au} onChange={(e) => setAu(e.target.value)} /></label>
+        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Agent</span>
+          <select className="rig-saisie-champ__saisie" value={agent} onChange={(e) => setAgent(e.target.value)}>
+            <option value="">Tous</option>
+            {(a?.agents ?? []).map((x) => <option key={x.valeur} value={x.valeur}>{x.libelle}</option>)}
+          </select></label>
+        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Service</span>
+          <select className="rig-saisie-champ__saisie" value={service} onChange={(e) => setService(e.target.value)}>
+            <option value="">Tous</option>
+            {(a?.services ?? []).map((x) => <option key={x.valeur} value={x.valeur}>{x.libelle}</option>)}
+          </select></label>
+      </div>
+      <div className="rig-criteres__paire">
+        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Traitement</span>
+          <select className="rig-saisie-champ__saisie" value={processus} onChange={(e) => setProcessus(e.target.value)}>
+            <option value="">Tous</option>
+            {traitements.map((t, i) => <option key={t} value={t}>{libellesTraitements[i] ?? t}</option>)}
+          </select></label>
+        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">État de la demande</span>
+          <select className="rig-saisie-champ__saisie" value={etat} onChange={(e) => setEtat(e.target.value)}>
+            <option value="">Tous</option>
+            {(a?.etats ?? []).map((x) => <option key={x.valeur} value={x.valeur}>{x.libelle}</option>)}
+          </select></label>
+        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">N° de dossier</span>
+          <input className="rig-saisie-champ__saisie" value={dossier} onChange={(e) => setDossier(e.target.value)} /></label>
+      </div>
+      <div className="rig-criteres__actions">
+        <button type="button" className="rig-bouton rig-bouton--fort" onClick={() => { void controler() }}>Contrôler l’activité</button>
+        <button type="button" className="rig-bouton" onClick={fermer}>Fermer</button>
+      </div>
+      {vue && a === null && <Annonce texte={{ refus: vue.message ?? 'L’activité ne se lit pas.' }} />}
+      {a && a.message && <p className="rig-eg-annonce" role="status">{a.message}</p>}
+      {a && a.lignes.length > 0 && (
+        <div className="rig-table-cadre">
+          <table className="rig-table">
+            <thead><tr><th>Agent</th><th>Début</th><th>Fin</th><th>Demande</th><th>Traitement</th><th>État</th><th>Dossier</th><th>Poste</th></tr></thead>
+            <tbody>
+              {a.lignes.map((l, i) => (
+                <tr key={i}>
+                  <td>{l.agent}</td><td>{horodatage(l.debut)}</td><td>{horodatage(l.fin)}</td><td>{l.numero}</td><td>{l.processus}</td>
+                  <td>{l.etatLibelle}</td><td>{l.dossier}</td><td>{l.poste}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="rig-eg-annonce">{`${a.nombre} session(s)`}</p>
+        </div>
+      )}
+    </section>
+  )
+}

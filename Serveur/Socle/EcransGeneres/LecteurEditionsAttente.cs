@@ -234,8 +234,9 @@ internal static class LecteurEditionsAttente
 
     /// <summary>Les demandes d'edition en attente du dossier (DMND_ID_DSRCS, GetIEDITION_VGEDByDossierRCS), avec le groupe d'impression
     /// de chacune (son lot et son imprimante, [GRP]), sa ligne Tribunal digital (la premiere, DETD_ID_DMNED) et ce que lisent les regles 1,
-    /// 2, 3, 4 et 7 de [SUP] que la base permet de verifier (<paramref name="regles"/> ; une regle qui ne se verifie pas lit NULL).</summary>
-    private static string RequeteEditions(ReglesSuppression regles, bool avecModele, bool avecMode) => $"""
+    /// 2, 3, 4 et 7 de [SUP] que la base permet de verifier (<paramref name="regles"/> ; une regle qui ne se verifie pas lit NULL).
+    /// <paramref name="filtre"/> : la clause qui choisit les editions (par defaut, celles en attente du dossier @dossier).</summary>
+    private static string RequeteEditions(ReglesSuppression regles, bool avecModele, bool avecMode, string? filtre = null) => $"""
         SELECT TOP (@plafond) e.DMNED_ID_DMNED, e.DMNED_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS,
                e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE, e.DMNED_TYPE_PAPIER, e.DMNED_LIBELLE_DOCUMENT,
                e.DMNED_PHASE_TRAITEMENT, e.DMNED_LOT, e.DMNED_NUM_GROUPE, g.GPIMP_NOM_LOT, g.GPIMP_NOM_IMPRIMANTE,
@@ -258,8 +259,7 @@ internal static class LecteurEditionsAttente
         OUTER APPLY (SELECT TOP (1) x.DETD_ID_DETD, x.DETD_SIREN, x.DETD_IDENUM_ID FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL AS x
                      WHERE x.DETD_ID_DMNED = e.DMNED_ID_DMNED ORDER BY x.DETD_ID_DETD) AS t
         {(regles.Scanne is null ? SqlLrar : "")}
-        WHERE d.DMND_ID_DSRCS = @dossier
-          AND e.DMNED_PHASE_TRAITEMENT IN ({PhasesEnAttenteSql})
+        WHERE {filtre ?? $"d.DMND_ID_DSRCS = @dossier AND e.DMNED_PHASE_TRAITEMENT IN ({PhasesEnAttenteSql})"}
         ORDER BY d.DMND_ID_DMND, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_ID_DMNED
         """;
 
@@ -317,6 +317,32 @@ internal static class LecteurEditionsAttente
                                        await DestinatairesProposablesAsync(baseGreffe, editions, colonnes, ct),
                                        await DocumentsProposablesAsync(baseGreffe, editions, colonnes, ct), ecartees,
                                        await ModelesCourrielAsync(baseGreffe, estAmitel, ct));
+    }
+
+    /// <summary>
+    /// SED-003 (le suivi des documents produits, lot 12 du plan-78e3a1ea, Serveur/Socle/Editions/Suivi) : le verdict [SUP] des editions
+    /// <paramref name="ids"/> QUELLE QUE SOIT LEUR PHASE -- la « File des éditions » de RIG v2 supprime aussi une edition emise, avec les memes
+    /// regles (PoolEdition.cs:1043-1091, IsEditionSupprimable puis les messages de CanDeleteDemandeEdition). Memes regles, meme ordre, memes
+    /// motifs que le panneau (AvecVerdict). Rend, par edition trouvee, null si elle se supprime, sinon le motif.
+    /// </summary>
+    internal static async Task<Dictionary<int, string?>> MotifsSuppressionAsync(BaseLue baseGreffe, IReadOnlyCollection<int> ids, CancellationToken ct)
+    {
+        var motifs = new Dictionary<int, string?>();
+        if (ids.Count == 0) return motifs;
+        var colonnes = await ColonnesAsync(baseGreffe, ct, TablesCherchees);
+        var regles = Regles(colonnes);
+        // Des entiers, ecrits par le serveur : aucune saisie n'entre dans la clause.
+        var liste = string.Join(", ", ids.Distinct().Select(i => i.ToString(CultureInfo.InvariantCulture)));
+        var lues = new List<(EditionAttenteLue Ligne, EtatSuppression Etat)>();
+        await using (var r = await baseGreffe.LireAsync(RequeteEditions(regles, colonnes.Contains("DEMANDE_EDITION.DMNED_EMAIL_TYPE"),
+                                                                        colonnes.Contains("DEMANDE_EDITION.DMNED_MODE_ENVOI"), $"e.DMNED_ID_DMNED IN ({liste})"),
+                                                        ct, new SqlParameter("@plafond", ids.Count)))
+            while (await r.ReadAsync(ct)) lues.Add((Ligne(r), Etat(r)));
+        var deposes = regles.Depot is null
+            ? await DeposesAuCoffreAsync(baseGreffe, lues.Select(l => l.Etat).Where(e => e.MemeDocument <= 1).Select(e => DocumentGuid(e.Document)).OfType<Guid>(), ct)
+            : [];
+        foreach (var (ligne, etat) in lues) motifs[ligne.Id] = AvecVerdict(ligne, etat, regles, deposes).MotifNonSupprimable;
+        return motifs;
     }
 
     /// <summary>Les colonnes que la base porte dans les tables v2.<paramref name="tables"/>, ecrites « TABLE.COLONNE » (casse ignoree) :

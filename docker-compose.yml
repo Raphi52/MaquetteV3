@@ -37,7 +37,13 @@ services:
       # physique basse » signalee, cache de donnees a 18 Mo ; la copie en masse
       # (SqlBulkCopy) d'un banc attendait sa memoire (RESOURCE_SEMAPHORE) jusqu'a
       # son delai de 600 s -- SocleCourrielsCheck rouge en 615 s, vert en 21 s.
-      MSSQL_MEMORY_LIMIT_MB: "4096"
+      # 6144 et pas 4096 (2026-12-22, plan-2e5c5f29) : avec 4096, la reserve des
+      # requetes (sys.dm_exec_query_resource_semaphores) tombait a 305 Mo quand
+      # les bancs de plusieurs fils et l'app tournaient ; une insertion en masse de
+      # donnees-dev.ps1 en demandait 375 et la preparation d'un jeu a part
+      # (RIGV3_DONNEES_DEV) restait figee en RESOURCE_SEMAPHORE, deux fois. Poste
+      # de 31 Go, Docker limite a 15 Go.
+      MSSQL_MEMORY_LIMIT_MB: "6144"
       # Heure de Paris, comme les serveurs SQL d'Amitel : en heure universelle,
       # GETDATE() du banc tombe la veille entre minuit et 1 h (2 h l'ete) et les
       # tests qui datent « aujourd'hui » (courriels) rougissent dans ce creneau.

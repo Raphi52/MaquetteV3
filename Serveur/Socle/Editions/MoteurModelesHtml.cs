@@ -594,28 +594,18 @@ public static class MoteurModelesHtml
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct))
                 for (var i = 0; i < colonnes.Length; i++) g[colonnes[i].Cle] = r.GetString(i).Replace("|", "<BR>", StringComparison.Ordinal);
-        var code = await GreffeEditions.CodeGreffeAsync(cn, ct, transaction);
-        await using (var cmd = new SqlCommand("""
-            SELECT ISNULL(t.NomGreffeMinuscule, ''), ISNULL(t.NomGreffeMajuscule, ''), ISNULL(t.NomTribunalMinuscule, ''),
-                   ISNULL(t.NomTribunalMajuscule, '')
-            FROM ref.Greffe AS g JOIN ref.TypeGreffe AS t ON t.Code = g.TypeGreffe
-            WHERE g.Code = @c
-            """, cn, transaction))
+        // Le type du greffe : la lecture commune de l'identite du greffe (GreffeEditions.TribunalAsync, ref.Greffe et ref.TypeGreffe).
+        if (await GreffeEditions.TribunalAsync(cn, await GreffeEditions.CodeGreffeAsync(cn, ct, transaction), ct, transaction) is { } t)
         {
-            cmd.Parameters.AddWithValue("@c", code);
-            await using var r = await cmd.ExecuteReaderAsync(ct);
-            if (await r.ReadAsync(ct))
-            {
-                string Nom(string cle) => g.TryGetValue(cle, out var v) ? v : "";
-                g["TypeGreffeMin"] = r.GetString(0);
-                g["TypeGreffeMaj"] = r.GetString(1);
-                g["TypeTribunalMin"] = r.GetString(2);
-                g["TypeTribunalMaj"] = r.GetString(3);
-                g["TypeEtNomGreffeMin"] = r.GetString(0) + " " + Nom("DeNomMin");
-                g["TypeEtNomGreffeMaj"] = r.GetString(1) + " " + Nom("DeNomMaj");
-                g["TypeEtNomTribunalMin"] = r.GetString(2) + " " + Nom("DeNomMin");
-                g["TypeEtNomTribunalMaj"] = r.GetString(3) + " " + Nom("DeNomMaj");
-            }
+            string Nom(string cle) => g.TryGetValue(cle, out var v) ? v : "";
+            g["TypeGreffeMin"] = t.NomGreffeMin;
+            g["TypeGreffeMaj"] = t.NomGreffeMaj;
+            g["TypeTribunalMin"] = t.NomTribunalMin;
+            g["TypeTribunalMaj"] = t.NomTribunalMaj;
+            g["TypeEtNomGreffeMin"] = t.NomGreffeMin + " " + Nom("DeNomMin");
+            g["TypeEtNomGreffeMaj"] = t.NomGreffeMaj + " " + Nom("DeNomMaj");
+            g["TypeEtNomTribunalMin"] = t.NomTribunalMin + " " + Nom("DeNomMin");
+            g["TypeEtNomTribunalMaj"] = t.NomTribunalMaj + " " + Nom("DeNomMaj");
         }
         return g;
     }
@@ -717,12 +707,13 @@ public static class MoteurModelesHtml
     /// <summary>
     /// Le DOCUMENT de l'edition <paramref name="id"/> fabrique par la V3 depuis sa base : son modele (v2.MAQUETTE), ses donnees (le XML que
     /// <see cref="FluxModelesHtml"/> extrait pour son processus), le greffe. Null : ce n'est pas une FUSION_RIG, ou la V3 ne sait pas encore en extraire
-    /// les donnees (processus non repris), ou son modele n'est pas un .ht2 qu'elle refait (<see cref="NonRepris"/>).
+    /// les donnees (processus non repris), ou son modele n'est pas un .ht2 qu'elle refait (<see cref="NonRepris"/>). Le document est date de
+    /// <paramref name="maintenant"/>, l'heure du greffe recue de la route (SED-015 CA05), jamais de l'horloge du serveur.
     /// </summary>
-    public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int id, CancellationToken ct)
+    public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int id, DateTime maintenant, CancellationToken ct)
     {
         if (await EditionAsync(cn, id, ct) is not { } e) return null;
-        return await DocumentAsync(cn, e, DateTime.Now, ct);
+        return await DocumentAsync(cn, e, maintenant, ct);
     }
 
     internal static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, Edition e, DateTime date, CancellationToken ct)

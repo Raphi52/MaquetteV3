@@ -200,7 +200,7 @@ public static partial class EcranGenere
         if (!l.Branchee) return Exemples(d, "exemple", greffe, null) with { Cherchees = cherchees, Recherche = l.Chercheur };
 
         LigneEcran[] lignes = [.. l.Lignes.Select(x => new LigneEcran(x.Nom, x.Precisions, x.Groupe, x.Etat, x.Faites)
-            { Id = x.Id, Valeurs = x.Valeurs, Erreur = x.Erreur, Saisies = x.Saisies, PiecesLrar = x.PiecesLrar })];
+            { Id = x.Id, Valeurs = x.Valeurs, Erreur = x.Erreur, Saisies = x.Saisies, Filtres = x.Filtres, PiecesLrar = x.PiecesLrar })];
         var vide = l.Total == 0 && lignes.Length == 0;
         var plafonds = new List<string>();
         var plafonnees = new List<string>();
@@ -323,6 +323,8 @@ public static partial class EcranGenere
             return $"Le serveur de RIG ne répond pas ({serveur.Adresse}, {e.GetType().Name}).";
         return s.CodeHttp switch
         {
+            // 403 avec un motif : le refus de RIG v2 pour la fonction de l'écran (DroitsDesGestes.cs, lot 20 du plan-78e3a1ea), dit tel quel.
+            403 when MotifDuRefus(s) is { } refus => refus,
             401 or 403 => $"Vous n'avez pas accès aux données du greffe {greffe}.",
             // 404 : le greffe absent du catalogue (le corps le dit : RefusGreffe), ou un serveur d'avant cette route.
             404 => MotifDuRefus(s) ?? "Le serveur de RIG ne sait pas encore lire ces lignes : il date d'avant cette fonction, il faut le relancer.",

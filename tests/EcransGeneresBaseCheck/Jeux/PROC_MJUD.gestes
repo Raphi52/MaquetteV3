@@ -68,24 +68,24 @@ valeur: Instance › Note sur l'affaire = Note du banc, lot 2
 resultat: fait
 message: Instance 2026J12001 enregistrée dans la base du greffe : « Saisine tribunal », « Note sur l'affaire » ; demande D{QUANTIEME}00130 validée. Non repris par la V3 : au coffre-fort, la preuve de dépôt (service Infogreffe) et la date d'envoi (base EDI).
 lignes:
-GAMMA BANC c/ DELTA BANC | Rôle 2026R12002 · Nature du banc · enrôlée le 15/01/2026 · bloquée par la demande 26012000002 | En référé | EnAttente | []
+GAMMA BANC c/ DELTA BANC | Rôle 2026R12002 · Nature du banc · enrôlée le 15/01/2026 · bloquée par la demande 26012000002 | Référés | EnAttente | []
 # lot 8 (27/11/2026) : les IP 18019xx de PROC_IPSUIVI.sql et l'instance au fond ou l'OP que PROC_IPSUIVI.gestes cree (provision, caducite)
-Juge # CREANCIER RHO | Rôle 2026OP00001 · enrôlée le {J+0} | Au fond | AFaire | []
-CREANCIER OMICRON # DEBITEUR OMICRON | Rôle 2026J81901 · enrôlée le {J+0} | Au fond | AFaire | []
-THETA BANC | Rôle 2026J12008 · Nature du banc · enrôlée le 15/01/2026 · bloquée par la demande 26012000008 | Au fond | EnAttente | []
-ZETA BANC | Rôle 2026J12006 · Nature du banc · enrôlée le 15/01/2026 | Au fond | AFaire | []
-ETA BANC | Rôle 2026J12005 · Nature du banc · enrôlée le 15/01/2026 | Au fond | AFaire | []
-EPSILON BANC | Rôle 2026J12003 · Nature du banc · enrôlée le 15/01/2026 | Au fond | Validee | []
-ALPHA BANC c/ BETA BANC | Rôle 2026J12001 · Nature du banc · enrôlée le 15/01/2026 | Au fond | Validee | []
-IOTA BANC c/ KAPPA BANC | Rôle 2026I12007 · Nature du banc · enrôlée le 10/02/2026 | Au fond | AFaire | []
-NF BETA Paul | Rôle 1990J20002 · demande de RJ du banc | Au fond | AFaire | []
-NF CREANCIER # NF ALPHA SA | Rôle 1990J20001 · demande de RJ du banc | Au fond | AFaire | []
-XLIEN ETA | Rôle 1990J14306 | Au fond | AFaire | []
-XLIEN ZETA | Rôle 1990J14306 | Au fond | AFaire | []
-XLIEN EPSILON | Rôle 1990J14305 · bloquée par la demande 26014000901 | Au fond | EnAttente | []
-XLIEN GAMMA | Rôle 1990J14303 | Au fond | AFaire | []
-XLIEN BETA | Rôle 1990J14302 | Au fond | AFaire | []
-XLIEN ALPHA | Rôle 1990J14301 | Au fond | AFaire | []
+Juge # CREANCIER RHO | Rôle 2026OP00001 · enrôlée le {J+0} | Ordonnances présidentielles | AFaire | []
+CREANCIER OMICRON # DEBITEUR OMICRON | Rôle 2026J81901 · enrôlée le {J+0} | Contentieux | AFaire | []
+THETA BANC | Rôle 2026J12008 · Nature du banc · enrôlée le 15/01/2026 · bloquée par la demande 26012000008 | Contentieux | EnAttente | []
+ZETA BANC | Rôle 2026J12006 · Nature du banc · enrôlée le 15/01/2026 | Contentieux | AFaire | []
+ETA BANC | Rôle 2026J12005 · Nature du banc · enrôlée le 15/01/2026 | Contentieux | AFaire | []
+EPSILON BANC | Rôle 2026J12003 · Nature du banc · enrôlée le 15/01/2026 | Contentieux | Validee | []
+ALPHA BANC c/ BETA BANC | Rôle 2026J12001 · Nature du banc · enrôlée le 15/01/2026 | Contentieux | Validee | []
+IOTA BANC c/ KAPPA BANC | Rôle 2026I12007 · Nature du banc · enrôlée le 10/02/2026 | Injonctions de payer | AFaire | []
+NF BETA Paul | Rôle 1990J20002 · demande de RJ du banc | Instances de PC | AFaire | []
+NF CREANCIER # NF ALPHA SA | Rôle 1990J20001 · demande de RJ du banc | Instances de PC | AFaire | []
+XLIEN ETA | Rôle 1990J14306 | Ordonnances présidentielles | AFaire | []
+XLIEN ZETA | Rôle 1990J14306 | Ordonnances présidentielles | AFaire | []
+XLIEN EPSILON | Rôle 1990J14305 · bloquée par la demande 26014000901 | Instances de PC | EnAttente | []
+XLIEN GAMMA | Rôle 1990J14303 | Instances de PC | AFaire | []
+XLIEN BETA | Rôle 1990J14302 | Instances de PC | AFaire | []
+XLIEN ALPHA | Rôle 1990J14301 | Instances de PC | AFaire | []
 fiche: 1200001
 Instance › Saisine tribunal = 2026-01-15
 Instance › Note sur l'affaire = Note du banc, lot 2

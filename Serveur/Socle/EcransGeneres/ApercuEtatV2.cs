@@ -74,8 +74,8 @@ internal static class ApercuEtatV2
     }
 
     /// <summary>L'aperçu de l'édition <paramref name="idEdition"/> si c'est un état posé par la V3 ; null sinon (un document que le service
-    /// d'édition de RIG v2 doit produire).</summary>
-    internal static async Task<DocumentEdition?> DocumentAsync(SqlConnection baseGreffe, int idEdition, CancellationToken ct)
+    /// d'édition de RIG v2 doit produire). <paramref name="maintenant"/> : l'heure du greffe (SED-015 CA05), qui date le rangement.</summary>
+    internal static async Task<DocumentEdition?> DocumentAsync(SqlConnection baseGreffe, int idEdition, DateTime maintenant, CancellationToken ct)
     {
         if (!await ColonnesAsync(baseGreffe, null, ct)) return null;
         Parametres? etat;
@@ -93,8 +93,8 @@ internal static class ApercuEtatV2
         // Une maquette que la V3 fabrique elle-meme (Socle/Editions, lot 4 du plan-72560f4a) : le vrai document plutot que le tableau generique ;
         // range en GED et lie a l'edition, comme le service d'edition de RIG v2 range l'etat genere (lot 5 du plan-e7d4ca9f, ProductionV3). Le
         // tableau generique, lui, n'est qu'un apercu de la V3 : il n'entre pas en GED.
-        if (await Editions.MaquettesV3.DocumentAsync(baseGreffe, liste, ct) is { } document)
-            return await Editions.ProductionV3.RangerFabriqueAsync(baseGreffe, idEdition, document, ct);
+        if (await Editions.MaquettesV3.DocumentAsync(baseGreffe, liste, maintenant, ct) is { } document)
+            return await Editions.ProductionV3.RangerFabriqueAsync(baseGreffe, idEdition, document, maintenant, ct);
         var nom = NomFichier(etat.Titre, idEdition);
         if (!EstUneLecture(etat.Requete)) return new DocumentEdition(nom, null, null, PasUneLecture);
         var (colonnes, lignes, tronque) = await LignesAsync(baseGreffe, etat.Requete, ct);
