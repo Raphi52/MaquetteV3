@@ -225,6 +225,37 @@ dans la MJUD, que l'accueil n'ouvre qu'avec la fonction MJUD (FormRigClientAccue
 près, rien n'est écrit (jumeau : l'agent du banc) ; la série de trois retraits NPAI, deux facturés à la forme de RIG_DEV et un, tenu par la MJUD
 d'un collègue, refusé seul en rouge ; la ligne facturée recochée, refusée. Sans le contrôle du droit, le bloc 2 passe au rouge (« obtenu fait »).
 
+**Objections du contrôle final, corrigées (lot 6, 22/12/2026).**
+- **La facture : NULL, pas une chaîne vide.** `FacturationV2.FacturerInstanceAsync` (ses 7 appelants) écrivait `''` dans `FACTU_ALATTENTION`
+  et le commentaire vide tel quel. RIG_DEV (lecture seule), factures des demandes validées depuis 2025 : **aucune** chaîne vide dans
+  `FACTU_REFERENCES_CLIENT`, `FACTU_COMMENTAIRE` ni `FACTU_ALATTENTION` (DCADEMAT 22 122, DCA 9 227, OPE 3 795, MJUD 2 305, GCONV 484, MJUDS 7) ;
+  « à l'attention de » NULL partout, commentaire NULL sauf GCONV (rempli). Une valeur vide s'écrit donc NULL. Les contrôles des factures de
+  `Apres\PROC_DCA_INJ.gestes` (bloc 7 du banc) et `Apres\PROC_DBE_INJ.gestes` (bloc 3) n'ont plus de `NULLIF` : rouges sur l'ancien code (lu
+  « references = role|||client de la societe »), verts après.
+- **La lecture des deux écrans d'injonctions part des relances** (`OrdonnancesPresidentV2.AFacturerSql`) : relance ⋈ diligence ⋈ action,
+  la dernière relance par instance (`ROW_NUMBER`), puis l'instance et sa dernière décision — au lieu de toutes les instances. RIG_DEV, la
+  requête traduite en tables RIG v2, quatre passages : SDCA 604 lignes en 10,4 / 9,6 / 7,6 s avant, 1,8 s puis 0,11 à 0,22 s après ; SDBE
+  7 lignes en 6,2 à 7,0 s avant, 0,33 s puis 0,04 s après ; résultats identiques (différences vides dans les deux sens).
+- **Le filtre « Juge-commissaire du cabinet » vide** n'était pas dû au lecteur : sur RIG_DEV, sa règle trouve le juge du dernier cabinet pour
+  495 des 538 contestations sans décision. Dans la base V3 de dev, les 15 contestations sans décision n'avaient **aucun appel** dans
+  `pcol.AppelAffaire` : 10 de 2005, dont les appels (juges AUGIER, FOURNIER, BARUT dans RIG_DEV) n'étaient pas dans la copie ; 5 créées dans la
+  V3 avant le passage des audiences au modèle neuf, dont les appels sont restés dans `v2.APPEL_AFFAIRE`. L'élargissement des données de dev
+  (`Outils\Repetition\DonneesDev.cs`, `ContestationsJugeCommissaireACabinet`) demande les 5 contestations les plus récentes de chacun des 4 juges
+  les plus chargés (LECROQ, GONON, SIVERA, ROZAND), leurs appels et leur créance (RIG_DEV : 20 appels, 20 créances).
+- **De vraies lignes « Ordonnance à facturer »** : l'élargissement (`OrdonnancesPresidentAFacturer`) demande 487764 (2025OP06268, OPDCAASTRE)
+  et 487548 (2025OP06209, OPLIQDBE10), deux instances que la règle trouve sur RIG_DEV, leurs décisions, relances et appels.
+- **Ces lignes n'atteignent pas encore les écrans de la base de dev en place** (constaté le 22/12/2026) : le complément (`CompleterCopie`) écrit
+  les lignes ajoutées par les règles du transfert, donc dans `v2.APPEL_AFFAIRE` et `v2.RELANCE_RCS` (`Serveur\Recopie\ReglesLuesParLaV3.cs`),
+  et l'import du modèle neuf ne reprend pas un domaine déjà importé (`DonneesDev.ImporterAsync`, `SeulementNouveaux` ; `MoteurImport`) :
+  `pcol.AppelAffaire` et `rcs.Relance`, que lisent les écrans, ne les reçoivent pas. Une base préparée à neuf les aurait (copie élargie puis
+  import), mais la préparation et le complément d'un jeu à part se sont arrêtés sur le serveur SQL du poste : 4 096 Mo utilisés sur 4 096, une
+  insertion en lot qui demande 375 Mo pour une réserve de 308 Mo (attente `RESOURCE_SEMAPHORE`), qui faisait aussi attendre les bancs des autres
+  fils. Les captures des deux écrans sur ces lignes et le geste joué à l'écran restent donc à faire.
+- **Le geste mis en avant vaut pour la sélection.** Chaque geste de ces deux écrans vise un seul genre de ligne : le descripteur le déclare
+  (`GroupesGestes`, `Pont\EcransGeneres\Surveiller.cs`), l'autre geste est grisé avec sa raison, et la barre met en avant le premier geste qui
+  vaut pour les lignes cochées (`web\src\ecrans\formes\FormeFile.tsx`). Les écrans sans cette déclaration gardent leur règle (le premier
+  geste) ; test `web\src\ecrans\formes\GestesParGroupe.test.tsx`, rouge avant (2 sur 4), et contrôle du descripteur dans `EcransGeneresCheck`.
+
 **Reste, nommé :**
 - l'ordonnance **rendue dans la MJUD** (famille B, 618) : décision, édition et facture, dans « Modifier une instance », une à une ;
 - ~~l'édition de la facture DBE~~ **expliquée (lot 5, 22/12/2026)** : ni la date ni l'agent (le même jour, le même agent ont les deux). RIG_DEV,

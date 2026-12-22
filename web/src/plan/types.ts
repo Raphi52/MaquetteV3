@@ -284,6 +284,10 @@ export interface DescripteurEcranVue {
   /** Une File : par geste, les etats des lignes qu'il vise quand RIG v2 l'offre hors « a faire » et « en cours » (« Désactiver »
    * une demande FNIG envoyee). Geste absent : les lignes a faire et en cours, les autres sont figees. */
   etatsGestes?: Record<string, string[]>
+  /** Une File dont chaque geste vise un seul genre de ligne : par geste, les groupes des lignes qu'il vise (« Facturer les ordonnances » :
+   * « Ordonnance à facturer ») ; une ligne d'un autre groupe le grise, la barre met en avant le premier geste qui vaut pour la selection.
+   * Vide ou absent : tout groupe, et la barre met en avant le premier geste (Pont/EcransGeneres/Descripteur.cs, GroupesGestes). */
+  groupesGestes?: Record<string, string[]>
   /** Une File : par geste, la question que RIG v2 pose avant de le jouer (« Etes-vous sûr de vouloir annuler les travaux sélectionnés ? ») ;
    * « {Libelle} » cite une saisie de l'action, « {lignes} » les lignes visees. Geste absent : il part sans question. */
   confirmations?: Record<string, string>

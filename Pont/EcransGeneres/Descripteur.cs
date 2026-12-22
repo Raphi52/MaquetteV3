@@ -292,6 +292,14 @@ public sealed record DescripteurEcran
     /// (web/src/ecrans/formes/commun.tsx, gesteVaut). Plan « RIG v3 100 % fonctionnel », lot 16, decision du chef.</summary>
     public IReadOnlyDictionary<string, string[]> EtatsGestes { get; init; } = new Dictionary<string, string[]>();
 
+    /// <summary>Une <see cref="FormeEcran.File"/> dont chaque geste vise un SEUL genre de ligne : par geste de <see cref="Gestes"/>, les
+    /// groupes des lignes qu'il vise -- PROC_DCA_INJ et PROC_DBE_INJ : « Générer les injonctions » les relances restees sans effet,
+    /// « Facturer les ordonnances » les ordonnances a facturer, que l'ecrivain refuse sinon (lot 6 du plan-2e5c5f29, 22/12/2026). Il
+    /// s'ajoute a <see cref="EtatsGestes"/> : une ligne d'un autre groupe grise le geste, et la barre de selection met en avant le premier
+    /// geste qui vaut pour les lignes cochees (web/src/ecrans/formes/FormeFile.tsx). Vide : tout groupe, et la barre met en avant le premier
+    /// geste, comme avant.</summary>
+    public IReadOnlyDictionary<string, string[]> GroupesGestes { get; init; } = new Dictionary<string, string[]>();
+
     /// <summary>Une <see cref="FormeEcran.File"/> : par geste de <see cref="Gestes"/>, la question que la fiche RIG v2 pose avant de le
     /// jouer, au mot pres -- « Annuler » des travaux d'impression (OPE_RESULTAT_IMP.cs:479), « Vider » une file PaperCut
     /// (OPE_VUE_GLOBALE.cs:90-96). « {Libelle} » y cite une saisie de l'action (<see cref="Parametres"/>), « {lignes} » les noms des

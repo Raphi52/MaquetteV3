@@ -74,18 +74,28 @@ internal static class OrdonnancesPresidentV2
     /// <summary>
     /// Les instances d'injonction de la nature <paramref name="nature"/> (relance <paramref name="relance"/>) dont l'ordonnance est a facturer
     /// (voir l'en-tete), avec leur dossier et leur derniere ordonnance. Une table du greffe absente (base de banc partielle) : aucune ligne.
+    /// LA REQUETE PART DES RELANCES (lot 6 du plan-2e5c5f29, 22/12/2026) : relance @relance ⋈ diligence @nature ⋈ action, la derniere relance
+    /// par instance (ROW_NUMBER, Rang = 1, comme le TOP (1) ... ORDER BY r.Id DESC d'avant), puis l'instance et sa derniere decision. Partir de
+    /// TOUTES les instances pour chercher leur relance faisait lire la table des instances entiere a chaque ouverture de l'ecran. Mesure sur
+    /// RIG_DEV (lecture seule, la requete traduite en RELANCE_RCS, DILIGENCE_RCS, ACTION_RCS, NATURE_DILIGENCE_PARAM ; 4 passages de suite) :
+    ///   SDCA/IDCA : avant 604 lignes en 10,4 s, 9,6 s, 7,6 s ; apres 604 lignes en 1,8 s puis 0,22 s, 0,13 s, 0,11 s ;
+    ///   SDBE/IDBE : avant 7 lignes en 6,2 s, 6,4 s, 7,0 s ; apres 7 lignes en 0,33 s puis 0,04 s ;
+    ///   resultat identique : (avant EXCEPT apres) et (apres EXCEPT avant) vides pour les deux natures. Le client abandonne a 30 s
+    ///   (Pont/ClientServeur.cs).
     /// </summary>
     internal static string AFacturerSql(string nature, string relance) => $"""
         SELECT i.INSTN_ID_INSTN AS IdInstance, i.INSTN_NUM_ROLE AS Role, inj.IdDossier, od.DCJDC_TYPE_DECISION AS TypeOrdonnance,
                od.DCJDC_DATE_PREVUE AS DatePrevue
-        FROM v2.INSTANCE AS i
+        FROM (SELECT r.IdInstance, a.IdDossier, ROW_NUMBER() OVER (PARTITION BY r.IdInstance ORDER BY r.Id DESC) AS Rang
+              FROM rcs.Relance AS r
+              JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence AND g.NatureDiligence = '{nature}'
+              JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
+              WHERE r.TypeRelance = '{relance}' AND r.IdInstance IS NOT NULL) AS inj
+        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = inj.IdInstance
         CROSS APPLY (SELECT TOP (1) d.DCJDC_TYPE_DECISION, d.DCJDC_DATE_PREVUE FROM v2.DECISION_JUDICIAIRE AS d
                      WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN ORDER BY d.DCJDC_ID_DCJDC DESC) AS od
-        CROSS APPLY (SELECT TOP (1) a.IdDossier FROM rcs.Relance AS r
-                     JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence AND g.NatureDiligence = '{nature}'
-                     JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-                     WHERE r.IdInstance = i.INSTN_ID_INSTN AND r.TypeRelance = '{relance}' ORDER BY r.Id DESC) AS inj
-        WHERE od.DCJDC_TYPE_DECISION <> (SELECT TOP (1) p.Valeur FROM rcs.ParametreNatureDiligence AS p
+        WHERE inj.Rang = 1
+          AND od.DCJDC_TYPE_DECISION <> (SELECT TOP (1) p.Valeur FROM rcs.ParametreNatureDiligence AS p
                                          WHERE p.NatureDiligence = '{nature}' AND p.CodeProcessus = 'ISURV' AND p.NumeroOrdre IS NULL
                                            AND p.TypeParametre = 'CritereMetier' AND p.CodeParametre = 'TypeDecision')
           AND NOT EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS jf JOIN v2.DEMANDE AS df ON df.DMND_ID_DMND = jf.DSSDM_ID_DMND

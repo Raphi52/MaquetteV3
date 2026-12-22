@@ -483,6 +483,18 @@ foreach (var d in descripteurs)
         foreach (var e in etats.Where(e => d.Etats.All(x => x.Code != e)))
             defauts.Add($"etat « {e} » du geste « {g} » absent des etats de l'ecran");
     }
+    // Les groupes qu'un geste declare (lot 6 du plan-2e5c5f29 : « Facturer les ordonnances » ne vise que les ordonnances a facturer) : une
+    // File seule les lit (FormeFile.tsx) ; chaque geste nomme est un geste de l'ecran, chaque groupe un de ses groupes -- sinon le geste
+    // resterait grise sur toutes les lignes.
+    if (d.GroupesGestes.Count > 0 && d.Forme != FormeEcran.File)
+        defauts.Add($"groupes declares par geste sur une forme {d.Forme} : seule une File les lit");
+    foreach (var (g, groupes) in d.GroupesGestes)
+    {
+        if (!d.Gestes.Contains(g)) defauts.Add($"groupes declares du geste « {g} », absent des gestes de l'ecran");
+        if (groupes.Length == 0) defauts.Add($"le geste « {g} » declare une liste de groupes vide : aucune ligne ne se cocherait");
+        foreach (var x in groupes.Where(x => !d.Groupes.Contains(x)))
+            defauts.Add($"groupe « {x} » du geste « {g} » absent des groupes de l'ecran");
+    }
     // Les questions de RIG v2 avant un geste (lot 6 du plan « Copie de dev de RIG v3 enrichie » : « Annuler » un travail d'impression,
     // « Vider » une file PaperCut) : une File les pose (FormeFile.tsx), et un Etat depuis le lot 16 du plan-0b5d53ce (FormeEtat.tsx : les
     // favoris de « Requêtes métier ») ; chacune vise un geste de l'ecran, et ne cite que « {lignes} » ou une saisie de l'action -- une
