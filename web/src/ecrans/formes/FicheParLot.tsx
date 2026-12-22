@@ -9,9 +9,11 @@
 // Exemples : refuser ou reclamer plusieurs mentions en marge d'un coup (PROC_MMA), supprimer plusieurs diligences (PROC_MDIL).
 // Une ligne lue dans la base se coche quel que soit son etat : l'ecrivain dit s'il la refuse (une demande close, un objet verrouille) ;
 // une ligne d'exemple, seulement si elle n'est pas figee, et le lot n'en envoie aucune (la demonstration le dit).
+// LE PROGRAMME ROUVERT (plan-faba250a, lot 3, 22/12/2026) : les champs communs, la recherche et les lignes cochees reviennent. Chaque ligne se decoche
+// des qu'elle est ecrite : ferme au milieu du lot, il ne reste que les autres, et celle dont la reponse manque attend l'agent (useCocheesVisibles).
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useBrouillon } from '../../brouillons'
+import { useBrouillon, useRepere } from '../../brouillons'
 import { BarreSelection, EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import { appeler } from '../../pont'
 import type { DescripteurEcranVue } from '../../plan/types'
@@ -20,7 +22,7 @@ import {
   Annonce, NoteRecherche, Provenance, Sections, TableLignes, aCorriger, cleChamp, cleLigne, controlerSections, deLaBase, envoyerGeste,
   erreursDeChamps, figee, refus, saisissable, synthese, useAnnonce, useErreurs, type Erreurs, type FicheVue, type LignesTenues,
   type LigneTenue, type Saisies, type VueFicheEcran, type VueLignesEcran,
-  actionsCopieLignes, useCocheesVisibles,
+  aPuEcrire, actionsCopieLignes, sansFichiers, useCocheesVisibles,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 
@@ -82,10 +84,9 @@ export function useModifiables(d: DescripteurEcranVue, vue: VueLignesEcran | nul
 
 export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: LignesTenues; mode: ReactNode }) {
   const { vue, lignes, relire } = lues
-  const [texte, poserTexte] = useState('')
-  const { visibles, enBase, filtre, facettes } = useRechercheEtFacettes(d, lues, texte, SANS_CRITERE)
-  const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
-  const [saisies, poserSaisies] = useBrouillon<Saisies>('lot : champs communs', {}, SAISIES_QUI_RESTENT)
+  const [texte, poserTexte] = useRepere('lot : recherche', '')
+  const { visibles, enBase, filtre, etablie, facettes } = useRechercheEtFacettes(d, lues, texte, SANS_CRITERE, { garde: 'lot : filtres' })
+  const [saisies, poserSaisies] = useBrouillon<Saisies>('lot : champs communs', {}, { ...SAISIES_QUI_RESTENT, jamaisGarde: sansFichiers(d.sections) })
   const [occupe, poserOccupe] = useState(false)
   const [annonce, annoncer] = useAnnonce()
   const rouges = useErreurs()
@@ -98,7 +99,8 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
   const [proposees, poserProposees] = useState<Record<string, { pour: string; valeurs: Saisies }>>({})
 
   // Resserrees sur les lignes affichees (plan-d19f5870, lot 2) : un filtre ne laisse jamais une ligne masquee cochee.
-  const choisies = useCocheesVisibles(visibles, cochees, poserCochees)
+  const coches = useCocheesVisibles('lot : lignes cochées', lues, visibles, etablie, { cochable: (l) => !l.erreur && (deLaBase(vue, l) || !figee(l.etat)) })
+  const { choisies } = coches
   const modifiables = useModifiables(d, vue, choisies)
   // Ce qui se saisit une fois pour le lot : les champs que la fiche d'une ligne cochee au moins laisse modifier, sans les tableaux (ils
   // se lisent dans chaque fiche). Rien de coche : rien a saisir.
@@ -108,12 +110,6 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
   const offerts = new Set(sections.flatMap((s) => s.champs.map((c) => cleChamp(s.titre, c.libelle))))
   // Une saisie d'un champ qui n'est plus offert (ses lignes decochees) ne part pas.
   const valeurs = Object.fromEntries(Object.entries(saisies).filter(([c, v]) => v.trim() !== '' && offerts.has(c)))
-  const cochable = (l: LigneTenue) => !l.erreur && (deLaBase(vue, l) || !figee(l.etat))
-  const basculer = (i: number) => poserCochees((avant) => {
-    const apres = new Set(avant)
-    if (!apres.delete(i)) apres.add(i)
-    return apres
-  })
   const changer = (cle: string, v: string) => {
     poserSaisies((avant) => ({ ...avant, [cle]: v }))
     rouges.retirer(cle, cle.split(' › ')[0]!)
@@ -146,7 +142,10 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
         const cle = cleLigne(l)
         const reprises = gardees[cle]?.pour === pour ? gardees[cle].valeurs : {}
         delete gardees[cle]
+        if (!verifier) coches.suivi.partir([l])
         const r = await envoyerGeste(d, { type: 'Enregistrer', nom, groupe: l.groupe, ids: [l.id], valeurs: { ...reprises, ...valeurs }, verifier })
+        // Ecrite, elle se decoche aussitot ; refusee, elle reste cochee, a corriger puis a rejouer.
+        if (!verifier) coches.suivi.revenir([l], aPuEcrire(r))
         if (r !== null && !r.sansEcrivain && (r.fait || r.controlesPasses)) {
           // Verifiee avec ses propositions : « Enregistrer le lot » les renverra.
           if (verifier && Object.keys(reprises).length > 0) gardees[cle] = { pour, valeurs: reprises }
@@ -176,8 +175,6 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
       + (exemples > 0 ? ` ; ${pluriel(exemples, 'ligne d’exemple non envoyée', 'lignes d’exemple non envoyées')}` : '') + '.'
     annoncer(enRouge > 0 ? { refus: compte } : compte)
     if (!verifier && faites > 0) {
-      // Les lignes ecrites se decochent ; les refusees restent cochees, a corriger puis a rejouer.
-      poserCochees((avant) => new Set([...avant].filter((i) => { const l = lignes.find((x) => x.i === i); return l !== undefined && cleLigne(l) in rougesLot })))
       modifiables.oublier()
       relire()
     }
@@ -199,8 +196,7 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
             le cadre de la table (flex 1, hauteur minimale 0) cedait toute la place aux sections : capture du bureau cache, 04/12/2026. */}
         <div className="rig-eg-parlot">
           <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
-                       cases={{ cochees, basculer, cochable,
-                                toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter(cochable).map((l) => l.i)) : new Set()) }} />
+                       cases={coches} />
           <section className="rig-eg-parlot__communs" aria-label="Champs communs du lot">
             <h3 className="rig-eg-parlot__titre">Saisis une fois pour toutes les lignes cochées</h3>
             {(choisies.length === 0 || modifiables.enLecture || sections.length === 0) && (
@@ -215,7 +211,7 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
         </div>
         {/* Les gestes sur les lignes cochees : la barre noire de selection sous la liste, a la place du compte en haut et des boutons du pied
             (decision du 09/12/2026 avec le chef du plan-0b5d53ce, conv-2427). */}
-        <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())} actions={[
+        <BarreSelection nombre={choisies.length} vider={coches.vider} actions={[
           { libelle: 'Enregistrer le lot', fort: true, desactive: occupe, agir: () => void jouer(undefined, false) },
           { libelle: 'Vérifier le lot', desactive: occupe, agir: () => void jouer(undefined, true),
             titre: 'Joue les contrôles de RIG v2 sur chaque ligne, sans rien enregistrer' },
@@ -223,6 +219,7 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
           ...actionsCopieLignes(d, () => choisies),
         ]} />
         <Annonce texte={annonce} />
+        {coches.reprise}
         <PiedListe aide="Cochez des lignes, saisissez ce qui leur est commun, puis choisissez le geste." />
       </ListeModerne>
     </div>

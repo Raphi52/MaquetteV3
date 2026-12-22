@@ -29,10 +29,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ToucheReact, type ReactNode, type RefObject } from 'react'
 import { appeler } from '../../pont'
-import type { OptionsBrouillon } from '../../brouillons'
+import { useBrouillon, useDepotImmediat, useFinDeSaisie, useRepere, type OptionsBrouillon } from '../../brouillons'
 import { EcranVisible } from '../../plan/visibilite'
 import {
-  AuPied, BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnCours, EnteteCase, MenuLigne, PointEtat, actionsExportCopie, normaliser,
+  AuPied, BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnCours, EnteteCase, MenuLigne, PointEtat, actionsExportCopie, normaliser, rouvrirCriteres,
   telechargerTexte, useSelectionListe, type ActionLigne, type Teinte,
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
@@ -310,6 +310,9 @@ export function useRecherche(lues: LignesTenues, texte: string, criteres: Saisie
   enBase: boolean
   /** Une recherche ou un critere filtre la liste. */
   filtre: boolean
+  /** Les lignes sont celles de CETTE recherche : une ligne absente l'est vraiment. Faux avant la premiere lecture, tant que la base n'a pas
+   *  repondu, et quand elle n'a pas pu etre lue. */
+  etablie: boolean
 } {
   const { vue, lignes, chercher, cherchee } = lues
   const enBase = vue?.recherche === true
@@ -322,7 +325,10 @@ export function useRecherche(lues: LignesTenues, texte: string, criteres: Saisie
   const dejaCherchees = memeRecherche(cherchee, { texte, criteres }) ? vue?.cherchees ?? [] : []
   const visibles = lignes.filter((l) => dejaCherchees.includes(l.groupe)
     || ((!criteresALEcran || passeCriteres(l, criteres)) && (cherche === '' || normaliser(texteLigne(l)).includes(cherche))))
-  return { visibles, enBase, filtre: cherche !== '' || Object.values(criteres).some((v) => v.trim() !== '') }
+  return {
+    visibles, enBase, filtre: cherche !== '' || Object.values(criteres).some((v) => v.trim() !== ''),
+    etablie: vue !== null && vue.mode !== 'erreur' && (!enBase || memeRecherche(cherchee, { texte, criteres })),
+  }
 }
 
 /** Ce que dit un ecran dont la recherche part aussi dans la base : au pied de la liste, apres la provenance des lignes. */
@@ -412,6 +418,8 @@ export function useGeste(d: DescripteurEcranVue, vue: VueLignesEcran | null, ann
 
 /** Un geste dont la reponse est perdue (EcranGenere.ResultatInconnu) : ni fait ni refuse, il a pu etre ecrit. */
 export const resultatInconnu = (r: ResultatGesteVue): boolean => !r.fait && !r.sansEcrivain && r.avertissement === true
+/** Ecrit, ou peut-etre : la ligne ne se renvoie pas d'elle-meme. */
+export const aPuEcrire = (r: ResultatGesteVue | null): boolean => r !== null && (r.fait || resultatInconnu(r))
 
 /**
  * Ce que le bandeau dit d'un refus du serveur. Un refus qui ne porte QUE sur des champs (r.erreurs, chacun sans ligne) : ces champs sont en
@@ -450,15 +458,19 @@ export async function envoyerGeste(d: DescripteurEcranVue, g: DemandeGeste): Pro
  * Un geste EN LOT sur des lignes cochees (File, Audience, Operation) : un envoi par groupe de lignes (des registres
  * distincts). Aucune ligne de la base : la demonstration, aussitot. Sinon chaque groupe dit ce qui a ete fait (ou sa
  * demonstration) ; apres() si l'un a ecrit. Rend les resultats du serveur par groupe (leurs lignes en erreur : erreursDeLignes).
+ * `suivi` (useCocheesVisibles) decoche les lignes groupe par groupe, des que le leur est ecrit : un groupe refuse reste coche.
  */
 export function useGesteEnLot(d: DescripteurEcranVue, vue: VueLignesEcran | null, annoncer: (texte: CompteRendu) => void) {
   const jouer = useGeste(d, vue, annoncer)
   return async (type: TypeGesteVue, nom: string, visees: LigneTenue[], valeurs: Saisies, demonstration: (n: number) => string,
-                apres?: () => void): Promise<ResultatsParGroupe> => {
+                apres?: () => void, suivi?: SuiviEnvoi): Promise<ResultatsParGroupe> => {
     const groupes = [...new Set(visees.map((l) => l.groupe))]
     if (groupes.length <= 1) {
       const groupe = groupes[0] ?? d.titre
-      const r = await jouer({ type, nom, groupe, ids: visees.map((l) => l.id), valeurs }, demonstration(visees.length), apres)
+      const g: DemandeGeste = { type, nom, groupe, ids: visees.map((l) => l.id), valeurs }
+      if (versLaBase(vue, g)) suivi?.partir(visees)
+      const r = await jouer(g, demonstration(visees.length), apres)
+      suivi?.revenir(visees, aPuEcrire(r))
       return r === null ? [] : [{ groupe, resultat: r }]
     }
     const demande = (g: string): DemandeGeste =>
@@ -466,19 +478,23 @@ export function useGesteEnLot(d: DescripteurEcranVue, vue: VueLignesEcran | null
     if (!groupes.some((g) => versLaBase(vue, demande(g)))) { annoncer(demonstration(visees.length)); return [] }
     const textes: string[] = []
     const resultats: { groupe: string; resultat: ResultatGesteVue }[] = []
-    let ecrit = false
+    let unEcrit = false
     let inconnu = false
     for (const g of groupes) {
-      const n = visees.filter((l) => l.groupe === g).length
-      const r = versLaBase(vue, demande(g)) ? await envoyerGeste(d, demande(g)) : null
+      const duGroupe = visees.filter((l) => l.groupe === g)
+      const n = duGroupe.length
+      const enBase = versLaBase(vue, demande(g))
+      if (enBase) suivi?.partir(duGroupe)
+      const r = enBase ? await envoyerGeste(d, demande(g)) : null
+      suivi?.revenir(duGroupe, aPuEcrire(r))
       textes.push(`${g} : ${r === null || r.sansEcrivain ? demonstration(n) : r.message}`)
       if (r !== null) resultats.push({ groupe: g, resultat: r })
       inconnu ||= r !== null && resultatInconnu(r)
-      ecrit ||= r?.fait === true || (r !== null && resultatInconnu(r))
+      unEcrit ||= aPuEcrire(r)
     }
     // Une reponse perdue sur un seul groupe suffit a mettre tout le compte rendu « À vérifier » (lot 17, banc du 20/12/2026).
     annoncer(inconnu ? { aVerifier: textes.join(' ') } : textes.join(' '))
-    if (ecrit) apres?.()
+    if (unEcrit) apres?.()
     return resultats
   }
 }
@@ -589,10 +605,20 @@ const lisibles = (s: Saisies) => typeof s === 'object' && s !== null && !Array.i
 export const SAISIES: OptionsBrouillon<Saisies> = { commence: commencees, lisible: lisibles }
 /** Celles qui restent a l'ecran apres le geste, pour les lignes suivantes (le motif d'une file, l'audience choisie, le commun d'un lot). */
 export const SAISIES_QUI_RESTENT: OptionsBrouillon<Saisies> = { ...SAISIES, resteApresEcriture: true }
+/** Les saisies d'une action (File, Audience, Etat) vivent dans le panneau des filtres, replie a chaque demarrage : celles qui reviennent l'ouvrent. */
+export function useSaisiesAVue(saisies: Saisies): void {
+  useEffect(() => { if (commencees(saisies)) rouvrirCriteres() }, [])
+}
 /** Un fichier choisi (TypeChamp.Fichier) porte ses octets : il n'est jamais garde a la fermeture du programme. A joindre aux options d'un
  *  useBrouillon dont les champs peuvent en porter. */
-export function sansFichiers(sections: readonly MarcheEcranVue[]): (s: Saisies) => Saisies {
-  const fichiers = sections.flatMap((s) => s.champs.filter((c) => c.type === 'Fichier').map((c) => cleChamp(s.titre, c.libelle)))
+export const sansFichiers = (sections: readonly MarcheEcranVue[]): (s: Saisies) => Saisies =>
+  sansLesChamps(sections.flatMap((s) => s.champs.filter(estFichier).map((c) => cleChamp(s.titre, c.libelle))))
+/** De meme pour les parametres d'une action (File, Audience, Etat), ranges sous leur seul libelle. */
+export const sansFichiersParmi = (champs: readonly ChampEcranVue[]): (s: Saisies) => Saisies =>
+  sansLesChamps(champs.filter(estFichier).map((c) => c.libelle))
+
+const estFichier = (c: ChampEcranVue) => c.type === 'Fichier'
+function sansLesChamps(fichiers: readonly string[]): (s: Saisies) => Saisies {
   return (s) => (fichiers.some((c) => s[c]) ? Object.fromEntries(Object.entries(s).filter(([c]) => !fichiers.includes(c))) : s)
 }
 
@@ -1513,17 +1539,150 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
   )
 }
 
+/** Une ligne de la base sans identifiant : rien ne la designe d'un demarrage a l'autre. Sa cle ne vaut que pour cette page, si bien qu'une
+ *  saisie gardee ne peut pas viser la ligne qui aurait pris son rang. */
+const CettePage = crypto.randomUUID()
+
 /**
- * Les lignes cochees d'une forme qui coche par l.i (File, Audience, Operation, Fiche et Referentiel par lot), resserrees sur les lignes
- * AFFICHEES, comme useSelectionListe (composants/ListeModerne.tsx) : cocher puis filtrer ne laisse jamais une ligne masquee dans la
- * selection, et elle ne revient pas cochee quand le filtre s'enleve (plan-d19f5870, lot 2).
+ * La cle de chaque ligne, par son rang (l.i), stable d'un demarrage a l'autre : son groupe et son identifiant (cleLigne) ; deux lignes du meme
+ * objet (une instance deux fois au role) se distinguent par leur ordre ; une ligne d'exemple, qui ne change pas, par son rang.
  */
-export function useCocheesVisibles(visibles: readonly LigneTenue[], cochees: ReadonlySet<number>,
-                                   poser: (cochees: ReadonlySet<number>) => void): LigneTenue[] {
-  const montrees = new Set(visibles.map((l) => l.i))
-  const restantes = [...cochees].filter((i) => montrees.has(i))
-  useEffect(() => { if (restantes.length !== cochees.size) poser(new Set(restantes)) })
-  return visibles.filter((l) => cochees.has(l.i))
+export function clesDesLignes(vue: VueLignesEcran | null, lignes: readonly LigneTenue[]): ReadonlyMap<number, string> {
+  const vues = new Map<string, number>()
+  const exemple = (l: LigneTenue) => vue === null || vue.mode === 'exemple' || vue.mode === 'erreur' || vue.exemples.includes(l.groupe)
+  return new Map(lignes.map((l) => {
+    const cle = l.id ? cleLigne(l) : `rang ${l.i}${exemple(l) ? '' : ` ${CettePage}`}`
+    const deja = vues.get(cle) ?? 0
+    vues.set(cle, deja + 1)
+    return [l.i, deja === 0 ? cle : `${cle}\u0000${deja}`]
+  }))
+}
+
+/** L'objet que designe une cle de clesDesLignes ; null : une ligne sans identifiant. */
+export function objetDeCle(cle: string): { groupe: string; id: string } | null {
+  const [groupe = '', id] = cle.split('\u0000')
+  return id ? { groupe, id } : null
+}
+
+/**
+ * CE QUI EST PARTI ET N'A PAS REPONDU (plan-faba250a, lot 3) : une ligne ecrite ne se rejoue jamais, or le programme peut se fermer entre l'envoi et
+ * la reponse. Chaque cle est notee AVANT l'envoi (partir) et retiree a la reponse (revenir) ; celles que l'ouverture precedente a laissees sont
+ * `interrompues` : la forme ne les renvoie pas d'elle-meme et demande a l'agent de verifier (EnvoiInterrompu). `cle` : ou les garder.
+ */
+export function useEnvois(cle: string): {
+  interrompues: readonly string[]; partir: (cles: readonly string[]) => void; revenir: (cles: readonly string[]) => void
+  /** Le serveur n'a pas repondu (resultatInconnu) : elles ont pu etre ecrites, et deviennent `interrompues`. */
+  douter: (cles: readonly string[]) => void
+} {
+  const [parties, poser] = useRepere<readonly string[]>(cle, [])
+  const deCettePage = useRef(new Set<string>())
+  const deposerAussitot = useDepotImmediat()
+  return {
+    interrompues: parties.filter((c) => !deCettePage.current.has(c)),
+    partir: (cles) => {
+      for (const c of cles) deCettePage.current.add(c)
+      deposerAussitot()
+      poser((avant) => [...new Set([...avant, ...cles])])
+    },
+    revenir: (cles) => {
+      poser((avant) => (avant.some((c) => cles.includes(c)) ? avant.filter((c) => !cles.includes(c)) : avant))
+      for (const c of cles) deCettePage.current.delete(c)
+    },
+    douter: (cles) => {
+      for (const c of cles) deCettePage.current.delete(c)
+      poser((avant) => [...avant])
+    },
+  }
+}
+
+/** Ce que l'agent doit verifier avant de renvoyer : parti sans reponse (RIG ferme pendant l'envoi, serveur muet). `renvoyer` : elles repartiront au prochain geste. */
+export function EnvoiInterrompu({ noms, geste, renvoyer }: { noms: readonly string[]; geste: string; renvoyer: () => void }) {
+  if (noms.length === 0) return null
+  return (
+    <div className="rig-eg-annonce" role="alert">
+      <span className="rig-etat rig-etat--attente">À vérifier</span>{' '}
+      Envoi resté sans réponse : {noms.join(', ')}. Vérifiez si c’est écrit : rien ne repart sans vous.{' '}
+      <button type="button" className="rig-lm-outil" onClick={renvoyer}>{geste}</button>
+    </div>
+  )
+}
+
+/** Le suivi des lignes d'un geste : parties, puis revenues (ecrites : elles se decochent aussitot ; refusees : elles restent cochees). */
+export interface SuiviEnvoi { partir: (lignes: readonly LigneTenue[]) => void; revenir: (lignes: readonly LigneTenue[], ecrites: boolean) => void }
+
+/**
+ * Les lignes cochees d'une forme (File, Audience, Operation, et les formes par lot), resserrees sur les lignes AFFICHEES, comme
+ * useSelectionListe (composants/ListeModerne.tsx) : cocher puis filtrer ne laisse jamais une ligne masquee dans la selection, et elle ne
+ * revient pas cochee quand le filtre s'enleve (plan-d19f5870, lot 2).
+ *
+ * Elles se gardent sous `cle`, par leur objet et non leur rang (plan-faba250a, lot 3). A la reouverture, elles attendent que la recherche soit
+ * `etablie` ; une ligne qui n'y est plus, ou qui ne se coche plus, est decochee et DITE (`reprise`, a montrer dans l'ecran) ; une ligne partie sans
+ * reponse attend que l'agent la recoche. `commence` faux : cocher ne commence pas une saisie (des lignes a ajouter ou a copier).
+ */
+export function useCocheesVisibles(cle: string, { vue, lignes }: Pick<LignesTenues, 'vue' | 'lignes'>, visibles: readonly LigneTenue[], etablie: boolean,
+                                   { cochable = (l) => !figee(l.etat) && !l.erreur, commence = true }:
+                                   { cochable?: (l: LigneTenue) => boolean; commence?: boolean } = {}) {
+  const [tenues, poser] = useBrouillon<ReadonlySet<string>>(cle, new Set(), { commence: () => commence })
+  const envois = useEnvois(`${cle} : envoi`)
+  const finir = useFinDeSaisie()
+  const cles = clesDesLignes(vue, lignes)
+  const cleDe = (l: LigneTenue) => cles.get(l.i) ?? ''
+  // Cochees a l'ouverture precedente, tant que la liste n'a pas dit si elles y sont encore ; null ensuite.
+  const revenues = useRef<ReadonlySet<string> | null>(tenues.size > 0 ? tenues : null)
+  const [perdues, poserPerdues] = useState(0)
+  const montrees = new Set(visibles.filter(cochable).map(cleDe))
+  const restantes = [...tenues].filter((c) => montrees.has(c))
+  useEffect(() => {
+    if (revenues.current && !etablie) return
+    if (restantes.length !== tenues.size) {
+      if (revenues.current) poserPerdues([...revenues.current].filter((c) => tenues.has(c) && !montrees.has(c)).length)
+      poser(new Set(restantes))
+    }
+    revenues.current = null
+  })
+  const deLaTable = visibles.filter((l) => tenues.has(cleDe(l)) && montrees.has(cleDe(l)))
+  const interrompues = deLaTable.filter((l) => envois.interrompues.includes(cleDe(l)))
+  const choisies = deLaTable.filter((l) => !interrompues.includes(l))
+  const changer = (maj: (avant: Set<string>) => ReadonlySet<string>) => { poserPerdues(0); poser((avant) => maj(new Set(avant))) }
+  return {
+    choisies,
+    /** Leurs rangs, pour TableLignes. */
+    cochees: new Set(choisies.map((l) => l.i)) as ReadonlySet<number>,
+    cochable, cleDe,
+    /** Coche ou decoche la ligne de rang i ; `seule` : les autres se decochent. */
+    basculer: (i: number, seule = false) => {
+      const c = cles.get(i)
+      if (c === undefined) return
+      const interrompue = envois.interrompues.includes(c)
+      if (interrompue) envois.revenir([c])
+      changer((avant) => {
+        const apres = seule ? new Set<string>() : avant
+        if (interrompue || !apres.delete(c)) apres.add(c)
+        return apres
+      })
+    },
+    /** « Tout cocher » : ces lignes, ou aucune. */
+    toutes: (cocher: boolean, parmi: readonly LigneTenue[] = visibles) => changer(() => new Set(cocher ? parmi.filter(cochable).map(cleDe) : [])),
+    vider: () => changer(() => new Set()),
+    suivi: {
+      partir: (l) => { poserPerdues(0); envois.partir(l.map(cleDe)) },
+      revenir: (l, ecrites) => {
+        const parties = l.map(cleDe)
+        // finir : les saisies de l'action sont enregistrees, meme apres un premier refus que l'agent n'a eu qu'a rejouer (repondue, src/brouillons.tsx).
+        if (ecrites) { finir(); poser((avant) => new Set([...avant].filter((c) => !parties.includes(c)))) }
+        envois.revenir(parties)
+      },
+    } satisfies SuiviEnvoi as SuiviEnvoi,
+    reprise: (
+      <>
+        {perdues > 0 && <Annonce texte={{ aVerifier: perdues > 1
+          ? `${perdues} lignes que vous aviez cochées ne sont plus à traiter dans cette liste : elles ne sont plus cochées.`
+          : '1 ligne que vous aviez cochée n’est plus à traiter dans cette liste : elle n’est plus cochée.' }} />}
+        <EnvoiInterrompu noms={interrompues.map((l) => l.nom)} geste={interrompues.length > 1 ? 'Les recocher' : 'La recocher'}
+                         renvoyer={() => envois.revenir(interrompues.map(cleDe))} />
+      </>
+    ),
+  }
 }
 
 /** Copier et Exporter des lignes d'une TableLignes : les colonnes qu'elle montre (le sujet, ses precisions, le groupe quand l'ecran en

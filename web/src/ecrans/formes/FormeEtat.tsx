@@ -16,9 +16,11 @@
 // RIG v2, qui relance sa requete a chaque saisie (proc_regjud.md:156-160) ; resserres, ils levent la coupure. Sinon, la periode
 // et le filtre ne portent que sur les lignes chargees : ils ne levent pas la coupure, le message ne les propose donc pas, et
 // la periode filtre le tableau sur sa premiere colonne date, quand il en a une.
+// LE PROGRAMME ROUVERT (plan-faba250a, lot 3, 22/12/2026) : les parametres saisis reviennent, avec la recherche, l'onglet, les lignes cochees et
+// l'action qui attendait son « Oui ».
 
 import { useState } from 'react'
-import { useBrouillon } from '../../brouillons'
+import { useBrouillon, useFinDeSaisie, useRepere } from '../../brouillons'
 import {
   BarreSelection, CelluleCase, EnCours, EnteteCase, EnteteListe, ListeModerne, montant, PiedListe, VuesListe, actionsExportCopie, useSelectionListe,
 } from '../../composants/ListeModerne'
@@ -28,7 +30,7 @@ import { CasesSansValeurs, cellules, lisible, sansValeurs } from './FormeReferen
 import {
   SAISIES_QUI_RESTENT,
   Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, deLaBase, enExemple, Exemple, erreursDeChamps, gestesDe, nombreDe, refus, synthese,
-  useAnnonce, useErreurs, useGeste, useLignes, useRecherche, type EditionGesteVue, type Saisies,
+  clesDesLignes, sansFichiersParmi, useSaisiesAVue, useAnnonce, useErreurs, useGeste, useLignes, useRecherche, type EditionGesteVue, type Saisies,
 } from './commun'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 
@@ -37,9 +39,10 @@ const Tous = '\u0000tous'
 export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
   const { vue, lignes } = lues
-  const [parametres, poserParametres] = useBrouillon<Saisies>('paramètres', {}, SAISIES_QUI_RESTENT)
-  const [texte, poserTexte] = useState('')
-  const [groupe, poserGroupe] = useState(Tous)
+  const [parametres, poserParametres] = useBrouillon<Saisies>('paramètres', {}, { ...SAISIES_QUI_RESTENT, jamaisGarde: sansFichiersParmi(d.parametres) })
+  useSaisiesAVue(parametres)
+  const [texte, poserTexte] = useRepere('recherche', '')
+  const [groupe, poserGroupe] = useRepere('onglet', Tous)
   const [annonce, annoncer] = useAnnonce()
   // LES PARAMETRES EN ROUGE (lot 15 du plan-0b5d53ce, 04/12/2026) : un refus de l'ecrivain sur un parametre (ChampEnErreur au libelle du
   // parametre : « Type d'état » d'une edition des tarifs) le met en rouge avec son message, comme les champs d'une Fiche ; une saisie
@@ -56,8 +59,10 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   // du lot 54 : « placé dans la file des éditions » sans aucun moyen de voir l'etat, l'Etat ne lisait pas ResultatGesteVue.editions
   // (la File et la Saisie, si : FormeFile.tsx:116, FormeSaisie.tsx).
   const [editions, poserEditions] = useState<EditionGesteVue[]>([])
+  const finir = useFinDeSaisie()
   const jouer: typeof jouerGeste = async (g, demonstration, apres) => {
     const r = await jouerGeste(g, demonstration, apres)
+    if (r?.fait) finir()   // meme apres un premier refus, que l'agent n'a eu qu'a rejouer
     poserEditions(r?.editions ?? [])
     rouges.poser(erreursDeChamps(r))
     const proposes = r?.propositions ?? {}
@@ -71,7 +76,7 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   const [du = '', au = ''] = (periode ? parametres[periode.libelle] ?? '' : '').split('|')
   const colonneDate = d.colonnes.findIndex((c) => c.type === 'Date')
   // Le texte filtre ici les lignes que la base n'a pas cherchees ; les parametres partent a la base si elle cherche.
-  const { visibles: trouvees, enBase } = useRecherche(lues, texte, parametres, false)
+  const { visibles: trouvees, enBase, etablie } = useRecherche(lues, texte, parametres, false)
   // Les lignes de l'etat (filtre, parametres, periode), tous onglets : l'en-tete et chaque onglet les comptent, comme la base les
   // compte quand elle cherche. fix-ok: compter `lignes` titrait FIBEN « 60 relevés · du 01/10/2025 au 31/12/2025 » pour 1 ligne.
   const retenues = trouvees.filter((l) => {
@@ -82,10 +87,13 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   const visibles = retenues.filter((l) => groupe === Tous || l.groupe === groupe)
   // La case de chaque ligne (plan-d19f5870, lot 2) : copier ou exporter les lignes cochees. Les gestes de l'Etat, eux, portent toujours
   // sur toutes les lignes affichees, comme RIG v2 imprime le registre entier.
-  const selection = useSelectionListe(visibles.map((l) => String(l.i)))
+  const cles = clesDesLignes(vue, lignes)
+  const cleDe = (l: (typeof visibles)[number]) => cles.get(l.i) ?? ''
+  const tenues = useRepere<ReadonlySet<string>>('lignes cochées', new Set())
+  const selection = useSelectionListe(visibles.map(cleDe), { tenues, etablie })
   // Une ligne comme elle s'affiche : la selection l'exporte en CSV, « Exporter » de la barre la met en classeur avec toutes les autres (TRA-026).
   const affichee = (l: (typeof visibles)[number]) => cellules(d, l).map((v, k) => lisible(d.colonnes[k]!, v))
-  const lignesCochees = () => visibles.filter((l) => selection.estCochee(String(l.i))).map(affichee)
+  const lignesCochees = () => visibles.filter((l) => selection.estCochee(cleDe(l))).map(affichee)
   // Les totaux : chaque colonne montant ou nombre, en tout et par groupe -- sauf une colonne qui ne s'additionne pas (moyenne, plus gros :
   // ChampEcran.SansTotal), dont Statistiques affichait le « Total moyenne ».
   const totalisees = d.colonnes.map((c, k) => ({ c, k }))
@@ -116,7 +124,7 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   // LA CONFIRMATION (lot 16 du plan-0b5d53ce, 04/12/2026), comme la File (FormeFile.tsx) : un geste que RIG v2 fait confirmer
   // (« Ajouter la requete '…' à vos favoris ? », OPE_REQUETE.cs:187) ne part qu'apres « Oui » ; « Non » n'envoie rien. {lignes} cite
   // les lignes visees, {Parametre} une saisie ; une valeur citee vide, la question ne se pose pas (l'ecrivain refuse).
-  const [aConfirmer, poserAConfirmer] = useState<{ geste: string; question: string } | null>(null)
+  const [attente, poserAttente] = useRepere<string | null>('action à confirmer', null)
   const questionDe = (g: string): string | null => {
     const modele = d.confirmations?.[g]
     if (modele === undefined) return null
@@ -128,11 +136,9 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
     })
     return vide ? null : texte.trim()
   }
-  const demander = (g: string) => {
-    const question = questionDe(g)
-    if (question === null) agir(g)
-    else poserAConfirmer({ geste: g, question })
-  }
+  const demander = (g: string) => (questionDe(g) === null ? agir(g) : poserAttente(g))
+  // La question se relit a chaque affichage : revenue apres fermeture, elle porte sur les lignes relues.
+  const question = attente === null || (!etablie && vue?.mode !== 'erreur') ? null : questionDe(attente)
 
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Etat">
@@ -155,12 +161,12 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
         <VuesListe vues={[{ cle: Tous, libelle: 'Tout', compte: retenues.length },
                           ...d.groupes.map((g) => ({ cle: g, libelle: g, compte: retenues.filter((l) => l.groupe === g).length }))]}
                    active={groupe} choisir={poserGroupe}>
-          {aConfirmer !== null ? (
-            <span className="rig-eg-lot" role="alertdialog" aria-label={`Confirmer « ${aConfirmer.geste} »`}>
-              <span className="rig-eg-lot__compte">{aConfirmer.question}</span>
+          {attente !== null && question !== null ? (
+            <span className="rig-eg-lot" role="alertdialog" aria-label={`Confirmer « ${attente} »`}>
+              <span className="rig-eg-lot__compte">{question}</span>
               <button type="button" className="rig-lm-outil rig-lm-outil--fort"
-                      onClick={() => { const g = aConfirmer.geste; poserAConfirmer(null); agir(g) }}>Oui</button>
-              <button type="button" className="rig-lm-outil" onClick={() => poserAConfirmer(null)}>Non</button>
+                      onClick={() => { poserAttente(null); agir(attente) }}>Oui</button>
+              <button type="button" className="rig-lm-outil" onClick={() => poserAttente(null)}>Non</button>
             </span>
           ) : gestesDe(d).map((g, k) => (
             <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`}
@@ -185,7 +191,7 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
             <tbody>
               {visibles.map((l) => (
                 <tr key={l.i}>
-                  <CelluleCase cochee={selection.estCochee(String(l.i))} basculer={(plage) => selection.basculer(String(l.i), plage)}
+                  <CelluleCase cochee={selection.estCochee(cleDe(l))} basculer={(plage) => selection.basculer(cleDe(l), plage)}
                                libelle={`Cocher ${l.nom}`} />
                   {sansValeurs(l) ? <CasesSansValeurs d={d} vue={vue} l={l} /> : cellules(d, l).map((v, k) => {
                     const c = d.colonnes[k]!

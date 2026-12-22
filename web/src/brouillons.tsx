@@ -198,6 +198,9 @@ export class SaisieDeLEcran {
     return presse
   }
 
+  /** Le prochain changement part tout de suite, sans attendre la pause de frappe. */
+  readonly presser = (): void => { this.presse = true }
+
   private rendre(): { contenu: string | null; entiere: boolean } {
     if (this.rendu) return this.rendu
     let perdu = false
@@ -427,6 +430,12 @@ export function useAbandon(oublier: () => void): void {
   const courant = useRef(oublier)
   courant.current = oublier
   useEffect(() => saisie.surAbandon(() => courant.current()), [saisie])
+}
+
+/** A appeler juste avant de poser un changement qui doit partir AUSSITOT : des lignes envoyees, une ligne ecrite. Une seconde d'attente, et un
+ *  plantage la ferait rejouer. */
+export function useDepotImmediat(): () => void {
+  return useSaisieCourante().presser
 }
 
 /** Pour un ecran dont l'ecriture ne rend pas de ResultatGeste : a appeler quand elle a reussi. */
