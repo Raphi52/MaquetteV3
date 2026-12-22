@@ -232,9 +232,15 @@ export interface LigneTenue extends LigneEcranVue { i: number }
 export const figee = (etat: string) => etat !== AFAIRE && etat !== ENCOURS
 
 /** Le geste <geste> de la procedure <d> vaut-il pour une ligne a l'etat <etat> ? Les etats qu'il declare (etatsGestes : RIG v2
- * l'offre sur une ligne envoyee, en erreur...), sinon les lignes a faire et en cours (lot 16, decision du chef). */
-export const gesteVaut = (d: DescripteurEcranVue, geste: string, etat: string): boolean =>
-  d.etatsGestes?.[geste]?.includes(etat) ?? !figee(etat)
+ * l'offre sur une ligne envoyee, en erreur...), sinon les lignes a faire et en cours (lot 16, decision du chef). Et, la ligne du groupe
+ * <groupe>, les groupes qu'il declare (groupesGestes : « Facturer les ordonnances » ne vise que les ordonnances a facturer, lot 6 du
+ * plan-2e5c5f29) ; sans groupe declare, tout groupe. */
+export const gesteVaut = (d: DescripteurEcranVue, geste: string, etat: string, groupe?: string): boolean =>
+  (d.etatsGestes?.[geste]?.includes(etat) ?? !figee(etat))
+  && (groupe === undefined || (d.groupesGestes?.[geste]?.includes(groupe) ?? true))
+
+/** L'ecran declare-t-il les groupes que vise chacun de ses gestes (groupesGestes non vide) ? */
+export const gestesParGroupe = (d: DescripteurEcranVue): boolean => Object.keys(d.groupesGestes ?? {}).length > 0
 
 /**
  * Les lignes de l'ecran : celles de la base, ou les exemples. Un appel qui echoue (pont absent, erreur du C#) laisse les

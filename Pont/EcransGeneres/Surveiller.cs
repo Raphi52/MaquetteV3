@@ -446,6 +446,11 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // (retrait du role, astreinte liquidee), que RIG v2 facture une a une par une MJUD -- Serveur/Socle/EcransGeneres/
             // OrdonnancesPresidentV2.cs ; la mesure : docs/reconstruction/operations-terrain.md, « Ordonnances présidentielles (JROP) ».
             Gestes = ["Générer les injonctions", "Facturer les ordonnances"],
+            // Chaque geste vise un genre de ligne (lot 6 du plan-2e5c5f29) : l'ecrivain refuse l'autre ; la barre met en avant celui qui vaut.
+            GroupesGestes = new Dictionary<string, string[]>
+            {
+                ["Générer les injonctions"] = ["Relance restée sans effet"], ["Facturer les ordonnances"] = ["Ordonnance à facturer"],
+            },
             Etats = [.. EtatsEcran.Trois("À traiter", "En cours", "Déposée"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
             Groupes = ["Relance restée sans effet", "Injonction à suivre", "Ordonnance à facturer", "Dépôts dématérialisés", "Dépôts papier",
                        "Réclamations et refus"],
@@ -544,6 +549,11 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // injonction DBE (retrait du role NPAI ou apres depot, astreinte liquidee) -- OrdonnancesPresidentV2.cs. Leur etat : « À facturer »,
             // le « en cours » qu'aucune injonction n'a (LecteurInjonctionsBeneficiaires.cs, regle d'etat).
             Gestes = ["Générer les injonctions", "Facturer les ordonnances"],
+            // Chaque geste vise un genre de ligne (lot 6 du plan-2e5c5f29) : l'ecrivain refuse l'autre ; la barre met en avant celui qui vaut.
+            GroupesGestes = new Dictionary<string, string[]>
+            {
+                ["Générer les injonctions"] = ["Relance restée sans effet"], ["Facturer les ordonnances"] = ["Ordonnance à facturer"],
+            },
             Etats = EtatsEcran.Trois("À enjoindre", "À facturer", "Injonction émise"),
             Groupes = ["Relance restée sans effet", "Injonction à suivre", "Ordonnance à facturer"],
             Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue"),

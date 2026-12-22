@@ -1843,9 +1843,13 @@ internal static class FacturationV2
             if (ecrite is null) return (null, null, refus);
             facture = ecrite;
             // FACTU_REFERENCES_CLIENT (100), FACTU_COMMENTAIRE (255), FACTU_ALATTENTION (100) de RIG_DEV ; une base de banc peut ne pas les porter.
-            static string Couper(string s, int n) => s.Length <= n ? s : s[..n];
-            foreach (var (colonne, valeur) in new[] { ("FACTU_REFERENCES_CLIENT", Couper(referencesClient, 100)), ("FACTU_COMMENTAIRE", Couper(commentaire, 255)),
-                                                      ("FACTU_ALATTENTION", "") })
+            // Une valeur vide s'ecrit NULL, jamais '' : mesure RIG_DEV (22/12/2026, lecture seule), factures des demandes validees depuis 2025
+            // (DCADEMAT 22 122, DCA 9 227, OPE 3 795, MJUD 2 305, GCONV 484, MJUDS 7) : AUCUNE chaine vide dans les trois colonnes ;
+            // « a l'attention de » NULL partout, commentaire NULL partout sauf GCONV (rempli), references NULL quand absentes (DCA 9 227,
+            // DCADEMAT 7 655, MJUD 23, MJUDS 3, OPE 3). Vaut pour les 7 appelants (lot 6 du plan-2e5c5f29).
+            static object Valeur(string s, int n) => s.Length == 0 ? DBNull.Value : s.Length <= n ? s : s[..n];
+            foreach (var (colonne, valeur) in new[] { ("FACTU_REFERENCES_CLIENT", Valeur(referencesClient, 100)), ("FACTU_COMMENTAIRE", Valeur(commentaire, 255)),
+                                                      ("FACTU_ALATTENTION", DBNull.Value) })
                 if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", colonne, ct))
                     await geste.EcrireAsync($"UPDATE v2.FACTURE SET {colonne} = @v WHERE FACTU_NUMERO_FACTURE = @n", ct,
                         new SqlParameter("@v", valeur), new SqlParameter("@n", ecrite.Numero));
