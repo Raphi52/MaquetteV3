@@ -4,14 +4,15 @@
 -- banc lit tels quels, les citent.
 
 EXEC sp_executesql N'
-INSERT INTO ref.DateTravail (Code, DateTravail, DateFraicheur, EstAutomatique, EstActif) VALUES
+INSERT INTO ref.DateTravail (Code, Libelle, DateTravail, AncienneDateTravail, DateFraicheur,
+                             EstAutomatique, EstActif, EstAutomatiqueFraicheur) VALUES
     -- WINS : fraicheur future -> « Fraîcheur à vérifier » ; DATW : date de travail future -> « Date à corriger ».
-    (''WINS'', ''20260210'', ''20990101'', 0, 1),
-    (''DATW'', ''20991231'', NULL, 0, 1),
+    (''WINS'', ''Inscriptions'', ''20260210'', NULL, ''20990101'', 0, 1, 0),
+    (''DATW'', ''RCS'', ''20991231'', NULL, NULL, 0, 1, 0),
     -- L14F : des dates futures hors WINS / DATW ne sont pas controlees (jumeau de DATW) ; L14P : passee ; L14I : inactive, ecartee.
-    (''L14F'', ''20990630'', ''20990701'', 1, 1),
-    (''L14P'', ''20260105'', NULL, 0, 1),
-    (''L14I'', ''20260105'', NULL, 0, 0);
+    (''L14F'', ''DATE BANC FUTURE'', ''20990630'', ''20260101'', ''20990701'', 1, 1, 0),
+    (''L14P'', ''DATE BANC PASSEE'', ''20260105'', NULL, NULL, 0, 1, 0),
+    (''L14I'', ''DATE BANC INACTIVE'', ''20260105'', NULL, NULL, 0, 0, 0);
 ';
 -- Lot 5 du plan-78e3a1ea (TRA-017, 20/12/2026) : l'ecran remis, ses gestes exigent la fonction GESTDATE (FORM_ACCUEIL.cs:1606-1626,
 -- soc.Droit ; la route PUT des dates de travail aussi), sur le role BANC de l'agent du banc. Le refus se joue au nom de banc.l4.sansdroit

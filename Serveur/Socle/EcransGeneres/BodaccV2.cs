@@ -6,7 +6,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
 /// L'ANNONCE BODACC D'UNE ACTION RCS COMME RIG v2 (plan-0b5d53ce, lot 4, socle « courriers, certificats et BODACC », 03/12/2026) : la ligne
-/// v2.BODACC « a envoyer » et son detail v2.BODACC_RCS_XML, rattachees a l'action du registre (ACTION_RCS.ACTRC_ID_BDCRC, rec.ActionRegistre.
+/// v2.BODACC « a envoyer » et son detail v2.BODACC_RCS_XML, rattachees a l'action du registre (ACTION_RCS.ACTRC_ID_BDCRC, rcs.Action.
 /// IdAnnonceBodacc), que le flux BODACC de RIG v2 reprend (bordereau, XML, envoi). La V3 n'appelle aucun service : elle pose l'annonce.
 /// Premier utilisateur : EcrivainComptesAnnuels.cs (DCA d'une personne morale).
 ///
@@ -107,7 +107,7 @@ internal static class BodaccV2
                    WHERE et.ETBLS_ID_DSRCS = d.Id AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM'){(etab.Contains("ETBLS_SUPPRIME") ? " AND et.ETBLS_SUPPRIME = 0" : "")} ORDER BY et.ETBLS_ID_ETBLS)
                   """
                 : "NULL";
-            await using var r = await geste.LireAsync($"SELECT d.Siren, {siege} AS Ville FROM rec.DossierRcs AS d WHERE d.Id = @d", ct, new SqlParameter("@d", entite.Id));
+            await using var r = await geste.LireAsync($"SELECT d.Siren, {siege} AS Ville FROM rcs.Dossier AS d WHERE d.Id = @d", ct, new SqlParameter("@d", entite.Id));
             if (await r.ReadAsync(ct))
             {
                 ville = Opt(r, "Ville") ?? "";
@@ -164,9 +164,9 @@ internal static class BodaccV2
         var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
         var tarifs = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
         var typeBodacc = TypeDepotActesParDefaut;
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_EVENEMENT_RCS", "R_CODEEVENEM_BODACC_PM1", ct))
+        if (await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeEvenementRegistre", "RubriqueBodaccMorale", ct))
         {
-            await using var r = await geste.LireAsync("SELECT RTRIM(R_CODEEVENEM_BODACC_PM1) FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = @c", ct,
+            await using var r = await geste.LireAsync("SELECT RTRIM(RubriqueBodaccMorale) FROM rcs.TypeEvenementRegistre WHERE Code = @c", ct,
                 new SqlParameter("@c", code));
             if (await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetString(0) is { Length: > 0 } lu) typeBodacc = lu;
         }
@@ -258,13 +258,13 @@ internal static class BodaccV2
     internal static async Task<(Annonce? Annonce, string? Refus)> EvenementAsync(GesteEnCours geste, string evenement, CancellationToken ct,
         bool personnePhysique = false)
     {
-        var evts = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVENEMENT_RCS", ct);
+        var evts = await EditionsV2.ColonnesAsync(geste, "rcs.TypeEvenementRegistre", ct);
         var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
         var tarifs = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
         // Une personne physique (l'immatriculation d'un commercant, lot 29) : le type et la categorie PP de l'evenement (ICRE et IRCRE de RIG_DEV :
         // R_CODEEVENEM_BODACC_PP1 = A0010, R_CODEEVENEM_BODACC_CATEGORIE_PP = CPP ; leurs colonnes PM sont vides).
-        var (colonneType, colonneCategorie) = personnePhysique ? ("R_CODEEVENEM_BODACC_PP1", "R_CODEEVENEM_BODACC_CATEGORIE_PP")
-                                                               : ("R_CODEEVENEM_BODACC_PM1", "R_CODEEVENEM_BODACC_CATEGORIE_PM");
+        var (colonneType, colonneCategorie) = personnePhysique ? ("RubriqueBodaccPhysique", "CategorieBodaccPhysique")
+                                                               : ("RubriqueBodaccMorale", "CategorieBodaccMorale");
         if (!evts.Contains(colonneType) || (await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct)).Count == 0)
             return (null, SansType(evenement));
         string T(HashSet<string> c, string alias, string nom) => c.Contains(nom) ? $"{alias}.{nom}" : "NULL";
@@ -274,11 +274,11 @@ internal static class BodaccV2
                    {(types.Contains("R_TYPEBODACC_TARIF_EN_COURS") && tarifs.Count > 0 ? "t.R_CODETARIFB_VALEUR" : "NULL")} AS Tarif,
                    {(tarifs.Count > 0 ? T(tarifs, "t", "R_CODETARIFB_MONTANT") : "NULL")} AS Montant,
                    {(tarifs.Count > 0 ? T(tarifs, "t", "R_CODETARIFB_MONNAIE") : "NULL")} AS Monnaie
-            FROM v2.CODE_EVENEMENT_RCS AS e
+            FROM rcs.TypeEvenementRegistre AS e
             {(types.Contains("R_TYPEBODACC_TARIF_EN_COURS") && tarifs.Count > 0
                 ? $"LEFT JOIN v2.TYPE_BODACC AS b ON b.R_TYPEBODACC_VALEUR = e.{colonneType} LEFT JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.R_TYPEBODACC_TARIF_EN_COURS"
                 : "")}
-            WHERE e.R_CODEEVENEM_VALEUR = @e
+            WHERE e.Code = @e
             """, ct, new SqlParameter("@e", evenement)))
             if (await r.ReadAsync(ct) && FormeLigne.Texte(r, "Type") is { Length: > 0 } type)
                 annonce = new Annonce(type, r["Montant"] is DBNull ? null : Convert.ToDouble(r["Montant"], CultureInfo.InvariantCulture),
@@ -304,7 +304,7 @@ internal static class BodaccV2
                    CONVERT(bit, {(aPm ? "CASE WHEN pm.INSPM_ID_DSRCS IS NULL THEN 0 ELSE 1 END" : "0")}) AS AvecPm,
                    {P("INSPM_DENOMINATION_USAGE")} AS DenominationPm, {P("INSPM_FORME_JURIDIQUE_UTI")} AS FormePm, {P("INSPM_SIGLE")} AS SiglePm,
                    e.Denomination, e.FormeJuridique, e.Sigle, {siege} AS Siege
-            FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
+            FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
             {(aPm ? "OUTER APPLY (SELECT TOP (1) x.* FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = d.Id ORDER BY x.INSPM_ID_INSPM) AS pm" : "")}
             WHERE d.Id = @d
             """, ct, new SqlParameter("@d", dossier.Id)))
@@ -334,7 +334,7 @@ internal static class BodaccV2
 
     /// <summary>
     /// ECRIT l'annonce preparee de l'action <paramref name="idAction"/> : la ligne v2.BODACC, son detail v2.BODACC_RCS_XML (date de cloture
-    /// et descriptif de l'evenement), et le lien de l'action (rec.ActionRegistre.IdAnnonceBodacc, ACTRC_ID_BDCRC). Rend l'id de l'annonce.
+    /// et descriptif de l'evenement), et le lien de l'action (rcs.Action.IdAnnonceBodacc, ACTRC_ID_BDCRC). Rend l'id de l'annonce.
     /// </summary>
     internal static async Task<int> EcrireAsync(GesteEnCours geste, Annonce a, int idAction, DateTime? dateCloture, string? descriptif,
         CancellationToken ct)
@@ -354,7 +354,7 @@ internal static class BodaccV2
         // fix-ok: extension, pas un correctif (lot 6 du plan-0b5d53ce, 03/12/2026) -- mesure sur RIG_DEV (APAF D2608301332, action 1549928) :
         // l'annonce d'un depot d'actes porte A0107, categorie VAAU(M), « Art. L.236-15 du code de commerce », formalite DAS et le capital
         // 900000 EUR ; ce socle n'ecrivait que l'annonce d'un DCA (« . », sans formalite ni capital). Le DCA garde exactement son ecriture.
-        await geste.EcrireAsync("UPDATE rec.ActionRegistre SET IdAnnonceBodacc = @b WHERE Id = @a", ct,
+        await geste.EcrireAsync("UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ct,
             new SqlParameter("@b", id), new SqlParameter("@a", idAction));
         return id;
     }
@@ -437,7 +437,7 @@ internal static class BodaccV2
                         ["BDCRCXD_NON_INSCRIT"] = false, ["BDCRCXD_PM"] = false,
                     }.Where(v => det.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         }
-        await geste.EcrireAsync("UPDATE rec.ActionRegistre SET IdAnnonceBodacc = @b WHERE Id = @a", ct,
+        await geste.EcrireAsync("UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ct,
             new SqlParameter("@b", id), new SqlParameter("@a", idAction));
         return id;
     }
@@ -527,7 +527,7 @@ internal static class BodaccV2
                         ["BDCRCXD_NON_INSCRIT"] = false, ["BDCRCXD_PM"] = false,
                     }.Where(v => det.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         }
-        await geste.EcrireAsync("UPDATE rec.ActionRegistre SET IdAnnonceBodacc = @b WHERE Id = @a", ct,
+        await geste.EcrireAsync("UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ct,
             new SqlParameter("@b", id), new SqlParameter("@a", idAction));
         return id;
     }

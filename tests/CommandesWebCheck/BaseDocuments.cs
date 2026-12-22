@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -81,7 +82,7 @@ internal static class BancDocuments
             foreach (var (nom, valeur) in p) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);
             await cmd.ExecuteNonQueryAsync();
         }
-        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => Executer(greffe.Connexion, sql, p);
+        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(greffe.Connexion, sql, () => Executer(greffe.Connexion, sql, p));
         async Task<string> Valeur(string sql)
         {
             await using var cn = new SqlConnection(greffe.Connexion);
@@ -216,13 +217,11 @@ internal static class BancDocuments
             INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique, IdAdresse) VALUES
                 (3180001, 3180001, '418000001', NULL, 'ALPHA DOCUMENTS SARL', 'RL', 3180801), (3180002, 3180002, '418000002', NULL, 'BETA DOCUMENTS SAS', 'ZZ', 3180802);
             SET IDENTITY_INSERT rcs.Identite OFF;
-            SET IDENTITY_INSERT rec.DossierRcs ON;
-            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-                ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-                SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-                (3180001, 3180001, 'B1', '2019B18001', '418000001', '20190312', 'C', 0, 0, '20190312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                (3180002, 3180002, 'B1', '2021B18002', '418000002', '20210601', 'C', 0, 0, '20210601', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-            SET IDENTITY_INSERT rec.DossierRcs OFF;
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+                (3180001, 3180001, 'B1', '2019B18001', '418000001', '20190312', 'C', 0, '20190312', '1', 0, 0, 0, 0, 0),
+                (3180002, 3180002, 'B1', '2021B18002', '418000002', '20210601', 'C', 0, '20210601', '1', 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rcs.Dossier OFF;
             SET IDENTITY_INSERT rec.Inscription ON;
             INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion) VALUES
                 (3180901, '2020N00001', 'N', 0, '20200101', NULL, 0, 'C', '20200101'),

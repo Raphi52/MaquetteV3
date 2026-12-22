@@ -99,7 +99,7 @@ public sealed record ModeleCourrierLu(string Code, string Libelle, string Parame
 
 /// <summary>Le courrier a ecrire.</summary>
 /// <param name="Entite">L'entite source du dossier (<see cref="CourriersProposes.Entite"/>).</param>
-/// <param name="IdSource">Son identifiant dans la base du greffe (INSTN_ID_INSTN, PRCLL_ID_PRCLL, rec.DossierRcs.Id...).</param>
+/// <param name="IdSource">Son identifiant dans la base du greffe (INSTN_ID_INSTN, PRCLL_ID_PRCLL, rcs.Dossier.Id...).</param>
 /// <param name="Modele">Le code du modele (<see cref="ModeleCourrierLu.Code"/>).</param>
 /// <param name="Destinataire">Sa designation (exigee si le modele a un destinataire).</param>
 /// <param name="Adresse">Son adresse, une ligne par ligne (« \n ») : exigee avec un destinataire.</param>

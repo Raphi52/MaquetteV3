@@ -16,7 +16,7 @@ using RigV3.Base;
 //      dans tout le C# du dépôt hors tests/, Outils/ et Serveur/Recopie/ (la recopie et les outils de reprise lisent la V2 par nature ;
 //      le lot 10 les retire). Leur nombre par domaine ne dépasse pas le plafond du domaine (Plafonds ci-dessous) : aucune nouvelle
 //      lecture de l'ancienne organisation. Un domaine qui en retire baisse son plafond dans la même livraison (le banc dit à combien).
-//      Une lecture arrivée APRÈS le relevé par le travail d'un autre plan est inscrite nommément avec son commit (Inscrites ci-dessous) : elle ne
+//      Une lecture arrivée APRÈS le relevé par le travail d'un autre plan est inscrite nommément avec son commit (inscrites.tsv) : elle ne
 //      compte pas dans le plafond, qui ne bouge pas, et ne laisse de place à aucune autre. Retirée du code, elle se retire de la liste.
 //   4. NON REPRISE : une table « non reprise » n'est lue nulle part (plafond 0 : son domaine dit qu'elle n'a ni lecture V3 ni usage).
 //   5. LES LECTURES DYNAMIQUES : le schéma v2 nommé sans sa table (v2.{table}, v2.[{nom}], un préfixe "v2." passé à une requête,
@@ -125,10 +125,12 @@ var horsReleve = couples.Where(c => !releveInventaire.Contains(c)).Select(c => $
 if (horsReleve.Count > 0)
     Console.WriteLine($"     (information) {horsReleve.Count} lectures absentes de la colonne « Lue par » de l'inventaire : {string.Join(", ", horsReleve.Take(15))}");
 
-var perimees = Inscrites.Keys.Where(i => !couples.Contains(i)).Select(i => $"{i.Table} dans {i.Fichier}").Order(StringComparer.Ordinal).ToList();
-Exiger(perimees.Count == 0, $"chaque lecture inscrite nommément existe encore dans le code (à retirer d'Inscrites : {(perimees.Count == 0 ? "aucune" : string.Join(", ", perimees))})");
-foreach (var ((fichier, table), commit) in Inscrites)
-    Console.WriteLine($"     (inscrite) {table} dans {fichier} : commit {commit}, jusqu'à la migration du domaine « {domaineDe.GetValueOrDefault(table, "?")} »");
+var (inscrites, dynamiquesInscrites) = LireInscrites(Path.Combine(depot, "tests", "LecturesV2Check", "inscrites.tsv"));
+var perimees = inscrites.Keys.Where(i => !couples.Contains(i)).Select(i => $"{i.Table} dans {i.Fichier}")
+    .Concat(dynamiquesInscrites.Where(i => lectures.Dynamiques.GetValueOrDefault(i.Key) < i.Value).Select(i => $"{i.Value} occurrences dynamiques dans {i.Key}")).Order(StringComparer.Ordinal).ToList();
+Exiger(perimees.Count == 0, $"chaque lecture inscrite nommément existe encore dans le code (à retirer d'inscrites.tsv : {(perimees.Count == 0 ? "aucune" : string.Join(", ", perimees))})");
+foreach (var domaine in inscrites.GroupBy(i => domaineDe.GetValueOrDefault(i.Key.Table, "?")).OrderBy(g => g.Key, StringComparer.Ordinal))
+    Console.WriteLine($"     (inscrites) {domaine.Count()} lectures du domaine « {domaine.Key} », jusqu'à sa migration : commits {string.Join(", ", domaine.Select(i => i.Value).Distinct().Order(StringComparer.Ordinal))}");
 
 Console.WriteLine();
 Console.WriteLine("Reste à migrer, par domaine (une lecture = un fichier qui nomme v2.<TABLE>) :");
@@ -140,7 +142,7 @@ foreach (var domaine in Domaines)
     var tablesLues = siens.Select(c => c.Table).Distinct().Count();
     var fichiers = siens.Select(c => c.Fichier).Distinct().Count();
     var plafond = Plafonds.GetValueOrDefault(domaine);
-    var comptees = siens.Where(c => !Inscrites.ContainsKey(c)).ToList();
+    var comptees = siens.Where(c => !inscrites.ContainsKey(c)).ToList();
     var enPlus = siens.Count - comptees.Count;
     Console.WriteLine($"  {domaine,-37} {tables,4} tables, {tablesLues,4} lues ; {siens.Count,5} lectures (plafond {plafond,5}{(enPlus == 0 ? "" : $" + {enPlus} inscrite(s)")}) dans {fichiers,4} fichiers");
     Exiger(comptees.Count <= plafond, domaine == NonReprise
@@ -150,8 +152,8 @@ foreach (var domaine in Domaines)
         Console.WriteLine($"     (à baisser) {domaine} : plafond {plafond} -> {comptees.Count} dans tests/LecturesV2Check/Program.cs");
     if (domaine != NonReprise) resume.Add($"{domaine} {fichiers} f./{siens.Count} l.");
 }
-var dynamiques = lectures.Dynamiques.Values.Sum();
-Console.WriteLine($"  {"lectures dynamiques (table non nommée)",-37} {dynamiques,5} occurrences (plafond {PlafondDynamiques,5}) dans {lectures.Dynamiques.Count,4} fichiers");
+var dynamiques = lectures.Dynamiques.Values.Sum() - dynamiquesInscrites.Values.Sum();
+Console.WriteLine($"  {"lectures dynamiques (table non nommée)",-37} {dynamiques,5} occurrences (plafond {PlafondDynamiques,5} + {dynamiquesInscrites.Values.Sum()} inscrite(s)) dans {lectures.Dynamiques.Count,4} fichiers");
 Exiger(dynamiques <= PlafondDynamiques,
     $"lectures dynamiques du schéma v2 : {dynamiques}, plafond {PlafondDynamiques} ({string.Join(", ", lectures.Dynamiques.OrderByDescending(p => p.Value).Select(p => $"{p.Key} {p.Value}").Take(8))})");
 if (dynamiques < PlafondDynamiques)
@@ -215,6 +217,17 @@ async Task<(List<string>? Tables, string Erreur)> TablesDeLaCopieAsync()
     }
 }
 
+/// LES LECTURES INSCRITES NOMMÉMENT (inscrites.tsv : fichier, table, nombre, commit, note) : arrivées après le relevé du 21/12/2026 avec le travail d'un autre
+/// plan (plan-e7d4ca9f, puis plan-78e3a1ea réuni par 82c57665), légitimes tant que leur domaine n'est pas au modèle neuf. Elles ne relèvent aucun plafond : la
+/// lecture suivante, non inscrite, est refusée. Le lot qui migre leur table les retire du code ET du fichier (le banc refuse une inscription périmée). La table
+/// « (dynamique) » : ce nombre d'occurrences du schéma v2 nommé sans sa table.
+static (Dictionary<(string Fichier, string Table), string> Nommees, Dictionary<string, int> Dynamiques) LireInscrites(string chemin)
+{
+    var lignes = File.ReadAllLines(chemin).Skip(1).Where(l => l.Length > 0).Select(l => l.Split('\t')).ToList();
+    return (lignes.Where(c => c[1] != "(dynamique)").ToDictionary(c => (c[0], c[1]), c => c[3]),
+            lignes.Where(c => c[1] == "(dynamique)").ToDictionary(c => c[0], c => int.Parse(c[2]), StringComparer.Ordinal));
+}
+
 static Inventaire LireInventaire(string chemin)
 {
     var lignes = new List<LigneInventaire>();
@@ -252,33 +265,21 @@ partial class Program
     /// LES PLAFONDS : lectures (fichier, table) du code relevées le 21/12/2026 (lot 1), par domaine. Un domaine qui passe au modèle neuf
     /// retire ses lectures et baisse son plafond dans la même livraison, jusqu'à 0. Ne jamais en monter un : une lecture de plus du schéma
     /// v2 est une dépendance de plus à l'ancienne organisation. Référentiels : 0 depuis le lot 4 (schéma ref, REF-001 ; 206 au relevé).
-    /// Dossiers RCS : 706 depuis le lot 5 (787 au relevé) : les 15 tables des diligences et relances sont dans rcs (RCS-001) ; le reste du
-    /// domaine est à migrer (docs/reconstruction/modele-v3/dossiers-rcs.md § 5). Procédures collectives et audiences : 743 depuis le lot 6
+    /// Dossiers RCS : 706 depuis le lot 5 (787 au relevé), 537 depuis le lot 18 : le dossier, les passages au registre, les dépôts, les exercices,
+    /// les événements et les mentions sont dans rcs (RCS-005) ; le reste du domaine est à migrer (docs/reconstruction/modele-v3/registre.md § 7).
+    /// Procédures collectives et audiences : 740 (trois lectures de moins avec le lot 18), 743 depuis le lot 6
     /// (831 au relevé) : les 7 tables des audiences et de leurs rôles sont dans pcol (PCOL-001, 88 lectures) ; le reste du domaine est à
     /// migrer (docs/reconstruction/modele-v3/audiences.md § 5).
     /// </summary>
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {
         ["référentiels"] = 0,
-        ["dossiers RCS"] = 706,
-        ["procédures collectives et audiences"] = 743,
+        ["dossiers RCS"] = 537,
+        ["procédures collectives et audiences"] = 740,
         ["facturation"] = 349,
         ["éditions et échanges"] = 364,
         ["documents"] = 81,
         [NonReprise] = 0,
-    };
-
-    /// <summary>
-    /// LES LECTURES INSCRITES NOMMÉMENT : arrivées après le relevé du 21/12/2026 avec le travail d'un autre plan, légitimes tant que leur domaine n'est
-    /// pas au modèle neuf. (fichier, table) -> le commit qui les a posées. Elles ne relèvent aucun plafond : la lecture suivante, non inscrite, est
-    /// refusée. Le lot qui migre leur table les retire du code ET d'ici (le banc refuse une inscription périmée). Plan-e7d4ca9f : lot 1 (d00eac77),
-    /// les pièces numérisées de RIG v2 lues dans la GED de la base V3 ; lot 5 (58059fb3), la V3 y range ses documents, liés à leur demande.
-    /// </summary>
-    static readonly Dictionary<(string Fichier, string Table), string> Inscrites = new()
-    {
-        [("Serveur/Socle/Editions/ProductionV3.cs", "DEMANDE_EDITION")] = "58059fb3",
-        [("Serveur/Socle/Editions/ProductionV3.cs", "GED_RIG")] = "58059fb3",
-        [("Serveur/Socle/EcransGeneres/PiecesNumerisees.cs", "GED_RIG")] = "d00eac77",
     };
 
     /// <summary>Lectures (fichier, table) d'une table du schéma v2 absente de l'inventaire, relevées le 21/12/2026 : v2.RIG_PARAMETRE

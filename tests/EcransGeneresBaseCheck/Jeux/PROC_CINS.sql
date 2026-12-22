@@ -183,11 +183,10 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique, IdAdresse)
     VALUES (1313301, 1313301, ''513133010'', ''PM'', ''LOCATAIRE DU BANC'', ''SARL'', 1313501);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
-    DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-    VALUES (1313301, 1313301, ''B1'', ''2013B13301'', ''513133010'', ''20130101'', ''C'', 0, 0, ''20130101'', ''A'', ''C'', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+    VALUES (1313301, 1313301, ''B1'', ''2013B13301'', ''513133010'', ''20130101'', ''C'', 0, ''20130101'', ''1'', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- Trois inscriptions deja saisies (lues par la liste) : 1313101 location validee seule, 1313102 credit-bail d''une saisie en masse (demande
 -- mere 1313200), 1313103 nantissement en reclamation (sans inscription encore).
@@ -335,14 +334,13 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, 
     (1313303, 1313303, '513133080', 'PM', 'X2 DU BANC', 'SARL', NULL),
     (1313305, 1313305, '513133090', 'PM', 'MENTION DU BANC', 'SARL', NULL);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
-    DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (1313303, 1313303, 'B1', '2013B13303', '513133080', '20130101', 'C', 0, 0, '20130101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1313304, 1313303, 'B2', '2014B13304', '513133080', '20140101', 'C', 0, 0, '20140101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1313305, 1313305, 'B1', '2015B13305', '513133090', '20150101', 'C', 0, 0, '20150101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1313306, 1313305, 'B2', '2010B13306', '513133090', '20100101', 'C', 0, 0, '20100101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (1313303, 1313303, 'B1', '2013B13303', '513133080', '20130101', 'C', 0, '20130101', '1', 0, 0, 0, 0, 0),
+    (1313304, 1313303, 'B2', '2014B13304', '513133080', '20140101', 'C', 0, '20140101', '1', 0, 0, 0, 0, 0),
+    (1313305, 1313305, 'B1', '2015B13305', '513133090', '20150101', 'C', 0, '20150101', '1', 0, 0, 0, 0, 0),
+    (1313306, 1313305, 'B2', '2010B13306', '513133090', '20100101', 'C', 0, '20100101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 -- Le dossier MENTION DU BANC 2010B13306 a un lien DEBITEUR_AUTRE (il est debiteur d'une PC ; la PC elle-meme n'est pas posee, voir plus haut) : sa mention PC
 -- ne le bloque pas (CommandeEtatEndettement.cs:503-512) ;
 -- celle de son Kbis le bloque, parce qu'il est un X2 (CNF-5). Tables creees si elles manquent, colonnes de RIG v2 ; les INSERT passent par EXEC (ils
@@ -357,15 +355,8 @@ IF OBJECT_ID(N'v2.DEBITEUR_AUTRE') IS NULL
         DBTAT_RM_DEPENDANT varchar(10) NULL);
 EXEC('INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS, DBTAT_DATE_EXTENSION,
     DBTAT_INSCRIT_REGISTRE_METIER, DBTAT_ID_DSRCS) VALUES (1313991, 1313990, 1313305, 1, ''MENTION DU BANC'', 1, ''20100101'', 0, 1313306);');
-IF OBJECT_ID(N'v2.CODE_MENTION') IS NULL
-    CREATE TABLE v2.CODE_MENTION (R_CODEMENTIO_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEMENTIO_TYPE_MENTION varchar(1) NOT NULL);
-EXEC('IF NOT EXISTS (SELECT 1 FROM v2.CODE_MENTION WHERE R_CODEMENTIO_VALEUR = ''PCVEC'') INSERT INTO v2.CODE_MENTION (R_CODEMENTIO_VALEUR, R_CODEMENTIO_TYPE_MENTION) VALUES (''PCVEC'', ''P'');');
-IF OBJECT_ID(N'v2.MENTION_OBSERVATION') IS NULL
-    CREATE TABLE v2.MENTION_OBSERVATION (MNTOB_ID_MNTOB int IDENTITY(1,1) NOT NULL PRIMARY KEY, MNTOB_ID_DSRCS int NULL, MNTOB_CODE_MENTION varchar(5) NULL, MNTOB_DIFFUSABLE bit NULL);
-IF COL_LENGTH('v2.MENTION_OBSERVATION', 'MNTOB_ID_DSRCS') IS NULL ALTER TABLE v2.MENTION_OBSERVATION ADD MNTOB_ID_DSRCS int NULL;
-IF COL_LENGTH('v2.MENTION_OBSERVATION', 'MNTOB_CODE_MENTION') IS NULL ALTER TABLE v2.MENTION_OBSERVATION ADD MNTOB_CODE_MENTION varchar(5) NULL;
-IF COL_LENGTH('v2.MENTION_OBSERVATION', 'MNTOB_DIFFUSABLE') IS NULL ALTER TABLE v2.MENTION_OBSERVATION ADD MNTOB_DIFFUSABLE bit NULL;
-EXEC('INSERT INTO v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS, MNTOB_CODE_MENTION, MNTOB_DIFFUSABLE) VALUES (1313305, ''PCVEC'', 1), (1313306, ''PCVEC'', 1);');
+EXEC('IF NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = ''PCVEC'') INSERT INTO rcs.TypeMention (Code, Nature) VALUES (''PCVEC'', ''P'');');
+EXEC('INSERT INTO rcs.Mention (IdDossier, TypeMention, EstDiffusable, Ordre) VALUES (1313305, ''PCVEC'', 1, 1), (1313306, ''PCVEC'', 1, 1);');
 
 -- LOT 38 (09/12/2026) : plusieurs créanciers et débiteurs, actes multiples, parts nanties, formalité RSM. Les valeurs « de RIG_DEV » sont LUES le 09/12/2026 dans
 -- la copie de dev de RIG_DEV (base rigv3_rep_RIGDEV_v3_20261204_110028, 127.0.0.1,14330), pas dans RIG_DEV ; les autres sont des valeurs de BANC.
@@ -441,11 +432,10 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique, IdAdresse)
     VALUES (1313310, 1313310, '513133100', 'PM', 'PARTS DU BANC', 'RL_EL', 1313510);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
-    DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-    VALUES (1313310, 1313310, 'B1', '2016B13310', '513133100', '20160101', 'C', 0, 0, '20160101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+    VALUES (1313310, 1313310, 'B1', '2016B13310', '513133100', '20160101', 'C', 0, '20160101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC('IF NOT EXISTS (SELECT 1 FROM ref.Commune WHERE IdV2 = 1313920)
     INSERT INTO ref.Commune (IdV2, Nom, CodePostal, CodeInsee, CodeGreffe, EstPerime)
     VALUES (1313920, ''GRENOBLE'', ''38000'', ''38185'', ''3801'', 0);

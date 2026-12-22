@@ -6,7 +6,7 @@ IF OBJECT_ID(N'v2.DEMANDE') IS NULL
         DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
         DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
 
--- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant), autour du 01/08/2017 (PROC_SRBE_RAPPEL.cs:20).
+-- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant), autour du 01/08/2017 (PROC_SRBE_RAPPEL.cs:20).
 SET IDENTITY_INSERT rcs.Identite ON;
 SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rcs.Personne ON;
@@ -20,15 +20,12 @@ SELECT v.Id, v.Id, '511000' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Nom
 FROM (VALUES (1100501, N'RBE ALPHA SARL'), (1100502, N'RBE BETA SAS'), (1100503, N'RBE GAMMA SARL'), (1100504, N'RBE DELTA SAS'),
              (1100505, N'RBE EPSILON SARL'), (1100506, N'RBE ZETA SAS'), (1100507, N'RBE ETA SARL')) AS v (Id, Nom);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
 SELECT v.Id, v.Id, 'B1', '2018B' + RIGHT(CAST(v.Id AS varchar(7)), 5), '511000' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Immat,
-       'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (1100501, '20160510'), (1100502, '20170801'), (1100503, '20170731'), (1100504, '20190315'),
+       'C', 0, '20180101', '1', 0, 0, 0, 0, 0 FROM (VALUES (1100501, '20160510'), (1100502, '20170801'), (1100503, '20170731'), (1100504, '20190315'),
              (1100505, '20200101'), (1100506, '20160101'), (1100507, '20160101')) AS v (Id, Immat);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier OFF;
 
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION,
     DMND_DATE_VALIDATION) VALUES

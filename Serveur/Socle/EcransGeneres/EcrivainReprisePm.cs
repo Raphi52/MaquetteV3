@@ -58,7 +58,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (CreationV2.CreerDemandeAvecArriveeAsync), puis VALIDÉE dans le même geste, son nom étant la dénomination du dossier : c'est ce que fait
 ///     le moteur de RIG v2 pour un processus lancé sur un dossier (Demande.CreateDemandeAutomate, Demande.cs:648-660, état Q) ; RIG_DEV :
 ///     D2608301388 créée le 24/03/2026 à 15:59:29, validée à 16:00:08 ;
-///   - le DOSSIER (rec.DossierRcs = DOSSIER_RCS) : DSSRC_DATE_MAJ, DSSRC_DATE_MAJ_INFOG et DSSRC_DATE_MAJ_INTERG au jour de la validation
+///   - le DOSSIER (rcs.Dossier = DOSSIER_RCS) : DSSRC_DATE_MAJ, DSSRC_DATE_MAJ_INFOG et DSSRC_DATE_MAJ_INTERG au jour de la validation
 ///     (la règle que suivent 2 110 reprises sur 3 238) ;
 ///   - les éditions « lot un » (v2.LIGNE_EDITION, LignesEditionV2.AjouterAsync) : la lettre EFORMA1_1_IMP (rang 1) d'abord, sauf case
 ///     « Sans lettre d'envoi » cochée à l'étape « Éditions » (la même case que l'immatriculation), puis KBISXML_2_PDF rang 1 et KBISXML_1_PDF
@@ -170,7 +170,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
         await ValiderDemandeAsync(geste, idDemande, dossier, creeeIci: recue is null, ct);
 
         // Le dossier : les trois dates de mise à jour au jour de la validation (RIG_DEV, 2 110 reprises sur 3 238 les portent toutes les trois).
-        await geste.EcrireAsync("UPDATE rec.DossierRcs SET DateMaj = @jour, DateMajInfogreffe = @jour, DateMajIntergreffe = @jour WHERE Id = @dossier",
+        await geste.EcrireAsync("UPDATE rcs.Dossier SET ModifieLe = @jour, DateMajInfogreffe = @jour, DateMajIntergreffe = @jour WHERE Id = @dossier",
             ct, new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@dossier", dossier.Id));
 
         // Les éditions « lot un » : la lettre d'envoi d'abord (RIG_DEV : son identifiant précède celui des extraits), sauf « Sans lettre
@@ -263,7 +263,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, s.NumeroGestion
             FROM v2.DEMANDE AS d
-            LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
+            LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
             WHERE d.DMND_NUM_DEMANDE = @numero
             """, ct, new SqlParameter("@numero", numero));
         if (!await r.ReadAsync(ct)) return null;
@@ -276,8 +276,8 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("""
             SELECT s.Id, s.NumeroGestion, s.TypeRcs, s.DateRadiation, e.Denomination
-            FROM rec.DossierRcs AS s
-            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+            FROM rcs.Dossier AS s
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
             WHERE s.NumeroGestion = @numero
             """, ct, new SqlParameter("@numero", numero));
         if (!await r.ReadAsync(ct)) return null;

@@ -15,7 +15,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// <summary>
 /// « Clôture » (PROC_CLOT, web/src/ecrans/EcranCloture.tsx) : les procédures collectives dont l'examen de clôture approche,
 /// lues dans la base V3 du greffe (v2.PROCEDURE_COLLECTIVE, v2.EVENEMENT_PROCEDURE, v2.INSTANCE, v2.GERER_PC recopiées ;
-/// rec.DossierRcs). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 20, 27/11/2026, marche du lot 17.
+/// rcs.Dossier). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 20, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : D:\RigApplication\Source\RIG\DLL\Processus\PROC_CLOT\PROC_CLOT\1-4-5 Selection PC\OPE_SELECT_PC.cs,
 /// LoadDGVProcedures (:414-516) -- la grille « Sélection PC » :
@@ -30,7 +30,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     de PLUS GRANDE date (:672-676, « prendre la plus grande date si plusieurs EP ») ; « Forfait » = PRCLL_FORFAIT_FACTURE
 ///     (:686), jamais facturé (OPE_SELECT_PC.cs:2006) ; les liquidateurs en mission (ListeMandatairesPC_PCFiltre("LIQ"),
 ///     :525-542, :624-626) -- sans liquidateur, la V2 montre la PC, bloquée (« Pas de liquidateur présent… », :534).
-///   - Le dossier ouvert par le clic : celui de la PC (PRCLL_ID_DSRCS, fiche rec.DossierRcs).
+///   - Le dossier ouvert par le clic : celui de la PC (PRCLL_ID_DSRCS, fiche rcs.Dossier).
 ///   - « Dernier courrier envoyé » (:678-682) : la plus grande date des évènements de la PC au code du mode de clôture
 ///     (ParamCLOT_CodeEvePro, PROC_CLOT.cs:208-247) -- celui du courrier aux débiteurs (CLOT_EVE_PRO_INCITR, :232), le seul mode que
 ///     l'écran V3 joue (EcritureCloture.cs, lot 11 du plan du parcours complet, 28/11/2026).
@@ -81,7 +81,7 @@ public static class LectureCloture
         FROM v2.PROCEDURE_COLLECTIVE AS p
         CROSS APPLY (SELECT TOP (1) {Limite} AS Limite FROM v2.EVENEMENT_PROCEDURE AS e
                      WHERE {Evenement4Clo} ORDER BY e.EVNPR_DATE DESC, e.EVNPR_ID_EVNPR DESC) AS lim
-        LEFT JOIN rec.DossierRcs AS d ON d.Id = p.PRCLL_ID_DSRCS
+        LEFT JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS
         WHERE {AExaminer}
           AND EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS e
                       WHERE {Evenement4Clo}

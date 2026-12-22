@@ -26,7 +26,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   ILigneGenXML_IPubliciteJudiciaire.cs:98-112), code et date de l'evenement, texte, date d'envoi (prevue), date de
 ///   transmission du bordereau (BRDRC_DATE_TRANSMISSION, texte jj/mm/aaaa de RIG v2), bordereau, facture, date et numero de
 ///   parution, numero d'annonce, type (C Creation, M Rectification, autre Annulation : :73-83).
-///   Le dossier ouvert par le clic : celui de la PC ou de la prevention (PRCLL_ID_DSRCS / PREVE_ID_DSRCS, fiche rec.DossierRcs).
+///   Le dossier ouvert par le clic : celui de la PC ou de la prevention (PRCLL_ID_DSRCS / PREVE_ID_DSRCS, fiche rcs.Dossier).
 /// NON REPRIS : la seconde requete des annonces d'evenements SUPPRIMES (GetBodacSentAndDelete, OPE_RECH_BOD.cs:259-298) ; les
 /// criteres de l'ecran (type, dates, bordereau, facture, numero) filtrent les annonces lues, sur place, comme avant.
 /// </summary>
@@ -61,7 +61,7 @@ public static class LectureBodacc
         LEFT JOIN edi.BodaccEnvoi AS en ON en.IdBordereau = bo.BRDRC_ID_BRDRC
           AND ((bo.BRDRC_TYPE_BODACC = 'A_PCL' AND en.IdAnnonce IS NULL)
             OR (bo.BRDRC_TYPE_BODACC <> 'A_PCL' AND en.IdAnnonce = b.BDCCR_ID_BDCRC))
-        LEFT JOIN rec.DossierRcs AS ds ON ds.Id = COALESCE(pc.PRCLL_ID_DSRCS, pv.PREVE_ID_DSRCS)
+        LEFT JOIN rcs.Dossier AS ds ON ds.Id = COALESCE(pc.PRCLL_ID_DSRCS, pv.PREVE_ID_DSRCS)
         WHERE b.BDCCR_ETAT_BODACC <> '9'
           AND ((ISNULL(epc.ETBPC_NUM_ORDRE, 1) = 1 AND pc.PRCLL_NUM_PC IS NOT NULL)
                OR (ISNULL(eprv.ETBPC_NUM_ORDRE, 1) = 1 AND pv.PREVE_NUM_PRV IS NOT NULL))

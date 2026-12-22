@@ -81,8 +81,8 @@ internal static class CourriersDuDossier
             RoutesCourriers.EntiteInstance => "SELECT INSTN_NUM_ROLE, INSTN_NOM_COURANT, CONVERT(bit, CASE WHEN INSTN_ID_PREVE IS NULL THEN 0 ELSE 1 END) " +
                                               "FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id",
             RoutesCourriers.EntiteProcedureCollective => "SELECT PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, CONVERT(bit, 0) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id",
-            _ => "SELECT d.NumeroGestion, e.Denomination, CONVERT(bit, 0) FROM rec.DossierRcs AS d " +
-                 "LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @id",
+            _ => "SELECT d.NumeroGestion, e.Denomination, CONVERT(bit, 0) FROM rcs.Dossier AS d " +
+                 "LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @id",
         };
         await using var cmd = new SqlCommand(sql, cn, tx);
         cmd.Parameters.AddWithValue("@id", n);

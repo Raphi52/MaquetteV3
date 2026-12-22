@@ -20,8 +20,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     DEBITEUR_END.DBEND_ID_INSCR, DBEND_ID_RPRTR -> DOSSIER_RCS), plusieurs dossiers se choisissant dans une liste
 ///     (OPE_SELECT_DOSSIERRCS) -- ici, la liste des resultats.
 ///   Non repris (nommes) : le numero de liaison, le chrono de formalite, le bordereau de requisition et le numero d'instance.
-///   Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, ENTREPRISE = rcs.Identite, ADRESSE_BASE = rcs.Adresse, ACTION_RCS =
-///   rec.ActionRegistre, INSCRIPTION = rec.Inscription (Serveur/Recopie/FichesV3.cs) ; les autres tables, v2.* telles quelles.
+///   Dans la base V3 : DOSSIER_RCS = rcs.Dossier, ENTREPRISE = rcs.Identite, ADRESSE_BASE = rcs.Adresse, ACTION_RCS =
+///   rcs.Action, INSCRIPTION = rec.Inscription (Serveur/Recopie/FichesV3.cs) ; les autres tables, v2.* telles quelles.
 ///
 /// LA LISTE A L'OUVERTURE : AUCUNE, comme RIG v2, qui ouvre sur la saisie du numero (OPE_ENTREE_VGED_NUMERO, proc_vdossier.md:314).
 /// fix-ok: controle final du lot 6 (27/11/2026) -- une liste « mis a jour aujourd'hui » s'y affichait, sans source V2 (regle du
@@ -70,9 +70,9 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
     private const string Requete = $"""
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
         FROM (SELECT 0 AS Bloc, s.Id, CAST(NULL AS varchar(11)) AS Demande, s.NumeroGestion AS Numero, s.Siren,
-                     {NomEntreprise} AS Nom, s.DateImmatriculation, s.DateRadiation, s.ProvisoirementSans, s.DateCessation
-              FROM rec.DossierRcs AS s
-              LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+                     {NomEntreprise} AS Nom, s.DateImmatriculation, s.DateRadiation, s.EstSansActivite, s.DateCessation
+              FROM rcs.Dossier AS s
+              LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
               WHERE 1 = 1 /*dossier*/
               UNION ALL
               SELECT 1, n.NINSC_ID_NINSC, NULL, n.NINSC_NUM_NON_INSCRIT, n.NINSC_NUM_SIREN, {NomNonInscrit}, NULL, n.NINSC_DATE_RADIATION,
@@ -81,10 +81,10 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
               WHERE 1 = 1 /*noninscrit*/
               UNION ALL
               SELECT 2, s.Id, d.DMND_NUM_DEMANDE, s.NumeroGestion, s.Siren, {NomEntreprise}, s.DateImmatriculation, s.DateRadiation,
-                     s.ProvisoirementSans, s.DateCessation
+                     s.EstSansActivite, s.DateCessation
               FROM v2.DEMANDE AS d
-              JOIN rec.DossierRcs AS s ON s.Id = COALESCE(d.DMND_ID_DSRCS, (SELECT a.IdDossier FROM rec.ActionRegistre AS a WHERE a.Id = d.DMND_ID_ACTRC))
-              LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+              JOIN rcs.Dossier AS s ON s.Id = COALESCE(d.DMND_ID_DSRCS, (SELECT a.IdDossier FROM rcs.Action AS a WHERE a.Id = d.DMND_ID_ACTRC))
+              LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
               WHERE 1 = 1 /*demande*/) AS l
         ORDER BY l.Bloc, l.Numero, l.Id, l.Demande
         """;
@@ -99,9 +99,9 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
     // l'EXISTS pour chacun des dossiers (copie de dev : 10 496 passes sur une table de travail, 38 000 lectures de pages, contre 130 ici) ;
     // sur une base plus grosse que la copie, c'est le delai SQL de 120 s. Les memes lignes sont rendues.
     private static string DossiersDuNumero(string nom)
-        => $"s.Id IN (SELECT x.Id FROM rec.DossierRcs AS x WHERE x.NumeroGestion = {nom} " +
-           $"UNION SELECT x.Id FROM rec.DossierRcs AS x WHERE x.Siren = {nom} " +
-           $"UNION SELECT a.IdDossier FROM rec.ActionRegistre AS a JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = {nom})";
+        => $"s.Id IN (SELECT x.Id FROM rcs.Dossier AS x WHERE x.NumeroGestion = {nom} " +
+           $"UNION SELECT x.Id FROM rcs.Dossier AS x WHERE x.Siren = {nom} " +
+           $"UNION SELECT a.IdDossier FROM rcs.Action AS a JOIN rcs.Depot AS p ON p.Id = a.IdDepot WHERE p.NumeroDepot = {nom})";
 
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
@@ -143,7 +143,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         {
             // Les dossiers des entreprises des debiteurs de l'inscription (Inscription.DossiersRCS) ; ni non-inscrit ni demande.
             dossier.Add("EXISTS (SELECT 1 FROM rec.Inscription AS i JOIN v2.DEBITEUR_END AS b ON b.DBEND_ID_INSCR = i.Id " +
-                        $"WHERE REPLACE(i.NumeroInscription, ' ', '') = @inscription AND {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "s.IdEntreprise")})");
+                        $"WHERE REPLACE(i.NumeroInscription, ' ', '') = @inscription AND {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "s.IdIdentite")})");
             nonInscrit.Add("1 = 0");
             demande.Add("1 = 0");
             parametres.Add(new SqlParameter("@inscription", CriteresConsultation.Numero(inscription)));
@@ -161,7 +161,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         var id = FormeLigne.Texte(r, "Id");
         var numero = FormeLigne.Texte(r, "Numero");
         var radiation = FormeLigne.DateDe(r, "DateRadiation");
-        var sansActivite = CriteresConsultation.Vrai(r, "ProvisoirementSans") || FormeLigne.DateDe(r, "DateCessation") is not null;
+        var sansActivite = CriteresConsultation.Vrai(r, "EstSansActivite") || FormeLigne.DateDe(r, "DateCessation") is not null;
         // La regle d'etat (en tete du fichier).
         var etat = radiation is not null ? "Validee" : sansActivite ? "EnCours" : "AFaire";
         var precisions = FormeLigne.Joindre(
@@ -186,8 +186,8 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         SELECT s.Id, s.NumeroGestion AS Numero, s.Siren, {NomEntreprise} AS Nom, s.DateImmatriculation, s.DateRadiation,
                {Adresse} AS Adresse, e.CodeNaf, e.Id AS IdEntreprise,
                CASE WHEN EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS pm WHERE pm.INSPM_ID_DSRCS = s.Id) THEN 1 ELSE 0 END AS Pm
-        FROM rec.DossierRcs AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        FROM rcs.Dossier AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
         WHERE s.Id = @id
         """;
@@ -203,18 +203,18 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
 
     // Les depots du dossier (ou du non-inscrit), par ses actions RCS : sans exercice, les actes ; avec, les bilans.
     private const string Depots = """
-        SELECT p.DPTRC_NUM_DEPOT, p.DPTRC_DATE, x.EXRCC_DATE_CLOTURE,
-               (SELECT COUNT(*) FROM v2.ACTE_DEPOSE AS ad WHERE ad.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC) AS Pieces
-        FROM v2.DEPOT_RCS AS p
-        LEFT JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = p.DPTRC_ID_EXRCC
-        WHERE p.DPTRC_ID_DPTRC IN (SELECT a.IdDepot FROM rec.ActionRegistre AS a WHERE /*proprietaire*/)
-          AND p.DPTRC_ID_EXRCC /*bilan*/
-        ORDER BY p.DPTRC_DATE DESC, p.DPTRC_NUM_DEPOT DESC
+        SELECT p.NumeroDepot AS DPTRC_NUM_DEPOT, p.DateDepot AS DPTRC_DATE, x.DateCloture AS EXRCC_DATE_CLOTURE,
+               (SELECT COUNT(*) FROM rcs.ActeDepose AS ad WHERE ad.IdDepot = p.Id) AS Pieces
+        FROM rcs.Depot AS p
+        LEFT JOIN rcs.Exercice AS x ON x.Id = p.IdExercice
+        WHERE p.Id IN (SELECT a.IdDepot FROM rcs.Action AS a WHERE /*proprietaire*/)
+          AND p.IdExercice /*bilan*/
+        ORDER BY p.DateDepot DESC, p.NumeroDepot DESC
         """;
 
     private const string Formalites = """
         SELECT a.NumeroArrivee, a.DateArrivee, a.CodeProcessus, a.EtatAction
-        FROM rec.ActionRegistre AS a
+        FROM rcs.Action AS a
         WHERE /*proprietaire*/
         ORDER BY a.DateArrivee DESC, a.Id DESC
         """;

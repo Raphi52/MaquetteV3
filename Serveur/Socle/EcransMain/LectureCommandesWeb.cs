@@ -83,7 +83,7 @@ public static class LectureCommandesWeb
         SELECT COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_FLUX') AS Flux, OBJECT_ID('v2.TYPE_INSCRIPTION') AS Types,
                COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_ID_ADRBS_CORRIGEE') AS Correction,
                COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') AS Agent, OBJECT_ID('soc.Journal') AS Journal,
-               CASE WHEN COL_LENGTH('v2.DEMANDE', 'DMND_ID_DSRCS') IS NOT NULL AND OBJECT_ID('rec.DossierRcs') IS NOT NULL
+               CASE WHEN COL_LENGTH('v2.DEMANDE', 'DMND_ID_DSRCS') IS NOT NULL AND OBJECT_ID('rcs.Dossier') IS NOT NULL
                          AND OBJECT_ID('rcs.Identite') IS NOT NULL THEN 1 END AS Dossier,
                OBJECT_ID('v2.NON_INSCRIT') AS NonInscrits
         """;
@@ -91,13 +91,13 @@ public static class LectureCommandesWeb
     /// <summary>Le nom du dossier retenu par la demande (DMND_ID_DSRCS, posé par « Valider ») : celui de la recherche du débiteur
     /// (LectureEntreprisesRequi.Nom, la dénomination ou le patronyme et le prénom).</summary>
     private const string JointureDossier = """
-        LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         """;
 
     /// <summary>Le non-inscrit retenu par une demande sans dossier RCS : celui dont elle porte le numéro (EcritureCommandesWeb.ValiderAsync).</summary>
     private const string JointureNonInscrit = $"""
-        OUTER APPLY (SELECT TOP (1) {LectureEntreprisesRequi.Nom} AS Nom FROM {LectureEntreprisesRequi.FicheNonInscrit} AS i JOIN rcs.Identite AS e ON e.Id = i.IdEntreprise
+        OUTER APPLY (SELECT TOP (1) {LectureEntreprisesRequi.Nom} AS Nom FROM {LectureEntreprisesRequi.FicheNonInscrit} AS i JOIN rcs.Identite AS e ON e.Id = i.IdIdentite
                      WHERE d.DMND_ID_DSRCS IS NULL AND i.NumeroGestion = d.DMND_NUM_INDICATIF ORDER BY i.Id DESC) AS ni
         """;
 

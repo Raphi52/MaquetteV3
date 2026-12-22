@@ -9,8 +9,7 @@ namespace ParcoursCompletCheck;
 /// commun des documents). Le détail (contenu de chaque étiquette, deux par ligne, droits JREG et RETIQ1, « Aucun élément trouvé ») est prouvé par
 /// tests/TransverseCourriersCheck (TRA-014 CA01 à CA07) ; ici, le parcours par le pont.
 ///
-/// LE JEU : la fonction RETIQ1 donnée à tous les rôles du banc ; les colonnes de v2.INSCRIPTION_RCS et v2.TYPE_INS_RCS que la planche lit, créées si
-/// aucun jeu ne les a posées. Trois inscriptions du 31/12/1999 (identifiants 3 700 001 à 3 700 003, rang du lot), posées par le geste.
+/// LE JEU : la fonction RETIQ1 donnée à tous les rôles du banc. Trois inscriptions du 31/12/1999 (identifiants 3 700 001 à 3 700 003, rang du lot), posées par le geste.
 /// LE GESTE : ÉDITER la planche du 31/12/1999 par le pont, la relire (autant d'étiquettes que la base a d'inscriptions ce jour-là, un vrai PDF,
 /// rien d'écrit au journal) ; jumeau refusé joué d'abord : un jour sans inscription, « Aucun élément trouvé » de RIG v2, aucune planche.
 /// </summary>
@@ -34,26 +33,21 @@ public sealed class SondeEtiquettes : ISondeEcran
         SELECT 'RETIQ1', 'Edition des étiquettes des inscriptions du RCS', 'PROCVB6' WHERE NOT EXISTS (SELECT 1 FROM soc.Fonction f WHERE f.Code = 'RETIQ1');
         INSERT INTO soc.RoleFonction (Role, Fonction) SELECT r.Nom, 'RETIQ1' FROM soc.Role AS r
         WHERE NOT EXISTS (SELECT 1 FROM soc.RoleFonction AS x WHERE x.Role = r.Nom AND x.Fonction = 'RETIQ1');
-        IF OBJECT_ID(N'v2.INSCRIPTION_RCS') IS NULL CREATE TABLE v2.INSCRIPTION_RCS (INSRC_ID_INSRC int NOT NULL PRIMARY KEY);
-        IF COL_LENGTH('v2.INSCRIPTION_RCS', 'INSRC_NUM_CHRONO') IS NULL ALTER TABLE v2.INSCRIPTION_RCS ADD INSRC_NUM_CHRONO varchar(12) NULL;
-        IF COL_LENGTH('v2.INSCRIPTION_RCS', 'INSRC_TYPE_INS_RCS') IS NULL ALTER TABLE v2.INSCRIPTION_RCS ADD INSRC_TYPE_INS_RCS varchar(1) NULL;
-        IF COL_LENGTH('v2.INSCRIPTION_RCS', 'INSRC_DATE_FORMALITE') IS NULL ALTER TABLE v2.INSCRIPTION_RCS ADD INSRC_DATE_FORMALITE datetime NULL;
-        IF OBJECT_ID(N'v2.TYPE_INS_RCS') IS NULL
-            CREATE TABLE v2.TYPE_INS_RCS (R_TYPEINSRCS_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_TYPEINSRCS_SIMPLIFIE_EDIT varchar(255) NULL);
-        IF COL_LENGTH('v2.TYPE_INS_RCS', 'R_TYPEINSRCS_SIMPLIFIE_EDIT') IS NULL ALTER TABLE v2.TYPE_INS_RCS ADD R_TYPEINSRCS_SIMPLIFIE_EDIT varchar(255) NULL;
         """;
 
-    /// <summary>Les inscriptions du jour de la sonde (un lot a part, apres les colonnes ajoutees par le Jeu).</summary>
+    /// <summary>Les inscriptions du jour de la sonde (rcs.InscriptionRegistre).</summary>
     private const string Inscriptions = """
-        INSERT INTO v2.INSCRIPTION_RCS (INSRC_ID_INSRC, INSRC_NUM_CHRONO, INSRC_TYPE_INS_RCS, INSRC_DATE_FORMALITE)
+        SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
+        INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite)
         SELECT v.Id, v.Chrono, 'M', v.Le FROM (VALUES (3700001, 'S99/000001', CONVERT(datetime, '19991231 09:00')),
             (3700002, 'S99/000002', CONVERT(datetime, '19991231 10:30')), (3700003, 'S99/000003', CONVERT(datetime, '19991231 17:45'))) v (Id, Chrono, Le)
-        WHERE NOT EXISTS (SELECT 1 FROM v2.INSCRIPTION_RCS AS i WHERE i.INSRC_ID_INSRC = v.Id);
+        WHERE NOT EXISTS (SELECT 1 FROM rcs.InscriptionRegistre AS i WHERE i.Id = v.Id);
+        SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
         """;
 
     private static string Compte(string jour) => $"""
-        SELECT COUNT(*) FROM v2.INSCRIPTION_RCS
-        WHERE INSRC_DATE_FORMALITE >= '{jour.Replace("-", "")}' AND INSRC_DATE_FORMALITE < DATEADD(day, 1, '{jour.Replace("-", "")}')
+        SELECT COUNT(*) FROM rcs.InscriptionRegistre
+        WHERE DateFormalite >= '{jour.Replace("-", "")}' AND DateFormalite < DATEADD(day, 1, '{jour.Replace("-", "")}')
         """;
 
     public async Task<PreuveSonde> GesteAsync(ContexteSonde c)

@@ -21,13 +21,10 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
     (1314001, 1314001, '513140001', NULL, N'BE ALPHA SAS'), (1314002, 1314002, '513140002', NULL, N'BE PLACEMENT SICAV');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-SELECT v.Id, v.Id, 'B1', '2027B' + RIGHT(CAST(v.Id AS varchar(7)), 5), v.Siren, '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (1314001, '513140001'), (1314002, '513140002')) AS v (Id, Siren);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', '2027B' + RIGHT(CAST(v.Id AS varchar(7)), 5), v.Siren, '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0 FROM (VALUES (1314001, '513140001'), (1314002, '513140002')) AS v (Id, Siren);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- Les communes, comme RIG_DEV les ecrit (Nom en majuscules, sans accent ni tiret, ULT_COMBO_COMMUNE_NAISSANCE.cs:86-88) :
 -- NICE (06) ; deux SAINT DENIS, en Seine-Saint-Denis (93) et a La Reunion (974), que seul le departement departage.

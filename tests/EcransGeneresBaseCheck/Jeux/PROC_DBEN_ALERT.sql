@@ -22,13 +22,11 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) 
     (1801302, 1801302, '518013020', NULL, N'DIVERGENCES BETA SAS');
 SET IDENTITY_INSERT rcs.Identite OFF;
 -- 1801302 est radie il y a 30 jours : « Dossiers radies » (le critere « Exclure les dossiers radies » de la V2).
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateRadiation) VALUES
-    (1801301, 1801301, 'B1', '2026B81301', '518013010', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
-    (1801302, 1801302, 'B1', '2026B81302', '518013020', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, DATEADD(DAY, -30, @aujourdhui));
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation) VALUES
+    (1801301, 1801301, 'B1', '2026B81301', '518013010', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, NULL),
+    (1801302, 1801302, 'B1', '2026B81302', '518013020', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, DATEADD(DAY, -30, @aujourdhui));
+SET IDENTITY_INSERT rcs.Dossier OFF;
 
 INSERT INTO v2.DIVERGENCE_REFERENCE (DIVREF_ID_DIVREF, DIVREF_CODE_REFERENCE, DIVREF_LIBELLE) VALUES
     (1801321, 'DIV18A', N'Bénéficiaire absent'), (1801322, 'DIV18B', N'Date de naissance différente');

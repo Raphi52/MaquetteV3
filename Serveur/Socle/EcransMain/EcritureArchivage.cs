@@ -78,7 +78,7 @@ public static class EcritureArchivage
         foreach (var dossier in lus.Lignes)
         {
             DateTime immatriculation;
-            await using (var r = await geste.LireAsync("SELECT DateImmatriculation FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", dossier.Id)))
+            await using (var r = await geste.LireAsync("SELECT DateImmatriculation FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", dossier.Id)))
             {
                 await r.ReadAsync(ct);
                 immatriculation = r.GetDateTime(0);
@@ -86,11 +86,11 @@ public static class EcritureArchivage
             var actions = new List<int>();
             var formalites = new List<Formalite>();
             await using (var r = await geste.LireAsync("""
-                SELECT a.Id, i.INSRC_DATE_FORMALITE, CONVERT(bit, CASE WHEN p.PSSGC_ID_PSSCF IS NULL THEN 0 ELSE 1 END) AS AvecPassage,
+                SELECT a.Id, i.DateFormalite AS INSRC_DATE_FORMALITE, CONVERT(bit, CASE WHEN p.PSSGC_ID_PSSCF IS NULL THEN 0 ELSE 1 END) AS AvecPassage,
                        CONVERT(bit, CASE WHEN p.PSSGC_VIDI_GUID_LIASSE IS NULL THEN 0 ELSE 1 END) AS Numerisee,
-                       CONVERT(bit, CASE WHEN i.INSRC_ID_INSRC IS NULL THEN 0 ELSE 1 END) AS AvecInscription
-                FROM rec.ActionRegistre AS a
-                LEFT JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = a.IdInscriptionRegistre
+                       CONVERT(bit, CASE WHEN i.Id IS NULL THEN 0 ELSE 1 END) AS AvecInscription
+                FROM rcs.Action AS a
+                LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
                 LEFT JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe
                 WHERE a.IdDossier = @d ORDER BY a.Id
                 """, ct, new SqlParameter("@d", dossier.Id)))

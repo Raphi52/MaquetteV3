@@ -223,10 +223,10 @@ public static partial class EcritureCommandesWeb
         // Comme ValiderAsync (EcritureCommandesWeb.cs:209-227), relire la fiche, y compris pour un non-inscrit.
         bool nonInscrit = choix.NonInscrit.HasValue;
         await using var r = await geste.LireAsync($"""
-            SELECT d.NumeroGestion, d.IdEntreprise, ISNULL({(nonInscrit ? LectureEntreprisesRequi.Nom : "e.Denomination")}, ''),
+            SELECT d.NumeroGestion, d.IdIdentite, ISNULL({(nonInscrit ? LectureEntreprisesRequi.Nom : "e.Denomination")}, ''),
                    ISNULL(NULLIF(e.SirenDeclare,''), ISNULL(d.Siren,''))
-            FROM {(nonInscrit ? LectureEntreprisesRequi.FicheNonInscrit : "rec.DossierRcs")} AS d
-            JOIN rcs.Identite e ON e.Id=d.IdEntreprise WHERE d.Id=@d
+            FROM {(nonInscrit ? LectureEntreprisesRequi.FicheNonInscrit : "rcs.Dossier")} AS d
+            JOIN rcs.Identite e ON e.Id=d.IdIdentite WHERE d.Id=@d
             """, ct, new SqlParameter("@d", choix.NonInscrit ?? choix.Dossier));
         if (!await r.ReadAsync(ct) || r.GetString(0).Trim() != membre.Gestion) return (null, CibleDisparue);
         return (new Validee(demande, membre.Numero, membre.Dossier, membre.Gestion, r.GetInt32(1),

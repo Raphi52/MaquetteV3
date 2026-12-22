@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
@@ -137,6 +138,8 @@ Task Sql(string sql, params (string Nom, object? Valeur)[] p) => Executer(greffe
 
 // Les listes de codes que la base exige (cles etrangeres), avant la premiere ligne qui les porte.
 await Sql(File.ReadAllText(Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "ListesDeCodes.sql")));
+// Les jeux posent leurs lignes dans l'ordre qui les arrange : les cles du registre sont suspendues jusqu'au dernier, puis relues (LiensDuJeu, plus bas).
+await LiensDuJeu.SuspendreAsync(greffe.Connexion);
 
 await Sql("""
     INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES (@g, 'ECR', N'Ecrans generes');
@@ -163,12 +166,8 @@ await Sql("""
         DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
     CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL, DMTDCA_ORIGINE varchar(10) NOT NULL,
         DMTDCA_EXERCICE_MILLESIME varchar(4) NULL, DMTDCA_DATE_CLOTURE datetime NULL);
-    CREATE TABLE v2.DEPOT_RCS (DPTRC_ID_DPTRC int NOT NULL PRIMARY KEY, DPTRC_ID_EXRCC int NULL, DPTRC_NUM_DEPOT varchar(12) NOT NULL);
-    CREATE TABLE v2.EXERCICE (EXRCC_ID_EXRCC int NOT NULL PRIMARY KEY, EXRCC_DATE_CLOTURE datetime NOT NULL);
     CREATE TABLE v2.INSCRIT_PM (INSPM_ID_INSPM int IDENTITY PRIMARY KEY, INSPM_ID_DSRCS int NULL, INSPM_EXPIRATION_PM datetime NULL,
         INSPM_DATE_DISSOLUTION datetime NULL, INSPM_DATE_FORMALITE_DISSOLUTION datetime NULL, INSPM_DATE_EXPIRATION_PRORO_DISS datetime NULL);
-    CREATE TABLE v2.MENTION_OBSERVATION (MNTOB_ID_MNTOB int IDENTITY PRIMARY KEY, MNTOB_ID_DSRCS int NULL, MNTOB_CODE_MENTION varchar(5) NULL,
-        MNTOB_DIFFUSABLE bit NOT NULL);
     CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int IDENTITY PRIMARY KEY, PRCLL_ID_DSRCS int NULL, PRCLL_CODE_SOLUTION varchar(5) NULL,
         PRCLL_CODE_CLOTURE varchar(5) NULL);
     CREATE TABLE v2.CODE_SOLUTION (R_CODESOLUTI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODESOLUTI_SURVEILLANCE_RCS bit NOT NULL);
@@ -185,20 +184,18 @@ async Task Dossier(int id, string nom, string? siren = null, string typeRcs = "B
         SET IDENTITY_INSERT rcs.Identite ON;
         INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (@id, @id, @siren, NULL, @nom);
         SET IDENTITY_INSERT rcs.Identite OFF;
-        SET IDENTITY_INSERT rec.DossierRcs ON;
-        INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-            ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-            SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateCessation, DateRadiation, ProcedureCollective)
-        VALUES (@id, @id, @type, @gestion, @siren, '20010101', 'C', @sans, 0, @maj, 'A', 'C', 0, 0, 0, 0, 0, 0, 0, @cess, @rad, @pc);
-        SET IDENTITY_INSERT rec.DossierRcs OFF;
+        SET IDENTITY_INSERT rcs.Dossier ON;
+        INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateCessation, DateRadiation, ProcedureCollective)
+        VALUES (@id, @id, @type, @gestion, @siren, '20010101', 'C', @sans, @maj, '1', 0, 0, 0, 0, 0, @cess, @rad, @pc);
+        SET IDENTITY_INSERT rcs.Dossier OFF;
         """, ("@id", id), ("@nom", nom), ("@siren", siren), ("@type", typeRcs), ("@gestion", $"2001B{id:00000}"), ("@sans", provisoirementSans),
         ("@maj", maj ?? jour.AddYears(-5)), ("@cess", cessation), ("@rad", radiation), ("@pc", pc));
 async Task Action(int id, int dossier, int? depot = null)
     => await Sql("""
-        SET IDENTITY_INSERT rec.ActionRegistre ON;
-        INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification)
-        VALUES (@id, @d, @p, 'BANC', 'C', 'V', 0);
-        SET IDENTITY_INSERT rec.ActionRegistre OFF;
+        SET IDENTITY_INSERT rcs.Action ON;
+        INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction)
+        VALUES (@id, @d, @p, 'BANC', '2');
+        SET IDENTITY_INSERT rcs.Action OFF;
         """, ("@id", id), ("@d", dossier), ("@p", depot));
 async Task Demande(int id, string code, string etat, int? dossier, DateTime? creee, DateTime? validee = null, int? action = null)
     => await Sql("INSERT INTO v2.DEMANDE VALUES (@id, @d, @a, @n, @e, @c, @cr, @va);",
@@ -269,7 +266,14 @@ await Dossier(4, "DELTA BANC SAS", "412000004");
 await Dossier(5, "EPSILON BANC SARL", null);          // sans SIREN : le numero de gestion le nomme
 await Dossier(6, "ZETA BANC SAS", "412000006");
 await Dossier(9, "IOTA BANC SARL", "412000009");
-await Sql("INSERT INTO v2.EXERCICE VALUES (703, '20241231'); INSERT INTO v2.DEPOT_RCS VALUES (603, 703, 'D603');");
+await Sql("""
+    SET IDENTITY_INSERT rcs.Exercice ON;
+    INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, Ordre, TypeExercice, EtatDca) VALUES (703, '20241231', 3, 1, '2', '00');
+    SET IDENTITY_INSERT rcs.Exercice OFF;
+    SET IDENTITY_INSERT rcs.Depot ON;
+    INSERT INTO rcs.Depot (Id, IdExercice, NumeroDepot, DateDepot, CategorieDepot) VALUES (603, 703, 'D603', '20260101', 'A');
+    SET IDENTITY_INSERT rcs.Depot OFF;
+    """);
 await Action(503, 3, depot: 603);
 await Demande(101, "DCA", "Q", 1, jour.AddDays(-2));                                   // a faire
 await Demande(110, "DCA", "A", null, jour.AddDays(-1));                                // arrivee, sans dossier
@@ -310,7 +314,7 @@ Exiger(dcaPlafond.Lignes.Count == 3 && dcaPlafond.Total == 8 && dcaPlafond.Ligne
 await Dossier(11, "BANC ROF 11"); await Pm(11, expiration: jour.AddMonths(-16));                       // retenu
 await Dossier(12, "BANC ROF 12"); await Pm(12, expiration: jour.AddMonths(-14));                       // 14 mois : pas encore
 await Dossier(13, "BANC ROF 13"); await Pm(13, expiration: jour.AddMonths(-20));
-await Sql("INSERT INTO v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS, MNTOB_CODE_MENTION, MNTOB_DIFFUSABLE) VALUES (13, 'MOTER', 1), (14, 'MOTER', 0);");
+await Sql("INSERT INTO rcs.Mention (IdDossier, TypeMention, EstDiffusable, Ordre) VALUES (13, 'MOTER', 1, 1), (14, 'MOTER', 0, 1);");
 await Dossier(14, "BANC ROF 14"); await Pm(14, expiration: jour.AddMonths(-20));                       // MOTER non diffusable : retenu
 await Dossier(15, "BANC ROF 15", radiation: jour.AddMonths(-1)); await Pm(15, expiration: jour.AddMonths(-20));
 await Dossier(16, "BANC ROF 16"); await Pm(16, expiration: jour.AddMonths(-20)); await Demande(116, "ROF", "Q", 16, jour.AddDays(-3));
@@ -486,6 +490,8 @@ foreach (var jeu in aJouer)
     try { await Sql(File.ReadAllText(jeu), ("@aujourdhui", jour)); Exiger(true, $"jeu {Path.GetFileName(jeu)} joue"); }
     catch (SqlException e) { Exiger(false, $"jeu {Path.GetFileName(jeu)} : {e.Message}"); }
 }
+try { await LiensDuJeu.RetablirAsync(greffe.Connexion); Exiger(true, "les jeux tiennent les cles etrangeres du registre (schema rcs)"); }
+catch (SqlException e) { Exiger(false, $"une ligne des jeux contredit une cle etrangere du registre : {e.Message}"); }
 // Les lignes attendues de chaque jeu (<PROCEDURE>.attendu), lues apres TOUS les jeux : un jeu ne doit pas faire entrer
 // ses lignes dans l'ecran d'un autre. Un jeu sans .attendu, ou un .attendu sans lecteur, est une faute du lot.
 foreach (var jeu in jeux)
@@ -541,7 +547,7 @@ Exiger(depots.Values.All(d => d.Length == 0),
 // jumeau accepte).
 bool Ecrit(string sql) { try { GesteEnCours.ExigerEcritureV2(sql); return true; } catch (InvalidOperationException) { return false; } }
 Exiger(Ecrit("UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = @n WHERE INSTN_ID_INSTN = @id") && !Ecrit("UPDATE soc.Compte SET Nom = @n WHERE Id = @id")
-       && Ecrit("INSERT INTO rec.DossierRcs (Id) VALUES (@id)") && !Ecrit("DELETE FROM dbo.INSTANCE WHERE INSTN_ID_INSTN = @id")
+       && Ecrit("INSERT INTO rcs.Dossier (Id) VALUES (@id)") && !Ecrit("DELETE FROM dbo.INSTANCE WHERE INSTN_ID_INSTN = @id")
        && Ecrit("DELETE FROM commun.PAPERCUT WHERE PPC_ID_PPC = @id") && !Ecrit("DELETE FROM dbo.PAPERCUT WHERE PPC_ID_PPC = @id")
        && Ecrit("MERGE INTO v2.PARTIE AS p USING (SELECT 1 AS x) AS s ON 1 = 0 WHEN MATCHED THEN UPDATE SET PRT_NOM = @n;")
        && Ecrit("UPDATE ref.GreffierAssermente SET Fax = @v WHERE Id = @id") && !Ecrit("UPDATE imp.Import SET Etat = @e WHERE Id = @id")
@@ -834,7 +840,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
     // injonction des jeux ordinaires et decalerait les numeros de facture que les jeux suivants attendent (en-tete de Jeux/Apres, ci-dessus).
     if (Path.GetDirectoryName(fichier) == dossierApres && Path.ChangeExtension(fichier, ".sql") is var sqlApres && File.Exists(sqlApres))
     {
-        try { await Sql(File.ReadAllText(sqlApres), ("@aujourdhui", jour)); Exiger(true, $"jeu Apres/{Path.GetFileName(sqlApres)} joue"); }
+        try { await LiensDuJeu.PoserAsync(greffe.Connexion, () => Sql(File.ReadAllText(sqlApres), ("@aujourdhui", jour))); Exiger(true, $"jeu Apres/{Path.GetFileName(sqlApres)} joue"); }
         catch (SqlException e) { Exiger(false, $"jeu Apres/{Path.GetFileName(sqlApres)} : {e.Message}"); continue; }
     }
     var rang = 0;
@@ -1469,7 +1475,7 @@ File.Delete(supportVidiged);
     LigneLot LigneDca(string cle, string numero) => new(cle, [], new Dictionary<string, string> { [CleNumero] = numero });
     var lotDca = new LotGestes(TypeGeste.Creer, communesDca, [LigneDca("L1", "2001B26001"), LigneDca("L2", "2001B26099"), LigneDca("L3", "2001B26003")]);
     const string Introuvable = "Aucun dossier RCS ne porte le numéro « 2001B26099 » dans la base du greffe.";
-    const string Deposes2023 = "SELECT COUNT(*) FROM v2.EXERCICE WHERE EXRCC_DATE_CLOTURE = '20231231' AND EXRCC_DEPOSE = 1";
+    const string Deposes2023 = "SELECT COUNT(*) FROM rcs.Exercice WHERE DateCloture = '20231231' AND EstDepose = 1";
     const string DemandesDca = "SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DCA'";
     async Task<(HttpStatusCode Statut, ResultatLot? R)> JouerLot(LotGestes lot, string code = "PROC_DCA")
     {
@@ -1517,7 +1523,7 @@ File.Delete(supportVidiged);
     var (statutLot, ecrit) = await JouerLot(lotDca);
     Exiger(statutLot == HttpStatusCode.OK && ecrit?.Lignes is [{ Cle: "L1", Resultat.Fait: true }, { Cle: "L2", Resultat: { Fait: false, Message: Introuvable } }, { Cle: "L3", Resultat.Fait: true }]
            && int.Parse(await Valeur(DemandesDca)) == int.Parse(demandesAvantLot) + 2 && await Valeur(Deposes2023) == "2"
-           && await Valeur("SELECT COUNT(*) FROM v2.EXERCICE WHERE EXRCC_DATE_CLOTURE = '20231231' AND EXRCC_ID_DSRCS = 2601001 AND EXRCC_DEPOSE = 1") == "1"
+           && await Valeur("SELECT COUNT(*) FROM rcs.Exercice WHERE DateCloture = '20231231' AND IdDossier = 2601001 AND EstDepose = 1") == "1"
            && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) >= int.Parse(journalAvantLot) + 2,
         $"PROC_DCA, « Valider le lot » : deux depots ecrits (demandes DCA {demandesAvantLot} -> {await Valeur(DemandesDca)}, exercices du 31/12/2023 " +
         $"deposes : {await Valeur(Deposes2023)}), la ligne refusee au milieu n'ecrit rien et n'annule pas la premiere -- {Lignes(ecrit)}");
@@ -1544,7 +1550,7 @@ File.Delete(supportVidiged);
         Exiger(casse.Lignes is [{ Cle: "A", Resultat.Fait: true }, { Cle: "B", Resultat: { Fait: false } b }, { Cle: "C", Resultat.Fait: true }]
                && b.Message == "Rien n'est enregistré pour cette ligne : le serveur a rencontré une erreur (panne du banc)."
                && signalees.SequenceEqual(["B : panne du banc"])
-               && await Valeur($"SELECT EXRCC_ETAT_INFO FROM v2.EXERCICE WHERE EXRCC_ID_EXRCC = {EcrivainQuiCasse.Exercice}") == "1"
+               && await Valeur($"SELECT EtatDca FROM rcs.Exercice WHERE Id = {EcrivainQuiCasse.Exercice}") == "00"
                && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) == int.Parse(journalAvantCasse) + 2,
             $"lot, une ligne dont l'ecrivain leve : annulee seule (son ecriture n'est pas restee), signalee, les autres ecrites -- {Lignes(casse)}");
     }
@@ -1910,7 +1916,7 @@ File.Delete(supportVidiged);
             ('D15PRVX', 'Rapport à condition PM', '1', 'S5P', 1, 0, 'rapport à condition'),
             ('D15PRVB', 'Rapport avec BODACC', '1', 'S5P', 1, 0, 'rapport avec annonce');
         UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_AVEC_BODACC = 1 WHERE R_CODEEVEPRO_VALEUR = 'D15PRVB';
-        INSERT INTO v2.CATEGORIE_DEPOT (R_CATEGORIED_VALEUR, R_CATEGORIED_TYPE_NUM_DEPOT, R_CATEGORIED_AVEC_CERTIFICAT_DEPOT) VALUES ('S5P', 'JD15R', 1);
+        INSERT INTO rcs.CategorieDepot (Code, TypeNumeroDepot, AvecCertificatDepot) VALUES ('S5P', 'JD15R', 1);
         INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JD15R', 2026, 'LC', 4, 'DR15', 5, 1);
         INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE) VALUES
             (1519991, 'D15PRV', 'P', '26-2', '1', '+HF', 1), (1519992, 'D15PRVX', 'P', '26-2', '1', '+PM', 1);
@@ -3532,10 +3538,10 @@ sealed class EcrivainQuiCasse : IEcrivainEcran
     {
         if (geste.Demande.Valeurs.ContainsKey("casse"))
         {
-            await geste.EcrireAsync($"UPDATE v2.EXERCICE SET EXRCC_ETAT_INFO = 'Z' WHERE EXRCC_ID_EXRCC = {Exercice}", ct);
+            await geste.EcrireAsync($"UPDATE rcs.Exercice SET EtatDca = '66' WHERE Id = {Exercice}", ct);
             throw new InvalidOperationException("panne du banc");
         }
-        await geste.EcrireAsync($"UPDATE v2.EXERCICE SET EXRCC_ETAT_INFO = EXRCC_ETAT_INFO WHERE EXRCC_ID_EXRCC = {Exercice}", ct);
+        await geste.EcrireAsync($"UPDATE rcs.Exercice SET EtatDca = EtatDca WHERE Id = {Exercice}", ct);
         return IssueGeste.Ecrit("Ecrit par le banc.", [], new TraceGeste("dossier", "le banc du lot", null, "a modifie", null, null));
     }
 }

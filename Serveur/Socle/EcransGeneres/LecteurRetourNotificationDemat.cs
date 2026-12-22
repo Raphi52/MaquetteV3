@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// SOURCE (ancien RIG) : PROC_RETOURLRAR lance avec DEMAT_SURVEILLANCES=1 (PROCESSUS_ET_FONCTIONALITE de RIG_DEV, code RNSURVDEMAT ;
 /// PROC_RETOURLRAR.cs:113-125 : seules les etapes des surveillances demat). Sa recherche, OPE_RETOURLRAR_DEMAT_SURVEILLANCES.
-/// _RechercheSurveillanceDemat (:42-115), traduite sur les fiches reprises (DOSSIER_RCS -> rec.DossierRcs, ACTION_RCS -> rec.ActionRegistre,
+/// _RechercheSurveillanceDemat (:42-115), traduite sur les fiches reprises (DOSSIER_RCS -> rcs.Dossier, ACTION_RCS -> rcs.Action,
 /// Serveur/Recopie/FichesV3.cs) : l'UNION de ses trois requetes, au mot pres de leurs jointures --
 ///   1. avec injonction : le pli (LRAR_INFOS) suivi en demat (LRAR_DEMAT), emis par une demande d'edition d'un evenement de procedure
 ///      (EVT_PROC) d'une instance qui porte une relance RCS, sa diligence, son action et son dossier ;
@@ -59,7 +59,7 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
     private const string PlisSql = $"""
         SELECT p.*, n.Libelle AS LibelleNature, n.GestionDiligence AS Gestion, e.Denomination,
                pl.PRMLI_LIBELLE, pl.PRMLI_A_GERER, li2.LRARI_NUM_LRAR_RENVOYE, li2.LRARI_ID_ENVELOPPE,
-               (SELECT COUNT(*) FROM v2.EXERCICE AS x WHERE x.EXRCC_ID_DLGRC = p.IdDiligence) AS Exercices,
+               (SELECT COUNT(*) FROM rcs.Exercice AS x WHERE x.IdDiligence = p.IdDiligence) AS Exercices,
                CASE WHEN EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS rt WHERE rt.EVNPR_ID_INSTN = p.IdInstance
                                  AND rt.EVNPR_CODE_EVE_PRO LIKE 'RETROLE%') THEN 1 ELSE 0 END AS Retire,
                (SELECT TOP (1) q.Valeur FROM rcs.ReglageDiligence AS q WHERE q.Niveau = 'Nature' AND q.NatureDiligence = p.Nature
@@ -70,7 +70,7 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
                 AND q.Nom = 'ApresAvise' AND q.TypeParametre = 'CritereMetier' AND q.Ordre IS NULL ORDER BY q.Id) AS ApresAvise
         FROM (
             SELECT i.INSTN_ID_INSTN AS IdInstance, s.Id AS IdDossier, g.Id AS IdDiligence, g.NatureDiligence AS Nature,
-                   i.INSTN_NUM_ROLE AS Role, s.NumeroGestion, s.IdEntreprise, li.LRARI_NUM_LRAR AS Numero, li.LRARI_DATE_RECEPTION AS DateReception,
+                   i.INSTN_NUM_ROLE AS Role, s.NumeroGestion, s.IdIdentite, li.LRARI_NUM_LRAR AS Numero, li.LRARI_DATE_RECEPTION AS DateReception,
                    li.LRARI_TYPE_DATE AS TypeDate
             FROM v2.LRAR_INFOS AS li
             INNER JOIN v2.LRAR_DEMAT AS ld ON li.LRARI_NUM_LRAR = ld.LRDMT_NUM_LRAR
@@ -79,33 +79,33 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
             INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ev.EVNPR_ID_INSTN
             INNER JOIN rcs.Relance AS rr ON rr.IdInstance = i.INSTN_ID_INSTN
             INNER JOIN rcs.Diligence AS g ON rr.IdDiligence = g.Id
-            INNER JOIN rec.ActionRegistre AS a ON g.IdActionRcs = a.Id
-            INNER JOIN rec.DossierRcs AS s ON a.IdDossier = s.Id
+            INNER JOIN rcs.Action AS a ON g.IdActionRcs = a.Id
+            INNER JOIN rcs.Dossier AS s ON a.IdDossier = s.Id
             WHERE {Communs}
             UNION
-            SELECT NULL, s.Id, g.Id, g.NatureDiligence, NULL, s.NumeroGestion, s.IdEntreprise, li.LRARI_NUM_LRAR,
+            SELECT NULL, s.Id, g.Id, g.NatureDiligence, NULL, s.NumeroGestion, s.IdIdentite, li.LRARI_NUM_LRAR,
                    li.LRARI_DATE_RECEPTION, li.LRARI_TYPE_DATE
             FROM v2.LRAR_INFOS AS li
             INNER JOIN v2.DEMANDE_EDITION AS de ON li.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
             INNER JOIN v2.DEMANDE AS d ON de.DMNED_ID_DMND = d.DMND_ID_DMND
-            INNER JOIN rec.ActionRegistre AS a ON d.DMND_ID_ACTRC = a.Id
+            INNER JOIN rcs.Action AS a ON d.DMND_ID_ACTRC = a.Id
             INNER JOIN rcs.Diligence AS g ON a.Id = g.IdActionRcs
             INNER JOIN rcs.Relance AS rr ON rr.IdDiligence = g.Id
-            INNER JOIN rec.DossierRcs AS s ON a.IdDossier = s.Id
+            INNER JOIN rcs.Dossier AS s ON a.IdDossier = s.Id
             WHERE {Communs}
             UNION
-            SELECT NULL, s.Id, g.Id, g.NatureDiligence, NULL, s.NumeroGestion, s.IdEntreprise, li.LRARI_NUM_LRAR,
+            SELECT NULL, s.Id, g.Id, g.NatureDiligence, NULL, s.NumeroGestion, s.IdIdentite, li.LRARI_NUM_LRAR,
                    li.LRARI_DATE_RECEPTION, li.LRARI_TYPE_DATE
             FROM v2.LRAR_INFOS AS li
             INNER JOIN v2.DEMANDE_EDITION AS de ON li.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
             INNER JOIN v2.DEMANDE AS d ON de.DMNED_ID_DMND = d.DMND_ID_DMND
-            INNER JOIN rec.DossierRcs AS s ON d.DMND_ID_DSRCS = s.Id
+            INNER JOIN rcs.Dossier AS s ON d.DMND_ID_DSRCS = s.Id
             INNER JOIN rcs.Diligence AS g ON CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) > 0 AND g.Id = {DiligenceDesParametres}
             INNER JOIN rcs.Relance AS rr ON rr.IdDiligence = g.Id
             WHERE {Communs}
         ) AS p
         JOIN v2.LRAR_INFOS AS li2 ON li2.LRARI_NUM_LRAR = p.Numero
-        LEFT JOIN rcs.Identite AS e ON e.Id = p.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = p.IdIdentite
         LEFT JOIN rcs.NatureDiligence AS n ON n.Code = p.Nature
         LEFT JOIN v2.PARAM_LRAR_INFOS AS pl ON pl.PRMLI_CODE = p.TypeDate
         """;

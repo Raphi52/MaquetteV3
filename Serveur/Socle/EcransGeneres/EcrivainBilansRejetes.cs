@@ -73,13 +73,13 @@ internal sealed class EcrivainBilansRejetes : IEcrivainEcran
     // Le bilan coche, s'il est encore un bilan en rejet (un acte depose d'un exercice, a un code de rejet : LecteurBilansRejetes) : son
     // action RCS et son dossier.
     private const string Bilan = $"""
-        SELECT TOP (1) a.Id AS IdAction, s.Id AS IdDossier, s.NumeroGestion, p.DPTRC_NUM_DEPOT
-        FROM v2.ACTE_DEPOSE AS ad
-        JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ad.ACTDP_ID_DPTRC
-        JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = p.DPTRC_ID_EXRCC
-        JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC
-        JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        WHERE ad.ACTDP_ID_ACDPS = @id AND ad.ACTDP_SAISIE_BILAN_CodeRejet IN ({LecteurBilansRejetes.CodesRejet})
+        SELECT TOP (1) a.Id AS IdAction, s.Id AS IdDossier, s.NumeroGestion, p.NumeroDepot AS DPTRC_NUM_DEPOT
+        FROM rcs.ActeDepose AS ad
+        JOIN rcs.Depot AS p ON p.Id = ad.IdDepot
+        JOIN rcs.Exercice AS x ON x.Id = p.IdExercice
+        JOIN rcs.Action AS a ON a.IdDepot = p.Id
+        JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
+        WHERE ad.Id = @id AND ad.CodeRejetBilan IN ({LecteurBilansRejetes.CodesRejet})
         ORDER BY a.Id
         """;
 

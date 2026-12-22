@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// SOURCE (ancien RIG) : les processus VB6 RCS_RAPP, RCS_DISS et XENTREP se lancent sur un dossier choisi par la recherche de
 /// l'entreprise (ULT 1RC_ENDSNI « Recherche entreprise dossier et ni ») ; aucun écran de RIG v2 ne liste les doublons. La liste
-/// d'ouverture de la V3 montre donc ce que ces processus servent à traiter, lu dans la base V3 du greffe (rec.Entreprise, rec.DossierRcs) :
+/// d'ouverture de la V3 montre donc ce que ces processus servent à traiter, lu dans la base V3 du greffe (rcs.Identite, rcs.Dossier ; une entreprise = une personne, sous son nom courant) :
 ///   - les dossiers d'une entreprise qui partage son SIREN (9 caractères) avec une autre entreprise : un DOUBLON, à rapprocher
 ///     (le cas réel de la copie de RIG_DEV, SIREN 339788309 porté par deux entreprises, lu le 19/12/2026) ;
 ///   - les dossiers d'une entreprise qui en a plusieurs : DISSOCIABLE (ULT_G0DISS.cls : au moins deux dossiers ; les non-inscrits, que
@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// à l'égalité, blancs retirés : le SIREN de l'entreprise, le numéro de gestion d'un de ses dossiers. Écart à la règle « la recherche
 /// s'ajoute aux filtres de la liste » (LecteurEcran.cs, point 7) : RIG v2 n'a pas de liste, seulement sa recherche.
 ///
-/// UNE LIGNE = un dossier (son Id : rec.DossierRcs.Id, que les gestes visent) ; nom = la dénomination de son entreprise ; précisions =
+/// UNE LIGNE = un dossier (son Id : rcs.Dossier.Id, que les gestes visent) ; nom = la dénomination de son entreprise ; précisions =
 /// son numéro de gestion, radié ou non, le SIREN, le nombre d'entreprises à ce SIREN et de dossiers de l'entreprise.
 /// GROUPES : « Personnes physiques » pour un dossier A1 ou A2 (ULT_RAPP_VERIF.cls), « Personnes morales » sinon.
 /// REGLE D'ETAT (le nombre de dossiers de l'entreprise, ce que la dissociation exige) :
@@ -47,20 +47,21 @@ internal sealed class LecteurRapprochementEntreprises : IRechercheEcran, IFicheE
     public IReadOnlyCollection<string> Criteres { get; } = [CritereSiren, CritereGestion];
 
     /// <summary>La requête ; « /*filtre*/ » reçoit la liste d'ouverture (doublons, plusieurs dossiers) ou la recherche.</summary>
-    private const string Requete = """
+    private const string Requete = $"""
         WITH doublons AS (
-            SELECT LTRIM(RTRIM(Siren)) AS Siren, COUNT(*) AS Entreprises FROM rec.Entreprise
-            WHERE LEN(LTRIM(RTRIM(Siren))) = 9 GROUP BY LTRIM(RTRIM(Siren)) HAVING COUNT(*) > 1),
+            SELECT LTRIM(RTRIM(SirenDeclare)) AS Siren, COUNT(*) AS Entreprises FROM rcs.Identite
+            WHERE EstCourante = 1 AND LEN(LTRIM(RTRIM(SirenDeclare))) = 9 GROUP BY LTRIM(RTRIM(SirenDeclare)) HAVING COUNT(*) > 1),
         dossiers AS (
-            SELECT IdEntreprise, COUNT(*) AS Dossiers FROM rec.DossierRcs WHERE IdEntreprise IS NOT NULL GROUP BY IdEntreprise)
-        SELECT TOP (@plafond) d.Id, d.NumeroGestion, d.TypeRcs, d.EtatDossier, e.Id AS IdEntreprise, e.Denomination, e.Siren,
+            SELECT i.IdPersonne, COUNT(*) AS Dossiers FROM rcs.Dossier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite GROUP BY i.IdPersonne)
+        SELECT TOP (@plafond) d.Id, d.NumeroGestion, d.TypeRcs, d.EtatDossier, {LectureEntreprises.Nommee} AS Denomination, e.SirenDeclare AS Siren,
                n.Dossiers, ISNULL(s.Entreprises, 1) AS Entreprises, COUNT(*) OVER () AS Total
-        FROM rec.DossierRcs AS d
-        JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
-        JOIN dossiers AS n ON n.IdEntreprise = e.Id
-        LEFT JOIN doublons AS s ON s.Siren = LTRIM(RTRIM(e.Siren))
+        FROM rcs.Dossier AS d
+        JOIN rcs.Identite AS i ON i.Id = d.IdIdentite
+        JOIN rcs.Identite AS e ON e.IdPersonne = i.IdPersonne AND e.EstCourante = 1
+        JOIN dossiers AS n ON n.IdPersonne = e.IdPersonne
+        LEFT JOIN doublons AS s ON s.Siren = LTRIM(RTRIM(e.SirenDeclare))
         WHERE /*filtre*/
-        ORDER BY CASE WHEN s.Entreprises IS NULL THEN 1 ELSE 0 END, LTRIM(RTRIM(ISNULL(e.Siren, ''))), e.Denomination, e.Id, d.NumeroGestion, d.Id
+        ORDER BY CASE WHEN s.Entreprises IS NULL THEN 1 ELSE 0 END, LTRIM(RTRIM(ISNULL(e.SirenDeclare, ''))), {LectureEntreprises.Nommee}, e.Id, d.NumeroGestion, d.Id
         """;
 
     private const string Ouverture = "(n.Dossiers > 1 OR s.Entreprises IS NOT NULL)";
@@ -77,20 +78,17 @@ internal sealed class LecteurRapprochementEntreprises : IRechercheEcran, IFicheE
         var gestion = recherche.Critere(CritereGestion)?.Replace(" ", "", StringComparison.Ordinal);
         if (mots.Length == 0 && siren is null && gestion is null) return LireAsync(baseGreffe, aujourdhui, plafond, ct);
         // LectureEntreprises.RechercherAsync : chaque mot dans la dénomination, le nom, le prénom, le sigle, le SIREN ou un numéro de gestion.
-        var filtres = mots.Select((_, i) => $"""
-            (e.Denomination LIKE @m{i} OR e.Patronyme LIKE @m{i} OR e.Prenom LIKE @m{i} OR e.Sigle LIKE @m{i} OR e.Siren LIKE @m{i}
-             OR EXISTS (SELECT 1 FROM rec.DossierRcs AS g WHERE g.IdEntreprise = e.Id AND g.NumeroGestion LIKE @m{i}))
-            """).ToList();
+        var filtres = mots.Select((_, i) => LectureEntreprises.Contient($"@m{i}")).ToList();
         var parametres = new List<SqlParameter> { new("@plafond", plafond) };
         parametres.AddRange(mots.Select((m, i) => new SqlParameter($"@m{i}", FormeLigne.Contient(m))));
         if (siren is not null)
         {
-            filtres.Add("LTRIM(RTRIM(e.Siren)) = @siren");
+            filtres.Add("LTRIM(RTRIM(e.SirenDeclare)) = @siren");
             parametres.Add(new SqlParameter("@siren", siren));
         }
         if (gestion is not null)
         {
-            filtres.Add("EXISTS (SELECT 1 FROM rec.DossierRcs AS g WHERE g.IdEntreprise = e.Id AND REPLACE(g.NumeroGestion, ' ', '') = @gestion)");
+            filtres.Add("EXISTS (SELECT 1 FROM rcs.Dossier AS g JOIN rcs.Identite AS gi ON gi.Id = g.IdIdentite WHERE gi.IdPersonne = e.IdPersonne AND REPLACE(g.NumeroGestion, ' ', '') = @gestion)");
             parametres.Add(new SqlParameter("@gestion", gestion));
         }
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtre*/", string.Join(" AND ", filtres), StringComparison.Ordinal), Ligne, ct,

@@ -235,7 +235,7 @@ namespace RIG.METIER
         public Demande Demande => Demandes[DMNED_ID_DMND.Valeur];
         public JUDICIAIRE.EntiteMere EntiteMere;
         // RigMetier\Edition\DemandeEdition.cs:1124-1158 (V2 ddc54e7cd, 04/11/2026), mot pour mot : rôle de l'entité mère, sinon n° indicatif,
-        // sinon n° de gestion du dossier RCS (DossierRCS.NumeroRole = DSSRC_NUM_GESTION, DossierRCS.cs:3387 ; reprise rec.DossierRcs.NumeroGestion,
+        // sinon n° de gestion du dossier RCS (DossierRCS.NumeroRole = DSSRC_NUM_GESTION, DossierRCS.cs:3387 ; reprise rcs.Dossier.NumeroGestion,
         // Serveur\Recopie\FichesV3.cs), sinon n° de demande.
         public string GetNumeroReferenceCourrier(out string origine)
         {
@@ -250,7 +250,7 @@ namespace RIG.METIER
             }
             if (string.IsNullOrWhiteSpace(reference) && demande != null && demande.DMND_ID_DSRCS.isNull == false)
             {
-                var gestion = Lire("SELECT NumeroGestion FROM rec.DossierRcs WHERE Id=" + demande.DMND_ID_DSRCS.Valeur).FirstOrDefault();
+                var gestion = Lire("SELECT NumeroGestion FROM rcs.Dossier WHERE Id=" + demande.DMND_ID_DSRCS.Valeur).FirstOrDefault();
                 if (gestion != null)
                 {
                     origine = "dossier RCS";

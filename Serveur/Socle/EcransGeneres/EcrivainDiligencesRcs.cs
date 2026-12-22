@@ -28,7 +28,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      (OPE_ACTION_RCS.Designer.cs:74, :83), l'etat hors referentiel admis (MetierValeurInexistanteErreur = false, :85) ; une diligence
 ///      sans action n'en a pas a modifier. CHAMPS EN ROUGE : chaque controle nomme son champ, tous a la fois.
 ///
-/// CE QUI S'ECRIT (v2.DILIGENCE_RCS) : les colonnes des champs modifies ; l'action (rec.ActionRegistre = ACTION_RCS) si l'un de ses
+/// CE QUI S'ECRIT (v2.DILIGENCE_RCS) : les colonnes des champs modifies ; l'action (rcs.Action = ACTION_RCS) si l'un de ses
 /// champs change (« if (_operationActionRcs.IsChanged()) DiligenceRcs.ActionRcs.Sauve(cnx) », ETP_DILIGENCE_RCS.cs:54-56). Trace :
 /// famille « dossier », « a modifie », avant et apres.
 ///
@@ -55,7 +55,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
     /// <summary>Le geste nomme du descripteur (ModifierAffaire.cs, PROC_MDIL), au mot pres.</summary>
     internal const string Supprimer = "Supprimer la diligence";
 
-    /// <summary>Les champs de l'action RCS : leur colonne de rec.ActionRegistre (ACTION_RCS) et sa taille dans RIG_DEV.</summary>
+    /// <summary>Les champs de l'action RCS : leur colonne de rcs.Action (ACTION_RCS) et sa taille dans RIG_DEV.</summary>
     private static readonly (string Champ, string Colonne, int Taille)[] ColonnesAction =
         [(ChampCodeProcessus, "CodeProcessus", 40), (ChampEtatAction, "EtatAction", 1)];
 
@@ -63,7 +63,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
     /// detache pas (ActionRcs.cs:798-836) : une action qu'elles citent ne se supprime pas.</summary>
     private static readonly (string Table, string Colonne, string Libelle)[] CitentAction =
     [
-        ("v2.MENTION_OBSERVATION", "MNTOB_ID_ACTRC", "une mention"), ("v2.CASIER_JUDICIAIRE", "CSRJD_ID_ACTRC", "une demande au casier judiciaire"),
+        ("rcs.Mention", "IdAction", "une mention"), ("v2.CASIER_JUDICIAIRE", "CSRJD_ID_ACTRC", "une demande au casier judiciaire"),
         ("v2.LETTRE_RECOMMANDEE", "LTREC_ID_ACTRC", "une lettre recommandée"), ("v2.ACTION_RCS_GED_ANNEXES", "ACRGA_ID_ACTRC", "une annexe GED"),
         ("v2.CFE_LOT_ACTION", "LOTAC_ID_ACTRC", "un lot CFE"), ("v2.CFE_LIASSE_XML_FILE", "LIAFILE_ID_ACTRC", "une liasse CFE"),
         ("v2.AFFECTATION_PATRIMOINE", "AFFPA_ID_ACTRC", "une affectation de patrimoine"),
@@ -75,7 +75,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
     /// <summary>Ce qu'ActionRcs.Delete detache avant de supprimer l'action (ActionRcs.cs:800-834).</summary>
     private static readonly (string Table, string Colonne)[] Detachees =
     [
-        ("v2.DEMANDE", "DMND_ID_ACTRC"), ("v2.EVENEMENT_RCS", "EVNRC_ID_ACTRC"), ("v2.NOTE_ACTION_RCS", "NACRC_ID_ACTRC"),
+        ("v2.DEMANDE", "DMND_ID_ACTRC"), ("rcs.EvenementRegistre", "IdAction"), ("v2.NOTE_ACTION_RCS", "NACRC_ID_ACTRC"),
         ("rcs.Diligence", "IdActionRcs"), ("v2.DIVERGENCE", "DIVER_ID_ACTRC"),
     ];
 
@@ -135,6 +135,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
             else if (v.Length == 0) erreurs.Add(IssueGeste.Champ(SectionAction, champ, $"« {champ} » est obligatoire."));
             else if (v.Length > taille)
                 erreurs.Add(IssueGeste.Champ(SectionAction, champ, $"« {champ} » : {taille} caractère{(taille > 1 ? "s" : "")} au plus ({v.Length} saisis)."));
+            else if (await HorsListeAsync(geste, champ, v, ct) is { } motif) erreurs.Add(IssueGeste.Champ(SectionAction, champ, motif));
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
@@ -169,7 +170,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
                 parametresAction.Add(new SqlParameter($"@{c.Colonne}", changesAction[c.Champ]));
                 return $"{c.Colonne} = @{c.Colonne}";
             }).ToList();
-            await geste.EcrireAsync($"UPDATE rec.ActionRegistre SET {string.Join(", ", affectationsAction)} WHERE Id = @action", ct, [.. parametresAction]);
+            await geste.EcrireAsync($"UPDATE rcs.Action SET {string.Join(", ", affectationsAction)} WHERE Id = @action", ct, [.. parametresAction]);
         }
         foreach (var (cle, valeur) in changesAction) changes[cle] = valeur;
 
@@ -181,9 +182,9 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
     /// <summary>Le refus d'un code que la liste de son champ n'a pas ; null s'il y est, ou si le champ n'est pas un code.</summary>
     private static async Task<string?> HorsListeAsync(GesteEnCours geste, string champ, string code, CancellationToken ct)
     {
-        if (champ is ChampEtatDiligence or ChampEtatRelance)
+        if (champ is ChampEtatDiligence or ChampEtatRelance or ChampEtatAction)
         {
-            var liste = champ == ChampEtatDiligence ? EtatsDiligence : EtatsRelance;
+            var liste = champ == ChampEtatDiligence ? EtatsDiligence : champ == ChampEtatRelance ? EtatsRelance : EtatsAction;
             return liste.Any(e => e.Code == code) ? null
                 : $"« {champ} » : « {code} » n'est pas un état connu ({string.Join(", ", liste.Select(e => $"{e.Code} {e.Libelle}"))}).";
         }
@@ -220,8 +221,8 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
 
         // Ecritures : les exercices rendus a la surveillance, les relances, la diligence, ses parametres, puis son action.
         var id = new SqlParameter("@id", d.Id);
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.EXERCICE", "EXRCC_ID_DLGRC", ct))
-            await geste.EcrireAsync("UPDATE v2.EXERCICE SET EXRCC_DATE_RELANCE = NULL, EXRCC_ETAT_DCA = '00', EXRCC_ID_DLGRC = NULL WHERE EXRCC_ID_DLGRC = @id", ct,
+        if (await DemandeClotureeV2.ColonneAsync(geste, "rcs.Exercice", "IdDiligence", ct))
+            await geste.EcrireAsync("UPDATE rcs.Exercice SET DateRelance = NULL, EtatDca = '00', IdDiligence = NULL WHERE IdDiligence = @id", ct,
                 new SqlParameter("@id", d.Id));
         var relances = await DemandeClotureeV2.TableAsync(geste, "rcs.Relance", ct)
             ? await geste.EcrireAsync("DELETE FROM rcs.Relance WHERE IdDiligence = @id", ct, new SqlParameter("@id", d.Id)) : 0;
@@ -234,7 +235,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
             foreach (var (table, colonne) in Detachees)
                 if (await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct))
                     await geste.EcrireAsync($"UPDATE {table} SET {colonne} = NULL WHERE {colonne} = @a", ct, new SqlParameter("@a", idAction));
-            await geste.EcrireAsync("DELETE FROM rec.ActionRegistre WHERE Id = @a", ct, new SqlParameter("@a", idAction));
+            await geste.EcrireAsync("DELETE FROM rcs.Action WHERE Id = @a", ct, new SqlParameter("@a", idAction));
         }
         var idTexte = d.Id.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Diligence {d.Nature} du dossier {d.Dossier} supprimée de la base du greffe, avec {relances} relance{(relances > 1 ? "s" : "")}" +

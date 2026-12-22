@@ -16,15 +16,13 @@ SET IDENTITY_INSERT rcs.Personne OFF;
 SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1800613, 1800613, '518006613', NULL, N'INJ NU SAS');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-VALUES (1800613, 1800613, 'B1', '2026B18613', '518006613', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES (1800613, 1800613, NULL, 'SDCA', '1', '2', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+VALUES (1800613, 1800613, 'B1', '2026B18613', '518006613', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES (1800613, 1800613, NULL, 'SDCA', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
     (1800788, '13', NULL, 'RUE', 'DU SIEGE NU', '80000', 'AMIENS', 'FRA', NULL, NULL);
@@ -35,9 +33,10 @@ SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
     IdInstance, EstFacturee, Auteur, Intervenant)
 VALUES (1800733, 1800713, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), 'S', NULL, 0, '3', '1'); SET IDENTITY_INSERT rcs.Relance OFF;
-INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA, EXRCC_DEPOSE,
-    EXRCC_NON_APPROBATION_COMPTES, EXRCC_LIMITE_DEPOT, EXRCC_ETAT_DCA)
-VALUES (1800753, '20231231', 1800613, 1800713, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), '22');
+SET IDENTITY_INSERT rcs.Exercice ON;
+INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, IdDiligence, IdDemandeReclamation, EstDepose, EstNonApprouve, DateLimiteDepot, EtatDca, Ordre, TypeExercice)
+VALUES (1800753, '20231231', 1800613, 1800713, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), '22', 1, '2');
+SET IDENTITY_INSERT rcs.Exercice OFF;
 INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT) VALUES (1800773, 1800613, 1, 0, 'GER18');
 INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_PRENOM_USAGE) VALUES (1800773, 1800773, 'MR', 'NUGERANT', 'Noe');
 INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE)
@@ -83,33 +82,38 @@ SELECT 1296862, a.ARTCL_ID_ARTCL, c.q FROM (VALUES ('24-12', 2), ('24-23', 1), (
 CROSS APPLY (SELECT TOP (1) ARTCL_ID_ARTCL FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = c.code ORDER BY ARTCL_DATE_APPLICATION DESC, ARTCL_ID_ARTCL) AS a;
 INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
     (1296871, '21-DCAINJF_ASTR', '24-DCAINJF_ASTR', '20240501', 'R-21-DCAINJF_ASTR', 5), (1296872, '24-DCAINJF_ASTR', '26-DCAINJF_ASTR', '20260302', 'R-21-DCAINJF_ASTR', 6);
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1296001, '512960001', 'PM', N'ASTREINTE UN SAS', 'C', 0), (1296002, '512960002', 'PM', N'ASTREINTE DEUX SAS', 'C', 0),
-    (1296003, '512960003', 'PM', N'ASTREINTE TROIS SAS', 'C', 0), (1296004, '512960004', 'PM', N'INJONCTION QUATRE SAS', 'C', 0),
-    (1296005, '512960005', 'PM', N'ASTREINTE CINQ SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (1296001, 1296001, 'B1', '2026B96001', '512960001', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1296002, 1296002, 'B1', '2026B96002', '512960002', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1296003, 1296003, 'B1', '2026B96003', '512960003', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1296004, 1296004, 'B1', '2026B96004', '512960004', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1296005, 1296005, 'B1', '2026B96005', '512960005', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (1296001, 1296001, NULL, 'SDCA', '1', '2', 0), (1296002, 1296002, NULL, 'SDCA', '1', '2', 0), (1296003, 1296003, NULL, 'SDCA', '1', '2', 0),
-    (1296004, 1296004, NULL, 'SDCA', '1', '2', 0), (1296005, 1296005, NULL, 'SDCA', '1', '2', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
-    (1296031, '1', NULL, 'RUE', 'DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', NULL, NULL, 'C'), (1296032, '2', NULL, 'RUE', 'DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', NULL, NULL, 'C'),
-    (1296033, '3', NULL, 'RUE', 'DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', NULL, NULL, 'C'), (1296034, '4', NULL, 'RUE', 'DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', NULL, NULL, 'C'),
-    (1296035, '5', NULL, 'RUE', 'DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', NULL, NULL, 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1296001, 'Morale'), (1296002, 'Morale'), (1296003, 'Morale'), (1296004, 'Morale'), (1296005, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1296001, 1296001, '512960001', 'PM', N'ASTREINTE UN SAS'),
+    (1296002, 1296002, '512960002', 'PM', N'ASTREINTE DEUX SAS'),
+    (1296003, 1296003, '512960003', 'PM', N'ASTREINTE TROIS SAS'),
+    (1296004, 1296004, '512960004', 'PM', N'INJONCTION QUATRE SAS'),
+    (1296005, 1296005, '512960005', 'PM', N'ASTREINTE CINQ SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (1296001, 1296001, 'B1', '2026B96001', '512960001', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0),
+    (1296002, 1296002, 'B1', '2026B96002', '512960002', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0),
+    (1296003, 1296003, 'B1', '2026B96003', '512960003', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0),
+    (1296004, 1296004, 'B1', '2026B96004', '512960004', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0),
+    (1296005, 1296005, 'B1', '2026B96005', '512960005', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES
+    (1296001, 1296001, NULL, 'SDCA', '2'), (1296002, 1296002, NULL, 'SDCA', '2'), (1296003, 1296003, NULL, 'SDCA', '2'),
+    (1296004, 1296004, NULL, 'SDCA', '2'), (1296005, 1296005, NULL, 'SDCA', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
+    (1296031, '1', NULL, 'RUE', 'DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (1296032, '2', NULL, 'RUE', 'DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (1296033, '3', NULL, 'RUE', 'DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (1296034, '4', NULL, 'RUE', 'DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (1296035, '5', NULL, 'RUE', 'DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (1296051, 'AST41', '1296051', N'ASTREINTE UN SAS', 'D', 'A', 0, 0), (1296052, 'AST42', '1296052', N'ASTREINTE DEUX SAS', 'D', 'A', 0, 0),
@@ -173,18 +177,20 @@ INSERT INTO v2.DOSSIER_DEMANDE (DSSDM_ID_DSSDM, DSSDM_ID_DMND, DSSDM_CODE_SEQUEN
 -- 1296046 : le retrait du role OPRETDCA rendu au DEPOT, la surveillance PAYEE AU DEPOT (FT 18040, RegularisationInjonctionV2) : la demande DCA
 -- facturee (1296099) est passee dans l'affaire de l'injonction, SANS lien 2J a l'instance -- refus « deja facturee » (bloc 5 bis). RIG_DEV : 102 des
 -- 507 ordonnances que le seul lien 2J laisserait a facturer sont ainsi payees au depot (OrdonnancesPresidentV2.cs, la regle).
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1296006, '512960006', 'PM', N'DEPOT SIX SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (1296006, 1296006, 'B1', '2026B96006', '512960006', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES (1296006, 1296006, NULL, 'SDCA', '1', '2', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1296006, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1296006, 1296006, '512960006', 'PM', N'DEPOT SIX SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (1296006, 1296006, 'B1', '2026B96006', '512960006', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES (1296006, 1296006, NULL, 'SDCA', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
 SET IDENTITY_INSERT rcs.Diligence ON;
 INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES (1296016, 1296006, 'SDCA', '9', '4');
 SET IDENTITY_INSERT rcs.Diligence OFF;
@@ -210,18 +216,20 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_
 -- 1296047 (lot 7 du plan-2e5c5f29, 22/12/2026) : l'astreinte FACTUREE par une MJUD dont DMND_FACTURE est reste a 0 (1296093 : sa facture
 -- BANC-2696300093 existe) -- refus « deja facturee » (bloc 5 ter). RIG_DEV : 45 des 2 305 MJUD facturees depuis 2025 ont l'indicateur a 0, dont
 -- D2534501988 (facture 25-087435) de l'instance 487548 ; par l'indicateur seul, 47 des 611 ordonnances de la regle etaient deja facturees.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1296007, '512960007', 'PM', N'ASTREINTE SEPT SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (1296007, 1296007, 'B1', '2026B96007', '512960007', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES (1296007, 1296007, NULL, 'SDCA', '1', '2', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1296007, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1296007, 1296007, '512960007', 'PM', N'ASTREINTE SEPT SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (1296007, 1296007, 'B1', '2026B96007', '512960007', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES (1296007, 1296007, NULL, 'SDCA', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
 SET IDENTITY_INSERT rcs.Diligence ON;
 INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES (1296017, 1296007, 'SDCA', '1', '4');
 SET IDENTITY_INSERT rcs.Diligence OFF;

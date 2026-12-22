@@ -885,7 +885,7 @@ internal sealed class EcrivainEncaissementsNonUtilises : IEcrivainEcran
 
         // m_RenvoieDemandes et m_RenvoieReference, une fois par affaire.
         var instance = await DemandeClotureeV2.TableAsync(geste, "v2.INSTANCE", ct);
-        var rcs = await DemandeClotureeV2.TableAsync(geste, "v2.DOSSIER_RCS", ct);
+        var rcs = await DemandeClotureeV2.TableAsync(geste, "rcs.Dossier", ct);
         var parAffaire = new Dictionary<int, (string Demandes, string Codes, string Reference)>();
         foreach (var affaire in retenues.Select(l => l.Affaire).Distinct())
         {
@@ -901,7 +901,7 @@ internal sealed class EcrivainEncaissementsNonUtilises : IEcrivainEcran
             {
                 var gestions = new List<string>();
                 await using var r = await geste.LireAsync("""
-                    SELECT TOP (2) rc.DSSRC_NUM_GESTION FROM v2.DEMANDE AS d INNER JOIN v2.DOSSIER_RCS AS rc ON rc.DSSRC_ID_DSRCS = d.DMND_ID_DSRCS
+                    SELECT TOP (2) rc.NumeroGestion AS DSSRC_NUM_GESTION FROM v2.DEMANDE AS d INNER JOIN rcs.Dossier AS rc ON rc.Id = d.DMND_ID_DSRCS
                     WHERE d.DMND_ID_AFFRE = @a AND d.DMND_ETAT_DEMANDE <> 'X' AND d.DMND_CODE_PROSS <> 'REQUI' ORDER BY d.DMND_NUM_DEMANDE
                     """, ct, new SqlParameter("@a", affaire));
                 while (await r.ReadAsync(ct)) gestions.Add(FormeLigne.Texte(r, "DSSRC_NUM_GESTION"));

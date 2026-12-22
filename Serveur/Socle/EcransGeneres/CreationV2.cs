@@ -72,16 +72,16 @@ internal static class CreationV2
             // Lot 3 du plan-2e5c5f29 (21/12/2026, sys.default_constraints de RIG_DEV) : CHFDM_MONNAIE DEFAULT ('EUR'). Le chef de demande d'une
             // ordonnance du juge-commissaire (CHEF_DEMANDE 243730 de la MJUD D2606900627, code 30J0) porte EUR ; la V3 l'ecrivait NULL.
             ["v2.CHEF_DEMANDE"] = new Dictionary<string, object> { ["CHFDM_MONNAIE"] = "EUR" },
-            ["v2.DEPOT_RCS"] = new Dictionary<string, object>
+            ["rcs.Depot"] = new Dictionary<string, object>
             {
-                ["DPTRC_DIFFUSABILITE_CONFIDENTIELLE"] = false, ["DPTRC_DISPENSE_ANNEXE"] = false, ["DPTRC_ENVOI_INPI"] = false,
-                ["DPTRC_ETAT_TRANSMISSION"] = "M", ["DPTRC_GRATUIT"] = false, ["DPTRC_NUMERISE"] = false,
-                ["DPTRC_PRESENTATION_SIMPLIFIEE"] = false, ["DPTRC_RESULTAT_CONFIDENTIEL"] = false, ["DPTRC_SAISIE_SIMPLIFIEE"] = false,
-                ["DPTRC_SANS_BODACC"] = false,
+                ["EstConfidentiel"] = false, ["EstDispenseAnnexe"] = false, ["EstEnvoyeInpi"] = false,
+                ["EstGratuit"] = false,
+                ["EstPresentationSimplifiee"] = false, ["EstResultatConfidentiel"] = false, ["EstSaisieSimplifiee"] = false,
+                ["EstSansBodacc"] = false,
             },
-            ["v2.ACTE_DEPOSE"] = new Dictionary<string, object>
+            ["rcs.ActeDepose"] = new Dictionary<string, object>
             {
-                ["ACTDP_BD_NUM_TRANSFERE"] = false, ["ACTDP_COMMANDABLE"] = false, ["ACTDP_INPI_ETAT"] = "1", ["ACTDP_SANS_DOCUMENT"] = false,
+                ["EstNumeriseTransfere"] = false, ["EstCommandable"] = false, ["EtatInpi"] = "1", ["EstSansDocument"] = false,
             },
             // Lot 9 (27/11/2026, « Valider » de Suivi dematerialisation) : les colonnes NOT NULL a DEFAULT de ces deux tables (lues
             // dans sys.default_constraints de RIG_DEV ce jour), que la base V3 garde sans leur defaut (PROC_REGJUD.sql:47-50).

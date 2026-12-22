@@ -43,7 +43,7 @@ internal static class LettresAFacturer
                    g.NumeroGestion, x.RRAFA_ID_NINSC, NULLIF(RTRIM(x.RRAFA_NUMERO_FACTURE), '')
             FROM v2.RECLAMATION_REFUS_A_FACTURER AS x
             {(avecDemande ? "LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.RRAFA_ID_DMND" : "")}
-            LEFT JOIN rec.DossierRcs AS g ON g.Id = x.RRAFA_ID_DSRCS
+            LEFT JOIN rcs.Dossier AS g ON g.Id = x.RRAFA_ID_DSRCS
             WHERE (@toutes = 1 OR NULLIF(RTRIM(x.RRAFA_NUMERO_FACTURE), '') IS NULL)
               AND (@dossier IS NULL OR g.NumeroGestion = @dossier)
             ORDER BY x.RRAFA_DATE_CREATION, x.RRAFA_ID_RRAFA

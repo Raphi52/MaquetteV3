@@ -309,9 +309,9 @@ internal static class LectureExtraitKbis
         """;
 
     private static readonly string RequeteTransferts = $"""
-        SELECT v.EVNRC_ID_ACTRC, v.EVNRC_DATE_EFFET FROM v2.EVENEMENT_RCS AS v
-        WHERE v.EVNRC_ID_ACTRC IN {Dans("@ids")} AND UPPER(v.EVNRC_TEXTE_EVENEMENT) LIKE '%TRANSFERT%'
-        ORDER BY v.EVNRC_ID_EVNRC
+        SELECT v.IdAction AS EVNRC_ID_ACTRC, v.DateEffet AS EVNRC_DATE_EFFET FROM rcs.EvenementRegistre AS v
+        WHERE v.IdAction IN {Dans("@ids")} AND UPPER(v.Texte) LIKE '%TRANSFERT%'
+        ORDER BY v.Id
         """;
 
     private const string RequeteHorsRessort = """
@@ -326,15 +326,12 @@ internal static class LectureExtraitKbis
         """;
 
     private const string RequeteMentions = """
-        SELECT m.MNTOB_NUM_ORDRE, m.MNTOB_DIFFUSABLE, m.MNTOB_DATE_MENTION, m.MNTOB_NUM_MENTION, c.R_CODEMENTIO_INFOGREFFE_AGREGE AS TypeAgrege,
-               COALESCE(o.OBSRC_TEXTE_MENTION, pc.OFFPC_TEXTE_MENTION, au.OFFAU_TEXTE_MENTION) AS Texte
-        FROM v2.MENTION_OBSERVATION AS m
-        LEFT JOIN v2.CODE_MENTION AS c ON c.R_CODEMENTIO_VALEUR = m.MNTOB_CODE_MENTION
-        LEFT JOIN v2.OBSERVATION_RCS AS o ON o.OBSRC_ID_OBSRC = m.MNTOB_ID_OBSRC
-        LEFT JOIN v2.OFFICE_PC AS pc ON pc.OFFPC_ID_OFFPC = m.MNTOB_ID_OFFPC
-        LEFT JOIN v2.OFFICE_AUTRE AS au ON au.OFFAU_ID_OFFAU = m.MNTOB_ID_OFFAU
-        WHERE m.MNTOB_ID_DSRCS = @id AND NOT (m.MNTOB_DIFFUSABLE = 0 AND m.MNTOB_DIFFUSABLE_HISTO = 0)
-        ORDER BY m.MNTOB_NUM_ORDRE, m.MNTOB_ID_MNOBS
+        SELECT m.Ordre AS MNTOB_NUM_ORDRE, m.EstDiffusable AS MNTOB_DIFFUSABLE, m.DateMention AS MNTOB_DATE_MENTION, m.NumeroMention AS MNTOB_NUM_MENTION, c.AgregatInfogreffe AS TypeAgrege,
+               m.Texte
+        FROM rcs.Mention AS m
+        LEFT JOIN rcs.TypeMention AS c ON c.Code = m.TypeMention
+        WHERE m.IdDossier = @id AND NOT (m.EstDiffusable = 0 AND m.EstDiffusableHistorique = 0)
+        ORDER BY m.Ordre, m.Id
         """;
 
     private const string RequeteDomaines = """
@@ -349,7 +346,7 @@ internal static class LectureExtraitKbis
         """;
 
     private const string RequeteCloture = """
-        SELECT MAX(x.EXRCC_DATE_CLOTURE) AS Cloture FROM v2.EXERCICE AS x WHERE x.EXRCC_ID_DSRCS = @id AND x.EXRCC_TYPE_EXERCICE = '1'
+        SELECT MAX(x.DateCloture) AS Cloture FROM rcs.Exercice AS x WHERE x.IdDossier = @id AND x.TypeExercice = '1'
         """;
 
     private static readonly string RequeteAdresses = $"""

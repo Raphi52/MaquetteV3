@@ -174,7 +174,7 @@ internal sealed class ComposeurExtraitKbis
     private XElement? PersonneRseirl() => X("PersonneRSEIRL", Immatriculation("ImmatriculationRSEIRL", null), t.Physique ? PersonnePhysique(conjoint: true) : null);
 
     private XElement? Activite(DateTime? debut)
-        => X("Activite", Oui("SansActiviteDepuisImmatriculation", dossier.B("ProvisoirementSans")), J("DateDebutActivite", debut), J("DateCessationActivite", dossier.D("DateCessation")));
+        => X("Activite", Oui("SansActiviteDepuisImmatriculation", dossier.B("EstSansActivite")), J("DateDebutActivite", debut), J("DateCessationActivite", dossier.D("DateCessation")));
 
     private XElement? PersonneMorale()
     {

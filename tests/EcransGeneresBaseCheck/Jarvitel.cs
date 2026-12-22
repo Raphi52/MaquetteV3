@@ -223,7 +223,7 @@ internal sealed record BancJarvitelEcrans(Action<bool, string> Verifier, string 
         const string Dca = "PROC_DCA";
         Task<string> DepotsDca() => Valeur("""
             SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DCA'), '|',
-                          (SELECT COUNT(*) FROM v2.EXERCICE WHERE EXRCC_DATE_CLOTURE = '20221231' AND EXRCC_DEPOSE = 1), '|', (SELECT COUNT(*) FROM soc.Journal))
+                          (SELECT COUNT(*) FROM rcs.Exercice WHERE DateCloture = '20221231' AND EstDepose = 1), '|', (SELECT COUNT(*) FROM soc.Journal))
             """);
         static string Lot(params string[] numeros)
             => """{"code":"PROC_DCA","geste":"Créer","communes":{"Exercices › Date de clôture":"2022-12-31","Exercices › Date d'arrivée":"2026-11-02"},"lignes":["""

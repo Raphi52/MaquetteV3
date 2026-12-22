@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// = false, ETP_RCS.cs:21, proc_xex.md:134), radie admis (MetierTestEntiteRadiee = false). La demande XEX que la V2 valide porte le
 /// dossier (DMND_ID_DSRCS), son numero de gestion (DMND_NUM_INDICATIF) et sa designation (DMND_NOM) (PROC_XEX.cs:21-30) : c'est la
 /// trace de chaque Kbis interne edite.
-/// Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, ENTREPRISE = rcs.Identite (Serveur/Recopie/FichesV3.cs).
+/// Dans la base V3 : DOSSIER_RCS = rcs.Dossier, ENTREPRISE = rcs.Identite (Serveur/Recopie/FichesV3.cs).
 ///
 /// LA LISTE A L'OUVERTURE : RIG v2 n'a pas de liste (son numero se saisit). La V3 rend les dossiers qui ont deja un Kbis interne
 /// (une demande XEX), le plus recent d'abord : c'est l'historique de l'ecran ; le numero saisi cherche, lui, tout dossier.
@@ -68,8 +68,8 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
                COALESCE(fd.R_FONCTIONDI_LIBELLE_ECRAN, dg.DRGNT_FONCTION_DIRIGEANT) AS Qualite, dg.DRGNT_DATE_ENTREE, dg.DRGNT_NUM_SIREN,
                ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_DATE_DEBUT, ac.ACTVT_CODE_NAF,
                CASE WHEN pm.INSPM_ID_INSPM IS NULL AND EXISTS (SELECT 1 FROM v2.INSCRIT_PP AS ip WHERE ip.INSPP_ID_DSRCS = s.Id) THEN 1 ELSE 0 END AS Physique
-        FROM rec.DossierRcs AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        FROM rcs.Dossier AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         OUTER APPLY (SELECT TOP (1) p.INSPM_ID_INSPM, p.INSPM_DENOMINATION_STATUT, p.INSPM_FORME_JURIDIQUE_UTI FROM v2.INSCRIT_PM AS p
                      WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
         LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique)
@@ -97,8 +97,8 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
     private const string Requete = $"""
         SELECT TOP (@plafond) s.Id, s.NumeroGestion, s.Siren, s.DateRadiation, {Designation} AS Designation,
                x.NbKbis, x.Dernier, COUNT(*) OVER () AS Total
-        FROM rec.DossierRcs AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        FROM rcs.Dossier AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         OUTER APPLY (SELECT COUNT(*) AS NbKbis, MAX(COALESCE(d.DMND_DATE_VALIDATION, d.DMND_DATE_CREATION)) AS Dernier
                      FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = s.Id AND d.DMND_CODE_PROSS = 'XEX') AS x
         WHERE /*filtres*/
@@ -133,8 +133,8 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
     {
         if (CriteresConsultation.Entier(id) is not { } n) return null;
         await using var r = await LectureV2.LireAsync(baseGreffe, $"""
-            SELECT s.Id, s.NumeroGestion, {Designation} AS Designation FROM rec.DossierRcs AS s
-            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise WHERE s.Id = @id
+            SELECT s.Id, s.NumeroGestion, {Designation} AS Designation FROM rcs.Dossier AS s
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.Id = @id
             """, ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
         var numero = FormeLigne.Texte(r, "NumeroGestion");

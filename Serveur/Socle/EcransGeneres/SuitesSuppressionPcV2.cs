@@ -165,7 +165,7 @@ internal static class SuitesSuppressionPcV2
     /// <summary>Le dossier RCS de la PC est radié (DossierRCS.IsRadie, DossierRCS.cs:634 : sa date de radiation).</summary>
     private static async Task<bool> DossierRadieAsync(GesteEnCours geste, int idPc, CancellationToken ct)
         => await RelancesRsurv.Scalaire(geste, """
-               SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rec.DossierRcs AS d ON d.Id = p.PRCLL_ID_DSRCS
+               SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS
                WHERE p.PRCLL_ID_PRCLL = @p AND d.DateRadiation IS NOT NULL
                """, ct, new SqlParameter("@p", idPc)) is int n && n > 0;
 
@@ -345,7 +345,7 @@ internal static class SuitesSuppressionPcV2
         if (dossier is { } d)
         {
             string gestion = "", siren = "";
-            await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(NumeroGestion), ''), ISNULL(RTRIM(Siren), '') FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", d)))
+            await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(NumeroGestion), ''), ISNULL(RTRIM(Siren), '') FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", d)))
                 if (await r.ReadAsync(ct)) (gestion, siren) = (r.GetString(0), r.GetString(1));
             if ((await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct)).Contains("INSPM_ID_DSRCS"))
                 await using (var r = await geste.LireAsync("SELECT TOP (1) INSPM_DENOMINATION_USAGE FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @d ORDER BY INSPM_ID_INSPM", ct,

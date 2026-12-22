@@ -25,6 +25,9 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["TYPE_GREFFE"] = "ref.TypeGreffe", ["TYPE_VOIE"] = "ref.TypeVoie",
         ["MOTIF_DILIGENCE"] = "rcs.MotifDiligence", ["NATURE_DILIGENCE"] = "rcs.NatureDiligence", ["NATURE_DILIGENCE_GESTION"] = "rcs.GestionDiligence",
         ["NATURE_DILIGENCE_GROUPE"] = "rcs.GroupeDiligence", ["TYPE_RELANCE"] = "rcs.TypeRelance",
+        ["ABREGE_PIECE"] = "rcs.TypeActe", ["CATEGORIE_DEPOT"] = "rcs.CategorieDepot", ["CODE_EVENEMENT_RCS"] = "rcs.TypeEvenementRegistre", ["CODE_MENTION"] = "rcs.TypeMention",
+        ["FORME_PIECE"] = "rcs.FormePiece", ["MOTIF_IMMAT"] = "rcs.MotifImmatriculation", ["NATURE_ACTE"] = "rcs.NatureActe", ["TYPE_EXERCICE"] = "rcs.TypeExercice",
+        ["TYPE_INS_RCS"] = "rcs.TypeInscriptionRegistre", ["TYPE_RCS"] = "rcs.TypeRcs",
         ["CHAMBRE"] = "pcol.Chambre", ["CODE_CABINET"] = "pcol.Cabinet", ["SECTION"] = "pcol.Section", ["TYPE_AUD_CAB"] = "pcol.TypeAudience",
     };
 

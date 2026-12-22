@@ -76,8 +76,8 @@ public static class LectureAlertes
     /// <summary>Les dossiers et leurs mentions : une ligne par mention, comme dans RIG v2. Les inscrits n'y filtrent rien, mais un dossier
     /// qui en a deux y compte deux fois : leurs jointures restent.</summary>
     private const string DossiersEtMentions = """
-        FROM v2.INSCRIT_PM RIGHT OUTER JOIN rec.DossierRcs AS s ON INSPM_ID_DSRCS = s.Id
-        LEFT OUTER JOIN v2.MENTION_OBSERVATION ON MNTOB_ID_DSRCS = s.Id LEFT OUTER JOIN v2.INSCRIT_PP ON INSPP_ID_DSRCS = s.Id
+        FROM v2.INSCRIT_PM RIGHT OUTER JOIN rcs.Dossier AS s ON INSPM_ID_DSRCS = s.Id
+        LEFT OUTER JOIN rcs.Mention ON rcs.Mention.IdDossier = s.Id LEFT OUTER JOIN v2.INSCRIT_PP ON INSPP_ID_DSRCS = s.Id
         """;
 
     /// <summary>Les dépôts d'actes du guichet unique (émetteur J0001), reconnus à la première lettre de leur liaison.</summary>
@@ -136,14 +136,14 @@ public static class LectureAlertes
               AND (SELECT MAX(LRPGN_HEURE_FIN) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = d.DMND_ID_DMND) < DATEADD(DAY, -15, CONVERT(date, GETDATE()))
             """),
         new(231, """
-            FROM v2.AVISIR INNER JOIN rec.DossierRcs AS s ON s.Siren = AVSIR_SIREN
+            FROM v2.AVISIR INNER JOIN rcs.Dossier AS s ON s.Siren = AVSIR_SIREN
             WHERE AVSIR_DATERECU >= '2020-01-01' AND AVSIR_EVENEMENT LIKE '%90P%' AND AVSIR_INHIBE_EVENEMENT = 0
               AND s.DateRadiation IS NULL AND s.TypeRcs <> 'AC' AND s.DateImmatriculation < AVSIR_DATERECU
             """),
         new(165, $"""
             {DossiersEtMentions}
-            WHERE s.DateRadiation IS NULL AND MNTOB_CODE_MENTION IN ('AAAAC', 'ASCS') AND MNTOB_DIFFUSABLE = 1
-              AND (MNTOB_DATE_MENTION < DATEADD(D, -25, CONVERT(date, GETDATE())) OR MNTOB_DATE_MENTION IS NULL)
+            WHERE s.DateRadiation IS NULL AND TypeMention IN ('AAAAC', 'ASCS') AND EstDiffusable = 1
+              AND (DateMention < DATEADD(D, -25, CONVERT(date, GETDATE())) OR DateMention IS NULL)
             """),
 
         // ---- Notifications
@@ -158,11 +158,11 @@ public static class LectureAlertes
             WHERE d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N') AND EXISTS (SELECT 1 FROM v2.DEMAT_MAJFO INNER JOIN v2.DEMAT_DAS ON DMTDAS_ID_DMTDAS = MAJFO_ID_DMTDAS
                 WHERE MAJFO_ID_DMND = d.DMND_ID_DMND AND MAJFO_SENS = 'E' AND MAJFO_DATE_CREATION >= {DerniereRelance})
             """),
-        new(190, "FROM v2.ACTE_DEPOSE WHERE ACTDP_CMDWEB_FLUX_ID IS NOT NULL"),
+        new(190, "FROM rcs.ActeDepose WHERE IdFluxCommandeWeb IS NOT NULL"),
         new(213, """
-            FROM v2.DEPOT_RCS INNER JOIN v2.CATEGORIE_DEPOT ON R_CATEGORIED_VALEUR = DPTRC_CATEGORIE_DEPOT AND ISNULL(R_CATEGORIED_COMPTES_ANNUEL, 0) = 0
-            INNER JOIN v2.ACTE_DEPOSE ON ACTDP_ID_DPTRC = DPTRC_ID_DPTRC INNER JOIN rec.ActionRegistre AS r ON r.IdDepot = DPTRC_ID_DPTRC
-            WHERE DPTRC_DATE BETWEEN '2014-01-01' AND DATEADD(DAY, -2, CONVERT(date, GETDATE())) AND ACTDP_GUID_VIDIGED IS NULL AND ACTDP_SANS_DOCUMENT = 0
+            FROM rcs.Depot INNER JOIN rcs.CategorieDepot ON rcs.CategorieDepot.Code = rcs.Depot.CategorieDepot AND ISNULL(rcs.CategorieDepot.EstComptesAnnuels, 0) = 0
+            INNER JOIN rcs.ActeDepose ON rcs.ActeDepose.IdDepot = rcs.Depot.Id INNER JOIN rcs.Action AS r ON r.IdDepot = rcs.Depot.Id
+            WHERE rcs.Depot.DateDepot BETWEEN '2014-01-01' AND DATEADD(DAY, -2, CONVERT(date, GETDATE())) AND rcs.ActeDepose.GuidDocument IS NULL AND rcs.ActeDepose.EstSansDocument = 0
             """),
 
         // ---- DCA (comptes annuels)
@@ -173,43 +173,43 @@ public static class LectureAlertes
                 AND CAST(SWITCHOFFSET(CAST(MAJFO_DATE_CREATION AS datetime2) AT TIME ZONE 'Romance Standard Time', DATEPART(TZOFFSET, SYSDATETIMEOFFSET())) AS datetime) >= {DerniereRelance})
             """),
         new(55, """
-            FROM rec.DossierRcs AS s LEFT OUTER JOIN v2.INSCRIT_PM ON INSPM_ID_DSRCS = s.Id LEFT OUTER JOIN v2.INSCRIT_PP ON INSPP_ID_DSRCS = s.Id
-            INNER JOIN rec.ActionRegistre AS r ON r.IdDossier = s.Id INNER JOIN v2.DEPOT_RCS ON DPTRC_ID_DPTRC = r.IdDepot
-            INNER JOIN v2.ACTE_DEPOSE ON ACTDP_ID_DPTRC = DPTRC_ID_DPTRC INNER JOIN v2.EXERCICE ON EXRCC_ID_EXRCC = DPTRC_ID_EXRCC
-            WHERE ACTDP_SAISIE_BILAN_CODEREJET IN ('3', '7', '10', '16', '17', 'C7', 'D7', 'E7')
-              AND CONVERT(date, ACTDP_SAISIE_BILAN_DATESAISIETERMINEE) >= CONVERT(datetime, (SELECT Valeur FROM soc.Reglage WHERE Code = 'VDCAREJ_DATE_DEBUT'), 101)
+            FROM rcs.Dossier AS s LEFT OUTER JOIN v2.INSCRIT_PM ON INSPM_ID_DSRCS = s.Id LEFT OUTER JOIN v2.INSCRIT_PP ON INSPP_ID_DSRCS = s.Id
+            INNER JOIN rcs.Action AS r ON r.IdDossier = s.Id INNER JOIN rcs.Depot ON rcs.Depot.Id = r.IdDepot
+            INNER JOIN rcs.ActeDepose ON rcs.ActeDepose.IdDepot = rcs.Depot.Id INNER JOIN rcs.Exercice ON rcs.Exercice.Id = rcs.Depot.IdExercice
+            WHERE rcs.ActeDepose.CodeRejetBilan IN ('3', '7', '10', '16', '17', 'C7', 'D7', 'E7')
+              AND CONVERT(date, rcs.ActeDepose.SaisieBilanTermineeLe) >= CONVERT(datetime, (SELECT Valeur FROM soc.Reglage WHERE Code = 'VDCAREJ_DATE_DEBUT'), 101)
             """),
         // La vue ViewDcaEnAnomalie de RIG v2 (OBJECT_DEFINITION sur la copie de RIG_DEV, lu le 17/12/2026), une fois par dossier et numéro de dépôt : le bilan
         // manque ou n'est pas numérisé ; la déclaration de confidentialité, le compte de résultat, le bilan simplifié ou la déclaration de présentation
         // simplifiée manque, n'est pas numérisé, ou est en trop. Une pièce absente n'a pas de document : les deux premiers cas se lisent ensemble.
         new(212, """
-            FROM (SELECT DISTINCT s.Id, d.DPTRC_NUM_DEPOT
-                  FROM rec.DossierRcs AS s
-                  INNER JOIN rec.ActionRegistre AS r ON r.IdDossier = s.Id
-                  INNER JOIN v2.DEPOT_RCS AS d ON d.DPTRC_ID_DPTRC = r.IdDepot AND d.DPTRC_NUM_DEPOT_REMPLACE IS NULL
-                  INNER JOIN v2.EXERCICE ON EXRCC_ID_EXRCC = d.DPTRC_ID_EXRCC
-                  INNER JOIN v2.CATEGORIE_DEPOT ON R_CATEGORIED_VALEUR = d.DPTRC_CATEGORIE_DEPOT AND R_CATEGORIED_COMPTES_ANNUEL = 1
-                  LEFT JOIN v2.ACTE_DEPOSE AS bilan ON bilan.ACTDP_ID_DPTRC = d.DPTRC_ID_DPTRC AND bilan.ACTDP_ABREGE_PIECE IN ('BILA', 'DAPCPT', 'DCEIRLAG', 'DCEIRLRM')
-                  LEFT JOIN v2.ACTE_DEPOSE AS confi ON confi.ACTDP_ID_DPTRC = d.DPTRC_ID_DPTRC AND confi.ACTDP_ABREGE_PIECE = 'CONFI'
-                  LEFT JOIN v2.ACTE_DEPOSE AS resul ON resul.ACTDP_ID_DPTRC = d.DPTRC_ID_DPTRC AND resul.ACTDP_ABREGE_PIECE = 'RESUL'
-                  LEFT JOIN v2.ACTE_DEPOSE AS bilas ON bilas.ACTDP_ID_DPTRC = d.DPTRC_ID_DPTRC AND bilas.ACTDP_ABREGE_PIECE = 'BILAS'
-                  LEFT JOIN v2.ACTE_DEPOSE AS simpl ON simpl.ACTDP_ID_DPTRC = d.DPTRC_ID_DPTRC AND simpl.ACTDP_ABREGE_PIECE = 'SIMPL'
-                  WHERE d.DPTRC_DATE BETWEEN '2014-01-01' AND DATEADD(DAY, -2, CONVERT(date, GETDATE()))
-                    AND EXISTS (SELECT 1 FROM v2.ACTE_DEPOSE AS avec WHERE avec.ACTDP_ID_DPTRC = d.DPTRC_ID_DPTRC AND avec.ACTDP_SANS_DOCUMENT = 0)
-                    AND (bilan.ACTDP_GUID_VIDIGED IS NULL
-                         OR ((d.DPTRC_DIFFUSABILITE_CONFIDENTIELLE = 1 OR d.DPTRC_RESULTAT_CONFIDENTIEL = 1) AND confi.ACTDP_GUID_VIDIGED IS NULL)
-                         OR (d.DPTRC_DIFFUSABILITE_CONFIDENTIELLE = 0 AND d.DPTRC_RESULTAT_CONFIDENTIEL = 0 AND confi.ACTDP_ID_ACDPS IS NOT NULL)
-                         OR (d.DPTRC_RESULTAT_CONFIDENTIEL = 1 AND resul.ACTDP_GUID_VIDIGED IS NULL)
-                         OR (d.DPTRC_RESULTAT_CONFIDENTIEL = 0 AND resul.ACTDP_ID_ACDPS IS NOT NULL)
-                         OR (d.DPTRC_PRESENTATION_SIMPLIFIEE = 1 AND (bilas.ACTDP_GUID_VIDIGED IS NULL OR simpl.ACTDP_GUID_VIDIGED IS NULL))
-                         OR (d.DPTRC_PRESENTATION_SIMPLIFIEE = 0 AND (bilas.ACTDP_ID_ACDPS IS NOT NULL OR simpl.ACTDP_ID_ACDPS IS NOT NULL)))) AS anomalies
+            FROM (SELECT DISTINCT s.Id, d.NumeroDepot AS DPTRC_NUM_DEPOT
+                  FROM rcs.Dossier AS s
+                  INNER JOIN rcs.Action AS r ON r.IdDossier = s.Id
+                  INNER JOIN rcs.Depot AS d ON d.Id = r.IdDepot AND d.NumeroDepotRemplace IS NULL
+                  INNER JOIN rcs.Exercice ON rcs.Exercice.Id = d.IdExercice
+                  INNER JOIN rcs.CategorieDepot ON rcs.CategorieDepot.Code = d.CategorieDepot AND rcs.CategorieDepot.EstComptesAnnuels = 1
+                  LEFT JOIN rcs.ActeDepose AS bilan ON bilan.IdDepot = d.Id AND bilan.TypeActe IN ('BILA', 'DAPCPT', 'DCEIRLAG', 'DCEIRLRM')
+                  LEFT JOIN rcs.ActeDepose AS confi ON confi.IdDepot = d.Id AND confi.TypeActe = 'CONFI'
+                  LEFT JOIN rcs.ActeDepose AS resul ON resul.IdDepot = d.Id AND resul.TypeActe = 'RESUL'
+                  LEFT JOIN rcs.ActeDepose AS bilas ON bilas.IdDepot = d.Id AND bilas.TypeActe = 'BILAS'
+                  LEFT JOIN rcs.ActeDepose AS simpl ON simpl.IdDepot = d.Id AND simpl.TypeActe = 'SIMPL'
+                  WHERE d.DateDepot BETWEEN '2014-01-01' AND DATEADD(DAY, -2, CONVERT(date, GETDATE()))
+                    AND EXISTS (SELECT 1 FROM rcs.ActeDepose AS avec WHERE avec.IdDepot = d.Id AND avec.EstSansDocument = 0)
+                    AND (bilan.GuidDocument IS NULL
+                         OR ((d.EstConfidentiel = 1 OR d.EstResultatConfidentiel = 1) AND confi.GuidDocument IS NULL)
+                         OR (d.EstConfidentiel = 0 AND d.EstResultatConfidentiel = 0 AND confi.Id IS NOT NULL)
+                         OR (d.EstResultatConfidentiel = 1 AND resul.GuidDocument IS NULL)
+                         OR (d.EstResultatConfidentiel = 0 AND resul.Id IS NOT NULL)
+                         OR (d.EstPresentationSimplifiee = 1 AND (bilas.GuidDocument IS NULL OR simpl.GuidDocument IS NULL))
+                         OR (d.EstPresentationSimplifiee = 0 AND (bilas.Id IS NOT NULL OR simpl.Id IS NOT NULL)))) AS anomalies
             """),
 
         // ---- Corrections
         new(185, """
-            FROM v2.ACTE_DEPOSE INNER JOIN v2.DEPOT_RCS ON ACTDP_ID_DPTRC = DPTRC_ID_DPTRC
-            INNER JOIN rec.ActionRegistre AS r ON r.IdDepot = DPTRC_ID_DPTRC INNER JOIN rec.DossierRcs AS s ON s.Id = r.IdDossier
-            WHERE ACTDP_EDI_INFOGREFFE_Etat_GEIDE = '9'
+            FROM rcs.ActeDepose INNER JOIN rcs.Depot ON rcs.ActeDepose.IdDepot = rcs.Depot.Id
+            INNER JOIN rcs.Action AS r ON r.IdDepot = rcs.Depot.Id INNER JOIN rcs.Dossier AS s ON s.Id = r.IdDossier
+            WHERE rcs.ActeDepose.EtatInfogreffe = '9'
             """),
         new(31, "FROM v2.BODACC WHERE BDCCR_ETAT_BODACC = '9' AND BDCCR_ID_EVNPR IS NULL"),
         new(32, "FROM v2.KBIS_XML WHERE KBIS_LIBELLE_ERREUR IS NOT NULL AND KBIS_IS_LAST = 1 AND KBIS_CATEGORIE_ERREUR <> 'I' AND KBIS_CATEGORIE_ERREUR <> 'H'"),
@@ -224,12 +224,12 @@ public static class LectureAlertes
         // ---- Surveillances
         new(279, $"""
             {DossiersEtMentions}
-            INNER JOIN rec.ActionRegistre AS r ON r.Id = MNTOB_ID_ACTRC INNER JOIN v2.PASSAGE_CFE ON PSSGC_ID_PSSCF = r.IdPassageCfe
-            WHERE s.DateRadiation IS NULL AND MNTOB_CODE_MENTION IN ('AIRM', 'ASCS2') AND MNTOB_DIFFUSABLE = 1
-              AND (MNTOB_DATE_MENTION < DATEADD(D, -30, CONVERT(date, GETDATE())) OR MNTOB_DATE_MENTION IS NULL)
+            INNER JOIN rcs.Action AS r ON r.Id = rcs.Mention.IdAction INNER JOIN v2.PASSAGE_CFE ON PSSGC_ID_PSSCF = r.IdPassageCfe
+            WHERE s.DateRadiation IS NULL AND TypeMention IN ('AIRM', 'ASCS2') AND EstDiffusable = 1
+              AND (DateMention < DATEADD(D, -30, CONVERT(date, GETDATE())) OR DateMention IS NULL)
             """),
         new(210, """
-            FROM v2.DIVERGENCE INNER JOIN rec.DossierRcs AS s ON s.Id = DIVER_ID_DSRCS
+            FROM v2.DIVERGENCE INNER JOIN rcs.Dossier AS s ON s.Id = DIVER_ID_DSRCS
             WHERE s.DateRadiation IS NULL AND DIVER_STATUS = 0
               AND DIVER_DATE_CREATION < DATEADD(mm, CONVERT(int, (SELECT Valeur FROM soc.Reglage WHERE Code = 'CWMOIS')), CAST(GETDATE() AS date))
             """) { Greffes = ["9999"] },

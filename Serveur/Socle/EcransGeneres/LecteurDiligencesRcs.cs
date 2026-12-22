@@ -15,7 +15,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// il n'en cree aucune (MetierCardinaliteMaximum = nombre existant, :27).
 ///
 /// FILTRE DE LA LISTE : les diligences d'un dossier, comme DossierRCS.DiligencesRcs (DiligenceRcs.GetDiligencesRcsByDossier,
-/// DiligenceRcs.cs:220-241) : rattachees au dossier par leur action (ACTION_RCS.ACTRC_ID_DSRCS, ici rec.ActionRegistre), ou
+/// DiligenceRcs.cs:220-241) : rattachees au dossier par leur action (ACTION_RCS.ACTRC_ID_DSRCS, ici rcs.Action), ou
 /// par un exercice (EXERCICE.EXRCC_ID_DSRCS, la diligence de comptes annuels). Aucun autre filtre : MDIL ne restreint ni la
 /// nature ni l'etat (CheckTypeDossier rend toujours vide, PROC_MDIL.cs:33-35). ORDRE : numero de gestion du dossier
 /// decroissant, puis diligence (identifiant), comme l'ordre de chargement de la V2.
@@ -62,15 +62,15 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
 
     // Le dossier de la diligence : par son action, sinon par un exercice (DiligenceRcs.cs:224-233).
     internal const string Dossier = """
-        LEFT JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-        OUTER APPLY (SELECT TOP (1) ex.EXRCC_ID_DSRCS FROM v2.EXERCICE AS ex WHERE ex.EXRCC_ID_DLGRC = g.Id
-                     ORDER BY ex.EXRCC_ID_EXRCC) AS x
-        JOIN rec.DossierRcs AS s ON s.Id = COALESCE(a.IdDossier, x.EXRCC_ID_DSRCS)
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
+        OUTER APPLY (SELECT TOP (1) ex.IdDossier FROM rcs.Exercice AS ex WHERE ex.IdDiligence = g.Id
+                     ORDER BY ex.Id) AS x
+        JOIN rcs.Dossier AS s ON s.Id = COALESCE(a.IdDossier, x.IdDossier)
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         """;
 
     // fix-ok: lot 56 (plan-0b5d53ce, 14/12/2026) -- cause mesuree de la liste lente (57 s a la reception du lot 12) : pour CHAQUE diligence, la
-    // liste relisait v2.EXERCICE (OUTER APPLY TOP 1), v2.RELANCE_RCS (COUNT) et soc.Journal (EXISTS), trois tables que la copie V3 n'indexe pas
+    // liste relisait rcs.Exercice (OUTER APPLY TOP 1), v2.RELANCE_RCS (COUNT) et soc.Journal (EXISTS), trois tables que la copie V3 n'indexe pas
     // sur ces colonnes (RIG v2 les indexe : EXERCICE.sql:36-37 IDX_EXRCC_ID_DLGRC, RELANCE_RCS.sql:28 IDX_RLCRC_ID_DLGRC ; la V3 n'a que leurs
     // cles primaires) ; et COUNT(*) OVER () fait calculer toutes les lignes avant le TOP. Le cout croissait comme diligences x exercices.
     // La liste les regroupe une seule fois (le premier exercice de chaque diligence, ses relances, les diligences modifiees par cet ecran)
@@ -80,12 +80,12 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
     // de gestes, 13,7 a 15,5 s avant, 0,89 a 0,92 s apres ; les 200 lignes et le total (156 699) identiques, aucun ecart. L'ancienne requete
     // croissait avec le journal, que chaque geste de chaque agent allonge. La fiche d'UNE diligence garde la jointure Dossier (une ligne).
     private const string DossierListe = """
-        LEFT JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-        LEFT JOIN (SELECT ex.EXRCC_ID_DLGRC, MIN(ex.EXRCC_ID_EXRCC) AS Premier FROM v2.EXERCICE AS ex
-                   WHERE ex.EXRCC_ID_DLGRC IS NOT NULL GROUP BY ex.EXRCC_ID_DLGRC) AS px ON px.EXRCC_ID_DLGRC = g.Id
-        LEFT JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = px.Premier
-        JOIN rec.DossierRcs AS s ON s.Id = COALESCE(a.IdDossier, x.EXRCC_ID_DSRCS)
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
+        LEFT JOIN (SELECT ex.IdDiligence AS EXRCC_ID_DLGRC, MIN(ex.Id) AS Premier FROM rcs.Exercice AS ex
+                   WHERE ex.IdDiligence IS NOT NULL GROUP BY ex.IdDiligence) AS px ON px.EXRCC_ID_DLGRC = g.Id
+        LEFT JOIN rcs.Exercice AS x ON x.Id = px.Premier
+        JOIN rcs.Dossier AS s ON s.Id = COALESCE(a.IdDossier, x.IdDossier)
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         """;
 
     /// <summary>Les deux listes fermees de RIG v2 (ETAT_DILIGENCE, ETAT_RELANCE), bornees par un CHECK de rcs.Diligence (RCS-002) : leurs libelles, au mot
@@ -98,6 +98,9 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
         ("0", "Non pertinent"), ("1", "A faire 1ère relance"), ("2", "1ère relance faite"), ("3", "A faire 2ème relance"), ("4", "2ème relance faite"),
         ("5", "A faire 3ème phase"), ("6", "3ème phase faite"), ("8", "4ème phase faite"),
     ];
+
+    /// <summary>L'état d'une action RCS (ETAT_ACTION de RIG v2, ses trois lignes) : rcs.Action n'en prend pas d'autre.</summary>
+    internal static readonly (string Code, string Libelle)[] EtatsAction = [("1", "Action répertoriée"), ("2", "Action validée"), ("3", "Action clôturée")];
 
     private static string EnSql((string Code, string Libelle)[] liste) => $"(VALUES {string.Join(", ", liste.Select(e => $"(N'{e.Code}', N'{e.Libelle}')"))})";
 

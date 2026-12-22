@@ -441,8 +441,8 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
             LEFT JOIN rcs.Relance AS rr ON rr.Id = @relance
             LEFT JOIN rcs.Diligence AS g ON g.Id = rr.IdDiligence
             LEFT JOIN rcs.ParametreDiligence AS p ON p.Id = g.IdParametreDiligence
-            LEFT JOIN rec.ActionRegistre AS ar ON ar.Id = g.IdActionRcs
-            LEFT JOIN rec.DossierRcs AS s ON s.Id = ar.IdDossier
+            LEFT JOIN rcs.Action AS ar ON ar.Id = g.IdActionRcs
+            LEFT JOIN rcs.Dossier AS s ON s.Id = ar.IdDossier
             WHERE i.INSTN_ID_INSTN = @instance
             """, ct, new SqlParameter("@instance", instance), new SqlParameter("@edition", edition), new SqlParameter("@relance", relance));
         if (!await r.ReadAsync(ct)) return null;

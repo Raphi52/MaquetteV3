@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.EcransMain;
@@ -90,19 +91,11 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
             ENTRG_DEPARTEMENT_NAISS varchar(3) NULL, ENTRG_ARROND_NAISSANCE varchar(2) NULL, ENTRG_PAYS varchar(3) NULL, ENTRG_NATIONALITE varchar(15) NULL, ENTRG_SUPPRIME bit NOT NULL, ENTRG_ID_ADRBS int NULL,
             ENTRG_NUM_ETRANGER varchar(256) NULL, ENTRG_LIEU_ETRANGER varchar(256) NULL, ENTRG_CODE_REGISTRE_BRIS varchar(256) NULL);
         CREATE TABLE v2.ACTIVITE_CONDITIONS_EXERCICE (ACTCE_ID_ACTCE int NOT NULL PRIMARY KEY, ACTCE_ID_ETBLS int NULL, ACTCE_ID_ANACT int NULL, ACTCE_AUTORITE varchar(500) NULL, ACTCE_DATE_DELIVRANCE datetime NULL, ACTCE_DATE_ECHEANCE datetime NULL);
-        CREATE TABLE v2.EVENEMENT_RCS (EVNRC_ID_EVNRC int NOT NULL PRIMARY KEY, EVNRC_ID_ACTRC int NULL, EVNRC_DATE_EFFET datetime NULL, EVNRC_TEXTE_EVENEMENT varchar(max) NULL);
         CREATE TABLE v2.HORS_RESSORT (HRRSS_ID_HRRSS int NOT NULL PRIMARY KEY, HRRSS_ID_DSRCS int NULL, HRRSS_NUM_ORDRE int NULL, HRRSS_CODE_GREFFE varchar(4) NULL, HRRSS_TYPE_RCS varchar(3) NULL, HRRSS_SUPPRIME bit NULL,
             HRRSS_ID_ADRBS int NULL, HRRSS_ACTIVITE varchar(255) NULL, HRRSS_NUM_ETRANGER varchar(50) NULL, HRRSS_LIEU_REGISTRE varchar(max) NULL, HRRSS_CODE_REGISTRE_BRIS varchar(256) NULL, HRRSS_PAYS varchar(3) NULL);
-        CREATE TABLE v2.MENTION_OBSERVATION (MNTOB_ID_MNOBS int NOT NULL PRIMARY KEY, MNTOB_ID_DSRCS int NULL, MNTOB_ID_OBSRC int NULL, MNTOB_ID_OFFPC int NULL, MNTOB_ID_OFFAU int NULL, MNTOB_NUM_ORDRE smallint NULL,
-            MNTOB_DIFFUSABLE bit NULL, MNTOB_DIFFUSABLE_HISTO bit NULL, MNTOB_DATE_MENTION datetime NULL, MNTOB_CODE_MENTION varchar(5) NULL, MNTOB_NUM_MENTION varchar(10) NULL);
-        CREATE TABLE v2.OBSERVATION_RCS (OBSRC_ID_OBSRC int NOT NULL PRIMARY KEY, OBSRC_TEXTE_MENTION varchar(max) NULL);
-        CREATE TABLE v2.OFFICE_PC (OFFPC_ID_OFFPC int NOT NULL PRIMARY KEY, OFFPC_TEXTE_MENTION varchar(max) NULL);
-        CREATE TABLE v2.OFFICE_AUTRE (OFFAU_ID_OFFAU int NOT NULL PRIMARY KEY, OFFAU_TEXTE_MENTION varchar(max) NULL);
-        CREATE TABLE v2.CODE_MENTION (R_CODEMENTIO_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEMENTIO_INFOGREFFE_AGREGE varchar(50) NULL);
         CREATE TABLE v2.NOMDOMAINE_PM (NODOMPM_ID_NODOMPM int NOT NULL PRIMARY KEY, NODOMPM_ID_INSPM int NULL, NODOMPM_NOMDOMAINE varchar(120) NULL, NODOMPM_ETAT varchar(8) NULL);
         CREATE TABLE v2.AFFECTATION_PATRIMOINE (AFFPA_ID_AFFPA int NOT NULL PRIMARY KEY, AFFPA_ID_DSRCS int NULL, AFFPA_NUM_ORDRE int NULL, AFFPA_DENOMINATION varchar(max) NULL, AFFPA_OBJET varchar(max) NULL,
             AFFPA_DATE_CLOTURE varchar(4) NULL, AFFPA_DATE_RENONCEMENT datetime NULL, AFFPA_DATE_DEPOT_INITIAL datetime NULL, AFFPA_ID_ADRBS int NULL);
-        CREATE TABLE v2.EXERCICE (EXRCC_ID_EXRCC int NOT NULL PRIMARY KEY, EXRCC_ID_DSRCS int NULL, EXRCC_TYPE_EXERCICE varchar(1) NULL, EXRCC_DATE_CLOTURE datetime NULL);
         CREATE TABLE v2.FONCTION_DIRIGEANT (R_FONCTIONDI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_FONCTIONDI_INFOGREFFE varchar(15) NULL, R_FONCTIONDI_DEVELOPPE_EDIT varchar(100) NULL);
         CREATE TABLE v2.ENGAGE_STE (R_ENGAGE_STE_VALEUR varchar(1) NOT NULL PRIMARY KEY, R_ENGAGE_STE_INFOGREFFE varchar(15) NULL);
         CREATE TABLE v2.CODE_DUREE_SOCIETE (R_CODEDUREES_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEDUREES_DEVELOPPE_EDIT varchar(70) NULL);
@@ -139,7 +132,7 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         INSERT INTO v2.ORIGINE_FONDS VALUES ('C', 'CRE', 'Création'), ('A', 'ACH', 'Achat');
         INSERT INTO v2.MODE_EXPLOITATION VALUES ('D', 'EXPL_DIR', 'Exploitation directe'), ('L', 'LOC_GER', 'Location-gérance');
         INSERT INTO v2.FONCTION_DIRIGEANT VALUES ('PRPM', 'PREh', 'président'), ('ADM', 'ADMh', 'administrateur'), ('DG', 'DIRGENh', 'directeur général'), ('CCT', 'CACTITh', 'commissaire aux comptes titulaire');
-        INSERT INTO v2.CODE_MENTION VALUES ('CAP', 'CAPITAL'), ('RJ', 'JUDICIAIRE'), ('DIV', NULL);
+        INSERT INTO rcs.TypeMention (Code, AgregatInfogreffe) VALUES ('CAP', 'CAPITAL'), ('RJ', 'JUDICIAIRE'), ('DIV', NULL);
         INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('IMP'), ('PL'), ('R')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
         INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA'), ('GBR')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
         SET IDENTITY_INSERT rcs.Adresse ON;
@@ -164,16 +157,13 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
             (5, 5, '500000005', 'MR', 'AGENT Paul', 'AGENT', 'Paul', 'PP'), (6, 6, '600000006', 'PM', 'LIMITED', NULL, NULL, 'DE'),
             (7, 7, '', 'PM', 'SANS INSCRIT', NULL, NULL, NULL);
         SET IDENTITY_INSERT rcs.Identite OFF;
-        SET IDENTITY_INSERT rec.DossierRcs ON;
-        INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, NumeroAnterieur, DateCessation, DateRadiation, MotifImmatriculation,
-            ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,
-            AutoEntrepreneurRegularise)
+        SET IDENTITY_INSERT rcs.Dossier ON;
+        INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, NumeroAnterieur, DateCessation, DateRadiation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
             SELECT Id, Id, CASE Id WHEN 2 THEN 'A1' WHEN 3 THEN 'B2' WHEN 5 THEN 'AC' ELSE 'B1' END,
                    CASE Id WHEN 2 THEN '2026A00002' WHEN 5 THEN '2015AC0005' ELSE '2022B0000' + CONVERT(varchar, Id) END, SirenDeclare, DATEADD(day, Id, '20220102'),
-                   CASE Id WHEN 1 THEN '2019B00712' END, CASE Id WHEN 4 THEN '20240630' END, CASE Id WHEN 4 THEN '20250701' END, 'C', 0, 0, '20260507', '1', 'C', 0, 0, 0, 0, 0, 0, 0
-            FROM rcs.Identite;
-        SET IDENTITY_INSERT rec.DossierRcs OFF;
-        UPDATE rec.DossierRcs SET Euid = 'FR9214.908738420', DatePremiereImmatriculation = '20150601' WHERE Id = 1;
+                   CASE Id WHEN 1 THEN '2019B00712' END, CASE Id WHEN 4 THEN '20240630' END, CASE Id WHEN 4 THEN '20250701' END, 'C', 0, '20260507', '1', 0, 0, 0, 0, 0 FROM rcs.Identite;
+        SET IDENTITY_INSERT rcs.Dossier OFF;
+        UPDATE rcs.Dossier SET Euid = 'FR9214.908738420', DatePremiereImmatriculation = '20150601' WHERE Id = 1;
         INSERT INTO v2.INSCRIT_PM (INSPM_ID_INSPM, INSPM_ID_DSRCS, INSPM_DENOMINATION_USAGE, INSPM_SIGLE, INSPM_FORME_JURIDIQUE_UTI) VALUES
             (10, 1, 'NOM REMPLACE', 'OLD', 'AS'),   -- écarté : remplacé par 11, plus récent
             (11, 1, 'ZEIT', 'ZT', 'SA'), (13, 3, 'SECONDAIRE', NULL, 'AS'), (14, 4, 'RADIEE', NULL, 'AS'), (16, 6, 'LIMITED', NULL, 'DE');
@@ -200,14 +190,21 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
             (50, 6, 'EPM', 1, 0, '9214', 2, NULL, NULL, NULL, NULL, NULL, NULL, 2);
         UPDATE v2.ETABLISSEMENT SET ETBLS_ID_ACTRC_FIN = 900 WHERE ETBLS_ID_ETBLS = 39;
         UPDATE v2.ETABLISSEMENT SET ETBLS_ID_MTFND = 80 WHERE ETBLS_ID_ETBLS = 42;
-        INSERT INTO v2.EVENEMENT_RCS VALUES (901, 900, '20210101', 'Autre chose'), (902, 900, '20211215', 'Transfert du siège');
+        SET IDENTITY_INSERT rcs.Action ON;
+        INSERT INTO rcs.Action (Id, IdDossier, CodeProcessus, EtatAction) VALUES (900, 1, 'BANCACT', 'V');
+        SET IDENTITY_INSERT rcs.Action OFF;
+        SET IDENTITY_INSERT rcs.EvenementRegistre ON;
+        INSERT INTO rcs.EvenementRegistre (Id, IdAction, DateEffet, Texte, Ordre, TypeEvenement) VALUES (901, 900, '20210101', 'Autre chose', 1, 'M01'), (902, 900, '20211215', 'Transfert du siège', 1, 'M01');
+        SET IDENTITY_INSERT rcs.EvenementRegistre OFF;
         INSERT INTO v2.MUTATION_FONDS (MTFND_ID_MTFND, MTFND_TEXTE_ACTE, MTFND_JOURNAL_ANNONCES, MTFND_DATE_JAL_1, MTFND_LIEN_DATES_JAL, MTFND_DATE_JAL_2, MTFND_MONTANT) VALUES
             (80, NULL, 'AFF', '20231201', 'RE', '20231208', 50000), (81, 'mutation sans montant', 'AFF', '20231201', NULL, NULL, -1);
         INSERT INTO v2.ENTOURAGE (ENTRG_ID_ENTRG, ENTRG_ID_ETBLS, ENTRG_ROLE_ENTOURAGE, ENTRG_NUM_ORDRE, ENTRG_CIVILITE, ENTRG_DENOMINATION, ENTRG_NUM_SIREN, ENTRG_FORME_JURIDIQUE_UTI, ENTRG_SUPPRIME) VALUES
             (90, 42, 'PE', 1, 'PM', 'ANCIEN BOULANGER', '111222333', 'RL', 0), (91, 42, 'PE', 2, 'PM', 'PARTI', NULL, NULL, 1),   -- écarté : supprimé
             (92, 42, 'PPRO', 3, 'PM', 'PROPRIETAIRE', NULL, NULL, 0), (93, 42, 'XX', 4, 'PM', 'NE SE TRANSMET PAS', NULL, NULL, 0);
         INSERT INTO v2.CAPITAL VALUES (60, 11, 'EUR', 1000, 0, NULL, NULL);
-        INSERT INTO v2.EXERCICE VALUES (61, 1, '1', '20230630'), (62, 1, '2', '20240630');
+        SET IDENTITY_INSERT rcs.Exercice ON;
+        INSERT INTO rcs.Exercice (Id, IdDossier, TypeExercice, DateCloture, Ordre, EtatDca) VALUES (61, 1, '1', '20230630', 1, '00'), (62, 1, '2', '20240630', 1, '00');
+        SET IDENTITY_INSERT rcs.Exercice OFF;
         -- Les dirigeants, lus dans l'ordre de RIG v2 (1 à 5) et non dans celui de leur saisie ; le sixième est supprimé.
         INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_ID_ADRBS, DRGNT_FONCTION_DIRIGEANT, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_ADRESSE_OCCULTEE) VALUES
             (70, 1, 7, 'CCT', 5, 0, 0), (71, 1, 2, 'PRPM', 1, 0, 0), (72, 1, 7, 'ADM', 2, 0, 0), (73, 1, 6, 'DG', 3, 0, 1), (74, 1, 2, 'ADM', 4, 0, NULL), (75, 1, 5, 'DG', 100006, 1, 0);
@@ -222,10 +219,12 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         -- Le conjoint du dirigeant occulté, au même domicile, sans être marqué lui-même.
         INSERT INTO v2.SITUATION_MATRIMO (MTRMN_ID_MTRMN, MTRMN_ID_ADRBS, MTRMN_NOM_CONJOINT, MTRMN_PRENOMS_CONJOINT, MTRMN_ADRESSE_OCCULTEE) VALUES (63, 6, 'EPOUSE', 'Nora', 0);
         INSERT INTO v2.HORS_RESSORT (HRRSS_ID_HRRSS, HRRSS_ID_DSRCS, HRRSS_NUM_ORDRE, HRRSS_CODE_GREFFE, HRRSS_TYPE_RCS, HRRSS_SUPPRIME) VALUES (95, 1, 1, '6901', 'B2', 0), (96, 1, 2, '6901', 'B2', 1), (97, 1, 3, '6901', NULL, 0);
-        INSERT INTO v2.OBSERVATION_RCS VALUES (1, 'Non révélable.'), (2, 'Première ligne.' + CHAR(13) + CHAR(10) + '- Seconde ligne.'), (3, 'Réduction du capital.'), (4, 'Jamais transmise.');
-        INSERT INTO v2.OFFICE_PC VALUES (5, 'Jugement du tribunal.');
-        INSERT INTO v2.MENTION_OBSERVATION VALUES (1, 1, 1, NULL, NULL, 1, 0, 1, '20220103', 'DIV', 'F22/000094'), (2, 1, 2, NULL, NULL, 2, 1, 1, '20230405', 'DIV', 'F23/000012'),
-            (3, 1, 3, NULL, NULL, 3, 1, 1, '20240506', 'CAP', 'F24/000001'), (4, 1, 4, NULL, NULL, 4, 0, 0, '20240506', 'DIV', 'F24/000002'), (5, 1, NULL, 5, NULL, 5, 1, 0, '20250607', 'RJ', NULL);
+        SET IDENTITY_INSERT rcs.Mention ON;
+        INSERT INTO rcs.Mention (Id, IdDossier, Ordre, EstDiffusable, EstDiffusableHistorique, DateMention, TypeMention, NumeroMention) VALUES (1, 1, 1, 0, 1, '20220103', 'DIV', 'F22/000094'), (2, 1, 2, 1, 1, '20230405', 'DIV', 'F23/000012'),
+            (3, 1, 3, 1, 1, '20240506', 'CAP', 'F24/000001'), (4, 1, 4, 0, 0, '20240506', 'DIV', 'F24/000002'), (5, 1, 5, 1, 0, '20250607', 'RJ', NULL);
+        SET IDENTITY_INSERT rcs.Mention OFF;
+        UPDATE m SET Texte = v.Texte FROM rcs.Mention AS m JOIN (VALUES (1, 'Non révélable.'), (2, 'Première ligne.' + CHAR(13) + CHAR(10) + '- Seconde ligne.'),
+            (3, 'Réduction du capital.'), (4, 'Jamais transmise.'), (5, 'Jugement du tribunal.')) AS v (Id, Texte) ON v.Id = m.Id;
         """;
 
     public async Task JouerAsync()
@@ -234,7 +233,7 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
         await using var cn = await OuvrirAsync(b.Connexion);
         await ExecuterAsync(cn, Tables);
-        await ExecuterAsync(cn, Lignes);
+        await LiensDuJeu.PoserAsync(b.Connexion, () => ExecuterAsync(cn, Lignes));
         Task<DossierLu?> Lire(string numero) => LectureDossier.LireAsync(cn, Greffe, numero, CancellationToken.None);
 
         var zeit = (await Lire("2022 b 00001"))!;
@@ -434,7 +433,7 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         var d = JsonSerializer.Deserialize<DonneesDev>(
-            await File.ReadAllTextAsync(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json")), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+            await File.ReadAllTextAsync(JeuDeDev.Fichier), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
         string Connexion(string nomBase) => new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { DataSource = d.Serveur, InitialCatalog = nomBase }.ConnectionString;
         await using var copie = await OuvrirAsync(Connexion(d.Copie));
         await using var v3 = await OuvrirAsync(Connexion(d.BaseV3));

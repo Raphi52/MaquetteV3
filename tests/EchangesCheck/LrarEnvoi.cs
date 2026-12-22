@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging.Abstractions;
+using RigV3.Bancs;
 using RigV3.Base;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,7 +52,7 @@ internal static class BancEnvoiLrar
         var a = Pdf(3);
         var b = Pdf(1);
         await Sql(Tables);
-        await Sql(Jeu, ("@a", a), ("@b", b));
+        await LiensDuJeu.PoserAsync(baseTest.Connexion, () => Sql(Jeu, ("@a", a), ("@b", b)));
         var inactif = new EnvoiLrar(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             [RetoursLrarLaPoste.CleGreffes] = greffe, [RetoursLrarLaPoste.CleBasePlieuse] = baseTest.Connexion
@@ -136,17 +137,19 @@ internal static class BancEnvoiLrar
             cmd.Parameters.AddWithValue("@n", p.Numero);
             await using var r = await cmd.ExecuteReaderAsync();
             var ok = true;
+            var lu = new List<string>();
             for (int j = 0; j < p.Ids.Length; j++)
             {
                 var premierPdf = p.Ids[j] is 11 or 13;
-                ok &= await r.ReadAsync() && r.GetString(0) == p.Adresse && r.GetBoolean(1) == p.Garde && r.GetString(2) == p.Mode.ToString()
+                if (await r.ReadAsync()) lu.Add($"{r[0]} | {r[1]} | {r[2]} | {r[3]} | {r[4]} | {r[5]} | {((byte[])r[6]).Length} o | {r[7]} | {r[8]} | {r[9]} | {r[10]} | {r[11]} (V2 : {p.Adresse} | {p.Garde} | {p.Mode} | {p.Cip} | {j} | {p.Ids[j]} | {(premierPdf ? a : b).Length} o | {p.Etats[j]} | {p.Numeros[j]} | {p.Reference})"); else { ok = false; break; }
+                ok &= r.GetString(0) == p.Adresse && r.GetBoolean(1) == p.Garde && r.GetString(2) == p.Mode.ToString()
                     && (r.GetString(3) == "1") == p.Cip && r.GetInt32(4) == j && r.GetInt32(5) == p.Ids[j]
                     && ((byte[])r[6]).SequenceEqual(premierPdf ? a : b) && r.GetInt32(7) == (premierPdf ? 3 : 1)
                     && r.GetString(8) == p.Etats[j] && (r[9] as string) == p.Numeros[j]
                     && r.GetString(10) == (p.Numero.StartsWith("EDT") ? "DemandeEdition" : "LigneEdition")
                     && (r[11] as string) == p.Reference;
             }
-            exiger(ok && !await r.ReadAsync(), $"LRAR : V2/V3 {p.Numero}, adresse, garde, mode, pièces, états, contenu PDF et ordre");
+            exiger(ok && !await r.ReadAsync(), $"LRAR : V2/V3 {p.Numero}, adresse, garde, mode, pièces, états, contenu PDF et ordre{(ok ? "" : " : " + string.Join(" ; ", lu).ReplaceLineEndings(" / "))}");
         }
         exiger(await Nombre("""
             SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE WHERE IENV_CIP_REF_CLIENT='REFTEST/XX' AND IENV_NB_FEUILLE=5 AND IENV_NB_PAGES=7
@@ -345,14 +348,17 @@ internal static class BancEnvoiLrar
         -- La référence du pli de la demande 3, sans entité mère (V2 ddc54e7cd, DemandeEdition.cs:1124-1158) : son n° indicatif, blanc, est
         -- passé comme en V2 (IsNullOrWhiteSpace) ; c'est le n° de gestion de son dossier RCS 20 qui s'imprime, « 2020B00020/XX ».
         UPDATE v2.DEMANDE SET DMND_NUM_INDICATIF='   ' WHERE DMND_ID_DMND=3;
-        SET IDENTITY_INSERT rec.Entreprise ON;
-        INSERT rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES (20, '437000020', '', 'TEST B SARL', 'RL', 'C', 0);
-        SET IDENTITY_INSERT rec.Entreprise OFF;
-        SET IDENTITY_INSERT rec.DossierRcs ON;
-        INSERT rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
-            DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-        VALUES (20, 20, 'B1', '2020B00020', '437000020', '20200115', 'C', 0, 0, '20200115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-        SET IDENTITY_INSERT rec.DossierRcs OFF;
+        SET IDENTITY_INSERT rcs.Personne ON;
+        INSERT INTO rcs.Personne (Id, Nature) VALUES (20, 'Morale');
+        SET IDENTITY_INSERT rcs.Personne OFF;
+        SET IDENTITY_INSERT rcs.Identite ON;
+        INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES
+            (20, 20, '437000020', NULL, 'TEST B SARL', 'RL');
+        SET IDENTITY_INSERT rcs.Identite OFF;
+        SET IDENTITY_INSERT rcs.Dossier ON;
+        INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+        VALUES (20, 20, 'B1', '2020B00020', '437000020', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0);
+        SET IDENTITY_INSERT rcs.Dossier OFF;
         INSERT v2.DEMANDE_EDITION VALUES
             (11,1,'AMIJUD','G','P',2,72,'TEST A','RUE A',NULL,'LETTRE','A',1,2,0,'SB',NULL,'INSTANCE','INST-8',NULL),
             (12,1,'AMIJUD','G','P',1,64,'TEST A','RUE A',NULL,'ENTETE','B',1,1,0,'NORMAL',NULL,NULL,NULL,NULL),
