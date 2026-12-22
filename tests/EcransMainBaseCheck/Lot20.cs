@@ -208,12 +208,10 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
                 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Prenom, FormeJuridique)
                 VALUES (@id, @id, NULL, NULL, @nom, NULL, 'RL');
                 SET IDENTITY_INSERT rcs.Identite OFF;
-                SET IDENTITY_INSERT rec.DossierRcs ON;
-                INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-                    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-                    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateRadiation)
-                VALUES (@id, @id, @type, @gestion, NULL, '19800101', 'C', 0, 0, '19800101', 'R', 'C', 0, 0, 0, 0, 0, 0, 0, @rad);
-                SET IDENTITY_INSERT rec.DossierRcs OFF;
+                SET IDENTITY_INSERT rcs.Dossier ON;
+                INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation)
+                VALUES (@id, @id, @type, @gestion, NULL, '19800101', 'C', 0, '19800101', '5', 0, 0, 0, 0, 0, @rad);
+                SET IDENTITY_INSERT rcs.Dossier OFF;
                 """, [("@id", id), ("@nom", nom), ("@type", type), ("@gestion", $"1991B{id % 100000:00000}"), ("@rad", radiation)]);
         await Dossier(3000201, "ARCHIVE UN", "B1", new DateTime(1991, 3, 10));
         await Dossier(3000202, "ARCHIVE DEUX", "B2", new DateTime(1991, 2, 1));
@@ -223,10 +221,10 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
         await Sql("""
             IF OBJECT_ID(N'v2.ACTION_RCS_GED_ANNEXES') IS NULL
                 CREATE TABLE v2.ACTION_RCS_GED_ANNEXES (ACRGA_ID_ACRGA int NOT NULL PRIMARY KEY, ACRGA_ID_ACTRC int NULL, ACRGA_LIBELLE_PIECE varchar(250) NULL);
-            SET IDENTITY_INSERT rec.ActionRegistre ON;
-            INSERT INTO rec.ActionRegistre (Id, IdDossier, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-                (3000211, 3000203, 'BANC20', 'C', 'V', 0), (3000212, 3000201, 'BANC20', 'C', 'V', 0);
-            SET IDENTITY_INSERT rec.ActionRegistre OFF;
+            SET IDENTITY_INSERT rcs.Action ON;
+            INSERT INTO rcs.Action (Id, IdDossier, CodeProcessus, EtatAction) VALUES
+                (3000211, 3000203, 'BANC20', '2'), (3000212, 3000201, 'BANC20', '2');
+            SET IDENTITY_INSERT rcs.Action OFF;
             INSERT INTO v2.ACTION_RCS_GED_ANNEXES (ACRGA_ID_ACRGA, ACRGA_ID_ACTRC, ACRGA_LIBELLE_PIECE) VALUES
                 (3000221, 3000211, 'Historique des FORMALITES'), (3000222, 3000212, 'Autre annexe');
             """, []);

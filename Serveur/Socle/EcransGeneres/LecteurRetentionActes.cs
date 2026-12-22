@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   « Numerise(e) », suivis de « (marque(e) a ne pas envoyer) » si l'etat GEIDE n'est pas 1 ou si l'image n'est pas a
 ///   transferer -- deux fois si les deux, comme la V2 ; « NC » pour le compte de resultat d'un depot dont le resultat n'est
 ///   pas confidentiel.
-/// Dans la base V3, ACTION_RCS est rec.ActionRegistre (IdDepot), DOSSIER_RCS rec.DossierRcs (Serveur/Recopie/FichesV3.cs) ;
+/// Dans la base V3, ACTION_RCS est rcs.Action (IdDepot), DOSSIER_RCS rcs.Dossier (Serveur/Recopie/FichesV3.cs) ;
 /// DEPOT_RCS, ACTE_DEPOSE et CATEGORIE_DEPOT sont les tables V2 (v2.*). Ecart assume (le meme que LecteurActesWebNonTransmis) :
 /// la V2 joint ACTION_RCS ligne a ligne et montrait un depot a deux actions deux fois ; ici une ligne par depot (sa premiere
 /// action qui a un dossier).
@@ -63,43 +63,43 @@ internal sealed class LecteurRetentionActes : IRechercheEcran
 
     // Une piece prete (Metier.cs:129-132, 141-144, 153-156).
     private const string Prete = """
-        t.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC AND t.ACTDP_EDI_INFOGREFFE_Etat_GEIDE = '1' AND t.ACTDP_GUID_VIDIGED IS NOT NULL
-        AND t.ACTDP_EDI_INFOGREFFE_Image_ATransferer = 1
+        t.IdDepot = p.Id AND t.EtatInfogreffe = '1' AND t.GuidDocument IS NOT NULL
+        AND t.EstImageATransferer = 1
         """;
 
     // Le libelle d'une piece (Metier.cs:15-69), « Absent du depot » / « Non numerise » / « Numerise » + marques.
     private static string Piece(string alias, string absent, string nonNumerise, string numerise, string marque) => $"""
-        CASE WHEN {alias}.ACTDP_ID_ACDPS IS NULL THEN '{absent}'
-             ELSE CASE WHEN {alias}.ACTDP_GUID_VIDIGED IS NULL THEN '{nonNumerise}' ELSE '{numerise}' END
-                  + CASE WHEN {alias}.ACTDP_EDI_INFOGREFFE_Etat_GEIDE <> '1' THEN '  ({marque} à ne pas envoyer)' ELSE '' END
-                  + CASE WHEN {alias}.ACTDP_EDI_INFOGREFFE_Image_ATransferer <> 1 THEN '  ({marque} à ne pas envoyer)' ELSE '' END
+        CASE WHEN {alias}.Id IS NULL THEN '{absent}'
+             ELSE CASE WHEN {alias}.GuidDocument IS NULL THEN '{nonNumerise}' ELSE '{numerise}' END
+                  + CASE WHEN {alias}.EtatInfogreffe <> '1' THEN '  ({marque} à ne pas envoyer)' ELSE '' END
+                  + CASE WHEN {alias}.EstImageATransferer <> 1 THEN '  ({marque} à ne pas envoyer)' ELSE '' END
         END
         """;
 
     private static readonly string Requete = $"""
-        SELECT TOP (@plafond) p.DPTRC_NUM_DEPOT, p.DPTRC_DATE, s.NumeroGestion, e.Denomination,
-               CASE WHEN p.DPTRC_DIFFUSABILITE_CONFIDENTIELLE = 1 THEN '{Bilan}' ELSE '{CompteResultat}' END AS Confidentialite,
+        SELECT TOP (@plafond) p.NumeroDepot AS DPTRC_NUM_DEPOT, p.DateDepot AS DPTRC_DATE, s.NumeroGestion, e.Denomination,
+               CASE WHEN p.EstConfidentiel = 1 THEN '{Bilan}' ELSE '{CompteResultat}' END AS Confidentialite,
                {Piece("Confi", "Absente du dépôt", "Non numérisée", "Numérisée", "marquée")} AS DeclaConfi,
                {Piece("Bila", "Absent du dépôt", "Non numérisé", "Numérisé", "marqué")} AS Bilan,
-               CASE WHEN p.DPTRC_RESULTAT_CONFIDENTIEL <> 1 THEN 'NC'
+               CASE WHEN p.EstResultatConfidentiel <> 1 THEN 'NC'
                     ELSE {Piece("Resul", "Absent du dépôt", "Non numérisé", "Numérisé", "marqué")} END AS CompteResultat,
                COUNT(*) OVER () AS Total
-        FROM v2.DEPOT_RCS AS p
-        CROSS APPLY (SELECT TOP (1) d.NumeroGestion, d.IdEntreprise FROM rec.ActionRegistre AS a
-                     JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier
-                     WHERE a.IdDepot = p.DPTRC_ID_DPTRC ORDER BY a.Id) AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        JOIN v2.CATEGORIE_DEPOT AS c ON c.R_CATEGORIED_VALEUR = p.DPTRC_CATEGORIE_DEPOT AND c.R_CATEGORIED_COMPTES_ANNUEL = 1
-        OUTER APPLY (SELECT TOP (1) * FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC AND x.ACTDP_ABREGE_PIECE = 'BILA' ORDER BY x.ACTDP_ID_ACDPS) AS Bila
-        OUTER APPLY (SELECT TOP (1) * FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC AND x.ACTDP_ABREGE_PIECE = 'CONFI' ORDER BY x.ACTDP_ID_ACDPS) AS Confi
-        OUTER APPLY (SELECT TOP (1) * FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC AND x.ACTDP_ABREGE_PIECE = 'RESUL' ORDER BY x.ACTDP_ID_ACDPS) AS Resul
-        WHERE p.DPTRC_NUM_DEPOT_REMPLACE IS NULL /*filtres*/
-          AND EXISTS (SELECT 1 FROM v2.ACTE_DEPOSE AS t WHERE {Prete} AND t.ACTDP_ABREGE_PIECE IN ('BILA', 'CONFI', 'RESUL'))
-          AND ((p.DPTRC_DIFFUSABILITE_CONFIDENTIELLE = 1
-                AND (SELECT COUNT(*) FROM v2.ACTE_DEPOSE AS t WHERE {Prete} AND t.ACTDP_ABREGE_PIECE IN ('BILA', 'CONFI')) <> 2)
-               OR (p.DPTRC_RESULTAT_CONFIDENTIEL = 1
-                AND (SELECT COUNT(*) FROM v2.ACTE_DEPOSE AS t WHERE {Prete} AND t.ACTDP_ABREGE_PIECE IN ('BILA', 'CONFI', 'RESUL')) <> 3))
-        ORDER BY Confidentialite, p.DPTRC_NUM_DEPOT DESC
+        FROM rcs.Depot AS p
+        CROSS APPLY (SELECT TOP (1) d.NumeroGestion, d.IdIdentite FROM rcs.Action AS a
+                     JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
+                     WHERE a.IdDepot = p.Id ORDER BY a.Id) AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        JOIN rcs.CategorieDepot AS c ON c.Code = p.CategorieDepot AND c.EstComptesAnnuels = 1
+        OUTER APPLY (SELECT TOP (1) * FROM rcs.ActeDepose AS x WHERE x.IdDepot = p.Id AND x.TypeActe = 'BILA' ORDER BY x.Id) AS Bila
+        OUTER APPLY (SELECT TOP (1) * FROM rcs.ActeDepose AS x WHERE x.IdDepot = p.Id AND x.TypeActe = 'CONFI' ORDER BY x.Id) AS Confi
+        OUTER APPLY (SELECT TOP (1) * FROM rcs.ActeDepose AS x WHERE x.IdDepot = p.Id AND x.TypeActe = 'RESUL' ORDER BY x.Id) AS Resul
+        WHERE p.NumeroDepotRemplace IS NULL /*filtres*/
+          AND EXISTS (SELECT 1 FROM rcs.ActeDepose AS t WHERE {Prete} AND t.TypeActe IN ('BILA', 'CONFI', 'RESUL'))
+          AND ((p.EstConfidentiel = 1
+                AND (SELECT COUNT(*) FROM rcs.ActeDepose AS t WHERE {Prete} AND t.TypeActe IN ('BILA', 'CONFI')) <> 2)
+               OR (p.EstResultatConfidentiel = 1
+                AND (SELECT COUNT(*) FROM rcs.ActeDepose AS t WHERE {Prete} AND t.TypeActe IN ('BILA', 'CONFI', 'RESUL')) <> 3))
+        ORDER BY Confidentialite, p.NumeroDepot DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -109,9 +109,9 @@ internal sealed class LecteurRetentionActes : IRechercheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("(p.DPTRC_NUM_DEPOT LIKE @texte OR s.NumeroGestion LIKE @texte OR e.Denomination LIKE @texte)",
+            f.Ajouter("(p.NumeroDepot LIKE @texte OR s.NumeroGestion LIKE @texte OR e.Denomination LIKE @texte)",
                 ("@texte", FormeLigne.Contient(recherche.Texte.Replace(" ", "", StringComparison.Ordinal))));
-        if (recherche.Critere(CritereDepot) is { Length: > 0 } depot) f.Ajouter("p.DPTRC_NUM_DEPOT = @depot", ("@depot", depot.Trim()));
+        if (recherche.Critere(CritereDepot) is { Length: > 0 } depot) f.Ajouter("p.NumeroDepot = @depot", ("@depot", depot.Trim()));
         if (recherche.Critere(CritereDossier) is { Length: > 0 } dossier)
             f.Ajouter("s.NumeroGestion = @dossier", ("@dossier", dossier.Replace(" ", "", StringComparison.Ordinal)));
         if (recherche.Critere(CritereAnomalies) is { Length: > 0 } anomalies)
@@ -120,9 +120,9 @@ internal sealed class LecteurRetentionActes : IRechercheEcran
             foreach (var a in anomalies.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 clauses.Add(a switch
                 {
-                    NonNumerisees => $"({NonNumerisee("Bila")} OR {NonNumerisee("Confi")} OR (p.DPTRC_RESULTAT_CONFIDENTIEL = 1 AND {NonNumerisee("Resul")}))",
-                    Absentes => "(Bila.ACTDP_ID_ACDPS IS NULL OR Confi.ACTDP_ID_ACDPS IS NULL OR (p.DPTRC_RESULTAT_CONFIDENTIEL = 1 AND Resul.ACTDP_ID_ACDPS IS NULL))",
-                    MarqueesNePasEnvoyer => $"({Marquee("Bila")} OR {Marquee("Confi")} OR (p.DPTRC_RESULTAT_CONFIDENTIEL = 1 AND {Marquee("Resul")}))",
+                    NonNumerisees => $"({NonNumerisee("Bila")} OR {NonNumerisee("Confi")} OR (p.EstResultatConfidentiel = 1 AND {NonNumerisee("Resul")}))",
+                    Absentes => "(Bila.Id IS NULL OR Confi.Id IS NULL OR (p.EstResultatConfidentiel = 1 AND Resul.Id IS NULL))",
+                    MarqueesNePasEnvoyer => $"({Marquee("Bila")} OR {Marquee("Confi")} OR (p.EstResultatConfidentiel = 1 AND {Marquee("Resul")}))",
                     _ => "1 = 0",
                 });
             f.Ajouter(string.Join(" OR ", clauses));
@@ -133,11 +133,11 @@ internal sealed class LecteurRetentionActes : IRechercheEcran
     // Les anomalies de Metier.cs:190-205 : la piece presente, non numerisee (l'egalite au libelle seul, sans marque, comme la V2) ; numerisee
     // et marquee une seule fois a ne pas envoyer (« Numérisé  (marqué à ne pas envoyer) », au mot pres).
     private static string NonNumerisee(string alias)
-        => $"({alias}.ACTDP_ID_ACDPS IS NOT NULL AND {alias}.ACTDP_GUID_VIDIGED IS NULL AND {alias}.ACTDP_EDI_INFOGREFFE_Etat_GEIDE = '1' AND {alias}.ACTDP_EDI_INFOGREFFE_Image_ATransferer = 1)";
+        => $"({alias}.Id IS NOT NULL AND {alias}.GuidDocument IS NULL AND {alias}.EtatInfogreffe = '1' AND {alias}.EstImageATransferer = 1)";
 
     private static string Marquee(string alias)
-        => $"({alias}.ACTDP_ID_ACDPS IS NOT NULL AND {alias}.ACTDP_GUID_VIDIGED IS NOT NULL AND " +
-           $"(CASE WHEN {alias}.ACTDP_EDI_INFOGREFFE_Etat_GEIDE <> '1' THEN 1 ELSE 0 END + CASE WHEN {alias}.ACTDP_EDI_INFOGREFFE_Image_ATransferer <> 1 THEN 1 ELSE 0 END) = 1)";
+        => $"({alias}.Id IS NOT NULL AND {alias}.GuidDocument IS NOT NULL AND " +
+           $"(CASE WHEN {alias}.EtatInfogreffe <> '1' THEN 1 ELSE 0 END + CASE WHEN {alias}.EstImageATransferer <> 1 THEN 1 ELSE 0 END) = 1)";
 
     private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct,

@@ -125,8 +125,8 @@ public static class DecisionsCommandesWeb
             exemplaires = Math.Max(1, c.Nombre);
             var dossier = (await Lire($"""
                 SELECT e.Id,e.SirenDeclare,{(ni ? "d.NINSC_NUM_NON_INSCRIT" : "d.NumeroGestion")},e.Denomination,{(ni ? "NULL,d.NINSC_DATE_RADIATION" : "d.TypeRcs,d.DateRadiation")}
-                FROM {(ni ? "v2.NON_INSCRIT" : "rec.DossierRcs")} AS d WITH (HOLDLOCK)
-                JOIN rcs.Identite AS e WITH (HOLDLOCK) ON e.Id={(ni ? "d.NINSC_ID_RPRTR" : "d.IdEntreprise")} WHERE {(ni ? "d.NINSC_ID_NINSC" : "d.Id")}=@id
+                FROM {(ni ? "v2.NON_INSCRIT" : "rcs.Dossier")} AS d WITH (HOLDLOCK)
+                JOIN rcs.Identite AS e WITH (HOLDLOCK) ON e.Id={(ni ? "d.NINSC_ID_RPRTR" : "d.IdIdentite")} WHERE {(ni ? "d.NINSC_ID_NINSC" : "d.Id")}=@id
                 """, r => new { Entreprise = r.GetInt32(0), Siren = Texte(r,1), Gestion = Texte(r,2), Nom = Texte(r,3),
                     Type = Texte(r,4), Radiation = Date(r,5) }, ("@id",cible))).SingleOrDefault();
             if (dossier is null) return Refuser(EcritureCommandesWeb.CibleDisparue);
@@ -223,8 +223,8 @@ public static class DecisionsCommandesWeb
             {
                 // DossierX2PlusRecent.cs:56-75, CertificatsFailliteRepository.cs:259-305.
                 var secondaire = await Lire($"""
-                    SELECT TOP (1) d.TypeRcs FROM rec.DossierRcs AS d WITH (HOLDLOCK)
-                    WHERE {PersonnesRcs.MemePersonne("d.IdEntreprise", "@e")} AND d.DateRadiation IS NULL AND LEN(d.TypeRcs)=2
+                    SELECT TOP (1) d.TypeRcs FROM rcs.Dossier AS d WITH (HOLDLOCK)
+                    WHERE {PersonnesRcs.MemePersonne("d.IdIdentite", "@e")} AND d.DateRadiation IS NULL AND LEN(d.TypeRcs)=2
                       AND (RIGHT(d.TypeRcs,1)='1' OR (RIGHT(d.TypeRcs,1)='2' AND d.Id<>@id))
                     ORDER BY d.DateImmatriculation DESC,d.Id DESC
                     """, r => Texte(r,0), ("@e",entreprise), ("@id",ni ? -1 : cible));
@@ -232,10 +232,10 @@ public static class DecisionsCommandesWeb
                 if (!ni)
                 {
                     var mention = await Lire("""
-                        SELECT TOP (1) m.MNTOB_ID_OBSRC FROM v2.MENTION_OBSERVATION AS m WITH (HOLDLOCK)
-                        JOIN v2.CODE_MENTION AS t WITH (HOLDLOCK) ON t.R_CODEMENTIO_VALEUR=m.MNTOB_CODE_MENTION
-                        WHERE m.MNTOB_ID_DSRCS=@id AND m.MNTOB_DIFFUSABLE=1 AND m.MNTOB_ID_OBSRC IS NOT NULL
-                          AND t.R_CODEMENTIO_TYPE_MENTION='P' ORDER BY m.MNTOB_ID_OBSRC DESC
+                        SELECT TOP (1) m.Id FROM rcs.Mention AS m WITH (HOLDLOCK)
+                        JOIN rcs.TypeMention AS t WITH (HOLDLOCK) ON t.Code=m.TypeMention
+                        WHERE m.IdDossier=@id AND m.EstDiffusable=1 AND m.Texte IS NOT NULL
+                          AND t.Nature='P' ORDER BY m.Id DESC
                         """, r => Texte(r,0), ("@id",cible));
                     if (mention.Count > 0) reserves.Add("Mention de procédure collective à vérifier.");
                 }
@@ -395,8 +395,8 @@ public static class DecisionsCommandesWeb
             var derniere = (await Lire("""
                 SELECT TOP (1) p.PSSGC_DATE_CFE,a.Id,a.IdPassageCfe FROM rcs.Identite AS e WITH (HOLDLOCK)
                 JOIN rcs.Identite AS ie WITH (HOLDLOCK) ON ie.IdPersonne=e.IdPersonne
-                JOIN rec.DossierRcs AS d WITH (HOLDLOCK) ON d.IdEntreprise=ie.Id
-                JOIN rec.ActionRegistre AS a WITH (HOLDLOCK) ON a.IdDossier=d.Id
+                JOIN rcs.Dossier AS d WITH (HOLDLOCK) ON d.IdIdentite=ie.Id
+                JOIN rcs.Action AS a WITH (HOLDLOCK) ON a.IdDossier=d.Id
                 JOIN v2.PASSAGE_CFE AS p WITH (HOLDLOCK) ON p.PSSGC_ID_PSSCF=a.IdPassageCfe
                 WHERE p.PSSGC_DATE_CFE IS NOT NULL AND ((@s<>'' AND e.SirenDeclare=@s) OR (@s='' AND e.Id=@e))
                 ORDER BY p.PSSGC_DATE_CFE DESC,a.Id DESC
@@ -437,10 +437,10 @@ public static class DecisionsCommandesWeb
             if (!ni && type == "CNO-RC")
             {
                 var operations = await Lire("""
-                    SELECT d.DPTRC_ID_DPTRC,d.DPTRC_NUM_DEPOT,d.DPTRC_DATE,a.Id,e.EVNRC_DATE_EFFET FROM rec.ActionRegistre AS a WITH (HOLDLOCK)
-                    JOIN v2.EVENEMENT_RCS AS e WITH (HOLDLOCK) ON e.EVNRC_ID_ACTRC=a.Id
-                    JOIN v2.DEPOT_RCS AS d WITH (HOLDLOCK) ON d.DPTRC_ID_DPTRC=a.IdDepot
-                    WHERE a.IdDossier=@id AND UPPER(e.EVNRC_CODE_EVENEMENT_RCS)='RCAP' ORDER BY d.DPTRC_ID_DPTRC,a.Id,e.EVNRC_NUM_ORDRE
+                    SELECT d.Id AS DPTRC_ID_DPTRC,d.NumeroDepot AS DPTRC_NUM_DEPOT,d.DateDepot AS DPTRC_DATE,a.Id,e.DateEffet AS EVNRC_DATE_EFFET FROM rcs.Action AS a WITH (HOLDLOCK)
+                    JOIN rcs.EvenementRegistre AS e WITH (HOLDLOCK) ON e.IdAction=a.Id
+                    JOIN rcs.Depot AS d WITH (HOLDLOCK) ON d.Id=a.IdDepot
+                    WHERE a.IdDossier=@id AND UPPER(e.TypeEvenement)='RCAP' ORDER BY d.Id,a.Id,e.Ordre
                     """, r => new { Id = r.GetInt32(0), Numero = Texte(r,1), Depot = Date(r,2), Action = r.GetInt32(3), Effet = Date(r,4) },
                     ("@id",cible));
                 absente = operations.Count == 0;
@@ -450,14 +450,14 @@ public static class DecisionsCommandesWeb
                 if (fusion)
                 {
                     var projets = await Lire("""
-                        SELECT a.Id,e.EVNRC_NUM_ORDRE,e.EVNRC_CODE_EVENEMENT_RCS,e.EVNRC_DATE_EFFET,
-                               i.INSRC_NUM_CHRONO,i.INSRC_DATE_FORMALITE,d.DPTRC_NUM_DEPOT,d.DPTRC_DATE
-                        FROM rec.ActionRegistre AS a WITH (HOLDLOCK)
-                        JOIN v2.EVENEMENT_RCS AS e WITH (HOLDLOCK) ON e.EVNRC_ID_ACTRC=a.Id
-                        LEFT JOIN v2.INSCRIPTION_RCS AS i WITH (HOLDLOCK) ON i.INSRC_ID_INSRC=a.IdInscriptionRegistre
-                        LEFT JOIN v2.DEPOT_RCS AS d WITH (HOLDLOCK) ON d.DPTRC_ID_DPTRC=a.IdDepot
-                        WHERE a.IdDossier=@id AND (UPPER(e.EVNRC_CODE_EVENEMENT_RCS) LIKE 'PFU%' OR UPPER(e.EVNRC_CODE_EVENEMENT_RCS) IN ('PSCIS','APAF'))
-                        ORDER BY e.EVNRC_DATE_EFFET DESC,e.EVNRC_CODE_EVENEMENT_RCS,a.Id,e.EVNRC_NUM_ORDRE
+                        SELECT a.Id,e.Ordre AS EVNRC_NUM_ORDRE,e.TypeEvenement AS EVNRC_CODE_EVENEMENT_RCS,e.DateEffet AS EVNRC_DATE_EFFET,
+                               i.NumeroChrono AS INSRC_NUM_CHRONO,i.DateFormalite AS INSRC_DATE_FORMALITE,d.NumeroDepot AS DPTRC_NUM_DEPOT,d.DateDepot AS DPTRC_DATE
+                        FROM rcs.Action AS a WITH (HOLDLOCK)
+                        JOIN rcs.EvenementRegistre AS e WITH (HOLDLOCK) ON e.IdAction=a.Id
+                        LEFT JOIN rcs.InscriptionRegistre AS i WITH (HOLDLOCK) ON i.Id=a.IdInscriptionRegistre
+                        LEFT JOIN rcs.Depot AS d WITH (HOLDLOCK) ON d.Id=a.IdDepot
+                        WHERE a.IdDossier=@id AND (UPPER(e.TypeEvenement) LIKE 'PFU%' OR UPPER(e.TypeEvenement) IN ('PSCIS','APAF'))
+                        ORDER BY e.DateEffet DESC,e.TypeEvenement,a.Id,e.Ordre
                         """, r => new ProjetFusionLu($"{r[0]}-{r[1]}", Texte(r,2), Date(r,3),
                             Texte(r,4).Length > 0 ? Texte(r,4) : Texte(r,6), Date(r,Texte(r,4).Length > 0 ? 5 : 7)), ("@id",cible));
                     vue = vue with { Projets = [.. projets] };
@@ -471,17 +471,17 @@ public static class DecisionsCommandesWeb
                     SELECT pm.INSPM_DISSO_JAL_DATE FROM v2.INSCRIT_PM AS pm WITH (HOLDLOCK)
                     JOIN v2.JOURNAL_ANNONCES AS j WITH (HOLDLOCK) ON j.R_JOURNALANN_VALEUR=pm.INSPM_JOURNAL_ANNONCES
                     WHERE pm.INSPM_ID_DSRCS=@id AND EXISTS (
-                      SELECT 1 FROM rec.ActionRegistre AS a WITH (HOLDLOCK)
-                      JOIN v2.EVENEMENT_RCS AS e WITH (HOLDLOCK) ON e.EVNRC_ID_ACTRC=a.Id
-                      WHERE a.IdDossier=@id AND UPPER(e.EVNRC_CODE_EVENEMENT_RCS)='TUPA')
+                      SELECT 1 FROM rcs.Action AS a WITH (HOLDLOCK)
+                      JOIN rcs.EvenementRegistre AS e WITH (HOLDLOCK) ON e.IdAction=a.Id
+                      WHERE a.IdDossier=@id AND UPPER(e.TypeEvenement)='TUPA')
                     ORDER BY pm.INSPM_DISSO_JAL_DATE
                     """ : """
-                    SELECT b.BDCCR_DATE_PUBLICITE FROM rec.ActionRegistre AS a WITH (HOLDLOCK)
-                    JOIN v2.EVENEMENT_RCS AS e WITH (HOLDLOCK) ON e.EVNRC_ID_ACTRC=a.Id
+                    SELECT b.BDCCR_DATE_PUBLICITE FROM rcs.Action AS a WITH (HOLDLOCK)
+                    JOIN rcs.EvenementRegistre AS e WITH (HOLDLOCK) ON e.IdAction=a.Id
                     JOIN v2.BODACC AS b WITH (HOLDLOCK) ON b.BDCCR_ID_BDCRC=a.IdAnnonceBodacc
                     JOIN v2.BODACC_RCS_XML AS x WITH (HOLDLOCK) ON x.BDCRCX_ID_BDCRC=b.BDCCR_ID_BDCRC
-                    WHERE a.IdDossier=@id AND ((@fs=1 AND (UPPER(e.EVNRC_CODE_EVENEMENT_RCS) LIKE 'PFU%'
-                      OR UPPER(e.EVNRC_CODE_EVENEMENT_RCS) IN ('PSCIS','APAF'))) OR (@fs=0 AND UPPER(e.EVNRC_CODE_EVENEMENT_RCS)='TUPA'))
+                    WHERE a.IdDossier=@id AND ((@fs=1 AND (UPPER(e.TypeEvenement) LIKE 'PFU%'
+                      OR UPPER(e.TypeEvenement) IN ('PSCIS','APAF'))) OR (@fs=0 AND UPPER(e.TypeEvenement)='TUPA'))
                     ORDER BY b.BDCCR_DATE_PUBLICITE
                     """, r => Date(r,0), ("@id",cible), ("@fs",fusion));
                 absente = dates.Count == 0;

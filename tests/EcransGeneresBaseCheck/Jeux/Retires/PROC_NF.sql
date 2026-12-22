@@ -73,12 +73,10 @@ INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Den
     (1520101, 1520101, 1520111, NULL, 'PM', N'NF ALPHA SA', NULL, NULL),
     (1520102, 1520102, 1520112, NULL, 'M.', N'NF BETA Paul', N'NF BETA', N'Paul');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (1520101, 1520101, 'B1', '1990B20101', NULL, '19900101', 'C', 0, 0, '19900101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (1520101, 1520101, 'B1', '1990B20101', NULL, '19900101', 'C', 0, '19900101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_NUM_NON_INSCRIT, NINSC_ID_RPRTR) VALUES (1520102, ''NI20102'', 1520102);';
 

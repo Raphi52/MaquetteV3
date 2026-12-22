@@ -40,7 +40,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       la clot -- retrait du role (depot, NPAI, divers) ou astreinte liquidee -- et que rien n'a encore facturee (la regle :
 ///       OrdonnancesPresidentV2.AFacturerSql) ; RIG v2 la facture par une MJUD, une a une ; « Facturer les ordonnances » les facture
 ///       en serie (lot 4 du plan-2e5c5f29, 21/12/2026). La ligne nomme l'ordonnance, dont le type dit l'article a saisir.
-/// Le dossier : relance -> diligence (RLCRC_ID_DLGRC) -> action (DLGRC_ID_ACTRC -> rec.ActionRegistre) -> rec.DossierRcs.
+/// Le dossier : relance -> diligence (RLCRC_ID_DLGRC) -> action (DLGRC_ID_ACTRC -> rcs.Action) -> rcs.Dossier.
 ///
 /// GROUPE : « Relance restee sans effet », « Injonction a suivre », « Ordonnance a facturer » ; pour un depot, reclamation (N) ou
 /// refus (O) -> « Reclamations et refus » ; sinon DCADEMAT -> « Depots dematerialises », DCA -> « Depots papier ».
@@ -70,12 +70,12 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
     /// </summary>
     internal const string ExerciceAEnjoindreSql = $"""
         {LecteurRelancesComptesAnnuels.ExerciceRechercheSql}
-        AND xd.EXRCC_ETAT_DCA LIKE '2%'
-        AND EXISTS (SELECT 1 FROM rcs.Diligence AS gi WHERE gi.Id = xd.EXRCC_ID_DLGRC AND gi.NatureDiligence = 'SDCA'
+        AND xd.EtatDca LIKE '2%'
+        AND EXISTS (SELECT 1 FROM rcs.Diligence AS gi WHERE gi.Id = xd.IdDiligence AND gi.NatureDiligence = 'SDCA'
                     AND gi.EtatDiligence = '1' AND gi.EtatRelance = '2'
                     AND EXISTS (SELECT 1 FROM rcs.Relance AS ri WHERE ri.IdDiligence = gi.Id AND ri.NumeroOrdre = 1
                                 AND ri.DateLimite < @aujourdhui))
-        AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS rj WHERE rj.IdDiligence = xd.EXRCC_ID_DLGRC AND rj.TypeRelance = 'IDCA'
+        AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS rj WHERE rj.IdDiligence = xd.IdDiligence AND rj.TypeRelance = 'IDCA'
                         AND rj.IdInstance IS NOT NULL)
         """;
 
@@ -87,19 +87,19 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
                s.NumeroGestion, s.Siren, e.Denomination, CAST(NULL AS datetime) AS DateInjonction, CAST(NULL AS varchar(20)) AS Role,
                x.Exercices, x.Cloture, CAST(NULL AS int) AS IdDemande, CAST(NULL AS varchar(20)) AS TypeOrdonnance,
                CAST(NULL AS nvarchar(200)) AS LibelleOrdonnance
-        FROM rec.DossierRcs AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        CROSS APPLY (SELECT COUNT(*) AS Exercices, MAX(xd.EXRCC_DATE_CLOTURE) AS Cloture FROM v2.EXERCICE AS xd WHERE {ExerciceAEnjoindreSql}) AS x
+        FROM rcs.Dossier AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        CROSS APPLY (SELECT COUNT(*) AS Exercices, MAX(xd.DateCloture) AS Cloture FROM rcs.Exercice AS xd WHERE {ExerciceAEnjoindreSql}) AS x
         WHERE x.Exercices > 0
         UNION ALL
         SELECT 2, 'I', s.Id, NULL, NULL, NULL, NULL, s.NumeroGestion, s.Siren, e.Denomination, r.DateRelance, i.INSTN_NUM_ROLE,
-               NULL, (SELECT MAX(ex.EXRCC_DATE_CLOTURE) FROM v2.EXERCICE AS ex WHERE ex.EXRCC_ID_DLGRC = g.Id), r.Id,
+               NULL, (SELECT MAX(ex.DateCloture) FROM rcs.Exercice AS ex WHERE ex.IdDiligence = g.Id), r.Id,
                NULL, NULL
         FROM rcs.Relance AS r
         JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence AND g.NatureDiligence = 'SDCA' AND g.EtatDiligence = '1'
-        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-        JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
+        JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.IdInstance
         WHERE r.TypeRelance = 'IDCA' AND r.IdInstance IS NOT NULL
         UNION ALL
@@ -110,10 +110,10 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
                'D', s.Id, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
                s.NumeroGestion, s.Siren, e.Denomination, inj.DateInjonction, NULL, NULL, NULL, d.DMND_ID_DMND, NULL, NULL
         FROM v2.DEMANDE AS d
-        JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         CROSS APPLY (SELECT MAX(r.DateRelance) AS DateInjonction
-                     FROM rec.ActionRegistre AS a
+                     FROM rcs.Action AS a
                      JOIN rcs.Diligence AS g ON g.IdActionRcs = a.Id AND g.NatureDiligence = 'SDCA'
                      JOIN rcs.Relance AS r ON r.IdDiligence = g.Id AND r.TypeRelance = 'IDCA'
                                               AND r.IdInstance IS NOT NULL
@@ -124,8 +124,8 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
         SELECT 2, 'O', s.Id, NULL, NULL, NULL, NULL, s.NumeroGestion, s.Siren, e.Denomination, o.DatePrevue, o.Role, NULL, NULL, o.IdInstance,
                o.TypeOrdonnance, td.R_TYPEDECISI_LIBELLE_ECRAN
         FROM ({OrdonnancesPresidentV2.AFacturerSql("SDCA", "IDCA")}) AS o
-        JOIN rec.DossierRcs AS s ON s.Id = o.IdDossier
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Dossier AS s ON s.Id = o.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = o.TypeOrdonnance
         ) AS l
         ORDER BY l.Rang, CASE WHEN l.Rang = 0 THEN l.IdDossier END, COALESCE(l.DMND_DATE_CREATION, l.DateInjonction) DESC, l.IdDemande DESC

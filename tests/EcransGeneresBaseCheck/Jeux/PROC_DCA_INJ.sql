@@ -24,7 +24,7 @@ IF OBJECT_ID(N'v2.DEMANDE') IS NULL
         DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
         DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
 
--- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant) et l'action de chaque diligence.
+-- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant) et l'action de chaque diligence.
 SET IDENTITY_INSERT rcs.Identite ON;
 SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rcs.Personne ON;
@@ -40,19 +40,15 @@ FROM (VALUES (1100301, N'INJONCTION ALPHA SARL'), (1100302, N'INJONCTION BETA SA
              (1100304, N'INJONCTION DELTA SAS'), (1100305, N'INJONCTION EPSILON SARL'), (1100306, N'INJONCTION ZETA SAS'),
              (1100307, N'INJONCTION ETA SARL'), (1100310, N'INJONCTION KAPPA SAS')) AS v (Id, Nom);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
 SELECT v.Id, v.Id, 'B1', '2018B' + RIGHT(CAST(v.Id AS varchar(7)), 5), '511000' + RIGHT(CAST(v.Id AS varchar(7)), 3), '20180101',
-       'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (1100301), (1100302), (1100303), (1100304), (1100305), (1100306), (1100307), (1100310)) AS v (Id);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification)
-SELECT v.Id, v.Id, NULL, 'SDCA', 'C', 'V', 0
-FROM (VALUES (1100301), (1100302), (1100303), (1100304), (1100305), (1100306), (1100307), (1100310)) AS v (Id);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+       'C', 0, '20180101', '1', 0, 0, 0, 0, 0 FROM (VALUES (1100301), (1100302), (1100303), (1100304), (1100305), (1100306), (1100307), (1100310)) AS v (Id);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction)
+SELECT v.Id, v.Id, NULL, 'SDCA', '2' FROM (VALUES (1100301), (1100302), (1100303), (1100304), (1100305), (1100306), (1100307), (1100310)) AS v (Id);
+SET IDENTITY_INSERT rcs.Action OFF;
 
 EXEC sp_executesql N'
 -- Chaque dossier est sous injonction depuis J-30 : diligence SDCA, relance 1, puis relance IDCA portant une instance.

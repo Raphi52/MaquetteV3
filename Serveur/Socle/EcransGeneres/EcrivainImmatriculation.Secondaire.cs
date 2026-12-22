@@ -248,7 +248,7 @@ internal sealed partial class EcrivainImmatriculation
             // L'annonce BODACC des évènements écrits (ISCRB, OETSC), par la règle de RIG v2 : leur type pour un dossier B2 (ULT_GERBODIMR.cls:505).
             foreach (var (evenement, type) in await AnnoncesB2Async(geste, [EvenementSecondaire, EvenementOuverture], ct))
                 Rouge(EtapeEtablissement, ChampOrigine, $"La table des évènements du greffe donne à {evenement} l'annonce BODACC {type} pour un dossier B2 " +
-                    "(CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_PM2) : RIG v2 la publierait (ULT_GERBODIMR.cls:505), la V3 n'écrit pas cette annonce d'une " +
+                    "(CODE_EVENEMENT_RCS.SecondeRubriqueBodaccMorale) : RIG v2 la publierait (ULT_GERBODIMR.cls:505), la V3 n'écrit pas cette annonce d'une " +
                     "immatriculation secondaire ; rien n'est enregistré.");
 
             // 6. Le client à facturer (1CLIENTN, obligatoire).
@@ -299,13 +299,13 @@ internal sealed partial class EcrivainImmatriculation
                 ["IdAdresse"] = siege, ["SirenDeclare"] = siren, ["Civilite"] = "PM", ["Denomination"] = denomination, ["FormeJuridique"] = forme,
                 ["Sigle"] = sigle, ["CodeNaf"] = naf,
             }, ct);
-            var idDossier = await geste.InsererAsync("rec.DossierRcs", "Id", new Dictionary<string, object?>
+            var idDossier = await geste.InsererAsync("rcs.Dossier", "Id", new Dictionary<string, object?>
             {
-                ["IdEntreprise"] = idEntreprise, ["TypeRcs"] = Secondaire.TypeRcs, ["NumeroGestion"] = gestion, ["Siren"] = siren, ["DateImmatriculation"] = immat,
-                ["MotifImmatriculation"] = "5", ["ProvisoirementSans"] = false, ["CompteurMaj"] = (short)0, ["DateMaj"] = jour, ["EtatDossier"] = "1",
-                ["EtatInfo"] = "1", ["EtatVax"] = "0101", ["DateMajInfogreffe"] = jour, ["DateMajIntergreffe"] = jour, ["InscritRegistreMetiers"] = false,
-                ["EtatInfogreffeAnterieur"] = (byte)0, ["ModificationInterne"] = false, ["SirenProvisoire"] = false, ["Accre"] = false,
-                ["AutoEntrepreneur"] = false, ["Eirl"] = false, ["AutoEntrepreneurRegularise"] = false,
+                ["IdIdentite"] = idEntreprise, ["TypeRcs"] = Secondaire.TypeRcs, ["NumeroGestion"] = gestion, ["Siren"] = siren, ["DateImmatriculation"] = immat,
+                ["MotifImmatriculation"] = "5", ["EstSansActivite"] = false, ["ModifieLe"] = jour, ["EtatDossier"] = "1",
+                ["DateMajInfogreffe"] = jour, ["DateMajIntergreffe"] = jour, 
+                ["EstSirenProvisoire"] = false, ["EstAccre"] = false,
+                ["EstAutoEntrepreneur"] = false, ["EstEirl"] = false, ["EstAutoEntrepreneurRegularise"] = false,
             }, ct);
             await geste.InsererAsync("v2.INSCRIT_PM", "INSPM_ID_INSPM", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct), new Dictionary<string, object?>
             {
@@ -324,25 +324,25 @@ internal sealed partial class EcrivainImmatriculation
             }), ct);
 
             // L'action B2 (sans dépôt), son inscription S, ses évènements ISCRB et OETSC et leurs mentions.
-            var idInscription = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_RCS", ct),
+            var idInscription = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.InscriptionRegistre", ct),
                 new Dictionary<string, object?>
                 {
-                    ["INSRC_NUM_CHRONO"] = chrono, ["INSRC_TYPE_INS_RCS"] = "S", ["INSRC_DATE_FORMALITE"] = geste.Maintenant, ["INSRC_ENVOI_INPI"] = true,
-                    ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
+                    ["NumeroChrono"] = chrono, ["TypeInscription"] = "S", ["DateFormalite"] = geste.Maintenant, ["EstEnvoyeeInpi"] = true,
+                    ["EtatInpi"] = "0",
                 }), ct);
             int idAction;
             if (demande.IdAction is { } actionExistante)
             {
                 idAction = actionExistante;
                 await geste.EcrireAsync("""
-                    UPDATE rec.ActionRegistre SET IdDossier = @dossier, IdInscriptionRegistre = @inscription, EtatInfo = '1', EtatAction = '1' WHERE Id = @id
+                    UPDATE rcs.Action SET IdDossier = @dossier, IdInscriptionRegistre = @inscription, EtatAction = '1' WHERE Id = @id
                     """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@inscription", idInscription), new SqlParameter("@id", idAction));
             }
             else
-                idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+                idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
                 {
                     ["IdDossier"] = idDossier, ["IdInscriptionRegistre"] = idInscription, ["NumeroArrivee"] = numArrivee, ["DateArrivee"] = arrivee.Value,
-                    ["CodeProcessus"] = Secondaire.Code, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+                    ["CodeProcessus"] = Secondaire.Code, ["EtatAction"] = "1", 
                 }, ct);
             // Les textes de RIG v2, tels quels (action 1549749 : « Immatriculation secondaire du 23/04/2026 », « Ouverture d'un nouvel éts établissement
             // (création) du 23/04/2026 »), à la date de début de l'établissement.
@@ -351,10 +351,10 @@ internal sealed partial class EcrivainImmatriculation
                          ((short)1, EvenementSecondaire, false, $"Immatriculation secondaire du {debut:dd/MM/yyyy}"),
                          ((short)2, EvenementOuverture, true, $"Ouverture d'un nouvel éts établissement (création) du {debut:dd/MM/yyyy}"),
                      })
-                await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+                await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
                 {
-                    ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = ordre, ["EVNRC_CODE_EVENEMENT_RCS"] = code, ["EVNRC_DATE_EFFET"] = debut,
-                    ["EVNRC_OBJET_DEPOT"] = objet, ["EVNRC_TEXTE_EVENEMENT"] = texte,
+                    ["IdAction"] = idAction, ["Ordre"] = ordre, ["TypeEvenement"] = code, ["DateEffet"] = debut,
+                    ["EstObjetDepot"] = objet, ["Texte"] = texte,
                 }, ct);
             var jetons = new Dictionary<string, string> { ["[ADR_ETAB_MOD]"] = await AdresseSurUneLigneAsync(geste, adresseEtablissement, ct), ["[DATE_EFFET]"] = DateMention(debut) };
             foreach (var (ordre, code) in new[] { (1, EvenementSecondaire), (2, EvenementOuverture) })
@@ -440,13 +440,13 @@ internal sealed partial class EcrivainImmatriculation
         /// </summary>
         private static async Task<List<(string Evenement, string Type)>> AnnoncesB2Async(GesteEnCours geste, string[] evenements, CancellationToken ct)
         {
-            const string colonne = "R_CODEEVENEM_BODACC_PM2";
+            const string colonne = "SecondeRubriqueBodaccMorale";
             var annonces = new List<(string, string)>();
-            if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVENEMENT_RCS", ct)).Contains(colonne)) return annonces;
+            if (!(await EditionsV2.ColonnesAsync(geste, "rcs.TypeEvenementRegistre", ct)).Contains(colonne)) return annonces;
             await using var r = await geste.LireAsync($"""
-                SELECT RTRIM(e.R_CODEEVENEM_VALEUR) AS Evenement, RTRIM(e.{colonne}) AS Type FROM v2.CODE_EVENEMENT_RCS AS e
-                WHERE e.R_CODEEVENEM_VALEUR IN ({string.Join(", ", evenements.Select((_, i) => $"@e{i}"))}) AND NULLIF(RTRIM(e.{colonne}), '') IS NOT NULL
-                ORDER BY e.R_CODEEVENEM_VALEUR
+                SELECT RTRIM(e.Code) AS Evenement, RTRIM(e.{colonne}) AS Type FROM rcs.TypeEvenementRegistre AS e
+                WHERE e.Code IN ({string.Join(", ", evenements.Select((_, i) => $"@e{i}"))}) AND NULLIF(RTRIM(e.{colonne}), '') IS NOT NULL
+                ORDER BY e.Code
                 """, ct, [.. evenements.Select((e, i) => new SqlParameter($"@e{i}", e))]);
             while (await r.ReadAsync(ct)) annonces.Add((r.GetString(0), r.GetString(1)));
             return annonces;

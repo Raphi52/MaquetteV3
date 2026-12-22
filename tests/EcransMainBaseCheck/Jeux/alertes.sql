@@ -20,17 +20,8 @@ CREATE TABLE v2.RBE_DATA (ID int IDENTITY NOT NULL PRIMARY KEY, idDmnd int NULL)
 CREATE TABLE v2.AVISIR (AVSIR_SIREN varchar(9) NULL, AVSIR_DATERECU datetime NULL, AVSIR_EVENEMENT varchar(3) NULL, AVSIR_INHIBE_EVENEMENT bit NOT NULL);
 CREATE TABLE v2.INSCRIT_PM (INSPM_ID_DSRCS int NULL, INSPM_DENOMINATION_USAGE varchar(255) NULL);
 CREATE TABLE v2.INSCRIT_PP (INSPP_ID_DSRCS int NULL, INSPP_PATRONYME varchar(100) NULL, INSPP_PRENOM_USAGE varchar(100) NULL);
-CREATE TABLE v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS int NULL, MNTOB_ID_ACTRC int NULL, MNTOB_CODE_MENTION varchar(5) NULL, MNTOB_DIFFUSABLE bit NOT NULL, MNTOB_DATE_MENTION datetime NULL);
 CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY);
 CREATE TABLE v2.DIVERGENCE (DIVER_ID_DSRCS int NOT NULL, DIVER_STATUS int NOT NULL, DIVER_DATE_CREATION datetime NOT NULL);
-CREATE TABLE v2.EXERCICE (EXRCC_ID_EXRCC int NOT NULL PRIMARY KEY, EXRCC_DATE_CLOTURE datetime NULL);
-CREATE TABLE v2.CATEGORIE_DEPOT (R_CATEGORIED_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_CATEGORIED_COMPTES_ANNUEL bit NULL);
-CREATE TABLE v2.DEPOT_RCS (DPTRC_ID_DPTRC int NOT NULL PRIMARY KEY, DPTRC_ID_EXRCC int NULL, DPTRC_NUM_DEPOT varchar(12) NOT NULL, DPTRC_NUM_DEPOT_REMPLACE varchar(12) NULL,
-    DPTRC_DATE datetime NOT NULL, DPTRC_CATEGORIE_DEPOT varchar(1) NOT NULL, DPTRC_DIFFUSABILITE_CONFIDENTIELLE bit NOT NULL, DPTRC_RESULTAT_CONFIDENTIEL bit NOT NULL,
-    DPTRC_PRESENTATION_SIMPLIFIEE bit NULL, DPTRC_HISTO_DIFFU_CONFI bit NULL, DPTRC_HISTO_RESULTAT_CONFI bit NULL, DPTRC_HISTO_PRESENTATION_SIMPLIFIEE bit NULL);
-CREATE TABLE v2.ACTE_DEPOSE (ACTDP_ID_ACDPS int IDENTITY NOT NULL PRIMARY KEY, ACTDP_ID_DPTRC int NULL, ACTDP_ABREGE_PIECE varchar(16) NOT NULL, ACTDP_GUID_VIDIGED uniqueidentifier NULL,
-    ACTDP_SANS_DOCUMENT bit NOT NULL, ACTDP_CMDWEB_FLUX_ID int NULL, ACTDP_EDI_INFOGREFFE_Etat_GEIDE varchar(2) NULL, ACTDP_EDI_INFOGREFFE_Image_ATransferer bit NULL,
-    ACTDP_SAISIE_BILAN_CodeRejet varchar(2) NULL, ACTDP_SAISIE_BILAN_DateSaisieTerminee datetime NULL);
 CREATE TABLE v2.BODACC (BDCCR_ETAT_BODACC varchar(2) NULL, BDCCR_ID_EVNPR int NULL, BDCCR_CONTROLE_QUALITE varchar(255) NULL, BDCCR_CONTROLE_QUALITE_VERIFIE bit NOT NULL,
     BDCCR_TYPE_BODACC varchar(5) NULL, BDCCR_DATE_PUBLICITE datetime NULL);
 CREATE TABLE v2.TYPE_BODACC (R_TYPEBODACC_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEBODACC_BORDEREAU varchar(3) NULL);
@@ -169,12 +160,11 @@ SET IDENTITY_INSERT rcs.Personne OFF;
 SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1, 1, '100000001', NULL, 'UN'), (2, 2, '100000002', NULL, 'DEUX'), (3, 3, '100000003', NULL, 'TROIS'), (4, 4, '100000004', NULL, 'QUATRE');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, DateRadiation, MotifImmatriculation, ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo,
-    InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, DateRadiation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
     SELECT Id, Id, CASE Id WHEN 3 THEN 'AC' ELSE 'B1' END, '2015B0000' + CONVERT(varchar, Id), SirenDeclare, CASE Id WHEN 4 THEN '20240101' ELSE '20150101' END, CASE Id WHEN 2 THEN '20200101' END,
-           'C', 0, 0, '20150101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0 FROM rcs.Identite;
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+           'C', 0, '20150101', '1', 0, 0, 0, 0, 0 FROM rcs.Identite;
+SET IDENTITY_INSERT rcs.Dossier OFF;
 INSERT INTO v2.INSCRIT_PP (INSPP_ID_DSRCS) VALUES (1), (1);
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS) VALUES (4);
 INSERT INTO v2.AVISIR (AVSIR_SIREN, AVSIR_DATERECU, AVSIR_EVENEMENT, AVSIR_INHIBE_EVENEMENT) VALUES
@@ -186,18 +176,18 @@ INSERT INTO v2.AVISIR (AVSIR_SIREN, AVSIR_DATERECU, AVSIR_EVENEMENT, AVSIR_INHIB
     ('100000001', '20210101', '90P', 1),    -- ecarte par un agent
     ('100000001', '20210101', '10P', 0);    -- un autre evenement
 INSERT INTO v2.PASSAGE_CFE (PSSGC_ID_PSSCF) VALUES (1);
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdPassageCfe, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES (1001, 4, 1, 'IMMAT', 'C', 'V', 0), (1002, 4, NULL, 'IMMAT', 'C', 'V', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
-INSERT INTO v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS, MNTOB_ID_ACTRC, MNTOB_CODE_MENTION, MNTOB_DIFFUSABLE, MNTOB_DATE_MENTION) VALUES
-    (1, NULL, 'AAAAC', 1, DATEADD(day, -40, @j)),   -- compte 165, deux fois (deux inscrits)
-    (4, NULL, 'ASCS', 1, NULL),                     -- compte 165
-    (1, NULL, 'ASCS', 1, DATEADD(day, -5, @j)),     -- trop recente
-    (1, NULL, 'ASCS', 0, DATEADD(day, -40, @j)),    -- pas diffusable
-    (2, NULL, 'ASCS', 1, DATEADD(day, -40, @j)),    -- dossier radie
-    (4, 1001, 'AIRM', 1, DATEADD(day, -40, @j)),    -- compte 279
-    (4, 1001, 'AIRM', 1, DATEADD(day, -28, @j)),    -- moins de 30 jours
-    (4, 1002, 'ASCS2', 1, DATEADD(day, -40, @j));   -- sans passage au guichet
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdPassageCfe, CodeProcessus, EtatAction) VALUES (1001, 4, 1, 'IMMAT', '2'), (1002, 4, NULL, 'IMMAT', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
+INSERT INTO rcs.Mention (IdDossier, IdAction, TypeMention, EstDiffusable, DateMention, Ordre) VALUES
+    (1, NULL, 'AAAAC', 1, DATEADD(day, -40, @j), 1),   -- compte 165, deux fois (deux inscrits)
+    (4, NULL, 'ASCS', 1, NULL, 1),                     -- compte 165
+    (1, NULL, 'ASCS', 1, DATEADD(day, -5, @j), 1),     -- trop recente
+    (1, NULL, 'ASCS', 0, DATEADD(day, -40, @j), 1),    -- pas diffusable
+    (2, NULL, 'ASCS', 1, DATEADD(day, -40, @j), 1),    -- dossier radie
+    (4, 1001, 'AIRM', 1, DATEADD(day, -40, @j), 1),    -- compte 279
+    (4, 1001, 'AIRM', 1, DATEADD(day, -28, @j), 1),    -- moins de 30 jours
+    (4, 1002, 'ASCS2', 1, DATEADD(day, -40, @j), 1);   -- sans passage au guichet
 -- CWMOIS : un mois en arriere, la valeur de RIG_DEV.
 MERGE soc.Reglage AS r USING (VALUES ('CWMOIS', '-1'), ('VDCAREJ_DATE_DEBUT', '01/01/2020')) AS x (Code, Valeur) ON r.Code = x.Code
     WHEN MATCHED THEN UPDATE SET Valeur = x.Valeur, AuteurModif = 'banc', DateModif = GETDATE() WHEN NOT MATCHED THEN INSERT (Code, Libelle, Valeur) VALUES (x.Code, x.Code, x.Valeur);
@@ -208,9 +198,12 @@ INSERT INTO v2.DIVERGENCE (DIVER_ID_DSRCS, DIVER_STATUS, DIVER_DATE_CREATION) VA
     (2, 0, DATEADD(day, -90, @j));          -- dossier radie
 
 -- Les depots : A un acte, C des comptes annuels. Dates de 2024, sauf le 4, d'hier.
-INSERT INTO v2.CATEGORIE_DEPOT (R_CATEGORIED_VALEUR, R_CATEGORIED_COMPTES_ANNUEL) VALUES ('A', NULL), ('C', 1);
-INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC) VALUES (1);
-INSERT INTO v2.DEPOT_RCS (DPTRC_ID_DPTRC, DPTRC_ID_EXRCC, DPTRC_NUM_DEPOT, DPTRC_NUM_DEPOT_REMPLACE, DPTRC_DATE, DPTRC_CATEGORIE_DEPOT, DPTRC_DIFFUSABILITE_CONFIDENTIELLE, DPTRC_RESULTAT_CONFIDENTIEL, DPTRC_PRESENTATION_SIMPLIFIEE) VALUES
+INSERT INTO rcs.CategorieDepot (Code, EstComptesAnnuels) VALUES ('A', NULL), ('C', 1);
+SET IDENTITY_INSERT rcs.Exercice ON;
+INSERT INTO rcs.Exercice (Id, IdDossier, Ordre, TypeExercice, DateCloture, EtatDca) VALUES (1, 1, 1, '2', '20260101', '00');
+SET IDENTITY_INSERT rcs.Exercice OFF;
+SET IDENTITY_INSERT rcs.Depot ON;
+INSERT INTO rcs.Depot (Id, IdExercice, NumeroDepot, NumeroDepotRemplace, DateDepot, CategorieDepot, EstConfidentiel, EstResultatConfidentiel, EstPresentationSimplifiee) VALUES
     (1, NULL, 'A1', NULL, '20240101', 'A', 0, 0, 0), (2, NULL, 'A2', NULL, '20240101', 'A', 0, 0, 0), (3, NULL, 'A3', NULL, '20240101', 'A', 0, 0, 0), (4, NULL, 'A4', NULL, DATEADD(day, -1, @j), 'A', 0, 0, 0),
     (11, 1, 'C1', NULL, '20240101', 'C', 0, 0, 0),     -- compte 212 : sans bilan
     (12, 1, 'C2', NULL, '20240101', 'C', 0, 0, 0),     -- en ordre
@@ -218,30 +211,29 @@ INSERT INTO v2.DEPOT_RCS (DPTRC_ID_DPTRC, DPTRC_ID_EXRCC, DPTRC_NUM_DEPOT, DPTRC
     (14, 1, 'C4', NULL, '20240101', 'C', 0, 0, 0),     -- compte 212 : declaration de confidentialite en trop
     (15, 1, 'C5', NULL, '20240101', 'C', 0, 1, 0),     -- compte 212 : compte de resultat pas numerise
     (16, 1, 'C6', NULL, '20240101', 'C', 0, 0, 1),     -- compte 212 : declaration de presentation simplifiee absente
-    (17, 1, 'C7', NULL, '20240101', 'C', 0, 0, NULL),  -- un bilan simplifie, sans savoir s'il en fallait un
     (18, 1, 'C8', NULL, '20240101', 'C', 0, 0, 0),     -- sans bilan, mais sans document non plus
     (19, 1, 'C9', 'C1', '20240101', 'C', 0, 0, 0),     -- sans bilan, mais remplace
     (20, 1, 'C1', NULL, '20240101', 'C', 0, 0, 0),     -- sans bilan, du meme dossier et du meme numero que le premier : une fois
     (21, 1, 'C11', NULL, '20240101', 'C', 0, 0, 0),    -- compte 212 : compte de resultat en trop
-    (22, 1, 'C12', NULL, '20240101', 'C', 1, 0, 0);    -- confidentiel, en ordre
-INSERT INTO rec.ActionRegistre (IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) SELECT 1, DPTRC_ID_DPTRC, 'DEPOT', 'C', 'V', 0 FROM v2.DEPOT_RCS;
-INSERT INTO v2.ACTE_DEPOSE (ACTDP_ID_DPTRC, ACTDP_ABREGE_PIECE, ACTDP_GUID_VIDIGED, ACTDP_SANS_DOCUMENT, ACTDP_CMDWEB_FLUX_ID, ACTDP_EDI_INFOGREFFE_Etat_GEIDE, ACTDP_SAISIE_BILAN_CodeRejet, ACTDP_SAISIE_BILAN_DateSaisieTerminee) VALUES
-    (1, 'STAT', NULL, 0, NULL, '8', NULL, NULL),       -- compte 213
-    (2, 'STAT', @g, 0, NULL, '9', NULL, NULL),         -- compte 185 ; numerise
-    (3, 'STAT', NULL, 1, 7, NULL, NULL, NULL),         -- compte 190 ; sans document
-    (4, 'STAT', NULL, 0, NULL, NULL, NULL, NULL),      -- depose hier
-    (11, 'RAPP', @g, 0, NULL, NULL, NULL, NULL),
-    (12, 'BILA', @g, 0, NULL, NULL, '3', '20240601'),  -- compte 55, deux fois (deux inscrits)
-    (13, 'BILA', @g, 0, NULL, NULL, 'C7', '20190601'), -- saisi avant la date du reglage
-    (14, 'BILA', @g, 0, NULL, NULL, NULL, NULL), (14, 'CONFI', @g, 0, NULL, NULL, NULL, NULL),
-    (15, 'DAPCPT', @g, 0, NULL, NULL, NULL, NULL), (15, 'CONFI', @g, 0, NULL, NULL, NULL, NULL), (15, 'RESUL', NULL, 0, NULL, NULL, NULL, NULL),
-    (16, 'BILA', @g, 0, NULL, NULL, NULL, NULL), (16, 'BILAS', @g, 0, NULL, NULL, NULL, NULL),
-    (17, 'BILA', @g, 0, NULL, NULL, NULL, NULL), (17, 'BILAS', @g, 0, NULL, NULL, NULL, NULL),
-    (18, 'RAPP', NULL, 1, NULL, NULL, NULL, NULL),
-    (19, 'RAPP', @g, 0, NULL, NULL, NULL, NULL), (20, 'RAPP', @g, 0, NULL, NULL, NULL, NULL),
-    (21, 'BILA', @g, 0, NULL, NULL, NULL, NULL), (21, 'RESUL', @g, 0, NULL, NULL, NULL, NULL),
-    (22, 'BILA', @g, 0, NULL, NULL, '4', '20240601'),  -- un code qui n'est pas un rejet
-    (22, 'CONFI', @g, 0, NULL, NULL, NULL, NULL);
+    (22, 1, 'C12', NULL, '20240101', 'C', 1, 0, 0);
+SET IDENTITY_INSERT rcs.Depot OFF;    -- confidentiel, en ordre
+INSERT INTO rcs.Action (IdDossier, IdDepot, CodeProcessus, EtatAction) SELECT 1, Id AS DPTRC_ID_DPTRC, 'DEPOT', '2' FROM rcs.Depot;
+INSERT INTO rcs.ActeDepose (IdDepot, TypeActe, GuidDocument, EstSansDocument, IdFluxCommandeWeb, EtatInfogreffe, CodeRejetBilan, SaisieBilanTermineeLe, Ordre) VALUES
+    (1, 'STAT', NULL, 0, NULL, '8', NULL, NULL, 1),       -- compte 213
+    (2, 'STAT', @g, 0, NULL, '9', NULL, NULL, 1),         -- compte 185 ; numerise
+    (3, 'STAT', NULL, 1, 7, NULL, NULL, NULL, 1),         -- compte 190 ; sans document
+    (4, 'STAT', NULL, 0, NULL, NULL, NULL, NULL, 1),      -- depose hier
+    (11, 'RAPP', @g, 0, NULL, NULL, NULL, NULL, 1),
+    (12, 'BILA', @g, 0, NULL, NULL, '3', '20240601', 1),  -- compte 55, deux fois (deux inscrits)
+    (13, 'BILA', @g, 0, NULL, NULL, 'C7', '20190601', 1), -- saisi avant la date du reglage
+    (14, 'BILA', @g, 0, NULL, NULL, NULL, NULL, 1), (14, 'CONFI', @g, 0, NULL, NULL, NULL, NULL, 1),
+    (15, 'DAPCPT', @g, 0, NULL, NULL, NULL, NULL, 1), (15, 'CONFI', @g, 0, NULL, NULL, NULL, NULL, 1), (15, 'RESUL', NULL, 0, NULL, NULL, NULL, NULL, 1),
+    (16, 'BILA', @g, 0, NULL, NULL, NULL, NULL, 1), (16, 'BILAS', @g, 0, NULL, NULL, NULL, NULL, 1),
+    (18, 'RAPP', NULL, 1, NULL, NULL, NULL, NULL, 1),
+    (19, 'RAPP', @g, 0, NULL, NULL, NULL, NULL, 1), (20, 'RAPP', @g, 0, NULL, NULL, NULL, NULL, 1),
+    (21, 'BILA', @g, 0, NULL, NULL, NULL, NULL, 1), (21, 'RESUL', @g, 0, NULL, NULL, NULL, NULL, 1),
+    (22, 'BILA', @g, 0, NULL, NULL, '4', '20240601', 1),  -- un code qui n'est pas un rejet
+    (22, 'CONFI', @g, 0, NULL, NULL, NULL, NULL, 1);
 
 INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_BORDEREAU) VALUES ('T1', 'AP'), ('T2', 'ZZ');
 INSERT INTO v2.BODACC (BDCCR_ETAT_BODACC, BDCCR_ID_EVNPR, BDCCR_CONTROLE_QUALITE, BDCCR_CONTROLE_QUALITE_VERIFIE, BDCCR_TYPE_BODACC, BDCCR_DATE_PUBLICITE) VALUES

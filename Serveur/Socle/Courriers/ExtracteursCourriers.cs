@@ -39,10 +39,10 @@ internal sealed class ExtracteurInstance : IExtracteurEdition
 }
 
 /// <summary>
-/// L'entite DOSSIER_RCS, un DOSSIER DU REGISTRE (DMNED_VALEUR_ID_SOURCE = rec.DossierRcs.Id, la fiche V3 de DSSRC_ID_DSRCS) : l'etape « Info sur
+/// L'entite DOSSIER_RCS, un DOSSIER DU REGISTRE (DMNED_VALEUR_ID_SOURCE = rcs.Dossier.Id, la fiche V3 de DSSRC_ID_DSRCS) : l'etape « Info sur
 /// le Dossier RCS » que lit le courrier divers RCS de RIG_DEV (maquette LOT1_CDIV du parametre COURRIER_DIV, lue le 20/12/2026 :
 /// « InfosurleDossierRCS-InfosurleDossierRCS-Denomination », « -Adresse », « -SIREN - N° SIREN », « -RCS Ville », « -Num gestion »).
-/// L'adresse est celle de l'ETABLISSEMENT REFERENT du dossier, la fiche entreprise (rec.Entreprise.IdAdresse) seulement sans lui, comme l'etape de
+/// L'adresse est celle de l'ETABLISSEMENT REFERENT du dossier, la fiche entreprise (rcs.Identite.IdAdresse) seulement sans lui, comme l'etape de
 /// RIG v2 (OPE_DOSSIER_RCS.cs:122-127, FDDA 14179 ; DestinataireDossierV2.ReferentAsync) ; une ligne par ligne d'adresse comme le bloc de RIG v2 (« | »).
 /// fix-ok: la fiche entreprise seule imprimait l'ancienne adresse d'un siege transfere -- mesure au parcours du lot 18 (plan-78e3a1ea, 21/12/2026) :
 /// 2026B00914, PDF au « 11 RUE des Grilles » quand sa page et son Kbis disent « 25 Avenue Felix Viallet » ; banc TRA-013 CA06 (siege transfere).
@@ -58,11 +58,11 @@ internal sealed class ExtracteurDossierRcs : IExtracteurEdition
         var parametres = await ParametresEditionAsync(cn, tx, ct);
         var referent = await DestinataireDossierV2.ReferentAsync(cn, tx, id, ct);
         await using var cmd = new SqlCommand("""
-            SELECT d.Id, d.NumeroGestion, ISNULL(e.Siren, d.Siren), e.Denomination,
+            SELECT d.Id, d.NumeroGestion, ISNULL(e.SirenDeclare, d.Siren), e.Denomination,
                    a.NumeroVoie, a.ComplementNumero, a.TypeVoie, a.NomVoie, a.SuiteAdresse, a.CodePostal, a.Localite
-            FROM rec.DossierRcs AS d
-            LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
-            LEFT JOIN rec.Adresse AS a ON a.Id = CASE WHEN @referent = 1 THEN @adresse ELSE e.IdAdresse END
+            FROM rcs.Dossier AS d
+            LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
+            LEFT JOIN rcs.Adresse AS a ON a.Id = CASE WHEN @referent = 1 THEN @adresse ELSE e.IdAdresse END
             WHERE d.Id = @id
             """, cn, tx);
         cmd.Parameters.AddWithValue("@id", id);

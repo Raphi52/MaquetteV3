@@ -92,7 +92,7 @@ internal static class RelancesRsurv
         var adresseReferent = await DestinataireDossierV2.AdresseReferentAsync(geste, idDossier, ct);
         var pm = await Scalaire(geste, """
             SELECT CONVERT(bit, CASE WHEN ISNULL(e.Patronyme, '') = '' THEN 1 ELSE 0 END)
-            FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+            FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @d
             """, ct, new SqlParameter("@d", idDossier)) is true;
         return (adresseReferent, pm);
     }

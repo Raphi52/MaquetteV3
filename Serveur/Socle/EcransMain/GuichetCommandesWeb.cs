@@ -449,11 +449,11 @@ public static class GuichetCommandesWeb
             if (etat == "S") return IssueGeste.Refuser(SaisieIncomplete);
             if (etat is not ("A" or "T")) return IssueGeste.Refuser(EcritureCommandesWeb.DejaTraitee);
             if (demande != requi) return IssueGeste.Refuser(DemandesDifferentes);
-            await using (var r = await geste.LireAsync("SELECT NumeroGestion, IdEntreprise FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", d.Dossier)))
+            await using (var r = await geste.LireAsync("SELECT NumeroGestion, IdIdentite FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", d.Dossier)))
             {
                 if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(EcritureCommandesWeb.CibleDisparue);
                 lus.Add(new DossierLu(d, d.Commande.Value, etat, FormeLigne.Texte(r, "NumeroGestion").Trim(),
-                                      r["IdEntreprise"] is DBNull ? null : Convert.ToInt32(r["IdEntreprise"], CultureInfo.InvariantCulture)));
+                                      r["IdIdentite"] is DBNull ? null : Convert.ToInt32(r["IdIdentite"], CultureInfo.InvariantCulture)));
             }
         }
         string numeroRequi;
@@ -968,7 +968,7 @@ public static class GuichetCommandesWeb
         int? adresse;
         await using (var r = await Lire(cn, tx, """
             SELECT e.Civilite, COALESCE(NULLIF(LTRIM(RTRIM(e.Denomination)), ''), LTRIM(RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom)))) AS Nom, e.IdAdresse
-            FROM rec.DossierRcs AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+            FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @d
             """, ct, new SqlParameter("@d", dossier)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -990,7 +990,7 @@ public static class GuichetCommandesWeb
         await using (var r = await Lire(cn, tx, """
             SELECT TOP (1) d.TypeRcs, dg.DRGNT_ID_ADRBS, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PRENOM_USAGE, pp.DRGPP_PATRONYME,
                    pp.DRGPP_PRENOMS_ETAT_CIVIL, pm.DRGPM_DENOMINATION_USAGE
-            FROM rec.DossierRcs AS d
+            FROM rcs.Dossier AS d
             JOIN v2.DIRIGEANT AS dg ON dg.DRGNT_ID_DSRCS = d.Id AND dg.DRGNT_SUPPRIME = 0
             LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dg.DRGNT_ID_DRGNT
             LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dg.DRGNT_ID_DRGNT

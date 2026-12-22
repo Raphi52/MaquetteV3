@@ -1,6 +1,6 @@
 -- Jeu de LecteurReprisePm / EcrivainReprisePm (« Reprise d'une personne morale », PROC_REPRIPM), lot 35 du plan-0b5d53ce. Identifiants
 -- 23007xx, numeros de gestion « 2018B7xxxx ». Ce qui est retenu ou ecarte, et pourquoi : PROC_REPRIPM.attendu, .recherches et .gestes.
--- Les dossiers : rcs.Identite et rec.DossierRcs (meme identifiant), comme PROC_XEX.sql ; les demandes : v2.DEMANDE du banc, aux colonnes
+-- Les dossiers : rcs.Identite et rcs.Dossier (meme identifiant), comme PROC_XEX.sql ; les demandes : v2.DEMANDE du banc, aux colonnes
 -- que la V2 y ecrit (RIG_DEV, lu le 07/12/2026 : DMND_CODE_PROSS 'REPRIPM', etats Q a valider, V validee).
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
@@ -24,25 +24,23 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) 
     (2300706, 2300706, '523007060', NULL, N'REPRISE ZETA SAS'),
     (2300707, 2300707, '523007070', NULL, N'REPRISE ETA SAS');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateRadiation) VALUES
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation) VALUES
     -- la reprise a valider de la demande D2600701 (B1) : le jumeau accepte de la liste et du geste
-    (2300701, 2300701, 'B1', '2018B70001', '523007010', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
+    (2300701, 2300701, 'B1', '2018B70001', '523007010', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0, NULL),
     -- une reprise deja validee (D2600702, historique) : sa ligne est validee dans la liste
-    (2300702, 2300702, 'B1', '2018B70002', '523007020', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
+    (2300702, 2300702, 'B1', '2018B70002', '523007020', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0, NULL),
     -- RADIE (C1, 30/06/2020) : la reprise est validee avec un avertissement, comme l'ancien RIG (ni refus ni blocage)
-    (2300703, 2300703, 'C1', '2018B70003', '523007030', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, '20200630'),
+    (2300703, 2300703, 'C1', '2018B70003', '523007030', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0, '20200630'),
     -- de type A1 (commercant, pas une personne morale) : refus de la reprise, sur le dossier saisi comme sur celui d'une demande
-    (2300704, 2300704, 'A1', '2018B70004', '523007040', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
+    (2300704, 2300704, 'A1', '2018B70004', '523007040', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0, NULL),
     -- un dossier B1 sans reprise : la formalite neuve le prend (aucune demande saisie)
-    (2300705, 2300705, 'B1', '2018B70005', '523007050', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
+    (2300705, 2300705, 'B1', '2018B70005', '523007050', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0, NULL),
     -- le dossier de la demande a valider D2600731 : le lot de trois demandes par lot (Program.cs, « PROC_REPRIPM par lot ») la valide
-    (2300706, 2300706, 'B1', '2018B70006', '523007060', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
+    (2300706, 2300706, 'B1', '2018B70006', '523007060', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0, NULL),
     -- le dossier de la demande a valider D2600707, qui porte une ligne d'historique RBE : refusee (controle 4), jamais validee sans ses beneficiaires
-    (2300707, 2300707, 'B1', '2018B70007', '523007070', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+    (2300707, 2300707, 'B1', '2018B70007', '523007070', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0, NULL);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_DSRCS, DMND_DATE_CREATION,
     DMND_DATE_VALIDATION, DMND_NOM, DMND_NUM_INDICATIF) VALUES
@@ -72,13 +70,13 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (9030021, 9030021, '903000212', NULL, N'REPRISE Louise'),
     (9030022, 9030022, '903000220', NULL, N'REPRISE SECONDAIRE SAS'), (9030023, 9030023, '903000238', NULL, N'REPRISE Annexe');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier,
-    EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (9030021, 9030021, 'A1', '2018A90021', '903000212', '20180101', '1', 0, 0, '20180101', '1', '1', 0, 0, 0, 0, 0, 0, 0),
-    (9030022, 9030022, 'B2', '2018B90022', '903000220', '20180101', '5', 0, 0, '20180101', '1', '1', 0, 0, 0, 0, 0, 0, 0),
-    (9030023, 9030023, 'A2', '2018A90023', '903000238', '20180101', '1', 0, 0, '20180101', '1', '1', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl,
+    EstAutoEntrepreneurRegularise) VALUES
+    (9030021, 9030021, 'A1', '2018A90021', '903000212', '20180101', '1', 0, '20180101', '1', 0, 0, 0, 0, 0),
+    (9030022, 9030022, 'B2', '2018B90022', '903000220', '20180101', '5', 0, '20180101', '1', 0, 0, 0, 0, 0),
+    (9030023, 9030023, 'A2', '2018A90023', '903000238', '20180101', '1', 0, '20180101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_DSRCS, DMND_DATE_CREATION, DMND_NOM, DMND_NUM_INDICATIF) VALUES
     (9030021, ''D2690300021'', ''Q'', ''REPRIPP'', 9030021, ''20261125 09:00'', ''REPRISE Louise'', ''2018A90021''),
     (9030022, ''D2690300022'', ''Q'', ''REPRIPM2'', 9030022, ''20261124 09:00'', ''REPRISE SECONDAIRE SAS'', ''2018B90022'');';

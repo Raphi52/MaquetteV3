@@ -572,7 +572,7 @@ internal static class EvenementsSaisisPcV2
                     return (null, $"Le code « {cible.Code} » impose la catégorie de dépôt « {imposee} » (RIG v2 la fixe) : elle ne se change pas en « {saisie} ».");
             }
         }
-        await using var c2 = await geste.LireAsync("SELECT R_CATEGORIED_VALEUR, R_CATEGORIED_TYPE_NUM_DEPOT FROM v2.CATEGORIE_DEPOT WHERE R_CATEGORIED_VALEUR = @c",
+        await using var c2 = await geste.LireAsync("SELECT Code AS R_CATEGORIED_VALEUR, TypeNumeroDepot AS R_CATEGORIED_TYPE_NUM_DEPOT FROM rcs.CategorieDepot WHERE Code = @c",
             ct, new SqlParameter("@c", saisie));
         if (!await c2.ReadAsync(ct)) return (null, $"La catégorie de dépôt « {saisie} » n'existe pas dans la base du greffe (CATEGORIE_DEPOT).");
         if (c2["R_CATEGORIED_TYPE_NUM_DEPOT"] is not string serie || serie.Trim().Length == 0)
@@ -871,7 +871,7 @@ internal static class EvenementsSaisisPcV2
             if (d.Numero is { } numero && d.Categorie is { } categorie && d.Date is { } dateDepot)
             {
                 string? serie = null;
-                await using (var r = await geste.LireAsync("SELECT R_CATEGORIED_TYPE_NUM_DEPOT FROM v2.CATEGORIE_DEPOT WHERE R_CATEGORIED_VALEUR = @c", ct,
+                await using (var r = await geste.LireAsync("SELECT TypeNumeroDepot AS R_CATEGORIED_TYPE_NUM_DEPOT FROM rcs.CategorieDepot WHERE Code = @c", ct,
                                  new SqlParameter("@c", categorie)))
                     if (await r.ReadAsync(ct) && r[0] is string s && s.Trim().Length > 0) serie = s.Trim();
                 if (serie is not null && AnneeDepot(numero, dateDepot) is { } annee)

@@ -38,37 +38,37 @@ public static class LectureActes
     public const int PlafondMax = 500;
 
     private const string Requete = """
-        SELECT TOP (@plafond) ad.ACTDP_ID_ACDPS, s.NumeroGestion, p.DPTRC_NUM_DEPOT,
+        SELECT TOP (@plafond) ad.Id AS ACTDP_ID_ACDPS, s.NumeroGestion, p.NumeroDepot AS DPTRC_NUM_DEPOT,
                COALESCE(NULLIF(LTRIM(RTRIM(e.Denomination)), ''), LTRIM(RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom)))) AS Designation,
-               p.DPTRC_CATEGORIE_DEPOT, cd.R_CATEGORIED_LIBELLE_ECRAN, ap.R_ABREGEPIEC_SYNONYME,
-               CASE WHEN ISNULL(ad.ACTDP_DESCRIPTION, '') <> '' THEN ad.ACTDP_DESCRIPTION ELSE ap.R_ABREGEPIEC_DEVELOPPE_EDIT END AS Description,
-               p.DPTRC_DATE, ad.ACTDP_DATE, ad.ACTDP_SANS_DOCUMENT,
+               p.CategorieDepot AS DPTRC_CATEGORIE_DEPOT, cd.Libelle AS R_CATEGORIED_LIBELLE_ECRAN, ap.Synonyme AS R_ABREGEPIEC_SYNONYME,
+               CASE WHEN ISNULL(ad.Description, '') <> '' THEN ad.Description ELSE ap.LibelleDeveloppe END AS Description,
+               p.DateDepot AS DPTRC_DATE, ad.DateActe AS ACTDP_DATE, ad.EstSansDocument AS ACTDP_SANS_DOCUMENT,
                CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE AS d WHERE d.DMND_ID_ACTRC = a.Id
                                    AND (EXISTS (SELECT 1 FROM v2.DEMAT_DAS AS x WHERE x.DMTDAS_ID_DMND = d.DMND_ID_DMND)
                                         OR EXISTS (SELECT 1 FROM v2.DEMAT_DCA AS x WHERE x.DMTDCA_ID_DMND = d.DMND_ID_DMND)
                                         OR EXISTS (SELECT 1 FROM v2.DEMAT_LIASSE_CFE AS x WHERE x.DMTLCF_ID_DMND = d.DMND_ID_DMND)))
                     THEN 1 ELSE 0 END AS Demat,
                COUNT(*) OVER () AS Total
-        FROM v2.DEPOT_RCS AS p
-        JOIN v2.CATEGORIE_DEPOT AS cd ON cd.R_CATEGORIED_VALEUR = p.DPTRC_CATEGORIE_DEPOT AND ISNULL(cd.R_CATEGORIED_COMPTES_ANNUEL, 0) = 0
-        JOIN v2.ACTE_DEPOSE AS ad ON ad.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC
-        JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC
-        LEFT JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        JOIN v2.ABREGE_PIECE AS ap ON ap.R_ABREGEPIEC_VALEUR = ad.ACTDP_ABREGE_PIECE
-        WHERE p.DPTRC_DATE BETWEEN @plancher AND @borne AND ad.ACTDP_GUID_VIDIGED IS NULL
-          AND (@du IS NULL OR CONVERT(date, p.DPTRC_DATE) >= @du) AND (@au IS NULL OR CONVERT(date, p.DPTRC_DATE) <= @au)
-          AND (@numero = '' OR s.NumeroGestion LIKE '%' + @numero + '%' OR p.DPTRC_NUM_DEPOT LIKE '%' + @numero + '%')
-          AND ad.ACTDP_SANS_DOCUMENT = @sansDocument
-          AND (@categorie = '' OR p.DPTRC_CATEGORIE_DEPOT = @categorie)
+        FROM rcs.Depot AS p
+        JOIN rcs.CategorieDepot AS cd ON cd.Code = p.CategorieDepot AND ISNULL(cd.EstComptesAnnuels, 0) = 0
+        JOIN rcs.ActeDepose AS ad ON ad.IdDepot = p.Id
+        JOIN rcs.Action AS a ON a.IdDepot = p.Id
+        LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        JOIN rcs.TypeActe AS ap ON ap.Code = ad.TypeActe
+        WHERE p.DateDepot BETWEEN @plancher AND @borne AND ad.GuidDocument IS NULL
+          AND (@du IS NULL OR CONVERT(date, p.DateDepot) >= @du) AND (@au IS NULL OR CONVERT(date, p.DateDepot) <= @au)
+          AND (@numero = '' OR s.NumeroGestion LIKE '%' + @numero + '%' OR p.NumeroDepot LIKE '%' + @numero + '%')
+          AND ad.EstSansDocument = @sansDocument
+          AND (@categorie = '' OR p.CategorieDepot = @categorie)
           {abreges}
-        ORDER BY p.DPTRC_DATE, p.DPTRC_NUM_DEPOT, ad.ACTDP_NUM_ORDRE, ad.ACTDP_ID_ACDPS
+        ORDER BY p.DateDepot, p.NumeroDepot, ad.Ordre, ad.Id
         """;
 
     private const string Categories = """
-        SELECT cd.R_CATEGORIED_VALEUR, cd.R_CATEGORIED_LIBELLE_ECRAN FROM v2.CATEGORIE_DEPOT AS cd
-        WHERE ISNULL(cd.R_CATEGORIED_COMPTES_ANNUEL, 0) = 0
-        ORDER BY cd.R_CATEGORIED_LIBELLE_ECRAN, cd.R_CATEGORIED_VALEUR
+        SELECT cd.Code AS R_CATEGORIED_VALEUR, cd.Libelle AS R_CATEGORIED_LIBELLE_ECRAN FROM rcs.CategorieDepot AS cd
+        WHERE ISNULL(cd.EstComptesAnnuels, 0) = 0
+        ORDER BY cd.Libelle, cd.Code
         """;
 
     /// <summary>Les actes de <paramref name="recherche"/> au jour <paramref name="aujourdhui"/> (la borne « - 2 jours »).</summary>
@@ -90,7 +90,7 @@ public static class LectureActes
         };
         parametres.AddRange(abreges.Select((a, i) => new SqlParameter($"@abrege{i}", SqlDbType.VarChar, 16) { Value = a }));
         var sql = Requete.Replace("{abreges}", abreges.Length == 0 ? ""
-            : $"AND ap.R_ABREGEPIEC_SYNONYME IN ({string.Join(", ", abreges.Select((_, i) => $"@abrege{i}"))})");
+            : $"AND ap.Synonyme IN ({string.Join(", ", abreges.Select((_, i) => $"@abrege{i}"))})");
 
         var lignes = new List<ActeLu>();
         var total = 0;

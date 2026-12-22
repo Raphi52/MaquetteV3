@@ -366,9 +366,9 @@ internal static class InjonctionsIsurv
     {
         Dossier? d = null;
         await using (var r = await geste.LireAsync("""
-            SELECT s.Id, s.NumeroGestion, s.Siren, s.TypeRcs, s.IdEntreprise, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.NomUsage,
+            SELECT s.Id, s.NumeroGestion, s.Siren, s.TypeRcs, s.IdIdentite, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.NomUsage,
                    e.FormeJuridique, e.DateNaissance
-            FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+            FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
             WHERE s.Id = @id
             """, ct, new SqlParameter("@id", idDossier)))
             if (await r.ReadAsync(ct))
@@ -380,7 +380,7 @@ internal static class InjonctionsIsurv
                     : string.Join(' ', new[] { Opt("NomUsage") ?? Opt("Patronyme"), Opt("Prenom") }.Where(x => x is not null));
                 d = new Dossier(idDossier, FormeLigne.Texte(r, "NumeroGestion"), FormeRelance.NomDossier(r), designation, Opt("Siren"), pm,
                     pm ? "PM" : Opt("Civilite") ?? "", pm ? Opt("FormeJuridique") : null, pm ? null : FormeLigne.DateDe(r, "DateNaissance"),
-                    r["IdEntreprise"] is DBNull ? null : Convert.ToInt32(r["IdEntreprise"], CultureInfo.InvariantCulture), null, null);
+                    r["IdIdentite"] is DBNull ? null : Convert.ToInt32(r["IdIdentite"], CultureInfo.InvariantCulture), null, null);
             }
         if (d is null) return (null, $"Dossier introuvable dans la base du greffe ({idDossier}).");
 
@@ -594,7 +594,7 @@ internal static class InjonctionsIsurv
         await geste.EcrireAsync("UPDATE rcs.Diligence SET IdParametreDiligence = @p, EtatRelance = @etat WHERE Id = @g", ct,
             new SqlParameter("@p", idParametre), new SqlParameter("@etat", etatRelance), new SqlParameter("@g", idDiligence));
         if (idExercice is { } x)
-            await geste.EcrireAsync("UPDATE v2.EXERCICE SET EXRCC_ETAT_DCA = @etat WHERE EXRCC_ID_EXRCC = @x", ct,
+            await geste.EcrireAsync("UPDATE rcs.Exercice SET EtatDca = @etat WHERE Id = @x", ct,
                 new SqlParameter("@etat", etatRelance + etatRelance), new SqlParameter("@x", x));
 
         // La demande : son nom (le nom courant de l'instance), son indicatif, ses numeros, son lien a l'instance.

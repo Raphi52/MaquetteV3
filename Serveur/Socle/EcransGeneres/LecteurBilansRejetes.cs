@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     fix-ok: v2.PARAMETRAGE n'existe pas dans la base V3 (erreur « Invalid object name » mesuree sur la copie de dev le
 ///     26/11/2026, serveur 5096) : PARAMETRAGE est repris dans soc.Reglage (Serveur/Socle/Greffes/RepriseReglages.cs:57).
 ///   La designation est celle de la fiche rcs.Identite du dossier (la V2 la lit dans INSCRIT_PM / INSCRIT_PP) ; DOSSIER_RCS est
-///   rec.DossierRcs et ACTION_RCS rec.ActionRegistre (Serveur/Recopie/FichesV3.cs).
+///   rcs.Dossier et ACTION_RCS rcs.Action (Serveur/Recopie/FichesV3.cs).
 /// LA LISTE A L'OUVERTURE : celle de la V2, qui charge la grille des que l'ecran s'ouvre (RigAutomate Operation.moteur.cs:74-75 :
 /// InitProcessus appelle DoChargerDonnees), aux codes par defaut et a la date de debut du greffe.
 ///
@@ -64,20 +64,20 @@ internal sealed class LecteurBilansRejetes : IRechercheEcran
     private const string Requete = $"""
         SELECT TOP (@plafond) s.NumeroGestion, s.Siren,
                COALESCE(NULLIF(LTRIM(RTRIM(e.Denomination)), ''), LTRIM(RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom)))) AS Designation,
-               p.DPTRC_NUM_DEPOT, p.DPTRC_DATE, x.EXRCC_DATE_CLOTURE, ad.ACTDP_SAISIE_BILAN_CodeRejet AS Code,
-               ad.ACTDP_SAISIE_BILAN_MotifRejet AS Motif, ad.ACTDP_ID_ACDPS,
+               p.NumeroDepot AS DPTRC_NUM_DEPOT, p.DateDepot AS DPTRC_DATE, x.DateCloture AS EXRCC_DATE_CLOTURE, ad.CodeRejetBilan AS Code,
+               ad.MotifRejetBilan AS Motif, ad.Id AS ACTDP_ID_ACDPS,
                CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE AS d WHERE d.DMND_ID_ACTRC = a.Id AND d.DMND_CODE_PROSS = 'XDCA'
                                  AND d.DMND_ETAT_DEMANDE <> 'V') THEN 1 ELSE 0 END AS EnCorrection,
                COUNT(*) OVER () AS Total
-        FROM rec.DossierRcs AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        JOIN rec.ActionRegistre AS a ON a.IdDossier = s.Id
-        JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot
-        JOIN v2.ACTE_DEPOSE AS ad ON ad.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC
-        JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = p.DPTRC_ID_EXRCC
-        WHERE ad.ACTDP_SAISIE_BILAN_CodeRejet IN ({CodesRejet})
-          AND (@debutSaisie IS NULL OR CONVERT(date, ad.ACTDP_SAISIE_BILAN_DateSaisieTerminee) >= @debutSaisie) /*filtres*/
-        ORDER BY p.DPTRC_DATE DESC, s.NumeroGestion DESC, ad.ACTDP_ID_ACDPS
+        FROM rcs.Dossier AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        JOIN rcs.Action AS a ON a.IdDossier = s.Id
+        JOIN rcs.Depot AS p ON p.Id = a.IdDepot
+        JOIN rcs.ActeDepose AS ad ON ad.IdDepot = p.Id
+        JOIN rcs.Exercice AS x ON x.Id = p.IdExercice
+        WHERE ad.CodeRejetBilan IN ({CodesRejet})
+          AND (@debutSaisie IS NULL OR CONVERT(date, ad.SaisieBilanTermineeLe) >= @debutSaisie) /*filtres*/
+        ORDER BY p.DateDepot DESC, s.NumeroGestion DESC, ad.Id
         """;
 
     /// <summary>La date de debut de recherche du greffe (Parametrage.GetValeurParametrage, _GetDateDebutRecherche,
@@ -93,7 +93,7 @@ internal sealed class LecteurBilansRejetes : IRechercheEcran
         var f = new FiltresRecherche();
         // Le numero metier, a egalite (en tete du fichier).
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("s.Siren = @numero OR s.NumeroGestion = @numero OR p.DPTRC_NUM_DEPOT = @numero",
+            f.Ajouter("s.Siren = @numero OR s.NumeroGestion = @numero OR p.NumeroDepot = @numero",
                 ("@numero", CriteresConsultation.Numero(recherche.Texte)));
         return Lire(baseGreffe, f, plafond, ct);
     }

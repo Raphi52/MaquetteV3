@@ -13,8 +13,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// « DCA » au guichet, « DCADEMAT » pour un depot dematerialise (RIG_DEV, lu le 24/11/2026 : 360 270 et 88 411
 /// demandes). Le depot dematerialise a sa ligne v2.DEMAT_DCA (DMTDCA_ID_DMND) : origine du flux (INPI_DCA,
 /// CREFO_DCA, CREFO...), millesime et cloture de l'exercice. Au guichet, l'exercice depose se lit par l'action de
-/// la demande (DMND_ID_ACTRC -> rec.ActionRegistre.IdDepot -> v2.DEPOT_RCS.DPTRC_ID_EXRCC -> v2.EXERCICE).
-/// Le dossier : DMND_ID_DSRCS -> rec.DossierRcs (fiche reprise de DOSSIER_RCS) -> rcs.Identite (designation).
+/// la demande (DMND_ID_ACTRC -> rcs.Action.IdDepot -> rcs.Depot.IdExercice -> rcs.Exercice).
+/// Le dossier : DMND_ID_DSRCS -> rcs.Dossier (fiche reprise de DOSSIER_RCS) -> rcs.Identite (designation).
 ///
 /// FILTRES : les deux codes ; une demande supprimee (etat X) n'est pas une ligne. Ordre : ce qui reste a faire
 /// d'abord (arrivee, qualifiee, reservee), puis ce qui est commence, les reclamations, enfin ce qui est clos
@@ -43,15 +43,15 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
     private const string Requete = """
         SELECT TOP (@plafond)
                d.DMND_ID_DMND, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_NUM_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
-               s.NumeroGestion, s.Siren, e.Denomination, x.EXRCC_DATE_CLOTURE,
+               s.NumeroGestion, s.Siren, e.Denomination, x.DateCloture AS EXRCC_DATE_CLOTURE,
                m.DMTDCA_ORIGINE, m.DMTDCA_EXERCICE_MILLESIME, m.DMTDCA_DATE_CLOTURE,
                COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
-        LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        LEFT JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC
-        LEFT JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot
-        LEFT JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = p.DPTRC_ID_EXRCC
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
+        LEFT JOIN rcs.Depot AS p ON p.Id = a.IdDepot
+        LEFT JOIN rcs.Exercice AS x ON x.Id = p.IdExercice
         OUTER APPLY (SELECT TOP (1) dm.DMTDCA_ORIGINE, dm.DMTDCA_EXERCICE_MILLESIME, dm.DMTDCA_DATE_CLOTURE
                      FROM v2.DEMAT_DCA AS dm WHERE dm.DMTDCA_ID_DMND = d.DMND_ID_DMND
                      ORDER BY dm.DMTDCA_ID_DMTDCA DESC) AS m

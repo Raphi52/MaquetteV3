@@ -13,7 +13,7 @@ controle: SELECT CONCAT(COUNT(*), '|', MIN(Etat)) FROM rec.FileMessageBatch WHER
 controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_ID_DSRCS, '|', DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600701' => V|2300701|2018B70001
 controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_SCEAU, '|', l.LGEDT_IMP_BAC, '|', CONVERT(int, l.LGEDT_RECTO_VERSO), '|', CONVERT(int, l.LGEDT_DIFFERE)), ',') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE, l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_NUM_DEMANDE = 'D2600701' => EFORMA1_1_IMP|1|signature|NORMAL|1|0,KBISXML_2_PDF|1|sceau-et-signature|SB|1|0,KBISXML_1_PDF|2|sceau-et-signature|SB|1|0
 controle: SELECT CASE WHEN DMND_DATE_MODIFICATION = DMND_DATE_VALIDATION THEN 'oui' ELSE 'non' END FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600701' => oui
-controle: SELECT CASE WHEN DateMaj = CAST(GETDATE() AS date) AND DateMajInfogreffe = CAST(GETDATE() AS date) AND DateMajIntergreffe = CAST(GETDATE() AS date) THEN 'oui' ELSE 'non' END FROM rec.DossierRcs WHERE Id = 2300701 => oui
+controle: SELECT CASE WHEN ModifieLe = CAST(GETDATE() AS date) AND DateMajInfogreffe = CAST(GETDATE() AS date) AND DateMajIntergreffe = CAST(GETDATE() AS date) THEN 'oui' ELSE 'non' END FROM rcs.Dossier WHERE Id = 2300701 => oui
 lignes:
 REPRISE ZETA SAS | Dossier 2018 B 70006 · Demande D2600731 · à valider depuis le 05/12/2026 | Reprises de personnes morales | AFaire | []
 REPRISE DELTA SCI | Dossier 2018 B 70004 · Demande D2600706 · à valider depuis le 03/12/2026 | Reprises de personnes morales | AFaire | []
@@ -106,7 +106,7 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2690300021
 resultat: fait
 contient: Reprise du dossier 2018A90021 validée : demande D2690300021
-controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_CODE_PROSS, '|', d.DMND_NUM_INDICATIF, '|', CASE WHEN d.DMND_DATE_MODIFICATION = d.DMND_DATE_VALIDATION THEN 'oui' ELSE 'non' END, '|', CASE WHEN s.DateMaj = CAST(GETDATE() AS date) AND s.DateMajInfogreffe = s.DateMaj AND s.DateMajIntergreffe = s.DateMaj THEN 'oui' ELSE 'non' END, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS d JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS WHERE d.DMND_ID_DMND = 9030021 => V|REPRIPP|2018A90021|oui|oui|0
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_CODE_PROSS, '|', d.DMND_NUM_INDICATIF, '|', CASE WHEN d.DMND_DATE_MODIFICATION = d.DMND_DATE_VALIDATION THEN 'oui' ELSE 'non' END, '|', CASE WHEN s.ModifieLe = CAST(GETDATE() AS date) AND s.DateMajInfogreffe = s.ModifieLe AND s.DateMajIntergreffe = s.ModifieLe THEN 'oui' ELSE 'non' END, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS d JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS WHERE d.DMND_ID_DMND = 9030021 => V|REPRIPP|2018A90021|oui|oui|0
 controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_NOMBRE, '|', l.LGEDT_SCEAU, '|', l.LGEDT_IMP_BAC, '|', CONVERT(int, l.LGEDT_DIFFERE)), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 9030021 => EFORMA1_1_IMP|1|1|signature|NORMAL|0,KBISXML_1_PDF|2|1|sceau-et-signature|SB|0
 controle: SELECT COUNT(*) FROM rec.FileMessageBatch WHERE Libelle = 'Regeneration KBIS de 9030021' => 1
 ---

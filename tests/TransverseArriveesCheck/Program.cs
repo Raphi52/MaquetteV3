@@ -162,7 +162,7 @@ await ImportReferentiels.ImporterAsync(b.Connexion, "TYPE_GREFFE", "CODE_GREFFE"
 
 // Les types de demande (rec.TypeDemande, la CATEGORIE de RIG v2 ; RIG_DEV : IMMAT 736 niveau 2, A1_C 778 niveau 4 activite IMMAT, ARRIVEE 829,
 // DAS 889, DCA 892, CERTIREG « Acte authentique » ; SaisieArrivee et Abrege comme ULT_COMBO_CATEGORIE les filtre).
-await Sql("""
+await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
     INSERT INTO rec.TypeDemande (Reference, Niveau, Abrege, Nom, Libelle, LibelleEcran, FamilleDossier, CreationDossier, AffichageTous,
                                  DistributionAuto, AffichageDistribution, PrioriteGroupe, SaisieArrivee, RegistreArrivee)
     VALUES ('IMMAT', 2, 'IMMAT', 'Immatriculation', 'immatriculations R,C,S,', 'immatriculations R,C,S,', 'A,B', 0, 0, 0, 0, 0, 1, 1),
@@ -175,17 +175,21 @@ await Sql("""
                                  DistributionAuto, AffichageDistribution, PrioriteGroupe, SaisieArrivee, RegistreArrivee)
     SELECT 'A1_C', 4, Id, 'A1_C', 'A1_C Immatriculation A1 creation', 'A1_C Immatriculation A1 creation', 'A1_C Immatriculation A1', 'A', 0, 0, 0, 0, 0, 1, 1
     FROM rec.TypeDemande WHERE Reference = 'IMMAT';
-    INSERT INTO rec.Entreprise (Civilite, Denomination, Patronyme, Prenom, EtatInfo, FicheSommaire, IdAdresse)
-    VALUES ('', 'LA CREPE''RIT', NULL, NULL, 'A', 0, 8801), ('M.', 'DUPONT JEAN', 'DUPONT', 'Jean', 'A', 0, 8802);
-    INSERT INTO rec.DossierRcs (IdEntreprise, TypeRcs, NumeroGestion, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj, DateMaj,
-                                EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,
-                                AutoEntrepreneurRegularise)
-    SELECT e.Id, v.TypeRcs, v.Numero, '20200115', 'I', 0, 0, '20200115', 'A', 'A', 0, 0, 0, 0, 0, 0, 0
+    SET IDENTITY_INSERT rcs.Adresse ON;
+    INSERT INTO rcs.Adresse (Id, Localite) VALUES (8801, 'GRENOBLE'), (8802, 'GRENOBLE');
+    SET IDENTITY_INSERT rcs.Adresse OFF;
+    SET IDENTITY_INSERT rcs.Personne ON;
+    INSERT INTO rcs.Personne (Id, Nature) VALUES (8701, 'Morale'), (8702, 'Physique');
+    SET IDENTITY_INSERT rcs.Personne OFF;
+    INSERT INTO rcs.Identite (IdPersonne, Civilite, Denomination, Patronyme, Prenom, IdAdresse)
+    VALUES (8701, NULL, 'LA CREPE''RIT', NULL, NULL, 8801), (8702, 'M.', 'DUPONT JEAN', 'DUPONT', 'Jean', 8802);
+    INSERT INTO rcs.Dossier (IdIdentite, TypeRcs, NumeroGestion, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+    SELECT e.Id, v.TypeRcs, v.Numero, '20200115', 'I', 0, '20200115', '1', 0, 0, 0, 0, 0
     FROM (VALUES ('LA CREPE''RIT', 'B', '2020B00030'), ('DUPONT JEAN', 'A', '2019A00001')) AS v (Denomination, TypeRcs, Numero)
-    JOIN rec.Entreprise e ON e.Denomination = v.Denomination;
-    """);
+    JOIN rcs.Identite e ON e.Denomination = v.Denomination;
+    """));
 var idType = async (string reference) => await Val("SELECT Id FROM rec.TypeDemande WHERE Reference = @r", ("@r", reference));
-var idDossierB = await Val("SELECT Id FROM rec.DossierRcs WHERE NumeroGestion = '2020B00030'");
+var idDossierB = await Val("SELECT Id FROM rcs.Dossier WHERE NumeroGestion = '2020B00030'");
 
 // Le greffe T001 au catalogue : sa base V3 est cette base jetable.
 var instance = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()).DataSource;

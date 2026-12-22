@@ -1356,8 +1356,8 @@ public static class EcritureCloture
         string? siren = null, civilite = null, denomination = null, patronyme = null, prenom = null, nomUsage = null, forme = null;
         int? entreprise = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) s.Id, s.Siren, s.IdEntreprise, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.NomUsage, e.FormeJuridique
-            FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+            SELECT TOP (1) s.Id, s.Siren, s.IdIdentite, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.NomUsage, e.FormeJuridique
+            FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
             WHERE s.NumeroGestion = @n ORDER BY s.Id DESC
             """, ct, new SqlParameter("@n", saisi)))
             if (await r.ReadAsync(ct))
@@ -1365,7 +1365,7 @@ public static class EcritureCloture
                 string? Opt(string c) => FormeLigne.Texte(r, c).Trim() is { Length: > 0 } s ? s : null;
                 idDossier = Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture);
                 (siren, entreprise, civilite, denomination, patronyme, prenom, nomUsage, forme) =
-                    (Opt("Siren"), EntierOuNul(r, "IdEntreprise"), Opt("Civilite"), Opt("Denomination"), Opt("Patronyme"), Opt("Prenom"), Opt("NomUsage"), Opt("FormeJuridique"));
+                    (Opt("Siren"), EntierOuNul(r, "IdIdentite"), Opt("Civilite"), Opt("Denomination"), Opt("Patronyme"), Opt("Prenom"), Opt("NomUsage"), Opt("FormeJuridique"));
             }
         if (idDossier is { } id)
         {
@@ -1447,7 +1447,7 @@ public static class EcritureCloture
                 """, ct, new SqlParameter("@c", c)))
                 if (await r.ReadAsync(ct)) categorie = FormeLigne.Texte(r, "R_CODEEVEPRO_CATEGORIE_DEPOT_INS").Trim();
             if (categorie is null) continue;
-            if (await RelancesRsurv.Scalaire(geste, "SELECT R_CATEGORIED_TYPE_NUM_DEPOT FROM v2.CATEGORIE_DEPOT WHERE R_CATEGORIED_VALEUR = @c", ct,
+            if (await RelancesRsurv.Scalaire(geste, "SELECT TypeNumeroDepot AS R_CATEGORIED_TYPE_NUM_DEPOT FROM rcs.CategorieDepot WHERE Code = @c", ct,
                                              new SqlParameter("@c", categorie)) is not string type || type.Trim().Length == 0)
                 return (prevus, $"La catégorie de dépôt « {categorie} » de l'évènement {c} n'a pas de série de numéros (CATEGORIE_DEPOT) : le dépôt ne peut pas être numéroté.");
             prevus[c] = (categorie, type.Trim());

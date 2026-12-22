@@ -36,6 +36,25 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     /// <summary>Les codes que d'autres tables V2 portent et que cette liste n'a pas (<see cref="OrigineV2.HorsListe"/>).</summary>
     public CodesHorsListe? HorsListe { get; init; }
 
+    /// <summary>Les colonnes tirees d'AILLEURS que de la ligne V2 (les chiffres d'un exercice, le texte d'une mention : deux tables V2, une ligne V3) : chacune par
+    /// sa conversion, qui lit <see cref="Jointure"/>.</summary>
+    internal ColonneReprise[] Complements { get; init; } = [];
+
+    /// <summary>La table jointe que lisent <see cref="Complements"/> et les conversions, au plus une ligne par ligne V2 (<see cref="OrigineV2.Jointure"/>).</summary>
+    public string? Jointure { get; init; }
+
+    /// <summary>La table neuve reunit plusieurs tables V2 : celle-ci y porte son nom (<see cref="TableImport.TableV2"/>).</summary>
+    public bool EstUneSource { get; init; }
+
+    /// <summary>Pour un lien vers une table neuve qui reunit plusieurs tables V2 : celle des lignes visees (<see cref="LienImport.TableV2Visee"/>), par colonne V3.</summary>
+    public Dictionary<string, string> Visees { get; init; } = [];
+
+    /// <summary>Les colonnes V3 qui portent un numero legal (RCS, gestion, depot, chrono) : l'ensemble en est compare a la V2, caractere pour caractere.</summary>
+    public string[] Numeros { get; init; } = [];
+
+    /// <summary>Les colonnes V3 qui portent un montant : leur somme est comparee a la V2.</summary>
+    public string[] Sommes { get; init; } = [];
+
     /// <summary>« ref.Civilite »</summary>
     public string Cible => $"{Schema}.{V3}";
 
@@ -52,26 +71,42 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
         => string.Join(", ", (Colonnes.Any(c => c.V2 == CleV2) ? [] : new[] { $"{alias}.IdV2 AS [{CleV2}]" })
                              .Concat(Colonnes.Where(c => Conversions.GetValueOrDefault(c.V2) is not { EstCodeVise: true }).Select(c => $"{alias}.{c.V3} AS [{c.V2}]")));
 
+    /// <summary>Le nom neuf de chaque colonne V2 reprise.</summary>
+    public Dictionary<string, string> NomsV3 => Colonnes.ToDictionary(c => c.V2, c => c.V3, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>La table commune qui rend la table neuve sous son nom et ses colonnes V2 : « CIVILITE AS (SELECT f.Code AS [R_CIVILITE_VALEUR],
     /// ... FROM ref.Civilite AS f) ». Pour un texte SQL de RIG v2 range en donnee (requete metier, requete de surveillance) : il garde ses noms,
     /// la table neuve est lue.</summary>
-    public string TableCommuneV2 => $"{V2} AS (SELECT {ColonnesSousNomsV2("f")} FROM {Cible} AS f)";
+    public string TableCommuneV2 => $"{V2} AS (SELECT {string.Join(", ", Rendues.Select(r => $"{r.Value} AS [{r.Key}]").Prepend(ColonnesSousNomsV2("f")))} FROM {Cible} AS f)";
+
+    /// <summary>Les colonnes V2 qui n'ont plus de colonne neuve, mais qu'un SQL de RIG v2 range en donnee lit encore : l'expression qui les rend (« f » : la table
+    /// neuve). « EXRCC_ID_CHPSL », le numero des chiffres d'un exercice : les chiffres sont sur sa ligne, il est le sien.</summary>
+    public Dictionary<string, string> Rendues { get; init; } = [];
 
     /// <summary>La table V2 sous les noms V3 : chaque colonne V2 sous son nom V3, la cle sous IdV2 (la source de l'import, et ce que lit
     /// une requete ecrite pour la V3 quand elle part dans une base RIG v2 elle-meme : DossierDca.Sql).</summary>
-    public string SourceV2 => $"SELECT {(EstListe ? "" : $"{CleV2} AS IdV2, ")}{string.Join(", ", Colonnes.Select(c => $"{Lue(c.V2)} AS {c.V3}"))} FROM dbo.{V2}";
+    public string SourceV2 => $"SELECT {(EstListe ? "" : $"{CleV2} AS IdV2, ")}{string.Join(", ", Reprises.Select(c => $"{Expression(c)} AS {c.V3}"))} FROM {De}";
 
-    /// <summary>L'expression V2 d'une colonne : la colonne, ou sa conversion.</summary>
-    private string Lue(string v2) => Conversions.TryGetValue(v2, out var conversion) ? conversion.Sql(v2) : v2;
+    private string De => $"dbo.{V2}{(Jointure is null ? "" : " " + Jointure)}";
+
+    /// <summary>Toutes les colonnes reprises, avec leur conversion : celles de la ligne, puis <see cref="Complements"/>.</summary>
+    private IEnumerable<ColonneReprise> Reprises => Colonnes.Select(c => new ColonneReprise(c.V2, c.V3, Conversions.GetValueOrDefault(c.V2))).Concat(Complements);
+
+    private static string Expression(ColonneReprise c) => c.Conversion?.Sql(c.V2) ?? c.V2;
+
+    /// <summary>L'expression V2 d'une colonne V3.</summary>
+    private string ExpressionDe(string v3) => Expression(Reprises.First(c => c.V3 == v3));
 
     /// <summary>La regle d'import : la source, le nombre de lignes V2, un controle par lien, et l'origine de chaque colonne (chaque valeur est
     /// relue dans la colonne V2 que cette carte nomme).</summary>
     internal TableImport Regle()
         => new(Cible, SourceV2, $"SELECT COUNT(*) FROM dbo.{V2}")
         {
-            Origine = new OrigineV2(V2, CleV2, [.. Colonnes.Select(c => new ColonneReprise(c.V2, c.V3, Conversions.GetValueOrDefault(c.V2)))])
-                { ColonnesEcartees = Ecartees, HorsListe = HorsListe },
-            Liens = [.. Liens.Select(l => new LienImport(l, $"SELECT {CleV2}, {Lue(Colonnes.First(c => c.V3 == l).V2)} FROM dbo.{V2}"))],
+            TableV2 = EstUneSource ? V2 : null,
+            Origine = new OrigineV2(V2, CleV2, [.. Reprises]) { ColonnesEcartees = Ecartees, HorsListe = HorsListe, Jointure = Jointure },
+            Liens = [.. Liens.Select(l => new LienImport(l, $"SELECT {CleV2}, {ExpressionDe(l)} FROM {De}") { TableV2Visee = Visees.GetValueOrDefault(l) })],
+            Numeros = [.. Numeros.Select(n => new ControleColonne(n, $"SELECT {ExpressionDe(n)} FROM {De}"))],
+            Sommes = [.. Sommes.Select(m => new ControleColonne(m, $"SELECT SUM({ExpressionDe(m)}) FROM {De}"))],
         };
 }
 
@@ -83,8 +118,8 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
 public static class ModeleNeuf
 {
     /// <summary>Les tables neuves des domaines migres : referentiels (ref, lot 4), diligences et relances du RCS (rcs, lot 5), audiences et
-    /// roles (pcol, lot 6).</summary>
-    public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables];
+    /// roles (pcol, lot 6), registre (rcs, lot 18).</summary>
+    public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables, .. Registre.Tables];
 
     /// <summary>La table neuve d'une table V2 (casse ignoree) ; null si elle n'est pas encore au modele neuf.</summary>
     public static CarteTable? DeV2(string tableV2) => Tables.FirstOrDefault(t => string.Equals(t.V2, tableV2, StringComparison.OrdinalIgnoreCase));
@@ -92,9 +127,39 @@ public static class ModeleNeuf
     /// <summary>La table d'un nom V3 sans schema (« Civilite », « Diligence ») ; null si elle n'en est pas.</summary>
     public static CarteTable? DeV3(string tableV3) => Tables.FirstOrDefault(t => string.Equals(t.V3, tableV3, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Les tables V2 qui n'ont plus de table neuve a elles, reunies a une autre : leur table commune, pour le SQL de RIG v2 range en donnee.</summary>
+    private static readonly Dictionary<string, string> Reunies = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["CHIFFRES_SEUILS"] = "CHIFFRES_SEUILS AS (SELECT f.Id AS [CHPSL_ID_CHPSL], f.DureeBilan AS [CHPSL_DUREE], f.Monnaie AS [CHPSL_MONNAIE], f.TotalActif AS [CHPSL_ACTIF], " +
+            "f.ChiffreAffaires AS [CHPSL_CHIFFRE_AFFAIRE], f.Resultat AS [CHPSL_RESULTAT], f.NombreSalaries AS [CHPSL_N_SALARIES], f.CapitauxPropres AS [CHPSL_TOTAL_CAPITAUX_PROPRES], " +
+            "f.AutresFondsPropres AS [CHPSL_TOTAL_AUTRES_FONDS_PROPRES], f.CapitalSocial AS [CHPSL_CAPITAL_SOCIAL] FROM rcs.Exercice AS f WHERE f.Monnaie IS NOT NULL)",
+        ["OBSERVATION_RCS"] = "OBSERVATION_RCS AS (SELECT f.Id AS [OBSRC_ID_OBSRC], f.Texte AS [OBSRC_TEXTE_MENTION] FROM rcs.Mention AS f WHERE f.Texte IS NOT NULL)",
+    };
+
+    /// <summary>Les colonnes V2 que portaient quatre tables de RIG v2 a cote de la mention, et leur nom dans rcs.Mention (ReglesRegistre.cs, Jointure) : la fiche
+    /// « Informations du dossier » les montre encore sous leur nom d'alors.</summary>
+    public static readonly IReadOnlyDictionary<(string Table, string Colonne), string> DansLaMention = new Dictionary<(string Table, string Colonne), string>
+    {
+        [("OBSERVATION_RCS", "OBSRC_TEXTE_MENTION")] = "Texte",
+        [("OFFICE_PC", "OFFPC_TEXTE_MENTION")] = "Texte",
+        [("OFFICE_AUTRE", "OFFAU_TEXTE_MENTION")] = "Texte",
+        [("MENTION_SPECIAL", "MNTSP_JUGEMENT_EN_DATE_DU")] = "DateJugement",
+        [("MENTION_SPECIAL", "MNTSP_DUREE_INTERDICTION")] = "DureeInterdiction",
+    };
+
+    /// <summary>Vrai quand le modele neuf porte cette table V2, sous sa table a elle ou reunie a une autre.</summary>
+    public static bool Porte(string tableV2) => NomsV2.Concat(DansLaMention.Keys.Select(c => c.Table)).Contains(tableV2, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Le nom V2 de chaque table passee au modele neuf, reunie a une autre ou non.</summary>
+    public static IEnumerable<string> NomsV2 => Tables.Select(t => t.V2).Concat(Reunies.Keys);
+
+    /// <summary>La table commune de chaque table V2 passee au modele neuf que <paramref name="demandee"/> retient, sous ses noms V2.</summary>
+    public static IEnumerable<string> CommunesPour(Func<string, bool> demandee)
+        => Tables.Where(t => demandee(t.V2)).Select(t => t.TableCommuneV2).Concat(Reunies.Where(r => demandee(r.Key)).Select(r => r.Value));
+
     /// <summary>Les tables qu'un texte SQL de RIG v2 nomme : le nom V2 en mot entier, sans point devant (« x.PAYS » est une colonne).</summary>
-    public static IReadOnlyList<CarteTable> NommeesDans(string sqlV2)
-        => [.. Tables.Where(t => Regex.IsMatch(sqlV2, $@"(?<![\w.$@#]){t.V2}(?![\w$#])", RegexOptions.IgnoreCase))];
+    private static IReadOnlyList<string> NommeesDans(string sqlV2)
+        => [.. NomsV2.Where(t => Regex.IsMatch(sqlV2, $@"(?<![\w.$@#]){t}(?![\w$#])", RegexOptions.IgnoreCase))];
 
     /// <summary>
     /// Un texte SQL de RIG v2 (un SELECT seul, ou WITH ... SELECT) precede des tables communes des tables neuves qu'il nomme
@@ -104,8 +169,8 @@ public static class ModeleNeuf
     {
         var nommees = NommeesDans(sqlV2);
         if (nommees.Count == 0) return sqlV2;
-        var sql = Regex.Replace(sqlV2, $@"\bdbo\.(?=(?:{string.Join("|", nommees.Select(t => t.V2))})\b)", "", RegexOptions.IgnoreCase).TrimStart();
-        var communes = string.Join(",\r\n", nommees.Select(t => t.TableCommuneV2));
+        var sql = Regex.Replace(sqlV2, $@"\bdbo\.(?=(?:{string.Join("|", nommees)})\b)", "", RegexOptions.IgnoreCase).TrimStart();
+        var communes = string.Join(",\r\n", CommunesPour(t => nommees.Contains(t, StringComparer.OrdinalIgnoreCase)));
         return sql.StartsWith("WITH ", StringComparison.OrdinalIgnoreCase) ? $"WITH {communes},\r\n{sql[5..]}" : $"WITH {communes}\r\n{sql}";
     }
 }

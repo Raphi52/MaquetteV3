@@ -41,7 +41,7 @@ internal sealed partial class EcrivainImmatriculation
     ///     RC1 (F26/009935), du casier RCJN (2026CJ02699) ; pas de dépôt (76 des 914 A1_C de 2026 en ont un : non repris, voir plus bas) ;
     ///   - l'adresse du domicile et celle de l'établissement (le domicile s'il n'en a pas d'autre : 797 sur 914) ; l'ENTREPRISE (rcs.Identite :
     ///     SIREN, civilité, désignation « NOM Prénom » -- « ZEGHOUBI Lais », « DOS REIS Jordan » --, patronyme, prénom, naissance, forme PP, nom
-    ///     commercial en complément de désignation, NAF, état 3, à l'adresse de l'établissement) ; le DOSSIER (rec.DossierRcs : type A1, motif 1 ou
+    ///     commercial en complément de désignation, NAF, état 3, à l'adresse de l'établissement) ; le DOSSIER (rcs.Dossier : type A1, motif 1 ou
     ///     2, micro-entrepreneur, état 1, VAX 0101, première immatriculation) ;
     ///   - l'INSCRIT PP (v2.INSCRIT_PP : identité, nom d'usage -- le patronyme sans autre --, prénom d'usage -- le premier --, sans nom commercial,
     ///     naissance, pays et nationalité, au domicile ; ni conjoint collaborateur, ni tutelle, ni curatelle) ;
@@ -452,17 +452,17 @@ internal sealed partial class EcrivainImmatriculation
                 ["Prenom"] = premierPrenom, ["DateNaissance"] = naissance, ["FormeJuridique"] = "PP", ["ComplementDenomination"] = nomCommercial,
                 ["CodeNaf"] = naf,
             }, ct);
-            var idDossier = await geste.InsererAsync("rec.DossierRcs", "Id", new Dictionary<string, object?>
+            var idDossier = await geste.InsererAsync("rcs.Dossier", "Id", new Dictionary<string, object?>
             {
-                ["IdEntreprise"] = idEntreprise, ["TypeRcs"] = formalite.TypeRcs, ["NumeroGestion"] = gestion, ["Siren"] = siren, ["DateImmatriculation"] = immat,
-                ["MotifImmatriculation"] = transfert ? "T" : motif == MotifReprise ? "2" : "1", ["ProvisoirementSans"] = false, ["CompteurMaj"] = (short)0, ["DateMaj"] = jour,
-                ["EtatDossier"] = "1", ["EtatInfo"] = "1", ["EtatVax"] = "0101", ["DateMajInfogreffe"] = jour, ["DateMajIntergreffe"] = jour,
-                ["InscritRegistreMetiers"] = false, ["EtatInfogreffeAnterieur"] = (byte)0, ["ModificationInterne"] = false, ["SirenProvisoire"] = false,
-                ["Accre"] = false, ["AutoEntrepreneur"] = micro, ["Eirl"] = eirl,
+                ["IdIdentite"] = idEntreprise, ["TypeRcs"] = formalite.TypeRcs, ["NumeroGestion"] = gestion, ["Siren"] = siren, ["DateImmatriculation"] = immat,
+                ["MotifImmatriculation"] = transfert ? "T" : motif == MotifReprise ? "2" : "1", ["EstSansActivite"] = false, ["ModifieLe"] = jour,
+                ["EtatDossier"] = "1", ["DateMajInfogreffe"] = jour, ["DateMajIntergreffe"] = jour,
+                ["EstSirenProvisoire"] = false,
+                ["EstAccre"] = false, ["EstAutoEntrepreneur"] = micro, ["EstEirl"] = eirl,
                 // La première immatriculation : celle du greffe d'origine pour un transfert ; un agent commercial n'en porte pas, mais la date où son
                 // inscription expire, cinq ans après (429 sur 429 : L. 134-6, R. 134-6 du code de commerce).
                 ["DatePremiereImmatriculation"] = AgentCommercial ? null : immatOrigine ?? immat,
-                ["DateMajCaducite"] = AgentCommercial ? immat!.Value.AddYears(5) : null, ["AutoEntrepreneurRegularise"] = false,
+                ["DateCaducite"] = AgentCommercial ? immat!.Value.AddYears(5) : null, ["EstAutoEntrepreneurRegularise"] = false,
             }, ct);
             // Le nom commercial n'est pas sur l'inscrit (INSPP_NOM_COMMERCIAL NULL pour 7035488 de RIG_DEV, « Livreur flash ») : il est en complément
             // de désignation, sur l'établissement et dans l'annonce.
@@ -490,31 +490,31 @@ internal sealed partial class EcrivainImmatriculation
             var idActiviteEtab = await geste.InsererAsync("v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(colActivite, Activite(null)), ct);
 
             // L'action A1_C (sans dépôt), son inscription I, son évènement et sa mention.
-            var idInscription = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_RCS", ct),
+            var idInscription = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.InscriptionRegistre", ct),
                 new Dictionary<string, object?>
                 {
-                    ["INSRC_NUM_CHRONO"] = chrono, ["INSRC_TYPE_INS_RCS"] = "I", ["INSRC_DATE_FORMALITE"] = geste.Maintenant, ["INSRC_ENVOI_INPI"] = true,
-                    ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
+                    ["NumeroChrono"] = chrono, ["TypeInscription"] = "I", ["DateFormalite"] = geste.Maintenant, ["EstEnvoyeeInpi"] = true,
+                    ["EtatInpi"] = "0",
                 }), ct);
             int idAction;
             if (demande.IdAction is { } actionExistante)
             {
                 idAction = actionExistante;
                 await geste.EcrireAsync("""
-                    UPDATE rec.ActionRegistre SET IdDossier = @dossier, IdInscriptionRegistre = @inscription, EtatInfo = '1', EtatAction = '1' WHERE Id = @id
+                    UPDATE rcs.Action SET IdDossier = @dossier, IdInscriptionRegistre = @inscription, EtatAction = '1' WHERE Id = @id
                     """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@inscription", idInscription), new SqlParameter("@id", idAction));
             }
             else
-                idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+                idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
                 {
                     ["IdDossier"] = idDossier, ["IdInscriptionRegistre"] = idInscription, ["NumeroArrivee"] = numArrivee, ["DateArrivee"] = arrivee!.Value,
-                    ["CodeProcessus"] = formalite.Code, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+                    ["CodeProcessus"] = formalite.Code, ["EtatAction"] = "1", 
                 }, ct);
-            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
             {
-                ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)1, ["EVNRC_CODE_EVENEMENT_RCS"] = evenement, ["EVNRC_DATE_EFFET"] = effet ?? debut,
-                ["EVNRC_OBJET_DEPOT"] = !AgentCommercial,
-                ["EVNRC_TEXTE_EVENEMENT"] = evenement switch
+                ["IdAction"] = idAction, ["Ordre"] = (short)1, ["TypeEvenement"] = evenement, ["DateEffet"] = effet ?? debut,
+                ["EstObjetDepot"] = !AgentCommercial,
+                ["Texte"] = evenement switch
                 {
                     EvenementReprisePp => $"Reprise de l'activité non salariée du {debut:dd/MM/yyyy}",
                     EvenementTransfertPp => $"Immatriculation principale d'une personne physique suite à transfert du {effet:dd/MM/yyyy}",
@@ -525,24 +525,24 @@ internal sealed partial class EcrivainImmatriculation
             }, ct);
             if (attestation is { } dateAttestation)
             {
-                var idDepot = await InsererAsync(geste, "v2.DEPOT_RCS", "DPTRC_ID_DPTRC", new Dictionary<string, object?>
+                var idDepot = await InsererAsync(geste, "rcs.Depot", "Id", new Dictionary<string, object?>
                 {
-                    ["DPTRC_NUM_DEPOT"] = numDepot, ["DPTRC_DATE"] = jour, ["DPTRC_CATEGORIE_DEPOT"] = AgentCommercial ? "F" : eirl ? "E" : "D", ["DPTRC_NUMERISE"] = false, ["DPTRC_SAISIE_SIMPLIFIEE"] = true,
-                    ["DPTRC_ENVOI_INPI"] = demande.Inpi, ["DPTRC_GRATUIT"] = false, ["DPTRC_ETAT_INFO"] = "1", ["DPTRC_ETAT_VAX"] = "0101",
-                    ["DPTRC_DATE_MAJ_INTERG"] = jour, ["DPTRC_DATE_MAJ_INFOG"] = jour, ["DPTRC_DATE_MODIF_FLAG_TRANS"] = geste.Maintenant,
+                    ["NumeroDepot"] = numDepot, ["DateDepot"] = jour, ["CategorieDepot"] = AgentCommercial ? "F" : eirl ? "E" : "D", ["EstSaisieSimplifiee"] = true,
+                    ["EstEnvoyeInpi"] = demande.Inpi, ["EstGratuit"] = false, 
+                    
                 }, ct);
-                await InsererAsync(geste, "v2.ACTE_DEPOSE", "ACTDP_ID_ACDPS", new Dictionary<string, object?>
+                await InsererAsync(geste, "rcs.ActeDepose", "Id", new Dictionary<string, object?>
                 {
-                    ["ACTDP_ID_DPTRC"] = idDepot, ["ACTDP_NUM_ORDRE"] = 1, ["ACTDP_ABREGE_PIECE"] = "ACONJ", ["ACTDP_NOMBRE"] = "1", ["ACTDP_DATE"] = dateAttestation,
-                    ["ACTDP_NATURE_ACTE"] = "ACONJ", ["ACTDP_FORME_PIECE"] = "ORI", ["ACTDP_COMMANDABLE"] = true, ["ACTDP_DESCRIPTION"] = TexteAttestation + dateAttestation.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                    ["IdDepot"] = idDepot, ["Ordre"] = 1, ["TypeActe"] = "ACONJ", ["Nombre"] = "1", ["DateActe"] = dateAttestation,
+                    ["NatureActe"] = "ACONJ", ["FormePiece"] = "ORI", ["EstCommandable"] = true, ["Description"] = TexteAttestation + dateAttestation.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 }, ct);
-                await geste.EcrireAsync("UPDATE rec.ActionRegistre SET IdDepot = @depot WHERE Id = @id", ct, new SqlParameter("@depot", idDepot), new SqlParameter("@id", idAction));
+                await geste.EcrireAsync("UPDATE rcs.Action SET IdDepot = @depot WHERE Id = @id", ct, new SqlParameter("@depot", idDepot), new SqlParameter("@id", idAction));
             }
             if (Coche(S(EtapePersonne, ChampConjoint)))
-                await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+                await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
                 {
-                    ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)2, ["EVNRC_CODE_EVENEMENT_RCS"] = "ACONJ", ["EVNRC_DATE_EFFET"] = effet ?? debut,
-                    ["EVNRC_OBJET_DEPOT"] = true, ["EVNRC_TEXTE_EVENEMENT"] = $"Information donnée au conjoint commun en biens du {effet ?? debut:dd/MM/yyyy}",
+                    ["IdAction"] = idAction, ["Ordre"] = (short)2, ["TypeEvenement"] = "ACONJ", ["DateEffet"] = effet ?? debut,
+                    ["EstObjetDepot"] = true, ["Texte"] = $"Information donnée au conjoint commun en biens du {effet ?? debut:dd/MM/yyyy}",
                 }, ct);
             var adresseMention = await AdresseSurUneLigneAsync(geste, adresseEtablissement, ct);
             await EcrireMentionAsync(geste, idDossier, idAction, evenement, 1, transfert, chrono, jour, new Dictionary<string, string>

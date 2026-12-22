@@ -21,7 +21,7 @@ ids: 2000118
 resultat: refuse
 message: Liste des ordonnances à signer - attention, un numéro de minute (2501000001) est déjà attribué, la date de décision doit être le 10/01/2025
 ---
-# « Juge RCS » (4e passage du lot 10, 03/12/2026) : 2000112 (RC sans PC ni prevention, type OPSANS20 sans serie ni evenement) signee
+# « Juge RCS » (4e passage du lot 10, 03/12/2026) : 2000112 (RC sans PC ni prevention, type OPN20 sans serie ni evenement) signee
 # comme _DoGenererLignesEditionJugeRCS (OPE_LISTE_ORDONNANCES.cs:1989-2537) : la date du jour, aucune minute ; la demande ORDOSIGN de
 # l'instance (CreateAndLockDemande, :2033-2038), nommee du nom courant, validee, ses numeros = le role, sous la mere « Décision rendue » ;
 # aucun dossier lie (pas de PC ni de prevention : _ChargerRC, :770-805), aucun evenement. Jumeau refuse : le dernier bloc, 2000113 (RC
@@ -119,7 +119,7 @@ controle: SELECT CASE WHEN DCJDC_NUM_REPERTOIRE IS NULL AND CONVERT(date, DCJDC_
 controle: SELECT d.DMND_NOM + ' / ' + d.DMND_ETAT_DEMANDE + ' / ' + d.DMND_LES_NUMEROS + ' / ' + (SELECT x.DSSDM_VALEUR_SEQUENCEUR FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2R') + ' / ' + m.DMND_NOM + ' / ' + m.DMND_ETAT_DEMANDE FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000108' JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_CODE_PROSS = 'ORDOSIGN' => ORDO H / V / 2026OS20108 / 2000801 / Décision rendue / V
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 2000108 => 0
 ---
-# « Signer la sélection » sur 2000101 (type OPOS20 : serie JGOSX, evenement OSEVE20, expertise liee EXP20) : la date du jour et la minute
+# « Signer la sélection » sur 2000101 (type OPO20 : serie JGOSX, evenement OSEVE20, expertise liee EXP20) : la date du jour et la minute
 # du jour (_DoSauver, :3315-3327 ; num.Attribuer, le premier numero du jour : AAQQQ00001) ; l'evenement OSEVE20 survenu ce jour
 # (_DoGenererEvenementsProcedure, :2546-2551) et son edition OS20NOTIF au document interne, phase C, sur la demande de l'instance
 # (evePRo.CreateDemandeEdition, :2849) ; l'expertise EXP20 creee (DecisionJudiciaire.AddMesure), ouverte ce jour et numerotee JMEXP
@@ -182,7 +182,7 @@ message: Impossible de traiter l'instance ¤2026OS20124¤ le nombre d'intervenan
 erreur: ligne 2000124 = Impossible de traiter l'instance ¤2026OS20124¤ le nombre d'intervenant facturé est incorrect
 ---
 # Le depot RCS induit (lot 10 du plan-0b5d53ce ; Instance.CreerDepotInduitOPE, Instance.cs:5008-5130) : « Signer la sélection » sur 2000125
-# (OP du code affaire OPDPR20 : parametrage OP RCS « DPR », evenement RCS OSDP2 ; type accepte sans evenement de procedure ; chef PROAG
+# (OP du code affaire OPD20 : parametrage OP RCS « DPR », evenement RCS OSDP2 ; type accepte sans evenement de procedure ; chef PROAG
 # clos le 31/12/2025, AGO au 30/06/2026 ; demandeur du dossier 2005B20125). Comme le DPR de RIG_DEV D2607800751 (« Lorraine Fribourg
 # PARTENAIRES - DPR suite à OPE n° 2026OP01095 ») : la demande DPR validee nommee « <designation> - DPR suite à OPE n° <role> », l'action
 # RA1 rattachee a l'instance (etat info 1), le depot P de la serie RA4 (saisie simplifiee, etat VAX 0101, ni INPI ni gratuit) rattache a
@@ -194,20 +194,20 @@ geste: Agir Signer la sélection
 ids: 2000125
 resultat: fait
 controle: SELECT d.DMND_NOM + ' / ' + d.DMND_ETAT_DEMANDE + ' / ' + d.DMND_LES_NUMEROS + ' / ' + d.DMND_NUM_INDICATIF FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'DPR' AND d.DMND_NOM LIKE '% suite à OPE n° 2026OS20125' => SARL DU BANC ORDOSIGN - DPR suite à OPE n° 2026OS20125 / V / -P2026/000001 / 2005B20125
-controle: SELECT a.CodeProcessus + ' / ' + a.EtatAction + ' / ' + a.EtatInfo + ' / ' + CONVERT(varchar(10), a.IdDossier) + ' / ' + CASE WHEN CONVERT(date, a.DateArrivee) = CONVERT(date, GETDATE()) THEN 'arrivée le jour de la décision' ELSE 'autre date' END FROM rec.ActionRegistre AS a WHERE a.IdInstance = 2000125 => DPR / 2 / 1 / 2000125 / arrivée le jour de la décision
-controle: SELECT p.DPTRC_NUM_DEPOT + ' / ' + p.DPTRC_CATEGORIE_DEPOT + ' / ' + CONVERT(varchar(1), p.DPTRC_SAISIE_SIMPLIFIEE) + ' / ' + p.DPTRC_ETAT_VAX + ' / ' + CONVERT(varchar(1), p.DPTRC_ENVOI_INPI) + CONVERT(varchar(1), p.DPTRC_GRATUIT) + ' / ' + CONVERT(varchar(10), x.EXRCC_DATE_CLOTURE, 23) + ' ' + CONVERT(varchar(10), x.EXRCC_DATE_LIMITE_AGO, 23) + ' ' + CONVERT(varchar(10), x.EXRCC_LIMITE_DEPOT, 23) + ' ' + CONVERT(varchar(1), x.EXRCC_PROROGATION_AGO) + ' ' + x.EXRCC_TYPE_EXERCICE FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = p.DPTRC_ID_EXRCC WHERE a.IdInstance = 2000125 => P2026/000001 / P / 1 / 0101 / 00 / 2025-12-31 2026-06-30 2026-08-30 1 2
-controle: SELECT e.EVNRC_CODE_EVENEMENT_RCS + ' / ' + CONVERT(varchar(1), e.EVNRC_OBJET_DEPOT) + ' / ' + ISNULL(CONVERT(varchar(10), e.EVNRC_DATE_EFFET, 23), 'aucune') + ' / ' + c.ACTDP_ABREGE_PIECE + ' ' + CONVERT(varchar(3), c.ACTDP_NUM_ORDRE) + ' ' + CASE WHEN CONVERT(date, c.ACTDP_DATE) = CONVERT(date, GETDATE()) THEN 'datée du jour' ELSE 'autre date' END FROM rec.ActionRegistre AS a JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = a.Id JOIN v2.ACTE_DEPOSE AS c ON c.ACTDP_ID_DPTRC = a.IdDepot WHERE a.IdInstance = 2000125 => OSDP2 / 0 / aucune / ORDP 1 datée du jour
+controle: SELECT a.CodeProcessus + ' / ' + a.EtatAction + ' / ' + CONVERT(varchar(10), a.IdDossier) + ' / ' + CASE WHEN CONVERT(date, a.DateArrivee) = CONVERT(date, GETDATE()) THEN 'arrivée le jour de la décision' ELSE 'autre date' END FROM rcs.Action AS a WHERE a.IdInstance = 2000125 => DPR / 2 / 2000125 / arrivée le jour de la décision
+controle: SELECT p.NumeroDepot + ' / ' + p.CategorieDepot + ' / ' + CONVERT(varchar(1), p.EstSaisieSimplifiee) + ' / ' + CONVERT(varchar(1), p.EstEnvoyeInpi) + CONVERT(varchar(1), p.EstGratuit) + ' / ' + CONVERT(varchar(10), x.DateCloture, 23) + ' ' + CONVERT(varchar(10), x.DateLimiteAssemblee, 23) + ' ' + CONVERT(varchar(10), x.DateLimiteDepot, 23) + ' ' + CONVERT(varchar(1), x.EstAssembleeProrogee) + ' ' + x.TypeExercice FROM rcs.Depot AS p JOIN rcs.Action AS a ON a.IdDepot = p.Id JOIN rcs.Exercice AS x ON x.Id = p.IdExercice WHERE a.IdInstance = 2000125 => P2026/000001 / P / 1 / 00 / 2025-12-31 2026-06-30 2026-08-30 1 2
+controle: SELECT e.TypeEvenement + ' / ' + CONVERT(varchar(1), e.EstObjetDepot) + ' / ' + ISNULL(CONVERT(varchar(10), e.DateEffet, 23), 'aucune') + ' / ' + c.TypeActe + ' ' + CONVERT(varchar(3), c.Ordre) + ' ' + CASE WHEN CONVERT(date, c.DateActe) = CONVERT(date, GETDATE()) THEN 'datée du jour' ELSE 'autre date' END FROM rcs.Action AS a JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.ActeDepose AS c ON c.IdDepot = a.IdDepot WHERE a.IdInstance = 2000125 => OSDP2 / 0 / aucune / ORDP 1 datée du jour
 controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT + ' (' + ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '') + ' ' + ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') + ' -> ' + ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, 'interne') + ' ' + ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '') + ', impression ' + CONVERT(varchar(1), e.DMNED_IMPRESSION) + ')', ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'DPR' AND d.DMND_NOM LIKE '% suite à OPE n° 2026OS20125' => Certificat de dépôt (INSTANCE  -> PART_AVD ORDO-BANC-2000126, impression 1) ; KBIS (INSTANCE  -> interne , impression 0)
 ---
 # La colonne LRAR (OPE_LISTE_ORDONNANCES.cs:1608-1611) ne se coche que pour une OP des affaires IPCADSO, IPCAD, IPNAVSO : cochee sur 2000123
-# (OPDPR20), refus en rouge sur la saisie et la ligne, rien n'est ecrit. Jumeau accepte : bloc suivant, 2000127 (IPCAD).
+# (OPD20), refus en rouge sur la saisie et la ligne, rien n'est ecrit. Jumeau accepte : bloc suivant, 2000127 (IPCAD).
 geste: Agir Signer la sélection
 ids: 2000123
 valeur: LRAR = 1
 resultat: refuse
-message: La colonne LRAR ne se coche que pour une OP des affaires IPCADSO, IPCAD ou IPNAVSO : l'ordonnance du rôle 2026OS20123 (OPDPR20) ne l'admet pas.
-erreur: LRAR = La colonne LRAR ne se coche que pour une OP des affaires IPCADSO, IPCAD ou IPNAVSO : l'ordonnance du rôle 2026OS20123 (OPDPR20) ne l'admet pas.
-erreur: ligne 2000123 = La colonne LRAR ne se coche que pour une OP des affaires IPCADSO, IPCAD ou IPNAVSO : l'ordonnance du rôle 2026OS20123 (OPDPR20) ne l'admet pas.
+message: La colonne LRAR ne se coche que pour une OP des affaires IPCADSO, IPCAD ou IPNAVSO : l'ordonnance du rôle 2026OS20123 (OPD20) ne l'admet pas.
+erreur: LRAR = La colonne LRAR ne se coche que pour une OP des affaires IPCADSO, IPCAD ou IPNAVSO : l'ordonnance du rôle 2026OS20123 (OPD20) ne l'admet pas.
+erreur: ligne 2000123 = La colonne LRAR ne se coche que pour une OP des affaires IPCADSO, IPCAD ou IPNAVSO : l'ordonnance du rôle 2026OS20123 (OPD20) ne l'admet pas.
 ---
 # LRAR cochee sur 2000127 (IPCAD) : la signature prend l'evenement LR du type (OSLRA21LR, :2692-2696) au lieu d'OSLRA21, et son edition
 # OS20NOTIF au document interne, sur la demande ORDOSIGN de l'instance.
@@ -263,7 +263,7 @@ message: Ordonnance introuvable dans la liste à signer (2000113).
 controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000113' => 0
 ---
 # Le depot induit DAS (7e passage du lot 10, 03/12/2026 ; Instance.CreerDepotInduitOPE, Instance.cs:5056-5085) : « Signer la sélection »
-# sur 2000129 (OP du code affaire OPDAS20 : parametrage OP RCS « DAS », evenement RCS OSDA2 « Nomination de commissaire à la scission »,
+# sur 2000129 (OP du code affaire OPB20 : parametrage OP RCS « DAS », evenement RCS OSDA2 « Nomination de commissaire à la scission »,
 # piece par defaut ORDP « Ordonnance du Président » ; demandeur du dossier 2005B20125, B1). RIG v2 : la demande DAS validee « <designation>
 # - DAS suite à OPE n° <role> », l'action RA1 rattachee a l'instance, le depot de categorie A (serie RD1 d'une PM, TYPE_RCS.GetCategorieDepot),
 # l'evenement date du jour d'arrivee, objet de depot, texte « Nomination de commissaire à la scission du <date> » (GetTexteEvenement,
@@ -272,12 +272,12 @@ controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s
 geste: Agir Signer la sélection
 ids: 2000129
 resultat: fait
-controle: SELECT d.DMND_NOM + ' / ' + d.DMND_ETAT_DEMANDE + ' / ' + CASE WHEN d.DMND_LES_NUMEROS = '-' + p.DPTRC_NUM_DEPOT THEN 'tiret et numéro du dépôt' ELSE d.DMND_LES_NUMEROS END + ' / ' + d.DMND_NUM_INDICATIF FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.IdInstance = 2000129 JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE d.DMND_CODE_PROSS = 'DAS' AND d.DMND_NOM LIKE '% suite à OPE n° 2026OS20129' => SARL DU BANC ORDOSIGN - DAS suite à OPE n° 2026OS20129 / V / tiret et numéro du dépôt / 2005B20125
-controle: SELECT a.CodeProcessus + ' / ' + a.EtatAction + ' / ' + a.EtatInfo + ' / ' + CONVERT(varchar(10), a.IdDossier) FROM rec.ActionRegistre AS a WHERE a.IdInstance = 2000129 => DAS / 2 / 1 / 2000125
-controle: SELECT p.DPTRC_CATEGORIE_DEPOT + ' / ' + CONVERT(varchar(1), p.DPTRC_SAISIE_SIMPLIFIEE) + ' / ' + p.DPTRC_ETAT_VAX + ' / ' + CONVERT(varchar(1), p.DPTRC_ENVOI_INPI) + CONVERT(varchar(1), p.DPTRC_GRATUIT) FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC WHERE a.IdInstance = 2000129 => A / 1 / 0101 / 00
-controle: SELECT e.EVNRC_CODE_EVENEMENT_RCS + ' / ' + CONVERT(varchar(1), e.EVNRC_OBJET_DEPOT) + ' / ' + CASE WHEN CONVERT(date, e.EVNRC_DATE_EFFET) = CONVERT(date, GETDATE()) THEN 'effet le jour de la décision' ELSE 'autre date' END + ' / ' + CASE WHEN e.EVNRC_TEXTE_EVENEMENT = N'Nomination de commissaire à la scission du ' + CONVERT(varchar(10), GETDATE(), 103) THEN 'texte de RIG v2' ELSE ISNULL(e.EVNRC_TEXTE_EVENEMENT, 'sans texte') END FROM rec.ActionRegistre AS a JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = a.Id WHERE a.IdInstance = 2000129 => OSDA2 / 1 / effet le jour de la décision / texte de RIG v2
-controle: SELECT c.ACTDP_ABREGE_PIECE + ' ' + CONVERT(varchar(3), c.ACTDP_NUM_ORDRE) + ' / ' + CASE WHEN c.ACTDP_DESCRIPTION = N'Ordonnance du Président du ' + CONVERT(varchar(10), GETDATE(), 103) THEN 'description de RIG v2' ELSE ISNULL(c.ACTDP_DESCRIPTION, 'sans description') END FROM rec.ActionRegistre AS a JOIN v2.ACTE_DEPOSE AS c ON c.ACTDP_ID_DPTRC = a.IdDepot WHERE a.IdInstance = 2000129 => ORDP 1 / description de RIG v2
-controle: SELECT ISNULL(e.EVNRC_TEXTE_EVENEMENT, 'sans texte') + ' / ' + ISNULL(c.ACTDP_DESCRIPTION, 'sans description') FROM rec.ActionRegistre AS a JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = a.Id JOIN v2.ACTE_DEPOSE AS c ON c.ACTDP_ID_DPTRC = a.IdDepot WHERE a.IdInstance = 2000125 => sans texte / sans description
+controle: SELECT d.DMND_NOM + ' / ' + d.DMND_ETAT_DEMANDE + ' / ' + CASE WHEN d.DMND_LES_NUMEROS = '-' + p.NumeroDepot THEN 'tiret et numéro du dépôt' ELSE d.DMND_LES_NUMEROS END + ' / ' + d.DMND_NUM_INDICATIF FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.IdInstance = 2000129 JOIN rcs.Depot AS p ON p.Id = a.IdDepot WHERE d.DMND_CODE_PROSS = 'DAS' AND d.DMND_NOM LIKE '% suite à OPE n° 2026OS20129' => SARL DU BANC ORDOSIGN - DAS suite à OPE n° 2026OS20129 / V / tiret et numéro du dépôt / 2005B20125
+controle: SELECT a.CodeProcessus + ' / ' + a.EtatAction + ' / ' + CONVERT(varchar(10), a.IdDossier) FROM rcs.Action AS a WHERE a.IdInstance = 2000129 => DAS / 2 / 2000125
+controle: SELECT p.CategorieDepot + ' / ' + CONVERT(varchar(1), p.EstSaisieSimplifiee) + ' / ' + CONVERT(varchar(1), p.EstEnvoyeInpi) + CONVERT(varchar(1), p.EstGratuit) FROM rcs.Depot AS p JOIN rcs.Action AS a ON a.IdDepot = p.Id WHERE a.IdInstance = 2000129 => A / 1 / 00
+controle: SELECT e.TypeEvenement + ' / ' + CONVERT(varchar(1), e.EstObjetDepot) + ' / ' + CASE WHEN CONVERT(date, e.DateEffet) = CONVERT(date, GETDATE()) THEN 'effet le jour de la décision' ELSE 'autre date' END + ' / ' + CASE WHEN e.Texte = N'Nomination de commissaire à la scission du ' + CONVERT(varchar(10), GETDATE(), 103) THEN 'texte de RIG v2' ELSE ISNULL(e.Texte, 'sans texte') END FROM rcs.Action AS a JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id WHERE a.IdInstance = 2000129 => OSDA2 / 1 / effet le jour de la décision / texte de RIG v2
+controle: SELECT c.TypeActe + ' ' + CONVERT(varchar(3), c.Ordre) + ' / ' + CASE WHEN c.Description = N'Ordonnance du Président du ' + CONVERT(varchar(10), GETDATE(), 103) THEN 'description de RIG v2' ELSE ISNULL(c.Description, 'sans description') END FROM rcs.Action AS a JOIN rcs.ActeDepose AS c ON c.IdDepot = a.IdDepot WHERE a.IdInstance = 2000129 => ORDP 1 / description de RIG v2
+controle: SELECT ISNULL(e.Texte, 'sans texte') + ' / ' + ISNULL(c.Description, 'sans description') FROM rcs.Action AS a JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.ActeDepose AS c ON c.IdDepot = a.IdDepot WHERE a.IdInstance = 2000125 => sans texte / sans description
 controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT + ' -> ' + ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, 'interne') + ' ' + ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, ''), ' ; ') FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'DAS' AND d.DMND_NOM LIKE '% suite à OPE n° 2026OS20129' => Certificat de dépôt -> PART_AVD ORDO-BANC-2000130
 ---
 # LA COMPARAISON A RIG_DEV (lot 20 du plan-0b5d53ce, 04/12/2026 ; 3e passage : la piece numerisee et la facture intercalees) :
@@ -347,7 +347,7 @@ controle: SELECT STRING_AGG(CONVERT(varchar(3), e.DMNED_NUM_ORDRE_GROUPE) + ' ' 
 ---
 ---
 # Lot 20 (4e passage, 04/12/2026 ; avant : refuse « L'événement OSPCX20 de la procédure collective liée … n'est pas repris par RIG v3 ») :
-# « Signer la sélection » sur 2000106 (OPPC20 -> OSPC20), liee a la PC 2000601 (PROC_ORDOSIGN.sql, fin). L'evenement OSPCX20 de la PC
+# « Signer la sélection » sur 2000106 (OPP20 -> OSPC20), liee a la PC 2000601 (PROC_ORDOSIGN.sql, fin). L'evenement OSPCX20 de la PC
 # (R_CODEEVEPRO_CODE_EVE_PRO_PC) est ecrit, survenu, lie a l'evenement OSPC20 de l'instance (EVNPR_NUMERO_SOURCE_EP_LIE ;
 # _DoGenererEvenementsProcedure, :2554-2577). Ses editions : celle de l'instance au DIRIGEANT de la PC liee (« DIR » : la liste de l'instance
 # commence par celle de sa PC, RecupDestEditLot2FROMInstance :1240-1252) et celle de l'evenement de la PC au LIQUIDATEUR (« LIQ » :

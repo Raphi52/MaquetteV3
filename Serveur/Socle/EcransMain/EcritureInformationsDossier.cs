@@ -30,7 +30,8 @@ public static partial class LectureInformationsDossier
             Processus = type.FirstOrDefault() switch { 'A' => "XACORRI", 'B' => "XBCORRI", _ => "" };
         }
 
-        internal void Decrire(string table, string id, IEnumerable<DbColumn> colonnes, Dictionary<string, string>? noms = null)
+        /// <param name="cible">La table du modèle neuf qui porte ces lignes (« rcs.Exercice »), et <paramref name="noms"/> le nom neuf de chaque colonne ; null : v2.<paramref name="table"/>.</param>
+        internal void Decrire(string table, string id, IEnumerable<DbColumn> colonnes, string? cible = null, Dictionary<string, string>? noms = null)
         {
             var liste = tables[table] = [];
             var modele = InformationsDossier.Sections.Single(s => s.Table == table);
@@ -49,7 +50,7 @@ public static partial class LectureInformationsDossier
                 if (nom is null || col.DataTypeName is not ("varchar" or "nvarchar" or "char" or "nchar" or "text" or "ntext"
                     or "datetime" or "date" or "datetime2" or "smalldatetime" or "bit" or "int" or "smallint" or "tinyint"
                     or "decimal" or "money" or "numeric" or "float" or "real")) continue;
-                liste.Add(new(noms is null ? $"v2.[{table}]" : "rec.DossierRcs", id, nom, col, champ,
+                liste.Add(new(cible ?? $"v2.[{table}]", id, nom, col, champ,
                     col.AllowDBNull == false || ChampsRequisDossier.EstRequis(table, champ)));
             }
         }
@@ -169,7 +170,7 @@ public static partial class LectureInformationsDossier
             if (appliquer)
             {
                 // Comme EcrivainModificationRcs, dater le dossier uniquement au moment de la décision.
-                await using var date = new SqlCommand("UPDATE rec.DossierRcs SET DateMaj=SYSDATETIME() WHERE Id=@id", cn, tx);
+                await using var date = new SqlCommand("UPDATE rcs.Dossier SET ModifieLe=SYSDATETIME() WHERE Id=@id", cn, tx);
                 date.Parameters.AddWithValue("@id", fiche.Id);
                 if (await date.ExecuteNonQueryAsync(ct) != 1) throw new RefusCorrection("Le dossier a changé.", 409);
             }
@@ -292,7 +293,7 @@ internal static class EcritureInformationsDossier
             (geste.Demande is null) == (geste.Corrections.Length == 0)) throw new RefusCorrection("Demande vide ou décision incohérente.");
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var agents = await DroitsAsync(cn, tx, greffe, agent, ct);
-        await using (var verrou = new SqlCommand("SELECT Id FROM rec.DossierRcs WITH (UPDLOCK) WHERE Id=@id", cn, tx))
+        await using (var verrou = new SqlCommand("SELECT Id FROM rcs.Dossier WITH (UPDLOCK) WHERE Id=@id", cn, tx))
         {
             verrou.Parameters.AddWithValue("@id", geste.Dossier);
             if (await verrou.ExecuteScalarAsync(ct) is null) throw new RefusCorrection("Dossier introuvable.", 404);

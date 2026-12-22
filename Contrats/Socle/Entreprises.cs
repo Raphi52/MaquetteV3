@@ -5,7 +5,7 @@ namespace RigV3.Contrats.Socle;
 /// entreprise. Les trois processus de RIG v2 : RCS_RAPP « Rapprocher un dossier RCS à une entreprise » (« rapprochement de deux
 /// entreprises », ULT_1RAPPROCHE.cls), RCS_DISS « Dissociation d'entreprise » (ULT_9PRE_DISS.cls, ULT_9DISS.cls) et XENTREP
 /// « Correction d'une entreprise » (ULT_XENTREP.cls). Chaque route porte le code du greffe, <c>{greffe}</c> : l'entreprise est celle de
-/// la base V3 de CE greffe (rec.Entreprise, son dossier rec.DossierRcs). Toutes exigent un agent admis ; les gestes exigent EN PLUS la
+/// la base V3 de CE greffe (rcs.Personne sous son nom courant, rcs.Identite ; ses dossiers, rcs.Dossier). Toutes exigent un agent admis ; les gestes exigent EN PLUS la
 /// fonction de RIG v2 du processus (<see cref="FonctionRapprocher"/>, <see cref="FonctionDissocier"/>, <see cref="FonctionCorriger"/>) :
 /// 403 sinon. Un refus de RIG v2 = 422 avec son motif (<see cref="ResultatEntreprise"/>), rien n'est écrit. L'adresse : <see cref="Pour"/>.
 /// </summary>
@@ -43,7 +43,7 @@ public static class RoutesEntreprises
 /// d'un de ses dossiers (insensible à la casse) ; 200 au plus.</summary>
 public sealed record RechercheEntreprisesDuGreffe(string? Texte);
 
-/// <summary>Un dossier du registre rattaché à une entreprise (rec.DossierRcs).</summary>
+/// <summary>Un dossier du registre rattaché à une entreprise (rcs.Dossier).</summary>
 /// <param name="TypeRcs">DSSRC_TYPE_RCS (A1, A2 : personne physique ; AC agent commercial ; I1, I2 EIRL...).</param>
 /// <param name="Etat">DSSRC_ETAT_DOSSIER (« 5 » : radié).</param>
 public sealed record DossierDeLEntreprise(int Id, string NumeroGestion, string? TypeRcs, string? Etat, bool Radie, bool PersonnePhysique);
@@ -87,7 +87,7 @@ public sealed record DemandeRapprochement(int IdDossier, int? IdDossierDestinati
 /// </summary>
 public sealed record DemandeDissociation(int IdDossier, IdentiteEntreprise? Identite, string? Ecran);
 
-/// <summary>L'identité d'une entreprise telle qu'on la corrige (colonnes de rec.Entreprise ; ENTREPRISE de RIG v2).</summary>
+/// <summary>L'identité d'une entreprise telle qu'on la corrige (colonnes de rcs.Identite ; ENTREPRISE de RIG v2).</summary>
 public sealed record IdentiteEntreprise(
     string? Civilite,
     string? Denomination,

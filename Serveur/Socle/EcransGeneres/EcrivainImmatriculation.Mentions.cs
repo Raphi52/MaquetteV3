@@ -6,14 +6,14 @@ using RigV3.Serveur.Socle.EcransMain;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// LES MENTIONS D'UNE IMMATRICULATION ET LEUR TEXTE (lot 3 du plan-9ec7f16d, 22/12/2026) : chaque mention du registre (v2.MENTION_OBSERVATION) porte
-/// son observation (v2.OBSERVATION_RCS), le texte par défaut de son code (v2.CODE_MENTION) dont RIG v2 remplace les jetons (VB6\Bin Ult\
+/// LES MENTIONS D'UNE IMMATRICULATION ET LEUR TEXTE (lot 3 du plan-9ec7f16d, 22/12/2026) : chaque mention du registre (rcs.Mention) porte
+/// son texte (OBSERVATION_RCS de RIG v2), le texte par défaut de son code (rcs.TypeMention) dont RIG v2 remplace les jetons (VB6\Bin Ult\
 /// ULT_CPETIOT\ULT_CMPMNTOBS.cls : [ADR_SIEGE] :259, [ADR_PRI] :321, [ADRESSES_AC] :306, [GREFFE_SIEGE_TRA] :495, [DATE_EFFET] :211,
 /// [TEXTE_OCCULTATION] :1882). Toutes les mentions des B1_C, D1, A1_C, IAC et B2 validées depuis 2025 dans RIG_DEV en ont une.
 /// </summary>
 internal sealed partial class EcrivainImmatriculation
 {
-    // fix-ok: cause mesurée (lot 3 du plan-9ec7f16d, 22/12/2026) -- la mention était écrite sans MNTOB_ID_OBSRC : le registre de la V3 ne disait rien.
+    // fix-ok: cause mesurée (lot 3 du plan-9ec7f16d, 22/12/2026) -- la mention était écrite sans son texte (MNTOB_ID_OBSRC) : le registre de la V3 ne disait rien.
     internal const string ChampObservations = "Observations au registre", ColonneMention = "Mention", ColonneTexte = "Texte", ColonneDiffusee = "Diffusée sur l'extrait (oui ou non)";
 
     /// <summary>Une observation saisie par l'agent (AIRM, AAAAC, NODET, NODOM...) : son code, son texte, sa diffusion sur l'extrait.</summary>
@@ -41,8 +41,8 @@ internal sealed partial class EcrivainImmatriculation
     /// <summary>Le texte par défaut d'un code mention ; null si le code (ou la table, dans une base de banc) n'existe pas.</summary>
     private static async Task<string?> TexteMentionAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_MENTION", "R_CODEMENTIO_TEXTE_PAR_DEFAUT", ct)) return null;
-        await using var r = await geste.LireAsync("SELECT ISNULL(R_CODEMENTIO_TEXTE_PAR_DEFAUT, '') AS Texte FROM v2.CODE_MENTION WHERE R_CODEMENTIO_VALEUR = @c", ct, new SqlParameter("@c", code));
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeMention", "TexteParDefaut", ct)) return null;
+        await using var r = await geste.LireAsync("SELECT ISNULL(TexteParDefaut, '') AS Texte FROM rcs.TypeMention WHERE Code = @c", ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) ? r.GetString(0).TrimEnd() : null;
     }
 
@@ -67,23 +67,20 @@ internal sealed partial class EcrivainImmatriculation
     }
 
     /// <summary>
-    /// Ecrit une mention et son observation. <paramref name="jetons"/> : la valeur de chaque jeton du texte par défaut (« [ADR_SIEGE] » ...) ;
+    /// Ecrit une mention et son texte. <paramref name="jetons"/> : la valeur de chaque jeton du texte par défaut (« [ADR_SIEGE] » ...) ;
     /// <paramref name="texte"/> : le texte saisi, à la place de celui du code. Une base sans ces tables n'écrit que ce qu'elle a.
     /// </summary>
     private static async Task EcrireMentionAsync(GesteEnCours geste, int idDossier, int idAction, string code, int rang, bool diffusable, string chrono, DateTime jour,
                                                  IReadOnlyDictionary<string, string>? jetons, string? texte, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.MENTION_OBSERVATION", ct)) return;
+        if (!await DemandeClotureeV2.TableAsync(geste, "rcs.Mention", ct)) return;
         texte ??= await TexteMentionAsync(geste, code, ct);
         foreach (var (jeton, valeur) in jetons ?? new Dictionary<string, string>()) texte = texte?.Replace(jeton, valeur, StringComparison.Ordinal);
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct);
-        int? idObservation = texte is { Length: > 0 } && colonnes.Contains("MNTOB_ID_OBSRC") && await DemandeClotureeV2.TableAsync(geste, "v2.OBSERVATION_RCS", ct)
-            ? await geste.InsererAsync("v2.OBSERVATION_RCS", "OBSRC_ID_OBSRC", new Dictionary<string, object?> { ["OBSRC_TEXTE_MENTION"] = texte }, ct) : null;
-        await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(colonnes, new Dictionary<string, object?>
+        await geste.InsererAsync("rcs.Mention", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.Mention", ct), new Dictionary<string, object?>
         {
-            ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idAction, ["MNTOB_ID_OBSRC"] = idObservation, ["MNTOB_DIFFUSABLE"] = diffusable,
-            ["MNTOB_NUM_ORDRE"] = (short)rang, ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = code, ["MNTOB_NUM_MENTION"] = chrono,
-            ["MNTOB_ETAT_INFO"] = "1", ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
+            ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Texte"] = texte is { Length: > 0 } ? texte : null, ["EstDiffusable"] = diffusable,
+            ["Ordre"] = (short)rang, ["DateMention"] = jour, ["TypeMention"] = code, ["NumeroMention"] = chrono,
+            ["EstDiffusableHistorique"] = true, ["EstArticle60AEnvoyer"] = true,
         }), ct);
     }
 

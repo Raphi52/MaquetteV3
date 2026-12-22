@@ -44,10 +44,10 @@ internal sealed class EcrivainInjonctionsComptesAnnuels : IEcrivainEcran
 
     // Les exercices a enjoindre du dossier, par date de cloture (TriDateCloture).
     private const string Exercices = $"""
-        SELECT xd.EXRCC_ID_EXRCC, xd.EXRCC_DATE_CLOTURE, xd.EXRCC_ID_DLGRC
-        FROM rec.DossierRcs AS s JOIN v2.EXERCICE AS xd ON {ExerciceAEnjoindreSql}
+        SELECT xd.Id AS EXRCC_ID_EXRCC, xd.DateCloture AS EXRCC_DATE_CLOTURE, xd.IdDiligence AS EXRCC_ID_DLGRC
+        FROM rcs.Dossier AS s JOIN rcs.Exercice AS xd ON {ExerciceAEnjoindreSql}
         WHERE s.Id = @id
-        ORDER BY xd.EXRCC_DATE_CLOTURE, xd.EXRCC_ID_EXRCC
+        ORDER BY xd.DateCloture, xd.Id
         """;
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
@@ -82,7 +82,7 @@ internal sealed class EcrivainInjonctionsComptesAnnuels : IEcrivainEcran
             {
                 string? nom = null;
                 await using (var r = await geste.LireAsync("""
-                    SELECT s.NumeroGestion, s.Siren, e.Denomination FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+                    SELECT s.NumeroGestion, s.Siren, e.Denomination FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
                     WHERE s.Id = @id
                     """, ct, new SqlParameter("@id", idDossier)))
                     if (await r.ReadAsync(ct)) nom = FormeRelance.NomDossier(r);

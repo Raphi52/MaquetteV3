@@ -4,8 +4,6 @@
 -- MDIL lit TOUTES les diligences d'un dossier (DiligenceRcs.GetDiligencesRcsByDossier, sans filtre) : les diligences des jeux
 -- des relances et injonctions (PROC_DBE_*, PROC_DCA_*) et de Program.cs sont aussi dans sa liste (PROC_MDIL.attendu les cite).
 -- Les dossiers de ce jeu ont des numeros de gestion 2027B13xxx : ils passent en tete (numero decroissant).
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ID_DLGRC') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ID_DLGRC int NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ID_DSRCS') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ID_DSRCS int NULL;
 
 -- Les references, aux libelles de RIG_DEV pour les natures (NATURE_DILIGENCE lue le 26/11/2026). L'etat de relance « 5 » (A faire
 -- 3eme phase) n'est porte que par ce jeu : la recherche par etat ne rend que la diligence 1313101.
@@ -15,7 +13,7 @@ INSERT INTO rcs.NatureDiligence (Code, Libelle) VALUES
 SET IDENTITY_INSERT rcs.ParametreDiligence ON; INSERT INTO rcs.ParametreDiligence (Id, AEditionsDifferees, NonDistribue, AAstreinte, TauxAstreinte, Npai)
     VALUES (1313301, 0, 1, 1, 12.50, 0); SET IDENTITY_INSERT rcs.ParametreDiligence OFF;
 
--- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant) et l'action de la diligence 1313101 ; l'action 1313003
+-- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant) et l'action de la diligence 1313101 ; l'action 1313003
 -- n'a pas de dossier.
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (1313001, 'Morale'), (1313002, 'Morale'), (1313005, 'Morale');
@@ -25,19 +23,16 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) 
     (1313001, 1313001, '513130001', NULL, N'MDIL ALPHA SARL'), (1313002, 1313002, '513130002', NULL, N'MDIL BETA SAS'),
     (1313005, 1313005, '513130005', NULL, N'PARTAGE GAMMA SAS');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-SELECT v.Id, v.Id, 'B1', '2027B' + RIGHT(CAST(v.Id AS varchar(7)), 5), v.Siren, '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (1313001, '513130001'), (1313002, '513130002'), (1313005, '513130005')) AS v (Id, Siren);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (1313001, 1313001, NULL, 'AIMPA', 'C', 'V', 0), (1313003, NULL, NULL, 'AIMPA', 'C', 'V', 0),
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', '2027B' + RIGHT(CAST(v.Id AS varchar(7)), 5), v.Siren, '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0 FROM (VALUES (1313001, '513130001'), (1313002, '513130002'), (1313005, '513130005')) AS v (Id, Siren);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES
+    (1313001, 1313001, NULL, 'AIMPA', '1'), (1313003, NULL, NULL, 'AIMPA', '2'),
     -- Lot 56 : l'action 1313004 du dossier 1313005 porte DEUX diligences (1313104, 1313105), comme une SDCA qui en porte une par exercice.
-    (1313004, 1313005, NULL, 'SDCA', 'C', 'V', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+    (1313004, 1313005, NULL, 'SDCA', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
 
 -- Les diligences. 1313101 par son action (dossier 1313001), avec ses parametres et deux relances : « Avec relance ».
 -- 1313102 sans action, par un exercice (dossier 1313002, la branche EXERCICE de GetDiligencesRcsByDossier) : « Sans relance ».
@@ -52,6 +47,8 @@ SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs
     (1313103, 1313003, ''AIMPA'', ''1'', NULL, NULL, NULL, NULL, NULL, NULL),
     (1313104, 1313004, ''JMOAP'', ''1'', NULL, NULL, NULL, NULL, NULL, NULL),
     (1313105, 1313004, ''JMOAP'', ''1'', NULL, NULL, NULL, NULL, NULL, NULL); SET IDENTITY_INSERT rcs.Diligence OFF;
-INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DLGRC, EXRCC_ID_DSRCS) VALUES (1313401, ''20251231'', 1313102, 1313002);
+SET IDENTITY_INSERT rcs.Exercice ON;
+INSERT INTO rcs.Exercice (Id, DateCloture, IdDiligence, IdDossier, Ordre, TypeExercice, EtatDca) VALUES (1313401, ''20251231'', 1313102, 1313002, 1, ''2'', ''00'');
+SET IDENTITY_INSERT rcs.Exercice OFF;
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance) VALUES
     (1313201, 1313101, 1, ''20260201'', ''20260301'', ''RIMM''), (1313202, 1313101, 2, ''20260305'', NULL, ''RIMM''); SET IDENTITY_INSERT rcs.Relance OFF;';

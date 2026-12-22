@@ -26,10 +26,8 @@ IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_SUPPRIM_DATE_FIN') IS NULL ALTER TABLE 
 IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_ID_ACTRC') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_ID_ACTRC int NULL;
 IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_ID_ACTRC_FIN') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_ID_ACTRC_FIN int NULL;
 -- Le rang des mentions du dossier (MNTOB_NUM_ORDRE) : celles d'une transformation suivent ; la règle de destinataire d'une édition (NOTIF_IG).
-IF COL_LENGTH('v2.MENTION_OBSERVATION', 'MNTOB_NUM_ORDRE') IS NULL ALTER TABLE v2.MENTION_OBSERVATION ADD MNTOB_NUM_ORDRE smallint NULL;
 IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_REGLE_DESTINATAIRE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_REGLE_DESTINATAIRE varchar(20) NULL;
 -- Le type BODACC d'un évènement pour un dossier B2 : la colonne que RIG v2 lit pour un B2 (ULT_GERBODIMR.cls:505), varchar(5) comme dans RIG_DEV.
-IF COL_LENGTH('v2.CODE_EVENEMENT_RCS', 'R_CODEEVENEM_BODACC_PM2') IS NULL ALTER TABLE v2.CODE_EVENEMENT_RCS ADD R_CODEEVENEM_BODACC_PM2 varchar(5) NULL;
 
 -- ---------------------------------------------------------------- LES DONNEES
 EXEC sp_executesql N'
@@ -43,16 +41,16 @@ INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_C
 
 -- L''évènement SEPR « Immat secondaire devient ppale » : l''annonce B0003 d''une modification (catégorie MODIF), comme la MB2B1 D2604100459 de
 -- RIG_DEV (annonce 742195, tarif 3, 116 EUR : la taxe 833 de PROC_MB1.sql).
-IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = ''SEPR'')
-    INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL) VALUES (''SEPR'', NULL);
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM1 = ''B0003'', R_CODEEVENEM_BODACC_CATEGORIE_PM = ''MODIF'' WHERE R_CODEEVENEM_VALEUR = ''SEPR'';
+IF NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = ''SEPR'')
+    INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie) VALUES (''SEPR'', NULL);
+UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''B0003'', CategorieBodaccMorale = ''MODIF'' WHERE Code = ''SEPR'';
 -- Le type BODACC B2 des évènements, comme CODE_EVENEMENT_RCS de la copie de RIG_DEV (04/12/2026) : ISCRB et OETSC, ceux qu''une B2 par création
 -- écrit, n''en ont pas -- pas d''annonce (ULT_GERBODIMR.cls:529-531) ; IEPCB, l''établissement principal que la V3 ne reprend pas, a B0003 (24 des 43
 -- annonces des B2 de RIG_DEV, avec IEPLG).
-INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL)
-    SELECT v.e, NULL FROM (VALUES (''ISCRB''), (''OETSC''), (''IEPCB'')) AS v(e) WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS AS c WHERE c.R_CODEEVENEM_VALEUR = v.e);
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM2 = CASE R_CODEEVENEM_VALEUR WHEN ''IEPCB'' THEN ''B0003'' END
-    WHERE R_CODEEVENEM_VALEUR IN (''ISCRB'', ''OETSC'', ''IEPCB'');
+INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi)
+    SELECT v.e, NULL, ''1'', ''1'' FROM (VALUES (''ISCRB''), (''OETSC''), (''IEPCB'')) AS v(e) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre AS c WHERE c.Code = v.e);
+UPDATE rcs.TypeEvenementRegistre SET SecondeRubriqueBodaccMorale = CASE Code WHEN ''IEPCB'' THEN ''B0003'' END
+    WHERE Code IN (''ISCRB'', ''OETSC'', ''IEPCB'');
 
 -- Les dossiers : 3401003, la B2 déjà validée (SIREN 340100015 déjà porté) ; 3401010, la B2 que la MB2B1 3401011 transforme -- son siège hors ressort
 -- HRM au greffe 7301 (Chambéry), son établissement secondaire EC à Grenoble (là où la société transfère son siège), son inscrit PM (la forme
@@ -74,13 +72,12 @@ INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Den
     (3401003, 3401003, 3403501, ''340100015'', ''PM'', N''TRANSPORTS ALPINS'', ''SAS''),
     (3401010, 3401010, 3403502, ''340100049'', ''PM'', N''BOIS ET SCIERIES'', ''SAS'');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
-    DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (3401003, 3401003, ''B2'', ''2026B03400'', ''340100015'', DATEADD(day, -20, CAST(@aujourdhui AS date)), ''5'', 0, 0,
-     DATEADD(day, -20, CAST(@aujourdhui AS date)), ''1'', ''1'', 0, 0, 0, 0, 0, 0, 0),
-    (3401010, 3401010, ''B2'', ''2024B03410'', ''340100049'', ''20240315'', ''5'', 0, 0, ''20240315'', ''1'', ''1'', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (3401003, 3401003, ''B2'', ''2026B03400'', ''340100015'', DATEADD(day, -20, CAST(@aujourdhui AS date)), ''5'', 0,
+     DATEADD(day, -20, CAST(@aujourdhui AS date)), ''1'', 0, 0, 0, 0, 0),
+    (3401010, 3401010, ''B2'', ''2024B03410'', ''340100049'', ''20240315'', ''5'', 0, ''20240315'', ''1'', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 -- (INSCRIT_PM et ETABLISSEMENT sont à identité sur la base du banc : leurs identifiants sont posés sous IDENTITY_INSERT.)
 IF COLUMNPROPERTY(OBJECT_ID(N''v2.INSCRIT_PM''), ''INSPM_ID_INSPM'', ''IsIdentity'') = 1 SET IDENTITY_INSERT v2.INSCRIT_PM ON;
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_INSPM, INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI) VALUES (3404001, 3401010, ''SAS'');
@@ -92,14 +89,14 @@ INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ET
     (3404102, 3403503, 3401010, 1, ''EC'', ''ES'', ''O'', ''9201'', 0),
     (3404103, 3403504, 3401010, 2, ''EC'', ''ES'', ''O'', ''9201'', 0);
 IF COLUMNPROPERTY(OBJECT_ID(N''v2.ETABLISSEMENT''), ''ETBLS_ID_ETBLS'', ''IsIdentity'') = 1 SET IDENTITY_INSERT v2.ETABLISSEMENT OFF;
-INSERT INTO v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS, MNTOB_CODE_MENTION, MNTOB_DIFFUSABLE, MNTOB_NUM_ORDRE) VALUES (3401010, ''ISCRB'', 0, 1);
+INSERT INTO rcs.Mention (IdDossier, TypeMention, EstDiffusable, Ordre) VALUES (3401010, ''ISCRB'', 0, 1);
 
 -- Les actions d''arrivée des demandes de l''INPI (sans dossier, état 1, comme l''action 1549749 de la B2 D2608300552 avant sa validation).
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (3401002, ''2026003402'', DATEADD(day, -2, CAST(@aujourdhui AS date)), ''B2'', ''1'', ''1'', 0),
-    (3401011, ''2026003411'', DATEADD(day, -3, CAST(@aujourdhui AS date)), ''MB2B1'', ''1'', ''1'', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES
+    (3401002, ''2026003402'', DATEADD(day, -2, CAST(@aujourdhui AS date)), ''B2'', ''1''),
+    (3401011, ''2026003411'', DATEADD(day, -3, CAST(@aujourdhui AS date)), ''MB2B1'', ''1'');
+SET IDENTITY_INSERT rcs.Action OFF;
 
 -- Les demandes, créées il y a 1 à 21 jours : l''ordre des écrans est connu. La MB2B1 est rattachée à son dossier B2 dès l''arrivée (catégorie 1013,
 -- CTGR_CREATION_DOSSIER 0 : DMND_ID_DSRCS 178622 de la MB2B1 D2604100459 de RIG_DEV).

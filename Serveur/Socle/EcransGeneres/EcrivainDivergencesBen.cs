@@ -112,7 +112,7 @@ internal sealed class EcrivainDivergencesBen : IEcrivainEcran
         await using var r = await geste.LireAsync($"""
             SELECT d.DIVER_ID_DSRCS, s.NumeroGestion, d.DIVER_DEMANDEUR, d.DIVER_STATUS,
                    {(demat ? "CASE WHEN EXISTS (SELECT 1 FROM v2.DIVERGENCE_DEMAT AS m WHERE m.DIVDMT_ID_DIVER = d.DIVER_ID_DIVER) THEN 1 ELSE 0 END" : "0")} AS Demat
-            FROM v2.DIVERGENCE AS d WITH (UPDLOCK) JOIN rec.DossierRcs AS s ON s.Id = d.DIVER_ID_DSRCS
+            FROM v2.DIVERGENCE AS d WITH (UPDLOCK) JOIN rcs.Dossier AS s ON s.Id = d.DIVER_ID_DSRCS
             WHERE d.DIVER_ID_DIVER = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;

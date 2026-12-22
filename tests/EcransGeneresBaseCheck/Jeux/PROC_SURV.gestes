@@ -38,7 +38,7 @@ ids: S123-125,SAGREM
 resultat: refuse
 message: La relance 1 de la surveillance S123-125 part en recommandé (TypeRelance « A ») : l'imprimé LR de La Poste n'est pas encore repris dans RIG v3, faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
 erreur: ligne S123-125 = La relance 1 de la surveillance S123-125 part en recommandé (TypeRelance « A ») : l'imprimé LR de La Poste n'est pas encore repris dans RIG v3, faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
-controle: SELECT COUNT(*) FROM rcs.Diligence AS g JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier BETWEEN 1430401 AND 1430409 => 0
+controle: SELECT COUNT(*) FROM rcs.Diligence AS g JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier BETWEEN 1430401 AND 1430409 => 0
 ---
 # Refus : les « Injonctions » de SAGREM (gestion INJ, le moteur ISURV generique) ne sont pas reprises ; rien n'est ecrit. Jumeau : ses
 # « Relances » (dernier bloc).
@@ -75,4 +75,4 @@ ids: SDBE
 resultat: fait
 contient: SDBE (
 contient: dossiers de sa recherche) : Relance 1 faite pour
-controle: SELECT COUNT(*) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = 1800202 AND g.NatureDiligence = 'SDBE' AND r.NumeroOrdre = 1 => 1
+controle: SELECT COUNT(*) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = 1800202 AND g.NatureDiligence = 'SDBE' AND r.NumeroOrdre = 1 => 1

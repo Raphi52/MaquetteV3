@@ -92,14 +92,14 @@ internal static class DepotsPcV2
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
         string C(string nom, string vide) => colonnes.Contains(nom) ? $"c.{nom}" : $"{vide} AS {nom}";
         await using var r = await geste.LireAsync($"""
-            SELECT c.R_CODEEVEPRO_VALEUR, c.R_CODEEVEPRO_TYPE_EVE_PRO, c.R_CODEEVEPRO_CATEGORIE_DEPOT, cd.R_CATEGORIED_TYPE_NUM_DEPOT,
+            SELECT c.R_CODEEVEPRO_VALEUR, c.R_CODEEVEPRO_TYPE_EVE_PRO, c.R_CODEEVEPRO_CATEGORIE_DEPOT, cd.TypeNumeroDepot AS R_CATEGORIED_TYPE_NUM_DEPOT,
                    CONVERT(bit, ISNULL(c.R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV, 0)) AS PieceNumerisee,
                    c.R_CODEEVEPRO_NATURE_DOC_GED, c.R_CODEEVEPRO_TYPE_DEPOSANT_GED, {C("R_CODEEVEPRO_DEVELOPPE_EDIT", "CAST(NULL AS varchar(1))")},
                    {C("R_CODEEVEPRO_AVEC_BODACC", "CAST(0 AS bit)")}, {C("R_CODEEVEPRO_TYPE_BODACC", "CAST(NULL AS varchar(1))")},
                    CONVERT(bit, ISNULL(c.R_CODEEVEPRO_AVEC_DEPOT_PC, 0)) AS AvecDepot,
                    {C("R_CODEEVEPRO_AVEC_PUB_RESSORT", "CAST(NULL AS varchar(1))")}, {C("R_CODEEVEPRO_TYPE_PUB_RESSORT", "CAST(NULL AS varchar(5))")},
                    {C("R_CODEEVEPRO_TYPE_JAL", "CAST(NULL AS varchar(5))")}
-            FROM v2.CODE_EVE_PRO AS c LEFT JOIN v2.CATEGORIE_DEPOT AS cd ON cd.R_CATEGORIED_VALEUR = c.R_CODEEVEPRO_CATEGORIE_DEPOT
+            FROM v2.CODE_EVE_PRO AS c LEFT JOIN rcs.CategorieDepot AS cd ON cd.Code = c.R_CODEEVEPRO_CATEGORIE_DEPOT
             WHERE c.R_CODEEVEPRO_VALEUR = @c{(avecDepot ? " AND c.R_CODEEVEPRO_AVEC_DEPOT_PC = 1" : "")}
             """, ct, new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct)) return null;
@@ -131,7 +131,7 @@ internal static class DepotsPcV2
                 : (null, $"Le code « {code.Code} » impose la catégorie de dépôt « {code.Categorie.Trim()} » (RIG v2 la fixe) : « {choisie} » n'est pas permise.");
         if (choisie.Length == 0)
             return (null, $"Le code « {code.Code} » ne porte pas de catégorie de dépôt : choisissez-la (« {ChampCategorie} »), comme dans RIG v2.");
-        await using var r = await geste.LireAsync("SELECT R_CATEGORIED_VALEUR, R_CATEGORIED_TYPE_NUM_DEPOT FROM v2.CATEGORIE_DEPOT WHERE R_CATEGORIED_VALEUR = @c",
+        await using var r = await geste.LireAsync("SELECT Code AS R_CATEGORIED_VALEUR, TypeNumeroDepot AS R_CATEGORIED_TYPE_NUM_DEPOT FROM rcs.CategorieDepot WHERE Code = @c",
             ct, new SqlParameter("@c", choisie));
         if (!await r.ReadAsync(ct)) return (null, $"La catégorie de dépôt « {choisie} » n'existe pas dans la base du greffe (CATEGORIE_DEPOT).");
         var serie = r["R_CATEGORIED_TYPE_NUM_DEPOT"] is string s && s.Trim().Length > 0 ? s.Trim() : null;
@@ -796,7 +796,7 @@ internal static class DepotsPcV2
             rcs = true;
             await using var d = await geste.LireAsync("""
                 SELECT d.DateRadiation, ISNULL(RTRIM(e.Patronyme), '') AS Patronyme
-                FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+                FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @d
                 """, ct, new SqlParameter("@d", dossier));
             if (await d.ReadAsync(ct)) { radie = FormeLigne.DateDe(d, "DateRadiation") is not null; pm = FormeLigne.Texte(d, "Patronyme").Length == 0; }
         }
@@ -1143,9 +1143,9 @@ internal static class DepotsPcV2
             return (null, IssueGeste.Refuser($"« {etape} › {ChampSansCertificat} » : l'événement {code.Code} a une pièce numérisée, son certificat de dépôt est obligatoire.",
                 [IssueGeste.Champ(etape, ChampSansCertificat, $"L'événement {code.Code} a une pièce numérisée : le certificat de dépôt est obligatoire (RIG v2 coche la case et la verrouille).")]));
         var avec = code.PieceNumerisee;
-        if (!avec && !sans && (await EditionsV2.ColonnesAsync(geste, "v2.CATEGORIE_DEPOT", ct)).Contains("R_CATEGORIED_AVEC_CERTIFICAT_DEPOT"))
+        if (!avec && !sans && (await EditionsV2.ColonnesAsync(geste, "rcs.CategorieDepot", ct)).Contains("AvecCertificatDepot"))
             await using (var r = await geste.LireAsync("""
-                SELECT CONVERT(bit, ISNULL(R_CATEGORIED_AVEC_CERTIFICAT_DEPOT, 0)) FROM v2.CATEGORIE_DEPOT WHERE R_CATEGORIED_VALEUR = @c
+                SELECT CONVERT(bit, ISNULL(AvecCertificatDepot, 0)) FROM rcs.CategorieDepot WHERE Code = @c
                 """, ct, new SqlParameter("@c", code.Categorie)))
                 avec = await r.ReadAsync(ct) && r.GetBoolean(0);
         if (!avec) return (null, null);

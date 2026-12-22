@@ -4,7 +4,7 @@
   "synthese": "AReclamer",
   "reclamation": ["Incompétence territoriale du greffe : la société (SIREN 987654321) n'est pas immatriculée au registre du commerce et des sociétés du greffe de GRENOBLE"],
   "controles": {
-    "verification_siren": { "verdict": "NonConforme", "trouve": "987654321", "source": "v2.DEMAT_DCA.DMTDCA_CODE_IDENTIFIANT (flux 900012)", "attendu": "un dossier RCS de ce SIREN", "sourceAttendue": "rec.DossierRcs.Siren (base du greffe)", "motif": "Le SIREN 987654321 déclaré ne correspond à aucune société immatriculée au greffe." },
+    "verification_siren": { "verdict": "NonConforme", "trouve": "987654321", "source": "v2.DEMAT_DCA.DMTDCA_CODE_IDENTIFIANT (flux 900012)", "attendu": "un dossier RCS de ce SIREN", "sourceAttendue": "rcs.Dossier.Siren (base du greffe)", "motif": "Le SIREN 987654321 déclaré ne correspond à aucune société immatriculée au greffe." },
     "verification_denomination": { "verdict": "JeNeSaisPas", "raison": "aucun dossier RCS rattaché : rien à comparer" },
     "verification_date_cloture": { "verdict": "Conforme", "trouve": "31/12/2024", "source": "JSON INPI du flux 900012 (v2.DEMAT_DCA.DMTDCA_XMLT) : annualAccount.content.comptesAnnuels.dateCloture", "attendu": "31/12/2024", "sourceAttendue": "JSON INPI du flux 900012 (v2.DEMAT_DCA.DMTDCA_XMLT) : annualAccount.content.comptesAnnuels.dateFinExerciceComptable" },
     "cloture_statutaire": { "verdict": "JeNeSaisPas", "raison": "aucun dossier RCS rattaché : pas de clôture statutaire à comparer" },

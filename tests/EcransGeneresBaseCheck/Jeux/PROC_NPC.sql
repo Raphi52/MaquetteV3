@@ -67,14 +67,12 @@ INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Den
     (1516103, 1516103, 1516113, NULL, 'MME', N'NPC GAMMA Anne', N'NPC GAMMA', N'Anne'),
     (1516104, 1516104, NULL, NULL, 'PM', N'NPC DELTA SARL', NULL, NULL);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (1516101, 1516101, 'B1', '1990B16101', NULL, '19900101', 'C', 0, 0, '19900101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1516103, 1516103, 'A1', '1990A16103', NULL, '19900101', 'C', 0, 0, '19900101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1516104, 1516104, 'B1', '1990B16104', NULL, '19900101', 'C', 0, 0, '19900101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (1516101, 1516101, 'B1', '1990B16101', NULL, '19900101', 'C', 0, '19900101', '1', 0, 0, 0, 0, 0),
+    (1516103, 1516103, 'A1', '1990A16103', NULL, '19900101', 'C', 0, '19900101', '1', 0, 0, 0, 0, 0),
+    (1516104, 1516104, 'B1', '1990B16104', NULL, '19900101', 'C', 0, '19900101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_NUM_NON_INSCRIT, NINSC_ID_RPRTR) VALUES (1516102, ''NI16102'', 1516102);';
 
@@ -285,12 +283,10 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, Sigle) VALUES
     (1516301, 1516301, 1516311, '516301000', 'PM', N'NPC EPSILON SA', 'EPS');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (1516301, 1516301, 'B1', '1990B16301', '516301000', '19900101', 'C', 0, 0, '19900101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (1516301, 1516301, 'B1', '1990B16301', '516301000', '19900101', 'C', 0, '19900101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
 INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) VALUES
     (''SPM'', 0), (''EPM'', 0), (''SEC'', 0), (''ANC'', 1), (''XPP'', 0);

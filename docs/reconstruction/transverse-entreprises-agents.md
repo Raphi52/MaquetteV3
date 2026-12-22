@@ -57,8 +57,8 @@ Bancs : `.\tests.ps1 TransverseEntreprisesAgents` (règles et routes) et `.\test
 - **Les règles d'entreprise** (`Serveur\Socle\Entreprises\GestesEntreprises.cs`, `LectureEntreprises.cs`, `Contrats\Socle\Entreprises.cs`) :
   routes POST `/socle/greffes/{greffe}/entreprises/{rechercher|fiche|rapprocher|dissocier|corriger}` (`ModuleEntreprises.cs`,
   `PolitiquesSocle.AgentAdmis`, `CatalogueGreffes.OuvrirBaseV3Async`, fonction par `ServiceDroits.VerifierAsync`, journal famille
-  `entreprise` dans la transaction ; refus = 422 avec le motif de RIG v2, rien d'écrit). L'entreprise est `rec.Entreprise`, ses dossiers
-  `rec.DossierRcs` ; ce qui la cite est dans `v2.*` de la base V3 (une table absente compte pour zéro).
+  `entreprise` dans la transaction ; refus = 422 avec le motif de RIG v2, rien d'écrit). L'entreprise est une personne (`rcs.Personne`)
+  montrée sous son nom courant (`rcs.Identite`), ses dossiers `rcs.Dossier` (lots 17 et 18 du plan-ed72ac5b) ; ce qui la cite est dans `v2.*` de la base V3 (une table absente compte pour zéro).
 - **L'écran** « Rapprocher des entreprises » (`Pont\EcransGeneres\RapprocherEntreprises.cs`) : la liste d'ouverture montre un dossier par
   ligne, ceux des entreprises **en doublon de SIREN** (« Un seul dossier ») et ceux des entreprises **à plusieurs dossiers** (« Plusieurs
   dossiers », dissociables) ; la recherche et les critères SIREN et Numéro de gestion cherchent dans **tout** le registre (RIG v2 n'a que
@@ -170,11 +170,15 @@ SansV2, rouge au début du passage (les fichiers des agents absents de `dependan
 - **Non repris** (refusé avec son motif, à faire dans RIG v2) : le rapprochement d'un **non-inscrit** (cas « NI » de `RCS_RAPP`). **Non
   repris** : la renumérotation des débiteurs Docapost, la réindexation des mots directeurs ; l'export XML des comptes et le renommage
   d'un compte réservé à Amitel ; la suppression d'un agent avec transfert de ses demandes (SOC-004 CA04 a retenu la désactivation).
-- **Risque en coexistence (greffe en recopie V2 ↔ V3)** : la recopie porte vers RIG v2 les fiches `rec.Entreprise` et `rec.DossierRcs`,
-  mais **pas** `v2.PROCEDURE_COLLECTIVE`, `v2.PREVENTION`, `v2.PARTIE`, `v2.DEBITEUR_END`, `v2.AVOIR_INSCRIPTION`, `v2.EDI_*`. Un
-  rapprochement fait dans la V3 d'un greffe qui travaille encore dans RIG v2 y supprimerait l'entreprise sans y reporter ce qui la cite :
-  tant que le greffe n'a pas basculé, ces trois gestes sont à faire dans RIG v2 ; la V3 ne le refuse pas encore — décision à prendre
-  (refus en coexistence, ou règles de recopie pour ces tables).
+- **Risque en coexistence (greffe en recopie V2 ↔ V3)** : la recopie ne porte ni les personnes et leurs noms (`rcs.*`, lot 10 du
+  plan-ed72ac5b), ni `v2.PROCEDURE_COLLECTIVE`, `v2.PREVENTION`, `v2.PARTIE`, `v2.DEBITEUR_END`, `v2.AVOIR_INSCRIPTION`, `v2.EDI_*`. Un
+  rapprochement fait dans la V3 d'un greffe qui travaille encore dans RIG v2 n'y serait donc pas fait : tant que le greffe n'a pas
+  basculé, ces trois gestes sont à faire dans RIG v2 ; la V3 ne le refuse pas encore — décision à prendre (refus en coexistence, ou
+  règles de recopie pour ces tables).
+- **À valider** (modèle cible, lots 17 et 18 du plan-ed72ac5b) : un nom ne se modifie ni ne s'efface plus. Rapprocher garde les noms de
+  l'entreprise rapprochée comme **anciens noms** de la gardée (son ancien numéro y mène, au lieu d'un 404) ; Corriger **ajoute** un nom :
+  les dossiers visent le nouveau, les procédures, parties et inscriptions déjà écrites gardent celui de leur date (RIG v2 les renommait).
+  Une civilité ou une forme juridique hors de sa liste est refusée avec son motif.
 - **TRA-016 n'a pas d'écran** : la liste des agents, leurs postes et les scanners sont prouvés par le banc (chaque relecture est une
   nouvelle requête au serveur) ; « Comptes des agents » reste retiré. Le critère du lot ne porte l'écran que sur les entreprises.
 - **Mesure du carnet** : `avancement_carnet.py` n'est pas sur ce poste (carnet absent) ; chaque CA est cité « TRA-015 CAxx » /

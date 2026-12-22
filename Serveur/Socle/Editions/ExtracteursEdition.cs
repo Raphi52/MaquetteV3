@@ -67,7 +67,7 @@ internal static class ExtracteursEdition
 /// ses operations « Infos PC », « Entreprise de la PC » et « Infos Dossier RCS », avec les ULT que lisent les maquettes des certificats
 /// (3801_CERT_FAILLITE, 3801_CERTNONPC...) sous les libelles et formats du flux de RIG v2 (LOT2_CERT_FAILLITE de RIG_DEV, PC 18838 :
 /// dates « 26/03/2013 », SIREN « 403 419 807 », libelles des codes de solution, de cloture et de type de PC dans leur forme d'edition
-/// SIMPLIFIE_EDIT, « N° de Gestion : 1996B00025 »). Le dossier RCS et l'entreprise sont ceux de la V3 (rec.DossierRcs, rec.Entreprise).
+/// SIMPLIFIE_EDIT, « N° de Gestion : 1996B00025 »). Le dossier RCS et l'entreprise sont ceux de la V3 (rcs.Dossier, rcs.Identite).
 /// ECART NOMME : RIG v2 met aussi l'etablissement, le dirigeant, les organes, les instances, les evenements de procedure ; la V3 ne les
 /// compose pas encore -- une maquette qui les lit les a vides.
 /// </summary>
@@ -84,13 +84,13 @@ internal sealed class ExtracteurProcedureCollective : IExtracteurEdition
                    p.PRCLL_DATE_CLOTURE, p.PRCLL_CODE_SOLUTION, s.R_CODESOLUTI_SIMPLIFIE_EDIT, c.R_CODECLOTUR_SIMPLIFIE_EDIT,
                    t.R_TYPEPC_SIMPLIFIE_EDIT, p.PRCLL_INSCRIT_REGISTRE_METIER, p.PRCLL_NUM_RM, p.PRCLL_DATE_CESS_PAIEMENT, p.PRCLL_DATE_ACTE,
                    p.PRCLL_NOM_DEBITEUR_PRINCIPAL, d.Id, d.NumeroGestion, d.DateImmatriculation, d.DateRadiation,
-                   e.Id, e.Siren, e.Denomination, e.FormeJuridique, e.Sigle, e.CodeNaf
+                   e.Id, e.SirenDeclare, e.Denomination, e.FormeJuridique, e.Sigle, e.CodeNaf
             FROM v2.PROCEDURE_COLLECTIVE AS p
             LEFT JOIN v2.CODE_SOLUTION AS s ON s.R_CODESOLUTI_VALEUR = p.PRCLL_CODE_SOLUTION
             LEFT JOIN v2.CODE_CLOTURE AS c ON c.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE
             LEFT JOIN v2.TYPE_PC AS t ON t.R_TYPEPC_VALEUR = CONVERT(varchar(10), p.PRCLL_TYPE_PC)
-            LEFT JOIN rec.DossierRcs AS d ON d.Id = p.PRCLL_ID_DSRCS
-            LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
+            LEFT JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS
+            LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
             WHERE p.PRCLL_ID_PRCLL = @id
             """, cn, tx);
         cmd.Parameters.AddWithValue("@id", id);

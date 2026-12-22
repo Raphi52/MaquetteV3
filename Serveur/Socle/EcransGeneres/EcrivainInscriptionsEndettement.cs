@@ -449,7 +449,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // Le débiteur : un dossier RCS par son numéro de gestion ou son SIREN, ou (case cochée) un débiteur HORS RCS nommé par la saisie.
         var gestion = S(Debiteur, ChampGestion);
         var siren = S(Debiteur, ChampSiren).Replace(" ", "", StringComparison.Ordinal);
-        // fix-ok: extension, pas un correctif (lot 28, 05/12/2026) -- cause mesuree : DossierAsync n'accepte qu'un dossier RCS (rec.DossierRcs),
+        // fix-ok: extension, pas un correctif (lot 28, 05/12/2026) -- cause mesuree : DossierAsync n'accepte qu'un dossier RCS (rcs.Dossier),
         // alors que RIG v2 sauve un debiteur non repertorie comme une entreprise du repertoire (DebiteurEnd.cs:440-456) ; la V3 le refusait.
         var horsRcs = Coche(S(Debiteur, ChampHorsRcs));
         DossierDebiteur? debiteur = null;
@@ -2585,7 +2585,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) e.Id, e.Civilite, e.Denomination, e.FormeJuridique, e.SirenDeclare AS Siren, e.IdAdresse
             FROM rcs.Identite AS e
-            WHERE e.SirenDeclare = @v AND NOT EXISTS (SELECT 1 FROM rec.DossierRcs AS d JOIN rcs.Identite AS i ON i.Id = d.IdEntreprise WHERE i.IdPersonne = e.IdPersonne)
+            WHERE e.SirenDeclare = @v AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite WHERE i.IdPersonne = e.IdPersonne)
             ORDER BY e.Id DESC
             """, ct, new SqlParameter("@v", siren));
         if (!await r.ReadAsync(ct)) return null;
@@ -2598,7 +2598,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     {
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) e.Id, d.NumeroGestion, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.FormeJuridique, ISNULL(e.SirenDeclare, d.Siren) AS Siren, e.IdAdresse, d.Id AS IdDossier
-            FROM rec.DossierRcs AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
+            FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
             WHERE {condition}
             ORDER BY d.Id DESC
             """, ct, new SqlParameter("@v", valeur));
@@ -2640,8 +2640,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // Les dossiers non radiés de l'entreprise, le plus récent d'abord : un X2 (secondaire) qui n'est pas celui-ci, avant tout X1, bloque.
         var dossiers = new List<(int Id, string Type)>();
         await using (var r = await geste.LireAsync($"""
-            SELECT d.Id, d.TypeRcs FROM rec.DossierRcs AS d
-            WHERE {PersonnesRcs.MemePersonne("d.IdEntreprise", "@e")} AND d.DateRadiation IS NULL
+            SELECT d.Id, d.TypeRcs FROM rcs.Dossier AS d
+            WHERE {PersonnesRcs.MemePersonne("d.IdIdentite", "@e")} AND d.DateRadiation IS NULL
             ORDER BY d.DateImmatriculation DESC
             """, ct, new SqlParameter("@e", deb.IdEntreprise)))
         {
@@ -2656,9 +2656,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
         // Une mention PC diffusable sur le dossier, sauf s'il est débiteur d'une PC ou porte une PC (CommandeEtatEndettement.cs:500-518).
         await using (var r = await geste.LireAsync("""
-            SELECT 1 FROM v2.MENTION_OBSERVATION AS mo
-            JOIN v2.CODE_MENTION AS cm ON cm.R_CODEMENTIO_VALEUR = mo.MNTOB_CODE_MENTION
-            WHERE mo.MNTOB_ID_DSRCS = @d AND cm.R_CODEMENTIO_TYPE_MENTION = 'P' AND mo.MNTOB_DIFFUSABLE = 1
+            SELECT 1 FROM rcs.Mention AS mo
+            JOIN rcs.TypeMention AS cm ON cm.Code = mo.TypeMention
+            WHERE mo.IdDossier = @d AND cm.Nature = 'P' AND mo.EstDiffusable = 1
               AND NOT EXISTS (SELECT 1 FROM v2.DEBITEUR_AUTRE AS a WHERE a.DBTAT_ID_DSRCS = @d)
               AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_DSRCS = @d)
             """, ct, new SqlParameter("@d", deb.IdDossier)))
@@ -2668,16 +2668,16 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
         // Pour un dossier X2 : une mention PC diffusable sur son Kbis (CommandeEtatEndettement.cs:519-534).
         string typeDossier = "";
-        await using (var r = await geste.LireAsync("SELECT TypeRcs FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", deb.IdDossier)))
+        await using (var r = await geste.LireAsync("SELECT TypeRcs FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", deb.IdDossier)))
         {
             if (await r.ReadAsync(ct)) typeDossier = FormeLigne.Texte(r, "TypeRcs").Trim();
         }
         if (typeDossier.Length == 2 && typeDossier[1] == '2')
         {
             await using var kbis = await geste.LireAsync("""
-                SELECT 1 FROM v2.MENTION_OBSERVATION AS mo
-                JOIN v2.CODE_MENTION AS cm ON cm.R_CODEMENTIO_VALEUR = mo.MNTOB_CODE_MENTION
-                WHERE mo.MNTOB_ID_DSRCS = @d AND cm.R_CODEMENTIO_TYPE_MENTION = 'P' AND mo.MNTOB_DIFFUSABLE = 1
+                SELECT 1 FROM rcs.Mention AS mo
+                JOIN rcs.TypeMention AS cm ON cm.Code = mo.TypeMention
+                WHERE mo.IdDossier = @d AND cm.Nature = 'P' AND mo.EstDiffusable = 1
                 """, ct, new SqlParameter("@d", deb.IdDossier));
             if (await kbis.ReadAsync(ct)) return MotifCnfKbis;
         }
@@ -2697,7 +2697,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (deb.NumeroGestion.Length == 0) return null;
         var typeDossier = "";
         DateTime? radiation = null;
-        await using (var r = await geste.LireAsync("SELECT TypeRcs, DateRadiation FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", deb.IdDossier)))
+        await using (var r = await geste.LireAsync("SELECT TypeRcs, DateRadiation FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", deb.IdDossier)))
             if (await r.ReadAsync(ct)) (typeDossier, radiation) = (FormeLigne.Texte(r, "TypeRcs").Trim(), r.IsDBNull(1) ? null : r.GetDateTime(1));
         if (typeDossier.Length == 2 && typeDossier[1] == '2') return "CNF bloqué pour les dossiers secondaires";
         string? raison = await HorsRessortAsync(geste, deb.IdAdresse, ct) ? "Adresse hors-ressort" : null;
@@ -2926,7 +2926,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var nomDossier = premier.IdDossier == 0 ? "" : premier.Denomination.Length > 0 ? premier.Denomination : $"{premier.Patronyme} {premier.Prenom}".Trim();
         string typeRcs = "";
         if (premier.IdDossier != 0)
-            await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(TypeRcs), '') FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", premier.IdDossier)))
+            await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(TypeRcs), '') FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", premier.IdDossier)))
                 if (await r.ReadAsync(ct)) typeRcs = r.GetString(0);
         foreach (var (c, types) in commandes)
         {

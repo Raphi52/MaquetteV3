@@ -23,8 +23,6 @@ IF OBJECT_ID(N'v2.INSCRIT_PP') IS NULL
         INSPP_PAYS varchar(3) NULL, INSPP_NATIONALITE varchar(15) NULL, INSPP_CONJOINT_COLLABO bit NOT NULL, INSPP_ETAT_INFO varchar(1) NOT NULL,
         INSPP_CESS_DECES bit NULL, INSPP_TUTELLE bit NOT NULL, INSPP_CURATELLE bit NOT NULL, INSPP_CONJOINT_SALARIE bit NOT NULL, INSPP_FORAIN bit NOT NULL);
 -- L'evenement en personne physique (ICRE, IRCRE : R_CODEEVENEM_BODACC_PP1 = A0010, categorie CPP ; leurs colonnes PM sont vides dans RIG_DEV).
-IF COL_LENGTH('v2.CODE_EVENEMENT_RCS', 'R_CODEEVENEM_BODACC_PP1') IS NULL ALTER TABLE v2.CODE_EVENEMENT_RCS ADD R_CODEEVENEM_BODACC_PP1 varchar(5) NULL;
-IF COL_LENGTH('v2.CODE_EVENEMENT_RCS', 'R_CODEEVENEM_BODACC_CATEGORIE_PP') IS NULL ALTER TABLE v2.CODE_EVENEMENT_RCS ADD R_CODEEVENEM_BODACC_CATEGORIE_PP varchar(5) NULL;
 -- L'annonce d'un commercant : son identite, son nom commercial, l'adresse de son etablissement principal (annonce 743901 de RIG_DEV).
 IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_PATRONYME') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_PATRONYME varchar(70) NULL;
 IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_PRENOMS_ETAT_CIVIL') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_PRENOMS_ETAT_CIVIL varchar(62) NULL;
@@ -46,9 +44,9 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RGA'')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''RGA'', YEAR(@aujourdhui), ''ALC'', 4, ''A'', 5, 2901);
 
 -- Les evenements ICRE (« nouveau commercant ») et IRCRE (« reprise apres cessation ») et leur annonce A0010 (tarif 0), comme RIG_DEV.
-INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL)
-SELECT v.c, NULL FROM (VALUES (''ICRE''), (''IRCRE'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS AS x WHERE x.R_CODEEVENEM_VALEUR = v.c);
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PP1 = ''A0010'', R_CODEEVENEM_BODACC_CATEGORIE_PP = ''CPP'' WHERE R_CODEEVENEM_VALEUR IN (''ICRE'', ''IRCRE'');
+INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi)
+SELECT v.c, NULL, ''1'', ''1'' FROM (VALUES (''ICRE''), (''IRCRE'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre AS x WHERE x.Code = v.c);
+UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccPhysique = ''A0010'', CategorieBodaccPhysique = ''CPP'' WHERE Code IN (''ICRE'', ''IRCRE'');
 IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0010'')
     INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''A0010'', ''0'');
 
@@ -81,18 +79,17 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, Patronyme, Prenom, FormeJuridique)
 VALUES (2901003, 2901003, 2903501, ''290100015'', ''MME'', N''BERNARD Anne'', N''BERNARD'', N''Anne'', ''PP'');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
-    DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-VALUES (2901003, 2901003, ''A1'', ''2026A02800'', ''290100015'', DATEADD(day, -20, CAST(@aujourdhui AS date)), ''1'', 0, 0,
-    DATEADD(day, -20, CAST(@aujourdhui AS date)), ''1'', ''1'', 0, 0, 0, 0, 1, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+VALUES (2901003, 2901003, ''A1'', ''2026A02800'', ''290100015'', DATEADD(day, -20, CAST(@aujourdhui AS date)), ''1'', 0,
+    DATEADD(day, -20, CAST(@aujourdhui AS date)), ''1'', 0, 0, 1, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- L''action d''arrivee de la demande de l''INPI (comme l''action 1550498 de la demande 7035488 : A1_C, sans dossier, etat 1).
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (2901002, ''2026002902'', DATEADD(day, -2, CAST(@aujourdhui AS date)), ''A1_C'', ''1'', ''1'', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES
+    (2901002, ''2026002902'', DATEADD(day, -2, CAST(@aujourdhui AS date)), ''A1_C'', ''1'');
+SET IDENTITY_INSERT rcs.Action OFF;
 
 -- Les demandes A1_C, creees il y a 1 a 21 jours : l''ordre de l''ecran est connu.
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_DATE_VALIDATION,
@@ -146,9 +143,9 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RGI'')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''RGI'', YEAR(@aujourdhui), ''ALC'', 4, ''I'', 5, 1);
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RC5'')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES (''RC5'', YEAR(@aujourdhui), ''LASC'', 2, ''F'', ''/'', 6, 1);
-INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL)
-SELECT v.c, NULL FROM (VALUES (''ITRCA''), (''IEIRL'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS AS x WHERE x.R_CODEEVENEM_VALEUR = v.c);
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PP1 = ''A0022'', R_CODEEVENEM_BODACC_CATEGORIE_PP = ''IPPT'' WHERE R_CODEEVENEM_VALEUR = ''ITRCA'';
+INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie)
+SELECT v.c, NULL FROM (VALUES (''ITRCA''), (''IEIRL'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre AS x WHERE x.Code = v.c);
+UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccPhysique = ''A0022'', CategorieBodaccPhysique = ''IPPT'' WHERE Code = ''ITRCA'';
 IF NOT EXISTS (SELECT 1 FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = ''2'')
     INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT) VALUES (''2'', ''Transfert, mutation RCS A'', 70);
 IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0022'')
@@ -160,15 +157,14 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, Patronyme, Prenom, FormeJuridique)
 VALUES (9031007, 9031007, 2903501, ''903000073'', ''MME'', N''RETOUR Nadia'', N''RETOUR'', N''Nadia'', ''PP'');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
-    DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateRadiation)
-VALUES (9031007, 9031007, ''A1'', ''2015A09007'', ''903000073'', ''20150105'', ''1'', 0, 0, ''20200630'', ''1'', ''1'', 0, 0, 0, 0, 0, 0, 0, ''20200630'');
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (9030003, ''2026009303'', DATEADD(day, -12, CAST(@aujourdhui AS date)), ''A1_T'', ''1'', ''1'', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation)
+VALUES (9031007, 9031007, ''A1'', ''2015A09007'', ''903000073'', ''20150105'', ''1'', 0, ''20200630'', ''1'', 0, 0, 0, 0, 0, ''20200630'');
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES
+    (9030003, ''2026009303'', DATEADD(day, -12, CAST(@aujourdhui AS date)), ''A1_T'', ''1'');
+SET IDENTITY_INSERT rcs.Action OFF;
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON, DMND_ID_ACTRC, DMND_EN_COURS) VALUES
     (9030003, ''D2690300003'', ''Elsa VOYAGE J00269030003'', ''Q'', ''A1_T'', DATEADD(day, -12, @aujourdhui), ''J00269030003'', 9030003, 0),
     (9030004, ''D2690300004'', ''CONSEIL Luc'', ''A'', ''I1'', DATEADD(day, -13, @aujourdhui), NULL, NULL, 0),

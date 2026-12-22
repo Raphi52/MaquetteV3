@@ -327,21 +327,22 @@ internal static class Banc
             """, ("@n", fluxLettre), ("@f", Zip(fluxLettre + ".xml", Encoding.Latin1.GetBytes(FluxLettre))), ("@nom", fluxLettre + ".xml"));
 
         // L'affaire : une liquidation judiciaire cloturee, son dossier RCS et son entreprise (ceux de la V3).
-        await Executer(b.Greffe.Connexion, """
-            SET IDENTITY_INSERT rec.Entreprise ON;
-            INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES
-                (3930301, '418900001', '', 'BANC FAILLITE', 'RL', 'C', 0);
-            SET IDENTITY_INSERT rec.Entreprise OFF;
-            SET IDENTITY_INSERT rec.DossierRcs ON;
-            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans,
-                CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,
-                AutoEntrepreneurRegularise) VALUES
-                (3930201, 3930301, 'B1', '2020B09001', '418900001', '20200115', 'C', 0, 0, '20200115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-            SET IDENTITY_INSERT rec.DossierRcs OFF;
+        await LiensDuJeu.PoserAsync(b.Greffe.Connexion, () => Executer(b.Greffe.Connexion, """
+            SET IDENTITY_INSERT rcs.Personne ON;
+            INSERT INTO rcs.Personne (Id, Nature) VALUES (3930301, 'Morale');
+            SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON;
+            INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES
+                (3930301, 3930301, '418900001', NULL, 'BANC FAILLITE', 'RL');
+            SET IDENTITY_INSERT rcs.Identite OFF;
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+                (3930201, 3930301, 'B1', '2020B09001', '418900001', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rcs.Dossier OFF;
             INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC, PRCLL_TYPE_PC, PRCLL_NOM_AFFAIRE, PRCLL_DATE_OUVERTURE,
                 PRCLL_DATE_SOLUTION, PRCLL_DATE_CLOTURE, PRCLL_CODE_SOLUTION, PRCLL_CODE_CLOTURE, PRCLL_INSCRIT_REGISTRE_METIER)
             VALUES (3930101, 3930201, '2025RJ9001', '3', 'La SARL BANC FAILLITE', '20250702', '20250702', '20260224', 'LIJI', 'CIA', 0);
-            """);
+            """));
 
         // Les editions : quatre a produire, six qui ne se produisent pas, une non choisie.
         var e1 = await EditionAsync(b, "Certificat de faillite", "3801_CERT_FAILLITE", "C", "PROC_COLL", "3930101", destinataire: "Document interne");
@@ -568,10 +569,12 @@ internal static class Banc
                    PRCLL_DATE_CESS_PAIEMENT, PRCLL_DATE_ACTE, PRCLL_NOM_DEBITEUR_PRINCIPAL
             FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id
             """, "v2.PROCEDURE_COLLECTIVE", ("@id", idPc));
-        await Copier("SELECT e.* FROM rec.Entreprise AS e JOIN rec.DossierRcs AS d ON d.IdEntreprise = e.Id JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_DSRCS = d.Id WHERE p.PRCLL_ID_PRCLL = @id",
-                     "rec.Entreprise", ("@id", idPc));
-        await Copier("SELECT d.* FROM rec.DossierRcs AS d JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_DSRCS = d.Id WHERE p.PRCLL_ID_PRCLL = @id",
-                     "rec.DossierRcs", ("@id", idPc));
+        await Copier("SELECT q.* FROM rcs.Personne AS q JOIN rcs.Identite AS e ON e.IdPersonne = q.Id JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_DSRCS = d.Id WHERE p.PRCLL_ID_PRCLL = @id",
+                     "rcs.Personne", ("@id", idPc));
+        await Copier("SELECT e.* FROM rcs.Identite AS e JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_DSRCS = d.Id WHERE p.PRCLL_ID_PRCLL = @id",
+                     "rcs.Identite", ("@id", idPc));
+        await Copier("SELECT d.* FROM rcs.Dossier AS d JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_DSRCS = d.Id WHERE p.PRCLL_ID_PRCLL = @id",
+                     "rcs.Dossier", ("@id", idPc));
         await Copier("""
             SELECT g.GDRG_NUM_DOCUMENT, g.GDRG_EXTENSION, g.GDRG_FICHIER, g.GDRG_NOM_FICHIER, g.GDRG_REFERENCE, g.GDRG_LOGIN_NT_ARCHIVAGE, g.GDRG_DATE_ARCHIVAGE
             FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT_DOCX WHERE m.MQTT_CODE_MAQUETTE = @m

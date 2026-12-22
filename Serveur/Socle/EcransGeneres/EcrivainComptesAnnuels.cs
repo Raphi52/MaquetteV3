@@ -295,8 +295,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         // Les exercices du dossier, verrouilles pour le geste.
         var exercices = new List<ExerciceLu>();
         await using (var r = await geste.LireAsync("""
-            SELECT e.EXRCC_ID_EXRCC, e.EXRCC_DATE_CLOTURE, CONVERT(bit, ISNULL(e.EXRCC_DEPOSE, 0)) AS Depose, e.EXRCC_ID_DLGRC, e.EXRCC_ID_DMND_RECLA
-            FROM v2.EXERCICE AS e WITH (UPDLOCK) WHERE e.EXRCC_ID_DSRCS = @d ORDER BY e.EXRCC_ID_EXRCC
+            SELECT e.Id AS EXRCC_ID_EXRCC, e.DateCloture AS EXRCC_DATE_CLOTURE, CONVERT(bit, ISNULL(e.EstDepose, 0)) AS Depose, e.IdDiligence AS EXRCC_ID_DLGRC, e.IdDemandeReclamation AS EXRCC_ID_DMND_RECLA
+            FROM rcs.Exercice AS e WITH (UPDLOCK) WHERE e.IdDossier = @d ORDER BY e.Id
             """, ct, new SqlParameter("@d", dossier.Id)))
             while (await r.ReadAsync(ct))
                 exercices.Add(new ExerciceLu(r.GetInt32(0), r.GetDateTime(1).Date, r["Depose"] is true, Entier(r["EXRCC_ID_DLGRC"]), Entier(r["EXRCC_ID_DMND_RECLA"])));
@@ -479,18 +479,18 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var limiteDepot = DernierJour(cloture.AddMonths(delai + 2));
         int idExercice;
         if (cible is null)
-            idExercice = await geste.InsererAsync("v2.EXERCICE", "EXRCC_ID_EXRCC", new Dictionary<string, object?>
+            idExercice = await geste.InsererAsync("rcs.Exercice", "Id", new Dictionary<string, object?>
             {
-                ["EXRCC_ID_DSRCS"] = dossier.Id, ["EXRCC_NUM_ORDRE"] = (short)1, ["EXRCC_TYPE_EXERCICE"] = s.Exercices.Count == 0 ? "1" : "2",
-                ["EXRCC_DATE_CLOTURE"] = cloture, ["EXRCC_DATE_LIMITE_AGO"] = limiteAgo, ["EXRCC_LIMITE_DEPOT"] = limiteDepot,
-                ["EXRCC_DEPOSE"] = true, ["EXRCC_ETAT_DCA"] = "00", ["EXRCC_ETAT_INFO"] = "1",
+                ["IdDossier"] = dossier.Id, ["Ordre"] = (short)1, ["TypeExercice"] = s.Exercices.Count == 0 ? "1" : "2",
+                ["DateCloture"] = cloture, ["DateLimiteAssemblee"] = limiteAgo, ["DateLimiteDepot"] = limiteDepot,
+                ["EstDepose"] = true, ["EtatDca"] = "00",
             }, ct);
         else
         {
             idExercice = cible.Id;
             await geste.EcrireAsync("""
-                UPDATE v2.EXERCICE SET EXRCC_DATE_LIMITE_AGO = @ago, EXRCC_LIMITE_DEPOT = @depot, EXRCC_DEPOSE = 1, EXRCC_ID_DMND_RECLA = NULL
-                WHERE EXRCC_ID_EXRCC = @id
+                UPDATE rcs.Exercice SET DateLimiteAssemblee = @ago, DateLimiteDepot = @depot, EstDepose = 1, IdDemandeReclamation = NULL
+                WHERE Id = @id
                 """, ct, new SqlParameter("@ago", limiteAgo), new SqlParameter("@depot", limiteDepot), new SqlParameter("@id", cible.Id));
         }
 
@@ -499,14 +499,14 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var jour = geste.Maintenant.Date;
         var enPlus = new Dictionary<string, object?>
         {
-            ["DPTRC_ID_EXRCC"] = idExercice, ["DPTRC_DATE_MAJ_INTERG"] = jour, ["DPTRC_DATE_MAJ_INFOG"] = jour,
-            ["DPTRC_DATE_MODIF_FLAG_TRANS"] = geste.Maintenant, ["DPTRC_DIFFUSABILITE_CONFIDENTIELLE"] = s.BilanConfidentiel,
-            ["DPTRC_RESULTAT_CONFIDENTIEL"] = s.ResultatConfidentiel,
+            ["IdExercice"] = idExercice,
+            ["EstConfidentiel"] = s.BilanConfidentiel,
+            ["EstResultatConfidentiel"] = s.ResultatConfidentiel,
         };
-        if (s.Simplifiee || await DemandeClotureeV2.ColonneAsync(geste, "v2.DEPOT_RCS", "DPTRC_PRESENTATION_SIMPLIFIEE", ct))
-            enPlus["DPTRC_PRESENTATION_SIMPLIFIEE"] = s.Simplifiee;
-        if (s.Flux is not null) enPlus["DPTRC_ID_DMTDCA"] = s.Flux.IdDemat;
-        if (precedent is not null) enPlus["DPTRC_NUM_DEPOT_ANNULE"] = precedent.Numero;
+        if (s.Simplifiee || await DemandeClotureeV2.ColonneAsync(geste, "rcs.Depot", "EstPresentationSimplifiee", ct))
+            enPlus["EstPresentationSimplifiee"] = s.Simplifiee;
+        if (s.Flux is not null) enPlus["IdDepotDemat"] = s.Flux.IdDemat;
+        if (precedent is not null) enPlus["NumeroDepotAnnule"] = precedent.Numero;
         var pieces = new List<DepotsRcsV2.PieceDeposee> { new("BILA", 1, true) };
         if (s.BilanConfidentiel) pieces.Add(new("CONFI", 2, true));
         if (s.ResultatConfidentiel) { pieces.Add(new("CONFI", 2, true)); pieces.Add(new("RESUL", 3, false)); }
@@ -514,11 +514,11 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var idDemandeExistante = s.Flux?.IdDemande ?? s.Reclamee?.Id;
 
         var (depot, refus) = await DepotsRcsV2.EcrireAsync(geste, new DepotsRcsV2.DepotSaisi(s.Code, dossier, s.Arrivee, jour, s.Categorie, s.Serie,
-            s.InpiSerie, Gratuit: false, SaisieSimplifiee: true, EtatVax: "0101", s.Evenement, DateEffet: null, TexteEvenement: null, "BILA",
+            s.InpiSerie, Gratuit: false, SaisieSimplifiee: true, s.Evenement, DateEffet: null, TexteEvenement: null, "BILA",
             DateActe: null, DescriptionActe: null) { DepotEnPlus = enPlus, Pieces = pieces, IdDemandeExistante = idDemandeExistante }, ct);
         if (depot is null) return IssueGeste.Refuser(refus!);
         if (precedent is not null)
-            await geste.EcrireAsync("UPDATE v2.DEPOT_RCS SET DPTRC_NUM_DEPOT_REMPLACE = @n WHERE DPTRC_ID_DPTRC = @id", ct,
+            await geste.EcrireAsync("UPDATE rcs.Depot SET NumeroDepotRemplace = @n WHERE Id = @id", ct,
                 new SqlParameter("@n", depot.NumeroDepot), new SqlParameter("@id", precedent.Id));
         // La diligence close regularisee (ETP_EXERCICES.cs:563-567) ; le flux archive (:547-551) ; la reclamation repondue.
         if (cible?.IdDiligence is { } aRegulariser)
@@ -736,11 +736,11 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         else
         {
             var delai = await DelaiTenueAgoAsync(geste, dossier, ct);
-            idExercice = await geste.InsererAsync("v2.EXERCICE", "EXRCC_ID_EXRCC", new Dictionary<string, object?>
+            idExercice = await geste.InsererAsync("rcs.Exercice", "Id", new Dictionary<string, object?>
             {
-                ["EXRCC_ID_DSRCS"] = dossier.Id, ["EXRCC_NUM_ORDRE"] = (short)1, ["EXRCC_TYPE_EXERCICE"] = s.Exercices.Count == 0 ? "1" : "2",
-                ["EXRCC_DATE_CLOTURE"] = cloture, ["EXRCC_DATE_LIMITE_AGO"] = DernierJour(cloture.AddMonths(delai)),
-                ["EXRCC_LIMITE_DEPOT"] = DernierJour(cloture.AddMonths(delai + 2)), ["EXRCC_DEPOSE"] = false, ["EXRCC_ETAT_DCA"] = "00", ["EXRCC_ETAT_INFO"] = "1",
+                ["IdDossier"] = dossier.Id, ["Ordre"] = (short)1, ["TypeExercice"] = s.Exercices.Count == 0 ? "1" : "2",
+                ["DateCloture"] = cloture, ["DateLimiteAssemblee"] = DernierJour(cloture.AddMonths(delai)),
+                ["DateLimiteDepot"] = DernierJour(cloture.AddMonths(delai + 2)), ["EstDepose"] = false, ["EtatDca"] = "00",
             }, ct);
         }
 
@@ -769,7 +769,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             """, ct, new SqlParameter("@etat", etat), new SqlParameter("@dossier", dossier.Id), new SqlParameter("@nom", nom),
             new SqlParameter("@indicatif", dossier.Numero), new SqlParameter("@facture", facturerRefus),
             new SqlParameter("@parametres", $"DateCloture={cloture:dd/MM/yyyy};ID_EXERCICE={idExercice}"), new SqlParameter("@id", idDemande));
-        await geste.EcrireAsync("UPDATE v2.EXERCICE SET EXRCC_ID_DMND_RECLA = @d WHERE EXRCC_ID_EXRCC = @e", ct,
+        await geste.EcrireAsync("UPDATE rcs.Exercice SET IdDemandeReclamation = @d WHERE Id = @e", ct,
             new SqlParameter("@d", refus ? DBNull.Value : idDemande), new SqlParameter("@e", idExercice));
 
         // L'evenement attendu, son detail et le motif.
@@ -914,7 +914,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             string civilite = "", prenom = "", nom = "";
             await using (var r = await geste.LireAsync("""
                 SELECT ISNULL(e.Civilite, ''), ISNULL(e.Prenom, ''), ISNULL(NULLIF(LTRIM(RTRIM(e.NomUsage)), ''), ISNULL(e.Patronyme, ''))
-                FROM rec.DossierRcs AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+                FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @d
                 """, ct, new SqlParameter("@d", dossier.Id)))
                 if (await r.ReadAsync(ct)) (civilite, prenom, nom) = (r.GetString(0).Trim(), r.GetString(1).Trim(), r.GetString(2).Trim());
             colonnes["LTREC_CIVILITE"] = Gauche(civilite, 7);
@@ -954,25 +954,25 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         return (r.GetString(0).Trim(), r.IsDBNull(1) ? 0 : r.GetInt32(1), r.IsDBNull(2) ? 0 : r.GetInt32(2));
     }
 
-    /// <summary>Le SIREN du dossier (rec.DossierRcs.Siren).</summary>
+    /// <summary>Le SIREN du dossier (rcs.Dossier.Siren).</summary>
     private static async Task<string> SirenAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT ISNULL(Siren, '') FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", idDossier));
+        await using var r = await geste.LireAsync("SELECT ISNULL(Siren, '') FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", idDossier));
         return await r.ReadAsync(ct) ? Sans(r.GetString(0)) : "";
     }
 
     /// <summary>Le numero de gestion du DERNIER dossier de ce SIREN (MetierTypeNumeros « Siren=LAST », PROC_DCA.cs:601).</summary>
     private static async Task<string?> ParSirenAsync(GesteEnCours geste, string siren, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) NumeroGestion FROM rec.DossierRcs WHERE REPLACE(Siren, ' ', '') = @s ORDER BY Id DESC", ct,
+        await using var r = await geste.LireAsync("SELECT TOP (1) NumeroGestion FROM rcs.Dossier WHERE REPLACE(Siren, ' ', '') = @s ORDER BY Id DESC", ct,
             new SqlParameter("@s", siren));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : null;
     }
 
-    /// <summary>La date de radiation du dossier (rec.DossierRcs.DateRadiation, la DSSRC_DATE_RADIATION de RIG v2) ; null s'il est actif.</summary>
+    /// <summary>La date de radiation du dossier (rcs.Dossier.DateRadiation, la DSSRC_DATE_RADIATION de RIG v2) ; null s'il est actif.</summary>
     private static async Task<DateTime?> RadiationAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT DateRadiation FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", idDossier));
+        await using var r = await geste.LireAsync("SELECT DateRadiation FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", idDossier));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetDateTime(0).Date : null;
     }
 
@@ -1029,7 +1029,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         {
             var nonDeposes = new List<DateTime>();
             await using (var r = await geste.LireAsync("""
-                SELECT EXRCC_DATE_CLOTURE FROM v2.EXERCICE WHERE EXRCC_ID_DSRCS = @d AND EXRCC_DEPOSE = 0 AND EXRCC_DATE_CLOTURE IS NOT NULL
+                SELECT DateCloture AS EXRCC_DATE_CLOTURE FROM rcs.Exercice WHERE IdDossier = @d AND EstDepose = 0 AND DateCloture IS NOT NULL
                 """, ct, new SqlParameter("@d", dossier.Id)))
                 while (await r.ReadAsync(ct)) nonDeposes.Add(r.GetDateTime(0).Date);
             var jour = geste.Maintenant.Date;
@@ -1052,7 +1052,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) a.DateArrivee
-            FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC
+            FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
             WHERE d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_NOM_UTILISATEUR = @agent
               AND d.DMND_DATE_CREATION >= @jour AND a.DateArrivee IS NOT NULL
             ORDER BY d.DMND_ID_DMND DESC
@@ -1227,10 +1227,10 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var derogation = false;
         if (cible is not null)
         {
-            var avecDerogation = await DemandeClotureeV2.ColonneAsync(geste, "v2.EXERCICE", "EXRCC_DEROGATION_CLOTURE", ct);
+            var avecDerogation = await DemandeClotureeV2.ColonneAsync(geste, "rcs.Exercice", "EstClotureDerogatoire", ct);
             await using var r = await geste.LireAsync($"""
-                SELECT ISNULL(EXRCC_TYPE_EXERCICE, ''), {(avecDerogation ? "CONVERT(bit, ISNULL(EXRCC_DEROGATION_CLOTURE, 0))" : "CONVERT(bit, 0)")}
-                FROM v2.EXERCICE WHERE EXRCC_ID_EXRCC = @e
+                SELECT ISNULL(TypeExercice, ''), {(avecDerogation ? "CONVERT(bit, ISNULL(EstClotureDerogatoire, 0))" : "CONVERT(bit, 0)")}
+                FROM rcs.Exercice WHERE Id = @e
                 """, ct, new SqlParameter("@e", cible.Id));
             if (await r.ReadAsync(ct)) { type = r.GetString(0).Trim(); derogation = r.GetBoolean(1); }
         }
@@ -1314,15 +1314,15 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// montant est positif, l'article du tarif (CODE_TARIF_BODACC.CodeArticle : 2 → 832, 3 → 833, 4 → 834, 5 → 830, 6 → 835).</summary>
     private static async Task<string?> TaxeBodaccAsync(GesteEnCours geste, string evenement, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_EVENEMENT_RCS", "R_CODEEVENEM_BODACC_PM1", ct)
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeEvenementRegistre", "RubriqueBodaccMorale", ct)
             || !await DemandeClotureeV2.ColonneAsync(geste, "v2.TYPE_BODACC", "R_TYPEBODACC_TARIF_EN_COURS", ct)
             || !await DemandeClotureeV2.TableAsync(geste, "v2.CODE_TARIF_BODACC", ct))
             return null;
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) RTRIM(t.R_CODETARIFB_VALEUR), ISNULL(t.R_CODETARIFB_MONTANT, 0)
-            FROM v2.CODE_EVENEMENT_RCS AS e JOIN v2.TYPE_BODACC AS b ON b.R_TYPEBODACC_VALEUR = e.R_CODEEVENEM_BODACC_PM1
+            FROM rcs.TypeEvenementRegistre AS e JOIN v2.TYPE_BODACC AS b ON b.R_TYPEBODACC_VALEUR = e.RubriqueBodaccMorale
             JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.R_TYPEBODACC_TARIF_EN_COURS
-            WHERE e.R_CODEEVENEM_VALEUR = @e
+            WHERE e.Code = @e
             """, ct, new SqlParameter("@e", evenement));
         if (!await r.ReadAsync(ct) || r.GetDecimal(1) <= 0) return null;
         return r.GetString(0) switch { "2" => "832", "3" => "833", "4" => "834", "5" => "830", "6" => "835", _ => null };
@@ -1376,14 +1376,14 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     {
         var parametres = ids.Select((id, i) => new SqlParameter($"@e{i}", id)).ToArray();
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) p.DPTRC_ID_DPTRC, p.DPTRC_NUM_DEPOT,
-                   CONVERT(bit, ISNULL(p.DPTRC_DIFFUSABILITE_CONFIDENTIELLE, 0)) AS Confidentiel,
-                   CONVERT(bit, ISNULL(p.DPTRC_RESULTAT_CONFIDENTIEL, 0)) AS Resultat
-            FROM v2.DEPOT_RCS AS p
-            JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC
-            JOIN v2.EVENEMENT_RCS AS ev ON ev.EVNRC_ID_ACTRC = a.Id AND ev.EVNRC_CODE_EVENEMENT_RCS = @evenement
-            WHERE p.DPTRC_ID_EXRCC IN ({string.Join(", ", parametres.Select(p => p.ParameterName))})
-            ORDER BY p.DPTRC_DATE DESC, p.DPTRC_ID_DPTRC DESC
+            SELECT TOP (1) p.Id AS DPTRC_ID_DPTRC, p.NumeroDepot AS DPTRC_NUM_DEPOT,
+                   CONVERT(bit, ISNULL(p.EstConfidentiel, 0)) AS Confidentiel,
+                   CONVERT(bit, ISNULL(p.EstResultatConfidentiel, 0)) AS Resultat
+            FROM rcs.Depot AS p
+            JOIN rcs.Action AS a ON a.IdDepot = p.Id
+            JOIN rcs.EvenementRegistre AS ev ON ev.IdAction = a.Id AND ev.TypeEvenement = @evenement
+            WHERE p.IdExercice IN ({string.Join(", ", parametres.Select(p => p.ParameterName))})
+            ORDER BY p.DateDepot DESC, p.Id DESC
             """, ct, [.. parametres, new SqlParameter("@evenement", evenement)]);
         return await r.ReadAsync(ct)
             ? new DepotLu(r.GetInt32(0), FormeLigne.Texte(r, "DPTRC_NUM_DEPOT"), r["Confidentiel"] is true, r["Resultat"] is true)

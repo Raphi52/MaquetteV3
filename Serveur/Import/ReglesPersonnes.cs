@@ -84,7 +84,7 @@ public sealed class ReglesPersonnes : IReglesImport
         $"{adresse} IS NULL OR {adresse} NOT IN (SELECT k.Adr FROM ({Complements}) AS k GROUP BY k.Adr HAVING COUNT(DISTINCT k.Suite) > 1 OR COUNT(DISTINCT k.Bp) > 1 OR COUNT(DISTINCT k.Cdx) > 1)");
 
     /// <summary>Un SIREN de neuf chiffres dont la cle de controle est juste (un chiffre sur deux double, somme multiple de dix).</summary>
-    private static string Valide(string siren) => $"({siren} LIKE '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND {siren} <> '000000000' AND (" +
+    internal static string Valide(string siren) => $"({siren} LIKE '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND {siren} <> '000000000' AND (" +
         string.Join(" + ", Enumerable.Range(1, 9).Select(i => i % 2 == 1 ? $"TRY_CAST(SUBSTRING({siren}, {i}, 1) AS int)"
                                                                          : $"TRY_CAST(SUBSTRING('0246813579', TRY_CAST(SUBSTRING({siren}, {i}, 1) AS int) + 1, 1) AS int)")) + ") % 10 = 0)";
 

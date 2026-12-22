@@ -52,10 +52,8 @@ internal static class BancEnveloppes
         INSERT INTO ref.FormeJuridique (Code) SELECT 'RL' WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code='RL');
         INSERT rcs.Personne (Nature) VALUES ('Morale');
         INSERT rcs.Identite (IdPersonne,SirenDeclare,Denomination,FormeJuridique) VALUES (SCOPE_IDENTITY(),'418000001','ENTREPRISE TEST','RL');
-        INSERT rec.DossierRcs (IdEntreprise,TypeRcs,NumeroGestion,Siren,DateImmatriculation,MotifImmatriculation,
-            ProvisoirementSans,CompteurMaj,DateMaj,EtatDossier,EtatInfo,InscritRegistreMetiers,ModificationInterne,
-            SirenProvisoire,Accre,AutoEntrepreneur,Eirl,AutoEntrepreneurRegularise)
-            VALUES (SCOPE_IDENTITY(),'B1','2019B18001','418000001','20190312','C',0,0,'20190312','A','C',0,0,0,0,0,0,0);
+        INSERT INTO rcs.Dossier (IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+            VALUES (SCOPE_IDENTITY(),'B1','2019B18001','418000001','20190312','C',0,'20190312','1',0,0,0,0,0);
         UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT='V';
         INSERT v2.COMMANDE_WEB
             SELECT n,100+n,g,o,ref,'20261001',2,CMDWB_FLUX,NULL,NULL,NULL,etat,NULL,GETDATE()
@@ -67,7 +65,7 @@ internal static class BancEnveloppes
         SET IDENTITY_INSERT v2.DEMANDE ON;
         INSERT v2.DEMANDE (DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_ETAT_DEMANDE,DMND_EN_COURS,DMND_CODE_PROSS,DMND_ID_DSRCS,DMND_NUM_INDICATIF)
             SELECT CMDWB_ID_DMND,CONCAT('D',CMDWB_ID_DMND),'V',0,'CMD_WEB',d.Id,d.NumeroGestion
-            FROM v2.COMMANDE_WEB CROSS JOIN rec.DossierRcs d;
+            FROM v2.COMMANDE_WEB CROSS JOIN rcs.Dossier d;
         SET IDENTITY_INSERT v2.DEMANDE OFF;
         INSERT v2.DEMANDE_EDITION (DMNED_ID_DMND,DMNED_CODE_MAQUETTE) VALUES (106,'EXISTANTE');
         """;

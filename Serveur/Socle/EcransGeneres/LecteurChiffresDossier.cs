@@ -15,7 +15,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (EXRCC_ID_CHPSL -> CHIFFRES_SEUILS), puis, le reglage SHOW_EXERCICES_SANS_CHIFFRES_CLES etant vrai par defaut (Grid.cs:161-165),
 /// les exercices SANS chiffres, en lignes « - » ; tri par date de cloture decroissante (Grid.cs:183). Le reglage du greffe n'est
 /// pas lu : sa valeur par defaut (vrai) s'applique. Un bilan rejete (ACTE_DEPOSE.ACTDP_SAISIE_BILAN_CodeRejet) est signale sur sa
-/// ligne (proc_vchiffres.md:206). DOSSIER_RCS est la fiche rec.DossierRcs (Serveur/Recopie/FichesV3.cs).
+/// ligne (proc_vchiffres.md:206). DOSSIER_RCS est la fiche rcs.Dossier (Serveur/Recopie/FichesV3.cs).
 ///
 /// LA LISTE A L'OUVERTURE : AUCUNE, comme RIG v2, qui s'ouvre sur UN dossier passe en parametre et, sans dossier, en recherche
 /// manuelle (aucune ligne). La recherche par dossier (numero de gestion ou SIREN, ou denomination) rend la grille de CE dossier,
@@ -53,18 +53,17 @@ internal sealed class LecteurChiffresDossier : IRechercheEcran, IFicheEcran
 
     // Un bilan rejete : une piece d'un depot de l'exercice porte un code de rejet.
     private const string Requete = $"""
-        SELECT TOP (@plafond) x.EXRCC_ID_EXRCC, x.EXRCC_DATE_CLOTURE, s.NumeroGestion, {NomEntreprise} AS Nom,
-               c.CHPSL_CHIFFRE_AFFAIRE, c.CHPSL_RESULTAT, c.CHPSL_N_SALARIES, CASE WHEN c.CHPSL_ID_CHPSL IS NULL THEN 0 ELSE 1 END AS Chiffres,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.DEPOT_RCS AS p JOIN v2.ACTE_DEPOSE AS ad ON ad.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC
-                                 WHERE p.DPTRC_ID_EXRCC = x.EXRCC_ID_EXRCC AND ISNULL(ad.ACTDP_SAISIE_BILAN_CodeRejet, '') <> '')
+        SELECT TOP (@plafond) x.Id AS EXRCC_ID_EXRCC, x.DateCloture AS EXRCC_DATE_CLOTURE, s.NumeroGestion, {NomEntreprise} AS Nom,
+               x.ChiffreAffaires, x.Resultat, x.NombreSalaries, CASE WHEN x.Monnaie IS NULL THEN 0 ELSE 1 END AS Chiffres,
+               CASE WHEN EXISTS (SELECT 1 FROM rcs.Depot AS p JOIN rcs.ActeDepose AS ad ON ad.IdDepot = p.Id
+                                 WHERE p.IdExercice = x.Id AND ISNULL(ad.CodeRejetBilan, '') <> '')
                     THEN 1 ELSE 0 END AS Rejete,
                COUNT(*) OVER () AS Total
-        FROM v2.EXERCICE AS x
-        JOIN rec.DossierRcs AS s ON s.Id = x.EXRCC_ID_DSRCS
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        LEFT JOIN v2.CHIFFRES_SEUILS AS c ON c.CHPSL_ID_CHPSL = x.EXRCC_ID_CHPSL
+        FROM rcs.Exercice AS x
+        JOIN rcs.Dossier AS s ON s.Id = x.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE 1 = 1 /*filtres*/
-        ORDER BY s.NumeroGestion, x.EXRCC_DATE_CLOTURE DESC, x.EXRCC_ID_EXRCC DESC
+        ORDER BY s.NumeroGestion, x.DateCloture DESC, x.Id DESC
         """;
 
     // Aucune liste a l'ouverture : sans dossier, RIG v2 s'ouvre en recherche manuelle (en tete du fichier).
@@ -93,13 +92,13 @@ internal sealed class LecteurChiffresDossier : IRechercheEcran, IFicheEcran
         var chiffres = Convert.ToInt32(r["Chiffres"], System.Globalization.CultureInfo.InvariantCulture) == 1;
         var rejete = Convert.ToInt32(r["Rejete"], System.Globalization.CultureInfo.InvariantCulture) == 1;
         var cloture = FormeLigne.DateDe(r, "EXRCC_DATE_CLOTURE");
-        var effectif = CriteresConsultation.EntierDe(r, "CHPSL_N_SALARIES");
+        var effectif = CriteresConsultation.EntierDe(r, "NombreSalaries");
         var nom = FormeLigne.Joindre(cloture is { } c ? $"Exercice clos le {FormeLigne.Date(c)}" : "Exercice", FormeLigne.Texte(r, "Nom"));
         var precisions = FormeLigne.Joindre(
             $"dossier {FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion"))}",
             !chiffres ? "sans chiffres clés" : null,
-            chiffres && CriteresConsultation.Decimal(r, "CHPSL_CHIFFRE_AFFAIRE") is { } ca ? $"CA {CriteresConsultation.Euros(ca)}" : null,
-            chiffres && CriteresConsultation.Decimal(r, "CHPSL_RESULTAT") is { } res ? $"résultat {CriteresConsultation.Euros(res)}" : null,
+            chiffres && CriteresConsultation.Decimal(r, "ChiffreAffaires") is { } ca ? $"CA {CriteresConsultation.Euros(ca)}" : null,
+            chiffres && CriteresConsultation.Decimal(r, "Resultat") is { } res ? $"résultat {CriteresConsultation.Euros(res)}" : null,
             chiffres && effectif is { } n ? $"{n} salarié{(n > 1 ? "s" : "")}" : null,
             rejete ? "bilan rejeté" : null);
         // La regle d'etat (en tete du fichier).
@@ -110,21 +109,20 @@ internal sealed class LecteurChiffresDossier : IRechercheEcran, IFicheEcran
     // ------------------------------------------------------------------ LA FICHE
 
     private const string Fiche = $"""
-        SELECT x.EXRCC_ID_EXRCC, x.EXRCC_DATE_CLOTURE, s.NumeroGestion, {NomEntreprise} AS Nom, c.CHPSL_DUREE, c.CHPSL_MONNAIE,
-               c.CHPSL_CHIFFRE_AFFAIRE, c.CHPSL_RESULTAT, c.CHPSL_ACTIF, c.CHPSL_CAPITAL_SOCIAL, c.CHPSL_TOTAL_CAPITAUX_PROPRES, c.CHPSL_N_SALARIES
-        FROM v2.EXERCICE AS x
-        JOIN rec.DossierRcs AS s ON s.Id = x.EXRCC_ID_DSRCS
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        LEFT JOIN v2.CHIFFRES_SEUILS AS c ON c.CHPSL_ID_CHPSL = x.EXRCC_ID_CHPSL
-        WHERE x.EXRCC_ID_EXRCC = @id
+        SELECT x.Id AS EXRCC_ID_EXRCC, x.DateCloture AS EXRCC_DATE_CLOTURE, s.NumeroGestion, {NomEntreprise} AS Nom, x.DureeBilan, x.Monnaie,
+               x.ChiffreAffaires, x.Resultat, x.TotalActif, x.CapitalSocial, x.CapitauxPropres, x.NombreSalaries
+        FROM rcs.Exercice AS x
+        JOIN rcs.Dossier AS s ON s.Id = x.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        WHERE x.Id = @id
         """;
 
     private const string Actes = """
-        SELECT p.DPTRC_NUM_DEPOT, p.DPTRC_DATE, ad.ACTDP_ABREGE_PIECE, ad.ACTDP_SAISIE_BILAN_CodeRejet, ad.ACTDP_SAISIE_BILAN_MotifRejet
-        FROM v2.DEPOT_RCS AS p
-        JOIN v2.ACTE_DEPOSE AS ad ON ad.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC
-        WHERE p.DPTRC_ID_EXRCC = @id
-        ORDER BY p.DPTRC_DATE DESC, ad.ACTDP_NUM_ORDRE
+        SELECT p.NumeroDepot AS DPTRC_NUM_DEPOT, p.DateDepot AS DPTRC_DATE, ad.TypeActe AS ACTDP_ABREGE_PIECE, ad.CodeRejetBilan AS ACTDP_SAISIE_BILAN_CodeRejet, ad.MotifRejetBilan AS ACTDP_SAISIE_BILAN_MotifRejet
+        FROM rcs.Depot AS p
+        JOIN rcs.ActeDepose AS ad ON ad.IdDepot = p.Id
+        WHERE p.IdExercice = @id
+        ORDER BY p.DateDepot DESC, ad.Ordre
         """;
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
@@ -141,11 +139,11 @@ internal sealed class LecteurChiffresDossier : IRechercheEcran, IFicheEcran
             string Montant(string colonne) => CriteresConsultation.MontantFiche(CriteresConsultation.Decimal(r, colonne));
             chiffres =
             [
-                new(ChampCloture, FormeLigne.DateFiche(cloture)), new(ChampDuree, FormeLigne.Texte(r, "CHPSL_DUREE")),
-                new(ChampMonnaie, FormeLigne.Texte(r, "CHPSL_MONNAIE")), new(ChampCa, Montant("CHPSL_CHIFFRE_AFFAIRE")),
-                new(ChampResultat, Montant("CHPSL_RESULTAT")), new(ChampActif, Montant("CHPSL_ACTIF")),
-                new(ChampCapital, Montant("CHPSL_CAPITAL_SOCIAL")), new(ChampCapitaux, Montant("CHPSL_TOTAL_CAPITAUX_PROPRES")),
-                new(ChampEffectif, FormeLigne.Texte(r, "CHPSL_N_SALARIES")),
+                new(ChampCloture, FormeLigne.DateFiche(cloture)), new(ChampDuree, FormeLigne.Texte(r, "DureeBilan")),
+                new(ChampMonnaie, FormeLigne.Texte(r, "Monnaie")), new(ChampCa, Montant("ChiffreAffaires")),
+                new(ChampResultat, Montant("Resultat")), new(ChampActif, Montant("TotalActif")),
+                new(ChampCapital, Montant("CapitalSocial")), new(ChampCapitaux, Montant("CapitauxPropres")),
+                new(ChampEffectif, FormeLigne.Texte(r, "NombreSalaries")),
             ];
         }
         var actes = await CriteresConsultation.SousListeAsync(baseGreffe, Actes,

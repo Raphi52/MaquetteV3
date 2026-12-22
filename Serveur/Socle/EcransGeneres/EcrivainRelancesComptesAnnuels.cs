@@ -26,7 +26,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      cree pas ; la V3 refuse avec ce message, sans rien ecrire.
 ///
 /// CE QUI S'ECRIT POUR LA RELANCE 1, par dossier coche (Sauvegarder, branche SDCA, NumRelance 1, l. 79-131) :
-///   - rec.ActionRegistre : l'action SDCA du dossier -- la seule action SDCA d'etat « 2 » qu'il a deja (DossierRCS.
+///   - rcs.Action : l'action SDCA du dossier -- la seule action SDCA d'etat « 2 » qu'il a deja (DossierRCS.
 ///     ActionsRcsSDCAEtat2, DossierRCS.cs:1635-1640), sinon une neuve (ActionRcs.CreateActionRcs, l. 91 : code processus « SDCA »,
 ///     arrivee du jour, numero RA1, etat info « 1 », etat « 2 ») ; la meme pour tous les exercices du dossier (« un autre exercice
 ///     du dossier peut deja avoir ete relance et on a donc deja pu creer l'action RCS SDCA », l. 88) ;
@@ -35,7 +35,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (exer.CreerDiligence : EXRCC_ID_DLGRC) ;
 ///   - v2.RELANCE_RCS : sa relance 1 (l. 123-125) : auteur « 3 » (greffe, l. 93), intervenant « 1 », type = le reglage
 ///     TypeRelance, « S » sans reglage, date limite = aujourd'hui + DelaiRelance (« Mois=1 » dans RIG_DEV), non facturee ;
-///   - v2.EXERCICE : EXRCC_DATE_RELANCE = aujourd'hui, EXRCC_ETAT_DCA = « 22 » (l. 128-129) ;
+///   - rcs.Exercice : DateRelance = aujourd'hui, EtatDca = « 22 » (l. 128-129) ;
 ///   - v2.DEMANDE : la demande RSURV validee du dossier, « Relance 1 SDCA (clotures) : designation », portant l'action, parametres
 ///     LstIdExer, NumRelance=1, NatureDiligence, IdDiligenceRcs (la derniere diligence creee, l. 207-209) ; le courrier
 ///     (CodeParamEdition de la relance 1 : LOT2_RGDCA dans RIG_DEV), comme pour les relances suivantes ci-dessous.
@@ -49,7 +49,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (l. 79), date du jour, type = le reglage TypeRelance de la relance N, « S » (lettre simple) sans reglage (l. 334-335),
 ///     date limite = aujourd'hui + le reglage DelaiRelance (« Jour=15 », « Mois=1 » : NatureDiligence.CalculDateLimiteRelance,
 ///     NatureDiligence.cs:233-249), sans limite sans reglage (l. 125), non facturee ;
-///   - v2.EXERCICE, pour chaque exercice a relancer de la diligence : EXRCC_DATE_RELANCE = aujourd'hui, EXRCC_ETAT_DCA =
+///   - rcs.Exercice, pour chaque exercice a relancer de la diligence : DateRelance = aujourd'hui, EtatDca =
 ///     l'etat relance deux fois (« 44 », l. 128-129) ;
 ///   - v2.DEMANDE : une demande du dossier, numerotee DMD, processus RSURV, nommee « Relance N SDCA (clotures) : dossier »
 ///     (l. 344-345), fille de la demande du lot (DMND_ID_DMND_MERE, l. 348), ses parametres (LstIdExer, NumRelance,
@@ -91,9 +91,9 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
         SELECT g.Id, g.EtatRelance, g.IdActionRcs, s.Id AS IdDossier, s.NumeroGestion, s.Siren, e.Civilite, e.Denomination,
                {RelanceDueSql} AS RelanceDue
         FROM rcs.Diligence AS g
-        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-        JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
+        JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE g.Id = @id AND g.NatureDiligence = 'SDCA'
           AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS i WHERE i.IdDiligence = g.Id
                           AND i.TypeRelance = 'IDCA' AND i.IdInstance IS NOT NULL)
@@ -101,11 +101,11 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
 
     // Les exercices a relancer de la diligence (la regle du lecteur).
     private const string Exercices = $"""
-        SELECT xd.EXRCC_ID_EXRCC, xd.EXRCC_DATE_CLOTURE, xd.EXRCC_LIMITE_DEPOT
-        FROM v2.EXERCICE AS xd JOIN rcs.Diligence AS g ON g.Id = xd.EXRCC_ID_DLGRC
-        JOIN rec.DossierRcs AS s ON s.Id = xd.EXRCC_ID_DSRCS
+        SELECT xd.Id AS EXRCC_ID_EXRCC, xd.DateCloture AS EXRCC_DATE_CLOTURE, xd.DateLimiteDepot AS EXRCC_LIMITE_DEPOT
+        FROM rcs.Exercice AS xd JOIN rcs.Diligence AS g ON g.Id = xd.IdDiligence
+        JOIN rcs.Dossier AS s ON s.Id = xd.IdDossier
         WHERE g.Id = @id AND {ExerciceARelancerSql}
-        ORDER BY xd.EXRCC_DATE_CLOTURE, xd.EXRCC_ID_EXRCC
+        ORDER BY xd.DateCloture, xd.Id
         """;
 
     private const string RelanceExistante = "SELECT COUNT(*) FROM rcs.Relance WHERE IdDiligence = @id AND NumeroOrdre = @num";
@@ -113,20 +113,20 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
     // Le dossier coche pour la relance 1, et ses exercices dans la recherche de la relance 1 (la regle du lecteur).
     private const string DossierRelance1 = """
         SELECT s.Id, s.NumeroGestion, s.Siren, e.Civilite, e.Denomination
-        FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE s.Id = @id
         """;
 
     private const string ExercicesRelance1 = $"""
-        SELECT xd.EXRCC_ID_EXRCC, xd.EXRCC_DATE_CLOTURE, xd.EXRCC_ID_DLGRC, xd.EXRCC_LIMITE_DEPOT
-        FROM v2.EXERCICE AS xd JOIN rec.DossierRcs AS s ON s.Id = xd.EXRCC_ID_DSRCS
+        SELECT xd.Id AS EXRCC_ID_EXRCC, xd.DateCloture AS EXRCC_DATE_CLOTURE, xd.IdDiligence AS EXRCC_ID_DLGRC, xd.DateLimiteDepot AS EXRCC_LIMITE_DEPOT
+        FROM rcs.Exercice AS xd JOIN rcs.Dossier AS s ON s.Id = xd.IdDossier
         WHERE s.Id = @id AND {ExerciceRelance1Sql}
-        ORDER BY xd.EXRCC_DATE_CLOTURE, xd.EXRCC_ID_EXRCC
+        ORDER BY xd.DateCloture, xd.Id
         """;
 
     // L'action SDCA d'etat « 2 » du dossier, s'il n'en a qu'une (DossierRCS.ActionsRcsSDCAEtat2, DossierRCS.cs:1635-1640).
     private const string ActionSdca = """
-        SELECT MIN(a.Id) AS Id, COUNT(*) AS Nombre FROM rec.ActionRegistre AS a
+        SELECT MIN(a.Id) AS Id, COUNT(*) AS Nombre FROM rcs.Action AS a
         WHERE a.IdDossier = @id AND a.CodeProcessus = 'SDCA' AND a.EtatAction = '2'
         """;
 
@@ -266,10 +266,10 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                     var (numero, refusArrivee) = await CreationV2.NumeroAsync(geste, "RA1", jour.Year, ct);
                     if (numero is null) return IssueGeste.Refuser(refusArrivee!);
                     arrivee = numero;
-                    action = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+                    action = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
                     {
                         ["IdDossier"] = d.IdDossier, ["NumeroArrivee"] = numero, ["DateArrivee"] = jour, ["CodeProcessus"] = "SDCA",
-                        ["EtatInfo"] = "1", ["EtatAction"] = "2", ["SurNotification"] = false,
+                        ["EtatAction"] = "2",
                     }, ct);
                 }
                 var derniere = 0;
@@ -288,7 +288,7 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                         ["DateRelance"] = jour, ["TypeRelance"] = reglages1.Type, ["DateLimite"] = limite1, ["EstFacturee"] = false,
                     }, ct);
                     await geste.EcrireAsync("""
-                        UPDATE v2.EXERCICE SET EXRCC_ID_DLGRC = @dlg, EXRCC_DATE_RELANCE = @jour, EXRCC_ETAT_DCA = '22' WHERE EXRCC_ID_EXRCC = @id
+                        UPDATE rcs.Exercice SET IdDiligence = @dlg, DateRelance = @jour, EtatDca = '22' WHERE Id = @id
                         """, ct, new SqlParameter("@dlg", derniere), new SqlParameter("@jour", jour), new SqlParameter("@id", idExercice));
                     idsFaits.Add(derniere.ToString(CultureInfo.InvariantCulture));
                 }
@@ -328,7 +328,7 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                 ["DateRelance"] = jour, ["TypeRelance"] = reglages.Type, ["DateLimite"] = limite, ["EstFacturee"] = false,
             }, ct);
             foreach (var (idExercice, _) in exercices)
-                await geste.EcrireAsync("UPDATE v2.EXERCICE SET EXRCC_DATE_RELANCE = @jour, EXRCC_ETAT_DCA = @etatDca WHERE EXRCC_ID_EXRCC = @id", ct,
+                await geste.EcrireAsync("UPDATE rcs.Exercice SET DateRelance = @jour, EtatDca = @etatDca WHERE Id = @id", ct,
                     new SqlParameter("@jour", jour), new SqlParameter("@etatDca", etatRelance + etatRelance), new SqlParameter("@id", idExercice));
 
             var clotures = exercices.Count == 0 ? "" : $" ({string.Join(",", exercices.Select(x => FormeLigne.Date(x.Cloture)))})";

@@ -864,7 +864,7 @@ internal static class Programme
     private static void TestsSynthese()
     {
         Console.WriteLine("=== synthèse du moteur : « prêt à valider » seulement sur des contrôles qui laissent passer, chacun avec sa preuve");
-        var champ = Source.DeChamp("v2.EXERCICE.EXRCC_DATE_CLOTURE");
+        var champ = Source.DeChamp("rcs.Exercice.DateCloture");
         var page = Source.DePiece("PV AGO 2025.pdf", 2, "Fait à Grenoble, le 30 juin 2026");
         var prouve = new Preuve("30/06/2026", page, "après le 31/12/2025", champ);
         ResultatControle R(string id, Verdict v, string raison = "lu", string? motif = null, Preuve? p = null) => new(id, id, "t", v, p, raison, motif, 1);

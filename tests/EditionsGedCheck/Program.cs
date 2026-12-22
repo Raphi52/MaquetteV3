@@ -1,3 +1,4 @@
+using RigV3.Bancs;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -154,7 +155,7 @@ internal static class Banc
             "VALUES (@c, @n, @s, @v2, @v3, 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());",
             ("@c", Greffe), ("@n", "Greffe du banc de la GED"), ("@s", serveurBancs.DataSource), ("@v2", "RIG_BANC_" + Greffe), ("@v3", greffe.Nom));
 
-        await Executer(greffe.Connexion, """
+        await LiensDuJeu.PoserAsync(greffe.Connexion, () => Executer(greffe.Connexion, """
             -- La GED de RIG v2, colonnes et nullites de RIG_DEV (lues le 21/12/2026) : GDRG_VIDIGED_X NOT NULL sans defaut.
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(3970001, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(40) NOT NULL,
                 GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(160) NULL, GDRG_REFERENCE varchar(200) NULL,
@@ -235,16 +236,18 @@ internal static class Banc
             -- Le parametrage de la GED judiciaire de RIG_DEV : les etats, deux natures, la nature par defaut (PARAM_DEFAUT / NATURE_DOC = ASS).
             INSERT INTO v2.VIDIGED_PARAMETRAGE (VGPRM_CODE, VGPRM_LIBELLE, VGPRM_TYPE) VALUES ('V', 'Validé', 'ETAT'), ('A', 'En attente', 'ETAT'),
                 ('R', 'Rejeté', 'ETAT'), ('ASS', 'Assignation', 'NATURE_DOC'), ('JUG', 'Jugement', 'NATURE_DOC'), ('ASS', 'NATURE_DOC', 'PARAM_DEFAUT');
-            SET IDENTITY_INSERT rec.Entreprise ON;
-            INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES (3970601, '419700001', '', 'BANC GED', 'RL', 'C', 0);
-            SET IDENTITY_INSERT rec.Entreprise OFF;
-            SET IDENTITY_INSERT rec.DossierRcs ON;
-            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans,
-                CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,
-                AutoEntrepreneurRegularise) VALUES
-                (3970501, 3970601, 'B1', '2021B09701', '419700001', '20210115', 'C', 0, 0, '20210115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-            SET IDENTITY_INSERT rec.DossierRcs OFF;
-            """);
+            SET IDENTITY_INSERT rcs.Personne ON;
+            INSERT INTO rcs.Personne (Id, Nature) VALUES (3970601, 'Morale');
+            SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON;
+            INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES
+                (3970601, 3970601, '419700001', NULL, 'BANC GED', 'RL');
+            SET IDENTITY_INSERT rcs.Identite OFF;
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+                (3970501, 3970601, 'B1', '2021B09701', '419700001', '20210115', 'C', 0, '20210115', '1', 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rcs.Dossier OFF;
+            """));
         return new Bases(commune, greffe);
     }
 

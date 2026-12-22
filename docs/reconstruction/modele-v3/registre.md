@@ -1,0 +1,169 @@
+# Le registre : dossiers, dépôts, exercices, événements, mentions
+
+Lot 18 du plan-ed72ac5b, 22/12/2026. Migration `RCS-005`, import `Serveur/Import/ReglesRegistre.cs`.
+
+**Le lot n'est pas fini.** Le dossier et tout ce qu'un passage au registre porte sont au nouveau modèle. Les établissements, les sûretés, les demandes de
+casier et les passages au CFE n'y sont pas encore. Le détail est au § 7.
+
+## 1. Ce qui change, en clair
+
+| Avant (RIG v2) | Maintenant |
+|---|---|
+| Le texte d'une mention est dans une autre table que la mention, parmi trois possibles. | **Une mention et son texte : une ligne.** |
+| Les chiffres d'un exercice (bilan, chiffre d'affaires, salariés) sont dans une table à part. | **Un exercice et ses chiffres : une ligne.** |
+| Un code absent de sa liste s'enregistre : un dépôt peut porter une catégorie qui n'existe pas. | La base le refuse. L'écran « Modifier une diligence » dit en rouge quels états d'action existent. |
+| Un dépôt, un acte, une mention peuvent viser une ligne disparue. | Impossible : chaque lien est tenu par la base. |
+| L'état d'un envoi à Infogreffe ou à l'INPI est écrit sur le dossier, le dépôt et l'acte. | Il n'y est plus, sauf ce qu'un écran ou un envoi lit encore. Les envois auront leur table (lot 24). |
+
+Rien ne change pour l'agent : mêmes écrans, mêmes valeurs, mêmes numéros.
+
+## 2. Les tables
+
+```mermaid
+erDiagram
+    Dossier ||--o{ Exercice : "ses comptes, année par année"
+    Dossier ||--o{ Mention : "ce que dit le Kbis"
+    Dossier |o--o{ Action : "chaque passage au registre"
+    Action }o--o| Depot : "ce qui a été déposé"
+    Action }o--o| InscriptionRegistre : "le numéro d'inscription"
+    Action ||--o{ EvenementRegistre : "ce qui s'est passé"
+    Depot ||--o{ ActeDepose : "les pièces"
+    Depot }o--o| Exercice : "un dépôt de comptes"
+```
+
+| Table | Une ligne = | Remplace | Lignes dans RIG_DEV |
+|---|---|---|---:|
+| `rcs.Dossier` | un dossier du registre | `rec.DossierRcs` (`DOSSIER_RCS`) | 210 873 |
+| `rcs.Action` | un passage au registre | `rec.ActionRegistre` (`ACTION_RCS`) | 1 522 933 |
+| `rcs.Depot` | un dépôt, avec son numéro | `DEPOT_RCS` | 1 011 380 |
+| `rcs.ActeDepose` | une pièce d'un dépôt | `ACTE_DEPOSE` | 1 923 355 |
+| `rcs.Exercice` | un exercice social et ses chiffres | `EXERCICE`, `CHIFFRES_SEUILS` | 648 368 |
+| `rcs.InscriptionRegistre` | une inscription numérotée | `INSCRIPTION_RCS` | 571 520 |
+| `rcs.EvenementRegistre` | un événement d'un passage | `EVENEMENT_RCS` | 1 587 561 |
+| `rcs.Mention` | une mention et son texte | `MENTION_OBSERVATION`, `OBSERVATION_RCS`, `OFFICE_PC`, `OFFICE_AUTRE`, `MENTION_SPECIAL` | 880 644 |
+
+Dix listes de codes ont la forme commune (`regles.md`, R17) : `rcs.TypeRcs`, `MotifImmatriculation`, `TypeActe`, `CategorieDepot`, `TypeExercice`,
+`TypeInscriptionRegistre`, `FormePiece`, `NatureActe`, `TypeEvenementRegistre`, `TypeMention`.
+
+Les trois liens que le lot 5 attendait sont posés : une diligence vers son action, une exclusion vers son dossier et vers son exercice.
+
+## 3. Ce que la mesure de RIG_DEV entier a décidé
+
+Lecture seule, 22/12/2026.
+
+| Mesuré | Décidé |
+|---|---|
+| Aucun lien cassé, aucun code hors liste dans ces tables | Liens obligatoires là où RIG v2 en a toujours un |
+| 43 806 actions sans dossier ni non-inscrit ; 27 avec les deux | `IdDossier` reste facultatif ; `IdNonInscrit` attend le reste du lot 17 |
+| 1 557 lignes de chiffres sans exercice ; 5 partagées par deux exercices | Les premières restent en archive ; chaque exercice garde sa copie des secondes |
+| 20 mentions sur 880 644 ont leur texte dans `OFFICE_PC` ou `OFFICE_AUTRE` | Le texte est dans la mention, comme les autres. La fiche le montre avec les observations |
+| L'état d'une action vaut 1, 2 ou 3 (1 522 933 lignes) | La base n'accepte que ceux-là |
+| « Présentation simplifiée » est toujours remplie (1 011 380 dépôts) | Oui ou non, plus de « ne sait pas » |
+
+## 4. Trois lecteurs que l'inventaire ne voyait pas
+
+`LecturesV2Check` cherche `v2.<TABLE>` dans le code. Il ne voyait pas :
+
+- **la fiche « Informations du dossier »** (523 champs) : elle nomme ses colonnes en donnée. 222 colonnes que `modele-cible.tsv` disait « sans lecteur » y
+  sont montrées et corrigées. Elle passe maintenant par la carte de l'import (`ModeleNeuf`) ;
+- **`Serveur/Recopie`**, que ce banc écarte exprès. Une de ses classes sert pourtant tous les soirs : l'envoi des dépôts à l'INPI relit chaque acte par
+  `ReprisePiecesDepot.LireAsync`. Sans sa conversion, **aucun acte neuf ne serait parti à l'INPI**. Les trois colonnes que l'envoi vérifie sont gardées sur
+  l'acte : taille, empreinte, page de garde.
+
+- **les requêtes composées** : dans la console des surveillances, le `FROM v2.EXERCICE` est dans un fichier et sa condition dans un autre. Une fois la
+  condition convertie, « Relances » et « Injonctions » des comptes annuels seraient tombées en erreur, et aucun banc ne les jouait. Deux gestes de
+  `Jeux/Apres/PROC_SURV.gestes` les tiennent maintenant.
+
+**Le registre chronologique** (écran arrivé de `main` pendant le lot) reconnaît une formalité déjà certifiée par RIG v2 à son lien vers le registre
+authentique (`INSRC_ID_RGAUT`), que `modele-cible.tsv` disait sans lecteur. La colonne est donc gardée : `rcs.InscriptionRegistre.IdRegistreAuthentique`. Sans
+elle, les 563 955 formalités déjà certifiées de RIG_DEV auraient été proposées une seconde fois.
+
+Pour un lot suivant : chercher les trois avant de déclarer une colonne sans lecteur, et relancer `v2\.<TABLE>` sur tout le code après la conversion.
+
+### Rapprocher, dissocier, corriger une entreprise
+
+Ces gestes sont arrivés de `main` pendant le lot, écrits sur l'ancienne table des entreprises. Ils travaillent maintenant sur les personnes et leurs noms
+(`Serveur/Socle/EcransGeneres/PersonnesRcs.cs`). Mêmes refus et mêmes reports que RIG v2, avec trois différences à valider :
+
+- **rapprocher** : les noms de l'entreprise rapprochée deviennent d'anciens noms de la gardée ; son ancien numéro y mène ;
+- **corriger** : un nom de plus. Les dossiers prennent le nouveau ; une procédure ou une partie déjà écrite garde celui de sa date (RIG v2 la renommait) ;
+- **SIREN** : une seule personne le porte. Quand deux fiches au même SIREN sont rapprochées, la gardée le prend.
+
+## 5. Le contrôle
+
+| Contrôle | Résultat |
+|---|---|
+| Import, jeu figé des témoins | 387 contrôles, 0 écart |
+| Import, copie de développement | 34 tables du registre, 500 contrôles, 0 écart |
+| Numéros (gestion, dépôt, inscription, SIREN) | comparés caractère pour caractère par ces contrôles (R9) |
+| Réponses du serveur (TemoinsCheck) | 2 038 comparées à celles de `main` (efa8090c). Écarts inscrits un par un dans `temoins.md` : la fiche « Informations », un ordre de liste, et « Rapprocher des entreprises » (les doublons déjà réunis n'y sont plus proposés) |
+| Échanges : RIG v2 et V3 jouées sur les mêmes données | BODACC et INPI identiques, octets compris |
+
+Écarts de la fiche « Informations » : quinze champs techniques ont quitté la réponse du serveur, aucun n'était à l'écran ; le texte d'une mention porte le
+numéro de la mention, plus celui du texte.
+
+**Face à RIG v2, sur la copie de développement** (modes de `EcransMainBaseCheck`, qui acceptent maintenant `RIGV3_DONNEES_DEV`) :
+
+| Comparé | Résultat |
+|---|---|
+| La page de 400 dossiers, 6 champs chacun (`dossier-copie`) | aucun écart |
+| La fiche « Informations » de 71 dossiers : 1 454 lignes, 22 109 champs (`informations-copie`) | aucun écart |
+| L'extrait Kbis de 10 dossiers (`kbis-v2`) | aucun écart |
+| Les pièces de 150 dossiers : 118 dépôts d'actes, 280 actes, 28 dépôts de comptes, 103 formalités (`pieces-copie`) | 2 écarts, sur des éditions, **les mêmes avant le lot** |
+| Les alertes de l'accueil (`alertes-copie`) et les pages judiciaires (`judiciaire-copie`) | aucun écart |
+
+**Un dossier entier, avant et après.** Même base, même application ; seul le serveur change. 1995B00907 : 27 exercices, 56 mentions, 69 dépôts, 313 pièces.
+
+| | Avant | Après | Points différents sur 2 073 600 |
+|---|---|---|---:|
+| La page et le Kbis | ![avant](registre/avant-dossier.png) | ![après](registre/apres-dossier.png) | 1 |
+| Ses mentions | ![avant](registre/avant-mentions.png) | ![après](registre/apres-mentions.png) | 13 |
+
+Ces points sont sur l'arrondi des cadres, aucun sur un texte. Revu après la réunion avec `main` : même Kbis, mêmes 3 805 champs, mêmes 313 pièces.
+
+**Les bancs**, rejoués après la réunion avec `main` (efa8090c, 22/12/2026) :
+
+| Banc | Résultat |
+|---|---|
+| ImportCheck, ModeleV3Check, ReecritureCheck, SansV2Check, LecturesV2Check | verts, code 0 |
+| EcransGeneresBaseCheck (13 248 contrôles), EcransMainBaseCheck (757), CommandesWebCheck (672), ServeurCheck, GedCheck | verts, code 0 |
+| Les sept AnalyseDca\*, EditionsMoteur, EditionsGed, EditionsSuivi, EditionsChronologique, EditionsEnvoi, EditionsExploitation, EditionsImpression | verts, code 0 |
+| Les dix Transverse\*, Recopie\*, CompleterCopie, Copie, PlanTravail, NouvelAccueil, MenuGestes, ModelesCourriers, SaisiesGardees | verts, code 0 |
+| TemoinsCheck | vert, code 0 : 2 038 réponses, 27 écarts inscrits, aucun inutile |
+| EditionsCheck | toutes ses sections vertes (1 352 contrôles), sauf « courrier LRAR » : 77 contrôles verts et un « délai de conversion dépassé », le poste saturé le soir du 22/12. À rejouer au calme |
+| ParcoursCompletCheck | rouge : 27 écrans, **ceux de `main` moins deux** (les deux lignes « Commandes web » sont réparées) |
+| EchangesCheck | rouge sur trois points, **les mêmes sur `main`** : les annonces d'une créance (RIG v2 du 13/11 pas encore reproduit) et le témoin des retours La Poste, qui ne se compile plus avec ces sources |
+
+`EchangesCheck` a besoin des sources de RIG v2 du 13/11/2026 (`df33255ff`) : `D:\RigApplication` s'arrête en septembre sur ce poste. Les extraire à part
+(`git -C D:\RigApplication archive df33255ff Source/Edi Source/Outils`) et les donner par `RIGV2_SOURCES`, **au moment de construire le banc** aussi.
+
+## 6. Pour les lots suivants
+
+- **Un jeu d'essai qui pose des lignes du registre** passe par `tests/Communs/LiensDuJeu.cs` : il pose les lignes dans l'ordre qui l'arrange, puis la base vérifie
+  tout. Les codes que les gestes de la V3 écrivent y sont ajoutés aux listes.
+- **Le SQL de RIG v2 rangé en donnée** (requêtes métier, surveillances) garde ses noms : `ModeleNeuf.AvecTablesCommunes` lui rend les tables neuves.
+- **Le témoin de RIG v2 dans les bancs** (`tests/EchangesCheck/OracleV2`, tables `dbo.*`) ne se convertit pas : c'est lui, la référence.
+- **Pas sur la base de développement partagée** avant que ce code soit dans `main`. Les bancs AnalyseDca acceptent maintenant `RIGV3_DONNEES_DEV`.
+- **Retirées, à reprendre de la V2 par le lot 24** (envois) : `ETAT_VAX`, `ETAT_INFO`, `DATE_MAJ_*` et `DATE_MODIF_FLAG_TRANS` des dépôts et des dossiers,
+  `ETAT_TRANSMISSION` des actions, les états INPI du dossier. La V3 les écrivait sans jamais les relire.
+- **Lignes saisies à la main dans la base de développement.** RIG v2 ne les connaît pas, l'import ne les reprend pas : 4 dossiers (2026B00891 à 2026B00894),
+  25 dépôts, 21 exercices, 267 actions, 7 mentions. Elles restent dans `rec.*` et `v2.*`, mais plus à l'écran.
+
+- **Un code qu'un jeu d'essai pose hors de sa liste** (`rcs` ou `ref`) y entre inactif, par `LiensDuJeu` ; un jeu qui veut son libellé l'écrit.
+- **Lectures arrivées avec un autre plan** : `tests/LecturesV2Check/inscrites.tsv`, une ligne par lecture avec son commit. Trois sont marquées « À REPRENDRE » :
+  leur domaine est déjà au modèle cible (`ref.Commune`, `soc.Reglage`, et les alertes d'un agent, qui n'ont pas de table neuve).
+
+## 7. Ce qui reste
+
+126 lectures dans 44 tables, d'après `modele-cible.tsv` :
+
+| Sujet | Tables V2 | Lectures |
+|---|---|---:|
+| Établissements et activités | `ETABLISSEMENT`, `ACTIVITE`, `BRANCHE_ACTIVITE`, `ORIGINE_FONDS`, `MODE_EXPLOITATION`, `HORS_RESSORT`, `AFFECTATION_PATRIMOINE`, `MUTATION_FONDS`, `LOI_1956`, `ACTIVITE_CONDITIONS_EXERCICE`, `ENTOURAGE`, `ROLE_ENTOURAGE`, `NOMDOMAINE_PM` | 47 |
+| Sûretés | `INSCRIPTION`, `DEBITEUR_END`, `CREANCIER`, `ACTEUR_INSCRIPTION`, `DOMICILE_ELU`, `EMETTRICE`, `BIEN_CONCERNE`, `TYPE_CATEGORIE_BIEN`, `PARTS_NANTIES`, `WARRANT`, `ACTE_ENDETTEMENT`, `FORMALITE_ENDETTEMENT`, `MENTION_MARGINALE`, `RADIATION_TOTALE`, `COMMANDE_ETAT_ENDETTEMENT`, `INSCRIPTION_PARAMETRE`, `TYPE_INSCRIPTION`, `TYPE_MMA`, `CODE_ACTE_END`, `COMPATIBILITE_TYPEINS_ACTEEND` | 47 |
+| Casier, passages au CFE, notes, petites listes | `CASIER_JUDICIAIRE*`, `ETAT_CJN`, `CODE_REJET`, `PASSAGE_CFE`, `INFO_CFE`, `NOTE_ACTION_RCS`, `ZONE_NOTE`, `PROCEDURE_JUGE_RCS`, `ABREGE_PIECE_DEFAUT` | 27 |
+
+**Ordre conseillé.** Les établissements d'un non-inscrit (38 483 sur 509 182) visent `NON_INSCRIT`, qui est au reste du lot 17 : le faire d'abord. Les
+sûretés ne dépendent de rien d'autre et peuvent partir tout de suite.
+
+Hors du lot 18, le domaine « dossiers RCS » garde aussi le reste du lot 17 (inscrits, dirigeants, bénéficiaires, non-inscrits) et le guichet (lot 19).

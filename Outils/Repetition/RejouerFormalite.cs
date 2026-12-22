@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Import;
 
 namespace RigV3.Repetition;
 
@@ -41,48 +42,48 @@ internal static class RejouerFormalite
     /// <summary>Une table comparee : son nom V2, le FROM ... WHERE de chaque cote (@d = la demande, @s = le dossier, @a et @b = les deux actions), l'ordre des lignes.</summary>
     private sealed record Table(string Nom, string V2, string V3, string Ordre);
 
-    private static Table Meme(string nom, string filtre, string ordre) => new(nom, $"* FROM dbo.{nom} WHERE {filtre}", $"* FROM v2.{nom} WHERE {filtre}", ordre);
+    /// <summary>La table V3 qui remplace <paramref name="v2"/>, ses colonnes sous leur nom V2 : la carte de l'import (Registre, lot 18 du plan-ed72ac5b) ; v2.&lt;TABLE&gt; si elle n'a pas bouge.</summary>
+    private static string Cote(string v2) => Registre.Tables.FirstOrDefault(t => t.V2 == v2) is not { } t ? $"v2.{v2}"
+        : $"(SELECT {string.Join(", ", t.Colonnes.Select(c => $"{c.V3} AS {c.V2}"))}{(v2 == "MENTION_OBSERVATION" ? ", Texte AS OBSRC_TEXTE_MENTION" : "")} FROM {Registre.Schema}.{t.V3}) AS {v2}";
+
+    /// <summary>La meme requete des deux cotes, ecrite avec les noms V2 : « {EVENEMENT_RCS} » est la table V2 d'un cote, <see cref="Cote"/> de l'autre.</summary>
+    private static Table Meme(string nom, string filtre, string ordre)
+    {
+        var requete = $"* FROM {{{nom}}} WHERE {filtre}";
+        return new(nom, Tableaux.Replace(requete, m => "dbo." + m.Groups[1].Value), Tableaux.Replace(requete, m => Cote(m.Groups[1].Value)), ordre);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex Tableaux = new(@"\{([A-Z_]+)\}");
+    private const string Actions = "(SELECT {0} FROM {{ACTION_RCS}} WHERE ACTRC_ID_ACTRC IN (@a, @b))", UneAction = "(SELECT {0} FROM {{ACTION_RCS}} WHERE ACTRC_ID_ACTRC = @a)";
+    private static string De(string modele, string colonne) => string.Format(CultureInfo.InvariantCulture, modele, colonne);
 
     private static readonly Table[] Tables =
     [
         Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
-        new("DOSSIER_RCS", "* FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS = @s", """
-            TypeRcs AS DSSRC_TYPE_RCS, NumeroGestion AS DSSRC_NUM_GESTION, Siren AS DSSRC_SIREN, DateImmatriculation AS DSSRC_DATE_IMMAT, MotifImmatriculation AS DSSRC_MOTIF_IMMAT,
-            DateMaj AS DSSRC_DATE_MAJ, EtatDossier AS DSSRC_ETAT_DOSSIER, EtatInfo AS DSSRC_ETAT_INFO, EtatVax AS DSSRC_ETAT_VAX, DateMajInfogreffe AS DSSRC_DATE_MAJ_INFOG,
-            DateMajIntergreffe AS DSSRC_DATE_MAJ_INTERG, DateMajCaducite AS DSSRC_DATE_MAJ_CADUCITE, AutoEntrepreneur AS DSSRC_AUTO_ENTREPRENEUR, Eirl AS DSSRC_EIRL,
-            DatePremiereImmatriculation AS DSSRC_DATE_PREMIERE_IMMATRICULATION, DateRadiation AS DSSRC_DATE_RADIATION FROM rec.DossierRcs WHERE Id = @s
-            """, "DSSRC_NUM_GESTION"),
+        Meme("DOSSIER_RCS", "DSSRC_ID_DSRCS = @s", "DSSRC_NUM_GESTION"),
         Meme("INSCRIT_PP", "INSPP_ID_DSRCS = @s", "INSPP_ID_INSPP"),
         Meme("INSCRIT_PM", "INSPM_ID_DSRCS = @s", "INSPM_ID_INSPM"),
-        Meme("CAPITAL", "CPTL_ID_INSPM IN (SELECT INSPM_ID_INSPM FROM {0}.INSCRIT_PM WHERE INSPM_ID_DSRCS = @s)", "CPTL_ID_CPTL"),
-        new("ACTION_RCS", "* FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN (@a, @b)", """
-            Id AS ACTRC_ID_ACTRC, NumeroArrivee AS ACTRC_NUM_ARRIVEE, DateArrivee AS ACTRC_DATE_ARRIVEE, CodeProcessus AS ACTRC_CODE_PROSS, EtatInfo AS ACTRC_ETAT_INFO,
-            EtatAction AS ACTRC_ETAT_ACTION, SurNotification AS ACTRC_SUR_NOTIFICATION FROM rec.ActionRegistre WHERE Id IN (@a, @b)
-            """, "ACTRC_ID_ACTRC"),
+        Meme("CAPITAL", "CPTL_ID_INSPM IN (SELECT INSPM_ID_INSPM FROM {INSCRIT_PM} WHERE INSPM_ID_DSRCS = @s)", "CPTL_ID_CPTL"),
+        Meme("ACTION_RCS", "ACTRC_ID_ACTRC IN (@a, @b)", "ACTRC_ID_ACTRC"),
         Meme("EVENEMENT_RCS", "EVNRC_ID_ACTRC IN (@a, @b)", "EVNRC_NUM_ORDRE"),
-        new("INSCRIPTION_RCS", "* FROM dbo.INSCRIPTION_RCS WHERE INSRC_ID_INSRC IN (SELECT ACTRC_ID_INSRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN (@a, @b))",
-            "* FROM v2.INSCRIPTION_RCS WHERE INSRC_ID_INSRC IN (SELECT IdInscriptionRegistre FROM rec.ActionRegistre WHERE Id IN (@a, @b))", "INSRC_ID_INSRC"),
-        new("DEPOT_RCS", "* FROM dbo.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN (SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a)",
-            "* FROM v2.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN (SELECT IdDepot FROM rec.ActionRegistre WHERE Id = @a)", "DPTRC_ID_DPTRC"),
-        new("ACTE_DEPOSE", "* FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_DPTRC IN (SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a)",
-            "* FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_DPTRC IN (SELECT IdDepot FROM rec.ActionRegistre WHERE Id = @a)", "ACTDP_ABREGE_PIECE"),
+        Meme("INSCRIPTION_RCS", "INSRC_ID_INSRC IN " + De(Actions, "ACTRC_ID_INSRC"), "INSRC_ID_INSRC"),
+        Meme("DEPOT_RCS", "DPTRC_ID_DPTRC IN " + De(UneAction, "ACTRC_ID_DPTRC"), "DPTRC_ID_DPTRC"),
+        Meme("ACTE_DEPOSE", "ACTDP_ID_DPTRC IN " + De(UneAction, "ACTRC_ID_DPTRC"), "ACTDP_ABREGE_PIECE"),
         Meme("MENTION_OBSERVATION", "MNTOB_ID_ACTRC IN (@a, @b)", "MNTOB_NUM_ORDRE"),
+        // Le texte de la mention : OBSERVATION_RCS d'un cote, rcs.Mention.Texte de l'autre.
         new("OBSERVATION_RCS", "OBSRC_TEXTE_MENTION FROM dbo.OBSERVATION_RCS JOIN dbo.MENTION_OBSERVATION ON MNTOB_ID_OBSRC = OBSRC_ID_OBSRC WHERE MNTOB_ID_ACTRC IN (@a, @b)",
-            "OBSRC_TEXTE_MENTION FROM v2.OBSERVATION_RCS JOIN v2.MENTION_OBSERVATION ON MNTOB_ID_OBSRC = OBSRC_ID_OBSRC WHERE MNTOB_ID_ACTRC IN (@a, @b)", "MNTOB_NUM_ORDRE"),
+            $"OBSRC_TEXTE_MENTION FROM {Cote("MENTION_OBSERVATION")} WHERE MNTOB_ID_ACTRC IN (@a, @b)", "MNTOB_NUM_ORDRE"),
         Meme("ETABLISSEMENT", "ETBLS_ID_DSRCS = @s", "ETBLS_TYPE_ADRESSE"),
         Meme("ACTIVITE", "ACTVT_ID_DSRCS = @s", "ACTVT_ID_ACTVT"),
-        new("ACTIVITE", "* FROM dbo.ACTIVITE WHERE ACTVT_ID_ACTVT IN (SELECT ETBLS_ID_ACTVT FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @s)",
-            "* FROM v2.ACTIVITE WHERE ACTVT_ID_ACTVT IN (SELECT ETBLS_ID_ACTVT FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @s)", "ACTVT_ID_ACTVT"),
+        Meme("ACTIVITE", "ACTVT_ID_ACTVT IN (SELECT ETBLS_ID_ACTVT FROM {ETABLISSEMENT} WHERE ETBLS_ID_DSRCS = @s)", "ACTVT_ID_ACTVT"),
         Meme("DIRIGEANT", "DRGNT_ID_DSRCS = @s", "DRGNT_NUM_ORDRE"),
-        Meme("DIRIGEANT_PP", "DRGPP_ID_DRGNT IN (SELECT DRGNT_ID_DRGNT FROM {0}.DIRIGEANT WHERE DRGNT_ID_DSRCS = @s)", "DRGPP_PATRONYME, DRGPP_PRENOMS_ETAT_CIVIL"),
+        Meme("DIRIGEANT_PP", "DRGPP_ID_DRGNT IN (SELECT DRGNT_ID_DRGNT FROM {DIRIGEANT} WHERE DRGNT_ID_DSRCS = @s)", "DRGPP_PATRONYME, DRGPP_PRENOMS_ETAT_CIVIL"),
         Meme("BENEFICIAIRE_EFFECTIF", "BENEF_ID_DSRCS = @s", "BENEF_ID_BENEF"),
-        Meme("BEN_EFFEC_MODAL_CTRL", "BENMC_ID_BENEF IN (SELECT BENEF_ID_BENEF FROM {0}.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_DSRCS = @s)", "BENMC_ID_BENMC"),
+        Meme("BEN_EFFEC_MODAL_CTRL", "BENMC_ID_BENEF IN (SELECT BENEF_ID_BENEF FROM {BENEFICIAIRE_EFFECTIF} WHERE BENEF_ID_DSRCS = @s)", "BENMC_ID_BENMC"),
         Meme("CASIER_JUDICIAIRE", "CSRJD_ID_ACTRC = @a", "CSRJD_NUM_ORDRE"),
         Meme("EXERCICE", "EXRCC_ID_DSRCS = @s", "EXRCC_NUM_ORDRE"),
-        new("BODACC", "* FROM dbo.BODACC WHERE BDCCR_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a)",
-            "* FROM v2.BODACC WHERE BDCCR_ID_BDCRC IN (SELECT IdAnnonceBodacc FROM rec.ActionRegistre WHERE Id = @a)", "BDCCR_ID_BDCRC"),
-        new("BODACC_RCS_XML", "* FROM dbo.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a)",
-            "* FROM v2.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC IN (SELECT IdAnnonceBodacc FROM rec.ActionRegistre WHERE Id = @a)", "BDCRCX_ID_BDCRCX"),
+        Meme("BODACC", "BDCCR_ID_BDCRC IN " + De(UneAction, "ACTRC_ID_BDCRC"), "BDCCR_ID_BDCRC"),
+        Meme("BODACC_RCS_XML", "BDCRCX_ID_BDCRC IN " + De(UneAction, "ACTRC_ID_BDCRC"), "BDCRCX_ID_BDCRCX"),
         Meme("FACTURE", "FACTU_NUM_DEMANDE = @n", "FACTU_NUMERO_FACTURE"),
         Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "ARTUT_ID_ARTUT"),
         Meme("LIGNE_EDITION", "LGEDT_ID_DMND = @d AND LGEDT_CODE_MODELE_DOC NOT LIKE 'ARECLA%'", "LGEDT_NUM_ORDRE, LGEDT_CODE_MODELE_DOC"),
@@ -152,8 +153,8 @@ internal static class RejouerFormalite
         {
             // Une reprise ne touche que la demande, les dates du dossier et les editions : son dossier n'est pas le meme des deux cotes.
             if (code.StartsWith("REPRI", StringComparison.Ordinal) && t.Nom is not ("DEMANDE" or "DOSSIER_RCS" or "FACTURE" or "ARTICLE_UTILISE" or "LIGNE_EDITION")) continue;
-            var avant = await LignesAsync(v2, "dbo", t.V2, t.Ordre, d);
-            var apres = await LignesAsync(v3, "v2", t.V3, t.Ordre, ecrite);
+            var avant = await LignesAsync(v2, t.V2, t.Ordre, d);
+            var apres = await LignesAsync(v3, t.V3, t.Ordre, ecrite);
             var (jourV2, jourV3) = (Convert.ToDateTime(d["DMND_DATE_VALIDATION"]).Date, Convert.ToDateTime(ecrite["DMND_DATE_VALIDATION"]).Date);
             if (avant.Count != apres.Count) { ecarts++; sortie.WriteLine($"  ECART {t.Nom} : {avant.Count} ligne(s) en V2, {apres.Count} en V3"); }
             for (var i = 0; i < Math.Min(avant.Count, apres.Count); i++)
@@ -430,17 +431,17 @@ internal static class RejouerFormalite
         if (reprise)
         {
             var types = code == "REPRIPP" ? "'A1', 'I1'" : code == "REPRIPM" ? "'B1', 'C1', 'D1'" : "'B2', 'C2', 'D2'";
-            cible = Convert.ToInt32((await LireAsync(v3, $"SELECT TOP (1) Id FROM rec.DossierRcs WHERE TypeRcs IN ({types}) AND DateRadiation IS NULL ORDER BY CASE WHEN Id = @s THEN 0 ELSE 1 END, Id DESC",
+            cible = Convert.ToInt32((await LireAsync(v3, $"SELECT TOP (1) Id FROM rcs.Dossier WHERE TypeRcs IN ({types}) AND DateRadiation IS NULL ORDER BY CASE WHEN Id = @s THEN 0 ELSE 1 END, Id DESC",
                 ("@s", dossier))).Single()["Id"], CultureInfo.InvariantCulture);
         }
         // Rejouer deux fois la même formalité : le dossier du rejeu précédent, dans SA copie, ne doit pas faire refuser le SIREN.
         if (valeurs.TryGetValue("Dossier RCS › SIREN", out var siren))
-            await ExecuterSqlAsync(v3, "UPDATE rec.DossierRcs SET DateRadiation = CONVERT(date, GETDATE()) WHERE Siren = @s AND DateRadiation IS NULL", ("@s", siren));
+            await ExecuterSqlAsync(v3, "UPDATE rcs.Dossier SET DateRadiation = CONVERT(date, GETDATE()) WHERE Siren = @s AND DateRadiation IS NULL", ("@s", siren));
         await ExecuterSqlAsync(v3, $"""
             DECLARE @action int = NULL;
             {(reprise ? "" : """
-            INSERT INTO rec.ActionRegistre (NumeroArrivee, DateArrivee, CodeProcessus, EtatInfo, EtatAction, SurNotification)
-            VALUES (CONCAT(RIGHT(YEAR(@arrivee), 2), 'r', RIGHT(@numero, 6)), @arrivee, @code, '1', '1', 0);
+            INSERT INTO rcs.Action (NumeroArrivee, DateArrivee, CodeProcessus, EtatAction)
+            VALUES (CONCAT(RIGHT(YEAR(@arrivee), 2), 'r', RIGHT(@numero, 6)), @arrivee, @code, '1');
             SET @action = SCOPE_IDENTITY();
             """)}
             INSERT INTO v2.DEMANDE (DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON, DMND_ID_ACTRC, DMND_ID_DSRCS,
@@ -453,8 +454,8 @@ internal static class RejouerFormalite
 
     // ------------------------------------------------------------------------------------------------ LA COMPARAISON
 
-    private static Task<List<Dictionary<string, object?>>> LignesAsync(SqlConnection cn, string schema, string requete, string ordre, Dictionary<string, object?> demande) =>
-        LireAsync(cn, $"SELECT {requete.Replace("{0}", schema, StringComparison.Ordinal)} ORDER BY {ordre}", ("@d", demande["DMND_ID_DMND"]), ("@s", demande["DMND_ID_DSRCS"]),
+    private static Task<List<Dictionary<string, object?>>> LignesAsync(SqlConnection cn, string requete, string ordre, Dictionary<string, object?> demande) =>
+        LireAsync(cn, $"SELECT {requete} ORDER BY {ordre}", ("@d", demande["DMND_ID_DMND"]), ("@s", demande["DMND_ID_DSRCS"]),
             ("@a", demande["DMND_ID_ACTRC"]), ("@b", demande.GetValueOrDefault("DMND_ID_ACTION_2")), ("@n", demande["DMND_NUM_DEMANDE"]));
 
     private static bool Ignoree(string c) => (c.Contains("_ID_", StringComparison.Ordinal) && !c.Contains("ID_ADRBS", StringComparison.Ordinal))

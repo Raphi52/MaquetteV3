@@ -749,65 +749,65 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
             if (numDepot is null) return IssueGeste.Refuser(r3!);
         }
 
-        var idInscription = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_RCS", ct),
+        var idInscription = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.InscriptionRegistre", ct),
             new Dictionary<string, object?>
             {
-                ["INSRC_NUM_CHRONO"] = chrono, ["INSRC_TYPE_INS_RCS"] = "M", ["INSRC_DATE_FORMALITE"] = geste.Maintenant, ["INSRC_ENVOI_INPI"] = true,
-                ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
+                ["NumeroChrono"] = chrono, ["TypeInscription"] = "M", ["DateFormalite"] = geste.Maintenant, ["EstEnvoyeeInpi"] = true,
+                ["EtatInpi"] = "0",
             }), ct);
-        int? idDepot = numDepot is null ? null : await InsererAsync(geste, "v2.DEPOT_RCS", "DPTRC_ID_DPTRC", new Dictionary<string, object?>
+        int? idDepot = numDepot is null ? null : await InsererAsync(geste, "rcs.Depot", "Id", new Dictionary<string, object?>
         {
-            ["DPTRC_NUM_DEPOT"] = numDepot, ["DPTRC_DATE"] = jour, ["DPTRC_CATEGORIE_DEPOT"] = "A", ["DPTRC_NUMERISE"] = false,
-            ["DPTRC_SAISIE_SIMPLIFIEE"] = true, ["DPTRC_ENVOI_INPI"] = demande.Inpi, ["DPTRC_GRATUIT"] = demande.Inpi, ["DPTRC_ETAT_INFO"] = "1",
-            ["DPTRC_ETAT_VAX"] = "0101", ["DPTRC_DATE_MAJ_INTERG"] = jour, ["DPTRC_DATE_MAJ_INFOG"] = jour, ["DPTRC_DATE_MODIF_FLAG_TRANS"] = geste.Maintenant,
+            ["NumeroDepot"] = numDepot, ["DateDepot"] = jour, ["CategorieDepot"] = "A",
+            ["EstSaisieSimplifiee"] = true, ["EstEnvoyeInpi"] = demande.Inpi, ["EstGratuit"] = demande.Inpi,
+
             // #SANS_BODACC est une case du moteur, pas une colonne (ULT_GERBODIMR.cls:4108-4128) : le dépôt d'une MB1 garde le défaut 0
             // (DEPOT_RCS.sql:21), avec ou sans annonce (D2628600015 DENO et D2604900964 DISS+DSTE sans annonce : 0 ; R2 de lot44-bodacc6.txt).
-            ["DPTRC_SANS_BODACC"] = false,
+            ["EstSansBodacc"] = false,
         }, ct);
         // Les actes du dépôt (2RACT) : ordre, pièce, nombre « 1 », date, description, commandables (ACTE_DEPOSE de RIG_DEV : 691 actes sur les 365
         // MB1 validées avec un dépôt dans la copie de dev, 7 dépôts sans acte ; A2026/004028 : STMJ puis AGE, commandables, nombre 1).
         if (idDepot is { } depotEcrit)
             for (var i = 0; i < actes.Count; i++)
-                await InsererAsync(geste, "v2.ACTE_DEPOSE", "ACTDP_ID_ACDPS", new Dictionary<string, object?>
+                await InsererAsync(geste, "rcs.ActeDepose", "Id", new Dictionary<string, object?>
                 {
-                    ["ACTDP_ID_DPTRC"] = depotEcrit, ["ACTDP_NUM_ORDRE"] = i + 1, ["ACTDP_ABREGE_PIECE"] = actes[i].Piece, ["ACTDP_NOMBRE"] = "1",
-                    ["ACTDP_DATE"] = actes[i].Date, ["ACTDP_DESCRIPTION"] = actes[i].Description, ["ACTDP_COMMANDABLE"] = true,
+                    ["IdDepot"] = depotEcrit, ["Ordre"] = i + 1, ["TypeActe"] = actes[i].Piece, ["Nombre"] = "1",
+                    ["DateActe"] = actes[i].Date, ["Description"] = actes[i].Description, ["EstCommandable"] = true,
                 }, ct);
         int idAction;
         if (demande.IdAction is { } actionExistante)
         {
             idAction = actionExistante;
             await geste.EcrireAsync("""
-                UPDATE rec.ActionRegistre SET IdDossier = @dossier, IdDepot = @depot, IdInscriptionRegistre = @inscription, EtatInfo = '1', EtatAction = '1'
+                UPDATE rcs.Action SET IdDossier = @dossier, IdDepot = @depot, IdInscriptionRegistre = @inscription, EtatAction = '1'
                 WHERE Id = @id
                 """, ct, new SqlParameter("@dossier", dossier.Id), new SqlParameter("@depot", (object?)idDepot ?? DBNull.Value),
                 new SqlParameter("@inscription", idInscription), new SqlParameter("@id", idAction));
         }
         else
-            idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+            idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
             {
                 ["IdDossier"] = dossier.Id, ["IdDepot"] = idDepot, ["IdInscriptionRegistre"] = idInscription, ["NumeroArrivee"] = numArrivee,
-                ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+                ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus, ["EtatAction"] = "1",
             }, ct);
         // Les évènements et leurs mentions (rang suivant du dossier : 9, 4 et 6 dans les MB1 lues).
         short rangMention;
-        await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(MNTOB_NUM_ORDRE), 0) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = @d", ct,
+        await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(Ordre), 0) FROM rcs.Mention WHERE IdDossier = @d", ct,
                          new SqlParameter("@d", dossier.Id)))
             rangMention = await r.ReadAsync(ct) ? Convert.ToInt16(r.GetValue(0), CultureInfo.InvariantCulture) : (short)0;
-        var colMention = await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct);
+        var colMention = await EditionsV2.ColonnesAsync(geste, "rcs.Mention", ct);
         for (var i = 0; i < textes.Count; i++)
         {
             var (kbis, historique) = await MentionDiffusableAsync(geste, textes[i].Code, ct);
-            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
             {
-                ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)(i + 1), ["EVNRC_CODE_EVENEMENT_RCS"] = textes[i].Code, ["EVNRC_DATE_EFFET"] = effet,
-                ["EVNRC_OBJET_DEPOT"] = textes[i].ObjetDepot, ["EVNRC_TEXTE_EVENEMENT"] = textes[i].Texte,
+                ["IdAction"] = idAction, ["Ordre"] = (short)(i + 1), ["TypeEvenement"] = textes[i].Code, ["DateEffet"] = effet,
+                ["EstObjetDepot"] = textes[i].ObjetDepot, ["Texte"] = textes[i].Texte,
             }, ct);
-            await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(colMention, new Dictionary<string, object?>
+            await geste.InsererAsync("rcs.Mention", "Id", Present(colMention, new Dictionary<string, object?>
             {
-                ["MNTOB_ID_DSRCS"] = dossier.Id, ["MNTOB_ID_ACTRC"] = idAction, ["MNTOB_DIFFUSABLE"] = kbis, ["MNTOB_NUM_ORDRE"] = (short)(rangMention + i + 1),
-                ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = textes[i].Code, ["MNTOB_NUM_MENTION"] = chrono, ["MNTOB_ETAT_INFO"] = "1",
-                ["MNTOB_DIFFUSABLE_HISTO"] = historique, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
+                ["IdDossier"] = dossier.Id, ["IdAction"] = idAction, ["EstDiffusable"] = kbis, ["Ordre"] = (short)(rangMention + i + 1),
+                ["DateMention"] = jour, ["TypeMention"] = textes[i].Code, ["NumeroMention"] = chrono,
+                ["EstDiffusableHistorique"] = historique, ["EstArticle60AEnvoyer"] = true,
             }), ct);
         }
 
@@ -1031,7 +1031,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
         // Le dossier : sa date de mise à jour (le jour de la validation, DSSRC_DATE_MAJ de chaque MB1 relevée) ; « en sommeil » avec sa date de
         // cessation après une CESM (état 2, même avec une dissolution : D2607200294), « dissolution » après une DISS seule (état 3 : D2606100800).
         await geste.EcrireAsync($"""
-            UPDATE rec.DossierRcs SET DateMaj = @jour{(cesm ? ", DateCessation = @effet, DateFormaliteCessation = @jour, EtatDossier = '2'" : diss ? ", EtatDossier = '3'" : "")}
+            UPDATE rcs.Dossier SET ModifieLe = @jour{(cesm ? ", DateCessation = @effet, DateFormaliteCessation = @jour, EtatDossier = '2'" : diss ? ", EtatDossier = '3'" : "")}
             WHERE Id = @id
             """, ct, new SqlParameter("@jour", jour), new SqlParameter("@effet", effet!.Value), new SqlParameter("@id", dossier.Id));
 
@@ -1214,10 +1214,10 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
             var (numero, refusNumero) = await NumeroAsync(geste, "RA1", arrivee!.Value.Year, ct);
             if (numero is null) return IssueGeste.Refuser(refusNumero!);
             numArrivee = numero;
-            idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+            idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
             {
-                ["IdDossier"] = dossier.Id, ["NumeroArrivee"] = numero, ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1",
-                ["EtatAction"] = "1", ["SurNotification"] = false,
+                ["IdDossier"] = dossier.Id, ["NumeroArrivee"] = numero, ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus,
+                ["EtatAction"] = "1",
             }, ct);
         }
         int? idExpedition = null;
@@ -1355,7 +1355,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
         DossierModifie? dossier = null;
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) d.Id, d.NumeroGestion, ISNULL(d.TypeRcs, ''), ISNULL(e.Denomination, '')
-            FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
+            FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
             WHERE {(gestion.Length > 0 ? "REPLACE(d.NumeroGestion, ' ', '') = @g" : "d.Id = @id")}
             ORDER BY d.Id
             """, ct, new SqlParameter("@g", gestion.Replace(" ", "", StringComparison.Ordinal)), new SqlParameter("@id", (object?)demande.IdDossier ?? DBNull.Value)))
@@ -1469,7 +1469,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
     /// <summary>La date de cessation d'activité inscrite au dossier (DSSRC_DATE_CESSATION) ; null si l'activité n'a pas cessé.</summary>
     private static async Task<DateTime?> CessationAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT DateCessation FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", dossier));
+        await using var r = await geste.LireAsync("SELECT DateCessation FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", dossier));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetDateTime(0).Date : null;
     }
 
@@ -1531,12 +1531,12 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
                 return (null, null);
             case "6":
                 var publies = new List<string>();
-                if (codes.Count > 0 && await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_EVENEMENT_RCS", "R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE", ct))
+                if (codes.Count > 0 && await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeEvenementRegistre", "EstBodaccAssocieUnique", ct))
                 {
                     var parametres = codes.Select((c, i) => new SqlParameter($"@c{i}", c)).ToArray();
                     await using var r = await geste.LireAsync($"""
-                        SELECT RTRIM(R_CODEEVENEM_VALEUR) FROM v2.CODE_EVENEMENT_RCS
-                        WHERE R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE = 1 AND R_CODEEVENEM_VALEUR IN ({string.Join(", ", parametres.Select(p => p.ParameterName))})
+                        SELECT RTRIM(Code) FROM rcs.TypeEvenementRegistre
+                        WHERE EstBodaccAssocieUnique = 1 AND Code IN ({string.Join(", ", parametres.Select(p => p.ParameterName))})
                         """, ct, parametres);
                     while (await r.ReadAsync(ct)) publies.Add(r.GetString(0));
                 }
@@ -1581,11 +1581,11 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
     /// code : au Kbis non, à l'historique oui (les mentions DSTE et CAPI relevées).</summary>
     private static async Task<(bool Kbis, bool Historique)> MentionDiffusableAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_MENTION", "R_CODEMENTIO_DIFFUSABLE_KBIS", ct)
-            || !await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_MENTION", "R_CODEMENTIO_DIFFUSABLE_HISTO", ct)) return (false, true);
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeMention", "EstDiffusableKbis", ct)
+            || !await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeMention", "EstDiffusableHistorique", ct)) return (false, true);
         await using var r = await geste.LireAsync("""
-            SELECT CONVERT(bit, ISNULL(R_CODEMENTIO_DIFFUSABLE_KBIS, 0)), CONVERT(bit, ISNULL(R_CODEMENTIO_DIFFUSABLE_HISTO, 1))
-            FROM v2.CODE_MENTION WHERE R_CODEMENTIO_VALEUR = @c
+            SELECT CONVERT(bit, ISNULL(EstDiffusableKbis, 0)), CONVERT(bit, ISNULL(EstDiffusableHistorique, 1))
+            FROM rcs.TypeMention WHERE Code = @c
             """, ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) ? (r.GetBoolean(0), r.GetBoolean(1)) : (false, true);
     }
@@ -1602,13 +1602,13 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
     /// (R_CODEEVENEM_OBJET_DEPOT) ; null s'il n'existe pas. Une base sans libellé développé prend le libellé d'écran.</summary>
     private static async Task<(string? Developpe, bool ObjetDepot)> CodeEvenementAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.CODE_EVENEMENT_RCS", ct)) return (null, false);
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVENEMENT_RCS", ct);
+        if (!await DemandeClotureeV2.TableAsync(geste, "rcs.TypeEvenementRegistre", ct)) return (null, false);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.TypeEvenementRegistre", ct);
         string C(string nom) => colonnes.Contains(nom) ? $"NULLIF(RTRIM({nom}), '')" : "NULL";
         await using var r = await geste.LireAsync($"""
-            SELECT COALESCE({C("R_CODEEVENEM_DEVELOPPE_EDIT")}, {C("R_CODEEVENEM_LIBELLE_ECRAN")}, R_CODEEVENEM_VALEUR),
-                   {(colonnes.Contains("R_CODEEVENEM_OBJET_DEPOT") ? "CONVERT(bit, ISNULL(R_CODEEVENEM_OBJET_DEPOT, 1))" : "CONVERT(bit, 1)")}
-            FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = @c
+            SELECT COALESCE({C("LibelleDeveloppe")}, {C("Libelle")}, Code),
+                   {(colonnes.Contains("EstObjetDepot") ? "CONVERT(bit, ISNULL(EstObjetDepot, 1))" : "CONVERT(bit, 1)")}
+            FROM rcs.TypeEvenementRegistre WHERE Code = @c
             """, ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) ? (r.GetString(0).Trim(), r.GetBoolean(1)) : (null, false);
     }
@@ -1617,12 +1617,12 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
     /// son libellé d'écran, sinon son abrégé ; null si la pièce n'existe pas (ABREGE_PIECE).</summary>
     internal static async Task<string?> PieceAsync(GesteEnCours geste, string piece, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ABREGE_PIECE", ct)) return null;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ABREGE_PIECE", ct);
+        if (!await DemandeClotureeV2.TableAsync(geste, "rcs.TypeActe", ct)) return null;
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.TypeActe", ct);
         string C(string nom) => colonnes.Contains(nom) ? $"NULLIF({nom}, '')" : "NULL";
         await using var r = await geste.LireAsync($"""
-            SELECT COALESCE({C("R_ABREGEPIEC_DEVELOPPE_EDIT")}, {C("R_ABREGEPIEC_LIBELLE_ECRAN")}, R_ABREGEPIEC_VALEUR)
-            FROM v2.ABREGE_PIECE WHERE R_ABREGEPIEC_VALEUR = @p
+            SELECT COALESCE({C("LibelleDeveloppe")}, {C("Libelle")}, Code)
+            FROM rcs.TypeActe WHERE Code = @p
             """, ct, new SqlParameter("@p", piece));
         return await r.ReadAsync(ct) ? r.GetString(0) : null;
     }
@@ -1683,7 +1683,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
     /// <summary>Le numéro d'arrivée (RA1) de l'action du registre <paramref name="idAction"/> ; null si elle n'existe pas.</summary>
     private static async Task<string?> NumeroArriveeAsync(GesteEnCours geste, int idAction, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT NumeroArrivee FROM rec.ActionRegistre WHERE Id = @a", ct, new SqlParameter("@a", idAction));
+        await using var r = await geste.LireAsync("SELECT NumeroArrivee FROM rcs.Action WHERE Id = @a", ct, new SqlParameter("@a", idAction));
         return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "NumeroArrivee") : null;
     }
 }

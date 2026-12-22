@@ -31,7 +31,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       avant les dossiers sans relance, que le plafond coupe d'abord.
 /// La condition « relance restee sans effet » est ecrite une fois (RelanceSansEffet) : LecteurRelancesBeneficiaires
 /// ecarte les memes diligences, une relance n'est qu'a un ecran.
-/// Le dossier : DLGRC_ID_ACTRC -> rec.ActionRegistre -> rec.DossierRcs (Serveur/Recopie/FichesV3.cs).
+/// Le dossier : DLGRC_ID_ACTRC -> rcs.Action -> rcs.Dossier (Serveur/Recopie/FichesV3.cs).
 ///
 /// REGLE D'ETAT :
 ///   relance restee sans effet          -> AFaire  « A enjoindre » : aucune marche ;
@@ -68,14 +68,14 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
                                 JOIN rcs.Adresse AS ad ON ad.Id = et.ETBLS_ID_ADRBS AND ad.Pays <> 'FRA'
                                 JOIN ref.Pays AS py ON py.Code = ad.Pays AND py.EstCee = 1
                                 WHERE et.ETBLS_ID_DSRCS = s.Id AND et.ETBLS_TYPE_ADRESSE = 'SPM')
-                AND NOT EXISTS (SELECT 1 FROM rec.ActionRegistre AS ab
-                                JOIN v2.DEPOT_RCS AS dp ON dp.DPTRC_ID_DPTRC = ab.IdDepot
-                                JOIN v2.ACTE_DEPOSE AS ac ON ac.ACTDP_ID_DPTRC = dp.DPTRC_ID_DPTRC
-                                WHERE ab.IdDossier = s.Id AND (dp.DPTRC_CATEGORIE_DEPOT = 'N' OR ac.ACTDP_ABREGE_PIECE = 'BEN'))
-                AND NOT EXISTS (SELECT 1 FROM v2.INSCRIPTION_RCS AS ir
-                                JOIN rec.ActionRegistre AS ai ON ai.IdInscriptionRegistre = ir.INSRC_ID_INSRC
-                                JOIN v2.EVENEMENT_RCS AS ev ON ev.EVNRC_ID_ACTRC = ai.Id
-                                JOIN v2.CODE_EVENEMENT_RCS AS ce ON ce.R_CODEEVENEM_VALEUR = ev.EVNRC_CODE_EVENEMENT_RCS AND ce.R_CODEEVENEM_ISBENEF = 1
+                AND NOT EXISTS (SELECT 1 FROM rcs.Action AS ab
+                                JOIN rcs.Depot AS dp ON dp.Id = ab.IdDepot
+                                JOIN rcs.ActeDepose AS ac ON ac.IdDepot = dp.Id
+                                WHERE ab.IdDossier = s.Id AND (dp.CategorieDepot = 'N' OR ac.TypeActe = 'BEN'))
+                AND NOT EXISTS (SELECT 1 FROM rcs.InscriptionRegistre AS ir
+                                JOIN rcs.Action AS ai ON ai.IdInscriptionRegistre = ir.Id
+                                JOIN rcs.EvenementRegistre AS ev ON ev.IdAction = ai.Id
+                                JOIN rcs.TypeEvenementRegistre AS ce ON ce.Code = ev.TypeEvenement AND ce.EstBeneficiaire = 1
                                 WHERE ai.IdDossier = s.Id)
                 AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dq WHERE dq.DMND_ID_DSRCS = s.Id
                                 AND (dq.DMND_CODE_PROSS IN ('DAS', 'DASBEN') OR dq.DMND_CODE_PROSS LIKE '%[MR][BCD]1%')
@@ -98,7 +98,7 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
 
     /// <summary>Le dossier s n'a aucune diligence SDBE en cours (la condition que IgnorerExistenceRelance leve, NatureDiligence.parametre.cs:784).</summary>
     internal const string SansDiligenceSdbe = """
-        NOT EXISTS (SELECT 1 FROM rcs.Diligence AS gx JOIN rec.ActionRegistre AS ax ON ax.Id = gx.IdActionRcs
+        NOT EXISTS (SELECT 1 FROM rcs.Diligence AS gx JOIN rcs.Action AS ax ON ax.Id = gx.IdActionRcs
                     WHERE ax.IdDossier = s.Id AND gx.NatureDiligence = 'SDBE' AND gx.EtatDiligence = '1')
         """;
 
@@ -108,8 +108,8 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
         SELECT TOP (@plafond) CAST(0 AS bit) AS Injonction, CAST(NULL AS int) AS Id, CAST(NULL AS varchar(1)) AS EtatDiligence,
                CAST(NULL AS datetime) AS DateRegularisation, rb.Rappel AS DateRelance, CAST(NULL AS datetime) AS DateLimite,
                s.NumeroGestion, s.Siren, e.Denomination, s.Id AS IdDossier, COUNT(*) OVER () AS Total
-        FROM rec.DossierRcs AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        FROM rcs.Dossier AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         OUTER APPLY (SELECT MAX(dr.DMND_DATE_VALIDATION) AS Rappel FROM v2.DEMANDE AS dr
                      WHERE dr.DMND_ID_DSRCS = s.Id AND dr.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD')) AS rb
         WHERE EXISTS (SELECT 1 FROM rcs.ReglageDiligence AS np WHERE np.Niveau = 'Nature' AND np.NatureDiligence = 'SDBE' AND np.CodeProcessus = 'ISURV'
@@ -124,9 +124,9 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
                COALESCE(j.DateRelance, r.DateRelance) AS DateRelance, r.DateLimite AS DateLimite,
                s.NumeroGestion, s.Siren, e.Denomination, COUNT(*) OVER () AS Total
         FROM rcs.Diligence AS g
-        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-        JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
+        JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         OUTER APPLY (SELECT TOP (1) i.DateRelance FROM rcs.Relance AS i WHERE {Injonction}
                      ORDER BY i.NumeroOrdre DESC, i.Id DESC) AS j
         OUTER APPLY (SELECT TOP (1) rn.DateRelance, rn.DateLimite FROM rcs.Relance AS rn
@@ -141,8 +141,8 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
         SELECT TOP (@plafond) o.IdInstance, o.Role, o.TypeOrdonnance, o.DatePrevue, td.R_TYPEDECISI_LIBELLE_ECRAN AS LibelleOrdonnance,
                s.NumeroGestion, s.Siren, e.Denomination, COUNT(*) OVER () AS Total
         FROM ({OrdonnancesPresidentV2.AFacturerSql("SDBE", "IDBE")}) AS o
-        JOIN rec.DossierRcs AS s ON s.Id = o.IdDossier
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Dossier AS s ON s.Id = o.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = o.TypeOrdonnance
         ORDER BY o.DatePrevue DESC, o.IdInstance DESC
         """;
