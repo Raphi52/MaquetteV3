@@ -107,16 +107,16 @@ internal static class GestesEntreprises
         await PersonnesRcs.ReunirAsync(geste, personneAncienne, personneGardee, ct);
         var deLAncienne = $"IN ({Liste(ligne.Identites)})";
         var dossiers = await ReporterAsync(cn, tx, "rec.DossierRcs", "Id", "IdEntreprise", $"IdEntreprise {deLAncienne}", idAncienne, idGardee, ct);
-        var procedures = await ReporterV2Async(cn, tx, "PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_ID_RPRTR",
+        var procedures = await ReporterV2Async(cn, tx, "v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_ID_RPRTR",
             $"PRCLL_ID_RPRTR {deLAncienne} OR PRCLL_ID_DSRCS IN ({Liste(dossiers)})", idAncienne, idGardee, ct);
-        var preventions = await ReporterV2Async(cn, tx, "PREVENTION", "PREVE_ID_PREVE", "PREVE_ID_RPRTR",
+        var preventions = await ReporterV2Async(cn, tx, "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_ID_RPRTR",
             $"PREVE_ID_RPRTR {deLAncienne} OR PREVE_ID_DSRCS IN ({Liste(dossiers)})", idAncienne, idGardee, ct);
-        var parties = await ReporterV2Async(cn, tx, "PARTIE", "PRT_ID_PRT", "PRT_ID_RPRTR", $"PRT_ID_RPRTR {deLAncienne}", idAncienne, idGardee, ct);
-        var debiteurs = await ReporterV2Async(cn, tx, "DEBITEUR_END", "DBEND_ID_DBEND", "DBEND_ID_RPRTR", $"DBEND_ID_RPRTR {deLAncienne}", idAncienne, idGardee, ct);
-        var ediIs = await ReporterV2Async(cn, tx, "EDI_IS_DEBITEUR", "ISDEB_ID_ISDEB", "ISDEB_ID_RPRTR", $"ISDEB_ID_RPRTR {deLAncienne}", idAncienne, idGardee, ct);
-        var ediIm = await ReporterV2Async(cn, tx, "EDI_IM_DEBITEUR", "IMDEB_ID_IMDEB", "IMDEB_ID_RPRTR", $"IMDEB_ID_RPRTR {deLAncienne}", idAncienne, idGardee, ct);
+        var parties = await ReporterV2Async(cn, tx, "v2.PARTIE", "PRT_ID_PRT", "PRT_ID_RPRTR", $"PRT_ID_RPRTR {deLAncienne}", idAncienne, idGardee, ct);
+        var debiteurs = await ReporterV2Async(cn, tx, "v2.DEBITEUR_END", "DBEND_ID_DBEND", "DBEND_ID_RPRTR", $"DBEND_ID_RPRTR {deLAncienne}", idAncienne, idGardee, ct);
+        var ediIs = await ReporterV2Async(cn, tx, "v2.EDI_IS_DEBITEUR", "ISDEB_ID_ISDEB", "ISDEB_ID_RPRTR", $"ISDEB_ID_RPRTR {deLAncienne}", idAncienne, idGardee, ct);
+        var ediIm = await ReporterV2Async(cn, tx, "v2.EDI_IM_DEBITEUR", "IMDEB_ID_IMDEB", "IMDEB_ID_RPRTR", $"IMDEB_ID_RPRTR {deLAncienne}", idAncienne, idGardee, ct);
         // Après la réunion, toutes les identités des deux entreprises sont celles de la gardée.
-        if (await LectureEntreprises.TableV2Async(cn, tx, "AVOIR_INSCRIPTION", ct))
+        if (await LectureEntreprises.TableV2Async(cn, tx, "v2.AVOIR_INSCRIPTION", ct))
             await Executer(cn, tx, $"DELETE FROM v2.AVOIR_INSCRIPTION WHERE {PersonnesRcs.MemePersonne("X_AVINS_ID_RPRTR", "@gardee")};", idAncienne, idGardee, ct);
 
         var objet = $"l'entreprise {Nom(ancienne)} rapprochée de {Nom(gardee)}";
@@ -141,13 +141,13 @@ internal static class GestesEntreprises
         // La nouvelle entreprise : une autre personne, sous l'identité retenue, qui reprend le reste de l'ancienne (adresse, naissance).
         var idNouvelle = await PersonnesRcs.SeparerAsync(geste, idAncienne, Colonnes(identite), ct);
         await Executer(cn, tx, "UPDATE rec.DossierRcs SET IdEntreprise = @gardee WHERE Id = @dossier;", idAncienne, idNouvelle, ct, ("@dossier", d.IdDossier));
-        var procedures = await ReporterV2Async(cn, tx, "PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_ID_RPRTR",
+        var procedures = await ReporterV2Async(cn, tx, "v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_ID_RPRTR",
             $"PRCLL_ID_DSRCS = @dossier AND {PersonnesRcs.MemePersonne("PRCLL_ID_RPRTR", "@ancienne")}", idAncienne, idNouvelle, ct, ("@dossier", d.IdDossier));
 
         // ULT_DISS_VERIF.cls : ce qui reste sur l'ancienne entreprise, signalé sans refuser.
         var avertissements = new List<string>();
         if (ancienne.Citations.DebiteursInscriptions > 0
-            || await LectureEntreprises.CompterAsync(cn, tx, "AVOIR_INSCRIPTION", "X_AVINS_ID_RPRTR", idAncienne, ct) > 0)
+            || await LectureEntreprises.CompterAsync(cn, tx, "v2.AVOIR_INSCRIPTION", "X_AVINS_ID_RPRTR", idAncienne, ct) > 0)
             avertissements.Add(AvertissementPrivileges);
         if (ancienne.Citations.Parties > 0) avertissements.Add(AvertissementParties);
 
@@ -175,7 +175,7 @@ internal static class GestesEntreprises
         // debiteur_end where dbend_id_rprtr=...) » ; l'ordre, absent de RIG v2, est fixé ici par le numéro du débiteur ; le débiteur est
         // celui de l'une des identités de la personne.
         int? inscription = null;
-        if (await LectureEntreprises.TableV2Async(cn, tx, "DEBITEUR_END", ct))
+        if (await LectureEntreprises.TableV2Async(cn, tx, "v2.DEBITEUR_END", ct))
         {
             await using var vax = new SqlCommand($"""
                 DECLARE @ins int = (SELECT TOP (1) DBEND_ID_INSCR FROM v2.DEBITEUR_END WHERE {PersonnesRcs.MemePersonne("DBEND_ID_RPRTR", "@id")}
@@ -249,12 +249,12 @@ internal static class GestesEntreprises
 
     // ---------------------------------------------------------------- les reports
 
-    /// <summary>Reporte sur <c>@gardee</c> la colonne <paramref name="colonne"/> des lignes de <c>v2.<paramref name="table"/></c> que
-    /// <paramref name="ou"/> désigne ; rend leurs clés. Sans la table : rien.</summary>
+    /// <summary>Reporte sur <c>@gardee</c> la colonne <paramref name="colonne"/> des lignes de <paramref name="table"/> (table de RIG v2
+    /// nommee avec son schema, « v2.PARTIE ») que <paramref name="ou"/> désigne ; rend leurs clés. Sans la table : rien.</summary>
     private static async Task<int[]> ReporterV2Async(SqlConnection cn, SqlTransaction tx, string table, string cle, string colonne, string ou,
                                                      int ancienne, int gardee, CancellationToken ct, params (string Nom, int Valeur)[] autres)
         => await LectureEntreprises.TableV2Async(cn, tx, table, ct)
-            ? await ReporterAsync(cn, tx, $"v2.[{table}]", cle, colonne, ou, ancienne, gardee, ct, autres)
+            ? await ReporterAsync(cn, tx, table, cle, colonne, ou, ancienne, gardee, ct, autres)
             : [];
 
     private static async Task<int[]> ReporterAsync(SqlConnection cn, SqlTransaction tx, string table, string cle, string colonne, string ou,

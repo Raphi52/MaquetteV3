@@ -271,30 +271,42 @@ Ce qui change depuis le lot 29 :
   SED-900, TRA-900 et SOC-029 (11:02) ; `rcs.Identite`, `rcs.Adresse`, `rcs.Personne` et `rcs.ReglageDiligence` y sont à 0 ligne jusqu'au
   prochain import de `donnees-dev.ps1` (geste d'arthur.lepley).
 
-## LecturesV2Check : les lectures v2 du plan inscrites, aucun plafond monté (lot 41, 22/12/2026)
+## LecturesV2Check vert : les lectures v2 du plan inscrites, aucun plafond monté (lot 41, 22/12/2026)
 
-Sur `main` 0812f3d4 (lots 39 et 40 dedans), `.\tests.ps1 LecturesV2Check` : **avant**, code 1, 6 échecs (dossiers RCS 748/706, procédures
-collectives et audiences 782/743, facturation 362/349, éditions et échanges 428/364, documents 101/81, lectures dynamiques 41/35) ;
-**après**, code 1, **1 échec** : les lectures dynamiques (41/35), arrêtées selon la règle du chef (dernière sous-section). Les cinq domaines
-et les tables hors inventaire sont verts. `.\compiler.ps1` = 0.
+Sur `main` 0812f3d4 (lots 39 et 40 dedans), `.\tests.ps1 LecturesV2Check` rendait le code 1, avec 6 échecs : dossiers RCS 748/706, procédures
+collectives et audiences 782/743, facturation 362/349, éditions et échanges 428/364, documents 101/81, lectures dynamiques 41/35.
+Le lot s'est fait en deux passes :
+- **première passe** (fc6dab57) : 182 lectures inscrites et deux plafonds baissés. Il restait 1 échec, les lectures dynamiques (41/35) ;
+- **deuxième passe**, sur la réponse du chef (msg-9b017202, option 1) : les 6 lectures dynamiques sont écrites en clair et 29 lectures
+  inscrites. **Code 0, VERT** : « VERT : reste 367 fichiers qui lisent le schéma v2 — […] dynamiques 22 f./35 occ., hors inventaire 1 l. ».
+
+`.\compiler.ps1` = 0.
 
 Méthode. 191 lectures (fichier, table) du code manquent à la colonne « Lue par » de `docs\reconstruction\modele-v3\inventaire.md`
-(relevé `LecturesV2Check --lecteurs`), dont 9 déjà inscrites. Pour chacune : sa table V3 (`modele-v3\modele-cible.tsv`), l'existence de
-celle-ci dans `Base\migrations`, et le plus ancien commit qui pose `v2.<TABLE>` dans le fichier (`git log -S`), contrôlé pour les 191 : son
-diff ajoute la lecture, son parent ne l'a pas.
+(relevé `LecturesV2Check --lecteurs`), dont 9 déjà inscrites. Pour chacune, on a relevé :
+- sa table V3 (`modele-v3\modele-cible.tsv`) et l'existence de celle-ci dans `Base\migrations` ;
+- le plus ancien commit qui pose `v2.<TABLE>` dans le fichier (`git log -S`), contrôlé pour les 191 : son diff ajoute la lecture, son parent
+  ne l'a pas.
+
+Les 29 lectures écrites en clair à la deuxième passe portent le commit qui avait posé leur lecture dynamique : son diff ajoute le nom de la
+table, et son parent n'a pas le fichier (dernière sous-section).
 
 ### Lectures portées : aucune
 
-Aucune des 78 tables lues n'a sa table V3 remplie par l'import. Les cibles (rcs.Demande, rcs.Affaire, pcol.Instance,
-pcol.ProcedureCollective, pcol.Decision, edi.Edition, edi.Imprimante, doc.Document, fac.Facture…) ne sont créées par aucune migration. Les
-quatre qui existent ne reçoivent pas ces tables : soc.CourrielEnvoye (DEMANDE_EDITION_EMAIL, DEMANDE_EMAIL) et soc.Reglage (WEB_PARAMETRAGE)
-n'ont pas de règle d'import ; soc.LigneSupprimee ne reçoit que les audiences (`Serveur\Import\ReglesLignesSupprimees.cs`) ;
-ref.InformationGreffe vient d'INFO_GREFFE, pas de PARAM_EDITIONS (`Serveur\Import\ReglesReferentiels.cs:414`). rcs.Personne, Identite et
-Adresse ne sont qu'une part de DEBITEUR_END, EXPRIMER, JUGE, MANDATAIRE et PARTIE, dont la table principale manque (rcs.PartieSurete,
-rcs.Demande, pcol.Magistrat, pcol.Mandataire, pcol.Partie). SED-008 et SED-009 gardent par choix le fichier dans v2.GED_RIG et le classement
-judiciaire dans v2.VIDIGED_* (`Base\migrations\SED-009_ged-greffe.sql`, en tête). Pas de banc de fichier porté à rejouer.
+Aucune des 78 tables lues n'a sa table V3 remplie par l'import :
+- les cibles (rcs.Demande, rcs.Affaire, pcol.Instance, pcol.ProcedureCollective, pcol.Decision, edi.Edition, edi.Imprimante, doc.Document,
+  fac.Facture…) ne sont créées par aucune migration ;
+- les quatre qui existent ne reçoivent pas ces tables. soc.CourrielEnvoye (DEMANDE_EDITION_EMAIL, DEMANDE_EMAIL) et soc.Reglage
+  (WEB_PARAMETRAGE) n'ont pas de règle d'import. soc.LigneSupprimee ne reçoit que les audiences (`Serveur\Import\ReglesLignesSupprimees.cs`).
+  ref.InformationGreffe vient d'INFO_GREFFE, pas de PARAM_EDITIONS (`Serveur\Import\ReglesReferentiels.cs:414`) ;
+- rcs.Personne, Identite et Adresse ne sont qu'une part de DEBITEUR_END, EXPRIMER, JUGE, MANDATAIRE et PARTIE, dont la table principale
+  manque (rcs.PartieSurete, rcs.Demande, pcol.Magistrat, pcol.Mandataire, pcol.Partie) ;
+- SED-008 et SED-009 gardent par choix le fichier dans v2.GED_RIG et le classement judiciaire dans v2.VIDIGED_*
+  (`Base\migrations\SED-009_ged-greffe.sql`, en tête).
 
-### Lectures inscrites : 182, par domaine et par commit
+Aucun banc de fichier porté n'est donc à rejouer.
+
+### Lectures inscrites de ce plan : 190, par domaine et par commit
 
 | Commit | Plan, lot | RCS | PCOL | Fact. | Éd. | Doc. | Total | Tables |
 |---|---|--:|--:|--:|--:|--:|--:|---|
@@ -307,25 +319,41 @@ judiciaire dans v2.VIDIGED_* (`Base\migrations\SED-009_ged-greffe.sql`, en tête
 | `fe9825c5` | plan-78e3a1ea, lot 7 (TRA-006, affaires) | 7 | 2 | 6 |  |  | 15 | AFFAIRE, ARTICLE_UTILISE, DEMANDE, ENCAISSEMENT, EXPRIMER, FACTURE, INSTANCE, PROCEDURE_COLLECTIVE, VENTILATION |
 | `f1f92e18` | plan-78e3a1ea, lot 8 (TRA-009, lettres recommandées) | 3 |  |  | 6 |  | 9 | DEMANDE, DEMANDE_EDITION, LRAR_INFOS, MODELE_PROCESSUS, PARAM_LRAR_INFOS |
 | `a89bb706` | plan-78e3a1ea, lot 9 (TRA-013, courriers) | 2 | 8 |  | 2 | 1 | 13 | COURRIER_JUDICIAIRE, GED_RIG, INSCRIPTION_RCS, INSTANCE, MANDATAIRE, MAQUETTE, MODE_PRESENTATION, PARAMETRE_EDITION, PARTIE, PROCEDURE_COLLECTIVE, TYPE_INS_RCS |
-| `0188c0fe` | plan-78e3a1ea, lot 10 (TRA-015, entreprises et postes) | 3 |  |  |  | 2 | 5 | AVOIR_INSCRIPTION, DEBITEUR_END, DEMANDE, SCANNER |
+| `0188c0fe` | plan-78e3a1ea, lot 10 (TRA-015, entreprises et postes), dont 10 écrites en clair au lot 41 | 5 | 6 |  | 2 | 2 | 15 | AVOIR_INSCRIPTION, DEBITEUR_END, DEMANDE, SCANNER ; lot 41 : DEBITEUR_END, EDI_IM_DEBITEUR, EDI_IS_DEBITEUR, NON_INSCRIT, PARTIE, PREVENTION, PROCEDURE_COLLECTIVE |
 | `d6989d61` | plan-78e3a1ea, lot 12 (SED-003, documents produits) | 1 |  |  | 6 | 2 | 9 | DEMANDE, DEMANDE_EDITION, DEMANDE_EDITION_EMAIL, DEMANDE_EDITION_SUPPRIMEE, GED_RIG |
 | `3fb8b385` | plan-78e3a1ea, lot 13 (SED-004, impression) |  |  |  | 17 | 1 | 18 | DEMANDE_EDITION, GED_RIG, GROUPE_IMPRESSION, IMPRIMANTE_EDITION, IMPRIMANTE_PS, LOT, TAG_POSTSCRIPT |
 | `97ef877f` | plan-78e3a1ea, lot 14 (SED-008, envoi par courriel) |  |  |  | 4 | 1 | 5 | DEMANDE_EDITION, DEMANDE_EDITION_EMAIL, GED_RIG |
 | `ec428ec6` | plan-78e3a1ea, lot 15 (SED-009, GED du greffe) |  | 10 |  | 2 | 8 | 20 | DECISION_JUDICIAIRE, DEMANDE_EDITION, DEMANDE_EDITION_EMAIL, GED_RIG, INSTANCE, MESURE, PREVENTION, PROCEDURE_COLLECTIVE, TYPE_DECISION, VIDIGED_DJ, VIDIGED_HISTO, VIDIGED_INDEX, VIDIGED_PARAMETRAGE |
 | `c6eb09d9` | plan-78e3a1ea, lot 16 (SED-017, lettres à facturer) | 4 |  | 1 | 1 | 1 | 7 | DEMANDE, GED_RIG, INSCRIPTION_RCS, MAQUETTE, RECLAMATION_REFUS_A_FACTURER, REGISTRE_AUTHENTIQUE, TYPE_INS_RCS |
-| `e67579a7` | plan-78e3a1ea, lot 17 (SED-015, SED-016, outre-mer et purge) | 3 |  | 3 | 12 | 1 | 19 | ARTICLE_UTILISE, BORDEREAU, DEMANDE, DEMANDE_EDITION, DEMANDE_EMAIL, DEMAT_CFEC_AJMJ, DEMAT_CFEC_AJMJ_VIDIGED, DEMAT_DAS, DEMAT_DCA, DEMAT_LIASSE_CFE, DEMAT_NOTIF, DEMAT_RSM, EVENEMENT_ATTENDU, EVENEMENT_ATTENDU_DETAIL, FACTURE, GED_RIG, INFO_DESTINATAIRE, LIGNE_EDITION, VENTILATION |
+| `e67579a7` | plan-78e3a1ea, lot 17 (SED-015, SED-016, outre-mer et purge), dont 19 écrites en clair au lot 41 | 7 |  | 4 | 23 | 4 | 38 | ARTICLE_UTILISE, BORDEREAU, DEMANDE, DEMANDE_EDITION, DEMANDE_EMAIL, DEMAT_CFEC_AJMJ, DEMAT_CFEC_AJMJ_VIDIGED, DEMAT_DAS, DEMAT_DCA, DEMAT_LIASSE_CFE, DEMAT_NOTIF, DEMAT_RSM, EVENEMENT_ATTENDU, EVENEMENT_ATTENDU_DETAIL, FACTURE, GED_RIG, INFO_DESTINATAIRE, LIGNE_EDITION, VENTILATION ; lot 41 : DEMANDE_EDITION_EMAIL, DEMANDE_EDITION_EMAIL_HISTO, DEMANDE_EDITION_HISTO, DEMANDE_EDITION_SUPPRIMEE, DEMANDE_EDITION_TRIBUNAL_DIGITAL, DEMAT_CFEC_DMNED, DOCUMENT_DOSSIER, ELEMENT_FUSION, EXPRIMER, INDUIRE, LETTRE_RECOMMANDEE, LIGNE_RAPP_GENE, MAQUETTE, PARAPHE, PRECISER_SELECTION, RECLAMATION_REFUS_A_FACTURER, REGISTRE_AUTHENTIQUE, SIREN_EN_LIGNE, VIDIGED_INDEX_TMP_OCR |
 | `f1da50b8` | plan-78e3a1ea, lot 24 (TRA-013, courrier de la barre) | 1 |  |  | 1 |  | 2 | DEMANDE, DEMANDE_EDITION |
+| **total** | | **45** | **32** | **13** | **77** | **23** | **190** | dont 161 à la première passe, 29 à la deuxième |
+
+### Lectures du plan-2e5c5f29 : 21, à part
+
+| Commit | Plan, lot | RCS | PCOL | Fact. | Éd. | Doc. | Total | Tables |
+|---|---|--:|--:|--:|--:|--:|--:|---|
 | `e67b938f` | plan-2e5c5f29, lot 3 (ordonnances du juge-commissaire) | 3 | 10 |  |  |  | 13 | CHEF_DEMANDE, CODE_AFFAIRE, CREANCE_TRANSITOIRE, DECISION_JUDICIAIRE, DEMANDE, DOSSIER_DEMANDE, INSTANCE, JUGE, PARTIE, PROCEDURE_COLLECTIVE |
 | `95359899` | plan-2e5c5f29, lot 4 (ordonnances présidentielles) | 2 | 4 |  |  |  | 6 | DECISION_JUDICIAIRE, DEMANDE, DOSSIER_DEMANDE, INSTANCE, TYPE_DECISION |
 | `2762c94e` | plan-2e5c5f29, lot 5 |  | 1 |  |  |  | 1 | NATURE_AFFAIRE |
 | `025c4238` | plan-2e5c5f29, lot 7 |  |  | 1 |  |  | 1 | FACTURE |
-| **total** | | **44** | **41** | **13** | **64** | **20** | **182** | |
+| **total** | | **5** | **15** | **1** |  |  | **21** | |
 
-Avec les 9 d'avant (plan-e7d4ca9f, lots 4 et 40 de ce plan) : 191 inscrites (RCS 44, PCOL 46, facturation 13, éditions et échanges 66,
-documents 22). La liste nominative (fichier, table) -> commit est `Inscrites` dans `tests\LecturesV2Check\Program.cs`. **Écart à la
-demande** : 21 des 182 ne viennent pas de ce plan mais du plan-2e5c5f29 (MJUD par métier, ordonnances par lot, fil chef conv-931), arrivées
-sur main les 21 et 22/12, après le relevé. Elles sont inscrites avec leur vrai commit, comme l'en-tête du banc le prévoit pour le travail d'un
-autre plan ; sans elles, les procédures collectives restaient rouges (741 + 15).
+Ces 21 lectures ne viennent pas de ce plan mais du plan-2e5c5f29 (MJUD par métier, ordonnances par lot, fil chef conv-931). Elles sont
+arrivées sur main les 21 et 22/12, après le relevé. Elles sont inscrites avec leur vrai commit, comme l'en-tête du banc le prévoit pour le
+travail d'un autre plan. Le chef l'a accepté (msg-9b017202). Sans elles, les procédures collectives restaient rouges (741 + 15).
+
+Avec les 9 d'avant (plan-e7d4ca9f, lots 4 et 40 de ce plan), 220 lectures sont inscrites. Le banc les compte ainsi :
+
+| Domaine | Inscrites | Lectures comptées | Plafond |
+|---|--:|--:|--:|
+| dossiers RCS | 50 | 704 | 704 |
+| procédures collectives | 52 | 741 | 741 |
+| facturation | 14 | 349 | 349 |
+| éditions et échanges | 79 | 364 | 364 |
+| documents | 25 | 81 | 81 |
+
+La liste nominative (fichier, table) -> commit est `Inscrites` dans `tests\LecturesV2Check\Program.cs`.
 
 ### Plafonds baissés
 
@@ -334,28 +362,51 @@ autre plan ; sans elles, les procédures collectives restaient rouges (741 + 15)
 | dossiers RCS | 706 | 704 | le lot 6 a sorti ARRIVEE et MODE_ARRIVEE de `EcritureArrivee.cs` (vers `PlisArrivee.cs`, inscrites) |
 | procédures collectives et audiences | 743 | 741 | le lot 23 a sorti COURRIER_JUDICIAIRE de `CourrierJudiciairePcV2.cs` et `EtapesMjudV2.cs` (vers `CourriersDuDossier.cs`, inscrite) |
 | facturation, éditions et échanges, documents | 349, 364, 81 | inchangés | |
-| lectures dynamiques, tables hors inventaire | 35, 1 | inchangés | |
+| lectures dynamiques | 35 | 35 | le compte revient à 35 : égal au plafond, il ne descend pas dessous |
+| tables hors inventaire | 1 | 1 | |
 
-Aucun plafond monté : le diff de `Plafonds`, `PlafondDynamiques` et `PlafondHorsInventaire` ne porte que ces deux baisses. Contre-épreuve :
-l'inscription (`PlisArrivee.cs`, ARRIVEE) retirée, le banc rend `ECHEC : dossiers RCS : 705 lectures et 43 inscrite(s), plafond 704 —
-nouvelles lectures de l'ancienne organisation : ARRIVEE dans Serveur/Socle/Arrivees/PlisArrivee.cs` (code 1) ; le fichier est restitué à
-l'octet près (`cmp`).
+Aucun plafond n'est monté : le diff de `Plafonds`, `PlafondDynamiques` et `PlafondHorsInventaire` ne porte que les deux baisses.
 
-### Lectures dynamiques : 41 pour 35, arrêté ici
+Deux contre-épreuves rendent le banc rouge. Dans les deux cas, le fichier est ensuite restitué à l'octet près (`cmp`).
+1. Sans l'inscription (`PlisArrivee.cs`, ARRIVEE), le banc rend (code 1) : `ECHEC : dossiers RCS : 705 lectures et 43 inscrite(s), plafond
+   704 — nouvelles lectures de l'ancienne organisation : ARRIVEE dans Serveur/Socle/Arrivees/PlisArrivee.cs`.
+2. On remet une dynamique : `Effacer` de `PurgeDemandes.cs` écrit `DELETE FROM v2.{NomV2(table)}`. C'est le même SQL, mais le schéma
+   n'est plus suivi de sa table. Le banc rend (code 1) : `ECHEC : lectures dynamiques du schéma v2 : 36, plafond 35`.
 
-Relevé du banc sur `90b3b15a` (origin, dernier état du banc vert à 35, sans le code de ce plan) contre `main` : 6 occurrences de plus, toutes
-de ce plan, aucune portable. Les quatre fichiers que nommait la demande du lot (`ValeursGreffe.cs` 2, `EcrivainRequetesMetier.cs` 3,
-`LecteurEditionsAttente.cs` 3, `EcrivainEditionsAttente.cs` 2) ont le même compte sur `90b3b15a` : ils sont dans les 35, non touchés.
+### Lectures dynamiques : 41 -> 35, écrites en clair (option 1 du chef)
 
-| Fichier:ligne | Forme | Tables visées | Table V3 du modèle cible | Commit |
-|---|---|---|---|---|
-| `Serveur\Socle\Exploitation\PurgeDemandes.cs:314` | `DELETE FROM v2.{table}` (`Effacer`) | RECLAMATION_REFUS_A_FACTURER, INDUIRE, PARAPHE, PRECISER_SELECTION, REGISTRE_AUTHENTIQUE, LIGNE_EDITION, LIGNE_RAPP_GENE, EXPRIMER, EVENEMENT_ATTENDU, DEMAT_CFEC_DMNED, DEMANDE_EDITION_HISTO, DEMANDE_EDITION_EMAIL, DEMANDE_EDITION_EMAIL_HISTO, DEMAT_CFEC_AJMJ_VIDIGED, DEMANDE_EDITION_TRIBUNAL_DIGITAL, LETTRE_RECOMMANDEE, DEMANDE_EDITION | fac.FraisAFacturer, rcs.LienDemande, rcs.Paraphe, archive, rcs.RegistreAuthentique, edi.Edition, rcs.DemandePassage, rcs.Demande, rcs.Reclamation, edi.EnvoiCoffreEdition, edi.EditionSuivi, soc.CourrielEnvoye (non importée), edi.EditionCourriel, edi.PieceDepot, edi.EnvoiTribunalDigital, edi.LettreRecommandee : aucune créée | `e67579a7` (lot 17) |
-| `PurgeDemandes.cs:355` | `FROM v2.{r.Table}` (`ReferencesGed`) | DEMANDE_EDITION, DEMANDE_EDITION_SUPPRIMEE, DOCUMENT_DOSSIER, MAQUETTE, ELEMENT_FUSION, FACTURE, SIREN_EN_LIGNE, VIDIGED_INDEX_TMP_OCR | edi.Edition, soc.LigneSupprimee (audiences seules), doc.Minute, edi.Maquette, edi.ElementFusion, fac.Facture, edi.DemandeSiren, doc.DocumentReconnu | `e67579a7` |
-| `PurgeDemandes.cs:383` | `SCHEMA_ID(N'v2')` | colonnes de toutes les tables v2, pour savoir lesquelles purger | — | `e67579a7` |
-| `Serveur\Socle\Entreprises\LectureEntreprises.cs:164` | `OBJECT_ID("v2." + table)` | PROCEDURE_COLLECTIVE, PREVENTION, PARTIE, DEBITEUR_END, NON_INSCRIT, AVOIR_INSCRIPTION, EDI_IS_DEBITEUR, EDI_IM_DEBITEUR | pcol.ProcedureCollective, pcol.Prevention, pcol.Partie, rcs.PartieSurete, rcs.Dossier, edi.DebiteurSurveille, edi.DebiteurRecu : aucune créée | `0188c0fe` (lot 10) |
-| `LectureEntreprises.cs:173` | `COUNT(*) FROM v2.[{table}]` | PROCEDURE_COLLECTIVE, PREVENTION, PARTIE, DEBITEUR_END, NON_INSCRIT, AVOIR_INSCRIPTION | idem | `0188c0fe`, réécrite par `65d62ed7` (lot 39) |
-| `Serveur\Socle\Entreprises\GestesEntreprises.cs:257` | `UPDATE v2.[{table}]` (`ReporterV2Async`) | PROCEDURE_COLLECTIVE, PREVENTION, PARTIE, DEBITEUR_END, EDI_IS_DEBITEUR, EDI_IM_DEBITEUR | idem | `0188c0fe` |
+Relevé du banc sur `90b3b15a` (origin, dernier état du banc vert à 35, sans le code de ce plan) contre `main` : il y a 6 occurrences de plus,
+toutes de ce plan. Les quatre fichiers que nommait la demande du lot ont le même compte sur `90b3b15a`, donc ils font partie des 35. On ne
+les a pas touchés, sur consigne du chef : `ValeursGreffe.cs` (2), `EcrivainRequetesMetier.cs` (3), `LecteurEditionsAttente.cs` (3),
+`EcrivainEditionsAttente.cs` (2).
 
-Rien n'est inscrit pour elles (ce ne sont pas des lectures (fichier, table)) et le plafond de 35 ne bouge pas. Décision demandée au chef
-(conv-892) : les écrire en clair dans le code, comme le lot 40 (des lectures (fichier, table) inscrites avec `e67579a7` et `0188c0fe`), ou
-les laisser au-dessus jusqu'aux migrations des domaines pcol, sûretés de rcs, edi et fac.
+Les 6 occurrences sont écrites en clair, sur le modèle du lot 40 (`TenueReferences.NomV2`) : chaque table est nommée avec son schéma, en
+littéral (`"v2.INDUIRE"`), lisible tel quel par la regex `Nommee` du banc. Aucun préfixe n'est recollé.
+
+| Fichier | Avant (dynamique) | Après (en clair) | Lectures inscrites | Commit |
+|---|---|---|--:|---|
+| `Serveur\Socle\Exploitation\PurgeDemandes.cs` | `Effacer` : `DELETE FROM v2.{table}` (17 tables) | `Effacer("v2.INDUIRE", …)`, `DELETE FROM {table}` | 13 | `e67579a7` (lot 17) |
+| `PurgeDemandes.cs` | `ReferencesGed` : `FROM v2.{r.Table}` (8 tables) | `("v2.DEMANDE_EDITION_SUPPRIMEE", …)`, `FROM {r.Table}` | 6 | `e67579a7` |
+| `PurgeDemandes.cs` | `ColonnesV2Async` : `SCHEMA_ID(N'v2')`, colonnes de toutes les tables v2 | `TablesV2` (38 tables nommées), relevées une à une par `OBJECT_ID(N'v2.X', N'U')` ; une table absente ne rend rien, comme avant | 0 (déjà nommées) | `e67579a7` |
+| `Serveur\Socle\Entreprises\LectureEntreprises.cs` | `TableV2Async` : `"v2." + table` ; `CompterAsync` : `v2.[{table}]` | l'appelant passe `"v2.PARTIE"`… ; `OBJECT_ID(@t)` et `FROM {table}` | 5 | `0188c0fe` (lot 10) |
+| `Serveur\Socle\Entreprises\GestesEntreprises.cs` | `ReporterV2Async` : `v2.[{table}]` | l'appelant passe `"v2.PROCEDURE_COLLECTIVE"`… ; `UPDATE {table}` | 5 | `0188c0fe` |
+
+Commits vérifiés pour les 29 (fichier, table) :
+- **purge** : le diff de `e67579a7` ajoute une ligne qui porte `"<TABLE>"` dans `PurgeDemandes.cs`, et `e67579a7^` n'a pas le fichier.
+  `c6eb09d9` (lot 16) n'a ajouté que la garde `RECLAMATION_REFUS_A_FACTURER.RRAFA_NUMERO_FACTURE`, pas son `Effacer` ;
+- **entreprises** : même contrôle pour `0188c0fe` dans les deux fichiers. Le lot 39 (`65d62ed7`) a réécrit ces appels sans en ajouter : les
+  mêmes tables y sont retirées puis remises.
+
+Une garde s'ajoute. `ColonnesV2.Contains` refuse une table que la purge teste sans qu'elle soit dans `TablesV2`, au lieu de la tenir pour
+absente sans rien dire (essai : `TABLE_HORS_LISTE.*` -> `InvalidOperationException`).
+
+Le comportement reste identique (mêmes tables, même ordre, mêmes DELETE). Preuves :
+- **SQL de la purge** : `SqlDuLot` de la DLL d'avant (fc6dab57) et de celle d'après donne un SQL identique au caractère près dans 42
+  configurations : complète, sans `tra.Interruption`, chacune des 38 tables absente à tour de rôle, sans les colonnes de date et
+  d'inhibition de DEMANDE, aucune table. Outil hors dépôt : `%TEMP%\lot41-sql\comparer`, code 0 ;
+- **relevé des colonnes**, sur la vraie base V3 de dev (`rigv3_rep_RIGDEV_v3_20261204_110028`, en lecture) : l'ancien `ColonnesV2Async`,
+  restreint aux 38 tables, et le nouveau rendent les mêmes 834 entrées. Sur une base sans tables v2 (`rigv3_rep_dev_commun_…`), tous deux
+  rendent 0 (`%TEMP%\lot41-sql\base`, code 0) ;
+- **bancs des trois fichiers** : `EditionsExploitationCheck` = 0 (SED-015, SED-016 : la purge), `EditionsChronologiqueCheck` = 0 (garde
+  des lettres à facturer, lot 16), `TransverseEntreprisesAgentsCheck` = 0 (58 contrôles OK, dont la fiche d'ALPHA BANC : 2 PC,
+  2 préventions, 1 partie, 1 débiteur, rapprochement, dissociation), `EcransGeneresBaseCheck` = 0 (13 239 contrôles OK ; jeu PROC_RCS_RAPP : 92 contrôles OK, lignes, recherches et gestes).

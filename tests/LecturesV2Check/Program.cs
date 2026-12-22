@@ -283,6 +283,9 @@ partial class Program
     /// pcol.Instance, edi.Edition, doc.Document, fac.Facture... -- ne sont pas encore créées ou pas remplies par l'import ; SED-008 et SED-009 gardent
     /// même le fichier dans v2.GED_RIG). Et 21 lectures du plan-2e5c5f29 (MJUD par métier, ordonnances par lot), arrivées sur main après le relevé.
     /// Chaque commit est le plus ancien qui pose v2.<TABLE> dans le fichier (git log -S), contrôlé : son diff l'ajoute, son parent ne l'a pas.
+    /// Lot 41, suite : PurgeDemandes, LectureEntreprises et GestesEntreprises lisaient 29 tables par « v2.{table} », « v2.[{table}] », "v2." + table
+    /// et SCHEMA_ID(N'v2') (6 lectures dynamiques : 41 -> 35) ; elles les nomment avec leur schéma, et chaque table s'inscrit avec le commit qui a
+    /// posé sa lecture dynamique (e67579a7, 0188c0fe : son diff ajoute le nom de la table, son parent n'a pas le fichier).
     /// docs/reconstruction/phase-3-bancs.md (lot 41) en donne le tableau par domaine et par commit.
     /// </summary>
     static readonly Dictionary<(string Fichier, string Table), string> Inscrites = new()
@@ -381,12 +384,22 @@ partial class Program
         [("Serveur/Socle/Courriers/EtiquettesDuGreffe.cs", "PARTIE")] = "a89bb706",
         [("Serveur/Socle/Courriers/EtiquettesDuGreffe.cs", "TYPE_INS_RCS")] = "a89bb706",
         [("Serveur/Socle/Courriers/ExtracteursCourriers.cs", "INSTANCE")] = "a89bb706",
-        // plan-78e3a1ea, lot 10 (TRA-015, entreprises et postes) : 5
+        // plan-78e3a1ea, lot 10 (TRA-015, entreprises et postes) : 15, dont 10 lues jusqu'au lot 41 par v2.[{table}] et "v2." + table
         [("Serveur/Socle/Comptes/PostesAgents.cs", "DEMANDE")] = "0188c0fe",
         [("Serveur/Socle/Comptes/PostesAgents.cs", "SCANNER")] = "0188c0fe",
         [("Serveur/Socle/Comptes/ScannersGreffe.cs", "SCANNER")] = "0188c0fe",
         [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "AVOIR_INSCRIPTION")] = "0188c0fe",
         [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "DEBITEUR_END")] = "0188c0fe",
+        [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "EDI_IM_DEBITEUR")] = "0188c0fe",
+        [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "EDI_IS_DEBITEUR")] = "0188c0fe",
+        [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "PARTIE")] = "0188c0fe",
+        [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "PREVENTION")] = "0188c0fe",
+        [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "PROCEDURE_COLLECTIVE")] = "0188c0fe",
+        [("Serveur/Socle/Entreprises/LectureEntreprises.cs", "DEBITEUR_END")] = "0188c0fe",
+        [("Serveur/Socle/Entreprises/LectureEntreprises.cs", "NON_INSCRIT")] = "0188c0fe",
+        [("Serveur/Socle/Entreprises/LectureEntreprises.cs", "PARTIE")] = "0188c0fe",
+        [("Serveur/Socle/Entreprises/LectureEntreprises.cs", "PREVENTION")] = "0188c0fe",
+        [("Serveur/Socle/Entreprises/LectureEntreprises.cs", "PROCEDURE_COLLECTIVE")] = "0188c0fe",
         // plan-78e3a1ea, lot 12 (SED-003, documents produits) : 9
         [("Serveur/Socle/Editions/Suivi/GestesDocumentsProduits.cs", "DEMANDE_EDITION")] = "d6989d61",
         [("Serveur/Socle/Editions/Suivi/GestesDocumentsProduits.cs", "DEMANDE_EDITION_EMAIL")] = "d6989d61",
@@ -451,26 +464,45 @@ partial class Program
         [("Serveur/Socle/Chronologique/RegistreChronologique.cs", "MAQUETTE")] = "c6eb09d9",
         [("Serveur/Socle/Chronologique/RegistreChronologique.cs", "REGISTRE_AUTHENTIQUE")] = "c6eb09d9",
         [("Serveur/Socle/Chronologique/RegistreChronologique.cs", "TYPE_INS_RCS")] = "c6eb09d9",
-        // plan-78e3a1ea, lot 17 (SED-015, SED-016, outre-mer et purge) : 19
+        // plan-78e3a1ea, lot 17 (SED-015, SED-016, outre-mer et purge) : 38, dont 19 lues jusqu'au lot 41 par v2.{table} et SCHEMA_ID(N'v2')
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "ARTICLE_UTILISE")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "BORDEREAU")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EDITION")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EDITION_EMAIL")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EDITION_EMAIL_HISTO")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EDITION_HISTO")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EDITION_SUPPRIMEE")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EDITION_TRIBUNAL_DIGITAL")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EMAIL")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_CFEC_AJMJ")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_CFEC_AJMJ_VIDIGED")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_CFEC_DMNED")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_DAS")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_DCA")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_LIASSE_CFE")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_NOTIF")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_RSM")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DOCUMENT_DOSSIER")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "ELEMENT_FUSION")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "EVENEMENT_ATTENDU")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "EVENEMENT_ATTENDU_DETAIL")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "EXPRIMER")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "FACTURE")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "GED_RIG")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "INDUIRE")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "INFO_DESTINATAIRE")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "LETTRE_RECOMMANDEE")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "LIGNE_EDITION")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "LIGNE_RAPP_GENE")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "MAQUETTE")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "PARAPHE")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "PRECISER_SELECTION")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "RECLAMATION_REFUS_A_FACTURER")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "REGISTRE_AUTHENTIQUE")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "SIREN_EN_LIGNE")] = "e67579a7",
         [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "VENTILATION")] = "e67579a7",
+        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "VIDIGED_INDEX_TMP_OCR")] = "e67579a7",
         // plan-78e3a1ea, lot 24 (TRA-013, courrier de la barre) : 2
         [("Serveur/Socle/Courriers/CourriersDuDossier.cs", "DEMANDE")] = "f1da50b8",
         [("Serveur/Socle/Courriers/CourriersDuDossier.cs", "DEMANDE_EDITION")] = "f1da50b8",
@@ -506,7 +538,9 @@ partial class Program
     const int PlafondHorsInventaire = 1;
 
     /// <summary>Occurrences du schéma v2 nommé sans sa table (v2.{table}, préfixe "v2." passé à une requête), relevées le 21/12/2026 (37) ;
-    /// 35 après le lot 4 (la fiche du dossier et LectureActeurs lisent les tables de codes du domaine des référentiels dans ref.*).</summary>
+    /// 35 après le lot 4 (la fiche du dossier et LectureActeurs lisent les tables de codes du domaine des référentiels dans ref.*). Les routes du
+    /// plan-78e3a1ea en avaient ajouté 13 (48 au 22/12/2026) : le lot 40 du plan en a nommé 7, son lot 41 les 6 dernières (PurgeDemandes,
+    /// LectureEntreprises, GestesEntreprises) ; le compte est revenu à 35, les 35 du relevé.</summary>
     const int PlafondDynamiques = 35;
 }
 

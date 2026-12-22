@@ -102,11 +102,11 @@ public static class LectureEntreprises
         }
         var dossiers = (await DossiersAsync(cn, tx, [courante], ct)).TryGetValue(courante, out var d) ? d.ToArray() : [];
         var citations = new CitationsEntreprise(
-            await CompterAsync(cn, tx, "PROCEDURE_COLLECTIVE", "PRCLL_ID_RPRTR", courante, ct),
-            await CompterAsync(cn, tx, "PREVENTION", "PREVE_ID_RPRTR", courante, ct),
-            await CompterAsync(cn, tx, "PARTIE", "PRT_ID_RPRTR", courante, ct),
-            await CompterAsync(cn, tx, "DEBITEUR_END", "DBEND_ID_RPRTR", courante, ct),
-            await CompterAsync(cn, tx, "NON_INSCRIT", "NINSC_ID_RPRTR", courante, ct));
+            await CompterAsync(cn, tx, "v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_RPRTR", courante, ct),
+            await CompterAsync(cn, tx, "v2.PREVENTION", "PREVE_ID_RPRTR", courante, ct),
+            await CompterAsync(cn, tx, "v2.PARTIE", "PRT_ID_RPRTR", courante, ct),
+            await CompterAsync(cn, tx, "v2.DEBITEUR_END", "DBEND_ID_RPRTR", courante, ct),
+            await CompterAsync(cn, tx, "v2.NON_INSCRIT", "NINSC_ID_RPRTR", courante, ct));
         // ULT_G0DISS.cls : deux dossiers, deux non-inscrits, ou un dossier et un non-inscrit.
         var dissociable = dossiers.Length + citations.NonInscrits >= 2;
         return new FicheEntreprise(courante, civilite, denomination, autres[0], autres[1], autres[2], autres[3], autres[4], autres[5], autres[6],
@@ -157,20 +157,21 @@ public static class LectureEntreprises
         return parEntreprise;
     }
 
-    /// <summary>La table <c>v2.<paramref name="table"/></c> existe-t-elle dans la base du greffe ?</summary>
+    /// <summary>La table <paramref name="table"/> de RIG v2, nommee avec son schema par l'appelant (« v2.PARTIE » : le banc LecturesV2Check
+    /// range la lecture dans le domaine de sa table), existe-t-elle dans la base du greffe ?</summary>
     internal static async Task<bool> TableV2Async(SqlConnection cn, SqlTransaction? tx, string table, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT OBJECT_ID(@t, N'U');", cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, 300) { Value = "v2." + table });
+        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, 300) { Value = table });
         return await cmd.ExecuteScalarAsync(ct) is int;
     }
 
-    /// <summary>Le nombre de lignes de <c>v2.<paramref name="table"/></c> dont <paramref name="colonne"/> vise une identite de la personne de
-    /// <paramref name="id"/> (PersonnesRcs.MemePersonne) ; zéro sans la table.</summary>
+    /// <summary>Le nombre de lignes de <paramref name="table"/> (nommee avec son schema, « v2.PARTIE ») dont <paramref name="colonne"/> vise
+    /// une identite de la personne de <paramref name="id"/> (PersonnesRcs.MemePersonne) ; zéro sans la table.</summary>
     internal static async Task<int> CompterAsync(SqlConnection cn, SqlTransaction? tx, string table, string colonne, int id, CancellationToken ct)
     {
         if (!await TableV2Async(cn, tx, table, ct)) return 0;
-        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM v2.[{table}] WHERE {PersonnesRcs.MemePersonne($"[{colonne}]", "@id")};", cn, tx);
+        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM {table} WHERE {PersonnesRcs.MemePersonne($"[{colonne}]", "@id")};", cn, tx);
         cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }
