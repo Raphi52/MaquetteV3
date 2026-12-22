@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from 'vitest'
 import { PALETTES, rvb } from './habits'
-import { oklab, teinter } from './teinte'
+import { jeuDe, JEUX, type Matiere } from './jeux'
+import { accorder, objetPeint, oklab, teinter } from './teinte'
 
 const OR = ['#8A6430', '#C0924B', '#D9B06A'], IVOIRE = '#EFE0C8', CORAIL = '#D94A35'
 const angle = ([, a, b]: number[]) => Math.atan2(b!, a!) * 180 / Math.PI
@@ -33,6 +34,22 @@ describe('la teinte des objets', () => {
       const avant = oklab(...rvb(c)), apres = peint(c, 'bouquet')
       expect(Math.hypot(...avant.map((v, i) => v - apres[i]!)), c).toBeLessThan(.02)
     }
+  })
+
+  // Les teintes relevees dans les images des jeux d'une seule matiere (conv-3066) : le bleu de la porcelaine et du trait, le papier de l'origami.
+  const MATIERES: [string, string][] = [['porcelaine', '#1F3FB0'], ['origami', '#E8874A'], ['trait', '#2447C8']]
+  it.each(MATIERES.flatMap(([jeu, couleur]) => Object.keys(PALETTES).map((theme) => [jeu, theme, couleur] as const)))('%s en %s : sa matiere prend la couleur du theme, son blanc reste blanc', (code, theme, couleur) => {
+    const matiere = jeuDe(code).teinte as Matiere, voulue = matiere.vers(PALETTES[theme]!), pixels = new Uint8ClampedArray([...rvb(couleur), 255, 255, 255, 255, 255])
+    accorder(pixels, matiere, voulue)
+    const peinte = oklab(pixels[0]!, pixels[1]!, pixels[2]!), cible = oklab(...rvb(voulue))
+    if (vif(cible) > .05 && vif(peinte) > .03) expect(ecart(angle(peinte), angle(cible))).toBeLessThan(22)
+    expect(Math.min(...pixels.slice(4, 7))).toBeGreaterThan(250)
+  })
+
+  it('un jeu qui garde ses couleurs montre son image telle quelle ; un corps d\'encre attend son lisere sur un panneau sombre', () => {
+    expect([objetPeint('delais', 'dunes', 'vives', true), objetPeint('delais', 'dunes', 'laque', false)]).toEqual(['objets/vives/delais.webp', 'objets/laque/delais.webp'])
+    expect([objetPeint('delais', 'dunes', 'laque', true), objetPeint('delais', 'dunes', 'or', false)]).toEqual([undefined, undefined])
+    expect(JEUX.filter((j) => j.teinte).map((j) => j.code)).toEqual(['porcelaine', 'origami', 'trait', 'or', 'encre', 'aplat', 'relief', 'gravure'])
   })
 
   it('un pixel transparent n\'est pas touche', () => {

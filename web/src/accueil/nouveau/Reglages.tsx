@@ -3,9 +3,12 @@
 // theme et une jauge la taille des textes (conv-3058) ; l'ancien, sans vignettes, a la liste des themes en tete du sien
 // (Entete.tsx), au-dessus de ses tuiles. Memes classes que ce panneau-la (rig-accueil.css).
 
+import { useEffect, useRef } from 'react'
 import { Liste } from '../Liste'
 import { FONDS } from '../fond/themes'
 import { arreter, type GesteAccueil, type MatierePanneaux, type PanneauTuilesVue } from '../types'
+import { Objet } from './dessins'
+import { JEUX } from './jeux'
 import { TAILLE } from './tailleTextes'
 
 // Une seule image pour toutes les vignettes, dans l'ordre de FONDS : « npm run fonds -- --vignettes » la refait depuis les
@@ -36,6 +39,37 @@ function ApercusThemes({ panneau, geste }: { panneau: PanneauTuilesVue, geste: G
       <Apercus titre="Tableaux vivants" themes={panneau.themes.filter((t) => estTableau(t.code))} panneau={panneau} geste={geste} />
       <Apercus titre="Matières" themes={panneau.themes.filter((t) => !estTableau(t.code))} panneau={panneau} geste={geste} />
     </>
+  )
+}
+
+/** Avant d'essayer un jeu : la souris qui traverse la rangee pour aller plus bas n'y touche pas. */
+const ATTENTE_ESSAI = 180
+
+/** Les jeux d'icones, six par ligne (/draft conv-3066). La souris posee sur un jeu l'essaie : le reste du panneau s'efface
+ *  (rig-nouvel-accueil.css) et l'accueil le porte ; un clic le garde. */
+function ChoixIcones({ icones, essai, essayer, geste }: { icones: string, essai: string | null, essayer: (jeu: string | null) => void, geste: GesteAccueil }) {
+  const attente = useRef(0)
+  const viser = (jeu: string | null) => {
+    clearTimeout(attente.current)
+    if (jeu === null || essai !== null) essayer(jeu)
+    else attente.current = window.setTimeout(essayer, ATTENTE_ESSAI, jeu)
+  }
+  const quitter = useRef(essayer)
+  useEffect(() => { quitter.current = essayer })
+  // Le panneau se ferme sous la souris : l'accueil reprend le jeu garde.
+  useEffect(() => () => { clearTimeout(attente.current); quitter.current(null) }, [])
+  return (
+    <div className={'na-icones' + (essai === null ? '' : ' na-icones--essai')}>
+      <p className="na-themes__titre" id="rig-icones-titre">Icônes <small>survoler pour les essayer sur l'accueil, cliquer pour garder</small></p>
+      <div role="group" aria-labelledby="rig-icones-titre" onPointerLeave={() => viser(null)}>
+        {JEUX.map(({ code, nom }) => (
+          <button type="button" key={code} aria-pressed={icones === code} onPointerEnter={() => viser(code)} onClick={() => geste('icones', code)}>
+            <Objet nom="audiences" jeu={code} classe="na-icones__objet" />
+            {nom}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -104,13 +138,25 @@ export function BasculeAccueil({ ancien, geste }: { ancien: boolean, geste: Gest
   )
 }
 
-export function Reglages({ panneau, taille, changerTaille, geste }: { panneau: PanneauTuilesVue, taille: number, changerTaille: (taille: number) => void, geste: GesteAccueil }) {
+export interface ProprietesReglages {
+  panneau: PanneauTuilesVue
+  taille: number
+  changerTaille: (taille: number) => void
+  /** Le jeu d'icones garde, et celui que la souris essaie. */
+  icones: string
+  essai: string | null
+  essayer: (jeu: string | null) => void
+  geste: GesteAccueil
+}
+
+export function Reglages({ panneau, taille, changerTaille, icones, essai, essayer, geste }: ProprietesReglages) {
   return (
     <>
       {/* Voile transparent plein ecran : un clic AILLEURS ferme le panneau. */}
       <div className="rig-voile-clic" onClick={() => geste('fermerPanneauTuiles')} onMouseDown={arreter}></div>
       <div className="rig-tuiles-panneau rig-panneau" role="dialog" aria-label="Réglages de l'accueil" onMouseDown={arreter}>
         <ApercusThemes panneau={panneau} geste={geste} />
+        <ChoixIcones icones={icones} essai={essai} essayer={essayer} geste={geste} />
         <div className="na-options">
           <JaugeTextes taille={taille} changer={changerTaille} />
           <ChoixPanneaux panneau={panneau} geste={geste} />

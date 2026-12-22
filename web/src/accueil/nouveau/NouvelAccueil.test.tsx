@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { Accueil } from '../../composants/Accueil'
 import { nouvelAccueil, panneauTuiles, vuePlan } from '../../test/accueil'
 import type { GesteIle, VuePlanAccueil } from '../types'
@@ -102,6 +102,55 @@ describe('le nouvel accueil', () => {
     expect(lettre()).toBe('0.9')
     fireEvent.click(retour)
     expect([lettre(), gestes().at(-1)]).toEqual(['1', ['tailleTextes', 100]])
+  })
+
+  it('les jeux d\'icones, six par ligne : la souris posee en essaie un sur l\'accueil, le quitter rend le sien, un clic le garde', async () => {
+    const vue = (icones: string) => {
+      const v = vuePlan({ nouveau: nouvelAccueil({ icones }) })
+      v.entete.panneauOuvert = true
+      v.entete.panneau = panneauTuiles()
+      return v
+    }
+    vi.useFakeTimers()
+    try {
+      // Des jeux qui gardent leurs couleurs : leur image se montre sans etre peinte (jsdom ne peint pas).
+      const { un, gestes, redessiner } = rendre('clair', vue('vives'))
+      const bouton = (nom: string) => [...un('.na-icones').querySelectorAll('button')].find((b) => b.textContent === nom)!
+      const carte = () => un('.na-w__dessin').getAttribute('src')!.split('/')[1]
+      const passer = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+      await passer(0)
+      expect([un('.na-icones').querySelectorAll('button').length, carte(), bouton('Couleurs vives').getAttribute('aria-pressed')]).toEqual([18, 'vives', 'true'])
+
+      // La souris qui ne fait que passer n'essaie rien.
+      fireEvent.pointerEnter(bouton('Vitrail'))
+      fireEvent.pointerLeave(un('.na-icones > div'))
+      await passer(1000)
+      expect(carte()).toBe('vives')
+
+      fireEvent.pointerEnter(bouton('Vitrail'))
+      await passer(200)
+      expect([carte(), un('.na-icones').className]).toEqual(['vitrail', 'na-icones na-icones--essai'])
+      fireEvent.pointerEnter(bouton('Feutrine'))
+      await passer(0)
+      expect(carte()).toBe('feutrine')
+      fireEvent.click(bouton('Feutrine'))
+      expect(gestes()).toEqual([['icones', 'feutrine']])
+      fireEvent.pointerLeave(un('.na-icones > div'))
+      await passer(0)
+      expect([carte(), un('.na-icones').className]).toEqual(['vives', 'na-icones'])
+      redessiner(vue('feutrine'))
+      await passer(0)
+      expect([carte(), bouton('Feutrine').getAttribute('aria-pressed')]).toEqual(['feutrine', 'true'])
+
+      // Le panneau ferme sous la souris : l'essai ne reste pas.
+      fireEvent.pointerEnter(bouton('Vitrail'))
+      await passer(200)
+      const ferme = vue('feutrine')
+      ferme.entete.panneauOuvert = false
+      redessiner(ferme)
+      await passer(0)
+      expect(carte()).toBe('feutrine')
+    } finally { vi.useRealTimers() }
   })
 
   it('les panneaux se choisissent a cote du theme : le choix part, il est montre, et le verre habille l\'accueil', () => {

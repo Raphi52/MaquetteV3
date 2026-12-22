@@ -599,9 +599,15 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
 - **Rien d'orphelin** : `styles.test.ts` refuse un style sans composant, une classe sans style et une couleur que personne ne lit.
 - **Ajouter un widget** : son entrée dans `WIDGETS`, sa ligne dans `LUS` (Widgets.tsx), son objet dans `dessins.tsx`, son nom
   dans `GrilleAccueil.Widgets`.
-- **Les objets d'or** (conv-3057) : un par carte, un par bouton du dock (`illustrationsDock.tsx`), des images de `wwwroot/objets/`.
-  `outils/decouper-objets.py` les découpe dans une planche dessinée par ChatGPT, au même poids à l'œil ; son en-tête donne la
-  consigne qui garde le style. `dessins.test.tsx` refuse une carte sans image et une image sans carte.
+- **Les objets** (conv-3057) : un par carte, un par bouton du dock (`illustrationsDock.tsx`), des images de `wwwroot/objets/<jeu>/`.
+  `outils/decouper-objets.py` les découpe dans une planche, au même poids à l'œil. `dessins.test.tsx` refuse une carte sans image
+  et une image sans carte, dans chaque jeu.
+- **Les jeux d'icônes** (conv-3066) : dix-huit, choisis dans la popup des thèmes, six par ligne ; la souris en essaie un sur l'accueil,
+  un clic le garde (`AccueilEtat.Icones`, geste « icones », qui suit l'agent). La liste et leurs couleurs sont dans `jeux.ts` : un jeu
+  prend l'or ou l'accent du thème (`teinte.ts`), ou garde les siennes. Six sont des dessins en traits, refaits par
+  `node outils/icones-anciennes.mjs` ; les autres viennent de ChatGPT, leurs consignes sont dans `outils/planches-icones.md`.
+  Ajouter un jeu : son dossier, sa ligne dans `JEUX` et son code dans `AccueilEtat.JeuxIcones`. Les gestes se jouent avec
+  `npm run fonds -- --themes dunes --reglages --gestes outils/gestes-icones.json`.
 - **Le ressort** (conv-2894) : le widget tenu se soulève et penche, les voisins et le widget lâché dépassent un peu leur place puis
   s'y posent. Quand un rangement change l'ordre de lecture, `Rangement` (Widgets.tsx) rejoue le mouvement du widget que React
   déplace dans la page : sans lui, il sautait à sa place et rejouait son arrivée.

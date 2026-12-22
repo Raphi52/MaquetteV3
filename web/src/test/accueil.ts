@@ -72,6 +72,7 @@ export function nouvelAccueil(partiel: Partial<NouvelAccueilVue> = {}): NouvelAc
     mesuresExemple: true,
     widgets: widgets(),
     panneaux: 'theme',
+    icones: 'or',
     tailleTextes: 100,
     ...partiel,
   }

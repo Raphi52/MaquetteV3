@@ -35,7 +35,7 @@ describe('IconeDock : les objets d\'or de la barre du bas', () => {
   it('il montre l\'image de son bouton, sans rien dire au lecteur d\'ecran ; un bouton inconnu prend la feuille', () => {
     const { container } = render(<><IconeDock cle="Audiences" /><IconeDock cle="inconnu" /></>)
     expect([...container.querySelectorAll('img')].map((i) => [i.className, i.getAttribute('src'), i.alt])).toEqual([
-      ['na-dessin', 'objets/calendrier.webp', ''], ['na-dessin', 'objets/feuille.webp', ''],
+      ['na-dessin', 'objets/or/calendrier.webp', ''], ['na-dessin', 'objets/or/feuille.webp', ''],
     ])
   })
 })
