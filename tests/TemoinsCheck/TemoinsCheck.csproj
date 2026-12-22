@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Banc des REPONSES TEMOINS (lot 13 du plan plan-ed72ac5b, 21/12/2026) : toutes les lectures du serveur, jouees sur la base figee par le
+       code de reference puis par le code d'ici, et comparees. L'outil est dans Outils/Temoins ; mode d'emploi, ecarts voulus et part des
+       routes couvertes : docs/reconstruction/modele-v3/temoins.md. En tete de Program.cs : ce que chaque controle prouve.
+       Il lui faut le SQL Server du poste (docker compose up -d) et une base figee (RigV3.Temoins figer, une fois par poste). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>TemoinsCheck</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Outils/Temoins/RigV3.Temoins.csproj" />
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+  </ItemGroup>
+
+</Project>

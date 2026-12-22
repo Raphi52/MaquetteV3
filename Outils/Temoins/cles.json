@@ -1,0 +1,1271 @@
+{
+  "familles": {
+    "dossier": [
+      { "valeur": "2026A00932", "pourquoi": "type A1, état 1, immatriculé ; le plus de demandes" },
+      { "valeur": "1998A00786", "pourquoi": "type A1, état 1, radié" },
+      { "valeur": "2021A00486", "pourquoi": "type A1, état 2, immatriculé" },
+      { "valeur": "2001A00452", "pourquoi": "type A1, état 5, radié" },
+      { "valeur": "2001A00780", "pourquoi": "type A2, état 1, immatriculé" },
+      { "valeur": "2002A00004", "pourquoi": "type A2, état 5, radié" },
+      { "valeur": "1998AC0083", "pourquoi": "type AC, état 1, immatriculé" },
+      { "valeur": "1998AC0020", "pourquoi": "type AC, état 2, immatriculé" },
+      { "valeur": "2001AC0080", "pourquoi": "type AC, état 5, radié" },
+      { "valeur": "1997B00387", "pourquoi": "type B1, état 1, immatriculé ; nombreux établissements ; le plus de demandes" },
+      { "valeur": "2003B00913", "pourquoi": "type B1, état 1, radié" },
+      { "valeur": "2019B00336", "pourquoi": "type B1, état 2, immatriculé" },
+      { "valeur": "2021B02639", "pourquoi": "type B1, état 3, immatriculé" },
+      { "valeur": "2013B01745", "pourquoi": "type B1, état 5, radié" },
+      { "valeur": "1967B00025", "pourquoi": "type B2, état 1, immatriculé" },
+      { "valeur": "2001B00977", "pourquoi": "type B2, état 2, immatriculé" },
+      { "valeur": "1996B00999", "pourquoi": "type B2, état 2, radié" },
+      { "valeur": "2001B01017", "pourquoi": "type B2, état 5, radié" },
+      { "valeur": "2001C00005", "pourquoi": "type C1, état 1, immatriculé ; nombreux dirigeants" },
+      { "valeur": "1998C00003", "pourquoi": "type C1, état 2, immatriculé" },
+      { "valeur": "2001C00006", "pourquoi": "type C1, état 5, radié" },
+      { "valeur": "2000C00008", "pourquoi": "type C2, état 1, immatriculé" },
+      { "valeur": "2006C00001", "pourquoi": "type C2, état 5, radié" },
+      { "valeur": "1999D00103", "pourquoi": "type D1, état 1, immatriculé ; bénéficiaires effectifs" },
+      { "valeur": "2010D00665", "pourquoi": "type D1, état 2, immatriculé" },
+      { "valeur": "2004D00799", "pourquoi": "type D1, état 3, immatriculé" },
+      { "valeur": "2015D00863", "pourquoi": "type D1, état 5, radié" },
+      { "valeur": "2019D00382", "pourquoi": "type D2, état 1, immatriculé" },
+      { "valeur": "2000D00592", "pourquoi": "type D2, état 5, radié" },
+      { "valeur": "2011I00002", "pourquoi": "type I1, état 1, immatriculé" },
+      { "valeur": "2012I00023", "pourquoi": "type I1, état 5, radié" },
+      { "valeur": "1988B00996", "pourquoi": "personne morale active sans dirigeant" },
+      { "valeur": "2018B01420", "pourquoi": "personne morale active sans dirigeant" },
+      { "valeur": "1995B00907", "pourquoi": "nombreux dirigeants ; procédure collective ouverte" },
+      { "valeur": "2019B01626", "pourquoi": "procédure collective ouverte" },
+      { "valeur": "1987B00090", "pourquoi": "procédure collective ouverte" },
+      { "valeur": "2000B00350", "pourquoi": "procédure collective, radié" },
+      { "valeur": "1980B00400", "pourquoi": "débiteur d'inscriptions (sûretés)" },
+      { "valeur": "1978B00453", "pourquoi": "débiteur d'inscriptions (sûretés)" },
+      { "valeur": "1957B00199", "pourquoi": "débiteur d'inscriptions (sûretés)" },
+      { "valeur": "2002D00338", "pourquoi": "bénéficiaires effectifs" },
+      { "valeur": "2016B01923", "pourquoi": "nombreux établissements" },
+      { "valeur": "2009B00239", "pourquoi": "le plus de demandes" },
+      { "valeur": "1959A01781", "pourquoi": "sans SIREN" },
+      { "valeur": "1960A00119", "pourquoi": "sans SIREN" },
+      { "valeur": "2004B00460", "pourquoi": "ordinaire : une demande, un établissement" },
+      { "valeur": "2002B00729", "pourquoi": "ordinaire : une demande, un établissement" },
+      { "valeur": "2002B00326", "pourquoi": "ordinaire : une demande, un établissement" },
+      { "valeur": "2022B00004", "pourquoi": "témoin des bancs EcransMainBaseCheck et DossierReelCheck" }
+    ],
+    "siren": [
+      { "valeur": "437762305", "pourquoi": "SIREN d'un dossier de l'echantillon" },
+      { "valeur": "404735409", "pourquoi": "SIREN d'un dossier de l'echantillon" },
+      { "valeur": "391563939", "pourquoi": "SIREN d'un dossier de l'echantillon" },
+      { "valeur": "415211531", "pourquoi": "SIREN d'un dossier de l'echantillon" },
+      { "valeur": "383372398", "pourquoi": "SIREN d'un dossier de l'echantillon" },
+      { "valeur": "410905038", "pourquoi": "SIREN d'un dossier de l'echantillon" },
+      { "valeur": "323379040", "pourquoi": "SIREN d'un dossier de l'echantillon" },
+      { "valeur": "085750040", "pourquoi": "SIREN d'un dossier de l'echantillon" },
+      { "valeur": "422010959", "pourquoi": "SIREN d'un dossier de l'echantillon" },
+      { "valeur": "420137598", "pourquoi": "SIREN d'un dossier de l'echantillon" },
+      { "valeur": "420866634", "pourquoi": "SIREN d'un dossier de l'echantillon" },
+      { "valeur": "998318711", "pourquoi": "SIREN d'un dossier de l'echantillon" }
+    ],
+    "procedure": [
+      { "valeur": "2015RJ0503", "pourquoi": "type 0, la plus récente" },
+      { "valeur": "2003RJ9018", "pourquoi": "type 0, la plus fournie en événements" },
+      { "valeur": "2026RJ0193", "pourquoi": "type 1, la plus récente" },
+      { "valeur": "2004RJ0181", "pourquoi": "type 1, la plus fournie en événements" },
+      { "valeur": "2026RJ0232", "pourquoi": "type 10, la plus récente" },
+      { "valeur": "2012RJ0408", "pourquoi": "type 10, la plus fournie en événements" },
+      { "valeur": "2025RJ0688", "pourquoi": "type 14, la plus fournie en événements" },
+      { "valeur": "2026RJ0049", "pourquoi": "type 2, la plus récente" },
+      { "valeur": "2008RJ0198", "pourquoi": "type 2, la plus fournie en événements" },
+      { "valeur": "2026RJ0231", "pourquoi": "type 3, la plus récente" },
+      { "valeur": "2016RJ0275", "pourquoi": "type 3, la plus fournie en événements" },
+      { "valeur": "2026RJ0202", "pourquoi": "type 5, la plus récente" },
+      { "valeur": "2007RJ0119", "pourquoi": "type 5, la plus fournie en événements" },
+      { "valeur": "1985RJ0250", "pourquoi": "type 7, la plus fournie en événements" }
+    ],
+    "instance": [
+      { "valeur": "2026JC01237", "pourquoi": "affaire KCC7" },
+      { "valeur": "2026JC01180", "pourquoi": "affaire KAC8" },
+      { "valeur": "2026JC01232", "pourquoi": "affaire KDI8" },
+      { "valeur": "2026OP01418", "pourquoi": "affaire POP4" },
+      { "valeur": "2026F00639", "pourquoi": "affaire FCG7" },
+      { "valeur": "1999JC00259", "pourquoi": "affaire TRANSJC" },
+      { "valeur": "1999DD00811", "pourquoi": "affaire TRANSDD" },
+      { "valeur": "2026F00672", "pourquoi": "affaire FCLIA7" },
+      { "valeur": "2023F02051", "pourquoi": "affaire FCL7" },
+      { "valeur": "1999F00598", "pourquoi": "affaire TRANSF" },
+      { "valeur": "2026OP01120", "pourquoi": "affaire OPTAXEPC" },
+      { "valeur": "1999J01594", "pourquoi": "affaire TRANSJ" },
+      { "valeur": "2026JC00729", "pourquoi": "affaire JCCRFM" },
+      { "valeur": "2018JC00563", "pourquoi": "affaire KRF7" },
+      { "valeur": "2026JC01306", "pourquoi": "affaire JCVTEM" },
+      { "valeur": "2025OP04784", "pourquoi": "affaire OPCHJCM" }
+    ],
+    "inscription": [
+      { "valeur": "2003A000015", "pourquoi": "type A" },
+      { "valeur": "1999C002510", "pourquoi": "type C" },
+      { "valeur": "2026D000001", "pourquoi": "type D" },
+      { "valeur": "2000E000001", "pourquoi": "type E" },
+      { "valeur": "2025G000112", "pourquoi": "type G" },
+      { "valeur": "2024I000002", "pourquoi": "type I" },
+      { "valeur": "1998L000996", "pourquoi": "type L" },
+      { "valeur": "2026N000221", "pourquoi": "type N" },
+      { "valeur": "2026NP00033", "pourquoi": "type NP" },
+      { "valeur": "2000O000243", "pourquoi": "type O" },
+      { "valeur": "1998R000159", "pourquoi": "type R" },
+      { "valeur": "2009S000642", "pourquoi": "type S" },
+      { "valeur": "1999T001463", "pourquoi": "type T" },
+      { "valeur": "2001V000151", "pourquoi": "type V" },
+      { "valeur": "2025WA00002", "pourquoi": "type WA" },
+      { "valeur": "1998Y000122", "pourquoi": "type Y" },
+      { "valeur": "2000Z000074", "pourquoi": "type Z" }
+    ],
+    "demande": [
+      { "valeur": "D200400212", "pourquoi": "état C" },
+      { "valeur": "D2611400081", "pourquoi": "état I" },
+      { "valeur": "D2634200103", "pourquoi": "état N" },
+      { "valeur": "D2632400081", "pourquoi": "état N" },
+      { "valeur": "D2633800076", "pourquoi": "état O" },
+      { "valeur": "D2633800074", "pourquoi": "état O" },
+      { "valeur": "D2635100075", "pourquoi": "état Q" },
+      { "valeur": "D2635100053", "pourquoi": "état Q" },
+      { "valeur": "D2632000013", "pourquoi": "état T" },
+      { "valeur": "D2632000012", "pourquoi": "état T" },
+      { "valeur": "D2635200266", "pourquoi": "état V" },
+      { "valeur": "D2635200057", "pourquoi": "état V" },
+      { "valeur": "D2634200106", "pourquoi": "état W" },
+      { "valeur": "D2632400065", "pourquoi": "état W" },
+      { "valeur": "D2635500110", "pourquoi": "état X" },
+      { "valeur": "D2635500108", "pourquoi": "état X" }
+    ],
+    "idDemande": [
+      { "valeur": "6243572", "pourquoi": "demande qui porte 17 édition(s), état V" },
+      { "valeur": "7036084", "pourquoi": "demande qui porte 15 édition(s), état V" },
+      { "valeur": "6239120", "pourquoi": "demande qui porte 14 édition(s), état V" },
+      { "valeur": "5961404", "pourquoi": "demande qui porte 12 édition(s), état V" },
+      { "valeur": "6096907", "pourquoi": "demande qui porte 11 édition(s), état V" },
+      { "valeur": "381004", "pourquoi": "demande qui porte 10 édition(s), état V" },
+      { "valeur": "7036117", "pourquoi": "demande qui porte 10 édition(s), état V" },
+      { "valeur": "7036123", "pourquoi": "demande qui porte 10 édition(s), état V" },
+      { "valeur": "7036237", "pourquoi": "demande qui porte 10 édition(s), état V" },
+      { "valeur": "6179487", "pourquoi": "demande qui porte 9 édition(s), état V" },
+      { "valeur": "6408426", "pourquoi": "demande qui porte 8 édition(s), état V" },
+      { "valeur": "7032747", "pourquoi": "demande qui porte 8 édition(s), état V" },
+      { "valeur": "7088756", "pourquoi": "demande sans édition" },
+      { "valeur": "7088306", "pourquoi": "demande sans édition" },
+      { "valeur": "7088264", "pourquoi": "demande sans édition" }
+    ],
+    "dossierFacture": [
+      { "valeur": "2006B01930", "pourquoi": "dossier facture, 5 facture(s)" },
+      { "valeur": "2010B01709", "pourquoi": "dossier facture, 5 facture(s)" },
+      { "valeur": "2004D00365", "pourquoi": "dossier facture, 4 facture(s)" },
+      { "valeur": "2010B01707", "pourquoi": "dossier facture, 4 facture(s)" },
+      { "valeur": "2010B01710", "pourquoi": "dossier facture, 4 facture(s)" },
+      { "valeur": "2010B01711", "pourquoi": "dossier facture, 4 facture(s)" },
+      { "valeur": "1954B00033", "pourquoi": "dossier facture, 3 facture(s)" },
+      { "valeur": "1982B00367", "pourquoi": "dossier facture, 3 facture(s)" },
+      { "valeur": "2006D00104", "pourquoi": "dossier facture, 3 facture(s)" },
+      { "valeur": "2010D00662", "pourquoi": "dossier facture, 3 facture(s)" },
+      { "valeur": "2010D00665", "pourquoi": "dossier facture, 3 facture(s)" },
+      { "valeur": "2016D00199", "pourquoi": "dossier facture, 3 facture(s)" },
+      { "valeur": "2026N000221", "pourquoi": "numéro d'une affaire judiciaire facturée" },
+      { "valeur": "2026LS0085", "pourquoi": "numéro d'une affaire judiciaire facturée" },
+      { "valeur": "2026JC00697", "pourquoi": "numéro d'une affaire judiciaire facturée" },
+      { "valeur": "2026G000032", "pourquoi": "numéro d'une affaire judiciaire facturée" },
+      { "valeur": "2026G000031", "pourquoi": "numéro d'une affaire judiciaire facturée" },
+      { "valeur": "2026F00370", "pourquoi": "numéro d'une affaire judiciaire facturée" }
+    ],
+    "client": [
+      { "valeur": "518009", "pourquoi": "client facturé le plus souvent" },
+      { "valeur": "400501", "pourquoi": "client facturé le plus souvent" },
+      { "valeur": "314172", "pourquoi": "client facturé le plus souvent" },
+      { "valeur": "82178", "pourquoi": "client facturé le plus souvent" },
+      { "valeur": "80690", "pourquoi": "client facturé le plus souvent" },
+      { "valeur": "82087", "pourquoi": "client facturé le plus souvent" },
+      { "valeur": "80702", "pourquoi": "client facturé le plus souvent" },
+      { "valeur": "80700", "pourquoi": "client facturé le plus souvent" },
+      { "valeur": "578518", "pourquoi": "client sans facture" },
+      { "valeur": "577941", "pourquoi": "client sans facture" },
+      { "valeur": "577938", "pourquoi": "client sans facture" }
+    ],
+    "clientPc": [
+      { "valeur": "285589", "pourquoi": "client d'une procédure collective" },
+      { "valeur": "285555", "pourquoi": "client d'une procédure collective" },
+      { "valeur": "285090", "pourquoi": "client d'une procédure collective" },
+      { "valeur": "284548", "pourquoi": "client d'une procédure collective" }
+    ],
+    "arrivee": [
+      { "valeur": "A2113900758", "pourquoi": "mode ACC" },
+      { "valeur": "A2635200253", "pourquoi": "mode AUT" },
+      { "valeur": "A2633600102", "pourquoi": "mode EDI" },
+      { "valeur": "A2633000114", "pourquoi": "mode PTT" }
+    ],
+    "commande": [
+      { "valeur": "188", "pourquoi": "famille 2, origine IG" },
+      { "valeur": "179", "pourquoi": "famille 2, origine MAN" },
+      { "valeur": "187", "pourquoi": "famille 2, origine SL" },
+      { "valeur": "180", "pourquoi": "famille 5, origine IG" },
+      { "valeur": "144", "pourquoi": "famille 5, origine MAN" },
+      { "valeur": "5", "pourquoi": "famille 5, origine SL" },
+      { "valeur": "182", "pourquoi": "famille 11, origine IG" },
+      { "valeur": "172", "pourquoi": "famille 11, origine MAN" },
+      { "valeur": "181", "pourquoi": "famille 11, origine SL" },
+      { "valeur": "184", "pourquoi": "famille 12, origine IG" },
+      { "valeur": "165", "pourquoi": "famille 12, origine MAN" },
+      { "valeur": "175", "pourquoi": "famille 12, origine SL" },
+      { "valeur": "185", "pourquoi": "famille 13, origine IG" },
+      { "valeur": "186", "pourquoi": "famille 13, origine MAN" }
+    ],
+    "edition": [
+      { "valeur": "4451815", "pourquoi": "modèle Facture, phase E" },
+      { "valeur": "4454411", "pourquoi": "modèle Editer un état d'inscriptions - nouvelle génération, phase E" },
+      { "valeur": "4428215", "pourquoi": "modèle Information par mail du JC - Email, phase E" },
+      { "valeur": "4450386", "pourquoi": "modèle KBis, phase E" },
+      { "valeur": "4450385", "pourquoi": "modèle Certificat de dépôt des comptes, phase E" },
+      { "valeur": "4450383", "pourquoi": "modèle lettre d'envoi formalité RCS, phase E" },
+      { "valeur": "4453089", "pourquoi": "modèle Certificat de non faillite, phase E" },
+      { "valeur": "4450581", "pourquoi": "modèle Bordereau de numérisation, phase E" },
+      { "valeur": "2715985", "pourquoi": "modèle Lettre d'envoi, phase E" },
+      { "valeur": "2305520", "pourquoi": "modèle Certificat de dépôt des comptes annuels, phase E" },
+      { "valeur": "4436009", "pourquoi": "modèle Bordereau du mandataire, phase E" },
+      { "valeur": "4449460", "pourquoi": "modèle G38 DCA INJ NOTIF - LRAR, phase E" },
+      { "valeur": "1722444", "pourquoi": "modèle convocation, phase E" },
+      { "valeur": "4453084", "pourquoi": "modèle lettre d'envoi REQUI, phase E" },
+      { "valeur": "4435276", "pourquoi": "modèle Imprimé LRAR La Poste - Imprimé LR La Poste, phase E" },
+      { "valeur": "4279629", "pourquoi": "modèle Ordonnance du JC numérisée, phase E" },
+      { "valeur": "1713719", "pourquoi": "modèle Communication ordo. JC LSE PART, phase E" },
+      { "valeur": "4434946", "pourquoi": "modèle Ordonnance demande trésor PC, phase E" },
+      { "valeur": "4408867", "pourquoi": "modèle Ordonnance du Président Hors PC numérisée, phase E" },
+      { "valeur": "4451866", "pourquoi": "modèle Placet enrôlement électronique, phase E" },
+      { "valeur": "4448823", "pourquoi": "modèle Lettre de réclamation DCA, phase E" },
+      { "valeur": "4431305", "pourquoi": "modèle Placet injonction de DCA, phase E" },
+      { "valeur": "4437383", "pourquoi": "modèle édition d'un Kbis pdf, phase E" },
+      { "valeur": "4390126", "pourquoi": "modèle Relance Greffe RG DCA SDCA, phase E" },
+      { "valeur": "4448509", "pourquoi": "modèle Fiche Instance, phase E" },
+      { "valeur": "4452266", "pourquoi": "modèle Editer un état d'inscriptions - nouvelle génération, phase P" },
+      { "valeur": "4452905", "pourquoi": "modèle Certificat d'opposition, phase E" },
+      { "valeur": "4431353", "pourquoi": "modèle Fiche PC, phase E" },
+      { "valeur": "4434877", "pourquoi": "modèle Code barre, phase E" },
+      { "valeur": "2961287", "pourquoi": "modèle Edition des états d'endettement, phase E" },
+      { "valeur": "182", "pourquoi": "modèle Etiquette PC, phase E" },
+      { "valeur": "3445028", "pourquoi": "modèle Relance Greffe RG DCA, phase E" },
+      { "valeur": "4448403", "pourquoi": "modèle notification ordonnance JC5, phase E" },
+      { "valeur": "1693316", "pourquoi": "modèle Communication ordo. JC LSE GAL, phase E" },
+      { "valeur": "76", "pourquoi": "modèle calendrier de procédure, phase E" },
+      { "valeur": "174", "pourquoi": "modèle COPIE, phase E" },
+      { "valeur": "4095018", "pourquoi": "modèle Lettre de réclam pour le RCS, phase E" },
+      { "valeur": "4313314", "pourquoi": "modèle Placet des injonctions de payer, phase E" },
+      { "valeur": "10", "pourquoi": "modèle Statistique nantissement, phase E" },
+      { "valeur": "4404244", "pourquoi": "modèle Ord. injonction DCA V2, phase E" },
+      { "valeur": "2041824", "pourquoi": "modèle Ord. injonction dépot des ctes, phase E" },
+      { "valeur": "4313317", "pourquoi": "modèle Ordonnance IP acceptation totale, phase E" },
+      { "valeur": "2041825", "pourquoi": "modèle lettre ordonnance bilans - LRAR, phase E" },
+      { "valeur": "4409947", "pourquoi": "modèle Lettre réclamation DCA démat, phase E" },
+      { "valeur": "4452835", "pourquoi": "modèle Non opp fusion, phase E" },
+      { "valeur": "200", "pourquoi": "modèle Bodacc (état des créances), phase E" },
+      { "valeur": "171", "pourquoi": "modèle GROSSE, phase E" },
+      { "valeur": "4447948", "pourquoi": "modèle demande de frais req relevé de forclusion, phase E" },
+      { "valeur": "4452834", "pourquoi": "modèle Non opp réd. capital sans dépôt, phase E" },
+      { "valeur": "190", "pourquoi": "modèle MINUTE, phase E" },
+      { "valeur": "193", "pourquoi": "modèle convocation - LRAR, phase E" },
+      { "valeur": "2067720", "pourquoi": "modèle Courrier de rappel pour dépôt RBE, phase E" },
+      { "valeur": "4434755", "pourquoi": "modèle État des frais d'une procédure, à l'acte, phase E" },
+      { "valeur": "1715544", "pourquoi": "modèle notification ordonnance JC2, phase E" },
+      { "valeur": "196", "pourquoi": "modèle SIMPLE PROJET, phase E" },
+      { "valeur": "4434756", "pourquoi": "modèle Répartition CHORUS d'une procédure, à l'acte, phase E" },
+      { "valeur": "4434824", "pourquoi": "modèle Répartition CHORUS d'une procédure, au forfait, phase E" },
+      { "valeur": "4452836", "pourquoi": "modèle Non Opp TUPA sans avis, phase E" },
+      { "valeur": "4434823", "pourquoi": "modèle État des frais d'une procédure, au forfait, phase E" },
+      { "valeur": "4448511", "pourquoi": "modèle Facture, phase P" },
+      { "valeur": "4436034", "pourquoi": "modèle lettre d'envoi formalité RCS, phase P" },
+      { "valeur": "4347836", "pourquoi": "modèle Courrier retour DCA, phase E" },
+      { "valeur": "4409112", "pourquoi": "modèle Courrier régul BE 47_1, phase E" },
+      { "valeur": "4447954", "pourquoi": "modèle notification désistement IP, phase E" }
+    ],
+    "groupe": [
+      { "valeur": "05BAC9E1-EDDD-4B91-AB4B-E315180E33B4", "pourquoi": "groupe d'impression, 91 recommandé(s)" },
+      { "valeur": "06AEFAFC-1784-644D-8A79-A8B6B9D71706", "pourquoi": "groupe d'impression, 37 recommandé(s)" },
+      { "valeur": "A315747F-80E1-414F-82BA-DBC047D2DC6F", "pourquoi": "groupe d'impression, 22 recommandé(s)" },
+      { "valeur": "9BD2D328-090A-4F4E-AF6B-96FFA3895FC9", "pourquoi": "groupe d'impression, 9 recommandé(s)" }
+    ],
+    "enrolement": [
+      { "valeur": "201", "pourquoi": "enrôlement dématérialisé, état 4" },
+      { "valeur": "200", "pourquoi": "enrôlement dématérialisé, état 4" },
+      { "valeur": "199", "pourquoi": "enrôlement dématérialisé, état 4" },
+      { "valeur": "198", "pourquoi": "enrôlement dématérialisé, état 4" },
+      { "valeur": "197", "pourquoi": "enrôlement dématérialisé, état 4" },
+      { "valeur": "196", "pourquoi": "enrôlement dématérialisé, état 4" }
+    ],
+    "roleDepot": [
+      { "valeur": "2026CI00021", "pourquoi": "instance récente" },
+      { "valeur": "2026CI00018", "pourquoi": "instance récente" },
+      { "valeur": "2026OP01723", "pourquoi": "instance récente" },
+      { "valeur": "2026OP01716", "pourquoi": "instance récente" },
+      { "valeur": "2026OP01715", "pourquoi": "instance récente" },
+      { "valeur": "2026JC01265", "pourquoi": "instance récente" }
+    ],
+    "modeleCourriel": [
+      { "valeur": "ASS", "pourquoi": "modèle de courriel du greffe" },
+      { "valeur": "CA", "pourquoi": "modèle de courriel du greffe" },
+      { "valeur": "CLOT_LISTE_PREPARATOIRE", "pourquoi": "modèle de courriel du greffe" },
+      { "valeur": "Convocation", "pourquoi": "modèle de courriel du greffe" },
+      { "valeur": "Copie CEP - demande de provision", "pourquoi": "modèle de courriel du greffe" },
+      { "valeur": "CREJET", "pourquoi": "modèle de courriel du greffe" }
+    ],
+    "facture": [
+      { "valeur": "25-086228", "pourquoi": "montant le plus élevé ; le plus d'articles" },
+      { "valeur": "23-076630", "pourquoi": "montant le plus élevé" },
+      { "valeur": "26-019791", "pourquoi": "avoir (montant négatif)" },
+      { "valeur": "26-019492", "pourquoi": "avoir (montant négatif)" },
+      { "valeur": "24-010068", "pourquoi": "montant nul" },
+      { "valeur": "26-022862", "pourquoi": "la plus récente" },
+      { "valeur": "26-022861", "pourquoi": "la plus récente" },
+      { "valeur": "23-065814", "pourquoi": "le plus d'articles" }
+    ],
+    "piece": [
+      { "valeur": "10473556-a974-4465-95fb-4f6509b15d72", "pourquoi": "piece numerisee, doc" },
+      { "valeur": "3217fcd2-25ff-44e3-9a31-edc920e18f9c", "pourquoi": "piece numerisee, pdf" },
+      { "valeur": "59452515-bc7c-43ee-b31f-22792a73f1f2", "pourquoi": "piece numerisee, pdf" },
+      { "valeur": "686bfbc2-3761-4a68-a7bd-6faa509edf5a", "pourquoi": "piece numerisee, doc" },
+      { "valeur": "a0dec533-8f9b-41a2-a589-dfd02181533d", "pourquoi": "piece numerisee, doc" },
+      { "valeur": "fbb383a5-39a8-41bc-95c0-eaf22f4c8a37", "pourquoi": "piece numerisee, doc" }
+    ],
+    "flux": [
+      { "valeur": "89220", "pourquoi": "depot de comptes dématérialisé" },
+      { "valeur": "89216", "pourquoi": "depot de comptes dématérialisé" },
+      { "valeur": "89210", "pourquoi": "depot de comptes dématérialisé" },
+      { "valeur": "89009", "pourquoi": "depot de comptes dématérialisé" },
+      { "valeur": "88821", "pourquoi": "depot de comptes dématérialisé" }
+    ],
+    "idDossier": [
+      { "valeur": "18249", "pourquoi": "dossier 1995B00907" },
+      { "valeur": "700", "pourquoi": "dossier 2001C00005" },
+      { "valeur": "13105", "pourquoi": "dossier 1997B00387" },
+      { "valeur": "9937", "pourquoi": "dossier 1998B00658" },
+      { "valeur": "178876", "pourquoi": "dossier 2021B01590" },
+      { "valeur": "75236", "pourquoi": "dossier 1999B00128" }
+    ],
+    "reglage": [
+      { "valeur": "4D_TOUR_ADJ_1", "pourquoi": "reglage du greffe" },
+      { "valeur": "4D_TOUR_ADJ_2", "pourquoi": "reglage du greffe" },
+      { "valeur": "4D_TOUR_ADJ_3", "pourquoi": "reglage du greffe" },
+      { "valeur": "4D_TOUR_ADJ_4", "pourquoi": "reglage du greffe" },
+      { "valeur": "4D_TOUR_ADJ_N", "pourquoi": "reglage du greffe" },
+      { "valeur": "4D_TOUR_MAND_1", "pourquoi": "reglage du greffe" }
+    ],
+    "fonction": [
+      { "valeur": "LNUMCM", "pourquoi": "liste des numeros manquants" },
+      { "valeur": "PROC_DCA", "pourquoi": "ecran des comptes annuels" }
+    ]
+  },
+  "parametres": {
+    "GET /ecrans-main/{greffe}/dossiers/{numero}": [
+      "numero={dossier}"
+    ],
+    "GET /ecrans-main/{greffe}/dossiers/{numero}/informations": [
+      "numero={dossier}"
+    ],
+    "GET /ecrans-main/{greffe}/dossiers/{numero}/pieces": [
+      "numero={dossier}"
+    ],
+    "GET /ecrans-main/{greffe}/affaires/{numero}": [
+      "numero={procedure}",
+      "numero={instance}",
+      "numero={inscription}",
+      "numero={dossier:3}"
+    ],
+    "GET /ecrans-main/{greffe}/encaissements/{dossier}": [
+      "dossier={dossierFacture}",
+      "dossier={dossier:6}"
+    ],
+    "GET /ecrans-main/{greffe}/factures/{dossier}": [
+      "dossier={dossierFacture}",
+      "dossier={dossier:6}"
+    ],
+    "GET /ecrans-main/{greffe}/clients/{id}": [
+      "id={client}",
+      "id={clientPc}"
+    ],
+    "GET /ecrans-main/{greffe}/commandes-web/guichet/clients": [
+      "",
+      "texte=MAR",
+      "texte={siren:3}"
+    ],
+    "GET /ecrans-main/{greffe}/commandes-web/guichet/propositions": [
+      "",
+      "dossier={idDossier}"
+    ],
+    "GET /ecrans-main/{greffe}/consultation-jud/{id}/xml": [
+      "id={enrolement}"
+    ],
+    "GET /ecrans-main/{greffe}/depots-jud/{role}/codes": [
+      "role={roleDepot}",
+      "role={instance}"
+    ],
+    "GET /ecrans-generes/{greffe}/demandes/{id}/editions": [
+      "id={idDemande}"
+    ],
+    "GET /ecrans-generes/{greffe}/editions/{id}/document": [
+      "id={edition}"
+    ],
+    "GET /ecrans-generes/{greffe}/pieces-numerisees/{guid}/document": [
+      "guid={piece}"
+    ],
+    "GET /editions/{greffe}/bordereau-lrar/{groupe}": [
+      "groupe={groupe}&date=2026-12-01"
+    ],
+    "GET /editions/{greffe}/releve-compte-pc/{client:int}": [
+      "client={clientPc}&au=2026-12-01",
+      "client={clientPc}&au=2026-12-01&partiel=true",
+      "client={client:2}"
+    ],
+    "GET /numerotation/{greffe}/manquants": [
+      "",
+      "annee=2026"
+    ],
+    "GET /socle/greffes/{code}": [
+      "code=3801"
+    ],
+    "GET /socle/greffes/{code}/base": [
+      "code=3801"
+    ],
+    "GET /socle/greffes/{code}/historique": [
+      "code=3801"
+    ],
+    "GET /socle/greffes/{code}/reprise": [
+      "code=3801"
+    ],
+    "GET /socle/greffes/{greffe}/chaines/totaux": [
+      "",
+      "chaine=FACTURE"
+    ],
+    "GET /socle/greffes/{greffe}/editions-attente": [
+      "",
+      "numero={dossier:12}"
+    ],
+    "GET /socle/greffes/{greffe}/modeles-courriel/{type}": [
+      "type={modeleCourriel}"
+    ],
+    "GET /socle/greffes/{greffe}/reglages/{reglage}": [
+      "reglage={reglage}"
+    ],
+    "GET /socle/{greffe}/analyses-depots/dossier/{dossier}": [
+      "dossier={dossier}"
+    ],
+    "GET /socle/{greffe}/analyses-depots/{flux?}": [
+      "flux={flux}"
+    ],
+    "GET /socle/ouverture/greffes": [
+      "codes=3801"
+    ],
+    "GET /socle/{greffe}/documents": [
+      "serveur=TEMOINS&session=1"
+    ],
+    "GET /socle/{greffe}/droits/verifier": [
+      "fonction={fonction}"
+    ]
+  },
+  "recherches": {
+    "POST /ecrans-main/{greffe}/demandes": [
+      {
+        "cle": "toutes",
+        "corps": {
+          "demande": null,
+          "client": null,
+          "processus": null,
+          "du": null,
+          "au": null,
+          "etats": [],
+          "enCours": false,
+          "plafond": 200
+        }
+      },
+      {
+        "cle": "en cours",
+        "corps": {
+          "demande": null,
+          "client": null,
+          "processus": null,
+          "du": null,
+          "au": null,
+          "etats": [],
+          "enCours": true,
+          "plafond": 200
+        }
+      },
+      {
+        "cle": "demande={demande}",
+        "corps": {
+          "demande": "{demande}",
+          "client": null,
+          "processus": null,
+          "du": null,
+          "au": null,
+          "etats": [],
+          "enCours": false,
+          "plafond": 200
+        }
+      },
+      {
+        "cle": "client=MAR",
+        "corps": {
+          "demande": null,
+          "client": "MAR",
+          "processus": null,
+          "du": null,
+          "au": null,
+          "etats": [],
+          "enCours": false,
+          "plafond": 200
+        }
+      },
+      {
+        "cle": "du 01/06 au 31/12/2026",
+        "corps": {
+          "demande": null,
+          "client": null,
+          "processus": null,
+          "du": "2026-06-01",
+          "au": "2026-12-31",
+          "etats": [],
+          "enCours": false,
+          "plafond": 200
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/arrivees": [
+      {
+        "cle": "toutes",
+        "corps": {
+          "numero": null,
+          "nom": null,
+          "references": null,
+          "mode": null,
+          "case": null,
+          "du": null,
+          "au": null,
+          "paiementJoint": false,
+          "nonNumerise": false,
+          "plafond": 200
+        }
+      },
+      {
+        "cle": "numero={arrivee}",
+        "corps": {
+          "numero": "{arrivee}",
+          "nom": null,
+          "references": null,
+          "mode": null,
+          "case": null,
+          "du": null,
+          "au": null,
+          "paiementJoint": false,
+          "nonNumerise": false,
+          "plafond": 200
+        }
+      },
+      {
+        "cle": "nom=MAR",
+        "corps": {
+          "numero": null,
+          "nom": "MAR",
+          "references": null,
+          "mode": null,
+          "case": null,
+          "du": null,
+          "au": null,
+          "paiementJoint": false,
+          "nonNumerise": false,
+          "plafond": 200
+        }
+      },
+      {
+        "cle": "non numérisées",
+        "corps": {
+          "numero": null,
+          "nom": null,
+          "references": null,
+          "mode": null,
+          "case": null,
+          "du": null,
+          "au": null,
+          "paiementJoint": false,
+          "nonNumerise": true,
+          "plafond": 200
+        }
+      },
+      {
+        "cle": "du 01/06 au 31/12/2026",
+        "corps": {
+          "numero": null,
+          "nom": null,
+          "references": null,
+          "mode": null,
+          "case": null,
+          "du": "2026-06-01",
+          "au": "2026-12-31",
+          "paiementJoint": false,
+          "nonNumerise": false,
+          "plafond": 200
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/actes": [
+      {
+        "cle": "tous",
+        "corps": {
+          "numero": "",
+          "abreges": [],
+          "categorie": "",
+          "du": null,
+          "au": null,
+          "sansDocument": false,
+          "plafond": 200
+        }
+      },
+      {
+        "cle": "numero={dossier:12}",
+        "corps": {
+          "numero": "{dossier:12}",
+          "abreges": [],
+          "categorie": "",
+          "du": null,
+          "au": null,
+          "sansDocument": false,
+          "plafond": 200
+        }
+      },
+      {
+        "cle": "sans document",
+        "corps": {
+          "numero": "",
+          "abreges": [],
+          "categorie": "",
+          "du": null,
+          "au": null,
+          "sansDocument": true,
+          "plafond": 200
+        }
+      },
+      {
+        "cle": "en 2025",
+        "corps": {
+          "numero": "",
+          "abreges": [],
+          "categorie": "",
+          "du": "2025-01-01",
+          "au": "2025-12-31",
+          "sansDocument": false,
+          "plafond": 200
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/archivage": [
+      { "cle": "type A", "corps": { "du": "1980-01-01", "au": "2026-12-31", "typeRcs": "A", "liste": null } },
+      { "cle": "type B", "corps": { "du": "1980-01-01", "au": "2026-12-31", "typeRcs": "B", "liste": null } },
+      { "cle": "en 2024, type B", "corps": { "du": "2024-01-01", "au": "2024-12-31", "typeRcs": "B", "liste": null } },
+      { "cle": "sans date", "corps": { "du": null, "au": null, "typeRcs": null, "liste": null } }
+    ],
+    "POST /ecrans-main/{greffe}/audiences-supprimees/recherche": [
+      { "cle": "audiences, par date d'audience", "corps": { "cabinets": false, "audienceDu": "1990-01-01", "audienceAu": "2027-12-31", "max": 200 } },
+      { "cle": "audiences, par date de suppression", "corps": { "cabinets": false, "suppressionDu": "1990-01-01", "suppressionAu": "2027-12-31", "max": 200 } },
+      { "cle": "cabinets, par date d'audience", "corps": { "cabinets": true, "audienceDu": "1990-01-01", "audienceAu": "2027-12-31", "max": 200 } },
+      { "cle": "sans date", "corps": { "cabinets": false, "max": 200 } }
+    ],
+    "POST /ecrans-main/{greffe}/bodacc/recherche": [
+      {
+        "cle": "texte={siren:6}",
+        "corps": {
+          "texte": "{siren:6}"
+        }
+      },
+      {
+        "cle": "texte=SARL",
+        "corps": {
+          "texte": "SARL"
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/cloture": [
+      {
+        "cle": "toutes",
+        "corps": {
+          "du": null,
+          "au": null
+        }
+      },
+      {
+        "cle": "en 2026",
+        "corps": {
+          "du": "2026-01-01",
+          "au": "2026-12-31"
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/cloture/enrolements": [
+      {
+        "cle": "toutes",
+        "corps": {
+          "du": null,
+          "au": null
+        }
+      },
+      {
+        "cle": "en 2026",
+        "corps": {
+          "du": "2026-01-01",
+          "au": "2026-12-31"
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/cloture/convocations-a-imprimer": [
+      {
+        "cle": "—",
+        "corps": {}
+      }
+    ],
+    "POST /ecrans-main/{greffe}/commandes-web/apercu": [
+      {
+        "cle": "commande={commande}, KBIS",
+        "corps": {
+          "piece": {
+            "commande": "#{commande}",
+            "maquette": "KBIS"
+          },
+          "valeurs": {}
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/commandes-web/decision": [
+      {
+        "cle": "commande={commande}",
+        "corps": {
+          "commande": "#{commande}",
+          "valeurs": {}
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/commandes-web/destinataire": [
+      {
+        "cle": "commande={commande}",
+        "corps": "#{commande}"
+      }
+    ],
+    "POST /ecrans-main/{greffe}/commandes-web/destinataire/localites": [
+      {
+        "cle": "38000",
+        "corps": {
+          "codePostal": "38000"
+        }
+      },
+      {
+        "cle": "38500",
+        "corps": {
+          "codePostal": "38500"
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/commandes-web/destinataire/voies": [
+      {
+        "cle": "38000, BLANC",
+        "corps": {
+          "codePostal": "38000",
+          "codeInsee": "38185",
+          "saisie": "BLANC"
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/commandes-web/enveloppe": [
+      {
+        "cle": "commande={commande}",
+        "corps": "#{commande}"
+      }
+    ],
+    "POST /ecrans-main/{greffe}/commandes-web/preparer": [
+      {
+        "cle": "commande={commande}",
+        "corps": {
+          "commandes": [
+            "#{commande}"
+          ]
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/commandes-web/propositions": [
+      {
+        "cle": "siren={siren:6}",
+        "corps": {
+          "siren": "{siren:6}",
+          "nom": "",
+          "gestion": "",
+          "texte": ""
+        }
+      },
+      {
+        "cle": "nom=MARTIN",
+        "corps": {
+          "siren": "",
+          "nom": "MARTIN",
+          "gestion": "",
+          "texte": ""
+        }
+      },
+      {
+        "cle": "gestion={dossier:6}",
+        "corps": {
+          "siren": "",
+          "nom": "",
+          "gestion": "{dossier:6}",
+          "texte": ""
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/commandes-web/tableau": [
+      {
+        "cle": "ATraiter",
+        "corps": {
+          "tableau": "ATraiter"
+        }
+      },
+      {
+        "cle": "EnAttente",
+        "corps": {
+          "tableau": "EnAttente"
+        }
+      },
+      {
+        "cle": "Validee",
+        "corps": {
+          "tableau": "Validee"
+        }
+      },
+      {
+        "cle": "Manuelles",
+        "corps": {
+          "tableau": "Manuelles"
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/controle-vidiged": [
+      {
+        "cle": "tous",
+        "corps": {
+          "greffes": [],
+          "bases": []
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/requisitions/commande": [
+      {
+        "cle": "demande={demande}",
+        "corps": {
+          "numeroDemande": "{demande}"
+        }
+      }
+    ],
+    "POST /ecrans-main/{greffe}/requisitions/entreprises": [
+      {
+        "cle": "siren={siren}",
+        "corps": {
+          "raisonSociale": "",
+          "siren": "{siren}",
+          "numVoie": "",
+          "adresse": "",
+          "codePostal": "",
+          "ville": "",
+          "inclureRadies": true,
+          "limite": 100
+        }
+      },
+      {
+        "cle": "raison=MAR",
+        "corps": {
+          "raisonSociale": "MAR",
+          "siren": "",
+          "numVoie": "",
+          "adresse": "",
+          "codePostal": "",
+          "ville": "",
+          "inclureRadies": true,
+          "limite": 100
+        }
+      },
+      {
+        "cle": "raison=MAR, sans les radiés",
+        "corps": {
+          "raisonSociale": "MAR",
+          "siren": "",
+          "numVoie": "",
+          "adresse": "",
+          "codePostal": "",
+          "ville": "",
+          "inclureRadies": false,
+          "limite": 100
+        }
+      },
+      {
+        "cle": "ville=GRENOBLE",
+        "corps": {
+          "raisonSociale": "",
+          "siren": "",
+          "numVoie": "",
+          "adresse": "",
+          "codePostal": "",
+          "ville": "GRENOBLE",
+          "inclureRadies": true,
+          "limite": 100
+        }
+      }
+    ]
+  },
+  "ecartees": {
+    "GET /recopie/{greffe}/historique": "n'ouvre que si la recopie V2/V3 est en service, ce qu'aucune base de dev n'a ; le lot 10 la retire (bancs Recopie*Check)",
+    "GET /recopie/{greffe}/demandes/{id}": "n'ouvre que si la recopie V2/V3 est en service, ce qu'aucune base de dev n'a ; le lot 10 la retire (bancs Recopie*Check)",
+    "GET /recopie/{greffe}/arrivees/{numero}": "n'ouvre que si la recopie V2/V3 est en service, ce qu'aucune base de dev n'a ; le lot 10 la retire (bancs Recopie*Check)",
+    "GET /recopie/{greffe}/anciens-numeros": "n'ouvre que si la recopie V2/V3 est en service, ce qu'aucune base de dev n'a ; le lot 10 la retire (bancs Recopie*Check)",
+    "GET /recopie/{greffe}/anciennes-reprises": "n'ouvre que si la recopie V2/V3 est en service, ce qu'aucune base de dev n'a ; le lot 10 la retire (bancs Recopie*Check)",
+    "GET /recopie/{greffe}/retour": "n'ouvre que si la recopie V2/V3 est en service, ce qu'aucune base de dev n'a ; le lot 10 la retire (bancs Recopie*Check)",
+    "GET /ecrans-generes/{greffe}/retours-demat/{id}/pieces/{nature}": "aucun accusé de La Poste dans la base figée (edi.PieceLrar est vide) : rien à demander (banc EcransGeneresBaseCheck)",
+    "GET /jarvitel/mains/{fil}/demandes/{demande}": "échange vivant avec Jarvitel, en mémoire du serveur : rien n'est lu dans la base",
+    "GET /jarvitel/mains/{fil}/outils": "échange vivant avec Jarvitel, en mémoire du serveur : rien n'est lu dans la base",
+    "GET /jarvitel/relais/messages": "échange vivant avec Jarvitel, en mémoire du serveur : rien n'est lu dans la base",
+    "GET /socle/{greffe}/boite-jarvitel/joignable": "échange vivant avec Jarvitel, en mémoire du serveur : rien n'est lu dans la base",
+    "GET /socle/{greffe}/boite-jarvitel/messages/{message:long}/reponse": "échange vivant avec Jarvitel, en mémoire du serveur : rien n'est lu dans la base",
+    "GET /socle/{greffe}/mains-jarvitel/appels": "échange vivant avec Jarvitel, en mémoire du serveur : rien n'est lu dans la base",
+    "GET /recherche/nationale/{greffe}": "lit l'index national (autre conteneur Docker), pas la base du greffe : bancs RechercheNationaleCheck et RechercheNationaleRouteCheck",
+    "GET /recherche/nationale/{greffe}/greffes": "lit l'index national (autre conteneur Docker), pas la base du greffe : bancs RechercheNationaleCheck et RechercheNationaleRouteCheck",
+    "GET /sante": "dit le nombre de migrations jouées et la dernière : change à chaque lot, par nature",
+    "GET /socle/{greffe}/documents/{id:int}": "lit un fichier du disque du poste, pas la base",
+    "GET /socle/greffes/{greffe}/courriels/{suivi:guid}": "aucun courriel envoyé dans la base figée : rien à demander (banc SocleCourrielsCheck)",
+    "GET /socle/supervision/erreurs/{suivi}": "aucune erreur au journal de la base figée : rien à demander (banc SocleSupervisionCheck)",
+    "POST /ecrans-main/{greffe}/commandes-web/consultation": "appelle Infogreffe, hors du poste (banc CommandesWebCheck)",
+    "POST /jarvitel/mains/{fil}/lire/{outil}": "échange vivant avec Jarvitel : ses lectures passent par les routes ci-dessus",
+    "POST /socle/greffes/{code}/aiguillage": "dit si une affaire vit en V2 ou en V3 pendant la bêta, que le lot 10 retire (banc SocleAiguillageCheck)"
+  },
+  "ecritures": [
+    "POST /ecrans-generes/{greffe}/editions/{id}/document",
+    "POST /ecrans-generes/{greffe}/{procedure}/gestes",
+    "POST /ecrans-generes/{greffe}/{procedure}/lots",
+    "POST /ecrans-main/{greffe}/actes/sans-document",
+    "POST /ecrans-main/{greffe}/acteurs/coordonnees",
+    "POST /ecrans-main/{greffe}/actualites/gestes",
+    "POST /ecrans-main/{greffe}/archivage/bordereau",
+    "POST /ecrans-main/{greffe}/arrivees/enregistrer",
+    "POST /ecrans-main/{greffe}/audiences/creer",
+    "POST /ecrans-main/{greffe}/clients/enregistrer",
+    "POST /ecrans-main/{greffe}/cloture/convocations-requete",
+    "POST /ecrans-main/{greffe}/cloture/courrier-debiteurs",
+    "POST /ecrans-main/{greffe}/cloture/enrolement-requete",
+    "POST /ecrans-main/{greffe}/cloture/enrolement-so",
+    "POST /ecrans-main/{greffe}/cloture/liste-preparatoire",
+    "POST /ecrans-main/{greffe}/cloture/recapitulatif-requetes",
+    "POST /ecrans-main/{greffe}/coffre-fort/retransmettre",
+    "POST /ecrans-main/{greffe}/commandes-web/creer-non-inscrit",
+    "POST /ecrans-main/{greffe}/commandes-web/destinataire/corriger",
+    "POST /ecrans-main/{greffe}/commandes-web/enveloppe/envoyer",
+    "POST /ecrans-main/{greffe}/commandes-web/guichet/annuler",
+    "POST /ecrans-main/{greffe}/commandes-web/guichet/client",
+    "POST /ecrans-main/{greffe}/commandes-web/guichet/creer",
+    "POST /ecrans-main/{greffe}/commandes-web/guichet/valider",
+    "POST /ecrans-main/{greffe}/commandes-web/imprimante-par-defaut",
+    "POST /ecrans-main/{greffe}/commandes-web/lancer-automate",
+    "POST /ecrans-main/{greffe}/commandes-web/mettre-en-attente",
+    "POST /ecrans-main/{greffe}/commandes-web/rejeter",
+    "POST /ecrans-main/{greffe}/commandes-web/valider",
+    "POST /ecrans-main/{greffe}/consultation-jud/traiter",
+    "POST /ecrans-main/{greffe}/controle-vidiged/gestes",
+    "POST /ecrans-main/{greffe}/demandes/supprimer-etat-en-cours",
+    "POST /ecrans-main/{greffe}/depots-jud/deposer",
+    "POST /ecrans-main/{greffe}/dossiers/{numero}/informations",
+    "POST /ecrans-main/{greffe}/encaissements",
+    "POST /ecrans-main/{greffe}/factures",
+    "POST /ecrans-main/{greffe}/ged-judiciaire/modifier",
+    "POST /ecrans-main/{greffe}/imprimantes/declarer",
+    "POST /ecrans-main/{greffe}/pieces-dematerialisees/etat",
+    "POST /ecrans-main/{greffe}/redaction/valider",
+    "POST /ecrans-main/{greffe}/requisitions/terminer",
+    "POST /ecrans-main/{greffe}/scanners/activer",
+    "POST /ecrans-main/{greffe}/scanners/declarer",
+    "POST /ecrans-main/{greffe}/scanners/defaut",
+    "POST /jarvitel/mains/{fil}/agir/{outil}",
+    "POST /jarvitel/relais/messages/{message:long}/reponse",
+    "POST /jarvitel/relais/vie",
+    "POST /numerotation/{greffe}/numeros",
+    "POST /numerotation/{greffe}/restitutions",
+    "POST /recopie/{greffe}/ecarts/{id}/traite",
+    "POST /recopie/{greffe}/mises-de-cote/relancer",
+    "POST /recopie/{greffe}/retour",
+    "POST /socle/defauts",
+    "POST /socle/erreurs",
+    "POST /socle/greffes/{greffe}/chaines/clotures",
+    "POST /socle/greffes/{greffe}/chaines/controle",
+    "POST /socle/greffes/{greffe}/chaines/ouverture",
+    "POST /socle/greffes/{greffe}/chaines/purge",
+    "POST /socle/greffes/{greffe}/editions-attente",
+    "POST /socle/greffes/{greffe}/listes-diffusion",
+    "POST /socle/greffes/{greffe}/modeles-courriel",
+    "POST /socle/supervision/traitements/relancer",
+    "POST /socle/version/erreurs-demarrage",
+    "POST /socle/{greffe}/analyses-depots/avis",
+    "POST /socle/{greffe}/analyses-depots/{flux?}",
+    "POST /socle/{greffe}/boite-jarvitel/messages",
+    "POST /socle/{greffe}/comptes/creer",
+    "POST /socle/{greffe}/comptes/desactiver",
+    "POST /socle/{greffe}/comptes/modifier",
+    "POST /socle/{greffe}/comptes/role",
+    "POST /socle/{greffe}/comptes/supprimer",
+    "POST /socle/{greffe}/mains-jarvitel/appels/{appel}/resultat",
+    "POST /socle/{greffe}/mains-jarvitel/fin",
+    "POST /socle/{greffe}/session",
+    "PUT /jarvitel/relais/echanges/{echange:long}/fil",
+    "PUT /recherche/visibilite",
+    "PUT /recopie/{greffe}/retour/responsable",
+    "PUT /recopie/{greffe}/retour/types",
+    "PUT /socle/certificat",
+    "PUT /socle/greffes/{code}/fuseau",
+    "PUT /socle/greffes/{code}/passage",
+    "PUT /socle/greffes/{greffe}/listes-diffusion/{id:int}",
+    "PUT /socle/greffes/{greffe}/listes-diffusion/{id:int}/actif",
+    "PUT /socle/greffes/{greffe}/modeles-courriel/{type}",
+    "PUT /socle/greffes/{greffe}/modeles-courriel/{type}/actif",
+    "PUT /socle/greffes/{greffe}/reglages/{reglage}",
+    "PUT /socle/{greffe}/documents/{id:int}/reception",
+    "PUT /socle/{greffe}/preferences"
+  ],
+  "ecrans": {
+    "PROC_CLIEVOLSOLDE": [
+      { "Date de début": "01/01/2015", "Date de fin": "31/12/2026", "Type de comptes": "Comptes PC" }
+    ],
+    "PROC_CLILISTE": [
+      { "Statut": "Actif" },
+      { "Statut": "Actif et en sommeil" },
+      { "Type de clients": "PC et WEB" },
+      { "Type d'édition": "Sans adresse" }
+    ],
+    "PROC_COMPO": [
+      { "Date de l'audience": "2026-05-20" },
+      { "Date de l'audience": "2022-03-29" },
+      { "Date de l'audience": "2004-05-12" }
+    ],
+    "PROC_COMPTA_EDIT": [
+      { "Exercice": "E2021" },
+      { "Exercice": "E2021", "Journaux": "LCL" }
+    ],
+    "PROC_COMPTA_RECHERCHE": [
+      { "Exercice": "E2021" },
+      { "Exercice": "E2021", "Journal": "CAISSE" }
+    ],
+    "PROC_CREANCESREEDIT": [
+      { "N° PC": "2004RJ0181" },
+      { "N° PC": "2023RJ0021" },
+      { "N° PC": "2004RJ0277", "Contestations": "oui" }
+    ],
+    "PROC_ETAT_RAPPROCHEMENT": [
+      { "Exercice": "E2021", "Compte de banque": "53000000" },
+      { "Exercice": "E2021", "Compte de banque": "51200000", "Écritures": "Pointées" }
+    ],
+    "PROC_EXPERTECRITURES": [
+      { "N° d'expertise": "2000E00022" },
+      { "N° d'instance": "1999R00676" }
+    ],
+    "PROC_GCONV": [
+      { "Date de l'audience": "2026-04-09" },
+      { "Date de l'audience": "2026-04-23" },
+      { "Date de l'audience": "2025-11-27" }
+    ],
+    "PROC_IMPLEG": [
+      { "Date de l'audience": "2025-07-11" },
+      { "Date de l'audience": "2026-03-31" },
+      { "Date de l'audience": "2013-12-24" }
+    ],
+    "PROC_LISTE_DELIBERES": [
+      { "Délibérés au": "2026-12-31", "Durée du délibéré en jours": "1", "Contentieux": "oui", "Procédures Collectives": "oui", "Référés": "oui", "Date d'enrôlement min": "1980-01-01" }
+    ],
+    "PROC_MPCS": [
+      { "Date de l'audience": "2026-06-17" },
+      { "Date de l'audience": "2012-02-14" },
+      { "Date de l'audience": "2012-01-10" }
+    ],
+    "PROC_JCAISSE": [
+      { "Période": "01/01/1980|31/12/2026" }
+    ],
+    "PROC_NONUTIL": [
+      { "Période": "01/01/2025|31/12/2026", "Sur date d'affaire": "oui" }
+    ],
+    "PROC_PCLENCAISS": [
+      { "Période": "01/01/1980|31/12/2026" }
+    ],
+    "PROC_PCCHANGEPYEUR": [
+      { "N° PC": "1997RJ0570" },
+      { "N° PC": "2001RJ0209" }
+    ],
+    "PROC_PCREPART": [
+      { "Période": "01/01/1980|31/12/2026", "Sur une période": "oui" },
+      { "Période": "01/01/1980|31/12/2026", "Sur une période": "oui", "Huissier": "oui" }
+    ],
+    "PROC_PREAUD": [
+      { "Date de l'audience": "2026-05-20" },
+      { "Date de l'audience": "2004-05-12" },
+      { "Date de l'audience": "2026-05-20", "Mode": "Cabinet" },
+      { "Date de l'audience": "2026-06-17", "Mode": "Procédures collectives" }
+    ],
+    "PROC_REDA_MASSE": [
+      { "Date de l'audience": "2026-04-20" },
+      { "Date de l'audience": "2022-12-21" },
+      { "Date de l'audience": "2000-11-08" }
+    ],
+    "PROC_REGENLIGNE": [
+      { "N° de demande": "D2634500047" },
+      { "N° de demande": "D2634400110" },
+      { "N° de demande": "D2633800077" }
+    ],
+    "PROC_RETAUD": [
+      { "Date de l'audience": "2016-12-13" },
+      { "Date de l'audience": "2022-03-29" },
+      { "Date de l'audience": "2004-05-18" }
+    ],
+    "PROC_STATS": [
+      { "Période": "01/01/1980|31/12/2026" },
+      { "Période": "01/01/1980|31/12/2026", "Statistique": "Évolution du CA" }
+    ],
+    "PROC_VNOTIF": [
+      { "Date de début": "01/01/1990", "Date de fin": "31/12/2026" }
+    ]
+  },
+  "criteres": [
+    {
+      "libelle": "^période$",
+      "valeurs": [
+        "01/01/2022|31/12/2022"
+      ]
+    },
+    {
+      "libelle": "siren",
+      "valeurs": [
+        "{siren:2}"
+      ]
+    },
+    {
+      "libelle": "(n°|numéro).*(pc|procédure|prévention)",
+      "valeurs": [
+        "{procedure:3}"
+      ]
+    },
+    {
+      "libelle": "(n°|numéro).*(rôle|instance|mesure|expertise|casier|ip)|^instance liée",
+      "valeurs": [
+        "{instance:3}"
+      ]
+    },
+    {
+      "libelle": "inscription",
+      "valeurs": [
+        "{inscription:3}"
+      ]
+    },
+    {
+      "libelle": "facture",
+      "valeurs": [
+        "{facture:2}"
+      ]
+    },
+    {
+      "libelle": "(n°|numéro).*demande|^demande$",
+      "valeurs": [
+        "{demande:2}"
+      ]
+    },
+    {
+      "libelle": "gestion|dossier rcs|numéro de dossier",
+      "valeurs": [
+        "{dossier:3}"
+      ]
+    },
+    {
+      "libelle": "dernières années|durée",
+      "valeurs": [
+        "3"
+      ]
+    },
+    {
+      "libelle": "année \\(aa\\)",
+      "valeurs": [
+        "25"
+      ]
+    },
+    {
+      "libelle": "exercice|année",
+      "valeurs": [
+        "2025"
+      ]
+    },
+    {
+      "libelle": "^(date|audience|clôture|arrêté|délibérés|encaissé|pointée|créée|immatriculé|du$|au$).*|^(du|au)$",
+      "valeurs": [
+        "2026-06-30"
+      ]
+    },
+    {
+      "libelle": "montant|seuil|solde (à|de)|rompu",
+      "valeurs": [
+        "100"
+      ]
+    },
+    {
+      "libelle": "nom|dénomination|patronyme|désignation|libellé|ville|abrégé|client|avocat|huissier|juge|greffier|créancier|débiteur|commentaire|affaire|utilisateur",
+      "valeurs": [
+        "MAR"
+      ]
+    },
+    {
+      "libelle": "chambre",
+      "valeurs": [
+        "01"
+      ]
+    },
+    {
+      "libelle": "compte|code",
+      "valeurs": [
+        "4"
+      ]
+    },
+    {
+      "libelle": "inclus|inclure|exclure|seulement|afficher|toute|affichage|non soldées|favoris|sauf|en sommeil",
+      "valeurs": [
+        "oui"
+      ]
+    },
+    {
+      "libelle": "",
+      "valeurs": [
+        "1"
+      ]
+    }
+  ],
+  "neutralises": [
+    {
+      "route": "GET /socle/greffes/{code}/base",
+      "champ": "migrationsJouees",
+      "raison": "le nombre de migrations jouées change à chaque lot, par nature (le banc dit lesquelles sont nouvelles)"
+    },
+    {
+      "route": "GET /socle/greffes/{code}/base",
+      "champ": "derniereMigration",
+      "raison": "la même chose : le nom de la dernière"
+    },
+    {
+      "route": "POST /ecrans-main/{greffe}/commandes-web/*",
+      "champ": "commandes[].decision.version",
+      "raison": "jeton de concurrence : son empreinte contient le nom de la base ouverte (DecisionsCommandesWeb.cs:180), différent à chaque passage"
+    },
+    {
+      "route": "POST /ecrans-main/{greffe}/commandes-web/decision",
+      "champ": "version",
+      "raison": "le même jeton, rendu seul"
+    },
+    {
+      "route": "GET /ecrans-main/{greffe}/dossiers/{numero}/informations",
+      "champ": "circuit.version",
+      "raison": "jeton de concurrence : empreinte des noms de tables et des lignes brutes (EcritureInformationsDossier.cs:60) ; il change dès qu'une table change de nom, sans rien changer de ce que l'agent voit, comparé champ par champ"
+    }
+  ],
+  "ordreLibre": []
+}
