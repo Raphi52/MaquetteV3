@@ -39,6 +39,26 @@ public static class ModelesLotUn
         ["BORDACTE_1_IMP"] = "BORDACTE",
     };
 
+    /// <summary>Les modeles des editions a la demande (lot 24 du plan-9ec7f16d) et leur libelle dans RIG v2 (MODELE_LI_EDITION, MODELE_DOCUMENT) ; leurs donnees : FluxEditionsALaDemande.cs.
+    /// RIG v2 les porte par une ligne d'edition (LIGNE_EDITION) seule ; la V3 pose en plus la demande d'edition qui la designe, pour « Visualiser » (EditionsALaDemande.PoserAsync).</summary>
+    public static readonly IReadOnlyDictionary<string, string> ALaDemande = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["LCHRORC_1_IMP"] = "Registre chronologique",
+        ["LCHRORC_3_IMP"] = "Registre des formalités certifié",
+        ["PDAS_1_IMP"] = "Registre des dépôts d'actes",
+        ["ABODCP_1_IMP"] = "Certificat de parution au Bodacc",
+        ["EFORMA1_1_IMP"] = "Lettre d'envoi",
+        ["LBODCP_1_IMP"] = "Liste des certificats de parution au Bodacc",
+        ["ACJNREPONS_1_IMP"] = "Réponses du casier judiciaire",
+        ["ACJNREJET_1_IMP"] = "Demandes de casier rejetées",
+        ["ACSCJN_1_IMP"] = "Agents commerciaux sans casier judiciaire",
+    };
+
+    /// <summary>Un registre a une ligne par formalite, 269 dans celui du 14/10 au 31/12/2020 : la fusion « lot 1 » de RIG v2 (ProcEtapOcc.fusion) les ecrit toutes, celle des modeles RIG .html s'arrete a 100.</summary>
+    private const int ToutesLesLignes = 100_000;
+
+    private static bool Fabrique(string maquette) => Processus.ContainsKey(maquette) || ALaDemande.ContainsKey(maquette);
+
     // ------------------------------------------------------------------------------------------------------------- LA REPRISE DES MODELES
 
     /// <summary>Le dossier des modeles d'un greffe dans RIG v2 (GRF_PATH_MAQUETTE_LOT1) ; « Commun » : ceux des greffes qui n'ont pas le leur.</summary>
@@ -53,7 +73,7 @@ public static class ModelesLotUn
     {
         int lus = 0, ajoutes = 0, inchanges = 0;
         var absents = new List<string>();
-        foreach (var code in Processus.Keys)
+        foreach (var code in Processus.Keys.Concat(ALaDemande.Keys))
         {
             var chemin = new[] { ".docx", ".ht2" }.SelectMany(ext => new[] { dossier, commun }.OfType<string>().Select(d => Path.Combine(d, code + ext)))
                 .FirstOrDefault(File.Exists);
@@ -143,7 +163,18 @@ public static class ModelesLotUn
     /// espaces insecables) ; ProcOpeOcc._fusion change les espaces insecables d'un champ. Les noms sont mis au net une fois, ici.</summary>
     private static string Noms(string ht2)
     {
-        static string Net(string s) => WebUtility.HtmlDecode(s).Replace('\u00A0', ' ');
+        static string Net(string s) => Regex.Replace(WebUtility.HtmlDecode(s), @"\s+", " ");
+        // Le titre du fichier Word porte le debut du modele (« @@{~ réponses du CJN ~… ») : hors de la page, il ne se fusionne pas.
+        ht2 = Regex.Replace(ht2, "<title>.*?</title>", "<title></title>", RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        // « @@ » devant une marque : le bloc est la LIGNE du tableau qui la porte. Les modeles des greffes ont deja leurs marques autour du <tr> (3801) ; ceux du greffe d'essai (9995, « Commun »)
+        // les ont encore dans la premiere et la derniere cellule, et RIG v2 en imprime un tableau d'une seule ligne (183 pages pour les 75 formalites de l'edition 6514231).
+        ht2 = Regex.Replace(ht2, @"<tr\b(?:(?!<tr\b).)*?</tr>", m => m.Value.Contains("@@{", StringComparison.Ordinal) ? Ligne(m.Value) : m.Value, RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        static string Ligne(string ligne)
+        {
+            var ouvrent = string.Concat(Regex.Matches(ligne, @"@@(\{~[^~]*~|\{¤[^¤]*¤)", RegexOptions.CultureInvariant).Select(m => m.Groups[1].Value));
+            var ferment = string.Concat(Regex.Matches(ligne, @"¤\}|~\}", RegexOptions.CultureInvariant).Select(m => m.Value));
+            return ouvrent + Regex.Replace(ligne, @"@@(?:\{~[^~]*~|\{¤[^¤]*¤)|¤\}|~\}", "", RegexOptions.CultureInvariant) + ferment;
+        }
         ht2 = Regex.Replace(ht2, @"\{~([^~]*)~", m => "{~" + Net(m.Groups[1].Value) + "~", RegexOptions.CultureInvariant);
         ht2 = Regex.Replace(ht2, @"\{¤([^¤]*)¤", m => "{¤" + Net(m.Groups[1].Value) + "¤", RegexOptions.CultureInvariant);
         return Regex.Replace(ht2, @"\[([^\]<>]+)\]", m => "[" + Net(m.Groups[1].Value).Trim() + "]", RegexOptions.CultureInvariant);
@@ -176,12 +207,13 @@ public static class ModelesLotUn
     // ------------------------------------------------------------------------------------------------------------- LA FABRICATION
 
     /// <summary>Les donnees de l'edition, extraites de la base V3 (FluxReclamations.cs) ; null si une de ses entites manque.</summary>
-    public static Task<XmlDocument?> FluxAsync(SqlConnection cn, Edition e, DateTime maintenant, CancellationToken ct) => FluxEditionsRcs.LotUnAsync(cn, e, maintenant, ct);
+    public static Task<XmlDocument?> FluxAsync(SqlConnection cn, Edition e, DateTime maintenant, CancellationToken ct) 
+        => ALaDemande.ContainsKey(e.Maquette) ? FluxEditionsRcs.ALaDemandeAsync(cn, e, ct) : FluxEditionsRcs.LotUnAsync(cn, e, maintenant, ct);
 
     /// <summary>« Visualiser » d'une de ces editions que RIG v2 n'a pas produite (MaquettesV3.DocumentEditionAsync) ; null : la V3 ne la fabrique pas.</summary>
     public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int id, DateTime maintenant, CancellationToken ct)
     {
-        if (await EditionAsync(cn, id, ct) is not { } e || !Processus.ContainsKey(e.Maquette) || await ModeleAsync(cn, e.Maquette, ct) is not { } m
+        if (await EditionAsync(cn, id, ct) is not { } e || !Fabrique(e.Maquette) || await ModeleAsync(cn, e.Maquette, ct) is not { } m
             || await FluxAsync(cn, e, maintenant, ct) is not { } flux) return null;
         var (octets, extension) = await FabriquerAsync(cn, m, e, flux, maintenant, ct);
         return new DocumentEdition(Path.ChangeExtension(MoteurModelesHtml.NomFichier(e.Libelle.Length > 0 ? e.Libelle : e.Maquette), extension), null, octets);
@@ -226,7 +258,7 @@ public static class ModelesLotUn
             };
         var elements = new Dictionary<string, MoteurModelesHtml.ElementFusion>(images, StringComparer.Ordinal);
         if (sceau is not null) elements["SCEAU_LOT_UN"] = sceau with { Reference = "SCEAU_LOT_UN", ParDefaut = true };
-        var c = new MoteurModelesHtml.Contexte(greffe, new Dictionary<string, string>(), elements, null, false, date);
+        var c = new MoteurModelesHtml.Contexte(greffe, new Dictionary<string, string>(), elements, null, false, date, ALaDemande.ContainsKey(modele.Code) ? ToutesLesLignes : 100);
         return (MoteurModelesHtml.Fabriquer(m, flux, c).Octets, ".doc");
     }
 

@@ -23,6 +23,7 @@
     <Compile Include="DocumentsWord.cs" />
     <Compile Include="ModelesHtmlProcessus.cs" />
     <Compile Include="Reclamations.cs" />
+    <Compile Include="EditionsALaDemande.cs" />
     <Compile Include="Inscriptions.cs" />
     <Compile Include="DonneesModeles.cs" />
     <Compile Include="Kbis.cs" />

@@ -544,25 +544,7 @@ public static class CommandesInfogreffe
     private static async Task<int> LotOuvertAsync(GesteEnCours geste, CancellationToken ct)
     {
         var nom = await EcritureCommandesWeb.ReglageAsync(geste, "DIFFERE_PROCESSUS_CMD_WEB", ct);
-        int file;
-        object? auto, imprimante;
-        await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) f.FLEDT_ID_FLEDT, f.FLEDT_IMPRESSION_AUTO, f.FLEDT_IMPRIMANTE1,
-                   (SELECT TOP (1) t.TRTED_ID_TRTED FROM v2.TRAITEMENT_EDITION AS t WITH (UPDLOCK, HOLDLOCK) WHERE t.TRTED_ID_FLEDT = f.FLEDT_ID_FLEDT AND t.TRTED_CLOTURE = 0 ORDER BY t.TRTED_ID_TRTED)
-            FROM v2.FILE_EDITION AS f WHERE f.FLEDT_NOM_RIG = @n ORDER BY f.FLEDT_ID_FLEDT
-            """, ct, new SqlParameter("@n", (object?)nom ?? DBNull.Value)))
-        {
-            if (!await r.ReadAsync(ct)) throw new CommandeRefusee($"la file d'édition des commandes « {nom} » (réglage DIFFERE_PROCESSUS_CMD_WEB) n'existe pas dans ce greffe");
-            if (!r.IsDBNull(3)) return r.GetInt32(3);
-            (file, auto, imprimante) = (r.GetInt32(0), r[1], r[2]);
-        }
-        var lot = await geste.InsererAsync("v2.TRAITEMENT_EDITION", "TRTED_ID_TRTED", new Dictionary<string, object?>
-        {
-            ["TRTED_ID_FLEDT"] = file, ["TRTED_DATE_OUVERTURE"] = geste.Maintenant, ["TRTED_CLOTURE"] = false, ["TRTED_EN_COURS"] = false, ["TRTED_FIN_TRANSMISSION"] = false,
-            ["TRTED_IMPRESSION"] = false, ["TRTED_IMPRESSION_AUTO"] = auto is true, ["TRTED_IMPRIMANTE1"] = imprimante is DBNull ? null : imprimante, ["TRTED_REPARTIR"] = false,
-        }, ct);
-        await geste.EcrireAsync("UPDATE v2.FILE_EDITION SET FLEDT_ID_TRTED = @t WHERE FLEDT_ID_FLEDT = @f", ct, new SqlParameter("@t", lot), new SqlParameter("@f", file));
-        return lot;
+        return await EditionsALaDemande.LotOuvertAsync(geste, nom, ct) ?? throw new CommandeRefusee($"la file d'édition des commandes « {nom} » (réglage DIFFERE_PROCESSUS_CMD_WEB) n'existe pas dans ce greffe");
     }
 
     // ------------------------------------------------------------------------------------------------ jugements et ordonnances

@@ -1,0 +1,189 @@
+using System.Globalization;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Data.SqlClient;
+using RigV3.Base;
+using RigV3.Contrats.EcransGeneres;
+
+namespace RigV3.Repetition;
+
+/// <summary>
+/// REJOUER LES EDITIONS A LA DEMANDE DE RIG v2 DANS LA V3 (lot 24 du plan-9ec7f16d, 23/12/2026) : les registres du RCS (REGR), le certificat de parution au BODACC et sa liste (BODCP, LBODCP), le retour du
+/// casier (TRCJNRET). Dans un jeu a soi (demandes-a-soi), le geste de l'ecran V3 est joue par la route du serveur sur les memes objets, et chaque ligne ecrite est comparee a celle de RIG v2.
+/// Ce que RIG v2 n'a pas garde : les bornes d'un registre non certifie (la demande ne les porte pas ; elles ne changent aucune ligne) -- le rejeu prend la veille ; les casiers d'une liste (ils sont dans le
+/// fichier du service) -- ceux revenus dans les dix minutes d'avant, a l'etat qu'ils avaient.
+/// LA NOTE compte les demandes sans ecart ; chaque ecart est ecrit.
+/// </summary>
+internal static partial class RejouerFormalite
+{
+    /// <summary>Ce que l'impression pose apres le geste sur une ligne d'edition et son lot, et les drapeaux du poste.</summary>
+    private const string SansImpression = "LGEDT_CODE_MODELE_DOC, LGEDT_TRANSMISSION, LGEDT_NUM_ORDRE, LGEDT_NOMBRE, LGEDT_DIFFERE, LGEDT_SCEAU, LGEDT_RECTO_VERSO, LGEDT_IMP_BAC, LGEDT_REGLE_DESTINATAIRE, LGEDT_CERTIFICAT_ELECTRONIQUE, LGEDT_EST_PDF";
+
+    private static readonly Table LignesPosees = Meme("LIGNE_EDITION", "LGEDT_ID_DMND = @d", "LGEDT_NUM_ORDRE") with
+    {
+        V2 = SansImpression + " FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d", V3 = SansImpression + " FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d",
+    };
+
+    /// <summary>La file ou part le destinataire se compare par son nom ; « transmis » vient apres.</summary>
+    private static string DestinataireEtFile(string s) => $"i.*, (SELECT f.FLEDT_NOM_RIG FROM {s}.TRAITEMENT_EDITION AS t JOIN {s}.FILE_EDITION AS f ON f.FLEDT_ID_FLEDT = t.TRTED_ID_FLEDT WHERE t.TRTED_ID_TRTED = i.INFDS_ID_TRTED) AS NOM_FILE "
+        + $"FROM {s}.INFO_DESTINATAIRE AS i WHERE i.INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM {s}.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d)";
+
+    private static readonly Table[] TablesEdition =
+    [
+        Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
+        // Ce que la demande vise : la comparaison des lignes ecarte les identifiants.
+        Meme("VISE", "", "CATEGORIE") with
+        {
+            V2 = "DMND_ID_CTGR AS CATEGORIE, DMND_ID_ACTRC AS ACTION, DMND_ID_DSRCS AS DOSSIER, CASE WHEN DMND_CODE_PROSS = 'BODCP' THEN DMND_ID_AUTRE END AS NON_INSCRIT, CASE WHEN DMND_ID_AFFRE IS NULL THEN 0 ELSE 1 END AS AFFAIRE FROM dbo.DEMANDE WHERE DMND_ID_DMND = @d",
+            V3 = "DMND_ID_CTGR AS CATEGORIE, DMND_ID_ACTRC AS ACTION, DMND_ID_DSRCS AS DOSSIER, CASE WHEN DMND_CODE_PROSS = 'BODCP' THEN DMND_ID_AUTRE END AS NON_INSCRIT, CASE WHEN DMND_ID_AFFRE IS NULL THEN 0 ELSE 1 END AS AFFAIRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d",
+        },
+        Meme("ARRIVEE", "ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "ARRV_ID_ARRV"),
+        LignesPosees,
+        Meme("INFO_DESTINATAIRE", "", "INFDS_ID_INFDS") with { V2 = DestinataireEtFile("dbo"), V3 = DestinataireEtFile("v2") },
+    ];
+
+    private static Table Collection() => new("COLLECTION", Requete("dbo"), Requete("v2"), "LIBELLE");
+    private static string Requete(string s) => $"LEFT(CLLCT_LIBELLE_ECRAN, 5) AS LIBELLE, CLLCT_LIBELLE, CLLCT_DATE_CREATION FROM {s}.COLLECTION WHERE CLLCT_ID_CLLCT = (SELECT DMND_ID_AUTRE FROM {s}.DEMANDE WHERE DMND_ID_DMND = @d)";
+
+    private static string Registre_(string s, string rattachees) => $"r.RGAUT_TYPE_REGISTRE, r.RGAUT_ETAT_REGISTRE, r.RGAUT_MIN AS PREMIER, r.RGAUT_MAX AS DERNIER, CONVERT(varchar(30), r.RGAUT_DATE_MIN, 121) AS DEBUT, CONVERT(varchar(30), r.RGAUT_DATE_MAX, 121) AS FIN, "
+        + $"LEN(r.RGAUT_NUM_REGISTRE) AS LONGUEUR_NUMERO, ({rattachees}) AS FORMALITES FROM {s}.REGISTRE_AUTHENTIQUE AS r WHERE r.RGAUT_ID_LGEDT IN (SELECT LGEDT_ID_LGEDT FROM {s}.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d)";
+
+    private static readonly Table[] TablesRegistre =
+    [
+        .. TablesEdition, Collection(),
+        new("REGISTRE_AUTHENTIQUE", Registre_("dbo", "SELECT COUNT(*) FROM dbo.INSCRIPTION_RCS WHERE INSRC_ID_RGAUT = r.RGAUT_ID_RGAUT"), Registre_("v2", "SELECT COUNT(*) FROM rcs.InscriptionRegistre WHERE IdRegistreAuthentique = r.RGAUT_ID_RGAUT"), "PREMIER"),
+    ];
+
+    /// <summary>Le processus : l'ecran V3 qui le fait, son droit, ses tables.</summary>
+    private static readonly Dictionary<string, (string Ecran, string Droit, Table[] Tables)> Editions = new()
+    {
+        ["REGR"] = ("PROC_REGR", "REGR", TablesRegistre), ["BODCP"] = ("PROC_BODCP", "BODCP", TablesEdition), ["LBODCP"] = ("PROC_BODCP", "BODCP", TablesEdition), ["TRCJNRET"] = ("PROC_TRCJNRET", "TRCJNRET", TablesEdition),
+    };
+
+    /// <summary>Rend 0 sans ecart, 4 avec, 1 si la V3 refuse, 2 pour une demande ou un jeu inutilisable.</summary>
+    internal static async Task<int> EditionsAsync(IReadOnlyCollection<int> demandes, string adresse, string fichier, TextWriter sortie, string? source)
+    {
+        if (!File.Exists(fichier) || Path.GetFullPath(fichier).Equals(Path.GetFullPath(PreparationDonneesDev.FichierParDefaut), StringComparison.OrdinalIgnoreCase))
+        {
+            sortie.WriteLine("Refuse : --fichier doit nommer un jeu de dev A SOI (demandes-a-soi), pas celui de tous.");
+            return 2;
+        }
+        var jeu = JsonDocument.Parse(await File.ReadAllTextAsync(fichier)).RootElement;
+        string J(string nom) => jeu.GetProperty(nom).GetString()!;
+        var chaine = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
+        if (!BaseJetable.EstServeurLocal(chaine.ConnectionString) || chaine.DataSource != J("serveur"))
+        {
+            sortie.WriteLine($"Refuse : le jeu est sur {J("serveur")}, RIGV3_SQL vise {chaine.DataSource} (un SQL Server de ce poste).");
+            return 2;
+        }
+        // La source : RIG_DEV, lue seulement (la copie du jeu n'a ni les registres, ni les casiers).
+        await using var v2 = new SqlConnection(source ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev");
+        await v2.OpenAsync();
+        await using var v3 = new SqlConnection(new SqlConnectionStringBuilder(chaine.ConnectionString) { InitialCatalog = J("baseV3") }.ConnectionString);
+        await v3.OpenAsync();
+        // RIG_DEV porte le code du greffe d'essai d'Amitel (9995) ; ces demandes sont celles du greffe du jeu.
+        await ExecuterSqlAsync(v3, "UPDATE ref.InformationGreffe SET CodeGreffe = @g WHERE CodeGreffe <> @g", ("@g", J("greffe")));
+        using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var (pire, sansEcart, refusees, identiques, comparees) = (0, 0, 0, 0, 0);
+        foreach (var id in demandes)
+        {
+            var d = (await LireAsync(v2, "SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", id))).SingleOrDefault();
+            if (d is null || !Editions.TryGetValue(T(d, "DMND_CODE_PROSS"), out var e)) { sortie.WriteLine($"{id} : absente de la source, ou pas une edition que cet outil rejoue"); pire = Math.Max(pire, 2); continue; }
+            var code = T(d, "DMND_CODE_PROSS");
+            var agent = (await LireAsync(v3, "SELECT TOP (1) c.CompteWindows AS n FROM soc.Compte AS c JOIN soc.Droit AS r ON r.IdCompte = c.Id WHERE r.Fonction = @f AND c.Desactive = 0 AND c.IdService IS NOT NULL ORDER BY c.CompteWindows", ("@f", e.Droit))).SingleOrDefault();
+            if (agent is null) { sortie.WriteLine($"Refuse : aucun compte du jeu n'a {e.Droit}."); return 2; }
+            http.DefaultRequestHeaders.Remove("X-RigV3-Compte");
+            http.DefaultRequestHeaders.Add("X-RigV3-Compte", T(agent, "n"));
+            var modeles = (await LireAsync(v2, "SELECT LGEDT_CODE_MODELE_DOC AS m FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d ORDER BY LGEDT_NUM_ORDRE", ("@d", id))).Select(x => T(x, "m")).ToList();
+            sortie.WriteLine($"{code} {id} du {d["DMND_DATE_CREATION"]:dd/MM/yyyy HH:mm}, « {T(d, "DMND_NOM")} », {string.Join(" ", modeles)}");
+            var geste = code switch
+            {
+                "REGR" => await GesteRegistreAsync(v2, v3, d, modeles, sortie),
+                "TRCJNRET" => await GesteCasierAsync(v2, v3, d, modeles[0], sortie),
+                _ => await GesteParutionAsync(v2, v3, d, code, sortie),
+            };
+            if (geste is null) { pire = Math.Max(pire, 2); continue; }
+            var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(J("greffe"), e.Ecran), geste, json);
+            var texte = await reponse.Content.ReadAsStringAsync();
+            var r = reponse.IsSuccessStatusCode ? JsonSerializer.Deserialize<ResultatGeste>(texte, json) : null;
+            if (r is not { Fait: true }) { sortie.WriteLine($"  REFUSE par la V3 ({(int)reponse.StatusCode}) : {Regex.Unescape(texte)}"); refusees++; pire = Math.Max(pire, 1); continue; }
+            sortie.WriteLine("  " + r.Message);
+            // Le geste peut poser plusieurs demandes (les reponses et les agents commerciaux sans casier) : celle du meme modele.
+            var ecrite = (await LireAsync(v3, $"SELECT TOP (1) d.* FROM v2.DEMANDE AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND IN ({string.Join(", ", r.Ids)}) AND l.LGEDT_CODE_MODELE_DOC = @m", ("@m", modeles[0]))).SingleOrDefault();
+            if (ecrite is null) { sortie.WriteLine($"  ECART : aucune demande {modeles[0]} posee par la V3"); pire = Math.Max(pire, 4); continue; }
+            var (bonnes, total) = await ComparerGuichetAsync(v2, v3, d, ecrite, e.Tables, sortie);
+            sortie.WriteLine($"  {bonnes} ligne(s) identique(s) sur {total}");
+            (identiques, comparees) = (identiques + bonnes, comparees + total);
+            if (bonnes == total) sansEcart++; else pire = Math.Max(pire, 4);
+        }
+        sortie.WriteLine(FormattableString.Invariant($"NOTE : {sansEcart} demande(s) sans ecart sur {demandes.Count}, {refusees} refusee(s) ; {identiques} ligne(s) identique(s) sur {comparees}"));
+        return pire;
+    }
+
+    /// <summary>Le registre : le meme choix ; le certifie, sur les formalites de RIG v2 (toutes celles de la fin du precedent a la fin du dernier jour), le registre precedent remis en dernier.</summary>
+    private static async Task<GesteEcran?> GesteRegistreAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, List<string> modeles, TextWriter sortie)
+    {
+        static string Jour(DateTime t) => t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        static GesteEcran Geste(string registre, params (string, string)[] etendue)
+            => new(TypeGeste.Creer, [], etendue.Append(("Registre › Registre à éditer", registre)).ToDictionary(x => x.Item1, x => x.Item2));
+        var veille = Jour(((DateTime)d["DMND_DATE_CREATION"]!).AddDays(-1));
+        if (modeles.Contains("LCHRORC_1_IMP")) return Geste("Registre chronologique", ("Étendue › Date de début", veille));
+        if (modeles.Contains("PDAS_1_IMP")) return Geste("Registre des dépôts d'actes", ("Étendue › Date de début", veille));
+        if (!modeles.Contains("LCHRORC_3_IMP")) { sortie.WriteLine("  ce registre n'est pas dans la V3"); return null; }
+        var r = (await LireAsync(v2, "SELECT r.* FROM dbo.REGISTRE_AUTHENTIQUE AS r JOIN dbo.LIGNE_EDITION AS l ON l.LGEDT_ID_LGEDT = r.RGAUT_ID_LGEDT WHERE l.LGEDT_ID_DMND = @d", ("@d", d["DMND_ID_DMND"]))).SingleOrDefault();
+        if (r is null) { sortie.WriteLine("  RIG v2 n'a plus le registre de cette demande"); return null; }
+        var (debut, fin) = ((DateTime)r["RGAUT_DATE_MIN"]!, (DateTime)r["RGAUT_DATE_MAX"]!);
+        await ExecuterSqlAsync(v3, "DELETE FROM v2.REGISTRE_AUTHENTIQUE WHERE RGAUT_DATE_MAX >= @m; UPDATE rcs.InscriptionRegistre SET IdRegistreAuthentique = -1 WHERE DateFormalite >= @m AND DateFormalite < @f AND IdRegistreAuthentique IS NULL", ("@m", debut), ("@f", fin.Date.AddDays(1)));
+        await ExecuterSqlAsync(v3, "INSERT INTO v2.REGISTRE_AUTHENTIQUE (RGAUT_TYPE_REGISTRE, RGAUT_ETAT_REGISTRE, RGAUT_NUM_REGISTRE, RGAUT_DATE_MIN, RGAUT_DATE_MAX) VALUES ('F', '1', 'precedent', @m, @m)", ("@m", debut));
+        // Les formalites de la periode, certifiees ou non par un autre registre ; leur dossier : un du jeu, du meme type (seul le type compte ici).
+        var formalites = await LireAsync(v2, """
+            SELECT i.INSRC_ID_INSRC AS i, i.INSRC_NUM_CHRONO AS n, i.INSRC_TYPE_INS_RCS AS t, CONVERT(varchar(30), i.INSRC_DATE_FORMALITE, 121) AS j, CASE WHEN i.INSRC_ID_RGAUT IS NULL OR i.INSRC_ID_RGAUT = @r THEN 1 ELSE 0 END AS libre, MIN(s.DSSRC_TYPE_RCS) AS rcs
+            FROM dbo.INSCRIPTION_RCS AS i JOIN dbo.ACTION_RCS AS a ON a.ACTRC_ID_INSRC = i.INSRC_ID_INSRC JOIN dbo.DOSSIER_RCS AS s ON s.DSSRC_ID_DSRCS = a.ACTRC_ID_DSRCS
+            WHERE i.INSRC_DATE_FORMALITE >= @m AND i.INSRC_DATE_FORMALITE < @f GROUP BY i.INSRC_ID_INSRC, i.INSRC_NUM_CHRONO, i.INSRC_TYPE_INS_RCS, i.INSRC_DATE_FORMALITE, i.INSRC_ID_RGAUT
+            """, ("@r", r["RGAUT_ID_RGAUT"]), ("@m", debut), ("@f", fin.Date.AddDays(1)));
+        foreach (var f in formalites)
+            await ExecuterSqlAsync(v3, """
+                IF EXISTS (SELECT 1 FROM rcs.InscriptionRegistre WHERE Id = @i) UPDATE rcs.InscriptionRegistre SET IdRegistreAuthentique = CASE WHEN @libre = 1 THEN NULL ELSE -1 END WHERE Id = @i;
+                ELSE
+                BEGIN
+                    SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
+                    INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite, IdRegistreAuthentique) VALUES (@i, @n, @t, CONVERT(datetime, @j, 121), CASE WHEN @libre = 1 THEN NULL ELSE -1 END);
+                    SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
+                    INSERT INTO rcs.Action (CodeProcessus, EtatAction, IdInscriptionRegistre, IdDossier) SELECT 'REJEU', 'V', @i, MIN(Id) FROM rcs.Dossier WHERE TypeRcs = @s;
+                END
+                """, ("@i", f["i"]), ("@n", f["n"]), ("@t", f["t"]), ("@j", f["j"]), ("@libre", f["libre"]), ("@s", f["rcs"]));
+        sortie.WriteLine($"  {formalites.Count} formalite(s) dans la periode, registre {T(r, "RGAUT_NUM_REGISTRE")}");
+        return Geste("Registre des formalités certifié", ("Étendue › Date de fin", Jour(fin)));
+    }
+
+    /// <summary>Les annonces : celle de l'action du certificat ; pour la liste, celles des certificats que le service a poses a sa suite.</summary>
+    private static async Task<GesteEcran?> GesteParutionAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, string code, TextWriter sortie)
+    {
+        var annonces = await LireAsync(v2, code == "BODCP"
+            ? "SELECT ACTRC_ID_BDCRC AS i, ACTRC_ID_ACTRC AS a FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a"
+            : """
+              SELECT a.ACTRC_ID_BDCRC AS i, a.ACTRC_ID_ACTRC AS a FROM dbo.DEMANDE AS b JOIN dbo.ACTION_RCS AS a ON a.ACTRC_ID_ACTRC = b.DMND_ID_ACTRC
+              WHERE b.DMND_CODE_PROSS = 'BODCP' AND b.DMND_NOM_UTILISATEUR = @u AND b.DMND_DATE_CREATION BETWEEN @j AND DATEADD(second, 120, @j) ORDER BY b.DMND_ID_DMND
+              """, code == "BODCP" ? [("@a", d["DMND_ID_ACTRC"])] : [("@u", d["DMND_NOM_UTILISATEUR"]), ("@j", d["DMND_DATE_CREATION"])]);
+        if (annonces.Count == 0) { sortie.WriteLine("  aucune annonce retrouvee"); return null; }
+        // Le certificat de RIG v2 mis de cote : son adresse ne doit pas servir de source au notre.
+        foreach (var a in annonces) await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_ID_ACTRC = NULL WHERE DMND_CODE_PROSS = 'BODCP' AND DMND_ID_ACTRC = @a", ("@a", a["a"]));
+        return new GesteEcran(TypeGeste.Agir, [.. annonces.Select(a => T(a, "i"))], new Dictionary<string, string>()) { Nom = code == "BODCP" ? "Éditer les certificats" : "Éditer la liste" };
+    }
+
+    /// <summary>Les casiers revenus avant la demande ; ceux de la liste des rejets, a l'etat « rejet » qu'ils avaient (ils sont corriges depuis).</summary>
+    private static async Task<GesteEcran?> GesteCasierAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, string modele, TextWriter sortie)
+    {
+        const string revenus = "CSRJD_RETOUR_CJN BETWEEN DATEADD(second, -600, @j) AND @j";
+        var casiers = (await LireAsync(v2, $"SELECT CSRJD_ID_CSRJD AS i, CSRJD_CODE_MOTIF AS m FROM dbo.CASIER_JUDICIAIRE WHERE {revenus} ORDER BY CSRJD_ID_CSRJD", ("@j", d["DMND_DATE_CREATION"])))
+            .Where(c => modele != "ACSCJN_1_IMP" || T(c, "m") == "IRAC").Take(modele == "ACJNREJET_1_IMP" ? 1 : int.MaxValue).ToList();
+        if (casiers.Count == 0) { sortie.WriteLine("  aucun casier revenu retrouve"); return null; }
+        await ApporterAsync(v2, v3, "CASIER_JUDICIAIRE", "CSRJD_ID_CSRJD", revenus, ("@j", d["DMND_DATE_CREATION"]));
+        var ids = casiers.Select(c => T(c, "i")).ToArray();
+        await ExecuterSqlAsync(v3, $"UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ETAT_CJN = @e WHERE CSRJD_ID_CSRJD IN ({string.Join(", ", ids)}) AND (@e = '2' OR CSRJD_ETAT_CJN NOT IN ('3', '8'))", ("@e", modele == "ACJNREJET_1_IMP" ? "2" : "8"));
+        sortie.WriteLine($"  {ids.Length} casier(s)");
+        return new GesteEcran(TypeGeste.Agir, ids, new Dictionary<string, string>()) { Nom = "Éditer les listes" };
+    }
+}

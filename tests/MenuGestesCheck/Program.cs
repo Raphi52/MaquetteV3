@@ -368,6 +368,8 @@ sansFiche = [.. sansFiche, "OUVERTURE_DOSSIER"];
 sansFiche = [.. sansFiche, "PROC_RETIQ1"];
 // Le paraphe des livres : un processus du moteur VB6, sans fiche d'ecran (lot 7 du plan-9ec7f16d).
 sansFiche = [.. sansFiche, "PROC_PARAPH", "PROC_DCOFFRE"];
+// De même les registres du RCS, le certificat de parution et le retour des demandes de B2 (REGR, BODCP, TRCJNRET : PROCVB6 ; lot 24).
+sansFiche = [.. sansFiche, "PROC_REGR", "PROC_BODCP", "PROC_TRCJNRET"];
 
 if (Directory.Exists(fiches))
 {

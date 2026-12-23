@@ -173,6 +173,17 @@ public static class MenuAccueil
                 new("Correction d'une formalité", "annonce, évènements, mentions, dépôt", "PROC_XACTION")
             ])
         ]),
+        // REGR, BODCP avec LBODCP, TRCJNRET de RIG v2 (lot 24 du plan-9ec7f16d, 23/12/2026) : ce que le registre edite sans dossier ouvert. Une operation a elles : « Formalités », « Dossiers RCS » et
+        // « Surveillances » ont leurs huit ecrans (MenuGestesCheck).
+        new("Registres et parutions", "rcs", "G",
+        [
+            new("",
+            [
+                new("Registres du RCS",       "chronologique, dépôts, certifié",    "PROC_REGR"),
+                new("Parutions au BODACC",    "certificats de parution des ventes", "PROC_BODCP"),
+                new("Retours du casier judiciaire", "les listes des bulletins revenus", "PROC_TRCJNRET")
+            ])
+        ]),
         // VJUD, MJUD, MESIN, EF (enrolement), TRIDIG, GEDJUD.
         new("Affaires", "jud", "J",
         [
