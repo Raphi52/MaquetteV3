@@ -619,6 +619,33 @@ public static partial class PreparationDonneesDev
         return [.. tables.Select(t => new CasCopie($"dossier des taches : {t.Table}", t.Table, t.Filtre, 20_000))];
     }
 
+    /// <summary>Des demandes du registre en entier, pour les rejouer (JeuDeDemandes.cs) : la demande, son dossier, ses deux actions et ce qui en depend
+    /// (annonce, casiers, courriers), sa facture, ses editions demandees, ses evenements attendus. Le depot, l'inscription, l'observation et les adresses
+    /// suivent en parents. Sans les DEMANDE_EDITION du dossier : leurs documents (GED_RIG) ne servent pas a la comparaison.</summary>
+    internal static CasCopie[] DemandesEntieres(IReadOnlyCollection<int> demandes)
+    {
+        var ids = string.Join(", ", demandes.Order());
+        var dossiers = $"SELECT DMND_ID_DSRCS FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({ids}) AND DMND_ID_DSRCS IS NOT NULL";
+        var numeros = $"SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({ids})";
+        var actions = $"SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers})";
+        var annonces = $"SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}) AND ACTRC_ID_BDCRC IS NOT NULL";
+        (string Table, string Filtre)[] tables =
+        [
+            ("DEMANDE", $"DMND_ID_DMND IN ({ids})"), ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"),
+            ("NOMDOMAINE_PM", $"NODOMPM_ID_INSPM IN (SELECT INSPM_ID_INSPM FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS IN ({dossiers}))"),
+            ("CASIER_JUDICIAIRE", $"CSRJD_ID_ACTRC IN ({actions})"), ("BODACC_RCS_XML", $"BDCRCX_ID_BDCRC IN ({annonces})"),
+            ("BODACC_RCS_XML_DET", $"BDCRCXD_ID_BDCRCX IN (SELECT BDCRCX_ID_BDCRCX FROM dbo.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC IN ({annonces}))"),
+            ("NOTIFICATION_RCS", $"NTFRC_ID_ACTRC IN ({actions})"),
+            ("FACTURE", $"FACTU_NUM_DEMANDE IN ({numeros})"), ("ARTICLE_UTILISE", $"ARTUT_NUM_DEMANDE IN ({numeros})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({ids})"),
+            ("EVENEMENT_ATTENDU", $"EVNAT_ID_DMND IN ({ids})"),
+            ("EVENEMENT_ATTENDU_DETAIL", $"EVATDT_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),
+            // Les tarifs du greffe en entier : la facture rejouee lit l'article, sa composition et sa correspondance de periode (21-44 devient 26-44).
+            .. new[] { "ARTICLE", "ARTICLE_COMPOSITION", "ARTICLE_CORRESP", "ARTICLE_CORRESP_PERIODE", "ARTICLE_TVA", "ARTICLE_GROUPE" }.Select(t => (t, "1 = 1")),
+            .. DossierEntier().Where(c => c.Table != "DEMANDE_EDITION").Select(c => (c.Table, c.Filtre.Replace(GrappeCopie.Marque, dossiers, StringComparison.Ordinal))),
+        ];
+        return [.. tables.Select(t => new CasCopie($"demandes a rejouer : {t.Table}", t.Table, t.Filtre, 100_000))];
+    }
+
     /// <summary>
     /// LES AFFAIRES DES EDITIONS V2 DE REFERENCE du banc tests\EditionsCheck (lot 4 du plan-72560f4a, 19/12/2026) : la V3 y fabrique trois
     /// editions de RIG v2 depuis sa base, comparees au document que RIG v2 a produit sur la meme affaire. Les documents V2 lisibles dans GED_RIG

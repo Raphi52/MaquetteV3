@@ -11,9 +11,13 @@ public sealed record SaisieRequisitions(CommandeGardeeRequi[] Panier,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FenetreClientGardee? Fenetre = null);
 
 /// <summary>Une commande du panier : sa societe (l'identifiant de son dossier et de quoi la relire) et les articles que l'agent a changes
-/// (<paramref name="Articles"/>, cles de SessionRequisitions.PoserArticle ; <paramref name="Inscriptions"/>, case -> quantite).</summary>
+/// (<paramref name="Articles"/>, cles de SessionRequisitions.PoserArticle ; <paramref name="Inscriptions"/>, case -> quantite ;
+/// <paramref name="Pieces"/>). <paramref name="Adresse"/> : celle d'un autre etablissement ; <paramref name="Gestion"/> : le n° de role d'une decision.</summary>
 public sealed record CommandeGardeeRequi(string Id, string Siren, string Designation, Dictionary<string, string> Articles,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, int>? Inscriptions = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, int>? Inscriptions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Adresse = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Gestion = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PieceRequi[]? Pieces = null);
 
 /// <summary>Ou en etait l'agent : ses criteres, le volet, la commande ouverte (son numero dans le panier), la recherche lancee ; la commande web
 /// choisie est un exemple de la demonstration.</summary>
@@ -23,13 +27,10 @@ public sealed record OuRequisitions(CriteresRequi Criteres, string Volet, int? E
 /// La recherche des entreprises de « Réquisitions » (web/src/ecrans/EcranRequisitions.tsx), lue dans la base du greffe. Plan
 /// « RIG v3 100 % fonctionnel », lot 6 (26/11/2026), sur la marche du lot 17 (Pont/LectureEcranMain.cs).
 ///
-/// Avant le geste « Rechercher » (EcranRequisitions.AgirAsync), la session lit les dossiers de la base
-/// (Serveur/Socle/EcransMain/LectureEntreprisesRequi.cs) par les criteres que la base cherche -- raison sociale, SIREN, numero
-/// de voie, adresse, code postal, ville, « Inclure les supprimes » -- puis Rechercher() les range sous la meme limite que la V2.
-/// Chaque dossier est le siege de l'entreprise, avec son nombre d'inscriptions et sa procedure collective lus par la regle de la
-/// V2 (LectureEntreprisesRequi.cs). Ce que la base ne cherche pas est dit dans la note des resultats : le dirigeant et l'activite
-/// (moteur RechercheDossier de RIG v2), la phonetique et les etablissements secondaires. Les controles de la V2
-/// (raison sociale en chiffres, aucun critere) passent avant : rien n'est lu.
+/// Avant le geste « Rechercher » (EcranRequisitions.AgirAsync), la session cherche dans la base par tous ses criteres : le moteur de RIG v2
+/// (Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs) -- mots, phonetique, debut des mots, dirigeant, activite, adresse d'un etablissement, « Tous
+/// les etablissements » -- puis LectureEntreprisesRequi.cs lit chaque ligne (inscriptions, procedure collective). « Approfondir » ajoute les dossiers
+/// un peu moins proches (btnApprofondir_Click, frmRechLET.cs:266). Les controles de la V2 (raison sociale en chiffres, aucun critere) passent avant : rien n'est lu.
 /// SANS serveur : la demonstration (JeuDemo.EntreprisesRequi). En panne : le motif et aucune ligne.
 ///
 /// LA ZONE HAUTE DES COMMANDES WEB n'est montree que sur la demonstration (<see cref="ZoneCommandesWeb"/>, lot 7 du plan « RIG v3
@@ -44,16 +45,8 @@ public sealed partial class SessionRequisitions
     /// <summary>La zone haute des commandes web : vraie sur la demonstration seule (ouverte sans serveur).</summary>
     internal bool ZoneCommandesWeb { get; init; } = true;
 
-    /// <summary>La note des resultats lus en base : ce que la recherche ne reprend pas de RIG v2.</summary>
-    public const string NoteBase = "Base du greffe : les dossiers RCS et les non-inscrits dont la dénomination contient la raison sociale, au SIREN "
-                                 + "et à l'adresse du siège saisis. Phonétique et établissements secondaires ne sont pas encore repris de RIG v2.";
-
-    /// <summary>La note quand seuls le dirigeant ou l'activite sont saisis.</summary>
-    public const string NoteNonCherches = "Le dirigeant et l'activité se cherchent par le moteur de recherche de RIG v2 : RIG v3 ne les "
-                                        + "cherche pas encore. Saisissez une raison sociale, un SIREN ou une adresse.";
-
-    /// <summary>Ajoutee a la note quand le dirigeant ou l'activite sont saisis avec un critere cherche.</summary>
-    public const string NoteDirigeantIgnore = "Le dirigeant et l'activité saisis ne sont pas cherchés.";
+    /// <summary>Les dossiers radies que la recherche aurait montres avec « Inclure les supprimés » : RIG v2 les liste toujours, en rouge.</summary>
+    public static string NoteRadies(int n) => $"{n} dossier{(n > 1 ? "s radiés ne sont pas montrés" : " radié n'est pas montré")} : cochez « Inclure les supprimés » pour {(n > 1 ? "les" : "le")} voir.";
 
     /// <summary>Les entreprises lues en base pour la recherche en cours ; null : la demonstration.</summary>
     private EntrepriseRequi[]? FondsBase;
@@ -61,21 +54,28 @@ public sealed partial class SessionRequisitions
     /// <summary>Le nombre de dossiers que la base a trouves (au-dela de la limite : recherche interrompue).</summary>
     private int TotalBase;
 
+    /// <summary>Le rang de proximite cherche (1 : les meilleurs dossiers), et s'il reste des dossiers moins proches a montrer.</summary>
+    private int Niveau = 1;
+    private bool Suite;
+
     private string ModeResultats = LectureEcransMain.Demo;
     private string? MessageResultats;
 
     /// <summary>Lit les entreprises de la recherche dans la base du greffe (null serveur : la demonstration).</summary>
-    internal async Task ChargerDeLaBaseAsync(ClientServeur? serveur, string? greffe)
+    internal async Task ChargerDeLaBaseAsync(ClientServeur? serveur, string? greffe, bool approfondir = false)
     {
         FondsBase = null;
         TotalBase = 0;
+        Suite = false;
+        Niveau = approfondir ? Niveau + 1 : 1;
         ModeResultats = LectureEcransMain.Demo;
         MessageResultats = null;
         // Les controles de la V2 refusent avant toute lecture ; Rechercher() dit lesquels.
         if (serveur is null || RaisonSocialeInvalide || !AuMoinsUnCritere) return;
 
         var recherche = new RechercheEntreprises(CritRaisonSociale, CritSiren, CritNumVoie, CritAdresse, CritCodePostal, CritVille,
-                                                 CritSupprCompris, Limite, NonInscrits: true);
+                                                 CritSupprCompris, Limite, NonInscrits: true, Moteur: true, CritDirigeant, CritActivite,
+                                                 CritPhonetique, CritEtendre, CritTousEtb, Niveau);
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les entreprises", (s, g) =>
             s.EnvoyerAsync<RechercheEntreprises, EntreprisesLues>(RoutesEcransMain.Pour(RoutesRequisitions.Entreprises, g), recherche));
         ModeResultats = lu.Mode;
@@ -85,11 +85,10 @@ public sealed partial class SessionRequisitions
             MessageResultats = lu.Message;
             return;
         }
-        var cherchables = new[] { CritRaisonSociale, CritSiren, CritNumVoie, CritAdresse, CritCodePostal, CritVille }.Any(Filtre);
         FondsBase = [.. v.Lignes.Select(DeLaBase)];
         TotalBase = v.Total;
-        MessageResultats = !cherchables ? NoteNonCherches
-            : Filtre(CritDirigeant) || Filtre(CritActivite) ? NoteBase + " " + NoteDirigeantIgnore : NoteBase;
+        Suite = v.Suite;
+        MessageResultats = v.RadiesEcartes > 0 ? NoteRadies(v.RadiesEcartes) : null;
     }
 
     // ---- le panier garde a la fermeture du programme
@@ -129,7 +128,8 @@ public sealed partial class SessionRequisitions
         }
         return Panier.Count == 0 ? EnAttente
             : new(new SaisieRequisitions([.. Panier.Select(c => new CommandeGardeeRequi(c.Societe.Id, c.Societe.Siren, c.Societe.Designation, Changes(c),
-                        c.Inscriptions.Count == 0 ? null : c.Inscriptions.Order(StringComparer.Ordinal).ToDictionary(i => i, i => c.QteParInscription.GetValueOrDefault(i))))],
+                        c.Inscriptions.Count == 0 ? null : c.Inscriptions.Order(StringComparer.Ordinal).ToDictionary(i => i, i => c.QteParInscription.GetValueOrDefault(i)),
+                        c.Societe.TypeAdresse == Siege ? null : c.Societe.IdAdresse, EstDecision(c.Societe) ? c.Societe.Gestion : null, c.Pieces.Count == 0 ? null : [.. c.Pieces]))],
                       Envoi.Gardes, Envoi.FenetreGardee),
                   new OuRequisitions(CriteresSaisis(), Volet, CommandeEnCours?.NumCommande, ForcerNouvelleCommande, ARecherche, CommandeWebEnCours?.Numero));
     }
@@ -176,6 +176,7 @@ public sealed partial class SessionRequisitions
                 CommandeEnCours.Inscriptions.Add(cas);
                 CommandeEnCours.QteParInscription[cas] = quantite;
             }
+            CommandeEnCours.Pieces.AddRange(garde.Pieces ?? []);
             GestionQteInscr();
             if (!CommandeEnCours.KBisPossible && CommandeEnCours.NbKBis > 0) avis.Add($"{societe.Designation} : le Kbis n'est plus possible, vérifiez ses articles.");
             if (!CommandeEnCours.CnfPossible && CommandeEnCours.NbCertifNonFaillite > 0)
@@ -214,12 +215,13 @@ public sealed partial class SessionRequisitions
     private static async Task<(EntrepriseRequi? Societe, string? Panne)> RetrouverAsync(ClientServeur? serveur, string? greffe, CommandeGardeeRequi garde)
     {
         if (serveur is null || string.IsNullOrWhiteSpace(greffe)) return (JeuDemo.EntreprisesRequi.FirstOrDefault(e => e.Id == garde.Id), null);
+        if (garde.Id.StartsWith('J') || garde.Id.StartsWith('B')) return await RetrouverHorsDossierAsync(serveur, greffe, garde);
         var siren = garde.Siren.Replace(" ", string.Empty);
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les entreprises", (s, g) =>
             s.EnvoyerAsync<RechercheEntreprises, EntreprisesLues>(RoutesEcransMain.Pour(RoutesRequisitions.Entreprises, g),
                 new RechercheEntreprises(siren.Length > 0 ? "" : garde.Designation, siren, "", "", "", "", InclureRadies: true, Limite: 500,
-                    NonInscrits: garde.Id.StartsWith('N'))));
-        return lu.Valeur is { } v ? (v.Lignes.Select(DeLaBase).FirstOrDefault(e => e.Id == garde.Id), null) : (null, lu.Message ?? "Lecture impossible.");
+                    NonInscrits: garde.Id.StartsWith('N'), Moteur: garde.Adresse is not null, TousEtablissements: garde.Adresse is not null)));
+        return lu.Valeur is { } v ? (v.Lignes.Select(DeLaBase).FirstOrDefault(e => e.Id == garde.Id && (garde.Adresse is null || e.IdAdresse == garde.Adresse)), null) : (null, lu.Message ?? "Lecture impossible.");
     }
 
     private static EntrepriseRequi DeLaBase(EntrepriseLue e)
@@ -227,7 +229,10 @@ public sealed partial class SessionRequisitions
         var siren = e.Siren.Length == 9 ? $"{e.Siren[..3]} {e.Siren[3..6]} {e.Siren[6..]}" : e.Siren;
         var adresse = string.Join(", ", new[] { e.Adresse, $"{e.CodePostal} {e.Ville}".Trim() }.Where(x => x.Length > 0));
         var id = e.Id.ToString(CultureInfo.InvariantCulture);
-        return new EntrepriseRequi(e.NonInscrit ? "N" + id : id, siren, e.Gestion, e.Designation, "Siege", adresse, e.Personne,
-            NonInscrit: e.NonInscrit, e.NbInscriptions, e.Radie, e.ProcedureCollective, e.CodePostal, e.Ville, Dirigeant: "", Activite: "");
+        return new EntrepriseRequi(e.NonInscrit ? "N" + id : id, siren, e.Gestion, e.Designation, e.TypeAdresse.Length > 0 ? e.TypeAdresse : Siege, adresse, e.Personne,
+            NonInscrit: e.NonInscrit, e.NbInscriptions, e.Radie, e.ProcedureCollective, e.CodePostal, e.Ville, Dirigeant: "", Activite: "", e.IdAdresse);
     }
+
+    /// <summary>L'adresse principale d'une ligne ; toute autre vient de « Tous les etablissements ».</summary>
+    private const string Siege = "Siège";
 }

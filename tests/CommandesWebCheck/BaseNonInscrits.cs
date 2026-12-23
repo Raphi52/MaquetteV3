@@ -182,6 +182,7 @@ internal static class BancNonInscrits
             Exiger(neuve.Statistiques?.Ratees == 6 && raisons == "4 Aucun débiteur trouvé | 2 Autre greffe", $"les statistiques comptent a part les commandes d'un autre greffe ({raisons})");
             // --- G. AU PANIER DE « RÉQUISITIONS », PUIS LE PROGRAMME FERME ET ROUVERT : le non-inscrit est relu parmi les non-inscrits (jamais « introuvable »),
             // avec les certificats de non-opposition a une fusion ou a une TUP (lot 1 du plan-9ec7f16d, reunion avec le plan-faba250a).
+            await sql(RigV3.Bancs.FichesRechercheRequi.Creer, []);
             var requi = EcranRequisitions.Ouvrir(client, greffe);
             async Task<VueRequisitions> Requi(string geste, object? v) => requi = await EcranRequisitions.AgirAsync(client, greffe, requi.Session, geste, V(v));
             await Requi("Critere", new { champ = "CritRaisonSociale", valeur = "GAMBIER" });

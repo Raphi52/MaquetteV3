@@ -1107,22 +1107,63 @@ Exiger((await (await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesRequisitio
         .Content.ReadFromJsonAsync<EntreprisesLues>(json)) is { Total: 1 }, "route des requisitions : les lignes de la lecture");
 Exiger((await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesRequisitions.Entreprises, GreffeAbsent), Requi(raison: "X"), json)).StatusCode == HttpStatusCode.NotFound,
     "route des requisitions : greffe absent -> 404, sans repli");
+// Le moteur de recherche de RIG v2 (RechercheEntreprisesRequi.cs, lot 22 du plan-9ec7f16d) lit les fiches de RIG v2 : le temps de cette section, leurs
+// tables et trois fiches -- un dirigeant personne physique, une societe dirigeante, un etablissement secondaire et son activite. Compare a RIG v2 sur la
+// copie de RIG_DEV : tests/CommandesWebCheck/BaseRechercheRequi.cs.
+await Sql(RigV3.Bancs.FichesRechercheRequi.Creer);
+await Sql("""
+    INSERT INTO v2.DIRIGEANT VALUES (1643201, 1643001, NULL), (1643202, 1643002, NULL);
+    INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGNT, DRGPP_PATRONYME, DRGPP_PRENOMS_ETAT_CIVIL) VALUES (1643201, 'DUPONT', 'Hélène');
+    INSERT INTO v2.DIRIGEANT_PM VALUES (1643202, 'HOLDING DU BANC', NULL);
+    INSERT INTO v2.ACTIVITE VALUES (1643201, 'Réparation de cycles');
+    INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_DSRCS, ETBLS_ID_ADRBS, ETBLS_ID_ACTVT, ETBLS_TYPE_ADRESSE, ETBLS_NUM_ORDRE, ETBLS_SUPPRIME, ETBLS_ENSEIGNE) VALUES
+        (1643201, 1643001, 1643001, NULL, 'SIEGE', 1, 0, NULL), (1643202, 1643001, 1643002, 1643201, 'SEC', 2, 0, 'AU VELO DORE');
+    """);
+await using (var cn = new SqlConnection(greffe.Connexion))
+{
+    await cn.OpenAsync();
+    async Task<EntreprisesLues> Moteur(RechercheEntreprises r) => await LectureEntreprisesRequi.LireAsync(cn, r with { Moteur = true }, CancellationToken.None);
+    async Task Trouve(string quoi, RechercheEntreprises r, params int[] attendus)
+    {
+        var lues = await Moteur(r);
+        Exiger(lues.Lignes.Select(e => e.Id).SequenceEqual(attendus), $"requisitions, moteur : {quoi} ({string.Join(",", lues.Lignes.Select(e => e.Id))})");
+    }
+    await Trouve("les mots dans l'autre ordre", Requi(raison: "alpha requi"), 1643001);
+    await Trouve("un nom d'un seul tenant", Requi(raison: "requialphasarl"), 1643001);
+    await Trouve("un mot inexact, sans « Phonétique »", Requi(raison: "recky"));
+    await Trouve("le meme avec « Phonétique »", Requi(raison: "recky") with { Phonetique = true }, 1643001);
+    await Trouve("le debut d'un mot avec « Étendre »", Requi(raison: "requ alph") with { Etendre = true }, 1643001);
+    await Trouve("un dirigeant, sans accent", Requi() with { Dirigeant = "helene dupont" }, 1643001);
+    await Trouve("un dirigeant n'est pas une raison sociale", Requi(raison: "dupont"));
+    await Trouve("la societe qui dirige", Requi() with { Dirigeant = "holding" }, 1643002);
+    await Trouve("une enseigne d'etablissement", Requi(raison: "velo dore"), 1643001);
+    await Trouve("l'adresse d'un etablissement secondaire", Requi(adresse: "PARC", cp: "80480"), 1643002, 1643001);
+    await Trouve("son activite", Requi() with { Activite = "reparation" }, 1643001);
+    var radie = await Moteur(Requi(raison: "requi"));
+    Exiger(radie is { Total: 1, RadiesEcartes: 1 }, $"requisitions, moteur : le radie ecarte se compte ({radie.Total}, {radie.RadiesEcartes})");
+    var proches = await Moteur(Requi(raison: "requi alpha", radies: true));
+    Exiger(proches is { Total: 1, Suite: true } && (await Moteur(Requi(raison: "requi alpha", radies: true) with { Niveau = 2 })) is { Total: > 1, Suite: false } suivants && suivants.Lignes.Any(e => e.Id == 1643003),
+        "requisitions, moteur : le dossier qui porte le plus de mots d'abord, « Approfondir » ajoute le suivant");
+    var partout = await Moteur(Requi(raison: "requi alpha") with { TousEtablissements = true });
+    Exiger(partout.Lignes is [{ Id: 1643001, IdAdresse: 1643001 }, { Id: 1643001, IdAdresse: 1643002, Ville: "DURY" }] && partout.Lignes[1].TypeAdresse.Length > 0,
+        $"requisitions, moteur : « Tous les etablissements » ajoute une ligne par autre adresse ({string.Join(" / ", partout.Lignes.Select(e => $"{e.IdAdresse} {e.TypeAdresse} {e.Ville}"))})");
+}
 // La session de l'ecran, comme React la joue : un critere saisi, puis « Rechercher » (lit la base avant de ranger).
 var rq = EcranRequisitions.Ouvrir();
 async Task<VueRequisitions> GesteRequi(ClientServeur? serveur, string? code, string geste, object? valeur = null)
     => rq = await EcranRequisitions.AgirAsync(serveur, code, rq.Session, geste, JsonSerializer.SerializeToElement(valeur));
 await GesteRequi(client, Greffe, "Critere", new { champ = "CritRaisonSociale", valeur = "REQUI" });
 await GesteRequi(client, Greffe, "Rechercher");
-Exiger(rq is { ModeResultats: "serveur", MessageResultats: SessionRequisitions.NoteBase, ARecherche: true, Interrompue: false }
-       && rq.Trouvees is [{ Id: "1643001", Siren: "516 430 001", Gestion: "2011B64301", Designation: "REQUI ALPHA SARL", TypeAdresse: "Siege",
+Exiger(rq is { ModeResultats: "serveur", MessageResultats: { } motRadies, ARecherche: true, Interrompue: false }
+       && rq.Trouvees is [{ Id: "1643001", Siren: "516 430 001", Gestion: "2011B64301", Designation: "REQUI ALPHA SARL", TypeAdresse: "Siège",
                             Adresse: "12 RUE DES BANCS, 80000 AMIENS", Type: "PM", Radie: false, NbInscriptions: 3 }]
-       && rq.Trouvees[0].Infobulle.Contains("Procedure collective en cours"),
-    "pont Requisitions branche : « Rechercher » lit les dossiers de la base (inscriptions et PC lues), la note dit ce qui n'est pas repris");
+       && motRadies.Contains("radié") && rq.Trouvees[0].Infobulle.Contains("Procédure collective en cours"),
+    $"pont Requisitions branche : « Rechercher » lit les dossiers de la base (inscriptions et PC lues), la note compte le radie ecarte ({rq.MessageResultats})");
 await GesteRequi(client, Greffe, "Critere", new { champ = "CritRaisonSociale", valeur = "" });
 await GesteRequi(client, Greffe, "Critere", new { champ = "CritDirigeant", valeur = "DUPONT" });
 await GesteRequi(client, Greffe, "Rechercher");
-Exiger(rq is { ModeResultats: "serveur", MessageResultats: SessionRequisitions.NoteNonCherches, Trouvees.Length: 0 },
-    "pont Requisitions : le dirigeant seul n'est pas cherche en base, la note le dit (aucune ligne)");
+Exiger(rq is { ModeResultats: "serveur", Trouvees: [{ Id: "1643001" }] },
+    "pont Requisitions : le dirigeant seul trouve son dossier");
 await GesteRequi(client, GreffeAbsent, "Critere", new { champ = "CritRaisonSociale", valeur = "REQUI" });
 await GesteRequi(client, GreffeAbsent, "Critere", new { champ = "CritDirigeant", valeur = "" });
 await GesteRequi(client, GreffeAbsent, "Rechercher");
@@ -1131,6 +1172,7 @@ await GesteRequi(null, null, "Critere", new { champ = "CritRaisonSociale", valeu
 await GesteRequi(null, null, "Rechercher");
 Exiger(rq is { ModeResultats: "demo", Trouvees.Length: > 0 }, "pont Requisitions sans serveur : la demonstration");
 EcranRequisitions.Fermer(rq.Session);
+await Sql(RigV3.Bancs.FichesRechercheRequi.Oter);
 
 // ============================================================ 10. DOSSIERS VERROUILLES (LectureVerrous.cs, lot 9)
 // « Dossiers verrouillés » (PROC_VERROUS), branche au lot 9 du plan : les demandes qui verrouillent leurs objets, la regle de

@@ -41,7 +41,8 @@ public sealed record ArticlesRequi(int NumCommande, string Designation,
                                    int NbDjCopie, int NbDjExpedition, int NbNavire,
                                    int NbBeInterne, int NbBeExterne, string NomSci,
                                    string NomRequi, string DateTravail, bool TravailFrais, int AgeTravailJours,
-                                   int JoursFraicheur, bool ToutCoche, CaseArticleRequi[] Cases, int NbInscr);
+                                   int JoursFraicheur, bool ToutCoche, CaseArticleRequi[] Cases, int NbInscr,
+                                   string Genre, PieceCommandeeVue[] Pieces, bool PiecesPossibles, ChoixPiecesVue? ChoixPieces);
 
 /// <summary>Tout ce que web/src/ecrans/EcranRequisitions.tsx affiche.</summary>
 public sealed record VueRequisitions(string Session,
@@ -52,7 +53,7 @@ public sealed record VueRequisitions(string Session,
                                      LigneEntrepriseRequi[] Trouvees, bool ARecherche, bool Interrompue,
                                      int LimiteRetenue, LignePanierRequi[] Panier, ArticlesRequi? Articles,
                                      string ModeResultats = "demo", string? MessageResultats = null, bool ZoneCommandesWeb = true,
-                                     EnvoiRequi? Envoi = null, SaisieDeSession? Saisie = null);
+                                     EnvoiRequi? Envoi = null, SaisieDeSession? Saisie = null, bool Approfondir = false, HorsDossierVue? HorsDossier = null);
 
 /// <summary>La fenêtre d'impression de RIG v2 (frmGestionImprimante.cs), sous le panier : les clients, les cases de l'envoi, la fenêtre de choix.</summary>
 public sealed record EnvoiRequi(ClientRetenuCw? Facture, ClientRetenuCw? Destinataire, bool DestinataireDifferent, bool RemiseAuGuichet, bool NonFacturable,
@@ -106,7 +107,9 @@ public static class EcranRequisitions
     public static async Task<VueRequisitions> AgirAsync(ClientServeur? serveur, string? greffe, string session, string geste, JsonElement valeur)
     {
         var s = Sessions.Lire(session);
-        if (geste == "Rechercher") await s.ChargerDeLaBaseAsync(serveur, greffe);
+        // La grande barre du haut, avant toute recherche : le texte devient un critere, puis la recherche part.
+        if (geste == "RechercheRapide") (geste, valeur) = ("Rechercher", s.CritereRapide(valeur));
+        if (geste is "Rechercher" or "Approfondir") await s.ChargerDeLaBaseAsync(serveur, greffe, approfondir: geste == "Approfondir");
         // « Terminer » un panier lu en base : le serveur ecrit la commande (EcritureRequisitions.cs), le pont la relit (lot 7 du plan
         // « RIG v3 complet », 28/11/2026). Un panier de la demonstration garde l'apercu de Terminer().
         // fix-ok: cause mesuree au banc ParcoursCompletCheck du 28/11/2026 -- PROC_REQUI rouge sur son geste : Terminer() n'ecrivait
@@ -117,6 +120,7 @@ public static class EcranRequisitions
             var relue = r.Fait && r.Ids is [var numero, ..] ? await LireCommandeAsync(serveur, greffe, numero) : null;
             s.ApresTerminer(r, relue);
         }
+        else if (await s.PiecesAsync(serveur, greffe, geste, valeur)) { }
         else if (serveur is null || string.IsNullOrWhiteSpace(greffe) || !await s.EnvoiAsync(serveur, greffe, geste, valeur)) s.Agir(geste, valeur);
         return s.Vue(session);
     }
@@ -170,7 +174,7 @@ public sealed partial class SessionRequisitions
         get
         {
             IEnumerable<CommandeWeb> q = MasquerTraitees
-                ? CommandesWeb.Where(c => c.Etat != "Traitee")
+                ? CommandesWeb.Where(c => c.Etat != "Traitée")
                 : CommandesWeb;
 
             // Sans clic sur un en-tete, l'ordre d'arrivee est conserve.
@@ -204,7 +208,7 @@ public sealed partial class SessionRequisitions
         else { CleTri = cle; TriAscendant = true; }
     }
 
-    private int NbATraiter => CommandesWeb.Count(c => c.Etat != "Traitee");
+    private int NbATraiter => CommandesWeb.Count(c => c.Etat != "Traitée");
 
     private string Volet = "resultats";
     private string Message = string.Empty;
@@ -238,18 +242,19 @@ public sealed partial class SessionRequisitions
     private string Compteur => Volet switch
     {
         "panier" => Panier.Count + " commande(s) au panier",
-        "articles" => CommandeEnCours is null ? "aucune commande selectionnee"
+        Decisions or Navires => HorsDossier.Length + (Volet == Decisions ? " décision(s)" : " navire(s)"),
+        "articles" => CommandeEnCours is null ? "aucune commande sélectionnée"
                                               : "commande " + CommandeEnCours.NumCommande,
         _ => ARecherche
                 ? Trouvees.Length + " ligne(s) / " + NbDossiers + " dossier"
                   + (NbDossiers > 1 ? "s" : "")
-                : "recherche non lancee"
+                : "recherche non lancée"
     };
 
     private int NbDossiers => Trouvees.Select(s => s.Gestion).Where(g => g.Length > 0).Distinct().Count();
 
     private static string MessageNonPorte(string quoi) =>
-        quoi + " n est pas encore implementee dans la maquette des requisitions.";
+        quoi + " n'est pas encore reprise dans RIG v3.";
 
     // L'ecoute de la touche Entree (SurToucheCritere du .razor) est dans le .tsx :
     // elle y lance le geste « Rechercher », qui appelle Rechercher() ci-dessous.
@@ -261,14 +266,14 @@ public sealed partial class SessionRequisitions
 
         if (RaisonSocialeInvalide)
         {
-            Message = "Designation invalide : saisissez autre chose que des chiffres.";
+            Message = "Désignation invalide : saisissez autre chose que des chiffres.";
             Trouvees = [];
             ARecherche = true;
             return;
         }
         if (!AuMoinsUnCritere)
         {
-            Message = "Veuillez saisir un critere de recherche.";
+            Message = "Veuillez saisir un critère de recherche.";
             Trouvees = [];
             ARecherche = false;
             return;
@@ -279,6 +284,7 @@ public sealed partial class SessionRequisitions
 
         if (FondsBase is null)
         {
+            Suite = false;
             if (Filtre(CritRaisonSociale)) q = q.Where(s => Contient(s.Designation, CritRaisonSociale));
             if (Filtre(CritSiren))
             {
@@ -293,14 +299,15 @@ public sealed partial class SessionRequisitions
             if (Filtre(CritVille)) q = q.Where(s => Contient(s.Ville, CritVille));
         }
 
-        // « Tous les etablissements » decoche : seul le siege remonte.
-        if (!CritTousEtb) q = q.Where(s => s.TypeAdresse != "Etablissement");
-        // « Inclure les supprimes » decoche : les radies sont ecartes.
+        // « Tous les établissements » decoche : seul le siege remonte.
+        if (!CritTousEtb) q = q.Where(s => s.TypeAdresse != "Établissement");
+        // « Inclure les supprimés » decoche : les radies sont ecartes.
         if (!CritSupprCompris) q = q.Where(s => !s.Radie);
 
         LimiteRetenue = Limite;
         var toutes = q.ToArray();
-        Trouvees = toutes.Take(LimiteRetenue).ToArray();
+        // En base, la limite compte des dossiers : « Tous les etablissements » en montre chaque adresse.
+        Trouvees = FondsBase ?? toutes.Take(LimiteRetenue).ToArray();
         Interrompue = (FondsBase is null ? toutes.Length : TotalBase) > LimiteRetenue;
         ARecherche = true;
         Volet = "resultats";
@@ -317,9 +324,9 @@ public sealed partial class SessionRequisitions
     {
         var lignes = new List<string> { s.Designation };
         if (s.Dirigeant.Length > 0) lignes.Add("Dirigeant : " + s.Dirigeant);
-        if (s.Activite.Length > 0) lignes.Add("Activite : " + s.Activite);
-        if (s.ProcedureCollective) lignes.Add("Procedure collective en cours");
-        if (s.Radie) lignes.Add("Dossier radie");
+        if (s.Activite.Length > 0) lignes.Add("Activité : " + s.Activite);
+        if (s.ProcedureCollective) lignes.Add("Procédure collective en cours");
+        if (s.Radie) lignes.Add("Dossier radié");
         if (s.NonInscrit) lignes.Add("Non inscrit au registre");
         return string.Join("\n", lignes);
     }
@@ -382,8 +389,8 @@ public sealed partial class SessionRequisitions
         Rechercher();
         if (Trouvees.Length == 0 && string.IsNullOrEmpty(Message))
         {
-            Message = "Commande " + web.Numero + " : aucun dossier ne correspond a "
-                    + web.Societe + ". Cherchez a la main.";
+            Message = "Commande " + web.Numero + " : aucun dossier ne correspond à "
+                    + web.Societe + ". Cherchez à la main.";
         }
     }
 
@@ -394,9 +401,9 @@ public sealed partial class SessionRequisitions
     private void MarquerTraitee()
     {
         if (CommandeWebEnCours is null) return;
-        CommandeWebEnCours.Etat = "Traitee";
-        Message = "Commande " + CommandeWebEnCours.Numero + " marquee traitee. "
-                + "L accuse EDI, l edition et la facturation ne sont pas portes (TODO #275).";
+        CommandeWebEnCours.Etat = "Traitée";
+        Message = "Commande " + CommandeWebEnCours.Numero + " marquée traitée. "
+                + "L'accusé EDI, l'édition et la facturation ne sont pas portés (TODO #275).";
     }
 
     private void Selectionner(CommandeRequi cmd)
@@ -422,7 +429,7 @@ public sealed partial class SessionRequisitions
         var guichet = CritGuichet; // RAZ de frmRechLET (:551-562) ne touche pas la case « Guichet », celle de toute la commande
         Effacer();
         CritGuichet = guichet;
-        Message = "Criteres vides : la prochaine ligne ajoutee ouvrira une nouvelle commande.";
+        Message = "Critères vides : la prochaine ligne ajoutée ouvrira une nouvelle commande.";
     }
 
     /// <summary>« Terminer » : la maquette montre l apercu des commandes a inserer.
@@ -432,14 +439,14 @@ public sealed partial class SessionRequisitions
     {
         if (Panier.Count == 0)
         {
-            Message = "Aucune commande n a ete trouvee.";
+            Message = "Aucune commande n'a été trouvée.";
             Volet = "panier";
             return;
         }
-        Message = "Apercu des commandes a inserer : "
-                + string.Join(" | ", Panier.Select(c => "n" + c.NumCommande + " " + c.Societe.Designation
+        Message = "Aperçu des commandes à insérer : "
+                + string.Join(" | ", Panier.Select(c => "n°" + c.NumCommande + " " + c.Societe.Designation
                                                         + " -> " + Resume(c)))
-                + ". L impression et la facturation ne sont pas encore portees (TODO #275).";
+                + ". L'impression et la facturation ne sont pas encore portées (TODO #275).";
         Volet = "panier";
     }
 
@@ -458,6 +465,17 @@ public sealed partial class SessionRequisitions
         Trouvees = [];
         ARecherche = false;
         Interrompue = false;
+        Suite = false;
+    }
+
+    /// <summary>Le texte de la barre du haut en critere : un SIREN ou un numero de gestion (des chiffres, sans espace), sinon une raison sociale.</summary>
+    internal JsonElement CritereRapide(JsonElement valeur)
+    {
+        var texte = Texte(valeur).Trim();
+        var numero = texte.Replace(" ", string.Empty);
+        if (numero.Length >= 9 && numero.Count(char.IsAsciiDigit) >= numero.Length - 2 && char.IsAsciiDigit(numero[0])) (CritSiren, CritRaisonSociale) = (texte, string.Empty);
+        else (CritRaisonSociale, CritSiren) = (texte, string.Empty);
+        return valeur;
     }
 
     private bool ToutCoche =>
@@ -551,13 +569,14 @@ public sealed partial class SessionRequisitions
         Add(c.NbCertifNonFaillite, "Certif. Non Faillite");
         Add(c.NbCertifNonRcs, "Certif. Non RCS");
         Add(c.NbCertifNonRsac, "Certif. Non RSAC");
-        Add(c.NbCertifNonOppo, "Certif. Non Opposition (reduction de capital)");
+        Add(c.NbCertifNonOppo, "Certif. Non Opposition (réduction de capital)");
         Add(c.NbNonOppoFusion, "Certif. Non Opposition (fusion)");
         Add(c.NbNonOppoTup, "Certif. Non Opposition (TUP)");
         Add(c.NbNonOppoTupBodacc, "Certif. Non Opposition (TUP BODACC)");
         Add(c.NbDjCopie, "DJ Copie");
-        Add(c.NbDjExpedition, "DJ Expedition");
-        Add(c.NbNavire, "Navire");
+        Add(c.NbDjExpedition, "DJ Expédition");
+        Add(c.NbNavire, EstNavire(c.Societe) ? "état(s) des inscriptions du navire" : "Navire");
+        foreach (var p in c.Pieces) Add(p.Quantite, p.Libelle);
         Add(c.NbBeInterne, "BE Interne");
         Add(c.NbBeExterne, "BE Externe");
         if (c.NbInscr > 0)
@@ -569,9 +588,10 @@ public sealed partial class SessionRequisitions
                                         + (c.QteParInscription.TryGetValue(x.Libelle, out var q) ? q : 0))));
         }
         if (!string.IsNullOrWhiteSpace(c.NomRequi)) parts.Add("requi " + c.NomRequi);
+        if (EstDecision(c.Societe) || EstNavire(c.Societe)) return string.Join(", ", parts.DefaultIfEmpty("rien de demandé"));
         parts.Add("travail du " + c.DateTravail.ToString("dd/MM/yyyy")
-                  + (c.TravailFrais ? "" : " (perime)"));
-        return parts.Count == 0 ? "rien de demande" : string.Join(", ", parts);
+                  + (c.TravailFrais ? "" : " (périmé)"));
+        return parts.Count == 0 ? "rien de demandé" : string.Join(", ", parts);
     }
 
     // ================================================================ gestes et vue (pont React)
@@ -600,7 +620,7 @@ public sealed partial class SessionRequisitions
                 if (int.TryParse(Texte(valeur), NumberStyles.Integer, CultureInfo.InvariantCulture, out var limite))
                     CritLimiteDossiers = limite;
                 break;
-            case "Rechercher": Rechercher(); break;
+            case "Rechercher" or "Approfondir": Rechercher(); break;
             case "Effacer": Effacer(); break;
             case "NonPorte": Message = MessageNonPorte(Texte(valeur)); break;
 
@@ -623,7 +643,7 @@ public sealed partial class SessionRequisitions
                 break;
 
             default:
-                if (Envoi.Agir(geste, valeur)) break;
+                if (AgirSurLesPieces(geste, valeur) || Envoi.Agir(geste, valeur)) break;
                 throw new ArgumentException($"Geste inconnu de l'ecran des requisitions : « {geste} ».", nameof(geste));
         }
     }
@@ -719,7 +739,7 @@ public sealed partial class SessionRequisitions
     {
         var commandesWeb = !ZoneCommandesWeb ? [] : CommandesWebVisibles.Select(web => new LigneCommandeWebRequi(
             Array.IndexOf(CommandesWeb, web),
-            web == CommandeWebEnCours ? "rig-table__ligne--alerte" : (web.Etat == "Traitee" ? "rig-table__ligne--inerte" : ""),
+            web == CommandeWebEnCours ? "rig-table__ligne--alerte" : (web.Etat == "Traitée" ? "rig-table__ligne--inerte" : ""),
             web.Origine, web.Numero, web.Recue.ToString("dd/MM/yyyy HH:mm"), web.Demandeur, web.Famille,
             web.CodeEdi, web.Societe, web.Siren, web.Etat)).ToArray();
 
@@ -736,7 +756,7 @@ public sealed partial class SessionRequisitions
         {
             var cases = JeuDemo.CasesInscription.Select(cas => new CaseArticleRequi(
                 cas.Libelle,
-                string.IsNullOrEmpty(cas.Codes) ? cas.Libelle : "Types d inscription : " + cas.Codes,
+                string.IsNullOrEmpty(cas.Codes) ? cas.Libelle : "Types d'inscription : " + cas.Codes,
                 a.Inscriptions.Contains(cas.Libelle),
                 QteInscription(cas.Libelle))).ToArray();
             articles = new ArticlesRequi(a.NumCommande, a.Societe.Designation,
@@ -746,7 +766,9 @@ public sealed partial class SessionRequisitions
                 a.NbCertifNonOppo, a.NbNonOppoFusion, a.NbNonOppoTup, a.NbNonOppoTupBodacc, EnDate(a.DateCnOppo),
                 a.NbDjCopie, a.NbDjExpedition, a.NbNavire, a.NbBeInterne, a.NbBeExterne, a.NomSci,
                 a.NomRequi, EnDate(a.DateTravail), a.TravailFrais, a.AgeTravailJours, CommandeRequi.JoursFraicheur,
-                ToutCoche, cases, a.NbInscr);
+                ToutCoche, cases, a.NbInscr, EstDecision(a.Societe) ? "decision" : EstNavire(a.Societe) ? "navire" : "dossier",
+                [.. a.Pieces.Select((p, i) => new PieceCommandeeVue(i, p.Libelle, p.Quantite, p.Bilan ? p.Format : null))],
+                IdEnBase(a.Societe) is not null, VueDesPieces(a));
         }
 
         return new VueRequisitions(session,
@@ -754,7 +776,8 @@ public sealed partial class SessionRequisitions
             CriteresSaisis(),
             RaisonSocialeInvalide, Volet, Panier.Count, Compteur, Message,
             trouvees, ARecherche, Interrompue, LimiteRetenue, panier, articles, ModeResultats, MessageResultats, ZoneCommandesWeb,
-            ZoneCommandesWeb ? null : new EnvoiRequi(Envoi.VueFacture, Envoi.VueDestinataire, Envoi.DestinataireDifferent, CritGuichet, Envoi.NonFacturable, Envoi.VueChoix), SaisieEnCours());
+            ZoneCommandesWeb ? null : new EnvoiRequi(Envoi.VueFacture, Envoi.VueDestinataire, Envoi.DestinataireDifferent, CritGuichet, Envoi.NonFacturable, Envoi.VueChoix), SaisieEnCours(),
+            Suite, VueHorsDossier());
     }
 }
 
@@ -795,7 +818,7 @@ public sealed partial class SessionRequisitions
     internal GesteEcran? TerminerEnBase()
     {
         if (ModeResultats != "serveur" || Panier.Count == 0
-            || Panier.Any(c => IdEnBase(c.Societe) is null))
+            || Panier.Any(c => IdEnBase(c.Societe) is null && !EstDecision(c.Societe) && !EstNavire(c.Societe)))
             return null;
         static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
         Envoi.RemiseAuGuichet = CritGuichet;
@@ -807,7 +830,22 @@ public sealed partial class SessionRequisitions
         foreach (var c in Panier)
         {
             void Poser(string champ, string valeur) => valeurs[RoutesTerminerRequisitions.Cle(c.NumCommande, champ)] = valeur;
+            if (EstDecision(c.Societe))
+            {
+                Poser(RoutesTerminerRequisitions.Decision, c.Societe.Id[1..]);
+                Poser(RoutesTerminerRequisitions.DjCopie, N(c.NbDjCopie));
+                Poser(RoutesTerminerRequisitions.DjExpedition, N(c.NbDjExpedition));
+                continue;
+            }
+            if (EstNavire(c.Societe))
+            {
+                Poser(RoutesTerminerRequisitions.Navire, c.Societe.Id[1..]);
+                Poser(RoutesTerminerRequisitions.NombreNavire, N(c.NbNavire));
+                continue;
+            }
             Poser(c.Societe.NonInscrit ? RoutesTerminerRequisitions.NonInscrit : RoutesTerminerRequisitions.Dossier, N(IdEnBase(c.Societe)!.Value));
+            if (c.Societe.IdAdresse is { } adresse) Poser(RoutesTerminerRequisitions.Adresse, N(adresse));
+            if (c.Pieces.Count > 0) Poser(RoutesTerminerRequisitions.Pieces, JsonSerializer.Serialize(c.Pieces.Select(Commandee), new JsonSerializerOptions(JsonSerializerDefaults.Web)));
             Poser(RoutesTerminerRequisitions.Kbis, N(c.NbKBis));
             Poser(RoutesTerminerRequisitions.Historique, N(c.NbHistorique));
             Poser(RoutesTerminerRequisitions.Das, N(c.NbDAS));
@@ -826,7 +864,6 @@ public sealed partial class SessionRequisitions
             // Les cases sans code d'inscription (NJ, ST, Fluvial...) groupent les autres dans RIG v2 : elles ne commandent rien.
             Poser(RoutesTerminerRequisitions.Inscriptions, string.Join(";", JeuDemo.CasesInscription
                 .Where(x => x.Codes.Length > 0 && c.Inscriptions.Contains(x.Libelle)).Select(x => $"{x.Libelle}={N(c.QteParInscription.GetValueOrDefault(x.Libelle))}")));
-            Poser(RoutesTerminerRequisitions.AutresDocuments, N(c.NbDjCopie + c.NbDjExpedition + c.NbNavire));
         }
         return new GesteEcran(TypeGeste.Creer, [], valeurs) { Nom = "Terminer" };
     }
