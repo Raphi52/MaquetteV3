@@ -20,6 +20,7 @@ import type { GestePlan, VerbeActionsVue } from './types'
 
 /** Les touches de toute la page, apres celles des actions. */
 export const TOUCHES_DE_LA_PAGE: [string, string][] = [
+  ['+', 'Toutes les actions du greffe, ce dossier d’abord'],
   ['Ctrl K', 'Rechercher partout, et agir sur ce dossier'],
   ['?', 'Afficher ou fermer cette aide'],
   ['Echap', 'Fermer : cette aide, un menu, la liste des points, puis l affaire'],
@@ -33,10 +34,12 @@ export interface ProprietesRaccourcis {
   copier: (texte: string, quoi: string) => void
   /** Aucune fenetre n'est ouverte par-dessus la page (Application.tsx). */
   actif: boolean
+  /** « + » ouvre « Toutes les actions » (ToutesActions.tsx) : pas dans la fenetre d'un onglet sorti, qui n'a pas ou ouvrir un ecran. */
+  toutesActions?: boolean
 }
 
 /** Ecoute les lettres des actions et « ? » ; montre l'aide quand elle est demandee. */
-export function RaccourcisDossier({ verbes, numero, plan, copier, actif }: ProprietesRaccourcis) {
+export function RaccourcisDossier({ verbes, numero, plan, copier, actif, toutesActions = false }: ProprietesRaccourcis) {
   const [aide, poserAide] = useState(false)
   // Une fenetre qui s'ouvre par-dessus (la palette Ctrl K, l'impression...) ferme l'aide :
   // elle ne reste pas cachee dessous, a attendre un Echap qui irait a l'autre.
@@ -45,25 +48,28 @@ export function RaccourcisDossier({ verbes, numero, plan, copier, actif }: Propr
     if (!actif || aide) return
     return ecouterRaccourcis((touche) => {
       const action = verbes.flatMap((v) => v.actions).find((a) => a.touche?.toUpperCase() === touche)
-      if (touche !== '?' && !action) return false
+      if (touche === '+' ? !toutesActions : touche !== '?' && !action) return false
       // Un menu de la barre ou la liste des points ouverts se referment : la touche a agi.
       document.querySelectorAll<HTMLDetailsElement>('.rig-vged details[open]').forEach((d) => { d.open = false })
       if (action) jouerAction(action, plan, copier)
+      else if (touche === '+') plan('toutesActionsOuvrir')
       else poserAide(true)
       return true
     })
-  }, [actif, aide, verbes, plan, copier])
-  return aide ? <AideClavier verbes={verbes} numero={numero} fermer={() => poserAide(false)} /> : null
+  }, [actif, aide, verbes, plan, copier, toutesActions])
+  return aide ? <AideClavier verbes={verbes} numero={numero} toutesActions={toutesActions} fermer={() => poserAide(false)} /> : null
 }
 
 export interface ProprietesAide {
   verbes: VerbeActionsVue[]
   numero: string
+  /** « + » agit dans cette fenetre. */
+  toutesActions?: boolean
   fermer: () => void
 }
 
 /** La liste des raccourcis de la page, en fenetre par-dessus elle. */
-export function AideClavier({ verbes, numero, fermer }: ProprietesAide) {
+export function AideClavier({ verbes, numero, toutesActions = false, fermer }: ProprietesAide) {
   const boite = useRef<HTMLDivElement>(null)
   // Le rappel change a chaque rendu du parent : l'ecoute et le focus, eux, ne bougent
   // qu'a l'ouverture et a la fermeture.
@@ -108,7 +114,7 @@ export function AideClavier({ verbes, numero, fermer }: ProprietesAide) {
         </div>
         <section className="rig-vged__aide-verbe rig-vged__aide-partout" aria-label="Toute la page">
           <h3 className="rig-vged__aide-legende">Toute la page</h3>
-          <ul>{TOUCHES_DE_LA_PAGE.map(([t, libelle]) => ligne(t, libelle))}</ul>
+          <ul>{TOUCHES_DE_LA_PAGE.filter(([t]) => t !== '+' || toutesActions).map(([t, libelle]) => ligne(t, libelle))}</ul>
         </section>
         <p className="rig-vged__aide-note">
           Une lettre ne joue rien pendant une saisie (un champ, une liste, le filtre de l arbre, une note)

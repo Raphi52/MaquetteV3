@@ -32,7 +32,7 @@ namespace RigV3Desktop.Pont;
 // V3 ne produit pas, destinataire manquant) s'y dit, comme les autres gestes refuses d'un
 // dossier du greffe (GesteNonBranche). Un dossier RCS : le courrier divers COURRIER_DIV, a la
 // societe a l'adresse de son siege ; une instance ou une procedure collective : les modeles
-// actifs de son type -- sa page ne montre pas encore les autres actions de la barre.
+// actifs de son type, en tete des actions du tribunal.
 // LA FENETRE « ÉCRIRE » (lot 24, 21/12/2026) : un courrier qui a un destinataire s'ecrit apres
 // une saisie, comme PROC_COURRIER et son tableau d'edition lot 2 dans RIG v2 -- le destinataire
 // (choisi pour une instance), le texte d'un courrier libre, le canal (courrier ou courriel, son
@@ -71,15 +71,19 @@ public sealed partial class SessionPlanTravail
     /// <summary>Les actions que la barre montre sur cette affaire : celles de son type,
     /// moins celles qui n'y auraient pas d'effet ou pas de droit ; la famille des courriers
     /// cede sa place aux modeles qui valent pour l'affaire -- aucun, rien. Une affaire
-    /// judiciaire du greffe n'a que ses courriers : ses ecrans ne s'ouvrent pas encore pour
-    /// elle (plan-000b8029, lot 6 : aucune action sur sa page, tests/DossierReelCheck). Une instance y ajoute ses etiquettes (lot 37).</summary>
+    /// judiciaire du greffe a ses courriers en tete, puis les actions du tribunal (conv-3132,
+    /// 23/12/2026 : sa page n'avait que ses courriers, il fallait repasser par l'accueil) ; une
+    /// instance y ajoute ses etiquettes (lot 37) ; une inscription n'est pas au role, elle n'a que
+    /// ce qui vaut pour toute affaire.</summary>
     private IEnumerable<ActionDossier> ActionsDisponibles(Dossier d)
     {
-        if (Reel(d.Numero) is { Etat: EtatDuGreffe.Judiciaire } judiciaire)
+        if (Reel(d.Numero) is { Etat: EtatDuGreffe.Judiciaire, Judiciaire.Nature: var nature })
         {
-            var lettres = ActionsDossier.DesCourriers(ModelesDeLaBarre(d), []);
-            return judiciaire.Judiciaire is { Nature: NaturesAffaire.Instance }
-                ? [.. lettres, ActionsDossier.EtiquettesDesParties(lettres.Select(a => a.Touche))] : lettres;
+            var siennes = ActionsDossier.Pour(DomaineGed.Judiciaire)
+                .Where(a => a.Code != ActionsDossier.Courriers && EcranSurDossier.VautPour(a, NatureDuDossier(d)) && Disponible(a, d)).ToList();
+            var lettres = ActionsDossier.DesCourriers(ModelesDeLaBarre(d), siennes.Select(a => a.Touche));
+            return nature == NaturesAffaire.Instance
+                ? [.. lettres, ActionsDossier.EtiquettesDesParties(siennes.Concat(lettres).Select(a => a.Touche)), .. siennes] : [.. lettres, .. siennes];
         }
         var actions = ActionsDossier.Pour(d.Type).Where(a => Disponible(a, d)).ToList();
         if (!actions.Any(a => a.Code == ActionsDossier.Courriers)) return actions;
@@ -98,6 +102,9 @@ public sealed partial class SessionPlanTravail
             ? CourriersLus.GetValueOrDefault(reel.Greffe + "|" + d.Numero)?.Modeles.Select(m => new ModeleDeLaBarre(m.Code, m.Libelle, m.NonProduit)) ?? []
             : d.Type != DomaineGed.Judiciaire ? []
             : CourriersDivers.Pour(EcranRechAffaires.NatureDe(d.Numero)).Select(m => new ModeleDeLaBarre(m.Code, m.Libelle));
+
+    /// <summary>La barre se montre une fois l'affaire lue : tant que la base n'a rien rendu d'un dossier du greffe, on ne sait pas ce qu'il est.</summary>
+    private static bool BarreMontree(DossierDuGreffe? reel) => reel is null or { Etat: EtatDuGreffe.Lu or EtatDuGreffe.Judiciaire };
 
     private bool Disponible(ActionDossier a, Dossier d)
     {
@@ -151,6 +158,7 @@ public sealed partial class SessionPlanTravail
         // Jouee depuis la palette Ctrl K (« Sur ce dossier », lot 5) : elle se ferme, comme
         // apres « paletteAller », pour laisser voir ce que l'action ouvre.
         PaletteOuverte = false;
+        ToutesActionsDe = null;
         // L'affaire a ete fermee entre le clic et son traitement : il n'y a plus rien ou agir.
         if (DossierOuvert is not { } d) return;
         var action = ActionsDisponibles(d).FirstOrDefault(a => a.Code == code)
@@ -189,6 +197,7 @@ public sealed partial class SessionPlanTravail
                 else ProduireCourrier(d, CourriersDivers.DeCode(modele)!);
                 break;
             default:
+                if (RefuserEcran(action.Ecran!)) break;
                 var proc = Groupes.SelectMany(g => g.Procs).FirstOrDefault(p => p.Code == action.Ecran)
                     ?? throw new InvalidOperationException($"L'ecran {action.Ecran} de l'action « {code} » n'est pas au catalogue.");
                 OuvrirProcDepuisAffaire(proc);
@@ -477,10 +486,12 @@ public sealed partial class SessionPlanTravail
 
     private static readonly DocumentPiece PlancheEnEdition = new("lecture", "Édition des étiquettes…", "Le serveur du greffe produit la planche en PDF.");
 
-    /// <summary>Le refus d'une action de la barre pour l'agent (ActionDossierVue.Refus) : celui des etiquettes d'une instance ; null sinon.</summary>
+    /// <summary>Le refus d'une action de la barre pour l'agent (ActionDossierVue.Refus) : un ecran qu'il n'a pas le droit d'ouvrir (TRA-019), ou les
+    /// etiquettes d'une instance ; null sinon.</summary>
     private string? RefusDe(ActionDossier a, Dossier d)
-        => a.Code == ActionsDossier.EtiquettesInstance && Reel(d.Numero) is { } reel
-            ? EtiquettesRefusees.GetValueOrDefault(reel.Greffe + "|" + d.Numero) : null;
+        => a.Ecran is { } ecran ? EcransInterdits().Contains(ecran) ? DroitsDuMenu.Refus(ecran) : null
+            : a.Code == ActionsDossier.EtiquettesInstance && Reel(d.Numero) is { } reel
+                ? EtiquettesRefusees.GetValueOrDefault(reel.Greffe + "|" + d.Numero) : null;
 
     /// <summary>Le droit de l'agent aux etiquettes de l'instance : le serveur dit s'il a la fonction JREG ; sans elle, le bouton se grise avec le
     /// refus de RIG v2 que la route rendrait (« Vous n'êtes pas autorisé à exécuter le processus 'JREG'. », DroitsDuMenu.Refus). Un serveur muet
@@ -560,7 +571,13 @@ public sealed partial class SessionPlanTravail
     {
         if (!AffaireDesEcrans.TryGetValue(code, out var d)) return null;
         var nom = SommaireDu(d).Designation;
-        return new ContexteDossierVue(d.Numero, d.Siren, d.Objet, d.Type, nom.Length > 0 ? nom : d.Objet);
+        var nature = NatureDuDossier(d);
+        return new ContexteDossierVue(d.Numero, d.Siren, d.Objet, d.Type, nom.Length > 0 ? nom : d.Objet)
+        {
+            // Ouvert par une entree a groupe, il l'est sur ce groupe (PlanTravailToutesActions.cs).
+            Vise = !GroupesDesEcrans.ContainsKey(code) && EcranSurDossier.Vise(code, nature), Champ = EcranSurDossier.Champ(code, nature),
+            Sortie = ModeFenetreVue,
+        };
     }
 
     /// <summary>La puce « ← Dossier » de l'ecran montre : retour a son affaire.</summary>

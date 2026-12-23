@@ -38,7 +38,7 @@ import type { DescripteurEcranVue } from '../../plan/types'
 import {
   SAISIES,
   Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSaisies, controlerSections, envoyerGeste, erreursDeChamps,
-  partiesDe, refus, saisissable, sansFichiers, sectionEnErreur, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, versLaBase, type EditionGesteVue, type Erreurs,
+  partiesDe, refus, saisissable, sansFichiers, sectionEnErreur, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, useSaisiesDeDepart, versLaBase, type EditionGesteVue, type Erreurs,
   type ResultatGesteVue, type Saisies,
 } from './commun'
 import { ChoixMode, ModeParLot, SaisieParLot } from './SaisieParLot'
@@ -51,7 +51,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const [etapeGardee, poserCourante] = useRepere('étape', 0)
   // Une version de l'ecran peut avoir moins d'etapes que celle qui a garde la saisie.
   const courante = Math.min(etapeGardee, Math.max(etapes.length - 1, 0))
-  const [saisies, poserSaisies] = useBrouillon<Saisies>('saisie', {}, { ...SAISIES, jamaisGarde: sansFichiers(d.sections) })
+  const [saisies, poserSaisies] = useBrouillon<Saisies>('saisie', useSaisiesDeDepart(), { ...SAISIES, jamaisGarde: sansFichiers(d.sections) })
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
   const rouges = useErreurs()

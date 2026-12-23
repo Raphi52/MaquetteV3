@@ -79,15 +79,17 @@ Exiger(codesReunis.Count == 0,
 
 // L'aiguillage monte le descripteur par sa branche par defaut, et seulement la ; ouvert par le geste d'un autre ecran (lot 19 du
 // plan-0b5d53ce : ResultatGeste.Ouvrir, « Envoyer au VGED »), il est remonte a neuf par la cle de l'ouverture et recoit sa fiche ; ouvert
-// par une entree du menu a groupe (plan-2e5c5f29, lot 1 : EntreeMenu.Groupe), par la cle de ce groupe, et il recoit le groupe.
+// par une entree du menu a groupe (plan-2e5c5f29, lot 1 : EntreeMenu.Groupe), par la cle de ce groupe, et il recoit le groupe ; ouvert depuis
+// un dossier (conv-3132, « Toutes les actions »), par la cle de ce dossier, et il le recoit.
 Exiger(aiguillage.Contains("import { EcranGenere } from '../ecrans/EcranGenere'")
        && aiguillage.Contains("if (ecran.descripteur)")
-       && aiguillage.Contains("return <EcranGenere key={`${ecran.ouverture ? `${proc.code}#${ecran.ouverture.numero}` : proc.code}${ecran.groupe ? `@${ecran.groupe.numero}` : ''}`}")
+       && aiguillage.Contains("return <EcranGenere key={`${ecran.ouverture ? `${proc.code}#${ecran.ouverture.numero}` : proc.code}${ecran.groupe ? `@${ecran.groupe.numero}` : ''}${cle ? `=${cle}` : ''}`}")
        && aiguillage.Contains("descripteur={ecran.descripteur}")
        && aiguillage.Contains("ouverture={ecran.ouverture ?? null}")
-       && aiguillage.Contains("groupe={ecran.groupe?.groupe ?? null}")
+       && aiguillage.Contains("groupe={ecran.groupe?.groupe ?? null} dossier={dossier}")
+       && aiguillage.Contains("const dossier = ecran.dossier?.vise === false ? null : ecran.dossier")
        && aiguillage.Contains("ouvrir={(o) => plan('ouvrirEcran', o)}"),
-    "l'aiguillage monte EcranGenere avec le descripteur porte par la procedure, la fiche de son ouverture et le groupe de son entree");
+    "l'aiguillage monte EcranGenere avec le descripteur porte par la procedure, la fiche de son ouverture, le groupe de son entree et le dossier d'ou il vient");
 // Les trois etats qui portent les gestes ont le meme nom cote ecran et cote descripteur.
 foreach (var etat in new[] { "AFaire", "EnCours", "Validee" })
     Exiger(formesCommun.Contains($"'{etat}'"), $"les formes (formes/commun.tsx) connaissent l'etat « {etat} » que portent les descripteurs");

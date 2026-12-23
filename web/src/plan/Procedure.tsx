@@ -17,6 +17,7 @@
 // Exception, une ligne fine : l'ecran ouvert DEPUIS UNE AFFAIRE (barre d'actions
 // du dossier, 20/11/2026) montre la puce « ← Dossier 004176 SCI DU PARC », qui
 // y ramene (geste « retourDossier ») ; fermer son onglet y ramene aussi (C#).
+// Dans la fenetre d'un onglet sorti, elle nomme le dossier sans y ramener.
 // Sur la meme ligne, un ecran REVENU avec une saisie qui n'etait pas finie le dit
 // et propose de repartir a vide (22/12/2026, conv-3074), de meme celui dont la saisie gardee ne se lit plus, ou que le serveur refuse.
 
@@ -66,7 +67,10 @@ export const Procedure = memo(function Procedure({ proc, plan, cachee = false, s
     <div className="rig-proc" {...(cachee ? { style: { display: 'none' }, 'aria-hidden': true } : {})}>
       {(proc.ecran.dossier || montrerAvis) && (
         <div className="rig-proc__dossier">
-          {proc.ecran.dossier && (
+          {proc.ecran.dossier?.sortie && (
+            <span className="rig-proc__dossier-retour rig-panneau">{'Dossier '}<b>{proc.ecran.dossier.numero}</b>{' '}<span>{proc.ecran.dossier.nom}</span></span>
+          )}
+          {proc.ecran.dossier && !proc.ecran.dossier.sortie && (
             <button type="button" className="rig-proc__dossier-retour rig-panneau" title="Revenir a l'affaire"
                     onClick={() => plan('retourDossier')}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"></path><path d="M12 19l-7-7 7-7"></path></svg>

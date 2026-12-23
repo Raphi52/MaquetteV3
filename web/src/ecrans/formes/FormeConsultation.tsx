@@ -7,12 +7,12 @@
 // LE PASSEPORT ET « À LIRE » (/draft du 11/12/2026, conv-2477, proposition 3 du tour 3) : comme la Fiche (FicheSommaire.tsx), l'objet
 // ouvert et ses sections numerotees dans le passeport, une section a la fois, ses valeurs en tuiles « À lire ».
 
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { Resultats } from './Resultats'
 import { FicheSommaire } from './FicheSommaire'
-import { Annonce, type Erreurs, etatDe, gestesDe, refus, teinteEtat, useAnnonce, useFiche, useFicheOuverte, useGeste, useLignes, type LigneTenue,
+import { Annonce, DossierDeLEcran, type Erreurs, etatDe, gestesDe, refus, teinteEtat, useAnnonce, useFiche, useFicheOuverte, useGeste, useLignes, type LigneTenue,
 } from './commun'
 
 /** Une fiche en lecture n'a jamais de rouge : le meme objet a chaque rendu (FicheSommaire compare ses rouges d'un rendu a l'autre). */
@@ -24,6 +24,8 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
   const [ouverte, poserOuverte] = useState<number | null>(null)
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
+  // « ← Résultats » : la fiche unique du dossier d'ou l'ecran vient ne se rouvre pas d'elle-meme (Resultats.tsx).
+  const dossier = useContext(DossierDeLEcran)
   // La fiche qu'un geste a fait ouvrir dans cet ecran (« Envoyer au VGED », lot 19 du plan-0b5d53ce), sinon la ligne choisie.
   const [ouverteParGeste, fermerOuverteParGeste] = useFicheOuverte()
   const sel = ouverteParGeste ?? (ouverte === null ? undefined : lignes.find((l) => l.i === ouverte))
@@ -37,7 +39,7 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
                       ouvrir={(l) => { poserOuverte(l.i); annoncer(null) }} />
   }
   const etat = etatDe(d, sel)
-  const retour = () => { fermerOuverteParGeste(); poserOuverte(null); annoncer(null) }
+  const retour = () => { if (dossier) dossier.arrive = true; fermerOuverteParGeste(); poserOuverte(null); annoncer(null) }
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Consultation">
       {/* Le passeport et la section en deux panneaux, comme la Fiche (FicheSommaire.tsx). */}

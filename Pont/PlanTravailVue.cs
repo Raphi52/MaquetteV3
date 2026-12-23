@@ -107,7 +107,17 @@ public sealed record GroupeEcranVue(string Groupe, int Numero);
 
 /// <summary>Le contexte d'une affaire transmis a l'ecran ouvert pour elle.</summary>
 /// <param name="Nom">La denomination (fiche sommaire), sinon l'objet de l'affaire.</param>
-public sealed record ContexteDossierVue(string Numero, string Siren, string Objet, string Type, string Nom);
+public sealed record ContexteDossierVue(string Numero, string Siren, string Objet, string Type, string Nom)
+{
+    /// <summary>L'ecran s'ouvre SUR l'affaire (Pont/EcranSurDossier.cs) ; faux : l'ecran entier, il n'en garde que le retour (« ← Dossier »).</summary>
+    public bool Vise { get; init; } = true;
+
+    /// <summary>L'ecran est dans la fenetre d'un onglet SORTI : la page y nomme l'affaire, sans retour -- son onglet est dans la fenetre principale.</summary>
+    public bool Sortie { get; init; }
+
+    /// <summary>Le champ de sa saisie qui recoit le numero de l'affaire (« Dossier RCS › Numéro de gestion ») ; null s'il n'en a pas.</summary>
+    public string? Champ { get; init; }
+}
 
 public sealed record SessionEcranVue(string Session, int Version);
 
@@ -172,6 +182,9 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
     /// <summary>Ou en est la lecture des pieces d'un dossier du greffe : en cours ou en panne (Pont/DossierDuGreffePieces.cs) ; null quand elles
     /// sont la, et sur la demonstration.</summary>
     public AvisDossierVue? AvisPieces { get; init; }
+
+    /// <summary>« Toutes les actions » ouvert sur ce dossier (Pont/PlanTravailToutesActions.cs) ; null, ferme.</summary>
+    public ToutesActionsVue? ToutesActions { get; init; }
 
     /// <summary>Une affaire de demonstration, pas un dossier du greffe : la page le dit (« Exemple »), et son fil garde les valeurs changees
     /// dans le formulaire. Regle commune du plan-000b8029 : sans serveur, la demonstration reste telle quelle, marquee « exemple ».</summary>
@@ -475,7 +488,7 @@ public sealed partial class SessionPlanTravail
 
     private DossierVue? VueDossier()
     {
-        if (DossierOuvert is not { } d) return null;
+        if (DossierOuvert is not { } d) { ToutesActionsDe = null; return null; }
 
         var reel = Reel(d.Numero);
         var fs = SommaireDu(d);
@@ -565,8 +578,7 @@ public sealed partial class SessionPlanTravail
             SuiviReplie, Etat.TriClasseur == AccueilEtat.TriClasseurParDossier
                 ? AccueilEtat.TriClasseurParDossier : AccueilEtat.TriClasseurParDate,
             ModeFenetreVue,
-            // Une affaire judiciaire du greffe : ses seuls courriers (ActionsDisponibles, PlanTravailActions.cs).
-            reel is null or { Etat: EtatDuGreffe.Lu or EtatDuGreffe.Judiciaire } ? VueActions(d) : [], reel is null ? VueEnCours(d) : new EnCoursDossierVue([], 0, []), Editions, EditionsReplie, HauteurEditions,
+            BarreMontree(reel) ? VueActions(d) : [], reel is null ? VueEnCours(d) : new EnCoursDossierVue([], 0, []), Editions, EditionsReplie, HauteurEditions,
             ErreursEditions(), FigeesEditions(), VideEditions, AvisEditions, SuggestionsDesEditions(d),
             DestinatairesProposables(d), DocumentsProposables(d))
         {
@@ -576,6 +588,7 @@ public sealed partial class SessionPlanTravail
             EditionsEnvois = EnvoisReussis,
             EditionsReprise = RepriseEditions,
             Exemple = reel is null,
+            ToutesActions = VueToutesActions(d),
         };
     }
 
@@ -983,6 +996,10 @@ public sealed partial class SessionPlanTravail
             // La barre d'actions du dossier et la puce « ← Dossier » d'un ecran (PlanTravailActions.cs).
             case "actionDossier": AgirSurDossier(Texte(valeur)); break;
             case "retourDossier": RetournerAuDossierDeLEcran(); break;
+            // « Toutes les actions » (PlanTravailToutesActions.cs).
+            case "toutesActionsOuvrir": OuvrirToutesActions(); break;
+            case "toutesActionsFermer": ToutesActionsDe = null; break;
+            case "ecranDuDossier": OuvrirEcranDuDossier(Lire<GesteEcranDuDossier>(valeur)); break;
             case "afficherDocument": ReafficherDocument(); break;
             case "allerAuDefautBandeau":
             {
