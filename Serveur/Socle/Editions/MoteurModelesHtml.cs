@@ -777,8 +777,9 @@ public static class MoteurModelesHtml
                                  string? NumeroDocument, string Groupe, IReadOnlyDictionary<string, string> Parametres);
 
     /// <summary>L'edition <paramref name="id"/> si c'est une FUSION_RIG ; null sinon. <paramref name="schema"/> : « v2 » dans la base V3 ; le banc
-    /// lit la meme ligne dans RIG_DEV (« dbo ») pour fabriquer le document de la meme demande que RIG v2.</summary>
-    public static async Task<Edition?> EditionAsync(SqlConnection cn, int id, CancellationToken ct, string schema = "v2")
+    /// lit la meme ligne dans RIG_DEV (« dbo ») pour fabriquer le document de la meme demande que RIG v2. <paramref name="type"/> : un autre type de
+    /// generation (REPORT_SQL des etats de commande, <see cref="EtatsCommande"/>).</summary>
+    public static async Task<Edition?> EditionAsync(SqlConnection cn, int id, CancellationToken ct, string schema = "v2", string type = TypeGeneration)
     {
         if (schema is not ("v2" or "dbo")) throw new ArgumentException("schema v2 ou dbo", nameof(schema));
         await using var cmd = new SqlCommand($"""
@@ -792,8 +793,8 @@ public static class MoteurModelesHtml
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
-        if (!string.Equals(r.GetString(14).Trim(), TypeGeneration, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(r.GetString(14).Trim(), "INFOGREFFE", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!string.Equals(r.GetString(14).Trim(), type, StringComparison.OrdinalIgnoreCase)
+            && !(type == TypeGeneration && string.Equals(r.GetString(14).Trim(), "INFOGREFFE", StringComparison.OrdinalIgnoreCase))) return null;
         var liste = r.GetString(6);
         var e = new Edition(r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.GetString(2).Trim(), r.GetString(3).Trim(), r.GetString(4).Trim(),
                             r.GetString(5).Trim(), liste, r.GetString(7), r.GetString(8), r.GetString(9), r.GetString(10).Trim(), r.GetDateTime(11),

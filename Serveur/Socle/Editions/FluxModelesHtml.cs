@@ -62,6 +62,14 @@ public static class FluxModelesHtml
             "3801_PRMA_OUV_DEB", "3801_PRMOD_REMC", "3801_PRMOD_REMD", "3801_PRMOD_REMP", "3801_PRREJ_CON", "G38DCANOTIFRETROLE",
             "G38DCARETROLEPROC",
         ]),
+        // Lot 5 du plan-9ec7f16d : les inscriptions et l'etat d'endettement (banc tests/EditionsCheck/Inscriptions.cs).
+        ["ALL_INSCRIPTIONS_LOT2"] = (FluxInscriptions.InscriptionAsync,
+        [
+            "LETTRE_ENVOI_CINS", "LETTRE_ENVOI_ENDETTE", "LOT2_ATTENTE_INS", "LOT2_CDEPACT_1_IMP", "LOT2_CERTI_TRANSF_WA", "LOT2_CINPI_2_IMP", "LOT2_CMMA_1_IMP",
+            "LOT2_CRADINS_1_IMP", "LOT2_RECAP_INS_1_IMP", "LOT2_RECEPISSE_INS", "LOT2_RECLAM_INS", "LOT2_REFUS_INS", "LOT2_BORDACTE_1_IMP",
+        ]),
+        ["ETAT_ENDETTEMENT"] = (FluxInscriptions.EtatEndettementAsync, ["LOT2_ETAT_END_RSM", "LOT2_ETAT_END_DEBEND_HM"]),
+        ["EDIT_INSCR"] = (FluxInscriptions.EnMasseAsync, ["IM_BORD_INS_ACC", "IM_BORD_INS_ATT", "IM_BORD_INS_REJ"]),
     };
 
     /// <summary>Vrai : la V3 extrait les donnees de ce modele pour ce processus.</summary>
