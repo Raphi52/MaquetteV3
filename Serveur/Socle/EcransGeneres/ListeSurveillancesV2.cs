@@ -47,15 +47,17 @@ internal static class ListeSurveillancesV2
         return surveillances;
     }
 
-    /// <summary>La liste de la surveillance <paramref name="s"/> pour <paramref name="processus"/>, au plus <paramref name="nbMax"/> dossiers, par numero de gestion.</summary>
-    internal static async Task<Liste> LireAsync(SqlConnection cn, SqlTransaction? tx, DateTime maintenant, Surveillance s, string processus, int nbMax, CancellationToken ct, DateTime? depuis = null)
+    /// <summary>La liste de la surveillance <paramref name="s"/> pour <paramref name="processus"/>, au plus <paramref name="nbMax"/> dossiers, par numero de gestion.
+    /// <paramref name="seulement"/> : les dossiers coches d'un geste ; leurs motifs seuls se relisent, la recherche reste entiere.</summary>
+    internal static async Task<Liste> LireAsync(SqlConnection cn, SqlTransaction? tx, DateTime maintenant, Surveillance s, string processus, int nbMax, CancellationToken ct, DateTime? depuis = null,
+        IReadOnlySet<int>? seulement = null)
     {
         RechercheSurveillancesV2.Lecture lire = (sql, jeton, p) => Greffes.LectureV2.LireAsync(cn, tx, sql, jeton, p);
         var nature = await RechercheSurveillancesV2.NatureAsync(lire, s.Nature, ct);
         var relance = RechercheSurveillancesV2.CriteresParDefaut(nature, processus, maintenant.Date, nbMax).NumRelance;
         var resultat = await RechercheSurveillancesV2.RechercherAsync(lire, maintenant, nature, processus, nbMax, ct, depuis);
         var lignes = new List<Ligne>();
-        foreach (var lot in resultat.Dossiers.Chunk(500)) lignes.AddRange(await MotifsAsync(cn, tx, lire, s, nature, relance, lot, ct));
+        foreach (var lot in resultat.Dossiers.Where(d => seulement?.Contains(d.IdDossier) != false).Chunk(500)) lignes.AddRange(await MotifsAsync(cn, tx, lire, s, nature, relance, lot, ct));
         return new Liste(lignes, resultat.Compte, resultat.Refus, nature, relance);
     }
 

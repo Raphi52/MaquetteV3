@@ -42,6 +42,9 @@ internal static partial class RejouerFormalite
         UPDATE rcs.Action SET IdDepot = NULL, IdInscriptionRegistre = NULL WHERE IdDossier = @s AND DateArrivee >= @j;
         UPDATE v2.PARTIE SET PRT_ID_DSRCS = NULL WHERE PRT_ID_INSTN = @i;
         DELETE rcs.Relance WHERE IdDiligence = @g AND NumeroOrdre >= 2;
+        -- La relance 1, que « surveillances-reculer » a pu defaire (faite en 2025 elle aussi) : echue avant l'injonction.
+        INSERT INTO rcs.Relance (IdDiligence, NumeroOrdre, Auteur, Intervenant, DateRelance, TypeRelance, DateLimite, EstFacturee)
+        SELECT @g, 1, '3', '1', DATEADD(DAY, -90, @j), 'S', DATEADD(DAY, -60, @j), 0 WHERE NOT EXISTS (SELECT 1 FROM rcs.Relance WHERE IdDiligence = @g AND NumeroOrdre = 1);
         UPDATE rcs.Diligence SET EtatDiligence = '9' WHERE EtatDiligence = '1' AND Id <> @g AND NatureDiligence = (SELECT NatureDiligence FROM rcs.Diligence WHERE Id = @g) AND IdActionRcs IN (SELECT Id FROM rcs.Action WHERE IdDossier = @s);
         UPDATE rcs.Diligence SET EtatDiligence = '1', EtatRelance = '2', DateRegularisation = NULL WHERE Id = @g;
         UPDATE rcs.Exercice SET IdDiligence = @g, EstDepose = 0, EtatDca = '22', EstNonApprouve = 0, IdDemandeReclamation = NULL WHERE Id = @e;
@@ -64,7 +67,7 @@ internal static partial class RejouerFormalite
                        WHERE x.RLCRC_ID_INSTN IS NOT NULL AND x.RLCRC_DATE_RELANCE >= '20250101')
             SELECT i.*, (SELECT MIN(EXRCC_ID_EXRCC) FROM dbo.EXERCICE WHERE EXRCC_ID_DLGRC = i.Diligence) AS Exercice, ap.APPAF_ID_ADNC AS Cabinet, ap.APPAF_TYPE_CLASSEMENT AS Classement, ap.APPAF_HEURE_APPEL AS Heure,
                    (SELECT TOP (1) DCJDC_ID_GRASS FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = i.Instance ORDER BY DCJDC_ID_DCJDC) AS Greffier
-            FROM i OUTER APPLY (SELECT TOP (1) * FROM dbo.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = i.Instance ORDER BY APPAF_NUM_APPEL) AS ap
+            FROM i OUTER APPLY (SELECT TOP (1) * FROM dbo.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = i.Instance ORDER BY APPAF_ID_APPAF) AS ap
             WHERE {(string.IsNullOrEmpty(instances) ? "Rang <= 20" : $"Instance IN ({instances})")} ORDER BY Type, Rang
             """);
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };

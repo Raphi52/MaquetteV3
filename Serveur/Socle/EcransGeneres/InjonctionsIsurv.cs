@@ -410,10 +410,13 @@ internal static class InjonctionsIsurv
 
         if (!avecIntervenant) return (d, null);
         Intervenant? intervenant = null;
-        await using (var r = await geste.LireAsync("""
+        string? formeDirigeant = null;
+        var formePm = (await RelancesRsurv.ColonnesAsync(geste, "v2.DIRIGEANT_PM", ct)).Contains("DRGPM_FORME_JURIDIQUE_UTI") ? "pm.DRGPM_FORME_JURIDIQUE_UTI" : "CAST(NULL AS varchar(10))";
+        await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) dg.DRGNT_NUM_SIREN, dg.DRGNT_ID_ADRBS, pp.DRGPP_ID_DRGPP, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PATRONYME,
                    pp.DRGPP_PRENOM_USAGE, pp.DRGPP_PRENOMS_ETAT_CIVIL, pp.DRGPP_DATE_NAISSANCE, pp.DRGPP_LIEU_NAISSANCE, pp.DRGPP_DEPARTEMENT_NAISS,
-                   pp.DRGPP_ARROND_NAISSANCE, pp.DRGPP_PAYS, pm.DRGPM_DENOMINATION_USAGE, pm.DRGPM_DENOMINATION_STATUT
+                   pp.DRGPP_ARROND_NAISSANCE, pp.DRGPP_PAYS, pm.DRGPM_DENOMINATION_USAGE, pm.DRGPM_DENOMINATION_STATUT,
+                   {formePm} AS FormePm
             FROM v2.DIRIGEANT AS dg
             JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = dg.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_REP_LEGAL = 1
             LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dg.DRGNT_ID_DRGNT
@@ -427,9 +430,11 @@ internal static class InjonctionsIsurv
                 var pp = r["DRGPP_ID_DRGPP"] is not DBNull;
                 // PROC_ISURV._GenererNomIntervenant (RIG v2 du 02/12/2026, PROC_ISURV.cs:317, :346, :377-382 ; Metier.cs:329, :335) : nom d'usage (sinon
                 // patronyme) et TOUS les prenoms d'etat civil (sinon le prenom d'usage) d'une personne physique -- avant le 02/12, le prenom
-                // d'usage d'abord (GenererNomPartie) ; la denomination d'une personne morale (DRGPM_DENOMINATION_USAGE, sinon celle des statuts).
+                // d'usage d'abord (GenererNomPartie) ; la denomination d'une personne morale (DRGPM_DENOMINATION_USAGE, sinon celle des statuts),
+                // sa forme juridique plus bas.
                 var nom = pp ? $"{Opt("DRGPP_NOM_USAGE") ?? Opt("DRGPP_PATRONYME")} {Opt("DRGPP_PRENOMS_ETAT_CIVIL") ?? Opt("DRGPP_PRENOM_USAGE")}".Trim()
                              : Opt("DRGPM_DENOMINATION_USAGE") ?? Opt("DRGPM_DENOMINATION_STATUT") ?? "";
+                formeDirigeant = pp ? null : Opt("FormePm");
                 intervenant = new Intervenant(nom, pp ? Opt("DRGPP_CIVILITE") ?? "" : "PM", Opt("DRGNT_NUM_SIREN"),
                     pp ? FormeLigne.DateDe(r, "DRGPP_DATE_NAISSANCE") : null, pp ? Opt("DRGPP_LIEU_NAISSANCE") : null,
                     pp ? Opt("DRGPP_DEPARTEMENT_NAISS") : null, pp ? Opt("DRGPP_ARROND_NAISSANCE") : null, pp ? Opt("DRGPP_PAYS") : null,
@@ -437,6 +442,9 @@ internal static class InjonctionsIsurv
             }
         if (intervenant is null)
             return (null, $"{d.Nom} : aucun dirigeant représentant légal en fonction ; RIG v2 ne peut pas créer l'intervenant de l'injonction (rien n'est enjoint).");
+        // Une personne morale : sa designation AVEC sa forme juridique (« la SAS ECT », Partie.GenererNomPartie(dirigeant, greffe, false)), comme la societe defenderesse. Mesure sur les injonctions tirees au sort, lot 10 du plan-9ec7f16d.
+        if (intervenant.Civilite == "PM")
+            intervenant = intervenant with { Nom = await CreationV2.NomAvecFormeJuridiqueAsync(geste, intervenant.Nom, formeDirigeant, majuscule: false, ct) };
         return (d with { Intervenant = intervenant }, null);
     }
 

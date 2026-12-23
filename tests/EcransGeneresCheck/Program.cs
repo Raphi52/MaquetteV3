@@ -485,6 +485,11 @@ foreach (var d in descripteurs)
         foreach (var e in etats.Where(e => d.Etats.All(x => x.Code != e)))
             defauts.Add($"etat « {e} » du geste « {g} » absent des etats de l'ecran");
     }
+    // Les etats de « Tout cocher » (plan-9ec7f16d : PROC_RSURV laisse les « À vérifier » decoches) : une File seule les lit, chacun est un de ses etats.
+    if (d.EtatsToutCocher.Length > 0 && d.Forme != FormeEcran.File)
+        defauts.Add($"etats de « Tout cocher » sur une forme {d.Forme} : seule une File les lit");
+    foreach (var e in d.EtatsToutCocher.Where(e => d.Etats.All(x => x.Code != e)))
+        defauts.Add($"etat « {e} » de « Tout cocher » absent des etats de l'ecran");
     // Les groupes qu'un geste declare (lot 6 du plan-2e5c5f29 : « Facturer les ordonnances » ne vise que les ordonnances a facturer) : une
     // File seule les lit (FormeFile.tsx) ; chaque geste nomme est un geste de l'ecran, chaque groupe un de ses groupes -- sinon le geste
     // resterait grise sur toutes les lignes.

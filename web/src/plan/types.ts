@@ -297,6 +297,9 @@ export interface DescripteurEcranVue {
   /** Une File : par geste, les etats des lignes qu'il vise quand RIG v2 l'offre hors « a faire » et « en cours » (« Désactiver »
    * une demande FNIG envoyee). Geste absent : les lignes a faire et en cours, les autres sont figees. */
   etatsGestes?: Record<string, string[]>
+  /** Une File : les etats des lignes que « Tout cocher » prend, quand RIG v2 n'en coche qu'une partie d'office (PROC_RSURV : pas les « À vérifier ») ;
+   * les autres se cochent une a une. Vide ou absent : toutes les lignes qui se cochent. */
+  etatsToutCocher?: string[]
   /** Une File dont chaque geste vise un seul genre de ligne : par geste, les groupes des lignes qu'il vise (« Facturer les ordonnances » :
    * « Ordonnance à facturer ») ; une ligne d'un autre groupe le grise, la barre met en avant le premier geste qui vaut pour la selection.
    * Vide ou absent : tout groupe, et la barre met en avant le premier geste (Pont/EcransGeneres/Descripteur.cs, GroupesGestes). */

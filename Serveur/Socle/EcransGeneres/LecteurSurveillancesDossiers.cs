@@ -17,7 +17,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// ETATS : « À relancer » (coche d'office dans RIG v2), « À vérifier » (decoche d'office, cochable : une marche faite, le dossier est trouve), « Bloqué » (en rouge, non cochable).
 /// ID : « <surveillance>:<id du dossier> » : un meme dossier peut etre a relancer pour deux surveillances.
 /// RECHERCHE : « Surveillance », « Numéro de gestion ou SIREN » (les criteres de l'ecran, OPE_DOSSIER), et le texte (nom, numero, SIREN). « Comptes clos depuis » : la date
-/// de cloture que SRCAP exige (OPE_SRCAP), a la recherche comme a la relance ; sans elle, SRCAP ne propose aucun dossier.
+/// de cloture que SRCAP exige (OPE_SRCAP), a la recherche comme a la relance ; sans elle, SRCAP ne propose aucun dossier. Pour SDCA, elle borne les exercices (« clos du »).
 /// </summary>
 internal abstract class LecteurSurveillancesDossiers(string procedure, string processus) : IRechercheEcran
 {
@@ -95,8 +95,9 @@ internal abstract class LecteurSurveillancesDossiers(string procedure, string pr
                 continue;
             }
             // Toute la recherche, sans le plafond de la liste : un dossier coche au-dela des premiers y est encore.
+            var demandes = parNature.Select(id => int.TryParse(id[(id.LastIndexOf(':') + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0).ToHashSet();
             var liste = await ListeSurveillancesV2.LireAsync(geste.Base, geste.Transaction, geste.Maintenant, s, processus, 999_999, ct,
-                AudiencesV2.Date(geste.Demande.Valeurs.GetValueOrDefault(CritereCloture) ?? ""));
+                AudiencesV2.Date(geste.Demande.Valeurs.GetValueOrDefault(CritereCloture) ?? ""), demandes);
             if (liste.Refus is not null && liste.Lignes.Count == 0) { fautives.AddRange(parNature.Select(id => IssueGeste.Ligne(id, liste.Refus))); continue; }
             var parId = liste.Lignes.ToDictionary(l => l.Id, StringComparer.Ordinal);
             var cochees = new List<ListeSurveillancesV2.Ligne>();

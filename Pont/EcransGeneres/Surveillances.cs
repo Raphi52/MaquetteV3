@@ -145,6 +145,7 @@ public sealed class DomaineSurveillances : IDomaineEcrans
             Gestes = ["Relancer", "Écarter sans courrier"],
             Rang = 5,
             Etats = [.. EtatsEcran.Trois("À relancer", "À vérifier", "Relancé"), new EtatEcran("Rejetee", "Bloqué", "rejetee")],
+            EtatsToutCocher = ["AFaire"], // un dossier « À vérifier » reste decoche, comme dans RIG v2
             Groupes = ["Surveillances Président", "Surveillances Juge Commis", "Surveillances Greffe"],
             Sections =
             [
@@ -181,6 +182,7 @@ public sealed class DomaineSurveillances : IDomaineEcrans
                           "Type du cabinet à créer"],
             Rang = 5,
             Etats = [.. EtatsEcran.Trois("À enjoindre", "À vérifier", "Enjoint"), new EtatEcran("Rejetee", "Bloqué", "rejetee")],
+            EtatsToutCocher = ["AFaire"], // un dossier « À vérifier » reste decoche, comme dans RIG v2
             Groupes = ["Surveillances Président", "Surveillances Juge Commis", "Surveillances Greffe"],
             Sections =
             [
