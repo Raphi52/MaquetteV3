@@ -63,6 +63,8 @@ internal static partial class Programme
             return 1;
         }
         Console.WriteLine($"Base V3 : {dev.Serveur} / {dev.BaseV3} (greffe {dev.Greffe}) ; documents V2 : RIG_DEV (SQL-DEV\\DEV), lecture seule.");
+        if (Argument("--tirage-commande") is not null) return await TirageCommandeAsync(v2, sortie);
+        if (Argument("--modele-commande=") is not null) return await ModelesCommandeAsync(v3, v2, sortie);
         if (SerieModelesHtml) return await SerieAsync(v3, v2, sortie);
         if (ArgumentDonnees is not null) return await DonneesDesModelesAsync(v3, v2, sortie);
         if (ArgumentFlux is not null) return await MontrerFluxAsync(v3, v2);
@@ -70,6 +72,10 @@ internal static partial class Programme
         if (SeulementCandidats) return await CandidatsPourLaCopieAsync(v2);
         if (SeulementDocumentsWord) return await SeulementDocumentsWordAsync(v3, v2, sortie);
         if (SerieProcessus) return await SerieProcessusAsync(v3, v2, sortie);
+        if (SeulementCommandes) { await CommandesAsync(v3, v2, sortie); return Bilan(); }
+        if (Argument("--liste-depots-pc") is not null) { await ListeDepotsPcAsync(v2, sortie); return Bilan(); }
+        if (Argument("--creances-contestees") is not null) { await CreancesContesteesAsync(v3, v2, sortie); return Bilan(); }
+        if (SeulementRequisitions) { await RequisitionsAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementReclamations) { await ReclamationsAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }
         if (SeulementInscriptions) { await InscriptionsAsync(v3, v2, sortie); return Bilan(); }
@@ -88,6 +94,10 @@ internal static partial class Programme
         await Section("reclamations lot 1", () => ReclamationsAsync(v3, v2, sortie));
         await Section("inscriptions et endettement", () => InscriptionsAsync(v3, v2, sortie));
         await Section("Kbis", () => KbisAsync(v3, v2, sortie));
+        await Section("documents de commande", () => CommandesAsync(v3, v2, sortie));
+        await Section("documents de requisition", () => RequisitionsAsync(v3, v2, sortie));
+        await Section("liste des contestations de creances", () => CreancesContesteesAsync(v3, v2, sortie));
+        await Section("liste des depots PC", () => ListeDepotsPcAsync(v2, sortie));
         await Section("circuit du document", () => ProductionAsync(dev, v2, sortie));
         return Bilan();
     }

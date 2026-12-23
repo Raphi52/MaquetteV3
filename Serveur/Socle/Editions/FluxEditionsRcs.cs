@@ -371,8 +371,12 @@ internal static partial class FluxEditionsRcs
             FROM rcs.Adresse AS ad LEFT JOIN ref.TypeVoie AS tv ON tv.Code = ad.TypeVoie LEFT JOIN ref.Pays AS py ON py.Code = ad.Pays
             WHERE ad.Id = @id
             """, ct, ("@id", id));
-        if (a is null) return "";
-        string V(string c) => FluxModelesHtml.Texte(a[c]);
+        return a is null ? "" : AdresseMultiLignes(c => FluxModelesHtml.Texte(a[c]), separateur);
+    }
+
+    /// <summary>La meme adresse, d'une ligne deja lue : ses colonnes de rcs.Adresse, LibelleVoie et LibellePays.</summary>
+    internal static string AdresseMultiLignes(Func<string, string> V, string separateur)
+    {
         var retour = "";
         var special = V("TypeSpecial") switch { "T" => "Toque", "C" => "Case", "B" => "Boîte Greffe", "O" => "Boîte Ordre", _ => "" };
         if (special != "") retour += (special + (V("ValeurSpecial") != "" ? " n° " + V("ValeurSpecial") : "")).Trim() + separateur;

@@ -21,7 +21,7 @@ public static class EtatsCommande
     public const string TypeGeneration = "REPORT_SQL";
 
     /// <summary>Les modèles repris : le banc tests/EditionsCheck/Inscriptions.cs les a comparés à RIG v2, XML et document.</summary>
-    public static readonly IReadOnlyList<string> Modeles = ["RPT_ETAT_ENDETTEMENT", "RPT_ETAT_FAILLITE", "RPT_ETAT_NON_OPPOSIT"];
+    public static readonly IReadOnlyList<string> Modeles = ["RPT_ETAT_ENDETTEMENT", "RPT_ETAT_FAILLITE", "RPT_ETAT_NON_OPPOSIT", "RPT_JUGEMENT", "RPT_ORDONNANCE"];
 
     private static readonly Regex Parametre = new("<!--REPORT_SQL\\.PARAMETRE:([^>]+)-->", RegexOptions.CultureInvariant);
 
@@ -42,13 +42,19 @@ public static class EtatsCommande
     public static MoteurModelesHtml.Modele? Remplir(MoteurModelesHtml.Modele m, IReadOnlyDictionary<string, string> parametres)
     {
         if ((m.Corps + m.Entete).Contains("<!--REPORT_SQL.NOEUD:", StringComparison.Ordinal) || (m.Corps + m.Entete).Contains("<!--REPORT_SQL.VALEUR:", StringComparison.Ordinal)) return null;
+        return Poser(m, parametres);
+    }
+
+    /// <summary>FusionXML2HTML.fusionParametresEdition : chaque marque de parametre du modele, remplacee par sa valeur.</summary>
+    internal static MoteurModelesHtml.Modele Poser(MoteurModelesHtml.Modele m, IReadOnlyDictionary<string, string> parametres)
+    {
         var valeurs = new Dictionary<string, string>(parametres, StringComparer.OrdinalIgnoreCase);
-        string Poser(string texte) => Parametre.Replace(texte, x => valeurs.TryGetValue(x.Groups[1].Value, out var v) ? Valeur(v) : x.Value);
-        return m with { Corps = Poser(m.Corps), Entete = m.Entete is null ? null : Poser(m.Entete) };
+        string Remplacer(string texte) => Parametre.Replace(texte, x => valeurs.TryGetValue(x.Groups[1].Value, out var v) ? Valeur(v) : x.Value);
+        return m with { Corps = Remplacer(m.Corps), Entete = m.Entete is null ? null : Remplacer(m.Entete) };
     }
 
     /// <summary>FusionXML2HTML.formaterValeur.</summary>
-    private static string Valeur(string v)
+    internal static string Valeur(string v)
     {
         foreach (var saut in new[] { ";cr;;lf;", ";lf;;cr;", ";lf;", ";cr;" }) v = v.Replace(saut, "<br/>", StringComparison.Ordinal);
         return v.Replace(new string(' ', 10), string.Concat(Enumerable.Repeat("&nbsp;", 10)), StringComparison.Ordinal);

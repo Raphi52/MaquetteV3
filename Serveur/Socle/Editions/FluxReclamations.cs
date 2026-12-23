@@ -204,7 +204,12 @@ internal static partial class FluxEditionsRcs
                 WHERE d.DMND_ID_DMND = @d
                 """, ct, ("@d", e.IdDemande)) is not { } d) return null;
         var flux = new FluxXml(e.Maquette);
-        return await (processus == "BORDACTE" ? BordereauInscriptionAsync(flux, cn, d, ct) : ComptesAnnuelsAsync(flux, cn, e, processus, d, maintenant, ct)) ? flux.Document : null;
+        return await (processus switch
+        {
+            "BORDACTE" => BordereauInscriptionAsync(flux, cn, d, ct),
+            "ARECLAREJ" or "ARECLARET" => ComptesAnnuelsAsync(flux, cn, e, processus, d, maintenant, ct),
+            _ => RequisitionAsync(flux, cn, e, processus, d, maintenant, ct), // les documents d'une commande (DocumentsRequisition.cs)
+        }) ? flux.Document : null;
     }
 
     /// <summary>ARECLAREJ et ARECLARET : la reclamation et le retour d'un depot de comptes annuels.</summary>
@@ -213,39 +218,9 @@ internal static partial class FluxEditionsRcs
         if (await DossierAsync(cn, d["IdDossier"] as int?, ct) is not { } dossier) return false;
         string V(string c) => FluxModelesHtml.Texte(d[c]).Trim();
         var g = await GreffeAsync(cn, ct);
-        // INFO_DESTINATAIRE : celui de l'edition (DMNED_ID_INFDS) ; a defaut, ce que DemandeEdition.CreateInfoDestinataire en ferait.
-        var dest = e.IdDestinataire is { } idDest ? await FluxModelesHtml.LigneAsync(cn, """
-            SELECT INFDS_REFERENCES_CLIENT AS Refs, INFDS_CIVILITE AS Civilite, INFDS_ALATTENTION AS Attention, INFDS_BLOC_ADRESSE AS Bloc, INFDS_ID_ADRBS AS IdAdresse, INFDS_ID_CLIEN AS IdClient
-            FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_INFDS = @i
-            """, ct, ("@i", idDest)) : null;
-        string D(string c) => FluxModelesHtml.Texte(dest?[c]).Trim();
-        var references = dest is not null ? D("Refs") : await ScalaireAsync(cn, "SELECT TOP (1) FACTU_REFERENCES_CLIENT FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p", V("DMND_NUM_DEMANDE"), ct);
-        var bloc = (dest is not null ? D("Bloc") : e.Designation + "|" + e.BlocAdresse).Replace("\r\n", "|", StringComparison.Ordinal);
-
-        var etape = flux.Etape("références", false);
-        etape.Operation("références client").Ult("'non indiquées'", references.Length == 0 ? "non indiquées" : "").Ult("références client", references).Ult("adresse destinataire", bloc);
-        var liaison = V("DMND_NUM_LIAISON");
-        etape.Operation("nos références").Ult("N° de gestion", dossier.NumeroGestion).Ult("'N° de liaison :'", liaison.Length > 0 ? "N° de liaison :" : "").Ult("N° de liaison", liaison)
-            .Ult("'N° de demande :'", "N° de demande :").Ult("N° de demande", V("DMND_NUM_DEMANDE")).Ult("separateur/Liaison", liaison.Length > 0 ? "/" : "");
-        var siren = SirenFormate(dossier.Siren) is { Length: > 0 } sf ? sf : dossier.Siren;
-        var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, """
-            SELECT TOP (1) c.LibelleDeveloppe AS Civilite, i.INSPP_PRENOMS_ETAT_CIVIL AS Prenoms, i.INSPP_PATRONYME AS Patronyme
-            FROM v2.INSCRIT_PP AS i LEFT JOIN ref.Civilite AS c ON c.Code = i.INSPP_CIVILITE WHERE i.INSPP_ID_DSRCS = @d
-            """, ct, ("@d", dossier.Id)) : null;
-        etape.Operation("références dossier").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? "RCS " + g.Ville : "").Ult("N° de gestion", dossier.NumeroGestion)
-            .Ult("PM dénomination d'usage", dossier.Denomination).Ult("PP civilité", Capitale(FluxModelesHtml.Texte(pp?["Civilite"]))).Ult("PP prénoms", FluxModelesHtml.Texte(pp?["Prenoms"]))
-            .Ult("PP patronyme", FluxModelesHtml.Texte(pp?["Patronyme"])).Ult("separateur/", siren.Length > 0 ? "/" : "");
-        // 7INTERLOC : l'agent de la demande, ses initiales si le reglage le veut.
-        var interlocuteur = await GreffeEditions.ReglageAsync(cn, "INITIALES_POUR_INTERLOCUTEUR", ct) == "1" ? V("Abrege")
-            : (V("Prenom").Length > 0 ? PremieresMajuscules(V("Prenom")) + " " : "") + V("Nom").ToUpper(FluxModelesHtml.Fr);
-        etape.Operation("interlocuteur").Ult("interlocuteur", interlocuteur).Ult("'Votre interlocuteur :'", interlocuteur.Length > 0 ? "Interlocuteur :" : "");
-
-        // 7CIVATTN, 7CIVILITE, 7POLS : a l'attention de quelqu'un, pas de civilite ; sans civilite, « ND » (Madame, Monsieur).
-        var (attention, civilite) = (D("Attention"), D("Civilite") is { Length: > 0 } c ? c : "ND");
-        var cv = await FluxModelesHtml.LigneAsync(cn, "SELECT LibelleDeveloppe, PolitesseSimple FROM ref.Civilite WHERE Code = @c", ct, ("@c", attention.Length > 0 ? "ND" : civilite));
-        flux.Etape("texte lettre", false).Operation("à l'att. de, vocatif et politesse")
-            .Ult("civilité", attention.Length > 0 || FluxModelesHtml.Texte(cv?["LibelleDeveloppe"]) is not { Length: > 0 } libelle ? "" : Capitale(libelle) + ",")
-            .Ult("'A l'attention de'", attention.Length > 0 ? "A l'attention de" : "").Ult("à l'attention de", attention).Ult("formule politesse", FluxModelesHtml.Texte(cv?["PolitesseSimple"]));
+        var dest = await DestinataireLotUnAsync(cn, e, ct);
+        await ReferencesLotUnAsync(flux, cn, e, d, dossier, dest, g, ct);
+        await PolitesseLotUnAsync(flux, cn, dest, ct);
 
         var attendu = await AttenduAsync(cn, e.IdDemande, ct);
         var motifs = flux.Etape(processus == "ARECLARET" ? "evenement_attendu (retour)" : "évènement, motif", false);
@@ -260,16 +235,71 @@ internal static partial class FluxEditionsRcs
             .Ult("Date Clot Reclam", (await ParametresDeLaDemandeAsync(cn, e.IdDemande, ct)).GetValueOrDefault("DateCloture", "")).Ult("frais Reclam", await cout.PhraseDesFraisAsync(ct));
         if (processus == "ARECLARET") infos.Ult("montant DCA", await cout.MontantDuRefusAsync(ct)).Ult("NB encaissement", await cout.RemboursementAsync(ct));
 
+        await AdresseLotUnAsync(flux, cn, g, await cout.EstDematerialiseAsync(ct), ct);
+        return true;
+    }
+
+    /// <summary>INFO_DESTINATAIRE : celui de l'edition ; null si elle n'en porte pas (ce que DemandeEdition.CreateInfoDestinataire en ferait est alors pris dans l'edition).</summary>
+    private static async Task<Dictionary<string, object?>?> DestinataireLotUnAsync(SqlConnection cn, ModelesLotUn.Edition e, CancellationToken ct)
+        => e.IdDestinataire is { } idDest ? await FluxModelesHtml.LigneAsync(cn, """
+            SELECT INFDS_REFERENCES_CLIENT AS Refs, INFDS_CIVILITE AS Civilite, INFDS_ALATTENTION AS Attention, INFDS_BLOC_ADRESSE AS Bloc, INFDS_ID_ADRBS AS IdAdresse, INFDS_ID_CLIEN AS IdClient
+            FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_INFDS = @i
+            """, ct, ("@i", idDest)) : null;
+
+    /// <summary>L'etape « références » : celles du client, les notres, celles du dossier (s'il y en a un), l'interlocuteur.</summary>
+    private static async Task ReferencesLotUnAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, Dictionary<string, object?> d, Dossier? dossier, Dictionary<string, object?>? dest, Greffe g, CancellationToken ct)
+    {
+        string V(string c) => FluxModelesHtml.Texte(d[c]).Trim();
+        string D(string c) => FluxModelesHtml.Texte(dest?[c]).Trim();
+        var references = dest is not null ? D("Refs") : await ScalaireAsync(cn, "SELECT TOP (1) FACTU_REFERENCES_CLIENT FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p", V("DMND_NUM_DEMANDE"), ct);
+        var bloc = (dest is not null ? D("Bloc") : e.Designation + "|" + e.BlocAdresse).Replace("\r\n", "|", StringComparison.Ordinal);
+
+        var etape = flux.Etape("références", false);
+        etape.Operation("références client").Ult("'non indiquées'", references.Length == 0 ? "non indiquées" : "").Ult("références client", references).Ult("adresse destinataire", bloc);
+        var liaison = V("DMND_NUM_LIAISON");
+        etape.Operation("nos références").Ult("N° de gestion", dossier?.NumeroGestion).Ult("'N° de liaison :'", liaison.Length > 0 ? "N° de liaison :" : "").Ult("N° de liaison", liaison)
+            .Ult("'N° de demande :'", "N° de demande :").Ult("N° de demande", V("DMND_NUM_DEMANDE"))
+            .Ult("separateur/Liaison", d["DMND_NUM_LIAISON"] is null ? "" : "/"); // 0SINN : la barre suit un numero de liaison renseigne, meme vide
+        if (d["DMND_ID_ACTRC"] is int action && await ScalaireAsync(cn, "SELECT i.NumeroChrono FROM rcs.Action AS a JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.Id = @p", action, ct) is { Length: > 0 } chrono)
+            etape.Dernier.Ult("'N° chrono :'", "N° chrono :").Ult("N° chrono", chrono).Ult("separateur/", "/");
+        var siren = dossier is null ? "" : SirenFormate(dossier.Siren) is { Length: > 0 } sf ? sf : dossier.Siren;
+        var pp = dossier is { Pp: true } ? await FluxModelesHtml.LigneAsync(cn, """
+            SELECT TOP (1) c.LibelleDeveloppe AS Civilite, i.INSPP_PRENOMS_ETAT_CIVIL AS Prenoms, i.INSPP_PATRONYME AS Patronyme
+            FROM v2.INSCRIT_PP AS i LEFT JOIN ref.Civilite AS c ON c.Code = i.INSPP_CIVILITE WHERE i.INSPP_ID_DSRCS = @d
+            """, ct, ("@d", dossier.Id)) : null;
+        etape.Operation("références dossier").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? "RCS " + g.Ville : "").Ult("N° de gestion", dossier?.NumeroGestion)
+            .Ult("PM dénomination d'usage", dossier?.Denomination).Ult("PP civilité", Capitale(FluxModelesHtml.Texte(pp?["Civilite"]))).Ult("PP prénoms", FluxModelesHtml.Texte(pp?["Prenoms"]))
+            .Ult("PP patronyme", FluxModelesHtml.Texte(pp?["Patronyme"])).Ult("separateur/", siren.Length > 0 ? "/" : "");
+        // 7INTERLOC : l'agent de la demande, ses initiales si le reglage le veut.
+        var interlocuteur = await GreffeEditions.ReglageAsync(cn, "INITIALES_POUR_INTERLOCUTEUR", ct) == "1" ? V("Abrege")
+            : (V("Prenom").Length > 0 ? PremieresMajuscules(V("Prenom")) + " " : "") + V("Nom").ToUpper(FluxModelesHtml.Fr);
+        etape.Operation("interlocuteur").Ult("interlocuteur", interlocuteur).Ult("'Votre interlocuteur :'", interlocuteur.Length > 0 ? "Interlocuteur :" : "");
+    }
+
+    /// <summary>L'etape « texte lettre » : la civilite, ou « A l'attention de », et la formule de politesse.</summary>
+    private static async Task PolitesseLotUnAsync(FluxXml flux, SqlConnection cn, Dictionary<string, object?>? dest, CancellationToken ct)
+    {
+        string D(string c) => FluxModelesHtml.Texte(dest?[c]).Trim();
+        // 7CIVATTN, 7CIVILITE, 7POLS : a l'attention de quelqu'un, pas de civilite ; sans civilite, « ND » (Madame, Monsieur).
+        var (attention, civilite) = (D("Attention"), D("Civilite") is { Length: > 0 } c ? c : "ND");
+        var cv = await FluxModelesHtml.LigneAsync(cn, "SELECT LibelleDeveloppe, PolitesseSimple FROM ref.Civilite WHERE Code = @c", ct, ("@c", attention.Length > 0 ? "ND" : civilite));
+        flux.Etape("texte lettre", false).Operation("à l'att. de, vocatif et politesse")
+            .Ult("civilité", attention.Length > 0 || FluxModelesHtml.Texte(cv?["LibelleDeveloppe"]) is not { Length: > 0 } libelle ? "" : Capitale(libelle) + ",")
+            .Ult("'A l'attention de'", attention.Length > 0 ? "A l'attention de" : "").Ult("à l'attention de", attention).Ult("formule politesse", FluxModelesHtml.Texte(cv?["PolitesseSimple"]));
+    }
+
+    /// <summary>L'etape « adresse greffe » ; sans courriel pour un depot dematerialise.</summary>
+    private static async Task AdresseLotUnAsync(FluxXml flux, SqlConnection cn, Greffe g, bool sansCourriel, CancellationToken ct)
+    {
         // ADRESGR : les trois lignes de pied de page, et l'adresse de l'expediteur ; le courriel du greffe, sauf pour un depot dematerialise (NOADRMAIL).
-        var gr = await FluxModelesHtml.LigneAsync(cn, "SELECT SuiteAdresse, NumeroVoie, TypeVoie, NomVoie, BoitePostale, CodePostal, LocalitePostale, Cedex, Courriel FROM ref.Greffe WHERE Code = @c",
+        var gr = await FluxModelesHtml.LigneAsync(cn, "SELECT SuiteAdresse, NumeroVoie, TypeVoie, NomVoie, BoitePostale, CodePostal, LocalitePostale, Cedex, Courriel, NomGreffe, LibelleEdition FROM ref.Greffe WHERE Code = @c",
                                                    ct, ("@c", g.Code));
         string A(string col) => FluxModelesHtml.Texte(gr?[col]).Trim();
         var typeVoie = await FluxModelesHtml.DeveloppeAsync(cn, "TYPE_VOIE", "TYPEVOIE", A("TypeVoie"), ct, "SIMPLIFIE_EDIT");
         var expediteur = $"{A("SuiteAdresse")} {A("NumeroVoie")} {typeVoie} {A("NomVoie")} {(A("BoitePostale").Length > 0 ? "BP " + A("BoitePostale") : "")}|{A("CodePostal")} {A("LocalitePostale")} "
                          + A("Cedex") switch { "" => "", "." => "Cedex", var x => "Cedex " + x };
-        flux.Etape("adresse greffe", false).Operation("Adresse greffe").Ult("adresse greffe", Regex.Replace(g.AdresseGreffe, @"\|{2,}", "|")).Ult("adresse greffe DCA", Regex.Replace(expediteur, " {2,}", " "))
-            .Ult("MailRejet", await cout.EstDematerialiseAsync(ct) ? "" : A("Courriel"));
-        return true;
+        flux.Etape("adresse greffe", false).Operation("Adresse greffe").Ult("Site Local", await ScalaireAsync(cn, "SELECT TOP (1) SiteLocal FROM ref.InformationGreffe WHERE CodeGreffe = @p", g.Code, ct)).Ult("adresse greffe", Regex.Replace(g.AdresseGreffe, @"\|{2,}", "|")).Ult("adresse greffe DCA", Regex.Replace(expediteur, " {2,}", " "))
+            .Ult("localité", A("LibelleEdition")).Ult("nom", A("NomGreffe")).Ult("MailRejet", sansCourriel ? "" : A("Courriel"));
     }
 
     /// <summary>BORDACTE : le bordereau colle au dossier d'une inscription, d'une mention en marge ou d'une radiation.</summary>

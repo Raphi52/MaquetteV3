@@ -11,6 +11,7 @@ using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
+using RigV3.Serveur.Socle.Editions;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Supervision;
 
@@ -567,16 +568,6 @@ public static class CommandesInfogreffe
 
     // ------------------------------------------------------------------------------------------------ jugements et ordonnances
 
-    /// <summary>La requete du bordereau (REQUETE_SQL de BORDEREAU_RIG) : les documents du meme groupe d'impression et de la meme commande.</summary>
-    private static string RequeteBordereau(string suivi, bool ordonnance)
-        => "select  dmned_libelle_document as 'TYPE',dmned_nombre_exemplaire as 'NB_EXEMPLAIRE',Case dmned_libelle_document  when 'Jugement' then ' numéro ' + dbo.GetParametreEdition (dmned_parametre_generation, 'num_role')   + ' en date du '   + dbo.GetParametreEdition (dmned_parametre_generation, 'date_jugement')"
-           + "  when 'Extrait KBIS' then   'de la société '   + dbo.GetParametreEdition (dmned_parametre_generation, 'denomination_sociale')   + ' - ('   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_gestion')   + ')'"
-           + "  when 'Bilan' then   'de la société '   + dbo.GetParametreEdition (dmned_parametre_generation, 'denomination_sociale')   + ' - ('   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_gestion')   + ') pour l''année'   + dbo.GetParametreEdition (dmned_parametre_generation, 'annee')"
-           + "  when 'Etat de faillite ou de non faillite' then   'de la société '   + dbo.GetParametreEdition (dmned_parametre_generation, 'requis')   + ' - (RCS : '   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_siren')   + ' : '   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_gestion')   + ')'"
-           + "  when 'Etat d''inscription' then   '- (RCS : '   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_siren')   + ')'"
-           + (ordonnance ? " when 'Commande ordonnance JC ou PDT en matière de procédure collective' then   '- (Affaire : '   + dbo.GetParametreEdition (dmned_parametre_generation, 'NUMERO_AFFAIRE')   + ' décision du : ' + dbo.GetParametreEdition (dmned_parametre_generation, 'DATE_DECISION')   + ')'" : "")
-           + "  else null end As PARAM from demande_edition where dmned_num_groupe = #NUMERO_GROUPE# and dbo.getparametreedition (dmned_parametre_generation, 'NUMERO_COMMANDE')='" + suivi.Replace("'", "''") + "'";
-
     /// <summary>EdiTraitementCommandeJugement et EdiTraitementCommandeOrdonnances : la demande close, le bordereau puis le rapport. Les parametres sont ceux
     /// que RIG v2 garde (CorrigeParametre retire ceux qui ont leur colonne), dans son ordre alphabetique.</summary>
     private static async Task<Issue?> JudiciaireAsync(GesteEnCours geste, FluxEntrantAIntegrer f, CommandeInfogreffe c, DocumentInfogreffe d, CancellationToken ct)
@@ -602,7 +593,7 @@ public static class CommandesInfogreffe
         await EditionAsync(1, "BORDEREAU_RIG", ordonnance ? "Bordereau d'ordonnance" : "Bordereau de jugement", false, nom + " ", adresse.Replace("|", "\r\n"),
             ("Adresse", adresse.Split('|')[0]), ("ADRESSE_POSTALE_DESTINATAIRE", adresse.Split('|')[0]), ("CODE_POSTAL_DESTINATAIRE", codePostal), ("DATE_COMMANDE", jour),
             ("LIBELLE_DOCUMENT_COMMANDE", court), ("NOMBRE_LIGNE_SQL", "2"), ("NUMERO_COMMANDE", suivi), ("ORIGINE", "2"), ("REFERENCE_COMMANDE", c.identifiantCommande.referenceCommande!),
-            ("REQUETE_SQL", RequeteBordereau(suivi, ordonnance)), ("TYPE_DE_DOCUMENT", type), ("VILLE_DESTINATAIRE", ville));
+            ("REQUETE_SQL", DocumentsCommande.RequeteBordereau(suivi, ordonnance)), ("TYPE_DE_DOCUMENT", type), ("VILLE_DESTINATAIRE", ville));
         if (ordonnance)
             await EditionAsync(2, "RPT_ORDONNANCE", "Commande ordonnance JC ou PDT en matière de procédure collective", true, nom, adresse,
                 ("Adresse", adresse), ("DATE_COMMANDE", jour), ("DATE_DECISION", MessagesInfogreffe.Jour(o.dateJugement)), ("LIBELLE_DOCUMENT_COMMANDE", court), ("NOM_AFFAIRE", await AffaireAsync(geste, o.numeroAffaire, ct)),
