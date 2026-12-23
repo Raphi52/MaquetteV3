@@ -12,15 +12,21 @@ namespace RigV3.Serveur.Socle.Editions;
 /// </summary>
 internal static class FluxActesJudiciaires
 {
-    private const string PcDeLInstance = "SELECT INSTN_ID_PRCLL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id";
+    internal const string PcDeLInstance = "SELECT INSTN_ID_PRCLL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id",
+        Decision = "SELECT TOP (1) DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE = @s OR CONVERT(varchar(20), DCJDC_ID_DCJDC) = @s",
+        InstanceDeLaDecision = "SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id",
+        Publicite = "SELECT TOP (1) PBLCT_ID_PBLCT FROM v2.PUBLICITE WHERE PBLCT_NUMERO_SOURCE = @s OR CONVERT(varchar(20), PBLCT_ID_PBLCT) = @s",
+        PcDeLaPublicite = "SELECT e.EVNPR_ID_PRCLL FROM v2.PUBLICITE AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.PBLCT_ID_EVNPR WHERE p.PBLCT_ID_PBLCT = @id";
 
     /// <summary>EDIT_DJ (MDPRC_ID 1778, sequenceur « R;T;2P;2J;2W; ») : la decision, son instance, ses parties et ses chefs, la PC.</summary>
     public static async Task<XmlDocument?> DecisionAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DJ", maintenant, ct);
-        var decision = await x.SourceAsync("SELECT TOP (1) DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE = @s OR CONVERT(varchar(20), DCJDC_ID_DCJDC) = @s", "2W", "DECI_JUDICIAIRE", "DECISION_JUD");
-        var instance = x.Tete("2J") ?? await x.EntierAsync("SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id", decision);
-        var pc = x.Tete("2P") ?? await x.EntierAsync(PcDeLInstance, instance);
+        var decision = await x.SourceAsync(Decision, "2W", "DECI_JUDICIAIRE", "DECISION_JUD");
+        // L'instance de LA decision imprimee, comme le script « TB_EDITION » d'EDIT0 (2J = DCJDC_ID_INSTN de 2W). La tete de branche de la demande n'en nomme qu'une : une demande qui rend
+        // plusieurs ordonnances (4432340 et la suivante) les imprimait toutes avec le role, les parties et les frais de la meme.
+        var instance = await x.EntierAsync(InstanceDeLaDecision, decision) ?? x.Tete("2J");
+        var pc = await x.EntierAsync(PcDeLInstance, instance) ?? x.Tete("2P");
         await x.DecisionDeLEditionAsync(decision);
         await x.InstanceAsync(instance);
         await x.PremiereDecisionAsync(instance);
@@ -39,7 +45,7 @@ internal static class FluxActesJudiciaires
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_PC", maintenant, ct);
         var pc = await x.SourceAsync("SELECT TOP (1) PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUMERO_SOURCE = @s OR CONVERT(varchar(20), PRCLL_ID_PRCLL) = @s", "2P", "PROC_COLL");
-        await ProcedureAsync(x, pc);
+        await ProcedureAsync(x, pc, tousLesEvenements: true);
         await x.ChiffresPcAsync(pc);
         await x.InstanceAsync(x.Tete("2J"), ecriteSansInstance: true);
         await x.DestinataireAsync();
@@ -51,11 +57,9 @@ internal static class FluxActesJudiciaires
     public static async Task<XmlDocument?> PubliciteAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_PUB", maintenant, ct);
-        var publicite = await x.SourceAsync("SELECT TOP (1) PBLCT_ID_PBLCT FROM v2.PUBLICITE WHERE PBLCT_NUMERO_SOURCE = @s OR CONVERT(varchar(20), PBLCT_ID_PBLCT) = @s", "2U", "PUBLICITE");
+        var publicite = await x.SourceAsync(Publicite, "2U", "PUBLICITE");
         await x.PubliciteAsync(publicite);
-        await ProcedureAsync(x, x.Tete("2P") ?? await x.EntierAsync("""
-            SELECT e.EVNPR_ID_PRCLL FROM v2.PUBLICITE AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.PBLCT_ID_EVNPR WHERE p.PBLCT_ID_PBLCT = @id
-            """, publicite));
+        await ProcedureAsync(x, await x.EntierAsync(PcDeLaPublicite, publicite) ?? x.Tete("2P"));
         await x.InstanceAsync(x.Tete("2J"));
         await x.InfoGeneraleAsync();
         return x.Document;
@@ -67,9 +71,9 @@ internal static class FluxActesJudiciaires
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_BODAC", maintenant, ct);
         var bodacc = await x.SourceAsync("SELECT TOP (1) BDCCR_ID_BDCRC FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @s OR CONVERT(varchar(20), BDCCR_ID_BDCRC) = @s", "2C", "BODACC");
         await x.BodaccAsync(bodacc);
-        await ProcedureAsync(x, x.Tete("2P") ?? await x.EntierAsync("""
+        await ProcedureAsync(x, await x.EntierAsync("""
             SELECT e.EVNPR_ID_PRCLL FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE b.BDCCR_ID_BDCRC = @id
-            """, bodacc));
+            """, bodacc) ?? x.Tete("2P"));
         await x.InstanceAsync(x.Tete("2J"), ecriteSansInstance: true);
         await x.InfoGeneraleAsync();
         return x.Document;
@@ -92,9 +96,9 @@ internal static class FluxActesJudiciaires
     public static async Task<XmlDocument?> DecisionDePreventionAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DJPR", maintenant, ct);
-        var decision = await x.SourceAsync("SELECT TOP (1) DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE = @s OR CONVERT(varchar(20), DCJDC_ID_DCJDC) = @s", "2W", "DECI_JUDICIAIRE", "DECISION_JUD");
-        var instance = x.Tete("2J") ?? await x.EntierAsync("SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id", decision);
-        var prevention = x.Tete("2R") ?? await x.EntierAsync("SELECT INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", instance);
+        var decision = await x.SourceAsync(Decision, "2W", "DECI_JUDICIAIRE", "DECISION_JUD");
+        var instance = await x.EntierAsync(InstanceDeLaDecision, decision) ?? x.Tete("2J");
+        var prevention = await x.EntierAsync("SELECT INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", instance) ?? x.Tete("2R");
         await x.DecisionDeLEditionAsync(decision);
         await x.InstanceAsync(instance);
         await x.PremiereDecisionAsync(instance);
@@ -131,6 +135,8 @@ internal static class FluxActesJudiciaires
             SELECT e.EVNPR_ID_INSTN FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @id
             """, depot);
         await x.DepotAsync(depot);
+        // Le rapport d'un expert (3801_DEPOT_MESURE) : l'expertise de son evenement, sinon la tete 2F.
+        await x.MesureDInstructionAsync(await x.EntierAsync("SELECT e.EVNPR_ID_MSINS FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @id", depot) ?? x.Tete("2F"));
         await x.InstanceAsync(instance);
         await PartiesAsync(x, instance);
         await x.AffichagePcAsync(x.Tete("2P") ?? await x.EntierAsync(PcDeLInstance, instance));
@@ -138,19 +144,19 @@ internal static class FluxActesJudiciaires
         return x.Document;
     }
 
-    private static async Task PartiesAsync(ExtractionJudiciaire x, int? instance)
+    internal static async Task PartiesAsync(ExtractionJudiciaire x, int? instance)
     {
         await x.PartiesAsync("Partie demandeur", "D", instance);
         await x.PartiesAsync("Partie défendeur", "F", instance);
         await x.PartiesAsync("Partie intervenant", "I", instance);
     }
 
-    private static async Task ProcedureAsync(ExtractionJudiciaire x, int? pc)
+    internal static async Task ProcedureAsync(ExtractionJudiciaire x, int? pc, bool tousLesEvenements = false)
     {
         await x.AffichagePcAsync(pc);
         await x.OrganesPcAsync(pc);
         await x.EtablissementsAsync(pc);
-        await x.EvenementsPcAsync(pc);
+        await x.EvenementsPcAsync(pc, tousLesEvenements);
         await x.DirigeantsAsync("Affichage Dirigeant PC", "DRGPC_ID_PRCLL", pc);
     }
 }

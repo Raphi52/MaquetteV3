@@ -118,11 +118,21 @@ internal static partial class Programme
             {
                 var ops = etapes[j].ChildNodes.Cast<XmlNode>().Where(n => (n.Attributes?["LIBELLE"]?.Value ?? "") == operation).ToList();
                 for (var i = 0; i < ops.Count; i++)
-                    foreach (var u in ops[i].ChildNodes.Cast<XmlNode>().Where(n => n.Attributes?["LIBELLE"]?.Value == ult))
+                    foreach (var u in Lus(ops[i], ult))
                         champs.Add(($"{etape} #{j + 1} › {operation} #{i + 1} › [{ult}]", u.Attributes!["VALEUR"]?.Value ?? ""));
             }
         }
         return champs;
+
+        // Comme la fusion (MoteurModelesHtml.Remplacer) : a la lettre pres, sinon, pour un modele Word, sans regarder les majuscules, les blancs ni les « _ ». Sans cela, LOT2_CERT_OPP
+        // etait dit « donnees egales » alors que son dossier du registre manquait a la V3 (lot 13 du plan-9ec7f16d).
+        List<XmlNode> Lus(XmlNode operation, string ult)
+        {
+            var exacts = operation.ChildNodes.Cast<XmlNode>().Where(n => n.Attributes?["LIBELLE"]?.Value == ult).ToList();
+            if (exacts.Count > 0 || !m.Souple) return exacts;
+            static string Serrer(string s) => string.Concat(s.Where(c => !char.IsWhiteSpace(c) && c != '_'));
+            return [.. operation.ChildNodes.Cast<XmlNode>().Where(n => Serrer(n.Attributes?["LIBELLE"]?.Value ?? "").Equals(Serrer(ult), StringComparison.OrdinalIgnoreCase)).Take(1)];
+        }
     }
 
     /// <summary>Le XML de donnees que RIG v2 a pose en GED pour l'edition (DMNED_NUM_DOCUMENT_FLUX).</summary>

@@ -948,7 +948,7 @@ public static partial class PreparationDonneesDev
     }
 
     /// <summary>Les editions <paramref name="editions"/> et les entites judiciaires de leurs demandes ; <paramref name="ampleur"/> multiplie les plafonds de lignes.</summary>
-    private static CasCopie[] AffairesDesEditions(string nom, string editions, int ampleur)
+    internal static CasCopie[] AffairesDesEditions(string nom, string editions, int ampleur)
     {
         var demandes = $"SELECT de.DMNED_ID_DMND FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED IN ({editions})";
         string Sequence(string code) => $"SELECT TRY_CONVERT(int, dd.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS dd " +
@@ -957,12 +957,18 @@ public static partial class PreparationDonneesDev
                          $"ON de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' AND de.DMNED_VALEUR_ID_SOURCE = e.EVNPR_NUMERO_SOURCE WHERE de.DMNED_ID_DMNED IN ({editions})";
         // L'acte source d'une edition : un code d'entite et son NUMERO_SOURCE (la decision d'EDIT_DJ, la publicite d'EDIT_PUB, l'annonce d'EDIT_BODAC).
         string Sources(string entites) => $"SELECT de.DMNED_VALEUR_ID_SOURCE FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_CODE_ENTITE_SOURCE IN ({entites}) AND de.DMNED_ID_DMNED IN ({editions})";
-        var instances = $"{Sequence("2J")} UNION SELECT e.EVNPR_ID_INSTN FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
+        var instances = $"{Sequence("2J")} UNION SELECT e.EVNPR_ID_INSTN FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements}) "
+                        // L'affaire de LA decision imprimee : une demande qui en rend plusieurs n'en nomme qu'une (2J).
+                        + $"UNION SELECT j.DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE AS j WHERE j.DCJDC_NUMERO_SOURCE IN ({Sources("'DECI_JUDICIAIRE', 'DECISION_JUD'")})";
         var principales = $"SELECT i.INSTN_ID_INSTN_INSTANCE_PRINCIPA FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances})";
         var pcs = $"{Sequence("2P")} UNION SELECT i.INSTN_ID_PRCLL FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}) " +
                   $"UNION SELECT e.EVNPR_ID_PRCLL FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
         var preventions = $"{Sequence("2R")} UNION SELECT i.INSTN_ID_PREVE FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}) " +
                           $"UNION SELECT e.EVNPR_ID_PREVE FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
+        var dossiers = $"SELECT p.PRCLL_ID_DSRCS FROM dbo.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL IN ({pcs}) AND p.PRCLL_ID_DSRCS IS NOT NULL "
+                       + $"UNION SELECT p.PREVE_ID_DSRCS FROM dbo.PREVENTION AS p WHERE p.PREVE_ID_PREVE IN ({preventions}) AND p.PREVE_ID_DSRCS IS NOT NULL" + $" UNION {Sequence("R")}";
+        var compositions = $"SELECT a.APPAF_ID_CMAUD FROM dbo.APPEL_AFFAIRE AS a WHERE a.APPAF_ID_INSTN IN ({instances}) AND a.APPAF_ID_CMAUD IS NOT NULL";
+        var mesures = $"{Sequence("2F")} UNION SELECT e.EVNPR_ID_MSINS FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements}) AND e.EVNPR_ID_MSINS IS NOT NULL";
         // Une table liee a la PC ou a la prevention : un cas par lien. Un seul filtre avec un OU a pris 139 s sur RIG_DEV (DIRIGEANT_PC ; plus de neuf minutes pour
         // BODACC), et l'union des deux y echoue (« the query processor ran out of internal resources », ENTOURAGE_PC), le 22/12/2026.
         (string, string, int)[] DePcOuPrevention(string table, string prefixe, int lignes) =>
@@ -999,6 +1005,33 @@ public static partial class PreparationDonneesDev
             .. DePcOuPrevention("CHIFFRES_PC", "CHFPC", 200),
             .. DePcOuPrevention("NOTE_PROCEDURE", "NTPRC", 1000),
             ("ETRE_JUGE_COMM", $"ETJCM_ID_PREVE IN ({preventions})", 200),
+            // L'expertise d'un courrier EDIT_MESUR (sequenceur 2F, sinon la mesure de son evenement), ses experts, ses comptes et ses evenements ; le depot d'une prevention
+            // (2D) ; les recours d'une ordonnance (lot 13 du plan-9ec7f16d).
+            ("MESURE", $"MSINS_ID_MSINS IN ({mesures})", 100),
+            ("PARTICIPANT", $"PRTCP_ID_MSINS IN ({mesures})", 200),
+            ("COMPTE_MESURE", $"CPTME_ID_MSINS IN ({mesures})", 500),
+            ("EVENEMENT_PROCEDURE", $"EVNPR_ID_MSINS IN ({mesures})", 1000),
+            ("DEPOT_PC", $"DPTPC_ID_DPTPC IN ({Sequence("2D")})", 200),
+            // La societe inscrite d'une procedure ou d'une prevention (« Inscrit PM »), son capital ; l'histoire entiere de l'instance et de la procedure ; ce qu'un courrier rare lit.
+            ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})", 300),
+            ("CAPITAL", $"CPTL_ID_INSPM IN (SELECT i.INSPM_ID_INSPM FROM dbo.INSCRIT_PM AS i WHERE i.INSPM_ID_DSRCS IN ({dossiers}))", 300),
+            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})", 300),
+            ("ACTIVITE", $"ACTVT_ID_DSRCS IN ({Sequence("R")})", 300),
+            ("EVENEMENT_PROCEDURE", $"EVNPR_ID_INSTN IN ({instances})", 5000),
+            ("EVENEMENT_PROCEDURE", $"EVNPR_ID_PRCLL IN ({pcs})", 8000),
+            ("ELEMENT_ACTIF", $"ELMAC_ID_PRCLL IN ({pcs})", 200),
+            ("GERER_PC", $"GRRPC_ID_PRCLL IN ({pcs})", 1000),
+            ("ETRE_JUGE_COMM", $"ETJCM_ID_PRCLL IN ({pcs})", 1000),
+            // Aucune cle etrangere de GERER_PC ne tire son mandataire : un mandataire nouveau du greffe manquait a la copie.
+            ("MANDATAIRE_PC", $"MNDPC_ID_MNDPC IN (SELECT g.GRRPC_ID_MNDPC FROM dbo.GERER_PC AS g WHERE g.GRRPC_ID_PRCLL IN ({pcs}))", 300),
+            ("MANDATAIRE_PC", $"MNDPC_ID_MNDPC IN (SELECT g.GRRPC_ID_MNDPC FROM dbo.GERER_PC AS g WHERE g.GRRPC_ID_PREVE IN ({preventions}))", 300),
+            ("CASIER_JUDICIAIRE", $"CSRJD_ID_CSRJD IN ({Sequence("J")})", 50),
+            ("COMPOSITION", $"CMPST_ID_CMAUD IN ({compositions})", 500),
+            ("SIEGER", $"SGR_ID_CMAUD IN ({compositions})", 1000),
+            ("TRANSACTION_BANQUE", $"TRSCT_ID_ENCMT IN ({Sequence("5E")})", 50),
+            ("EVENEMENT_ATTENDU", $"EVNAT_ID_DMND IN ({Sequence("T")} UNION {demandes})", 200),
+            ("MOTIF_EVENEMENT", $"MTFEV_ID_EVNAT IN (SELECT a.EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU AS a WHERE a.EVNAT_ID_DMND IN ({Sequence("T")} UNION {demandes}))", 400),
+            ("VOIE_RECOURS", $"VRCRS_ID_DCJDC IN (SELECT d.DCJDC_ID_DCJDC FROM dbo.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN IN ({instances}))", 500),
         ];
         return [.. tables.Select(t => new CasCopie($"{nom} : {t.Table}", t.Table, t.Filtre, t.Lignes * ampleur))];
     }

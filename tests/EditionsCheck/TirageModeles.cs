@@ -1,0 +1,138 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml;
+using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.Editions;
+
+// LES COURRIERS JUDICIAIRES SUR DES EDITIONS TIREES AU SORT (lot 13 du plan-9ec7f16d, 23/12/2026). « --donnees » s'arrete a la premiere edition egale parmi les
+// dernieres : une edition choisie. Ici cinq editions par modele (moins s'il en existe moins), dans l'ordre de l'empreinte SHA-256 de leur identifiant : au
+// hasard quant au contenu, les memes a chaque appel ; les documents que l'agent a repris dans Word ne passent qu'apres les autres. Chacune est jugee deux fois, ses donnees champ par champ et son document mot a mot.
+//   « --tirage »                les modeles judiciaires demandes depuis 2025 que editions.md ne dit pas « couvert » ; « --tirage=EDIT_MESUR,LOT2_OJRCS… » : ces processus ou ces modeles, couverts compris
+//   « --tirage[=…] --liste »    le tirage seul, a donner a la copie : RigV3.Repetition demandes-a-soi --editions <ids> --fichier <jeu a soi>
+//   « --tirage[=…] --sans-document »   les donnees seules, sans Word, le XML de RIG v2 garde d'un passage a l'autre : pour travailler, pas pour prouver
+//   detail : %TEMP%\EditionsCheck\<passage>\tirage-modeles.tsv ; les documents qui different, dans serie-processus\
+internal static partial class Programme
+{
+    private const int TirageParModele = 5;
+
+    /// <summary>Les editions de RIG_DEV au-dela ont resservi a d'autres demandes que celles de la copie de dev (RIG_DEV remise a une date anterieure).</summary>
+    private const int DerniereEditionSure = 4450607;
+
+    private static string? ArgumentTirage => Argument("--tirage");
+
+    /// <summary>Un processus d'edition du judiciaire : les siens propres (EDIT_…, moins les inscriptions et la saisie), et les surveillances.</summary>
+    private static bool EstJudiciaire(string processus)
+        => processus is not ("EDIT_INSCR" or "EDIT_LRAR") && processus.StartsWith("ED", StringComparison.Ordinal) || processus is "SURV_DCA" or "SURV_DBE" or "MODI";
+
+    /// <summary>Les editions tirees de chaque modele (code et processus), en une lecture : une requete par modele prenait plus de huit minutes sur RIG_DEV.</summary>
+    private static async Task<ILookup<(string Code, string Processus), int>> TirerEditionsAsync(SqlConnection v2)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT x.Code, x.Processus, x.Id FROM (SELECT d.DMNED_ID_DMNED AS Id, d.DMNED_CODE_MAQUETTE AS Code, d.DMNED_CODE_PROCESSUS AS Processus, d.DMNED_NUM_DOCUMENT_FLUX AS Flux, d.DMNED_NUM_DOCUMENT_EDITION AS Document,
+                    ROW_NUMBER() OVER (PARTITION BY d.DMNED_CODE_MAQUETTE, d.DMNED_CODE_PROCESSUS ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), d.DMNED_ID_DMNED))) AS Rang
+                FROM dbo.DEMANDE_EDITION AS d WHERE d.DMNED_DATE_CREATION >= '20250101' AND d.DMNED_ID_DMNED <= @x AND (d.DMNED_CODE_PROCESSUS LIKE 'ED%' OR d.DMNED_CODE_PROCESSUS IN ('SURV_DCA', 'SURV_DBE', 'MODI'))
+                AND d.DMNED_NUM_DOCUMENT_FLUX IS NOT NULL AND d.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL) AS x
+            INNER LOOP JOIN dbo.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = x.Flux INNER LOOP JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = x.Document
+            WHERE x.Rang <= 400 AND f.GDRG_FICHIER IS NOT NULL AND g.GDRG_FICHIER IS NOT NULL
+            -- D'abord les documents que RIG v2 a laisses tels qu'il les a produits, avec le XML du meme passage : un document que l'agent a rouvert dans Word (« RigAffichageDoc ») porte
+            -- son texte a lui, et le XML d'un essai de maquette (« testMaquette ») n'est pas celui du document.
+            ORDER BY CASE WHEN g.GDRG_APPLICATION_ARCHIVAGE <> 'RigAffichageDoc' AND ABS(DATEDIFF(minute, f.GDRG_DATE_ARCHIVAGE, g.GDRG_DATE_ARCHIVAGE)) < 60 THEN 0 ELSE 1 END, x.Rang
+            """, v2) { CommandTimeout = 600 };
+        cmd.Parameters.AddWithValue("@x", DerniereEditionSure);
+        var tirees = new List<((string, string) Modele, int Id)>();
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync()) tirees.Add(((r.GetString(0).Trim().ToUpperInvariant(), r.GetString(1).Trim()), r.GetInt32(2)));
+        return tirees.ToLookup(t => t.Modele, t => t.Id);
+    }
+
+    private static async Task<int> TirageAsync(SqlConnection v3, SqlConnection v2, string sortie)
+    {
+        var modeles = (await ModelesDemandesAsync(v2)).Where(m => EstJudiciaire(m.Processus)).ToList();
+        if (ArgumentTirage!.Split('=', 2) is [_, var filtre])
+        {
+            var f = filtre.Split(',').ToHashSet(StringComparer.OrdinalIgnoreCase);
+            modeles = [.. modeles.Where(m => f.Contains(m.Code) || f.Contains(m.Processus))];
+        }
+        else
+        {
+            var editions = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../docs/reconstruction/couverture-v2/editions.md"));
+            var couverts = File.ReadLines(editions).Select(l => Regex.Match(l, @"^\| ([^|]+) \| [^|]* \| couvert \|")).Where(x => x.Success).Select(x => x.Groups[1].Value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            modeles = [.. modeles.Where(m => !couverts.Contains(m.Code))];
+        }
+        var tirage = new List<(ModeleDemande Modele, List<int> Editions)>();
+        var editionsDe = await TirerEditionsAsync(v2);
+        foreach (var m in modeles) tirage.Add((m, [.. editionsDe[(m.Code.ToUpperInvariant(), m.Processus)].Take(TirageParModele)]));
+        if (Argument("--liste") is not null)
+        {
+            Console.WriteLine($"TIRAGE : {tirage.Count} modèles, {tirage.Sum(t => t.Editions.Count)} éditions");
+            Console.WriteLine(string.Join(",", tirage.SelectMany(t => t.Editions).Order()));
+            return 0;
+        }
+        var sansDocument = Argument("--sans-document") is not null;
+        // Le greffe du jour s'ecrit (puis s'annule) dans la base V3 : jamais dans le jeu que tout le poste lit.
+        if (Environment.GetEnvironmentVariable("RIGV3_DONNEES_DEV") is not { Length: > 0 })
+        {
+            Console.WriteLine("Refusé : --tirage se joue sur un jeu à soi (RIGV3_DONNEES_DEV ; RigV3.Repetition demandes-a-soi --editions), pas sur la copie de dev de tous.");
+            return 2;
+        }
+        using var word = new LecteurWord();
+        var tsv = new List<string>();
+        int identiques = 0, jugees = 0;
+        foreach (var (m, ids) in tirage)
+        {
+            var resultats = new List<(int Edition, ResultatProcessus R)>();
+            foreach (var id in ids)
+            {
+                ResultatProcessus r;
+                try
+                {
+                    await GreffeDuJourAsync(v3, await DateFluxGardeeAsync(v2, id));
+                    r = sansDocument ? await DonneesSeulesAsync(v3, v2, m, id) : await UnModeleProcessusAsync(v3, v2, word, new(m.Code, m.Processus, id, ""), sortie);
+                }
+                catch (Exception ex) when (ex is SqlException or IOException or XmlException or InvalidOperationException or InvalidCastException)
+                { r = new(false, false, 0, 0, "erreur : " + ex.Message.Replace('\n', ' ').Replace('\r', ' ')); }
+                finally { await ExecuterV3Async(v3, "IF @@TRANCOUNT > 0 ROLLBACK"); }
+                resultats.Add((id, r));
+                tsv.Add(string.Join('\t', m.Processus, m.Code, m.Demandes.ToString(CultureInfo.InvariantCulture), id.ToString(CultureInfo.InvariantCulture),
+                    r.XmlEgal ? "données égales" : "données", r.DocumentEgal ? "document égal" : "document", r.Champs.ToString(CultureInfo.InvariantCulture), r.Mots.ToString(CultureInfo.InvariantCulture),
+                    r.Ecart.Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ')));
+            }
+            var egales = resultats.Count(x => x.R is { XmlEgal: true, DocumentEgal: true });
+            (identiques, jugees) = (identiques + egales, jugees + resultats.Count);
+            Console.WriteLine($"{(resultats.Count > 0 && egales == resultats.Count ? "égal " : egales > 0 ? "en partie" : resultats.Count == 0 ? "rien" : "écart")} {m.Demandes,6} {m.Processus,-12} {m.Code,-22} {egales}/{resultats.Count}");
+            foreach (var (id, r) in resultats.Where(x => x.R is not { XmlEgal: true, DocumentEgal: true })) Console.WriteLine($"      {id} {(r.XmlEgal ? "données égales" : "données différentes")}, {(r.DocumentEgal ? "document égal" : "document différent")} : {r.Ecart}");
+        }
+        await File.WriteAllLinesAsync(Path.Combine(sortie, "tirage-modeles.tsv"), tsv);
+        Console.WriteLine($"TIRAGE : {identiques} éditions identiques (données et document) sur {jugees}, {tirage.Count} modèles ; détail : {Path.Combine(sortie, "tirage-modeles.tsv")}");
+        return 0;
+    }
+
+    /// <summary>LE GREFFE DU JOUR. RIG_DEV a change de greffe d'edition deux fois en 2026, et la copie n'en porte que le dernier etat : Grenoble (3801) jusqu'au 24/04 ; 9995, un greffe
+    /// d'essai sans adresse, encore « tribunal de commerce », le 28/04 au plus tard ; 9995 passe au type « tribunal des activites economiques » le 08/09/2026 a 10 h 27
+    /// (R_CODEGREFFE_DATE_MODIF). Lu le 23/12/2026 sur les 400 XML du tirage : l'adresse d'expediteur et le nom du greffe n'y prennent que ces trois formes, a ces dates. C'est
+    /// un reglage de la base ce jour-la, pas une donnee du dossier ni une regle du document : la V3 est jouee avec le meme, dans une transaction annulee aussitot.</summary>
+    private static async Task GreffeDuJourAsync(SqlConnection v3, DateTime le)
+    {
+        if (le >= new DateTime(2026, 9, 8, 10, 27, 0)) return;
+        await ExecuterV3Async(v3, le < new DateTime(2026, 4, 28) ? "BEGIN TRAN; UPDATE ref.InformationGreffe SET CodeGreffe = '3801'"
+            : "BEGIN TRAN; UPDATE g SET TypeGreffe = (SELECT TypeGreffe FROM ref.Greffe WHERE Code = '3801') FROM ref.Greffe AS g WHERE g.Code = '9995'");
+    }
+
+    private static async Task ExecuterV3Async(SqlConnection v3, string sql)
+    {
+        await using var cmd = new SqlCommand(sql, v3);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>Les donnees seules : le document compte alors comme juge egal, le passage complet le dira.</summary>
+    private static async Task<ResultatProcessus> DonneesSeulesAsync(SqlConnection v3, SqlConnection v2, ModeleDemande modele, int id)
+    {
+        if (await MoteurModelesHtml.EditionAsync(v3, id, CancellationToken.None) is not { } e) return new(false, true, 0, 0, "demande d'édition absente de la base V3");
+        if (await FluxV2GardeAsync(v2, id) is not { } fluxV2) return new(false, true, 0, 0, "XML de RIG v2 illisible");
+        if (await MoteurModelesHtml.ModeleAsync(v3, modele.Code, CancellationToken.None, MoteurModelesHtml.Origine) is not { } m) return new(false, true, 0, 0, "modèle absent de la base V3");
+        var fluxV3 = await FluxModelesHtml.FluxProcessusAsync(v3, e, CancellationToken.None, await DateFluxGardeeAsync(v2, id));
+        var lus = Champs(m, fluxV2);
+        var ecarts = EcartsDeChamps(lus, fluxV3 is null ? [] : Champs(m, fluxV3));
+        return new(ecarts.Count == 0, true, lus.Count, 0, (fluxV3 is null ? $"pas d'extracteur V3 pour {e.Processus} ; " : "") + string.Join(" ; ", ecarts));
+    }
+}

@@ -18,7 +18,9 @@ internal static partial class Programme
 {
     private static readonly string[] ProcessusJudiciaires =
         ["EDIT_EPI", "EDIT_INS", "EDIT_EP", "EDIT_EPRI", "EDIT_DJ", "EDIT_DJPR", "EDIT_PC", "EDIT_PUB", "EDIT_BODAC", "EDIT_CAL", "EDIT_RECU", "SURV_DCA", "SURVEILLANCES",
-         "ATTES_PROV_LOT_2", "CDAS_LOT2", "EDIT_DEPOT", "ARECLAREJ_LOT2", "ARECLARET_LOT2", "DIVERGENCE_LOT2", "SURV_DBE"];
+         "ATTES_PROV_LOT_2", "CDAS_LOT2", "EDIT_DEPOT", "ARECLAREJ_LOT2", "ARECLARET_LOT2", "DIVERGENCE_LOT2", "SURV_DBE",
+         // Les processus les moins demandes (FluxActesRares.cs, lot 13 du plan-9ec7f16d).
+         "EDIT_MESUR", "EDIT_DPTPR", "EDIT_LDEC", "EDIT_PRV", "EDIT_CDIV", "EDIT_EPR", "EDIT_CJ", "EDT_CRTBOD", "EDT_CRTBPR", "EDT_CRTJAL"];
 
     private static string? ArgumentProcessus => Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--processus", StringComparison.OrdinalIgnoreCase));
 
