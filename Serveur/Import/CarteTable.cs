@@ -118,8 +118,8 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
 public static class ModeleNeuf
 {
     /// <summary>Les tables neuves des domaines migres : referentiels (ref, lot 4), diligences et relances du RCS (rcs, lot 5), audiences et
-    /// roles (pcol, lot 6), registre (rcs, lot 18).</summary>
-    public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables, .. Registre.Tables];
+    /// roles (pcol, lot 6), registre (rcs, lot 18), inscrits (rcs, lot 26 : des VUES, <see cref="Inscrits"/>).</summary>
+    public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables, .. Registre.Tables, .. Inscrits.Tables];
 
     /// <summary>La table neuve d'une table V2 (casse ignoree) ; null si elle n'est pas encore au modele neuf.</summary>
     public static CarteTable? DeV2(string tableV2) => Tables.FirstOrDefault(t => string.Equals(t.V2, tableV2, StringComparison.OrdinalIgnoreCase));
