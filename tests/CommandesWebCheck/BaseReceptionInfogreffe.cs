@@ -485,6 +485,13 @@ internal static class BancReceptionInfogreffe
         // Les adresses du greffe aux codes postaux commandes, SANS celles que RIG v2 a rattachees a une commande : l'orthographe d'une voie ne peut venir que d'une autre adresse.
         await copier("SELECT ADRBS_ID_ADRBS Id, ADRBS_NUM_VOIE NumeroVoie, ADRBS_COMPLEMENT_NO ComplementNumero, ADRBS_TYPE_VOIE TypeVoie, ADRBS_NOM_VOIE NomVoie, ADRBS_CODE_POSTAL CodePostal, ADRBS_LOCALITE_POSTALE Localite, ADRBS_PAYS Pays, ADRBS_PRE_ADRESSE PreAdresse, ADRBS_SUITE_ADRESSE SuiteAdresse, ADRBS_BOITE_POSTALE BoitePostale, ADRBS_CEDEX Cedex, ADRBS_TYPE_SPECIAL TypeSpecial, CAST(0 AS bit) EstInconnue FROM ADRESSE_BASE WHERE ADRBS_CODE_POSTAL IN (SELECT a.ADRBS_CODE_POSTAL FROM COMMANDE_WEB JOIN ADRESSE_BASE a ON a.ADRBS_ID_ADRBS = CMDWB_ID_ADRBS) AND ADRBS_ID_ADRBS NOT IN (SELECT CMDWB_ID_ADRBS FROM COMMANDE_WEB WHERE CMDWB_ID_ADRBS IS NOT NULL)", "rcs.Adresse");
 
+        // Deux sortes d'adresses de RIG_DEV ne viennent pas de sa regle de reception : celles d'avant sa mise en service (le 08/10/2026 vers 15 h 10 : le meme demandeur, a la meme adresse, y est
+        // vide a 15:03:22 et rempli a 15:13:50), et celles que CreateAdresseBaseWithError n'a pas ecrites (elle pose toujours ADRBS_FORMATE_POUR_MEDIAPOST, AdresseBase.cs:190).
+        var horsRegle = (await Rig("""
+            SELECT CMDWB_ID_DMND, CASE WHEN CMDWB_ID_ADRBS IS NULL THEN 'avant' ELSE 'autre' END FROM COMMANDE_WEB LEFT JOIN ADRESSE_BASE ON ADRBS_ID_ADRBS = CMDWB_ID_ADRBS
+            WHERE @n > 0 AND ((CMDWB_ID_ADRBS IS NULL AND CMDWB_DATE_CREATION < '2026-10-08T15:10:00') OR (ADRBS_ID_ADRBS IS NOT NULL AND ADRBS_FORMATE_POUR_MEDIAPOST IS NULL))
+            """)).ToDictionary(l => (int)l[0], l => S(l[1]));
+
         // Recues par fichiers de 200, integrees, puis comparees demande a demande. L'ordre des flux donne la correspondance.
         var (max, mises) = (0, 0);
         await using (var c = new SqlCommand("SELECT ISNULL(MAX(Id), 0) FROM edi.FluxEntrant", cn)) max = (int)(await c.ExecuteScalarAsync())!;
@@ -531,12 +538,6 @@ internal static class BancReceptionInfogreffe
         var deV3 = await Exporter(g, "v2.", rigIds.Where(x => x.Id is not null).Select(x => x.Id!.Value), "UNION ALL SELECT idd, 30, " + string.Format(Adresse, "a.NumeroVoie, '|', a.ComplementNumero, '|', a.TypeVoie, '|', LTRIM(a.NomVoie), '|', a.CodePostal, '|', a.Localite, '|', a.Pays, '|', a.PreAdresse, '|', a.SuiteAdresse, '|', a.BoitePostale, '|', a.Cedex") + " FROM v2.COMMANDE_WEB JOIN #d ON idd = CMDWB_ID_DMND LEFT JOIN rcs.Adresse a ON a.Id = CMDWB_ID_ADRBS");
         var montrer = Environment.GetEnvironmentVariable("RIGV3_INFOGREFFE_ECARTS") == "1";
         var (adressesEgales, adressesAuxAccents, adresses, reprises) = (0, 0, 0, 0);
-        // Deux adresses de RIG_DEV ne viennent pas de sa regle de reception : celles d'avant sa mise en service (le 08/10/2026 vers 15 h 10 : le meme demandeur, a la meme adresse, y est
-        // vide a 15:03:22 et rempli a 15:13:50), et celles que CreateAdresseBaseWithError n'a pas ecrites (elle pose toujours ADRBS_FORMATE_POUR_MEDIAPOST, AdresseBase.cs:190).
-        var horsRegle = (await Rig("""
-            SELECT CMDWB_ID_DMND, CASE WHEN CMDWB_ID_ADRBS IS NULL THEN 'avant' ELSE 'autre' END FROM COMMANDE_WEB LEFT JOIN ADRESSE_BASE ON ADRBS_ID_ADRBS = CMDWB_ID_ADRBS
-            WHERE @n > 0 AND ((CMDWB_ID_ADRBS IS NULL AND CMDWB_DATE_CREATION < '2026-10-08T15:10') OR (ADRBS_ID_ADRBS IS NOT NULL AND ADRBS_FORMATE_POUR_MEDIAPOST IS NULL))
-            """)).ToDictionary(l => (int)l[0], l => S(l[1]));
         var excusees = new List<int>();
         foreach (var produit in vraies.Select((v, i) => (v, i)).GroupBy(x => x.v.Produit).OrderByDescending(p => p.Count()))
         {
