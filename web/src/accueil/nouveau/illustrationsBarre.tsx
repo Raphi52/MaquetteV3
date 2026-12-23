@@ -141,6 +141,14 @@ export const DESSINS_HAUT: Readonly<Record<string, ReactNode>> = {
     <Trait d="M15.8 11.2q-.7-.7-1.7-.7c-2.6 0-2.6 5.6 0 5.6q1 0 1.7-.7M11.2 12.4h3.4M11.2 14.2h3" e={1.3} ton={blanc} />
   </>,
 
+  // L'endettement : le certificat de la garantie inscrite, son sceau rouge.
+  'Endettement': <>
+    <Pave en={[0, 2, 20, 13]} r={1.6} fond={ivoire} />
+    <Trait d="M3.5 5.5h9M3.5 8.5h7M3.5 11.5h5" />
+    <path d="M12 13l-1 6.5 3.5-2 3.5 2-1-6.5Z" fill={metal} stroke={bord} />
+    <Perle x={14.5} y={11.5} r={4} />
+  </>,
+
   // Les suivis : le moniteur et son pouls.
   'Suivis': <>
     <Aplat en={[8, 14, 4, 4]} fond={bord} />
