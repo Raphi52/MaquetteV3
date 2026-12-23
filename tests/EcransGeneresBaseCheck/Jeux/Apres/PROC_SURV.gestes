@@ -44,6 +44,7 @@ ids: SDUREE
 valeur: Date du cabinet = 2099-01-15
 valeur: Cabinet = CB18
 valeur: Date prévue = 2099-01-15
+valeur: Date limite pour déposer = {M+2:saisie}
 resultat: fait
 contient: SDUREE
 controle: SELECT STRING_AGG(CONCAT(a.IdDossier, ' ', e.Etat), ', ') WITHIN GROUP (ORDER BY a.IdDossier) FROM rcs.Diligence AS g JOIN rcs.Action AS a ON a.Id = g.IdActionRcs CROSS APPLY (SELECT CASE WHEN EXISTS (SELECT 1 FROM rcs.Relance AS r WHERE r.IdDiligence = g.Id AND r.TypeRelance = 'ISDUREE' AND r.IdInstance IS NOT NULL) THEN 'enjoint' ELSE 'a enjoindre' END AS Etat) AS e WHERE a.IdDossier IN (1431102, 1431104) => 1431102 enjoint, 1431104 a enjoindre

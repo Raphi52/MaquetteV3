@@ -33,6 +33,9 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     /// <summary>Une liste de codes a la forme unique (modele-cible.md § 2.3) : Code est sa cle primaire et l'identifiant V2 de la ligne ; ni Id, ni IdV2.</summary>
     public bool EstListe { get; init; }
 
+    /// <summary>Le numero V2 d'une ligne de liste que son code remplace (DIVREF_ID_DIVREF) : un SQL de RIG v2 range en donnee joint encore par lui (<see cref="TableCommuneV2"/>).</summary>
+    public string? NumeroDeListe { get; init; }
+
     /// <summary>Les codes que d'autres tables V2 portent et que cette liste n'a pas (<see cref="OrigineV2.HorsListe"/>).</summary>
     public CodesHorsListe? HorsListe { get; init; }
 
@@ -80,8 +83,11 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
 
     /// <summary>La table commune qui rend la table neuve sous son nom et ses colonnes V2 : « CIVILITE AS (SELECT f.Code AS [R_CIVILITE_VALEUR],
     /// ... FROM ref.Civilite AS f) ». Pour un texte SQL de RIG v2 range en donnee (requete metier, requete de surveillance) : il garde ses noms,
-    /// la table neuve est lue.</summary>
-    public string TableCommuneV2 => $"{V2} AS (SELECT {ColonnesSousNomsV2("f")} FROM {Cible} AS f{(Filtre is null ? "" : " WHERE " + FiltreSur("f"))})";
+    /// la table neuve est lue. Le numero d'une ligne de liste et la colonne qui le vise y valent tous deux le CODE : la jointure de RIG v2 garde son sens.</summary>
+    public string TableCommuneV2 => $"{V2} AS (SELECT {string.Join(", ", ParLeCode.Prepend(ColonnesSousNomsV2("f")))} FROM {Cible} AS f{(Filtre is null ? "" : " WHERE " + FiltreSur("f"))})";
+
+    private IEnumerable<string> ParLeCode => Colonnes.Where(c => !Rendues.ContainsKey(c.V2) && Conversions.GetValueOrDefault(c.V2) is { EstCodeVise: true }).Select(c => $"f.{c.V3} AS [{c.V2}]")
+        .Concat(NumeroDeListe is null ? [] : [$"f.Code AS [{NumeroDeListe}]"]);
 
     /// <summary>Les colonnes V2 qui n'ont plus de colonne neuve a elles, mais que la fiche ou un SQL de RIG v2 range en donnee lit encore : l'expression qui les rend (« f » : la table
     /// neuve). « EXRCC_ID_CHPSL », le numero des chiffres d'un exercice : les chiffres sont sur sa ligne, il est le sien.</summary>
