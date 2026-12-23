@@ -353,6 +353,48 @@ describe('EcranDemandes ouvert depuis une affaire', () => {
   })
 })
 
+// TRA-005 CA06 (lot 48 du plan-78e3a1ea) : ouvert sur une demande -- le clic sur une arrivee, la palette --, l'ecran la cherche par son
+// numero et deplie sa ligne sur sa fiche (« Modifier la demande », TRA-001, lue par EcranDemandes.Fiche), une seule fois.
+describe('EcranDemandes ouvert sur une demande', () => {
+  const fiche = (numero: string) => ({ numero, empreinte: 'e', nom: 'BANDE JAUNE comptes 2025', libelle: '', libelleEcran: '', dossier: '2024B00408',
+    liaison: '', processus: 'DCA', processusLibelle: 'DCA depot des comptes annuels', etat: 'Q', etatsPossibles: [{ valeur: 'Q', libelle: 'Qualifiée' }],
+    peutCorriger: false, processusModifiable: true, enCours: false, enCoursPar: '', saisieGardee: false, agent: '', creation: null, validation: null })
+  const base = (c: unknown): VueDemandes => {
+    const t = (c as { critDemande: string }).critDemande
+    const toutes = [ligne('D2635600004', '', false), ligne('D2635600005', '2024B00408', false)]
+    return { traitements: ['DCA'], etats: [], total: 2, lignes: toutes.filter((l) => t === '' || l.numero === t), libellesTraitements: ['DCA'],
+             mode: 'serveur', message: null }
+  }
+
+  it('TRA-005 CA06 : la demande cherchee des le premier appel, sa ligne depliee sur sa fiche lue par la route du lot 2', async () => {
+    const pont = installerFauxPont({ 'EcranDemandes.Trouver': base,
+                                     'EcranDemandes.Fiche': (n) => ({ mode: 'serveur', message: null, valeur: fiche(String(n)) }) })
+    const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} demande="D2635600005" />)
+    expect(pont.appels.mock.calls[0]![1]).toMatchObject({ critDemande: 'D2635600005' })
+    expect((screen.getByLabelText('Demande') as HTMLInputElement).value).toBe('D2635600005')
+    const selecteur = '[aria-label="Modifier la demande D2635600005"]'
+    await waitFor(() => expect(container.querySelector(selecteur)).not.toBeNull())
+    const panneau = container.querySelector(selecteur)!
+    expect(rangees(container)).toHaveLength(1)
+    expect(container.querySelector('tr.rig-lm-detail')).not.toBeNull()
+    expect(pont.appels.mock.calls.filter((a) => a[0] === 'EcranDemandes.Fiche').map((a) => a[1])).toEqual(['D2635600005'])
+    await waitFor(() => expect((panneau.querySelector('input') as HTMLInputElement).value).toBe('BANDE JAUNE comptes 2025'))
+
+    // Une seule fois : l'agent replie la ligne, elle reste repliee.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Replier la ligne' })[0]!)
+    await waitFor(() => expect(container.querySelector('tr.rig-lm-detail')).toBeNull())
+  })
+
+  it('jumeau : ouvert sans demande, la liste entiere, rien de deplie', async () => {
+    const pont = installerFauxPont({ 'EcranDemandes.Trouver': base })
+    const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} demande={null} />)
+    await screen.findByText('Demande D2635600005')
+    expect(rangees(container)).toHaveLength(2)
+    expect(container.querySelector('tr.rig-lm-detail')).toBeNull()
+    expect(pont.appels.mock.calls.some((a) => a[0] === 'EcranDemandes.Fiche')).toBe(false)
+  })
+})
+
 // D'ou viennent les demandes (plan « RIG v3 100 % fonctionnel », lot 17) : la base du greffe sans mention, la
 // demonstration marquee « exemple », une panne dite sans aucune ligne (Pont/LectureEcranMain.cs).
 describe('EcranDemandes et la base du greffe', () => {

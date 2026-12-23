@@ -23,16 +23,17 @@ internal sealed partial class EcrivainModificationRcs
     /// <summary>L'etape des evenements sans donnee : une ligne de grille chacun, sa date d'effet (vide : celle de la modification) et le texte de sa
     /// mention (vide : celui du code).</summary>
     internal const string EtapeAutres = "Autres évènements", ChampAutres = "Autres évènements", ColonneEvenement = "Évènement", ColonneDateEffet = "Date d'effet",
-                          ColonneTexteMention = "Texte de la mention";
+                          ColonneTexteMention = "Texte de la mention", ColonneDiffusee = "Diffusée sur l'extrait (oui ou non)";
 
     /// <summary>Les evenements que la modification inscrit sans rien changer au dossier : statuts, cessions et transmissions de parts, apports, pertes,
     /// substitution d'actes. Tout autre code est refuse par son nom : l'inscrire seul laisserait le dossier faux.</summary>
     private static readonly string[] SansDonnee = ["MSTA", "CPAR", "DONA", "DEVO", "PART", "APPO", "RMAND", "PERT", "RECP", "SUBST", "SUBRP"];
 
-    /// <summary>Un evenement a inscrire : son code, sa date d'effet, son texte saisi (null : celui du code).</summary>
-    private sealed record AutreEvenement(string Code, DateTime? Effet, string? Texte);
+    /// <summary>Un evenement a inscrire : son code, sa date d'effet, son texte saisi (null : celui du code) ; <paramref name="Precise"/> : la ligne
+    /// ne fait que donner sa date et son texte a un evenement saisi dans son etape.</summary>
+    private sealed record AutreEvenement(string Code, DateTime? Effet, string? Texte, bool Precise = false, bool? Diffusee = null);
 
-    private static async Task<List<AutreEvenement>> LireAutresAsync(GesteEnCours geste, DossierModifie dossier, DateTime jour, List<ChampEnErreur> erreurs, CancellationToken ct)
+    private static async Task<List<AutreEvenement>> LireAutresAsync(GesteEnCours geste, DossierModifie dossier, DateTime jour, HashSet<string> saisis, List<ChampEnErreur> erreurs, CancellationToken ct)
     {
         var autres = new List<AutreEvenement>();
         foreach (var l in ListeSaisie.Lire(Saisi(geste, EtapeAutres, ChampAutres), EtapeAutres, ChampAutres, erreurs))
@@ -40,13 +41,16 @@ internal sealed partial class EcrivainModificationRcs
             void Rouge(string message) => erreurs.Add(IssueGeste.Champ(EtapeAutres, ChampAutres, $"Ligne {l.Rang} : {message}"));
             var code = l[ColonneEvenement].ToUpperInvariant();
             if (code.Length == 0) { Rouge(Manquent([ColonneEvenement])); continue; }
-            if (Evenements.FirstOrDefault(e => e.Code == code) is { Champ: { } champ, Etape: { } etape }) { Rouge($"« {code} » se saisit dans « {etape} » (« {champ} »)."); continue; }
-            if (!SansDonnee.Contains(code))
+            var precise = saisis.Contains(code);
+            if (autres.Any(a => a.Code == code) && precise) { Rouge($"« {code} » est déjà précisé sur une autre ligne."); continue; }
+            if (!precise && Evenements.FirstOrDefault(e => e.Code == code) is { Champ: { } champ, Etape: { } etape }) { Rouge($"« {code} » se saisit dans « {etape} » (« {champ} »)."); continue; }
+            if (!precise && Etape(code) is { } sienne) { Rouge($"« {code} » se saisit dans « {sienne} »."); continue; }
+            if (!precise && !SansDonnee.Contains(code) && !Automatiques.Contains(code))
             {
-                Rouge($"« {code} » ne s'inscrit pas encore dans la V3 : il change le dossier. Ceux qui s'inscrivent ici : {string.Join(", ", SansDonnee)}.");
+                Rouge($"« {code} » ne s'inscrit pas encore dans la V3 : il change le dossier. Ceux qui s'inscrivent ici : {string.Join(", ", SansDonnee.Concat(Automatiques))}.");
                 continue;
             }
-            if (await CompatibleAsync(geste, code, dossier.TypeRcs, ct) is { } refus) { Rouge(refus); continue; }
+            if (!precise && await CompatibleAsync(geste, code, dossier.TypeRcs, ct) is { } refus) { Rouge(refus); continue; }
             DateTime? effet = null;
             if (l[ColonneDateEffet].Length > 0 && ((effet = ListeSaisie.Date(l[ColonneDateEffet])) is null || effet > jour))
             {
@@ -56,15 +60,24 @@ internal sealed partial class EcrivainModificationRcs
             var texte = NulSiVide(l[ColonneTexteMention]);
             var defaut = await EcrivainImmatriculation.TexteMentionAsync(geste, code, ct);
             if (texte is not null && defaut is null) { Rouge($"« {code} » n'a pas de mention au registre : videz son texte."); continue; }
-            if (texte is null && defaut?.Replace("[DATE_EFFET]", "", StringComparison.Ordinal).Contains('[') == true)
+            if (!precise && texte is null && defaut?.Replace("[DATE_EFFET]", "", StringComparison.Ordinal).Contains('[') == true)
             {
                 Rouge($"la mention de « {code} » n'a pas de texte tout fait : saisissez-le (« {defaut.ReplaceLineEndings(" ")} »).");
                 continue;
             }
-            autres.Add(new AutreEvenement(code, effet, texte));
+            bool? diffusee = l[ColonneDiffusee].ToLowerInvariant() switch { "" => null, "oui" => true, "non" => false, _ => null };
+            if (diffusee is null && l[ColonneDiffusee].Length > 0) { Rouge($"« {l[ColonneDiffusee]} » : la mention est diffusée sur l'extrait, « oui » ou « non »."); continue; }
+            autres.Add(new AutreEvenement(code, effet, texte, precise, diffusee));
         }
         return autres;
     }
+
+    /// <summary>L'etape qui saisit un evenement portant une donnee (EcrivainModificationRcs.Societe.cs et .Beneficiaires.cs) ; null pour les autres.</summary>
+    private static string? Etape(string code) => EvenementsEtablissement.ContainsKey(code) ? EtapeEtablissements : code switch
+    {
+        "FORM" or "MACTM" or "SIGL" or "EXER" or "DURE" or "PEXE" => EtapeSociete, "TUPA" => $"{EtapeDissolution} › {ChampTupa}", "OCDOM" => $"{EtapeDomicile} › {ChampOccultes}",
+        "MBE" or "BEFH" or "BEF" => EtapeBeneficiaires, _ => null,
+    };
 
     /// <summary>Le refus d'un evenement que RIG v2 n'admet pas pour ce type de dossier (R_CODEEVENEM_TYPE_RCS : ASCI, les associes, une societe civile
     /// seulement) ; null s'il convient, ou si la base ne le dit pas.</summary>
@@ -140,23 +153,25 @@ internal sealed partial class EcrivainModificationRcs
     /// saisi, ou celui du code dont <paramref name="jetons"/> remplit les jetons ([DATE_EFFET] : la date de l'evenement).
     /// </summary>
     private static async Task EcrireMentionsAsync(GesteEnCours geste, int idDossier, int idAction, string chrono, DateTime jour,
-        IEnumerable<(string Code, DateTime Effet, string? Texte)> evenements, IReadOnlyDictionary<string, string> jetons, CancellationToken ct)
+        IEnumerable<(string Code, DateTime Effet, string? Texte, bool? Diffusee)> evenements, IReadOnlyDictionary<string, string> jetons, CancellationToken ct,
+        IReadOnlyDictionary<string, Dictionary<string, string>>? parEvenement = null)
     {
         short rang;
         await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(Ordre), 0) FROM rcs.Mention WHERE IdDossier = @d", ct, new SqlParameter("@d", idDossier)))
             rang = await r.ReadAsync(ct) ? Convert.ToInt16(r.GetValue(0), CultureInfo.InvariantCulture) : (short)0;
         var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.Mention", ct);
         var avecTextes = await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeMention", "TexteParDefaut", ct);
-        foreach (var (code, effet, saisi) in evenements)
+        foreach (var (code, effet, saisi, diffusee) in evenements)
         {
             var texte = saisi ?? await EcrivainImmatriculation.TexteMentionAsync(geste, code, ct);
             if (texte is null && avecTextes) continue;
             texte = texte?.Replace("[DATE_EFFET]", effet.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            foreach (var (jeton, valeur) in parEvenement?.GetValueOrDefault(code) ?? []) texte = texte?.Replace(jeton, valeur, StringComparison.Ordinal);
             foreach (var (jeton, valeur) in jetons) texte = texte?.Replace(jeton, valeur, StringComparison.Ordinal);
             var (kbis, historique) = await MentionDiffusableAsync(geste, code, ct);
             await geste.InsererAsync("rcs.Mention", "Id", Present(colonnes, new Dictionary<string, object?>
             {
-                ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Texte"] = string.IsNullOrWhiteSpace(texte) ? null : texte, ["EstDiffusable"] = kbis, ["Ordre"] = ++rang, ["DateMention"] = jour,
+                ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Texte"] = string.IsNullOrWhiteSpace(texte) ? null : texte, ["EstDiffusable"] = diffusee ?? kbis, ["Ordre"] = ++rang, ["DateMention"] = jour,
                 ["TypeMention"] = code, ["NumeroMention"] = chrono, ["EstDiffusableHistorique"] = historique, ["EstArticle60AEnvoyer"] = true,
             }), ct);
         }

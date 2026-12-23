@@ -13,7 +13,8 @@ namespace RigV3.Serveur.Socle.Entreprises;
 /// reconnu dans CETTE base. Lire (rechercher, fiche) ne demande aucune fonction ; chaque geste exige la fonction de RIG v2 de son
 /// processus (ServiceDroits.VerifierAsync : RCS_RAPP, RCS_DISS, XENTREP), 403 sinon (« Vous n'êtes pas autorisé à exécuter le processus
 /// 'X'. », FormRigClientAccueil.cs:1946). Un geste s'écrit dans UNE transaction avec sa ligne du journal des gestes ; un refus de RIG v2
-/// = 422 avec son motif, rien d'écrit. Les règles : GestesEntreprises.cs.
+/// = 422 avec son motif, rien d'écrit. Un geste est daté à l'heure du greffe (HorlogeGreffe, SED-015 : le nom qu'il ajoute à une personne
+/// date de ce jour-là), 409 sans elle. Les règles : GestesEntreprises.cs.
 /// </summary>
 internal sealed class ModuleEntreprises : IModuleServeur
 {

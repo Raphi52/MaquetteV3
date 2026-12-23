@@ -25,7 +25,8 @@ using UglyToad.PdfPig;
 //
 // Les CAxx sont DEDUITS DES SOURCES V2 et numerotes par le lot (le carnet R\carnet\socle-transverse.json n'est pas sur ce poste, decision du
 // chef du plan) : « a recaler sur le carnet », liste dans docs/reconstruction/transverse-arrivees.md. Un controle par critere, qui cite son
-// id ; tout refus a son jumeau accepte. TRA-004 CA08 et TRA-005 CA05 (l'ecran) sont dans web/src/ecrans/EcranArrivee.test.tsx.
+// id ; tout refus a son jumeau accepte. TRA-004 CA08 et TRA-005 CA05 (l'ecran) sont dans web/src/ecrans/EcranArrivee.test.tsx ; TRA-005 CA06
+// (une arrivee ouvre sa demande, lot 48) est ici pour la page et le serveur, et la-bas pour le clic.
 //
 // OU IL ECRIT : le SQL Server LOCAL seulement (docker compose up -d), sa base jetable (BaseJetable), supprimee en sortie. Toutes les
 // migrations du depot y sont jouees ; c'est a la fois la base commune (catalogue, comptes) et la base V3 du greffe T001. Les tables v2.*
@@ -97,7 +98,7 @@ await Sql("""
         DMND_ID_ADRBS int NULL, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_NOM varchar(255) NULL, DMND_NUM_INDICATIF varchar(14) NULL,
         DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL DEFAULT (0), DMND_CODE_PROSS varchar(40) NULL, DMND_LIBELLE varchar(70) NULL,
         DMND_LIBELLE_ECRAN varchar(35) NULL, DMND_NUM_LIAISON varchar(14) NULL, DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_LES_NUMEROS varchar(128) NULL,
-        DMND_INHIBEE bit NOT NULL DEFAULT (0), DMND_DATE_VALIDATION datetime NULL, DMND_DATE_CREATION datetime NULL DEFAULT (getdate()),
+        DMND_INHIBEE bit NOT NULL DEFAULT (0), DMND_TEXTE_INHIBITEUR varchar(255) NULL, DMND_DATE_VALIDATION datetime NULL, DMND_DATE_CREATION datetime NULL DEFAULT (getdate()),
         DMND_DATE_MODIFICATION datetime NULL, DMND_INTERROMPU varchar(max) NULL, DMND_ARRIVEE_SAISIE bit NOT NULL DEFAULT (0),
         DMND_EDITION bit NOT NULL DEFAULT (0), DMND_ETAT_PROSS varchar(3) NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL, DMND_ID_ACTRC int NULL);
     -- Ce que la recherche des demandes (ecran Demandes, LectureDemandes.cs) joint, aux types de RIG_DEV (banc TransverseDemandesCheck).
@@ -127,8 +128,8 @@ await Sql("""
     INSERT INTO v2.PARAMETRE_EDITION VALUES
         ('LOT2_ATTES_PROV', N'Attestation provisoire de dépôt', N'Attestation provisoire de dépôt', 'FUSION_RIG', NULL, 'LOT2_ATTES_PROV', 1),
         ('LOT2_ARRIVEE_1_IMP', N'Bordereau de numérisation', N'Bordereau de numérisation', 'FUSION_CRYSTAL_NET', NULL, 'LOT2_ARRIVEE_1_IMP', 1);
-    CREATE TABLE v2.PARAMETRAGE (PARAM_CODE varchar(100) NOT NULL PRIMARY KEY, PARAM_LIBELLE varchar(1000) NOT NULL, PARAM_VALEUR varchar(1000) NULL);
-    INSERT INTO v2.PARAMETRAGE VALUES ('ARRIVEE_NB_EX_BDXNUM', N'Nombre de bordereaux de numérisation', '2');
+    -- Le nombre de bordereaux de numerisation : un reglage du greffe, dans soc.Reglage (SOC-003 ; PARAMETRAGE de RIG v2, plus lu dans v2 : lot 40).
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES (N'ARRIVEE_NB_EX_BDXNUM', N'Nombre de bordereaux de numérisation', N'2');
     CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(3930001, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50) NOT NULL,
         GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_REFERENCE varchar(100) NULL,
         GDRG_LOGIN_NT_ARCHIVAGE varchar(50) NOT NULL, GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_FICHIER_PDF varbinary(max) NULL, GDRG_NB_PAGE int NULL);
@@ -490,6 +491,55 @@ Exiger(cAgent == HttpStatusCode.OK && rAgent is { Fait: true },
     "TRA-005 CA04 jumeau : la meme demande par un agent qui a la fonction produit le registre");
 Exiger(await EcranArrivee.RegistreAsync(null, null, crit) is { Fait: false, SansEcrivain: true },
     "TRA-005 CA04 jumeau : sans serveur, le pont ne produit rien et dit « Démonstration »");
+
+// ---- TRA-005 CA06 (lot 48 du plan-78e3a1ea) : UNE ARRIVEE OUVRE SA DEMANDE. Le juge du plan a vu, serveur branche, le clic sur une arrivee
+// afficher « Dossier introuvable -- Aucun dossier RCS... ne porte le numero D2635600005 » : le n° de la DEMANDE partait vers l'ouverture d'un
+// dossier (OuvrirParNumero, Pont/DossierDuGreffe.cs VientDuGreffe). La page joue ici le geste que l'ecran remonte au clic (« ouvrirDemande » ;
+// web/src/ecrans/EcranArrivee.test.tsx le tient a l'ecran) sur la ligne que le pont de l'ecran a lue dans la base : l'ecran Demandes s'ouvre
+// sur ELLE, sans dossier, et sa fiche se lit par la route du lot 2 (TRA-001), celle du panneau qui la montre. Contre-epreuve : OuvrirDemande
+// rendu a OuvrirParNumero (l'ancien ouvrir), ce controle rougit.
+var etatAvantPage = Environment.GetEnvironmentVariable("RIGV3_ETAT");
+var etatPage = Path.Combine(Path.GetTempPath(), "rigv3-arrivees-" + Guid.NewGuid().ToString("N") + ".json");
+Environment.SetEnvironmentVariable("RIGV3_ETAT", etatPage);
+try
+{
+    var ligneDuPli = (await EcranArrivee.TrouverAsync(client, Greffe, crit with { CritNumArrivee = numeroFille })).Lignes.Single();
+    await using var pageDemande = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (client, Greffe) };
+    pageDemande.Initialiser();
+    pageDemande.Agir("ouvrirDemande", JsonSerializer.SerializeToElement(ligneDuPli.NumDemande));
+    var ouverte = pageDemande.Vue();
+    Exiger(ouverte.Proc is { Code: "PROC_DEMANDE" } p && p.Ecran.Ouverture?.Id == numeroFille && ouverte.Dossier is null,
+        $"TRA-005 CA06 : le clic sur l'arrivee {ligneDuPli.Numero} ouvre l'ecran Demandes sur SA demande {ligneDuPli.NumDemande}, aucun dossier " +
+        $"(ecran {ouverte.Proc?.Code} sur « {ouverte.Proc?.Ecran.Ouverture?.Id} », dossier « {ouverte.Dossier?.Numero} » {ouverte.Dossier?.Avis?.Titre})");
+    var fiche = await EcranDemandes.LireTraitementAsync<DemandeVisee, FicheDemande>(client, Greffe, "la demande", RoutesSocleDemandes.Fiche,
+                                                                                    new DemandeVisee(ligneDuPli.NumDemande));
+    var liste = await EcranDemandes.TrouverAsync(client, Greffe, new CriteresDemandes(ligneDuPli.NumDemande, "", "", null, null, [], false, false, 50), []);
+    Exiger(fiche is { Mode: "serveur", Valeur: { } f } && f.Numero == numeroFille && f.Dossier == "2020B00030" && f.Nom == "LA CREPE'RIT (02/06/2026)"
+           && liste.Lignes.Select(l => l.Numero).SequenceEqual([numeroFille]),
+        $"TRA-005 CA06 : l'ecran ouvert la trouve par son critere « Demande » et lit sa fiche par la route du lot 2 (TRA-001) : " +
+        $"{fiche.Valeur?.Numero} « {fiche.Valeur?.Nom} », dossier {fiche.Valeur?.Dossier} ({fiche.Mode} {fiche.Message} ; liste {string.Join(",", liste.Lignes.Select(l => l.Numero))})");
+    pageDemande.Agir("ouvrirCode", JsonSerializer.SerializeToElement("PROC_DEMANDE"));
+    Exiger(pageDemande.Vue().Proc is { Code: "PROC_DEMANDE", Ecran.Ouverture: null },
+        "TRA-005 CA06 : rouvert par le menu, l'ecran Demandes redevient la liste entiere");
+
+    // Jumeaux : sans serveur, l'arrivee de la demonstration ouvre comme avant le dossier de sa demande ; sans numero de demande, rien.
+    await using var sans = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (null, null) };
+    sans.Initialiser();
+    var avant = sans.Vue();
+    sans.Agir("ouvrirDemande", JsonSerializer.SerializeToElement(""));
+    var sansNumero = sans.Vue();
+    sans.Agir("ouvrirDemande", JsonSerializer.SerializeToElement("004176"));
+    var demo = sans.Vue();
+    Exiger(sansNumero.Proc?.Code == avant.Proc?.Code && sansNumero.Proc?.Ecran.Ouverture == avant.Proc?.Ecran.Ouverture
+           && sansNumero.Dossier?.Numero == avant.Dossier?.Numero && demo.Proc is null && demo.Dossier?.Numero == "004176",
+        $"TRA-005 CA06 jumeau : sans serveur, l'arrivee ouvre comme avant le dossier de la demonstration ({demo.Proc?.Code} {demo.Dossier?.Numero}) ; " +
+        $"sans demande, rien ne change ({avant.Proc?.Code}/{avant.Dossier?.Numero} -> {sansNumero.Proc?.Code}/{sansNumero.Dossier?.Numero})");
+}
+finally
+{
+    Environment.SetEnvironmentVariable("RIGV3_ETAT", etatAvantPage);
+    try { File.Delete(etatPage); } catch (IOException) { }
+}
 
 // ============================================================ 3. SED-015 CA05 — LE PLI ARRIVE A L'HEURE DU GREFFE, PAS A CELLE DU SERVEUR
 

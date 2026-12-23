@@ -5,7 +5,7 @@ Lot 6 du plan-78e3a1ea (« Reconstruction de RIG — phase 3 », fil chef conv-8
 `R\carnet\socle-transverse.json`.
 
 > **Le carnet n'est pas sur ce poste** (décision du chef du plan). Les critères cités par les bancs (`TRA-004 CA01` à `CA08`,
-> `TRA-005 CA01` à `CA05`) sont numérotés d'après le comportement de RIG v2 décrit ici : **à recaler sur les CAxx du carnet**. La mesure
+> `TRA-005 CA01` à `CA06`) sont numérotés d'après le comportement de RIG v2 décrit ici : **à recaler sur les CAxx du carnet**. La mesure
 > `avancement_carnet.py --fichier socle-transverse.json --reste` reste à jouer sur un poste qui a le carnet.
 
 ## Ce que l'agent fait
@@ -18,6 +18,9 @@ Lot 6 du plan-78e3a1ea (« Reconstruction de RIG — phase 3 », fil chef conv-8
   éditions mises dans la file s'affichent. Refusé : le motif de RIG v2, la saisie reste ouverte.
 - **Éditer le registre** : le registre des arrivées que les filtres de la liste trouvent (mêmes filtres, même ordre, même « nombre
   maxi. »), en PDF, ouvert par « Visualiser ».
+- **Ouvrir la demande d'une arrivée** (lot 48) : le clic sur la ligne, son action « Ouvrir la demande », ou Entrée sur la seule arrivée
+  restante ouvrent l'écran « Demandes » sur SA demande, sa ligne dépliée sur sa fiche (« Modifier la demande », TRA-001). Sans serveur,
+  le dossier de la démonstration, comme avant. Une arrivée sans demande reste sans action.
 
 ## Pour les autres lots
 
@@ -104,6 +107,7 @@ exception), corrigé (valeurs des maquettes Word publiées de RIG_DEV : type RIG
 | TRA-005 CA03 | registre produit par le moteur commun, maquette déposée une fois, journal ; PDF relu (titre, greffe, période, chaque arrivée dans l'ordre, demandes et noms, aucun champ non fusionné) | TransverseArriveesCheck (contre-épreuve) |
 | TRA-005 CA04 | aucun registre vide (rien d'écrit), 403 sans la fonction, jumeaux | TransverseArriveesCheck |
 | TRA-005 CA05 | l'écran : filtres de la liste au pont, « Visualiser » ouvre le PDF ; bouton grisé sans arrivée, refus affiché | EcranArrivee.test.tsx |
+| TRA-005 CA06 | une arrivée ouvre SA demande (lot 48) : le clic et « Ouvrir la demande » remontent son n° (« ouvrirDemande »), jamais l'ouverture d'un dossier ; avec le serveur, l'écran Demandes sur elle, sa fiche lue par la route du lot 2 ; rouvert par le menu, la liste entière ; sans serveur, le dossier de la démonstration ; sans demande, rien. La palette, sur un n° de demande, l'ouvre au même endroit | EcranArrivee.test.tsx, Aiguillage.test.tsx, EcranDemandes.test.tsx, TransverseArriveesCheck, PaletteCheck (contre-épreuves) |
 
 ## Écarts nommés (code comme RIG v2, à valider)
 
@@ -168,7 +172,42 @@ Le pli est le premier geste du parcours rejoué par le lot 31 (`phase-3-bilan.md
 Base relue en lecture seule : D2635600001 (ARRIVEE) et D2635600002 (DCA, dossier 215737) ; journal des gestes 31485 à 31490 (arrivée,
 deux demandes, maquette et édition du registre).
 
+## Une arrivée ouvre sa demande (lot 48, 22/12/2026)
+
+Le juge du plan l'a relevé au premier pas du parcours (lot 47, `phase-3-bilan.md` § 4.0) : serveur branché, le clic sur une arrivée
+affichait « Dossier introuvable — Aucun dossier RCS… ne porte le numéro D2635600005 ». Cause : `ouvrir` passait le n° de la DEMANDE à
+`ouvrirDossier` (geste « ouvrirNumero »), qui cherche un dossier, une procédure collective, une instance ou une inscription
+(`Pont\DossierDuGreffe.cs`, `VientDuGreffe`), jamais une demande.
+
+- **L'écran** (`web\src\ecrans\EcranArrivee.tsx`) remonte le n° de la demande par `ouvrirDemande` ; l'aiguillage
+  (`web\src\plan\Aiguillage.tsx`) en fait le geste « ouvrirDemande ».
+- **La page** (`Pont\PlanTravailVue.cs`, `OuvrirDemande`) : avec le serveur, elle ouvre l'écran « Demandes » sur cette demande (son
+  ouverture, comme un écran généré ouvert sur une fiche) ; sans serveur, `OuvrirParNumero` comme avant (une demande du jeu porte le
+  numéro de son dossier). Rouvert par le menu, la palette ou une affaire, l'écran redevient la liste entière (`OuvrirProc`).
+- **L'écran Demandes** (`web\src\ecrans\EcranDemandes.tsx`) : ouvert sur une demande, son critère « Demande » la cherche, et sa ligne se
+  déplie une fois sur sa fiche (`PanneauModifier`, lue par `EcranDemandes.Fiche` → `RoutesSocleDemandes.Fiche`, TRA-001). Aucun écran ni
+  moteur neuf.
+- **La palette** (`Pont\PlanTravailPalette.cs`, `Metier\RecherchePalette.cs`) : avec le serveur, un n° de demande tapé en entier
+  (« D » et dix chiffres, série DMD, NUM-016) est cherché par la même route ; trouvé, c'est une ligne « dem » (« Ouvrir la demande »,
+  Entrée), sans « M'attribuer » (aucune route n'attribue une demande) ; inconnu (404), « Aucun resultat » ; en panne, rien, et le
+  retaper relance la recherche. Sans serveur, rien ne part : la démonstration ne revient pas (décision du lot 46).
+
+Preuves : `TransverseArriveesCheck` vert (4 contrôles TRA-005 CA06 sur le vrai serveur en mémoire : la ligne lue par le pont de l'écran,
+le geste, l'écran Demandes sur la demande sans dossier, sa fiche par la route du lot 2, le menu, le jumeau sans serveur) ; contre-épreuve
+`OuvrirDemande` rendu à `OuvrirParNumero` : code 1, « dossier « D2635600002 » Dossier non lu ». `PaletteCheck` vert (8 contrôles) ;
+même contre-épreuve : code 1, 5 échecs. Vitest `EcranArrivee.test.tsx` (le clic, monté par l'aiguillage réel) : contre-épreuve avec
+l'ancien `ouvrir` et l'ancien aiguillage, « expected [ [ 'ouvrirNumero', 'D2635600005' ] ] to deeply equal [ [ 'ouvrirDemande', … ] ] ».
+`SaisieCheck` figeait l'ancien câblage dans le texte du code (`ouvrirDossier(a.numDemande)`) : mis au nouveau.
+
+À l'écran (`.\verifier-copie.ps1 -Compte adminjouguet`, copie du lot 48 sur `main` 671b1409, port 5101, bureau caché, `RIGV3_ETAT`
+copié, 21:38-21:43, rien d'écrit) :
+[la liste, A2635600005 → D2635600005](captures/lot48-01-arrivee-a-cliquer.png) ;
+[le clic : l'écran Demandes sur D2635600005, sa fiche dépliée](captures/lot48-02-demande-ouverte.png) ;
+[la palette sur D2635600005](captures/lot48-03-palette-numero-demande.png) ;
+[Entrée : la même demande, au même endroit](captures/lot48-04-palette-entree-ouvre-la-demande.png) ;
+[un n° inconnu : « Aucun resultat »](captures/lot48-05-palette-demande-inconnue.png).
+
 ## Ce qui ne se fait pas depuis ce poste
 
 - La mesure `avancement_carnet.py` (carnet absent) : chaque critère numéroté ici est cité par un banc (TRA-004 CA01 à CA08, TRA-005 CA01
-  à CA05).
+  à CA06).

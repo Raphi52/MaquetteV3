@@ -63,7 +63,8 @@ public static partial class JeuDeCopie
             }
             await SupprimerAsync(propre, fichier);
         }
-        return await RestaurerAsync(partage, retirent, fichier, noter, ct);
+        return await RestaurerAsync(partage, $"{string.Join(", ", retirent)} : retire ou renomme ce que le code des autres lit encore. Cette copie de travail a son jeu a part", fichier, noter, ct,
+            " ; la base partagee recevra ces migrations du dossier principal, une fois leur code dans main");
     }
 
     /// <summary>Supprime les trois bases d'un jeu propre, puis son fichier.</summary>
@@ -73,7 +74,7 @@ public static partial class JeuDeCopie
         File.Delete(fichier);
     }
 
-    private static async Task<DonneesDev> RestaurerAsync(DonneesDev partage, List<string> retirent, string fichier, Action<string> noter, CancellationToken ct)
+    private static async Task<DonneesDev> RestaurerAsync(DonneesDev partage, string motif, string fichier, Action<string> noter, CancellationToken ct, string suite = "")
     {
         var chrono = Stopwatch.StartNew();
         string Nom(string role) => $"{BaseJetable.Prefixe}DonneesDev{role}_{DateTime.UtcNow:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..8]}";
@@ -84,7 +85,13 @@ public static partial class JeuDeCopie
             // Le catalogue commun et le journal d'import nomment les bases : sans cela le serveur de la copie ouvrirait les partagees.
             await ExecuterAsync(propre.Commune, "UPDATE soc.Greffe SET BaseV2 = @copie, BaseV3 = @v3, ModifiePar = N'JeuDeCopie', ModifieLe = SYSDATETIME() WHERE CodeGreffe = @greffe AND BaseV3 = @avant;", ct,
                 ("@copie", propre.Copie), ("@v3", propre.BaseV3), ("@greffe", partage.Greffe), ("@avant", partage.BaseV3));
-            await ExecuterAsync(propre.BaseV3, "UPDATE imp.Import SET BaseV2 = @copie WHERE BaseV2 = @avant;", ct, ("@copie", propre.Copie), ("@avant", partage.Copie));
+            // Chaque journal qui nomme la copie : l'import (imp.*), le transfert et ses rejets (rec.*).
+            // fix-ok: cause mesuree le 23/12/2026 -- seul imp.Import etait renomme : le jeu a part ne se completait plus (« pas de transfert fini de la copie »).
+            await ExecuterAsync(propre.BaseV3, """
+                DECLARE @sql nvarchar(max) = (SELECT STRING_AGG(CONVERT(nvarchar(max), CONCAT('UPDATE ', QUOTENAME(SCHEMA_NAME(t.schema_id)), '.', QUOTENAME(t.name), ' SET BaseV2 = @copie WHERE BaseV2 = @avant;')), ' ')
+                    FROM sys.tables AS t JOIN sys.columns AS c ON c.object_id = t.object_id AND c.name = 'BaseV2');
+                EXEC sys.sp_executesql @sql, N'@copie sysname, @avant sysname', @copie, @avant;
+                """, ct, ("@copie", propre.Copie), ("@avant", partage.Copie));
             Directory.CreateDirectory(Path.GetDirectoryName(fichier)!);
             await File.WriteAllTextAsync(fichier, JsonSerializer.Serialize(propre, DonneesDev.Json), ct);
         }
@@ -93,8 +100,7 @@ public static partial class JeuDeCopie
             foreach (var nom in Bases(propre)) await Repetition.SupprimerAsync(Chaine(nom));
             throw;
         }
-        noter($"{string.Join(", ", retirent)} : retire ou renomme ce que le code des autres lit encore. Cette copie de travail a son jeu a part ({propre.BaseV3}, pret en " +
-              $"{chrono.Elapsed.TotalSeconds:0} s) ; la base partagee recevra ces migrations du dossier principal, une fois leur code dans main");
+        noter($"{motif} ({propre.BaseV3}, pret en {chrono.Elapsed.TotalSeconds:0} s){suite}");
         return propre;
     }
 

@@ -1352,21 +1352,27 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         new("04", "Dossier test type D - societe civile",      "", "RCS", "neutre", TypeDossier: "D")
     ];
 
-    /// <summary>
-    /// Le fonds d'affaires REELLEMENT interrogeable : le jeu de demonstration
-    /// PLUS les dossiers ouverts pendant la session par l'ecran « Ouvrir un
-    /// dossier ». Un dossier qu'on vient d'ouvrir doit se retrouver ici,
-    /// sinon l'ouverture n'aurait aucune suite.
-    /// </summary>
-    private Dossier[] Fonds =>
+    /// <summary>Les affaires de la DEMONSTRATION : les dossiers ouverts pendant la session par l'ecran « Ouvrir un dossier »
+    /// sans serveur (un dossier qu'on vient d'ouvrir doit se retrouver, sinon l'ouverture n'aurait aucune suite), puis le jeu.</summary>
+    private static Dossier[] FondsDeDemonstration =>
     [
         .. AffairesOuvertes.Toutes.Select(a =>
                new Dossier(a.Numero, a.Objet, a.Siren, a.Type, a.Statut)),
-        .. FondsDemo,
-        // Avec le serveur, les dossiers RCS de la base deja ouverts depuis la palette (Pont/PlanTravailPalette.cs) ;
-        // apres la demonstration, qui reste l'affaire cherchee par defaut. Sans serveur, aucun.
-        .. DossiersRcsRetenus()
+        .. FondsDemo
     ];
+
+    /// <summary>
+    /// Le fonds d'affaires que la palette et la page « Recherche » interrogent (Pont/PlanTravailPalette.cs). Sans serveur, la
+    /// demonstration. Avec un serveur et un greffe, les seuls dossiers RCS de la base deja ouverts (DossiersRcsRetenus) : rien
+    /// du jeu, et une liste VIDE tant qu'aucun n'a ete ouvert (TRA-008 CA05, lot 46 du plan-78e3a1ea : branchee au vrai
+    /// serveur, la palette proposait encore « 004151 Depot de bilan - TRANSNORD SA »).
+    /// </summary>
+    private Dossier[] Fonds => Base() is null ? FondsDeDemonstration : [.. DossiersRcsRetenus()];
+
+    /// <summary>Toutes les affaires que la session connait, demonstration comprise, meme avec le serveur : une affaire du jeu
+    /// ouverte par son numero depuis un ecran de la demonstration (AffaireDeDemonstration), une fiche enregistree a son
+    /// numero (ReprendreAnciensDefauts), la pile des dossiers a valider (Pont/PlanTravailScellement.cs). Jamais la palette.</summary>
+    private Dossier[] AffairesConnues => [.. FondsDeDemonstration, .. DossiersRcsRetenus()];
 
     /// <summary>Les entrees du menu, vues comme des traitements (meme code, meme libelle).</summary>
     private IEnumerable<Proc> ProcsDuMenu => EntreesDuMenu.Select(e => new Proc(e.Code, e.Libelle));
@@ -1408,11 +1414,14 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// le porte et son chemin de libelles depuis la racine.</summary>
     private record ElementTrouve(Dossier Affaire, string[] Chemin);
 
-    /// <summary>L'affaire dans l'arbre de laquelle on cherche un numero de
-    /// depot / formalite / liasse : celle deja ouverte, sinon la premiere
-    /// affaire ayant un dossier RCS.</summary>
-    private Dossier AffaireCherchee
-        => DossierOuvert ?? Fonds.FirstOrDefault(d => !d.SansDossierRcs) ?? Fonds[0];
+    /// <summary>L'affaire dans l'arbre de laquelle on cherche un numero de depot / formalite / liasse. Sans serveur : celle
+    /// deja ouverte, sinon la premiere affaire ayant un dossier RCS. Avec le serveur : la seule affaire ouverte, et si elle est un
+    /// dossier du greffe (Reel, son arbre est celui que la base a rendu) ; null sinon, rien n'est cherche dans un arbre. L'arbre
+    /// d'une affaire qui n'est pas ouverte est celui de la demonstration (ArbreDemo), jamais celui d'un dossier de la base.</summary>
+    private Dossier? AffaireCherchee
+        => Base() is null
+            ? DossierOuvert ?? Fonds.FirstOrDefault(d => !d.SansDossierRcs) ?? Fonds.FirstOrDefault()
+            : DossierOuvert is { } ouvert && Reel(ouvert.Numero) is not null ? ouvert : null;
 
 
     /// <summary>Ouvre l'affaire et deplie l'arbre JUSQU'A l'element tape.</summary>
@@ -1776,6 +1785,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         // GENERAL. Le menu reprenait l'onglet ouvert pour 004151, sa facture et son bloc
         // « Pour le dossier » (parcours du lot 6) ; OuvrirProcDepuisAffaire le rend a l'affaire.
         AffaireDesEcrans.Remove(proc.Code);
+        // De meme, l'ecran « Demandes » ouvert sur une demande (OuvrirDemande, PlanTravailVue.cs) redevient la liste entiere.
+        if (proc.Code == ProcDemandes) DemandeOuverte = null;
         DossierOuvert = null;
         RetenirAgencement();
     }
@@ -2075,7 +2086,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
 
     private Dossier AffaireDeDemonstration(string numeroDossier)
     {
-        if (Fonds.FirstOrDefault(f => f.Numero == numeroDossier) is { } connu) return connu;
+        if (AffairesConnues.FirstOrDefault(f => f.Numero == numeroDossier) is { } connu) return connu;
         if (DossierNational(numeroDossier) is { } national) return national;
         var demande = JeuDemo.Demandes.FirstOrDefault(d => d.Dossier == numeroDossier);
         return new Dossier(numeroDossier,
@@ -2090,14 +2101,12 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// dossier, la page se charge de retrouver l affaire et d ouvrir la
     /// visionneuse. Les ecrans n ont ainsi rien a savoir de la visionneuse.
     /// </summary>
-    /// <param name="exemple">L'affaire de demonstration choisie dans la recherche, meme si le greffe a un dossier a ce numero.</param>
-    private void OuvrirParNumero(string numeroDossier, bool exemple = false)
+    private void OuvrirParNumero(string numeroDossier)
     {
         if (string.IsNullOrWhiteSpace(numeroDossier)) return;
 
         // Avec le serveur, un numero du greffe s'ouvre depuis sa base (Pont/DossierDuGreffe.cs), jamais sur la demonstration.
-        if (!exemple && VientDuGreffe(numeroDossier)) { OuvrirDossierDuGreffe(numeroDossier); return; }
-        if (exemple) OublierDuGreffe(numeroDossier);
+        if (VientDuGreffe(numeroDossier)) { OuvrirDossierDuGreffe(numeroDossier); return; }
 
         var connu = AffaireDeDemonstration(numeroDossier);
 
@@ -2331,7 +2340,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         foreach (var (numero, parEtape) in Etat.Saisies)
         {
             // Une cle sans affaire connue (« sans-affaire ») n'a aucune valeur a elle.
-            var connue = Fonds.Any(f => f.Numero == numero) || JeuDemo.Demandes.Any(x => x.Dossier == numero);
+            var connue = AffairesConnues.Any(f => f.Numero == numero) || JeuDemo.Demandes.Any(x => x.Dossier == numero);
             var siennes = ValeursDeLAffaire(connue ? DossierDeNumero(numero) : null);
             foreach (var (etape, fiches) in parEtape)
             {

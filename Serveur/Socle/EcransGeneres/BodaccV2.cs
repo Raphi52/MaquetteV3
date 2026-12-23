@@ -484,7 +484,14 @@ internal static class BodaccV2
     /// « Modification du capital. » :1993), le capital modifie (:1996-2010), l'adresse du nouveau siege (BodaccTransfertEtab :2338-2343) et une
     /// phrase par dirigeant modifie (BodaccDirigeantPP :2490-2525, <see cref="PhraseModificationDirigeant"/>).</summary>
     internal sealed record Modification(string Descriptif, decimal? Capital, string? Monnaie, bool CapitalVariable, int? NouveauSiege,
-                                        IReadOnlyList<string> Administration);
+                                        IReadOnlyList<string> Administration)
+    {
+        /// <summary>L'activite, la date de debut et le nom commercial de l'etablissement principal, publies quand la modification le touche (PublierActivite :3097,
+        /// PublierDateDebut :3078, PublierNomComm :2928).</summary>
+        public string? Activite { get; init; }
+        public DateTime? DateDebut { get; init; }
+        public string? NomCommercial { get; init; }
+    }
 
     /// <summary>
     /// La phrase BODACC d'un dirigeant personne physique qui part ou arrive (BodaccDirigeantPP, ULT_GERBODIMR.cls:2490-2525) : « PATRONYME
@@ -538,7 +545,7 @@ internal static class BodaccV2
                 ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination,
                 ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = m.NouveauSiege,
                 ["BDCRCX_MONTANT"] = m.Capital, ["BDCRCX_MONNAIE"] = m.Capital is null ? null : m.Monnaie, ["BDCRCX_VARIABLE"] = m.Capital is not null && m.CapitalVariable,
-                ["BDCRCX_DESCRIPTIF"] = m.Descriptif, ["BDCRCX_RADIATION"] = false, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
+                ["BDCRCX_DESCRIPTIF"] = m.Descriptif, ["BDCRCX_ACTIVITE_DECLAREE"] = m.Activite, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = m.DateDebut, ["BDCRCX_NOM_COMMERCIAL"] = m.NomCommercial, ["BDCRCX_RADIATION"] = false, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
             }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
             if (det.Contains("BDCRCXD_ID_BDCRCX"))

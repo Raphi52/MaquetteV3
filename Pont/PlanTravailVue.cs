@@ -442,7 +442,7 @@ public sealed partial class SessionPlanTravail
                 ContexteDeLEcran(p.Code),
                 CatalogueGenere.Descripteur(p.Code))
             {
-                Ouverture = OuverturesDesEcrans.GetValueOrDefault(p.Code),
+                Ouverture = p.Code == ProcDemandes ? DemandeOuverte : OuverturesDesEcrans.GetValueOrDefault(p.Code),
                 Groupe = GroupesDesEcrans.GetValueOrDefault(p.Code),
                 HorsGreffe = p.Code == CodeHorsGreffe ? VueHorsGreffe() : null,
             });
@@ -831,6 +831,30 @@ public sealed partial class SessionPlanTravail
         OuvrirCode(g.Code);
     }
 
+    /// <summary>L'ecran « Demandes » (web/src/ecrans/EcranDemandes.tsx) et le groupe de la fiche qu'il ouvre pour une demande.</summary>
+    private const string ProcDemandes = "PROC_DEMANDE", GroupeDemande = "Demande";
+
+    /// <summary>La demande sur laquelle l'ecran « Demandes » a ete ouvert (OuvrirDemande) ; null s'il a ete ouvert d'ailleurs. OuvrirProc l'oublie :
+    /// rouvert par le menu, la palette ou depuis une affaire, l'ecran est celui d'avant.</summary>
+    private OuvertureEcranVue? DemandeOuverte;
+
+    /// <summary>
+    /// OUVRIR UNE DEMANDE (lot 48 du plan-78e3a1ea, TRA-005 CA06, 22/12/2026) : le clic sur une arrivee, son action « Ouvrir la demande », et
+    /// Entree sur une demande de la palette. Avec le serveur, l'ecran « Demandes » s'ouvre sur ELLE : son critere « Demande » la cherche et sa
+    /// ligne se deplie sur sa fiche (TRA-001 : panneau « Modifier la demande », web/src/ecrans/demandes/TraitementDemande.tsx, lu par la route
+    /// RoutesSocleDemandes.Fiche). Un numero de demande n'est pas un dossier : passe a OuvrirParNumero, il etait cherche parmi les dossiers de
+    /// la base (VientDuGreffe) et la page disait « Dossier introuvable » (vu par le lot 47). Sans serveur, la demonstration d'avant : une
+    /// demande du jeu porte le numero de son dossier (JeuDemo.Demandes), que OuvrirParNumero ouvre. Un numero vide n'ouvre rien.
+    /// </summary>
+    private void OuvrirDemande(string numero)
+    {
+        if (string.IsNullOrWhiteSpace(numero)) return;
+        if (Base() is null) { OuvrirParNumero(numero); return; }
+        OuvrirCode(ProcDemandes);
+        if (ProcOuverte?.Code == ProcDemandes)
+            DemandeOuverte = new OuvertureEcranVue(GroupeDemande, numero.Trim(), numero.Trim(), ++NumeroOuverture);
+    }
+
     /// <summary>Les ecrans generes ouverts par une entree du menu a groupe (EntreeMenu.Groupe), avec ce groupe, par code ; et l'operation de
     /// cette entree, dont l'onglet porte la pastille (plan-2e5c5f29, lot 1). Vides pour un ecran ouvert d'ailleurs (OuvrirCode).</summary>
     private readonly Dictionary<string, GroupeEcranVue> GroupesDesEcrans = new(StringComparer.Ordinal);
@@ -933,6 +957,7 @@ public sealed partial class SessionPlanTravail
             // ---- Ecran de procedure et ouvertures demandees par les ecrans ----
             case "ouvrirCode": OuvrirCode(Texte(valeur)); break;
             case "ouvrirNumero": OuvrirParNumero(Texte(valeur)); break;
+            case "ouvrirDemande": OuvrirDemande(Texte(valeur)); break;
             case "ouvrirEcran": OuvrirEcranSurFiche(Lire<GesteOuvrirEcran>(valeur)); break;
 
             // ---- La palette Ctrl K (PlanTravailPalette.cs) ----

@@ -27,13 +27,13 @@ const instance: DossierTrouve = {
 }
 const affaireSansDossier: DossierTrouve = { nature: 'affaire', numero: '12', nom: 'Affaire MU', detail: 'Affaire · sans demande', aOuvrir: null }
 
-function rendre(texte: string, elements: DossierTrouve[]) {
+function rendre(texte: string, elements: DossierTrouve[], bilan?: PaletteVue['bilan']) {
   const pont = installerFauxPont({
     'EcranRechAffaires.TrouverDossiers': () => ({ elements }),
     'EcranBodacc.Chercher': () => ({ mode: 'serveur', message: null, annonces: [], total: 0 }),
   })
   const plan = vi.fn<(nom: string, valeur?: unknown) => void>()
-  const r = render(<Palette vue={vue(texte)} plan={plan} />)
+  const r = render(<Palette vue={{ ...vue(texte), ...(bilan ? { bilan } : {}) }} plan={plan} />)
   const titres = () => [...r.container.querySelectorAll('.rig-palette__liste > .rig-palette__groupe > .rig-palette__titre')].map((t) => t.textContent)
   const onglets = () => [...r.container.querySelectorAll('.rig-palette__source')].map((o) => o.textContent)
   const champ = () => r.container.querySelector<HTMLInputElement>('.rig-palette__champ')!
@@ -65,5 +65,17 @@ describe('Palette — dossiers, affaires et instances de la base (TRA-008)', () 
     const vide = rendre('zzz', [])
     await waitFor(() => expect(vide.pont.appels).toHaveBeenCalledWith('EcranRechAffaires.TrouverDossiers', 'zzz'))
     expect(vide.onglets().some((o) => o?.startsWith('Dossiers et affaires'))).toBe(false)
+  })
+
+  // Lot 46 : branchee a un serveur, le bilan ne garde que ce qu'une route sert (« hors delai », chiffres de l'accueil TRA-003) ;
+  // un chiffre null ne s'affiche pas, plus aucun ne laisse le bilan vide. Le pont qui rend ces null : tests/PaletteCheck (TRA-008 CA05).
+  it('TRA-008 CA05 : branchee a la base, un chiffre du bilan que la base ne sert pas est masque', () => {
+    const mini = (b: PaletteVue['bilan']) => {
+      cleanup(); retirerFauxPont()
+      return rendre('', [], b).container.querySelector('.rig-palette__mini')?.textContent ?? null
+    }
+    expect(mini({ jour: 'mardi 22 decembre', horsDelai: 3, arriveesDuJour: null, mAttendent: null, plusAncienne: null })).toBe('3hors delai')
+    expect(mini({ jour: 'mardi 22 decembre', horsDelai: null, arriveesDuJour: null, mAttendent: null, plusAncienne: null })).toBeNull()
+    expect(mini({ jour: 'mercredi 9 septembre', horsDelai: 2, arriveesDuJour: 3, mAttendent: 4, plusAncienne: 4 })).toBe('2hors delai4m attendent')
   })
 })

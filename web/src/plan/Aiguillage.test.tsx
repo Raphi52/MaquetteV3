@@ -45,11 +45,28 @@ describe('Aiguillage des ecrans de procedure', () => {
   })
 
   it('un ecran qui ouvre un dossier remonte son NUMERO au plan de travail', () => {
-    for (const code of ['PROC_ACTES_NUM', 'PROC_ARRIVEE', 'PROC_VERROUS', 'BODACC']) {
+    for (const code of ['PROC_ACTES_NUM', 'PROC_VERROUS', 'BODACC']) {
       const { el, plan } = aiguiller(code)
       ;(el!.props.ouvrirDossier as (n: string) => void)('004176')
       expect(plan).toHaveBeenCalledWith('ouvrirNumero', '004176')
     }
+  })
+
+  // TRA-005 CA06 (lot 48 du plan-78e3a1ea) : une arrivee mene a SA DEMANDE, pas a un dossier ; l'ecran Demandes s'ouvre sur elle.
+  it('les arrivees remontent le n° de DEMANDE ; l\'ecran Demandes ouvert sur une demande la recoit, monte a neuf a chaque ouverture', () => {
+    const { el, plan } = aiguiller('PROC_ARRIVEE')
+    expect(el!.props.ouvrirDossier).toBeUndefined()
+    ;(el!.props.ouvrirDemande as (n: string) => void)('D2635600005')
+    expect(plan.mock.calls).toEqual([['ouvrirDemande', 'D2635600005']])
+
+    const ouverture = { groupe: 'Demande', id: 'D2635600005', nom: 'D2635600005', numero: 7 }
+    const surDemande = aiguiller('PROC_DEMANDE', { ...proc().ecran, ouverture }).el!
+    expect(surDemande.props.demande).toBe('D2635600005')
+    expect(surDemande.key).toBe('demande#7')
+    expect(aiguiller('PROC_DEMANDE', { ...proc().ecran, ouverture: { ...ouverture, numero: 8 } }).el!.key).toBe('demande#8')
+    const liste = aiguiller('PROC_DEMANDE').el!
+    expect(liste.props.demande).toBeNull()
+    expect(liste.key).toBeNull()
   })
 
   it('les demandes recoivent les dossiers valides ; l\'ouverture, son SIREN et sa cle', () => {

@@ -18,7 +18,7 @@
 # Cliquer ensuite : <Autowin>\scripts\hdesk-act.ps1 -InstanceId <id> -X .. -Y .. ; photographier : hdesk-observe.ps1.
 #
 # Rien de l'utilisateur n'est touche : ni sa fenetre ni bin\Debug (l'application se compile dans tests\...\binverif), ni
-# ses reglages (RIGV3_ETAT = une copie), ni le serveur du port 5080 (un port libre a partir de 5101), ni ses preferences :
+# ses reglages (RIGV3_ETAT = une copie), ni le serveur du port 5080 (un port reserve a partir de 5101), ni ses preferences :
 # elles suivent l'AGENT sur le serveur (Pont/PreferencesServeur.cs), donc -Compte refuse le sien. Les comptes :
 # GET /socle/3801/comptes, en-tete X-RigV3-Compte.
 
@@ -37,7 +37,9 @@ param(
     # Le bureau cache : « chat-<fil> », le nom que les consignes d'Autowin donnent a ce fil.
     [string]$Fil = $(if ($env:AUTOWIN_FIL_DU_CHAT) { $env:AUTOWIN_FIL_DU_CHAT } else { $env:AUTOWIN_CONVERSATION_ID }),
     [string]$Id = $(if ($Fil) { "chat-$Fil" } else { '' }),
-    [string]$Autowin = $(if ($env:AUTOWIN_OS_WORKSPACE) { $env:AUTOWIN_OS_WORKSPACE } else { 'D:\AutoWinOS' })
+    [string]$Autowin = $(if ($env:AUTOWIN_OS_WORKSPACE) { $env:AUTOWIN_OS_WORKSPACE } else { 'D:\AutoWinOS' }),
+    # Le premier des 99 ports ou chercher : le banc LanceursCheck en prend d'autres, pour ne pas croiser une vraie verification.
+    [int]$PremierPort = 5101
 )
 
 $ErrorActionPreference = 'Stop'
@@ -49,6 +51,59 @@ $note = Join-Path $temp 'port.txt'   # un port par ligne : le serveur de la sean
 $seance = Join-Path $temp 'seance.json'
 $fiche = Join-Path $env:LOCALAPPDATA "autowin-hdesk\$Id.json"
 $sortie = Join-Path $PSScriptRoot 'tests\NouvelAccueilCheck\binverif\Debug\net10.0-windows\'
+$noteServeur = Join-Path $temp 'serveur.txt'   # le processus qui ecoutait le port de la seance apres NOTRE demarrage
+
+# LES PORTS RESERVES PAR LES COPIES DU POSTE (lot 43, 22/12/2026) : un fichier par port, lu et ecrit sous un verrou
+# exclusif ; vide = libre. « Personne n'ecoute » ne suffit pas : donnees-dev.ps1 met jusqu'a 25 min a ecouter, et deux
+# copies lancees ensemble prenaient le meme port, le second serveur remplacant le premier.
+$reservations = Join-Path $env:TEMP 'rigv3-ports'
+
+# Le fichier d'un port, tenu en exclusivite ($null : une autre copie le tient en ce moment).
+function Open-Reservation([int]$Port) {
+    $null = New-Item -ItemType Directory -Force $reservations
+    try { return [IO.File]::Open((Join-Path $reservations "$Port"), 'OpenOrCreate', 'ReadWrite', 'None') }
+    catch [IO.IOException] { return $null }
+}
+
+function Read-Reservation([IO.FileStream]$Flux) {
+    $Flux.Position = 0
+    $texte = (New-Object IO.StreamReader($Flux)).ReadToEnd()   # sans Dispose : il fermerait le fichier
+    if ($texte) { return $texte | ConvertFrom-Json }
+    return $null
+}
+
+function Test-ReservationSienne($r) { return $r -and $r.copie -eq $PSScriptRoot -and $r.id -eq $Id }
+
+# Le processus qui a reserve vit-il encore ? Son heure de depart ecarte un numero repris par un autre.
+function Test-ReservationVivante($r) {
+    $p = Get-Process -Id $r.pid -ErrorAction SilentlyContinue
+    return [bool]($p -and (-not $p.StartTime -or $p.StartTime.ToFileTimeUtc() -eq $r.debut))
+}
+
+# Le premier port que personne n'ecoute NI n'a reserve, hors <Sauf> (ceux de la seance en cours) ; la reservation d'un processus
+# mort se reprend.
+function Reserve-Port([string[]]$Sauf = @()) {
+    $ecoutes = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port
+    foreach ($port in $PremierPort..($PremierPort + 98)) {
+        if ($port -in $ecoutes -or "$port" -in $Sauf) { continue }
+        $flux = Open-Reservation $port
+        if (-not $flux) { continue }
+        try {
+            $r = Read-Reservation $flux
+            if ($r -and (Test-ReservationVivante $r)) { continue }
+            $octets = [Text.Encoding]::UTF8.GetBytes((@{ pid = $PID; debut = (Get-Process -Id $PID).StartTime.ToFileTimeUtc(); copie = $PSScriptRoot; id = $Id } | ConvertTo-Json -Compress))
+            $flux.SetLength(0)
+            $flux.Write($octets, 0, $octets.Length)
+            return $port
+        }
+        finally { $flux.Dispose() }
+    }
+    throw "Aucun port libre de $PremierPort a $($PremierPort + 98) : voir $reservations."
+}
+
+function Get-PidEcoute([int]$Port) {
+    return (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
+}
 
 # L'application de la copie, au nom de l'agent de la seance, sur une copie NEUVE des reglages de l'utilisateur, puis sa photo.
 function Open-Application {
@@ -98,8 +153,28 @@ function Close-Bureau([int]$DelaiDoux = 5) {
     return $premier
 }
 
+# Arrete le serveur de CETTE copie sur <Port>, et lui seul, puis libere le port. Pas arrete : le port reserve par une autre copie, ou
+# ecoute par un autre processus que <Lance> (celui note apres notre demarrage ; 0 : inconnu, la reservation et port.txt en tiennent lieu).
+# Pas a la base commune : toutes les copies sur le jeu partage ont la meme.
+function Stop-ServeurCopie([int]$Port, [int]$Lance) {
+    $flux = Open-Reservation $Port
+    if (-not $flux) { Write-Host "Port $Port : une autre copie le reserve en ce moment, son serveur n'est pas arrete." -ForegroundColor Yellow; return }
+    try {
+        $r = Read-Reservation $flux
+        $ecoute = Get-PidEcoute $Port
+        $refus = if ($r -and -not (Test-ReservationSienne $r)) { "le port est reserve par la copie $($r.copie) ($($r.id))" }
+            elseif ($Lance -and $ecoute -and $ecoute -ne $Lance) { "le processus $ecoute l'ecoute, pas celui lance ici ($Lance)" }
+        if ($refus) { Write-Host "Le serveur du port $Port n'est pas arrete : $refus." -ForegroundColor Yellow }
+        else { & (Join-Path $PSScriptRoot 'donnees-dev.ps1') -Arreter -Port $Port }
+        if (Test-ReservationSienne $r) { $flux.SetLength(0) }
+    }
+    finally { $flux.Dispose() }
+}
+
+# Les serveurs de la seance (port.txt), compares au processus note a leur demarrage.
 function Stop-Serveurs([string[]]$Ports) {
-    foreach ($p in $Ports) { & (Join-Path $PSScriptRoot 'donnees-dev.ps1') -Arreter -Port ([int]$p) }
+    $lance = if (Test-Path $noteServeur) { [int](Get-Content $noteServeur) } else { 0 }
+    foreach ($p in $Ports) { Stop-ServeurCopie ([int]$p) $lance }
 }
 
 function Close-Verification {
@@ -135,12 +210,12 @@ New-Item -ItemType Directory -Force $temp | Out-Null
 # Le serveur de la copie, EN PREMIER et a cote de celui d'avant : refuse, rien de ce qui est ouvert n'a bouge. La note d'abord : un arret en
 # plein demarrage se referme quand meme par -Fermer.
 $anciens = @(if (Test-Path $note) { Get-Content $note })
-$pris = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port
-$port = 5101..5199 | Where-Object { $_ -notin $pris -and "$_" -notin $anciens } | Select-Object -First 1
+$port = Reserve-Port -Sauf $anciens
 Set-Content $note ($anciens + $port)
+Remove-Item Env:RIGV3_COMMUNE -ErrorAction SilentlyContinue
 try { & (Join-Path $PSScriptRoot 'donnees-dev.ps1') -Port $port }
 catch {
-    Stop-Serveurs $port
+    Stop-ServeurCopie $port 0   # le serveur qu'on vient de lancer : la reservation suffit
     if ($anciens) { Set-Content $note $anciens } else { Remove-Item $note }
     throw
 }
@@ -153,6 +228,14 @@ Set-Content $note $port
 # L'application : le banc la reference, OutputPath l'envoie hors de bin\ (meme geste que tests.ps1).
 & dotnet build (Join-Path $PSScriptRoot 'tests\NouvelAccueilCheck\NouvelAccueilCheck.csproj') --nologo -v:q "-p:OutputPath=$sortie" | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "L'application ne compile pas (lignes au-dessus)." }
+
+# Le serveur du port est-il bien le notre ? AVANT d'y ecrire quoi que ce soit (preferences, application) : le 22/12
+# (lot 40), une application a parle trois minutes au serveur d'une autre copie.
+$sante = Invoke-RestMethod -Uri "http://127.0.0.1:$port/sante" -TimeoutSec 30
+if (-not $env:RIGV3_COMMUNE -or $sante.base -ne $env:RIGV3_COMMUNE) {
+    throw "Le serveur du port $port n'est pas celui de cette copie : sa base commune est « $($sante.base) », la notre « $env:RIGV3_COMMUNE ». Rien n'est lance."
+}
+Set-Content $noteServeur (Get-PidEcoute $port)
 
 # Le theme et les panneaux voulus, au nom de l'agent de test : l'application les relit sur le serveur a l'ouverture
 # (Pont/PreferencesServeur.cs). Valeurs JSON, comme l'ecran les ecrit ; les autres preferences ne bougent pas.
