@@ -168,7 +168,8 @@ public static class CreationNonInscritCommandesWeb
 
             // 2. Un dossier RCS ou une entreprise le porte, sans non-inscrit : refusé (SirenDejaConnuAsync, :64-71).
             await using (var r = await geste.LireAsync("""
-                SELECT CASE WHEN EXISTS (SELECT 1 FROM rcs.Dossier WHERE Genre = 'Rcs' AND Siren = @siren) OR EXISTS (SELECT 1 FROM rcs.Identite WHERE SirenDeclare = @siren)
+                SELECT CASE WHEN EXISTS (SELECT 1 FROM rcs.Dossier WHERE Genre = 'Rcs' AND Siren = @siren)
+                              OR EXISTS (SELECT 1 FROM rcs.Identite AS i JOIN rcs.Personne AS p ON p.Id = i.IdPersonne AND p.EstEntreprise = 1 WHERE i.SirenDeclare = @siren)
                             THEN 1 ELSE 0 END
                 """, ct, new SqlParameter("@siren", siren)))
                 if (await r.ReadAsync(ct) && r.GetInt32(0) == 1) return IssueGeste.Refuser(SirenDejaConnu);

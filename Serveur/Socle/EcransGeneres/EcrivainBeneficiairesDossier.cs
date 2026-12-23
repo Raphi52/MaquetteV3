@@ -97,13 +97,13 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
     internal static string KbisDemande(int numeroMessage) =>
         $"le Kbis XML du dossier est demandé à RIG v2 (message batch n° {numeroMessage.ToString(CultureInfo.InvariantCulture)}, recomposition par KBisXML2PDF)";
 
-    /// <summary>Les champs ecrits : leur colonne de v2.BENEFICIAIRE_EFFECTIF, sa taille dans RIG_DEV, et s'il est obligatoire.</summary>
+    /// <summary>Les champs ecrits : leur colonne de rcs.Identite, leur taille dans RIG_DEV, et s'ils sont obligatoires.</summary>
     private static readonly (string Champ, string Colonne, int Taille, bool Obligatoire)[] Colonnes =
     [
-        (ChampCivilite, "BENEF_CIVILITE", 10, false), (ChampPatronyme, "BENEF_PATRONYME", 100, true),
-        (ChampPrenoms, "BENEF_PRENOM_ETAT_CIVIL", 100, true), (ChampNomUsage, "BENEF_NOM_USAGE", 100, false),
-        (ChampNaissance, "BENEF_DATE_NAISSANCE", 0, true), (ChampDepartement, "BENEF_DEPARTEMENT_NAISS", 3, false),
-        (ChampPays, "BENEF_PAYS", 50, true), (ChampLieu, "BENEF_LIEU_NAISSANCE", 50, true), (ChampNationalite, "BENEF_NATIONALITE", 50, false),
+        (ChampCivilite, "Civilite", 10, false), (ChampPatronyme, "Patronyme", 100, true),
+        (ChampPrenoms, "Prenoms", 100, true), (ChampNomUsage, "NomUsage", 100, false),
+        (ChampNaissance, "DateNaissance", 0, true), (ChampDepartement, "DepartementNaissance", 3, false),
+        (ChampPays, "PaysNaissance", 50, true), (ChampLieu, "LieuNaissance", 50, true), (ChampNationalite, "Nationalite", 50, false),
     ];
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
@@ -170,25 +170,24 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
         if (changes.GetValueOrDefault(ChampNationalite) is { Length: > 0 } nationalite
             && !await UtilisableEnSaisieAsync(geste, ListeDeCodes.Referentiel("NATIONALITE"), nationalite, ct))
             return IssueGeste.Refuser(Rouge(ChampNationalite, $"« {ChampNationalite} » : « {nationalite} » n'est pas dans la liste des nationalités utilisables du greffe."));
+        // La civilite et le pays, dans leur liste : RIG v2 les choisit dans une liste fermee, la base de la V3 refuse un autre code.
+        if (await PersonnesRcs.CiviliteInconnueAsync(geste, changes.GetValueOrDefault(ChampCivilite), ct) is { } civiliteInconnue)
+            return IssueGeste.Refuser(Rouge(ChampCivilite, civiliteInconnue));
+        if (await PersonnesRcs.PaysInconnuAsync(geste, changes.GetValueOrDefault(ChampPays), ct) is { } paysInconnu)
+            return IssueGeste.Refuser(Rouge(ChampPays, paysInconnu));
         if (ajout) return await AjouterAsync(geste, b, changes, valeurs, ct);
 
-        var affectations = new List<string>();
-        var parametres = new List<SqlParameter> { new("@id", n) };
+        var identite = new Dictionary<string, object?>();
         // Le pays affiche « FRA » quand la base est vide : la V2 l'enregistre (OPE_IDENTITE.cs:62-64), la V3 aussi. fix-ok: relu
-        // le 26/11/2026 -- le premier jet posait toujours ce CASE puis le retirait par position quand le pays changeait ; il ne
-        // se pose plus que si le pays n'est pas saisi (meme ecriture, sans dependre de l'ordre de la liste).
-        if (!changes.ContainsKey(ChampPays)) affectations.Add("BENEF_PAYS = CASE WHEN ISNULL(BENEF_PAYS, '') = '' THEN 'FRA' ELSE BENEF_PAYS END");
-        foreach (var (champ, colonne, _, _) in Colonnes.Where(c => changes.ContainsKey(c.Champ)))
-        {
-            affectations.Add($"{colonne} = @{colonne}");
-            var v = changes[champ];
-            object valeur = v.Length == 0 ? DBNull.Value
-                : champ == ChampNaissance ? DateTime.ParseExact(v, "yyyy-MM-dd", CultureInfo.InvariantCulture) : v;
-            parametres.Add(new SqlParameter($"@{colonne}", valeur));
-        }
-        var touchees = await geste.EcrireAsync($"UPDATE v2.BENEFICIAIRE_EFFECTIF SET {string.Join(", ", affectations)} WHERE BENEF_ID_BENEF = @id",
-                                               ct, [.. parametres]);
-        if (touchees != 1) throw new InvalidOperationException($"Beneficiaire {n} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
+        // le 26/11/2026 -- le premier jet posait toujours ce pays puis le retirait quand il changeait ; il ne se pose plus que s'il n'est pas saisi.
+        if (!changes.ContainsKey(ChampPays)) identite["PaysNaissance"] = valeurs[ChampPays];
+        foreach (var (champ, colonne, _, _) in Colonnes.Where(c => changes.ContainsKey(c.Champ))) identite[colonne] = EnBase(champ, changes[champ]);
+        int ancienne;
+        await using (var r = await geste.LireAsync("SELECT IdIdentite FROM rcs.BeneficiaireEffectif WHERE Id = @id", ct, new SqlParameter("@id", n)))
+            ancienne = await r.ReadAsync(ct) ? r.GetInt32(0) : throw new InvalidOperationException($"Beneficiaire {n} : disparu pendant le geste.");
+        // Un nom ne se corrige pas sur place : une identite de plus, que ce beneficiaire vise desormais ; un etat passe garde la sienne.
+        var nouvelle = await PersonnesRcs.ChangerAsync(geste, ancienne, identite, ct, courante: null);
+        await geste.EcrireAsync("UPDATE rcs.BeneficiaireEffectif SET IdIdentite = @i WHERE Id = @id", ct, new SqlParameter("@i", nouvelle), new SqlParameter("@id", n));
 
         var nomBe = Titre(valeurs[ChampPatronyme], valeurs[ChampPrenoms], null);
         var demande = await DemandeBeAsync(geste, b, "Modification bénéficiaire effectif", ct);
@@ -199,6 +198,10 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
             [id], new TraceGeste("dossier", $"le bénéficiaire effectif {nomBe} du dossier {b.Dossier}", id, "a modifie",
                 changes.Keys.ToDictionary(c => c, c => b.Valeurs[c]), changes), demande.Trace);
     }
+
+    /// <summary>La valeur d'une fiche telle que la base la garde : une date en date, un vide en NULL.</summary>
+    private static object? EnBase(string champ, string valeur) => valeur.Length == 0 ? null
+        : champ == ChampNaissance ? DateTime.ParseExact(valeur, "yyyy-MM-dd", CultureInfo.InvariantCulture) : valeur;
 
     /// <summary>Le champ <paramref name="champ"/> de l'identite, en rouge avec <paramref name="message"/>.</summary>
     private static ChampEnErreur Rouge(string champ, string message) => IssueGeste.Champ(SectionIdentite, champ, message);
@@ -212,29 +215,20 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
         Dictionary<string, string> valeurs, CancellationToken ct)
     {
         int idDossier;
-        object? adresse;
-        var avecAdresse = await DemandeClotureeV2.ColonneAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", "BENEF_ID_ADRBS", ct);
-        await using (var r = await geste.LireAsync($"SELECT BENEF_ID_DSRCS, {(avecAdresse ? "BENEF_ID_ADRBS" : "NULL")} FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = @id", ct,
-                         new SqlParameter("@id", ouvert.Id)))
+        int? adresse;
+        await using (var r = await geste.LireAsync("SELECT IdDossier, IdAdresse FROM rcs.BeneficiaireEffectif WHERE Id = @id", ct, new SqlParameter("@id", ouvert.Id)))
         {
             await r.ReadAsync(ct);
-            idDossier = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
-            adresse = r.IsDBNull(1) ? null : r.GetValue(1);
+            (idDossier, adresse) = (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1));
         }
-        var colonnes = new Dictionary<string, object?>
+        var id = await geste.InsererAsync("rcs.BeneficiaireEffectif", "Id", new Dictionary<string, object?>
         {
-            ["BENEF_ID_DSRCS"] = idDossier, ["BENEF_TYPE_MODIF_BE"] = "N", ["BENEF_SUPPRIME"] = false,
-            ["BENEF_CREATE_DATE"] = geste.Maintenant, ["BENEF_DATE_EFFET"] = geste.Maintenant,
-            // L'adresse (BENEF_ID_ADRBS, NOT NULL dans RIG_DEV) : RIG v2 la prend dans sa recherche d'adresse (Ult_Adresse, une ADRESSE_BASE
-            // partagee, Ult_Adresse.cs:283-301), absente de la V3 ; le beneficiaire ajoute partage celle du beneficiaire ouvert (message).
-            ["BENEF_ID_ADRBS"] = adresse,
-        };
-        foreach (var (champ, colonne, _, _) in Colonnes)
-            colonnes[colonne] = valeurs[champ].Length == 0 ? null
-                : champ == ChampNaissance ? DateTime.ParseExact(valeurs[champ], "yyyy-MM-dd", CultureInfo.InvariantCulture) : valeurs[champ];
-        var presentes = await EditionsV2.ColonnesAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", ct);
-        var id = await geste.InsererAsync("v2.BENEFICIAIRE_EFFECTIF", "BENEF_ID_BENEF",
-            colonnes.Where(c => presentes.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value), ct);
+            ["IdIdentite"] = await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Physique, Colonnes.ToDictionary(c => c.Colonne, c => EnBase(c.Champ, valeurs[c.Champ])), ct, entreprise: false),
+            ["IdDossier"] = idDossier, ["TypeModification"] = "N", ["CreeLe"] = geste.Maintenant, ["DateEffet"] = geste.Maintenant,
+            // L'adresse : RIG v2 la prend dans sa recherche d'adresse (Ult_Adresse, une ADRESSE_BASE partagee, Ult_Adresse.cs:283-301), absente
+            // de la V3 ; le beneficiaire ajoute partage celle du beneficiaire ouvert (message).
+            ["IdAdresse"] = adresse,
+        }, ct);
         var nom = Titre(valeurs[ChampPatronyme], valeurs[ChampPrenoms], null);
         var demande = await DemandeBeAsync(geste, ouvert, "Ajout bénéficiaire effectif", ct);
         if (demande.Trace is null) return IssueGeste.Refuser(demande.Refus!);
@@ -255,29 +249,25 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
     /// </summary>
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, BeneficiaireLu b, CancellationToken ct)
     {
-        foreach (var (table, colonne, motif) in new[]
+        foreach (var (table, motif) in new[]
                  {
-                     ("v2.DIVERGENCE_DETAIL", "DIVDET_ID_BENEF", "il est cité par un signalement de divergence"),
-                     ("v2.BENEFICIAIRE_EFFECTIF_HISTO", "BENEFHI_ID_BENEF", "il a un historique de modifications"),
+                     ("rcs.DivergenceDetail", "il est cité par un signalement de divergence"), ("rcs.BeneficiaireEffectifVersion", "il a un historique de modifications"),
                  })
         {
-            if (!await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct)) continue;
-            await using var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM {table} WHERE {colonne} = @id", ct, new SqlParameter("@id", b.Id));
+            await using var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM {table} WHERE IdBeneficiaireEffectif = @id", ct, new SqlParameter("@id", b.Id));
             if (await r.ReadAsync(ct))
                 return IssueGeste.Refuser(Rouge(ChampPatronyme, $"Le bénéficiaire {b.Nom} ne peut pas être supprimé : {motif} (la base de RIG v2 le refuse). " +
                                                                 "Traitez d'abord la divergence, ou laissez-le partir par une formalité."));
         }
         // Le dossier du beneficiaire, lu AVANT sa suppression : le Kbis XML de ce dossier se recompose (lot 18).
         int idDossier;
-        await using (var lu = await geste.LireAsync("SELECT BENEF_ID_DSRCS FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = @id", ct,
+        await using (var lu = await geste.LireAsync("SELECT IdDossier FROM rcs.BeneficiaireEffectif WHERE Id = @id", ct,
                          new SqlParameter("@id", b.Id)))
         {
             await lu.ReadAsync(ct);
-            idDossier = Convert.ToInt32(lu.GetValue(0), CultureInfo.InvariantCulture);
+            idDossier = lu.GetInt32(0);
         }
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct))
-            await geste.EcrireAsync("DELETE FROM v2.BEN_EFFEC_MODAL_CTRL WHERE BENMC_ID_BENEF = @id", ct, new SqlParameter("@id", b.Id));
-        var supprimees = await geste.EcrireAsync("DELETE FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = @id", ct, new SqlParameter("@id", b.Id));
+        var supprimees = await geste.EcrireAsync("DELETE FROM rcs.BeneficiaireEffectif WHERE Id = @id", ct, new SqlParameter("@id", b.Id));
         if (supprimees != 1) throw new InvalidOperationException($"Beneficiaire {b.Id} : {supprimees} ligne(s) supprimee(s) au lieu d'une.");
         var demande = await DemandeBeAsync(geste, b, "Bénéficiaires effectifs", ct);
         if (demande.Trace is null) return IssueGeste.Refuser(demande.Refus!);
@@ -298,9 +288,9 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
         int idDossier;
         string designation, numero;
         await using (var r = await geste.LireAsync("""
-            SELECT s.Id, s.NumeroGestion, e.Denomination, e.Patronyme, e.Prenom FROM v2.BENEFICIAIRE_EFFECTIF AS b
-            JOIN rcs.Dossier AS s ON s.Id = b.BENEF_ID_DSRCS LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-            WHERE b.BENEF_ID_BENEF = @id
+            SELECT s.Id, s.NumeroGestion, e.Denomination, e.Patronyme, e.Prenom FROM rcs.BeneficiaireEffectif AS b
+            JOIN rcs.Dossier AS s ON s.Id = b.IdDossier LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+            WHERE b.Id = @id
             UNION ALL SELECT TOP (1) s.Id, s.NumeroGestion, e.Denomination, e.Patronyme, e.Prenom FROM rcs.Dossier AS s
             LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.Genre = 'Rcs' AND s.NumeroGestion = @numero
             """, ct, new SqlParameter("@id", b.Id), new SqlParameter("@numero", b.Dossier.Replace(" ", "", StringComparison.Ordinal))))

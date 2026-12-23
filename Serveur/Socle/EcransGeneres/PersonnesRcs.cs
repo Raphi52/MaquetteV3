@@ -39,24 +39,30 @@ internal static class PersonnesRcs
     /// Une identite nouvelle, et sa personne. La personne est celle qui porte deja ce SIREN valide SOUS LE MEME NOM (la regle de l'import : jamais une
     /// ressemblance) ; sinon une personne neuve, qui prend le SIREN s'il est valide et libre. <paramref name="valeurs"/> : les colonnes de rcs.Identite.
     /// </summary>
+    /// <param name="entreprise">Faux : connue par sa seule fonction (un dirigeant, un representant, un beneficiaire), hors de la recherche des entreprises ; une entreprise
+    /// deja connue garde alors son nom courant.</param>
     /// <returns>L'identifiant de l'identite : c'est elle que les roles visent.</returns>
-    public static async Task<int> CreerAsync(GesteEnCours geste, string nature, Dictionary<string, object?> valeurs, CancellationToken ct)
+    public static async Task<int> CreerAsync(GesteEnCours geste, string nature, Dictionary<string, object?> valeurs, CancellationToken ct, bool entreprise = true)
     {
         var siren = valeurs.GetValueOrDefault("SirenDeclare") as string;
         var nom = valeurs.GetValueOrDefault("Denomination") as string;
         int? porteur = null;
-        var memeNom = false;
+        var (memeNom, connue) = (false, false);
         if (SirenValide(siren))
             await using (var r = await geste.LireAsync("""
                 SELECT p.Id, CAST(CASE WHEN p.Nature = @nature AND EXISTS (SELECT 1 FROM rcs.Identite AS i WHERE i.IdPersonne = p.Id
-                    AND UPPER(LTRIM(RTRIM(i.Denomination))) = UPPER(LTRIM(RTRIM(@nom)))) THEN 1 ELSE 0 END AS bit)
+                    AND UPPER(LTRIM(RTRIM(i.Denomination))) = UPPER(LTRIM(RTRIM(@nom)))) THEN 1 ELSE 0 END AS bit), p.EstEntreprise
                 FROM rcs.Personne AS p WHERE p.Siren = @siren
                 """, ct, new SqlParameter("@siren", siren), new SqlParameter("@nature", nature), new SqlParameter("@nom", (object?)nom ?? DBNull.Value)))
-                if (await r.ReadAsync(ct)) (porteur, memeNom) = (r.GetInt32(0), r.GetBoolean(1));
-        if (porteur is { } deja && memeNom) return await AjouterAsync(geste, deja, valeurs, ct);
+                if (await r.ReadAsync(ct)) (porteur, memeNom, connue) = (r.GetInt32(0), r.GetBoolean(1), r.GetBoolean(2));
+        if (porteur is { } deja && memeNom)
+        {
+            if (entreprise && !connue) await geste.EcrireAsync("UPDATE rcs.Personne SET EstEntreprise = 1 WHERE Id = @p", ct, new SqlParameter("@p", deja));
+            return await AjouterAsync(geste, deja, valeurs, ct, courante: entreprise || !connue);
+        }
         var personne = await geste.InsererAsync("rcs.Personne", "Id", new Dictionary<string, object?>
         {
-            ["Nature"] = nature, ["Siren"] = porteur is null && SirenValide(siren) ? siren : null,
+            ["Nature"] = nature, ["Siren"] = porteur is null && SirenValide(siren) ? siren : null, ["EstEntreprise"] = entreprise,
         }, ct);
         return await AjouterAsync(geste, personne, valeurs, ct);
     }
@@ -178,35 +184,57 @@ internal static class PersonnesRcs
             SELECT @nouvelle;
             """, ct, [new("@id", idIdentite), new("@nature", nature), new("@jour", jour.Date), .. Parametres(changements)]);
 
+    /// <summary>Une vue qui rend un role et le nom de qui le tient (RCS-006, RCS-008, RCS-009) : la table du role, la cle de sa ligne dans cette table, et sa colonne vers l'identite.</summary>
+    private sealed record Role(string Table, string Cle, string Identite, bool EstInscrit = false);
+
+    private static readonly Dictionary<string, Role> Roles = new(StringComparer.Ordinal)
+    {
+        ["rcs.InscritMoral"] = new(Inscrits[0], "ISNULL(IdV2, IdDossier)", "IdIdentite", EstInscrit: true),
+        ["rcs.InscritPhysique"] = new(Inscrits[1], "ISNULL(IdV2, IdDossier)", "IdIdentite", EstInscrit: true),
+        ["rcs.DirigeantNomme"] = new("rcs.Dirigeant", "Id", "IdIdentite"),
+        ["rcs.RepresentantNomme"] = new("rcs.RepresentantPermanent", "Id", "IdIdentite"),
+        ["rcs.BeneficiaireNomme"] = new("rcs.BeneficiaireEffectif", "Id", "IdIdentite"),
+        ["rcs.SituationNommee"] = new("rcs.SituationMatrimoniale", "Id", "IdIdentiteConjoint"),
+    };
+
     /// <summary>
-    /// Une correction de la fiche « Informations du dossier » sur ce qu'un inscrit declare au registre (son nom, son etat civil) : une identite de plus, que sa fiche d'inscrit
-    /// vise ; le dossier aussi, quand il n'a qu'elle (un dossier cree en V3). <paramref name="vue"/> : rcs.InscritMoral ou rcs.InscritPhysique ; <paramref name="inscrit"/> : son IdInscrit.
+    /// Une correction de la fiche « Informations du dossier » sur le nom ou l'etat civil de qui tient un role (un inscrit, un dirigeant, son representant, un conjoint, un beneficiaire) : une
+    /// identite de plus, que la ligne <paramref name="ligne"/> de <paramref name="vue"/> vise, elle seule ; le dossier aussi, quand il n'avait que celle-la (un dossier cree en
+    /// V3). Un conjoint jamais nomme gagne sa personne.
     /// </summary>
-    public static async Task CorrigerInscritAsync(SqlConnection cn, SqlTransaction tx, string vue, int inscrit, Dictionary<string, object?> changements, DateTime jour, CancellationToken ct)
-        => await JouerAsync(cn, tx, $"""
-            DECLARE @d int, @id int, @g int, @courante bit;
-            SELECT @d = v.IdDossier, @id = v.IdIdentite, @g = i.IdPersonne, @courante = i.EstCourante FROM {vue} AS v JOIN rcs.Identite AS i ON i.Id = v.IdIdentite WHERE v.IdInscrit = @inscrit;
+    public static async Task CorrigerRoleAsync(SqlConnection cn, SqlTransaction tx, string vue, int ligne, Dictionary<string, object?> changements, DateTime jour, CancellationToken ct)
+    {
+        var role = Roles[vue];
+        await JouerAsync(cn, tx, $"""
+            DECLARE @id int = (SELECT {role.Identite} FROM {role.Table} WHERE {role.Cle} = @ligne), @g int, @courante bit;
+            SELECT @g = IdPersonne, @courante = EstCourante FROM rcs.Identite WHERE Id = @id;
+            IF @g IS NULL
+            BEGIN
+                INSERT INTO rcs.Personne (Nature, EstEntreprise) VALUES (N'{Physique}', 0);
+                SELECT @g = CAST(SCOPE_IDENTITY() AS int), @courante = 1;
+            END;
             UPDATE rcs.Identite SET EstCourante = 0 WHERE Id = @id;
             {Copier(changements, "@courante")}
-            UPDATE {TableDe(vue)} SET IdIdentite = @nouvelle WHERE IdDossier = @d;
-            UPDATE rcs.Dossier SET IdIdentite = @nouvelle WHERE Id = @d AND IdIdentite = @id;
+            UPDATE {role.Table} SET {role.Identite} = @nouvelle WHERE {role.Cle} = @ligne;
+            {(role.EstInscrit ? $"UPDATE rcs.Dossier SET IdIdentite = @nouvelle WHERE IdIdentite = @id AND Id = (SELECT IdDossier FROM {role.Table} WHERE {role.Cle} = @ligne);" : "")}
             SELECT @nouvelle;
-            """, ct, [new("@inscrit", inscrit), new("@jour", jour.Date), .. Parametres(changements)]);
+            """, ct, [new("@ligne", ligne), new("@jour", jour.Date), .. Parametres(changements)]);
+    }
 
-    /// <summary>Une colonne d'une vue d'inscrit (RCS-006) qui vient de son identite.</summary>
-    public static bool SurIdentite(string vue, string colonne) => TableDe(vue) != vue && Colonnes.Contains(colonne, StringComparer.Ordinal);
+    /// <summary>Une colonne d'une vue de role qui vient de l'identite. L'adresse est celle du role.</summary>
+    public static bool SurIdentite(string vue, string colonne) => Roles.ContainsKey(vue) && colonne != "IdAdresse" && Colonnes.Contains(colonne, StringComparer.Ordinal);
 
-    /// <summary>La table du dossier qu'une vue d'inscrit lit ; toute autre table : elle-meme.</summary>
-    public static string TableDe(string vue) => vue switch { "rcs.InscritMoral" => Inscrits[0], "rcs.InscritPhysique" => Inscrits[1], _ => vue };
+    /// <summary>La table du role qu'une vue lit ; toute autre table : elle-meme.</summary>
+    public static string TableDe(string vue) => Roles.TryGetValue(vue, out var role) ? role.Table : vue;
 
-    /// <summary>La cle de la fiche dans cette table (IdInscrit de la vue) ; null pour toute autre table.</summary>
-    public static string? CleDe(string vue) => TableDe(vue) == vue ? null : "ISNULL(IdV2, IdDossier)";
+    /// <summary>La cle de la ligne dans cette table ; null pour toute autre table.</summary>
+    public static string? CleDe(string vue) => Roles.TryGetValue(vue, out var role) ? role.Cle : null;
 
-    /// <summary>« @nouvelle » : une identite courante de la personne « @g », copie de « @id » ou les colonnes changees prennent leur parametre.</summary>
+    /// <summary>« @nouvelle » : une identite courante de la personne « @g », copie de « @id » (rien si elle est NULL) ou les colonnes changees prennent leur parametre.</summary>
     private static string Copier(Dictionary<string, object?> changements, string courante = "1")
         => $"""
             INSERT INTO rcs.Identite (IdPersonne, DepuisLe, EstCourante, {string.Join(", ", Colonnes)})
-            SELECT @g, @jour, {courante}, {string.Join(", ", Colonnes.Select(c => changements.ContainsKey(c) ? "@" + c : c))} FROM rcs.Identite WHERE Id = @id;
+            SELECT @g, @jour, {courante}, {string.Join(", ", Colonnes.Select(c => changements.ContainsKey(c) ? "@" + c : c))} FROM (SELECT @id AS Source) AS s LEFT JOIN rcs.Identite ON Id = s.Source;
             DECLARE @nouvelle int = CAST(SCOPE_IDENTITY() AS int);
             """;
 
@@ -241,6 +269,15 @@ internal static class PersonnesRcs
     public static async Task<string?> NationaliteInconnueAsync(GesteEnCours geste, string? saisie, CancellationToken ct)
         => saisie?.Trim() is { Length: > 0 } code && await DepotsPcV2.ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("NATIONALITE"), code, ct)
             ? $"« {code} » n'est pas une nationalité de la liste (FRA pour française)." : null;
+
+    /// <summary>L'etat civil saisi d'une personne : le premier code hors de sa liste (la civilite, le pays de naissance, la nationalite), a montrer tel quel.</summary>
+    public static async Task<string?> EtatCivilInconnuAsync(GesteEnCours geste, string? civilite, string? pays, string? nationalite, CancellationToken ct)
+        => await CiviliteInconnueAsync(geste, civilite, ct) ?? await PaysInconnuAsync(geste, pays, ct) ?? await NationaliteInconnueAsync(geste, nationalite, ct);
+
+    /// <summary>Une civilite tapee hors de la liste (FK_Identite_Civilite).</summary>
+    public static async Task<string?> CiviliteInconnueAsync(GesteEnCours geste, string? saisie, CancellationToken ct)
+        => saisie?.Trim() is { Length: > 0 } code && await DepotsPcV2.ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("CIVILITE"), code, ct)
+            ? $"« {code} » n'est pas une civilité de la liste (MR ou MME)." : null;
 
     /// <summary>Un SIREN qui peut designer une personne : neuf chiffres, rien d'autre, et une cle juste (la regle de l'import, ReglesPersonnes.cs).</summary>
     private static bool SirenValide(string? siren) => siren is { Length: 9 } && siren != "000000000" && VraisemblanceDossier.SirenValide(siren);

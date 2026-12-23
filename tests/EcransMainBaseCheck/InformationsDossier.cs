@@ -82,7 +82,7 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         await using (var cmd = new SqlCommand("SELECT TABLE_NAME + '.' + COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'v2'", cn))
         await using (var r = await cmd.ExecuteReaderAsync()) while (await r.ReadAsync()) colonnes.Add(r.GetString(0));
         // Les tables passees au modele neuf : leur carte dit le nom V3 de chacune de leurs colonnes.
-        colonnes.UnionWith(ModeleNeuf.Tables.SelectMany(t => t.NomsV3.Keys.Select(c => $"{t.V2}.{c}")).Concat(ModeleNeuf.DansLaMention.Keys.Select(c => $"{c.Table}.{c.Colonne}")));
+        colonnes.UnionWith(ModeleNeuf.Tables.SelectMany(t => t.NomsV3.Keys.Concat(t.Rendues.Keys).Select(c => $"{t.V2}.{c}")).Concat(ModeleNeuf.DansLaMention.Keys.Select(c => $"{c.Table}.{c.Colonne}")));
         var orphelins = InformationsDossier.Sections.Where(s => s.Table != "DOSSIER_RCS").SelectMany(s => s.Champs.Select(c => ColonnesRig.Resoudre(s.Table, c.Colonne)))
             .Where(c => !c.Resolue || !colonnes.Contains(c.ToString())).ToArray();
         exiger(orphelins.Length == 0 && InformationsDossier.NombreChamps == 523,
@@ -189,9 +189,9 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         await CircuitAsync(cn);
 
         // ---- Une base à qui il manque une table et une colonne : la fiche le dit, au lieu de champs vides « à saisir ».
-        await ExecuterAsync(cn, "DROP TABLE v2.TNS; ALTER TABLE v2.DIRIGEANT DROP COLUMN DRGNT_ADRESSE_OCCULTEE;");
+        await ExecuterAsync(cn, "DROP TABLE v2.TNS; ALTER TABLE v2.CONTRAT_APPUI DROP COLUMN COAPP_RESILIATION;");
         var (_, incomplete) = ToutLire((await Lire("2014B00001"))!);
-        exiger(incomplete.Absents.SequenceEqual(["Travailleur non salarié", "Dirigeants : Occulter adresse domicile"]), $"une table et une colonne que la base n'a pas se nomment ({string.Join(", ", incomplete.Absents)})");
+        exiger(incomplete.Absents.SequenceEqual(["Contrat d'appui : Résiliation", "Travailleur non salarié"]), $"une table et une colonne que la base n'a pas se nomment ({string.Join(", ", incomplete.Absents)})");
     }
 
     private async Task CircuitAsync(SqlConnection cn)
@@ -313,7 +313,7 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
             Corrections = [changement with { Avant = "23/12/2015", Apres = "24/12/2015" }] };
         var attente = (await Envoyer(retour)).Circuit!.Attente!;
         var decider = accord with { Demande = attente.Id, Version = retour.Version };
-        await ExecuterAsync(cn, "UPDATE v2.DIRIGEANT SET DRGNT_DATE_ENTREE='20151225' WHERE DRGNT_ID_DRGNT=101");
+        await ExecuterAsync(cn, "UPDATE rcs.DirigeantNomme SET DateEntree='20151225' WHERE Id=101");
         await Refus(chef, decider, 409, "modification concurrente après dépôt");
         exiger(await Attentes() == 1 && Champ(await Relire(), "DIRIGEANT", 101, "DATE_ENTREE") == "25/12/2015", "conflit : valeur concurrente préservée, demande encore en attente");
         await LirePour<InformationsDossierDemande>(chef, route, decider with { Accord = false });
@@ -328,11 +328,11 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
             changement with { Avant = "25/12/2015", Apres = "26/12/2015" }]));
         var dernier = accord with { Demande = ultime.Circuit!.Attente!.Id, Version = ultime.Circuit.Version };
         await ExecuterAsync(cn, """
-            CREATE TRIGGER v2.RetablirDate ON v2.DIRIGEANT AFTER UPDATE AS
+            CREATE TRIGGER rcs.RetablirDate ON rcs.Dirigeant AFTER UPDATE AS
             BEGIN
                 SET NOCOUNT ON;
-                UPDATE d SET DRGNT_DATE_ENTREE = a.DRGNT_DATE_ENTREE
-                FROM v2.DIRIGEANT d JOIN deleted a ON a.DRGNT_ID_DRGNT = d.DRGNT_ID_DRGNT;
+                UPDATE d SET DateEntree = a.DateEntree
+                FROM rcs.Dirigeant d JOIN deleted a ON a.Id = d.Id;
             END
             """);
         await Refus(chef, dernier, 409, "relecture différente de la décision");
@@ -406,7 +406,7 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         exiger(await Attentes() == 1 && await DansLaFile(tiers) && Champ(avantAccord, "DIRIGEANT", 101, "DATE_ENTREE") == "25/12/2015"
             && Champ(avantAccord, "DOSSIER_RCS", 1, "PROVISOIREMENT_SANS") == "Oui",
             "reprise : KBIS intact et tâche conservée après annulation");
-        await ExecuterAsync(cn, "DROP TRIGGER v2.RetablirDate");
+        await ExecuterAsync(cn, "DROP TRIGGER rcs.RetablirDate");
         var reponses = await Task.WhenAll(Appel(tiers, route, dernier), Appel(tiers, route, dernier));
         using var un = reponses[0];
         using var deux = reponses[1];
@@ -434,7 +434,7 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         var non = new GesteDossier(1, nouvelle.Circuit!.Version, [], nouvelle.Circuit.Attente!.Id, false);
         await ExecuterAsync(cn, """
             UPDATE soc.Compte SET Desactive=1 WHERE IdV2=3;
-            UPDATE v2.DIRIGEANT SET DRGNT_DATE_ENTREE='20151228' WHERE DRGNT_ID_DRGNT=101;
+            UPDATE rcs.DirigeantNomme SET DateEntree='20151228' WHERE Id=101;
             """);
         await Refus(tiers, non, 403, "ancien responsable désactivé");
         await Refus(autre, non with { Accord = true }, 409, "conflit à la reprise");

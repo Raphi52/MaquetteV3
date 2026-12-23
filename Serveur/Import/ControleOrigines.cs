@@ -36,7 +36,8 @@ internal static class ControleOrigines
                 controles += 2;
                 await ColonnesAsync(v2, jointe.Table, cible, new HashSet<string>([.. reprises, jointe.Cle, .. Noms(jointe.Lien)], StringComparer.OrdinalIgnoreCase), jointe.Ecartees.ToDictionary(e => e.V2, StringComparer.OrdinalIgnoreCase),
                                     catalogueV2[jointe.Table], ecart, ct);
-                var sql = $"SELECT COUNT_BIG(*) FROM dbo.{SqlNom.Q(jointe.Table)} WHERE NOT EXISTS (SELECT 1 FROM dbo.{SqlNom.Q(table)} WHERE {jointe.Lien})";
+                var sql = $"SELECT COUNT_BIG(*) FROM dbo.{SqlNom.Q(jointe.Table)} WHERE NOT EXISTS (SELECT 1 FROM dbo.{SqlNom.Q(table)} WHERE {jointe.Lien})" +
+                    (jointe.Seules is { } seulesPrevues ? $" AND {OrigineV2.Vraie(seulesPrevues.Filtre)} = 0" : "");
                 LectureV2.ExigerLecture(sql);
                 await using var cmd = new SqlCommand(sql, v2) { CommandTimeout = 0 };
                 if ((long)(await cmd.ExecuteScalarAsync(ct))! is > 0 and var seules)

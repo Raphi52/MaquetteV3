@@ -30,14 +30,15 @@ public static class LectureEntreprises
     public static bool EstPersonnePhysique(string? typeRcs) => typeRcs?.Trim() is "A1" or "A2";
 
     /// <summary>Les entreprises dont la dénomination, le nom, le prénom, le sigle, le SIREN ou le numéro de gestion d'un dossier contient
-    /// CHAQUE mot de <paramref name="texte"/> ; vide : aucune (on ne liste pas tout le registre).</summary>
+    /// CHAQUE mot de <paramref name="texte"/> ; vide : aucune (on ne liste pas tout le registre). Une personne connue par sa seule fonction
+    /// (un dirigeant, un conjoint) n'est pas une entreprise.</summary>
     public static async Task<EntrepriseTrouvee[]> RechercherAsync(SqlConnection cn, string? texte, CancellationToken ct)
     {
         var mots = (texte ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(6).ToArray();
         if (mots.Length == 0) return [];
         await using var cmd = new SqlCommand($"""
             SELECT TOP (@plafond) e.Id, {Nommee}, ISNULL(e.Civilite, ''), e.SirenDeclare
-            FROM rcs.Identite AS e WHERE e.EstCourante = 1 AND {string.Join(" AND ", mots.Select((_, i) => Contient($"@m{i}")))}
+            FROM rcs.Identite AS e JOIN rcs.Personne AS p ON p.Id = e.IdPersonne AND p.EstEntreprise = 1 WHERE e.EstCourante = 1 AND {string.Join(" AND ", mots.Select((_, i) => Contient($"@m{i}")))}
             ORDER BY {Nommee}, e.Id;
             """, cn);
         cmd.Parameters.Add(new SqlParameter("@plafond", SqlDbType.Int) { Value = Plafond });

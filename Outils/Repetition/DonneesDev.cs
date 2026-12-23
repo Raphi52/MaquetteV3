@@ -581,6 +581,7 @@ public static partial class PreparationDonneesDev
         var dirigeantsPm = Cle("DRGPM_ID_DRGPM", "DIRIGEANT_PM", $"DRGPM_ID_DRGNT IN ({dirigeants})");
         var tns = $"TNS_ID_INSPP IN ({pp}) OR TNS_ID_DRGPP IN ({dirigeantsPp})";
         var actions = Cle("ACTRC_ID_ACTRC", "ACTION_RCS", $"ACTRC_ID_DSRCS IN ({r})");
+        var beneficiaires = Cle("BENEF_ID_BENEF", "BENEFICIAIRE_EFFECTIF", $"BENEF_ID_DSRCS IN ({r})");
         (string Table, string Filtre)[] tables =
         [
             ("NOTE_DOSSIER_RCS", $"NDSRC_ID_DSRCS IN ({r})"),
@@ -609,7 +610,10 @@ public static partial class PreparationDonneesDev
             ("DIRIGEANT_PM", $"DRGPM_ID_DRGNT IN ({dirigeants})"),
             ("REPRESENTANT_PM", $"RPPM_ID_DRGPM IN ({dirigeantsPm})"),
             ("BENEFICIAIRE_EFFECTIF", $"BENEF_ID_DSRCS IN ({r})"),
-            ("BEN_EFFEC_MODAL_CTRL", $"BENMC_ID_BENEF IN ({Cle("BENEF_ID_BENEF", "BENEFICIAIRE_EFFECTIF", $"BENEF_ID_DSRCS IN ({r})")})"),
+            ("BEN_EFFEC_MODAL_CTRL", $"BENMC_ID_BENEF IN ({beneficiaires})"),
+            ("BENEFICIAIRE_EFFECTIF_HISTO", $"BENEFHI_ID_BENEF IN ({beneficiaires})"),
+            ("BEN_EFFEC_MODAL_CTRL_HISTO", $"BENMCHI_ID_BENMC IN ({Cle("BENMC_ID_BENMC", "BEN_EFFEC_MODAL_CTRL", $"BENMC_ID_BENEF IN ({beneficiaires})")})"),
+            ("RBE_DATA", $"idDsrcs IN ({r})"),
             ("ACTION_RCS", $"ACTRC_ID_DSRCS IN ({r})"),
             ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN ({actions})"),
             ("NOTE_ACTION_RCS", $"NACRC_ID_ACTRC IN ({actions})"),
@@ -1036,7 +1040,8 @@ public static partial class PreparationDonneesDev
 
     private static CasCopie[] KbisDeReference()
     {
-        string[] horsExtrait = ["DEMANDE_EDITION", "NOTE_DOSSIER_RCS", "NOTE_ACTION_RCS", "BENEFICIAIRE_EFFECTIF", "BEN_EFFEC_MODAL_CTRL", "TNS",
+        string[] horsExtrait = ["DEMANDE_EDITION", "NOTE_DOSSIER_RCS", "NOTE_ACTION_RCS", "BENEFICIAIRE_EFFECTIF", "BEN_EFFEC_MODAL_CTRL",
+                                "BENEFICIAIRE_EFFECTIF_HISTO", "BEN_EFFEC_MODAL_CTRL_HISTO", "RBE_DATA", "TNS",
                                 "TNS_BENEFICIAIRE", "CONTRAT_APPUI", "INSAISISSABILITE"];
         return [new("kbis de reference : DOSSIER_RCS", "DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({DossiersKbis})", 6),
             .. DossierEntier().Where(c => !horsExtrait.Contains(c.Table)).Select(c => c with

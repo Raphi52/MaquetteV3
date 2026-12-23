@@ -20,7 +20,7 @@ CREATE TABLE rcs.FonctionDirigeant (
     EstActif bit NOT NULL CONSTRAINT DF_FonctionDirigeant_EstActif DEFAULT 1,
     CodeInfogreffe nvarchar(15) NULL,
     EstRepresentantLegal bit NOT NULL CONSTRAINT DF_FonctionDirigeant_EstRepresentantLegal DEFAULT 0,
-    AvecCasier bit NOT NULL CONSTRAINT DF_FonctionDirigeant_AvecCasier DEFAULT 0,                              -- son casier judiciaire est demande
+    AvecCasier bit NOT NULL CONSTRAINT DF_FonctionDirigeant_AvecCasier DEFAULT 1,                              -- son casier judiciaire est demande, sauf mention contraire
     EstRecopieAuJudiciaire bit NOT NULL CONSTRAINT DF_FonctionDirigeant_EstRecopieAuJudiciaire DEFAULT 0       -- il devient un acteur de la procedure collective
 );
 CREATE TABLE rcs.OrganeCollegial (
@@ -115,6 +115,7 @@ CREATE TABLE rcs.Dirigeant (
     EstSousCuratelle bit NOT NULL CONSTRAINT DF_Dirigeant_EstSousCuratelle DEFAULT 0,
     ChambreMetiers nvarchar(5) NULL,
     TexteRepresentation nvarchar(max) NULL,
+    IdPhysiqueV2 int NULL,                      -- son numero DIRIGEANT_PP : sa declaration sociale (v2.TNS, 2 683 dirigeants) le vise ; part avec elle
     IdV2 int NULL
 );
 CREATE UNIQUE INDEX UX_Dirigeant_IdV2 ON rcs.Dirigeant (IdV2) WHERE IdV2 IS NOT NULL;
@@ -161,7 +162,7 @@ SELECT g.Id, g.IdDossier, g.Ordre, g.IdIdentite, i.IdPersonne, CONVERT(bit, CASE
        g.IdAdresse, g.EstAdresseOccultee, g.IdAction, g.IdSituationMatrimoniale, g.Fonction, g.AncienneFonction, g.EstOrganeCollegial, g.OrganeCollegial, g.EstAssocie,
        g.EstAssocieUnique, g.EstDirection, g.EstSurveillance, g.EstControleExterne, g.EngagementSociete, g.DateEntree, g.DateFin, g.DateExpiration, g.EstSupprime, g.ModificationCfe,
        g.DateEffetModification, g.NumeroInfogreffe, g.CodeGreffe, g.NumeroGestion, g.CodeSituation, g.TypeConjoint, g.NomConjoint, g.EstSousTutelle, g.EstSousCuratelle,
-       g.ChambreMetiers, g.TexteRepresentation
+       g.ChambreMetiers, g.TexteRepresentation, g.IdPhysiqueV2
 FROM rcs.Dirigeant AS g JOIN rcs.Identite AS i ON i.Id = g.IdIdentite JOIN rcs.Personne AS p ON p.Id = i.IdPersonne;
 GO
 CREATE VIEW rcs.RepresentantNomme AS

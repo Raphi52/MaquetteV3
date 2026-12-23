@@ -76,7 +76,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
     private static readonly (string Table, string Colonne)[] Detachees =
     [
         ("v2.DEMANDE", "DMND_ID_ACTRC"), ("rcs.EvenementRegistre", "IdAction"), ("v2.NOTE_ACTION_RCS", "NACRC_ID_ACTRC"),
-        ("rcs.Diligence", "IdActionRcs"), ("v2.DIVERGENCE", "DIVER_ID_ACTRC"),
+        ("rcs.Diligence", "IdActionRcs"), ("rcs.Divergence", "IdAction"),
     ];
 
     /// <summary>Les champs ecrits : leur section, leur colonne de v2.DILIGENCE_RCS et sa taille dans RIG_DEV (0 : sans borne).</summary>

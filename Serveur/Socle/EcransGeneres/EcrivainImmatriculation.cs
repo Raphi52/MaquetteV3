@@ -57,7 +57,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     BANQ, LSOU « <piece> du <date> », commandables) ; la mention CCREB (rcs.Mention, numero = le chronologique) ;
 ///   - le premier exercice (rcs.Exercice : type 1, limite d'AGO cloture + 6 mois, limite de depot + 8 mois, au dernier jour du mois, non depose,
 ///     precedent ressort, etat DCA 00) ;
-///   - chaque dirigeant (v2.DIRIGEANT : fonction, personne physique, nouveau « N », ordre ; v2.DIRIGEANT_PP : identite) et sa demande au
+///   - chaque dirigeant (rcs.Dirigeant : fonction, nouveau « N », ordre ; rcs.Identite : qui il est) et sa demande au
 ///     casier judiciaire national (v2.CASIER_JUDICIAIRE : etat 1 « à envoyer », motif IRC, que le service CJN de RIG v2 reprend) ;
 ///   - la DEMANDE validee (V, dossier, action, numero indicatif = le numero de gestion, numeros « chrono-depot », date de validation) ; sa
 ///     facture (FacturationV2.EcrireAsync) ; les editions « lot un » qu'une B1_C validee porte dans RIG_DEV (300 sur 300, v2.LIGNE_EDITION,
@@ -900,6 +900,9 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         var prenoms = sansPp ? "" : RequisPp(ChampPrenoms);
         var naissance = sansPp ? null : LireDate(EtapeDirigeants, ChampNaissance, true, ObligatoireSansPm(ChampNaissance));
         if (naissance >= jour) Rouge(EtapeDirigeants, ChampNaissance, "La date de naissance doit être inférieure à la date du jour.");
+        if (await PersonnesRcs.CiviliteInconnueAsync(geste, civilite, ct) is { } civiliteInconnue) Rouge(EtapeDirigeants, ChampCivilite, civiliteInconnue);
+        if (await PersonnesRcs.PaysInconnuAsync(geste, S(EtapeDirigeants, ChampPays).ToUpperInvariant(), ct) is { } paysInconnu) Rouge(EtapeDirigeants, ChampPays, paysInconnu);
+        if (await PersonnesRcs.NationaliteInconnueAsync(geste, S(EtapeDirigeants, ChampNationalite).ToUpperInvariant(), ct) is { } natInconnue) Rouge(EtapeDirigeants, ChampNationalite, natInconnue);
         var lieu = sansPp ? "" : RequisPp(ChampLieu);
         var domVoie = sansPp ? "" : RequisPp(ChampDomVoie);
         var domCp = sansPp ? "" : RequisPp(ChampDomCp);
@@ -925,6 +928,11 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             if (ListeSaisie.Date(l[ChampNaissance]) is not { } ne || ne >= jour)
             {
                 RougeAutre($"« {l[ChampNaissance]} » n'est pas une date de naissance (jj/mm/aaaa) antérieure à la date du jour.");
+                continue;
+            }
+            if (await PersonnesRcs.EtatCivilInconnuAsync(geste, l[ChampCivilite].ToUpperInvariant(), l[ChampPays].ToUpperInvariant(), l[ChampNationalite].ToUpperInvariant(), ct) is { } codeInconnu)
+            {
+                RougeAutre(codeInconnu);
                 continue;
             }
             var (pieceAutre, _, erreurAutre) = LirePiece(l[ChampPiece], l[ChampPieceDate], l[ChampPieceNumero], ListeSaisie.Date, jour);
@@ -1506,8 +1514,6 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         }), ct);
 
         // Les dirigeants, leur identite, leur casier judiciaire ; la phrase BODACC de chacun.
-        var colDir = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT", ct);
-        var colPp = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PP", ct);
         var colCasier = await EditionsV2.ColonnesAsync(geste, "v2.CASIER_JUDICIAIRE", ct);
         // L'ordre des dirigeants : une personne morale au rang saisi (la SCI dont le gérant est une société : D1 7027004 de RIG_DEV), les autres à la suite.
         var places = new SortedSet<int>(Enumerable.Range(1, dirigeants.Count + dirigeantsPm.Count));
@@ -1525,24 +1531,12 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         {
             var d = dirigeants[i];
             var domicile = await AdresseAsync(geste, "", "", d.Voie, "", d.CodePostal, d.Commune, ct);
-            var idDirigeant = await InsererAsync(geste, "v2.DIRIGEANT", "DRGNT_ID_DRGNT", Present(colDir, new Dictionary<string, object?>
-            {
-                ["DRGNT_ID_ADRBS"] = domicile, ["DRGNT_ID_DSRCS"] = idDossier, ["DRGNT_ID_ACTRC"] = idAction, ["DRGNT_NUM_ORDRE"] = rangsPp[i],
-                ["DRGNT_ORGANE_COLLEGIAL"] = false, ["DRGNT_FONCTION_DIRIGEANT"] = d.Fonction, ["DRGNT_PERSONNE_PHYSIQUE"] = true,
-                ["DRGNT_ASSOCIE_ISR"] = false, ["DRGNT_DIRECTION_ADMINI"] = false, ["DRGNT_SURVEILLANCE"] = false, ["DRGNT_CONTROLE_EXTERNE"] = false,
-                ["DRGNT_SUPPRIME"] = false, ["DRGNT_PAS_SUR_MINITEL"] = false, ["DRGNT_ETAT_INFO"] = "1", ["DRGNT_ENG_SEUL_STE_OUI"] = false,
-                ["DRGNT_ENG_SEUL_STE_NON"] = false, ["DRGNT_MODIF_DIRIGEANT_CFE"] = modifDirigeantCfe, ["DRGNT_NUM_INFOGREFFE"] = rangsPp[i],
-                ["DRGNT_ADRESSE_OCCULTEE"] = occultations.Length > 0,
-            }), ct);
-            ecrits.Add((idDirigeant, domicile));
-            await InsererAsync(geste, "v2.DIRIGEANT_PP", "DRGPP_ID_DRGPP", Present(colPp, new Dictionary<string, object?>
-            {
-                ["DRGPP_ID_DRGNT"] = idDirigeant, ["DRGPP_CIVILITE"] = d.Civilite, ["DRGPP_PATRONYME"] = d.Nom, ["DRGPP_PRENOMS_ETAT_CIVIL"] = d.Prenoms,
-                ["DRGPP_NOM_USAGE"] = d.NomUsage ?? d.Nom, ["DRGPP_PRENOM_USAGE"] = d.Prenoms.Split(' ')[0], ["DRGPP_DATE_NAISSANCE"] = d.Naissance,
-                ["DRGPP_LIEU_NAISSANCE"] = d.Lieu, ["DRGPP_DEPARTEMENT_NAISS"] = d.Departement, ["DRGPP_PAYS"] = d.Pays, ["DRGPP_NATIONALITE"] = d.Nationalite,
-                ["DRGPP_ETAT_INFO"] = "1", ["DRGPP_TUTELLE"] = false, ["DRGPP_CURATELLE"] = false,
-                ["DRGPP_TYPE_PIECE_IDENT"] = d.Piece?.Type, ["DRGPP_DATE_PIECE_IDENT"] = d.Piece?.Date, ["DRGPP_NUM_PIECE_IDENT"] = d.Piece?.Numero,
-            }), ct);
+            ecrits.Add((await NommerAsync(geste, PersonnesRcs.Physique,
+                EtatCivil(d.Civilite, d.Nom, d.Prenoms, d.NomUsage, d.Naissance, d.Lieu, d.Departement, d.Pays, d.Nationalite, d.Piece), new Dictionary<string, object?>
+                {
+                    ["IdAdresse"] = domicile, ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Ordre"] = rangsPp[i], ["Fonction"] = d.Fonction,
+                    ["ModificationCfe"] = modifDirigeantCfe, ["NumeroInfogreffe"] = rangsPp[i], ["EstAdresseOccultee"] = occultations.Length > 0,
+                }, ct), domicile));
             // Seulement une fonction que RIG v2 interroge (R_FONCTIONDI_SAISIE_CASIER : un gérant oui, un associé non).
             if (colCasier.Contains("CSRJD_ID_ACTRC") && await AuCasierAsync(geste, d.Fonction, ct))
             {
@@ -1562,17 +1556,13 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             administration.Add(rangsPp[i], BodaccV2.PhraseDirigeant(await FonctionAsync(geste, d.Fonction, ct) ?? d.Fonction, d.Nom, d.Prenoms, d.NomUsage ?? d.Nom));
         }
 
-        // Les dirigeants personnes morales (RDPM_1C) : le dirigeant (DIRIGEANT, personne morale, au siège, sans SIREN : DRGNT_NUM_SIREN est vide pour
-        // les 419 des B1_C de RIG_DEV depuis 2025), sa personne morale (DIRIGEANT_PM : dénomination, forme, SIREN -- 411 des 419 --, état) et, s'il
-        // est saisi, son représentant permanent (REPRESENTANT_PM : identité, domicile, rang 1). Numérotés après les personnes physiques.
+        // Les dirigeants personnes morales (RDPM_1C) : le dirigeant, au siège, la société qu'il est (dénomination, forme, SIREN -- 411 des 419 des B1_C de
+        // RIG_DEV depuis 2025) et, s'il est saisi, son représentant permanent (identité, domicile, rang 1). Numérotés après les personnes physiques.
         for (var j = 0; j < dirigeantsPm.Count; j++)
         {
             var pm = dirigeantsPm[j];
             var rang = rangsPm[j];
-            await EcrirePmAsync(geste, pm, idDossier, idAction, rang, rang, modifDirigeantCfe, null, ct);
-            if (occultations.Length > 0 && colDir.Contains("DRGNT_ADRESSE_OCCULTEE"))
-                await geste.EcrireAsync("UPDATE v2.DIRIGEANT SET DRGNT_ADRESSE_OCCULTEE = 1 WHERE DRGNT_ID_DSRCS = @d AND DRGNT_NUM_ORDRE = @r", ct,
-                    new SqlParameter("@d", idDossier), new SqlParameter("@r", rang));
+            await EcrirePmAsync(geste, pm, idDossier, idAction, rang, rang, modifDirigeantCfe, null, ct, occultee: occultations.Length > 0);
             // La phrase BODACC du dirigeant personne morale (PublierDirigeantPM, ULT_GERBODIMR.cls:3271), dans l'ordre des dirigeants : « représenté(e)
             // par » seulement s'il a un représentant. Celui-ci porte son nom d'usage comme une personne physique (NOM_USAGE = le patronyme).
             administration.Add(rang, BodaccV2.PhraseDirigeantPm(await FonctionAsync(geste, pm.Fonction, ct) ?? pm.Fonction, await FormeSimplifieeAsync(geste, pm.Forme, ct),
@@ -1581,8 +1571,8 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
         // Les beneficiaires effectifs (FORMALBE « Traitement formalité BE ») : la deuxieme action B1_C (sans depot), son inscription de type B,
         // son evenement BEF « Bénéficiaire effectif du <date d'effet> » et sa mention BEF (rang 2, numero = son chronologique) ; chaque
-        // beneficiaire (BENEFICIAIRE_EFFECTIF, nouveau « N », au domicile du dirigeant qu'il est) et ses modalites de controle
-        // (BEN_EFFEC_MODAL_CTRL : pourcentages total et direct en pleine propriete du capital et des droits de vote, comme 76204 et 76205).
+        // beneficiaire (rcs.BeneficiaireEffectif, nouveau « N », au domicile du dirigeant qu'il est) et ses modalites de controle
+        // (pourcentages total et direct en pleine propriete du capital et des droits de vote, comme 76204 et 76205).
         int? idActionBe = null;
         if (declareBe)
         {
@@ -1608,62 +1598,52 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                 ["EstObjetDepot"] = true, ["Texte"] = texteBe,
             }, ct);
             await EcrireMentionAsync(geste, idDossier, idActionBe.Value, codeBe, ordreMentions + rangBe, false, chronoBe!, jour, null, null, ct);
-            var colBe = await EditionsV2.ColonnesAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", ct);
-            var modalites = await DemandeClotureeV2.TableAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct);
-            var colModal = modalites ? await EditionsV2.ColonnesAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct) : [];
             for (var iBe = 0; iBe < beneficiaires.Count; iBe++)
             {
                 var b = beneficiaires[iBe];
                 var parts = detentions.GetValueOrDefault(iBe) ?? [];
-                var dirigeant = b.Dirigeant is { } k ? dirigeants[k] : null;
                 var adresseBe = b.Dirigeant is { } k2 ? ecrits[k2].Domicile : await AdresseAsync(geste, "", "", b.Voie!, "", b.CodePostal!, b.Commune!, ct);
-                var idBeneficiaire = await geste.InsererAsync("v2.BENEFICIAIRE_EFFECTIF", "BENEF_ID_BENEF", Present(colBe, new Dictionary<string, object?>
-                {
-                    ["BENEF_ID_DSRCS"] = idDossier, ["BENEF_DATE_EFFET"] = dateEffet,
-                    ["BENEF_CIVILITE"] = dirigeant?.Civilite ?? b.Civilite, ["BENEF_PATRONYME"] = dirigeant?.Nom ?? b.Nom,
-                    ["BENEF_PRENOM_ETAT_CIVIL"] = dirigeant?.Prenoms ?? b.Prenoms, ["BENEF_NOM_USAGE"] = dirigeant is null ? b.NomUsage ?? b.Nom : dirigeant.NomUsage ?? dirigeant.Nom,
-                    ["BENEF_DATE_NAISSANCE"] = (object?)dirigeant?.Naissance ?? b.Naissance, ["BENEF_LIEU_NAISSANCE"] = dirigeant?.Lieu ?? b.Lieu,
-                    ["BENEF_DEPARTEMENT_NAISS"] = dirigeant is null ? b.Departement : dirigeant.Departement, ["BENEF_PAYS"] = dirigeant?.Pays ?? b.Pays,
-                    ["BENEF_NATIONALITE"] = dirigeant?.Nationalite ?? b.Nationalite, ["BENEF_ID_ADRBS"] = adresseBe,
-                    ["BENEF_ID_DRGNT"] = b.Dirigeant is { } k3 ? ecrits[k3].Id : null, ["BENEF_SUPPRIME"] = false, ["BENEF_CREATE_DATE"] = geste.Maintenant,
-                    ["BENEF_TYPE_MODIF_BE"] = "N",
-                }), ct);
-                if (modalites)
-                {
-                    // La pleine propriete directe est le total moins les parts saisies (aucune n'est comptee deux fois) ; vide quand il n'en reste
-                    // rien, comme RIG v2 (542 des 630 modalites IND_PM des B1_C de RIG_DEV depuis 2025 n'ont pas de part directe).
-                    static double? Reste(double? total, double? saisies) => saisies is null ? total : total is { } t && Math.Round(t - saisies.Value, 2) is > 0 and var r ? r : null;
-                    // Chaque part saisie dans sa colonne (OPE_MODALITES_CONTROLE.cs:81-111), et le total de son mode (INDIVI_total, PM_total : la
-                    // somme de ses natures, comme RIG_DEV -- D2607501218 : CAP_PM_total 48,51 = plein 23,77 + nue 24,74 ; D2420100981 : DV_INDIVI_total
-                    // 2 = plein 2). Rien n'est ecrit pour un mode sans part (null, comme RIG v2).
-                    double? Part(ModeDetention mode, NatureDetention nature, bool capital) =>
-                        parts.FirstOrDefault(p => p.Mode == mode && p.Nature == nature) is { } p ? (capital ? p.Capital : p.Votes) : null;
-                    double? TotalMode(ModeDetention mode, bool capital) => Somme(parts.Where(p => p.Mode == mode).Select(p => capital ? p.Capital : p.Votes));
-                    await geste.InsererAsync("v2.BEN_EFFEC_MODAL_CTRL", "BENMC_ID_BENMC", new Dictionary<string, object?>
+                // Le dirigeant qu'il est : la meme personne, sous le meme nom. Sinon une personne a lui.
+                var identite = b.Dirigeant is { } k3 ? await IdentiteDirigeantAsync(geste, ecrits[k3].Id, ct)
+                    : await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Physique, new Dictionary<string, object?>
                     {
-                        ["BENMC_ID_BENEF"] = idBeneficiaire, ["BENMC_CAPITAL_PCT_TOTAL"] = b.Capital, ["BENMC_DROITVOTE_PCT_TOTAL"] = b.Votes,
-                        ["BENMC_CAP_DIRECT_plein"] = Reste(b.Capital, Somme(parts.Select(p => p.Capital))),
-                        ["BENMC_DV_DIRECT_plein"] = Reste(b.Votes, Somme(parts.Select(p => p.Votes))),
-                        ["BENMC_POUVOIRNR"] = false, ["BENMC_POUVOIRAUTRE"] = false, ["BENMC_REPLEGAL"] = false, ["BENMC_DETER_DECI_AG_SD"] = false,
-                        ["BENMC_CAP_DIRECT_nue"] = Part(ModeDetention.Directe, NatureDetention.NuePropriete, true),
-                        ["BENMC_DV_DIRECT_nue"] = Part(ModeDetention.Directe, NatureDetention.NuePropriete, false),
-                        ["BENMC_DV_DIRECT_usu"] = Part(ModeDetention.Directe, NatureDetention.Usufruit, false),
-                        ["BENMC_CAP_INDIVI_total"] = TotalMode(ModeDetention.Indivision, true),
-                        ["BENMC_CAP_INDIVI_plein"] = Part(ModeDetention.Indivision, NatureDetention.PleinePropriete, true),
-                        ["BENMC_CAP_INDIVI_nue"] = Part(ModeDetention.Indivision, NatureDetention.NuePropriete, true),
-                        ["BENMC_DV_INDIVI_total"] = TotalMode(ModeDetention.Indivision, false),
-                        ["BENMC_DV_INDIVI_plein"] = Part(ModeDetention.Indivision, NatureDetention.PleinePropriete, false),
-                        ["BENMC_DV_INDIVI_nue"] = Part(ModeDetention.Indivision, NatureDetention.NuePropriete, false),
-                        ["BENMC_DV_INDIVI_usu"] = Part(ModeDetention.Indivision, NatureDetention.Usufruit, false),
-                        ["BENMC_CAP_PM_total"] = TotalMode(ModeDetention.PersonneMorale, true),
-                        ["BENMC_CAP_PM_plein"] = Part(ModeDetention.PersonneMorale, NatureDetention.PleinePropriete, true),
-                        ["BENMC_CAP_PM_nue"] = Part(ModeDetention.PersonneMorale, NatureDetention.NuePropriete, true),
-                        ["BENMC_DV_PM_total"] = TotalMode(ModeDetention.PersonneMorale, false),
-                        ["BENMC_DV_PM_plein"] = Part(ModeDetention.PersonneMorale, NatureDetention.PleinePropriete, false),
-                        ["BENMC_DV_PM_nue"] = Part(ModeDetention.PersonneMorale, NatureDetention.NuePropriete, false),
-                        ["BENMC_DV_PM_usu"] = Part(ModeDetention.PersonneMorale, NatureDetention.Usufruit, false),
-                    }.Where(v => colModal.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-                }
+                        ["Civilite"] = b.Civilite, ["Patronyme"] = b.Nom, ["Prenoms"] = b.Prenoms, ["NomUsage"] = b.NomUsage ?? b.Nom, ["DateNaissance"] = b.Naissance,
+                        ["LieuNaissance"] = b.Lieu, ["DepartementNaissance"] = b.Departement, ["PaysNaissance"] = b.Pays, ["Nationalite"] = b.Nationalite,
+                    }, ct, entreprise: false);
+                // La pleine propriete directe est le total moins les parts saisies (aucune n'est comptee deux fois) ; vide quand il n'en reste
+                // rien, comme RIG v2 (542 des 630 modalites IND_PM des B1_C de RIG_DEV depuis 2025 n'ont pas de part directe).
+                static double? Reste(double? total, double? saisies) => saisies is null ? total : total is { } t && Math.Round(t - saisies.Value, 2) is > 0 and var r ? r : null;
+                // Chaque part saisie dans sa colonne (OPE_MODALITES_CONTROLE.cs:81-111), et le total de son mode (INDIVI_total, PM_total : la
+                // somme de ses natures, comme RIG_DEV -- D2607501218 : CAP_PM_total 48,51 = plein 23,77 + nue 24,74 ; D2420100981 : DV_INDIVI_total
+                // 2 = plein 2). Rien n'est ecrit pour un mode sans part (null, comme RIG v2).
+                double? Part(ModeDetention mode, NatureDetention nature, bool capital) =>
+                    parts.FirstOrDefault(p => p.Mode == mode && p.Nature == nature) is { } p ? (capital ? p.Capital : p.Votes) : null;
+                double? TotalMode(ModeDetention mode, bool capital) => Somme(parts.Where(p => p.Mode == mode).Select(p => capital ? p.Capital : p.Votes));
+                await geste.InsererAsync("rcs.BeneficiaireEffectif", "Id", new Dictionary<string, object?>
+                {
+                    ["IdDossier"] = idDossier, ["IdIdentite"] = identite, ["IdAdresse"] = adresseBe, ["IdDirigeant"] = b.Dirigeant is { } k4 ? ecrits[k4].Id : null,
+                    ["DateEffet"] = dateEffet, ["TypeModification"] = "N", ["CreeLe"] = geste.Maintenant,
+                    ["PartCapital"] = b.Capital, ["PartVotes"] = b.Votes, ["PeutNommer"] = false, ["ParAutreMoyen"] = false, ["EstRepresentantLegal"] = false, ["DecideEnAssemblee"] = false,
+                    ["CapitalDirectPlein"] = Reste(b.Capital, Somme(parts.Select(p => p.Capital))),
+                    ["VotesDirectPlein"] = Reste(b.Votes, Somme(parts.Select(p => p.Votes))),
+                    ["CapitalDirectNu"] = Part(ModeDetention.Directe, NatureDetention.NuePropriete, true),
+                    ["VotesDirectNu"] = Part(ModeDetention.Directe, NatureDetention.NuePropriete, false),
+                    ["VotesDirectUsufruit"] = Part(ModeDetention.Directe, NatureDetention.Usufruit, false),
+                    ["CapitalIndivision"] = TotalMode(ModeDetention.Indivision, true),
+                    ["CapitalIndivisionPlein"] = Part(ModeDetention.Indivision, NatureDetention.PleinePropriete, true),
+                    ["CapitalIndivisionNu"] = Part(ModeDetention.Indivision, NatureDetention.NuePropriete, true),
+                    ["VotesIndivision"] = TotalMode(ModeDetention.Indivision, false),
+                    ["VotesIndivisionPlein"] = Part(ModeDetention.Indivision, NatureDetention.PleinePropriete, false),
+                    ["VotesIndivisionNu"] = Part(ModeDetention.Indivision, NatureDetention.NuePropriete, false),
+                    ["VotesIndivisionUsufruit"] = Part(ModeDetention.Indivision, NatureDetention.Usufruit, false),
+                    ["CapitalSociete"] = TotalMode(ModeDetention.PersonneMorale, true),
+                    ["CapitalSocietePlein"] = Part(ModeDetention.PersonneMorale, NatureDetention.PleinePropriete, true),
+                    ["CapitalSocieteNu"] = Part(ModeDetention.PersonneMorale, NatureDetention.NuePropriete, true),
+                    ["VotesSociete"] = TotalMode(ModeDetention.PersonneMorale, false),
+                    ["VotesSocietePlein"] = Part(ModeDetention.PersonneMorale, NatureDetention.PleinePropriete, false),
+                    ["VotesSocieteNu"] = Part(ModeDetention.PersonneMorale, NatureDetention.NuePropriete, false),
+                    ["VotesSocieteUsufruit"] = Part(ModeDetention.PersonneMorale, NatureDetention.Usufruit, false),
+                }, ct);
             }
         }
 
@@ -2597,14 +2577,12 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         return "0001" + ((10 - somme % 10) % 10).ToString(CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Vrai si le dirigeant de fonction <paramref name="fonction"/> est interrogé au casier judiciaire (R_FONCTIONDI_SAISIE_CASIER) ; une base
-    /// qui n'a pas la colonne (un banc) interroge tout le monde.</summary>
+    /// <summary>Vrai si le dirigeant de fonction <paramref name="fonction"/> est interrogé au casier judiciaire (R_FONCTIONDI_SAISIE_CASIER :
+    /// rcs.FonctionDirigeant.AvecCasier).</summary>
     internal static async Task<bool> AuCasierAsync(GesteEnCours geste, string fonction, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.FONCTION_DIRIGEANT", "R_FONCTIONDI_SAISIE_CASIER", ct)) return true;
-        await using var r = await geste.LireAsync("SELECT CONVERT(int, ISNULL(R_FONCTIONDI_SAISIE_CASIER, 1)) FROM v2.FONCTION_DIRIGEANT WHERE R_FONCTIONDI_VALEUR = @f", ct,
-            new SqlParameter("@f", fonction));
-        return !await r.ReadAsync(ct) || r.GetInt32(0) != 0;
+        await using var r = await geste.LireAsync("SELECT AvecCasier FROM rcs.FonctionDirigeant WHERE Code = @f", ct, new SqlParameter("@f", fonction));
+        return !await r.ReadAsync(ct) || r.GetBoolean(0);
     }
 
     /// <summary>Le dossier secondaire (B2) en cours du greffe qu'une transformation (MB2B1) fait principal : son id, son numéro de gestion, sa date

@@ -91,7 +91,7 @@ resultat: fait
 contient: radié depuis le 30/06/2020
 controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600703' => V
 ---
-# Refus 9 : la demande a valider D2600707 (dossier B1 2018B70007) porte une ligne d'historique RBE (v2.RBE_DATA) : RIG v2 en chargerait les
+# Refus 9 : la demande a valider D2600707 (dossier B1 2018B70007) porte une ligne d'historique RBE (rcs.DeclarationRbe) : RIG v2 en chargerait les
 # beneficiaires (ULT_RBEHISTO.cs:41), la V3 pas encore ; la valider les perdrait. Champ rouge sur la demande, rien d'ecrit. Jumeau accepte : bloc 1
 # (une demande a valider sans historique RBE).
 geste: Creer

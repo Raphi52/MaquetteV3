@@ -31,6 +31,12 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["CHAMBRE"] = "pcol.Chambre", ["CODE_CABINET"] = "pcol.Cabinet", ["SECTION"] = "pcol.Section", ["TYPE_AUD_CAB"] = "pcol.TypeAudience",
     };
 
+    /// <summary>Les listes FERMEES (modele-cible.md § 2.3) : ni table ni ligne a ajouter, un CHECK borne le code et son libelle est ici. Une source SQL aux colonnes Code et Libelle.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Fermees = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ENGAGE_STE"] = "(SELECT v.Code, v.Libelle FROM (VALUES (N'S', N'peut engager seul la société'), (N'C', N'peut engager conjointement la ste'), (N'N', N'Ne peut engager la société'), (N'X', N'Information Inconnue')) AS v (Code, Libelle))",
+    };
+
     /// <summary>Une liste encore en v2.* : R_&lt;PREFIXE&gt;_VALEUR et R_&lt;PREFIXE&gt;_UTILISABLE_SAISIE.</summary>
     public static ListeDeCodes V2(string table, string prefixe) => new(table, $"{prefixe}_VALEUR", $"{prefixe}_UTILISABLE_SAISIE", table[3..]);
 

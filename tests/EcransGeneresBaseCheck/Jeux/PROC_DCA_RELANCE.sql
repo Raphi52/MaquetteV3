@@ -247,12 +247,6 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, 
 -- DILIGENCE_RCS_EXCLUE sont deja creees par PROC_BE.sql et PROC_DBE_RELANCE.sql (avant ce jeu, ordre des noms).
 IF COL_LENGTH('v2.CODE_SOLUTION', 'R_CODESOLUTI_SURVEILLANCE_DCA') IS NULL ALTER TABLE v2.CODE_SOLUTION ADD R_CODESOLUTI_SURVEILLANCE_DCA bit NULL;
 IF COL_LENGTH('v2.CODE_CLOTURE', 'R_CODECLOTUR_SURVEILLANCE_DCA') IS NULL ALTER TABLE v2.CODE_CLOTURE ADD R_CODECLOTUR_SURVEILLANCE_DCA bit NULL;
-IF OBJECT_ID(N'v2.DIRIGEANT') IS NULL
-    CREATE TABLE v2.DIRIGEANT (DRGNT_ID_DRGNT int NOT NULL PRIMARY KEY, DRGNT_ID_DSRCS int NULL, DRGNT_NUM_ORDRE int NOT NULL,
-        DRGNT_SUPPRIME bit NOT NULL, DRGNT_FONCTION_DIRIGEANT varchar(5) NOT NULL);
-IF OBJECT_ID(N'v2.DIRIGEANT_PP') IS NULL CREATE TABLE v2.DIRIGEANT_PP (DRGPP_ID_DRGPP int NOT NULL PRIMARY KEY, DRGPP_ID_DRGNT int NULL);
-IF OBJECT_ID(N'v2.DIRIGEANT_PM') IS NULL
-    CREATE TABLE v2.DIRIGEANT_PM (DRGPM_ID_DRGPM int NOT NULL PRIMARY KEY, DRGPM_ID_DRGNT int NULL, DRGPM_FORME_JURIDIQUE_UTI varchar(10) NULL);
 
 -- Les dossiers. Retenus : 501 (B1, forme juridique a depot obligatoire « 1 »), 502 (D1, forme « 3 » dont le seul associe
 -- ASNC est une personne morale de forme « 1 » ; deux exercices, celui de 2023 deja lie a une diligence close : RIG v2
@@ -301,10 +295,10 @@ UPDATE x SET IdDossier = a.IdDossier
 FROM rcs.Exercice AS x JOIN rcs.Diligence AS g ON g.Id = x.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
 WHERE g.Id IN (1100403, 1100404) OR g.Id BETWEEN 1800401 AND 1800405;
 -- Les associes : 502 a un ASNC personne morale de forme « 1 » (relancable), 503 un ASNC personne physique (pas de relance).
-INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT) VALUES
+INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, Fonction) VALUES
     (1800582, 1800502, 1, 0, ''ASNC''), (1800583, 1800503, 1, 0, ''ASNC'');
-INSERT INTO v2.DIRIGEANT_PM (DRGPM_ID_DRGPM, DRGPM_ID_DRGNT, DRGPM_FORME_JURIDIQUE_UTI) VALUES (1800582, 1800582, ''D18A'');
-INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT) VALUES (1800583, 1800583);
+INSERT INTO jeu.DirigeantMoral (Id, FormeJuridique) VALUES (1800582, ''D18A'');
+INSERT INTO jeu.DirigeantPhysique (Id) VALUES (1800583);
 -- La diligence close de l''exercice 2023 de 502 (etat 8) et la diligence en cours deja relancee de 510 (etat relance 2), sans action :
 -- elles ne sont pas des lignes de cet ecran (il lit le dossier par l''action), l''ecran « Diligences » les lit par l''exercice.
 SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
@@ -391,12 +385,12 @@ INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, IdDiligence, IdDemandeRecl
     (1800643, ''20231231'', 1800603, 1800663, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), ''22'', 1, ''2''),
     (1800644, ''20231231'', 1800604, 1800664, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), ''22'', 1, ''2'');
 SET IDENTITY_INSERT rcs.Exercice OFF;
-INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT) VALUES
+INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, Fonction) VALUES
     (1800681, 1800601, 1, 0, ''GER18''), (1800682, 1800602, 1, 0, ''GER18''), (1800683, 1800603, 1, 0, ''GER18''),
     (1800684, 1800604, 1, 0, ''CAC18'');
-INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_PRENOM_USAGE) VALUES
-    (1800681, 1800681, ''MR'', ''ALPHAGERANT'', ''Leo''), (1800682, 1800682, ''MME'', ''BETAGERANTE'', ''Ana''),
-    (1800683, 1800683, ''MR'', ''GAMMAGERANT'', ''Max''), (1800684, 1800684, ''MR'', ''DELTAAUDIT'', ''Tom'');',
+INSERT INTO jeu.DirigeantPhysique (Id, Civilite, Patronyme, Prenom) VALUES
+    (1800681, ''MR'', ''ALPHAGERANT'', ''Leo''), (1800682, ''MME'', ''BETAGERANTE'', ''Ana''),
+    (1800683, ''MR'', ''GAMMAGERANT'', ''Max''), (1800684, ''MR'', ''DELTAAUDIT'', ''Tom'');',
     N'@aujourdhui datetime', @aujourdhui;
 
 -- Lot 5 du plan-0b5d53ce (03/12/2026) : le defendeur d'une injonction (InjonctionsIsurv.DossierAsync, Partie.GenererNomPartie).
@@ -430,8 +424,8 @@ SET IDENTITY_INSERT rcs.Exercice ON;
 INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, IdDiligence, IdDemandeReclamation, EstDepose, EstNonApprouve, DateLimiteDepot, EtatDca, Ordre, TypeExercice)
 VALUES (1800645, ''20231231'', 1800605, 1800665, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), ''22'', 1, ''2'');
 SET IDENTITY_INSERT rcs.Exercice OFF;
-INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT) VALUES (1800685, 1800605, 1, 0, ''GER18'');
-INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_PRENOM_USAGE) VALUES (1800685, 1800685, ''MR'', ''EPSILONGERANT'', ''Eli'');',
+INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, Fonction) VALUES (1800685, 1800605, 1, 0, ''GER18'');
+INSERT INTO jeu.DirigeantPhysique (Id, Civilite, Patronyme, Prenom) VALUES (1800685, ''MR'', ''EPSILONGERANT'', ''Eli'');',
     N'@aujourdhui datetime', @aujourdhui;
 -- Lot 5 du plan-0b5d53ce (03/12/2026, objection du controle : le defendeur a siege etranger, personne physique ou de type 2 n'etait pas
 -- teste) :
@@ -483,11 +477,11 @@ SET IDENTITY_INSERT rcs.Exercice ON;
 INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, IdDiligence, IdDemandeReclamation, EstDepose, EstNonApprouve, DateLimiteDepot, EtatDca, Ordre, TypeExercice)
 SELECT v.Id, ''20231231'', v.Id - 40, v.Id + 20, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), ''22'', 1, ''2'' FROM (VALUES (1800646), (1800647), (1800648)) AS v (Id);
 SET IDENTITY_INSERT rcs.Exercice OFF;
-INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT)
+INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, Fonction)
 SELECT v.Id, v.Id - 80, 1, 0, ''GER18'' FROM (VALUES (1800686), (1800687), (1800688)) AS v (Id);
-INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_PRENOM_USAGE) VALUES
-    (1800686, 1800686, ''MR'', ''ZETAGERANT'', ''Zoe''), (1800687, 1800687, ''MR'', ''INJETA'', ''Paul''),
-    (1800688, 1800688, ''MME'', ''THETAGERANTE'', ''Lea'');',
+INSERT INTO jeu.DirigeantPhysique (Id, Civilite, Patronyme, Prenom) VALUES
+    (1800686, ''MR'', ''ZETAGERANT'', ''Zoe''), (1800687, ''MR'', ''INJETA'', ''Paul''),
+    (1800688, ''MME'', ''THETAGERANTE'', ''Lea'');',
     N'@aujourdhui datetime', @aujourdhui;
 -- Lot 5 du plan-0b5d53ce (03/12/2026, objection du controle : la forme « siege etranger PARFOIS » et le dossier sans siege n'etaient
 -- pas testes) : quatre personnes morales B1 a enjoindre (comme 606), PROC_DCA_INJ.gestes bloc 11. L'etablissement referent
@@ -551,9 +545,9 @@ SET IDENTITY_INSERT rcs.Exercice ON;
 INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, IdDiligence, IdDemandeReclamation, EstDepose, EstNonApprouve, DateLimiteDepot, EtatDca, Ordre, TypeExercice)
 SELECT v.Id + 140, ''20231231'', v.Id, v.Id + 100, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), ''22'', 1, ''2'' FROM (VALUES (1800609), (1800610), (1800611), (1800612)) AS v (Id);
 SET IDENTITY_INSERT rcs.Exercice OFF;
-INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT)
+INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, Fonction)
 SELECT v.Id + 160, v.Id, 1, 0, ''GER18'' FROM (VALUES (1800609), (1800610), (1800611), (1800612)) AS v (Id);
-INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_PRENOM_USAGE) VALUES
-    (1800769, 1800769, ''MR'', ''IOTAGERANT'', ''Ivo''), (1800770, 1800770, ''MR'', ''KAPPAGERANT'', ''Kim''),
-    (1800771, 1800771, ''MME'', ''LAMBDAGERANTE'', ''Lou''), (1800772, 1800772, ''MR'', ''MUGERANT'', ''Max'');',
+INSERT INTO jeu.DirigeantPhysique (Id, Civilite, Patronyme, Prenom) VALUES
+    (1800769, ''MR'', ''IOTAGERANT'', ''Ivo''), (1800770, ''MR'', ''KAPPAGERANT'', ''Kim''),
+    (1800771, ''MME'', ''LAMBDAGERANTE'', ''Lou''), (1800772, ''MR'', ''MUGERANT'', ''Max'');',
     N'@aujourdhui datetime', @aujourdhui;

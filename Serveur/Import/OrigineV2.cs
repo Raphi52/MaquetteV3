@@ -176,6 +176,9 @@ public sealed record TableJointe(string Table, string Cle, string Lien)
 {
     /// <summary>Ses colonnes non reprises, chacune avec sa raison.</summary>
     public IReadOnlyList<ColonneEcartee> Ecartees { get; init; } = [];
+
+    /// <summary>Ses lignes qui ne rejoignent personne A DESSEIN, et pourquoi ; toute autre est un ecart.</summary>
+    public LignesEcartees? Seules { get; init; }
 }
 
 /// <summary>Un nom dans du SQL, entre crochets.</summary>

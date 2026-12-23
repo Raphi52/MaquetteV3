@@ -13,6 +13,8 @@ namespace RigV3.Bancs;
 /// UN INSCRIT SE POSE D'UN COUP (lot 26, 23/12/2026) : ce qu'il declare est une identite de la personne du dossier, le reste est sur le dossier (RCS-006). Un jeu l'ecrit
 /// dans jeu.InscritMoral, jeu.InscritPhysique, jeu.Capital ou jeu.NonInscrit, aux colonnes des vues rcs.* du meme nom : un declencheur repartit la ligne dans les vraies
 /// tables. Les lignes ainsi posees ont un numero NEGATIF : aucune n'occupe celui qu'un jeu ou qu'un geste attend.
+/// UN DIRIGEANT, un representant permanent, une situation matrimoniale ou un beneficiaire de meme : jeu.Dirigeant, jeu.Representant, jeu.Situation, jeu.Beneficiaire, aux colonnes de leur vue, sous
+/// le numero du jeu ; leur personne a un numero negatif. Un jeu qui pose la fonction d'abord dit ensuite QUI l'exerce : jeu.DirigeantPhysique ou jeu.DirigeantMoral, au meme Id.
 /// </summary>
 internal static class LiensDuJeu
 {
@@ -89,6 +91,59 @@ internal static class LiensDuJeu
             INSERT INTO rcs.DossierPhysique (IdDossier, IdIdentite, TableV2, IdV2)
             SELECT p.Numero, p.Numero, N''NON_INSCRIT'', l.Id FROM inserted AS l JOIN @p AS p ON p.Id = l.Id WHERE ISNULL(l.EstMorale, 0) = 0;';
         EXEC (@s);
+        DECLARE @y nvarchar(max), @c sysname, @j sysname;
+        DECLARE roles CURSOR LOCAL FAST_FORWARD FOR SELECT v, j, t, n, c FROM (VALUES (N'DirigeantNomme', N'Dirigeant', N'Dirigeant', N'DIRIGEANT', N'IdIdentite'),
+            (N'RepresentantNomme', N'Representant', N'RepresentantPermanent', N'REPRESENTANT_PM', N'IdIdentite'), (N'SituationNommee', N'Situation', N'SituationMatrimoniale', N'SITUATION_MATRIMO', N'IdIdentiteConjoint'),
+            (N'BeneficiaireNomme', N'Beneficiaire', N'BeneficiaireEffectif', N'BENEFICIAIRE_EFFECTIF', N'IdIdentite')) AS l (v, j, t, n, c);
+        OPEN roles;
+        FETCH NEXT FROM roles INTO @v, @j, @t, @n, @c;
+        WHILE @@FETCH_STATUS = 0
+        BEGIN
+            SET @s = N'SELECT TOP (0) v.* INTO jeu.' + @j + N' FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.' + @v + N' AS v ON 1 = 0;';
+            EXEC (@s);
+            -- Les colonnes de l'identite (le SIREN de la vue est celui qu'elle declare), et celles du role.
+            SELECT @i = STRING_AGG(CAST(c.name AS nvarchar(max)), N', '), @x = STRING_AGG(CAST(N'l.' + CASE c.name WHEN N'SirenDeclare' THEN N'Siren' ELSE c.name END AS nvarchar(max)), N', ')
+            FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'rcs.Identite') AND COL_LENGTH(N'jeu.' + @j, CASE c.name WHEN N'SirenDeclare' THEN N'Siren' ELSE c.name END) IS NOT NULL AND c.name NOT LIKE N'Id%';
+            SELECT @d = STRING_AGG(CAST(c.name AS nvarchar(max)), N', '), @y = STRING_AGG(CAST(CASE WHEN c.is_nullable = 1 THEN N'l.' + c.name ELSE N'ISNULL(l.' + c.name + N', 0)' END AS nvarchar(max)), N', ')
+            FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'rcs.' + @t) AND COL_LENGTH(N'jeu.' + @j, c.name) IS NOT NULL AND c.name <> @c;
+            SET @s = N'CREATE TRIGGER jeu.Poser' + @j + N' ON jeu.' + @j + N' AFTER INSERT AS
+                SET NOCOUNT ON;
+                IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+                DECLARE @p TABLE (Id int, Numero int);
+                INSERT INTO @p SELECT Id, NEXT VALUE FOR jeu.Numero FROM inserted;
+                SET IDENTITY_INSERT rcs.Personne ON;
+                INSERT INTO rcs.Personne (Id, Nature, EstEntreprise) SELECT Numero, N''Physique'', 0 FROM @p;
+                SET IDENTITY_INSERT rcs.Personne OFF;
+                SET IDENTITY_INSERT rcs.Identite ON;
+                INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, TableV2, IdV2, ' + @i + N') SELECT p.Numero, p.Numero, 1, N''' + @n + N''', l.Id, ' + @x + N' FROM inserted AS l JOIN @p AS p ON p.Id = l.Id;
+                SET IDENTITY_INSERT rcs.Identite OFF;
+                SET IDENTITY_INSERT rcs.' + @t + N' ON;
+                INSERT INTO rcs.' + @t + N' (' + @c + N', ' + @d + N') SELECT p.Numero, ' + @y + N' FROM inserted AS l JOIN @p AS p ON p.Id = l.Id;
+                SET IDENTITY_INSERT rcs.' + @t + N' OFF;';
+            EXEC (@s);
+            FETCH NEXT FROM roles INTO @v, @j, @t, @n, @c;
+        END;
+        -- Qui exerce une fonction deja posee : seules les colonnes que le jeu dit changent.
+        SELECT @i = STRING_AGG(CAST(N'i.' + c.name + N' = ISNULL(l.' + CASE c.name WHEN N'SirenDeclare' THEN N'Siren' ELSE c.name END + N', i.' + c.name + N')' AS nvarchar(max)), N', ')
+        FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'rcs.Identite') AND COL_LENGTH(N'jeu.Dirigeant', CASE c.name WHEN N'SirenDeclare' THEN N'Siren' ELSE c.name END) IS NOT NULL AND c.name NOT LIKE N'Id%';
+        SELECT @d = STRING_AGG(CAST(N'g.' + c.name + N' = ISNULL(l.' + c.name + N', g.' + c.name + N')' AS nvarchar(max)), N', ')
+        FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'rcs.Dirigeant') AND COL_LENGTH(N'jeu.Dirigeant', c.name) IS NOT NULL AND c.name NOT IN (N'Id', N'IdIdentite', N'IdDossier');
+        DECLARE natures CURSOR LOCAL FAST_FORWARD FOR SELECT j, n FROM (VALUES (N'DirigeantPhysique', N'Physique'), (N'DirigeantMoral', N'Morale')) AS l (j, n);
+        OPEN natures;
+        FETCH NEXT FROM natures INTO @j, @n;
+        WHILE @@FETCH_STATUS = 0
+        BEGIN
+            SET @s = N'SELECT TOP (0) v.* INTO jeu.' + @j + N' FROM jeu.Dirigeant AS v;';
+            EXEC (@s);
+            SET @s = N'CREATE TRIGGER jeu.Poser' + @j + N' ON jeu.' + @j + N' AFTER INSERT AS
+                SET NOCOUNT ON;
+                IF EXISTS (SELECT 1 FROM inserted AS l WHERE NOT EXISTS (SELECT 1 FROM rcs.Dirigeant AS g WHERE g.Id = l.Id)) THROW 51000, N''jeu.' + @j + N' : la fonction (jeu.Dirigeant) se pose avant la personne'', 1;
+                UPDATE i SET ' + @i + N' FROM rcs.Identite AS i JOIN rcs.Dirigeant AS g ON g.IdIdentite = i.Id JOIN inserted AS l ON l.Id = g.Id;
+                UPDATE p SET Nature = N''' + @n + N''' FROM rcs.Personne AS p JOIN rcs.Identite AS i ON i.IdPersonne = p.Id JOIN rcs.Dirigeant AS g ON g.IdIdentite = i.Id JOIN inserted AS l ON l.Id = g.Id;
+                UPDATE g SET ' + @d + N' FROM rcs.Dirigeant AS g JOIN inserted AS l ON l.Id = g.Id;';
+            EXEC (@s);
+            FETCH NEXT FROM natures INTO @j, @n;
+        END;
         """;
 
     private const string Codes = """
@@ -118,6 +173,9 @@ internal static class LiensDuJeu
         SET @s = N'';
         SELECT @s += N'/*essai*/ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(k.parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(k.parent_object_id)) + N' WITH CHECK CHECK CONSTRAINT ' + QUOTENAME(k.name) + N';/*fin*/'
         FROM sys.foreign_keys AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) = N'rcs';
+        -- Les regles de valeur (CHECK) aussi : une ligne du jeu peut les ignorer, ce qu'un geste ecrit ensuite, non.
+        SELECT @s += N'ALTER TABLE rcs.' + QUOTENAME(OBJECT_NAME(k.parent_object_id)) + N' WITH NOCHECK CHECK CONSTRAINT ' + QUOTENAME(k.name) + N';'
+        FROM sys.check_constraints AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) = N'rcs';
         EXEC (@s);
         """;
 

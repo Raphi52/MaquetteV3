@@ -7,8 +7,6 @@
 -- precedents, leurs colonnes lues ajoutees si besoin ; DEBITEUR_END creee ici (SSDT, RigDatabase\dbo\Tables\DEBITEUR_END.sql).
 IF OBJECT_ID(N'v2.DEBITEUR_END') IS NULL
     CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL);
-IF OBJECT_ID(N'v2.BENEFICIAIRE_EFFECTIF') IS NULL
-    CREATE TABLE v2.BENEFICIAIRE_EFFECTIF (BENEF_ID_BENEF int NOT NULL PRIMARY KEY, BENEF_ID_DSRCS int NOT NULL, BENEF_SUPPRIME bit NOT NULL);
 
 -- Les dossiers. 1601001-1601003 mis a jour le jour du banc, 1601004 la veille a 23 h, 1601005 le lendemain a 0 h : aucun a l'ouverture.
 SET IDENTITY_INSERT rcs.Adresse ON;

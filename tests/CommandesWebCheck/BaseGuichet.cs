@@ -143,11 +143,6 @@ internal static class BancGuichet
                 INFDS_FORMAT_NON_STRUCTURE bit NULL, INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CLIENT bit NULL, INFDS_REFERENCES_CLIENT varchar(35) NULL,
                 INFDS_ALATTENTION varchar(35) NULL, INFDS_ID_ADRBS int NULL, INFDS_ID_CLIEN int NULL, INFDS_TYPE_ADRESSE varchar(1) NULL,
                 INFDS_LOT_PRET bit NULL, INFDS_LOT_TRANSMIS bit NULL);
-            CREATE TABLE v2.DIRIGEANT (DRGNT_ID_DRGNT int NOT NULL PRIMARY KEY, DRGNT_ID_DSRCS int NULL, DRGNT_NUM_ORDRE int NOT NULL,
-                DRGNT_SUPPRIME bit NOT NULL, DRGNT_ID_ADRBS int NULL);
-            CREATE TABLE v2.DIRIGEANT_PP (DRGPP_ID_DRGPP int NOT NULL PRIMARY KEY, DRGPP_ID_DRGNT int NOT NULL, DRGPP_CIVILITE varchar(7) NULL,
-                DRGPP_NOM_USAGE varchar(70) NULL, DRGPP_PRENOM_USAGE varchar(70) NULL, DRGPP_PATRONYME varchar(70) NULL, DRGPP_PRENOMS_ETAT_CIVIL varchar(70) NULL);
-            CREATE TABLE v2.DIRIGEANT_PM (DRGPM_ID_DRGPM int NOT NULL PRIMARY KEY, DRGPM_ID_DRGNT int NOT NULL, DRGPM_DENOMINATION_USAGE varchar(255) NULL);
             CREATE TABLE v2.ARTICLE (ARTCL_ID_ARTCL int NOT NULL PRIMARY KEY, ARTCL_CODE_ARTICLE_RIG varchar(18) NOT NULL, ARTCL_LIBELLE varchar(512) NOT NULL,
                 ARTCL_PRIX_UHT money NOT NULL, ARTCL_TYPE_ARTICLE varchar(10) NOT NULL, ARTCL_DATE_APPLICATION datetime NOT NULL, ARTCL_STATUT varchar(1) NULL,
                 ARTCL_ID_ARTGR int NULL);
@@ -218,11 +213,11 @@ internal static class BancGuichet
                 (3190002, 3190002, 'B1', '2021B19002', '419000002', '20210601', 'C', 0, '20210601', '1', 0, 0, 0, 0, 0),
                 (3190003, 3190003, 'A1', '2020A19003', '419000003', '20200601', 'C', 0, '20200601', '1', 0, 0, 0, 0, 0);
             SET IDENTITY_INSERT rcs.Dossier OFF;
-            INSERT INTO v2.DIRIGEANT VALUES (3191001, 3190001, 2, 0, 3190802), (3191002, 3190001, 1, 1, 3190803), (3191003, 3190002, 1, 0, NULL),
+            INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, IdAdresse) VALUES (3191001, 3190001, 2, 0, 3190802), (3191002, 3190001, 1, 1, 3190803), (3191003, 3190002, 1, 0, NULL),
                                             (3191004, 3190003, 1, 0, 3190802);
-            INSERT INTO v2.DIRIGEANT_PP VALUES (3191101, 3191001, 'M', 'MARTIN', 'Jean', 'MARTIN-ETAT-CIVIL', 'Jean Pierre'),
-                                               (3191102, 3191002, 'MME', 'SUPPRIMEE', 'Anne', NULL, NULL), (3191104, 3191004, 'M', 'DURAND', 'Paul', NULL, NULL);
-            INSERT INTO v2.DIRIGEANT_PM VALUES (3191203, 3191003, 'HOLDING BETA');
+            INSERT INTO jeu.DirigeantPhysique (Id, Civilite, NomUsage, Prenom, Patronyme, Prenoms) VALUES (3191001, 'M', 'MARTIN', 'Jean', 'MARTIN-ETAT-CIVIL', 'Jean Pierre'),
+                                               (3191002, 'MME', 'SUPPRIMEE', 'Anne', NULL, NULL), (3191004, 'M', 'DURAND', 'Paul', NULL, NULL);
+            INSERT INTO jeu.DirigeantMoral (Id, Denomination) VALUES (3191003, 'HOLDING BETA');
             SET IDENTITY_INSERT rec.Client ON;
             INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, EstComptePc, EstCompteWeb) VALUES
                 (3190701, 'CABG', '41100001', 'CABINET GUICHET', NULL, 'C', 'PM', 'A', 'CH', 0, 0),

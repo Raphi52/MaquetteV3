@@ -2584,9 +2584,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) e.Id, e.Civilite, e.Denomination, e.FormeJuridique, e.SirenDeclare AS Siren, e.IdAdresse
-            FROM rcs.Identite AS e
+            FROM rcs.Identite AS e JOIN rcs.Personne AS p ON p.Id = e.IdPersonne AND p.EstEntreprise = 1
             WHERE e.SirenDeclare = @v AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite WHERE i.IdPersonne = e.IdPersonne AND d.Genre = 'Rcs')
-            ORDER BY e.Id DESC
+            ORDER BY e.EstCourante DESC, e.Id DESC
             """, ct, new SqlParameter("@v", siren));
         if (!await r.ReadAsync(ct)) return null;
         return new DossierDebiteur(r.GetInt32(0), "", FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination"), "", "",

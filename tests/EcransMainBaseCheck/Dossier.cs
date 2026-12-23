@@ -54,21 +54,6 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         CREATE TABLE v2.BRANCHE_ACTIVITE (BRACT_ID_ANACT int NOT NULL PRIMARY KEY, BRACT_ID_ETBLS int NULL, BRACT_NUM_ORDRE int NULL, BRACT_PARTIE_ACTIVITE varchar(1024) NULL, BRACT_ENSEIGNE varchar(128) NULL,
             BRACT_ACTIVITE_AMBULANTE bit NULL, BRACT_SAISONNIERE bit NULL, BRACT_DATE_DEBUT datetime NULL, BRACT_ATTENTE_PIECE bit NULL, BRACT_ORIGINE_FONDS varchar(5) NULL,
             BRACT_MODE_EXPLOITATION varchar(5) NULL, BRACT_SUPPRIME bit NOT NULL, BRACT_TYPE_ADRESSE varchar(10) NULL);
-        CREATE TABLE v2.DIRIGEANT (DRGNT_ID_DRGNT int NOT NULL PRIMARY KEY, DRGNT_ID_DSRCS int NULL, DRGNT_ID_ADRBS int NULL, DRGNT_FONCTION_DIRIGEANT varchar(5) NULL, DRGNT_NUM_ORDRE int NULL,
-            DRGNT_SUPPRIME bit NOT NULL, DRGNT_ADRESSE_OCCULTEE bit NULL);
-        CREATE TABLE v2.DIRIGEANT_PP (DRGPP_ID_DRGPP int NOT NULL PRIMARY KEY, DRGPP_ID_DRGNT int NULL, DRGPP_ID_MTRMN int NULL, DRGPP_TYPE_CONJOINT varchar(1) NULL, DRGPP_PATRONYME varchar(70) NULL,
-            DRGPP_PRENOMS_ETAT_CIVIL varchar(62) NULL, DRGPP_NOM_USAGE varchar(70) NULL, DRGPP_PSEUDONYME varchar(35) NULL, DRGPP_PRENOM_PSEUDO varchar(35) NULL, DRGPP_DATE_NAISSANCE datetime NULL,
-            DRGPP_DATE_NAISSANCE_NC varchar(4) NULL, DRGPP_LIEU_NAISSANCE varchar(50) NULL, DRGPP_DEPARTEMENT_NAISS varchar(3) NULL, DRGPP_ARROND_NAISSANCE varchar(2) NULL, DRGPP_PAYS varchar(3) NULL,
-            DRGPP_NATIONALITE varchar(15) NULL, DRGPP_ENGAGE_STE varchar(1) NULL, DRGPP_TEXTE_RPPP varchar(max) NULL);
-        CREATE TABLE v2.DIRIGEANT_PM (DRGPM_ID_DRGPM int NOT NULL PRIMARY KEY, DRGPM_ID_DRGNT int NULL, DRGPM_DENOMINATION_USAGE varchar(max) NULL, DRGPM_SIGLE varchar(35) NULL,
-            DRGPM_FORME_JURIDIQUE_UTI varchar(10) NULL, DRGPM_ASSOCIE_UNIQUE bit NULL, DRGPM_NUM_SIREN varchar(9) NULL, DRGPM_CODE_GREFFE varchar(4) NULL, DRGPM_TEXTE_RPPM varchar(max) NULL);
-        CREATE TABLE v2.REPRESENTANT_PM (RPPM_ID_RPPM int NOT NULL PRIMARY KEY, RPPM_ID_DRGPM int NULL, RPPM_ID_ADRBS int NULL, RPPM_CIVILITE varchar(7) NULL, RPPM_PATRONYME varchar(70) NULL,
-            RPPM_PRENOMS_ETAT_CIVIL varchar(70) NULL, RPPM_NOM_USAGE varchar(70) NULL, RPPM_NATIONALITE varchar(15) NULL, RPPM_DATE_NAISSANCE datetime NULL, RPPM_LIEU_NAISSANCE varchar(50) NULL,
-            RPPM_DEPARTEMENT_NAISS varchar(3) NULL, RPPM_ARROND_NAISSANCE varchar(2) NULL, RPPM_PAYS varchar(3) NULL, RPPM_NUM_ORDRE int NULL, RPPM_SUPPRIME bit NOT NULL, RPPM_DENOMINATION varchar(max) NULL,
-            RPPM_FORME_JURIDIQUE_UTI varchar(10) NULL, RPPM_NUM_SIREN varchar(9) NULL, RPPM_CODE_GREFFE varchar(4) NULL, RPPM_ADRESSE_OCCULTEE bit NULL);
-        CREATE TABLE v2.SITUATION_MATRIMO (MTRMN_ID_MTRMN int NOT NULL PRIMARY KEY, MTRMN_ID_INSPP int NULL, MTRMN_ID_ADRBS int NULL, MTRMN_NOM_CONJOINT varchar(35) NULL, MTRMN_NOM_USAGE_CONJOINT varchar(35) NULL,
-            MTRMN_PRENOMS_CONJOINT varchar(70) NULL, MTRMN_DATE_NAISSANCE datetime NULL, MTRMN_DATE_NAISSANCE_NC varchar(4) NULL, MTRMN_LIEU_NAISSANCE_CONJ varchar(50) NULL, MTRMN_DEPART_NAISS_CONJ varchar(3) NULL,
-            MTRMN_ARROND_NAISS_CONJ varchar(2) NULL, MTRMN_PAYS_2 varchar(3) NULL, MTRMN_NATIONALITE varchar(15) NULL, MTRMN_ADRESSE_OCCULTEE bit NULL);
         CREATE TABLE v2.MUTATION_FONDS (MTFND_ID_MTFND int NOT NULL PRIMARY KEY, MTFND_ID_ANACT int NULL, MTFND_ID_ENTRG int NULL, MTFND_TEXTE_ACTE varchar(200) NULL, MTFND_JOURNAL_ANNONCES varchar(5) NULL,
             MTFND_DATE_JAL_1 datetime NULL, MTFND_LIEN_DATES_JAL varchar(2) NULL, MTFND_DATE_JAL_2 datetime NULL, MTFND_MONTANT money NULL);
         CREATE TABLE v2.LOI_1956 (LOI56_ID_LOI56 int NOT NULL PRIMARY KEY, LOI56_ID_ANACT int NULL, LOI56_ID_ENTRG int NULL, LOI56_TEXTE_ACTE varchar(200) NULL, LOI56_JOURNAL_ANNONCES varchar(5) NULL,
@@ -85,8 +70,6 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         CREATE TABLE v2.NOMDOMAINE_PM (NODOMPM_ID_NODOMPM int NOT NULL PRIMARY KEY, NODOMPM_ID_INSPM int NULL, NODOMPM_NOMDOMAINE varchar(120) NULL, NODOMPM_ETAT varchar(8) NULL);
         CREATE TABLE v2.AFFECTATION_PATRIMOINE (AFFPA_ID_AFFPA int NOT NULL PRIMARY KEY, AFFPA_ID_DSRCS int NULL, AFFPA_NUM_ORDRE int NULL, AFFPA_DENOMINATION varchar(max) NULL, AFFPA_OBJET varchar(max) NULL,
             AFFPA_DATE_CLOTURE varchar(4) NULL, AFFPA_DATE_RENONCEMENT datetime NULL, AFFPA_DATE_DEPOT_INITIAL datetime NULL, AFFPA_ID_ADRBS int NULL);
-        CREATE TABLE v2.FONCTION_DIRIGEANT (R_FONCTIONDI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_FONCTIONDI_INFOGREFFE varchar(15) NULL, R_FONCTIONDI_DEVELOPPE_EDIT varchar(100) NULL);
-        CREATE TABLE v2.ENGAGE_STE (R_ENGAGE_STE_VALEUR varchar(1) NOT NULL PRIMARY KEY, R_ENGAGE_STE_INFOGREFFE varchar(15) NULL);
         CREATE TABLE v2.JOURNAL_ANNONCES (R_JOURNALANN_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_JOURNALANN_DEVELOPPE_EDIT varchar(70) NULL);
         CREATE TABLE v2.ROLE_ENTOURAGE (R_ROLEENTOUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ROLEENTOUR_INFOGREFFE varchar(25) NULL, R_ROLEENTOUR_DEVELOPPE_EDIT varchar(255) NULL);
         CREATE TABLE v2.ORIGINE_FONDS (R_ORIGINEFON_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ORIGINEFON_INFOGREFFE varchar(15) NULL, R_ORIGINEFON_DEVELOPPE_EDIT varchar(256) NULL);
@@ -114,12 +97,11 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         INSERT INTO v2.JOURNAL_ANNONCES VALUES ('AFF', 'Les Affiches du Banc');
         INSERT INTO v2.ROLE_ENTOURAGE VALUES ('PE', 'PRECEDENT_EXPLOIT', 'précédent exploitant'), ('LF', 'LOUEUR', 'loueur du fonds'), ('PPRO', 'PRECEDENT_PROPRIO', 'précédent propriétaire'),
             ('XX', 'IMPO', 'ne se transmet pas');
-        INSERT INTO v2.ENGAGE_STE VALUES ('S', 'SEUL');
         INSERT INTO ref.FormeJuridique (Code, Libelle, SiegeEtranger, CodeInfogreffe, LibelleDeveloppe) VALUES ('AS', 'Sté par actions simplifiée', '0', 'SASh', 'Société par actions simplifiée'), ('DE', 'Sté de droit étranger', '1', 'SDEh', 'Société de droit étranger'),
             ('PP', 'Personne Physique', '0', NULL, NULL), ('SA', 'Sté anonyme', '0', 'SAh', 'Société anonyme'), ('RL', 'Sarl', '0', 'SARLh', 'Société à responsabilité limitée');
         INSERT INTO v2.ORIGINE_FONDS VALUES ('C', 'CRE', 'Création'), ('A', 'ACH', 'Achat');
         INSERT INTO v2.MODE_EXPLOITATION VALUES ('D', 'EXPL_DIR', 'Exploitation directe'), ('L', 'LOC_GER', 'Location-gérance');
-        INSERT INTO v2.FONCTION_DIRIGEANT VALUES ('PRPM', 'PREh', 'président'), ('ADM', 'ADMh', 'administrateur'), ('DG', 'DIRGENh', 'directeur général'), ('CCT', 'CACTITh', 'commissaire aux comptes titulaire');
+        INSERT INTO rcs.FonctionDirigeant (Code, CodeInfogreffe, LibelleDeveloppe) VALUES ('PRPM', 'PREh', 'président'), ('ADM', 'ADMh', 'administrateur'), ('DG', 'DIRGENh', 'directeur général'), ('CCT', 'CACTITh', 'commissaire aux comptes titulaire');
         INSERT INTO rcs.TypeMention (Code, AgregatInfogreffe) VALUES ('CAP', 'CAPITAL'), ('RJ', 'JUDICIAIRE'), ('DIV', NULL);
         INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('IMP'), ('PL'), ('R')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
         INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA'), ('GBR')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
@@ -192,18 +174,18 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         INSERT INTO rcs.Exercice (Id, IdDossier, TypeExercice, DateCloture, Ordre, EtatDca) VALUES (61, 1, '1', '20230630', 1, '00'), (62, 1, '2', '20240630', 1, '00');
         SET IDENTITY_INSERT rcs.Exercice OFF;
         -- Les dirigeants, lus dans l'ordre de RIG v2 (1 à 5) et non dans celui de leur saisie ; le sixième est supprimé.
-        INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_ID_ADRBS, DRGNT_FONCTION_DIRIGEANT, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_ADRESSE_OCCULTEE) VALUES
+        INSERT INTO jeu.Dirigeant (Id, IdDossier, IdAdresse, Fonction, Ordre, EstSupprime, EstAdresseOccultee) VALUES
             (70, 1, 7, 'CCT', 5, 0, 0), (71, 1, 2, 'PRPM', 1, 0, 0), (72, 1, 7, 'ADM', 2, 0, 0), (73, 1, 6, 'DG', 3, 0, 1), (74, 1, 2, 'ADM', 4, 0, NULL), (75, 1, 5, 'DG', 100006, 1, 0);
-        INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_PATRONYME, DRGPP_PRENOMS_ETAT_CIVIL, DRGPP_NOM_USAGE, DRGPP_DATE_NAISSANCE, DRGPP_LIEU_NAISSANCE, DRGPP_DEPARTEMENT_NAISS,
-            DRGPP_PAYS, DRGPP_NATIONALITE, DRGPP_ENGAGE_STE, DRGPP_ID_MTRMN, DRGPP_TYPE_CONJOINT) VALUES
-            (701, 71, 'DELAUNAY', 'Andréa', 'DELAUNAY', '19850312', 'GRENOBLE', '38', 'FRA', 'FRA', 'S', NULL, NULL), (703, 73, 'DISCRET', 'Luc', 'PRUDENT', '19800102', 'LYON', '69', 'FRA', 'FRA', NULL, 63, 'C'),
-            (705, 75, 'PARTI', 'Ancien', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
-        INSERT INTO v2.DIRIGEANT_PM VALUES (702, 72, 'HOLDING DU BANC', 'HB', 'RL', 1, '980950646', '9214', 'texte de complément'), (704, 74, 'SANS NUMERO', NULL, 'RL', 0, '', NULL, NULL),
-            (700, 70, 'LES COMPTES JUSTES', NULL, 'SA', 0, '443997325', '6901', NULL);
-        INSERT INTO v2.REPRESENTANT_PM (RPPM_ID_RPPM, RPPM_ID_DRGPM, RPPM_ID_ADRBS, RPPM_CIVILITE, RPPM_PATRONYME, RPPM_PRENOMS_ETAT_CIVIL, RPPM_NOM_USAGE, RPPM_NATIONALITE, RPPM_NUM_ORDRE, RPPM_SUPPRIME, RPPM_ADRESSE_OCCULTEE) VALUES
-            (710, 702, 6, 'MME', 'CACHEE', 'Rose', NULL, 'FRA', 1, 0, 1), (711, 702, 5, 'MR', 'SUPPRIME', 'Jean', NULL, NULL, 2, 1, 0);
+        INSERT INTO jeu.DirigeantPhysique (Id, Patronyme, Prenoms, NomUsage, DateNaissance, LieuNaissance, DepartementNaissance, PaysNaissance, Nationalite, EngagementSociete, IdSituationMatrimoniale, TypeConjoint) VALUES
+            (71, 'DELAUNAY', 'Andréa', 'DELAUNAY', '19850312', 'GRENOBLE', '38', 'FRA', 'FRA', 'S', NULL, NULL), (73, 'DISCRET', 'Luc', 'PRUDENT', '19800102', 'LYON', '69', 'FRA', 'FRA', NULL, 63, '1'),
+            (75, 'PARTI', 'Ancien', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+        INSERT INTO jeu.DirigeantMoral (Id, Denomination, Sigle, FormeJuridique, EstAssocieUnique, Siren, CodeGreffe, TexteRepresentation) VALUES
+            (72, 'HOLDING DU BANC', 'HB', 'RL', 1, '980950646', '9214', 'texte de complément'), (74, 'SANS NUMERO', NULL, 'RL', 0, '', NULL, NULL),
+            (70, 'LES COMPTES JUSTES', NULL, 'SA', 0, '443997325', '6901', NULL);
+        INSERT INTO jeu.Representant (Id, IdDirigeant, IdAdresse, Civilite, Patronyme, Prenoms, NomUsage, Nationalite, Ordre, EstSupprime, EstAdresseOccultee) VALUES
+            (710, 72, 6, 'MME', 'CACHEE', 'Rose', NULL, 'FRA', 1, 0, 1), (711, 72, 5, 'MR', 'SUPPRIME', 'Jean', NULL, NULL, 2, 1, 0);
         -- Le conjoint du dirigeant occulté, au même domicile, sans être marqué lui-même.
-        INSERT INTO v2.SITUATION_MATRIMO (MTRMN_ID_MTRMN, MTRMN_ID_ADRBS, MTRMN_NOM_CONJOINT, MTRMN_PRENOMS_CONJOINT, MTRMN_ADRESSE_OCCULTEE) VALUES (63, 6, 'EPOUSE', 'Nora', 0);
+        INSERT INTO jeu.Situation (Id, IdAdresse, Patronyme, Prenoms, EstAdresseOccultee) VALUES (63, 6, 'EPOUSE', 'Nora', 0);
         INSERT INTO v2.HORS_RESSORT (HRRSS_ID_HRRSS, HRRSS_ID_DSRCS, HRRSS_NUM_ORDRE, HRRSS_CODE_GREFFE, HRRSS_TYPE_RCS, HRRSS_SUPPRIME) VALUES (95, 1, 1, '6901', 'B2', 0), (96, 1, 2, '6901', 'B2', 1), (97, 1, 3, '6901', NULL, 0);
         SET IDENTITY_INSERT rcs.Mention ON;
         INSERT INTO rcs.Mention (Id, IdDossier, Ordre, EstDiffusable, EstDiffusableHistorique, DateMention, TypeMention, NumeroMention) VALUES (1, 1, 1, 0, 1, '20220103', 'DIV', 'F22/000094'), (2, 1, 2, 1, 1, '20230405', 'DIV', 'F23/000012'),

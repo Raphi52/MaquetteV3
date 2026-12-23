@@ -228,11 +228,11 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         """;
 
     private const string Beneficiaires = """
-        SELECT LTRIM(RTRIM(CONCAT(ISNULL(b.BENEF_NOM_USAGE, b.BENEF_PATRONYME), ' ', b.BENEF_PRENOM_ETAT_CIVIL))) AS Nom,
-               b.BENEF_DATE_EFFET, b.BENEF_DEPART_DATE
-        FROM v2.BENEFICIAIRE_EFFECTIF AS b
-        WHERE b.BENEF_ID_DSRCS = @id AND b.BENEF_SUPPRIME = 0
-        ORDER BY b.BENEF_DATE_EFFET DESC, b.BENEF_ID_BENEF
+        SELECT LTRIM(RTRIM(CONCAT(ISNULL(b.NomUsage, b.Patronyme), ' ', b.Prenoms))) AS Nom,
+               b.DateEffet, b.DateDepart
+        FROM rcs.BeneficiaireNomme AS b
+        WHERE b.IdDossier = @id AND b.EstSupprime = 0
+        ORDER BY b.DateEffet DESC, b.Id
         """;
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
@@ -283,8 +283,8 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
             : [];
         var beneficiaires = estDossier
             ? await CriteresConsultation.SousListeAsync(baseGreffe, Beneficiaires,
-                r => [FormeLigne.Texte(r, "Nom"), FormeLigne.Date(FormeLigne.DateDe(r, "BENEF_DATE_EFFET")),
-                      FormeLigne.Date(FormeLigne.DateDe(r, "BENEF_DEPART_DATE"))], ct, new SqlParameter("@id", n))
+                r => [FormeLigne.Texte(r, "Nom"), FormeLigne.Date(FormeLigne.DateDe(r, "DateEffet")),
+                      FormeLigne.Date(FormeLigne.DateDe(r, "DateDepart"))], ct, new SqlParameter("@id", n))
             : [];
         string[] colonnesDepot = ["N° de dépôt", "Date du dépôt", "Clôture de l'exercice", "Pièces"];
         return new FicheEcran(Procedure, id, nom,

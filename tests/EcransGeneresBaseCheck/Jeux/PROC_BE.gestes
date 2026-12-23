@@ -41,7 +41,7 @@ fiche: 1314102
 Identité › Nom d'usage = MARTIN-DURAND
 Identité › Département de naissance = 69
 Identité › Pays de naissance = FRA
-controle: SELECT BENEF_PAYS FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = 1314102 => FRA
+controle: SELECT PaysNaissance FROM rcs.BeneficiaireNomme WHERE Id = 1314102 => FRA
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Beneficiaires d''un dossier' AND IdObjet = '1314102' AND Famille = 'dossier' AND Verbe = 'a modifie' => 1
 ---
 # 5. Le jumeau du bloc 3 : le pays passe en France avec le departement ; la date de naissance aussi.
@@ -104,7 +104,7 @@ message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dan
 fiche: 1314101
 Identité › Département de naissance = 06
 Identité › Lieu de naissance = NICE
-controle: SELECT BENEF_DEPARTEMENT_NAISS + '/' + BENEF_LIEU_NAISSANCE FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = 1314101 => 06/NICE
+controle: SELECT DepartementNaissance + '/' + LieuNaissance FROM rcs.BeneficiaireNomme WHERE Id = 1314101 => 06/NICE
 ---
 # 12. Deux « Saint-Denis » : le departement saisi (974) departage les homonymes (ULT_COMBO_COMMUNE_NAISSANCE.cs:67-73) ; le
 #     tiret devient un espace (:86-88).
@@ -114,7 +114,7 @@ valeur: Identité › Lieu de naissance = Saint-Denis
 valeur: Identité › Département de naissance = 974
 resultat: fait
 message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Département de naissance », « Lieu de naissance » ; demande BE validée.
-controle: SELECT BENEF_DEPARTEMENT_NAISS + '/' + BENEF_LIEU_NAISSANCE FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = 1314101 => 974/SAINT DENIS
+controle: SELECT DepartementNaissance + '/' + LieuNaissance FROM rcs.BeneficiaireNomme WHERE Id = 1314101 => 974/SAINT DENIS
 ---
 # 13. Ne a l'etranger : le lieu est un texte libre, sans recherche de commune (ultLieuNaissanceEtranger, OPE_IDENTITE.cs:126-128).
 geste: Enregistrer
@@ -146,7 +146,7 @@ message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dan
 fiche: 1314101
 Identité › Nationalité = ITA
 Identité › Adresse = 12 rue du Banc · 75001 PARIS
-controle: SELECT BENEF_NATIONALITE FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = 1314101 => ITA
+controle: SELECT Nationalite FROM rcs.BeneficiaireNomme WHERE Id = 1314101 => ITA
 ---
 # 16. L'adresse se choisit dans la recherche d'adresse de RIG v2 (Ult_Adresse.cs:283-301), pas dans la fiche.
 #     Jumeau : bloc 15, l'adresse lue.
@@ -183,7 +183,7 @@ contient: recomposition par KBisXML2PDF)
 # KbisNonRegenere du geste) ; l'ajout et la suppression posent desormais un message dans la file du greffe (rec.FileMessageBatch). Le numero
 # de ce message (une identite) ne se fige pas dans le texte : « contient: » ; le banc le relit dans la file (controles ci-dessous).
 # Le numero du message est celui de la file (rec.FileMessageBatch) : le banc le lit dans les controles, pas dans le texte.
-controle: SELECT CONCAT(BENEF_ID_BENEF, '|', BENEF_ID_DSRCS, '|', CONVERT(int, BENEF_SUPPRIME), '|', BENEF_PAYS, '|', BENEF_LIEU_NAISSANCE) FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_PATRONYME = 'LEBLANC' => 1600115|1314001|0|ITA|Rome
+controle: SELECT CONCAT(Id, '|', IdDossier, '|', CONVERT(int, EstSupprime), '|', PaysNaissance, '|', LieuNaissance) FROM rcs.BeneficiaireNomme WHERE Patronyme = 'LEBLANC' => 1600115|1314001|0|ITA|Rome
 controle: SELECT CONCAT(DMND_CODE_PROSS, DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', DMND_ID_DSRCS) FROM v2.DEMANDE WHERE DMND_NOM = 'Ajout bénéficiaire effectif BE ALPHA SAS' => BEV|2027B14001|1314001
 # La demande BE de l'ajout a son arrivee et sa ligne du rapport general (Demande.CreateDemande, Demande.cs:479-517 ; lot 18 du plan) : arrivee AUT,
 # paiement joint 0, numero ARRD de 11 caracteres (A2633000103, RIG_DEV), datee du jour (dbo.ARRIVEE de la copie RIG_DEV du 04/12/2026).
@@ -205,7 +205,7 @@ ids: 1600115
 resultat: fait
 contient: Bénéficiaire LEBLANC Marie supprimé du dossier 2027 B 14001 dans la base du greffe ; demande BE validée ; le Kbis XML du dossier est demandé à RIG v2 (message batch n°
 contient: recomposition par KBisXML2PDF)
-controle: SELECT COUNT(*) FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = 1600115 => 0
+controle: SELECT COUNT(*) FROM rcs.BeneficiaireNomme WHERE Id = 1600115 => 0
 controle: SELECT CONCAT(DMND_CODE_PROSS, DMND_ETAT_DEMANDE) FROM v2.DEMANDE WHERE DMND_NOM = 'Bénéficiaires effectifs BE ALPHA SAS' => BEV
 # La suppression pose son propre Kbis dans la file : le second message de ce dossier (le premier, celui de l'ajout du bloc 18). Le refus du
 # bloc 19 n'a rien posé : le compte est bien 2.

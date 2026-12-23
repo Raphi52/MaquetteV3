@@ -122,7 +122,7 @@ public sealed class ReglesDirigeants : IReglesImport
             DesDeux("CODE_GREFFE", "CodeGreffe"), DesDeux("NUM_GESTION", "NumeroGestion"), Physique("CODE_SITUATION", "CodeSituation", code: true),
             Physique("TYPE_CONJOINT", "TypeConjoint", code: true), Physique("NOM_CONJOINT", "NomConjoint"), De("EstSousTutelle", "ISNULL(dpp.DRGPP_TUTELLE, 0)"),
             De("EstSousCuratelle", "ISNULL(dpp.DRGPP_CURATELLE, 0)"), Physique("CHAMBRE_METIER", "ChambreMetiers"),
-            De("TexteRepresentation", "COALESCE(dpm.DRGPM_TEXTE_RPPM, dpp.DRGPP_TEXTE_RPPP)"),
+            De("TexteRepresentation", "COALESCE(dpm.DRGPM_TEXTE_RPPM, dpp.DRGPP_TEXTE_RPPP)"), De("IdPhysiqueV2", "dpp.DRGPP_ID_DRGPP", "son numero DIRIGEANT_PP, que TNS vise"),
         ])
         {
             Jointure = $"{SaLigne} LEFT JOIN dbo.ACTION_RCS AS act ON act.ACTRC_ID_ACTRC = DRGNT_ID_ACTRC", Jointes = SesLignes,
@@ -262,13 +262,22 @@ public static class Dirigeants
             ("DIRECTION_ADMINI", "EstDirection"), ("SURVEILLANCE", "EstSurveillance"), ("CONTROLE_EXTERNE", "EstControleExterne"), ("DATE_ENTREE", "DateEntree"), ("SUPPRIM_DATE_FIN", "DateFin"),
             ("DATE_EXPIRATION", "DateExpiration"), ("SUPPRIME", "EstSupprime"), ("MODIF_DIRIGEANT_CFE", "ModificationCfe"), ("DATE_EFFET_MODIF", "DateEffetModification"),
             ("NUM_INFOGREFFE", "NumeroInfogreffe"),
-        ])),
+        ]))
+        {
+            // Le SIREN et l'immatriculation d'une societe dirigeante sont sur sa ligne DIRIGEANT_PM, ou RIG v2 les lit ; sa nature est celle de la personne.
+            Rendues = new()
+            {
+                ["DRGNT_PERSONNE_PHYSIQUE"] = "f.EstPhysique", ["DRGNT_NUM_SIREN"] = "CASE WHEN f.EstPhysique = 1 THEN f.Siren END",
+                ["DRGNT_NUM_GESTION"] = "CASE WHEN f.EstPhysique = 1 THEN f.NumeroGestion END", ["DRGNT_CODE_GREFFE"] = "CASE WHEN f.EstPhysique = 1 THEN f.CodeGreffe END",
+                ["DRGNT_MONTANT_PATICIPATION"] = "CAST(NULL AS decimal(19, 2))",   // un champ de la fiche que RIG v2 n'a jamais rempli : 367 522 lignes vides
+            },
+        },
         LePhysique = new("DIRIGEANT_PP", "DirigeantNomme", "DRGPP_ID_DRGPP", Sous("DRGPP_",
         [
             ("ID_DRGPP", "Id"), ("ID_DRGNT", "Id"), ("ID_MTRMN", "IdSituationMatrimoniale"), .. EtatCivil, ("PRENOM_USAGE", "Prenom"), ("PSEUDONYME", "Pseudonyme"),
             ("PRENOM_PSEUDO", "PrenomPseudonyme"), ("SURNOM", "Surnom"), ("DATE_NAISSANCE_NC", "NaissanceNonControlee"), ("NUM_GESTION", "NumeroGestion"), ("NOM_CONJOINT", "NomConjoint"),
             ("TYPE_CONJOINT", "TypeConjoint"), ("CODE_SITUATION", "CodeSituation"), ("TUTELLE", "EstSousTutelle"), ("CURATELLE", "EstSousCuratelle"), ("CHAMBRE_METIER", "ChambreMetiers"),
-            ("TEXTE_RPPP", "TexteRepresentation"),
+            ("TEXTE_RPPP", "TexteRepresentation"), ("ID_LIGNE_V2", "IdPhysiqueV2"),   // ce que v2.TNS vise encore
         ])) { Filtre = "f.EstPhysique = 1" },
         LaMorale = new("DIRIGEANT_PM", "DirigeantNomme", "DRGPM_ID_DRGPM", Sous("DRGPM_",
         [

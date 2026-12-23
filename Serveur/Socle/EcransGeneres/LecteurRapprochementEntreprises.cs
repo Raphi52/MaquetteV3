@@ -49,7 +49,7 @@ internal sealed class LecteurRapprochementEntreprises : IRechercheEcran, IFicheE
     /// <summary>La requête ; « /*filtre*/ » reçoit la liste d'ouverture (doublons, plusieurs dossiers) ou la recherche.</summary>
     private const string Requete = $"""
         WITH doublons AS (
-            SELECT LTRIM(RTRIM(SirenDeclare)) AS Siren, COUNT(*) AS Entreprises FROM rcs.Identite
+            SELECT LTRIM(RTRIM(SirenDeclare)) AS Siren, COUNT(*) AS Entreprises FROM rcs.Identite AS i JOIN rcs.Personne AS p ON p.Id = i.IdPersonne AND p.EstEntreprise = 1
             WHERE EstCourante = 1 AND LEN(LTRIM(RTRIM(SirenDeclare))) = 9 GROUP BY LTRIM(RTRIM(SirenDeclare)) HAVING COUNT(*) > 1),
         dossiers AS (
             SELECT i.IdPersonne, COUNT(*) AS Dossiers FROM rcs.Dossier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite WHERE d.Genre = 'Rcs' GROUP BY i.IdPersonne)

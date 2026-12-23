@@ -85,7 +85,7 @@ public static partial class LectureInformationsDossier
             if (ModeleNeuf.DeV2(table) is { } neuve)
                 return await LireNeuveAsync(neuve, $"SELECT {neuve.ColonnesSousNomsV2("x")} FROM {neuve.Cible} AS x WHERE {string.Join(" OR ",
                     liens.Select(l => (V3: neuve.ColonneV3($"{prefixe}_{l.Colonne}")!, Cles: l.Cles.OfType<int>().Distinct().ToArray())).Where(l => l.Cles.Length > 0)
-                         .Select(l => $"x.{l.V3} IN ({string.Join(", ", l.Cles)}) AND {neuve.FiltreSur("x")}"))}", table, prefixe + "_" + cle, neuve.NomsV3);
+                         .Select(l => $"x.{l.V3} IN ({string.Join(", ", l.Cles)}) AND {neuve.FiltreSur("x")}"))}", table, prefixe + "_" + cle, neuve.NomsCorrigeables);
             await using var r = await LectureV2.LireAsync(baseGreffe, tx, $"SELECT x.* FROM v2.{table} AS x WHERE {string.Join(" OR ", conditions)}", ct);
             if (source is not null && r.HasRows) source.Decrire(table, prefixe + "_" + cle, r.GetColumnSchema());
             var lues = new List<Ligne>();
@@ -130,8 +130,8 @@ public static partial class LectureInformationsDossier
             .Where(m => m.Colonnes.GetValueOrDefault("MONTANT") is not -1m).ToList();
         var entourage = ParOrdre(await Lire("ENTOURAGE", "ENTRG", "ID_ENTRG", ("ID_INSPM", Ids(morales)), ("ID_ETBLS", Ids(etablissements)), ("ID_ANACT", Ids(branches)),
             ("ID_ENTRG", Cles(locations, "ID_ENTRG").Concat(Cles(mutations, "ID_ENTRG")))));
-        var situations = await Lire("SITUATION_MATRIMO", "MTRMN", "ID_MTRMN", ("ID_INSPP", Ids(physiques)), ("ID_MTRMN", Cles(dirigeantsPp, "ID_MTRMN")));
-        var tns = await Lire("TNS", "TNS", "ID_TNS", ("ID_INSPP", Ids(physiques)), ("ID_DRGPP", Ids(dirigeantsPp)));
+        var situations = await Lire("SITUATION_MATRIMO", "MTRMN", "ID_MTRMN", ("ID_INSPP", duDossier), ("ID_MTRMN", Cles(dirigeantsPp, "ID_MTRMN")));
+        var tns = await Lire("TNS", "TNS", "ID_TNS", ("ID_INSPP", Ids(physiques)), ("ID_DRGPP", Cles(dirigeantsPp, "ID_LIGNE_V2")));
 
         var textes = new Textes(schema.References);
         // Qui est qui : le nom d'une ligne nomme souvent celle dont elle depend.
@@ -141,7 +141,7 @@ public static partial class LectureInformationsDossier
             ? Joindre(textes.Lu(e, "TYPE_ADRESSE"), e.Premier("ENSEIGNE", "NOM_COMMERCIAL") is { Length: > 0 } enseigne ? enseigne : textes.Lu(e, "ID_ADRBS")) : "";
         string DeLaBranche(int? id) => Etablissement(branches.FirstOrDefault(b => b.Id == id)?.Cle("ID_ETBLS"));
         string Mention(Ligne? m) => m is null ? "" : Joindre(("Mention " + m.Texte("NUM_MENTION")).TrimEnd(), DuJour(m.Date("DATE_MENTION")));
-        string DuTns(Ligne? t) => t is null ? "" : t.Cle("ID_DRGPP") is { } pp ? Personne(dirigeantsPp.FirstOrDefault(p => p.Id == pp)) : Personne(physiques.FirstOrDefault(p => p.Id == t.Cle("ID_INSPP")));
+        string DuTns(Ligne? t) => t is null ? "" : t.Cle("ID_DRGPP") is { } pp ? Personne(dirigeantsPp.FirstOrDefault(p => p.Cle("ID_LIGNE_V2") == pp)) : Personne(physiques.FirstOrDefault(p => p.Id == t.Cle("ID_INSPP")));
         string ParMention(Ligne l) => Mention(mentions.FirstOrDefault(m => m.Id == l.Id));
 
         Bloc[] blocs =
@@ -154,7 +154,7 @@ public static partial class LectureInformationsDossier
             new("CONTRAT_APPUI", await Lire("CONTRAT_APPUI", "COAPP", "ID_COAPP", ("ID_DSRCS", duDossier)), c => c.Texte("DENOMINATION")),
             new("INSCRIT_PP", physiques, Personne),
             new("INSAISISSABILITE", await Lire("INSAISISSABILITE", "INSAI", "ID_INSAI", ("ID_INSPP", duDossier)), _ => "Déclaration"),
-            new("SITUATION_MATRIMO", situations, s => dirigeantsPp.FirstOrDefault(p => p.Cle("ID_MTRMN") == s.Id) is { } p ? Personne(p) : Personne(physiques.FirstOrDefault(x => x.Id == s.Cle("ID_INSPP")))),
+            new("SITUATION_MATRIMO", situations, s => dirigeantsPp.FirstOrDefault(p => p.Cle("ID_MTRMN") == s.Id) is { } p ? Personne(p) : Personne(physiques.FirstOrDefault())),
             new("TNS", tns, DuTns),
             new("TNS_BENEFICIAIRE", ParOrdre(await Lire("TNS_BENEFICIAIRE", "TNSBE", "ID_TNSBE", ("ID_TNS", Ids(tns)))),
                 b => Joindre(Personne(b), DuTns(tns.FirstOrDefault(t => t.Id == b.Cle("ID_TNS"))) is { Length: > 0 } de ? "ayant droit de " + de : "")),
@@ -212,7 +212,7 @@ public static partial class LectureInformationsDossier
             $"SELECT TOP (1) {neuve.ColonnesSousNomsV2("s")} FROM {neuve.Cible} AS s WHERE s.NumeroGestion = @numero AND {neuve.FiltreSur("s")} ORDER BY s.Id DESC", ct,
             new SqlParameter("@numero", SqlDbType.VarChar) { Value = CriteresConsultation.Numero(numero) });
         if (!await r.ReadAsync(ct)) return null;
-        source?.Decrire("DOSSIER_RCS", "Id", r.GetColumnSchema(), neuve.Cible, neuve.NomsV3);
+        source?.Decrire("DOSSIER_RCS", "Id", r.GetColumnSchema(), neuve.Cible, neuve.NomsCorrigeables);
         return LigneDe(r, "DSSRC_ID_DSRCS");
     }
 
@@ -245,8 +245,8 @@ public static partial class LectureInformationsDossier
             tables.Add(table);
             if (!r.IsDBNull(1) && !r.IsDBNull(2)) references[table] = new(table, $"[v2].[{table.Replace("]", "]]")}]", r.GetString(1), r.GetString(2));
         }
-        // Les listes du modèle cible : leur table neuve, à la place de leur copie v2.* (que le lot 10 retire).
-        foreach (var (nom, table) in ListeDeCodes.Neuves) references[nom] = new(nom, table, "Code", "Libelle");
+        // Les listes du modèle cible : leur table neuve, ou leurs libellés dans le code, à la place de leur copie v2.* (que le lot 10 retire).
+        foreach (var (nom, table) in ListeDeCodes.Neuves.Concat(ListeDeCodes.Fermees)) references[nom] = new(nom, table, "Code", "Libelle");
         return (tables, references);
     }
 
@@ -293,6 +293,9 @@ public static partial class LectureInformationsDossier
         /// <summary>Ces codes-là se disent par leur numéro : l'extrait Kbis imprime « 9312Z », un greffier dit « 3801 ». Le libellé suit.</summary>
         private static readonly HashSet<string> AvecLeCode = new(StringComparer.Ordinal) { "CODE_NAF", "CODE_APE", "CODE_GREFFE" };
 
+        /// <summary>Les parts d'un bénéficiaire effectif, des décimaux depuis RCS-009.</summary>
+        private static readonly HashSet<string> Pourcentages = [.. ReglesBeneficiaires.Parts.Select(p => p.V2.ToUpperInvariant())];
+
         /// <summary>« CODE_GREFFE_2 » se lit dans CODE_GREFFE, « PAYS_3 » dans PAYS, « TYPE_AFFILIATION_REGIME_VALEUR » dans TYPE_AFFILIATION_REGIME (sa clé étrangère).</summary>
         private TableDeReference? Reference(string colonne)
             => references.GetValueOrDefault(Suffixe().Replace(colonne, ""));
@@ -335,6 +338,7 @@ public static partial class LectureInformationsDossier
             bool oui => oui ? "Oui" : "Non",
             DateTime jour => FormeLigne.Date(jour),
             // Un prix comme l'extrait Kbis l'imprime (Pont/ApercuKbis.cs) ; un pourcentage sans zeros inutiles.
+            decimal part when Pourcentages.Contains(colonne) => part.ToString("#,##0.####", Francais),
             decimal montant => montant.ToString("N2", Francais),
             double part => part.ToString("#,##0.####", Francais),
             string texte => DuTexte(colonne, texte.Replace("\r\n", "\n", StringComparison.Ordinal).Trim()),

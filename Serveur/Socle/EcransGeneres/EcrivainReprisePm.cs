@@ -281,14 +281,12 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
     }
 
     /// <summary>
-    /// Les lignes de l'historique RBE d'une demande : v2.RBE_DATA à son identifiant (idDmnd) et rattachées à un dossier (idDsrcs), comme la vue
-    /// ViewRbeData que lit RIG v2 (BaseDeDonnées\RigDatabase\dbo\Views\ViewRbeData.sql, « WHERE idDsrcs is not null »). 0 sans table RBE_DATA.
+    /// Les réponses du registre des bénéficiaires reçues pour une demande (rcs.DeclarationRbe) et rattachées à un dossier, comme la vue
+    /// ViewRbeData que lit RIG v2 (BaseDeDonnées\RigDatabase\dbo\Views\ViewRbeData.sql, « WHERE idDsrcs is not null »).
     /// </summary>
     private static async Task<int> LignesRbeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.RBE_DATA", ct);
-        if (!colonnes.Contains("idDmnd") || !colonnes.Contains("idDsrcs")) return 0;
-        return Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.RBE_DATA WHERE idDmnd = @demande AND idDsrcs IS NOT NULL",
+        return Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM rcs.DeclarationRbe WHERE IdDemande = @demande AND IdDossier IS NOT NULL",
             ct, new SqlParameter("@demande", idDemande)), System.Globalization.CultureInfo.InvariantCulture);
     }
 
