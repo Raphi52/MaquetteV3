@@ -84,6 +84,9 @@ internal static partial class RejouerFormalite
         var parColonne = new Dictionary<string, int>(StringComparer.Ordinal);
         var bilan = new SortedDictionary<string, (int Rejouees, int Identiques, int Refusees)>(StringComparer.Ordinal);
         var reclamees = 0;
+        // Chaque demande se rejoue a sa date de travail : celle du greffe revient a la fin, un autre rejeu sur le meme jeu la lit.
+        var dateDuGreffe = (await LireAsync(v3, "SELECT DateTravail, DateFraicheur FROM ref.DateTravail WHERE Code = 'WINS'")).Single();
+        await using var remise = new ALaFin(() => ExecuterSqlAsync(v3, "UPDATE ref.DateTravail SET DateTravail = @t, DateFraicheur = @f WHERE Code = 'WINS';", ("@t", dateDuGreffe["DateTravail"]), ("@f", dateDuGreffe["DateFraicheur"])));
         foreach (var id in demandes)
         {
             var d = (await LireAsync(v2, "SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", id))).SingleOrDefault();
@@ -162,6 +165,12 @@ internal static partial class RejouerFormalite
         sortie.WriteLine($"  lignes comparees : {string.Join(", ", _comparees.Where(c => c.Value > 0).Select(c => $"{c.Key} {c.Value}"))}");
         foreach (var (colonne, n) in parColonne.OrderByDescending(p => p.Value)) sortie.WriteLine($"  {n,5} {colonne}");
         return bilan.Values.Any(b => b.Refusees > 0) ? 1 : parColonne.Count > 0 ? 4 : 0;
+    }
+
+    /// <summary>Ce qui se remet en place a la sortie, meme sur une erreur.</summary>
+    private sealed class ALaFin(Func<Task> remettre) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync() => await remettre();
     }
 
     /// <summary>La radiation defaite : sa formalite, son acte, elle-meme. Rend sa date, la date de travail de ce jour-la.</summary>
