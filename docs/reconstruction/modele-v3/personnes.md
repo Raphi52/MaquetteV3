@@ -144,6 +144,20 @@ jour où une entreprise de même SIREN et de même nom est créée.
 restée sur l'ancien au premier changement) ; `rcs.DivergenceRapport` ; `rcs.Personne.EstEntreprise` ; `rcs.Dirigeant.IdPhysiqueV2`, l'ancien numéro que vise encore la
 déclaration sociale (`v2.TNS`), à retirer avec elle.
 
+**Ce que l'agent voit de différent.** Sur la fiche, la ligne « Dirigeants » d'une société dirigeante montre toujours son SIREN et son greffe : ceux de sa ligne personne
+morale, que le Kbis imprime déjà. RIG v2 ne recopiait ce SIREN qu'une fois sur dix (4 103 sur 35 663), et mettait 751 fois le greffe du dossier à la place du sien.
+Et « Personne physique » ne se corrige plus : c'est la nature de la personne. Tout le reste de la fiche est identique (`temoins.md`, lignes « lot 26 »).
+
+Le même dossier (neuf dirigeants, dont trois sociétés, et trois bénéficiaires), sur la même copie de RIG_DEV. Personnes physiques masquées après la comparaison.
+
+| | Avant | Après | Différence |
+|---|---|---|---|
+| La fiche et le haut du Kbis | ![avant](personnes/avant-fiche-dirigeants.png) | ![après](personnes/apres-fiche-dirigeants.png) | Kbis : 0 pixel. Fiche : les compteurs, deux champs de plus (SIREN, greffe) par société dirigeante |
+| La suite du Kbis et les bénéficiaires | ![avant](personnes/avant-kbis-dirigeants.png) | ![après](personnes/apres-kbis-dirigeants.png) | Kbis : l'heure d'impression. Fiche : le même compteur |
+
+**Une saisie faite dans la base de développement ne suit pas.** L'import part de RIG v2 : la divergence n° 8, terminée à la main dans la V3 le 03/12/2026,
+est de nouveau à traiter ; les quatre dossiers créés à la main (§ 8) perdent leurs cinq dirigeants et leurs quatre bénéficiaires.
+
 **Un point non éprouvé sur des données réelles.** RIG v2 gardait à part des compléments d'adresse (bâtiment, boîte postale) : 1 611 dans RIG_DEV
 (`modele-cible.md` § 3.3). L'import les remet dans l'adresse ; s'il y en a plusieurs différents, il s'arrête et le dit. La copie n'a aucun de ces cas.
 
@@ -170,6 +184,12 @@ déclaration sociale (`v2.TNS`), à retirer avec elle.
 
 ## 8. Bancs
 
+### Inscrits, dirigeants, bénéficiaires (lot 26)
+
+@@BANCS26@@
+
+### Personnes, noms, adresses (lot 17)
+
 Joués le 22/12/2026 sur l'état livré, sur des bases jetables.
 
 | Banc | Résultat |
@@ -181,7 +201,7 @@ Joués le 22/12/2026 sur l'état livré, sur des bases jetables.
 | RecopieFichesCheck | 1 rouge : `CNEND_DEPLACABLE_CHOSES_FONGIBLES` absente de la correspondance. **Même rouge avant le lot** |
 | AnalyseDcaCheck, AnalyseDcaFiabiliteCheck, AnalyseDcaStockageCheck, AnalyseDcaJarvitelCheck | **non joués** : ils lisent la base de développement partagée sans tenir compte de `RIGV3_DONNEES_DEV`, et les deux derniers y joueraient ces migrations |
 
-Le plafond de `LecturesV2Check` ne bouge pas (706) : ce lot a remplacé des lectures de `rec.*`, que ce banc ne compte pas. Il baissera avec le § 6.
+Le plafond de `LecturesV2Check` ne bouge pas (706) : ce lot a remplacé des lectures de `rec.*`, que ce banc ne compte pas. Le lot 26 (§ 6) l'a baissé.
 
 Quatre dossiers et huit établissements ont été créés à la main dans la base de développement après sa copie. RIG v2 ne les connaît pas, l'import ne les
 reprend donc pas : leur nom ou leur adresse ne s'y affichera plus.
