@@ -191,7 +191,7 @@ public static class MessagesExtelia
                                               string reference, DateTime? payeLe, CancellationToken ct)
     {
         int? client;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) CLIEN_ID_CLIEN FROM v2.CLIENT WHERE CLIEN_NUMERO_COMPTE = '99999999' ORDER BY CLIEN_ID_CLIEN", ct))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE NumeroCompte = '99999999' ORDER BY Id", ct))
             client = await r.ReadAsync(ct) ? r.GetInt32(0) : null;
         if (client is null) throw new InvalidOperationException("le client d'attente (compte 99999999) manque dans la base du greffe : le paiement ne peut pas être enregistré");
         var id = await EcransMain.EcritureEncaissements.EcrireAsync(geste, montant, geste.Maintenant, payeur, null, "VICB", null, commentaire,

@@ -123,7 +123,7 @@ internal static partial class BancJudiciaire
             if ((await Lire(b.Greffe, "SELECT OBJECT_ID(@t) AS i", ("@t", "v2." + t)))[0]["i"] is not null) await Lire(b.Greffe, $"DROP TABLE v2.{t}");
             await Copier(b, $"SELECT TOP (0) * FROM dbo.{t}", "v2." + t);
         }
-        await Copier(b, "SELECT * FROM dbo.CLIENT WHERE CLIEN_NUMERO_COMPTE = '99999999'", "v2.CLIENT");
+        await Copier(b, "SELECT CLIEN_ID_CLIEN Id, CLIEN_NUMERO_COMPTE NumeroCompte, CLIEN_NOM Nom, CLIEN_TYPE Type, CONVERT(bit, 0) EstComptePc, CONVERT(bit, 0) EstCompteWeb FROM dbo.CLIENT WHERE CLIEN_NUMERO_COMPTE = '99999999'", "rec.Client");
         await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE FROM dbo.INSTANCE", "v2.INSTANCE");
     }
 
