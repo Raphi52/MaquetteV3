@@ -23,7 +23,7 @@ internal static class DirigeantsV2
     /// <summary>Un dirigeant personne morale saisi : sa fonction (code de RIG v2), sa denomination, sa forme (code), son SIREN, son siege ; son
     /// representant permanent, facultatif.</summary>
     internal sealed record DirigeantPm(string Fonction, string Denomination, string Forme, string? Siren, string Voie, string CodePostal, string Commune,
-                                       Representant? Representant, int? Rang = null, string? Greffe = null);
+                                       Representant? Representant, int? Rang = null, string? Greffe = null, string Pays = "FRA");
 
     /// <summary>Le rang, facultatif, d'un dirigeant personne morale parmi tous les dirigeants (rcs.Dirigeant.Ordre) ; vide : après les personnes physiques.</summary>
     internal const string ColonneRang = "Rang";
@@ -33,14 +33,14 @@ internal static class DirigeantsV2
 
     /// <summary>Le representant permanent d'un dirigeant personne morale (REPRESENTANT_PM : son identite et son domicile).</summary>
     internal sealed record Representant(string Civilite, string Nom, string Prenoms, DateTime Naissance, string Lieu, string Nationalite,
-                                        string DomVoie, string DomCp, string DomCommune);
+                                        string DomVoie, string DomCp, string DomCommune, string? NomUsage = null, string? Departement = null, string? Pays = null, string DomPays = "FRA");
 
     /// <summary>Les colonnes des deux grilles, au mot pres des descripteurs (Pont/EcransGeneres/Formalites.cs).</summary>
     internal const string ColonneFonction = "Fonction", ColonneDenomination = "Dénomination", ColonneForme = "Forme juridique", ColonneSiren = "SIREN",
-                          ColonneSiegeVoie = "Siège — voie", ColonneSiegeCp = "Siège — code postal", ColonneSiegeCommune = "Siège — commune",
+                          ColonneSiegeVoie = "Siège — voie", ColonneSiegeCp = "Siège — code postal", ColonneSiegeCommune = "Siège — commune", ColonneSiegePays = "Siège — pays",
                           ColonnePm = "Dirigeant personne morale n°", ColonneCivilite = "Civilité", ColonneNom = "Nom", ColonnePrenoms = "Prénoms",
                           ColonneNaissance = "Date de naissance", ColonneLieu = "Lieu de naissance", ColonneNationalite = "Nationalité",
-                          ColonneDomVoie = "Domicile — voie", ColonneDomCp = "Domicile — code postal", ColonneDomCommune = "Domicile — commune";
+                          ColonneDomPays = "Domicile — pays", ColonneDomVoie = "Domicile — voie", ColonneDomCp = "Domicile — code postal", ColonneDomCommune = "Domicile — commune";
 
     internal static readonly string[] ColonnesPm =
         [ColonneFonction, ColonneDenomination, ColonneForme, ColonneSiren, ColonneSiegeVoie, ColonneSiegeCp, ColonneSiegeCommune];
@@ -70,9 +70,11 @@ internal static class DirigeantsV2
         foreach (var l in lignesPm)
         {
             void Rouge(string message) => erreurs.Add(IssueGeste.Champ(etape, champPm, $"Ligne {l.Rang} : {message}"));
-            var manquants = ColonnesPm.Where(c => c != ColonneSiren && l[c].Length == 0).ToList();
+            var (pays, refusPays) = await PaysAsync(geste, l[ColonneSiegePays], ct);
+            var manquants = ColonnesPm.Where(c => c != ColonneSiren && l[c].Length == 0 && !(c == ColonneSiegeCp && pays != "FRA")).ToList();
             if (manquants.Count > 0) { Rouge(Manquent(manquants)); continue; }
             var refusee = false;
+            if (refusPays is not null) { Rouge(refusPays); refusee = true; }
             if (await FonctionAsync(geste, l[ColonneFonction].ToUpperInvariant(), ct) is null)
             {
                 Rouge($"la fonction « {l[ColonneFonction]} » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT).");
@@ -89,7 +91,7 @@ internal static class DirigeantsV2
                 Rouge(erreurSiren);
                 refusee = true;
             }
-            if (!CodePostalFrancais(l[ColonneSiegeCp]))
+            if (pays == "FRA" && !CodePostalFrancais(l[ColonneSiegeCp]))
             {
                 Rouge($"le code postal du siège « {l[ColonneSiegeCp]} » doit compter cinq chiffres.");
                 refusee = true;
@@ -103,7 +105,7 @@ internal static class DirigeantsV2
             if (refusee) continue;
             rangs[l.Rang] = lus.Count;
             lus.Add(new DirigeantPm(l[ColonneFonction].ToUpperInvariant(), l[ColonneDenomination], l[ColonneForme].ToUpperInvariant(), siren.Length > 0 ? siren : null,
-                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang, l[ColonneGreffePm] is { Length: > 0 } greffe ? greffe : null));
+                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang, l[ColonneGreffePm] is { Length: > 0 } greffe ? greffe : null, pays));
         }
         foreach (var l in ListeSaisie.Lire(texteRepresentants, etape, champRepresentants, erreurs))
         {
@@ -161,24 +163,31 @@ internal static class DirigeantsV2
             ["Civilite"] = "PM", ["Denomination"] = pm.Denomination, ["FormeJuridique"] = pm.Forme, ["SirenDeclare"] = pm.Siren,
         }, new Dictionary<string, object?>
         {
-            ["IdAdresse"] = await AdresseAsync(geste, "", "", pm.Voie, "", pm.CodePostal, pm.Commune, ct), ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Ordre"] = ordre,
+            ["IdAdresse"] = await AdresseAsync(geste, "", "", pm.Voie, "", pm.CodePostal, pm.Commune, ct, pm.Pays), ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Ordre"] = ordre,
             ["Fonction"] = pm.Fonction, ["ModificationCfe"] = modifCfe, ["NumeroInfogreffe"] = infogreffe, ["DateEntree"] = effet, ["DateEffetModification"] = effet,
             ["EstAdresseOccultee"] = occultee, ["CodeGreffe"] = pm.Greffe,
         }, ct);
-        if (pm.Representant is { } rp)
-        {
-            var identite = await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Physique, new Dictionary<string, object?>
-            {
-                ["Civilite"] = rp.Civilite, ["Patronyme"] = rp.Nom, ["NomUsage"] = rp.Nom, ["Prenoms"] = rp.Prenoms, ["Nationalite"] = rp.Nationalite,
-                ["DateNaissance"] = rp.Naissance, ["LieuNaissance"] = rp.Lieu,
-            }, ct, entreprise: false);
-            await geste.InsererAsync("rcs.RepresentantPermanent", "Id", new Dictionary<string, object?>
-            {
-                ["IdDirigeant"] = idDirigeant, ["IdIdentite"] = identite, ["Ordre"] = 1,
-                ["IdAdresse"] = await AdresseAsync(geste, "", "", rp.DomVoie, "", rp.DomCp, rp.DomCommune, ct),
-            }, ct);
-        }
+        if (pm.Representant is { } rp) await EcrireRepresentantAsync(geste, idDirigeant, rp, null, ct);
         return idDirigeant;
+    }
+
+    /// <summary>Le representant permanent <paramref name="rp"/> de la societe dirigeante <paramref name="idDirigeant"/>, a la suite de ceux qui le sont encore ;
+    /// <paramref name="modifCfe"/> : « N » quand une modification le fait arriver.</summary>
+    internal static async Task EcrireRepresentantAsync(GesteEnCours geste, int idDirigeant, Representant rp, string? modifCfe, CancellationToken ct)
+    {
+        var identite = await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Physique, new Dictionary<string, object?>
+        {
+            ["Civilite"] = rp.Civilite, ["Patronyme"] = rp.Nom, ["NomUsage"] = rp.NomUsage ?? rp.Nom, ["Prenoms"] = rp.Prenoms, ["Nationalite"] = rp.Nationalite,
+            ["DateNaissance"] = rp.Naissance, ["LieuNaissance"] = rp.Lieu, ["DepartementNaissance"] = rp.Departement, ["PaysNaissance"] = rp.Pays,
+        }, ct, entreprise: false);
+        int ordre;
+        await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(Ordre), 0) + 1 FROM rcs.RepresentantPermanent WHERE IdDirigeant = @d AND EstSupprime = 0", ct, new SqlParameter("@d", idDirigeant)))
+            ordre = await r.ReadAsync(ct) ? r.GetInt32(0) : 1;
+        await geste.InsererAsync("rcs.RepresentantPermanent", "Id", new Dictionary<string, object?>
+        {
+            ["IdDirigeant"] = idDirigeant, ["IdIdentite"] = identite, ["Ordre"] = ordre, ["ModificationCfe"] = modifCfe,
+            ["IdAdresse"] = await AdresseAsync(geste, "", "", rp.DomVoie, "", rp.DomCp, rp.DomCommune, ct, rp.DomPays),
+        }, ct);
     }
 
     /// <summary>Un dirigeant entre en fonction : qui il est (<paramref name="identite"/>, les colonnes de rcs.Identite), et la fonction qu'il exerce dans le dossier
@@ -253,24 +262,42 @@ internal static class DirigeantsV2
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : null;
     }
 
-    /// <summary>Une adresse en France (rcs.Adresse = ADRESSE_BASE) : une adresse identique est reprise, sinon creee (comme
+    /// <summary>Le code du pays saisi (PAYS de RIG v2 : son code ISO « ITA », ou son libelle « Italie ») ; vide : la France. Refuse un pays inconnu.</summary>
+    internal static async Task<(string Code, string? Refus)> PaysAsync(GesteEnCours geste, string saisi, CancellationToken ct)
+    {
+        var pays = saisi.Trim();
+        if (pays.Length == 0) return ("FRA", null);
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.Pays", "Libelle", ct)) return (pays.ToUpperInvariant(), null);
+        await using var r = await geste.LireAsync("SELECT TOP (1) RTRIM(Code) FROM ref.Pays WHERE Code = @p OR Libelle = @p ORDER BY CASE WHEN Code = @p THEN 0 ELSE 1 END", ct, new SqlParameter("@p", pays));
+        return await r.ReadAsync(ct) ? (r.GetString(0), null) : ("FRA", $"le pays « {pays} » n'existe pas dans RIG v2 (PAYS) : son code (ITA) ou son nom (Italie) ; vide pour la France.");
+    }
+
+    /// <summary>Une adresse (rcs.Adresse = ADRESSE_BASE), en France sauf <paramref name="pays"/> : une adresse identique est reprise, sinon creee (comme
     /// GuichetCommandesWeb.AdresseAsync).</summary>
     internal static async Task<int> AdresseAsync(GesteEnCours geste, string numero, string typeVoie, string voie, string complement, string codePostal,
-                                                 string commune, CancellationToken ct)
+                                                 string commune, CancellationToken ct, string pays = "FRA", string avant = "")
     {
-        await using (var r = await geste.LireAsync("""
+        // « 16 bis » : RIG v2 garde le numéro et son complément à part (ADRBS_NUM_VOIE, ADRBS_COMPLEMENT_NO).
+        var (chiffres, bis) = System.Text.RegularExpressions.Regex.Match(numero.Trim(), @"^(\d+)\s*([^\d\s].{0,6})$") is { Success: true } m ? (m.Groups[1].Value, m.Groups[2].Value.Trim()) : (numero.Trim(), "");
+        // « GRENOBLE CEDEX 1 » : la localité, et le cedex dans sa colonne (« . » : un cedex sans numéro).
+        var cedex = "";
+        if (System.Text.RegularExpressions.Regex.Match(commune.Trim(), @"^(.+?)\s+CEDEX(?:\s+(\S{1,5}))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } c) (commune, cedex) = (c.Groups[1].Value, c.Groups[2].Success ? c.Groups[2].Value : ".");
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.Adresse", ct);
+        string Vaut(string colonne, string parametre) => colonnes.Contains(colonne) ? $" AND ISNULL(RTRIM({colonne}), '') = {parametre}" : "";
+        await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) Id FROM rcs.Adresse
-            WHERE ISNULL(RTRIM(NumeroVoie), '') = @num AND ISNULL(RTRIM(TypeVoie), '') = @type AND RTRIM(NomVoie) = @voie
-                  AND ISNULL(RTRIM(SuiteAdresse), '') = @suite AND RTRIM(CodePostal) = @cp AND RTRIM(Localite) = @ville
+            WHERE ISNULL(RTRIM(NumeroVoie), '') = @num{Vaut("ComplementNumero", "@bis")} AND ISNULL(RTRIM(TypeVoie), '') = @type AND RTRIM(NomVoie) = @voie
+                  AND ISNULL(RTRIM(SuiteAdresse), '') = @suite AND ISNULL(RTRIM(CodePostal), '') = @cp AND RTRIM(Localite) = @ville
+                  AND ISNULL(NULLIF(RTRIM(Pays), ''), 'FRA') = @pays{Vaut("Cedex", "@cedex")}{Vaut("BoitePostale", "''")}{Vaut("PreAdresse", "@avant")}
             ORDER BY Id DESC
-            """, ct, new SqlParameter("@num", numero.Trim()), new SqlParameter("@type", typeVoie.Trim()), new SqlParameter("@voie", voie.Trim()),
-            new SqlParameter("@suite", complement.Trim()), new SqlParameter("@cp", codePostal.Trim()), new SqlParameter("@ville", commune.Trim().ToUpperInvariant())))
+            """, ct, new SqlParameter("@num", chiffres), new SqlParameter("@bis", bis), new SqlParameter("@type", typeVoie.Trim()), new SqlParameter("@voie", voie.Trim()),
+            new SqlParameter("@suite", complement.Trim()), new SqlParameter("@cp", codePostal.Trim()), new SqlParameter("@ville", commune.Trim().ToUpperInvariant()), new SqlParameter("@pays", pays), new SqlParameter("@cedex", cedex), new SqlParameter("@avant", avant.Trim())))
             if (await r.ReadAsync(ct)) return r.GetInt32(0);
         return await geste.InsererAsync("rcs.Adresse", "Id", new Dictionary<string, object?>
         {
-            ["NumeroVoie"] = NulSiVide(numero), ["TypeVoie"] = NulSiVide(typeVoie), ["NomVoie"] = voie.Trim(), ["SuiteAdresse"] = NulSiVide(complement),
-            ["CodePostal"] = codePostal.Trim(), ["Localite"] = commune.Trim().ToUpperInvariant(), ["Pays"] = "FRA",
-        }, ct);
+            ["NumeroVoie"] = NulSiVide(chiffres), ["ComplementNumero"] = NulSiVide(bis), ["TypeVoie"] = NulSiVide(typeVoie), ["NomVoie"] = voie.Trim(), ["SuiteAdresse"] = NulSiVide(complement),
+            ["CodePostal"] = NulSiVide(codePostal), ["Localite"] = commune.Trim().ToUpperInvariant(), ["Cedex"] = NulSiVide(cedex), ["PreAdresse"] = NulSiVide(avant), ["Pays"] = pays,
+        }.Where(v => v.Value is not null || colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
     }
 
     private static string? NulSiVide(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();

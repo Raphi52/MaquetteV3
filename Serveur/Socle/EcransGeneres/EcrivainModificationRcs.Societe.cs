@@ -24,7 +24,7 @@ internal sealed partial class EcrivainModificationRcs
     internal const string EtapeSociete = "Société", ChampForme = "Forme juridique", ChampObjet = "Objet social", ChampSigle = "Sigle", ChampCloture = "Clôture de l'exercice",
                           ChampExpiration = "Date d'expiration", ChampPremierExercice = "Clôture du premier exercice",
                           EtapeEtablissements = "Établissements", ChampEtablissements = "Établissements modifiés", ColonneEvenements = "Évènements", ColonneEtablissement = "Établissement",
-                          ColonneActivite = "Activité", ColonneNaf = "Code NAF", ColonneNatureActivite = "Nature de l'activité", ColonneEnseigne = "Enseigne", ColonneNomCommercial = "Nom commercial", ColonneDebut = "Date de début",
+                          ColonneActivite = "Activité", ColonneNaf = "Code NAF", ColonneNatureActivite = "Nature de l'activité", ColonneEnseigne = "Enseigne", ColonneNomCommercial = "Nom commercial", ColonneDebut = "Date de début", ColonneOrigine = "Origine du fonds", ColonneSalaries = "Salariés (oui ou non)", ColonneMemeActivite = "Même activité que la société (oui)",
                           ChampTupa = "Transmission à l'associé unique (TUPA)", ColonneDenomination = "Dénomination", ColonneForme = "Forme juridique", ColonneSiren = "SIREN",
                           ColonneGreffe = "Greffe", ColonneDepuis = "Associé depuis le", ChampOccultes = "Adresses confidentielles (OCDOM)", ChampRuedi = "Par décision municipale (RUEDI)",
                           ChampCac = "Modification des commissaires aux comptes (CAC)", ChampSansDepot = "Sans dépôt d'actes";
@@ -52,7 +52,8 @@ internal sealed partial class EcrivainModificationRcs
     private static readonly HashSet<string> SansDepotHabituel =
         ["OETSC", "FETS", "TETS", "ENSE", "NOCOM", "MDDA", "AACT", "SACT", "AACTS", "MORCA", "MORAP", "RLUNI", "UNIRL", "OCDOM", "RUEDI", "DACR", "REPAC", "PROR", "ASCI", "MBE", "BEFH", "BEF", "SIGL"];
 
-    private sealed record LigneEtablissement(int Rang, string[] Codes, string Designation, AdresseSaisie? Adresse, string Nic, string Activite, string Enseigne, string NomCommercial, DateTime? Debut, string Naf, string Nature);
+    private sealed record LigneEtablissement(int Rang, string[] Codes, string Designation, AdresseSaisie? Adresse, string Nic, string Activite, string Enseigne, string NomCommercial, DateTime? Debut, string Naf, string Nature,
+        Domiciliation? Domiciliation, string Origine, bool? Salaries, bool MemeActivite);
 
     private sealed record AssocieUnique(string Denomination, string? Forme, string? Siren, string? Greffe, AdresseSaisie Adresse, string Journal, DateTime Parution, DateTime? Depuis);
 
@@ -144,8 +145,12 @@ internal sealed partial class EcrivainModificationRcs
                            $"Ouverts : {string.Join(" ; ", actifs.Select(e => $"{(e.Type == "SPM" ? "siège" : e.Type == "EPM" ? "principal" : "secondaire")} {e.Nic} {e.Voie}".Trim()))}.");
                 continue;
             }
-            var adresse = l[ChampVoie].Length == 0 ? null : new AdresseSaisie(l[ChampNumeroVoie], l[ChampTypeVoie], l[ChampVoie], l[ChampComplement], l[ChampCodePostal], l[ChampCommune]);
-            s.Etablissements.Add(new LigneEtablissement(l.Rang, codes, l[ColonneEtablissement], adresse, l[ChampNic], l[ColonneActivite], l[ColonneEnseigne], l[ColonneNomCommercial], debut, l[ColonneNaf].ToUpperInvariant(), l[ColonneNatureActivite]));
+            var adresse = l[ChampVoie].Length == 0 ? null : new AdresseSaisie(l[ChampNumeroVoie], l[ChampTypeVoie], l[ChampVoie], l[ChampComplement], l[ChampCodePostal], l[ChampCommune], Avant: l[ColonneAvantVoie]);
+            if (await OrigineInconnueAsync(geste, l[ColonneOrigine].ToUpperInvariant(), ct) is { } origineInconnue) { RougeLigne(origineInconnue); continue; }
+            var domiciliation = LireDomiciliation(c => l[c], jour, (_, message) => RougeLigne(message));
+            if (domiciliation is not null && codes[0] != "TSSM") { RougeLigne("l'occupation du local et le domiciliataire se saisissent avec un transfert du siège."); continue; }
+            s.Etablissements.Add(new LigneEtablissement(l.Rang, codes, l[ColonneEtablissement], adresse, l[ChampNic], l[ColonneActivite], l[ColonneEnseigne], l[ColonneNomCommercial], debut, l[ColonneNaf].ToUpperInvariant(), l[ColonneNatureActivite], domiciliation, l[ColonneOrigine].ToUpperInvariant(),
+                l[ColonneSalaries].Length == 0 ? null : Coche(l[ColonneSalaries].ToLowerInvariant()), Coche(l[ColonneMemeActivite].ToLowerInvariant())));
             foreach (var code in codes) await AjouterAsync(code, EtapeEtablissements, ChampEtablissements);
         }
 
@@ -155,7 +160,7 @@ internal sealed partial class EcrivainModificationRcs
             if (new[] { ColonneDenomination, ChampVoie, ChampCodePostal, ChampCommune, ChampJal, ChampDateJal }.Where(c => l[c].Length == 0).ToList() is { Count: > 0 } manquants) { RougeLigne(Manquent(manquants)); continue; }
             if (s.Tupa is not null) { RougeLigne("une société n'a qu'un associé unique."); continue; }
             if (!await JournalAsync(geste, l[ChampJal].ToUpperInvariant(), ct)) { RougeLigne($"le journal « {l[ChampJal]} » n'existe pas dans RIG v2 (JOURNAL_ANNONCES) : saisissez son code (AF.FR, INFO…)."); continue; }
-            if (ListeSaisie.Date(l[ChampDateJal]) is not { } parution || parution > jour) { RougeLigne($"« {l[ChampDateJal]} » n'est pas une date de parution (jj/mm/aaaa) antérieure ou égale à la date du jour."); continue; }
+            if (ListeSaisie.Date(l[ChampDateJal]) is not { } parution) { RougeLigne($"« {l[ChampDateJal]} » n'est pas une date de parution (jj/mm/aaaa)."); continue; }
             if ((await DissolutionAsync(geste, dossier.Id, ct)).Dissolution is { } deja) { RougeLigne($"la société est déjà dissoute depuis le {deja:dd/MM/yyyy}."); continue; }
             if (l[ColonneDepuis].Length > 0 && ListeSaisie.Date(l[ColonneDepuis]) is null) { RougeLigne($"« {l[ColonneDepuis]} » n'est pas une date (jj/mm/aaaa)."); continue; }
             s.Tupa = new AssocieUnique(l[ColonneDenomination], NulSiVide(l[ColonneForme].ToUpperInvariant()), NulSiVide(l[ColonneSiren].Replace(" ", "", StringComparison.Ordinal)), NulSiVide(l[ColonneGreffe]),
@@ -208,12 +213,12 @@ internal sealed partial class EcrivainModificationRcs
 
     // ------------------------------------------------------------------ LES ECRITURES
 
-    /// <summary>Le rang d'un etablissement que l'action ferme : le suivant des fermes du dossier (100 001, 100 002...), le meme pour le siege et le principal fermes ensemble.</summary>
+    /// <summary>Le rang d'un etablissement que l'action ferme : le suivant des fermes du dossier (100 001, 100 002... ; 2, 3 quand une reprise ancienne a numerote les siens a partir de 1 : 25 fois sur 25), le meme pour le siege et le principal fermes ensemble.</summary>
     private static async Task<int> RangFermeAsync(GesteEnCours geste, int dossier, int idAction, HashSet<string> colonnes, CancellationToken ct)
     {
         if (!colonnes.Contains("ETBLS_NUM_ORDRE")) return 100_001;
         var autres = colonnes.Contains("ETBLS_ID_ACTRC_FIN") ? " AND ISNULL(ETBLS_ID_ACTRC_FIN, 0) <> @a" : "";
-        await using var r = await geste.LireAsync($"SELECT ISNULL(MAX(ETBLS_NUM_ORDRE), 100000) + 1 FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @d AND ETBLS_NUM_ORDRE >= 100000{autres}", ct,
+        await using var r = await geste.LireAsync($"SELECT ISNULL(MAX(ETBLS_NUM_ORDRE), 100000) + 1 FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @d AND {(colonnes.Contains("ETBLS_SUPPRIME") ? "ETBLS_SUPPRIME = 1" : "ETBLS_NUM_ORDRE >= 100000")}{autres}", ct,
             new SqlParameter("@d", dossier), new SqlParameter("@a", idAction));
         return await r.ReadAsync(ct) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : 100_001;
     }
@@ -250,16 +255,30 @@ internal sealed partial class EcrivainModificationRcs
 
     /// <summary>Ce que la copie d'un etablissement ne reprend pas de l'ancien : son etat, et des reponses de l'ancienne formalite. Le siege n'a ni activite ni salaries a lui ; il est commercial, comme tout
     /// etablissement qui n'est pas le principal d'une societe civile (6978350, 6984688, 7029348 : 0 ; EcrivainImmatriculation, meme regle).</summary>
-    private static Dictionary<string, object?> EtablissementNeuf(string type, bool civile)
+    private static Dictionary<string, object?> EtablissementNeuf(string type, bool civile, bool transfere = false)
     {
         var valeurs = new Dictionary<string, object?>
         {
             ["ETBLS_SUPPRIME"] = false, ["ETBLS_SUPPRIM_DATE_FIN"] = null, ["ETBLS_ID_ACTRC_FIN"] = null, ["ETBLS_ETAT_ETBLS_CFE"] = null, ["ETBLS_DESTINATION_ETBLS_CFE"] = null, ["ETBLS_ETAT_INFO"] = "1",
-            ["ETBLS_ADRESSE_IDEM"] = false, ["ETBLS_COMMERCIAL"] = !(civile && type == "EPM"), ["ETBLS_CODE_ADRESSE_BODACC"] = type is "SPM" or "EPM" ? null : "CPL", ["ETBLS_STATUT_LOCAL"] = null, ["ETBLS_ORIGINE_FONDS"] = "C",
-            ["ETBLS_DEJA_CONNU_TRANSFERT"] = false,
+            ["ETBLS_ADRESSE_IDEM"] = false, ["ETBLS_COMMERCIAL"] = !(civile && type == "EPM"), ["ETBLS_CODE_ADRESSE_BODACC"] = type is "SPM" or "EPM" ? null : "CPL", ["ETBLS_STATUT_LOCAL"] = null,
+            // La fin de l'emploi de salariés est celle de l'ancien lieu (0 reprise sur 193), jamais reprise.
+            ["ETBLS_DEJA_CONNU_TRANSFERT"] = false, ["ETBLS_DATE_CES_EMPLOI_SALARIE"] = null,
         };
+        // Le domiciliataire d'avant, et le greffe ou il est inscrit, restent a l'ancienne adresse (6980710).
+        if (transfere) (valeurs["ETBLS_DOMICILIATAIRE"], valeurs["ETBLS_SIREN_DOMICI"], valeurs["ETBLS_RCS_DOMICI"], valeurs["ETBLS_DATE_DOMICILIATION"], valeurs["ETBLS_CODE_GREFFE_2"], valeurs["ETBLS_FIN_DEROGATOIRE"]) = (null, null, null, null, null, null);
         if (type == "SPM") (valeurs["ETBLS_ID_ACTVT"], valeurs["ETBLS_PRESENCE_SALARIE_OUI"], valeurs["ETBLS_PRESENCE_SALARIE_NON"], valeurs["ETBLS_ORIGINE_FONDS"]) = (null, false, false, null);
         return valeurs;
+    }
+
+    /// <summary>L'origine du fonds suit l'etablissement recopie (A 58 sur 71, AFA 15 sur 15) ; sans origine, il est cree (23 sur 32).</summary>
+    private static async Task<object?> OrigineFondsAsync(GesteEnCours geste, int ancien, CancellationToken ct) => NulSiVide(Lu(await ValeurEtablissementAsync(geste, ancien, "ETBLS_ORIGINE_FONDS", ct))) ?? "C";
+
+    /// <summary>Une origine du fonds (ORIGINE_FONDS : C creation, A achat, AP apport, LG location-gerance...) ; null et le refus si elle n'existe pas.</summary>
+    private static async Task<string?> OrigineInconnueAsync(GesteEnCours geste, string origine, CancellationToken ct)
+    {
+        if (origine.Length == 0 || !await DemandeClotureeV2.ColonneAsync(geste, "v2.ORIGINE_FONDS", "R_ORIGINEFON_VALEUR", ct)) return null;
+        await using var r = await geste.LireAsync("SELECT 1 FROM v2.ORIGINE_FONDS WHERE R_ORIGINEFON_VALEUR = @o", ct, new SqlParameter("@o", origine));
+        return await r.ReadAsync(ct) ? null : $"l'origine du fonds « {origine} » n'existe pas dans RIG v2 (ORIGINE_FONDS) : C création, A achat, AP apport, LG location-gérance…";
     }
 
     private static Task MettreAJourAsync(GesteEnCours geste, string table, string colonneId, int id, IReadOnlyDictionary<string, object?> valeurs, CancellationToken ct)
@@ -267,13 +286,16 @@ internal sealed partial class EcrivainModificationRcs
             [.. valeurs.Values.Select((v, i) => new SqlParameter($"@v{i}", v ?? DBNull.Value)), new SqlParameter("@id", id)]);
 
     /// <summary>La copie d'un etablissement ferme, avec la modification : active, a son rang d'avant, son activite recopiee, l'action.</summary>
-    private static async Task<int> RecreerEtablissementAsync(GesteEnCours geste, int ancien, int? idActivite, bool inpi, bool civile, Dictionary<string, object?> activite, Dictionary<string, object?> remplace, CancellationToken ct)
+    private static async Task<int> RecreerEtablissementAsync(GesteEnCours geste, int ancien, int? idActivite, bool inpi, bool civile, Dictionary<string, object?> activite, Dictionary<string, object?> remplace, CancellationToken ct, bool transfere = false)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
         var type = remplace.GetValueOrDefault("ETBLS_TYPE_ADRESSE") as string ?? "";
         if (idActivite is { } a && type != "SPM" && colonnes.Contains("ETBLS_ID_ACTVT"))
             remplace["ETBLS_ID_ACTVT"] = await CopierAsync(geste, "v2.ACTIVITE", "ACTVT_ID_ACTVT", a, await ActiviteRecopieeAsync(geste, a, inpi, civile, false, activite, ct), ct);
-        foreach (var (cle, valeur) in EtablissementNeuf(type, civile)) remplace.TryAdd(cle, valeur);
+        // Un siege domicilie dont seule la rue change de nom le reste.
+        if (!transfere && Lu(await ValeurEtablissementAsync(geste, ancien, "ETBLS_STATUT_LOCAL", ct)) == "D") remplace.TryAdd("ETBLS_STATUT_LOCAL", "D");
+        foreach (var (cle, valeur) in EtablissementNeuf(type, civile, transfere)) remplace.TryAdd(cle, valeur);
+        if (type != "SPM") remplace.TryAdd("ETBLS_ORIGINE_FONDS", await OrigineFondsAsync(geste, ancien, ct));
         return await CopierAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", ancien, Present(colonnes, remplace), ct);
     }
 
@@ -308,21 +330,24 @@ internal sealed partial class EcrivainModificationRcs
         {
             var actifs = await ActifsAsync(geste, dossier.Id, ct);
             var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
-            int? adresse = l.Adresse is { } n ? await AdresseAsync(geste, n.Numero, n.TypeVoie, n.Voie, n.Complement, n.CodePostal, n.Commune, ct) : null;
+            int? adresse = l.Adresse is { } n ? await AdresseAsync(geste, n.Numero, n.TypeVoie, n.Voie, n.Complement, n.CodePostal, n.Commune, ct, n.Pays, n.Avant) : null;
             if (l.Codes[0] is "OETSC" or "DACR")
             {
                 var principal = l.Codes[0] == "DACR";
                 var siege = actifs.First(e => e.Type == "SPM");
                 var activite = await InsererAsync(geste, "v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(await EditionsV2.ColonnesAsync(geste, "v2.ACTIVITE", ct), new Dictionary<string, object?>
-                { ["ACTVT_ACTIVITE_DECLAREE"] = l.Activite, ["ACTVT_ACTIVITE_AMBULANTE"] = false, ["ACTVT_ACTIVITE_FORAINE"] = false, ["ACTVT_ACTIVITE_REGLEMENTEE"] = false, ["ACTVT_PERMANENTE"] = false, ["ACTVT_SAISONNIERE"] = false, ["ACTVT_ETAT_INFO"] = "1", ["ACTVT_CODE_NAF"] = NulSiVide(l.Naf), ["ACTVT_NATURE_ACTIVITES"] = NulSiVide(l.Nature) }), ct);
+                { ["ACTVT_ACTIVITE_DECLAREE"] = l.Activite, ["ACTVT_ACTIVITE_AMBULANTE"] = false, ["ACTVT_ACTIVITE_FORAINE"] = false, ["ACTVT_ACTIVITE_REGLEMENTEE"] = false, ["ACTVT_PERMANENTE"] = false, ["ACTVT_SAISONNIERE"] = false, ["ACTVT_ETAT_INFO"] = "1", ["ACTVT_CODE_NAF"] = NulSiVide(l.Naf), ["ACTVT_NATURE_ACTIVITES"] = l.Nature == Retiree ? null : NulSiVide(l.Nature) }), ct);
                 adresse ??= siege.IdAdresse;
                 await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(colonnes, new Dictionary<string, object?>
                 {
                     ["ETBLS_ID_DSRCS"] = dossier.Id, ["ETBLS_ID_ADRBS"] = adresse, ["ETBLS_ID_ACTVT"] = activite, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_TYPE_ADRESSE"] = principal ? "EPM" : "EC",
                     ["ETBLS_NUM_ORDRE"] = principal ? 1 : await RangOuvertAsync(geste, dossier.Id, ct), ["ETBLS_DATE_DEBUT"] = l.Debut ?? effet, ["ETBLS_NIC"] = l.Nic.Length > 0 ? l.Nic : principal ? NulSiVide(siege.Nic) : null,
-                    ["ETBLS_ENSEIGNE"] = NulSiVide(l.Enseigne), ["ETBLS_NOM_COMMERCIAL"] = NulSiVide(l.NomCommercial), ["ETBLS_ORIGINE_FONDS"] = "C", ["ETBLS_MODE_EXPLOITATION"] = "D",
+                    ["ETBLS_ENSEIGNE"] = NulSiVide(l.Enseigne), ["ETBLS_NOM_COMMERCIAL"] = NulSiVide(l.NomCommercial), ["ETBLS_ORIGINE_FONDS"] = NulSiVide(l.Origine) ?? "C",
+                    ["ETBLS_PRESENCE_SALARIE_OUI"] = l.Salaries == true, ["ETBLS_PRESENCE_SALARIE_NON"] = l.Salaries == false, ["ETBLS_MODE_EXPLOITATION"] = "D",
                     ["ETBLS_ETAT_ETBLS_CFE"] = "O", ["ETBLS_CATEGORIE_ETBLS_CFE"] = principal ? "SEP" : "ES", ["ETBLS_ETAT_INFO"] = "1", ["ETBLS_SUPPRIME"] = false,
-                    ["ETBLS_DEJA_CONNU_TRANSFERT"] = principal, ["ETBLS_ACTIVITE_IDEM"] = false, ["ETBLS_ADRESSE_IDEM"] = false, ["ETBLS_COMMERCIAL"] = !(principal && dossier.Civile), ["ETBLS_CODE_GREFFE"] = await BodaccV2.CodeGreffeAsync(geste, ct), ["ETBLS_PERMANENT"] = true,
+                    ["ETBLS_DEJA_CONNU_TRANSFERT"] = principal, ["ETBLS_ACTIVITE_IDEM"] = l.MemeActivite, ["ETBLS_ADRESSE_IDEM"] = false,
+                    // Aucun etablissement ouvert par une societe civile n'est commercial (31 sur 31).
+                    ["ETBLS_COMMERCIAL"] = !dossier.Civile, ["ETBLS_CODE_GREFFE"] = await BodaccV2.CodeGreffeAsync(geste, ct), ["ETBLS_PERMANENT"] = true,
                     ["ETBLS_CODE_ADRESSE_BODACC"] = principal ? null : "CPL", ["ETBLS_1ER_OUVERT_EN_FRANCE"] = false,
                 }), ct);
                 if (principal)
@@ -378,9 +403,15 @@ internal sealed partial class EcrivainModificationRcs
             if (l.Enseigne.Length > 0) remplace["ETBLS_ENSEIGNE"] = l.Enseigne == Retiree ? null : l.Enseigne;
             if (l.Codes.Contains("SNCOM") || l.NomCommercial.Length > 0) remplace["ETBLS_NOM_COMMERCIAL"] = l.NomCommercial is "" or Retiree ? null : l.NomCommercial;
             if (l.Debut is { } debut) remplace["ETBLS_DATE_DEBUT"] = debut;
+            if (l.Origine.Length > 0) remplace["ETBLS_ORIGINE_FONDS"] = l.Origine;
+            if (l.Salaries is { } salaries) (remplace["ETBLS_PRESENCE_SALARIE_OUI"], remplace["ETBLS_PRESENCE_SALARIE_NON"]) = (salaries, !salaries);
             var transfere = l.Codes.Any(c => c is "TETS" or "TSSM");
-            // Le siege et le principal reunis se separent : le principal devient « EP », le siege « S » (7004193, 6980765, 6982274).
-            if (transfere && vise.Type is "SPM" or "EPM") remplace["ETBLS_CATEGORIE_ETBLS_CFE"] = vise.Type == "SPM" ? "S" : "EP";
+            // Le siege et le principal reunis se separent : le principal devient « EP », le siege « S » (7004193, 6980765, 6982274). Un siege transfere a l'adresse du principal,
+            // ou l'inverse, les reunit : « SEP » (6988425 ; 62 TSSM sur 64 a l'adresse du principal, 52 sur 57 ailleurs « S »).
+            if (transfere && vise.Type is "SPM" or "EPM")
+                remplace["ETBLS_CATEGORIE_ETBLS_CFE"] = l.Adresse is { } visee && actifs.FirstOrDefault(e => e.Type == (vise.Type == "SPM" ? "EPM" : "SPM")) is { } autre && await MemeAdresseAsync(geste, autre.IdAdresse, visee, ct) ? "SEP"
+                    : vise.Type == "SPM" ? "S" : "EP";
+            if (l.Domiciliation is not null) Domicilier(remplace, l.Domiciliation);
             if (l.Codes.Contains("TETS")) (remplace["ETBLS_DEJA_CONNU_TRANSFERT"], remplace["ETBLS_ACTIVITE_IDEM"]) = (true, false);
             remplace = Present(colonnes, remplace);
             var changeActivite = new Dictionary<string, object?>();
@@ -388,7 +419,7 @@ internal sealed partial class EcrivainModificationRcs
             // « La même activité que la société » : relu quand l'activité change, l'objet social (celle du dossier) compris (6989879 oui, 7028266 non).
             if (vise.Type == "EPM" && changeActivite.Count > 0 && colonnes.Contains("ETBLS_ACTIVITE_IDEM")) remplace["ETBLS_ACTIVITE_IDEM"] = l.Activite == await ActiviteAsync(geste, await ActiviteDossierAsync(geste, dossier.Id, ct), ct);
             if (l.Naf.Length > 0) changeActivite["ACTVT_CODE_NAF"] = l.Naf;
-            if (l.Nature.Length > 0) changeActivite["ACTVT_NATURE_ACTIVITES"] = l.Nature;
+            if (l.Nature.Length > 0) changeActivite["ACTVT_NATURE_ACTIVITES"] = l.Nature == Retiree ? null : l.Nature;
             // L'etablissement que cette modification vient de creer (le siege transfere dans le meme geste) se corrige sur place.
             if (vise.IdAction == idAction)
             {
@@ -408,7 +439,7 @@ internal sealed partial class EcrivainModificationRcs
                 if (absorbe is not null) await FermerEtablissementAsync(geste, dossier.Id, absorbe.Id, absorbe.Type, idAction, "S", null, ct);
                 var rang = Present(colonnes, new Dictionary<string, object?> { ["ETBLS_TYPE_ADRESSE"] = e.Type, ["ETBLS_NUM_ORDRE"] = garde });
                 foreach (var (cle, valeur) in remplace) if (e.Id == vise.Id || cle is "ETBLS_ID_ADRBS" or "ETBLS_ID_ACTRC") rang[cle] = valeur;
-                await RecreerEtablissementAsync(geste, e.Id, e.IdActivite, inpi, dossier.Civile, e.Id == vise.Id ? changeActivite : [], rang, ct);
+                await RecreerEtablissementAsync(geste, e.Id, e.IdActivite, inpi, dossier.Civile, e.Id == vise.Id ? changeActivite : [], rang, ct, transfere);
             }
         }
     }
@@ -514,7 +545,8 @@ internal sealed partial class EcrivainModificationRcs
                     if (await r.ReadAsync(ct)) dernier = (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1));
                 if (dernier is { } f)
                     await RecreerEtablissementAsync(geste, f.Id, f.Activite, inpi, dossier.Civile, [], Present(await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct),
-                        new Dictionary<string, object?> { ["ETBLS_TYPE_ADRESSE"] = "EPM", ["ETBLS_NUM_ORDRE"] = 1, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_ETAT_ETBLS_CFE"] = "O", ["ETBLS_DEJA_CONNU_TRANSFERT"] = true, ["ETBLS_DATE_CES_EMPLOI_SALARIE"] = null }), ct);
+                        new Dictionary<string, object?> { ["ETBLS_TYPE_ADRESSE"] = "EPM", ["ETBLS_NUM_ORDRE"] = 1, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_ETAT_ETBLS_CFE"] = "O", ["ETBLS_DEJA_CONNU_TRANSFERT"] = true,
+                            ["ETBLS_MODE_EXPLOITATION"] = NulSiVide(Lu(await ValeurEtablissementAsync(geste, f.Id, "ETBLS_MODE_EXPLOITATION", ct))) ?? "D" }), ct);
             }
         }
 

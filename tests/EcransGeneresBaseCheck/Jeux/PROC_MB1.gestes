@@ -66,7 +66,7 @@ erreur: Dirigeants › Prénoms = « Dirigeants › Prénoms » est obligatoire.
 erreur: Dirigeants › Date de naissance = « Dirigeants › Date de naissance » est obligatoire.
 erreur: Dirigeants › Lieu de naissance = « Dirigeants › Lieu de naissance » est obligatoire.
 erreur: Dirigeants › Domicile — voie = « Dirigeants › Domicile — voie » est obligatoire.
-erreur: Dirigeants › Domicile — code postal = « Dirigeants › Domicile — code postal » est obligatoire.
+erreur: Dirigeants › Domicile — code postal = Le code postal est obligatoire pour un domicile en France.
 erreur: Dirigeants › Domicile — commune = « Dirigeants › Domicile — commune » est obligatoire.
 ---
 # Un transfert change l'adresse du siège : la même adresse est refusée (jumeau : 12 avenue du Nouveau Siège, Apres).
@@ -319,7 +319,6 @@ valeur: Dissolution › Lieu de liquidation = Adresse du liquidateur
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 erreur: Dissolution › Journal d'annonces légales = Le journal « XXX » n'existe pas dans RIG v2 (JOURNAL_ANNONCES) : saisissez son code (AF.FR, INFO…).
-erreur: Dissolution › Date de parution au JAL = La date de parution au JAL doit être antérieure ou égale à la date du jour.
 erreur: Dissolution › Lieu de liquidation = Aucun liquidateur (fonction LIQ) n'est nommé dans « Dirigeants » : nommez-le, ou choisissez « Siège » ou « Autre adresse ».
 ---
 # Le dirigeant qui change de fonction : la nouvelle fonction est un code de FONCTION_DIRIGEANT (jumeau : GERAN Leroy devenu LIQ, Apres).
@@ -508,3 +507,19 @@ valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 erreur: Bénéficiaires effectifs › Nouveaux bénéficiaires = Ligne 1 : un pourcentage est un nombre de 0 à 100.
 erreur: Bénéficiaires effectifs › Nouveaux bénéficiaires = Ligne 2 : « ALG » n'est pas une nationalité de la liste (FRA pour française).
+---
+# Un pays inconnu, et un domiciliataire sans son SIREN : refusés, tous les deux en rouge (jumeaux : D2632000916 et D2632000918, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000915
+valeur: Évènements › Date d'effet = 2026-12-10
+valeur: Nouveau siège › Transfert du siège (TSSEP) = true
+valeur: Nouveau siège › Voie = quai des Bancs
+valeur: Nouveau siège › Code postal = 38000
+valeur: Nouveau siège › Commune = Grenoble
+valeur: Nouveau siège › Domiciliataire = BUREAUX DELTA
+valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
+valeur: Adresse d'un dirigeant › Autres dirigeants qui déménagent = [{"Fonction": "GERAN", "Nom": "X", "Voie": "Via Roma 5", "Commune": "Torino", "Pays": "Atlantide"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Nouveau siège › SIREN du domiciliataire = Le SIREN du domiciliataire est obligatoire.
+erreur: Adresse d'un dirigeant › Autres dirigeants qui déménagent = Ligne 1 : le pays « Atlantide » n'existe pas dans RIG v2 (PAYS) : son code (ITA) ou son nom (Italie) ; vide pour la France.

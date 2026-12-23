@@ -2486,9 +2486,12 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         return new Dictionary<string, object?>
         {
             ["PartCapital"] = capitalTotal, ["PartVotes"] = votesTotal,
-            ["CapitalDirectPlein"] = Reste(capitalTotal, Somme(parts.Select(p => p.Capital))),
-            ["VotesDirectPlein"] = Reste(votesTotal, Somme(parts.Select(p => p.Votes))),
-            ["PeutNommer"] = false, ["ParAutreMoyen"] = false, ["EstRepresentantLegal"] = false, ["DecideEnAssemblee"] = false,
+            // Saisie, la pleine propriete directe se garde telle quelle, meme quand elle ne fait pas le total (6983072, 6935273).
+            ["CapitalDirectPlein"] = Part(ModeDetention.Directe, NatureDetention.PleinePropriete, true) ?? Reste(capitalTotal, Somme(parts.Select(p => p.Capital))),
+            ["VotesDirectPlein"] = Part(ModeDetention.Directe, NatureDetention.PleinePropriete, false) ?? Reste(votesTotal, Somme(parts.Select(p => p.Votes))),
+            ["PeutNommer"] = false, ["ParAutreMoyen"] = false, ["DecideEnAssemblee"] = false,
+            // Sans capital ni droit de vote, le bénéficiaire l'est comme représentant légal (R. 561-1 : 740 lignes sur 759 de RIG_DEV depuis septembre 2025 ; jamais avec une détention).
+            ["EstRepresentantLegal"] = capitalTotal is null or 0 && votesTotal is null or 0 && parts.Count == 0,
             ["CapitalDirectNu"] = Part(ModeDetention.Directe, NatureDetention.NuePropriete, true),
             ["VotesDirectNu"] = Part(ModeDetention.Directe, NatureDetention.NuePropriete, false),
             ["VotesDirectUsufruit"] = Part(ModeDetention.Directe, NatureDetention.Usufruit, false),
