@@ -119,6 +119,7 @@ public sealed class ReglesDirigeants : IReglesImport
             new("DRGNT_CONTROLE_EXTERNE", "EstControleExterne"), De("EngagementSociete", "COALESCE(NULLIF(dpm.DRGPM_ENGAGE_STE, ''), NULLIF(dpp.DRGPP_ENGAGE_STE, ''))"),
             new("DRGNT_DATE_ENTREE", "DateEntree"), new("DRGNT_SUPPRIM_DATE_FIN", "DateFin"), new("DRGNT_DATE_EXPIRATION", "DateExpiration"), new("DRGNT_SUPPRIME", "EstSupprime"),
             new("DRGNT_MODIF_DIRIGEANT_CFE", "ModificationCfe", Conversion.VideEnNull), new("DRGNT_DATE_EFFET_MODIF", "DateEffetModification"), new("DRGNT_NUM_INFOGREFFE", "NumeroInfogreffe"),
+            new("DRGNT_MONTANT_PATICIPATION", "MontantParticipation"),
             DesDeux("CODE_GREFFE", "CodeGreffe"), DesDeux("NUM_GESTION", "NumeroGestion"), Physique("CODE_SITUATION", "CodeSituation", code: true),
             Physique("TYPE_CONJOINT", "TypeConjoint", code: true), Physique("NOM_CONJOINT", "NomConjoint"), De("EstSousTutelle", "ISNULL(dpp.DRGPP_TUTELLE, 0)"),
             De("EstSousCuratelle", "ISNULL(dpp.DRGPP_CURATELLE, 0)"), Physique("CHAMBRE_METIER", "ChambreMetiers"),
@@ -135,7 +136,8 @@ public sealed class ReglesDirigeants : IReglesImport
             ],
         },
         ("IdDossier", "DOSSIER_RCS"), ("IdIdentite", Dirigeant), ("IdAdresse", "ADRESSE_BASE"), ("IdAction", null), ("IdSituationMatrimoniale", null), ("Fonction", null),
-        ("AncienneFonction", null), ("OrganeCollegial", null), ("CodeSituation", null));
+        ("AncienneFonction", null), ("OrganeCollegial", null), ("CodeSituation", null))
+        with { Sommes = [new ControleColonne("MontantParticipation", $"SELECT SUM(DRGNT_MONTANT_PATICIPATION) FROM dbo.{Dirigeant}")] };
 
     // ------------------------------------------------------------------------------------------------ Le representant d'une societe dirigeante
 
@@ -261,16 +263,12 @@ public static class Dirigeants
             ("PERSONNE_PHYSIQUE", "EstPhysique"), ("NUM_SIREN", "Siren"), ("NUM_GESTION", "NumeroGestion"), ("CODE_GREFFE", "CodeGreffe"), ("ASSOCIE_ISR", "EstAssocie"),
             ("DIRECTION_ADMINI", "EstDirection"), ("SURVEILLANCE", "EstSurveillance"), ("CONTROLE_EXTERNE", "EstControleExterne"), ("DATE_ENTREE", "DateEntree"), ("SUPPRIM_DATE_FIN", "DateFin"),
             ("DATE_EXPIRATION", "DateExpiration"), ("SUPPRIME", "EstSupprime"), ("MODIF_DIRIGEANT_CFE", "ModificationCfe"), ("DATE_EFFET_MODIF", "DateEffetModification"),
-            ("NUM_INFOGREFFE", "NumeroInfogreffe"),
+            ("NUM_INFOGREFFE", "NumeroInfogreffe"), ("MONTANT_PATICIPATION", "MontantParticipation"),
         ]))
         {
-            // Le SIREN et l'immatriculation d'une societe dirigeante sont sur sa ligne DIRIGEANT_PM, ou RIG v2 les lit ; sa nature est celle de la personne.
-            Rendues = new()
-            {
-                ["DRGNT_PERSONNE_PHYSIQUE"] = "f.EstPhysique", ["DRGNT_NUM_SIREN"] = "CASE WHEN f.EstPhysique = 1 THEN f.Siren END",
-                ["DRGNT_NUM_GESTION"] = "CASE WHEN f.EstPhysique = 1 THEN f.NumeroGestion END", ["DRGNT_CODE_GREFFE"] = "CASE WHEN f.EstPhysique = 1 THEN f.CodeGreffe END",
-                ["DRGNT_MONTANT_PATICIPATION"] = "CAST(NULL AS decimal(19, 2))",   // un champ de la fiche que RIG v2 n'a jamais rempli : 367 522 lignes vides
-            },
+            // La nature est celle de la personne : elle ne se corrige pas ici. Le SIREN d'une societe dirigeante se lit sur les deux lignes de la fiche ; RIG v2 ne l'ecrivait
+            // sur celle-ci qu'une fois sur dix (4 103 sur 35 663).
+            Rendues = new() { ["DRGNT_PERSONNE_PHYSIQUE"] = "f.EstPhysique" },
         },
         LePhysique = new("DIRIGEANT_PP", "DirigeantNomme", "DRGPP_ID_DRGPP", Sous("DRGPP_",
         [

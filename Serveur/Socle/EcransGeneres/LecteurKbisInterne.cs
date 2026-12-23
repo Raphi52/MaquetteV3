@@ -78,7 +78,7 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
         LEFT JOIN rcs.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
         LEFT JOIN v2.ORIGINE_FONDS AS ofd ON ofd.R_ORIGINEFON_VALEUR = et.ETBLS_ORIGINE_FONDS
         LEFT JOIN v2.MODE_EXPLOITATION AS me ON me.R_MODEEXPLOI_VALEUR = et.ETBLS_MODE_EXPLOITATION
-        OUTER APPLY (SELECT TOP (1) d.Fonction, d.DateEntree, CASE WHEN d.EstPhysique = 1 THEN d.Siren END AS Siren FROM rcs.DirigeantNomme AS d
+        OUTER APPLY (SELECT TOP (1) d.Fonction, d.DateEntree, d.Siren FROM rcs.DirigeantNomme AS d
                      WHERE d.IdDossier = s.Id AND d.EstSupprime = 0 ORDER BY d.Ordre, d.Id) AS dg
         LEFT JOIN rcs.FonctionDirigeant AS fd ON fd.Code = dg.Fonction
         OUTER APPLY (SELECT TOP (1) t.ACTVT_ACTIVITE_DECLAREE, t.ACTVT_DATE_DEBUT, t.ACTVT_CODE_NAF FROM v2.ACTIVITE AS t

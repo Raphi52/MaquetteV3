@@ -126,7 +126,7 @@ public static class DecisionsCommandesWeb
             var dossier = (await Lire($"""
                 SELECT e.Id,e.SirenDeclare,{(ni ? "d.Numero" : "d.NumeroGestion")},e.Denomination,{(ni ? "NULL,d.DateRadiation" : "d.TypeRcs,d.DateRadiation")}
                 FROM {(ni ? "rcs.NonInscrit" : "rcs.Dossier")} AS d WITH (HOLDLOCK)
-                JOIN rcs.Identite AS e WITH (HOLDLOCK) ON e.Id={(ni ? "d.IdIdentite" : "d.IdIdentite")} WHERE {(ni ? "d.Id" : "d.Id")}=@id
+                JOIN rcs.Identite AS e WITH (HOLDLOCK) ON e.Id=d.IdIdentite WHERE d.Id=@id
                 """, r => new { Entreprise = r.GetInt32(0), Siren = Texte(r,1), Gestion = Texte(r,2), Nom = Texte(r,3),
                     Type = Texte(r,4), Radiation = Date(r,5) }, ("@id",cible))).SingleOrDefault();
             if (dossier is null) return Refuser(EcritureCommandesWeb.CibleDisparue);
@@ -395,7 +395,7 @@ public static class DecisionsCommandesWeb
             var derniere = (await Lire("""
                 SELECT TOP (1) p.PSSGC_DATE_CFE,a.Id,a.IdPassageCfe FROM rcs.Identite AS e WITH (HOLDLOCK)
                 JOIN rcs.Identite AS ie WITH (HOLDLOCK) ON ie.IdPersonne=e.IdPersonne
-                JOIN rcs.Dossier AS d WITH (HOLDLOCK) ON d.IdIdentite=ie.Id
+                JOIN rcs.Dossier AS d WITH (HOLDLOCK) ON d.IdIdentite=ie.Id AND d.Genre='Rcs'
                 JOIN rcs.Action AS a WITH (HOLDLOCK) ON a.IdDossier=d.Id
                 JOIN v2.PASSAGE_CFE AS p WITH (HOLDLOCK) ON p.PSSGC_ID_PSSCF=a.IdPassageCfe
                 WHERE p.PSSGC_DATE_CFE IS NOT NULL AND ((@s<>'' AND e.SirenDeclare=@s) OR (@s='' AND e.Id=@e))

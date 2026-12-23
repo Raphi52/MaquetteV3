@@ -64,13 +64,23 @@ CREATE TABLE rcs.BeneficiaireEffectif (
     VotesSocietePlein decimal(9, 4) NULL,
     VotesSocieteNu decimal(9, 4) NULL,
     VotesSocieteUsufruit decimal(9, 4) NULL,
+    CapitalDirect decimal(9, 4) NULL,           -- les totaux que RIG v2 n'ecrit pas a Grenoble, et la declaration d'un placement collectif : la fiche les montre
+    VotesDirect decimal(9, 4) NULL,
+    VotesIndirect decimal(9, 4) NULL,
+    PartPlacement decimal(9, 4) NULL,
+    PartPlacementDirecte decimal(9, 4) NULL,
+    PartPlacementIndirecte decimal(9, 4) NULL,
     EstTitulaire bit NULL,                      -- NULL : la declaration ne le dit pas
     AVocation bit NULL,
     PeutNommer bit NULL,                        -- pouvoir de nommer ou de revoquer
     ParAutreMoyen bit NULL,
     EstRepresentantLegal bit NULL,
     DecideEnAssemblee bit NULL,                 -- determine en fait les decisions des assemblees generales
+    EstGestionDeleguee bit NULL,                -- un placement collectif : sa gestion deleguee a une societe, nommee ci-dessous
+    DenominationGestion nvarchar(200) NULL,
+    SirenGestion nvarchar(9) NULL,
     CodeGreffe nvarchar(4) NULL,
+    IdAdresseGestion int NULL CONSTRAINT FK_BeneficiaireEffectif_AdresseGestion REFERENCES rcs.Adresse (Id),
     IdV2 int NULL
 );
 CREATE UNIQUE INDEX UX_BeneficiaireEffectif_IdV2 ON rcs.BeneficiaireEffectif (IdV2) WHERE IdV2 IS NOT NULL;
@@ -78,6 +88,7 @@ CREATE INDEX IX_BeneficiaireEffectif_IdDossier ON rcs.BeneficiaireEffectif (IdDo
 CREATE INDEX IX_BeneficiaireEffectif_IdIdentite ON rcs.BeneficiaireEffectif (IdIdentite);
 CREATE INDEX IX_BeneficiaireEffectif_IdAdresse ON rcs.BeneficiaireEffectif (IdAdresse);
 CREATE INDEX IX_BeneficiaireEffectif_IdDirigeant ON rcs.BeneficiaireEffectif (IdDirigeant);
+CREATE INDEX IX_BeneficiaireEffectif_IdAdresseGestion ON rcs.BeneficiaireEffectif (IdAdresseGestion);
 
 -- ---------------------------------------------------------------------------------------------------- BENEFICIAIRE_EFFECTIF_HISTO, BEN_EFFEC_MODAL_CTRL_HISTO
 CREATE TABLE rcs.BeneficiaireEffectifVersion (
@@ -112,6 +123,12 @@ CREATE TABLE rcs.BeneficiaireEffectifVersion (
     VotesSocietePlein decimal(9, 4) NULL,
     VotesSocieteNu decimal(9, 4) NULL,
     VotesSocieteUsufruit decimal(9, 4) NULL,
+    CapitalDirect decimal(9, 4) NULL,           -- les totaux que RIG v2 n'ecrit pas a Grenoble, et la declaration d'un placement collectif : la fiche les montre
+    VotesDirect decimal(9, 4) NULL,
+    VotesIndirect decimal(9, 4) NULL,
+    PartPlacement decimal(9, 4) NULL,
+    PartPlacementDirecte decimal(9, 4) NULL,
+    PartPlacementIndirecte decimal(9, 4) NULL,
     EstTitulaire bit NULL,                      -- NULL : la declaration ne le dit pas
     AVocation bit NULL,
     PeutNommer bit NULL,                        -- pouvoir de nommer ou de revoquer
@@ -236,10 +253,11 @@ GO
 -- ---------------------------------------------------------------------------------------------------- La vue
 CREATE VIEW rcs.BeneficiaireNomme AS
 SELECT b.Id, b.IdDossier, b.IdIdentite, i.IdPersonne, b.IdDirigeant,
-       i.Civilite, i.Patronyme, i.Prenoms, i.NomUsage, i.DateNaissance, i.LieuNaissance, i.DepartementNaissance, i.PaysNaissance, i.Nationalite,
+       i.Civilite, i.Patronyme, i.Prenoms, i.NomUsage, i.DateNaissance, i.NaissanceNonControlee, i.LieuNaissance, i.DepartementNaissance, i.PaysNaissance, i.Nationalite,
        b.IdAdresse, b.DateEffet, b.DateDepart, b.EstSupprime, b.TypeModification, b.CreeLe, b.ModifieLe, b.CodeGreffe,
        b.PartCapital, b.PartVotes, b.CapitalDirectPlein, b.CapitalDirectNu, b.CapitalIndivision, b.CapitalIndivisionPlein, b.CapitalIndivisionNu, b.CapitalSociete,
        b.CapitalSocietePlein, b.CapitalSocieteNu, b.VotesDirectPlein, b.VotesDirectNu, b.VotesDirectUsufruit, b.VotesIndivision, b.VotesIndivisionPlein, b.VotesIndivisionNu,
        b.VotesIndivisionUsufruit, b.VotesSociete, b.VotesSocietePlein, b.VotesSocieteNu, b.VotesSocieteUsufruit, b.EstTitulaire, b.AVocation, b.PeutNommer, b.ParAutreMoyen,
-       b.EstRepresentantLegal, b.DecideEnAssemblee
+       b.EstRepresentantLegal, b.DecideEnAssemblee, b.CapitalDirect, b.VotesDirect, b.VotesIndirect, b.PartPlacement, b.PartPlacementDirecte, b.PartPlacementIndirecte,
+       b.EstGestionDeleguee, b.DenominationGestion, b.SirenGestion, b.IdAdresseGestion
 FROM rcs.BeneficiaireEffectif AS b JOIN rcs.Identite AS i ON i.Id = b.IdIdentite;

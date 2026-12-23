@@ -34,6 +34,8 @@ public sealed class ReglesBeneficiaires : IReglesImport
         ("CAP_PM_plein", "CapitalSocietePlein"), ("CAP_PM_nue", "CapitalSocieteNu"), ("DV_DIRECT_plein", "VotesDirectPlein"), ("DV_DIRECT_nue", "VotesDirectNu"),
         ("DV_DIRECT_usu", "VotesDirectUsufruit"), ("DV_INDIVI_total", "VotesIndivision"), ("DV_INDIVI_plein", "VotesIndivisionPlein"), ("DV_INDIVI_nue", "VotesIndivisionNu"),
         ("DV_INDIVI_usu", "VotesIndivisionUsufruit"), ("DV_PM_total", "VotesSociete"), ("DV_PM_plein", "VotesSocietePlein"), ("DV_PM_nue", "VotesSocieteNu"), ("DV_PM_usu", "VotesSocieteUsufruit"),
+        ("CAP_DIRECT_total", "CapitalDirect"), ("DV_DIRECT_total", "VotesDirect"), ("DV_INDIRECT_total", "VotesIndirect"), ("PLC_PCT_TOTAL", "PartPlacement"),
+        ("PLC_PCT_DIRECT", "PartPlacementDirecte"), ("PLC_PCT_INDIRECT", "PartPlacementIndirecte"),
     ],
     Pouvoirs =
     [
@@ -65,7 +67,7 @@ public sealed class ReglesBeneficiaires : IReglesImport
             new(CleBeneficiaire, "IdPersonne"),
             De("EstCourante", "CAST(CASE WHEN reu.IdReunie IS NULL THEN 1 ELSE 0 END AS bit)", "le nom courant de sa personne, sauf si le dirigeant l'a deja donne"),
             new("BENEF_CIVILITE", "Civilite", Conversion.VideEnNull), new("BENEF_PATRONYME", "Patronyme"), new("BENEF_PRENOM_ETAT_CIVIL", "Prenoms"), new("BENEF_NOM_USAGE", "NomUsage"),
-            new("BENEF_DATE_NAISSANCE", "DateNaissance"), new("BENEF_LIEU_NAISSANCE", "LieuNaissance"), new("BENEF_DEPARTEMENT_NAISS", "DepartementNaissance"),
+            new("BENEF_DATE_NAISSANCE", "DateNaissance"), new("BENEF_DATE_NAISSANCE_NC", "NaissanceNonControlee"), new("BENEF_LIEU_NAISSANCE", "LieuNaissance"), new("BENEF_DEPARTEMENT_NAISS", "DepartementNaissance"),
             new("BENEF_PAYS", "PaysNaissance", Conversion.VideEnNull), new("BENEF_NATIONALITE", "Nationalite", Conversion.VideEnNull),
         ]) { EstComplement = true, Jointure = $"LEFT JOIN ({MemeDirigeant.SourceV2}) AS reu ON reu.IdReunie = BENEF_ID_BENEF" },
         ("IdPersonne", Beneficiaire), ("Civilite", null), ("PaysNaissance", null), ("Nationalite", null));
@@ -76,9 +78,11 @@ public sealed class ReglesBeneficiaires : IReglesImport
             new("BENEF_ID_DRGNT", "IdDirigeant"), new("BENEF_DATE_EFFET", "DateEffet", Conversion.JourSeul), new("BENEF_DEPART_DATE", "DateDepart"),
             new("BENEF_SUPPRIME", "EstSupprime"), new("BENEF_TYPE_MODIF_BE", "TypeModification", Conversion.VideEnNull), new("BENEF_CREATE_DATE", "CreeLe", Seconde),
             new("BENEF_DATE_MODIFICATION", "ModifieLe", Seconde), .. Modalites("mo.BENMC_"), De("CodeGreffe", "NULLIF(mo.BENMC_CODE_GREFFE, '')", "sa ligne de modalites"),
+            De("EstGestionDeleguee", "mo.BENMC_PLACOLL_DELEG", "sa ligne de modalites"), De("DenominationGestion", "mo.BENMC_DENOMINATION", "sa ligne de modalites"),
+            De("SirenGestion", "NULLIF(mo.BENMC_NUM_SIREN, '')", "sa ligne de modalites"), De("IdAdresseGestion", "mo.BENMC_ID_ADRBS", "sa ligne de modalites"),
         ])
         { Jointure = SesModalites, Jointes = [new("BEN_EFFEC_MODAL_CTRL", "BENMC_ID_BENMC", "BENMC_ID_BENEF = BENEF_ID_BENEF")] },
-        ("IdDossier", "DOSSIER_RCS"), ("IdIdentite", Beneficiaire), ("IdAdresse", "ADRESSE_BASE"), ("IdDirigeant", null));
+        ("IdDossier", "DOSSIER_RCS"), ("IdIdentite", Beneficiaire), ("IdAdresse", "ADRESSE_BASE"), ("IdDirigeant", null), ("IdAdresseGestion", "ADRESSE_BASE"));
 
     private static readonly Conversion Seconde = Conversion.EnType("datetime2(0)");
 
@@ -133,9 +137,6 @@ public sealed class ReglesBeneficiaires : IReglesImport
 /// qu'une ligne, rcs.BeneficiaireNomme ; la ligne des modalites prend le numero du beneficiaire.</summary>
 public static class Beneficiaires
 {
-    /// <summary>Les champs de la fiche que RIG v2 n'a jamais remplis (74 535 lignes vides, 23/12/2026) : la fiche les montre toujours, vides.</summary>
-    private static Dictionary<string, string> Jamais(string type, string colonnes) => colonnes.Split(' ').ToDictionary(c => "BENMC_" + c, _ => $"CAST(NULL AS {type})");
-
     public static readonly Registre.Table
         Type = new("DIVERGENCE_REFERENCE", "TypeDivergence", "DIVREF_CODE_REFERENCE",
         [
@@ -170,16 +171,14 @@ public static class Beneficiaires
             ("BENEF_PRENOM_ETAT_CIVIL", "Prenoms"), ("BENEF_NOM_USAGE", "NomUsage"), ("BENEF_DATE_NAISSANCE", "DateNaissance"), ("BENEF_LIEU_NAISSANCE", "LieuNaissance"),
             ("BENEF_DEPARTEMENT_NAISS", "DepartementNaissance"), ("BENEF_PAYS", "PaysNaissance"), ("BENEF_NATIONALITE", "Nationalite"), ("BENEF_DATE_EFFET", "DateEffet"),
             ("BENEF_DEPART_DATE", "DateDepart"), ("BENEF_SUPPRIME", "EstSupprime"), ("BENEF_TYPE_MODIF_BE", "TypeModification"), ("BENEF_CREATE_DATE", "CreeLe"), ("BENEF_DATE_MODIFICATION", "ModifieLe"),
-        ]) { Rendues = new() { ["BENEF_DATE_NAISSANCE_NC"] = "CAST(NULL AS nvarchar(4))" } },   // un champ de la fiche que RIG v2 n'a jamais rempli
+            ("BENEF_DATE_NAISSANCE_NC", "NaissanceNonControlee"),
+        ]),
         SesModalites = new("BEN_EFFEC_MODAL_CTRL", "BeneficiaireNomme", "BENMC_ID_BENMC",
         [
-            ("BENMC_ID_BENMC", "Id"), ("BENMC_ID_BENEF", "Id"), ("BENMC_CODE_GREFFE", "CodeGreffe"),
+            ("BENMC_ID_BENMC", "Id"), ("BENMC_ID_BENEF", "Id"), ("BENMC_CODE_GREFFE", "CodeGreffe"), ("BENMC_PLACOLL_DELEG", "EstGestionDeleguee"), ("BENMC_DENOMINATION", "DenominationGestion"),
+            ("BENMC_NUM_SIREN", "SirenGestion"), ("BENMC_ID_ADRBS", "IdAdresseGestion"),
             .. ReglesBeneficiaires.Parts.Concat(ReglesBeneficiaires.Pouvoirs).Select(p => ("BENMC_" + p.V2, p.V3)),
-        ])
-        {
-            Rendues = new(Jamais("decimal(9, 4)", "CAP_DIRECT_total DV_DIRECT_total DV_INDIRECT_total PLC_PCT_TOTAL PLC_PCT_DIRECT PLC_PCT_INDIRECT")
-                .Concat(Jamais("bit", "PLACOLL_DELEG")).Concat(Jamais("nvarchar(255)", "DENOMINATION NUM_SIREN")).Concat(Jamais("int", "ID_ADRBS"))),
-        },
+        ]),
         Divergence = new("DIVERGENCE", "Divergence", "DIVER_ID_DIVER",
         [
             ("DIVER_ID_DIVER", "Id"), ("DIVER_ID_DSRCS", "IdDossier"), ("DIVER_ID_ACTRC", "IdAction"), ("DIVER_ID_DMND", "IdDemande"), ("DIVER_DEMANDEUR", "Demandeur"),

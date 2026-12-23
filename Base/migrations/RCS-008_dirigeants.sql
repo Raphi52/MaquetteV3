@@ -115,6 +115,7 @@ CREATE TABLE rcs.Dirigeant (
     EstSousCuratelle bit NOT NULL CONSTRAINT DF_Dirigeant_EstSousCuratelle DEFAULT 0,
     ChambreMetiers nvarchar(5) NULL,
     TexteRepresentation nvarchar(max) NULL,
+    MontantParticipation decimal(19, 4) NULL,
     IdPhysiqueV2 int NULL,                      -- son numero DIRIGEANT_PP : sa declaration sociale (v2.TNS, 2 683 dirigeants) le vise ; part avec elle
     IdV2 int NULL
 );
@@ -162,7 +163,7 @@ SELECT g.Id, g.IdDossier, g.Ordre, g.IdIdentite, i.IdPersonne, CONVERT(bit, CASE
        g.IdAdresse, g.EstAdresseOccultee, g.IdAction, g.IdSituationMatrimoniale, g.Fonction, g.AncienneFonction, g.EstOrganeCollegial, g.OrganeCollegial, g.EstAssocie,
        g.EstAssocieUnique, g.EstDirection, g.EstSurveillance, g.EstControleExterne, g.EngagementSociete, g.DateEntree, g.DateFin, g.DateExpiration, g.EstSupprime, g.ModificationCfe,
        g.DateEffetModification, g.NumeroInfogreffe, g.CodeGreffe, g.NumeroGestion, g.CodeSituation, g.TypeConjoint, g.NomConjoint, g.EstSousTutelle, g.EstSousCuratelle,
-       g.ChambreMetiers, g.TexteRepresentation, g.IdPhysiqueV2
+       g.ChambreMetiers, g.TexteRepresentation, g.MontantParticipation, g.IdPhysiqueV2
 FROM rcs.Dirigeant AS g JOIN rcs.Identite AS i ON i.Id = g.IdIdentite JOIN rcs.Personne AS p ON p.Id = i.IdPersonne;
 GO
 CREATE VIEW rcs.RepresentantNomme AS

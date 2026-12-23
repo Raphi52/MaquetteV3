@@ -479,7 +479,7 @@ static class Refonte
         ("rcs.BeneficiaireEffectifVersion", "un état passé de la déclaration d'un bénéficiaire (13 589 dans RIG_DEV), gardé par le modèle cible (§ 2.4) ; aucun écran ne montre encore l'historique",
             "IdDirigeant DateDepart ModifieLe PartCapital PartVotes CapitalDirectPlein CapitalDirectNu CapitalIndivision CapitalIndivisionPlein CapitalIndivisionNu CapitalSociete CapitalSocietePlein CapitalSocieteNu " +
             "VotesDirectPlein VotesDirectNu VotesDirectUsufruit VotesIndivision VotesIndivisionPlein VotesIndivisionNu VotesIndivisionUsufruit VotesSociete VotesSocietePlein VotesSocieteNu VotesSocieteUsufruit " +
-            "EstTitulaire AVocation PeutNommer ParAutreMoyen EstRepresentantLegal DecideEnAssemblee"),
+            "EstTitulaire AVocation PeutNommer ParAutreMoyen EstRepresentantLegal DecideEnAssemblee CapitalDirect VotesDirect VotesIndirect PartPlacement PartPlacementDirecte PartPlacementIndirecte"),
         ("rcs.DeclarationRbe", "la réponse reçue du registre des bénéficiaires : RIG v2 en remplit les bénéficiaires à la reprise d'une société (ULT_RBEHISTO), la V3 les chargera de même (EcrivainReprisePm.cs la refuse en attendant)",
             "TypeDeclaration CodeRetour DateActe CodeGreffe CodeFormeJuridique FormeJuridique AdresseSiege CodePostalSiege CommuneSiege PaysSiege CommuneInseeSiege NombreBeneficiaires Civilite Patronyme " +
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
