@@ -54,7 +54,7 @@ erreur: ligne 2000809 = Rôle 2026RM20809 : Le type de numérotation métier n'a
 geste: Decider Valider au greffe
 ids: 2000801
 resultat: fait
-message: Minute 9019900001 validée au greffe : révisé à rendre. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). L'impression de la minute n'est pas produite par la V3 (moteur REDA de RIG v2).
+message: Minute 9019900001 validée au greffe : révisé à rendre. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). La minute s'imprime depuis « Rédaction d'une décision » (« Imprimer la minute seule »).
 lignes:
 REDA J | Rôle 2026RM20810 · Jugement rédigé du banc · brouillon · Audience du {J-9} à 09:30 · appel 1 | Jugements | EnCours | []
 # IMPLEG F reste « à rendre » : « Impression légale » (retire de la V3 le 03/12/2026) la passait « Impression légale effectuée ».
@@ -110,7 +110,7 @@ message: La décision du rôle 2026RM20808 a déjà ce délibéré et ce prononc
 geste: Decider Valider au greffe
 ids: 2000808
 resultat: fait
-message: Minute 9019900002 validée au greffe : révisé à rendre. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). L'impression de la minute n'est pas produite par la V3 (moteur REDA de RIG v2).
+message: Minute 9019900002 validée au greffe : révisé à rendre. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). La minute s'imprime depuis « Rédaction d'une décision » (« Imprimer la minute seule »).
 controle: SELECT DCJDC_NUM_REPERTOIRE + ' / ' + DCJDC_ETAT_REDACTION FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000808 => 9019900002 / 3
 ---
 # « Valider au greffe » 2000812, qui porte deja la minute 9019800001 du 17/07/1990 : RIG v2 la LIBERE d'abord (_RestituerMinutes) --
@@ -120,7 +120,7 @@ controle: SELECT DCJDC_NUM_REPERTOIRE + ' / ' + DCJDC_ETAT_REDACTION FROM v2.DEC
 geste: Decider Valider au greffe
 ids: 2000812
 resultat: fait
-message: Minute 9019900003 validée au greffe : révisé à rendre. Minute 9019800001 libérée. 1 événement de procédure. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). L'impression de la minute n'est pas produite par la V3 (moteur REDA de RIG v2).
+message: Minute 9019900003 validée au greffe : révisé à rendre. Minute 9019800001 libérée. 1 événement de procédure. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). La minute s'imprime depuis « Rédaction d'une décision » (« Imprimer la minute seule »).
 controle: SELECT DCJDC_NUM_REPERTOIRE + ' / ' + DCJDC_ETAT_REDACTION + ' / ' + CONVERT(varchar(10), DCJDC_DATE, 103) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000812 => 9019900003 / 3 / 18/07/1990
 controle: SELECT CONVERT(varchar(10), COUNT(*)) + ' / ' + MAX(CONVERT(varchar(10), EVNPR_DATE, 103)) + ' / ' + MAX(EVNPR_TEXTE) + ' / ' + MAX(EVNPR_TYPE_EVE_PRO) + ' / survenu ' + MAX(CONVERT(varchar(1), EVNPR_SURVENU)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 2000812 AND EVNPR_CODE_EVE_PRO = 'RMEP20' => 1 / 18/07/1990 / Le 18/07/1990, D / D / survenu 1
 controle: SELECT CONVERT(varchar(10), COUNT(*)) FROM num.Journal WHERE Serie = 'JGRMX' AND Numero = '9019800001' AND Code = 0 AND Explication = 'Annulation REDA' => 1
