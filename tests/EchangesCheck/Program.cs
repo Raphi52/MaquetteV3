@@ -60,7 +60,7 @@ if (args is ["--lrar"]) { await BancLrar.JouerAsync(racine, sourcesV2, Path.Comb
 if (args is ["--inpi"]) { await BancInpi.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 
 // « --infogreffe » : les dossiers transmis a Infogreffe et ses retours (lot 16 du plan-9ec7f16d, Infogreffe.cs).
-if (args is ["--infogreffe"]) { await BancInfogreffe.JouerAsync(racine, Exiger); return Fin(); }
+if (args is ["--infogreffe", ..]) { await BancInfogreffe.JouerAsync(racine, Exiger, args.ElementAtOrDefault(1)); return Fin(); }
 
 const int DernierFichierV2 = 13405718;   // MAX(FICSOR_ID_FICSOR) de EDI_GREFFE_2025 (SQL-DEV\DEV), lu le 19/12/2026
 const string G1 = "3801", G2 = "6901", Inactif = "7501";

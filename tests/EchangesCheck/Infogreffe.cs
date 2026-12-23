@@ -29,7 +29,7 @@ internal static class BancInfogreffe
 
     private static Action<bool, string> Exiger = (_, _) => { };
 
-    public static async Task JouerAsync(string racine, Action<bool, string> exiger)
+    public static async Task JouerAsync(string racine, Action<bool, string> exiger, string? partie = null)
     {
         Exiger = (ok, quoi) => exiger(ok, "Infogreffe : " + quoi);
         Console.WriteLine("\n--- INFOGREFFE (lot 16 du plan-9ec7f16d) : dossiers transmis et retours, face à ce que RIG v2 a envoyé");
@@ -49,11 +49,13 @@ internal static class BancInfogreffe
         Task<SqlConnection> Ouvrir(CancellationToken ct) => new BaseRig(commune.Connexion).OuvrirAsync(ct);
         try
         {
+            if (partie == "site") { await SiteWebAsync(edi, cn); return; }
             await IndexAsync(edi, rig, cn, bg, schemas);
             await DecisionsAsync(edi, schemas);
             await FichiersAsync(edi, cn, Ouvrir, schemas, sortie);
             await AccusesAsync(edi, cn, Ouvrir, schemas, sortie);
             await RetoursAsync(edi, rig, cn, bg, schemas);
+            await SiteWebAsync(edi, cn);
             await DoublureAsync(cn, commune.Connexion, bg, greffe.Nom, schemas, sortie);
         }
         finally { if (Directory.Exists(sortie)) Directory.Delete(sortie, true); }
@@ -375,6 +377,127 @@ internal static class BancInfogreffe
             UPDATE v2.VIDIGED_INDEX SET VGIDX_ETAT_DEMAT_GEID = '3', VGIDX_ETAT_DEMAT_GEID_RECEN = NULL, VGIDX_MOTIF_REJET_DEMAT_RECEN = NULL, VGIDX_DATE_RECEPTION_DEMAT_RECEN = NULL, VGIDX_DATE_RECEPTION_DEMAT_CT = NULL;
             UPDATE v2.KBIS_XML SET KBIS_LIBELLE_ERREUR = NULL, KBIS_CATEGORIE_ERREUR = NULL, KBIS_DATE_RETOUR = NULL;
             """);
+    }
+
+    // ================================================================================================= le site web du greffe
+
+    /// <summary>
+    /// Les commandes du site (CMD_WEB_LOCAL). La base du site (WWW_GTC) n'est pas sur le serveur de developpement : le chemin inverse. Chaque fichier que RIG v2 a compose
+    /// est defait en lignes du site et du greffe, dans deux bases jetables ; la V3 doit en refaire le fichier, puis le recevoir comme une commande.
+    /// </summary>
+    private static async Task SiteWebAsync(SqlConnection edi, SqlConnection cn)
+    {
+        // Soixante fichiers tires au sort (tirage rejouable), et tous ceux qui commandent autre chose qu'un Kbis.
+        var tous = await Lignes(edi, "SELECT FICSOR_NOM_FICHIER, FICSOR_FICHIER FROM dbo.FICHIER_SORTANT WHERE FICSOR_CODE_EDI = 'CMD_WEB_LOCAL' AND FICSOR_FICHIER IS NOT NULL ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), FICSOR_ID_FICSOR))");
+        var fichiers = tous.Where((f, i) => i < 60 || Encoding.UTF8.GetString((byte[])f[1]!).Contains("identifiantPrivilegeNantissement")).ToList();
+        await using var baseSite = await BaseJetable.CreerAsync("InfogreffeSite");
+        await using var baseGreffe = await BaseJetable.CreerAsync("InfogreffeSiteGreffe");
+        await using var site = new SqlConnection(baseSite.Connexion);
+        await using var bg = new SqlConnection(baseGreffe.Connexion);
+        await site.OpenAsync();
+        await bg.OpenAsync();
+        await Sql(site, """
+            CREATE TABLE COMMANDE (ID numeric(18,0), IDUtilisateur numeric(18,0), Valide bit, DateCommande datetime, Reference varchar(100), GUID_Paiement_MercanetV2 varchar(100));
+            CREATE TABLE UTILISATEUR (ID numeric(18,0), Civilite varchar(10), Nom varchar(100), Prenom varchar(100), Entreprise varchar(100), Mail varchar(100));
+            CREATE TABLE UTILISATEURPROFESSIONNEL (IDUtilisateur numeric(18,0), Entreprise varchar(100), Adresse varchar(200), Adresse2 varchar(200), CodePostal varchar(20), Ville varchar(100), Pays varchar(10));
+            CREATE TABLE UTILISATEURTRIBUNAL (IDUtilisateur numeric(18,0), Entreprise varchar(100), Adresse varchar(200), Adresse2 varchar(200), CodePostal varchar(20), Ville varchar(100), Pays varchar(10));
+            CREATE TABLE COMMANDECOORDONNEEENVOI (IDCommande numeric(18,0), Nom varchar(200), Prenom varchar(100), Entreprise varchar(100), Adresse varchar(200), Adresse2 varchar(200), Codepostal varchar(20), Ville varchar(100), CodePays varchar(10));
+            CREATE TABLE COMMANDEARTICLE (ID numeric(18,0), IDCommande numeric(18,0), IDArticle varchar(20), IdTYPEETATCOMMANDE numeric(18,0), Quantite int, IDRIG_Document int, IDRIG_GED varchar(50), IDDebiteurRIG numeric(18,0),
+                IDAdresseBaseRIG numeric(18,0), IDInfoEntrepriseTMP numeric(18,0), Valide bit);
+            CREATE TABLE COMMANDEARTICLETYPEENVOI (IDCommandeArticle numeric(18,0), IDTypeEnvoi int); CREATE TABLE ARTICLE (ID varchar(20));
+            CREATE TABLE INFOENTREPRISETMP (ID numeric(18,0), IDCommande numeric(18,0), Siren varchar(20), NumGestion varchar(20), RaisonSociale varchar(300));
+            """);
+        foreach (var s in new[] { "v2", "rcs", "ref" }) await Sql(bg, $"CREATE SCHEMA {s}");
+        await Sql(bg, """
+            CREATE TABLE v2.DEBITEUR_TRANSCOD_NUMDEB (DEB_TRSCOD_ID_TRSCOD int, DEB_TRSCOD_ID_ENTRP int); CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int, DBEND_ID_RPRTR int, DBEND_NUM_SIREN varchar(9), DBEND_DENOMINATION varchar(300),
+                DBEND_DESIGNATION varchar(300), DBEND_CODE_GREFFE varchar(5));
+            CREATE TABLE rcs.Adresse (Id int, PreAdresse nvarchar(200), NumeroVoie nvarchar(20), ComplementNumero nvarchar(20), TypeVoie nvarchar(20), NomVoie nvarchar(300), BoitePostale nvarchar(20), SuiteAdresse nvarchar(200), Localite nvarchar(100),
+                Cedex nvarchar(20), CodePostal nvarchar(20));
+            CREATE TABLE ref.TypeVoie (Code nvarchar(20), Libelle nvarchar(100)); CREATE TABLE ref.Pays (Code nvarchar(10), CodeInfogreffe nvarchar(10)); INSERT INTO ref.Pays VALUES ('FRA', 'FR');
+            CREATE TABLE rcs.ActeDepose (Id int, IdDepot int, GuidDocument uniqueidentifier, EstCommandable bit, DateActe datetime, NumeroInfogreffe smallint); CREATE TABLE rcs.Depot (Id int, IdExercice int, NumeroDepot nvarchar(20));
+            CREATE TABLE rcs.Exercice (Id int, DateCloture datetime);
+            INSERT INTO rcs.ActeDepose VALUES (1, 1, NULL, 1, '20260102', 3), (2, 2, NEWID(), 1, '20260102', 3), (3, 2, NEWID(), 0, '20260102', 3); INSERT INTO rcs.Depot VALUES (1, NULL, 'A2026/000001'), (2, NULL, 'A2026/000002');
+            """);
+        string[] simples = ["", "ENDCOM", "ENDNAN", "ENDCBA", "ENDPRI"];
+        async Task ViderAsync()
+        {
+            await Sql(site, "DELETE FROM COMMANDE; DELETE FROM UTILISATEUR; DELETE FROM COMMANDECOORDONNEEENVOI; DELETE FROM COMMANDEARTICLE; DELETE FROM COMMANDEARTICLETYPEENVOI; DELETE FROM INFOENTREPRISETMP; DELETE FROM ARTICLE;");
+            await Sql(bg, "DELETE FROM v2.DEBITEUR_TRANSCOD_NUMDEB; DELETE FROM v2.DEBITEUR_END; DELETE FROM rcs.Adresse;");
+        }
+        async Task ArticleAsync(long commande, int article, string code, int quantite, string siren, string gestion, string nom, int debiteur, int adresse, int? piece = null)
+            => await Sql(site, """
+                INSERT INTO COMMANDEARTICLE VALUES (@a, @c, @code, 0, @q, @piece, NULL, @d, @adr, @a, 1); INSERT INTO COMMANDEARTICLETYPEENVOI VALUES (@a, 1); INSERT INTO INFOENTREPRISETMP VALUES (@a, @c, @siren, @gestion, @nom);
+                IF NOT EXISTS (SELECT 1 FROM ARTICLE WHERE ID = @code) INSERT INTO ARTICLE VALUES (@code);
+                """, ("@a", article), ("@c", commande), ("@code", code), ("@q", quantite), ("@piece", piece), ("@d", debiteur == 0 ? null : debiteur), ("@adr", adresse == 0 ? null : adresse), ("@siren", siren), ("@gestion", gestion), ("@nom", nom));
+        var (ecarts, documents, commandes) = (new List<string>(), 0, 0);
+        foreach (var f in fichiers)
+        {
+            await ViderAsync();
+            using var ms = new MemoryStream((byte[])f[1]!);
+            var x = XDocument.Load(ms, LoadOptions.PreserveWhitespace).Root!;
+            string V(XElement e, string n) => e.Element(n)?.Value ?? "";
+            var (greffe, nomRecu) = (V(x.Element("documentParGreffe")!, "codeGreffeEdiDestinataire")[1..], (string)f[0]!);
+            var numero = 0;
+            foreach (var c in x.Descendants("documentParIdentifiantCommande"))
+            {
+                var (ident, livraison) = (c.Element("identifiantCommande")!, c.Element("coordonneesLivraison")!);
+                var id = long.Parse(V(ident, "referenceCommande").Split('-')[2], C);
+                var noms = V(livraison, "adresseLigne1");
+                // « entreprise nom prenom » : deux blancs de suite disent un nom vide.
+                var (debut, fin) = noms.IndexOf("  ", StringComparison.Ordinal) is >= 0 and var vide ? (vide, vide + 1) : (noms.IndexOf(' '), noms.LastIndexOf(' '));
+                await Sql(site, """
+                    INSERT INTO COMMANDE VALUES (@id, @id, 1, @le, @ref, @guid); INSERT INTO UTILISATEUR VALUES (@id, '', '', '', '', @mail);
+                    INSERT INTO COMMANDECOORDONNEEENVOI VALUES (@id, @nom, @prenom, @entreprise, @a1, @a2, @cp, @ville, @pays);
+                    """, ("@id", id), ("@le", DateTime.Parse(V(ident, "dateHeureCommande"), C)), ("@ref", V(c, "referenceClient")), ("@guid", V(c, "identificationClient").ToUpperInvariant()), ("@mail", V(livraison, "adresseEmail")),
+                    ("@entreprise", noms[..debut]), ("@nom", noms[(debut + 1)..Math.Max(debut + 1, fin)]), ("@prenom", noms[(fin + 1)..]), ("@a1", V(livraison, "adresseLigne2")), ("@a2", V(livraison, "adresseLigne3")), ("@cp", V(livraison, "codePostal")),
+                    ("@ville", V(livraison, "bureauDistributeur")), ("@pays", V(livraison, "codePays") == "FR" ? "FRA" : V(livraison, "codePays")));
+                commandes++;
+                foreach (var d in c.Elements("document"))
+                {
+                    documents++;
+                    var (produit, quantite, suite) = (d.Element("identifiantDocument")!.Elements().Last(), int.Parse(V(d, "nbExemplaires"), C), V(d, "identifiantSuiviCommande").Split('-'));
+                    if (produit.Name.LocalName == "identifiantProduitSimple") { await ArticleAsync(id, ++numero, "EXKBIS", quantite, V(produit, "siren"), V(produit, "numeroGestion"), "", 0, 0); continue; }
+                    var (adresse, debiteur) = (produit.Element("adresseRequisition")!, int.TryParse(V(produit, "numeroDebiteur"), NumberStyles.None, C, out var n) ? n : 0);
+                    var (lignes, idAdresse) = (V(adresse, "adresse").Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries), V(adresse, "codePostal").Length > 0 ? ++numero : 0);
+                    if (idAdresse > 0)
+                        await Sql(bg, "INSERT INTO rcs.Adresse (Id, PreAdresse, NomVoie, SuiteAdresse, Localite, CodePostal) VALUES (@id, @pre, @voie, @suite, @ville, @cp);", ("@id", idAdresse), ("@pre", lignes.Length > 2 ? lignes[0] : null),
+                            ("@voie", lignes.Length > 2 ? lignes[1] : lignes.FirstOrDefault()), ("@suite", lignes.Length > 1 ? lignes[^1] : null), ("@ville", V(adresse, "bureauDistributeur")), ("@cp", V(adresse, "codePostal")));
+                    if (debiteur > 0)
+                        await Sql(bg, "INSERT INTO v2.DEBITEUR_TRANSCOD_NUMDEB VALUES (@d, @d); INSERT INTO v2.DEBITEUR_END VALUES (1, @d, '1', 'une fiche plus ancienne', NULL, @g), (2, @d, @siren, @nom, NULL, @g);", ("@d", debiteur), ("@g", greffe),
+                            ("@siren", V(produit, "siren")), ("@nom", V(produit, "nomDenoRequisition")));
+                    var codes = suite[1] != "4" ? [simples[int.Parse(suite[1], C) + 1]]
+                        : produit.Elements("typePrivilege").Where(p => p.Value != "G" || !produit.Elements("categorieBienGage").Any()).Select(p => "ENDF_" + p.Value).Concat(produit.Elements("categorieBienGage").Select(g => "ENDG" + g.Value)).ToArray();
+                    foreach (var code in codes) await ArticleAsync(id, ++numero, code, quantite, V(produit, "siren"), "", V(produit, "nomDenoRequisition"), debiteur, idAdresse);
+                }
+            }
+            var le = DateTime.Parse(V(x, "dateHeureGenerationXml"), C);
+            var codesGreffe = new GreffeInfogreffe(nomRecu.Substring(1, 4), nomRecu.Substring(6, 4), greffe);
+            var bilan = await CommandesSiteWeb.PrendreAsync(site, bg, cn, greffe, codesGreffe, () => le, default);
+            var refait = await Lignes(cn, $"SELECT TOP (1) s.Contenu, (SELECT COUNT(*) FROM edi.FluxEntrant WHERE IdFichier = e.Id AND Etat = 1), e.IdAccuseEnvoye FROM edi.FichierSortant AS s JOIN edi.FichierEntrant AS e ON e.IdAccuseEnvoye = s.Id WHERE s.Nom = '{bilan.Fichier}' ORDER BY s.Id DESC");
+            var difference = bilan.Erreurs.Count > 0 ? "erreur " + bilan.Erreurs[0] : refait.Count == 0 ? "aucun fichier" : Difference(Feuilles((byte[])f[1]!), Feuilles((byte[])refait[0][0]!));
+            if (difference is null && (int)refait[0][1]! != x.Descendants("document").Count()) difference = "pas reçu comme une commande";
+            if (difference is null && (await CommandesSiteWeb.AServirAsync(site, default)).Count > 0) difference = "encore à servir";
+            if (difference is not null) ecarts.Add($"{nomRecu} : {Regex.Replace(difference, "« .* »", m => $"({m.Length} caractères)")}");
+        }
+        foreach (var e in ecarts.Take(8)) Console.WriteLine("INFO  : écart site " + e);
+        Exiger(fichiers.Count >= 60 && ecarts.Count == 0, $"site web : {fichiers.Count - ecarts.Count}/{fichiers.Count} fichiers de RIG v2 (sur {tous.Count}) refaits à l'identique ({commandes} commandes, {documents} documents) et reçus comme commandes, sans accusé");
+
+        // Ce qui ne part pas, a cote de ce qui part.
+        await ViderAsync();
+        foreach (var (id, valide) in new[] { (900001, 1), (900002, 0), (900003, 1), (900004, 1), (900005, 1) })
+            await Sql(site, $"INSERT INTO COMMANDE VALUES ({id}, {id}, {valide}, '20260201', 'R', NULL); INSERT INTO UTILISATEUR VALUES ({id}, 'M ', 'BANC', 'Essai', '', 'essai@exemple.fr'); INSERT INTO UTILISATEURPROFESSIONNEL VALUES ({id}, 'Cabinet', '1 rue', '', '38000', 'GRENOBLE', 'FRA');");
+        await ArticleAsync(900001, 1, "EXKBIS", 1, "900000017", "2021B00101", "", 0, 0);
+        await ArticleAsync(900001, 2, "ACTESS", 1, "900000017", "2021B00101", "", 0, 0, 1);
+        await ArticleAsync(900001, 3, "ACTESS", 1, "900000017", "2021B00101", "", 0, 0, 2);
+        await ArticleAsync(900002, 4, "EXKBIS", 1, "900000017", "2021B00101", "", 0, 0);
+        await ArticleAsync(900003, 5, "INCONNU", 1, "900000017", "2021B00101", "", 0, 0);
+        await ArticleAsync(900004, 6, "ACTESS", 1, "900000017", "2021B00101", "", 0, 0, 3);
+        await ArticleAsync(900005, 7, "EXKBIS", 1, "900000017", "2021B00101", "", 0, 0);
+        await Sql(site, "UPDATE COMMANDEARTICLETYPEENVOI SET IDTypeEnvoi = 2 WHERE IDCommandeArticle = 7;");
+        var essai = await CommandesSiteWeb.PrendreAsync(site, bg, cn, Greffe, Codes, () => new DateTime(2026, 12, 22), default);
+        var etats = string.Join(" ", (await Lignes(site, "SELECT CONVERT(int, ID), CONVERT(int, IdTYPEETATCOMMANDE) FROM COMMANDEARTICLE ORDER BY ID")).Select(l => $"{l[0]}:{l[1]}"));
+        Exiger(essai.Recues == 1 && essai.Erreurs.Count == 2 && etats == "1:99 2:5 3:99 4:0 5:2 6:2 7:0",
+            $"site web : Kbis et acte numérisé partent ; acte sans image mis en attente (5), article inconnu ou non commandable en erreur (2), commande non payée ou en ligne laissée ({etats})");
     }
 
     // ================================================================================================= 4. contre une doublure d'Infogreffe
