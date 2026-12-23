@@ -13,11 +13,11 @@ namespace RigV3.Serveur.Socle.Editions;
 internal sealed partial class ExtractionJudiciaire
 {
     /// <summary>L'entite que designe la source de l'edition (son identifiant ou son NUMERO_SOURCE, selon le genre), sinon la tete de branche : deux editions d'une
-    /// meme demande ont chacune leur source, DOSSIER_DEMANDE n'en garde qu'une.</summary>
-    public async Task<int?> SourceAsync(string table, string prefixe, string cle, string tete, params string[] entites)
+    /// meme demande ont chacune leur source, DOSSIER_DEMANDE n'en garde qu'une. <paramref name="lecture"/> rend l'identifiant que designe @s.</summary>
+    public async Task<int?> SourceAsync(string lecture, string tete, params string[] entites)
     {
         if (entites.Contains(Edition.EntiteSource, StringComparer.OrdinalIgnoreCase) && Edition.IdSource.Length > 0
-            && await Scalaire($"SELECT TOP (1) {cle} FROM v2.{table} WHERE {prefixe}_NUMERO_SOURCE = @s OR CONVERT(varchar(20), {cle}) = @s", ("@s", Edition.IdSource)) is int id)
+            && await Scalaire(lecture, ("@s", Edition.IdSource)) is int id)
             return id;
         return Tete(tete);
     }
