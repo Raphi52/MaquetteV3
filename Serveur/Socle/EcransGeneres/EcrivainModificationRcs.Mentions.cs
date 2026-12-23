@@ -23,7 +23,8 @@ internal sealed partial class EcrivainModificationRcs
     /// <summary>L'etape des evenements sans donnee : une ligne de grille chacun, sa date d'effet (vide : celle de la modification) et le texte de sa
     /// mention (vide : celui du code).</summary>
     internal const string EtapeAutres = "Autres évènements", ChampAutres = "Autres évènements", ColonneEvenement = "Évènement", ColonneDateEffet = "Date d'effet",
-                          ColonneTexteMention = "Texte de la mention", ColonneDiffusee = "Diffusée sur l'extrait (oui ou non)";
+                          ColonneTexteMention = "Texte de la mention", ColonneDiffusee = "Diffusée sur l'extrait (oui ou non)",
+                          ChampObservations = EcrivainImmatriculation.ChampObservations;
 
     /// <summary>Les evenements que la modification inscrit sans rien changer au dossier : statuts, cessions et transmissions de parts, apports, pertes,
     /// substitution d'actes. Tout autre code est refuse par son nom : l'inscrire seul laisserait le dossier faux.</summary>
@@ -76,7 +77,7 @@ internal sealed partial class EcrivainModificationRcs
     private static string? Etape(string code) => EvenementsEtablissement.ContainsKey(code) ? EtapeEtablissements : code switch
     {
         "FORM" or "MACTM" or "SIGL" or "EXER" or "DURE" or "PEXE" => EtapeSociete, "TUPA" => $"{EtapeDissolution} › {ChampTupa}", "OCDOM" => $"{EtapeDomicile} › {ChampOccultes}",
-        "MBE" or "BEFH" or "BEF" => EtapeBeneficiaires, _ => null,
+        "MBE" or "MBEG" or "BEFH" or "BEF" => EtapeBeneficiaires, "OBS" => $"{EtapeAutres} › {ChampObservations}", _ => null,
     };
 
     /// <summary>Le refus d'un evenement que RIG v2 n'admet pas pour ce type de dossier (R_CODEEVENEM_TYPE_RCS : ASCI, les associes, une societe civile
@@ -100,13 +101,13 @@ internal sealed partial class EcrivainModificationRcs
         => $"{Mot(nom)}{Mot(prenoms)}{(string.IsNullOrWhiteSpace(nomUsage) ? "" : $"nom d'usage : {Mot(nomUsage)}{Mot(prenomUsage)}")} {(part ? "n'est plus" : "devient")} {Mot(fonction)}\r\n";
 
     /// <summary>« Société par actions simplifiée MIAL devient liquidateur » (TexteDirigeantPM), et l'ajout de son representant.</summary>
-    private static string LigneDirigeantPm(string forme, string denomination, bool part, string fonction, string? representant)
-        => $"{Mot(forme)}{Mot(denomination)}{(part ? "n'est plus" : "devient")} {Mot(fonction)}{(representant is null ? "" : $"\r\nAjout du représentant : {representant} ")}\r\n";
+    private static string LigneDirigeantPm(string forme, string denomination, bool part, string fonction, string representants)
+        => $"{Mot(forme)}{Mot(denomination)}{(part ? "n'est plus" : "devient")} {Mot(fonction)}{SansRetour(representants)}\r\n";
 
-    private static async Task<string> LigneDirigeantAsync(GesteEnCours geste, DirigeantInscrit d, bool part, string fonction, CancellationToken ct)
+    private static async Task<string> LigneDirigeantAsync(GesteEnCours geste, DirigeantInscrit d, bool part, string fonction, CancellationToken ct, string representants = "")
     {
         var developpe = await FonctionAsync(geste, fonction, ct) ?? fonction;
-        return d.FormePm is { } forme ? LigneDirigeantPm(await DeveloppeAsync(geste, "ref.FormeJuridique", forme, ct), d.Patronyme, part, developpe, null)
+        return d.FormePm is { } forme ? LigneDirigeantPm(await DeveloppeAsync(geste, "ref.FormeJuridique", forme, ct), d.Patronyme, part, developpe, representants)
                                       : LigneDirigeant(d.Patronyme, d.Prenoms, d.NomUsage, d.PrenomUsage, part, developpe);
     }
 

@@ -28,10 +28,12 @@ ids: SDUREE:1431101
 valeur: Date du cabinet = 2099-01-15
 valeur: Cabinet = CB18
 valeur: Date prévue = 2099-01-15
+valeur: Date limite pour déposer = {M+1:saisie}
 resultat: fait
 contient: Récapitulatif des injonctions enregistré sur le poste.
 controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Auteur, r.Intervenant, r.TypeRelance, ' ', CASE WHEN r.IdInstance IS NULL THEN 'sans' ELSE 'avec' END, ' instance') FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence WHERE g.Id = 1431101 AND r.NumeroOrdre = 2 => 14 241ISDUREE avec instance
 controle: SELECT STRING_AGG(CONCAT(p.PRT_QUALIF_PARTIE, ' ', p.PRT_DESIGNATION), ' | ') WITHIN GROUP (ORDER BY p.PRT_NUM_ORDRE) FROM v2.PARTIE AS p JOIN rcs.Relance AS r ON r.IdInstance = p.PRT_ID_INSTN WHERE r.IdDiligence = 1431101 => D Juge commis à la surveillance du registre du commerce et des sociétés | F la Société EXPIREE ENJOINTE SAS
+controle: SELECT STRING_AGG(CONCAT(e.EVNPR_CODE_EVE_PRO, ' ', e.EVNPR_NUM_ORDRE, CASE WHEN e.EVNPR_SURVENU = 1 THEN ' survenu' ELSE CONCAT(' au plus tard dans ', DATEDIFF(MONTH, CONVERT(date, GETDATE()), e.EVNPR_DATE_MAXI), ' mois') END), ' | ') WITHIN GROUP (ORDER BY e.EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE AS e JOIN rcs.Relance AS r ON r.IdInstance = e.EVNPR_ID_INSTN WHERE r.IdDiligence = 1431101 => INJQ18 1 survenu | INJLIMITE 2 au plus tard dans 1 mois
 ---
 # 5. Refus : 1431101 porte maintenant son injonction. Jumeau : bloc 4.
 geste: Agir Générer les injonctions
@@ -41,3 +43,32 @@ valeur: Cabinet = CB18
 valeur: Date prévue = 2099-01-15
 resultat: refuse
 message: Ce dossier n'est plus à enjoindre pour la surveillance SDUREE : la recherche de RIG v2 ne le propose plus.
+---
+# 6. La date limite pour déposer (réglage DelaiInjonction = DTLIMIT du groupe, comme RIG_DEV) : obligatoire. Jumeau : bloc 4, à un mois juste.
+geste: Agir Générer les injonctions
+ids: SDUREE:1431102
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CB18
+valeur: Date prévue = 2099-01-15
+resultat: refuse
+message: « Date limite pour déposer » est obligatoire.
+---
+# 7. À moins d'un mois : refusée, au message de RIG v2 (OPE_DECISION_JUDICIAIRE.cs:58-65). Jumeau : bloc 4.
+geste: Agir Générer les injonctions
+ids: SDUREE:1431102
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CB18
+valeur: Date prévue = 2099-01-15
+valeur: Date limite pour déposer = {J+20:saisie}
+resultat: refuse
+message: La date limite pour déposer doit être au moins supérieur à 1 mois et inférieur à 6 mois
+---
+# 8. À plus de six mois : refusée. Jumeau : la console, à deux mois (PROC_SURV.gestes).
+geste: Agir Générer les injonctions
+ids: SDUREE:1431102
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CB18
+valeur: Date prévue = 2099-01-15
+valeur: Date limite pour déposer = {M+7:saisie}
+resultat: refuse
+message: La date limite pour déposer doit être au moins supérieur à 1 mois et inférieur à 6 mois

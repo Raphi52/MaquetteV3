@@ -10,7 +10,21 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="ProgrammePlieuse.cs" />
-    <Compile Include="$(Metier)\Importation.cs;$(Metier)\EnveloppeAImprimer.cs;$(Metier)\TraitementEditionPlieuse.cs;$(Metier)\ParametrageDelai.cs" />
+    <Compile Include="$(Metier)\EnveloppeAImprimer.cs;$(Metier)\TraitementEditionPlieuse.cs;$(Metier)\ParametrageDelai.cs" />
     <Compile Include="$(RIGV2_SOURCES)\Outils\AmiDLL\AmiSystem\AmiDateTime.cs" />
   </ItemGroup>
+  <!-- La référence du pli (n° de gestion du dossier, « 2020B00020/XX ») vient de RIG v2 ddc54e7cd (04/11/2026). Des sources arrêtées avant
+       (31/08/2026 sur le poste de dev) donnaient « XX » : l'importeur est alors pris dans l'historique de leur dépôt, lu et jamais modifié. -->
+  <Target Name="ImporteurAJour" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <Importeur>$(Metier)\Importation.cs</Importeur>
+      <ImporteurPerime Condition="!$([System.IO.File]::ReadAllText('$(Metier)\Importation.cs').Contains('GetNumeroReferenceCourrier'))">true</ImporteurPerime>
+      <Importeur Condition="'$(ImporteurPerime)' == 'true'">$(MSBuildProjectDirectory)\$(IntermediateOutputPath)Importation.ddc54e7cd.cs</Importeur>
+    </PropertyGroup>
+    <Exec Condition="'$(ImporteurPerime)' == 'true'"
+          Command="git -C &quot;$(RIGV2_SOURCES)&quot; show ddc54e7cd:./Outils/DLL/RigPlieuse/MetierRig/Importation.cs &gt; &quot;$(Importeur)&quot;" />
+    <ItemGroup>
+      <Compile Include="$(Importeur)" />
+    </ItemGroup>
+  </Target>
 </Project>

@@ -28,8 +28,6 @@ public static partial class RetoursLrar
     /// <summary>Une piece d'un greffe GAGI : elle repart telle quelle vers son logiciel (PlieuseGagi.cs).</summary>
     public sealed record PieceGagi(string Greffe, int Enveloppe, bool Depot, string Reference, string Zip, string Nom, byte[] Pdf, byte[] Json);
 
-    private const string Attestation = "Attestation";
-
     /// <summary>Ce que le JSON de La Poste dit du pli : son code-barres, la reference du client et la remise (heure de Paris).</summary>
     private sealed record PliPostal(string? CodeBarres, string? Reference, DateTime? RemisLe);
 
@@ -111,7 +109,6 @@ public static partial class RetoursLrar
                     if (!tenus(greffe)) { autres++; continue; }
                     var reference = new ParametresV2().Fixer("IdEnveloppe", enveloppe.ToString(CultureInfo.InvariantCulture)).Fixer("Greffe", greffe)
                         .Fixer("Json", jsons[0].Name).Fixer("TypeFichier", depot ? Depot : Avis);
-                    if (attestation) reference.Fixer(Attestation, "1");
                     var flux = await FluxEntrants.AjouterFluxAsync(commune, tx, idFichier, CodePreuves, greffe, "TXT", json, enveloppe, reference.ToString(), maintenant, ct);
                     await FluxEntrants.AjouterPieceAsync(commune, tx, flux, pdf.Name, "PDF", "Zip=" + nom, contenu, maintenant, ct);
                     pieces++;
@@ -166,7 +163,7 @@ public static partial class RetoursLrar
     }
 
     // _CreerStatutLivraisonSiManquant : une attestation de distribution vaut statut « LIVCFM » quand le dernier statut du pli n'est pas de sa
-    // famille. La V2 l'ajoute au centre, d'ou il revient en LRAR_DEMAT ; la V3 ecrit directement cette ligne, aux memes valeurs
+    // famille. La piece se reconnait a son nom (« RR_ »). La V2 l'ajoute au centre, d'ou il revient en LRAR_DEMAT ; la V3 ecrit directement cette ligne, aux memes valeurs
     // (SuiviEnveloppe.CreateSuiviEnveloppe : depot, changement et enregistrement a la date de remise, site AMITEL).
     private static async Task StatutLivreAsync(SqlConnection plieuse, SqlConnection bg, SqlTransaction tx, int enveloppe, string numero, DateTime remise, DateTime maintenant, CancellationToken ct)
     {

@@ -96,5 +96,5 @@ controle: SELECT CONVERT(varchar(5), COUNT(*)) FROM rec.FileMessageBatch WHERE L
 geste: Decider Valider au greffe
 ids: 2000816
 resultat: fait
-message: Minute 9020000001 validée au greffe : révisé à rendre. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). L'impression de la minute n'est pas produite par la V3 (moteur REDA de RIG v2).
+message: Minute 9020000001 validée au greffe : révisé à rendre. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). La minute s'imprime depuis « Rédaction d'une décision » (« Imprimer la minute seule »).
 controle: SELECT DCJDC_NUM_REPERTOIRE + ' / ' + DCJDC_ETAT_REDACTION + DCJDC_ETAT_DIFFUSION + DCJDC_ETAT_STABILITE + ' / ' + CONVERT(varchar(10), DCJDC_DATE, 103) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000816 => 9020000001 / 312 / 19/07/1990
