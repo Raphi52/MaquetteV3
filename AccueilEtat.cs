@@ -244,20 +244,24 @@ public sealed class AccueilEtat
     }
     private string theme = ThemesRig.Defaut;
 
-    /// <summary>Les codes de <see cref="Panneaux"/> : « theme » laisse le theme decider, les autres l'imposent.</summary>
+    /// <summary>Les codes de <see cref="Panneaux"/>. « theme » (Selon le theme) : fonces, a la teinte du theme ; « clair » :
+    /// blancs ; « sombre » : noirs ; « verre » : la surface du theme, translucide.</summary>
     public static readonly IReadOnlyList<string> MatieresPanneaux = ["theme", "clair", "sombre", "verre"];
+
+    /// <summary>Les panneaux d'un profil neuf : clairs, comme son theme (<see cref="ThemesRig.Defaut"/>).</summary>
+    public const string PanneauxParDefaut = "clair";
 
     /// <summary>
     /// La matiere des panneaux du nouvel accueil (widgets, dock, recherche, menus), choisie A COTE du theme
     /// (19/12/2026, conv-2845) : un theme sombre peut avoir des panneaux clairs, un tableau des panneaux de verre.
-    /// « theme » garde ceux du theme ; un code inconnu y retombe.
+    /// Un code inconnu retombe sur <see cref="PanneauxParDefaut"/>.
     /// </summary>
     public string Panneaux
     {
         get => panneaux;
-        set => panneaux = MatieresPanneaux.Contains(value) ? value : "theme";
+        set => panneaux = MatieresPanneaux.Contains(value) ? value : PanneauxParDefaut;
     }
-    private string panneaux = "theme";
+    private string panneaux = PanneauxParDefaut;
 
     /// <summary>Les codes de <see cref="Icones"/> : un dossier d'images chacun, wwwroot/objets/&lt;code&gt;/. Leur nom et leurs
     /// couleurs sont dans web/src/accueil/nouveau/jeux.ts, que jeux.test.ts compare a cette liste. Une propriete, comme le

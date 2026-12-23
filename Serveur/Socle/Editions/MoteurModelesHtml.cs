@@ -31,8 +31,9 @@ namespace RigV3.Serveur.Socle.Editions;
 ///         l'impression ou au courriel. La V3 rend le meme HTML en une seule piece : une archive web MHTML (RFC 2557 ; le format « page web a fichier
 ///         unique » de Word) qui porte l'en-tete et les images, nommee « .doc » : le Word du poste l'ouvre comme RIG v2 ouvrait le HTML
 ///         (Pont/ApercuEditionPlan.cs, ConversionWord : apercu en PDF, « Ouvrir » dans Word).
-/// ECARTS NOMMES : une balise speciale « (Classe.Propriete=chemin) » (une classe de RigMetier appelee par reflexion) et un DataMatrix a contenu ne sont
-/// pas refaits : le document n'est pas fabrique (<see cref="NonRepris"/>), RIG v2 reste necessaire pour ce modele.
+/// ECART NOMME : une balise speciale « (Classe.Propriete=chemin) » (une classe de RigMetier appelee par reflexion) n'est pas refaite : le document n'est
+/// pas fabrique (<see cref="NonRepris"/>). Aucun des 896 modeles de RIG_DEV n'en porte (mesure du 22/12/2026) ; les 144 qui portent un code carre
+/// (« {# 40, [code DataMatrixDebut]#} ») sont fabriques depuis cette date (<see cref="CodesCarres"/>).
 /// </summary>
 public static class MoteurModelesHtml
 {
@@ -53,6 +54,12 @@ public static class MoteurModelesHtml
     /// le nom de l'en-tete fusionne (header.htm ou header.html), les autres fichiers de son dossier « _fichiers » (hors .ht2).</summary>
     public sealed record Modele(string Code, string Nom, string Corps, string? Entete, string NomEntete, IReadOnlyList<Fichier> Fichiers)
     {
+        /// <summary>RIG v2 imprime ce modele avec sa version Word (MQTT_USE_DOCX, 662 des 904 modeles de RIG_DEV) : sa fusion Word retrouve un champ sans regarder les
+        /// majuscules, les espaces ni les « _ » (EtapeMailMergeDataSource, <see cref="FusionMaquette"/>), celle des modeles .html a la lettre pres (FusionRig.cs:132-172).
+        /// Vrai aussi pour un courrier cree dans la V3. fix-ok: cause lue le 23/12/2026 (conv-3072) : LOT2_IP_PV_OPPO ecrit « [adresse] » dans ses deux versions, la donnee
+        /// s'appelle « Adresse » ; RIG v2 imprimait l'adresse des parties, la V3 non.</summary>
+        public bool Souple { get; init; }
+
         /// <summary>Le dossier des fichiers du document (« maquette_fichiers »), comme AmiSystem.ChangeExtension(fichier, "_fichiers").</summary>
         public string Dossier => Path.GetFileNameWithoutExtension(Nom) + "_fichiers";
     }
@@ -80,10 +87,6 @@ public static class MoteurModelesHtml
         {
             foreach (Match s in BaliseSpeciale.Matches(texte))
                 if (s.Groups[1].Value.Length > 0) return $"balise speciale « {s.Value} » (classe de RigMetier appelee par reflexion)";
-            // Les balises HTML que Word glisse entre « { » et « # » sont retirees comme le fait FusionTags (FusionPartage.cs:23-24) avant de chercher.
-            var dm = Regex.Replace(texte, @"{(<([^><#{}]+|>[ \r\f\n\v\t]*<)>)*#", "{#", RegexOptions.Multiline);
-            dm = Regex.Replace(dm, @"#(<([^><#{}]+|>[ \r\f\n\v\t]*<)>)*}", "#}", RegexOptions.Multiline);
-            if (DataMatrix.IsMatch(BalisesNettoyees(dm))) return "code DataMatrix « {# … #} »";
         }
         return null;
     }
@@ -120,8 +123,18 @@ public static class MoteurModelesHtml
     /// <summary>Le modele <paramref name="m"/> fusionne avec le XML <paramref name="flux"/> : l'archive web du document.</summary>
     public static Document Fabriquer(Modele m, XmlDocument flux, Contexte c)
     {
+        var (corps, entete, fichiers) = Remplir(m, flux, c);
+        corps = CodesCarres(corps, false, fichiers, m.Dossier);
+        if (entete is not null) entete = CodesCarres(entete, true, fichiers, m.Dossier);
+        return new Document(Mhtml(m, corps, entete, fichiers), corps, entete);
+    }
+
+    /// <summary>Le corps et l'en-tete fusionnes, et les fichiers qui les accompagnent : ce que <see cref="Fabriquer"/> met en archive web, et que
+    /// l'ecran « Modèles de courriers » montre et imprime lui-meme (<see cref="ModelesCourriers"/>).</summary>
+    internal static (string Corps, string? Entete, List<Fichier> Fichiers) Remplir(Modele m, XmlDocument flux, Contexte c)
+    {
         var fichiers = new List<Fichier>();
-        var corps = Generer(m.Corps, flux, c, false, fichiers, m.Dossier);
+        var corps = Generer(m.Corps, flux, c, false, fichiers, m);
         string? entete = null;
         if (m.Entete is not null)
         {
@@ -130,24 +143,35 @@ public static class MoteurModelesHtml
             foreach (var f in m.Fichiers)
                 if (!f.Nom.Equals(m.NomEntete, StringComparison.OrdinalIgnoreCase) && !fichiers.Any(x => x.Nom.Equals(f.Nom, StringComparison.OrdinalIgnoreCase)))
                     fichiers.Add(f);
-            entete = Generer(m.Entete, flux, c, true, fichiers, m.Dossier);
+            entete = Generer(m.Entete, flux, c, true, fichiers, m);
         }
-        return new Document(Mhtml(m, corps, entete, fichiers), corps, entete);
+        return (corps, entete, fichiers);
+    }
+
+    /// <summary>Le modele sans dossier : les balises du greffe et les images posees, les etapes, operations et « [ult] » laisses tels quels
+    /// (l'ecran « Modèles de courriers » y montre le nom de chaque champ).</summary>
+    internal static (string Corps, string? Entete, List<Fichier> Fichiers) SansDossier(Modele m, Contexte c)
+    {
+        var fichiers = new List<Fichier>();
+        string Poser(string texte, bool entete)
+            => Images(Balises(texte.Replace("(Sceau)", "%%Sceau%%", StringComparison.Ordinal), c), entete, c, fichiers, m.Dossier);
+        return (Poser(m.Corps, false), m.Entete is null ? null : Poser(m.Entete, true), fichiers);
     }
 
     /// <summary>FusionRig.Generer (FusionOld\FusionRig.cs:30-62) : fusion, balises, images, balises speciales, DataMatrix. Les images vont dans
     /// <paramref name="fichiers"/>, sous leur nom dans le dossier des fichiers du document.</summary>
-    private static string Generer(string ht2, XmlDocument flux, Contexte c, bool entete, List<Fichier> fichiers, string dossier)
+    private static string Generer(string ht2, XmlDocument flux, Contexte c, bool entete, List<Fichier> fichiers, Modele m)
     {
-        var s = Fusionner(ht2, flux, c.Max);
+        var s = Fusionner(ht2, flux, c.Max, m.Souple);
         s = Balises(s, c);
-        s = Images(s, entete, c, fichiers, dossier);
+        s = Images(s, entete, c, fichiers, m.Dossier);
         if (c.AvecDemande) s = BalisesSpeciales(s, c.Interrompu);
         return s;
     }
 
-    /// <summary>FusionRig.fusionner (FusionOld\FusionRig.cs:76-130), a l'identique, bizarreries comprises (les separateurs « µ » des Split).</summary>
-    public static string Fusionner(string maquette, XmlDocument flux, int max = 100)
+    /// <summary>FusionRig.fusionner (FusionOld\FusionRig.cs:76-130), a l'identique, bizarreries comprises (les separateurs « µ » des Split).
+    /// <paramref name="souple"/> : <see cref="Modele.Souple"/>.</summary>
+    public static string Fusionner(string maquette, XmlDocument flux, int max = 100, bool souple = false)
     {
         var texteMaquette = maquette.Replace("(Sceau)", "%%Sceau%%", StringComparison.Ordinal);
         var builder = new StringBuilder();
@@ -170,8 +194,8 @@ public static class MoteurModelesHtml
                 var lsOperation = contenuEtape.Replace("{¤", "µ", StringComparison.Ordinal).Split('µ');
                 var etapeCourante = EtapeParNom(nomEtape, flux, j);
                 var ordreXml = etapeCourante?.Attributes?["CONSERVER_ORDRE_XML"]?.Value == "1";
-                var rempli = ordreXml ? EtapeAvecOrdreXml(max, flux, nomEtape, j, tmp, lsOperation)
-                                      : EtapeSansOrdreXml(max, flux, nomEtape, j, tmp, lsOperation);
+                var rempli = ordreXml ? EtapeAvecOrdreXml(max, flux, nomEtape, j, tmp, lsOperation, souple)
+                                      : EtapeSansOrdreXml(max, flux, nomEtape, j, tmp, lsOperation, souple);
                 if (!rempli) j = -2;
                 else builder.Append(tmp);
                 j++;
@@ -186,6 +210,9 @@ public static class MoteurModelesHtml
 
     private static string Libelle(XmlNode n) => n.Attributes?["LIBELLE"]?.Value ?? "";
 
+    /// <summary>Le nom d'un champ sans blancs ni « _ » (Word coupe les noms longs par un retour a la ligne dans le .html).</summary>
+    private static string Serrer(string s) => string.Concat(s.Where(c => !char.IsWhiteSpace(c) && c != '_'));
+
     private static XmlNode? EtapeParNom(string nomEtape, XmlDocument flux, int j)
     {
         foreach (XmlNode node in flux.ChildNodes)
@@ -197,7 +224,7 @@ public static class MoteurModelesHtml
     }
 
     /// <summary>FusionRig._FusionnerEtapeSansOrdreXML (FusionOld\FusionRig.cs:214-252).</summary>
-    private static bool EtapeSansOrdreXml(int max, XmlDocument flux, string nomEtape, int j, StringBuilder tmp, string[] lsOperation)
+    private static bool EtapeSansOrdreXml(int max, XmlDocument flux, string nomEtape, int j, StringBuilder tmp, string[] lsOperation, bool souple)
     {
         var rempli = false;
         foreach (var txtOperation in lsOperation)
@@ -214,7 +241,7 @@ public static class MoteurModelesHtml
             var gabaritVide = Crochets.Replace(gabarit, "");
             while ((isFilled || isFusion || isFusion2) && i < max)
             {
-                var contenu = FusionUlt(gabarit, flux, nomEtape, nomOperation, i, j);
+                var contenu = FusionUlt(gabarit, flux, nomEtape, nomOperation, i, j, souple);
                 isFusion = OperationPresente(flux, nomEtape, nomOperation, i, j, etapeVideCompte: true);
                 isFusion2 = OperationPresente(flux, nomEtape, nomOperation, i, j, etapeVideCompte: false);
                 isFilled = contenu != gabaritVide;
@@ -233,7 +260,7 @@ public static class MoteurModelesHtml
     }
 
     /// <summary>FusionRig._FusionnerEtapeAvecOrdreXML (FusionOld\FusionRig.cs:150-212) : les operations dans l'ordre du XML.</summary>
-    private static bool EtapeAvecOrdreXml(int max, XmlDocument flux, string nomEtape, int j, StringBuilder tmp, string[] lsOperation)
+    private static bool EtapeAvecOrdreXml(int max, XmlDocument flux, string nomEtape, int j, StringBuilder tmp, string[] lsOperation, bool souple)
     {
         var rempli = false;
         foreach (XmlNode noeud in flux.ChildNodes)
@@ -258,9 +285,7 @@ public static class MoteurModelesHtml
                         var nomOperation = txtOperation.Split('¤')[0];
                         var contenu = txtOperation.Split('¤')[1];
                         if (operation != nomOperation.Trim()) continue;
-                        if ((isFilled || isFusion || isFusion2) && i < max)
-                            foreach (XmlNode ult in noeudOperation.ChildNodes)
-                                contenu = contenu.Replace("[" + Libelle(ult) + "]", Valeur(ult), StringComparison.Ordinal);
+                        if ((isFilled || isFusion || isFusion2) && i < max) contenu = Remplacer(contenu, [noeudOperation], souple);
                         contenu = CrochetsSansBalise.Replace(contenu, "");
                         isFusion = OperationPresente(flux, nomEtape, nomOperation, i, j, etapeVideCompte: true);
                         isFusion2 = OperationPresente(flux, nomEtape, nomOperation, i, j, etapeVideCompte: false);
@@ -293,9 +318,10 @@ public static class MoteurModelesHtml
 
     /// <summary>FusionRig.fusionUlt (FusionOld\FusionRig.cs:132-172) : les ULT de la <paramref name="skip"/>-ieme operation de ce nom, dans la
     /// <paramref name="skipEtape"/>-ieme etape de ce nom ; comme RIG v2, les operations suivantes du meme nom remplissent ce qui reste.</summary>
-    private static string FusionUlt(string contenu, XmlDocument flux, string nomEtape, string nomOperation, int skip, int skipEtape)
+    private static string FusionUlt(string contenu, XmlDocument flux, string nomEtape, string nomOperation, int skip, int skipEtape, bool souple)
     {
         int i = 0, j = 0;
+        var operations = new List<XmlNode>();
         foreach (XmlNode noeud in flux.ChildNodes)
             foreach (XmlNode noeudEtape in noeud.ChildNodes)
             {
@@ -306,11 +332,22 @@ public static class MoteurModelesHtml
                 {
                     if (Libelle(noeudOperation) != nomOperation.Trim()) continue;
                     if (i < skip) { i++; continue; }
-                    foreach (XmlNode ult in noeudOperation.ChildNodes)
-                        contenu = contenu.Replace("[" + Libelle(ult) + "]", Valeur(ult), StringComparison.Ordinal);
+                    operations.Add(noeudOperation);
                 }
             }
-        return CrochetsSansBalise.Replace(contenu, "");
+        return CrochetsSansBalise.Replace(Remplacer(contenu, operations, souple), "");
+    }
+
+    /// <summary>Les « [ult] » de <paramref name="contenu"/> remplis par ces operations, dans l'ordre : a la lettre pres d'abord ; puis, si le modele est
+    /// <paramref name="souple"/>, ce qui reste sans regarder les majuscules, les espaces ni les « _ ». Le nom de l'etape et de
+    /// l'operation reste a la lettre pres : 3801_01AVISJC_FINRP coupe « juge commissaire titulaire » par un retour a la ligne, et RIG v2 n'y imprime pas le juge.</summary>
+    private static string Remplacer(string contenu, List<XmlNode> operations, bool souple)
+    {
+        foreach (var ult in operations.SelectMany(Enfants)) contenu = contenu.Replace("[" + Libelle(ult) + "]", Valeur(ult), StringComparison.Ordinal);
+        if (!souple || !contenu.Contains('[')) return contenu;
+        var valeurs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ult in operations.SelectMany(Enfants)) valeurs.TryAdd(Serrer(Libelle(ult)), Valeur(ult));
+        return CrochetsSansBalise.Replace(contenu, x => valeurs.GetValueOrDefault(Serrer(x.Value[1..^1]), x.Value));
     }
 
     /// <summary>FusionRig.isFusionUlt / isFusionUlt2 (FusionOld\FusionRig.cs:174-212) : la <paramref name="skip"/>-ieme operation existe dans la
@@ -396,7 +433,22 @@ public static class MoteurModelesHtml
     private static string Remplacer(string doc, string motif, string valeur)
         => Regex.Replace(doc, motif, _ => valeur, RegexOptions.IgnoreCase);
 
-    private static readonly Regex DataMatrix = new(@"{#[^#]+#}", RegexOptions.CultureInvariant);
+    private static readonly Regex CodeCarre = new(@"\{#\s*(\d{1,3})\s*,([^#]*)#\}", RegexOptions.CultureInvariant);
+
+    /// <summary>FusionPartage.FusionDataMatrix (FusionOld\FusionPartage.cs:358-399) : « {# hauteur, code #} » devient l'image du code carre (DataMatrix ECC 200),
+    /// a cette hauteur en pixels ; un code vide laisse une espace. Les balises que Word y glissait sont deja retirees (<see cref="BalisesNettoyees"/>).</summary>
+    private static string CodesCarres(string doc, bool entete, List<Fichier> fichiers, string dossier)
+    {
+        var n = 0;
+        return CodeCarre.Replace(doc, m =>
+        {
+            var texte = System.Net.WebUtility.HtmlDecode(m.Groups[2].Value).Trim();
+            if (texte.Length == 0) return " ";
+            var nom = $"datamatrix{(entete ? "-entete" : "")}{n++}.png";
+            fichiers.Add(new Fichier(nom, DataMatrix.Png(texte)));
+            return $"<img style=\"border-style: none\" border=\"0\" height=\"{m.Groups[1].Value}\" width=\"{m.Groups[1].Value}\" src=\"{(entete ? nom : dossier + "/" + nom)}\">";
+        });
+    }
 
     /// <summary>Les balises HTML retirees de l'interieur des DataMatrix (FusionPartage.cs:25-33).</summary>
     private static string BalisesNettoyees(string doc)
@@ -524,7 +576,7 @@ public static class MoteurModelesHtml
         return Encoding.ASCII.GetBytes(sb.ToString());
     }
 
-    private static string TypeMime(string nom) => Path.GetExtension(nom).ToLowerInvariant() switch
+    internal static string TypeMime(string nom) => Path.GetExtension(nom).ToLowerInvariant() switch
     {
         ".gif" => "image/gif", ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".bmp" => "image/bmp", ".xml" => "text/xml",
         ".htm" or ".html" => "text/html; charset=\"windows-1252\"", ".thmx" => "application/vnd.ms-officetheme", ".emz" => "image/x-emz",
@@ -534,22 +586,142 @@ public static class MoteurModelesHtml
     // ------------------------------------------------------------------------------------------------------------- LA BASE V3
 
     /// <summary>Le modele <paramref name="code"/> lu dans la base V3 (v2.MAQUETTE, type RIG, et son archive de v2.GED_RIG) ; null s'il n'y est pas ou
-    /// si son archive n'a pas de .ht2.</summary>
-    public static async Task<Modele?> ModeleAsync(SqlConnection cn, string code, CancellationToken ct)
+    /// si son archive n'a pas de .ht2. Son corps est celui de sa derniere version ecrite dans la V3 (edi.VersionModele, ecran « Modèles de
+    /// courriers », <see cref="ModelesCourriers"/>) ; <paramref name="version"/> : 1, le modele repris de RIG v2 (les bancs qui comparent au document
+    /// de RIG v2) ou, pour un courrier cree dans l'application (<see cref="CourriersNeufs"/>), son texte de depart ; n, la version n ; null, la derniere. Une
+    /// version demandee qui n'existe pas rend null.</summary>
+    public static async Task<Modele?> ModeleAsync(SqlConnection cn, string code, CancellationToken ct, int? version = null)
     {
         byte[]? archive = null;
         var nom = "";
+        var word = false;
         await using (var cmd = new SqlCommand("""
-            SELECT g.GDRG_FICHIER, ISNULL(g.GDRG_NOM_FICHIER, '')
+            SELECT g.GDRG_FICHIER, ISNULL(g.GDRG_NOM_FICHIER, ''), CONVERT(bit, ISNULL(m.MQTT_USE_DOCX, 0))
             FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
             WHERE m.MQTT_CODE_MAQUETTE = @c AND m.MQTT_TYPE_MAQUETTE = 'RIG'
             """, cn))
         {
             cmd.Parameters.AddWithValue("@c", code);
             await using var r = await cmd.ExecuteReaderAsync(ct);
-            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) (archive, nom) = ((byte[])r[0], r.GetString(1).Trim());
+            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) (archive, nom, word) = ((byte[])r[0], r.GetString(1).Trim(), r.GetBoolean(2));
         }
-        return archive is null ? null : Lire(code, nom, archive);
+        if ((archive is null ? await CourriersNeufs.ModeleAsync(cn, code, ct) : Lire(code, nom, archive) is { } lu ? lu with { Souple = word } : null) is not { } origine) return null;
+        if (version == Origine) return origine;
+        await using var derniere = new SqlCommand("""
+            SELECT TOP (1) Corps FROM edi.VersionModele WHERE CodeMaquette = @c AND (@v IS NULL OR Numero = @v) ORDER BY Numero DESC
+            """, cn);
+        derniere.Parameters.Add("@c", System.Data.SqlDbType.NVarChar, 40).Value = code;
+        derniere.Parameters.Add("@v", System.Data.SqlDbType.Int).Value = (object?)version ?? DBNull.Value;
+        return await derniere.ExecuteScalarAsync(ct) is string corps ? origine with { Corps = corps } : version is null ? origine : null;
+    }
+
+    /// <summary>Le numero de la version reprise de RIG v2 ; celles de la V3 suivent.</summary>
+    public const int Origine = 1;
+
+    /// <summary>Tous les modeles du greffe a leur derniere version, un par un (les archives ne tiennent pas ensemble en memoire) : code et corps. Ceux crees dans
+    /// l'application compris (<see cref="CourriersNeufs"/>), sauf ceux qui sont retires.</summary>
+    internal static async IAsyncEnumerable<(string Code, string Corps)> CorpsDesModelesAsync(SqlConnection cn,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT m.MQTT_CODE_MAQUETTE, ISNULL(g.GDRG_NOM_FICHIER, ''), CASE WHEN v.Corps IS NULL THEN g.GDRG_FICHIER END, v.Corps
+            FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
+            OUTER APPLY (SELECT TOP (1) x.Corps FROM edi.VersionModele AS x WHERE x.CodeMaquette = m.MQTT_CODE_MAQUETTE ORDER BY x.Numero DESC) AS v
+            WHERE m.MQTT_TYPE_MAQUETTE = 'RIG' AND g.GDRG_FICHIER IS NOT NULL
+            UNION ALL
+            SELECT n.Code, '', NULL, ISNULL((SELECT TOP (1) x.Corps FROM edi.VersionModele AS x WHERE x.CodeMaquette = n.Code ORDER BY x.Numero DESC), n.Corps)
+            FROM edi.ModeleCourrier AS n WHERE n.RetireLe IS NULL
+            """, cn) { CommandTimeout = 120 };
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            var code = r.GetString(0).Trim();
+            if (!r.IsDBNull(3)) yield return (code, r.GetString(3));
+            else if (Lire(code, r.GetString(1).Trim(), (byte[])r[2]) is { } m) yield return (code, m.Corps);
+        }
+    }
+
+    /// <summary>Les modeles « RIG .html » du greffe, avec le nombre de courriers demandes avec chacun, les plus demandes d'abord.</summary>
+    internal static async Task<List<(string Code, string Libelle, int Editions)>> ListerAsync(SqlConnection cn, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT m.MQTT_CODE_MAQUETTE, ISNULL(m.MQTT_LIBELLE, ''), ISNULL(e.Nombre, 0)
+            FROM v2.MAQUETTE AS m
+            LEFT JOIN (SELECT DMNED_CODE_MAQUETTE AS Code, COUNT(*) AS Nombre FROM v2.DEMANDE_EDITION GROUP BY DMNED_CODE_MAQUETTE) AS e
+                   ON e.Code = m.MQTT_CODE_MAQUETTE
+            WHERE m.MQTT_TYPE_MAQUETTE = 'RIG' AND EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT AND g.GDRG_FICHIER IS NOT NULL)
+            ORDER BY ISNULL(e.Nombre, 0) DESC, m.MQTT_CODE_MAQUETTE
+            """, cn) { CommandTimeout = 120 };
+        var modeles = new List<(string, string, int)>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct)) modeles.Add((r.GetString(0).Trim(), r.GetString(1).Trim(), r.GetInt32(2)));
+        return modeles;
+    }
+
+    /// <summary>Le libelle du modele <paramref name="code"/> ; null s'il n'y est pas.</summary>
+    internal static async Task<string?> LibelleAsync(SqlConnection cn, string code, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT MQTT_LIBELLE FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @c AND MQTT_TYPE_MAQUETTE = 'RIG'
+            UNION ALL SELECT Libelle FROM edi.ModeleCourrier WHERE Code = @c
+            """, cn);
+        cmd.Parameters.AddWithValue("@c", code);
+        return (await cmd.ExecuteScalarAsync(ct) as string)?.Trim() is { Length: > 0 } l ? l : null;
+    }
+
+    /// <summary>Le nombre de modeles « RIG .html » de la base, ceux crees dans l'application compris.</summary>
+    internal static async Task<int> NombreAsync(SqlConnection cn, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT (SELECT COUNT(*) FROM v2.MAQUETTE WHERE MQTT_TYPE_MAQUETTE = 'RIG') + (SELECT COUNT(*) FROM edi.ModeleCourrier WHERE RetireLe IS NULL)
+            """, cn);
+        return (int)(await cmd.ExecuteScalarAsync(ct))!;
+    }
+
+    /// <summary>Les dernieres editions du modele <paramref name="code"/> : celles dont RIG v2 a garde les donnees en GED d'abord, puis celles dont la V3
+    /// sait extraire les donnees (<see cref="FluxModelesHtml.SaitExtraire"/>). <c>Garde</c> : ses donnees sont en GED.</summary>
+    internal static async Task<List<(int Id, string Destinataire, string Demande, DateTime Le, bool Garde)>> EditionsDuModeleAsync(
+        SqlConnection cn, string code, int max, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand($"""
+            SELECT TOP (@max) d.DMNED_ID_DMNED, ISNULL(d.DMNED_DESIGNATION_DESTINATAIRE, ''), ISNULL(dm.DMND_NUM_DEMANDE, ''), d.DMNED_DATE_CREATION,
+                   CASE WHEN f.GDRG_FICHIER IS NULL THEN 0 ELSE 1 END, ISNULL(d.DMNED_CODE_PROCESSUS, '')
+            FROM v2.DEMANDE_EDITION AS d
+            LEFT JOIN v2.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = d.DMNED_NUM_DOCUMENT_FLUX
+            LEFT JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = d.DMNED_ID_DMND
+            WHERE d.DMNED_CODE_MAQUETTE = @c AND d.DMNED_TYPE_GENERATION IN ('{TypeGeneration}', 'INFOGREFFE')
+            ORDER BY CASE WHEN f.GDRG_FICHIER IS NULL THEN 0 ELSE 1 END DESC, d.DMNED_ID_DMNED DESC
+            """, cn);
+        cmd.Parameters.AddWithValue("@c", code);
+        cmd.Parameters.AddWithValue("@max", max);
+        var editions = new List<(int, string, string, DateTime, bool)>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            if (r.GetInt32(4) == 1 || FluxModelesHtml.SaitExtraire(r.GetString(5), code))
+                editions.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetString(2).Trim(), r.GetDateTime(3), r.GetInt32(4) == 1));
+        return editions;
+    }
+
+    /// <summary>La date d'un vrai courrier : celle de sa fabrication, sinon de sa demande.</summary>
+    internal static DateTime DateDuCourrier(Edition e) => e.PreGeneration ?? e.Creation;
+
+    /// <summary>Les donnees de l'edition <paramref name="e"/> : le XML que RIG v2 a pose en GED pour elle (DMNED_NUM_DOCUMENT_FLUX), sinon celui que la V3
+    /// extrait de sa base ; null si aucun des deux n'est lisible.</summary>
+    internal static async Task<XmlDocument?> DonneesAsync(SqlConnection cn, Edition e, CancellationToken ct)
+    {
+        byte[]? octets;
+        await using (var cmd = new SqlCommand("""
+            SELECT f.GDRG_FICHIER FROM v2.DEMANDE_EDITION AS d JOIN v2.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = d.DMNED_NUM_DOCUMENT_FLUX WHERE d.DMNED_ID_DMNED = @id
+            """, cn))
+        {
+            cmd.Parameters.AddWithValue("@id", e.Id);
+            octets = await cmd.ExecuteScalarAsync(ct) as byte[];
+        }
+        if (octets is null || Extraire(octets, "") is not { Octets: { } contenu }) return await FluxModelesHtml.FluxAsync(cn, e, ct, DateDuCourrier(e));
+        var doc = new XmlDocument { XmlResolver = null };
+        try { doc.Load(new MemoryStream(contenu)); }
+        catch (XmlException) { return await FluxModelesHtml.FluxAsync(cn, e, ct, DateDuCourrier(e)); }
+        return doc;
     }
 
     /// <summary>Le modele d'une archive de la GED (MaquetteRigNet : le .html, le .ht2 et le dossier « _fichiers »).</summary>
@@ -558,7 +730,9 @@ public static class MoteurModelesHtml
         if (archive is not [(byte)'P', (byte)'K', ..]) return null;
         using var zip = new ZipArchive(new MemoryStream(archive), ZipArchiveMode.Read);
         var entrees = zip.Entries.Where(e => e.Length > 0).ToDictionary(e => e.FullName.Replace('\\', '/'), Octets, StringComparer.OrdinalIgnoreCase);
-        var nomHtml = nom.Length > 0 ? Path.GetFileName(nom) : entrees.Keys.FirstOrDefault(k => !k.Contains('/') && k.EndsWith(".html", StringComparison.OrdinalIgnoreCase)) ?? "maquette.html";
+        // Le nom de la GED est celui du modele, ou celui de l'archive (« B924CE92-….zip » : huit modeles de RIG_DEV, dont LOT2_ETAT_END_RSM, 22/12/2026).
+        var nomHtml = nom.Length > 0 && entrees.ContainsKey(Path.GetFileNameWithoutExtension(nom) + ".ht2") ? Path.GetFileName(nom)
+            : entrees.Keys.FirstOrDefault(k => !k.Contains('/') && k.EndsWith(".html", StringComparison.OrdinalIgnoreCase)) ?? "maquette.html";
         var radical = Path.GetFileNameWithoutExtension(nomHtml);
         if (!entrees.TryGetValue(radical + ".ht2", out var ht2)) return null;
         var dossier = radical + "_fichiers/";
@@ -645,11 +819,20 @@ public static class MoteurModelesHtml
     /// <summary>Une demande d'edition FUSION_RIG lue dans la base V3 (v2.DEMANDE_EDITION) : ce que la fusion et l'extraction en prennent.</summary>
     public sealed record Edition(int Id, int? IdDemande, string Maquette, string Processus, string EntiteSource, string IdSource, string Liste,
                                  string Designation, string BlocAdresse, string Reference, string Libelle, DateTime Creation, DateTime? PreGeneration,
-                                 string? NumeroDocument, string Groupe, IReadOnlyDictionary<string, string> Parametres);
+                                 string? NumeroDocument, string Groupe, IReadOnlyDictionary<string, string> Parametres)
+    {
+        /// <summary>L'edition d'un courrier que personne n'a encore demande : le remplir, ou verifier qu'il se fabrique, sans rien ecrire.</summary>
+        internal static Edition Neuve(string maquette, string processus, string entite, string idSource, string designation, string bloc, string libelle, DateTime maintenant)
+        {
+            var e = new Edition(0, null, maquette, processus, entite, idSource, "", designation, bloc, "", libelle, maintenant, maintenant, null, "", new Dictionary<string, string>());
+            return e with { Parametres = MoteurModelesHtml.Parametres(e) };
+        }
+    }
 
     /// <summary>L'edition <paramref name="id"/> si c'est une FUSION_RIG ; null sinon. <paramref name="schema"/> : « v2 » dans la base V3 ; le banc
-    /// lit la meme ligne dans RIG_DEV (« dbo ») pour fabriquer le document de la meme demande que RIG v2.</summary>
-    public static async Task<Edition?> EditionAsync(SqlConnection cn, int id, CancellationToken ct, string schema = "v2")
+    /// lit la meme ligne dans RIG_DEV (« dbo ») pour fabriquer le document de la meme demande que RIG v2. <paramref name="type"/> : un autre type de
+    /// generation (REPORT_SQL des etats de commande, <see cref="EtatsCommande"/>).</summary>
+    public static async Task<Edition?> EditionAsync(SqlConnection cn, int id, CancellationToken ct, string schema = "v2", string type = TypeGeneration)
     {
         if (schema is not ("v2" or "dbo")) throw new ArgumentException("schema v2 ou dbo", nameof(schema));
         await using var cmd = new SqlCommand($"""
@@ -663,8 +846,8 @@ public static class MoteurModelesHtml
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
-        if (!string.Equals(r.GetString(14).Trim(), TypeGeneration, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(r.GetString(14).Trim(), "INFOGREFFE", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!string.Equals(r.GetString(14).Trim(), type, StringComparison.OrdinalIgnoreCase)
+            && !(type == TypeGeneration && string.Equals(r.GetString(14).Trim(), "INFOGREFFE", StringComparison.OrdinalIgnoreCase))) return null;
         var liste = r.GetString(6);
         var e = new Edition(r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.GetString(2).Trim(), r.GetString(3).Trim(), r.GetString(4).Trim(),
                             r.GetString(5).Trim(), liste, r.GetString(7), r.GetString(8), r.GetString(9), r.GetString(10).Trim(), r.GetDateTime(11),
@@ -750,7 +933,8 @@ public static class MoteurModelesHtml
     }
 
     /// <summary>Le contexte de fusion d'une edition : greffe, parametres, images, DMND_INTERROMPU de sa demande, maximum d'occurrences.</summary>
-    public static async Task<Contexte> ContexteAsync(SqlConnection cn, Edition e, DateTime maintenant, CancellationToken ct)
+    /// <param name="commun">Un contexte du meme greffe deja lu : ses parametres et ses images resservent (plusieurs editions a la suite).</param>
+    public static async Task<Contexte> ContexteAsync(SqlConnection cn, Edition e, DateTime maintenant, CancellationToken ct, Contexte? commun = null)
     {
         string? interrompu = null;
         var avecDemande = false;
@@ -774,7 +958,8 @@ public static class MoteurModelesHtml
             cmd.Parameters.AddWithValue("@n", "NB_MAX_OPE_ET_ETP_" + e.Processus);
             if (await cmd.ExecuteScalarAsync(ct) is int n) max = n;
         }
-        return new Contexte(await GreffeAsync(cn, ct), e.Parametres, await ElementsAsync(cn, ct), interrompu, avecDemande, maintenant, max);
+        return new Contexte(commun?.Greffe ?? await GreffeAsync(cn, ct), e.Parametres, commun?.Elements ?? await ElementsAsync(cn, ct), interrompu, avecDemande,
+                            maintenant, max);
     }
 
     /// <summary>Le nom du document : son libelle, en nom de fichier, « .doc » (une archive web que Word ouvre comme RIG v2 ouvrait son HTML).</summary>

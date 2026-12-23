@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Import;
 ///
 /// QUI EST LA MEME PERSONNE ? Jamais sur une ressemblance. Deux fiches ENTREPRISE ne donnent une personne que si elles portent le meme SIREN valide (neuf
 /// chiffres, cle juste) ET le meme nom ou la meme date de naissance. Sinon chacune garde la sienne, et le SIREN ecrit reste lisible dans Identite.SirenDeclare.
-/// Le SIREN de la personne va a la fiche qui porte un dossier, sinon a la plus ancienne.
+/// Le SIREN de la personne va a la fiche qui porte un dossier, sinon a la plus ancienne ; a celle que la V3 porte deja, avant toute autre (<see cref="EnPlace"/>).
 /// </summary>
 public sealed class ReglesPersonnes : IReglesImport
 {
@@ -84,7 +84,7 @@ public sealed class ReglesPersonnes : IReglesImport
         $"{adresse} IS NULL OR {adresse} NOT IN (SELECT k.Adr FROM ({Complements}) AS k GROUP BY k.Adr HAVING COUNT(DISTINCT k.Suite) > 1 OR COUNT(DISTINCT k.Bp) > 1 OR COUNT(DISTINCT k.Cdx) > 1)");
 
     /// <summary>Un SIREN de neuf chiffres dont la cle de controle est juste (un chiffre sur deux double, somme multiple de dix).</summary>
-    private static string Valide(string siren) => $"({siren} LIKE '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND {siren} <> '000000000' AND (" +
+    internal static string Valide(string siren) => $"({siren} LIKE '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND {siren} <> '000000000' AND (" +
         string.Join(" + ", Enumerable.Range(1, 9).Select(i => i % 2 == 1 ? $"TRY_CAST(SUBSTRING({siren}, {i}, 1) AS int)"
                                                                          : $"TRY_CAST(SUBSTRING('0246813579', TRY_CAST(SUBSTRING({siren}, {i}, 1) AS int) + 1, 1) AS int)")) + ") % 10 = 0)";
 
@@ -93,7 +93,7 @@ public sealed class ReglesPersonnes : IReglesImport
     /// <summary>(Siren, Id) : la fiche ENTREPRISE qui donne sa personne a chaque SIREN valide.</summary>
     private static readonly string Elues =
         "SELECT s.Siren, MIN(s.Poids) % 1000000000 AS Id FROM (SELECT ENTRP_SIREN AS Siren, CAST(ENTRP_ID_RPRTR AS bigint) + " +
-        "CASE WHEN EXISTS (SELECT 1 FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_RPRTR = ENTRP_ID_RPRTR) THEN 0 ELSE 1000000000 END AS Poids " +
+        $"CASE WHEN EXISTS (SELECT 1 FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_RPRTR = ENTRP_ID_RPRTR) THEN 0 ELSE 1000000000 END + {EnPlace.Rang("rcs.Personne", "ENTREPRISE", "ENTRP_ID_RPRTR", 2_000_000_000)} AS Poids " +
         $"FROM dbo.ENTREPRISE WHERE {Valide("ENTRP_SIREN")}) AS s GROUP BY s.Siren";
 
     private static readonly Reunion MemeSiren = new(
@@ -170,8 +170,9 @@ public sealed class ReglesPersonnes : IReglesImport
                 Ecartees = [new("vise.Id IS NULL", "aucune fiche de RIG v2 ne la vise")],
                 Reunions =
                 [
-                    new($"SELECT a.ADRBS_ID_ADRBS, g.Gardee FROM dbo.ADRESSE_BASE AS a CROSS JOIN (SELECT MIN(ADRBS_ID_ADRBS) AS Gardee FROM dbo.ADRESSE_BASE WHERE {Inconnue}) AS g " +
-                        $"WHERE a.{Inconnue} AND a.ADRBS_ID_ADRBS > g.Gardee", "la meme adresse inconnue, recopiee a chaque reprise de 2017"),
+                    new("SELECT a.ADRBS_ID_ADRBS, g.Gardee FROM dbo.ADRESSE_BASE AS a CROSS JOIN (SELECT CAST(MIN(s.Rang) % 1000000000 AS int) AS Gardee FROM (SELECT CAST(ADRBS_ID_ADRBS AS bigint) + " +
+                        $"{EnPlace.Rang("rcs.Adresse", "ADRESSE_BASE", "ADRBS_ID_ADRBS", 1_000_000_000)} AS Rang FROM dbo.ADRESSE_BASE WHERE {Inconnue}) AS s) AS g " +
+                        $"WHERE a.{Inconnue} AND a.ADRBS_ID_ADRBS <> g.Gardee", "la meme adresse inconnue, recopiee a chaque reprise de 2017"),
                 ],
                 ColonnesEcartees =
                 [

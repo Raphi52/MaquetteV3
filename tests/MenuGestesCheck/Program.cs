@@ -247,7 +247,7 @@ foreach (var (libelle, code) in toutesProcedures)
 // PROC_IMP_WIN et PROC_PAPERCUT (ces trois retires le 03/12/2026), leurs regles au serveur (Pont/EcranImpressions.cs).
 // PROC_ORDOJC (« Ordonnances du juge-commissaire », plan-2e5c5f29 lot 3, 21/12/2026) est NEUVE : RIG v2 rend ces ordonnances une a une par PROC_MJUD
 // (43 % des MJUD depuis 2025) ; la V3 les rend en serie (Pont/EcransGeneres/OrdonnancesJugeCommissaire.cs).
-// PROC_MODELES_COURRIERS (« Modèles de courriers », 21/12/2026, conv-3050) est NEUVE, en essai : RIG v2 faisait modifier le texte des
+// PROC_MODELES_COURRIERS (« Modèles de courriers », 21/12/2026, conv-3050) est NEUVE : RIG v2 faisait modifier le texte des
 // maquettes dans Word (web/src/ecrans/EcranModelesCourriers.tsx).
 var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
                         "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_IMMATPP", "PROC_PARAMETRES",
@@ -295,6 +295,12 @@ sansFiche = [.. sansFiche, "PROC_CLILISTE", "PROC_CLIETIQUETTE", "PROC_CLIEVOLSO
 // MODELE_PROCESSUS 1321 de RIG_DEV) n'a pas de fiche (D:\RigApplication\Documentation\reference\proc\proc_repripm.md absente, lue le 08/12/2026) ;
 // sa source est D:\RigApplication\Source\Bin Ult Dot Net\ULT_CRIBAUD_NET\ULT_RBEHISTO.cs (Pont/EcransGeneres/FormalitesReprisePm.cs). Même cas que PROC_CLIBALANCE.
 sansFiche = [.. sansFiche, "PROC_REPRIPM"];
+// PROC_IMMATAC (« Immatriculation d'un agent commercial », lot 3 du plan-9ec7f16d, 22/12/2026) saisit le processus IAC, formalite du MOTEUR VB6 comme
+// B1_C et A1_C (MODELE_PROCESSUS 1077, PROCF_VISIBLE_DANS_MENU) : ni DLL ni fiche.
+sansFiche = [.. sansFiche, "PROC_IMMATAC"];
+// PROC_RADIATION, PROC_ROF, PROC_MOF et PROC_EDI_MOF (« Radiations », lot 9 du plan-9ec7f16d, 23/12/2026) saisissent RA1, RB1, RB2, RD1, RADAC, ROF, RY, MOF,
+// EDI_MOF et EDI_ROF, formalites du MOTEUR VB6 comme B1_C (MODELE_PROCESSUS de RIG_DEV) : ni DLL ni fiche (Pont/EcransGeneres/Radiations.cs).
+sansFiche = [.. sansFiche, "PROC_RADIATION", "PROC_ROF", "PROC_MOF", "PROC_EDI_MOF"];
 // Même cause (lot 22 du plan-0b5d53ce, 09/12/2026) : « Lettres-chèques groupées » (PROC_LCGROUPEES) n'a pas de fiche proc_lcgroupees.md ; c'est le
 // menu Expresso LCGROUPEES (frmLeft.frm:759-762), frmLCGroupees.frm.
 sansFiche = [.. sansFiche, "PROC_LCGROUPEES"];

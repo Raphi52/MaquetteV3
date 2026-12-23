@@ -5,7 +5,7 @@
 // Le contenu vient de Pont/NouvelAccueil.cs et Pont/WidgetsAccueil.cs ; chaque theme a ses couleurs (habits.ts) et son
 // fond (../fond/).
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { GestePlan, PaletteVue } from '../../plan/types'
 import { AlertesAgent } from '../Chiffres'
 import { demanderSignalement } from '../../composants/SignalementDefaut'
@@ -18,7 +18,6 @@ import { arreter, type GesteAccueil, type NouvelAccueilVue, type VuePlanAccueil 
 import { Dock } from './Dock'
 import { EnAttente } from './EnAttente'
 import { habitDe } from './habits'
-import { IconesAccueil } from './jeux'
 import type { Action } from './operations'
 import { Reglages } from './Reglages'
 import { useTailleTextes } from './tailleTextes'
@@ -33,14 +32,23 @@ export interface ProprietesNouvelAccueil {
   geste: GesteAccueil
   palette: PaletteVue | null
   plan?: GestePlan
+  /** Le code de l'ecran des scanners et imprimantes, pour la boite a outils du dock. */
+  ecranScanners?: string | undefined
 }
 
-export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouveau, theme, couvert, geste, palette, plan }: ProprietesNouvelAccueil) {
+export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouveau, theme, couvert, geste, palette, plan, ecranScanners }: ProprietesNouvelAccueil) {
   const habit = habitDe(theme, nouveau.panneaux), grille = useGrille(nouveau, geste), note = useNote(nouveau, geste), maintenant = useMaintenant()
   const [taille, changerTaille] = useTailleTextes(nouveau.tailleTextes, geste), lettre = taille / 100
-  // Le jeu d'icones que la souris essaie dans les reglages passe devant celui que l'agent a garde.
-  const [essai, essayer] = useState<string | null>(null), jeu = essai ?? nouveau.icones
-  const icones = useMemo(() => ({ jeu, nuit: habit.nuit }), [jeu, habit.nuit])
+  // Le jeu d'icones que la souris essaie dans les reglages passe devant celui que l'agent a garde, sur toute la page : les
+  // onglets et les vues le portent aussi. ThemeRig pose celui de l'agent, que l'essai rend en partant.
+  const [essai, essayer] = useState<string | null>(null), garde = useRef(nouveau.icones)
+  useLayoutEffect(() => { garde.current = nouveau.icones }, [nouveau.icones])
+  useLayoutEffect(() => {
+    if (essai === null) return
+    const { dataset } = document.documentElement
+    dataset.rigIcones = essai
+    return () => { dataset.rigIcones = garde.current }
+  }, [essai])
 
   // `agir` ne change jamais d'un rendu a l'autre : un widget dont rien n'a change ne se redessine pas.
   const gesteCourant = useRef(geste)
@@ -53,7 +61,6 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
   if (!couvert && !dejaAffiche) marquerAffiche(true)
 
   return (
-    <IconesAccueil value={icones}>
     <div className={`rig-na${habit.nuit ? ' rig-na--nuit' : ''}${habit.verre ? ' rig-na--verre' : ''}${fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}${couvert ? ' rig-na--couvert' : ''}`} style={{ ...habit.style, '--na-lettre': lettre } as CSSProperties}>
       {/* Une toile neuve par theme : le dessin precedent part avec la sienne. */}
       {dejaAffiche && <FondTheme key={theme} theme={theme} visible={!couvert} />}
@@ -75,8 +82,9 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
                     {() => <AlertesAgent vue={chiffres.alertes!} geste={geste} />}
                   </Menu>
                 )}
-                <button type="button" className={'na-outil' + (entete.panneauOuvert ? ' na-outil--ouvert' : '')} title="Réglages de l'accueil : thème, taille des textes, ancien accueil" aria-label="Réglages de l'accueil"
-                        aria-expanded={entete.panneauOuvert} onClick={() => geste('panneauTuiles')} onMouseDown={arreter}><IconeMenu dessin="curseurs" classe="na-icone" /></button>
+                {/* « Apparence » en toutes lettres, avec une palette (22/12/2026, conv-3082) : les curseurs seuls ne disaient pas ce qu'ils reglent. */}
+                <button type="button" className={'na-outil na-outil--apparence' + (entete.panneauOuvert ? ' na-outil--ouvert' : '')} title="Thème, icônes, panneaux, taille des textes, ancien accueil"
+                        aria-expanded={entete.panneauOuvert} onClick={() => geste('panneauTuiles')} onMouseDown={arreter}><IconeMenu dessin="palette" classe="na-icone" />Apparence</button>
                 {entete.panneauOuvert && entete.panneau && <Reglages panneau={entete.panneau} taille={taille} changerTaille={changerTaille} icones={nouveau.icones} essai={essai} essayer={essayer} geste={geste} />}
                 <button type="button" className="na-outil" title="Signaler un défaut à Amitel (Ctrl Maj D)" aria-label="Signaler un défaut" onClick={() => demanderSignalement()} onMouseDown={arreter}><IconeMenu dessin="drapeau" classe="na-icone" /></button>
                 {entete.profil && <RondProfil profil={entete.profil} geste={geste} />}
@@ -85,10 +93,9 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
           </div>
         </div>
         <main className="na-milieu"><Widgets vue={nouveau} grille={grille} note={note} maintenant={maintenant} lettre={lettre} agir={agir} /></main>
-        <Dock vue={nouveau} interdites={menu.interdites} couvert={couvert} agir={agir} />
+        <Dock vue={nouveau} interdites={menu.interdites} ecranScanners={ecranScanners} couvert={couvert} agir={agir} />
       </div>}
       <Sonnerie note={note} maintenant={maintenant} style={habit.style} />
     </div>
-    </IconesAccueil>
   )
 }

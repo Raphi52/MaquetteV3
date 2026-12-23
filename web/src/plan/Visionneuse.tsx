@@ -358,7 +358,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
         )}
 
         {/* ---- ZONE 4 : LE FIL puis L'HISTORIQUE ---- toujours a droite. */}
-        <SuiviDossier numero={d.numero} historique={d.historique} avisPieces={avisPieces} fil={d.fil} replie={d.suiviReplie} exemple={d.exemple !== false} plan={plan} />
+        <SuiviDossier historique={d.historique} avisPieces={avisPieces} fil={d.fil} replie={d.suiviReplie} exemple={d.exemple !== false} plan={plan} />
 
         {d.voile && (
           <div className="rig-vged__voile"
@@ -373,7 +373,8 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                        hauteur={d.editionsHauteur} erreurs={d.editionsErreurs} figees={d.editionsFigees}
                        vide={d.editionsVide} avis={d.editionsAvis} suggestions={d.editionsSuggestions}
                        destinataires={d.editionsDestinataires} documents={d.editionsDocuments}
-                       affaire={{ numero: d.numero, objet: d.objet }} envois={d.editionsEnvois ?? 0} plan={plan} />
+                       affaire={{ numero: d.numero, objet: d.objet }} envois={d.editionsEnvois ?? 0}
+                       reprise={d.editionsReprise} plan={plan} />
       {/* LES RACCOURCIS d'une lettre et leur aide « ? » (lot 5, AideClavier.tsx). */}
       <RaccourcisDossier verbes={d.actions} numero={d.numero} plan={plan} copier={copier} actif={clavier} />
       {scellement.afficherSceau && (

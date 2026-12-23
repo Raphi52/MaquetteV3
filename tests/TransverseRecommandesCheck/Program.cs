@@ -223,26 +223,30 @@ foreach (var code in new[] { "3801_JLRAR", "3801_JLR" })
 }
 
 // Le jeu : quatre dossiers RCS (vivant, radie, cesse, vivant sans adresse), leurs courriers partis, et des plis emis par RIG v2.
-await Sql("""
-    SET IDENTITY_INSERT rec.Adresse ON;
-    INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-        (3980401, '12', 'RUE', 'DU BANC', '38000', 'GRENOBLE', 'FRA', 'C'), (3980402, '3', 'AV', 'DES RADIES', '38100', 'GRENOBLE', 'FRA', 'C'),
-        (3980403, '8', 'BD', 'DES CESSES', '38400', 'SAINT-MARTIN-D''HERES', 'FRA', 'C');
-    SET IDENTITY_INSERT rec.Adresse OFF;
-    SET IDENTITY_INSERT rec.Entreprise ON;
-    INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES
-        (3980301, 3980401, '418900008', 'La SAS', 'VIVANTE BANC', 'SAS', 'C', 0), (3980302, 3980402, '418900016', '', 'RADIEE BANC', 'SARL', 'C', 0),
-        (3980303, 3980403, '418900024', '', 'CESSEE BANC', 'SARL', 'C', 0), (3980304, NULL, '418900032', '', 'SANS ADRESSE BANC', 'SAS', 'C', 0);
-    SET IDENTITY_INSERT rec.Entreprise OFF;
-    SET IDENTITY_INSERT rec.DossierRcs ON;
-    INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans,
-        CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,
-        AutoEntrepreneurRegularise, DateRadiation, DateCessation) VALUES
-        (3980201, 3980301, 'B1', '2020B08001', '418900008', '20200115', 'C', 0, 0, '20200115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL, NULL),
-        (3980202, 3980302, 'B1', '2020B08002', '418900016', '20200115', 'C', 0, 0, '20200115', 'R', 'C', 0, 0, 0, 0, 0, 0, 0, '20251001', NULL),
-        (3980203, 3980303, 'B1', '2020B08003', '418900024', '20200115', 'C', 0, 0, '20200115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL, '20250601'),
-        (3980204, 3980304, 'B1', '2020B08004', '418900032', '20200115', 'C', 0, 0, '20200115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL, NULL);
-    SET IDENTITY_INSERT rec.DossierRcs OFF;
+await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
+    SET IDENTITY_INSERT rcs.Adresse ON;
+    INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+        (3980401, '12', 'RUE', 'DU BANC', '38000', 'GRENOBLE', 'FRA'),
+        (3980402, '3', 'AV', 'DES RADIES', '38100', 'GRENOBLE', 'FRA'),
+        (3980403, '8', 'BD', 'DES CESSES', '38400', 'SAINT-MARTIN-D''HERES', 'FRA');
+    SET IDENTITY_INSERT rcs.Adresse OFF;
+    SET IDENTITY_INSERT rcs.Personne ON;
+    INSERT INTO rcs.Personne (Id, Nature) VALUES (3980301, 'Physique'), (3980302, 'Morale'), (3980303, 'Morale'), (3980304, 'Morale');
+    SET IDENTITY_INSERT rcs.Personne OFF;
+    SET IDENTITY_INSERT rcs.Identite ON;
+    INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES
+        (3980301, 3980301, 3980401, '418900008', 'La SAS', 'VIVANTE BANC', 'SAS'),
+        (3980302, 3980302, 3980402, '418900016', NULL, 'RADIEE BANC', 'SARL'),
+        (3980303, 3980303, 3980403, '418900024', NULL, 'CESSEE BANC', 'SARL'),
+        (3980304, 3980304, NULL, '418900032', NULL, 'SANS ADRESSE BANC', 'SAS');
+    SET IDENTITY_INSERT rcs.Identite OFF;
+    SET IDENTITY_INSERT rcs.Dossier ON;
+    INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation, DateCessation) VALUES
+        (3980201, 3980301, 'B1', '2020B08001', '418900008', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0, NULL, NULL),
+        (3980202, 3980302, 'B1', '2020B08002', '418900016', '20200115', 'C', 0, '20200115', '5', 0, 0, 0, 0, 0, '20251001', NULL),
+        (3980203, 3980303, 'B1', '2020B08003', '418900024', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0, NULL, '20250601'),
+        (3980204, 3980304, 'B1', '2020B08004', '418900032', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0, NULL, NULL);
+    SET IDENTITY_INSERT rcs.Dossier OFF;
     -- Les courriers partis : une relance SDCA du dossier vivant (action RCS 904743, sa LRAR 2C03473990410), du radie, du cesse, du sans-adresse.
     INSERT INTO v2.DEMANDE (DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_VALIDATION, DMND_TEXTE_PARAMETRE, DMND_ID_DSRCS, DMND_ID_ACTRC)
     VALUES ('D2699900001', 'VIVANTE BANC', 'V', 'SDCA', '20261201', 'IDDemandeSDCA=4807861;IDUtilisateur=173', 3980201, 904743),
@@ -254,7 +258,7 @@ await Sql("""
         DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_NUM_LRAR, DMNED_DATE_PRE_EMISSION, DMNED_RESUME, DMNED_UTILISATEUR)
     SELECT DMND_ID_DMND, '20261201', 'E', 'Relance SDCA en LRAR', 'La SAS VIVANTE BANC', '12 RUE DU BANC|38000 GRENOBLE', '2C03473990410', '20261201 10:00', 0, 'banc'
     FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2699900001';
-    """);
+    """));
 
 // Les plis que RIG v2 a emis AUJOURD'HUI (DMNED_DATE_PRE_EMISSION) : deux LRAR (au bordereau), un LR simple et un LRAR resume (pas au bordereau) ;
 // un LRAR emis HIER (pas au bordereau du jour) ; 1 000 LRAR emis le 01/06/2026 (le seuil de RIG v2).

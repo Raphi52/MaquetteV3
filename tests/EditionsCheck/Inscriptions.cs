@@ -1,0 +1,207 @@
+using System.Xml;
+using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.Editions;
+
+// LES DOCUMENTS D'INSCRIPTION ET D'ENDETTEMENT FAITS PAR LA V3 SEULE (lot 5 du plan-9ec7f16d, 22/12/2026 ; Serveur/Socle/Editions/FluxInscriptions.cs,
+// EtatsCommande.cs). Pour chaque modèle, une ou plusieurs éditions de RIG_DEV dont RIG v2 a rangé le XML et le document :
+//   1. le XML ENTIER : la V3 extrait le sien de SA base (copie de dev complétée : Outils\Repetition\DonneesDev.cs, InscriptionsDeReference) ; chaque étape, chaque
+//      opération et chaque ULT, lue ou non par le modèle, est comparée à celle du XML de RIG v2 (plus que les processus judiciaires, dont seuls les champs lus le sont) ;
+//   2. le document : le modèle de la base V3 fusionné avec ce XML, lu par le Word du poste, égal mot à mot et image à image au document de RIG v2.
+// « --inscriptions » : cette section seule ; « --inscriptions=LOT2_CMMA_1_IMP » : ce modèle seulement.
+internal static partial class Programme
+{
+    /// <summary>Les éditions de référence, nées avant la copie du 01/12/2026. Écartées : 4450864, 4450863 et 4450798 (leur numéro est pris dans la copie par des éditions
+    /// nées en V3), 4450766 (son document a été fait par NéoRIG),
+    /// 4447162 (l'inscription en masse de sa demande n'est plus celle que RIG v2 a imprimée, et celle-là n'est pas dans la copie).</summary>
+    private static readonly (string Modele, int[] Editions)[] ReferencesInscriptions =
+    [
+        ("LETTRE_ENVOI_ENDETTE", [4450578, 4448420, 4448418, 4448293, 4448281]),
+        ("LETTRE_ENVOI_CINS", [4448277, 4448252]),
+        ("LOT2_RECEPISSE_INS", [4434882, 4448419, 4448294, 4448292, 4448284]),
+        ("LOT2_RECLAM_INS", [4450577, 4448295, 4448288, 4448266]),
+        ("LOT2_REFUS_INS", [4448282, 4448267]),
+        ("LOT2_ATTENTE_INS", [4448254]),
+        ("LOT2_CMMA_1_IMP", [4450580, 4448287, 4448286, 4448283, 4448261]),
+        ("LOT2_CRADINS_1_IMP", [4448290, 4448289, 4448285, 4448262]),
+        ("LOT2_CDEPACT_1_IMP", [4448279, 4448278, 4448257]),
+        ("LOT2_CINPI_2_IMP", [4448280, 4448276, 4448259]),
+        ("LOT2_CERTI_TRANSF_WA", [4448258]),
+        ("LOT2_RECAP_INS_1_IMP", [4448264]),
+        ("LOT2_BORDACTE_1_IMP", [4448255]),
+        ("LOT2_ETAT_END_RSM", [4450403, 4450206, 4450154, 4448435, 4447038, 4443578, 4439310, 4438074]),
+        ("LOT2_ETAT_END_DEBEND_HM", [4450660, 4448434]),
+        ("IM_BORD_INS_ACC", [4450592, 4447161, 4447160, 4430006]),
+        ("IM_BORD_INS_REJ", [4450599, 4450591, 4447159]),
+        ("IM_BORD_INS_ATT", [4450598, 4450597]),
+        ("RPT_ETAT_ENDETTEMENT", [4436585, 4436441, 4433005, 4433003]),
+        ("RPT_ETAT_FAILLITE", [4431624, 4430403, 4429705]),
+        ("RPT_ETAT_NON_OPPOSIT", [4429763, 4429697, 4426398]),
+    ];
+
+    /// <summary>Les récépissés que RIG v2 dev a faits avec un modèle Word (.docx, réglage MQTT_USE_DOCX depuis le 28/08/2026) : leur XML se compare, leur mise en page
+    /// n'est pas celle du modèle HTML que la V3 fusionne. Le récépissé 4434882 (31/07/2026) vient, lui, du modèle HTML.</summary>
+    private static readonly HashSet<int> DocumentsDocx = [4448419, 4448294, 4448292, 4448284];
+
+    /// <summary>L'état de la base au jour où RIG v2 a fait le document, quand la copie du 01/12/2026 ne l'a plus : (avant le XML, avant le document). Joué dans une
+    /// transaction annulée : la base de dev ne change pas.</summary>
+    private static readonly Dictionary<int, (string AvantXml, string AvantDocument)> EtatsDuJour = new()
+    {
+        // La date de travail des inscriptions (WINS) est passée au 20/10/2026 ; le greffe de RIG_DEV éditait sous 3801 avant septembre, sous 9995 depuis.
+        [4434882] = (DatesWins("20260324", "20260323"), "UPDATE ref.InformationGreffe SET CodeGreffe = '3801'"),
+        // Le lot de ce bordereau n'était pas encore facturé (il l'est sous 26-019110).
+        [4430006] = ("UPDATE v2.EDI_IM_LOT SET IMLOT_NUMERO_FACTURE = NULL WHERE IMLOT_ID_IMLOT = (SELECT IMINS_ID_IMLOT FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMINS = 90667)", ""),
+        [4438074] = (DatesWins("20260324", "20260323"), ""),
+        // Une mention née en V3 (essai d'un autre banc) sur la même inscription : RIG_DEV n'a que la 13039.
+        [4450578] = (MentionsV3, ""),
+        [4450580] = (MentionsV3, ""),
+        // Le motif de la réclamation, encore attendu ce jour-là, a été satisfait depuis.
+        [4450577] = ("UPDATE v2.MOTIF_EVENEMENT SET MTFEV_ETAT_SURVENU = 0 WHERE MTFEV_ID_MTFEV = 397841", ""),
+    };
+
+    private const string MentionsV3 = "UPDATE v2.MENTION_MARGINALE SET MNMRG_ID_INSCR = 170100 WHERE MNMRG_ID_INSCR = 245789 AND MNMRG_ID_MNMRG <> 13039";
+
+    private static string DatesWins(string travail, string fraicheur)
+        => $"UPDATE ref.DateTravail SET DateTravail = '{travail}', DateFraicheur = '{fraicheur}', EstAutomatique = 0, EstAutomatiqueFraicheur = 0 WHERE Code = 'WINS'";
+
+    private static string? ArgumentInscriptions => Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--inscriptions", StringComparison.OrdinalIgnoreCase));
+
+    private static bool SeulementInscriptions => ArgumentInscriptions is not null;
+
+    private static async Task InscriptionsAsync(SqlConnection v3, SqlConnection v2, string sortie)
+    {
+        Console.WriteLine();
+        Console.WriteLine("=== Inscriptions et états d'endettement : XML extrait par la V3, document fabriqué depuis ce XML");
+        var dossier = Path.Combine(sortie, "inscriptions");
+        Directory.CreateDirectory(dossier);
+        var filtre = ArgumentInscriptions?.Split('=', 2) is [_, var f] ? f : null;
+        using var word = new LecteurWord();
+        foreach (var (modele, editions) in ReferencesInscriptions.Where(r => filtre is null || filtre.Split(',').Contains(r.Modele, StringComparer.Ordinal)))
+            foreach (var id in editions)
+                await AnnuleAsync(v3, () => UneInscriptionAsync(v3, v2, word, modele, id, dossier));
+        if (filtre is null)
+        {
+            await AnnuleAsync(v3, () => ApresProductionInscriptionsAsync(v3));
+            await RefusEtatsCommandeAsync(v3);
+        }
+    }
+
+    /// <summary>Joue <paramref name="essai"/> dans une transaction toujours annulée.</summary>
+    private static async Task AnnuleAsync(SqlConnection v3, Func<Task> essai)
+    {
+        await SqlAsync(v3, "BEGIN TRANSACTION");
+        try { await essai(); }
+        finally { await SqlAsync(v3, "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION"); }
+    }
+
+    private static async Task SqlAsync(SqlConnection cn, string sql)
+    {
+        if (sql.Length == 0) return;
+        await using var cmd = new SqlCommand(sql, cn);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<object?> ScalaireAsync(SqlConnection cn, string sql)
+    {
+        await using var cmd = new SqlCommand(sql, cn);
+        return await cmd.ExecuteScalarAsync() is { } v and not DBNull ? v : null;
+    }
+
+    /// <summary>Ce que RIG v2 écrit avec le document : la mention certifiée n'est marquée éditée qu'à la dernière édition du groupe ; la commande sans date d'état prend
+    /// la date de fraîcheur, une commande datée garde la sienne.</summary>
+    private static async Task ApresProductionInscriptionsAsync(SqlConnection v3)
+    {
+        const string marquee = "SELECT CONVERT(int, ISNULL(MNMRG_ETAT_EDIT_C, 0)) FROM v2.MENTION_MARGINALE WHERE MNMRG_ID_MNMRG = 13039";
+        await SqlAsync(v3, "UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_GROUPE = 'BANC' WHERE DMNED_ID_DMNED IN (4450578, 4450580)");
+        await FluxInscriptions.ApresProductionAsync(v3, 4450578, DateTime.Now, CancellationToken.None);
+        var apresLettre = await ScalaireAsync(v3, marquee);
+        await FluxInscriptions.ApresProductionAsync(v3, 4450580, DateTime.Now, CancellationToken.None);
+        var apresCertificat = await ScalaireAsync(v3, marquee);
+        Exiger(apresLettre is 0 && apresCertificat is 1, $"mention certifiée : pas marquée éditée après la lettre ({apresLettre}), marquée après la dernière édition du groupe ({apresCertificat})");
+
+        const string commande = "FROM v2.COMMANDE_ETAT_ENDETTEMENT WHERE CMDEND_ID_DMND = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4450403)";
+        await SqlAsync(v3, DatesWins("20260324", "20260323"));
+        await SqlAsync(v3, $"UPDATE v2.COMMANDE_ETAT_ENDETTEMENT SET CMDEND_DATE_EDITION = '20260102' WHERE CMDEND_ID_CMDEND IN (SELECT CMDEND_ID_CMDEND {commande})");
+        await FluxInscriptions.ApresProductionAsync(v3, 4450403, DateTime.Now, CancellationToken.None);
+        var datee = await ScalaireAsync(v3, $"SELECT CMDEND_DATE_EDITION {commande}");
+        await SqlAsync(v3, $"UPDATE v2.COMMANDE_ETAT_ENDETTEMENT SET CMDEND_DATE_EDITION = NULL WHERE CMDEND_ID_CMDEND IN (SELECT CMDEND_ID_CMDEND {commande})");
+        await FluxInscriptions.ApresProductionAsync(v3, 4450403, DateTime.Now, CancellationToken.None);
+        var sansDate = await ScalaireAsync(v3, $"SELECT CMDEND_DATE_EDITION {commande}");
+        Exiger(datee is DateTime d && d == new DateTime(2026, 1, 2) && sansDate is DateTime f && f == new DateTime(2026, 3, 23),
+            $"état d'endettement : la commande datée garde sa date ({datee}), celle sans date prend la fraîcheur du jour ({sansDate})");
+    }
+
+    /// <summary>Une commande qui porte une requête, ou un modèle à nœuds, n'est pas fabriquée ; la même sans l'une ni l'autre, si.</summary>
+    private static async Task RefusEtatsCommandeAsync(SqlConnection v3)
+    {
+        static MoteurModelesHtml.Modele Modele(string corps) => new("RPT", "rpt.htm", corps, null, "", []);
+        var parametres = new Dictionary<string, string> { ["NOM"] = "A;cr;;lf;B" };
+        Exiger(EtatsCommande.Remplir(Modele("<p><!--REPORT_SQL.PARAMETRE:NOM--></p>"), parametres)?.Corps == "<p>A<br/>B</p>"
+               && EtatsCommande.Remplir(Modele("<!--REPORT_SQL.NOEUD:X-->"), parametres) is null, "état d'une commande : le paramètre est posé, un modèle à nœuds est refusé");
+        if (await MoteurModelesHtml.EditionAsync(v3, 4431624, CancellationToken.None, type: EtatsCommande.TypeGeneration) is not { } e) { Exiger(false, "l'édition 4431624 est dans la base V3"); return; }
+        Exiger(EtatsCommande.Flux(e) is not null && EtatsCommande.Flux(e with { Parametres = new Dictionary<string, string> { ["REQUETE_SQL"] = "SELECT 1" } }) is null,
+            "état d'une commande : une demande qui porte une requête est refusée, la même sans requête est faite");
+    }
+
+    private static async Task UneInscriptionAsync(SqlConnection v3, SqlConnection v2, LecteurWord word, string modele, int id, string dossier)
+    {
+        var etat = modele.StartsWith("RPT_", StringComparison.Ordinal);
+        var cas = $"{modele} (demande d'édition {id})";
+        var e = await MoteurModelesHtml.EditionAsync(v3, id, CancellationToken.None, type: etat ? EtatsCommande.TypeGeneration : MoteurModelesHtml.TypeGeneration);
+        if (e is null || e.Maquette != modele) { Exiger(false, $"{cas} : la base V3 porte cette édition (compléter la copie de dev : .\\donnees-dev.ps1 -Completer)"); return; }
+        var numero = (await MoteurModelesHtml.EditionAsync(v2, id, CancellationToken.None, "dbo", etat ? EtatsCommande.TypeGeneration : MoteurModelesHtml.TypeGeneration))?.NumeroDocument;
+        var fluxV2 = await FluxV2Async(v2, id);
+        if (fluxV2 is null || numero is null || await DocumentV2Async(v2, numero) is not { } docV2) { Exiger(false, $"{cas} : RIG_DEV porte le XML et le document"); return; }
+
+        var (avantXml, avantDocument) = EtatsDuJour.GetValueOrDefault(id, ("", ""));
+        await SqlAsync(v3, avantXml);
+
+        // 1. Le XML entier, à la minute où RIG v2 a rangé le sien.
+        var fluxV3 = etat ? EtatsCommande.Flux(e) : await FluxModelesHtml.FluxAsync(v3, e, CancellationToken.None, await DateFluxV2Async(v2, id));
+        if (fluxV3 is null) { Exiger(false, $"{cas} : la V3 extrait ses données de sa base"); return; }
+        fluxV2.Save(Path.Combine(dossier, $"{modele}-{id}-v2.xml"));
+        fluxV3.Save(Path.Combine(dossier, $"{modele}-{id}-v3.xml"));
+        var (attendu, lu) = (Arbre(fluxV2), Arbre(fluxV3));
+        var ecarts = attendu.Where(p => !lu.TryGetValue(p.Key, out var v) || v != p.Value).Select(p => $"{p.Key} = « {Court(p.Value)} » (V3 {(lu.TryGetValue(p.Key, out var v) ? $"« {Court(v)} »" : "absent")})")
+            .Concat(lu.Where(p => !attendu.ContainsKey(p.Key)).Select(p => $"{p.Key} en trop dans la V3 (« {Court(p.Value)} »)")).ToList();
+        Exiger(ecarts.Count == 0, $"{cas} : XML de la V3 = XML de RIG v2, {attendu.Count} étapes, opérations et champs{(ecarts.Count == 0 ? "" : $" -- {ecarts.Count} écart(s) : " + string.Join(" ; ", ecarts.Take(8)))}");
+
+        if (DocumentsDocx.Contains(id)) return;
+
+        // 2. Le document, depuis le XML de la V3 et le contexte de la base V3.
+        var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None, MoteurModelesHtml.Origine);
+        if (m is not null && etat) m = EtatsCommande.Remplir(m, e.Parametres);
+        if (m is null || MoteurModelesHtml.NonRepris(m) is not null) { Exiger(false, $"{cas} : la V3 sait fusionner son modèle"); return; }
+        await SqlAsync(v3, avantDocument);
+        var docV3 = MoteurModelesHtml.Fabriquer(m, fluxV3, await MoteurModelesHtml.ContexteAsync(v3, e, await DateDocumentV2Async(v2, numero), CancellationToken.None));
+        await File.WriteAllBytesAsync(Path.Combine(dossier, $"{modele}-{id}-v2.doc"), docV2);
+        await File.WriteAllBytesAsync(Path.Combine(dossier, $"{modele}-{id}-v3.doc"), docV3.Octets);
+        var texteV2 = word.Lire(docV2, ".doc");
+        var images = word.Images;
+        var texteV3 = word.Lire(docV3.Octets, ".doc");
+        if (texteV2 is null || texteV3 is null) { Exiger(false, $"{cas} : Word lit les deux documents"); return; }
+        var (manquent, deTrop, mots) = Ecarts(texteV2.SelectMany(Mots), texteV3.SelectMany(Mots));
+        Exiger(manquent.Count == 0 && deTrop.Count == 0 && images == word.Images,
+            $"{cas} : document de la V3 = document de RIG v2 mot à mot ({mots} mots, {images} images)"
+            + (manquent.Count + deTrop.Count == 0 ? "" : $" -- manquent {string.Join(", ", manquent.Take(12))} ; en trop {string.Join(", ", deTrop.Take(12))}")
+            + (images == word.Images ? "" : $" -- images : {images} dans RIG v2, {word.Images} dans la V3"));
+    }
+
+    /// <summary>Le XML d'une édition en « étape #j › opération #i › [ult] » → valeur ; une étape ou une opération y est aussi, même vide.</summary>
+    private static Dictionary<string, string> Arbre(XmlDocument flux)
+    {
+        var arbre = new Dictionary<string, string>(StringComparer.Ordinal) { ["DOCUMENT"] = flux.DocumentElement!.GetAttribute("LIBELLE") };
+        void Descendre(XmlNode noeud, string chemin)
+        {
+            foreach (var enfant in noeud.ChildNodes.OfType<XmlElement>())
+            {
+                var libelle = enfant.GetAttribute("LIBELLE");
+                var cle = enfant.Name == "ULT" ? $"{chemin}[{libelle}]" : $"{chemin}{libelle}";
+                var n = 1;
+                while (!arbre.TryAdd($"{cle} #{n}", enfant.GetAttribute("VALEUR"))) n++;
+                Descendre(enfant, $"{cle} #{n} › ");
+            }
+        }
+        Descendre(flux.DocumentElement!, "");
+        return arbre;
+    }
+}

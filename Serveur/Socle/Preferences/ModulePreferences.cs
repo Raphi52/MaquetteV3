@@ -114,7 +114,7 @@ internal sealed class ModulePreferences : IModuleServeur
     /// dans CETTE base. Si la base ne s'ouvre plus entre la politique et la route : la meme reponse que la politique
     /// (404 / 503), jamais une autre base.
     /// </summary>
-    private static async Task<IResult> PourLAgent(HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, string greffe,
+    internal static async Task<IResult> PourLAgent(HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, string greffe,
                                                   CancellationToken ct, Func<SqlConnection, int, Task<IResult>> travail)
     {
         SqlConnection cn;

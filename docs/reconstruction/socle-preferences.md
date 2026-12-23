@@ -85,6 +85,33 @@ contenu : l'agent sait qu'il est arrivé. Le rang d'une fenêtre se prend désor
 ouvertes (`FenetreDocument.RangsOuverts`, aussi pour « Détacher » dans `Pont\PlanTravail.cs`) : sur les seules siennes,
 une affaire détachée et un document reçu liraient le même emplacement.
 
+## Les saisies commencées (SOC-030)
+
+Une saisie commencée survit à la fermeture, à un plantage et à un changement de serveur RDS (plan `plan-faba250a`, 22/12/2026).
+Banc : `.\tests.ps1 SaisiesGardees`.
+
+- **Ce qui est gardé** : ce que l'agent a rempli sans le valider, dans `soc.SaisieEnCours` (base V3 du greffe). Une ligne par
+  agent, écran et contexte (affaire, SIREN, fiche ; vide possible) : le JSON du poste, que le serveur n'interprète pas, la date
+  de début, celle du dernier changement et le serveur RDS d'où il vient.
+- **Combien de temps** : jusqu'à la validation ou l'abandon ; sinon **30 jours sans changement**. Un envoi identique ne
+  rajeunit pas la saisie. L'effacement passe chaque jour à 03:30 (heure du serveur), greffe par greffe ; un greffe en panne est
+  noté au journal et n'arrête pas les autres. Réglages : `Saisies:ConservationJours` (30), `Saisies:Menage:Heure` (`03:30`).
+- **Qui le lit** : l'agent lui-même, dans ce greffe. Aucune adresse ne nomme un autre agent. Compte supprimé : ses saisies aussi.
+- **Ce qui n'est jamais gardé** : les mots de passe, les fichiers et les scans, les données lues en base, les comptes rendus. C'est
+  le **poste** qui ne les envoie pas : le serveur, qui n'ouvre pas le contenu, ne peut pas les refuser.
+- **Jamais au journal** : ni le contenu ni le contexte, y compris dans un message d'erreur. D'où l'effacement par un `POST` : un
+  SIREN dans une adresse finirait dans les journaux.
+
+| Route (`Contrats\Socle\Saisies.cs`) | Envoi | Réponse |
+|---|---|---|
+| `GET /socle/{greffe}/saisies` | — | `SaisiesAgent` : contenus et dates |
+| `PUT /socle/{greffe}/saisies` | `EnvoiSaisies` : une ou plusieurs, toutes ou aucune | le nombre de saisies changées |
+| `POST /socle/{greffe}/saisies/effacement` | `EffacementSaisies` | le nombre de saisies effacées ; une saisie absente n'est pas une erreur |
+
+Bornes (`BornesSaisies`), refusées en 400 avec le motif : écran 60 caractères, contexte 200, contenu 262 144 (comme une
+préférence), 200 saisies par agent. Les envois d'un même agent passent l'un après l'autre (`ServiceSaisies.UnEnvoiALaFoisAsync`).
+Le ménage quotidien est commun avec celui des courriels : `Serveur\Socle\MenageQuotidien.cs`.
+
 ## SOC-027 — la fiche « ancienne touche, nouvelle touche »
 
 Écran **neuf** (« à maquetter »), menu **Configurer › Mon poste › Ancienne touche, nouvelle touche**

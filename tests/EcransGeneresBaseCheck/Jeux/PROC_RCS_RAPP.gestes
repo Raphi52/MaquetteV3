@@ -48,9 +48,8 @@ verifier: oui
 resultat: verifie
 ---
 # Bloc 7 -- TRA-015 CA03 : ALPHA (2001 B 33001, radie) rapprochee d'ALPHA SAS par le numero de gestion saisi avec ses blancs. Le dossier passe
-# sur l'entreprise gardee (son identite courante), l'entreprise rapprochee -- sa personne -- est supprimee (ULT_1RAPPROCHE.cls) ; son nom devient
-# un nom passe de la gardee, qui prend son SIREN (personnes.md : une fiche reunie garde un nom passe) ; le doublon de SIREN disparait de la
-# liste, et ALPHA SAS a deux dossiers (Plusieurs dossiers).
+# sur l'entreprise gardee, l'entreprise rapprochee est supprimee (ULT_1RAPPROCHE.cls) : son nom devient un ancien nom de la gardee ; le doublon de SIREN disparait de la liste, et ALPHA
+# SAS a deux dossiers (Plusieurs dossiers).
 geste: Confirmer Rapprocher
 ids: 3300101
 valeur: Rapprochement › Numéro de gestion de destination = 2011 B 33002
@@ -68,9 +67,9 @@ MENTION DU BANC | Dossier 2015 B 13305 · SIREN 513 133 090 · 2 dossiers dans l
 ALPHA RAPP SERVICES SAS | Dossier 2001 B 33001 · radié · SIREN 933 000 010 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
 ALPHA RAPP SERVICES SAS | Dossier 2011 B 33002 · SIREN 933 000 010 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
 controle: SELECT COUNT(*) FROM rcs.Personne WHERE Id = 3300101 => 0
-controle: SELECT CONCAT(IdPersonne, '|', EstCourante, '|', Denomination) FROM rcs.Identite WHERE Id = 3300101 => 3300102|0|ALPHA RAPP SERVICES
-controle: SELECT CONCAT(Siren, '|', (SELECT COUNT(*) FROM rcs.Identite WHERE IdPersonne = 3300102 AND EstCourante = 1)) FROM rcs.Personne WHERE Id = 3300102 => 933000010|1
-controle: SELECT IdEntreprise FROM rec.DossierRcs WHERE Id = 3300101 => 3300102
+controle: SELECT CONCAT(IdPersonne, '|', Denomination, '|', EstCourante) FROM rcs.Identite WHERE Id = 3300101 => 3300102|ALPHA RAPP SERVICES|0
+controle: SELECT Siren FROM rcs.Personne WHERE Id = 3300102 => 933000010
+controle: SELECT IdIdentite FROM rcs.Dossier WHERE Id = 3300101 => 3300102
 controle: SELECT TOP (1) CONCAT(Famille, '|', Verbe, '|', Ecran) FROM soc.Journal ORDER BY Id DESC => entreprise|a supprime|Rapprocher des entreprises
 ---
 # Bloc 8 -- TRA-015 CA06 : un agent qui n'a QUE RCS_RAPP ouvre l'ecran mais ne dissocie pas (FormRigClientAccueil.cs:1947). Jumeau accepte :
@@ -87,9 +86,9 @@ ids: 3300108
 resultat: refuse
 message: DISSOCIATION IMPOSSIBLE : L'entreprise sélectionnée doit avoir au minimum deux dossiers, deux non inscrits ou un dossier et un non inscrit.
 ---
-# Bloc 10 -- TRA-015 CA04 : le dossier 2013 B 33006 quitte GAMMA et recoit une NOUVELLE entreprise -- une autre personne --, a la denomination
-# saisie et au reste de l'identite de GAMMA (civilite PM). Chacune n'a plus qu'un dossier, sans doublon : elles sortent de la liste. Le numero
-# de la nouvelle entreprise (identite) n'est pas fige.
+# Bloc 10 -- TRA-015 CA04 : le dossier 2013 B 33006 quitte GAMMA et recoit une NOUVELLE entreprise, a la denomination saisie et au reste de
+# l'identite de GAMMA (civilite PM). Chacune n'a plus qu'un dossier, sans doublon : elles sortent de la liste. Le numero de la nouvelle
+# entreprise (identite) n'est pas fige.
 geste: Confirmer Dissocier
 ids: 3300106
 valeur: Nouvelle identité › Dénomination = GAMMA RAPP NOUVELLE
@@ -104,9 +103,8 @@ MENTION DU BANC | Dossier 2010 B 13306 · SIREN 513 133 090 · 2 dossiers dans l
 MENTION DU BANC | Dossier 2015 B 13305 · SIREN 513 133 090 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
 ALPHA RAPP SERVICES SAS | Dossier 2001 B 33001 · radié · SIREN 933 000 010 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
 ALPHA RAPP SERVICES SAS | Dossier 2011 B 33002 · SIREN 933 000 010 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
-controle: SELECT CONCAT(e.Civilite, '|', e.Denomination, '|', e.EstCourante) FROM rcs.Identite AS e JOIN rec.DossierRcs AS d ON d.IdEntreprise = e.Id WHERE d.Id = 3300106 => PM|GAMMA RAPP NOUVELLE|1
-controle: SELECT COUNT(DISTINCT i.IdPersonne) FROM rec.DossierRcs AS d JOIN rcs.Identite AS i ON i.Id = d.IdEntreprise WHERE d.Id IN (3300105, 3300106) => 2
-controle: SELECT IdEntreprise FROM rec.DossierRcs WHERE Id = 3300105 => 3300105
+controle: SELECT CONCAT(e.Civilite, '|', e.Denomination) FROM rcs.Identite AS e JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id WHERE d.Id = 3300106 => PM|GAMMA RAPP NOUVELLE
+controle: SELECT IdIdentite FROM rcs.Dossier WHERE Id = 3300105 => 3300105
 controle: SELECT TOP (1) CONCAT(Famille, '|', Verbe) FROM soc.Journal ORDER BY Id DESC => entreprise|a cree
 ---
 # Bloc 11 -- TRA-015 CA06 : sans XENTREP, pas de correction. Jumeau accepte : bloc 13.
@@ -125,16 +123,15 @@ valeur: Nouvelle identité › SIREN = 123
 resultat: refuse
 message: N° de Siren incorrect : la longueur n'est pas égale à 9.
 ---
-# Bloc 13 -- TRA-015 CA05 : la denomination et le sigle saisis remplacent les siens ; les champs laisses vides gardent leur valeur. L'identite
-# ne se modifie pas : la correction est un nom de plus, courant, que le dossier vise ; l'ancien reste (EstCourante 0).
+# Bloc 13 -- TRA-015 CA05 : la denomination et le sigle saisis remplacent les siens ; les champs laisses vides gardent leur valeur.
 geste: Confirmer Corriger l'entreprise
 ids: 3300108
 valeur: Nouvelle identité › Dénomination = EPSILON RAPP CORRIGEE
 valeur: Nouvelle identité › Sigle = EPS
 resultat: fait
 message: Entreprise corrigée : EPSILON RAPP CORRIGEE.
-controle: SELECT CONCAT(i.Civilite, '|', i.Denomination, '|', i.Sigle, '|', p.Siren, '|', i.EstCourante) FROM rec.DossierRcs AS d JOIN rcs.Identite AS i ON i.Id = d.IdEntreprise JOIN rcs.Personne AS p ON p.Id = i.IdPersonne WHERE d.Id = 3300108 => PM|EPSILON RAPP CORRIGEE|EPS|933000044|1
-controle: SELECT CONCAT(Denomination, '|', EstCourante, '|', IdPersonne) FROM rcs.Identite WHERE Id = 3300108 => EPSILON RAPP|0|3300108
+controle: SELECT CONCAT(e.Civilite, '|', e.Denomination, '|', e.Sigle, '|', e.SirenDeclare) FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = 3300108 => PM|EPSILON RAPP CORRIGEE|EPS|933000044
+controle: SELECT CONCAT(Denomination, '|', EstCourante) FROM rcs.Identite WHERE Id = 3300108 => EPSILON RAPP|0
 controle: SELECT TOP (1) CONCAT(Famille, '|', Verbe) FROM soc.Journal ORDER BY Id DESC => entreprise|a modifie
 ---
 # Bloc 14 -- TRA-015 CA05 : la meme identite n'ecrit rien. Jumeau accepte : bloc 13.

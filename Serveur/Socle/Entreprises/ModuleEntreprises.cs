@@ -1,9 +1,6 @@
 using Microsoft.Data.SqlClient;
-using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
-using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
-using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
@@ -47,16 +44,16 @@ internal sealed class ModuleEntreprises : IModuleServeur
             }));
 
         Geste<DemandeRapprochement>(groupe, RoutesEntreprises.Rapprocher, RoutesEntreprises.FonctionRapprocher, d => d.Ecran,
-            GestesEntreprises.RapprocherAsync);
+            (cn, tx, d, _, ct) => GestesEntreprises.RapprocherAsync(cn, tx, d, ct));
         Geste<DemandeDissociation>(groupe, RoutesEntreprises.Dissocier, RoutesEntreprises.FonctionDissocier, d => d.Ecran,
-            GestesEntreprises.DissocierAsync);
+            (cn, tx, d, jour, ct) => GestesEntreprises.DissocierAsync(cn, tx, d, jour, ct));
         Geste<CorrectionEntreprise>(groupe, RoutesEntreprises.Corriger, RoutesEntreprises.FonctionCorriger, d => d.Ecran,
-            GestesEntreprises.CorrigerAsync);
+            (cn, tx, d, jour, ct) => GestesEntreprises.CorrigerAsync(cn, tx, d, jour, ct));
     }
 
     /// <summary>Une route de geste : l'agent, sa fonction, puis le geste et son journal dans une transaction, la fiche relue.</summary>
     private static void Geste<T>(RouteGroupBuilder groupe, string route, string fonction, Func<T, string?> ecran,
-                                 Func<GesteEnCours, T, CancellationToken, Task<IssueEntreprise>> geste)
+                                 Func<SqlConnection, SqlTransaction, T, DateTime, CancellationToken, Task<IssueEntreprise>> geste)
         => groupe.MapPost(route, (string greffe, T demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune,
                                   TimeProvider horloge, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>
@@ -66,9 +63,7 @@ internal sealed class ModuleEntreprises : IModuleServeur
                     return Results.Json(new ResultatEntreprise(false, $"Vous n'êtes pas autorisé à exécuter le processus '{fonction}'.", null, []),
                                         statusCode: StatusCodes.Status403Forbidden);
                 if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
-                var issue = await JouerAsync(cn, moi, ecran(demande), (tx, j) => geste(
-                    new GesteEnCours(cn, tx, new GesteEcran(TypeGeste.Confirmer, [], new Dictionary<string, string>()), moi, maintenant, new DistributeurNumeros()),
-                    demande, j), ct);
+                var issue = await JouerAsync(cn, moi, ecran(demande), (tx, j) => geste(cn, tx, demande, maintenant, j), ct);
                 var fiche = issue.IdEntreprise is { } id ? await LectureEntreprises.FicheAsync(cn, null, id, ct) : null;
                 var resultat = new ResultatEntreprise(issue.Fait, issue.Message, fiche, issue.Avertissements ?? []);
                 return issue.Fait ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);

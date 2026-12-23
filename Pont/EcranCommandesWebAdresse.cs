@@ -79,6 +79,7 @@ public sealed partial class SessionCommandesWeb
         Adresse["Pays"] = a.Pays ?? "";
         CoordonneesOuvertes = true;
         if (fiche.Modifiable) await ProposerAdresseAsync(serveur, greffe, "Ouverture");
+        AdresseLue = new(Adresse);
     }
 
     private CoordonneesCw VueAdresse(AdresseCommandeLue fiche, ChampAdresseCw[] champs)

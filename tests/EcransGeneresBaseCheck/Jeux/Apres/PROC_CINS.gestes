@@ -22,7 +22,7 @@ valeur: Créancier › Ville = Paris
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: BÊTA FRIPERIE SARL HORS RCS
-controle: SELECT COUNT(*) FROM rcs.Identite AS e WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND NOT EXISTS (SELECT 1 FROM rec.DossierRcs AS r WHERE r.IdEntreprise = e.Id) => 1
+controle: SELECT COUNT(*) FROM rcs.Identite AS e WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS r WHERE r.IdIdentite = e.Id) => 1
 controle: SELECT CONCAT(e.FormeJuridique, '|', a.CodePostal, '|', a.Localite) FROM rcs.Identite AS e JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' => SARL|75011|PARIS
 controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN rcs.Identite AS e ON e.Id = d.DBEND_ID_RPRTR WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND d.DBEND_DENOMINATION = 'BÊTA FRIPERIE SARL HORS RCS' => 1
 ---

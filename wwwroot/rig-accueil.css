@@ -264,15 +264,14 @@
 .rig-menu .rig-menu__ligne .rig-menu__lien:hover { background: var(--rig-fond-2); color: var(--rig-texte); }
 .rig-menu .rig-menu__ligne .rig-menu__lien--actif,
 .rig-menu .rig-menu__ligne .rig-menu__lien--actif:hover { background: var(--rig-menu-gris); color: var(--rig-texte); font-weight: 600; }
-/* LES ICONES (demande du 11/12/2026, conv-2475 ; dessins : web/src/accueil/IconeMenu.tsx). Un trait fin
-   devant chaque operation et chaque ecran, a la couleur de sa ligne. L'icone d'un ecran se cale sous
-   celle de son operation (6 px de bord + chevron 12 px + ecart 5 px = 23 px), son libelle sous le titre. */
-.rig-menu__icone { flex: none; width: 15px; height: 15px; }
+/* LES ICONES (demande du 11/12/2026, conv-2475 ; dessins : web/src/accueil/IconeMenu.tsx), devant chaque
+   operation et chaque ecran, dans le jeu d'icones choisi (conv-3066). L'icone d'un ecran se cale sous
+   celle de son operation (6 px de bord + chevron 12 px + ecart 5 px = 23 px), son libelle sous le titre.
+   Dessinees a 18 px, elles debordent de leur place de 14 : aucun libelle n'y perd de largeur. */
+.rig-menu__icone { flex: none; width: 18px; height: 18px; margin: -1.5px; }
 .rig-menu .rig-menu__ligne .rig-menu__lien { display: flex; align-items: center; gap: 6px; padding-right: 4px; }
 .rig-menu .rig-menu__ligne .rig-menu__quoi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.rig-menu .rig-menu__ligne .rig-menu__icone { width: 14px; height: 14px; color: var(--rig-texte-3); transition: color .12s ease; }
-.rig-menu .rig-menu__ligne .rig-menu__lien:hover .rig-menu__icone,
-.rig-menu .rig-menu__ligne .rig-menu__lien--actif .rig-menu__icone { color: inherit; }
+.rig-menu .rig-menu__ligne .rig-menu__icone { margin: -2px; }
 /* L'icone prend 20 px au libelle : « Injonctions comptes annuels », « Correction du casier judiciaire »
    et une quinzaine d'autres finissaient en « ... » (captures avant/apres, conv-2475). L'etoile, invisible
    hors survol, ne reserve donc plus sa place : elle se pose SUR la fin de la ligne, et le libelle ne
@@ -1214,20 +1213,6 @@
   z-index: 90;
   background: transparent;
 }
-/* La roue « Parametres » (11/12/2026) : premiere du bloc de la fenetre (BoutonsFenetre.tsx, au bout de
-   la ligne de Jarvitel depuis le 14/12/2026, rig-jarvitel.css), donc apres sa marge de
-   deplacement ; meme hauteur et meme survol que « Reduire », un ecart de 8 px pour ne pas le viser
-   a sa place. Le glyphe est celui de la roue retiree de l'entete de l'accueil. */
-.rig-barre__parametres {
-  width: 40px; height: 34px; margin-right: 8px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: transparent; border: 0; border-radius: var(--rig-radius-sm);
-  color: var(--rig-texte-2); cursor: pointer;
-  transition: background .12s ease, color .12s ease;
-}
-.rig-barre__parametres svg { width: 16px; height: 16px; display: block; }
-.rig-barre__parametres:hover { background: var(--rig-surface-2, rgba(127, 127, 127, .14)); color: var(--rig-texte); }
-.rig-barre__parametres:focus-visible { outline: 2px solid var(--rig-focus, var(--rig-or)); outline-offset: -2px; }
 
 /* ---------- Validation hierarchique des modifications ---------- */
 /* Bouton texte de la barre : contrairement aux boutons d'icone, il doit
@@ -2440,13 +2425,13 @@
 /* LES FENETRES DU DOSSIER (web/src/plan/Modales.tsx : imprimer, envoyer par mail, « Nouveau ») A L'HABIT DES
    REFERENCES (19/12/2026, plan-206476cf, lot 4) : des panneaux, comme ceux de Commandes web et du dossier. La portee
    .rig-panneau les peint de la matiere choisie dans les reglages de l'accueil -- selon le theme, Clair, Sombre, Verre ;
-   son flou efface l'ecran de dessous -- et, en Clair et en Sombre, re-declare dedans les jetons du texte : tout leur
+   son flou efface l'ecran de dessous -- et, sauf en Verre, re-declare dedans les jetons du texte : tout leur
    contenu suit. Ici leurs coins (ceux des panneaux du dossier, --rig-vged-arrondi, hors de sa portee ici), leur
    surtitre (celui des cartes du dossier), des champs en PILULE (la recherche de Commandes web) et des gestes en
    pilule au bout du pied (la fenetre « Coordonnees » de Commandes web). */
 /* Une fenetre flotte AU-DESSUS du dossier (le papier blanc du document, les panneaux), pas sur la peinture : en Verre, sa
    matiere a 50 % laissait passer le blanc du Kbis sous ses libelles (abysses, capture du 19/12/2026). Sa part de surface va a
-   mi-chemin du plein -- Verre 75 %, selon le theme 85 %, Clair et Sombre pleins --, tiree des memes jetons. Le menu aussi. */
+   mi-chemin du plein -- 75 % --, tiree des memes jetons. Le menu aussi. */
 .rig-impression.rig-panneau, .rig-ctx.rig-panneau, .rig-tcw__dialogue.rig-panneau {
   --rig-panneau-fond: color-mix(in srgb, var(--rig-surface) calc((var(--rig-panneau-part) + 100%) / 2), transparent);
 }
@@ -3436,13 +3421,14 @@
 }
 .rig-vonglet__sorti { flex: none; font-size: 10px; color: var(--rig-texte-3); }
 /* Le dessin de l'operation : l'objet de son bouton de la barre du bas, en petit
-   (illustrationsBarre.tsx, conv-3057). Ses couleurs et ses matieres :
+   (illustrationsBarre.tsx, conv-3057). Ses couleurs, ses matieres et son ombre :
    StyleDessinsBarre (commandesWeb/Illustrations.tsx). */
 .rig-vonglet__verbe { flex: none; display: block; }
 .rig-dessin-barre { display: block; overflow: visible; }
-/* L'ombre d'un petit objet pose sur l'onglet, comme celle des grands de l'accueil. */
-.rig-dessin-haut { filter: drop-shadow(0 .6px .7px rgba(0, 0, 0, .3)); }
 .rig-vonglet__verbe .rig-dessin-barre { width: 20px; height: 20px; }
+/* Un jeu d'icones en images (conv-3066) : l'image est un cinquieme plus large que son objet, pour son ombre (decouper-objets.py).
+   L'objet fait 22 px, la place reste de 20. */
+.rig-vonglet__verbe img.rig-dessin-barre { width: 26.4px; height: 26.4px; margin: -3.2px; }
 /* La croix : toujours sur l'onglet actif, au survol sur les autres. Cachee,
    elle ne prend AUCUNE place (16/12/2026) : largeur nulle, et une marge qui
    annule l'ecart de 6 px de l'onglet. Elle gardait ses 26 px, et quatorze
@@ -3764,10 +3750,9 @@
   --tcw-encre-o: color-mix(in srgb, var(--tcw-o) 40%, var(--rig-texte));
 }
 /* Les PANNEAUX (maquette 6) : la recherche, la provenance, le bandeau, la liste, la commande ouverte et les familles portent la
-   portee .rig-panneau. Elle les peint de la matiere choisie dans les reglages de l'accueil -- selon le theme, le verre de la surface
-   a 70 % ; Verre, Clair ou Sombre sinon (rig-panneaux.css).
+   portee .rig-panneau. Elle les peint de la matiere choisie dans les reglages de l'accueil (rig-panneaux.css).
    L'OMBRE A HALO des ecrans de reference, Commandes web et le dossier ouvert (19/12/2026, plan-206476cf, lot 5) : l'ombre de la
-   portee, prolongee du halo de l'accent pali. Le halo est declare SUR chaque panneau : en Clair ou Sombre, il y suit l'accent et la
+   portee, prolongee du halo de l'accent pali. Le halo est declare SUR chaque panneau : sauf en Verre, il y suit l'accent et la
    surface que la portee re-declare. Les fenetres du dossier (Modales.tsx) sont posees hors de .rig-vged : elles gardent leur ombre. */
 .rig-tcw, .rig-tcw .rig-panneau, .rig-vged .rig-panneau,
 .rig-proc__corps:where(:not(.rig-eg)) .rig-panneau {
@@ -4716,6 +4701,8 @@
 }
 /* Une barre fine : la carte de l'habillage (plus bas) lui donnerait les 10 px d'une carte. */
 .rig-vged__editions .rig-editions__barre { padding: 4px 6px 4px 12px; }
+/* Ce qui est revenu apres une fermeture, au-dessus de la barre (Reprise.tsx) : opaque, elle passe sur la peinture de la vue. */
+.rig-editions__reprise { flex: none; align-self: flex-start; margin: 0 0 6px; color: var(--rig-texte); background: var(--rig-surface); }
 .rig-editions__basculer {
   flex: 1 1 auto; align-self: stretch; min-width: 0; display: flex; align-items: center; gap: 8px;
   padding: 0; border: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit;
@@ -5345,8 +5332,8 @@
    PANNEAU pose dessus, coins ronds, separe des autres par un vide ou la peinture se voit :
    l'entete, le rail ou l'arbre, le document, les donnees, le fil et l'historique, la barre
    des editions. La portee .rig-panneau (rig-panneaux.css) les peint de la matiere choisie
-   dans les reglages de l'accueil -- selon le theme, Clair, Sombre ou Verre -- et, en Clair
-   et en Sombre, re-declare dedans les jetons de texte : tout ce qu'un panneau contient suit.
+   dans les reglages de l'accueil -- selon le theme, Clair, Sombre ou Verre -- et, sauf
+   en Verre, re-declare dedans les jetons de texte : tout ce qu'un panneau contient suit.
    Ici, les regles d'un panneau n'en posent donc ni le fond ni l'ombre (un selecteur plus
    precis que .rig-panneau passerait devant), seulement ses coins, ses marges, son contenu.
    Gardes du draft du 19/11/2026 (proposition 3, conv-2009) : le nom en capitales, la fiche
@@ -5532,6 +5519,8 @@
   padding: 0; border: 0; background: none; cursor: pointer; white-space: nowrap;
   font: inherit; font-weight: 600; color: var(--rig-accent); text-decoration: underline; text-underline-offset: 2px;
 }
+/* Dans un panneau etroit (le Fil, une fenetre) : le texte passe a la ligne. */
+.rig-reprise--dans { flex-wrap: wrap; gap: 2px 8px; padding: 6px 12px; border-radius: 10px; }
 /* L'avis flotte sous les onglets, au-dessus de l'ecran (88) et de l'affaire (89) ; opaque : il passe devant leur texte. */
 .rig-avis-onglets {
   position: fixed; top: calc(var(--rig-bandeau-h, 39px) + 8px); left: 50%; transform: translateX(-50%); z-index: 90;

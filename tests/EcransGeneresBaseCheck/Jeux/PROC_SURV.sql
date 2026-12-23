@@ -81,20 +81,12 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, 
 VALUES ('SURV_REGUL_123100', N'Courrier de régularisation du banc 43', 1, 0, NULL, 'FUSION_RIG');
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION)
 VALUES ('LRNJUGCOM_1_LIST_IMP', N'Liste des dossiers relancés du banc 43', N'Liste dossiers relance juge commis', 'LOT2_LST_DOSS_BANC43', 'FUSION_ASPOSE');
--- Les chiffres seuils des exercices (SPERT) : leur table et la colonne EXRCC_ID_CHPSL, aux types de RIG_DEV, comme PROC_VCHIFFRES.sql, joue
--- APRES ce jeu (ses IF les sautent ensuite).
--- fix-ok: mesure au banc du 10/12/2026 (lot 43) -- « Invalid column name 'EXRCC_ID_CHPSL' » : la colonne n'existait pas encore a ce jeu.
-IF OBJECT_ID(N'v2.CHIFFRES_SEUILS') IS NULL
-    CREATE TABLE v2.CHIFFRES_SEUILS (CHPSL_ID_CHPSL int NOT NULL PRIMARY KEY, CHPSL_DATE_PROFIL datetime NOT NULL, CHPSL_DUREE varchar(2) NOT NULL,
-        CHPSL_MONNAIE varchar(3) NOT NULL, CHPSL_ACTIF money NULL, CHPSL_CHIFFRE_AFFAIRE money NULL, CHPSL_RESULTAT money NULL,
-        CHPSL_N_SALARIES int NULL, CHPSL_TOTAL_CAPITAUX_PROPRES money NULL, CHPSL_CAPITAL_SOCIAL money NULL);
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ID_CHPSL') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ID_CHPSL int NULL;
 -- Les formes juridiques de SPERT : la requete retient DCA_OBLIGATOIRE 1 ou 2 (et 3 sans associe) ; SCI43 (0) est le jumeau ecarte.
 IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = 'SAS43')
     INSERT INTO ref.FormeJuridique (Code, DcaObligatoire) VALUES ('SAS43', '1');
 IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = 'SCI43')
     INSERT INTO ref.FormeJuridique (Code, DcaObligatoire) VALUES ('SCI43', '0');
--- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant). Chaque dossier ecarte est le jumeau d'un dossier retenu sur UNE clause.
+-- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant). Chaque dossier ecarte est le jumeau d'un dossier retenu sur UNE clause.
 SET IDENTITY_INSERT rcs.Identite ON;
 SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rcs.Personne ON;
@@ -110,20 +102,17 @@ SELECT v.Id, v.Id, '5143' + RIGHT(CAST(v.Id AS varchar(7)), 5), v.Nom FROM (VALU
     (1430405, N'AGREMENT CINQ SARL'), (1430406, N'CAPITAUX UN SAS'), (1430407, N'CAPITAUX DEUX SAS'), (1430408, N'CAPITAUX TROIS SCI'),
     (1430409, N'CAPITAUX QUATRE SAS')) AS v (Id, Nom);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-SELECT v.Id, v.Id, 'B1', '2001B' + RIGHT(CAST(v.Id AS varchar(7)), 5), '5143' + RIGHT(CAST(v.Id AS varchar(7)), 5), '20010101', 'C', 0, 0,
-       '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (1430401), (1430402), (1430403), (1430404), (1430405), (1430406), (1430407), (1430408), (1430409)) AS v (Id);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', '2001B' + RIGHT(CAST(v.Id AS varchar(7)), 5), '5143' + RIGHT(CAST(v.Id AS varchar(7)), 5), '20010101', 'C', 0,
+       '20010101', '1', 0, 0, 0, 0, 0 FROM (VALUES (1430401), (1430402), (1430403), (1430404), (1430405), (1430406), (1430407), (1430408), (1430409)) AS v (Id);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
 -- SAGREM : une mention AAAAC ou ASCS diffusable de plus de 39 jours, ou sans date. Retenus : 1430401 (ASCS, J-60), 1430402 (AAAAC sans date).
 -- Ecartes : 1430403 (ASCS a J-20, dans le delai), 1430404 (exclu de la surveillance, DILIGENCE_RCS_EXCLUE), 1430405 (mention non diffusable).
-INSERT INTO v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS, MNTOB_CODE_MENTION, MNTOB_DIFFUSABLE, MNTOB_DATE_MENTION) VALUES
-    (1430401, ''ASCS'', 1, DATEADD(DAY, -60, @aujourdhui)), (1430402, ''AAAAC'', 1, NULL), (1430403, ''ASCS'', 1, DATEADD(DAY, -20, @aujourdhui)),
-    (1430404, ''ASCS'', 1, DATEADD(DAY, -60, @aujourdhui)), (1430405, ''ASCS'', 0, DATEADD(DAY, -60, @aujourdhui));
+INSERT INTO rcs.Mention (IdDossier, TypeMention, EstDiffusable, DateMention, Ordre) VALUES
+    (1430401, ''ASCS'', 1, DATEADD(DAY, -60, @aujourdhui), 1), (1430402, ''AAAAC'', 1, NULL, 1), (1430403, ''ASCS'', 1, DATEADD(DAY, -20, @aujourdhui), 1),
+    (1430404, ''ASCS'', 1, DATEADD(DAY, -60, @aujourdhui), 1), (1430405, ''ASCS'', 0, DATEADD(DAY, -60, @aujourdhui), 1);
 SET IDENTITY_INSERT rcs.DiligenceExclue ON; INSERT INTO rcs.DiligenceExclue (Id, IdDossier, NatureDiligence, ExclueLe) VALUES (1430421, 1430404, ''SAGREM'', @aujourdhui); SET IDENTITY_INSERT rcs.DiligenceExclue OFF;
 -- SPERT : une personne morale dont les deux derniers exercices deposes ont des capitaux propres sous la moitie du capital. Retenu : 1430406.
 -- Ecartes : 1430407 (avant-dernier exercice a 60 000 pour 100 000 de capital), 1430408 (forme juridique sans depot des comptes), 1430409
@@ -133,12 +122,12 @@ SET IDENTITY_INSERT rcs.DiligenceExclue ON; INSERT INTO rcs.DiligenceExclue (Id,
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION)
 SELECT v.Id, CASE WHEN v.Id = 1430408 THEN ''SCI43'' ELSE ''SAS43'' END, CASE WHEN v.Id = 1430409 THEN DATEADD(MONTH, -2, @aujourdhui) END
 FROM (VALUES (1430406), (1430407), (1430408), (1430409)) AS v (Id);
-INSERT INTO v2.CHIFFRES_SEUILS (CHPSL_ID_CHPSL, CHPSL_DATE_PROFIL, CHPSL_DUREE, CHPSL_MONNAIE, CHPSL_CAPITAL_SOCIAL, CHPSL_TOTAL_CAPITAUX_PROPRES)
-SELECT v.c, v.d, ''12'', ''EUR'', 100000, v.p FROM (VALUES
-    (1430461, ''20250630'', 20000), (1430462, ''20240630'', 30000), (1430463, ''20250630'', 20000), (1430464, ''20240630'', 60000),
-    (1430465, ''20250630'', 20000), (1430466, ''20240630'', 30000), (1430467, ''20250630'', 20000), (1430468, ''20240630'', 30000)) AS v (c, d, p);
-INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_ID_DSRCS, EXRCC_DATE_CLOTURE, EXRCC_DEPOSE, EXRCC_ID_CHPSL) VALUES
-    (1430441, 1430406, ''20250630'', 1, 1430461), (1430442, 1430406, ''20240630'', 1, 1430462), (1430443, 1430407, ''20250630'', 1, 1430463),
-    (1430444, 1430407, ''20240630'', 1, 1430464), (1430445, 1430408, ''20250630'', 1, 1430465), (1430446, 1430408, ''20240630'', 1, 1430466),
-    (1430447, 1430409, ''20250630'', 1, 1430467), (1430448, 1430409, ''20240630'', 1, 1430468);',
+SET IDENTITY_INSERT rcs.Exercice ON;
+INSERT INTO rcs.Exercice (Id, IdDossier, DateCloture, EstDepose, Ordre, TypeExercice, EtatDca) VALUES
+    (1430441, 1430406, ''20250630'', 1, 1, ''2'', ''00''), (1430442, 1430406, ''20240630'', 1, 1, ''2'', ''00''), (1430443, 1430407, ''20250630'', 1, 1, ''2'', ''00''),
+    (1430444, 1430407, ''20240630'', 1, 1, ''2'', ''00''), (1430445, 1430408, ''20250630'', 1, 1, ''2'', ''00''), (1430446, 1430408, ''20240630'', 1, 1, ''2'', ''00''),
+    (1430447, 1430409, ''20250630'', 1, 1, ''2'', ''00''), (1430448, 1430409, ''20240630'', 1, 1, ''2'', ''00'');
+SET IDENTITY_INSERT rcs.Exercice OFF;
+UPDATE rcs.Exercice SET DureeBilan = ''12'', Monnaie = ''EUR'', CapitalSocial = 100000,
+    CapitauxPropres = CASE WHEN Id = 1430444 THEN 60000 WHEN Id % 2 = 1 THEN 20000 ELSE 30000 END WHERE Id BETWEEN 1430441 AND 1430448;',
     N'@aujourdhui datetime', @aujourdhui;

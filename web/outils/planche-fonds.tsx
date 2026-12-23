@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { Accueil } from '../src/composants/Accueil'
 import { FondTheme } from '../src/accueil/FondTheme'
 import { FONDS } from '../src/accueil/fond/themes'
+import { StyleDessinsBarre } from '../src/ecrans/commandesWeb/Illustrations'
 import { nouvelAccueil, panneauTuiles, vuePlan } from '../src/test/accueil'
 import type { GesteIle, VuePlanAccueil } from '../src/accueil/types'
 
@@ -15,6 +16,8 @@ Object.assign(window, { gestes })
 const remonter = (g: GesteIle) => { gestes.push(g) }, adresse = demande.get('vue')
 const reelle = adresse ? (await (await fetch(adresse)).json() as { accueil: VuePlanAccueil }).accueil : null
 document.documentElement.setAttribute('data-rig-theme', theme)
+// Le reste de l'apparence, que ThemeRig pose dans l'application : la vue reelle le porte.
+if (reelle?.nouveau) Object.assign(document.documentElement.dataset, { rigPanneaux: reelle.nouveau.panneaux, rigIcones: reelle.nouveau.icones })
 
 const attente = (nom: string, nombre: number, gravite: number) => ({ id: nom, nom, nombre, gravite })
 const familles = [
@@ -36,7 +39,7 @@ function Page() {
     vue.entete.panneauOuvert = true
     vue.entete.panneau = panneauTuiles({ theme, themes: Object.keys(FONDS).map((code) => ({ code, libelle: code })) })
   }
-  return <div style={{ position: 'fixed', inset: 0, display: 'flex' }}><Accueil vue={vue} geste={remonter} theme={theme} /></div>
+  return <div style={{ position: 'fixed', inset: 0, display: 'flex' }}><StyleDessinsBarre /><Accueil vue={vue} geste={remonter} theme={theme} ecranScanners="code-scanners" /></div>
 }
 
 createRoot(document.getElementById('app')!).render(<Page />)

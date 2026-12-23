@@ -27,8 +27,8 @@ ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fa
 2. **Chaque zone est un panneau : la classe `rig-panneau`.** La page pose le réglage Panneaux sur `<html>`, en
    `data-rig-panneaux="theme|clair|sombre|verre"` à côté de `data-rig-theme` (`src/composants/ThemeRig.tsx`).
    `wwwroot/rig-panneaux.css`, chargée la DERNIÈRE, peint la portée `.rig-panneau` : fond `--rig-panneau-fond` (la
-   surface du thème à `--rig-panneau-part` : 70 % selon le thème, 50 % en Verre, pleine en Clair et Sombre), flou
-   `--rig-panneau-flou`, filet et ombre `--rig-panneau-ombre`. En Clair et en Sombre, elle re-déclare DANS le panneau
+   surface à `--rig-panneau-part` : foncée à la teinte du thème selon le thème, blanche en Clair, noire en Sombre, toutes trois
+   pleines ; celle du thème à 50 % en Verre), flou `--rig-panneau-flou`, filet et ombre `--rig-panneau-ombre`. Sauf en Verre, elle re-déclare DANS le panneau
    `--rig-surface`, `--rig-fond(-2)`, `--rig-champ`, `--rig-texte(-2,-3)`, `--rig-bord(-faible)`, `--rig-accent`,
    `--rig-alerte`, `--rig-erreur`, les paliers et les verbes : tout ce que l'écran écrit avec ces jetons suit sans règle
    de plus. Les éléments autonomes `BarreListe` et `ProvenanceEcran` prennent `classe="rig-panneau"`. À l'intérieur
@@ -57,7 +57,7 @@ ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fa
    le halo (`--rig-panneau-halo`, l'accent pâli) déclaré sur ces mêmes panneaux. Le corps commun des procédures
    en bénéficie déjà. Une teinte d'écran
    qui lit `--rig-texte` ou `--rig-surface` se déclare sur `.ecran, .ecran .rig-panneau` pour être recalculée dans le
-   panneau. Les jetons Clair et Sombre ne s'écrivent jamais à la main : `npm run charte` (`charte.ts`,
+   panneau. Les jetons des panneaux pleins ne s'écrivent jamais à la main : `npm run charte` (`charte.ts`,
    `charte.test.ts` mesure chaque texte à 4,5:1).
 4. **Les formes des références**, toutes dans les jetons du panneau : coins des panneaux 18 px
    (`--rig-vged-arrondi` au dossier) ; recherche, filtres, champs et gestes en **pilule** (`border-radius: 999px`) ;
@@ -78,28 +78,72 @@ ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fa
 
 ## Une saisie commencée ne se perd pas
 
-Demande du 22/12/2026 (conv-3074) : un agent qui commence à remplir un écran, le quitte et y revient retrouve tout.
-Le mécanisme est commun (`src/brouillons.tsx`, `src/plan/ecransGardes.ts`, `src/plan/Procedure.tsx`,
-`Pont/PlanTravailSaisies.cs`) ; un écran neuf n'a **rien à déclarer** s'il suit ces règles.
+Demande du 22/12/2026 (conv-3074) : un agent qui commence à remplir un écran, le quitte, ferme le programme ou change de serveur
+RDS retrouve l'écran **rempli**, avec la date de sa saisie et « Repartir à vide ». Le mécanisme est commun (`src/brouillons.tsx`,
+`src/saisies.ts`, `src/plan/ecransGardes.ts`, `Pont/SaisiesServeur.cs`) ; un écran range ce que l'agent remplit par `useBrouillon`.
 
-- **L'écran entier reste monté, caché**, tant que sa saisie n'est pas finie : onglet fermé, ouvert pour une autre
-  affaire. Rouvert, il revient tel quel et propose « Repartir à vide ». Sans saisie, il est reconstruit et relit la base.
-- **Ce qui compte comme une saisie** : un champ touché, hors recherche et critères (`.rig-criteres`, `.rig-lm-tete`…).
-  Une zone « À saisir » compte toujours. Un champ écrit aussitôt dans la base se met sous `data-hors-saisie`.
-- **Ce qui la finit** : une écriture qui rend un `ResultatGeste` « fait » (vue passer par `suivreAppels`, `src/pont.ts`),
-  des champs vidés, « Annuler ». Une écriture qui rend autre chose appelle `useFinDeSaisie()` ; un écran à session
-  dit lequel de ses gestes a enregistré (`finit`, `PontDeSession`).
-- **Une fiche parmi d'autres dans le même écran** (client, décision, ligne) : sa saisie se range **par objet**, avec
-  `useBrouillon('client ' + id, {})` à la place de `useState`, et la zone porte `data-saisie-tenue`. N'y garde que les
-  champs **changés**, posés sur la fiche relue : garder toute la fiche réécrirait ce qu'un collègue a corrigé entre-temps.
-  Modèles : `EcranFicheClient.tsx`, `demandes/TraitementDemande.tsx`, `formes/FormeFiche.tsx`.
-- **Les fenêtres** : un onglet sorti a sa propre page. Un onglet dont la saisie est en cours ne sort donc pas (la page dit
-  pourquoi), et la fenêtre qui en porte une se cache au lieu de se fermer ; son onglet la ramène.
-- Rien n'est écrit sur le disque : fermer l'application oublie ce qui n'est pas enregistré.
+- **Un écran neuf est gardé ou déclaré.** `src/saisiesGardees.test.ts` rougit sur un écran de l'aiguillage qui n'est ni converti
+  (ci-dessous) ni déclaré sans saisie avec sa raison, et sur un champ que `useBrouillon` ne garde pas, dans les écrans, les
+  composants, le plan de travail et l'accueil. Il remonte de la valeur montrée à ce qui la porte (`src/test/champs-saisis.ts`) :
+  un critère se déclare comme tel, une valeur qui part au C# par un geste avec l'endroit qui la garde. La page ne
+  regarde plus les champs d'elle-même : ce qui n'est pas rangé se perd. Un écran générique n'a rien à faire, sa forme garde.
+- **Quitter l'écran** (onglet fermé, ouvert pour une autre affaire) : il reste monté, caché, et revient tel quel. Sans saisie, il
+  est reconstruit et relit la base.
+- **Fermer, planter, changer de serveur** : la saisie vit dans la base du greffe (`soc.SaisieEnCours`), une ligne par agent, écran
+  et contexte ; rien sur le disque du poste. La page la dépose à chaque changement, `Pont/SaisiesServeur.cs` fait foi entre les
+  fenêtres et l'envoie une seconde plus tard, tout de suite si elle est finie, et à la fermeture. Un plantage perd donc une seconde
+  de frappe au plus. Serveur coupé : l'agent continue, tout part à son retour. Sans serveur, l'application marche comme avant.
+- **Ce qui la finit** : une écriture qui rend un `ResultatGeste` « fait » (vue passer par `suivreAppels`, `src/pont.ts`), des
+  champs vidés, « Repartir à vide » ; sinon le ménage, 30 jours sans changement. Une écriture qui rend autre chose appelle
+  `useFinDeSaisie()` ; un écran à session dit lequel de ses gestes a enregistré (`finit`, `PontDeSession`).
+- **Une fiche parmi d'autres dans le même écran** : sa saisie se range **par objet** (`useBrouillon('client ' + id, {})`). Si
+  l'objet disparaît par un geste de l'écran (supprimé par lot), `useOublierBrouillon()` efface la sienne.
+- **Les fenêtres** : un onglet sorti a sa propre page, la saisie l'y suit. Seule reste un fichier joint : l'onglet ne sort pas, la
+  page dit pourquoi, et la fenêtre qui en porte un se cache au lieu de se fermer.
+- **Une affaire et ce qui se pose dessus** : le Fil et « Signaler un défaut » ont leur saisie, même sans onglet, et « Compléter le
+  signalement » une par numéro de suivi (`src/plan/saisiesAnnexes.ts`) ; Jarvitel, par `src/saisieAPart.ts`. La fiche d'informations,
+  « Écrire un courrier », « Envoyer par mail », une tâche et les changements du panneau « Éditions » pas encore envoyés
+  (`Pont/PlanTravailEditions.cs`) vivent en C# (`Pont/SaisieTenue.cs`). Fermer une de ces fenêtres garde sa saisie ; rien ne
+  s'envoie seul.
 
-**Piège mesuré.** Ne note jamais une frappe à la descente de l'évènement (`onInputCapture`) : React redessine avant la
-remontée et rend au champ sa valeur d'avant. Chaque lettre tapée disparaissait, seuls les espaces passaient, et vitest
-restait vert (jsdom enchaîne les deux temps sans redessiner). `SaisieGardee.test.tsx` surveille ce moment.
+### Convertir un écran fait main
+
+Deux crochets de `src/brouillons.tsx` prennent la place de `useState` :
+
+- `useBrouillon(cle, depart)` : ce que l'agent **remplit**. C'est lui qui commence la saisie ;
+- `useRepere(cle, depart)` : **où il en était** (fiche ouverte, étape, onglet, critères). Gardé avec la saisie, il ne la
+  commence pas.
+
+```tsx
+export function EcranArrivee() {
+  const [ouverte, setOuverte] = useRepere<number | null>('arrivée ouverte', null)        // un identifiant, pas la fiche
+  const [saisie, setSaisie] = useBrouillon<Partial<Arrivee>>(`arrivée ${ouverte ?? 'neuve'}`, {})   // les champs changés
+  const [lue, setLue] = useState<Arrivee | null>(null)                                   // relue en base, jamais gardée
+  const valeur = { ...lue, ...saisie }
+  return <div className="rig-proc__corps" data-saisie-tenue="">…</div>                   // sur la RACINE de l'écran
+}
+```
+
+- **`data-saisie-tenue` sur la racine**, une fois TOUS les champs passés par `useBrouillon` : c'est ce que le contrôle cherche.
+- **Départ vide** (`{}`, `''`, `[]`, `null`) : une valeur vide n'est pas une saisie. Un champ prérempli (date du jour, client) se
+  calcule à l'affichage (`saisie.date ?? aujourdHui`) ; un effet qui le poserait à la réponse du serveur écraserait ce qui revient.
+- **Que des identifiants et des champs changés** : ni la fiche lue, ni un compte rendu. Un champ remis à sa valeur lue se retire
+  du brouillon.
+- **Le même champ corrigé par un collègue entre-temps** : l'agent le voit sur le champ et choisit ; rien ne part avant. Une fiche relue
+  passe par `useFicheModifiee(cle, lue)` (`src/ecrans/ficheModifiee.ts`) à la place de `useBrouillon` : elle garde, avec chaque
+  champ changé, la valeur que l'agent avait sous les yeux (la seule donnée lue qui se garde). L'écran montre `AvisCroises` en tête,
+  passe `enErreurs(choix)` à ses `ChampTenu` (`src/ecrans/formes/entreTemps.tsx`), et son envoi commence par
+  `if (rouges.retenir(choix, setAnnonce)) return` (`useErreurs`). Modèle : `EcranActeurs.tsx`.
+- **Valeurs** : JSON, plus `Set`, `Map`, `Date`. Le reste (fichier, élément de page) est écarté, et l'écran le dit à la reprise.
+  Un fichier en texte (base64) ou un mot de passe se déclare : `{ jamaisGarde: (v) => ({ ...v, secret: '' }) }` (les formes :
+  `sansFichiers`), et `ecarte` donne la phrase dite à la reprise quand ce n'est pas une pièce jointe.
+- **La forme d'une valeur change ?** Une valeur gardée d'un autre genre que `depart` est écartée, et un écran qui casse dessus
+  s'ouvre à vide en le disant. Quand `depart` vaut `null`, ou pour un contrôle plus fin : `{ lisible: (v) => … }`.
+- **Clé stable** d'un démarrage à l'autre : un identifiant de la base, jamais un rang ni un numéro de session.
+- Une écriture qui ne rend pas de `ResultatGeste` appelle `useFinDeSaisie()`, et l'écran vide ses brouillons (`setSaisie({})`).
+
+Le test type : `src/test/programme-rouvert.tsx` (l'écran seul, fermé puis rouvert) ; l'application entière :
+`src/composants/SaisieGardee.test.tsx` (« Le programme rouvert »). Dans la vraie application : `.\verifier-copie.ps1 -Rouvrir`.
 
 ## Comment ça tient ensemble
 
@@ -586,11 +630,13 @@ une image par scène (`--seul glisser,envoi`, `--taille 1100x640`, `--fluide`).
 ## Le nouvel accueil (conv-2630, 16/12/2026)
 
 - **Deux accueils.** `composants/Accueil.tsx` monte le nouveau (`accueil/nouveau/`) quand la vue porte `nouveau`, sinon
-  l'ancien (menu de gauche, tuiles), resté entier. L'agent choisit dans les réglages de l'accueil (« Ancien accueil »,
+  l'ancien (menu de gauche, tuiles), resté entier. L'agent choisit dans les réglages de l'accueil (bouton « Apparence », « Ancien accueil »,
   `AccueilEtat.AncienAccueil`, qui le suit d'un poste à l'autre).
 - **Qui fait quoi.** `Pont/NouvelAccueil.cs` range ce que `SessionAccueil` relève déjà ; `operations.ts` en fait les boutons du
   dock (fonctions pures) ; `NouvelAccueil.tsx` pose la page, `Dock.tsx` le dock et ses volets, `Widgets.tsx` le milieu ; la feuille est
   `wwwroot/rig-nouvel-accueil.css`, en unités `--na-u` : la page entière suit la taille de la fenêtre.
+- **La boîte à outils** (conv-3082), au bout du dock : Apparence, et l'écran des scanners et imprimantes, dans un seul volet (`boiteAOutils`,
+  `operations.ts`). Un outil de plus : sa ligne là, son objet dans `OBJETS_OUTILS`. Le bouton des scanners en haut à droite n'existe plus.
 - **Un thème = un fond et des couleurs.** Un thème ajouté à `ThemesRig` doit recevoir son fond (`fond/themes.ts`)
   et son habit (`nouveau/habits.ts`) : `themes.test.ts` et `habits.test.ts` sont rouges sinon, et mesurent les contrastes.
 - **Une alerte ajoutée au catalogue** a besoin d'un nom court (`NouvelAccueil.NomsCourts`) : `tests/NouvelAccueilCheck` le dit.
@@ -631,8 +677,13 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
   un clic le garde (`AccueilEtat.Icones`, geste « icones », qui suit l'agent). La liste et leurs couleurs sont dans `jeux.ts` : un jeu
   prend l'or ou l'accent du thème (`teinte.ts`), ou garde les siennes. Six sont des dessins en traits, refaits par
   `node outils/icones-anciennes.mjs` ; les autres viennent de ChatGPT, leurs consignes sont dans `outils/planches-icones.md`.
-  Ajouter un jeu : son dossier, sa ligne dans `JEUX` et son code dans `AccueilEtat.JeuxIcones`. Les gestes se jouent avec
-  `npm run fonds -- --themes dunes --reglages --gestes outils/gestes-icones.json`.
+  Ajouter un jeu : son dossier, sa ligne dans `JEUX`, ses matières dans `MATIERES` et son code dans `AccueilEtat.JeuxIcones`. Les
+  gestes se jouent avec `npm run fonds -- --themes dunes --reglages --gestes outils/gestes-icones.json`.
+- **Le jeu habille toute l'application** : `ThemeRig` le pose sur `<html>` (`data-rig-icones`), `apparence.ts` le lit. Un onglet montre
+  l'image de son bouton (`illustrationsBarre.tsx` ; l'or a ses dessins à 20 px). L'icône d'une vue (`IconeMenu` avec `operation` ou
+  `ecran` : volets du dock, favoris, menu de gauche, recherche) garde son trait et prend la matière du jeu : sa recette est dans
+  `src/accueil/vues.ts`, les couleurs dans `nouveau/matieres.ts`. Une vue neuve : son icône dans `IconeMenu.tsx`, sa recette dans
+  `RECETTES` ; les tests réclament les deux. `npm run fonds -- --themes dunes --vue <json> --gestes outils/gestes-vues.json` les montre.
 - **Le ressort** (conv-2894) : le widget tenu se soulève et penche, les voisins et le widget lâché dépassent un peu leur place puis
   s'y posent. Quand un rangement change l'ordre de lecture, `Rangement` (Widgets.tsx) rejoue le mouvement du widget que React
   déplace dans la page : sans lui, il sautait à sa place et rejouait son arrivée.
@@ -640,6 +691,32 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
   `npm run fonds -- --themes sakura --gestes outils/gestes-grille.json` (une image par étape), et `--vue <json>` montre la vue qu'écrit
   `NouvelAccueilCheck.exe --vue <json>`. Le mouvement se mesure image par image avec `--gestes outils/gestes-ressort.json` :
   soulevé quand on le tient, dépassement puis arrêt pile pour le widget lâché et ses voisins, un objet sur chaque widget.
+
+## « Modèles de courriers » : le dock (conv-3082, 22/12/2026)
+
+L'accueil, appliqué à un écran de travail : la recherche en haut, la lettre au milieu entre des cartes à objet, dix familles dans la barre du bas.
+
+| Quoi | Où |
+|---|---|
+| la logique de l'écran et son dessin | `src/ecrans/EcranModelesCourriers.tsx` |
+| les cartes, les gestes (un objet et son nom), les lignes de modèles | `src/ecrans/modelesCourriers/Cartes.tsx` |
+| la barre des familles et son volet | `src/ecrans/modelesCourriers/BarreFamilles.tsx` |
+| la famille d'un modèle, déduite de son nom et de son code | `src/ecrans/modelesCourriers/familles.ts` |
+| les formes, en unités `--mc-u` | `src/ecrans/modelesCourriers/habit.ts` |
+
+- **Jamais de conteneur de taille autour de la lettre** (`container-type`, `cqw`, `cqh`) : `page.ts` mesure la feuille ligne à ligne, et chaque
+  mesure recalcule alors tous les styles. Ouvrir une lettre figeait la page de 6 à 20 s. L'unité vient donc de la fenêtre ; `habit.test.ts` le garde.
+- **Le fond** : `FondTheme` avec `fige`, une seule image, pour les thèmes sans tableau ; les autres ont déjà leur peinture. Il monte sous les onglets.
+- **Ses objets**, et ceux de la boîte à outils de l'accueil : seize dessins de plus dans CHAQUE jeu d'icônes, tous faits par
+  `node outils/icones-anciennes.mjs` (liste `COMMUNS`). Un jeu de ChatGPT garde ses images ; ceux-ci y sont dessinés dans ses matières
+  (`STYLES_COMMUNS`). Un objet de plus : son dessin dans `COMMUNS`, ses deux
+  tons dans `DUO` et `VIVES`, puis `node outils/icones-anciennes.mjs tous <nom>`. `dessins.test.tsx` refuse une image qui manque ou qui ne sert pas.
+- **Le voir sans compiler**, sur les vraies lettres du serveur de développement, dans autant de thèmes qu'on veut, gestes joués à la vraie souris (rien
+  ne s'enregistre) :
+
+      npm run fonds -- --page planche-courriers.html --themes orange,abysses --icones relief --taille 1500x900 --serveur http://127.0.0.1:5080 --compte ADMINISTRATEUR --gestes outils/gestes-courriers.json
+
+  Un autre écran se montre pareil : une page sur le modèle de `outils/planche-courriers.tsx`, qui dit `window.prete = true` quand elle est prête.
 
 ## Les vingt tableaux vivants de l'accueil (conv-2681, 17/12/2026)
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using RigV3.Bancs;
 using System.IO;
 using System.Text;
 using Microsoft.Data.SqlClient;
@@ -23,6 +24,13 @@ internal sealed class BaseLivraison(string connexion, Appelant agent)
     }
 
     internal async Task<object?> Sql(string sql)
+    {
+        object? lu = null;
+        await LiensDuJeu.PoserAsync(connexion, sql, async () => lu = await JouerAsync(sql));
+        return lu;
+    }
+
+    private async Task<object?> JouerAsync(string sql)
     {
         await using var cn = await OuvrirAsync();
         await using var cmd = new SqlCommand(sql, cn);

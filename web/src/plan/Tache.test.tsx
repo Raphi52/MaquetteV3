@@ -5,7 +5,7 @@
 // comportement de la tache : Visionneuse.test.tsx.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render } from '@testing-library/react'
 import { TacheDossier } from './Tache'
 import { horsDuPanneau, jetonsDuPanneauCss, lireDepot, lireRegles } from '../test/feuille'
 import { tache } from '../test/plan'
@@ -57,5 +57,16 @@ describe('Tache : l\'habit des references, dans les jetons du panneau', () => {
     expect(essai('color: var(--rig-texte-1)')).toHaveLength(1)
     expect(essai('color: var(--rig-or, #E8A317)')).toHaveLength(1)
     expect(essai('color: var(--rig-accent)')).toEqual([])
+  })
+})
+
+describe('Tache : une saisie commencee revient (plan-faba250a, lot 8)', () => {
+  it('revenue, elle le dit et propose de repartir à vide ; neuve, rien de plus', () => {
+    const plan = vi.fn<GestePlan>()
+    const { container, rerender } = render(<TacheDossier tache={tache()} plan={plan} />)
+    expect(container.querySelector('[role=status]')).toBeNull()
+    rerender(<TacheDossier tache={tache({ reprise: 'Votre saisie du 22/12 à 14 h 05 est revenue.' })} plan={plan} />)
+    fireEvent.click(container.querySelector('[role=status] button')!)
+    expect(plan).toHaveBeenCalledWith('tacheRepartir')
   })
 })

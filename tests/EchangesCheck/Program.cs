@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using RigV3.Bancs;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -160,10 +161,8 @@ foreach (var (monde, b1, b2, schema) in new[] { ("V2", v2G1, v2G2, "dbo"), ("V3"
         await Sql((d.Greffe == G1 ? b1 : b2).Connexion, monde == "V2"
             ? "INSERT INTO dbo.DOSSIER_RCS (DSSRC_NUM_GESTION, DSSRC_SIREN, DSSRC_SIREN_PROVISOIRE) VALUES (@g, @s, @p);"
             : """
-              INSERT INTO rec.DossierRcs (TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
-                  DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,
-                  AutoEntrepreneurRegularise)
-              VALUES ('B', @g, @s, '20210301', 'C', 0, 0, SYSDATETIME(), 'A', 'C', 0, 0, @p, 0, 0, 0, 0);
+              INSERT INTO rcs.Dossier (TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+              VALUES ('B', @g, @s, '20210301', 'C', 0, SYSDATETIME(), '1', @p, 0, 0, 0, 0);
               """, ("@g", d.Gestion), ("@s", d.Siren), ("@p", d.Provisoire));
 }
 foreach (var f in fluxAnciens)
@@ -351,7 +350,8 @@ await BancInpi.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
 return Fin();
 
 // ------------------------------------------------------------------------------------------------------------------------
-async Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p)
+Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
 {
     await using var cn = new SqlConnection(connexion);
     await cn.OpenAsync();

@@ -27,11 +27,16 @@
 // numero de gestion et le SIREN en gris, la forme et l'origine en pastilles, la date, le capital avec sa
 // mini-barre (par monnaie), et un pied. Pas de vues ni de cartes : la colonne de gauche est une fiche a remplir,
 // pas des criteres. La fiche, ses controles et l'ouverture ne changent pas.
+//
+// LE PROGRAMME ROUVERT (plan-faba250a, lot 6, 22/12/2026) : la fiche commencee pour un SIREN revient remplie (ficheModifiee.ts). Un dossier
+// deja ouvert pour ce SIREN est dit au-dessus des boutons, et ne s'ouvre pas une seconde fois.
 
 import { useEffect, useState } from 'react'
-import { useFinDeSaisie } from '../brouillons'
+import { useFinDeSaisie, useRepere } from '../brouillons'
+import { useFicheModifiee } from './ficheModifiee'
+import { useSaisieDepliee } from './guichet/saisie'
 import { appeler } from '../pont'
-import { dateSaisie, decimalLisible, useNombreSaisi } from '../saisie'
+import { dateSaisie, decimalLisible } from '../saisie'
 import {
   BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, MontantBarre, Pastille, PiedListe,
   actionsExportCopie, montant, normaliser, useSelectionListe, type Teinte,
@@ -81,6 +86,30 @@ const Formes = ['SAS', 'SASU', 'SARL', 'EURL', 'SA', 'SNC', 'SCI', 'Societe civi
 
 const Qualites = ['President', 'Directeur general', 'Gerant', 'Administrateur', 'Associe unique']
 
+interface FicheOuverture {
+  origine: string
+  siren: string
+  /** null tant que le pont n'a pas donne la date du jour. */
+  dateImmat: string | null
+  denomination: string
+  formeJuridique: string
+  /** Le texte tape, et le dernier montant lisible (src/saisie.ts, NombreSaisi). */
+  capital: { texte: string; valeur: number }
+  monnaie: string
+  codeNaf: string
+  activite: string
+  adresseSiege: string
+  dirigeant: string
+  qualiteDirigeant: string
+}
+
+const FicheNeuve: FicheOuverture = {
+  origine: Origines[0]!, siren: '', dateImmat: null, denomination: '', formeJuridique: Formes[0]!, capital: { texte: '1000', valeur: 1000 },
+  monnaie: 'EUR', codeNaf: '', activite: '', adresseSiege: '', dirigeant: '', qualiteDirigeant: Qualites[0]!,
+}
+
+const chiffres = (siren: string) => siren.replace(/\D/g, '')
+
 /** La teinte d'une forme juridique, par famille (actions, parts, civiles, personnes). */
 const TeinteForme: Record<string, Teinte> = {
   SAS: 'bleu', SASU: 'bleu', SA: 'violet', SARL: 'vert', EURL: 'vert', SNC: 'orange', SCI: 'ardoise', 'Societe civile': 'ardoise',
@@ -101,19 +130,13 @@ export function valeurCapital(capital: string): number {
 const NbColonnes = 6
 
 export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuvertureDossier) {
-  const [origine, setOrigine] = useState(Origines[0]!)
-  const [siren, setSiren] = useState(() => (sirenDemande ?? '').trim())
-  // null tant que le pont n'a pas donne la date du jour du jeu de demonstration.
-  const [dateImmat, setDateImmat] = useState<string | null>(null)
-  const [denomination, setDenomination] = useState('')
-  const [formeJuridique, setFormeJuridique] = useState(Formes[0]!)
-  const capital = useNombreSaisi(1000, decimalLisible)
-  const [monnaie, setMonnaie] = useState('EUR')
-  const [codeNaf, setCodeNaf] = useState('')
-  const [activite, setActivite] = useState('')
-  const [adresseSiege, setAdresseSiege] = useState('')
-  const [dirigeant, setDirigeant] = useState('')
-  const [qualiteDirigeant, setQualiteDirigeant] = useState(Qualites[0]!)
+  const demande = (sirenDemande ?? '').trim()
+  // Ce que l'ecran propose avant toute frappe ; seul ce que l'agent change est garde, sous le SIREN demande.
+  const [depart, setDepart] = useState<FicheOuverture>(() => ({ ...FicheNeuve, siren: demande }))
+  const { fiche: tenue, modifiee, changer, oublier } = useFicheModifiee(`dossier ${demande === '' ? 'neuf' : demande}`, depart)
+  const fiche = tenue ?? depart
+  const poser = (champs: Partial<FicheOuverture>) => changer((f) => ({ ...f, ...champs }))
+  useSaisieDepliee(modifiee)
 
   const [message, setMessage] = useState('')
   const [bloquant, setBloquant] = useState(false)
@@ -121,34 +144,35 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
   const [ouverts, setOuverts] = useState<LigneDossierOuvert[] | null>(null)
   const [provenance, setProvenance] = useState<{ mode: ModeLecture | undefined; message: string | null | undefined } | null>(null)
   // « Aller a un dossier… » (Ctrl K) : filtre la liste AFFICHEE.
-  const [filtreRapide, setFiltreRapide] = useState('')
+  const [filtreRapide, setFiltreRapide] = useRepere('filtre rapide', '')
 
   useEffect(() => {
     let perime = false
     void appeler<VueOuverture>('EcranOuvertureDossier.Vue').then((v) => {
       if (perime) return
-      setDateImmat((avant) => avant ?? v.aujourdhui)
+      setDepart((d) => ({ ...d, dateImmat: d.dateImmat ?? v.aujourdhui }))
       setOuverts(v.ouverts)
       setProvenance({ mode: v.mode, message: v.message })
     })
     return () => { perime = true }
   }, [])
 
+  // La fiche suivante reprend l'origine, la date, la forme, la monnaie et la qualite de celle-ci.
   function reinitialiserChamps() {
-    setSiren('')
-    setDenomination('')
-    setCodeNaf('')
-    setActivite('')
-    setAdresseSiege('')
-    setDirigeant('')
-    capital.poser(1000)
+    const { origine, dateImmat, formeJuridique, monnaie, qualiteDirigeant } = fiche
+    setDepart({ ...FicheNeuve, origine, dateImmat, formeJuridique, monnaie, qualiteDirigeant })
+    oublier()
   }
+
+  // Ouvert entre-temps (par un collegue, ou avant que le programme se ferme) : l'agent le lit, et rien ne part.
+  const deja = chiffres(fiche.siren) === '' ? undefined : ouverts?.find((d) => chiffres(d.siren) === chiffres(fiche.siren))
 
   const finDeSaisie = useFinDeSaisie()
   async function ouvrir() {
+    if (deja) return
     const r = await appeler<ResultatOuverture>('EcranOuvertureDossier.Ouvrir', {
-      origine, siren, dateImmat: dateSaisie(dateImmat ?? ''), denomination,
-      formeJuridique, capital: capital.valeur, monnaie,
+      origine: fiche.origine, siren: fiche.siren, dateImmat: dateSaisie(fiche.dateImmat ?? ''), denomination: fiche.denomination,
+      formeJuridique: fiche.formeJuridique, capital: fiche.capital.valeur, monnaie: fiche.monnaie,
     })
     setMessage(r.message)
     setBloquant(r.bloquant)
@@ -167,7 +191,8 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
   const chercheNormal = normaliser(cherche)
   const affiches = cherche === '' ? tous : tous.filter((d) => normaliser(
     [d.numero, d.siren, d.denomination, d.forme, d.origine].join(' ')).includes(chercheNormal))
-  const selection = useSelectionListe(affiches.map((d) => d.numero))
+  const selection = useSelectionListe(affiches.map((d) => d.numero),
+    { tenues: useRepere<ReadonlySet<string>>('dossiers cochés', new Set()), etablie: ouverts !== null })
   const coches = affiches.filter((d) => selection.estCochee(d.numero))
   // Le capital se compare et s'additionne dans sa monnaie : une barre EUR ne se mesure pas a un capital CHF.
   // Un capital non lu (dossier de la base : cellule vide) ne compte ni dans les totaux ni dans les barres.
@@ -179,7 +204,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
   const totaux = monnaies.map(capitalEcrit).join(' · ')
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Ouverture d'un dossier</div>
@@ -187,7 +212,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
         <ZoneSaisir titre="Ouverture d'un dossier" nombre={12}>
           <label className="rig-saisie-champ rig-saisie-champ--pleine">
             <span className="rig-saisie-champ__libelle">D'ou vient la demande</span>
-            <select className="rig-saisie-champ__saisie" value={origine} onChange={(e) => setOrigine(e.target.value)}>
+            <select className="rig-saisie-champ__saisie" value={fiche.origine} onChange={(e) => poser({ origine: e.target.value })}>
               {Origines.map((o) => (
                 <option key={o} value={o}>{o}</option>
               ))}
@@ -195,20 +220,20 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
           </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">N° SIREN</span>
-            <input className="rig-saisie-champ__saisie" value={siren} onChange={(e) => setSiren(e.target.value)} placeholder="9 chiffres" />
+            <input className="rig-saisie-champ__saisie" value={fiche.siren} onChange={(e) => poser({ siren: e.target.value })} placeholder="9 chiffres" />
           </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Date d'immatriculation</span>
             <input className="rig-saisie-champ__saisie" type="date"
-                   value={dateImmat ?? ''} onChange={(e) => setDateImmat(e.target.value)} />
+                   value={fiche.dateImmat ?? ''} onChange={(e) => poser({ dateImmat: e.target.value })} />
           </label>
           <label className="rig-saisie-champ rig-saisie-champ--pleine">
             <span className="rig-saisie-champ__libelle">Denomination</span>
-            <input className="rig-saisie-champ__saisie" value={denomination} onChange={(e) => setDenomination(e.target.value)} placeholder="raison sociale" />
+            <input className="rig-saisie-champ__saisie" value={fiche.denomination} onChange={(e) => poser({ denomination: e.target.value })} placeholder="raison sociale" />
           </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Forme juridique utilisee</span>
-            <select className="rig-saisie-champ__saisie" value={formeJuridique} onChange={(e) => setFormeJuridique(e.target.value)}>
+            <select className="rig-saisie-champ__saisie" value={fiche.formeJuridique} onChange={(e) => poser({ formeJuridique: e.target.value })}>
               {Formes.map((f) => (
                 <option key={f} value={f}>{f}</option>
               ))}
@@ -217,33 +242,36 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Montant du capital</span>
             <input className="rig-saisie-champ__saisie" type="number"
-                   value={capital.texte} onChange={(e) => capital.saisir(e.target.value)} />
+                   value={fiche.capital.texte} onChange={(e) => {
+                     const texte = e.target.value
+                     changer((f) => ({ ...f, capital: { texte, valeur: decimalLisible(texte) ?? f.capital.valeur } }))
+                   }} />
           </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Code NAF</span>
-            <input className="rig-saisie-champ__saisie" value={codeNaf} onChange={(e) => setCodeNaf(e.target.value)} placeholder="ex. 6201Z" />
+            <input className="rig-saisie-champ__saisie" value={fiche.codeNaf} onChange={(e) => poser({ codeNaf: e.target.value })} placeholder="ex. 6201Z" />
           </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Monnaie</span>
-            <select className="rig-saisie-champ__saisie" value={monnaie} onChange={(e) => setMonnaie(e.target.value)}>
+            <select className="rig-saisie-champ__saisie" value={fiche.monnaie} onChange={(e) => poser({ monnaie: e.target.value })}>
               <option>EUR</option><option>CHF</option><option>USD</option>
             </select>
           </label>
           <label className="rig-saisie-champ rig-saisie-champ--pleine">
             <span className="rig-saisie-champ__libelle">Activites (indiquees sur le Kbis)</span>
-            <input className="rig-saisie-champ__saisie" value={activite} onChange={(e) => setActivite(e.target.value)} />
+            <input className="rig-saisie-champ__saisie" value={fiche.activite} onChange={(e) => poser({ activite: e.target.value })} />
           </label>
           <label className="rig-saisie-champ rig-saisie-champ--pleine">
             <span className="rig-saisie-champ__libelle">Adresse du siege</span>
-            <input className="rig-saisie-champ__saisie" value={adresseSiege} onChange={(e) => setAdresseSiege(e.target.value)} />
+            <input className="rig-saisie-champ__saisie" value={fiche.adresseSiege} onChange={(e) => poser({ adresseSiege: e.target.value })} />
           </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Dirigeant</span>
-            <input className="rig-saisie-champ__saisie" value={dirigeant} onChange={(e) => setDirigeant(e.target.value)} />
+            <input className="rig-saisie-champ__saisie" value={fiche.dirigeant} onChange={(e) => poser({ dirigeant: e.target.value })} />
           </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Qualite</span>
-            <select className="rig-saisie-champ__saisie" value={qualiteDirigeant} onChange={(e) => setQualiteDirigeant(e.target.value)}>
+            <select className="rig-saisie-champ__saisie" value={fiche.qualiteDirigeant} onChange={(e) => poser({ qualiteDirigeant: e.target.value })}>
               {Qualites.map((q) => (
                 <option key={q} value={q}>{q}</option>
               ))}
@@ -254,10 +282,16 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
         {/* Le bloc d'actions n'est pas une colonne souple : l'espace entre
             les deux boutons est celui que Razor laissait entre eux. */}
         <div className="rig-criteres__actions">
-          <button className="rig-bouton rig-bouton--fort" onClick={() => void ouvrir()}>Ouvrir le dossier</button>
+          <button className="rig-bouton rig-bouton--fort" disabled={deja !== undefined} onClick={() => void ouvrir()}>Ouvrir le dossier</button>
           {' '}
           <button className="rig-bouton" onClick={viderLaFiche}>Vider</button>
         </div>
+
+        {deja && (
+          <div className="rig-etat rig-etat--attente" role="alert" style={{ display: 'block', whiteSpace: 'normal', lineHeight: 1.5, padding: '6px 10px' }}>
+            {`Ce SIREN a déjà un dossier ouvert : ${deja.numero}. Rien ne sera créé en double.`}
+          </div>
+        )}
 
         {/* Une PHRASE, pas une pastille : « rig-etat » interdit le retour a
             la ligne (voulu pour les etats de tableau), ce qui faisait

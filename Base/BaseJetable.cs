@@ -143,7 +143,7 @@ public sealed class BaseJetable : IAsyncDisposable
                 SET @s = N'ALTER DATABASE ' + QUOTENAME(@n) + N' SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE ' + QUOTENAME(@n) + N';';
                 EXEC (@s);
             END
-            """, master);
+            """, master) { CommandTimeout = 0 };   // une base de quelques Go, sur un disque charge, met plus de 30 s a s'effacer
         cmd.Parameters.AddWithValue("@n", nom);
         await cmd.ExecuteNonQueryAsync(ct);
     }

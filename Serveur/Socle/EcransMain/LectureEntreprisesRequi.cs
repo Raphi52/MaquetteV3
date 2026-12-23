@@ -30,8 +30,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// diffusion (R_CODECLOTUR_ARRET_DIFF_INFO) ou si son etat est « N ». Le rouge de la designation (VerifSiPC « DOSS ») n'est pas
 /// porte a part : l'ecran n'a qu'un drapeau.
 /// NON REPRIS, nommes : la phonetique et l'extension de la recherche, le dirigeant et l'activite (le moteur de la V2), les
-/// etablissements secondaires (« Tous les etablissements », TODO #275 de la V2 elle-meme) ; les non-inscrits ne sont pas dans la recherche
-/// de « Réquisitions », le champ du dossier de « Commandes web » les lit par leurs identifiants (<see cref="LireParIdsAsync"/>).
+/// etablissements secondaires (« Tous les etablissements », TODO #275 de la V2 elle-meme).
 /// ORDRE : designation, puis numero de gestion.
 /// </summary>
 public static class LectureEntreprisesRequi
@@ -45,11 +44,11 @@ public static class LectureEntreprisesRequi
     /// SIREN celui de l'entreprise, sinon le sien (CibleRattachementRepository.cs:329-332 de NéoRIG lit celui de l'entreprise).</summary>
     internal const string FicheNonInscrit = """
         (SELECT n.NINSC_ID_NINSC AS Id, COALESCE(NULLIF(LTRIM(RTRIM(r.SirenDeclare)), ''), n.NINSC_NUM_SIREN) AS Siren, n.NINSC_NUM_NON_INSCRIT AS NumeroGestion,
-                n.NINSC_DATE_RADIATION AS DateRadiation, n.NINSC_ID_RPRTR AS IdEntreprise, COALESCE(n.NINSC_ID_ADRBS, r.IdAdresse) AS IdAdresse
+                n.NINSC_DATE_RADIATION AS DateRadiation, n.NINSC_ID_RPRTR AS IdIdentite, COALESCE(n.NINSC_ID_ADRBS, r.IdAdresse) AS IdAdresse
          FROM v2.NON_INSCRIT AS n JOIN rcs.Identite AS r ON r.Id = n.NINSC_ID_RPRTR)
         """;
 
-    private static readonly string Requete = Lire("rec.DossierRcs", "e.IdAdresse"), RequeteNonInscrits = Lire(FicheNonInscrit, "s.IdAdresse");
+    private static readonly string Requete = Lire("rcs.Dossier", "e.IdAdresse"), RequeteNonInscrits = Lire(FicheNonInscrit, "s.IdAdresse");
 
     /// <summary>La base porte-t-elle des non-inscrits ? (Une base de banc peut ne pas avoir leur table.)</summary>
     internal static async Task<bool> AvecNonInscritsAsync(SqlConnection baseGreffe, CancellationToken ct)
@@ -64,18 +63,18 @@ public static class LectureEntreprisesRequi
                (SELECT COUNT(*) FROM rec.Inscription AS i
                 JOIN v2.DEBITEUR_END AS b ON b.DBEND_ID_INSCR = i.Id
                 LEFT JOIN v2.RADIATION_TOTALE AS r ON r.RDTTL_ID_INSCR = i.Id
-                WHERE {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "s.IdEntreprise")} AND (a.Id IS NULL OR b.DBEND_ID_ADRBS = a.Id)
+                WHERE {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "s.IdIdentite")} AND (a.Id IS NULL OR b.DBEND_ID_ADRBS = a.Id)
                   AND (i.DatePeremption >= f.Jour OR i.DatePeremption IS NULL) AND i.DateDiffusion <= f.Jour
                   AND (r.RDTTL_ID_RDTTL IS NULL OR r.RDTTL_DATE_RADIATION > f.Jour)) AS NbInscriptions,
-               CASE WHEN (SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "s.IdEntreprise")}) >= 2 THEN 1
+               CASE WHEN (SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "s.IdIdentite")}) >= 2 THEN 1
                     WHEN EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p
                                  LEFT JOIN v2.CODE_CLOTURE AS cl ON cl.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE
-                                 WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "s.IdEntreprise")}
+                                 WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "s.IdIdentite")}
                                    AND NOT (ISNULL(p.PRCLL_NON_DIFFUSABLE, 0) = 1 AND p.PRCLL_ID_NINSC IS NULL)
                                    AND ISNULL(cl.R_CODECLOTUR_ARRET_DIFF_INFO, 0) = 0 AND ISNULL(p.PRCLL_ETAT_PC, '') <> 'N') THEN 1
                     ELSE 0 END AS ProcedureCollective
         FROM {fiches} AS s
-        JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN rcs.Adresse AS a ON a.Id = {adresse}
         CROSS JOIN (SELECT COALESCE((SELECT TOP (1) COALESCE(db.DateFraicheur, da.DateFraicheur, dd.DateFraicheur)
                                      FROM rec.TypeDemande AS t
@@ -104,7 +103,11 @@ public static class LectureEntreprisesRequi
         if (T(r.RaisonSociale).Length == 0 && siren.Length == 0 && T(r.NumVoie).Length == 0 && T(r.Adresse).Length == 0
             && T(r.CodePostal).Length == 0 && T(r.Ville).Length == 0)
             return new EntreprisesLues([], 0);
-        return await LireAsync(baseGreffe, r, null, false, ct);
+        var dossiers = await LireAsync(baseGreffe, r, null, false, ct);
+        if (!r.NonInscrits || !await AvecNonInscritsAsync(baseGreffe, ct)) return dossiers;
+        // Le moteur de RIG v2 rend les non-inscrits avec les dossiers (RechercheDossier) : 450 des 9 000 commandes REQUI depuis 2025 en visent un.
+        var nonInscrits = await LireAsync(baseGreffe, r, null, true, ct);
+        return new EntreprisesLues([.. dossiers.Lignes.Concat(nonInscrits.Lignes).Take(Math.Clamp(r.Limite, LimiteMin, LimiteMax))], dossiers.Total + nonInscrits.Total);
     }
 
     /// <summary>Les dossiers RCS et les non-inscrits d'identifiants <paramref name="ids"/>, dans leur ordre, lus comme ceux de la recherche

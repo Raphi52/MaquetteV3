@@ -12,11 +12,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// divergences ouvertes), le detail = les references de divergence de ses lignes (DIVERGENCE_DETAIL JOIN
 /// DIVERGENCE_REFERENCE : « code (libelle) », STRING_AGG), ORDER BY DIVER_DATE_CREATION (la plus ancienne en tete). A
 /// l'ouverture, aucun critere : « Exclure les dossiers radies » n'est pas coche (l. 80-81 : DSSRC_DATE_RADIATION IS NULL
-/// quand il l'est). Dans la base V3, DOSSIER_RCS est rec.DossierRcs ; DIVERGENCE, DIVERGENCE_DETAIL et DIVERGENCE_REFERENCE
+/// quand il l'est). Dans la base V3, DOSSIER_RCS est rcs.Dossier ; DIVERGENCE, DIVERGENCE_DETAIL et DIVERGENCE_REFERENCE
 /// sont les tables V2 (v2.*).
 ///
 /// GROUPE : le critere « Exclure les dossiers radies » de la V2 -- « Dossiers radies » si le dossier a une date de radiation
-/// (rec.DossierRcs.DateRadiation, la DSSRC_DATE_RADIATION de la V2), sinon « Dossiers actifs ».
+/// (rcs.Dossier.DateRadiation, la DSSRC_DATE_RADIATION de la V2), sinon « Dossiers actifs ».
 /// REGLE D'ETAT : toute ligne est « Ouverte » (AFaire) -- la V2 ne liste QUE DIVER_STATUS = 0. Les deux autres tuiles du
 /// descripteur restent a 0 : la V2 n'a pas d'etat intermediaire, et une divergence traitee (statut 1, 2) sort de la liste.
 ///
@@ -40,8 +40,8 @@ internal sealed class LecteurDivergencesBen : ILecteurEcran
                 WHERE dd.DIVDET_ID_DIVER = dv.DIVER_ID_DIVER) AS Detail,
                COUNT(*) OVER () AS Total
         FROM v2.DIVERGENCE AS dv
-        JOIN rec.DossierRcs AS s ON s.Id = dv.DIVER_ID_DSRCS
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Dossier AS s ON s.Id = dv.DIVER_ID_DSRCS
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE dv.DIVER_STATUS = 0
         ORDER BY dv.DIVER_DATE_CREATION, dv.DIVER_ID_DIVER
         """;

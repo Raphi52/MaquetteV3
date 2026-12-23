@@ -1,0 +1,174 @@
+# Les gestes de EcrivainOrdonnancePresident (« Nouvelle ordonnance présidentielle », PROC_OPE, lot 2 du plan-9ec7f16d). Données : Apres/PROC_OPE.sql.
+# Chaque refus n'écrit rien et a son jumeau accepté. Forme écrite comparée à D2607700698 de RIG_DEV (en-tête de l'écrivain).
+
+# 1. Les champs obligatoires manquants, ensemble. Jumeau : bloc 6.
+geste: Creer
+valeur: Instance › Code affaire = OPA2
+valeur: Demandeur › Civilité = PM
+resultat: refuse
+message: « Instance › Date de l'acte » est obligatoire ; « Instance › Saisine tribunal » est obligatoire ; « Demandeur › Désignation » est obligatoire.
+erreur: Instance › Date de l'acte = « Instance › Date de l'acte » est obligatoire.
+erreur: Instance › Saisine tribunal = « Instance › Saisine tribunal » est obligatoire.
+erreur: Demandeur › Désignation = « Demandeur › Désignation » est obligatoire.
+---
+# 2. Un code affaire sur une procédure collective (R_CODEAFFAIR_OP_PC = 1) : RIG v2 ne le propose pas à OPE. Jumeau : bloc 6, OPA2.
+geste: Creer
+valeur: Instance › Code affaire = OPP2
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE DEMANDEUR
+resultat: refuse
+message: Le code affaire « OPP2 » n'est pas proposé pour une ordonnance présidentielle (type d'instance RP, hors procédure collective, utilisable en saisie).
+erreur: Instance › Code affaire = Le code affaire « OPP2 » n'est pas proposé pour une ordonnance présidentielle (type d'instance RP, hors procédure collective, utilisable en saisie).
+---
+# 3. L'acte après la saisine (VerifierDates). Jumeau : bloc 6.
+geste: Creer
+valeur: Instance › Code affaire = OPA2
+valeur: Instance › Date de l'acte = 2026-11-04
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE DEMANDEUR
+resultat: refuse
+message: La date de l'acte doit être inférieure ou égale à la date de saisine du Tribunal.
+erreur: Instance › Saisine tribunal = La date de l'acte doit être inférieure ou égale à la date de saisine du Tribunal.
+---
+# 4. Un code affaire qui exige un défendeur (R_CODEAFFAIR_DEFENDEUR_OBLIGATOIRE), sans type de décision par défaut. Jumeau : bloc 7.
+geste: Creer
+valeur: Instance › Code affaire = OPD2
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE DEMANDEUR
+resultat: refuse
+erreur: Défendeur › Civilité = « Défendeur › Civilité » est obligatoire.
+erreur: Défendeur › Désignation = « Défendeur › Désignation » est obligatoire.
+erreur: Décision › Type de décision = « Décision › Type de décision » est obligatoire.
+---
+# 5. Sans adresse, le demandeur n'est pas facturable (OPE_FACTU_GESTCOM.cs:980-984). Jumeaux : bloc 6 (adresse), bloc 8 (« Ne pas facturer »).
+geste: Creer
+valeur: Instance › Code affaire = OPA2
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE DEMANDEUR
+resultat: refuse
+erreur: Facturation › Client à facturer = Le client à facturer (OPE DEMANDEUR) n'a pas d'adresse.
+---
+# 6. ENREGISTRÉE comme D2607700698 : nature, acte et type de décision du code affaire ; dossier judiciaire, rôle, répertoire ; le demandeur, son
+#    adresse, « A », copie de la décision ; la décision (sens ACCTT, pièce et déposant du type, prévue le jour) ; les deux événements de création ;
+#    OPREQDAS (événement RCS au paramétrage) commenté du nom courant, à l'adresse de la partie, référence = le rôle ; l'ordonnance et la facture
+#    non imprimées ; dossiers 2J, 2V (1er événement), 2W (décision).
+geste: Creer
+valeur: Instance › Code affaire = OPA2
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE DEMANDEUR
+valeur: Demandeur › Adresse = 6 rue du Banc
+valeur: Demandeur › Code postal = 38000
+valeur: Demandeur › Ville = GRENOBLE
+valeur: Décision › Juge = PRESB2
+resultat: fait
+contient: Ordonnance présidentielle 2026OB00001 enregistrée dans la base du greffe
+contient: décision RAG2 ajoutée
+controle: SELECT CONCAT(INSTN_NATURE_AFFAIRE, '|', INSTN_NAT_AFF_PART, '|', INSTN_CODE_ACTE_PROCE, '|', INSTN_TEXTE_ACTE, '|', INSTN_TYPE_INSTANCE, '|', INSTN_NOM_COURANT, '|', INSTN_ETAT_INSTANCE, '|', INSTN_ETAT_INFO, '|', IIF(INSTN_NUM_REP_GENERAL LIKE '2026______', 1, 0), '|', (SELECT DSJUD_NOM_DOSSIER FROM v2.DOSSIER_JUDICIAIRE WHERE DSJUD_ID_DSJUD = INSTN_ID_DSJUD)) FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = '2026OB00001' => OPAG2|0A|Q2|requête du 02/11/2026|RP|OPE DEMANDEUR|0|1|1|OPE DEMANDEUR
+controle: SELECT CONCAT(COUNT(*), '|', MAX(PRT_QUALIF_PARTIE), '|', MAX(PRT_MODE_PRESENTATION), '|', MAX(CAST(PRT_COPIE_DECISION AS int)), '|', MAX(PRT_NUM_ORDRE), '|', MAX(a.Localite)) FROM v2.PARTIE JOIN v2.INSTANCE ON INSTN_ID_INSTN = PRT_ID_INSTN LEFT JOIN rcs.Adresse AS a ON a.Id = PRT_ID_ADRBS WHERE INSTN_NUM_ROLE = '2026OB00001' => 1|D|A|1|1|GRENOBLE
+controle: SELECT CONCAT(DCJDC_TYPE_DECISION, '|', DCJDC_SENS_GENERAL, '|', DCJDC_CAT_DECISION, '|', DCJDC_ID_JUG, '|', CAST(DCJDC_AVEC_PIECE_NUMERISE AS int), '|', DCJDC_NATURE_DOC_GED, '|', DCJDC_RESSORT, DCJDC_AVANT_DIRE_DROIT, DCJDC_CONTRADICTOIRE, DCJDC_EXECUTION_PROVISOIRE, '|', DCJDC_NB_COPIE_FACT_INTERV, '|', IIF(DCJDC_DATE_PREVUE = CAST(GETDATE() AS date), 1, 0)) FROM v2.DECISION_JUDICIAIRE JOIN v2.INSTANCE ON INSTN_ID_INSTN = DCJDC_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00001' => RAG2|ACCTT|I|1402401|1|OPHP|0000|0|1
+controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':', CAST(EVNPR_SURVENU AS int), ':', CAST(EVNPR_AVEC_PIECE_NUMERISE AS int)), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE JOIN v2.INSTANCE ON INSTN_ID_INSTN = EVNPR_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00001' => 1:NOP2:1:1,2:OPP2:1:0
+controle: SELECT IIF(EVNPR_TEXTE = CONCAT('Le ', FORMAT(CAST(GETDATE() AS date), 'dd/MM/yyyy'), ', nouvelle ordonnance du banc'), 1, 0) FROM v2.EVENEMENT_PROCEDURE JOIN v2.INSTANCE ON INSTN_ID_INSTN = EVNPR_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00001' AND EVNPR_CODE_EVE_PRO = 'NOP2' => 1
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_NOM, '|', IIF(DMND_LES_NUMEROS LIKE '2026OB00001 2026%', 1, 0), '|', CAST(DMND_FACTURE AS int), '|', IIF(DMND_DATE_VALIDATION IS NULL, 0, 1), '|', (SELECT STRING_AGG(DSSDM_CODE_SEQUENCEUR, ',') WITHIN GROUP (ORDER BY DSSDM_CODE_SEQUENCEUR) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = DMND_ID_DMND)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'OPE' AND DMND_NUM_INDICATIF = '2026OB00001' => V|OPE DEMANDEUR|1|1|1|2J,2V,2W
+controle: SELECT STRING_AGG(CONCAT(DMNED_LIBELLE_DOCUMENT, ':', DMNED_CODE_ENTITE_SOURCE, ':', CAST(DMNED_IMPRESSION AS int)), ',') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION JOIN v2.DEMANDE ON DMND_ID_DMND = DMNED_ID_DMND WHERE DMND_NUM_INDICATIF = '2026OB00001' AND DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' => Ord. report du banc:DECI_JUDICIAIRE:0
+controle: SELECT CONCAT(FACTU_REFERENCES_CLIENT, '|', c.Nom, '|', (SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE, ' ', ARTUT_COMMENTAIRE), ',') FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = FACTU_NUMERO_FACTURE)) FROM v2.FACTURE JOIN v2.DEMANDE ON DMND_NUM_DEMANDE = FACTU_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = FACTU_ID_CLIEN WHERE DMND_NUM_INDICATIF = '2026OB00001' => 2026OB00001|OPE DEMANDEUR|18-OPREQDASx1 OPE DEMANDEUR
+controle: SELECT IIF((SELECT PRT_ID_ADRBS FROM v2.PARTIE JOIN v2.INSTANCE ON INSTN_ID_INSTN = PRT_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00001') = (SELECT a.IdAdresse FROM rec.ClientAdresse AS a JOIN v2.FACTURE ON FACTU_ID_CLIEN = a.IdClient WHERE FACTU_REFERENCES_CLIENT = '2026OB00001'), 1, 0) => 1
+---
+# 7. Un défendeur avec copie, un intervenant et un deuxième demandeur ; décision REJETÉE : OPREQ (pas de dépôt), puis OPREQSUP x 2 (deux demandeurs
+#    et un défendeur, moins un) ; nom courant « demandeur # défendeur » ; répertoire absent (le code affaire n'en veut pas).
+geste: Creer
+valeur: Instance › Code affaire = OPD2
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE DEMANDEUR
+valeur: Demandeur › Adresse = 6 rue du Banc
+valeur: Demandeur › Code postal = 38000
+valeur: Demandeur › Ville = GRENOBLE
+valeur: Demandeur › Autres parties = PM ; OPE SECOND
+valeur: Défendeur › Civilité = PM
+valeur: Défendeur › Désignation = OPE DEFENDEUR
+valeur: Défendeur › Copie de la décision = Oui
+valeur: Intervenant › Civilité = PM
+valeur: Intervenant › Désignation = OPE INTERVENANT
+valeur: Décision › Type de décision = REJ2
+resultat: fait
+contient: Ordonnance présidentielle 2026OB00002 enregistrée
+controle: SELECT STRING_AGG(CONCAT(PRT_QUALIF_PARTIE, PRT_NUM_ORDRE, ':', PRT_DESIGNATION, ':', CAST(PRT_COPIE_DECISION AS int)), ',') WITHIN GROUP (ORDER BY PRT_ID_PRT) FROM v2.PARTIE JOIN v2.INSTANCE ON INSTN_ID_INSTN = PRT_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00002' => D1:OPE DEMANDEUR:1,D2:OPE SECOND:1,F1:OPE DEFENDEUR:1,I1:OPE INTERVENANT:1
+controle: SELECT CONCAT(INSTN_NOM_COURANT, '|', ISNULL(INSTN_NUM_REP_GENERAL, 'sans')) FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = '2026OB00002' => OPE DEMANDEUR # OPE DEFENDEUR|sans
+controle: SELECT DCJDC_SENS_GENERAL FROM v2.DECISION_JUDICIAIRE JOIN v2.INSTANCE ON INSTN_ID_INSTN = DCJDC_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00002' => REJTT
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE JOIN v2.DEMANDE ON DMND_NUM_DEMANDE = ARTUT_NUM_DEMANDE WHERE DMND_NUM_INDICATIF = '2026OB00002' => 18-OPREQx1,18-OPREQSUPx2
+---
+# 8. « Ne pas facturer », et une ligne d'autre partie illisible refusée à son champ (jumeau : bloc 7).
+geste: Creer
+valeur: Instance › Code affaire = OPA2
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE SANS FACTURE
+valeur: Facturation › Mode de facturation = Ne pas facturer
+resultat: fait
+contient: sans facture
+controle: SELECT CONCAT(CAST(DMND_FACTURE AS int), '|', (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = DMND_NUM_DEMANDE)) FROM v2.DEMANDE WHERE DMND_NUM_INDICATIF = '2026OB00003' => 0|0
+---
+# 9. Un code affaire facturé à la main (OPE_LISTE_CODE_AFFAIRE_FACT_MANUELLE) : aucun article proposé, donc aucune facture ; le demandeur sans adresse
+#    est accepté (jumeau du bloc 5).
+geste: Creer
+valeur: Instance › Code affaire = OPM2
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE A LA MAIN
+resultat: fait
+contient: sans facture
+---
+# 10. LE TRIBUNAL DIGITAL. Refuser sans motif : refusé. Jumeau : bloc 11.
+geste: Creer
+valeur: Instance › Demande Tribunal digital = D2614020003
+valeur: Tribunal digital › Réponse = Refuser
+resultat: refuse
+erreur: Tribunal digital › Motif du rejet = « Tribunal digital › Motif du rejet » est obligatoire.
+---
+# 11. REFUSÉE comme les 19 refus de RIG_DEV : la demande « O », la formalité « R » REFUS_GREFFE et son motif, AUCUNE instance ; OPREQREFUS au
+#     demandeur saisi ; l'édition « Refus - <nom de la demande> ».
+geste: Creer
+valeur: Instance › Demande Tribunal digital = D2614020003
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE REFUSEE
+valeur: Demandeur › Adresse = 7 rue du Banc
+valeur: Demandeur › Code postal = 38000
+valeur: Demandeur › Ville = GRENOBLE
+valeur: Tribunal digital › Réponse = Refuser
+valeur: Tribunal digital › Motif du rejet = Pièces manquantes
+resultat: fait
+contient: Requête du tribunal digital D2614020003 refusée dans la base du greffe, sans instance
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DTDCREFO_ETAT_TRAITEMENT_RIG, '|', DTDCREFO_TYPE_REJET, '|', DTDCREFO_MOTIF_REJET, '|', ISNULL(CAST(DTDCREFO_ID_INSTN AS varchar(10)), 'sans'), '|', (SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_AFFRE = DMND_ID_AFFRE)) FROM v2.DEMANDE JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO ON DTDCREFO_ID_DMND = DMND_ID_DMND WHERE DMND_ID_DMND = 1402003 => O|R|REFUS_GREFFE|Pièces manquantes|sans|0
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2614020003' => 18-OPREQREFUS
+---
+# 12. Déjà traitée : elle ne se reprend pas. Jumeau : bloc 13 (l'autre requête).
+geste: Creer
+valeur: Instance › Demande Tribunal digital = D2614020003
+valeur: Instance › Code affaire = OPA2
+resultat: refuse
+erreur: Instance › Demande Tribunal digital = Aucune requête du tribunal digital en attente ne porte le numéro de demande « D2614020003 » (demande OPE_TRIDIG et sa formalité non traitée).
+---
+# 13. ACCEPTÉE (réponse vide) : la demande reçue porte l'instance, validée ; la formalité « A » ; l'instance d'origine TRIDIG.
+geste: Creer
+valeur: Instance › Demande Tribunal digital = D2614020004
+valeur: Instance › Code affaire = OPA2
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE DIGITALE
+valeur: Facturation › Mode de facturation = Ne pas facturer
+resultat: fait
+contient: requête du tribunal digital D2614020004 acceptée
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_CODE_PROSS, '|', DTDCREFO_ETAT_TRAITEMENT_RIG, '|', INSTN_DEMAT_ORIGINE, '|', IIF(DTDCREFO_ID_INSTN = INSTN_ID_INSTN, 1, 0), '|', INSTN_NOM_COURANT) FROM v2.DEMANDE JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO ON DTDCREFO_ID_DMND = DMND_ID_DMND JOIN v2.INSTANCE ON INSTN_ID_AFFRE = DMND_ID_AFFRE WHERE DMND_ID_DMND = 1402004 => V|OPE_TRIDIG|A|TRIDIG|1|OPE DIGITALE

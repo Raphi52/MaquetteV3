@@ -55,11 +55,11 @@ public static class EcritureActes
         string abrege, depot;
         int? dossier;
         await using (var r = await geste.LireAsync("""
-            SELECT ad.ACTDP_SANS_DOCUMENT, ad.ACTDP_ABREGE_PIECE, p.DPTRC_NUM_DEPOT, a.IdDossier
-            FROM v2.ACTE_DEPOSE AS ad WITH (UPDLOCK)
-            LEFT JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ad.ACTDP_ID_DPTRC
-            LEFT JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC
-            WHERE ad.ACTDP_ID_ACDPS = @id
+            SELECT ad.EstSansDocument AS ACTDP_SANS_DOCUMENT, ad.TypeActe AS ACTDP_ABREGE_PIECE, p.NumeroDepot AS DPTRC_NUM_DEPOT, a.IdDossier
+            FROM rcs.ActeDepose AS ad WITH (UPDLOCK)
+            LEFT JOIN rcs.Depot AS p ON p.Id = ad.IdDepot
+            LEFT JOIN rcs.Action AS a ON a.IdDepot = p.Id
+            WHERE ad.Id = @id
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Acte introuvable dans la base du greffe (n° {id}) : rien n'est modifié.");
@@ -75,7 +75,7 @@ public static class EcritureActes
                 ? $"{Majuscule(quoi)} est déjà non numérisable : RIG v2 n'offre que « {RoutesActes.Numerisable} »."
                 : $"{Majuscule(quoi)} est déjà numérisable : RIG v2 n'offre que « {RoutesActes.NonNumerisable} ».");
 
-        await geste.EcrireAsync("UPDATE v2.ACTE_DEPOSE SET ACTDP_SANS_DOCUMENT = @sans WHERE ACTDP_ID_ACDPS = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.ActeDepose SET EstSansDocument = @sans WHERE Id = @id", ct,
             new SqlParameter("@sans", sansDocument), new SqlParameter("@id", id));
 
         // fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesurée : OPE_RESULTAT.cs:273 et :281 régénèrent le Kbis du dossier après la modification ;

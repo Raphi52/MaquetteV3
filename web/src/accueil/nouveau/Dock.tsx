@@ -7,6 +7,9 @@
 //   clic sur la pastille            ouvre l'ecran vise ; sans ecran vise, garde les volets ouverts (un second clic les ferme)
 //   clic dans un volet              ouvre l'ecran, ou directement un type de dossiers ; l'etoile le met en favori
 //
+// Au bout, la BOITE A OUTILS (conv-3082, 22/12/2026) : Apparence et les scanners, dans un seul volet. Elle remplace le bouton des
+// scanners qui etait en haut a droite de la fenetre.
+//
 // La loupe et la place des volets s'ecrivent a meme les elements : rien ne se redessine a chaque pas de souris.
 // Les pastilles portent les objets d'or de l'accueil (illustrationsDock.tsx) et grossissent par crans.
 
@@ -14,7 +17,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { IconeMenu } from '../IconeMenu'
 import { refus } from '../Menu'
 import type { NouvelAccueilVue } from '../types'
-import { boutonsDuDock, compte, etats, insecable, somme, TEINTE_ETAT, type Action, type BoutonDock, type LigneDock, type Morceau } from './operations'
+import { boiteAOutils, boutonsDuDock, compte, etats, insecable, somme, TEINTE_ETAT, type Action, type BoutonDock, type LigneDock, type Morceau } from './operations'
 import { IconeDock } from './illustrationsDock'
 
 /** Le temps d'arret qui ouvre un bouton, qui passe au suivant volets ouverts, et celui qui les referme. */
@@ -54,7 +57,7 @@ function Detail({ ligne, interdites, faire, agir }: { ligne: LigneDock, interdit
   return (
     <div className="na-volet" aria-live="polite">
       <header>
-        <i><IconeMenu {...ligne.icone} classe="na-icone" /></i>
+        <i><IconeMenu {...ligne.icone} classe="na-volet__vue" /></i>
         <div><strong>{ligne.nom}</strong><small>{ligne.detail}</small></div>
         {ouvrir && <button type="button" className={'na-etoile' + (favori ? ' na-etoile--allumee' : '')} title={favori ? 'Retirer des favoris' : 'Mettre en favori'} aria-label={`${favori ? 'Retirer des favoris' : 'Mettre en favori'} : ${ligne.nom}`}
                            aria-pressed={favori} onClick={() => agir({ geste: 'favori', valeur: ligne.cle })}>{favori ? '★' : '☆'}</button>}
@@ -79,15 +82,33 @@ function Detail({ ligne, interdites, faire, agir }: { ligne: LigneDock, interdit
   )
 }
 
-export function Dock({ vue, interdites = [], couvert, agir }: {
+/** Le volet de la boite a outils : un grand choix par ligne, son objet, son nom et ce qu'on y regle. */
+function Outillage({ lignes, choix, interdites, faire }: { lignes: LigneDock[], choix: number, interdites: string[], faire: (a: Action) => void }) {
+  return (
+    <div className="na-outillage">
+      {lignes.map((l, i) => {
+        const { code: _, className, ...marque } = droit(interdites, l)
+        return (
+          <button key={l.cle} type="button" data-rang={i} {...marque} className={(i === choix ? 'na-ecran--vise' : '') + (className ? ' ' + className : '')} onClick={() => l.ouvrir && faire(l.ouvrir)}>
+            <IconeDock cle={l.cle} classe="na-outillage__objet" /><span><strong>{l.nom}</strong><small>{l.detail}</small></span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function Dock({ vue, interdites = [], ecranScanners, couvert, agir }: {
   /** `menu.interdites` : les ecrans que l'agent n'a pas le droit d'ouvrir. */
   interdites?: string[]
+  /** Le code de l'ecran des scanners et imprimantes, donne par le C# : la boite a outils y mene. */
+  ecranScanners?: string | undefined
   vue: NouvelAccueilVue
   /** Un ecran est ouvert par-dessus : les volets se referment. */
   couvert: boolean
   agir: (action: Action) => void
 }) {
-  const boutons = useMemo(() => boutonsDuDock(vue), [vue])
+  const boutons = useMemo(() => [...boutonsDuDock(vue), boiteAOutils(ecranScanners)], [vue, ecranScanners])
   // `choix` : la ligne visee, -1 tant que rien n'est vise. `garde` : un clic a epingle les volets, la souris peut partir.
   const [ouvert, poser] = useState<{ cle: string, choix: number, garde?: boolean } | null>(null)
   const cle = ouvert?.cle ?? '', bouton = boutons.find((b) => b.cle === cle), lignes = useMemo(() => bouton?.lignes ?? [], [bouton])
@@ -218,21 +239,21 @@ export function Dock({ vue, interdites = [], couvert, agir }: {
         ))}
       </div>
       {bouton && ligne && (
-        <div ref={volets} className={`na-volets na-teinte--${bouton.domaine}`} role="group" aria-label={`Écrans de ${bouton.nom}`}>
+        <div ref={volets} className={`na-volets na-teinte--${bouton.domaine}${bouton.outils ? ' na-volets--outils' : ''}`} role="group" aria-label={bouton.outils ? bouton.nom : `Écrans de ${bouton.nom}`}>
           <div className="na-ecrans" onPointerMove={parcourir}>
             <p className="na-ecrans__titre">
               <strong>{bouton.nom}</strong>
-              <span>{bouton.morceaux.length ? `${somme(bouton.morceaux)} en attente` : compte(nombre, bouton.operation ? 'écran' : 'opération')}</span>
+              {!bouton.outils && <span>{bouton.morceaux.length ? `${somme(bouton.morceaux)} en attente` : compte(nombre, bouton.operation ? 'écran' : 'opération')}</span>}
             </p>
-            <div className={'na-ecrans__liste' + (nombre > 8 ? ' na-ecrans__liste--double' : '')}>
+            {bouton.outils ? <Outillage lignes={lignes} choix={choix} interdites={interdites} faire={faire} /> : <div className={'na-ecrans__liste' + (nombre > 8 ? ' na-ecrans__liste--double' : '')}>
               {lignes.map((l, i) => (
                 <button key={l.cle} type="button" data-rang={i} {...marque(l)} className={(i === choix ? 'na-ecran--vise' : i === montree ? 'na-ecran--montre' : '') + (droit(interdites, l).className ? ' na-interdit' : '')} onClick={() => l.ouvrir ? faire(l.ouvrir) : poser({ cle, choix: i, garde: true })}>
                   <IconeMenu {...l.icone} classe="na-icone" /><span>{l.nom}</span>{l.morceaux.length > 0 && <Nombre morceaux={l.morceaux} />}
                 </button>
               ))}
-            </div>
+            </div>}
           </div>
-          <Detail ligne={ligne} interdites={interdites} faire={faire} agir={agir} />
+          {!bouton.outils && <Detail ligne={ligne} interdites={interdites} faire={faire} agir={agir} />}
         </div>
       )}
     </nav>

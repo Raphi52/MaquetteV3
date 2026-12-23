@@ -327,7 +327,7 @@ public static class InpiFormalites
         if (m.Nature == "M")
         {
             await using var r = await g.LireAsync("""
-                SELECT TOP(1) Id, NumeroGestion, TypeRcs FROM rec.DossierRcs
+                SELECT TOP(1) Id, NumeroGestion, TypeRcs FROM rcs.Dossier
                 WHERE Siren=@s AND DateRadiation IS NULL AND TypeRcs<>'AC' ORDER BY DateImmatriculation DESC, Id DESC
                 """, ct, new SqlParameter("@s", m.Siren));
             if (!await r.ReadAsync(ct)) throw new InvalidDataException("Modification sans dossier RCS actif dans ce greffe.");
@@ -361,10 +361,10 @@ public static class InpiFormalites
         if (demande is null) throw new InvalidOperationException(refus);
         var (_, motif) = await CreationV2.EnregistrerDemandeAsync(g, demande.Id, processus, CreationV2.EtatQualifiee, ct);
         if (motif is not null) throw new InvalidOperationException(motif);
-        var action = await g.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+        var action = await g.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
         {
             ["IdDossier"] = dossier, ["DateArrivee"] = g.Maintenant.Date, ["CodeProcessus"] = processus,
-            ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false
+            ["EtatAction"] = "1",
         }, ct);
         await g.EcrireAsync("""
             UPDATE v2.AFFAIRE SET AFFRE_LIBELLE=LEFT(@libelle,70),
@@ -439,8 +439,8 @@ public static class InpiFormalites
         var types = new List<TypePiece>();
         await using (var r = await g.LireAsync("""
             SELECT RTRIM(t.R_TYPEPJCREF_VALEUR),t.R_TYPEPJCREF_INPI_PJ,t.R_TYPEPJCREF_CATEG_PJ,
-                   a.R_ABREGEPIEC_NUM_ORDRE,t.R_TYPEPJCREF_NUM_ORDRE
-            FROM v2.TYPE_PJ_CREFO t LEFT JOIN v2.ABREGE_PIECE a ON a.R_ABREGEPIEC_VALEUR=t.R_TYPEPJCREF_ABREGE_PIECE
+                   a.Ordre AS R_ABREGEPIEC_NUM_ORDRE,t.R_TYPEPJCREF_NUM_ORDRE
+            FROM v2.TYPE_PJ_CREFO t LEFT JOIN rcs.TypeActe a ON a.Code=t.R_TYPEPJCREF_ABREGE_PIECE
             ORDER BY t.R_TYPEPJCREF_NUM_ORDRE, t.R_TYPEPJCREF_VALEUR
             """, ct))
             while (await r.ReadAsync(ct))

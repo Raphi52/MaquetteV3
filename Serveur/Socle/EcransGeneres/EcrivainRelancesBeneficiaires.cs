@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      est refuse, sans rien ecrire.
 ///
 /// CE QUI S'ECRIT, par dossier (la branche « else » de Sauvegarder, l. 159-166) :
-///   - rec.ActionRegistre : une action du dossier (trt.Dmnd.AddActionRcs, Demande.cs:1149-1153 -> ActionRcs.CreateActionRcs,
+///   - rcs.Action : une action du dossier (trt.Dmnd.AddActionRcs, Demande.cs:1149-1153 -> ActionRcs.CreateActionRcs,
 ///     ActionRcs.cs:45-54) : code processus = la nature « SDBE », arrivee du jour, numero d'arrivee RA1 de l'annee, etat info
 ///     « 1 » (etatInfo.processusRIG, Metier.cs:16), etat « 2 » (ActionValidee, ActionRcs.cs:18) ;
 ///   - v2.DILIGENCE_RCS : la diligence (action.AddDiligenceRcs("G", nature, "NP", etat, "2"), ActionRcs.cs:391-404) : origine
@@ -88,8 +88,8 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
     private const string Dossier = $"""
         SELECT s.Id, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Civilite, e.Denomination,
                CASE WHEN {DossierARelancerSql} THEN 1 ELSE 0 END AS ARelancer
-        FROM rec.DossierRcs AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        FROM rcs.Dossier AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE s.Id = @id
         """;
 
@@ -97,9 +97,9 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
     private const string Diligence = """
         SELECT s.NumeroGestion, s.Siren, e.Denomination
         FROM rcs.Diligence AS g
-        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-        JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
+        JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE g.Id = @id AND g.NatureDiligence = 'SDBE'
         """;
 
@@ -202,10 +202,10 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
         {
             var (arrivee, refusArrivee) = await CreationV2.NumeroAsync(geste, "RA1", jour.Year, ct);
             if (arrivee is null) return IssueGeste.Refuser(refusArrivee!);
-            var action = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+            var action = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
             {
                 ["IdDossier"] = l.IdDossier, ["NumeroArrivee"] = arrivee, ["DateArrivee"] = jour, ["CodeProcessus"] = Nature,
-                ["EtatInfo"] = "1", ["EtatAction"] = "2", ["SurNotification"] = false,
+                ["EtatAction"] = "2",
             }, ct);
             var diligence = new Dictionary<string, object?>
             {

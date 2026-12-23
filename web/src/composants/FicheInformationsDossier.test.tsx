@@ -173,6 +173,21 @@ describe('FicheInformationsDossier', () => {
     expect(morceaux(r3.container.querySelector('.rig-verrou__texte'))[0]).toBe('1')
   })
 
+  // Plan-faba250a, lot 8 : la modification revient avec la fiche relue ; chaque frappe est retenue, meme si la case n'est pas quittee.
+  it('une modification revenue le dit et propose de repartir à vide ; la frappe part sans attendre la sortie de la case', async () => {
+    const texte = 'Votre modification du 22/12 à 14 h 05 est revenue.'
+    const edition = vue({ verrou: { enAttente: false, attente: 0, enEdition: true, brouillon: 1, reprise: texte } })
+    const { container, pont } = monter({
+      'FicheInformationsDossier.Vue': () => edition, 'FicheInformationsDossier.Frapper': () => null,
+      'FicheInformationsDossier.Agir': () => vue(),
+    })
+    const avis = await waitFor(() => { const e = [...container.querySelectorAll('[role=status]')].find((x) => x.textContent!.includes(texte)); expect(e).toBeTruthy(); return e! })
+    fireEvent.input(container.querySelectorAll('.rig-champs input')[1]!, { target: { value: '908' } })
+    await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('FicheInformationsDossier.Frapper', 's1', 'DOSSIER_RCS.SIREN', '908'))
+    fireEvent.click(avis.querySelector('button')!)
+    await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('FicheInformationsDossier.Agir', 's1', 'repartirAVide', null))
+  })
+
   it('le mode tache : bandeau, bouton qui rouvre tout, et le rappel toutAffiche remonte', async () => {
     const tache = vue({ tache: { code: 'DENO', titre: 'Renommer la societe', tousChamps: false, caches: 520 }, frise: null, remplissage: null })
     const agir = vi.fn(() => vue({ tache: { ...tache.tache!, tousChamps: true }, rappels: ['toutAffiche'] }))

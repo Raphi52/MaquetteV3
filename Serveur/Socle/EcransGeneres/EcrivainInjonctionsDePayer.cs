@@ -125,9 +125,9 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
 
     private sealed record ChefSaisi(string Code, decimal Somme, string Texte);
 
-    private sealed record LienDefendeur(int? IdDossier, int? IdNonInscrit, int? IdEntreprise, int? IdAdresse);
+    internal sealed record LienDefendeur(int? IdDossier, int? IdNonInscrit, int? IdEntreprise, int? IdAdresse);
 
-    private sealed record Formalite(int IdDemande, string Numero, int? IdAffaire, int IdFormalite);
+    internal sealed record Formalite(int IdDemande, string Numero, int? IdAffaire, int IdFormalite);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -518,7 +518,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
     /// <summary>Les événements que l'agent ajoute (l'étape ETP_EVENEMENT_INSTANCE_SURVENU) : « CODE » ou « CODE = date », un par ligne
     /// ou séparés par « ; » ; sans date, <paramref name="jour"/>. Le code existe et est utilisable en saisie
     /// (R_CODEEVEPRO_UTILISABLE_SAISIE, la liste des codes que RIG v2 propose).</summary>
-    private static async Task<(List<(string Code, DateTime Date)>? Evenements, string? Refus)> EvenementsSaisisAsync(GesteEnCours geste, string texte,
+    internal static async Task<(List<(string Code, DateTime Date)>? Evenements, string? Refus)> EvenementsSaisisAsync(GesteEnCours geste, string texte,
         DateTime jour, CancellationToken ct)
     {
         var evenements = new List<(string, DateTime)>();
@@ -544,7 +544,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
 
     /// <summary>Les réclamations de la demande (demande.EvenementAttendu.EvenementsAttenduDetail.Count, PROC_IPE.cs:294-295) : les détails
     /// de son événement attendu ; 0 sans les tables.</summary>
-    private static async Task<int> ReclamationsAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+    internal static async Task<int> ReclamationsAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
         => (await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_ATTENDU_DETAIL", ct)).Contains("EVATDT_ID_EVNAT")
            && (await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_ATTENDU", ct)).Contains("EVNAT_ID_DMND")
             ? Convert.ToInt32(await RelancesRsurv.Scalaire(geste, """
@@ -558,7 +558,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         => partie.TryGetValue(colonne, out var v) && v is not null ? Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim() : "";
 
     /// <summary>Une case « Oui » / « Non » ; vide : <paramref name="parDefaut"/> ; autre chose : illisible.</summary>
-    private static (bool Oui, bool Illisible) OuiNon(string valeur, bool parDefaut) => valeur.ToLowerInvariant() switch
+    internal static (bool Oui, bool Illisible) OuiNon(string valeur, bool parDefaut) => valeur.ToLowerInvariant() switch
     {
         "" => (parDefaut, false),
         "oui" or "true" or "1" => (true, false),
@@ -602,13 +602,13 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
 
     /// <summary>Le défendeur lié par son SIREN : un seul dossier RCS de ce SIREN (son entreprise et son adresse), sinon un seul
     /// non-inscrit ; sans SIREN ou sans correspondance unique, aucun lien (RIG v2 : la recherche de l'agent).</summary>
-    private static async Task<LienDefendeur> LienDefendeurAsync(GesteEnCours geste, string siren, CancellationToken ct)
+    internal static async Task<LienDefendeur> LienDefendeurAsync(GesteEnCours geste, string siren, CancellationToken ct)
     {
         var s = siren.Replace(" ", "", StringComparison.Ordinal);
         if (s.Length == 0) return new LienDefendeur(null, null, null, null);
         var dossiers = new List<(int Dossier, int? Entreprise, int? Adresse)>();
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (2) d.Id, e.Id AS IdEntreprise, e.IdAdresse FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
+            SELECT TOP (2) d.Id, e.Id AS IdEntreprise, e.IdAdresse FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
             WHERE REPLACE(ISNULL(d.Siren, e.SirenDeclare), ' ', '') = @s ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 0 ELSE 1 END, d.Id DESC
             """, ct, new SqlParameter("@s", s)))
             while (await r.ReadAsync(ct))
@@ -622,17 +622,17 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         return nonInscrits.Count == 1 ? new LienDefendeur(null, nonInscrits[0], null, null) : new LienDefendeur(null, null, null, null);
     }
 
-    /// <summary>La requête du tribunal digital de numéro de demande <paramref name="numero"/> : une demande IPE_TRIDIG en attente, en
+    /// <summary>La requête du tribunal digital de numéro de demande <paramref name="numero"/> : une demande <paramref name="codeProcessus"/> (IPE_TRIDIG, ou OPE_TRIDIG pour une ordonnance) en attente, en
     /// cours ou interrompue, et sa formalité pas encore traitée (DTDCREFO_ETAT_TRAITEMENT_RIG vide).</summary>
-    private static async Task<Formalite?> FormaliteAsync(GesteEnCours geste, string numero, CancellationToken ct)
+    internal static async Task<Formalite?> FormaliteAsync(GesteEnCours geste, string numero, CancellationToken ct, string codeProcessus = CodeTribunalDigital)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ID_AFFRE, f.DTDCREFO_ID_DTDCREFO
             FROM v2.DEMANDE AS d JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f ON f.DTDCREFO_ID_DMND = d.DMND_ID_DMND
-            WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = 'IPE_TRIDIG' AND d.DMND_ETAT_DEMANDE IN ('W', 'I', 'C')
+            WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = @code AND d.DMND_ETAT_DEMANDE IN ('W', 'I', 'C')
                   AND NULLIF(LTRIM(RTRIM(f.DTDCREFO_ETAT_TRAITEMENT_RIG)), '') IS NULL
             ORDER BY f.DTDCREFO_ID_DTDCREFO DESC
-            """, ct, new SqlParameter("@n", numero.Trim()));
+            """, ct, new SqlParameter("@code", codeProcessus), new SqlParameter("@n", numero.Trim()));
         if (!await r.ReadAsync(ct)) return null;
         return new Formalite(r.GetInt32(0), FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), r.IsDBNull(2) ? null : r.GetInt32(2), r.GetInt32(3));
     }

@@ -98,7 +98,7 @@ function observer(pages: Record<string, string>, nuits: Record<string, boolean>,
       for (const mode of widget ? [nom.split('/')[2]!] : modes) {
         html.dataset.rigPanneaux = mode
         if (theme === 'abysses' || theme === 'porcelaine') elements.clear()
-        const clair = mode === 'clair' || (mode !== 'sombre' && !nuits[theme])
+        const clair = mode === 'clair' || (mode === 'verre' && !nuits[theme])
         const alerte = (m: string) => erreurs.add(nom + ' ' + theme + '/' + mode + ' ' + m)
         const cadre = app.querySelector('.rig-tcw,.rig-eg,.rig-vged,.rig-fenetre-peinte') ?? app.querySelector('.rig-proc')
         if (cadre && ['abysses', 'porcelaine'].includes(theme)) {
@@ -128,7 +128,7 @@ function observer(pages: Record<string, string>, nuits: Record<string, boolean>,
           let flous = 0
           for (let p: Element | null = e; p; p = p.parentElement)
             if (getComputedStyle(p).backdropFilter.includes('blur(')) flous++
-          if (flous !== (mode === 'clair' || mode === 'sombre' ? 0 : 1)) alerte(zone + ' flous ' + flous)
+          if (flous !== (mode === 'verre' ? 1 : 0)) alerte(zone + ' flous ' + flous)
           if (commande) {
             if (panneau !== e || css.borderRadius !== '18px') alerte(zone + ' panneau ou rayon ' + css.borderRadius)
             if (!visibles('.rig-tcw__dialogue-pied button').length) alerte('actions absentes')
@@ -154,20 +154,20 @@ function observer(pages: Record<string, string>, nuits: Record<string, boolean>,
           if (mode === 'verre' && fond[3] >= 255) alerte(e.className + ' verre opaque')
           if (e.matches('.rig-lm-tete, .rig-lm.rig-panneau--groupe, .rig-tuiles-panneau, .rig-palette, .rig-impression, .rig-tcw__dialogue')) {
             const part = e.matches('.rig-impression, .rig-tcw__dialogue') ? .75 : .50
-            const alpha = mode === 'verre' ? part : mode === 'theme' ? part + (1 - part) * .4 : 1
+            const alpha = mode === 'verre' ? part : 1
             if (Math.abs(fond[3]! / 255 - alpha) > .005) alerte(e.className + ' opacité ' + css.backgroundColor)
           }
-          if (mode === 'theme' && fond[3] >= 255 && !e.matches('.na-w')) alerte(e.className + ' thème opaque')
-          // En sombre sur un tableau, les widgets portent le verre du dock, pas un fond plein (demande du 21/12/2026,
+          if (mode === 'sombre' && String(fond) !== '0,0,0,255') alerte(e.className + ' pas noir ' + css.backgroundColor)
+          // Selon le theme, sur un tableau, les widgets portent le verre du dock, pas un fond plein (demande du 21/12/2026,
           // conv-3025) : leur couleur doit alors etre exactement celle du dock.
-          const verreDuDock = mode === 'sombre' && e.matches('.rig-na--tableau .na-w')
+          const verreDuDock = mode === 'theme' && e.matches('.rig-na--tableau .na-w')
           const dock = verreDuDock ? e.closest('.rig-na')?.querySelector('.na-dock') : null
           if (verreDuDock && (!dock || getComputedStyle(dock).backgroundColor !== css.backgroundColor)) alerte(e.className + ' pas la couleur du dock')
-          if ((mode === 'clair' || mode === 'sombre') && fond[3] !== 255 && !verreDuDock) alerte(e.className + ' fond non plein')
+          if (mode !== 'verre' && fond[3] !== 255 && !verreDuDock) alerte(e.className + ' fond non plein')
         }
         for (const e of visibles('.rig-panneau:not(.rig-panneau--groupe), .rig-lm.rig-panneau--groupe > .rig-lm-tete, .na-w')) verifier(e)
         for (const e of visibles('.rig-lm.rig-panneau--groupe')) verifier(e, '::after')
-        if (mode !== 'theme') for (const e of visibles('.rig-barre .rig-vonglet')) verifier(e)
+        for (const e of visibles('.rig-barre .rig-vonglet')) verifier(e)
         for (const e of visibles('input:not([type=checkbox],[type=radio]),select,textarea,button:not(:disabled),.rig-tcw__dialogue-titre,.rig-tcw__dialogue .rig-saisie-champ__libelle,.rig-tcw__dialogue .rig-tcw__ligne-statut')) {
           const panneau = e.closest('.rig-panneau')
           if (!panneau || (cible && !e.closest(cible))) continue
@@ -201,8 +201,22 @@ function observer(pages: Record<string, string>, nuits: Record<string, boolean>,
   return { erreurs: [...erreurs], bilan, positions }
 }
 
+/** Efface le dossier du test une fois Chrome vraiment parti, dans un processus à part que le test n'attend pas (cinq minutes au plus). */
+function effacerApres(pid: number | undefined, dossier: string) {
+  const menage = `
+    const { rmSync } = require('node:fs'), [pid, dossier] = process.argv.slice(1), fin = Date.now() + 300000
+    const vit = () => { try { return pid !== '' && process.kill(Number(pid), 0) } catch { return false } }
+    const tour = () => {
+      if (Date.now() < fin && vit()) return setTimeout(tour, 500)
+      try { rmSync(dossier, { recursive: true, force: true }) } catch { if (Date.now() < fin) setTimeout(tour, 500) }
+    }
+    tour()`
+  spawn(process.execPath, ['-e', menage, String(pid ?? ''), dossier], { detached: true, windowsHide: true, stdio: 'ignore' }).unref()
+}
+
 // Comme dans outils/planche-enveloppes.mjs, piloter uniquement le Chrome du test.
 // Ses feuilles restent chargées entre les groupes, son DOM est remplacé à chaque vue.
+// `dossier` est à lui : il est effacé après la fermeture.
 export async function ouvrirMesures(dossier: string) {
   const racine = pathToFileURL(join(import.meta.dirname, '../../../wwwroot/')).href
   const liens = [...lireDepot('wwwroot/index.html').matchAll(/<link rel="stylesheet" href="[^"]+"\s*\/>/g)].map(m => m[0])
@@ -219,19 +233,26 @@ export async function ouvrirMesures(dossier: string) {
     '--user-data-dir=' + profil, '--remote-debugging-port=0', url], { windowsHide: true, stdio: 'ignore' })
   let fil: Worker | undefined
   const termine = once(processus, 'exit')
+  // LA FIN DU TEST N'ATTEND PAS CELLE DU PROCESSUS (22/12/2026, conv-3074). Chrome obéit à Browser.close en 15 à 35 ms : il
+  // coupe la connexion. Windows met ensuite jusqu'à 74 s à libérer un Chrome fermé ou tué quand le poste manque de mémoire
+  // (mesuré ; Node et PowerShell : quelques ms), et effacer son profil prend 1 à 12 s. Le test échouait sur son délai, ses 13
+  // vérifications passées. Un Chrome arrêté AVANT qu'on le lui demande reste une erreur.
   async function fermer(urgence = false) {
-    // Laisser Chrome libérer les fichiers de son profil et arrêter ses enfants.
-    // Tuer le parent d'abord laissait des verrous Windows pendant le nettoyage.
     try {
       if (!processus.pid) return
-      if (processus.exitCode === null && processus.signalCode === null) {
-        if (fil && !urgence) fil.postMessage({ id: -1, method: 'Browser.close', params: {} })
-        else processus.kill()
+      const arret = processus.exitCode ?? processus.signalCode
+      if (arret !== null && !urgence) throw Error('Chrome s’est arrêté pendant les mesures : ' + arret)
+      if (!fil || urgence) processus.kill()
+      else {
+        const canal = fil
+        const coupee = new Promise<void>((ok) => { canal.on('message', (m: { ferme?: true }) => { if (m.ferme) ok() }) })
+        canal.postMessage({ id: -1, method: 'Browser.close', params: {} })
+        await Promise.race([coupee, pause(5000).then(() => { throw Error('Chrome n’obéit pas à l’ordre de fermeture') })])
       }
-      const [code, signal] = await termine
-      if (!urgence && code !== 0) throw Error('Arrêt anormal de Chrome : ' + (signal ?? code))
     } finally {
       await fil?.terminate()
+      processus.unref()
+      effacerApres(processus.pid, dossier)
     }
   }
   try {
@@ -251,8 +272,8 @@ export async function ouvrirMesures(dossier: string) {
       const { parentPort, workerData } = require('node:worker_threads')
       const socket = new WebSocket(workerData)
       socket.onopen = () => parentPort.postMessage({ ouvert: true })
-      // Browser.close coupe aussi la WebSocket. En cours de mesure, signaler
-      // la coupure à l'appel en attente. À la fermeture, vérifier le code de Chrome.
+      // Browser.close coupe aussi la WebSocket : c'est ce que fermer attend. En cours
+      // de mesure, la coupure est signalée à l'appel en attente.
       socket.onerror = () => parentPort.postMessage({ erreur: 'Connexion à Chrome interrompue' })
       socket.onmessage = ({ data }) => {
         const message = JSON.parse(data)

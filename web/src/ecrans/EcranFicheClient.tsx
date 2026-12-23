@@ -44,9 +44,13 @@
 // s'affiche, rien n'est ecrit ; fait, la fiche et la liste sont relues. Rien de change : le bouton est eteint (RIG v2 ne sauve rien,
 // PROC_FCLIENT.cs:61-75). fix-ok: cause constatee par le chef a la reception du lot 12 (29/11/2026) : aucun appel a
 // « EcranFicheClient.Enregistrer » dans cet ecran, la fiche ne se modifiait que par le banc.
+//
+// LE PROGRAMME ROUVERT (lot 4 du plan « les saisies commencees survivent a la fermeture », 22/12/2026) : le client choisi revient, sa fiche est
+// RELUE et ne s'y reposent que les champs changes. Un champ que la base porte deja (ecrit juste avant un plantage) n'est plus une saisie. Un champ
+// qu'un collegue a corrige aussi se choisit avant d'enregistrer (lot 11).
 
-import { useEffect, useRef, useState } from 'react'
-import { useBrouillon } from '../brouillons'
+import { useEffect, useMemo, useState } from 'react'
+import { useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { dateCourte } from '../criteres'
@@ -55,7 +59,10 @@ import {
   BarreSelection, CartesChiffrees, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, MontantBarre, PiedListe, PointEtat,
   VuesListe, actionsExportCopie, montant, normaliser, useSelectionListe,
 } from '../composants/ListeModerne'
-import { Annonce, RepliLireEcran, RienASaisir, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { AvisCroises, ChampTenu, enErreurs } from './formes/entreTemps'
+import { choixDe, useFicheModifiee } from './ficheModifiee'
+import { Annonce, RepliLireEcran, RienASaisir, TuileLue, ZoneLire, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { useSaisieDepliee } from './guichet/saisie'
 
 /** Un client de la liste du choix (Pont/EcranClientsBase.cs, ClientRcs). */
 interface ClientRcs {
@@ -77,7 +84,8 @@ export interface VueClients {
 }
 
 /** Les champs de la fiche modifiables en base, nommés comme la saisie du pont (ClientSaisi, Pont/EcranFicheClientBase.cs). */
-type ChampModifiable = 'nom' | 'prenom' | 'mail' | 'telPrincipal' | 'telPortable' | 'notes'
+const LIBELLES = { nom: 'Raison sociale', prenom: 'Prénom', mail: 'E-mail du client', telPrincipal: 'Principal', telPortable: 'Portable', notes: 'Notes client' }
+type ChampModifiable = keyof typeof LIBELLES
 
 interface FicheCli {
   abrege: string
@@ -160,55 +168,54 @@ const Contacts: Contact[] = [
   { abrege: 'DUPONT', nom: 'Marc DUPONT', fonction: 'Avocat', tel: '03 26 77 43 09', mail: 'm.dupont@exemple.fr', principal: true },
 ]
 
+/** Les champs tels que la base les porte : `nom` y reunit nom et prenom pour l'affichage, la saisie se compare a la colonne brute. */
+const enBaseDe = (f: NonNullable<VueFicheClient['fiche']>): Record<ChampModifiable, string> =>
+  ({ nom: f.nomBrut ?? '', prenom: f.prenom ?? '', mail: f.mail ?? '', telPrincipal: f.telPrincipal ?? '', telPortable: f.telPortable ?? '', notes: f.notes ?? '' })
+
 /** « Replier » (Alt+L) vaut pour toutes les zones « À lire » de l'ecran (RepliLireEcran, formes/commun.tsx). */
 export function EcranFicheClient() {
   return <RepliLireEcran><FicheClient /></RepliLireEcran>
 }
 
 function FicheClient() {
-  // Le client choisi : son abrege en demonstration, son numero (rec.Client.Id) en base.
-  const [abrege, setAbrege] = useState('LEROY')
-  const [ongletCompte, setOngletCompte] = useState(true)
-
-  // La liste du choix : celle de l'ecran Clients (EcranFicheClient.Clients, la meme lecture) ; en base, le premier client est choisi au depart.
+  const [ongletCompte, setOngletCompte] = useRepere('onglet compte', true)
+  // La liste du choix : celle de l'ecran Clients (EcranFicheClient.Clients, la meme lecture).
   const [liste, setListe] = useState<VueClients | null>(null)
-  // « Valider la fiche » : les champs saisis (absents = ceux de la base), le compte rendu, et la relecture qu'il déclenche. Chaque client
-  // garde les siens quand l'agent passe à un autre ; validés, ils s'effacent une fois la fiche relue.
-  const [saisie, setSaisie] = useBrouillon<Partial<Record<ChampModifiable, string>>>(`client ${abrege}`, {})
-  const valide = useRef<string | null>(null)
+  const enBase = liste?.mode === 'serveur'
+  // Le client choisi : son abrege en demonstration, son numero (rec.Client.Id) en base ; sans choix, le premier de la liste.
+  const [choisi, setChoisi] = useRepere<string | null>('client choisi', null)
+  const premier = enBase ? liste.clients[0]?.id : 'LEROY'
+  const abrege = choisi ?? (premier === undefined ? '' : String(premier))
+  // La fiche lue en base (EcranFicheClient.Fiche), et de quel client : celle d'un autre ne se montre pas.
+  const [lu, setLu] = useState<{ client: string; vue: VueFicheClient } | null>(null)
+  const lue = lu?.client === abrege ? lu.vue : null
+  // « Valider la fiche » : les champs changés (absents = ceux de la base), le compte rendu, et la relecture qu'il déclenche. Chaque client
+  // garde les siens quand l'agent passe à un autre.
+  const tenue = useFicheModifiee(`client ${abrege}`, useMemo(() => (enBase && lue?.fiche ? enBaseDe(lue.fiche) : null), [enBase, lue]))
+  const { fiche: saisie, modifiee, changer, oublier } = tenue
+  useSaisieDepliee(tenue.commencee)
+  const rouges = useErreurs()
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   const [relecture, setRelecture] = useState(0)
   useEffect(() => {
     let perime = false
-    void appeler<VueClients>('EcranFicheClient.Clients').then((v) => {
-      if (perime) return
-      setListe(v)
-      // Le premier client au départ ; relue après un geste, la liste garde le client choisi.
-      const premier = v.clients[0]
-      if (v.mode === 'serveur' && premier) setAbrege((avant) => (v.clients.some((c) => String(c.id) === avant) ? avant : String(premier.id)))
-    })
+    void appeler<VueClients>('EcranFicheClient.Clients').then((v) => { if (!perime) setListe(v) })
     return () => { perime = true }
   }, [relecture])
-  const enBase = liste?.mode === 'serveur'
-  // La fiche du client choisi, lue en base (EcranFicheClient.Fiche).
-  const [lue, setLue] = useState<VueFicheClient | null>(null)
   useEffect(() => {
-    if (!enBase) return
+    if (!enBase || abrege === '') return
     let perime = false
     void appeler<VueFicheClient>('EcranFicheClient.Fiche', Number(abrege)).then((v) => {
-      if (perime) return
-      setLue(v)
-      if (valide.current !== abrege) return
-      valide.current = null
-      setSaisie({})
+      if (!perime) setLu({ client: abrege, vue: v })
     })
     return () => { perime = true }
-  }, [enBase, abrege, relecture, setSaisie])
-  // Un autre client choisi : sa fiche n'est pas encore lue (relue après un geste, celle d'avant reste affichée jusqu'à la réponse),
-  // et le compte rendu du précédent ne vaut pas pour lui.
-  useEffect(() => { setLue(null); setAnnonce(null) }, [abrege])
-  const choix = enBase ? liste.clients.map((c) => ({ valeur: String(c.id), libelle: `${c.abrege} — ${c.nom}` }))
+  }, [enBase, abrege, relecture])
+  const choix = enBase ? [
+    // Le client dont la fiche commencee est revenue, sorti de la liste entre-temps : sa fiche se lit quand meme.
+    ...(choisi !== null && !liste.clients.some((c) => String(c.id) === choisi) ? [{ valeur: choisi, libelle: lue?.fiche ? `${lue.fiche.abrege} — ${lue.fiche.nom}` : `Client ${choisi}` }] : []),
+    ...liste.clients.map((c) => ({ valeur: String(c.id), libelle: `${c.abrege} — ${c.nom}` })),
+  ]
     : liste?.mode === 'demo' ? Fiches.map((f) => ({ valeur: f.abrege, libelle: `${f.abrege} — ${f.nom}` })) : []
   const fiche = enBase ? lue?.fiche ?? undefined : liste?.mode === 'demo' ? Fiches.find((f) => f.abrege === abrege) : undefined
   const mouvementsClient = enBase ? lue?.mouvements ?? [] : Mouvements.filter((m) => m.abrege === abrege)
@@ -218,26 +225,28 @@ function FicheClient() {
 
   // En base, un champ modifiable montre la saisie, sinon la valeur lue ; seuls les champs CHANGÉS partent au pont.
   const modifiable = enBase && lue?.mode === 'serveur'
-  // Le libellé de la liste contient déjà le prénom. Afficher et comparer la saisie aux mêmes colonnes brutes.
-  const valeurLue = (champ: ChampModifiable) => {
-    if (champ === 'prenom') return lue?.fiche?.prenom ?? ''
-    if (champ === 'nom' && enBase) return lue?.fiche?.nomBrut ?? ''
-    return fiche?.[champ] ?? ''
-  }
-  const valeurDe = (champ: ChampModifiable) => saisie[champ] ?? valeurLue(champ)
-  const changes = (Object.keys(saisie) as ChampModifiable[]).filter((c) => saisie[c] !== valeurLue(c))
-  const saisir = (champ: ChampModifiable) => (e: { target: { value: string } }) => setSaisie((avant) => ({ ...avant, [champ]: e.target.value }))
+  const valeurDe = (champ: ChampModifiable) => saisie?.[champ] ?? (champ === 'prenom' ? '' : fiche?.[champ] ?? '')
+  const saisir = (champ: ChampModifiable) => (e: { target: { value: string } }) => changer((f) => ({ ...f, [champ]: e.target.value }))
+  const croises = choixDe(tenue, { libelles: LIBELLES, choisi: () => setAnnonce(null) })
+  const enRouge = enErreurs(croises)
 
   /** « Valider la fiche » : les champs changés écrits par le serveur ; faite, la fiche et la liste sont relues ; refusée, le motif de
    *  RIG v2 s'affiche et rien n'est écrit. */
   async function validerFiche() {
-    if (!fiche || changes.length === 0) return
+    if (!fiche || !saisie || !modifiee) return
+    if (rouges.retenir(croises, setAnnonce)) return
     setEnvoi(true)
     try {
       const r = await appeler<ResultatGesteVue>('EcranFicheClient.Enregistrer', Number(abrege),
-        Object.fromEntries(changes.map((c) => [c, saisie[c]])))
+        Object.fromEntries(Object.entries(saisie).filter(([c, v]) => v !== tenue.lue![c as ChampModifiable])))
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) { valide.current = abrege; setRelecture((n) => n + 1) }
+      if (r.fait) {
+        // La saisie est finie des maintenant ; jusqu'a la relecture, la fiche montre ce qui vient d'etre ecrit.
+        setLu((avant) => avant?.client === abrege && avant.vue.fiche
+          ? { ...avant, vue: { ...avant.vue, fiche: { ...avant.vue.fiche, ...saisie, nom: avant.vue.fiche.nom, nomBrut: saisie.nom } } } : avant)
+        oublier()
+        setRelecture((n) => n + 1)
+      }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -247,8 +256,8 @@ function FicheClient() {
 
   // Le filtre des cartes (debits ou credits) et « Aller a un mouvement… » (Ctrl K) : ils montrent, ils ne
   // changent ni le solde ni les totaux, qui restent ceux du compte.
-  const [filtreSens, setFiltreSens] = useState<'debit' | 'credit' | null>(null)
-  const [filtreRapide, setFiltreRapide] = useState('')
+  const [filtreSens, setFiltreSens] = useRepere<'debit' | 'credit' | null>('sens', null)
+  const [filtreRapide, setFiltreRapide] = useRepere('filtre des mouvements', '')
   const cherche = normaliser(filtreRapide.trim())
   // Cle de ligne = rang dans le compte : stable quand un filtre change, la selection reste sur les memes mouvements.
   const mouvementsAvecCle = mouvementsClient.map((m, i) => ({ m, cle: String(i) }))
@@ -259,7 +268,7 @@ function FicheClient() {
   const selectionMouvements = useSelectionListe(mouvementsAffichesAvecCle.map((x) => x.cle))
   const mouvementsCoches = mouvementsAffichesAvecCle.filter((x) => selectionMouvements.estCochee(x.cle)).map((x) => x.m)
   // « Aller a un contact… » (Ctrl K) sur l'onglet Contacts : nom, role, e-mail, telephone.
-  const [filtreContacts, setFiltreContacts] = useState('')
+  const [filtreContacts, setFiltreContacts] = useRepere('filtre des contacts', '')
   const chercheContact = normaliser(filtreContacts.trim())
   const contactsAvecCle = contactsClient.map((c, i) => ({ c, cle: `${i}:${c.nom}` }))
   const contactsAffichesAvecCle = chercheContact === '' ? contactsAvecCle
@@ -278,7 +287,7 @@ function FicheClient() {
   const choisir = (
     <label className="rig-saisie-champ">
       <span className="rig-saisie-champ__libelle">Choisir un client</span>
-      <select className="rig-saisie-champ__saisie" value={abrege} onChange={(e) => setAbrege(e.target.value)}>
+      <select className="rig-saisie-champ__saisie" value={abrege} onChange={(e) => { setChoisi(e.target.value); setAnnonce(null) }}>
         {choix.map((c) => <option key={c.valeur} value={c.valeur}>{c.libelle}</option>)}
       </select>
     </label>
@@ -287,7 +296,7 @@ function FicheClient() {
   // Avant la reponse du pont, en panne, ou sans client en base : le choix et le motif, aucune fiche.
   if (fiche === undefined) {
     return (
-      <div className="rig-proc__corps rig-proc__corps--simple">
+      <div className="rig-proc__corps rig-proc__corps--simple" data-saisie-tenue="">
         <aside className="rig-zone rig-panneau rig-zone--defile">
           <ProvenanceEcran mode={provenance?.mode} message={provenance?.message} quoi="Fiches" />
           <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Client</div>
@@ -300,37 +309,37 @@ function FicheClient() {
   }
 
   // Un champ que RIG v2 laisse modifier : a saisir en base, une tuile « À lire » sinon (« À saisir / À lire » : formes/commun.tsx).
-  const champ = (libelle: string, cle: ChampModifiable, pleine = false) => {
-    if (!modifiable) return <TuileLue libelle={libelle} valeur={valeurDe(cle)} pleine={pleine} />
-    const commun = { className: 'rig-saisie-champ__saisie', value: valeurDe(cle), onChange: saisir(cle) }
+  const champ = (cle: ChampModifiable, pleine = false) => {
+    if (!modifiable) return <TuileLue libelle={LIBELLES[cle]} valeur={valeurDe(cle)} pleine={pleine} />
+    const commun = { value: valeurDe(cle), onChange: saisir(cle) }
     return (
-      <label className={`rig-saisie-champ${pleine ? ' rig-saisie-champ--pleine' : ''}`}>
-        <span className="rig-saisie-champ__libelle">{libelle}</span>
-        {cle === 'notes' ? <textarea {...commun} rows={2} /> : <input {...commun} />}
-      </label>
+      <ChampTenu libelle={LIBELLES[cle]} pleine={pleine} erreur={enRouge[cle]}>
+        {(controle) => (cle === 'notes' ? <textarea {...controle} {...commun} rows={2} /> : <input {...controle} {...commun} />)}
+      </ChampTenu>
     )
   }
 
   return (
-    <div className="rig-proc__corps" data-saisie-tenue="">
+    <div className="rig-proc__corps" data-saisie-tenue="" ref={rouges.racine}>
 
       <aside className="rig-criteres rig-panneau">
         <ProvenanceEcran mode={provenance?.mode} message={provenance?.message} quoi="Fiches" />
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Client</div>
 
         {choisir}
+        <AvisCroises choix={croises} />
 
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Entreprise</div>
           {modifiable && (
             <ZoneSaisir titre="Entreprise" nombre={3}>
-              {champ('Raison sociale', 'nom', true)}
-              {champ('Prénom', 'prenom', true)}
-              {champ('E-mail du client', 'mail', true)}
+              {champ('nom', true)}
+              {champ('prenom', true)}
+              {champ('mail', true)}
             </ZoneSaisir>
           )}
           <ZoneLire titre="Entreprise">
-            {!modifiable && champ('Raison sociale', 'nom', true)}
+            {!modifiable && champ('nom', true)}
             <TuileLue libelle="N de compte" valeur={fiche.compte} />
             <TuileLue libelle="Siren" valeur={fiche.siren} />
             <TuileLue libelle="Adresse" valeur={fiche.adresse} pleine />
@@ -340,7 +349,7 @@ function FicheClient() {
             <TuileLue libelle="Groupe client" valeur={fiche.groupe} />
             <TuileLue libelle="Date de naissance" valeur={fiche.naissance} />
             <TuileLue libelle="N PC ou prevention" valeur={fiche.numPc} />
-            {!modifiable && champ('E-mail du client', 'mail', true)}
+            {!modifiable && champ('mail', true)}
           </ZoneLire>
         </div>
 
@@ -348,8 +357,8 @@ function FicheClient() {
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Telephones</div>
           {modifiable
-            ? <ZoneSaisir titre="Telephones" nombre={2}>{champ('Principal', 'telPrincipal')}{champ('Portable', 'telPortable')}</ZoneSaisir>
-            : <ZoneLire titre="Telephones">{champ('Principal', 'telPrincipal')}{champ('Portable', 'telPortable')}</ZoneLire>}
+            ? <ZoneSaisir titre="Telephones" nombre={2}>{champ('telPrincipal')}{champ('telPortable')}</ZoneSaisir>
+            : <ZoneLire titre="Telephones">{champ('telPrincipal')}{champ('telPortable')}</ZoneLire>}
         </div>
 
         {/* v2 : OPE_PARAMETRAGE. */}
@@ -368,7 +377,7 @@ function FicheClient() {
         {/* v2 : OPE_INFORMATIONS. */}
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Informations</div>
-          {modifiable && <ZoneSaisir titre="Informations" nombre={1}>{champ('Notes client', 'notes', true)}</ZoneSaisir>}
+          {modifiable && <ZoneSaisir titre="Informations" nombre={1}>{champ('notes', true)}</ZoneSaisir>}
           <ZoneLire titre="Informations">
             <TuileLue libelle="Premiere facture" valeur={fiche.factuPremiere} />
             <TuileLue libelle="Derniere facture" valeur={fiche.factuDerniere} />
@@ -378,20 +387,20 @@ function FicheClient() {
             <TuileLue libelle="Nb encaissements" valeur={fiche.nbEncaissements} />
             <TuileLue libelle="Derniere modification" valeur={fiche.derniereModif} />
             <TuileLue libelle="Synchro Infogreffe" valeur={fiche.synchroInfogreffe} />
-            {!modifiable && champ('Notes client', 'notes', true)}
+            {!modifiable && champ('notes', true)}
           </ZoneLire>
         </div>
 
         {modifiable && (
           <div className="rig-criteres__actions">
-            <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || changes.length === 0}
-                    title={changes.length === 0 ? 'Rien n\'est modifié : RIG v2 ne sauve rien.' : undefined}
+            <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || !modifiee}
+                    title={!modifiee ? 'Rien n\'est modifié : RIG v2 ne sauve rien.' : undefined}
                     onClick={() => { void validerFiche() }}>
               Valider la fiche
             </button>
-            {changes.length > 0 && (
+            {modifiee && (
               <button type="button" className="rig-bouton rig-bouton--plat" disabled={envoi} title="Remet les valeurs de la base ; rien n'est enregistré"
-                      onClick={() => { setSaisie({}); setAnnonce(null) }}>
+                      onClick={() => { oublier(); setAnnonce(null) }}>
                 Abandonner la saisie
               </button>
             )}

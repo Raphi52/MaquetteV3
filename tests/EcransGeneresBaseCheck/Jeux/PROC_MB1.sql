@@ -31,15 +31,12 @@
 -- de RIG_DEV (lot44-bodacc6.txt, R2 et R3 : aucune autre valeur).
 
 -- ---------------------------------------------------------------- LES COLONNES (types de RIG_DEV)
-IF COL_LENGTH('v2.CODE_EVENEMENT_RCS', 'R_CODEEVENEM_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.CODE_EVENEMENT_RCS ADD R_CODEEVENEM_DEVELOPPE_EDIT varchar(255) NULL;
-IF COL_LENGTH('v2.CODE_EVENEMENT_RCS', 'R_CODEEVENEM_OBJET_DEPOT') IS NULL ALTER TABLE v2.CODE_EVENEMENT_RCS ADD R_CODEEVENEM_OBJET_DEPOT bit NULL;
 IF COL_LENGTH('v2.DIRIGEANT_PP', 'DRGPP_PRENOMS_ETAT_CIVIL') IS NULL ALTER TABLE v2.DIRIGEANT_PP ADD DRGPP_PRENOMS_ETAT_CIVIL varchar(100) NULL;
 IF COL_LENGTH('v2.DIRIGEANT', 'DRGNT_SUPPRIM_DATE_FIN') IS NULL ALTER TABLE v2.DIRIGEANT ADD DRGNT_SUPPRIM_DATE_FIN datetime NULL;
 IF COL_LENGTH('v2.DIRIGEANT', 'DRGNT_DATE_ENTREE') IS NULL ALTER TABLE v2.DIRIGEANT ADD DRGNT_DATE_ENTREE datetime NULL;
 IF COL_LENGTH('v2.DIRIGEANT', 'DRGNT_NUM_INFOGREFFE') IS NULL ALTER TABLE v2.DIRIGEANT ADD DRGNT_NUM_INFOGREFFE int NULL;
 IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_SUPPRIM_DATE_FIN') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_SUPPRIM_DATE_FIN datetime NULL;
 IF COL_LENGTH('v2.CAPITAL', 'CPTL_VARIABLE') IS NULL ALTER TABLE v2.CAPITAL ADD CPTL_VARIABLE bit NULL;
-IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_SANS_BODACC') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_SANS_BODACC bit NULL;
 IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_DESCRIPTIF') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_DESCRIPTIF varchar(max) NULL;
 IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_MONTANT') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_MONTANT money NULL;
 IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_MONNAIE') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_MONNAIE varchar(3) NULL;
@@ -58,11 +55,6 @@ IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_JOURNAL_ANNONCES') IS NULL ALTER TABLE v2.
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_DISSO_JAL_DATE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_DISSO_JAL_DATE datetime NULL;
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_LIEU_LIQUIDATION_CFE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_LIEU_LIQUIDATION_CFE varchar(5) NULL;
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_ID_ADRBS') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_ID_ADRBS int NULL;
-IF COL_LENGTH('v2.MENTION_OBSERVATION', 'MNTOB_DIFFUSABLE_HISTO') IS NULL ALTER TABLE v2.MENTION_OBSERVATION ADD MNTOB_DIFFUSABLE_HISTO bit NULL;
-IF OBJECT_ID(N'v2.CODE_MENTION') IS NULL
-    CREATE TABLE v2.CODE_MENTION (R_CODEMENTIO_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEMENTIO_TYPE_MENTION varchar(1) NOT NULL);
-IF COL_LENGTH('v2.CODE_MENTION', 'R_CODEMENTIO_DIFFUSABLE_KBIS') IS NULL ALTER TABLE v2.CODE_MENTION ADD R_CODEMENTIO_DIFFUSABLE_KBIS bit NULL;
-IF COL_LENGTH('v2.CODE_MENTION', 'R_CODEMENTIO_DIFFUSABLE_HISTO') IS NULL ALTER TABLE v2.CODE_MENTION ADD R_CODEMENTIO_DIFFUSABLE_HISTO bit NULL;
 -- DENO : l'ancienne dénomination de l'inscrit PM (INSCRIT_PM.INSPM_DENOMINATION_USAGE_ANC, varchar(max) dans RIG_DEV).
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_DENOMINATION_USAGE_ANC') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_DENOMINATION_USAGE_ANC varchar(max) NULL;
 IF OBJECT_ID(N'v2.JOURNAL_ANNONCES') IS NULL
@@ -70,22 +62,14 @@ IF OBJECT_ID(N'v2.JOURNAL_ANNONCES') IS NULL
 -- La dispense de publication (ULT_GESTBTNBOD.cs:41-78) : INSCRIT_PM.INSPM_BODACC_PUBLIER (tinyint dans RIG_DEV ; PROC_IMMAT.sql l'ajoute
 -- avant, en varchar(1)) et CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE (bit, defaut 0, RigDatabase\dbo\Tables\CODE_EVENEMENT_RCS.sql:106).
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_BODACC_PUBLIER') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_BODACC_PUBLIER tinyint NULL;
-IF COL_LENGTH('v2.CODE_EVENEMENT_RCS', 'R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE') IS NULL ALTER TABLE v2.CODE_EVENEMENT_RCS ADD R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE bit NULL;
 
 -- Lot 56 (12/12/2026) : les actes deposes d'une MB1 (2RACT, ACTE_DEPOSE). Les pieces, au libelle developpe de RIG_DEV (ABREGE_PIECE :
 -- DASU garde ses deux blancs de fin, d'ou « Décision(s) de l'associé unique   du 08/09/2025 » du depot A2025/012461) ; les colonnes de
 -- ACTE_DEPOSE que l'ecrivain pose, aux types de RIG_DEV (RigDatabase\dbo\Tables\ACTE_DEPOSE.sql), si les jeux d'avant ne les ont pas.
-IF OBJECT_ID(N'v2.ABREGE_PIECE') IS NULL
-    CREATE TABLE v2.ABREGE_PIECE (R_ABREGEPIEC_VALEUR varchar(16) NOT NULL PRIMARY KEY, R_ABREGEPIEC_DEVELOPPE_EDIT varchar(256) NULL);
-IF NOT EXISTS (SELECT 1 FROM v2.ABREGE_PIECE WHERE R_ABREGEPIEC_VALEUR = 'STMJ')
-    INSERT INTO v2.ABREGE_PIECE (R_ABREGEPIEC_VALEUR, R_ABREGEPIEC_DEVELOPPE_EDIT) VALUES ('STMJ', N'Statuts mis à jour');
-IF NOT EXISTS (SELECT 1 FROM v2.ABREGE_PIECE WHERE R_ABREGEPIEC_VALEUR = 'DASU')
-    INSERT INTO v2.ABREGE_PIECE (R_ABREGEPIEC_VALEUR, R_ABREGEPIEC_DEVELOPPE_EDIT) VALUES ('DASU', N'Décision(s) de l''associé unique  ');
-IF OBJECT_ID(N'v2.ACTE_DEPOSE') IS NOT NULL AND COL_LENGTH('v2.ACTE_DEPOSE', 'ACTDP_NUM_ORDRE') IS NULL ALTER TABLE v2.ACTE_DEPOSE ADD ACTDP_NUM_ORDRE int NULL;
-IF OBJECT_ID(N'v2.ACTE_DEPOSE') IS NOT NULL AND COL_LENGTH('v2.ACTE_DEPOSE', 'ACTDP_NOMBRE') IS NULL ALTER TABLE v2.ACTE_DEPOSE ADD ACTDP_NOMBRE varchar(1) NULL;
-IF OBJECT_ID(N'v2.ACTE_DEPOSE') IS NOT NULL AND COL_LENGTH('v2.ACTE_DEPOSE', 'ACTDP_DATE') IS NULL ALTER TABLE v2.ACTE_DEPOSE ADD ACTDP_DATE datetime NULL;
-IF OBJECT_ID(N'v2.ACTE_DEPOSE') IS NOT NULL AND COL_LENGTH('v2.ACTE_DEPOSE', 'ACTDP_COMMANDABLE') IS NULL ALTER TABLE v2.ACTE_DEPOSE ADD ACTDP_COMMANDABLE bit NULL;
-
+IF NOT EXISTS (SELECT 1 FROM rcs.TypeActe WHERE Code = 'STMJ')
+    INSERT INTO rcs.TypeActe (Code, LibelleDeveloppe) VALUES ('STMJ', N'Statuts mis à jour');
+IF NOT EXISTS (SELECT 1 FROM rcs.TypeActe WHERE Code = 'DASU')
+    INSERT INTO rcs.TypeActe (Code, LibelleDeveloppe) VALUES ('DASU', N'Décision(s) de l''associé unique  ');
 -- Lot 56 (14/12/2026) : le passage CFE d'une demande du guichet (PassageCfeV2.cs), joue par les MB1 et l'immatriculation (Apres). Les tables et
 -- colonnes que l'ecrivain pose, aux types de RIG_DEV (RigDatabase\dbo\Tables\PASSAGE_CFE.sql, INFO_CFE.sql) ; memes definitions que
 -- PROC_RNSURVDEMAT.sql, joue apres celui-ci (ses CREATE sont gardes, ses colonnes ajoutees si elles manquent). La serie LIAI du greffe et son
@@ -121,13 +105,13 @@ IF NOT EXISTS (SELECT 1 FROM num.CodeLiaison WHERE Code = 'G9201') INSERT INTO n
 EXEC sp_executesql N'
 -- Les evenements RCS de RIG_DEV (CODE_EVENEMENT_RCS : libelle developpe, objet du depot, type BODACC B0003 categorie MODIF) et le type
 -- BODACC B0003 au tarif 3 (116 EUR, la taxe 833 « TAXES BODACC (Modification Société) »).
-INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL)
-SELECT v.c, NULL FROM (VALUES (''DSTE''), (''TSSEP''), (''CAPI'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS AS x WHERE x.R_CODEEVENEM_VALEUR = v.c);
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM1 = ''B0003'', R_CODEEVENEM_BODACC_CATEGORIE_PM = ''MODIF'', R_CODEEVENEM_OBJET_DEPOT = 1,
-    R_CODEEVENEM_DEVELOPPE_EDIT = CASE R_CODEEVENEM_VALEUR WHEN ''DSTE'' THEN ''Modification relative aux dirigeants d''''une société''
+INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi)
+SELECT v.c, NULL, ''1'', ''1'' FROM (VALUES (''DSTE''), (''TSSEP''), (''CAPI'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre AS x WHERE x.Code = v.c);
+UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''B0003'', CategorieBodaccMorale = ''MODIF'', EstObjetDepot = 1,
+    LibelleDeveloppe = CASE Code WHEN ''DSTE'' THEN ''Modification relative aux dirigeants d''''une société''
                                                              WHEN ''TSSEP'' THEN ''Transfert siège social et établissement principal''
                                                              ELSE ''Décision sur la modification du capital social'' END
-WHERE R_CODEEVENEM_VALEUR IN (''DSTE'', ''TSSEP'', ''CAPI'');
+WHERE Code IN (''DSTE'', ''TSSEP'', ''CAPI'');
 IF NOT EXISTS (SELECT 1 FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = ''3'')
     INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT, R_CODETARIFB_MONNAIE) VALUES (''3'', ''Modification'', 116.00, ''EUR'');
 IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''B0003'')
@@ -135,30 +119,30 @@ IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''B0003'
 
 -- Lot 44 : DOMID (pas objet du depot, pas de type BODACC), CESM (pas objet du depot) et DISS, aux valeurs de RIG_DEV ; leurs mentions
 -- (CODE_MENTION : type O, diffusables au Kbis CESM, DISS, TSSEP ; a l''historique toutes) ; les journaux AF.FR et INFO ; les fonctions GERAN et LIQ.
-INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL)
-SELECT v.c, NULL FROM (VALUES (''DOMID''), (''CESM''), (''DISS'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS AS x WHERE x.R_CODEEVENEM_VALEUR = v.c);
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM1 = NULL, R_CODEEVENEM_BODACC_CATEGORIE_PM = NULL, R_CODEEVENEM_OBJET_DEPOT = 0,
-    R_CODEEVENEM_DEVELOPPE_EDIT = ''Modification adresse personnelle dirigeant'' WHERE R_CODEEVENEM_VALEUR = ''DOMID'';
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM1 = ''B0003'', R_CODEEVENEM_BODACC_CATEGORIE_PM = ''MODIF'', R_CODEEVENEM_OBJET_DEPOT = 0,
-    R_CODEEVENEM_DEVELOPPE_EDIT = ''Cessation totale d''''activité sans disparition de la personne morale'' WHERE R_CODEEVENEM_VALEUR = ''CESM'';
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM1 = ''B0003'', R_CODEEVENEM_BODACC_CATEGORIE_PM = ''MODIF'', R_CODEEVENEM_OBJET_DEPOT = 1,
-    R_CODEEVENEM_DEVELOPPE_EDIT = ''Dissolution de la personne morale'' WHERE R_CODEEVENEM_VALEUR = ''DISS'';
-INSERT INTO v2.CODE_MENTION (R_CODEMENTIO_VALEUR, R_CODEMENTIO_TYPE_MENTION)
-SELECT v.c, ''O'' FROM (VALUES (''DSTE''), (''TSSEP''), (''CAPI''), (''DOMID''), (''CESM''), (''DISS'')) AS v (c)
-WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MENTION AS x WHERE x.R_CODEMENTIO_VALEUR = v.c);
-UPDATE v2.CODE_MENTION SET R_CODEMENTIO_DIFFUSABLE_KBIS = CASE WHEN R_CODEMENTIO_VALEUR IN (''CESM'', ''DISS'', ''TSSEP'') THEN 1 ELSE 0 END,
-    R_CODEMENTIO_DIFFUSABLE_HISTO = 1 WHERE R_CODEMENTIO_VALEUR IN (''DSTE'', ''TSSEP'', ''CAPI'', ''DOMID'', ''CESM'', ''DISS'');
+INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi)
+SELECT v.c, NULL, ''1'', ''1'' FROM (VALUES (''DOMID''), (''CESM''), (''DISS'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre AS x WHERE x.Code = v.c);
+UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = NULL, CategorieBodaccMorale = NULL, EstObjetDepot = 0,
+    LibelleDeveloppe = ''Modification adresse personnelle dirigeant'' WHERE Code = ''DOMID'';
+UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''B0003'', CategorieBodaccMorale = ''MODIF'', EstObjetDepot = 0,
+    LibelleDeveloppe = ''Cessation totale d''''activité sans disparition de la personne morale'' WHERE Code = ''CESM'';
+UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''B0003'', CategorieBodaccMorale = ''MODIF'', EstObjetDepot = 1,
+    LibelleDeveloppe = ''Dissolution de la personne morale'' WHERE Code = ''DISS'';
+INSERT INTO rcs.TypeMention (Code, Nature, LibelleEdition, LibelleDeveloppe, AgregatInfogreffe)
+SELECT v.c, ''O'', ''1'', ''1'', ''1'' FROM (VALUES (''DSTE''), (''TSSEP''), (''CAPI''), (''DOMID''), (''CESM''), (''DISS'')) AS v (c)
+WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention AS x WHERE x.Code = v.c);
+UPDATE rcs.TypeMention SET EstDiffusableKbis = CASE WHEN Code IN (''CESM'', ''DISS'', ''TSSEP'') THEN 1 ELSE 0 END,
+    EstDiffusableHistorique = 1 WHERE Code IN (''DSTE'', ''TSSEP'', ''CAPI'', ''DOMID'', ''CESM'', ''DISS'');
 INSERT INTO v2.JOURNAL_ANNONCES (R_JOURNALANN_VALEUR, R_JOURNALANN_LIBELLE_ECRAN)
 SELECT v.c, v.l FROM (VALUES (''AF.FR'', ''Affiches.fr''), (''INFO'', ''MESINFO/l''''essor38.fr'')) AS v (c, l)
 WHERE NOT EXISTS (SELECT 1 FROM v2.JOURNAL_ANNONCES AS x WHERE x.R_JOURNALANN_VALEUR = v.c);
 -- DENO, aux valeurs de RIG_DEV (lot44-deno.txt : objet du dépôt dans les 4 DENO seuls relevés, annonce B0003 MODIF, texte « Modification de
 -- la dénomination de la personne morale du <date> ») ; sa mention (Kbis 0, historique 1 : D2628600015, D2604700617, D2603701519).
-INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL)
-SELECT ''DENO'', NULL WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS AS x WHERE x.R_CODEEVENEM_VALEUR = ''DENO'');
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM1 = ''B0003'', R_CODEEVENEM_BODACC_CATEGORIE_PM = ''MODIF'', R_CODEEVENEM_OBJET_DEPOT = 1,
-    R_CODEEVENEM_DEVELOPPE_EDIT = ''Modification de la dénomination de la personne morale'' WHERE R_CODEEVENEM_VALEUR = ''DENO'';
-INSERT INTO v2.CODE_MENTION (R_CODEMENTIO_VALEUR, R_CODEMENTIO_TYPE_MENTION, R_CODEMENTIO_DIFFUSABLE_KBIS, R_CODEMENTIO_DIFFUSABLE_HISTO)
-SELECT ''DENO'', ''O'', 0, 1 WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MENTION AS x WHERE x.R_CODEMENTIO_VALEUR = ''DENO'');
+INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi)
+SELECT ''DENO'', NULL, ''1'', ''1'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre AS x WHERE x.Code = ''DENO'');
+UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''B0003'', CategorieBodaccMorale = ''MODIF'', EstObjetDepot = 1,
+    LibelleDeveloppe = ''Modification de la dénomination de la personne morale'' WHERE Code = ''DENO'';
+INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique, LibelleEdition, LibelleDeveloppe, AgregatInfogreffe)
+SELECT ''DENO'', ''O'', 0, 1, ''1'', ''1'', ''1'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention AS x WHERE x.Code = ''DENO'');
 IF NOT EXISTS (SELECT 1 FROM v2.FONCTION_DIRIGEANT WHERE R_FONCTIONDI_VALEUR = ''GERAN'')
     INSERT INTO v2.FONCTION_DIRIGEANT (R_FONCTIONDI_VALEUR, R_FONCTIONDI_LIBELLE_ECRAN, R_FONCTIONDI_REP_LEGAL) VALUES (''GERAN'', ''Gérant'', 1);
 IF NOT EXISTS (SELECT 1 FROM v2.FONCTION_DIRIGEANT WHERE R_FONCTIONDI_VALEUR = ''LIQ'')
@@ -200,13 +184,12 @@ INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Den
     (3201002, 3201002, 3201501, ''320100205'', ''PM'', N''MB1 BETA SECONDAIRE'', ''SAS''),
     (3200901, 3200901, 3201503, ''320090108'', ''PM'', N''MB1 DELTA SERVICES'', ''SARL'');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
-    DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (3201001, 3201001, ''B1'', ''2020B03201'', ''320100106'', ''20200315'', ''C'', 0, 0, ''20200315'', ''1'', ''1'', 0, 0, 0, 0, 0, 0, 0),
-    (3201002, 3201002, ''B2'', ''2021B03202'', ''320100205'', ''20210315'', ''C'', 0, 0, ''20210315'', ''1'', ''1'', 0, 0, 0, 0, 0, 0, 0),
-    (3200901, 3200901, ''B1'', ''2022B03203'', ''320090108'', ''20220315'', ''C'', 0, 0, ''20220315'', ''1'', ''1'', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (3201001, 3201001, ''B1'', ''2020B03201'', ''320100106'', ''20200315'', ''C'', 0, ''20200315'', ''1'', 0, 0, 0, 0, 0),
+    (3201002, 3201002, ''B2'', ''2021B03202'', ''320100205'', ''20210315'', ''C'', 0, ''20210315'', ''1'', 0, 0, 0, 0, 0),
+    (3200901, 3200901, ''B1'', ''2022B03203'', ''320090108'', ''20220315'', ''C'', 0, ''20220315'', ''1'', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_DENOMINATION_USAGE, INSPM_FORME_JURIDIQUE_UTI, INSPM_BODACC_PUBLIER) VALUES (3201001, ''MB1 ALPHA DISTRIBUTION'', ''SAS'', 1);
 INSERT INTO v2.CAPITAL (CPTL_ID_CPTL, CPTL_ID_INSPM, CPTL_MONNAIE, CPTL_MONTANT, CPTL_VARIABLE)
 SELECT 3201001, pm.INSPM_ID_INSPM, ''EUR'', 10000, 0 FROM v2.INSCRIT_PM AS pm WHERE pm.INSPM_ID_DSRCS = 3201001;
@@ -238,8 +221,8 @@ INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRG
 -- Lot 44 (11/12/2026) : la dispense de publication. CESM et DISS n''ont pas R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE, comme les 7 codes de la V3
 -- dans RIG_DEV (lot44-bodacc6.txt, R0 : 21 autres codes l''ont, achats, apports, disparitions) ; AU BANC SEULEMENT, CAPI le porte, pour jouer
 -- la branche publiee d''une societe dispensee (aucun code de la V3 ne l''ouvre dans RIG_DEV).
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE = CASE R_CODEEVENEM_VALEUR WHEN ''CAPI'' THEN 1 ELSE 0 END
-WHERE R_CODEEVENEM_VALEUR IN (''DSTE'', ''TSSEP'', ''CAPI'', ''DOMID'', ''CESM'', ''DISS'', ''DENO'');
+UPDATE rcs.TypeEvenementRegistre SET EstBodaccAssocieUnique = CASE Code WHEN ''CAPI'' THEN 1 ELSE 0 END
+WHERE Code IN (''DSTE'', ''TSSEP'', ''CAPI'', ''DOMID'', ''CESM'', ''DISS'', ''DENO'');
 -- Les dossiers 3200921 (BODACC_PUBLIER 6) et 3200931 (BODACC_PUBLIER 0) : siege et etablissement principal ouverts (une CESM en ferme un).
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
@@ -255,12 +238,11 @@ INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Den
     (3200921, 3200921, 3201505, ''320092109'', ''PM'', N''MB1 EPSILON UNIPERSONNELLE'', ''SARL''),
     (3200931, 3200931, 3201505, ''320093107'', ''PM'', N''MB1 ZETA NON PUBLIEE'', ''SAS'');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
-    DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (3200921, 3200921, ''B1'', ''2022B03204'', ''320092109'', ''20220315'', ''C'', 0, 0, ''20220315'', ''1'', ''1'', 0, 0, 0, 0, 0, 0, 0),
-    (3200931, 3200931, ''B1'', ''2022B03205'', ''320093107'', ''20220315'', ''C'', 0, 0, ''20220315'', ''1'', ''1'', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (3200921, 3200921, ''B1'', ''2022B03204'', ''320092109'', ''20220315'', ''C'', 0, ''20220315'', ''1'', 0, 0, 0, 0, 0),
+    (3200931, 3200931, ''B1'', ''2022B03205'', ''320093107'', ''20220315'', ''C'', 0, ''20220315'', ''1'', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_DENOMINATION_USAGE, INSPM_FORME_JURIDIQUE_UTI, INSPM_BODACC_PUBLIER) VALUES
     (3200921, ''MB1 EPSILON UNIPERSONNELLE'', ''SARL'', 6), (3200931, ''MB1 ZETA NON PUBLIEE'', ''SAS'', 0);
 INSERT INTO v2.CAPITAL (CPTL_ID_CPTL, CPTL_ID_INSPM, CPTL_MONNAIE, CPTL_MONTANT, CPTL_VARIABLE)
@@ -270,12 +252,12 @@ INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ET
     (3200931, 3201505, 3200931, ''SPM'', 0, 1, ''00017'', NULL), (3200932, 3201505, 3200931, ''EPM'', 0, 1, ''00017'', NULL);
 
 -- Les actions d''arrivee des demandes du guichet unique (numeros RA1 « 2026003201 », « 2026003202 »).
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, NumeroArrivee, DateArrivee, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (3201001, 3201001, ''2026003201'', DATEADD(day, -3, CAST(@aujourdhui AS date)), ''MB1'', ''1'', ''1'', 0),
-    (3201002, 3201001, ''2026003202'', DATEADD(day, -4, CAST(@aujourdhui AS date)), ''MB1'', ''1'', ''1'', 0),
-    (3200901, 3200901, ''2026003209'', DATEADD(day, -1, CAST(@aujourdhui AS date)), ''MB1'', ''1'', ''1'', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES
+    (3201001, 3201001, ''2026003201'', DATEADD(day, -3, CAST(@aujourdhui AS date)), ''MB1'', ''1''),
+    (3201002, 3201001, ''2026003202'', DATEADD(day, -4, CAST(@aujourdhui AS date)), ''MB1'', ''1''),
+    (3200901, 3200901, ''2026003209'', DATEADD(day, -1, CAST(@aujourdhui AS date)), ''MB1'', ''1'');
+SET IDENTITY_INSERT rcs.Action OFF;
 
 -- Les demandes MB1, creees il y a 1 a 12 jours : l''ordre de l''ecran est connu.
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_DATE_VALIDATION,
@@ -293,3 +275,50 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMA
     (3200911, ''D2632000911'', NULL, ''A'', ''MB1'', DATEADD(day, -1, @aujourdhui), NULL, NULL, 3201001, NULL, 0, NULL),
     (3200912, ''D2632000912'', ''MB1 DELTA SERVICES J00263200912'', ''Q'', ''MB1'', DATEADD(day, -1, @aujourdhui), NULL, ''J00263200912'', 3200901, NULL, 0, 3200901),
     (3200913, ''D2632000913'', NULL, ''A'', ''MB1'', DATEADD(day, -1, @aujourdhui), NULL, NULL, 3201001, NULL, 0, NULL);', N'@aujourdhui datetime', @aujourdhui;
+
+-- ---------------------------------------------------------------- MD1, la societe CIVILE (lot 4 du plan-9ec7f16d, 23/12/2026)
+-- Le dossier 3200941 « SCI MD1 THETA », SCI, 2022 D 03206, D1 : gerant ROUX Pierre, associes ROUX Pierre (100001 : homonyme d'un second associe ROUX
+-- Anne) et la societe HOLDING IOTA (SAS). La demande 3200914 D2632000914 (A, guichet) : ASCI + CPAR + MSTA (PROC_MB1.gestes : ses refus ;
+-- Apres : sa validation). Textes de mention : ceux de CODE_MENTION de RIG_DEV ; ni CPAR ni MSTA n'en ont (aucune mention pour eux).
+EXEC(N'
+UPDATE rcs.TypeMention SET TexteParDefaut = CASE Code
+    WHEN ''DSTE'' THEN CONCAT(''Modification relative aux dirigeants'', CHAR(13), CHAR(10), ''[TEXTE_DIRIGEANT]à compter du [DATE_EFFET]'')
+    WHEN ''DOMID'' THEN ''Modification du domicile personnel de dirigeants :[DIRI_ADR_MOD]''
+    WHEN ''CAPI'' THEN CONCAT(''Modification du capital social :'', CHAR(13), CHAR(10), ''Ancien capital : [CAPITAL_ANC] '', CHAR(13), CHAR(10), ''Nouveau capital : [CAPITAL]'', CHAR(13), CHAR(10), ''à compter du [DATE_EFFET]'')
+    WHEN ''TSSEP'' THEN ''Transfert du siège social et du principal établissement du [ADR_SIEGE_ANC] au [ADR_SIEGE] à compter du [DATE_EFFET]''
+    WHEN ''CESM'' THEN ''Cessation totale d''''activité à compter du [DATE_CESSATION]''
+    WHEN ''DISS'' THEN ''Dissolution anticipée de la société à compter du [DATE_DISSOLUTION] - Siège de la liquidation : [ADR_LIQUIDATION][JAL_DISSOLUTION]''
+    WHEN ''DENO'' THEN CONCAT(''Ancienne mention : [DENO_ANC]'', CHAR(13), CHAR(10), ''Nouvelle mention : [DENO]'') ELSE TexteParDefaut END
+WHERE Code IN (''DSTE'', ''DOMID'', ''CAPI'', ''TSSEP'', ''CESM'', ''DISS'', ''DENO'');
+INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique, LibelleEdition, LibelleDeveloppe, AgregatInfogreffe, TexteParDefaut)
+SELECT ''ASCI'', ''O'', 0, 1, ''1'', ''1'', ''1'', ''Modification relative aux associés de société civile : [TEXTE_DIRIGEANT]'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = ''ASCI'');
+INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi, EstObjetDepot, LibelleDeveloppe, TypesRcs)
+SELECT v.c, NULL, ''1'', ''1'', 1, v.l, v.t FROM (VALUES (''ASCI'', N''Modification relative aux associés de société civile'', ''D1''), (''CPAR'', N''Cession de parts'', ''B1;C1;D1''),
+    (''MSTA'', N''Modification des statuts'', ''B1;C1;D1'')) AS v (c, l, t) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre AS x WHERE x.Code = v.c);
+UPDATE rcs.TypeEvenementRegistre SET EstObjetDepot = 1, TypesRcs = ''B1;C1;D1'', LibelleDeveloppe = CASE Code WHEN ''CPAR'' THEN N''Cession de parts'' ELSE N''Modification des statuts'' END WHERE Code IN (''CPAR'', ''MSTA'');
+UPDATE rcs.TypeEvenementRegistre SET TypesRcs = ''D1'' WHERE Code = ''ASCI'';
+INSERT INTO rcs.TypeRcs (Code) SELECT ''D1'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeRcs WHERE Code = ''D1'');
+INSERT INTO ref.FormeJuridique (Code) SELECT ''SCI'' WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = ''SCI'');
+IF NOT EXISTS (SELECT 1 FROM v2.FONCTION_DIRIGEANT WHERE R_FONCTIONDI_VALEUR = ''ASSO'')
+    INSERT INTO v2.FONCTION_DIRIGEANT (R_FONCTIONDI_VALEUR, R_FONCTIONDI_LIBELLE_ECRAN, R_FONCTIONDI_REP_LEGAL) VALUES (''ASSO'', ''Associé'', 0);
+UPDATE v2.FONCTION_DIRIGEANT SET R_FONCTIONDI_DEVELOPPE_EDIT = ''associé'' WHERE R_FONCTIONDI_VALEUR = ''ASSO'';
+IF COL_LENGTH(''v2.FONCTION_DIRIGEANT'', ''R_FONCTIONDI_SAISIE_CASIER'') IS NOT NULL
+    EXEC(N''UPDATE v2.FONCTION_DIRIGEANT SET R_FONCTIONDI_SAISIE_CASIER = 0 WHERE R_FONCTIONDI_VALEUR = ''''ASSO'''''');
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (3200941, ''Morale'');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES (3200941, 3200941, 3201505, ''320094106'', ''PM'', N''SCI MD1 THETA'', ''SCI'');
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (3200941, 3200941, ''D1'', ''2022D03206'', ''320094106'', ''20220315'', ''C'', 0, ''20220315'', ''1'', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_DENOMINATION_USAGE, INSPM_FORME_JURIDIQUE_UTI, INSPM_BODACC_PUBLIER) VALUES (3200941, ''SCI MD1 THETA'', ''SCI'', 1);
+INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT, DRGNT_ID_ADRBS, DRGNT_PERSONNE_PHYSIQUE, DRGNT_NUM_INFOGREFFE) VALUES
+    (3200941, 3200941, 1, 0, ''GERAN'', 3201502, 1, 1), (3200942, 3200941, 2, 0, ''ASSO'', 3201502, 1, 2), (3200943, 3200941, 3, 0, ''ASSO'', 3201502, 1, 3), (3200944, 3200941, 4, 0, ''ASSO'', 3201502, 0, 4);
+INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_PRENOMS_ETAT_CIVIL, DRGPP_NOM_USAGE) VALUES
+    (3200941, 3200941, ''MR'', ''ROUX'', ''Pierre'', ''ROUX''), (3200942, 3200942, ''MR'', ''ROUX'', ''Pierre'', ''ROUX''), (3200943, 3200943, ''MME'', ''ROUX'', ''Anne'', ''ROUX'');
+INSERT INTO v2.DIRIGEANT_PM (DRGPM_ID_DRGPM, DRGPM_ID_DRGNT, DRGPM_DENOMINATION_USAGE, DRGPM_FORME_JURIDIQUE_UTI) VALUES (3200944, 3200944, ''HOLDING IOTA'', ''SAS'');');
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_DSRCS, DMND_EN_COURS)
+VALUES (3200914, 'D2632000914', NULL, 'A', 'MD1', DATEADD(day, -1, @aujourdhui), 3200941, 0);

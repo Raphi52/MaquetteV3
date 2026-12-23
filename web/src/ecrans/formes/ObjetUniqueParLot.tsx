@@ -7,13 +7,15 @@
 // ligne par ligne -- fait, ou refuse en rouge avec le message de l'ecrivain -- sans qu'un refus arrete les autres.
 // fix-ok: ajout, pas un correctif a l'aveugle -- lu le 04/12/2026 (controle du lot 12) : PROC_XEX n'avait aucun mode par lot (FormeOperation,
 // OperationSurUnObjet : un numero, un objet) ; la Saisie (SaisieParLot.tsx) et la Fiche (FicheParLot.tsx) l'avaient.
+// LE PROGRAMME ROUVERT (plan-faba250a, lot 3, 22/12/2026) : les numeros reviennent. Chacun quitte la zone des qu'il est traite ; celui dont la reponse
+// manque y reste, mais ne repart que si l'agent le demande (useEnvois).
 
 import { useState, type ReactNode } from 'react'
-import { useBrouillon } from '../../brouillons'
+import { useBrouillon, useFinDeSaisie } from '../../brouillons'
 import { EnteteListe, ListeModerne, normaliser, PiedListe } from '../../composants/ListeModerne'
 import { appeler } from '../../pont'
 import type { DescripteurEcranVue } from '../../plan/types'
-import { Annonce, ChampSaisie, Provenance, deLaBase, envoyerGeste, useAnnonce, type LignesTenues, type VueLignesEcran } from './commun'
+import { Annonce, ChampSaisie, EnvoiInterrompu, Provenance, deLaBase, envoyerGeste, resultatInconnu, useAnnonce, useEnvois, type LignesTenues, type VueLignesEcran } from './commun'
 
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`
 
@@ -29,7 +31,12 @@ export function ObjetUniqueParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
   const [resultats, poserResultats] = useState<ResultatNumero[]>([])
   const [annonce, annoncer] = useAnnonce()
   // Les numeros colles, un par ligne (ou separes par des virgules, points-virgules, blancs), sans doublon, dans l'ordre.
-  const liste = [...new Set(numeros.split(/[\n,;\t ]+/).map((n) => n.trim()).filter((n) => n !== ''))]
+  const numerosDe = (texte: string) => [...new Set(texte.split(/[\n,;\t ]+/).map((n) => n.trim()).filter((n) => n !== ''))]
+  const envois = useEnvois('lot : numéros : envoi')
+  const finir = useFinDeSaisie()
+  const colles = numerosDe(numeros)
+  const interrompus = colles.filter((n) => envois.interrompues.includes(n))
+  const liste = colles.filter((n) => !interrompus.includes(n))
 
   // Le numero retrouve comme a l'unite (OperationSurUnObjet.trouver) : parmi les lignes lues, sinon dans la base par le critere.
   const trouver = async (numero: string) => {
@@ -54,8 +61,13 @@ export function ObjetUniqueParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
         if (!objet) { obtenus.push({ numero, objet: null, fait: false, message: `Aucune ligne ne porte le numéro « ${numero} » : rien n’est envoyé.` }); continue }
         const nom = `${objet.nom} — ${objet.precisions}`
         if (!deLaBase(vue, objet)) { obtenus.push({ numero, objet: nom, fait: false, message: 'Ligne d’exemple : rien n’est envoyé à la base.' }); continue }
+        envois.partir([numero])
         const r = await envoyerGeste(d, { type: 'Confirmer', nom: d.valider, groupe: objet.groupe, ids: [objet.id!], valeurs: {} })
         const fait = r !== null && !r.sansEcrivain && r.fait
+        // Traite, il quitte la zone ; refuse, il y reste, a corriger puis a rejouer.
+        if (fait) { finir(); poserNumeros((avant) => numerosDe(avant).filter((n) => n !== numero).join('\n')) }
+        if (r !== null && resultatInconnu(r)) envois.douter([numero])
+        else envois.revenir([numero])
         obtenus.push({ numero, objet: nom, fait,
           message: r === null ? 'Le pont n’a pas répondu : rien n’est enregistré pour ce numéro.'
             : fait ? r.message : (r.erreurs ?? []).map((e) => e.message).join(' ') || r.message })
@@ -69,8 +81,7 @@ export function ObjetUniqueParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
     const compte = `« ${d.valider} » : ${pluriel(faits, 'numéro traité', 'numéros traités')}`
       + (refuses > 0 ? ` ; ${pluriel(refuses, 'numéro refusé', 'numéros refusés')}, en rouge, rien d’écrit pour ${refuses > 1 ? 'eux' : 'lui'}` : '') + '.'
     annoncer(refuses > 0 ? { refus: compte } : compte)
-    // Les numeros traites quittent la zone ; les refuses y restent, a corriger puis a rejouer.
-    if (faits > 0) { poserNumeros(obtenus.filter((o) => !o.fait).map((o) => o.numero).join('\n')); relire() }
+    if (faits > 0) relire()
   }
 
   return (
@@ -111,6 +122,7 @@ export function ObjetUniqueParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
           </table>
         )}
         <Annonce texte={annonce} />
+        <EnvoiInterrompu noms={interrompus} geste="Renvoyer" renvoyer={() => envois.revenir(interrompus)} />
         <PiedListe aide="Collez les numéros, un par ligne, puis lancez l’opération sur chacun.">
           <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={liste.length === 0 || occupe || aConfirmer}
                   onClick={() => { annoncer(null); poserAConfirmer(true) }}>{d.valider} sur le lot</button>

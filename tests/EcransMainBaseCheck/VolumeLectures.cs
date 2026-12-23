@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.EcransMain;
@@ -48,8 +49,8 @@ internal static class BancVolume
     /// <summary>Les fiches reprises : leur table dans la V3, le code de leur cle, et leurs liens (FichesV3.cs : IdDossier = ACTRC_ID_DSRCS...).</summary>
     private static readonly Dictionary<string, (string TableV3, string Code, Dictionary<string, string> Liens)> Fiches = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["DOSSIER_RCS"] = ("rec.DossierRcs", "DSRCS", new() { ["IdEntreprise"] = "RPRTR" }),
-        ["ACTION_RCS"] = ("rec.ActionRegistre", "ACTRC", new()
+        ["DOSSIER_RCS"] = ("rcs.Dossier", "DSRCS", new() { ["IdIdentite"] = "RPRTR" }),
+        ["ACTION_RCS"] = ("rcs.Action", "ACTRC", new()
         {
             ["IdDossier"] = "DSRCS", ["IdDepot"] = "DPTRC", ["IdAnnonceBodacc"] = "BDCRC", ["IdInscriptionRegistre"] = "INSRC",
             ["IdPassageCfe"] = "PSSCF", ["IdInstance"] = "INSTN",
@@ -65,13 +66,13 @@ internal static class BancVolume
 
     /// <summary>Les SIREN joints par valeur : la table, la colonne, et le code de la table dont la copie decide (null : la sienne).</summary>
     private static readonly (string Table, string Colonne, string? CopieDe)[] Sirens =
-        [("rec.DossierRcs", "Siren", null), ("rcs.Identite", "SirenDeclare", null), ("v2.AVISIR", "AVSIR_SIREN", "DSRCS")];
+        [("rcs.Dossier", "Siren", null), ("rcs.Identite", "SirenDeclare", null), ("v2.AVISIR", "AVSIR_SIREN", "DSRCS")];
 
     /// <summary>Les numéros par lesquels la page trouve un dossier ou une affaire. Une copie qui gardait le sien passait devant le témoin (« le
     /// plus récent, si deux portent le numéro ») : le 18/12/2026, 2014B01417 lisait « SCI SIMO » et ses 6 pièces, pas GRENOBLE FOOT 38 et ses 213
     /// (objection du juge du plan-000b8029). Dans la copie k, ses quatre premiers caractères deviennent « Z » et k sur trois chiffres.</summary>
     private static readonly (string Table, string Colonne)[] Numeros =
-        [("rec.DossierRcs", "NumeroGestion"), ("rec.Inscription", "NumeroInscription"), ("v2.PROCEDURE_COLLECTIVE", "PRCLL_NUM_PC"), ("v2.INSTANCE", "INSTN_NUM_ROLE")];
+        [("rcs.Dossier", "NumeroGestion"), ("rec.Inscription", "NumeroInscription"), ("v2.PROCEDURE_COLLECTIVE", "PRCLL_NUM_PC"), ("v2.INSTANCE", "INSTN_NUM_ROLE")];
 
     private static readonly string[] Dossiers = ["2022B00004", "2022B00003", "2014B01417", "2026A00932", "1990B00687", "2021B01590"];
     private static readonly string[] Judiciaires = ["2023RJ0021", "2024G000001"];
@@ -107,8 +108,7 @@ internal static class BancVolume
         var garder = args.Contains("--garder");
         var sansAvant = args.Contains("--sans-avant");
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        var d = JsonSerializer.Deserialize<DonneesDev>(await File.ReadAllTextAsync(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json")), json)!;
+        var d = JsonSerializer.Deserialize<DonneesDev>(await File.ReadAllTextAsync(JeuDeDev.Fichier), json)!;
         var volumes = JsonSerializer.Deserialize<Volumes>(await File.ReadAllTextAsync(Path.Combine(racine, "tests", "EcransMainBaseCheck", "Jeux", "volumes-rig-dev.json")), json)!;
         var chrono = Stopwatch.StartNew();
         void Noter(string ligne) => Console.WriteLine($"{chrono.Elapsed:mm\\:ss} {ligne}");
@@ -436,7 +436,7 @@ internal static class BancVolume
     /// <summary>La base sans les index du lot : ceux d'IndexDesLectures et celui de REC-012_index-lectures, s'ils sont deja la.</summary>
     private static async Task RetirerIndexDuLotAsync(SqlConnection cn, Action<string> noter)
     {
-        var noms = IndexDesLectures.Tous.Select(i => (Table: i.NomTable, i.Nom)).Append(("rec.DossierRcs", "IX_DossierRcs_Entreprise")).ToList();
+        var noms = IndexDesLectures.Tous.Select(i => (Table: i.NomTable, i.Nom)).Append(("rcs.Dossier", "IX_Dossier_IdIdentite")).ToList();
         var retires = 0;
         foreach (var (table, nom) in noms)
         {

@@ -48,7 +48,7 @@ internal static partial class Programme
             if (fluxV2 is null || docV2 is null) { Exiger(false, $"{modele} : RIG_DEV porte le XML et le document de la demande {id}"); continue; }
             var fluxV3 = await FluxModelesHtml.FluxAsync(v3, e, CancellationToken.None, DateTime.Now);
             if (fluxV3 is null) { Exiger(false, $"{modele} : la V3 extrait les données de la demande {id} de SA base (compléter la copie de dev : .\\donnees-dev.ps1 -Completer)"); continue; }
-            var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None);
+            var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None, MoteurModelesHtml.Origine);
             if (m is null) { Exiger(false, $"{modele} : la base V3 porte le modèle (v2.MAQUETTE et son archive .ht2)"); continue; }
             Exiger(MoteurModelesHtml.NonRepris(m) is null, $"{modele} : le modèle n'a rien que la V3 ne refait pas ({MoteurModelesHtml.NonRepris(m) ?? "rien"})");
 
@@ -196,7 +196,7 @@ internal static partial class Programme
             cmd.Parameters.AddWithValue("@id", id);
             return new(modele, id, "autre génération", $"type de génération {await cmd.ExecuteScalarAsync()} : pas une fusion HTML (FUSION_RIG)");
         }
-        var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None);
+        var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None, MoteurModelesHtml.Origine);
         if (m is null) return new(modele, id, "sans modèle", "modèle absent de la base V3 (v2.MAQUETTE ou son archive .ht2)");
         if (MoteurModelesHtml.NonRepris(m) is { } non) return new(modele, id, "non repris", non);
         var flux = await FluxV2Async(v2, id);
@@ -340,7 +340,23 @@ internal static partial class Programme
             {
                 bool impaires = (int)d.PageSetup.OddAndEvenPagesHeaderFooter != 0;
                 bool premiere = (int)d.PageSetup.DifferentFirstPageHeaderFooter != 0;
-                var liste = new List<string>();
+                // Le numéro et le nombre de pages (PAGE, type 33 ; NUMPAGES, type 26) sont des champs dont RIG v2 a rangé la valeur ; ceux de la V3 se calculent à l'ouverture : tous sont
+                // recalculés par le même Word, avant que les images ne soient retirées.
+                d.Repaginate();
+                var pages = Convert.ToString((object)d.ComputeStatistics(2), System.Globalization.CultureInfo.InvariantCulture);
+                foreach (dynamic story in d.StoryRanges)
+                    for (dynamic? s = story; s is not null; s = s.NextStoryRange)
+                        foreach (dynamic champ in s.Fields)
+                        {
+                            if ((int)champ.Type == 26) champ.Result.Text = pages;
+                            else if ((int)champ.Type == 33 && (int)s.StoryType == 1) champ.Result.Text = Convert.ToString((object)champ.Result.Information(3), System.Globalization.CultureInfo.InvariantCulture);
+                        }
+                // Une forme flottante (image, zone de texte) compte aussi : le .doc de RIG v2, repasse par le service Word, y met les codes carres que la V3 garde en ligne. Leur
+                // genre ne se lit pas (Word rend « Erreur non spécifiée » sur les documents de la V3) : les zones de texte sont des deux cotes, elles s'annulent.
+                Images += (int)d.Shapes.Count;
+                // Les en-tetes et les pieds de page : chaque ligne et chaque image une fois. Le meme service les recopie en « premiere page », et Word les rend une fois par
+                // section ; imprimes une fois par page, leur nombre dans le fichier ne dit rien du document.
+                var (corps, entetes, imagesDesEntetes) = (new List<string>(), new List<string>(), 0);
                 foreach (dynamic story in d.StoryRanges)
                 {
                     int type = story.StoryType;
@@ -352,28 +368,35 @@ internal static partial class Programme
                         _ => false,                          // notes, commentaires, separateurs
                     };
                     if (!garder) continue;
+                    var liste = type is 1 or 5 ? corps : entetes;
                     dynamic? r = story;
                     while (r is not null)
                     {
                         // Une image dans le texte : Word l'ecrit « / » si elle est incorporee (la V3) et en champ INCLUDEPICTURE si elle est
                         // liee (le .doc de RIG v2, ou le service Word l'a liee a son dossier temporaire) -- elle est comptee a part, puis retiree.
+                        var images = 0;
                         while ((int)r.InlineShapes.Count > 0)
                         {
-                            Images++;
+                            images++;
                             r.InlineShapes[1].Delete();
                         }
+                        if (type is 1 or 5) Images += images;
+                        else imagesDesEntetes = Math.Max(imagesDesEntetes, images);
                         foreach (dynamic p in r.Paragraphs)
                         {
                             dynamic pr = p.Range;
                             if ((int)pr.Font.Color == 16777215) continue;
                             pr.TextRetrievalMode.IncludeHiddenText = false;
                             var t = Regex.Replace((string)pr.Text, @"[\x00-\x1F]", " ").Trim();
+                            // La puce ou le numero d'une liste : Word les calcule dans la V3 ; le service Word de RIG v2 les a ecrits dans le texte.
+                            if (t.Length > 0 && (int)pr.ListFormat.ListType != 0) t = (string)pr.ListFormat.ListString + " " + t;
                             if (t.Length > 0) liste.Add(Norme(t));
                         }
                         r = r.NextStoryRange;
                     }
                 }
-                return [.. liste];
+                Images += imagesDesEntetes;
+                return [.. corps, .. entetes.Distinct(StringComparer.Ordinal)];
             }
             finally { d.Close(0); }
         }

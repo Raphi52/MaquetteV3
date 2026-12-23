@@ -296,25 +296,25 @@ contient: 2 dirigeants dont 2 personnes morales (représentant permanent : MR LE
 contient: 2 bénéficiaires effectifs
 contient: ; passage CFE greffe (liasse M0, liaison G9201
 contient: à émettre en EDI, signé par IMMAT12 HOLDING BETA (Représentant légal)). Non repris par la V3 : la liasse CFE (XML) d'un passage du guichet
-controle: SELECT CONCAT(p.PSSGC_CFE, '|', p.PSSGC_ETAT_CFE, '|', p.PSSGC_TYPE_LIASSE_CFE, '|', CAST(p.PSSGC_EMISSION_EDI AS int), '|', CAST(p.PSSGC_DIRECT AS int), '|', CASE WHEN p.PSSGC_NUM_LIAISON = dm.DMND_NUM_LIAISON AND p.PSSGC_NUM_LIAISON LIKE 'G9201%' THEN 'liaison' ELSE ISNULL(p.PSSGC_NUM_LIAISON, 'null') END, '|', f.INFCF_SIGNATAIRE, '|', f.INFCF_QUALITE_SIGNATAIRE, '|', f.INFCF_LIEU_SIGNATURE, '|', CAST(f.INFCF_REPRSENTANT_LEGAL AS int), CAST(f.INFCF_MANDATAIRE AS int), CAST(f.INFCF_AUTRE_PERSONNE AS int), '|', f.INFCF_DENOMINATION_CORRESPONDANCE, '|', CASE WHEN f.INFCF_ID_ADRBS_SIGNATAIRE IS NULL THEN 'adresse manquante' WHEN f.INFCF_ID_ADRBS_SIGNATAIRE = f.INFCF_ID_ADRBS_CORRESPONDANCE THEN 'meme adresse' ELSE 'autre adresse' END, '|', sg.Localite) FROM rec.DossierRcs AS d JOIN rec.ActionRegistre AS a ON a.IdDossier = d.Id AND a.IdPassageCfe IS NOT NULL JOIN v2.DEMANDE AS dm ON dm.DMND_ID_ACTRC = a.Id JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe JOIN v2.INFO_CFE AS f ON f.INFCF_ID_INFCF = p.PSSGC_ID_INFCF JOIN rcs.Adresse AS sg ON sg.Id = f.INFCF_ID_ADRBS_SIGNATAIRE WHERE d.Siren = '111001202' => G|0|M0|1|0|liaison|IMMAT12 HOLDING BETA|Représentant légal|Grenoble|100|IMMAT12 HOLDING BETA|meme adresse|GRENOBLE
+controle: SELECT CONCAT(p.PSSGC_CFE, '|', p.PSSGC_ETAT_CFE, '|', p.PSSGC_TYPE_LIASSE_CFE, '|', CAST(p.PSSGC_EMISSION_EDI AS int), '|', CAST(p.PSSGC_DIRECT AS int), '|', CASE WHEN p.PSSGC_NUM_LIAISON = dm.DMND_NUM_LIAISON AND p.PSSGC_NUM_LIAISON LIKE 'G9201%' THEN 'liaison' ELSE ISNULL(p.PSSGC_NUM_LIAISON, 'null') END, '|', f.INFCF_SIGNATAIRE, '|', f.INFCF_QUALITE_SIGNATAIRE, '|', f.INFCF_LIEU_SIGNATURE, '|', CAST(f.INFCF_REPRSENTANT_LEGAL AS int), CAST(f.INFCF_MANDATAIRE AS int), CAST(f.INFCF_AUTRE_PERSONNE AS int), '|', f.INFCF_DENOMINATION_CORRESPONDANCE, '|', CASE WHEN f.INFCF_ID_ADRBS_SIGNATAIRE IS NULL THEN 'adresse manquante' WHEN f.INFCF_ID_ADRBS_SIGNATAIRE = f.INFCF_ID_ADRBS_CORRESPONDANCE THEN 'meme adresse' ELSE 'autre adresse' END, '|', sg.Localite) FROM rcs.Dossier AS d JOIN rcs.Action AS a ON a.IdDossier = d.Id AND a.IdPassageCfe IS NOT NULL JOIN v2.DEMANDE AS dm ON dm.DMND_ID_ACTRC = a.Id JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe JOIN v2.INFO_CFE AS f ON f.INFCF_ID_INFCF = p.PSSGC_ID_INFCF JOIN rcs.Adresse AS sg ON sg.Id = f.INFCF_ID_ADRBS_SIGNATAIRE WHERE d.Siren = '111001202' => G|0|M0|1|0|liaison|IMMAT12 HOLDING BETA|Représentant légal|Grenoble|100|IMMAT12 HOLDING BETA|meme adresse|GRENOBLE
 # La société : une B1 motif C, état 1 (comme la B1_C de RIG_DEV), SIREN 111001202, entreprise PM.
-controle: SELECT CONCAT(d.TypeRcs, '|', LEFT(d.NumeroGestion, 5), '|', d.Siren, '|', d.MotifImmatriculation, '|', d.EtatDossier, '|', e.Civilite, '|', e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf) FROM rec.DossierRcs AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Siren = '111001202' => B1|2026B|111001202|C|1|PM|IMMAT12 HOLDING ALPHA|SAS|6420Z
+controle: SELECT CONCAT(d.TypeRcs, '|', LEFT(d.NumeroGestion, 5), '|', d.Siren, '|', d.MotifImmatriculation, '|', d.EtatDossier, '|', e.Civilite, '|', e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf) FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Siren = '111001202' => B1|2026B|111001202|C|1|PM|IMMAT12 HOLDING ALPHA|SAS|6420Z
 # Les événements de l'action : la création (CCREB) et la déclaration des bénéficiaires (BEF), comme le bloc 8.
-controle: SELECT STRING_AGG(ev.EVNRC_CODE_EVENEMENT_RCS, ',') WITHIN GROUP (ORDER BY ev.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS ev JOIN rec.ActionRegistre AS ac ON ac.Id = ev.EVNRC_ID_ACTRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001202' => CCREB,BEF
+controle: SELECT STRING_AGG(ev.TypeEvenement, ',') WITHIN GROUP (ORDER BY ev.Ordre) FROM rcs.EvenementRegistre AS ev JOIN rcs.Action AS ac ON ac.Id = ev.IdAction JOIN rcs.Dossier AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001202' => CCREB,BEF
 # Les dirigeants personnes morales : DIRIGEANT au siège (personne morale, SANS SIREN, code CFE N), DIRIGEANT_PM (dénomination, forme en code de
 # RIG v2, SIREN s'il est saisi) ; le représentant permanent du premier (REPRESENTANT_PM : identité, naissance, rang 1, domicile distinct du
 # siège) ; aucun pour le second.
-controle: SELECT STRING_AGG(CONCAT(dr.DRGNT_NUM_ORDRE, ':', dr.DRGNT_FONCTION_DIRIGEANT, ':', CONVERT(int, dr.DRGNT_PERSONNE_PHYSIQUE), ':', ISNULL(dr.DRGNT_NUM_SIREN, '-'), ':', dr.DRGNT_MODIF_DIRIGEANT_CFE, ':', pm.DRGPM_DENOMINATION_USAGE, ':', pm.DRGPM_FORME_JURIDIQUE_UTI, ':', ISNULL(pm.DRGPM_NUM_SIREN, '-'), ':', ISNULL(rp.RPPM_CIVILITE, '-'), ':', ISNULL(rp.RPPM_PATRONYME, '-'), ':', ISNULL(rp.RPPM_PRENOMS_ETAT_CIVIL, '-'), ':', ISNULL(CONVERT(varchar(10), rp.RPPM_DATE_NAISSANCE, 23), '-'), ':', ISNULL(rp.RPPM_LIEU_NAISSANCE, '-'), ':', ISNULL(CONVERT(varchar(3), rp.RPPM_NUM_ORDRE), '-'), ':', sg.Localite, ':', ISNULL(dm.Localite, '-')), ',') WITHIN GROUP (ORDER BY dr.DRGNT_NUM_ORDRE) FROM v2.DIRIGEANT AS dr JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dr.DRGNT_ID_DRGNT LEFT JOIN v2.REPRESENTANT_PM AS rp ON rp.RPPM_ID_DRGPM = pm.DRGPM_ID_DRGPM JOIN rcs.Adresse AS sg ON sg.Id = dr.DRGNT_ID_ADRBS LEFT JOIN rcs.Adresse AS dm ON dm.Id = rp.RPPM_ID_ADRBS JOIN rec.DossierRcs AS d ON d.Id = dr.DRGNT_ID_DSRCS WHERE d.Siren = '111001202' => 1:PRPM:0:-:N:IMMAT12 HOLDING BETA:AS:111001210:MR:LEMAIRE:Paul Henri:1969-06-17:PARIS:1:GRENOBLE:LYON,2:DG:0:-:N:IMMAT12 GAMMA:RL:-:-:-:-:-:-:-:LYON:-
+controle: SELECT STRING_AGG(CONCAT(dr.DRGNT_NUM_ORDRE, ':', dr.DRGNT_FONCTION_DIRIGEANT, ':', CONVERT(int, dr.DRGNT_PERSONNE_PHYSIQUE), ':', ISNULL(dr.DRGNT_NUM_SIREN, '-'), ':', dr.DRGNT_MODIF_DIRIGEANT_CFE, ':', pm.DRGPM_DENOMINATION_USAGE, ':', pm.DRGPM_FORME_JURIDIQUE_UTI, ':', ISNULL(pm.DRGPM_NUM_SIREN, '-'), ':', ISNULL(rp.RPPM_CIVILITE, '-'), ':', ISNULL(rp.RPPM_PATRONYME, '-'), ':', ISNULL(rp.RPPM_PRENOMS_ETAT_CIVIL, '-'), ':', ISNULL(CONVERT(varchar(10), rp.RPPM_DATE_NAISSANCE, 23), '-'), ':', ISNULL(rp.RPPM_LIEU_NAISSANCE, '-'), ':', ISNULL(CONVERT(varchar(3), rp.RPPM_NUM_ORDRE), '-'), ':', sg.Localite, ':', ISNULL(dm.Localite, '-')), ',') WITHIN GROUP (ORDER BY dr.DRGNT_NUM_ORDRE) FROM v2.DIRIGEANT AS dr JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dr.DRGNT_ID_DRGNT LEFT JOIN v2.REPRESENTANT_PM AS rp ON rp.RPPM_ID_DRGPM = pm.DRGPM_ID_DRGPM JOIN rcs.Adresse AS sg ON sg.Id = dr.DRGNT_ID_ADRBS LEFT JOIN rcs.Adresse AS dm ON dm.Id = rp.RPPM_ID_ADRBS JOIN rcs.Dossier AS d ON d.Id = dr.DRGNT_ID_DSRCS WHERE d.Siren = '111001202' => 1:PRPM:0:-:N:IMMAT12 HOLDING BETA:AS:111001210:MR:LEMAIRE:Paul Henri:1969-06-17:PARIS:1:GRENOBLE:LYON,2:DG:0:-:N:IMMAT12 GAMMA:RL:-:-:-:-:-:-:-:LYON:-
 # Les dirigeants personnes morales dans l'annonce BODACC (PublierDirigeantPM, ULT_GERBODIMR.cls:3271) : « Fonction : forme dénomination », puis
 # « représenté(e) par représentant » s'il en a un. La forme est son libellé simplifié (R_FORMEJURID_SIMPLIFIE_EDIT), absent du banc : le code ici.
-controle: SELECT STRING_AGG(CONCAT(xd.BDCRCXD_TYPE_DETAIL, ':', xd.BDCRCXD_ADMINISTRATION), ',') WITHIN GROUP (ORDER BY xd.BDCRCXD_ID_BDCRCXD) FROM v2.BODACC_RCS_XML_DET AS xd JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRCX = xd.BDCRCXD_ID_BDCRCX JOIN rec.ActionRegistre AS ac ON ac.IdAnnonceBodacc = x.BDCRCX_ID_BDCRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001202' => DIRI:Président : AS IMMAT12 HOLDING BETA représenté(e) par LEMAIRE Paul Henri nom d'usage : LEMAIRE.,DIRI:Directeur général : RL IMMAT12 GAMMA.
+controle: SELECT STRING_AGG(CONCAT(xd.BDCRCXD_TYPE_DETAIL, ':', xd.BDCRCXD_ADMINISTRATION), ',') WITHIN GROUP (ORDER BY xd.BDCRCXD_ID_BDCRCXD) FROM v2.BODACC_RCS_XML_DET AS xd JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRCX = xd.BDCRCXD_ID_BDCRCX JOIN rcs.Action AS ac ON ac.IdAnnonceBodacc = x.BDCRCX_ID_BDCRC JOIN rcs.Dossier AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001202' => DIRI:Président : AS IMMAT12 HOLDING BETA représenté(e) par LEMAIRE Paul Henri nom d'usage : LEMAIRE.,DIRI:Directeur général : RL IMMAT12 GAMMA.
 # Les bénéficiaires : deux personnes physiques (pas de dénomination), et aucune identité de société dans les modalités. MARTIN : 60 % au total,
 # tout par des personnes morales (CAP_PM 60, DV_PM 60), pas de part directe (vide) ; DUPONT : 40 % au total, 30 % par des personnes morales, 6 % en
 # indivision ou en nue-propriété, 4 % en pleine propriété directe.
-controle: SELECT STRING_AGG(CONCAT(ISNULL(b.BENEF_DENOMINATION, '-'), ':', ISNULL(b.BENEF_PATRONYME, '-'), ':', CAST(m.BENMC_CAPITAL_PCT_TOTAL AS int), '/', ISNULL(CAST(m.BENMC_CAP_DIRECT_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_CAP_PM_total AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_total AS int), -1), ':', ISNULL(m.BENMC_DENOMINATION, '-'), ':', ISNULL(m.BENMC_NUM_SIREN, '-'), ':', ISNULL(m.BENMC_SIEGE, '-')), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN rec.DossierRcs AS d ON d.Id = b.BENEF_ID_DSRCS JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF WHERE d.Siren = '111001202' => -:MARTIN:60/-1/60/60:-:-:-,-:DUPONT:40/4/30/30:-:-:-
+controle: SELECT STRING_AGG(CONCAT(ISNULL(b.BENEF_DENOMINATION, '-'), ':', ISNULL(b.BENEF_PATRONYME, '-'), ':', CAST(m.BENMC_CAPITAL_PCT_TOTAL AS int), '/', ISNULL(CAST(m.BENMC_CAP_DIRECT_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_CAP_PM_total AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_total AS int), -1), ':', ISNULL(m.BENMC_DENOMINATION, '-'), ':', ISNULL(m.BENMC_NUM_SIREN, '-'), ':', ISNULL(m.BENMC_SIEGE, '-')), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN rcs.Dossier AS d ON d.Id = b.BENEF_ID_DSRCS JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF WHERE d.Siren = '111001202' => -:MARTIN:60/-1/60/60:-:-:-,-:DUPONT:40/4/30/30:-:-:-
 # Les parts, colonne par colonne (OPE_MODALITES_CONTROLE.cs:81-111) : capital direct nue | indivision total, plein, nue | personnes morales
 # plein, nue ; puis droits de vote direct nue, usufruit | indivision total, plein | personnes morales plein, nue, usufruit (-1 : vide, comme RIG v2).
-controle: SELECT STRING_AGG(CONCAT(b.BENEF_PATRONYME, ':', ISNULL(CAST(m.BENMC_CAP_DIRECT_nue AS int), -1), '|', ISNULL(CAST(m.BENMC_CAP_INDIVI_total AS int), -1), '/', ISNULL(CAST(m.BENMC_CAP_INDIVI_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_CAP_INDIVI_nue AS int), -1), '|', ISNULL(CAST(m.BENMC_CAP_PM_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_CAP_PM_nue AS int), -1), ':', ISNULL(CAST(m.BENMC_DV_DIRECT_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_DIRECT_nue AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_DIRECT_usu AS int), -1), '|', ISNULL(CAST(m.BENMC_DV_INDIVI_total AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_INDIVI_plein AS int), -1), '|', ISNULL(CAST(m.BENMC_DV_PM_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_nue AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_usu AS int), -1)), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN rec.DossierRcs AS d ON d.Id = b.BENEF_ID_DSRCS JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF WHERE d.Siren = '111001202' => MARTIN:-1|-1/-1/-1|30/30:-1/-1/-1|-1/-1|30/20/10,DUPONT:2|4/4/-1|30/-1:4/2/-1|4/4|30/-1/-1
+controle: SELECT STRING_AGG(CONCAT(b.BENEF_PATRONYME, ':', ISNULL(CAST(m.BENMC_CAP_DIRECT_nue AS int), -1), '|', ISNULL(CAST(m.BENMC_CAP_INDIVI_total AS int), -1), '/', ISNULL(CAST(m.BENMC_CAP_INDIVI_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_CAP_INDIVI_nue AS int), -1), '|', ISNULL(CAST(m.BENMC_CAP_PM_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_CAP_PM_nue AS int), -1), ':', ISNULL(CAST(m.BENMC_DV_DIRECT_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_DIRECT_nue AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_DIRECT_usu AS int), -1), '|', ISNULL(CAST(m.BENMC_DV_INDIVI_total AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_INDIVI_plein AS int), -1), '|', ISNULL(CAST(m.BENMC_DV_PM_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_nue AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_usu AS int), -1)), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN rcs.Dossier AS d ON d.Id = b.BENEF_ID_DSRCS JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF WHERE d.Siren = '111001202' => MARTIN:-1|-1/-1/-1|30/30:-1/-1/-1|-1/-1|30/20/10,DUPONT:2|4/4/-1|30/-1:4/2/-1|4/4|30/-1/-1
 ---
 # 2 bis (Apres). Une demande de transfert (B1_T, « IMMAT11 UN TRANSFERT », D2611001014) dont la saisie est complète (la case, ses champs d'origine,
 #    une déclaration de bénéficiaires) est VALIDÉE. Ce que RIG v2 écrit pour un transfert, relu en base et comparé à la demande validée de RIG_DEV
@@ -367,7 +367,7 @@ contient: Immatriculation enregistrée dans la base du greffe : dossier
 contient: demande D2611001014 validée
 contient: notification de la formalité
 # Le dossier : type B1, motif T (transfert), relié à la demande (RIG_DEV : DSSRC_TYPE_RCS = B1, DSSRC_MOTIF_IMMAT = T).
-controle: SELECT CONCAT(d.TypeRcs, '|', d.MotifImmatriculation) FROM rec.DossierRcs AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = d.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => B1|T
+controle: SELECT CONCAT(d.TypeRcs, '|', d.MotifImmatriculation) FROM rcs.Dossier AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = d.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => B1|T
 # Les établissements : le siège et l'établissement principal du greffe, puis l'ancien siège (ASM) et l'ancien établissement principal (AEPM),
 # supprimés, au greffe d'origine (ordre 100001) : EPM, SPM (ordre 1), AEPM, ASM (ordre 100001).
 controle: SELECT STRING_AGG(x.ETBLS_TYPE_ADRESSE, ',') WITHIN GROUP (ORDER BY x.ETBLS_NUM_ORDRE, x.ETBLS_TYPE_ADRESSE) FROM (SELECT e.ETBLS_TYPE_ADRESSE, e.ETBLS_NUM_ORDRE FROM v2.ETABLISSEMENT AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014') AS x => EPM,SPM,AEPM,ASM
@@ -377,18 +377,18 @@ controle: SELECT CONCAT(e.ETBLS_CODE_GREFFE, '|', CONVERT(int, e.ETBLS_SUPPRIME)
 # les 8 autres une B2 d'établissement secondaire ; relevé du 09/12/2026).
 controle: SELECT COUNT(*) FROM v2.HORS_RESSORT AS h JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = h.HRRSS_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => 0
 # La première immatriculation du dossier : celle du greffe d'origine (237 des 263 B1_T de RIG_DEV ; 06/05/2025 pour 7028613, immatriculée ici le 28/04/2026).
-controle: SELECT CONVERT(char(10), d.DatePremiereImmatriculation, 23) FROM rec.DossierRcs AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = d.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => 2019-03-12
+controle: SELECT CONVERT(char(10), d.DatePremiereImmatriculation, 23) FROM rcs.Dossier AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = d.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => 2019-03-12
 # Le dirigeant transféré : code CFE T (ULT_TRDIR.cs:12-21 n'impose N que hors transfert ; 267 des 406 dirigeants des B1_T de RIG_DEV).
 controle: SELECT STRING_AGG(dr.DRGNT_MODIF_DIRIGEANT_CFE, ',') FROM v2.DIRIGEANT AS dr JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = dr.DRGNT_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => T
 # La deuxième action, celle des bénéficiaires : l'évènement MBE au rang 3 (après ITRCB et TEPMH), sans texte, et sa mention MBE au même rang, non
 # diffusable (ULT_7CODEBEF.cs:93-113 exclut BEF d'un B1_T ; 263 des 263 B1_T de RIG_DEV : 7028613 porte MBE au rang 3).
-controle: SELECT STRING_AGG(CONCAT(ev.EVNRC_CODE_EVENEMENT_RCS, '|', ev.EVNRC_NUM_ORDRE, '|', ISNULL(ev.EVNRC_TEXTE_EVENEMENT, '-'), '|', mo.MNTOB_CODE_MENTION, '|', mo.MNTOB_NUM_ORDRE, '|', CONVERT(int, mo.MNTOB_DIFFUSABLE)), ',') FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.IdDossier = m.DMND_ID_DSRCS AND ac.Id <> m.DMND_ID_ACTRC JOIN v2.EVENEMENT_RCS AS ev ON ev.EVNRC_ID_ACTRC = ac.Id JOIN v2.MENTION_OBSERVATION AS mo ON mo.MNTOB_ID_ACTRC = ac.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => MBE|3|-|MBE|3|0
+controle: SELECT STRING_AGG(CONCAT(ev.TypeEvenement, '|', ev.Ordre, '|', ISNULL(ev.Texte, '-'), '|', mo.TypeMention, '|', mo.Ordre, '|', CONVERT(int, mo.EstDiffusable)), ',') FROM v2.DEMANDE AS m JOIN rcs.Action AS ac ON ac.IdDossier = m.DMND_ID_DSRCS AND ac.Id <> m.DMND_ID_ACTRC JOIN rcs.EvenementRegistre AS ev ON ev.IdAction = ac.Id JOIN rcs.Mention AS mo ON mo.IdAction = ac.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => MBE|3|-|MBE|3|0
 # Les évènements : ITRCB (objet du dépôt) puis TEPMH (établissement principal hors ressort).
-controle: SELECT STRING_AGG(ev.EVNRC_CODE_EVENEMENT_RCS, ',') WITHIN GROUP (ORDER BY ev.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS ev JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = ev.EVNRC_ID_ACTRC WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => ITRCB,TEPMH
+controle: SELECT STRING_AGG(ev.TypeEvenement, ',') WITHIN GROUP (ORDER BY ev.Ordre) FROM rcs.EvenementRegistre AS ev JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = ev.IdAction WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => ITRCB,TEPMH
 # Les mentions : ITRCB puis TEPPM (RIG_DEV : MENTION_OBSERVATION de l'action du transfert).
-controle: SELECT STRING_AGG(mo.MNTOB_CODE_MENTION, ',') WITHIN GROUP (ORDER BY mo.MNTOB_NUM_ORDRE) FROM v2.MENTION_OBSERVATION AS mo JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = mo.MNTOB_ID_ACTRC WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => ITRCB,TEPPM
+controle: SELECT STRING_AGG(mo.TypeMention, ',') WITHIN GROUP (ORDER BY mo.Ordre) FROM rcs.Mention AS mo JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = mo.IdAction WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => ITRCB,TEPPM
 # L'annonce BODACC : type A0024 (ITRCB), liée à l'action (ACTRC_ID_BDCRC).
-controle: SELECT b.BDCCR_TYPE_BODACC FROM v2.BODACC AS b JOIN rec.ActionRegistre AS ac ON ac.IdAnnonceBodacc = b.BDCCR_ID_BDCRC JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = ac.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => A0024
+controle: SELECT b.BDCCR_TYPE_BODACC FROM v2.BODACC AS b JOIN rcs.Action AS ac ON ac.IdAnnonceBodacc = b.BDCCR_ID_BDCRC JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = ac.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => A0024
 # La facture : 26-RCIPM (libellé), 26-40 (immatriculation principale par transfert, le 202 de RIG v2), 26-52 (dépôt d'actes), 834 (taxe BODACC, tarif 4),
 # la notification MTS au greffe d'origine (ULT_ADD_NOTIFX.cls : le 209, soit 26-49, comme la facture 26-019322 de la B1_T 7028613 de RIG_DEV),
 # puis la modification des bénéficiaires déclarés (FactuBE, ULT_ADD_FACTBE.cs:66-104, cas MBE) : le titre 26-BEEMOD, 26-84-2 et, hors guichet unique, 822
@@ -412,7 +412,7 @@ valeur: Réclamation ou refus › Motif = Extrait Kbis du greffe d'origine manqu
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Réclamation de l'immatriculation de IMMAT11 TRANSFERT REFUSE enregistrée dans la base du greffe : demande D2611001015 en réclamation
-controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', m.DMND_NOM, '|', ac.CodeProcessus, '|', ISNULL(CONVERT(varchar(12), ac.IdDossier), '-'), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE), '|', d.EVATDT_ETAT_DEMANDE) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = m.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE m.DMND_NUM_DEMANDE = 'D2611001015' => N|IMMAT11 TRANSFERT REFUSE|B1_T|-|0|N
+controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', m.DMND_NOM, '|', ac.CodeProcessus, '|', ISNULL(CONVERT(varchar(12), ac.IdDossier), '-'), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE), '|', d.EVATDT_ETAT_DEMANDE) FROM v2.DEMANDE AS m JOIN rcs.Action AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = m.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE m.DMND_NUM_DEMANDE = 'D2611001015' => N|IMMAT11 TRANSFERT REFUSE|B1_T|-|0|N
 ---
 # 2 nonies (Apres). LE REFUS DU TRANSFERT après sa réclamation, la lettre « Réclamation non régularisée » : comme le refus B1_T D2605400965 de
 #    RIG_DEV, la facture porte les frais de la réclamation (RCREJ « PM <dénomination> » et son acte 1) puis la décision de refus RCRET, son acte 1
@@ -440,7 +440,7 @@ valeur: Réclamation ou refus › Motif = Décision de transfert du greffe d'ori
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Mise en attente de l'immatriculation de IMMAT11 TRANSFERT EN ATTENTE enregistrée dans la base du greffe : demande D2611001016 en attente
-controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', ac.CodeProcessus, '|', d.EVATDT_ETAT_DEMANDE, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = m.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE m.DMND_NUM_DEMANDE = 'D2611001016' => W|B1_T|W|0
+controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', ac.CodeProcessus, '|', d.EVATDT_ETAT_DEMANDE, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rcs.Action AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = m.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE m.DMND_NUM_DEMANDE = 'D2611001016' => W|B1_T|W|0
 ---
 # 34 A (Apres, lot 34). LA TRANSFORMATION de l'immatriculation secondaire « BOIS ET SCIERIES » (dossier B2 3401010 de PROC_IMMATSEC.sql, siège à
 #    Chambéry, greffe 7301) en immatriculation principale : la demande MB2B1 du guichet unique D2634001011, rattachée au dossier dès son arrivée. Ce que
@@ -489,13 +489,13 @@ contient: articles 26-RCMPM, 26-44, 833, 26-52, 26-49, 26-BEEMOD, 26-84-2, 801
 contient: annonce BODACC B0003 à envoyer
 contient: Pour une transformation, non repris
 # Le dossier repris (RIG_DEV 178622 après la MB2B1 : B1, 2021B01478 et 15/06/2021 gardés, motif gardé, mis à jour le jour) ; l'entreprise au nouveau siège.
-controle: SELECT CONCAT(d.Id, '|', d.TypeRcs, '|', d.NumeroGestion, '|', CONVERT(char(10), d.DateImmatriculation, 23), '|', d.MotifImmatriculation, '|', CASE WHEN CAST(d.DateMaj AS date) = CAST(GETDATE() AS date) THEN 'maj' ELSE '?' END, '|', m.DMND_ETAT_DEMANDE, '|', m.DMND_NUM_INDICATIF, '|', m.DMND_ID_ACTRC, '|', CASE WHEN m.DMND_ID_ACTION_2 IS NULL THEN '-' ELSE 'action2' END, '|', e.Denomination, '|', e.FormeJuridique, '|', a.Localite, '|', (SELECT COUNT(*) FROM rec.DossierRcs WHERE Siren = '340100049')) FROM rec.DossierRcs AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = d.Id JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse WHERE m.DMND_NUM_DEMANDE = 'D2634001011' => 3401010|B1|2024B03410|2024-03-15|5|maj|V|2024B03410|3401011|action2|BOIS ET SCIERIES|SAS|GRENOBLE|1
+controle: SELECT CONCAT(d.Id, '|', d.TypeRcs, '|', d.NumeroGestion, '|', CONVERT(char(10), d.DateImmatriculation, 23), '|', d.MotifImmatriculation, '|', CASE WHEN CAST(d.ModifieLe AS date) = CAST(GETDATE() AS date) THEN 'maj' ELSE '?' END, '|', m.DMND_ETAT_DEMANDE, '|', m.DMND_NUM_INDICATIF, '|', m.DMND_ID_ACTRC, '|', CASE WHEN m.DMND_ID_ACTION_2 IS NULL THEN '-' ELSE 'action2' END, '|', e.Denomination, '|', e.FormeJuridique, '|', a.Localite, '|', (SELECT COUNT(*) FROM rcs.Dossier WHERE Siren = '340100049')) FROM rcs.Dossier AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = d.Id JOIN rcs.Identite AS e ON e.Id = d.IdIdentite JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse WHERE m.DMND_NUM_DEMANDE = 'D2634001011' => 3401010|B1|2024B03410|2024-03-15|5|maj|V|2024B03410|3401011|action2|BOIS ET SCIERIES|SAS|GRENOBLE|1
 # L'inscrit PM du B2 complété (un seul, la dénomination posée), et son capital.
 controle: SELECT CONCAT(COUNT(*), '|', MAX(p.INSPM_DENOMINATION_USAGE), '|', MAX(p.INSPM_FORME_JURIDIQUE_UTI), '|', (SELECT CAST(MAX(c.CPTL_MONTANT) AS decimal(12,2)) FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = 3404001)) FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = 3401010 => 1|BOIS ET SCIERIES|SAS|20000.00
 # L'action MB2B1 de l'arrivée gardée, son inscription M, ses évènements SEPR et TEPMH ; la deuxième action et son évènement MBE ; le dépôt et ses statuts mis à jour.
-controle: SELECT CONCAT(ac.CodeProcessus, '|', ac.NumeroArrivee, '|', i.INSRC_TYPE_INS_RCS, '|', (SELECT STRING_AGG(CONCAT(ev.EVNRC_NUM_ORDRE, ':', ev.EVNRC_CODE_EVENEMENT_RCS, ':', CONVERT(int, ev.EVNRC_OBJET_DEPOT), ':', ISNULL(ev.EVNRC_TEXTE_EVENEMENT, '-')), ',') WITHIN GROUP (ORDER BY ev.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS ev WHERE ev.EVNRC_ID_ACTRC IN (m.DMND_ID_ACTRC, m.DMND_ID_ACTION_2)), '|', (SELECT STRING_AGG(CONCAT(x.ACTDP_ABREGE_PIECE, ':', x.ACTDP_DESCRIPTION), ',') FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = ac.IdDepot)) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = ac.IdInscriptionRegistre WHERE m.DMND_NUM_DEMANDE = 'D2634001011' => MB2B1|2026003411|M|1:SEPR:1:Immat secondaire devient ppale du 20/11/2026,2:TEPMH:0:Transfert de l'établissement  principal hors ressort d'une PM du 20/11/2026,3:MBE:1:-|STMJ:Statuts mis à jour du 20/11/2026
+controle: SELECT CONCAT(ac.CodeProcessus, '|', ac.NumeroArrivee, '|', i.TypeInscription, '|', (SELECT STRING_AGG(CONCAT(ev.Ordre, ':', ev.TypeEvenement, ':', CONVERT(int, ev.EstObjetDepot), ':', ISNULL(ev.Texte, '-')), ',') WITHIN GROUP (ORDER BY ev.Ordre) FROM rcs.EvenementRegistre AS ev WHERE ev.IdAction IN (m.DMND_ID_ACTRC, m.DMND_ID_ACTION_2)), '|', (SELECT STRING_AGG(CONCAT(x.TypeActe, ':', x.Description), ',') FROM rcs.ActeDepose AS x WHERE x.IdDepot = ac.IdDepot)) FROM v2.DEMANDE AS m JOIN rcs.Action AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN rcs.InscriptionRegistre AS i ON i.Id = ac.IdInscriptionRegistre WHERE m.DMND_NUM_DEMANDE = 'D2634001011' => MB2B1|2026003411|M|1:SEPR:1:Immat secondaire devient ppale du 20/11/2026,2:TEPMH:0:Transfert de l'établissement  principal hors ressort d'une PM du 20/11/2026,3:MBE:1:-|STMJ:Statuts mis à jour du 20/11/2026
 # Les mentions du dossier : ISCRB (la B2), puis SEPR (non diffusable), TEPPM (diffusable) et MBE, à la suite (RIG_DEV : SEPR 18, TEPPM 20 après 17).
-controle: SELECT STRING_AGG(CONCAT(mo.MNTOB_NUM_ORDRE, ':', mo.MNTOB_CODE_MENTION, ':', CONVERT(int, mo.MNTOB_DIFFUSABLE)), ',') WITHIN GROUP (ORDER BY mo.MNTOB_NUM_ORDRE) FROM v2.MENTION_OBSERVATION AS mo WHERE mo.MNTOB_ID_DSRCS = 3401010 => 1:ISCRB:0,2:SEPR:0,3:TEPPM:1,4:MBE:0
+controle: SELECT STRING_AGG(CONCAT(mo.Ordre, ':', mo.TypeMention, ':', CONVERT(int, mo.EstDiffusable)), ',') WITHIN GROUP (ORDER BY mo.Ordre) FROM rcs.Mention AS mo WHERE mo.IdDossier = 3401010 => 1:ISCRB:0,2:SEPR:0,3:TEPPM:1,4:MBE:0
 # Les établissements (RIG_DEV 178622) : le siège hors ressort HRM devenu AHRM et l'EC du nouveau siège devenu AEC, supprimés et clos par l'action ;
 # l'EC de Voreppe ouvert ; SPM et EPM neufs, sans NIC, au greffe ; l'ancien établissement principal AEPM au greffe d'origine, supprimé.
 controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, ':', e.ETBLS_NUM_ORDRE, ':', CONVERT(int, e.ETBLS_SUPPRIME), ':', ISNULL(e.ETBLS_ETAT_ETBLS_CFE, '-'), ':', e.ETBLS_CODE_GREFFE, ':', ISNULL(e.ETBLS_NIC, '-'), ':', CASE WHEN e.ETBLS_ID_ACTRC_FIN = 3401011 THEN 'fin' ELSE '-' END, ':', a.Localite), ',') WITHIN GROUP (ORDER BY e.ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT AS e JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS WHERE e.ETBLS_ID_DSRCS = 3401010 => AHRM:100001:1:T:7301:-:fin:CHAMBERY,AEC:100002:1:S:9201:-:fin:GRENOBLE,EC:2:0:O:9201:-:-:VOREPPE,SPM:1:0:-:9201:-:-:GRENOBLE,EPM:1:0:-:9201:-:-:GRENOBLE,AEPM:100001:1:T:7301:-:fin:CHAMBERY
@@ -505,6 +505,202 @@ controle: SELECT CONCAT(d.DRGNT_FONCTION_DIRIGEANT, '|', d.DRGNT_MODIF_DIRIGEANT
 # les prix sont ceux des tarifs du banc (PROC_MB1.sql, PROC_IMMAT.sql, PROC_ARTICLE.sql), en période 26.
 controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-'), ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2634001011' => 26-RCMPM:[BOIS ET SCIERIES]:0.00,26-44:-:42.26,833:-:0.00,26-52:-:6.05,26-49:-:8.07,26-BEEMOD:-:0.00,26-84-2:-:28.17,801:-:1.05
 # L'annonce B0003 d'une modification (RIG_DEV 742195) : « Nouveau siège. », le siège neuf, la dénomination, catégorie MODIF, liée à l'action.
-controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', x.BDCRCX_STATUT_RCS, '|', x.BDCRCX_DENOMINATION_USAGE, '|', x.BDCRCX_DESCRIPTIF, '|', x.BDCRCX_BODACC_CATEGORIE, '|', CASE WHEN x.BDCRCX_ID_ADRBS_SP = e.IdAdresse THEN 'siege' ELSE '?' END) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = ac.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC JOIN rec.DossierRcs AS d ON d.Id = m.DMND_ID_DSRCS JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE m.DMND_NUM_DEMANDE = 'D2634001011' => B0003|3|B|BOIS ET SCIERIES|Nouveau siège.|MODIF|siege
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', x.BDCRCX_STATUT_RCS, '|', x.BDCRCX_DENOMINATION_USAGE, '|', x.BDCRCX_DESCRIPTIF, '|', x.BDCRCX_BODACC_CATEGORIE, '|', CASE WHEN x.BDCRCX_ID_ADRBS_SP = e.IdAdresse THEN 'siege' ELSE '?' END) FROM v2.DEMANDE AS m JOIN rcs.Action AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = ac.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE m.DMND_NUM_DEMANDE = 'D2634001011' => B0003|3|B|BOIS ET SCIERIES|Nouveau siège.|MODIF|siege
 # Les éditions (RIG_DEV, 35 MB2B1) : EFORMA1 1, FACT_3 2, KBISXML_2 2, KBISXML_1 3 (x3), CDAS 6 différées ; ANOTIF 9 non différée, règle NOTIF_IG.
 controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE, ':', CONVERT(int, l.LGEDT_DIFFERE), ':', ISNULL(l.LGEDT_REGLE_DESTINATAIRE, '-')), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 3401011 => EFORMA1_1_IMP:1:1:1:-,FACT_3_IMP:2:1:1:-,KBISXML_2_PDF:2:1:1:-,KBISXML_1_PDF:3:3:1:-,CDAS_1_IMP:6:1:1:-,ANOTIF_1_IMP:9:1:0:NOTIF_IG
+---
+# D1. LA SOCIETE CIVILE (lot 3 du plan-9ec7f16d, 22/12/2026) : la création d'une SCI, sur la demande D2690300001. Comparée à la D1 7029469 de RIG_DEV
+#     (D2608300912, dossier 2026D00324, facture 26-019184 de 79,72 EUR) : dossier D1 de la série RGD, évènement CCRED « Constitution d'une personne
+#     morale du … » puis BEF, mentions du même code non diffusables ; siège commercial, établissement principal NON commercial, même NIC (la clé du
+#     SIRET) ; aucun exercice ni clôture ; le gérant seul au casier, pas l'associé ; annonce A0020 au statut D, sans taxe ; facture 26-RCIPM, 26-40 (pas
+#     le « bis » 26-42), 26-52, 26-BEIMM et 26-84-1.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690300001
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 903000016
+valeur: Entreprise › Dénomination = SCI DU BANC
+valeur: Entreprise › Forme juridique = CI_IM
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › N° de voie = 6
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = de la Pierre
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Acquisition et gestion d'immeubles.
+valeur: Activité › Code NAF = 6820B
+valeur: Dirigeants › Fonction = GERAN
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Pierre
+valeur: Dirigeants › Prénoms = Alain
+valeur: Dirigeants › Date de naissance = 1960-02-02
+valeur: Dirigeants › Lieu de naissance = SAUMUR
+valeur: Dirigeants › Domicile — voie = 6 rue de la Pierre
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Dirigeants › Autres dirigeants = [{"Fonction": "ASSO", "Civilité": "MME", "Nom": "Pierre", "Prénoms": "Odile", "Date de naissance": "09/01/1962", "Lieu de naissance": "PARIS", "Domicile — voie": "6 rue de la Pierre", "Domicile — code postal": "38000", "Domicile — commune": "Grenoble"}]
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "50", "% des droits de vote": "50"}, {"Dirigeant n°": "2", "% du capital": "50", "% des droits de vote": "50"}]
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: dossier 2026 D 09031 de SCI DU BANC
+contient: articles 26-RCIPM, 26-40, 26-52, 26-BEIMM, 26-84-1
+controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', d.MotifImmatriculation, '|', m.DMND_ETAT_DEMANDE, '|', m.DMND_NUM_INDICATIF, '|', p.INSPM_FORME_JURIDIQUE_UTI, '|', p.INSPM_DUREE, '|', ISNULL(p.INSPM_CLOTURE_STATUTAIRE, '-'), '|', (SELECT COUNT(*) FROM rcs.Exercice WHERE IdDossier = d.Id)) FROM v2.DEMANDE AS m JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS JOIN v2.INSCRIT_PM AS p ON p.INSPM_ID_DSRCS = d.Id WHERE m.DMND_NUM_DEMANDE = 'D2690300001' => D1|2026D09031|C|V|2026D09031|CI_IM|99|-|0
+controle: SELECT STRING_AGG(CONCAT(e.TypeEvenement, ':', e.Ordre, ':', e.Texte), '|') WITHIN GROUP (ORDER BY e.Ordre) FROM rcs.EvenementRegistre AS e JOIN rcs.Action AS a ON a.Id = e.IdAction JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = a.IdDossier WHERE m.DMND_NUM_DEMANDE = 'D2690300001' => CCRED:1:Constitution d'une personne morale du 23/11/2026|BEF:2:Bénéficiaire effectif du 23/11/2026
+controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, ':', CONVERT(int, e.ETBLS_COMMERCIAL), ':', e.ETBLS_NIC, ':', e.ETBLS_ETAT_ETBLS_CFE), '|') WITHIN GROUP (ORDER BY e.ETBLS_TYPE_ADRESSE) FROM v2.ETABLISSEMENT AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2690300001' => EPM:0:00019:O|SPM:1:00019:O
+controle: SELECT STRING_AGG(CONCAT(c.CSRJD_PATRONYME, ' ', c.CSRJD_PRENOMS_ETAT_CIVIL), '|') FROM v2.CASIER_JUDICIAIRE AS c JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = c.CSRJD_ID_ACTRC WHERE m.DMND_NUM_DEMANDE = 'D2690300001' => PIERRE Alain
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_STATUT_RCS, '|', x.BDCRCX_BODACC_CATEGORIE) FROM v2.DEMANDE AS m JOIN rcs.Action AS a ON a.Id = m.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE m.DMND_NUM_DEMANDE = 'D2690300001' => A0020|D|CPMI
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE m.DMND_NUM_DEMANDE = 'D2690300001' => EFORMA1_1_IMP:1:1,KBISXML_2_PDF:2:1,FACT_3_IMP:2:1,KBISXML_1_PDF:4:4,CDAS_1_IMP:6:1
+---
+# D1_T. Le transfert d'une société civile, validé sur le SEUL numéro de sa demande du guichet unique et ce que l'INPI ne dit pas (le numéro de gestion
+#     d'origine, la notification, le client). Comparé à la D1_T 7023603 de RIG_DEV (D2607801258, facture 26-018610 de 248,43 EUR). Garde du défaut
+#     corrigé : l'ancien siège (occurrence 1, ASM, VALENCE) ne devient plus le siège ; le nouveau est celui de l'occurrence 2 (GRENOBLE, NIC 00023).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690300002
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = 2012D00042
+valeur: Transfert depuis un autre ressort › Notification au greffe d'origine = MTS — transfert, ancien principal supprimé
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: dossier 2026 D 09032 de SCI VENUE D AILLEURS
+contient: arrivée 2026009302
+contient: articles 26-RCIPM, 26-40, 26-52, 834, 26-49
+controle: SELECT CONCAT(d.TypeRcs, '|', d.MotifImmatriculation, '|', CONVERT(char(10), d.DatePremiereImmatriculation, 23), '|', ISNULL(CONVERT(varchar(3), p.INSPM_DUREE), '-'), '|', CONVERT(char(10), p.INSPM_EXPIRATION_PM, 23)) FROM v2.DEMANDE AS m JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS JOIN v2.INSCRIT_PM AS p ON p.INSPM_ID_DSRCS = d.Id WHERE m.DMND_NUM_DEMANDE = 'D2690300002' => D1|T|2012-12-12|-|2111-12-12
+controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, ':', e.ETBLS_NUM_ORDRE, ':', a.Localite, ':', ISNULL(e.ETBLS_NIC, '-'), ':', ISNULL(e.ETBLS_ETAT_ETBLS_CFE, '-'), ':', CONVERT(int, e.ETBLS_COMMERCIAL), ':', ISNULL(e.ETBLS_DESTINATION_ETBLS_CFE, '-')), '|') WITHIN GROUP (ORDER BY e.ETBLS_TYPE_ADRESSE) FROM v2.ETABLISSEMENT AS e JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2690300002' => AEPM:100001:VALENCE:00015:T:1:F|ASM:100001:VALENCE:00015:T:1:F|EPM:1:GRENOBLE:00023:-:0:-|SPM:1:GRENOBLE:00023:-:1:-
+controle: SELECT STRING_AGG(CONCAT(e.TypeEvenement, ':', e.Texte), '|') WITHIN GROUP (ORDER BY e.Ordre) FROM rcs.EvenementRegistre AS e WHERE e.IdAction = 9030002 => ITRCD:Immatriculation principale d'une société civile suite à transfert du 01/11/2026|TEPMH:Transfert de l'établissement  principal hors ressort d'une PM du 01/11/2026
+controle: SELECT STRING_AGG(CONCAT(o.TypeMention, ':', CONVERT(int, o.EstDiffusable)), '|') WITHIN GROUP (ORDER BY o.Ordre) FROM rcs.Mention AS o WHERE o.IdAction = 9030002 => ITRCD:1|TEPPM:1
+controle: SELECT STRING_AGG(CONCAT(p.TypeActe, ':', p.Description), '|') WITHIN GROUP (ORDER BY p.Ordre) FROM rcs.ActeDepose AS p JOIN rcs.Action AS a ON a.IdDepot = p.IdDepot WHERE a.Id = 9030002 => STMJ:Statuts mis à jour du 01/11/2026|LSSA:Liste des sièges sociaux antérieurs du 02/11/2026
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE, ':', CONVERT(int, l.LGEDT_DIFFERE), ':', CONVERT(int, l.LGEDT_RECTO_VERSO)), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 9030002 => EFORMA1_1_IMP:1:1:1:1,KBISXML_2_PDF:2:1:1:1,FACT_3_IMP:2:1:1:1,KBISXML_1_PDF:4:4:1:1,CDAS_1_IMP:6:1:1:1,ANOTIF_1_IMP:9:1:0:0
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_STATUT_RCS, '|', x.BDCRCX_DESCRIPTIF) FROM rcs.Action AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.Id = 9030002 => A0024|D|Immatriculation d'une personne morale suite au transfert du siège hors ressort.
+---
+# LA SOCIETE SANS ACTIVITE (lot 3 du plan-9ec7f16d, 22/12/2026), comparée aux B1_C 7028399 et 7028467 de RIG_DEV : évènement CSACB, le siège seul (catégorie S), le tarif
+#    plein 26-40 au lieu du « bis » 26-42, l'annonce « Cette société n'exerce aucune activité. » sans activité ni début ; les domiciles confidentiels (OCDOM
+#    et SUBST aux rangs 3 et 4, l'adresse du dirigeant occultée) ; les statuts confidentiels, de nature STC ; le texte de la mention. Refusée d'abord.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 903000057
+valeur: Entreprise › Dénomination = REPOS DU BANC
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Activité › Code NAF = 7010Z
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Repos
+valeur: Dirigeants › Prénoms = Jean
+valeur: Dirigeants › Date de naissance = 1970-05-05
+valeur: Dirigeants › Lieu de naissance = LYON
+valeur: Dirigeants › Domicile — voie = 7 rue des Alpes
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Siège et établissement › Société sans activité = true
+valeur: Siège et établissement › Enseigne = CHEZ REPOS
+valeur: Siège et établissement › Domiciliataire = DOMI DU BANC
+valeur: Activité › Observations au registre = [{"Mention": "ZZZZZ"}]
+resultat: refuse
+erreur: Siège et établissement › Enseigne = Une société sans activité n'a pas d'établissement principal : videz ce champ.
+erreur: Siège et établissement › Domiciliataire = Une domiciliation ne se saisit qu'avec le statut du local « D — contrat de domiciliation ».
+erreur: Activité › Observations au registre = Ligne 1 : la mention « ZZZZZ » n'existe pas dans RIG v2 (CODE_MENTION).
+---
+# Le jumeau validé du refus précédent.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 903000057
+valeur: Entreprise › Dénomination = REPOS DU BANC
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Activité › Code NAF = 7010Z
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Repos
+valeur: Dirigeants › Prénoms = Jean
+valeur: Dirigeants › Date de naissance = 1970-05-05
+valeur: Dirigeants › Lieu de naissance = LYON
+valeur: Dirigeants › Domicile — voie = 7 rue des Alpes
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Autres actes = [{"Pièce": "STCCONF", "Date de l'acte": "23/11/2026"}]
+valeur: Siège et établissement › Société sans activité = true
+valeur: Dirigeants › Domiciles des dirigeants confidentiels = true
+resultat: fait
+contient: de REPOS DU BANC
+contient: articles 26-RCIPM, 26-40, 26-52, 26-BEIMM, 26-84-1
+controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, ':', e.ETBLS_CATEGORIE_ETBLS_CFE), '|') FROM v2.ETABLISSEMENT AS e JOIN rcs.Dossier AS d ON d.Id = e.ETBLS_ID_DSRCS WHERE d.Siren = '903000057' => SPM:S
+controle: SELECT STRING_AGG(CONCAT(e.Ordre, ':', e.TypeEvenement), '|') WITHIN GROUP (ORDER BY e.Ordre) FROM rcs.EvenementRegistre AS e JOIN rcs.Action AS a ON a.Id = e.IdAction JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE d.Siren = '903000057' => 1:CSACB|2:BEF|3:OCDOM|4:SUBST
+controle: SELECT CONCAT(x.BDCRCX_DESCRIPTIF, '|', ISNULL(x.BDCRCX_ACTIVITE_DECLAREE, '-'), '|', ISNULL(CONVERT(varchar(10), x.BDCRCX_DATE_DEBUT_ACTIVITE, 23), '-')) FROM v2.BODACC_RCS_XML AS x JOIN rcs.Action AS a ON a.IdAnnonceBodacc = x.BDCRCX_ID_BDCRC JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE d.Siren = '903000057' => Cette société n'exerce aucune activité.|-|-
+controle: SELECT CONCAT(CONVERT(int, r.DRGNT_ADRESSE_OCCULTEE), '|', (SELECT STRING_AGG(CONCAT(p.TypeActe, ':', ISNULL(p.NatureActe, '-')), ',') WITHIN GROUP (ORDER BY p.Ordre) FROM rcs.ActeDepose AS p JOIN rcs.Action AS a ON a.IdDepot = p.IdDepot WHERE a.IdDossier = d.Id)) FROM v2.DIRIGEANT AS r JOIN rcs.Dossier AS d ON d.Id = r.DRGNT_ID_DSRCS WHERE d.Siren = '903000057' => 1|STC:-,STCCONF:STC
+# Le dossier le dit (DSSRC_PROVISOIREMENT_SANS 1 pour 7028399).
+controle: SELECT CONVERT(int, EstSansActivite) FROM rcs.Dossier WHERE Siren = '903000057' => 1
+# Le banc n'a pas le libellé du type de voie (ref.TypeVoie.Libelle vide) : son code ; « Rue » sur les vraies données.
+controle: SELECT REPLACE(REPLACE(m.Texte, CHAR(13), ''), CHAR(10), '/') FROM rcs.Mention AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE d.Siren = '903000057' AND m.TypeMention = 'CSACB' => Immatriculation principale sans activité avec dépôt des actes constitutifs d'une personne morale :/Siège social : 7 R des Alpes 38000 GRENOBLE/à compter du 23/11/2026
+---
+# L'ASSOCIE UNIQUE DIRIGEANT, DISPENSE D'ANNONCE (1 888 des 3 392 B1_C de RIG_DEV depuis 2025), aux statuts types, l'établissement principal à une autre adresse que le
+#    siège (7021110 : siège S, établissement EP, chacun son NIC) ; aucune annonce BODACC, INSPM_BODACC_PUBLIER 6.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 903000081
+valeur: Entreprise › Dénomination = SEUL DU BANC
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Activité › Code NAF = 7010Z
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Repos
+valeur: Dirigeants › Prénoms = Jean
+valeur: Dirigeants › Date de naissance = 1970-05-05
+valeur: Dirigeants › Lieu de naissance = LYON
+valeur: Dirigeants › Domicile — voie = 7 rue des Alpes
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Entreprise › Associé unique = true
+valeur: Entreprise › Annonce BODACC = Dispensée — associé unique dirigeant
+valeur: Entreprise › Nom commercial = Le Seul
+valeur: Entreprise › Économie sociale et solidaire = true
+valeur: Activité › Activité ambulante = true
+valeur: Dirigeants › Dirigeants personnes morales = [{"Fonction": "DG", "Dénomination": "PREMIERE DU BANC", "Forme juridique": "AS", "Siège — voie": "4 rue des Fleurs", "Siège — code postal": "38000", "Siège — commune": "Grenoble", "Rang": "1"}]
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Type de statuts = T — statuts types
+valeur: Siège et établissement › Établissement principal à une autre adresse = true
+valeur: Siège et établissement › Établissement principal — voie = 1 place du Marché
+valeur: Siège et établissement › Établissement principal — code postal = 38100
+valeur: Siège et établissement › Établissement principal — commune = Grenoble
+valeur: Siège et établissement › Établissement principal — NIC = 00029
+resultat: fait
+contient: aucune annonce BODACC (associé unique dirigeant, société dispensée)
+controle: SELECT CONCAT(p.INSPM_BODACC_PUBLIER, '|', p.INSPM_CHOIX_STATUTS, '|', ISNULL(p.INSPM_NOM_COMMERCIAL, '-'), '|', (SELECT COUNT(*) FROM rcs.Action WHERE IdDossier = d.Id AND IdAnnonceBodacc IS NOT NULL)) FROM v2.INSCRIT_PM AS p JOIN rcs.Dossier AS d ON d.Id = p.INSPM_ID_DSRCS WHERE d.Siren = '903000081' => 6|T|-|0
+controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, ':', e.ETBLS_CATEGORIE_ETBLS_CFE, ':', RTRIM(a.CodePostal), ':', e.ETBLS_NIC, ':', ISNULL(e.ETBLS_NOM_COMMERCIAL, '-')), '|') WITHIN GROUP (ORDER BY e.ETBLS_TYPE_ADRESSE) FROM v2.ETABLISSEMENT AS e JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS JOIN rcs.Dossier AS d ON d.Id = e.ETBLS_ID_DSRCS WHERE d.Siren = '903000081' => EPM:EP:38100:00029:Le Seul|SPM:S:38000:00013:-
+controle: SELECT CONCAT((SELECT STRING_AGG(CONCAT(r.DRGNT_NUM_ORDRE, ':', r.DRGNT_FONCTION_DIRIGEANT, ':', CONVERT(int, r.DRGNT_PERSONNE_PHYSIQUE)), ',') WITHIN GROUP (ORDER BY r.DRGNT_NUM_ORDRE) FROM v2.DIRIGEANT AS r WHERE r.DRGNT_ID_DSRCS = d.Id), '|', (SELECT CONVERT(int, c.ACTVT_ACTIVITE_AMBULANTE) FROM v2.ACTIVITE AS c JOIN v2.ETABLISSEMENT AS e ON e.ETBLS_ID_ACTVT = c.ACTVT_ID_ACTVT WHERE e.ETBLS_ID_DSRCS = d.Id)) FROM rcs.Dossier AS d WHERE d.Siren = '903000081' => 1:DG:0,2:PRPM:1|1

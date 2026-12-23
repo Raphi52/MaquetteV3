@@ -29,14 +29,20 @@
 // Son geste (lot 8 du plan « parcours complet », 28/11/2026) : « Modifier la decision » puis Valider, comme le bouton Valider
 // de OPE_DECISION_JUDICIAIRE -- ses listes (lues dans la base), ses dates et ses deux cases --, ecrit par le serveur
 // (Serveur/Socle/EcransMain/EcritureRedaction.cs) ; la decision se relit ensuite.
+//
+// LA MODIFICATION COMMENCEE REVIENT APRES FERMETURE (22/12/2026, plan-faba250a, lot 5) : par decision, les champs CHANGES seulement, poses
+// sur la decision relue. Une decision disparue se dit : aucune autre ne s'ouvre a sa place. Un champ qu'un collegue a corrige aussi se choisit
+// avant de valider (lot 11).
 
 import { useEffect, useState } from 'react'
-import { useBrouillon } from '../brouillons'
+import { useRepere } from '../brouillons'
 import { BarreListe } from '../composants/BarreListe'
-import { contientSansCasse } from '../criteres'
+import { contientSansCasse, dateCourte } from '../criteres'
 import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
-import { Annonce, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { AvisCroises, ChampTenu, enErreurs } from './formes/entreTemps'
+import { choixDe, useFicheModifiee } from './ficheModifiee'
+import { Annonce, TuileLue, ZoneLire, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
 export interface Decision {
   id: number
@@ -82,6 +88,17 @@ const LibelleDe: Record<string, (d: Decision) => string> = {
 /** jj/mm/aaaa -> aaaa-mm-jj (vide si vide). */
 const versIso = (jour: string): string => (/^\d{2}\/\d{2}\/\d{4}$/.test(jour) ? `${jour.slice(6)}-${jour.slice(3, 5)}-${jour.slice(0, 2)}` : '')
 
+/** Les champs de la modification, a leurs valeurs de la base. */
+function champsDe(dec: Decision, listes: readonly ListeDecision[]): Record<string, string> {
+  const champs: Record<string, string> = {}
+  for (const l of listes) champs[l.champ] = l.valeurs.find((v) => v.libelle === (LibelleDe[l.champ]?.(dec) ?? ''))?.valeur ?? ''
+  champs['Date'] = versIso(dec.date)
+  champs['Date prévue'] = versIso(dec.datePrevue)
+  champs['Débats publics'] = dec.debatsPublics ? '1' : '0'
+  champs['Décision publique'] = dec.decisionPublique ? '1' : '0'
+  return champs
+}
+
 const caracteres = (d: Decision): Array<[string, boolean]> => [
   ['Debats publics', d.debatsPublics],
   ['Decision publique', d.decisionPublique],
@@ -89,19 +106,23 @@ const caracteres = (d: Decision): Array<[string, boolean]> => [
 ]
 
 export function EcranRedaction() {
-  const [surDelibere, setSurDelibere] = useState(true)
+  const [surDelibere, setSurDelibere] = useRepere('onglet délibéré', true)
   // null tant que le pont n'a pas repondu : ni decision ni « aucun appel », qui serait faux pendant ce court instant.
   const [vue, setVue] = useState<VueRedaction | null>(null)
-  const [selection, setSelection] = useState<number | null>(null)
+  const [selection, setSelection] = useRepere<number | null>('décision', null)
   // « Valider » de OPE_DECISION_JUDICIAIRE (lot 8 du plan « parcours complet ») : les listes de la base, la saisie, le compte rendu.
   const [relecture, setRelecture] = useState(0)
-  const [recherche, setRecherche] = useState('')
+  const [recherche, setRecherche] = useRepere('recherche', '')
   const [listes, setListes] = useState<ListeDecision[]>([])
   // Chaque decision garde la sienne quand l'agent passe a une autre. fix-ok: cause lue (22/12/2026, conv-3074) -- une seule saisie pour
   // tout l'ecran : une autre decision choisie en cours de modification montrait les valeurs de la premiere, et « Valider » les y ecrivait.
-  const [saisie, setSaisie] = useBrouillon<Record<string, string> | null>(`décision ${selection ?? ''}`, null, {
-    commence: (s) => s !== null && d !== null && JSON.stringify(s) !== JSON.stringify(champsDe(d)),
-  })
+  // Les listes de la base disent les valeurs de la decision : sans elles, rien ne se compare ni ne se modifie.
+  const decisions = vue?.decisions ?? []
+  const d = decisions.find((x) => x.id === selection) ?? null
+  const tenue = useFicheModifiee(`décision ${selection ?? ''}`, vue?.mode === 'serveur' && d && listes.length > 0 ? champsDe(d, listes) : null)
+  const rouges = useErreurs()
+  // La modification est ouverte : l'ouvrir n'est pas encore saisir.
+  const [enModification, setEnModification] = useRepere(`décision ${selection ?? ''} en modification`, false)
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
 
@@ -110,8 +131,9 @@ export function EcranRedaction() {
     void appeler<VueRedaction>('EcranRedaction.Decisions').then((v) => {
       if (perime) return
       setVue(v)
-      // Comme avant le branchement : l'ecran s'ouvre sur la premiere decision deliberee ; relue, la decision choisie reste.
-      setSelection((avant) => (avant !== null && v.decisions.some((x) => x.id === avant)) ? avant
+      // Comme avant le branchement : l'ecran s'ouvre sur la premiere decision deliberee ; relue, la decision choisie reste. Celle dont une
+      // saisie attend reste choisie meme absente (disparue, base en panne) : l'agent le lit au lieu d'en voir une autre a sa place.
+      setSelection((avant) => (avant !== null && (tenue.commencee || v.decisions.some((x) => x.id === avant))) ? avant
         : v.decisions.find((x) => x.delibere)?.id ?? v.decisions[0]?.id ?? null)
     })
     return () => { perime = true }
@@ -125,29 +147,28 @@ export function EcranRedaction() {
     return () => { perime = true }
   }, [])
 
-  /** Les champs de la modification, a leurs valeurs de la base. */
-  function champsDe(dec: Decision): Record<string, string> {
-    const champs: Record<string, string> = {}
-    for (const l of listes) champs[l.champ] = l.valeurs.find((v) => v.libelle === (LibelleDe[l.champ]?.(dec) ?? ''))?.valeur ?? ''
-    champs['Date'] = versIso(dec.date)
-    champs['Date prévue'] = versIso(dec.datePrevue)
-    champs['Débats publics'] = dec.debatsPublics ? '1' : '0'
-    champs['Décision publique'] = dec.decisionPublique ? '1' : '0'
-    return champs
+  function modifier() {
+    setAnnonce(null)
+    setEnModification(true)
   }
 
-  function modifier(dec: Decision) {
-    setAnnonce(null)
-    setSaisie(champsDe(dec))
+  const changer = (champ: string, valeur: string) => tenue.changer((f) => ({ ...f, [champ]: valeur }))
+  const choix = choixDe(tenue, { libelles: {}, choisi: () => setAnnonce(null),
+    dire: (c, lue) => (c.startsWith('Date') ? lue[c] && dateCourte(lue[c]) : listes.find((l) => l.champ === c)?.valeurs.find((v) => v.valeur === lue[c])?.libelle) })
+  const enRouge = enErreurs(choix)
+
+  function fermer() {
+    tenue.oublier()
+    setEnModification(false)
   }
 
   async function valider(dec: Decision) {
-    if (!saisie) return
+    if (rouges.retenir(choix, setAnnonce)) return
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranRedaction.Valider', dec.id, saisie)
+      const r = await appeler<ResultatGesteVue>('EcranRedaction.Valider', dec.id, tenue.fiche)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) { setSaisie(null); setRelecture((n) => n + 1) }
+      if (r.fait) { fermer(); setRelecture((n) => n + 1) }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -155,13 +176,14 @@ export function EcranRedaction() {
     }
   }
 
-  const decisions = vue?.decisions ?? []
   const appels = decisions.filter((a) => a.delibere === surDelibere && contientSansCasse(`${a.numero} ${a.affaire}`, recherche.trim()))
-  const d = decisions.find((x) => x.id === selection) ?? null
   const exigees = listes.filter((l) => l.obligatoire)
+  // Ce que montre la modification : la decision relue, et par-dessus ce que l'agent a change.
+  const valeurs = enModification || tenue.modifiee ? tenue.fiche : null
+  const disparue = vue?.mode === 'serveur' && selection !== null && d === null
 
   return (
-    <div className="rig-proc__corps" data-saisie-tenue="">
+    <div className="rig-proc__corps" data-saisie-tenue="" ref={rouges.racine}>
       <BarreListe classe="rig-panneau" titre="Rédaction des décisions" synthese={<><b>{appels.length}</b>{appels.length > 1 ? ' décisions' : ' décision'}</>}
                   filtre={{ valeur: recherche, changer: setRecherche, indication: 'Rechercher une affaire, un numéro…',
                             valider: () => { if (appels[0]) setSelection(appels[0].id) } }} />
@@ -214,42 +236,41 @@ export function EcranRedaction() {
           <>
             {vue?.mode === 'serveur' && listes.length > 0 && (
               <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-                {saisie === null ? (
+                {valeurs === null ? (
                   <div>
-                    <button className="rig-bouton" onClick={() => modifier(d)}>Modifier la décision</button>
+                    <button className="rig-bouton" onClick={modifier}>Modifier la décision</button>
                   </div>
                 ) : (
                   <>
                     <div className="rig-kicker">Décision judiciaire — Valider</div>
+                    <AvisCroises choix={choix} />
                     <ZoneSaisir titre="Décision judiciaire" nombre={listes.length + 4}
-                                requis={{ total: exigees.length, faits: exigees.filter((l) => (saisie[l.champ] ?? '') !== '').length }}>
+                                requis={{ total: exigees.length, faits: exigees.filter((l) => (valeurs[l.champ] ?? '') !== '').length }}>
                       {listes.map((l) => (
-                        <label key={l.champ} className="rig-saisie-champ">
-                          <span className="rig-saisie-champ__libelle">{l.champ}{l.obligatoire && <span className="rig-saisie-champ__requis">requis</span>}</span>
-                          <select className="rig-saisie-champ__saisie" aria-label={l.champ} value={saisie[l.champ] ?? ''}
-                                  onChange={(e) => setSaisie({ ...saisie, [l.champ]: e.target.value })}>
+                        <ChampTenu key={l.champ} libelle={l.champ} requis={l.obligatoire} erreur={enRouge[l.champ]}>{(controle) => (
+                          <select {...controle} aria-label={l.champ} value={valeurs[l.champ] ?? ''} onChange={(e) => changer(l.champ, e.target.value)}>
                             <option value="">—</option>
+                            {valeurs[l.champ] && !l.valeurs.some((v) => v.valeur === valeurs[l.champ])
+                              && <option value={valeurs[l.champ]}>{valeurs[l.champ]} (n’est plus proposé)</option>}
                             {l.valeurs.map((v) => <option key={v.valeur} value={v.valeur}>{v.libelle}</option>)}
                           </select>
-                        </label>
+                        )}</ChampTenu>
                       ))}
                       {(['Date', 'Date prévue'] as const).map((c) => (
-                        <label key={c} className="rig-saisie-champ">
-                          <span className="rig-saisie-champ__libelle">{c}</span>
-                          <input className="rig-saisie-champ__saisie" type="date" value={saisie[c] ?? ''}
-                                 onChange={(e) => setSaisie({ ...saisie, [c]: e.target.value })} />
-                        </label>
+                        <ChampTenu key={c} libelle={c} erreur={enRouge[c]}>{(controle) => (
+                          <input {...controle} type="date" value={valeurs[c] ?? ''} onChange={(e) => changer(c, e.target.value)} />
+                        )}</ChampTenu>
                       ))}
                       {(['Débats publics', 'Décision publique'] as const).map((c) => (
                         <label key={c} className="rig-eg-case">
-                          <input type="checkbox" checked={saisie[c] === '1'} onChange={(e) => setSaisie({ ...saisie, [c]: e.target.checked ? '1' : '0' })} />
+                          <input type="checkbox" checked={valeurs[c] === '1'} onChange={(e) => changer(c, e.target.checked ? '1' : '0')} />
                           <span>{c}</span>
                         </label>
                       ))}
                     </ZoneSaisir>
                     <div style={{ paddingTop: 'var(--rig-esp-2)' }}>
                       <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void valider(d)}>Valider</button>{' '}
-                      <button className="rig-bouton rig-bouton--plat" onClick={() => setSaisie(null)}>Annuler</button>
+                      <button className="rig-bouton rig-bouton--plat" onClick={fermer}>Annuler</button>
                     </div>
                   </>
                 )}
@@ -292,7 +313,9 @@ export function EcranRedaction() {
           </>
         ) : (
           <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-4)' }}>
-            {vue === null ? 'Lecture des decisions…' : 'Choisissez un appel d\'affaire dans la liste de gauche.'}
+            {vue === null ? 'Lecture des decisions…'
+              : disparue ? 'La décision que vous modifiiez n’est plus dans la liste. Votre saisie n’est reportée sur aucune autre : « Repartir à vide » l’efface.'
+              : 'Choisissez un appel d\'affaire dans la liste de gauche.'}
           </div>
         )}
       </section>

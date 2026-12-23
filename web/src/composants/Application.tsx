@@ -9,7 +9,7 @@
 // Les ecrans de src/ecrans/ sont montes DIRECTEMENT par l'aiguillage
 // (src/plan/Aiguillage.tsx), sans plus repasser par leurs coquilles .razor.
 
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Accueil } from './Accueil'
 import { BarreJarvitel } from './BarreJarvitel'
 import { BarreRig } from './BarreRig'
@@ -22,7 +22,10 @@ import { SignalementDefaut, type EcranOuvert } from './SignalementDefaut'
 import { appeler } from '../pont'
 import { Procedure } from '../plan/Procedure'
 import { SaisieCourante, SaisieDeLEcran } from '../brouillons'
-import { garderEcrans, type EcranGarde } from '../plan/ecransGardes'
+import { ecranNeuf, garderEcrans, type EcranGarde } from '../plan/ecransGardes'
+import { RepartirAVide } from '../plan/Reprise'
+import { AFFAIRE, AnnexesDeLaPage, SIGNALEMENT, SaisiesAnnexes } from '../plan/saisiesAnnexes'
+import { DepotSaisies } from '../saisies'
 import type { GestePlan, VueApplication } from '../plan/types'
 import { Visionneuse } from '../plan/Visionneuse'
 
@@ -37,9 +40,11 @@ export interface ProprietesApplication {
   vue: VueApplication
   geste: (g: GesteIle) => unknown
   plan: (g: GestePlanIle) => unknown
+  /** Le C# garde les saisies commencees (Pont/Racines.cs) : la page les lit avant de monter ses ecrans. */
+  saisies?: boolean
 }
 
-export function Application({ vue, geste, plan }: ProprietesApplication) {
+export function Application({ vue, geste, plan, saisies = false }: ProprietesApplication) {
   // UNE VUE PERIMEE N'EST JAMAIS AFFICHEE. Chaque geste du plan de travail
   // part numerote ; la vue dit le dernier numero joue par le C#. Tant que la
   // reponse au DERNIER geste n'est pas arrivee, la page garde la vue qu'elle
@@ -107,44 +112,95 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
 
   // Les ecrans des onglets ouverts, et ceux dont la saisie n'est pas finie (ecransGardes.ts).
   const ecrans = useRef<EcranGarde[]>([])
-  garderEcrans(ecrans.current, v.onglets ?? [], v.proc)
-  const repartir = useCallback((saisie: SaisieDeLEcran) => {
-    saisie.abandonner()
-    ecrans.current = ecrans.current.filter((g) => g.saisie !== saisie)
+  // Aucun ecran avant les saisies gardees : il nait avec la sienne (src/saisies.ts).
+  const [depot, poserDepot] = useState<DepotSaisies | null>(null)
+  useEffect(() => {
+    if (!saisies) return
+    let vivant = true
+    void DepotSaisies.ouvrir().then((d) => { if (vivant) poserDepot(d) })
+    return () => { vivant = false }
+  }, [saisies])
+  if (!saisies || depot) garderEcrans(ecrans.current, v.onglets ?? [], v.proc, depot)
+  const abandonnees = useRef(new WeakSet<SaisieDeLEcran>())
+  const repartir = useCallback((saisie: SaisieDeLEcran, illisible = false) => {
+    const g = ecrans.current.find((x) => x.saisie === saisie)
+    if (!g) return
+    abandonnees.current.add(saisie)
+    const gardee = depot?.prendre(g.proc.code, g.contexte)
+    if (illisible) ecrans.current = ecrans.current.map((x) => (x === g ? { ...ecranNeuf(g.proc, new SaisieDeLEcran(gardee, true)), ouvert: g.ouvert } : x))
+    else {
+      saisie.abandonner()
+      depot?.deposer(g.proc.code, g.contexte, null)
+      ecrans.current = ecrans.current.filter((x) => x !== g)
+    }
     redessiner()
-  }, [])
-  // Ce qui est commence dans une affaire (le Fil), range par code d'onglet : il revient avec elle.
-  const [affaires] = useState(() => new SaisieDeLEcran())
+  }, [depot])
+  // Ce qui est commence dans une affaire (le Fil) revient avec elle ; la phrase de « Signaler un défaut » et le complement
+  // d'un signalement, avec leur boite (saisiesAnnexes.ts).
+  const annexes = useMemo(() => new SaisiesAnnexes(depot), [depot])
+  const affaire = v.dossier?.numero ?? null
+  const affaireMontree = useRef(affaire)
+  affaireMontree.current = affaire
+  const repartirAnnexe = (ecran: string, contexte: string) => () => { annexes.oublier(ecran, contexte); redessiner() }
+  // Un objet neuf a chaque dessin, expres : la page redessinee peut avoir change la saisie d'un objet.
+  const annexesDeLaPage = { de: (ecran: string, contexte: string) => annexes.de(ecran, contexte), repartir: repartirAnnexe }
+  // Une autre fenetre, ou le serveur revenu d'une panne : l'ecran d'ici qui n'a rien commence reprend ce qui est garde.
+  useEffect(() => depot?.ecouter((c) => {
+    if (annexes.changee(c.ecran, c.contexte, c.quoi, c.refus, c.ecran === AFFAIRE && c.contexte === affaireMontree.current)) redessiner()
+    const g = ecrans.current.find((x) => x.proc.code === c.ecran && x.contexte === c.contexte)
+    if (!g) return
+    if (c.quoi === 'jugee') { g.saisie.juger(c.refus); return }
+    if (g.ouvert && (g.saisie.enCours() || c.quoi === 'effacee')) return
+    ecrans.current = ecrans.current.filter((x) => x !== g)
+    redessiner()
+  }), [annexes, depot])
 
   // Le C# sait quels onglets portent une saisie en cours : il ne les sort pas dans une autre fenetre, dont la page neuve ne l'aurait pas
-  // (Pont/PlanTravail.cs, DetacherOnglet), et garde la fenetre d'un onglet sorti qui en porte une (FenetreVue).
+  // (Pont/PlanTravail.cs, DetacherOnglet), et garde la fenetre d'un onglet sorti qui en porte une (FenetreVue). Une saisie gardee en entier
+  // suit son onglet : elle ne le retient pas.
   const ouverts = ecrans.current.filter((g) => g.ouvert)
   const annoncees = useRef('')
   const annoncer = useCallback(() => {
     const codes = [...new Set([
-      ...ecrans.current.filter((g) => g.ouvert && g.saisie.enCours()).map((g) => g.proc.code),
-      ...affaires.cles().map((cle) => cle.split('\u0000')[0]!),
+      ...ecrans.current.filter((g) => g.ouvert && g.saisie.enCours() && !(depot && g.saisie.entiere())).map((g) => g.proc.code),
+      ...annexes.affairesRetenues().map((numero) => 'AFFAIRE:' + numero),
     ])].sort()
     if (codes.join() === annoncees.current) return
     annoncees.current = codes.join()
     gestePlan('saisiesEnCours', codes)
-  }, [affaires, gestePlan])
+  }, [annexes, depot, gestePlan])
+  // Chaque changement part au C#, qui le retient aussitot et le groupe (Pont/SaisiesServeur.cs). Une fois par tour de boucle : un geste qui
+  // change plusieurs brouillons n'en depose que le resultat.
+  const aDeposer = useRef(new Set<EcranGarde>())
+  const deposer = useCallback((g: EcranGarde) => {
+    if (!depot || aDeposer.current.has(g)) return
+    aDeposer.current.add(g)
+    queueMicrotask(() => {
+      aDeposer.current.delete(g)
+      const contenu = g.saisie.contenu()
+      if (contenu !== undefined && !abandonnees.current.has(g.saisie)) depot.deposer(g.proc.code, g.contexte, contenu, g.saisie.prendrePresse())
+    })
+  }, [depot])
   const suivis = ouverts.map((g) => g.id).join()
   useEffect(() => {
+    annexes.surChangement = annoncer
     annoncer()
-    const fins = [affaires, ...ecrans.current.map((g) => g.saisie)].map((s) => s.abonner(annoncer))
+    const fins = ecrans.current.map((g) => {
+      deposer(g)   // un ecran a pu commencer sa saisie en se montant, avant cette ecoute
+      return g.saisie.abonner(() => { deposer(g); annoncer() })
+    })
     return () => { for (const fin of fins) fin() }
-  }, [annoncer, affaires, suivis])
+  }, [annoncer, deposer, annexes, suivis])
 
   return (
     <div data-rig-theme={v.theme}
          style={{ background: 'var(--rig-fond)', color: 'var(--rig-texte)', height: '100vh', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <div className="rig-filet-marque"></div>
-      <ThemeRig theme={v.theme} panneaux={v.panneaux} />
+      <ThemeRig theme={v.theme} panneaux={v.panneaux} icones={v.icones} />
       {/* JARVITEL, AU-DESSUS DES ONGLETS (14/12/2026) : son champ toujours visible,
           l'echange se deplie dessous sans couvrir la fenetre d'un voile ; au bout
-          de la ligne, la roue « Paramètres » et les boutons de la fenetre. */}
-      {v.barre && <BarreJarvitel ecran={ecranOuvert} ecranParametres={v.ecranParametres} geste={geste} plan={gestePlan} />}
+          de la ligne, les boutons de la fenetre. */}
+      {v.barre && <BarreJarvitel ecran={ecranOuvert} geste={geste} depot={depot} />}
       {/* LA BARRE DES ONGLETS, « comme Brave » : les onglets (glisser pour
           reordonner, hors de la fenetre pour sortir l'onglet sur un autre
           ecran). */}
@@ -153,7 +209,7 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
       {v.avisOnglets && <p className="rig-avis-onglets" role="alert">{v.avisOnglets}</p>}
       {/* Ouverte depuis la barre de l'accueil, la palette est la liste deroulante
           de cette barre : c'est l'accueil qui la dessine. */}
-      {v.accueil && <Accueil vue={v.accueil} geste={geste} theme={v.theme} couvert={Boolean(v.proc || v.dossier)} palette={v.palette?.ancree ? v.palette : null} plan={gestePlan} />}
+      {v.accueil && <Accueil vue={v.accueil} geste={geste} theme={v.theme} couvert={Boolean(v.proc || v.dossier)} palette={v.palette?.ancree ? v.palette : null} plan={gestePlan} ecranScanners={v.ecranParametres} />}
       {/* ECRANS DE PROCEDURE : le cadre est commun, l'ecran vient de l'aiguillage.
           Ceux des onglets ouverts, et ceux dont la saisie n'est pas finie, restent
           montes, caches hors de leur onglet (ecransGardes.ts). */}
@@ -163,12 +219,12 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
       ))}
       {/* VISIONNEUSE DOCUMENTAIRE (esprit VGED) */}
       {/* Les raccourcis d'une lettre de l'affaire ne jouent que si rien n'est ouvert par-dessus. */}
-      {v.dossier && (
-        <SaisieCourante.Provider value={affaires}>
+      {v.dossier && (!saisies || depot) && (
+        <SaisieCourante.Provider value={annexes.de(AFFAIRE, v.dossier.numero)}><RepartirAVide.Provider value={repartirAnnexe(AFFAIRE, v.dossier.numero)}>
           <Visionneuse dossier={v.dossier} pagination={v.pagination} defilement={v.defilement}
                        defilementJoue={defilementJoue} plan={gestePlan}
                        clavier={!(v.palette || v.impression || v.envoiMail || v.nouveau || v.menuNoeud || v.ecritureCourrier)} />
-        </SaisieCourante.Provider>
+        </RepartirAVide.Provider></SaisieCourante.Provider>
       )}
       {v.impression && <Impression vue={v.impression} plan={gestePlan} />}
       {v.envoiMail && <EnvoiMail vue={v.envoiMail} plan={gestePlan} />}
@@ -178,7 +234,9 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
       {/* LA PALETTE Ctrl K, par-dessus tout le reste (sauf accrochee a la barre de l'accueil). */}
       {v.palette && !(v.palette.ancree && v.accueil) && <Palette vue={v.palette} plan={gestePlan} />}
       {/* SIGNALER UN DEFAUT (SOC-022 CA06) : fermee tant que l'agent ne l'ouvre pas, dans chaque fenetre. */}
-      <SignalementDefaut ecran={ecranOuvert} />
+      <SaisieCourante.Provider value={annexes.de(SIGNALEMENT, '')}><RepartirAVide.Provider value={repartirAnnexe(SIGNALEMENT, '')}>
+        <AnnexesDeLaPage.Provider value={annexesDeLaPage}><SignalementDefaut ecran={ecranOuvert} /></AnnexesDeLaPage.Provider>
+      </RepartirAVide.Provider></SaisieCourante.Provider>
     </div>
   )
 }

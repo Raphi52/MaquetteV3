@@ -35,7 +35,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///        OPE_EVENEMENT.cs:113-148) ; jamais deux fois le meme, deux codes d'exercice, ni deux codes BODACC (ETP_DEPOT.OnCodeEvenementChanged,
 ///        ETP_DEPOT.cs:624-671, messages au mot pres) ; un code de beneficiaires effectifs (BEN, BENH, BENM) se depose par « Dépôts
 ///        bénéficiaires » (PROC_DASBEN, son ecran V3 : EcrivainDepotsBeneficiaires.cs) ;
-///     4. les actes : piece obligatoire (v2.ABREGE_PIECE) et date de l'acte obligatoire -- sauf en refus et reclamation (OPE_ACTE_DEPOSE.cs:182-183) ;
+///     4. les actes : piece obligatoire (rcs.TypeActe) et date de l'acte obligatoire -- sauf en refus et reclamation (OPE_ACTE_DEPOSE.cs:182-183) ;
 ///     5. l'exercice (ETP_DEPOT.DoVerifier, ETP_DEPOT.cs:484-503) : NACO exige la case « Non-approbation des comptes » sur l'exercice designe ;
 ///        PEEXE, PEXE et EXER, une date de cloture modifiee ; l'exercice designe par sa date de cloture est un exercice non depose du dossier
 ///        (vide : l'exercice neuf de la grille, ETP_DEPOT._InitExercices, :776-783) ; un non-inscrit n'a pas d'exercice ;
@@ -451,14 +451,14 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         var (categorie, serie, inpi) = DepotsRcsV2.NumerotationDepotActes(entite);
         var enPlus = new Dictionary<string, object?>
         {
-            ["DPTRC_DATE_MAJ_INTERG"] = jour, ["DPTRC_DATE_MAJ_INFOG"] = jour, ["DPTRC_DATE_MODIF_FLAG_TRANS"] = geste.Maintenant,
-            ["DPTRC_SANS_BODACC"] = false, ["DPTRC_DIFFUSABILITE_CONFIDENTIELLE"] = false, ["DPTRC_DISPENSE_ANNEXE"] = false,
-            ["DPTRC_RESULTAT_CONFIDENTIEL"] = false,
+
+            ["EstSansBodacc"] = false, ["EstConfidentiel"] = false, ["EstDispenseAnnexe"] = false,
+            ["EstResultatConfidentiel"] = false,
         };
-        if (idExercice is { } ex) enPlus["DPTRC_ID_EXRCC"] = ex;
-        var colonnesDepot = await EditionsV2.ColonnesAsync(geste, "v2.DEPOT_RCS", ct);
+        if (idExercice is { } ex) enPlus["IdExercice"] = ex;
+        var colonnesDepot = await EditionsV2.ColonnesAsync(geste, "rcs.Depot", ct);
         var (depot, refus) = await DepotsRcsV2.EcrireAsync(geste, new DepotsRcsV2.DepotSaisi(CodeProcessus, entite, dateArrivee, dateDepot, categorie, serie,
-            inpi, gratuit, SaisieSimplifiee: true, EtatVax: "0101", evenements[0].Code, evenements[0].DateEffet, evenements[0].Texte, actes[0].Abrege,
+            inpi, gratuit, SaisieSimplifiee: true, evenements[0].Code, evenements[0].DateEffet, evenements[0].Texte, actes[0].Abrege,
             actes[0].Date, actes[0].Description)
         {
             DepotEnPlus = enPlus.Where(c => colonnesDepot.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value),
@@ -605,14 +605,14 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
     private static async Task<bool> GratuitInpiAsync(GesteEnCours geste, IEnumerable<DepotsRcsV2.EvenementDepose> evenements, CancellationToken ct)
     {
         if (evenements.Any(e => CodesInpiGratuit.Contains(e.Code))) return true;
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_EVENEMENT_RCS", "R_CODEEVENEM_TYPE_INS_RCS", ct)
-            || !await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_EVENEMENT_RCS", "R_CODEEVENEM_MOTIF_IMMAT", ct))
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeEvenementRegistre", "TypeInscription", ct)
+            || !await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeEvenementRegistre", "MotifImmatriculation", ct))
             return false;
         foreach (var e in evenements)
         {
             await using var r = await geste.LireAsync("""
-                SELECT 1 FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = @c AND R_CODEEVENEM_TYPE_INS_RCS = 'I'
-                       AND ISNULL(R_CODEEVENEM_MOTIF_IMMAT, '') IN ('C', 'E', '')
+                SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = @c AND TypeInscription = 'I'
+                       AND ISNULL(MotifImmatriculation, '') IN ('C', 'E', '')
                 """, ct, new SqlParameter("@c", e.Code));
             if (await r.ReadAsync(ct)) return true;
         }
@@ -627,17 +627,17 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
     private static async Task<string?> CodeUtilisableAsync(GesteEnCours geste, string code, DepotsRcsV2.EntiteRcs? entite, CancellationToken ct)
     {
         if (!await DepotsRcsV2.CodeEvenementExisteAsync(geste, code, ct)) return $"Code de l'évènement inconnu dans la base du greffe : « {code} ».";
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVENEMENT_RCS", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.TypeEvenementRegistre", ct);
         var filtres = new List<string>();
-        if (colonnes.Contains("R_CODEEVENEM_UTILISABLE_SAISIE")) filtres.Add("ISNULL(R_CODEEVENEM_UTILISABLE_SAISIE, 0) = 1");
+        if (colonnes.Contains("EstActif")) filtres.Add("ISNULL(EstActif, 0) = 1");
         if (entite is { EstDossier: true } d)
         {
-            if (colonnes.Contains("R_CODEEVENEM_TYPE_RCS")) filtres.Add("ISNULL(R_CODEEVENEM_TYPE_RCS, '') LIKE '%' + @t + '%'");
-            if (colonnes.Contains("R_CODEEVENEM_COMPA_ACTIVITE"))
-                filtres.Add(d.TypeRcs is "A1" or "A2" ? "ISNULL(R_CODEEVENEM_COMPA_ACTIVITE, '') <> 'DCA'" : "ISNULL(R_CODEEVENEM_COMPA_ACTIVITE, '') LIKE '%DACT%'");
+            if (colonnes.Contains("TypesRcs")) filtres.Add("ISNULL(TypesRcs, '') LIKE '%' + @t + '%'");
+            if (colonnes.Contains("ActivitesCompatibles"))
+                filtres.Add(d.TypeRcs is "A1" or "A2" ? "ISNULL(ActivitesCompatibles, '') <> 'DCA'" : "ISNULL(ActivitesCompatibles, '') LIKE '%DACT%'");
         }
         if (filtres.Count == 0) return null;
-        await using var r = await geste.LireAsync($"SELECT 1 FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = @c AND {string.Join(" AND ", filtres)}", ct,
+        await using var r = await geste.LireAsync($"SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = @c AND {string.Join(" AND ", filtres)}", ct,
             new SqlParameter("@c", code), new SqlParameter("@t", entite?.TypeRcs ?? ""));
         return await r.ReadAsync(ct) ? null
             : $"Le code « {code} » n'est pas proposé pour ce dépôt (utilisable en saisie, du type RCS {entite?.TypeRcs}, compatible avec l'activité du dossier).";
@@ -647,10 +647,10 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
     private static async Task<ExerciceLu?> ExerciceNonDeposeAsync(GesteEnCours geste, int dossier, DateTime cloture, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, ISNULL(EXRCC_TYPE_EXERCICE, '') AS Type,
-                   CONVERT(bit, ISNULL(EXRCC_DEROGATION_CLOTURE, 0)) AS Derogation
-            FROM v2.EXERCICE WITH (UPDLOCK) WHERE EXRCC_ID_DSRCS = @d AND EXRCC_DATE_CLOTURE = @c AND ISNULL(EXRCC_DEPOSE, 0) = 0
-            ORDER BY EXRCC_ID_EXRCC
+            SELECT TOP (1) Id AS EXRCC_ID_EXRCC, DateCloture AS EXRCC_DATE_CLOTURE, ISNULL(TypeExercice, '') AS Type,
+                   CONVERT(bit, ISNULL(EstClotureDerogatoire, 0)) AS Derogation
+            FROM rcs.Exercice WITH (UPDLOCK) WHERE IdDossier = @d AND DateCloture = @c AND ISNULL(EstDepose, 0) = 0
+            ORDER BY Id
             """, ct, new SqlParameter("@d", dossier), new SqlParameter("@c", cloture.Date));
         return await r.ReadAsync(ct) ? new ExerciceLu(r.GetInt32(0), r.GetDateTime(1).Date, FormeLigne.Texte(r, "Type"), r["Derogation"] is true) : null;
     }
@@ -663,38 +663,37 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
     private static async Task<(int Id, TraceGeste Trace)> EcrireExerciceAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs dossier, string code,
         ExerciceLu? exercice, DateTime? cloture, DateTime? nouvelle, bool nonApprobation, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EXERCICE", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.Exercice", ct);
         var date = nouvelle ?? exercice?.Cloture ?? cloture!.Value;
         var modifiee = nouvelle is { } n && n != (exercice?.Cloture ?? cloture);
         var derogatoire = modifiee && code is "PEXE" or "PEEXE";
         var valeurs = new Dictionary<string, object?>();
         if (modifiee)
         {
-            valeurs["EXRCC_DATE_CLOTURE"] = date;
-            valeurs["EXRCC_DATE_LIMITE_AGO"] = date.AddMonths(6);
-            valeurs["EXRCC_LIMITE_DEPOT"] = date.AddMonths(8);
+            valeurs["DateCloture"] = date;
+            valeurs["DateLimiteAssemblee"] = date.AddMonths(6);
+            valeurs["DateLimiteDepot"] = date.AddMonths(8);
         }
-        if (derogatoire) { valeurs["EXRCC_DEROGATION_CLOTURE"] = true; valeurs["EXRCC_TYPE_EXERCICE"] = "3"; }
-        if (code == "NACO") valeurs["EXRCC_NON_APPROBATION_COMPTES"] = nonApprobation;
+        if (derogatoire) { valeurs["EstClotureDerogatoire"] = true; valeurs["TypeExercice"] = "3"; }
+        if (code == "NACO") valeurs["EstNonApprouve"] = nonApprobation;
         var objet = $"l'exercice clos le {date:dd/MM/yyyy} du dossier {FormeLigne.NumeroGestion(dossier.Numero)}";
         var apres = valeurs.ToDictionary(v => v.Key.Replace("EXRCC_", "", StringComparison.Ordinal),
             v => v.Value switch { DateTime d => d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), bool b => b ? "oui" : "non", _ => v.Value?.ToString() ?? "" });
         if (exercice is null)
         {
-            valeurs["EXRCC_ID_DSRCS"] = dossier.Id;
-            valeurs["EXRCC_DATE_CLOTURE"] = date;
-            valeurs["EXRCC_NUM_ORDRE"] = (short)1;
-            valeurs.TryAdd("EXRCC_TYPE_EXERCICE", "2");
-            valeurs["EXRCC_ETAT_DCA"] = "00";
-            valeurs["EXRCC_ETAT_INFO"] = "1";
-            valeurs["EXRCC_DEPOSE"] = false;
-            var id = await geste.InsererAsync("v2.EXERCICE", "EXRCC_ID_EXRCC",
+            valeurs["IdDossier"] = dossier.Id;
+            valeurs["DateCloture"] = date;
+            valeurs["Ordre"] = (short)1;
+            valeurs.TryAdd("TypeExercice", "2");
+            valeurs["EtatDca"] = "00";
+            valeurs["EstDepose"] = false;
+            var id = await geste.InsererAsync("rcs.Exercice", "Id",
                 valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             return (id, new TraceGeste("dossier", objet, id.ToString(CultureInfo.InvariantCulture), "a cree", null, apres));
         }
         var aEcrire = valeurs.Where(v => colonnes.Contains(v.Key)).ToList();
         if (aEcrire.Count > 0)
-            await geste.EcrireAsync($"UPDATE v2.EXERCICE SET {string.Join(", ", aEcrire.Select((v, i) => $"{v.Key} = @v{i}"))} WHERE EXRCC_ID_EXRCC = @id", ct,
+            await geste.EcrireAsync($"UPDATE rcs.Exercice SET {string.Join(", ", aEcrire.Select((v, i) => $"{v.Key} = @v{i}"))} WHERE Id = @id", ct,
                 [.. aEcrire.Select((v, i) => new SqlParameter($"@v{i}", v.Value ?? DBNull.Value)), new SqlParameter("@id", exercice.Id)]);
         return (exercice.Id, new TraceGeste("dossier", objet, exercice.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
             new Dictionary<string, string> { ["DATE_CLOTURE"] = exercice.Cloture.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) }, apres));

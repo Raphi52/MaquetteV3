@@ -439,11 +439,11 @@ describe('EcranCommandesWeb', () => {
     }
   })
 
-  it('chaque panneau porte la portee .rig-panneau ; « Selon le theme », sa matiere est le verre d\'avant, a l\'identique', async () => {
+  it('chaque panneau porte la portee .rig-panneau ; « Selon le theme », sa matiere est pleine, sans flou', async () => {
     // Le reglage « Panneaux » de l'accueil vaut pour Commandes web (plan-206476cf, 19/12/2026) : la recherche, le bandeau, la liste,
     // la commande ouverte et les familles sont peints par la portee partagee (wwwroot/rig-panneaux.css), plus par un verre propre a
-    // l'ecran. En « Selon le theme », la matiere composee doit rester celle de la maquette 6 : la surface du theme a 70 %, le flou de
-    // 12 px, le filet, l'ombre et le halo d'avant (texte de --tcw-verre, --tcw-verre-filet et --tcw-verre-ombre au commit c89ecb37).
+    // l'ecran. « Selon le theme » a pris la matiere de l'ancien « Sombre » (demande du 22/12/2026, conv-3101) : une surface pleine, sans
+    // flou ; le filet, l'ombre et le halo restent ceux de la maquette 6.
     session({ ...vueDeBase(), panneau: panneau() })
     const { container } = render(<EcranCommandesWeb />)
     await screen.findByRole('button', { name: 'Fermer' })
@@ -470,8 +470,8 @@ describe('EcranCommandesWeb', () => {
         const v = valeur(nom) ?? racine(nom)
         return v === undefined ? tout : deplier(v)
       })
-      expect(deplier(valeur('background') ?? ''), selecteur).toBe('color-mix(in srgb, var(--rig-surface) 70%, transparent)')
-      expect(deplier(valeur('backdrop-filter') ?? ''), selecteur).toBe('blur(12px) saturate(1.35)')
+      expect(deplier(valeur('background') ?? ''), selecteur).toBe('color-mix(in srgb, var(--rig-surface) 100%, transparent)')
+      expect(deplier(valeur('backdrop-filter') ?? ''), selecteur).toBe('none')
       expect(deplier(ombre), selecteur).toBe('inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 75%, transparent), '
         + '0 12px 28px -14px color-mix(in srgb, var(--rig-texte) 45%, transparent), 0 0 26px -6px var(--rig-panneau-halo)')
     }
@@ -479,9 +479,9 @@ describe('EcranCommandesWeb', () => {
     expect(accueil).not.toMatch(/--tcw-verre/)
   })
 
-  it('en panneaux clairs et sombres, les dates, les alertes et les marques ecrites dans une teinte se lisent sur le panneau (4,5:1)', async () => {
+  it('en panneaux pleins, les dates, les alertes et les marques ecrites dans une teinte se lisent sur le panneau (4,5:1)', async () => {
     // Les textes « encres » de l'ecran melangent une teinte au texte : color-mix(in srgb, var(--x) N%, var(--rig-texte)) dans
-    // rig-accueil.css (CharteCheck les mesure deja sur chaque theme, en « Selon le theme »). Dans un panneau clair ou sombre, la teinte
+    // rig-accueil.css (CharteCheck les mesure deja sur chaque theme, en « Verre »). Dans un panneau plein, la teinte
     // et le texte sont ceux que le panneau re-declare (jetonsDuPanneau) : chaque melange y est mesure, theme par theme.
     const accueil = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
     const regles = [...accueil.matchAll(/[^{}]*rig-tcw[^{}]*\{([^{}]*)\}/g)].map((m) => m[1]!).join('\n')

@@ -142,7 +142,7 @@ public static partial class CopieV2
             await ExecuterAsync(cn, $"IF SCHEMA_ID(N'{s.Replace("'", "''")}') IS NULL EXEC(N'CREATE SCHEMA {Ddl.Q(s).Replace("'", "''")}');", ct);
 
         var copiees = tables.ToDictionary(t => t.Id);
-        var enCopie = tables.ToDictionary(t => t.Id, t => TableEnCopie.Preparer(t));
+        var enCopie = tables.ToDictionary(t => t.Id, t => TableEnCopie.Preparer(t, schema.Index.FirstOrDefault(i => i.Table == t.Id && i.Type == 1)));
         var fermeture = o.MaxLignes is not null && o.FermerSurLesCles
             ? new FermetureSurLesCles(schema, enCopie.ToDictionary(e => e.Key, e => e.Value.Colonnes),
                                       LiensNommes(schema, rapport, o.Elargir?.LiensNonDeclares, "non declare"),
@@ -359,11 +359,24 @@ public static partial class CopieV2
         public long Lignes { get; set; }
         /// <summary>Cree la table juste avant sa premiere ligne (la base d'attente d'un complement) ; null : elle existe.</summary>
         public Func<Task>? Creer { get; set; }
+        /// <summary>
+        /// Les colonnes qui rangent la table (son index groupe) et leur sens, quand .NET les trie comme SQL Server : nombres et dates (un texte suit
+        /// son classement, un identifiant unique son ordre propre). Vide : la table n'est pas rangee, ou un lot ne se trie pas ici.
+        /// </summary>
+        public IReadOnlyList<(string Colonne, bool Descendant)> Rangement { get; init; } = [];
 
-        public static TableEnCopie Preparer(TableSql t)
+        private static readonly HashSet<string> TriesPareil = new(StringComparer.OrdinalIgnoreCase)
+            { "tinyint", "smallint", "int", "bigint", "decimal", "numeric", "money", "smallmoney", "date", "datetime", "datetime2", "smalldatetime" };
+
+        public static TableEnCopie Preparer(TableSql t, IndexSql? groupe = null)
         {
             var colonnes = t.Colonnes.Where(c => !c.Calculee).ToList();
-            return new TableEnCopie { Table = t, Colonnes = colonnes, Selection = [.. colonnes.Select(c => Ddl.Q(c.Nom))] };
+            var cles = groupe?.Colonnes.Where(c => !c.Inclus).Select(c => (c.Colonne, c.Descendant)).ToList() ?? [];
+            return new TableEnCopie
+            {
+                Table = t, Colonnes = colonnes, Selection = [.. colonnes.Select(c => Ddl.Q(c.Nom))],
+                Rangement = cles.All(k => colonnes.Any(c => c.Nom == k.Colonne && !c.AccepteNull && TriesPareil.Contains(c.Type))) ? cles : [],
+            };
         }
     }
 
@@ -411,12 +424,19 @@ public static partial class CopieV2
             BatchSize = tailleLot,
         };
         foreach (var c in e.Colonnes) bulk.ColumnMappings.Add(c.Nom, c.Nom);
+        // Le lot part trie, et le dit. fix-ok: cause mesuree le 23/12/2026 (conv-3072) : sans cet ordre, SQL Server trie lui-meme ce qui entre dans une table
+        // rangee par sa cle, et reserve la memoire du tri pour des milliers de lignes de sa largeur : 325 Mo pour UNE ligne de DEMAT_LIASSE_CFE. Le SQL Server du
+        // poste, a court de memoire, a tenu un complement 18 minutes en attente (RESOURCE_SEMAPHORE), et derriere son verrou celui d'une autre copie de travail.
+        foreach (var (colonne, descendant) in e.Rangement)
+            bulk.ColumnOrderHints.Add(colonne, descendant ? SortOrder.Descending : SortOrder.Ascending);
+        var ordre = string.Join(", ", e.Rangement.Select(c => $"[{c.Colonne.Replace("]", "\\]")}] {(c.Descendant ? "DESC" : "ASC")}"));
 
         long lues = 0, ecrites = 0, octets = 0;
         async Task EcrireLotAsync()
         {
             if (e.Creer is { } creer) { e.Creer = null; await creer(); }
-            await bulk.WriteToServerAsync(lot, ct);
+            if (ordre.Length == 0) await bulk.WriteToServerAsync(lot, ct);
+            else await bulk.WriteToServerAsync(lot.Select("", ordre), ct);
             lot.Clear();
             octets = 0;
         }

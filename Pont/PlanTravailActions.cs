@@ -169,11 +169,10 @@ public sealed partial class SessionPlanTravail
                 ImpressionDe = $"Arborescence du dossier {d.Numero}";
                 break;
             case ActionsDossier.EnvoyerDossier:
-                OuvrirEnvoiMail();
                 // Le dossier ENTIER, comme « Envoyer par mail » d'un dossier du classeur (PiecesDe) :
                 // toutes les pieces que ce login peut voir, pas celles que le mode tache montre
                 // (004151 annoncait « 2 pieces », parcours du lot 6).
-                EnvoiDe = $"Dossier entier {d.Numero} ({NombreDePieces(PiecesDe(Arbre).Count)})";
+                OuvrirEnvoiMail($"Dossier entier {d.Numero} ({NombreDePieces(PiecesDe(Arbre).Count)})", "Dossier entier");
                 break;
             case ActionsDossier.CopierNumero or ActionsDossier.CopierSiren:
                 // Le presse-papiers est celui de la page : elle copie sans remonter le geste.
@@ -301,8 +300,9 @@ public sealed partial class SessionPlanTravail
     /// <summary>
     /// Le courrier en saisie avant d'etre ecrit, comme les etapes Destinataire et Envoi de PROC_COURRIER puis le tableau d'edition lot 2 de RIG v2 :
     /// le destinataire (un dossier RCS : la societe a l'adresse de sa page, modifiable ; une instance : a choisir, RIG v2 le fait choisir), le texte
-    /// d'un courrier libre, le canal (courrier ou courriel) et, par courriel, l'adresse et le modele de courriel du greffe. Garde apres un refus :
-    /// un nouveau clic sur le meme courrier du meme dossier rouvre la saisie telle qu'elle etait.
+    /// d'un courrier libre, le canal (courrier ou courriel) et, par courriel, l'adresse et le modele de courriel du greffe. Ce que l'agent y change est
+    /// garde (Pont/PlanTravailSaisies.cs) : fermee, refusee par le serveur, ou le programme rouvert, un clic sur le meme courrier du meme dossier la
+    /// rouvre remplie. Ce qu'il n'a pas touche se relit dans le dossier.
     /// </summary>
     private sealed class SaisieCourrier(DossierDuGreffe reel, CourriersProposes proposes, ModeleCourrierLu modele, int numero)
     {
@@ -310,79 +310,97 @@ public sealed partial class SessionPlanTravail
         public CourriersProposes Proposes { get; } = proposes;
         public ModeleCourrierLu Modele { get; } = modele;
         public int Numero { get; } = numero;
-        public bool Ouverte { get; set; } = true;
-        public string Destinataire { get; set; } = "";
-        public string Adresse { get; set; } = "";
-        public string Texte { get; set; } = "";
-        public string Canal { get; set; } = RoutesCourriers.CanalCourrier;
-        public string Courriel { get; set; } = "";
-        public string ModeleCourriel { get; set; } = "";
-        public bool Pour(DossierDuGreffe r, string code) => r.Greffe == Reel.Greffe && r.Affaire.Numero == Reel.Affaire.Numero && code == Modele.Code;
+        public string Contexte => $"{Reel.Affaire.Numero}|{Modele.Code}";
+        /// <summary>Les champs que l'agent a changes, par nom.</summary>
+        public Dictionary<string, string> Champs { get; set; } = [];
+        public string? Reprise { get; set; }
+
+        public string this[string champ]
+        {
+            get => Champs.GetValueOrDefault(champ) ?? Depart(champ);
+            set { if (value == Depart(champ)) Champs.Remove(champ); else Champs[champ] = value; }
+        }
+
+        // Un dossier RCS : la societe a l'adresse de sa page (l'etablissement referent, lot 18) ; une affaire judiciaire n'en porte pas.
+        private string Depart(string champ) => champ switch
+        {
+            "destinataire" => Reel.Lu?.Designation ?? "",
+            "adresse" => Reel.Lu?.Identite.Adresse ?? "",
+            "canal" => RoutesCourriers.CanalCourrier,
+            _ => "",
+        };
     }
 
+    /// <param name="Parti">Envoye au serveur, dont la reponse n'est pas (encore) la : l'agent verifie avant de l'ecrire une seconde fois.</param>
+    private sealed record CourrierGarde(Dictionary<string, string> Champs, bool Parti);
+
+    /// <summary>La fenetre « Écrire » ouverte ; null, fermee.</summary>
     private SaisieCourrier? CourrierEnSaisie;
     private int SaisiesDeCourrier;
 
     private void OuvrirSaisieCourrier(DossierDuGreffe reel, CourriersProposes proposes, ModeleCourrierLu modele)
     {
-        if (CourrierEnSaisie is { } s && s.Pour(reel, modele.Code))
-        {
-            s.Ouverte = true;
-            return;
-        }
-        CourrierEnSaisie = new SaisieCourrier(reel, proposes, modele, ++SaisiesDeCourrier)
-        {
-            // Un dossier RCS : la societe a l'adresse de sa page (l'etablissement referent, lot 18) ; une affaire judiciaire n'en porte pas.
-            Destinataire = reel.Lu?.Designation ?? "", Adresse = reel.Lu?.Identite.Adresse ?? "",
-        };
+        var s = CourrierEnSaisie = new SaisieCourrier(reel, proposes, modele, ++SaisiesDeCourrier);
+        if (SaisieTenue.Reprendre<CourrierGarde>(SaisieTenue.Courrier, s.Contexte) is not var (garde, le)) return;
+        if (garde is null) { s.Reprise = SaisieTenue.Illisible(le); return; }
+        s.Champs = garde.Champs;
+        // Un modele de courriel retire depuis par le greffe est a choisir de nouveau.
+        if (proposes.ModelesCourriel?.Any(m => m.Type == s["modeleCourriel"]) != true) s.Champs.Remove("modeleCourriel");
+        s.Reprise = garde.Parti
+            ? $"Ce courrier est parti à l’écriture {SaisieTenue.Du(le)}, sans réponse reçue : vérifiez les pièces du dossier avant de l’écrire de nouveau."
+            : $"Votre saisie {SaisieTenue.Du(le)} est revenue, le courrier n’est pas écrit.";
+    }
+
+    private static void GarderCourrier(SaisieCourrier s, bool parti = false)
+        => SaisieTenue.Garder(SaisieTenue.Courrier, s.Contexte, parti || s.Champs.Count > 0 ? new CourrierGarde(s.Champs, parti) : null, toutDeSuite: parti);
+
+    /// <summary>« Repartir à vide » : la meme fenetre, telle qu'au premier clic.</summary>
+    private void RepartirCourrier()
+    {
+        if (CourrierEnSaisie is not { } s) return;
+        SaisieTenue.Garder<CourrierGarde>(SaisieTenue.Courrier, s.Contexte, null);
+        OuvrirSaisieCourrier(s.Reel, s.Proposes, s.Modele);
     }
 
     /// <summary>Un champ de la fenetre « Écrire » change (gestes « courrier… » de la page).</summary>
     private void ChangerSaisieCourrier(string champ, string valeur)
     {
-        if (CourrierEnSaisie is not { Ouverte: true } s) return;
-        switch (champ)
-        {
-            case "destinataire": s.Destinataire = valeur; break;
-            case "adresse": s.Adresse = valeur; break;
-            case "texte": s.Texte = valeur; break;
-            case "canal": s.Canal = valeur == RoutesCourriers.CanalCourriel ? RoutesCourriers.CanalCourriel : RoutesCourriers.CanalCourrier; break;
-            case "courriel": s.Courriel = valeur; break;
-            case "modeleCourriel": s.ModeleCourriel = valeur; break;
-        }
-    }
-
-    private void FermerSaisieCourrier()
-    {
-        if (CourrierEnSaisie is { } s) s.Ouverte = false;
+        if (CourrierEnSaisie is not { } s) return;
+        s[champ] = champ == "canal" && valeur != RoutesCourriers.CanalCourriel ? RoutesCourriers.CanalCourrier : valeur;
+        GarderCourrier(s);
     }
 
     /// <summary>« Écrire » : la saisie part au serveur, qui la controle (destinataire, adresse, regles du courriel de RIG v2) ; la fenetre se ferme,
     /// la colonne du document montre le PDF ou le refus.</summary>
     private void ValiderSaisieCourrier()
     {
-        if (!EcritureDuCourrier.IsCompleted || CourrierEnSaisie is not { Ouverte: true } s
+        if (!EcritureDuCourrier.IsCompleted || CourrierEnSaisie is not { } s
             || Base() is not (var serveur, var greffe) || greffe != s.Reel.Greffe) return;
-        s.Ouverte = false;
-        var courriel = s.Canal == RoutesCourriers.CanalCourriel;
+        CourrierEnSaisie = null;
+        GarderCourrier(s, parti: true);
+        var courriel = s["canal"] == RoutesCourriers.CanalCourriel;
         LancerEcritureCourrier(serveur, greffe, s.Reel, s.Modele, new DemandeCourrier(s.Proposes.Entite, s.Proposes.IdSource, s.Modele.Code,
-            s.Destinataire, s.Adresse, s.Modele.Libre ? s.Texte : null, s.Canal, courriel ? s.Courriel : null, courriel ? s.ModeleCourriel : null));
+            s["destinataire"], s["adresse"], s.Modele.Libre ? s["texte"] : null, s["canal"], courriel ? s["courriel"] : null, courriel ? s["modeleCourriel"] : null), s);
     }
 
     /// <summary>La fenetre « Écrire » ouverte, pour la page ; null sinon.</summary>
     private EcritureCourrierVue? VueEcritureCourrier()
-        => CourrierEnSaisie is { Ouverte: true } s
-            ? new EcritureCourrierVue(s.Numero, s.Modele.Libelle, s.Proposes.Dossier, s.Modele.Libre, s.Destinataire, s.Adresse, s.Texte, s.Canal,
-                                      s.Courriel, s.ModeleCourriel, s.Proposes.ModelesCourriel ?? [])
+        => CourrierEnSaisie is { } s
+            ? new EcritureCourrierVue(s.Numero, s.Modele.Libelle, s.Proposes.Dossier, s.Modele.Libre, s["destinataire"], s["adresse"], s["texte"], s["canal"],
+                                      s["courriel"], s["modeleCourriel"], s.Proposes.ModelesCourriel ?? []) { Reprise = s.Reprise }
             : null;
 
-    /// <summary>Le courrier part au serveur : la colonne du document l'ouvre (« Écriture du courrier… »), puis montre son PDF ou le refus.</summary>
-    private void LancerEcritureCourrier(ClientServeur serveur, string greffe, DossierDuGreffe reel, ModeleCourrierLu modele, DemandeCourrier demande)
+    /// <summary>Le courrier part au serveur : la colonne du document l'ouvre (« Écriture du courrier… »), puis montre son PDF ou le refus. Un courrier créé dans
+    /// l'application (« Modèles de courriers ») est un document Word, qui s'ouvre dans son logiciel.</summary>
+    /// <param name="saisie">La fenetre « Écrire » dont il vient ; null pour un document interne, ecrit au clic.</param>
+    private void LancerEcritureCourrier(ClientServeur serveur, string greffe, DossierDuGreffe reel, ModeleCourrierLu modele, DemandeCourrier demande,
+                                        SaisieCourrier? saisie = null)
     {
         var cle = $"courrier-{++CourriersEcrits}";
+        var extension = modele.Neuf ? "doc" : "pdf";
         CourrierRedige = AccesGed.NouveauSelonNature("courrier", Jour(DateTime.Today)) with
         {
-            Libelle = $"{modele.Libelle} - {reel.Affaire.Numero}", Origine = CourriersDivers.Origine, Extension = "PDF", Pages = 0, Cle = cle,
+            Libelle = $"{modele.Libelle} - {reel.Affaire.Numero}", Origine = CourriersDivers.Origine, Extension = extension.ToUpperInvariant(), Pages = 0, Cle = cle,
         };
         FichiersDemandes[greffe + "|" + cle] = new(CourrierEnEcriture);
         ApercuNoeud = CourrierRedige;
@@ -390,12 +408,19 @@ public sealed partial class SessionPlanTravail
         ApercuPage = 1;
         ImpressionOuverte = false;
         GuideVisible = true;
-        // Un dossier RCS lu : ses pieces sont relues apres le courrier ecrit, qui rejoint son « Historique des pièces » (lot 24 : sa demande COURRIER
-        // le rattache au dossier, LecturePiecesDossier.RequeteEditions).
-        EcritureDuCourrier = EcrireCourrierAsync(serveur, greffe, cle, demande, reel.Etat == EtatDuGreffe.Lu ? reel.Affaire.Numero : null);
+        // Les pieces du dossier sont relues apres le courrier ecrit, qui rejoint son « Historique des pièces » : sa demande COURRIER le rattache a un dossier RCS
+        // (lot 24, LecturePiecesDossier.RequeteEditions), a une instance ou a une procedure collective (conv-3072, LectureDossierJudiciaire.RequeteEditions).
+        var numero = reel.Affaire.Numero;
+        Func<Task>? relire = reel.Etat switch
+        {
+            EtatDuGreffe.Lu => () => LirePiecesAsync(serveur, greffe, numero),
+            EtatDuGreffe.Judiciaire => () => RelireAffaireAsync(serveur, greffe, numero),
+            _ => null,
+        };
+        EcritureDuCourrier = EcrireCourrierAsync(serveur, greffe, cle, extension, demande, relire, saisie);
     }
 
-    private async Task EcrireCourrierAsync(ClientServeur serveur, string greffe, string cle, DemandeCourrier demande, string? piecesARelire)
+    private async Task EcrireCourrierAsync(ClientServeur serveur, string greffe, string cle, string extension, DemandeCourrier demande, Func<Task>? relire, SaisieCourrier? saisie)
     {
         var envoi = await LectureEcransMain.LireAsync(serveur, greffe, "l'écriture du courrier", async (s, g) =>
         {
@@ -409,21 +434,25 @@ public sealed partial class SessionPlanTravail
             catch (ErreurServeur e) when (e.CodeHttp is 400 or 404 && LectureEcransMain.MotifDuRefus(e) is { } motif) { return new ResultatGeste(false, motif); }
         });
         var resultat = envoi.Valeur ?? new ResultatGeste(false, envoi.Message ?? "Le serveur du greffe n'a pas répondu.");
-        Planifier(() => PoserCourrierEcrit(greffe, cle, resultat));
-        if (resultat.Fait && piecesARelire is not null) await LirePiecesAsync(serveur, greffe, piecesARelire);
+        // Ecrit, sa saisie est finie ; refuse, elle reste a corriger. Une panne ne dit pas si le serveur l'a ecrit : elle reste « partie ».
+        if (saisie is not null && envoi.Mode != "erreur")
+        {
+            if (resultat.Fait) SaisieTenue.Garder<CourrierGarde>(SaisieTenue.Courrier, saisie.Contexte, null, toutDeSuite: true);
+            else GarderCourrier(saisie);
+        }
+        Planifier(() => PoserCourrierEcrit(greffe, cle, extension, resultat));
+        if (resultat.Fait && relire is not null) await relire();
     }
 
     /// <summary>La reponse du serveur arrive : le courrier ecrit devient le document produit de son edition (lu comme une piece du greffe), ou dit
     /// qu'il n'est pas ecrit. L'agent a pu ouvrir une autre piece entre-temps : elle reste affichee.</summary>
-    private void PoserCourrierEcrit(string greffe, string cle, ResultatGeste resultat)
+    private void PoserCourrierEcrit(string greffe, string cle, string extension, ResultatGeste resultat)
     {
         var ouvert = ApercuNoeud is { } n && n.Cle == cle && ReferenceEquals(n, CourrierRedige) ? n : null;
         if (resultat is { Fait: true, Editions: [{ IdEdition: > 0 } edition, ..] })
         {
-            // Ecrit : la saisie de la fenetre « Écrire » est faite (un refus la garde, pour la corriger).
-            if (CourrierEnSaisie is { Ouverte: false }) CourrierEnSaisie = null;
             FichiersDemandes.Remove(greffe + "|" + cle);
-            DocumentsDesPieces[greffe + "|" + cle] = new DocumentLu(EtatDocument.Base, "pdf", Edition: edition.IdEdition);
+            DocumentsDesPieces[greffe + "|" + cle] = new DocumentLu(EtatDocument.Base, extension, Edition: edition.IdEdition);
             if (ouvert is null) return;
             ApercuMessage = resultat.Message;
             LireLeDocument(ouvert);

@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// et la demande. Lecteurs : LecteurDepotsActes.cs, LecteurDepotsBeneficiaires.cs ; ecrivains : EcrivainDepotsActes.cs,
 /// EcrivainDepotsBeneficiaires.cs.
 ///
-/// DANS LA BASE V3 : DOSSIER_RCS est rec.DossierRcs, ENTREPRISE rcs.Identite, ACTION_RCS rec.ActionRegistre (fiches de
+/// DANS LA BASE V3 : DOSSIER_RCS est rcs.Dossier, ENTREPRISE rcs.Identite, ACTION_RCS rcs.Action (fiches de
 /// Serveur/Recopie/FichesV3.cs) ; NON_INSCRIT, DEPOT_RCS, EVENEMENT_RCS, ACTE_DEPOSE, CODE_EVENEMENT_RCS et ABREGE_PIECE sont
 /// les tables V2 telles quelles (v2.*).
 ///
@@ -31,7 +31,7 @@ internal static class DepotsRcsV2
 {
     // ------------------------------------------------------------ LE DOSSIER OU LE NON-INSCRIT
 
-    /// <summary>Le dossier RCS (rec.DossierRcs) ou le non-inscrit (v2.NON_INSCRIT) qui recoit le depot.</summary>
+    /// <summary>Le dossier RCS (rcs.Dossier) ou le non-inscrit (v2.NON_INSCRIT) qui recoit le depot.</summary>
     internal sealed record EntiteRcs(bool EstDossier, int Id, string Numero, string TypeRcs, bool Eirl, bool PersonnePhysique,
                                      string Designation, DateTime? Immatriculation);
 
@@ -45,9 +45,9 @@ internal static class DepotsRcsV2
     internal static async Task<EntiteRcs?> TrouverAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.Id, d.NumeroGestion, d.TypeRcs, CONVERT(bit, ISNULL(d.Eirl, 0)) AS Eirl, d.DateImmatriculation,
+            SELECT TOP (1) d.Id, d.NumeroGestion, d.TypeRcs, CONVERT(bit, ISNULL(d.EstEirl, 0)) AS Eirl, d.DateImmatriculation,
                    d.DatePremiereImmatriculation, e.Civilite, e.Denomination, e.Patronyme, e.Prenom
-            FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
+            FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
             WHERE d.NumeroGestion = @n ORDER BY d.Id
             """, ct, new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct))
@@ -79,7 +79,7 @@ internal static class DepotsRcsV2
     // fix-ok: mesure le 26/11/2026 (lot 5) -- rcs.Identite.Denomination est NOT NULL (REC-012_fiches-partagees.sql:66) : une
     // personne physique a donc toujours une denomination, et la V2 la designe par l'inscrit PP (« civilite patronyme prenom »),
     // pas par elle ; la famille de trace « registre » n'existe pas dans soc.FamilleJournal (migrations lues), « dossier » oui.
-    private static string Designation(string denomination, string civilite, string patronyme, string prenom)
+    internal static string Designation(string denomination, string civilite, string patronyme, string prenom)
         => denomination.Length > 0 ? denomination : string.Join(" ", new[] { civilite, patronyme, prenom }.Where(s => s.Length > 0));
 
     /// <summary>Le refus d'un numero qui ne designe rien dans la base du greffe.</summary>
@@ -106,7 +106,7 @@ internal static class DepotsRcsV2
 
     /// <summary>Ce qu'un depot valide ecrit (ETP_DEPOT.cs:343-455, PROC_DASBEN.cs:1034-1077).</summary>
     internal sealed record DepotSaisi(string CodeProcessus, EntiteRcs Entite, DateTime DateArrivee, DateTime DateDepot,
-        string Categorie, string Serie, bool EnvoiInpi, bool Gratuit, bool SaisieSimplifiee, string? EtatVax,
+        string Categorie, string Serie, bool EnvoiInpi, bool Gratuit, bool SaisieSimplifiee,
         string CodeEvenement, DateTime? DateEffet, string? TexteEvenement, string Piece, DateTime? DateActe, string? DescriptionActe)
     {
         /// <summary>Les colonnes du depot qu'un depot de comptes annuels ecrit en plus (exercice, confidentialite :
@@ -189,47 +189,46 @@ internal static class DepotsRcsV2
         // recopie vers la V2 pose le sien a la creation (FichesV3.cs, ReglesObjetsDuRegistre : DPTRC_ETAT_TRANSMISSION 'N').
         var colonnesDepot = new Dictionary<string, object?>
         {
-            ["DPTRC_NUM_DEPOT"] = numero, ["DPTRC_DATE"] = s.DateDepot, ["DPTRC_CATEGORIE_DEPOT"] = s.Categorie,
-            ["DPTRC_ENVOI_INPI"] = s.EnvoiInpi, ["DPTRC_GRATUIT"] = s.Gratuit, ["DPTRC_NUMERISE"] = false,
-            ["DPTRC_SAISIE_SIMPLIFIEE"] = s.SaisieSimplifiee, ["DPTRC_ETAT_INFO"] = "1",
+            ["NumeroDepot"] = numero, ["DateDepot"] = s.DateDepot, ["CategorieDepot"] = s.Categorie,
+            ["EstEnvoyeInpi"] = s.EnvoiInpi, ["EstGratuit"] = s.Gratuit,
+            ["EstSaisieSimplifiee"] = s.SaisieSimplifiee,
         };
-        if (s.EtatVax is not null) colonnesDepot["DPTRC_ETAT_VAX"] = s.EtatVax;
         foreach (var (colonne, valeur) in s.DepotEnPlus ?? new Dictionary<string, object?>()) colonnesDepot[colonne] = valeur;
-        var depot = await InsererAsync(geste, "v2.DEPOT_RCS", "DPTRC_ID_DPTRC", colonnesDepot, ct);
-        var action = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+        var depot = await InsererAsync(geste, "rcs.Depot", "Id", colonnesDepot, ct);
+        var action = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
         {
             ["IdDossier"] = s.Entite.EstDossier ? s.Entite.Id : null, ["IdNonInscrit"] = s.Entite.EstDossier ? null : s.Entite.Id,
             ["IdDepot"] = depot, ["NumeroArrivee"] = arrivee, ["DateArrivee"] = s.DateArrivee, ["CodeProcessus"] = s.CodeProcessus,
-            ["EtatInfo"] = "2", ["EtatAction"] = "2", ["SurNotification"] = false,
+            ["EtatAction"] = "2",
         }, ct);
         var evenements = s.Evenements ?? [new EvenementDepose(s.CodeEvenement, s.DateEffet, s.TexteEvenement)];
         for (var i = 0; i < evenements.Count; i++)
-            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
             {
-                ["EVNRC_ID_ACTRC"] = action, ["EVNRC_NUM_ORDRE"] = (short)(i + 1), ["EVNRC_CODE_EVENEMENT_RCS"] = evenements[i].Code,
-                ["EVNRC_DATE_EFFET"] = evenements[i].DateEffet, ["EVNRC_OBJET_DEPOT"] = true,
-                ["EVNRC_TEXTE_EVENEMENT"] = string.IsNullOrWhiteSpace(evenements[i].Texte) ? null : evenements[i].Texte,
+                ["IdAction"] = action, ["Ordre"] = (short)(i + 1), ["TypeEvenement"] = evenements[i].Code,
+                ["DateEffet"] = evenements[i].DateEffet, ["EstObjetDepot"] = true,
+                ["Texte"] = string.IsNullOrWhiteSpace(evenements[i].Texte) ? null : evenements[i].Texte,
             }, ct);
         if (s.Actes is { } actes)
             for (var i = 0; i < actes.Count; i++)
-                await InsererAsync(geste, "v2.ACTE_DEPOSE", "ACTDP_ID_ACDPS", new Dictionary<string, object?>
+                await InsererAsync(geste, "rcs.ActeDepose", "Id", new Dictionary<string, object?>
                 {
-                    ["ACTDP_ID_DPTRC"] = depot, ["ACTDP_NUM_ORDRE"] = i + 1, ["ACTDP_ABREGE_PIECE"] = actes[i].Abrege, ["ACTDP_DATE"] = actes[i].Date,
-                    ["ACTDP_DESCRIPTION"] = string.IsNullOrWhiteSpace(actes[i].Description) ? null : actes[i].Description,
+                    ["IdDepot"] = depot, ["Ordre"] = i + 1, ["TypeActe"] = actes[i].Abrege, ["DateActe"] = actes[i].Date,
+                    ["Description"] = string.IsNullOrWhiteSpace(actes[i].Description) ? null : actes[i].Description,
                 }, ct);
         else if (s.Pieces is null)
-            await InsererAsync(geste, "v2.ACTE_DEPOSE", "ACTDP_ID_ACDPS", new Dictionary<string, object?>
+            await InsererAsync(geste, "rcs.ActeDepose", "Id", new Dictionary<string, object?>
             {
-                ["ACTDP_ID_DPTRC"] = depot, ["ACTDP_NUM_ORDRE"] = 1, ["ACTDP_ABREGE_PIECE"] = s.Piece, ["ACTDP_DATE"] = s.DateActe,
-                ["ACTDP_DESCRIPTION"] = string.IsNullOrWhiteSpace(s.DescriptionActe) ? null : s.DescriptionActe,
+                ["IdDepot"] = depot, ["Ordre"] = 1, ["TypeActe"] = s.Piece, ["DateActe"] = s.DateActe,
+                ["Description"] = string.IsNullOrWhiteSpace(s.DescriptionActe) ? null : s.DescriptionActe,
             }, ct);
         else
             // AddActeDepose (DepotRcs.cs:100-108) : nombre « 1 », commandable selon l'abrege, etat INPI « 1 » (DEFAULT de CreationV2).
             foreach (var p in s.Pieces)
-                await InsererAsync(geste, "v2.ACTE_DEPOSE", "ACTDP_ID_ACDPS", new Dictionary<string, object?>
+                await InsererAsync(geste, "rcs.ActeDepose", "Id", new Dictionary<string, object?>
                 {
-                    ["ACTDP_ID_DPTRC"] = depot, ["ACTDP_NUM_ORDRE"] = p.Ordre, ["ACTDP_ABREGE_PIECE"] = p.Abrege, ["ACTDP_NOMBRE"] = "1",
-                    ["ACTDP_COMMANDABLE"] = p.Commandable,
+                    ["IdDepot"] = depot, ["Ordre"] = p.Ordre, ["TypeActe"] = p.Abrege, ["Nombre"] = "1",
+                    ["EstCommandable"] = p.Commandable,
                 }, ct);
         await geste.EcrireAsync("""
             UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@indicatif, 14), DMND_LES_NUMEROS = @numero,
@@ -263,11 +262,11 @@ internal static class DepotsRcsV2
             ? await ReprendreDemandeAsync(geste, existante, etat, ct)
             : await CreerDemandeAvecArriveeAsync(geste, codeProcessus, etat, ct);
         if (demande is null) return (null, refusDemande);
-        var action = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+        var action = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
         {
             ["IdDossier"] = e.EstDossier ? e.Id : null, ["IdNonInscrit"] = e.EstDossier ? null : e.Id, ["IdDepot"] = null,
             ["NumeroArrivee"] = arrivee, ["DateArrivee"] = dateArrivee, ["CodeProcessus"] = codeProcessus,
-            ["EtatInfo"] = "2", ["EtatAction"] = "1", ["SurNotification"] = false,
+            ["EtatAction"] = "1",
         }, ct);
         await geste.EcrireAsync("""
             UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@indicatif, 14), DMND_ID_ACTRC = @action,
@@ -300,17 +299,17 @@ internal static class DepotsRcsV2
         return (demande, null);
     }
 
-    /// <summary>Le code evenement RCS <paramref name="code"/> existe-t-il (v2.CODE_EVENEMENT_RCS, la liste de l'etape) ?</summary>
+    /// <summary>Le code evenement RCS <paramref name="code"/> existe-t-il (rcs.TypeEvenementRegistre, la liste de l'etape) ?</summary>
     internal static async Task<bool> CodeEvenementExisteAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT 1 FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = @c", ct, new SqlParameter("@c", code));
+        await using var r = await geste.LireAsync("SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = @c", ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct);
     }
 
-    /// <summary>L'abrege de piece <paramref name="piece"/> existe-t-il (v2.ABREGE_PIECE, combo de ultAbregePiece, proc_das.md:339) ?</summary>
+    /// <summary>L'abrege de piece <paramref name="piece"/> existe-t-il (rcs.TypeActe, combo de ultAbregePiece, proc_das.md:339) ?</summary>
     internal static async Task<bool> PieceExisteAsync(GesteEnCours geste, string piece, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT 1 FROM v2.ABREGE_PIECE WHERE R_ABREGEPIEC_VALEUR = @p", ct, new SqlParameter("@p", piece));
+        await using var r = await geste.LireAsync("SELECT 1 FROM rcs.TypeActe WHERE Code = @p", ct, new SqlParameter("@p", piece));
         return await r.ReadAsync(ct);
     }
 
@@ -328,13 +327,13 @@ internal static class DepotsRcsV2
     /// </summary>
     internal static string Requete(string code) => $"""
         SELECT TOP (@plafond) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, CONVERT(bit, ISNULL(d.DMND_EN_COURS, 0)) AS EnCours,
-               d.DMND_NOM, d.DMND_NUM_INDICATIF, d.DMND_ID_DSRCS, d.DMND_ID_AUTRE, p.DPTRC_NUM_DEPOT, p.DPTRC_DATE,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.EVENEMENT_RCS AS ev WHERE ev.EVNRC_ID_ACTRC = a.Id) THEN 1 ELSE 0 END AS Evenement,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.ACTE_DEPOSE AS ad WHERE ad.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC) THEN 1 ELSE 0 END AS Acte,
+               d.DMND_NOM, d.DMND_NUM_INDICATIF, d.DMND_ID_DSRCS, d.DMND_ID_AUTRE, p.NumeroDepot AS DPTRC_NUM_DEPOT, p.DateDepot AS DPTRC_DATE,
+               CASE WHEN EXISTS (SELECT 1 FROM rcs.EvenementRegistre AS ev WHERE ev.IdAction = a.Id) THEN 1 ELSE 0 END AS Evenement,
+               CASE WHEN EXISTS (SELECT 1 FROM rcs.ActeDepose AS ad WHERE ad.IdDepot = p.Id) THEN 1 ELSE 0 END AS Acte,
                COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
-        LEFT JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC
-        LEFT JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot
+        LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
+        LEFT JOIN rcs.Depot AS p ON p.Id = a.IdDepot
         WHERE d.DMND_CODE_PROSS = '{code}' AND d.DMND_ETAT_DEMANDE NOT IN ('X', 'T')
         ORDER BY d.DMND_ID_DMND DESC
         """;

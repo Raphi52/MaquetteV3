@@ -71,7 +71,9 @@ internal static class MesureBase
     /// <summary>La base V3 de la copie de dev (donnees-dev.ps1), si elle est preparee sur ce poste.</summary>
     public static (string Base, string Description)? BaseV3DeDev()
     {
-        var f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
+        // RIGV3_DONNEES_DEV : un autre jeu (une copie jetable deja migree et importee), pour ne pas jouer une migration sur la base partagee.
+        var f = Environment.GetEnvironmentVariable("RIGV3_DONNEES_DEV") is { Length: > 0 } autre ? autre
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
         if (!File.Exists(f)) return null;
         var d = JsonSerializer.Deserialize<DonneesDev>(File.ReadAllText(f), Json.Options);
         return d is null ? null : (d.BaseV3, $"copie de dev de {d.Source} préparée le {d.PrepareesLe:dd/MM/yyyy}");

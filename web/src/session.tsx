@@ -14,24 +14,43 @@
 //   <Ecran>.Agir(session, geste, valeur) -> la vue apres le geste
 //   <Ecran>.Fermer(session)              -> la session est oubliee
 //
+// ELLE SURVIT A LA FERMETURE DU PROGRAMME (22/12/2026, plan-faba250a, lot 7). La vue dit ce que l'agent a rempli et ou il en etait
+// (`saisie`, Pont/SessionsEcran.cs : SaisieDeSession) ; ce module le range dans la saisie de l'ecran (useBrouillon, useRepere), donc par
+// le meme envoi et le meme effacement que les autres ecrans. S'il y en a une, l'ecran s'ouvre par une quatrieme methode :
+//   <Ecran>.Rouvrir(saisie)              -> la vue, la base relue et la saisie reposee dessus
+// Sans saisie, c'est Ouvrir, comme avant. L'ecran pose data-saisie-tenue sur sa racine.
+//
 // Ce module ne parle pas au C# lui-meme : chaque ecran lui passe ses propres
 // appels a pont.ts (regles.test.ts verifie qu'un ecran n'appelle que SON pont).
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes } from 'react'
-import { useFinDeSaisie } from './brouillons'
+import { useBrouillon, useDepotImmediat, useFinDeSaisie, useRepere } from './brouillons'
 
-/** Toute vue rendue par un pont a session porte l'identifiant de sa session. */
+/** Ce que l'agent a rempli dans une session, et ou il en etait : des identifiants et des champs changes (Pont/SessionsEcran.cs). */
+export interface SaisieDeSession {
+  rempli: unknown
+  ou?: unknown
+  /** A la reprise : le geste qui enregistrait (`ecrit`) est parti, sa reponse n'est jamais arrivee. */
+  envoi?: string
+}
+
+/** Toute vue rendue par un pont a session porte l'identifiant de sa session, et ce que l'agent y a rempli (null : rien a garder). */
 export interface VueDeSession {
   session: string
+  saisie?: SaisieDeSession | null
 }
 
 /** Les trois appels du pont d'un ecran a session (voir l'en-tete). */
 export interface PontDeSession<V extends VueDeSession> {
   ouvrir: () => Promise<V>
+  /** La session rouverte avec ce que l'agent avait rempli : la base est relue, rien n'est enregistre tout seul. */
+  rouvrir: (saisie: SaisieDeSession) => Promise<V>
   agir: (session: string, geste: string, valeur: unknown) => Promise<V>
   fermer: (session: string) => Promise<unknown>
   /** Ce geste a-t-il ENREGISTRE la saisie, d'apres la vue qu'il a rendue ? La session ne rend pas de ResultatGeste (src/brouillons.tsx). */
   finit?: (geste: string, vue: V) => boolean
+  /** Ce geste CREE-t-il quelque chose qu'une seconde fois creerait en double ? S'il reste sans reponse, la session rouverte l'apprend. */
+  ecrit?: (geste: string) => boolean
 }
 
 /** Remonte un geste a la session : le nom du geste et sa valeur (absente = null). */
@@ -41,8 +60,42 @@ function signaler(erreur: unknown): void {
   console.error('[pont] appel en echec', erreur)
 }
 
+/** Le meme contenu, dans quelque ordre que ses cles reviennent de la base (elle les range par nom). */
+const enTexte = (v: unknown) => JSON.stringify(v, (_, x: unknown) => (typeof x === 'object' && x !== null && !Array.isArray(x)
+  ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x))
+const memeJson = (a: unknown, b: unknown) => enTexte(a) === enTexte(b)
+
 /**
- * Ouvre une session au montage, la ferme au demontage, et rend [vue, geste].
+ * La saisie d'une session, rangee avec celles des autres ecrans : `reprise` a donner a la session qui s'ouvre (null : rien), `suivre` a chaque
+ * vue. useSession l'emploie ; un ecran dont la session est ouverte par la coquille (EcranTachesLot) l'appelle lui-meme.
+ */
+export function useSaisieDeSession(): { reprise: () => SaisieDeSession | null; suivre: (vue: VueDeSession) => void; envoyer: (geste: string) => void } {
+  const [rempli, setRempli] = useBrouillon<unknown>('session', null)
+  const [ou, setOu] = useRepere<unknown>('session', null)
+  const [envoi, setEnvoi] = useRepere<string | null>('session en envoi', null)
+  const presser = useDepotImmediat()
+  const courant = useRef({ rempli, ou, envoi })
+  courant.current = { rempli, ou, envoi }
+  const reprise = useCallback(() => {
+    const c = courant.current
+    return c.rempli === null ? null : { rempli: c.rempli, ...(c.ou === null ? {} : { ou: c.ou }), ...(c.envoi === null ? {} : { envoi: c.envoi }) }
+  }, [])
+  // La meme saisie rendue par un geste qui ne la touche pas ne se repose pas : elle n'est pas plus recente pour autant.
+  const suivre = useCallback(({ saisie }: VueDeSession) => {
+    const c = courant.current
+    const neuf = { rempli: saisie?.rempli ?? null, ou: saisie?.ou ?? null, envoi: null }
+    setEnvoi(null)
+    if (!memeJson(c.ou, neuf.ou)) setOu(neuf.ou)
+    if (!memeJson(c.rempli, neuf.rempli)) setRempli(neuf.rempli)
+    courant.current = neuf
+  }, [setRempli, setOu, setEnvoi])
+  const envoyer = useCallback((geste: string) => { presser(); setEnvoi(geste) }, [presser, setEnvoi])
+  return { reprise, suivre, envoyer }
+}
+
+/**
+ * Ouvre une session au montage, la ferme au demontage, et rend [vue, geste, reprise] ; `reprise` : elle s'est rouverte avec une saisie
+ * gardee, l'ecran n'y rejoue donc pas ses gestes d'ouverture (la recherche de l'affaire d'ou il vient).
  * `vue` reste null tant que le pont n'a pas repondu : l'ecran n'affiche alors
  * rien plutot qu'un etat faux.
  *
@@ -51,40 +104,56 @@ function signaler(erreur: unknown): void {
  * Une frappe rapide (« ab ») ne fait pas reapparaitre la vue de « a ».
  * `pont` doit etre une constante du module (sinon la session se rouvre a chaque rendu).
  */
-export function useSession<V extends VueDeSession>(pont: PontDeSession<V>): [V | null, Geste] {
+export function useSession<V extends VueDeSession>(pont: PontDeSession<V>): [V | null, Geste, boolean] {
   const [vue, setVue] = useState<V | null>(null)
+  const [rouverte, setRouverte] = useState(false)
+  const [illisible, setIllisible] = useState<{ erreur: unknown } | null>(null)
   const session = useRef<string | null>(null)
   const dernier = useRef(0)
   const finDeSaisie = useFinDeSaisie()
+  const { reprise, suivre, envoyer } = useSaisieDeSession()
 
   useEffect(() => {
     let demonte = false
     const numero = ++dernier.current
-    pont.ouvrir().then((v) => {
+    const gardee = reprise()
+    ;(gardee ? pont.rouvrir(gardee) : pont.ouvrir()).then((v) => {
       if (demonte) { pont.fermer(v.session).catch(signaler); return }
       session.current = v.session
-      if (numero === dernier.current) setVue(v)
-    }, signaler)
+      if (numero !== dernier.current) return
+      suivre(v)
+      setRouverte(gardee !== null)
+      setVue(v)
+    }, (erreur: unknown) => {
+      signaler(erreur)
+      if (gardee && !demonte) setIllisible({ erreur })
+    })
     return () => {
       demonte = true
       const s = session.current
       session.current = null
       if (s) pont.fermer(s).catch(signaler)
     }
-  }, [pont])
+  }, [pont, reprise, suivre])
 
   const geste = useCallback<Geste>((nom, valeur) => {
     const s = session.current
     if (!s) return
     const numero = ++dernier.current
+    if (pont.ecrit?.(nom)) envoyer(nom)
     pont.agir(s, nom, valeur ?? null).then((v) => {
       if (session.current !== s) return
       if (pont.finit?.(nom, v)) finDeSaisie()
-      if (numero === dernier.current) setVue(v)
+      if (numero !== dernier.current) return
+      suivre(v)
+      setVue(v)
     }, signaler)
-  }, [pont, finDeSaisie])
+  }, [pont, finDeSaisie, suivre, envoyer])
 
-  return [vue, geste]
+  // Une saisie que la session ne sait plus lire : le cadre rouvre l'ecran a vide et le dit (Procedure.tsx, LectureDeLaSaisie).
+  if (illisible) throw illisible.erreur
+
+  return [vue, geste, rouverte]
 }
 
 type AttributsSaisie = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue' | 'onChange' | 'onInput'>

@@ -94,9 +94,11 @@ public static class MenuAccueil
                 new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
                 new("Modification d'une société", "dirigeants, siège, capital",      "PROC_MB1"),
                 new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
-                new("Reprise d'une personne morale", "reprendre un dossier PM au registre", "PROC_REPRIPM"),
+                new("Reprise d'un ancien dossier", "personne morale ou physique",  "PROC_REPRIPM"),
                 // Lot 34 (plan-0b5d53ce) : la B2 de RIG v2 ; sa transformation en principale (MB2B1) se valide à « Immatriculation d'une société ».
                 new("Immatriculation secondaire d'une société", "l'établissement d'une société d'un autre greffe", "PROC_IMMATSEC"),
+                // Lot 3 du plan-9ec7f16d : IAC de RIG v2 ; « Formalités » a ses huit écrans (MenuGestesCheck).
+                new("Immatriculation d'un agent commercial", "le registre des agents commerciaux", "PROC_IMMATAC"),
                 // TRA-015 (lot 10 du plan-78e3a1ea) : RCS_RAPP, RCS_DISS et XENTREP de RIG v2, l'entreprise d'un dossier du registre.
                 new("Rapprocher des entreprises", "doublons à fusionner, dossiers à séparer", "PROC_RCS_RAPP"),
                 // TRA-014 (lot 37 du plan-78e3a1ea, Pont/EcranEtiquettes.cs) : RETIQ1 de RIG v2, menu RCS, « Administration du RCS » (ADMI_RCS de
@@ -156,7 +158,13 @@ public static class MenuAccueil
             [
                 new("Console des surveillances", "relancer et enjoindre par lot", "PROC_SURV"),
                 new("Retour de notification démat", "LRAR électroniques revenus", "PROC_RNSURVDEMAT"),
-                new("Correction du casier judiciaire", "rejets du casier national", "PROC_CJRECT")
+                new("Correction du casier judiciaire", "rejets du casier national", "PROC_CJRECT"),
+                // Lot 9 du plan-9ec7f16d (23/12/2026) : RA1, RB1, RB2, RD1, RADAC, ROF, RY, MOF, EDI_MOF et EDI_ROF de RIG v2. Avec la console, qui radie déjà d'office par
+                // lot : « Formalités » et « Dossiers RCS » ont leurs huit écrans (MenuGestesCheck).
+                new("Radiation d'une entreprise", "commerçant, société, agent commercial", "PROC_RADIATION"),
+                new("Radiation d'office",     "d'office, ou sur notification",      "PROC_ROF"),
+                new("Mention d'office",       "cessation, terme, régularisation",   "PROC_MOF"),
+                new("Mentions d'office du tribunal", "ce que les jugements demandent", "PROC_EDI_MOF")
             ])
         ]),
         // VJUD, MJUD, MESIN, EF (enrolement), TRIDIG, GEDJUD.
@@ -171,6 +179,9 @@ public static class MenuAccueil
                 new("Enrôlement judiciaire",  "mettre l'affaire au rôle",           "PROC_CJUD"),
                 new("Modifier une instance",  "parties, dates, événements, décision", "PROC_MJUD"),
                 new("Mesure provisoire",      "inscrire une mesure en instance",    "PROC_MESIN"),
+                // Lot 2 du plan-9ec7f16d (22/12/2026) : PROC_OPE de RIG v2, la requête au président saisie une à une ou reçue du Tribunal
+                // digital (Pont/EcransGeneres/OrdonnancesPresident.cs).
+                new("Nouvelle ordonnance présidentielle", "une requête au président",   "PROC_OPE"),
                 new("Documents judiciaires",  "la GED du judiciaire",               "PROC_GEDJUD"),
                 new("Tribunal digital",       "ce qui vient du portail",            "PROC_VTRID")
             ])
@@ -497,13 +508,13 @@ public static class MenuAccueil
         new("Premiers pas",                      "les gestes principaux de la V3",          "PROC_PREMIERS_PAS"),
         new("Ancienne touche, nouvelle touche",  "les raccourcis de l'ancien RIG",          "PROC_TOUCHES"),
         new("Messagerie",                        "les envois automatiques",                 "PROC_GESTEMAIL"),
-        // Ecran NEUF de la V3, EN ESSAI (demande du 21/12/2026, conv-3050) : modifier le texte des courriers sans Word -- champs en pastilles,
-        // passage commun a plusieurs modeles, essai sur des dossiers, versions. Rien n'est ecrit en base (web/src/ecrans/EcranModelesCourriers.tsx).
-        new("Modèles de courriers",              "modifier un courrier sans Word (essai)",  "PROC_MODELES_COURRIERS"),
+        // Ecran NEUF de la V3 (demande du 21/12/2026, conv-3050 ; branche sur les modeles du greffe le 22/12, conv-3072) : modifier les courriers sans Word --
+        // champs du dossier, passage commun a plusieurs modeles, essai sur de vrais dossiers, versions (web/src/ecrans/EcranModelesCourriers.tsx).
+        new("Modèles de courriers",              "modifier un courrier sans Word",          "PROC_MODELES_COURRIERS"),
         // Retire le 03/12/2026, REMIS au lot 5 du plan-78e3a1ea (TRA-017, 20/12/2026) : la date du greffe que prennent les traitements
         // (Pont/EcransGeneres/Configurer.cs ; regles : Serveur/Socle/Reglages/DatesTravail.cs).
         new("Dates de travail",                  "la date du greffe",                       "PROC_GESTDATE"),
-        // Ecran NEUF de la V3 (demande du 09/12/2026) : le scanner de l'agent ; ouvert aussi par la roue dentee de la barre des onglets.
+        // Ecran NEUF de la V3 (demande du 09/12/2026) : le scanner de l'agent ; ouvert aussi par la boite a outils de la barre du bas.
         new("Paramètres",                        "le scanner de l'agent",                   "PROC_PARAMETRES"),
         // Ecran NEUF de la V3 (lot 13 du plan-78e3a1ea, SED-004 a SED-007) : files, lots, imprimantes du greffe, impressions retenues
         // (Pont/EcranImpressions.cs). Hors des operations : « Formalités », « Décisions » et « Suivis » ont leurs 8 ecrans (MenuGestesCheck).

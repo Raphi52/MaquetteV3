@@ -6,14 +6,18 @@
 // la fonction RETIQ1 (le clic dit alors ce motif, sans rien demander). A DROITE, la planche PDF que le serveur produit, ouverte dans la zone
 // document de la visionneuse (VisionneuseDocument, lot 12), ou le refus du serveur (« Aucun élément trouvé », droit). Rien n'est ecrit.
 //
+// Le jour TAPE survit a la fermeture du programme (useBrouillon, 22/12/2026) ; le jour propose n'en est pas un, la planche editee le finit.
+//
 // Le SERVEUR decide de tout (Pont/EcranEtiquettes.cs, route RoutesCourriers.Etiquettes) : aucune regle n'est recopiee ici.
 
 import { useEffect, useState } from 'react'
+import { useBrouillon, useFinDeSaisie } from '../brouillons'
 import { appeler } from '../pont'
 import { EnteteListe, ListeModerne } from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { VisionneuseDocument, type DocumentVisionneuse } from '../plan/Visionneuse'
 import { Annonce, type CompteRendu } from './formes/commun'
+import { avecChamp, useSaisieDepliee } from './guichet/saisie'
 
 /** L'ecran ouvert (Pont/EcranEtiquettes.cs, VueEtiquettes) : le jour propose et, sans la fonction RETIQ1, le refus du serveur. */
 export interface VueEtiquettes { mode: ModeLecture; message: string | null; jour: string; refus: string | null }
@@ -29,7 +33,10 @@ const enClair = (jour: string) => jour.split('-').reverse().join('/')
 
 export function EcranEtiquettes() {
   const [vue, setVue] = useState<VueEtiquettes | null>(null)
-  const [jour, setJour] = useState('')
+  const [saisie, setSaisie] = useBrouillon<{ jour?: string }>('jour des formalités', {}, { resteApresEcriture: true })
+  const jour = saisie.jour ?? vue?.jour ?? ''
+  useSaisieDepliee(Object.keys(saisie).length > 0)
+  const finir = useFinDeSaisie()
   const [envoi, setEnvoi] = useState(false)
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [planche, setPlanche] = useState<{ document: DocumentVisionneuse, etiquettes: number, jour: string } | null>(null)
@@ -39,7 +46,6 @@ export function EcranEtiquettes() {
     void appeler<VueEtiquettes>('EcranEtiquettes.Lire').then((v) => {
       if (perime) return
       setVue(v)
-      setJour((j) => j || v.jour)
     })
     return () => { perime = true }
   }, [])
@@ -55,6 +61,7 @@ export function EcranEtiquettes() {
       const r = await appeler<PlancheLueVue>('EcranEtiquettes.Editer', jour)
       if (r.planche) {
         const p = r.planche
+        finir()
         setPlanche({ document: { titre: p.fichier, origine: `${nombre(p.etiquettes)} · RETIQ1`, type: 'application/pdf', contenu: p.pdf, pages: p.pages },
                      etiquettes: p.etiquettes, jour })
         setAnnonce(`${nombre(p.etiquettes)} sur ${p.pages} page(s) pour les déclarations du ${enClair(jour)} ; rien n'est écrit dans la base du greffe.`)
@@ -72,13 +79,13 @@ export function EcranEtiquettes() {
   }
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Étiquettes des déclarations</div>
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Jour des formalités</span>
           <input className="rig-saisie-champ__saisie" type="date" aria-label="Jour des formalités" value={jour}
-                 onChange={(e) => setJour(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && jour) void editer() }} />
+                 onChange={(e) => setSaisie((avant) => avecChamp(avant, 'jour', e.target.value, vue?.jour ?? ''))} onKeyDown={(e) => { if (e.key === 'Enter' && jour) void editer() }} />
         </label>
       </aside>
 

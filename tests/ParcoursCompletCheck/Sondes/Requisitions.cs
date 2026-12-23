@@ -87,6 +87,10 @@ public sealed class SondeRequisitions : ISondeEcran
         IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ETAT_EDT') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_ETAT_EDT varchar(1) NULL;
         IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ETAT_TRS') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_ETAT_TRS varchar(1) NULL;
         IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_RECTO_VERSO') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_RECTO_VERSO bit NULL;
+        IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ETAT') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_ETAT varchar(1) NULL;
+        IF OBJECT_ID('v2.DEMANDE_EDITION') IS NULL
+            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
+                DMNED_CODE_MAQUETTE varchar(40) NULL, DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_NOMBRE_EXEMPLAIRE smallint NULL, DMNED_ID_LGEDT int NULL);
         """;
 
     public Task<PreuveSonde>? DonneesAsync(ContexteSonde c) => DonneesBaseAsync(c);
@@ -96,7 +100,7 @@ public sealed class SondeRequisitions : ISondeEcran
         static JsonElement V(object? v) => JsonSerializer.SerializeToElement(v);
         // Une denomination d'un dossier RCS de la base du banc (celle que la recherche lit : rec.DossierRcs et son entreprise).
         var nom = await c.Valeur("""
-            SELECT TOP (1) e.Denomination FROM rec.DossierRcs AS s JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+            SELECT TOP (1) e.Denomination FROM rcs.Dossier AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
             WHERE LEN(e.Denomination) >= 4 AND e.Denomination NOT LIKE '%[0-9]%' ORDER BY s.Id
             """);
         if (nom.Length == 0) return new(false, false, "aucun dossier RCS avec une dénomination dans la base du banc : rien à chercher");
@@ -113,7 +117,7 @@ public sealed class SondeRequisitions : ISondeEcran
                           ('rec.Inscription','Id'),('rec.Inscription','DatePeremption'),('rec.Inscription','DateDiffusion'),
                           ('rcs.Adresse','Id'),('rcs.Adresse','NumeroVoie'),('rcs.Adresse','TypeVoie'),('rcs.Adresse','NomVoie'),('rcs.Adresse','CodePostal'),('rcs.Adresse','Localite'),
                           ('rec.TypeDemande','Id'),('rec.TypeDemande','IdDomaine'),('rec.TypeDemande','IdActivite'),('rec.TypeDemande','CodeDateTravail'),('rec.TypeDemande','Reference'),
-                          ('rec.DossierRcs','DateRadiation'),('rcs.Identite','Patronyme'),('rcs.Identite','Prenom'),('rcs.Identite','IdAdresse'),('rcs.Identite','FormeJuridique'),
+                          ('rcs.Dossier','DateRadiation'),('rcs.Identite','Patronyme'),('rcs.Identite','Prenom'),('rcs.Identite','IdAdresse'),('rcs.Identite','FormeJuridique'),
                           ('v2.DEBITEUR_END','DBEND_ID_INSCR'),('v2.RADIATION_TOTALE','RDTTL_ID_RDTTL'),('v2.PROCEDURE_COLLECTIVE','PRCLL_ID_RPRTR'),
                           ('v2.CODE_CLOTURE','R_CODECLOTUR_ARRET_DIFF_INFO'),('ref.DateTravail','DateFraicheur')) AS x(t, c)
                         WHERE COL_LENGTH(x.t, x.c) IS NULL
@@ -132,7 +136,7 @@ public sealed class SondeRequisitions : ISondeEcran
     {
         static JsonElement V(object? v) => JsonSerializer.SerializeToElement(v);
         var nom = await c.Valeur("""
-            SELECT TOP (1) e.Denomination FROM rec.DossierRcs AS s JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+            SELECT TOP (1) e.Denomination FROM rcs.Dossier AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
             WHERE LEN(e.Denomination) >= 4 AND e.Denomination NOT LIKE '%[0-9]%' ORDER BY s.Id
             """);
         if (nom.Length == 0) return new(false, false, "aucun dossier RCS avec une dénomination dans la base du banc : rien à commander");
@@ -147,7 +151,9 @@ public sealed class SondeRequisitions : ISondeEcran
             await EcranRequisitions.AgirAsync(c.Client, c.Greffe, vue.Session, "Article", V(new { champ = "NbKBis", valeur = "1" }));
             var cnf = panier.Articles is { CnfPossible: true };
             if (cnf) await EcranRequisitions.AgirAsync(c.Client, c.Greffe, vue.Session, "Article", V(new { champ = "NbCertifNonFaillite", valeur = "1" }));
+            // La fenetre d'impression de RIG v2 (frmGestionImprimante.cs) : « Guichet » et « Non facturable », sans client.
             await EcranRequisitions.AgirAsync(c.Client, c.Greffe, vue.Session, "BasculerCritere", V("CritGuichet"));
+            await EcranRequisitions.AgirAsync(c.Client, c.Greffe, vue.Session, "GuichetCase", V(new { cle = "NonFacturable", coche = true }));
             var fin = await EcranRequisitions.AgirAsync(c.Client, c.Greffe, vue.Session, "Terminer", V(null));
             if (!fin.Message.StartsWith("Votre commande est terminée", StringComparison.Ordinal) || fin.NbPanier != 0)
                 return new(false, false, $"Terminer « {ligne.Designation} » par le pont : « {fin.Message} » ({fin.NbPanier} commande(s) au panier)");

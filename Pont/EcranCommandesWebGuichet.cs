@@ -58,41 +58,11 @@ public sealed record GuichetCw(string Famille, OptionCw[] Familles, CommandeSais
 /// </summary>
 public sealed partial class SessionCommandesWeb
 {
-    /// <summary>Les clients et l'envoi d'une saisie (SaisieClientsCommandeManuelle), par référence MAN.</summary>
-    private sealed class ClientsSaisie
-    {
-        public ClientGuichetLu? Facture, Destinataire;
-        public string ReferenceFacture = "", AttentionFacture = "", ReferenceDestinataire = "", AttentionDestinataire = "";
-        public bool DestinataireDifferent, RemiseAuGuichet, NonFacturable;
-    }
-
-    /// <summary>La fenêtre de choix ouverte : pour quel rôle, ce qu'elle a lu, ce qui y est saisi.</summary>
-    private sealed class ChoixClientOuvert(string role)
-    {
-        public string Role { get; } = role;
-        public PropositionsGuichetLues? Propositions;
-        public string? MotifPropositions;
-        public string Recherche = "";
-        public ClientGuichetLu[] Trouves = [];
-        public string? MessageRecherche;
-        public int? Selection;
-        public string? Erreur;
-        public readonly Dictionary<string, string> Nouveau = new(StringComparer.Ordinal);
-    }
-
-    private readonly Dictionary<string, ClientsSaisie> SaisiesGuichet = new(StringComparer.Ordinal);
+    /// <summary>Les clients et l'envoi de chaque saisie (SaisieClientsCommandeManuelle), par référence MAN : ClientsEnvoi.cs.</summary>
+    private readonly Dictionary<string, ClientsEnvoi> SaisiesGuichet = new(StringComparer.Ordinal);
     private readonly Dictionary<int, ChoixCommande> ChoixGuichet = [];
     private readonly Dictionary<int, string> CiblesGuichet = [];
     private int? GuichetAffiche;
-    private ChoixClientOuvert? ChoixClient;
-
-    /// <summary>Les champs du nouveau client divers, dans l'ordre de la fenêtre.</summary>
-    private static readonly string[] ChampsNouveau =
-    [
-        RoutesGuichetCommandesWeb.ChampCivilite, RoutesGuichetCommandesWeb.ChampNom, RoutesGuichetCommandesWeb.ChampPrenom,
-        RoutesGuichetCommandesWeb.ChampVoie, RoutesGuichetCommandesWeb.ChampComplement, RoutesGuichetCommandesWeb.ChampCodePostal,
-        RoutesGuichetCommandesWeb.ChampVille,
-    ];
 
     /// <summary>La commande dont « Annuler la commande » attend la confirmation (AnnulerSaisie_Question), null sinon.</summary>
     private int? AnnulationDemandee;
@@ -104,68 +74,29 @@ public sealed partial class SessionCommandesWeb
     private List<CommandeRecue> SaisieDe(CommandeRecue c)
         => [.. Toutes.Where(x => x.Origine == OrigineCommande.Guichet && !x.EstTraitee && x.Reference == c.Reference).OrderBy(x => x.Id)];
 
-    private ClientsSaisie Clients(CommandeRecue c)
+    private ClientsEnvoi Clients(CommandeRecue c)
     {
-        if (!SaisiesGuichet.TryGetValue(c.Reference, out var clients)) SaisiesGuichet[c.Reference] = clients = new ClientsSaisie();
+        if (!SaisiesGuichet.TryGetValue(c.Reference, out var clients)) SaisiesGuichet[c.Reference] = clients = new ClientsEnvoi();
         return clients;
+    }
+
+    /// <summary>Ferme la fenêtre de choix du client, quelle que soit la saisie qui l'a ouverte.</summary>
+    private void FermerChoixClient()
+    {
+        foreach (var clients in SaisiesGuichet.Values) clients.Fermer();
     }
 
     /// <summary>Les gestes de la carte qui ne passent pas par le serveur ; faux pour tout autre geste.</summary>
     private bool AgirGuichet(string geste, JsonElement valeur)
     {
         if (!EnBase || Selection is not { } c || !EstGuichet(c)) return false;
-        var clients = Clients(c);
-        switch (geste)
+        if (geste == "GarderSaisie")
         {
-            case "GuichetCase":
-                var coche = Coche(valeur);
-                switch (Texte(valeur, "cle"))
-                {
-                    case nameof(ClientsSaisie.DestinataireDifferent): clients.DestinataireDifferent = coche; break;
-                    case nameof(ClientsSaisie.RemiseAuGuichet): clients.RemiseAuGuichet = coche; break;
-                    case nameof(ClientsSaisie.NonFacturable): clients.NonFacturable = coche; break;
-                    default: throw new ArgumentException($"Case inconnue de la saisie au guichet : « {Texte(valeur, "cle")} ».");
-                }
-                return true;
-            case "GuichetTexte":
-                var texte = Texte(valeur, "valeur");
-                switch (Texte(valeur, "champ"))
-                {
-                    case nameof(ClientsSaisie.ReferenceFacture): clients.ReferenceFacture = texte; break;
-                    case nameof(ClientsSaisie.AttentionFacture): clients.AttentionFacture = texte; break;
-                    case nameof(ClientsSaisie.ReferenceDestinataire): clients.ReferenceDestinataire = texte; break;
-                    case nameof(ClientsSaisie.AttentionDestinataire): clients.AttentionDestinataire = texte; break;
-                    case "Recherche" when ChoixClient is not null: ChoixClient.Recherche = texte; break;
-                    case var champ when ChoixClient is not null && ChampsNouveau.Contains(champ): ChoixClient.Nouveau[champ] = texte; break;
-                    default: throw new ArgumentException($"Champ inconnu de la saisie au guichet : « {Texte(valeur, "champ")} ».");
-                }
-                return true;
-            case "FermerChoixClient":
-                ChoixClient = null;
-                return true;
-            case "GarderSaisie":
-                // « Garder la commande » (AnnulerSaisie_Garder) : rien n'est supprimé.
-                AnnulationDemandee = null;
-                return true;
-            case "SelectionnerClient" when ChoixClient is not null:
-                ChoixClient.Selection = valeur.GetInt32();
-                return true;
-            case "RetenirClientSelectionne" when ChoixClient is not null:
-                // Le double-clic sur une ligne la retient d'un geste (ChoixClientDialogue : double-clic = retenir).
-                if (valeur.ValueKind == JsonValueKind.Number) ChoixClient.Selection = valeur.GetInt32();
-                if (ChoixClient.Trouves.FirstOrDefault(t => t.Id == ChoixClient.Selection) is not { } choisi) return true;
-                RetenirClient(clients, ChoixClient.Role, choisi);
-                ChoixClient = null;
-                return true;
-            default:
-                return false;
+            // « Garder la commande » (AnnulerSaisie_Garder) : rien n'est supprimé.
+            AnnulationDemandee = null;
+            return true;
         }
-    }
-
-    private static void RetenirClient(ClientsSaisie clients, string role, ClientGuichetLu client)
-    {
-        if (role == "Destinataire") clients.Destinataire = client;
-        else clients.Facture = client;
+        return Clients(c).Agir(geste, valeur);
     }
 
     // ------------------------------------------------------------------------- les gestes qui passent par le serveur
@@ -191,31 +122,10 @@ public sealed partial class SessionCommandesWeb
             case "Decider" when valeur.ValueKind == JsonValueKind.String && valeur.GetString() == nameof(ActionCommande.Valider):
                 await ValiderAsync(serveur, greffe, c);
                 return true;
-            case "OuvrirChoixClient":
-                ChoixClient = new ChoixClientOuvert(Texte(valeur) == "Destinataire" ? "Destinataire" : "Facture");
-                await ProposerAsync(serveur, greffe, c);
-                return true;
-            case "ChercherClient" when ChoixClient is not null:
-                var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les clients", (s, g) => s.LireAsync<ClientsGuichetLus>(
-                    RoutesEcransMain.Pour(RoutesGuichetCommandesWeb.Clients, g) + "?texte=" + Uri.EscapeDataString(ChoixClient.Recherche.Trim())));
-                ChoixClient.Trouves = lu.Valeur?.Lignes ?? [];
-                ChoixClient.MessageRecherche = lu.Valeur is { } v ? v.Message : $"Les clients n'ont pas pu être lus dans la base du greffe : {lu.Message}";
-                ChoixClient.Selection = null;
-                return true;
-            case "RetenirInteresse" or "RetenirDirigeant" when ChoixClient is not null:
-                await RetenirAsync(serveur, greffe, c, new Dictionary<string, string>
-                {
-                    [RoutesGuichetCommandesWeb.ChampMode] = geste == "RetenirInteresse" ? "Interesse" : "Dirigeant",
-                    [RoutesGuichetCommandesWeb.ChampDossier] = DossierDe(c)?.ToString(CultureInfo.InvariantCulture) ?? "",
-                });
-                return true;
-            case "CreerClient" when ChoixClient is not null:
-                var valeurs = ChampsNouveau.ToDictionary(ch => ch, ch => ChoixClient.Nouveau.GetValueOrDefault(ch, ""));
-                valeurs[RoutesGuichetCommandesWeb.ChampMode] = "Nouveau";
-                await RetenirAsync(serveur, greffe, c, valeurs);
-                return true;
             default:
-                return false;
+                var (joue, retenu) = await Clients(c).AgirAsync(serveur, greffe, geste, valeur, DossierDe(c));
+                if (retenu is not null) Message = (retenu, "succes");
+                return joue;
         }
     }
 
@@ -290,7 +200,7 @@ public sealed partial class SessionCommandesWeb
             Oublier(c.Id);
             SaisiesGuichet.Remove(c.Reference);
             Selection = null;
-            ChoixClient = null;
+            FermerChoixClient();
         }
         var message = echecAutre is null ? r.Message : $"{r.Message} {echecAutre}";
         if (!r.Fait && supprimees == 0)
@@ -336,6 +246,8 @@ public sealed partial class SessionCommandesWeb
     {
         ChoixGuichet.Remove(id);
         CiblesGuichet.Remove(id);
+        FamillesGuichet.Remove(id);
+        OublierPreparation(id);
     }
 
     /// <summary>
@@ -365,18 +277,14 @@ public sealed partial class SessionCommandesWeb
             dossiers.Add(Dossier(c, choix, cible, dossier.Value));
         }
         var clients = Clients(affichee);
-        var envoyes = new ClientsGuichet(
-            clients.Facture is { } f ? new ClientChoisiGuichet(f.Id, clients.ReferenceFacture, clients.AttentionFacture) : null,
-            clients.Destinataire is { } d ? new ClientChoisiGuichet(d.Id, clients.ReferenceDestinataire, clients.AttentionDestinataire) : null,
-            clients.DestinataireDifferent, clients.NonFacturable, clients.RemiseAuGuichet);
         // « Le requérant est le client qui paie » (DetailCommandeWebNode.cs:1401-1403) : sans client facturé, celui déjà sur la commande.
-        var requerant = clients.Facture?.Nom ?? affichee.Requerant ?? "";
+        var requerant = clients.NomFacture ?? affichee.Requerant ?? "";
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         var r = await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesGuichetCommandesWeb.Valider, greffe),
             new GesteEcran(TypeGeste.Decider, [affichee.Id.ToString(CultureInfo.InvariantCulture)], new Dictionary<string, string>
             {
                 [RoutesGuichetCommandesWeb.ChampDossiers] = JsonSerializer.Serialize(dossiers, json),
-                [RoutesGuichetCommandesWeb.ChampClients] = JsonSerializer.Serialize(envoyes, json),
+                [RoutesGuichetCommandesWeb.ChampClients] = JsonSerializer.Serialize(clients.Envoyes, json),
                 [RoutesGuichetCommandesWeb.ChampRequerant] = requerant,
             }) { Nom = "Valider" });
         if (!r.Fait)
@@ -387,12 +295,11 @@ public sealed partial class SessionCommandesWeb
         }
         foreach (var c in SaisieDe(affichee))
         {
-            ChoixGuichet.Remove(c.Id);
-            CiblesGuichet.Remove(c.Id);
+            Oublier(c.Id);
         }
         SaisiesGuichet.Remove(affichee.Reference);
         Selection = null;
-        ChoixClient = null;
+        FermerChoixClient();
         GuichetAffiche = null;
         if (await RelireAsync(serveur, greffe, r.Message)) Message = (r.Message, r.Avertissement ? "avertissement" : "succes");
     }
@@ -409,35 +316,6 @@ public sealed partial class SessionCommandesWeb
             : [];
         return new DossierGuichet(c.Id, dossier, cible.Designation, TraitementCommandes.Chiffres(cible.Siren), int.Parse(CodeFamille(c.Famille), CultureInfo.InvariantCulture),
                                   types, choix.QuantiteInscriptions, certificats);
-    }
-
-    /// <summary>L'intéressé et le dirigeant du dossier retenu, et les civilités, lus pour la fenêtre de choix (ChoisirClientGuichetService.ProposerAsync).</summary>
-    private async Task ProposerAsync(ClientServeur serveur, string greffe, CommandeRecue c)
-    {
-        var dossier = DossierDe(c);
-        var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les personnes de la commande", (s, g) => s.LireAsync<PropositionsGuichetLues>(
-            RoutesEcransMain.Pour(RoutesGuichetCommandesWeb.Propositions, g) + (dossier is { } d ? "?dossier=" + d.ToString(CultureInfo.InvariantCulture) : "")));
-        ChoixClient!.Propositions = lu.Valeur;
-        ChoixClient.MotifPropositions = lu.Valeur is null ? $"Les personnes de la commande n'ont pas pu être lues : {lu.Message}" : null;
-    }
-
-    /// <summary>L'intéressé, le dirigeant ou le nouveau client retenu : le serveur le reprend ou le crée (client divers), puis il est relu
-    /// par son abrégé et devient le client du rôle ; un refus reste dans la fenêtre, avec son message (NéoRIG : la fenêtre reste ouverte).</summary>
-    private async Task RetenirAsync(ClientServeur serveur, string greffe, CommandeRecue c, Dictionary<string, string> valeurs)
-    {
-        var r = await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesGuichetCommandesWeb.ChoisirClient, greffe),
-            new GesteEcran(TypeGeste.Agir, [], valeurs) { Nom = "Retenir le client" });
-        if (!r.Fait || r.Ids is not [var idTexte, var abrege, ..] || !int.TryParse(idTexte, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
-        {
-            ChoixClient!.Erreur = r.Message;
-            return;
-        }
-        var lu = await LectureEcransMain.LireAsync(serveur, greffe, "le client retenu", (s, g) => s.LireAsync<ClientsGuichetLus>(
-            RoutesEcransMain.Pour(RoutesGuichetCommandesWeb.Clients, g) + "?texte=" + Uri.EscapeDataString(abrege)));
-        var client = lu.Valeur?.Lignes.FirstOrDefault(l => l.Id == id) ?? new ClientGuichetLu(id, abrege, valeurs.GetValueOrDefault(RoutesGuichetCommandesWeb.ChampNom, abrege), null, false, false);
-        RetenirClient(Clients(c), ChoixClient!.Role, client);
-        ChoixClient = null;
-        Message = (r.Message, "succes");
     }
 
     /// <summary>La liste relue de la base après un geste écrit, avec la commande ouverte ou <paramref name="ouvrir"/> même hors du tableau
@@ -503,7 +381,7 @@ public sealed partial class SessionCommandesWeb
         if (AnnulationDemandee != Selection?.Id) AnnulationDemandee = null;
         if (Selection is not { } c || !EstGuichet(c))
         {
-            if (Selection is null) ChoixClient = null;
+            if (Selection is null) FermerChoixClient();
             GuichetAffiche = null;
             return;
         }
@@ -511,7 +389,7 @@ public sealed partial class SessionCommandesWeb
         {
             if (CiblesGuichet.TryGetValue(c.Id, out var cle)) c.CibleRetenue = cle;
             PoserChoix(ChoixGuichet.GetValueOrDefault(c.Id) ?? ChoixInitial());
-            if (ChoixClient is not null && GuichetAffiche is not null) ChoixClient = null;
+            if (GuichetAffiche is not null) FermerChoixClient();
             GuichetAffiche = c.Id;
         }
         GarderGuichet();
@@ -537,41 +415,18 @@ public sealed partial class SessionCommandesWeb
         };
     }
 
-    private static ClientRetenuCw? VueClient(ClientGuichetLu? c, string reference, string attention)
-        => c is null ? null : new ClientRetenuCw(c.Id, c.Nom, c.Abrege, c.Adresse, c.Toque, c.EnCompte, reference, attention);
-
     /// <summary>La carte « Client et envoi » de la commande au guichet ouverte ; null pour toute autre commande.</summary>
     internal GuichetCw? VueGuichet(CommandeRecue c)
     {
         if (!EstGuichet(c)) return null;
         var clients = Clients(c);
         var saisie = SaisieDe(c);
-        var choix = ChoixClient is { } o ? VueChoix(o) : null;
         return new GuichetCw(c.Famille.ToString(), Familles(),
             [.. saisie.Select(x => new CommandeSaisieCw(x.Id, LibelleDossier(x), Produits(x), x.Id == c.Id))],
-            VueClient(clients.Facture, clients.ReferenceFacture, clients.AttentionFacture),
-            VueClient(clients.Destinataire, clients.ReferenceDestinataire, clients.AttentionDestinataire),
+            clients.VueFacture, clients.VueDestinataire,
             clients.DestinataireDifferent, clients.RemiseAuGuichet, clients.NonFacturable,
-            saisie.Count <= 1 ? "Valider la commande" : $"Valider les {saisie.Count.ToString(CultureInfo.InvariantCulture)} commandes", choix,
+            saisie.Count <= 1 ? "Valider la commande" : $"Valider les {saisie.Count.ToString(CultureInfo.InvariantCulture)} commandes", clients.VueChoix,
             // AnnulerSaisie_Question (Libelles.resx de NéoRIG), au mot près.
             AnnulationDemandee == c.Id ? $"La commande {c.Reference} et tout ce qui a été saisi seront supprimés. Continuer ?" : null);
-    }
-
-    private static ChoixClientCw VueChoix(ChoixClientOuvert o)
-    {
-        var p = o.Propositions;
-        PersonneCw? Personne(PersonneGuichetLue? x) => x is null ? null : new PersonneCw(x.Nom, x.Adresse);
-        return new ChoixClientCw(o.Role, o.Role == "Destinataire" ? "Client destinataire des documents" : "Client à facturer",
-            Personne(p?.Interesse), Personne(p?.Dirigeant),
-            o.MotifPropositions ?? (p?.Interesse is null ? "Retenez d'abord le dossier ou le non-inscrit de la commande : il sera proposé comme client." : null),
-            p?.Interesse is not null && p.Dirigeant is null ? "Aucun dirigeant à proposer : non-inscrit, personne physique ou dossier sans dirigeant." : null,
-            o.Recherche, [.. o.Trouves.Select(t => new ClientTrouveCw(t.Id, t.Nom, t.Abrege, t.EnCompte ? "Client en compte" : "Client divers", t.Adresse ?? "",
-                                                                       t.Id == o.Selection))],
-            o.MessageRecherche, [new OptionCw("PM", "Personne morale"), .. (p?.Civilites ?? []).Where(c => c.Valeur != "PM").Select(c => new OptionCw(c.Valeur, c.Libelle))],
-            new NouveauClientCw(o.Nouveau.GetValueOrDefault(RoutesGuichetCommandesWeb.ChampCivilite, "PM"), o.Nouveau.GetValueOrDefault(RoutesGuichetCommandesWeb.ChampNom, ""),
-                                o.Nouveau.GetValueOrDefault(RoutesGuichetCommandesWeb.ChampPrenom, ""), o.Nouveau.GetValueOrDefault(RoutesGuichetCommandesWeb.ChampVoie, ""),
-                                o.Nouveau.GetValueOrDefault(RoutesGuichetCommandesWeb.ChampComplement, ""), o.Nouveau.GetValueOrDefault(RoutesGuichetCommandesWeb.ChampCodePostal, ""),
-                                o.Nouveau.GetValueOrDefault(RoutesGuichetCommandesWeb.ChampVille, "")),
-            o.Erreur);
     }
 }

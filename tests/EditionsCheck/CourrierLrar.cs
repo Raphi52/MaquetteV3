@@ -50,7 +50,7 @@ internal static partial class Programme
             var e = await MoteurModelesHtml.EditionAsync(v3, id, default)
                 ?? throw new InvalidDataException($"LRAR {id} : demande locale absente.");
             var modele = id == Imprime ? Formulaire : Notification;
-            var m = await MoteurModelesHtml.ModeleAsync(v3, modele, default)
+            var m = await MoteurModelesHtml.ModeleAsync(v3, modele, default, MoteurModelesHtml.Origine)
                 ?? throw new InvalidDataException($"LRAR {id} : maquette absente.");
             var reference = await FluxV2Async(v2, id) ?? throw new InvalidDataException($"LRAR {id} : témoin XML absent.");
             async Task ComparerChamps(SqlConnection cn, MoteurModelesHtml.Edition demande)
@@ -170,10 +170,11 @@ internal static partial class Programme
         await Sql("CREATE SCHEMA v2");
         await Sql("CREATE SCHEMA soc");
         await Sql("CREATE SCHEMA rec");
-        await Sql("CREATE SCHEMA rcs");   // les adresses et les identites (RCS-003, RCS-004, lot 17 du plan-ed72ac5b)
+        await Sql("CREATE SCHEMA rcs");   // le registre : personnes, adresses, dossiers (RCS-003 a RCS-005, lots 17 et 18 du plan-ed72ac5b)
         await Sql(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "../../../../../Base/migrations/REC-018_pli-ordonnance.sql")));
         await Sql("CREATE SCHEMA commun");
         await Sql("CREATE SCHEMA ref");
+        await Sql("CREATE SCHEMA edi");   // les versions des modeles ecrites dans la V3 (EDI-075), que la fabrication du courrier cherche d'abord
         await Sql("CREATE SCHEMA pcol");   // les audiences et les appels (PCOL-001, lot 6 du plan-ed72ac5b), lus par le flux judiciaire
         // Le greffe de la base : ref.InformationGreffe (REF-001, rempli par l'import du domaine des referentiels), recopie pour etre change.
         await Sql($"""
@@ -194,7 +195,8 @@ internal static partial class Programme
                OR (s.name='ref' AND t.name <> 'InformationGreffe')
                OR s.name='pcol'
                OR (s.name='soc' AND t.name IN ('Compte','Reglage','ParametreGreffe'))
-               OR (s.name='rec' AND t.name IN ('Client','DossierRcs')) OR (s.name='rcs' AND t.name IN ('Adresse','Identite','Personne'));
+               OR (s.name='edi' AND t.name IN ('VersionModele','ModeleCourrier'))
+               OR (s.name='rec' AND t.name='Client') OR s.name='rcs';
             -- L'extraction résout aussi les références par nom de table. Une seule
             -- validation pour toutes ces relations, sans recopier les documents.
             SET XACT_ABORT ON;
@@ -279,13 +281,14 @@ internal static partial class Programme
                 THROW 51004,'Passage en P interrompu par le test',1;
             """);
         var refus = false;
-        try { await envoi.PasserAsync(e.Creation, default); }
-        catch (SqlException ex) when (ex.Number == 51004) { refus = true; }
+        var lu = "";
+        try { lu = "aucune erreur : " + string.Join(" ; ", (await envoi.PasserAsync(e.Creation, default)).Attente); }
+        catch (SqlException ex) { refus = ex.Number == 51004; lu = ex.Message; }
         Exiger(refus && await Nombre("""
             SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='C' AND DMNED_NUM_DOCUMENT_EDITION IS NULL
               AND NOT EXISTS (SELECT 1 FROM v2.GROUPE_IMPRESSION) AND NOT EXISTS (SELECT 1 FROM dbo.IMP_ENVELOPPE)
             """) == 1 && await Nombre("SELECT COUNT(*) FROM v2.GED_RIG") == ressources,
-            "LRAR : échec après archivage remonté, demande en C, aucune archive ni groupe orphelin");
+            $"LRAR : échec après archivage remonté, demande en C, aucune archive ni groupe orphelin{(refus ? "" : $" ({lu})")}");
         await Sql("DROP TRIGGER v2.RefusPassageP");
         // La validation du témoin suit la création de 1 013 secondes. Au premier
         // passage le DOC et son PDF sont durables, le délai de remise court encore.

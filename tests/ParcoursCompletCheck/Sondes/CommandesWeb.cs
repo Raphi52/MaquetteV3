@@ -159,13 +159,13 @@ public sealed class SondeCommandesWeb : ISondeEcran
                     + ''<referenceClient>CLI-SONDE-7</referenceClient><coordonneesLivraison><adresseLigne1>ETUDE SONDE LOT7</adresseLigne1>''
                     + ''<adresseLigne2>3 PLACE DE LA SONDE</adresseLigne2><codePostal>38000</codePostal><bureauDistributeur>GRENOBLE</bureauDistributeur>''
                     + ''<codePays>FR</codePays></coordonneesLivraison><document><identifiantSuiviCommande>SONDE-LOT7-1-1</identifiantSuiviCommande>''
-                    + ''<identifiantDocument><typeDeProduit>FA-CF</typeDeProduit><identifiantProduitSimple><numeroGestion>'' + s.NumeroGestion
-                    + ''</numeroGestion><siren>'' + s.Siren + ''</siren></identifiantProduitSimple></identifiantDocument><nbExemplaires>1</nbExemplaires>''
+                    + ''<identifiantDocument><typeDeProduit>FA-CF</typeDeProduit><identifiantProduitSimple><numeroGestion>'' + CONVERT(varchar(20), s.NumeroGestion)
+                    + ''</numeroGestion><siren>'' + CONVERT(varchar(9), s.Siren) + ''</siren></identifiantProduitSimple></identifiantDocument><nbExemplaires>1</nbExemplaires>''
                     + ''</document></documentParIdentifiantCommande>'' AS varbinary(max))
-        FROM rec.DossierRcs AS s JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        FROM rcs.Dossier AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE s.DateRadiation IS NULL AND s.Siren LIKE ''[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'' AND LEN(e.Denomination) >= 4
-          AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = s.IdEntreprise)
-          AND NOT EXISTS (SELECT 1 FROM rec.DossierRcs AS d WHERE d.Siren = s.Siren AND d.Id <> s.Id)
+          AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = s.IdIdentite)
+          AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d WHERE d.Siren = s.Siren AND d.Id <> s.Id)
         ORDER BY s.Id;
         INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,
             CMDWB_TYPE_PRODUIT, CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_FLUX)
@@ -175,15 +175,15 @@ public sealed class SondeCommandesWeb : ISondeEcran
                     + ''<referenceClient>CLI-SONDE-19</referenceClient><coordonneesLivraison><adresseLigne1>ETUDE SONDE LOT19</adresseLigne1>''
                     + ''<adresseLigne2>12 RUE DE LA SONDE</adresseLigne2><codePostal>38000</codePostal><bureauDistributeur>GRENOBLE</bureauDistributeur>''
                     + ''<codePays>FR</codePays></coordonneesLivraison><document><identifiantSuiviCommande>SONDE-LOT19-1-1</identifiantSuiviCommande>''
-                    + ''<identifiantDocument><typeDeProduit>ET-CP</typeDeProduit><identifiantPrivilegeNantissement><siren>'' + s.Siren + ''</siren>''
+                    + ''<identifiantDocument><typeDeProduit>ET-CP</typeDeProduit><identifiantPrivilegeNantissement><siren>'' + CONVERT(varchar(9), s.Siren) + ''</siren>''
                     + ''<nomDenoRequisition>DEBITEUR SONDE</nomDenoRequisition><typePrivilege>01</typePrivilege><typePrivilege>02</typePrivilege>''
                     + ''<typePrivilege>10</typePrivilege><typePrivilege>20</typePrivilege><typePrivilege>29</typePrivilege>''
                     + ''</identifiantPrivilegeNantissement></identifiantDocument><nbExemplaires>1</nbExemplaires></document></documentParIdentifiantCommande>''
                     AS varbinary(max))
-        FROM rec.DossierRcs AS s JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        FROM rcs.Dossier AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE s.DateRadiation IS NULL AND s.Siren LIKE ''[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'' AND LEN(e.Denomination) >= 4
-          AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = s.IdEntreprise)
-          AND NOT EXISTS (SELECT 1 FROM rec.DossierRcs AS d WHERE d.Siren = s.Siren AND d.Id <> s.Id)
+          AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = s.IdIdentite)
+          AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d WHERE d.Siren = s.Siren AND d.Id <> s.Id)
         ORDER BY s.Id DESC;
         INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,
             CMDWB_TYPE_PRODUIT, CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_FLUX)
@@ -252,7 +252,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
         INSERT INTO ref.Pays (Code) SELECT 'FRA' WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = 'FRA');
         DECLARE @dossier int, @adresse int;
         DECLARE sieges CURSOR LOCAL FAST_FORWARD FOR
-            SELECT DISTINCT s.Id FROM v2.COMMANDE_WEB AS w JOIN rec.DossierRcs AS s ON s.Siren = w.CMDWB_SIREN
+            SELECT DISTINCT s.Id FROM v2.COMMANDE_WEB AS w JOIN rcs.Dossier AS s ON s.Siren = w.CMDWB_SIREN
             WHERE w.CMDWB_FAMILLE = 5 AND w.CMDWB_CODE_GREFFE = '{greffe}'
               AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS e JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS
                               WHERE e.ETBLS_ID_DSRCS = s.Id AND e.ETBLS_SUPPRIME = 0 AND a.EstInconnue = 0);
@@ -260,9 +260,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
         FETCH NEXT FROM sieges INTO @dossier;
         WHILE @@FETCH_STATUS = 0
         BEGIN
-            -- rcs.Adresse : TypeVoie et Pays sont des cles vers ref.TypeVoie et ref.Pays (RCS-003) ; « PL » seulement s'il est au referentiel.
-            INSERT INTO rcs.Adresse (NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays)
-            SELECT '3', (SELECT Code FROM ref.TypeVoie WHERE Code = 'PL'), 'DE LA SONDE', '13520', 'PARADOU', 'FRA';
+            INSERT INTO rcs.Adresse (NumeroVoie, NomVoie, CodePostal, Localite) VALUES ('3', 'PLACE DE LA SONDE', '13520', 'PARADOU');
             SET @adresse = CAST(SCOPE_IDENTITY() AS int);
             EXEC sp_executesql N'INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_ID_NINSC, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME)
                 SELECT ISNULL(MAX(ETBLS_ID_ETBLS), 0) + 1, @a, @d, NULL, ''SPM'', 0 FROM v2.ETABLISSEMENT', N'@a int, @d int', @adresse, @dossier;

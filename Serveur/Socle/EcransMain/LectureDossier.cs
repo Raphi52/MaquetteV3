@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// Un dossier RCS par son NUMÉRO DE GESTION : l'identité du bandeau de la page et les champs de son extrait Kbis. LECTURE SEULE
-/// (LectureV2). Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, ENTREPRISE = rcs.Identite, ADRESSE_BASE = rcs.Adresse
+/// (LectureV2). Dans la base V3 : DOSSIER_RCS = rcs.Dossier, ENTREPRISE = rcs.Identite, ADRESSE_BASE = rcs.Adresse
 /// (Serveur/Recopie/FichesV3.cs) ; les autres tables, v2.* telles quelles.
 ///
 /// SOURCE (ancien RIG ; RigMetier = D:\RigApplication\Source\Outils\DLL\RigMetier) : PROC_VDOSSIER, dont la grille des dossiers
@@ -34,8 +34,8 @@ public static class LectureDossier
     // L'inscrit : la personne morale si le dossier en a une, sinon la personne physique (DossierRCS.cs:686-747). Les colonnes de l'extrait
     // (CodeForme, Forme, Patronyme, Naissance...) portent les memes noms que dans LectureExtraitKbis.
     private static readonly string Requete = $"""
-        SELECT TOP (1) s.Id, s.NumeroGestion, s.TypeRcs, s.Siren, s.DateImmatriculation, s.NumeroAnterieur, s.DateCessation, s.DateRadiation, s.DateMaj,
-               s.DatePremiereImmatriculation, s.ProvisoirementSans, s.Euid,
+        SELECT TOP (1) s.Id, s.NumeroGestion, s.TypeRcs, s.Siren, s.DateImmatriculation, s.NumeroAnterieur, s.DateCessation, s.DateRadiation, s.ModifieLe,
+               s.DatePremiereImmatriculation, s.EstSansActivite, s.Euid,
                {LecteurKbisInterne.Designation} AS NomEntreprise, COALESCE(fj.Libelle, NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS FormeEcran,
                fj.SiegeEtranger, fj.CodeInfogreffe AS CodeForme, fj.LibelleDeveloppe AS Forme, cv.Libelle,
                pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_SIGLE AS Sigle, pm.INSPM_NOM_COMMERCIAL, pm.INSPM_ASSOCIE_UNIQUE, pm.INSPM_EXPIRATION_PM,
@@ -46,8 +46,8 @@ public static class LectureDossier
                pp.INSPP_ID_INSPP, pp.INSPP_PRENOM_USAGE, pp.INSPP_NOM_COMMERCIAL, pp.INSPP_FORAIN, pp.INSPP_CONJOINT_COLLABO, pp.INSPP_CONJOINT_SALARIE,
                {LectureExtraitKbis.Personne("pp", "INSPP_PATRONYME", "INSPP_PRENOMS_ETAT_CIVIL", "INSPP_NOM_USAGE", LectureExtraitKbis.Pseudonyme("pp.INSPP_PSEUDONYME", "pp.INSPP_PRENOM_PSEUDO"),
                          "INSPP_DATE_NAISSANCE", "pp.INSPP_DATE_NAISSANCE_NC", "INSPP_LIEU_NAISSANCE", "INSPP_ARROND_NAISSANCE", "pp.INSPP_ID_ADRBS")}
-        FROM rec.DossierRcs AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        FROM rcs.Dossier AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
         OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PP AS p WHERE p.INSPP_ID_DSRCS = s.Id AND pm.INSPM_ID_INSPM IS NULL ORDER BY p.INSPP_ID_INSPP DESC) AS pp
         OUTER APPLY (SELECT TOP (1) c.* FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM ORDER BY c.CPTL_DATE_EFFET DESC, c.CPTL_ID_CPTL DESC) AS cp
@@ -71,7 +71,7 @@ public static class LectureDossier
         """;
 
     /// <summary>Le dossier RCS <paramref name="numero"/> (blancs retirés) de la base du greffe <paramref name="greffe"/> ; null si aucun ne
-    /// le porte. Le numéro part en varchar, le type de rec.DossierRcs.NumeroGestion : en nvarchar (le défaut d'une chaîne), SQL Server
+    /// le porte. Le numéro part en varchar, le type de rcs.Dossier.NumeroGestion : en nvarchar (le défaut d'une chaîne), SQL Server
     /// convertissait chaque numéro de la table et parcourait tout IX_DossierRcs_NumeroGestion (210 873 lignes au volume de RIG_DEV) au lieu
     /// d'y chercher le sien (plan-000b8029, lot 10).</summary>
     public static async Task<DossierLu?> LireAsync(SqlConnection baseGreffe, string greffe, string numero, CancellationToken ct)
@@ -86,7 +86,7 @@ public static class LectureDossier
         var registre = string.Concat(r.T("NumeroGestion").Where(char.IsAsciiLetter)) switch { "AC" => "RSAC", "I" => "RSEIRL", _ => "RCS" };
         return new DossierLu(r.N("Id")!.Value, r.T("NumeroGestion"), r.T("Siren"), nom.Length > 0 ? nom : r.T("NomEntreprise"), t.Physique,
             new IdentiteDossierLue(r.T("FormeEcran"), r.T("Sigle"), Premier("INSPM_NOM_COMMERCIAL", "INSPP_NOM_COMMERCIAL"), r.T("Libelle"), adresse, r.T("NumeroAnterieur"),
-                r.D("DateImmatriculation"), r.D("DateCessation"), r.D("DateRadiation"), r.D("DateMaj")),
+                r.D("DateImmatriculation"), r.D("DateCessation"), r.D("DateRadiation"), r.D("ModifieLe")),
             new RegistreLu(new GreffeLu(t.Greffe.T("NomGreffe"), t.Greffe.T("VilleGreffe"), Ligne(t.Greffe.T)), registre, type.EndsWith('2')),
             FeuilleNationaleKbis.Rubriques(ComposeurExtraitKbis.Composer(t), DateTime.Today));
     }

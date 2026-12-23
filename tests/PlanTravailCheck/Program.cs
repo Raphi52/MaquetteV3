@@ -24,7 +24,7 @@ using RigV3Desktop.Pont;
 // Arracher un onglet ouvre une fenetre WPF : il est prouve sur le bureau cache
 // (parcours avant/apres du lot), pas ici.
 
-internal static class Programme
+internal static partial class Programme
 {
     private static readonly List<string> Echecs = new();
 
@@ -95,7 +95,7 @@ internal static class Programme
         var racines = File.ReadAllText(Path.Combine(racine, "Pont/Racines.cs"));
         Exiger(!File.Exists(Path.Combine(racine, "Components/Pages/Home.razor"))
                && racines.Contains("public override string Composant => \"Application\";")
-               && racines.Contains("new Dictionary<string, object?> { [\"vue\"] = Plan.Vue() }"),
+               && racines.Contains("new Dictionary<string, object?> { [\"vue\"] = Plan.Vue(), [\"saisies\"] = true }"),
             "la racine de la fenetre monte UNE composante : l'application React entiere, avec la vue du plan de travail");
         var razor = Directory.EnumerateFiles(racine, "*.razor", SearchOption.AllDirectories)
             .Where(f => !Regex.IsMatch(f, @"[\\/](bin|obj|node_modules|binverif)[\\/]")).ToList();
@@ -188,6 +188,7 @@ internal static class Programme
             redemarree.DisposeAsync().AsTask().GetAwaiter().GetResult();
             Environment.SetEnvironmentVariable("RIGV3_ETAT", etatBanc);
             Jouer();
+            JouerSaisiesGardees();
         }
         finally
         {
@@ -312,8 +313,8 @@ internal static class Programme
         carnet.SuivreApparenceDe(principale.Plan);
         carnet.Ouvrir();
         static object? Matiere(RacineWeb page) => page.Proprietes().GetValueOrDefault("panneaux");
-        Exiger(onglet.Plan.Vue().Panneaux == "theme" && Matiere(document) is "theme",
-            "fenetres : sans preference, l'onglet et le document suivent le theme");
+        Exiger(onglet.Plan.Vue().Panneaux == "clair" && Matiere(document) is "clair",
+            "fenetres : sans preference, l'onglet et le document sont clairs");
         var piece = JsonSerializer.Serialize(document.Proprietes()["piece"]);
         var partageAutre = new DocumentPartage();
         await using var seconde = new RacinePlanTravail(null, partageAutre);
@@ -365,6 +366,13 @@ internal static class Programme
         Exiger(documents == 2 && onglets == 2 && Matiere(rouvert) is "sombre" &&
                sorti.Plan.Vue().Panneaux == "sombre" && AccueilEtat.Charger().Panneaux == "sombre",
             "fenetres : fermeture sans rappel residuel, preference retrouvee a la reouverture");
+        // Les icones et la taille des textes aussi : l'onglet sorti ecrit ses reglages entiers, et rendrait sinon les anciens (conv-3066).
+        await principale.Rappeler("geste", Valeur(new { nom = "icones", valeur = "encre" }));
+        await principale.Rappeler("geste", Valeur(new { nom = "tailleTextes", valeur = 80 }));
+        await sorti.Rappeler("geste", Valeur(new { nom = "favori", valeur = "PROC_DCA" }));
+        Exiger(principale.Plan.Vue().Icones == "encre" && sorti.Plan.Vue().Icones == "encre"
+               && AccueilEtat.Charger() is { Icones: "encre", TailleTextes: 80 },
+            "fenetres : le jeu d'icones habille toute l'application, et l'onglet sorti ne remet pas l'ancien");
         var refus = new IdentiteAgent("inconnu", "test", null, "Refus simule", null);
         await using var choix = new RacineChoixGreffe(new(null, "test", [], []), _ => Task.FromResult(refus), principale, null);
         await using var ferme = new RacineRefus(refus, null);
@@ -1211,8 +1219,8 @@ internal static class Programme
         Exiger(fermetures == 2, "la croix de l'affaire, dans la fenetre sortie, fait de meme");
 
         // --- 10 ter. UNE SAISIE COMMENCEE NE SE PERD PAS (22/12/2026, conv-3074, Pont/PlanTravailSaisies.cs) : une demande de
-        // modification commencee sur la fiche d'une affaire l'attend quand on la quitte, et ne passe pas dans une autre ; un onglet qui
-        // porte une saisie ne sort pas dans une fenetre, dont la page neuve ne l'aurait pas.
+        // modification commencee sur la fiche d'une affaire l'attend quand on la quitte, et ne passe pas dans une autre ; l'onglet d'un
+        // ecran dont la page ne sait pas garder la saisie ne sort pas dans une fenetre, dont la page neuve ne l'aurait pas. La suite : Saisies.cs.
         VueFiche Fiche() => FicheInformationsDossier.Vue(plan.Vue().Dossier!.Fiche!.Session);
         void Modifier(string valeur)
         {
@@ -1243,13 +1251,9 @@ internal static class Programme
         _ = plan.Vue();
         Agir("ouvrirNumero", "004176");
         Exiger(Fiche() is { Numero: "004176", Verrou: { EnEdition: true, Brouillon: 1 } }, "son onglet ferme, l'affaire rouverte retrouve sa modification");
-        Glisser("AFFAIRE:004176");
-        vue = plan.Vue();
-        Exiger(vue.Onglets!.Single(x => x.Code == "AFFAIRE:004176") is { Detache: false } && vue.AvisOnglets?.Contains("saisie en cours") == true,
-            "l'onglet d'une affaire en cours de modification ne sort pas dans une fenetre, et le dit");
-        FicheInformationsDossier.Agir(vue.Dossier!.Fiche!.Session, "annulerEdition", Valeur(null));
+        Exiger(!plan.PorteUneSaisie, "gardee par le C#, la modification d'une affaire suit son onglet dans une fenetre : elle ne l'y retient plus");
+        FicheInformationsDossier.Agir(plan.Vue().Dossier!.Fiche!.Session, "annulerEdition", Valeur(null));
         Agir("ongletActiver", "PROC_FACTURE");
-        Exiger(plan.Vue().AvisOnglets is null && !plan.PorteUneSaisie, "modification annulee : plus rien n'est en cours, l'avis s'en va au geste suivant");
         Agir("saisiesEnCours", new[] { "PROC_FACTURE" });
         Exiger(plan.PorteUneSaisie, "la page annonce les onglets dont la saisie n'est pas finie");
         Glisser("PROC_FACTURE");
@@ -1543,12 +1547,13 @@ internal static class Programme
                && D().EditionsAvis == "Aucun changement : rien n'est enregistré.",
             "relue, la file est le nouveau point de depart : rien n'a change depuis, le serveur le dit");
 
-        // --- F. Quitter l'affaire et y revenir : des changements non envoyes tiennent ; sans eux, la file est relue.
+        // --- F. Quitter l'affaire et y revenir : la file est relue, les changements non envoyes se reposent dessus (plan-faba250a, lot 12).
         Agir("editionModifier", new { ligne = 0, canal = "mel", coche = false });
         Agir("ouvrirNumero", "004176");
         Agir("ouvrirNumero", "2000B00131");
-        Exiger(D().Editions[0] is { EnvoiParMail: false } && serveur.Lectures().Length == 2 && D().EditionsFigees.Length == 9,
-            "les changements non envoyes tiennent quand on quitte l'affaire et qu'on y revient (pas de relecture)");
+        Attendre();
+        Exiger(D().Editions[0] is { EnvoiParMail: false } && serveur.Lectures().Length == 3 && D().EditionsFigees.Length == 9,
+            "les changements non envoyes tiennent quand on quitte l'affaire et qu'on y revient, sur la file relue");
 
         // --- F2. AJOUTER ET RETIRER UN DESTINATAIRE sur la base (plan-b3b4f134 lot 4) : rien n'est ecrit avant Envoyer, qui poste
         // ENSEMBLE les changements, les ajouts et les retraits (lot 3), puis relit la file : la ligne ajoutee revient de la base.
@@ -1582,7 +1587,7 @@ internal static class Programme
                && ajout == new AjoutEditionAttente("DESTINATAIRE_INSTITUTIONNEL_URSSAF", 103),
             $"Envoyer poste ensemble : l'ajout (destinataire lu, modele = l'edition lue du document), le retrait ; ni le courriel d'une "
             + $"edition retiree ni un ajout retire ({JsonSerializer.Serialize(serveur.Envois[^1])})");
-        Exiger(D().EditionsAvis == "1 édition ajoutée, 1 édition retirée." && serveur.Lectures().Length == 3
+        Exiger(D().EditionsAvis == "1 édition ajoutée, 1 édition retirée." && serveur.Lectures().Length == 4
                && D().Editions.Select(e => e.Destinataire).SequenceEqual(["BODACC", "Me SERRANO Philippe", "URSSAF Rhône-Alpes"])
                && D().Editions.All(e => !e.Nouvelle && !e.Retiree) && D().Editions[2].NonSupprimable is null
                && D().EditionsFigees.All(f => f.Ligne < 2 || f.Canal is "trib" or "mode"),
@@ -1594,7 +1599,7 @@ internal static class Programme
         Agir("editionsValider");
         Attendre();
         Exiger(serveur.Envois[^1] is { Changements: [], Ajouts: [], Suppressions: [104] } && D().EditionsAvis == "1 édition retirée."
-               && D().Editions.Select(e => e.Destinataire).SequenceEqual(["BODACC", "Me SERRANO Philippe"]) && serveur.Lectures().Length == 4,
+               && D().Editions.Select(e => e.Destinataire).SequenceEqual(["BODACC", "Me SERRANO Philippe"]) && serveur.Lectures().Length == 5,
             $"retiree puis Envoyer : la ligne ajoutee disparait de la file relue ({string.Join(" / ", D().Editions.Select(e => e.Destinataire))})");
 
         // --- F3. UN AUTRE DOCUMENT de la source (DocumentsProposables, lot 2 ; « Ajout d'éditions » et OPE_ChoixEdition de RIG v2) : le geste

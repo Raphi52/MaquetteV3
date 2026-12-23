@@ -31,6 +31,20 @@ public static partial class EcranActualites
         return session.Vue(Sessions.Ouvrir(session));
     }
 
+    [JSInvokable("EcranActualites.Rouvrir")]
+    public static Task<VueActualites> Rouvrir(JsonElement reprise) => RouvrirAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, reprise);
+
+    /// <summary>Rouvre l'ecran avec l'actualite que l'agent ecrivait quand le programme s'est ferme : les actualites sont relues, son texte
+    /// est repose dessus, rien n'est publie.</summary>
+    public static async Task<VueActualites> RouvrirAsync(ClientServeur? serveur, string? greffe, JsonElement reprise)
+    {
+        if (serveur is null) return Rouvrir(new DepotActualites(), reprise);
+        var session = new SessionActualites(serveur, greffe);
+        await session.RechargerDeLaBaseAsync();
+        session.Reposer(reprise);
+        return session.Vue(Sessions.Ouvrir(session));
+    }
+
     /// <summary>Un geste de l'ecran ; « Publier » et « Retirer » d'une session branchee vont au serveur, puis la liste est relue.</summary>
     [JSInvokable("EcranActualites.Agir")]
     public static async Task<VueActualites> AgirAsync(string session, string geste, JsonElement valeur)
@@ -156,6 +170,7 @@ public sealed partial class SessionActualites
     internal async Task AgirAsync(string geste, JsonElement valeur)
     {
         if (!Branchee) { Agir(geste, valeur); return; }
+        if (geste is not ("Retirer" or "Publier" or "Enregistrer")) EnAttente = null;
         switch (geste)
         {
             // « Publier » enregistre une actualite neuve ou la copie en cours ; « Enregistrer », la modification en cours.
@@ -186,6 +201,49 @@ public sealed partial class SessionActualites
         Activee = true;
         Edition = Ajout;
         EnCours = null;
+        Departir();
+    }
+
+    // ---- ce que l'agent ecrit, garde a la fermeture du programme (Pont/EcranActualites.cs, SaisieActualite)
+
+    partial void ChampsBranches(Dictionary<string, string> champs)
+    {
+        if (!Branchee) return;
+        (champs["du"], champs["au"], champs["lien"]) = (Du, Au, Lien);
+    }
+
+    partial void PoserChampsBranches(IReadOnlyDictionary<string, string> champs)
+    {
+        if (!Branchee) return;
+        (Du, Au, Lien) = (champs.GetValueOrDefault("du", Du), champs.GetValueOrDefault("au", Au), champs.GetValueOrDefault("lien", Lien));
+    }
+
+    partial void EditionBranchee(ref SaisieActualite saisie)
+    {
+        if (Branchee && Edition != Ajout) saisie = saisie with { Edition = Edition, Id = EnCours };
+    }
+
+    partial void TitresBranches(ref IEnumerable<string> titres)
+    {
+        if (Branchee) titres = LuesEnBase.Select(a => a.Libelle.Trim());
+    }
+
+    /// <summary>
+    /// L'actualite que l'agent modifiait ou dupliquait est RELUE, ses corrections reposees dessus. Une version neuve ou un retrait fait
+    /// entre-temps change son identifiant (« Modifier » de RIG v2) : l'ecran le dit et garde ses corrections dans une actualite neuve, qu'il
+    /// ne publie pas sans la relire. La liste n'a pas pu etre lue : la saisie attend, intacte.
+    /// </summary>
+    partial void RetrouverBranchee(SaisieActualite saisie, ref string? avis, ref bool attendre)
+    {
+        if (!Branchee || saisie.Edition is not (Modification or Duplication) || saisie.Id is not { } id) return;
+        if (Mode != "serveur")
+        {
+            (avis, attendre) = ("Votre saisie est gardée : rouvrez l'écran quand la base du greffe répond.", true);
+            return;
+        }
+        var rang = Array.FindIndex(LuesEnBase, a => a.Id == id);
+        if (rang >= 0 && (saisie.Edition == Duplication || LuesEnBase[rang].PourquoiPas.Length == 0)) Reprendre(rang, saisie.Edition);
+        else avis = $"L'actualité {id} a été modifiée ou retirée entre-temps : vos corrections sont ici, dans une actualité neuve. Relisez la liste avant de publier.";
     }
 
     /// <summary>« Modifier... » ou « Dupliquer... » de RIG v2 (OPE_RESULTAT.ModifierNews / DupliquerNews) : le formulaire reprend
@@ -207,6 +265,7 @@ public sealed partial class SessionActualites
         Activee = a.Activee;
         Edition = edition;
         EnCours = a.Id;
+        Departir();
         Compte_rendu = edition == Modification
             ? $"Modification de l'actualité {a.Id} : corrigez-la puis « Enregistrer » (une nouvelle version remplacera celle-ci)."
             : $"Copie de l'actualité {a.Id} : corrigez-la puis « Publier » (une actualité neuve pour ce greffe).";

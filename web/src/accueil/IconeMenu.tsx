@@ -1,16 +1,21 @@
 // LES ICONES DU MENU DE GAUCHE (demande du 11/12/2026, conv-2475) : une icone devant chaque
 // operation (« Formalités », « DCA »...) et devant chacun de ses ecrans.
 //
-// Meme parti que IconeGed et IconeNouveaute : un SVG INLINE trace en `currentColor`, donc
-// l'icone prend la couleur de sa ligne (gris au repos, texte plein au survol et sur l'ecran
-// montre) et suit chaque theme sans seconde image. Traits dans l'esprit de Lucide (24 x 24,
+// Meme parti que IconeGed et IconeNouveaute : un SVG INLINE. Traits dans l'esprit de Lucide (24 x 24,
 // bouts arrondis). Ce sont des constantes de ce fichier, jamais une donnee saisie.
+//
+// L'ICONE D'UNE VUE (operation ou ecran) SUIT LE JEU D'ICONES choisi dans les reglages de l'accueil
+// (conv-3066, 22/12/2026) : le meme trait, habille par vues.ts, partout ou la vue est nommee -- volets de
+// la barre du bas, favoris, menu de gauche, recherche. Un dessin nomme (`dessin` : la cloche, les reglages)
+// est un bouton, pas une vue : il reste trace en `currentColor`, a la couleur de sa ligne.
 //
 // Les operations sont reperees par leur TITRE (leur cle, Pont/MenuAccueil.cs), les ecrans par
 // leur CODE. Un meme dessin peut servir a deux ecrans de deux operations quand ils font le meme
 // geste (la cloche des relances, le triangle des injonctions, la feuille barree des rejets) ;
 // dans une meme operation, chaque ecran a le sien. IconeMenu.test.tsx relit MenuAccueil.cs :
 // une operation ou un ecran ajoute sans icone ici fait echouer les tests.
+
+import { couleurDe, habiller } from './vues'
 
 const FEUILLE = `<path d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'/><path d='M14 2v4a2 2 0 0 0 2 2h4'/>`
 const CHEMISE = `<path d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z'/>`
@@ -103,6 +108,7 @@ const DESSINS = {
   'carte-bancaire': `<rect x='2' y='5' width='20' height='14' rx='2'/><path d='M2 10h20'/>`,
   'palais': `<path d='M3 22h18'/><path d='M6 18v-7'/><path d='M10 18v-7'/><path d='M14 18v-7'/><path d='M18 18v-7'/><path d='M12 2 20 7H4z'/>`,
   'curseurs': `<path d='M4 21v-7'/><path d='M4 10V3'/><path d='M12 21v-9'/><path d='M12 8V3'/><path d='M20 21v-5'/><path d='M20 12V3'/><path d='M2 14h4'/><path d='M10 8h4'/><path d='M18 16h4'/>`,
+  'palette': `<path d='M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z'/><circle cx='6.8' cy='12.8' r='1.5'/><circle cx='8.6' cy='7.9' r='1.5'/><circle cx='13.4' cy='6.4' r='1.5'/><circle cx='17.4' cy='10.2' r='1.5'/>`,
   'cle': `<path d='m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4'/><path d='m21 2-9.6 9.6'/><circle cx='7.5' cy='15.5' r='5.5'/>`,
   'personne': `<circle cx='12' cy='8' r='5'/><path d='M20 21a8 8 0 0 0-16 0'/>`,
   'portefeuille': `<path d='M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1'/><path d='M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'/>`,
@@ -193,8 +199,14 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_MDIL: 'liste-cochee',
   PROC_REPRIPM: 'reprise',
   PROC_IMMATSEC: 'tour',
+  PROC_IMMATAC: 'poignee-de-main',
   PROC_RCS_RAPP: 'echange',
   PROC_RETIQ1: 'etiquettes',
+  // Surveillances : radiations et mentions (lot 9 du plan-9ec7f16d)
+  PROC_RADIATION: 'boutique',
+  PROC_ROF: 'feuille-barree',
+  PROC_MOF: 'crayon-ligne',
+  PROC_EDI_MOF: 'balance',
   // DCA
   PROC_DCA: 'calculatrice',
   PROC_DCA_RELANCE: 'cloche',
@@ -224,6 +236,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_XAFF: 'feuille-plus',
   PROC_CJUD: 'liste-plus',
   PROC_MJUD: 'carre-stylo',
+  PROC_OPE: 'marteau',
   PROC_MESIN: 'chronometre',
   PROC_GEDJUD: 'archive',
   PROC_VTRID: 'portable',
@@ -379,12 +392,24 @@ export function dessinMenu(nom: string): string {
   return (DESSINS as Record<string, string>)[nom] ?? FEUILLE
 }
 
+/** Les vues habillees, une fois par dessin : un volet en montre seize. */
+const habilles = new Map<string, string>()
+export function dessinVue(nom: string): string {
+  const deja = habilles.get(nom) ?? habiller(nom, dessinMenu(nom))
+  habilles.set(nom, deja)
+  return deja
+}
+
 /** L'icone d'une operation (par son titre), d'un ecran (par son code) ou un dessin nomme ; sinon la feuille. */
 export function IconeMenu({ operation, ecran, dessin, classe = 'rig-menu__icone' }: {
   operation?: string, ecran?: string, dessin?: NomIcone, classe?: string
 }) {
   const nom = dessin ?? (operation !== undefined ? ICONE_OPERATION[operation]
     : ecran !== undefined ? ICONE_ECRAN[ecran] : undefined) ?? 'feuille'
+  if (dessin === undefined) return (
+    <svg className={`${classe} rig-vue rig-vue--${couleurDe(nom)}`} data-dessin={nom} viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+         dangerouslySetInnerHTML={{ __html: dessinVue(nom) }} />
+  )
   return (
     <svg className={classe} viewBox="0 0 24 24" fill="none" stroke="currentColor"
          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"

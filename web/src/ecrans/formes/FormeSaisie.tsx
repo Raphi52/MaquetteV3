@@ -21,13 +21,15 @@
 // editions. En quittant la premiere etape remplie (« Suivant », la frise), la saisie demande en silence a l'ecrivain ce qu'il propose
 // (un « Vérifier », ResultatGeste.Propositions) et en remplit les champs restes vides ; un refus qui propose fait de meme. Creee, la saisie
 // laisse son recapitulatif (ce qui a ete saisi, le message, les editions mises dans la file) jusqu'a « Nouvelle saisie ».
+// LE PROGRAMME ROUVERT (22/12/2026, conv-3081) : la saisie revient avec son etape, le mode « Par lot » et ce que l'ecrivain avait propose
+// (useRepere) ; un fichier choisi, non (sansFichiers). Le recapitulatif est un compte rendu : il n'est pas garde.
 
 // fix-ok: deplacement sans changement de rendu (lot 8 du plan-0b5d53ce, 04/12/2026) -- mesure par le controle final : la File « Intégrer
 // les créances » ne montrait pas les avis qu'elle met dans la file (r12\c3.png) ; le tableau des editions du recapitulatif sort dans
 // TableauEditionsGeste.tsx pour que la File s'en serve, une seule copie.
 
 import { useState } from 'react'
-import { useBrouillon } from '../../brouillons'
+import { useBrouillon, useRepere } from '../../brouillons'
 import { appeler } from '../../pont'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 import { lireLignes } from './ListeEditable'
@@ -36,7 +38,7 @@ import type { DescripteurEcranVue } from '../../plan/types'
 import {
   SAISIES,
   Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSaisies, controlerSections, envoyerGeste, erreursDeChamps,
-  partiesDe, refus, saisissable, sectionEnErreur, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, versLaBase, type EditionGesteVue, type Erreurs,
+  partiesDe, refus, saisissable, sansFichiers, sectionEnErreur, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, versLaBase, type EditionGesteVue, type Erreurs,
   type ResultatGesteVue, type Saisies,
 } from './commun'
 import { ChoixMode, ModeParLot, SaisieParLot } from './SaisieParLot'
@@ -46,14 +48,16 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
   const { vue, lignes, relire } = lues
   const etapes = partiesDe(d)
-  const [courante, poserCourante] = useState(0)
-  const [saisies, poserSaisies] = useBrouillon<Saisies>('saisie', {}, SAISIES)
+  const [etapeGardee, poserCourante] = useRepere('étape', 0)
+  // Une version de l'ecran peut avoir moins d'etapes que celle qui a garde la saisie.
+  const courante = Math.min(etapeGardee, Math.max(etapes.length - 1, 0))
+  const [saisies, poserSaisies] = useBrouillon<Saisies>('saisie', {}, { ...SAISIES, jamaisGarde: sansFichiers(d.sections) })
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
   const rouges = useErreurs()
-  const [parLot, poserParLot] = useState(false)
+  const [parLot, poserParLot] = useRepere('par lot', false)
   // Les valeurs posees par « Vérifier » (ResultatGeste.Propositions), telles qu'elles ont ete posees.
-  const [proposees, poserProposees] = useState<Saisies>({})
+  const [proposees, poserProposees] = useRepere<Saisies>('valeurs proposées', {})
   // Le recapitulatif de la derniere saisie creee (lecture seule), jusqu'a « Nouvelle saisie ».
   const [recap, poserRecap] = useState<{ saisies: Saisies; message: string; editions: EditionGesteVue[] } | null>(null)
   const etape = etapes[courante]

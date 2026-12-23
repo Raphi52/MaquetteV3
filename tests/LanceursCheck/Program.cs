@@ -13,7 +13,12 @@ using System.Runtime.InteropServices;
 // Contre-epreuves faites le 2026-11-24 : ordre d'avant remis (fermeture puis donnees) -> rouge ; appel de docker en
 // 'Stop' remis dans donnees-dev.ps1 -> rouge (le texte brut de docker a la place du message). Le 2026-12-20 : le
 // donnees-dev.ps1 d'avant (docker ps sans delai) -> 3 bis rouge, delai du banc depasse.
+//  9. Un import refuse ne coupe rien (2026-12-23, lot 25 du plan-ed72ac5b) : donnees-dev.ps1 s'arrete en erreur, le dit, et le serveur qui tourne reste ;
+//     verifier-copie.ps1 laisse la verification d'avant ouverte. Joues en entier, avec un vrai processus serveur et de faux dotnet et bureau cache.
 // ============================================================
+
+// Ce programme tient aussi le role du serveur en place (9) : copie sous le nom RigV3.Serveur.dll, il repond a /sante jusqu'a ce qu'on l'arrete.
+if (args is ["--urls", { } adresseServeur]) return await FauxServeurAsync(new Uri(adresseServeur));
 
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 var echecs = new List<string>();
@@ -106,7 +111,9 @@ try
     Directory.CreateDirectory(Path.Combine(poste, "scripts"));
     File.WriteAllText(Path.Combine(poste, "RigV3", "donnees-dev.json"), "{\"compte\":\"AGENT.DU.POSTE\"}");
     File.WriteAllText(Path.Combine(poste, "scripts", "hdesk-lancer.ps1"), "throw 'lance'");
-    foreach (var (options, attendu) in new[] { (Array.Empty<string>(), "Passer -Compte"), (["-Compte", "agent.du.poste"], "est l'agent de l'utilisateur") })
+    foreach (var (options, attendu) in new[] { (Array.Empty<string>(), "Passer -Compte"), (["-Compte", "agent.du.poste"], "est l'agent de l'utilisateur"),
+        // Rouvrir (conv-3074, 22/12/2026) garde le serveur de la seance : sans seance ouverte, rien ne se lance ni ne se ferme.
+        (["-Rouvrir"], "Rien a rouvrir"), (["-Plantage"], "se passe avec -Rouvrir") })
     {
         var (code, sortie) = await LancerAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(racine, "verifier-copie.ps1"),
             "-Fil", "banc-lanceurs", "-Autowin", poste, .. options], TimeSpan.FromSeconds(60), new() { ["LOCALAPPDATA"] = poste });
@@ -431,6 +438,82 @@ finally
     try { Directory.Delete(copies, recursive: true); } catch (IOException) { }
 }
 
+// 9. Un import refuse. Le script entier, sans sa connexion au SQL (Start-SqlDev, controle en 3) ; un faux dotnet, premier du PATH, rend le code que la preparation des bases
+// rendrait et note ce qu'on lui demande. Le serveur en place est un vrai processus, reconnu comme le vrai : sa ligne de commande.
+var refus = Path.Combine(Path.GetTempPath(), "rigv3-banc-refus-" + Guid.NewGuid().ToString("N")[..8]);
+Process? enPlace = null;
+try
+{
+    string Ici(params string[] parties) => Path.Combine([refus, .. parties]);
+    foreach (var d in new[] { "outils", "depot", "copie", @"scripts", @"temp\rigv3-verif-chat-banc", @"RigV3\serveur-dev-en-place", "autowin-hdesk" }) Directory.CreateDirectory(Ici(d));
+    File.WriteAllText(Ici("outils", "dotnet.cmd"), "@echo dotnet %*>>\"%BANC_TRACE%\"\r\n@if \"%1\"==\"run\" exit /b %BANC_CODE%\r\n@exit /b 1\r\n");
+    File.WriteAllText(Ici("RigV3", "donnees-dev.json"), "{\"commune\":\"banc_commune\",\"compte\":\"AGENT.DU.POSTE\",\"greffe\":\"9999\"}");
+    const string AppelSql = "\nStart-SqlDev\n";
+    var texteScript = File.ReadAllText(Path.Combine(racine, "donnees-dev.ps1")).ReplaceLineEndings("\n");
+    Exiger(texteScript.Split(AppelSql).Length == 2, "donnees-dev.ps1 : un seul appel a Start-SqlDev, que le banc retire");
+    File.WriteAllText(Ici("depot", "donnees-dev.ps1"), texteScript.Replace(AppelSql, "\n"));
+    foreach (var (de, vers) in new[] { ("LanceursCheck.dll", "RigV3.Serveur.dll"), ("LanceursCheck.runtimeconfig.json", "RigV3.Serveur.runtimeconfig.json") })
+        File.Copy(Path.Combine(AppContext.BaseDirectory, de), Ici("RigV3", "serveur-dev-en-place", vers));
+    var ecoute = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+    ecoute.Start(); var portEnPlace = ((System.Net.IPEndPoint)ecoute.LocalEndpoint).Port; ecoute.Stop();
+    var demarrage9 = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true };
+    foreach (var a in new[] { Ici("RigV3", "serveur-dev-en-place", "RigV3.Serveur.dll"), "--urls", $"http://127.0.0.1:{portEnPlace}" }) demarrage9.ArgumentList.Add(a);
+    enPlace = Process.Start(demarrage9)!;
+    async Task<string> Sante()
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        for (var i = 0; i < 40; i++)
+            try { return await http.GetStringAsync($"http://127.0.0.1:{portEnPlace}/sante"); } catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { await Task.Delay(250); }
+        return "muet";
+    }
+    Exiger((await Sante()).Contains("banc_commune"), $"le serveur en place repond (pid {enPlace.Id}, port {portEnPlace})");
+    var chemin9 = Ici("outils") + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
+    foreach (var (codeBases, codeAttendu, dit, quoi) in new[] {
+        ("3", 1, "IMPORT REFUSE", "l'import est refuse"),
+        ("1", 1, "ne sont pas pretes (code 1)", "les bases ne sont pas pretes, pour une autre raison"),
+        ("0", 0, "agent AGENT.DU.POSTE", "jumeau accepte, les bases sont pretes : le script va au bout") })
+    {
+        var trace = Ici($"trace-{codeBases}.txt");
+        var (code, sortie) = await LancerAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Ici("depot", "donnees-dev.ps1"), "-Port", $"{portEnPlace}"],
+            TimeSpan.FromSeconds(120), new() { ["PATH"] = chemin9, ["LOCALAPPDATA"] = refus, ["BANC_CODE"] = codeBases, ["BANC_TRACE"] = trace, ["RIGV3_DONNEES_DEV"] = "" });
+        var appels = File.Exists(trace) ? File.ReadAllText(trace) : "";
+        var plat = string.Join(" ", sortie.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));   // PowerShell coupe un message a la largeur de sa console
+        var pid = codeBases != "3" || plat.Replace(" ", "").Contains($"(pid{enPlace.Id})resteenservice");
+        Exiger(code == codeAttendu && plat.Contains(dit) && pid && plat.Contains("IMPORT REFUSE") == (codeBases == "3") && appels.Contains("donnees-dev") && !appels.Contains("dotnet build")
+               && !enPlace.HasExited && (await Sante()).Contains("banc_commune"),
+            $"donnees-dev.ps1, {quoi} : code {code} (attendu {codeAttendu}), dit, aucun serveur construit, celui en place repond toujours -- « {plat[..Math.Min(plat.Length, 330)]} »");
+    }
+
+    // verifier-copie.ps1, une verification deja ouverte (son application, son serveur du port 5101) : un faux donnees-dev.ps1 et un faux bureau cache notent chaque geste.
+    File.Copy(Path.Combine(racine, "verifier-copie.ps1"), Ici("copie", "verifier-copie.ps1"));
+    File.WriteAllText(Ici("copie", "donnees-dev.ps1"), """
+        param([switch]$Arreter, [int]$Port)
+        Add-Content $env:BANC_TRACE $(if ($Arreter) { "arreter $Port" } elseif ($Port -eq 5101) { 'demarrer sur le port deja pris' } else { 'demarrer a cote' })
+        if (-not $Arreter -and $env:BANC_CODE -eq '3') { throw 'IMPORT REFUSE : le faux' }
+        """);
+    File.WriteAllText(Ici("scripts", "hdesk-lancer.ps1"), "Add-Content $env:BANC_TRACE 'ouvrir'; exit 3");
+    File.WriteAllText(Ici("scripts", "hdesk-fermer.ps1"), "Add-Content $env:BANC_TRACE 'fermer'; '{\"ferme\":true}'");
+    var (note, seanceOuverte, ficheOuverte) = (Ici("temp", "rigv3-verif-chat-banc", "port.txt"), Ici("temp", "rigv3-verif-chat-banc", "seance.json"), Ici("autowin-hdesk", "chat-banc.json"));
+    foreach (var (codeBases, attendu, dit, quoi) in new[] {
+        ("3", "demarrer a cote", "IMPORT REFUSE", "import refuse : rien n'est referme, l'application et le serveur d'avant restent"),
+        ("0", "demarrer a cote|fermer|arreter 5101", "ne compile pas", "jumeau accepte : le serveur neuf d'abord, l'ancienne verification refermee ensuite") })
+    {
+        File.WriteAllText(note, "5101\r\n"); File.WriteAllText(seanceOuverte, "{}"); File.WriteAllText(ficheOuverte, "{\"pid\":0}");
+        var trace = Ici($"gestes-{codeBases}.txt");
+        var (code, sortie) = await LancerAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Ici("copie", "verifier-copie.ps1"), "-Fil", "banc", "-Autowin", refus, "-Compte", "autre.agent"],
+            TimeSpan.FromSeconds(60), new() { ["PATH"] = chemin9, ["LOCALAPPDATA"] = refus, ["TEMP"] = Ici("temp"), ["TMP"] = Ici("temp"), ["BANC_CODE"] = codeBases, ["BANC_TRACE"] = trace, ["RIGV3_DONNEES_DEV"] = "" });
+        var gestes = File.Exists(trace) ? File.ReadAllLines(trace).Where(l => !l.StartsWith("dotnet ") && !System.Text.RegularExpressions.Regex.IsMatch(l, "^arreter (?!5101)")).ToList() : [];
+        var portNote = File.Exists(note) ? File.ReadAllText(note).Trim() : "(aucun)";
+        Exiger(code == 1 && sortie.Contains(dit) && string.Join("|", gestes) == attendu && File.Exists(seanceOuverte) && portNote.Split('\n').Length == 1 && portNote == "5101" == (codeBases == "3"),
+            $"verifier-copie.ps1, {quoi} (code {code} ; gestes : {string.Join(" | ", gestes)} ; port note : {portNote})");
+    }
+}
+finally
+{
+    if (enPlace is { HasExited: false }) { enPlace.Kill(); enPlace.WaitForExit(10_000); }
+    try { Directory.Delete(refus, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+}
+
 // Reconstruire D'ABORD dans un dossier neuf (la dll du serveur en cours est verrouillee), arreter l'ancien ENSUITE,
 // demarrer le neuf enfin : la coupure ne dure que le demarrage.
 var texteDonnees = File.ReadAllText(Path.Combine(racine, "donnees-dev.ps1"));
@@ -547,6 +630,25 @@ foreach (var (projet, configuration, attendu) in new[] {
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "LanceursCheck : VERT" : $"LanceursCheck : {echecs.Count} ECHEC(S)");
 return echecs.Count == 0 ? 0 : 1;
+
+// La sante du serveur en place, comme le vrai la rend, a toute requete ; sa version sans commit le fait reprendre tel quel.
+static async Task<int> FauxServeurAsync(Uri adresse)
+{
+    var ecoute = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, adresse.Port);
+    ecoute.Start();
+    const string Corps = "{\"etat\":\"ok\",\"base\":\"banc_commune\",\"version\":\"2026.1.0\"}";
+    while (true)
+    {
+        using var client = await ecoute.AcceptTcpClientAsync();
+        try
+        {
+            var flux = client.GetStream();
+            await flux.ReadAsync(new byte[4096]);
+            await flux.WriteAsync(System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {Corps.Length}\r\nConnection: close\r\n\r\n{Corps}"));
+        }
+        catch (IOException) { }
+    }
+}
 
 static async Task<(int Code, string Sortie)> LancerAsync(string exe, string[] arguments, TimeSpan delai, Dictionary<string, string>? env = null)
 {

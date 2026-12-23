@@ -3,7 +3,7 @@
 // les vingt suivants y sont posés par « npm run charte », entre deux repères. charte.test.ts refuse un bloc périmé et
 // tests/CharteCheck mesure chaque contraste, comme pour les autres. Ce fichier n'entre pas dans l'application.
 //
-// Il calcule aussi les PANNEAUX clairs et sombres de wwwroot/rig-panneaux.css (plan-206476cf, 19/12/2026), plus bas.
+// Il calcule aussi les PANNEAUX pleins (selon le theme, clairs, sombres) de wwwroot/rig-panneaux.css (plan-206476cf, 19/12/2026), plus bas.
 
 import { clarte, contraste, lisible, meler, PALETTES, palettePanneaux, rvb, type Palette } from './habits'
 import { FONDS } from '../fond/themes'
@@ -85,18 +85,18 @@ export function section(): string {
   return `${DEBUT}\n${jour.map((t) => `html:has([data-rig-theme="${t}"])`).join(',\n')} { color-scheme: light; }\n\n${TABLEAUX.map(bloc).join('\n\n')}\n${FIN}`
 }
 
-// ---------------- Les panneaux clairs et sombres (plan-206476cf, 19/12/2026) ----------------
-// Le choix « Panneaux » des reglages de l'accueil vaut pour tous les ecrans : en Clair et en Sombre, la portee .rig-panneau de
+// ---------------- Les panneaux pleins (plan-206476cf, 19/12/2026) ----------------
+// Le choix « Panneaux » des reglages de l'accueil vaut pour tous les ecrans : Selon le theme, en Clair et en Sombre, la portee .rig-panneau de
 // wwwroot/rig-panneaux.css re-declare les jetons de la charte, pour que tout ce qui est pose dans le panneau suive sans regle de plus.
 // La surface et les textes sont ceux des widgets de l'accueil (palettePanneaux, habits.ts) ; le reste se lit sur CETTE surface :
 // une teinte (alerte, paliers, verbes) y tient 4,6:1, et l'encre de la surface tient donc autant sur elle (pastilles en degrade).
 
-export const PANNEAUX_DEBUT = '/* ---- panneaux clairs et sombres : début (npm run charte) ---- */', PANNEAUX_FIN = '/* ---- panneaux clairs et sombres : fin ---- */'
-/** Les matieres pleines : celles qui re-declarent la surface et ses textes. « theme » et « verre » gardent ceux du theme. */
-export const PLEINES = ['clair', 'sombre'] as const
+export const PANNEAUX_DEBUT = '/* ---- panneaux pleins : début (npm run charte) ---- */', PANNEAUX_FIN = '/* ---- panneaux pleins : fin ---- */'
+/** Les matieres pleines : celles qui re-declarent la surface et ses textes. « verre » garde ceux du theme. */
+export const PLEINES = ['theme', 'clair', 'sombre'] as const
 export type MatierePleine = typeof PLEINES[number]
 
-/** Les jetons re-declares dans un panneau clair ou sombre d'un theme. */
+/** Les jetons re-declares dans un panneau plein d'un theme. */
 export function jetonsDuPanneau(p: Palette, matiere: MatierePleine): Record<string, string> {
   const q = palettePanneaux(p, matiere), nuit = Boolean(q.nuit), s = q.surface, eclat = q.metal[1], f = FIXES[nuit ? 'nuit' : 'jour']
   const teinte = (t: string) => lisible(t, s, q.texte), trait = nuit ? eclat : q.texte
@@ -105,9 +105,11 @@ export function jetonsDuPanneau(p: Palette, matiere: MatierePleine): Record<stri
   const second = teinte(q.second), accent = lisible(q.accent, tuile, q.texte, 4.8), [rcs, jud, surv, compta] = q.domaines
   // Les champs requis et les erreurs se lisent aussi sur le fond teinté de .rig-eg-saisir.
   const saisie = meler(s, accent, .06)
+  // Un creux s'assombrit la nuit ; dans un panneau noir il s'eclaircit, sinon un champ y serait invisible.
+  const creux = (part: number) => (matiere === 'sombre' ? meler(s, q.texte, part / 4) : meler(s, '#000000', part))
   return {
-    surface: s, fond: nuit ? meler(s, '#000000', .22) : meler(s, q.texte, .05), 'fond-2': nuit ? voiler(eclat, .05) : tuile,
-    champ: nuit ? meler(s, '#000000', .25) : '#FFFFFF',
+    surface: s, fond: nuit ? creux(.22) : meler(s, q.texte, .05), 'fond-2': nuit ? voiler(eclat, .05) : tuile,
+    champ: nuit ? creux(.25) : '#FFFFFF',
     zebre: voiler(trait, nuit ? .03 : .035), 'survol-ligne': voiler(accent, .1), bord: voiler(trait, .13), 'bord-faible': voiler(trait, .07),
     texte: q.texte, 'texte-2': meler(q.texte, second, .55), 'texte-3': second, accent, focus: accent,
     alerte: lisible(f.alerte, saisie, q.texte), erreur: lisible(f.erreur, saisie, q.texte),
@@ -120,7 +122,7 @@ export function jetonsDuPanneau(p: Palette, matiere: MatierePleine): Record<stri
 const blocDuPanneau = (theme: string, matiere: MatierePleine) =>
   `[data-rig-panneaux="${matiere}"][data-rig-theme="${theme}"] .rig-panneau {\n${Object.entries(jetonsDuPanneau(PALETTES[theme]!, matiere)).map(([nom, valeur]) => `  --rig-${nom}: ${valeur};\n`).join('')}}`
 
-/** La section de rig-panneaux.css, repères compris : chaque theme, en panneaux clairs puis sombres. */
+/** La section de rig-panneaux.css, repères compris : chaque theme, en panneaux teintes, clairs puis noirs. */
 export function sectionPanneaux(): string {
   return `${PANNEAUX_DEBUT}\n${Object.keys(PALETTES).flatMap((theme) => PLEINES.map((m) => blocDuPanneau(theme, m))).join('\n\n')}\n${PANNEAUX_FIN}`
 }

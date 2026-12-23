@@ -2,8 +2,12 @@
 // Sans origine RIG v2 : ce geste est ne dans la V3.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { SaisieCourante, useBrouillon, useRepere } from '../brouillons'
 import { ThemeRig, type ApparenceRig } from '../composants/ThemeRig'
 import { appeler } from '../pont'
+import { useSaisieAPart } from '../saisieAPart'
+import { DepotSaisies } from '../saisies'
+import { AvisDeChangement } from './guichet/saisie'
 import { DemandesJarvitel, IconeCarnet } from './DemandesJarvitel'
 import { fil as filDe, statut, type GesteCarnet, type VueCarnet } from './carnet/modele'
 // La fenêtre charge uniquement rig-iles.js. Embarquer la feuille de cette racine dans le module.
@@ -133,20 +137,30 @@ function Contexte({ dossier: d }: { dossier: Intervention }) {
   </section>
 }
 
+/** Une decision commencee sur un suivi : le texte de chaque geste, et la revision que l'agent lisait. */
+interface DecisionCommencee { revision: number, textes: Partial<Record<Action, string>> }
+
 interface Saisie {
   dossier: Intervention, limite: number, bloque: boolean
+  commencee: DecisionCommencee | undefined, garder: (decision: DecisionCommencee | null) => void
   envoyer: (action: Action, texte: string) => void
 }
 
-function Arbitrer({ dossier: d, limite, bloque, envoyer }: Saisie) {
+function Arbitrer({ dossier: d, limite, bloque, commencee, garder, envoyer }: Saisie) {
   // Seule l'entrée dans ADecider porte le motif. Rattachements et compléments prolongent cet état.
   const blocage = d.carnet.filter((t, i) => t.etat === 'ADecider' && d.carnet[i - 1]?.etat !== 'ADecider').at(-1)
-  const [action, choisir] = useState<Action>('Repondre')
-  const [brouillons, noter] = useState<Partial<Record<Action, string>>>({})
+  const [action, choisir] = useRepere<Action>('geste ' + d.suivi, 'Repondre')
+  const brouillons = commencee?.textes ?? {}
+  const noter = (textes: DecisionCommencee['textes']) => {
+    const remplis = Object.fromEntries(Object.entries(textes).filter(([, t]) => t !== ''))
+    garder(Object.keys(remplis).length ? { revision: commencee?.revision ?? d.revision, textes: remplis } : null)
+  }
+  // Le suivi a avance depuis (un complement, un autre agent) : l'agent relit avant de decider.
+  const aRelire = commencee !== undefined && commencee.revision !== d.revision
   const saisie = useRef<HTMLTextAreaElement>(null)
   const texte = brouillons[action] ?? ''
   const publicVisible = action === 'Preciser'
-  const interdit = bloque || !texte.trim() || texte.length > limite
+  const interdit = bloque || aRelire || !texte.trim() || texte.length > limite
   return <>
     {blocage && <section>
       <h3>Pourquoi le travail est suspendu</h3>
@@ -158,6 +172,8 @@ function Arbitrer({ dossier: d, limite, bloque, envoyer }: Saisie) {
           saisie.current?.focus()
         }} />}
     </section>}
+    {aRelire && <AvisDeChangement texte={`Ce suivi est passé à la révision ${d.revision} depuis votre saisie (révision ${commencee.revision}).`}
+      verifier={() => garder({ ...commencee, revision: d.revision })} />}
     <form onSubmit={e => { e.preventDefault(); if (!interdit) envoyer(action, texte) }}>
       <fieldset disabled={bloque}>
         <legend>Décision d’exploitation</legend>
@@ -187,10 +203,24 @@ function Arbitrer({ dossier: d, limite, bloque, envoyer }: Saisie) {
   </>
 }
 
-export function EcranJarvitel({ theme, panneaux, limite, distant = false, fenetre }: Props) {
+/** Les decisions et les motifs commences survivent a la fermeture (plan-faba250a, lot 9). La fenetre s'affiche sans attendre leur lecture. */
+export function EcranJarvitel(props: Props) {
+  const [depot, poser] = useState<DepotSaisies | null>(null)
+  useEffect(() => {
+    let vivant = true
+    void DepotSaisies.ouvrir().then(d => { if (vivant) poser(d) })
+    return () => { vivant = false }
+  }, [])
+  return <SaisieCourante.Provider value={useSaisieAPart(depot, 'CARNET_JARVITEL')}><Carnet {...props} /></SaisieCourante.Provider>
+}
+
+function Carnet({ theme, panneaux, limite, distant = false, fenetre }: Props) {
   const [liste, afficher] = useState<Intervention[]>([])
-  const [onglet, ouvrirOnglet] = useState<Onglet>('interventions')
+  const [vueChoisie, ouvrirOnglet] = useRepere<Onglet>('vue', 'interventions')
   const [pilote, avecPilote] = useState(true)
+  const onglet = pilote ? vueChoisie : 'chat'
+  const [commencees, garder] = useBrouillon<Record<string, DecisionCommencee>>('décisions', {})
+  const garderDecision = (id: string, decision: DecisionCommencee | null) => garder(({ [id]: _, ...autres }) => decision ? { ...autres, [id]: decision } : autres)
   const [carnet, remplirCarnet] = useState<VueCarnet>({ message: null, demandes: [] })
   const [occupeCarnet, patienterCarnet] = useState(false)
   // L'erreur du carnet du chat reste à ses vues : elle ne bloque jamais les décisions du pilote.
@@ -200,8 +230,12 @@ export function EcranJarvitel({ theme, panneaux, limite, distant = false, fenetr
   useEffect(() => { carnetLu.current = carnet }, [carnet])
   const decisions = onglet === 'decisions'
   const duChat = onglet === 'chat'
-  const [suivi, selectionner] = useState('')
+  const [suivi, selectionner] = useRepere('suivi', '')
+  // Les saisies gardees arrivent apres l'affichage : une reponse du serveur ecrit dans celle du moment.
+  const selection = useRef(selectionner)
+  selection.current = selectionner
   const [recherche, chercher] = useState('')
+  const [lu, lire] = useState(false)
   const [occupe, patienter] = useState(true)
   const [erreur, alerter] = useState('')
   const [retour, informer] = useState('')
@@ -213,8 +247,8 @@ export function EcranJarvitel({ theme, panneaux, limite, distant = false, fenetr
   const dossier = visibles.find(d => d.suivi === suivi) ?? visibles[0]
 
   // Une seule requête en vol. Un refus retire aussi les informations déjà lues.
-  const appelerServeur = useCallback(async (demande?: { suivi: string, revision: number, action: Action, texte: string }) => {
-    if (verrou.current) return
+  const appelerServeur = useCallback(async (demande?: { suivi: string, revision: number, action: Action, texte: string }): Promise<boolean> => {
+    if (verrou.current) return false
     verrou.current = true
     patienter(true)
     informer('')
@@ -224,27 +258,29 @@ export function EcranJarvitel({ theme, panneaux, limite, distant = false, fenetr
         avecPilote(false)
         afficher([])
         alerter('')
-        ouvrirOnglet('chat')
-        return
+        return false
       }
       if (vue.mode !== 'serveur') {
         if (vue.mode === 'refus') afficher([])
         alerter(vue.message ?? 'Accès indisponible.')
-        return
+        return false
       }
       alerter('')
       if (!demande) {
         afficher(vue.interventions)
-        return
+        lire(true)
+        return false
       }
       const d = vue.interventions[0]
       if (!d || d.suivi !== demande.suivi || d.revision !== demande.revision + 1) throw new Error('Retour inattendu')
       afficher(avant => [d, ...avant.filter(x => x.suivi !== d.suivi)])
-      selectionner(d.suivi)
+      selection.current(d.suivi)
       informer(d.suivi + ' · Rév. ' + d.revision + ' · ' + (d.etat === 'Attente' ? 'Reprise demandée' :
         d.etat === 'ADecider' ? 'Question envoyée au déclarant' : etats[d.etat]))
+      return true
     } catch {
       alerter('Réponse non confirmée. Actualisez le carnet avant de réessayer.')
+      return false
     } finally {
       verrou.current = false
       patienter(false)
@@ -281,7 +317,7 @@ export function EcranJarvitel({ theme, panneaux, limite, distant = false, fenetr
   const changer = useCallback((attente: boolean) => {
     ouvrirOnglet(attente ? 'decisions' : 'interventions')
     chercher('')
-  }, [])
+  }, [ouvrirOnglet])
   const actualiser = useCallback(() => {
     void appelerServeur()
     void appelerCarnet()
@@ -316,7 +352,10 @@ export function EcranJarvitel({ theme, panneaux, limite, distant = false, fenetr
     }
     window.addEventListener('keydown', clavier)
     return () => window.removeEventListener('keydown', clavier)
-  }, [actualiser, pilote])
+  }, [actualiser, pilote, ouvrirOnglet])
+
+  // Une decision commencee sur un suivi regle entre-temps : elle ne peut plus partir, l'agent l'apprend avec son texte.
+  const regles = lu ? Object.entries(commencees).filter(([id]) => liste.some(d => d.suivi === id && d.etat !== 'ADecider')) : []
 
   const libelles: Record<Onglet, [string, number]> = {
     interventions: ['Carnet des interventions', liste.length],
@@ -324,7 +363,7 @@ export function EcranJarvitel({ theme, panneaux, limite, distant = false, fenetr
     chat: ['Demandes du chat', carnet.demandes.length],
   }
 
-  return <main className={duChat ? 'jv jv-carnet' : 'jv rig-fenetre-peinte'} data-rig-theme={theme}>
+  return <main data-saisie-tenue="" className={duChat ? 'jv jv-carnet' : 'jv rig-fenetre-peinte'} data-rig-theme={theme}>
     <style>{styles}</style>
     <ThemeRig theme={theme} panneaux={panneaux} />
     <div className="rig-filet-marque" />
@@ -355,6 +394,10 @@ export function EcranJarvitel({ theme, panneaux, limite, distant = false, fenetr
         <span>Actualiser</span> <kbd>F5</kbd></button>}
     </nav>}
     {(duChat ? erreurCarnet : erreur) && <div className="rig-message rig-panneau" role="alert">{duChat ? erreurCarnet : erreur}</div>}
+    {!duChat && regles.map(([id, c]) => <div key={id} className="rig-message rig-panneau" role="alert">
+      {id} n’attend plus de décision. Votre texte n’est pas parti : « {Object.values(c.textes).join(' · ')} ».{' '}
+      <button type="button" className="rig-bouton" onClick={() => garderDecision(id, null)}>Oublier ce texte</button>
+    </div>)}
     <div className={!duChat && (occupe || retour) ? 'rig-message rig-panneau' : undefined} role="status">{occupe || occupeCarnet ? 'Chargement…' : !duChat && retour}</div>
     {duChat ? <DemandesJarvitel carnet={carnet} limite={limite} bloque={occupeCarnet} recherche={recherche} effacer={() => chercher('')}
       sobre={distant} agir={(nom, fil, motif) => appelerCarnet({ nom, fil, motif })} /> :
@@ -380,7 +423,9 @@ export function EcranJarvitel({ theme, panneaux, limite, distant = false, fenetr
           <Contexte dossier={dossier} />
           {decisions ?
             <Arbitrer dossier={dossier} limite={limite} bloque={occupe || !!erreur}
-              envoyer={(action, texte) => void appelerServeur({ suivi: dossier.suivi, revision: dossier.revision, action, texte })} />
+              commencee={commencees[dossier.suivi]} garder={decision => garderDecision(dossier.suivi, decision)}
+              envoyer={(action, texte) => void appelerServeur({ suivi: dossier.suivi, revision: dossier.revision, action, texte })
+                .then(prise => { if (prise) garderDecision(dossier.suivi, null) })} />
             : <>
               {dossier.etat === 'ADecider' && <button className="rig-bouton" onClick={() => {
                 selectionner(dossier.suivi)

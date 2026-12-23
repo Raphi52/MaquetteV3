@@ -87,7 +87,8 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
     // ============================================================ D. TERMINER UNE COMMANDE DE REQUISITIONS (EcritureRequisitions.cs)
     // Sur le dossier 2700001 « ALPHA BASE SARL » de Program.cs. Les tables que le geste ecrit, aux types de RIG_DEV ; le compteur DMD
     // des jeux (PROC_CNI.sql). L'entree qui rend la section rouge si l'ecriture etait fausse : la commande SANS la case « Guichet »
-    // (frmGestionImprimante.cs:221-224) -- sans cette garde, elle serait ecrite sans client ni lettre d'envoi.
+    // (frmGestionImprimante.cs, btnValider_Click) -- sans cette garde, elle serait ecrite sans client ni lettre d'envoi. La commande avec ses
+    // clients et sa facture, comparee ligne a ligne a RIG v2 : tests/CommandesWebCheck/BaseRequisitions.cs.
     //
     // Les tables d'edition qu'ecrivent Terminer (D) et la validation d'un certificat (C, qui joue avant D), aux types de RIG_DEV : la
     // premiere section jouee les cree, une seule definition pour les deux.
@@ -104,6 +105,9 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         -- Les etats d'une ligne, que l'ecrivain des lignes d'edition pose toujours (LignesEditionV2.cs:48-56), et son destinataire.
         IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ETAT_EDT') IS NULL
             ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_ETAT_EDT varchar(1) NULL, LGEDT_ETAT varchar(1) NULL, LGEDT_ETAT_TRS varchar(1) NULL, LGEDT_ID_INFDS int NULL;
+        IF OBJECT_ID('v2.DEMANDE_EDITION') IS NULL
+            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
+                DMNED_CODE_MAQUETTE varchar(40) NULL, DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_NOMBRE_EXEMPLAIRE smallint NULL, DMNED_ID_LGEDT int NULL);
         """;
     private async Task RequisitionsAsync()
     {
@@ -132,7 +136,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         // Refus : sans « Guichet », rien d'ecrit, rien au journal.
         var (avant, journal) = (await Ecrit(), await Journal());
         var (s0, r0) = await Route(RoutesTerminerRequisitions.Terminer, Commande("0"));
-        Exiger(s0 == HttpStatusCode.UnprocessableEntity && r0 is { Fait: false, Message: EcritureRequisitions.SansGuichet }
+        Exiger(s0 == HttpStatusCode.UnprocessableEntity && r0 is { Fait: false, Message: EcritureRequisitions.SansClient }
                && await Ecrit() == avant && await Journal() == journal,
             $"Terminer sans « Guichet » : refus de RIG v2 (422 « {r0?.Message} »), rien d'ecrit ni journalise");
 
@@ -185,12 +189,29 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "Critere", V(new { champ = "CritRaisonSociale", valeur = "ALPHA BASE" }));
             var trouvee = await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "Rechercher", V(null));
             var rang = trouvee.Trouvees.First(t => t.Designation == "ALPHA BASE SARL").Rang;
-            await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "AjouterAuPanier", V(rang));
+            var ajoutee = await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "AjouterAuPanier", V(rang));
+            // La date proposee d'un certificat est celle du poste, comme RIG v2 (DateTime.Now) : sur la base, l'ecran proposait le 09/09/2026,
+            // le jour fixe du jeu d'exemple (capture du 22/12/2026), et DATE_CERTIFICAT serait partie avec.
+            Exiger(ajoutee.Articles is { AgeTravailJours: 0, TravailFrais: true } a && a.DateCnf == DateTime.Today.ToString("yyyy-MM-dd") && a.DateCnRcs == a.DateCnf && a.DateCnRsac == a.DateCnf,
+                $"pont Requisitions, dates des certificats proposees au jour du poste (lu : {ajoutee.Articles?.DateCnf})");
             await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "Article", V(new { champ = "NbHistorique", valeur = "1" }));
             var sansGuichet = await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "Terminer", V(null));
-            Exiger(sansGuichet.Message == EcritureRequisitions.SansGuichet && sansGuichet.NbPanier == 1,
-                $"pont Requisitions, Terminer sans « Guichet » : le refus du serveur, le panier reste (« {sansGuichet.Message} »)");
-            await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "BasculerCritere", V("CritGuichet"));
+            Exiger(sansGuichet.Message == EcritureRequisitions.SansClientFacture && sansGuichet.NbPanier == 1,
+                $"pont Requisitions, Terminer sans client facture : le refus de RIG v2 par le serveur, le panier reste (« {sansGuichet.Message} »)");
+            await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "GuichetCase", V(new { cle = "NonFacturable", coche = true }));
+            var sansClient = await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "Terminer", V(null));
+            Exiger(sansClient.Message == EcritureRequisitions.SansClient && sansClient is { NbPanier: 1, Envoi: { NonFacturable: true, RemiseAuGuichet: false } },
+                $"pont Requisitions, « Non facturable » sans client ni guichet : le refus de RIG v2 (« {sansClient.Message} »)");
+            var guichet = await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "BasculerCritere", V("CritGuichet"));
+            guichet = await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "GuichetTexte", V(new { champ = "ReferenceFacture", valeur = "REF-3092" }));
+            // Le programme ferme puis rouvert (plan-faba250a, lot 7) : le panier revient, la societe RELUE en base, avec ses clients
+            // et son envoi, et c'est lui qui se termine.
+            var garde = JsonSerializer.SerializeToElement(guichet.Saisie ?? new(new { }), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            EcranRequisitions.Fermer(vue.Session);
+            vue = await EcranRequisitions.RouvrirAsync(Client, Greffe, garde);
+            Exiger(vue.NbPanier == 1 && vue.Panier.SequenceEqual(guichet.Panier) && vue.Articles?.NbHistorique == 1 && vue.Criteres.Guichet && vue.ModeResultats == "serveur"
+                   && vue.Envoi is { NonFacturable: true, RemiseAuGuichet: true } && JsonSerializer.SerializeToElement(vue.Saisie).GetRawText().Contains("REF-3092"),
+                $"pont Requisitions rouvert : le panier, relu en base, la case « Guichet » et l'envoi reviennent ({vue.NbPanier} commande(s), « {vue.Message} »)");
             var fin = await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "Terminer", V(null));
             Exiger(fin.Message.StartsWith("Votre commande est terminée", StringComparison.Ordinal) && fin.Message.Contains("commande HISTO x1", StringComparison.Ordinal)
                    && fin.Message.Contains("CHISTO_1_IMP x1", StringComparison.Ordinal) && fin.NbPanier == 0,
@@ -363,18 +384,12 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOMBRE_EXEMPLAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOMBRE_EXEMPLAIRE smallint NULL;
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_GENERATION varchar(30) NULL;
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_SOURCE varchar(30) NULL;
-            IF OBJECT_ID('v2.MENTION_OBSERVATION') IS NULL
-                CREATE TABLE v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS int NULL, MNTOB_ID_OBSRC int NULL, MNTOB_CODE_MENTION varchar(10) NULL, MNTOB_DIFFUSABLE bit NULL);
-            IF OBJECT_ID('v2.CODE_MENTION') IS NULL
-                CREATE TABLE v2.CODE_MENTION (R_CODEMENTIO_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODEMENTIO_TYPE_MENTION varchar(10) NULL);
             IF OBJECT_ID('v2.ETABLISSEMENT') IS NULL
                 CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL PRIMARY KEY, ETBLS_ID_DSRCS int NULL, ETBLS_ID_NINSC int NULL,
                     ETBLS_TYPE_ADRESSE varchar(5) NULL, ETBLS_SUPPRIME bit NULL, ETBLS_ID_ADRBS int NULL);
             IF OBJECT_ID('v2.CODE_MODELE_DOC') IS NULL
                 CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL);
             IF OBJECT_ID('v2.PASSAGE_CFE') IS NULL CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY, PSSGC_DATE_CFE datetime NULL);
-            IF OBJECT_ID('v2.EVENEMENT_RCS') IS NULL
-                CREATE TABLE v2.EVENEMENT_RCS (EVNRC_ID_ACTRC int NULL, EVNRC_NUM_ORDRE smallint NULL, EVNRC_CODE_EVENEMENT_RCS varchar(5) NULL, EVNRC_DATE_EFFET datetime NULL);
             INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) SELECT 'SPM', 0 WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = 'SPM');
             INSERT INTO v2.CODE_MODELE_DOC SELECT v.c, v.l FROM (VALUES ('EFORMA1_3_IMP', 'lettre d''envoi REQUI'), ('ACNF_1_IMP', 'Certificat de non faillite'),
                 ('7CNO_6_IMP', 'Non opp réd. capital sans dépôt')) AS v (c, l) WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MODELE_DOC WHERE R_CODEMODELE_VALEUR = v.c);
@@ -412,12 +427,10 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique)
             VALUES (3700501, 3700501, '437000501', NULL, 'L7 OMEGA WEB SARL', 'RL');
             SET IDENTITY_INSERT rcs.Identite OFF;
-            SET IDENTITY_INSERT rec.DossierRcs ON;
-            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-                ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-                SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-            VALUES (3700501, 3700501, 'B1', '2020B37050', '437000501', '20200115', 'C', 0, 0, '20200115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-            SET IDENTITY_INSERT rec.DossierRcs OFF;
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+            VALUES (3700501, 3700501, 'B1', '2020B37050', '437000501', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rcs.Dossier OFF;
             INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_DSRCS, ETBLS_ID_NINSC, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_ID_ADRBS)
             VALUES (3700501, 3700501, NULL, 'SPM', 0, 3700501);
             INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe,

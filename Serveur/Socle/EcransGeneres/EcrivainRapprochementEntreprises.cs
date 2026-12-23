@@ -94,12 +94,13 @@ internal sealed class EcrivainRapprochementEntreprises : IEcrivainEcran
         if (saisi.Length == 0)
             return new(IssueGeste.Refuser(IssueGeste.Champ(SectionRapprochement, Destination, GestesEntreprises.MessageDestination)), null);
         int? destination = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.DossierRcs WHERE REPLACE(NumeroGestion, ' ', '') = @numero ORDER BY Id", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE REPLACE(NumeroGestion, ' ', '') = @numero ORDER BY Id", ct,
                          new SqlParameter("@numero", saisi)))
             if (await r.ReadAsync(ct)) destination = r.GetInt32(0);
         if (destination is null)
             return new(IssueGeste.Refuser(IssueGeste.Champ(SectionRapprochement, Destination, DestinationInconnue(saisi))), null);
-        return new(null, await GestesEntreprises.RapprocherAsync(geste, new DemandeRapprochement(dossier, destination, null), ct));
+        return new(null, await GestesEntreprises.RapprocherAsync(geste.Base, geste.Transaction,
+            new DemandeRapprochement(dossier, destination, null), ct));
     }
 
     private static async Task<Issue> DissocierAsync(GesteEnCours geste, int dossier, int? idEntreprise, CancellationToken ct)
@@ -107,7 +108,7 @@ internal sealed class EcrivainRapprochementEntreprises : IEcrivainEcran
         IdentiteEntreprise? identite = null;
         if (Saisies(geste).Count > 0 && idEntreprise is { } e && await LectureEntreprises.FicheAsync(geste.Base, geste.Transaction, e, ct) is { } f)
             identite = Fusionner(GestesEntreprises.IdentiteDe(f), Saisies(geste));
-        return new(null, await GestesEntreprises.DissocierAsync(geste, new DemandeDissociation(dossier, identite, null), ct));
+        return new(null, await GestesEntreprises.DissocierAsync(geste.Base, geste.Transaction, new DemandeDissociation(dossier, identite, null), geste.Maintenant, ct));
     }
 
     private static async Task<Issue> CorrigerAsync(GesteEnCours geste, int? idEntreprise, CancellationToken ct)
@@ -115,7 +116,7 @@ internal sealed class EcrivainRapprochementEntreprises : IEcrivainEcran
         if (idEntreprise is not { } e || await LectureEntreprises.FicheAsync(geste.Base, geste.Transaction, e, ct) is not { } f)
             return new(IssueGeste.Refuser(GestesEntreprises.MessageSansEntreprise), null);
         var identite = Fusionner(GestesEntreprises.IdentiteDe(f), Saisies(geste));
-        return new(null, await GestesEntreprises.CorrigerAsync(geste, new CorrectionEntreprise(e, identite, null), ct));
+        return new(null, await GestesEntreprises.CorrigerAsync(geste.Base, geste.Transaction, new CorrectionEntreprise(e, identite, null), geste.Maintenant, ct));
     }
 
     /// <summary>Les champs remplis de « Nouvelle identité », par libellé du descripteur.</summary>

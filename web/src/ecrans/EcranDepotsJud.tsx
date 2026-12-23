@@ -36,8 +36,12 @@
 // recoit l'evenement et son depot numerote (Pont/EcranDepotsJudBase.cs, Deposer → Serveur/Socle/EcransMain/
 // EcritureDepotsJud.cs). Ses codes sont ceux de RIG v2 (avec depot, compatibles avec le type de l'instance), lus dans la base ;
 // aucun code : le motif est dit sous la liste. La date proposee est celle du jour.
+//
+// LE DEPOT COMMENCE REVIENT APRES FERMETURE (22/12/2026, plan-faba250a, lot 5) : l'etape, l'instance depliee et ce que l'agent a change
+// (code, date, certificat). Une instance disparue, ou un code qui ne lui est pas propose, se dit : rien ne part a la place.
 
 import { Fragment, useEffect, useState } from 'react'
+import { useBrouillon, useFinDeSaisie, useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import { Annonce, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { contientSansCasse, dateCourte, estBlanc } from '../criteres'
@@ -99,29 +103,33 @@ export interface ProprietesEcranDepotsJud {
 }
 
 export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcranDepotsJud) {
-  const [etapeCourante, setEtapeCourante] = useState('ETP_INSTANCE_RECHERCHE')
+  const [etapeCourante, setEtapeCourante] = useRepere('étape', 'ETP_INSTANCE_RECHERCHE')
   // « Aller a une instance… » de la tete (l'ancien critere « N d'instance ») : ouvert depuis une affaire, son
   // instance y est cherchee par son numero.
-  const [numInstance, setNumInstance] = useState(dossier?.numero ?? '')
-  const [denomination, setDenomination] = useState('')
+  const [numInstance, setNumInstance] = useRepere('recherche', dossier?.numero ?? '')
+  const [denomination, setDenomination] = useRepere('dénomination', '')
+  // Ce que l'agent a change du depot ; depose, ses champs restent pour le suivant sans etre une saisie a finir.
+  const [saisie, setSaisie] = useBrouillon<{ evenement?: string; date?: string; certificat?: boolean }>('dépôt', {}, { resteApresEcriture: true })
   // Le code de l'evenement survenu : la liste de l'instance depliee (Pont/EcranDepotsJudBase.cs, Codes ; lot 8 du plan « parcours
   // complet ») -- les codes avec depot compatibles avec son type, lus dans la base ; sans serveur, ceux de la demonstration.
-  const [evenement, setEvenement] = useState('')
   const [codes, setCodes] = useState<{ code: string; libelle: string }[]>([])
   // Le motif d'une liste vide (aucun code compatible avec le type de l'instance), dit sous la liste.
   const [motifCodes, setMotifCodes] = useState<string | null>(null)
+  // Un refus puis le meme geste fait, sans rien changer : brouillons.tsx attend une frappe pour oublier le refus. L'ecran le dit lui-meme.
+  const finirSaisie = useFinDeSaisie()
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   const [relecture, setRelecture] = useState(0)
-  // null tant que le pont n'a pas repondu (ou une fois la date effacee).
-  const [dateEvenement, setDateEvenement] = useState<string | null>(null)
+  // La date du jour, proposee ('' tant que le pont n'a pas repondu).
+  const [dateDuJour, setDateDuJour] = useState('')
+  const dateEvenement = saisie.date ?? dateDuJour
   // La case « Editer un certificat de dépôt » de l'operation du depot (OPE_DEPOT.Designer.cs:109), decochee par defaut
   // (OPE_EVENEMENT.Designer.cs:571) : cochee, le serveur pose le certificat dans la file des editions (lot 16 du plan-f4fb097f).
   // fix-ok: pas un correctif a l'aveugle -- ecart mesure a la reception du lot 8 (capture lot8\depotjud-banc-2-depose-relu.png : « le
   // certificat de dépôt et les éditions ne sont pas repris ») ; l'ecran n'avait pas la case de RIG v2, ajoutee ici (vitest rouge puis vert).
-  const [certificat, setCertificat] = useState(false)
+  const certificat = saisie.certificat ?? false
   // La ligne depliee par son chevron (une a la fois).
-  const [ouverte, setOuverte] = useState<string | null>(null)
+  const [ouverte, setOuverte] = useRepere<string | null>('instance', null)
   // null tant que le pont n'a pas repondu : aucune ligne, jamais la demonstration a la place de la base.
   const [vue, setVue] = useState<VueDepotsJud | null>(null)
 
@@ -141,19 +149,23 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
         const liste = v?.codes ?? []
         setCodes(liste)
         setMotifCodes(v?.message ?? null)
-        setEvenement((avant) => liste.some((c) => c.code === avant) ? avant : (liste[0]?.code ?? ''))
       })
       .catch(() => { if (!perime) { setCodes([]); setMotifCodes(null) } })
     return () => { perime = true }
   }, [ouverte])
 
+  // Le code choisi, sinon le premier de l'instance. Choisi mais pas propose pour elle : a choisir de nouveau, jamais remplace en silence.
+  const horsListe = codes.length > 0 && saisie.evenement !== undefined && !codes.some((c) => c.code === saisie.evenement)
+  const evenement = horsListe ? '' : codes.length === 0 ? '' : saisie.evenement ?? codes[0]!.code
+  const disparue = vue?.mode === 'serveur' && ouverte !== null && !vue.lignes.some((l) => l.numero === ouverte)
+
   /** « Nouvel événement survenu » et son dépôt sur l'instance dépliée : écrits par le serveur, la liste se relit. */
   async function deposer(role: string) {
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranDepotsJud.Deposer', role, evenement, dateEvenement ?? '', certificat)
+      const r = await appeler<ResultatGesteVue>('EcranDepotsJud.Deposer', role, evenement, dateEvenement, certificat)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) setRelecture((n) => n + 1)
+      if (r.fait) { finirSaisie(); setRelecture((n) => n + 1) }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -164,7 +176,7 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
   useEffect(() => {
     let perime = false
     void appeler<string>('EcranDepotsJud.DateDuJour')
-      .then((d) => { if (!perime) setDateEvenement((avant) => avant ?? d) })
+      .then((d) => { if (!perime) setDateDuJour(d) })
     return () => { perime = true }
   }, [])
 
@@ -182,7 +194,7 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
   const aFacturer = trouvees.filter((l) => l.aFacturer).length
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Etapes du depot</div>
@@ -218,24 +230,27 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
             <ZoneSaisir titre="Evenement survenu" nombre={3}>
               <label className="rig-saisie-champ">
                 <span className="rig-saisie-champ__libelle">Evenement survenu</span>
-                <select className="rig-saisie-champ__saisie" value={evenement} onChange={(e) => setEvenement(e.target.value)}
+                <select className="rig-saisie-champ__saisie" value={evenement} onChange={(e) => setSaisie({ ...saisie, evenement: e.target.value })}
                         disabled={ouverte === null}>
                   {ouverte === null && <option value="">Depliez une instance de la liste</option>}
+                  {horsListe && <option value="">Choisissez un evenement</option>}
                   {codes.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.libelle}</option>)}
                 </select>
               </label>
               <label className="rig-saisie-champ">
                 <span className="rig-saisie-champ__libelle">Date de l'evenement</span>
-                <input className="rig-saisie-champ__saisie" type="date" value={dateEvenement ?? ''}
-                       onChange={(e) => setDateEvenement(e.target.value || null)} />
+                <input className="rig-saisie-champ__saisie" type="date" value={dateEvenement}
+                       onChange={(e) => setSaisie({ ...saisie, date: e.target.value })} />
               </label>
               <label className="rig-eg-case">
-                <input type="checkbox" checked={certificat} onChange={(e) => setCertificat(e.currentTarget.checked)} />
+                <input type="checkbox" checked={certificat} onChange={(e) => { const { certificat: _, ...reste } = saisie; setSaisie(e.currentTarget.checked ? { ...reste, certificat: true } : reste) }} />
                 <span>Editer un certificat de dépôt</span>
               </label>
             </ZoneSaisir>
             {ouverte !== null && motifCodes !== null && <p className="rig-eg-note" role="note">{motifCodes}</p>}
-            {ouverte !== null && (
+            {horsListe && !disparue && <p className="rig-eg-note" role="note">L’événement {saisie.evenement} n’est pas proposé pour {ouverte} : choisissez-en un autre.</p>}
+            {disparue && <p className="rig-eg-note" role="note">L’instance {ouverte} n’est plus dans la liste : dépliez-en une autre pour y poser ce dépôt, ou « Repartir à vide ».</p>}
+            {ouverte !== null && !disparue && (
               <div style={{ paddingTop: 'var(--rig-esp-2)' }}>
                 <button className="rig-bouton rig-bouton--fort" disabled={envoi || evenement === ''} onClick={() => void deposer(ouverte)}>
                   Enregistrer le depot sur {ouverte}</button>

@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// RIG_DEV le 07/12/2026 : demandes MB1 creees depuis 2025, etats V 10 873, O 1 535, Q 780, N 122, I 5, T 3 ; 12 795 venues du guichet unique.
 /// Une demande porte son dossier des son arrivee (DMND_ID_DSRCS : la modification vise un dossier existant).
 ///
-/// FILTRE : le code MB1 ; une demande supprimee (X) n'est pas une ligne. Ordre : ce qui reste a faire (arrivee, qualifiee, reservee), puis ce
+/// FILTRE : les codes MB1 et MD1 (societe civile principale) ; une demande supprimee (X) n'est pas une ligne. Ordre : ce qui reste a faire (arrivee, qualifiee, reservee), puis ce
 /// qui est commence, les reclamations, enfin ce qui est clos ; dans chaque bloc, la plus recente en tete.
 ///
 /// REGLE D'ETAT (DMND_ETAT_DEMANDE -> etats du descripteur, Pont/EcransGeneres/Formalites.cs ; marches numerotees comme le descripteur) :
@@ -32,15 +32,19 @@ internal sealed class LecteurModificationRcs : ILecteurEcran
     /// <summary>Le code processus de RIG v2 que cet ecran saisit (MODELE_PROCESSUS 1181 « Modification société commerciale principale »).</summary>
     internal const string CodeProcessus = "MB1";
 
+    /// <summary>La meme modification pour une societe civile principale (MODELE_PROCESSUS 1209 « Modification société civile principale », 5 646 demandes
+    /// depuis 2025) : le meme ecran la montre et la valide. Lot 4 du plan-9ec7f16d, 23/12/2026.</summary>
+    internal const string CodeCivile = "MD1";
+
     private const string Requete = """
         SELECT TOP (@plafond)
                d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_NUM_LIAISON, d.DMND_DATE_CREATION,
                d.DMND_DATE_VALIDATION, s.NumeroGestion, s.Siren, e.Denomination,
                COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
-        LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        WHERE d.DMND_CODE_PROSS = 'MB1' AND d.DMND_ETAT_DEMANDE <> 'X'
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        WHERE d.DMND_CODE_PROSS IN ('MB1', 'MD1') AND d.DMND_ETAT_DEMANDE <> 'X'
         ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
                       WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2
                       WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
@@ -52,12 +56,12 @@ internal sealed class LecteurModificationRcs : ILecteurEcran
         => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond));
 
     /// <summary>Les marches qu'une MB1 validée a faites : les obligatoires du descripteur (« Demande reçue », « Évènements », « Facturation ») et
-    /// son dossier (« Dossier RCS », facultative à la saisie : la demande le porte). Index du descripteur : « Facturation » est la 12e marche
-    /// depuis « Actes déposés » (lot 56), « Réclamation ou refus » la 15e, après « Passage CFE » (lot 56, 14/12/2026).</summary>
-    internal static readonly int[] Obligatoires = [0, 1, 2, 11];
+    /// son dossier (« Dossier RCS », facultative à la saisie : la demande le porte). Index du descripteur : « Facturation » est la 13e marche
+    /// depuis « Actes déposés » (lot 56) et « Autres évènements » (lot 4 du plan-9ec7f16d), « Réclamation ou refus » la 16e, après « Passage CFE » (lot 56, 14/12/2026).</summary>
+    internal static readonly int[] Obligatoires = [0, 1, 2, 12];
 
     /// <summary>La marche « Réclamation ou refus » du descripteur.</summary>
-    internal const int MarcheReclamation = 14;
+    internal const int MarcheReclamation = 15;
 
     private static LigneLue Ligne(SqlDataReader r)
     {

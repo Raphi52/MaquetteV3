@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -81,7 +82,7 @@ internal static class BancRejet
             foreach (var (nom, valeur) in p) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);
             await cmd.ExecuteNonQueryAsync();
         }
-        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => Executer(greffe.Connexion, sql, p);
+        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(greffe.Connexion, sql, () => Executer(greffe.Connexion, sql, p));
         async Task<string> Valeur(string sql)
         {
             await using var cn = new SqlConnection(greffe.Connexion);
@@ -329,6 +330,38 @@ internal static class BancRejet
                 "pont : la commande rejetee reste dans « À traiter », avec son motif relu de la base, en raison et dans son detail");
         }
         finally { EcranCommandesWeb.Fermer(vue.Session); }
+
+        // --- LE PROGRAMME FERME PUIS ROUVERT (plan-faba250a, lot 7) : le motif prepare revient ; TRAITEE ENTRE-TEMPS par un collegue ou par
+        //     l'automate, la commande le dit, ce qui etait prepare n'est pas repris et rien ne part une seconde fois.
+        JsonElement Reprise(SaisieDeSession? saisie) => JsonSerializer.SerializeToElement(saisie ?? new(new { }), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var libre = (await EcranCommandesWeb.OuvrirAsync(client, Greffe)).Session;
+        var idRepris = 3170499;
+        await Commande(idRepris, 3170101, "IG", "IG-60930-REPRIS", 5, "A", null);
+        await EcranCommandesWeb.AgirAsync(client, Greffe, libre, "Relire", V(null));
+        await EcranCommandesWeb.AgirAsync(client, Greffe, libre, "Choisir", V(idRepris));
+        await EcranCommandesWeb.AgirAsync(client, Greffe, libre, "OuvrirBande", V("Rejeter"));
+        var preparee = await EcranCommandesWeb.AgirAsync(client, Greffe, libre, "Texte", V(new { champ = "MotifSaisi", valeur = "Doublon" }));
+        EcranCommandesWeb.Fermer(libre);
+        var revenue = await EcranCommandesWeb.RouvrirAsync(client, Greffe, Reprise(preparee.Saisie));
+        Exiger(revenue.Panneau is { Id: var idRevenu, Pied.Bande: { Rejet: true, MotifSaisi: "Doublon" } } && idRevenu == idRepris
+               && Reprise(revenue.Saisie).GetRawText() == Reprise(preparee.Saisie).GetRawText(),
+            $"reprise : la commande et le motif de rejet prepare reviennent (lu : {revenue.Panneau?.Id}, « {revenue.Panneau?.Pied?.Bande?.MotifSaisi} »)");
+        EcranCommandesWeb.Fermer(revenue.Session);
+        await Sql($"UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT = 'V', CMDWB_DATE_TRAITEMENT = GETDATE() WHERE CMDWB_ID_CMDWB = {idRepris}");
+        var traitee = await EcranCommandesWeb.RouvrirAsync(client, Greffe, Reprise(preparee.Saisie));
+        Exiger(traitee.Message is { Severite: "avertissement" } mt && mt.Texte.Contains("IG-60930-REPRIS", StringComparison.Ordinal)
+               && mt.Texte.Contains("entre-temps", StringComparison.Ordinal) && traitee.Saisie is null && traitee.Panneau is { Pied: null, Traitee: not null },
+            $"reprise : la commande validee entre-temps est dite, rien n'est repris (lu : « {traitee.Message?.Texte} »)");
+        await EcranCommandesWeb.AgirAsync(client, Greffe, traitee.Session, "OuvrirBande", V("Rejeter"));
+        await EcranCommandesWeb.AgirAsync(client, Greffe, traitee.Session, "Texte", V(new { champ = "MotifSaisi", valeur = "Doublon" }));
+        var double_ = await EcranCommandesWeb.AgirAsync(client, Greffe, traitee.Session, "Decider", V("Rejeter"));
+        Exiger(double_.Message?.Severite == "avertissement" && (await Ligne(idRepris)).StartsWith("V|", StringComparison.Ordinal),
+            $"reprise : la commande deja traitee ne se decide pas une seconde fois (« {double_.Message?.Texte} », {await Ligne(idRepris)})");
+        EcranCommandesWeb.Fermer(traitee.Session);
+        var panne = await EcranCommandesWeb.RouvrirAsync(client, "0000", Reprise(preparee.Saisie));
+        Exiger(panne.Panneau is null && Reprise(panne.Saisie).GetRawText() == Reprise(preparee.Saisie).GetRawText(),
+            "reprise : la base ne repond pas, la saisie reste gardee telle quelle");
+        EcranCommandesWeb.Fermer(panne.Session);
 
         try { Directory.Delete(depot, recursive: true); } catch (IOException) { }
     }

@@ -1,480 +1,634 @@
-// Ecran PROC_MODELES_COURRIERS « Modèles de courriers » : ecran NEUF de la V3, EN ESSAI (21/12/2026, conv-3050). Sans origine RIG v2 a
-// recopier : RIG v2 faisait modifier le texte d'une maquette dans Word, ce que les greffes ne veulent plus ; son ecran « Édition des
-// maquettes » (PROC_EDIT_MAQUETTE, retire de la V3 le 03/12/2026) ne reglait que l'impression.
+// Ecran PROC_MODELES_COURRIERS « Modèles de courriers » : ecran NEUF de la V3 (conv-3050, 21/12/2026 ; branche sur les modeles du greffe, conv-3072,
+// 22/12/2026). Sans origine RIG v2 a recopier : RIG v2 faisait modifier le texte d'une maquette dans Word, ce que les greffes ne veulent plus.
 //
-// L'ECRAN EST LA FEUILLE IMPRIMEE (demande du 21/12/2026 : « ce que j'ai a l'ecran doit ressembler exactement a ce qui va sortir de
-// l'imprimante ») : l'agent ecrit directement sur la page A4 du modele G38DCARELANCE1 (marges, police, fenetre d'adresse, en-tete :
-// modelesCourriers/Feuille.tsx), remplie avec le dossier choisi. L'impression et l'aperçu PDF rendent la MEME feuille par le MEME moteur
-// (celui de la page) : rien ne peut changer de ligne entre l'ecran et le papier. Une lettre qui deborde de la page ne s'imprime pas.
+// L'ECRAN EST LA FEUILLE IMPRIMEE (demande du 21/12/2026 : « ce que j'ai a l'ecran doit ressembler exactement a ce qui va sortir de l'imprimante ») :
+// l'agent ecrit sur la page du vrai modele, remplie avec un vrai dossier. L'ecran, l'essai et l'impression passent par la meme mise en page
+// (modelesCourriers/page.ts) et le meme moteur (la page elle-meme, Pont/EcranModelesCourriers.cs), jamais par Word.
 //
-// Ce que l'essai montre aussi, choisi avec l'utilisateur sur maquettes (conv-3050) :
-//  - chaque champ est une PASTILLE qu'on ne casse pas en tapant ; elle montre la valeur du dossier, comme sur le papier ;
-//  - « { » ouvre la liste des champs (filtrer en tapant, fleches, Entree) ; « + Champ » fait de meme a la souris ;
-//  - un PASSAGE COMMUN (formule de fin et signature, 179 modeles de la base de test) se modifie une fois : a l'enregistrement, l'agent
-//    choisit de changer tous les modeles qui l'utilisent ou ce courrier seulement ;
-//  - l'ESSAI remplit le modele avec plusieurs dossiers et dit ce qui cloche (champ vide, adresse trop longue, lettre qui ne tient pas sur
-//    la page, MESURE sur la feuille rendue) ;
-//  - les VERSIONS : chaque enregistrement en garde une, retablie en un clic.
-// Rien n'est ecrit en base : les dossiers sont des exemples (modelesCourriers/courrier.ts).
+// Qui fait quoi : modele.ts lit et reecrit le texte du modele sans le traduire ; page.ts le met en page ; editeur.ts porte les gestes (ecrire, gras, listes,
+// champs, annuler) ; le serveur (Serveur/Socle/Editions/ModelesCourriers.cs) remplit la lettre avec les donnees du dossier, compte les passages communs et
+// garde les versions. Ici : les appels, et le dessin.
+//
+// LE DOCK (conv-3082, 22/12/2026, choisi par l'utilisateur parmi six maquettes) : l'accueil, applique aux courriers. La recherche en haut, la lettre au
+// milieu, sur le fond du theme ; a gauche les modeles et les versions, a droite l'essai et ce qu'on fait de la lettre ; en bas, dix familles
+// (modelesCourriers/BarreFamilles.tsx, familles.ts). Les pieces : Cartes.tsx ; les formes : habit.ts.
+//
+//  - un CHAMP est une pastille qu'on ne casse pas en tapant ; elle montre la valeur du dossier, comme sur le papier. « { » ouvre la liste ;
+//  - un PASSAGE COMMUN (un paragraphe que d'autres modeles portent aussi) modifie se change, au choix de l'agent, dans ce courrier ou dans tous ;
+//  - l'ESSAI remplit la lettre avec les derniers vrais courriers du modele et dit ce qui cloche (champ vide, adresse trop longue, page de plus) ;
+//  - chaque enregistrement est une VERSION, qu'on retablit ;
+//  - un COURRIER NEUF part d'une page blanche ou de la copie de la lettre ouverte (conv-3072) : il ne vit que dans la V3, se remplit avec n'importe quel dossier
+//    de son genre (affaire, procedure collective, registre), et les agents le trouvent dans ces dossiers des sa creation.
+//
+// LE PROGRAMME ROUVERT (plan-faba250a, lot 6, 22/12/2026) : la lettre en cours revient avec ses changements. Seuls les passages changes sont gardes
+// (modelesCourriers/reprise.ts), reposes sur la derniere version du modele : ce qu'un collegue y a enregistre entre-temps reste.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { FondTheme } from '../accueil/FondTheme'
+import { fondDe } from '../accueil/fond/themes'
+import { habitAffiche, suivreApparence, useApparence } from '../accueil/nouveau/apparence'
+import { Objet } from '../accueil/nouveau/dessins'
+import { useBrouillon, useFinDeSaisie, useRepere } from '../brouillons'
+import { EcranVisible } from '../plan/visibilite'
 import { appeler } from '../pont'
-import {
-  Champs, Corps, CourrierInitial, DossiersExemple, Page, creerPastille, differences, essayer, joindre, lireJetons, longueur, nomDossier,
-  passage, passagesTouches, pixels, plier, poserJetons, resumeChangements, type Paragraphe, type Version,
-} from './modelesCourriers/courrier'
-import { Feuille, FeuilleCss, classesParagraphe } from './modelesCourriers/Feuille'
+import { BarreFamilles } from './modelesCourriers/BarreFamilles'
+import { Carte, Geste, LigneModele, ListeModeles, parcourir, pluriel, type ModeleResume } from './modelesCourriers/Cartes'
+import { Editeur, dessinerLettre, type ChampAPoser, type MenuChamps, type StyleAuCurseur } from './modelesCourriers/editeur'
+import { FAMILLES, rangFamille } from './modelesCourriers/familles'
+import { Genres, genre, type Entite } from './modelesCourriers/genres'
+import { Habit } from './modelesCourriers/habit'
+import { lireModele, plier, reperesEntiers, resume, type Changements } from './modelesCourriers/modele'
+import { preparerPolices, zonesTropPleines, type Feuille } from './modelesCourriers/page'
+import { appliquer, comparer, couper, reunir, type LettreGardee } from './modelesCourriers/reprise'
 
-/** Ce que l'agent est invite a essayer ; chaque geste se coche de lui-meme quand il est fait. */
-const Essais = [
-  { cle: 'champ', texte: 'Tapez « { » dans la lettre et choisissez un champ.' },
-  { cle: 'essai', texte: 'Lancez l’essai et ouvrez un dossier à revoir.' },
-  { cle: 'commun', texte: 'Modifiez la formule de fin (passage commun).' },
-  { cle: 'version', texte: 'Enregistrez une version.' },
-  { cle: 'retour', texte: 'Rétablissez une version précédente.' },
-  { cle: 'impression', texte: 'Ouvrez l’aperçu PDF : c’est la même feuille, ligne pour ligne.' },
-] as const
-type CleEssai = (typeof Essais)[number]['cle']
+interface Version { numero: number; auteur: string; le: string | null; resume: string }
+interface Image { nom: string; donnees: string }
+/** « E448… » : un courrier deja demande ; « D279… » : un dossier du greffe. */
+interface Dossier { cle: string; libelle: string; demande: string; le: string | null }
+interface Modele {
+  code: string; libelle: string; styles: string; corps: string; version: number; derniere: number; versions: Version[]
+  images: Image[]; fusion: Image[]; dossiers: Dossier[]; peutModifier: boolean; entite?: Entite | null; retire?: boolean
+}
+interface Lettre {
+  dossier: string; motif: string | null; corps: string; entete: string | null; images: Image[]
+  champs: { etape: string; operation: string; ult: string; valeur: string }[]
+}
+interface Vue { mode: string; message: string | null; modeles: ModeleResume[] }
+interface Resultat { ok: boolean; message: string; version: { numero: number; autresModeles: string[] } | null }
 
-type Onglet = 'guide' | 'essai' | 'versions'
+/** Le courrier a creer, tel que l'agent le remplit : la copie de la lettre ouverte, une page a l'en-tete du greffe ou une page blanche. */
+interface Creation { nom: string; depart: 'copie' | 'entete' | 'blanche'; entite: Entite | null }
 
-/** La liste des champs ouverte par « { » : ou inserer, le filtre tape, la ligne en surbrillance, sa place dans la zone de la lettre. */
-interface MenuChamps { para: string; range: Range; filtre: string; index: number; haut: number; gauche: number }
+/** Un dossier essaye : ses pages, et ce qui cloche. */
+interface Essai { dossier: Dossier; pages: number; problemes: string[] }
 
-/** Un curseur a poser apres le rendu : le paragraphe et le nombre de caracteres avant lui (une pastille compte pour un). */
-interface Curseur { para: string; position: number }
+/** Au-dela, la liste des modeles trouves demande de preciser ; et ce que montre la carte des plus envoyes. */
+const TROUVES_AU_PLUS = 200, PLUS_ENVOYES = 60
 
-const Fin = Number.MAX_SAFE_INTEGER
-
-const copier = (ps: readonly Paragraphe[]): Paragraphe[] => ps.map((p) => ({ ...p, jetons: [...p.jetons] }))
-
-/** Un paragraphe sans son passage commun (« ce courrier seulement ») : tout le reste garde. */
-const sansPassage = (p: Paragraphe): Paragraphe => ({
-  id: p.id, jetons: p.jetons, ...(p.zone ? { zone: p.zone } : {}), ...(p.aDroite ? { aDroite: true } : {}), ...(p.gras ? { gras: true } : {}),
-})
-
-const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
-
-const heure = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-
-/** Deux mesures de debordement egales (au demi-point pres) : rien a redessiner. */
-function memesDebords(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
-  if (a.size !== b.size) return false
-  for (const [k, v] of a) if (Math.abs((b.get(k) ?? -1) - v) > 0.5) return false
-  return true
+/** Le genre de dossier que les champs d'une lettre demandent (etapes du dossier, Serveur/Socle/Editions/CourriersNeufs.cs) : propose, l'agent en decide. */
+function genreDe(m: Modele): Entite | null {
+  if (m.entite) return m.entite
+  if (/\{~\s*(enteteEditionRcs|caractéristiques|greffe)\b/i.test(m.corps)) return 'DOSSIER_RCS'
+  if (/\{~\s*(Instance|Partie|appel affaire|décision judiciaire)/i.test(m.corps)) return 'INSTANCE'
+  return /\{~\s*(Affichage|Organes)/i.test(m.corps) ? 'PROC_COLL' : null
 }
 
-function placerCurseur(zone: HTMLElement, position: number) {
-  const r = document.createRange()
-  let reste = position
-  let pose = false
-  for (const n of Array.from(zone.childNodes)) {
-    if (n.nodeType === Node.TEXT_NODE) {
-      const l = (n.nodeValue ?? '').length
-      if (reste <= l) { r.setStart(n, reste); pose = true; break }
-      reste -= l
-    } else {
-      if (reste === 0) { r.setStartBefore(n); pose = true; break }
-      reste -= 1
-    }
+/** Les balises que tout modele peut porter : elles viennent du greffe ou de la demande, pas du dossier. */
+const BalisesDuGreffe: readonly { brut: string; libelle: string }[] = [
+  { brut: '(Date)', libelle: 'Date du jour' },
+  { brut: '(VilleMin)', libelle: 'Ville du greffe' },
+  { brut: '(TypeEtNomGreffeMin)', libelle: 'Nom du greffe' },
+  { brut: '(TypeEtNomTribunalMin)', libelle: 'Nom du tribunal' },
+  { brut: '(AdresseMin)', libelle: 'Adresse du greffe' },
+  { brut: '(DesignationDestinataire)', libelle: 'Destinataire' },
+  { brut: '(AdresseDestinataire)', libelle: 'Adresse du destinataire' },
+  { brut: '(ReferenceDestinataire)', libelle: 'Références du destinataire' },
+]
+/** Ajoutees au texte envoye au serveur pour connaitre leur valeur, retirees de la lettre rendue. */
+const Sondes = `<div data-rv-sondes>${BalisesDuGreffe.map((b, i) => `<span data-rv-sonde="${i}">${b.brut}</span>`).join('')}</div>`
+
+const jour = (iso: string) => new Date(iso).toLocaleDateString('fr-FR')
+const quand = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+const table = (images: readonly Image[]) => new Map(images.map((i) => [i.nom.toLowerCase(), i.donnees]))
+const Sans: StyleAuCurseur = { gras: false, italique: false, souligne: false, puces: false, numeros: false }
+
+/** Les champs dont le nom, la valeur, l'operation ou le groupe contient le texte tape. */
+function filtrer(champs: readonly ChampAPoser[], texte: string): ChampAPoser[] {
+  const f = plier(texte)
+  return champs.filter((c) => plier(`${c.libelle} ${c.valeur} ${c.donnee?.operation ?? ''} ${c.groupe}`).includes(f)).slice(0, 80)
+}
+
+/** Separe les sondes de la lettre : la lettre seule, et la valeur de chaque balise du greffe. */
+function sansSondes(corps: string): { corps: string; valeurs: string[] } {
+  const i = corps.lastIndexOf('<div data-rv-sondes>')
+  if (i < 0) return { corps, valeurs: [] }
+  const d = new DOMParser().parseFromString(corps.slice(i), 'text/html')
+  return {
+    corps: corps.slice(0, i),
+    valeurs: BalisesDuGreffe.map((_, n) => (d.querySelector(`[data-rv-sonde="${n}"]`)?.innerHTML ?? '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '').trim()),
   }
-  if (!pose) r.setStart(zone, zone.childNodes.length)
-  r.collapse(true)
-  const s = window.getSelection()
-  s?.removeAllRanges()
-  s?.addRange(r)
 }
-
-/** Le nombre de caracteres avant le curseur dans la zone, ou null si le curseur n'y est pas. */
-function positionCurseur(zone: HTMLElement): number | null {
-  const s = window.getSelection()
-  if (!s || s.rangeCount === 0) return null
-  const r = s.getRangeAt(0)
-  if (!zone.contains(r.startContainer)) return null
-  const avant = document.createRange()
-  avant.setStart(zone, 0)
-  avant.setEnd(r.startContainer, r.startOffset)
-  return longueur(lireJetons(avant.cloneContents()))
-}
-
-// Les formes de l'ecran autour de la feuille, dans les jetons du theme et du panneau (web/README.md, « Habit des écrans ») ; aucune ne peint
-// un panneau. L'IMPRESSION : la feuille a imprimer est hors de l'application (enfant direct de <body>, voir le portail plus bas) et
-// n'apparait que pendant une impression demandee ICI (classe rig-mc-imprime posee sur <body> le temps de l'impression) : une impression
-// lancee par un autre ecran, cet onglet ouvert, ne sort pas ce courrier. Sa page nommee « courrier » (A4, sans marge : les marges sont
-// celles de la feuille) ne change pas les pages des autres impressions.
-const Css = `
-.rig-proc__corps.rig-mc { grid-template-columns: minmax(0, 1fr) minmax(250px, 320px); grid-template-rows: minmax(0, 1fr); }
-@media (max-width: 1000px) { .rig-proc__corps.rig-mc { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; } }
-.rig-mc .rig-mc-zone { position: relative; display: flex; flex-direction: column; gap: 8px; }
-.rig-mc .rig-mc-defile { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.rig-mc .rig-mc-tete { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
-.rig-mc .rig-mc-aide { margin: 0; font-size: var(--rig-fs-dense); color: var(--rig-texte-2); }
-.rig-mc .rig-mc-scene { display: flex; justify-content: center; padding: 12px 0 24px; }
-.rig-mc .rig-mc-echelle { flex: none; }
-.rig-mc .rig-mc-echelle > div { transform-origin: 0 0; }
-.rig-mc .rig-mc-menu { position: absolute; z-index: 5; width: 260px; max-height: 300px; overflow: auto; padding: 4px; border-radius: 12px;
-  background: var(--rig-surface); box-shadow: 0 0 0 1px var(--rig-bord), 0 10px 24px -10px var(--rig-texte); }
-.rig-mc .rig-mc-menu__filtre { padding: 4px 10px 6px; font-size: var(--rig-fs-dense); color: var(--rig-texte-2); }
-.rig-mc .rig-mc-menu button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 5px 10px; border: 0;
-  border-radius: 8px; background: transparent; color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer; }
-.rig-mc .rig-mc-menu button[aria-selected="true"] { background: color-mix(in srgb, var(--rig-accent) 20%, transparent); }
-.rig-mc .rig-mc-menu small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rig-texte-3); }
-.rig-mc .rig-mc-onglets { display: flex; flex-wrap: wrap; gap: 4px; }
-.rig-mc .rig-mc-onglets [aria-selected="true"] { color: var(--rig-accent); box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
-.rig-mc .rig-mc-liste { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.rig-mc .rig-mc-ligne { display: grid; gap: 3px; width: 100%; padding: 7px 10px; border: 0; border-radius: 10px; background: transparent;
-  color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer; }
-.rig-mc .rig-mc-ligne:hover, .rig-mc .rig-mc-ligne[aria-current="true"] { background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
-.rig-mc .rig-mc-ligne__tete { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.rig-mc .rig-mc-probleme { font-size: var(--rig-fs-dense); color: var(--rig-erreur); }
-.rig-mc .rig-mc-dialogue { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
-.rig-mc .rig-mc-dialogue fieldset { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
-.rig-mc .rig-mc-dialogue legend { padding: 0; margin-bottom: 4px; }
-.rig-mc .rig-mc-mesures { position: absolute; left: -100000px; top: 0; visibility: hidden; pointer-events: none; }
-.rig-mc-impression { display: none; page: courrier; }
-@page courrier { size: A4; margin: 0; }
-@media print {
-  html:has(body.rig-mc-imprime), body.rig-mc-imprime { height: auto !important; overflow: visible !important; margin: 0 !important;
-    padding: 0 !important; background: none !important; }
-  body.rig-mc-imprime > :not(.rig-mc-impression) { display: none !important; }
-  body.rig-mc-imprime > .rig-mc-impression { display: block !important; }
-}
-`
 
 export function EcranModelesCourriers() {
-  const [paras, setParas] = useState<Paragraphe[]>(() => copier(CourrierInitial))
-  const [versions, setVersions] = useState<Version[]>(() => [{
-    numero: 1, auteur: 'Base de test', quand: 'version d’origine', resume: 'le courrier tel qu’il est aujourd’hui', paragraphes: copier(CourrierInitial),
-  }])
-  // Chaque fois que les zones doivent etre remplies d'ailleurs que par la saisie (coupe, recollage, version retablie, dossier change),
-  // elles sont remontees.
-  const [montage, setMontage] = useState(0)
-  const [choisi, setChoisi] = useState(0)
+  const [vue, setVue] = useState<Vue | null>(null)
+  const [recherche, setRecherche] = useRepere('recherche', '')
+  const [modele, setModele] = useState<Modele | null>(null)
+  const [ouverture, setOuverture] = useState<string | null>(null)
+  const [enAttente, setEnAttente] = useState<string | null>(null)
+  const [dossier, setDossier] = useRepere<string | null>('dossier de la lettre', null)
+  /** Les dossiers que l'agent a cherches pour ce courrier, avant ceux que le serveur propose. */
+  const [trouves, setTrouves] = useState<readonly Dossier[]>([])
+  const [autre, setAutre] = useState('')
+  const [creation, setCreation] = useBrouillon<Creation | null>('courrier neuf', null)
+  const [retrait, setRetrait] = useState(false)
+  const [lettre, setLettre] = useState<Lettre | null>(null)
+  const [communs, setCommuns] = useState<ReadonlyMap<number, number>>(new Map())
+  const [ecarts, setEcarts] = useState<Changements | null>(null)
+  /** Ce que l'agent a change dans la lettre ouverte : une seule a la fois. */
+  const [gardee, setGardee] = useBrouillon<LettreGardee | null>('lettre', null)
+  const finDeSaisie = useFinDeSaisie()
+  const [pages, setPages] = useState(1)
+  const [fois, setFois] = useState(1)
   const [menu, setMenu] = useState<MenuChamps | null>(null)
-  const [curseur, setCurseur] = useState<Curseur | null>(null)
-  const [onglet, setOnglet] = useState<Onglet>('guide')
-  const [essaiLance, setEssaiLance] = useState(false)
-  const [confirmer, setConfirmer] = useState(false)
-  const [pourTous, setPourTous] = useState(true)
-  const [faits, setFaits] = useState<ReadonlySet<CleEssai>>(new Set())
+  const [choix, setChoix] = useState(0)
+  const [style, setStyle] = useState<StyleAuCurseur>(Sans)
+  const [gestes, setGestes] = useState({ annuler: false, retablir: false })
+  const [repere, setRepere] = useRepere('repères affichés', false)
+  const [finale, setFinale] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const [repere, setRepere] = useState(false)
-  const [echelle, setEchelle] = useState(1)
-  const [debords, setDebords] = useState<ReadonlyMap<string, number>>(new Map())
+  const [confirmer, setConfirmer] = useState(false)
+  const [partout, setPartout] = useState<boolean | null>(null)
   const [occupe, setOccupe] = useState(false)
-  // Le menu tel qu'il est A L'INSTANT : plusieurs caracteres peuvent arriver avant le rendu suivant (frappe rapide, caracteres envoyes par
-  // messages a la fenetre), et chacun doit trouver le menu que le precedent a ouvert ou filtre.
-  const menuVif = useRef<MenuChamps | null>(null)
-  const poserMenu = (m: MenuChamps | null) => {
-    menuVif.current = m
-    setMenu(m)
-  }
-  // Le gestionnaire de la saisie du rendu courant, lu par l'ecouteur natif pose une fois sur chaque zone (voir brancher).
-  const avantSaisie = useRef<(id: string, e: InputEvent) => void>(() => {})
-  const zones = useRef(new Map<string, HTMLDivElement>())
+  const [essais, setEssais] = useState<Essai[] | null>(null)
+  const [essaiPerime, setEssaiPerime] = useState(false)
+  const [echelle, setEchelle] = useState(1)
+  const [cherche, setCherche] = useState(false)
+  /** Combien de fois la feuille est passee a l'imprimante de l'ecran (lettre finale, PDF) : chaque fois, un reflet la traverse. */
+  const [reflet, setReflet] = useState(0)
+  const { theme } = useApparence(), habit = useSyncExternalStore(suivreApparence, habitAffiche), visible = useContext(EcranVisible)
+
   const cadre = useRef<HTMLElement>(null)
+  const trouvailles = useRef<HTMLDivElement>(null)
   const defile = useRef<HTMLDivElement>(null)
-  const mesures = useRef<HTMLDivElement>(null)
-  const dernier = useRef('p7')
-  const compteur = useRef(0)
+  const hote = useRef<HTMLDivElement>(null)
+  const hoteFinale = useRef<HTMLDivElement>(null)
+  const hoteImpression = useRef<HTMLDivElement>(null)
+  const hoteEssai = useRef<HTMLDivElement>(null)
+  const editeur = useRef<Editeur | null>(null)
+  const suite = useRef<number | undefined>(undefined)
+  // Lus par les rappels de l'editeur, poses une fois par modele. La liste des champs et la ligne choisie telles qu'elles sont A L'INSTANT : plusieurs touches
+  // peuvent arriver avant le rendu suivant (frappe rapide), et « Entrée » doit prendre dans la liste que la derniere lettre a filtree.
+  const vif = useRef({ filtre: '', choix: 0, champs: [] as ChampAPoser[], communs })
+  const demande = useRef(0)
+  /** La version remise dans la lettre et son texte : enregistree sans autre changement, la nouvelle version dit d'ou elle vient. */
+  const remise = useRef<{ numero: number; corps: string } | null>(null)
+  /** Le modele tel que l'editeur l'a ouvert, en morceaux : ce a quoi la saisie se compare. */
+  const depart = useRef<string[]>([])
+  /** La saisie a reposer sur le modele qu'on ouvre ; <c>ancienne</c> : le texte sur lequel elle a ete ecrite, quand une version l'a suivi. */
+  const aReprendre = useRef<{ gardee: LettreGardee; ancienne: string | null } | null>(null)
 
-  const reference = versions[versions.length - 1]!.paragraphes
-  const diff = useMemo(() => differences(reference, paras), [reference, paras])
-  const touches = useMemo(() => passagesTouches(reference, paras), [reference, paras])
-  const resultats = useMemo(() => essayer(paras, DossiersExemple, debords), [paras, debords])
-  const aRevoir = resultats.filter((r) => r.problemes.length > 0).length
-  const dossier = DossiersExemple[choisi] ?? DossiersExemple[0]!
-  const debord = debords.get(dossier.numero) ?? 0
-  const modifie = diff.changes.size > 0 || diff.retires > 0
-  const modelesTouches = touches.reduce((n, code) => n + (passage(code)?.modeles ?? 0), 0)
-
-  const marquer = (cle: CleEssai) => setFaits((f) => (f.has(cle) ? f : new Set([...f, cle])))
+  // ------------------------------------------------------------------ la liste et l'ouverture
 
   useEffect(() => {
-    if (touches.length > 0) setFaits((f) => (f.has('commun') ? f : new Set([...f, 'commun'])))
-  }, [touches.length])
+    let vivant = true
+    appeler<Vue>('EcranModelesCourriers.Ouvrir')
+      .then((v) => {
+        if (!vivant) return
+        setVue(v)
+        const premier = gardee?.code ?? v.modeles[0]?.code
+        if (premier) void ouvrir(premier, gardee)
+      })
+      .catch(() => { if (vivant) setVue({ mode: 'erreur', message: 'Les modèles n’ont pas pu être lus.', modeles: [] }) })
+    return () => { vivant = false }
+    // Une seule fois, a l'ouverture de l'ecran.
+  }, [])
 
-  // La feuille a la taille du papier (1 pt = 4/3 px), reduite seulement si la colonne est plus etroite : la reduction ne change que le
-  // dessin, pas la mise en page (les lignes coupent aux memes mots).
+  /** <c>reprise</c> : la saisie revenue a reposer sur ce modele. Sans elle, ouvrir un modele oublie les changements du precedent. */
+  async function ouvrir(code: string, reprise: LettreGardee | null = null) {
+    setEnAttente(null)
+    setOuverture(code)
+    setMessage(null)
+    try {
+      const [r] = await Promise.all([appeler<{ message: string | null; modele: Modele | null }>('EcranModelesCourriers.Modele', code, null), preparerPolices()])
+      if (!r.modele) { setMessage(r.message ?? 'Ce modèle n’a pas pu être ouvert.'); return }
+      const ancienne = reprise && reprise.version !== r.modele.version
+        ? (await appeler<{ modele: Modele | null }>('EcranModelesCourriers.Modele', code, reprise.version)).modele : null
+      if (reprise && reprise.version !== r.modele.version && !ancienne) {
+        setMessage(`Vos changements portaient sur la version ${reprise.version}, qui ne se relit plus : la lettre est celle de la version ${r.modele.version}.`)
+      }
+      aReprendre.current = reprise && (reprise.version === r.modele.version || ancienne) ? { gardee: reprise, ancienne: ancienne?.corps ?? null } : null
+      if (!reprise) setGardee(null)
+      remise.current = null
+      setLettre(null)
+      setCommuns(new Map())
+      setEcarts(null)
+      setEssais(null)
+      setConfirmer(false)
+      setFinale(false)
+      setTrouves([])
+      setAutre('')
+      // A l'ouverture de l'ecran (liste pas encore lue), le courrier neuf que l'agent nommait revient avec lui.
+      if (vue) setCreation(null)
+      setRetrait(false)
+      const { dossiers } = r.modele
+      setDossier((avant) => (reprise && dossiers.some((d) => d.cle === avant) ? avant : dossiers[0]?.cle ?? null))
+      setModele(r.modele)
+      void appeler<{ paragraphe: number; modeles: number }[]>('EcranModelesCourriers.Passages', code)
+        .then((p) => setCommuns(new Map((p ?? []).map((x) => [x.paragraphe, x.modeles]))))
+        .catch(() => undefined)
+    } catch (e) {
+      setMessage(`Ce modèle n’a pas pu être ouvert (${e instanceof Error ? e.message : String(e)}).`)
+    } finally {
+      setOuverture(null)
+    }
+  }
+
+  const choisirModele = (code: string) => {
+    if (code === modele?.code) return
+    if (ecarts || gardee) setEnAttente(code)
+    else void ouvrir(code)
+  }
+
+  // ------------------------------------------------------------------ l'editeur
+
+  /** Relit l'etat de l'editeur apres un changement : tout de suite ce que les boutons montrent, un instant plus tard ce qui a change. */
+  const relire = useCallback(() => {
+    const e = editeur.current
+    if (!e) return
+    setPages(e.pages)
+    setGestes({ annuler: e.peutAnnuler, retablir: e.peutRetablir })
+    setEssaiPerime(true)
+    window.clearTimeout(suite.current)
+    suite.current = window.setTimeout(() => {
+      const c = e.changements()
+      const rien = c.modifies.length === 0 && c.retires.length === 0 && c.ajoutes === 0
+      setEcarts(rien ? null : c)
+      garderVif.current(rien ? null : e)
+      e.marquer(vif.current.communs, c.modifies)
+    }, 150)
+  }, [])
+
+  /** Range ce que l'agent a change (null : plus rien). */
+  const garder = (e: Editeur | null) => {
+    if (!modele) return
+    if (!e) { setGardee(null); return }
+    const corps = e.corps()
+    setGardee({
+      code: modele.code, version: modele.version, morceaux: depart.current.length, changements: comparer(depart.current, couper(corps)), rangs: e.rangs(),
+      ...(remise.current?.corps === corps ? { remise: remise.current.numero } : {}),
+    })
+  }
+  const garderVif = useRef(garder)
+  garderVif.current = garder
+
+  /** Repose la saisie revenue sur le modele que l'editeur vient d'ouvrir ; rend ce que l'agent doit savoir, et false si elle n'a
+   *  pas pu l'etre : elle reste alors gardee, tant que l'agent ne change rien. */
+  const reprendre = (e: Editeur, m: Modele, { gardee: g, ancienne }: { gardee: LettreGardee; ancienne: string | null }): [posee: boolean, dit: string | null] => {
+    const images = table(m.images)
+    const actuel = depart.current
+    let base = actuel
+    if (ancienne !== null) {
+      // Le texte d'alors, ecrit par le meme chemin que celui d'aujourd'hui : les deux se comparent.
+      e.ouvrir(ancienne, images, m.peutModifier)
+      base = couper(e.corps())
+      e.ouvrir(m.corps, images, m.peutModifier)
+    }
+    if (base.length !== g.morceaux) {
+      return [false, 'Vos changements n’ont pas pu être reposés sur cette lettre : elle est montrée telle qu’elle est enregistrée.']
+    }
+    const mien = appliquer(base, g.changements).join('')
+    if (ancienne === null) {
+      e.ouvrir(mien, images, m.peutModifier, true, g.rangs)
+      if (g.remise !== undefined) remise.current = { numero: g.remise, corps: e.corps() }
+      return [true, null]
+    }
+    const { changements, croises } = reunir(g.changements, comparer(base, actuel))
+    const reuni = appliquer(base, changements).join('')
+    const lu = lireModele(reuni)
+    if (!reperesEntiers(lu.corps, lu.jetons)) {
+      e.ouvrir(mien, images, m.peutModifier, true)
+      return [true, `La version ${m.version} a été enregistrée entre-temps et ne se réunit pas à vos changements : la lettre montre VOTRE texte, sans elle. `
+        + 'Comparez dans « Versions » avant d’enregistrer.']
+    }
+    e.ouvrir(reuni, images, m.peutModifier, true)
+    return [true, `La version ${m.version} a été enregistrée entre-temps : vos changements y sont reposés.`
+      + (croises ? ' Elle change aussi un passage que vous aviez changé : votre texte y est gardé, comparez avant d’enregistrer.' : '')]
+  }
+  const reprendreVif = useRef(reprendre)
+  reprendreVif.current = reprendre
+
+  useLayoutEffect(() => {
+    const h = hote.current
+    if (!h || !modele) return
+    const e = new Editeur(h, modele.styles, {
+      change: relire,
+      menu: (m) => { vif.current.filtre = m?.filtre ?? ''; choisir(0); setMenu(m) },
+      toucheMenu: (t) => toucheMenu(t),
+      dire: setMessage,
+      style: setStyle,
+    })
+    editeur.current = e
+    e.ouvrir(modele.corps, table(modele.images), modele.peutModifier)
+    depart.current = couper(e.corps())
+    setPages(e.pages)
+    setGestes({ annuler: false, retablir: false })
+    const revenue = aReprendre.current
+    aReprendre.current = null
+    if (revenue) {
+      const [posee, dit] = reprendreVif.current(e, modele, revenue)
+      if (dit) setMessage(dit)
+      if (posee) relire()
+    }
+    return () => {
+      e.detruire()
+      editeur.current = null
+      window.clearTimeout(suite.current)
+    }
+  }, [modele, relire])
+
+  /** Le texte en cours, rempli par le serveur avec ces dossiers (aucun : la lettre nue). */
+  const remplir = useCallback(async (code: string, dossiers: string[]): Promise<Lettre[] | null> => {
+    const e = editeur.current
+    if (!e) return null
+    const r = await appeler<{ message: string | null; lettres: Lettre[] }>('EcranModelesCourriers.Remplir', code, e.corpsARemplir() + Sondes, dossiers)
+    if (r.message) { setMessage(r.message); return null }
+    return r.lettres
+  }, [])
+
+  /** Remplit la feuille avec le dossier choisi. */
+  const rafraichir = useCallback(async (m: Modele, cle: string | null): Promise<Lettre | null> => {
+    const tour = ++demande.current
+    try {
+      const l = (await remplir(m.code, cle === null ? [] : [cle]))?.[0]
+      if (!l || tour !== demande.current || !editeur.current) return null
+      if (l.motif) { setMessage(l.motif); return null }
+      editeur.current.remplir({ corps: sansSondes(l.corps).corps, entete: l.entete, images: table(l.images) }, cle === null)
+      setPages(editeur.current.pages)
+      setFois(editeur.current.repetitions())
+      setLettre(l)
+      return l
+    } catch {
+      setMessage('Le serveur n’a pas pu remplir la lettre avec ce dossier.')
+      return null
+    }
+  }, [remplir])
+
+  useEffect(() => { if (modele) void rafraichir(modele, dossier) }, [modele, dossier, rafraichir])
+
+  useEffect(() => {
+    editeur.current?.marquer(communs, editeur.current.changements().modifies)
+  }, [communs, lettre])
+
+  useEffect(() => {
+    editeur.current?.reperes(repere)
+    if (editeur.current) setPages(editeur.current.pages)
+  }, [repere, modele])
+
+  // La feuille a la taille du papier (1 pt = 4/3 px), reduite seulement si la colonne est plus etroite : la reduction ne change que le dessin, pas la mise en
+  // page (les lignes coupent aux memes mots).
+  const geo = editeur.current?.geometrie
+  const largeur = ((geo?.largeur ?? 595.3) * 96) / 72
+  const hauteur = ((geo?.hauteur ?? 841.9) * 96) / 72
   useLayoutEffect(() => {
     const el = defile.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const ajuster = () => {
-      const place = el.clientWidth - 32
-      if (place > 0) setEchelle(Math.min(1, Math.floor((place / pixels(Page.largeur)) * 100) / 100))
+      const { paddingLeft, paddingRight } = getComputedStyle(el), place = el.clientWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0) - 24
+      if (place > 0) setEchelle(Math.min(1, Math.floor((place / largeur) * 100) / 100))
     }
     ajuster()
     const suivi = new ResizeObserver(ajuster)
     suivi.observe(el)
     return () => suivi.disconnect()
-  }, [])
+  }, [largeur, modele])
 
-  // La MESURE : chaque dossier de l'essai a sa feuille cachee (memes regles que la feuille de l'ecran) ; le corps qui passe sous la marge du
-  // bas deborde (l'espace apres son dernier paragraphe ne compte pas).
-  useLayoutEffect(() => {
-    const racine = mesures.current
-    if (!racine) return
-    const place = Corps.fin - Corps.y
-    const suivant = new Map<string, number>()
-    racine.querySelectorAll<HTMLElement>('[data-mesure]').forEach((corps) => {
-      const hauteur = (corps.offsetHeight * 72) / 96 - 6
-      if (hauteur > place + 0.5 && corps.dataset.mesure) suivant.set(corps.dataset.mesure, hauteur - place)
-    })
-    setDebords((avant) => (memesDebords(avant, suivant) ? avant : suivant))
-  }, [paras])
+  // ------------------------------------------------------------------ les champs
 
-  // Le curseur demande (paragraphe coupe ou recolle) se pose apres le rendu, zones remontees.
-  useLayoutEffect(() => {
-    if (!curseur) return
-    const zone = zones.current.get(curseur.para)
-    if (zone) {
-      zone.focus()
-      placerCurseur(zone, curseur.position)
-      zone.scrollIntoView?.({ block: 'nearest' })
-    }
-    setCurseur(null)
-  }, [curseur])
+  const champs = useMemo<ChampAPoser[]>(() => {
+    const valeurs = lettre ? sansSondes(lettre.corps).valeurs : []
+    return [
+      ...(lettre?.champs ?? []).map((c) => ({
+        cle: `${c.etape}|${c.operation}|${c.ult}`, libelle: c.ult.replace(/^'|'$/g, ''), valeur: c.valeur.replace(/\|/g, ' '), groupe: 'Dossier' as const,
+        donnee: { etape: c.etape, operation: c.operation, ult: c.ult },
+      })),
+      ...BalisesDuGreffe.map((b, i) => ({ cle: b.brut, libelle: b.libelle, valeur: valeurs[i] ?? '', groupe: 'Greffe' as const, brut: b.brut })),
+      ...(modele?.fusion ?? []).map((f) => ({ cle: `%%${f.nom}%%`, libelle: f.nom, valeur: '', groupe: 'Images' as const, brut: `%%${f.nom}%%`, image: f.donnees })),
+    ]
+  }, [lettre, modele])
 
-  // La zone d'un paragraphe n'est remplie qu'une fois, a son montage : ensuite c'est l'agent qui l'ecrit, et la recopier ferait sauter
-  // son curseur. Son ecouteur « beforeinput » (natif : il donne le caractere insere et le type de saisie) est pose en meme temps.
-  const brancher = (p: Paragraphe) => (zone: HTMLDivElement | null) => {
-    if (!zone) return
-    zones.current.set(p.id, zone)
-    if (zone.dataset.pose !== '1') {
-      poserJetons(zone, p.jetons, dossier)
-      zone.addEventListener('beforeinput', (e) => avantSaisie.current(p.id, e as InputEvent))
-      zone.dataset.pose = '1'
-    }
-  }
+  const proposes = useMemo(() => (menu ? filtrer(champs, menu.filtre) : []), [menu, champs])
+  vif.current.champs = champs
+  vif.current.communs = communs
 
-  const lire = (id: string) => {
-    const zone = zones.current.get(id)
-    if (!zone) return
-    const jetons = lireJetons(zone)
-    setParas((ps) => ps.map((p) => (p.id === id ? { ...p, jetons } : p)))
+  const poser = (c: ChampAPoser) => {
+    if (!editeur.current?.poserChamp(c) || !modele) return
     setMessage(null)
+    // Le serveur dit la vraie valeur (une date de generation, une adresse sur plusieurs lignes, un passage qui sort plusieurs fois).
+    void rafraichir(modele, dossier)
   }
 
-  const ouvrirMenu = (id: string) => {
-    const zone = zones.current.get(id)
-    const section = cadre.current
-    if (!zone || !section) return
-    const s = window.getSelection()
-    let range: Range
-    if (s && s.rangeCount > 0 && zone.contains(s.getRangeAt(0).startContainer)) range = s.getRangeAt(0).cloneRange()
-    else {
-      range = document.createRange()
-      range.selectNodeContents(zone)
-      range.collapse(false)
+  function choisir(i: number) {
+    vif.current.choix = i
+    setChoix(i)
+  }
+
+  function toucheMenu(t: string): boolean {
+    const liste = filtrer(vif.current.champs, vif.current.filtre)
+    const i = vif.current.choix
+    if (t === 'ArrowDown' || t === 'ArrowUp') {
+      if (liste.length > 0) choisir((i + (t === 'ArrowDown' ? 1 : liste.length - 1)) % liste.length)
+      return true
     }
-    const boite = typeof range.getBoundingClientRect === 'function' ? range.getBoundingClientRect() : null
-    const repereMenu = boite && (boite.width > 0 || boite.height > 0) ? boite : zone.getBoundingClientRect()
-    const cadreBoite = section.getBoundingClientRect()
-    poserMenu({
-      para: id, range, filtre: '', index: 0, haut: repereMenu.bottom - cadreBoite.top + 4,
-      gauche: Math.max(8, Math.min(repereMenu.left - cadreBoite.left, cadreBoite.width - 268)),
-    })
-  }
-
-  const proposesPour = (m: MenuChamps | null) => (m ? Champs.filter((ch) => plier(ch.libelle).includes(plier(m.filtre))) : [])
-  const proposes = proposesPour(menu)
-
-  const choisirChamp = (code: string) => {
-    const m = menuVif.current
-    if (!m) return
-    const zone = zones.current.get(m.para)
-    if (!zone) return
-    zone.focus()
-    let range = m.range
-    if (!zone.contains(range.startContainer)) {
-      range = document.createRange()
-      range.selectNodeContents(zone)
-      range.collapse(false)
+    if (t === 'Enter' || t === 'Tab') {
+      const c = liste[i]
+      if (c) poserVif.current(c)
+      else editeur.current?.fermerMenu()
+      return true
     }
-    const pastille = creerPastille(code, dossier)
-    range.deleteContents()
-    range.insertNode(pastille)
-    const apres = document.createRange()
-    apres.setStartAfter(pastille)
-    apres.collapse(true)
-    const s = window.getSelection()
-    s?.removeAllRanges()
-    s?.addRange(apres)
-    poserMenu(null)
-    lire(m.para)
-    marquer('champ')
+    return false
   }
+  const poserVif = useRef(poser)
+  poserVif.current = poser
 
-  // Le caractere tape, au moment ou il va s'inserer : « { » ouvre la liste des champs, et la liste ouverte prend les caracteres pour son
-  // filtre. Pas a l'appui de la touche : « { » vient d'AltGr+4 en AZERTY, d'une touche morte, d'une methode de saisie ou d'un message
-  // WM_CHAR sans appui de touche (mesure le 21/12/2026 dans l'application : le « { » s'ecrivait en texte).
-  avantSaisie.current = (id: string, e: InputEvent) => {
-    if (e.inputType !== 'insertText' || !e.data) return
-    const m = menuVif.current
-    if (m && m.para === id) {
-      e.preventDefault()
-      poserMenu({ ...m, filtre: m.filtre + e.data, index: 0 })
-    } else if (e.data === '{') {
-      e.preventDefault()
-      ouvrirMenu(id)
-    }
-  }
+  // ------------------------------------------------------------------ enregistrer, versions
 
-  /** « + Champ » : la liste des champs au curseur, sinon a la fin du dernier paragraphe touche. */
-  const ajouterChamp = () => {
-    const s = window.getSelection()
-    const debut = s && s.rangeCount > 0 ? s.getRangeAt(0).startContainer : null
-    const dedans = debut ? paras.find((p) => zones.current.get(p.id)?.contains(debut)) : undefined
-    const id = dedans?.id ?? (paras.some((p) => p.id === dernier.current) ? dernier.current : paras[paras.length - 1]?.id)
-    const zone = id ? zones.current.get(id) : undefined
-    if (!id || !zone) return
-    if (!dedans) {
-      zone.focus()
-      placerCurseur(zone, Fin)
-    }
-    ouvrirMenu(id)
-  }
+  const passagesChanges = useMemo(() => (ecarts?.modifies ?? []).filter((r) => communs.has(r)), [ecarts, communs])
+  const autresModeles = Math.max(0, ...passagesChanges.map((r) => communs.get(r) ?? 0))
 
-  /** Entree : le paragraphe est coupe au curseur, la suite devient un paragraphe de la meme zone (et du meme passage commun). */
-  const couper = (p: Paragraphe, zone: HTMLElement) => {
-    const s = window.getSelection()
-    if (!s || s.rangeCount === 0) return
-    const r = s.getRangeAt(0)
-    if (!zone.contains(r.startContainer)) return
-    const avant = document.createRange()
-    avant.setStart(zone, 0)
-    avant.setEnd(r.startContainer, r.startOffset)
-    const apres = document.createRange()
-    apres.setStart(r.endContainer, r.endOffset)
-    apres.setEnd(zone, zone.childNodes.length)
-    const debut = lireJetons(avant.cloneContents())
-    const suite = lireJetons(apres.cloneContents())
-    compteur.current += 1
-    const id = `n${compteur.current}`
-    setParas((ps) => ps.flatMap((x) => (x.id !== p.id ? [x]
-      : [{ ...x, jetons: debut }, { id, jetons: suite, ...(x.zone ? { zone: x.zone } : {}), ...(x.partage ? { partage: x.partage } : {}) }])))
-    setMontage((m) => m + 1)
-    setCurseur({ para: id, position: 0 })
-  }
+  const resumeDe = (c: Changements) => (remise.current && remise.current.corps === editeur.current?.corps() ? `version ${remise.current.numero} rétablie` : resume(c))
 
-  /** Retour arriere en debut de paragraphe : il est recolle au precedent de la meme zone. */
-  const recoller = (i: number) => {
-    const precedent = paras[i - 1]
-    const courant = paras[i]
-    if (!precedent || !courant || precedent.zone !== courant.zone) return
-    const position = longueur(precedent.jetons)
-    setParas((ps) => ps.filter((x) => x.id !== courant.id)
-      .map((x) => (x.id === precedent.id ? { ...x, jetons: joindre(x.jetons, courant.jetons) } : x)))
-    setMontage((m) => m + 1)
-    setCurseur({ para: precedent.id, position })
-  }
-
-  // Les touches qui n'inserent rien : la navigation dans la liste des champs ouverte, Entree et Retour arriere dans le texte. Les
-  // caracteres passent par avantSaisie.
-  const touche = (p: Paragraphe, e: KeyboardEvent<HTMLDivElement>) => {
-    const zone = e.currentTarget
-    const m = menuVif.current
-    if (m && m.para === p.id) {
-      const liste = proposesPour(m)
-      const n = liste.length
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault()
-        if (n > 0) poserMenu({ ...m, index: (m.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n })
-      } else if (e.key === 'Enter' || e.key === 'Tab') {
-        e.preventDefault()
-        const ch = liste[m.index]
-        if (ch) choisirChamp(ch.code)
-        else poserMenu(null)
-      } else if (e.key === 'Escape') {
-        e.preventDefault()
-        poserMenu(null)
-      } else if (e.key === 'Backspace') {
-        e.preventDefault()
-        if (m.filtre.length === 0) poserMenu(null)
-        else poserMenu({ ...m, filtre: m.filtre.slice(0, -1), index: 0 })
+  const enregistrer = async () => {
+    const e = editeur.current
+    if (!e || !modele || !ecarts) return
+    setOccupe(true)
+    try {
+      const aussi = partout === true ? passagesChanges.map((p) => ({ paragraphe: p, html: e.paragraphe(p) })).filter((p) => p.html !== null) : []
+      const r = await appeler<Resultat>('EcranModelesCourriers.Enregistrer',
+        { code: modele.code, base: modele.derniere, corps: e.corps(), resume: resumeDe(ecarts), communs: aussi })
+      if (r.ok) {
+        const garde = { dossier, trouves }
+        setGardee(null)
+        finDeSaisie()
+        await ouvrir(modele.code)
+        setTrouves(garde.trouves)
+        setDossier(garde.dossier)
+        setVue((v) => (v ? { ...v, modeles: v.modeles.map((m) => (m.code === modele.code ? { ...m, version: r.version?.numero ?? m.version } : m)) } : v))
       }
-      return
-    }
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      couper(p, zone)
-    } else if (e.key === 'Backspace' && window.getSelection()?.isCollapsed && positionCurseur(zone) === 0) {
-      const i = paras.findIndex((x) => x.id === p.id)
-      if (i > 0 && paras[i - 1]?.zone === p.zone) {
-        e.preventDefault()
-        recoller(i)
-      }
+      setMessage(r.message)
+    } catch {
+      setMessage('Rien n’est enregistré : le serveur n’a pas répondu.')
+    } finally {
+      setOccupe(false)
+      setConfirmer(false)
+      setPartout(null)
     }
   }
 
-  const enregistrer = () => {
-    const detacher = !pourTous && touches.length > 0
-    const nouveaux = detacher ? paras.map((p) => (p.partage && touches.includes(p.partage) ? sansPassage(p) : p)) : paras
-    const numero = versions.length + 1
-    // Le resume dit ce que l'agent a ecrit : detacher un passage ne compte pas comme un paragraphe modifie de plus.
-    let resume = resumeChangements(reference, paras)
-    if (touches.length > 0) resume += detacher ? ' ; formule propre à ce courrier' : ` ; passage commun changé pour ${modelesTouches} modèles`
-    setVersions((v) => [...v, { numero, auteur: 'Vous', quand: `aujourd’hui à ${heure()}`, resume, paragraphes: copier(nouveaux) }])
-    if (detacher) {
-      setParas(copier(nouveaux))
-      setMontage((m) => m + 1)
-    }
-    setConfirmer(false)
-    setPourTous(true)
-    setMessage(`Version ${numero} enregistrée. Essai : rien n’est écrit dans la base.`)
-    marquer('version')
+  const retablir = async (v: Version) => {
+    if (!modele) return
+    const r = await appeler<{ message: string | null; modele: Modele | null }>('EcranModelesCourriers.Modele', modele.code, v.numero)
+    if (!r.modele || !editeur.current) { setMessage(r.message ?? 'Cette version n’a pas pu être lue.'); return }
+    editeur.current.ouvrir(r.modele.corps, table(r.modele.images), modele.peutModifier, true)
+    remise.current = { numero: v.numero, corps: editeur.current.corps() }
+    relire()
+    void rafraichir(modele, dossier)
+    setMessage(`La version ${v.numero} est dans la lettre : enregistrez pour la garder.`)
   }
 
-  const retablir = (v: Version) => {
-    setParas(copier(v.paragraphes))
-    setMontage((m) => m + 1)
-    poserMenu(null)
+  const toutAnnuler = () => {
+    if (!modele || !editeur.current) return
+    editeur.current.ouvrir(modele.corps, table(modele.images), modele.peutModifier)
+    setEcarts(null)
+    setGardee(null)
     setConfirmer(false)
-    setMessage(`Version ${v.numero} rétablie dans la lettre : enregistrez pour la garder.`)
-    marquer('retour')
-  }
-
-  const annuler = () => {
-    setParas(copier(reference))
-    setMontage((m) => m + 1)
-    poserMenu(null)
-    setConfirmer(false)
+    relire()
+    void rafraichir(modele, dossier)
     setMessage('Changements annulés.')
   }
 
-  const choisirDossier = (i: number) => {
-    setChoisi(i)
-    setMontage((m) => m + 1)
-    poserMenu(null)
+  // ------------------------------------------------------------------ creer, retirer, choisir un dossier
+
+  /** Relit la liste : le courrier cree (ou retire) y prend sa place. */
+  const relireListe = async () => {
+    const v = await appeler<Vue>('EcranModelesCourriers.Ouvrir')
+    if (v.mode === 'serveur') setVue(v)
   }
 
-  const voirDossier = (i: number) => {
-    choisirDossier(i)
-    if ((resultats[i]?.problemes.length ?? 0) > 0) marquer('essai')
+  const creer = async () => {
+    if (!creation?.entite) return
+    setOccupe(true)
+    try {
+      const r = await appeler<{ ok: boolean; message: string; code: string | null }>('EcranModelesCourriers.Creer', {
+        libelle: creation.nom.trim(), entite: creation.entite, depuis: creation.depart === 'copie' ? modele?.code ?? null : null, enTete: creation.depart === 'entete' })
+      if (r.ok && r.code) {
+        await Promise.all([ouvrir(r.code), relireListe()])
+        setRecherche('')
+      }
+      setMessage(r.message)
+    } catch {
+      setMessage('Aucun courrier n’est créé : le serveur n’a pas répondu.')
+    } finally { setOccupe(false) }
   }
 
-  // L'impression : la feuille du portail (hors de l'application) le temps de la demande, puis l'application revient.
-  const imprimer = () => {
-    document.body.classList.add('rig-mc-imprime')
-    const fin = () => {
-      document.body.classList.remove('rig-mc-imprime')
-      window.removeEventListener('afterprint', fin)
+  const retirer = async (retire: boolean) => {
+    if (!modele) return
+    setOccupe(true)
+    try {
+      const r = await appeler<{ ok: boolean; message: string }>('EcranModelesCourriers.Retirer', modele.code, retire)
+      if (r.ok) {
+        setModele({ ...modele, retire })
+        await relireListe()
+      }
+      setMessage(r.message)
+    } catch {
+      setMessage('Rien n’est changé : le serveur n’a pas répondu.')
+    } finally {
+      setOccupe(false)
+      setRetrait(false)
     }
-    window.addEventListener('afterprint', fin)
-    window.print()
-    marquer('impression')
+  }
+
+  /** Remplit le courrier avec un dossier du greffe, cherche par son numero ou son nom : le premier trouve, les autres a la suite dans la liste. */
+  const chercherDossier = async () => {
+    if (!modele || autre.trim() === '') return
+    const r = await appeler<Dossier[] | null>('EcranModelesCourriers.Dossiers', modele.code, autre.trim()).catch(() => null)
+    if (!r) { setMessage('Le serveur n’a pas pu chercher ce dossier.'); return }
+    if (r.length === 0) { setMessage(`Aucun dossier ne porte « ${autre.trim()} ».`); return }
+    setTrouves(r)
+    setDossier(r[0]!.cle)
+    setMessage(r.length === 1 ? null : `${r.length} dossiers correspondent : la lettre montre le premier, les autres sont dans la liste.`)
+  }
+
+  // ------------------------------------------------------------------ l'essai
+
+  const dossiers = useMemo<readonly Dossier[]>(() => {
+    const vus = new Set(trouves.map((d) => d.cle))
+    return [...trouves, ...(modele?.dossiers ?? []).filter((d) => !vus.has(d.cle))].slice(0, 30)
+  }, [modele, trouves])
+
+  const essayer = async () => {
+    const e = editeur.current
+    const racine = hoteEssai.current
+    if (!e || !modele || !racine || dossiers.length === 0) return
+    setOccupe(true)
+    try {
+      const essayes = dossiers.slice(0, 10)
+      const ids = essayes.map((d) => d.cle)
+      const lettres = await remplir(modele.code, ids)
+      const avant = ecarts ? (await appeler<{ lettres: Lettre[] }>('EcranModelesCourriers.Remplir', modele.code, null, ids)).lettres : null
+      if (!lettres) return
+      const noms = e.nomsDesChamps()
+      const mettre = (l: Lettre): Feuille => {
+        const h = document.createElement('div')
+        racine.append(h)
+        return dessinerLettre(h, modele.styles, sansSondes(l.corps).corps, l.entete, new Map([...table(modele.images), ...table(l.images)]))
+      }
+      const bilan = essayes.map((d): Essai => {
+        const l = lettres.find((x) => x.dossier === d.cle)
+        if (!l || l.motif) return { dossier: d, pages: 0, problemes: [l?.motif ?? 'Ce dossier n’a pas été rempli.'] }
+        const f = mettre(l)
+        const vides = new Set<string>()
+        f.corps.querySelectorAll('[data-rv-i]').forEach((x) => {
+          if ((x.textContent ?? '').trim().length === 0 && !x.querySelector('img')) vides.add(noms.get(Number(x.getAttribute('data-rv-i'))) ?? 'un champ')
+        })
+        const problemes = [...vides].map((v) => `« ${v} » est vide dans ce dossier`)
+        if (zonesTropPleines(f) > 0) problemes.push('Un cadre de l’en-tête (adresse, références) est trop petit pour ce dossier')
+        const base = avant?.find((x) => x.dossier === d.cle && !x.motif)
+        const pagesAvant = base ? mettre(base).pages : f.pages
+        if (f.pages > pagesAvant) problemes.push(`La lettre passe de ${pluriel(pagesAvant, 'page')} à ${f.pages}`)
+        return { dossier: d, pages: f.pages, problemes }
+      })
+      setEssais(bilan)
+      setEssaiPerime(false)
+    } catch {
+      setMessage('L’essai n’a pas pu être fait : le serveur n’a pas répondu.')
+    } finally {
+      racine.replaceChildren()
+      setOccupe(false)
+    }
+  }
+  const aRevoir = (essais ?? []).filter((r) => r.problemes.length > 0).length
+
+  // ------------------------------------------------------------------ la lettre finale, l'impression
+
+  /** Dessine la lettre telle qu'elle s'imprime, avec le texte et le dossier du moment. */
+  const dessinerFinale = async (dans: HTMLElement | null): Promise<Feuille | null> => {
+    if (!modele || dossier === null || !dans) return null
+    const l = await rafraichir(modele, dossier)
+    return l ? dessinerLettre(dans, modele.styles, sansSondes(l.corps).corps, l.entete, new Map([...table(modele.images), ...table(l.images)])) : null
+  }
+
+  useEffect(() => {
+    if (!finale) return
+    void dessinerFinale(hoteFinale.current).then((f) => { if (f) setPages(f.pages) })
+    // Redessinee a chaque dossier choisi ; le texte ne change pas tant qu'elle est montree.
+  }, [finale, dossier, modele])
+
+  const imprimer = async () => {
+    setOccupe(true)
+    try {
+      if (!await dessinerFinale(hoteImpression.current)) return
+      document.body.classList.add('rig-mc-imprime')
+      const fin = () => {
+        document.body.classList.remove('rig-mc-imprime')
+        window.removeEventListener('afterprint', fin)
+      }
+      window.addEventListener('afterprint', fin)
+      window.print()
+    } finally { setOccupe(false) }
   }
 
   const apercuPdf = async () => {
     setOccupe(true)
-    document.body.classList.add('rig-mc-imprime')
     try {
-      const chemin = await appeler<string | null>('EcranModelesCourriers.Pdf', dossier.numero, true)
+      if (!await dessinerFinale(hoteImpression.current) || !modele) return
+      document.body.classList.add('rig-mc-imprime')
+      const chemin = await appeler<string | null>('EcranModelesCourriers.Pdf', `${modele.code}-${dossier}`, true)
+      if (chemin) setReflet((n) => n + 1)
       setMessage(chemin
         ? `Aperçu PDF ouvert (${chemin.split(/[\\/]/).pop()}) : la feuille imprimée, fabriquée par le même moteur que l’écran.`
         : 'L’aperçu PDF n’a pas pu être fabriqué.')
-      if (chemin) marquer('impression')
     } catch {
       setMessage('L’aperçu PDF n’a pas pu être fabriqué.')
     } finally {
@@ -483,228 +637,331 @@ export function EcranModelesCourriers() {
     }
   }
 
-  const zoneDe = (p: Paragraphe) => {
-    const classes = [classesParagraphe(p), diff.changes.has(p.id) ? 'rig-mc-para--modifie' : ''].filter(Boolean).join(' ')
-    return (
-      <div key={`${p.id}#${montage}`} ref={brancher(p)} data-para={p.id} className={classes} role="textbox"
-           aria-label={`Paragraphe ${paras.indexOf(p) + 1} de la lettre`} title={diff.changes.has(p.id) ? 'Modifié depuis la dernière version' : undefined}
-           contentEditable suppressContentEditableWarning tabIndex={0} spellCheck
-           onInput={() => lire(p.id)} onKeyDown={(e) => touche(p, e)}
-           onFocus={() => { dernier.current = p.id }} onBlur={() => poserMenu(null)} />
-    )
-  }
+  // ------------------------------------------------------------------ le dessin
 
-  const titres: Record<Onglet, string> = {
-    guide: `À essayer (${faits.size}/${Essais.length})`,
-    essai: 'Essai sur dossiers',
-    versions: `Versions (${versions.length})`,
-  }
-  const pourquoiPasImprimer = debord > 0 ? 'La lettre ne tient pas sur la page : raccourcissez-la avant de l’imprimer.' : undefined
+  const filtres = useMemo(() => {
+    const f = plier(recherche).split(/\s+/).filter(Boolean)
+    return (vue?.modeles ?? []).filter((m) => { const t = plier(`${m.code} ${m.libelle}`); return f.every((x) => t.includes(x)) })
+  }, [vue, recherche])
+
+  const modifiable = modele?.peutModifier === true && !finale
+  const boiteCadre = cadre.current?.getBoundingClientRect()
+  const placeMenu = menu && boiteCadre ? {
+    top: Math.max(8, Math.min(menu.haut - boiteCadre.top + 4, boiteCadre.height - 330)), left: Math.max(8, Math.min(menu.gauche - boiteCadre.left, boiteCadre.width - 340)),
+  } : { top: 8, left: 8 }
+  const sansPapier = dossier === null ? 'Aucun courrier de ce modèle n’a ses données dans la base : il n’y a pas de dossier avec lequel l’imprimer.' : undefined
+  const forme = (c: 'gras' | 'italique' | 'souligne' | 'puces' | 'numeros', nom: string, dessin: React.ReactNode) => (
+    <button type="button" className="rig-mc-forme" aria-label={nom} title={nom} aria-pressed={style[c]} disabled={!modifiable}
+            onMouseDown={(e) => e.preventDefault()} onClick={() => editeur.current?.commande(c)}>{dessin}</button>
+  )
+  const modeles = vue?.modeles ?? [], ouvert = modeles.find((m) => m.code === modele?.code)
+  const crees = modeles.filter((m) => m.entite), repris = modeles.filter((m) => !m.entite)
+  /** Un modele choisi dans une liste : elle se referme. */
+  const prendre = (code: string) => { setCherche(false); choisirModele(code) }
+  const attente = !vue ? 'Lecture des modèles du greffe…' : ouverture ? `Ouverture de ${ouverture}…` : vue.message
+  const dit = message ?? attente
 
   return (
-    <div className={`rig-proc__corps rig-mc${repere ? ' rig-mc-repere' : ''}`}>
-      <style>{FeuilleCss}{Css}</style>
+    <div className="rig-proc__corps rig-mc" data-saisie-tenue="" style={habit.style}>
+      <style>{Habit}</style>
+      {/* Le fond de l'accueil, sur une seule image. Un tableau vivant est deja peint derriere chaque ecran (--rig-peinture, rig-accueil.css). */}
+      {fondDe(theme).matiere !== 'tableau' && <div className="rig-mc-fond"><FondTheme key={theme} theme={theme} visible={visible} fige /></div>}
 
-      <section ref={cadre} className="rig-zone rig-panneau rig-mc-zone" aria-label="La lettre">
-        <div className="rig-mc-tete">
-          <div className="rig-zone__titre">La lettre</div>
-          <span className="rig-etat rig-etat--attente">Essai</span>
-          <select className="rig-saisie-champ__saisie" aria-label="Dossier de la lettre" value={choisi}
-                  onChange={(e) => choisirDossier(Number(e.target.value))}>
-            {DossiersExemple.map((d, i) => <option key={d.numero} value={i}>{nomDossier(d)}</option>)}
-          </select>
-          <span className={`rig-etat ${debord > 0 ? 'rig-etat--alerte' : 'rig-etat--ok'}`}>
-            {debord > 0 ? 'Ne tient pas sur la page' : '1 page A4'}
-          </span>
-        </div>
-        <div className="rig-mc-tete">
-          <div className="rig-zone__actions">
-            <button type="button" className="rig-bouton" title="Insérer un champ au curseur (ou tapez « { »)"
-                    onMouseDown={(e) => e.preventDefault()} onClick={ajouterChamp}>+ Champ</button>
-            <button type="button" className="rig-bouton" aria-pressed={repere}
-                    title="Montre à l’écran les champs, les passages communs et les paragraphes modifiés ; rien ne s’imprime"
-                    onClick={() => setRepere((r) => !r)}>Afficher les repères</button>
-            <button type="button" className="rig-bouton" disabled={!modifie} onClick={annuler}>Annuler les changements</button>
-            <button type="button" className="rig-bouton rig-bouton--fort" disabled={!modifie} onClick={() => setConfirmer(true)}>Enregistrer…</button>
+      <div className="rig-mc-page">
+        <div className="rig-mc-recherche" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setCherche(false) }}
+             onKeyDown={(e) => {
+               if (e.key === 'Escape' && recherche) { e.preventDefault(); if (cherche) setCherche(false); else setRecherche('') }
+               if (cherche) parcourir(e, trouvailles.current)
+             }}>
+          <div className="rig-mc-champ rig-panneau">
+            <label>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+              <input type="search" aria-label="Chercher un modèle" placeholder="Chercher un modèle (nom ou code)" value={recherche} spellCheck={false}
+                     onFocus={() => setCherche(true)} onClick={() => setCherche(true)} onChange={(e) => { setRecherche(e.target.value); setCherche(true) }}
+                     onKeyDown={(e) => { if (e.key === 'Enter' && recherche && filtres[0]) { e.preventDefault(); prendre(filtres[0].code) } }} />
+            </label>
+            {modele && (
+              <div className="rig-mc-ouverte">
+                <Objet nom={FAMILLES[rangFamille(modele)]!.objet} classe="rig-mc-objet" />
+                <b title={modele.libelle}>{modele.libelle || modele.code}</b>
+                <small>{modele.code}{ouvert && ouvert.editions > 0 ? ` · ${pluriel(ouvert.editions, 'courrier')}` : ''} · {pluriel(pages, 'page')}</small>
+                {modele.entite && <span className="rig-etat" title="Les dossiers où les agents trouvent ce courrier">{genre(modele.entite)?.nom}</span>}
+                {modele.retire && <span className="rig-etat rig-etat--attente" title="Les dossiers ne le proposent plus">Retiré</span>}
+                {dossiers.length === 0 && <span className="rig-etat rig-etat--attente" title={sansPapier}>Sans dossier</span>}
+                {!modele.peutModifier && <span className="rig-etat rig-etat--attente">Lecture seule</span>}
+                {modele.entite && modele.peutModifier && (
+                  <button type="button" className="rig-mc-lien" disabled={occupe}
+                          title={modele.retire ? 'Le proposer de nouveau dans les dossiers' : 'Ne plus le proposer dans les dossiers ; les lettres déjà écrites restent'}
+                          onClick={() => (modele.retire ? void retirer(false) : setRetrait(true))}>{modele.retire ? 'Remettre en service' : 'Retirer…'}</button>
+                )}
+              </div>
+            )}
           </div>
-          <div className="rig-zone__actions" style={{ marginLeft: 'auto' }}>
-            <button type="button" className="rig-bouton" disabled={debord > 0 || occupe} title={pourquoiPasImprimer} onClick={() => void apercuPdf()}>
-              Aperçu PDF
-            </button>
-            <button type="button" className="rig-bouton rig-bouton--fort" disabled={debord > 0} title={pourquoiPasImprimer} onClick={imprimer}>
-              Imprimer…
-            </button>
-          </div>
-        </div>
-        <p className="rig-mc-aide">
-          <b>Relance — non dépôt des comptes annuels</b>. Vous écrivez sur la feuille telle qu’elle s’imprime : A4, marges, police et
-          fenêtre d’adresse du modèle G38DCARELANCE1. Tapez « {'{'} » pour insérer un champ ; Entrée crée un paragraphe.
-        </p>
-        {message && <p className="rig-mc-aide" role="status">{message}</p>}
-        {touches.length > 0 && !confirmer && (
-          <p className="rig-mc-aide"><span className="rig-etat rig-etat--alerte">Passage commun modifié : touchera {modelesTouches} modèles</span></p>
-        )}
-
-        {confirmer && (
-          <div className="rig-mc-dialogue" role="dialog" aria-label="Enregistrer une version">
-            <div><b>Version {versions.length + 1}</b> : {resumeChangements(reference, paras)}.</div>
-            {touches.map((code) => {
-              const pc = passage(code)
-              return pc && (
-                <fieldset key={code}>
-                  <legend>
-                    Le passage commun « {pc.libelle} » a changé : <b>{pc.modeles} modèles</b> de la base de test l’utilisent.
-                  </legend>
-                  <label>
-                    <input type="radio" name="passage-commun" checked={pourTous} onChange={() => setPourTous(true)} />
-                    {` Changer les ${pc.modeles} modèles`}
-                  </label>
-                  <label>
-                    <input type="radio" name="passage-commun" checked={!pourTous} onChange={() => setPourTous(false)} />
-                    {' Ce courrier seulement (il garde sa propre formule)'}
-                  </label>
-                </fieldset>
-              )
-            })}
-            <div>
-              {aRevoir > 0
-                ? <>L’essai trouve <b>{pluriel(aRevoir, 'dossier')} à revoir</b> sur {DossiersExemple.length}.{' '}
-                    <button type="button" className="rig-bouton rig-bouton--plat"
-                            onClick={() => { setEssaiLance(true); setOnglet('essai') }}>Voir l’essai</button></>
-                : <>L’essai passe sur les {DossiersExemple.length} dossiers.</>}
-            </div>
-            <div className="rig-zone__actions">
-              <button type="button" className="rig-bouton rig-bouton--fort" onClick={enregistrer}>Enregistrer la version {versions.length + 1}</button>
-              <button type="button" className="rig-bouton" onClick={() => setConfirmer(false)}>Continuer à modifier</button>
-            </div>
-            <div className="rig-mc-aide">
-              Essai : rien n’est écrit dans la base{touches.length > 0 ? ', et aucun autre modèle n’est modifié' : ''}.
-            </div>
-          </div>
-        )}
-
-        <div ref={defile} className="rig-mc-defile">
-          <div className="rig-mc-scene">
-            <div className="rig-mc-echelle" style={{ width: pixels(Page.largeur) * echelle, height: pixels(Page.hauteur) * echelle }}>
-              <div style={{ transform: `scale(${echelle})` }}>
-                <Feuille paras={paras} dossier={dossier} paragraphe={zoneDe} ecran debord={debord} touches={touches} />
+          {cherche && recherche.trim() !== '' && (
+            <div ref={trouvailles} className="rig-mc-volet rig-mc-trouves rig-panneau" role="group" aria-label="Modèles trouvés" tabIndex={-1}>
+              <h3>« {recherche.trim()} » <i>{filtres.length}</i></h3>
+              <div className="rig-mc-defile">
+                {filtres.length > 0 && <ListeModeles modeles={filtres.slice(0, TROUVES_AU_PLUS)} nom="Modèles trouvés" courant={modele?.code} choisir={prendre} />}
+                {filtres.length > TROUVES_AU_PLUS && <p className="rig-mc-aide rig-mc-vide">{filtres.length - TROUVES_AU_PLUS} autres modèles : précisez la recherche.</p>}
+                {vue && filtres.length === 0 && <p className="rig-mc-aide rig-mc-vide">Aucun modèle ne correspond.</p>}
               </div>
             </div>
-          </div>
-        </div>
-
-        {menu && (
-          <div className="rig-mc-menu" role="listbox" aria-label="Champs à insérer" style={{ top: menu.haut, left: menu.gauche }}>
-            <div className="rig-mc-menu__filtre">{menu.filtre ? `Filtre : « ${menu.filtre} »` : 'Tapez pour filtrer, Entrée pour insérer'}</div>
-            {proposes.map((ch, i) => (
-              <button key={ch.code} type="button" role="option" aria-selected={i === menu.index}
-                      onMouseDown={(e) => e.preventDefault()} onClick={() => choisirChamp(ch.code)}>
-                <span>{ch.libelle}</span><small>{dossier.valeurs[ch.code] || 'vide'}</small>
-              </button>
-            ))}
-            {proposes.length === 0 && <div className="rig-mc-menu__filtre">Aucun champ ne correspond.</div>}
-          </div>
-        )}
-      </section>
-
-      <section className="rig-zone rig-panneau rig-mc-zone" aria-label="Essai et versions">
-        <div className="rig-mc-onglets" role="tablist" aria-label="Outils de la lettre">
-          {(['guide', 'essai', 'versions'] as const).map((o) => (
-            <button key={o} type="button" role="tab" aria-selected={onglet === o} className="rig-bouton rig-bouton--plat"
-                    onClick={() => setOnglet(o)}>{titres[o]}</button>
-          ))}
-        </div>
-        <div className="rig-mc-defile" role="tabpanel" aria-label={titres[onglet]}>
-          {onglet === 'guide' && (
-            <>
-              <p className="rig-mc-aide" style={{ marginBottom: 10 }}>
-                Un exemple pour essayer l’éditeur sans Word. La page, la police et le texte viennent du vrai modèle de relance de la
-                base de test (sans sceau ni signature) ; les dossiers sont des exemples. Rien n’est écrit dans la base.
-              </p>
-              <ul className="rig-mc-liste" aria-label="Gestes à essayer">
-                {Essais.map((e) => (
-                  <li key={e.cle} style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                    <span className={`rig-etat${faits.has(e.cle) ? ' rig-etat--ok' : ''}`}>{faits.has(e.cle) ? 'Fait' : 'À faire'}</span>
-                    <span>{e.texte}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
           )}
+        </div>
 
-          {onglet === 'essai' && (!essaiLance
-            ? (
-              <>
-                <p className="rig-mc-aide" style={{ marginBottom: 10 }}>
-                  Avant d’enregistrer, la lettre est remplie avec plusieurs dossiers : un champ vide, une adresse trop longue pour la
-                  fenêtre de l’enveloppe ou une lettre qui ne tient pas sur la page ressortent.
-                </p>
-                <button type="button" className="rig-bouton rig-bouton--fort" onClick={() => setEssaiLance(true)}>
-                  Essayer sur les {DossiersExemple.length} dossiers
-                </button>
-              </>
-            )
-            : (
-              <>
-                <p style={{ margin: '0 0 4px' }}>
-                  <b>{pluriel(DossiersExemple.length - aRevoir, 'lettre')}</b> correcte{DossiersExemple.length - aRevoir > 1 ? 's' : ''}
-                  {' · '}<b>{aRevoir}</b> à revoir
-                </p>
-                <p className="rig-mc-aide" style={{ marginBottom: 8 }}>
-                  Dossiers d’exemple : aucun n’est lu en base. La place sur la page est mesurée sur la feuille elle-même ; l’essai suit
-                  chaque changement. Cliquez un dossier pour voir sa lettre.
-                </p>
-                <ul className="rig-mc-liste" aria-label="Résultat de l’essai">
-                  {resultats.map((r, i) => (
-                    <li key={r.dossier.numero}>
-                      <button type="button" className="rig-mc-ligne" aria-current={i === choisi} onClick={() => voirDossier(i)}>
-                        <span className="rig-mc-ligne__tete">
-                          <b>{nomDossier(r.dossier)}</b>
-                          <span className={`rig-etat ${r.problemes.length > 0 ? 'rig-etat--alerte' : 'rig-etat--ok'}`}>
-                            {r.problemes.length > 0 ? 'À revoir' : 'Correcte'}
-                          </span>
-                        </span>
-                        {r.problemes.map((pb) => <span key={pb} className="rig-mc-probleme">{pb}</span>)}
-                      </button>
+        <div className="rig-mc-colonne">
+          <Carte objet="fichier" titre="Modèles" nombre={vue ? modeles.length : undefined} aide="les plus envoyés d’abord" classe="rig-mc-modeles">
+            <div className="rig-mc-defile">
+              {crees.length > 0 && (
+                <>
+                  <p className="rig-mc-aide rig-mc-vide">Créés par le greffe</p>
+                  <ul className="rig-mc-liste" aria-label="Créés par le greffe">
+                    {crees.map((m) => <li key={m.code}><LigneModele modele={m} ouvert={m.code === modele?.code} choisir={prendre} /></li>)}
+                  </ul>
+                  <p className="rig-mc-aide rig-mc-vide">Les autres modèles</p>
+                </>
+              )}
+              <ul className="rig-mc-liste" aria-label="Modèles les plus envoyés">
+                {repris.slice(0, PLUS_ENVOYES).map((m) => <li key={m.code}><LigneModele modele={m} ouvert={m.code === modele?.code} choisir={prendre} /></li>)}
+              </ul>
+              {repris.length > PLUS_ENVOYES && <p className="rig-mc-aide rig-mc-vide">Les {repris.length - PLUS_ENVOYES} autres : par la recherche ou les familles du bas.</p>}
+            </div>
+            {modele?.peutModifier && (
+              <button type="button" className="rig-mc-essayer" disabled={occupe || creation !== null} title="Depuis une page blanche, l’en-tête du greffe ou la copie de la lettre ouverte"
+                      onClick={() => { setRetrait(false); setConfirmer(false); setCreation({ nom: '', depart: 'copie', entite: genreDe(modele) }) }}>Nouveau courrier…</button>
+            )}
+          </Carte>
+          <Carte objet="versions" titre="Versions" nombre={modele?.versions.length} classe="rig-mc-versions">
+            <div className="rig-mc-defile">
+              {modele && (
+                <ul className="rig-mc-liste" aria-label="Versions de la lettre">
+                  {[...modele.versions].reverse().map((v) => (
+                    <li key={v.numero} className="rig-mc-version">
+                      <b>Version {v.numero}</b>
+                      <span className="rig-mc-aide">{v.auteur}{v.le ? ` · ${quand(v.le)}` : ''}<br />{v.resume}</span>
+                      {v.numero === modele.derniere && !ecarts
+                        ? <span className="rig-etat rig-etat--ok">Dans la lettre</span>
+                        : modele.peutModifier && (
+                          <button type="button" className="rig-mc-lien" aria-label={`Rétablir la version ${v.numero}`} onClick={() => void retablir(v)}>Rétablir</button>
+                        )}
                     </li>
                   ))}
                 </ul>
-              </>
-            ))}
-
-          {onglet === 'versions' && (
-            <ul className="rig-mc-liste" aria-label="Versions de la lettre">
-              {[...versions].reverse().map((v) => {
-                const ecart = differences(v.paragraphes, paras)
-                const identique = ecart.changes.size === 0 && ecart.retires === 0
-                return (
-                  <li key={v.numero} style={{ display: 'grid', gap: 3, padding: '6px 4px' }}>
-                    <div><b>Version {v.numero}</b> · {v.auteur} · {v.quand}</div>
-                    <div className="rig-mc-aide">{v.resume}</div>
-                    <div>
-                      {identique
-                        ? <span className="rig-etat rig-etat--ok">Dans la lettre</span>
-                        : <button type="button" className="rig-bouton rig-bouton--plat" aria-label={`Rétablir la version ${v.numero}`}
-                                  onClick={() => retablir(v)}>Rétablir</button>}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
+              )}
+            </div>
+          </Carte>
         </div>
-      </section>
 
-      {/* La mesure de l'essai : une feuille par dossier, hors de la vue. */}
-      <div ref={mesures} className="rig-mc-mesures" aria-hidden="true">
-        {DossiersExemple.map((d) => <Feuille key={d.numero} paras={paras} dossier={d} mesure={d.numero} />)}
+        <div className="rig-mc-outils rig-panneau" role="toolbar" aria-label="Mise en forme">
+          <div className="rig-mc-formes">
+            {forme('gras', 'Gras (Ctrl+B)', <b>G</b>)}
+            {forme('italique', 'Italique (Ctrl+I)', <i>I</i>)}
+            {forme('souligne', 'Souligné (Ctrl+U)', <u>S</u>)}
+            {forme('puces', 'Liste à puces', '•')}
+            {forme('numeros', 'Liste numérotée', '1.')}
+            <s aria-hidden="true" />
+            <button type="button" className="rig-mc-forme" aria-label="Annuler (Ctrl+Z)" title="Annuler (Ctrl+Z)" disabled={!modifiable || !gestes.annuler}
+                    onMouseDown={(e) => e.preventDefault()} onClick={() => editeur.current?.annuler()}>↶</button>
+            <button type="button" className="rig-mc-forme" aria-label="Refaire (Ctrl+Y)" title="Refaire (Ctrl+Y)" disabled={!modifiable || !gestes.retablir}
+                    onMouseDown={(e) => e.preventDefault()} onClick={() => editeur.current?.retablir()}>↷</button>
+          </div>
+          <div className="rig-mc-actions">
+            <Geste objet="champ" disabled={!modifiable} title="Insérer un champ au curseur (ou tapez « { »)"
+                   onMouseDown={(e) => e.preventDefault()} onClick={() => { editeur.current?.redonnerLaMain(); editeur.current?.ouvrirMenu() }}>+ Champ</Geste>
+            <Geste objet="reperes" aria-pressed={repere} disabled={!modele || finale}
+                   title="Montre à l’écran les champs, les passages communs, les paragraphes modifiés et ce que ce dossier ne remplit pas ; rien ne s’imprime"
+                   onClick={() => setRepere((r) => !r)}>Afficher les repères</Geste>
+            <Geste objet="finale" aria-pressed={finale} disabled={!modele || dossier === null} title={sansPapier ?? 'La lettre telle qu’elle sort de l’imprimante'}
+                   onClick={() => { if (!finale) setReflet((n) => n + 1); setFinale(!finale) }}>Lettre finale</Geste>
+          </div>
+        </div>
+
+        <section ref={cadre} className="rig-mc-lettre" aria-label="La lettre">
+          <div className="rig-mc-dialogues">
+            {enAttente && (
+              <div className="rig-mc-dialogue rig-panneau" role="dialog" aria-label="Changements non enregistrés">
+                <div>Ce courrier a des changements non enregistrés. Ouvrir <b>{enAttente}</b> les perd.</div>
+                <div className="rig-zone__actions">
+                  <button type="button" className="rig-bouton rig-bouton--fort" onClick={() => setEnAttente(null)}>Rester sur ce courrier</button>
+                  <button type="button" className="rig-bouton" onClick={() => void ouvrir(enAttente)}>Perdre les changements</button>
+                </div>
+              </div>
+            )}
+
+            {retrait && modele && (
+              <div className="rig-mc-dialogue rig-panneau" role="dialog" aria-label="Retirer ce courrier">
+                <div>Les agents ne trouveront plus <b>{modele.libelle}</b> dans {genre(modele.entite)?.pluriel}. Les lettres déjà écrites restent, et vous pourrez le remettre.</div>
+                <div className="rig-zone__actions">
+                  <button type="button" className="rig-bouton rig-bouton--fort" disabled={occupe} onClick={() => void retirer(true)}>Retirer</button>
+                  <button type="button" className="rig-bouton" onClick={() => setRetrait(false)}>Le garder</button>
+                </div>
+              </div>
+            )}
+
+            {creation && (
+              <form className="rig-mc-dialogue rig-panneau" role="dialog" aria-label="Nouveau courrier" onSubmit={(e) => { e.preventDefault(); void creer() }}>
+                <label>
+                  <b>Nom du courrier</b>, celui que les agents verront dans leurs dossiers<br />
+                  <input type="text" className="rig-saisie-champ__saisie" autoFocus maxLength={100} value={creation.nom} onChange={(e) => setCreation({ ...creation, nom: e.target.value })} />
+                </label>
+                <fieldset>
+                  <legend><b>Partir de</b></legend>
+                  {modele && (
+                    <label><input type="radio" name="depart" checked={creation.depart === 'copie'} onChange={() => setCreation({ ...creation, depart: 'copie', entite: creation.entite ?? genreDe(modele) })} />
+                      {' '}La copie de « {modele.libelle} », la lettre ouverte{ecarts ? ' (sans vos changements non enregistrés)' : ''}</label>
+                  )}
+                  <label><input type="radio" name="depart" checked={creation.depart === 'entete'} onChange={() => setCreation({ ...creation, depart: 'entete' })} />
+                    {' '}Une page à l’en-tête du greffe, avec l’adresse du destinataire et la date</label>
+                  <label><input type="radio" name="depart" checked={creation.depart === 'blanche'} onChange={() => setCreation({ ...creation, depart: 'blanche' })} /> Une page blanche</label>
+                </fieldset>
+                <fieldset>
+                  <legend><b>Pour quels dossiers ?</b> Les agents l’y trouveront, et ses champs s’y rempliront.</legend>
+                  {Genres.map((g) => (
+                    <label key={g.entite}><input type="radio" name="genre" checked={creation.entite === g.entite} onChange={() => setCreation({ ...creation, entite: g.entite })} />
+                      {' '}{g.pluriel[0]!.toUpperCase() + g.pluriel.slice(1)}</label>
+                  ))}
+                </fieldset>
+                <div className="rig-zone__actions">
+                  <button type="submit" className="rig-bouton rig-bouton--fort" disabled={occupe || creation.nom.trim() === '' || !creation.entite}>Créer le courrier</button>
+                  <button type="button" className="rig-bouton" onClick={() => setCreation(null)}>Annuler</button>
+                </div>
+              </form>
+            )}
+
+            {confirmer && ecarts && modele && (
+              <div className="rig-mc-dialogue rig-panneau" role="dialog" aria-label="Enregistrer une version">
+                <div><b>Version {modele.derniere + 1}</b> : {resumeDe(ecarts)}.</div>
+                {passagesChanges.length > 0 && (
+                  <fieldset>
+                    <legend>
+                      {passagesChanges.length > 1 ? `${passagesChanges.length} des passages changés sont aussi dans d’autres modèles` : 'Le passage changé est aussi dans d’autres modèles'}
+                      {' '}(<b>{pluriel(autresModeles, 'modèle')}</b>{passagesChanges.length > 1 ? ' pour le plus répandu' : ''}). Le changer où ?
+                    </legend>
+                    <label>
+                      <input type="radio" name="passage-commun" checked={partout === false} onChange={() => setPartout(false)} /> Dans ce courrier seulement
+                    </label>
+                    <label>
+                      <input type="radio" name="passage-commun" checked={partout === true} onChange={() => setPartout(true)} /> Dans ce courrier et dans tous les
+                      autres modèles qui l’utilisent (chacun reçoit sa propre version, qui peut être rétablie)
+                    </label>
+                  </fieldset>
+                )}
+                {essais && !essaiPerime && aRevoir > 0 && <div>L’essai trouve <b>{pluriel(aRevoir, 'dossier')} à revoir</b> sur {essais.length}.</div>}
+                {(!essais || essaiPerime) && dossiers.length > 0 && (
+                  <div>Ce texte n’a pas été essayé sur de vrais dossiers.{' '}
+                    <button type="button" className="rig-mc-lien" disabled={occupe} onClick={() => void essayer()}>L’essayer</button></div>
+                )}
+                <div className="rig-zone__actions">
+                  <button type="button" className="rig-bouton rig-bouton--fort" disabled={occupe || (passagesChanges.length > 0 && partout === null)}
+                          onClick={() => void enregistrer()}>Enregistrer la version {modele.derniere + 1}</button>
+                  <button type="button" className="rig-bouton" onClick={() => setConfirmer(false)}>Continuer à modifier</button>
+                  <button type="button" className="rig-bouton" onClick={toutAnnuler}>Abandonner les changements</button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div ref={defile} className="rig-mc-defile" onScroll={() => editeur.current?.fermerMenu()}>
+            <div className="rig-mc-scene" hidden={!modele}>
+              <div key={modele?.code ?? 'vide'} className="rig-mc-echelle" style={{ width: largeur * echelle, height: hauteur * pages * echelle }}>
+                <div ref={hote} key={modele ? `${modele.code}#${modele.version}` : 'vide'} className="rig-mc-hote" data-testid="feuille"
+                     style={{ transform: `scale(${echelle})`, display: finale ? 'none' : 'block' }} />
+                <div ref={hoteFinale} className="rig-mc-hote" data-testid="lettre-finale" aria-label="Lettre finale"
+                     style={{ transform: `scale(${echelle})`, display: finale ? 'block' : 'none' }} />
+                {reflet > 0 && <span key={reflet} className="rig-mc-reflet" aria-hidden="true" />}
+              </div>
+            </div>
+          </div>
+
+          {dit && (
+            <div className="rig-mc-dit">
+              <span role="status">{dit}</span>
+              {message && <button type="button" aria-label="Fermer ce message" title="Fermer" onClick={() => setMessage(null)}>✕</button>}
+            </div>
+          )}
+
+          {menu && (
+            <div className="rig-mc-menu" role="listbox" aria-label="Champs à insérer" style={placeMenu}>
+              <div className="rig-mc-menu__filtre">{menu.filtre ? `Filtre : « ${menu.filtre} »` : 'Tapez pour filtrer (nom ou valeur), Entrée pour insérer'}</div>
+              {proposes.map((c, i) => (
+                <div key={c.cle}>
+                  {proposes[i - 1]?.groupe !== c.groupe && (
+                    <div className="rig-mc-menu__groupe">{c.groupe === 'Dossier' ? 'Données du dossier' : c.groupe === 'Greffe' ? 'Greffe et destinataire' : 'Images du greffe'}</div>
+                  )}
+                  <button type="button" role="option" aria-selected={i === choix} title={c.donnee ? `${c.donnee.operation} · ${c.donnee.etape}` : c.brut}
+                          ref={i === choix ? (e) => e?.scrollIntoView?.({ block: 'nearest' }) : undefined}
+                          onMouseDown={(e) => e.preventDefault()} onClick={() => poser(c)}>
+                    <span>{c.libelle}</span>{c.image ? <img src={c.image} alt="" /> : <small>{c.valeur || 'vide'}</small>}
+                  </button>
+                </div>
+              ))}
+              {proposes.length === 0 && <div className="rig-mc-menu__filtre">Aucun champ ne correspond.</div>}
+            </div>
+          )}
+        </section>
+
+        <div className="rig-mc-colonne rig-mc-colonne--droite">
+          <Carte objet="essai" titre="Essai" nombre={modele ? dossiers.length : undefined}
+                 aide={dossiers.length > 0 ? (modele?.entite ? 'les derniers vrais dossiers' : 'les derniers vrais courriers') : undefined} classe="rig-mc-essai">
+            {essais && (
+              <p className="rig-mc-bilan">
+                <span><b>{essais.length - aRevoir}</b> correcte{essais.length - aRevoir > 1 ? 's' : ''}</span>{' '}
+                <span className={aRevoir > 0 ? 'rig-mc-bilan--revoir' : ''}><b>{aRevoir}</b> à revoir</span>
+              </p>
+            )}
+            {essais && essaiPerime && ecarts && <p className="rig-mc-aide rig-mc-vide">La lettre a changé depuis cet essai.</p>}
+            {modele?.entite && (
+              <input type="search" className="rig-saisie-champ__saisie" aria-label="Chercher un dossier" placeholder="Autre dossier : numéro ou nom, Entrée" value={autre}
+                     onChange={(e) => setAutre(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void chercherDossier() } }} />
+            )}
+            <div className="rig-mc-defile">
+              {modele && dossiers.length > 0 && (
+                <ul className="rig-mc-liste" aria-label="Dossiers de la lettre">
+                  {dossiers.map((d) => {
+                    const r = essais?.find((x) => x.dossier.cle === d.cle)
+                    return (
+                      <li key={d.cle}>
+                        <button type="button" className="rig-mc-ligne" aria-current={d.cle === dossier} title="Remplir la lettre avec ce dossier" onClick={() => setDossier(d.cle)}>
+                          <span className="rig-mc-ligne__tete">
+                            <b>{d.libelle}</b>
+                            {r && <span className={`rig-etat ${r.problemes.length > 0 ? 'rig-etat--alerte' : 'rig-etat--ok'}`}>{r.problemes.length > 0 ? 'À revoir' : 'Correcte'}</span>}
+                          </span>
+                          <span className="rig-mc-aide">{[d.demande, d.le ? jour(d.le) : '', r && r.pages > 0 ? pluriel(r.pages, 'page') : ''].filter(Boolean).join(' · ')}</span>
+                          {r?.problemes.map((pb) => <span key={pb} className="rig-mc-probleme">{pb}</span>)}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+              {modele && dossiers.length === 0 && (
+                <p className="rig-mc-aide rig-mc-vide">Aucun courrier de ce modèle n’a ses données dans la base : il n’y a pas de dossier pour l’essayer.</p>
+              )}
+              {!finale && fois > 1 && (
+                <p className="rig-mc-aide rig-mc-vide">Un passage sort {fois} fois avec ce dossier : ici vous en écrivez le modèle une fois, « Lettre finale » les montre toutes.</p>
+              )}
+            </div>
+            {modele && dossiers.length > 0 && (
+              <button type="button" className="rig-mc-essayer" disabled={occupe} onClick={() => void essayer()}
+                      title="Remplit la lettre en cours avec chacun de ces dossiers : un champ vide, un cadre d’adresse trop petit ou une page de plus ressortent">
+                {essais ? 'Essayer de nouveau' : `Essayer sur ${pluriel(Math.min(10, dossiers.length), 'vrai')} ${modele.entite ? 'dossier' : 'courrier'}${dossiers.length > 1 ? 's' : ''}`}
+              </button>
+            )}
+          </Carte>
+          <div className="rig-mc-carte rig-mc-gestes rig-panneau" role="group" aria-label="La lettre : PDF, impression, enregistrement">
+            <Geste objet="pdf" disabled={occupe || !modele || dossier === null} title={sansPapier} onClick={() => void apercuPdf()}>Aperçu PDF</Geste>
+            <Geste objet="imprimante" disabled={occupe || !modele || dossier === null} title={sansPapier} onClick={() => void imprimer()}>Imprimer…</Geste>
+            <Geste objet="enregistrer" className={'rig-mc-geste' + (ecarts ? ' rig-mc-geste--pret' : '')} disabled={!ecarts || occupe || finale}
+                   title={ecarts ? resumeDe(ecarts) : 'Rien n’a changé dans la lettre'} onClick={() => { setPartout(null); setConfirmer(true) }}>Enregistrer…</Geste>
+          </div>
+        </div>
+
+        <BarreFamilles modeles={modeles} courant={ouvert} choisir={prendre} />
       </div>
 
-      {/* La feuille a imprimer : hors de l'application, montree par les seules regles d'impression (voir Css). */}
-      {createPortal(
-        <div className="rig-mc-impression" aria-hidden="true"><Feuille paras={paras} dossier={dossier} /></div>,
-        document.body,
-      )}
+      {/* L'essai se met en page hors de la vue ; la feuille a imprimer aussi, hors de l'application (voir habit.ts). */}
+      <div ref={hoteEssai} className="rig-mc-hors-vue" aria-hidden="true" />
+      {createPortal(<div className="rig-mc-impression rig-mc-hors-vue" aria-hidden="true"><div ref={hoteImpression} /></div>, document.body)}
     </div>
   )
 }

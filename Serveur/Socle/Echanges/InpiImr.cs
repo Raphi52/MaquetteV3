@@ -29,7 +29,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //     ligne INPI_TRANS_DEPOT_IMR est ecrite dans la base du greffe et l'acte passe « envoye » (2) ;
 //   - CONSTRUIRE (:296-442) : par paquets de 100 flux, un zip Extelia (le XML technique, puis par flux son bordereau et son PDF, page de
 //     garde otee) ; ENVOYER (:444-455) : CFT.
-// La V3 fait les deux premieres etapes depuis la base V3 du greffe (v2.ACTE_DEPOSE, v2.DEPOT_RCS, rec.ActionRegistre, rec.DossierRcs,
+// La V3 fait les deux premieres etapes depuis la base V3 du greffe (rcs.ActeDepose, rcs.Depot, rcs.Action, rcs.Dossier,
 // v2.INSCRIT_PM, v2.INSCRIT_PP, ref.Civilite, v2.ETABLISSEMENT, rcs.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
 // edi.NumTransmission : Base\migrations\EDI-067_inpi-depots.sql). Elle n'ENVOIE rien : le zip est depose dans Echanges:DossierSortie.
 // La V3 conserve la référence DEPOT, mais attend la construction complète avant d'inscrire la transmission.
@@ -78,20 +78,20 @@ public static class DepotsInpi
     {
         var ids = new List<int>();
         await using var cmd = new SqlCommand("""
-            SELECT a.ACTDP_ID_ACDPS
-            FROM v2.DEPOT_RCS AS d
-            INNER JOIN rec.ActionRegistre AS r ON d.DPTRC_ID_DPTRC = r.IdDepot
-            INNER JOIN rec.DossierRcs AS s ON r.IdDossier = s.Id
-            INNER JOIN v2.ACTE_DEPOSE AS a ON d.DPTRC_ID_DPTRC = a.ACTDP_ID_DPTRC
-            WHERE (a.ACTDP_COMMANDABLE = 1)
-              AND ((d.DPTRC_CATEGORIE_DEPOT IN ('a', 'p', 'd', 'n') AND (@maintenant >= DATEADD(d, @attente, d.DPTRC_DATE)))
-                   OR (d.DPTRC_CATEGORIE_DEPOT IN ('b', 'k') AND (@maintenant >= d.DPTRC_DATE)))
-              AND (a.ACTDP_GUID_VIDIGED IS NOT NULL)
-              AND (d.DPTRC_ENVOI_INPI = 0)
-              AND (a.ACTDP_INPI_ETAT = '1')
-              AND (d.DPTRC_NUM_DEPOT_REMPLACE IS NULL)
-              AND (d.DPTRC_DATE >= '20120901')
-            ORDER BY d.DPTRC_DATE, a.ACTDP_ID_DPTRC;
+            SELECT a.Id AS ACTDP_ID_ACDPS
+            FROM rcs.Depot AS d
+            INNER JOIN rcs.Action AS r ON d.Id = r.IdDepot
+            INNER JOIN rcs.Dossier AS s ON r.IdDossier = s.Id
+            INNER JOIN rcs.ActeDepose AS a ON d.Id = a.IdDepot
+            WHERE (a.EstCommandable = 1)
+              AND ((d.CategorieDepot IN ('a', 'p', 'd', 'n') AND (@maintenant >= DATEADD(d, @attente, d.DateDepot)))
+                   OR (d.CategorieDepot IN ('b', 'k') AND (@maintenant >= d.DateDepot)))
+              AND (a.GuidDocument IS NOT NULL)
+              AND (d.EstEnvoyeInpi = 0)
+              AND (a.EtatInpi = '1')
+              AND (d.NumeroDepotRemplace IS NULL)
+              AND (d.DateDepot >= '20120901')
+            ORDER BY d.DateDepot, a.IdDepot;
             """, baseGreffe) { CommandTimeout = 300 };
         cmd.Parameters.Add(new SqlParameter("@maintenant", SqlDbType.DateTime) { Value = maintenant });
         cmd.Parameters.Add(new SqlParameter("@attente", SqlDbType.Int) { Value = JoursAttente });
@@ -310,8 +310,8 @@ public static class DepotsInpi
         foreach (var (idFlux, idActe, guid) in complets)
         {
             await ExecuterAsync(baseGreffe, txGreffe, """
-                UPDATE v2.ACTE_DEPOSE SET ACTDP_INPI_ETAT = '2'
-                WHERE ACTDP_ID_ACDPS = @a AND ACTDP_GUID_VIDIGED = @guid AND ACTDP_INPI_ETAT = '1';
+                UPDATE rcs.ActeDepose SET EtatInpi = '2'
+                WHERE Id = @a AND GuidDocument = @guid AND EtatInpi = '1';
                 IF @@ROWCOUNT <> 1 THROW 50001, 'Acte modifié depuis son extraction.', 1;
                 """, ct, ("@a", idActe), ("@guid", guid));
             var transmission = await TransmissionAsync(baseGreffe, txGreffe, idActe, dateGeneration, ct);
@@ -367,17 +367,17 @@ public static class DepotsInpi
         // ActeDepose.GetActeDepose, DepotRCS (ACTDP_ID_DPTRC), AbregePiece (ABREGE_PIECE par sa valeur), ActionRCS (GetActionRcsByDepotRcs :
         // ACTION_RCS du depot, ActionRcs.cs:83-94), Dossier (ACTRC_ID_DSRCS), Exercice (DPTRC_ID_EXRCC, DepotRcs.cs:283-295).
         await using var cmd = new SqlCommand("""
-            SELECT TOP (1) a.ACTDP_ID_ACDPS, a.ACTDP_NUM_ORDRE, ISNULL(a.ACTDP_ABREGE_PIECE, ''), ISNULL(p.R_ABREGEPIEC_LIBELLE_ECRAN, ''), p.R_ABREGEPIEC_INFOGREFFE,
-                   ISNULL(a.ACTDP_DESCRIPTION, ''), a.ACTDP_GUID_VIDIGED, d.DPTRC_DATE, ISNULL(d.DPTRC_NUM_DEPOT, ''), ISNULL(d.DPTRC_CATEGORIE_DEPOT, ''),
-                   ISNULL(d.DPTRC_DIFFUSABILITE_CONFIDENTIELLE, 0), ISNULL(d.DPTRC_RESULTAT_CONFIDENTIEL, 0), ISNULL(d.DPTRC_PRESENTATION_SIMPLIFIEE, 0),
-                   e.EXRCC_DATE_CLOTURE, r.Id, s.Id, s.NumeroGestion, s.Siren, s.TypeRcs, CASE WHEN p.R_ABREGEPIEC_VALEUR IS NULL THEN 0 ELSE 1 END
-            FROM v2.ACTE_DEPOSE AS a
-            INNER JOIN v2.DEPOT_RCS AS d ON d.DPTRC_ID_DPTRC = a.ACTDP_ID_DPTRC
-            INNER JOIN rec.ActionRegistre AS r ON r.IdDepot = d.DPTRC_ID_DPTRC
-            INNER JOIN rec.DossierRcs AS s ON s.Id = r.IdDossier
-            LEFT JOIN v2.ABREGE_PIECE AS p ON p.R_ABREGEPIEC_VALEUR = a.ACTDP_ABREGE_PIECE
-            LEFT JOIN v2.EXERCICE AS e ON e.EXRCC_ID_EXRCC = d.DPTRC_ID_EXRCC
-            WHERE a.ACTDP_ID_ACDPS = @a
+            SELECT TOP (1) a.Id AS ACTDP_ID_ACDPS, a.Ordre AS ACTDP_NUM_ORDRE, ISNULL(a.TypeActe, ''), ISNULL(p.Libelle, ''), p.CodeInfogreffe AS R_ABREGEPIEC_INFOGREFFE,
+                   ISNULL(a.Description, ''), a.GuidDocument AS ACTDP_GUID_VIDIGED, d.DateDepot AS DPTRC_DATE, ISNULL(d.NumeroDepot, ''), ISNULL(d.CategorieDepot, ''),
+                   ISNULL(d.EstConfidentiel, 0), ISNULL(d.EstResultatConfidentiel, 0), ISNULL(d.EstPresentationSimplifiee, 0),
+                   e.DateCloture AS EXRCC_DATE_CLOTURE, r.Id, s.Id, s.NumeroGestion, s.Siren, s.TypeRcs, CASE WHEN p.Code IS NULL THEN 0 ELSE 1 END
+            FROM rcs.ActeDepose AS a
+            INNER JOIN rcs.Depot AS d ON d.Id = a.IdDepot
+            INNER JOIN rcs.Action AS r ON r.IdDepot = d.Id
+            INNER JOIN rcs.Dossier AS s ON s.Id = r.IdDossier
+            LEFT JOIN rcs.TypeActe AS p ON p.Code = a.TypeActe
+            LEFT JOIN rcs.Exercice AS e ON e.Id = d.IdExercice
+            WHERE a.Id = @a
             ORDER BY r.Id;
             """, baseGreffe);
         cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = idActe });
@@ -589,7 +589,7 @@ public static class DepotsInpi
         if (acte.Categorie is "B" or "K")
         {
             var consolide = acte.IdAction is int idAction && await ExisteAsync(baseGreffe,
-                "SELECT 1 FROM v2.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = @d AND EVNRC_CODE_EVENEMENT_RCS = 'DCACO';", idAction, ct);
+                "SELECT 1 FROM rcs.EvenementRegistre WHERE IdAction = @d AND TypeEvenement = 'DCACO';", idAction, ct);
             var p = new type_profilComptesAnnuels();
             p.codeNatureComptesAnnuels =
                 acte.Confidentiel && acte.AbregePiece == "CONFI" ? "DECL_CONF"
@@ -848,7 +848,7 @@ public static class DepotsInpi
 
     /// <summary>NumTransmission.GenererNumTransmission (EdiTools\NumTransmission.cs:17-45) : le numero suivant du code pour ce greffe (1 au
     /// premier), dans sa propre transaction comme la V2 (connexion a part).</summary>
-    private static async Task<int> GenererNumeroTransmissionAsync(Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, string code, string greffe, CancellationToken ct)
+    internal static async Task<int> GenererNumeroTransmissionAsync(Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, string code, string greffe, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(code)) return 1;
         await using var cn = await ouvrirCommune(ct);

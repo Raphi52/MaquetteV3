@@ -18,16 +18,14 @@
 // du dossier, 20/11/2026) montre la puce « ← Dossier 004176 SCI DU PARC », qui
 // y ramene (geste « retourDossier ») ; fermer son onglet y ramene aussi (C#).
 // Sur la meme ligne, un ecran REVENU avec une saisie qui n'etait pas finie le dit
-// et propose de repartir a vide (22/12/2026, conv-3074).
-//
-// Le cadre suit la saisie de son ecran (src/brouillons.tsx) : chaque frappe et
-// chaque clic passent par lui, sans que l'ecran ait rien a declarer.
+// et propose de repartir a vide (22/12/2026, conv-3074), de meme celui dont la saisie gardee ne se lit plus, ou que le serveur refuse.
 
-import { memo, useLayoutEffect, useRef, useSyncExternalStore, type SyntheticEvent } from 'react'
+import { Component, memo, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { SaisieCourante, SaisieDeLEcran, montrerSaisie } from '../brouillons'
 import { HabitDesListes } from '../composants/ListeModerne'
 import { AideTouchesEcran } from '../ecrans/EcranCorrespondances'
 import { Aiguillage } from './Aiguillage'
+import { Reprise } from './Reprise'
 import type { GestePlan, ProcVue } from './types'
 import { EcranVisible } from './visibilite'
 
@@ -37,8 +35,21 @@ export interface ProprietesProcedure {
   cachee?: boolean
   /** La saisie de cet ecran, tenue par la page (ecransGardes.ts) ; absente, le cadre tient la sienne. */
   saisie?: SaisieDeLEcran
-  /** Remplace l'ecran revenu par un ecran neuf (fonction stable : Procedure est memoisee). */
-  repartir?: (saisie: SaisieDeLEcran) => void
+  /** Remplace l'ecran revenu par un ecran neuf (fonction stable : Procedure est memoisee). `illisible` : il ne sait pas lire sa saisie gardee. */
+  repartir?: (saisie: SaisieDeLEcran, illisible?: boolean) => void
+}
+
+/** Un ecran qui casse sur la saisie qu'on lui rend (une version l'a changee) s'ouvre a vide au lieu d'emporter la page. Toute autre erreur
+ *  passe, comme avant. */
+class LectureDeLaSaisie extends Component<{ relue: () => boolean; vider: () => void; children: ReactNode }, { erreur: unknown }> {
+  override state = { erreur: null }
+  static getDerivedStateFromError(erreur: unknown) { return { erreur } }
+  override componentDidCatch() { this.props.vider() }
+  override render() {
+    if (this.state.erreur === null) return this.props.children
+    if (this.props.relue()) return null
+    throw this.state.erreur
+  }
 }
 
 // memo : un onglet cache garde la meme vue (Application.tsx, garderEcrans) et le
@@ -47,18 +58,13 @@ export interface ProprietesProcedure {
 export const Procedure = memo(function Procedure({ proc, plan, cachee = false, saisie, repartir }: ProprietesProcedure) {
   const propre = useRef<SaisieDeLEcran | null>(null)
   const tenue = saisie ?? (propre.current ??= new SaisieDeLEcran())
-  const estRevenue = useSyncExternalStore(tenue.abonner, tenue.estRevenue)
+  const avis = useSyncExternalStore(tenue.abonner, tenue.avis)
   useLayoutEffect(() => (cachee ? undefined : montrerSaisie(tenue)), [cachee, tenue])
-  const toucher = (e: SyntheticEvent) => { if (e.target instanceof Element) tenue.saisir(e.target) }
-  const revenue = estRevenue && repartir
+  const montrerAvis = avis !== null && repartir
   return (
     // display:none en ligne : .rig-proc pose display:flex, qui l'emporterait sur l'attribut hidden.
-    <div className="rig-proc" {...(cachee ? { style: { display: 'none' }, 'aria-hidden': true } : {})}
-         // A la remontee, jamais a la descente (capture) : noter la saisie redessine, et React rendrait au champ sa valeur d'avant la frappe.
-         // fix-ok: cause mesuree sur le bureau cache (22/12/2026) -- onInputCapture effacait chaque lettre tapee, seuls les espaces passaient.
-         onInput={toucher} onChange={toucher}
-         onClickCapture={(e) => { if (e.target instanceof Element) tenue.cliquer(e.target) }}>
-      {(proc.ecran.dossier || revenue) && (
+    <div className="rig-proc" {...(cachee ? { style: { display: 'none' }, 'aria-hidden': true } : {})}>
+      {(proc.ecran.dossier || montrerAvis) && (
         <div className="rig-proc__dossier">
           {proc.ecran.dossier && (
             <button type="button" className="rig-proc__dossier-retour rig-panneau" title="Revenir a l'affaire"
@@ -67,18 +73,17 @@ export const Procedure = memo(function Procedure({ proc, plan, cachee = false, s
               {'Dossier '}<b>{proc.ecran.dossier.numero}</b>{' '}<span>{proc.ecran.dossier.nom}</span>
             </button>
           )}
-          {revenue && (
-            <span className="rig-proc__reprise rig-panneau" role="status">
-              Votre saisie est revenue, elle n’est pas encore enregistrée.
-              <button type="button" onClick={() => repartir(tenue)}>Repartir à vide</button>
-            </span>
+          {montrerAvis && (
+            <Reprise texte={avis} repartir={() => repartir(tenue)} className="rig-panneau" />
           )}
         </div>
       )}
       <SaisieCourante.Provider value={tenue}>
         <EcranVisible.Provider value={!cachee}>
           <HabitDesListes.Provider value="rig-panneau">
-            <Aiguillage proc={proc} plan={plan} />
+            {repartir
+              ? <LectureDeLaSaisie relue={tenue.estRelue} vider={() => repartir(tenue, true)}><Aiguillage proc={proc} plan={plan} /></LectureDeLaSaisie>
+              : <Aiguillage proc={proc} plan={plan} />}
           </HabitDesListes.Provider>
         </EcranVisible.Provider>
       </SaisieCourante.Provider>

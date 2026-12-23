@@ -34,7 +34,10 @@ internal static partial class Programme
                     "Le 18/02/2026, Approbation du compte-rendu de fin de mission par le juge-commissaire"),
                 new("evenement-1484736", "4CLO", "Examen clôture de la procédure", false, null, null, null, Le(2026, 6, 13), "Au plus tard le 13/06/2026, examen de la clôture de la procédure"),
             ],
-            [new ElementLu("ged-266304", "Divers — juge GONON", Le(2026, 1, 22), "2023RJ0021-PIECEDIV-JUGE GONON-22/01/2026 10:14:16", new DocumentLu(EtatDocument.VidiGed, "pdf", 7), [])]),
+            [new ElementLu("ged-266304", "Divers — juge GONON", Le(2026, 1, 22), "2023RJ0021-PIECEDIV-JUGE GONON-22/01/2026 10:14:16", new DocumentLu(EtatDocument.VidiGed, "pdf", 7), [])])
+        {
+            Editions = [new ElementLu("edition-4446001", "Délivrance jugement", Le(2026, 2, 20), "Édition pour La SAS GROUPE GO SPORT, demande D2602000001", new DocumentLu(EtatDocument.Base, "doc", 1, 4446001), [])],
+        },
         "2024G000001" => new(NaturesAffaire.Inscription, 245789, "2024G000001", "Gage sans dépossession", "ALPES CONSIGNE", "888986056", null, "",
             [
                 new("Type d'inscription", "Gage sans dépossession"), new("Débiteur", "ALPES CONSIGNE"), new("Inscription", "08/01/2024", true), new("Péremption", "08/01/2029", true),
@@ -66,15 +69,15 @@ internal static partial class Programme
         Exiger(lien is { Libelle: "Dossier RCS", Valeur: "1995B00907 GROUPE GO SPORT", Ouvre: "1995B00907" }, $"le dossier RCS du débiteur est un lien ({lien?.Valeur})");
         var textes = Tout(pc.Arbre).Select(n => n.Texte).ToArray();
         Exiger(Noeud(pc, "Judiciaire") is not null && Noeud(pc, "Dossier RCS") is null && !textes.Any(t => t.Contains("Kbis", StringComparison.OrdinalIgnoreCase))
-               && pc.Apercu?.Apercu?.Kbis is null && pc.Pieces == 5,
+               && pc.Apercu?.Apercu?.Kbis is null && pc.Pieces == 6,
             $"une seule branche, « Judiciaire » : ni Kbis ni « Dossier RCS » ({string.Join(", ", pc.Arbre.Enfants.Select(e => e.Texte))}, {pc.Pieces} pièces)");
-        Exiger(new[] { "Décisions", "Événements survenus", "Événements à venir", "Documents de la GED judiciaire" }.All(r => Noeud(pc, r) is not null)
+        Exiger(new[] { "Décisions", "Événements survenus", "Événements à venir", "Documents de la GED judiciaire", "Éditions" }.All(r => Noeud(pc, r) is not null)
                && Noeud(pc, "Décisions")!.Enfants.Select(e => e.Texte).SequenceEqual(["Ordo. JC approbation compte rendu fin de mission - acceptée", "Ordonnance président acceptée"]),
-            "ses décisions (la plus récente d'abord), ses événements survenus et à venir, ses documents");
+            "ses décisions (la plus récente d'abord), ses événements survenus et à venir, ses documents, ses éditions");
         // Un événement à venir n'est pas une pièce passée : son échéance est dans son libellé, l'historique ne le range pas.
-        Exiger(pc.Historique.Select(h => h.Libelle).SequenceEqual(["Ordo. JC approbation compte rendu fin de mission - acceptée",
+        Exiger(pc.Historique.Select(h => h.Libelle).SequenceEqual(["Délivrance jugement", "Ordo. JC approbation compte rendu fin de mission - acceptée",
                    "Approbation CRFM par juge-commissai", "Divers — juge GONON", "Ordonnance président acceptée"]),
-            $"l'historique : ses décisions, ses événements et ses documents, par date ({string.Join(", ", pc.Historique.Select(h => h.Date + " " + h.Libelle))})");
+            $"l'historique : ses décisions, ses événements, ses documents et ses courriers, par date ({string.Join(", ", pc.Historique.Select(h => h.Date + " " + h.Libelle))})");
         rienDeLaDemonstration(pc, "2023RJ0021, la procédure collective");
         plan.Agir("arbreRubrique", Valeur(Noeud(pc, "Événements à venir")!.Id));
         Exiger(Noeud(D(plan), "Événements à venir")!.Enfants.Select(e => e.Texte).SequenceEqual(["Examen clôture de la procédure, au plus tard le 13/06/2026"]),

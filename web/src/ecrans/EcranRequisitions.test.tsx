@@ -297,7 +297,7 @@ describe('EcranRequisitions', () => {
     const articles: ArticlesRequi = {
       numCommande: 1, designation: 'TRANSNORD SA', kBisPossible: false, nbKBis: 0, nbHistorique: 0, nbDAS: 0,
       cnfPossible: true, nbCertifNonFaillite: 0, dateCnf: '2026-11-18', nbCertifNonRcs: 0, dateCnRcs: '2026-11-18',
-      nbCertifNonRsac: 0, dateCnRsac: '2026-11-18', nbCertifNonOppo: 0, dateCnOppo: '2026-11-18', nbDjCopie: 0,
+      nbCertifNonRsac: 0, dateCnRsac: '2026-11-18', nbCertifNonOppo: 0, nbNonOppoFusion: 0, nbNonOppoTup: 0, nbNonOppoTupBodacc: 0, dateCnOppo: '2026-11-18', nbDjCopie: 0,
       nbDjExpedition: 0, nbNavire: 0, nbBeInterne: 0, nbBeExterne: 0, nomSci: '', nomRequi: '',
       dateTravail: '2026-09-01', travailFrais: false, ageTravailJours: 78, joursFraicheur: 30, toutCoche: false,
       cases: [{ libelle: 'NJ', titre: 'NJ', cochee: false, qte: 0 }, { libelle: 'Privilege', titre: 'Types d inscription : PRIV', cochee: true, qte: 2 }],
@@ -425,11 +425,39 @@ describe('EcranRequisitions : filtres et sélection multiple', () => {
     await waitFor(() => expect(notes).toEqual([['Supprimer', 2], ['Supprimer', 0]]))
   })
 
+  it("panier en base : le client facturé, les cases de l'envoi et la fenêtre de choix, comme la fenêtre d'impression de RIG v2 ; absents sans serveur", async () => {
+    const choix = { role: 'Facture', titre: 'Client à facturer', interesse: null, dirigeant: null, sansPersonne: null, sansDirigeant: null, recherche: '', trouves: [],
+                    messageRecherche: null, civilites: [], nouveau: { civilite: 'PM', nom: '', prenom: '', voie: '', complement: '', codePostal: '', ville: '' }, erreur: null }
+    const envoi = { facture: null, destinataire: null, destinataireDifferent: false, remiseAuGuichet: false, nonFacturable: false, choix: null }
+    let vue: object = { ...vueDeBase(), volet: 'panier', nbPanier: 1, compteur: '1 commande(s)', panier: [commande(0, 'ALPHA SA')], envoi }
+    const notes: Array<[string, unknown]> = []
+    installerFauxPont({
+      'EcranRequisitions.Ouvrir': () => vue,
+      'EcranRequisitions.Agir': (_s, geste, valeur) => {
+        notes.push([geste as string, valeur])
+        if (geste === 'OuvrirChoixClient') vue = { ...vue, envoi: { ...envoi, choix } }
+        return vue
+      },
+      'EcranRequisitions.Fermer': () => undefined,
+    })
+    const { unmount } = render(<EcranRequisitions />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Non facturable' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Remise au guichet' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir…' }))
+    expect(await screen.findByRole('dialog', { name: 'Client à facturer' })).toBeTruthy()
+    expect(notes).toEqual([['GuichetCase', { cle: 'NonFacturable', coche: true }], ['GuichetCase', { cle: 'RemiseAuGuichet', coche: true }], ['OuvrirChoixClient', 'Facture']])
+    unmount()
+    vue = { ...vueDeBase(), volet: 'panier', nbPanier: 1, panier: [commande(0, 'ALPHA SA')] }
+    render(<EcranRequisitions />)
+    await screen.findByText('ALPHA SA')
+    expect(screen.queryByRole('checkbox', { name: 'Non facturable' })).toBeNull()
+  })
+
   /** La commande 1 au volet Articles, avec ces cases d'inscriptions (aucune cochee). */
   const commandeAvec = (inscriptions: string[]) => ({
     numCommande: 1, designation: 'TRANSNORD SA', kBisPossible: true, nbKBis: 0, nbHistorique: 0, nbDAS: 0,
     cnfPossible: true, nbCertifNonFaillite: 0, dateCnf: '', nbCertifNonRcs: 0, dateCnRcs: '', nbCertifNonRsac: 0, dateCnRsac: '',
-    nbCertifNonOppo: 0, dateCnOppo: '', nbDjCopie: 0, nbDjExpedition: 0, nbNavire: 0, nbBeInterne: 0, nbBeExterne: 0, nomSci: '',
+    nbCertifNonOppo: 0, nbNonOppoFusion: 0, nbNonOppoTup: 0, nbNonOppoTupBodacc: 0, dateCnOppo: '', nbDjCopie: 0, nbDjExpedition: 0, nbNavire: 0, nbBeInterne: 0, nbBeExterne: 0, nomSci: '',
     nomRequi: '', dateTravail: '2026-11-18', travailFrais: true, ageTravailJours: 0, joursFraicheur: 30, toutCoche: false, nbInscr: 0,
     cases: inscriptions.map((libelle) => ({ libelle, titre: libelle, cochee: false, qte: 0 })),
   })

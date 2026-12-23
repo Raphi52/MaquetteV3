@@ -4,7 +4,9 @@ using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
 using RigV3.Outils.Copie;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Recopie;
+using CatalogueV2 = RigV3.Serveur.Recopie.CatalogueV2;
 
 namespace RigV3.Repetition;
 
@@ -49,7 +51,9 @@ public sealed record BilanComplement(IReadOnlyList<LigneComplement> Tables, IRea
 ///  2. LES IDENTIFIANTS PRIS. La base V3 cree ses lignes a la suite des siennes : elle a donne a ses demandes des numeros que la source a,
 ///     depuis, donnes a d'autres. Une ligne dont l'identifiant est pris entre dans la copie, pas dans la base V3 ; elle y est notee comme un
 ///     rejet du transfert (rec.Rejet). Une ligne qui la vise entre avec ce lien vide, note dans rec.LienCasse (« sans equivalent dans la V3 ») :
-///     garde, il la rattacherait a la ligne d'un autre. Si ce lien est obligatoire, elle est rejetee aussi.
+///     garde, il la rattacherait a la ligne d'un autre. Si ce lien est obligatoire, elle est rejetee aussi. L'application cree ses dossiers, ses depots et
+///     ses adresses dans les tables du modele neuf (rcs.Dossier...), que les tables encore en v2 visent par le numero V2 : un numero donne la-bas a une ligne
+///     de l'application est pris de meme (lot 25 du plan-ed72ac5b, 23/12/2026) ; la ligne V2, elle, y entre sous un numero neuf (Serveur/Import/LignesEnPlace.cs).
 ///  3. Une sauvegarde des deux bases (BACKUP DATABASE, dossier de sauvegarde du serveur), des qu'il y a une ligne a ajouter.
 ///  4. Une seule transaction sur les deux bases (meme serveur) : les lignes dans la copie, sans ses declencheurs, puis ses cles et
 ///     contraintes verifiees de nouveau ; puis dans la base V3, avec les regles du transfert (v2.X telle quelle, ou la fiche colonne par
@@ -200,12 +204,24 @@ public static class CompleterCopie
         return $"{await ValeurAsync(cn, null, "SELECT CONVERT(nvarchar(400), SERVERPROPERTY('InstanceDefaultBackupPath'));", ct)}/{fichier} (relue)";
     }
 
-    /// <summary>« La ligne c vise, par ce lien, une ligne que la base V3 a rejetee » (rec.Rejet), de ce passage ou d'un precedent.</summary>
-    private static string ViseUnRejet(CatalogueV2 catalogue, CleEtrangereV2 lien, string v3, string copie)
+    /// <summary>« La ligne c vise, par ce lien, une ligne que la base V3 a rejetee » (rec.Rejet), de ce passage ou d'un precedent ; ou dont l'application a donne
+    /// le numero a une ligne a elle dans la table neuve (<paramref name="neuves"/>).</summary>
+    private static string ViseUnRejet(CatalogueV2 catalogue, CleEtrangereV2 lien, ILookup<string, string> neuves, string v3, string copie)
     {
         var visee = catalogue.Tables[lien.TableVisee];
-        return $"EXISTS (SELECT 1 FROM {Sql.Q(copie)}.{visee.NomSql} AS p JOIN {Sql.Q(v3)}.rec.Rejet AS r ON r.BaseV2 = {Sql.Texte(copie)} AND r.TableV2 = {Sql.Texte(visee.Nom)} " +
+        var rejet = $"EXISTS (SELECT 1 FROM {Sql.Q(copie)}.{visee.NomSql} AS p JOIN {Sql.Q(v3)}.rec.Rejet AS r ON r.BaseV2 = {Sql.Texte(copie)} AND r.TableV2 = {Sql.Texte(visee.Nom)} " +
                $"AND r.IdV2 = ({Sql.Identifiant("p", visee.ClePrimaire.Select(visee.Colonne))}) COLLATE DATABASE_DEFAULT WHERE {string.Join(" AND ", lien.Colonnes.Zip(lien.ColonnesVisees, (c, v) => $"p.{Sql.Q(v)} = c.{Sql.Q(c)}"))})";
+        var pris = lien.Colonnes.Count != 1 ? [] : neuves[visee.Nom].Select(n => $"EXISTS (SELECT 1 FROM {Sql.Q(v3)}.{n} AS n WHERE n.Id = c.{Sql.Q(lien.Colonnes[0])} AND n.IdV2 IS NULL)");
+        return $"({string.Join(" OR ", pris.Prepend(rejet))})";
+    }
+
+    /// <summary>Par table V2, les tables neuves de cette base V3 ou ses lignes gardent leur numero.</summary>
+    private static async Task<ILookup<string, string>> NeuvesAsync(SqlConnection cn, string v3, CancellationToken ct)
+    {
+        var neuves = new List<(string V2, string V3)>();
+        foreach (var r in DomainesImport.Lire(DomainesImport.Decouvrir()).Regles.Select(r => r.Table).Where(t => t.Origine is { } o && o.Colonnes.Any(c => c.V3 == "Id")))
+            if (await ValeurAsync(cn, null, $"SELECT OBJECT_ID({Sql.Texte($"{Sql.Q(v3)}.{r.Cible}")});", ct) is not null) neuves.Add((r.Origine!.Table, r.Cible));
+        return neuves.ToLookup(n => n.V2, n => n.V3, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>Les liens d'une table vers une ligne qui peut etre rejetee (sa table a une cle primaire) ; obligatoire : aucune de ses colonnes n'accepte le vide.</summary>
@@ -213,7 +229,7 @@ public static class CompleterCopie
         => t.V2.Cles.Where(k => catalogue.Tables[k.TableVisee].ClePrimaire.Count > 0).Select(k => (k, k.Colonnes.All(c => !t.V2.Colonne(c).AccepteNull)));
 
     /// <summary>Rejette de la base V3 les lignes d'attente dont l'identifiant y est pris, puis de proche en proche celles dont un lien obligatoire vise un rejet.</summary>
-    private static async Task RejeterAsync(SqlConnection cn, SqlTransaction tx, CatalogueV2 catalogue, IReadOnlyList<Table> tables, string attente, string v3, string copie, int transfert, CancellationToken ct)
+    private static async Task RejeterAsync(SqlConnection cn, SqlTransaction tx, CatalogueV2 catalogue, IReadOnlyList<Table> tables, ILookup<string, string> neuves, string attente, string v3, string copie, int transfert, CancellationToken ct)
     {
         async Task<int> NoterLesRejetsAsync(Table t, string condition, string motif)
         {
@@ -235,7 +251,7 @@ public static class CompleterCopie
             rejetees = 0;
             foreach (var t in avecCle)
                 foreach (var (lien, _) in Liens(catalogue, t).Where(l => l.Obligatoire))
-                    rejetees += await NoterLesRejetsAsync(t, ViseUnRejet(catalogue, lien, v3, copie), $"lien obligatoire {string.Join(", ", lien.Colonnes)} vers une ligne rejetee de {lien.TableVisee}");
+                    rejetees += await NoterLesRejetsAsync(t, ViseUnRejet(catalogue, lien, neuves, v3, copie), $"lien obligatoire {string.Join(", ", lien.Colonnes)} vers une ligne rejetee de {lien.TableVisee}");
         } while (rejetees > 0);
     }
 
@@ -247,6 +263,7 @@ public static class CompleterCopie
         var bilan = new List<LigneComplement>();
         if (await ValeurAsync(cn, null, $"SELECT TOP (1) Id FROM {Sql.Q(v3)}.rec.Transfert WHERE BaseV2 = {Sql.Texte(copie)} AND Etat = 'fini' ORDER BY Id DESC;", ct) is not int transfert)
             throw new InvalidOperationException($"la base V3 {v3} n'a pas de transfert fini de la copie {copie}");
+        var neuves = await NeuvesAsync(cn, v3, ct);
         // Les cles, contraintes et declencheurs actifs des tables a completer.
         var noms = tables.Select(t => t.V2.NomSql).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var contraintes = (await LignesAsync(cn, """
@@ -282,7 +299,7 @@ public static class CompleterCopie
         if (recu is not null) await NoterAsync(cn, tx, recu, ct);
         noter("cles et contraintes verifiees ; ecriture dans la base V3");
 
-        await RejeterAsync(cn, tx, catalogue, tables, attente, v3, copie, transfert, ct);
+        await RejeterAsync(cn, tx, catalogue, tables, neuves, attente, v3, copie, transfert, ct);
         foreach (var t in tables)
         {
             var refusees = Convert.ToInt64(await ValeurAsync(cn, tx, $"SELECT COUNT_BIG(*) FROM {t.Attente(attente)} WHERE {Refus} IS NOT NULL;", ct));
@@ -290,7 +307,7 @@ public static class CompleterCopie
             if (t.V3 is { } cible)
             {
                 var avant = await EtatAsync(cn, tx, t, cible, c => t.NomV3(c)!, attente, ct);
-                dansLaV3 = await EcrireV3Async(cn, tx, catalogue, t, attente, v3, copie, transfert, ct);
+                dansLaV3 = await EcrireV3Async(cn, tx, catalogue, t, neuves, attente, v3, copie, transfert, ct);
                 ExigerInchange(t, cible, avant, await EtatAsync(cn, tx, t, cible, c => t.NomV3(c)!, attente, ct), dansLaV3);
             }
             if (t.V3 is not null && dansLaV3 + refusees != dansLaCopie[t])
@@ -341,15 +358,15 @@ public static class CompleterCopie
 
     /// <summary>Les lignes acceptees d'une table dans sa table V3, comme le transfert les y aurait mises (CopieTelleQuelle.CopierAsync) : valeurs et
     /// identifiants gardes, colonnes calculees et traduites de la fiche, correspondance ; un lien vers un rejet est vide et note. Rend leur nombre.</summary>
-    private static async Task<long> EcrireV3Async(SqlConnection cn, SqlTransaction tx, CatalogueV2 catalogue, Table t, string attente, string v3, string copie, int transfert, CancellationToken ct)
+    private static async Task<long> EcrireV3Async(SqlConnection cn, SqlTransaction tx, CatalogueV2 catalogue, Table t, ILookup<string, string> neuves, string attente, string v3, string copie, int transfert, CancellationToken ct)
     {
         var cible = t.Regle.Cible;
         var origine = $"FROM {t.Attente(attente)} AS c WHERE c.{Refus} IS NULL";
         // Les liens qui visent un rejet : leurs colonnes que la base V3 reprend et qui acceptent le vide.
         var vides = new List<(CleEtrangereV2 Lien, string Colonne, string Condition)>();
         foreach (var (lien, _) in Liens(catalogue, t).Where(l => !l.Obligatoire))
-            if (await ValeurAsync(cn, tx, $"SELECT COUNT(*) {origine} AND {ViseUnRejet(catalogue, lien, v3, copie)};", ct) is > 0)
-                vides.Add((lien, lien.Colonnes.First(c => t.V2.Colonne(c).AccepteNull), ViseUnRejet(catalogue, lien, v3, copie)));
+            if (await ValeurAsync(cn, tx, $"SELECT COUNT(*) {origine} AND {ViseUnRejet(catalogue, lien, neuves, v3, copie)};", ct) is > 0)
+                vides.Add((lien, lien.Colonnes.First(c => t.V2.Colonne(c).AccepteNull), ViseUnRejet(catalogue, lien, neuves, v3, copie)));
         string Valeur(string colonne)
         {
             var conditions = vides.Where(v => string.Equals(v.Colonne, colonne, StringComparison.OrdinalIgnoreCase)).Select(v => v.Condition).ToList();

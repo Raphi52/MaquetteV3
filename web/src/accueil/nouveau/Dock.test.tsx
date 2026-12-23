@@ -10,8 +10,8 @@ import type { GesteIle, NouvelAccueilVue } from '../types'
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
-function rendre(nouveau: NouvelAccueilVue = nouvelAccueil()) {
-  const geste = vi.fn<(g: GesteIle) => void>(), r = render(<Accueil vue={vuePlan({ nouveau })} geste={geste} theme="clair" />), { container } = r
+function rendre(nouveau: NouvelAccueilVue = nouvelAccueil(), ecranScanners?: string) {
+  const geste = vi.fn<(g: GesteIle) => void>(), r = render(<Accueil vue={vuePlan({ nouveau })} geste={geste} theme="clair" {...(ecranScanners ? { ecranScanners } : {})} />), { container } = r
   const un = (s: string) => container.querySelector<HTMLElement>(s)!, tous = (s: string) => [...container.querySelectorAll<HTMLElement>(s)]
   const pastille = (nom: string) => tous('.na-touche').find((b) => b.querySelector(':scope > span')!.textContent === nom)!
   /** jsdom n'a pas de PointerEvent avec une position : un evenement de souris du meme nom en porte une. */
@@ -33,12 +33,43 @@ function rendre(nouveau: NouvelAccueilVue = nouvelAccueil()) {
 describe('le dock du nouvel accueil', () => {
   it('une pastille par operation, avec ce qui y attend ; rien quand rien n\'attend', () => {
     const { tous, pastille } = rendre()
-    expect(tous('.na-touche')).toHaveLength(3)
+    // Trois operations, et la boite a outils au bout.
+    expect(tous('.na-touche')).toHaveLength(4)
     expect(pastille('DCA').querySelector('i b')!.textContent).toBe('34')
     // Plus de rond ni d'anneau (20/12/2026) : le compteur prend la teinte de l'etat le plus pressant.
     expect(pastille('DCA').querySelector('.na-cerne')).toBeNull()
     expect(pastille('DCA').querySelector('i b')!.className).toMatch(/^na-\w+$/)
     expect(pastille('Audiences').querySelector('i b')).toBeNull()
+  })
+
+  // Demande du 22/12/2026 (conv-3082) : une seule icone « boite a outils » mene a Apparence et a l'ecran des scanners.
+  describe('la boite a outils, au bout de la barre', () => {
+    it('un seul volet, deux choix, sans compteur ni etoile ; chacun fait son geste et le referme', () => {
+      const { tous, un, survoler, gestes, texte } = rendre(nouvelAccueil(), 'CODE_SCANNERS')
+      expect(tous('.na-touche').map((b) => b.querySelector(':scope > span')!.textContent)).toEqual(['DCA', 'Audiences', 'Comptabilité', 'Boîte à outils'])
+      expect(tous('.na-touche').at(-1)!.querySelector('i b')).toBeNull()
+      const ouvrir = () => survoler('Boîte à outils'), choix = () => tous('.na-outillage button')
+      ouvrir()
+      expect(choix().map((b) => [b.querySelector('strong')!.textContent, b.querySelector('small')!.textContent, b.querySelector('img')!.getAttribute('src')])).toEqual([
+        ['Apparence', 'Thème, icônes, panneaux, taille des textes', 'objets/or/palette.webp'], ['Scanners et imprimantes', 'Choisir son scanner, chercher les appareils', 'objets/or/scanner.webp'],
+      ])
+      expect([texte('.na-ecrans__titre'), un('.na-volet'), un('.na-etoile')]).toEqual(['Boîte à outils', null, null])
+      fireEvent.click(choix()[0]!)
+      expect(un('.na-volets')).toBeNull()
+      fireEvent.pointerLeave(un('.na-barre'))
+      ouvrir()
+      fireEvent.click(choix()[1]!)
+      expect([gestes(), un('.na-volets')]).toEqual([[['panneauTuiles', null], ['ouvrir', 'CODE_SCANNERS']], null])
+    })
+
+    it('au clavier : les fleches visent un choix, Entree sur la pastille le fait', () => {
+      const { pastille, gestes, un } = rendre(nouvelAccueil(), 'CODE_SCANNERS')
+      fireEvent.keyDown(pastille('Boîte à outils'), { key: 'ArrowUp' })
+      fireEvent.keyDown(pastille('Boîte à outils'), { key: 'ArrowUp' })
+      expect(un('.na-outillage .na-ecran--vise strong').textContent).toBe('Scanners et imprimantes')
+      fireEvent.click(pastille('Boîte à outils'))
+      expect(gestes()).toEqual([['ouvrir', 'CODE_SCANNERS']])
+    })
   })
 
   it('un court arret ouvre les deux volets : les ecrans, et ce qui attend dans le premier', () => {

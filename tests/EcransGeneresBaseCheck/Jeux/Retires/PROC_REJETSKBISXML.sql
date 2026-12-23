@@ -15,7 +15,7 @@ INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES
     ('KBISXML_ERR_NONBLOQ_DEFAULT', 'Banc EcransGeneresBase lot 2', '1'),
     ('KBISXML_RADIES_DEFAULT', 'Banc EcransGeneresBase lot 2', 'OUI');
 
--- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant) ; 200203 est radie.
+-- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant) ; 200203 est radie.
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (200201, 'Morale'), (200202, 'Morale'), (200203, 'Morale'), (200204, 'Morale'), (200205, 'Morale'), (200206, 'Morale'), (200207, 'Morale');
 SET IDENTITY_INSERT rcs.Personne OFF;
@@ -29,18 +29,16 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) 
     (200206, 200206, '512000206', NULL, N'KBIS ZETA SAS'),
     (200207, 200207, '512000207', NULL, N'KBIS ETA SARL');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateRadiation) VALUES
-    (200201, 200201, 'B1', '2020B20201', '512000201', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
-    (200202, 200202, 'B1', '2020B20202', '512000202', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
-    (200203, 200203, 'B1', '2020B20203', '512000203', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, DATEADD(MONTH, -2, @aujourdhui)),
-    (200204, 200204, 'B1', '2020B20204', '512000204', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
-    (200205, 200205, 'B1', '2020B20205', '512000205', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
-    (200206, 200206, 'B1', '2020B20206', '512000206', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
-    (200207, 200207, 'B1', '2020B20207', '512000207', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation) VALUES
+    (200201, 200201, 'B1', '2020B20201', '512000201', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, NULL),
+    (200202, 200202, 'B1', '2020B20202', '512000202', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, NULL),
+    (200203, 200203, 'B1', '2020B20203', '512000203', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, DATEADD(MONTH, -2, @aujourdhui)),
+    (200204, 200204, 'B1', '2020B20204', '512000204', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, NULL),
+    (200205, 200205, 'B1', '2020B20205', '512000205', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, NULL),
+    (200206, 200206, 'B1', '2020B20206', '512000206', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, NULL),
+    (200207, 200207, 'B1', '2020B20207', '512000207', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, NULL);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- Les Kbis XML : transmis a 20 h, retour a 23 h (les heures de RIG_DEV).
 INSERT INTO v2.KBIS_XML (KBIS_ID_KBIS, KBIS_ID_DSRCS, KBIS_LIBELLE_ERREUR, KBIS_CATEGORIE_ERREUR, KBIS_IS_LAST,

@@ -151,8 +151,8 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT s.Id, s.NumeroGestion, s.DateImmatriculation, e.Civilite, e.Denomination
             FROM v2.DEMANDE AS d
-            JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+            JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
             WHERE d.DMND_ID_DMND = @id AND d.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND d.DMND_ETAT_DEMANDE <> 'X'
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;

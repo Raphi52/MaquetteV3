@@ -46,17 +46,11 @@ export interface ChoixClientCw {
   erreur: string | null
 }
 export interface CommandeSaisieCw { id: number; dossier: string; produits: string; affichee: boolean }
-export interface GuichetCw {
+export interface GuichetCw extends EnvoiCw {
   famille: string
   familles: OptionGuichetCw[]
   commandes: CommandeSaisieCw[]
-  facture: ClientRetenuCw | null
-  destinataire: ClientRetenuCw | null
-  destinataireDifferent: boolean
-  remiseAuGuichet: boolean
-  nonFacturable: boolean
   valider: string
-  choix: ChoixClientCw | null
   /** La question « Annuler la commande » ouverte (AnnulerSaisie_Question), null fermée. */
   annulation: string | null
 }
@@ -92,14 +86,38 @@ function ClientRetenu({ libelle, role, c, geste }: { libelle: string; role: stri
   )
 }
 
-/** La carte « Client et envoi » d'une commande au guichet, et ses « Commandes en cours ». */
-export function CarteGuichet({ g, geste }: { g: GuichetCw; geste: Geste }) {
-  const plusieurs = g.commandes.length > 1
+export interface EnvoiCw {
+  facture: ClientRetenuCw | null
+  destinataire: ClientRetenuCw | null
+  destinataireDifferent: boolean
+  remiseAuGuichet: boolean
+  nonFacturable: boolean
+  choix: ChoixClientCw | null
+}
+
+/** Les clients et les trois cases de l'envoi : la carte du guichet des commandes web et le panier de « Réquisitions ». */
+export function ClientsEtEnvoi({ g, geste }: { g: EnvoiCw; geste: Geste }) {
   const caseEnvoi = (cle: string, coche: boolean, libelle: string) => (
     <label className="rig-tcw__case">
       <input type="checkbox" checked={coche} onChange={(e) => geste('GuichetCase', { cle, coche: e.currentTarget.checked })} /> {libelle}
     </label>
   )
+  return (
+    <>
+      <ClientRetenu libelle="Client facturé" role="Facture" c={g.facture} geste={geste} />
+      {g.destinataireDifferent && <ClientRetenu libelle="Client destinataire" role="Destinataire" c={g.destinataire} geste={geste} />}
+      <div className="rig-tcw__client-ligne">
+        {caseEnvoi('DestinataireDifferent', g.destinataireDifferent, 'Autre destinataire')}
+        {caseEnvoi('RemiseAuGuichet', g.remiseAuGuichet, 'Remise au guichet')}
+        {caseEnvoi('NonFacturable', g.nonFacturable, 'Non facturable')}
+      </div>
+    </>
+  )
+}
+
+/** La carte « Client et envoi » d'une commande au guichet, et ses « Commandes en cours ». */
+export function CarteGuichet({ g, geste }: { g: GuichetCw; geste: Geste }) {
+  const plusieurs = g.commandes.length > 1
   return (
     <>
       <section className="rig-tcw__zone rig-tcw__guichet" aria-label="Client et envoi">
@@ -112,13 +130,7 @@ export function CarteGuichet({ g, geste }: { g: GuichetCw; geste: Geste }) {
             </select>
           </label>
         </div>
-        <ClientRetenu libelle="Client facturé" role="Facture" c={g.facture} geste={geste} />
-        {g.destinataireDifferent && <ClientRetenu libelle="Client destinataire" role="Destinataire" c={g.destinataire} geste={geste} />}
-        <div className="rig-tcw__client-ligne">
-          {caseEnvoi('DestinataireDifferent', g.destinataireDifferent, 'Autre destinataire')}
-          {caseEnvoi('RemiseAuGuichet', g.remiseAuGuichet, 'Remise au guichet')}
-          {caseEnvoi('NonFacturable', g.nonFacturable, 'Non facturable')}
-        </div>
+        <ClientsEtEnvoi g={g} geste={geste} />
       </section>
       <section className="rig-tcw__zone" aria-label="Commandes en cours">
         <div className="rig-tcw__zone-tete"><span className="rig-tcw__section">Commandes en cours</span></div>

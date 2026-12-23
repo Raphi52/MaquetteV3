@@ -30,6 +30,16 @@ void Note(string quoi) => Console.WriteLine("NOTE : " + quoi);
 
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 
+// RIGV3_CW_SEUL=requisitions, guichet, types ou infogreffe : cette partie seule, pour travailler dessus (le banc entier prend plus de cinq minutes).
+if (Environment.GetEnvironmentVariable("RIGV3_CW_SEUL") is { Length: > 0 } seul)
+{
+    if (seul == "guichet") await BancGuichet.JouerAsync(Exiger, racine);
+    else if (seul == "types") await BancTypesRecus.JouerAsync(Exiger, Note);
+    else if (seul == "infogreffe") await BancReceptionInfogreffe.JouerAsync(Exiger, Note, racine);
+    else await BancRequisitions.JouerAsync(Exiger, Note, racine);
+    return echecs.Count == 0 ? 0 : 1;
+}
+
 // ============================================================ 1. REGLES
 
 // --- Le jeu et la liste a l'ouverture : « À traiter », groupe par type.
@@ -403,7 +413,7 @@ Exiger(tsx.Contains("'EcranCommandesWeb.Ouvrir'") && tsx.Contains("'EcranCommand
 Exiger(!codeTsx.Contains("rig-proue") && !codeTsx.Contains("rig-tcw__barre") && !pont.Contains("Proue(")
         && pont.Contains("TraitementCommandes.Onglets(") && pont.Contains("TraitementCommandes.Ordonner(") && tsx.Contains("geste('Basculer', 'RechercheOuverte')")
         // ({} : ce qui reste d'un commentaire JSX une fois les commentaires otes)
-        && Regex.IsMatch(codeTsx, @"<div className=""rig-tcw"">\s*(\{\}\s*)?<BarreListe\b")
+        && Regex.IsMatch(codeTsx, @"<div className=""rig-tcw""[^>]*>\s*(\{\}\s*)?<BarreListe\b")
         && Regex.IsMatch(tsx, @"<BarreListe\b[\s\S]*rig-tcw__bandeau[\s\S]*rig-tcw__tuiles[\s\S]*<Automate\b[\s\S]*rig-tcw__scene[\s\S]*rig-tcw__liste[\s\S]*<Tableau\b[\s\S]*<Panneau\b[\s\S]*<Etiquettes\b")
         && Regex.IsMatch(tsx, @"function\s+Tuile\b[\s\S]*?'rig-tcw__tuile', `rig-tcw__tuile--\$\{t\.etat\}`[\s\S]*?rig-tcw__tuile-nombre[\s\S]*?\{t\.nombre\}")
         && Regex.IsMatch(tsx, @"function\s+Panneau\b[\s\S]*?className=""rig-tcw__panneau rig-panneau"""),
@@ -937,6 +947,46 @@ Exiger(fermee, "une session fermee ne repond plus");
 }
 
 // ============================================================ 6. REJETER EN BASE (BaseRejet.cs, lot 1 du plan-d8defb72)
+// LE PROGRAMME FERME PUIS ROUVERT (plan-faba250a, lot 7), sans base : la commande ouverte et ce qui y est prepare reviennent.
+{
+    JsonElement Reprise(SaisieDeSession? saisie) => JsonSerializer.SerializeToElement(saisie ?? new(new { }), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    var v = await EcranCommandesWeb.Ouvrir();
+    VueCommandesWeb Joue(string geste, object? valeur = null) => v = EcranCommandesWeb.Agir(v.Session, geste, JsonSerializer.SerializeToElement(valeur));
+    Exiger(v.Saisie is null, "reprise : ecran neuf, rien a garder");
+    var ouverte = v.Lignes.First(l => TraitementCommandes.JeuDemoCommandes().First(c => c.Id == l.Id).Famille == FamilleCommande.EtatEndettement).Id;
+    Exiger(Joue("Choisir", ouverte).Saisie is null, "reprise : ouvrir une commande n'est pas une saisie");
+    var entite = v.Panneau!.Rapprochement!.Entites[0].Cle;
+    Joue("Retenir", entite);
+    var type = v.Panneau!.Types!.Items.First(i => !i.Regroupement).Code;
+    Joue("CocherType", new { code = type, coche = false });
+    Joue("Compteur", new { cible = "QuantiteInscriptions", sens = "plus" });
+    Joue("OuvrirCoordonnees");
+    Joue("Adresse", new { cle = "Voie", valeur = "12 rue Corrigee" });
+    Joue("OuvrirBande", "MettreEnAttente");
+    Joue("Texte", new { champ = "MotifSaisi", valeur = "piece attendue" });
+    var avant = v;
+    var gardee = Reprise(v.Saisie);
+    EcranCommandesWeb.Fermer(v.Session);
+    v = await EcranCommandesWeb.RouvrirAsync(null, null, gardee);
+    Exiger(avant.Saisie is not null && v.Panneau?.Id == ouverte && v.Panneau.Rapprochement?.Retenue?.Code == avant.Panneau!.Rapprochement!.Retenue!.Code
+           && v.Panneau.Types?.Quantite == 2 && v.Panneau.Types.Items.Single(i => i.Code == type).Coche == false
+           && v.Panneau.Pied?.Bande is { MotifSaisi: "piece attendue", Rejet: false }
+           && v.Coordonnees?.Champs.Single(c => c.Cle == "Voie").Valeur == "12 rue Corrigee" && Reprise(v.Saisie).GetRawText() == gardee.GetRawText(),
+        $"reprise : la commande, son dossier, ses types, sa quantite, son motif et son adresse corrigee reviennent (lu : {v.Panneau?.Id}, {v.Panneau?.Rapprochement?.Retenue?.Designation})");
+    var decidee = Joue("Decider", "MettreEnAttente");
+    Exiger(decidee.Message?.Severite == "succes" && decidee.Saisie is null, "reprise : decidee, il n'y a plus rien a garder");
+    EcranCommandesWeb.Fermer(v.Session);
+    v = await EcranCommandesWeb.Ouvrir();
+    Joue("NouvelleCommande");
+    Joue("ChoisirTypeSaisi", "Faillite");
+    Joue("Texte", new { champ = "Denomination", valeur = "SAISIE AU GUICHET" });
+    gardee = Reprise(v.Saisie);
+    EcranCommandesWeb.Fermer(v.Session);
+    v = await EcranCommandesWeb.RouvrirAsync(null, null, gardee);
+    Exiger(v.Panneau?.Saisie is { Famille: "Faillite", Denomination: "SAISIE AU GUICHET" }, "reprise : la commande saisie au guichet revient");
+    EcranCommandesWeb.Fermer(v.Session);
+}
+
 await BancRejet.JouerAsync(Exiger, racine);
 
 // ============================================================ 7. LES DOCUMENTS DE LA VALIDATION EN BASE (BaseDocuments.cs, lot 2 du plan-d8defb72)
@@ -957,6 +1007,15 @@ await BancConsultation.JouerAsync(Exiger, racine);
 
 // ============================================================ 12. LES OUTILS DES COMMANDES WEB DE JARVITEL EN BASE (BaseJarvitel.cs, lot 2 du plan-a1f4ec4b)
 await BancJarvitel.JouerAsync(Exiger, racine);
+
+// ============================================================ 13. LES RÉQUISITIONS COMPARÉES À RIG v2 (BaseRequisitions.cs, lot 1 du plan-9ec7f16d)
+await BancRequisitions.JouerAsync(Exiger, Note, racine);
+
+// ============================================================ 14. CHAQUE TYPE DE COMMANDE REÇU, JOUÉ SUR LA COPIE DE DEV (BaseTypesRecus.cs, même lot)
+await BancTypesRecus.JouerAsync(Exiger, Note);
+
+// ============================================================ 15. LES COMMANDES D'INFOGREFFE REÇUES SANS RIG v2 (BaseReceptionInfogreffe.cs, lot 20 du même plan)
+await BancReceptionInfogreffe.JouerAsync(Exiger, Note, racine);
 
 Console.WriteLine();
 if (echecs.Count == 0)

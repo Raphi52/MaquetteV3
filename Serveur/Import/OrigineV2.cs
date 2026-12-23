@@ -143,6 +143,21 @@ public sealed record Reunion(string SourceV2, string Raison)
     public string? TableV2Gardee { get; init; }
 }
 
+/// <summary>
+/// LES LIGNES V2 QUE LA BASE V3 PORTE DEJA (lot 25 du plan-ed72ac5b, 23/12/2026), pour une regle qui CHOISIT une ligne parmi plusieurs : la fiche qui donne sa
+/// personne a un SIREN, l'adresse inconnue gardee. Une base de dev recoit des lignes V2 apres un import : choisie parmi toutes, la ligne gardee pourrait
+/// etre la nouvelle, et la personne deja dans la V3 y serait en double. Le choix prefere donc la ligne en place. Le moteur remplit cette table
+/// (LignesEnPlace.cs) ; elle est vide au premier import, ou le choix ne depend que de la V2.
+/// </summary>
+public static class EnPlace
+{
+    public const string Table = "#EnPlace";
+
+    /// <summary>« 0 si la V3 porte deja cette ligne, <paramref name="apres"/> sinon » : a ajouter au rang d'un choix par MIN. <paramref name="source"/> : l'etiquette de la regle.</summary>
+    public static string Rang(string cible, string source, string cle, long apres)
+        => $"CASE WHEN EXISTS (SELECT 1 FROM {Table} AS enp WHERE enp.TableV3 = N'{cible}' AND enp.TableV2 = N'{source}' AND enp.IdV2 = CAST({cle} AS nvarchar(400))) THEN 0 ELSE {apres} END";
+}
+
 /// <summary>Une colonne V2 non reprise et sa raison. <paramref name="Prevues"/> : la condition (SQL, « {0} ») des valeurs connues qu'on accepte de ne pas
 /// reprendre ; null : la colonne doit etre vide partout, une valeur est un ecart.</summary>
 public sealed record ColonneEcartee(string V2, string Raison, string? Prevues = null)

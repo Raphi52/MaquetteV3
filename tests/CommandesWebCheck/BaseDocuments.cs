@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -81,7 +82,7 @@ internal static class BancDocuments
             foreach (var (nom, valeur) in p) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);
             await cmd.ExecuteNonQueryAsync();
         }
-        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => Executer(greffe.Connexion, sql, p);
+        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(greffe.Connexion, sql, () => Executer(greffe.Connexion, sql, p));
         async Task<string> Valeur(string sql)
         {
             await using var cn = new SqlConnection(greffe.Connexion);
@@ -216,13 +217,11 @@ internal static class BancDocuments
             INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique, IdAdresse) VALUES
                 (3180001, 3180001, '418000001', NULL, 'ALPHA DOCUMENTS SARL', 'RL', 3180801), (3180002, 3180002, '418000002', NULL, 'BETA DOCUMENTS SAS', 'ZZ', 3180802);
             SET IDENTITY_INSERT rcs.Identite OFF;
-            SET IDENTITY_INSERT rec.DossierRcs ON;
-            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-                ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-                SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-                (3180001, 3180001, 'B1', '2019B18001', '418000001', '20190312', 'C', 0, 0, '20190312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                (3180002, 3180002, 'B1', '2021B18002', '418000002', '20210601', 'C', 0, 0, '20210601', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-            SET IDENTITY_INSERT rec.DossierRcs OFF;
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+                (3180001, 3180001, 'B1', '2019B18001', '418000001', '20190312', 'C', 0, '20190312', '1', 0, 0, 0, 0, 0),
+                (3180002, 3180002, 'B1', '2021B18002', '418000002', '20210601', 'C', 0, '20210601', '1', 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rcs.Dossier OFF;
             SET IDENTITY_INSERT rec.Inscription ON;
             INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion) VALUES
                 (3180901, '2020N00001', 'N', 0, '20200101', NULL, 0, 'C', '20200101'),
@@ -464,7 +463,18 @@ internal static class BancDocuments
                    && Doc(coupee, "État d'endettement") is { Imprimer: true, Imprimante: "IMP_B" }
                    && Doc(choisie, "État d'endettement") is { Imprimer: true, Imprimante: "IMP_A" } && Doc(choisie, "Lettre d'accompagnement") is { Imprimante: "IMP_A" },
                 $"pont : couper l'impression est refuse en clair (« {coupee.Message?.Texte} ») ; l'imprimante tapee sur une ligne vaut pour la commande");
+            // LE PROGRAMME FERME PUIS ROUVERT (plan-faba250a, lot 7) : le dossier retenu, le Courriel allume et l'imprimante tapee reviennent, et
+            // c'est la session ROUVERTE qui valide.
+            JsonElement Reprise(SaisieDeSession? saisie) => JsonSerializer.SerializeToElement(saisie ?? new(new { }), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            var rouverte = await EcranCommandesWeb.RouvrirAsync(client, Greffe, Reprise(choisie.Saisie));
+            Exiger(rouverte.Panneau?.Rapprochement?.Retenue is { Code.Length: > 0 } r1 && r1.Code == choisie.Panneau?.Rapprochement?.Retenue?.Code
+                   && Doc(rouverte, "État d'endettement") is { EnvoiParMail: true, Imprimante: "IMP_A" } && Doc(rouverte, "Lettre d'accompagnement") is { EnvoiParMail: false }
+                   && await Etat_(3180405) != "V" && Reprise(rouverte.Saisie).GetRawText() == Reprise(choisie.Saisie).GetRawText(),
+                $"reprise : le dossier, le Courriel et l'imprimante reviennent, rien n'est valide tout seul ({rouverte.Panneau?.Rapprochement?.Retenue?.Code}, « {rouverte.Message?.Texte} »)");
+            EcranCommandesWeb.Fermer(vue.Session);
+            vue = rouverte;
             var validee =await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Decider", V("Valider"));
+            Exiger(validee.Saisie is null, "reprise : validee, il n'y a plus rien a garder");
             var editionsH = await Editions(3180405);
             Exiger(validee.Message is { Severite: "succes" } && await Etat_(3180405) == "V"
                    && string.Join(" / ", editionsH) == $"EFORMA1_3_IMP|(null)|(null)|IMP_A|FILE_BANC|{neuf}|1|IMP_A / LOT2_ETAT_END_RSM|RCS|{Defaut}|IMP_A|FILE_BANC|{neuf}|1|-"

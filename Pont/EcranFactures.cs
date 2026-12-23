@@ -10,13 +10,7 @@ namespace RigV3Desktop.Pont;
 /// ses autres factures sur l'affaire -- l'ecran en tire « Encaisse » et le reste (null hors base).</summary>
 public sealed record DemandeFacturee(string Numero, string Client, string? Nom = null, string? Adresse = null, decimal? Solde = null,
                                      string Mode = LectureEcransMain.Demo, string? Message = null, string Facture = "",
-                                     ArticleDeFacture[]? Articles = null, decimal? Encaisse = null, decimal? AutresFactures = null)
-{
-    public SaisieFacture? Brouillon { get; init; }
-}
-
-/// <summary>État de la vue entre deux fenêtres de la même session, jamais transmis au serveur.</summary>
-public sealed record SaisieFacture(string Texte, double Montant, string[] Selection, string? Ouverte, string[] Retires, bool Focus);
+                                     ArticleDeFacture[]? Articles = null, decimal? Encaisse = null, decimal? AutresFactures = null);
 
 /// <summary>
 /// Pont de l'ecran PROC_FACTURE (web/src/ecrans/EcranFactures.tsx).
@@ -52,38 +46,7 @@ public static class EcranFactures
     /// demande portee par ce dossier.
     /// </summary>
     [JSInvokable("EcranFactures.DemandeDe")]
-    public static async Task<DemandeFacturee?> DemandeDe(string? dossier)
-    {
-        var session = Session;
-        var greffe = SessionAgent.CodeGreffe;
-        var demande = await DemandeDeAsync(ClientServeur.Actif, greffe, dossier);
-        if (session is null || !ReferenceEquals(session, Session) || !Saisies.TryGetValue(session, out var saisies)
-            || !saisies.TryGetValue(new(greffe, dossier, demande?.Numero ?? "", demande?.Facture ?? ""), out var brouillon))
-            return demande;
-        return (demande ?? new DemandeFacturee("", "")) with { Brouillon = brouillon };
-    }
-
-    // Une nouvelle WebView ne partage pas les états React. L'identité de session, détenue par le poste,
-    // cloisonne les fenêtres et libère les brouillons quand l'agent quitte sa session.
-    private sealed record Cle(string? Greffe, string? Dossier, string Demande, string Facture);
-    private static readonly object Demo = new();
-    private static object? Session => ClientServeur.Actif is null ? Demo : SessionAgent.Identite;
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<Cle, SaisieFacture>> Saisies = new();
-
-    [JSInvokable("EcranFactures.Memoriser")]
-    public static void Memoriser(string? dossier, string demande, string facture, SaisieFacture saisie)
-    {
-        if (Session is not { } session) return;
-        Saisies.GetOrCreateValue(session)[new(SessionAgent.CodeGreffe, dossier, demande, facture)] = saisie;
-    }
-
-    /// <summary>« Repartir à vide » (web/src/plan/Procedure.tsx) : la saisie mémorisée de cette demande ne revient plus.</summary>
-    [JSInvokable("EcranFactures.Oublier")]
-    public static void Oublier(string? dossier, string demande, string facture)
-    {
-        if (Session is { } session && Saisies.TryGetValue(session, out var saisies))
-            saisies.Remove(new(SessionAgent.CodeGreffe, dossier, demande, facture));
-    }
+    public static Task<DemandeFacturee?> DemandeDe(string? dossier) => DemandeDeAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, dossier);
 
     /// <summary>
     /// « Valider » la facture de la demande tarifée <paramref name="demande"/> (son numéro, celui de <see cref="DemandeDeAsync"/>) :

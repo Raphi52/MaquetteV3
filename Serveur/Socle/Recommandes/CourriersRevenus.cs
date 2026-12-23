@@ -89,9 +89,9 @@ internal static class CourriersRevenus
                    s.Id, s.NumeroGestion, e.Civilite, e.Denomination, e.Prenom, s.DateRadiation, s.DateCessation,
                    a.NumeroVoie, a.ComplementNumero, a.TypeVoie, a.NomVoie, a.SuiteAdresse, a.CodePostal, a.Localite
             FROM v2.DEMANDE AS d
-            LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-            LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-            LEFT JOIN rec.Adresse AS a ON a.Id = e.IdAdresse
+            LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+            LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
             WHERE d.DMND_ID_DMND = @id
             """, cn, tx);
         lecture.Parameters.AddWithValue("@id", idDemande.Value);

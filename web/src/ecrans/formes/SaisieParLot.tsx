@@ -11,17 +11,20 @@
 // Lots) : aucune regle metier n'est recopiee ici. Chaque ligne rend son resultat : ecrite (verrouillee, son message), ou refusee en
 // rouge -- ses champs en rouge quand l'ecrivain les nomme, sinon la ligne avec son message. Les lignes refusees restent dans la grille :
 // corrigees, « Valider le lot » ne renvoie qu'elles (une ligne ecrite ne repart jamais).
+// LE PROGRAMME ROUVERT (plan-faba250a, lot 3, 22/12/2026) : les champs communs, le collage et les lignes A ECRIRE reviennent, dans le meme lot (son
+// identifiant). Une ligne ecrite, un compte rendu, une erreur restent a l'ecran mais ne se gardent pas ; une ligne venue de la liste garde
+// l'identifiant de celle-ci, jamais son nom. Parties sans reponse (RIG ferme pendant l'envoi), elles sont « À vérifier », et ne repartent que sur « Renvoyer ».
 
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useBrouillon } from '../../brouillons'
+import { useBrouillon, useFinDeSaisie, useRepere } from '../../brouillons'
 import { appeler } from '../../pont'
 import { BarreSelection, EnteteListe, ListeModerne, PiedListe, PointEtat, type Teinte } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
 import { EcranVisible } from '../../plan/visibilite'
 import {
   SAISIES_QUI_RESTENT,
-  Annonce, ChampSaisie, Provenance, Sections, TableLignes, actionsCopieLignes, cleChamp, controleChamp, controlerSections, estNumeroGestion,
-  estSiren, manquantes, obligatoire, partiesDe, refus, saisissable, useAnnonce, useCocheesVisibles, useErreurs, versLaBase,
+  Annonce, ChampSaisie, Provenance, Sections, TableLignes, actionsCopieLignes, cleChamp, clesDesLignes, controleChamp, controlerSections, estNumeroGestion,
+  estSiren, manquantes, objetDeCle, obligatoire, partiesDe, refus, resultatInconnu, saisissable, sansFichiers, useAnnonce, useCocheesVisibles, useEnvois, useErreurs, versLaBase,
   type Erreurs, type LignesTenues, type ResultatGesteVue, type Saisies,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
@@ -85,18 +88,24 @@ function valeurMontree(x: ChampLigne, l: LigneEcranVue): string {
 }
 
 /** Ou en est une ligne du lot. */
-type EtatRang = 'a-valider' | 'verifiee' | 'ecrite' | 'refusee' | 'demonstration'
+type EtatRang = 'a-valider' | 'verifiee' | 'ecrite' | 'refusee' | 'demonstration' | 'interrompue'
 const ETATS: Record<EtatRang, { libelle: string; teinte: Teinte }> = {
   'a-valider': { libelle: 'À valider', teinte: 'gris' },
   verifiee: { libelle: 'Contrôles passés', teinte: 'bleu' },
   ecrite: { libelle: 'Écrite', teinte: 'vert' },
   refusee: { libelle: 'À corriger', teinte: 'rouge' },
   demonstration: { libelle: 'Démonstration', teinte: 'orange' },
+  interrompue: { libelle: 'À vérifier', teinte: 'orange' },
 }
 
-/** Une ligne de la grille : son repere (rendu avec son resultat), ses valeurs propres, la ligne cochee d'ou elle vient. erreurs : par cle de
- *  champ par ligne, et '' pour la ligne entiere. */
-interface Rang { cle: string; valeurs: Saisies; repere?: string; etat: EtatRang; message?: string; erreurs: Erreurs }
+/** Une ligne du lot : son repere (rendu avec son resultat : L1, L2... dans l'ordre d'ajout), ses valeurs propres, la cle de la ligne cochee d'ou
+ *  elle vient (clesDesLignes). C'est ce qui se garde. */
+interface LigneDuLot { cle: string; valeurs: Saisies; ligne?: string }
+/** Ce que le dernier envoi en a dit. erreurs : par cle de champ par ligne, et '' pour la ligne entiere. */
+interface CompteRenduLigne { etat: EtatRang; message?: string; erreurs: Erreurs }
+/** Une ligne de la grille ; repere : la ligne cochee, telle que la liste la montre. */
+interface Rang extends LigneDuLot, CompteRenduLigne { repere?: string }
+const numeroDe = (r: LigneDuLot) => Number(r.cle.slice(1))
 
 const remplies = (s: Saisies) => Object.fromEntries(Object.entries(s).filter(([, v]) => v.trim() !== ''))
 const pluriel = (n: number, un: string, des: string) => `${n} ${n > 1 ? des : un}`
@@ -135,15 +144,37 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   const parLigne = useMemo(() => champsParLigne(d), [d])
   const communesEtapes = useMemo(() => etapesCommunes(d, parLigne), [d, parLigne])
   const groupe = d.groupes[0] ?? d.titre
-  const [communes, poserCommunes] = useBrouillon<Saisies>('lot : champs communs', {}, SAISIES_QUI_RESTENT)
-  const [rangs, poserRangs] = useBrouillon<Rang[]>('lot : lignes', [], { commence: (lignes) => lignes.some((r) => r.etat !== 'ecrite') })
+  const [communes, poserCommunes] = useBrouillon<Saisies>('lot : champs communs', {}, { ...SAISIES_QUI_RESTENT, jamaisGarde: sansFichiers(etapes) })
+  const [aEcrire, poserAEcrire] = useBrouillon<LigneDuLot[]>('lot : lignes', [])
+  // Les lignes ecrites restent sous les yeux de l'agent, verrouillees ; elles ne reviennent pas.
+  const [ecritesIci, poserEcrites] = useState<LigneDuLot[]>([])
+  const [comptesRendus, poserComptesRendus] = useState<Readonly<Record<string, CompteRenduLigne>>>({})
+  const envois = useEnvois('lot : lignes : envoi')
+  const finir = useFinDeSaisie()
   const [collage, poserCollage] = useBrouillon('lot : collage', '')
-  const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
   // La liste du greffe se filtre comme celle de la fiche par lot (plan-d19f5870, lot 7) : les lignes cochees sont resserrees sur les
   // lignes affichees, un filtre ne laisse jamais une ligne masquee partir dans le lot.
-  const [texte, poserTexte] = useState('')
-  const { visibles, filtre, facettes } = useRechercheEtFacettes(d, lues, texte, SANS_CRITERE)
-  const choisies = useCocheesVisibles(visibles, cochees, poserCochees)
+  const [texte, poserTexte] = useRepere('lot : recherche', '')
+  const { visibles, filtre, etablie, facettes } = useRechercheEtFacettes(d, lues, texte, SANS_CRITERE, { garde: 'lot : filtres' })
+  // Toute ligne se coche (voir la liste, plus bas). Cocher ne commence pas la saisie : c'est l'ajouter au lot.
+  const coches = useCocheesVisibles('lot : lignes à ajouter', lues, visibles, etablie, { cochable: () => true, commence: false })
+  const { choisies } = coches
+  // Ce que montre la ligne cochee d'ou vient une ligne du lot : relue dans la liste, ou telle que l'agent l'a cochee.
+  const reperesIci = useRef(new Map<string, string>())
+  const repereDe = (l: LigneEcranVue) => (l.precisions ? `${l.nom} · ${l.precisions}` : l.nom)
+  const cles = clesDesLignes(vue, lignes)
+  const repere = (cle: string): string => {
+    const lue = lignes.find((l) => cles.get(l.i) === cle)
+    if (lue) reperesIci.current.set(cle, repereDe(lue))
+    return reperesIci.current.get(cle) ?? (etablie ? `${objetDeCle(cle)?.id ?? 'Ligne cochée'}, plus dans la liste` : '…')
+  }
+  const interrompu = (r: LigneDuLot) => envois.interrompues.includes(r.cle)
+  const rangs: Rang[] = [
+    ...aEcrire.map((r): Rang => ({ ...r, ...(interrompu(r)
+      ? { etat: 'interrompue', erreurs: {}, message: 'Envoi resté sans réponse : vérifiez dans les saisies du greffe si elle est écrite, puis retirez-la ou renvoyez-la.' }
+      : comptesRendus[r.cle] ?? { etat: 'a-valider', erreurs: {} }) })),
+    ...ecritesIci.map((r): Rang => ({ ...r, erreurs: {}, ...comptesRendus[r.cle], etat: 'ecrite' })),
+  ].sort((a, b) => numeroDe(a) - numeroDe(b)).map((r) => (r.ligne === undefined ? r : { ...r, repere: repere(r.ligne) }))
   const [occupe, poserOccupe] = useState(false)
   const [facultativesOuvertes, poserFacultativesOuvertes] = useState(false)
   const [annonce, annoncer] = useAnnonce()
@@ -153,7 +184,8 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   // rouge corrigee puis revalidee rejoint les lignes deja ecrites (la demande mere et la facture uniques d'un lot d'inscriptions, PROC_CINSM.cs:
   // 382-438). Avant, le pont en tirait un a chaque clic (Pont/EcranGenere.cs, Guid.NewGuid) : la ligne corrigee partait dans un autre lot. Un envoi
   // FERME le lot quand l'ecran ne retient aucune ligne en rouge ; toutes ses lignes ecrites, le lot suivant prend un nouvel identifiant.
-  const identifiantLot = useRef(crypto.randomUUID())
+  // Il est garde : rouvert apres une fermeture, le lot commence est toujours le meme. Vide : aucun envoi n'est encore parti.
+  const [identifiantLot, poserIdentifiantLot] = useRepere('lot : identifiant', '')
   // Apres un envoi qui laisse des lignes en rouge : l'agent sur la premiere (useErreurs ne suit que les champs communs).
   const [tour, poserTour] = useState(0)
   useEffect(() => {
@@ -163,15 +195,18 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
     cible?.scrollIntoView?.({ block: 'center' })
   }, [tour, rouges.racine])
 
-  const neuf = (valeurs: Saisies, repere?: string): Rang =>
-    ({ cle: `L${++suivant.current}`, valeurs, ...(repere ? { repere } : {}), etat: 'a-valider', erreurs: {} })
+  const neuf = (valeurs: Saisies, ligne?: string): LigneDuLot => {
+    // Apres celles qui sont revenues : deux lignes de meme repere se corrigeraient ensemble.
+    suivant.current = Math.max(suivant.current, ...rangs.map(numeroDe)) + 1
+    return { cle: `L${suivant.current}`, valeurs, ...(ligne ? { ligne } : {}) }
+  }
   const memesValeurs = (a: Saisies, b: Saisies) => parLigne.every((x) => (a[x.cle] ?? '').trim() === (b[x.cle] ?? '').trim())
   // Ajoute des lignes au lot ; une ligne identique a une ligne deja la (memes champs par ligne) n'est pas ajoutee deux fois.
-  const ajouter = (neuves: Rang[]): number => {
-    const gardees: Rang[] = []
+  const ajouter = (neuves: LigneDuLot[]): number => {
+    const gardees: LigneDuLot[] = []
     for (const r of neuves)
-      if (![...rangs, ...gardees].some((x) => memesValeurs(x.valeurs, r.valeurs) && (x.repere ?? '') === (r.repere ?? ''))) gardees.push(r)
-    poserRangs((avant) => [...avant, ...gardees])
+      if (![...rangs, ...gardees].some((x) => memesValeurs(x.valeurs, r.valeurs) && x.ligne === r.ligne)) gardees.push(r)
+    poserAEcrire((avant) => [...avant, ...gardees])
     return neuves.length - gardees.length
   }
 
@@ -186,15 +221,17 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   const ajouterCochees = () => {
     const doublons = ajouter(choisies.map((l) =>
       neuf(Object.fromEntries(parLigne.map((x) => [x.cle, valeurMontree(x, l)]).filter(([, v]) => v !== '')),
-        l.precisions ? `${l.nom} · ${l.precisions}` : l.nom)))
-    poserCochees(new Set())
+        cles.get(l.i))))
+    coches.vider()
     annoncer(`${pluriel(choisies.length - doublons, 'ligne cochée ajoutée', 'lignes cochées ajoutées')} au lot${doublons > 0 ? ` ; ${pluriel(doublons, 'doublon ignoré', 'doublons ignorés')}` : ''}.`)
   }
   // Corriger une ligne efface son rouge (le champ, et le refus de la ligne entiere) : elle repart au prochain envoi.
-  const changerRang = (cle: string, champ: string, v: string) => poserRangs((avant) => avant.map((r) => r.cle !== cle ? r : {
-    ...r, valeurs: { ...r.valeurs, [champ]: v }, etat: 'a-valider',
-    erreurs: Object.fromEntries(Object.entries(r.erreurs).filter(([k]) => k !== champ && k !== '')),
-  }))
+  const changerRang = (cle: string, champ: string, v: string) => {
+    poserAEcrire((avant) => avant.map((r) => (r.cle === cle ? { ...r, valeurs: { ...r.valeurs, [champ]: v } } : r)))
+    poserComptesRendus((avant) => ({ ...avant, [cle]: {
+      ...avant[cle], etat: 'a-valider', erreurs: Object.fromEntries(Object.entries(avant[cle]?.erreurs ?? {}).filter(([k]) => k !== champ && k !== '')),
+    } }))
+  }
   const changerCommun = (cle: string, v: string) => {
     poserCommunes((avant) => ({ ...avant, [cle]: v }))
     rouges.retirer(cle, cle.split(' › ')[0]!)
@@ -223,7 +260,7 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
         if (!Object.keys(e).some((k) => k.startsWith(`${titre} › `))) e[titre] = obligatoire(titre)
     return e
   }
-  const vide = (r: Rang) => !r.repere && parLigne.every((x) => (r.valeurs[x.cle] ?? '').trim() === '')
+  const vide = (r: Rang) => r.ligne === undefined && parLigne.every((x) => (r.valeurs[x.cle] ?? '').trim() === '')
   const controlerRang = (r: Rang): Erreurs => {
     const e: Record<string, string> = {}
     const allegee = decision || reprend(r)
@@ -265,7 +302,12 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
 
   const envoyer = async (verifier: boolean) => {
     const geste = verifier ? 'Vérifier' : 'Valider le lot'
-    const aJouer = rangs.filter((r) => r.etat !== 'ecrite' && !vide(r))
+    const aJouer = rangs.filter((r) => r.etat !== 'ecrite' && r.etat !== 'interrompue' && !vide(r))
+    const aVerifier = rangs.filter((r) => r.etat === 'interrompue').length
+    if (aJouer.length === 0 && aVerifier > 0) {
+      annoncer({ refus: `${geste} : ${pluriel(aVerifier, 'ligne à vérifier', 'lignes à vérifier')} d’abord, dans les saisies du greffe ; rien n’est envoyé.` })
+      return
+    }
     if (aJouer.length === 0) {
       annoncer({ refus: `${geste} : aucune ligne à envoyer — collez des numéros, ajoutez une ligne ou cochez des lignes de la liste.` })
       return
@@ -282,7 +324,8 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
       if (Object.keys(e).length > 0) fautives.set(r.cle, e)
     }
     const parties = aJouer.filter((r) => !fautives.has(r.cle))
-    poserRangs((avant) => avant.map((r) => fautives.has(r.cle) ? { ...r, etat: 'refusee', erreurs: fautives.get(r.cle)!, message: 'À corriger avant l’envoi.' } : r))
+    poserComptesRendus((avant) => ({ ...avant, ...Object.fromEntries([...fautives].map(([cle, erreurs]) =>
+      [cle, { etat: 'refusee', erreurs, message: 'À corriger avant l’envoi.' } satisfies CompteRenduLigne])) }))
     const nonParties = fautives.size > 0 ? ` ; ${pluriel(fautives.size, 'ligne à corriger', 'lignes à corriger')}, en rouge, non ${fautives.size > 1 ? 'envoyées' : 'envoyée'}` : ''
     if (parties.length === 0) {
       annoncer({ refus: `${geste} : ${pluriel(fautives.size, 'ligne à corriger', 'lignes à corriger')}, en rouge : rien n’est envoyé.` })
@@ -295,35 +338,44 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
     }
     poserOccupe(true)
     // Cet envoi ferme le lot si l'ecran ne retient aucune ligne : le serveur le dit a la derniere ligne, si toutes celles d'avant sont ecrites.
-    const fin = fautives.size === 0
+    const fin = fautives.size === 0 && aVerifier === 0
+    const identifiant = identifiantLot || crypto.randomUUID()
+    if (!verifier) { poserIdentifiantLot(identifiant); envois.partir(parties.map((r) => r.cle)) }
     let lot: ResultatLotVue | null
     try {
       lot = await appeler<ResultatLotVue>('EcranGenere.Lot', d.code, groupe, 'Creer', null, remplies(communes),
-        parties.map((r) => ({ cle: r.cle, ids: [], valeurs: remplies(r.valeurs) })), verifier, identifiantLot.current, fin)
+        parties.map((r) => ({ cle: r.cle, ids: [], valeurs: remplies(r.valeurs) })), verifier, identifiant, fin)
     } catch {
       lot = null
     } finally {
       poserOccupe(false)
     }
+    const ecritesDuLot = new Set(verifier ? [] : lot?.lignes.filter((x) => x.resultat.fait).map((x) => x.cle))
+    if (ecritesDuLot.size > 0) {
+      finir()
+      poserAEcrire((avant) => avant.filter((r) => !ecritesDuLot.has(r.cle)))
+      poserEcrites((avant) => [...avant, ...parties.filter((r) => ecritesDuLot.has(r.cle)).map(({ cle, valeurs, ligne }) => ({ cle, valeurs, ...(ligne ? { ligne } : {}) }))])
+    }
+    const enDoute = lot?.lignes.filter((x) => resultatInconnu(x.resultat)).map((x) => x.cle) ?? []
+    if (!verifier) { envois.revenir(parties.map((r) => r.cle).filter((c) => !enDoute.includes(c))); envois.douter(enDoute) }
     if (lot === null) { annoncer(refus(geste, ': le pont n’a pas répondu, rien n’est enregistré')); return }
 
     const parCle = new Map(lot.lignes.map((x) => [x.cle, x.resultat]))
     const communesFautives: Record<string, string> = {}
     let ecrites = 0, verifiees = 0, refusees = 0, demonstrations = 0
-    const apres = (r: Rang): Rang => {
+    const apres = (r: Rang): CompteRenduLigne => {
       const res = parCle.get(r.cle)
-      if (!res) return r
-      if (res.sansEcrivain) { demonstrations++; return { ...r, etat: 'demonstration', message: res.message, erreurs: {} } }
-      if (res.fait) { ecrites++; return { ...r, etat: 'ecrite', message: res.message, erreurs: {} } }
-      if (res.controlesPasses) { verifiees++; return { ...r, etat: 'verifiee', message: res.message, erreurs: {} } }
+      if (!res) return { etat: r.etat, erreurs: r.erreurs, ...(r.message ? { message: r.message } : {}) }
+      if (res.sansEcrivain) { demonstrations++; return { etat: 'demonstration', message: res.message, erreurs: {} } }
+      if (res.fait) { ecrites++; return { etat: 'ecrite', message: res.message, erreurs: {} } }
+      if (res.controlesPasses) { verifiees++; return { etat: 'verifiee', message: res.message, erreurs: {} } }
       refusees++
       const { ligne, communes: c } = repartir(res)
       Object.assign(communesFautives, c)
-      return { ...r, etat: 'refusee', message: res.message, erreurs: ligne }
+      return { etat: 'refusee', message: res.message, erreurs: ligne }
     }
-    // Compte sur les lignes envoyees (le meme calcul que la grille, fait une fois).
-    const misesAJour = new Map(parties.map((r) => [r.cle, apres(r)]))
-    poserRangs((avant) => avant.map((r) => misesAJour.get(r.cle) ?? r))
+    const rendus = Object.fromEntries(parties.map((r) => [r.cle, apres(r)]))
+    poserComptesRendus((avant) => ({ ...avant, ...rendus }))
     if (Object.keys(communesFautives).length > 0) rouges.poser(Object.fromEntries(
       Object.entries(communesFautives).filter(([cle]) => communesEtapes.some((e) => cle.startsWith(`${e.titre} › `)))))
     const faits = verifier
@@ -334,12 +386,12 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
     const texte = `${geste} : ${faits}${refusDuLot}${nonParties}${demo}.${verifier ? ' Rien n’est écrit.' : ''}`
     annoncer(refusees + fautives.size + demonstrations > 0 ? { refus: texte } : texte)
     // Le lot est ferme : toutes ses lignes ecrites. Les lignes ajoutees ensuite forment un nouveau lot.
-    if (!verifier && fin && ecrites > 0 && refusees + demonstrations === 0) identifiantLot.current = crypto.randomUUID()
+    if (!verifier && fin && ecrites > 0 && refusees + demonstrations === 0) poserIdentifiantLot('')
     if (refusees + fautives.size > 0) poserTour((t) => t + 1)
     if (ecrites > 0) relire()
   }
 
-  const retirer = (cle: string) => poserRangs((avant) => avant.filter((r) => r.cle !== cle))
+  const retirer = (cle: string) => { poserAEcrire((avant) => avant.filter((r) => r.cle !== cle)); envois.revenir([cle]) }
   // Les etapes communes FACULTATIVES (Pieces jointes, Facturation... de PROC_DCA) se replient. fix-ok: mesure sur le bureau cache le
   // 03/12/2026 (fenetre 1500 x 1000, PROC_DCA par lot) : depliees, elles mettaient la liste a coller a y = 1 370 px (arbre
   // d'accessibilite, « Liste à coller » hors ecran) et la grille plus bas encore, rien du lot a la vue. Elles s'ouvrent d'elles-memes quand l'une a un champ rempli ou en
@@ -370,11 +422,13 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
         {parLigne.map((x) => (
           <td key={x.cle} className={r.erreurs[x.cle] ? 'rig-eg-parlot__cellule rig-eg-parlot__cellule--erreur' : 'rig-eg-parlot__cellule'}>
             <ChampSaisie compact champ={{ ...x.champ, libelle: `${x.champ.libelle}, ligne ${k + 1}` }} valeur={r.valeurs[x.cle] ?? ''}
-                         lecture={ecrite || occupe} erreur={r.erreurs[x.cle]} changer={(v) => changerRang(r.cle, x.cle, v)} />
+                         lecture={ecrite || occupe || r.etat === 'interrompue'} erreur={r.erreurs[x.cle]} changer={(v) => changerRang(r.cle, x.cle, v)} />
           </td>
         ))}
         <td><PointEtat teinte={ETATS[r.etat].teinte}>{ETATS[r.etat].libelle}</PointEtat></td>
         <td className="rig-lm-cellule-menu">
+          {r.etat === 'interrompue' && <button type="button" className="rig-lm-outil" aria-label={`Renvoyer la ligne ${k + 1}`} title="Elle repartira avec le lot"
+                                               disabled={occupe} onClick={() => envois.revenir([r.cle])}>Renvoyer</button>}
           {!ecrite && <button type="button" className="rig-lm-outil" aria-label={`Retirer la ligne ${k + 1}`} title="Retirer du lot"
                               disabled={occupe} onClick={() => retirer(r.cle)}>✕</button>}
         </td>
@@ -382,7 +436,7 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
       erreurLigne
         ? <tr key={`${r.cle}-erreur`} className="rig-eg-ligne-erreur"><td colSpan={nbColonnes}><span className="rig-eg-ligne__erreur">{erreurLigne}</span></td></tr>
         : null,
-      (ecrite || r.etat === 'verifiee' || r.etat === 'demonstration') && r.message
+      (ecrite || r.etat === 'verifiee' || r.etat === 'demonstration' || r.etat === 'interrompue') && r.message
         ? <tr key={`${r.cle}-message`} className="rig-eg-parlot__message"><td colSpan={nbColonnes}>{r.message}</td></tr>
         : null,
     ]
@@ -436,10 +490,10 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
           </div>
           <Annonce texte={annonce} />
           <PiedListe>
-            <button type="button" className="rig-lm-outil" disabled={occupe} onClick={() => poserRangs((avant) => [...avant, neuf({})])}>Ajouter une ligne</button>
+            <button type="button" className="rig-lm-outil" disabled={occupe} onClick={() => { const ligne = neuf({}); poserAEcrire((avant) => [...avant, ligne]) }}>Ajouter une ligne</button>
             {ecrites > 0 && (
               <button type="button" className="rig-lm-outil" disabled={occupe}
-                      onClick={() => poserRangs((avant) => avant.filter((r) => r.etat !== 'ecrite'))}>Retirer les lignes écrites</button>
+                      onClick={() => poserEcrites([])}>Retirer les lignes écrites</button>
             )}
             <span className="rig-eg-espace" />
             <button type="button" className="rig-lm-outil" disabled={occupe} onClick={() => void envoyer(true)}
@@ -461,14 +515,11 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
             ligne. fix-ok: mesure sur le bureau cache le 04/12/2026 (PROC_DCA, copie de dev 3801) -- les 829 demandes DCA etaient toutes figees
             (reclamation, depose, refuse) : aucune ne se cochait, le pre-remplissage ne servait jamais. */}
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length}
-                     cases={{
-                       cochees, cochable: () => true,
-                       basculer: (i) => poserCochees((avant) => { const s = new Set(avant); if (!s.delete(i)) s.add(i); return s }),
-                       toutes: (cocher) => poserCochees(cocher ? new Set(visibles.map((l) => l.i)) : new Set()),
-                     }} />
+                     cases={coches} />
+        {coches.reprise}
         {/* La barre noire de selection sous la liste, a la place du bouton du pied (decision du 09/12/2026 avec le chef du plan-0b5d53ce,
             conv-2427). */}
-        <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())}
+        <BarreSelection nombre={choisies.length} vider={coches.vider}
                         actions={[{ libelle: 'Ajouter les lignes cochées au lot', fort: true, agir: ajouterCochees },
                                   ...actionsCopieLignes(d, () => choisies)]} />
       </ListeModerne>

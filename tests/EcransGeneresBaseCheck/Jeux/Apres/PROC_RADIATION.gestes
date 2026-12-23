@@ -1,0 +1,112 @@
+# Les radiations validées de « Radiation d'une entreprise » (EcrivainRadiationRcs.cs), une par processus de RIG v2, comparées aux lignes de RIG_DEV. Dossiers : PROC_RADIATION.sql.
+# RA1 : gratuite ; l'établissement du commerçant reste ouvert ; annonce B0010 à son nom, avec la cessation.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201101
+valeur: Radiation › Date d'effet = 2025-12-31
+resultat: fait
+contient: sans facture : la radiation d'un commerçant est gratuite
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), '|', CASE WHEN CONVERT(date, DateRadiation) = ModifieLe AND DateMajInfogreffe = ModifieLe AND DateMajIntergreffe = ModifieLe THEN 'jour' ELSE '-' END) FROM rcs.Dossier WHERE Id = 9120101 => 5|20251231|jour
+controle: SELECT CONCAT(m.TypeMention, '|', REPLACE(m.Texte, CONVERT(char(10), GETDATE(), 103), 'JOUR'), '|', e.TypeEvenement, '|', ISNULL(e.Texte, '-'), '|', i.TypeInscription, LEFT(i.NumeroChrono, 1), a.EtatAction) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.IdDossier = 9120101 => RADI|Radiation en date du JOUR - Cessation totale d'activité à compter du 31/12/2025|RADI|Radiation suite à cessation totale d'activité du 31/12/2025|RF1
+controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, ISNULL(ETBLS_ETAT_ETBLS_CFE, '-'), ISNULL(ETBLS_DESTINATION_ETBLS_CFE, '-'), CONVERT(int, ETBLS_SUPPRIME)), ' ') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 9120101 => EPP--0
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_STATUT_RCS, '|', ISNULL(x.BDCRCX_DENOMINATION_USAGE, x.BDCRCX_PATRONYME), '|', CONVERT(int, x.BDCRCX_RADIATION), '|', CONVERT(char(8), x.BDCRCX_DATE_CESSATION_ACTIVITE, 112), '|', ISNULL(x.BDCRCX_ID_ADRBS_SP, x.BDCRCX_ID_ADRBS_EP)) FROM rcs.Action AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.IdDossier = 9120101 => B0010|RADPP|A|RADIE|1|20251231|9120001
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE, CASE WHEN LGEDT_DIFFERE = 1 THEN 'd' ELSE '' END), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 9120101 => EFORMA1_1_IMP 1x1d, KBISXML_1_PDF 3x1d
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', RIGHT(DMND_LES_NUMEROS, 1), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = 'D2691201101')) FROM v2.DEMANDE WHERE DMND_ID_DMND = 9120101 => V|2021A91211|-|0
+---
+# RB1, clôture de liquidation : le dépôt des actes et son certificat, l'établissement principal fermé, le siège gardé, la cessation d'avant gardée.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201102
+valeur: Radiation › Motif = RAPM — clôture de la liquidation
+valeur: Radiation › Date d'effet = 2025-12-31
+valeur: Actes déposés › Actes déposés = [{"Pièce": "AGE", "Date de l'acte": "30/12/2025"}, {"Pièce": "CCLO", "Date de l'acte": ""}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), '|', CASE WHEN CONVERT(date, DateRadiation) = ModifieLe AND DateMajInfogreffe = ModifieLe AND DateMajIntergreffe = ModifieLe THEN 'jour' ELSE '-' END) FROM rcs.Dossier WHERE Id = 9120102 => 5|20251130|jour
+controle: SELECT CONCAT(m.TypeMention, '|', REPLACE(m.Texte, CONVERT(char(10), GETDATE(), 103), 'JOUR'), '|', e.TypeEvenement, '|', ISNULL(e.Texte, '-'), '|', i.TypeInscription, LEFT(i.NumeroChrono, 1), a.EtatAction) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.IdDossier = 9120102 => RAPM|Radiation en date du JOUR - Clôture des opérations de liquidation 31/12/2025 (Assemblée générale en date du 30/12/2025).|RAPM|Radiation de la personne morale du 31/12/2025|RF1
+controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, ISNULL(ETBLS_ETAT_ETBLS_CFE, '-'), ISNULL(ETBLS_DESTINATION_ETBLS_CFE, '-'), CONVERT(int, ETBLS_SUPPRIME)), ' ') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 9120102 => SPM--0 EPMFF0
+controle: SELECT CONCAT(p.CategorieDepot, '|', STRING_AGG(CONCAT(c.TypeActe, ':', c.Description), ',') WITHIN GROUP (ORDER BY c.Ordre)) FROM rcs.Action AS a JOIN rcs.Depot AS p ON p.Id = a.IdDepot JOIN rcs.ActeDepose AS c ON c.IdDepot = p.Id WHERE a.Id = 9120102 GROUP BY p.CategorieDepot => A|AGE:Procès-verbal d'assemblée générale extraordinaire du 30/12/2025,CCLO:Comptes de clôture
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_STATUT_RCS, '|', ISNULL(x.BDCRCX_DENOMINATION_USAGE, x.BDCRCX_PATRONYME), '|', CONVERT(int, x.BDCRCX_RADIATION), '|', CONVERT(char(8), x.BDCRCX_DATE_CESSATION_ACTIVITE, 112), '|', ISNULL(x.BDCRCX_ID_ADRBS_SP, x.BDCRCX_ID_ADRBS_EP)) FROM rcs.Action AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.IdDossier = 9120102 => B0020|RADPM|B|RADIATION BETA|1||9120001
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE, CASE WHEN LGEDT_DIFFERE = 1 THEN 'd' ELSE '' END), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 9120102 => EFORMA1_1_IMP 1x1d, FACT_3_IMP 2x1d, KBISXML_1_PDF 3x3d, CDAS_1_IMP 6x1d
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2691201102' => 26-RCRPMx1, 26-52x1
+---
+# RB2 : l'établissement secondaire fermé, la notification facturée, aucune annonce.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201103
+valeur: Radiation › Motif = RAPM2 — fermeture de l'établissement secondaire
+valeur: Radiation › Date d'effet = 2025-12-31
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), '|', CASE WHEN CONVERT(date, DateRadiation) = ModifieLe AND DateMajInfogreffe = ModifieLe AND DateMajIntergreffe = ModifieLe THEN 'jour' ELSE '-' END) FROM rcs.Dossier WHERE Id = 9120103 => 5|20251231|jour
+controle: SELECT CONCAT(m.TypeMention, '|', REPLACE(m.Texte, CONVERT(char(10), GETDATE(), 103), 'JOUR'), '|', e.TypeEvenement, '|', ISNULL(e.Texte, '-'), '|', i.TypeInscription, LEFT(i.NumeroChrono, 1), a.EtatAction) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.IdDossier = 9120103 => RAPM2|Radiation en date du JOUR par suite de cessation complète d'activité, dans le ressort du Tribunal où la société est immatriculée à titre secondaire, à compter du 31/12/2025|RAPM2|Radiation de la personne morale 2 du 31/12/2025|RF2
+controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, ISNULL(ETBLS_ETAT_ETBLS_CFE, '-'), ISNULL(ETBLS_DESTINATION_ETBLS_CFE, '-'), CONVERT(int, ETBLS_SUPPRIME)), ' ') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 9120103 => SPM--0 ESMFF0
+controle: SELECT COUNT(IdAnnonceBodacc) FROM rcs.Action WHERE IdDossier = 9120103 => 0
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2691201103' => 26-RCRPMx1, 26-47x1, 26-49x1
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE, CASE WHEN LGEDT_DIFFERE = 1 THEN 'd' ELSE '' END), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 9120103 => EFORMA1_1_IMP 1x1d, FACT_3_IMP 2x1d, KBISXML_1_PDF 3x3d, ANOTIF_1_IMP 6x1
+---
+# RD1, transmission universelle : sans dépôt ni cessation, gratuite ; la demande du guichet reçoit son action ; sans SIREN, l'annonce attend.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201104
+valeur: Radiation › Motif = RTUPA — transmission universelle du patrimoine
+valeur: Radiation › Date d'effet = 2026-01-10
+resultat: fait
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), '|', CASE WHEN CONVERT(date, DateRadiation) = ModifieLe AND DateMajInfogreffe = ModifieLe AND DateMajIntergreffe = ModifieLe THEN 'jour' ELSE '-' END) FROM rcs.Dossier WHERE Id = 9120104 => 5||jour
+controle: SELECT CONCAT(m.TypeMention, '|', REPLACE(m.Texte, CONVERT(char(10), GETDATE(), 103), 'JOUR'), '|', e.TypeEvenement, '|', ISNULL(e.Texte, '-'), '|', i.TypeInscription, LEFT(i.NumeroChrono, 1), a.EtatAction) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.IdDossier = 9120104 => RTUPA|Radiation par suite de transmission universelle du patrimoine de la société à l'associé unique à compter du 10/01/2026|RTUPA|Radiation transmission universelle du patrimoine du 10/01/2026|RF1
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_STATUT_RCS, '|', ISNULL(x.BDCRCX_DENOMINATION_USAGE, x.BDCRCX_PATRONYME), '|', CONVERT(int, x.BDCRCX_RADIATION), '|', CONVERT(char(8), x.BDCRCX_DATE_CESSATION_ACTIVITE, 112), '|', ISNULL(x.BDCRCX_ID_ADRBS_SP, x.BDCRCX_ID_ADRBS_EP)) FROM rcs.Action AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.IdDossier = 9120104 => B0020|RADPM|D|SCI RADIATION DELTA|1||9120001
+contient: sans facture : une transmission universelle du patrimoine est gratuite
+---
+# RADAC : la série RC6, un évènement sans texte, l'activité fermée, les articles d'un agent commercial, quatre extraits au rang 4, aucune annonce.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201105
+valeur: Radiation › Date d'effet = 2025-12-31
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), '|', CASE WHEN CONVERT(date, DateRadiation) = ModifieLe AND DateMajInfogreffe = ModifieLe AND DateMajIntergreffe = ModifieLe THEN 'jour' ELSE '-' END) FROM rcs.Dossier WHERE Id = 9120105 => 5|20251231|jour
+controle: SELECT CONCAT(m.TypeMention, '|', REPLACE(m.Texte, CONVERT(char(10), GETDATE(), 103), 'JOUR'), '|', e.TypeEvenement, '|', ISNULL(e.Texte, '-'), '|', i.TypeInscription, LEFT(i.NumeroChrono, 1), a.EtatAction) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.IdDossier = 9120105 => RADI|Radiation en date du JOUR - Cessation totale d'activité à compter du 31/12/2025|RAC|-|RF2
+controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, ISNULL(ETBLS_ETAT_ETBLS_CFE, '-'), ISNULL(ETBLS_DESTINATION_ETBLS_CFE, '-'), CONVERT(int, ETBLS_SUPPRIME)), ' ') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 9120105 => APAFF0
+controle: SELECT COUNT(IdAnnonceBodacc) FROM rcs.Action WHERE IdDossier = 9120105 => 0
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2691201105' => 26-61x1, 26-63x5, 803x1
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE, CASE WHEN LGEDT_DIFFERE = 1 THEN 'd' ELSE '' END), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 9120105 => EFORMA1_1_IMP 1x1d, FACT_3_IMP 2x1d, KBISXML_1_PDF 4x4d
+---
+# La réclamation d'une RA1 : rien n'est radié.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201106
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Date de cessation à préciser.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: en réclamation
+controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', d.EtatDossier, '|', (SELECT STRING_AGG(LGEDT_CODE_MODELE_DOC, ',') FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 9120106)) FROM v2.DEMANDE AS m JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS WHERE m.DMND_ID_DMND = 9120106 => N|1|ARECLAREJ_9_IMP
+---
+# Sa réponse : la radiation, facturée cette fois (le titre et la réclamation).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201106
+valeur: Radiation › Date d'effet = 2025-12-31
+valeur: Réclamation ou refus › Date de réception = 2026-12-20
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), '|', CASE WHEN CONVERT(date, DateRadiation) = ModifieLe AND DateMajInfogreffe = ModifieLe AND DateMajIntergreffe = ModifieLe THEN 'jour' ELSE '-' END) FROM rcs.Dossier WHERE Id = 9120106 => 5|20251231|jour
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2691201106' => 26-RCRPPx1, 26-RCREJx1, 26-1x1
+---
+# RB1, fusion : le texte saisi nomme l'absorbante ; tous les établissements sont fermés, le siège aussi (110 RAFU sur 110) ; la cessation n'est que celle que l'agent saisit.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201109
+valeur: Radiation › Motif = RAFU — fusion
+valeur: Radiation › Date d'effet = 2025-12-31
+valeur: Radiation › Texte de la mention = Radiation par suite de fusion absorption par RADIATION BETA avec date d'effet au 31/12/2025
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), '|', CASE WHEN CONVERT(date, DateRadiation) = ModifieLe AND DateMajInfogreffe = ModifieLe AND DateMajIntergreffe = ModifieLe THEN 'jour' ELSE '-' END) FROM rcs.Dossier WHERE Id = 9120109 => 5||jour
+controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, ISNULL(ETBLS_ETAT_ETBLS_CFE, '-'), ISNULL(ETBLS_DESTINATION_ETBLS_CFE, '-'), CONVERT(int, ETBLS_SUPPRIME)), ' ') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 9120109 => SPMFS0 EPMFF0 ECFF0
+---
+# RA1 refusée : la décision de refus, l'acte de greffe et la lettre recommandée, sans l'avis (37 des 49 RA1 refusées) ; rien n'est radié.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201110
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Demande non conforme.
+valeur: Réclamation ou refus › Lettre de refus = Non-conformité
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Refus de la radiation
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2691201110' => 26-RCRETx1, 26-1x1, 806x1
+controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', d.EtatDossier) FROM v2.DEMANDE AS m JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS WHERE m.DMND_ID_DMND = 9120110 => O|1

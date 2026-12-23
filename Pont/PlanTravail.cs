@@ -250,6 +250,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         ToutLeDossier = false;
         EffetCible = "";
         LigneCourante = 1;
+        ReprendreTache(recette, numeroDossier);
         OuvrirParNumero(numeroDossier);
         // La tache mene DIRECTEMENT au seul endroit qui porte ses champs.
         var fiche = ArbreVisible().FirstOrDefault(n => n.EstFiche
@@ -451,6 +452,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         var valeurs = string.Join(", ", RecetteActive.Champs
             .Select(c => $"{c.Libelle} = {Etat.DerniereValeur(DossierOuvert.Numero, RecetteTache.Cle(c))}"));
         Etat.CloreTache(code, DossierOuvert.Numero, Utilisateur);
+        SaisieTenue.Garder<TacheGardee>(SaisieTenue.Tache, ContexteTache(DossierOuvert.Numero, RecetteActive), null, toutDeSuite: true);
         var propage = string.Join(", ", RecetteActive.EffetsObligatoires.Select(e => e.Libelle));
         Etat.Journaliser(DossierOuvert.Numero,
             $"Tache {code} terminee par {Utilisateur} : {valeurs} - propage : {propage}");
@@ -743,9 +745,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     private void EnvoyerNoeud(NoeudGed n)
     {
         MenuNoeud = null;
-        var cible = CibleDeLaModale(n);
-        OuvrirEnvoiMail();
-        EnvoiDe = cible;
+        OuvrirEnvoiMail(CibleDeLaModale(n), Libelle(n));
     }
 
     /// <summary>« Ouvrir dans une fenetre » du menu : la piece s'ouvre, puis sort dans sa fenetre
@@ -781,12 +781,12 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// <html> aussi (ile ThemeRig).</summary>
     private string Theme => Accueil.Theme;
 
-    internal (string Theme, string Panneaux) Apparence
+    internal (string Theme, string Panneaux, string Icones, int TailleTextes) Apparence
     {
-        get => (Theme, Etat.Panneaux);
+        get => (Theme, Etat.Panneaux, Etat.Icones, Etat.TailleTextes);
         // La copie de l'onglet doit aussi etre a jour pour son prochain Enregistrer().
         // Seul le geste de l'accueil enregistre le changement.
-        set => (Etat.Theme, Etat.Panneaux) = value;
+        set => (Etat.Theme, Etat.Panneaux, Etat.Icones, Etat.TailleTextes) = value;
     }
 
     internal event Action? ApparenceChange;
@@ -1053,19 +1053,20 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         ("Demande de pieces complementaires", "Madame, Monsieur, Afin de completer le dossier, merci de nous retourner les pieces mentionnees dans le document joint. Le greffe"),
     };
 
-    private void OuvrirEnvoiMail()
+    /// <param name="quoi">Ce que le mail emporte (<see cref="EnvoiDe"/>) ; null : la piece ouverte.</param>
+    /// <param name="cle">Le nom sous lequel sa saisie est gardee ; null : celui de la piece ouverte.</param>
+    private void OuvrirEnvoiMail(string? quoi = null, string? cle = null)
     {
         if (GesteNonBranche("Envoyer par mail")) return;
-        MailDestinataire = "";
-        MailMessageIndex = 0;
-        // La piece ouverte, sauf si la barre d'actions vise le dossier entier ensuite (EnvoiDe).
-        EnvoiDe = null;
+        EnvoiDe = quoi;
+        ReprendreMail($"{DossierOuvert?.Numero}|{cle ?? ApercuNoeud?.Libelle}");
         EnvoiMailOuvert = true;
     }
 
     private void EnvoyerMail()
     {
         EnvoiMailOuvert = false;
+        SaisieTenue.Garder<MailGarde>(SaisieTenue.Mail, ContexteMail, null, toutDeSuite: true);
         // Comme l'impression : le dossier entier se nomme sous la piece ouverte.
         var mail = $"« {MailMessagesDemo[MailMessageIndex].Titre} » envoye a {MailDestinataire.Trim()} (maquette : aucun envoi reel).";
         ApercuMessage = EnvoiDe is { } quoi ? $"« {quoi} » : mail {mail}" : $"Mail {mail}";
@@ -1227,7 +1228,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         VueFermee = true;
         await Accueil.DisposeAsync();
         FermerSessionLot();
-        FermerSessionsFiche();
+        QuitterSessionFiche();
     }
 
     // ================= Recherche =================
@@ -1908,7 +1909,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     {
         var libelle = ProcsConnues.TryGetValue(code, out var proc) ? proc.Libelle : LibelleAffaireASortir(code);
         if (libelle is null) return;
-        if (EnSaisie(code))
+        if (SaisiesEnCours.Contains(code))
         {
             RetenirOnglet(code, $"« {libelle} » porte une saisie en cours : enregistrez-la ou videz-la avant de sortir l'onglet dans sa fenêtre.");
             return;

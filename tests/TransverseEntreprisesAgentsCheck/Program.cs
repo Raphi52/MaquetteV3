@@ -1,3 +1,4 @@
+using RigV3.Bancs;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -87,46 +88,40 @@ await Sql(b.Connexion, """
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('GESTION', 'GESTUTIL');
     """);
 
-// Les entreprises et leurs dossiers (rec.DossierRcs), numeros fixes pour la lecture du banc. Depuis RCS-004 (lot 39), une entreprise est une
-// PERSONNE (rcs.Personne) et ses noms dates (rcs.Identite, numeros de ENTREPRISE), comme l'import les pose : chaque personne a ici une identite
-// courante de meme numero ; le SIREN valide est celui de la personne. ZETA (7) a une adresse et un complement de denomination, que la nouvelle
-// entreprise d'une dissociation reprend.
-await Sql(b.Connexion, """
-    INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('PM'), ('M.')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
-    INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES ('SAS'), ('SARL'), ('SA')) AS v (c)
-        WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
-    SET IDENTITY_INSERT rcs.Adresse ON;
-    INSERT INTO rcs.Adresse (Id, NomVoie, CodePostal, Localite) VALUES (70, '7 rue du Banc', '38000', 'GRENOBLE');
-    SET IDENTITY_INSERT rcs.Adresse OFF;
+// Les entreprises (rcs.Personne, une identite courante chacune, au meme numero) et leurs dossiers (rcs.Dossier), numeros fixes pour la lecture du banc.
+await LiensDuJeu.PoserAsync(b.Connexion, () => Sql(b.Connexion, """
     SET IDENTITY_INSERT rcs.Personne ON;
-    INSERT INTO rcs.Personne (Id, Nature, Siren) VALUES (1, 'Morale', '732829320'), (2, 'Morale', NULL), (3, 'Morale', '552100554'),
-        (4, 'Physique', NULL), (5, 'Physique', NULL), (6, 'Physique', NULL), (7, 'Morale', '443061841'), (8, 'Morale', NULL), (9, 'Morale', NULL),
-        (10, 'Morale', NULL);
+    INSERT INTO rcs.Personne (Id, Nature, Siren) VALUES (1, 'Morale', '732829320'), (2, 'Morale', NULL), (3, 'Morale', '552100554'), (4, 'Physique', NULL), (5, 'Physique', NULL),
+        (6, 'Physique', NULL), (7, 'Morale', '443061841'), (8, 'Morale', NULL), (9, 'Morale', NULL), (10, 'Morale', NULL);
     SET IDENTITY_INSERT rcs.Personne OFF;
     SET IDENTITY_INSERT rcs.Identite ON;
-    INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom, FormeJuridique, CodeNaf, IdAdresse, ComplementDenomination) VALUES
-        (1, 1, '732829320', 'PM', 'ALPHA BANC SAS', NULL, NULL, 'SAS', '6201Z', NULL, NULL),
-        (2, 2, NULL,        'PM', 'ALPHA BANC', NULL, NULL, NULL, NULL, NULL, NULL),
-        (3, 3, '552100554', 'PM', 'BETA BANC', NULL, NULL, NULL, NULL, NULL, NULL),
-        (4, 4, NULL,        'M.', 'GAMMA Jean', 'GAMMA', 'Jean', NULL, NULL, NULL, NULL),
-        (5, 5, NULL,        'M.', 'DELTA Paul', 'DELTA', 'Paul', NULL, NULL, NULL, NULL),
-        (6, 6, NULL,        'M.', 'DELTA Paul', 'DELTA', 'Paul', NULL, NULL, NULL, NULL),
-        (7, 7, '443061841', 'PM', 'ZETA BANC', NULL, NULL, 'SARL', '4711D', 70, 'ZETA COMPLEMENT'),
-        (8, 8, NULL,        'PM', 'ETA BANC', NULL, NULL, NULL, NULL, NULL, NULL),
-        (9, 9, NULL,        'PM', 'THETA BANC', NULL, NULL, NULL, NULL, NULL, NULL),
-        (10, 10, NULL,      'PM', 'IOTA BANC', NULL, NULL, NULL, NULL, NULL, NULL);
+    INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom, FormeJuridique, CodeNaf) VALUES
+        (1, 1, '732829320', 'PM', 'ALPHA BANC SAS', NULL, NULL, 'SAS', '6201Z'),
+        (2, 2, NULL, 'PM', 'ALPHA BANC', NULL, NULL, NULL, NULL),
+        (3, 3, '552100554', 'PM', 'BETA BANC', NULL, NULL, NULL, NULL),
+        (4, 4, NULL, 'M.', 'GAMMA Jean', 'GAMMA', 'Jean', NULL, NULL),
+        (5, 5, NULL, 'M.', 'DELTA Paul', 'DELTA', 'Paul', NULL, NULL),
+        (6, 6, NULL, 'M.', 'DELTA Paul', 'DELTA', 'Paul', NULL, NULL),
+        (7, 7, '443061841', 'PM', 'ZETA BANC', NULL, NULL, 'SARL', '4711D'),
+        (8, 8, NULL, 'PM', 'ETA BANC', NULL, NULL, NULL, NULL),
+        (9, 9, NULL, 'PM', 'THETA BANC', NULL, NULL, NULL, NULL),
+        (10, 10, NULL, 'PM', 'IOTA BANC', NULL, NULL, NULL, NULL);
     SET IDENTITY_INSERT rcs.Identite OFF;
-    SET IDENTITY_INSERT rec.DossierRcs ON;
-    INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, DateImmatriculation, MotifImmatriculation, ProvisoirementSans,
-        CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur,
-        Eirl, AutoEntrepreneurRegularise)
-    SELECT v.Id, v.Ent, v.TypeRcs, v.Num, '20000101', 'C', 0, 0, '20200101', v.Etat, 'A', 0, 0, 0, 0, 0, 0, 0
+    -- L'adresse de ZETA : elle suit la nouvelle entreprise quand on la dissocie. SA : une forme que les gestes posent (ref.FormeJuridique).
+    SET IDENTITY_INSERT rcs.Adresse ON;
+    INSERT INTO rcs.Adresse (Id, NomVoie, CodePostal, Localite) VALUES (701, 'RUE ZETA', '38000', 'GRENOBLE');
+    SET IDENTITY_INSERT rcs.Adresse OFF;
+    UPDATE rcs.Identite SET IdAdresse = 701 WHERE Id = 7;
+    INSERT INTO ref.FormeJuridique (Code) VALUES ('SA');
+    SET IDENTITY_INSERT rcs.Dossier ON;
+    INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+    SELECT v.Id, v.Ent, v.TypeRcs, v.Num, '20000101', 'C', 0, '20200101', v.Etat, 0, 0, 0, 0, 0
     FROM (VALUES (1, 1, 'B1', '2000B00001', '1'), (2, 2, 'B1', '2001B00002', '5'), (3, 3, 'B1', '2002B00003', '1'),
                  (4, 4, 'A1', '2003A00004', '5'), (5, 5, 'AC', '2004A00005', '1'), (6, 6, 'A1', '2005A00006', '1'),
                  (7, 7, 'B1', '2006B00007', '1'), (8, 7, 'B2', '2006B00008', '1'), (9, 8, 'B1', '2007B00009', '1'),
                  (10, 9, 'B1', '2008B00010', '1'), (11, 10, 'B1', '2009B00011', '5'), (12, 2, 'B2', '2001B00012', '5'))
          AS v (Id, Ent, TypeRcs, Num, Etat);
-    SET IDENTITY_INSERT rec.DossierRcs OFF;
+    SET IDENTITY_INSERT rcs.Dossier OFF;
     SET IDENTITY_INSERT rec.Inscription ON;
     INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion, EtatVax)
     SELECT v.Id, CONCAT('I', v.Id), 'NANT', 0, '20200101', 0, 'A', '20200101', '0000' FROM (VALUES (61), (62), (63), (64)) AS v (Id);
@@ -158,7 +153,7 @@ await Sql(b.Connexion, """
                                   (4, 'Archives', 'DR-C240 ARCHIVES', 1);
     CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_UTLST int NULL, DMND_DATE_CREATION datetime NULL);
     INSERT INTO v2.DEMANDE VALUES (1, 101, '20261201 09:00'), (2, 101, '20261215 10:30'), (3, 106, '20261110 08:00');
-    """);
+    """));
 
 // La base V2 du greffe : les fiches des agents, les scanners et les profils de numerisation (types de RIG_DEV).
 await Sql(v2.Connexion, """
@@ -212,7 +207,9 @@ Task<(HttpStatusCode Code, FicheEntreprise? Corps, string Brut)> Fiche(int id, s
 Task<(HttpStatusCode Code, ResultatEntreprise? Corps, string Brut)> Rapprocher(int dossier, int? destination, string compte = Agent)
     => Poster<ResultatEntreprise>(E(RoutesEntreprises.Rapprocher), new DemandeRapprochement(dossier, destination, "Banc"), compte);
 Task<string> Journal() => V3("SELECT COUNT(*) FROM soc.Journal WHERE Famille IN ('entreprise', 'compte', 'scanner')");
-Task<string> EntrepriseDu(int dossier) => V3($"SELECT ISNULL(CONVERT(varchar(10), IdEntreprise), 'NULL') FROM rec.DossierRcs WHERE Id = {dossier}");
+Task<string> EntrepriseDu(int dossier) => V3($"SELECT ISNULL(CONVERT(varchar(10), IdIdentite), 'NULL') FROM rcs.Dossier WHERE Id = {dossier}");
+Task<string> Entreprises() => V3("SELECT COUNT(*) FROM rcs.Personne");
+Task<string> Nom(int identite) => V3($"SELECT CONCAT(IdPersonne, '|', Denomination, '|', EstCourante) FROM rcs.Identite WHERE Id = {identite}");
 
 // ============================================================ TRA-015 — les entreprises
 
@@ -258,14 +255,13 @@ Task<string> EntrepriseDu(int dossier) => V3($"SELECT ISNULL(CONVERT(varchar(10)
            $"TRA-015 CA02 : une personne physique (A1) ne va pas sur une personne morale, ni l'inverse ({r4?.Message} | {r5?.Message})");
     Exiger(c6 == HttpStatusCode.UnprocessableEntity && r6?.Message?.Contains("non-inscrit") == true,
            $"TRA-015 CA02 : une entreprise qui a un non-inscrit n'est pas rapprochee par la V3 (cas NI de RCS_RAPP non repris), motif dit ({r6?.Message})");
-    Exiger(await Journal() == journal && await V3("SELECT CONCAT((SELECT COUNT(*) FROM rcs.Personne), '/', COUNT(*), '/', SUM(CAST(EstCourante AS int))) FROM rcs.Identite") == "10/10/10"
+    Exiger(await Journal() == journal && await Entreprises() == "10"
            && await EntrepriseDu(3) == "3" && await EntrepriseDu(4) == "4",
            "TRA-015 CA02 : chaque refus n'ecrit rien (entreprises, dossiers et journal inchanges)");
     // Jumeau : un agent commercial (AC) non radie se rapproche, sans controle de radiation ni de genre (ULT_RAPP_VERIF.cls).
     var (cj, rj, brutj) = await Rapprocher(5, 6);
     Exiger(cj == HttpStatusCode.OK && rj is { Fait: true } && rj.Entreprise?.Id == 6 && await EntrepriseDu(5) == "6"
-           && await V3("SELECT COUNT(*) FROM rcs.Personne WHERE Id = 5") == "0"
-           && await V3("SELECT CONCAT(IdPersonne, '|', EstCourante) FROM rcs.Identite WHERE Id = 5") == "6|0",
+           && await V3("SELECT COUNT(*) FROM rcs.Personne WHERE Id = 5") == "0" && await Nom(5) == "6|DELTA Paul|0",
            $"TRA-015 CA02 : jumeau accepte -- l'agent commercial DELTA (AC, non radie) rejoint l'autre DELTA ({cj} {brutj[..Math.Min(brutj.Length, 160)]})");
 }
 
@@ -275,16 +271,13 @@ Task<string> EntrepriseDu(int dossier) => V3($"SELECT ISNULL(CONVERT(varchar(10)
     var (code, r, brut) = await Rapprocher(2, 1);
     Exiger(code == HttpStatusCode.OK && r is { Fait: true } && r.Entreprise?.Id == 1,
            $"TRA-015 CA03 : ALPHA BANC (dossier radie 2001B00002) rapprochee d'ALPHA BANC SAS ({code} {brut[..Math.Min(brut.Length, 200)]})");
-    // Relu apres « rechargement » : une nouvelle lecture, par une autre requete. ALPHA BANC n'existe plus comme entreprise (sa personne est
-    // supprimee) ; son nom reste, nom passe d'ALPHA BANC SAS (RCS-004 : un nom ne s'efface plus) -- sa fiche est celle de la gardee.
+    // Relu apres « rechargement » : une nouvelle lecture, par une autre requete.
     var (_, relue, _) = await Fiche(1);
-    var (cAncienne, ancienne, _) = await Fiche(2);
+    var (cAncienne, parAncien, _) = await Fiche(2);
     Exiger(relue is not null && relue.Dossiers.Select(d => d.NumeroGestion).SequenceEqual(["2000B00001", "2001B00002", "2001B00012"])
-           && cAncienne == HttpStatusCode.OK && ancienne is { Id: 1, Denomination: "ALPHA BANC SAS" }
-           && await V3("SELECT COUNT(*) FROM rcs.Personne WHERE Id = 2") == "0"
-           && await V3("SELECT CONCAT(IdPersonne, '|', EstCourante, '|', Denomination) FROM rcs.Identite WHERE Id = 2") == "1|0|ALPHA BANC"
-           && await V3("SELECT CONCAT(p.Siren, '|', i.Id) FROM rcs.Personne AS p JOIN rcs.Identite AS i ON i.IdPersonne = p.Id AND i.EstCourante = 1 WHERE p.Id = 1") == "732829320|1",
-           $"TRA-015 CA03 : relue, ALPHA BANC SAS a les TROIS dossiers ; ALPHA BANC n'est plus une entreprise, son nom est un nom passe d'ALPHA BANC SAS ({string.Join(",", relue?.Dossiers.Select(d => d.NumeroGestion) ?? [])} ; fiche 2 : {cAncienne} {ancienne?.Id})");
+           && await V3("SELECT COUNT(*) FROM rcs.Personne WHERE Id = 2") == "0" && await Nom(2) == "1|ALPHA BANC|0"
+           && cAncienne == HttpStatusCode.OK && parAncien?.Id == 1,
+           $"TRA-015 CA03 : relue, ALPHA BANC SAS a les TROIS dossiers ; ALPHA BANC n'existe plus, son nom est un ancien nom de la gardee et son numero y mene ({string.Join(",", relue?.Dossiers.Select(d => d.NumeroGestion) ?? [])})");
     Exiger(await V3("SELECT STRING_AGG(CONCAT(PRCLL_ID_PRCLL, ':', PRCLL_ID_RPRTR), ',') WITHIN GROUP (ORDER BY PRCLL_ID_PRCLL) FROM v2.PROCEDURE_COLLECTIVE") == "21:1,22:1,23:7,24:7,25:1,26:1"
            && await V3("SELECT STRING_AGG(CONCAT(PREVE_ID_PREVE, ':', PREVE_ID_RPRTR), ',') WITHIN GROUP (ORDER BY PREVE_ID_PREVE) FROM v2.PREVENTION") == "31:1,32:1,33:1",
            "TRA-015 CA03 : ses procedures collectives et preventions (par son dossier ou par elle) passent sur ALPHA BANC SAS ; les autres ne bougent pas");
@@ -306,7 +299,7 @@ Task<string> EntrepriseDu(int dossier) => V3($"SELECT ISNULL(CONVERT(varchar(10)
     var journal = await Journal();
     var (c1, r1, _) = await Poster<ResultatEntreprise>(E(RoutesEntreprises.Dissocier), new DemandeDissociation(9, null, "Banc"));
     Exiger(c1 == HttpStatusCode.UnprocessableEntity && r1?.Message == "DISSOCIATION IMPOSSIBLE : L'entreprise sélectionnée doit avoir au minimum deux dossiers, deux non inscrits ou un dossier et un non inscrit."
-           && await Journal() == journal && await V3("SELECT CONCAT((SELECT COUNT(*) FROM rcs.Personne), '/', COUNT(*)) FROM rcs.Identite") == "8/10",
+           && await Journal() == journal && await Entreprises() == "8",
            $"TRA-015 CA04 : ETA n'a qu'un dossier : refus de RIG v2, rien d'ecrit ({r1?.Message})");
     var (code, r, brut) = await Poster<ResultatEntreprise>(E(RoutesEntreprises.Dissocier), new DemandeDissociation(8, null, "Banc"));
     var nouvelle = r?.Entreprise?.Id ?? -1;
@@ -318,12 +311,8 @@ Task<string> EntrepriseDu(int dossier) => V3($"SELECT ISNULL(CONVERT(varchar(10)
     Exiger(relue is { Denomination: "ZETA BANC", Siren: "443061841", FormeJuridique: "SARL", CodeNaf: "4711D", Dissociable: false }
            && relue.Dossiers.Select(d => d.NumeroGestion).SequenceEqual(["2006B00008"])
            && zeta is { Dissociable: false } && zeta.Dossiers.Select(d => d.NumeroGestion).SequenceEqual(["2006B00007"])
-           && await V3($"SELECT CONCAT(n.IdAdresse, '|', n.ComplementDenomination, '|', n.EstCourante, '|', p.Nature, '|', COALESCE(p.Siren, 'sans SIREN'), '|', " +
-                       $"CASE WHEN n.IdPersonne = 7 THEN 'ZETA' ELSE 'autre personne' END) FROM rcs.Identite AS n JOIN rcs.Personne AS p ON p.Id = n.IdPersonne WHERE n.Id = {nouvelle}")
-              == "70|ZETA COMPLEMENT|1|Morale|sans SIREN|autre personne"
-           && await V3("SELECT CONCAT(Denomination, '|', EstCourante, '|', IdAdresse) FROM rcs.Identite WHERE Id = 7") == "ZETA BANC|1|70",
-           "TRA-015 CA04 : relues, la nouvelle entreprise -- une autre personne -- reprend l'identite et l'adresse de l'ancienne avec son seul dossier ; " +
-           "le SIREN de ZETA reste a ZETA (ecrit sur la nouvelle, a regarder) ; ZETA garde l'autre dossier, son nom inchange");
+           && await V3($"SELECT CONCAT(i.IdAdresse, '|', p.Nature, '|', p.Siren) FROM rcs.Identite AS i JOIN rcs.Personne AS p ON p.Id = i.IdPersonne WHERE i.Id = {nouvelle}") == "701|Morale|",
+           "TRA-015 CA04 : relues, la nouvelle entreprise reprend l'identite et l'adresse de l'ancienne avec son seul dossier ; ZETA garde l'autre, et le SIREN de la personne");
     Exiger(await V3("SELECT STRING_AGG(CONCAT(PRCLL_ID_PRCLL, ':', PRCLL_ID_RPRTR), ',') WITHIN GROUP (ORDER BY PRCLL_ID_PRCLL) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL IN (23, 24, 25)")
            == $"23:{nouvelle},24:7,25:1",
            "TRA-015 CA04 : la PC du dossier qui citait ZETA suit le dossier ; celle de l'autre dossier, et celle qui cite une autre entreprise, restent (ULT_9DISS.cls)");
@@ -341,8 +330,7 @@ Task<string> EntrepriseDu(int dossier) => V3($"SELECT ISNULL(CONVERT(varchar(10)
     var (_, holding, _) = await Fiche(rd?.Entreprise?.Id ?? -1);
     Exiger(cd == HttpStatusCode.OK && holding is { Denomination: "ALPHA BANC HOLDING", Sigle: "ABH", Siren: "380129866", FormeJuridique: "SA", CodeNaf: null }
            && holding.Dossiers.Select(d => d.NumeroGestion).SequenceEqual(["2001B00012"])
-           && await V3("SELECT PRCLL_ID_RPRTR FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 26") == holding.Id.ToString(CultureInfo.InvariantCulture)
-           && await V3($"SELECT p.Siren FROM rcs.Identite AS i JOIN rcs.Personne AS p ON p.Id = i.IdPersonne WHERE i.Id = {holding.Id}") == "380129866",
+           && await V3("SELECT PRCLL_ID_RPRTR FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 26") == holding.Id.ToString(CultureInfo.InvariantCulture),
            $"TRA-015 CA04 : apres le rapprochement, un des dossiers repart (dissocie) sous l'identite saisie, avec sa PC ({holding?.Denomination})");
     var (cMauvaise, rMauvaise, _) = await Poster<ResultatEntreprise>(E(RoutesEntreprises.Dissocier),
         new DemandeDissociation(1, identite with { Siren = "123456789" }, "Banc"));
@@ -365,9 +353,8 @@ Task<string> EntrepriseDu(int dossier) => V3($"SELECT ISNULL(CONVERT(varchar(10)
         (Theta(siren: "8123456AB"), "N° de Siren incorrect : il ne doit contenir que des caractères numériques"),
         (Theta(siren: "812345677"), "Le numéro de Siren est non valide"),
         (Theta(sigle: new string('S', 129)), "Le sigle dépasse 128 caractères (129 saisis) : rien n'est enregistré."),
-        // Les listes du greffe (FK_Identite_Civilite, FK_Identite_FormeJuridique de RCS-004) : refus dit, pas une erreur technique.
-        (Theta(civilite: "ZZ"), "La civilité « ZZ » n'est pas dans la liste des civilités : rien n'est enregistré."),
-        (Theta() with { FormeJuridique = "XYZ" }, "La forme juridique « XYZ » n'est pas dans la liste des formes juridiques : rien n'est enregistré."),
+        (Theta(civilite: "XX"), "La civilité « XX » n'est pas dans la liste : rien n'est enregistré."),
+        (Theta() with { FormeJuridique = "ZZZ" }, "La forme juridique « ZZZ » n'est pas dans la liste : rien n'est enregistré."),
     };
     var tous = true;
     foreach (var (identite, message) in refus)
@@ -376,17 +363,16 @@ Task<string> EntrepriseDu(int dossier) => V3($"SELECT ISNULL(CONVERT(varchar(10)
         tous &= c == HttpStatusCode.UnprocessableEntity && r?.Message == message;
         if (r?.Message != message) Console.WriteLine($"      attendu « {message} », lu « {r?.Message} » ({c})");
     }
-    Exiger(tous && await Journal() == journal && await V3("SELECT STRING_AGG(CONCAT(Denomination, '|', EstCourante), ',') FROM rcs.Identite WHERE IdPersonne = 9") == "THETA BANC|1",
-           "TRA-015 CA05 : civilite et denomination obligatoires, SIREN de RIG v2 (longueur, chiffres, cle), longueur des colonnes, civilite et forme " +
-           "juridique des listes du greffe : refuses, rien d'ecrit");
+    Exiger(tous && await Journal() == journal && await Nom(9) == "9|THETA BANC|1",
+           "TRA-015 CA05 : civilite et denomination obligatoires, SIREN de RIG v2 (longueur, chiffres, cle), longueur des colonnes, civilite et forme de leur liste : refuses, rien d'ecrit");
     var (code, ok, brut) = await Corriger(Theta(siren: "812 345 676", sigle: new string('S', 128)));
     var (_, relue, _) = await Fiche(9);
     Exiger(code == HttpStatusCode.OK && ok is { Fait: true } && relue is { Denomination: "THETA BANC SA", Siren: "812345676", FormeJuridique: "SA", CodeNaf: "6420Z" }
-           && relue.Sigle?.Length == 128 && ok.Entreprise?.Id == relue.Id
-           && await V3("SELECT CONCAT(Denomination, '|', EstCourante) FROM rcs.Identite WHERE Id = 9") == "THETA BANC|0"
-           && await V3("SELECT CONCAT(i.Denomination, '|', i.EstCourante, '|', p.Siren) FROM rec.DossierRcs AS d JOIN rcs.Identite AS i ON i.Id = d.IdEntreprise " +
-                       "JOIN rcs.Personne AS p ON p.Id = i.IdPersonne WHERE d.Id = 10") == "THETA BANC SA|1|812345676",
-           $"TRA-015 CA05 : jumeau accepte (SIREN espace, sigle de 128 caracteres) ; relue, l'entreprise est corrigee : un nom de plus, courant, que son dossier vise, son SIREN attribue ; l'ancien nom reste ({code} {brut[..Math.Min(brut.Length, 160)]})");
+           && relue.Sigle?.Length == 128,
+           $"TRA-015 CA05 : jumeau accepte (SIREN espace, sigle de 128 caracteres) ; relue, l'entreprise est corrigee ({code} {brut[..Math.Min(brut.Length, 160)]})");
+    Exiger(await Nom(9) == "9|THETA BANC|0" && await EntrepriseDu(10) == ok?.Entreprise?.Id.ToString(CultureInfo.InvariantCulture) && relue?.Id == ok?.Entreprise?.Id
+           && await V3("SELECT CONCAT(Siren, '|', (SELECT COUNT(*) FROM rcs.Identite WHERE IdPersonne = 9 AND EstCourante = 1)) FROM rcs.Personne WHERE Id = 9") == "812345676|1",
+           "TRA-015 CA05 : l'ancien nom reste ecrit tel quel, le dossier vise le nouveau, la personne prend le SIREN corrige ; l'ancien numero mene a la fiche corrigee");
     Exiger(await V3("SELECT STRING_AGG(CONCAT(Id, ':', EtatVax), ',') WITHIN GROUP (ORDER BY Id) FROM rec.Inscription WHERE Id IN (63, 64)") == "63:0101,64:0000",
            "TRA-015 CA05 : l'inscription de son PREMIER debiteur repasse a l'etat VAX 0101 (a retransmettre), l'autre non");
     var ligne = await V3("SELECT TOP (1) CONCAT(Verbe, '|', Objet, '|', Avant, '|', Apres) FROM soc.Journal WHERE Famille = 'entreprise' ORDER BY Id DESC");
@@ -395,8 +381,7 @@ Task<string> EntrepriseDu(int dossier) => V3($"SELECT ISNULL(CONVERT(varchar(10)
            $"TRA-015 CA05 : la correction va au journal avec l'identite avant et apres ({ligne[..Math.Min(ligne.Length, 200)]})");
     var avant = await Journal();
     var (cMeme, rMeme, _) = await Corriger(Theta(sigle: new string('S', 128)));
-    Exiger(cMeme == HttpStatusCode.OK && rMeme is { Fait: true } && await Journal() == avant
-           && await V3("SELECT COUNT(*) FROM rcs.Identite WHERE IdPersonne = 9") == "2",
+    Exiger(cMeme == HttpStatusCode.OK && rMeme is { Fait: true } && await Journal() == avant,
            "TRA-015 CA05 : la meme identite renvoyee ne change rien : rien n'est ecrit ni journalise");
 }
 

@@ -16,7 +16,7 @@ using RigV3.Base;
 //      dans tout le C# du dépôt hors tests/, Outils/ et Serveur/Recopie/ (la recopie et les outils de reprise lisent la V2 par nature ;
 //      le lot 10 les retire). Leur nombre par domaine ne dépasse pas le plafond du domaine (Plafonds ci-dessous) : aucune nouvelle
 //      lecture de l'ancienne organisation. Un domaine qui en retire baisse son plafond dans la même livraison (le banc dit à combien).
-//      Une lecture arrivée APRÈS le relevé par le travail d'un autre plan est inscrite nommément avec son commit (Inscrites ci-dessous) : elle ne
+//      Une lecture arrivée APRÈS le relevé par le travail d'un autre plan est inscrite nommément avec son commit (inscrites.tsv) : elle ne
 //      compte pas dans le plafond, qui ne bouge pas, et ne laisse de place à aucune autre. Retirée du code, elle se retire de la liste.
 //   4. NON REPRISE : une table « non reprise » n'est lue nulle part (plafond 0 : son domaine dit qu'elle n'a ni lecture V3 ni usage).
 //   5. LES LECTURES DYNAMIQUES : le schéma v2 nommé sans sa table (v2.{table}, v2.[{nom}], un préfixe "v2." passé à une requête,
@@ -125,10 +125,12 @@ var horsReleve = couples.Where(c => !releveInventaire.Contains(c)).Select(c => $
 if (horsReleve.Count > 0)
     Console.WriteLine($"     (information) {horsReleve.Count} lectures absentes de la colonne « Lue par » de l'inventaire : {string.Join(", ", horsReleve.Take(15))}");
 
-var perimees = Inscrites.Keys.Where(i => !couples.Contains(i)).Select(i => $"{i.Table} dans {i.Fichier}").Order(StringComparer.Ordinal).ToList();
-Exiger(perimees.Count == 0, $"chaque lecture inscrite nommément existe encore dans le code (à retirer d'Inscrites : {(perimees.Count == 0 ? "aucune" : string.Join(", ", perimees))})");
-foreach (var ((fichier, table), commit) in Inscrites)
-    Console.WriteLine($"     (inscrite) {table} dans {fichier} : commit {commit}, jusqu'à la migration du domaine « {domaineDe.GetValueOrDefault(table, "?")} »");
+var (inscrites, dynamiquesInscrites) = LireInscrites(Path.Combine(depot, "tests", "LecturesV2Check", "inscrites.tsv"));
+var perimees = inscrites.Keys.Where(i => !couples.Contains(i)).Select(i => $"{i.Table} dans {i.Fichier}")
+    .Concat(dynamiquesInscrites.Where(i => lectures.Dynamiques.GetValueOrDefault(i.Key) < i.Value).Select(i => $"{i.Value} occurrences dynamiques dans {i.Key}")).Order(StringComparer.Ordinal).ToList();
+Exiger(perimees.Count == 0, $"chaque lecture inscrite nommément existe encore dans le code (à retirer d'inscrites.tsv : {(perimees.Count == 0 ? "aucune" : string.Join(", ", perimees))})");
+foreach (var domaine in inscrites.GroupBy(i => domaineDe.GetValueOrDefault(i.Key.Table, "?")).OrderBy(g => g.Key, StringComparer.Ordinal))
+    Console.WriteLine($"     (inscrites) {domaine.Count()} lectures du domaine « {domaine.Key} », jusqu'à sa migration : commits {string.Join(", ", domaine.Select(i => i.Value).Distinct().Order(StringComparer.Ordinal))}");
 
 Console.WriteLine();
 Console.WriteLine("Reste à migrer, par domaine (une lecture = un fichier qui nomme v2.<TABLE>) :");
@@ -140,7 +142,7 @@ foreach (var domaine in Domaines)
     var tablesLues = siens.Select(c => c.Table).Distinct().Count();
     var fichiers = siens.Select(c => c.Fichier).Distinct().Count();
     var plafond = Plafonds.GetValueOrDefault(domaine);
-    var comptees = siens.Where(c => !Inscrites.ContainsKey(c)).ToList();
+    var comptees = siens.Where(c => !inscrites.ContainsKey(c)).ToList();
     var enPlus = siens.Count - comptees.Count;
     Console.WriteLine($"  {domaine,-37} {tables,4} tables, {tablesLues,4} lues ; {siens.Count,5} lectures (plafond {plafond,5}{(enPlus == 0 ? "" : $" + {enPlus} inscrite(s)")}) dans {fichiers,4} fichiers");
     Exiger(comptees.Count <= plafond, domaine == NonReprise
@@ -150,8 +152,8 @@ foreach (var domaine in Domaines)
         Console.WriteLine($"     (à baisser) {domaine} : plafond {plafond} -> {comptees.Count} dans tests/LecturesV2Check/Program.cs");
     if (domaine != NonReprise) resume.Add($"{domaine} {fichiers} f./{siens.Count} l.");
 }
-var dynamiques = lectures.Dynamiques.Values.Sum();
-Console.WriteLine($"  {"lectures dynamiques (table non nommée)",-37} {dynamiques,5} occurrences (plafond {PlafondDynamiques,5}) dans {lectures.Dynamiques.Count,4} fichiers");
+var dynamiques = lectures.Dynamiques.Values.Sum() - dynamiquesInscrites.Values.Sum();
+Console.WriteLine($"  {"lectures dynamiques (table non nommée)",-37} {dynamiques,5} occurrences (plafond {PlafondDynamiques,5} + {dynamiquesInscrites.Values.Sum()} inscrite(s)) dans {lectures.Dynamiques.Count,4} fichiers");
 Exiger(dynamiques <= PlafondDynamiques,
     $"lectures dynamiques du schéma v2 : {dynamiques}, plafond {PlafondDynamiques} ({string.Join(", ", lectures.Dynamiques.OrderByDescending(p => p.Value).Select(p => $"{p.Key} {p.Value}").Take(8))})");
 if (dynamiques < PlafondDynamiques)
@@ -215,6 +217,17 @@ async Task<(List<string>? Tables, string Erreur)> TablesDeLaCopieAsync()
     }
 }
 
+/// LES LECTURES INSCRITES NOMMÉMENT (inscrites.tsv : fichier, table, nombre, commit, note) : arrivées après le relevé du 21/12/2026 avec le travail d'un autre
+/// plan (plan-e7d4ca9f, puis plan-78e3a1ea réuni par 82c57665), légitimes tant que leur domaine n'est pas au modèle neuf. Elles ne relèvent aucun plafond : la
+/// lecture suivante, non inscrite, est refusée. Le lot qui migre leur table les retire du code ET du fichier (le banc refuse une inscription périmée). La table
+/// « (dynamique) » : ce nombre d'occurrences du schéma v2 nommé sans sa table.
+static (Dictionary<(string Fichier, string Table), string> Nommees, Dictionary<string, int> Dynamiques) LireInscrites(string chemin)
+{
+    var lignes = File.ReadAllLines(chemin).Skip(1).Where(l => l.Length > 0).Select(l => l.Split('\t')).ToList();
+    return (lignes.Where(c => c[1] != "(dynamique)").ToDictionary(c => (c[0], c[1]), c => c[3]),
+            lignes.Where(c => c[1] == "(dynamique)").ToDictionary(c => c[0], c => int.Parse(c[2]), StringComparer.Ordinal));
+}
+
 static Inventaire LireInventaire(string chemin)
 {
     var lignes = new List<LigneInventaire>();
@@ -252,285 +265,21 @@ partial class Program
     /// LES PLAFONDS : lectures (fichier, table) du code relevées le 21/12/2026 (lot 1), par domaine. Un domaine qui passe au modèle neuf
     /// retire ses lectures et baisse son plafond dans la même livraison, jusqu'à 0. Ne jamais en monter un : une lecture de plus du schéma
     /// v2 est une dépendance de plus à l'ancienne organisation. Référentiels : 0 depuis le lot 4 (schéma ref, REF-001 ; 206 au relevé).
-    /// Dossiers RCS : 706 depuis le lot 5 (787 au relevé) : les 15 tables des diligences et relances sont dans rcs (RCS-001) ; le reste du
-    /// domaine est à migrer (docs/reconstruction/modele-v3/dossiers-rcs.md § 5). Procédures collectives et audiences : 743 depuis le lot 6
+    /// Dossiers RCS : 706 depuis le lot 5 (787 au relevé), 537 depuis le lot 18, 536 à la réunion du plan-78e3a1ea (23/12/2026) : le dossier, les passages au registre, les dépôts, les exercices,
+    /// les événements et les mentions sont dans rcs (RCS-005) ; le reste du domaine est à migrer (docs/reconstruction/modele-v3/registre.md § 7).
+    /// Procédures collectives et audiences : 740 (trois lectures de moins avec le lot 18), 743 depuis le lot 6
     /// (831 au relevé) : les 7 tables des audiences et de leurs rôles sont dans pcol (PCOL-001, 88 lectures) ; le reste du domaine est à
-    /// migrer (docs/reconstruction/modele-v3/audiences.md § 5). Lot 41 du plan-78e3a1ea : 704 et 741, deux lectures de moins chacun -- le lot 6
-    /// de ce plan a sorti ARRIVEE et MODE_ARRIVEE de EcritureArrivee.cs, son lot 23 COURRIER_JUDICIAIRE de CourrierJudiciairePcV2.cs et
-    /// EtapesMjudV2.cs (vers PlisArrivee.cs et CourriersDuDossier.cs, inscrites ci-dessous).
+    /// migrer (docs/reconstruction/modele-v3/audiences.md § 5).
     /// </summary>
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {
         ["référentiels"] = 0,
-        ["dossiers RCS"] = 704,
-        ["procédures collectives et audiences"] = 741,
+        ["dossiers RCS"] = 536,
+        ["procédures collectives et audiences"] = 740,
         ["facturation"] = 349,
         ["éditions et échanges"] = 364,
         ["documents"] = 81,
         [NonReprise] = 0,
-    };
-
-    /// <summary>
-    /// LES LECTURES INSCRITES NOMMÉMENT : arrivées après le relevé du 21/12/2026 avec le travail d'un autre plan, légitimes tant que leur domaine n'est
-    /// pas au modèle neuf. (fichier, table) -> le commit qui les a posées. Elles ne relèvent aucun plafond : la lecture suivante, non inscrite, est
-    /// refusée. Le lot qui migre leur table les retire du code ET d'ici (le banc refuse une inscription périmée). Plan-e7d4ca9f : lot 1 (d00eac77),
-    /// les pièces numérisées de RIG v2 lues dans la GED de la base V3 ; lot 5 (58059fb3), la V3 y range ses documents, liés à leur demande.
-    /// Plan-78e3a1ea, lot 4 (ffdb7776) : « Tables de référence » tient les états de PC (et leurs collections) et les types de dépôt AJMJ, qui n'ont
-    /// pas de table neuve ; le lot 40 a porté les listes communes dans ref et nommé ces tables, lues jusque-là par « v2.{table} » (des lectures
-    /// dynamiques : 48 -> 41). Plan-78e3a1ea, lot 41 (22/12/2026) : les routes du socle commun écrites par les lots 1 à 24 de ce plan (Accueil,
-    /// Affaires, Arrivées, Chronologique, Comptes, Courriers, Demandes, Éditions, EnvoiDocuments, Entreprises, Exploitation, Ged, Impression,
-    /// Recommandes, Reglages) quand la règle était de lire RIG v2 : 161 lectures, aucune portable (leurs tables V3 du modèle cible -- rcs.Demande,
-    /// pcol.Instance, edi.Edition, doc.Document, fac.Facture... -- ne sont pas encore créées ou pas remplies par l'import ; SED-008 et SED-009 gardent
-    /// même le fichier dans v2.GED_RIG). Et 21 lectures du plan-2e5c5f29 (MJUD par métier, ordonnances par lot), arrivées sur main après le relevé.
-    /// Chaque commit est le plus ancien qui pose v2.<TABLE> dans le fichier (git log -S), contrôlé : son diff l'ajoute, son parent ne l'a pas.
-    /// Lot 41, suite : PurgeDemandes, LectureEntreprises et GestesEntreprises lisaient 29 tables par « v2.{table} », « v2.[{table}] », "v2." + table
-    /// et SCHEMA_ID(N'v2') (6 lectures dynamiques : 41 -> 35) ; elles les nomment avec leur schéma, et chaque table s'inscrit avec le commit qui a
-    /// posé sa lecture dynamique (e67579a7, 0188c0fe : son diff ajoute le nom de la table, son parent n'a pas le fichier).
-    /// docs/reconstruction/phase-3-bancs.md (lot 41) en donne le tableau par domaine et par commit.
-    /// </summary>
-    static readonly Dictionary<(string Fichier, string Table), string> Inscrites = new()
-    {
-        [("Serveur/Socle/Editions/ProductionV3.cs", "DEMANDE_EDITION")] = "58059fb3",
-        [("Serveur/Socle/Editions/ProductionV3.cs", "GED_RIG")] = "58059fb3",
-        [("Serveur/Socle/EcransGeneres/PiecesNumerisees.cs", "GED_RIG")] = "d00eac77",
-        [("Serveur/Socle/References/CatalogueReferences.cs", "PC_ETAT")] = "ffdb7776",
-        [("Serveur/Socle/References/CatalogueReferences.cs", "DEMAT_CFEC_AJMJ_TYPE_DEPOT")] = "ffdb7776",
-        [("Serveur/Socle/References/TenueReferences.cs", "PC_ETAT_HISTO")] = "ffdb7776",
-        [("Serveur/Socle/References/TenueReferences.cs", "PC_ETAT_SUIVANT")] = "ffdb7776",
-        [("Serveur/Socle/References/TenueReferences.cs", "PC_ETAT_DJ_EP")] = "ffdb7776",
-        [("Serveur/Socle/References/TenueReferences.cs", "PC_ETAT_SAISIE")] = "ffdb7776",
-        // plan-78e3a1ea, lot 1 (SED-001, moteur commun des documents) : 10
-        [("Serveur/Socle/Editions/DonneesEdition.cs", "GED_RIG")] = "5e62f6ae",
-        [("Serveur/Socle/Editions/DonneesEdition.cs", "MAQUETTE")] = "5e62f6ae",
-        [("Serveur/Socle/Editions/DonneesEdition.cs", "PARAM_EDITIONS")] = "5e62f6ae",
-        [("Serveur/Socle/Editions/ExtracteursEdition.cs", "CODE_CLOTURE")] = "5e62f6ae",
-        [("Serveur/Socle/Editions/ExtracteursEdition.cs", "CODE_SOLUTION")] = "5e62f6ae",
-        [("Serveur/Socle/Editions/ExtracteursEdition.cs", "PROCEDURE_COLLECTIVE")] = "5e62f6ae",
-        [("Serveur/Socle/Editions/ExtracteursEdition.cs", "TYPE_PC")] = "5e62f6ae",
-        [("Serveur/Socle/Editions/MoteurEditions.cs", "DEMANDE")] = "5e62f6ae",
-        [("Serveur/Socle/Editions/MoteurEditions.cs", "DEMANDE_EDITION")] = "5e62f6ae",
-        [("Serveur/Socle/Editions/MoteurEditions.cs", "GED_RIG")] = "5e62f6ae",
-        // plan-78e3a1ea, lot 2 (TRA-001, TRA-002, TRA-021, demandes) : 13
-        [("Serveur/Socle/Demandes/GestesDemande.cs", "AFFAIRE")] = "cfbaa5d3",
-        [("Serveur/Socle/Demandes/GestesDemande.cs", "DEMANDE")] = "cfbaa5d3",
-        [("Serveur/Socle/Demandes/GestesDemande.cs", "LIGNE_RAPP_GENE")] = "cfbaa5d3",
-        [("Serveur/Socle/Demandes/LectureDemande.cs", "DEMANDE")] = "cfbaa5d3",
-        [("Serveur/Socle/Demandes/LectureDemande.cs", "DEMAT_CFEC_AJMJ")] = "cfbaa5d3",
-        [("Serveur/Socle/Demandes/LectureDemande.cs", "DEMAT_DAS")] = "cfbaa5d3",
-        [("Serveur/Socle/Demandes/LectureDemande.cs", "DEMAT_DCA")] = "cfbaa5d3",
-        [("Serveur/Socle/Demandes/LectureDemande.cs", "DEMAT_LIASSE_CFE")] = "cfbaa5d3",
-        [("Serveur/Socle/Demandes/LectureDemande.cs", "DEMAT_TRIBUNAL_DIGITAL_CREFO")] = "cfbaa5d3",
-        [("Serveur/Socle/Demandes/LectureDemande.cs", "ENCAISSEMENT")] = "cfbaa5d3",
-        [("Serveur/Socle/Demandes/LectureDemande.cs", "ETAT_DEMANDE")] = "cfbaa5d3",
-        [("Serveur/Socle/Demandes/LectureDemande.cs", "LIGNE_RAPP_GENE")] = "cfbaa5d3",
-        [("Serveur/Socle/Demandes/LectureDemande.cs", "VENTILATION")] = "cfbaa5d3",
-        // plan-78e3a1ea, lot 3 (TRA-003, chiffres de l'accueil) : 4
-        [("Serveur/Socle/Accueil/ChiffresDuGreffe.cs", "DEMANDE")] = "95605c6b",
-        [("Serveur/Socle/Accueil/ChiffresDuGreffe.cs", "DEPOT_RCS")] = "95605c6b",
-        [("Serveur/Socle/Accueil/ChiffresDuGreffe.cs", "INSCRIPTION_RCS")] = "95605c6b",
-        [("Serveur/Socle/Accueil/ChiffresDuGreffe.cs", "LIGNE_RAPP_GENE")] = "95605c6b",
-        // plan-78e3a1ea, lot 4 (TRA-022, listes de référence) : 1
-        [("Serveur/Socle/References/TenueReferences.cs", "PC_ETAT")] = "ffdb7776",
-        // plan-78e3a1ea, lot 5 (TRA-017, dates de travail) : 3
-        [("Serveur/Socle/Reglages/DescriptionGreffe.cs", "NATURE_AFFAIRE")] = "24255910",
-        [("Serveur/Socle/Reglages/DescriptionGreffe.cs", "PARAM_EDITIONS")] = "24255910",
-        [("Serveur/Socle/Reglages/DescriptionGreffe.cs", "WEB_PARAMETRAGE")] = "24255910",
-        // plan-78e3a1ea, lot 6 (TRA-004, arrivées) : 8
-        [("Serveur/Socle/Arrivees/PlisArrivee.cs", "AFFAIRE")] = "2c9928e2",
-        [("Serveur/Socle/Arrivees/PlisArrivee.cs", "ARRIVEE")] = "2c9928e2",
-        [("Serveur/Socle/Arrivees/PlisArrivee.cs", "DEMANDE")] = "2c9928e2",
-        [("Serveur/Socle/Arrivees/PlisArrivee.cs", "DEMAT_DAS")] = "2c9928e2",
-        [("Serveur/Socle/Arrivees/PlisArrivee.cs", "DEMAT_LIASSE_CFE")] = "2c9928e2",
-        [("Serveur/Socle/Arrivees/PlisArrivee.cs", "MODE_ARRIVEE")] = "2c9928e2",
-        [("Serveur/Socle/Arrivees/RegistreArrivees.cs", "GED_RIG")] = "2c9928e2",
-        [("Serveur/Socle/Arrivees/RegistreArrivees.cs", "MAQUETTE")] = "2c9928e2",
-        // plan-78e3a1ea, lot 7 (TRA-006, affaires) : 15
-        [("Serveur/Socle/Affaires/LectureAffaires.cs", "AFFAIRE")] = "fe9825c5",
-        [("Serveur/Socle/Affaires/LectureAffaires.cs", "ARTICLE_UTILISE")] = "fe9825c5",
-        [("Serveur/Socle/Affaires/LectureAffaires.cs", "DEMANDE")] = "fe9825c5",
-        [("Serveur/Socle/Affaires/LectureAffaires.cs", "ENCAISSEMENT")] = "fe9825c5",
-        [("Serveur/Socle/Affaires/LectureAffaires.cs", "EXPRIMER")] = "fe9825c5",
-        [("Serveur/Socle/Affaires/LectureAffaires.cs", "FACTURE")] = "fe9825c5",
-        [("Serveur/Socle/Affaires/LectureAffaires.cs", "INSTANCE")] = "fe9825c5",
-        [("Serveur/Socle/Affaires/LectureAffaires.cs", "PROCEDURE_COLLECTIVE")] = "fe9825c5",
-        [("Serveur/Socle/Affaires/LectureAffaires.cs", "VENTILATION")] = "fe9825c5",
-        [("Serveur/Socle/Affaires/RattachementAffaire.cs", "AFFAIRE")] = "fe9825c5",
-        [("Serveur/Socle/Affaires/RattachementAffaire.cs", "ARTICLE_UTILISE")] = "fe9825c5",
-        [("Serveur/Socle/Affaires/RattachementAffaire.cs", "DEMANDE")] = "fe9825c5",
-        [("Serveur/Socle/Affaires/RattachementAffaire.cs", "VENTILATION")] = "fe9825c5",
-        [("Serveur/Socle/Demandes/DemandesDuGreffe.cs", "AFFAIRE")] = "fe9825c5",
-        [("Serveur/Socle/Demandes/DemandesDuGreffe.cs", "DEMANDE")] = "fe9825c5",
-        // plan-78e3a1ea, lot 8 (TRA-009, lettres recommandées) : 9
-        [("Serveur/Socle/Recommandes/BordereauxRecommandes.cs", "DEMANDE_EDITION")] = "f1f92e18",
-        [("Serveur/Socle/Recommandes/BordereauxRecommandes.cs", "LRAR_INFOS")] = "f1f92e18",
-        [("Serveur/Socle/Recommandes/CourriersRevenus.cs", "DEMANDE")] = "f1f92e18",
-        [("Serveur/Socle/Recommandes/CourriersRevenus.cs", "DEMANDE_EDITION")] = "f1f92e18",
-        [("Serveur/Socle/Recommandes/CourriersRevenus.cs", "MODELE_PROCESSUS")] = "f1f92e18",
-        [("Serveur/Socle/Recommandes/LettresRecommandees.cs", "DEMANDE")] = "f1f92e18",
-        [("Serveur/Socle/Recommandes/LettresRecommandees.cs", "DEMANDE_EDITION")] = "f1f92e18",
-        [("Serveur/Socle/Recommandes/LettresRecommandees.cs", "LRAR_INFOS")] = "f1f92e18",
-        [("Serveur/Socle/Recommandes/LettresRecommandees.cs", "PARAM_LRAR_INFOS")] = "f1f92e18",
-        // plan-78e3a1ea, lot 9 (TRA-013, courriers) : 13
-        [("Serveur/Socle/Courriers/CourriersDuDossier.cs", "COURRIER_JUDICIAIRE")] = "a89bb706",
-        [("Serveur/Socle/Courriers/CourriersDuDossier.cs", "GED_RIG")] = "a89bb706",
-        [("Serveur/Socle/Courriers/CourriersDuDossier.cs", "INSTANCE")] = "a89bb706",
-        [("Serveur/Socle/Courriers/CourriersDuDossier.cs", "MAQUETTE")] = "a89bb706",
-        [("Serveur/Socle/Courriers/CourriersDuDossier.cs", "PARAMETRE_EDITION")] = "a89bb706",
-        [("Serveur/Socle/Courriers/CourriersDuDossier.cs", "PROCEDURE_COLLECTIVE")] = "a89bb706",
-        [("Serveur/Socle/Courriers/EtiquettesDuGreffe.cs", "INSCRIPTION_RCS")] = "a89bb706",
-        [("Serveur/Socle/Courriers/EtiquettesDuGreffe.cs", "INSTANCE")] = "a89bb706",
-        [("Serveur/Socle/Courriers/EtiquettesDuGreffe.cs", "MANDATAIRE")] = "a89bb706",
-        [("Serveur/Socle/Courriers/EtiquettesDuGreffe.cs", "MODE_PRESENTATION")] = "a89bb706",
-        [("Serveur/Socle/Courriers/EtiquettesDuGreffe.cs", "PARTIE")] = "a89bb706",
-        [("Serveur/Socle/Courriers/EtiquettesDuGreffe.cs", "TYPE_INS_RCS")] = "a89bb706",
-        [("Serveur/Socle/Courriers/ExtracteursCourriers.cs", "INSTANCE")] = "a89bb706",
-        // plan-78e3a1ea, lot 10 (TRA-015, entreprises et postes) : 15, dont 10 lues jusqu'au lot 41 par v2.[{table}] et "v2." + table
-        [("Serveur/Socle/Comptes/PostesAgents.cs", "DEMANDE")] = "0188c0fe",
-        [("Serveur/Socle/Comptes/PostesAgents.cs", "SCANNER")] = "0188c0fe",
-        [("Serveur/Socle/Comptes/ScannersGreffe.cs", "SCANNER")] = "0188c0fe",
-        [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "AVOIR_INSCRIPTION")] = "0188c0fe",
-        [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "DEBITEUR_END")] = "0188c0fe",
-        [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "EDI_IM_DEBITEUR")] = "0188c0fe",
-        [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "EDI_IS_DEBITEUR")] = "0188c0fe",
-        [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "PARTIE")] = "0188c0fe",
-        [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "PREVENTION")] = "0188c0fe",
-        [("Serveur/Socle/Entreprises/GestesEntreprises.cs", "PROCEDURE_COLLECTIVE")] = "0188c0fe",
-        [("Serveur/Socle/Entreprises/LectureEntreprises.cs", "DEBITEUR_END")] = "0188c0fe",
-        [("Serveur/Socle/Entreprises/LectureEntreprises.cs", "NON_INSCRIT")] = "0188c0fe",
-        [("Serveur/Socle/Entreprises/LectureEntreprises.cs", "PARTIE")] = "0188c0fe",
-        [("Serveur/Socle/Entreprises/LectureEntreprises.cs", "PREVENTION")] = "0188c0fe",
-        [("Serveur/Socle/Entreprises/LectureEntreprises.cs", "PROCEDURE_COLLECTIVE")] = "0188c0fe",
-        // plan-78e3a1ea, lot 12 (SED-003, documents produits) : 9
-        [("Serveur/Socle/Editions/Suivi/GestesDocumentsProduits.cs", "DEMANDE_EDITION")] = "d6989d61",
-        [("Serveur/Socle/Editions/Suivi/GestesDocumentsProduits.cs", "DEMANDE_EDITION_EMAIL")] = "d6989d61",
-        [("Serveur/Socle/Editions/Suivi/GestesDocumentsProduits.cs", "DEMANDE_EDITION_SUPPRIMEE")] = "d6989d61",
-        [("Serveur/Socle/Editions/Suivi/GestesDocumentsProduits.cs", "GED_RIG")] = "d6989d61",
-        [("Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs", "DEMANDE")] = "d6989d61",
-        [("Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs", "DEMANDE_EDITION")] = "d6989d61",
-        [("Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs", "DEMANDE_EDITION_EMAIL")] = "d6989d61",
-        [("Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs", "DEMANDE_EDITION_SUPPRIMEE")] = "d6989d61",
-        [("Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs", "GED_RIG")] = "d6989d61",
-        // plan-78e3a1ea, lot 13 (SED-004, impression) : 18
-        [("Serveur/Socle/Impression/DeclarationsImprimantes.cs", "DEMANDE_EDITION")] = "3fb8b385",
-        [("Serveur/Socle/Impression/DeclarationsImprimantes.cs", "GROUPE_IMPRESSION")] = "3fb8b385",
-        [("Serveur/Socle/Impression/DeclarationsImprimantes.cs", "IMPRIMANTE_EDITION")] = "3fb8b385",
-        [("Serveur/Socle/Impression/DeclarationsImprimantes.cs", "IMPRIMANTE_PS")] = "3fb8b385",
-        [("Serveur/Socle/Impression/DeclarationsImprimantes.cs", "LOT")] = "3fb8b385",
-        [("Serveur/Socle/Impression/DeclarationsImprimantes.cs", "TAG_POSTSCRIPT")] = "3fb8b385",
-        [("Serveur/Socle/Impression/FilesDifferees.cs", "DEMANDE_EDITION")] = "3fb8b385",
-        [("Serveur/Socle/Impression/FilesDifferees.cs", "GROUPE_IMPRESSION")] = "3fb8b385",
-        [("Serveur/Socle/Impression/FilesDifferees.cs", "IMPRIMANTE_EDITION")] = "3fb8b385",
-        [("Serveur/Socle/Impression/FilesDifferees.cs", "LOT")] = "3fb8b385",
-        [("Serveur/Socle/Impression/ImprimeurGroupes.cs", "DEMANDE_EDITION")] = "3fb8b385",
-        [("Serveur/Socle/Impression/ImprimeurGroupes.cs", "GED_RIG")] = "3fb8b385",
-        [("Serveur/Socle/Impression/ImprimeurGroupes.cs", "GROUPE_IMPRESSION")] = "3fb8b385",
-        [("Serveur/Socle/Impression/ImprimeurGroupes.cs", "IMPRIMANTE_EDITION")] = "3fb8b385",
-        [("Serveur/Socle/Impression/LotsEtGroupes.cs", "DEMANDE_EDITION")] = "3fb8b385",
-        [("Serveur/Socle/Impression/LotsEtGroupes.cs", "GROUPE_IMPRESSION")] = "3fb8b385",
-        [("Serveur/Socle/Impression/LotsEtGroupes.cs", "LOT")] = "3fb8b385",
-        [("Serveur/Socle/Impression/RetenuesPaperCut.cs", "IMPRIMANTE_EDITION")] = "3fb8b385",
-        // plan-78e3a1ea, lot 14 (SED-008, envoi par courriel) : 5
-        [("Contrats/Socle/EnvoiDocuments.cs", "DEMANDE_EDITION_EMAIL")] = "97ef877f",
-        [("Serveur/Socle/EnvoiDocuments/EnvoiDesDocuments.cs", "DEMANDE_EDITION")] = "97ef877f",
-        [("Serveur/Socle/EnvoiDocuments/EnvoiDesDocuments.cs", "GED_RIG")] = "97ef877f",
-        [("Serveur/Socle/EnvoiDocuments/FileCourriels.cs", "DEMANDE_EDITION")] = "97ef877f",
-        [("Serveur/Socle/EnvoiDocuments/FileCourriels.cs", "DEMANDE_EDITION_EMAIL")] = "97ef877f",
-        // plan-78e3a1ea, lot 15 (SED-009, GED du greffe) : 20
-        [("Serveur/Socle/Ged/ClasseurJudiciaire.cs", "DECISION_JUDICIAIRE")] = "ec428ec6",
-        [("Serveur/Socle/Ged/ClasseurJudiciaire.cs", "DEMANDE_EDITION_EMAIL")] = "ec428ec6",
-        [("Serveur/Socle/Ged/ClasseurJudiciaire.cs", "GED_RIG")] = "ec428ec6",
-        [("Serveur/Socle/Ged/ClasseurJudiciaire.cs", "INSTANCE")] = "ec428ec6",
-        [("Serveur/Socle/Ged/ClasseurJudiciaire.cs", "MESURE")] = "ec428ec6",
-        [("Serveur/Socle/Ged/ClasseurJudiciaire.cs", "PREVENTION")] = "ec428ec6",
-        [("Serveur/Socle/Ged/ClasseurJudiciaire.cs", "PROCEDURE_COLLECTIVE")] = "ec428ec6",
-        [("Serveur/Socle/Ged/ClasseurJudiciaire.cs", "TYPE_DECISION")] = "ec428ec6",
-        [("Serveur/Socle/Ged/ClasseurJudiciaire.cs", "VIDIGED_DJ")] = "ec428ec6",
-        [("Serveur/Socle/Ged/ClasseurJudiciaire.cs", "VIDIGED_INDEX")] = "ec428ec6",
-        [("Serveur/Socle/Ged/ControleStockage.cs", "GED_RIG")] = "ec428ec6",
-        [("Serveur/Socle/Ged/GedGreffe.cs", "DEMANDE_EDITION")] = "ec428ec6",
-        [("Serveur/Socle/Ged/GedGreffe.cs", "GED_RIG")] = "ec428ec6",
-        [("Serveur/Socle/Ged/GedGreffe.cs", "INSTANCE")] = "ec428ec6",
-        [("Serveur/Socle/Ged/GedGreffe.cs", "MESURE")] = "ec428ec6",
-        [("Serveur/Socle/Ged/GedGreffe.cs", "PREVENTION")] = "ec428ec6",
-        [("Serveur/Socle/Ged/GedGreffe.cs", "PROCEDURE_COLLECTIVE")] = "ec428ec6",
-        [("Serveur/Socle/Ged/GedGreffe.cs", "VIDIGED_HISTO")] = "ec428ec6",
-        [("Serveur/Socle/Ged/GedGreffe.cs", "VIDIGED_INDEX")] = "ec428ec6",
-        [("Serveur/Socle/Ged/GedGreffe.cs", "VIDIGED_PARAMETRAGE")] = "ec428ec6",
-        // plan-78e3a1ea, lot 16 (SED-017, lettres à facturer) : 7
-        [("Serveur/Socle/Chronologique/LettresAFacturer.cs", "DEMANDE")] = "c6eb09d9",
-        [("Serveur/Socle/Chronologique/LettresAFacturer.cs", "RECLAMATION_REFUS_A_FACTURER")] = "c6eb09d9",
-        [("Serveur/Socle/Chronologique/RegistreChronologique.cs", "GED_RIG")] = "c6eb09d9",
-        [("Serveur/Socle/Chronologique/RegistreChronologique.cs", "INSCRIPTION_RCS")] = "c6eb09d9",
-        [("Serveur/Socle/Chronologique/RegistreChronologique.cs", "MAQUETTE")] = "c6eb09d9",
-        [("Serveur/Socle/Chronologique/RegistreChronologique.cs", "REGISTRE_AUTHENTIQUE")] = "c6eb09d9",
-        [("Serveur/Socle/Chronologique/RegistreChronologique.cs", "TYPE_INS_RCS")] = "c6eb09d9",
-        // plan-78e3a1ea, lot 17 (SED-015, SED-016, outre-mer et purge) : 38, dont 19 lues jusqu'au lot 41 par v2.{table} et SCHEMA_ID(N'v2')
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "ARTICLE_UTILISE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "BORDEREAU")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EDITION")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EDITION_EMAIL")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EDITION_EMAIL_HISTO")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EDITION_HISTO")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EDITION_SUPPRIMEE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EDITION_TRIBUNAL_DIGITAL")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMANDE_EMAIL")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_CFEC_AJMJ")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_CFEC_AJMJ_VIDIGED")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_CFEC_DMNED")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_DAS")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_DCA")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_LIASSE_CFE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_NOTIF")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DEMAT_RSM")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "DOCUMENT_DOSSIER")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "ELEMENT_FUSION")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "EVENEMENT_ATTENDU")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "EVENEMENT_ATTENDU_DETAIL")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "EXPRIMER")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "FACTURE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "GED_RIG")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "INDUIRE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "INFO_DESTINATAIRE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "LETTRE_RECOMMANDEE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "LIGNE_EDITION")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "LIGNE_RAPP_GENE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "MAQUETTE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "PARAPHE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "PRECISER_SELECTION")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "RECLAMATION_REFUS_A_FACTURER")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "REGISTRE_AUTHENTIQUE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "SIREN_EN_LIGNE")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "VENTILATION")] = "e67579a7",
-        [("Serveur/Socle/Exploitation/PurgeDemandes.cs", "VIDIGED_INDEX_TMP_OCR")] = "e67579a7",
-        // plan-78e3a1ea, lot 24 (TRA-013, courrier de la barre) : 2
-        [("Serveur/Socle/Courriers/CourriersDuDossier.cs", "DEMANDE")] = "f1da50b8",
-        [("Serveur/Socle/Courriers/CourriersDuDossier.cs", "DEMANDE_EDITION")] = "f1da50b8",
-        // plan-2e5c5f29, lot 3 (ordonnances du juge-commissaire) : 13
-        [("Serveur/Socle/EcransGeneres/CreationV2.cs", "CHEF_DEMANDE")] = "e67b938f",
-        [("Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs", "DECISION_JUDICIAIRE")] = "e67b938f",
-        [("Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs", "INSTANCE")] = "e67b938f",
-        [("Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs", "DOSSIER_DEMANDE")] = "e67b938f",
-        [("Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs", "CODE_AFFAIRE")] = "e67b938f",
-        [("Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs", "CREANCE_TRANSITOIRE")] = "e67b938f",
-        [("Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs", "DECISION_JUDICIAIRE")] = "e67b938f",
-        [("Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs", "DEMANDE")] = "e67b938f",
-        [("Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs", "DOSSIER_DEMANDE")] = "e67b938f",
-        [("Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs", "INSTANCE")] = "e67b938f",
-        [("Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs", "JUGE")] = "e67b938f",
-        [("Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs", "PARTIE")] = "e67b938f",
-        [("Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs", "PROCEDURE_COLLECTIVE")] = "e67b938f",
-        // plan-2e5c5f29, lot 4 (ordonnances présidentielles) : 6
-        [("Serveur/Socle/EcransGeneres/LecteurInjonctionsBeneficiaires.cs", "TYPE_DECISION")] = "95359899",
-        [("Serveur/Socle/EcransGeneres/LecteurInjonctionsComptesAnnuels.cs", "TYPE_DECISION")] = "95359899",
-        [("Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs", "DECISION_JUDICIAIRE")] = "95359899",
-        [("Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs", "DEMANDE")] = "95359899",
-        [("Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs", "DOSSIER_DEMANDE")] = "95359899",
-        [("Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs", "INSTANCE")] = "95359899",
-        // plan-2e5c5f29, lot 5 : 1
-        [("Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs", "NATURE_AFFAIRE")] = "2762c94e",
-        // plan-2e5c5f29, lot 7 : 1
-        [("Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs", "FACTURE")] = "025c4238",
     };
 
     /// <summary>Lectures (fichier, table) d'une table du schéma v2 absente de l'inventaire, relevées le 21/12/2026 : v2.RIG_PARAMETRE
@@ -538,9 +287,7 @@ partial class Program
     const int PlafondHorsInventaire = 1;
 
     /// <summary>Occurrences du schéma v2 nommé sans sa table (v2.{table}, préfixe "v2." passé à une requête), relevées le 21/12/2026 (37) ;
-    /// 35 après le lot 4 (la fiche du dossier et LectureActeurs lisent les tables de codes du domaine des référentiels dans ref.*). Les routes du
-    /// plan-78e3a1ea en avaient ajouté 13 (48 au 22/12/2026) : le lot 40 du plan en a nommé 7, son lot 41 les 6 dernières (PurgeDemandes,
-    /// LectureEntreprises, GestesEntreprises) ; le compte est revenu à 35, les 35 du relevé.</summary>
+    /// 35 après le lot 4 (la fiche du dossier et LectureActeurs lisent les tables de codes du domaine des référentiels dans ref.*).</summary>
     const int PlafondDynamiques = 35;
 }
 

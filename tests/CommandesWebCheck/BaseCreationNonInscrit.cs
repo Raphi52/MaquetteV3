@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -70,7 +71,7 @@ internal static class BancCreationNonInscrit
             foreach (var (nom, valeur) in p) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);
             await cmd.ExecuteNonQueryAsync();
         }
-        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => Executer(greffe.Connexion, sql, p);
+        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(greffe.Connexion, sql, () => Executer(greffe.Connexion, sql, p));
         async Task<string> Valeur(string sql)
         {
             await using var cn = new SqlConnection(greffe.Connexion);
@@ -136,12 +137,10 @@ internal static class BancCreationNonInscrit
                 (3188501, 3188501, '{SirenRepris}', 'PM', 'DEJA NON INSCRITE'), (3188502, 3188502, '{SirenEntreprise}', 'PM', 'ENTREPRISE SANS NI'),
                 (3188503, 3188503, NULL, 'PM', 'DOSSIER SEUL');
             SET IDENTITY_INSERT rcs.Identite OFF;
-            SET IDENTITY_INSERT rec.DossierRcs ON;
-            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-                ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-                SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-                (3188503, 3188503, 'B1', '2019B18503', '{SirenDossier}', '20190312', 'C', 0, 0, '20190312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-            SET IDENTITY_INSERT rec.DossierRcs OFF;
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+                (3188503, 3188503, 'B1', '2019B18503', '{SirenDossier}', '20190312', 'C', 0, '20190312', '1', 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rcs.Dossier OFF;
             SET IDENTITY_INSERT v2.NON_INSCRIT ON;
             INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_ID_RPRTR, NINSC_NUM_SIREN, NINSC_CIVILITE, NINSC_DENOMINATION, NINSC_ETAT_INFO,
                 NINSC_NUM_NON_INSCRIT, NINSC_PRINCIPAL, NINSC_PM, NINSC_INSCRIT_REGISTRE_METIER, NINSC_NI_SECONDAIRE) VALUES

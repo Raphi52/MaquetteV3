@@ -59,6 +59,10 @@ public sealed class CommandeRequi
     /// <summary>Certificat de NON OPPOSITION (famille EDI « Non opposition » de la
     /// fiche 275) : l ecran commandait les trois autres certificats mais pas celui-ci.</summary>
     public int NbCertifNonOppo;
+
+    /// <summary>Les trois autres certificats de non-opposition de RIG v2 (nUDNORF, nUDNTUP, nUDNTUPB de frmRechLET) ; <see cref="NbCertifNonOppo"/>
+    /// est celui de la réduction de capital (nUDNORC).</summary>
+    public int NbNonOppoFusion, NbNonOppoTup, NbNonOppoTupBodacc;
     public int NbDjCopie;
     public int NbDjExpedition;
     public int NbNavire;
@@ -66,10 +70,14 @@ public sealed class CommandeRequi
     public int NbBeExterne;
     public int NbInscr;
 
-    public DateTime DateCnf = JeuDemo.Aujourdhui;
-    public DateTime DateCnRcs = JeuDemo.Aujourdhui;
-    public DateTime DateCnRsac = JeuDemo.Aujourdhui;
-    public DateTime DateCnOppo = JeuDemo.Aujourdhui;
+    /// <summary>Le jour ou la commande est ouverte, propose pour chaque date (DateTime.Now de PROC_RECH_LET.cs:52-56) : celui du poste sur la
+    /// base du greffe, celui du jeu d'exemple en demonstration.</summary>
+    public readonly DateTime Jour;
+
+    public DateTime DateCnf, DateCnRcs, DateCnRsac, DateCnOppo;
+
+    public CommandeRequi(DateTime jour) => Jour = DateCnf = DateCnRcs = DateCnRsac = DateCnOppo = DateTravail = jour;
+
     public string NomSci = string.Empty;
 
     /// <summary>Nom du requerant (le « requi ») pour le compte de qui la commande
@@ -79,15 +87,15 @@ public sealed class CommandeRequi
 
     /// <summary>Date de TRAVAIL de la commande : la date a laquelle les pieces sont
     /// etablies. Elle sert de reference a la fraicheur ci-dessous.</summary>
-    public DateTime DateTravail = JeuDemo.Aujourdhui;
+    public DateTime DateTravail;
 
     /// <summary>Au-dela de ce nombre de jours, le travail est considere comme perime
     /// et doit etre refait. Seuil NON defini par la fiche 275 : valeur d attente,
     /// a corriger ici seulement quand le metier l aura tranchee.</summary>
     public const int JoursFraicheur = 30;
 
-    /// <summary>Age du travail en jours, a la date du jour de la maquette.</summary>
-    public int AgeTravailJours => (int)(JeuDemo.Aujourdhui.Date - DateTravail.Date).TotalDays;
+    /// <summary>Age du travail en jours, au jour de la commande.</summary>
+    public int AgeTravailJours => (int)(Jour.Date - DateTravail.Date).TotalDays;
 
     /// <summary>Vrai tant que le travail est frais (age dans les JoursFraicheur).</summary>
     public bool TravailFrais => AgeTravailJours >= 0 && AgeTravailJours <= JoursFraicheur;

@@ -706,7 +706,7 @@ internal static class FacturationV2
 
     /// <summary>Article.LitComposition (Article.cs:136-149) : les articles qui composent le titre <paramref name="idTitre"/> (leur code) et
     /// leur quantité, dans l'ordre de classement.</summary>
-    private static async Task<List<(string Code, int Quantite)>> CompositionAsync(GesteEnCours geste, int idTitre, CancellationToken ct)
+    internal static async Task<List<(string Code, int Quantite)>> CompositionAsync(GesteEnCours geste, int idTitre, CancellationToken ct)
     {
         var composition = new List<(string, int)>();
         var classement = await DemandeClotureeV2.ColonneAsync(geste, "v2.ARTICLE_COMPOSITION", "X_ARTCP_CLASSEMENT", ct);
@@ -930,7 +930,7 @@ internal static class FacturationV2
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) ISNULL(RTRIM(e.Civilite), ''), RTRIM(e.Denomination), RTRIM(e.Patronyme), RTRIM(e.Prenom), e.IdAdresse
             FROM rcs.Identite AS e
-            WHERE e.Id = {(entite.EstDossier ? "(SELECT d.IdEntreprise FROM rec.DossierRcs AS d WHERE d.Id = @e)" : "(SELECT n.NINSC_ID_RPRTR FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @e)")}
+            WHERE e.Id = {(entite.EstDossier ? "(SELECT d.IdIdentite FROM rcs.Dossier AS d WHERE d.Id = @e)" : "(SELECT n.NINSC_ID_RPRTR FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @e)")}
             """, ct, new SqlParameter("@e", entite.Id)))
         {
             if (!await r.ReadAsync(ct) || r.IsDBNull(4)) return null;
@@ -1778,7 +1778,7 @@ internal static class FacturationV2
 
     /// <summary>Le mandataire <paramref name="id"/> s'il a une adresse : son client, sinon un client divers a ses civilite, nom et adresse
     /// (Client.cs:816-847) ; null sans adresse.</summary>
-    private static async Task<(ClientChoisi Client, bool Cree)?> MandataireAsync(GesteEnCours geste, int id, CancellationToken ct)
+    internal static async Task<(ClientChoisi Client, bool Cree)?> MandataireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         int? adresse, client;
         string civilite, nom;
@@ -1800,10 +1800,10 @@ internal static class FacturationV2
     /// <summary>La civilite et la designation sans civilite du dossier, du non-inscrit ou de l'entreprise d'une partie (DossierRCS.
     /// DesignationSansCivilite, NonInscrit, Entreprise.NomEntreprise) : la denomination d'une personne morale, le nom d'usage (sinon le
     /// patronyme) et le prenom d'une personne physique ; null sans aucun des trois.</summary>
-    private static async Task<(string Civilite, string Nom)?> NomEntrepriseAsync(GesteEnCours geste, int? dossier, int? nonInscrit, int? entreprise,
+    internal static async Task<(string Civilite, string Nom)?> NomEntrepriseAsync(GesteEnCours geste, int? dossier, int? nonInscrit, int? entreprise,
         CancellationToken ct)
     {
-        var condition = dossier is not null ? "e.Id = (SELECT d.IdEntreprise FROM rec.DossierRcs AS d WHERE d.Id = @x)"
+        var condition = dossier is not null ? "e.Id = (SELECT d.IdIdentite FROM rcs.Dossier AS d WHERE d.Id = @x)"
             : nonInscrit is not null ? "e.Id = (SELECT n.NINSC_ID_RPRTR FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @x)"
             : entreprise is not null ? "e.Id = @x" : null;
         if (condition is null) return null;

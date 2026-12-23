@@ -240,11 +240,11 @@ public static partial class ReglesDca
         if (d.Dossier is not { } dossier)
             return flux.Length == 0
                 ? NeSaitPas("le flux ne déclare pas de SIREN et aucun dossier RCS n'est rattaché à sa demande")
-                : Non(new Preuve(flux, srcFlux, "un dossier RCS de ce SIREN", Source.DeChamp("rec.DossierRcs.Siren (base du greffe)")),
+                : Non(new Preuve(flux, srcFlux, "un dossier RCS de ce SIREN", Source.DeChamp("rcs.Dossier.Siren (base du greffe)")),
                       $"aucun dossier RCS de la base ne porte le SIREN {flux} ni n'est rattaché à la demande du flux",
                       $"Le SIREN {flux} déclaré ne correspond à aucune société immatriculée au greffe.");
         var attendu = Chiffres(dossier.Siren);
-        var preuve = new Preuve(Texte(flux), srcFlux, Texte(attendu), Source.DeChamp(d.ChampDossier("rec.DossierRcs.Siren")));
+        var preuve = new Preuve(Texte(flux), srcFlux, Texte(attendu), Source.DeChamp(d.ChampDossier("rcs.Dossier.Siren")));
         if (flux.Length == 0) return Non(preuve, "le flux ne déclare pas de SIREN", "Le dépôt ne porte pas le SIREN de la société.");
         if (flux != attendu)
             return Non(preuve, $"le SIREN du flux ({flux}) n'est pas celui du dossier {dossier.NumeroGestion} ({attendu})",
@@ -313,7 +313,7 @@ public static partial class ReglesDca
         if (date is not { } cloture) return NeSaitPas("ni le flux ni le JSON INPI ne déclarent de date de clôture");
         var seule = flux is null ? "seule déclarée : celle du JSON INPI (RIG v2 ne pose DMTDCA_DATE_CLOTURE que pour les flux XBRL)" : "seule déclarée : celle de la ligne du flux (pas de JSON INPI)";
         if (d.Exercices.FirstOrDefault(e => e.DateCloture == cloture) is { } exercice)
-            return Ok(new Preuve(Jour(cloture), src, Jour(exercice.DateCloture), Source.DeChamp(d.ChampDossier($"v2.EXERCICE.EXRCC_DATE_CLOTURE (exercice {exercice.Id})"))),
+            return Ok(new Preuve(Jour(cloture), src, Jour(exercice.DateCloture), Source.DeChamp(d.ChampDossier($"rcs.Exercice.DateCloture (exercice {exercice.Id})"))),
                       $"date {seule} ; c'est celle d'un exercice du dossier");
         if (d.Inpi.Lu && d.Inpi.DateCloture is { } c && d.Inpi.DateFin is { } fin)
         {
@@ -323,7 +323,7 @@ public static partial class ReglesDca
                 : Non(preuve, "le JSON INPI déclare une clôture et une fin d'exercice différentes -- à revoir", null);
         }
         return NeSaitPas($"date {seule}, et aucun exercice du dossier n'est clos le {Jour(cloture)} : rien à lui comparer",
-                         new Preuve(Jour(cloture), src, "(aucune autre source)", Source.DeChamp(d.ChampDossier("v2.EXERCICE"))));
+                         new Preuve(Jour(cloture), src, "(aucune autre source)", Source.DeChamp(d.ChampDossier("rcs.Exercice"))));
     }
 
     private static string ExerciceConnu(DossierDca d, DateTime cloture)
@@ -353,7 +353,7 @@ public static partial class ReglesDca
         if (JjMm(precedent.DateCloture) == jjmm
             && d.Exercices.Where(e => e.DateCloture > cloture.Date).OrderBy(e => e.DateCloture).FirstOrDefault(e => JjMm(e.DateCloture) == statutaire) is { } suivant)
             return Ok(new Preuve(preuve.Trouve, srcCloture, cloture.ToString("dd/MM", CultureInfo.InvariantCulture),
-                                 Source.DeChamp(d.ChampDossier($"v2.EXERCICE.EXRCC_DATE_CLOTURE (exercice {suivant.Id}, clos le {Jour(suivant.DateCloture)} à la date statutaire d'aujourd'hui ; exercice {precedent.Id}, clos le {Jour(precedent.DateCloture)} comme celui-ci)"))),
+                                 Source.DeChamp(d.ChampDossier($"rcs.Exercice.DateCloture (exercice {suivant.Id}, clos le {Jour(suivant.DateCloture)} à la date statutaire d'aujourd'hui ; exercice {precedent.Id}, clos le {Jour(precedent.DateCloture)} comme celui-ci)"))),
                       $"date statutaire changée après cette clôture : le registre clôt les exercices le {cloture.ToString("dd/MM", CultureInfo.InvariantCulture)} jusqu'à celui-ci, puis le {preuve.Attendu} à partir du {Jour(suivant.DateCloture)}");
         return Non(preuve, "exercice clos hors de la date statutaire : RIG v2 envoie une lettre d'avertissement (Exercice.ErreurDateCloture), il ne réclame pas", null);
     }
@@ -365,13 +365,13 @@ public static partial class ReglesDca
         if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : pas de date de fin à comparer");
         if (d.Cloture() is not ({ } cloture, var srcCloture)) return NeSaitPas("ni le flux ni le JSON INPI ne déclarent de date de clôture");
         if (dossier.DateRadiation is { } radiation && radiation < cloture)
-            return Non(new Preuve(Jour(cloture), srcCloture, $"clôture au plus tard le {Jour(radiation)}", Source.DeChamp(d.ChampDossier("rec.DossierRcs.DateRadiation"))),
+            return Non(new Preuve(Jour(cloture), srcCloture, $"clôture au plus tard le {Jour(radiation)}", Source.DeChamp(d.ChampDossier("rcs.Dossier.DateRadiation"))),
                        $"le dossier est radié depuis le {Jour(radiation)}, avant la clôture de l'exercice", null);
         if (!dossier.SansDuree && dossier.DateFinSociete is { } fin && fin < cloture)
             return Non(new Preuve(Jour(cloture), srcCloture, $"clôture au plus tard le {Jour(fin)}", Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_EXPIRATION_PM"))),
                        $"la société a pris fin à son terme statutaire le {Jour(fin)}, avant la clôture : vérifier une prorogation ou une liquidation", null);
         var attendu = dossier.SansDuree || dossier.DateFinSociete is null ? "aucune date de fin inscrite" : $"fin de la société le {Jour(dossier.DateFinSociete)}";
-        return Ok(new Preuve(Jour(cloture), srcCloture, attendu, Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_EXPIRATION_PM / rec.DossierRcs.DateRadiation"))),
+        return Ok(new Preuve(Jour(cloture), srcCloture, attendu, Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_EXPIRATION_PM / rcs.Dossier.DateRadiation"))),
                   dossier.DateRadiation is { } r ? $"radiée le {Jour(r)}, après la clôture : les derniers comptes restent à déposer" : "la société existe à la date de clôture");
     }
 
@@ -410,7 +410,7 @@ public static partial class ReglesDca
         {
             var ou = dossier.SiegeGreffe.Length == 0 ? "sans greffe" : $"au greffe {dossier.SiegeGreffe}{(dossier.SiegeVille.Length > 0 ? $" ({dossier.SiegeVille})" : "")}";
             var preuve = new Preuve($"siège {dossier.SiegeType} {ou}, dossier {dossier.NumeroGestion} de type {Texte(dossier.TypeRcs)}",
-                                    Source.DeChamp(d.ChampDossier($"v2.ETABLISSEMENT.ETBLS_CODE_GREFFE (siège {dossier.SiegeType}), rec.DossierRcs.TypeRcs")), $"siège dans le ressort du {ici}", srcIci);
+                                    Source.DeChamp(d.ChampDossier($"v2.ETABLISSEMENT.ETBLS_CODE_GREFFE (siège {dossier.SiegeType}), rcs.Dossier.TypeRcs")), $"siège dans le ressort du {ici}", srcIci);
             if (DansLeRessort(dossier.SiegeGreffe)) return Ok(preuve, "le siège de la société est dans le ressort du greffe qui reçoit le dépôt");
             if (dossier.SiegeGreffe == "9999") return Ok(preuve, "siège à l'étranger : la société dépose ses comptes au greffe de son établissement en France");
             if (dossier.SiegeDebut is { } debut && d.Flux.DateCreation is { } arrivee && debut > arrivee)
@@ -460,7 +460,7 @@ public static partial class ReglesDca
         const string Rien = "aucun frais de relance ni d'injonction en plus du dépôt";
         var exercice = d.Exercices.FirstOrDefault(e => e.DateCloture == cloture.Date);
         if (exercice?.Diligence is not { } dil)
-            return Ok(new Preuve(paye, srcPaye, Rien, Source.DeChamp(d.ChampDossier("v2.EXERCICE.EXRCC_ID_DLGRC"))),
+            return Ok(new Preuve(paye, srcPaye, Rien, Source.DeChamp(d.ChampDossier("rcs.Exercice.IdDiligence"))),
                       exercice is null ? $"aucun exercice clos le {Jour(cloture)} au registre : aucune relance pour non-dépôt ne le vise"
                                        : $"l'exercice {exercice.Id} n'a jamais été relancé pour non-dépôt (aucune diligence)");
         var srcDil = Source.DeChamp(d.ChampDossier($"rcs.Relance de la diligence {dil.Id} (exercice {exercice.Id}, clos le {Jour(cloture)})"));
@@ -529,10 +529,10 @@ public static partial class ReglesDca
         if (precedent is null)
             return debut is null
                 ? NeSaitPas("premier exercice connu du dossier et aucune date de début déclarée")
-                : SansObjet(new Preuve(Jour(debut), src, "aucun exercice précédent", Source.DeChamp(d.ChampDossier("v2.EXERCICE"))),
+                : SansObjet(new Preuve(Jour(debut), src, "aucun exercice précédent", Source.DeChamp(d.ChampDossier("rcs.Exercice"))),
                             "premier exercice connu du dossier : pas de clôture précédente à prolonger");
         var attendu = precedent.DateCloture!.Value.AddDays(1);
-        var srcAttendu = Source.DeChamp(d.ChampDossier($"v2.EXERCICE.EXRCC_DATE_CLOTURE (exercice {precedent.Id}, clos le {Jour(precedent.DateCloture)}) + 1 jour"));
+        var srcAttendu = Source.DeChamp(d.ChampDossier($"rcs.Exercice.DateCloture (exercice {precedent.Id}, clos le {Jour(precedent.DateCloture)}) + 1 jour"));
         if (debut is null)
             return NeSaitPas("ni le JSON INPI ni le flux ne donnent le début de l'exercice", new Preuve("(vide)", src, Jour(attendu), srcAttendu));
         var preuve = new Preuve(Jour(debut), src, Jour(attendu), srcAttendu);
@@ -559,12 +559,12 @@ public static partial class ReglesDca
         var depots = d.Exercices.Where(e => e.DateCloture == cloture.Date && e.AutreDepot is { } x && (x.Evenement.Length == 0 || x.Evenement == evenement))
                                 .Select(e => (Exercice: e, Depot: e.AutreDepot!)).OrderBy(x => x.Depot.Date).ToList();
         if (depots.Count == 0)
-            return Ok(new Preuve($"aucun dépôt {evenement} de l'exercice clos le {Jour(cloture)}", Source.DeChamp(d.ChampDossier("v2.EXERCICE / v2.DEPOT_RCS")),
+            return Ok(new Preuve($"aucun dépôt {evenement} de l'exercice clos le {Jour(cloture)}", Source.DeChamp(d.ChampDossier("rcs.Exercice / rcs.Depot")),
                                  "exercice non déposé, ou déposé par ce flux", srcFlux), "aucun dépôt antérieur de cet exercice");
         var (exercice, dernier) = depots[^1];
         var (bilan, resultat) = Confidentialites(d);
         var preuve = new Preuve($"dépôt {dernier.Numero} du {Jour(dernier.Date)}{(dernier.Confidentiel ? ", confidentiel" : dernier.ResultatConfidentiel ? ", résultat confidentiel" : "")}",
-                                Source.DeChamp(d.ChampDossier($"v2.DEPOT_RCS de l'exercice {exercice.Id}")), "aucun dépôt antérieur, ou levée de confidentialité", srcFlux);
+                                Source.DeChamp(d.ChampDossier($"rcs.Depot de l'exercice {exercice.Id}")), "aucun dépôt antérieur, ou levée de confidentialité", srcFlux);
         if (d.Inpi.Lu && (d.Inpi.NouveauDepot == true || d.Inpi.DepotRectificatif == true))
             return Ok(new Preuve(preuve.Trouve, preuve.DeTrouve, "« annule et remplace » déclaré à l'INPI",
                                  Source.DeChamp(d.ChampInpi(d.Inpi.NouveauDepot == true ? "annualAccount.content.comptesAnnuels.nouveauDepot"

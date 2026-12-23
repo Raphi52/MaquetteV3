@@ -35,6 +35,11 @@
 # (comptee a l'ecran, notee dans rec.Rejet). Compter 5 minutes si tout est a chercher, une seule fois.
 # RIG_DEV injoignable : c'est dit, et le jeu en place sert tel quel.
 #
+# Les tables du modele neuf se remplissent de la copie au meme appel (Serveur\Import, 2026-12-23) : les tables nouvelles, et les lignes que
+# l'elargissement vient d'ajouter aux tables deja importees ; ce que les agents ont cree, corrige ou supprime reste. IMPORT REFUSE (un ecart, un
+# rejet, la copie hors ligne alors que des tables n'ont jamais ete remplies) : ce script s'arrete en erreur, la raison en rouge, AVANT de toucher au
+# serveur -- celui qui tourne reste en service. Le 2026-12-22, le serveur neuf etait lance quand meme, sur des tables vides : plus un dossier.
+#
 # Une migration nouvelle (Base\migrations) est jouee sur la base V3 et la base commune en place, des l'appel suivant,
 # sans rien refaire (DonneesDev.cs, MettreAJourAsync, 2026-12-17). Ces bases servent a toutes les copies de travail du
 # poste : une migration jouee ne se modifie plus, la finir avant d'appeler ce script ou verifier-copie.ps1.
@@ -237,6 +242,11 @@ if ($Completer) { $options += '--completer' }
 $fichierCopie = if ($env:RIGV3_DONNEES_DEV) { $null } else { Get-FichierCopie $racine $reglages }
 if ($fichierCopie) { $options += @('--fichier-copie', $fichierCopie) }
 & dotnet @options
+if ($LASTEXITCODE -eq 3) {   # ImportRefuse (Outils\Repetition\Program.cs)
+    $enPlace = Get-ServeurDev
+    $reste = if ($enPlace) { "celui qui tourne sur $adresse (pid $($enPlace.Id)) reste en service" } else { "aucun ne tourne sur $adresse" }
+    throw "IMPORT REFUSE : des tables neuves seraient vides ou incompletes (la raison est juste au-dessus). Le serveur de ce code n'est pas lance ; $reste."
+}
 if ($LASTEXITCODE -ne 0) { throw "Les donnees de developpement ne sont pas pretes (code $LASTEXITCODE) : voir les lignes au-dessus." }
 if ($fichierCopie -and (Test-Path $fichierCopie)) {
     # Le port 5080 est celui de l'application de l'utilisateur : le serveur de la copie, sur ses propres bases, le remplacerait.
@@ -308,6 +318,9 @@ function Start-ServeurDev {
     $enService = @(Get-CimInstance Win32_Process -Filter "Name='dotnet.exe'" -ErrorAction SilentlyContinue | ForEach-Object { $_.CommandLine })
     foreach ($sortie in Get-ChildItem $reglages -Directory -Filter 'serveur-dev*') {
         if ($sortie.FullName -eq $neuf -or ($enService -like "*$($sortie.FullName)\*")) { continue }
+        # Un autre fil le construit peut-etre encore : son serveur n'est pas lance. fix-ok: cause mesuree le 22/12/2026 (conv-3097), trois
+        # demarrages de suite morts sur « RigV3.Contrats introuvable », leur dossier vide par le serveur d'une autre copie.
+        if ($sortie.CreationTime -gt (Get-Date).AddMinutes(-30)) { continue }
         Remove-Item $sortie.FullName -Recurse -Force -ErrorAction SilentlyContinue
     }
     $commit = if ("$($sante.version)" -match '\+([0-9a-fA-F]{7})') { $Matches[1] } else { "version $($sante.version)" }

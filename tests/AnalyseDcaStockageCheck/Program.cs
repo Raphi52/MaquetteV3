@@ -688,7 +688,9 @@ internal sealed record DonneesDev(string Serveur, string BaseV3, string Commune,
 
     public static DonneesDev? Lire()
     {
-        var fichier = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
+        // RIGV3_DONNEES_DEV : un autre jeu (une copie jetable deja migree et importee), pour ne pas jouer une migration sur la base partagee.
+        var fichier = Environment.GetEnvironmentVariable("RIGV3_DONNEES_DEV") is { Length: > 0 } autre ? autre
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
         if (!File.Exists(fichier)) return null;
         using var d = JsonDocument.Parse(File.ReadAllText(fichier));
         string T(string cle) => d.RootElement.GetProperty(cle).GetString()!;

@@ -105,31 +105,32 @@ await Sql("""
         DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_NOM varchar(255) NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
         DMND_DATE_CREATION datetime NULL);
     CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL, LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NULL, LRPGN_HEURE_FIN datetime NULL);
-    CREATE TABLE v2.INSCRIPTION_RCS (INSRC_ID_INSRC int NOT NULL PRIMARY KEY);
-    CREATE TABLE v2.DEPOT_RCS (DPTRC_ID_DPTRC int NOT NULL PRIMARY KEY, DPTRC_CATEGORIE_DEPOT varchar(1) NOT NULL);
     """);
 
 // ---- Le tableau de bord (TRA-003). « compte » : la ligne que la jauge compte ; un jumeau ne s'en ecarte que par ce que dit son commentaire.
 var h9 = jour.AddHours(9);
-await Sql("""
-    SET IDENTITY_INSERT rec.DossierRcs ON;
-    INSERT INTO rec.DossierRcs (Id, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj, DateMaj,
-        EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-    VALUES (7830900, 'B1', '2026B07830', '783090000', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-    SET IDENTITY_INSERT rec.DossierRcs OFF;
-    SET IDENTITY_INSERT rec.ActionRegistre ON;
-    INSERT INTO rec.ActionRegistre (Id, IdInscriptionRegistre, IdDepot, IdPassageCfe, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-        (7830101, 7830201, NULL, NULL, 'B1', 'C', '2', 0), (7830102, 7830202, NULL, NULL, 'B1', 'C', '2', 0), (7830103, 7830203, NULL, NULL, 'B1', 'C', '2', 0),
-        (7830104, NULL, NULL, 7830401, 'M2', 'C', '2', 0), (7830105, NULL, NULL, 7830402, 'M2', 'C', '2', 0), (7830106, NULL, NULL, NULL, 'M2', 'C', '2', 0),
-        (7830107, 7830207, NULL, NULL, 'B1', 'C', '2', 0),
-        (7830110, NULL, 7830310, NULL, 'SDCA', 'C', '2', 0), (7830111, NULL, 7830311, NULL, 'SDCA', 'C', '2', 0);
-    SET IDENTITY_INSERT rec.ActionRegistre OFF;
+await LiensDuJeu.PoserAsync(greffe.Connexion, () => Sql("""
+    SET IDENTITY_INSERT rcs.Dossier ON;
+    INSERT INTO rcs.Dossier (Id, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+    VALUES (7830900, 'B1', '2026B07830', '783090000', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0);
+    SET IDENTITY_INSERT rcs.Dossier OFF;
+    SET IDENTITY_INSERT rcs.Action ON;
+    INSERT INTO rcs.Action (Id, IdInscriptionRegistre, IdDepot, IdPassageCfe, CodeProcessus, EtatAction) VALUES
+        (7830101, 7830201, NULL, NULL, 'B1', '2'), (7830102, 7830202, NULL, NULL, 'B1', '2'), (7830103, 7830203, NULL, NULL, 'B1', '2'),
+        (7830104, NULL, NULL, 7830401, 'M2', '2'), (7830105, NULL, NULL, 7830402, 'M2', '2'), (7830106, NULL, NULL, NULL, 'M2', '2'),
+        (7830107, 7830207, NULL, NULL, 'B1', '2'),
+        (7830110, NULL, 7830310, NULL, 'SDCA', '2'), (7830111, NULL, 7830311, NULL, 'SDCA', '2');
+    SET IDENTITY_INSERT rcs.Action OFF;
     SET IDENTITY_INSERT rec.Inscription ON;
     INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion) VALUES
         (7830520, '2026N07830', 'N', 0, '20260101', 0, 'C', '20260101');
     SET IDENTITY_INSERT rec.Inscription OFF;
-    INSERT INTO v2.INSCRIPTION_RCS VALUES (7830201), (7830202), (7830203), (7830207);
-    INSERT INTO v2.DEPOT_RCS VALUES (7830310, 'b'), (7830311, 'a');
+    SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
+    INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite) VALUES (7830201, '0', 'M', '20260101'), (7830202, '0', 'M', '20260101'), (7830203, '0', 'M', '20260101'), (7830207, '0', 'M', '20260101');
+    SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
+    SET IDENTITY_INSERT rcs.Depot ON;
+    INSERT INTO rcs.Depot (Id, CategorieDepot, NumeroDepot, DateDepot) VALUES (7830310, 'b', '0', '20260101'), (7830311, 'a', '0', '20260101');
+    SET IDENTITY_INSERT rcs.Depot OFF;
     INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_ACTRC, DMND_ID_INSCR, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES
         (7830001, 7830101, NULL, 'D7830001', 'ALPHA', 'V', 'B1', '20200101'),          -- formalite de l'agent, validee aujourd'hui : compte
         (7830002, 7830102, NULL, 'D7830002', 'BETA', 'V', 'B1', '20200101'),           -- formalite du collegue : compte pour le greffe
@@ -166,7 +167,7 @@ await Sql("""
         (7830606, NULL, 'D7830606', 'COMMANDE WEB', 'A', 'CMD_WEB', @j30),        -- les commandes web ont leur file : ecartee
         (7830607, NULL, 'D7830607', 'DEUX JOURS', 'W', 'B1', @j2);                -- a traiter, dans le delai
     """, ("@a", AgentV2), ("@c", CollegueV2), ("@h9", h9), ("@h10", jour.AddHours(10)), ("@hier", jour.AddDays(-1).AddHours(18)),
-    ("@j8", jour.AddDays(-8).AddHours(11)), ("@j7", jour.AddDays(-7).AddHours(11)), ("@j30", jour.AddDays(-30)), ("@j91", jour.AddDays(-91)), ("@j2", jour.AddDays(-2)));
+    ("@j8", jour.AddDays(-8).AddHours(11)), ("@j7", jour.AddDays(-7).AddHours(11)), ("@j30", jour.AddDays(-30)), ("@j91", jour.AddDays(-91)), ("@j2", jour.AddDays(-2))));
 
 // ---- Les alertes adressees aux agents (TRA-018), dans la table de la V3 (tra.AlerteAgent, TRA-018_alertes-agents.sql : lot 40) ; leurs
 // identifiants poses tels quels (le journal les nomme). Et deux actualites : une terminee hier, une qui finit aujourd'hui.
@@ -474,9 +475,11 @@ Exiger(parGreffe.Keys.Order().SequenceEqual([Greffe, GreffeAutre, GreffeMuet]) &
     "EXP-013 CA01 : un passage du serveur compte les alertes de chaque greffe du catalogue dont la base V3 existe et les garde ; la base muette est notee et "
     + $"n'arrete pas les autres ; le greffe sans base V3 n'est pas compte ({string.Join(", ", passage.Select(p => $"{p.Greffe} {p.Comptees}/{p.SansCompte}{(p.Erreur is null ? "" : " panne")}"))})");
 var servis = (await http.GetFromJsonAsync<AlertesLues>(RoutesEcransMain.Pour(RoutesAlertes.Alertes, GreffeAutre), json))!;
+int[] registre = [185, 190, 212, 213];   // elles ne lisent que le registre (rcs.*, lot 18) : ses tables existent dans toute base V3, vides ici, donc zero et non « sans compte »
 Exiger(servis.Comptes.Single(c => c.Code == 36).Nombre == 2 && servis.Comptes.Single(c => c.Code == 38).Nombre == 1
-       && servis.Comptes.Where(c => c.Code is not (36 or 38)).All(c => c.Nombre is null) && servis.CalculesLe is not null,
-    "EXP-013 CA04 : une alerte dont la requete echoue est servie sans compte ; celles qui peuvent compter gardent le leur (36 : 2 DCA demat qualifiees ; "
+       && registre.All(code => servis.Comptes.Single(c => c.Code == code).Nombre == 0)
+       && servis.Comptes.Where(c => c.Code is not (36 or 38) && !registre.Contains(c.Code)).All(c => c.Nombre is null) && servis.CalculesLe is not null,
+    "EXP-013 CA04 : une alerte dont la requete echoue est servie sans compte ; celles qui peuvent compter gardent le leur (celles du registre : 0 ; 36 : 2 DCA demat qualifiees ; "
     + "38 : 1 demande interrompue d'un traitement de l'onglet RCS, menu lu dans ref apres import) ; la date du calcul suit (comptees : "
     + string.Join(", ", servis.Comptes.Where(c => c.Nombre is not null).Select(c => $"{c.Code} = {c.Nombre}")) + ")");
 int[] reservees = [.. LectureAlertes.Requetes.Where(r => r.Greffes.Length > 0).Select(r => r.Code)];

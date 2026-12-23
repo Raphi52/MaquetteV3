@@ -39,6 +39,7 @@
 // OPE_RECHERCHE_GESTAUDS._Rechercher (Serveur/Socle/EcransMain/LectureGestionAudiences.cs, RechercherAsync) ; sans date de debut,
 // RIG v2 ne cherche rien et l'ecran le dit. A l'ouverture, la liste montre les suppressions du mode choisi (au plus 500). Aucun
 // geste d'ecriture : PROC_GESTAUDS n'en a pas dans RIG v2 (FORM_GESTAUDS.cs:17-18, OPE_RESULTAT_GESTAUDS.cs:167-168).
+// Rien ne s'y remplit, donc rien n'en est garde a la fermeture (plan-faba250a, lot 5) : des criteres ne sont pas une saisie (web/README.md).
 
 import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'

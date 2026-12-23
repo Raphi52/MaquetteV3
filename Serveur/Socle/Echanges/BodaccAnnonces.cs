@@ -32,8 +32,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 //      fichier, toutes les annonces, puis « xsi:noNamespaceSchemaLocation », valide, zippe : IT{RCI,RCM,PCL,DPC}<aaaammjj><4 chiffres>.XML.zip ;
 //   3. ENVOIE le fichier (CFT). La V3 ne fait aucun envoi. Contrairement a la V2, les etats du greffe
 //      ne changent qu'apres un retour positif du transport pour le ZIP exact. Sans lecteur, attente durable.
-// La V3 lit et ecrit la base V3 du greffe (v2.BODACC, v2.BORDEREAU, v2.TYPE_BODACC, v2.INSCRIPTION_RCS, rec.ActionRegistre,
-// rec.DossierRcs) et la base commune (edi.*). Banc de preuve, qui compare au code V2 joue sur les memes annonces de la copie de dev :
+// La V3 lit et ecrit la base V3 du greffe (v2.BODACC, v2.BORDEREAU, v2.TYPE_BODACC, rcs.InscriptionRegistre, rcs.Action,
+// rcs.Dossier) et la base commune (edi.*). Banc de preuve, qui compare au code V2 joue sur les memes annonces de la copie de dev :
 // tests\EchangesCheck\Bodacc.cs. Planification : EnvoiAnnoncesBodacc (fin de ce fichier).
 //
 // BodaccBordereau prépare les nouvelles annonces avant l'extraction. Restent les retours DILA
@@ -290,7 +290,7 @@ public static class AnnoncesBodacc
     /// La reference du flux (:89-101) : « TypeBodacc » (R_TYPEBODACC_ISO du type de l'annonce), puis, si l'action du registre de l'annonce
     /// a un dossier, « NumDossier » et « Processus », puis « NumChrono » de son inscription, enfin « Identifiant » (BDCCR_IDENTIFIANT_CLIENT).
     /// L'action : la premiere ligne d'ACTION_RCS de l'annonce (Bodacc._LoadActionRCS, RigMetier\Bodacc\Bodacc.cs:308-316), ici
-    /// rec.ActionRegistre par identifiant ; le dossier, rec.DossierRcs (DossierRCS.GetDossierRCS) ; l'inscription, v2.INSCRIPTION_RCS.
+    /// rcs.Action par identifiant ; le dossier, rcs.Dossier (DossierRCS.GetDossierRCS) ; l'inscription, rcs.InscriptionRegistre.
     /// </summary>
     private static async Task<string> ReferenceAsync(SqlConnection baseGreffe, int id, string? typeBodacc, string? identifiant, CancellationToken ct)
     {
@@ -299,10 +299,10 @@ public static class AnnoncesBodacc
             : await LireAsync(baseGreffe, "SELECT R_TYPEBODACC_ISO AS Iso FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = @t;", ct, ("@t", typeBodacc));
         reference.Fixer("TypeBodacc", iso is null ? "" : Texte(iso["Iso"]) ?? "");
         var action = await LireAsync(baseGreffe, """
-            SELECT TOP (1) a.CodeProcessus, d.NumeroGestion, i.INSRC_NUM_CHRONO AS Chrono, CASE WHEN i.INSRC_ID_INSRC IS NULL THEN 0 ELSE 1 END AS AInscription
-            FROM rec.ActionRegistre AS a
-            LEFT JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier
-            LEFT JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = a.IdInscriptionRegistre
+            SELECT TOP (1) a.CodeProcessus, d.NumeroGestion, i.NumeroChrono AS Chrono, CASE WHEN i.Id IS NULL THEN 0 ELSE 1 END AS AInscription
+            FROM rcs.Action AS a
+            LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
+            LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
             WHERE a.IdAnnonceBodacc = @id ORDER BY a.Id;
             """, ct, ("@id", id));
         if (action is not null && action["NumeroGestion"] is not null)

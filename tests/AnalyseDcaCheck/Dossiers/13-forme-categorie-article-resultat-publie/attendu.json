@@ -12,7 +12,7 @@
       "trouve": "123456789",
       "source": "DMTDCA_CODE_IDENTIFIANT (flux 900013)",
       "attendu": "123456789",
-      "sourceAttendue": "rec.DossierRcs.Siren (dossier 2015B00042)"
+      "sourceAttendue": "rcs.Dossier.Siren (dossier 2015B00042)"
     },
     "verification_denomination": {
       "verdict": "Conforme",
@@ -26,7 +26,7 @@
       "trouve": "31/12/2024",
       "source": "comptesAnnuels.dateCloture",
       "attendu": "31/12/2024",
-      "sourceAttendue": "v2.EXERCICE.EXRCC_DATE_CLOTURE (exercice 2)",
+      "sourceAttendue": "rcs.Exercice.DateCloture (exercice 2)",
       "raison": "seule déclarée : celle du JSON INPI"
     },
     "cloture_statutaire": {
@@ -53,7 +53,7 @@
     "verification_exercice_deja_depose": {
       "verdict": "Conforme",
       "trouve": "aucun dépôt DCA de l'exercice clos le 31/12/2024",
-      "source": "v2.EXERCICE / v2.DEPOT_RCS",
+      "source": "rcs.Exercice / rcs.Depot",
       "attendu": "exercice non déposé",
       "sourceAttendue": "comptesAnnuels.dateCloture"
     },
@@ -172,7 +172,7 @@
     "verification_greffe": {
       "verdict": "Conforme",
       "trouve": "siège SPM au greffe 3801 (GRENOBLE), dossier 2015B00042 de type B1",
-      "source": "v2.ETABLISSEMENT.ETBLS_CODE_GREFFE (siège SPM), rec.DossierRcs.TypeRcs (dossier 2015B00042)",
+      "source": "v2.ETABLISSEMENT.ETBLS_CODE_GREFFE (siège SPM), rcs.Dossier.TypeRcs (dossier 2015B00042)",
       "attendu": "siège dans le ressort du greffe 3801 (GRENOBLE)",
       "sourceAttendue": "ref.InformationGreffe.CodeGreffePourAdresse (le greffe de la base qui reçoit le flux)",
       "raison": "le siège de la société est dans le ressort du greffe qui reçoit le dépôt"
@@ -182,7 +182,7 @@
       "trouve": "44,77 € payés au guichet unique le 10/04/2025 : AC102 12,76 €, BO025 25 €, FP001 1,56 €, IN545 5,45 €",
       "source": "JSON INPI du flux 900013 (v2.DEMAT_DCA.DMTDCA_XMLT) : annualAccount.carts (paniers payés au guichet unique)",
       "attendu": "aucun frais de relance ni d'injonction en plus du dépôt",
-      "sourceAttendue": "v2.EXERCICE.EXRCC_ID_DLGRC (dossier 2015B00042)",
+      "sourceAttendue": "rcs.Exercice.IdDiligence (dossier 2015B00042)",
       "raison": "l'exercice 2 n'a jamais été relancé pour non-dépôt (aucune diligence)"
     },
     "verification_date_piece": {

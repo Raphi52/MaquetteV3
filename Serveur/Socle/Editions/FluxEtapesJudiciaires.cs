@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.Editions;
 ///   - les ULT ecrites : celles que les modeles repris lisent (FluxModelesHtml.Repris), plus l'identifiant de chaque operation.
 /// Une adresse est celle de la base V3 (rcs.Adresse, memes identifiants que l'ADRESSE_BASE de RIG v2), une entreprise rcs.Identite.
 /// </summary>
-internal sealed class ExtractionJudiciaire
+internal sealed partial class ExtractionJudiciaire
 {
     private readonly SqlConnection _cn;
     private readonly CancellationToken _ct;
@@ -66,15 +66,18 @@ internal sealed class ExtractionJudiciaire
     /// <summary>GetParametreEdition("MODE_ENVOI") : le parametre MODE_ENVOI de la demande d'edition.</summary>
     public string ModeEnvoi { get; }
 
-    /// <summary>L'extraction de l'edition <paramref name="e"/> : sa demande d'edition relue dans la base V3 (destinataire, parametres).</summary>
-    public static async Task<ExtractionJudiciaire> OuvrirAsync(SqlConnection cn, MoteurModelesHtml.Edition e, string libelle, DateTime maintenant, CancellationToken ct)
+    /// <summary>L'extraction de l'edition <paramref name="e"/> : sa demande d'edition relue dans la base V3 (destinataire, parametres).
+    /// <paramref name="tetes"/> : les entites par code de sequenceur quand la demande n'en porte pas (un courrier ecrit depuis un dossier, <see cref="CourriersNeufs"/>).</summary>
+    public static async Task<ExtractionJudiciaire> OuvrirAsync(SqlConnection cn, MoteurModelesHtml.Edition e, string libelle, DateTime maintenant, CancellationToken ct,
+                                                               Dictionary<string, List<string>>? tetes = null)
     {
-        var dossier = await FluxModelesHtml.DossierDemandeAsync(cn, e.IdDemande, ct);
+        var dossier = tetes ?? await FluxModelesHtml.DossierDemandeAsync(cn, e.IdDemande, ct);
         var de = await FluxModelesHtml.LigneAsync(cn, """
             SELECT ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '') AS Code, ISNULL(DMNED_VALEUR_ID_DESTINATAIRE, '') AS Valeur FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id
             """, ct, ("@id", e.Id));
         var liste = MoteurModelesHtml.ListeParametres(e.Liste);
-        return new ExtractionJudiciaire(cn, e, libelle, maintenant, dossier, FluxModelesHtml.Texte(de?["Code"]).Trim(), FluxModelesHtml.Texte(de?["Valeur"]).Trim(),
+        var destination = tetes is null ? FluxModelesHtml.Texte(de?["Code"]).Trim() : CourriersNeufs.DestinataireLibre;
+        return new ExtractionJudiciaire(cn, e, libelle, maintenant, dossier, destination, FluxModelesHtml.Texte(de?["Valeur"]).Trim(),
                                         liste.GetValueOrDefault("MODE_ENVOI", "").Trim(), ct);
     }
 
@@ -141,8 +144,9 @@ internal sealed class ExtractionJudiciaire
     private static string Mid(string s, int debut, int longueur) => debut - 1 >= s.Length ? "" : s.Substring(debut - 1, Math.Min(longueur, s.Length - debut + 1));
 
     /// <summary>L'ULT FORMATADR sur plusieurs lignes (gabarit « [PRE_ADRESSE] / [NUM_VOIE] [COMPLEMENT_NO] [TYPE_VOIE] [NOM_VOIE] / [SUITE_ADRESSE] /
-    /// [BOITE_POSTALE] / [CODE_POSTAL] [LOCALITE_POSTALE] [CEDEX] [DIVISION_TERRIT] / [PAYS] ») : les lignes non vides separees par « ;cr;;lf; ».</summary>
-    public async Task<string> AdresseLignes(object? idAdresse)
+    /// [BOITE_POSTALE] / [CODE_POSTAL] [LOCALITE_POSTALE] [CEDEX] [DIVISION_TERRIT] / [PAYS] ») : les lignes non vides separees par « ;cr;;lf; ».
+    /// <paramref name="espaceApresVoie"/> : « Adresse cartouche » d'un dirigeant, dont le gabarit porte une espace apres le nom de voie.</summary>
+    public async Task<string> AdresseLignes(object? idAdresse, bool espaceApresVoie = false)
     {
         if (idAdresse is not int id) return "";
         var a = await Ligne("""
@@ -162,6 +166,7 @@ internal sealed class ExtractionJudiciaire
             Joindre(T(a, "CodePostal"), T(a, "Localite"), T(a, "Cedex"), T(a, "DivisionTerritoriale")),
             pays is "" or "FRA" ? "" : await Reference("PAYS", "PAYS", pays),
         ];
+        if (espaceApresVoie && lignes[1].Length > 0) lignes[1] += " ";
         return string.Join(";cr;;lf;", lignes.Where(l => l.Length > 0));
     }
 
@@ -179,9 +184,12 @@ internal sealed class ExtractionJudiciaire
     public async Task InfoGeneraleAsync()
     {
         var op = Flux.Etape("Info general sur la demande").Operation("Info general sur la demande");
-        var demande = Edition.IdDemande is { } d ? await Ligne("SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", d)) : null;
-        op.Ult("Numero Demande", T(demande, "DMND_NUM_DEMANDE"));
-        op.Ult("Date en Clair", DateClaire(Maintenant));
+        var demande = Edition.IdDemande is { } d ? await Ligne("""
+            SELECT d.DMND_NUM_DEMANDE, u.Nom, u.Prenom, UPPER(LEFT(u.Prenom, 1) + LEFT(u.Nom, 1)) AS Initiales FROM v2.DEMANDE AS d LEFT JOIN soc.Compte AS u ON u.IdV2 = d.DMND_ID_UTLST WHERE d.DMND_ID_DMND = @d
+            """, ("@d", d)) : null;
+        op.Ult("Numero Demande", T(demande, "DMND_NUM_DEMANDE")).Ult("Nom Utilisateur", T(demande, "Nom")).Ult("Prenom Utilisateur", T(demande, "Prenom"))
+          .Ult("Initiales Utilisateur", T(demande, "Initiales"));
+        op.Ult("Date en Clair", DateClaire(Maintenant)).Ult("Date hier", DateClaire(Maintenant.AddDays(-1)));
         var p = await Ligne("""
             SELECT TOP (1) PRMED_ADRESSE_ENTETE1, PRMED_ADRESSE_ENTETE2, PRMED_TELEPHONE, PRMED_TELECOPIE, PRMED_ADRESSE_TRIBUNAL, PRMED_ADRESSE_MIN
             FROM v2.PARAM_EDITIONS
@@ -206,6 +214,11 @@ internal sealed class ExtractionJudiciaire
         op.Ult("GTMC majuscule", T(g, "NomGreffeMajuscule")).Ult("GTMC minuscule sauf premiere lettre", T(g, "NomGreffeMinuscule"))
           .Ult("GTMC minuscule", Min(T(g, "NomGreffeMinuscule"))).Ult("TMC majuscule", T(g, "NomTribunalMajuscule"))
           .Ult("TMC minuscule sauf premiere lettre", T(g, "NomTribunalMinuscule")).Ult("TMC minuscule", Min(T(g, "NomTribunalMinuscule")));
+
+        // « Adresse Greffe » : les champs de l'adresse mis bout a bout, leurs espaces gardees ; le type de voie en clair, « BP » et « Cedex » s'ils sont saisis.
+        op.Ult("Adresse Greffe", string.Join(" ", T(g, "NumeroVoie"), T(g, "ComplementNumero"), FluxModelesHtml.Texte(await Scalaire("SELECT Libelle FROM ref.TypeVoie WHERE Code = @t", ("@t", T(g, "TypeVoie")))),
+            T(g, "NomVoie"), T(g, "SuiteAdresse"), T(g, "CodePostal"), T(g, "LocalitePostale")) + (T(g, "BoitePostale").Length > 0 ? " BP " + T(g, "BoitePostale") : "")
+            + (T(g, "Cedex").Length > 0 ? " Cedex " + T(g, "Cedex") : ""));
 
         // ULT_ADREXPPLI : l'adresse d'expediteur de la plieuse, « suite|numero complement type voie BP n|code postal localite Cedex n ».
         string Champ(string c, string avant = "", string apres = " ") => g is null || g.GetValueOrDefault(c) is null ? "" : avant + T(g, c) + apres;
@@ -236,18 +249,19 @@ internal sealed class ExtractionJudiciaire
         var etape = Flux.Etape("Instance");
         if (idInstance is not int id)
         {
-            // EDIT_EP : l'operation « Instance » (ID_INSTN, chargee par script) est ecrite sans instance ; « Date Decision » y prend alors la
+            // EDIT_EP, EDIT_PC, EDIT_BODAC : l'operation « Instance » (ID_INSTN, chargee par script) est ecrite sans instance ; « Date Decision » y prend alors la
             // derniere date prevue des decisions des instances de la PC (script « Date Decision », branche GetTeteDeBranche("2P")).
             if (ecriteSansInstance)
-                etape.Operation("Instance").Ult("ID_INSTN : ID instance", "").Ult("n° de rôle", "").Ult("Num role", "").Ult("nom courant du dossier", "")
+                etape.Operation("Instance").Ult("ID_INSTN : ID instance", "").Ult("n° de rôle", "").Ult("Num role", "").Ult("nom courant du dossier", "").Ult("audience future", "")
                     .Ult("Date Decision", Tete("2P") is int pc ? FluxModelesHtml.Texte(await Scalaire("""
                         SELECT MAX(d.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS d INNER JOIN v2.INSTANCE AS i ON d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN WHERE i.INSTN_ID_PRCLL = @p
-                        """, ("@p", pc))) : "");
+                        """, ("@p", pc))) : "").Ult("Date Audience", await DateAudienceDeLaPcAsync());
             return;
         }
         var i = await Ligne("""
-            SELECT INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_PREMIERE_AUDIENCE,
-                   INSTN_CODE_AFFAIRE, INSTN_TEXTE_ACTE
+            SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_PREMIERE_AUDIENCE,
+                   INSTN_CODE_AFFAIRE, INSTN_TEXTE_ACTE, INSTN_DATE_SAISINE_GREFFE, INSTN_DATE_ACTE, INSTN_DATE_ENROLEMENT, INSTN_NUM_REP_GENERAL, INSTN_ID_AFFRE,
+                   INSTN_ID_INSTN_INSTANCE_PRINCIPA
             FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id
             """, ("@id", id));
         if (i is null) return;
@@ -256,7 +270,9 @@ internal sealed class ExtractionJudiciaire
           .Ult("nom courant du dossier", T(i, "INSTN_NOM_COURANT"))
           .Ult("nature affaire dev", await Reference("NATURE_AFFAIRE", "NATUREAFFA", T(i, "INSTN_NATURE_AFFAIRE")))
           .Ult("code acte introductif dev", await Reference("CODE_ACTE_PROCE", "CODEACTEPR", T(i, "INSTN_CODE_ACTE_PROCE")))
-          .Ult("date première audience", T(i, "INSTN_PREMIERE_AUDIENCE"));
+          .Ult("date première audience", T(i, "INSTN_PREMIERE_AUDIENCE")).Ult("date saisine tribunal", T(i, "INSTN_DATE_SAISINE_GREFFE"))
+          .Ult("date acte introductif", T(i, "INSTN_DATE_ACTE")).Ult("date enrôlement", T(i, "INSTN_DATE_ENROLEMENT")).Ult("n° de répertoire", T(i, "INSTN_NUM_REP_GENERAL"));
+        await InstanceCalculeeAsync(op, i);
         op.Ult("ModeEnvoi", FluxModelesHtml.Texte(await Scalaire("SELECT R_MODEENVOI_DEVELOPPE_EDIT FROM v2.MODE_ENVOI WHERE R_MODEENVOI_VALEUR = @m",
                                                                   ("@m", ModeEnvoi.Length > 0 ? ModeEnvoi : "LS"))));
 
@@ -295,6 +311,7 @@ internal sealed class ExtractionJudiciaire
             LEFT OUTER JOIN pcol.Chambre AS c ON a.Chambre = c.Code
             WHERE a.EstAudience = 1 AND p.IdInstance = @i ORDER BY a.DateAudience, a.Heure
             """, ("@i", id))));
+        op.Ult("Date Audience", await DateAudienceDeLaPcAsync());
         op.Ult("num PC", FluxModelesHtml.Texte(await Scalaire("""
             SELECT p.PRCLL_NUM_PC FROM v2.INSTANCE AS i INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON i.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL WHERE i.INSTN_ID_INSTN = @i
             """, ("@i", id))));
@@ -311,7 +328,14 @@ internal sealed class ExtractionJudiciaire
             WHERE p.IdInstance = @i ORDER BY a.DateAudience, a.Heure
             """, ("@i", id))));
         op.Ult("code affaire dev", await Reference("CODE_AFFAIRE", "CODEAFFAIR", T(i, "INSTN_CODE_AFFAIRE"))).Ult("texte acte introductif", T(i, "INSTN_TEXTE_ACTE"));
+        await JugesEnChargeAsync(etape, id);
     }
+
+    /// <summary>« Date Audience » : la derniere audience de l'instance « F » (la procedure elle-meme) la plus recente de la PC (2P) ; vide sans PC.</summary>
+    private async Task<string> DateAudienceDeLaPcAsync() => Tete("2P") is int pc ? FluxModelesHtml.Texte(await Scalaire("""
+        SELECT MAX(a.DateAudience) FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
+        WHERE p.IdInstance = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_NUM_ROLE LIKE '%f%' AND INSTN_ID_PRCLL = @p ORDER BY INSTN_DATE_ENROLEMENT DESC)
+        """, ("@p", pc))) : "";
 
     // ------------------------------------------------------------------------------------------------------------- PARTIES
 
@@ -323,13 +347,15 @@ internal sealed class ExtractionJudiciaire
         var parties = idInstance is int id
             ? await Lignes("""
                 SELECT PRT_ID_PRT, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_REFERENCES, PRT_MODE_PRESENTATION, PRT_SIREN,
-                       PRT_FORME_JURIDIQUE_UTI, PRT_ID_ADRBS, PRT_ID_MNDTR_POS, PRT_ID_MNDTR_PLAI, PRT_ABREGE
+                       PRT_FORME_JURIDIQUE_UTI, PRT_ID_ADRBS, PRT_ID_MNDTR_POS, PRT_ID_MNDTR_PLAI, PRT_ABREGE, PRT_ID_DSRCS, PRT_CODE_GREFFE
                 FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE LIKE @q AND (@n = 0 OR PRT_NUM_ORDRE = @n) ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
                 """, ("@i", id), ("@q", qualifiant + "%"), ("@n", numOrdre ?? 0))
             : [];
         if (parties.Count == 0) { Proprietes(Flux.Etape(libelle), qualifiant); return; }
+        var rang = 0;
         foreach (var p in parties)
         {
+            rang++;
             var etape = Flux.Etape(libelle);
             Proprietes(etape, qualifiant);
             var civilite = T(p, "PRT_CIVILITE");
@@ -342,10 +368,23 @@ internal sealed class ExtractionJudiciaire
                 .Ult("Références", T(p, "PRT_REFERENCES"))
                 .Ult("mode présentation", await Reference("MODE_PRESENTATION", "MODEPRESEN", T(p, "PRT_MODE_PRESENTATION")))
                 .Ult("N° SIREN", siren.Length > 0 ? Siren(siren) : "")
-                .Ult("Adresse", await AdresseLignes(p["PRT_ID_ADRBS"])).Ult("Adresse Ligne", await AdresseLigne(p["PRT_ID_ADRBS"]));
+                .Ult("Adresse", await AdresseLignes(p["PRT_ID_ADRBS"])).Ult("Adresse Ligne", await AdresseLigne(p["PRT_ID_ADRBS"]))
+                .Ult("RCS greffe ou identifiée et siren", await RcsOuIdentifieeAsync(p, siren))
+                // L'enumeration des parties : « A, B et C ».
+                .Ult("Rajouter \", \" ou \" et \" ou rien", rang == parties.Count ? "" : rang == parties.Count - 1 ? " et " : ", ");
             await MandataireAsync(etape, "mandataire postulant", "2J15 mandataire postulant", p["PRT_ID_MNDTR_POS"]);
             await MandataireAsync(etape, "mandataire plaidant", "2J16 mandataire plaidant", p["PRT_ID_MNDTR_PLAI"]);
         }
+    }
+
+    /// <summary>ULT_PRT_RCSNI (Bin Ult Dot Net\ULT_STHEVENON_NET) : « RCS ville siren » pour une partie rattachee a un dossier RCS ou a un greffe, « identifié(e) sous le
+    /// numéro siren » sinon ; vide sans dossier ni SIREN.</summary>
+    private async Task<string> RcsOuIdentifieeAsync(Dictionary<string, object?> partie, string siren)
+    {
+        var greffe = T(partie, "PRT_CODE_GREFFE").Trim();
+        if (partie["PRT_ID_DSRCS"] is null && (siren.Length == 0 || greffe.Length == 0)) return siren.Length == 0 ? "" : " identifié(e) sous le numéro " + Siren(siren);
+        var ville = FluxModelesHtml.Texte(await Scalaire("SELECT Ville FROM ref.Greffe WHERE Code = @c", ("@c", greffe.Length > 0 ? greffe : await CodeGreffeAsync())));
+        return " RCS " + ville + (siren.Length > 0 ? " " + Siren(siren) : "");
     }
 
     private static void Proprietes(FluxXml.Noeud etape, string qualifiant)
@@ -355,12 +394,14 @@ internal sealed class ExtractionJudiciaire
     private async Task MandataireAsync(FluxXml.Noeud etape, string operation, string sequenceur, object? id)
     {
         if (id is not int idM) return;
-        var m = await Ligne("SELECT MNDTR_ABREGE, MNDTR_CIVILITE, MNDTR_NOM FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @id", ("@id", idM));
+        var m = await Ligne("SELECT MNDTR_ABREGE, MNDTR_CIVILITE, MNDTR_NOM, MNDTR_ID_ADRBS FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @id", ("@id", idM));
         if (m is null) return;
         var c = T(m, "MNDTR_CIVILITE");
         etape.Operation(operation).Ult(sequenceur, idM.ToString(CultureInfo.InvariantCulture)).Ult("ID_MNDTR : ID mandataire", idM.ToString(CultureInfo.InvariantCulture))
             .Ult("abrégé", T(m, "MNDTR_ABREGE")).Ult("civilité", CiviliteSansPm(c)).Ult("civilité dev", await Reference("CIVILITE", "CIVILITE", c))
             .Ult("nom", T(m, "MNDTR_NOM"));
+        if (operation == "mandataire postulant")
+            etape.Dernier.Ult("Adresse postulant", await AdresseLignes(m["MNDTR_ID_ADRBS"])).Ult("Adresse Ligne postulant", await AdresseLigne(m["MNDTR_ID_ADRBS"])).Ult("représenté par", "représenté par");
     }
 
     // ------------------------------------------------------------------------------------------------------------- ENTITE DESTINATAIRE
@@ -422,6 +463,8 @@ internal sealed class ExtractionJudiciaire
             };
         }
         if (Est(";ADJ;CEP;CON;COP;LIQ;LQJ;MAH;MDJ;RDC;")) return ("", "Maître", "");
+        // Un courrier cree dans l'application : son destinataire est saisi librement, sans fiche dont lire la civilite.
+        if (Est($";{CourriersNeufs.DestinataireLibre};")) return ("", "Madame, Monsieur", "Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.");
         if (Est(";DELP;RSAL;E;EPRV;")) return (await Lire("SELECT ERGPC_CIVILITE FROM v2.ENTOURAGE_PC WHERE ERGPC_NUMERO_SOURCE = @v"), "", "");
         if (Est(";IPC;COMP;HUI;CTRL;EXPPC;")) return (await Lire("SELECT INTRP_CIVILITE FROM v2.INTERVENANT_PC WHERE INTRP_NUMERO_SOURCE = @v"), "", "");
         if (Est(";DIR;PDIR;")) return (await Lire("SELECT DRGPC_CIVILITE FROM v2.DIRIGEANT_PC WHERE DRGPC_NUMERO_SOURCE = @v"), "", "");
@@ -472,23 +515,7 @@ internal sealed class ExtractionJudiciaire
         var code = T(e, "EVNPR_CODE_EVE_PRO");
         var typeDeposant = T(e, "EVNPR_TYPE_DEPOSANT_GED");
         var idDeposant = T(e, "EVNPR_ID_DEPOSANT_GED");
-        var nomDeposant = "";
-        if (int.TryParse(idDeposant, out var idD))
-        {
-            var requete = typeDeposant switch
-            {
-                "JUGE" => "SELECT JUG_CIVILITE, JUG_NOM, JUG_PRENOM FROM v2.JUGE WHERE JUG_ID_JUG = @id",
-                "MANDATAIRE" => "SELECT MNDTR_CIVILITE, MNDTR_NOM, '' FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @id",
-                "MANDATAIRE_PC" or "ADMINISTRATEUR" => "SELECT MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM FROM v2.MANDATAIRE_PC WHERE MNDPC_ID_MNDPC = @id",
-                _ => null,
-            };
-            if (requete is not null && await Ligne(requete.Replace("SELECT ", "SELECT TOP (1) ", StringComparison.Ordinal), ("@id", idD)) is { } d)
-            {
-                var v = d.Values.ToArray();
-                nomDeposant = FluxModelesHtml.CiviliteNomPrenom(v[0] as string, v[1] as string, v[2] as string);
-            }
-        }
-        if (typeDeposant == "AUTRE") nomDeposant = T(e, "EVNPR_NOM_DEPOSANT_GED");
+        var nomDeposant = await NomDeposantAsync(typeDeposant, idDeposant, T(e, "EVNPR_NOM_DEPOSANT_GED"));
         var avecPiece = T(e, "EVNPR_AVEC_PIECE_NUMERISE");
         if (e is null) return;
         etape.Operation("EP source instance").Ult("2V evenement_procedure", T(e, "EVNPR_ID_EVNPR"))
@@ -506,13 +533,18 @@ internal sealed class ExtractionJudiciaire
         var etape = Flux.Etape("Affichage EP");
         if (idEvenement is not int id) return;
         var e = await Ligne("""
-            SELECT EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_TEXTE, EVNPR_TEXTE_NARRATIF, EVNPR_DATE_PACT FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id
+            SELECT EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_TEXTE, EVNPR_TEXTE_NARRATIF, EVNPR_DATE_PACT, EVNPR_AVEC_PIECE_NUMERISE, EVNPR_NATURE_DOC_GED,
+                   EVNPR_TYPE_DEPOSANT_GED, EVNPR_ID_DEPOSANT_GED, EVNPR_NOM_DEPOSANT_GED
+            FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id
             """, ("@id", id));
         if (e is null) return;
         var dev = await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(e, "EVNPR_CODE_EVE_PRO"));
         var op = etape.Operation("Infos EP").Ult("2V - evenement_procedure", T(e, "EVNPR_ID_EVNPR")).Ult("Code Eve Pro", T(e, "EVNPR_CODE_EVE_PRO"))
             .Ult("texte de la mention", T(e, "EVNPR_TEXTE_NARRATIF")).Ult("Texte", T(e, "EVNPR_TEXTE")).Ult("Date", T(e, "EVNPR_DATE"))
-            .Ult("Date PA", T(e, "EVNPR_DATE_PACT")).Ult("Lib Dev Edition", dev).Ult("MAJ Lib Dev Edition", dev.ToUpper(FluxModelesHtml.Fr));
+            .Ult("Date PA", T(e, "EVNPR_DATE_PACT")).Ult("Lib Dev Edition", dev).Ult("MAJ Lib Dev Edition", dev.ToUpper(FluxModelesHtml.Fr))
+            .Ult("nature doc", T(e, "EVNPR_NATURE_DOC_GED")).Ult("type deposant", T(e, "EVNPR_TYPE_DEPOSANT_GED"))
+            .Ult("nom deposant", await NomDeposantAsync(T(e, "EVNPR_TYPE_DEPOSANT_GED"), T(e, "EVNPR_ID_DEPOSANT_GED"), T(e, "EVNPR_NOM_DEPOSANT_GED")))
+            .Ult("code barre", T(e, "EVNPR_AVEC_PIECE_NUMERISE") == "1" ? "*JUDJ" + T(e, "EVNPR_ID_EVNPR").PadLeft(9, '0') + "*" : "");
         // « Poursuite Activite » : conditionnelle (non ecrite) sans date de poursuite d'activite.
         if (T(e, "EVNPR_DATE_PACT").Length > 0) op.Ult("Poursuite Activite", " autorisée jusqu'au " + T(e, "EVNPR_DATE_PACT"));
     }
@@ -523,24 +555,20 @@ internal sealed class ExtractionJudiciaire
     /// vide ; et « Premiere Decision » (DJ2_1ERDJ) : la premiere decision de l'instance (sequenceur 2J5, une operation au plus).</summary>
     public async Task DecisionsAsync(int? idInstance)
     {
-        var colonnes = """
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_TYPE_DECISION, j.JUG_NOM, j.JUG_PRENOM, g.Nom, g.Prenom
-            FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.Id = d.DCJDC_ID_GRASS
-            WHERE d.DCJDC_ID_INSTN = @i
-            """;
-        var decisions = idInstance is int id ? await Lignes(colonnes + " ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC", ("@i", id)) : [];
-        var premiere = Flux.Etape("Premiere Decision");
-        foreach (var d in decisions.Take(1))
-            premiere.Operation("Premiere Decision").Ult("ID_DCJDC : ID décision judiciaire", T(d, "DCJDC_ID_DCJDC")).Ult("date décision", T(d, "DCJDC_DATE"))
-                .Ult("date prévue", T(d, "DCJDC_DATE_PREVUE"));
+        var decisions = idInstance is int id ? await Lignes(ColonnesDecision + " WHERE d.DCJDC_ID_INSTN = @i ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC", ("@i", id)) : [];
+        await PremiereDecisionAsync(decisions);
         var derniere = decisions.Count == 0 ? null : decisions[^1];
-        var date = T(derniere, "DCJDC_DATE");
-        Flux.Etape("décision judiciaire").Operation("décision judiciaire").Ult("EV : charger dernière DJ", T(derniere, "DCJDC_ID_DCJDC"))
-            .Ult("date décision", date).Ult("date prévue", T(derniere, "DCJDC_DATE_PREVUE"))
-            .Ult("date ou date prévue", date.Length > 0 ? date : T(derniere, "DCJDC_DATE_PREVUE"))
-            .Ult("type décision exhaustif edition", await Reference("TYPE_DECISION", "TYPEDECISI", T(derniere, "DCJDC_TYPE_DECISION"), "EXHAUSTIF_EDIT"))
-            .Ult("NomJuge", T(derniere, "JUG_NOM")).Ult("PrenomJuge", T(derniere, "JUG_PRENOM"))
-            .Ult("NomGreffier", T(derniere, "Nom")).Ult("PrenomGreffier", T(derniere, "Prenom"));
+        await DecisionAsync(Flux.Etape("décision judiciaire").Operation("décision judiciaire").Ult("EV : charger dernière DJ", T(derniere, "DCJDC_ID_DCJDC")), derniere);
+    }
+
+    /// <summary>« Premiere Decision » seule (EDIT_DJ, dont « décision judiciaire » est la decision de l'edition).</summary>
+    public async Task PremiereDecisionAsync(int? idInstance)
+        => await PremiereDecisionAsync(idInstance is int id ? await Lignes(ColonnesDecision + " WHERE d.DCJDC_ID_INSTN = @i ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC", ("@i", id)) : []);
+
+    private async Task PremiereDecisionAsync(List<Dictionary<string, object?>> decisions)
+    {
+        var premiere = Flux.Etape("Premiere Decision");
+        foreach (var d in decisions.Take(1)) await DecisionAsync(premiere.Operation("Premiere Decision").Ult("ID_DCJDC : ID décision judiciaire", T(d, "DCJDC_ID_DCJDC")), d);
     }
 
     /// <summary>Etape « chef demande décision » (0 a n) : une etape par chef de demande de l'instance (2J2), et ses chefs de decision (2J21).</summary>
@@ -548,14 +576,17 @@ internal sealed class ExtractionJudiciaire
     {
         if (idInstance is not int id) return;
         foreach (var c in await Lignes("""
-                SELECT CHFDM_ID_CHFDM, CHFDM_TEXTE_LIBRE, CHFDM_TEXTE_DEMANDE FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @i ORDER BY CHFDM_NUM_ORDRE, CHFDM_ID_CHFDM
+                SELECT CHFDM_ID_CHFDM, CHFDM_TEXTE_LIBRE, CHFDM_TEXTE_DEMANDE, CHFDM_DATE_1, CHFDM_DATE_2 FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @i ORDER BY CHFDM_NUM_ORDRE, CHFDM_ID_CHFDM
                 """, ("@i", id)))
         {
             var etape = Flux.Etape("chef demande décision");
             etape.Operation("chef de demande").Ult("2J2 chef_demande", T(c, "CHFDM_ID_CHFDM")).Ult("texte libre", T(c, "CHFDM_TEXTE_LIBRE"))
-                .Ult("texte demande", T(c, "CHFDM_TEXTE_DEMANDE"));
-            foreach (var d in await Lignes("SELECT CHDCS_ID_CHFDC FROM v2.CHEF_DECISION WHERE CHDCS_ID_CHFDM = @c ORDER BY CHDCS_ID_CHFDC", ("@c", c["CHFDM_ID_CHFDM"]!)))
-                etape.Operation("chef de décision").Ult("2J21 chef_decision", T(d, "CHDCS_ID_CHFDC"));
+                .Ult("texte demande", T(c, "CHFDM_TEXTE_DEMANDE")).Ult("date 1", T(c, "CHFDM_DATE_1")).Ult("date 2", T(c, "CHFDM_DATE_2"));
+            foreach (var d in await Lignes("""
+                    SELECT CHDCS_ID_CHFDC, CHDCS_TEXTE_LIBRE, CHDCS_TEXTE_MOTIF, CHDCS_TEXTE_DISPOSITIF, CHDCS_DATE_1, CHDCS_DATE_2 FROM v2.CHEF_DECISION WHERE CHDCS_ID_CHFDM = @c ORDER BY CHDCS_ID_CHFDC
+                    """, ("@c", c["CHFDM_ID_CHFDM"]!)))
+                etape.Operation("chef de décision").Ult("2J21 chef_decision", T(d, "CHDCS_ID_CHFDC")).Ult("texte libre", T(d, "CHDCS_TEXTE_LIBRE")).Ult("texte motif", T(d, "CHDCS_TEXTE_MOTIF"))
+                    .Ult("texte dispositif", T(d, "CHDCS_TEXTE_DISPOSITIF")).Ult("date 1", T(d, "CHDCS_DATE_1")).Ult("date 2", T(d, "CHDCS_DATE_2"));
         }
     }
 
@@ -568,9 +599,9 @@ internal sealed class ExtractionJudiciaire
         if (idInstance is int id)
         {
             a = await Ligne("""
-                SELECT TOP 1 p.Id AS IdAppel, a.Id AS IdAudience, a.DateAudience, a.Heure, a.EstAudience,
+                SELECT TOP 1 p.Id AS IdAppel, a.Id AS IdAudience, a.DateAudience, a.Heure, a.EstAudience, j.JUG_CIVILITE, j.JUG_NOM, j.JUG_PRENOM,
                        CASE WHEN p.HeureAppel IS NULL OR p.HeureAppel = '' THEN REPLACE(a.Heure, ':', 'h') ELSE REPLACE(p.HeureAppel, ':', 'h') END AS HEURE_APPEL
-                FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
+                FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = a.IdJuge
                 WHERE p.IdInstance = @i ORDER BY a.DateAudience DESC
                 """, ("@i", id));
             derniere = await Scalaire("""
@@ -582,7 +613,9 @@ internal sealed class ExtractionJudiciaire
         etape.Operation("Infos AC").Ult("2J91 audience_cabinet", T(a, "IdAudience"))
             .Ult("libellé", a is null ? "" : T(a, "EstAudience") == "1" ? "audience" : "cabinet")
             .Ult("date", T(a, "DateAudience")).Ult("Date dernier AA", FluxModelesHtml.Texte(derniere))
-            .Ult("Date dernier AA Claire", DateClaire(date ?? Maintenant)).Ult("heure", T(a, "Heure")).Ult("Heure dernier AA", T(a, "HEURE_APPEL"));
+            .Ult("Date dernier AA Claire", DateClaire(date ?? Maintenant)).Ult("heure", T(a, "Heure")).Ult("Heure dernier AA", T(a, "HEURE_APPEL"))
+            .Ult("civilité", T(a, "JUG_CIVILITE")).Ult("civilite abrege edit", await Reference("CIVILITE", "CIVILITE", T(a, "JUG_CIVILITE"), "ABREGE_EDIT")).Ult("nom", T(a, "JUG_NOM"))
+            .Ult("prénom", T(a, "JUG_PRENOM"));
     }
 
     // ------------------------------------------------------------------------------------------------------------- PROCEDURE COLLECTIVE
@@ -596,7 +629,7 @@ internal sealed class ExtractionJudiciaire
             SELECT PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_ID_ADRBS, PRCLL_DATE_OUVERTURE, PRCLL_DATE_SOLUTION, PRCLL_DATE_SAUVEGARDE,
                    PRCLL_CATEGORIE_JURIDIQUE, PRCLL_CODE_SOLUTION, PRCLL_DATE_CESS_PAIEMENT, PRCLL_TYPE_PC, PRCLL_CODE_ACTE_PROCE, PRCLL_REGIME_PC, PRCLL_ID_RPRTR,
                    PRCLL_DATE_CLOTURE, PRCLL_DATE_ACTE, PRCLL_JURIDICTION_EXTERIEURE, PRCLL_ID_PRCLL_PC_JOINTE, PRCLL_NUM_RM, PRCLL_ID_DSRCS, PRCLL_ID_NINSC,
-                   PRCLL_INSCRIT_REGISTRE_METIER, PRCLL_ID_CLIEN
+                   PRCLL_INSCRIT_REGISTRE_METIER, PRCLL_ID_CLIEN, PRCLL_CODE_CLOTURE, PRCLL_CODE_SOLUTION_2, PRCLL_DATE_SOLUTION_2
             FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id
             """, ("@id", id)) : null;
         if (pc is not null)
@@ -641,21 +674,27 @@ internal sealed class ExtractionJudiciaire
                 .Ult("Mode saisine", await Reference("CODE_ACTE_PROCE", "CODEACTEPR", T(pc, "PRCLL_CODE_ACTE_PROCE")))
                 .Ult("Lib Regime", await Reference("REGIME_PC", "REGIMEPC", T(pc, "PRCLL_REGIME_PC")))
                 .Ult("Lib Code Solution", await Reference("CODE_SOLUTION", "CODESOLUTI", codeSolution))
+                .Ult("Lib Code Solution Origine", await Reference("CODE_SOLUTION", "CODESOLUTI", T(pc, "PRCLL_CODE_SOLUTION_2"))).Ult("DateSolutionOrigine", T(pc, "PRCLL_DATE_SOLUTION_2"))
                 .Ult("Date Sauv ou Date Ouv", sauvegarde.Length == 0 ? ouverture : sauvegarde)
-                .Ult("Date Sol ou Date Ouv", solution.Length == 0 ? ouverture : solution);
+                .Ult("Date Sol ou Date Ouv", solution.Length == 0 ? ouverture : solution)
+                .Ult("Lib Code Cloture", await Reference("CODE_CLOTURE", "CODECLOTUR", T(pc, "PRCLL_CODE_CLOTURE")))
+                // « Gestion du type de solution » : la date de la solution est celle du plan (continuation, cession) ou de la liquidation.
+                .Ult("Date du plan", codeSolution.StartsWith("CT", StringComparison.Ordinal) || codeSolution.StartsWith("CS", StringComparison.Ordinal) ? solution : "")
+                .Ult("Date de la liquidation", codeSolution.StartsWith("LIJI", StringComparison.Ordinal) ? solution : "")
+                .Ult("Dernière NP", FluxModelesHtml.Texte(await Scalaire("SELECT TOP (1) NTPRC_TEXTE_NOTE FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = @p ORDER BY NTPRC_NUM_ORDRE DESC", ("@p", pc["PRCLL_ID_PRCLL"]!))));
         }
         var siren = await EntrepriseAsync(etape.Operation("Entreprise de la PC"), pc?.GetValueOrDefault("PRCLL_ID_RPRTR"));
         await DossierRcsAsync(etape.Operation("Infos Dossier RCS"), pc, siren);
     }
 
-    /// <summary>« Infos Dossier RCS » (2PD, ecrite meme vide) : le dossier RCS de la PC (rec.DossierRcs, l'ancien DOSSIER_RCS) ; « RCS2 » : le
+    /// <summary>« Infos Dossier RCS » (2PD, ecrite meme vide) : le dossier RCS de la PC (rcs.Dossier, l'ancien DOSSIER_RCS) ; « RCS2 » : le
     /// SIREN de l'entreprise de la PC (« 421 654 377 », tel quel s'il a 8 chiffres ou moins) suivi de « RCS » et de la ville du greffe, ou « non
     /// inscrit au RCS » (precede d'une espace pour un SIREN court) ; « RM2 » : le numero RM de la PC, sinon le SIREN du non-inscrit, sinon celui de
     /// l'entreprise, suivi de « RM » et des deux premiers chiffres du code greffe (scripts « RCS », « RCS2 », « RM2 » de M_ULT).</summary>
-    private async Task DossierRcsAsync(FluxXml.Noeud op, Dictionary<string, object?>? pc, string siren)
+    private async Task DossierRcsAsync(FluxXml.Noeud op, Dictionary<string, object?>? pc, string siren, string prefixe = "PRCLL")
     {
-        var dossier = pc?.GetValueOrDefault("PRCLL_ID_DSRCS") is int idD
-            ? await Ligne("SELECT Id, NumeroGestion FROM rec.DossierRcs WHERE Id = @id", ("@id", idD)) : null;
+        var dossier = pc?.GetValueOrDefault(prefixe + "_ID_DSRCS") is int idD
+            ? await Ligne("SELECT Id, NumeroGestion FROM rcs.Dossier WHERE Id = @id", ("@id", idD)) : null;
         var code = await CodeGreffeAsync();
         var ville = FluxModelesHtml.Texte(await Scalaire("SELECT Ville FROM ref.Greffe WHERE Code = @c", ("@c", code)));
         var gestion = T(dossier, "NumeroGestion");
@@ -667,42 +706,61 @@ internal sealed class ExtractionJudiciaire
             rcs = "non inscrit au RCS " + ville;
             rcs2 = (siren.Length > 8 ? "" : " ") + "non inscrit au RCS " + ville;
         }
-        var numRm = T(pc, "PRCLL_NUM_RM");
+        var numRm = T(pc, prefixe + "_NUM_RM");
         var rm = numRm;
         if (rm.Length == 0)
         {
-            var ni = pc?.GetValueOrDefault("PRCLL_ID_NINSC") is int idN
+            var ni = pc?.GetValueOrDefault(prefixe + "_ID_NINSC") is int idN
                 ? await Ligne("SELECT NINSC_CIVILITE, NINSC_NUM_SIREN FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = @id", ("@id", idN)) : null;
             var sirenNi = T(ni, "NINSC_NUM_SIREN");
             rm = Siren(sirenNi.Length > 0 ? sirenNi : siren);
         }
         op.Ult("ID_DSRCS : ID dossier RCS", T(dossier, "Id")).Ult("NumGestion", gestion).Ult("n° gestion", gestion.Length > 0 ? "N° de Gestion : " + gestion : "")
-          .Ult("RCS", rcs).Ult("RCS2", rcs2);
+          .Ult("RCS", rcs).Ult("RCS2", rcs2).Ult("RCSRM Siren", (dossier is not null ? "RCS " : "RM ") + (siren.Length > 8 ? Siren(siren) : siren));
         // « RM » et « RM2 » ne sont ecrites que pour une PC inscrite au registre des metiers (macro « Afficher/Masquer Lib RM », ULT InscritRM =
         // PRCLL_INSCRIT_REGISTRE_METIER) ; le SIREN y est celui de l'entreprise deja mis en forme (« 507 756 021 RM 99 », PC 19608 de RIG_DEV).
-        if (T(pc, "PRCLL_INSCRIT_REGISTRE_METIER") == "1") op.Ult("RM", rm + " RM " + ville).Ult("RM2", rm + " RM " + Mid(code, 1, 2));
+        if (T(pc, prefixe + "_INSCRIT_REGISTRE_METIER") == "1") op.Ult("RM", rm + " RM " + ville).Ult("RM2", rm + " RM " + Mid(code, 1, 2));
     }
 
-    /// <summary>Etape « Affichage établissement » : « Premier établissement » (ETABLISSEMENT_PC de NUM_ORDRE 1 de la PC, 2P5) et « ETB2_Titre ».</summary>
-    public async Task EtablissementsAsync(int? idPc)
+    /// <summary>Etape « Affichage établissement » : le « Premier établissement » (ETABLISSEMENT_PC de NUM_ORDRE 1 de la PC ou de la prevention, 2P5), les suivants (tous, puis ceux du
+    /// ressort et ceux d'un autre greffe a part) et « ETB2_Titre », qui n'annonce que les genres presents.</summary>
+    public async Task EtablissementsAsync(int? idEntite, string colonne = "ETBPC_ID_PRCLL")
     {
         var etape = Flux.Etape("Affichage établissement");
-        if (idPc is int id && await Ligne("""
-                SELECT TOP 1 ETBPC_ID_ETBPC, ETBPC_ACTIVITE, ETBPC_ENSEIGNE, ETBPC_SIGLE, ETBPC_NOM_COMMERCIAL, ETBPC_ID_ADRBS
-                FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_PRCLL = @p AND ETBPC_NUM_ORDRE = 1 ORDER BY ETBPC_ID_ETBPC
-                """, ("@p", id)) is { } e)
-        {
-            var enseigne = T(e, "ETBPC_ENSEIGNE");
-            etape.Operation("Premier établissement").Ult("ID_ETBPC : ID Etablissement PC", T(e, "ETBPC_ID_ETBPC")).Ult("Activité", T(e, "ETBPC_ACTIVITE"))
-                .Ult("Enseigne", enseigne).Ult("Enseigne avec texte fixe", enseigne.Length > 0 ? "Enseigne : " + enseigne : "")
-                .Ult("Sigle", T(e, "ETBPC_SIGLE")).Ult("Nom commercial", T(e, "ETBPC_NOM_COMMERCIAL"))
-                .Ult("Adresse", await AdresseLignes(e["ETBPC_ID_ADRBS"])).Ult("Adresse Ligne", await AdresseLigne(e["ETBPC_ID_ADRBS"]));
-        }
-        etape.Operation("ETB2_Titre");
+        var tous = idEntite is int id ? await Lignes($"""
+            SELECT e.ETBPC_ID_ETBPC, e.ETBPC_NUM_ORDRE, e.ETBPC_ACTIVITE, e.ETBPC_ENSEIGNE, e.ETBPC_SIGLE, e.ETBPC_NOM_COMMERCIAL, e.ETBPC_ID_ADRBS, e.ETBPC_NB_SALARIES,
+                   e.ETBPC_TYPE_ADRESSE, e.ETBPC_CODE_GREFFE, e.ETBPC_NUM_GESTION_HORS_RESSORT, g.LibelleEdition AS Greffe
+            FROM v2.ETABLISSEMENT_PC AS e LEFT JOIN ref.Greffe AS g ON g.Code = e.ETBPC_CODE_GREFFE
+            WHERE e.{colonne} = @p AND e.ETBPC_NUM_ORDRE >= 1 ORDER BY e.ETBPC_NUM_ORDRE, e.ETBPC_ID_ETBPC
+            """, ("@p", id)) : [];
+        if (tous.FirstOrDefault(e => T(e, "ETBPC_NUM_ORDRE") == "1") is { } premier) await EtablissementAsync(etape.Operation("Premier établissement"), premier);
+        var suivants = tous.Where(e => T(e, "ETBPC_NUM_ORDRE") != "1").ToList();
+        foreach (var e in suivants) await EtablissementAsync(etape.Operation("Etablissement suivant"), e);
+        var duRessort = suivants.Where(e => T(e, "ETBPC_CODE_GREFFE").Length == 0).ToList();
+        var horsRessort = suivants.Except(duRessort).ToList();
+        var titre = etape.Operation("ETB2_Titre");
+        if (duRessort.Count > 0) titre.Ult("Annoncer Ets DR", "Etablissement dans le ressort :");
+        if (horsRessort.Count > 0) titre.Ult("Annoncer Ets HR", "Etablissement hors ressort :");
+        foreach (var e in duRessort) await EtablissementAsync(etape.Operation("Ets suivant dans le ressort"), e);
+        foreach (var e in horsRessort)
+            etape.Operation("Etablissement suivant hors ressort").Ult("ID_ETBPC : ID Etablissement PC", T(e, "ETBPC_ID_ETBPC"))
+                .Ult("Adresse Ligne", await AdresseLigne(e["ETBPC_ID_ADRBS"])).Ult("Lib code greffe", T(e, "Greffe")).Ult("Num gestion HR", T(e, "ETBPC_NUM_GESTION_HORS_RESSORT"))
+                .Ult("Ets HR", "RCS " + T(e, "Greffe") + " " + T(e, "ETBPC_NUM_GESTION_HORS_RESSORT"));
+    }
+
+    private async Task EtablissementAsync(FluxXml.Noeud op, Dictionary<string, object?> e)
+    {
+        static string Intitule(string titre, string valeur) => valeur.Length > 0 ? titre + " : " + valeur : "";
+        var (enseigne, sigle, nom) = (T(e, "ETBPC_ENSEIGNE"), T(e, "ETBPC_SIGLE"), T(e, "ETBPC_NOM_COMMERCIAL"));
+        op.Ult("ID_ETBPC : ID Etablissement PC", T(e, "ETBPC_ID_ETBPC")).Ult("Activité", T(e, "ETBPC_ACTIVITE"))
+          .Ult("Enseigne", enseigne).Ult("Enseigne avec texte fixe", Intitule("Enseigne", enseigne)).Ult("Sigle", sigle).Ult("Sigle avec texte fixe", Intitule("Sigle", sigle))
+          .Ult("Nom commercial", nom).Ult("Nom commercial avec texte fixe", Intitule("Nom commercial", nom)).Ult("Nombre salaries", T(e, "ETBPC_NB_SALARIES"))
+          .Ult("Lib Type Adresse", await Reference("TYPE_ADRESSE", "TYPEADRESS", T(e, "ETBPC_TYPE_ADRESSE")))
+          .Ult("Adresse", await AdresseLignes(e["ETBPC_ID_ADRBS"])).Ult("Adresse Ligne", await AdresseLigne(e["ETBPC_ID_ADRBS"])).Ult("Num gestion HR", T(e, "ETBPC_NUM_GESTION_HORS_RESSORT"));
     }
 
     /// <summary>Etape « Evenements de procedure », « Fin période observation futur » (ecrite une fois) : la fin de periode d'observation non
-    /// survenue et non expiree de la PC (EVNPR_CODE_EVE_PRO 1rjfinpo).</summary>
+    /// survenue et non expiree de la PC (EVNPR_CODE_EVE_PRO 1rjfinpo) ; « Bodacc » : sa premiere parution.</summary>
     public async Task EvenementsPcAsync(int? idPc)
     {
         var etape = Flux.Etape("Evenements de procedure");
@@ -710,6 +768,21 @@ internal sealed class ExtractionJudiciaire
             SELECT MAX(COALESCE(EVNPR_DATE_MAXI, EVNPR_DATE_MINI, EVNPR_DATE_FIXE)) FROM v2.EVENEMENT_PROCEDURE
             WHERE EVNPR_CODE_EVE_PRO = '1rjfinpo' AND EVNPR_SURVENU = 0 AND EVNPR_DELAI_EXPIRE = 0 AND EVNPR_ID_PRCLL = @p
             """, ("@p", id))) : "");
+        // « Fin PO » : la fin de la periode d'observation, survenue ou non ; rien sans un tel evenement.
+        if (idPc is int p && await Ligne("""
+                SELECT TOP (1) EVNPR_ID_EVNPR, EVNPR_DATE, EVNPR_DATE_FIXE, EVNPR_DATE_MINI, EVNPR_DATE_MAXI,
+                       MAX(COALESCE(EVNPR_DATE, EVNPR_DATE_FIXE, EVNPR_DATE_MINI, EVNPR_DATE_MAXI)) OVER () AS Fin
+                FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = '1rjfinpo' AND EVNPR_ID_PRCLL = @p ORDER BY EVNPR_ID_EVNPR
+                """, ("@p", p)) is { } fin)
+            etape.Operation("Fin PO").Ult("ID_EVNPR : ID évènement procédure", T(fin, "EVNPR_ID_EVNPR")).Ult("Date", T(fin, "EVNPR_DATE")).Ult("Date Fixe", T(fin, "EVNPR_DATE_FIXE"))
+                .Ult("Date Mini", T(fin, "EVNPR_DATE_MINI")).Ult("Date Maxi", T(fin, "EVNPR_DATE_MAXI")).Ult("Date Eve", T(fin, "Fin"));
+        // « Bodacc » : la plus ancienne parution de la PC, celle d'un evenement « 4bod » ou celle d'une annonce.
+        var parution = idPc is int pc ? FluxModelesHtml.Texte(await Scalaire("""
+            SELECT MIN(x.Le) FROM (SELECT EVNPR_DATE AS Le FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = @p AND EVNPR_CODE_EVE_PRO = '4bod'
+                                   UNION ALL SELECT b.BDCCR_DATE_PUBLICITE FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = e.EVNPR_ID_EVNPR
+                                   WHERE e.EVNPR_ID_PRCLL = @p) AS x
+            """, ("@p", pc))) : "";
+        etape.Operation("Bodacc").Ult("Date parution bodacc", parution).Ult("Date Eve", parution);
     }
 
     /// <summary>« Entreprise de la PC » / « Entreprise de la Prevention » : la macro « Gestion Affichage PP-PM » n'ecrit que la designation pour une
@@ -751,12 +824,12 @@ internal sealed class ExtractionJudiciaire
         await JugesAsync(fin, "Dernier juge suppleant remplace", id, "'JCS'", true, true);
     }
 
-    private async Task JugesAsync(FluxXml.Noeud etape, string operation, int idPc, string fonctions, bool finMission, bool dernier)
+    private async Task JugesAsync(FluxXml.Noeud etape, string operation, int idPc, string fonctions, bool finMission, bool dernier, string colonne = "ETJCM_ID_PRCLL")
     {
         var juges = await Lignes($"""
-            SELECT e.ETJCM_ID_ETJCM, j.JUG_ID_JUG, j.JUG_CIVILITE, j.JUG_NOM, j.JUG_PRENOM
+            SELECT e.ETJCM_ID_ETJCM, j.JUG_ID_JUG, j.JUG_CIVILITE, j.JUG_NOM, j.JUG_PRENOM, j.JUG_STATUT
             FROM v2.ETRE_JUGE_COMM AS e INNER JOIN v2.JUGE AS j ON j.JUG_ID_JUG = e.ETJCM_ID_JUG
-            WHERE e.ETJCM_ID_PRCLL = @p AND e.ETJCM_FONCTION_PC IN ({fonctions}) AND ISNULL(e.ETJCM_FIN_MISSION, 0) = @f
+            WHERE e.{colonne} = @p AND e.ETJCM_FONCTION_PC IN ({fonctions}) AND ISNULL(e.ETJCM_FIN_MISSION, 0) = @f
             ORDER BY e.ETJCM_NUM_ORDRE, e.ETJCM_ID_ETJCM
             """, ("@p", idPc), ("@f", finMission));
         // « Dernier … remplace » : une operation au plus (cardinalite 0..1), la premiere ligne du sequenceur (NUM_ORDRE) -- PC 24602 de RIG_DEV :
@@ -766,7 +839,7 @@ internal sealed class ExtractionJudiciaire
             etape.Operation(operation).Ult("Id etre juge comm", T(j, "ETJCM_ID_ETJCM")).Ult("id juge", T(j, "JUG_ID_JUG"))
                 .Ult("civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE")))
                 .Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE"), "ABREGE_EDIT"))
-                .Ult("nom", T(j, "JUG_NOM")).Ult("prenom", T(j, "JUG_PRENOM"));
+                .Ult("nom", T(j, "JUG_NOM")).Ult("prenom", T(j, "JUG_PRENOM")).Ult("libelle statut juge", await Reference("STATUT", "STATUT", T(j, "JUG_STATUT")));
     }
 
     private async Task MandatairesPcAsync(FluxXml.Noeud etape, string operation, int idPc, string fonctions, string colonne = "GRRPC_ID_PRCLL")
@@ -800,13 +873,12 @@ internal sealed class ExtractionJudiciaire
             var op = etape.Operation(T(d, "DRGPC_NUM_ORDRE") == "1" ? "Premier Dirigeant" : "Dirigeant Suivant")
                 .Ult("ID_DRGPC : ID Dirigeant", T(d, "DRGPC_ID_DRGPC"));
             var civilite = T(d, "DRGPC_CIVILITE");
-            if (civilite == "PM") op.Ult("Denomination", T(d, "DRGPC_DENOMINATION"));
-            else
-            {
-                op.Ult("Civilite", await Reference("CIVILITE", "CIVILITE", civilite)).Ult("Nom Usage", T(d, "DRGPC_NOM_USAGE"))
-                  .Ult("Patronyme", T(d, "DRGPC_PATRONYME")).Ult("Prenoms", T(d, "DRGPC_PRENOMS"));
-                if (civilite.Length == 0) op.Ult("Denomination", T(d, "DRGPC_DENOMINATION"));
-            }
+            var pm = civilite == "PM";
+            // Un dirigeant personne morale : sa civilite, ses noms et ses prenoms sont ecrits vides, sa denomination seule est remplie (PC 30675 de RIG_DEV).
+            op.Ult("Civilite", pm ? "" : await Reference("CIVILITE", "CIVILITE", civilite)).Ult("Nom Usage", pm ? "" : T(d, "DRGPC_NOM_USAGE"))
+              .Ult("Patronyme", pm ? "" : T(d, "DRGPC_PATRONYME")).Ult("Prenoms", pm ? "" : T(d, "DRGPC_PRENOMS"));
+            if (pm || civilite.Length == 0) op.Ult("Denomination", T(d, "DRGPC_DENOMINATION"));
+            op.Ult("Adresse cartouche", await AdresseLignes(d["DRGPC_ID_ADRBS"], espaceApresVoie: true));
             op.Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", civilite, "ABREGE_EDIT"))
               .Ult("Fonction Dirigeant", await Reference("FONCTION_DIRIGEANT", "FONCTIONDI", T(d, "DRGPC_FONCTION_DIRIGEANT")))
               .Ult("Adresse", await AdresseLigne(d["DRGPC_ID_ADRBS"]));
@@ -815,20 +887,40 @@ internal sealed class ExtractionJudiciaire
 
     // ------------------------------------------------------------------------------------------------------------- PREVENTION
 
-    /// <summary>Etape « Affichage Prevention » : « Infos Prevention » (la prevention de la tete de branche 2R, rien sans elle) et « Entreprise de
-    /// la Prevention » (2R8, ecrite meme vide) ; « Organes de la prévention » : les mandataires ad hoc et conciliateurs en mission.</summary>
+    /// <summary>Etape « Affichage Prevention » : « Infos Prevention » (la prevention de la tete de branche 2R, rien sans elle), « Entreprise de la Prevention » (2R8) et
+    /// « Infos Dossier RCS » (2R9), ecrites meme vides ; « Organes de la prévention » : le juge de la prevention, les mandataires ad hoc et conciliateurs en mission.</summary>
     public async Task PreventionAsync(int? idPrevention)
     {
         var etape = Flux.Etape("Affichage Prevention");
         var p = idPrevention is int id ? await Ligne("""
-            SELECT PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE, PREVE_TYPE_PRV, PREVE_ID_ADRBS, PREVE_ID_RPRTR FROM v2.PREVENTION WHERE PREVE_ID_PREVE = @id
+            SELECT PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE, PREVE_TYPE_PRV, PREVE_ID_ADRBS, PREVE_ID_RPRTR, PREVE_ID_DSRCS, PREVE_ID_NINSC, PREVE_ID_CLIEN, PREVE_CODE_ACTE_PROCE,
+                   PREVE_CATEGORIE_JURIDIQUE, PREVE_CODE_SOLUTION, PREVE_CODE_CLOTURE, PREVE_DATE_ACTE, PREVE_DATE_CESS_PAIEMENT, PREVE_DATE_CREATION, PREVE_DATE_OUVERTURE, PREVE_DATE_SOLUTION,
+                   PREVE_DATE_CLOTURE, PREVE_NUM_RM, PREVE_INSCRIT_REGISTRE_METIER
+            FROM v2.PREVENTION WHERE PREVE_ID_PREVE = @id
             """, ("@id", id)) : null;
         if (p is not null)
+        {
+            var (ouverture, solution, code) = (T(p, "PREVE_DATE_OUVERTURE"), T(p, "PREVE_DATE_SOLUTION"), T(p, "PREVE_CODE_SOLUTION"));
             etape.Operation("Infos Prevention").Ult("ID prevention", T(p, "PREVE_ID_PREVE")).Ult("Num Prevention", T(p, "PREVE_NUM_PRV"))
-                .Ult("Nom Affaire", T(p, "PREVE_NOM_AFFAIRE")).Ult("Lib Type Prevention", await Reference("TYPE_PRV", "TYPEPRV", T(p, "PREVE_TYPE_PRV")))
-                .Ult("Adresse Ligne", await AdresseLigne(p["PREVE_ID_ADRBS"]));
-        await EntrepriseAsync(etape.Operation("Entreprise de la Prevention"), p?.GetValueOrDefault("PREVE_ID_RPRTR"));
+                .Ult("PhraseJgt", "Jugement du " + FluxModelesHtml.Texte(await Scalaire("SELECT NomTribunal FROM ref.Greffe WHERE Code = @c", ("@c", await CodeGreffeAsync()))))
+                .Ult("Date Acte", T(p, "PREVE_DATE_ACTE")).Ult("Date Cess Paiement", T(p, "PREVE_DATE_CESS_PAIEMENT")).Ult("Date Création", T(p, "PREVE_DATE_CREATION"))
+                .Ult("Date Cloture", T(p, "PREVE_DATE_CLOTURE")).Ult("Date Ouverture", ouverture).Ult("Date Solution", solution)
+                .Ult("Date Solution Clair", p["PREVE_DATE_SOLUTION"] is DateTime le ? DateClaire(le) : "").Ult("Date Sol ou Date Ouv", solution.Length == 0 ? ouverture : solution)
+                .Ult("Nom Affaire", T(p, "PREVE_NOM_AFFAIRE")).Ult("Mode saisine", await Reference("CODE_ACTE_PROCE", "CODEACTEPR", T(p, "PREVE_CODE_ACTE_PROCE")))
+                .Ult("Lib Categorie Juridique", await Reference("CATEGORIE_JURIDIQUE", "CATEGORIEJ", T(p, "PREVE_CATEGORIE_JURIDIQUE")))
+                .Ult("Lib Code Cloture", await Reference("CODE_CLOTURE", "CODECLOTUR", T(p, "PREVE_CODE_CLOTURE")))
+                .Ult("Lib Type Prevention", await Reference("TYPE_PRV", "TYPEPRV", T(p, "PREVE_TYPE_PRV"))).Ult("Adresse", await AdresseLignes(p["PREVE_ID_ADRBS"]))
+                .Ult("Adresse Ligne", await AdresseLigne(p["PREVE_ID_ADRBS"])).Ult("Lib Code Solution", await Reference("CODE_SOLUTION", "CODESOLUTI", code)).Ult("CodeSolution", code)
+                .Ult("Num RM", T(p, "PREVE_NUM_RM"))
+                .Ult("Dernière NP", FluxModelesHtml.Texte(await Scalaire("SELECT TOP (1) NTPRC_TEXTE_NOTE FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PREVE = @p ORDER BY NTPRC_NUM_ORDRE DESC", ("@p", p["PREVE_ID_PREVE"]!))))
+                .Ult("Lib Liquidation Redressement", code.StartsWith("LIJI", StringComparison.Ordinal) || code.StartsWith("LJ", StringComparison.Ordinal) ? "liquidation" : "redressement")
+                .Ult("AbregeClient", p["PREVE_ID_CLIEN"] is int client ? FluxModelesHtml.Texte(await Scalaire("SELECT Abrege FROM rec.Client WHERE Id = @c", ("@c", client))) : "");
+        }
+        var siren = await EntrepriseAsync(etape.Operation("Entreprise de la Prevention"), p?.GetValueOrDefault("PREVE_ID_RPRTR"));
+        await DossierRcsAsync(etape.Operation("Infos Dossier RCS"), p, siren, "PREVE");
         var organes = Flux.Etape("Organes de la prévention");
-        if (p is not null) await MandatairesPcAsync(organes, "Mandataire adhoc ou conciliateur", (int)p["PREVE_ID_PREVE"]!, "'MAH', 'CON'", "GRRPC_ID_PREVE");
+        if (p is null) return;
+        await JugesAsync(organes, "juge de la prévention", (int)p["PREVE_ID_PREVE"]!, "'JCP'", false, true, "ETJCM_ID_PREVE");
+        await MandatairesPcAsync(organes, "Mandataire adhoc ou conciliateur", (int)p["PREVE_ID_PREVE"]!, "'MAH', 'CON'", "GRRPC_ID_PREVE");
     }
 }

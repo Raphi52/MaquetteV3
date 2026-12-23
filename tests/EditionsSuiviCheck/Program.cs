@@ -1,3 +1,4 @@
+using RigV3.Bancs;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -121,7 +122,7 @@ internal static class Banc
             "VALUES (@c, @n, @s, @v2, @v3, 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());",
             ("@c", Greffe), ("@n", "Greffe du banc du suivi"), ("@s", serveurBancs.DataSource), ("@v2", "RIG_BANC_" + Greffe), ("@v3", greffe.Nom));
 
-        await Executer(greffe.Connexion, """
+        await LiensDuJeu.PoserAsync(greffe.Connexion, () => Executer(greffe.Connexion, """
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(3940001, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50) NOT NULL,
                 GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_REFERENCE varchar(100) NULL,
                 GDRG_LOGIN_NT_ARCHIVAGE varchar(50) NOT NULL, GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_FICHIER_PDF varbinary(max) NULL,
@@ -176,16 +177,18 @@ internal static class Banc
             INSERT INTO v2.CODE_GREFFE VALUES ('9382', 'C', 'GTC Banc');
             INSERT INTO v2.TYPE_GREFFE VALUES ('C', 'Greffe du Tribunal de Commerce', 'GREFFE DU TRIBUNAL DE COMMERCE', 'Tribunal de Commerce', 'TRIBUNAL DE COMMERCE');
             INSERT INTO v2.DEMANDE VALUES (3940501, 'D2635300001', 'EDIT_BANC', 3940201), (3940502, 'D2635300002', 'EDIT_BANC', NULL);
-            SET IDENTITY_INSERT rec.Entreprise ON;
-            INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES (3940301, '419400001', '', 'BANC SUIVI', 'RL', 'C', 0);
-            SET IDENTITY_INSERT rec.Entreprise OFF;
-            SET IDENTITY_INSERT rec.DossierRcs ON;
-            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans,
-                CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,
-                AutoEntrepreneurRegularise) VALUES
-                (3940201, 3940301, 'B1', '2021B09001', '419400001', '20210115', 'C', 0, 0, '20210115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-            SET IDENTITY_INSERT rec.DossierRcs OFF;
-            """);
+            SET IDENTITY_INSERT rcs.Personne ON;
+            INSERT INTO rcs.Personne (Id, Nature) VALUES (3940301, 'Morale');
+            SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON;
+            INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES
+                (3940301, 3940301, '419400001', NULL, 'BANC SUIVI', 'RL');
+            SET IDENTITY_INSERT rcs.Identite OFF;
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+                (3940201, 3940301, 'B1', '2021B09001', '419400001', '20210115', 'C', 0, '20210115', '1', 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rcs.Dossier OFF;
+            """));
         return new Bases(commune, greffe);
     }
 

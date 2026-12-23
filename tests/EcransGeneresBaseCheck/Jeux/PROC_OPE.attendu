@@ -1,0 +1,6 @@
+# « Nouvelle ordonnance présidentielle » (LecteurOrdonnancesPresident) : les OPE sans demande mère et les OPE_TRIDIG, la plus récente d'abord.
+# Écartées : 1402005, fille d'une injonction en masse (jumeau 1402001) ; 1402006, supprimée (jumeau 1402002, interrompue).
+TD Requete au president 0004 | demande D2614020004 | Tribunal digital | EnAttente | []
+TD Requete au president 0003 | demande D2614020003 | Tribunal digital | EnAttente | []
+OPE BETA # OPE GAMMA | Rôle 2026OB20002 · OPB2 · saisine du 03/03/2026 · interrompue | Saisie directe | EnCours | [0,1,2]
+OPE ALPHA | Rôle 2026OB20001 · OPB2 · saisine du 02/03/2026 | Saisie directe | Validee | [0,1,4]

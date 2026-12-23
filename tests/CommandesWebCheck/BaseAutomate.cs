@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -89,7 +90,7 @@ internal static partial class BancAutomate
             foreach (var (nom, valeur) in p) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);
             await cmd.ExecuteNonQueryAsync();
         }
-        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => Executer(greffe.Connexion, sql, p);
+        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(greffe.Connexion, sql, () => Executer(greffe.Connexion, sql, p));
         async Task<string> Valeur(string sql)
         {
             await using var cn = new SqlConnection(greffe.Connexion);
@@ -218,15 +219,13 @@ internal static partial class BancAutomate
                 (3190004, 3190004, '419000004', NULL, 'GAMMA AUTOMATE SAS', 'ZZ', 3190804),
                 (3190005, 3190005, '419000005', NULL, 'DELTA AUTOMATE SA', 'SA', 3190805);
             SET IDENTITY_INSERT rcs.Identite OFF;
-            SET IDENTITY_INSERT rec.DossierRcs ON;
-            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-                ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-                SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-                (3190001, 3190001, 'B1', '2019B19001', '419000001', '20190312', 'C', 0, 0, '20190312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                (3190003, 3190003, 'B1', '2020B19003', '419000003', '20200312', 'C', 0, 0, '20200312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                (3190004, 3190004, 'B1', '2021B19004', '419000004', '20210312', 'C', 0, 0, '20210312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                (3190005, 3190005, 'B1', '2022B19005', '419000005', '20220312', 'C', 0, 0, '20220312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-            SET IDENTITY_INSERT rec.DossierRcs OFF;
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+                (3190001, 3190001, 'B1', '2019B19001', '419000001', '20190312', 'C', 0, '20190312', '1', 0, 0, 0, 0, 0),
+                (3190003, 3190003, 'B1', '2020B19003', '419000003', '20200312', 'C', 0, '20200312', '1', 0, 0, 0, 0, 0),
+                (3190004, 3190004, 'B1', '2021B19004', '419000004', '20210312', 'C', 0, '20210312', '1', 0, 0, 0, 0, 0),
+                (3190005, 3190005, 'B1', '2022B19005', '419000005', '20220312', 'C', 0, '20220312', '1', 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rcs.Dossier OFF;
             SET IDENTITY_INSERT rec.Inscription ON;
             INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion) VALUES
                 (3190901, '2020N19001', 'N', 0, '20200101', NULL, 0, 'C', '20200101');
@@ -381,6 +380,13 @@ internal static partial class BancAutomate
                 string[] bloc = ["ETUDE AUTOMATE BANC","12 bis Rue DE LA LIBERTÉ","38000 GRENOBLE"];
                 Exiger(apercu.Coordonnees?.Lignes.SequenceEqual(bloc) == true && apercu.Coordonnees.Alertes.Length == 0,
                     "aperçu exact du pli sans fausse alerte hors UE");
+                // LE PROGRAMME FERME PUIS ROUVERT (plan-faba250a, lot 7) : l'adresse corrigee et pas encore enregistree revient, l'apercu avec elle.
+                var gardee = JsonSerializer.SerializeToElement(apercu.Saisie ?? new(new { }), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                EcranCommandesWeb.Fermer(vueAgent.Session);
+                vueAgent = await EcranCommandesWeb.RouvrirAsync(client, Greffe, gardee);
+                Exiger(vueAgent.Panneau?.Id == id && vueAgent.Coordonnees is { AdresseCorrigee: false } reprise && reprise.Lignes.SequenceEqual(bloc)
+                    && reprise.Champs.Single(c => c.Cle == "Voie").Valeur == "12 bis Rue DE LA LIBERTÉ",
+                    $"reprise : l'adresse corrigée revient dans sa fenêtre ({string.Join(" / ", vueAgent.Coordonnees?.Lignes ?? [])}, « {vueAgent.Message?.Texte} »)");
                 var sauvee = await Geste("EnregistrerAdresse", new { id });
                 var rouverteAdresse = await Geste("OuvrirCoordonnees");
                 Exiger(sauvee.Message?.Severite == "succes" && rouverteAdresse.Coordonnees is { AdresseCorrigee: true } corrigee

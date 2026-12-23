@@ -14,15 +14,14 @@ const CAPTURE = 'capture-20261214-091500-0123456789abcdef0123456789abcdef.png'
 
 function rendre() {
   const geste = vi.fn<(g: GesteIle) => void>()
-  const plan = vi.fn()
-  const r = render(<BarreJarvitel ecran={{ nom: 'Factures', code: 'PROC_FACTURE' }} ecranParametres="code-des-parametres"
-                                  geste={geste} plan={plan} />)
+  const r = render(<BarreJarvitel ecran={{ nom: 'Factures', code: 'PROC_FACTURE' }}
+                                  geste={geste} />)
   const saisie = screen.getByRole('textbox', { name: 'Écrire à Jarvitel' }) as HTMLInputElement
   const ecrire = (texte: string) => {
     fireEvent.change(saisie, { target: { value: texte } })
     fireEvent.submit(saisie.form!)
   }
-  return { ...r, geste, plan, saisie, ecrire }
+  return { ...r, geste, saisie, ecrire }
 }
 
 const repondu = (texte: string, fil = 'conv-42', numero = 3): ReponseChat =>
@@ -302,23 +301,18 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(geste).not.toHaveBeenCalled()
   })
 
-  // Les boutons de la fenetre remontes sur la ligne de Jarvitel (demande du 14/12/2026, conv-2544) ; la roue
-  // « Parametres » (demande du 11/12/2026) ouvre l'ecran par le code du C# (geste « ouvrirCode » du plan de travail).
-  it('au bout de la ligne : la roue « Paramètres », Reduire, Agrandir, Fermer -- sans deplacer la fenetre', () => {
+  // Les boutons de la fenetre remontes sur la ligne de Jarvitel (demande du 14/12/2026, conv-2544). Le bouton des scanners (la roue
+  // « Parametres ») n'y est plus : la boite a outils de la barre du bas y mene (demande du 22/12/2026, conv-3082 ; Dock.test.tsx).
+  it('au bout de la ligne : Reduire, Agrandir, Fermer, et rien d\'autre -- sans deplacer la fenetre', () => {
     installerFauxPont({})
-    const { container, geste, plan } = rendre()
+    const { container, geste } = rendre()
     const ligne = container.querySelector('.rig-jarvitel')!
     const fenetre = ligne.querySelector('.rig-fenetre')!
     expect(ligne.lastElementChild).toBe(fenetre)
-    const roue = fenetre.firstElementChild!
-    expect([roue.className, roue.getAttribute('aria-label'), roue.getAttribute('title')])
-      .toEqual(['rig-barre__parametres', 'Paramètres', 'Paramètres : scanners, imprimantes'])
-    expect(roue.querySelector('svg')).not.toBeNull()
-    expect([...fenetre.children].slice(1).map((b) => [b.getAttribute('title'), b.textContent]))
+    expect([...fenetre.children].map((b) => [b.getAttribute('title'), b.textContent]))
       .toEqual([['Reduire', '–'], ['Agrandir', '□'], ['Fermer', '✕']])
     for (const b of fenetre.children) { fireEvent.mouseDown(b); fireEvent.click(b) }
     expect(geste.mock.calls.map(([g]) => [g.nom, g.valeur])).toEqual([['reduire', null], ['agrandir', null], ['fermer', null]])
-    expect(plan.mock.calls.map(([nom, valeur]) => [nom, valeur])).toEqual([['ouvrirCode', 'code-des-parametres']])
     fireEvent.mouseDown(fenetre)
     expect(geste.mock.calls.at(-1)![0]).toEqual({ nom: 'deplacer', valeur: null })
   })
@@ -542,6 +536,8 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(css).toContain('--rig-bandeau-h: 86px')
     expect(css).toMatch(/\.rig-filet-marque\s*\{\s*height:\s*0\s*;\s*\}/)
     expect(css).toMatch(/\.rig-jarvitel\s*\{[^}]*background:\s*transparent/)
-    expect(css).toMatch(/\.rig-jarvitel\s+\.rig-barre__parametres\s*\{[^}]*border-radius:\s*50%/)
+    // La pilule des boutons de la fenetre : le premier arrondi a gauche, « Fermer » a droite.
+    expect(css).toMatch(/\.rig-jarvitel \.rig-fenetre__bouton:first-child\s*\{[^}]*border-radius:\s*17px 0 0 17px/)
+    expect(css).not.toContain('rig-barre__parametres')
   })
 })

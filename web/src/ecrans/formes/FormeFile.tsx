@@ -28,9 +28,12 @@
 // libelle (Signature electronique : A_CORRIGER, le juge demande une correction) n'a qu'UNE tuile, qui compte et montre les deux ; sinon la
 // tuile s'ajoute en tete, tant qu'il reste une ligne rouge. fix-ok: mesure sur le bureau cache le 04/12/2026 (PROC_SIGNJUD, copie de dev
 // 3801) -- l'en-tete disait « À corriger : 51 » et la tuile « À corriger » « 0 sur 67 » : elle ne comptait que l'etat A_CORRIGER.
+// LE PROGRAMME ROUVERT (plan-faba250a, lot 3, 22/12/2026) : les lignes cochees (useCocheesVisibles, par leur identifiant), les saisies de l'action,
+// l'action qui attendait son « Oui », la recherche, les criteres et la tuile reviennent. Un geste sur deux groupes dont un seul est ecrit ne garde
+// cochees que les lignes de l'autre.
 
 import { useMemo, useState } from 'react'
-import { useBrouillon } from '../../brouillons'
+import { useBrouillon, useRepere } from '../../brouillons'
 import {
   BarreSelection, CartesChiffrees, EnteteListe, ListeModerne, PiedListe, normaliser, rouvrirCriteres, type ActionLigne, type CarteChiffree,
   type Teinte,
@@ -42,7 +45,7 @@ import {
   erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, gestesParGroupe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot,
   useLignes,
   type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
-  actionsCopieLignes, partAuServeur, useCocheesVisibles, useOuvrirDossier,
+  actionsCopieLignes, clesDesLignes, partAuServeur, sansFichiersParmi, useSaisiesAVue, useCocheesVisibles, useOuvrirDossier,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
@@ -62,16 +65,17 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   // 05/12/2026) : le bandeau disait « 1 ligne refusee en rouge », aucune ligne n'etait rouge, la relecture ne rendait que les lignes a relancer.
   const [refusees, poserRefusees] = useState<LigneTenue[]>([])
   const lignes = [...refusees.filter((r) => !lues.lignes.some((l) => cleLigne(l) === cleLigne(r))), ...lues.lignes]
-  const [texte, poserTexte] = useState('')
-  const [etatChoisi, poserEtatChoisi] = useState<string | null>(null)
-  const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
+  const [texte, poserTexte] = useRepere('recherche', '')
+  const [etatChoisi, poserEtatChoisi] = useRepere<string | null>('tuile', null)
   const [annonce, annoncer] = useAnnonce()
   // Un clic sur une ligne ouvre le dossier qu'elle nomme (conv-3050) ; une ligne qui n'en nomme aucun deplie son detail.
   const dossier = useOuvrirDossier(vue, annoncer)
   const [piece, consulter] = useState<PieceLrar>()
-  const [saisies, poserSaisies] = useBrouillon<Saisies>('saisies de l’action', {}, SAISIES_QUI_RESTENT)
-  const [criteres, poserCriteres] = useState<Saisies>({})
-  const [aConfirmer, poserAConfirmer] = useState<{ geste: string; visees: LigneTenue[]; question: string } | null>(null)
+  const [saisies, poserSaisies] = useBrouillon<Saisies>('saisies de l’action', {}, { ...SAISIES_QUI_RESTENT, jamaisGarde: sansFichiersParmi(d.parametres) })
+  useSaisiesAVue(saisies)
+  const [criteres, poserCriteres] = useRepere<Saisies>('critères', {})
+  // L'action qui attend « Oui », et les lignes qu'elle vise, par leur cle : sa question se pose sur celles qui sont encore la.
+  const [attente, poserAttente] = useRepere<{ geste: string; visees: string[] } | null>('action à confirmer', null)
   // En rouge : les saisies de l'action (par libelle) et les lignes refusees par un geste (par cleLigne).
   const rouges = useErreurs()
 
@@ -83,7 +87,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   // a la recherche dans la base avec ces criteres ; ils ne filtrent pas les lignes a l'ecran (dates, cases : le serveur les applique).
   // Un objet stable : la recherche part a chaque nouvel objet.
   const envoyes = useMemo(() => (d.parametresCherchent ? { ...criteres, ...saisies } : criteres), [d.parametresCherchent, criteres, saisies])
-  const { visibles: trouvees, enBase, filtre, facettes } = useRechercheEtFacettes(d, { ...lues, lignes }, texte, envoyes, { criteresALEcran: false, etats: false })
+  const { visibles: trouvees, enBase, filtre, etablie, facettes } = useRechercheEtFacettes(d, { ...lues, lignes }, texte, envoyes, { criteresALEcran: false, etats: false, garde: 'filtres' })
   // Une ligne en rouge : lue en erreur, ou refusee par le dernier geste (voir l'en-tete, « la tuile À corriger »).
   const rouge = (l: LigneTenue) => !!(rouges.erreurs[cleLigne(l)] ?? l.erreur)
   const etatACorriger = d.etats.find((e) => normaliser(e.libelle) === normaliser(A_CORRIGER))?.code ?? null
@@ -107,13 +111,13 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   // Les gestes en lot et leurs saisies : ceux de la procedure de l'ecran.
   const champs = d.parametres
   const gestes = gestesDe(d)
-  // Resserrees sur les lignes affichees (plan-d19f5870, lot 2) : un filtre ne laisse jamais une ligne masquee cochee.
-  const choisies = useCocheesVisibles(visibles, cochees, poserCochees)
   // Un geste vise une ligne dans un etat qu'il declare (gesteVaut : a faire et en cours par defaut). Une ligne se coche si
   // au moins un geste la vise : « Désactiver » une demande FNIG envoyee (lot 16). Une ligne lue en erreur, aucun (CanSignature).
   // Un geste qui declare ses groupes (groupesGestes) ne vise que leurs lignes : « Facturer les ordonnances » (lot 6 du plan-2e5c5f29).
   const vaut = (geste: string, l: LigneTenue) => !l.erreur && gestes.includes(geste) && gesteVaut(d, geste, l.etat, l.groupe)
-  const cochable = (l: LigneTenue) => gestes.some((g) => vaut(g, l))
+  // Resserrees sur les lignes affichees (plan-d19f5870, lot 2) : un filtre ne laisse jamais une ligne masquee cochee.
+  const coches = useCocheesVisibles('lignes cochées', { vue, lignes }, visibles, etablie, { cochable: (l) => gestes.some((g) => vaut(g, l)) })
+  const { choisies } = coches
   const portee = (geste: string) => choisies.filter((l) => vaut(geste, l))
   // Pourquoi une action de la barre de selection est grisee : les lignes cochees sont dans un etat, ou un groupe, qu'elle ne vise pas.
   const pourquoiGrise = (geste: string) => {
@@ -143,7 +147,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     if (partAuServeur(d, vue, 'Agir', geste, visees, saisies)) poserEnCours(geste)
     void enLot('Agir', geste, visees, saisies,
       (n) => refus(geste, `sur ${n} ligne${n > 1 ? 's' : ''} : aucune n’est modifiée dans la base`),
-      () => { poserCochees(new Set()); relire() })
+      relire, coches.suivi)
       .then((resultats) => {
         editionsDe(resultats)
         const parLigne = erreursDeLignes(resultats)
@@ -178,7 +182,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     if (Object.keys(fautives).length > 0) { annoncer({ refus: aCorriger(Object.keys(fautives).length) }); return }
     const question = questionDe(geste, visees)
     if (question === null) jouer(geste, visees)
-    else poserAConfirmer({ geste, visees, question })
+    else poserAttente({ geste, visees: visees.map(coches.cleDe) })
   }
   // Le geste qui AJOUTE a la file sans ligne cochee (d.gesteAjout : « Importer un nouveau fichier » de PROC_INTEGCREANCE), avec les
   // saisies de l'action ; ecrit, les saisies se vident et la file est relue. Lot 8 du plan-0b5d53ce (03/12/2026).
@@ -200,16 +204,19 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
       })
       .finally(() => poserEnCours(null))
   }
+  // La question se relit a chaque affichage : revenue apres fermeture, elle ne cite que les lignes encore la, et que ce geste vise encore.
+  const aConfirmer = ((): { geste: string; visees: LigneTenue[]; question: string } | null => {
+    if (attente === null) return null
+    const cles = clesDesLignes(vue, lignes)
+    const visees = lignes.filter((l) => attente.visees.includes(cles.get(l.i)!) && vaut(attente.geste, l))
+    const question = visees.length > 0 ? questionDe(attente.geste, visees) : null
+    return question === null ? null : { geste: attente.geste, visees, question }
+  })()
   const confirmer = () => {
     if (aConfirmer === null) return
-    poserAConfirmer(null)
+    poserAttente(null)
     jouer(aConfirmer.geste, aConfirmer.visees)
   }
-  const basculer = (i: number) => poserCochees((avant) => {
-    const apres = new Set(avant)
-    if (!apres.delete(i)) apres.add(i)
-    return apres
-  })
 
   const effacer = () => { poserCriteres({}); poserSaisies({}); rouges.retirer(...champs.map((c) => c.libelle)) }
   const saisiesAction = champs.length > 0 && (
@@ -248,11 +255,12 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
         <CartesChiffrees cartes={cartes} />
 
         <Annonce texte={annonce} />
+        {coches.reprise}
         <TableauEditionsGeste editions={editions} />
 
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
                      ouvrir={dossier?.ouvrir} ouvrable={dossier?.peut} occupee={dossier?.cherche}
-                     cases={{ cochees, basculer, cochable, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter(cochable).map((l) => l.i)) : new Set()) }}
+                     cases={coches}
                      detail={() => {
                        return (
                          <div className="rig-eg-regles">
@@ -279,8 +287,8 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
         {/* Les gestes en lot, dans la barre noire de selection sous la liste (decision du 09/12/2026 avec le chef du plan-0b5d53ce,
             conv-2427 : elle remplace la barre d'actions en haut) : sur les lignes cochees -- une ligne qu'aucun geste ne vise ne se coche
             pas. La question d'un geste que RIG v2 fait confirmer y prend leur place jusqu'a la reponse, meme posee par le menu d'une ligne. */}
-        <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())} enCours={enCours}
-                        question={aConfirmer && { geste: aConfirmer.geste, texte: aConfirmer.question, oui: confirmer, non: () => poserAConfirmer(null) }}
+        <BarreSelection nombre={choisies.length} vider={coches.vider} enCours={enCours}
+                        question={aConfirmer && { geste: aConfirmer.geste, texte: aConfirmer.question, oui: confirmer, non: () => poserAttente(null) }}
                         actions={[...gestes.map((g, k): ActionLigne => {
                           const visees = portee(g)
                           return { libelle: g, fort: k === enAvant, desactive: visees.length === 0, agir: () => demander(g, visees),

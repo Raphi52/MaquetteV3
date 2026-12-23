@@ -33,7 +33,7 @@ export function oklab(r: number, v: number, b: number): Trois {
 type Teinte = Pick<Matiere, 'vif' | 'angle'>
 const OR: Teinte = { vif: .112, angle: 75 }, CORAIL = { vif: .177, angle: 33.5 }
 /** Le lisere des corps d'encre ou de laque sur un panneau sombre. */
-const LISERE_NUIT = '#FFF3D9'
+export const LISERE_NUIT = '#FFF3D9'
 /** Au-dela, un metal tres vif (Rose noir) aplatirait le relief de l'objet. */
 const VIF_MAX = 1.9
 

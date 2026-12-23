@@ -5,6 +5,7 @@ using Microsoft.Data.SqlClient;
 using RecopieTransfertCheck;
 using RigV3.Base;
 using RigV3.Repetition;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.Greffes;
@@ -131,7 +132,9 @@ var sansRegle = catalogueRigDev.Tables.Keys.Count(t => !reglesServeur.Regles.Any
 Reste($"REC-001 T03 sur une base entiere : RIG_DEV a {sansRegle} tables sans regle ; le moteur refuse donc de la transferer tant que la story de chacune " +
       "n'a pas declare sa regle (telle quelle ou colonne par colonne) dans Serveur\\Recopie — c'est la regle de T03, la liste est imprimee au refus");
 
-var entieres = reglesServeur.Regles.Where(r => r.Sorte == SorteRegle.Reprise).Select(r => r.Table).Append("CATEGORIE").ToList();
+// Et les listes de codes du modele neuf : la preparation des donnees de dev, plus bas, importe ses tables, et une ligne au code absent de sa liste refuserait l'import.
+var entieres = reglesServeur.Regles.Where(r => r.Sorte == SorteRegle.Reprise).Select(r => r.Table).Append("CATEGORIE")
+    .Concat(ModeleNeuf.Tables.Where(t => t.EstListe || t.Schema == "ref").Select(t => t.V2)).ToList();
 var extraits = new Dictionary<string, string>
 {
     ["AFFAIRE"] = "SELECT TOP (3000) * FROM dbo.AFFAIRE ORDER BY AFFRE_ID_AFFRE DESC",
@@ -374,10 +377,12 @@ Exiger(mortes.Count > 0 && mortesKo.Count == 0 && nonEcrites.Count == 0,
 
 // Une table « non reprise » est MORTE : aucun code de la V3 ne la nomme (au mot entier, sans casse). Le jour ou un ecran ou un traitement s'en
 // sert, ce controle rougit : sa regle doit devenir « telle quelle » ou colonne par colonne (ReglesNonReprises.cs le dit).
+// Serveur/Import est a part : il LIT la V2 par ses noms (la liste des tables qui portent une adresse nomme situer_autre_x), sans qu'aucun ecran s'en serve.
 var sourcesV3 = new[] { "Serveur", "Pont", "Metier", "Contrats", "Outils", "Base", Path.Combine("web", "src") }.Select(d => Path.Combine(racine, d)).Where(Directory.Exists)
     .SelectMany(d => Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories))
     .Where(f => Path.GetExtension(f) is ".cs" or ".ts" or ".tsx" or ".sql" or ".json" or ".xaml" && !Regex.IsMatch(f, @"[\\/](bin|obj|node_modules)[\\/]")
-                && !f.EndsWith("ReglesNonReprises.cs", StringComparison.OrdinalIgnoreCase)).ToList();
+                && !f.EndsWith("ReglesNonReprises.cs", StringComparison.OrdinalIgnoreCase)
+                && !f.StartsWith(Path.Combine(racine, "Serveur", "Import"), StringComparison.OrdinalIgnoreCase)).ToList();
 var motifMortes = new Regex(@"\b(" + string.Join("|", mortes.Select(r => Regex.Escape(r.Table))) + @")\b", RegexOptions.IgnoreCase);
 var mortesLues = sourcesV3.SelectMany(f => motifMortes.Matches(File.ReadAllText(f)).Select(m => $"{m.Value} dans {Path.GetRelativePath(racine, f)}")).Distinct().ToList();
 Exiger(sourcesV3.Count > 100 && mortesLues.Count == 0,

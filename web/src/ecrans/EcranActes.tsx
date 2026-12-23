@@ -22,6 +22,8 @@
 // titre reste celui du menu) ; « Avec anomalie seulement » vise les bilans, que RIG v2 ne liste jamais (sa requete de ce mode
 // echoue, LectureActes.cs) : aucune ligne ici non plus, la note le dit.
 // Sans serveur, la demonstration du pont, marquee « exemple » ; en panne, le motif et aucune ligne.
+//
+// Rien ne se remplit ici : criteres et lignes cochees sont des reperes (useRepere, web/README.md), ils ne retiennent pas l'ecran a eux seuls.
 // GESTE (plan « RIG v3 complet, mesure par le banc du parcours complet », lot 10, 28/11/2026) : le menu d'un acte de la base porte
 // « Definir le document comme non numerisable » (ou « numerisable » dans la liste des non numerisables), le menu de la grille de
 // RIG v2 (OPE_RESULTAT.cs:176-186, :253-284) ; le pont le fait ecrire par le serveur (Pont/EcranActesBase.cs, ModifierSansDocument ;
@@ -31,7 +33,9 @@ import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import type { ResultatGesteVue } from './formes/commun'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
-import { dateSaisie, useNombreSaisi } from '../saisie'
+import { useRepere } from '../brouillons'
+import { useNombreRepere } from './guichet/saisie'
+import { dateSaisie } from '../saisie'
 import {
   BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, EnteteListe, LigneDetail, ListeModerne,
   MenuLigne, Pastille, PiedListe, PointEtat, VuesListe, actionsExportCopie, normaliser, useSelectionListe,
@@ -103,18 +107,18 @@ const NbColonnes = 8
 const cleActe = (a: LigneActe) => a.id ?? String(a.rang)
 
 export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
-  const [critActeCritere, setCritActeCritere] = useState('')
-  const [critAbrege, setCritAbrege] = useState('')
-  const [critTypeDepot, setCritTypeDepot] = useState('')
-  const [critDu, setCritDu] = useState('')
-  const [critAu, setCritAu] = useState('')
-  const [critNonNumerisables, setCritNonNumerisables] = useState(false)
-  const [critAnomalies, setCritAnomalies] = useState(false)
-  const topMax = useNombreSaisi(50)
+  const [critActeCritere, setCritActeCritere] = useRepere('acte cherché', '')
+  const [critAbrege, setCritAbrege] = useRepere('abrégé', '')
+  const [critTypeDepot, setCritTypeDepot] = useRepere('type de dépôt', '')
+  const [critDu, setCritDu] = useRepere('du', '')
+  const [critAu, setCritAu] = useRepere('au', '')
+  const [critNonNumerisables, setCritNonNumerisables] = useRepere('non numérisables', false)
+  const [critAnomalies, setCritAnomalies] = useRepere('anomalies', false)
+  const topMax = useNombreRepere('nombre maxi.', 50)
   // null tant que le pont n'a pas repondu : ni ligne ni « aucun acte ».
   const [vue, setVue] = useState<VueActes | null>(null)
-  // La ligne depliee par son chevron (une a la fois), par son rang.
-  const [ouverte, setOuverte] = useState<number | null>(null)
+  // La ligne depliee par son chevron (une a la fois).
+  const [ouverte, setOuverte] = useRepere<string | null>('ligne dépliée', null)
   // Le geste « (non) numerisable » : son compte rendu, l'envoi en cours et la relecture de la liste qui le suit.
   const [annonce, setAnnonce] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
@@ -162,7 +166,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
   const trouves = vue?.lignes ?? []
 
   // « Aller a un acte… » (Ctrl K) : filtre la liste AFFICHEE, sans redemander au pont.
-  const [filtreRapide, setFiltreRapide] = useState('')
+  const [filtreRapide, setFiltreRapide] = useRepere('filtre rapide', '')
   const cherche = filtreRapide.trim()
   const affiches = cherche === '' ? trouves
     : trouves.filter((a) => normaliser([a.dossier, a.depot, a.denomination, a.abrege, a.description].join(' ')).includes(normaliser(cherche)))
@@ -170,7 +174,8 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
   // Les chiffres de la tete et du pied : sur la liste AFFICHEE.
   const sansImage = affiches.filter((a) => !a.demat).length
   const anomalies = affiches.filter((a) => a.anomalie !== '').length
-  const selection = useSelectionListe(affiches.map(cleActe))
+  const selection = useSelectionListe(affiches.map(cleActe),
+    { tenues: useRepere<ReadonlySet<string>>('actes cochés', new Set()), etablie: vue !== null })
   const cochees = affiches.filter((a) => selection.estCochee(cleActe(a)))
   const cocheesBase = cochees.filter((a) => Boolean(a.id))
   const aRendreNonNum = cocheesBase.filter((a) => a.numerisable)
@@ -197,7 +202,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
   }
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
@@ -304,7 +309,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
             <tbody>
               {affiches.map((a, i) => {
                 const cle = cleActe(a)
-                const estOuverte = ouverte === a.rang
+                const estOuverte = ouverte === cle
                 const cochee = selection.estCochee(cle)
                 const classe = [a.anomalie === '' ? '' : 'rig-table__ligne--alerte', a.numerisable ? '' : 'rig-table__ligne--inerte',
                                 estOuverte ? 'rig-lm-ouverte' : '', cochee ? 'rig-lm-cochee' : ''].filter((c) => c !== '').join(' ')
@@ -321,7 +326,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
                       title={a.numerisable ? `Ouvrir le dossier ${a.dossier}` : `Acte non numerisable : ${a.anomalie}`}
                       onClick={() => ouvrir(a)}>
                     <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)} libelle={`Cocher l'acte ${a.depot}`} />
-                    <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : a.rang)} />
+                    <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : cle)} />
                     <CelluleIdentite nom={a.denomination}
                                      objet={<>{a.abrege}{' · '}<span>{a.dossier}</span>{' · '}<span>{a.depot}</span></>} />
                     <td title={a.categorieLisible}><Pastille teinte={teinteCategorie(a.categorieLisible)}>{a.categorieLisible}</Pastille></td>
@@ -334,7 +339,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
                     <td className="rig-lm-cellule-menu">
                       <MenuLigne libelle={`Actions de l'acte ${a.depot}`} actions={[
                         ...actions,
-                        { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : a.rang) },
+                        { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
                       ]} />
                     </td>
                   </tr>

@@ -16,6 +16,8 @@ export interface VueApplication {
   theme: string
   /** La matiere des panneaux choisie a cote du theme (AccueilEtat.Panneaux) : posee sur <html> par ThemeRig. */
   panneaux: MatierePanneaux
+  /** Le jeu d'icones choisi (AccueilEtat.Icones) : pose sur <html> par ThemeRig, il habille les onglets et l'icone de chaque vue. */
+  icones: string
   /** Le numero du dernier geste du plan de travail joue par le C# (voir Application.tsx). */
   geste: number
   /** Faux dans la fenetre d'un onglet sorti : ni barre, ni accueil. */
@@ -33,7 +35,7 @@ export interface VueApplication {
   defilement: DefilementVue | null
   /** La palette Ctrl K, quand elle est ouverte (Pont/PlanTravailPalette.cs). */
   palette: PaletteVue | null
-  /** Le code de l'ecran « Parametres » (scanners, imprimantes), que la roue de la barre ouvre : il vient du C#, seul l'aiguillage nomme les codes. */
+  /** Le code de l'ecran « Parametres » (scanners, imprimantes), que la boite a outils de l'accueil ouvre : il vient du C#, seul l'aiguillage nomme les codes. */
   ecranParametres: string
   /** La fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire (lot 24 : Pont/PlanTravailActions.cs) ; absente ou null fermee. */
   ecritureCourrier?: EcritureCourrierVue | null
@@ -57,6 +59,8 @@ export interface EcritureCourrierVue {
   courriel: string
   modeleCourriel: string
   modelesCourriel: ModeleCourrielEdition[]
+  /** La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon. */
+  reprise?: string | null
 }
 
 // ---- La palette Ctrl K (Metier/RecherchePalette.cs, Pont/PlanTravailPalette.cs) ----
@@ -433,6 +437,8 @@ export interface DossierVue {
   editionsAvis: string | null
   /** Combien d'envois des editions ont reussi depuis l'ouverture de la fenetre : les enveloppes s'envolent quand il monte. */
   editionsEnvois?: number
+  /** Ce que l'agent avait change dans les editions est revenu apres une fermeture : ce que le panneau en dit ; null, rien. */
+  editionsReprise?: string | null
   /** Ce que chaque champ du tableau des editions suggere pendant la saisie, par canal. */
   editionsSuggestions: SuggestionsEditions
   /** Les destinataires que le bouton « Ajouter un destinataire » des editions propose ; vide, pas de bouton. */
@@ -650,6 +656,8 @@ export interface LienDefautVue {
 }
 
 export interface TacheVue {
+  /** La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon. */
+  reprise?: string | null
   code: string
   titre: string
   toutLeDossier: boolean
@@ -814,6 +822,8 @@ export interface EnvoiMailVue {
   corps: string
   destinataire: string
   peutEnvoyer: boolean
+  /** La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon. */
+  reprise?: string | null
 }
 export interface NouveauVue { cible: string, natures: NatureVue[] }
 export interface NatureVue { code: string, titre: string, extension: string }

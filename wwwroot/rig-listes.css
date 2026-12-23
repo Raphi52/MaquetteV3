@@ -16,13 +16,13 @@
    Le sombre (theme par defaut, comme dans la charte) les eclaircit, et Nuit framboise, sombre aussi,
    les reprend de :root, comme les dix tableaux de nuit ; les themes a fond clair (clair, violet, orange,
    argile, barbie, petale, rosenoir, et les dix tableaux de jour) partagent les valeurs du jour de la maquette.
-   Un panneau sombre ou clair (portee .rig-panneau, rig-panneaux.css) prend celles de la nuit ou du jour, quel que
-   soit le theme : ses teintes se lisent sur SA surface.
+   Un panneau plein (portee .rig-panneau, rig-panneaux.css) prend celles de la nuit (Selon le theme, Sombre) ou du
+   jour (Clair), quel que soit le theme : ses teintes se lisent sur SA surface.
    ============================================================ */
 
 :root,
 [data-rig-theme="sombre"],
-[data-rig-panneaux="sombre"] .rig-panneau {
+:is([data-rig-panneaux="theme"], [data-rig-panneaux="sombre"]) .rig-panneau {
   --rig-liste-bleu: #60A5FA;    --rig-liste-bleu-fond: rgba(59, 130, 246, .18);   --rig-liste-bleu-texte: #93C5FD;
   --rig-liste-orange: #FB923C;  --rig-liste-orange-fond: rgba(249, 115, 22, .18); --rig-liste-orange-texte: #FDBA74;
   --rig-liste-ardoise: #94A3B8; --rig-liste-ardoise-fond: rgba(148, 163, 184, .16); --rig-liste-ardoise-texte: #CBD5E1;
@@ -83,6 +83,9 @@
   color: var(--rig-texte);
 }
 .rig-lm .rig-table thead th { background: var(--rig-lm-fond); }
+/* Une grille a remplir SOUS la liste (enrolements de la Cloture) : la liste garde sa hauteur et la carte defile. Vu le 23/12/2026 : 73 affaires
+   dans une table reduite a 0 px, la grille lui prenait toute la place. */
+.rig-lm > .rig-table-cadre:has(> .rig-lm-table):has(~ section) { flex: none; max-height: 45vh; }
 
 /* Ecrans de procedure (web/README.md, Habit des ecrans). On ne peint ni leur grille ni les documents.
    Une zone autonome porte rig-panneau. Les briques internes, dont la provenance au pied de la liste,
@@ -102,6 +105,9 @@
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   inset: calc(anchor(--rig-barre bottom) + 10px) 0 0; border-radius: inherit;
 }
+/* La carte qui defile (une grille sous sa liste) : la surface descend jusqu'au bout de ce qu'elle porte, pas au bord de la fenetre. */
+.rig-lm.rig-panneau--groupe:has(> .rig-table-cadre ~ section) > :last-child { anchor-name: --rig-fin; }
+.rig-lm.rig-panneau--groupe:has(> .rig-table-cadre ~ section)::after { bottom: min(0px, anchor(--rig-fin bottom)); }
 .rig-lm.rig-panneau--groupe > .rig-lm-tete, .rig-lm.rig-panneau--groupe::after {
   background: var(--rig-panneau-fond); backdrop-filter: var(--rig-panneau-flou);
 }

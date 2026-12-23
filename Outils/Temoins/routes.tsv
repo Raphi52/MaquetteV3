@@ -3,8 +3,8 @@ GET /ecrans-generes/{greffe}/demandes/{id}/editions	couverte	15	15	12
 GET /ecrans-generes/{greffe}/editions/{id}/document	couverte	64	64	64	
 GET /ecrans-generes/{greffe}/pieces-numerisees/{guid}/document	couverte	6	6	6	
 GET /ecrans-generes/{greffe}/retours-demat/{id}/pieces/{nature}	non couverte	0	0	0	aucun accusé de La Poste dans la base figée (edi.PieceLrar est vide) : rien à demander (banc EcransGeneresBaseCheck)
-GET /ecrans-generes/{greffe}/{procedure}/fiches/{id}	couverte	372	372	372	
-GET /ecrans-generes/{greffe}/{procedure}/lignes	couverte	889	889	400	
+GET /ecrans-generes/{greffe}/{procedure}/fiches/{id}	couverte	385	385	385	
+GET /ecrans-generes/{greffe}/{procedure}/lignes	couverte	908	908	415	
 GET /ecrans-main/{greffe}/acteurs	couverte	1	1	1	
 GET /ecrans-main/{greffe}/actualites	toujours vide	1	1	0	aucune donnée dans la base figée
 GET /ecrans-main/{greffe}/affaires/{numero}	couverte	50	50	47	
@@ -32,6 +32,7 @@ GET /ecrans-main/{greffe}/encaissements/{dossier}	couverte	24	24	24
 GET /ecrans-main/{greffe}/factures/{dossier}	couverte	24	24	22	
 GET /ecrans-main/{greffe}/ged-judiciaire	couverte	1	1	1	
 GET /ecrans-main/{greffe}/ged-judiciaire/etats	couverte	1	1	1	
+GET /ecrans-main/{greffe}/ged-judiciaire/natures	couverte	1	1	1	
 GET /ecrans-main/{greffe}/pieces-dematerialisees	couverte	1	1	1	
 GET /ecrans-main/{greffe}/redaction	couverte	1	1	1	
 GET /ecrans-main/{greffe}/redaction/listes	couverte	1	1	1	
@@ -63,6 +64,10 @@ GET /socle/greffes/{code}	couverte	1	1	1
 GET /socle/greffes/{code}/base	couverte	1	1	1	
 GET /socle/greffes/{code}/historique	couverte	1	1	1	
 GET /socle/greffes/{code}/reprise	couverte	1	1	1	
+GET /socle/greffes/{code}/traitement	non couverte	0	0	0	aucune clé déclarée dans cles.json pour {code}
+GET /socle/greffes/{greffe}/accueil/alertes	toujours vide	1	1	0	aucune donnée dans la base figée
+GET /socle/greffes/{greffe}/accueil/chiffres	couverte	1	1	1	
+GET /socle/greffes/{greffe}/arrivees/choix	couverte	1	1	1	
 GET /socle/greffes/{greffe}/boites-courriel	couverte	1	1	1	
 GET /socle/greffes/{greffe}/certificat	couverte	1	1	1	
 GET /socle/greffes/{greffe}/chaines	couverte	1	1	1	
@@ -71,10 +76,32 @@ GET /socle/greffes/{greffe}/chaines/journal	couverte	1	1	1
 GET /socle/greffes/{greffe}/chaines/totaux	toujours vide	2	2	0	aucune donnée dans la base figée
 GET /socle/greffes/{greffe}/courriels	couverte	1	1	1	
 GET /socle/greffes/{greffe}/courriels/{suivi:guid}	non couverte	0	0	0	aucun courriel envoyé dans la base figée : rien à demander (banc SocleCourrielsCheck)
+GET /socle/greffes/{greffe}/courriers/modeles	non couverte	1	0	0	toutes ses réponses sont en erreur
+GET /socle/greffes/{greffe}/dates-travail	couverte	1	1	1	
+GET /socle/greffes/{greffe}/description	couverte	1	1	1	
 GET /socle/greffes/{greffe}/editions-attente	toujours vide	13	13	0	aucune donnée dans la base figée
+GET /socle/greffes/{greffe}/editions/suivi	couverte	1	1	1	
+GET /socle/greffes/{greffe}/exploitation/heure	couverte	1	1	1	
+GET /socle/greffes/{greffe}/ged/controle	non couverte	1	0	0	toutes ses réponses sont en erreur
+GET /socle/greffes/{greffe}/ged/documents	toujours vide	1	1	0	aucune donnée dans la base figée
+GET /socle/greffes/{greffe}/ged/documents/{numero}/decisions	non couverte	0	0	0	aucune clé déclarée dans cles.json pour {numero}
+GET /socle/greffes/{greffe}/ged/documents/{numero}/fichier	non couverte	0	0	0	aucune clé déclarée dans cles.json pour {numero}
+GET /socle/greffes/{greffe}/ged/modeles	couverte	1	1	1	
+GET /socle/greffes/{greffe}/impression/attente	non couverte	1	0	0	toutes ses réponses sont en erreur
+GET /socle/greffes/{greffe}/impression/files	couverte	1	1	1	
+GET /socle/greffes/{greffe}/impression/imprimantes	couverte	1	1	1	
+GET /socle/greffes/{greffe}/impression/lots	couverte	1	1	1	
+GET /socle/greffes/{greffe}/lettres-a-facturer	couverte	1	1	1	
 GET /socle/greffes/{greffe}/listes-diffusion	toujours vide	1	1	0	aucune donnée dans la base figée
 GET /socle/greffes/{greffe}/modeles-courriel	couverte	1	1	1	
 GET /socle/greffes/{greffe}/modeles-courriel/{type}	couverte	6	6	6	
+GET /socle/greffes/{greffe}/modeles-courriers	couverte	1	1	1	
+GET /socle/greffes/{greffe}/modeles-courriers/modele	couverte	2	2	2	
+GET /socle/greffes/{greffe}/modeles-courriers/passages	couverte	1	1	1	
+GET /socle/greffes/{greffe}/recommandes	couverte	1	1	1	
+GET /socle/greffes/{greffe}/recommandes/npai/{courrier}	non couverte	0	0	0	aucune clé déclarée dans cles.json pour {courrier}
+GET /socle/greffes/{greffe}/registre-chronologique	couverte	1	1	1	
+GET /socle/greffes/{greffe}/registre-chronologique/controle	couverte	1	1	1	
 GET /socle/greffes/{greffe}/reglages	couverte	1	1	1	
 GET /socle/greffes/{greffe}/reglages/{reglage}	couverte	6	6	6	
 GET /socle/greffes/{greffe}/version	couverte	1	1	1	
@@ -98,6 +125,7 @@ GET /socle/{greffe}/droits/verifier	couverte	2	2	2
 GET /socle/{greffe}/journal	couverte	1	1	1	
 GET /socle/{greffe}/mains-jarvitel/appels	non couverte	0	0	0	échange vivant avec Jarvitel, en mémoire du serveur : rien n'est lu dans la base
 GET /socle/{greffe}/preferences	toujours vide	1	1	0	aucune donnée dans la base figée
+GET /socle/{greffe}/saisies	toujours vide	1	1	0	aucune donnée dans la base figée
 POST /ecrans-generes/{greffe}/editions/{id}/document	écriture	0	0	0	
 POST /ecrans-generes/{greffe}/{procedure}/gestes	écriture	0	0	0	
 POST /ecrans-generes/{greffe}/{procedure}/lots	écriture	0	0	0	
@@ -176,13 +204,71 @@ POST /recopie/{greffe}/retour	écriture	0	0	0
 POST /socle/defauts	écriture	0	0	0	
 POST /socle/erreurs	écriture	0	0	0	
 POST /socle/greffes/{code}/aiguillage	non couverte	0	0	0	dit si une affaire vit en V2 ou en V3 pendant la bêta, que le lot 10 retire (banc SocleAiguillageCheck)
+POST /socle/greffes/{greffe}/accueil/alertes/{id}/acquitter	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/accueil/alertes/{id}/lue	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/accueil/menu	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/affaires/liberer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/affaires/rattacher	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/affaires/rechercher	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/affaires/trouver	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/affaires/verrouillees	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/arrivees/plis	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/arrivees/registre	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
 POST /socle/greffes/{greffe}/chaines/clotures	écriture	0	0	0	
 POST /socle/greffes/{greffe}/chaines/controle	écriture	0	0	0	
 POST /socle/greffes/{greffe}/chaines/ouverture	écriture	0	0	0	
 POST /socle/greffes/{greffe}/chaines/purge	écriture	0	0	0	
+POST /socle/greffes/{greffe}/courriers	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/demandes/activite	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/demandes/corriger	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/demandes/fiche	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/demandes/historique	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/demandes/interrompre	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/demandes/reprendre	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
 POST /socle/greffes/{greffe}/editions-attente	écriture	0	0	0	
+POST /socle/greffes/{greffe}/editions/courriel/annuler	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/editions/courriel/envoyer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/editions/courriel/passage	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/editions/courriel/relancer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/editions/produire	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/editions/suivi/pivoter	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/editions/suivi/reediter	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/editions/suivi/restaurer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/editions/suivi/supprimer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/entreprises/corriger	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/entreprises/dissocier	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/entreprises/fiche	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/entreprises/rapprocher	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/entreprises/rechercher	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/etiquettes	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/exploitation/purge-demandes	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/exports/classeur	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/ged/controle	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/ged/depots	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/ged/diffusions	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/ged/liens	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/ged/reprise	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/impression/attente/liberer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/impression/files/ajouter	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/impression/files/imprimer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/impression/imprimantes	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/impression/imprimantes/supprimer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/impression/lots/relancer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
 POST /socle/greffes/{greffe}/listes-diffusion	écriture	0	0	0	
 POST /socle/greffes/{greffe}/modeles-courriel	écriture	0	0	0	
+POST /socle/greffes/{greffe}/modeles-courriers/remplissage	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/modeles-courriers/versions	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/recommandes	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/recommandes/bordereau	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/recommandes/npai	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/recommandes/retour	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/references/adresse	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/references/catalogue	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/references/communes	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/references/dupliquer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/references/liste	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/references/tenir	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/greffes/{greffe}/registre-chronologique/editions	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
 POST /socle/supervision/traitements/relancer	écriture	0	0	0	
 POST /socle/version/erreurs-demarrage	écriture	0	0	0	
 POST /socle/{greffe}/analyses-depots/avis	écriture	0	0	0	
@@ -191,10 +277,17 @@ POST /socle/{greffe}/boite-jarvitel/messages	écriture	0	0	0
 POST /socle/{greffe}/comptes/creer	écriture	0	0	0	
 POST /socle/{greffe}/comptes/desactiver	écriture	0	0	0	
 POST /socle/{greffe}/comptes/modifier	écriture	0	0	0	
+POST /socle/{greffe}/comptes/postes	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/{greffe}/comptes/postes/modifier	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/{greffe}/comptes/rechercher	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
 POST /socle/{greffe}/comptes/role	écriture	0	0	0	
 POST /socle/{greffe}/comptes/supprimer	écriture	0	0	0	
 POST /socle/{greffe}/mains-jarvitel/appels/{appel}/resultat	écriture	0	0	0	
 POST /socle/{greffe}/mains-jarvitel/fin	écriture	0	0	0	
+POST /socle/{greffe}/saisies/effacement	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/{greffe}/scanners/modifier	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/{greffe}/scanners/rechercher	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /socle/{greffe}/scanners/supprimer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
 POST /socle/{greffe}/session	écriture	0	0	0	
 PUT /jarvitel/relais/echanges/{echange:long}/fil	écriture	0	0	0	
 PUT /recherche/visibilite	écriture	0	0	0	
@@ -203,6 +296,8 @@ PUT /recopie/{greffe}/retour/types	écriture	0	0	0
 PUT /socle/certificat	écriture	0	0	0	
 PUT /socle/greffes/{code}/fuseau	écriture	0	0	0	
 PUT /socle/greffes/{code}/passage	écriture	0	0	0	
+PUT /socle/greffes/{code}/traitement/{reglage}	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+PUT /socle/greffes/{greffe}/dates-travail/{date}	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
 PUT /socle/greffes/{greffe}/listes-diffusion/{id:int}	écriture	0	0	0	
 PUT /socle/greffes/{greffe}/listes-diffusion/{id:int}/actif	écriture	0	0	0	
 PUT /socle/greffes/{greffe}/modeles-courriel/{type}	écriture	0	0	0	
@@ -210,6 +305,7 @@ PUT /socle/greffes/{greffe}/modeles-courriel/{type}/actif	écriture	0	0	0
 PUT /socle/greffes/{greffe}/reglages/{reglage}	écriture	0	0	0	
 PUT /socle/{greffe}/documents/{id:int}/reception	écriture	0	0	0	
 PUT /socle/{greffe}/preferences	écriture	0	0	0	
+PUT /socle/{greffe}/saisies	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
 GET /ecrans-generes/{greffe}/PROC_ACTREJ/lignes	toujours vide	1	1	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_ACTREJ_CMD_WEB/lignes	toujours vide	1	1	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_ACTRET/lignes	toujours vide	6	6	0	aucune donnée dans la base figée
@@ -297,6 +393,8 @@ GET /ecrans-generes/{greffe}/PROC_GESTBANQ/fiches/{id}	couverte	7	7	7
 GET /ecrans-generes/{greffe}/PROC_GESTBANQ/lignes	couverte	7	7	5	
 GET /ecrans-generes/{greffe}/PROC_GESTBANQEXP/fiches/{id}	couverte	12	12	12	
 GET /ecrans-generes/{greffe}/PROC_GESTBANQEXP/lignes	couverte	6	6	5	
+GET /ecrans-generes/{greffe}/PROC_GESTDATE/fiches/{id}	couverte	1	1	1	
+GET /ecrans-generes/{greffe}/PROC_GESTDATE/lignes	couverte	4	4	2	
 GET /ecrans-generes/{greffe}/PROC_GESTDROITSEXP/fiches/{id}	couverte	12	12	12	
 GET /ecrans-generes/{greffe}/PROC_GESTDROITSEXP/lignes	couverte	6	6	6	
 GET /ecrans-generes/{greffe}/PROC_GESTMODEPAIEMENT/fiches/{id}	couverte	12	12	12	
@@ -336,6 +434,7 @@ GET /ecrans-generes/{greffe}/PROC_MPCS/fiches/{id}	couverte	1	1	1
 GET /ecrans-generes/{greffe}/PROC_MPCS/lignes	couverte	7	7	3	
 GET /ecrans-generes/{greffe}/PROC_NONUTIL/lignes	couverte	8	8	2	
 GET /ecrans-generes/{greffe}/PROC_NPC/lignes	couverte	1	1	1	
+GET /ecrans-generes/{greffe}/PROC_ORDOJC/lignes	couverte	6	6	4	
 GET /ecrans-generes/{greffe}/PROC_ORDOSIGN/lignes	couverte	8	8	4	
 GET /ecrans-generes/{greffe}/PROC_PARAM/fiches/{id}	couverte	8	8	8	
 GET /ecrans-generes/{greffe}/PROC_PARAM/lignes	couverte	1	1	1	
@@ -352,6 +451,8 @@ GET /ecrans-generes/{greffe}/PROC_PCREPART/lignes	couverte	14	14	2
 GET /ecrans-generes/{greffe}/PROC_PCTPG/lignes	couverte	9	9	5	
 GET /ecrans-generes/{greffe}/PROC_PREAUD/fiches/{id}	couverte	12	12	12	
 GET /ecrans-generes/{greffe}/PROC_PREAUD/lignes	couverte	9	9	3	
+GET /ecrans-generes/{greffe}/PROC_RCS_RAPP/fiches/{id}	couverte	12	12	12	
+GET /ecrans-generes/{greffe}/PROC_RCS_RAPP/lignes	couverte	9	9	9	
 GET /ecrans-generes/{greffe}/PROC_RECAPPCPYEUR/lignes	toujours vide	3	3	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_RECHENC/fiches/{id}	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_RECHENC/lignes	couverte	19	19	9	

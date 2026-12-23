@@ -40,17 +40,22 @@
 // « Nouvelle liste » passe dans les outils de la liste. La liste des modeles reste dans le volet de gauche (ce n'est pas
 // un tableau) et la fiche d'un modele n'est pas une liste. Les criteres, le clic sur une liste et l'ecriture ne changent
 // pas. fix-ok: ajout du socle des listes en plusieurs pas (lot 5), pas un correctif.
+//
+// LE PROGRAMME ROUVERT (plan-faba250a, lot 6, 22/12/2026) : le modele ou la liste en cours de modification revient ouvert. Seuls les champs
+// changes sont gardes (ficheModifiee.ts), poses sur la fiche relue : ce qu'un collegue a corrige ailleurs dans le modele reste.
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { BarreListe } from '../composants/BarreListe'
-import { useSaisieEnCours } from '../brouillons'
+import { useFinDeSaisie, useRepere } from '../brouillons'
+import { AvisCroises, ChampTenu, ChangeEntreTemps, enErreurs, type ChoixCroises } from './formes/entreTemps'
+import { choixDe, useFicheModifiee, type ReglagesFiche } from './ficheModifiee'
 import { appeler } from '../pont'
 import { contientSansCasse, estBlanc } from '../criteres'
 import {
   BarreChoixMultiples, BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat,
   VuesListe, actionsExportCopie, useSelectionListe, type ActionLigne, type QuestionSelection,
 } from '../composants/ListeModerne'
-import { TuileLue, ZoneLire, ZoneSaisir } from './formes/commun'
+import { TuileLue, ZoneLire, ZoneSaisir, useErreurs } from './formes/commun'
 
 export interface ModeleMessage {
   type: string
@@ -391,19 +396,33 @@ const ficheListeDe = (l: ListeDiffusion): FicheListe => ({
   rcs: l.rcs, judiciaire: l.judiciaire, publique: l.proprietaire === '*',
 })
 
-const memes = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+// Un texte change se relit dans la forme ou il a ete tape (en lignes ou en HTML), meme si le modele ou l'habillage a change depuis.
+const ReglagesModele: ReglagesFiche<FicheModele> = { avec: { champ: 'texte', suivent: ['barres', 'editeur'] } }
+// Une liste publique ne redevient pas privee.
+const ReglagesListe: ReglagesFiche<FicheListe> = { admis: (champ, _, lue) => champ !== 'publique' || lue.id === null || !lue.publique }
 
-function Saisie({ libelle, valeur, changer, requis, taille, lecture, titre }: {
-  libelle: string; valeur: string; changer: (v: string) => void; requis?: boolean; taille: number; lecture?: boolean; titre?: string | undefined
+// Les champs qu'un collegue a corriges aussi (entreTemps.tsx) : leurs noms a l'ecran.
+const LibellesModele: Partial<Record<keyof FicheModele, string>> = {
+  libelleEcran: 'Libellé écran', sujet: 'Sujet', expediteur: 'Expéditeur', reponse: 'Répondre à', copie: 'Copie cachée', destinataireDefaut: 'Destinataire par défaut',
+  listes: 'Listes par défaut', texte: 'Texte du modèle', signature: 'Signature',
+}
+const LibellesListe: Partial<Record<keyof FicheListe, string>> = { libelle: 'Libellé', adresses: 'Adresses (une par ligne)' }
+
+function Saisie({ libelle, valeur, changer, requis = false, taille, lecture, titre, erreur }: {
+  libelle: string; valeur: string; changer: (v: string) => void; requis?: boolean; taille: number; lecture?: boolean; titre?: string | undefined; erreur?: ReactNode
 }) {
   return (
-    <label className="rig-saisie-champ">
-      <span className="rig-saisie-champ__libelle">{libelle}{requis && <span className="rig-saisie-champ__requis">requis</span>}</span>
-      {/* Le nom du champ est son libelle seul : la marque « requis » n'en fait pas partie. */}
-      <input className="rig-saisie-champ__saisie" aria-label={libelle} value={valeur} maxLength={taille} readOnly={lecture}
-             title={titre} onChange={(e) => changer(e.target.value)} />
-    </label>
+    <ChampTenu libelle={libelle} requis={requis} erreur={erreur}>{(controle) => (
+      // Le nom du champ est son libelle seul : la marque « requis » n'en fait pas partie.
+      <input {...controle} aria-label={libelle} value={valeur} maxLength={taille} readOnly={lecture} title={titre} onChange={(e) => changer(e.target.value)} />
+    )}</ChampTenu>
   )
+}
+
+/** Sous le titre d'un groupe de choix (des boites, des listes) : le groupe entier a change entre-temps. */
+function GroupeCroise({ choix, champ }: { choix: ChoixCroises; champ: keyof FicheModele }) {
+  const c = choix[champ]
+  return c ? <div className="rig-saisie-champ__erreur" style={Pleine}><ChangeEntreTemps choix={c} /></div> : null
 }
 
 function Bascule({ libelle, vrai, basculer, inactif, titre }: {
@@ -453,7 +472,8 @@ const BoutonsEditeur: ({ texte: string; nom: string; titre: string; commande: st
  * chaque saisie, collage ou mise en forme le rend par <c>changer</c>. Le HTML n'est pas nettoye ici : le serveur en retire le
  * contenu actif a chaque enregistrement (script, attributs on…, liens javascript:), seul juge de ce qui est garde.
  */
-function EditeurHtml({ libelle, valeur, changer }: { libelle: string; valeur: string; changer: (html: string) => void }) {
+function EditeurHtml({ libelle, valeur, changer, erreur }: { libelle: string; valeur: string; changer: (html: string) => void; erreur?: ReactNode }) {
+  const idErreur = useId()
   const zone = useRef<HTMLDivElement>(null)
   // La selection de l'agent dans la zone : un clic sur la barre ou la saisie de l'adresse d'un lien la lui ferait perdre (la
   // V2 agissait au MouseDown pour la garder, Bouton_MouseDown).
@@ -493,7 +513,7 @@ function EditeurHtml({ libelle, valeur, changer }: { libelle: string; valeur: st
   }
 
   return (
-    <div className="rig-saisie-champ rig-saisie-champ--pleine">
+    <div className={`rig-saisie-champ rig-saisie-champ--pleine${erreur ? ' rig-saisie-champ--erreur' : ''}`}>
       <span className="rig-saisie-champ__libelle">{libelle}<span className="rig-saisie-champ__requis">requis</span></span>
       <div role="toolbar" aria-label="Mise en forme du texte" style={BarreEditeur}>
         {BoutonsEditeur.map((b, i) => b === null ? <span key={`sep${i}`} style={Separateur} aria-hidden="true"></span> : (
@@ -516,10 +536,11 @@ function EditeurHtml({ libelle, valeur, changer }: { libelle: string; valeur: st
         </div>
       )}
       <div ref={zone} className="rig-saisie-champ__saisie" role="textbox" aria-multiline="true" aria-label={libelle}
-           contentEditable suppressContentEditableWarning style={ZoneEditeur}
+           contentEditable suppressContentEditableWarning style={ZoneEditeur} aria-invalid={erreur ? true : undefined} aria-describedby={erreur ? idErreur : undefined}
            // La saisie seule change la valeur (comme _userEdited de la V2) : entrer dans la zone et en sortir ne « modifie » rien,
            // meme si le navigateur ecrit autrement le HTML de la base (<BR> devient <br>).
            onInput={lire} onKeyUp={retenir} onMouseUp={retenir} />
+      {erreur && <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span>}
     </div>
   )
 }
@@ -544,23 +565,34 @@ function Question({ texte, oui, non }: { texte: string; oui: () => void; non: ()
 
 export function EcranMessagerie() {
   const [vue, setVue] = useState<VueEcranMessagerie | null>(null)
-  const [recherche, setRecherche] = useState('')
-  const [critDomaines, setCritDomaines] = useState<ReadonlySet<string>>(new Set())
-  const [inactifs, setInactifs] = useState(false)
-  const [onglet, setOnglet] = useState<'modele' | 'listes'>('modele')
-  const [choisi, setChoisi] = useState<string | null>(null)
+  const [recherche, setRecherche] = useRepere('recherche', '')
+  const [critDomaines, setCritDomaines] = useRepere<ReadonlySet<string>>('domaines', new Set())
+  const [inactifs, setInactifs] = useRepere('inactifs', false)
+  const [onglet, setOnglet] = useRepere<'modele' | 'listes'>('onglet', 'modele')
+  const [choisi, setChoisi] = useRepere<string | null>('modèle ouvert', null)
+  const [neuf, setNeuf] = useRepere('modèle neuf', false)
   const [fiche, setFiche] = useState<VueModeleMessagerie | null>(null)
-  // Le formulaire (agent GESTEMAIL) et ce qu'il etait a l'ouverture : la difference, c'est la saisie non enregistree.
-  const [saisie, setSaisie] = useState<FicheModele | null>(null)
-  const [initiale, setInitiale] = useState<FicheModele | null>(null)
-  const [liste, setListe] = useState<FicheListe | null>(null)
-  const [listeInitiale, setListeInitiale] = useState<FicheListe | null>(null)
+  // Le formulaire (agent GESTEMAIL) : le modele relu et ce que l'agent y a change. Seuls ces changements sont gardes, meme programme ferme.
+  const habillageRegle = vue?.boites?.habillageRegle === true
+  const initiale = useMemo(() => (neuf ? ModeleNeuf : fiche?.apercu ? ficheDe(fiche.apercu, habillageRegle) : null), [neuf, fiche, habillageRegle])
+  const modeleTenu = useFicheModifiee(`modèle ${neuf ? 'neuf' : initiale?.type ?? choisi ?? ''}`, initiale, ReglagesModele)
+  const { fiche: saisie, modifiee: modifie, changer: setSaisie, oublier: oublierModele } = modeleTenu
+  // La liste de distribution ouverte : son numero, « neuve », ou aucune.
+  const [listeOuverte, setListeOuverte] = useRepere<number | 'neuve' | null>('liste ouverte', null)
+  const listeInitiale = useMemo(() => {
+    const lue = vue?.listes.find((l) => l.id === listeOuverte)
+    return listeOuverte === 'neuve' ? ListeNeuve : lue ? ficheListeDe(lue) : null
+  }, [vue, listeOuverte])
+  const listeTenue = useFicheModifiee(`liste ${listeOuverte ?? ''}`, listeInitiale, ReglagesListe)
+  const { fiche: liste, modifiee: listeModifiee, changer: setListe, oublier: oublierListe } = listeTenue
+  const rouges = useErreurs()
+  const finDeSaisie = useFinDeSaisie()
   const [resultat, setResultat] = useState<{ ok: boolean; texte: string } | null>(null)
   const [occupe, setOccupe] = useState(false)
   const [voirTags, setVoirTags] = useState(false)
   const [question, setQuestion] = useState<QuestionEnCours | null>(null)
   // « Aller à une liste… » (Ctrl K) : filtre la liste des listes de distribution AFFICHEE, sans toucher aux criteres.
-  const [filtreListes, setFiltreListes] = useState('')
+  const [filtreListes, setFiltreListes] = useRepere('filtre des listes', '')
   // La question de « Désactiver » / « Réactiver » sur les listes cochees (la V2 la pose liste par liste).
   const [questionLot, setQuestionLot] = useState<QuestionSelection | null>(null)
   // Les filtres des groupes a choix multiples du formulaire d'un modele (des 4 choix).
@@ -568,24 +600,9 @@ export function EcranMessagerie() {
   const [filtreListesDefaut, setFiltreListesDefaut] = useState('')
   const [filtreUtilisation, setFiltreUtilisation] = useState('')
 
-  const modifie = saisie !== null && !memes(saisie, initiale)
-  const listeModifiee = liste !== null && !memes(liste, listeInitiale)
-  useSaisieEnCours(modifie || listeModifiee)
-
-  // L'habillage regle du greffe, lu a l'ouverture : il decide de l'editeur d'un modele qu'on ouvre (une fiche peut s'ouvrir dans
-  // le meme tour que la vue est posee, avant que son etat soit relu).
-  const habillageRegle = useRef(false)
-  const poserVue = (v: VueEcranMessagerie) => {
-    habillageRegle.current = v.boites?.habillageRegle === true
-    setVue(v)
-  }
-
   const poserFiche = (f: VueModeleMessagerie | null) => {
     setQuestion(null)
     setFiche(f)
-    const formulaire = f?.apercu ? ficheDe(f.apercu, habillageRegle.current) : null
-    setSaisie(formulaire)
-    setInitiale(formulaire)
   }
 
   /** Refuse d'ouvrir une liste tant qu'une saisie est en cours, et un modele tant qu'une saisie de LISTE l'est (le message dit
@@ -601,6 +618,7 @@ export function EcranMessagerie() {
 
   const ouvrir = async (type: string) => {
     setChoisi(type)
+    setNeuf(false)
     poserFiche(null)
     poserFiche(await appeler<VueModeleMessagerie>('EcranMessagerie.Modele', type))
   }
@@ -609,9 +627,10 @@ export function EcranMessagerie() {
     let vivant = true
     void appeler<VueEcranMessagerie>('EcranMessagerie.Ouvrir').then((v) => {
       if (!vivant) return
-      poserVue(v)
-      const premier = v.modeles.find(actif)
-      if (premier && (v.mode === 'serveur' || v.mode === 'demo')) void ouvrir(premier.type)
+      setVue(v)
+      // Le modele ou l'agent en etait ; sinon le premier.
+      const premier = choisi ?? v.modeles.find(actif)?.type
+      if (premier && !neuf && (v.mode === 'serveur' || v.mode === 'demo')) void ouvrir(premier)
     })
     return () => { vivant = false }
   }, [])
@@ -623,9 +642,10 @@ export function EcranMessagerie() {
       const r = await geste()
       setResultat({ ok: r.ok, texte: r.message })
       if (!r.ok) return
-      if (r.vue) poserVue(r.vue)
+      if (r.vue) setVue(r.vue)
       if (r.fiche) {
         setChoisi(r.fiche.apercu?.modele.type ?? choisi)
+        setNeuf(false)
         poserFiche(r.fiche)
       }
       apres?.(r)
@@ -637,7 +657,8 @@ export function EcranMessagerie() {
   const listes = (vue?.listes ?? []).filter((l) => inactifs || l.actif)
   const listesAffichees = estBlanc(filtreListes) ? listes
     : listes.filter((l) => contientSansCasse(`${l.code} ${l.libelle} ${l.adresses}`, filtreListes.trim()))
-  const selectionListes = useSelectionListe(listesAffichees.map((l) => String(l.id)))
+  const selectionListes = useSelectionListe(listesAffichees.map((l) => String(l.id)),
+    { tenues: useRepere<ReadonlySet<string>>('listes cochées', new Set()), etablie: vue !== null })
   const listesCochees = listesAffichees.filter((l) => selectionListes.estCochee(String(l.id)))
 
   if (!vue) return <div className="rig-proc__corps rig-proc__corps--simple"><p className="rig-vide rig-panneau">Chargement des modèles de courriel…</p></div>
@@ -676,42 +697,64 @@ export function EcranMessagerie() {
   const courant = saisie?.origine ? vue.modeles.find((m) => m.type === saisie.origine) : undefined
   const listeCourante = liste?.id != null ? vue.listes.find((l) => l.id === liste.id) : undefined
 
-  const changer = <K extends keyof FicheModele>(cle: K, valeur: FicheModele[K]) => setSaisie((f) => (f ? { ...f, [cle]: valeur } : f))
+  // Les champs qu'un collegue a corriges aussi : l'agent choisit avant d'enregistrer, la base en clair (l'adresse d'une boite, pas son etiquette).
+  const enClair = (etiquettes: string[], libre: string) => [libre, ...etiquettes.map((b) => libelleBoite(b, adresseDe(b)))].filter((x) => x !== '').join(', ')
+  const choixFait = () => setResultat(null)
+  const choixModele = choixDe(modeleTenu, { libelles: LibellesModele, choisi: choixFait, cache: (c) => c === 'signature' && saisie?.signatureActive !== true,
+    dire: (c, lue) => c === 'expediteur' ? [lue.expediteur.libelle, enClair(lue.expediteur.boite ? [lue.expediteur.boite] : [], lue.expediteur.adresse)].filter((x) => x !== '').join(' — ')
+      : c === 'reponse' || c === 'copie' ? enClair(lue[c].boites, lue[c].libre)
+      : c === 'listes' ? lue.listes.map((id) => vue.listes.find((l) => l.id === id)?.code ?? String(id)).join(', ')
+      : c === 'texte' && lue.editeur ? lue.texte.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : undefined })
+  const choixListe = choixDe(listeTenue, { libelles: LibellesListe, choisi: choixFait })
+  const [rougeModele, rougeListe] = [enErreurs(choixModele), enErreurs(choixListe)]
+  /** Rien ne part tant qu'un champ croise n'est pas choisi : l'agent est amene au premier. */
+  const aChoisirDAbord = (choix: ChoixCroises) => rouges.retenir(choix, ({ refus }) => setResultat({ ok: false, texte: refus }))
+
+  const changer = <K extends keyof FicheModele>(cle: K, valeur: FicheModele[K]) => setSaisie((f) => ({ ...f, [cle]: valeur }))
   /** Les cases « Utilisable … » : sans RCS, l'envoi automatique est remis a faux (_SetVisibilityChkEnvoiAuto) ; cocher une case
    *  coche son accuse d'envoi en copie cachee (CheckBoxUtilisableEn_ChangementValeur -> CheckUtilisableEn). */
   const basculerUtilisable = (cle: CaseUtilisable) => setSaisie((f) => {
-    if (!f) return f
     const suite: FicheModele = { ...f, [cle]: !f[cle] }
     if (cle === 'lot1' && f.lot1) suite.envoiAutomatique = false
     if (!f[cle] && !f.copie.boites.includes(AccuseDe[cle])) suite.copie = { ...f.copie, boites: [...f.copie.boites, AccuseDe[cle]] }
     return suite
   })
   const basculerListeDefaut = (id: number) =>
-    setSaisie((f) => (f ? { ...f, listes: f.listes.includes(id) ? f.listes.filter((x) => x !== id) : [...f.listes, id] } : f))
+    setSaisie((f) => ({ ...f, listes: f.listes.includes(id) ? f.listes.filter((x) => x !== id) : [...f.listes, id] }))
   // Les listes a cocher : les actives que l'agent voit (OPE_EDIT_EMAILMODEL_LISTE_DISTRIB.DoInitZoneSaisie, :99).
   const listesACocher = vue.listes.filter((l) => l.actif)
 
   /** L'adresse d'une boite dans CE greffe (INFO_GREFFE, rendue par le serveur) ; "" s'il n'en a pas. */
   const adresseDe = (etiquette: string) => vue.boites?.boites.find((b) => b.etiquette === etiquette)?.adresse ?? ''
-  const changerExpediteur = (e: Partial<Expediteur>) => setSaisie((f) => (f ? { ...f, expediteur: { ...f.expediteur, ...e } } : f))
+  const changerExpediteur = (e: Partial<Expediteur>) => setSaisie((f) => ({ ...f, expediteur: { ...f.expediteur, ...e } }))
   /** « Répondre à » : « ne pas répondre » exclut les autres boites et la saisie libre, et inversement (MANY_CHOICES « RA »,
    *  CheckBox_ChangementValeur). */
   const basculerReponse = (b: string) => setSaisie((f) => {
-    if (!f) return f
     const coche = !f.reponse.boites.includes(b)
     const boites = coche ? [...f.reponse.boites, b] : f.reponse.boites.filter((x) => x !== b)
     return { ...f, reponse: coche && b === NoReply ? { boites: [NoReply], libre: '' } : { ...f.reponse, boites } }
   })
-  const basculerCopie = (b: string) => setSaisie((f) => (f ? {
+  const basculerCopie = (b: string) => setSaisie((f) => ({
     ...f, copie: { ...f.copie, boites: f.copie.boites.includes(b) ? f.copie.boites.filter((x) => x !== b) : [...f.copie.boites, b] },
-  } : f))
+  }))
 
   /** « Ajouter le logo » (OPE_EDIT_EMAILMODEL.Toolbar_ButtonClick, APERCU) : $LOGO$ a la fin du texte, le modele passe en HTML.
    *  Sous l'habillage du greffe, le serveur le refuserait : l'ecran le dit tout de suite, avec la meme phrase, sans rien ajouter. */
   const ajouterLogo = () => {
     if (vue.boites?.habillagePresent) { setResultat({ ok: false, texte: RefusLogo }); return }
     setResultat(null)
-    setSaisie((f) => (f ? { ...f, html: true, texte: f.editeur ? `${f.texte}<br />$LOGO$` : `${f.texte}\n$LOGO$` } : f))
+    setSaisie((f) => ({ ...f, html: true, texte: f.editeur ? `${f.texte}<br />$LOGO$` : `${f.texte}\n$LOGO$` }))
+  }
+
+  /** Enregistre, le modele n'est plus une saisie ; refuse, elle reste. */
+  const envoyerModele = (f: FicheModele, suite?: () => void) => {
+    if (aChoisirDAbord(choixModele)) return
+    void agir(() => appeler<ResultatMessagerie>('EcranMessagerie.EnregistrerModele', saisieDe(f), f.origine), (r) => {
+      oublierModele()
+      finDeSaisie()
+      if (suite) suite()
+      else if (!r.fiche) void ouvrir(f.type)
+    })
   }
 
   /**
@@ -726,26 +769,24 @@ export function EcranMessagerie() {
     const enCours = saisie
     setQuestion({
       objet: 'changement', texte: QuestionChangement,
-      oui: () => void agir(() => appeler<ResultatMessagerie>('EcranMessagerie.EnregistrerModele', saisieDe(enCours), enCours.origine), suite),
-      non: suite,
+      oui: () => envoyerModele(enCours, suite),
+      non: () => { oublierModele(); suite() },
     })
   }
 
   const nouveauModele = () => quitterModele(() => {
     setOnglet('modele')
     setChoisi(null)
+    setNeuf(true)
     setFiche(null)
-    setSaisie(ModeleNeuf)
-    setInitiale(ModeleNeuf)
   })
   const enregistrerModele = () => {
-    if (!saisie) return
-    void agir(() => appeler<ResultatMessagerie>('EcranMessagerie.EnregistrerModele', saisieDe(saisie), saisie.origine))
+    if (saisie) envoyerModele(saisie)
   }
   const annulerModele = () => {
     setResultat(null)
-    if (saisie?.origine === null) { setSaisie(null); setInitiale(null); return }
-    setSaisie(initiale)
+    oublierModele()
+    setNeuf(false)
   }
   const activerModele = (type: string, actifVoulu: boolean) => setQuestion({
     objet: `modele:${type}`, texte: `Voulez-vous vraiment ${actifVoulu ? 'activer' : 'désactiver'} ce modèle ?`,
@@ -756,17 +797,15 @@ export function EcranMessagerie() {
     <Question texte={question.texte} oui={() => { setQuestion(null); question.oui() }} non={() => { setQuestion(null); question.non?.() }} />
   )
 
-  const changerListe = <K extends keyof FicheListe>(cle: K, valeur: FicheListe[K]) => setListe((f) => (f ? { ...f, [cle]: valeur } : f))
+  const changerListe = <K extends keyof FicheListe>(cle: K, valeur: FicheListe[K]) => setListe((f) => ({ ...f, [cle]: valeur }))
   const ouvrirListe = (l: ListeDiffusion | null) => {
     if (!ecriture || !libre()) return
-    const f = l ? ficheListeDe(l) : ListeNeuve
     setQuestion(null)
-    setListe(f)
-    setListeInitiale(f)
+    setListeOuverte(l?.id ?? 'neuve')
     setResultat(null)
   }
   const enregistrerListe = () => {
-    if (!liste) return
+    if (!liste || aChoisirDAbord(choixListe)) return
     const demande: SaisieListe = {
       code: liste.code, libelle: liste.libelle, adresses: liste.adresses, rcs: liste.rcs, judiciaire: liste.judiciaire,
       publique: liste.publique, ecran: null,
@@ -774,15 +813,15 @@ export function EcranMessagerie() {
     void agir(() => appeler<ResultatMessagerie>('EcranMessagerie.EnregistrerListe', demande, liste.id), (r) => {
       // La liste enregistree reste ouverte, relue du serveur (une liste neuve recoit son numero).
       const relue = r.vue?.listes.find((x) => x.code.toUpperCase() === liste.code.trim().toUpperCase())
-      const f = relue ? ficheListeDe(relue) : null
-      setListe(f)
-      setListeInitiale(f)
+      oublierListe()
+      setListeOuverte(relue?.id ?? null)
+      finDeSaisie()
     })
   }
   const annulerListe = () => {
     setResultat(null)
-    if (liste?.id === null) { setListe(null); setListeInitiale(null); return }
-    setListe(listeInitiale)
+    oublierListe()
+    if (liste?.id === null) setListeOuverte(null)
   }
   /** « Désactiver » / « Réactiver » en lot : la question de la V2 une fois, puis EcranMessagerie.ActiverListe liste par liste ;
    *  la vue relue est celle du dernier geste reussi, et le compte rendu dit combien ont ete refusees. */
@@ -805,7 +844,7 @@ export function EcranMessagerie() {
               if (r.ok) { if (r.vue) derniere = r.vue } else refus.push(`${l.code} : ${r.message}`)
             }
           } finally {
-            if (derniere) poserVue(derniere)
+            if (derniere) setVue(derniere)
             setOccupe(false)
           }
           const faites = cibles.length - refus.length
@@ -837,11 +876,10 @@ export function EcranMessagerie() {
   const copieVisibles = BoitesCopie.filter((b) => estBlanc(filtreCopie) || contientSansCasse(`${b} ${libelleBoite(b, adresseDe(b))}`, filtreCopie.trim()))
   const listesDefautVisibles = listesACocher.filter((l) => estBlanc(filtreListesDefaut) || contientSansCasse(`${l.code} ${l.libelle}`, filtreListesDefaut.trim()))
   const utilisationVisibles = CasesUtilisables.filter((d) => estBlanc(filtreUtilisation) || contientSansCasse(d.libelle, filtreUtilisation.trim()))
-  const toutCopie = (cocher: boolean) => setSaisie((f) => (f ? {
+  const toutCopie = (cocher: boolean) => setSaisie((f) => ({
     ...f, copie: { ...f.copie, boites: cocher ? [...new Set([...f.copie.boites, ...copieVisibles])] : f.copie.boites.filter((b) => !copieVisibles.includes(b)) },
-  } : f))
+  }))
   const toutListesDefaut = (cocher: boolean) => setSaisie((f) => {
-    if (!f) return f
     const ids = listesDefautVisibles.map((l) => l.id)
     return { ...f, listes: cocher ? [...new Set([...f.listes, ...ids])] : f.listes.filter((x) => !ids.includes(x)) }
   })
@@ -852,16 +890,11 @@ export function EcranMessagerie() {
 
   const activerListe = (l: ListeDiffusion) => setQuestion({
     objet: `liste:${l.id}`, texte: `Voulez-vous vraiment ${l.actif ? 'désactiver' : 'activer'} cette liste ?`,
-    oui: () => void agir(() => appeler<ResultatMessagerie>('EcranMessagerie.ActiverListe', l.id, !l.actif), (r) => {
-      const relue = r.vue?.listes.find((x) => x.id === l.id)
-      const f = relue ? ficheListeDe(relue) : null
-      setListe(f)
-      setListeInitiale(f)
-    }),
+    oui: () => void agir(() => appeler<ResultatMessagerie>('EcranMessagerie.ActiverListe', l.id, !l.actif)),
   })
 
   return (
-    <div className="rig-proc__corps" data-saisie-tenue="">
+    <div className="rig-proc__corps" data-saisie-tenue="" ref={rouges.racine}>
       {/* La barre des modeles ; l'onglet des listes de distribution a la sienne, sur son tableau. */}
       {onglet === 'modele' && (
         <BarreListe classe="rig-panneau" titre="Modèles de mail" synthese={<><b>{trouves.length}</b>{trouves.length > 1 ? ' modèles' : ' modèle'}</>}
@@ -1015,14 +1048,14 @@ export function EcranMessagerie() {
                   )}
                 </div>
                 {listeCourante && !listeModifiee && questionSur(`liste:${listeCourante.id}`)}
+                <AvisCroises choix={choixListe} />
                 <ZoneSaisir titre="Liste de distribution">
                   {liste.id === null && <Saisie libelle="Code" valeur={liste.code} changer={(v) => changerListe('code', v)} requis taille={35} />}
-                  <Saisie libelle="Libellé" valeur={liste.libelle} changer={(v) => changerListe('libelle', v)} requis taille={200} />
-                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                    <span className="rig-saisie-champ__libelle">Adresses (une par ligne)<span className="rig-saisie-champ__requis">requis</span></span>
-                    <textarea className="rig-saisie-champ__saisie" aria-label="Adresses (une par ligne)" rows={4} value={liste.adresses}
+                  <Saisie libelle="Libellé" valeur={liste.libelle} changer={(v) => changerListe('libelle', v)} requis taille={200} erreur={rougeListe.libelle} />
+                  <ChampTenu libelle="Adresses (une par ligne)" pleine requis erreur={rougeListe.adresses}>{(controle) => (
+                    <textarea {...controle} aria-label="Adresses (une par ligne)" rows={4} value={liste.adresses}
                               onChange={(e) => changerListe('adresses', e.target.value)} />
-                  </label>
+                  )}</ChampTenu>
                   <div style={{ ...Pleine, ...Bascules }}>
                     <Bascule libelle="Liste RCS" vrai={liste.rcs} basculer={() => changerListe('rcs', !liste.rcs)} />
                     <Bascule libelle="Liste judiciaire" vrai={liste.judiciaire} basculer={() => changerListe('judiciaire', !liste.judiciaire)} />
@@ -1060,15 +1093,17 @@ export function EcranMessagerie() {
               )}
             </div>
             {courant && !modifie && questionSur(`modele:${courant.type}`)}
+            <AvisCroises choix={choixModele} />
             <ZoneSaisir titre="Modèle de mail">
               {saisie.origine === null && <Saisie libelle="Nom du modèle" valeur={saisie.type} changer={(v) => changer('type', v)} requis taille={40} />}
-              <Saisie libelle="Libellé écran" valeur={saisie.libelleEcran} changer={(v) => changer('libelleEcran', v)} requis taille={100} />
-              <Saisie libelle="Sujet" valeur={saisie.sujet} changer={(v) => changer('sujet', v)} requis taille={200} />
+              <Saisie libelle="Libellé écran" valeur={saisie.libelleEcran} changer={(v) => changer('libelleEcran', v)} requis taille={100} erreur={rougeModele.libelleEcran} />
+              <Saisie libelle="Sujet" valeur={saisie.sujet} changer={(v) => changer('sujet', v)} requis taille={200} erreur={rougeModele.sujet} />
               {/* OPE_EDIT_EMAILMODEL_ONE_CHOICE : « Saisie libre » ou une boite du greffe, montree par son ADRESSE ; la base garde
                   l'etiquette (« Libellé <[ADRESSE_MAIL_RCS]> »). L'adresse d'une boite se lit, celle de la saisie libre se tape. */}
               {/* La marque « requis » espacee comme dans le libelle d'un champ (.rig-saisie-champ__libelle : flex, gap esp-2) ;
                   collee au titre sur la capture claire du 2026-11-21 (« EXPÉDITEURREQUIS »). */}
               <div className="rig-kicker" style={{ ...Pleine, ...TitreRequis }}>Expéditeur<span className="rig-saisie-champ__requis">requis</span></div>
+              <GroupeCroise choix={choixModele} champ="expediteur" />
               <div style={{ ...Pleine, ...Bascules }} role="radiogroup" aria-label="Expéditeur">
                 <Choix libelle="Saisie libre" vrai={saisie.expediteur.boite === null} choisir={() => changerExpediteur({ boite: null })} />
                 {BoitesExpediteur.map((b) => (
@@ -1084,6 +1119,7 @@ export function EcranMessagerie() {
                       changer={(v) => changerExpediteur({ adresse: v })} />
               {/* MANY_CHOICES « RA » : les memes boites, a cocher ; « ne pas répondre » seule ou rien. */}
               <div className="rig-kicker" style={Pleine}>Répondre à</div>
+              <GroupeCroise choix={choixModele} champ="reponse" />
               <div style={{ ...Pleine, ...Bascules }} role="group" aria-label="Répondre à">
                 {BoitesExpediteur.map((b) => {
                   const autres = saisie.reponse.boites.some((x) => x !== NoReply)
@@ -1100,6 +1136,7 @@ export function EcranMessagerie() {
                       changer={(v) => changer('reponse', { ...saisie.reponse, libre: v })} />
               {/* MANY_CHOICES « CC » : sans « ne pas répondre », avec les accuses d'envoi du greffe. */}
               <div className="rig-kicker" style={Pleine}>Copie cachée</div>
+              <GroupeCroise choix={choixModele} champ="copie" />
               <div style={Pleine}>
                 <BarreChoixMultiples etiquette="Copie cachée" total={BoitesCopie.length} visibles={copieVisibles.length}
                                      actifs={copieVisibles.filter((b) => saisie.copie.boites.includes(b)).length} basculerTout={toutCopie}
@@ -1113,8 +1150,9 @@ export function EcranMessagerie() {
               </div>
               <Saisie libelle="Copie cachée à (saisie libre)" valeur={saisie.copie.libre} taille={200}
                       changer={(v) => changer('copie', { ...saisie.copie, libre: v })} />
-              <Saisie libelle="Destinataire par défaut" valeur={saisie.destinataireDefaut} changer={(v) => changer('destinataireDefaut', v)} taille={200} />
+              <Saisie libelle="Destinataire par défaut" valeur={saisie.destinataireDefaut} changer={(v) => changer('destinataireDefaut', v)} taille={200} erreur={rougeModele.destinataireDefaut} />
               <div className="rig-kicker" style={Pleine}>Listes par défaut</div>
+              <GroupeCroise choix={choixModele} champ="listes" />
               {listesACocher.length > 0 && (
                 <div style={Pleine}>
                   <BarreChoixMultiples etiquette="Listes par défaut" total={listesACocher.length} visibles={listesDefautVisibles.length}
@@ -1149,13 +1187,11 @@ export function EcranMessagerie() {
               {/* La condition de la V2 (LinkDonnees) : l'editeur mis en forme pour un modele HTML quand le greffe a un habillage
                   regle ; sinon la zone de texte, HTML compris. */}
               {saisie.editeur ? (
-                <EditeurHtml libelle="Texte du modèle" valeur={saisie.texte} changer={(v) => changer('texte', v)} />
+                <EditeurHtml libelle="Texte du modèle" valeur={saisie.texte} changer={(v) => changer('texte', v)} erreur={rougeModele.texte} />
               ) : (
-                <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                  <span className="rig-saisie-champ__libelle">Texte du modèle<span className="rig-saisie-champ__requis">requis</span></span>
-                  <textarea className="rig-saisie-champ__saisie" aria-label="Texte du modèle" rows={7} value={saisie.texte}
-                            onChange={(e) => changer('texte', e.target.value)} />
-                </label>
+                <ChampTenu libelle="Texte du modèle" pleine requis erreur={rougeModele.texte}>{(controle) => (
+                  <textarea {...controle} aria-label="Texte du modèle" rows={7} value={saisie.texte} onChange={(e) => changer('texte', e.target.value)} />
+                )}</ChampTenu>
               )}
               {/* La barre sous le texte, comme la V2 (ToolbarAddSignature) : le logo, la signature, le dictionnaire. */}
               <div style={{ ...Pleine, ...Bascules }}>
@@ -1171,11 +1207,9 @@ export function EcranMessagerie() {
                 )}
               </div>
               {saisie.signatureActive && (
-                <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                  <span className="rig-saisie-champ__libelle">Signature</span>
-                  <textarea className="rig-saisie-champ__saisie" rows={3} maxLength={2000} value={saisie.signature}
-                            onChange={(e) => changer('signature', e.target.value)} />
-                </label>
+                <ChampTenu libelle="Signature" pleine erreur={rougeModele.signature}>{(controle) => (
+                  <textarea {...controle} rows={3} maxLength={2000} value={saisie.signature} onChange={(e) => changer('signature', e.target.value)} />
+                )}</ChampTenu>
               )}
             </ZoneSaisir>
             <ZoneLire titre="Modèle de mail">

@@ -21,8 +21,6 @@ internal static partial class BancAutomate
         INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) VALUES ('SPM',0),('NQS',0),('EPM',0),('ASM',1);
         
         
-        CREATE TABLE v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS int,MNTOB_ID_OBSRC int,MNTOB_CODE_MENTION varchar(10),MNTOB_DIFFUSABLE bit);
-        CREATE TABLE v2.CODE_MENTION (R_CODEMENTIO_VALEUR varchar(10), R_CODEMENTIO_TYPE_MENTION varchar(10));
         """;
 
     // Même greffe jetable et même serveur HTTP que la passe normale. Aucun service d'impression.
@@ -123,6 +121,16 @@ internal static partial class BancAutomate
             exiger(await Pieces(3190531)=="V|LETTRE_F:1,CERT_F:1", "faillite avérée à l'ouverture, un certificat et une lettre sans dialogue");
         }
         finally { EcranCommandesWeb.Fermer(ecran.Session); }
+
+        // LE PROGRAMME FERME PUIS ROUVERT (plan-faba250a, lot 7) : une commande que son ouverture valide d'office ne l'est JAMAIS par la reprise.
+        await Ajouter(3190539, "CNF");
+        JsonElement Reprise(object saisie) => JsonSerializer.SerializeToElement(saisie, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var reprise = await EcranCommandesWeb.RouvrirAsync(client, Greffe, Reprise(new { rempli = new { commande = new { id = 3190539, bande = "MettreEnAttente", motif = "a relire" } },
+            ou = new { commande = 3190539 } }));
+        exiger(reprise.Panneau is { Id: 3190539, Pied.Bande.MotifSaisi: "a relire" } && await Pieces(3190539) == "A|:",
+            $"reprise : rien n'est validé d'office ({await Pieces(3190539)}, « {reprise.Message?.Texte} »)");
+        EcranCommandesWeb.Fermer(reprise.Session);
+        await Sql("DELETE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=3190539");
 
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
@@ -386,12 +394,12 @@ internal static partial class BancAutomate
         }
 
         await Ajouter(3190503, "CNF", siren:"419000001");
-        await Sql("UPDATE rec.DossierRcs SET DateRadiation='20260901' WHERE Id=3190001");
+        await Sql("UPDATE rcs.Dossier SET DateRadiation='20260901' WHERE Id=3190001");
         var radiation = await Lire(3190503, negatif);
         exiger(radiation is { FailliteAveree:false, FaillitePossible:false, ConfirmationRequise:true }
             && !await Valider(3190503, new(negatif) { ["CertificatDeFaillite"]="1", [ChampsDecisionCommandeWeb.Confirmation]="1",
                 [ChampsDecisionCommandeWeb.Version]=radiation.Version }), "une radiation seule ne permet pas de confirmer une faillite");
-        await Sql("UPDATE rec.DossierRcs SET DateRadiation=NULL WHERE Id=3190001");
+        await Sql("UPDATE rcs.Dossier SET DateRadiation=NULL WHERE Id=3190001");
         await Ajouter(3190504, "CNF");
         // ProcedureDeLaCibleQuery.cs:24-33 cherche par dossier, même si le lien au répertoire est incohérent.
         // Surtout ne pas rétrograder vers la procédure plus ancienne qui, elle, est diffusable.
@@ -426,16 +434,15 @@ internal static partial class BancAutomate
 
         await Sql("""
             CREATE TABLE v2.PASSAGE_CFE(PSSGC_ID_PSSCF int PRIMARY KEY,PSSGC_DATE_CFE datetime);
-            CREATE TABLE v2.DEPOT_RCS(DPTRC_ID_DPTRC int PRIMARY KEY,DPTRC_NUM_DEPOT varchar(20),DPTRC_DATE datetime);
-            CREATE TABLE v2.EVENEMENT_RCS(EVNRC_ID_ACTRC int,EVNRC_NUM_ORDRE int,EVNRC_CODE_EVENEMENT_RCS varchar(10),EVNRC_DATE_EFFET datetime);
-            CREATE TABLE v2.INSCRIPTION_RCS(INSRC_ID_INSRC int,INSRC_NUM_CHRONO varchar(30),INSRC_DATE_FORMALITE datetime);
             CREATE TABLE v2.BODACC(BDCCR_ID_BDCRC int,BDCCR_DATE_PUBLICITE datetime);
             CREATE TABLE v2.BODACC_RCS_XML(BDCRCX_ID_BDCRC int);
             INSERT INTO v2.PASSAGE_CFE VALUES (1,DATEADD(day,-8,GETDATE())),(2,GETDATE()),(3,DATEADD(day,-30,GETDATE()));
-            INSERT INTO v2.DEPOT_RCS VALUES (1,'DEP1',GETDATE());
-            INSERT INTO rec.ActionRegistre(IdDossier,IdPassageCfe,IdDepot,CodeProcessus,EtatInfo,EtatAction,SurNotification)
-                VALUES (3190001,1,1,'REQUI','C','C',0),(3190003,2,NULL,'REQUI','C','C',0),(3190001,3,NULL,'REQUI','C','C',0);
-            INSERT INTO v2.EVENEMENT_RCS SELECT Id,1,'RCAP',GETDATE() FROM rec.ActionRegistre WHERE IdPassageCfe=1;
+            SET IDENTITY_INSERT rcs.Depot ON;
+            INSERT INTO rcs.Depot (Id, NumeroDepot, DateDepot, CategorieDepot) VALUES (1,'DEP1',GETDATE(), 'A');
+            SET IDENTITY_INSERT rcs.Depot OFF;
+            INSERT INTO rcs.Action (IdDossier, IdPassageCfe, IdDepot, CodeProcessus, EtatAction)
+                VALUES (3190001,1,1,'REQUI','3'),(3190003,2,NULL,'REQUI','3'),(3190001,3,NULL,'REQUI','3');
+            INSERT INTO rcs.EvenementRegistre (IdAction, Ordre, TypeEvenement, DateEffet) SELECT Id,1,'RCAP',GETDATE() FROM rcs.Action WHERE IdPassageCfe=1;
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('CNO_RC_TEST','Non-opposition'),('CNO_SANS_TEST','Sans opération');
             INSERT INTO soc.Reglage(Code,Libelle,Valeur) VALUES ('CERTIF_NON_OPPOSITION_DELAI_NB_JOURS','Seuil','9'),
                 ('CMDWEB_MAQUETTE_CNO_RC','RC','CNO_RC_TEST'), ('CMDWEB_MAQUETTE_CNO_RC_SANS_OPERATION','RC sans opération','CNO_SANS_TEST');
@@ -492,7 +499,7 @@ internal static partial class BancAutomate
         exiger(automatique.Valeurs is not null && await Valider(3190513,automatique.Valeurs)
             && await Pieces(3190513)=="V|EFORMA1_3_IMP:1,CNO_RC_TEST:2",
             "après le seuil, les valeurs préparées produisent les deux exemplaires commandés");
-        await Sql("UPDATE rec.ActionRegistre SET IdPassageCfe=NULL,IdDepot=NULL WHERE IdDossier=3190001");
+        await Sql("UPDATE rcs.Action SET IdPassageCfe=NULL,IdDepot=NULL WHERE IdDossier=3190001");
         var absent = await Lire(3190506,cno);
         cno[ChampsDecisionCommandeWeb.Version] = absent.Version;
         exiger(absent is { DerniereFormalite:null, Jours:null, ConfirmationRequise:true } && !await Valider(3190506,cno),
@@ -514,8 +521,8 @@ internal static partial class BancAutomate
             INSERT INTO soc.Reglage(Code,Libelle,Valeur) VALUES ('CMDWEB_MAQUETTE_CNO_FS','Fusion','FS_TEST');
             INSERT INTO v2.BODACC VALUES (2,GETDATE());
             INSERT INTO v2.BODACC_RCS_XML VALUES (2);
-            UPDATE rec.ActionRegistre SET IdAnnonceBodacc=2,IdPassageCfe=3 WHERE IdDossier=3190001;
-            INSERT INTO v2.EVENEMENT_RCS SELECT Id,2,'PFU',GETDATE() FROM rec.ActionRegistre WHERE IdDossier=3190001;
+            UPDATE rcs.Action SET IdAnnonceBodacc=2,IdPassageCfe=3 WHERE IdDossier=3190001;
+            INSERT INTO rcs.EvenementRegistre (IdAction, Ordre, TypeEvenement, DateEffet) SELECT Id,2,'PFU',GETDATE() FROM rcs.Action WHERE IdDossier=3190001;
             """);
         Dictionary<string,string> fusion = new() { ["Dossier"]="3190001", ["Quantite"]="2" };
         var projets = await Lire(3190510,fusion);
@@ -566,7 +573,7 @@ internal static partial class BancAutomate
             CREATE TABLE v2.JOURNAL_ANNONCES(R_JOURNALANN_VALEUR varchar(10));
             INSERT INTO v2.JOURNAL_ANNONCES VALUES ('JAL1');
             INSERT INTO v2.INSCRIT_PM VALUES (3190001,NULL,'JAL1');
-            INSERT INTO v2.EVENEMENT_RCS SELECT MIN(Id),3,'TUPA',GETDATE() FROM rec.ActionRegistre WHERE IdDossier=3190001;
+            INSERT INTO rcs.EvenementRegistre (IdAction, Ordre, TypeEvenement, DateEffet) SELECT MIN(Id),3,'TUPA',GETDATE() FROM rcs.Action WHERE IdDossier=3190001;
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('TUP_TEST','Transmission');
             INSERT INTO soc.Reglage(Code,Libelle,Valeur) VALUES ('CMDWEB_MAQUETTE_CNO_TUP','TUP','TUP_TEST');
             """);
@@ -610,7 +617,7 @@ internal static partial class BancAutomate
         await Ajouter(3190520,"CNF",siren:"419000001");
         rcs.Remove(ChampsDecisionCommandeWeb.Version);
         var avantRadiation = await Lire(3190520,rcs);
-        await Sql("UPDATE rec.DossierRcs SET DateRadiation='20260901' WHERE Id=3190001");
+        await Sql("UPDATE rcs.Dossier SET DateRadiation='20260901' WHERE Id=3190001");
         var apresRadiation = await Lire(3190520,rcs);
         compte = await Comptes();
         exiger(avantRadiation is { Refus:null, Reserve:null, ConfirmationRequise:false }

@@ -51,10 +51,10 @@ SELECT c, 'Banc EcransGeneresBase lot 10', v FROM (VALUES ('ORDOSIGN_DATE_DEBUT_
 WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);
 
 -- Le type « OP du banc » numerote sa minute dans la serie JGOSX (un compteur par jour, AAQQQCCCCC comme JGOP dans la copie de dev) ;
--- « OPSANS20 » n'a pas de serie : pas de minute.
+-- « OPN20 » n'a pas de serie : pas de minute.
 EXEC sp_executesql N'
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_NUM_REPERTOIRE) VALUES
-    (''OPOS20'', ''Ordonnance du banc lot 10'', ''JGOSX''), (''OPSANS20'', ''Ordonnance sans minute du banc'', NULL);
+    (''OPO20'', ''Ordonnance du banc lot 10'', ''JGOSX''), (''OPN20'', ''Ordonnance sans minute du banc'', NULL);
 INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, TailleChrono, Debut) VALUES (''JGOSX'', 2026, 1, ''AQC'', 2, 5, 1);';
 -- Les dates de mission d'un juge de PC (ETRE_JUGE_COMM de RIG_DEV : ETJCM_DATE_DEBUT, ETJCM_DATE_FIN), que la signature d'un changement de
 -- juge-commissaire ecrit ; la table vient de PROC_CHM.sql (joue avant), sans elles.
@@ -104,7 +104,7 @@ EXEC sp_executesql N'
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION, DCJDC_NUM_REPERTOIRE)
 SELECT INSTN_ID_INSTN, INSTN_ID_INSTN, 1, DATEADD(day, INSTN_ID_INSTN - 2000100, @aujourdhui),
        CASE INSTN_ID_INSTN WHEN 2000104 THEN DATEADD(year, -1, @aujourdhui) WHEN 2000105 THEN @aujourdhui END,
-       CASE WHEN INSTN_ID_INSTN IN (2000101, 2000106, 2000118) THEN ''OPOS20'' ELSE ''OPSANS20'' END,
+       CASE WHEN INSTN_ID_INSTN IN (2000101, 2000106, 2000118) THEN ''OPO20'' ELSE ''OPN20'' END,
        CASE INSTN_ID_INSTN WHEN 2000118 THEN ''2501000001'' END
 FROM v2.INSTANCE WHERE INSTN_ID_INSTN BETWEEN 2000101 AND 2000120;', N'@aujourdhui datetime', @aujourdhui;
 
@@ -143,18 +143,18 @@ IF OBJECT_ID(N'v2.VIDIGED_INDEX') IS NULL
     CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_VGIDX int NOT NULL PRIMARY KEY, VGIDX_ID_ENTITE int NULL, VGIDX_TYPE_ENTITE varchar(50) NULL,
         VGIDX_ID_DCJDC int NULL, VGIDX_ID_PBLCT int NULL, VGIDX_NATURE_DOC varchar(50) NULL, VGIDX_DATE_RECEPTION datetime NULL);
 -- Les types et leurs evenements :
---   OPOS20 (2000101, 2000118) : l'evenement OSEVE20, dont la maquette OS20NOTIF va au document interne (« DI » : lettre simple), et
+--   OPO20 (2000101, 2000118) : l'evenement OSEVE20, dont la maquette OS20NOTIF va au document interne (« DI » : lettre simple), et
 --     une expertise liee EXP20 ;
---   OPPC20 (2000106, avec PC) : l'evenement OSPC20, qui porte l'evenement OSPCX20 de la PC -- refuse ; jumeau : OPOS20 (sans evenement de PC) ;
---   OPLR20 (2000114) : l'evenement OSLR20, dont la maquette OS20LR va au demandeur par LRAR (« D,LRAR ») et OS20NOTIF aux parties et au
+--   OPP20 (2000106, avec PC) : l'evenement OSPC20, qui porte l'evenement OSPCX20 de la PC -- refuse ; jumeau : OPO20 (sans evenement de PC) ;
+--   OPL20 (2000114) : l'evenement OSLR20, dont la maquette OS20LR va au demandeur par LRAR (« D,LRAR ») et OS20NOTIF aux parties et au
 --     coffre d'un destinataire institutionnel (fin de ce jeu : le calcul unique du lot 20).
--- OPPC20 et OPLR20 gardent le libelle de leur ancien type : la liste (PROC_ORDOSIGN.attendu) ne change pas.
+-- OPP20 et OPL20 gardent le libelle de leur ancien type : la liste (PROC_ORDOSIGN.attendu) ne change pas.
 EXEC sp_executesql N'
-UPDATE v2.TYPE_DECISION SET R_TYPEDECISI_CODE_EVE_PRO = ''OSEVE20'', R_TYPEDECISI_TYPE_MESURE_LIE = ''EXP20'' WHERE R_TYPEDECISI_VALEUR = ''OPOS20'';
+UPDATE v2.TYPE_DECISION SET R_TYPEDECISI_CODE_EVE_PRO = ''OSEVE20'', R_TYPEDECISI_TYPE_MESURE_LIE = ''EXP20'' WHERE R_TYPEDECISI_VALEUR = ''OPO20'';
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_NUM_REPERTOIRE, R_TYPEDECISI_CODE_EVE_PRO) VALUES
-    (''OPPC20'', ''Ordonnance du banc lot 10'', ''JGOSX'', ''OSPC20''), (''OPLR20'', ''Ordonnance sans minute du banc'', NULL, ''OSLR20'');
-UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_TYPE_DECISION = ''OPPC20'' WHERE DCJDC_ID_DCJDC = 2000106;
-UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_TYPE_DECISION = ''OPLR20'' WHERE DCJDC_ID_DCJDC = 2000114;
+    (''OPP20'', ''Ordonnance du banc lot 10'', ''JGOSX'', ''OSPC20''), (''OPL20'', ''Ordonnance sans minute du banc'', NULL, ''OSLR20'');
+UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_TYPE_DECISION = ''OPP20'' WHERE DCJDC_ID_DCJDC = 2000106;
+UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_TYPE_DECISION = ''OPL20'' WHERE DCJDC_ID_DCJDC = 2000114;
 INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES,
                              R_CODEEVEPRO_CODE_EVE_PRO_PC) VALUES
     (''OSEVE20'', ''Ordonnance rendue du banc'', ''S'', 0, NULL), (''OSPC20'', ''Ordonnance rendue (PC) du banc'', ''S'', 0, ''OSPCX20''),
@@ -181,7 +181,7 @@ INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC, VGIDX_NATURE_DOC) 
 
 -- LES CONTROLES DE LA CASE « Décision rendue » (lot 10 du plan-0b5d53ce, 03/12/2026 ; _CocherDecision, OPE_LISTE_ORDONNANCES.cs:1590-1665).
 -- Quatre OP de plus, prevues apres les autres (J+21 a J+24) :
---   2000121 et 2000122 : code affaire OPDPR20, dont le parametrage OP RCS depose un DPR (CODE_AFFAIRE.R_CODEAFFAIR_CODE_EVE_RCS ->
+--   2000121 et 2000122 : code affaire OPD20, dont le parametrage OP RCS depose un DPR (CODE_AFFAIRE.R_CODEAFFAIR_CODE_EVE_RCS ->
 --     CODE_EVENEMENT_RCS.R_CODEEVENEM_PARAMETRE_OP_RCS -> PARAMETRAGE_OP_RCS), decision d'un type accepte : 2000121 sans chef PROAG
 --     (refus), 2000122 avec un chef PROAG sans sa 2e date (refus) ;
 --   2000123 : le meme, son chef PROAG complet (jumeau des deux refus PROAG), mais l'evenement de son type est « avec dépôt » (refus de
@@ -193,9 +193,6 @@ INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC, VGIDX_NATURE_DOC) 
 IF OBJECT_ID(N'v2.PARAMETRAGE_OP_RCS') IS NULL
     CREATE TABLE v2.PARAMETRAGE_OP_RCS (R_PARAMOPRCS_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_PARAMOPRCS_LIBELLE_ECRAN varchar(100) NULL,
         R_PARAMOPRCS_CODE_PROC_DEPOT_RCS varchar(10) NULL);
-IF OBJECT_ID(N'v2.CODE_EVENEMENT_RCS') IS NULL
-    CREATE TABLE v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEEVENEM_AMITEL varchar(80) NULL);
-IF COL_LENGTH('v2.CODE_EVENEMENT_RCS', 'R_CODEEVENEM_PARAMETRE_OP_RCS') IS NULL ALTER TABLE v2.CODE_EVENEMENT_RCS ADD R_CODEEVENEM_PARAMETRE_OP_RCS varchar(10) NULL;
 IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_CODE_EVE_RCS') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_CODE_EVE_RCS varchar(5) NULL;
 IF OBJECT_ID(N'v2.CHEF_DEMANDE') IS NULL
     CREATE TABLE v2.CHEF_DEMANDE (CHFDM_ID_CHFDM int NOT NULL PRIMARY KEY, CHFDM_ID_INSTN int NOT NULL);
@@ -208,22 +205,22 @@ IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_AVEC_DEPOT') IS NULL ALTER TABLE 
 IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_NB_COPIE_FACT_INTERV') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_NB_COPIE_FACT_INTERV smallint NULL;
 IF COL_LENGTH('v2.PARTIE', 'PRT_COPIE_DECISION') IS NULL ALTER TABLE v2.PARTIE ADD PRT_COPIE_DECISION bit NULL;
 EXEC sp_executesql N'
-INSERT INTO v2.PARAMETRAGE_OP_RCS (R_PARAMOPRCS_VALEUR, R_PARAMOPRCS_LIBELLE_ECRAN, R_PARAMOPRCS_CODE_PROC_DEPOT_RCS) VALUES (''OPDPR20'', ''Prorogation du banc'', ''DPR'');
-INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_PARAMETRE_OP_RCS) VALUES (''OSDP2'', ''OPDPR20'');
+INSERT INTO v2.PARAMETRAGE_OP_RCS (R_PARAMOPRCS_VALEUR, R_PARAMOPRCS_LIBELLE_ECRAN, R_PARAMOPRCS_CODE_PROC_DEPOT_RCS) VALUES (''OPD20'', ''Prorogation du banc'', ''DPR'');
+INSERT INTO rcs.TypeEvenementRegistre (Code, ParametreOperation) VALUES (''OSDP2'', ''OPD20'');
 INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_INSTANCE, R_CODEAFFAIR_CODE_EVE_RCS)
-VALUES (''OPDPR20'', ''Prorogation d''''AG du banc lot 10'', ''RP'', ''OSDP2'');
+VALUES (''OPD20'', ''Prorogation d''''AG du banc lot 10'', ''RP'', ''OSDP2'');
 INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_AVEC_DEPOT) VALUES (''OSDEP20'', ''Ordonnance avec dépôt du banc'', 1);
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_NUM_REPERTOIRE, R_TYPEDECISI_CODE_EVE_PRO, R_TYPEDECISI_ACCEPTE)
-VALUES (''OPACC20'', ''Ordonnance acceptée du banc'', NULL, ''OSDEP20'', 1);
+VALUES (''OPA20'', ''Ordonnance acceptée du banc'', NULL, ''OSDEP20'', 1);
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_CODE_AFFAIRE, INSTN_DATE_ENROLEMENT,
                          INSTN_DATE_SAISINE_GREFFE, INSTN_ID_PRCLL, INSTN_ID_PREVE) VALUES
-    (2000121, ''2026OS20121'', ''ORDO U'', ''RP'', ''OPDPR20'', ''2025-01-26'', ''2020-01-01'', NULL, NULL),
-    (2000122, ''2026OS20122'', ''ORDO V'', ''RP'', ''OPDPR20'', ''2025-01-27'', ''2020-01-01'', NULL, NULL),
-    (2000123, ''2026OS20123'', ''ORDO W'', ''RP'', ''OPDPR20'', ''2025-01-28'', ''2020-01-01'', NULL, NULL),
+    (2000121, ''2026OS20121'', ''ORDO U'', ''RP'', ''OPD20'', ''2025-01-26'', ''2020-01-01'', NULL, NULL),
+    (2000122, ''2026OS20122'', ''ORDO V'', ''RP'', ''OPD20'', ''2025-01-27'', ''2020-01-01'', NULL, NULL),
+    (2000123, ''2026OS20123'', ''ORDO W'', ''RP'', ''OPD20'', ''2025-01-28'', ''2020-01-01'', NULL, NULL),
     (2000124, ''2026OS20124'', ''ORDO X'', ''RP'', ''OPX20'', ''2025-01-29'', ''2020-01-01'', NULL, NULL);
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION, DCJDC_NB_COPIE_FACT_INTERV)
 SELECT INSTN_ID_INSTN, INSTN_ID_INSTN, 1, DATEADD(day, INSTN_ID_INSTN - 2000100, @aujourdhui), NULL,
-       CASE WHEN INSTN_ID_INSTN = 2000124 THEN ''OPSANS20'' ELSE ''OPACC20'' END, CASE WHEN INSTN_ID_INSTN = 2000124 THEN 2 END
+       CASE WHEN INSTN_ID_INSTN = 2000124 THEN ''OPN20'' ELSE ''OPA20'' END, CASE WHEN INSTN_ID_INSTN = 2000124 THEN 2 END
 FROM v2.INSTANCE WHERE INSTN_ID_INSTN BETWEEN 2000121 AND 2000124;
 INSERT INTO v2.CHEF_DEMANDE (CHFDM_ID_CHFDM, CHFDM_ID_INSTN, CHFDM_NUM_ORDRE, CHFDM_CODE_CHEF, CHFDM_DATE_1, CHFDM_DATE_2) VALUES
     (2000122, 2000122, 1, ''PROAG'', ''2025-12-31'', NULL), (2000123, 2000123, 1, ''PROAG'', ''2025-12-31'', ''2026-06-30'');
@@ -232,8 +229,8 @@ INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PR
 N'@aujourdhui datetime', @aujourdhui;
 
 -- LE DEPOT RCS INDUIT (lot 10 du plan-0b5d53ce, 03/12/2026 ; Instance.CreerDepotInduitOPE, Instance.cs:5008-5130). 2000125 : OP du code
--- affaire OPDPR20 (parametrage OP RCS « DPR », evenement RCS OSDP2), prevue a J+25, d'un type accepte SANS evenement de procedure
--- (OPACC21 : aucune edition d'ordonnance), son chef PROAG complet (exercice clos le 31/12/2025, AGO au 30/06/2026), son demandeur (partie
+-- affaire OPD20 (parametrage OP RCS « DPR », evenement RCS OSDP2), prevue a J+25, d'un type accepte SANS evenement de procedure
+-- (OPA21 : aucune edition d'ordonnance), son chef PROAG complet (exercice clos le 31/12/2025, AGO au 30/06/2026), son demandeur (partie
 -- 2000126, un nom seul : hors de la liste des parties) porte le dossier RCS 2000125 (B1, SARL DU BANC ORDOSIGN). Comme le DPR de RIG_DEV
 -- D2607800751 (OPRAG -> TASS -> DPR, piece ORDP, depot P2026/000012 de la serie RA4) : la serie RA4 (lettre P, separateur /), la piece
 -- par defaut ORDP de l'evenement, le certificat de depot (LOT1_CDAS_1_IMP, aux valeurs de RIG_DEV) et le Kbis (LOT1_KBISXML_1_PDF, pose
@@ -241,17 +238,6 @@ N'@aujourdhui datetime', @aujourdhui;
 IF OBJECT_ID(N'v2.ABREGE_PIECE_DEFAUT') IS NULL
     CREATE TABLE v2.ABREGE_PIECE_DEFAUT (R_ABREGEPIEC_VALEUR varchar(5) NOT NULL, R_ABREGEPIEC_CODE_ABREGE_PIECE varchar(16) NOT NULL,
         R_ABREGEPIEC_NO_ORDRE smallint NULL, R_ABREGEPIEC_FORME_JURIDIQUE varchar(10) NULL);
-IF OBJECT_ID(N'v2.EXERCICE') IS NULL
-    CREATE TABLE v2.EXERCICE (EXRCC_ID_EXRCC int NOT NULL PRIMARY KEY, EXRCC_DATE_CLOTURE datetime NOT NULL);
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ID_DSRCS') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ID_DSRCS int NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_NUM_ORDRE') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_NUM_ORDRE smallint NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_TYPE_EXERCICE') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_TYPE_EXERCICE varchar(1) NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_DATE_LIMITE_AGO') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_DATE_LIMITE_AGO datetime NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_LIMITE_DEPOT') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_LIMITE_DEPOT datetime NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ETAT_DCA') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ETAT_DCA varchar(2) NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ETAT_INFO') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ETAT_INFO varchar(1) NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_PROROGATION_AGO') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_PROROGATION_AGO bit NULL;
-IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_ID_EXRCC') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_ID_EXRCC int NULL;
 IF COL_LENGTH('v2.PARTIE', 'PRT_ID_DSRCS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_DSRCS int NULL;
 IF COL_LENGTH('v2.PARTIE', 'PRT_NUMERO_SOURCE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_NUMERO_SOURCE varchar(40) NULL;
 INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('PM')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
@@ -262,12 +248,10 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom) VALUES
     (2000125, 2000125, NULL, 'PM', N'SARL DU BANC ORDOSIGN', NULL, NULL);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (2000125, 2000125, 'B1', '2005B20125', NULL, '20050101', 'C', 0, 0, '20050101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (2000125, 2000125, 'B1', '2005B20125', NULL, '20050101', 'C', 0, '20050101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RA1'')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, TailleChrono, Debut) VALUES (''RA1'', 2026, ''AC'', 4, 6, 1);
@@ -284,12 +268,12 @@ IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT1_CDAS
     VALUES (''LOT1_CDAS_1_IMP'', ''certificat de dépôt pour impression en mode LOT2'', ''Certificat de dépôt'', ''RIG_LOT_UN'', ''CDAS_1_IMP'', ''CDAS'',
             1, 0, 0, NULL, NULL, NULL);
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_NUM_REPERTOIRE, R_TYPEDECISI_CODE_EVE_PRO, R_TYPEDECISI_ACCEPTE)
-VALUES (''OPACC21'', ''Ordonnance de prorogation du banc'', NULL, NULL, 1);
+VALUES (''OPA21'', ''Ordonnance de prorogation du banc'', NULL, NULL, 1);
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_CODE_AFFAIRE, INSTN_DATE_ENROLEMENT,
                          INSTN_DATE_SAISINE_GREFFE, INSTN_ID_PRCLL, INSTN_ID_PREVE) VALUES
-    (2000125, ''2026OS20125'', ''ORDO Y'', ''RP'', ''OPDPR20'', ''2025-01-30'', ''2020-01-01'', NULL, NULL);
+    (2000125, ''2026OS20125'', ''ORDO Y'', ''RP'', ''OPD20'', ''2025-01-30'', ''2020-01-01'', NULL, NULL);
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION)
-VALUES (2000125, 2000125, 1, DATEADD(day, 25, @aujourdhui), NULL, ''OPACC21'');
+VALUES (2000125, 2000125, 1, DATEADD(day, 25, @aujourdhui), NULL, ''OPA21'');
 INSERT INTO v2.CHEF_DEMANDE (CHFDM_ID_CHFDM, CHFDM_ID_INSTN, CHFDM_NUM_ORDRE, CHFDM_CODE_CHEF, CHFDM_DATE_1, CHFDM_DATE_2) VALUES
     (2000125, 2000125, 1, ''PROAG'', ''2025-12-31'', ''2026-06-30'');
 INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_NOM, PRT_QUALIF_PARTIE, PRT_ID_DSRCS, PRT_NUMERO_SOURCE) VALUES
@@ -299,12 +283,12 @@ N'@aujourdhui datetime', @aujourdhui;
 -- LA COLONNE LRAR (lot 10 du plan-0b5d53ce ; OPE_LISTE_ORDONNANCES.cs:1608-1611, :2692-2696). 2000127 : OP de l'affaire IPCAD (une des
 -- trois dont la cellule LRAR se coche), prevue a J+27, d'un type dont l'evenement OSLRA21 a son evenement LR (OSLRA21LR,
 -- CODE_EVE_PRO.GetLREvePro : le code + « LR ») ; seul OSLRA21LR a une maquette (OS20NOTIF au document interne). Cochee, la signature
--- ecrit OSLRA21LR et son edition ; refus jumeau : 2000123 (OPDPR20, la colonne ne s'y coche pas).
+-- ecrit OSLRA21LR et son edition ; refus jumeau : 2000123 (OPD20, la colonne ne s'y coche pas).
 EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = ''IPCAD'')
     INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_INSTANCE) VALUES (''IPCAD'', ''Caducité d''''injonction du banc'', ''RP'');
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_NUM_REPERTOIRE, R_TYPEDECISI_CODE_EVE_PRO) VALUES
-    (''OPLRA21'', ''Ordonnance de caducité du banc'', NULL, ''OSLRA21'');
+    (''OPL21'', ''Ordonnance de caducité du banc'', NULL, ''OSLRA21'');
 INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES,
                              R_CODEEVEPRO_CODE_EVE_PRO_PC) VALUES
     (''OSLRA21'', ''Caducité rendue du banc'', ''S'', 0, NULL), (''OSLRA21LR'', ''Caducité rendue, notifiée en LRAR'', ''S'', 0, NULL);
@@ -314,7 +298,7 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
                          INSTN_DATE_SAISINE_GREFFE, INSTN_ID_PRCLL, INSTN_ID_PREVE) VALUES
     (2000127, ''2026OS20127'', ''ORDO Z'', ''RP'', ''IPCAD'', ''2025-01-31'', ''2020-01-01'', NULL, NULL);
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION)
-VALUES (2000127, 2000127, 1, DATEADD(day, 27, @aujourdhui), NULL, ''OPLRA21'');',
+VALUES (2000127, 2000127, 1, DATEADD(day, 27, @aujourdhui), NULL, ''OPL21'');',
 N'@aujourdhui datetime', @aujourdhui;
 
 -- LE CHANGEMENT DE JUGE-COMMISSAIRE (3e passage du lot 10 du plan-0b5d53ce, 03/12/2026 ; OPE_LISTE_ORDONNANCES.cs:1767-1810, :2786-2798,
@@ -333,43 +317,40 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
                          INSTN_DATE_SAISINE_GREFFE, INSTN_ID_PRCLL, INSTN_ID_PREVE) VALUES
     (2000128, ''2026OS20128'', ''ORDO CHJ'', ''RP'', ''OPCHJ20'', ''2025-02-01'', ''2020-01-01'', 1400105, NULL);
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION)
-VALUES (2000128, 2000128, 1, DATEADD(day, 28, @aujourdhui), NULL, ''OPSANS20'');
+VALUES (2000128, 2000128, 1, DATEADD(day, 28, @aujourdhui), NULL, ''OPN20'');
 INSERT INTO v2.ETRE_JUGE_COMM_EN_ATTENTE (ETJCMA_ID_ETJCMA, ETJCMA_ID_DCJDC, ETJCMA_ID_PRCLL, ETJCMA_ID_JUG_A_REMPLACER, ETJCMA_ID_JUG_NOUVEAU,
     ETJCMA_TYPE_CHANGEMENT_JUGE, ETJCMA_DATE_CREATION, ETJCMA_AUTEUR_CREATION, ETJCMA_DATE_ORDOSIGN) VALUES
     (2000128, 2000128, 1400105, 1400501, 1400503, ''JCT'', ''20260301'', ''banc'', NULL);',
 N'@aujourdhui datetime', @aujourdhui;
 
 -- LE DEPOT INDUIT DAS (lot 10 du plan-0b5d53ce, 7e passage, 03/12/2026 ; Instance.CreerDepotInduitOPE, Instance.cs:5056-5085 ; RIG_DEV :
--- OPNC* -> DAS). 2000129 : OP du code affaire OPDAS20 (parametrage OP RCS « DAS », evenement RCS OSDA2 « Nomination de commissaire à la
--- scission » -- l'exemple du journal de RIG v2, Instance.cs:5057), prevue a J+29, du type accepte OPACC21 (sans evenement de procedure),
+-- OPNC* -> DAS). 2000129 : OP du code affaire OPB20 (parametrage OP RCS « DAS », evenement RCS OSDA2 « Nomination de commissaire à la
+-- scission » -- l'exemple du journal de RIG v2, Instance.cs:5057), prevue a J+29, du type accepte OPA21 (sans evenement de procedure),
 -- son demandeur (partie 2000130) porte le dossier RCS 2000125 du DPR (B1 : depot A, serie RD1 du depot d'actes saisi). L'evenement a sa
 -- date d'effet, son objet de depot et son texte « <libelle developpe> du <date> » (EvenementRcs.GetTexteEvenement, EvenementRcs.cs:123-126),
 -- la piece ORDP « Ordonnance du Président » (l'exemple de :5079) sa description « <libelle> du <date> » (ActeDepose.GetDescription,
 -- ActeDepose.cs:169-172). Jumeau : le DPR 2000125, sans texte ni description (:5058, :5085).
-IF COL_LENGTH('v2.CODE_EVENEMENT_RCS', 'R_CODEEVENEM_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.CODE_EVENEMENT_RCS ADD R_CODEEVENEM_DEVELOPPE_EDIT varchar(256) NULL;
-IF OBJECT_ID(N'v2.ABREGE_PIECE') IS NULL
-    CREATE TABLE v2.ABREGE_PIECE (R_ABREGEPIEC_VALEUR varchar(16) NOT NULL PRIMARY KEY, R_ABREGEPIEC_DEVELOPPE_EDIT varchar(256) NULL);
 EXEC sp_executesql N'
-IF NOT EXISTS (SELECT 1 FROM v2.ABREGE_PIECE WHERE R_ABREGEPIEC_VALEUR = ''ORDP'')
-    INSERT INTO v2.ABREGE_PIECE (R_ABREGEPIEC_VALEUR, R_ABREGEPIEC_DEVELOPPE_EDIT) VALUES (''ORDP'', N''Ordonnance du Président'');
-INSERT INTO v2.PARAMETRAGE_OP_RCS (R_PARAMOPRCS_VALEUR, R_PARAMOPRCS_LIBELLE_ECRAN, R_PARAMOPRCS_CODE_PROC_DEPOT_RCS) VALUES (''OPDAS20'', ''Scission du banc'', ''DAS'');
-INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_PARAMETRE_OP_RCS, R_CODEEVENEM_DEVELOPPE_EDIT)
-VALUES (''OSDA2'', ''OPDAS20'', N''Nomination de commissaire à la scission'');
+IF NOT EXISTS (SELECT 1 FROM rcs.TypeActe WHERE Code = ''ORDP'')
+    INSERT INTO rcs.TypeActe (Code, LibelleDeveloppe) VALUES (''ORDP'', N''Ordonnance du Président'');
+INSERT INTO v2.PARAMETRAGE_OP_RCS (R_PARAMOPRCS_VALEUR, R_PARAMOPRCS_LIBELLE_ECRAN, R_PARAMOPRCS_CODE_PROC_DEPOT_RCS) VALUES (''OPB20'', ''Scission du banc'', ''DAS'');
+INSERT INTO rcs.TypeEvenementRegistre (Code, ParametreOperation, LibelleDeveloppe, LibelleEdition, CodeInpi)
+VALUES (''OSDA2'', ''OPB20'', N''Nomination de commissaire à la scission'', ''1'', ''1'');
 INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_INSTANCE, R_CODEAFFAIR_CODE_EVE_RCS)
-VALUES (''OPDAS20'', ''Commissaire à la scission du banc lot 10'', ''RP'', ''OSDA2'');
+VALUES (''OPB20'', ''Commissaire à la scission du banc lot 10'', ''RP'', ''OSDA2'');
 INSERT INTO v2.ABREGE_PIECE_DEFAUT (R_ABREGEPIEC_VALEUR, R_ABREGEPIEC_CODE_ABREGE_PIECE, R_ABREGEPIEC_NO_ORDRE, R_ABREGEPIEC_FORME_JURIDIQUE)
 VALUES (''OSDA2'', ''ORDP'', 1, NULL);
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_CODE_AFFAIRE, INSTN_DATE_ENROLEMENT,
                          INSTN_DATE_SAISINE_GREFFE, INSTN_ID_PRCLL, INSTN_ID_PREVE) VALUES
-    (2000129, ''2026OS20129'', ''ORDO DAS'', ''RP'', ''OPDAS20'', ''2025-02-02'', ''2020-01-01'', NULL, NULL);
+    (2000129, ''2026OS20129'', ''ORDO DAS'', ''RP'', ''OPB20'', ''2025-02-02'', ''2020-01-01'', NULL, NULL);
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION)
-VALUES (2000129, 2000129, 1, DATEADD(day, 29, @aujourdhui), NULL, ''OPACC21'');
+VALUES (2000129, 2000129, 1, DATEADD(day, 29, @aujourdhui), NULL, ''OPA21'');
 INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_NOM, PRT_QUALIF_PARTIE, PRT_ID_DSRCS, PRT_NUMERO_SOURCE) VALUES
     (2000130, 2000129, 1, ''PM'', ''SARL DU BANC ORDOSIGN'', ''D'', 2000125, ''ORDO-BANC-2000130'');',
 N'@aujourdhui datetime', @aujourdhui;
 
 -- LE CALCUL UNIQUE DES EDITIONS (lot 20 du plan-0b5d53ce, 04/12/2026 ; EditionsEvenementV2, OPE_LISTE_ORDONNANCES.cs:2849-3060). 2000114
--- (OPLR20 -> OSLR20) a trois parties : un demandeur (OS20-D1), un defendeur SANS copie de la decision (OS20-F1) et un intervenant avec
+-- (OPL20 -> OSLR20) a trois parties : un demandeur (OS20-D1), un defendeur SANS copie de la decision (OS20-F1) et un intervenant avec
 -- copie (OS20-I1) ; un destinataire institutionnel de type OS20T au coffre (OS20TC) ; le lot Amitel AMIJUD20, actif. Maquettes de OSLR20 :
 -- OS20LR « D,LRAR » (son lot LRAR est Amitel) puis OS20NOTIF « F », « I », « OS20T,CFEC » (son lot LOT est Amitel). Ce que RIG v2 en fait
 -- (PROC_ORDOSIGN.gestes, bloc de 2000114) : la LRAR du demandeur et son imprime JLRAR (PROC_SURVIP.sql) au lot Amitel, la notification de
@@ -396,18 +377,18 @@ INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, C
 -- « H,CFEC »), leurs reglages PARAMETRE_EDITION au mot pres (BILAN_AVISPREF, BILANS_LETTRAST, BILANS_PV_NDCA, BILANS_LETTRASTCOFFR), ses
 -- trois parties (le President demandeur, la SARL QWARK defenderesse, Mme ROUX intervenante, copie de la decision) et les destinataires
 -- institutionnels ZH (prefecture) et H_LAPORTE, H_MEZ (coffre), H_ROM (sans coffre), a leurs adresses. Seuls changent : les types
--- institutionnels (PREFB20 et HB20, pour ne pas croiser les huissiers « H » des autres jeux) et les codes (OPAST20 -> OSAST20). Signee l'an
+-- institutionnels (PREFB20 et HB20, pour ne pas croiser les huissiers « H » des autres jeux) et les codes (OPS20 -> OSAST20). Signee l'an
 -- dernier et sans affaire ni piece numerisee : la reedition (PROC_ORDOSIGN.gestes, dernier bloc) refait ses editions.
 EXEC sp_executesql N'
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_CODE_AFFAIRE, INSTN_DATE_ENROLEMENT,
                          INSTN_DATE_SAISINE_GREFFE, INSTN_ID_PRCLL, INSTN_ID_PREVE) VALUES
     (2000144, ''2026OS20144'', ''ORDO QWARK'', ''RP'', ''OPX20'', ''2025-02-03'', ''2020-01-01'', NULL, NULL);
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_NUM_REPERTOIRE, R_TYPEDECISI_CODE_EVE_PRO) VALUES
-    (''OPAST20'', ''Ordonnance de liquidation d''''astreinte du banc'', NULL, ''OSAST20'');
+    (''OPS20'', ''Ordonnance de liquidation d''''astreinte du banc'', NULL, ''OSAST20'');
 INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES,
                              R_CODEEVEPRO_CODE_EVE_PRO_PC) VALUES (''OSAST20'', ''Liquidation d''''astreinte du banc'', ''S'', 0, NULL);
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION)
-VALUES (2000144, 2000144, 1, DATEADD(year, -1, @aujourdhui), DATEADD(year, -1, @aujourdhui), ''OPAST20'');
+VALUES (2000144, 2000144, 1, DATEADD(year, -1, @aujourdhui), DATEADD(year, -1, @aujourdhui), ''OPS20'');
 INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_NOM, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_NUMERO_SOURCE, PRT_COPIE_DECISION) VALUES
     (2000145, 2000144, 1, ''MR'', ''Le PRESIDENT DU TRIBUNAL DE COMMERCE DE GRENOBLE'', ''Le PRESIDENT DU TRIBUNAL DE COMMERCE DE GRENOBLE'', ''D'', ''FC51B129-505A-42C7-A4B7-855112AC2FCC'', 1),
     (2000146, 2000144, 2, ''PM'', ''la SARL QWARK'', ''la SARL QWARK'', ''F'', ''8C576FCA-45D5-46CB-B80A-D5E90E846F02'', 1),
@@ -454,25 +435,25 @@ IF COL_LENGTH('v2.DEMANDE', 'DMND_DATE_VALIDATION') IS NULL ALTER TABLE v2.DEMAN
 -- <date> » ; la nature de la decision DCJDC_NATURE_DOC_GED = OPHP, dont le coffre VGPRM_EXPERIAN_COFFRE = ORDONNANCE_OP_TC), la copie
 -- conforme du greffe (OP_TYPE_COPIE = COPIE_CONFORME), le reglage d'edition du type (G38DCAORDASTR1500 : 2 exemplaires -- le premier
 -- demandeur n'aurait pas de piece) et son affaire, dont la derniere demande facturee est celle de la mise au role (D2606501431, MJUD,
--- facture 26-015589) -- reeditee a la signature. Seuls changent les codes (OPHP -> OPHP20) et les numeros.
+-- facture 26-015589) -- reeditee a la signature. Seuls changent les codes (OPHP -> OPH20) et les numeros.
 INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('OP_TYPE_COPIE', 'Copie des ordonnances OP', 'COPIE_CONFORME');
 EXEC sp_executesql N'
 UPDATE v2.INSTANCE SET INSTN_ID_AFFRE = 2000144, INSTN_NUMERO_SOURCE = ''C8D42802-F1B3-46F1-BA59-106CF95D9052'' WHERE INSTN_ID_INSTN = 2000144;
-UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_NATURE_DOC_GED = ''OPHP20'' WHERE DCJDC_ID_DCJDC = 2000144;
-UPDATE v2.TYPE_DECISION SET R_TYPEDECISI_PARAMETRE_EDITION = ''G38DCAORDAST20'' WHERE R_TYPEDECISI_VALEUR = ''OPAST20'';
+UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_NATURE_DOC_GED = ''OPH20'' WHERE DCJDC_ID_DCJDC = 2000144;
+UPDATE v2.TYPE_DECISION SET R_TYPEDECISI_PARAMETRE_EDITION = ''G38DCAORDAST20'' WHERE R_TYPEDECISI_VALEUR = ''OPS20'';
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_NOMBRE_EXEMPLAIRES, PRMED_READ_ONLY, PRMED_CODE_DOCUMENT, PRMED_IMPRESSION) VALUES
     (''G38DCAORDAST20'', ''Ordonnance de liquidation d''''astreinte'', ''<PARAMETRES LIBELLE_DOCUMENT="Ordonnance de liquidation d''''astreinte" />'', 2, 0, NULL, 1);
 INSERT INTO v2.VIDIGED_PARAMETRAGE (VGPRM_ID_VGPRM, VGPRM_TYPE, VGPRM_CODE, VGPRM_LIBELLE, VGPRM_EXPERIAN_COFFRE) VALUES
-    (2000144, ''NATURE_DOC'', ''OPHP20'', N''Ordonnance du Président Hors PC'', ''ORDONNANCE_OP_TC'');
+    (2000144, ''NATURE_DOC'', ''OPH20'', N''Ordonnance du Président Hors PC'', ''ORDONNANCE_OP_TC'');
 INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC, VGIDX_NATURE_DOC, VGIDX_GUID_DOCUMENT, VGIDX_LIBELLE, VGIDX_EXTENSION) VALUES
-    (2000144, 2000144, ''OPHP20'', ''C45C2117-2E35-456F-990E-8C97A7646E8C'', ''2026OS20144-OPHP-PRESIDENT-16/03/2026 08:45:33'', ''pdf'');
+    (2000144, 2000144, ''OPH20'', ''C45C2117-2E35-456F-990E-8C97A7646E8C'', ''2026OS20144-OPHP-PRESIDENT-16/03/2026 08:45:33'', ''pdf'');
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_EN_COURS, DMND_ID_AFFRE,
                         DMND_DATE_VALIDATION, DMND_NOM) VALUES
     (2000144, ''D2620014400'', ''V'', ''MJUD'', ''2026-03-06'', 0, 2000144, ''2026-03-06T15:53:13'', ''MISE AU ROLE QWARK''),
     (2000148, ''D2620014401'', ''X'', ''MJUD'', ''2026-03-07'', 0, 2000144, ''2026-03-07T10:00:00'', ''SUPPRIMEE QWARK'');
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE) VALUES (''26-015589'', ''D2620014400''), (''26-015590'', ''D2620014401'');';
 -- 2000148 : la COPIE EXECUTOIRE du premier demandeur (DCJDC_COPIE_EXECUTOIRE_DEMANDEUR, :2921-2925 ; _nouvellePieceFormuleExecutoire,
--- :3651-3687). Une OP signee l'an dernier (type OPCE20 sans reglage d'edition : un exemplaire), son evenement OSCE20 notifie le
+-- :3651-3687). Une OP signee l'an dernier (type OPC20 sans reglage d'edition : un exemplaire), son evenement OSCE20 notifie le
 -- demandeur et le defendeur (OS20NOTIF « D », « F ») ; sa piece numerisee 2000148 est dans la base VidiGED du banc (Program.cs : un PDF
 -- de 2 pages, datamatrix a 560 points). Ce que RIG v2 en fait (PROC_ORDOSIGN.gestes, dernier bloc) : la notification du demandeur, sa
 -- copie executoire (le PDF revetu de la formule et du sceau, en GED), la notification du defendeur, sa piece numerisee.
@@ -481,12 +462,12 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
                          INSTN_DATE_SAISINE_GREFFE, INSTN_ID_PRCLL, INSTN_ID_PREVE) VALUES
     (2000148, ''2026OS20148'', ''ORDO EXECUTOIRE'', ''RP'', ''OPX20'', ''2025-02-03'', ''2020-01-01'', NULL, NULL);
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_NUM_REPERTOIRE, R_TYPEDECISI_CODE_EVE_PRO) VALUES
-    (''OPCE20'', N''Ordonnance exécutoire du banc'', NULL, ''OSCE20'');
+    (''OPC20'', N''Ordonnance exécutoire du banc'', NULL, ''OSCE20'');
 INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES,
                              R_CODEEVEPRO_CODE_EVE_PRO_PC) VALUES (''OSCE20'', N''Ordonnance exécutoire du banc'', ''S'', 0, NULL);
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION,
                                     DCJDC_COPIE_EXECUTOIRE_DEMANDEUR) VALUES
-    (2000148, 2000148, 1, DATEADD(year, -1, @aujourdhui), DATEADD(year, -1, @aujourdhui), ''OPCE20'', 1);
+    (2000148, 2000148, 1, DATEADD(year, -1, @aujourdhui), DATEADD(year, -1, @aujourdhui), ''OPC20'', 1);
 INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_NOM, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_NUMERO_SOURCE, PRT_COPIE_DECISION) VALUES
     (2000149, 2000148, 1, ''PM'', ''SARL CREANCIERE OS20'', ''SARL CREANCIERE OS20'', ''D'', ''OS20-CE-D1'', 1),
     (2000150, 2000148, 2, ''PM'', ''SARL DEBITRICE OS20'', ''SARL DEBITRICE OS20'', ''F'', ''OS20-CE-F1'', 1);
@@ -494,13 +475,13 @@ INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, C
     (2000148, ''OSCE20'', ''I'', ''OS20NOTIF'', ''D'' + CHAR(13) + CHAR(10) + ''F'');
 INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC, VGIDX_NATURE_DOC, VGIDX_GUID_DOCUMENT, VGIDX_LIBELLE, VGIDX_EXTENSION, VGIDX_NB_PAGES,
                               VGIDX_NUMERO_DERNIERE_PAGE_ORDO, VGIDX_HAUTEUR_DOCUMENT, VGIDX_POSITION_DATAMATRIX_FIN) VALUES
-    (2000148, 2000148, ''OPHP20'', ''B20A0000-0000-4000-8000-000002000148'', ''2026OS20148-OPHP-PRESIDENT-01/06/2025 09:00:00'', ''pdf'', 2, 1, 842, 560);',
+    (2000148, 2000148, ''OPH20'', ''B20A0000-0000-4000-8000-000002000148'', ''2026OS20148-OPHP-PRESIDENT-01/06/2025 09:00:00'', ''pdf'', 2, 1, 842, 560);',
 N'@aujourdhui datetime', @aujourdhui;
 
 -- LA LISTE COMPLETE DES DESTINATAIRES (lot 20 du plan-0b5d53ce, 4e passage, 04/12/2026 ; EditionsEvenementV2.ListePcAsync,
 -- RecupDestEditLot2FROMProcedureCollective, DestinatairesEditionsLot2.cs:1526-1936). La PC 2000601, qui n'etait qu'une marque de 2000106,
 -- 2000107 et 2000111, devient une vraie PC : PC DU BANC OS20 (2026OS0601), un liquidateur LIQ (SELARL LIQUIDATEUR OS20, en mission, sans
--- coffre) et un dirigeant (M. DIRIGEANT OS20, premier : PDIR et DIR). Le type OPPC20 de 2000106 : son evenement OSPC20 porte une maquette
+-- coffre) et un dirigeant (M. DIRIGEANT OS20, premier : PDIR et DIR). Le type OPP20 de 2000106 : son evenement OSPC20 porte une maquette
 -- « DIR » (le dirigeant de la PC liee, lu dans la liste de l'INSTANCE, :1240-1252), et l'evenement OSPCX20 de la PC (R_CODEEVEPRO_CODE_EVE_PRO_PC)
 -- une maquette « P » au liquidateur (« LIQ »). La signature de 2000106 (PROC_ORDOSIGN.gestes, fin) ecrit l'evenement de la PC lie a
 -- celui de l'instance et ses editions (_DoGenererEvenementsProcedure, :2554-2577 ; :2862-2885).
@@ -580,7 +561,7 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_
 -- prevention 2000160 (PREVENTION DU BANC OS20, 2026PV0160 : « PRV » au nom de l'affaire et a son numero source, :1946-1952) dont le
 -- conciliateur est en mission (GERER_PC 2000160 a GRRPC_ID_PREVE, fonction CONC : son code, l'id du mandataire et son nom, :1993-2000),
 -- et mere de l'instance 2000161 (INSTN_ID_INSTN_INSTANCE_PRINCIPA) dont la partie demanderesse est la SARL JOINTE OS20 (« PART_DJ »). Le
--- type OPPV20 porte l'evenement OSPV20 et ses trois maquettes « PRV », « CONC », « DJ » ; la reedition (PROC_ORDOSIGN.gestes, fin) les
+-- type OPV20 porte l'evenement OSPV20 et ses trois maquettes « PRV », « CONC », « DJ » ; la reedition (PROC_ORDOSIGN.gestes, fin) les
 -- refait, une ligne par destinataire.
 IF COL_LENGTH('v2.PREVENTION', 'PREVE_NUMERO_SOURCE') IS NULL ALTER TABLE v2.PREVENTION ADD PREVE_NUMERO_SOURCE varchar(36) NULL;
 IF COL_LENGTH('v2.GERER_PC', 'GRRPC_ID_PREVE') IS NULL ALTER TABLE v2.GERER_PC ADD GRRPC_ID_PREVE int NULL;
@@ -597,11 +578,11 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
     (2000161, ''2026OS20161'', ''ORDO JOINTE'', ''CX'', NULL, ''2025-02-05'', ''2020-01-01'', NULL, NULL);
 UPDATE v2.INSTANCE SET INSTN_ID_INSTN_INSTANCE_PRINCIPA = 2000160 WHERE INSTN_ID_INSTN = 2000161;
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_NUM_REPERTOIRE, R_TYPEDECISI_CODE_EVE_PRO) VALUES
-    (''OPPV20'', ''Ordonnance de prevention du banc 20'', NULL, ''OSPV20'');
+    (''OPV20'', ''Ordonnance de prevention du banc 20'', NULL, ''OSPV20'');
 INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES,
                              R_CODEEVEPRO_CODE_EVE_PRO_PC) VALUES (''OSPV20'', ''Ordonnance de prevention du banc 20'', ''S'', 0, NULL);
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION)
-VALUES (2000160, 2000160, 1, DATEADD(year, -1, @aujourdhui), DATEADD(year, -1, @aujourdhui), ''OPPV20'');
+VALUES (2000160, 2000160, 1, DATEADD(year, -1, @aujourdhui), DATEADD(year, -1, @aujourdhui), ''OPV20'');
 INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_NOM, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_NUMERO_SOURCE, PRT_COPIE_DECISION) VALUES
     (2000161, 2000161, 1, ''PM'', ''SARL JOINTE OS20'', ''SARL JOINTE OS20'', ''D'', ''OS20-J-D1'', 1);
 INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI) VALUES

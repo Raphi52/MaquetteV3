@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// SOURCE (ancien RIG). Deux visionneuses : PROC_VGED, « obsolète, remplacé par PROC_VDOSSIER » (Documentation\reference\proc\proc_vged.md),
 /// et PROC_VDOSSIER, celle des greffes (ETP_VGED\OPE_VGED.cs, cité ci-dessous par méthode ; ses nœuds dans Nodes\). Les cinq rubriques, leurs
 /// libellés et leur ordre sont ceux de PROC_VGED (_InitTreeview) ; PROC_VDOSSIER y ajoute les éditions et l'annonce du BODACC.
-///   - DÉPÔTS (_RechercherDocActes, _RechercherDocBilans ; DossierRCS.DepotsActes, .Depots) : par rec.ActionRegistre, du plus récent au plus
+///   - DÉPÔTS (_RechercherDocActes, _RechercherDocBilans ; DossierRCS.DepotsActes, .Depots) : par rcs.Action, du plus récent au plus
 ///     ancien (date puis numéro). Comptes annuels : catégorie B, K, G, J ou P, ou dépôt rattaché à un exercice (FDDA 13837) ; tous les autres
 ///     sont des dépôts d'actes. Les actes, par ACTDP_NUM_ORDRE, avec leur « Pièce non diffusable » (bordereau du mandataire, de l'acte ou du
 ///     dépôt) et les pièces jointes de l'action typées ACTE ou BILAN (ACRGA_TYPE_PIECE). Libellé d'un acte (DocActeDepose.Libelle) :
@@ -37,7 +37,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// en réclamation n'est montrée qu'une fois. Le réglage VGED_AVEC_EDITIONS n'est pas suivi : la page montre toujours les éditions.
 /// Non lu, nommé : les pièces des signalements BE (DIVERGENCE) ; les éditions que RIG v2 range là le sont sous « Signalements BE ».
 ///
-/// INDEX : les clés primaires exceptées, sont cherchées ou jointes rec.DossierRcs.NumeroGestion (comme LectureDossier), rec.ActionRegistre.IdDossier
+/// INDEX : les clés primaires exceptées, sont cherchées ou jointes rcs.Dossier.NumeroGestion (comme LectureDossier), rcs.Action.IdDossier
 /// et, dans v2 : ACTE_DEPOSE.ACTDP_ID_DPTRC, ACTION_RCS_GED_ANNEXES.ACRGA_ID_ACTRC, PASSAGE_CFE_GED_ANNEXES.PSSDT_ID_PSSCF, DEMANDE.DMND_ID_ACTRC,
 /// .DMND_ID_DSRCS et .DMND_ID_INSCR, DEMANDE_EDITION.DMNED_ID_DMND, LIGNE_EDITION.LGEDT_ID_DMND, DEBITEUR_END.DBEND_ID_RPRTR,
 /// FORMALITE_ENDETTEMENT.FMEDT_ID_INSCR, .FMEDT_ID_MNMRG et .FMEDT_ID_RDTTL, MENTION_MARGINALE.MNMRG_ID_INSCR, RADIATION_TOTALE.RDTTL_ID_INSCR,
@@ -45,58 +45,58 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// </summary>
 public static class LecturePiecesDossier
 {
-    private const string RequeteDossier = "SELECT TOP (1) s.Id, s.IdEntreprise FROM rec.DossierRcs AS s WHERE s.NumeroGestion = @numero ORDER BY s.Id DESC";
+    private const string RequeteDossier = "SELECT TOP (1) s.Id, s.IdIdentite FROM rcs.Dossier AS s WHERE s.NumeroGestion = @numero ORDER BY s.Id DESC";
 
     private const string RequeteDepots = """
-        SELECT p.DPTRC_ID_DPTRC, a.Id AS IdAction, p.DPTRC_NUM_DEPOT, p.DPTRC_DATE, UPPER(p.DPTRC_CATEGORIE_DEPOT) AS Categorie, p.DPTRC_ID_EXRCC,
-               p.DPTRC_GUID_VIDIGED_BordereauMandataire, p.DPTRC_VIDI_NB_PAGE, p.DPTRC_DIFFUSABILITE_CONFIDENTIELLE, p.DPTRC_RESULTAT_CONFIDENTIEL,
-               p.DPTRC_PRESENTATION_SIMPLIFIEE, p.DPTRC_NUM_DEPOT_ANNULE, p.DPTRC_NUM_DEPOT_REMPLACE, x.EXRCC_DATE_CLOTURE, x.EXRCC_DUREE_EXERCICE, x.EXRCC_DATE_LIMITE_AGO
-        FROM rec.ActionRegistre AS a
-        JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot
-        LEFT JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = p.DPTRC_ID_EXRCC
+        SELECT p.Id AS DPTRC_ID_DPTRC, a.Id AS IdAction, p.NumeroDepot AS DPTRC_NUM_DEPOT, p.DateDepot AS DPTRC_DATE, UPPER(p.CategorieDepot) AS Categorie, p.IdExercice AS DPTRC_ID_EXRCC,
+               p.GuidBordereauMandataire AS DPTRC_GUID_VIDIGED_BordereauMandataire, p.NombrePages AS DPTRC_VIDI_NB_PAGE, p.EstConfidentiel AS DPTRC_DIFFUSABILITE_CONFIDENTIELLE, p.EstResultatConfidentiel AS DPTRC_RESULTAT_CONFIDENTIEL,
+               p.EstPresentationSimplifiee AS DPTRC_PRESENTATION_SIMPLIFIEE, p.NumeroDepotAnnule AS DPTRC_NUM_DEPOT_ANNULE, p.NumeroDepotRemplace AS DPTRC_NUM_DEPOT_REMPLACE, x.DateCloture AS EXRCC_DATE_CLOTURE, x.Duree AS EXRCC_DUREE_EXERCICE, x.DateLimiteAssemblee AS EXRCC_DATE_LIMITE_AGO
+        FROM rcs.Action AS a
+        JOIN rcs.Depot AS p ON p.Id = a.IdDepot
+        LEFT JOIN rcs.Exercice AS x ON x.Id = p.IdExercice
         WHERE a.IdDossier = @id
-        ORDER BY p.DPTRC_DATE DESC, p.DPTRC_NUM_DEPOT DESC, p.DPTRC_ID_DPTRC DESC, a.Id
+        ORDER BY p.DateDepot DESC, p.NumeroDepot DESC, p.Id DESC, a.Id
         """;
 
     private const string RequeteActes = """
-        SELECT ad.ACTDP_ID_DPTRC, ad.ACTDP_ID_ACDPS, ad.ACTDP_DATE, ad.ACTDP_NBR_PAGES, ad.ACTDP_GUID_VIDIGED, ad.ACTDP_GUID_VIDIGED_BordereauMandataire,
-               COALESCE(NULLIF(LTRIM(RTRIM(ad.ACTDP_DESCRIPTION)), ''), NULLIF(LTRIM(RTRIM(ap.R_ABREGEPIEC_DEVELOPPE_EDIT)), ''), ap.R_ABREGEPIEC_LIBELLE_ECRAN, ad.ACTDP_ABREGE_PIECE) AS Libelle,
-               CASE WHEN ad.ACTDP_COMMANDABLE = 0 OR ad.ACTDP_SANS_DOCUMENT = 1 THEN 1 ELSE 0 END AS SansDocument
-        FROM v2.ACTE_DEPOSE AS ad
-        LEFT JOIN v2.ABREGE_PIECE AS ap ON ap.R_ABREGEPIEC_VALEUR = ad.ACTDP_ABREGE_PIECE
-        WHERE ad.ACTDP_ID_DPTRC IN (SELECT a.IdDepot FROM rec.ActionRegistre AS a WHERE a.IdDossier = @id)
-        ORDER BY ad.ACTDP_NUM_ORDRE, ad.ACTDP_ID_ACDPS
+        SELECT ad.IdDepot AS ACTDP_ID_DPTRC, ad.Id AS ACTDP_ID_ACDPS, ad.DateActe AS ACTDP_DATE, ad.NombrePages AS ACTDP_NBR_PAGES, ad.GuidDocument AS ACTDP_GUID_VIDIGED, ad.GuidBordereauMandataire AS ACTDP_GUID_VIDIGED_BordereauMandataire,
+               COALESCE(NULLIF(LTRIM(RTRIM(ad.Description)), ''), NULLIF(LTRIM(RTRIM(ap.LibelleDeveloppe)), ''), ap.Libelle, ad.TypeActe) AS Libelle,
+               CASE WHEN ad.EstCommandable = 0 OR ad.EstSansDocument = 1 THEN 1 ELSE 0 END AS SansDocument
+        FROM rcs.ActeDepose AS ad
+        LEFT JOIN rcs.TypeActe AS ap ON ap.Code = ad.TypeActe
+        WHERE ad.IdDepot IN (SELECT a.IdDepot FROM rcs.Action AS a WHERE a.IdDossier = @id)
+        ORDER BY ad.Ordre, ad.Id
         """;
 
     private const string RequeteJointes = """
         SELECT x.ACRGA_ID_ACRGA, x.ACRGA_ID_ACTRC, x.ACRGA_LIBELLE_PIECE, ISNULL(x.ACRGA_DATE_PIECE, x.ACRGA_DATE_CREATION) AS DatePiece, x.ACRGA_VIDI_GUID, x.ACRGA_VIDI_NB_PAGE,
                UPPER(LTRIM(RTRIM(ISNULL(x.ACRGA_TYPE_PIECE, '')))) AS TypePiece
         FROM v2.ACTION_RCS_GED_ANNEXES AS x
-        WHERE x.ACRGA_ID_ACTRC IN (SELECT a.Id FROM rec.ActionRegistre AS a WHERE a.IdDossier = @id)
+        WHERE x.ACRGA_ID_ACTRC IN (SELECT a.Id FROM rcs.Action AS a WHERE a.IdDossier = @id)
         ORDER BY CONVERT(date, x.ACRGA_DATE_CREATION) DESC, x.ACRGA_ID_ACRGA DESC
         """;
 
     // Nom, Mere : la premiere demande au traitement de l'action, et le traitement de sa demande mere ; Liaison : la premiere demande qui en a un.
     private const string RequeteFormalites = """
-        SELECT i.INSRC_ID_INSRC, a.Id AS IdAction, a.CodeProcessus, i.INSRC_NUM_CHRONO, i.INSRC_DATE_FORMALITE, c.PSSGC_ID_PSSCF, c.PSSGC_NUM_LIAISON, c.PSSGC_NUM_LIAISON_OLD,
+        SELECT i.Id AS INSRC_ID_INSRC, a.Id AS IdAction, a.CodeProcessus, i.NumeroChrono AS INSRC_NUM_CHRONO, i.DateFormalite AS INSRC_DATE_FORMALITE, c.PSSGC_ID_PSSCF, c.PSSGC_NUM_LIAISON, c.PSSGC_NUM_LIAISON_OLD,
                c.PSSGC_DATE_CFE, c.PSSGC_VIDI_GUID_LIASSE, c.PSSGC_VIDI_NB_PAGE_LIASSE, c.PSSGC_VIDI_GUID_LIASSE1, c.PSSGC_VIDI_NB_PAGE_LIASSE1, c.PSSGC_VIDI_GUID_PJ,
                c.PSSGC_VIDI_NB_PAGE_PJ, t.R_TYPELIASSE_LIBELLE_ECRAN, b.BDCCR_ID_BDCRC, b.BDCCR_URL_ANNONCE, b.BDCCR_DATE_PUBLICITE, d.Nom, d.Mere,
                (SELECT TOP (1) l.DMND_NUM_LIAISON FROM v2.DEMANDE AS l WHERE l.DMND_ID_ACTRC = a.Id AND l.DMND_NUM_LIAISON IS NOT NULL ORDER BY l.DMND_ID_DMND) AS Liaison
-        FROM rec.ActionRegistre AS a
-        JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = a.IdInscriptionRegistre
+        FROM rcs.Action AS a
+        JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
         LEFT JOIN v2.PASSAGE_CFE AS c ON c.PSSGC_ID_PSSCF = a.IdPassageCfe
         LEFT JOIN v2.TYPE_LIASSE_CFE AS t ON t.R_TYPELIASSE_VALEUR = c.PSSGC_TYPE_LIASSE_CFE
         LEFT JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc
         OUTER APPLY (SELECT TOP (1) m.DMND_NOM AS Nom, mere.DMND_CODE_PROSS AS Mere FROM v2.DEMANDE AS m LEFT JOIN v2.DEMANDE AS mere ON mere.DMND_ID_DMND = m.DMND_ID_DMND_MERE
                      WHERE m.DMND_ID_ACTRC = a.Id AND m.DMND_CODE_PROSS = a.CodeProcessus ORDER BY m.DMND_ID_DMND) AS d
         WHERE a.IdDossier = @id
-        ORDER BY i.INSRC_DATE_FORMALITE DESC, i.INSRC_NUM_CHRONO, i.INSRC_ID_INSRC, a.Id
+        ORDER BY i.DateFormalite DESC, i.NumeroChrono, i.Id, a.Id
         """;
 
     private const string RequeteAnnexesCfe = """
         SELECT x.PSSDT_ID_PSSDT, x.PSSDT_ID_PSSCF, x.PSSDT_LIBELLE_PIECE, x.PSSDT_DATE_PIECE, x.PSSDT_VIDI_GUID, x.PSSDT_VIDI_NB_PAGE
         FROM v2.PASSAGE_CFE_GED_ANNEXES AS x
-        WHERE x.PSSDT_ID_PSSCF IN (SELECT a.IdPassageCfe FROM rec.ActionRegistre AS a WHERE a.IdDossier = @id AND a.IdInscriptionRegistre IS NOT NULL)
+        WHERE x.PSSDT_ID_PSSCF IN (SELECT a.IdPassageCfe FROM rcs.Action AS a WHERE a.IdDossier = @id AND a.IdInscriptionRegistre IS NOT NULL)
         ORDER BY x.PSSDT_ID_PSSDT
         """;
 
@@ -139,7 +139,7 @@ public static class LecturePiecesDossier
     private static readonly string RequeteEditions = $"""
         WITH demandes AS (
             SELECT d.DMND_ID_DMND FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = @id AND d.DMND_ID_INSCR IS NULL
-            UNION SELECT d.DMND_ID_DMND FROM v2.DEMANDE AS d WHERE d.DMND_ID_ACTRC IN (SELECT a.Id FROM rec.ActionRegistre AS a WHERE a.IdDossier = @id AND a.IdInscriptionRegistre IS NOT NULL)
+            UNION SELECT d.DMND_ID_DMND FROM v2.DEMANDE AS d WHERE d.DMND_ID_ACTRC IN (SELECT a.Id FROM rcs.Action AS a WHERE a.IdDossier = @id AND a.IdInscriptionRegistre IS NOT NULL)
             UNION SELECT d.DMND_ID_DMND FROM v2.DEMANDE AS d WHERE d.DMND_ID_INSCR IN {DebiteurDe})
         SELECT e.*, d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ID_ACTRC, d.DMND_ID_INSCR, d.DMND_NUM_LIAISON, d.DMND_ETAT_DEMANDE, ISNULL(e.DateEdition, d.DMND_DATE_CREATION) AS DateVged,
                f.CategorieGed, ISNULL(c.CTGVG_GROUPE, f.CategorieGed) AS Groupe, c.CTGVG_NOM_DOSSIER, f.Libelle AS Traitement
@@ -202,7 +202,7 @@ public static class LecturePiecesDossier
     {
         (int Id, int? Entreprise)? dossier = null;
         await using (var r = await LectureV2.LireAsync(baseGreffe, RequeteDossier, ct, new SqlParameter("@numero", SqlDbType.VarChar) { Value = CriteresConsultation.Numero(numero) }))
-            if (await r.ReadAsync(ct)) dossier = (Entier(r, "Id"), CriteresConsultation.EntierDe(r, "IdEntreprise"));
+            if (await r.ReadAsync(ct)) dossier = (Entier(r, "Id"), CriteresConsultation.EntierDe(r, "IdIdentite"));
         if (dossier is not var (id, entreprise)) return null;
 
         async Task PourChaque(string sql, Action<SqlDataReader> ligne)
@@ -389,11 +389,15 @@ public static class LecturePiecesDossier
 
     private static DocumentLu DocumentDeLEdition(SqlDataReader r)
     {
+        return DocumentDeLEdition(Entier(r, "EnBase") == 1, r["Guid"] as Guid?, T(r, "Extension"), CriteresConsultation.EntierDe(r, "Pages"), Entier(r, "IdEdition"));
+    }
+
+    /// <summary>Où est le document d'une édition : la même règle pour un dossier RCS et pour une affaire judiciaire (LectureDossierJudiciaire).</summary>
+    internal static DocumentLu DocumentDeLEdition(bool enBase, Guid? numerisee, string extension, int? pages, int idEdition)
+    {
         // Une edition dont la GED pointe une piece numerisee : sa route la lit dans la GED de la base V3 (EditionsV2.DocumentAsync).
-        var numerisee = r["Guid"] as Guid?;
-        var etat = Entier(r, "EnBase") == 1 ? EtatDocument.Base : numerisee is not null ? EtatDocument.VidiGed : EtatDocument.Absent;
-        return new DocumentLu(etat, T(r, "Extension").ToLowerInvariant(), CriteresConsultation.EntierDe(r, "Pages"), etat == EtatDocument.Absent ? null : Entier(r, "IdEdition"),
-                              Numerisee: etat == EtatDocument.VidiGed ? numerisee : null);
+        var etat = enBase ? EtatDocument.Base : numerisee is not null ? EtatDocument.VidiGed : EtatDocument.Absent;
+        return new DocumentLu(etat, extension.ToLowerInvariant(), pages, etat == EtatDocument.Absent ? null : idEdition, Numerisee: etat == EtatDocument.VidiGed ? numerisee : null);
     }
 
     private static string T(SqlDataReader r, string colonne) => FormeLigne.Texte(r, colonne).Trim();

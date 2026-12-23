@@ -9,25 +9,6 @@
 -- Hors des autres ecrans : limite de depot nulle (Relances comptes annuels lit « limite < aujourd'hui »), aucune relance d'ordre 1
 -- (Injonctions comptes annuels), la relance IDCA sans instance (la liste des injonctions lit RLCRC_ID_INSTN non nul), diligences
 -- SDCA (pas celles des radiations d'office), aucune forme juridique a DCA obligatoire.
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ID_DSRCS') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ID_DSRCS int NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_NUM_ORDRE') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_NUM_ORDRE smallint NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_TYPE_EXERCICE') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_TYPE_EXERCICE varchar(1) NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_DATE_LIMITE_AGO') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_DATE_LIMITE_AGO datetime NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_LIMITE_DEPOT') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_LIMITE_DEPOT datetime NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_DEPOSE') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_DEPOSE bit NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ETAT_DCA') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ETAT_DCA varchar(2) NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ETAT_INFO') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ETAT_INFO varchar(1) NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ID_DLGRC') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ID_DLGRC int NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ID_DMND_RECLA') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ID_DMND_RECLA int NULL;
-IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_DATE_MAJ_INTERG') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_DATE_MAJ_INTERG datetime NULL;
-IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_DATE_MAJ_INFOG') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_DATE_MAJ_INFOG datetime NULL;
-IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_DATE_MODIF_FLAG_TRANS') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_DATE_MODIF_FLAG_TRANS datetime NULL;
-IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_NUM_DEPOT_ANNULE') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_NUM_DEPOT_ANNULE varchar(12) NULL;
-IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_NUM_DEPOT_REMPLACE') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_NUM_DEPOT_REMPLACE varchar(12) NULL;
-IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_DIFFUSABILITE_CONFIDENTIELLE') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_DIFFUSABILITE_CONFIDENTIELLE bit NULL;
-IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_RESULTAT_CONFIDENTIEL') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_RESULTAT_CONFIDENTIEL bit NULL;
-IF COL_LENGTH('v2.ACTE_DEPOSE', 'ACTDP_NOMBRE') IS NULL ALTER TABLE v2.ACTE_DEPOSE ADD ACTDP_NOMBRE varchar(1) NULL;
-IF COL_LENGTH('v2.ACTE_DEPOSE', 'ACTDP_COMMANDABLE') IS NULL ALTER TABLE v2.ACTE_DEPOSE ADD ACTDP_COMMANDABLE bit NULL;
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_FORME_JURIDIQUE_UTI') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_FORME_JURIDIQUE_UTI varchar(10) NULL;
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_DELAI_TENUE_AGO') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_DELAI_TENUE_AGO smallint NULL;
 
@@ -58,39 +39,40 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) 
     (2601003, 2601003, '526010003', NULL, N'DCA26 GAMMA SAS'), (2601004, 2601004, '526010004', NULL, N'DCA26 DELTA SARL'),
     (2601005, 2601005, '526010005', NULL, N'DCA26 EPSILON SAS');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-SELECT v.Id, v.Id, 'B1', '2001B26' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Siren, '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (2601001, '526010001'), (2601002, '526010002'), (2601003, '526010003'), (2601004, '526010004'),
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', '2001B26' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Siren, '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0 FROM (VALUES (2601001, '526010001'), (2601002, '526010002'), (2601003, '526010003'), (2601004, '526010004'),
              (2601005, '526010005')) AS v (Id, Siren);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, NumeroArrivee, DateArrivee, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (2601401, 2601001, 2601301, '2025000401', '20250301', 'DCA', '2', '2', 0),
-    (2601402, 2601002, 2601302, '2025000402', '20250601', 'DCA', '2', '2', 0),
-    (2601403, 2601003, 2601303, '2025000403', '20250601', 'DCA', '2', '2', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES
+    (2601401, 2601001, 2601301, '2025000401', '20250301', 'DCA', '2'),
+    (2601402, 2601002, 2601302, '2025000402', '20250601', 'DCA', '2'),
+    (2601403, 2601003, 2601303, '2025000403', '20250601', 'DCA', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
 EXEC sp_executesql N'
 SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
     (2601201, NULL, ''SDCA'', ''1'', ''1''), (2601202, NULL, ''SDCA'', ''1'', ''3''); SET IDENTITY_INSERT rcs.Diligence OFF;
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance) VALUES
     (2601251, 2601202, 3, ''20260601'', NULL, ''IDCA''); SET IDENTITY_INSERT rcs.Relance OFF;
-INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_NUM_ORDRE, EXRCC_TYPE_EXERCICE, EXRCC_DEPOSE, EXRCC_ETAT_DCA,
-    EXRCC_ETAT_INFO, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA) VALUES
-    (2601101, ''20251231'', 2601001, 1, ''2'', 0, ''00'', ''1'', 2601201, NULL),
-    (2601102, ''20260131'', 2601001, 1, ''2'', 0, ''00'', ''1'', NULL, NULL),
-    (2601111, ''20241231'', 2601002, 1, ''1'', 1, ''00'', ''1'', NULL, NULL),
-    (2601121, ''20241231'', 2601003, 1, ''1'', 1, ''00'', ''1'', NULL, NULL),
-    (2601131, ''20251231'', 2601004, 1, ''2'', 0, ''00'', ''1'', 2601202, NULL);
-INSERT INTO v2.DEPOT_RCS (DPTRC_ID_DPTRC, DPTRC_ID_EXRCC, DPTRC_NUM_DEPOT, DPTRC_DATE, DPTRC_CATEGORIE_DEPOT, DPTRC_DIFFUSABILITE_CONFIDENTIELLE,
-    DPTRC_RESULTAT_CONFIDENTIEL) VALUES
+SET IDENTITY_INSERT rcs.Exercice ON;
+INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, Ordre, TypeExercice, EstDepose, EtatDca, IdDiligence, IdDemandeReclamation) VALUES
+    (2601101, ''20251231'', 2601001, 1, ''2'', 0, ''00'', 2601201, NULL),
+    (2601102, ''20260131'', 2601001, 1, ''2'', 0, ''00'', NULL, NULL),
+    (2601111, ''20241231'', 2601002, 1, ''1'', 1, ''00'', NULL, NULL),
+    (2601121, ''20241231'', 2601003, 1, ''1'', 1, ''00'', NULL, NULL),
+    (2601131, ''20251231'', 2601004, 1, ''2'', 0, ''00'', 2601202, NULL);
+SET IDENTITY_INSERT rcs.Exercice OFF;
+SET IDENTITY_INSERT rcs.Depot ON;
+INSERT INTO rcs.Depot (Id, IdExercice, NumeroDepot, DateDepot, CategorieDepot, EstConfidentiel, EstResultatConfidentiel) VALUES
     (2601301, 2601101, ''2025B26301'', ''20250301'', ''B'', 0, 0),
     (2601302, 2601111, ''2025B26302'', ''20250601'', ''B'', 0, 0),
     (2601303, 2601121, ''2025B26303'', ''20250601'', ''B'', 1, 0);
-INSERT INTO v2.EVENEMENT_RCS (EVNRC_ID_EVNRC, EVNRC_ID_ACTRC, EVNRC_NUM_ORDRE, EVNRC_CODE_EVENEMENT_RCS, EVNRC_OBJET_DEPOT) VALUES
+SET IDENTITY_INSERT rcs.Depot OFF;
+SET IDENTITY_INSERT rcs.EvenementRegistre ON;
+INSERT INTO rcs.EvenementRegistre (Id, IdAction, Ordre, TypeEvenement, EstObjetDepot) VALUES
     (2601501, 2601401, 1, ''DCA'', 1), (2601502, 2601402, 1, ''DCA'', 1), (2601503, 2601403, 1, ''DCA'', 1);
+SET IDENTITY_INSERT rcs.EvenementRegistre OFF;
 IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = ''SAS26'')
     INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, ADelaiTenueAgoVariable) VALUES (''SAS26'', NULL, 1);
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DELAI_TENUE_AGO) VALUES (2601005, ''SAS26'', 9);';
@@ -140,7 +122,6 @@ IF COL_LENGTH('v2.FACTURE', 'FACTU_NIVEAU_RELANCE') IS NULL ALTER TABLE v2.FACTU
 IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_ADRBS') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_ADRBS int NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_FACTURE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_FACTURE bit NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_CLIENT_EXPEDITION') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_CLIENT_EXPEDITION int NULL;
-IF COL_LENGTH('v2.CODE_EVENEMENT_RCS', 'R_CODEEVENEM_BODACC_PM1') IS NULL ALTER TABLE v2.CODE_EVENEMENT_RCS ADD R_CODEEVENEM_BODACC_PM1 varchar(5) NULL;
 IF OBJECT_ID(N'v2.TYPE_BODACC') IS NULL
     CREATE TABLE v2.TYPE_BODACC (R_TYPEBODACC_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEBODACC_BORDEREAU varchar(3) NULL);
 IF COL_LENGTH('v2.TYPE_BODACC', 'R_TYPEBODACC_TARIF_EN_COURS') IS NULL ALTER TABLE v2.TYPE_BODACC ADD R_TYPEBODACC_TARIF_EN_COURS varchar(1) NULL;
@@ -174,12 +155,10 @@ SET IDENTITY_INSERT rcs.Personne OFF;
 SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (2601006, 2601006, '526010006', NULL, N'DCA26 ZETA SARL');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-VALUES (2601006, 2601006, 'B1', '2001B26006', '526010006', '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+VALUES (2601006, 2601006, 'B1', '2001B26006', '526010006', '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
     (2603601, 'DI02603601', '41100100', 'DCA26 ALPHA SARL', NULL, 'D', 'PM', 'A', 'CH', 1, 0, 0, 0),
@@ -218,9 +197,9 @@ INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_C
     (2603405, ''21-51'', ''24-51'', ''20240501'', ''R-210bis'', 5), (2603406, ''24-51'', ''26-51'', ''20260302'', ''R-210bis'', 6),
     (2603407, ''21-2'', ''24-2'', ''20240501'', ''R-102'', 5), (2603408, ''24-2'', ''26-2'', ''20260302'', ''R-102'', 6),
     (2603409, ''21-141'', ''24-141'', ''20240501'', ''R-605'', 5), (2603410, ''24-141'', ''26-141'', ''20260302'', ''R-605'', 6);
-IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = ''DCA'')
-    INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL) VALUES (''DCA'', NULL);
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM1 = ''C0331'' WHERE R_CODEEVENEM_VALEUR = ''DCA'';
+IF NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = ''DCA'')
+    INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie) VALUES (''DCA'', NULL);
+UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''C0331'' WHERE Code = ''DCA'';
 INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''C0331'', ''6'');
 INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT) VALUES (''6'', ''Dépôt des comptes annuels'', 25.00);';
 
@@ -282,12 +261,10 @@ IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LIBELLE_DOCUMENT') IS NULL ALTER TA
 IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_IMPRESSION') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_IMPRESSION bit NOT NULL DEFAULT (1);
 IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_TYPE_PAPIER') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_TYPE_PAPIER varchar(16) NULL;
 IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_NATURE_EDITION') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_NATURE_EDITION varchar(32) NULL;
-IF COL_LENGTH('v2.CODE_EVENEMENT_RCS', 'R_CODEEVENEM_BODACC_CATEGORIE_PM') IS NULL ALTER TABLE v2.CODE_EVENEMENT_RCS ADD R_CODEEVENEM_BODACC_CATEGORIE_PM varchar(5) NULL;
 IF COL_LENGTH('v2.CODE_TARIF_BODACC', 'R_CODETARIFB_MONNAIE') IS NULL ALTER TABLE v2.CODE_TARIF_BODACC ADD R_CODETARIFB_MONNAIE varchar(3) NULL;
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_DENOMINATION_USAGE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_DENOMINATION_USAGE varchar(max) NULL;
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_SIGLE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_SIGLE varchar(128) NULL;
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_CLOTURE_STATUTAIRE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_CLOTURE_STATUTAIRE varchar(4) NULL;
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_DEROGATION_CLOTURE') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_DEROGATION_CLOTURE bit NULL;
 INSERT INTO soc.Reglage (Code, Libelle, Valeur)
 SELECT c, 'Banc EcransGeneresBase lot 4 (plan-0b5d53ce)', v FROM (VALUES ('DCA_EDITION', '1'), ('DCA_IMP_BNUM', '1')) AS r (c, v)
 WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);
@@ -307,12 +284,10 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES
     (2601007, 2601007, '526010007', NULL, N'DCA26 ETA SARL', 2603507);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-VALUES (2601007, 2601007, 'B1', '2001B26007', '526010007', '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+VALUES (2601007, 2601007, 'B1', '2001B26007', '526010007', '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 -- Lot 19 du plan-0b5d53ce : recu_prov, le recu de l encaissement (PROC_FACTURE.cs:313, CreateDemandeEditionByParametreGeneration(...,
 -- "recu_prov", "Reçu de provision", "ENCAISSEMENT", ...)), aux colonnes de RIG_DEV (PARAMETRE_EDITION, lu le 04/12/2026 : libelle
 -- « Recu de provision », FUSION_RIG, maquette LOT2_RECU, processus EDIT_RECU, source ENCAISSEMENT, impression 1, recto verso 0,
@@ -325,10 +300,11 @@ IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = ''SARL26O'')
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DENOMINATION_USAGE, INSPM_SIGLE, INSPM_CLOTURE_STATUTAIRE) VALUES
     (2601007, ''SARL26O'', ''DCA26 ETA SARL'', ''ETA'', ''3112'');
 UPDATE v2.INSCRIT_PM SET INSPM_DENOMINATION_USAGE = ''DCA26 EPSILON SAS'' WHERE INSPM_ID_DSRCS = 2601005;
-INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_NUM_ORDRE, EXRCC_TYPE_EXERCICE, EXRCC_DEPOSE, EXRCC_ETAT_DCA,
-    EXRCC_ETAT_INFO, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA, EXRCC_DEROGATION_CLOTURE) VALUES
-    (2601141, ''20250630'', 2601007, 1, ''2'', 0, ''00'', ''1'', NULL, NULL, 0);
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_CATEGORIE_PM = ''DCA'' WHERE R_CODEEVENEM_VALEUR = ''DCA'';
+SET IDENTITY_INSERT rcs.Exercice ON;
+INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, Ordre, TypeExercice, EstDepose, EtatDca, IdDiligence, IdDemandeReclamation, EstClotureDerogatoire) VALUES
+    (2601141, ''20250630'', 2601007, 1, ''2'', 0, ''00'', NULL, NULL, 0);
+SET IDENTITY_INSERT rcs.Exercice OFF;
+UPDATE rcs.TypeEvenementRegistre SET CategorieBodaccMorale = ''DCA'' WHERE Code = ''DCA'';
 UPDATE v2.CODE_TARIF_BODACC SET R_CODETARIFB_MONNAIE = ''EUR'' WHERE R_CODETARIFB_VALEUR = ''6'';
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE,
     PRMED_CODE_PROCESSUS, PRMED_IMPRESSION, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_RECTO_VERSO, PRMED_TYPE_PAPIER, PRMED_CODE_ENTITE_SOURCE,
@@ -381,13 +357,10 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, 
     (2606001, 2606001, '526066001', NULL, N'DCA26 THETA SARL', 2606501), (2606002, 2606002, '526066002', NULL, N'DCA26 IOTA SARL', 2606502),
     (2606003, 2606003, '526066003', NULL, N'DCA26 KAPPA SARL', 2606503);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-SELECT v.Id, v.Id, 'B1', v.Numero, v.Siren, '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (2606001, '2001B26601', '526066001'), (2606002, '2001B26602', '526066002'), (2606003, '2001B26603', '526066003')) AS v (Id, Numero, Siren);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', v.Numero, v.Siren, '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0 FROM (VALUES (2606001, '2001B26601', '526066001'), (2606002, '2001B26602', '526066002'), (2606003, '2001B26603', '526066003')) AS v (Id, Numero, Siren);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
     (2606602, 'DI02606602', '41100100', 'dca26 iota s.a.r.l.', NULL, 'D', 'PM', 'S', 'CH', 1, 0, 0, 0),
@@ -408,9 +381,10 @@ SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs
     (2606201, NULL, ''SDCA'', ''1'', ''1''); SET IDENTITY_INSERT rcs.Diligence OFF;
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance, EstFacturee) VALUES
     (2606251, 2606201, 1, ''20260415'', NULL, ''S'', 0), (2606252, 2606201, 2, ''20260515'', NULL, ''S'', 0); SET IDENTITY_INSERT rcs.Relance OFF;
-INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_NUM_ORDRE, EXRCC_TYPE_EXERCICE, EXRCC_DEPOSE, EXRCC_ETAT_DCA,
-    EXRCC_ETAT_INFO, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA) VALUES
-    (2606101, ''20251231'', 2606001, 1, ''2'', 0, ''00'', ''1'', 2606201, NULL);
+SET IDENTITY_INSERT rcs.Exercice ON;
+INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, Ordre, TypeExercice, EstDepose, EtatDca, IdDiligence, IdDemandeReclamation) VALUES
+    (2606101, ''20251231'', 2606001, 1, ''2'', 0, ''00'', 2606201, NULL);
+SET IDENTITY_INSERT rcs.Exercice OFF;
 INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
     ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
     (2606121, ''26-RCSDCA1'', ''Relance n° 1 pour non dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', ''26-RCSDCA1'', 2300191),
@@ -444,13 +418,10 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES
     (2606004, 2606004, '526066004', NULL, N'DCA26 LAMBDA SARL', 2606504), (2606005, 2606005, '526066005', NULL, N'DCA26 MU SARL', 2606505);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-SELECT v.Id, v.Id, 'B1', v.Numero, v.Siren, '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (2606004, '2001B26604', '526066004'), (2606005, '2001B26605', '526066005')) AS v (Id, Numero, Siren);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', v.Numero, v.Siren, '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0 FROM (VALUES (2606004, '2001B26604', '526066004'), (2606005, '2001B26605', '526066005')) AS v (Id, Numero, Siren);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER ON;
 INSERT INTO v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_ID_RRAFA, RRAFA_DATE_CREATION, RRAFA_ID_DSRCS, RRAFA_ID_DMND, RRAFA_ID_EXRCC, RRAFA_CODE_PROSS,
     RRAFA_CODE_ETAT, RRAFA_NUMERO_FACTURE, RRAFA_ID_NINSC, RRAFA_MODE_ENVOI) VALUES
@@ -469,9 +440,10 @@ SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs
     (2606204, NULL, ''SDCA'', ''1'', ''1''); SET IDENTITY_INSERT rcs.Diligence OFF;
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance, EstFacturee) VALUES
     (2606253, 2606204, 1, ''20260415'', NULL, ''S'', 0), (2606254, 2606204, 2, ''20260515'', NULL, ''S'', 0); SET IDENTITY_INSERT rcs.Relance OFF;
-INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_NUM_ORDRE, EXRCC_TYPE_EXERCICE, EXRCC_DEPOSE, EXRCC_ETAT_DCA,
-    EXRCC_ETAT_INFO, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA) VALUES
-    (2606104, ''20251231'', 2606004, 1, ''2'', 0, ''00'', ''1'', 2606204, NULL);
+SET IDENTITY_INSERT rcs.Exercice ON;
+INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, Ordre, TypeExercice, EstDepose, EtatDca, IdDiligence, IdDemandeReclamation) VALUES
+    (2606104, ''20251231'', 2606004, 1, ''2'', 0, ''00'', 2606204, NULL);
+SET IDENTITY_INSERT rcs.Exercice OFF;
 INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
     ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
     (2606125, ''26-RCDCAREC'', ''Réclamation sur un dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', ''26-RCDCAREC'', 2300191),
@@ -499,13 +471,10 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES
     (2606006, 2606006, '526066006', NULL, N'DCA26 NU SARL', 2606506), (2606007, 2606007, '526066007', NULL, N'DCA26 XI SARL', 2606507);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-SELECT v.Id, v.Id, 'B1', v.Numero, v.Siren, '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (2606006, '2001B26606', '526066006'), (2606007, '2001B26607', '526066007')) AS v (Id, Numero, Siren);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', v.Numero, v.Siren, '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0 FROM (VALUES (2606006, '2001B26606', '526066006'), (2606007, '2001B26607', '526066007')) AS v (Id, Numero, Siren);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER ON;
 INSERT INTO v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_ID_RRAFA, RRAFA_DATE_CREATION, RRAFA_ID_DSRCS, RRAFA_ID_DMND, RRAFA_ID_EXRCC, RRAFA_CODE_PROSS,
     RRAFA_CODE_ETAT, RRAFA_NUMERO_FACTURE, RRAFA_ID_NINSC, RRAFA_MODE_ENVOI) VALUES
@@ -565,8 +534,6 @@ IF COL_LENGTH('v2.DEMAT_DCA', 'DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE') IS N
 IF COL_LENGTH('v2.DEMAT_DCA', 'DMTDCA_ARCHIVAGE_ETAT') IS NULL ALTER TABLE v2.DEMAT_DCA ADD DMTDCA_ARCHIVAGE_ETAT varchar(2) NULL;
 IF COL_LENGTH('v2.DEMAT_DCA', 'DMTDCA_TYPE_COMPTE') IS NULL ALTER TABLE v2.DEMAT_DCA ADD DMTDCA_TYPE_COMPTE varchar(5) NULL;
 IF COL_LENGTH('v2.DEMAT_DCA', 'DMTDCA_XMLT') IS NULL ALTER TABLE v2.DEMAT_DCA ADD DMTDCA_XMLT nvarchar(max) NULL;
-IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_PRESENTATION_SIMPLIFIEE') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_PRESENTATION_SIMPLIFIEE bit NULL;
-IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_ID_DMTDCA') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_ID_DMTDCA int NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_TEXTE_PARAMETRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_TEXTE_PARAMETRE varchar(4000) NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_FACTURE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_FACTURE bit NULL;
 INSERT INTO soc.Reglage (Code, Libelle, Valeur)
@@ -583,14 +550,11 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, 
     (2601010, 2601010, '526010010', NULL, N'DCA26 KAPPA SAS', 2603501), (2601011, 2601011, '526010011', NULL, N'DCA26 LAMBDA SAS', 2603501),
     (2601012, 2601012, '526010012', NULL, N'DCA26 MU SAS', 2603501), (2601013, 2601013, '526010013', NULL, N'DCA26 NU SAS', 2603501);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateRadiation)
-SELECT v.Id, v.Id, 'B1', '2001B26' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Siren, '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, v.Radie
-FROM (VALUES (2601008, '526010008', NULL), (2601009, '526010009', NULL), (2601010, '526010010', NULL), (2601011, '526010011', NULL),
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation)
+SELECT v.Id, v.Id, 'B1', '2001B26' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Siren, '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0, v.Radie FROM (VALUES (2601008, '526010008', NULL), (2601009, '526010009', NULL), (2601010, '526010010', NULL), (2601011, '526010011', NULL),
              (2601012, '526010012', CAST('20260630' AS date)), (2601013, '526010013', NULL)) AS v (Id, Siren, Radie);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.CODE_MOTIF (R_CODEMOTIF_VALEUR, R_CODEMOTIF_LIBELLE_ECRAN, R_CODEMOTIF_DEVELOPPE_EDIT, R_CODEMOTIF_UTILISABLE_SAISIE,
     R_CODEMOTIF_DCA_RECL, R_CODEMOTIF_DCA_REF)
@@ -611,9 +575,9 @@ INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTD
     (2605201, 2605101, ''INPI_DCA'', ''2025'', NULL, ''INPI'', 1, 0, 0, ''bilan-kappa.pdf'', NULL, ''DCA'',
      N''{"annualAccount":{"siren":"526010010","companyName":"DCA26 KAPPA SAS","content":{"comptesAnnuels":{"dateCloture":"2025-12-31","niveauConfidentialite":1}}}}''),
     (2605202, 2605102, ''INPI_DCA'', ''2025'', ''20251231'', ''INPI'', 1, 0, 0, ''bilan-lambda.pdf'', ''confi-lambda.pdf'', ''DCA'', NULL);
-IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = ''DCACO'')
-    INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL) VALUES (''DCACO'', NULL);
-UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM1 = ''C0331'', R_CODEEVENEM_BODACC_CATEGORIE_PM = ''DCA'' WHERE R_CODEEVENEM_VALEUR = ''DCACO'';
+IF NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = ''DCACO'')
+    INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie) VALUES (''DCACO'', NULL);
+UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''C0331'', CategorieBodaccMorale = ''DCA'' WHERE Code = ''DCACO'';
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE,
     PRMED_CODE_PROCESSUS, PRMED_IMPRESSION, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_RECTO_VERSO, PRMED_TYPE_PAPIER, PRMED_CODE_ENTITE_SOURCE,
     PRMED_NATURE_EDITION)
@@ -698,13 +662,10 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, 
     (2601014, 2601014, '526010014', NULL, N'DCA26 OMICRON SAS', 2603501), (2601015, 2601015, '526010015', NULL, N'DCA26 PI SAS', 2603501),
     (2601016, 2601016, '526010016', NULL, N'DCA26 RHO SAS', 2603501);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-SELECT v.Id, v.Id, 'B1', '2001B26' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Siren, '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (2601014, '526010014'), (2601015, '526010015'), (2601016, '526010016')) AS v (Id, Siren);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', '2001B26' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Siren, '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0 FROM (VALUES (2601014, '526010014'), (2601015, '526010015'), (2601016, '526010016')) AS v (Id, Siren);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
 -- ADCA : la diligence de la lettre d''avertissement, que le depot ecrit (EcrivainComptesAnnuels).
 INSERT INTO rcs.NatureDiligence (Code) SELECT v.c FROM (VALUES (''ADCA''), (''SDBE''), (''SDCA'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence AS x WHERE x.Code = v.c);
@@ -732,10 +693,11 @@ SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance, IdInstance) VALUES
     (2601254, 2601204, 2, ''20261001'', NULL, ''IDCA'', 2601901), (2601255, 2601205, 2, ''20261001'', NULL, ''IDCA'', 2601902),
     (2601256, 2601206, 2, ''20261001'', NULL, ''IDCA'', 2601903); SET IDENTITY_INSERT rcs.Relance OFF;
-INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_NUM_ORDRE, EXRCC_TYPE_EXERCICE, EXRCC_DEPOSE, EXRCC_ETAT_DCA,
-    EXRCC_ETAT_INFO, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA) VALUES
-    (2601171, ''20241231'', 2601014, 1, ''1'', 0, ''44'', ''1'', 2601204, NULL), (2601172, ''20241231'', 2601015, 1, ''1'', 0, ''44'', ''1'', 2601205, NULL),
-    (2601173, ''20241231'', 2601016, 1, ''1'', 0, ''44'', ''1'', 2601206, NULL);
+SET IDENTITY_INSERT rcs.Exercice ON;
+INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, Ordre, TypeExercice, EstDepose, EtatDca, IdDiligence, IdDemandeReclamation) VALUES
+    (2601171, ''20241231'', 2601014, 1, ''1'', 0, ''44'', 2601204, NULL), (2601172, ''20241231'', 2601015, 1, ''1'', 0, ''44'', 2601205, NULL),
+    (2601173, ''20241231'', 2601016, 1, ''1'', 0, ''44'', 2601206, NULL);
+SET IDENTITY_INSERT rcs.Exercice OFF;
 INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION) VALUES (2601951, ''20261001''), (2601952, ''20261001''), (2601953, ''20261001'');
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_ID_AFFRE, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_SAISINE_GREFFE, INSTN_CODE_AFFAIRE,
     INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE, INSTN_NUMERO_SOURCE, INSTN_NOTE_AUDIENCE) VALUES
@@ -790,13 +752,11 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
     (2601020, 2601020, '526010020', NULL, N'DCA26 SIGMA SARL'), (2601021, 2601021, '526010021', NULL, N'DCA26 TAU SARL');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-VALUES (2601020, 2601020, 'B1', '2001B26020', '526010020', '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-       (2601021, 2601021, 'B1', '2001B26021', '526010021', '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+VALUES (2601020, 2601020, 'B1', '2001B26020', '526010020', '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0),
+       (2601021, 2601021, 'B1', '2001B26021', '526010021', '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 -- Les tables des dirigeants, a la forme de PROC_DBE_INJ.sql (joue avant) : sans effet s'il les a creees.
 IF OBJECT_ID(N'v2.DIRIGEANT') IS NULL
     CREATE TABLE v2.DIRIGEANT (DRGNT_ID_DRGNT int NOT NULL PRIMARY KEY, DRGNT_ID_DSRCS int NULL, DRGNT_NUM_ORDRE int NOT NULL,

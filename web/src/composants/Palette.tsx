@@ -48,6 +48,7 @@ import {
   ChoixGreffes, clicFiche, compteNationale, correspondanceExpliquee, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe,
   EtatNationale, regroupeLisible, sirenLisible, SuiteNationale, useRechercheNationale,
 } from '../accueil/RechercheNationale'
+import { IconeMenu } from '../accueil/IconeMenu'
 import type { AnnonceBodacc } from '../ecrans/EcranBodacc'
 import { dateCourte } from '../criteres'
 import { useAnnoncesCherchees } from '../ecrans/annoncesBodacc'
@@ -739,7 +740,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
       break
     case 'ecran':
       corps = <>
-        <Picto nom="ecran" />
+        <IconeMenu ecran={e.e.code} classe="rig-palette__vue" />
         <span className="rig-palette__texte">
           <span className="rig-palette__t1"><Surligne texte={e.e.libelle} saisie={saisie} /></span>
           <span className="rig-palette__t2">Ecran de RIG</span>
@@ -870,7 +871,7 @@ function Jauge({ jours, sur, depasse }: { jours: number, sur: number, depasse: b
 function Apercu({ element: e, vue, plan, chercher, gestes }: {
   element: Element, vue: PaletteVue, plan: GestePlan, chercher: (texte: string) => void, gestes: Geste[],
 }) {
-  let tete: { picto: string, num?: string, quoi: string, pour?: string, detail?: ReactNode }
+  let tete: { picto: string, /** Le code d'un ecran : sa propre icone, a la place du picto. */ vue?: string, num?: string, quoi: string, pour?: string, detail?: ReactNode }
   let corps: ReactNode = null
   switch (e.sorte) {
     case 'action':
@@ -908,7 +909,7 @@ function Apercu({ element: e, vue, plan, chercher, gestes }: {
       break
     }
     case 'ecran':
-      tete = { picto: 'ecran', quoi: e.e.libelle, detail: 'Ecran de RIG' }
+      tete = { picto: 'ecran', vue: e.e.code, quoi: e.e.libelle, detail: 'Ecran de RIG' }
       break
     case 'element':
       tete = { picto: e.el.piece ? 'doc' : 'aff', quoi: e.el.libelle, detail: `${e.el.lieu ? `${e.el.lieu} · ` : ''}${vue.dossierDesPieces}` }
@@ -968,7 +969,7 @@ function Apercu({ element: e, vue, plan, chercher, gestes }: {
   }
   return <>
     <div className="rig-palette__titre">Apercu</div>
-    <div className="rig-palette__an"><Picto nom={tete.picto} />{tete.num && <span className="rig-palette__num">{tete.num}</span>}</div>
+    <div className="rig-palette__an">{tete.vue ? <IconeMenu ecran={tete.vue} classe="rig-palette__vue" /> : <Picto nom={tete.picto} />}{tete.num && <span className="rig-palette__num">{tete.num}</span>}</div>
     <div className="rig-palette__aq">{tete.quoi}{tete.pour && <b>{tete.pour}</b>}</div>
     {tete.detail && <div className="rig-palette__ad">{tete.detail}</div>}
     {corps}

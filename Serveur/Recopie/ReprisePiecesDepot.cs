@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.EcransGeneres;
 
 namespace RigV3.Serveur.Recopie;
 
-/// <summary>La recopie conserve ACTDP_GUID_VIDIGED et GED_RIG, y compris les références sans octets.
+/// <summary>La recopie conserve le GUID de la pièce de l'acte (rcs.ActeDepose.GuidDocument) et GED_RIG, y compris les références sans octets.
 /// Complément hors ligne depuis l'export de test du greffe (GUID.pdf, comme OracleV2/SocleInpi.cs).
 /// Aucun chemin de l'ancienne GED n'est consulté pendant la transmission.</summary>
 public static class ReprisePiecesDepot
@@ -22,9 +22,9 @@ public static class ReprisePiecesDepot
 
         var actes = new List<(int Id, Guid Guid)>();
         await using (var cmd = new SqlCommand("""
-            SELECT ACTDP_ID_ACDPS, ACTDP_GUID_VIDIGED FROM v2.ACTE_DEPOSE
-            WHERE ACTDP_INPI_ETAT = '1' AND ACTDP_COMMANDABLE = 1 AND ACTDP_GUID_VIDIGED IS NOT NULL
-            ORDER BY ACTDP_ID_ACDPS
+            SELECT Id, GuidDocument FROM rcs.ActeDepose
+            WHERE EtatInpi = '1' AND EstCommandable = 1 AND GuidDocument IS NOT NULL
+            ORDER BY Id
             """, v3))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) actes.Add((r.GetInt32(0), r.GetGuid(1)));
@@ -99,8 +99,8 @@ public static class ReprisePiecesDepot
     private static async Task<bool> VerifierAsync(SqlConnection v3, SqlTransaction? tx, int acte, Guid guid, byte[] pdf, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT ACTDP_VIDI_TAILLE_DOC, ACTDP_EMPREINTE_MD5, ACTDP_PAGE_GARDE FROM v2.ACTE_DEPOSE
-            WHERE ACTDP_ID_ACDPS = @acte AND ACTDP_GUID_VIDIGED = @guid
+            SELECT TailleDocument, EmpreinteMd5, AvecPageGarde FROM rcs.ActeDepose
+            WHERE Id = @acte AND GuidDocument = @guid
             """, v3, tx);
         cmd.Parameters.AddWithValue("@acte", acte);
         cmd.Parameters.AddWithValue("@guid", guid);

@@ -42,6 +42,10 @@ public static class RoutesSocleDemandes
     /// <summary>« Modifier une demande » (PROCESSUS_ET_FONCTIONALITE de RIG_DEV, PROCVB6).</summary>
     public const string FonctionModifier = "MDEMANDE";
 
+    /// <summary>« Modification d'une demande » (PROCVB6), la CORRECTION : plus de champs que « Modifier », et les etats qu'elle seule rouvre
+    /// (lot 4 du plan-9ec7f16d, 23/12/2026 ; Serveur/Socle/Demandes/CorrectionDemandeV2.cs).</summary>
+    public const string FonctionCorriger = "XDEMANDE";
+
     /// <summary>« Visualiser le rapport general d'une demande » (PROCVB6).</summary>
     public const string FonctionRapport = "RAP_DEM";
 
@@ -56,7 +60,11 @@ public static class RoutesSocleDemandes
 }
 
 /// <summary>Une demande designee par son numero (DMND_NUM_DEMANDE).</summary>
-public sealed record DemandeVisee(string Numero);
+public sealed record DemandeVisee(string Numero)
+{
+    /// <summary>La fiche de « Corriger » (XDEMANDE) plutot que celle de « Modifier » : ses etats et ses champs propres.</summary>
+    public bool Correction { get; init; }
+}
 
 /// <summary>Un etat que la demande peut prendre (ETAT_DEMANDE : valeur, libelle de l'ecran).</summary>
 public sealed record EtatPossible(string Valeur, string Libelle);
@@ -71,14 +79,29 @@ public sealed record EtatPossible(string Valeur, string Libelle);
 public sealed record FicheDemande(string Numero, string Nom, string Libelle, string LibelleEcran, string Dossier, string Liaison,
                                   string Processus, string ProcessusLibelle, string Etat, string EtatLibelle, bool EnCours, string EnCoursPar,
                                   string Agent, DateTime? Creation, DateTime? Validation, EtatPossible[] EtatsPossibles, bool ProcessusModifiable,
-                                  bool PeutCorriger, string Empreinte, bool SaisieGardee);
+                                  bool PeutCorriger, string Empreinte, bool SaisieGardee)
+{
+    /// <summary>Les champs que seule « Corriger » montre (X_DMND) ; null dans la fiche de « Modifier ».</summary>
+    public ChampsCorrection? Correction { get; init; }
+}
+
+/// <summary>
+/// Les champs propres a « Corriger » (XDEMANDE, operation X_DMND) : les numeros (DMND_LES_NUMEROS), le poste (DMND_NOM_UTILISATEUR), les cases
+/// « Demande saisie par arrivée », « Edition », « Demande en cours », et l'inhibition avec sa raison (DMND_INHIBEE, DMND_TEXTE_INHIBITEUR : une
+/// demande interrompue, en attente ou en reclamation, reprise sans sa saisie). Dans une correction, null = inchange.
+/// </summary>
+public sealed record ChampsCorrection(string? LesNumeros, string? Poste, bool? ArriveeSaisie, bool? Edition, bool? EnCours, bool? Inhibee, string? RaisonInhibition);
 
 /// <summary>
 /// La correction d'une demande (TRA-001). Un champ null n'est pas touche ; une chaine vide l'efface. <paramref name="Empreinte"/> :
 /// celle de la fiche lue (une demande modifiee depuis est refusee).
 /// </summary>
 public sealed record CorrectionDemande(string Numero, string Empreinte, string? Nom = null, string? Libelle = null, string? LibelleEcran = null,
-                                       string? Dossier = null, string? Liaison = null, string? Processus = null, string? Etat = null);
+                                       string? Dossier = null, string? Liaison = null, string? Processus = null, string? Etat = null)
+{
+    /// <summary>« Corriger » (XDEMANDE) et ses champs propres ; null : « Modifier » (MDEMANDE).</summary>
+    public ChampsCorrection? Correction { get; init; }
+}
 
 /// <summary>Ce qu'un geste sur une demande a donne : <paramref name="Fait"/> faux = refuse, rien n'est ecrit ; la fiche relue apres.</summary>
 public sealed record ResultatDemande(bool Fait, string Message)

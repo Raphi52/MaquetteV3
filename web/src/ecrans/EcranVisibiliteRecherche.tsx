@@ -16,7 +16,12 @@
 // « Toute la colonne » reglent toujours la ligne ou la colonne ENTIERE, greffes masques compris : c'est ce que leur nom promet. Leur
 // choix des familles a un bouton « Tout » / « Aucun » (BarreChoixMultiples) avant « Appliquer ».
 
+//
+// UNE SAISIE COMMENCEE NE SE PERD PAS (plan-faba250a, lot 9, 22/12/2026) : les familles cochees pour toute une ligne ou une colonne, pas encore
+// appliquees, reviennent apres la fermeture du programme. Une case de la grille s'ecrit au clic : il n'y a rien a en garder.
+
 import { useCallback, useEffect, useState } from 'react'
+import { useBrouillon, useRepere } from '../brouillons'
 import { BarreChoixMultiples, normaliser } from '../composants/ListeModerne'
 import { appeler } from '../pont'
 
@@ -119,10 +124,14 @@ function Case({ quiCherche, vu, regle, familles, inactif, deplie, onDeplier, onR
 
 /** Le reglage commun d'une ligne ou d'une colonne : les groupes coches, appliques a toutes ses cases hors diagonale. */
 function ToutUnGreffe({ sens, greffe, familles, inactif, onAppliquer }: {
-  sens: 'ligne' | 'colonne'; greffe: string; familles: FamilleTypes[]; inactif: boolean; onAppliquer: (types: string[]) => void
+  sens: 'ligne' | 'colonne'; greffe: string; familles: FamilleTypes[]; inactif: boolean; onAppliquer: (types: string[]) => Promise<boolean>
 }) {
-  const [ouvert, setOuvert] = useState(false)
-  const [choisis, setChoisis] = useState<string[]>([])
+  const [ouvert, setOuvert] = useRepere(`${sens} ${greffe} ouverte`, false)
+  const [choisis, setChoisis] = useBrouillon<string[]>(`${sens} ${greffe}`, [])
+  /** Appliquees, les familles sont oubliees ; refusees, elles restent cochees. */
+  const appliquer = async () => {
+    if (await onAppliquer(familles.filter((f) => choisis.includes(f.nom)).flatMap((f) => f.types))) { setChoisis([]); setOuvert(false) }
+  }
   const titre = sens === 'ligne' ? 'Toute la ligne' : 'Toute la colonne'
   return (
     <span className="rig-visibilite__tout">
@@ -136,8 +145,7 @@ function ToutUnGreffe({ sens, greffe, familles, inactif, onAppliquer }: {
             <Coche key={f.nom} libelle={f.nom} coche={choisis.includes(f.nom)} inactif={false}
                    onChange={() => setChoisis(choisis.includes(f.nom) ? choisis.filter((c) => c !== f.nom) : [...choisis, f.nom])} />
           ))}
-          <button className="rig-bouton rig-bouton--fort"
-                  onClick={() => { onAppliquer(familles.filter((f) => choisis.includes(f.nom)).flatMap((f) => f.types)); setOuvert(false) }}>
+          <button className="rig-bouton rig-bouton--fort" disabled={inactif} onClick={() => void appliquer()}>
             Appliquer
           </button>
         </span>
@@ -160,10 +168,15 @@ export function EcranVisibiliteRecherche() {
   }, [])
   useEffect(() => lire(), [lire])
 
-  const regler = (reglages: ReglageVisibilite[]) => {
-    if (reglages.length === 0) return
+  /** Vrai : les regles sont ecrites. */
+  const regler = async (reglages: ReglageVisibilite[]): Promise<boolean> => {
+    if (reglages.length === 0) return true
     setEnCours(true)
-    void appeler<VueVisibilite>('EcranVisibiliteRecherche.Modifier', reglages).then((v) => { setVue(v); setEnCours(false) })
+    try {
+      const v = await appeler<VueVisibilite>('EcranVisibiliteRecherche.Modifier', reglages)
+      setVue(v)
+      return v.mode === 'serveur' && !v.refus
+    } finally { setEnCours(false) }
   }
 
   const m = vue?.matrice ?? null
@@ -174,7 +187,7 @@ export function EcranVisibiliteRecherche() {
   const deplier = (cle: string) => setDeplies(deplies.includes(cle) ? deplies.filter((d) => d !== cle) : [...deplies, cle])
 
   return (
-    <div className="rig-proc__corps rig-proc__corps--simple" data-hors-saisie="">
+    <div className="rig-proc__corps rig-proc__corps--simple" data-saisie-tenue="">
       <section className="rig-visibilite rig-zone rig-panneau">
         <div className="rig-zone__titre">Qui voit quoi</div>
         <p className="rig-visibilite__aide">
@@ -221,7 +234,7 @@ export function EcranVisibiliteRecherche() {
                     {montres.map((v) => (
                       <Case key={v} quiCherche={q} vu={v} regle={regleDe(q, v)} familles={m.familles} inactif={inactif}
                             deplie={deplies.includes(`${q}>${v}`)} onDeplier={() => deplier(`${q}>${v}`)}
-                            onRegler={(types) => regler([{ quiCherche: q, vu: v, types }])} />
+                            onRegler={(types) => void regler([{ quiCherche: q, vu: v, types }])} />
                     ))}
                   </tr>
                 ))}

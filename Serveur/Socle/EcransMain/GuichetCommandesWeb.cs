@@ -58,8 +58,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     (GRPAR_COMPTE_CLT_DIVERS, sinon 41100100), adresse par défaut recopiée (CreationPcV2.AjouterAdresseClientAsync), l'agent rattaché
 ///     (rec.Client.IdCompteRattachement, comme EcritureClients) ; la RECHERCHE (RechercherClientsService.cs, ClientRepository.cs) : deux
 ///     caractères au moins, début du nom ou abrégé égal, clients actifs, 30 au plus.
-/// NON REPRIS (nommés) : les ÉDITIONS de la saisie (EditionValidationCommandeWeb.EditerLotAsync : documents sur chaque LPLURI, lettre sur
-/// la REQUI) et leur mail -- la validation est écrite, le message le dit (EcritureCommandesWeb.NonEditable) ; le certificat de
+///   - LES ÉDITIONS (EditionValidationCommandeWeb.EditerLotAsync) : les documents sur chaque LPLURI, la lettre et la facture sur la REQUI, par
+///     l'écrivain du REQUI que la saisie partage avec « Réquisitions » (EcritureDocumentsRequi.cs) ; un échec ne défait pas la validation et se dit.
+/// NON REPRIS (nommés) : le mail des documents de la saisie ; le certificat de
 /// non-opposition (contrôle de délivrance, lot 8 du plan) et les non-inscrits (lot 4) refusent ; la décomposition de la voie d'un
 /// client tapé (procédure V2 RigInsertAdresseBaseEx : la V3 garde la voie telle que tapée, comme EcrivainNonInscrits).
 /// TRACE : famille « demande » (la saisie), « client » (le client retenu).
@@ -127,8 +128,8 @@ public static class GuichetCommandesWeb
     /// (Facture_AReprendre de NéoRIG, sans la fenêtre V2 que la V3 n'ouvre pas).</summary>
     public static string FactureAReprendre(string bandeau, string cause) => $"{bandeau} Facture non faite : la demande reste ouverte, à facturer depuis l'écran Factures ({cause}).";
 
-    /// <summary>Ce que la V3 ne fait pas encore après la validation d'une saisie : ses éditions (EditionValidationErrors.NonEditable).</summary>
-    public static readonly string SansEditions = EcritureCommandesWeb.NonEditable("RIG v3 n'édite pas encore les documents d'une saisie au guichet");
+    /// <summary>Les documents de la saisie posés dans la file des éditions.</summary>
+    public static string Editees(int nombre) => $"{nombre} document(s) dans la file des éditions.";
 
     // ------------------------------------------------------------------------- 1. CRÉER UNE COMMANDE AU GUICHET
 
@@ -449,11 +450,11 @@ public static class GuichetCommandesWeb
             if (etat == "S") return IssueGeste.Refuser(SaisieIncomplete);
             if (etat is not ("A" or "T")) return IssueGeste.Refuser(EcritureCommandesWeb.DejaTraitee);
             if (demande != requi) return IssueGeste.Refuser(DemandesDifferentes);
-            await using (var r = await geste.LireAsync("SELECT NumeroGestion, IdEntreprise FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", d.Dossier)))
+            await using (var r = await geste.LireAsync("SELECT NumeroGestion, IdIdentite FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", d.Dossier)))
             {
                 if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(EcritureCommandesWeb.CibleDisparue);
                 lus.Add(new DossierLu(d, d.Commande.Value, etat, FormeLigne.Texte(r, "NumeroGestion").Trim(),
-                                      r["IdEntreprise"] is DBNull ? null : Convert.ToInt32(r["IdEntreprise"], CultureInfo.InvariantCulture)));
+                                      r["IdIdentite"] is DBNull ? null : Convert.ToInt32(r["IdIdentite"], CultureInfo.InvariantCulture)));
             }
         }
         string numeroRequi;
@@ -558,9 +559,10 @@ public static class GuichetCommandesWeb
                 }
             }
         }
-        // Les éditions de la saisie ne sont pas reprises : la validation est écrite, le message le dit, toujours en avertissement (une suite
-        // qui n'aboutit pas, décision du lot 2 du plan ; CommandesWebViewModel.cs:1782-1786 : EditerLotAsync en échec -> Avertissement).
-        message = $"{message} {SansEditions}";
+        // Une édition qui échoue ne défait pas la saisie validée : elle se dit (CommandesWebViewModel.cs:1782-1786, EditerLotAsync en échec -> Avertissement).
+        var (documents, echecEdition) = await EditerAsync(geste, lus, lpluris, requi, numeroRequi, infoDestinataire, toque, !clients.RemiseAuGuichet,
+                                                          numeroFacture is not null, operateur, ct);
+        message = $"{message} {echecEdition ?? Editees(documents.Count)}";
 
         var ids = lus.Select(l => l.Commande.ToString(CultureInfo.InvariantCulture)).Append(numeroRequi);
         if (numeroFacture is not null) ids = ids.Append(numeroFacture);
@@ -569,9 +571,49 @@ public static class GuichetCommandesWeb
                 new { Requi = numeroRequi, Commandes = lus.Select(l => new { Id = l.Commande, l.Etat }) },
                 new { Requi = numeroRequi, Affaire = affaire, Lpluri = lpluris.Select(l => l.Numero), Commandes = commandes, Facture = facture?.Id,
                       Destinataire = destinataire!.Id, InfoDestinataire = infoDestinataire, clients.SansFacture, clients.RemiseAuGuichet,
-                      Articles = articles, NumeroFacture = numeroFacture })],
+                      Articles = articles, NumeroFacture = numeroFacture, Editions = documents.Select(d => new { d.Modele, d.Nombre }), EchecEdition = echecEdition })],
             [.. ids])
-        { Avertissement = true };
+        { Avertissement = echecEdition is not null || (!clients.SansFacture && numeroFacture is null) };
+    }
+
+    /// <summary>EditerLotAsync : les documents de chaque LPLURI, la lettre et la facture sur la REQUI, derrière un point de sauvegarde ; rend ce
+    /// qui est posé, ou le message qui dit pourquoi rien ne l'est (la saisie, elle, reste validée).</summary>
+    private static async Task<(List<EcritureDocumentsRequi.Document> Documents, string? Echec)> EditerAsync(GesteEnCours geste, List<DossierLu> lus,
+        List<(int Id, string Numero)> lpluris, int requi, string numeroRequi, int? info, bool toque, bool lettre, bool facture, int? operateur, CancellationToken ct)
+    {
+        const string Point = "EditionGuichet";
+        await geste.Transaction.SaveAsync(Point, ct);
+        var poses = new List<EcritureDocumentsRequi.Document>();
+        try
+        {
+            var destinataire = await EcritureDocumentsRequi.LireDestinataireAsync(geste, info, toque, ct);
+            var (sortie, refus) = await EcritureDocumentsRequi.SortieAsync(geste, destinataire, operateur, ct);
+            if (sortie is null) return ([], EcritureCommandesWeb.NonEditable(refus!));
+            poses.AddRange(await EcritureDocumentsRequi.SurLaRequiAsync(geste, sortie, requi, numeroRequi, lettre, facture, ct));
+            for (var i = 0; i < lus.Count; i++)
+            {
+                if (await EcritureDocumentsRequi.LireCibleAsync(geste, false, lus[i].Saisi.Dossier, ct) is not { Entreprise: not null } cible)
+                {
+                    await geste.Transaction.RollbackAsync(Point, ct);
+                    return ([], EcritureCommandesWeb.NonEditable($"l'entreprise du dossier {lus[i].Gestion} est introuvable"));
+                }
+                var d = lus[i].Saisi;
+                poses.AddRange(await EcritureDocumentsRequi.SurLaLpluriAsync(geste, sortie, lpluris[i].Id, lpluris[i].Numero, new(i + 1, cible)
+                {
+                    NonFaillite = d.Certificats.GetValueOrDefault("NonFaillite"), NonRcs = d.Certificats.GetValueOrDefault("NonRcs"),
+                    NonRsac = d.Certificats.GetValueOrDefault("NonRsac"),
+                    DateNonFaillite = geste.Maintenant, DateNonRcs = geste.Maintenant, DateNonRsac = geste.Maintenant,
+                    Inscriptions = [.. EcritureDocumentsRequi.Cases.Where(x => x.Codes.Any(code => d.Types.Any(t => Cases.Any(k => Couvre(k, t) && k.CodesRig.Contains(code)))))
+                                                             .Select(x => (x, d.Quantite))],
+                }, ct));
+            }
+            return (poses, null);
+        }
+        catch (SqlException e)
+        {
+            await geste.Transaction.RollbackAsync(Point, ct);
+            return ([], EcritureCommandesWeb.EchecTechnique(e.Message));
+        }
     }
 
     /// <summary>SaisieGuichetRepository.RattacherDemandeAsync : l'affaire, le dossier RCS, son entreprise (si la base a la colonne), son n° de gestion.</summary>
@@ -591,7 +633,7 @@ public static class GuichetCommandesWeb
     /// défaut structurée (rec.ClientAdresse -> rcs.Adresse) ; null sans adresse. Et la règle des frais postaux (EcrireClientsAsync :208-220) :
     /// le destinataire servi par toque ou boîte (adresse de type T ou B, ou adresse par défaut à type spécial).
     /// </summary>
-    private static async Task<(int? Id, bool Toque)> DestinataireAsync(GesteEnCours geste, ClientChoisiGuichet client, CancellationToken ct)
+    internal static async Task<(int? Id, bool Toque)> DestinataireAsync(GesteEnCours geste, ClientChoisiGuichet client, CancellationToken ct)
     {
         var typesVoie = (await EditionsV2.ColonnesAsync(geste, "ref.TypeVoie", ct)).Contains("Libelle");
         Dictionary<string, object?>? valeurs = null;
@@ -633,7 +675,10 @@ public static class GuichetCommandesWeb
                     ["INFDS_BLOC_ADRESSE"] = Couper(bloc.ToString(), 799), ["INFDS_CLIENT"] = true,
                     ["INFDS_REFERENCES_CLIENT"] = Vide(Couper(client.Reference?.Trim() ?? "", 35)), ["INFDS_ALATTENTION"] = Vide(Couper(client.Attention?.Trim() ?? "", 35)),
                     ["INFDS_ID_ADRBS"] = Convert.ToInt32(r["IdAdresse"], CultureInfo.InvariantCulture), ["INFDS_ID_CLIEN"] = client.Id,
-                    ["INFDS_TYPE_ADRESSE"] = Vide(special),
+                    // Les 4 385 destinataires REQUI de RIG_DEV du 01/01/2025 au 24/03/2026 : « P » sans type spécial, et le code postal à part
+                    // (insertion_infodest, frmRechLET.cs:2926-2940).
+                    ["INFDS_TYPE_ADRESSE"] = Vide(special) ?? "P", ["INFDS_CODE_POSTAL"] = Vide(Couper(T("CodePostal"), 9)),
+                    ["INFDS_BOITE_POSTALE"] = Vide(T("BoitePostale")),
                     // Les DEFAULT de RIG_DEV (INFO_DESTINATAIRE), que la base V3 ne recopie pas (EcritureCommandesWeb.DestinataireAsync).
                     ["INFDS_LOT_PRET"] = false, ["INFDS_LOT_TRANSMIS"] = false,
                 };
@@ -738,7 +783,7 @@ public static class GuichetCommandesWeb
     /// ArticleUtilise.CreateArticleUtilise (taux, débours BODACC, INPI, autres, TTC au centime) ; un titre se déploie en sa composition, chaque
     /// article lié à lui ; un article qui n'est pas un titre suit le dernier titre. Rend le premier code absent : rien ne sera écrit.
     /// </summary>
-    private static async Task<(List<LigneArticle> Lignes, string? Absent)> TarifierAsync(GesteEnCours geste, List<ArticleAFacturer> demandes, CancellationToken ct)
+    internal static async Task<(List<LigneArticle> Lignes, string? Absent)> TarifierAsync(GesteEnCours geste, List<ArticleAFacturer> demandes, CancellationToken ct)
     {
         var lignes = new List<LigneArticle>();
         int? dernierTitre = null;
@@ -750,13 +795,7 @@ public static class GuichetCommandesWeb
             lignes.Add(titre);
             if (article.Type != "TI") continue;
             dernierTitre = lignes.Count - 1;
-            var enfants = new List<(string Code, int Quantite)>();
-            await using (var r = await geste.LireAsync("""
-                SELECT a.ARTCL_CODE_ARTICLE_RIG, ISNULL(c.X_ARTCP_QUANTITE, 0) FROM v2.ARTICLE_COMPOSITION AS c
-                JOIN v2.ARTICLE AS a ON a.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS WHERE c.X_ARTCP_ID_ARTCL_PERE = @id
-                """, ct, new SqlParameter("@id", article.Id)))
-                while (await r.ReadAsync(ct)) enfants.Add((r.GetString(0).Trim(), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture)));
-            foreach (var (codeEnfant, quantite) in enfants)
+            foreach (var (codeEnfant, quantite) in await FacturationV2.CompositionAsync(geste, article.Id, ct))
             {
                 if (await ArticlesTarifaires.ArticleAsync(geste, codeEnfant, ct) is not { } compose) return ([], codeEnfant);
                 lignes.Add(await LigneAsync(geste, codeEnfant, compose, demande.Quantite * quantite, null, dernierTitre, ct));
@@ -779,29 +818,28 @@ public static class GuichetCommandesWeb
         return new LigneArticle(code, quantite, commentaire, article.Type, libelle, article.PrixUnitaire, taux, bodacc, inpi, autre, ttc, titre);
     }
 
-    /// <summary>Les articles sur la REQUI et son affaire, au client facturé : les titres d'abord (leur identifiant lie les autres).</summary>
-    private static async Task EcrireArticlesAsync(GesteEnCours geste, List<LigneArticle> lignes, int affaire, string numeroRequi, int client, int? operateur,
+    /// <summary>Les articles sur la REQUI et son affaire, au client facturé, dans l'ordre où la facture les imprime (ARTUT_ID_ARTUT, Editions/Facture.cs) :
+    /// chaque titre, que le tarif rend toujours avant les siens, puis les articles liés à lui, comme RIG v2.</summary>
+    internal static async Task EcrireArticlesAsync(GesteEnCours geste, List<LigneArticle> lignes, int affaire, string numeroRequi, int client, int? operateur,
                                                   CancellationToken ct)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ARTICLE_UTILISE", ct);
         var ids = new int?[lignes.Count];
-        foreach (var passe in new[] { true, false })
-            for (var i = 0; i < lignes.Count; i++)
+        for (var i = 0; i < lignes.Count; i++)
+        {
+            var l = lignes[i];
+            var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
             {
-                var l = lignes[i];
-                if ((l.Titre is null) != passe) continue;
-                var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["ARTUT_ID_AFFRE"] = affaire, ["ARTUT_NUM_DEMANDE"] = numeroRequi, ["ARTUT_CODE_ARTICLE"] = l.Code, ["ARTUT_DATE_CREATION"] = geste.Maintenant,
-                    ["ARTUT_ID_CLIEN"] = client, ["ARTUT_QUANTITE"] = checked((short)l.Quantite), ["ARTUT_PRIX_UHT"] = l.PrixUht, ["ARTUT_TAUX_TVA"] = (float)l.Taux,
-                    ["ARTUT_MONTANT_BODACC"] = l.Bodacc, ["ARTUT_MONTANT_INPI"] = l.Inpi, ["ARTUT_MONTANT_AUTRE"] = l.Autre, ["ARTUT_MONTANT_TTC"] = l.Ttc,
-                    ["ARTUT_LIBELLE"] = l.Libelle, ["ARTUT_COMMENTAIRE"] = l.Commentaire, ["ARTUT_ID_UTLST"] = operateur,
-                    ["ARTUT_ID_TITRE_LIE"] = l.Titre is { } t ? ids[t] : null,
-                };
-                ids[i] = await geste.InsererAsync("v2.ARTICLE_UTILISE", "ARTUT_ID_ARTUT",
-                    valeurs.Where(v => colonnes.Contains(v.Key) && (v.Key != "ARTUT_COMMENTAIRE" || v.Value is not null))
-                           .ToDictionary(v => v.Key, v => v.Value), ct);
-            }
+                ["ARTUT_ID_AFFRE"] = affaire, ["ARTUT_NUM_DEMANDE"] = numeroRequi, ["ARTUT_CODE_ARTICLE"] = l.Code, ["ARTUT_DATE_CREATION"] = geste.Maintenant,
+                ["ARTUT_ID_CLIEN"] = client, ["ARTUT_QUANTITE"] = checked((short)l.Quantite), ["ARTUT_PRIX_UHT"] = l.PrixUht, ["ARTUT_TAUX_TVA"] = (float)l.Taux,
+                ["ARTUT_MONTANT_BODACC"] = l.Bodacc, ["ARTUT_MONTANT_INPI"] = l.Inpi, ["ARTUT_MONTANT_AUTRE"] = l.Autre, ["ARTUT_MONTANT_TTC"] = l.Ttc,
+                ["ARTUT_LIBELLE"] = l.Libelle, ["ARTUT_COMMENTAIRE"] = l.Commentaire, ["ARTUT_ID_UTLST"] = operateur,
+                ["ARTUT_ID_TITRE_LIE"] = l.Titre is { } t ? ids[t] : null,
+            };
+            ids[i] = await geste.InsererAsync("v2.ARTICLE_UTILISE", "ARTUT_ID_ARTUT",
+                valeurs.Where(v => colonnes.Contains(v.Key) && (v.Key != "ARTUT_COMMENTAIRE" || v.Value is not null))
+                       .ToDictionary(v => v.Key, v => v.Value), ct);
+        }
     }
 
     // ------------------------------------------------------------------------- 5. LE CLIENT DE LA SAISIE
@@ -968,7 +1006,7 @@ public static class GuichetCommandesWeb
         int? adresse;
         await using (var r = await Lire(cn, tx, """
             SELECT e.Civilite, COALESCE(NULLIF(LTRIM(RTRIM(e.Denomination)), ''), LTRIM(RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom)))) AS Nom, e.IdAdresse
-            FROM rec.DossierRcs AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+            FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @d
             """, ct, new SqlParameter("@d", dossier)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -990,7 +1028,7 @@ public static class GuichetCommandesWeb
         await using (var r = await Lire(cn, tx, """
             SELECT TOP (1) d.TypeRcs, dg.DRGNT_ID_ADRBS, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PRENOM_USAGE, pp.DRGPP_PATRONYME,
                    pp.DRGPP_PRENOMS_ETAT_CIVIL, pm.DRGPM_DENOMINATION_USAGE
-            FROM rec.DossierRcs AS d
+            FROM rcs.Dossier AS d
             JOIN v2.DIRIGEANT AS dg ON dg.DRGNT_ID_DSRCS = d.Id AND dg.DRGNT_SUPPRIME = 0
             LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dg.DRGNT_ID_DRGNT
             LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dg.DRGNT_ID_DRGNT
@@ -1042,7 +1080,7 @@ public static class GuichetCommandesWeb
 
     // ------------------------------------------------------------------------- outils
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static string? Valeur(GesteEnCours geste, string champ)
         => geste.Demande.Valeurs.TryGetValue(champ, out var v) ? v?.Trim() : null;

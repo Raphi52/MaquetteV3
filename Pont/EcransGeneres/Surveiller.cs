@@ -244,13 +244,15 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // « Imprimer les factures » : l'option de la facturation en masse (OPE_FACTURATION_MASSE.Designer.cs:54-61), plusieurs affaires
             // renvoyées ensemble, chacune facturée au client de son affaire (PROC_MJUDS.cs:1140-1225, réglage MJUDS_FACTURATION_MASSE ; lot 55).
             Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Liste("Mode", "Audience", "Cabinet"), "Résultat", Champ.Date("Prochaine audience"),
-                          "Type de décision", Champ.Date("Date prévue"), Champ.Liste("Facturation", "Facturer", "Tarifer"), "Client à facturer",
+                          "Type de décision", Champ.Date("Date prévue"), "Juge", "Greffier", Champ.Liste("Pièce numérisée", "Oui", "Non"),
+                          Champ.Liste("Facturation", "Facturer", "Tarifer"), "Client à facturer",
                           Champ.Case("Imprimer les factures")],
             Recherche = "Rechercher une affaire, un numéro de rôle, un nom…",
             Criteres = ["Date de l'audience", "Chambre", "Mode"],
             Valider = "Saisir les décisions", // proc_retaud.md, Rôle : « saisir les décisions par affaire ».
             // Le menu de la grille (OPE_LIST_APPEL_AFFAIRE.cs:380, « Marquer les décisions comme rendues ») et le renvoi (PROC_MJUDS).
-            Gestes = ["Marquer les décisions comme rendues", "Renvoyer"],
+            // « Saisir le résultat » (lot 2 du plan-9ec7f16d) : le même PROC_MJUDS pour un délibéré, une décision rendue ou une décision seule.
+            Gestes = ["Marquer les décisions comme rendues", "Renvoyer", "Saisir le résultat"],
             Rang = 5,
             Etats = [.. EtatsEcran.Trois("À saisir", "En cours", "Résultat saisi"), new EtatEcran("EnAttente", "Publicité en attente", "en-attente")],
             // Les filtres de la grille (FiltreAffichage, OPE_LIST_APPEL_AFFAIRE.cs:553-598) ; « tous » montre aussi les traitées.
@@ -259,7 +261,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             [
                 Marche("Audience", "Une audience ou un cabinet se choisit ; la liste de ses affaires s'affiche.", true,
                     "Audience", "Cabinet"),
-                Marche("Résultat par affaire", "Le résultat de chaque appel est saisi : décision, prochaine audience, modèle de jugement, minute. Une couleur signale un juge interdit ou un calendrier.", true,
+                Marche("Résultat par affaire", "« Renvoyer » pose un code de renvoi ; « Saisir le résultat » pose tout autre code (délibéré, décision rendue, radiation). La prochaine audience et le type de décision vides sont ceux du code ; la date prévue vide est celle du délai du code. Sans code, un type de décision seul ajoute la décision.", true,
                     "Résultat", "Prochaine audience", "Modèle de jugement", "Numéro de minute"),
                 // « Décision judiciaire » : les décisions de l'instance, sur lesquelles ouvre le menu de la ligne (FichesAudienceV2.cs).
                 Marche("Décision", "Depuis le menu de la ligne : décision judiciaire, procédure collective, modification des parties.", false,

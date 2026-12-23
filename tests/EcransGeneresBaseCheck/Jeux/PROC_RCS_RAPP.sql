@@ -1,8 +1,5 @@
 -- « Rapprocher des entreprises » (PROC_RCS_RAPP ; TRA-015, lot 10 du plan-78e3a1ea, 20/12/2026) : LecteurRapprochementEntreprises.cs et
--- EcrivainRapprochementEntreprises.cs. Identifiants 3300101 et suivants (personnes, identites et dossiers : meme numero).
--- Lot 39 : une entreprise est une PERSONNE (rcs.Personne) et ses noms dates (rcs.Identite) depuis RCS-004 (docs/reconstruction/modele-v3/personnes.md),
--- comme l'import les pose : le SIREN valide va a une seule personne (Personne.Siren), l'autre fiche du meme SIREN sous un AUTRE nom garde le sien
--- ecrit (Identite.SirenDeclare) -- l'import ne les reunit pas (personnes.md § 3, dossier 2011B00932) ; ce sont les doublons a rapprocher.
+-- EcrivainRapprochementEntreprises.cs. Identifiants 3300101 et suivants (entreprises et dossiers : meme numero).
 --
 -- La liste d'ouverture : les dossiers d'une entreprise qui partage son SIREN (9 caracteres) avec une autre, ou qui a plusieurs dossiers.
 --   ALPHA (3300101, radie) et ALPHA SAS (3300102)      meme SIREN 933000010     -> listes (doublon) ; le bloc 4 les rapproche
@@ -12,12 +9,11 @@
 --                                                                                  retrouve par la recherche ; refus PP -> PM au bloc 3
 --   EPSILON (3300108)                                  SIREN 933000044, seul    -> NON listee (jumeau de DELTA pour la liste : meme forme,
 --                                                                                  sans doublon) ; corrigee aux blocs 10 et 11
--- Civilites de RIG_DEV : « PM » pour une personne morale, « MR » pour une personne physique (rec.Entreprise de la copie, lu le 20/12/2026).
-INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('PM'), ('MR')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+-- Civilites de RIG_DEV : « PM » pour une personne morale, « MR » pour une personne physique (l'entreprise de la copie, lu le 20/12/2026). Un SIREN n'est porte que par UNE personne (UX_Personne_Siren) :
+-- celui d'ALPHA passe a ALPHA SAS quand on les rapproche (bloc 7).
 SET IDENTITY_INSERT rcs.Personne ON;
-INSERT INTO rcs.Personne (Id, Nature, Siren) VALUES
-    (3300101, 'Morale', '933000010'), (3300102, 'Morale', NULL), (3300103, 'Morale', '933000028'), (3300104, 'Morale', NULL),
-    (3300105, 'Morale', NULL), (3300107, 'Physique', '933000036'), (3300108, 'Morale', '933000044');
+INSERT INTO rcs.Personne (Id, Nature, Siren) VALUES (3300101, 'Morale', '933000010'), (3300102, 'Morale', NULL), (3300103, 'Morale', '933000028'), (3300104, 'Morale', NULL), (3300105, 'Morale', NULL),
+    (3300107, 'Physique', '933000036'), (3300108, 'Morale', '933000044');
 SET IDENTITY_INSERT rcs.Personne OFF;
 SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom) VALUES
@@ -29,19 +25,17 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, 
     (3300107, 3300107, '933000036', 'MR', 'DELTA RAPP JEAN', 'DELTA RAPP', 'JEAN'),
     (3300108, 3300108, '933000044', 'PM', 'EPSILON RAPP', NULL, NULL);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans,
-    CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,
-    AutoEntrepreneurRegularise, DateCessation, DateRadiation, ProcedureCollective) VALUES
-    (3300101, 3300101, 'B1', '2001B33001', '933000010', '20010101', 'C', 0, 0, '20200101', '5', 'C', 0, 0, 0, 0, 0, 0, 0, NULL, '20150101', NULL),
-    (3300102, 3300102, 'B1', '2011B33002', '933000010', '20110101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL),
-    (3300103, 3300103, 'B1', '2002B33003', '933000028', '20020101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL),
-    (3300104, 3300104, 'B1', '2012B33004', '933000028', '20120101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL),
-    (3300105, 3300105, 'B1', '2003B33005', NULL, '20030101', 'C', 0, 0, '20200101', '5', 'C', 0, 0, 0, 0, 0, 0, 0, NULL, '20160101', NULL),
-    (3300106, 3300105, 'B2', '2013B33006', NULL, '20130101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL),
-    (3300107, 3300107, 'A1', '2004A33007', '933000036', '20040101', 'C', 0, 0, '20200101', '5', 'C', 0, 0, 0, 0, 0, 0, 0, NULL, '20170101', NULL),
-    (3300108, 3300108, 'B1', '2014B33008', '933000044', '20140101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateCessation, DateRadiation, ProcedureCollective) VALUES
+    (3300101, 3300101, 'B1', '2001B33001', '933000010', '20010101', 'C', 0, '20200101', '5', 0, 0, 0, 0, 0, NULL, '20150101', NULL),
+    (3300102, 3300102, 'B1', '2011B33002', '933000010', '20110101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, NULL, NULL, NULL),
+    (3300103, 3300103, 'B1', '2002B33003', '933000028', '20020101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, NULL, NULL, NULL),
+    (3300104, 3300104, 'B1', '2012B33004', '933000028', '20120101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, NULL, NULL, NULL),
+    (3300105, 3300105, 'B1', '2003B33005', NULL, '20030101', 'C', 0, '20200101', '5', 0, 0, 0, 0, 0, NULL, '20160101', NULL),
+    (3300106, 3300105, 'B2', '2013B33006', NULL, '20130101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, NULL, NULL, NULL),
+    (3300107, 3300107, 'A1', '2004A33007', '933000036', '20040101', 'C', 0, '20200101', '5', 0, 0, 0, 0, 0, NULL, '20170101', NULL),
+    (3300108, 3300108, 'B1', '2014B33008', '933000044', '20140101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, NULL, NULL, NULL);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- Les colonnes que les gestes de TRA-015 lisent et reportent (GestesEntreprises.cs), dans les tables v2.* que les jeux precedents ont
 -- creees sans elles (int NULL, comme dans RIG_DEV). Une table absente compte pour zero (LectureEntreprises.TableV2Async).

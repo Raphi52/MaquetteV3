@@ -95,11 +95,13 @@ public sealed record CourriersProposes(string Entite, string IdSource, string Do
 /// <param name="Libre">Le courrier libre : son texte est saisi par l'agent.</param>
 /// <param name="NonProduit">Null : la V3 le produit ; sinon pourquoi elle ne le produit pas (parametre ou maquette absents, maquette non Word,
 /// donnees de l'entite non composees).</param>
-public sealed record ModeleCourrierLu(string Code, string Libelle, string Parametre, bool AvecDestinataire, bool Libre, string? NonProduit);
+/// <param name="Neuf">Un courrier cree dans l'application (ecran « Modèles de courriers », edi.ModeleCourrier) : sans parametre d'edition, fabrique par le moteur des
+/// modeles RIG .html avec les donnees du dossier.</param>
+public sealed record ModeleCourrierLu(string Code, string Libelle, string Parametre, bool AvecDestinataire, bool Libre, string? NonProduit, bool Neuf = false);
 
 /// <summary>Le courrier a ecrire.</summary>
 /// <param name="Entite">L'entite source du dossier (<see cref="CourriersProposes.Entite"/>).</param>
-/// <param name="IdSource">Son identifiant dans la base du greffe (INSTN_ID_INSTN, PRCLL_ID_PRCLL, rec.DossierRcs.Id...).</param>
+/// <param name="IdSource">Son identifiant dans la base du greffe (INSTN_ID_INSTN, PRCLL_ID_PRCLL, rcs.Dossier.Id...).</param>
 /// <param name="Modele">Le code du modele (<see cref="ModeleCourrierLu.Code"/>).</param>
 /// <param name="Destinataire">Sa designation (exigee si le modele a un destinataire).</param>
 /// <param name="Adresse">Son adresse, une ligne par ligne (« \n ») : exigee avec un destinataire.</param>

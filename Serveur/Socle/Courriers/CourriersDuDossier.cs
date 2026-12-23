@@ -36,6 +36,9 @@ namespace RigV3.Serveur.Socle.Courriers;
 /// (LecturePiecesDossier.RequeteEditions), ni supprimable (« Documents produits », lot 12) ; et le canal (courrier ou courriel et son modele) est
 /// choisi avant d'ecrire, comme le tableau d'edition lot 2 de RIG v2 le propose a la validation (CanalAsync) -- sans lui, « Envoyer par courriel »
 /// restait grise (ReglesEnvoi.MotifNonEnvoyable : pas de modele). Mode d'emploi : docs/reconstruction/transverse-courriers.md.
+/// LES COURRIERS CREES DANS L'APPLICATION (conv-3072, 22/12/2026) : ceux de l'ecran « Modèles de courriers » pour ce genre de dossier (CourriersNeufs,
+/// edi.ModeleCourrier) sont proposes avec les autres, au meme destinataire et au meme canal ; leur document sort du moteur des modeles RIG .html
+/// (MoteurModelesHtml), range en GED a la fin du geste (ProductionV3).
 /// </summary>
 internal static class CourriersDuDossier
 {
@@ -81,8 +84,8 @@ internal static class CourriersDuDossier
             RoutesCourriers.EntiteInstance => "SELECT INSTN_NUM_ROLE, INSTN_NOM_COURANT, CONVERT(bit, CASE WHEN INSTN_ID_PREVE IS NULL THEN 0 ELSE 1 END) " +
                                               "FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id",
             RoutesCourriers.EntiteProcedureCollective => "SELECT PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, CONVERT(bit, 0) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id",
-            _ => "SELECT d.NumeroGestion, e.Denomination, CONVERT(bit, 0) FROM rec.DossierRcs AS d " +
-                 "LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @id",
+            _ => "SELECT d.NumeroGestion, e.Denomination, CONVERT(bit, 0) FROM rcs.Dossier AS d " +
+                 "LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @id",
         };
         await using var cmd = new SqlCommand(sql, cn, tx);
         cmd.Parameters.AddWithValue("@id", n);
@@ -98,6 +101,7 @@ internal static class CourriersDuDossier
     /// <summary>
     /// Les courriers que l'agent peut ecrire a partir de <paramref name="d"/>, dans l'ordre de la liste de RIG v2 (libelle) : chacun avec ce qui
     /// empeche la V3 de le produire, s'il y a lieu. Une affaire judiciaire : les modeles ACTIFS de son type d'entite ; un dossier RCS : COURRIER_DIV.
+    /// Puis ceux que le greffe a crees dans l'application pour ce genre de dossier.
     /// </summary>
     internal static async Task<ModeleCourrierLu[]> ModelesAsync(SqlConnection cn, SqlTransaction? tx, Dossier d, CancellationToken ct)
     {
@@ -117,6 +121,7 @@ internal static class CourriersDuDossier
         foreach (var (code, libelle, parametre, avecDestinataire) in lus)
             modeles.Add(new ModeleCourrierLu(code, libelle, parametre, avecDestinataire, code == RoutesCourriers.CodeLibre,
                                              await NonProduitAsync(cn, tx, libelle, parametre, d.Entite, ct)));
+        modeles.AddRange((await CourriersNeufs.ListerAsync(cn, tx, d.Entite, ct)).Select(n => new ModeleCourrierLu(n.Code, n.Libelle, "", true, false, null, Neuf: true)));
         return [.. modeles];
     }
 
@@ -240,11 +245,30 @@ internal static class CourriersDuDossier
             autres["DMNED_EMAIL_TYPE"] = courriel.Modele;
             autres["DMNED_IMPRESSION"] = false;
         }
-        var (id, refus) = await EditionsV2.DemandeEditionWordAsync(geste, demandeEcrite.Id, modele.Parametre, ct, autres, flux);
-        if (refus is not null) return IssueGeste.Refuser(refus);
-        var production = await MoteurEditions.ProduireUneAsync(geste, codeGreffe, id, ct);
-        if (production.Edition is null || production.Trace is null)
-            return IssueGeste.Refuser(production.Motif ?? $"Le document du courrier « {modele.Libelle} » n'est pas produit.");
+        int id;
+        EditionGeste edition;
+        TraceGeste? traceProduction = null;
+        var pages = "";
+        if (modele.Neuf)
+        {
+            // Fabrique et range apres le geste (ModuleCourriers, ProductionV3.ProduireAsync) : le moteur relit la demande d'edition validee, son numero compris.
+            autres["DMNED_CODE_MAQUETTE"] = modele.Code;
+            autres["DMNED_CODE_PROCESSUS"] = CourriersNeufs.Processus;
+            autres["DMNED_CODE_ENTITE_DESTINATAIRE"] = CourriersNeufs.DestinataireLibre;
+            id = await EditionsV2.DemandeEditionAsync(geste, demandeEcrite.Id, EditionsV2.SansParametre(modele.Libelle, MoteurModelesHtml.TypeGeneration), modele.Libelle,
+                                                      d.Entite, d.Id, null, null, ct, autres);
+            edition = (await EditionsV2.DuGesteAsync(geste, [demandeEcrite.Id], ct)).First(x => x.IdEdition == id);
+        }
+        else
+        {
+            (id, var refus) = await EditionsV2.DemandeEditionWordAsync(geste, demandeEcrite.Id, modele.Parametre, ct, autres, flux);
+            if (refus is not null) return IssueGeste.Refuser(refus);
+            var production = await MoteurEditions.ProduireUneAsync(geste, codeGreffe, id, ct);
+            if (production.Edition is null || production.Trace is null)
+                return IssueGeste.Refuser(production.Motif ?? $"Le document du courrier « {modele.Libelle} » n'est pas produit.");
+            (edition, traceProduction) = (production.Edition, production.Trace);
+            pages = $" ({production.Pages} page{(production.Pages > 1 ? "s" : "")})";
+        }
         var idTexte = id.ToString(CultureInfo.InvariantCulture);
         var objet = $"le courrier « {modele.Libelle} » de {d.Libelle} pour {designation}";
         var creation = new TraceGeste("demande", objet.Length > 120 ? objet[..120] : objet, idTexte, "a cree", null,
@@ -254,11 +278,11 @@ internal static class CourriersDuDossier
         var suite = canal is { } c
             ? $" Envoi par courriel à {c.Adresse} (modèle {c.Modele}) : « Envoyer par courriel » dans « Documents produits »."
             : "";
-        return new IssueGeste.Fait($"Courrier « {modele.Libelle} » produit pour {designation} ({production.Pages} page{(production.Pages > 1 ? "s" : "")}) : " +
+        return new IssueGeste.Fait($"Courrier « {modele.Libelle} » produit pour {designation}{pages} : " +
                                    $"demande {demandeEcrite.Numero} rattachée à {d.Libelle}.{suite}",
-                                   [traceDemande!, creation, production.Trace], [idTexte])
+                                   traceProduction is null ? [traceDemande!, creation] : [traceDemande!, creation, traceProduction], [idTexte])
         {
-            Editions = [production.Edition],
+            Editions = [edition],
         };
     }
 
@@ -315,24 +339,33 @@ internal static class CourriersDuDossier
     /// dossier, rattachee comme RIG v2 rattache la demande d'un courrier. Un dossier RCS : DMND_ID_DSRCS et son numero de gestion
     /// (PROC_COURRIER._RattacherDemande, :134-139 ; le VB6 le faisait sur 66 069 des 66 107 demandes COURRIER de recette, contexte.md). Une
     /// instance ou une procedure collective : l'affaire de l'entite (DMND_ID_AFFRE, la ou la V3 retrouve les demandes judiciaires :
-    /// LectureAffaires) et son numero (role, numero de PC) en indicatif -- ecart nomme : RIG v2 n'ecrit ce courrier que dans la demande du
+    /// LectureAffaires), son numero (role, numero de PC) en indicatif et son DOSSIER_DEMANDE (2J l'instance, avec 2P sa procedure collective ou 2R sa prevention,
+    /// SauvegardeInstanceV2 ; 2P la procedure collective) : c'est par lui que la page de l'affaire retrouve ses courriers (LectureDossierJudiciaire) -- ecart nomme : RIG v2 n'ecrit ce courrier que dans la demande du
     /// processus judiciaire ouvert (MJUD, CJUD...), la barre de la V3 n'en a pas. Rend la demande, sa trace « a cree », ou le refus.
     /// </summary>
     private static async Task<(DemandeClotureeV2.Ecrite? Demande, TraceGeste? Trace, string? Refus)> DemandeAsync(GesteEnCours geste, Dossier d,
         ModeleCourrierLu modele, CancellationToken ct)
     {
         int? affaire = null;
-        var (table, colonneAffaire, colonneId) = d.Entite switch
+        var dossiers = new List<(string Sequenceur, string Valeur)>();
+        if (d.Entite == RoutesCourriers.EntiteInstance)
         {
-            RoutesCourriers.EntiteInstance => ("v2.INSTANCE", "INSTN_ID_AFFRE", "INSTN_ID_INSTN"),
-            RoutesCourriers.EntiteProcedureCollective => ("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_AFFRE", "PRCLL_ID_PRCLL"),
-            _ => ("", "", ""),
-        };
-        if (table.Length > 0 && await DemandeClotureeV2.ColonneAsync(geste, table, colonneAffaire, ct))
-        {
-            await using var r = await geste.LireAsync($"SELECT {colonneAffaire} FROM {table} WHERE {colonneId} = @id", ct,
+            dossiers.Add((VerrouDemandeV2.SequenceurInstance, d.Id));
+            await using var r = await geste.LireAsync("SELECT INSTN_ID_AFFRE, INSTN_ID_PRCLL, INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", ct,
                                                       new SqlParameter("@id", int.Parse(d.Id, CultureInfo.InvariantCulture)));
-            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) affaire = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+            if (await r.ReadAsync(ct))
+            {
+                affaire = Entier(r, 0);
+                if (Entier(r, 1) is { } pc) dossiers.Add((LecteurProceduresCollectives.SequenceurPc, pc.ToString(CultureInfo.InvariantCulture)));
+                else if (Entier(r, 2) is { } prevention) dossiers.Add((LecteurProceduresCollectives.SequenceurPrevention, prevention.ToString(CultureInfo.InvariantCulture)));
+            }
+        }
+        else if (d.Entite == RoutesCourriers.EntiteProcedureCollective)
+        {
+            dossiers.Add((LecteurProceduresCollectives.SequenceurPc, d.Id));
+            await using var r = await geste.LireAsync("SELECT PRCLL_ID_AFFRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id", ct,
+                                                      new SqlParameter("@id", int.Parse(d.Id, CultureInfo.InvariantCulture)));
+            if (await r.ReadAsync(ct)) affaire = Entier(r, 0);
         }
         var nom = d.Nom.Length > 0 ? d.Nom : d.Numero;
         var (ecrite, refus) = await DemandeClotureeV2.EcrireAsync(geste, RoutesCourriers.ProcessusCourrier, nom, affaire, ct);
@@ -351,10 +384,13 @@ internal static class CourriersDuDossier
         }
         if (rattachement.Count > 0)
             await geste.EcrireAsync($"UPDATE v2.DEMANDE SET {string.Join(", ", rattachement)} WHERE DMND_ID_DMND = @d", ct, [.. parametres]);
+        await EditionsV2.LierAsync(geste, ecrite.Id, null, dossiers, ct);
         var objet = $"la demande {ecrite.Numero} du courrier « {modele.Libelle} » de {d.Libelle}";
         return (ecrite, new TraceGeste("demande", objet.Length > 120 ? objet[..120] : objet, ecrite.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                                        new { ecrite.Numero, Processus = RoutesCourriers.ProcessusCourrier, d.Entite, Dossier = d.Id, Affaire = affaire,
                                              Indicatif = d.Numero, Etat = "V" }), null);
+
+        static int? Entier(SqlDataReader r, int i) => r.IsDBNull(i) ? null : Convert.ToInt32(r.GetValue(i), CultureInfo.InvariantCulture);
     }
 
     /// <summary>

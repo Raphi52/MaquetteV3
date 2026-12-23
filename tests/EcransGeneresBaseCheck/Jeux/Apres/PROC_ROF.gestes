@@ -1,0 +1,52 @@
+# ROF, motif ROSS (comme 7029753 de RIG_DEV) : le commerçant radié le jour, cessé à la date saisie ; son établissement principal fermé, pas supprimé ; l'inscription part à l'INPI.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2022A91205
+valeur: Formalité › Motif = ROSS — organisme de sécurité sociale (L. 613-4)
+valeur: Formalité › Date d'effet = 2025-12-31
+valeur: Formalité › Date de cessation d'activité = 2025-12-31
+resultat: fait
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), '|', EtatInpi, '|', DATEDIFF(day, DateRadiation, ModifieLe), DATEDIFF(day, DateMajInfogreffe, ModifieLe)) FROM rcs.Dossier WHERE Id = 9120005 => 5|20251231|AEnvoyer|00
+controle: SELECT CONCAT(ETBLS_TYPE_ADRESSE, ETBLS_ETAT_ETBLS_CFE, ETBLS_DESTINATION_ETBLS_CFE, CONVERT(int, ETBLS_SUPPRIME), CASE WHEN ETBLS_ID_ACTRC_FIN IS NULL THEN '-' ELSE '+' END) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 9120005 => EPPFF0+
+controle: SELECT CONCAT(e.Texte, '|', CONVERT(int, e.EstObjetDepot), '|', i.TypeInscription, i.EtatEnvoiInpi, '|', p.PSSGC_TYPE_LIASSE_CFE) FROM rcs.Action AS a JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE a.IdDossier = 9120005 => Radiation d'office (Article L. 613-4 du code de la sécurité sociale) du 31/12/2025|1|RAEnvoyer|O
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ROF' AND DMND_ID_DSRCS = 9120005) => ROFRCSED_1_IMP 8, KBISXML_1_PDF 13, AINPI_1_IMP 14
+---
+# RY (comme 7027133) : la notification reçue garde sa demande, son arrivée et sa liaison ; liasse « N », sans info CFE ; rien ne part à l'INPI ; quatre extraits différés.
+geste: Creer
+valeur: Dossier RCS › N° de la notification reçue = D2691200006
+valeur: Formalité › Motif = RATSS — notification : transfert du siège
+valeur: Formalité › Date d'effet = 2026-01-02
+valeur: Formalité › Texte de la mention = Radiation d'office sur réquisition du greffier par suite de transfert du siège social.
+resultat: fait
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NUM_LIAISON, '|', a.NumeroArrivee, '|', a.EtatAction, '|', a.IdDossier) FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 9120006 => V|G92016091206|26r091209|2|9120006
+controle: SELECT CONCAT(m.TypeMention, '|', p.PSSGC_TYPE_LIASSE_CFE, '|', ISNULL(p.PSSGC_ID_INFCF, 0), '|', ISNULL(i.EtatEnvoiInpi, '-'), '|', d.EtatDossier, ISNULL(d.EtatInpi, '-')) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE a.Id = 9120009 => ROTSS|N|0|-|5-
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE, CASE WHEN LGEDT_DIFFERE = 1 THEN 'd' ELSE '' END), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE, LGEDT_CODE_MODELE_DOC) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 9120006 => EFORMA1_1_IMP 1x1d, ROFRCSED_1_IMP 1x2, KBISXML_1_PDF 3x4d, AINPI_1_IMP 7x1
+---
+# Une notification réclamée au greffe du siège : rien n'est radié, deux lettres.
+geste: Creer
+valeur: Dossier RCS › N° de la notification reçue = D2691200009
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Pièce manquante.
+resultat: fait
+contient: gratuite
+controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = m.DMND_ID_DMND), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS WHERE m.DMND_ID_DMND = 9120009 => N|2|ARECLAREJ_9_IMP 1x2|0
+---
+# Puis refusée, faute de réponse : la lettre et son recommandé, sans facture (RY refusées de RIG_DEV : 46 sur 46).
+geste: Creer
+valeur: Dossier RCS › N° de la notification reçue = D2691200009
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Sans réponse.
+valeur: Réclamation ou refus › Lettre de refus = Réclamation non régularisée
+resultat: fait
+controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = m.DMND_ID_DMND), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS WHERE m.DMND_ID_DMND = 9120009 => O|2|ARECLAREJ_9_IMP 1x2, ARECLARET_23_IMP 1x2, ILRARRET_1_IMP 7x1|0
+---
+# Le refus direct : une seule lettre, sans recommandé (37 sur 37 depuis août 2025).
+geste: Creer
+valeur: Dossier RCS › N° de la notification reçue = D2691200010
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Dossier déjà radié.
+valeur: Réclamation ou refus › Lettre de refus = Non-conformité
+resultat: fait
+controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = m.DMND_ID_DMND), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS WHERE m.DMND_ID_DMND = 9120010 => O|2|ARECLARET_24_IMP 5x1|0

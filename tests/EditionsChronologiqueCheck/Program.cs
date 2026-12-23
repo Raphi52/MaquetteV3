@@ -1,3 +1,4 @@
+using RigV3.Bancs;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Compression;
@@ -155,7 +156,7 @@ internal static class Banc
             "VALUES (@c, @n, @s, @v2, @v3, 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());",
             ("@c", Greffe), ("@n", "Greffe du banc du registre"), ("@s", serveurBancs.DataSource), ("@v2", "RIG_BANC_" + Greffe), ("@v3", greffe.Nom));
 
-        await Executer(greffe.Connexion, $"""
+        await LiensDuJeu.PoserAsync(greffe.Connexion, () => Executer(greffe.Connexion, $"""
             -- Le moteur commun (colonnes et nullites de RIG_DEV, comme les bancs des lots 6 et 15).
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(3980001, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(40) NOT NULL,
                 GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(160) NULL, GDRG_REFERENCE varchar(200) NULL,
@@ -191,13 +192,10 @@ internal static class Banc
             INSERT INTO v2.TYPE_GREFFE VALUES ('C', 'Greffe du Tribunal de Commerce', 'GREFFE DU TRIBUNAL DE COMMERCE', 'Tribunal de Commerce', 'TRIBUNAL DE COMMERCE');
 
             -- Le registre : les inscriptions (colonnes de RIG_DEV que le registre lit), leurs types, le registre authentique de RIG v2.
-            CREATE TABLE v2.INSCRIPTION_RCS (INSRC_ID_INSRC int NOT NULL PRIMARY KEY, INSRC_NUM_CHRONO varchar(20) NULL, INSRC_TYPE_INS_RCS varchar(4) NULL,
-                INSRC_DATE_FORMALITE datetime NULL, INSRC_DATE_EFFET_PPAL datetime NULL, INSRC_ID_RGAUT int NULL);
-            CREATE TABLE v2.TYPE_INS_RCS (R_TYPEINSRCS_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_TYPEINSRCS_SIMPLIFIE_EDIT varchar(100) NULL);
             CREATE TABLE v2.REGISTRE_AUTHENTIQUE (RGAUT_ID_RGAUT int NOT NULL PRIMARY KEY, RGAUT_ID_LGEDT int NULL, RGAUT_TYPE_REGISTRE varchar(7) NOT NULL,
                 RGAUT_DATE_CERTIFICAT datetime NULL, RGAUT_MIN varchar(50) NULL, RGAUT_MAX varchar(50) NULL, RGAUT_ID_UTLST int NULL,
                 RGAUT_ETAT_REGISTRE varchar(2) NOT NULL, RGAUT_NUM_REGISTRE varchar(9) NOT NULL, RGAUT_DATE_MIN datetime NULL, RGAUT_DATE_MAX datetime NULL);
-            INSERT INTO v2.TYPE_INS_RCS VALUES ('I', 'immatriculation'), ('M', 'modification'), ('R', 'radiation');
+            INSERT INTO rcs.TypeInscriptionRegistre (Code, LibelleEdition) VALUES ('I', 'immatriculation'), ('M', 'modification'), ('R', 'radiation');
             -- Le dernier registre de RIG v2 (copie des valeurs de la ligne 3195 de RIG_DEV, lue le 21/12/2026, a la date du banc).
             INSERT INTO v2.REGISTRE_AUTHENTIQUE VALUES ({RegistreV2}, NULL, 'F', NULL, 'F26/000001', 'F26/000010', NULL, '1', '2026/0056',
                 '20261211 16:39:36.000', '20261214 16:59:16.000');
@@ -211,33 +209,37 @@ internal static class Banc
                 RRAFA_ID_DSRCS int NULL, RRAFA_ID_DMND int NOT NULL, RRAFA_ID_EXRCC int NULL, RRAFA_CODE_PROSS varchar(40) NULL, RRAFA_CODE_ETAT varchar(1) NULL,
                 RRAFA_NUMERO_FACTURE varchar(25) NULL, RRAFA_ID_NINSC int NULL, RRAFA_MODE_ENVOI varchar(4) NOT NULL);
 
-            SET IDENTITY_INSERT rec.Entreprise ON;
-            INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES
-                ({Entreprise}, '419800001', '', 'BANC CHRONO SARL', 'RL', 'C', 0), ({EntrepriseAc}, '419800002', '', 'AGENT COMMERCIAL DU BANC', 'RL', 'C', 0);
-            SET IDENTITY_INSERT rec.Entreprise OFF;
-            SET IDENTITY_INSERT rec.DossierRcs ON;
-            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans,
-                CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,
-                AutoEntrepreneurRegularise) VALUES
-                ({DossierB}, {Entreprise}, 'B1', '2026B09801', '419800001', '20260115', 'C', 0, 0, '20260115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                ({DossierAc}, {EntrepriseAc}, 'AC', '2026A09802', '419800002', '20260115', 'C', 0, 0, '20260115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-            SET IDENTITY_INSERT rec.DossierRcs OFF;
+            SET IDENTITY_INSERT rcs.Personne ON;
+            INSERT INTO rcs.Personne (Id, Nature) VALUES ({Entreprise}, 'Morale'), ({EntrepriseAc}, 'Morale');
+            SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON;
+            INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES
+                ({Entreprise}, {Entreprise}, '419800001', NULL, 'BANC CHRONO SARL', 'RL'),
+                ({EntrepriseAc}, {EntrepriseAc}, '419800002', NULL, 'AGENT COMMERCIAL DU BANC', 'RL');
+            SET IDENTITY_INSERT rcs.Identite OFF;
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+                ({DossierB}, {Entreprise}, 'B1', '2026B09801', '419800001', '20260115', 'C', 0, '20260115', '1', 0, 0, 0, 0, 0),
+                ({DossierAc}, {EntrepriseAc}, 'AC', '2026A09802', '419800002', '20260115', 'C', 0, '20260115', '1', 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rcs.Dossier OFF;
 
             -- Les compteurs : RC1 (chrono du registre, LASC 2 « F » « / » 6) et RGCH (numero du registre, ASC 4 « / » 4), formats de RIG_DEV.
             INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut, Chrono) VALUES
                 ('RC1', 2026, 0, 'Chrono RCS', 'LASC', 2, 'F', '/', 6, 1, 20),
                 ('RGCH', 2026, 0, 'Registre chrono', 'ASC', 4, '', '/', 4, 1, 56);
-            """);
+            """));
         return new Bases(commune, greffe);
     }
 
     /// <summary>Une inscription au registre de RIG v2 (son action, son dossier) ; <paramref name="rgaut"/> : deja certifiee par RIG v2.</summary>
     private static Task InscriptionAsync(Bases b, int id, string? chrono, string type, string date, int dossier = DossierB, int? rgaut = null)
         => Executer(b.Greffe.Connexion, """
-            INSERT INTO v2.INSCRIPTION_RCS (INSRC_ID_INSRC, INSRC_NUM_CHRONO, INSRC_TYPE_INS_RCS, INSRC_DATE_FORMALITE, INSRC_ID_RGAUT)
+            SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
+            INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite, IdRegistreAuthentique)
             VALUES (@id, @c, @t, CONVERT(datetime, @d, 121), @r);
-            INSERT INTO rec.ActionRegistre (IdDossier, IdInscriptionRegistre, CodeProcessus, EtatInfo, EtatAction, SurNotification)
-            VALUES (@dossier, @id, 'B1_C', '1', '2', 0);
+            SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
+            INSERT INTO rcs.Action (IdDossier, IdInscriptionRegistre, CodeProcessus, EtatAction)
+            VALUES (@dossier, @id, 'B1_C', '2');
             """, ("@id", id), ("@c", chrono), ("@t", type), ("@d", date), ("@r", rgaut), ("@dossier", dossier));
 
     private static async Task<WebApplication> ServeurAsync(Bases b, Horloge horloge)
@@ -334,7 +336,7 @@ internal static class Banc
         var etat0 = await Lire<EtatRegistreChronologique>(agent, RoutesRegistreChronologique.Pour(RoutesRegistreChronologique.Etat, Greffe));
         Exiger(etat0 is { Dernier: null, SuiteDeRigV2: "2026/0056", EnAttente: 5 } && etat0.ProchainDu == new DateTime(2026, 12, 14, 16, 59, 16),
             $"SED-018 CA07 : le premier registre de la V3 prend la suite du dernier de RIG v2 (2026/0056, clos le 14/12/2026 16:59:16) ; les " +
-            $"formalites certifiees par RIG v2 (INSRC_ID_RGAUT) et celle d'un dossier AC n'attendent pas : 5 en attente " +
+            $"formalites certifiees par RIG v2 (IdRegistreAuthentique) et celle d'un dossier AC n'attendent pas : 5 en attente " +
             $"({etat0?.SuiteDeRigV2} {etat0?.ProchainDu:dd/MM/yyyy HH:mm:ss} {etat0?.EnAttente})");
 
         // ============================================== SED-018 CA03 : le TROU F26/000013 (contre-epreuve du lot)
@@ -415,9 +417,9 @@ internal static class Banc
             $"RATTRAPE F26/000018 (datee du 16/12 08:00, deja couverte) ; F26/000015 rendu est explique ({r2.Message} ; {suite})");
         var etat2 = await Lire<EtatRegistreChronologique>(agent, RoutesRegistreChronologique.Pour(RoutesRegistreChronologique.Etat, Greffe));
         var nonCertifiees = await Valeur(b.Greffe.Connexion, """
-            SELECT COUNT(*) FROM v2.INSCRIPTION_RCS AS i JOIN rec.ActionRegistre AS a ON a.IdInscriptionRegistre = i.INSRC_ID_INSRC
-            JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier AND d.TypeRcs NOT IN ('I1', 'I2', 'AC')
-            WHERE i.INSRC_DATE_FORMALITE < '20261218' AND i.INSRC_ID_RGAUT IS NULL AND NOT EXISTS (SELECT 1 FROM sed.FormaliteRegistre f WHERE f.IdInscription = i.INSRC_ID_INSRC)
+            SELECT COUNT(*) FROM rcs.InscriptionRegistre AS i JOIN rcs.Action AS a ON a.IdInscriptionRegistre = i.Id
+            JOIN rcs.Dossier AS d ON d.Id = a.IdDossier AND d.TypeRcs NOT IN ('I1', 'I2', 'AC')
+            WHERE i.DateFormalite < '20261218' AND i.IdRegistreAuthentique IS NULL AND NOT EXISTS (SELECT 1 FROM sed.FormaliteRegistre f WHERE f.IdInscription = i.Id)
             """);
         Exiger(nonCertifiees == "0" && etat2 is { EnAttente: 0, Dernier.Numero: "2026/0058" } && etat2.ProchainDu == new DateTime(2026, 12, 17, 15, 0, 0),
             $"SED-018 CA02 : apres deux editions successives, AUCUNE formalite du registre jusqu'au 17/12 n'est hors registre (RIG v2 ou V3) ; le " +
@@ -462,9 +464,9 @@ internal static class Banc
                && altere.Defauts.Any(d => d is { Nature: "TROU", Registre: "2026/0058" }) && (await Controler(agent))?.Intact == true,
             $"SED-018 CA04 : la borne d'un registre changee en base : sa signature ne correspond plus (ALTERE) et un TROU apparait entre les deux " +
             $"registres ; remise, la suite redevient intacte ({Defauts(altere)})");
-        await Executer(b.Greffe.Connexion, "UPDATE v2.INSCRIPTION_RCS SET INSRC_NUM_CHRONO = 'F26/000099' WHERE INSRC_ID_INSRC = 3980016");
+        await Executer(b.Greffe.Connexion, "UPDATE rcs.InscriptionRegistre SET NumeroChrono = 'F26/000099' WHERE Id = 3980016");
         var formaliteChangee = await Controler(agent);
-        await Executer(b.Greffe.Connexion, "UPDATE v2.INSCRIPTION_RCS SET INSRC_NUM_CHRONO = 'F26/000016' WHERE INSRC_ID_INSRC = 3980016");
+        await Executer(b.Greffe.Connexion, "UPDATE rcs.InscriptionRegistre SET NumeroChrono = 'F26/000016' WHERE Id = 3980016");
         var document = await Valeur(b.Greffe.Connexion, "SELECT Document FROM sed.RegistreChronologique WHERE Rang = 2");
         byte[] archiveCertifiee;
         await using (var cn = new SqlConnection(b.Greffe.Connexion))
@@ -595,18 +597,20 @@ internal static class Banc
 
         // ============================================== SED-018 CA01 : un registre d'un jour ordinaire, sur plusieurs pages
         // (RIG_DEV : les registres 2026/0047 a 2026/0056 portent 100 a 300 formalites chacun, lu le 21/12/2026).
-        await Executer(b.Greffe.Connexion, $"""
+        await LiensDuJeu.PoserAsync(b.Greffe.Connexion, () => Executer(b.Greffe.Connexion, $"""
             DECLARE @n int = 19;
             WHILE @n <= 268
             BEGIN
-                INSERT INTO v2.INSCRIPTION_RCS (INSRC_ID_INSRC, INSRC_NUM_CHRONO, INSRC_TYPE_INS_RCS, INSRC_DATE_FORMALITE)
+                SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
+                INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite)
                 VALUES (3980000 + @n, CONCAT('F26/', RIGHT(CONCAT('000000', @n), 6)), 'M', DATEADD(second, @n * 10, '20261218 08:00:00'));
-                INSERT INTO rec.ActionRegistre (IdDossier, IdInscriptionRegistre, CodeProcessus, EtatInfo, EtatAction, SurNotification)
-                VALUES ({DossierB}, 3980000 + @n, 'B1_C', '1', '2', 0);
+                SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
+                INSERT INTO rcs.Action (IdDossier, IdInscriptionRegistre, CodeProcessus, EtatAction)
+                VALUES ({DossierB}, 3980000 + @n, 'B1_C', '2');
                 SET @n += 1;
             END;
             UPDATE num.Compteur SET Chrono = 268 WHERE Type = 'RC1' AND Annee = 2026;
-            """);
+            """));
         var chrono = System.Diagnostics.Stopwatch.StartNew();
         var r3 = await Editer(agent, "2026-12-18");
         chrono.Stop();

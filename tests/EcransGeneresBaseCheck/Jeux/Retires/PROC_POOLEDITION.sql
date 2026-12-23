@@ -16,7 +16,7 @@ IF OBJECT_ID(N'v2.DEMANDE') IS NULL
         DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
         DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
 
--- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant).
+-- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant).
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (200401, 'Morale'), (200402, 'Morale');
 SET IDENTITY_INSERT rcs.Personne OFF;
@@ -25,13 +25,11 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) 
     (200401, 200401, '512000401', NULL, N'EDITION ALPHA SARL'),
     (200402, 200402, '512000402', NULL, N'EDITION BETA SAS');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (200401, 200401, 'B1', '2020B40401', '512000401', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (200402, 200402, 'B1', '2020B40402', '512000402', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (200401, 200401, 'B1', '2020B40401', '512000401', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0),
+    (200402, 200402, 'B1', '2020B40402', '512000402', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- Les demandes qui portent les editions (code processus hors de ceux des autres lecteurs du banc).
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES

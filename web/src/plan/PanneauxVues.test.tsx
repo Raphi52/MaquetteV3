@@ -1,6 +1,5 @@
 import { ouvrirMesures } from '../test/panneaux'
 import { globSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
@@ -142,10 +141,17 @@ const lectures = {
   'EcranCorrespondances.Ouvrir': () => ({ etatFiche: 'avant-beta', retoursBeta: [], lignes: [] }),
   'EcranActualites.Ouvrir': () => ({ session: 'S', liste: [], types: [], compteRendu: '', titre: '', message: '', jours: '7' }),
   'EcranConflits.Ouvrir': () => ({ mode: 'serveur', tables: [], ecarts: [], alerte: { nonTraites: 0, enRouge: 0 } }),
+  'EcranModelesCourriers.Ouvrir': () => ({ mode: 'serveur', message: null, modeles: [{ code: 'RELANCE', libelle: 'Relance', editions: 2, version: 2, modifieLe: date() }] }),
+  'EcranModelesCourriers.Modele': () => ({ message: null, modele: { code: 'RELANCE', libelle: 'Relance', styles: '', corps: '<p>Madame, Monsieur,</p>', version: 1, derniere: 1,
+    versions: [{ numero: 1, auteur: 'RIG v2', le: null, resume: 'le modÃ¨le repris de RIG v2' }], images: [], fusion: [], peutModifier: true,
+    dossiers: [{ edition: 1, libelle: 'Exemple', demande: 'D1', le: '2026-12-01T09:00:00' }] } }),
+  'EcranModelesCourriers.Passages': () => [],
+  'EcranModelesCourriers.Remplir': () => ({ message: null, lettres: [{ edition: 1, motif: null, corps: '<p>Madame, Monsieur,</p>', entete: null, images: [], champs: [] }] }),
   'EcranMessagerie.Ouvrir': () => ({ mode: 'serveur', modeles: [], listes: [], boites: [], dictionnaire: null }),
   'EcranDemandes.Trouver': () => ({ traitements: [], libellesTraitements: [], etats: [], lignes: [], total: 0, mode: 'demo' }),
   'EcranGenere.Lignes': () => ({ mode: 'exemple', message: null, greffe: null, lignes: [], exemples: [] }),
   'EcranJarvitel.Lire': () => ({ mode: 'serveur', interventions: [] }),
+  'Saisies.Lire': () => [],
 }
 
 // Un seul profil jetable, hors de celui de l'utilisateur, pour l'ensemble des essais.
@@ -304,10 +310,6 @@ it.each(groupes.map(cas => ({ cas, debut: cas[0] })))('mesure surfaces et contrÃ
 }, 35000)
 
 afterAll(async () => {
-  try {
-    await chrome?.fermer()
-  } finally {
-    await rm(temporaire, { recursive: true, force: true, maxRetries: 3 })
-  }
+  await chrome?.fermer()
   if (process.env.RIGV3_RELEVE_PANNEAUX) writeFileSync(process.env.RIGV3_RELEVE_PANNEAUX, JSON.stringify({ bilan, erreurs, positions }))
 })

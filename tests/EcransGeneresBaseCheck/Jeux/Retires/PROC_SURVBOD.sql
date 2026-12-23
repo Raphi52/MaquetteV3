@@ -1,7 +1,7 @@
 -- « Surveillance BODACC » (LecteurRejetsBodacc) : des annonces BODACC et leurs types, aux colonnes de RIG_DEV (lu le 26/11/2026).
 -- PROC_FIBEN.sql cree v2.BODACC avant ce jeu, sur la cle BDCCR_ID_BDCCR : la colonne de RIG_DEV, BDCCR_ID_BDCRC, est ajoutee, et
 -- les deux recoivent l'identifiant. Ces annonces n'ont pas de cout ni de type d'annonce : FIBEN ne les compte pas.
--- Elles ne sont rattachees a aucune action RCS (rec.ActionRegistre) : en ajouter changerait les dossiers des autres ecrans ; elles
+-- Elles ne sont rattachees a aucune action RCS (rcs.Action) : en ajouter changerait les dossiers des autres ecrans ; elles
 -- sont donc « Sans dossier RCS » (Xaction vide, OPE_REJETS_BODACC.cs:19). La branche « À corriger » (un dossier) se voit sur la base
 -- de developpement.
 IF OBJECT_ID(N'v2.BODACC') IS NULL
@@ -14,8 +14,6 @@ IF OBJECT_ID(N'v2.TYPE_BODACC') IS NULL
 IF COL_LENGTH('v2.TYPE_BODACC', 'R_TYPEBODACC_BORDEREAU') IS NULL ALTER TABLE v2.TYPE_BODACC ADD R_TYPEBODACC_BORDEREAU varchar(3) NULL;
 IF OBJECT_ID(N'v2.NON_INSCRIT') IS NULL CREATE TABLE v2.NON_INSCRIT (NINSC_ID_NINSC int NOT NULL PRIMARY KEY);
 IF COL_LENGTH('v2.NON_INSCRIT', 'NINSC_NUM_NON_INSCRIT') IS NULL ALTER TABLE v2.NON_INSCRIT ADD NINSC_NUM_NON_INSCRIT varchar(11) NULL;
-IF OBJECT_ID(N'v2.INSCRIPTION_RCS') IS NULL CREATE TABLE v2.INSCRIPTION_RCS (INSRC_ID_INSRC int NOT NULL PRIMARY KEY);
-IF COL_LENGTH('v2.INSCRIPTION_RCS', 'INSRC_NUM_CHRONO') IS NULL ALTER TABLE v2.INSCRIPTION_RCS ADD INSRC_NUM_CHRONO varchar(10) NULL;
 
 -- B9A : bordereau AP (dans la liste de RIG v2) ; B9Z (R_TYPEBODACC_VALEUR est un varchar(5)) : sans bordereau (hors liste).
 EXEC sp_executesql N'
@@ -63,16 +61,14 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination)
 VALUES (3100801, 3100801, '531008011', NULL, N'SURVBOD ALPHA SARL');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, DateRadiation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-VALUES (3100801, 3100801, 'B2', '2010B31081', '531008011', '20100315', '20150101', 'C', 0, 0, '20150101', 'R', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdAnnonceBodacc, CodeProcessus, EtatInfo, EtatAction, SurNotification)
-VALUES (3100801, 3100801, 3100811, 'BANC31', 'C', 'V', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, DateRadiation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+VALUES (3100801, 3100801, 'B2', '2010B31081', '531008011', '20100315', '20150101', 'C', 0, '20150101', '5', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdAnnonceBodacc, CodeProcessus, EtatAction)
+VALUES (3100801, 3100801, 3100811, 'BANC31', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.BODACC (BDCCR_ID_BDCCR, BDCCR_ID_BDCRC, BDCCR_TYPE_BODACC, BDCCR_DATE_PUBLICITE, BDCCR_CONTROLE_QUALITE, BDCCR_CONTROLE_QUALITE_VERIFIE)
 VALUES (3100811, 3100811, ''B9A'', DATEADD(day, -5, @aujourdhui), N''Dirigeant sans date de naissance'', 0);',

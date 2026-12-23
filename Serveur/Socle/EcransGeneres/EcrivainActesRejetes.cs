@@ -49,11 +49,11 @@ internal sealed class EcrivainActesRejetes : IEcrivainEcran
     internal const string MessageAmitel = "L'annulation d'un rejet est réservée à l'équipe Amitel.";
 
     private const string Acte = """
-        SELECT ad.ACTDP_ID_ACDPS, ad.ACTDP_EDI_INFOGREFFE_Etat_GEIDE AS Etat, p.DPTRC_NUM_DEPOT, p.DPTRC_ID_DPTRC, s.Id AS IdDossier, s.NumeroGestion
-        FROM v2.ACTE_DEPOSE AS ad JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ad.ACTDP_ID_DPTRC
-        OUTER APPLY (SELECT TOP (1) d.Id, d.NumeroGestion FROM rec.ActionRegistre AS a JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier
-                     WHERE a.IdDepot = p.DPTRC_ID_DPTRC ORDER BY a.Id) AS s
-        WHERE ad.ACTDP_ID_ACDPS = @id
+        SELECT ad.Id AS ACTDP_ID_ACDPS, ad.EtatInfogreffe AS Etat, p.NumeroDepot AS DPTRC_NUM_DEPOT, p.Id AS DPTRC_ID_DPTRC, s.Id AS IdDossier, s.NumeroGestion
+        FROM rcs.ActeDepose AS ad JOIN rcs.Depot AS p ON p.Id = ad.IdDepot
+        OUTER APPLY (SELECT TOP (1) d.Id, d.NumeroGestion FROM rcs.Action AS a JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
+                     WHERE a.IdDepot = p.Id ORDER BY a.Id) AS s
+        WHERE ad.Id = @id
         """;
 
     private sealed record Ligne(int Id, string Depot, int? IdDossier, string NumeroGestion);
@@ -103,11 +103,11 @@ internal sealed class EcrivainActesRejetes : IEcrivainEcran
         {
             if (nom == Renvoyer)
                 await geste.EcrireAsync("""
-                    UPDATE v2.ACTE_DEPOSE SET ACTDP_EDI_INFOGREFFE_Etat_GEIDE = @etat, ACTDP_EDI_INFOGREFFE_Image_ATransferer = 1
-                    WHERE ACTDP_ID_ACDPS = @id
+                    UPDATE rcs.ActeDepose SET EtatInfogreffe = @etat, EstImageATransferer = 1
+                    WHERE Id = @id
                     """, ct, new SqlParameter("@etat", nouvelEtat), new SqlParameter("@id", l.Id));
             else
-                await geste.EcrireAsync("UPDATE v2.ACTE_DEPOSE SET ACTDP_EDI_INFOGREFFE_Etat_GEIDE = @etat WHERE ACTDP_ID_ACDPS = @id", ct,
+                await geste.EcrireAsync("UPDATE rcs.ActeDepose SET EtatInfogreffe = @etat WHERE Id = @id", ct,
                     new SqlParameter("@etat", nouvelEtat), new SqlParameter("@id", l.Id));
             traces.Add(new TraceGeste("dossier", $"l'acte déposé {l.Id} du dépôt {l.Depot}",
                 (l.IdDossier ?? l.Id).ToString(CultureInfo.InvariantCulture), "a modifie",

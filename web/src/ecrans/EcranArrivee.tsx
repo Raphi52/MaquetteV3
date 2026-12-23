@@ -37,11 +37,15 @@
 // « Editer le registre » fait produire le registre des arrivees que les criteres trouvent, par le moteur commun des documents
 // (RegistreArrivees.cs) ; le document s'ouvre par « Visualiser » (TableauEditionsGeste), comme les editions qu'un pli met dans la file.
 
+// LE PROGRAMME ROUVERT (lot 4 du plan « les saisies commencees survivent a la fermeture », 22/12/2026, web/README.md) : le pli commence
+// revient, son panneau ouvert, avec les filtres. Le mode propose et une demande encore vide ne sont pas une saisie.
+
 // fix-ok: pas un correctif -- la contre-épreuve de TRA-004 CA08 (grisage de « Numérisation » retiré) a été restaurée à l'identique (cmp), 20/12/2026.
 
 import { Fragment, useEffect, useState } from 'react'
+import { useBrouillon, useRepere } from '../brouillons'
 import { appeler } from '../pont'
-import { dateSaisie, useNombreSaisi } from '../saisie'
+import { dateSaisie } from '../saisie'
 import {
   BarreSelection, CartesChiffrees, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, EnteteListe, LigneDetail, ListeModerne,
   MenuLigne, Pastille, PiedListe, PointEtat, VuesListe, actionsExportCopie, exporterCsv, normaliser, useSelectionListe, useVuesDeSession,
@@ -50,6 +54,7 @@ import {
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type EditionGesteVue, type ResultatGesteVue } from './formes/commun'
 import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
+import { avecChamp, useNombreRepere } from './guichet/saisie'
 
 export interface OptionArrivee {
   code: string
@@ -121,6 +126,7 @@ export interface DemandeSaisie {
 export interface PliSaisi { mode: string; date: string; demandes: DemandeSaisie[] }
 
 const DemandeVide: DemandeSaisie = { typeDemande: '', nom: '', dossier: '', numerisation: false, utilisateurDesigne: '', attestationDepot: false }
+const estVide = (d: DemandeSaisie) => (Object.keys(DemandeVide) as (keyof DemandeSaisie)[]).every((c) => d[c] === DemandeVide[c])
 
 const SansCritere: CriteresArrivee = {
   critNumArrivee: '', critNomArrivee: '', critReferences: '', critMode: '', critCase: '', critDu: '', critAu: '',
@@ -174,57 +180,44 @@ const ligneArriveeCsv = (a: LigneArrivee) => [
 ]
 
 export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
-  const [critNumArrivee, setCritNumArrivee] = useState('')
-  const [critNomArrivee, setCritNomArrivee] = useState('')
-  const [critReferences, setCritReferences] = useState('')
-  const [critMode, setCritMode] = useState('')
-  const [critCase, setCritCase] = useState('')
-  const [critDu, setCritDu] = useState('')
-  const [critAu, setCritAu] = useState('')
-  const [critPaiement, setCritPaiement] = useState(false)
-  const [critNonNumerise, setCritNonNumerise] = useState(false)
-  const topMax = useNombreSaisi(50)
+  const [criteres, poserCriteres] = useRepere('critères', SansCritere)
+  const { critNumArrivee, critNomArrivee, critReferences, critMode, critCase, critDu, critAu, critPaiement, critNonNumerise } = criteres
+  const poserCritere = <C extends keyof CriteresArrivee>(critere: C) => (valeur: CriteresArrivee[C]) =>
+    poserCriteres((avant) => ({ ...avant, [critere]: valeur }))
+  const setCritNumArrivee = poserCritere('critNumArrivee')
+  const setCritNomArrivee = poserCritere('critNomArrivee')
+  const setCritReferences = poserCritere('critReferences')
+  const setCritMode = poserCritere('critMode')
+  const setCritCase = poserCritere('critCase')
+  const setCritDu = poserCritere('critDu')
+  const setCritAu = poserCritere('critAu')
+  const setCritPaiement = poserCritere('critPaiement')
+  const setCritNonNumerise = poserCritere('critNonNumerise')
+  const topMax = useNombreRepere('nombre maxi', 50)
   // null tant que le pont n'a pas repondu : ni ligne ni « aucune arrivee ».
   const [vue, setVue] = useState<VueArrivee | null>(null)
   // La ligne depliee par son chevron (une a la fois).
   const [ouverte, setOuverte] = useState<string | null>(null)
-  // « Enregistrer un pli » : la saisie ouverte (mode, date aaaa-mm-jj, demandes), ce qu'elle propose, son compte rendu, l'envoi en cours,
-  // la relecture ; les editions du dernier geste (celles du pli, ou le registre produit).
-  const [saisie, setSaisie] = useState<PliSaisi | null>(null)
+  // « Enregistrer un pli » : son panneau ouvert, ce que l'agent y a CHANGE (mode, date aaaa-mm-jj, demandes), ce qu'il propose, son compte
+  // rendu, l'envoi en cours, la relecture ; les editions du dernier geste (celles du pli, ou le registre produit).
+  const [pliOuvert, setPliOuvert] = useRepere('pli ouvert', false)
+  const [pli, setPli] = useBrouillon<Partial<PliSaisi>>('pli', {})
   const [choix, setChoix] = useState<VueChoixPli | null>(null)
   const [editions, setEditions] = useState<EditionGesteVue[]>([])
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   const [relecture, setRelecture] = useState(0)
 
-  const criteres: CriteresArrivee = {
-    critNumArrivee, critNomArrivee, critReferences, critMode, critCase, critDu, critAu, critPaiement, critNonNumerise,
-  }
-  function poserCriteres(c: CriteresArrivee) {
-    setCritNumArrivee(c.critNumArrivee)
-    setCritNomArrivee(c.critNomArrivee)
-    setCritReferences(c.critReferences)
-    setCritMode(c.critMode)
-    setCritCase(c.critCase)
-    setCritDu(c.critDu)
-    setCritAu(c.critAu)
-    setCritPaiement(c.critPaiement)
-    setCritNonNumerise(c.critNonNumerise)
-  }
-
   useEffect(() => {
     let perime = false
-    void appeler<VueArrivee>('EcranArrivee.Trouver', pourLePont({
-      critNumArrivee, critNomArrivee, critReferences, critMode, critCase, critDu, critAu, critPaiement, critNonNumerise,
-    }, topMax.valeur)).then((v) => { if (!perime) setVue(v) })
+    void appeler<VueArrivee>('EcranArrivee.Trouver', pourLePont(criteres, topMax.valeur)).then((v) => { if (!perime) setVue(v) })
     return () => { perime = true }
-  }, [critNumArrivee, critNomArrivee, critReferences, critMode, critCase, critDu, critAu,
-      critPaiement, critNonNumerise, topMax.valeur, relecture])
+  }, [criteres, topMax.valeur, relecture])
 
   const trouvees = vue?.lignes ?? []
 
   // « Aller a une arrivee… » (Ctrl K) : filtre la liste AFFICHEE, sans toucher aux criteres du pont.
-  const [filtreRapide, setFiltreRapide] = useState('')
+  const [filtreRapide, setFiltreRapide] = useRepere('filtre rapide', '')
   const cherche = filtreRapide.trim()
   const chercheNormal = normaliser(cherche)
   const trouveesAvecCle = trouvees.map((a, i) => ({ a, cle: `${i}:${a.numero}` }))
@@ -259,15 +252,7 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
   }
 
   function effacer() {
-    setCritNumArrivee('')
-    setCritNomArrivee('')
-    setCritReferences('')
-    setCritMode('')
-    setCritCase('')
-    setCritDu('')
-    setCritAu('')
-    setCritPaiement(false)
-    setCritNonNumerise(false)
+    poserCriteres(SansCritere)
     topMax.poser(50)
   }
 
@@ -280,11 +265,26 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
   function ouvrirSaisie() {
     setAnnonce(null)
     setEditions([])
-    setSaisie({ mode: modes.some((m) => m.code === ModeSaisieParDefaut) ? ModeSaisieParDefaut : (modes[0]?.code ?? ''), date: '',
-                demandes: [DemandeVide] })
-    if (choix === null)
-      void appeler<VueChoixPli>('EcranArrivee.Choix').then(setChoix, () => setChoix({ mode: 'erreur', message: "Le pont n'a pas répondu.", types: [], agents: [] }))
+    setPliOuvert(true)
   }
+  function fermerSaisie() {
+    setPliOuvert(false)
+    setPli({})
+  }
+  // Les types et les agents se lisent des que le panneau est ouvert, par l'agent ou par la reouverture du programme.
+  const choixALire = pliOuvert && choix === null
+  useEffect(() => {
+    if (!choixALire) return
+    let perime = false
+    const poser = (c: VueChoixPli) => { if (!perime) setChoix(c) }
+    void appeler<VueChoixPli>('EcranArrivee.Choix').then(poser, () => poser({ mode: 'erreur', message: "Le pont n'a pas répondu.", types: [], agents: [] }))
+    return () => { perime = true }
+  }, [choixALire])
+
+  const modePropose = modes.some((m) => m.code === ModeSaisieParDefaut) ? ModeSaisieParDefaut : (modes[0]?.code ?? '')
+  const saisie: PliSaisi | null = pliOuvert ? { mode: pli.mode ?? modePropose, date: pli.date ?? '', demandes: pli.demandes ?? [DemandeVide] } : null
+  const poserDemandes = (demandes: DemandeSaisie[]) => setPli(({ demandes: _avant, ...reste }) =>
+    demandes.length === 1 && demandes[0] && estVide(demandes[0]) ? reste : { ...reste, demandes })
 
   const types = choix?.types ?? []
   const numerisable = (reference: string) => types.some((t) => t.reference === reference && t.numerisation)
@@ -293,10 +293,11 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
     const demandes = saisie.demandes.map((x, k) => {
       if (k !== i) return x
       const nouvelle = { ...x, ...d }
-      // RIG v2 decoche et grise « Numerisation » sur un type qui ne l'ouvre pas (OPE_DEMANDE.cs:228-246).
-      return numerisable(nouvelle.typeDemande) ? nouvelle : { ...nouvelle, numerisation: false, utilisateurDesigne: '' }
+      // RIG v2 decoche et grise « Numerisation » sur un type qui ne l'ouvre pas (OPE_DEMANDE.cs:228-246) ; tant que les types ne sont pas
+      // lus, on n'en sait rien : la numerisation revenue reste.
+      return types.length === 0 || numerisable(nouvelle.typeDemande) ? nouvelle : { ...nouvelle, numerisation: false, utilisateurDesigne: '' }
     })
-    setSaisie({ ...saisie, demandes })
+    poserDemandes(demandes)
   }
 
   /** Un geste du serveur : son compte rendu, ses editions ; fait, la liste relit la base sur le numero d'arrivee donne. */
@@ -307,7 +308,7 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
       setEditions(r.fait ? (r.editions ?? []) : [])
       if (r.fait && relire) {
-        setSaisie(null)
+        fermerSaisie()
         poserCriteres({ ...SansCritere, critNumArrivee: r.ids[0] ?? '' })
         setRelecture((n) => n + 1)
       }
@@ -325,7 +326,7 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
   }
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
@@ -456,14 +457,14 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
               <label className="rig-saisie-champ">
                 <span className="rig-saisie-champ__libelle">Mode d arrivee</span>
                 <select className="rig-saisie-champ__saisie" aria-label="Mode du pli" value={saisie.mode}
-                        onChange={(e) => setSaisie({ ...saisie, mode: e.target.value })}>
+                        onChange={(e) => setPli((avant) => avecChamp(avant, 'mode', e.target.value, modePropose))}>
                   {modes.map((m) => <option key={m.code} value={m.code}>{m.libelle}</option>)}
                 </select>
               </label>
               <label className="rig-saisie-champ">
                 <span className="rig-saisie-champ__libelle">Date d arrivee (vide : aujourd hui)</span>
                 <input className="rig-saisie-champ__saisie" type="date" aria-label="Date du pli" value={saisie.date}
-                       onChange={(e) => setSaisie({ ...saisie, date: e.target.value })} />
+                       onChange={(e) => setPli((avant) => avecChamp(avant, 'date', e.target.value, ''))} />
               </label>
             </div>
             {choix && choix.mode !== 'serveur' && choix.message && <p className="rig-eg-note" role="note">{choix.message}</p>}
@@ -510,15 +511,15 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
                 </label>
                 {saisie.demandes.length > 1 && (
                   <button type="button" className="rig-bouton" aria-label={`Retirer la demande ${i + 1}`}
-                          onClick={() => setSaisie({ ...saisie, demandes: saisie.demandes.filter((_, k) => k !== i) })}>Retirer</button>
+                          onClick={() => poserDemandes(saisie.demandes.filter((_, k) => k !== i))}>Retirer</button>
                 )}
               </div>
             ))}
             <div style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>
               <button type="button" className="rig-bouton" disabled={saisie.demandes.length >= DemandesAuPlus}
-                      onClick={() => setSaisie({ ...saisie, demandes: [...saisie.demandes, DemandeVide] })}>Ajouter une demande</button>
+                      onClick={() => poserDemandes([...saisie.demandes, DemandeVide])}>Ajouter une demande</button>
               <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={enregistrer}>Enregistrer</button>
-              <button type="button" className="rig-bouton" disabled={envoi} onClick={() => setSaisie(null)}>Annuler</button>
+              <button type="button" className="rig-bouton" disabled={envoi} onClick={fermerSaisie}>Annuler</button>
             </div>
           </div>
         )}
