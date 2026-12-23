@@ -183,6 +183,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         EcranRequisitions.Fermer(demo.Session);
         Exiger(enBase is { ZoneCommandesWeb: false, CommandesWeb.Length: 0, NbATraiter: 0 } && demo is { ZoneCommandesWeb: true, CommandesWeb.Length: > 0 },
             $"pont Requisitions : branche a la base, pas de zone des commandes web ({enBase.CommandesWeb.Length} ligne(s)) ; sans serveur, la demonstration la garde ({demo.CommandesWeb.Length})");
+        await Sql(RigV3.Bancs.FichesRechercheRequi.Creer);
         var vue = EcranRequisitions.Ouvrir(Client, Greffe);
         try
         {

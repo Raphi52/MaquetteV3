@@ -84,10 +84,10 @@ describe('EcranRequisitions', () => {
     // Neuf colonnes d'avant : origine, demandeur, EDI et SIREN sont dans la ligne depliee (et dans « Trier »).
     const entetes = [...container.querySelectorAll('.rig-cmdweb thead th')].map((th) => th.textContent?.trim())
     // La case « Tout cocher », puis le chevron.
-    expect(entetes).toEqual(['', '', 'Société visée', 'N° commande', 'Reçue le', 'Famille', 'Etat'])
+    expect(entetes).toEqual(['', '', 'Société visée', 'N° commande', 'Reçue le', 'Famille', 'État'])
     const tri = within(container.querySelector('.rig-cmdweb') as HTMLElement).getByLabelText('Trier') as HTMLSelectElement
     expect([...tri.options].map((o) => o.textContent))
-      .toEqual(['Ordre d\'arrivée', 'Origine', 'N° commande', 'Reçue le', 'Demandeur', 'Famille', 'EDI', 'Société visée', 'Siren', 'Etat'])
+      .toEqual(['Ordre d\'arrivée', 'Origine', 'N° commande', 'Reçue le', 'Demandeur', 'Famille', 'EDI', 'Société visée', 'Siren', 'État'])
   })
 
   // Le REQUI de RIG v2 n'a pas de zone des commandes web (RCS\Exe\PROC_REQUI, branche 275) : branchee a la base, la session ne la
@@ -338,6 +338,51 @@ describe('EcranRequisitions', () => {
       ['Article', { champ: 'DateTravail', valeur: '2026-11-17' }],
     ])
     expect(screen.getByText('Privilege').closest('button')!.getAttribute('title')).toBe('Types d\'inscription : PRIV')
+  })
+
+  // Demande du lot 22 (plan-9ec7f16d) : le nom tape dans la barre du haut puis Entree lance la recherche ; jumeau : quand des lignes y repondent, la barre
+  // ne fait que filtrer.
+  it('la barre du haut puis Entree lance la recherche quand aucune ligne n\'y repond, et seulement alors', async () => {
+    const { gestes } = session((v, geste) => {
+      if (geste === 'RechercheRapide') {
+        v.aRecherche = true
+        v.trouvees = [{ rang: 0, id: '1', siren: '412 345 678', gestion: '2012B00114', designation: 'TRANSNORD SA', typeAdresse: 'Siège', adresse: 'AMIENS', type: 'PM',
+                        radie: false, nonInscrit: false, nbInscriptions: 2, choisie: false, infobulle: '' } as unknown as VueRequisitions['trouvees'][number]]
+        v.approfondir = true
+      }
+      return v
+    })
+    render(<EcranRequisitions />)
+    const barre = await screen.findByLabelText('Aller à une société…') as HTMLInputElement
+    fireEvent.keyDown(barre, { key: 'Enter' })
+    expect(gestes).toEqual([])
+    fireEvent.change(barre, { target: { value: 'transnord' } })
+    fireEvent.keyDown(barre, { key: 'Enter' })
+    await screen.findByRole('button', { name: 'Approfondir' })
+    expect(gestes).toEqual([['RechercheRapide', 'transnord']])
+    fireEvent.change(barre, { target: { value: 'trans' } })
+    fireEvent.keyDown(barre, { key: 'Enter' })
+    expect(gestes).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Approfondir' }))
+    expect(gestes[1]).toEqual(['Approfondir', null])
+  })
+
+  it('décisions : le n° de rôle cherché, une décision s\'ajoute au panier par son rang ; celle qui n\'est pas diffusable dit pourquoi', async () => {
+    const { gestes, pont } = session()
+    const vue = { ...vueDeBase(), volet: 'decisions', horsDossier: { genre: 'decisions', texte: '', message: null, lignes: [
+      { rang: 0, titre: '2026F00114 - ALPHA', detail: 'JGT du 12/03/2026', refus: null }, { rang: 1, titre: '2026F00114 - ALPHA', detail: 'ORD du 02/03/2026', refus: 'Son état de diffusion doit être à 3 pour la commander.' }] } }
+    retirerFauxPont()
+    installerFauxPont({ 'EcranRequisitions.Ouvrir': () => vue, 'EcranRequisitions.Agir': (_s, geste, valeur) => { gestes.push([geste as string, valeur]); return vue }, 'EcranRequisitions.Fermer': () => undefined })
+    expect(pont).toBeTruthy()
+    render(<EcranRequisitions />)
+    const role = await screen.findByLabelText('N° de rôle de l\'affaire')
+    fireEvent.input(role, { target: { value: '26f114' } })
+    fireEvent.keyDown(role, { key: 'Enter' })
+    expect(screen.getAllByRole('button', { name: 'Ajouter au panier' })).toHaveLength(1)
+    expect(screen.getByText('Son état de diffusion doit être à 3 pour la commander.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter au panier' }))
+    await waitFor(() => expect(gestes.map(([g]) => g)).toEqual(['TexteHorsDossier', 'ChercherHorsDossier', 'AjouterHorsDossier']))
+    expect(gestes[2]?.[1]).toBe(0)
   })
 
   it('appelle SON pont, et lui seul, et ferme la session au demontage', async () => {

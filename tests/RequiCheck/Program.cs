@@ -150,7 +150,7 @@ Exiger(corpsRappr.Contains("Rechercher()"),
     "le rapprochement lance la recherche de dossiers");
 
 var corpsTraitee = Regex.Match(texte, @"void\s+MarquerTraitee\(\).*?\r?\n\s*\}\s*\r?\n", RegexOptions.Singleline).Value;
-Exiger(corpsTraitee.Contains("Etat = \"Traitee\""),
+Exiger(corpsTraitee.Contains("Etat = \"Traitée\""),
     "« Marquer traitee » fait passer la commande web a l'etat Traitee");
 Exiger(corpsTraitee.Contains("TODO #275"),
     "le sens exact de la validation reste marque TODO #275 (non defini par la fiche)");
@@ -425,6 +425,29 @@ Exiger(vue.MasquerTraitees && vue.CommandesWeb.Length == jeu.Length - 1 && vue.C
     Geste("Supprimer", 1);
     Geste("Supprimer", 0);
     Exiger(vue.Saisie is null, "reprise : panier vide, plus rien a garder");
+    EcranRequisitions.Fermer(vue.Session);
+    vue = avant;
+}
+
+// Lot 22 (plan-9ec7f16d) : décisions, navires et pièces. Sans serveur, la liste le dit ; rien n'est inventé ni mis au panier.
+{
+    var avant = vue;
+    vue = EcranRequisitions.Ouvrir();
+    Geste("OuvrirHorsDossier", "decisions");
+    Exiger(vue is { Volet: "decisions", HorsDossier: { Genre: "decisions", Lignes.Length: 0 } }, "décisions : le volet s'ouvre vide");
+    async Task Lire(string geste) => vue = await EcranRequisitions.AgirAsync(null, null, vue.Session, geste, JsonSerializer.SerializeToElement<object?>(null));
+    await Lire("ChercherHorsDossier");
+    Exiger(vue.HorsDossier?.Message == "Saisissez le n° de rôle de l'affaire.", $"décisions : sans n° de rôle, la demande est claire (« {vue.HorsDossier?.Message} »)");
+    Geste("TexteHorsDossier", "26F114");
+    await Lire("ChercherHorsDossier");
+    Exiger(vue.HorsDossier is { Message.Length: > 0, Lignes.Length: 0 } && vue.NbPanier == 0, $"décisions : sans serveur, aucune ligne inventée (« {vue.HorsDossier?.Message} »)");
+    Geste("OuvrirHorsDossier", "navires");
+    Exiger(vue is { Volet: "navires", HorsDossier.Texte: "" }, "navires : le volet repart sans le texte des décisions");
+    // La barre du haut (geste RechercheRapide) : un nom devient la raison sociale, un numéro le SIREN ; la recherche part.
+    vue = await EcranRequisitions.AgirAsync(null, null, vue.Session, "RechercheRapide", JsonSerializer.SerializeToElement("transnord"));
+    Exiger(vue is { Criteres.RaisonSociale: "transnord", Volet: "resultats", ARecherche: true, Trouvees.Length: > 0 }, $"barre du haut : le nom devient la recherche ({vue.Trouvees.Length} ligne(s))");
+    vue = await EcranRequisitions.AgirAsync(null, null, vue.Session, "RechercheRapide", JsonSerializer.SerializeToElement(vue.Trouvees[0].Siren));
+    Exiger(vue is { Criteres: { RaisonSociale: "", Siren.Length: > 8 }, Trouvees.Length: > 0 }, "barre du haut : un SIREN tapé cherche par le SIREN");
     EcranRequisitions.Fermer(vue.Session);
     vue = avant;
 }

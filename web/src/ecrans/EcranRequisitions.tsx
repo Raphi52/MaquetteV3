@@ -35,7 +35,7 @@
 // cherche les mots de la raison sociale et du dirigeant, l'activite et l'adresse d'un etablissement, avec la phonetique et le debut des mots
 // (Pont/EcranRequisitionsBase.cs → Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs) ; « Approfondir » ajoute les dossiers moins proches. La grande
 // barre du haut filtre la liste, et Entree y lance la recherche quand rien n'est affiche. Les actes deposes, les decisions et les navires se choisissent
-// dans EcranRequisitionsPieces.tsx (gestes : Pont/EcranRequisitionsPieces.cs). La
+// dans requisitions/Pieces.tsx (gestes : Pont/EcranRequisitionsPieces.cs). La
 // zone des commandes web n'est PAS montree en base (lot 7 du plan « RIG v3 complet », 28/11/2026) : le REQUI de RIG v2 n'en a pas
 // (RCS\Exe\PROC_REQUI, branche Feature/RCS/275_Refonte_Requi) et les commandes web se traitent dans l'ecran « Commandes web ». Sans
 // serveur, toute la demonstration, zone comprise, marquee « exemple » ; en panne, le motif.
@@ -55,7 +55,7 @@ import { Exemple, TuileLue, ZoneLire, ZoneSaisir } from './formes/commun'
 import { Saisie, useSession, type PontDeSession, type VueDeSession } from '../session'
 import type { ContexteDossierVue } from '../plan/types'
 import { toucheDeRecherche } from '../plan/clavier'
-import { ChoixClient, ClientsEtEnvoi, type EnvoiCw } from './commandesWeb/ChoixClient'
+import { ChoixClient, ClientsEtEnvoi, type EnvoiCw } from './commandesWeb/ChoixClient'
 import { HorsDossier, PiecesDeLaCommande, type ChoixPieces, type HorsDossierRequi, type PieceCommandeeRequi } from './requisitions/Pieces'
 
 export interface LigneCommandeWebRequi {
