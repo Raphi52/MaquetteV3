@@ -58,6 +58,7 @@ if (args is ["--bodacc"]) { await BancBodacc.JouerAsync(racine, sourcesV2, Path.
 if (args is ["--bdf"]) { await BancBanqueDeFrance.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (args is ["--transport"]) { await BancTransport.JouerAsync(racine, Exiger); return Fin(); }
 if (args is ["--retours"]) { await BancRetoursBodacc.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
+if (args is ["--tirage"]) { await BancTirageBodacc.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (args is ["--plieuse"]) { await BancEnvoiLrar.JouerAsync(Exiger); return Fin(); }
 if (args is ["--lrar"]) { await BancLrar.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 // « --inpi » : la seule section INPI (lot 7 du plan-e9308773, Inpi.cs), pour la rejouer sans les autres.
@@ -353,6 +354,7 @@ await BancBodacc.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
 await BancBanqueDeFrance.JouerAsync(racine, sourcesV2, Exiger);
 await BancTransport.JouerAsync(racine, Exiger);
 await BancRetoursBodacc.JouerAsync(racine, sourcesV2, Exiger);
+await BancTirageBodacc.JouerAsync(racine, sourcesV2, Exiger);
 
 // --- 8. La transmission des depots a l'INPI (lot 7 du plan-e9308773) : sa section, tests\EchangesCheck\Inpi.cs.
 await BancInpi.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);

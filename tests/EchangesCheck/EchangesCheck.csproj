@@ -29,6 +29,7 @@
     <Compile Include="BanqueDeFrance.cs" />
     <Compile Include="Transport.cs" />
     <Compile Include="BodaccRetours.cs" />
+    <Compile Include="BodaccTirage.cs" />
     <Compile Include="Inpi.cs" />
   </ItemGroup>
   <ItemGroup>

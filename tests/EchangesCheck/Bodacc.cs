@@ -1371,7 +1371,7 @@ internal static class BancBodacc
         public override DateTimeOffset GetUtcNow() => new(DateTime.SpecifyKind(Utc, DateTimeKind.Utc));
     }
 
-    private static List<(string Nom, byte[] Octets)> Entrees(byte[] zip)
+    internal static List<(string Nom, byte[] Octets)> Entrees(byte[] zip)
     {
         using var archive = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read);
         return [.. archive.Entries.Select(e => { using var s = e.Open(); using var ms = new MemoryStream(); s.CopyTo(ms); return (e.FullName, ms.ToArray()); })];
