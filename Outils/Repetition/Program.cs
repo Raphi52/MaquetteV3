@@ -45,6 +45,9 @@ using RigV3.Repetition;
 //       de vrais passages « Modifier une demande » (MDEMANDE) et « Modification d'une demande » (XDEMANDE) de RIG_DEV : la demande corrigee est remise dans son etat
 //       d'avant, corrigee par la route de la V3, et comparee colonne par colonne avec sa trace (RejouerCorrection.cs) ; les memes codes de sortie.
 //       --formalites : de vrais passages « Corriger toute information sur une formalité » (XACTION), par l'ecran PROC_XACTION (RejouerCorrectionFormalite.cs).
+//   RigV3.Repetition lots-a-soi --fichier <json> [--factures 20] [--graine lot11] ; puis rejouer-lots --serveur <http://127.0.0.1:51xx> --fichier <json> [--factures N]
+//       de vrais lots d'INS_M (Inscriptions en masse) tires au sort par facturation, copies dans un jeu a soi, decides, valides et factures par la V3, compares ligne a ligne
+//       a RIG v2 (RejouerInscriptionsMasse.cs) ; 0 aucun ecart, 4 des ecarts, 1 un refus.
 //   RigV3.Repetition gabarits-reda --greffe <code> [--dossier <C:\RIG\Reda\<greffe>\Editions>] [--base <chaine V3> | --fichier <json>]
 //       les gabarits d'en-tete et de fin des documents REDA repris dans la base V3 (soc.GabaritReda) ; 0 au moins un lu, 1 aucun.
 //       Pour une base deja transferee ; un transfert les reprend lui-meme avec --gabarits-reda.
@@ -206,6 +209,25 @@ switch (args.FirstOrDefault())
         Console.WriteLine($"Pret : base V3 {aSoi.BaseV3}, copie V2 {aSoi.Copie}, base commune {aSoi.Commune}.");
         return 0;
     }
+    case "lots-a-soi" when Opt("fichier") is { Length: > 0 } fichierLots:
+    {
+        // De vrais lots d'INS_M dans un jeu de dev a soi : --factures N facturations tirees au sort (--graine), leurs lots entiers (RejouerInscriptionsMasse.cs).
+        if (Path.GetFullPath(fichierLots).Equals(Path.GetFullPath(PreparationDonneesDev.FichierParDefaut), StringComparison.OrdinalIgnoreCase)
+            || (PreparationDonneesDev.Lire(fichierLots) ?? PreparationDonneesDev.Lire(PreparationDonneesDev.FichierParDefaut)) is not { } depart)
+        {
+            Console.Error.WriteLine($"Refuse : --fichier nomme un jeu A SOI, pas celui de tous ({PreparationDonneesDev.FichierParDefaut}).");
+            return 2;
+        }
+        var jeuLots = await JeuDeCopie.CasAsync(depart, RejouerFormalite.LotsAcopier(Opt("factures") is { } nf ? int.Parse(nf, CultureInfo.InvariantCulture) : 20, Opt("graine") ?? "lot11"),
+            Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
+            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierLots, Console.Out, CancellationToken.None);
+        // Les adresses et les entreprises des lots vivent au modele neuf (rcs.*) : celles que la copie vient de recevoir y entrent, sans toucher aux autres.
+        await PreparationDonneesDev.ImporterAsync(ChaineLocale(jeuLots.Copie), ChaineLocale(jeuLots.BaseV3), Console.WriteLine, CancellationToken.None);
+        Console.WriteLine($"Pret : base V3 {jeuLots.BaseV3}, copie V2 {jeuLots.Copie}.");
+        return 0;
+    }
+    case "rejouer-lots" when Opt("serveur") is { Length: > 0 } serveurLots && Opt("fichier") is { Length: > 0 } jeuDesLots:
+        return await RejouerFormalite.LotsAsync(serveurLots, jeuDesLots, Opt("factures") is { } nl ? int.Parse(nl, CultureInfo.InvariantCulture) : 100, Opt("graine") ?? "lot11", Console.Out);
     case "rejouer-formalite" when Opt("demandes") is { Length: > 0 } demandes && Opt("serveur") is { Length: > 0 } serveurV3 && Opt("fichier") is { Length: > 0 } jeuASoi:
     {
         // De vraies formalites de RIG_DEV rejouees dans la V3 et comparees colonne par colonne (RejouerFormalite.cs, lot 3 du plan-9ec7f16d).
@@ -248,6 +270,8 @@ switch (args.FirstOrDefault())
 }
 
 // Un dossier du depot (Base\migrations, Base\v2) : en remontant depuis l'outil.
+static string ChaineLocale(string nom) => new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(RigV3.Base.BaseJetable.ServeurDesBancs()) { InitialCatalog = nom }.ConnectionString;
+
 static string Dossier(params string[] chemin)
 {
     for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)

@@ -50,6 +50,7 @@ public static class DroitsDesGestes
         ["PROC_CENTRAVOC"] = new(["CENTRAVOC"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:948"),
         ["PROC_CHM"] = new(["CHJCM"], @"RIG\DLL\Processus\PROC_CHM\PROC_CHJCM\PROC_CHJCM.Designer.cs:88"),
         ["PROC_CINS"] = new(["CINS"], @"RIG\DLL\Processus\Inscriptions\PROC_CINS\PROC_CINS.Designer.cs:112"),
+        ["PROC_INS_M"] = new(["INS_M"], @"menu"),
         ["PROC_CJRECT"] = new(["CJRECT"], @"menu"),
         ["PROC_CLIBALANCE"] = new(["CLIBALANCE", "CLIBALANCEW"], @"menu"),
         ["PROC_CLIDIVERS"] = new(["CLIDIVERS"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:684"),

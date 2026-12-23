@@ -14,11 +14,15 @@ namespace RigV3.Repetition;
 /// </summary>
 public static partial class JeuDeCopie
 {
-    public static async Task<DonneesDev> DemandesAsync(DonneesDev partage, IReadOnlyCollection<int> demandes, string source, string? accord, string fichier, TextWriter sortie, CancellationToken ct)
+    public static Task<DonneesDev> DemandesAsync(DonneesDev partage, IReadOnlyCollection<int> demandes, string source, string? accord, string fichier, TextWriter sortie, CancellationToken ct) =>
+        CasAsync(partage, PreparationDonneesDev.DemandesEntieres(demandes), source, accord, fichier, sortie, ct);
+
+    /// <summary>Le meme jeu, complete de <paramref name="cas"/> (les lots recus d'INS_M : RejouerInscriptionsMasse.cs).</summary>
+    internal static async Task<DonneesDev> CasAsync(DonneesDev partage, CasCopie[] cas, string source, string? accord, string fichier, TextWriter sortie, CancellationToken ct)
     {
         void Noter(string ligne) => sortie.WriteLine($"{DateTime.Now:HH:mm:ss} {ligne}");
         var jeu = PreparationDonneesDev.Lire(fichier) ?? await RestaurerAsync(partage, "Jeu a part pour rejouer des demandes", fichier, Noter, ct);
-        var elargissement = PreparationDonneesDev.Elargissement with { ReferencesEntieres = false, Cas = PreparationDonneesDev.DemandesEntieres(demandes), Grappes = [] };
+        var elargissement = PreparationDonneesDev.Elargissement with { ReferencesEntieres = false, Cas = cas, Grappes = [] };
         var bilan = await CompleterCopie.CompleterAsync(new OptionsCompleter
         {
             Source = source, Accord = accord, Copie = Chaine(jeu.Copie), BaseV3 = Chaine(jeu.BaseV3), Elargir = elargissement, Sortie = sortie,

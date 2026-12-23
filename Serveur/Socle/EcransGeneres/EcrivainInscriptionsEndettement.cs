@@ -910,19 +910,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var (registre, refusRegistre) = await CreationV2.NumeroAsync(geste, EcrivainMentionsEnMarge.SerieRegistre, dateInscription.Year, ct);
         if (registre is null) return IssueGeste.Refuser(refusRegistre!);
 
-        var idCreance = await geste.InsererAsync("rec.Creance", "Id", new Dictionary<string, object?>
-        {
-            ["LiquideEvaluee"] = true, ["Monnaie"] = monnaie, ["MontantTotal"] = montant, ["DateExpiration"] = expiration, ["SaufMemoire"] = false,
-            ["Article244"] = false, ["DispositionsParticulieres"] = false, ["AlienableChosesFongibles"] = false, ["AlienablePartsSociales"] = false,
-            ["ActionResolutoire"] = false, ["PacteCommissoire"] = false, ["MarqueBrevetDessinModele"] = false,
-        }, ct);
-        var idInscription = await geste.InsererAsync("rec.Inscription", "Id", new Dictionary<string, object?>
-        {
-            ["IdCreance"] = idCreance, ["IdInscriptionPrecedente"] = precedente?.Id, ["NumeroInscription"] = numeroInscription, ["TypeInscription"] = t.Code,
-            ["ParTransfert"] = false, ["DateInscription"] = dateInscription, ["DatePeremption"] = peremption, ["DateEffet"] = dateInscription,
-            ["Renouvelable"] = renouvelable, ["EtatInfo"] = "1", ["DateDiffusion"] = diffusion, ["EtatVax"] = "0101", ["DateMaj"] = geste.Maintenant.Date,
-            ["NumeroRegistre"] = registre,
-        }, ct);
+        var idCreance = await EcrireCreanceAsync(geste, monnaie, montant, expiration, ct);
+        var idInscription = await EcrireInscriptionAsync(geste, new InscriptionAEcrire(t.Code, numeroInscription, registre, dateInscription, peremption, diffusion, renouvelable)
+            { IdCreance = idCreance, IdPrecedente = precedente?.Id }, ct);
 
         // Les CRÉANCIERS, dans l'ordre (Inscription.Sauve, Inscription.cs:1754-1768 : CREND_NUM_ORDRE 1, 2, 3...) : chacun son adresse (ADRESSE_BASE), son
         // domicile élu et sa ligne CREANCIER. L'adresse saisie écrite ici sert aussi au client divers qui la reprend (une seule ADRESSE_BASE, comme RIG v2 où le
@@ -993,11 +983,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // et les actes suivants (PROC_CINS._ReconcilierActesRsm, PROC_CINS.cs:528-545 : les actes sans pièce sont gardés en fin de liste).
         foreach (var a in actesProjetes.Concat(acte is null ? [] : [acte]).Concat(autresActes))
             await EcrireActeAsync(geste, idInscription, a, ct);
-        var idFormalite = await geste.InsererAsync("v2.FORMALITE_ENDETTEMENT", "FMEDT_ID_FMEDT", new Dictionary<string, object?>
-        {
-            ["FMEDT_ID_INSCR"] = idInscription, ["FMEDT_DATE_FORMALITE"] = dateInscription, ["FMEDT_NUM_REGISTRE"] = registre,
-            ["FMEDT_TRAITEMENT_SURV"] = false, ["FMEDT_IS_DEMAT"] = false, ["FMEDT_VIDI_ARCHIVAGE_ETAT"] = "0",
-        }, ct);
+        var idFormalite = await EcrireFormaliteAsync(geste, idInscription, dateInscription, registre, "0", ct);
 
         // Le renouvellement (en-tête) : la mention REN2 de la nouvelle, puis l'ancienne non renouvelable, radiée, et sa mention REN1.
         if (precedente is not null)
@@ -1986,9 +1972,45 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         return await geste.InsererAsync("v2.DEBITEUR_END", "DBEND_ID_DBEND", colonnes, ct);
     }
 
+    /// <summary>La CRÉANCE d'une inscription (CREANCE_END) : la même ligne pour une inscription saisie (CINS, CINSM) et pour une inscription reçue en masse
+    /// (INS_M : EcrivainInscriptionsMasse).</summary>
+    internal static Task<int> EcrireCreanceAsync(GesteEnCours geste, string? monnaie, decimal? montant, DateTime? expiration, CancellationToken ct)
+        => geste.InsererAsync("rec.Creance", "Id", new Dictionary<string, object?>
+        {
+            ["LiquideEvaluee"] = true, ["Monnaie"] = monnaie, ["MontantTotal"] = montant, ["DateExpiration"] = expiration, ["SaufMemoire"] = false,
+            ["Article244"] = false, ["DispositionsParticulieres"] = false, ["AlienableChosesFongibles"] = false, ["AlienablePartsSociales"] = false,
+            ["ActionResolutoire"] = false, ["PacteCommissoire"] = false, ["MarqueBrevetDessinModele"] = false,
+        }, ct);
+
+    /// <summary>Ce qu'une inscription neuve porte ; sa date d'effet est sa date d'inscription.</summary>
+    internal sealed record InscriptionAEcrire(string Type, string Numero, string Registre, DateTime Date, DateTime? Peremption, DateTime? Diffusion, bool Renouvelable)
+    {
+        public int? IdCreance { get; init; }
+        public int? IdPrecedente { get; init; }
+    }
+
+    /// <summary>L'INSCRIPTION elle-même (INSCRIPTION), saisie ou reçue en masse.</summary>
+    internal static Task<int> EcrireInscriptionAsync(GesteEnCours geste, InscriptionAEcrire i, CancellationToken ct)
+        => geste.InsererAsync("rec.Inscription", "Id", new Dictionary<string, object?>
+        {
+            ["IdCreance"] = i.IdCreance, ["IdInscriptionPrecedente"] = i.IdPrecedente, ["NumeroInscription"] = i.Numero, ["TypeInscription"] = i.Type,
+            ["ParTransfert"] = false, ["DateInscription"] = i.Date, ["DatePeremption"] = i.Peremption, ["DateEffet"] = i.Date,
+            ["Renouvelable"] = i.Renouvelable, ["EtatInfo"] = "1", ["DateDiffusion"] = i.Diffusion, ["EtatVax"] = "0101", ["DateMaj"] = geste.Maintenant.Date,
+            ["NumeroRegistre"] = i.Registre,
+        }, ct);
+
+    /// <summary>La FORMALITÉ d'une inscription (FORMALITE_ENDETTEMENT), à sa date et sous son numéro de registre ; <paramref name="archivage"/> : « 0 » rien à archiver,
+    /// « 1 » le bordereau est à archiver.</summary>
+    internal static Task<int> EcrireFormaliteAsync(GesteEnCours geste, int idInscription, DateTime date, string registre, string archivage, CancellationToken ct)
+        => geste.InsererAsync("v2.FORMALITE_ENDETTEMENT", "FMEDT_ID_FMEDT", new Dictionary<string, object?>
+        {
+            ["FMEDT_ID_INSCR"] = idInscription, ["FMEDT_DATE_FORMALITE"] = date, ["FMEDT_NUM_REGISTRE"] = registre,
+            ["FMEDT_TRAITEMENT_SURV"] = false, ["FMEDT_IS_DEMAT"] = false, ["FMEDT_VIDI_ARCHIVAGE_ETAT"] = archivage,
+        }, ct);
+
     /// <summary>Un bien concerné écrit (BienConcerne.Sauve, Inscription.cs:1771-1782) : sa description, sa catégorie (12 pour des parts sociales), son ordre,
     /// les cases à faux (saisie partielle, déplacement, facture annexée, diminution des stocks). Renvoie l'identifiant de la ligne BIEN_CONCERNE.</summary>
-    private static Task<int> EcrireBienAsync(GesteEnCours geste, int idInscription, short ordre, string description, string? categorie, CancellationToken ct)
+    internal static Task<int> EcrireBienAsync(GesteEnCours geste, int idInscription, short? ordre, string description, string? categorie, CancellationToken ct)
     {
         var colonnes = new Dictionary<string, object?>
         {
