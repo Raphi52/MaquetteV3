@@ -48,6 +48,10 @@ using RigV3.Serveur.Socle.EcransGeneres;
 //      Contre-epreuve : la valeur de l'autre table perdue.
 //   N. Un import coupe en route (processus arrete) laisse son instantane sur le serveur de la V2 : le passage suivant le supprime, et lui seul.
 //   O. Les adresses (ReglesPersonnes) : seules celles qu'une fiche vise sont reprises, une fois chacune, quel que soit le nombre de fiches.
+//   Q. UNE BASE DE DEV ELARGIE APRES SON IMPORT (lot 25, 23/12/2026) : la V2 a recu des lignes, les agents ont cree, corrige, supprime. Les lignes ajoutees
+//      entrent dans les tables deja importees, puis la table nouvelle qui les vise ; rien de ce que les agents ont fait ne bouge. Une source fautive sur une ligne
+//      ajoutee reste un ecart. Un numero V2 pris par une ligne creee en V3, une fiche ajoutee pour une personne deja la, une adresse hier ecartee.
+//   R. --refaire alors que des lignes creees en dev visent des lignes importees (un pays, une personne) : elles sont gardees et reecrites sur place.
 //   P. CONTRE-EPREUVE des textes longs : 5 000 caracteres coupes a 4 000, la largeur ou le controle cesse de borner les textes (ControleValeurs.Texte).
 // Il lui faut le SQL Server de developpement : docker compose up -d (racine du depot).
 // ============================================================
@@ -733,9 +737,9 @@ await Executer(v3.Connexion, $"INSERT INTO imp.Import (Mode, BaseV2, ServeurV2, 
 var suivi = new List<string>();
 var apresCoupure = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new DomaineEssai()], Suivre = suivi.Add });
 async Task<bool> Reste(string nom) => await Valeur(v2.Connexion, $"SELECT COUNT(*) FROM sys.databases WHERE name = N'{nom}';") is 1;
-Exiger(apresCoupure.Etat == "Fini" && !await Reste(coupe.Nom) && await Reste(autreUsage.Nom)
-       && await Texte(v3.Connexion, $"SELECT Etat FROM imp.Import WHERE Instantane = N'{coupe.Nom}';") == "Interrompu",
-       $"N. l'instantane d'un import coupe est supprime par le passage suivant, celui d'un autre usage reste ({apresCoupure.Etat}, {apresCoupure.Motif} ; {string.Join(" ; ", suivi)})");
+var (resteCoupe, resteAutre, etatCoupe) = (await Reste(coupe.Nom), await Reste(autreUsage.Nom), await Texte(v3.Connexion, $"SELECT Etat FROM imp.Import WHERE Instantane = N'{coupe.Nom}';"));
+Exiger(apresCoupure.Etat == "Fini" && !resteCoupe && resteAutre && etatCoupe == "Interrompu",
+       $"N. l'instantane d'un import coupe est supprime par le passage suivant, celui d'un autre usage reste ({apresCoupure.Etat}, {apresCoupure.Motif} ; reste {resteCoupe}, autre {resteAutre}, import {etatCoupe} ; {string.Join(" ; ", suivi)})");
 await coupe.DisposeAsync();
 await autreUsage.DisposeAsync();
 
@@ -754,8 +758,10 @@ await Executer(v2Adresses.Connexion, $"""
     {string.Join("\n", visent.Select(t => $"CREATE TABLE dbo.{t.Table} ({string.Join(", ", t.Colonnes.Select(c => $"{c} int NULL"))}); INSERT INTO dbo.{t.Table} ({t.Colonnes[0]}) VALUES (1), (2), (3), (4), (5), (NULL);"))}
     INSERT INTO dbo.{visent[0].Table} ({visent[0].Colonnes[0]}) VALUES (7), (7);
     """);
-var reprises = await Texte(v2Adresses.Connexion, $"SELECT STRING_AGG(CAST(a.IdV2 AS varchar(9)), ',') WITHIN GROUP (ORDER BY a.IdV2) FROM ({regleAdresses.Source}) AS a;");
-var comptees = await Texte(v2Adresses.Connexion, regleAdresses.Lignes);
+// La table que le moteur pose avant de lire une regle qui choisit une ligne (EnPlace) : ici vide, comme au premier import.
+const string SansRienEnPlace = "CREATE TABLE #EnPlace (TableV3 nvarchar(128), TableV2 nvarchar(128), IdV2 nvarchar(400));\n";
+var reprises = await Texte(v2Adresses.Connexion, $"{SansRienEnPlace}SELECT STRING_AGG(CAST(a.IdV2 AS varchar(9)), ',') WITHIN GROUP (ORDER BY a.IdV2) FROM ({regleAdresses.Source}) AS a;");
+var comptees = await Texte(v2Adresses.Connexion, SansRienEnPlace + regleAdresses.Lignes);
 Exiger(visent.Count > 60 && reprises == "1,2,3,4,5,7" && comptees == "6",
        $"O. seules les adresses qu'une des {visent.Count} tables vise sont reprises, une fois chacune (IdV2 {reprises}, attendu 1,2,3,4,5,7 ; {comptees} comptees)");
 
@@ -772,6 +778,125 @@ foreach (var (table, largeur) in new[] { ("Limite", 4000), ("Courte", 3999) })
     if (code != 1) Console.WriteLine(sortie);
     rouges.Add($"texte long coupe a {largeur} (code {code})");
 }
+
+// --- Q. Une base de dev elargie apres son import -------------------------------------------------------------------------------------------------
+// La forme du registre (ReglesPersonnes) : deux fiches au meme SIREN sont une personne, l'adresse que rien ne vise est ecartee. Une fiche ajoutee (5) est
+// plus ancienne que celle deja importee (10) : choisie parmi toutes, elle prendrait le SIREN de la personne en place.
+await Executer(v2.Connexion, """
+    CREATE TABLE dbo.PAYSX (PAX_CODE varchar(3) NOT NULL PRIMARY KEY, PAX_NOM varchar(20) NOT NULL);
+    INSERT INTO dbo.PAYSX VALUES ('BEL', 'Belgique'), ('FRA', 'France');
+    CREATE TABLE dbo.LIEUX (LX_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LX_VOIE varchar(40) NOT NULL, LX_PAYS varchar(3) NULL);
+    INSERT INTO dbo.LIEUX VALUES ('voie 1', 'FRA'), ('voie 2', 'BEL'), ('voie 3', NULL);
+    CREATE TABLE dbo.FICHEX (FX_ID int NOT NULL PRIMARY KEY, FX_SIREN varchar(9) NULL, FX_NOM varchar(20) NOT NULL, FX_LIEU int NULL);
+    INSERT INTO dbo.FICHEX VALUES (10, 'S1', 'Alpha', 1), (11, 'S3', 'Beta', 2);
+    CREATE TABLE dbo.DOSX (DX_ID int NOT NULL PRIMARY KEY, DX_FICHE int NOT NULL, DX_MONTANT money NOT NULL);
+    """);
+await Executer(v3.Connexion, "CREATE SCHEMA cop;");
+await Executer(v3.Connexion, """
+    CREATE TABLE cop.Pays (Code nvarchar(3) NOT NULL CONSTRAINT PK_Pays_cop PRIMARY KEY, Nom nvarchar(200) NULL, EstActif bit NOT NULL CONSTRAINT DF_Pays_cop DEFAULT 1);
+    CREATE TABLE cop.Lieu (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Lieu_cop PRIMARY KEY, IdV2 int NULL, Voie nvarchar(40) NOT NULL, Pays nvarchar(3) NULL CONSTRAINT FK_Lieu_Pays REFERENCES cop.Pays (Code));
+    CREATE UNIQUE INDEX UX_Lieu_IdV2 ON cop.Lieu (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE cop.Personne (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Personne_cop PRIMARY KEY, IdV2 int NULL, Siren nvarchar(9) NULL);
+    CREATE UNIQUE INDEX UX_Personne_IdV2 ON cop.Personne (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE UNIQUE INDEX UX_Personne_Siren ON cop.Personne (Siren) WHERE Siren IS NOT NULL;
+    CREATE TABLE cop.Nom (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Nom_cop PRIMARY KEY, IdV2 int NULL, IdPersonne int NOT NULL CONSTRAINT FK_Nom_Personne REFERENCES cop.Personne (Id),
+        EstCourant bit NOT NULL, Libelle nvarchar(20) NOT NULL, IdLieu int NULL CONSTRAINT FK_Nom_Lieu REFERENCES cop.Lieu (Id));
+    CREATE UNIQUE INDEX UX_Nom_IdV2 ON cop.Nom (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE UNIQUE INDEX UX_Nom_Courant ON cop.Nom (IdPersonne) WHERE EstCourant = 1;
+    CREATE TABLE cop.Dossier (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Dossier_cop PRIMARY KEY, IdV2 int NULL, IdNom int NOT NULL CONSTRAINT FK_Dossier_Nom REFERENCES cop.Nom (Id), Montant decimal(19, 4) NOT NULL);
+    CREATE UNIQUE INDEX UX_Dossier_IdV2 ON cop.Dossier (IdV2) WHERE IdV2 IS NOT NULL;
+    """);
+var elues = $"SELECT x.Siren, MIN(x.Rang) % 1000 AS Id FROM (SELECT FX_SIREN AS Siren, FX_ID + {EnPlace.Rang("cop.Personne", "FICHEX", "FX_ID", 1000)} AS Rang FROM dbo.FICHEX WHERE FX_SIREN IS NOT NULL) AS x GROUP BY x.Siren";
+var memeSiren = $"SELECT f.FX_ID AS IdReunie, e.Id AS IdGardee FROM dbo.FICHEX AS f JOIN ({elues}) AS e ON e.Siren = f.FX_SIREN WHERE f.FX_ID <> e.Id";
+static string Lues(OrigineV2 o) => string.Join(", ", o.Colonnes.Select(c => $"{c.Conversion?.Sql(c.V2) ?? c.V2} AS {c.V3}"));
+var paysCop = new TableImport("cop.Pays", "SELECT PAX_CODE AS Code, PAX_NOM AS Nom FROM dbo.PAYSX", "SELECT COUNT(*) FROM dbo.PAYSX") { Origine = new OrigineV2("PAYSX", "PAX_CODE", [new("PAX_NOM", "Nom")]) };
+var origineLieux = new OrigineV2("LIEUX", "LX_ID", [new("LX_ID", "Id"), new("LX_VOIE", "Voie"), new("LX_PAYS", "Pays")])
+    { Jointure = "LEFT JOIN (SELECT FX_LIEU AS Id FROM dbo.FICHEX GROUP BY FX_LIEU) AS vise ON vise.Id = LX_ID", Ecartees = [new("vise.Id IS NULL", "aucune fiche ne la vise")] };
+var lieuxCop = new TableImport("cop.Lieu", $"SELECT LX_ID AS IdV2, {Lues(origineLieux)} FROM {origineLieux.De} WHERE {origineLieux.Prises}", $"SELECT COUNT(*) FROM {origineLieux.De} WHERE {origineLieux.Prises}")
+    { Origine = origineLieux, Liens = [new LienImport("Pays", $"SELECT LX_ID, LX_PAYS FROM {origineLieux.De} WHERE {origineLieux.Prises}")] };
+var originePersonnes = new OrigineV2("FICHEX", "FX_ID", [new("FX_ID", "Id"), new("FX_SIREN", "Siren")]) { Reunions = [new Reunion(memeSiren, "le meme SIREN")] };
+var personnesCop = new TableImport("cop.Personne", $"SELECT FX_ID AS IdV2, {Lues(originePersonnes)} FROM dbo.FICHEX WHERE FX_ID NOT IN (SELECT m.IdReunie FROM ({memeSiren}) AS m)",
+    $"SELECT COUNT(*) FROM dbo.FICHEX WHERE FX_ID NOT IN (SELECT m.IdReunie FROM ({memeSiren}) AS m)") { Origine = originePersonnes };
+var origineNoms = new OrigineV2("FICHEX", "FX_ID", [new("FX_ID", "Id"), new("FX_ID", "IdPersonne"), new("FX_NOM", "Libelle"), new("FX_LIEU", "IdLieu"),
+    new("", "EstCourant", new Conversion("la fiche qui a donne sa personne", "CAST(CASE WHEN reu.IdReunie IS NULL THEN 1 ELSE 0 END AS bit)"))])
+    { EstComplement = true, Jointure = $"LEFT JOIN ({memeSiren}) AS reu ON reu.IdReunie = FX_ID" };
+TableImport NomsCop(string libelle = "FX_NOM") => new("cop.Nom", $"SELECT FX_ID AS IdV2, {Lues(origineNoms).Replace("FX_NOM AS", libelle + " AS")} FROM {origineNoms.De}", "SELECT COUNT(*) FROM dbo.FICHEX")
+    { Origine = origineNoms, Liens = [new LienImport("IdPersonne", "SELECT FX_ID, FX_ID FROM dbo.FICHEX"), new LienImport("IdLieu", "SELECT FX_ID, FX_LIEU FROM dbo.FICHEX")] };
+var dossiersCop = new TableImport("cop.Dossier", "SELECT DX_ID AS IdV2, DX_FICHE AS IdNom, DX_MONTANT AS Montant FROM dbo.DOSX", "SELECT COUNT(*) FROM dbo.DOSX")
+{
+    Origine = new OrigineV2("DOSX", "DX_ID", [new("DX_FICHE", "IdNom"), new("DX_MONTANT", "Montant")]), Liens = [new LienImport("IdNom", "SELECT DX_ID, DX_FICHE FROM dbo.DOSX")],
+    Sommes = [new ControleColonne("Montant", "SELECT SUM(DX_MONTANT) FROM dbo.DOSX")],
+};
+(code, sortie) = await Essai([new Domaine("cop", paysCop, lieuxCop, personnesCop, NomsCop())]);
+Exiger(code == 0, $"Q. premier import : code {code}");
+if (code != 0) Console.WriteLine(sortie);
+// Les agents : une adresse corrigee, une personne supprimee, une adresse creee (elle prend le numero 4), une personne creee.
+await Executer(v3.Connexion, """
+    UPDATE cop.Lieu SET Voie = N'corrigee en V3' WHERE Id = 1;
+    DELETE FROM cop.Nom WHERE Id = 11; DELETE FROM cop.Personne WHERE Id = 11;
+    INSERT INTO cop.Lieu (Voie, Pays) VALUES (N'creee en V3', N'FRA');
+    INSERT INTO cop.Personne (Siren) VALUES (N'S9');
+    INSERT INTO cop.Nom (IdPersonne, EstCourant, Libelle, IdLieu) SELECT Id, 1, N'Creee', 4 FROM cop.Personne WHERE Siren = N'S9';
+    """);
+var agents = await Texte(v3.Connexion, "SELECT CONCAT((SELECT STRING_AGG(CONCAT(Id, ':', IdV2, ':', Voie, ':', Pays), ',') WITHIN GROUP (ORDER BY Id) FROM cop.Lieu), ' / ', (SELECT STRING_AGG(CONCAT(Id, ':', IdV2, ':', Libelle, ':', IdLieu), ',') WITHIN GROUP (ORDER BY Id) FROM cop.Nom));");
+Exiger(agents == "1:1:corrigee en V3:FRA,2:2:voie 2:BEL,4::creee en V3:FRA / 10:10:Alpha:1,12::Creee:4", $"Q. l'adresse que rien ne vise (3) est ecartee ; apres le passage des agents : {agents}");
+// L'elargissement de la copie : deux adresses (la 4, prise en V3), quatre fiches (5 et 14 au SIREN d'une fiche deja importee ; 14 a celui de la personne supprimee ; 5 vise
+// l'adresse 3, jusque-la ecartee), puis la table nouvelle, dont les dossiers visent les unes et les autres.
+await Executer(v2.Connexion, """
+    INSERT INTO dbo.LIEUX VALUES ('voie 4', 'FRA'), ('voie 5', NULL);
+    INSERT INTO dbo.FICHEX VALUES (5, 'S1', 'Alpha', 3), (12, 'S2', 'Gamma', 4), (13, NULL, 'Delta', 5), (14, 'S3', 'Beta', 2);
+    INSERT INTO dbo.DOSX VALUES (1, 10, 10.5), (2, 5, 20), (3, 12, 30), (4, 11, 40), (5, 14, 50);
+    """);
+const string EtatCop = """
+    SELECT CONCAT((SELECT STRING_AGG(CONCAT(ISNULL(CAST(IdV2 AS varchar(9)), CONCAT('creee ', Id)), ':', Voie, ':', Pays), ',') WITHIN GROUP (ORDER BY IdV2, Id) FROM cop.Lieu), ' / ',
+                  (SELECT STRING_AGG(CONCAT(ISNULL(CAST(IdV2 AS varchar(9)), 'creee'), ':', Siren), ',') WITHIN GROUP (ORDER BY IdV2) FROM cop.Personne), ' / ',
+                  (SELECT STRING_AGG(CONCAT(ISNULL(CAST(n.IdV2 AS varchar(9)), 'cree'), ':', n.Libelle, ':', ISNULL(CAST(p.IdV2 AS varchar(9)), p.Siren), ':', n.EstCourant, ':', l.Voie), ',') WITHIN GROUP (ORDER BY n.IdV2)
+                   FROM cop.Nom n JOIN cop.Personne p ON p.Id = n.IdPersonne LEFT JOIN cop.Lieu l ON l.Id = n.IdLieu), ' / ',
+                  (SELECT STRING_AGG(CONCAT(d.IdV2, '>', n.IdV2, ':', d.Montant), ',') WITHIN GROUP (ORDER BY d.IdV2) FROM cop.Dossier d JOIN cop.Nom n ON n.Id = d.IdNom));
+    """;
+Domaine Elargi(string libelle = "FX_NOM") => new("cop", paysCop, lieuxCop, personnesCop, NomsCop(libelle), dossiersCop);
+async Task<RapportImport> Nouveaux(IReglesImport domaine) => await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [domaine] });
+var avantElargi = await Texte(v3.Connexion, EtatCop);
+var fautive = await Nouveaux(Elargi("CASE WHEN FX_ID = 13 THEN 'Dlt' ELSE FX_NOM END"));
+Exiger(fautive.Etat == "Ecart" && fautive.Ecarts.Any(e => e.Texte.Contains("cop.Nom — valeurs Libelle") && e.Detail.Contains("IdV2 13 : V2 « Delta », V3 « Dlt »")) && await Texte(v3.Connexion, EtatCop) == avantElargi,
+       $"Q. contre-epreuve « une valeur fausse sur une ligne ajoutee » : ROUGE ({fautive.Etat} ; {string.Join(" ; ", fautive.Ecarts.Select(e => e.Texte).Take(3))}), rien n'est garde");
+rouges.Add($"valeur fausse sur une ligne ajoutee ({fautive.Etat})");
+var elargi = await Nouveaux(Elargi());
+const string ElargiAttendu = "creee 4:creee en V3:FRA,1:corrigee en V3:FRA,2:voie 2:BEL,3:voie 3:,4:voie 4:FRA,5:voie 5: / creee:S9,10:S1,12:S2,13: / " +
+                             "cree:Creee:S9:1:creee en V3,5:Alpha:10:0:voie 3,10:Alpha:10:1:corrigee en V3,12:Gamma:12:1:voie 4,13:Delta:13:1:voie 5 / 1>10:10.5000,2>5:20.0000,3>12:30.0000";
+var etatElargi = await Texte(v3.Connexion, EtatCop);
+Exiger(elargi is { Etat: "Fini", Ecarts.Count: 0, Rejets.Count: 0 } && etatElargi == ElargiAttendu,
+       $"Q. une copie elargie apres son import : les lignes ajoutees entrent dans les tables deja importees, puis la table nouvelle, sans ecart ; ce que les agents ont cree, corrige et supprime reste ({elargi.Etat}, {elargi.Motif}, {elargi.Ecarts.Count} ecart(s), {elargi.Rejets.Count} rejet(s))");
+if (etatElargi != ElargiAttendu) Console.WriteLine($"      lu      : {etatElargi}\n      attendu : {ElargiAttendu}");
+foreach (var e in elargi.Ecarts.Select(e => e.Texte).Concat(elargi.Rejets.Select(x => $"rejet {x.TableV3} {x.IdV2} : {x.Motif}")).Take(12)) Console.WriteLine("      " + e);
+Exiger(await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(TableV3, ' ', IdV2, ' ', Sort, ':', Raison), ' | ') WITHIN GROUP (ORDER BY TableV3, IdV2) FROM imp.Correspondance WHERE TableV3 LIKE N'cop.%' AND Sort <> N'Reprise';")
+           == "cop.Dossier 4 Ecartee:vise une ligne supprimee dans la V3 depuis son import | cop.Dossier 5 Ecartee:vise une ligne supprimee dans la V3 depuis son import | cop.Nom 14 Ecartee:vise une ligne supprimee dans la V3 depuis son import | cop.Personne 14 Ecartee:vise une ligne supprimee dans la V3 depuis son import | cop.Personne 5 Reunie:le meme SIREN",
+       "Q. imp.Correspondance : la fiche 5 rejoint la personne deja la ; ce qui visait la personne supprimee en V3 n'entre pas, et c'est dit");
+Exiger(await Texte(v3.Connexion, "SELECT CONCAT(CASE WHEN Id > 4 THEN 'neuf' ELSE CAST(Id AS varchar(9)) END, '/', IdV2) FROM cop.Lieu WHERE IdV2 = 4;") == "neuf/4", "Q. l'adresse V2 dont une adresse creee en V3 a pris le numero recoit un numero neuf, sa cle V2 gardee");
+var encore = await Nouveaux(Elargi());
+Exiger(encore is { Etat: "Fini", IdImport: null } && await Texte(v3.Connexion, EtatCop) == etatElargi, $"Q. second passage : rien de nouveau, rien de journalise ({encore.Motif})");
+
+// --- R. --refaire, des lignes creees en dev visant des lignes importees -------------------------------------------------------------------------------
+// La panne (22/12/2026, imp.Import 17) : l'adresse d'un compte cree en dev tenait un pays, le retrait s'arretait sur la cle etrangere, code 4. Un pays est corrige a la main, un
+// autre cree et vise par une adresse creee, un troisieme cree et vise par personne. Un nom cree vise la personne 10, que la V2 seule reunirait a la fiche 5.
+await Executer(v3.Connexion, """
+    UPDATE cop.Pays SET Nom = N'altere' WHERE Code = N'FRA';
+    INSERT INTO cop.Pays (Code, Nom) VALUES (N'XXX', N'Cree et vise'), (N'YYY', N'Cree pour rien');
+    INSERT INTO cop.Lieu (Voie, Pays) VALUES (N'autre creee', N'XXX');
+    INSERT INTO cop.Nom (IdPersonne, EstCourant, Libelle) VALUES (10, 0, N'Ancien nom');
+    """);
+const string CreeesCop = """
+    SELECT CONCAT((SELECT STRING_AGG(CONCAT(Id, ':', Voie, ':', Pays), ',') WITHIN GROUP (ORDER BY Id) FROM cop.Lieu WHERE IdV2 IS NULL), ' / ', (SELECT STRING_AGG(CONCAT(Id, ':', Siren), ',') FROM cop.Personne WHERE IdV2 IS NULL), ' / ',
+                  (SELECT STRING_AGG(CONCAT(Id, ':', IdPersonne, ':', Libelle, ':', IdLieu), ',') WITHIN GROUP (ORDER BY Id) FROM cop.Nom WHERE IdV2 IS NULL));
+    """;
+var creees = await Texte(v3.Connexion, CreeesCop);
+(code, sortie) = await Essai([Elargi()], "--refaire");
+var refaits = await Texte(v3.Connexion, "SELECT CONCAT((SELECT STRING_AGG(CONCAT(Code, ':', Nom), ',') WITHIN GROUP (ORDER BY Code) FROM cop.Pays), ' / ', (SELECT STRING_AGG(CONCAT(IdV2, ':', Voie), ',') WITHIN GROUP (ORDER BY IdV2) FROM cop.Lieu WHERE IdV2 IS NOT NULL), ' / ', (SELECT STRING_AGG(CONCAT(IdV2, ':', Siren), ',') WITHIN GROUP (ORDER BY IdV2) FROM cop.Personne WHERE IdV2 IS NOT NULL), ' / ', (SELECT COUNT(*) FROM cop.Dossier));");
+Exiger(code == 0 && refaits == "BEL:Belgique,FRA:France,XXX:Cree et vise / 1:voie 1,2:voie 2,3:voie 3,4:voie 4,5:voie 5 / 10:S1,11:S3,12:S2,13: / 5" && await Texte(v3.Connexion, CreeesCop) == creees,
+       $"R. --refaire : code {code} ; les lignes importees redeviennent celles de la V2, le pays et la personne que visent des lignes creees en dev sont gardes et reecrits, ces lignes intactes ({refaits} ; {creees})");
+if (code != 0) Console.WriteLine(sortie);
+Montrer(sortie.Replace("refaire    ", "\n"), "cop.Pays");
+Exiger(await Valeur(v3.Connexion, "SELECT COUNT(*) FROM sys.foreign_keys WHERE SCHEMA_NAME(schema_id) = N'cop' AND (is_not_trusted = 1 OR is_disabled = 1);") is 0, "R. les cles etrangeres restent fiables");
 
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,
