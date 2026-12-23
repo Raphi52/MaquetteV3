@@ -535,11 +535,13 @@ public static class MinutesAudience
     ///     recto verso), recto verso REDA_MINUTE_RECTO_VERSO, agrafage REDA_AGRAFAGE, imprimante REDA_IMPRIMANTE_IMPLEG, source DECISION_JUD, code
     ///     CFE-CP et nature Tribunal digital du type de decision. Sans document (la V3 ne fabrique pas la minute sur le serveur) : phase C et type de
     ///     generation REDA_EDITION, comme RIG v2 quand le document manque (:2130-2133) ; « Visualiser » la fait assembler par le Word du poste.
+    ///   - LA MINUTE SEULE (<paramref name="seule"/> ; « Rédaction d'une décision », TraiterImpression(MinuteSeule), ImpressionREDA.cs) : toujours gardee,
+    ///     imprimee quel que soit REDA_MINUTE_IMPLEG (seule la signature dematerialisee du juge l'empeche), sans l'imprimante de l'impression legale.
     /// NON REPRIS, NOMMES : le document lui-meme range en GED au moment de l'impression (REDAGenererDoc.GenererEdition) ; le XML des parametres
     /// (DMNED_PARAMETRE_GENERATION, REDA_KEY « Minute ») ; ce que le tableau des editions de RIG v2 ecrit ensuite (destinataire « Document interne »,
     /// ordre de groupe, libelle source, imprimante choisie a l'ecran, affichage avant impression).
     /// </summary>
-    public static async Task<DemandeMinute> DemandeMinuteAsync(SqlConnection cn, SqlTransaction? tx, int idDecision, CancellationToken ct)
+    public static async Task<DemandeMinute> DemandeMinuteAsync(SqlConnection cn, SqlTransaction? tx, int idDecision, CancellationToken ct, bool seule = false)
     {
         var reglages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         await using (var cmd = new SqlCommand("""
@@ -552,7 +554,7 @@ public static class MinutesAudience
             while (await r.NextResultAsync(ct));
         bool? Booleen(string code) => reglages.TryGetValue(code, out var v) && short.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n != 0 : null;
 
-        var imprimer = Booleen("REDA_MINUTE_IMPLEG") ?? true;
+        var imprimer = seule || (Booleen("REDA_MINUTE_IMPLEG") ?? true);
         if (!imprimer && reglages.GetValueOrDefault("REDA_VALIDATION_GREFFE_IMPRESSION_MINUTE") == "1" && reglages.GetValueOrDefault("REDA_VALIDATION_GREFFE_IMPRESSION_LEGALE") == "1")
             imprimer = true;
 
@@ -601,7 +603,7 @@ public static class MinutesAudience
         var imprimerMinute = imprimer && !(juge is { } && juge != -1 && signatures.Contains(typeInstance, StringComparison.Ordinal));
 
         var papier = reglages.GetValueOrDefault("REDA_TYPE_PAPIER_MINUTE") is { Length: > 0 } p ? p : null;
-        var imprimante = reglages.GetValueOrDefault("REDA_IMPRIMANTE_IMPLEG") is { Length: > 0 } imp ? imp : null;
+        var imprimante = !seule && reglages.GetValueOrDefault("REDA_IMPRIMANTE_IMPLEG") is { Length: > 0 } imp ? imp : null;
         var libelle = $"{role} MINUTE";
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {

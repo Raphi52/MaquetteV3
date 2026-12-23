@@ -12,7 +12,8 @@ namespace RigV3Desktop.Pont;
 /// l'ordre de PROC_REDA, avec leurs listes, leurs appels d'affaire délibéré et prononcé, leurs documents en GED et leurs mesures
 /// (Serveur/Socle/EcransMain/LectureRedaction.cs, qui cite RIG v2). Son geste (lot 8 du plan « parcours complet », 28/11/2026) :
 /// VALIDER une décision -- ses listes, ses dates et ses deux cases, comme le bouton Valider de OPE_DECISION_JUDICIAIRE --, écrit par
-/// le serveur (Serveur/Socle/EcransMain/EcritureRedaction.cs) ; la rédaction du document et ses états (OPE_REDA_ETAT) ne sont pas
+/// le serveur (Serveur/Socle/EcransMain/EcritureRedaction.cs) ; IMPRIMER LA MINUTE SEULE d'une décision « révisé à rendre »
+/// (Serveur/Socle/EcransMain/MinuteRedaction.cs, lot 8 du plan-9ec7f16d) ; la rédaction du document et ses états (OPE_REDA_ETAT) ne sont pas
 /// repris. SANS serveur : la démonstration (Exemple), marquée « exemple ». En panne : le motif et aucune décision.
 /// </summary>
 public static partial class EcranRedaction
@@ -48,6 +49,16 @@ public static partial class EcranRedaction
             new GesteEcran(TypeGeste.Enregistrer, [id.ToString(CultureInfo.InvariantCulture)], valeurs));
     }
 
+    /// <summary>« Imprimer la minute seule » de la décision <paramref name="id"/> : sa demande d'édition, rendue pour le tableau des éditions.</summary>
+    [JSInvokable("EcranRedaction.ImprimerMinute")]
+    public static Task<ResultatGeste> ImprimerMinute(int id) => ImprimerMinuteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, id);
+
+    public static async Task<ResultatGeste> ImprimerMinuteAsync(ClientServeur? serveur, string? greffe, int id)
+        => serveur is null || greffe is null
+            ? new ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true }
+            : await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(ValidationDecision.ImprimerMinute, greffe),
+                new GesteEcran(TypeGeste.Agir, [id.ToString(CultureInfo.InvariantCulture)], new Dictionary<string, string>()));
+
     /// <summary>Les valeurs des listes de la fiche (ressort, contradictoire...), lues dans la base pour « Valider ». Sans serveur : aucune
     /// (la démonstration n'a pas de geste).</summary>
     [JSInvokable("EcranRedaction.Listes")]
@@ -67,6 +78,6 @@ public static partial class EcranRedaction
         static string Jour(DateTime? x) => x is { } j ? j.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "";
         return new DecisionRedaction(d.Id, d.Role, d.Affaire, d.Prononce.Length == 0, d.TypeDecision, d.SensGeneral, d.Ressort,
             Jour(d.Date), Jour(d.DatePrevue), d.MiseEnDelibere, d.Prononce, d.AvantDireDroit, d.Contradictoire, d.ExecutionProvisoire,
-            d.DebatsPublics, d.DecisionPublique, d.MesureInstruction, d.Documents, d.Mesures);
+            d.DebatsPublics, d.DecisionPublique, d.MesureInstruction, d.Documents, d.Mesures) { ReviseARendre = d.ReviseARendre };
     }
 }

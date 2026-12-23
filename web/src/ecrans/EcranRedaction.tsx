@@ -42,6 +42,7 @@ import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { AvisCroises, ChampTenu, enErreurs } from './formes/entreTemps'
 import { choixDe, useFicheModifiee } from './ficheModifiee'
+import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 import { Annonce, TuileLue, ZoneLire, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
 export interface Decision {
@@ -65,6 +66,8 @@ export interface Decision {
   mesureInstruction: boolean
   documents: number
   mesures: string[]
+  /** « Projet révisé à rendre » : le seul etat ou RIG v2 offre « Imprimer la Minute seule » (OPE_REDA_3). */
+  reviseARendre?: boolean
 }
 
 export interface VueRedaction {
@@ -125,6 +128,8 @@ export function EcranRedaction() {
   const [enModification, setEnModification] = useRepere(`décision ${selection ?? ''} en modification`, false)
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
+  // La minute que le dernier geste a mise au tableau des editions, sous sa decision.
+  const [editions, setEditions] = useState<{ decision: number; lignes: NonNullable<ResultatGesteVue['editions']> } | null>(null)
 
   useEffect(() => {
     let perime = false
@@ -171,6 +176,19 @@ export function EcranRedaction() {
       if (r.fait) { fermer(); setRelecture((n) => n + 1) }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  async function imprimerMinute(dec: Decision) {
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatGesteVue>('EcranRedaction.ImprimerMinute', dec.id)
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      setEditions(r.fait && r.editions?.length ? { decision: dec.id, lignes: r.editions } : null)
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : la minute n'est pas demandée." })
     } finally {
       setEnvoi(false)
     }
@@ -238,7 +256,10 @@ export function EcranRedaction() {
               <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
                 {valeurs === null ? (
                   <div>
-                    <button className="rig-bouton" onClick={modifier}>Modifier la décision</button>
+                    <button className="rig-bouton" onClick={modifier}>Modifier la décision</button>{' '}
+                    {d.reviseARendre && (
+                      <button className="rig-bouton" disabled={envoi} onClick={() => void imprimerMinute(d)}>Imprimer la minute seule</button>
+                    )}
                   </div>
                 ) : (
                   <>
@@ -275,6 +296,7 @@ export function EcranRedaction() {
                   </>
                 )}
                 <Annonce texte={annonce} />
+                {editions?.decision === d.id && <TableauEditionsGeste editions={editions.lignes} />}
               </div>
             )}
 

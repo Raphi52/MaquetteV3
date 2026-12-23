@@ -9,7 +9,11 @@ namespace RigV3Desktop.Pont;
 public sealed record DecisionRedaction(int Id, string Numero, string Affaire, bool Delibere, string TypeDecision, string SensGeneral,
                                        string Ressort, string Date, string DatePrevue, string MiseEnDelibere, string Prononce,
                                        string AvantDireDroit, string Contradictoire, string ExecutionProvisoire, bool DebatsPublics,
-                                       bool DecisionPublique, bool MesureInstruction, int Documents, string[] Mesures);
+                                       bool DecisionPublique, bool MesureInstruction, int Documents, string[] Mesures)
+{
+    /// <summary>« Projet révisé à rendre » : l'écran offre « Imprimer la minute seule ».</summary>
+    public bool ReviseARendre { get; init; }
+}
 
 /// <summary>Une valeur d'une liste de la décision (sa valeur, son libellé).</summary>
 public sealed record ValeurListe(string Valeur, string Libelle);

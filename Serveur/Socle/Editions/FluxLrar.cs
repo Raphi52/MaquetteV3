@@ -48,6 +48,18 @@ internal static class FluxLrar
         return x.Document;
     }
 
+    /// <summary>L'imprime tel que RIG v2 le fait depuis que sa maquette est passee en Word (MQTT_USE_DOCX ; .docx de RIG_DEV du 31/08/2026, les marges
+    /// different de quelques millimetres de l'ancienne) : la maquette .docx fusionnee avec <paramref name="flux"/>, ses codes dessines, en DOC.
+    /// Null sans maquette .docx : l'appelant garde le modele .html.</summary>
+    internal static async Task<byte[]?> DocumentWordAsync(SqlConnection cn, MoteurModelesHtml.Edition e, XmlDocument flux, DateTime date, CancellationToken ct)
+    {
+        var (maquette, _) = await DonneesEdition.MaquetteAsync(cn, null, e.Maquette, ct);
+        if (maquette is null) return null;
+        var greffe = await DonneesEdition.GreffeAsync(cn, null, await GreffeEditions.CodeGreffeAsync(cn, ct), date, e.Designation, e.BlocAdresse, e.Reference, ct);
+        var donnees = System.Xml.Linq.XElement.Parse(flux.DocumentElement!.OuterXml);
+        return await CourrierLrar.DocxEnDocAsync(CodeBarre128.DansDocx(FusionMaquette.Fusionner(maquette, new DonneesFusion(greffe, donnees))), ct);
+    }
+
     // RIG_CliSerL_Numerotation/Numero.cls:904-1008. La police du formulaire attend des caractères
     // Code 128 B/C, y compris le contrôle modulo 103 et les protections propres à la fusion HTML.
     internal static string CodeBarre(string numero)

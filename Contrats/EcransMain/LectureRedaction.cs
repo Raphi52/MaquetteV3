@@ -18,7 +18,11 @@ public static class RoutesRedaction
 public sealed record DecisionRedactionLue(int Id, string Role, string Affaire, string TypeDecision, string SensGeneral, string Ressort,
                                           DateTime? Date, DateTime? DatePrevue, string MiseEnDelibere, string Prononce,
                                           string AvantDireDroit, string Contradictoire, string ExecutionProvisoire,
-                                          bool DebatsPublics, bool DecisionPublique, bool MesureInstruction, int Documents, string[] Mesures);
+                                          bool DebatsPublics, bool DecisionPublique, bool MesureInstruction, int Documents, string[] Mesures)
+{
+    /// <summary>« Projet révisé à rendre » : le seul etat ou RIG v2 offre « Imprimer la Minute seule ».</summary>
+    public bool ReviseARendre { get; init; }
+}
 
 /// <summary>Les décisions lues (au plus le plafond), dans l'ordre de RIG v2, et leur total.</summary>
 public sealed record DecisionsRedactionLues(DecisionRedactionLue[] Lignes, int Total);
@@ -38,6 +42,9 @@ public sealed record ListeDecisionLue(string Champ, bool Obligatoire, ValeurList
 public static class ValidationDecision
 {
     public const string Valider = "/ecrans-main/{greffe}/redaction/valider";
+
+    /// <summary>POST, « Imprimer la Minute seule » (GesteEcran Agir, Ids = [l'id de la decision]) : Serveur/Socle/EcransMain/MinuteRedaction.cs.</summary>
+    public const string ImprimerMinute = "/ecrans-main/{greffe}/redaction/minute";
 
     /// <summary>GET, les valeurs des cinq listes de la decision (<see cref="ListeDecisionLue"/>[], une par champ, dans l'ordre de la fiche).</summary>
     public const string Listes = "/ecrans-main/{greffe}/redaction/listes";

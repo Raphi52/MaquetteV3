@@ -17,12 +17,20 @@ namespace RigV3.Serveur.Socle.Impression;
 /// RIG v2 de la partie appelee (RoutesImpression : EDT_DIFF pour les files, RELANCELOT pour les lots, IMP_WIN pour les imprimantes,
 /// PROC_PAPERCUT pour les impressions retenues ; ServiceDroits.VerifierAsync). Chaque geste s'ecrit dans UNE transaction et trace au journal
 /// des gestes (EcrivainsEcrans.JouerAsync) ; les listes sont des lectures. L'imprimante physique est un service (<see cref="IImprimantePhysique"/>) :
-/// l'imprimante simulee (ImprimanteFichier) tant que la V3 n'a pas de serveur d'impression.
+/// l'imprimante simulee (ImprimanteFichier), sauf reglage « Impression:Mode » = « Windows » (ImprimanteWindows).
 /// </summary>
 internal sealed class ModuleImpression : IModuleServeur
 {
     public void Inscrire(IServiceCollection services, IConfiguration configuration)
-        => services.AddSingleton<IImprimantePhysique>(new ImprimanteFichier(configuration[ImprimanteFichier.CleDossier] ?? ""));
+        => services.AddSingleton(Choisir(configuration));
+
+    /// <summary>L'imprimante du serveur d'apres ses reglages : simulee, sauf « Impression:Mode » = « Windows ».</summary>
+    private static IImprimantePhysique Choisir(IConfiguration configuration)
+    {
+        var dossier = configuration[ImprimanteFichier.CleDossier] ?? "";
+        return OperatingSystem.IsWindows() && string.Equals(configuration[ImprimanteWindows.CleMode]?.Trim(), ImprimanteWindows.ModeWindows, StringComparison.OrdinalIgnoreCase)
+            ? new ImprimanteWindows(dossier) : new ImprimanteFichier(dossier);
+    }
 
     public void Brancher(IEndpointRouteBuilder routes)
     {

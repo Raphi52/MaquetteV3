@@ -33,7 +33,7 @@ namespace RigV3.Serveur.Socle.Impression;
 /// (MoteurEditions.ProduireUneAsync, regle 8 du plan) ; puis les PDF de la GED sont assembles (PDFsharp) en un seul envoi. Une edition qui ne
 /// se produit pas, ou dont le document n'est pas un PDF, arrete l'envoi : le groupe passe en erreur avec son motif, rien ne sort.
 /// ECARTS NOMMES (docs\reconstruction\editions-impression.md) : la V3 imprime A LA DEMANDE (le geste qui cloture ou relance), RIG v2 par son
-/// service qui scrute les groupes ; l'imprimante physique est SIMULEE en developpement (ImprimanteFichier) ; l'envoi se fait dans la
+/// service qui scrute les groupes ; l'imprimante physique est SIMULEE sans le reglage « Impression:Mode » (ImprimanteFichier, ImprimanteWindows) ; l'envoi se fait dans la
 /// transaction du geste, avant sa validation (une base qui refuserait la validation laisserait un fichier ecrit).
 /// </summary>
 internal static class ImprimeurGroupes

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -74,11 +75,13 @@ internal static partial class Programme
                 var pdfV2 = await WordProtege.ConvertirAsync(doc, ".doc");
                 await ComparerChamps(v3, e);
                 var numero = await NumeroAttribueAsync(v3, "v2");
-                var document = (await MoteurModelesHtml.DocumentAsync(v3, e, e.Creation, default))?.Contenu
+                var document = (await MoteurModelesHtml.DocumentAsync(v3, e, e.Creation, default, word: false))?.Contenu
                     ?? throw new InvalidDataException("Imprimé non produit.");
-                ComparerDocLrar(id, doc, document);
+                // Le témoin de mise en page : le DOC de RIG v2, ses trois codes (illisibles sans la police) remplacés par les barres de la V3.
+                var docTemoin = CodesDessines(doc, numero);
+                ComparerDocLrar(id, docTemoin, document);
                 var pdfV3 = await WordProtege.ConvertirAsync(document, ".doc");
-                ComparerPdfLrar(id, pdfV2, pdfV3);
+                ComparerPdfLrar(id, await WordProtege.ConvertirAsync(docTemoin, ".doc"), pdfV3);
                 await LectureImprimeAsync(v3, v2, m, numero, pdfV2, pdfV3);
             }
             else if (SeulementImprimeLrar) continue;
@@ -96,13 +99,15 @@ internal static partial class Programme
         }
     }
 
-    private static void ComparerDocLrar(int id, byte[] temoin, byte[] produit)
+    private static void ComparerDocLrar(int id, byte[] temoin, byte[] produit, bool parasite = false)
     {
         using var word = new LecteurWord();
         var original = word.Lire(temoin, ".doc");
         var archive = word.Lire(produit, ".doc");
-        Exiger(original is { Length: > 0 } && archive != null && original.SequenceEqual(archive),
-            $"LRAR {id} : DOC rouvert, {original?.Length}/{archive?.Length} paragraphes dans le même ordre");
+        // La ligne parasite de RIG v2 (TirageImprimesAsync) est un paragraphe chez lui, un saut de ligne dans la copie qui la reproduit : le texte suivi se compare.
+        static string Suivi(string[]? p) => Regex.Replace(string.Concat(p ?? []), @"\s", "");
+        Exiger(original is { Length: > 0 } && archive != null && (parasite ? Suivi(original) == Suivi(archive) : original.SequenceEqual(archive)),
+            $"LRAR {id} : DOC rouvert, {(parasite ? "même texte suivi" : $"{original?.Length}/{archive?.Length} paragraphes dans le même ordre")}");
     }
 
     // Les horodatages et identifiants internes des PDF varient. Comparer les glyphes dans
@@ -117,12 +122,18 @@ internal static partial class Programme
         {
             var x = a.GetPage(i);
             var y = b.GetPage(i);
-            var texte = x.Letters.Count > 0 && x.Letters.Select(l => l.Value).SequenceEqual(y.Letters.Select(l => l.Value));
-            var positions = x.Letters.Zip(y.Letters).Count(p => p.First.Location.Equals(p.Second.Location)
+            // L'imprimé : Word ne garde pas l'espace qui suivait le code devenu image (trois blancs de fin de ligne) ; rien d'imprimé n'est écarté.
+            var lettresA = x.Letters.Where(l => id == LettrePremium || !string.IsNullOrWhiteSpace(l.Value)).ToArray();
+            var lettresB = y.Letters.Where(l => id == LettrePremium || !string.IsNullOrWhiteSpace(l.Value)).ToArray();
+            var texte = lettresA.Length > 0 && lettresA.Select(l => l.Value).SequenceEqual(lettresB.Select(l => l.Value));
+            // Le témoin de l'imprimé est réenregistré par Word, le document V3 par Aspose : au plus un dixième de point d'arrondi.
+            bool MemePlace(UglyToad.PdfPig.Core.PdfPoint p, UglyToad.PdfPig.Core.PdfPoint q)
+                => id != LettrePremium ? Math.Abs(p.X - q.X) < 0.15 && Math.Abs(p.Y - q.Y) < 0.15 : p.Equals(q);
+            var positions = lettresA.Zip(lettresB).Count(p => MemePlace(p.First.Location, p.Second.Location)
                 && p.First.FontSize == p.Second.FontSize && p.First.FontName == p.Second.FontName);
-            var geometrie = x.Width == y.Width && x.Height == y.Height && x.Letters.Count == y.Letters.Count
-                && positions == x.Letters.Count;
-            Exiger(texte && geometrie, $"LRAR {id} : page {i}, {x.Letters.Count}/{y.Letters.Count} glyphes, texte={texte}, positions et polices={geometrie}");
+            var geometrie = x.Width == y.Width && x.Height == y.Height && lettresA.Length == lettresB.Length
+                && positions == lettresA.Length;
+            Exiger(texte && geometrie, $"LRAR {id} : page {i}, {lettresA.Length}/{lettresB.Length} glyphes, texte={texte}, positions et polices={geometrie}");
             var images = x.GetImages().ToArray();
             var recues = y.GetImages().ToArray();
             Exiger(images.Length == recues.Length && (id != LettrePremium || images.Length > 0)
@@ -136,7 +147,10 @@ internal static partial class Programme
                 Exiger(horsPage.All(l => string.IsNullOrWhiteSpace(l.Value)), "LRAR : texte de la lettre dans la page");
             if (!texte || !geometrie)
             {
-                Console.WriteLine($"LRAR : {positions} positions et polices identiques sur {x.Letters.Count}.");
+                var ecarts = lettresA.Zip(lettresB).Select(p => (X: p.Second.Location.X - p.First.Location.X, Y: p.Second.Location.Y - p.First.Location.Y)).ToArray();
+                if (ecarts.Length > 0)
+                    Console.WriteLine($"LRAR {id} : écarts de place, en points : x {ecarts.Min(e => e.X):0.0} à {ecarts.Max(e => e.X):0.0}, y {ecarts.Min(e => e.Y):0.0} à {ecarts.Max(e => e.Y):0.0}");
+                Console.WriteLine($"LRAR : {positions} positions et polices identiques sur {lettresA.Length}.");
                 foreach (var page in new[] { x, y })
                     Console.WriteLine("LRAR par police : " + string.Join(" / ", page.Letters.GroupBy(l => l.FontName).Select(g => $"{g.Key}×{g.Count()}")));
             }

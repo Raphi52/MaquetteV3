@@ -15,6 +15,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="CourrierLrar.cs" />
     <Compile Include="ImprimeLrar.cs" />
+    <Compile Include="MinutesRedaction.cs" />
     <Compile Include="PliCompletLrar.cs" />
     <Compile Include="../EchangesCheck/SchemaPlieuse.cs" Link="SchemaPlieuse.cs" />
     <Compile Include="ModelesHtml.cs" />

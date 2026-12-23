@@ -19,14 +19,18 @@ internal static class CourrierLrar
     internal static Task<byte[]> PdfAsync(byte[] doc, CancellationToken ct)
         => ConvertirAsync(doc, true, ct);
 
-    private static async Task<byte[]> ConvertirAsync(byte[] source, bool pdf, CancellationToken ct)
+    /// <summary>Le .docx deja fusionne passe en DOC par le meme convertisseur, sans ouvrir Word (RIG v2 : fusion Aspose, puis SaveDoc).</summary>
+    internal static Task<byte[]> DocxEnDocAsync(byte[] docx, CancellationToken ct)
+        => ConvertirAsync(docx, false, ct, dejaDocx: true);
+
+    private static async Task<byte[]> ConvertirAsync(byte[] source, bool pdf, CancellationToken ct, bool dejaDocx = false)
     {
         var exe = Path.Combine(AppContext.BaseDirectory, "ConversionCourrier.exe");
         if (!OperatingSystem.IsWindows() || !File.Exists(exe))
             throw new InvalidDataException("Convertisseur de courrier absent du poste de préparation.");
         // FileTraitementThread.cs:128-170 : Word interprète le HTML avant Aspose.
         // L'import direct par Aspose coupe l'imprimé sur deux pages.
-        var entree = pdf ? source : await WordProtege.FusionVersDocxAsync(source);
+        var entree = pdf || dejaDocx ? source : await WordProtege.FusionVersDocxAsync(source);
         using var conversion = new Process
         {
             StartInfo = new ProcessStartInfo(exe, pdf ? "pdf" : "doc")
