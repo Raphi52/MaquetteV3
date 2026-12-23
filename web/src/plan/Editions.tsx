@@ -79,6 +79,7 @@ import {
 import { MenuRecherche, type EntreeMenu } from '../composants/MenuRecherche'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { Saisie } from '../session'
+import { Reprise } from './Reprise'
 import { CANAUX, etatCanal, MODES, nomEtQualite, trait, type Canal, type CodeCanal } from './canauxEdition'
 import { Enveloppes } from './enveloppes/Enveloppes'
 import { RELEVE_VIDE, type Releve } from './enveloppes/modele'
@@ -113,6 +114,8 @@ export interface ProprietesEditions {
   affaire?: { numero: string, objet: string }
   /** Combien d'envois ont reussi sur l'affaire : les enveloppes s'envolent quand il monte. */
   envois?: number
+  /** Ce que l'agent avait change est revenu apres une fermeture : ce que le C# en dit (Reprise.tsx). */
+  reprise?: string | null | undefined
   plan: GestePlan
   /** Monte dans un autre ecran (la marche « Edition » d'une commande web) : ni poignee ni hauteur fixee, et pas d'« Envoyer »,
    *  l'ecran a le sien (Valider). */
@@ -200,7 +203,7 @@ function nombreEditions(n: number): string {
 
 export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], figees = [],
   vide = 'Aucune édition sur ce dossier.', avis = null, suggestions = SANS_SUGGESTION, destinataires = [], documents = [],
-  affaire = SANS_AFFAIRE, envois = 0, plan, integre = false, actionsPiece }: ProprietesEditions) {
+  affaire = SANS_AFFAIRE, envois = 0, reprise = null, plan, integre = false, actionsPiece }: ProprietesEditions) {
   // Le glissement de la poignee : le point de saisie et la hauteur RENDUE a cet instant (la
   // feuille plafonne le panneau sous la hauteur du C# dans une fenetre basse : partir de
   // celle-ci ferait sauter le bord). Le pointeur est capture par la poignee : il la suit
@@ -334,7 +337,9 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
   // un panneau en pilule (le dock de l'accueil, 19/12/2026) ; montee dans une commande web, elle est deja
   // dans le panneau de la commande.
   const nbErreurs = erreurs.length
-  const barre = (
+  const barre = (<>
+    {/* Ce qui est revenu se lit au-dessus de la barre, replie, deplie ou en enveloppes. */}
+    <Reprise texte={reprise} repartir={() => plan('editionsRepartir')} className="rig-reprise--dans rig-editions__reprise" />
     <div className={'rig-editions__barre' + (integre ? '' : ' rig-panneau')}>
       <button type="button" className="rig-editions__basculer" aria-expanded={!replie}
               title={replie ? 'Déplier les éditions' : 'Replier les éditions'}
@@ -358,7 +363,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
         </span>
       )}
     </div>
-  )
+  </>)
 
   const classe = 'rig-vged__editions' + (integre ? ' rig-vged__editions--integre' : '')
   const nom = integre ? 'Éditions' : 'Éditions du dossier'
