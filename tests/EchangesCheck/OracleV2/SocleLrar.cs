@@ -89,6 +89,22 @@ namespace RIG.TOOLS
     }
 }
 
+// La hotline RCS (LrarInfo.SignalerPliPerduHotlineRcs, V2 ae2c2f5fe) : le temoin ecrit le titre du message, il n'envoie rien.
+namespace RIG.TOOLS
+{
+    public enum eMailSupport { HotlineRcs }
+    public enum eTypeMessage { Alert }
+    public sealed class MessageSupport
+    {
+        public MessageSupport(eMailSupport destinataire, string titre, string contenu) { Titre = titre; }
+        public string Titre { get; }
+        public eTypeMessage TypeMessage { get; set; }
+        public bool AvecStackTrace { get; set; }
+        public bool AjouterAuLog { get; set; }
+    }
+    public static class Support { public static void SendMail(string codeGreffe, MessageSupport message) => Console.WriteLine("ALERTE " + message.Titre); }
+}
+
 namespace RIG.SQL
 {
     public interface ISqlBase { }
@@ -179,6 +195,12 @@ namespace RIG.SQL
         public override string ToSQL() => _isNull ? "null" : (__valeur ? "1" : "0");
         public override SqlDbType Type => SqlDbType.Bit;
         protected override void ChargerValeur(object valeur) { if (valeur == null || valeur == DBNull.Value) isNull = true; else Valeur = Convert.ToBoolean(valeur); }
+    }
+
+    public sealed class DBDecimal : DBModel<decimal>
+    {
+        public override SqlDbType Type => SqlDbType.Money;
+        protected override void ChargerValeur(object valeur) { if (valeur == null || valeur == DBNull.Value) isNull = true; else Valeur = Convert.ToDecimal(valeur); }
     }
 
     public class DBDateTime : DBModel<DateTime>
@@ -591,10 +613,54 @@ namespace RIG.METIER
     public sealed class DiligenceRcs
     {
         public NatureDiligence NatureDiligence { get; private set; }
+        // Le contenu du message a la hotline (LrarInfo.SignalerPliPerduHotlineRcs) : le banc n'en compare que la lettre et le nombre de renvois.
+        public DossierRCS DossierRcs => null;
+        public DBInt DLGRC_ID_DLGRC_DILIGENCE_RCS { get; } = new DBInt();
+        public DBString DLGRC_NATURE_DILIGENCE { get; } = new DBString();
         public static DiligenceRcs GetDiligenceRcs(int id, string codeGreffe) => new DiligenceRcs
         {
             NatureDiligence = new NatureDiligence(id, codeGreffe)
         };
+    }
+
+    public sealed class DossierRCS
+    {
+        public DBString DSSRC_NUM_GESTION { get; } = new DBString();
+        public DBString DSSRC_SIREN { get; } = new DBString();
+    }
+
+    /// <summary>Une edition du lot 1, pour le suivi du centre (CmdPlieuseSuiviEdiSortant.ExtraireRigRig).</summary>
+    public sealed class LigneEdition
+    {
+        private int id;
+        private string greffe;
+        public DBDateTime LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT { get; } = new DBDateTime();
+        public DBDateTime LGEDT_PLIEUSE_DATE_IMPRESSION { get; } = new DBDateTime();
+        public DBDateTime LGEDT_PLIEUSE_DATE_REMISE { get; } = new DBDateTime();
+        public DBDecimal LGEDT_PLIEUSE_PRIX_AFFRANCHISSEMENT { get; } = new DBDecimal();
+        public DBInt LGEDT_PLIEUSE_POIDS { get; } = new DBInt();
+        public DBInt LGEDT_PLIEUSE_NB_FEUILLE { get; } = new DBInt();
+
+        public static LigneEdition GetLigneEdition(int id, string greffe)
+        {
+            using (var cn = new SqlRigConnectionReadOnly(greffe))
+            using (var cmd = cn.Commande("SELECT 1 FROM LIGNE_EDITION WHERE LGEDT_ID_LGEDT=" + id))
+                return cmd.ExecuteScalar() == null ? null : new LigneEdition { id = id, greffe = greffe };
+        }
+
+        public void Sauve()
+        {
+            using (var cn = new SqlRigConnectionWriteOnly(greffe))
+            using (var cmd = cn.Commande(@"UPDATE LIGNE_EDITION SET LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT=@a, LGEDT_PLIEUSE_DATE_IMPRESSION=@i, LGEDT_PLIEUSE_DATE_REMISE=@r,
+                LGEDT_PLIEUSE_PRIX_AFFRANCHISSEMENT=@p, LGEDT_PLIEUSE_POIDS=@g, LGEDT_PLIEUSE_NB_FEUILLE=@f WHERE LGEDT_ID_LGEDT=" + id))
+            {
+                foreach (var c in new[] { new KeyValuePair<string, IChampV2>("@a", LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT), new KeyValuePair<string, IChampV2>("@i", LGEDT_PLIEUSE_DATE_IMPRESSION),
+                    new KeyValuePair<string, IChampV2>("@r", LGEDT_PLIEUSE_DATE_REMISE), new KeyValuePair<string, IChampV2>("@p", LGEDT_PLIEUSE_PRIX_AFFRANCHISSEMENT),
+                    new KeyValuePair<string, IChampV2>("@g", LGEDT_PLIEUSE_POIDS), new KeyValuePair<string, IChampV2>("@f", LGEDT_PLIEUSE_NB_FEUILLE) })
+                    cmd.Parameters.Add(new SqlParameter(c.Key, c.Value.Type) { Value = c.Value.Parametre });
+                cmd.ExecuteNonQuery();
+            }
+        }
     }
 
     public sealed class NatureDiligence
@@ -648,7 +714,33 @@ namespace RIG.METIER
         public object CreerEditionClone(object destinataires, object coffreFort, object tribunal)
             => new DemandeEdition { source = DMNED_ID_DMNED_DEMANDE_EDITION.Valeur };
         public DBString DMNED_CODE_PROCESSUS => throw new NotSupportedException();
-        public static DemandeEdition GetDemandeEdition(int i, string g) => throw new NotSupportedException();
+        private string greffe;
+        /// <summary>L'edition du suivi du centre : son numero et sa lettre (DemandeEdition.lrarInfos, DemandeEdition.cs:1074-1090).</summary>
+        public static DemandeEdition GetDemandeEdition(int i, string g)
+        {
+            using (var cn = new SqlRigConnectionReadOnly(g))
+            using (var cmd = cn.Commande("SELECT ISNULL(DMNED_NUM_LRAR,'') FROM DEMANDE_EDITION WHERE DMNED_ID_DMNED=" + i))
+            {
+                if (!(cmd.ExecuteScalar() is string numero)) return null;
+                var de = new DemandeEdition { greffe = g, lrarInfos = numero == "" ? null : LrarInfo.GetLrarInfo(numero, g) };
+                de.DMNED_ID_DMNED_DEMANDE_EDITION.Valeur = i;
+                return de;
+            }
+        }
+        public void Sauve()
+        {
+            using (var cn = new SqlRigConnectionWriteOnly(greffe))
+            using (var cmd = cn.Commande("UPDATE DEMANDE_EDITION SET DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT=@a, DMNED_PLIEUSE_DATE_IMPRESSION=@i, DMNED_PLIEUSE_DATE_REMISE=@r WHERE DMNED_ID_DMNED=@id"))
+            {
+                cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.DateTime) { Value = DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT.Parametre });
+                cmd.Parameters.Add(new SqlParameter("@i", SqlDbType.DateTime) { Value = DMNED_PLIEUSE_DATE_IMPRESSION.Parametre });
+                cmd.Parameters.Add(new SqlParameter("@r", SqlDbType.DateTime) { Value = DMNED_PLIEUSE_DATE_REMISE.Parametre });
+                cmd.Parameters.AddWithValue("@id", DMNED_ID_DMNED_DEMANDE_EDITION.Valeur);
+                cmd.ExecuteNonQuery();
+            }
+        }
+        public DBString DMNED_CODE_MAQUETTE { get; } = new DBString();
+        public DBInt DMNED_ID_DMND { get; } = new DBInt();
         public DemandeEdition Demande => this;
         public DBString DMND_NUM_DEMANDE => throw new NotSupportedException();
         public object DestinataireTableau => null;
@@ -711,6 +803,16 @@ namespace RigPlieuse
 {
     using RIG.SQL;
 
+    public enum TypeFichier { DemandeEdition, LigneEdition, EdiPieceJointe }
+
+    public sealed class ImpFichier
+    {
+        public ImpFichier(TypeFichier type, int id, string greffe) { TypeFichier = type; IFIC_FICHIER_ID = new DBInt(id); IFIC_CODE_GREFFE = new DBString(greffe); }
+        public TypeFichier TypeFichier { get; }
+        public DBInt IFIC_FICHIER_ID { get; }
+        public DBString IFIC_CODE_GREFFE { get; }
+    }
+
     /// <summary>
     /// ImpEnveloppe (RigPlieuse\Impression\ImpEnveloppe.cs, table IMP_ENVELOPPE de la base PLIEUSE) : les seuls champs que l'echange lit
     /// (RigPlieuse\SQL\IMP_ENVELOPPE.cs:587-651) et GetEnveloppe (:439-443 : la ligne de cet identifiant, supprimee ou non ; null sinon).
@@ -733,6 +835,24 @@ namespace RigPlieuse
         public DBBool IENV_DELETED { get; private set; }
         public DBDateTime IENV_DATE_DISTRIBUTION { get; private set; }
         public bool IsIgnorerDateDistribution { get; set; }
+        // Le suivi du centre (CmdPlieuseSuiviEdiSortant.ExtraireRigRig).
+        public DBDateTime IENV_DATE_IMPRESSION { get; private set; }
+        public DBDecimal IENV_PRIX_AFFRANCHISSEMENT { get; private set; }
+        public DBInt IENV_POIDS { get; private set; }
+        public DBInt IENV_NB_FEUILLE { get; private set; }
+        public DBString IENV_ETAT { get; private set; }
+        public List<ImpFichier> Fichiers
+        {
+            get
+            {
+                var fichiers = new List<ImpFichier>();
+                using (var cn = new SqlRigConnectionReadOnly(CodeGreffe))
+                using (var cmd = cn.Commande("SELECT IFIC_FICHIER_TYPE_FICHIER_RIG, IFIC_FICHIER_ID, IFIC_CODE_GREFFE FROM IMP_FICHIER WHERE IFIC_ID_IMP_ENVELOPPE=" + IENV_ID_IMP_ENVELOPPE_IMP_ENVELOPPE.Valeur + " ORDER BY IFIC_NUM_ORDRE"))
+                using (var r = cmd.ExecuteReader())
+                    while (r.Read()) fichiers.Add(new ImpFichier((TypeFichier)Enum.Parse(typeof(TypeFichier), r.GetString(0)), r.GetInt32(1), r.GetString(2)));
+                return fichiers;
+            }
+        }
         public void AddDemandeEdition(RIG.METIER.DemandeEdition d, string code) => throw new NotSupportedException();
         public enum TYPE_DOCUMENT_LA_POSTE { ACCUSE_RECEPTION }
         public string GetPathGEDDisqueDefaut(TYPE_DOCUMENT_LA_POSTE type, string nom, string greffe)
@@ -753,6 +873,11 @@ namespace RigPlieuse
             IENV_BLOC_ADRESSE_ENV = Champ("IENV_BLOC_ADRESSE_ENV", new DBString(880));
             IENV_DELETED = Champ("IENV_DELETED", new DBBool(false));
             IENV_DATE_DISTRIBUTION = Champ("IENV_DATE_DISTRIBUTION", new DBDateTime());
+            IENV_DATE_IMPRESSION = Champ("IENV_DATE_IMPRESSION", new DBDateTime());
+            IENV_PRIX_AFFRANCHISSEMENT = Champ("IENV_PRIX_AFFRANCHISSEMENT", new DBDecimal());
+            IENV_POIDS = Champ("IENV_POIDS", new DBInt());
+            IENV_NB_FEUILLE = Champ("IENV_NB_FEUILLE", new DBInt());
+            IENV_ETAT = Champ("IENV_ETAT", new DBString(1));
         }
 
         public static ImpEnveloppe GetEnveloppe(int idEnveloppe)

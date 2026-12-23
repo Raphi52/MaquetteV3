@@ -195,7 +195,7 @@ public static partial class RetoursLrar
                 if (f.CodeEdi == CodePreuves)
                     issue = await IntegrerPieceAsync(plieuse, baseGreffe, greffe, f, parametres, maintenant(), ct);
                 else
-                    (issue, erreur) = await IntegrerAsync(plieuse, baseGreffe, greffe, f, parametres, maintenant, plisPerdus, () => remboursements++, ct);
+                    (issue, erreur) = await IntegrerAsync(plieuse, baseGreffe, greffe, f, parametres, maintenant, plisPerdus, messages, () => remboursements++, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
@@ -226,7 +226,7 @@ public static partial class RetoursLrar
     }
 
     private static async Task<(Issue, string?)> IntegrerAsync(SqlConnection plieuse, SqlConnection baseGreffe, string greffe, FluxEntrantAIntegrer f,
-        ParametresGreffe parametres, Func<DateTime> maintenant, List<string> plisPerdus, Action remboursement, CancellationToken ct)
+        ParametresGreffe parametres, Func<DateTime> maintenant, List<string> plisPerdus, List<string> alertes, Action remboursement, CancellationToken ct)
     {
         // Entrant :97, :102, :105, :153 : « <statut> - <reference> <flux> <greffe> » ; un champ nul vaut -1 ou "" (DBObject.cs:113, :232).
         string Trace() => (f.RigId ?? -1).ToString(CultureInfo.InvariantCulture) + " - " + (f.Reference ?? "") + " " + f.Id.ToString(CultureInfo.InvariantCulture) + " " + greffe;
@@ -307,8 +307,15 @@ public static partial class RetoursLrar
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
-        var renvoi = diligence is int d && (typeDate ?? lettre.TypeDate) == "PLI_PERDU" && string.IsNullOrEmpty(lettre.Renvoye)
-            && await RenvoiAsync(baseGreffe, tx, greffe, lettre, d, dateReception ?? lettre.DateReception ?? statut.DateChangement, ct);
+        // Entrant :149-157 : le renvoi, ou l'alerte quand ses trois renvois sont epuises (une seule fois : au passage qui pose « pli perdu »).
+        var renvoi = false;
+        if (diligence is int d && (typeDate ?? lettre.TypeDate) == "PLI_PERDU" && string.IsNullOrEmpty(lettre.Renvoye) && await RenvoiAutoriseAsync(baseGreffe, tx, d, ct))
+        {
+            if (await RenvoisFaitsAsync(baseGreffe, tx, lettre.Numero, ct) is var faits && faits < RenvoisAutomatiquesMax)
+                renvoi = await RenvoiAsync(baseGreffe, tx, greffe, lettre, d, dateReception ?? lettre.DateReception ?? statut.DateChangement, ct);
+            else if (typeDate is not null)
+                alertes.Add($"Pli perdu non renvoyé : la lettre {lettre.Numero} a déjà été renvoyée {faits} fois. Voir avec le greffe la suite à donner à ce courrier.");
+        }
         var demande = statut.Code == StatutRemboursement && await RemboursementAsync(plieuse, baseGreffe, tx, greffe, lettre, statut, ct);
         await tx.CommitAsync(ct);
         if (renvoi) plisPerdus.Add(lettre.Numero);
@@ -422,8 +429,9 @@ public static partial class RetoursLrar
     }
 
     /// <summary>
-    /// Entrant :212-222 : aucun autre statut de l'enveloppe, strictement posterieur, qui ne soit ni l'avis de reception disponible
-    /// (PODDSP, SuiviEnveloppe.cs:26), ni un statut d'Amitel (AMI*, :29-33), ni LIVREO (:28).
+    /// Entrant :220-236 : aucun autre statut de l'enveloppe, strictement posterieur, qui ne soit ni l'avis de reception disponible
+    /// (PODDSP, SuiviEnveloppe.cs:26), ni un statut d'Amitel (AMI*, :29-33), ni LIVREO (:28), ni un acheminement tardif (AARCFM, V2
+    /// ae2c2f5fe, demande 2060 : il ne contredit pas la remise).
     /// </summary>
     private static async Task<bool> PasDeStatutPosterieurAsync(SqlConnection plieuse, int enveloppe, DateTime date, CancellationToken ct)
     {
@@ -435,7 +443,7 @@ public static partial class RetoursLrar
             var code = Texte(r, 0) ?? "";
             var le = Date(r, 1) ?? DateTime.MinValue;
             if (code != "PODDSP" && !code.ToUpperInvariant().StartsWith("AMI", StringComparison.Ordinal) && (le - date).Ticks > 0
-                && code.ToUpperInvariant() != "LIVREO") return false;
+                && code.ToUpperInvariant() is not ("LIVREO" or "AARCFM")) return false;
         }
         return true;
     }

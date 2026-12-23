@@ -39,6 +39,51 @@ internal static partial class BancLrar
     private const string G1 = "3801", G2 = "6901", Autre = "7501", PasCree = "7502";
     private const string Delai = RetoursLrar.ParametreDelai, Ignorer = RetoursLrar.ParametreIgnorer, Conserves = RetoursLrar.ParametreCodesConserves;
 
+    // Les tables du centre d'impression et du greffe des deux mondes, communes aux sections 6 et 6 bis (LrarReel.cs).
+    private const string TablesCentre = """
+        CREATE TABLE dbo.IMP_ENVELOPPE (IENV_ID_IMP_ENVELOPPE int NOT NULL PRIMARY KEY, IENV_CODEGREFFE varchar(5) NULL, IENV_NUM_DEMANDE varchar(20) NULL,
+            IENV_DATAMATRIX_TIMBRE varchar(80) NULL, IENV_TYPE_TIMBRE varchar(20) NULL, IENV_CIP_ID_PLI varchar(14) NULL, IENV_DELETED bit NOT NULL,
+            IENV_DATE_AFFRANCHISSEMENT datetime NULL, IENV_DATE_DISTRIBUTION datetime NULL,
+            -- Le suivi du centre (LrarSuivi.cs), que la tache planifiee lit apres les statuts. Sans nombre de feuilles, une enveloppe n'est pas suivie.
+            IENV_DATE_CREATION datetime NULL, IENV_DATE_IMPRESSION datetime NULL, IENV_NB_FEUILLE int NULL, IENV_CIP_TYPE_ENVOI char(1) NULL,
+            IENV_CIP_DATE_HEURE_RETOUR_ANNONCE_DEPOT datetime NULL, IENV_PRIX_AFFRANCHISSEMENT money NULL, IENV_POIDS int NULL, IENV_ETAT char(1) NULL);
+        CREATE TABLE dbo.IMP_FICHIER (IFIC_ID_IMP_FICHIER int IDENTITY(1, 1) NOT NULL PRIMARY KEY, IFIC_ID_IMP_ENVELOPPE int NOT NULL, IFIC_CODE_GREFFE varchar(5) NULL,
+            IFIC_FICHIER_TYPE_FICHIER_RIG varchar(30) NULL, IFIC_FICHIER_ID int NULL, IFIC_NUM_ORDRE int NULL);
+        CREATE TABLE dbo.SUIVI_ENVELOPPE (SVE_ID_SUIVI_ENVELOPPE int IDENTITY(1, 1) NOT NULL PRIMARY KEY, SVE_IENV_ID_IMP_ENVELOPPE int NULL,
+            SVE_DATE_DEPOT datetime NULL, SVE_CODE_STATUT varchar(40) NOT NULL, SVE_DATE_HEURE_CHANGEMENT_STATUT datetime NULL,
+            SVE_SITE_CHANGEMENT_STATUT varchar(30) NOT NULL, SVE_DATE_HEURE_ENREGISTREMENT_AMITEL datetime NULL, SVE_IS_NEW bit NULL);
+        CREATE TABLE dbo.SUIVI_ENVELOPPE_CODE_STATUT (SVECS_CODE_STATUT varchar(40) NOT NULL PRIMARY KEY, SVECS_DESCRIPTION_STATUT varchar(200) NOT NULL,
+            SVECS_FAMILLE_STATUT varchar(50) NULL, SVECS_TYPE_DATE_RIG varchar(20) NULL);
+        CREATE TABLE dbo.REMBOURSEMENT_ENVELOPPE (RMB_ID_RMB int IDENTITY(1, 1) NOT NULL PRIMARY KEY, RMB_CODEGREFFE varchar(5) NOT NULL,
+            RMB_DATE_REMBOURSEMENT_LA_POSTE datetime NULL, RMB_ID_IMP_ENVELOPPE int NULL);
+        CREATE TABLE dbo.RIG_PARAMETRE (PARAM_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, PARAM_NOM varchar(80) NOT NULL, PARAM_CODE_GREFFE varchar(40) NULL,
+            PARAM_VALEUR_STRING varchar(1000) NULL, PARAM_VALEUR_INT int NULL, PARAM_VALEUR_BOOL bit NULL);
+        """;
+
+    private const string TablesGreffe = """
+        CREATE TABLE {0}.LRAR_INFOS (LRARI_NUM_LRAR varchar(13) NOT NULL PRIMARY KEY, LRARI_DATE_RECEPTION datetime NULL, LRARI_TYPE varchar(15) NOT NULL,
+            LRARI_DATE_RECEPTION_NPAI_X datetime NULL, LRARI_DATE_NON_RECLAMEE_X datetime NULL, LRARI_DATE_PAS_ENVOYE_X datetime NULL,
+            -- RIG_DEV, sys.default_constraints : CreateLrarInfo ne renseigne pas ce champ au renvoi.
+            LRARI_DATE_REFUSE_X datetime NULL, LRARI_TYPE_DATE varchar(20) NULL, LRARI_SLN_CITATION bit NOT NULL DEFAULT (0), LRARI_ID_ENVELOPPE int NULL,
+            LRARI_SMARTDATA varchar(80) NULL, LRARI_ID_PLI_CIP char(14) NULL, LRARI_MODE_TRAITEMENT varchar(40) NULL, LRARI_DATE_VALIDATION_RIG datetime NULL,
+            LRARI_UTIL_MODIF varchar(max) NULL, LRARI_NUM_LRAR_RENVOYE varchar(13) NULL);
+        CREATE TABLE {0}.LRAR_DEMAT (LRDMT_ID_LRDMT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRDMT_DATE_DEPOT datetime NOT NULL, LRDMT_CODE_STATUT varchar(40) NOT NULL,
+            LRDMT_DATE_HEURE_CHANGEMENT_STATUT datetime NOT NULL, LRDMT_SITE_CHANGEMENT_STATUT varchar(30) NOT NULL,
+            LRDMT_DATE_HEURE_ENREGISTREMENT_AMITEL datetime NOT NULL, LRDMT_DATE_HEURE_CREA_RIG datetime NOT NULL, LRDMT_ETAT_TRAITEMENT int NOT NULL,
+            LRDMT_DATE_TRAITEMENT datetime NULL, LRDMT_LIBELLE_ERREUR varchar(max) NULL, LRDMT_NUM_LRAR varchar(13) NULL);
+        CREATE TABLE {0}.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_NUM_LRAR varchar(13) NULL, DMNED_VALEUR_ID_SOURCE int NULL,
+            DMNED_CODE_ENTITE_SOURCE varchar(20) NULL, DMNED_ID_DMND int NULL,
+            DMNED_PLIEUSE_DATE_IMPRESSION datetime NULL, DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT datetime NULL, DMNED_PLIEUSE_DATE_REMISE datetime NULL);
+        CREATE TABLE {0}.LIGNE_EDITION (LGEDT_ID_LGEDT int NOT NULL PRIMARY KEY, LGEDT_PLIEUSE_DATE_IMPRESSION datetime NULL,
+            LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT datetime NULL, LGEDT_PLIEUSE_DATE_REMISE datetime NULL,
+            LGEDT_PLIEUSE_PRIX_AFFRANCHISSEMENT money NULL, LGEDT_PLIEUSE_POIDS int NULL, LGEDT_PLIEUSE_NB_FEUILLE int NULL);
+        CREATE TABLE {0}.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int NOT NULL PRIMARY KEY, EVNPR_NUMERO_SOURCE int NULL, EVNPR_ID_INSTN int NULL);
+        CREATE TABLE {0}.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY);
+        CREATE TABLE {0}.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40), GPIMP_NOM_LOT varchar(50), GPIMP_PHASE_TRAITEMENT char(1),
+            GPIMP_DATE_DEBUT datetime, GPIMP_DATE_FIN datetime);
+        CREATE TABLE {0}.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_ACTRC int NULL, DMND_ID_DSRCS int NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL);
+        """;
+
     private sealed record Monde(string Nom, string Commun, string Edi, string BaseG1, string BaseG2, string Schema)
     {
         public string Base(string greffe) => greffe == G1 ? BaseG1 : BaseG2;
@@ -54,6 +99,7 @@ internal static partial class BancLrar
         void Exiger(bool ok, string quoi, params string[] couverts) { exiger(ok, "LRAR : " + quoi); if (ok) foreach (var c in couverts) cas.Add(c); }
 
         // --- 6.0 Le temoin V2.
+        sourcesV2 = await SourcesAJourAsync(racine, sourcesV2);
         var sourceEntrant = Path.Combine(sourcesV2, @"Edi\DLL\EdiMetier\EdiPlieuse\CmdPlieuseRetourLaPosteEdiEntrant.cs");
         var sortieTemoin = Path.Combine(racine, "tests", "EchangesCheck", "binverif", "oracle-lrar") + Path.DirectorySeparatorChar;
         ExtraireReception(sourcesV2, sortieTemoin);
@@ -79,20 +125,6 @@ internal static partial class BancLrar
         var mv3 = new Monde("V3", v3Plieuse.Connexion, v3Commune.Connexion, v3G1.Connexion, v3G2.Connexion, "v2");
         Monde[] mondes = [mv2, mv3];
 
-        const string TablesCentre = """
-            CREATE TABLE dbo.IMP_ENVELOPPE (IENV_ID_IMP_ENVELOPPE int NOT NULL PRIMARY KEY, IENV_CODEGREFFE varchar(5) NULL, IENV_NUM_DEMANDE varchar(20) NULL,
-                IENV_DATAMATRIX_TIMBRE varchar(80) NULL, IENV_TYPE_TIMBRE varchar(20) NULL, IENV_CIP_ID_PLI varchar(14) NULL, IENV_DELETED bit NOT NULL,
-                IENV_DATE_AFFRANCHISSEMENT datetime NULL, IENV_DATE_DISTRIBUTION datetime NULL);
-            CREATE TABLE dbo.SUIVI_ENVELOPPE (SVE_ID_SUIVI_ENVELOPPE int IDENTITY(1, 1) NOT NULL PRIMARY KEY, SVE_IENV_ID_IMP_ENVELOPPE int NULL,
-                SVE_DATE_DEPOT datetime NULL, SVE_CODE_STATUT varchar(40) NOT NULL, SVE_DATE_HEURE_CHANGEMENT_STATUT datetime NULL,
-                SVE_SITE_CHANGEMENT_STATUT varchar(30) NOT NULL, SVE_DATE_HEURE_ENREGISTREMENT_AMITEL datetime NULL, SVE_IS_NEW bit NULL);
-            CREATE TABLE dbo.SUIVI_ENVELOPPE_CODE_STATUT (SVECS_CODE_STATUT varchar(40) NOT NULL PRIMARY KEY, SVECS_DESCRIPTION_STATUT varchar(200) NOT NULL,
-                SVECS_FAMILLE_STATUT varchar(50) NULL, SVECS_TYPE_DATE_RIG varchar(20) NULL);
-            CREATE TABLE dbo.REMBOURSEMENT_ENVELOPPE (RMB_ID_RMB int IDENTITY(1, 1) NOT NULL PRIMARY KEY, RMB_CODEGREFFE varchar(5) NOT NULL,
-                RMB_DATE_REMBOURSEMENT_LA_POSTE datetime NULL, RMB_ID_IMP_ENVELOPPE int NULL);
-            CREATE TABLE dbo.RIG_PARAMETRE (PARAM_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, PARAM_NOM varchar(80) NOT NULL, PARAM_CODE_GREFFE varchar(40) NULL,
-                PARAM_VALEUR_STRING varchar(1000) NULL, PARAM_VALEUR_INT int NULL, PARAM_VALEUR_BOOL bit NULL);
-            """;
         // Les diligences, relances et reglages des natures : tables V2 (dbo) de RIG v2 ; dans la V3, rcs.* de la migration RCS-001 (lot 5 du
         // plan-ed72ac5b, modele neuf), remplies plus bas.
         const string DiligencesV2 = """
@@ -100,25 +132,6 @@ internal static partial class BancLrar
             CREATE TABLE dbo.DILIGENCE_RCS (DLGRC_ID_DLGRC int NOT NULL PRIMARY KEY, DLGRC_ID_ACTRC int NULL, DLGRC_NATURE_DILIGENCE varchar(10));
             CREATE TABLE dbo.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP int IDENTITY PRIMARY KEY,NADIP_NATURE_DILIGENCE varchar(10),
                 NADIP_CODE_PARAM varchar(80), NADIP_TYPE_PARAM varchar(40), NADIP_NUM_ORDRE int, NADIP_VALEUR_PARAM varchar(100));
-            """;
-        const string TablesGreffe = """
-            CREATE TABLE {0}.LRAR_INFOS (LRARI_NUM_LRAR varchar(13) NOT NULL PRIMARY KEY, LRARI_DATE_RECEPTION datetime NULL, LRARI_TYPE varchar(15) NOT NULL,
-                LRARI_DATE_RECEPTION_NPAI_X datetime NULL, LRARI_DATE_NON_RECLAMEE_X datetime NULL, LRARI_DATE_PAS_ENVOYE_X datetime NULL,
-                -- RIG_DEV, sys.default_constraints : CreateLrarInfo ne renseigne pas ce champ au renvoi.
-                LRARI_DATE_REFUSE_X datetime NULL, LRARI_TYPE_DATE varchar(20) NULL, LRARI_SLN_CITATION bit NOT NULL DEFAULT (0), LRARI_ID_ENVELOPPE int NULL,
-                LRARI_SMARTDATA varchar(80) NULL, LRARI_ID_PLI_CIP char(14) NULL, LRARI_MODE_TRAITEMENT varchar(40) NULL, LRARI_DATE_VALIDATION_RIG datetime NULL,
-                LRARI_UTIL_MODIF varchar(max) NULL, LRARI_NUM_LRAR_RENVOYE varchar(13) NULL);
-            CREATE TABLE {0}.LRAR_DEMAT (LRDMT_ID_LRDMT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRDMT_DATE_DEPOT datetime NOT NULL, LRDMT_CODE_STATUT varchar(40) NOT NULL,
-                LRDMT_DATE_HEURE_CHANGEMENT_STATUT datetime NOT NULL, LRDMT_SITE_CHANGEMENT_STATUT varchar(30) NOT NULL,
-                LRDMT_DATE_HEURE_ENREGISTREMENT_AMITEL datetime NOT NULL, LRDMT_DATE_HEURE_CREA_RIG datetime NOT NULL, LRDMT_ETAT_TRAITEMENT int NOT NULL,
-                LRDMT_DATE_TRAITEMENT datetime NULL, LRDMT_LIBELLE_ERREUR varchar(max) NULL, LRDMT_NUM_LRAR varchar(13) NULL);
-            CREATE TABLE {0}.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_NUM_LRAR varchar(13) NULL, DMNED_VALEUR_ID_SOURCE int NULL,
-                DMNED_CODE_ENTITE_SOURCE varchar(20) NULL, DMNED_ID_DMND int NULL);
-            CREATE TABLE {0}.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int NOT NULL PRIMARY KEY, EVNPR_NUMERO_SOURCE int NULL, EVNPR_ID_INSTN int NULL);
-            CREATE TABLE {0}.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY);
-            CREATE TABLE {0}.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40), GPIMP_NOM_LOT varchar(50), GPIMP_PHASE_TRAITEMENT char(1),
-                GPIMP_DATE_DEBUT datetime, GPIMP_DATE_FIN datetime);
-            CREATE TABLE {0}.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_ACTRC int NULL, DMND_ID_DSRCS int NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL);
             """;
         foreach (var c in new[] { v2Commun.Connexion, v3Plieuse.Connexion }) await Sql(c, TablesCentre);
         await Sql(v2Edi.Connexion, """
@@ -238,6 +251,7 @@ internal static partial class BancLrar
         await Statut(110, 1006, "LIVREO", 48);
         await Statut(111, 1006, "PCHCFM", 72);                  // 17 : meme instant
         await Statut(112, 1006, "livreo", 47);                  // 12 : minuscules
+        await Statut(113, 1006, "AARCFM", 46);                  // 17 : un acheminement tardif ne contredit pas la remise (V2 ae2c2f5fe, demande 2060)
         await Statut(201, 2005, "LIVCFM", 72);                  // d : statut posterieur, ignorer = vrai
         await Statut(202, 2005, "RENATT", 49);
         await Statut(203, 2001, "LIVCFM", 72);
@@ -274,7 +288,7 @@ internal static partial class BancLrar
                   "SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdInstance, IdDiligence, NumeroOrdre, DateRelance, TypeRelance) " +
                   "VALUES (1, 50, 70, 1, '20260101', 'S'), (2, NULL, 71, 1, '20260101', 'S'), (3, NULL, 7, 1, '20260101', 'S'); SET IDENTITY_INSERT rcs.Relance OFF;";
             await Sql(m.BaseG1, $"""
-                INSERT INTO {s}.DEMANDE_EDITION VALUES (1, '{Num(1009)}', 900, 'EVT_PROC', NULL), (2, '{Num(1010)}', NULL, NULL, 1000), (3, '{Num(1011)}', NULL, NULL, 1001),
+                INSERT INTO {s}.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_NUM_LRAR, DMNED_VALEUR_ID_SOURCE, DMNED_CODE_ENTITE_SOURCE, DMNED_ID_DMND) VALUES (1, '{Num(1009)}', 900, 'EVT_PROC', NULL), (2, '{Num(1010)}', NULL, NULL, 1000), (3, '{Num(1011)}', NULL, NULL, 1001),
                     (4, '{Num(1001)}', 901, 'EVT_PROC', NULL);
                 INSERT INTO {s}.EVENEMENT_PROCEDURE VALUES (1, 900, 50), (2, 901, 51);
                 INSERT INTO {s}.INSTANCE VALUES (50), (51);
@@ -339,7 +353,7 @@ internal static partial class BancLrar
         static string Introuvable(int id) => $"{id} | 7 | Le LRAR avec l'id suivi enveloppe {id} est introuvable dans le greffe {G1}";
         List<string> Attendus(IEnumerable<int> extraits, bool avecIntrouvable)
             => [.. extraits.Select(i => $"{i} | 1 | ").Concat(avecIntrouvable ? new[] { Introuvable(317) } : Array.Empty<string>()).OrderBy(l => int.Parse(l.Split(' ')[0], CultureInfo.InvariantCulture))];
-        int[] tousG1 = [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 320, 321, 322, 323];
+        int[] tousG1 = [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 320, 321, 322, 323];
         int[] tousG2 = [201, 202, 203];
         var variantes = new (string Nom, Parametre? Filtre, int Page, int[] G1, bool Introuvable, int[] G2, string Cas)[]
         {
@@ -466,7 +480,7 @@ internal static partial class BancLrar
             ["i"], (G1, 1009, $"{D(72)} | PLI_PERDU | DM1009 | {Cip(1009)} | SURV"), (G1, 1010, $"NULL | NULL | DM1010 | {Cip(1010)} | SURV"),
             (G1, 1011, $"NULL | NULL | DM1011 | {Cip(1011)} | SURV"));
         await Demats("une ligne LRAR_DEMAT par statut integre ; statut posterieur et « ignorer » vrai : aucune ; sans type de date : la ligne seule", ["c", "d", "e", "17", "12"],
-            (G1, 1001, "PCHCFM,LIVCFM"), (G1, 1004, "LIVCFM,RENATT"), (G2, 2005, "RENATT"), (G1, 1006, "LIVCFM,PODDSP,AMISUI_DEPOT,LIVREO,PCHCFM,livreo"),
+            (G1, 1001, "PCHCFM,LIVCFM"), (G1, 1004, "LIVCFM,RENATT"), (G2, 2005, "RENATT"), (G1, 1006, "LIVCFM,PODDSP,AMISUI_DEPOT,LIVREO,PCHCFM,livreo,AARCFM"),
             (G1, 1025, "PCHCFM,CFM"), (G1, 1012, RetoursLrar.StatutRemboursement));
         await Demats("doublon (meme code, meme date de depot -- l'heure du depot est oubliee --, meme numero) : aucune ligne de plus ; jumeau, une autre date de depot en ajoute une",
             ["f", "19"], (G1, 1008, "POCDSP,POCDSP,POCDSP"));
@@ -675,6 +689,16 @@ internal static partial class BancLrar
         await Cas(1603, G1, (882, RetoursLrar.StatutRemboursement, 72));
         await Lettre(G1, 1604);
         await Cas(1604, G1, (883, "LIVCFM", 72)); // surveillance, sans perte
+        // V2 ae2c2f5fe : 1605 est deja le troisieme renvoi (1606 -> 1607 -> 1608 -> 1605) : plus de renvoi, le greffe est prevenu une fois.
+        await Lettre(G1, 1605);
+        await Cas(1605, G1, (884, "AMIREC_LR_PLI_PERDU", 72));
+        foreach (var e in new[] { 1606, 1607, 1608 }) await Lettre(G1, e, Il(400), "PLI_PERDU", "DM" + e, Cip(e), "SURV");
+        foreach (var m in mondes)
+            await Sql(m.BaseG1, $"""
+                UPDATE {m.Schema}.LRAR_INFOS SET LRARI_NUM_LRAR_RENVOYE=CASE LRARI_ID_ENVELOPPE WHEN 1606 THEN @b WHEN 1607 THEN @c ELSE @fin END WHERE LRARI_ID_ENVELOPPE IN (1606,1607,1608);
+                INSERT INTO {m.Schema}.DEMANDE_EDITION (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_VALEUR_ID_SOURCE,DMNED_CODE_ENTITE_SOURCE,DMNED_LOT,DMNED_NUM_GROUPE,DMNED_MODE_ENVOI,DMNED_ID_DSRCS)
+                VALUES (8,@fin,900,'EVT_PROC','AMIJUD','G1',64,400);
+                """, ("@b", Num(1607)), ("@c", Num(1608)), ("@fin", Num(1605)));
         foreach (var m in mondes)
             await Sql(m.Commun, """
                 INSERT dbo.REMBOURSEMENT_ENVELOPPE (RMB_CODEGREFFE,RMB_ID_IMP_ENVELOPPE,RMB_DATE_REMBOURSEMENT_LA_POSTE)
@@ -691,7 +715,8 @@ internal static partial class BancLrar
                 {(m.EstV2
                     ? "INSERT INTO dbo.NATURE_DILIGENCE_PARAM (NADIP_NATURE_DILIGENCE,NADIP_CODE_PARAM,NADIP_TYPE_PARAM,NADIP_VALEUR_PARAM) VALUES ('SDCA','RenvoiPliPerduAutomatique','Maquette','1');"
                     : "INSERT INTO rcs.ReglageDiligence (Niveau, NatureDiligence, Nom, TypeParametre, Valeur) VALUES ('Nature', 'SDCA', 'RenvoiPliPerduAutomatique', 'Maquette', '1');")}
-                INSERT INTO {m.Schema}.DEMANDE_EDITION VALUES (5,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400),
+                INSERT INTO {m.Schema}.DEMANDE_EDITION (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_VALEUR_ID_SOURCE,DMNED_CODE_ENTITE_SOURCE,DMNED_ID_DMND,
+                    DMNED_LOT,DMNED_NUM_GROUPE,DMNED_MODE_ENVOI,DMNED_ID_DSRCS) VALUES (5,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400),
                     (6,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',65,401), (7,@autre,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400);
                 INSERT INTO {m.Schema}.GROUPE_IMPRESSION VALUES ('G2','AMIJUD','I',GETDATE(),NULL);
                 """, ("@n", Num(1601)), ("@autre", Num(1604)));
@@ -725,11 +750,18 @@ internal static partial class BancLrar
         Exiger(codeRenvoi == 0 && renvoi.PlisPerdus.SequenceEqual([Num(1601)]) && clones.SequenceEqual(["5 | 64 | G2 | 400 | P", "6 | 65 | G2 | 401 | P"])
                && projets.SequenceEqual(clones) && relanceRenvoi.PlisPerdus.Count == 0 && await EtatFlux(880) == "2 "
                && await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM edi.DemandeLrar") is 2
-               && await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM v2.DEMANDE_EDITION") is 7
+               && await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM v2.DEMANDE_EDITION") is 8
                && await Scalaire(mv3.BaseG2, "SELECT COUNT(*) FROM edi.DemandeLrar") is 0,
             $"pli perdu 1601 autorisé : projet unique conforme au clone V2, sans émission. Statut V2 [{string.Join(", ", statutV2)}], " +
             $"clones [{string.Join(", ", clones)}], projets [{string.Join(", ", projets)}], renvois {renvoi.PlisPerdus.Count} puis {relanceRenvoi.PlisPerdus.Count}. " +
             $"{string.Join(", ", renvoi.Erreurs)}{(codeRenvoi == 0 ? "" : Dernieres(sortieRenvoi))}", "i");
+
+        var alerteV2 = sortieRenvoi.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("ALERTE", StringComparison.Ordinal)).ToList();
+        var alertesV3 = renvoi.Erreurs.Concat(relanceRenvoi.Erreurs).Where(e => e.Contains("Pli perdu non renvoyé", StringComparison.Ordinal)).ToList();
+        Exiger(alerteV2.SequenceEqual([$"ALERTE Pli perdu non renvoyé (3 renvois déjà effectués) - LRAR {Num(1605)}"]) && alertesV3.Count == 1
+               && alertesV3[0].Contains(Num(1605), StringComparison.Ordinal) && alertesV3[0].Contains("3 fois", StringComparison.Ordinal)
+               && await LettreTexte(mv2, G1, 1605) == await LettreTexte(mv3, G1, 1605) && await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM edi.DemandeLrar WHERE IdEnveloppe=1605") is 0,
+            $"pli perdu 1605 déjà renvoyé trois fois : ni renvoi ni doublon, une seule alerte dans chaque monde (V2 [{string.Join(", ", alerteV2)}] ; V3 [{string.Join(", ", alertesV3)}])", "i");
 
         // --- 6.7 Ce qui vaut pour tout le passage.
         Exiger(ecrituresCentre.Count == 0, $"la base du centre d'impression de la V3 n'a jamais change (somme de controle avant et apres chaque appel) ; connexion en lecture seule{Liste(ecrituresCentre)}");
