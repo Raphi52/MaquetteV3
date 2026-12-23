@@ -410,3 +410,26 @@ L'ordre vient des clés étrangères. Un lien d'une table vers elle-même, ou pr
 posé en **second passage** : sa colonne doit accepter `NULL`. Une boucle de liens tous obligatoires est refusée, ses colonnes
 nommées. Des domaines en boucle s'importent dans une même transaction. `--refaire` traite ensemble les domaines liés, et refuse
 d'en refaire un seul quand un autre, déjà importé, le vise.
+
+`--refaire` **garde ce qu'une ligne créée en V3 vise encore** : l'adresse d'un compte créé en dev tient son pays, le nom d'un agent
+tient sa personne. La ligne importée reste avec son identifiant et reprend les valeurs de la V2, au lieu d'arrêter tout sur la clé étrangère
+(code 4, 22/12/2026). Il écrase en revanche les corrections faites en V3 aux lignes importées : c'est une demande explicite.
+
+### Une base de dev qui a vécu (`LignesEnPlace.cs`, lot 25)
+
+Une copie V2 reçoit des lignes après un import (`CompleterCopie.cs`). `donnees-dev.ps1` les ajoute aux tables **déjà importées**, dans la même
+transaction et avant les tables nouvelles qui les visent. Aucune ligne en place n'est réécrite ni retirée ; seules les lignes ajoutées sont contrôlées.
+
+| Ce qui s'est passé en dev | Ce que fait le passage suivant |
+|---|---|
+| une ligne importée corrigée | elle reste corrigée |
+| une ligne importée supprimée | elle ne revient pas ; une ligne V2 ajoutée qui la vise n'entre pas (`imp.Correspondance`, sort « Ecartee », avec la raison) |
+| une ligne créée a pris le numéro d'une ligne V2 ajoutée | la ligne V2 reçoit un numéro neuf, sa clé V2 reste dans `IdV2` |
+| une ligne écartée hier (une adresse que rien ne visait) est visée par une ligne ajoutée | elle entre |
+
+**Une règle qui choisit une ligne parmi plusieurs doit préférer celle que la V3 porte déjà** (`EnPlace.Rang`, `OrigineV2.cs`) : la fiche qui donne
+sa personne à un SIREN, l'adresse inconnue gardée. Sinon une fiche ajoutée plus ancienne prendrait le SIREN d'une personne en place, et l'import
+serait refusé sur la clé unique. Exemples : `ReglesPersonnes.cs`, `ImportCheck` section Q.
+
+Une table qu'`imp.Correspondance` ne suit pas (une liste de codes, une table importée avant `IMP-002`) ne distingue pas une ligne neuve d'une ligne
+supprimée : elle n'est complétée que si la V2 en a plus qu'au dernier import, et une ligne supprimée y revient alors.

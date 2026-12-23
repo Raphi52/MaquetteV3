@@ -155,6 +155,11 @@ Les garanties, chacune jouée par `.\tests.ps1 CompleterCopie` (bases jetables, 
   mêmes numéros à d'autres. Une telle ligne entre dans la copie, pas dans la base V3, qui la note dans `rec.Rejet` ; une ligne qui la
   vise entre avec ce lien vide, noté dans `rec.LienCasse` (« sans equivalent dans la V3 »). Le script les compte.
 
+**Les tables du modèle neuf suivent, au même appel** (2026-12-23, `Serveur\Import\LignesEnPlace.cs` ; `modele-v3/regles.md` § 14) : les lignes ajoutées
+à la copie entrent dans les tables déjà importées, puis les tables nouvelles. **Un import refusé arrête `donnees-dev.ps1`** (code non nul, la raison en
+rouge) avant de toucher au serveur : celui qui tourne reste en service, et `verifier-copie.ps1` laisse ouverte la vérification d'avant. Le 22/12, le
+serveur neuf démarrait quand même sur des tables vides : chaque dossier répondait « dossier: null ».
+
 Mesuré le 17/12/2026 sur la copie du 01/12 : 71 000 lignes de 94 tables, 4 min 30 de lecture de RIG_DEV, 35 s d'écriture dont 20 sur la
 base V3, le serveur en service tout du long. Les deux bases sont sauvegardées juste avant (`<base>_avant_complement.bak`, dossier de
 sauvegarde du conteneur `rigv3-sql` ; le complément suivant remplace le fichier). RIG_DEV injoignable : le script le dit et ouvre le jeu en place tel quel. Pour voir
