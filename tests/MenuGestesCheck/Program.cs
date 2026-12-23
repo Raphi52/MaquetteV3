@@ -300,6 +300,9 @@ sansFiche = [.. sansFiche, "PROC_REPRIPM"];
 // PROC_IMMATAC (« Immatriculation d'un agent commercial », lot 3 du plan-9ec7f16d, 22/12/2026) saisit le processus IAC, formalite du MOTEUR VB6 comme
 // B1_C et A1_C (MODELE_PROCESSUS 1077, PROCF_VISIBLE_DANS_MENU) : ni DLL ni fiche.
 sansFiche = [.. sansFiche, "PROC_IMMATAC"];
+// Les inscriptions de sûretés (lot 11 du plan-9ec7f16d, 23/12/2026) : INS_M (« Inscriptions en masse », Source\RIG\DLL\Processus\PROC_INS_M), RAD_INS, REN et
+// XINS (PROC_INSCRIPTIONS) sont des processus .NET de RIG v2 SANS fiche, comme CINS (Pont/EcransGeneres/InscriptionsMasse.cs et InscriptionsExistantes.cs).
+sansFiche = [.. sansFiche, "PROC_INS_M", "PROC_RADINS", "PROC_REN", "PROC_XINS"];
 // PROC_RADIATION, PROC_ROF, PROC_MOF et PROC_EDI_MOF (« Radiations », lot 9 du plan-9ec7f16d, 23/12/2026) saisissent RA1, RB1, RB2, RD1, RADAC, ROF, RY, MOF,
 // EDI_MOF et EDI_ROF, formalites du MOTEUR VB6 comme B1_C (MODELE_PROCESSUS de RIG_DEV) : ni DLL ni fiche (Pont/EcransGeneres/Radiations.cs).
 sansFiche = [.. sansFiche, "PROC_RADIATION", "PROC_ROF", "PROC_MOF", "PROC_EDI_MOF"];

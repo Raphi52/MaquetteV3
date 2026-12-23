@@ -1,0 +1,32 @@
+# Les refus de « Corriger une inscription » (EcrivainCorrectionInscription) : toutes les erreurs ensemble, rien d'écrit. Leurs jumeaux acceptés : Apres/PROC_XINS.gestes. Données : PROC_RADINS.sql.
+geste: Enregistrer
+ids: I1102003
+valeur: Inscription › Date de péremption = 2027-13-01
+valeur: Créance › Montant total = douze
+valeur: Débiteurs › Débiteurs = []
+valeur: Mentions et commentaires › Mentions marginales = [{"Type de mention":"ZZZZ","Texte de la mention":"Une mention"}]
+valeur: Radiation › Texte de la radiation = Sans date
+resultat: refuse
+erreur: Inscription › Date de péremption = « Date de péremption » : 2027-13-01 n'est pas une date (jj/mm/aaaa).
+erreur: Créance › Montant total = « Montant total » : douze n'est pas un nombre.
+erreur: Débiteurs › Débiteurs = Une inscription garde au moins un débiteur.
+erreur: Mentions et commentaires › Mentions marginales = Ligne 1 : « Type de mention » : ZZZZ n'est pas un code du greffe.
+---
+geste: Enregistrer
+ids: I1102003
+valeur: Débiteurs › Débiteurs = [{"id":"1102203","SIREN":"511020203","Dénomination":"DEBITEUR 3"},{"SIREN":"999999999"}]
+valeur: Radiation › Texte de la radiation = Sans date
+resultat: refuse
+erreur: Débiteurs › Débiteurs = Ligne 2 : un débiteur ajouté se nomme par le SIREN de son dossier : aucune entreprise ne porte 999999999.
+---
+geste: Enregistrer
+ids: I1102003
+valeur: Radiation › Texte de la radiation = Sans date
+resultat: refuse
+erreur: Radiation › Date de la radiation = « Date de la radiation » est obligatoire pour radier l'inscription.
+---
+geste: Enregistrer
+ids: I1102003
+valeur: Radiation › Supprimer la radiation = oui
+resultat: refuse
+erreur: Radiation › Supprimer la radiation = Cette inscription n'est pas radiée.

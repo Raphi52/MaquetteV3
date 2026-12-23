@@ -1,0 +1,27 @@
+# Les refus de « Renouveler une inscription » (EcrivainRenouvellementInscription). Leur jumeau accepté : Apres/PROC_REN.gestes. Données : PROC_RADINS.sql.
+geste: Enregistrer
+ids: I1102006
+valeur: Décision › Décision = Renouveler
+resultat: refuse
+contient: type T
+---
+geste: Enregistrer
+ids: I1102007
+valeur: Décision › Décision = Renouveler
+resultat: refuse
+message: Inscription non renouvelable.
+---
+geste: Enregistrer
+ids: I1102004
+valeur: Décision › Décision = Renouveler
+resultat: refuse
+message: Inscription radiée le 01/06/2023.
+---
+# Une ligne fautive de la copie : sa ligne et sa colonne sont nommées, rien n'est écrit.
+geste: Enregistrer
+ids: I1102002
+valeur: Décision › Décision = Renouveler
+valeur: Créanciers › Créanciers = [{"id":"1102302","Civilité":"PM","Nom":""},{"Civilité":"PM","Nom":"SECOND","SIREN":"12"}]
+resultat: refuse
+erreur: Créanciers › Créanciers = Ligne 1 : « Nom » est obligatoire.
+erreur: Créanciers › Créanciers = Ligne 2 : « SIREN » : 12 n'a pas neuf chiffres.

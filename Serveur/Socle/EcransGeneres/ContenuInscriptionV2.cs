@@ -497,7 +497,9 @@ internal static class ContenuInscriptionV2
             {
                 var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
                 for (var i = 0; i < r.FieldCount; i++) if (!r.GetName(i).Equals(cle, StringComparison.OrdinalIgnoreCase) && !r.IsDBNull(i)) valeurs[r.GetName(i)] = r.GetValue(i);
-                foreach (var (nom, valeur) in changees) valeurs[nom] = valeur;
+                // Une base réduite (un banc) n'a pas toutes les colonnes de RIG v2 : seules celles que la table porte.
+                var portees = Enumerable.Range(0, r.FieldCount).Select(r.GetName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var (nom, valeur) in changees.Where(c => portees.Contains(c.Key))) valeurs[nom] = valeur;
                 lignes.Add((Convert.ToInt32(r[cle], CultureInfo.InvariantCulture), valeurs));
             }
         var copies = new List<(int, int)>();
