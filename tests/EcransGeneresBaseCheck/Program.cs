@@ -868,7 +868,8 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         }
         string IdLigne(string id) => System.Text.RegularExpressions.Regex.Match(id, @"^\{LIGNE (\d+)\}$") is { Success: true } m && int.Parse(m.Groups[1].Value) is var n && n >= 1 && n <= luesIds.Count
             ? luesIds[n - 1].Id ?? id : id;
-        var gesteEnvoye = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(i => IdLigne(Dates(i))).ToArray(), Valeurs = bloc.Geste!.Valeurs.ToDictionary(v => v.Key, v => Dates(v.Value)) };
+        var gesteEnvoye = Blocs.AuJour(bloc.Geste!, jour);
+        gesteEnvoye = gesteEnvoye with { Ids = gesteEnvoye.Ids.Select(IdLigne).ToArray() };
         var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), gesteEnvoye, json);
         // Lot 20 du plan-78e3a1ea : l'agent sans la fonction de l'ecran est refuse PAR LA ROUTE, avant l'ecrivain (403, { motif }) ; le bloc
         // qui attend ce refus (son message nomme la fonction de l'ecran, DroitsDesGestes.cs) l'attend en 403, tout autre refus en 422.
