@@ -106,7 +106,7 @@ resultat: fait
 contient: écarté sans courrier
 controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Auteur, r.Intervenant, r.TypeRelance, ' ', DATEDIFF(MONTH, r.DateRelance, r.DateLimite), ' ', a.EtatAction, a.CodeProcessus) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = 1431008 AND r.DateRelance = CONVERT(date, GETDATE()) => 82 131A 3 2S123-125
 controle: SELECT CONCAT(d.DMND_NOM, '|', d.DMND_ETAT_DEMANDE, '|', m.DMND_NOM) FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1431008 AND d.DMND_CODE_PROSS = 'RSURV' => Non relancé - Relance 1 S123-125 : ADRESSE VERIFIEE SAS|T|Relances du groupe Surveillances Greffe - 1 occurence(s)
-controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LOT, '|', e.DMNED_MODE_ENVOI, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', REPLACE(REPLACE(e.DMNED_DESIGNATION_DESTINATAIRE, CHAR(13), ''), CHAR(10), '/'), '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431008 AND d.DMND_CODE_PROSS = 'RSURV' =>
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431008 AND d.DMND_CODE_PROSS = 'RSURV' => 0
 ---
 # 15. SDIVBE47 (97 relances) : la relance 2 en recommande complete la diligence du signalement, sans date limite ; a la plieuse, le courrier porte lui-meme son numero « EDT », sans
 #     imprime de La Poste.
