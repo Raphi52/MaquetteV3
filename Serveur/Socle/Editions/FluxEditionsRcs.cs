@@ -256,29 +256,12 @@ internal static partial class FluxEditionsRcs
     private static async Task TexteLettreAsync(FluxXml flux, SqlConnection cn, MoteurModelesHtml.Edition e, Demande d, CancellationToken ct)
     {
         var etape = flux.Etape("texte lettre", false);
-        // OpeALattentionDe : le client d'expedition, sinon celui de la facture ; sans civilite ou PM : la civilite « ND ».
-        var civilite = "";
-        if (d.IdClientExpedition is { } idCli) civilite = await ScalaireAsync(cn, "SELECT Civilite FROM rec.Client WHERE Id = @p", idCli, ct);
-        else if (await ScalaireAsync(cn, "SELECT TOP (1) FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p", d.Numero, ct) is { Length: > 0 } idClient)
-            civilite = await ScalaireAsync(cn, "SELECT Civilite FROM rec.Client WHERE Id = @p", int.Parse(idClient, CultureInfo.InvariantCulture), ct);
-        if (civilite is "" or "PM") civilite = "ND";
-        var cv = await FluxModelesHtml.LigneAsync(cn, "SELECT LibelleDeveloppe, PolitesseSimple FROM ref.Civilite WHERE Code = @c",
-                                                  ct, ("@c", civilite));
-        // Les noms des champs sont ceux des modeles de RIG v2 (des donnees : R_CIVILITE_...), lus dans ref.Civilite.
-        etape.Operation("a l’attention de").Ult("R_CIVILITE_DEVELOPPE_EDIT", FluxModelesHtml.Texte(cv?["LibelleDeveloppe"]))
-            .Ult("R_CIVILITE_POLITESSE_SIMPLE", FluxModelesHtml.Texte(cv?["PolitesseSimple"]));
+        await ALattentionDeAsync(etape, cn, d, ct);
         // ObjetEnvoi : « Votre demande de <categorie> a été régularisée… » (« d' » devant une voyelle).
-        // La categorie : DMND_ID_CTGR est le numero RIG v2 de la CATEGORIE (ReglesRecopie.NumerosV2) ; son type de demande V3 par rec.Correspondance
-        // (Recopie\TypesDemande.TypeV3Async), a defaut (base nee dans la V3) le numero lui-meme.
-        var categorie = d.IdCategorie is { } idC ? await ScalaireAsync(cn, """
-            SELECT TOP (1) t.LibelleEdition FROM rec.TypeDemande AS t
-            WHERE t.Id = ISNULL((SELECT TOP (1) TRY_CONVERT(int, k.IdV3) FROM rec.Correspondance AS k
-                                 WHERE k.TableV2 = N'CATEGORIE' AND k.TableV3 = N'rec.TypeDemande' AND k.IdV2 = CONVERT(nvarchar(20), @p)), @p)
-            """, idC, ct) : "";
-        var de = categorie.Length > 0 && "AEIOU".Contains(char.ToUpperInvariant(categorie[0]), StringComparison.Ordinal) ? "d'" : "de ";
+        var categorie = await DeCategorieAsync(cn, d, ct);
         etape.Operation("objet de l'envoi").Ult("date arrivee", d.DateArrivee?.ToString("dd/MM/yyyy", FluxModelesHtml.Fr) ?? "")
-            .Ult("objet envoi", "Votre demande " + de + categorie + " a été régularisée par les services du greffe. Vous trouverez sous ce pli :")
-            .Ult("objet envoi CINS", "Votre demande " + de + categorie + " a été régularisée par les services du greffe.");
+            .Ult("objet envoi", "Votre demande " + categorie + " a été régularisée par les services du greffe. Vous trouverez sous ce pli :")
+            .Ult("objet envoi CINS", "Votre demande " + categorie + " a été régularisée par les services du greffe.");
         // PieceJointe : les autres editions de la demande et de ses filles, du meme groupe d'impression, hors document interne et reclamation,
         // imprimees ou envoyees par courriel (sauf DCA ou DAS dematerialises).
         await using var cmd = new SqlCommand("""
@@ -309,6 +292,35 @@ internal static partial class FluxEditionsRcs
                         r.IsDBNull(3) ? "" : Convert.ToString(r.GetValue(3), CultureInfo.InvariantCulture) ?? ""));
         }
         foreach (var (modele, exemplaires) in pieces) etape.Operation("piece jointe").Ult("code modele doc", modele).Ult("nb exemplaires", exemplaires);
+    }
+
+    /// <summary>TexteLettre.OpeALattentionDe : la civilite et la formule de politesse du client.</summary>
+    private static async Task ALattentionDeAsync(FluxXml.Noeud etape, SqlConnection cn, Demande d, CancellationToken ct)
+    {
+        // OpeALattentionDe : le client d'expedition, sinon celui de la facture ; sans civilite ou PM : la civilite « ND ».
+        var civilite = "";
+        if (d.IdClientExpedition is { } idCli) civilite = await ScalaireAsync(cn, "SELECT Civilite FROM rec.Client WHERE Id = @p", idCli, ct);
+        else if (await ScalaireAsync(cn, "SELECT TOP (1) FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p", d.Numero, ct) is { Length: > 0 } idClient)
+            civilite = await ScalaireAsync(cn, "SELECT Civilite FROM rec.Client WHERE Id = @p", int.Parse(idClient, CultureInfo.InvariantCulture), ct);
+        if (civilite is "" or "PM") civilite = "ND";
+        var cv = await FluxModelesHtml.LigneAsync(cn, "SELECT LibelleDeveloppe, PolitesseSimple FROM ref.Civilite WHERE Code = @c",
+                                                  ct, ("@c", civilite));
+        // Les noms des champs sont ceux des modeles de RIG v2 (des donnees : R_CIVILITE_...), lus dans ref.Civilite.
+        etape.Operation("a l’attention de").Ult("R_CIVILITE_DEVELOPPE_EDIT", FluxModelesHtml.Texte(cv?["LibelleDeveloppe"]))
+            .Ult("R_CIVILITE_POLITESSE_SIMPLE", FluxModelesHtml.Texte(cv?["PolitesseSimple"]));
+    }
+
+    /// <summary>TexteLettre.ObjetEnvoi : la categorie de la demande, precedee de « de » (« d' » devant une voyelle).</summary>
+    private static async Task<string> DeCategorieAsync(SqlConnection cn, Demande d, CancellationToken ct)
+    {
+        // La categorie : DMND_ID_CTGR est le numero RIG v2 de la CATEGORIE (ReglesRecopie.NumerosV2) ; son type de demande V3 par rec.Correspondance
+        // (Recopie\TypesDemande.TypeV3Async), a defaut (base nee dans la V3) le numero lui-meme.
+        var categorie = d.IdCategorie is { } idC ? await ScalaireAsync(cn, """
+            SELECT TOP (1) t.LibelleEdition FROM rec.TypeDemande AS t
+            WHERE t.Id = ISNULL((SELECT TOP (1) TRY_CONVERT(int, k.IdV3) FROM rec.Correspondance AS k
+                                 WHERE k.TableV2 = N'CATEGORIE' AND k.TableV3 = N'rec.TypeDemande' AND k.IdV2 = CONVERT(nvarchar(20), @p)), @p)
+            """, idC, ct) : "";
+        return (categorie.Length > 0 && "AEIOU".Contains(char.ToUpperInvariant(categorie[0]), StringComparison.Ordinal) ? "d'" : "de ") + categorie;
     }
 
     // ------------------------------------------------------------------------------------------------------------- OUTILS

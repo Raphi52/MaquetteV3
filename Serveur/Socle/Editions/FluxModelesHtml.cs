@@ -28,6 +28,11 @@ public static class FluxModelesHtml
         ["SURV_DCA"] = (FluxEditionsRcs.RelanceComptesAsync, ["G38DCARELANCE1"]),
         ["SURVEILLANCES"] = ((cn, e, _, ct) => FluxEditionsRcs.SurveillanceAsync(cn, e, ct), ["SURV_REGUL_123100"]),
         ["ATTES_PROV_LOT_2"] = ((cn, e, _, ct) => FluxEditionsRcs.AttestationProvisoireAsync(cn, e, ct), ["LOT2_ATTES_PROV"]),
+        // Les reclamations, les refus et les divergences du registre (FluxReclamations.cs, lot 6 du plan-9ec7f16d).
+        ["ARECLAREJ_LOT2"] = ((cn, e, _, ct) => FluxEditionsRcs.ReclamationAsync(cn, e, ct), ["LOT2_RECLAM_RCS"]),
+        ["ARECLARET_LOT2"] = ((cn, e, _, ct) => FluxEditionsRcs.RetourAsync(cn, e, ct), ["LOT2_ARECLARET_23", "LOT2_ARECLARET_24", "REFUS_DCA_DEMAT_DIR", "REFUS_DCA_DEMAT_STD"]),
+        ["DIVERGENCE_LOT2"] = ((cn, e, _, ct) => FluxEditionsRcs.DivergenceAsync(cn, e, ct), ["LOT2_DIVERGENCE_IMP", "LOT2_DIVERG_IMP_DET", "REGUL_BE_47_1"]),
+        ["SURV_DBE"] = (FluxEditionsRcs.RelanceBeneficiairesAsync, ["LOT2_REL_RDBE", "SURV_REL_DIVBE_47"]),
         ["EDIT_DEPOT"] = (FluxActesJudiciaires.DepotAsync, ["3801_DEPOT_INS", "3801_DEPOT_PC"]),
         ["EDIT_LRAR"] = (FluxLrar.FluxAsync, ["3801_JLRAR"]),
         // Lot 10 : les processus judiciaires (FluxEtapesJudiciaires.cs) ; un modele n'y entre que si le banc tests/EditionsCheck

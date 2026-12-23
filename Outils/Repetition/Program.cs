@@ -38,6 +38,7 @@ using RigV3.Repetition;
 //   RigV3.Repetition gabarits-reda --greffe <code> [--dossier <C:\RIG\Reda\<greffe>\Editions>] [--base <chaine V3> | --fichier <json>]
 //       les gabarits d'en-tete et de fin des documents REDA repris dans la base V3 (soc.GabaritReda) ; 0 au moins un lu, 1 aucun.
 //       Pour une base deja transferee ; un transfert les reprend lui-meme avec --gabarits-reda.
+//   (donnees-dev reprend aussi les modeles « lot 1 » du greffe de la copie, edi.ModeleLotUn, EDI-106 ; un transfert : RigV3.Transfert --modeles-lot-un)
 // Code de sortie : repeter 0 toutes les bases au bout, 1 sinon ; feu 0 vert, 4 rouge ; retour 0 vert, 1 rouge ; donnees-dev 0 pretes, 1 sinon ;
 // 2 commande mal formee.
 // ============================================================
