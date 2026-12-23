@@ -1,0 +1,141 @@
+"""Avancement de la V3 en %, pondéré par l'usage réel depuis 2025, et ce qui reste, du plus gros gain au plus petit.
+
+    python -I docs\\reconstruction\\couverture-v2\\avancement.py                      la mesure et les 25 plus gros gains de chaque bloc
+    python -I docs\\reconstruction\\couverture-v2\\avancement.py --reste 0            sans la liste (--reste 500 : tout ce qui a servi)
+    python -I docs\\reconstruction\\couverture-v2\\avancement.py --depuis <commit>    les points gagnés depuis ce commit, ligne par ligne
+    python -I docs\\reconstruction\\couverture-v2\\avancement.py --essai              l'essai du calcul lui-même
+
+Il lit editions.md, ecrans.md et traitements.md de SON dossier (la copie de travail où il se trouve) : le statut (couvert, partiel, absent,
+sans objet) et l'usage écrit « N depuis 2025 » sur chaque ligne. Il n'écrit rien et ne lit aucune base.
+
+Ce que chaque bloc compte :
+  - écrans : une ligne pèse ses demandes depuis 2025 ; « sans objet » ne compte pas ;
+  - documents : une maquette pèse ses éditions depuis 2025. Une même maquette porte jusqu'à trois lignes (maquette Crystal, fiche MAQUETTE,
+    code demandé) : elle ne compte qu'une fois, à son meilleur statut. Sans ce dédoublonnage, les couverts en double faussent le total
+    (52 % puis 57 % annoncés le 22/12/2026 sur le même code) ;
+  - échanges : un partenaire = une part égale, son volume n'étant pas comparable d'un partenaire à l'autre.
+tests/CouvertureV2Check compte, lui, chaque ligne à égalité et contrôle les preuves : il décide si une ligne a le droit d'être « couvert ».
+
+Code de sortie : 0 ; 1 si un tableau est illisible (aucune ligne à statut) ou si l'essai échoue.
+"""
+import os
+import re
+import subprocess
+import sys
+
+STATUTS = ('couvert', 'partiel', 'absent', 'sans objet')
+RANG = {'couvert': 3, 'partiel': 2, 'absent': 1, 'sans objet': 0}
+ICI = os.path.dirname(os.path.abspath(__file__))
+RELATIF = 'docs/reconstruction/couverture-v2/'
+
+
+def lignes(texte):
+    """(section, cellules, rang de la cellule de statut) de chaque ligne de tableau qui porte un statut."""
+    section = ''
+    for ligne in texte.splitlines():
+        if ligne.startswith('## '):
+            section = ligne[3:]
+        elif ligne.startswith('| '):
+            cellules = [c.strip() for c in re.split(r'(?<!\\)\|', ligne.strip().strip('|'))]
+            rang = next((i for i, c in enumerate(cellules) if c in STATUTS), None)
+            if rang:
+                yield section, cellules, rang
+
+
+def usage(cellules):
+    """Le nombre écrit « N depuis 2025 » (espaces ordinaires ou insécables entre les milliers), 0 s'il n'y en a pas.
+    La colonne Usage est l'avant-dernière : la preuve, avant elle, peut citer « depuis 2025 » pour autre chose."""
+    trouve = re.search(r'(\d[\d\s]*) depuis 2025', cellules[-2])
+    return int(re.sub(r'\D', '', trouve.group(1))) if trouve else 0
+
+
+def cle_document(nom):
+    """La maquette que désigne une ligne : « ETCREA Créances/ETCREA_Bord/ETCREA_Bord.rpt » -> « ETCREA_BORD »."""
+    return re.sub(r'\.rpt$', '', nom.split('/')[-1] if nom.lower().endswith('.rpt') else nom, flags=re.I).upper()
+
+
+def ecrans(texte):
+    return {c[0]: (c[r], usage(c), c[r - 1]) for _, c, r in lignes(texte)}
+
+
+def documents(texte):
+    vus = {}
+    for _, c, r in lignes(texte):
+        cle, ligne = cle_document(c[0]), (c[r], usage(c), c[r - 1])
+        deja = vus.get(cle)
+        if deja:
+            meilleur = ligne if RANG[ligne[0]] > RANG[deja[0]] else deja
+            ligne = (meilleur[0], max(ligne[1], deja[1]), meilleur[2])
+        vus[cle] = ligne
+    return vus
+
+
+def echanges(texte):
+    return {c[0]: (c[r], 1, c[1]) for s, c, r in lignes(texte) if s.startswith('2.')}
+
+
+BLOCS = (('Écrans', 'ecrans.md', ecrans), ('Documents', 'editions.md', documents), ('Échanges', 'traitements.md', echanges))
+
+
+def parts(bloc):
+    """Le total pesé, et les points (sur 100) de chaque statut."""
+    total = sum(n for s, n, _ in bloc.values() if s != 'sans objet')
+    return total, {s: 100 * sum(n for t, n, _ in bloc.values() if t == s) / total if total else 0 for s in STATUTS[:3]}
+
+
+def lire(fichier, commit=None):
+    if commit is None:
+        with open(os.path.join(ICI, fichier), encoding='utf-8') as f:
+            return f.read()
+    return subprocess.run(['git', '-C', ICI, 'show', f'{commit}:{RELATIF}{fichier}'], check=True, capture_output=True).stdout.decode('utf-8')
+
+
+def essai():
+    faits = {
+        'usage : espaces insécables': (usage(['x', 'couvert', 'p', 'EDITION : 19\u202f623, dernière 1/1/2026, 8\u00a0189 depuis 2025', '9 (P1)']), 8189),
+        "usage : la preuve ne compte pas": (usage(['x', 'couvert', '55 depuis 2025', 'aucune demande', '0 (P4)']), 0),
+    }
+    texte = '\n'.join((
+        '## 1. Crystal', '| A/Doc.rpt | m | absent | - | aucune demande | 0 |',
+        '## 2. Fiches', '| DOC | m | couvert | - | DEMANDE : 90, 60 depuis 2025 | 9 |', '| AUTRE | m | partiel | - | 40 depuis 2025 | 9 |',
+        '## 3. Codes', '| Doc | m | partiel | - | 60 depuis 2025 | 9 |'))
+    faits['documents : une maquette sur trois lignes ne compte qu’une fois'] = (
+        parts(documents(texte)), (100, {'couvert': 60.0, 'partiel': 40.0, 'absent': 0.0}))
+    faits['écrans : « sans objet » hors du total'] = (
+        parts(ecrans('| A | l | couvert | - | 30 depuis 2025 | 9 |\n| B | l | sans objet | - | 70 depuis 2025 | 0 |'))[0], 30)
+    rates = [f'{quoi} : {obtenu} au lieu de {attendu}' for quoi, (obtenu, attendu) in faits.items() if obtenu != attendu]
+    print('\n'.join(rates) if rates else f'Essai : {len(faits)} contrôles justes.')
+    return 1 if rates else 0
+
+
+def main(options):
+    sys.stdout.reconfigure(encoding='utf-8')
+    if '--essai' in options:
+        return essai()
+    reste = int(options[options.index('--reste') + 1]) if '--reste' in options else 25
+    depuis = options[options.index('--depuis') + 1] if '--depuis' in options else None
+    for nom, fichier, lecteur in BLOCS:
+        bloc = lecteur(lire(fichier))
+        total, points = parts(bloc)
+        if not total:
+            print(f'{fichier} : aucune ligne à statut lisible')
+            return 1
+        print(f"{nom:10s} terminé {points['couvert']:5.1f} %   commencé {points['partiel']:5.1f} %   pas fait {points['absent']:5.1f} %")
+        if depuis:
+            avant = lecteur(lire(fichier, depuis))
+            _, ancien = parts(avant)
+            print(f"{'':10s} depuis {depuis} : {points['couvert'] - ancien['couvert']:+.1f} point(s) terminé(s)")
+            for cle, (statut, n, _) in sorted(bloc.items(), key=lambda p: -p[1][1]):
+                if cle in avant and avant[cle][0] != statut:
+                    print(f'{100 * n / total:9.2f}  {cle} : {avant[cle][0]} -> {statut}')
+        elif reste:
+            manquants = sorted(((n, cle, s, l) for cle, (s, n, l) in bloc.items() if s in ('partiel', 'absent') and n), reverse=True)
+            for n, cle, statut, libelle in manquants[:reste]:
+                print(f'{100 * n / total:9.2f}  {cle} ({statut}) {libelle[:80]}')
+            if len(manquants) > reste:
+                print(f'{100 * sum(m[0] for m in manquants[reste:]) / total:9.2f}  … {len(manquants) - reste} autres')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

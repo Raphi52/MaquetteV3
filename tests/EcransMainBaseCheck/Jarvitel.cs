@@ -186,7 +186,7 @@ internal sealed record BancJarvitelMains(Action<bool, string> Verifier, string C
                && await CommandesEcrites() == commandes0 && PorteJarvitel.EnAttente().Length == 0,
             $"requisitions-commander, certificat de non-faillite d'un dossier en procédure collective : refusé de même (« {Texte(cnfPc.Corps, "erreur")} »)");
         var sansGuichet = await Agir("requisitions-commander", """{"guichet":false,"commandes":[{"siren":"516430001","kbis":2}]}""");
-        Exiger(sansGuichet.Code == 500 && Texte(sansGuichet.Corps, "erreur") == $"Réquisitions : {EcritureRequisitions.SansGuichet}"
+        Exiger(sansGuichet.Code == 500 && Texte(sansGuichet.Corps, "erreur") == $"Réquisitions : {EcritureRequisitions.SansClient}"
                && await CommandesEcrites() == commandes0 && PorteJarvitel.EnAttente().Length == 0,
             $"requisitions-commander sans « Guichet » : le « Vérifier » du serveur refuse, sans carte ni écriture (« {Texte(sansGuichet.Corps, "erreur")} »)");
         var inconnuR = await Agir("requisitions-commander", """{"guichet":true,"commandes":[{"siren":"999999999","kbis":1}]}""");

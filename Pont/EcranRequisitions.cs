@@ -37,7 +37,7 @@ public sealed record ArticlesRequi(int NumCommande, string Designation,
                                    bool KBisPossible, int NbKBis, int NbHistorique, int NbDAS,
                                    bool CnfPossible, int NbCertifNonFaillite, string DateCnf,
                                    int NbCertifNonRcs, string DateCnRcs, int NbCertifNonRsac, string DateCnRsac,
-                                   int NbCertifNonOppo, string DateCnOppo,
+                                   int NbCertifNonOppo, int NbNonOppoFusion, int NbNonOppoTup, int NbNonOppoTupBodacc, string DateCnOppo,
                                    int NbDjCopie, int NbDjExpedition, int NbNavire,
                                    int NbBeInterne, int NbBeExterne, string NomSci,
                                    string NomRequi, string DateTravail, bool TravailFrais, int AgeTravailJours,
@@ -52,7 +52,11 @@ public sealed record VueRequisitions(string Session,
                                      LigneEntrepriseRequi[] Trouvees, bool ARecherche, bool Interrompue,
                                      int LimiteRetenue, LignePanierRequi[] Panier, ArticlesRequi? Articles,
                                      string ModeResultats = "demo", string? MessageResultats = null, bool ZoneCommandesWeb = true,
-                                     SaisieDeSession? Saisie = null);
+                                     EnvoiRequi? Envoi = null, SaisieDeSession? Saisie = null);
+
+/// <summary>La fenêtre d'impression de RIG v2 (frmGestionImprimante.cs), sous le panier : les clients, les cases de l'envoi, la fenêtre de choix.</summary>
+public sealed record EnvoiRequi(ClientRetenuCw? Facture, ClientRetenuCw? Destinataire, bool DestinataireDifferent, bool RemiseAuGuichet, bool NonFacturable,
+                                ChoixClientCw? Choix);
 
 /// <summary>
 /// Pont de l'ecran PROC_REQUI (web/src/ecrans/EcranRequisitions.tsx) : requisitions
@@ -113,7 +117,7 @@ public static class EcranRequisitions
             var relue = r.Fait && r.Ids is [var numero, ..] ? await LireCommandeAsync(serveur, greffe, numero) : null;
             s.ApresTerminer(r, relue);
         }
-        else s.Agir(geste, valeur);
+        else if (serveur is null || string.IsNullOrWhiteSpace(greffe) || !await s.EnvoiAsync(serveur, greffe, geste, valeur)) s.Agir(geste, valeur);
         return s.Vue(session);
     }
 
@@ -341,7 +345,8 @@ public sealed partial class SessionRequisitions
             // Fiche 275, « Nom de la demande » : quand la commande vient du web, le
             // nom du requi est prerempli avec « Site local ou Infogreffe - N de
             // commande et date ». En saisie manuelle, il reste vide.
-            var cmd = new CommandeRequi
+            // fix-ok: mesure a l'ecran le 22/12/2026 (capture) -- sur la base, un certificat etait propose au 09/09/2026, le jour de la demonstration.
+            var cmd = new CommandeRequi(ModeResultats == "serveur" ? DateTime.Today : JeuDemo.Aujourdhui)
             {
                 NumCommande = Panier.Count == 0 ? 1 : Panier.Max(c => c.NumCommande) + 1,
                 Societe = societe,
@@ -414,7 +419,9 @@ public sealed partial class SessionRequisitions
     private void Valider()
     {
         ForcerNouvelleCommande = true;
+        var guichet = CritGuichet; // RAZ de frmRechLET (:551-562) ne touche pas la case « Guichet », celle de toute la commande
         Effacer();
+        CritGuichet = guichet;
         Message = "Criteres vides : la prochaine ligne ajoutee ouvrira une nouvelle commande.";
     }
 
@@ -455,7 +462,10 @@ public sealed partial class SessionRequisitions
 
     private bool ToutCoche =>
         CommandeEnCours is not null
-        && CommandeEnCours.Inscriptions.Count == JeuDemo.CasesInscription.Length;
+        && CasesDeTout.All(c => CommandeEnCours.Inscriptions.Contains(c.Libelle));
+
+    /// <summary>« Tout » ne coche pas le Proxénétisme (chkAll_CheckedChanged de frmRechLET, FDNC 9541) : il se facture en plus.</summary>
+    private static readonly CaseInscription[] CasesDeTout = [.. JeuDemo.CasesInscription.Where(c => c.Libelle != "X")];
 
     private void ToutCocher()
     {
@@ -467,7 +477,7 @@ public sealed partial class SessionRequisitions
         }
         else
         {
-            foreach (var c in JeuDemo.CasesInscription)
+            foreach (var c in CasesDeTout)
             {
                 if (CommandeEnCours.Inscriptions.Add(c.Libelle)) CommandeEnCours.QteParInscription[c.Libelle] = 1;
             }
@@ -541,7 +551,10 @@ public sealed partial class SessionRequisitions
         Add(c.NbCertifNonFaillite, "Certif. Non Faillite");
         Add(c.NbCertifNonRcs, "Certif. Non RCS");
         Add(c.NbCertifNonRsac, "Certif. Non RSAC");
-        Add(c.NbCertifNonOppo, "Certif. Non Opposition");
+        Add(c.NbCertifNonOppo, "Certif. Non Opposition (reduction de capital)");
+        Add(c.NbNonOppoFusion, "Certif. Non Opposition (fusion)");
+        Add(c.NbNonOppoTup, "Certif. Non Opposition (TUP)");
+        Add(c.NbNonOppoTupBodacc, "Certif. Non Opposition (TUP BODACC)");
         Add(c.NbDjCopie, "DJ Copie");
         Add(c.NbDjExpedition, "DJ Expedition");
         Add(c.NbNavire, "Navire");
@@ -609,7 +622,9 @@ public sealed partial class SessionRequisitions
                 ChangerQteInscription(Texte(valeur, "libelle"), Texte(valeur, "saisie"));
                 break;
 
-            default: throw new ArgumentException($"Geste inconnu de l'ecran des requisitions : « {geste} ».", nameof(geste));
+            default:
+                if (Envoi.Agir(geste, valeur)) break;
+                throw new ArgumentException($"Geste inconnu de l'ecran des requisitions : « {geste} ».", nameof(geste));
         }
     }
 
@@ -669,6 +684,9 @@ public sealed partial class SessionRequisitions
             case nameof(c.NbCertifNonRcs): if (Entier(out n)) c.NbCertifNonRcs = n; break;
             case nameof(c.NbCertifNonRsac): if (Entier(out n)) c.NbCertifNonRsac = n; break;
             case nameof(c.NbCertifNonOppo): if (Entier(out n)) c.NbCertifNonOppo = n; break;
+            case nameof(c.NbNonOppoFusion): if (Entier(out n)) c.NbNonOppoFusion = n; break;
+            case nameof(c.NbNonOppoTup): if (Entier(out n)) c.NbNonOppoTup = n; break;
+            case nameof(c.NbNonOppoTupBodacc): if (Entier(out n)) c.NbNonOppoTupBodacc = n; break;
             case nameof(c.NbDjCopie): if (Entier(out n)) c.NbDjCopie = n; break;
             case nameof(c.NbDjExpedition): if (Entier(out n)) c.NbDjExpedition = n; break;
             case nameof(c.NbNavire): if (Entier(out n)) c.NbNavire = n; break;
@@ -725,7 +743,7 @@ public sealed partial class SessionRequisitions
                 a.KBisPossible, a.NbKBis, a.NbHistorique, a.NbDAS,
                 a.CnfPossible, a.NbCertifNonFaillite, EnDate(a.DateCnf),
                 a.NbCertifNonRcs, EnDate(a.DateCnRcs), a.NbCertifNonRsac, EnDate(a.DateCnRsac),
-                a.NbCertifNonOppo, EnDate(a.DateCnOppo),
+                a.NbCertifNonOppo, a.NbNonOppoFusion, a.NbNonOppoTup, a.NbNonOppoTupBodacc, EnDate(a.DateCnOppo),
                 a.NbDjCopie, a.NbDjExpedition, a.NbNavire, a.NbBeInterne, a.NbBeExterne, a.NomSci,
                 a.NomRequi, EnDate(a.DateTravail), a.TravailFrais, a.AgeTravailJours, CommandeRequi.JoursFraicheur,
                 ToutCoche, cases, a.NbInscr);
@@ -735,42 +753,80 @@ public sealed partial class SessionRequisitions
             ZoneCommandesWeb ? NbATraiter : 0, MasquerTraitees, CleTri, TriAscendant, commandesWeb, CommandeWebEnCours is not null,
             CriteresSaisis(),
             RaisonSocialeInvalide, Volet, Panier.Count, Compteur, Message,
-            trouvees, ARecherche, Interrompue, LimiteRetenue, panier, articles, ModeResultats, MessageResultats, ZoneCommandesWeb, SaisieEnCours());
+            trouvees, ARecherche, Interrompue, LimiteRetenue, panier, articles, ModeResultats, MessageResultats, ZoneCommandesWeb,
+            ZoneCommandesWeb ? null : new EnvoiRequi(Envoi.VueFacture, Envoi.VueDestinataire, Envoi.DestinataireDifferent, CritGuichet, Envoi.NonFacturable, Envoi.VueChoix), SaisieEnCours());
     }
 }
 
 /// <summary>
 /// « Terminer » un panier LU EN BASE (lot 7 du plan « RIG v3 complet, mesuré par le banc du parcours complet », 28/11/2026) : le
-/// serveur ecrit la commande de RIG v2 sur sa branche sans facture remise au guichet (Serveur/Socle/EcransMain/EcritureRequisitions.cs,
-/// ses sources et ce qu'il ne reprend pas), le pont la relit (LireCommandeAsync). La V3 ne facture pas : la case « Non facturable » de
-/// la fenetre d'impression de RIG v2 (frmGestionImprimante.cs:398-400, ouverte a toute commande) vaut d'office ; la case « Guichet »
-/// est celle des criteres. Les commandes de la demonstration gardent l'apercu de Terminer().
+/// serveur ecrit la commande de RIG v2 (Serveur/Socle/EcransMain/EcritureRequisitions.cs, ses sources et ce qu'il ne reprend pas), le
+/// pont la relit (LireCommandeAsync). Les clients et l'envoi de la fenetre d'impression de RIG v2 (frmGestionImprimante.cs) se choisissent
+/// sous le panier (ClientsEnvoi.cs) ; la case « Guichet » est la meme que celle des criteres. Les commandes de la demonstration gardent
+/// l'apercu de Terminer().
 /// </summary>
 public sealed partial class SessionRequisitions
 {
+    /// <summary>Les clients et l'envoi de la commande, remis a neuf apres « Terminer ».</summary>
+    private ClientsEnvoi Envoi = new();
+
+    /// <summary>L'identifiant en base d'une ligne lue du serveur (« 123 » un dossier, « N123 » un non-inscrit) ; null pour la demonstration.</summary>
+    private static int? IdEnBase(EntrepriseRequi e)
+        => int.TryParse(e.NonInscrit ? e.Id.TrimStart('N') : e.Id, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+
+    /// <summary>Le dossier dont l'interesse et le dirigeant sont proposes comme clients : celui de la premiere commande (frmGestionImprimante ouverte
+    /// sur ListeCommandes[0], frmRechLET.cs:2335).</summary>
+    private int? DossierDesClients => Panier is [{ Societe: { NonInscrit: false } premiere }, ..] ? IdEnBase(premiere) : null;
+
+    /// <summary>Un geste des clients : la case « Guichet » est celle des criteres, la fenetre de choix lit et ecrit par le serveur ; faux pour tout autre.</summary>
+    internal async Task<bool> EnvoiAsync(ClientServeur serveur, string greffe, string geste, JsonElement valeur)
+    {
+        if (geste == "GuichetCase" && Texte(valeur, "cle") == nameof(ClientsEnvoi.RemiseAuGuichet))
+        {
+            CritGuichet = valeur.GetProperty("coche").ValueKind == JsonValueKind.True;
+            return true;
+        }
+        var (joue, retenu) = await Envoi.AgirAsync(serveur, greffe, geste, valeur, DossierDesClients);
+        if (retenu is not null) Message = retenu;
+        return joue;
+    }
+
     /// <summary>Le geste du serveur pour le panier, quand ses commandes viennent de la base ; null sinon (Terminer() de la session).</summary>
     internal GesteEcran? TerminerEnBase()
     {
         if (ModeResultats != "serveur" || Panier.Count == 0
-            || Panier.Any(c => !int.TryParse(c.Societe.Id, NumberStyles.Integer, CultureInfo.InvariantCulture, out _)))
+            || Panier.Any(c => IdEnBase(c.Societe) is null))
             return null;
         static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
-        var valeurs = new Dictionary<string, string> { [RoutesTerminerRequisitions.ChampGuichet] = CritGuichet ? "1" : "0" };
+        Envoi.RemiseAuGuichet = CritGuichet;
+        var valeurs = new Dictionary<string, string>
+        {
+            [RoutesTerminerRequisitions.ChampGuichet] = CritGuichet ? "1" : "0",
+            [RoutesTerminerRequisitions.ChampClients] = JsonSerializer.Serialize(Envoi.Envoyes, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+        };
         foreach (var c in Panier)
         {
             void Poser(string champ, string valeur) => valeurs[RoutesTerminerRequisitions.Cle(c.NumCommande, champ)] = valeur;
-            Poser(RoutesTerminerRequisitions.Dossier, c.Societe.Id);
+            Poser(c.Societe.NonInscrit ? RoutesTerminerRequisitions.NonInscrit : RoutesTerminerRequisitions.Dossier, N(IdEnBase(c.Societe)!.Value));
             Poser(RoutesTerminerRequisitions.Kbis, N(c.NbKBis));
             Poser(RoutesTerminerRequisitions.Historique, N(c.NbHistorique));
             Poser(RoutesTerminerRequisitions.Das, N(c.NbDAS));
             Poser(RoutesTerminerRequisitions.CertifNonFaillite, N(c.NbCertifNonFaillite));
             Poser(RoutesTerminerRequisitions.DateCertifNonFaillite, c.DateCnf.ToString(FormatDate, CultureInfo.InvariantCulture));
             Poser(RoutesTerminerRequisitions.CertifNonRcs, N(c.NbCertifNonRcs));
+            Poser(RoutesTerminerRequisitions.DateCertifNonRcs, c.DateCnRcs.ToString(FormatDate, CultureInfo.InvariantCulture));
             Poser(RoutesTerminerRequisitions.CertifNonRsac, N(c.NbCertifNonRsac));
             Poser(RoutesTerminerRequisitions.DateCertifNonRsac, c.DateCnRsac.ToString(FormatDate, CultureInfo.InvariantCulture));
-            Poser(RoutesTerminerRequisitions.Inscriptions, N(c.Inscriptions.Count > 0 ? c.NbInscr : 0));
-            Poser(RoutesTerminerRequisitions.AutresDocuments,
-                  N(c.NbCertifNonOppo + c.NbDjCopie + c.NbDjExpedition + c.NbNavire + c.NbBeInterne + c.NbBeExterne));
+            Poser(RoutesTerminerRequisitions.NonOppoCapital, N(c.NbCertifNonOppo));
+            Poser(RoutesTerminerRequisitions.NonOppoFusion, N(c.NbNonOppoFusion));
+            Poser(RoutesTerminerRequisitions.NonOppoTup, N(c.NbNonOppoTup));
+            Poser(RoutesTerminerRequisitions.NonOppoTupBodacc, N(c.NbNonOppoTupBodacc));
+            Poser(RoutesTerminerRequisitions.BeInterne, N(c.NbBeInterne));
+            Poser(RoutesTerminerRequisitions.BeExterne, N(c.NbBeExterne));
+            // Les cases sans code d'inscription (NJ, ST, Fluvial...) groupent les autres dans RIG v2 : elles ne commandent rien.
+            Poser(RoutesTerminerRequisitions.Inscriptions, string.Join(";", JeuDemo.CasesInscription
+                .Where(x => x.Codes.Length > 0 && c.Inscriptions.Contains(x.Libelle)).Select(x => $"{x.Libelle}={N(c.QteParInscription.GetValueOrDefault(x.Libelle))}")));
+            Poser(RoutesTerminerRequisitions.AutresDocuments, N(c.NbDjCopie + c.NbDjExpedition + c.NbNavire));
         }
         return new GesteEcran(TypeGeste.Creer, [], valeurs) { Nom = "Terminer" };
     }
@@ -791,6 +847,7 @@ public sealed partial class SessionRequisitions
         Panier.Clear();
         CommandeEnCours = null;
         ForcerNouvelleCommande = false;
+        Envoi = new();
         Effacer();
         Message = r.Message + " " + (relue?.Valeur is { Requi: { } requi } c
             ? $"Relue en base : demande {requi.Numero} « {requi.Nom} » {(requi.Etat == "V" ? "validée" : $"à l'état {requi.Etat}")}, "

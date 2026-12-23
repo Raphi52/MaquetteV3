@@ -53,6 +53,7 @@ import { Exemple, TuileLue, ZoneLire, ZoneSaisir } from './formes/commun'
 import { Saisie, useSession, type PontDeSession, type VueDeSession } from '../session'
 import type { ContexteDossierVue } from '../plan/types'
 import { toucheDeRecherche } from '../plan/clavier'
+import { ChoixClient, ClientsEtEnvoi, type EnvoiCw } from './commandesWeb/ChoixClient'
 
 export interface LigneCommandeWebRequi {
   /** Sa place dans le jeu de l'ecran : elle revient avec le clic. */
@@ -135,6 +136,9 @@ export interface ArticlesRequi {
   nbCertifNonRsac: number
   dateCnRsac: string
   nbCertifNonOppo: number
+  nbNonOppoFusion: number
+  nbNonOppoTup: number
+  nbNonOppoTupBodacc: number
   dateCnOppo: string
   nbDjCopie: number
   nbDjExpedition: number
@@ -178,6 +182,8 @@ export interface VueRequisitions extends VueDeSession {
   /** La zone haute des commandes web : false quand la session est branchee a la base (le REQUI de RIG v2 n'en a pas) ;
    *  absent : la demonstration d'avant le lot 7, qui la montre. */
   zoneCommandesWeb?: boolean
+  /** Les clients et l'envoi (fenetre d'impression de RIG v2), en base seulement. */
+  envoi?: EnvoiCw | null
 }
 
 const pont: PontDeSession<VueRequisitions> = {
@@ -648,6 +654,14 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                 </tbody>
               </table>
             </div>
+            {vue.envoi && (
+              <div style={{ padding: '0 var(--rig-esp-4)' }}>
+                <ZoneSaisir titre="Client et envoi">
+                  <ClientsEtEnvoi g={vue.envoi} geste={geste} />
+                </ZoneSaisir>
+              </div>
+            )}
+            {vue.envoi?.choix && <ChoixClient c={vue.envoi.choix} geste={geste} />}
             <div className="rig-criteres__actions" style={{ padding: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
               <button className="rig-bouton" onClick={() => geste('Valider')}>Valider</button>{' '}
               <button className="rig-bouton rig-bouton--fort" onClick={() => geste('Terminer')}>Terminer</button>
@@ -731,12 +745,26 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
               </div>
               <div className="rig-criteres__paire">
                 <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Certif. Non Opposition</span>
+                  <span className="rig-saisie-champ__libelle" title="Réduction de capital">Certif. Non Opposition</span>
                   {nombre('NbCertifNonOppo', a.nbCertifNonOppo)}
                 </label>
                 <label className="rig-saisie-champ">
                   <span className="rig-saisie-champ__libelle">Date CN Opposition</span>
                   {date('DateCnOppo', a.dateCnOppo)}
+                </label>
+              </div>
+              <div className="rig-criteres__paire">
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Non oppo. fusion</span>
+                  {nombre('NbNonOppoFusion', a.nbNonOppoFusion)}
+                </label>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Non oppo. TUP</span>
+                  {nombre('NbNonOppoTup', a.nbNonOppoTup)}
+                </label>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Non oppo. TUP BODACC</span>
+                  {nombre('NbNonOppoTupBodacc', a.nbNonOppoTupBodacc)}
                 </label>
               </div>
               <div className="rig-criteres__paire">

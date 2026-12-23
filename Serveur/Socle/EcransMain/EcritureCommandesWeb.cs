@@ -376,6 +376,9 @@ public static partial class EcritureCommandesWeb
     /// <summary>Le libellé de l'état dans la file (EditionEtatEndettementRequi.cs:30).</summary>
     public const string LibelleEtat = "Editer un état d'inscriptions - nouvelle génération";
 
+    /// <summary>Le moteur de l'état quand le greffe ne le paramètre pas (PRMED_TYPE_GENERATION).</summary>
+    internal const string GenerationEtat = "FUSION_RIG";
+
     private const string ParametreSignature = "NOM_FICHIER_SIGNATURE";
     private const string ParametreSceau = "NOM_FICHIER_SCEAU_ET_SIGNATURE";
 
@@ -658,9 +661,9 @@ public static partial class EcritureCommandesWeb
     }
 
     /// <summary>Le paramètre d'édition de l'état (PARAMETRE_EDITION LOT2_ETAT_END_RSM) ; null s'il n'existe pas.</summary>
-    private sealed record ParametreEtat(string TypeGeneration, string Maquette, string? Processus, string TypePapier, bool RectoVerso);
+    internal sealed record ParametreEtat(string TypeGeneration, string Maquette, string? Processus, string TypePapier, bool RectoVerso);
 
-    private static async Task<ParametreEtat?> ParametreEtatAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<ParametreEtat?> ParametreEtatAsync(GesteEnCours geste, CancellationToken ct)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
         if (!colonnes.Contains("PRMED_CODE")) return null;
@@ -671,20 +674,20 @@ public static partial class EcritureCommandesWeb
             """, ct, new SqlParameter("@code", MaquetteEtatEndettement));
         if (!await r.ReadAsync(ct)) return null;
         string Ou(string colonne, string defaut) => FormeLigne.Texte(r, colonne).Trim() is { Length: > 0 } t ? t : defaut;
-        return new ParametreEtat(Ou("PRMED_TYPE_GENERATION", "FUSION_RIG"), Ou("PRMED_CODE_MAQUETTE", MaquetteEtatEndettement),
+        return new ParametreEtat(Ou("PRMED_TYPE_GENERATION", GenerationEtat), Ou("PRMED_CODE_MAQUETTE", MaquetteEtatEndettement),
                                  FormeLigne.Texte(r, "PRMED_CODE_PROCESSUS").Trim() is { Length: > 0 } pr ? pr : null, Ou("PRMED_TYPE_PAPIER", "SECURISE"),
                                  r["PRMED_RECTO_VERSO"] is bool rv && rv);
     }
 
     /// <summary>Un réglage du greffe (soc.Reglage, le PARAMETRAGE de RIG v2 repris : SOC-003_reglages.sql) ; null s'il n'existe pas.</summary>
-    private static async Task<string?> ReglageAsync(GesteEnCours geste, string code, CancellationToken ct)
+    internal static async Task<string?> ReglageAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = @c", ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) && r["Valeur"] is string valeur ? valeur.Trim() : null;
     }
 
     /// <summary>Le libellé de chaque maquette au référentiel du greffe (CODE_MODELE_DOC) : une maquette absente n'est pas déployée.</summary>
-    private static async Task<Dictionary<string, string>> LibellesModelesAsync(GesteEnCours geste, IEnumerable<string> maquettes, CancellationToken ct)
+    internal static async Task<Dictionary<string, string>> LibellesModelesAsync(GesteEnCours geste, IEnumerable<string> maquettes, CancellationToken ct)
     {
         var libelles = new Dictionary<string, string>(StringComparer.Ordinal);
         var demandees = maquettes.Distinct(StringComparer.Ordinal).ToList();
