@@ -4701,6 +4701,8 @@
 }
 /* Une barre fine : la carte de l'habillage (plus bas) lui donnerait les 10 px d'une carte. */
 .rig-vged__editions .rig-editions__barre { padding: 4px 6px 4px 12px; }
+/* Ce qui est revenu apres une fermeture, au-dessus de la barre (Reprise.tsx) : opaque, elle passe sur la peinture de la vue. */
+.rig-editions__reprise { flex: none; align-self: flex-start; margin: 0 0 6px; color: var(--rig-texte); background: var(--rig-surface); }
 .rig-editions__basculer {
   flex: 1 1 auto; align-self: stretch; min-width: 0; display: flex; align-items: center; gap: 8px;
   padding: 0; border: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit;

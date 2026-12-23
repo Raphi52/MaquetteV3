@@ -101,8 +101,10 @@ RDS retrouve l'écran **rempli**, avec la date de sa saisie et « Repartir à vi
 - **Les fenêtres** : un onglet sorti a sa propre page, la saisie l'y suit. Seule reste un fichier joint : l'onglet ne sort pas, la
   page dit pourquoi, et la fenêtre qui en porte un se cache au lieu de se fermer.
 - **Une affaire et ce qui se pose dessus** : le Fil et « Signaler un défaut » ont leur saisie, même sans onglet, et « Compléter le
-  signalement » une par numéro de suivi (`src/plan/saisiesAnnexes.ts`) ; Jarvitel, par `src/saisieAPart.ts`. La fiche d'informations, « Écrire un courrier », « Envoyer
-  par mail » et une tâche vivent en C# (`Pont/SaisieTenue.cs`). Fermer une de ces fenêtres garde sa saisie ; rien ne s'envoie seul.
+  signalement » une par numéro de suivi (`src/plan/saisiesAnnexes.ts`) ; Jarvitel, par `src/saisieAPart.ts`. La fiche d'informations,
+  « Écrire un courrier », « Envoyer par mail », une tâche et les changements du panneau « Éditions » pas encore envoyés
+  (`Pont/PlanTravailEditions.cs`) vivent en C# (`Pont/SaisieTenue.cs`). Fermer une de ces fenêtres garde sa saisie ; rien ne
+  s'envoie seul.
 
 ### Convertir un écran fait main
 

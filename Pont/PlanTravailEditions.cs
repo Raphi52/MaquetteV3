@@ -69,6 +69,11 @@ namespace RigV3Desktop.Pont;
 // (ImpressionAttente.ModeEnvoi -> LigneEdition.ModeEnvoi). Il ne s'y change pas : RIG v2 le pose a la creation de l'edition (en-tete de
 // Serveur/Socle/EcransGeneres/EcrivainEditionsAttente.cs, MODE D'ENVOI). Son choix Simple · LR · LRAR est fige a part (EditionFigee du
 // canal « mode », motif ModeEnvoiEdition.Fige, celui du refus du serveur) : la case Impression reste libre. Sur la demonstration, il change.
+//
+// CE QUE L'AGENT A CHANGE REVIENT APRES UNE FERMETURE (plan-faba250a, lot 12, 23/12/2026). Pour une affaire de la base, chaque changement
+// est depose aussitot (GarderEditions, Pont/SaisieTenue.cs) : par edition lue, les seuls champs changes avec leur valeur d'avant ; les
+// editions retirees ; les ajouts. Jamais la file ni les fiches. Le depot fait foi : a chaque ouverture la file est relue et la saisie se
+// repose dessus (ReposerEditions), qui dit ce qui ne se repose pas. Rien ne part tout seul. La demonstration reste en memoire.
 // fix-ok: fonction ecrite en plusieurs pas, pas un correctif ; la reponse de la file se pose sur AffaireChargee et non
 // DossierOuvert, nul quand l'agent est sur un autre onglet (SuivreOngletActif reprend AffaireChargee sans EditionsDe).
 // fix-ok: pas un correctif -- l'ajout et le retrait d'un destinataire (plan-b3b4f134 lot 1), ecrits en plusieurs pas.
@@ -80,8 +85,8 @@ public sealed partial class SessionPlanTravail
     /// <summary>Les editions de l'affaire ouverte, posees a son ouverture (OuvrirDossier).</summary>
     private LigneEdition[] Editions = [];
 
-    /// <summary>Les editions changees a la main, par numero d'affaire : rouvrir l'affaire (onglet
-    /// quitte puis repris) les retrouve telles qu'on les a laissees, pendant la session.</summary>
+    /// <summary>Les editions changees a la main, par numero d'affaire : celles de la demonstration, que rouvrir l'affaire retrouve pendant
+    /// la session, et celles de la base pendant leur envoi. Hors envoi, celles de la base reviennent du depot (ReposerEditions).</summary>
     private readonly Dictionary<string, LigneEdition[]> EditionsModifiees = new(StringComparer.Ordinal);
 
     /// <summary>Le panneau des editions est replie en bas (geste « editionsReplier ») : il n'en
@@ -176,12 +181,12 @@ public sealed partial class SessionPlanTravail
             ? (serveur, greffe, affaire)
             : null;
 
-    /// <summary>Les editions d'une affaire a son ouverture : celles qu'on y a changees pendant la session ; sinon, pour
-    /// une affaire de la base, la lecture de la file (le tableau dit qu'il lit, puis montre ce qu'elle rend) ; sinon
-    /// celles de la demonstration.</summary>
+    /// <summary>Les editions d'une affaire a son ouverture : pour une affaire de la base, la lecture de la file (le tableau dit qu'il lit,
+    /// puis montre ce qu'elle rend, la saisie gardee reposee dessus), sauf pendant leur envoi ; sinon celles de la demonstration, telles
+    /// qu'on les a changees pendant la session.</summary>
     private LigneEdition[] EditionsDe(Dossier d)
     {
-        AvisEditions = null;
+        AvisEditions = RepriseEditions = null;
         var file = FileDe(d);
         EditionsDeLaBase = file is not null;
         if (file is null)
@@ -190,7 +195,8 @@ public sealed partial class SessionPlanTravail
             return EditionsModifiees.TryGetValue(d.Numero, out var demo) ? demo : ArbreDemo.Editions(d.Numero, d.Objet);
         }
         VideEditions = VideAttente;
-        if (EditionsLues.ContainsKey(d.Numero) && EditionsModifiees.TryGetValue(d.Numero, out var lignes)) return lignes;
+        if (EnvoiEditions == d.Numero && EditionsModifiees.TryGetValue(d.Numero, out var lignes)) return lignes;
+        EditionsLues.Remove(d.Numero);
         Editions = [];
         VideEditions = VideLecture;
         LireFile(file.Value);
@@ -209,8 +215,8 @@ public sealed partial class SessionPlanTravail
         Planifier(() => PoserLecture(affaire.Numero, lu));
     }
 
-    /// <summary>La lecture de la file arrive : ses editions remplacent les lignes de l'affaire (les changements non
-    /// envoyes sont oublies) ; une affaire non rattachee, ou un serveur qui ne repond pas, laisse le tableau vide avec
+    /// <summary>La lecture de la file arrive : ses editions remplacent les lignes de l'affaire, et les changements non
+    /// envoyes se reposent dessus (ReposerEditions) ; une affaire non rattachee, ou un serveur qui ne repond pas, laisse le tableau vide avec
     /// le motif du serveur.</summary>
     private void PoserLecture(string numero, LectureEcranMain<EditionsAttenteLues> lu)
     {
@@ -242,6 +248,7 @@ public sealed partial class SessionPlanTravail
         if (AffaireChargee?.Numero != numero || !EditionsDeLaBase) return;
         Editions = lignes;
         VideEditions = vide;
+        ReposerEditions(numero);
     }
 
     /// <summary>Une edition en attente vue comme une ligne du tableau : le destinataire et le document que porte la
@@ -435,35 +442,199 @@ public sealed partial class SessionPlanTravail
     /// retiree part dans les retraits, sans ses changements (l'ecriture refuse une edition changee et retiree).</summary>
     private ChangementEditionAttente[] ChangementsEditions(EditionAttenteLue[] lues)
     {
+        var changements = new List<ChangementEditionAttente>();
+        for (var i = 0; i < Math.Min(lues.Length, Editions.Length); i++)
+            if (!Editions[i].Retiree && ChangementDe(lues[i], Editions[i]) is { } c) changements.Add(c);
+        return [.. changements];
+    }
+
+    /// <summary>Ce qui a change sur UNE edition depuis sa lecture, retiree ou non ; null : rien.</summary>
+    private static ChangementEditionAttente? ChangementDe(EditionAttenteLue lue, LigneEdition e)
+    {
         static string T(string? s) => (s ?? "").Trim();
         static bool? Coche(bool avant, bool apres) => avant == apres ? null : apres;
         static string? Cible(string avant, string? apres) => T(avant) == T(apres) ? null : T(apres);
         // L'adresse part nettoyee, celle que le serveur juge et garde ; des espaces ou des « ; » en trop ne sont pas un changement.
         static string? Adresses(string avant, string? apres)
             => AdresseCourriel.Nettoyer(avant) == AdresseCourriel.Nettoyer(apres) ? null : AdresseCourriel.Nettoyer(apres);
-        var changements = new List<ChangementEditionAttente>();
-        for (var i = 0; i < Math.Min(lues.Length, Editions.Length); i++)
+        var c = new ChangementEditionAttente(lue.Id,
+            Impression: Coche(lue.Impression.Coche, e.Imprimer),
+            Exemplaires: e.Exemplaires == (lue.Impression.Exemplaires ?? 0) ? null : e.Exemplaires,
+            Imprimante: Cible(lue.Impression.Imprimante, e.Imprimante),
+            CoffreFort: Coche(lue.CoffreFort.Coche, e.CoffreFort),
+            NomCoffreFort: Cible(lue.CoffreFort.Cible, e.Detail?.CoffreFort),
+            Courriel: Coche(lue.Courriel.Coche, e.EnvoiParMail),
+            AdresseCourriel: Adresses(lue.Courriel.Cible, e.Detail?.Courriel),
+            ModeleCourriel: Cible(lue.Courriel.Nature, e.Detail?.ModeleCourriel));
+        return c == new ChangementEditionAttente(lue.Id) ? null : c;
+    }
+
+    // ================= Ce que l'agent a change, garde puis repose (plan-faba250a, lot 12) =================
+
+    /// <param name="Avant">La valeur que l'agent avait sous les yeux.</param>
+    private sealed record ChampEditionGarde(string Avant, string Apres);
+    /// <summary>Une edition lue, par son identifiant, et ses seuls champs changes (ChampsGardes).</summary>
+    private sealed record EditionGardee(int Id, Dictionary<string, ChampEditionGarde> Champs);
+    /// <param name="Parti">Envoye au serveur, dont la reponse n'est pas arrivee : l'agent verifie avant d'envoyer de nouveau.</param>
+    private sealed record EditionsGardees(EditionGardee[] Changees, int[] Retirees, AjoutEditionAttente[] Ajouts, bool Parti);
+
+    /// <summary>Un champ du tableau : son nom dans la saisie et pour l'agent, sa case (<paramref name="Cible"/> : ce qu'une case figee sur sa
+    /// seule cible ne laisse plus changer), sa valeur lue, celle d'un changement (null : pas change), et comment la poser sur une ligne.</summary>
+    private sealed record ChampDesEditions(string Code, string Libelle, string Canal, bool Cible, Func<EditionAttenteLue, string> Lue,
+                                           Func<ChangementEditionAttente, string?> Change, Func<LigneEdition, string, LigneEdition> Poser);
+
+    private const string Allume = "oui", Eteint = "non";
+    private static string Case(bool coche) => coche ? Allume : Eteint;
+    private static string? Case(bool? coche) => coche is { } c ? Case(c) : null;
+    private static LigneEdition AvecDetail(LigneEdition e, Func<DetailEdition, DetailEdition> changer) => e.Detail is { } d ? e with { Detail = changer(d) } : e;
+
+    private static readonly ChampDesEditions[] ChampsGardes =
+    [
+        new("impression", "impression", "imp", false, l => Case(l.Impression.Coche), c => Case(c.Impression), (e, v) => e with { Imprimer = v == Allume }),
+        new("exemplaires", "exemplaires", "imp", false, l => $"{l.Impression.Exemplaires ?? 0}", c => c.Exemplaires?.ToString(),
+            (e, v) => int.TryParse(v, out var n) ? e with { Exemplaires = n } : e),
+        new("imprimante", "imprimante", "imp", true, l => l.Impression.Imprimante.Trim(), c => c.Imprimante, (e, v) => e with { Imprimante = v }),
+        new("coffre", "coffre-fort", "cof", false, l => Case(l.CoffreFort.Coche), c => Case(c.CoffreFort), (e, v) => e with { CoffreFort = v == Allume }),
+        new("nomCoffre", "nom du coffre-fort", "cof", true, l => l.CoffreFort.Cible.Trim(), c => c.NomCoffreFort, (e, v) => AvecDetail(e, d => d with { CoffreFort = v })),
+        new("courriel", "envoi par courriel", "mel", false, l => Case(l.Courriel.Coche), c => Case(c.Courriel), (e, v) => e with { EnvoiParMail = v == Allume }),
+        new("adresse", "courriel", "mel", true, l => AdresseCourriel.Nettoyer(l.Courriel.Cible), c => c.AdresseCourriel, (e, v) => AvecDetail(e, d => d with { Courriel = v })),
+        new("modele", "modèle du courriel", "mel", true, l => l.Courriel.Nature.Trim(), c => c.ModeleCourriel, (e, v) => AvecDetail(e, d => d with { ModeleCourriel = v })),
+    ];
+
+    /// <summary>Ce que le panneau dit d'une saisie revenue, avec « Repartir à vide » (DossierVue.EditionsReprise) ; null : rien.</summary>
+    private string? RepriseEditions;
+
+    /// <summary>Les affaires dont un envoi est parti sans reponse : leur saisie le porte jusqu'a une reponse ou « Repartir à vide ».</summary>
+    private readonly HashSet<string> EnvoisSansReponse = new(StringComparer.Ordinal);
+
+    /// <summary>Les ajouts encore presents : une ligne ajoutee puis retiree ne part pas, et ne se garde pas.</summary>
+    private AjoutEditionAttente[] AjoutsPresents(string numero, EditionAttenteLue[] lues)
+        => [.. AjoutsEditions.GetValueOrDefault(numero, []).Where((_, k) => lues.Length + k < Editions.Length && !Editions[lues.Length + k].Retiree)];
+
+    /// <summary>Les editions lues que l'agent a retirees.</summary>
+    private int[] Retraits(EditionAttenteLue[] lues) => [.. lues.Take(Editions.Length).Where((_, i) => Editions[i].Retiree).Select(l => l.Id)];
+
+    /// <summary>Ce que l'agent a change dans le tableau de l'affaire ; null : plus rien.</summary>
+    private EditionsGardees? SaisieDesEditions(string numero, EditionAttenteLue[] lues)
+    {
+        var changees = lues.Zip(Editions, (lue, e) => (Lue: lue, Change: ChangementDe(lue, e))).Where(x => x.Change is not null)
+            .Select(x => new EditionGardee(x.Lue.Id, ChampsGardes.Where(c => c.Change(x.Change!) is not null)
+                .ToDictionary(c => c.Code, c => new ChampEditionGarde(c.Lue(x.Lue), c.Change(x.Change!)!)))).ToArray();
+        var (retirees, ajouts) = (Retraits(lues), AjoutsPresents(numero, lues));
+        return changees.Length + retirees.Length + ajouts.Length == 0 ? null : new(changees, retirees, ajouts, EnvoisSansReponse.Contains(numero));
+    }
+
+    /// <summary>Depose ce que l'agent vient de changer. La demonstration n'a rien a garder.</summary>
+    private void GarderEditions(string numero)
+    {
+        if (!EditionsDeLaBase || !EditionsLues.TryGetValue(numero, out var lues)) return;
+        var saisie = SaisieDesEditions(numero, lues);
+        SaisieTenue.Garder(SaisieTenue.Editions, numero, saisie);
+        if (saisie is not null) return;
+        RepriseEditions = null;
+        EnvoisSansReponse.Remove(numero);
+    }
+
+    /// <summary>Repose ce qui est garde sur la file telle qu'elle vient d'etre lue, et dit ce qui ne se repose pas. Rien n'est redepose : ce qui
+    /// n'a pas pu l'etre reste garde tant que l'agent n'a rien change.</summary>
+    private void ReposerEditions(string numero)
+    {
+        RepriseEditions = null;
+        if (SaisieTenue.Reprendre<EditionsGardees>(SaisieTenue.Editions, numero) is not var (gardee, le)) return;
+        if (gardee is null) { RepriseEditions = SaisieTenue.Illisible(le); return; }
+        var quoi = $"Votre saisie {SaisieTenue.Du(le)}";
+        if (!EditionsLues.TryGetValue(numero, out var lues))
         {
-            var (lue, e) = (lues[i], Editions[i]);
-            if (e.Retiree) continue;
-            var c = new ChangementEditionAttente(lue.Id,
-                Impression: Coche(lue.Impression.Coche, e.Imprimer),
-                Exemplaires: e.Exemplaires == (lue.Impression.Exemplaires ?? 0) ? null : e.Exemplaires,
-                Imprimante: Cible(lue.Impression.Imprimante, e.Imprimante),
-                CoffreFort: Coche(lue.CoffreFort.Coche, e.CoffreFort),
-                NomCoffreFort: Cible(lue.CoffreFort.Cible, e.Detail?.CoffreFort),
-                Courriel: Coche(lue.Courriel.Coche, e.EnvoiParMail),
-                AdresseCourriel: Adresses(lue.Courriel.Cible, e.Detail?.Courriel),
-                ModeleCourriel: Cible(lue.Courriel.Nature, e.Detail?.ModeleCourriel));
-            if (c != new ChangementEditionAttente(lue.Id)) changements.Add(c);
+            RepriseEditions = $"{quoi} attend : {VideEditions.TrimEnd('.')}. Elle reviendra quand les éditions se liront.";
+            return;
         }
-        return [.. changements];
+        if (gardee.Parti) EnvoisSansReponse.Add(numero);
+        var phrases = new List<string>();
+        var lignes = Editions.ToList();
+        var pose = false;
+        int Rang(int id) => Array.FindIndex(lues, l => l.Id == id);
+        string Nommer(int rang) => $"« {lignes[rang].Destinataire}, {lignes[rang].NomDocument} »";
+        string Partie(int id) => $"L’édition n° {id} n’est plus en attente";
+
+        foreach (var (id, champs) in gardee.Changees)
+        {
+            var siens = ChampsGardes.Where(c => champs.ContainsKey(c.Code)).Select(c => (Champ: c, Garde: champs[c.Code])).ToArray();
+            var rang = Rang(id);
+            if (rang < 0)
+            {
+                phrases.Add($"{Partie(id)} : {string.Join(", ", siens.Select(x => $"{x.Champ.Libelle} « {x.Garde.Apres} »"))} non reposé.");
+                continue;
+            }
+            var figees = Figees(lues[rang], rang).ToArray();
+            foreach (var (champ, garde) in siens)
+            {
+                var valeur = $"{Nommer(rang)}, {champ.Libelle} « {garde.Apres} »";
+                var lue = champ.Lue(lues[rang]);
+                if (lue == garde.Apres) { phrases.Add($"{valeur} y est déjà."); continue; }
+                if (figees.FirstOrDefault(f => f.Canal == champ.Canal && (!f.CibleSeule || champ.Cible)) is { } figee)
+                {
+                    phrases.Add($"{valeur} non reposé : {figee.Motif}");
+                    continue;
+                }
+                if (lue != garde.Avant)
+                    phrases.Add($"{valeur} a changé entre-temps : « {garde.Avant} » est devenu « {lue} ». Vérifiez avant d’envoyer.");
+                lignes[rang] = champ.Poser(lignes[rang], garde.Apres);
+                pose = true;
+            }
+        }
+        foreach (var id in gardee.Retirees)
+        {
+            var rang = Rang(id);
+            if (rang < 0) phrases.Add($"{Partie(id)}, vous l’aviez retirée.");
+            else if (lignes[rang].NonSupprimable is { } motif) phrases.Add($"{Nommer(rang)} ne se retire plus : {motif}");
+            else
+            {
+                lignes[rang] = lignes[rang] with { Retiree = true };
+                pose = true;
+            }
+        }
+        var ajouts = new List<AjoutEditionAttente>();
+        foreach (var ajout in gardee.Ajouts)
+        {
+            if (DestinatairesLus.GetValueOrDefault(numero, []).FirstOrDefault(x => x.Id == ajout.Destinataire) is not { } propose)
+            {
+                phrases.Add($"Le destinataire que vous aviez ajouté ({ajout.Destinataire}) n’est plus proposé.");
+                continue;
+            }
+            var dest = DestinataireDeLaFile(propose);
+            var document = DocumentsLus.GetValueOrDefault(numero, []).FirstOrDefault(x => x.Code == ajout.Document);
+            if (ajout.Document is { } code && document is null) { phrases.Add($"{dest.Nom} n’est pas remis : le document {code} n’est plus proposé."); continue; }
+            var modele = Rang(ajout.Modele);
+            if (modele < 0) { phrases.Add($"{dest.Nom} n’est pas remis : l’édition n° {ajout.Modele}, qui servait de modèle, n’est plus en attente."); continue; }
+            var nouvelle = LigneAjoutee(LigneDeLaFile(lues[modele]), dest, document);
+            if (AuraDeja(lignes, dest.Nom, nouvelle.NomDocument)) { phrases.Add($"{dest.Nom} a déjà ce document : « {nouvelle.NomDocument} »."); continue; }
+            lignes.Add(nouvelle);
+            ajouts.Add(ajout);
+            pose = true;
+        }
+        Editions = [.. lignes];
+        AjoutsEditions[numero] = [.. ajouts];
+        phrases.Insert(0, gardee.Parti ? $"Un envoi est parti, sans réponse reçue : vérifiez les éditions avant d’envoyer de nouveau. {quoi} {(pose ? "est revenue." : "n’a pas été reposée.")}"
+            : pose ? $"{quoi} est revenue, rien n’est envoyé." : $"{quoi} n’a pas pu être reposée.");
+        RepriseEditions = string.Join(" ", phrases);
+    }
+
+    /// <summary>« Repartir à vide » : la file telle que lue, plus rien de garde. Pas pendant un envoi, dont la reponse decide.</summary>
+    private void RepartirEditions()
+    {
+        if (DossierOuvert is not { } d || !EditionsDeLaBase || EnvoiEnCours) return;
+        SaisieTenue.Garder<EditionsGardees>(SaisieTenue.Editions, d.Numero, null);
+        EnvoisSansReponse.Remove(d.Numero);
+        AjoutsEditions.Remove(d.Numero);
+        AvisEditions = RepriseEditions = null;
+        if (EditionsLues.TryGetValue(d.Numero, out var lues)) Editions = [.. lues.Select(LigneDeLaFile)];
     }
 
     /// <summary>Poste les changements, dit le message du serveur dans la barre et, s'ils sont enregistres, relit la file.
-    /// Un refus garde les changements de l'agent, a corriger.</summary>
+    /// Un refus garde les changements de l'agent, a corriger ; sans reponse, ils restent gardes comme partis.</summary>
+    /// <param name="saisie">Ce que l'agent envoie, tel que garde ; null : rien de change.</param>
     private async Task EnvoyerEditionsAsync(ClientServeur serveur, string greffe, Dossier affaire, ChangementsEditionsAttente demande,
-                                            EditionAttenteLue[] lues)
+                                            EditionAttenteLue[] lues, EditionsGardees? saisie)
     {
         var envoi = await LectureEcransMain.LireAsync(serveur, greffe, "l'enregistrement des éditions", async (s, g) =>
         {
@@ -476,9 +647,15 @@ public sealed partial class SessionPlanTravail
                 return refus;
             }
         });
-        var resultat = envoi.Valeur ?? new ResultatGeste(false, $"Rien n'est enregistré : {envoi.Message}");
+        var sansReponse = envoi.Mode == "erreur";
+        var resultat = envoi.Valeur ?? new ResultatGeste(false, sansReponse
+            ? $"Envoi non confirmé : {envoi.Message} Rouvrez l'affaire et vérifiez avant d'envoyer de nouveau." : $"Rien n'est enregistré : {envoi.Message}");
+        // Ici et non sur le fil de la page : une fenetre fermee entre-temps ne laisse pas un envoi reussi revenir a corriger.
+        if (resultat.Fait) SaisieTenue.Garder<EditionsGardees>(SaisieTenue.Editions, affaire.Numero, null, toutDeSuite: true);
+        else if (!sansReponse && saisie is not null) SaisieTenue.Garder(SaisieTenue.Editions, affaire.Numero, saisie with { Parti = false }, toutDeSuite: true);
         Planifier(() =>
         {
+            if (!sansReponse) EnvoisSansReponse.Remove(affaire.Numero);
             if (AffaireChargee?.Numero == affaire.Numero) AvisEditions = resultat.Message;
             if (resultat.Fait) EnvoisReussis++;
             else EnvoiEditions = null;
@@ -591,13 +768,18 @@ public sealed partial class SessionPlanTravail
             return;
         }
         if (EnvoiEditions is not null || !EditionsLues.TryGetValue(d.Numero, out var lues)) return;
-        var ajouts = AjoutsEditions.GetValueOrDefault(d.Numero, [])
-            .Where((_, k) => lues.Length + k < Editions.Length && !Editions[lues.Length + k].Retiree).ToArray();
-        var retraits = lues.Take(Editions.Length).Where((_, i) => Editions[i].Retiree).Select(l => l.Id).ToArray();
+        var saisie = SaisieDesEditions(d.Numero, lues);
+        if (saisie is not null)
+        {
+            EnvoisSansReponse.Add(d.Numero);
+            SaisieTenue.Garder(SaisieTenue.Editions, d.Numero, saisie with { Parti = true }, toutDeSuite: true);
+        }
+        EditionsModifiees[d.Numero] = Editions;
         EnvoiEditions = d.Numero;
         AvisEditions = AvisEnvoi;
         EchangeEditions = EnvoyerEditionsAsync(file.Serveur, file.Greffe, file.Affaire,
-            new ChangementsEditionsAttente(file.Affaire.Numero, file.Affaire.Siren, ChangementsEditions(lues), ajouts, retraits), lues);
+            new ChangementsEditionsAttente(file.Affaire.Numero, file.Affaire.Siren, ChangementsEditions(lues), AjoutsPresents(d.Numero, lues), Retraits(lues)),
+            lues, saisie);
     }
 
     /// <summary>Un changement dans une case du tableau (geste « editionModifier ») : la ligne, par sa
@@ -661,13 +843,15 @@ public sealed partial class SessionPlanTravail
         PoserLignes(lignes);
     }
 
-    /// <summary>Les lignes changees deviennent le tableau ; elles tiennent pour l'affaire pendant la session (EditionsModifiees),
-    /// et l'avis d'Envoyer, perime, s'efface.</summary>
+    /// <summary>Les lignes changees deviennent le tableau, sont gardees (GarderEditions ; EditionsModifiees pour la demonstration), et
+    /// l'avis d'Envoyer, perime, s'efface.</summary>
     private void PoserLignes(LigneEdition[] lignes)
     {
         Editions = lignes;
         AvisEditions = null;
-        if (DossierOuvert is { } dossier) EditionsModifiees[dossier.Numero] = lignes;
+        if (DossierOuvert is not { } dossier) return;
+        EditionsModifiees[dossier.Numero] = lignes;
+        GarderEditions(dossier.Numero);
     }
 
     // ================= Ajouter et retirer un destinataire (plan-b3b4f134, lot 1) =================
@@ -727,7 +911,6 @@ public sealed partial class SessionPlanTravail
     {
         if (DossierOuvert is not { } d || EnvoiEnCours) return;
         if (DestinatairesProposables(d).FirstOrDefault(x => x.Id == g.Destinataire) is not { } dest) return;
-        static bool MemeDocument(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
         var actives = Enumerable.Range(0, Editions.Length).Where(i => Editions[i] is { EstGroupe: false, Retiree: false }).ToArray();
         int rang;
         DocumentProposable? document = null;
@@ -760,20 +943,28 @@ public sealed partial class SessionPlanTravail
             if (code is not null && (document = DocumentsLus.GetValueOrDefault(d.Numero, []).FirstOrDefault(x => x.Code == code)) is null) return;
         }
         var nomDocument = document?.Libelle ?? Editions[rang].NomDocument;
-        if (actives.Any(i => Editions[i].Destinataire == dest.Nom && MemeDocument(Editions[i].NomDocument, nomDocument))) return;
+        if (AuraDeja(Editions, dest.Nom, nomDocument)) return;
         if (EditionsDeLaBase)
             AjoutsEditions[d.Numero] = [.. AjoutsEditions.GetValueOrDefault(d.Numero, []),
                                         new AjoutEditionAttente(dest.Id, EditionsLues[d.Numero][rang].Id, document?.Code)];
-        var modele = Editions[rang];
-        var nouvelle = modele with
+        PoserLignes([.. Editions, LigneAjoutee(EditionsDeLaBase ? LigneDeLaFile(EditionsLues[d.Numero][rang]) : Editions[rang], dest, document)]);
+    }
+
+    /// <summary>Le destinataire recevra deja ce document (_IsEditionDejaAjoutee de RIG v2) : meme libelle, sur une ligne non retiree.</summary>
+    private static bool AuraDeja(IEnumerable<LigneEdition> lignes, string destinataire, string document)
+        => lignes.Any(e => e is { EstGroupe: false, Retiree: false } && e.Destinataire == destinataire
+                           && string.Equals(e.NomDocument.Trim(), document.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>La ligne d'un ajout, faite sur <paramref name="modele"/> : les regles d'AjouterDestinataireEdition. Pour la base, le modele est
+    /// l'edition telle que LUE : le serveur la copie avant les changements du meme envoi (EcrivainEditionsAttente.JouerAsync).</summary>
+    private static LigneEdition LigneAjoutee(LigneEdition modele, DestinataireEdition dest, DocumentProposable? document)
+        => modele with
         {
-            Destinataire = dest.Nom, NomDocument = nomDocument, Detail = dest.Detail, Agrafage = false, EnvoiParMail = false,
+            Destinataire = dest.Nom, NomDocument = document?.Libelle ?? modele.NomDocument, Detail = dest.Detail, Agrafage = false, EnvoiParMail = false,
             TribunalDigital = false, CoffreFort = document is null && modele.CoffreFort && dest.Detail.CoffreFort.Trim().Length > 0,
             // Une edition a creer : rien en base encore, donc aucun document (le modele garde le sien).
             Nouvelle = true, Retiree = false, NonSupprimable = null, IdEdition = null,
         };
-        PoserLignes([.. Editions, nouvelle]);
-    }
 
     /// <summary>Retire (<paramref name="retiree"/>) ou retablit une ligne : elle reste a sa place, barree, jusqu'a Envoyer
     /// (TreeviewEditions.cs : « Supprimer le destinataire » pose IsSupprimee, « Restaurer l'edition supprimee » l'enleve).
