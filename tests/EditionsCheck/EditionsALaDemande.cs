@@ -17,18 +17,21 @@ internal static partial class Programme
 {
     private const string PartageV2 = @"\\ged2\PartageEdition$\9995\Resultats";
 
-    /// <summary>Un document de RIG v2 : son fichier (sans extension), son modele, et la condition qui choisit ses lignes dans RIG_DEV.</summary>
-    private sealed record ReferenceALaDemande(string Fichier, string Modele, int Evolutions = 0);
+    /// <summary>Un document de RIG v2 : son fichier (sans extension), son modele, les valeurs changees dans RIG_DEV depuis, et les mots que son modele a gagnes depuis (l'en-tete de la lettre d'envoi, header.ht2,
+    /// retouche le 04/12/2024, dit le nom du greffe ; la lettre est de 2020). La valeur changee de l'agent commercial : la reference du casier finit par le numero du flux envoye, garde dans la base commune
+    /// de RIG v2 et non dans RIG_DEV (CasierJudiciaireEdiSortant.cs:122, 271) ; la V3 n'envoie pas encore ces demandes.</summary>
+    private sealed record ReferenceALaDemande(string Fichier, string Modele, int Evolutions = 0, string DuModele = "");
 
     private static readonly ReferenceALaDemande[] ReferencesALaDemande =
     [
         new(@"D20293\D2029300020\6510623_LCHRORC_3_IMP", "LCHRORC_3_IMP", 6), new(@"D20297\D2029700028\6511150_LCHRORC_3_IMP", "LCHRORC_3_IMP", 10), new(@"D21258\D2125800006\6518414_LCHRORC_3_IMP", "LCHRORC_3_IMP", 32),
         // Les registres certifies de 2022 a 2024 du partage viennent d'une autre base d'essai (numeros « G9995… ») : leurs formalites ne sont pas dans RIG_DEV.
-        new(@"D21032\D2103200035\6514231_LCHRORC_1_IMP", "LCHRORC_1_IMP"),
+        // Le seul registre chronologique non certifie du partage (6514231_LCHRORC_1_IMP, 01/02/2021) aussi : son F20/018304 est la 2020D00902 au 01/12/2020 ; celui de RIG_DEV, la 2018B01811 au 15/10/2020.
+        // Ses lignes et son modele sont ceux du registre certifie, compare ci-dessus ; la demande REGR reste « partiel ».
         new(@"D20259\D2025900060\6476241_PDAS_1_IMP", "PDAS_1_IMP", 10),
-        new(@"D20281\D2028101082\6502293_ABODCP_1_IMP", "ABODCP_1_IMP"), new(@"D20286\D2028600454\6506673_ABODCP_1_IMP", "ABODCP_1_IMP", 1), new(@"D20286\D2028600454\6506672_EFORMA1_1_IMP", "EFORMA1_1_IMP"),
+        new(@"D20281\D2028101082\6502293_ABODCP_1_IMP", "ABODCP_1_IMP"), new(@"D20286\D2028600454\6506673_ABODCP_1_IMP", "ABODCP_1_IMP", 1), new(@"D20286\D2028600454\6506672_EFORMA1_1_IMP", "EFORMA1_1_IMP", DuModele: "d'Amitel dev"),
         new(@"D20282\D2028201181\6504432_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP"), new(@"D20286\D2028601374\6507718_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP"), new(@"D20288\D2028800717\6510400_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP"),
-        new(@"D26201\D2620100155\8687478_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP", 15), new(@"D26201\D2620100058\8687450_ACSCJN_1_IMP", "ACSCJN_1_IMP"),
+        new(@"D26201\D2620100155\8687478_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP", 15), new(@"D26201\D2620100058\8687450_ACSCJN_1_IMP", "ACSCJN_1_IMP", 1),
     ];
 
     /// <summary>« 1/7 » : la page et leur nombre, que Word calcule a l'ouverture sur sa mise en page (celle du registre des depots tient en 6 pages avec le modele repris, 7 dans RIG v2).</summary>
@@ -263,6 +266,7 @@ internal static partial class Programme
                 await File.WriteAllBytesAsync(Path.Combine(sortie, titre + "-v3" + extension), octets);
             }
             var (manquent, deTrop, total) = Ecarts(texteV2.Select(SansTypographie).SelectMany(Mots).Where(m => !EstPagination(m)), texteV3.Select(SansTypographie).SelectMany(Mots).Where(m => !EstPagination(m)));
+            if (r.DuModele.Length > 0 && deTrop.Count > 0 && deTrop.Select(m => m.Split('×')[0]).Order().SequenceEqual(Mots(r.DuModele).Order())) deTrop.Clear();
             return (manquent.Count == 0 && deTrop.Count == 0 ? "" : $"{manquent.Count} mots manquent à la V3 ({string.Join(" ", manquent)}) ; {deTrop.Count} en trop ({string.Join(" ", deTrop)})", texteV2.SelectMany(Mots).Count());
         }
         var (ecart, mots) = await Comparer(flux, true);

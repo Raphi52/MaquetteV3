@@ -322,7 +322,7 @@ internal static partial class FluxEditionsRcs
                         .Ult("'nom père'", "Nom père :").Ult("nom du père", V("NOM_PERE")).Ult("'prénom père'", "Prénom père :").Ult("prénoms du père", V("PRENOMS_PERE"))
                         .Ult("'nom mère'", "Nom mère :").Ult("nom de la mère", V("NOM_MERE")).Ult("'prénom mère'", "Prénom mère :").Ult("prénoms de la mère", V("PRENOMS_MERE"))
                         .Ult("'service'", "Service :").Ult("service", "REGISTRE DU COMMERCE (INSCRIPTION)").Ult("'référence'", "V/Réf :").Ult("'motif'", "Motif :")
-                        .Ult("Référence casier", $"{greffe}-{V("ID_CSRJD")}-{V("ID_TRANSMISSION")}").Ult("néant", "NEANT");
+                        .Ult("Référence casier", $"{greffe}-{V("ID_CSRJD")}-{V("ID_TRANSMISSION")}".TrimEnd('-')).Ult("néant", "NEANT");
                     break;
             }
         }
