@@ -26,6 +26,8 @@ internal sealed record IssueReference(bool Fait, string Message, ValeurReference
 ///     l'enregistrement courant a échoué. », OPE_TABLE_REF_BUTTONS_BAR._Delete, :506), ses collections liees d'abord ;
 ///   - DUPLIQUER un etat de PC (_Dupliquer, :335, 355-370 ; SQLBase_Handler_PC_Etat.Copie, :66-77) : tous ses champs sauf la cle, sans ses
 ///     collections (Copie ne parcourt que ListeChamps).
+/// Chaque geste ecrit dans la table qui porte la liste (<see cref="ListeRef.Source"/>) : ref.* pour les listes communes (REF-002), le schema v2
+/// pour les etats de PC, leurs collections et les types de depot AJMJ, qui n'ont pas encore de table neuve (lot 40, 22/12/2026).
 /// </summary>
 internal static class TenueReferences
 {
@@ -76,7 +78,7 @@ internal static class TenueReferences
     private static async Task<(ListeRef? Liste, string? Refus)> ListeAsync(SqlConnection cn, SqlTransaction tx, string nom, CancellationToken ct)
     {
         if (CatalogueReferences.Trouver(nom) is not { } l) return (null, CatalogueReferences.Inconnue(nom));
-        if ((await ReferencesCommunes.ColonnesAsync(cn, tx, l.Table, ct)).Count == 0) return (null, CatalogueReferences.NonReprise(l));
+        if (!await ReferencesCommunes.RepriseAsync(cn, tx, l, ct)) return (null, CatalogueReferences.NonReprise(l));
         return (l, null);
     }
 
@@ -102,13 +104,17 @@ internal static class TenueReferences
         if (libelle == avant.Libelle && saisie == avant.Saisissable && regime == avant.RegimeStatistiques)
             return IssueReference.Refus(RienAEnregistrer);
 
-        var colonnes = await ReferencesCommunes.ColonnesAsync(cn, tx, l.Table, ct);
         var poser = new List<string> { $"{l.LibelleEcran} = @l", $"{l.Saisie} = @s" };
         if (l.Nom == ListesReference.EtatsPc) poser.Add("R_PCETAT_REGIME_PC_STATS = @r");
-        // L'historique de la valeur quand sa table le porte (SousOPE_HISTORIQUE de RIG v2 : date et auteur de la modification).
-        if (colonnes.Contains(l.DateModif)) poser.Add($"{l.DateModif} = @quand");
-        if (colonnes.Contains(l.AuteurModif)) poser.Add($"{l.AuteurModif} = @qui");
-        await using (var cmd = new SqlCommand($"UPDATE v2.{l.Table} SET {string.Join(", ", poser)} WHERE {l.Valeur} = @c", cn, tx))
+        // L'historique de la valeur quand sa table V2 le porte (SousOPE_HISTORIQUE de RIG v2 : date et auteur de la modification) ; celui d'une
+        // liste de ref est la ligne du journal des gestes que la route ecrit (ModuleReferences.JouerAsync).
+        if (l.DateModif is { } dateModif && l.AuteurModif is { } auteurModif)
+        {
+            var colonnes = await ReferencesCommunes.ColonnesAsync(cn, tx, l.Source, ct);
+            if (colonnes.Contains(dateModif)) poser.Add($"{dateModif} = @quand");
+            if (colonnes.Contains(auteurModif)) poser.Add($"{auteurModif} = @qui");
+        }
+        await using (var cmd = new SqlCommand($"UPDATE {l.Source} SET {string.Join(", ", poser)} WHERE {l.Valeur} = @c", cn, tx))
         {
             cmd.Parameters.AddWithValue("@l", libelle);
             cmd.Parameters.AddWithValue("@s", saisie);
@@ -153,18 +159,25 @@ internal static class TenueReferences
     }
 
     /// <summary>Les citations qui font echouer la suppression d'un etat dans RIG v2 (cles etrangeres de RIG_DEV : PC_ETAT_HISTO.PETHT_PCETAT et
-    /// PC_ETAT_SUIVANT.PETSV_APRES vers PC_ETAT).</summary>
-    private static readonly (string Table, string Condition, string Quoi)[] CitationsEtat =
+    /// PC_ETAT_SUIVANT.PETSV_APRES vers PC_ETAT), dans le schema v2 tant que le domaine des procedures collectives n'a pas ses tables neuves.</summary>
+    private static readonly (string Source, string Condition, string Quoi)[] CitationsEtat =
     [
-        ("PC_ETAT_HISTO", "PETHT_PCETAT = @c", "dans l'historique des états de procédures collectives"),
-        ("PC_ETAT_SUIVANT", "PETSV_APRES = @c AND PETSV_AVANT <> @c", "comme état suivant d'un autre état"),
+        ("v2.PC_ETAT_HISTO", "PETHT_PCETAT = @c", "dans l'historique des états de procédures collectives"),
+        ("v2.PC_ETAT_SUIVANT", "PETSV_APRES = @c AND PETSV_AVANT <> @c", "comme état suivant d'un autre état"),
     ];
 
-    private static async Task<int> CompterAsync(SqlConnection cn, SqlTransaction tx, string table, string condition, string code, CancellationToken ct)
+    /// <summary>Les collections d'un etat, supprimees avec lui (etats suivants, decisions, saisie : OPE_AFFICHE_TABLE_REF_PC_ETAT.cs:34).</summary>
+    private static readonly (string Source, string Colonne)[] CollectionsEtat =
+        [("v2.PC_ETAT_SUIVANT", "PETSV_AVANT"), ("v2.PC_ETAT_DJ_EP", "PETDJ_ETAT"), ("v2.PC_ETAT_SAISIE", "PETSA_ETAT")];
+
+    /// <summary>Le nom de RIG v2 d'une table nommee avec son schema (« PC_ETAT_HISTO »), celui que disent les messages.</summary>
+    private static string NomV2(string source) => source[(source.IndexOf('.') + 1)..];
+
+    private static async Task<int> CompterAsync(SqlConnection cn, SqlTransaction tx, string source, string condition, string code, CancellationToken ct)
     {
         // Une table que la base du greffe n'a pas ne cite rien : la requete n'est pas lancee.
-        if ((await ReferencesCommunes.ColonnesAsync(cn, tx, table, ct)).Count == 0) return 0;
-        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM v2.{table} WHERE {condition}", cn, tx);
+        if ((await ReferencesCommunes.ColonnesAsync(cn, tx, source, ct)).Count == 0) return 0;
+        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM {source} WHERE {condition}", cn, tx);
         cmd.Parameters.AddWithValue("@c", code);
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }
@@ -173,19 +186,19 @@ internal static class TenueReferences
     {
         if (l.Tenue != TenueListe.Greffe)
             return IssueReference.Refus($"RIG v2 ne supprime pas de valeur de « {l.Libelle} » : la table s'ouvre sans « Supprimer ».");
-        foreach (var (table, condition, quoi) in CitationsEtat)
-            if (await CompterAsync(cn, tx, table, condition, avant.Code, ct) is var n and > 0)
-                return IssueReference.Refus($"{SuppressionEchouee} Le code {avant.Code} est utilisé {quoi} ({n.ToString(CultureInfo.InvariantCulture)} ligne(s) {table}).");
-        // Ses collections liees d'abord (etats suivants, decisions, saisie : OPE_AFFICHE_TABLE_REF_PC_ETAT.cs:34 ; SQLBase_Handler.Delete(true)).
+        foreach (var (source, condition, quoi) in CitationsEtat)
+            if (await CompterAsync(cn, tx, source, condition, avant.Code, ct) is var n and > 0)
+                return IssueReference.Refus($"{SuppressionEchouee} Le code {avant.Code} est utilisé {quoi} ({n.ToString(CultureInfo.InvariantCulture)} ligne(s) {NomV2(source)}).");
+        // Ses collections liees d'abord (SQLBase_Handler.Delete(true)).
         var liees = new List<string>();
-        foreach (var (table, colonne) in new[] { ("PC_ETAT_SUIVANT", "PETSV_AVANT"), ("PC_ETAT_DJ_EP", "PETDJ_ETAT"), ("PC_ETAT_SAISIE", "PETSA_ETAT") })
+        foreach (var (source, colonne) in CollectionsEtat)
         {
-            if (await CompterAsync(cn, tx, table, $"{colonne} = @c", avant.Code, ct) == 0) continue;
-            await using var cmd = new SqlCommand($"DELETE FROM v2.{table} WHERE {colonne} = @c", cn, tx);
+            if (await CompterAsync(cn, tx, source, $"{colonne} = @c", avant.Code, ct) == 0) continue;
+            await using var cmd = new SqlCommand($"DELETE FROM {source} WHERE {colonne} = @c", cn, tx);
             cmd.Parameters.AddWithValue("@c", avant.Code);
-            liees.Add($"{(await cmd.ExecuteNonQueryAsync(ct)).ToString(CultureInfo.InvariantCulture)} × {table}");
+            liees.Add($"{(await cmd.ExecuteNonQueryAsync(ct)).ToString(CultureInfo.InvariantCulture)} × {NomV2(source)}");
         }
-        await using (var cmd = new SqlCommand($"DELETE FROM v2.{l.Table} WHERE {l.Valeur} = @c", cn, tx))
+        await using (var cmd = new SqlCommand($"DELETE FROM {l.Source} WHERE {l.Valeur} = @c", cn, tx))
         {
             cmd.Parameters.AddWithValue("@c", avant.Code);
             await cmd.ExecuteNonQueryAsync(ct);
@@ -207,7 +220,7 @@ internal static class TenueReferences
         if (await VerifierCodeNeufAsync(cn, tx, l, code, ct) is { } refusCode) return IssueReference.Refus(refusCode);
         var libelle = q.Libelle?.Trim() is { Length: > 0 } saisi ? saisi : copiee.Libelle;
         if (VerifierLibelle(l, libelle) is { } mauvais) return IssueReference.Refus(mauvais);
-        var colonnes = await ReferencesCommunes.ColonnesAsync(cn, tx, l.Table, ct);
+        var colonnes = await ReferencesCommunes.ColonnesAsync(cn, tx, l.Source, ct);
         var champs = string.Join("", ChampsEtatCopies.Where(colonnes.Contains).Select(c => $", {c}"));
         await using (var cmd = new SqlCommand($"""
             INSERT INTO v2.PC_ETAT (R_PCETAT_VALEUR, R_PCETAT_LIBELLE_ECRAN, R_PCETAT_UTILISABLE_SAISIE{champs})

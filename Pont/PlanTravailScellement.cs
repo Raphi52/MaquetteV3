@@ -33,7 +33,7 @@ public sealed partial class SessionPlanTravail
     /// <summary>
     /// Le prochain dossier RCS non valide a enchainer apres <paramref name="courant"/> :
     /// d'abord un autre onglet d'affaire deja ouvert dans la barre (hors onglets sortis),
-    /// sinon le dossier suivant dans <see cref="Fonds"/>. Null en fenetre sortie (pas de
+    /// sinon le dossier suivant des affaires connues (<see cref="AffairesConnues"/>). Null en fenetre sortie (pas de
     /// barre d'onglets) ou quand tous les dossiers connus sont deja valides.
     /// </summary>
     private DossierSuivantVue? DossierSuivantAValider(Dossier courant)
@@ -62,8 +62,9 @@ public sealed partial class SessionPlanTravail
             }
         }
 
-        // 2. Sinon, le prochain dossier RCS non valide du fonds (en bouclant apres le courant).
-        var fonds = Fonds;
+        // 2. Sinon, le prochain dossier RCS non valide des affaires connues (en bouclant apres le courant) : la pile a valider est
+        // celle de la demonstration, serveur branche ou non (la palette, elle, n'en montre rien avec le serveur : Fonds).
+        var fonds = AffairesConnues;
         var indexCourant = -1;
         for (var i = 0; i < fonds.Length; i++)
             if (fonds[i].Numero == courant.Numero) { indexCourant = i; break; }

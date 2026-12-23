@@ -142,6 +142,10 @@ internal static class FacturationV2
         /// alors que l'article porte 25,62 HT dans ARTICLE ; la règle VB6 n'est pas localisée dans D:\RigApplication\Source, elle est mesurée.
         /// Faux par défaut : le prix de l'article (ArticleUtilise.CreateArticleUtilise, ArticleUtilise.cs:220).</summary>
         public bool SansPrix { get; init; }
+
+        /// <summary>Vrai : l'article sans prix garde le taux de TVA de son article -- la facturation d'une modification RCS (RCSMOPMP22), hors du tableau
+        /// .NET qui l'enregistre à 0 : 833 à 20 % (23 sur 23) et 822 (5 sur 5) des MB1 et MD1 de la copie de RIG_DEV (23/12/2026).</summary>
+        public bool TauxGarde { get; init; }
     }
 
     /// <summary>Le client retenu : existant (Id), ou le siège à créer en client divers (IdAdresse du siège). <paramref name="Reactiver"/> :
@@ -471,6 +475,8 @@ internal static class FacturationV2
         // posé : le code saisi d'un article calculé sans prix garde la règle (lot 32 du plan-0b5d53ce).
         var sansPrix = calcules.Where(c => c.SansPrix).Select(c => c.Code).ToHashSet(StringComparer.Ordinal);
         if (saisis is not null && sansPrix.Count > 0) saisis = [.. saisis.Select(s => sansPrix.Contains(s.Code) ? s with { SansPrix = true } : s)];
+        var tauxGardes = calcules.Where(c => c.TauxGarde).Select(c => c.Code).ToHashSet(StringComparer.Ordinal);
+        if (saisis is not null && tauxGardes.Count > 0) saisis = [.. saisis.Select(s => tauxGardes.Contains(s.Code) ? s with { TauxGarde = true } : s)];
         var (lignes, ignores, nonPrTi) = await TarifierLignesAsync(geste, saisis ?? calcules.Concat(frais), dateReference, boiteAuGreffe, ct);
         if (nonPrTi is not null) return (null, Erreur(ChampArticles, nonPrTi));
         if (lignes.Count == 0)
@@ -1531,7 +1537,7 @@ internal static class FacturationV2
         // à 20 % ; et le message nomme le client divers CRÉÉ par son nom, pas par son abrégé (« DI » + identifiant de la base, qui varie).
         // Une taxe facturée sans prix (ArticleDemande.SansPrix) : son prix HT et son taux à 0, ses charges seules au TTC.
         var prix = a.SansPrix ? 0 : article.PrixUnitaire;
-        var taux = prix == 0 ? 0 : await ArticlesTarifaires.TauxTvaAsync(geste, article.Id, ct);
+        var taux = prix == 0 && !a.TauxGarde ? 0 : await ArticlesTarifaires.TauxTvaAsync(geste, article.Id, ct);
         var bodacc = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "BO", ct) * a.Quantite;
         var inpi = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "IN", ct) * a.Quantite;
         var autre = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "DE", ct) * a.Quantite;

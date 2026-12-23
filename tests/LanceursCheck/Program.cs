@@ -122,6 +122,140 @@ try
 }
 finally { Directory.Delete(poste, recursive: true); }
 
+// 9. Un port par copie (lot 43, 22/12/2026) : deux verifier-copie.ps1 lances ensemble prenaient tous deux le 5101 (le serveur
+// n'ecoute qu'apres la preparation), et l'application du premier parlait au serveur du second. Le VRAI script est copie dans des
+// dossiers jetables et joue en entier : faux dotnet, faux donnees-dev.ps1 qui « prepare » 4 s avant d'ecouter, faux serveur
+// /sante, faux bureau cache. Ports a partir de 5901 : jamais ceux d'une vraie verification.
+var ports = Path.Combine(Path.GetTempPath(), "rigv3-banc-ports-" + Guid.NewGuid().ToString("N")[..8]);
+var copiesPorts = new List<string>();
+try
+{
+    var reserves = Path.Combine(ports, "temp", "rigv3-ports");
+    foreach (var d in new[] { "bin", "temp", "RigV3", "autowin/scripts" }) Directory.CreateDirectory(Path.Combine(ports, d));
+    File.WriteAllText(Path.Combine(ports, "bin", "dotnet.cmd"), "@exit /b 0\r\n");
+    File.WriteAllText(Path.Combine(ports, "RigV3", "donnees-dev.json"), "{\"compte\":\"AGENT.DU.POSTE\"}");
+    File.WriteAllText(Path.Combine(ports, "autowin", "scripts", "hdesk-lancer.ps1"), "$null = New-Item (Join-Path $PSScriptRoot \"lancement-$PID\"); exit 0");   // un fichier par lancement : deux copies ensemble
+    int Lancements() => Directory.GetFiles(Path.Combine(ports, "autowin", "scripts"), "lancement-*").Length;
+    string Copie(string nom)
+    {
+        var d = Path.Combine(ports, nom);
+        Directory.CreateDirectory(d);
+        File.Copy(Path.Combine(racine, "verifier-copie.ps1"), Path.Combine(d, "verifier-copie.ps1"));
+        File.WriteAllText(Path.Combine(d, "serveur.ps1"), """
+            param([int]$Port, [string]$Base)
+            $l = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $Port); $l.Start()
+            while ($true) {
+                $c = $l.AcceptTcpClient(); $s = $c.GetStream(); $null = $s.Read((New-Object byte[] 4096), 0, 4096)
+                $corps = '{"etat":"ok","base":"' + $Base + '"}'
+                $o = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nContent-Type: application/json`r`nContent-Length: $($corps.Length)`r`nConnection: close`r`n`r`n$corps")
+                $s.Write($o, 0, $o.Length); $c.Close()
+            }
+            """);
+        File.WriteAllText(Path.Combine(d, "donnees-dev.ps1"), """
+            param([int]$Port, [switch]$Arreter)
+            $note = Join-Path $PSScriptRoot 'serveur.pid'
+            if ($Arreter) { Add-Content (Join-Path $PSScriptRoot 'arrets.txt') $Port; Stop-Process -Id (Get-Content $note) -Force -ErrorAction SilentlyContinue; return }
+            Start-Sleep -Seconds 4   # la preparation : le port n'est pas encore ecoute
+            $commune = "commune-$(Split-Path $PSScriptRoot -Leaf)"
+            $servie = if ($env:BANC_BASE_SERVIE) { $env:BANC_BASE_SERVIE } else { $commune }
+            $p = Start-Process powershell.exe -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\serveur.ps1`" $Port $servie"
+            Set-Content $note $p.Id
+            $limite = (Get-Date).AddSeconds(30)
+            while (-not (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)) {
+                if ((Get-Date) -gt $limite) { throw "faux serveur muet sur $Port" }
+                Start-Sleep -Milliseconds 200
+            }
+            $env:RIGV3_COMMUNE = $commune
+            """);
+        copiesPorts.Add(d);
+        return d;
+    }
+    Task<(int Code, string Sortie)> Verifier(string copie, string[] options, string baseServie = "") => LancerAsync("powershell.exe",
+        ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(copie, "verifier-copie.ps1"), "-Fil", "banc-" + Path.GetFileName(copie),
+         "-Autowin", Path.Combine(ports, "autowin"), "-PremierPort", "5901", .. options], TimeSpan.FromSeconds(90), new()
+        {
+            ["PATH"] = Path.Combine(ports, "bin") + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"),
+            ["TEMP"] = Path.Combine(ports, "temp"), ["LOCALAPPDATA"] = ports, ["APPDATA"] = ports,
+            ["RIGV3_DONNEES_DEV"] = "", ["BANC_BASE_SERVIE"] = baseServie,
+        });
+    string Note(string copie, string fichier)
+    {
+        var f = Path.Combine(ports, "temp", "rigv3-verif-chat-banc-" + Path.GetFileName(copie), fichier);
+        return File.Exists(f) ? File.ReadAllText(f).Trim() : "";
+    }
+    bool Ecoute(string port) => System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => $"{e.Port}" == port);
+    string Reservation(string port) { var f = Path.Combine(reserves, port); return File.Exists(f) ? File.ReadAllText(f) : ""; }
+    string Ligne(string sortie, string motif) => sortie.Split('\n', StringSplitOptions.TrimEntries).FirstOrDefault(l => l.Contains(motif)) ?? Debut(sortie);
+    string[] agent = ["-Compte", "AGENT.DU.BANC"];
+
+    // Deux copies EN MEME TEMPS.
+    var (a, b) = (Copie("a"), Copie("b"));
+    var deux = await Task.WhenAll(Verifier(a, agent), Verifier(b, agent));
+    var (portA, portB) = (Note(a, "port.txt"), Note(b, "port.txt"));
+    Exiger(deux.All(r => r.Code == 0) && portA != "" && portB != "" && portA != portB,
+        $"verifier-copie.ps1, deux copies lancees ensemble : deux ports differents (a : {portA}, b : {portB} ; codes {deux[0].Code}, {deux[1].Code} « {Debut(deux[0].Code != 0 ? deux[0].Sortie : deux[1].Sortie)} »)");
+
+    // -Fermer : le processus qui ecoute n'est pas celui note au demarrage -> rien n'est arrete.
+    var noteA = Path.Combine(ports, "temp", "rigv3-verif-chat-banc-a", "serveur.txt");
+    if (File.Exists(noteA)) File.WriteAllText(noteA, Environment.ProcessId.ToString());
+    var (codeF, luF) = await Verifier(a, ["-Fermer"]);
+    Exiger(codeF == 0 && !File.Exists(Path.Combine(a, "arrets.txt")) && Ecoute(portA) && luF.Contains("n'est pas arrete"),
+        $"verifier-copie.ps1 -Fermer, le port {portA} est ecoute par un autre processus que celui lance ici : rien n'est arrete -- « {Ligne(luF, "arrete")} »");
+    // Son jumeau : le processus note est bien celui qui ecoute -> arrete, port libere.
+    (codeF, luF) = await Verifier(b, ["-Fermer"]);
+    var arretsB = Path.Combine(b, "arrets.txt");
+    Exiger(codeF == 0 && File.Exists(arretsB) && File.ReadAllText(arretsB).Trim() == portB && Reservation(portB) == "",
+        $"verifier-copie.ps1 -Fermer, le serveur lance ici : arrete (port {portB}) et sa reservation liberee (code {codeF} « {Debut(luF)} »)");
+
+    // Le port note a ete repris par une AUTRE copie : son serveur n'est pas arrete, sa reservation reste.
+    var c = Copie("c");
+    var (codeC, luC) = await Verifier(c, agent);
+    var portC = Note(c, "port.txt");
+    var autre = "{\"pid\":1,\"debut\":0,\"copie\":\"D:\\\\autre-copie\",\"id\":\"chat-autre\"}";
+    if (portC != "") File.WriteAllText(Path.Combine(reserves, portC), autre);
+    (codeF, luF) = await Verifier(c, ["-Fermer"]);
+    Exiger(codeC == 0 && codeF == 0 && !File.Exists(Path.Combine(c, "arrets.txt")) && Ecoute(portC) && Reservation(portC) == autre && luF.Contains(@"D:\autre-copie"),
+        $"verifier-copie.ps1 -Fermer, le port {portC} est reserve par une autre copie : ni arret ni liberation -- « {Ligne(luF, "arrete")} » ({Debut(luC)})");
+
+    // Reserve mais pas encore ecoute, par un processus vivant : saute. Reservation d'un processus mort : reprise.
+    foreach (var f in Directory.Exists(reserves) ? Directory.GetFiles(reserves) : []) File.Delete(f);
+    TuerFauxServeurs();
+    var mort = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 0") { CreateNoWindow = true })!;
+    mort.WaitForExit();
+    Directory.CreateDirectory(reserves);
+    var vivante = $"{{\"pid\":{Environment.ProcessId},\"debut\":{Process.GetCurrentProcess().StartTime.ToFileTimeUtc()},\"copie\":\"D:\\\\autre-copie\",\"id\":\"chat-autre\"}}";
+    File.WriteAllText(Path.Combine(reserves, "5901"), vivante);
+    File.WriteAllText(Path.Combine(reserves, "5902"), $"{{\"pid\":{mort.Id},\"debut\":1,\"copie\":\"D:\\\\morte\",\"id\":\"chat-morte\"}}");
+    var d9 = Copie("d");
+    var (codeD, luD) = await Verifier(d9, agent);
+    Exiger(codeD == 0 && Note(d9, "port.txt") != "5901" && Reservation("5901") == vivante,
+        $"verifier-copie.ps1, port 5901 reserve par un processus vivant et pas encore ecoute : saute (lu : {Note(d9, "port.txt")}, code {codeD})");
+    Exiger(codeD == 0 && Note(d9, "port.txt") == "5902" && !Reservation("5902").Contains("morte"),
+        $"verifier-copie.ps1, port 5902 reserve par un processus mort : reservation reprise (lu : {Note(d9, "port.txt")}, « {Debut(luD)} »)");
+
+    // Le serveur du port n'est pas celui de cette copie : arret avant de lancer l'application (jumeau : les quatre lancements ci-dessus).
+    var avant = Lancements();
+    var e9 = Copie("e");
+    var (codeE, luE) = await Verifier(e9, agent, baseServie: "commune-d-une-autre");
+    var apres = Lancements();
+    Exiger(codeE == 1 && luE.Contains("commune-d-une-autre") && avant == 4 && apres == avant,
+        $"verifier-copie.ps1, le serveur du port sert la base d'une autre copie : code {codeE}, application non lancee ({apres - avant} lancement, {avant} avant) -- « {Ligne(luE, "celui de cette copie")} »");
+
+    void TuerFauxServeurs()
+    {
+        foreach (var f in copiesPorts.Select(x => Path.Combine(x, "serveur.pid")).Where(File.Exists))
+            try { using var p = Process.GetProcessById(int.Parse(File.ReadAllText(f).Trim())); if (p.ProcessName.Equals("powershell", StringComparison.OrdinalIgnoreCase)) { p.Kill(); p.WaitForExit(5000); } }
+            catch (ArgumentException) { }
+    }
+}
+finally
+{
+    foreach (var f in copiesPorts.Select(x => Path.Combine(x, "serveur.pid")).Where(File.Exists))
+        try { using var p = Process.GetProcessById(int.Parse(File.ReadAllText(f).Trim())); if (p.ProcessName.Equals("powershell", StringComparison.OrdinalIgnoreCase)) p.Kill(); }
+        catch (ArgumentException) { }
+    try { Directory.Delete(ports, recursive: true); } catch (IOException) { }
+}
+
 // 4. Le serveur de dev suit le code (2026-11-25, conv-2155). Les deux fonctions sont lues DANS donnees-dev.ps1 (arbre
 // syntaxique de PowerShell, rien d'autre du script ne tourne : ni Docker, ni le serveur partage du port 5080), puis
 // jouees sur un depot git jetable dont chaque commit ne touche qu'un dossier.

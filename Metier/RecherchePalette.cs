@@ -18,9 +18,10 @@ namespace RigV3Desktop;
 // Ce module est la RECHERCHE seule, sans etat d'ecran : la session du plan
 // de travail (Pont/PlanTravailPalette.cs) lui passe ce qu'elle seule sait
 // (le login, l'arbre ouvert, les dossiers valides au controle final) et en
-// fait la vue. Les donnees sont celles du jeu de demonstration : la meme
-// file de demandes que l'ecran Demandes, le meme courrier que l'Arrivee, les
+// fait la vue. Sans serveur, les donnees sont celles du jeu de demonstration : la
+// meme file de demandes que l'ecran Demandes, le meme courrier que l'Arrivee, les
 // memes actes que les Actes numerises, le meme journal que la tuile Activite.
+// Avec un serveur, rien du jeu : seules les affaires que la base a rendues (lot 46).
 // ============================================================
 
 /// <summary>
@@ -29,7 +30,8 @@ namespace RigV3Desktop;
 /// </summary>
 /// <param name="Nature">« dem » demande, « aff » affaire, « cou » courrier, « doc » acte numerise.</param>
 /// <param name="Numero">Le numero affiche en tete de ligne.</param>
-/// <param name="Cle">Le dossier qu'ouvre la ligne ; vide = l'ecran <paramref name="Ecran"/>.</param>
+/// <param name="Cle">Le dossier qu'ouvre la ligne -- une demande de la base s'ouvre elle-meme : sa cle est son numero (lot 48) ; vide =
+/// l'ecran <paramref name="Ecran"/>.</param>
 /// <param name="Ton">Couleur de la pastille d'etat : « al » (alerte), « ok », ou vide.</param>
 /// <param name="Filet">Statut du filet de gauche (classes rig-filet-v--*).</param>
 /// <param name="Qui">L'agent qui s'en occupe (« C. BENIER ») ; vide = personne.</param>
@@ -42,6 +44,13 @@ public sealed record LigneTravail(string Nature, string Numero, string Cle, stri
 
 /// <summary>Une affaire du fonds interrogeable (le plan de travail tient la liste).</summary>
 public sealed record AffairePalette(string Numero, string Objet, string Siren, string Type, string Statut);
+
+/// <summary>Une demande de la base du greffe, telle que sa fiche la rend (TRA-001) : la palette la trouve par son numero tape (lot 48).</summary>
+/// <param name="Dossier">Le n° du dossier affecte ; vide sans dossier.</param>
+/// <param name="Traitement">Le libelle de son traitement (« DCA depot des comptes annuels »).</param>
+/// <param name="Etat">Le code de son etat (v2.ETAT_DEMANDE : « V » validee) ; <paramref name="EtatLibelle"/>, son libelle.</param>
+public sealed record DemandePalette(string Numero, string Nom, string Dossier, string Traitement, string Etat, string EtatLibelle,
+                                    DateTime? Creation);
 
 /// <summary>Un passage trouve dans le TEXTE d'une piece de l'arbre.</summary>
 /// <param name="Chemin">Les libelles depuis la racine (exclue) : il deplie l'arbre jusqu'a la piece.</param>
@@ -90,17 +99,23 @@ public static partial class RecherchePalette
     /// </summary>
     /// <param name="estValide">Le controle final du plan de travail : une demande
     /// validee y est terminee, quel que soit l'etat qu'elle porte.</param>
+    /// <param name="demonstration">Sans serveur (vrai) : la file de demandes, le courrier et les actes du jeu de demonstration
+    /// s'ajoutent aux affaires. Avec un serveur (faux) : seules les affaires passees, celles que la base a rendues -- aucune ligne
+    /// du jeu (TRA-008 CA05, lot 46 du plan-78e3a1ea).</param>
+    /// <param name="demandesDeLaBase">Les demandes que la base a rendues pour le numero tape (lot 48) ; chacune ouvre elle-meme.</param>
     public static LigneTravail[] Travail(string texte, IEnumerable<AffairePalette> affaires,
-                                         Func<string, bool> estValide)
+                                         Func<string, bool> estValide, bool demonstration = true,
+                                         IEnumerable<DemandePalette>? demandesDeLaBase = null)
     {
-        var demandes = JeuDemo.Demandes.Select(d => DeDemande(d, estValide(d.Dossier))).ToList();
+        var demandes = (demonstration ? JeuDemo.Demandes.Select(d => DeDemande(d, estValide(d.Dossier))) : [])
+            .Concat(demandesDeLaBase?.Select(DeLaBase) ?? []).ToList();
         // Une affaire qui est aussi une demande de la file n'apparait qu'une
         // fois : la demande dit deja qui s'en occupe et ou en est le delai.
         var numerosDemandes = demandes.Select(l => l.Numero).ToHashSet(StringComparer.Ordinal);
         var toutes = demandes
             .Concat(affaires.Where(a => !numerosDemandes.Contains(a.Numero)).Select(DeAffaire))
-            .Concat(JeuDemo.Arrivees.Select(DuCourrier))
-            .Concat(JeuDemo.Actes.Select(DeLActe));
+            .Concat(demonstration ? JeuDemo.Arrivees.Select(DuCourrier) : [])
+            .Concat(demonstration ? JeuDemo.Actes.Select(DeLActe) : []);
 
         var gardees = string.IsNullOrWhiteSpace(texte)
             ? toutes.Where(l => l.EnCours)
@@ -203,6 +218,22 @@ public static partial class RecherchePalette
                   d.Utilisateur, d.Creation2, 1, jours,
                   reste == 0 ? "Dernier jour du delai legal" : $"Reste {Jours(reste)} sur le delai legal",
                   d.Siren, true);
+    }
+
+    /// <summary>Une demande de la base (lot 48) : elle s'ouvre elle-meme dans l'ecran Demandes (sa cle est son numero) ; terminee si elle est
+    /// validee, a traiter sinon. Ni agent ni delai : sa fiche ne dit pas qui la traite au sens de « A moi », ni son delai legal.</summary>
+    private static LigneTravail DeLaBase(DemandePalette d)
+    {
+        var validee = d.Etat == "V";
+        var jours = d.Creation is { } creee ? (int)(DateTime.Today - creee.Date).TotalDays : -1;
+        string[] morceaux =
+        [
+            d.Creation is { } le ? "Demande du " + le.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "Demande",
+            d.Traitement, d.Dossier.Length > 0 ? "Dossier " + d.Dossier : "",
+        ];
+        return new("dem", d.Numero, d.Numero, "PROC_DEMANDE", d.Nom, string.Join(" · ", morceaux.Where(m => m.Length > 0)), d.EtatLibelle,
+                   validee ? "ok" : "", validee ? "ok" : "action", "", d.Creation ?? DateTime.Today, validee ? Termine : 1, jours, null, "",
+                   !validee);
     }
 
     private static LigneTravail DeAffaire(AffairePalette a)

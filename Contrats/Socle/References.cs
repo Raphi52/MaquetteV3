@@ -78,8 +78,9 @@ public sealed record ValeurReference(string Code, string Libelle, bool Saisissab
 public sealed record ListeReference(string Liste, string Libelle, ValeurReference[] Valeurs, string? Message);
 
 /// <summary>Une liste du catalogue et sa reprise dans la base du greffe (SED-019).</summary>
-/// <param name="Table">La table de RIG v2 qui la porte (schema v2 de la base V3).</param>
-/// <param name="Repris">La table est dans la base du greffe.</param>
+/// <param name="Table">La table de RIG v2 d'ou vient la liste (CIVILITE, PC_ETAT...).</param>
+/// <param name="Repris">Ses valeurs sont dans la base du greffe : une liste de ref, remplie par l'import ; une table encore lue dans le
+/// schema v2 (PC_ETAT, DEMAT_CFEC_AJMJ_TYPE_DEPOT), presente.</param>
 /// <param name="Tenue">Qui la tient : « équipe Amitel », « greffe » ou « greffe, en modification seule ».</param>
 public sealed record ReferentielRepris(string Liste, string Libelle, string Table, bool Repris, int Valeurs, int Saisissables, string Tenue);
 

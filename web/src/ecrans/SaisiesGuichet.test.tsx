@@ -34,7 +34,7 @@ describe('Arrivée', () => {
         types: [{ reference: 'IMM', nom: 'Immatriculation', numerisation: true }, { reference: 'DIV', nom: 'Divers', numerisation: false }] }),
       'EcranArrivee.EnregistrerPli': () => reponse,
     })
-    return { ...monterAvecSaisie(<EcranArrivee ouvrirDossier={() => {}} />), pont, repondre: (r: unknown) => { reponse = r } }
+    return { ...monterAvecSaisie(<EcranArrivee ouvrirDemande={() => {}} />), pont, repondre: (r: unknown) => { reponse = r } }
   }
   const expediteur = () => screen.getByPlaceholderText<HTMLInputElement>('expediteur')
 

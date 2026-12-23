@@ -546,24 +546,24 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
     /// <summary>Le mode d'une détention (MODCTRLBE, OPE_MODALITES_CONTROLE.cs:81-111) : directe (DIRECT), en indivision (INDIVI) ou par des
     /// personnes morales (PM).</summary>
-    private enum ModeDetention { Directe, Indivision, PersonneMorale }
+    internal enum ModeDetention { Directe, Indivision, PersonneMorale }
 
     /// <summary>La nature d'une détention (BeHelper.cs:158-185) : pleine propriété (_plein), nue-propriété (_nue) ou usufruit (_usu, droits de vote
     /// seulement : le capital n'a pas de colonne _usu).</summary>
-    private enum NatureDetention { PleinePropriete, NuePropriete, Usufruit }
+    internal enum NatureDetention { PleinePropriete, NuePropriete, Usufruit }
 
     /// <summary>Une part saisie d'un bénéficiaire (« Modalités de détention ») : son mode, sa nature, et les pourcentages du capital et des droits
     /// de vote qu'elle porte (le total du bénéficiaire l'inclut). RIG v2 n'en garde que ces pourcentages (diversBE.cs:122-126) : ni dénomination,
     /// ni SIREN, ni siège -- 0 des 74 535 modalités de RIG_DEV (BENMC_DENOMINATION est la société de gestion d'un placement collectif,
     /// OPE_MODALITES_CONTROLE.cs:174).</summary>
-    private sealed record Detention(ModeDetention Mode, NatureDetention Nature, double? Capital, double? Votes);
+    internal sealed record Detention(ModeDetention Mode, NatureDetention Nature, double? Capital, double? Votes);
 
     /// <summary>Le libellé d'une part, tel que l'agent le saisit et que les refus le rappellent.</summary>
     private static string Libelle(ModeDetention mode, NatureDetention nature) =>
         (mode switch { ModeDetention.Directe => "directe", ModeDetention.Indivision => "indivision", _ => "personne morale" }) + " ; " +
         (nature switch { NatureDetention.PleinePropriete => "pleine propriété", NatureDetention.NuePropriete => "nue-propriété", _ => "usufruit" });
 
-    private static ModeDetention? LireMode(string texte) => texte.Trim().ToLowerInvariant() switch
+    internal static ModeDetention? LireMode(string texte) => texte.Trim().ToLowerInvariant() switch
     {
         "directe" or "direct" => ModeDetention.Directe,
         "indivision" => ModeDetention.Indivision,
@@ -571,7 +571,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         _ => null,
     };
 
-    private static NatureDetention? LireNature(string texte) => texte.Trim().ToLowerInvariant().Replace('é', 'e').Replace('-', ' ') switch
+    internal static NatureDetention? LireNature(string texte) => texte.Trim().ToLowerInvariant().Replace('é', 'e').Replace('-', ' ') switch
     {
         "pleine propriete" or "pleine" => NatureDetention.PleinePropriete,
         "nue propriete" or "nue" => NatureDetention.NuePropriete,
@@ -1644,39 +1644,8 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                 }), ct);
                 if (modalites)
                 {
-                    // La pleine propriete directe est le total moins les parts saisies (aucune n'est comptee deux fois) ; vide quand il n'en reste
-                    // rien, comme RIG v2 (542 des 630 modalites IND_PM des B1_C de RIG_DEV depuis 2025 n'ont pas de part directe).
-                    static double? Reste(double? total, double? saisies) => saisies is null ? total : total is { } t && Math.Round(t - saisies.Value, 2) is > 0 and var r ? r : null;
-                    // Chaque part saisie dans sa colonne (OPE_MODALITES_CONTROLE.cs:81-111), et le total de son mode (INDIVI_total, PM_total : la
-                    // somme de ses natures, comme RIG_DEV -- D2607501218 : CAP_PM_total 48,51 = plein 23,77 + nue 24,74 ; D2420100981 : DV_INDIVI_total
-                    // 2 = plein 2). Rien n'est ecrit pour un mode sans part (null, comme RIG v2).
-                    double? Part(ModeDetention mode, NatureDetention nature, bool capital) =>
-                        parts.FirstOrDefault(p => p.Mode == mode && p.Nature == nature) is { } p ? (capital ? p.Capital : p.Votes) : null;
-                    double? TotalMode(ModeDetention mode, bool capital) => Somme(parts.Where(p => p.Mode == mode).Select(p => capital ? p.Capital : p.Votes));
-                    await geste.InsererAsync("v2.BEN_EFFEC_MODAL_CTRL", "BENMC_ID_BENMC", new Dictionary<string, object?>
-                    {
-                        ["BENMC_ID_BENEF"] = idBeneficiaire, ["BENMC_CAPITAL_PCT_TOTAL"] = b.Capital, ["BENMC_DROITVOTE_PCT_TOTAL"] = b.Votes,
-                        ["BENMC_CAP_DIRECT_plein"] = Reste(b.Capital, Somme(parts.Select(p => p.Capital))),
-                        ["BENMC_DV_DIRECT_plein"] = Reste(b.Votes, Somme(parts.Select(p => p.Votes))),
-                        ["BENMC_POUVOIRNR"] = false, ["BENMC_POUVOIRAUTRE"] = false, ["BENMC_REPLEGAL"] = false, ["BENMC_DETER_DECI_AG_SD"] = false,
-                        ["BENMC_CAP_DIRECT_nue"] = Part(ModeDetention.Directe, NatureDetention.NuePropriete, true),
-                        ["BENMC_DV_DIRECT_nue"] = Part(ModeDetention.Directe, NatureDetention.NuePropriete, false),
-                        ["BENMC_DV_DIRECT_usu"] = Part(ModeDetention.Directe, NatureDetention.Usufruit, false),
-                        ["BENMC_CAP_INDIVI_total"] = TotalMode(ModeDetention.Indivision, true),
-                        ["BENMC_CAP_INDIVI_plein"] = Part(ModeDetention.Indivision, NatureDetention.PleinePropriete, true),
-                        ["BENMC_CAP_INDIVI_nue"] = Part(ModeDetention.Indivision, NatureDetention.NuePropriete, true),
-                        ["BENMC_DV_INDIVI_total"] = TotalMode(ModeDetention.Indivision, false),
-                        ["BENMC_DV_INDIVI_plein"] = Part(ModeDetention.Indivision, NatureDetention.PleinePropriete, false),
-                        ["BENMC_DV_INDIVI_nue"] = Part(ModeDetention.Indivision, NatureDetention.NuePropriete, false),
-                        ["BENMC_DV_INDIVI_usu"] = Part(ModeDetention.Indivision, NatureDetention.Usufruit, false),
-                        ["BENMC_CAP_PM_total"] = TotalMode(ModeDetention.PersonneMorale, true),
-                        ["BENMC_CAP_PM_plein"] = Part(ModeDetention.PersonneMorale, NatureDetention.PleinePropriete, true),
-                        ["BENMC_CAP_PM_nue"] = Part(ModeDetention.PersonneMorale, NatureDetention.NuePropriete, true),
-                        ["BENMC_DV_PM_total"] = TotalMode(ModeDetention.PersonneMorale, false),
-                        ["BENMC_DV_PM_plein"] = Part(ModeDetention.PersonneMorale, NatureDetention.PleinePropriete, false),
-                        ["BENMC_DV_PM_nue"] = Part(ModeDetention.PersonneMorale, NatureDetention.NuePropriete, false),
-                        ["BENMC_DV_PM_usu"] = Part(ModeDetention.PersonneMorale, NatureDetention.Usufruit, false),
-                    }.Where(v => colModal.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+                    var modalitesBe = new Dictionary<string, object?>(LigneModalites(b.Capital, b.Votes, parts)) { ["BENMC_ID_BENEF"] = idBeneficiaire };
+                    await geste.InsererAsync("v2.BEN_EFFEC_MODAL_CTRL", "BENMC_ID_BENMC", modalitesBe.Where(v => colModal.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
                 }
             }
         }
@@ -2529,8 +2498,46 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         return new AdresseReprise(null, null, lignes[0], lignes.Length > 2 ? string.Join(" ", lignes[1..^1]) : null, lignes[^1][..5], lignes[^1][5..].Trim());
     }
 
+    /// <summary>La ligne BEN_EFFEC_MODAL_CTRL d'un beneficiaire : son total et ses parts, chacune dans sa colonne (sans l'identifiant du beneficiaire).</summary>
+    internal static Dictionary<string, object?> LigneModalites(double? capitalTotal, double? votesTotal, IReadOnlyList<Detention> parts)
+    {
+        // La pleine propriete directe est le total moins les parts saisies (aucune n'est comptee deux fois) ; vide quand il n'en reste
+        // rien, comme RIG v2 (542 des 630 modalites IND_PM des B1_C de RIG_DEV depuis 2025 n'ont pas de part directe).
+        static double? Reste(double? total, double? saisies) => saisies is null ? total : total is { } t && Math.Round(t - saisies.Value, 2) is > 0 and var r ? r : null;
+        // Chaque part saisie dans sa colonne (OPE_MODALITES_CONTROLE.cs:81-111), et le total de son mode (INDIVI_total, PM_total : la
+        // somme de ses natures, comme RIG_DEV -- D2607501218 : CAP_PM_total 48,51 = plein 23,77 + nue 24,74 ; D2420100981 : DV_INDIVI_total
+        // 2 = plein 2). Rien n'est ecrit pour un mode sans part (null, comme RIG v2).
+        double? Part(ModeDetention mode, NatureDetention nature, bool capital) =>
+            parts.FirstOrDefault(p => p.Mode == mode && p.Nature == nature) is { } p ? (capital ? p.Capital : p.Votes) : null;
+        double? TotalMode(ModeDetention mode, bool capital) => Somme(parts.Where(p => p.Mode == mode).Select(p => capital ? p.Capital : p.Votes));
+        return new Dictionary<string, object?>
+        {
+            ["BENMC_CAPITAL_PCT_TOTAL"] = capitalTotal, ["BENMC_DROITVOTE_PCT_TOTAL"] = votesTotal,
+            ["BENMC_CAP_DIRECT_plein"] = Reste(capitalTotal, Somme(parts.Select(p => p.Capital))),
+            ["BENMC_DV_DIRECT_plein"] = Reste(votesTotal, Somme(parts.Select(p => p.Votes))),
+            ["BENMC_POUVOIRNR"] = false, ["BENMC_POUVOIRAUTRE"] = false, ["BENMC_REPLEGAL"] = false, ["BENMC_DETER_DECI_AG_SD"] = false,
+            ["BENMC_CAP_DIRECT_nue"] = Part(ModeDetention.Directe, NatureDetention.NuePropriete, true),
+            ["BENMC_DV_DIRECT_nue"] = Part(ModeDetention.Directe, NatureDetention.NuePropriete, false),
+            ["BENMC_DV_DIRECT_usu"] = Part(ModeDetention.Directe, NatureDetention.Usufruit, false),
+            ["BENMC_CAP_INDIVI_total"] = TotalMode(ModeDetention.Indivision, true),
+            ["BENMC_CAP_INDIVI_plein"] = Part(ModeDetention.Indivision, NatureDetention.PleinePropriete, true),
+            ["BENMC_CAP_INDIVI_nue"] = Part(ModeDetention.Indivision, NatureDetention.NuePropriete, true),
+            ["BENMC_DV_INDIVI_total"] = TotalMode(ModeDetention.Indivision, false),
+            ["BENMC_DV_INDIVI_plein"] = Part(ModeDetention.Indivision, NatureDetention.PleinePropriete, false),
+            ["BENMC_DV_INDIVI_nue"] = Part(ModeDetention.Indivision, NatureDetention.NuePropriete, false),
+            ["BENMC_DV_INDIVI_usu"] = Part(ModeDetention.Indivision, NatureDetention.Usufruit, false),
+            ["BENMC_CAP_PM_total"] = TotalMode(ModeDetention.PersonneMorale, true),
+            ["BENMC_CAP_PM_plein"] = Part(ModeDetention.PersonneMorale, NatureDetention.PleinePropriete, true),
+            ["BENMC_CAP_PM_nue"] = Part(ModeDetention.PersonneMorale, NatureDetention.NuePropriete, true),
+            ["BENMC_DV_PM_total"] = TotalMode(ModeDetention.PersonneMorale, false),
+            ["BENMC_DV_PM_plein"] = Part(ModeDetention.PersonneMorale, NatureDetention.PleinePropriete, false),
+            ["BENMC_DV_PM_nue"] = Part(ModeDetention.PersonneMorale, NatureDetention.NuePropriete, false),
+            ["BENMC_DV_PM_usu"] = Part(ModeDetention.PersonneMorale, NatureDetention.Usufruit, false),
+        };
+    }
+
     /// <summary>Un pourcentage saisi (0 a 100, virgule ou point, « % » accepte) : vrai s'il est lisible ou vide ; <paramref name="valeur"/> reste null s'il est vide.</summary>
-    private static bool PourcentageValide(string texte, out double? valeur)
+    internal static bool PourcentageValide(string texte, out double? valeur)
     {
         valeur = null;
         if (texte.Length == 0) return true;

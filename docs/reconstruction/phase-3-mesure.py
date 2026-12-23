@@ -50,8 +50,9 @@ for doc in notices:
                 ambigus.append((os.path.basename(doc), m.group(1), ligne[:90]))
 
 cites = {}
+# binverif : la sortie de tests.ps1 (un exe par banc) ; un binaire perime y garderait la citation d'un critere retire du source (lot 38).
 bancs = [p for p in glob.glob(os.path.join(depot, 'tests/**/*'), recursive=True)
-         if os.path.isfile(p) and not re.search(r'[\\/](bin|obj|node_modules)[\\/]', p)]
+         if os.path.isfile(p) and not re.search(r'[\\/](bin|obj|node_modules|binverif)[\\/]', p)]
 bancs += glob.glob(os.path.join(depot, 'web/src/**/*.test.tsx'), recursive=True)
 for p in bancs:
     try:

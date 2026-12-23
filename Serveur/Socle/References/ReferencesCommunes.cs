@@ -9,23 +9,36 @@ namespace RigV3.Serveur.Socle.References;
 /// LA LECTURE DES LISTES DE REFERENCE, commune a tous les domaines (TRA-022, TRA-023, SED-019 ; lot 4 du plan-78e3a1ea). Les routes de
 /// <see cref="ModuleReferences"/> l'appellent ; un ecrivain d'un domaine aussi, DANS sa transaction (<paramref name="tx"/> des methodes),
 /// pour controler l'adresse ou l'identite qu'il enregistre (<see cref="ControlerAsync"/>) ou imprimer une valeur (<see cref="PourEditionAsync"/>),
-/// au lieu de relire chacun v2.CIVILITE, v2.PAYS ou v2.COMMUNE a sa facon.
+/// au lieu de relire chacun la civilite, le pays ou la commune a sa facon.
 /// SOURCES V2 : la saisie d'adresse commune, RCS\DLL\RigAdresse\frmSaisieAdresseRig.cs (sa liste postale : la procedure RigChargerCodePostal,
-/// RigDatabase\dbo\Stored Procedures, sur le fichier des communes de La Poste, que la V3 lit dans v2.COMMUNE comme
-/// EcrivainInscriptionsEndettement.HorsRessortAsync) ; la saisie d'identite, RIG\DLL\Processus\PROC_BE\OPE_IDENTITE.cs (DoVerifier, :69-95) ;
-/// les listes des tables de reference, PROC_GTABREF\Model\FactoryHelper.cs (TEXTE_REQUETE_VALEUR, :4-9).
+/// RigDatabase\dbo\Stored Procedures, sur le fichier des communes de La Poste) ; la saisie d'identite, RIG\DLL\Processus\PROC_BE\OPE_IDENTITE.cs
+/// (DoVerifier, :69-95) ; les listes des tables de reference, PROC_GTABREF\Model\FactoryHelper.cs (TEXTE_REQUETE_VALEUR, :4-9).
+/// LA BASE V3 (lot 40, 22/12/2026) : les listes communes et les communes au modele cible (ref.Civilite... ref.Commune, REF-002_modele-cible.sql,
+/// remplies par l'import) ; les etats de PC et les types de depot AJMJ, sans table neuve, dans le schema v2 (<see cref="CatalogueReferences"/>).
 /// </summary>
 public static class ReferencesCommunes
 {
-    /// <summary>Les colonnes de v2.<paramref name="table"/> (vide : la table n'est pas dans la base du greffe).</summary>
-    internal static async Task<HashSet<string>> ColonnesAsync(SqlConnection cn, SqlTransaction? tx, string table, CancellationToken ct)
+    /// <summary>Les colonnes de la table <paramref name="source"/>, nommee avec son schema (vide : la table n'est pas dans la base du greffe).</summary>
+    internal static async Task<HashSet<string>> ColonnesAsync(SqlConnection cn, SqlTransaction? tx, string source, CancellationToken ct)
     {
         var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using var cmd = new SqlCommand("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@t)", cn, tx);
-        cmd.Parameters.AddWithValue("@t", $"v2.{table}");
+        cmd.Parameters.AddWithValue("@t", source);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
         return colonnes;
+    }
+
+    /// <summary>
+    /// La liste est-elle reprise dans la base du greffe ? Une liste de codes de ref (sa table, creee par REF-002, est dans toute base V3) : si
+    /// l'import y a mis ses valeurs. Une table du schema v2 (recopiee telle quelle) : si elle est dans la base.
+    /// </summary>
+    internal static async Task<bool> RepriseAsync(SqlConnection cn, SqlTransaction? tx, ListeRef l, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(l.EstRef ? $"SELECT CASE WHEN EXISTS (SELECT 1 FROM {l.Source}) THEN 1 ELSE 0 END"
+                                                      : "SELECT CASE WHEN OBJECT_ID(@t, N'U') IS NULL THEN 0 ELSE 1 END", cn, tx);
+        cmd.Parameters.AddWithValue("@t", l.Source);
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) == 1;
     }
 
     /// <summary>Un texte sans casse ni accents, pour comparer une saisie a une liste.</summary>
@@ -53,9 +66,10 @@ public static class ReferencesCommunes
                                                         CancellationToken ct, string? code = null)
     {
         if (CatalogueReferences.Trouver(liste) is not { } l) return new ListeReference(liste, "", [], CatalogueReferences.Inconnue(liste));
-        var colonnes = await ColonnesAsync(cn, tx, l.Table, ct);
-        if (colonnes.Count == 0) return new ListeReference(l.Nom, l.Libelle, [], CatalogueReferences.NonReprise(l));
-        string Ou(string? c) => c is not null && colonnes.Contains(c) ? c : "NULL";
+        // Une table du schema v2 a les colonnes de la base de son greffe ; une liste de ref, toutes celles que le catalogue nomme (REF-002).
+        var colonnes = l.EstRef ? null : await ColonnesAsync(cn, tx, l.Source, ct);
+        if (colonnes is { Count: 0 }) return new ListeReference(l.Nom, l.Libelle, [], CatalogueReferences.NonReprise(l));
+        string Ou(string? c) => c is not null && (colonnes is null || colonnes.Contains(c)) ? c : "NULL";
         var statistiques = l.Nom == ListesReference.EtatsPc ? Ou("R_PCETAT_REGIME_PC_STATS") : "NULL";
         var filtre = new List<string>();
         if (!avecNonSaisissables) filtre.Add($"{l.Saisie} = 1");
@@ -63,7 +77,7 @@ public static class ReferencesCommunes
         var sql = $"""
             SELECT {l.Valeur}, ISNULL({l.LibelleEcran}, ''), CONVERT(bit, ISNULL({l.Saisie}, 0)), {Ou(l.Abrege)}, {Ou(l.Simplifie)}, {Ou(l.Developpe)},
                    {Ou(l.Majuscule)}, {statistiques}
-            FROM v2.{l.Table} {(filtre.Count > 0 ? "WHERE " + string.Join(" AND ", filtre) : "")}
+            FROM {l.Source} {(filtre.Count > 0 ? "WHERE " + string.Join(" AND ", filtre) : "")}
             ORDER BY {(avecNonSaisissables ? l.Valeur : l.LibelleEcran)}
             """;
         var valeurs = new List<ValeurReference>();
@@ -82,6 +96,9 @@ public static class ReferencesCommunes
                 });
             }
         }
+        // Rien de lu dans une liste de ref : vide, l'import ne l'a pas reprise ; sinon, aucune valeur ne repond (saisie seule, code absent).
+        if (valeurs.Count == 0 && l.EstRef && !await RepriseAsync(cn, tx, l, ct))
+            return new ListeReference(l.Nom, l.Libelle, [], CatalogueReferences.NonReprise(l));
         if (!string.IsNullOrWhiteSpace(texte))
         {
             var cherche = Plat(texte);
@@ -104,11 +121,10 @@ public static class ReferencesCommunes
         var listes = new List<ReferentielRepris>();
         foreach (var l in CatalogueReferences.Listes)
         {
-            var (repris, valeurs, saisissables) = (false, 0, 0);
-            if ((await ColonnesAsync(cn, null, l.Table, ct)).Count > 0)
+            var (repris, valeurs, saisissables) = (await RepriseAsync(cn, null, l, ct), 0, 0);
+            if (repris)
             {
-                repris = true;
-                await using var cmd = new SqlCommand($"SELECT COUNT(*), ISNULL(SUM(CASE WHEN {l.Saisie} = 1 THEN 1 ELSE 0 END), 0) FROM v2.{l.Table}", cn);
+                await using var cmd = new SqlCommand($"SELECT COUNT(*), ISNULL(SUM(CASE WHEN {l.Saisie} = 1 THEN 1 ELSE 0 END), 0) FROM {l.Source}", cn);
                 await using var r = await cmd.ExecuteReaderAsync(ct);
                 await r.ReadAsync(ct);
                 (valeurs, saisissables) = (r.GetInt32(0), r.GetInt32(1));
@@ -123,8 +139,8 @@ public static class ReferencesCommunes
     /// <summary>
     /// La liste postale de RigChargerCodePostal : les communes dont le code postal COMMENCE par celui saisi (deux caracteres au moins :
     /// frmSaisieAdresseRig.cs:143), en France seulement (:131, :143), sans les communes perimees (« HXCOM_ACTUAL &lt;&gt; 2 et 3 » : ici
-    /// R_COMMUNE_CODE_PERIME), sans doublon, par nom, affichees « NOM (CODE POSTAL) » ; au ressort du greffe seul sur demande
-    /// (@codeGreffeRessort : R_COMMUNE_CODE_GREFFE).
+    /// ref.Commune.EstPerime, R_COMMUNE_CODE_PERIME de RIG v2), sans doublon, par nom (en majuscules), affichees « NOM (CODE POSTAL) » ; au
+    /// ressort du greffe seul sur demande (@codeGreffeRessort : ref.Commune.CodeGreffe).
     /// </summary>
     public static async Task<CommunesTrouvees> CommunesAsync(SqlConnection cn, SqlTransaction? tx, CommunesDemandees q, string codeGreffe, CancellationToken ct)
     {
@@ -132,17 +148,11 @@ public static class ReferencesCommunes
         if (pays != RoutesReferences.France) return new CommunesTrouvees([], "La liste postale ne couvre que la France : saisissez la commune.");
         var cp = (q.CodePostal ?? "").Trim();
         if (cp.Length < 2) return new CommunesTrouvees([], "Saisissez au moins les deux premiers chiffres du code postal.");
-        var colonnes = await ColonnesAsync(cn, tx, "COMMUNE", ct);
-        if (colonnes.Count == 0)
-            return new CommunesTrouvees([], "La liste des communes (COMMUNE) n'est pas reprise dans la base de ce greffe.");
-        var nom = colonnes.Contains("R_COMMUNE_COMMUNE_MAJ")
-            ? "ISNULL(NULLIF(RTRIM(R_COMMUNE_COMMUNE_MAJ), ''), UPPER(RTRIM(R_COMMUNE_COMMUNE)))" : "UPPER(RTRIM(R_COMMUNE_COMMUNE))";
-        var departement = colonnes.Contains("R_COMMUNE_DEPARTEMENT") ? "ISNULL(RTRIM(R_COMMUNE_DEPARTEMENT), '')" : "LEFT(RTRIM(R_COMMUNE_CODE_POSTAL), 2)";
-        var actuelles = colonnes.Contains("R_COMMUNE_CODE_PERIME") ? "AND ISNULL(R_COMMUNE_CODE_PERIME, 0) = 0" : "";
         var sql = $"""
-            SELECT DISTINCT {nom}, RTRIM(R_COMMUNE_CODE_POSTAL), RTRIM(R_COMMUNE_CODE_INSEE), {departement}
-            FROM v2.COMMUNE
-            WHERE R_COMMUNE_CODE_POSTAL LIKE @cp + '%' {actuelles} {(q.RessortSeulement ? "AND R_COMMUNE_CODE_GREFFE = @g" : "")}
+            SELECT DISTINCT ISNULL(NULLIF(RTRIM(NomMajuscule), N''), UPPER(RTRIM(Nom))), RTRIM(CodePostal), ISNULL(RTRIM(CodeInsee), N''),
+                   ISNULL(RTRIM(Departement), N'')
+            FROM ref.Commune
+            WHERE CodePostal LIKE @cp + N'%' AND EstPerime = 0 {(q.RessortSeulement ? "AND CodeGreffe = @g" : "")}
             ORDER BY 1, 2
             """;
         var communes = new List<CommuneReference>();
@@ -157,8 +167,17 @@ public static class ReferencesCommunes
                 communes.Add(new CommuneReference(n, c, r.GetString(2), r.GetString(3), $"{n} ({c})"));
             }
         }
+        if (communes.Count == 0 && !await CommunesRepriseAsync(cn, tx, ct))
+            return new CommunesTrouvees([], "La liste des communes (COMMUNE) n'est pas reprise dans la base de ce greffe.");
         return new CommunesTrouvees([.. communes], communes.Count == 0
             ? $"Aucune commune {(q.RessortSeulement ? "du ressort du greffe " : "")}pour le code postal {cp}." : null);
+    }
+
+    /// <summary>La liste des communes est reprise quand l'import a rempli ref.Commune (REF-002 la cree dans toute base V3).</summary>
+    private static async Task<bool> CommunesRepriseAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT CASE WHEN EXISTS (SELECT 1 FROM ref.Commune) THEN 1 ELSE 0 END", cn, tx);
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) == 1;
     }
 
     // ================================================================== TRA-023 : le controle d'une adresse et d'une identite
@@ -293,11 +312,8 @@ public static class ReferencesCommunes
     /// comme ULT_COMBO_COMMUNE_NAISSANCE._GetIdValeurFind, :67-73).</summary>
     private static async Task<List<string>> DepartementsDeAsync(SqlConnection cn, SqlTransaction? tx, string commune, CancellationToken ct)
     {
-        var colonnes = await ColonnesAsync(cn, tx, "COMMUNE", ct);
-        if (colonnes.Count == 0 || !colonnes.Contains("R_COMMUNE_DEPARTEMENT")) return [];
-        var maj = colonnes.Contains("R_COMMUNE_COMMUNE_MAJ") ? " OR UPPER(RTRIM(R_COMMUNE_COMMUNE_MAJ)) = UPPER(@n)" : "";
-        await using var cmd = new SqlCommand($"""
-            SELECT DISTINCT RTRIM(R_COMMUNE_DEPARTEMENT) FROM v2.COMMUNE WHERE UPPER(RTRIM(R_COMMUNE_COMMUNE)) = UPPER(@n){maj}
+        await using var cmd = new SqlCommand("""
+            SELECT DISTINCT RTRIM(Departement) FROM ref.Commune WHERE UPPER(RTRIM(Nom)) = UPPER(@n) OR UPPER(RTRIM(NomMajuscule)) = UPPER(@n)
             """, cn, tx);
         cmd.Parameters.AddWithValue("@n", commune.Trim());
         var departements = new List<string>();

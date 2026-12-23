@@ -79,7 +79,7 @@ Sources V2 lues : `D:\RigApplication\Source` ; en lecture seule sur `SQL-DEV\DEV
 | CA02 | Un n° de procédure collective la trouve ; elle s'ouvre par son numéro | idem |
 | CA03 | Un n° d'affaire la trouve (demandes, qui la tient) ; elle s'ouvre par son instance, sinon par le dossier de sa demande la plus récente, sinon rien (on copie son numéro) | `RECHAFF` (`NoAffaire`) |
 | CA04 | À partir de trois caractères, le nom trouve instances et procédures (dix au plus par nature) ; un caractère : un n° d'affaire seulement | — |
-| CA05 | La palette (Ctrl K, tout écran) montre l'onglet « Dossiers et affaires » quand la base trouve, et Entrée ouvre la page | — |
+| CA05 | La palette (Ctrl K, tout écran) montre l'onglet « Dossiers et affaires » quand la base trouve, et Entrée ouvre la page ; branchée à la base, elle et la page « Recherche » ne montrent rien de la démonstration (lot 46, à recaler sur le carnet) | — |
 
 Le **dossier RCS** (n° de gestion, SIREN) était déjà trouvé par la palette (`Pont\PlanTravailPalette.cs`, écran « Dossier RCS ») :
 la route `trouver` ne le redemande pas.
@@ -151,8 +151,8 @@ n'a pas `LIBAFFAIRE`). Images relues :
   propres dossiers » écarte donc les verrous de R. VILAIN, pas ceux de l'agent. Le login de la session est attendu à sa place. **Corrigé au lot 36** (section suivante).
 - La palette, **sans texte tapé**, liste « À traiter maintenant » des demandes de la démonstration (004151 « Depot de bilan - TRANSNORD
   SA », « Raphael a validé… ») même branchée au serveur : `Pont\PlanTravail.cs:1360-1368` ajoute `FondsDemo` au fonds lu (commentaire :
-  « la démonstration reste l'affaire cherchée par défaut »). Dès qu'on tape, les résultats sont ceux de la base. À trancher : retirer la
-  démonstration quand le serveur répond.
+  « la démonstration reste l'affaire cherchée par défaut »). Dès qu'on tape, les résultats sont ceux de la base. **Corrigé au lot 46**
+  (section « La palette branchée à la base »).
 
 ## « Mon login » part de l'agent connecté (lot 36, 22/12/2026 — TRA-007 CA06)
 
@@ -202,6 +202,61 @@ jeu en place tel quel.
   `EcritureRequisitions.cs:212`, `CreationV2.cs:418`, `EditionsV2.cs:82`, `PlisArrivee.cs:293`…). `EstAMoi` reconnaît les deux.
 - En démonstration, le champ part du compte de départ (rvilain). Il ne suit pas le login choisi dans le sélecteur : `Accueil.LoginCourant`
   est propre à la fenêtre, alors que le pont des écrans est statique. C'était déjà le cas avant ce lot.
+
+## La palette branchée à la base ne montre plus la démonstration (lot 46, 22/12/2026 — TRA-008 CA05)
+
+Objection du juge final : branchée au vrai serveur, la palette (Ctrl K, `web\src\composants\Palette.tsx`) montrait encore
+« 004151 Dépôt de bilan – TRANSNORD SA » et « Raphael a validé… ». Causes lues dans le code : `Fonds` ajoutait toujours `FondsDemo`
+(`Pont\PlanTravail.cs`), et `Recherche` (`Pont\PlanTravailPalette.cs`) prenait le travail (demandes, courrier, actes), les agents,
+l'activité et le bilan dans `JeuDemo` et `JournalActions`, et cherchait les pièces dans l'arbre de démonstration de la première affaire
+du fonds (`ArbreDemo`, « 2026B01067 AMIENS BILLARDS »), sans regarder si un serveur était branché.
+
+Avec un serveur et un greffe (`Base()` non nul) :
+
+- **Le fonds** (`Fonds`) = les seuls dossiers RCS de la base déjà ouverts (`DossiersRcsRetenus`) ; vide tant qu'aucun n'est ouvert.
+  Sans serveur : la démonstration, comme avant (`FondsDeDemonstration`). Les usages qui ne sont pas la palette gardent toutes les affaires
+  connues (`AffairesConnues` = démonstration + dossiers retenus, l'ancien fonds) : une affaire du jeu ouverte par son numéro depuis un
+  écran de la démonstration (`AffaireDeDemonstration` ; `DossierReelCheck` : « 004176 » reste la démonstration), la reprise des fiches
+  enregistrées (`ReprendreAnciensDefauts`), la pile des dossiers à valider (`Pont\PlanTravailScellement.cs`).
+- **« Mon travail »** (`RecherchePalette.Travail(…, demonstration: false)`) : les dossiers de la base (déjà ouverts, ou trouvés par le
+  numéro tapé), sans demande, courrier ni acte du jeu ; aucune activité (le journal de la tuile Activité est celui du jeu).
+- **Les agents** : liste vide. Elle ne sert qu'à « Attribuer à » une demande du jeu (`JeuDemo.Attribuer`) ; aucune demande du jeu
+  n'est proposée et aucune route n'attribue une demande. « Moi » est l'agent admis par le serveur (son compte Windows, comme
+  `Accueil.Signature`), jamais un compte du jeu.
+- **Le bilan** : « hors délai » = les chiffres de l'accueil lus dans la base (TRA-003, `RoutesAccueil.Chiffres`,
+  `DonneesAccueil.Chiffres`) ; jamais le compte du jeu, même si l'accueil est resté en démonstration. Aucune route ne sert les arrivées
+  du jour, les demandes confiées à l'agent ni la plus ancienne : `null`, et la palette masque un chiffre `null`
+  (`BilanPaletteVue` en `int?`, `web\src\plan\types.ts`, `Palette.tsx`).
+- **L'arbre cherché** (`AffaireCherchee`, ex-`Fonds[0]`) : seulement le dossier du greffe ouvert (son arbre est celui que la base a
+  rendu) ; aucun dossier ouvert : `null`, aucune pièce cherchée, et « Ouvrir la pièce » / « Joindre » ne font rien (plus d'index hors
+  limites sur un fonds vide).
+- **Un numéro du greffe qui est aussi celui d'une affaire du jeu** (« 2026B01067 ») : la palette propose et ouvre le dossier de la base,
+  comme l'ouverture par son numéro le faisait déjà (`VientDuGreffe`, `DossierReelCheck` section 6). La règle du plan-8b84ee34 lot 4
+  (« un numéro de la démonstration n'est jamais rapproché d'un dossier réel ») tombe avec la démonstration : le contrôle F de
+  `PaletteCheck` est réécrit dans ce sens.
+
+| Preuve | Résultat |
+|---|---|
+| `.\tests.ps1 PaletteCheck -Detail` : 14 contrôles « TRA-008 CA05 » (`JouerSansLaDemonstration` + contrôle F) — faux serveur, état neuf, aucun dossier ouvert : la vue JSON de la palette et de la page ne porte aucun numéro, société, agent ni jour du jeu (FondsDemo, `JeuDemo.Demandes`, `Arrivees`, `Actes`, `Comptes`), ni vide, ni après « transnord », « dupont », « billards », « 004151 », « Raphael » ; « 2000 b 00131 » ne rend que ALEX K de la base ; « 2026B01067 » rend HOMONYME REEL ; une pièce demandée sans dossier ouvert ne plante pas ; sans serveur, la démonstration reste | avant correctif : 10 échecs, code 1 ; après : 0 ; **contre-épreuve** (ancien `Fonds` remis) : 6 échecs (`J-00931`, `TRANSNORD`, `2026J00087`, `AMIENS BILLARDS`…), code 1 |
+| `web\src\composants\PaletteAffaires.test.tsx`, « TRA-008 CA05 : branchée à la base, un chiffre du bilan que la base ne sert pas est masqué » ; avec `Palette.test.tsx`, `accueil\Recherche.test.tsx` | 3 fichiers, 48 tests verts ; contre-épreuve (ancien rendu) : `expected '3hors delaim attendent' to be '3hors delai'` |
+| `.\tests.ps1` `TransverseAffairesCheck` ; `PlanTravailCheck` ; `DossierReelCheck` ; `EcransMainBaseCheck` ; `TransverseCourriersCheck` ; `EcransGeneresCheck` | 0 ; 0 ; 0 ; 0 ; 0 ; 0 |
+| `.\compiler.ps1` | 0 |
+
+**Captures** : `.\verifier-copie.ps1 -Compte adminjouguet -Fil conv-972 -Id run-run-7127f5583df3-1 -Theme clair`, puis `-Theme sombre`
+(copie du lot 46, `main` 2b96dc53 ; bureau caché, `RIGV3_ETAT` copié ; serveur de la copie sur la base de dev
+`rigv3_rep_dev_commun_20261204_111846`, greffe 3801 ; pas `arthur.lepley`), 22/12 vers 20:30. Palette ouverte par la barre de l'accueil :
+
+- vide : « À traiter maintenant 0 — Rien à traiter avec ce filtre », aucun agent, aucune affaire du jeu — [clair](captures/lot46-1-palette-vide-clair.png),
+  [sombre](captures/lot46-4-palette-vide-sombre.png) ; bout de la barre des onglets : « 15 hors délai » (le chiffre de la base, le
+  même que « Délais à tenir · 15 en retard » de l'accueil), « m attendent » masqué — [clair](captures/lot46-2-palette-bilan-clair.png),
+  [sombre](captures/lot46-5-palette-bilan-sombre.png) ;
+- « 2024B00408 » : « 2024B00408 BANDE JAUNE — Affaire RCS · SIREN 984398883 », puis « Dans le greffe DEV » (41 fiches) —
+  [clair](captures/lot46-3-palette-2024B00408-clair.png), [sombre](captures/lot46-6-palette-2024B00408-sombre.png) ;
+- « Ouvrir en page » : « 45 résultats pour « 2024B00408 » · 1 à traiter · 41 dans les greffes · 3 hors du greffe », « Aucune pièce
+  ne contient « 2024B00408 » » — [sombre](captures/lot46-7-page-recherche-sombre.png).
+
+Reste, hors de ce lot : les demandes du greffe (TRA-001) ne sont pas encore dans « Mon travail » — aucune route ne liste les demandes
+en cours d'un agent (« m'attendent ») ; la section reste masquée jusque-là.
 
 ## Ce qui ne se fait pas depuis ce poste
 

@@ -36,7 +36,7 @@ erreur: Dossier RCS › Numéro de gestion = Le dossier 2021 B 03202 est de type
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001001
 resultat: refuse
-erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution (DISS), la dénomination (DENO), les associés d'une société civile (ASCI), et, dans « Autres évènements », les statuts (MSTA), les cessions, donations et transmissions de parts (CPAR, DONA, DEVO, PART), les apports (APPO), les pertes (PERT)… Les autres ne se valident pas encore dans la V3 : bénéficiaires effectifs (MBE), activités (MACTM, AACT), société devenue unipersonnelle ou pluripersonnelle (RLUNI, UNIRL), forme juridique (FORM), exercice social (EXER)…
+erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution (DISS), la dénomination (DENO), les associés d'une société civile (ASCI), et, dans « Autres évènements », les statuts (MSTA), les cessions, donations et transmissions de parts (CPAR, DONA, DEVO, PART), les apports (APPO), les pertes (PERT) et leurs suites. La forme, l'objet, le sigle, la durée et l'exercice se saisissent dans « Société », les activités, enseignes et adresses dans « Établissements », et les bénéficiaires effectifs dans leur section. L'achat d'un fonds (DAAC, OETSA, AFDC), la location-gérance et les fusions (FUSI) ne se valident pas encore dans la V3.
 erreur: Évènements › Date d'effet = « Évènements › Date d'effet » est obligatoire.
 erreur: Facturation › Client à facturer = Le client à facturer est obligatoire : une modification se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
 ---
@@ -362,7 +362,7 @@ valeur: Évènements › Date d'effet = 2026-12-01
 valeur: Dénomination › Nouvelle dénomination = ALPHA DISTRIBUTION GROUPE
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution (DISS), la dénomination (DENO), les associés d'une société civile (ASCI), et, dans « Autres évènements », les statuts (MSTA), les cessions, donations et transmissions de parts (CPAR, DONA, DEVO, PART), les apports (APPO), les pertes (PERT)… Les autres ne se valident pas encore dans la V3 : bénéficiaires effectifs (MBE), activités (MACTM, AACT), société devenue unipersonnelle ou pluripersonnelle (RLUNI, UNIRL), forme juridique (FORM), exercice social (EXER)…
+erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution (DISS), la dénomination (DENO), les associés d'une société civile (ASCI), et, dans « Autres évènements », les statuts (MSTA), les cessions, donations et transmissions de parts (CPAR, DONA, DEVO, PART), les apports (APPO), les pertes (PERT) et leurs suites. La forme, l'objet, le sigle, la durée et l'exercice se saisissent dans « Société », les activités, enseignes et adresses dans « Établissements », et les bénéficiaires effectifs dans leur section. L'achat d'un fonds (DAAC, OETSA, AFDC), la location-gérance et les fusions (FUSI) ne se valident pas encore dans la V3.
 erreur: Dénomination › Nouvelle dénomination = « Modification de la dénomination (DENO) » n'est pas cochée : cochez-la, ou videz ce champ.
 ---
 # DENO : la fiche entreprise garde 512 caractères au plus (ENTREPRISE.ENTRP_DESIGNATION varchar(512), RigDatabase\dbo\Tables\ENTREPRISE.sql:5) :
@@ -462,9 +462,9 @@ valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "GERAN", "Nom": "I
 valeur: Autres évènements › Autres évènements = [{"Évènement": "FORM"}, {"Évènement": "DSTE"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-erreur: Autres évènements › Autres évènements = Ligne 1 : « FORM » ne s'inscrit pas encore dans la V3 : il change le dossier. Ceux qui s'inscrivent ici : MSTA, CPAR, DONA, DEVO, PART, APPO, RMAND, PERT, RECP, SUBST, SUBRP.
-erreur: Autres évènements › Autres évènements = Ligne 2 : « DSTE » se saisit dans « Dirigeants » (« Modification des dirigeants (DSTE) »).
 erreur: Dirigeants › Dirigeants qui partent = Aucun dirigeant actif « GERAN » nommé « INCONNU » n'est inscrit au dossier 2022 D 03206 : saisissez sa fonction et son nom tels qu'ils sont inscrits.
+erreur: Autres évènements › Autres évènements = Ligne 1 : « FORM » se saisit dans « Société ».
+erreur: Autres évènements › Autres évènements = Ligne 2 : « DSTE » se saisit dans « Dirigeants » (« Modification des dirigeants (DSTE) »).
 ---
 # L'évènement ASCI n'existe que pour une société civile (R_CODEEVENEM_TYPE_RCS « D1 »).
 geste: Creer
@@ -475,3 +475,34 @@ valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "DG", "Nom": "DURA
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 erreur: Dirigeants › Modification des associés (ASCI) = L'évènement « ASCI » ne concerne pas un dossier de type B1 (D1).
+---
+# LOT 1 du plan-30d57fd7 (23/12/2026) -- un évènement qui change le dossier et que la V3 n'inscrit pas (DAAC, une mutation de fonds) reste refusé par son nom (jumeau : RLUNI, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000915
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Autres évènements › Autres évènements = [{"Évènement": "DAAC"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Autres évènements › Autres évènements = Ligne 1 : « DAAC » ne s'inscrit pas encore dans la V3 : il change le dossier. Ceux qui s'inscrivent ici : MSTA, CPAR, DONA, DEVO, PART, APPO, RMAND, PERT, RECP, SUBST, SUBRP, RLUNI, UNIRL, NAGE, PROR, MORCA, MORAP, REPAC, ATIT.
+---
+# La clôture est un jour, la forme un code de RIG v2, l'établissement fermé un établissement ouvert : trois champs rouges à la fois (jumeaux : 30/06 et le principal, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000915
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Société › Clôture de l'exercice = 31/02
+valeur: Société › Forme juridique = ZZZ
+valeur: Établissements › Établissements modifiés = [{"Évènements": "FETS", "Établissement": "99999"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Société › Forme juridique = La forme juridique « ZZZ » n'existe pas dans RIG v2 (FORME_JURIDIQUE_UTI) : saisissez son code (AS pour une SAS, RL pour une SARL, CI_IM pour une SCI…).
+erreur: Société › Clôture de l'exercice = « 31/02 » n'est pas un jour de clôture : le jour et le mois (31/12).
+erreur: Établissements › Établissements modifiés = Ligne 1 : « 99999 » ne désigne pas un établissement ouvert du dossier et un seul : « principal » (vide), « siège », son NIC, ou sa voie. Ouverts : siège 00013 des Associés ; principal 00013 des Associés.
+---
+# Un bénéficiaire effectif : un pourcentage va de 0 à 100 (jumeau : 60 %, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000915
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Bénéficiaires effectifs › Nouveaux bénéficiaires = [{"Nom": "Petit", "Prénoms": "Lea", "Voie": "2 rue Haute", "Code postal": "38000", "Commune": "Grenoble", "% du capital": "120"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Bénéficiaires effectifs › Nouveaux bénéficiaires = Ligne 1 : un pourcentage est un nombre de 0 à 100.

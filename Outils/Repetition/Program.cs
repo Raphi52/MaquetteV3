@@ -35,6 +35,9 @@ using RigV3.Repetition;
 //       depuis y sont jouees ; si l'elargissement
 //       a change, les lignes qu'il demande en plus y sont AJOUTEES (CompleterCopie.cs) ; --completer : les chercher dans tous les cas ;
 //       --essai : de meme, puis tout annuler.
+//   RigV3.Repetition demandes-a-soi --demandes <id>[,<id>...] --fichier <donnees-dev.json a soi> [--source <chaine V2> --accord <BASE>]
+//       un jeu de dev a soi (les bases du jeu partage dupliquees) ou ces demandes de RIG_DEV entrent avec tout leur dossier, facture, editions et
+//       annonce (JeuDeDemandes.cs) ; rappele, il y ajoute les suivantes. A supprimer ensuite (RigV3.Repetition supprimer).
 //   RigV3.Repetition rejouer-formalite --demandes <id>[,<id>...] --serveur <http://127.0.0.1:51xx> --fichier <donnees-dev.json a soi> [--source <chaine : une copie de la base V2, au lieu de RIG_DEV>]
 //       une immatriculation ou une reprise VALIDEE de RIG_DEV (lue seulement), rejouee par l'ecran V3 sur un jeu de dev a soi, et ses lignes
 //       comparees table par table (RejouerFormalite.cs) ; 0 aucun ecart, 4 des ecarts, 1 refusee par la V3.
@@ -182,6 +185,21 @@ switch (args.FirstOrDefault())
         Console.WriteLine($"Gabarits REDA du greffe {greffeReda} depuis {dossierReda} vers {baseReda.Database} : {bilanReda.Lus} lu(s), {bilanReda.Ajoutes} ajoute(s), {bilanReda.Inchanges} deja repris tel(s) quel(s).");
         if (bilanReda.Motif is not null) Console.WriteLine(bilanReda.Motif);
         return bilanReda.Lus > 0 ? 0 : 1;
+    }
+    case "demandes-a-soi" when Opt("demandes") is { Length: > 0 } demandesEntieres && Opt("fichier") is { Length: > 0 } fichierASoi:
+    {
+        // Un jeu de dev a soi avec ces demandes entieres (JeuDeDemandes.cs, lot 1 du plan-30d57fd7), pour rejouer-formalite. Le jeu partage n'est que lu.
+        if (Path.GetFullPath(fichierASoi).Equals(Path.GetFullPath(PreparationDonneesDev.FichierParDefaut), StringComparison.OrdinalIgnoreCase)
+            || PreparationDonneesDev.Lire(PreparationDonneesDev.FichierParDefaut) is not { } partage)
+        {
+            Console.Error.WriteLine($"Refuse : --fichier nomme un jeu A SOI, et le jeu partage ({PreparationDonneesDev.FichierParDefaut}) doit exister (donnees-dev.ps1).");
+            return 2;
+        }
+        var aSoi = await JeuDeCopie.DemandesAsync(partage, [.. demandesEntieres.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.Parse(x, CultureInfo.InvariantCulture))],
+            Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
+            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierASoi, Console.Out, CancellationToken.None);
+        Console.WriteLine($"Pret : base V3 {aSoi.BaseV3}, copie V2 {aSoi.Copie}, base commune {aSoi.Commune}.");
+        return 0;
     }
     case "rejouer-formalite" when Opt("demandes") is { Length: > 0 } demandes && Opt("serveur") is { Length: > 0 } serveurV3 && Opt("fichier") is { Length: > 0 } jeuASoi:
     {
