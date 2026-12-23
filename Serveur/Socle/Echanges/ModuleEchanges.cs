@@ -42,6 +42,10 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<EchangeAvocats>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeAvocats>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeAvocats>());
+        // Les saisines du Tribunal digital (lot 17 du plan-9ec7f16d, TribunalDigital.cs).
+        services.AddSingleton<EchangeTribunalDigital>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeTribunalDigital>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeTribunalDigital>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }

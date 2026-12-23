@@ -28,6 +28,7 @@
     <Compile Include="Bodacc.cs" />
     <Compile Include="Inpi.cs" />
     <Compile Include="Judiciaire.cs" />
+    <Compile Include="JudiciaireTribunal.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />

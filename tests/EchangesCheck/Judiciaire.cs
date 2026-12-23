@@ -75,7 +75,8 @@ internal static partial class BancJudiciaire
         await copie.WriteToServerAsync(lignes);
     }
 
-    public static async Task JouerAsync(string racine, string sourcesV2, Action<bool, string> exiger)
+    /// <summary><paramref name="seul"/> : une seule section (« avocats », « tribunal », « annonces », « interdits »).</summary>
+    public static async Task JouerAsync(string racine, string sourcesV2, Action<bool, string> exiger, string? seul = null)
     {
         Console.WriteLine();
         Console.WriteLine("--- Échanges judiciaires (lot 17 du plan-9ec7f16d)");
@@ -91,7 +92,8 @@ internal static partial class BancJudiciaire
         await g.OpenAsync();
         using var b = new Banc(rig, cn, g, baseCommune.Connexion, baseGreffe.Connexion, Directory.CreateTempSubdirectory("rigv3-judiciaire-").FullName);
         await PreparerAsync(b, baseGreffe.Nom);
-        await AvocatsAsync(b, racine, sourcesV2, exiger);
+        if (seul is null or "avocats") await AvocatsAsync(b, racine, sourcesV2, exiger);
+        if (seul is null or "tribunal") await TribunalDigitalAsync(b, exiger);
     }
 
     /// <summary>La numerotation, l'agent de l'EDI et le catalogue ; les cles etrangeres du modele neuf ne gardent pas ce jeu partiel.</summary>
@@ -117,6 +119,7 @@ internal static partial class BancJudiciaire
             await Copier(b, $"SELECT TOP (0) * FROM dbo.{t}", "v2." + t);
         }
         await Copier(b, "SELECT * FROM dbo.CLIENT WHERE CLIEN_NUMERO_COMPTE = '99999999'", "v2.CLIENT");
+        await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE FROM dbo.INSTANCE", "v2.INSTANCE");
     }
 
     private static IConfiguration Configuration(params (string Cle, string? Valeur)[] cles)
@@ -193,7 +196,6 @@ internal static partial class BancJudiciaire
 
         // --- Ce que les integrations lisent : les avocats, les affaires et leurs appels (sans note : elle n'etait pas encore posee), les motifs de renvoi.
         await Copier(b, "SELECT * FROM dbo.MANDATAIRE", "v2.MANDATAIRE");
-        await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE FROM dbo.INSTANCE", "v2.INSTANCE");
         await Copier(b, "SELECT * FROM dbo.EXPERIAN_CORRESP_EDI", "v2.EXPERIAN_CORRESP_EDI");
         await Copier(b, "SELECT AUDNC_ID_ADNC Id, AUDNC_AUDIENCE EstAudience, '' TypeAudience, AUDNC_DATE DateAudience, AUDNC_HEURE Heure, AUDNC_CHAMBRE Chambre, AUDNC_SECTION Section, AUDNC_CODE_CABINET Cabinet FROM dbo.AUDIENCE_CABINET", "pcol.Audience");
         await Copier(b, """
@@ -327,9 +329,11 @@ internal static partial class BancJudiciaire
         MessagesExtelia.Ajouter(racine, "emetteur", "00120001");
         MessagesExtelia.Ajouter(racine, "destinataire", destinataire);
         MessagesExtelia.Ajouter(racine, "dateHeureGenerationXml", new DateTime(2026, 12, 23, 9, 0, 0));
-        var noeud = doc.ImportNode(MessagesExtelia.Lire(flux).DocumentElement!, true);
-        racine.AppendChild(noeud);
-        var xml = MessagesExtelia.Ecrire(doc);
+        // Le flux tel quel, en texte : ImportNode reecrirait « <x></x> » en « <x /> ».
+        var entete = Encoding.UTF8.GetString(MessagesExtelia.Ecrire(doc));
+        var fin = entete.LastIndexOf("</", StringComparison.Ordinal);
+        var xml = Encoding.UTF8.GetBytes(entete[..fin] + Encoding.UTF8.GetString(flux).TrimStart('\uFEFF') + entete[fin..]);
+        var noeud = MessagesExtelia.Lire(flux).DocumentElement!;
         if (!f.Zip) return xml;
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
