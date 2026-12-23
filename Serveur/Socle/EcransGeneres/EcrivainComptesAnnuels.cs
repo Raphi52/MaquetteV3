@@ -964,7 +964,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// <summary>Le numero de gestion du DERNIER dossier de ce SIREN (MetierTypeNumeros « Siren=LAST », PROC_DCA.cs:601).</summary>
     private static async Task<string?> ParSirenAsync(GesteEnCours geste, string siren, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) NumeroGestion FROM rcs.Dossier WHERE REPLACE(Siren, ' ', '') = @s ORDER BY Id DESC", ct,
+        await using var r = await geste.LireAsync("SELECT TOP (1) NumeroGestion FROM rcs.Dossier WHERE Genre = 'Rcs' AND REPLACE(Siren, ' ', '') = @s ORDER BY Id DESC", ct,
             new SqlParameter("@s", siren));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : null;
     }
@@ -1210,14 +1210,12 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         DateTime cloture, CancellationToken ct)
     {
         if (dossier.TypeRcs is not ("B1" or "D1")) return false;
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.FormeJuridique", "DcaObligatoire", ct)
-            || !await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_CLOTURE_STATUTAIRE", ct))
-            return false;
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.FormeJuridique", "DcaObligatoire", ct)) return false;
         string statutaire;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(pm.INSPM_CLOTURE_STATUTAIRE, '') AS Statutaire, ISNULL(fj.DcaObligatoire, '') AS Obligatoire
-            FROM v2.INSCRIT_PM AS pm LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
-            WHERE pm.INSPM_ID_DSRCS = @d ORDER BY pm.INSPM_ID_INSPM
+            SELECT TOP (1) ISNULL(pm.ClotureStatutaire, '') AS Statutaire, ISNULL(fj.DcaObligatoire, '') AS Obligatoire
+            FROM rcs.InscritMoral AS pm LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
+            WHERE pm.IdDossier = @d ORDER BY pm.IdInscrit
             """, ct, new SqlParameter("@d", dossier.Id)))
         {
             if (!await r.ReadAsync(ct) || r.GetString(1).Trim() != "1") return false;
@@ -1396,9 +1394,9 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     {
         if (dossier.PersonnePhysique) return 6;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) pm.INSPM_DELAI_TENUE_AGO, CONVERT(bit, ISNULL(fj.ADelaiTenueAgoVariable, 0)) AS Variable
-            FROM v2.INSCRIT_PM AS pm LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
-            WHERE pm.INSPM_ID_DSRCS = @d ORDER BY pm.INSPM_ID_INSPM
+            SELECT TOP (1) pm.DelaiAssemblee AS INSPM_DELAI_TENUE_AGO, CONVERT(bit, ISNULL(fj.ADelaiTenueAgoVariable, 0)) AS Variable
+            FROM rcs.InscritMoral AS pm LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
+            WHERE pm.IdDossier = @d ORDER BY pm.IdInscrit
             """, ct, new SqlParameter("@d", dossier.Id));
         return await r.ReadAsync(ct) && r["Variable"] is true && r["INSPM_DELAI_TENUE_AGO"] is not DBNull
             ? Convert.ToInt32(r["INSPM_DELAI_TENUE_AGO"], CultureInfo.InvariantCulture)

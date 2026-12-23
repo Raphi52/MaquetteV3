@@ -43,7 +43,7 @@ internal sealed partial class EcrivainImmatriculation
     ///     SIREN, civilité, désignation « NOM Prénom » -- « ZEGHOUBI Lais », « DOS REIS Jordan » --, patronyme, prénom, naissance, forme PP, nom
     ///     commercial en complément de désignation, NAF, état 3, à l'adresse de l'établissement) ; le DOSSIER (rcs.Dossier : type A1, motif 1 ou
     ///     2, micro-entrepreneur, état 1, VAX 0101, première immatriculation) ;
-    ///   - l'INSCRIT PP (v2.INSCRIT_PP : identité, nom d'usage -- le patronyme sans autre --, prénom d'usage -- le premier --, sans nom commercial,
+    ///   - l'INSCRIT PP (rcs.DossierPhysique et son identité : identité, nom d'usage -- le patronyme sans autre --, prénom d'usage -- le premier --, sans nom commercial,
     ///     naissance, pays et nationalité, au domicile ; ni conjoint collaborateur, ni tutelle, ni curatelle) ;
     ///   - l'activité du dossier (v2.ACTIVITE : le NAF seul, l'activité déclarée vide -- 807 sur 807 --, non permanente) et celle de
     ///     l'établissement (l'activité déclarée et son NAF) ; l'établissement principal EPP (v2.ETABLISSEMENT : rang 1, début, origine C,
@@ -349,6 +349,8 @@ internal sealed partial class EcrivainImmatriculation
                     "Le client à facturer est obligatoire : une immatriculation se rattache au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé)."));
             foreach (var etapeVoie in new[] { EtapeEtablissement })
                 if (await PersonnesRcs.TypeVoieInconnuAsync(geste, S(etapeVoie, ChampTypeVoie), ct) is { } typeInconnu) Rouge(etapeVoie, ChampTypeVoie, typeInconnu);
+            if (await PersonnesRcs.PaysInconnuAsync(geste, S(EtapePersonne, ChampPays), ct) is { } paysInconnu) Rouge(EtapePersonne, ChampPays, paysInconnu);
+            if (await PersonnesRcs.NationaliteInconnueAsync(geste, S(EtapePersonne, ChampNationalite), ct) is { } natInconnue) Rouge(EtapePersonne, ChampNationalite, natInconnue);
             if (erreurs.Count > 0) return (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]) with { Propositions = Propositions() };
 
             // 6. L'annonce BODACC de l'évènement, en personne physique (A0010, catégorie CPP), avant toute écriture.
@@ -450,7 +452,8 @@ internal sealed partial class EcrivainImmatriculation
             {
                 ["IdAdresse"] = adresseEtablissement, ["SirenDeclare"] = siren, ["Civilite"] = civilite, ["Denomination"] = designation, ["Patronyme"] = nom,
                 ["Prenom"] = premierPrenom, ["DateNaissance"] = naissance, ["FormeJuridique"] = "PP", ["ComplementDenomination"] = nomCommercial,
-                ["CodeNaf"] = naf,
+                ["CodeNaf"] = naf, ["Prenoms"] = prenoms, ["NomUsage"] = nomUsage ?? nom, ["LieuNaissance"] = lieu, ["DepartementNaissance"] = departement, ["PaysNaissance"] = pays,
+                ["Nationalite"] = nationalite, ["TypePieceIdentite"] = piece?.Type, ["DatePieceIdentite"] = piece?.Date, ["NumeroPieceIdentite"] = piece?.Numero,
             }, ct);
             var idDossier = await geste.InsererAsync("rcs.Dossier", "Id", new Dictionary<string, object?>
             {
@@ -466,16 +469,7 @@ internal sealed partial class EcrivainImmatriculation
             }, ct);
             // Le nom commercial n'est pas sur l'inscrit (INSPP_NOM_COMMERCIAL NULL pour 7035488 de RIG_DEV, « Livreur flash ») : il est en complément
             // de désignation, sur l'établissement et dans l'annonce.
-            await InsererAsync(geste, "v2.INSCRIT_PP", "INSPP_ID_INSPP", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PP", ct), new Dictionary<string, object?>
-            {
-                ["INSPP_ID_DSRCS"] = idDossier, ["INSPP_ID_ADRBS"] = domicile, ["INSPP_CIVILITE"] = civilite, ["INSPP_PATRONYME"] = nom,
-                ["INSPP_PRENOMS_ETAT_CIVIL"] = prenoms, ["INSPP_NOM_USAGE"] = nomUsage ?? nom, ["INSPP_PRENOM_USAGE"] = premierPrenom,
-                ["INSPP_DATE_NAISSANCE"] = naissance, ["INSPP_LIEU_NAISSANCE"] = lieu,
-                ["INSPP_DEPARTEMENT_NAISS"] = departement, ["INSPP_PAYS"] = pays, ["INSPP_NATIONALITE"] = nationalite, ["INSPP_CONJOINT_COLLABO"] = false,
-                ["INSPP_ETAT_INFO"] = "1", ["INSPP_CESS_DECES"] = false, ["INSPP_TUTELLE"] = false, ["INSPP_CURATELLE"] = false,
-                ["INSPP_CONJOINT_SALARIE"] = false, ["INSPP_FORAIN"] = false, ["INSPP_TYPE_PIECE_IDENT"] = piece?.Type, ["INSPP_DATE_PIECE_IDENT"] = piece?.Date,
-                ["INSPP_NUM_PIECE_IDENT"] = piece?.Numero,
-            }), ct);
+            await PersonnesRcs.InscrireAsync(geste, "rcs.DossierPhysique", idDossier, new Dictionary<string, object?> { ["IdAdresseDomicile"] = domicile, ["EstCessationDeces"] = false }, ct);
 
             // Les activités : celle du dossier (le NAF seul) et celle de l'établissement (l'activité déclarée).
             var colActivite = await EditionsV2.ColonnesAsync(geste, "v2.ACTIVITE", ct);

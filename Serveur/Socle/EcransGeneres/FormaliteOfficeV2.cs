@@ -466,7 +466,7 @@ internal static class FormaliteOfficeV2
             parties.Add("établissement référent fermé");
             // Specifique S123-124 MOTER : la dissolution de l'inscrit PM.
             await geste.EcrireAsync("""
-                UPDATE v2.INSCRIT_PM SET INSPM_DATE_DISSOLUTION = @maintenant, INSPM_DATE_FORMALITE_DISSOLUTION = @maintenant WHERE INSPM_ID_DSRCS = @d
+                UPDATE rcs.DossierMorale SET DateDissolution = @maintenant, DateFormaliteDissolution = @maintenant WHERE IdDossier = @d
                 """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@d", d.Id));
             await geste.EcrireAsync("""
                 UPDATE rcs.Dossier SET ModifieLe = @maintenant, DateMajInfogreffe = @maintenant, DateMajIntergreffe = @maintenant, EtatInpi = 'AEnvoyer'

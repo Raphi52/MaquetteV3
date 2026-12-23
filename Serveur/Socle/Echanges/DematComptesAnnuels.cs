@@ -301,13 +301,11 @@ public static class DematComptesAnnuels
     private static async Task<DossierDuDepot?> DossierAsync(GesteEnCours geste, string? siren, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(siren)) return null;
-        var avecPm = await TableAsync(geste, "v2.INSCRIT_PM", ct);
-        await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) s.Id, s.NumeroGestion, {(avecPm ? "(SELECT TOP (1) p.INSPM_DENOMINATION_USAGE FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM)" : "NULL")} AS Pm,
-                   {(avecPm ? "CASE WHEN EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id) THEN 1 ELSE 0 END" : "0")} AS EstPm,
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) s.Id, s.NumeroGestion, pm.Denomination AS Pm, CASE WHEN pm.IdDossier IS NULL THEN 0 ELSE 1 END AS EstPm,
                    RTRIM(e.Patronyme) AS Patronyme, RTRIM(e.NomUsage) AS NomUsage, RTRIM(e.Prenom) AS Prenom
-            FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-            WHERE s.Siren = @siren AND s.TypeRcs <> 'AC'
+            FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
+            WHERE s.Genre = 'Rcs' AND s.Siren = @siren AND s.TypeRcs <> 'AC'
             ORDER BY CASE WHEN s.DateRadiation IS NULL THEN 1 ELSE 2 END, s.DateImmatriculation DESC, s.Id DESC
             """, ct, new SqlParameter("@siren", siren));
         if (!await r.ReadAsync(ct)) return null;
@@ -318,12 +316,6 @@ public static class DematComptesAnnuels
             : T("Patronyme").Length > 0 ? string.Join(' ', new[] { T("NomUsage").Length > 0 ? T("NomUsage") : T("Patronyme"), T("Prenom") }.Where(x => x.Length > 0))
             : "";
         return new DossierDuDepot(r.GetInt32(0), T("NumeroGestion"), designation);
-    }
-
-    private static async Task<bool> TableAsync(GesteEnCours geste, string table, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("SELECT CASE WHEN OBJECT_ID(@t, 'U') IS NULL THEN 0 ELSE 1 END", ct, new SqlParameter("@t", table));
-        return await r.ReadAsync(ct) && r.GetInt32(0) == 1;
     }
 
     /// <summary>

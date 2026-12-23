@@ -195,7 +195,7 @@ public static class LectureDossierJudiciaire
                                           LTRIM(RTRIM(CONCAT(b.DBEND_PATRONYME, ' ', b.DBEND_PRENOMS)))) AS Nom,
                b.DBEND_NUM_SIREN, s.NumeroGestion, s.Siren, {Designation} AS Designation
         FROM v2.DEBITEUR_END AS b
-        OUTER APPLY (SELECT TOP (1) d.* FROM rcs.Dossier AS d WHERE {PersonnesRcs.MemePersonne("d.IdIdentite", "b.DBEND_ID_RPRTR")}
+        OUTER APPLY (SELECT TOP (1) d.* FROM rcs.Dossier AS d WHERE d.Genre = 'Rcs' AND {PersonnesRcs.MemePersonne("d.IdIdentite", "b.DBEND_ID_RPRTR")}
                      ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 0 ELSE 1 END, d.Id DESC) AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE b.DBEND_ID_INSCR = @id

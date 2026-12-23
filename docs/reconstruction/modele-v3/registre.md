@@ -54,7 +54,7 @@ Lecture seule, 22/12/2026.
 | Mesuré | Décidé |
 |---|---|
 | Aucun lien cassé, aucun code hors liste dans ces tables | Liens obligatoires là où RIG v2 en a toujours un |
-| 43 806 actions sans dossier ni non-inscrit ; 27 avec les deux | `IdDossier` reste facultatif ; `IdNonInscrit` attend le reste du lot 17 |
+| 43 806 actions sans dossier ni non-inscrit ; 27 avec les deux | `IdDossier` reste facultatif ; `IdNonInscrit` est posé par le lot 26 (`personnes.md` § 6) |
 | 1 557 lignes de chiffres sans exercice ; 5 partagées par deux exercices | Les premières restent en archive ; chaque exercice garde sa copie des secondes |
 | 20 mentions sur 880 644 ont leur texte dans `OFFICE_PC` ou `OFFICE_AUTRE` | Le texte est dans la mention, comme les autres. La fiche le montre avec les observations |
 | L'état d'une action vaut 1, 2 ou 3 (1 522 933 lignes) | La base n'accepte que ceux-là |
@@ -163,7 +163,7 @@ Ces points sont sur l'arrondi des cadres, aucun sur un texte. Revu après la ré
 | Sûretés | `INSCRIPTION`, `DEBITEUR_END`, `CREANCIER`, `ACTEUR_INSCRIPTION`, `DOMICILE_ELU`, `EMETTRICE`, `BIEN_CONCERNE`, `TYPE_CATEGORIE_BIEN`, `PARTS_NANTIES`, `WARRANT`, `ACTE_ENDETTEMENT`, `FORMALITE_ENDETTEMENT`, `MENTION_MARGINALE`, `RADIATION_TOTALE`, `COMMANDE_ETAT_ENDETTEMENT`, `INSCRIPTION_PARAMETRE`, `TYPE_INSCRIPTION`, `TYPE_MMA`, `CODE_ACTE_END`, `COMPATIBILITE_TYPEINS_ACTEEND` | 47 |
 | Casier, passages au CFE, notes, petites listes | `CASIER_JUDICIAIRE*`, `ETAT_CJN`, `CODE_REJET`, `PASSAGE_CFE`, `INFO_CFE`, `NOTE_ACTION_RCS`, `ZONE_NOTE`, `PROCEDURE_JUGE_RCS`, `ABREGE_PIECE_DEFAUT` | 27 |
 
-**Ordre conseillé.** Les établissements d'un non-inscrit (38 483 sur 509 182) visent `NON_INSCRIT`, qui est au reste du lot 17 : le faire d'abord. Les
+**Ordre conseillé.** Les établissements d'un non-inscrit (38 483 sur 509 182) visent un non-inscrit : c'est un dossier de genre `NonInscrit` depuis le lot 26 (`personnes.md` § 6). Les
 sûretés ne dépendent de rien d'autre et peuvent partir tout de suite.
 
-Hors du lot 18, le domaine « dossiers RCS » garde aussi le reste du lot 17 (inscrits, dirigeants, bénéficiaires, non-inscrits) et le guichet (lot 19).
+Hors du lot 18, le domaine « dossiers RCS » garde aussi le guichet (lot 19). Les inscrits, dirigeants, bénéficiaires et non-inscrits sont finis (lot 26).

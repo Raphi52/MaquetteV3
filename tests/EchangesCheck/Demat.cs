@@ -84,13 +84,14 @@ internal static partial class BancDemat
         await using var greffe = await BaseJetable.CreerAsync("EchangesDemat" + Greffe);
         var migrations = Path.Combine(racine, "Base", "migrations");
         foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, migrations);
-        foreach (var t in new[] { "AFFAIRE", "DEMANDE", "ARRIVEE", "LIGNE_RAPP_GENE", "DEMAT_DCA", "TYPE_PJ_CREFO", "INSCRIT_PM", "DEMAT_PJ_CONTROLE",
+        foreach (var t in new[] { "AFFAIRE", "DEMANDE", "ARRIVEE", "LIGNE_RAPP_GENE", "DEMAT_DCA", "TYPE_PJ_CREFO", "DEMAT_PJ_CONTROLE",
                                   "DEMAT_LIASSE_CFE", "DEMAT_CREFO_PJ" })
             await CopierStructure(copieV3, greffe.Connexion, "v2." + t);
         var listeSirens = string.Join(",", sirens.Select(s => "'" + s + "'"));
         await CopierLignes(copieV3, greffe.Connexion, "rcs.Dossier", $"Siren IN ({listeSirens})");
-        await CopierLignes(copieV3, greffe.Connexion, "rcs.Identite", $"Id IN (SELECT IdIdentite FROM rcs.Dossier WHERE Siren IN ({listeSirens}))");
-        await CopierLignes(copieV3, greffe.Connexion, "v2.INSCRIT_PM", $"INSPM_ID_DSRCS IN (SELECT Id FROM rcs.Dossier WHERE Siren IN ({listeSirens}))");
+        var societes = $"IdDossier IN (SELECT Id FROM rcs.Dossier WHERE Siren IN ({listeSirens}))";
+        await CopierLignes(copieV3, greffe.Connexion, "rcs.Identite", $"Id IN (SELECT IdIdentite FROM rcs.Dossier WHERE Siren IN ({listeSirens}) UNION SELECT IdIdentite FROM rcs.DossierMorale WHERE {societes})");
+        await CopierLignes(copieV3, greffe.Connexion, "rcs.DossierMorale", societes);
         await CopierLignes(copieV3, greffe.Connexion, "v2.TYPE_PJ_CREFO", "1 = 1");
         await CopierLignes(copieV3, greffe.Connexion, "soc.Compte", $"CompteWindows = '{DematComptesAnnuels.AgentEdi}'");
         await Sql(greffe.Connexion, """
@@ -207,7 +208,7 @@ internal static partial class BancDemat
             // La V2 d'avant la fiche 17488 (sept. 2025) ne mettait pas la cloture dans le nom ; la copie reduite peut manquer l'inscrit PM du
             // dossier : le nom de la demande n'est alors pas comparable, tout le reste l'est.
             var nomComparable = Regex.IsMatch(referenceV2.Lire("NomDemande") ?? "", @"\(\d{2}/\d{2}/\d{4}\)$")
-                                && (int)(await Scalaire(greffe.Connexion, $"SELECT COUNT(*) FROM v2.INSCRIT_PM AS p JOIN rcs.Dossier AS s ON s.Id = p.INSPM_ID_DSRCS WHERE s.Siren = '{v2["DMTDCA_CODE_IDENTIFIANT"]}'"))! > 0;
+                                && (int)(await Scalaire(greffe.Connexion, $"SELECT COUNT(*) FROM rcs.InscritMoral AS p JOIN rcs.Dossier AS s ON s.Id = p.IdDossier WHERE s.Siren = '{v2["DMTDCA_CODE_IDENTIFIANT"]}'"))! > 0;
             if (!dematsV3.TryGetValue(id, out var v3) || !fluxV3.TryGetValue(id, out var flux))
             {
                 exiger(false, $"dépôt {id} : intégré par la V3 (flux : {(fluxV3.TryGetValue(id, out var fx) ? $"état {fx["Etat"]}, {fx["Erreur"]}" : "absent")})");
@@ -505,7 +506,7 @@ internal static partial class BancDemat
     private static async Task CopierLignes(string source, string cible, string table, string filtre)
     {
         static async Task<HashSet<string>> Colonnes(string cn, string table)
-            => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('{table}')")).Select(l => (string)l["name"]!)];
+            => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE is_computed = 0 AND object_id = OBJECT_ID('{table}')")).Select(l => (string)l["name"]!)];
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, table), StringComparer.OrdinalIgnoreCase).ToList();
         await using var cnSource = new SqlConnection(source);
         await cnSource.OpenAsync();

@@ -246,23 +246,13 @@ internal static class PassageCfeV2
     }
 
     /// <summary>Le premier dirigeant non partant du dossier (ULT_COPIADRSIG.cls:99-130) : « M. NOM Prenom » d'une personne physique (nom et prenom
-    /// d'usage, sinon d'etat civil), la denomination d'une personne morale ; son adresse (DRGNT_ID_ADRBS). Rien sans dirigeant.</summary>
+    /// d'usage, sinon d'etat civil), la denomination d'une personne morale ; son adresse. Rien sans dirigeant.</summary>
     private static async Task<(string? Nom, int? Adresse)> PremierDirigeantAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT", ct);
-        var supprime = colonnes.Contains("DRGNT_SUPPRIME") ? "AND ISNULL(g.DRGNT_SUPPRIME, 0) = 0" : "";
-        var ordre = colonnes.Contains("DRGNT_NUM_ORDRE") ? "ISNULL(g.DRGNT_NUM_ORDRE, 0), " : "";
-        var pm = await DemandeClotureeV2.TableAsync(geste, "v2.DIRIGEANT_PM", ct);
-        var pp = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PP", ct);
-        string Pp(string colonne) => pp.Contains(colonne) ? $"NULLIF(RTRIM(pp.{colonne}), '')" : "NULL";
-        await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) {Pp("DRGPP_CIVILITE")}, ISNULL({Pp("DRGPP_NOM_USAGE")}, {Pp("DRGPP_PATRONYME")}),
-                   ISNULL({Pp("DRGPP_PRENOM_USAGE")}, {Pp("DRGPP_PRENOMS_ETAT_CIVIL")}),
-                   {(pm ? "RTRIM(m.DRGPM_DENOMINATION_USAGE)" : "NULL")}, g.DRGNT_ID_ADRBS
-            FROM v2.DIRIGEANT AS g LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = g.DRGNT_ID_DRGNT
-            {(pm ? "LEFT JOIN v2.DIRIGEANT_PM AS m ON m.DRGPM_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
-            WHERE g.DRGNT_ID_DSRCS = @d {supprime}
-            ORDER BY {ordre}g.DRGNT_ID_DRGNT
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) NULLIF(RTRIM(g.Civilite), ''), ISNULL(NULLIF(RTRIM(g.NomUsage), ''), NULLIF(RTRIM(g.Patronyme), '')), ISNULL(NULLIF(RTRIM(g.Prenom), ''), NULLIF(RTRIM(g.Prenoms), '')),
+                   RTRIM(g.Denomination), g.IdAdresse
+            FROM rcs.DirigeantNomme AS g WHERE g.IdDossier = @d AND g.EstSupprime = 0 ORDER BY g.Ordre, g.Id
             """, ct, new SqlParameter("@d", idDossier));
         if (!await r.ReadAsync(ct)) return (null, null);
         string Texte(int i) => r.IsDBNull(i) ? "" : r.GetValue(i).ToString()!.Trim();

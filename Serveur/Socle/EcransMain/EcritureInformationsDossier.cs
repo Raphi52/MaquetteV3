@@ -7,6 +7,7 @@ using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.ModeleRcs;
 using RigV3.Serveur.Socle.Comptes;
+using RigV3.Serveur.Socle.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.EcransMain;
 
@@ -91,7 +92,8 @@ public static partial class LectureInformationsDossier
                 if (!System.Text.RegularExpressions.Regex.IsMatch(texte, @"^(?:[0-9]+|[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+)(?:,[0-9]+)?$") ||
                     !decimal.TryParse(texte.Replace("\u202f", "").Replace("\u00a0", "").Replace(" ", ""),
                     NumberStyles.AllowDecimalPoint, Francais, out var montant)) return null;
-                if (type is "float" or "real") return montant <= 100 && decimal.Round(montant, 4) == montant ? montant : null;
+                // Un pourcentage : un flottant de RIG v2, un decimal(9, 4) du modèle cible (les parts d'un bénéficiaire) ; un montant est un decimal(19, 4).
+                if (type is "float" or "real" || c.Type.NumericPrecision == 9) return montant <= 100 && decimal.Round(montant, 4) == montant ? montant : null;
                 if (type == "money" && montant > 922337203685477.5807m) return null;
                 if (c.Type.NumericPrecision is int precision && c.Type.NumericScale is int scale &&
                     montant >= 1 && decimal.Truncate(montant).ToString(CultureInfo.InvariantCulture).Length > precision - scale) return null;
@@ -101,7 +103,7 @@ public static partial class LectureInformationsDossier
             {
                 // Accepter un code existant ou un libellé sans ambiguïté. Jamais un libellé écrit à la place du code.
                 var code = Citer(reference.Valeur);
-                await using var q = new SqlCommand($"SELECT DISTINCT TOP (2) {code} FROM {reference.Source} WHERE {code}=@v OR {Citer(reference.Libelle)}=@v", cn, tx);
+                await using var q = new SqlCommand($"SELECT DISTINCT TOP (2) {code} FROM {reference.Source} AS x WHERE {code}=@v OR {Citer(reference.Libelle)}=@v", cn, tx);
                 q.Parameters.AddWithValue("@v", texte);
                 await using var r = await q.ExecuteReaderAsync(ct);
                 if (!await r.ReadAsync(ct)) return null;
@@ -152,6 +154,7 @@ public static partial class LectureInformationsDossier
             var valeurs = fiche.Blocs.SelectMany(b => b.Lignes.SelectMany(l => l.Valeurs.Select(p => ($"{b.Table}[{l.Id}].{p.Key}", p.Value))))
                 .ToDictionary(p => p.Item1, p => p.Value);
             var vues = new Dictionary<string, object>();
+            var nommes = new Dictionary<(string Vue, int Ligne), Dictionary<string, object?>>();
             foreach (var x in corrections)
             {
                 if (x?.Cle is null || x.Apres is null || vues.ContainsKey(x.Cle) || !champs.TryGetValue(x.Cle, out var cible) || x.Apres == x.Avant)
@@ -162,11 +165,26 @@ public static partial class LectureInformationsDossier
                 if (MemeValeur(ligne.Colonnes[c.Champ], valeur)) throw new RefusCorrection($"Valeur inchangée pour {x.Cle}.");
                 vues.Add(x.Cle, valeur);
                 if (!appliquer) continue;
-                await using var cmd = new SqlCommand($"UPDATE {c.Table} SET {Citer(c.Nom)}=@valeur WHERE {Citer(c.Id)}=@id", cn, tx);
+                // Un nom ou un état civil est une identité, qui ne se modifie pas : ses corrections en ajoutent une, toutes ensemble.
+                if (PersonnesRcs.SurIdentite(c.Table, c.Nom))
+                {
+                    if (!nommes.TryGetValue((c.Table, ligne.Id), out var changements)) nommes[(c.Table, ligne.Id)] = changements = [];
+                    changements[c.Nom] = valeur is DBNull ? null : valeur;
+                    continue;
+                }
+                await using var cmd = new SqlCommand($"UPDATE {PersonnesRcs.TableDe(c.Table)} SET {Citer(c.Nom)}=@valeur WHERE {PersonnesRcs.CleDe(c.Table) ?? Citer(c.Id)}=@id", cn, tx);
                 cmd.Parameters.AddWithValue("@valeur", valeur);
                 cmd.Parameters.AddWithValue("@id", ligne.Id);
-                if (await cmd.ExecuteNonQueryAsync(ct) != 1) throw new RefusCorrection("La ligne a changé.", 409);
+                try
+                {
+                    if (await cmd.ExecuteNonQueryAsync(ct) != 1) throw new RefusCorrection("La ligne a changé.", 409);
+                }
+                // Une contrainte de la base refuse la valeur (un lieu de liquidation hors de sa liste) : c'est l'agent qui corrige, pas une erreur du serveur.
+                catch (SqlException e) when (e.Number == 547) { throw new RefusCorrection($"Valeur incorrecte pour {x.Cle}."); }
             }
+            foreach (var ((vue, ligne), changements) in nommes)
+                try { await PersonnesRcs.CorrigerRoleAsync(cn, tx, vue, ligne, changements, DateTime.Today, ct); }
+                catch (SqlException e) when (e.Number == 547) { throw new RefusCorrection("Un nom est nécessaire : une personne ne peut pas rester sans nom ni dénomination."); }
             if (appliquer)
             {
                 // Comme EcrivainModificationRcs, dater le dossier uniquement au moment de la décision.

@@ -446,8 +446,8 @@ internal static partial class RechercheSurveillancesV2
     /// <summary>La divergence remontee est liee a une diligence de la nature (:1268-1274), sinon RIG v2 l'ignore.</summary>
     private static async Task<bool> DivergenceDeLaNatureAsync(GesteEnCours geste, int idDivergence, string nature, CancellationToken ct)
         => await RelancesRsurv.Scalaire(geste, """
-            SELECT 1 FROM v2.DIVERGENCE AS d JOIN rcs.Diligence AS g ON g.IdActionRcs = d.DIVER_ID_ACTRC
-            WHERE d.DIVER_ID_DIVER = @d AND g.NatureDiligence = @n
+            SELECT 1 FROM rcs.Divergence AS d JOIN rcs.Diligence AS g ON g.IdActionRcs = d.IdAction
+            WHERE d.Id = @d AND g.NatureDiligence = @n
             """, ct, new SqlParameter("@d", idDivergence), new SqlParameter("@n", nature)) is not null;
 
     /// <summary>Parametrage.GetValeursParametrage("CodeMentionLeveeRadiation") : les codes, separes par des points-virgules (:1127-1129).</summary>

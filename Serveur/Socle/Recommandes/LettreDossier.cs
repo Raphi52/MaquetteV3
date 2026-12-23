@@ -46,25 +46,25 @@ internal static class LettreDossier
     {
         var cle = numero.Replace(" ", "", StringComparison.Ordinal).Trim().ToUpperInvariant();
         await using var r = await LectureV2.LireAsync(cn, tx, """
-            SELECT TOP (1) s.Id, s.NumeroGestion, s.TypeRcs, s.DateRadiation, pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pp.INSPP_CIVILITE,
-                   COALESCE(NULLIF(pp.INSPP_NOM_USAGE, ''), pp.INSPP_PATRONYME) AS Nom, COALESCE(NULLIF(pp.INSPP_PRENOM_USAGE, ''), pp.INSPP_PRENOMS_ETAT_CIVIL) AS Prenom,
+            SELECT TOP (1) s.Id, s.NumeroGestion, s.TypeRcs, s.DateRadiation, pm.IdInscrit AS InscritMoral, pm.Denomination, pp.Civilite,
+                   COALESCE(NULLIF(pp.NomUsage, ''), pp.Patronyme) AS Nom, COALESCE(NULLIF(pp.Prenom, ''), pp.Prenoms) AS Prenom,
                    a.Id AS IdAdresse, a.NumeroVoie, a.TypeVoie, a.NomVoie, a.SuiteAdresse, a.CodePostal, a.Localite, a.Pays
             FROM rcs.Dossier AS s
-            OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
-            OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PP AS p WHERE p.INSPP_ID_DSRCS = s.Id AND pm.INSPM_ID_INSPM IS NULL ORDER BY p.INSPP_ID_INSPP DESC) AS pp
+            LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
+            LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = s.Id AND pm.IdDossier IS NULL
             OUTER APPLY (SELECT TOP (1) e.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS e
                          WHERE e.ETBLS_ID_DSRCS = s.Id AND e.ETBLS_TYPE_ADRESSE IN ('SPM', 'EPP', 'HRM', 'HRP', 'APA') AND ISNULL(e.ETBLS_SUPPRIME, 0) = 0
                          ORDER BY CASE e.ETBLS_TYPE_ADRESSE WHEN 'SPM' THEN 0 WHEN 'EPP' THEN 1 WHEN 'HRM' THEN 2 WHEN 'HRP' THEN 3 ELSE 4 END, e.ETBLS_NUM_ORDRE) AS et
             LEFT JOIN rcs.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
-            WHERE s.NumeroGestion = @n OR s.Siren = @n
+            WHERE s.Genre = 'Rcs' AND (s.NumeroGestion = @n OR s.Siren = @n)
             ORDER BY CASE WHEN s.NumeroGestion = @n THEN 0 ELSE 1 END, CASE WHEN s.DateRadiation IS NULL THEN 0 ELSE 1 END, s.Id DESC
             """, ct, new SqlParameter("@n", cle));
         if (!await r.ReadAsync(ct)) return null;
         string T(string c) => FormeLigne.Texte(r, c).Trim();
-        var morale = r["INSPM_ID_INSPM"] is not DBNull;
+        var morale = r["InscritMoral"] is not DBNull;
         int? adresse = r["IdAdresse"] is int i ? i : null;
-        var vue = new DossierDeLettre(r.GetInt32(0), T("NumeroGestion"), morale ? "" : T("INSPP_CIVILITE"), morale ? "" : T("Nom"), morale ? "" : T("Prenom"),
-            morale ? T("INSPM_DENOMINATION_USAGE") : "",
+        var vue = new DossierDeLettre(r.GetInt32(0), T("NumeroGestion"), morale ? "" : T("Civilite"), morale ? "" : T("Nom"), morale ? "" : T("Prenom"),
+            morale ? T("Denomination") : "",
             adresse is null ? null : new AdresseLettre(T("NumeroVoie"), T("TypeVoie"), T("NomVoie"), T("SuiteAdresse"), T("CodePostal"), T("Localite")),
             T("NumeroGestion"), FormeLigne.DateDe(r, "DateRadiation") is { } radie ? $"Ce dossier est radié depuis le {radie:dd/MM/yyyy}." : null);
         return new Lu(vue, adresse, T("Pays") is not ("" or "FRA"));

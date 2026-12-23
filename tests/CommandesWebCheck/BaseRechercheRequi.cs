@@ -61,11 +61,11 @@ internal static partial class BancRequisitions
         {
             var c = fiche[0] == 'D' ? "ID_DSRCS" : "ID_NINSC";
             var textes = await LireAsync($"""
-                SELECT CONCAT(e.Denomination, ' ', e.Patronyme, ' ', e.Prenom, ' ', e.NomUsage, ' ', e.Sigle, ' ', e.ComplementDenomination) FROM {(fiche[0] == 'D' ? "rcs.Dossier" : "(SELECT NINSC_ID_NINSC AS Id, NINSC_ID_RPRTR AS IdIdentite FROM v2.NON_INSCRIT)")} AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.Id = @i
-                UNION ALL SELECT CONCAT(INSPM_DENOMINATION_USAGE, ' ', INSPM_DENOMINATION_ABREGEE, ' ', INSPM_SIGLE, ' ', INSPM_ENSEIGNE_GENERALE, ' ', INSPM_NOM_COMMERCIAL) FROM v2.INSCRIT_PM WHERE 'ID_DSRCS' = '{c}' AND INSPM_ID_DSRCS = @i
+                SELECT CONCAT(e.Denomination, ' ', e.Patronyme, ' ', e.Prenom, ' ', e.NomUsage, ' ', e.Sigle, ' ', e.ComplementDenomination) FROM {(fiche[0] == 'D' ? "rcs.Dossier" : "rcs.NonInscrit")} AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.Id = @i
+                UNION ALL SELECT CONCAT(Denomination, ' ', DenominationAbregee, ' ', Sigle, ' ', Enseigne, ' ', NomCommercial) FROM rcs.InscritMoral WHERE 'ID_DSRCS' = '{c}' AND IdDossier = @i
                 UNION ALL SELECT CONCAT(ETBLS_ENSEIGNE, ' ', ETBLS_NOM_COMMERCIAL) FROM v2.ETABLISSEMENT WHERE ETBLS_{c} = @i
-                UNION ALL SELECT CONCAT(DRGPP_PATRONYME, ' ', DRGPP_PRENOMS_ETAT_CIVIL, ' ', DRGPP_NOM_USAGE, ' ', DRGPP_PSEUDONYME, ' ', DRGPM_DENOMINATION_USAGE, ' ', DRGPM_SIGLE) FROM v2.DIRIGEANT LEFT JOIN v2.DIRIGEANT_PP ON DRGPP_ID_DRGNT = DRGNT_ID_DRGNT
-                          LEFT JOIN v2.DIRIGEANT_PM ON DRGPM_ID_DRGNT = DRGNT_ID_DRGNT WHERE DRGNT_{c} = @i
+                UNION ALL SELECT CONCAT(g.Patronyme, ' ', g.Prenoms, ' ', g.NomUsage, ' ', g.Pseudonyme, ' ', g.Denomination, ' ', g.Sigle) FROM rcs.DirigeantNomme AS g JOIN rcs.Dossier AS o ON o.Id = g.IdDossier
+                          WHERE {(fiche[0] == 'D' ? "o.Id" : "o.NumeroNonInscrit")} = @i
                 """, ("@i", int.Parse(fiche[1..])));
             var mots = textes.SelectMany(l => RechercheEntreprisesRequi.MotsDe((string)l[0]).Append(string.Concat(RechercheEntreprisesRequi.MotsDe((string)l[0])))).Where(m => m.Length > 0).ToHashSet();
             bool Porte(string m) => r.Phonetique ? mots.Any(x => Sonne(x) == Sonne(m)) : r.Etendre ? mots.Any(x => x.StartsWith(m, StringComparison.Ordinal)) : mots.Contains(m);

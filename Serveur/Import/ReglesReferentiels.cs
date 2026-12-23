@@ -51,7 +51,8 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("GREFFIER_ASSERMENTE", "GRASS_CIVILITE"), new("ENTREPRISE", "ENTRP_CIVILITE")]),
+            HorsListe = new([new("GREFFIER_ASSERMENTE", "GRASS_CIVILITE"), new("ENTREPRISE", "ENTRP_CIVILITE"), new("INSCRIT_PP", "INSPP_CIVILITE"), new("NON_INSCRIT", "NINSC_CIVILITE"),
+                new("DIRIGEANT_PP", "DRGPP_CIVILITE"), new("REPRESENTANT_PM", "RPPM_CIVILITE"), new("SITUATION_MATRIMO", "MTRMN_CIVILITE")]),
             Ecartees = EcartsDeListe.Ecarter("R_CIVILITE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS NIGD DEDAL"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS"),
@@ -98,7 +99,8 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_PAYS"), new("ADRESSE_BASE", "ADRBS_PAYS")]),
+            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_PAYS"), new("ADRESSE_BASE", "ADRBS_PAYS"), new("INSCRIT_PP", "INSPP_PAYS"), new("NON_INSCRIT", "NINSC_PAYS"),
+                new("DIRIGEANT_PP", "DRGPP_PAYS"), new("REPRESENTANT_PM", "RPPM_PAYS"), new("SITUATION_MATRIMO", "MTRMN_PAYS"), new("SITUATION_MATRIMO", "MTRMN_PAYS_2"), new("SITUATION_MATRIMO", "MTRMN_PAYS_3")]),
             Ecartees = EcartsDeListe.Ecarter("R_PAYS_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS BRIS"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP CODE_NFEAI_EMIS"),
@@ -114,7 +116,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_MONNAIE")]),
+            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_MONNAIE"), new("CAPITAL", "CPTL_MONNAIE"), new("NON_INSCRIT", "NINSC_MONNAIE")]),
             Ecartees = EcartsDeListe.Ecarter("R_MONNAIE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS DEDAL"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
@@ -169,7 +171,8 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("ENTREPRISE", "ENTRP_FORME_JURIDIQUE_UTI")]),
+            HorsListe = new([new("ENTREPRISE", "ENTRP_FORME_JURIDIQUE_UTI"), new("INSCRIT_PM", "INSPM_FORME_JURIDIQUE_UTI"), new("NON_INSCRIT", "NINSC_FORME_JURIDIQUE_UTI"),
+                new("DIRIGEANT_PM", "DRGPM_FORME_JURIDIQUE_UTI"), new("REPRESENTANT_PM", "RPPM_FORME_JURIDIQUE_UTI")]),
             Ecartees = EcartsDeListe.Ecarter("R_FORMEJURID_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS DEDAL"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS EXPERIAN TOP_EXPERIAN TNS_OUI DATE_EXPERIAN EMISSION_EDI_URSSAF TRANS_RSI INFOGREFFE_RECEP"),
@@ -195,6 +198,9 @@ public static class Referentiels
         ])
         {
             EstListe = true,
+            HorsListe = new([new("INSCRIT_PP", "INSPP_NATIONALITE"), new("INSCRIT_PM", "INSPM_NATIONALITE"), new("INSCRIT_PM", "INSPM_NATIONALITE_2"), new("NON_INSCRIT", "NINSC_NATIONALITE"),
+                new("DIRIGEANT_PP", "DRGPP_NATIONALITE"), new("DIRIGEANT_PM", "DRGPM_NATIONALITE"), new("DIRIGEANT_PM", "DRGPM_NATIONALITE_2"), new("REPRESENTANT_PM", "RPPM_NATIONALITE"),
+                new("SITUATION_MATRIMO", "MTRMN_NATIONALITE")]),
             Ecartees = EcartsDeListe.Ecarter("R_NATIONALIT_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP VALEUR_NFEAI_EMIS"),
@@ -284,6 +290,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
+            HorsListe = new([new("DIRIGEANT_PP", "DRGPP_CODE_SITUATION")]),
             Ecartees = EcartsDeListe.Ecarter("R_CODESITUAT_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
                 (EcartsDeListe.Partenaire, "CODE_NFEAI CODE_INPI VALEUR_INPI"),
@@ -359,6 +366,8 @@ public static class Referentiels
         ])
         {
             EstListe = true,
+            HorsListe = new([new("INSCRIT_PP", "INSPP_TYPE_PIECE_IDENT"), new("DIRIGEANT_PP", "DRGPP_TYPE_PIECE_IDENT"), new("REPRESENTANT_PM", "RPPM_TYPE_PIECE_IDENT"),
+                new("SITUATION_MATRIMO", "MTRMN_TYPE_PIECE_IDENT")]),
             Ecartees = EcartsDeListe.Ecarter("R_PIECEIDENT_",
                 (EcartsDeListe.AncienCode, "SYNONYME"),
                 (EcartsDeListe.Partenaire, "VALEUR_DOCVERIF")),

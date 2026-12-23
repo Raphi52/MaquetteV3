@@ -119,7 +119,7 @@ internal static class CorrectionDemandeV2
         if (numero.Length > 0)
         {
             bool connu;
-            await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM rcs.Dossier WHERE NumeroGestion = @n", ct, new SqlParameter("@n", numero))) connu = await r.ReadAsync(ct);
+            await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM rcs.Dossier WHERE Genre = 'Rcs' AND NumeroGestion = @n", ct, new SqlParameter("@n", numero))) connu = await r.ReadAsync(ct);
             entite = connu ? await DepotsRcsV2.TrouverAsync(geste, numero, ct) : null;
             if (entite is null) return $"Aucun dossier du registre ne porte le numéro « {dossier} ». Rien n'est modifié.";
         }

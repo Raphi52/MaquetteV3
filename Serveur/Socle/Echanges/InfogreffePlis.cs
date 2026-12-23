@@ -125,7 +125,7 @@ public static class PlisInfogreffe
         await using (var cmd = new SqlCommand("""
             SELECT TOP (1) s.Id, ISNULL(s.Siren, ''), ISNULL(e.Denomination, ''), ISNULL(e.Civilite, ''), ISNULL(e.Patronyme, ''), ISNULL(e.Prenom, '')
             FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-            WHERE s.NumeroGestion = @n ORDER BY s.Id
+            WHERE s.Genre = 'Rcs' AND s.NumeroGestion = @n ORDER BY s.Id
             """, cn))
         {
             cmd.Parameters.AddWithValue("@n", gestion);

@@ -1358,7 +1358,7 @@ public static class EcritureCloture
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) s.Id, s.Siren, s.IdIdentite, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.NomUsage, e.FormeJuridique
             FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-            WHERE s.NumeroGestion = @n ORDER BY s.Id DESC
+            WHERE s.Genre = 'Rcs' AND s.NumeroGestion = @n ORDER BY s.Id DESC
             """, ct, new SqlParameter("@n", saisi)))
             if (await r.ReadAsync(ct))
             {

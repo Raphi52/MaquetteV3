@@ -149,7 +149,7 @@ public static class MoteurImport
             foreach (var (nom, t) in await CatalogueImport.LireAsync(o.ConnexionV3, horsRegles, ct)) catalogue[nom] = t;
 
             // Les colonnes de la V2 que les cartes nomment (celles de toutes les regles : une ligne V2 peut etre prise par un autre domaine).
-            var catalogueV2 = await CatalogueV2.LireAsync(lecture, regles.Select(r => r.Table.Origine?.Table).OfType<string>(), ct);
+            var catalogueV2 = await CatalogueV2.LireAsync(lecture, regles.SelectMany(r => r.Table.Origine is { } o ? o.Jointes.Select(j => j.Table).Prepend(o.Table) : []), ct);
 
             foreach (var r in regles.Where(r => r.Table.Origine?.HorsListe is not null && catalogue.ContainsKey(r.Table.Cible) && catalogueV2.ContainsKey(r.Table.Origine.Table)))
                 catalogue[r.Table.Cible] = catalogue[r.Table.Cible] with { CodesAjoutes = await CodesAjoutesV2.LireAsync(lecture, r.Table.Origine!, ct) };
@@ -544,7 +544,7 @@ public static class MoteurImport
                 var t = c.Catalogue[r.Table.Cible];
                 var (table, rejets, differes) = await EcrireTableAsync(c, g, cn, tx, r, liens, ct);
                 enAttente.AddRange(differes);
-                if (r.Table.ReprendIdentifiant && t.Identite is not null) await RecalerAsync(c, cn, tx, r, t, ct);
+                if (t.Identite is not null) await RecalerAsync(c, cn, tx, r, t, ct);
                 await CodesAjoutesV2.EcrireAsync(cn, tx, t, c.Journal, ct);
                 c.Tables.Add(table);
                 c.Rejets.AddRange(rejets);
@@ -556,6 +556,12 @@ public static class MoteurImport
                         await Correspondances.ReunirAsync(c.Lecture, cn, tx, x, t, c.HorsControle.GetValueOrDefault(x), ct);
             }
             foreach (var d in enAttente)
+            {
+                var rejets = await PoserAsync(c, cn, tx, d, liens, ct);
+                c.Rejets.AddRange(rejets);
+                await c.Journal.RejetsAsync(rejets, ct);
+            }
+            foreach (var d in await LiensApresCoupAsync(c, g, ct))
             {
                 var rejets = await PoserAsync(c, cn, tx, d, liens, ct);
                 c.Rejets.AddRange(rejets);
@@ -635,8 +641,10 @@ public static class MoteurImport
             await using var cmd = new SqlCommand(sql, cn, tx) { CommandTimeout = 0 };
             return await cmd.ExecuteScalarAsync(ct) is var v and not null and not DBNull ? Convert.ToInt64(v, System.Globalization.CultureInfo.InvariantCulture) : 0;
         }
-        var suivant = 1 + Math.Max(await Lire($"SELECT MAX({SqlNom.Q(id.Nom)}) FROM {t.NomSql};"),
-                                   await ControleEcarts.DernierIdentifiantV2Async(c.Lecture, r.Table.Origine!, id.Nom, ct));
+        // Le dernier IdV2 aussi, quand la ligne a un identifiant neuf : « ISNULL(IdV2, Id) » (rcs.Dossier.NumeroNonInscrit) ne designe jamais deux lignes.
+        var dernierV2 = r.Table.ReprendIdentifiant ? await ControleEcarts.DernierIdentifiantV2Async(c.Lecture, r.Table.Origine!, id.Nom, ct)
+                      : t.Colonne("IdV2") is { Type: "int" } ? await Lire($"SELECT MAX(IdV2) FROM {t.NomSql};") : 0;
+        var suivant = 1 + Math.Max(await Lire($"SELECT MAX({SqlNom.Q(id.Nom)}) FROM {t.NomSql};"), dernierV2);
         if (await Lire(ControleEcarts.ProchainIdentifiant(t)) >= suivant) return;
         // RESEED n : une table qui n'a jamais donne de numero donnera n, les autres n + 1 (mesure le 21/12/2026, SQL Server 2022).
         var vierge = await Lire($"SELECT CASE WHEN last_value IS NULL THEN 1 ELSE 0 END FROM sys.identity_columns WHERE object_id = OBJECT_ID(N'{t.Nom}');") == 1;
@@ -703,6 +711,31 @@ public static class MoteurImport
     /// <summary>Un lien pose en second passage : les lignes ecrites, et la ligne V2 que chacune vise.</summary>
     private sealed record LienDiffere(RegleImport Regle, LienImport Lien, CleV3 Cle, List<(object IdV2, string Visee)> Paires);
 
+    /// <summary>
+    /// LES LIENS POSES APRES COUP (lot 26, 23/12/2026) : une table importee hier vise une table V2 que ce passage importe seulement (une action et son non-inscrit,
+    /// rcs.Action.IdNonInscrit). La migration qui a cree la cle etrangere a vide la colonne ; les lignes importees retrouvent ici la ligne V3 que leur ligne V2 vise. Une
+    /// valeur deja posee, par un agent, n'est pas touchee (<see cref="PoserAsync"/>).
+    /// </summary>
+    private static async Task<List<LienDiffere>> LiensApresCoupAsync(Contexte c, Groupe g, CancellationToken ct)
+    {
+        var arrivees = g.Ordre.Where(r => r.Table.TableV2 is not null && !c.ACompleter.Contains(r)).Select(r => (r.Table.Cible, r.Table.TableV2)).ToHashSet();
+        var liens = new List<LienDiffere>();
+        foreach (var r in c.Toutes.Where(r => g.Domaines.Contains(r.Domaine) && !g.Ordre.Contains(r) && c.Catalogue.ContainsKey(r.Table.Cible)))
+            foreach (var l in r.Table.Liens.Where(l => l.TableV2Visee is not null))
+            {
+                if (c.Catalogue[r.Table.Cible].Cles.FirstOrDefault(k => string.Equals(k.Colonne, l.Colonne, StringComparison.OrdinalIgnoreCase)) is not { } cle
+                    || !arrivees.Contains((cle.Visee, l.TableV2Visee))) continue;
+                LectureV2.ExigerLecture(l.SourceV2);
+                var paires = new List<(object, string)>();
+                await using var cmd = new SqlCommand(l.SourceV2, c.Lecture) { CommandTimeout = 0 };
+                await using var lecteur = await cmd.ExecuteReaderAsync(ct);
+                while (await lecteur.ReadAsync(ct))
+                    if (lecteur.GetValue(1) is not DBNull and var visee) paires.Add((lecteur.GetValue(0), ValeurImport.Cle(visee)!));
+                if (paires.Count > 0) liens.Add(new LienDiffere(r, l, cle, paires));
+            }
+        return liens;
+    }
+
     /// <summary>Le second passage : toutes les lignes sont la, chaque lien mis de cote est pose. Un lien dont la ligne visee manque laisse sa colonne
     /// vide et le dit au journal ; le controle en fait un ecart.</summary>
     private static async Task<List<Rejet>> PoserAsync(Contexte c, SqlConnection cn, SqlTransaction tx, LienDiffere d, CacheLiens liens, CancellationToken ct)
@@ -732,7 +765,7 @@ public static class MoteurImport
             bulk.ColumnMappings.Add("Vise", "Vise");
             await bulk.WriteToServerAsync(paires, ct);
         }
-        await ExecuterAsync($"UPDATE e SET e.{colonne} = d.Vise FROM {t.NomSql} AS e JOIN #lien AS d ON d.Ligne = e.{t.SqlReprise} WHERE {t.Importees(d.Regle.Table.TableV2 is not null, "e.")};");
+        await ExecuterAsync($"UPDATE e SET e.{colonne} = d.Vise FROM {t.NomSql} AS e JOIN #lien AS d ON d.Ligne = e.{t.SqlReprise} WHERE e.{colonne} IS NULL AND {t.Importees(d.Regle.Table.TableV2 is not null, "e.")};");
         await using (var retirer = new SqlCommand("DROP TABLE #lien;", cn, tx)) await retirer.ExecuteNonQueryAsync(ct);
         c.Journal.Dire("liens", $"{d.Regle.Table.Nom}.{d.Lien.Colonne} : {paires.Rows.Count} lien(s) pose(s) en second passage{(rejets.Count > 0 ? $", {rejets.Count} sans ligne visee" : "")}");
         return rejets;

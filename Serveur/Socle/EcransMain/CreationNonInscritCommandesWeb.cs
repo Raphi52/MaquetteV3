@@ -38,7 +38,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     phrase des messages de création et de reprise (Libelles.resx:581-589, ActionsNonInscritRapprochement.MessageDeCreation :182-187) -- la
 ///     seconde (« « Sélectionner le NI » le retient… ») nomme un bouton que la V3 n'a pas : son écran retient seul le non-inscrit, et dit
 ///     après une création la phrase de NéoRIG qui suit ce bouton (Rapprochement_NonInscritSelectionne, Libelles.resx:590-592).
-/// OÙ LA V3 ÉCRIT : la demande, le non-inscrit et l'établissement dans v2.DEMANDE, v2.NON_INSCRIT, v2.ETABLISSEMENT ; ADRESSE_BASE et
+/// OÙ LA V3 ÉCRIT : la demande, le non-inscrit et l'établissement dans v2.DEMANDE, rcs.Dossier (Genre « NonInscrit », et rcs.DossierMorale), v2.ETABLISSEMENT ; ADRESSE_BASE et
 /// ENTREPRISE sont, dans la base V3 du greffe, les fiches partagées rcs.Adresse et rcs.Identite (Base\migrations\REC-012_fiches-partagees.sql :
 /// pas d'autre table pour elles), que la garde d'écriture du socle admet (EcrivainEcran.cs, ExigerEcritureV2).
 /// ÉCARTS ASSUMÉS (nommés) : le numéro RGNI est donné DANS la transaction du geste (DistributeurNumeros, NUM-001) -- un refus ne le consomme
@@ -154,12 +154,12 @@ public static class CreationNonInscritCommandesWeb
             // 1. Un non-inscrit porte ce SIREN : il est REPRIS, rien n'est écrit -- le principal d'abord, puis le plus ancien
             // (CreationNonInscritRepository.cs:52-62). Il se cherche avant les dossiers : son entreprise porte aussi ce SIREN.
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) NINSC_ID_NINSC, ISNULL(NINSC_NUM_NON_INSCRIT, '') AS Numero FROM v2.NON_INSCRIT
-                WHERE NINSC_NUM_SIREN = @siren ORDER BY NINSC_PRINCIPAL DESC, NINSC_ID_NINSC
+                SELECT TOP (1) Id, ISNULL(Numero, '') AS Numero FROM rcs.NonInscrit
+                WHERE Siren = @siren ORDER BY EstPrincipal DESC, Id
                 """, ct, new SqlParameter("@siren", siren)))
                 if (await r.ReadAsync(ct))
                 {
-                    var existant = new NonInscritCree(Convert.ToInt32(r["NINSC_ID_NINSC"], CultureInfo.InvariantCulture),
+                    var existant = new NonInscritCree(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture),
                                                       FormeLigne.Texte(r, "Numero").Trim(), Repris: true, PersonneMoraleSupposee: false);
                     return IssueGeste.Ecrit(Repris, existant.EnIds(),
                         new TraceGeste("dossier", $"le non-inscrit {existant.Numero}", existant.Id.ToString(CultureInfo.InvariantCulture), "a ouvert",
@@ -168,7 +168,8 @@ public static class CreationNonInscritCommandesWeb
 
             // 2. Un dossier RCS ou une entreprise le porte, sans non-inscrit : refusé (SirenDejaConnuAsync, :64-71).
             await using (var r = await geste.LireAsync("""
-                SELECT CASE WHEN EXISTS (SELECT 1 FROM rcs.Dossier WHERE Siren = @siren) OR EXISTS (SELECT 1 FROM rcs.Identite WHERE SirenDeclare = @siren)
+                SELECT CASE WHEN EXISTS (SELECT 1 FROM rcs.Dossier WHERE Genre = 'Rcs' AND Siren = @siren)
+                              OR EXISTS (SELECT 1 FROM rcs.Identite AS i JOIN rcs.Personne AS p ON p.Id = i.IdPersonne AND p.EstEntreprise = 1 WHERE i.SirenDeclare = @siren)
                             THEN 1 ELSE 0 END
                 """, ct, new SqlParameter("@siren", siren)))
                 if (await r.ReadAsync(ct) && r.GetInt32(0) == 1) return IssueGeste.Refuser(SirenDejaConnu);
@@ -199,12 +200,11 @@ public static class CreationNonInscritCommandesWeb
         {
             ["IdAdresse"] = idAdresse, ["SirenDeclare"] = nouveau.Siren, ["Civilite"] = "PM", ["Denomination"] = nouveau.Denomination,
         }, ct);
-        var nonInscrit = await CreationV2.InsererAsync(geste, "v2.NON_INSCRIT", "NINSC_ID_NINSC", new Dictionary<string, object?>
+        var nonInscrit = await geste.InsererAsync("rcs.Dossier", "Id", new Dictionary<string, object?>
         {
-            ["NINSC_ID_RPRTR"] = entreprise, ["NINSC_NUM_NON_INSCRIT"] = numero, ["NINSC_NUM_SIREN"] = nouveau.Siren, ["NINSC_CIVILITE"] = "PM",
-            ["NINSC_PM"] = true, ["NINSC_DENOMINATION"] = nouveau.Denomination, ["NINSC_ETAT_INFO"] = "1", ["NINSC_PRINCIPAL"] = true,
-            ["NINSC_INSCRIT_REGISTRE_METIER"] = false, ["NINSC_NI_SECONDAIRE"] = false, ["NINSC_DATE_MAJ"] = geste.Maintenant,
+            ["Genre"] = "NonInscrit", ["IdIdentite"] = entreprise, ["NumeroGestion"] = numero, ["Siren"] = nouveau.Siren, ["EstPrincipal"] = true, ["ModifieLe"] = geste.Maintenant,
         }, ct);
+        await PersonnesRcs.InscrireAsync(geste, "rcs.DossierMorale", nonInscrit, [], ct);
         // Par CreationV2.InsererAsync : les DEFAULT de RIG_DEV que la base V3 a perdus sont complétés ; ceux-ci sont donnés comme NéoRIG.
         await CreationV2.InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", new Dictionary<string, object?>
         {

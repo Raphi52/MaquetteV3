@@ -175,7 +175,7 @@ internal static class BancInpi
         await using var v3 = await BaseJetable.CreerAsync("InpiV3G" + Greffe);
         var migrations = Path.Combine(racine, "Base", "migrations");
         foreach (var b in new[] { commune, v3 }) await Migrateur.AppliquerAsync(b.Connexion, migrations);
-        foreach (var t in new[] { "INSCRIT_PM", "INSCRIT_PP", "ETABLISSEMENT", "INPI_TRANS_DEPOT_IMR", "GED_RIG" })
+        foreach (var t in new[] { "ETABLISSEMENT", "INPI_TRANS_DEPOT_IMR", "GED_RIG" })
             await CopierStructure(copieV3, "v2." + t, v3.Connexion, "v2." + t);
         var depots = $"SELECT IdDepot FROM rcs.ActeDepose WHERE Id IN ({aCopier})";
         var dossiers = $"SELECT IdDossier FROM rcs.Action WHERE IdDepot IN ({depots})";
@@ -183,7 +183,11 @@ internal static class BancInpi
         await CopierLignes(copieV3, "rcs.Depot", v3.Connexion, "rcs.Depot", $"Id IN ({depots})");
         await CopierLignes(copieV3, "rcs.Action", v3.Connexion, "rcs.Action", $"IdDepot IN ({depots})");
         await CopierLignes(copieV3, "rcs.Dossier", v3.Connexion, "rcs.Dossier", $"Id IN ({dossiers})");
-        await CopierLignes(copieV3, "v2.INSCRIT_PM", v3.Connexion, "v2.INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers}) AND INSPM_ID_DSRCS NOT IN ({dossiersPp})");
+        var societes = $"IdDossier IN ({dossiers}) AND IdDossier NOT IN ({dossiersPp})";
+        var identitesReprises = $"SELECT IdIdentite FROM rcs.Dossier WHERE Id IN ({dossiers}) UNION SELECT IdIdentite FROM rcs.DossierMorale WHERE {societes}";
+        await CopierLignes(copieV3, "rcs.Personne", v3.Connexion, "rcs.Personne", $"Id IN (SELECT IdPersonne FROM rcs.Identite WHERE Id IN ({identitesReprises}))");
+        await CopierLignes(copieV3, "rcs.Identite", v3.Connexion, "rcs.Identite", $"Id IN ({identitesReprises})");
+        await CopierLignes(copieV3, "rcs.DossierMorale", v3.Connexion, "rcs.DossierMorale", societes);
         await CopierLignes(copieV3, "v2.ETABLISSEMENT", v3.Connexion, "v2.ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})");
         await CopierLignes(copieV3, "rcs.Adresse", v3.Connexion, "rcs.Adresse", $"Id IN (SELECT ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers}))");
         await CopierLignes(copieV3, "rcs.Exercice", v3.Connexion, "rcs.Exercice", $"Id IN (SELECT IdExercice FROM rcs.Depot WHERE Id IN ({depots}))");
@@ -273,12 +277,14 @@ internal static class BancInpi
             foreach (var personne in pp.Concat(autresPp).Concat(invalidesPp.Select((p, index) => (p.Acte, p.Dossier, Identite: cas[index]))).DistinctBy(p => p.Dossier))
             {
                 var i = personne.Identite;
-                await Sql(connexion, S("""
-                    INSERT INTO {s}.INSCRIT_PP (INSPP_ID_DSRCS, INSPP_CIVILITE, INSPP_PATRONYME, INSPP_NOM_USAGE,
+                await Sql(connexion, schema == "v2"
+                    ? "INSERT INTO jeu.InscritPhysique (IdDossier, Civilite, Patronyme, NomUsage, Prenoms, Prenom) VALUES (@id, @cv, @nom, @usage, @prenoms, @prenom);"
+                    : """
+                    INSERT INTO dbo.INSCRIT_PP (INSPP_ID_DSRCS, INSPP_CIVILITE, INSPP_PATRONYME, INSPP_NOM_USAGE,
                         INSPP_PRENOMS_ETAT_CIVIL, INSPP_PRENOM_USAGE, INSPP_CONJOINT_COLLABO, INSPP_ETAT_INFO, INSPP_TUTELLE,
                         INSPP_CURATELLE, INSPP_CONJOINT_SALARIE, INSPP_FORAIN)
                     VALUES (@id, @cv, @nom, @usage, @prenoms, @prenom, 0, 1, 0, 0, 0, 0);
-                    """), ("@id", personne.Dossier), ("@cv", i.Civilite), ("@nom", i.Patronyme), ("@usage", i.Usage),
+                    """, ("@id", personne.Dossier), ("@cv", i.Civilite), ("@nom", i.Patronyme), ("@usage", i.Usage),
                     ("@prenoms", i.Prenoms), ("@prenom", i.PrenomUsage));
             }
             await Sql(connexion, S($"UPDATE {{s}}.ACTE_DEPOSE SET ACTDP_INPI_ETAT = '9' WHERE ACTDP_ID_ACDPS NOT IN ({tous}); UPDATE {{s}}.ACTE_DEPOSE SET ACTDP_INPI_ETAT = '1' WHERE ACTDP_ID_ACDPS IN ({tous});"));
@@ -633,8 +639,8 @@ internal static class BancInpi
         var sansNom = invalidesPp[0];
         var sansPrenom = invalidesPp[1];
         await Sql(v3.Connexion, """
-            UPDATE v2.INSCRIT_PP SET INSPP_NOM_USAGE = NULL, INSPP_PATRONYME = '  ' WHERE INSPP_ID_DSRCS = @d1;
-            UPDATE v2.INSCRIT_PP SET INSPP_PRENOM_USAGE = NULL, INSPP_PRENOMS_ETAT_CIVIL = '' WHERE INSPP_ID_DSRCS = @d2;
+            UPDATE rcs.InscritPhysique SET NomUsage = NULL, Patronyme = '  ' WHERE IdDossier = @d1;
+            UPDATE rcs.InscritPhysique SET Prenom = NULL, Prenoms = '' WHERE IdDossier = @d2;
             UPDATE rcs.ActeDepose SET EtatInpi = '1' WHERE Id IN (@a, @b);
             """, ("@d1", sansNom.Dossier), ("@d2", sansPrenom.Dossier), ("@a", sansNom.Acte), ("@b", sansPrenom.Acte));
         await Traiter(EnvoiDepotsInpi.ChargeExtraire);
@@ -802,7 +808,7 @@ internal static class BancInpi
     /// <summary>Les lignes de <paramref name="table"/> qui passent <paramref name="filtre"/>, copiees telles quelles (identite comprise), sur les colonnes communes.</summary>
     private static async Task CopierLignes(string source, string table, string cible, string tableCible, string filtre)
     {
-        async Task<HashSet<string>> Colonnes(string cn, string t) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('{t}')")).Select(l => (string)l[0]!)];
+        async Task<HashSet<string>> Colonnes(string cn, string t) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE is_computed = 0 AND object_id = OBJECT_ID('{t}')")).Select(l => (string)l[0]!)];
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
         await using var cnSource = new SqlConnection(source);
         await cnSource.OpenAsync();

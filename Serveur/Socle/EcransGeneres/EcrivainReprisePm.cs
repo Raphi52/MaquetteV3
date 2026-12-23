@@ -45,7 +45,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      dans tous les cas, ligne RBE ou non : le libellé du processus vise ces personnes morales (MODELE_PROCESSUS 1321, « Reprendre un dossier
 ///      personne morale 1 », le « 1 » de isPM1). Non mesuré dans RIG_DEV : le nombre de reprises validées sur un dossier d'un autre type ;
 ///   3. la radiation : signalée en avertissement, pas refusée (voir la mesure ci-dessus) ;
-///   4. l'historique RBE de la demande reçue : une demande qui porte des lignes v2.RBE_DATA (RBE_DATA.idDmnd, la clé que lit
+///   4. l'historique RBE de la demande reçue : une demande qui porte des lignes rcs.DeclarationRbe (RBE_DATA.idDmnd, la clé que lit
 ///      RbeData.GetRbeDatas, Outils\DLL\RigMetier\Beneficiaire_Effectif\RbeData.cs:16-19) est REFUSÉE, son champ en rouge : RIG v2 y charge
 ///      les bénéficiaires à valider (ULT_RBEHISTO.cs:41-96), la V3 ne le fait pas (voir NON REPRIS), et la valider ici les perdrait sans le dire.
 ///
@@ -281,14 +281,12 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
     }
 
     /// <summary>
-    /// Les lignes de l'historique RBE d'une demande : v2.RBE_DATA à son identifiant (idDmnd) et rattachées à un dossier (idDsrcs), comme la vue
-    /// ViewRbeData que lit RIG v2 (BaseDeDonnées\RigDatabase\dbo\Views\ViewRbeData.sql, « WHERE idDsrcs is not null »). 0 sans table RBE_DATA.
+    /// Les réponses du registre des bénéficiaires reçues pour une demande (rcs.DeclarationRbe) et rattachées à un dossier, comme la vue
+    /// ViewRbeData que lit RIG v2 (BaseDeDonnées\RigDatabase\dbo\Views\ViewRbeData.sql, « WHERE idDsrcs is not null »).
     /// </summary>
     private static async Task<int> LignesRbeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.RBE_DATA", ct);
-        if (!colonnes.Contains("idDmnd") || !colonnes.Contains("idDsrcs")) return 0;
-        return Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.RBE_DATA WHERE idDmnd = @demande AND idDsrcs IS NOT NULL",
+        return Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM rcs.DeclarationRbe WHERE IdDemande = @demande AND IdDossier IS NOT NULL",
             ct, new SqlParameter("@demande", idDemande)), System.Globalization.CultureInfo.InvariantCulture);
     }
 
@@ -312,7 +310,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
             SELECT s.Id, s.NumeroGestion, s.TypeRcs, s.DateRadiation, e.Denomination
             FROM rcs.Dossier AS s
             LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-            WHERE s.NumeroGestion = @numero
+            WHERE s.Genre = 'Rcs' AND s.NumeroGestion = @numero
             """, ct, new SqlParameter("@numero", numero));
         if (!await r.ReadAsync(ct)) return null;
         var denomination = FormeLigne.Texte(r, "Denomination");

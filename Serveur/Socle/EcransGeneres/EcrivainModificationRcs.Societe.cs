@@ -425,46 +425,42 @@ internal sealed partial class EcrivainModificationRcs
     /// son premier exercice et son etat ; puis les adresses confidentielles, une fois les dirigeants ecrits.</summary>
     private static async Task EcrireSocieteAsync(GesteEnCours geste, DossierModifie dossier, int idAction, Societe s, IReadOnlyCollection<string> codes, DateTime effet, DateTime effetOccultation, DateTime jour, bool inpi, CancellationToken ct)
     {
-        var pm = await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct);
-        var idInscrit = (await DissolutionAsync(geste, dossier.Id, ct)).IdInscrit;
-        async Task<object?> InscritAsync(string colonne)
-        {
-            if (idInscrit is null || !pm.Contains(colonne)) return null;
-            await using var r = await geste.LireAsync($"SELECT {colonne} FROM v2.INSCRIT_PM WHERE INSPM_ID_INSPM = @i", ct, new SqlParameter("@i", idInscrit));
-            return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetValue(0) : null;
-        }
-        var valeurs = new Dictionary<string, object?>();
+        // Ce que la société déclare au registre ; son numéro d'inscrit, que son entourage vise encore. Null : le dossier n'a pas d'inscrit personne morale.
+        (int Id, string Forme, string Sigle, string Cloture)? inscrit = null;
+        await using (var r = await geste.LireAsync("SELECT IdInscrit, FormeJuridique, Sigle, ClotureStatutaire FROM rcs.InscritMoral WHERE IdDossier = @d", ct, new SqlParameter("@d", dossier.Id)))
+            if (await r.ReadAsync(ct)) inscrit = (r.GetInt32(0), FormeLigne.Texte(r, "FormeJuridique").Trim(), FormeLigne.Texte(r, "Sigle").Trim(), FormeLigne.Texte(r, "ClotureStatutaire").Trim());
+        var (valeurs, declare) = (new Dictionary<string, object?>(), new Dictionary<string, object?>());
         if (s.Forme.Length > 0)
         {
-            var ancienne = Lu(await InscritAsync("INSPM_FORME_JURIDIQUE_UTI"));
-            (valeurs["INSPM_FORME_JURIDIQUE_UTI"], valeurs["INSPM_FORME_JURIDIQUE_UTI_2"]) = (s.Forme, ancienne);
+            // L'ancienne forme reste sur l'identité d'avant (PersonnesRcs) : pas de colonne « seconde forme ».
+            var ancienne = inscrit?.Forme ?? "";
+            declare["FormeJuridique"] = s.Forme;
             s.Jeton("FORM", "[FORM_JURI_ANC]", await DeveloppeAsync(geste, "ref.FormeJuridique", ancienne, ct)); s.Jeton("FORM", "[FORM_JURI]", await DeveloppeAsync(geste, "ref.FormeJuridique", s.Forme, ct));
         }
         if (s.Sigle.Length > 0)
         {
-            var ancien = Lu(await InscritAsync("INSPM_SIGLE"));
+            var ancien = inscrit?.Sigle ?? "";
             var nouveau = s.Sigle == Retiree ? "" : s.Sigle;
-            (valeurs["INSPM_SIGLE"], valeurs["INSPM_SIGLE_ANC"]) = (NulSiVide(nouveau), NulSiVide(ancien));
+            (declare["Sigle"], valeurs["AncienSigle"]) = (NulSiVide(nouveau), NulSiVide(ancien));
             s.Jeton("SIGL", "[SIGLE_ANC]", ancien); s.Jeton("SIGL", "[SIGLE]", nouveau);
         }
         if (s.Cloture.Length > 0)
         {
             static string EnLettres(string jjmm) => DateTime.TryParseExact(jjmm + "2024", "ddMMyyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d.ToString("dd MMMM", CultureInfo.GetCultureInfo("fr-FR")) : "";
-            s.Jeton("EXER", "[DATE_EXER_ANC]", EnLettres(Lu(await InscritAsync("INSPM_CLOTURE_STATUTAIRE")))); s.Jeton("EXER", "[DATE_EXER]", EnLettres(s.Cloture));
-            valeurs["INSPM_CLOTURE_STATUTAIRE"] = s.Cloture;
+            s.Jeton("EXER", "[DATE_EXER_ANC]", EnLettres(inscrit?.Cloture ?? "")); s.Jeton("EXER", "[DATE_EXER]", EnLettres(s.Cloture));
+            valeurs["ClotureStatutaire"] = s.Cloture;
         }
-        if (s.Expiration is { } expiration) { valeurs["INSPM_EXPIRATION_PM"] = expiration; s.Jeton("DURE", "[DATE_EXPIRATION]", $"{expiration:dd/MM/yyyy}"); }
-        if (codes.Contains("RLUNI")) valeurs["INSPM_ASSOCIE_UNIQUE"] = true;
-        if (codes.Contains("UNIRL")) valeurs["INSPM_ASSOCIE_UNIQUE"] = false;
+        if (s.Expiration is { } expiration) { valeurs["DateExpiration"] = expiration; s.Jeton("DURE", "[DATE_EXPIRATION]", $"{expiration:dd/MM/yyyy}"); }
+        if (codes.Contains("RLUNI")) valeurs["EstAssocieUnique"] = true;
+        if (codes.Contains("UNIRL")) valeurs["EstAssocieUnique"] = false;
         if (s.Tupa is { } t)
         {
-            (valeurs["INSPM_DATE_DISSOLUTION"], valeurs["INSPM_DATE_FORMALITE_DISSOLUTION"], valeurs["INSPM_JOURNAL_ANNONCES"], valeurs["INSPM_DISSO_JAL_DATE"], valeurs["INSPM_FUSION_SCISSION_CFE"]) =
-                (effet, jour, t.Journal, t.Parution, "T");
+            (valeurs["DateDissolution"], valeurs["DateFormaliteDissolution"], valeurs["JournalAnnonces"], valeurs["DateAnnonceDissolution"]) = (effet, jour, t.Journal, t.Parution);
             var adresse = await AdresseAsync(geste, t.Adresse.Numero, t.Adresse.TypeVoie, t.Adresse.Voie, t.Adresse.Complement, t.Adresse.CodePostal, t.Adresse.Commune, ct);
             if (await DemandeClotureeV2.TableAsync(geste, "v2.ENTOURAGE", ct))
                 await InsererAsync(geste, "v2.ENTOURAGE", "ENTRG_ID_ENTRG", Present(await EditionsV2.ColonnesAsync(geste, "v2.ENTOURAGE", ct), new Dictionary<string, object?>
                 {
-                    ["ENTRG_ID_INSPM"] = idInscrit, ["ENTRG_ID_ADRBS"] = adresse, ["ENTRG_ROLE_ENTOURAGE"] = "ASU", ["ENTRG_NUM_ORDRE"] = 1, ["ENTRG_DATE_ENTOURAGE"] = t.Depuis ?? effet, ["ENTRG_SENS_DATE_ENTOURAGE"] = "R", ["ENTRG_CIVILITE"] = "PM", ["ENTRG_DENOMINATION"] = t.Denomination,
+                    ["ENTRG_ID_INSPM"] = inscrit?.Id, ["ENTRG_ID_ADRBS"] = adresse, ["ENTRG_ROLE_ENTOURAGE"] = "ASU", ["ENTRG_NUM_ORDRE"] = 1, ["ENTRG_DATE_ENTOURAGE"] = t.Depuis ?? effet, ["ENTRG_SENS_DATE_ENTOURAGE"] = "R", ["ENTRG_CIVILITE"] = "PM", ["ENTRG_DENOMINATION"] = t.Denomination,
                     ["ENTRG_FORME_JURIDIQUE_UTI"] = t.Forme, ["ENTRG_NUM_SIREN"] = t.Siren, ["ENTRG_CODE_GREFFE"] = t.Greffe, ["ENTRG_ETAT_INFO"] = "1", ["ENTRG_NON_INSCRIT"] = false,
                     ["ENTRG_MODIF_DIRIGEANT_CFE"] = "N", ["ENTRG_ENGAGE_STE_SEUL"] = false, ["ENTRG_ENGAGE_STE_CONJ"] = false, ["ENTRG_SUPPRIME"] = false,
                 }), ct);
@@ -477,7 +473,11 @@ internal sealed partial class EcrivainModificationRcs
             s.Jeton("TUPA", "[JAL_DISSOLUTION]", await JournalEcritAsync(geste, t.Journal, t.Parution, ct));
             await geste.EcrireAsync("UPDATE rcs.Dossier SET EtatDossier = '3' WHERE Id = @d", ct, new SqlParameter("@d", dossier.Id));
         }
-        if (idInscrit is { } inscrit) await MettreAJourAsync(geste, "v2.INSCRIT_PM", "INSPM_ID_INSPM", inscrit, Present(pm, valeurs), ct);
+        if (inscrit is not null)
+        {
+            if (declare.Count > 0) await PersonnesRcs.ChangerInscritAsync(geste, dossier.Id, declare, declare, ct);
+            await MettreAJourAsync(geste, "rcs.DossierMorale", "IdDossier", dossier.Id, valeurs, ct);
+        }
 
         // L'objet social : l'activite du DOSSIER (ACTVT_ID_DSRCS), modifiee sur place.
         if (s.Objet.Length > 0 && await DemandeClotureeV2.ColonneAsync(geste, "v2.ACTIVITE", "ACTVT_ID_DSRCS", ct))
@@ -519,18 +519,18 @@ internal sealed partial class EcrivainModificationRcs
         }
 
         // OCDOM : l'adresse confidentielle du dirigeant, y compris celui qui vient d'arriver ; il n'est « M » que si rien d'autre ne le change.
-        if (s.Occultes.Count > 0 && await DemandeClotureeV2.ColonneAsync(geste, "v2.DIRIGEANT", "DRGNT_ADRESSE_OCCULTEE", ct))
+        if (s.Occultes.Count > 0)
         {
             var texte = "";
             var nouvelles = new HashSet<int>();
-            await using (var r = await geste.LireAsync("SELECT DRGNT_ID_DRGNT FROM v2.DIRIGEANT WHERE DRGNT_ID_DSRCS = @d AND DRGNT_ID_ACTRC = @a AND DRGNT_MODIF_DIRIGEANT_CFE = 'Z'", ct, new SqlParameter("@d", dossier.Id), new SqlParameter("@a", idAction)))
+            await using (var r = await geste.LireAsync("SELECT Id FROM rcs.Dirigeant WHERE IdDossier = @d AND IdAction = @a AND ModificationCfe = 'Z'", ct, new SqlParameter("@d", dossier.Id), new SqlParameter("@a", idAction)))
                 while (await r.ReadAsync(ct)) nouvelles.Add(r.GetInt32(0));
             foreach (var (fonction, nom, prenoms) in s.Occultes)
                 foreach (var d in (await DirigeantsAsync(geste, dossier.Id, fonction, nom, ct)).Where(d => prenoms.Length == 0 || string.Equals(d.Prenoms, prenoms, StringComparison.OrdinalIgnoreCase)))
                 {
                     await geste.EcrireAsync("""
-                        UPDATE v2.DIRIGEANT SET DRGNT_ADRESSE_OCCULTEE = 1, DRGNT_MODIF_DIRIGEANT_CFE = CASE WHEN DRGNT_ID_ACTRC = @a THEN DRGNT_MODIF_DIRIGEANT_CFE ELSE 'M' END,
-                               DRGNT_DATE_EFFET_MODIF = CASE WHEN DRGNT_ID_ACTRC = @a THEN DRGNT_DATE_EFFET_MODIF ELSE @e END, DRGNT_ID_ACTRC = @a WHERE DRGNT_ID_DRGNT = @i
+                        UPDATE rcs.Dirigeant SET EstAdresseOccultee = 1, ModificationCfe = CASE WHEN IdAction = @a THEN ModificationCfe ELSE 'M' END,
+                               DateEffetModification = CASE WHEN IdAction = @a THEN DateEffetModification ELSE @e END, IdAction = @a WHERE Id = @i
                         """, ct, new SqlParameter("@a", idAction), new SqlParameter("@e", effetOccultation), new SqlParameter("@i", d.Id));
                     // Celui qui change de fonction dans la meme modification a deux lignes au dossier, l'ancienne et la nouvelle : RIG v2 l'ecrit deux fois (6960744).
                     var fois = nouvelles.Contains(d.Id) ? 2 : 1;

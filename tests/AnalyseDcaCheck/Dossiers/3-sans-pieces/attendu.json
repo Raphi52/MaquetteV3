@@ -6,9 +6,9 @@
   "reclamation": null,
   "controles": {
     "verification_siren": { "verdict": "Conforme", "trouve": "111222333", "source": "DMTDCA_CODE_IDENTIFIANT", "attendu": "111222333", "sourceAttendue": "rcs.Dossier.Siren", "raison": "pas de JSON INPI" },
-    "verification_denomination": { "verdict": "Conforme", "trouve": "GARAGE DE LA GARE", "source": "DMTDCA_RAISON_SOCIALE", "attendu": "GARAGE DE LA GARE", "sourceAttendue": "INSPM_DENOMINATION_STATUT" },
+    "verification_denomination": { "verdict": "Conforme", "trouve": "GARAGE DE LA GARE", "source": "DMTDCA_RAISON_SOCIALE", "attendu": "GARAGE DE LA GARE", "sourceAttendue": "DenominationStatuts" },
     "verification_date_cloture": { "verdict": "Conforme", "trouve": "31/12/2024", "source": "DMTDCA_DATE_CLOTURE", "attendu": "31/12/2024", "sourceAttendue": "rcs.Exercice.DateCloture (exercice 21)", "raison": "seule déclarée : celle de la ligne du flux" },
-    "cloture_statutaire": { "verdict": "Conforme", "trouve": "31/12", "source": "DMTDCA_DATE_CLOTURE", "attendu": "31/12", "sourceAttendue": "INSPM_CLOTURE_STATUTAIRE" },
+    "cloture_statutaire": { "verdict": "Conforme", "trouve": "31/12", "source": "DMTDCA_DATE_CLOTURE", "attendu": "31/12", "sourceAttendue": "ClotureStatutaire" },
     "verification_date_fin_societe": { "verdict": "Conforme", "trouve": "31/12/2024", "source": "DMTDCA_DATE_CLOTURE", "attendu": "aucune date de fin inscrite", "sourceAttendue": "rcs.Dossier.DateRadiation", "raison": "radiée le 01/03/2025, après la clôture" },
     "verification_continuite_exercices": { "verdict": "Conforme", "trouve": "01/01/2024", "source": "DMTDCA_EXERCICE_DUREE (flux 900003) (début calculé)", "attendu": "01/01/2024", "sourceAttendue": "exercice 20, clos le 31/12/2023" },
     "verification_exercice_deja_depose": { "verdict": "Conforme", "trouve": "aucun dépôt DCA", "source": "rcs.Exercice / rcs.Depot", "attendu": "exercice non déposé", "sourceAttendue": "DMTDCA_DATE_CLOTURE" },
