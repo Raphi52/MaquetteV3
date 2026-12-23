@@ -195,7 +195,9 @@ Joués le 23/12/2026 sur le code livré (dernier `main` compris), sur des bases 
 | LecturesV2Check | vert : plus aucune lecture `v2.*` des tables du lot. Plafond « dossiers RCS » : 537 → **388** |
 | TemoinsCheck | vert, 2 051 réponses comparées ; écarts voulus inscrits dans `temoins.md` |
 | EcransGeneresBaseCheck, EcransMainBaseCheck, CommandesWebCheck | verts (13 723, 754 et 801 contrôles) |
-| AnalyseDcaCheck, AnalyseDcaStockageCheck, TransverseEntreprisesAgentsCheck, ModelesCourriersCheck | verts |
+| CompleterCopieCheck, EditionsMoteurCheck, EditionsChronologiqueCheck, EditionsGedCheck, RecopieFichesCheck, RechercheNationaleCheck, ServeurCheck | verts |
+| AnalyseDcaCheck, AnalyseDcaStockageCheck, ModelesCourriersCheck, et les bancs Transverse (accueil, affaires, arrivées, courriers, demandes, entreprises, exports, références) | verts |
+| SocleSupervisionCheck | 34 contrôles verts, 1 rouge : un `catch` de `Serveur/Import/MoteurImport.cs`. **Même rouge sur `main` avant le lot** |
 | EditionsCheck | 1 873 contrôles verts ; la section des lettres recommandées, coupée par un délai de conversion Word (poste chargé), rejouée seule (`--lrar`) : verte, 79 contrôles |
 | Dix-sept vraies formalités de RIG v2 rejouées (`Outils/Repetition/RejouerFormalite.cs` : B1_C, D1, A1_C, MD1, reprises) | personnes, capital, dirigeants, bénéficiaires et modalités : mêmes lignes que RIG v2, hors le SIREN d'une société dirigeante (§ 6). Le code d'avant le lot rend les mêmes autres écarts, de facture et de casier : ils viennent de la copie d'essai |
 | EchangesCheck | 195 contrôles verts, 2 rouges : la lettre EDT0000000014 et le témoin BODACC de RIG v2. **Mêmes rouges sur `main` avant le lot** |
