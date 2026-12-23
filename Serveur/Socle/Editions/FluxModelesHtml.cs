@@ -83,6 +83,14 @@ public static class FluxModelesHtml
             "3801_PRMOD_REMC", "3801_PRMOD_REMD", "3801_PRMOD_REMP", "3801_PRREJ_CON", "3801_PRREQ_PROC", "3801_PV_ENTRET", "G38DBERETROLEPROC", "G38DCANOTIFRETDIV",
             "G38DCANOTIFRETROLE", "G38DCARETROLEPROC", "SURV_OPN_RETDBE",
         ]),
+        // Lot 5 du plan-9ec7f16d : les inscriptions et l'etat d'endettement (banc tests/EditionsCheck/Inscriptions.cs).
+        ["ALL_INSCRIPTIONS_LOT2"] = (FluxInscriptions.InscriptionAsync,
+        [
+            "LETTRE_ENVOI_CINS", "LETTRE_ENVOI_ENDETTE", "LOT2_ATTENTE_INS", "LOT2_CDEPACT_1_IMP", "LOT2_CERTI_TRANSF_WA", "LOT2_CINPI_2_IMP", "LOT2_CMMA_1_IMP",
+            "LOT2_CRADINS_1_IMP", "LOT2_RECAP_INS_1_IMP", "LOT2_RECEPISSE_INS", "LOT2_RECLAM_INS", "LOT2_REFUS_INS", "LOT2_BORDACTE_1_IMP",
+        ]),
+        ["ETAT_ENDETTEMENT"] = (FluxInscriptions.EtatEndettementAsync, ["LOT2_ETAT_END_RSM", "LOT2_ETAT_END_DEBEND_HM"]),
+        ["EDIT_INSCR"] = (FluxInscriptions.EnMasseAsync, ["IM_BORD_INS_ACC", "IM_BORD_INS_ATT", "IM_BORD_INS_REJ"]),
         // Les processus qui partent d'un acte (FluxActesJudiciaires.cs, conv-3072) : meme regle d'entree.
         ["EDIT_DJ"] = (FluxActesJudiciaires.DecisionAsync,
         [

@@ -71,6 +71,7 @@ internal static partial class Programme
         if (SerieProcessus) return await SerieProcessusAsync(v3, v2, sortie);
         if (SeulementReclamations) { await ReclamationsAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }
+        if (SeulementInscriptions) { await InscriptionsAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementProduction) { await ProductionAsync(dev, v2, sortie); return Bilan(); }
         await Section("courrier LRAR", () => CourrierLrarAsync(v3, v2));
         if (Environment.GetCommandLineArgs().Contains("--lrar") || SeulementImprimeLrar) return Echecs.Count == 0 ? 0 : 1;
@@ -83,6 +84,7 @@ internal static partial class Programme
         await Section("documents Word", () => DocumentsWordAsync(v3, v2, sortie));
         await Section("modeles par processus", () => ModelesHtmlProcessusAsync(v3, v2, sortie));
         await Section("reclamations lot 1", () => ReclamationsAsync(v3, v2, sortie));
+        await Section("inscriptions et endettement", () => InscriptionsAsync(v3, v2, sortie));
         await Section("Kbis", () => KbisAsync(v3, v2, sortie));
         await Section("circuit du document", () => ProductionAsync(dev, v2, sortie));
         return Bilan();

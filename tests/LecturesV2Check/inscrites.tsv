@@ -84,6 +84,11 @@ Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	DOSSIER_DEMANDE	1	95359899
 Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	FACTURE	1	95359899	
 Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	INSTANCE	1	95359899	
 Serveur/Socle/EcransGeneres/PiecesNumerisees.cs	GED_RIG	1	d00eac77	
+Serveur/Socle/Editions/CourriersNeufs.cs	ETABLISSEMENT	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris
+Serveur/Socle/Editions/CourriersNeufs.cs	INSTANCE	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris
+Serveur/Socle/Editions/CourriersNeufs.cs	MAQUETTE	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris
+Serveur/Socle/Editions/CourriersNeufs.cs	PARTIE	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris
+Serveur/Socle/Editions/CourriersNeufs.cs	PROCEDURE_COLLECTIVE	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris
 Serveur/Socle/Editions/DonneesEdition.cs	GED_RIG	1	5e62f6ae	
 Serveur/Socle/Editions/DonneesEdition.cs	MAQUETTE	1	5e62f6ae	
 Serveur/Socle/Editions/DonneesEdition.cs	PARAM_EDITIONS	1	5e62f6ae	
@@ -91,6 +96,44 @@ Serveur/Socle/Editions/ExtracteursEdition.cs	CODE_CLOTURE	1	5e62f6ae
 Serveur/Socle/Editions/ExtracteursEdition.cs	CODE_SOLUTION	1	5e62f6ae	
 Serveur/Socle/Editions/ExtracteursEdition.cs	PROCEDURE_COLLECTIVE	1	5e62f6ae	
 Serveur/Socle/Editions/ExtracteursEdition.cs	TYPE_PC	1	5e62f6ae	
+Serveur/Socle/Editions/FluxActesJudiciaires.cs	BODACC	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxActesJudiciaires.cs	DECISION_JUDICIAIRE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxActesJudiciaires.cs	DEPOT_PC	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxActesJudiciaires.cs	EVENEMENT_PROCEDURE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxActesJudiciaires.cs	INSTANCE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxActesJudiciaires.cs	PROCEDURE_COLLECTIVE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxActesJudiciaires.cs	PUBLICITE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	ARTICLE_UTILISE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	BODACC	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	CHIFFRES_PC	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	CREANCE_TRANSITOIRE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	DECISION_JUDICIAIRE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	DEPOT_PC	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	DESTINATAIRE_INSTITUTIONNEL	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	ENCAISSEMENT	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	ETAPE_CALENDRIER	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	ETRE_JUGE_COMM_EN_ATTENTE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	EVENEMENT_PROCEDURE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	INSTANCE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	INSTANCE_JUGE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	JUGE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	JURIDICTION_EXTERIEURE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	MANDATAIRE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	MANDATAIRE_PC	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	PARTIE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	PUBLICITE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	TYPE_DECISION	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesActes.cs	VOIE_RECOURS	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesJudiciaires.cs	BODACC	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxEtapesJudiciaires.cs	NOTE_PROCEDURE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxSurveillancesRcs.cs	CODE_CHEF	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxSurveillancesRcs.cs	COMPATIBILITE_FJUR_PIECE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxSurveillancesRcs.cs	DEMANDE	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxSurveillancesRcs.cs	DIRIGEANT	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxSurveillancesRcs.cs	EXPRIMER	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxSurveillancesRcs.cs	INSCRIT_PM	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/FluxSurveillancesRcs.cs	MODELE_PROCESSUS	1	198ff225	conv-3072 : données des courriers les plus demandés
+Serveur/Socle/Editions/ModelesCourriers.cs	DEMANDE_EDITION	1	198ff225	conv-3072 : dernière édition du modèle, pour l’essai sur un vrai dossier
 Serveur/Socle/Editions/MoteurEditions.cs	DEMANDE	1	5e62f6ae	
 Serveur/Socle/Editions/MoteurEditions.cs	DEMANDE_EDITION	1	5e62f6ae	
 Serveur/Socle/Editions/MoteurEditions.cs	GED_RIG	1	5e62f6ae	
@@ -217,3 +260,45 @@ Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	INSTANCE	1	5c403ebc	p
 Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	PARTIE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
 Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	INFO_DESTINATAIRE	1	plan-9ec7f16d lot 1	
 Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	PSEUDO_VARIABLE	1	plan-9ec7f16d lot 1	
+Serveur/Socle/Editions/FluxInscriptions.cs	ACTEUR_INSCRIPTION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	ACTE_ENDETTEMENT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	BIEN_CONCERNE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.Saisie.cs	CODE_ACTE_END	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	CODE_ACTE_END	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	COMMANDE_ETAT_ENDETTEMENT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	COPROPRIETE_BATEAU	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	CREANCIER	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	DEBITEUR_END	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	DEMANDE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/EtatsCommande.cs	DEMANDE_EDITION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	DEMANDE_EDITION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	DOMICILE_ELU	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_CREANCIER	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_DEBITEUR	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_INSCRIPTION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_LOT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_MOTIF_REJET	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_ORIGINE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	FACTURE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	MAQUETTE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	ETABLISSEMENT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	EVENEMENT_ATTENDU	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	EVENEMENT_ATTENDU_DETAIL	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	EXPRIMER	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	INSCRIPTION_PARAMETRE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.Saisie.cs	INSCRIT_PM	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	INSCRIT_PM	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	INSCRIT_PP	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	MENTION_MARGINALE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	MOTIF_EVENEMENT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	PARAM_EDITIONS	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_EVENEMENT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.Saisie.cs	NON_INSCRIT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	NON_INSCRIT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	PARTS_NANTIES	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.Saisie.cs	RADIATION_TOTALE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	RADIATION_TOTALE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_CATEGORIE_BIEN	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_INSCRIPTION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	WARRANT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxInscriptions.cs	ZONE_NOTE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement

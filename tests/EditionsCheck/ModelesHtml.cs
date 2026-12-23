@@ -340,6 +340,17 @@ internal static partial class Programme
             {
                 bool impaires = (int)d.PageSetup.OddAndEvenPagesHeaderFooter != 0;
                 bool premiere = (int)d.PageSetup.DifferentFirstPageHeaderFooter != 0;
+                // Le numéro et le nombre de pages (PAGE, type 33 ; NUMPAGES, type 26) sont des champs dont RIG v2 a rangé la valeur ; ceux de la V3 se calculent à l'ouverture : tous sont
+                // recalculés par le même Word, avant que les images ne soient retirées.
+                d.Repaginate();
+                var pages = Convert.ToString((object)d.ComputeStatistics(2), System.Globalization.CultureInfo.InvariantCulture);
+                foreach (dynamic story in d.StoryRanges)
+                    for (dynamic? s = story; s is not null; s = s.NextStoryRange)
+                        foreach (dynamic champ in s.Fields)
+                        {
+                            if ((int)champ.Type == 26) champ.Result.Text = pages;
+                            else if ((int)champ.Type == 33 && (int)s.StoryType == 1) champ.Result.Text = Convert.ToString((object)champ.Result.Information(3), System.Globalization.CultureInfo.InvariantCulture);
+                        }
                 // Une forme flottante (image, zone de texte) compte aussi : le .doc de RIG v2, repasse par le service Word, y met les codes carres que la V3 garde en ligne. Leur
                 // genre ne se lit pas (Word rend « Erreur non spécifiée » sur les documents de la V3) : les zones de texte sont des deux cotes, elles s'annulent.
                 Images += (int)d.Shapes.Count;

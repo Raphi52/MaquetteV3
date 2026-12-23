@@ -61,8 +61,8 @@ internal static partial class Programme
             await JouerAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = @i");
             var offerte = (await MaquettesV3.FabricablesAsync(v3, [id], CancellationToken.None)).Contains(id);
             var document = await MaquettesV3.DocumentEditionAsync(v3, id, DateTime.Now, CancellationToken.None);
-            var mots = document is null ? 0 : word.Lire(document.Contenu, Path.GetExtension(document.Fichier))?.SelectMany(Mots).Count() ?? 0;
-            Exiger(offerte && mots > 20, $"« Visualiser » : l'édition {id} ({modele}) sans document est offerte et rendue ({document?.Fichier}, {mots} mots)");
+            var mots = document is null ? 0 : word.Lire(document.Contenu!, Path.GetExtension(document.Nom))?.SelectMany(Mots).Count() ?? 0;
+            Exiger(offerte && mots > 20, $"« Visualiser » : l'édition {id} ({modele}) sans document est offerte et rendue ({document?.Nom}, {mots} mots)");
         }
         finally { await JouerAsync("ROLLBACK TRANSACTION"); }
     }

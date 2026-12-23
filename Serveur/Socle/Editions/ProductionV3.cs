@@ -63,6 +63,8 @@ public static class ProductionV3
     {
         if (document is not { Contenu.Length: > 0 } || document.Type == PaquetMinuteReda.Type) return document;
         var rangee = await RangerAsync(baseGreffe, idEdition, document.Nom, document.Contenu, null, maintenant, ct);
+        // Ce que RIG v2 ecrit en extrayant une inscription ou un etat d'endettement (mentions editees, date de l'etat), une fois le document range.
+        if (!rangee.DejaProduite) await FluxInscriptions.ApresProductionAsync(baseGreffe, idEdition, maintenant, ct);
         // Deux « Visualiser » au meme instant : le second trouve l'edition deja liee et relit le document du premier.
         return rangee.DejaProduite ? await RelireAsync(baseGreffe, idEdition, document, ct) : document;
     }
