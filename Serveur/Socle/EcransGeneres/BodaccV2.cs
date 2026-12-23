@@ -500,6 +500,28 @@ internal static class BodaccV2
     }
 
     /// <summary>
+    /// ECRIT l'annonce d'une RADIATION (B0010 « RADPP » d'un commercant, B0020 « RADPM » d'une societe : RIG_DEV, 3 283 annonces de RA1, RB1 et RD1 depuis 2025) :
+    /// l'en-tete, le detail -- l'identite, l'etablissement et la date de cessation d'une personne physique ; la denomination, la forme et le siege d'une
+    /// societe --, « radiation » vraie, puis le lien de l'action. Lot 9 du plan-9ec7f16d, 23/12/2026.
+    /// </summary>
+    internal static async Task<int> EcrireRadiationAsync(GesteEnCours geste, Annonce a, int idAction, Commercant? commercant, DateTime? cessation, CancellationToken ct)
+    {
+        var id = await EnteteAsync(geste, a, false, ct);
+        var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
+        if (detail.Count > 0)
+            await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX", new Dictionary<string, object?>
+            {
+                ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination, ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme,
+                ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = a.AdresseSiege, ["BDCRCX_ID_ADRBS_EP"] = commercant?.AdresseEtablissement, ["BDCRCX_PATRONYME"] = commercant?.Patronyme,
+                ["BDCRCX_PRENOMS_ETAT_CIVIL"] = commercant?.Prenoms, ["BDCRCX_NOM_USAGE"] = commercant?.NomUsage, ["BDCRCX_NOM_COMMERCIAL"] = commercant?.NomCommercial,
+                ["BDCRCX_DATE_CESSATION_ACTIVITE"] = commercant is null ? null : cessation,
+                ["BDCRCX_VARIABLE"] = false, ["BDCRCX_RADIATION"] = true, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
+            }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        await geste.EcrireAsync("UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ct, new SqlParameter("@b", id), new SqlParameter("@a", idAction));
+        return id;
+    }
+
+    /// <summary>
     /// ECRIT l'annonce d'une MODIFICATION (le type BODACC des evenements, B0003 « MODIF » pour DSTE, TSSEP et CAPI dans RIG_DEV) : l'en-tete
     /// v2.BODACC, le detail v2.BODACC_RCS_XML (statut, denomination, forme, sigle, descriptif, categorie, code greffe ; le capital s'il est
     /// modifie, le nouveau siege s'il est transfere -- ni l'un ni l'autre sinon, comme les BODACC 743830 et 743764 de RIG_DEV) et un detail

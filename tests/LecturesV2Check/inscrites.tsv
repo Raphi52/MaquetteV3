@@ -321,3 +321,15 @@ Serveur/Socle/Echanges/InfogreffeCommandes.cs	TRAITEMENT_EDITION	1	3fcc96ec	plan
 Serveur/Socle/Echanges/InfogreffePlis.cs	DEMANDE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/Echanges/InfogreffePlis.cs	INFO_DESTINATAIRE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/Echanges/InfogreffePlis.cs	LIGNE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/EcransGeneres/EcrivainFormaliteOffice.cs	DEMANDE	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainFormaliteOffice.cs	ETABLISSEMENT	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainFormaliteOffice.cs	INSCRIT_PM	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	CODE_EVE_PRO	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	DEBITEUR_AUTRE	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	ETABLISSEMENT	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	EVENEMENT_PROCEDURE	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	PROCEDURE_COLLECTIVE	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	DEMANDE	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	ETABLISSEMENT	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	INSCRIT_PP	1	7c719a71	
+Serveur/Socle/EcransGeneres/LecteurMentionsOfficeTribunal.cs	CODE_EVE_PRO	1	7c719a71	

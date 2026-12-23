@@ -1,0 +1,28 @@
+# MORIA (comme 7027542 de RIG_DEV) : la mention IORIA avec le numéro saisi ; ni l'état du dossier ni ses établissements ne bougent.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2020 B 91204
+valeur: Formalité › Motif = MORIA — immatriculation à l'ORIAS
+valeur: Formalité › Date d'effet = 2026-01-14
+valeur: Formalité › Texte de la mention = Immatriculation au registre des intermédiaires en assurance sous le numéro : 26001234.
+resultat: fait
+controle: SELECT CONCAT(m.TypeMention, '|', e.TypeEvenement, '|', e.Texte, '|', d.EtatDossier) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE a.IdDossier = 9120004 => IORIA|MORIA|Immatriculation auprès de l'ORIAS du 14/01/2026|1
+controle: SELECT CONCAT(ISNULL(p.PSSGC_ID_INFCF, 0), '|', CONVERT(int, p.PSSGC_EMISSION_EDI)) FROM rcs.Action AS a JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE a.IdDossier = 9120004 => 0|0
+---
+# CES40 (comme 7028237) : le dossier en cessation à la date d'effet, l'établissement principal fermé et supprimé, le siège gardé.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2020B91204
+valeur: Formalité › Motif = CES40 — cessation d'office d'activité (R. 123-125)
+valeur: Formalité › Date d'effet = 2026-01-15
+resultat: fait
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), '|', EtatInpi, '|', CASE WHEN DateFormaliteCessation IS NULL THEN '-' ELSE '+' END) FROM rcs.Dossier WHERE Id = 9120004 => 2|20260115|AEnvoyer|+
+controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, ' ', ETBLS_NUM_ORDRE, ' ', CONVERT(int, ETBLS_SUPPRIME), ISNULL(ETBLS_ETAT_ETBLS_CFE, '-')), ', ') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 9120004 => SPM 1 0-, AEPM 100001 1F
+controle: SELECT m.Texte FROM rcs.Mention AS m WHERE m.IdDossier = 9120004 AND m.TypeMention = 'CES40' => Mention d'office de cessation d'activité en application de l'article R 123-125 du code de commerce à compter du 15/01/2026
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MOF' AND DMND_ID_DSRCS = 9120004) => MOFRCSED_1_IMP 1, KBISXML_1_PDF 3, AINPI_1_IMP 4
+---
+# MOTER : la société est dissoute à la date d'effet, son inscription part à l'INPI (66 MOTER sur 66 de RIG_DEV) ; elle n'est ni cessée ni radiée.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2011B91219
+valeur: Formalité › Motif = MOTER — dissolution par la survenance du terme (R. 123-124)
+valeur: Formalité › Date d'effet = 2026-01-16
+resultat: fait
+controle: SELECT CONCAT(CONVERT(char(8), p.INSPM_DATE_DISSOLUTION, 112), '|', CASE WHEN p.INSPM_DATE_FORMALITE_DISSOLUTION IS NULL THEN '-' ELSE '+' END, '|', d.EtatDossier, '|', i.EtatEnvoiInpi, '|', m.Texte) FROM rcs.Dossier AS d JOIN v2.INSCRIT_PM AS p ON p.INSPM_ID_DSRCS = d.Id JOIN rcs.Mention AS m ON m.IdDossier = d.Id AND m.TypeMention = 'MOTER' JOIN rcs.Action AS a ON a.Id = m.IdAction JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE d.Id = 9120109 => 20260116|+|1|AEnvoyer|Dissolution par la survenance du terme statutaire à compter du 16/01/2026

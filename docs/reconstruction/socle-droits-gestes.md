@@ -64,7 +64,11 @@ sous SOC-002, la vérification d'un droit). `SOC-020` n'est pas pris : il désig
 | Écran | Pourquoi |
 |---|---|
 | `PROC_BODACCGESTION` | Expresso, clé `BODACC` (`frmLeft.frm:953` et `:1320`) : droit du seul menu d'Expresso ; `BODACC` n'est pas au menu de RIG v2 |
+| `PROC_EDI_MOF` | `MOF`, `ROF` | menu V2 (RIG_DEV) |
+| `PROC_MOF` | `MOF` | menu V2 (RIG_DEV) |
 | `PROC_MOULINETTEPC` | Expresso, clé `MOULINETTEPC` (`frmLeft.frm:977`) : ni au menu de RIG v2, ni au menu d'Expresso (aucun `AjouterMenu`) |
+| `PROC_RADIATION` | `RA1`, `RB1`, `RB2`, `RD1`, `RADAC` | menu V2 (RIG_DEV) |
+| `PROC_ROF` | `ROF`, `RY` | menu V2 (RIG_DEV) |
 | `PROC_VERIFBASE` | Expresso, clé `VERIFBASE` (`frmLeft.frm:633`) : ni au menu de RIG v2, ni au menu d'Expresso |
 
 La route n'exige pour eux que l'agent admis, comme avant ce lot.

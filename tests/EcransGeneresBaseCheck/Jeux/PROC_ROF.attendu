@@ -1,0 +1,7 @@
+# La notification reçue de PROC_EDI_MOF.sql, parmi les ROF des autres jeux ; la RY supprimée 9120007 n'est pas une ligne.
+ALPHA BANC SARL | Dossier 2001 B 00001 · SIREN 412 000 001 · reçue le {J-1} | Guichet | AFaire | []
+OFFICE ZETA | Dossier 2017 B 91206 · sur notification · reçue le {J-3} | Guichet | AFaire | []
+BANC ROF 16 | Dossier 2001 B 00016 · reçue le {J-3} | Guichet | AFaire | []
+OFFICE ETA | Dossier 2018 B 91207 · sur notification · reçue le {J-5} | Guichet | AFaire | []
+OFFICE ETA | Dossier 2018 B 91207 · sur notification · reçue le {J-6} | Guichet | AFaire | []
+BANC ROF 17 | Dossier 2001 B 00017 · radiée le {J-2} | Guichet | Validee | [0,1]

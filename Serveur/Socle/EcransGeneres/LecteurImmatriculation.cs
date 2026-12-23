@@ -214,6 +214,9 @@ internal abstract class LecteurDemandesFormalite(string procedure, string[] code
     /// <summary>Ce qui distingue ce code des autres du même écran ; null pour le cas courant.</summary>
     protected virtual string? Precision(string code) => null;
 
+    /// <summary>Vrai : une demande validée l'est à SA date (une radiation), pas à celle de l'immatriculation du dossier.</summary>
+    protected virtual bool DateDeLaDemande => false;
+
     private const string Requete = """
         SELECT TOP (@plafond)
                d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_NUM_LIAISON, d.DMND_DATE_CREATION,
@@ -243,8 +246,8 @@ internal abstract class LecteurDemandesFormalite(string procedure, string[] code
         {
             "A" or "Q" or "R" => ("AFaire", Array.Empty<int>()),
             "V" or "T" => ("Validee", Faites(code)),
-            "N" or "W" => ("EnAttente", [0, marcheReclamation]),
-            "O" => ("Rejetee", [0, marcheReclamation]),
+            "N" or "W" => ("EnAttente", marcheReclamation == 0 ? [0] : [0, marcheReclamation]),
+            "O" => ("Rejetee", marcheReclamation == 0 ? [0] : [0, marcheReclamation]),
             _ => ("EnCours", avecDossier ? [0, 1] : [0]),
         };
         var gestion = FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion"));
@@ -252,7 +255,7 @@ internal abstract class LecteurDemandesFormalite(string procedure, string[] code
         var close = FormeLigne.DateDe(r, "DMND_DATE_VALIDATION") ?? creee;
         var quand = etat switch
         {
-            "Validee" => $"{immatricule} le {FormeLigne.Date(FormeLigne.DateDe(r, "DateImmatriculation") ?? close)}",
+            "Validee" => $"{immatricule} le {FormeLigne.Date((DateDeLaDemande ? null : FormeLigne.DateDe(r, "DateImmatriculation")) ?? close)}",
             "EnAttente" => etatV2 == "W" ? "en attente" : "en réclamation",
             "Rejetee" => $"refusée le {FormeLigne.Date(close)}",
             _ => creee is null ? "" : $"reçue le {FormeLigne.Date(creee)}",

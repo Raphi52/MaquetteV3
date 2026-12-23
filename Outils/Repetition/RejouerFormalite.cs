@@ -98,6 +98,7 @@ internal static partial class RejouerFormalite
         "B2" => "PROC_IMMATSEC",
         "REPRIPM" or "REPRIPM2" or "REPRIPP" => "PROC_REPRIPM",
         "MB1" or "MD1" => "PROC_MB1",
+        _ when EstRadiation(code) => "PROC_RADIATION",
         _ => null,
     };
 
@@ -134,6 +135,7 @@ internal static partial class RejouerFormalite
         var dossier = Convert.ToInt32(d["DMND_ID_DSRCS"], CultureInfo.InvariantCulture);
         foreach (var t in await LireAsync(v3, "SELECT Code, Libelle FROM ref.TypeVoie")) TypesVoie[T(t, "Code")] = T(t, "Libelle");
         _jourSource = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date;
+        if (EstRadiation(code)) return await RadiationAsync(v2, v3, d, dossier, code, adresse, J("greffe"), J("compte"), sortie);
         if (ecran == "PROC_MB1") return await ModificationAsync(v2, v3, d, dossier, code, adresse, J("greffe"), J("compte"), sortie);
         var valeurs = await SaisieAsync(v2, v3, d, dossier, code);
         var numero = await PoserDemandeAsync(v3, d, code, dossier, valeurs);

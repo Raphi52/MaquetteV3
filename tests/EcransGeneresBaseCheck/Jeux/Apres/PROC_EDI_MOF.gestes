@@ -1,0 +1,28 @@
+# EDI_ROF : la radiation 9120001 (comme la demande 7030078 de RIG_DEV) et EDI_MOF : la mention 9120002 avec son interdiction de 120 mois (7005616), dans un seul geste ;
+# 9120005 reste en rouge sans arrêter les autres.
+geste: Agir Inscrire au registre
+ids: 9120001,9120002,9120005
+resultat: fait
+erreur: ligne 9120005 = Le dossier 2021 A 91202 n'appartient pas à la procédure 2026RJ9121 de l'évènement.
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', RIGHT(DMND_LES_NUMEROS, 1), '|', DMND_NOM) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'EDI_ROF' AND DMND_ID_DSRCS = 9120001 => V|2024B91201|-|EDI_EDI_ROF
+controle: SELECT CONCAT(EtatDossier, '|', EtatInpi, '|', DATEDIFF(day, DateRadiation, ModifieLe)) FROM rcs.Dossier WHERE Id = 9120001 => 5|AEnvoyer|0
+controle: SELECT CONCAT(m.TypeMention, '|', m.Texte, '|', e.TypeEvenement, '|', CONVERT(char(8), e.DateEffet, 112), '|', i.TypeInscription, '|', i.EtatEnvoiInpi) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.IdDossier = 9120001 => JCILJ|Radiation suite au Jugement prononçant la clôture pour insuffisance d'actif.|ROIA|20260105|R|AEnvoyer
+# Seul le siège reçoit l'action de fin ; aucun établissement n'est supprimé (ULT_9IDACT_FIN.cs).
+controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, CASE WHEN ETBLS_ID_ACTRC_FIN IS NULL THEN '-' ELSE '+' END, CONVERT(int, ETBLS_SUPPRIME)), ' ') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 9120001 => SPM+0 EPM-0
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE, CASE WHEN LGEDT_DIFFERE = 1 THEN 'd' ELSE '' END), ' ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_CODE_PROSS = 'EDI_ROF' AND d.DMND_ID_DSRCS = 9120001 => KBISXML_1_PDF 1x1 EDINSOFF_2_IMP 2x2d
+controle: SELECT CONCAT(CONVERT(int, EDIMOF_XML_GENERE), CASE WHEN EDIMOF_DATE_EXTRACTION IS NULL THEN '-' ELSE '+' END) FROM v2.EDI_MOF WHERE EDIMOF_ID_EDIMOF = 9120001 => 1+
+controle: SELECT CONCAT(CONVERT(int, e.EVNPR_MOF_ENREGISTRE), CASE WHEN e.EVNPR_NUM_CHRONO_ROF = i.NumeroChrono THEN '+' ELSE '-' END) FROM v2.EVENEMENT_PROCEDURE AS e, rcs.Action AS a JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE e.EVNPR_ID_EVNPR = 4120001 AND a.IdDossier = 9120001 => 1+
+controle: SELECT CONCAT(m.TypeMention, '|', CONVERT(char(8), m.DateJugement, 112), '|', m.DureeInterdiction, '|', d.EtatDossier, '|', i.TypeInscription, '|', ISNULL(i.EtatEnvoiInpi, '-')) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.Dossier AS d ON d.Id = a.IdDossier JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.IdDossier = 9120002 AND a.Id <> 9120008 => JIG|20260106|120|1|M|-
+controle: SELECT INFCF_OBSERV_DECLARANT FROM v2.INFO_CFE AS i JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_INFCF = i.INFCF_ID_INFCF JOIN rcs.Action AS a ON a.IdPassageCfe = p.PSSGC_ID_PSSCF WHERE a.IdDossier = 9120002 => Jugement prononçant une interdiction de gérer de 10 ans.
+---
+# Une radiation demandée pour un dossier DÉJÀ radié devient une mention (_IsDossierRadie), inscrite de type R comme dans RIG v2 (7030038) : la date de radiation ne bouge pas, le texte n'est pas précédé de « Radiation suite au ».
+geste: Agir Inscrire au registre
+ids: 9120003
+resultat: fait
+controle: SELECT CONCAT(a.CodeProcessus, '|', i.TypeInscription, '|', m.Texte, '|', CONVERT(char(8), d.DateRadiation, 112)) FROM rcs.Action AS a JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE a.IdDossier = 9120003 => EDI_MOF|R|Jugement de clôture du dossier radié.|20260105
+---
+# Rejouer la mention inscrite : refusée.
+geste: Agir Inscrire au registre
+ids: 9120001
+resultat: refuse
+erreur: ligne 9120001 = Cette mention n'attend plus : elle est déjà inscrite, son évènement est supprimé, ou sa date d'effet n'est pas arrivée.
