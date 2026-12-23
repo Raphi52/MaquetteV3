@@ -870,6 +870,89 @@ public static class PreparationDonneesDev
     }
 
     /// <summary>
+    /// LES AFFAIRES DES DOCUMENTS D'INSCRIPTION ET D'ENDETTEMENT du banc tests\EditionsCheck (Inscriptions.cs ; lot 5 du plan-9ec7f16d, 22/12/2026) :
+    /// la V3 y extrait le XML de donnees des processus ALL_INSCRIPTIONS_LOT2, ETAT_ENDETTEMENT et EDIT_INSCR, et rend les etats « RPT_ETAT_* » des
+    /// commandes. Chaque edition a son XML et son document dans la GED de RIG_DEV et date d'avant la copie du 01/12/2026. Suivent : les demandes,
+    /// leurs demandes meres et celles de leur affaire (la demande CINS principale et sa facture), les inscriptions qu'elles nomment et celles de
+    /// l'entreprise d'un etat d'endettement commande, avec tout ce qu'une inscription porte (creance, creanciers, debiteurs, actes, biens, mentions,
+    /// radiation, warrant, notes, acteurs), les evenements attendus et leurs motifs, les inscriptions en masse (EDI_IM_*), et le parametrage des
+    /// types d'inscription en entier (662 lignes dans RIG_DEV, la copie en avait 200 : les titres et textes des etats y sont).
+    /// </summary>
+    private static CasCopie[] InscriptionsDeReference()
+    {
+        // Les identifiants en clair : filtres par sous-requete, SQL Server parcourait DEMANDE et DEMANDE_EDITION en entier (plus de 10 minutes).
+        const string demandes = """
+            5568975, 5577790, 5682696, 5773840, 5776615, 5906553, 5931084, 6058400, 6071671, 6071674, 6128893, 6467929, 6468662,
+            6503448, 6812209, 6920047, 6971093, 6988773, 6990455, 7006344, 7023015, 7023917, 7024173, 7024183, 7024682, 7024688,
+            7024706, 7028588, 7028607, 7028742, 7029062, 7029071, 7029073, 7029167, 7029220, 7029330, 7029421, 7029885, 7030085,
+            7032840, 7032841, 7036137, 7036696, 7036697, 7040703, 7051741, 7053964, 7060446, 7060724, 7067192, 7067404, 7069689,
+            7077947, 7078128, 7078166, 7078722, 7079434, 7079458, 7079522
+            """;
+        // Les precedentes, leurs demandes meres et celles de leur affaire.
+        const string toutes = """
+            5568972, 5568975, 5577789, 5577790, 5682678, 5682696, 5682701, 5773833, 5773840, 5776615, 5906553, 5931084, 6058400,
+            6071662, 6071671, 6071673, 6071674, 6088771, 6100055, 6124603, 6128893, 6297870, 6467929, 6468662, 6469766, 6503448,
+            6812209, 6920047, 6971093, 6988773, 6990455, 7006344, 7023015, 7023917, 7024173, 7024183, 7024682, 7024688, 7024706,
+            7028588, 7028607, 7028742, 7029062, 7029071, 7029073, 7029167, 7029220, 7029329, 7029330, 7029421, 7029885, 7030085,
+            7032840, 7032841, 7036137, 7036696, 7036697, 7040703, 7051741, 7053964, 7060446, 7060448, 7060724, 7067192, 7067404,
+            7069689, 7077947, 7078128, 7078166, 7078722, 7078723, 7079434, 7079458, 7079521, 7079522
+            """;
+        // Les entreprises des etats commandes (CMDEND_ID_ENTRP), les inscriptions recues en masse (source IM_INSCR, sequenceur 3E).
+        const string entreprises = "21615, 50167, 66778, 67058, 71982, 85486, 115120, 149068, 187493, 198438, 204230";
+        const string enMasse = "89619, 89620, 90128, 90614, 90622, 90658, 90667, 90668";
+        const string inscriptions = $"SELECT dm.DMND_ID_INSCR FROM dbo.DEMANDE AS dm WHERE dm.DMND_ID_DMND IN ({toutes}) " +
+                                    $"UNION SELECT db.DBEND_ID_INSCR FROM dbo.DEBITEUR_END AS db WHERE db.DBEND_ID_RPRTR IN ({entreprises})";
+        const string biens = $"SELECT b.BNCNC_ID_BNCNC FROM dbo.BIEN_CONCERNE AS b WHERE b.BNCNC_ID_INSCR IN ({inscriptions})";
+        // Les adresses des creanciers et des domiciles elus n'ont pas de cle etrangere dans RIG_DEV (en clair aussi). Celles des demandes reclamees sans
+        // inscription (seconde liste), et leurs entreprises, ne sont nommees que dans la saisie interrompue des demandes 7036697 et 7069689.
+        const string adresses = """
+            93359, 93449, 93670, 95384, 96546, 99899, 101926, 105049, 133453, 133869, 154870, 158621, 159875, 216029, 255408, 270155, 278052, 280969,
+            291790, 315151, 319628, 320120, 321280, 322485, 322509, 362918, 433950, 446546, 455830, 470483, 499120, 501613, 656086, 721175, 752398,
+            763785, 774678, 776333, 846779, 873682,
+            95031, 131216, 362764, 945830, 952846
+            """;
+        const string entreprisesSaisies = "209700, 242209";
+        const string attendus = $"SELECT ev.EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU AS ev WHERE ev.EVNAT_ID_DMND IN ({demandes})";
+        const string dossiers = $"SELECT ds.DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS AS ds WHERE ds.DSSRC_ID_RPRTR IN ({entreprises}, {entreprisesSaisies})";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("INSCRIPTION_PARAMETRE", "1 = 1", 2000),
+            ("DEMANDE", $"DMND_ID_DMND IN ({toutes})", 400),
+            ("DEMANDE_EDITION", $"DMNED_ID_DMND IN ({toutes})", 1500),
+            ("DOSSIER_DEMANDE", $"DSSDM_ID_DMND IN ({demandes})", 400),
+            ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({toutes}))", 200),
+            ("EXPRIMER", $"X_EXPRM_ID_DMND IN ({toutes})", 400),
+            ("INSCRIPTION", $"INEDT_ID_INSCR IN ({inscriptions})", 500),
+            ("ADRESSE_BASE", $"ADRBS_ID_ADRBS IN ({adresses})", 100),
+            ("ENTREPRISE", $"ENTRP_ID_RPRTR IN ({entreprisesSaisies})", 10),
+            ("CREANCIER_REPERTO", "CRRPR_ID_CRRPR IN (333, 697)", 2),
+            ("CREANCIER", $"CREND_ID_INSCR IN ({inscriptions})", 1000),
+            ("DEBITEUR_END", $"DBEND_ID_INSCR IN ({inscriptions})", 1000),
+            ("ACTE_ENDETTEMENT", $"ACEND_ID_INSCR IN ({inscriptions})", 1000),
+            ("BIEN_CONCERNE", $"BNCNC_ID_INSCR IN ({inscriptions})", 1000),
+            ("PARTS_NANTIES", $"PRTNA_ID_BNCNC IN ({biens})", 200),
+            ("MENTION_MARGINALE", $"MNMRG_ID_INSCR IN ({inscriptions})", 1000),
+            ("RADIATION_TOTALE", $"RDTTL_ID_INSCR IN ({inscriptions})", 500),
+            ("WARRANT", $"WARRAN_ID_INSCR IN ({inscriptions})", 100),
+            ("ZONE_NOTE", $"ZNNT_ID_INSCR IN ({inscriptions})", 1000),
+            ("ACTEUR_INSCRIPTION", $"ACTINS_ID_INSCR IN ({inscriptions})", 100),
+            ("EVENEMENT_ATTENDU", $"EVNAT_ID_DMND IN ({demandes})", 200),
+            ("EVENEMENT_ATTENDU_DETAIL", $"EVATDT_ID_EVNAT IN ({attendus})", 400),
+            ("MOTIF_EVENEMENT", $"MTFEV_ID_EVNAT IN ({attendus})", 400),
+            ("COMMANDE_ETAT_ENDETTEMENT", $"CMDEND_ID_DMND IN ({demandes})", 100),
+            ("DOSSIER_RCS", $"DSSRC_ID_RPRTR IN ({entreprises}, {entreprisesSaisies})", 100),
+            ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})", 100),
+            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})", 100),
+            ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})", 500),
+            ("NON_INSCRIT", $"NINSC_ID_RPRTR IN ({entreprises}, {entreprisesSaisies})", 100),
+            ("EDI_IM_INSCRIPTION", $"IMINS_ID_IMINS IN ({enMasse})", 100),
+            ("EDI_IM_ORIGINE", $"IMORI_ID_IMINS IN ({enMasse})", 100),
+            ("EDI_IM_DEBITEUR", $"IMDEB_ID_IMINS IN ({enMasse})", 100),
+        ];
+        return [.. tables.Select(t => new CasCopie($"documents d'inscription de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>
     /// LES FACTURES DE REFERENCE du banc tests\EditionsCheck (Factures.cs ; lot 2 du plan-e9308773, 19/12/2026) : la V3 y refait la facture
     /// FACT_3_IMP de treize editions de RIG_DEV dont RIG v2 a range le PDF, nees avant la copie du 01/12/2026 (une ligne nee apres n'entre pas) et
     /// dont l'affaire n'a pas bouge apres l'edition (mesure sur RIG_DEV, lecture seule). La facture imprime le resume de son AFFAIRE : les
@@ -1295,6 +1378,7 @@ public static class PreparationDonneesDev
             .. RelancesDesComptes(),
             .. ModelesHtmlDeReference(),
             .. ModelesHtmlProcessusDeReference(),
+            .. InscriptionsDeReference(),
             .. CourriersLesPlusUtilises(),
             .. FacturesDeReference(),
             .. BordereauxDeReference(),

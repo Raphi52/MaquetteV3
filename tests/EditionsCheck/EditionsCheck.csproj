@@ -21,6 +21,7 @@
     <Compile Include="Factures.cs" />
     <Compile Include="DocumentsWord.cs" />
     <Compile Include="ModelesHtmlProcessus.cs" />
+    <Compile Include="Inscriptions.cs" />
     <Compile Include="DonneesModeles.cs" />
     <Compile Include="Kbis.cs" />
     <Compile Include="Minutes.cs" />
