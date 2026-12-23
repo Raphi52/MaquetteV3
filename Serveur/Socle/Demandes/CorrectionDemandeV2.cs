@@ -94,7 +94,7 @@ internal static class CorrectionDemandeV2
     {
         if (await ActiviteAsync(geste, processus, ct) is not { Domaine: "RCS" }) return;
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ID_DSRCS = (SELECT TOP (1) Id FROM rcs.Dossier WHERE NumeroGestion = @gestion ORDER BY Id) WHERE DMND_ID_DMND = @id
+            UPDATE v2.DEMANDE SET DMND_ID_DSRCS = (SELECT TOP (1) Id FROM rcs.Dossier WHERE Genre = 'Rcs' AND NumeroGestion = @gestion ORDER BY Id) WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@gestion", dossier.Replace(" ", "", StringComparison.Ordinal)), new SqlParameter("@id", id));
     }
 

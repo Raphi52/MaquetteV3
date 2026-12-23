@@ -312,7 +312,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
             SELECT s.Id, s.NumeroGestion, s.TypeRcs, s.DateRadiation, e.Denomination
             FROM rcs.Dossier AS s
             LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-            WHERE s.NumeroGestion = @numero
+            WHERE s.Genre = 'Rcs' AND s.NumeroGestion = @numero
             """, ct, new SqlParameter("@numero", numero));
         if (!await r.ReadAsync(ct)) return null;
         var denomination = FormeLigne.Texte(r, "Denomination");

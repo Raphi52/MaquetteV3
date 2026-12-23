@@ -118,22 +118,18 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
                                  AND (@avantDepose = 1 OR NOT EXISTS (SELECT 1 FROM rcs.Exercice AS e2 WHERE e2.IdDossier = xd.IdDossier
                                                                        AND e2.DateCloture > xd.DateCloture AND e2.EstDepose = 1))))
         AND (@immatDu IS NULL OR s.DateImmatriculation >= @immatDu) AND (@immatAu IS NULL OR s.DateImmatriculation <= @immatAu)
-        AND EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS pm
-                    JOIN ref.FormeJuridique AS f1 ON f1.Code = pm.INSPM_FORME_JURIDIQUE_UTI
-                    WHERE pm.INSPM_ID_DSRCS = s.Id
-                      AND (pm.INSPM_DATE_DISSOLUTION IS NULL OR @critDissolution = 2
-                           OR (@critDissolution = 1 AND pm.INSPM_DATE_DISSOLUTION > xd.DateCloture))
-                      AND (pm.INSPM_EXPIRATION_PM > @aujourdhui OR pm.INSPM_EXPIRATION_PM IS NULL OR @critExpirees = 1)
+        AND EXISTS (SELECT 1 FROM rcs.InscritMoral AS pm
+                    JOIN ref.FormeJuridique AS f1 ON f1.Code = pm.FormeJuridique
+                    WHERE pm.IdDossier = s.Id
+                      AND (pm.DateDissolution IS NULL OR @critDissolution = 2
+                           OR (@critDissolution = 1 AND pm.DateDissolution > xd.DateCloture))
+                      AND (pm.DateExpiration > @aujourdhui OR pm.DateExpiration IS NULL OR @critExpirees = 1)
                       AND (f1.DcaObligatoire IN ('1', '2')
                            OR (f1.DcaObligatoire = '3'
-                               AND NOT EXISTS (SELECT 1 FROM v2.DIRIGEANT AS dg
-                                               LEFT JOIN v2.DIRIGEANT_PP AS dpp ON dpp.DRGPP_ID_DRGNT = dg.DRGNT_ID_DRGNT
-                                               LEFT JOIN v2.DIRIGEANT_PM AS dpm ON dpm.DRGPM_ID_DRGNT = dg.DRGNT_ID_DRGNT
-                                               LEFT JOIN ref.FormeJuridique AS fd ON fd.Code = dpm.DRGPM_FORME_JURIDIQUE_UTI
-                                               WHERE dg.DRGNT_ID_DSRCS = s.Id AND dg.DRGNT_SUPPRIME = 0
-                                                 AND dg.DRGNT_FONCTION_DIRIGEANT IN ('ASNC', 'ASSO')
-                                                 AND (dpp.DRGPP_ID_DRGPP IS NOT NULL
-                                                      OR (dpm.DRGPM_FORME_JURIDIQUE_UTI IS NOT NULL AND fd.DcaObligatoire <> '1'))))))
+                               AND NOT EXISTS (SELECT 1 FROM rcs.DirigeantNomme AS dg
+                                               LEFT JOIN ref.FormeJuridique AS fd ON fd.Code = dg.FormeJuridique
+                                               WHERE dg.IdDossier = s.Id AND dg.EstSupprime = 0 AND dg.Fonction IN ('ASNC', 'ASSO')
+                                                 AND (dg.EstPhysique = 1 OR (dg.FormeJuridique IS NOT NULL AND fd.DcaObligatoire <> '1'))))))
         AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dq WHERE dq.DMND_ID_DSRCS = s.Id
                         AND dq.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND dq.DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'N'))
         AND ((NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS pc WHERE pc.PRCLL_ID_DSRCS = s.Id)

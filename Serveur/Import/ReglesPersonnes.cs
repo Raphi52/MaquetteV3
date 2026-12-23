@@ -91,7 +91,7 @@ public sealed class ReglesPersonnes : IReglesImport
     private static string NatureDe(string alias) => $"CASE WHEN {alias}ENTRP_CIVILITE = 'PM' THEN N'Morale' ELSE N'Physique' END";
 
     /// <summary>(Siren, Id) : la fiche ENTREPRISE qui donne sa personne a chaque SIREN valide.</summary>
-    private static readonly string Elues =
+    internal static readonly string Elues =
         "SELECT s.Siren, MIN(s.Poids) % 1000000000 AS Id FROM (SELECT ENTRP_SIREN AS Siren, CAST(ENTRP_ID_RPRTR AS bigint) + " +
         $"CASE WHEN EXISTS (SELECT 1 FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_RPRTR = ENTRP_ID_RPRTR) THEN 0 ELSE 1000000000 END + {EnPlace.Rang("rcs.Personne", "ENTREPRISE", "ENTRP_ID_RPRTR", 2_000_000_000)} AS Poids " +
         $"FROM dbo.ENTREPRISE WHERE {Valide("ENTRP_SIREN")}) AS s GROUP BY s.Siren";

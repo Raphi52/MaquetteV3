@@ -170,10 +170,9 @@ internal static partial class MotsDirecteursV2
         var (siren, designation) = await EntrepriseAsync(geste, entreprise, ct);
         // Le sigle de l'inscrit PM du dossier (dossierRCS.InscritPM.INSPM_SIGLE, :2569-2570).
         string? sigle = null;
-        if (dossier is { } d && (await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct)) is var pm && pm.Contains("INSPM_ID_DSRCS") && pm.Contains("INSPM_SIGLE"))
-            await using (var r = await geste.LireAsync("SELECT TOP (1) INSPM_SIGLE FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @d ORDER BY INSPM_ID_INSPM", ct,
-                             new SqlParameter("@d", d)))
-                if (await r.ReadAsync(ct)) sigle = FormeLigne.Texte(r, "INSPM_SIGLE");
+        if (dossier is { } d)
+            await using (var r = await geste.LireAsync("SELECT Sigle FROM rcs.InscritMoral WHERE IdDossier = @d", ct, new SqlParameter("@d", d)))
+                if (await r.ReadAsync(ct)) sigle = FormeLigne.Texte(r, "Sigle");
         var enseignes = await EnseignesAsync(geste, "ETBPC_ID_PREVE", idPrevention, ["ETBPC_ENSEIGNE", "ETBPC_NOM_COMMERCIAL"], ct);
         var dirigeants = await DirigeantsAsync(geste, "DRGPC_ID_PREVE", idPrevention, ct);
 

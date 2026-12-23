@@ -250,7 +250,7 @@ public static class PlisArrivee
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) s.Id, s.NumeroGestion, s.TypeRcs, e.Denomination, e.Patronyme, e.Prenom, e.IdAdresse
-            FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.NumeroGestion = @n ORDER BY s.Id
+            FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.Genre = 'Rcs' AND s.NumeroGestion = @n ORDER BY s.Id
             """, ct, new SqlParameter("@n", numero.Replace(" ", "", StringComparison.Ordinal).Trim()));
         if (!await r.ReadAsync(ct)) return null;
         // DesignationEtatCivilSansCivilite (MetierDossierRcs, :81) : la dénomination, sinon « patronyme prénom » d'une personne physique.

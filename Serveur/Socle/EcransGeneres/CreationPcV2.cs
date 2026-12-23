@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// exterieure) et EcrivainNouvellesFormalites.cs (PROC_NF, PC ouverte sur une instance : InstancePortee).
 ///
 /// SOURCE (ancien RIG) :
-///   - LE DEBITEUR : un dossier RCS (rcs.Dossier, numero de gestion) ou, a defaut, un non-inscrit (v2.NON_INSCRIT) -- la
+///   - LE DEBITEUR : un dossier RCS (rcs.Dossier, numero de gestion) ou, a defaut, un non-inscrit (rcs.NonInscrit) -- la
 ///     PC en recoit l'entreprise (PRCLL_ID_RPRTR, NOT NULL sur RIG_DEV) et le lien (PRCLL_ID_DSRCS / PRCLL_ID_NINSC) :
 ///     CreateProcedureCollective(DossierRCS | NonInscrit), ProcedureCollective.cs:2870-2899, setters :1342 et :1538 ;
 ///   - LES DATES : une PC porte la date de son jugement dans UNE des quatre colonnes que l'etape saisit (ouverture,
@@ -96,7 +96,7 @@ internal static class CreationPcV2
     /// entreprise manque (PRCLL_ID_RPRTR est obligatoire).
     /// </summary>
     internal static async Task<Debiteur?> DebiteurAsync(GesteEnCours geste, string numero, CancellationToken ct)
-        => await DossierAsync(geste, "d.NumeroGestion = @n", numero, ct) ?? await NonInscritAsync(geste, "n.NINSC_NUM_NON_INSCRIT = @n", numero, ct);
+        => await DossierAsync(geste, "d.NumeroGestion = @n", numero, ct) ?? await NonInscritAsync(geste, "n.Numero = @n", numero, ct);
 
     /// <summary>
     /// Le debiteur que porte une PARTIE d'instance (PROC_NF, PROC_NF.cs:74-75) : son dossier RCS (PRT_ID_DSRCS, l'identifiant V2
@@ -105,7 +105,7 @@ internal static class CreationPcV2
     /// </summary>
     internal static async Task<Debiteur?> DebiteurDePartieAsync(GesteEnCours geste, int? idDossier, int? idNonInscrit, CancellationToken ct)
         => idDossier is { } d ? await DossierAsync(geste, "d.Id = @n", d, ct)
-         : idNonInscrit is { } n ? await NonInscritAsync(geste, "n.NINSC_ID_NINSC = @n", n, ct)
+         : idNonInscrit is { } n ? await NonInscritAsync(geste, "n.Id = @n", n, ct)
          : null;
 
     private static async Task<Debiteur?> DossierAsync(GesteEnCours geste, string filtre, object valeur, CancellationToken ct)
@@ -113,7 +113,7 @@ internal static class CreationPcV2
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) d.Id, d.NumeroGestion, e.Id AS IdEntreprise, e.Civilite, e.Denomination, e.IdAdresse, e.FormeJuridique
             FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
-            WHERE {filtre} ORDER BY d.Id
+            WHERE d.Genre = 'Rcs' AND {filtre} ORDER BY d.Id
             """, ct, new SqlParameter("@n", valeur));
         return await r.ReadAsync(ct) ? Lire(r, true, "Id", "NumeroGestion") : null;
     }
@@ -121,11 +121,11 @@ internal static class CreationPcV2
     private static async Task<Debiteur?> NonInscritAsync(GesteEnCours geste, string filtre, object valeur, CancellationToken ct)
     {
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) n.NINSC_ID_NINSC, n.NINSC_NUM_NON_INSCRIT, e.Id AS IdEntreprise, e.Civilite, e.Denomination, e.IdAdresse, e.FormeJuridique
-            FROM v2.NON_INSCRIT AS n JOIN rcs.Identite AS e ON e.Id = n.NINSC_ID_RPRTR
-            WHERE {filtre} ORDER BY n.NINSC_ID_NINSC
+            SELECT TOP (1) n.Id, n.Numero, e.Id AS IdEntreprise, e.Civilite, e.Denomination, e.IdAdresse, e.FormeJuridique
+            FROM rcs.NonInscrit AS n JOIN rcs.Identite AS e ON e.Id = n.IdIdentite
+            WHERE {filtre} ORDER BY n.Id
             """, ct, new SqlParameter("@n", valeur));
-        return await r.ReadAsync(ct) ? Lire(r, false, "NINSC_ID_NINSC", "NINSC_NUM_NON_INSCRIT") : null;
+        return await r.ReadAsync(ct) ? Lire(r, false, "Id", "Numero") : null;
     }
 
     private static Debiteur Lire(SqlDataReader r, bool estDossier, string colonneId, string colonneNumero)
@@ -298,7 +298,7 @@ internal static class CreationPcV2
     /// ProcedureCollective.UpdateEtablissementsPcAndDirigeantsPcOEntrepriseChanged (Outils\DLL\RigMetier\JUDICIAIRE\ProcedureCollective.cs:
     /// 3354-3570), appele par le choix du debiteur (OPE_ENTREPRISE.cs:334-361) puis Sauve (:2971, PRCLL_NOMBRE_ETABLISSEMENT = le nombre
     /// d'etablissements PC) :
-    ///   - LES DIRIGEANTS d'un dossier RCS : ceux dont la fonction se copie au judiciaire (R_FONCTIONDI_COPIE_AU_JUDICIAIRE), non supprimes,
+    ///   - LES DIRIGEANTS d'un dossier RCS : ceux dont la fonction se copie au judiciaire (rcs.FonctionDirigeant.EstRecopieAuJudiciaire), non supprimes,
     ///     par numero d'ordre (:3366-3402) -- civilite « PM » et denomination, sigle, texte RPPM, nationalite pour une personne morale
     ///     (DIRIGEANT_PM), sinon civilite, patronyme, prenoms, nom d'usage, nationalite, naissance et pays (DIRIGEANT_PP) ; fonction, SIREN,
     ///     numero de gestion, dates d'entree et de fin, adresse (CreateDirigeantPC, DirigeantPC.cs:346-361). Un dossier A1, A2 ou I1 avec le
@@ -337,12 +337,12 @@ internal static class CreationPcV2
                     if (await r.ReadAsync(ct)) type = FormeLigne.Texte(r, "TypeRcs").Trim();
                 creerPP = type is "A1" or "A2" or "I1" && await ParametreAsync(geste, "CREATION_DIRIGEANT_PP", ct) == "1";
             }
-            if (creerPP && (await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PP", ct)).Count > 0)
+            if (creerPP && (await EditionsV2.ColonnesAsync(geste, "rcs.InscritPhysique", ct)).Count > 0)
             {
                 await using var r = await geste.LireAsync("""
-                    SELECT TOP (1) INSPP_CIVILITE, INSPP_ID_ADRBS, INSPP_PATRONYME, INSPP_PRENOMS_ETAT_CIVIL, INSPP_NOM_USAGE, INSPP_NATIONALITE,
-                           INSPP_DATE_NAISSANCE, INSPP_LIEU_NAISSANCE, INSPP_DEPARTEMENT_NAISS, INSPP_PAYS
-                    FROM v2.INSCRIT_PP WHERE INSPP_ID_DSRCS = @d ORDER BY INSPP_ID_INSPP
+                    SELECT TOP (1) Civilite AS INSPP_CIVILITE, IdAdresseDomicile AS INSPP_ID_ADRBS, Patronyme AS INSPP_PATRONYME, Prenoms AS INSPP_PRENOMS_ETAT_CIVIL, NomUsage AS INSPP_NOM_USAGE, Nationalite AS INSPP_NATIONALITE,
+                           DateNaissance AS INSPP_DATE_NAISSANCE, LieuNaissance AS INSPP_LIEU_NAISSANCE, DepartementNaissance AS INSPP_DEPARTEMENT_NAISS, PaysNaissance AS INSPP_PAYS
+                    FROM rcs.InscritPhysique WHERE IdDossier = @d ORDER BY IdInscrit
                     """, ct, new SqlParameter("@d", d.Id));
                 if (await r.ReadAsync(ct))
                     lignes.Add(new Dictionary<string, object?>
@@ -354,46 +354,39 @@ internal static class CreationPcV2
                         ["DRGPC_DEPARTEMENT_NAISS"] = Val(r, "INSPP_DEPARTEMENT_NAISS"), ["DRGPC_PAYS"] = Val(r, "INSPP_PAYS"),
                     });
             }
-            else if (!creerPP && (!d.EstDossier || (await EditionsV2.ColonnesAsync(geste, "v2.FONCTION_DIRIGEANT", ct)).Contains("R_FONCTIONDI_COPIE_AU_JUDICIAIRE")))
+            else if (!creerPP)
             {
-                var pm = (await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PM", ct)).Count > 0;
-                var pp = (await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PP", ct)).Count > 0;
-                var copieJud = d.EstDossier
-                    ? "JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = g.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_COPIE_AU_JUDICIAIRE = 1 " +
-                      "WHERE g.DRGNT_ID_DSRCS = @d AND ISNULL(g.DRGNT_SUPPRIME, 0) = 0 ORDER BY g.DRGNT_NUM_ORDRE, g.DRGNT_ID_DRGNT"
-                    : "WHERE g.DRGNT_ID_NINSC = @d ORDER BY g.DRGNT_DATE_ENTREE DESC, g.DRGNT_ID_DRGNT";
+                // Un non-inscrit : tous les siens, le dernier entre d'abord ; sa ligne de rcs.Dossier n'a pas le numero que RIG v2 lui donnait.
+                var choisis = d.EstDossier
+                    ? "JOIN rcs.FonctionDirigeant AS f ON f.Code = g.Fonction AND f.EstRecopieAuJudiciaire = 1 WHERE g.IdDossier = @d AND g.EstSupprime = 0 ORDER BY g.Ordre, g.Id"
+                    : "WHERE g.IdDossier = (SELECT n.IdDossier FROM rcs.NonInscrit AS n WHERE n.Id = @d) ORDER BY g.DateEntree DESC, g.Id";
                 await using var r = await geste.LireAsync($"""
-                    SELECT g.DRGNT_FONCTION_DIRIGEANT, g.DRGNT_NUM_SIREN, g.DRGNT_NUM_GESTION, g.DRGNT_DATE_ENTREE, g.DRGNT_SUPPRIM_DATE_FIN,
-                           g.DRGNT_ID_ADRBS,
-                           {(pm ? "pm.DRGPM_DENOMINATION_USAGE, pm.DRGPM_SIGLE, pm.DRGPM_TEXTE_RPPM, pm.DRGPM_NATIONALITE" : "CAST(NULL AS varchar(1)) AS DRGPM_DENOMINATION_USAGE, NULL AS DRGPM_SIGLE, NULL AS DRGPM_TEXTE_RPPM, NULL AS DRGPM_NATIONALITE")},
-                           {(pp ? "pp.DRGPP_CIVILITE, pp.DRGPP_PATRONYME, pp.DRGPP_PRENOMS_ETAT_CIVIL, pp.DRGPP_NOM_USAGE, pp.DRGPP_NATIONALITE, pp.DRGPP_DATE_NAISSANCE, pp.DRGPP_LIEU_NAISSANCE, pp.DRGPP_DEPARTEMENT_NAISS, pp.DRGPP_PAYS" : "CAST(NULL AS varchar(1)) AS DRGPP_CIVILITE, NULL AS DRGPP_PATRONYME, NULL AS DRGPP_PRENOMS_ETAT_CIVIL, NULL AS DRGPP_NOM_USAGE, NULL AS DRGPP_NATIONALITE, NULL AS DRGPP_DATE_NAISSANCE, NULL AS DRGPP_LIEU_NAISSANCE, NULL AS DRGPP_DEPARTEMENT_NAISS, NULL AS DRGPP_PAYS")}
-                    FROM v2.DIRIGEANT AS g
-                    {(pm ? "LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
-                    {(pp ? "LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
-                    {copieJud}
+                    SELECT g.Fonction, g.Siren, g.NumeroGestion, g.DateEntree, g.DateFin, g.IdAdresse, g.Denomination, g.Sigle, g.TexteRepresentation, g.Nationalite, g.Civilite, g.Patronyme,
+                           g.Prenoms, g.NomUsage, g.DateNaissance, g.LieuNaissance, g.DepartementNaissance, g.PaysNaissance
+                    FROM rcs.DirigeantNomme AS g {choisis}
                     """, ct, new SqlParameter("@d", d.Id));
                 while (await r.ReadAsync(ct))
                 {
-                    var personneMorale = d.EstDossier && Val(r, "DRGPM_DENOMINATION_USAGE") is not null;
+                    var personneMorale = d.EstDossier && Val(r, "Denomination") is not null;
                     var ligne = new Dictionary<string, object?>
                     {
-                        ["DRGPC_CIVILITE"] = personneMorale ? "PM" : Val(r, "DRGPP_CIVILITE") ?? "",
-                        ["DRGPC_FONCTION_DIRIGEANT"] = Val(r, "DRGNT_FONCTION_DIRIGEANT"), ["DRGPC_NUM_SIREN"] = Val(r, "DRGNT_NUM_SIREN"),
-                        ["DRGPC_NUM_GESTION"] = Val(r, "DRGNT_NUM_GESTION"), ["DRGPC_DATE_ENTREE"] = Val(r, "DRGNT_DATE_ENTREE"),
-                        ["DRGPC_DATE_FIN"] = Val(r, "DRGNT_SUPPRIM_DATE_FIN"), ["DRGPC_ID_ADRBS"] = Val(r, "DRGNT_ID_ADRBS"),
-                        ["DRGPC_ID_ADRESSE_BASE"] = Val(r, "DRGNT_ID_ADRBS"),
+                        ["DRGPC_CIVILITE"] = personneMorale ? "PM" : Val(r, "Civilite") ?? "",
+                        ["DRGPC_FONCTION_DIRIGEANT"] = Val(r, "Fonction"), ["DRGPC_NUM_SIREN"] = Val(r, "Siren"),
+                        ["DRGPC_NUM_GESTION"] = Val(r, "NumeroGestion"), ["DRGPC_DATE_ENTREE"] = Val(r, "DateEntree"),
+                        ["DRGPC_DATE_FIN"] = Val(r, "DateFin"), ["DRGPC_ID_ADRBS"] = Val(r, "IdAdresse"),
+                        ["DRGPC_ID_ADRESSE_BASE"] = Val(r, "IdAdresse"),
                     };
                     if (personneMorale)
                     {
-                        ligne["DRGPC_DENOMINATION"] = Val(r, "DRGPM_DENOMINATION_USAGE"); ligne["DRGPC_SIGLE"] = Val(r, "DRGPM_SIGLE");
-                        ligne["DRGPC_TEXTE_REPPM"] = Val(r, "DRGPM_TEXTE_RPPM"); ligne["DRGPC_NATIONALITE"] = Val(r, "DRGPM_NATIONALITE");
+                        ligne["DRGPC_DENOMINATION"] = Val(r, "Denomination"); ligne["DRGPC_SIGLE"] = Val(r, "Sigle");
+                        ligne["DRGPC_TEXTE_REPPM"] = Val(r, "TexteRepresentation"); ligne["DRGPC_NATIONALITE"] = Val(r, "Nationalite");
                     }
                     else
                     {
-                        ligne["DRGPC_PATRONYME"] = Val(r, "DRGPP_PATRONYME"); ligne["DRGPC_PRENOMS"] = Val(r, "DRGPP_PRENOMS_ETAT_CIVIL");
-                        ligne["DRGPC_NOM_USAGE"] = Val(r, "DRGPP_NOM_USAGE"); ligne["DRGPC_NATIONALITE"] = Val(r, "DRGPP_NATIONALITE");
-                        ligne["DRGPC_DATE_NAISSANCE"] = Val(r, "DRGPP_DATE_NAISSANCE"); ligne["DRGPC_LIEU_NAISSANCE"] = Val(r, "DRGPP_LIEU_NAISSANCE");
-                        ligne["DRGPC_DEPARTEMENT_NAISS"] = Val(r, "DRGPP_DEPARTEMENT_NAISS"); ligne["DRGPC_PAYS"] = Val(r, "DRGPP_PAYS");
+                        ligne["DRGPC_PATRONYME"] = Val(r, "Patronyme"); ligne["DRGPC_PRENOMS"] = Val(r, "Prenoms");
+                        ligne["DRGPC_NOM_USAGE"] = Val(r, "NomUsage"); ligne["DRGPC_NATIONALITE"] = Val(r, "Nationalite");
+                        ligne["DRGPC_DATE_NAISSANCE"] = Val(r, "DateNaissance"); ligne["DRGPC_LIEU_NAISSANCE"] = Val(r, "LieuNaissance");
+                        ligne["DRGPC_DEPARTEMENT_NAISS"] = Val(r, "DepartementNaissance"); ligne["DRGPC_PAYS"] = Val(r, "PaysNaissance");
                     }
                     lignes.Add(ligne);
                 }

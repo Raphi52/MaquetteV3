@@ -7,6 +7,7 @@ using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.ModeleRcs;
 using RigV3.Serveur.Socle.Comptes;
+using RigV3.Serveur.Socle.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.EcransMain;
 
@@ -152,6 +153,7 @@ public static partial class LectureInformationsDossier
             var valeurs = fiche.Blocs.SelectMany(b => b.Lignes.SelectMany(l => l.Valeurs.Select(p => ($"{b.Table}[{l.Id}].{p.Key}", p.Value))))
                 .ToDictionary(p => p.Item1, p => p.Value);
             var vues = new Dictionary<string, object>();
+            var declares = new Dictionary<(string Vue, int Inscrit), Dictionary<string, object?>>();
             foreach (var x in corrections)
             {
                 if (x?.Cle is null || x.Apres is null || vues.ContainsKey(x.Cle) || !champs.TryGetValue(x.Cle, out var cible) || x.Apres == x.Avant)
@@ -162,11 +164,24 @@ public static partial class LectureInformationsDossier
                 if (MemeValeur(ligne.Colonnes[c.Champ], valeur)) throw new RefusCorrection($"Valeur inchangée pour {x.Cle}.");
                 vues.Add(x.Cle, valeur);
                 if (!appliquer) continue;
-                await using var cmd = new SqlCommand($"UPDATE {c.Table} SET {Citer(c.Nom)}=@valeur WHERE {Citer(c.Id)}=@id", cn, tx);
+                // Le nom ou l'état civil d'un inscrit est une identité, qui ne se modifie pas : ses corrections en ajoutent une, toutes ensemble.
+                if (PersonnesRcs.SurIdentite(c.Table, c.Nom))
+                {
+                    if (!declares.TryGetValue((c.Table, ligne.Id), out var changements)) declares[(c.Table, ligne.Id)] = changements = [];
+                    changements[c.Nom] = valeur is DBNull ? null : valeur;
+                    continue;
+                }
+                await using var cmd = new SqlCommand($"UPDATE {PersonnesRcs.TableDe(c.Table)} SET {Citer(c.Nom)}=@valeur WHERE {PersonnesRcs.CleDe(c.Table) ?? Citer(c.Id)}=@id", cn, tx);
                 cmd.Parameters.AddWithValue("@valeur", valeur);
                 cmd.Parameters.AddWithValue("@id", ligne.Id);
-                if (await cmd.ExecuteNonQueryAsync(ct) != 1) throw new RefusCorrection("La ligne a changé.", 409);
+                try
+                {
+                    if (await cmd.ExecuteNonQueryAsync(ct) != 1) throw new RefusCorrection("La ligne a changé.", 409);
+                }
+                // Une contrainte de la base refuse la valeur (un lieu de liquidation hors de sa liste) : c'est l'agent qui corrige, pas une erreur du serveur.
+                catch (SqlException e) when (e.Number == 547) { throw new RefusCorrection($"Valeur incorrecte pour {x.Cle}."); }
             }
+            foreach (var ((vue, inscrit), changements) in declares) await PersonnesRcs.CorrigerInscritAsync(cn, tx, vue, inscrit, changements, DateTime.Today, ct);
             if (appliquer)
             {
                 // Comme EcrivainModificationRcs, dater le dossier uniquement au moment de la décision.

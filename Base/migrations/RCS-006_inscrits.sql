@@ -136,7 +136,7 @@ SELECT m.IdDossier, ISNULL(m.IdV2, m.IdDossier) AS IdInscrit, m.IdIdentite, i.Id
        m.DateTransfertPatrimoine, m.AncienneDenomination, m.AncienSigle, m.EstAmbulantCessation, m.EstRadieeSansSalarie, m.EstRadieeAvecSalarie, m.PublicationBodacc,
        m.EstSansDirigeant, m.EstEconomieSociale, m.EstCotee, m.EstMission, m.DateEffetMission, m.ChoixStatuts, m.StatutLegal, m.NumeroRna,
        m.EstCapitalVariable, m.MontantCapital, m.MonnaieCapital, m.CapitalMinimum, m.CapitalMaximum, m.DateEffetCapital
-FROM rcs.DossierMorale AS m JOIN rcs.Identite AS i ON i.Id = m.IdIdentite;
+FROM rcs.DossierMorale AS m JOIN rcs.Identite AS i ON i.Id = m.IdIdentite JOIN rcs.Dossier AS d ON d.Id = m.IdDossier AND d.Genre = N'Rcs';
 GO
 CREATE VIEW rcs.InscritPhysique AS
 SELECT p.IdDossier, ISNULL(p.IdV2, p.IdDossier) AS IdInscrit, p.IdIdentite, i.IdPersonne, p.IdAdresseDomicile,
@@ -144,4 +144,4 @@ SELECT p.IdDossier, ISNULL(p.IdV2, p.IdDossier) AS IdInscrit, p.IdIdentite, i.Id
        i.DepartementNaissance, i.ArrondissementNaissance, i.PaysNaissance, i.Nationalite, i.NomCommercial, i.Enseigne,
        p.EstConjointCollaborateur, p.EstConjointSalarie, p.EstSousTutelle, p.EstSousCuratelle, p.EstForain, p.EstCessationDeces, p.DateFinEmploi,
        p.CodeInsaisissabilite, p.LieuInsaisissabilite, p.InsaisissabiliteResidence, p.LieuInsaisissabiliteResidence, p.LieuRenonciationAutresBiens
-FROM rcs.DossierPhysique AS p JOIN rcs.Identite AS i ON i.Id = p.IdIdentite;
+FROM rcs.DossierPhysique AS p JOIN rcs.Identite AS i ON i.Id = p.IdIdentite JOIN rcs.Dossier AS d ON d.Id = p.IdDossier AND d.Genre = N'Rcs';

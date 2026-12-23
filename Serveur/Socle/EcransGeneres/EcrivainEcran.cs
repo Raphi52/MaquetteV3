@@ -290,6 +290,12 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
                     System.Globalization.CultureInfo.InvariantCulture);
             }
         }
+        // Un prolongement un-a-un (rcs.DossierMorale) porte la cle de sa table : l'ecrivain la donne, elle n'est pas un numero neuf (regles.md § 2).
+        if (!AncienneTable().IsMatch(table) && valeurs.GetValueOrDefault(colonneId) is int donnee)
+        {
+            await Scalaire($"INSERT INTO {table} ({string.Join(", ", valeurs.Keys)}) VALUES ({Marques(valeurs)})", valeurs, ct);
+            return donnee;
+        }
         if (!AncienneTable().IsMatch(table))
             throw new InvalidOperationException($"Geste refuse par le socle : {table}.{colonneId} n'est pas une colonne IDENTITY ; MAX + 1 redonnerait le numero d'une ligne supprimee (regles.md R13).");
         int id;

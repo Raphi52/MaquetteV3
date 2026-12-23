@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (R_CODEEVENEM_BODACC_CATEGORIE_PM), la date de cloture, le code du greffe.
 ///   Lu dans RIG_DEV le 03/12/2026 (action 1550632, DCA D2632700087 de NVO RH) : C0331, 25, EUR, tarif 6, etat 1, annonce C ; B, « NVO RH »,
 ///   AS, siege 864223, « . », DCA, 31/12/2025, code greffe 9995.
-/// LECTURE V3 : l'inscrit PM est v2.INSCRIT_PM ; un dossier qui n'en a pas (RIG v2 s'arreterait sur InscritPM nul) prend la denomination, la
+/// LECTURE V3 : l'inscrit PM est rcs.InscritMoral ; un dossier qui n'en a pas (RIG v2 s'arreterait sur InscritPM nul) prend la denomination, la
 /// forme et le sigle de son entreprise (rcs.Identite, la fiche ENTREPRISE de RIG v2). L'etablissement referent d'une personne morale :
 /// le premier siege (type SPM ou HRM) non supprime de v2.ETABLISSEMENT, comme InjonctionsIsurv.DossierAsync ; le code du greffe : celui de
 /// la base, INFO_GREFFE.CODE_GREFFE (le _codeGreffe de RIG v2, InfoGreffe), a defaut celui de sa reprise V3 (commun.Reprise) -- CodeGreffeAsync,
@@ -197,13 +197,13 @@ internal static class BodaccV2
             var capital = await CapitalAsync(geste, entite.Id, ct);
             return (complete with { Capital = capital.Montant, MonnaieCapital = capital.Monnaie }, null);
         }
-        var ni = await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct);
+        var ni = await EditionsV2.ColonnesAsync(geste, "rcs.NonInscrit", ct);
         string N(string nom) => ni.Contains(nom) ? $"n.{nom}" : "NULL";
         var codeGreffeNi = await CodeGreffeAsync(geste, ct);
         await using (var r = await geste.LireAsync($"""
-            SELECT {N("NINSC_DENOMINATION")} AS Denomination, {N("NINSC_FORME_JURIDIQUE")} AS Forme, {N("NINSC_SIGLE")} AS Sigle,
-                   {N("NINSC_MONTANT")} AS Montant, {N("NINSC_MONNAIE")} AS Monnaie, {N("NINSC_ID_ADRBS")} AS Adresse
-            FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @n
+            SELECT {N("Denomination")} AS Denomination, {N("FormeJuridique")} AS Forme, {N("Sigle")} AS Sigle,
+                   {N("MontantCapital")} AS Montant, {N("MonnaieCapital")} AS Monnaie, {N("IdAdresse")} AS Adresse
+            FROM rcs.NonInscrit AS n WHERE n.Id = @n
             """, ct, new SqlParameter("@n", entite.Id)))
         {
             if (!await r.ReadAsync(ct)) return (null, DepotsRcsV2.Introuvable(entite.Numero));
@@ -218,21 +218,11 @@ internal static class BodaccV2
         }
     }
 
-    /// <summary>Le capital de l'inscrit PM du dossier (InscritPM.Capital : v2.CAPITAL de l'inscrit, OPE_BODACC.cs:104-107) ; rien si la base
-    /// n'a pas la table.</summary>
+    /// <summary>Le capital de la societe du dossier (InscritPM.Capital, OPE_BODACC.cs:104-107) ; rien si elle n'en declare pas.</summary>
     private static async Task<(decimal? Montant, string? Monnaie)> CapitalAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {
-        var cptl = await EditionsV2.ColonnesAsync(geste, "v2.CAPITAL", ct);
-        if (!cptl.Contains("CPTL_ID_INSPM") || !cptl.Contains("CPTL_MONTANT") || !await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_ID_DSRCS", ct))
-            return (null, null);
-        await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) c.CPTL_MONTANT, {(cptl.Contains("CPTL_MONNAIE") ? "c.CPTL_MONNAIE" : "NULL")} AS Monnaie
-            FROM v2.INSCRIT_PM AS pm JOIN v2.CAPITAL AS c ON c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM
-            WHERE pm.INSPM_ID_DSRCS = @d ORDER BY pm.INSPM_ID_INSPM, c.CPTL_ID_CPTL DESC
-            """, ct, new SqlParameter("@d", dossier));
-        return await r.ReadAsync(ct)
-            ? (r.IsDBNull(0) ? null : Convert.ToDecimal(r.GetValue(0), CultureInfo.InvariantCulture), Opt(r, "Monnaie"))
-            : (null, null);
+        await using var r = await geste.LireAsync("SELECT MontantCapital, MonnaieCapital AS Monnaie FROM rcs.DossierMorale WHERE IdDossier = @d", ct, new SqlParameter("@d", dossier));
+        return await r.ReadAsync(ct) ? (r.IsDBNull(0) ? null : r.GetDecimal(0), Opt(r, "Monnaie")) : (null, null);
     }
 
     /// <summary>
@@ -291,21 +281,18 @@ internal static class BodaccV2
         CancellationToken ct)
     {
         // Le dossier : SIREN, inscrit PM (sinon l'entreprise), siege, lettre du type RCS (B1..D2 -> B, TYPE_RCS.Lettre).
-        var pm = await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct);
         var etab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
-        var aPm = pm.Contains("INSPM_ID_DSRCS");
-        string P(string nom) => aPm && pm.Contains(nom) ? $"pm.{nom}" : "NULL";
         var codeGreffe = await CodeGreffeAsync(geste, ct);
         var siege = etab.Contains("ETBLS_ID_DSRCS") && etab.Contains("ETBLS_TYPE_ADRESSE")
             ? $"(SELECT TOP (1) et.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS et WHERE et.ETBLS_ID_DSRCS = d.Id AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM'){(etab.Contains("ETBLS_SUPPRIME") ? " AND et.ETBLS_SUPPRIME = 0" : "")} ORDER BY et.ETBLS_ID_ETBLS)"
             : "NULL";
         await using (var r = await geste.LireAsync($"""
             SELECT CONVERT(bit, CASE WHEN NULLIF(LTRIM(RTRIM(d.Siren)), '') IS NULL THEN 0 ELSE 1 END) AS AvecSiren,
-                   CONVERT(bit, {(aPm ? "CASE WHEN pm.INSPM_ID_DSRCS IS NULL THEN 0 ELSE 1 END" : "0")}) AS AvecPm,
-                   {P("INSPM_DENOMINATION_USAGE")} AS DenominationPm, {P("INSPM_FORME_JURIDIQUE_UTI")} AS FormePm, {P("INSPM_SIGLE")} AS SiglePm,
+                   CONVERT(bit, CASE WHEN pm.IdDossier IS NULL THEN 0 ELSE 1 END) AS AvecPm,
+                   pm.Denomination AS DenominationPm, pm.FormeJuridique AS FormePm, pm.Sigle AS SiglePm,
                    e.Denomination, e.FormeJuridique, e.Sigle, {siege} AS Siege
             FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
-            {(aPm ? "OUTER APPLY (SELECT TOP (1) x.* FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = d.Id ORDER BY x.INSPM_ID_INSPM) AS pm" : "")}
+            LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = d.Id
             WHERE d.Id = @d
             """, ct, new SqlParameter("@d", dossier.Id)))
         {

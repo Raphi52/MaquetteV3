@@ -290,7 +290,7 @@ EXEC sp_executesql N'
 -- n''entrent pas dans la relance des beneficiaires (qui exige TYPE_BEN <> 0).
 INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire) VALUES
     (''D18A'', NULL, ''1''), (''D18S'', NULL, ''3''), (''D18Z'', NULL, ''0'');
-INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION)
+INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, DateDissolution)
 SELECT v.Id, v.Fj, CASE WHEN v.Id = 1800512 THEN DATEADD(MONTH, -3, @aujourdhui) END
 FROM (VALUES (1800501, ''D18A''), (1800502, ''D18S''), (1800503, ''D18S''), (1800504, ''D18Z''), (1800505, ''D18A''), (1800506, ''D18A''),
              (1800507, ''D18A''), (1800508, ''D18A''), (1800509, ''D18A''), (1800510, ''D18A''), (1800511, ''D18A''), (1800512, ''D18A''),
@@ -374,7 +374,7 @@ SELECT v.Id, v.Id, NULL, 'SDCA', '2' FROM (VALUES (1800601), (1800602), (1800603
 SET IDENTITY_INSERT rcs.Action OFF;
 
 EXEC sp_executesql N'
-INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION)
+INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, DateDissolution)
 SELECT v.Id, ''D18A'', NULL FROM (VALUES (1800601), (1800602), (1800603), (1800604)) AS v (Id);
 SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance)
 SELECT v.Id + 60, v.Id, ''SDCA'', ''1'', ''2'' FROM (VALUES (1800601), (1800602), (1800603), (1800604)) AS v (Id); SET IDENTITY_INSERT rcs.Diligence OFF;
@@ -405,7 +405,6 @@ INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRG
 --   - 605 a enjoindre (comme 601) : la designation d'usage de son inscrit PM, « INJ EPSILON », remplace celle de la fiche (« INJ EPSILON
 --     SAS ») ; son siege SPM 1800695 (adresse 1800696) est l'adresse du defendeur ; le cabinet de son injonction est CREE (aucun cabinet
 --     le 16/02/2099 : PROC_DCA_INJ.gestes, blocs 6, 7 et 8).
-IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_DENOMINATION_USAGE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_DENOMINATION_USAGE varchar(512) NULL;
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (1800605, 'Morale');
 SET IDENTITY_INSERT rcs.Personne OFF;
@@ -421,7 +420,7 @@ INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUE
 SET IDENTITY_INSERT rcs.Action OFF;
 EXEC sp_executesql N'
 UPDATE ref.FormeJuridique SET LibelleAbrege = ''SAS'', EstMasculin = 0, AComptaC = 0 WHERE Code = ''D18A'';
-INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES (1800605, ''D18A'', NULL, ''INJ EPSILON'');
+INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, DateDissolution, Denomination) VALUES (1800605, ''D18A'', NULL, ''INJ EPSILON'');
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME) VALUES (1800695, 1800696, 1800605, ''SPM'', 0);
 SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES (1800665, 1800605, ''SDCA'', ''1'', ''2''); SET IDENTITY_INSERT rcs.Diligence OFF;
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
@@ -470,7 +469,7 @@ SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
 INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire, LibelleAbrege, EstMasculin,
     AComptaC, SiegeEtranger) VALUES (''D18E'', NULL, ''1'', ''SA'', 0, 0, ''1'');
-INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES
+INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, DateDissolution, Denomination) VALUES
     (1800606, ''D18E'', NULL, ''INJ ZETA''), (1800608, ''D18A'', NULL, ''INJ THETA'');
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_NUM_ORDRE) VALUES
     (1800697, 1800697, 1800606, ''SPM'', 0, 1), (1800698, 1800698, 1800606, ''EC'', 0, 2);
@@ -534,7 +533,7 @@ SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
 INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire, LibelleAbrege, EstMasculin,
     AComptaC, SiegeEtranger) VALUES (''D18F'', NULL, ''1'', ''SA'', 0, 0, ''2'');
-INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES
+INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, DateDissolution, Denomination) VALUES
     (1800609, ''D18F'', NULL, ''INJ IOTA''), (1800610, ''D18F'', NULL, ''INJ KAPPA''), (1800611, ''D18A'', NULL, ''INJ LAMBDA''),
     (1800612, ''D18F'', NULL, ''INJ MU'');
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_NUM_ORDRE, ETBLS_CODE_GREFFE) VALUES

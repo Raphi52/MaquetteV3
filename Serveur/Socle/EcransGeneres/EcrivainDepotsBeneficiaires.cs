@@ -496,7 +496,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) 1 FROM rcs.Action AS a JOIN rcs.ActeDepose AS ad ON ad.IdDepot = a.IdDepot
             WHERE a.{(e.EstDossier ? "IdDossier" : "IdNonInscrit")} = @id AND ad.TypeActe IN ('BEN', 'BENH', 'BENM')
-            """, ct, new SqlParameter("@id", e.Id)))
+            """, ct, new SqlParameter("@id", e.IdDossier)))
             if (await r.ReadAsync(ct)) return ["BENM"];
         if (e.EstDossier) return e.Immatriculation < new DateTime(2017, 8, 1) ? ["BENH", "BENM"] : ["BEN", "BENM"];
         var codes = new List<string>();

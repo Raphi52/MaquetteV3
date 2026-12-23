@@ -602,7 +602,7 @@ internal static class Programme
         Exiger(r.Verdict == Verdict.SansObjet, $"forme : « sa » minuscule n'est pas une forme, et sans « au capital » rien n'est lu (rendu : {r.Verdict}, {r.Raison})");
         r = await ControleAsync(d13, ReglesDca.FormeJuridique, Ocr(p13));
         Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("reconnaissance de texte"), $"forme : SARL lue par reconnaissance de texte : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
-        // Forme du registre inconnue (dossier de la copie de dev sans v2.INSCRIT_PM) : rien imprime, sans objet ; une forme imprimee, je ne sais pas.
+        // Forme du registre inconnue (dossier de la copie de dev sans inscrit) : rien imprime, sans objet ; une forme imprimee, je ne sais pas.
         var sansForme = d13 with { Dossier = d13.Dossier! with { Forme = "", CodeForme = "" } };
         r = await ControleAsync(sansForme, ReglesDca.FormeJuridique, Texte(p13, bilan13, t => t.Replace("SARL au capital de 10 000 euros\n", "")));
         Exiger(r.Verdict == Verdict.SansObjet, $"forme du registre inconnue et aucune forme imprimée : sans objet (rendu : {r.Verdict}, {r.Raison})");

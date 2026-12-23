@@ -63,7 +63,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
     // Le nom d'une entreprise : sa denomination, sinon le nom et le prenom de la personne.
     private const string NomEntreprise = "COALESCE(NULLIF(LTRIM(RTRIM(e.Denomination)), ''), LTRIM(RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom))))";
     private const string NomNonInscrit = """
-        COALESCE(NULLIF(LTRIM(RTRIM(n.NINSC_DENOMINATION)), ''), LTRIM(RTRIM(CONCAT(ISNULL(n.NINSC_NOM_USAGE, n.NINSC_PATRONYME), ' ', n.NINSC_PRENOMS))))
+        COALESCE(NULLIF(LTRIM(RTRIM(n.Denomination)), ''), LTRIM(RTRIM(CONCAT(ISNULL(n.NomUsage, n.Patronyme), ' ', n.Prenoms))))
         """;
 
     // Bloc : 0 dossier, 1 non-inscrit, 2 demande (l'ordre des groupes). /*dossier*/, /*noninscrit*/, /*demande*/ : les filtres.
@@ -73,11 +73,11 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
                      {NomEntreprise} AS Nom, s.DateImmatriculation, s.DateRadiation, s.EstSansActivite, s.DateCessation
               FROM rcs.Dossier AS s
               LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-              WHERE 1 = 1 /*dossier*/
+              WHERE s.Genre = 'Rcs' /*dossier*/
               UNION ALL
-              SELECT 1, n.NINSC_ID_NINSC, NULL, n.NINSC_NUM_NON_INSCRIT, n.NINSC_NUM_SIREN, {NomNonInscrit}, NULL, n.NINSC_DATE_RADIATION,
+              SELECT 1, n.Id, NULL, n.Numero, n.Siren, {NomNonInscrit}, NULL, n.DateRadiation,
                      CONVERT(bit, 0), NULL
-              FROM v2.NON_INSCRIT AS n
+              FROM rcs.NonInscrit AS n
               WHERE 1 = 1 /*noninscrit*/
               UNION ALL
               SELECT 2, s.Id, d.DMND_NUM_DEMANDE, s.NumeroGestion, s.Siren, {NomEntreprise}, s.DateImmatriculation, s.DateRadiation,
@@ -99,8 +99,8 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
     // l'EXISTS pour chacun des dossiers (copie de dev : 10 496 passes sur une table de travail, 38 000 lectures de pages, contre 130 ici) ;
     // sur une base plus grosse que la copie, c'est le delai SQL de 120 s. Les memes lignes sont rendues.
     private static string DossiersDuNumero(string nom)
-        => $"s.Id IN (SELECT x.Id FROM rcs.Dossier AS x WHERE x.NumeroGestion = {nom} " +
-           $"UNION SELECT x.Id FROM rcs.Dossier AS x WHERE x.Siren = {nom} " +
+        => $"s.Id IN (SELECT x.Id FROM rcs.Dossier AS x WHERE x.Genre = 'Rcs' AND x.NumeroGestion = {nom} " +
+           $"UNION SELECT x.Id FROM rcs.Dossier AS x WHERE x.Genre = 'Rcs' AND x.Siren = {nom} " +
            $"UNION SELECT a.IdDossier FROM rcs.Action AS a JOIN rcs.Depot AS p ON p.Id = a.IdDepot WHERE p.NumeroDepot = {nom})";
 
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -114,7 +114,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         void Numero(string valeur, string nom)
         {
             dossier.Add(DossiersDuNumero(nom));
-            nonInscrit.Add($"(n.NINSC_NUM_NON_INSCRIT = {nom} OR n.NINSC_NUM_SIREN = {nom})");
+            nonInscrit.Add($"(n.Numero = {nom} OR n.Siren = {nom})");
             demande.Add($"d.DMND_NUM_DEMANDE = {nom}");
             parametres.Add(new SqlParameter(nom, CriteresConsultation.Numero(valeur)));
         }
@@ -132,7 +132,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
             // Le champ de recherche : le numero OU le nom.
             var t = recherche.Texte.Trim();
             dossier.Add($"({DossiersDuNumero("@tn")} OR {NomEntreprise} LIKE @tl)");
-            nonInscrit.Add($"(n.NINSC_NUM_NON_INSCRIT = @tn OR n.NINSC_NUM_SIREN = @tn OR {NomNonInscrit} LIKE @tl)");
+            nonInscrit.Add($"(n.Numero = @tn OR n.Siren = @tn OR {NomNonInscrit} LIKE @tl)");
             demande.Add("d.DMND_NUM_DEMANDE = @tn");
             parametres.Add(new SqlParameter("@tn", CriteresConsultation.Numero(t)));
             parametres.Add(new SqlParameter("@tl", FormeLigne.Contient(t)));
@@ -185,7 +185,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
     private const string FicheDossier = $"""
         SELECT s.Id, s.NumeroGestion AS Numero, s.Siren, {NomEntreprise} AS Nom, s.DateImmatriculation, s.DateRadiation,
                {Adresse} AS Adresse, e.CodeNaf, e.Id AS IdEntreprise,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS pm WHERE pm.INSPM_ID_DSRCS = s.Id) THEN 1 ELSE 0 END AS Pm
+               CASE WHEN EXISTS (SELECT 1 FROM rcs.InscritMoral AS pm WHERE pm.IdDossier = s.Id) THEN 1 ELSE 0 END AS Pm
         FROM rcs.Dossier AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
@@ -193,12 +193,12 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         """;
 
     private const string FicheNonInscrit = $"""
-        SELECT n.NINSC_ID_NINSC AS Id, n.NINSC_NUM_NON_INSCRIT AS Numero, n.NINSC_NUM_SIREN AS Siren, {NomNonInscrit} AS Nom,
-               CAST(NULL AS datetime) AS DateImmatriculation, n.NINSC_DATE_RADIATION AS DateRadiation, {Adresse} AS Adresse,
-               CAST(NULL AS varchar(6)) AS CodeNaf, n.NINSC_ID_RPRTR AS IdEntreprise, CONVERT(int, n.NINSC_PM) AS Pm
-        FROM v2.NON_INSCRIT AS n
-        LEFT JOIN rcs.Adresse AS a ON a.Id = n.NINSC_ID_ADRBS
-        WHERE n.NINSC_ID_NINSC = @id
+        SELECT n.Id, n.Numero, n.Siren, {NomNonInscrit} AS Nom,
+               CAST(NULL AS datetime) AS DateImmatriculation, n.DateRadiation, {Adresse} AS Adresse,
+               CAST(NULL AS varchar(6)) AS CodeNaf, n.IdIdentite AS IdEntreprise, CONVERT(int, n.EstMorale) AS Pm
+        FROM rcs.NonInscrit AS n
+        LEFT JOIN rcs.Adresse AS a ON a.Id = n.IdAdresse
+        WHERE n.Id = @id
         """;
 
     // Les depots du dossier (ou du non-inscrit), par ses actions RCS : sans exercice, les actes ; avec, les bilans.
@@ -260,7 +260,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
                 new(ChampPm, FormeLigne.Case(Convert.ToInt32(r["Pm"], System.Globalization.CultureInfo.InvariantCulture) == 1)),
             ];
         }
-        var proprietaire = estDossier ? "a.IdDossier = @id" : "a.IdNonInscrit = @id";
+        var proprietaire = estDossier ? "a.IdDossier = @id" : "a.IdNonInscrit = (SELECT n.IdDossier FROM rcs.NonInscrit AS n WHERE n.Id = @id)";
         string[] Depot(SqlDataReader r) =>
         [
             FormeLigne.Texte(r, "DPTRC_NUM_DEPOT"), FormeLigne.Date(FormeLigne.DateDe(r, "DPTRC_DATE")),

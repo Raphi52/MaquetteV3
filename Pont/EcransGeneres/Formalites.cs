@@ -434,7 +434,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Texte("Code postal").Requis() with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("Commune").Requis() with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("NIC") with { VisibleSi = "Transfert du siège (TSSEP)" }),
-                // 2RIPM_1 « saisir identité d'une personne morale » : le capital (RCAP_1C, v2.CAPITAL modifié sur place).
+                // 2RIPM_1 « saisir identité d'une personne morale » : le capital (RCAP_1C, rcs.DossierMorale modifié sur place).
                 Marche("Capital", "Cochez « Modification du capital (CAPI) », puis le nouveau capital : numérique et positif, différent du capital inscrit, sauf capital variable.", false,
                     Champ.Case("Modification du capital (CAPI)"),
                     Champ.Montant("Nouveau capital") with { VisibleSi = "Modification du capital (CAPI)" },

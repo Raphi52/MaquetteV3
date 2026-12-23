@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Entreprises;
 /// phase 3 »). L'entreprise est une PERSONNE (rcs.Personne ; ENTREPRISE de RIG v2, RCS-004), montrée sous son identité courante
 /// (rcs.Identite) : le numéro rendu est celui de cette identité, et un ancien numéro de la même personne y mène aussi. Ses dossiers sont
 /// ceux qui visent l'une de ses identités (rcs.Dossier). Ce qui la cite ailleurs est resté dans sa copie telle quelle
-/// (v2.PROCEDURE_COLLECTIVE, v2.PREVENTION, v2.PARTIE, v2.DEBITEUR_END, v2.NON_INSCRIT...), au nom de sa date : on compte donc toutes les
+/// (v2.PROCEDURE_COLLECTIVE, v2.PREVENTION, v2.PARTIE, v2.DEBITEUR_END, rcs.NonInscrit...), au nom de sa date : on compte donc toutes les
 /// identités de la personne (PersonnesRcs.MemePersonne). Une table v2.* absente de la base (greffe dont le transfert ne l'a pas copiée)
 /// compte pour zéro : elle n'est ni lue ni écrite (<see cref="TableV2Async"/>).
 ///
@@ -61,7 +61,7 @@ public static class LectureEntreprises
     internal static string Contient(string mot)
         => $"""
             (e.Denomination LIKE {mot} OR e.Patronyme LIKE {mot} OR e.Prenom LIKE {mot} OR e.Sigle LIKE {mot} OR e.SirenDeclare LIKE {mot}
-             OR EXISTS (SELECT 1 FROM rcs.Dossier AS d JOIN rcs.Identite AS di ON di.Id = d.IdIdentite WHERE di.IdPersonne = e.IdPersonne AND d.NumeroGestion LIKE {mot}))
+             OR EXISTS (SELECT 1 FROM rcs.Dossier AS d JOIN rcs.Identite AS di ON di.Id = d.IdIdentite WHERE di.IdPersonne = e.IdPersonne AND d.Genre = 'Rcs' AND d.NumeroGestion LIKE {mot}))
             """;
 
     /// <summary>La fiche de l'entreprise que désigne <paramref name="id"/> (l'une de ses identités), dans la transaction
@@ -90,7 +90,7 @@ public static class LectureEntreprises
             await CompterAsync(cn, tx, "PREVENTION", "PREVE_ID_RPRTR", id, ct),
             await CompterAsync(cn, tx, "PARTIE", "PRT_ID_RPRTR", id, ct),
             await CompterAsync(cn, tx, "DEBITEUR_END", "DBEND_ID_RPRTR", id, ct),
-            await CompterAsync(cn, tx, "NON_INSCRIT", "NINSC_ID_RPRTR", id, ct));
+            await CompterNonInscritsAsync(cn, tx, id, ct));
         // ULT_G0DISS.cls : deux dossiers, deux non-inscrits, ou un dossier et un non-inscrit.
         var dissociable = dossiers.Length + citations.NonInscrits >= 2;
         return new FicheEntreprise(id, civilite, denomination, autres[0], autres[1], autres[2], autres[3], autres[4], autres[5], autres[6],
@@ -103,7 +103,7 @@ public static class LectureEntreprises
     {
         await using var cmd = new SqlCommand("""
             SELECT d.Id, d.NumeroGestion, d.TypeRcs, d.EtatDossier, e.Id FROM rcs.Dossier AS d
-            LEFT JOIN rcs.Identite AS i ON i.Id = d.IdIdentite LEFT JOIN rcs.Identite AS e ON e.IdPersonne = i.IdPersonne AND e.EstCourante = 1 WHERE d.Id = @id;
+            LEFT JOIN rcs.Identite AS i ON i.Id = d.IdIdentite LEFT JOIN rcs.Identite AS e ON e.IdPersonne = i.IdPersonne AND e.EstCourante = 1 WHERE d.Id = @id AND d.Genre = 'Rcs';
             """, cn, tx);
         cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idDossier });
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -120,7 +120,7 @@ public static class LectureEntreprises
         await using var cmd = new SqlCommand($"""
             SELECT d.Id, d.NumeroGestion, d.TypeRcs, d.EtatDossier, e.Id FROM rcs.Identite AS e
             JOIN rcs.Identite AS i ON i.IdPersonne = e.IdPersonne JOIN rcs.Dossier AS d ON d.IdIdentite = i.Id
-            WHERE e.Id IN ({string.Join(",", ids.Select((_, i) => $"@e{i}"))}) ORDER BY d.NumeroGestion, d.Id;
+            WHERE e.Id IN ({string.Join(",", ids.Select((_, i) => $"@e{i}"))}) AND d.Genre = 'Rcs' ORDER BY d.NumeroGestion, d.Id;
             """, cn, tx);
         for (var i = 0; i < ids.Length; i++) cmd.Parameters.Add(new SqlParameter($"@e{i}", SqlDbType.Int) { Value = ids[i] });
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -147,6 +147,14 @@ public static class LectureEntreprises
     {
         if (!await TableV2Async(cn, tx, table, ct)) return 0;
         await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM v2.[{table}] WHERE {PersonnesRcs.MemePersonne(colonne, "@id")};", cn, tx);
+        cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
+        return (int)(await cmd.ExecuteScalarAsync(ct))!;
+    }
+
+    /// <summary>Le nombre de non-inscrits de l'entreprise <paramref name="id"/>, sous n'importe lequel de ses noms.</summary>
+    internal static async Task<int> CompterNonInscritsAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM rcs.Dossier WHERE Genre = 'NonInscrit' AND {PersonnesRcs.MemePersonne("IdIdentite", "@id")};", cn, tx);
         cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }

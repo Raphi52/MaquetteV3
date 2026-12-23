@@ -54,7 +54,7 @@ public static class AvisRcsBanqueDeFrance
         FROM v2.EDI_BDF_RCS AS e
         WHERE e.DBDRC_ETAT = @aEnvoyer
           AND EXISTS (SELECT 1 FROM rcs.Dossier AS d
-                      WHERE d.NumeroGestion = e.DBDRC_NUM_GESTION AND d.Siren IS NOT NULL AND d.EstSirenProvisoire = 0)
+                      WHERE d.Genre = 'Rcs' AND d.NumeroGestion = e.DBDRC_NUM_GESTION AND d.Siren IS NOT NULL AND d.EstSirenProvisoire = 0)
         """;
 
     /// <summary>Y a-t-il des avis a extraire dans ce greffe ? (la tache de nuit ne depose rien sinon).</summary>
@@ -116,7 +116,7 @@ public static class AvisRcsBanqueDeFrance
         // DossierRCS.GetDossierRCSByNumGestion de la V2 (RigMetier\_Dossier\DossierRCS.cs:397) : le dossier de ce numero de gestion.
         string? siren = null;
         var dossierTrouve = false;
-        await using (var cmd = new SqlCommand("SELECT TOP (1) Siren FROM rcs.Dossier WHERE NumeroGestion = @n ORDER BY Id;", baseGreffe))
+        await using (var cmd = new SqlCommand("SELECT TOP (1) Siren FROM rcs.Dossier WHERE Genre = 'Rcs' AND NumeroGestion = @n ORDER BY Id;", baseGreffe))
         {
             cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 10) { Value = numGestion });
             await using var r = await cmd.ExecuteReaderAsync(ct);

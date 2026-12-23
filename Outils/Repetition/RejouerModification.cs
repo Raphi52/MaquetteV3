@@ -134,14 +134,14 @@ internal static partial class RejouerFormalite
             var ecrit = Regex.Match(textes["CAPI"], @"Ancien capital : ([\d.]+) .*?Nouveau capital : ([\d.]+) ", RegexOptions.Singleline);
             (s["Capital › Modification du capital (CAPI)"], s["Capital › Nouveau capital"], s["Capital › Monnaie"]) = ("true", ecrit.Groups[2].Value, T(capital, "CPTL_MONNAIE"));
             s["Capital › Capital variable"] = Vrai(capital["CPTL_VARIABLE"]) ? "true" : "";
-            await ExecuterSqlAsync(v3, "UPDATE c SET CPTL_MONTANT = @m FROM v2.CAPITAL AS c JOIN v2.INSCRIT_PM ON INSPM_ID_INSPM = CPTL_ID_INSPM WHERE INSPM_ID_DSRCS = @s",
+            await ExecuterSqlAsync(v3, "UPDATE rcs.DossierMorale SET MontantCapital = @m WHERE IdDossier = @s",
                 ("@m", decimal.Parse(ecrit.Groups[1].Value, CultureInfo.InvariantCulture)), ("@s", dossier));
         }
         if (coches.Contains("DENO"))
         {
             var ecrit = Regex.Match(textes["DENO"], @"Ancienne mention : (.*?)\s*\r?\nNouvelle mention : (.*?)\s*\r?\n");
             (s["Dénomination › Modification de la dénomination (DENO)"], s["Dénomination › Nouvelle dénomination"]) = ("true", ecrit.Groups[2].Value);
-            await ExecuterSqlAsync(v3, "UPDATE v2.INSCRIT_PM SET INSPM_DENOMINATION_USAGE = @m WHERE INSPM_ID_DSRCS = @s", ("@m", ecrit.Groups[1].Value), ("@s", dossier));
+            await ExecuterSqlAsync(v3, "UPDATE i SET Denomination = @m FROM rcs.Identite AS i JOIN rcs.DossierMorale AS m ON m.IdIdentite = i.Id WHERE m.IdDossier = @s", ("@m", ecrit.Groups[1].Value), ("@s", dossier));
         }
         s["Éditions › Sans annonce BODACC"] = action["ACTRC_ID_BDCRC"] is null ? "true" : "";
         s["Facturation › Client à facturer"] = T((await LireAsync(v3, """

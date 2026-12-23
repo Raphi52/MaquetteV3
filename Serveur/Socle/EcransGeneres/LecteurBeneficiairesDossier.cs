@@ -72,9 +72,9 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
     internal const string Dossier = """
         JOIN rcs.Dossier AS s ON s.Id = b.BENEF_ID_DSRCS
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        OUTER APPLY (SELECT TOP (1) fj.TypeBeneficiaire FROM v2.INSCRIT_PM AS pm
-                     JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
-                     WHERE pm.INSPM_ID_DSRCS = s.Id ORDER BY pm.INSPM_ID_INSPM) AS t
+        OUTER APPLY (SELECT TOP (1) fj.TypeBeneficiaire FROM rcs.InscritMoral AS pm
+                     JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
+                     WHERE pm.IdDossier = s.Id) AS t
         """;
 
     private const string Requete = $"""

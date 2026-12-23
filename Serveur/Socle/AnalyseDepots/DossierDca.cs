@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 
 /// <summary>
 /// CE QUE DIT LA BASE pour UN flux DEMAT_DCA, assemble en LECTURE SEULE : la ligne v2.DEMAT_DCA (ce que le flux declare, ses fichiers,
-/// son JSON INPI DMTDCA_XMLT), sa demande (v2.DEMANDE), le dossier RCS (rcs.Dossier, rcs.Identite, v2.INSCRIT_PM, v2.CAPITAL,
+/// son JSON INPI DMTDCA_XMLT), sa demande (v2.DEMANDE), le dossier RCS (rcs.Dossier, rcs.Identite, rcs.InscritMoral et son capital,
 /// v2.ACTIVITE), ses dirigeants (v2.DIRIGEANT) et ses exercices (rcs.Exercice et le dernier depot de chacun, rcs.Depot).
 ///
 /// Les requetes reprennent celles qui lisent deja ces tables, sans en inventer :
@@ -71,7 +71,7 @@ public sealed record DossierDca
     /// <summary>Un champ du JSON INPI du flux, pour une preuve.</summary>
     public string ChampInpi(string chemin) => $"JSON INPI du flux {Flux.IdFlux} (v2.DEMAT_DCA.DMTDCA_XMLT) : {chemin}";
 
-    /// <summary>Un champ du dossier RCS, pour une preuve : « v2.INSCRIT_PM.INSPM_EXPIRATION_PM (dossier 2019B00123) ».</summary>
+    /// <summary>Un champ du dossier RCS, pour une preuve : « rcs.InscritMoral.DateExpiration (dossier 2019B00123) ».</summary>
     public string ChampDossier(string champ) => $"{champ} (dossier {Dossier?.NumeroGestion ?? "introuvable"})";
 
     // ------------------------------------------------------------------------------------------------------------------------------
@@ -121,14 +121,13 @@ public sealed record DossierDca
     private static readonly string RequeteDossier = $"""
         SELECT TOP (1) s.Id, s.NumeroGestion, s.TypeRcs, s.Siren, s.DateImmatriculation, s.DateRadiation,
                {LecteurKbisInterne.Designation} AS NomEntreprise, e.CodeNaf AS NafEntreprise,
-               COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS CodeForme, fj.Libelle AS Forme,
-               pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_DENOMINATION_STATUT, pm.INSPM_EXPIRATION_PM, pm.INSPM_ABSENCE_DUREE,
-               pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_ASSOCIE_UNIQUE, pm.INSPM_DENOMINATION_USAGE_ANC, pm.INSPM_SIGLE, pm.INSPM_NOM_COMMERCIAL, cp.CPTL_MONTANT, cp.CPTL_VARIABLE, mo.LibelleMajuscule AS Monnaie,
+               COALESCE(NULLIF(pm.FormeJuridique, ''), e.FormeJuridique) AS CodeForme, fj.Libelle AS Forme,
+               pm.Denomination, pm.DenominationStatuts, pm.DateExpiration, pm.EstSansDuree, pm.ClotureStatutaire, pm.EstAssocieUnique, pm.AncienneDenomination, pm.Sigle,
+               pm.NomCommercial, pm.MontantCapital, pm.EstCapitalVariable, mo.LibelleMajuscule AS Monnaie,
                ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_CODE_NAF, sg.SiegeType, sg.SiegeGreffe, sg.SiegeVille, sg.SiegeDebut, pr.PrincipalType, pr.PrincipalGreffe
         FROM rcs.Dossier AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
-        OUTER APPLY (SELECT TOP (1) c.* FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM ORDER BY c.CPTL_DATE_EFFET DESC, c.CPTL_ID_CPTL DESC) AS cp
+        LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
         OUTER APPLY (SELECT TOP (1) t.* FROM v2.ACTIVITE AS t WHERE t.ACTVT_ID_DSRCS = s.Id ORDER BY t.ACTVT_ID_ACTVT) AS ac
         OUTER APPLY (SELECT TOP (1) et.ETBLS_TYPE_ADRESSE AS SiegeType, et.ETBLS_CODE_GREFFE AS SiegeGreffe, gs.Ville AS SiegeVille,
                             et.ETBLS_DATE_DEBUT AS SiegeDebut
@@ -139,23 +138,20 @@ public sealed record DossierDca
                      FROM v2.ETABLISSEMENT AS ep
                      WHERE ep.ETBLS_ID_DSRCS = s.Id AND ISNULL(ep.ETBLS_SUPPRIME, 0) = 0 AND ep.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC')
                      ORDER BY CASE ep.ETBLS_TYPE_ADRESSE WHEN 'EC' THEN 2 ELSE 1 END, ep.ETBLS_NUM_ORDRE, ep.ETBLS_ID_ETBLS) AS pr
-        LEFT JOIN ref.Monnaie AS mo ON mo.Code = cp.CPTL_MONNAIE
-        LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique)
+        LEFT JOIN ref.Monnaie AS mo ON mo.Code = pm.MonnaieCapital
+        LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.FormeJuridique, ''), e.FormeJuridique)
         WHERE /*critere*/
         ORDER BY s.Id DESC
         """;
 
-    private const string ParId = "s.Id = @cle", ParNumero = "s.NumeroGestion = @cle", ParSiren = "REPLACE(s.Siren, ' ', '') = @cle";
+    private const string ParId = "s.Id = @cle", ParNumero = "s.Genre = 'Rcs' AND s.NumeroGestion = @cle", ParSiren = "s.Genre = 'Rcs' AND REPLACE(s.Siren, ' ', '') = @cle";
 
     private const string RequeteDirigeants = """
-        SELECT d.DRGNT_ID_DRGNT, d.DRGNT_NUM_ORDRE, fct.R_FONCTIONDI_DEVELOPPE_EDIT AS Fonction, pp.DRGPP_PATRONYME AS Patronyme,
-               pp.DRGPP_NOM_USAGE AS NomUsage, pp.DRGPP_PRENOMS_ETAT_CIVIL AS Prenoms, pm.DRGPM_DENOMINATION_USAGE AS Denomination
-        FROM v2.DIRIGEANT AS d
-        LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = d.DRGNT_ID_DRGNT
-        LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = d.DRGNT_ID_DRGNT
-        LEFT JOIN v2.FONCTION_DIRIGEANT AS fct ON fct.R_FONCTIONDI_VALEUR = d.DRGNT_FONCTION_DIRIGEANT
-        WHERE d.DRGNT_ID_DSRCS = @dossier AND d.DRGNT_SUPPRIME = 0
-        ORDER BY d.DRGNT_NUM_ORDRE, d.DRGNT_ID_DRGNT
+        SELECT d.Id, d.Ordre, fct.LibelleDeveloppe AS Fonction, d.Patronyme, d.NomUsage, d.Prenoms, d.Denomination
+        FROM rcs.DirigeantNomme AS d
+        LEFT JOIN rcs.FonctionDirigeant AS fct ON fct.Code = d.Fonction
+        WHERE d.IdDossier = @dossier AND d.EstSupprime = 0
+        ORDER BY d.Ordre, d.Id
         """;
 
     private const string RequeteExercices = """
@@ -598,13 +594,13 @@ public sealed record DossierRcsDca
     internal static DossierRcsDca De(Rangee d) => new()
     {
         Id = d.N("Id") ?? 0, NumeroGestion = d.T("NumeroGestion"), Siren = d.T("Siren").Replace(" ", "", StringComparison.Ordinal), TypeRcs = d.T("TypeRcs"),
-        Denomination = d.T("INSPM_DENOMINATION_STATUT") is { Length: > 0 } statut ? statut : d.T("NomEntreprise"),
-        DenominationUsage = d.T("INSPM_DENOMINATION_USAGE"), CodeForme = d.T("CodeForme"), Forme = d.T("Forme"),
-        DateImmatriculation = d.D("DateImmatriculation")?.Date, DateRadiation = d.D("DateRadiation")?.Date, DateFinSociete = d.D("INSPM_EXPIRATION_PM")?.Date,
-        SansDuree = d.B("INSPM_ABSENCE_DUREE"), ClotureStatutaire = d.T("INSPM_CLOTURE_STATUTAIRE"), AssocieUnique = d.B("INSPM_ASSOCIE_UNIQUE"),
-        DenominationAncienne = d.T("INSPM_DENOMINATION_USAGE_ANC"), Sigle = d.T("INSPM_SIGLE"), NomCommercial = d.T("INSPM_NOM_COMMERCIAL"),
-        Capital = d.M("CPTL_MONTANT"),
-        CapitalVariable = d.B("CPTL_VARIABLE"), Monnaie = d.T("Monnaie"), Activite = d.T("ACTVT_ACTIVITE_DECLAREE"),
+        Denomination = d.T("DenominationStatuts") is { Length: > 0 } statut ? statut : d.T("NomEntreprise"),
+        DenominationUsage = d.T("Denomination"), CodeForme = d.T("CodeForme"), Forme = d.T("Forme"),
+        DateImmatriculation = d.D("DateImmatriculation")?.Date, DateRadiation = d.D("DateRadiation")?.Date, DateFinSociete = d.D("DateExpiration")?.Date,
+        SansDuree = d.B("EstSansDuree"), ClotureStatutaire = d.T("ClotureStatutaire"), AssocieUnique = d.B("EstAssocieUnique"),
+        DenominationAncienne = d.T("AncienneDenomination"), Sigle = d.T("Sigle"), NomCommercial = d.T("NomCommercial"),
+        Capital = d.M("MontantCapital"),
+        CapitalVariable = d.B("EstCapitalVariable"), Monnaie = d.T("Monnaie"), Activite = d.T("ACTVT_ACTIVITE_DECLAREE"),
         CodeNaf = d.T("ACTVT_CODE_NAF") is { Length: > 0 } naf ? naf : d.T("NafEntreprise"),
         SiegeType = d.T("SiegeType"), SiegeGreffe = d.T("SiegeGreffe"), SiegeVille = d.T("SiegeVille"), SiegeDebut = d.D("SiegeDebut")?.Date,
         PrincipalType = d.T("PrincipalType"), PrincipalGreffe = d.T("PrincipalGreffe"),

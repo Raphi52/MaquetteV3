@@ -31,6 +31,7 @@ public static class LectureDossiersOuverts
         FROM rcs.Dossier AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = e.FormeJuridique
+        WHERE s.Genre = 'Rcs'
         ORDER BY s.DateImmatriculation DESC, s.Id DESC
         """;
 

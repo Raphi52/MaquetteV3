@@ -273,8 +273,6 @@ SET IDENTITY_INSERT rcs.Action OFF;
 -- (PROC_DBE_RELANCE.attendu). FORME_JURIDIQUE_UTI est creee a l'identique de PROC_DBE_RELANCE.sql (plus loin dans l'ordre).
 -- Les autres exclusions (siege dans l'UE, depot ou formalite BEN, demandes DAS en cours, instance OPINJRBE) lisent des tables
 -- que d'autres ecrans lisent sans filtre : la requete les porte, ce jeu ne les fait pas varier (meme regle que PROC_DBE_RELANCE.sql).
-IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_FORME_JURIDIQUE_UTI') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_FORME_JURIDIQUE_UTI varchar(10) NULL;
-IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_SOCI_COTEE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_SOCI_COTEE bit NULL;
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (1800102, 'Morale'), (1800103, 'Morale');
 SET IDENTITY_INSERT rcs.Personne OFF;
@@ -293,7 +291,7 @@ INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUE
 SET IDENTITY_INSERT rcs.Action OFF;
 EXEC sp_executesql N'
 INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire) VALUES (''SAI18'', 1), (''SNB18'', 0);
-INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_SOCI_COTEE)
+INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, EstCotee)
 SELECT v.Id, CASE WHEN v.Id = 1800103 THEN ''SNB18'' ELSE ''SAI18'' END, CASE WHEN v.Id = 1800102 THEN 1 ELSE 0 END
 FROM (VALUES (1100101), (1100102), (1800101), (1800102), (1800103)) AS v (Id);
 SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
@@ -347,7 +345,7 @@ SET IDENTITY_INSERT rcs.Action OFF;
 SET IDENTITY_INSERT rcs.Action OFF;
 EXEC sp_executesql N'
 INSERT INTO ref.Pays (Code, EstCee) SELECT ''DEU'', 1 WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = ''DEU'');
-INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_SOCI_COTEE)
+INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, EstCotee)
 SELECT v.Id, ''SAI18'', 0 FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id);
 SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance)
 SELECT v.Id, v.Id, ''SDBE'', ''1'', ''2'' FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id); SET IDENTITY_INSERT rcs.Diligence OFF;
@@ -401,7 +399,7 @@ SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
 SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur, Niveau)
 SELECT v.*, ''Nature'' FROM (VALUES (1100190, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''IgnorerExistenceRelance'', ''1'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
-INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_SOCI_COTEE) VALUES (1100109, ''SAI18'', 0);
+INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, EstCotee) VALUES (1100109, ''SAI18'', 0);
 INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT, DRGNT_NUM_SIREN) VALUES
     (1100181, 1100109, 1, 0, ''GER18'', ''123456789'');
 INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_NOM_USAGE, DRGPP_PRENOM_USAGE,

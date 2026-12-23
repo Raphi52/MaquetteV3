@@ -85,7 +85,7 @@ public static partial class LectureInformationsDossier
             if (ModeleNeuf.DeV2(table) is { } neuve)
                 return await LireNeuveAsync(neuve, $"SELECT {neuve.ColonnesSousNomsV2("x")} FROM {neuve.Cible} AS x WHERE {string.Join(" OR ",
                     liens.Select(l => (V3: neuve.ColonneV3($"{prefixe}_{l.Colonne}")!, Cles: l.Cles.OfType<int>().Distinct().ToArray())).Where(l => l.Cles.Length > 0)
-                         .Select(l => $"x.{l.V3} IN ({string.Join(", ", l.Cles)})"))}", table, prefixe + "_" + cle, neuve.NomsV3);
+                         .Select(l => $"x.{l.V3} IN ({string.Join(", ", l.Cles)}) AND {neuve.FiltreSur("x")}"))}", table, prefixe + "_" + cle, neuve.NomsV3);
             await using var r = await LectureV2.LireAsync(baseGreffe, tx, $"SELECT x.* FROM v2.{table} AS x WHERE {string.Join(" OR ", conditions)}", ct);
             if (source is not null && r.HasRows) source.Decrire(table, prefixe + "_" + cle, r.GetColumnSchema());
             var lues = new List<Ligne>();
@@ -95,7 +95,7 @@ public static partial class LectureInformationsDossier
         async Task<List<Ligne>> LireNeuveAsync(CarteTable neuve, string sql, string table, string cle, Dictionary<string, string> noms)
         {
             await using var r = await LectureV2.LireAsync(baseGreffe, tx, sql, ct);
-            if (source is not null && r.HasRows) source.Decrire(table, "Id", r.GetColumnSchema(), neuve.Cible, noms);
+            if (source is not null && r.HasRows) source.Decrire(table, neuve.ColonneV3(neuve.CleV2) ?? "Id", r.GetColumnSchema(), neuve.Cible, noms);
             var lues = new List<Ligne>();
             while (await r.ReadAsync(ct)) lues.Add(LigneDe(r, cle));
             return lues;
@@ -153,7 +153,7 @@ public static partial class LectureInformationsDossier
             new("MENTION_SPECIAL", Suivant(mentions, await DeLaMention("MENTION_SPECIAL", "MNTSP", "ID_MNTSP", ("JUGEMENT_EN_DATE_DU", "DateJugement"), ("DUREE_INTERDICTION", "DureeInterdiction")), parent: "ID_MNOBS"), ParMention),
             new("CONTRAT_APPUI", await Lire("CONTRAT_APPUI", "COAPP", "ID_COAPP", ("ID_DSRCS", duDossier)), c => c.Texte("DENOMINATION")),
             new("INSCRIT_PP", physiques, Personne),
-            new("INSAISISSABILITE", await Lire("INSAISISSABILITE", "INSAI", "ID_INSAI", ("ID_INSPP", Ids(physiques))), _ => "Déclaration"),
+            new("INSAISISSABILITE", await Lire("INSAISISSABILITE", "INSAI", "ID_INSAI", ("ID_INSPP", duDossier)), _ => "Déclaration"),
             new("SITUATION_MATRIMO", situations, s => dirigeantsPp.FirstOrDefault(p => p.Cle("ID_MTRMN") == s.Id) is { } p ? Personne(p) : Personne(physiques.FirstOrDefault(x => x.Id == s.Cle("ID_INSPP")))),
             new("TNS", tns, DuTns),
             new("TNS_BENEFICIAIRE", ParOrdre(await Lire("TNS_BENEFICIAIRE", "TNSBE", "ID_TNSBE", ("ID_TNS", Ids(tns)))),
@@ -209,7 +209,7 @@ public static partial class LectureInformationsDossier
     {
         var neuve = ModeleNeuf.DeV2("DOSSIER_RCS")!;
         await using var r = await LectureV2.LireAsync(baseGreffe, tx,
-            $"SELECT TOP (1) {neuve.ColonnesSousNomsV2("s")} FROM {neuve.Cible} AS s WHERE s.NumeroGestion = @numero ORDER BY s.Id DESC", ct,
+            $"SELECT TOP (1) {neuve.ColonnesSousNomsV2("s")} FROM {neuve.Cible} AS s WHERE s.NumeroGestion = @numero AND {neuve.FiltreSur("s")} ORDER BY s.Id DESC", ct,
             new SqlParameter("@numero", SqlDbType.VarChar) { Value = CriteresConsultation.Numero(numero) });
         if (!await r.ReadAsync(ct)) return null;
         source?.Decrire("DOSSIER_RCS", "Id", r.GetColumnSchema(), neuve.Cible, neuve.NomsV3);

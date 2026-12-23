@@ -2,12 +2,8 @@
 -- « RIG v3 100 % fonctionnel » (plan-676a4b19). Identifiants 1 516 1xx a 1 516 2xx (lot 5 : 1 500 000 a 1 599 999). Ce qui est
 -- retenu ou ecarte, et pourquoi : PROC_NPC.attendu ; les gestes : PROC_NPC.gestes.
 -- Les tables, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 26/11/2026). v2.PROCEDURE_COLLECTIVE
--- est creee par le banc (Program.cs), v2.NON_INSCRIT par PROC_DAS.sql (joue plus tot), recreees ici a l'IDENTIQUE si besoin ;
+-- est creee par le banc (Program.cs), recreee ici a l'IDENTIQUE si besoin ;
 -- elles recoivent les colonnes de ce lot, nullables (des lignes d'autres jeux n'en ont pas).
-IF OBJECT_ID(N'v2.NON_INSCRIT') IS NULL
-    CREATE TABLE v2.NON_INSCRIT (NINSC_ID_NINSC int NOT NULL PRIMARY KEY);
-IF COL_LENGTH('v2.NON_INSCRIT', 'NINSC_NUM_NON_INSCRIT') IS NULL ALTER TABLE v2.NON_INSCRIT ADD NINSC_NUM_NON_INSCRIT varchar(11) NULL;
-IF COL_LENGTH('v2.NON_INSCRIT', 'NINSC_ID_RPRTR') IS NULL ALTER TABLE v2.NON_INSCRIT ADD NINSC_ID_RPRTR int NULL;
 IF OBJECT_ID(N'v2.JURIDICTION_EXTERIEURE') IS NULL
     CREATE TABLE v2.JURIDICTION_EXTERIEURE (R_JURIDICTIO_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_JURIDICTIO_LIBELLE_ECRAN varchar(35) NOT NULL);
 IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NUM_PC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NUM_PC varchar(10) NULL;
@@ -74,7 +70,7 @@ INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImma
     (1516104, 1516104, 'B1', '1990B16104', NULL, '19900101', 'C', 0, '19900101', '1', 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
-INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_NUM_NON_INSCRIT, NINSC_ID_RPRTR) VALUES (1516102, ''NI16102'', 1516102);';
+INSERT INTO jeu.NonInscrit (Id, Numero, IdIdentite) VALUES (1516102, ''NI16102'', 1516102);';
 
 -- Le client qui porte deja l'abrege 26EX0002 : la deuxieme PC numerotee le prend (OPE_PROCEDURE_COLLECTIVE.cs:1101-1102).
 SET IDENTITY_INSERT rec.Client ON;

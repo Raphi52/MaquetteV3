@@ -52,7 +52,7 @@ internal sealed class LecteurRapprochementEntreprises : IRechercheEcran, IFicheE
             SELECT LTRIM(RTRIM(SirenDeclare)) AS Siren, COUNT(*) AS Entreprises FROM rcs.Identite
             WHERE EstCourante = 1 AND LEN(LTRIM(RTRIM(SirenDeclare))) = 9 GROUP BY LTRIM(RTRIM(SirenDeclare)) HAVING COUNT(*) > 1),
         dossiers AS (
-            SELECT i.IdPersonne, COUNT(*) AS Dossiers FROM rcs.Dossier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite GROUP BY i.IdPersonne)
+            SELECT i.IdPersonne, COUNT(*) AS Dossiers FROM rcs.Dossier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite WHERE d.Genre = 'Rcs' GROUP BY i.IdPersonne)
         SELECT TOP (@plafond) d.Id, d.NumeroGestion, d.TypeRcs, d.EtatDossier, {LectureEntreprises.Nommee} AS Denomination, e.SirenDeclare AS Siren,
                n.Dossiers, ISNULL(s.Entreprises, 1) AS Entreprises, COUNT(*) OVER () AS Total
         FROM rcs.Dossier AS d
@@ -60,7 +60,7 @@ internal sealed class LecteurRapprochementEntreprises : IRechercheEcran, IFicheE
         JOIN rcs.Identite AS e ON e.IdPersonne = i.IdPersonne AND e.EstCourante = 1
         JOIN dossiers AS n ON n.IdPersonne = e.IdPersonne
         LEFT JOIN doublons AS s ON s.Siren = LTRIM(RTRIM(e.SirenDeclare))
-        WHERE /*filtre*/
+        WHERE d.Genre = 'Rcs' AND /*filtre*/
         ORDER BY CASE WHEN s.Entreprises IS NULL THEN 1 ELSE 0 END, LTRIM(RTRIM(ISNULL(e.SirenDeclare, ''))), {LectureEntreprises.Nommee}, e.Id, d.NumeroGestion, d.Id
         """;
 
@@ -88,7 +88,7 @@ internal sealed class LecteurRapprochementEntreprises : IRechercheEcran, IFicheE
         }
         if (gestion is not null)
         {
-            filtres.Add("EXISTS (SELECT 1 FROM rcs.Dossier AS g JOIN rcs.Identite AS gi ON gi.Id = g.IdIdentite WHERE gi.IdPersonne = e.IdPersonne AND REPLACE(g.NumeroGestion, ' ', '') = @gestion)");
+            filtres.Add("EXISTS (SELECT 1 FROM rcs.Dossier AS g JOIN rcs.Identite AS gi ON gi.Id = g.IdIdentite WHERE gi.IdPersonne = e.IdPersonne AND g.Genre = 'Rcs' AND REPLACE(g.NumeroGestion, ' ', '') = @gestion)");
             parametres.Add(new SqlParameter("@gestion", gestion));
         }
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtre*/", string.Join(" AND ", filtres), StringComparison.Ordinal), Ligne, ct,

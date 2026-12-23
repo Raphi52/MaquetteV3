@@ -69,10 +69,6 @@ public sealed class ReglesInscrits : IReglesImport
         ]) { EstComplement = true, Jointure = Dossier(Physique) },
         ("IdPersonne", "INSCRIT_PP"), ("Civilite", null), ("PaysNaissance", null), ("Nationalite", null), ("TypePieceIdentite", null));
 
-    /// <summary>Un montant ou une mention du capital : une ligne et une seule par societe (120 982 pour 120 982), qui rejoint la sienne. Deux lignes pour une societe : l'import est refuse
-    /// (la cle de rcs.DossierMorale), rien n'est choisi.</summary>
-    private static ColonneReprise Capital(string v2, string v3) => new("", v3, new Conversion("capital de la societe (CAPITAL)", $"cap.CPTL_{v2}"));
-
     private static TableImport DossiersMorales => ReglesPersonnes.Regle("rcs.DossierMorale", Morale.Table, new OrigineV2(Morale.Table, Morale.Cle,
         [
             new("INSPM_ID_DSRCS", "IdDossier"), new("INSPM_ID_INSPM", "IdIdentite"), new("INSPM_ASSOCIE_UNIQUE", "EstAssocieUnique"), new("INSPM_ABSENCE_DUREE", "EstSansDuree"),
@@ -85,12 +81,20 @@ public sealed class ReglesInscrits : IReglesImport
             new("INSPM_PRESENCE_SALARIE_RAD_NON", "EstRadieeSansSalarie", Non), new("INSPM_PRESENCE_SALARIE_RAD_OUI", "EstRadieeAvecSalarie", Non),
             new("INSPM_BODACC_PUBLIER", "PublicationBodacc"), new("INSPM_CARENCE_DIRI", "EstSansDirigeant"), new("INSPM_ECO_SOCI_SOLI", "EstEconomieSociale"), new("INSPM_SOCI_COTEE", "EstCotee"),
             new("INSPM_SOCI_A_MISSION", "EstMission"), new("INSPM_SOCI_A_MISSION_DATE_EFFET", "DateEffetMission"), new("INSPM_CHOIX_STATUTS", "ChoixStatuts"),
-            new("INSPM_STATUT_LEGAL", "StatutLegal"), new("INSPM_NUMRNA", "NumeroRna"), Capital("VARIABLE", "EstCapitalVariable"), Capital("MONTANT", "MontantCapital"),
-            new("", "MonnaieCapital", new Conversion("monnaie du capital (CAPITAL)", "NULLIF(cap.CPTL_MONNAIE, '')")), Capital("MINIMUM_STATUTAIRE", "CapitalMinimum"),
-            Capital("MAXIMUM_STATUTAIRE", "CapitalMaximum"), Capital("DATE_EFFET", "DateEffetCapital"),
+            new("INSPM_STATUT_LEGAL", "StatutLegal"), new("INSPM_NUMRNA", "NumeroRna"), Inscrits.Montant("VARIABLE", "EstCapitalVariable"), Inscrits.Montant("MONTANT", "MontantCapital"),
+            new("", "MonnaieCapital", new Conversion("monnaie du capital (CAPITAL)", "NULLIF(cap.CPTL_MONNAIE, '')")), Inscrits.Montant("MINIMUM_STATUTAIRE", "CapitalMinimum"),
+            Inscrits.Montant("MAXIMUM_STATUTAIRE", "CapitalMaximum"), Inscrits.Montant("DATE_EFFET", "DateEffetCapital"),
         ])
         {
-            Jointure = "LEFT JOIN dbo.CAPITAL AS cap ON cap.CPTL_ID_INSPM = INSPM_ID_INSPM",
+            Jointure = Inscrits.JointureCapital,
+            Jointes =
+            [
+                new("CAPITAL", "CPTL_ID_CPTL", "CPTL_ID_INSPM = INSPM_ID_INSPM")
+                {
+                    Ecartees = EcartsDeListe.Ecarter("CPTL_", (Saisie, "ETAT_INFO"),
+                        ("liberation et apports du capital : 1 ligne sur 120 982, qu'aucun ecran de la V3 ne lit", "PARTIEL_LIBERE TAUX_LIBERATION APPORTS_NATURE APPORT_INDUSTRIE")),
+                },
+            ],
             ColonnesEcartees =
             [
                 .. EcartsDeListe.Ecarter("INSPM_", (Saisie, "ETAT_INFO"), (Liasse, "FUSION_SCISSION_CFE FUSION_AUGM_CAP DATE_AGREMENT"),
@@ -142,6 +146,12 @@ public sealed class ReglesInscrits : IReglesImport
 /// </summary>
 public static class Inscrits
 {
+    /// <summary>Le capital : une ligne et une seule par societe (120 982 pour 120 982), qui rejoint la sienne. Deux lignes pour une societe : l'import est refuse (la cle de
+    /// rcs.DossierMorale), rien n'est choisi.</summary>
+    internal const string JointureCapital = "LEFT JOIN dbo.CAPITAL AS cap ON cap.CPTL_ID_INSPM = INSPM_ID_INSPM";
+
+    internal static ColonneReprise Montant(string v2, string v3) => new("", v3, new Conversion("capital de la societe (CAPITAL)", $"cap.CPTL_{v2}"));
+
     public static readonly Registre.Table DureeSociete = new("CODE_DUREE_SOCIETE", "DureeSociete", "R_CODEDUREES_VALEUR",
         [
             ("R_CODEDUREES_VALEUR", "Code"), ("R_CODEDUREES_LIBELLE_ECRAN", "Libelle"), ("R_CODEDUREES_ABREGE_EDIT", "LibelleAbrege"), ("R_CODEDUREES_SIMPLIFIE_EDIT", "LibelleEdition"),
@@ -151,6 +161,16 @@ public static class Inscrits
             EstListe = true,
             HorsListe = new([new("INSCRIT_PM", "INSPM_CODE_DUREE_SOCIETE")]),
             Ecartees = EcartsDeListe.Ecarter("R_CODEDUREES_", (EcartsDeListe.AncienCode, "ISO SYNONYME"), (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT")),
+        },
+        MotifNonInscrit = new("TYPE_NON_INSCRIT", "MotifNonInscrit", "R_TYPENONINS_VALEUR",
+        [
+            ("R_TYPENONINS_VALEUR", "Code"), ("R_TYPENONINS_LIBELLE_ECRAN", "Libelle"), ("R_TYPENONINS_ABREGE_EDIT", "LibelleAbrege"), ("R_TYPENONINS_SIMPLIFIE_EDIT", "LibelleEdition"),
+            ("R_TYPENONINS_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_TYPENONINS_UTILISABLE_SAISIE", "EstActif"),
+        ])
+        {
+            EstListe = true,
+            HorsListe = new([new("NON_INSCRIT", "NINSC_TYPE_NON_INSCRIT")]),
+            Ecartees = EcartsDeListe.Ecarter("R_TYPENONINS_", (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL"), (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT")),
         };
 
     private static readonly Registre.Table
@@ -171,7 +191,13 @@ public static class Inscrits
             ("INSPM_ECO_SOCI_SOLI", "EstEconomieSociale"), ("INSPM_SOCI_COTEE", "EstCotee"), ("INSPM_SOCI_A_MISSION", "EstMission"),
             ("INSPM_SOCI_A_MISSION_DATE_EFFET", "DateEffetMission"), ("INSPM_CHOIX_STATUTS", "ChoixStatuts"), ("INSPM_STATUT_LEGAL", "StatutLegal"),
             ("INSPM_NUMRNA", "NumeroRna")
-        ]),
+        ])
+        {
+            // Pour une requete de la V3 jouee dans une base RIG v2 (DossierDca.Sql) : la vue y est INSCRIT_PM et son CAPITAL.
+            Jointure = JointureCapital,
+            Complements = [Montant("VARIABLE", "EstCapitalVariable"), Montant("MONTANT", "MontantCapital"), Montant("MONNAIE", "MonnaieCapital"), Montant("MINIMUM_STATUTAIRE", "CapitalMinimum"),
+                Montant("MAXIMUM_STATUTAIRE", "CapitalMaximum"), Montant("DATE_EFFET", "DateEffetCapital")],
+        },
         Physique = new("INSCRIT_PP", "InscritPhysique", "INSPP_ID_INSPP",
         [
             ("INSPP_ID_INSPP", "IdInscrit"), ("INSPP_ID_DSRCS", "IdDossier"), ("INSPP_ID_ADRBS", "IdAdresseDomicile"), ("INSPP_CIVILITE", "Civilite"),
@@ -185,7 +211,25 @@ public static class Inscrits
             ("INSPP_CODE_INSAISISSABILITE", "CodeInsaisissabilite"), ("INSPP_LIEU_INSAISISSABILITE", "LieuInsaisissabilite"),
             ("INSPP_INSAI_RESIDENCE_PCP", "InsaisissabiliteResidence"), ("INSPP_INSAI_RESIDENCE_PCP_LIEU", "LieuInsaisissabiliteResidence"),
             ("INSPP_INSAI_AUTRES_BIENS_RENON_LIEU", "LieuRenonciationAutresBiens")
+        ]),
+        // Le capital est sur la societe : meme vue. Une societe qui n'en a pas declare n'a pas de ligne CAPITAL.
+        Capital = new("CAPITAL", "InscritMoral", "CPTL_ID_CPTL",
+        [
+            ("CPTL_ID_CPTL", "IdInscrit"), ("CPTL_ID_INSPM", "IdInscrit"), ("CPTL_MONNAIE", "MonnaieCapital"), ("CPTL_MONTANT", "MontantCapital"), ("CPTL_VARIABLE", "EstCapitalVariable"),
+            ("CPTL_MINIMUM_STATUTAIRE", "CapitalMinimum"), ("CPTL_MAXIMUM_STATUTAIRE", "CapitalMaximum"), ("CPTL_DATE_EFFET", "DateEffetCapital"),
+        ]) { Filtre = "f.EstCapitalVariable IS NOT NULL" },
+        Insaisissabilite = new("INSAISISSABILITE", "Insaisissabilite", "INSAI_ID_INSAI",
+            [("INSAI_ID_INSAI", "Id"), ("INSAI_ID_INSPP", "IdDossier"), ("INSAI_LIEU_PUBLI", "LieuPublication")]),
+        NonInscrit = new("NON_INSCRIT", "NonInscrit", "NINSC_ID_NINSC",
+        [
+            ("NINSC_ID_NINSC", "Id"), ("NINSC_ID_RPRTR", "IdIdentite"), ("NINSC_NUM_NON_INSCRIT", "Numero"), ("NINSC_NUM_SIREN", "Siren"), ("NINSC_TYPE_RCS", "TypeRcs"),
+            ("NINSC_TYPE_NON_INSCRIT", "MotifNonInscrit"), ("NINSC_PRINCIPAL", "EstPrincipal"), ("NINSC_DATE_RADIATION", "DateRadiation"), ("NINSC_DATE_MAJ", "ModifieLe"),
+            ("NINSC_PM", "EstMorale"), ("NINSC_ID_ADRBS", "IdAdresse"), ("NINSC_CIVILITE", "Civilite"), ("NINSC_DENOMINATION", "Denomination"), ("NINSC_SIGLE", "Sigle"),
+            ("NINSC_FORME_JURIDIQUE_UTI", "FormeJuridique"), ("NINSC_NOM_COMMERCIAL", "NomCommercial"), ("NINSC_ENSEIGNE_GENERALE", "Enseigne"), ("NINSC_PATRONYME", "Patronyme"),
+            ("NINSC_NOM_USAGE", "NomUsage"), ("NINSC_PRENOMS", "Prenoms"), ("NINSC_DATE_NAISSANCE", "DateNaissance"), ("NINSC_DATE_NAISSANCE_NC", "NaissanceNonControlee"),
+            ("NINSC_LIEU_NAISSANCE", "LieuNaissance"), ("NINSC_DEPARTEMENT_NAISS", "DepartementNaissance"), ("NINSC_ARROND_NAISSANCE", "ArrondissementNaissance"),
+            ("NINSC_PAYS", "PaysNaissance"), ("NINSC_NATIONALITE", "Nationalite"), ("NINSC_MONTANT", "MontantCapital"), ("NINSC_MONNAIE", "MonnaieCapital"),
         ]);
 
-    public static readonly Registre.Table[] Tables = [DureeSociete, Moral, Physique];
+    public static readonly Registre.Table[] Tables = [DureeSociete, MotifNonInscrit, Moral, Physique, Capital, Insaisissabilite, NonInscrit];
 }

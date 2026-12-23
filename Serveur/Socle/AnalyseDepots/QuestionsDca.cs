@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///     d'approbation (ou la decision de l'associe unique) est signe, date et situe (C. com. R.223-24 pour la SARL, R.225-106 pour la SA),
 ///     par un dirigeant inscrit, dans sa qualite inscrite ;
 ///   - presence_resolution_approuvee : la resolution d'affectation du resultat est VOTEE, pas seulement proposee (C. com. L.232-22, L.232-23) ;
-///   - mention_associe_unique : une societe a associe unique (v2.INSCRIT_PM.INSPM_ASSOCIE_UNIQUE) approuve par decision de l'associe unique ;
+///   - mention_associe_unique : une societe a associe unique (rcs.InscritMoral.EstAssocieUnique) approuve par decision de l'associe unique ;
 ///   - signature_declaration_confidentialite (id nouveau : RIG v2 n'en avait pas) : la declaration de confidentialite est signee ;
 ///     verification_identite_signataire (lot 11 ; RIG v2 : « Identité trouvée : … L'identité nominative du signataire est présente », sur
 ///     PJ_149) : son signataire est nomme, et le code le compare aux dirigeants inscrits (comme verification_signataire_kbis) ;
@@ -96,7 +96,7 @@ public static class QuestionsDca
             null,
             (r, d) =>
             {
-                var src = Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_ASSOCIE_UNIQUE"));
+                var src = Source.DeChamp(d.ChampDossier("rcs.InscritMoral.EstAssocieUnique"));
                 return r.Reponse == "oui"
                     ? new Jugement(Verdict.Conforme, "décision de l'associé unique", src, "les comptes sont approuvés par l'associé unique")
                     : new Jugement(Verdict.NonConforme, "décision de l'associé unique", src,
@@ -105,8 +105,8 @@ public static class QuestionsDca
             d => d.Dossier is not { } dossier
                 ? new SansLecture(Verdict.JeNeSaisPas, null, "aucun dossier RCS rattaché : le nombre d'associés est inconnu")
                 : dossier.AssocieUnique ? null
-                : new SansLecture(Verdict.SansObjet, new Preuve("plusieurs associés", Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_ASSOCIE_UNIQUE")),
-                                  "une société à associé unique", Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_ASSOCIE_UNIQUE"))),
+                : new SansLecture(Verdict.SansObjet, new Preuve("plusieurs associés", Source.DeChamp(d.ChampDossier("rcs.InscritMoral.EstAssocieUnique")),
+                                  "une société à associé unique", Source.DeChamp(d.ChampDossier("rcs.InscritMoral.EstAssocieUnique"))),
                                   "la société n'est pas inscrite à associé unique")),
 
         new(SignatureDeclaration, "Signature de la déclaration de confidentialité", ReglesDca.ThemeConfidentialite, NaturePiece.DeclarationConfidentialite,
@@ -205,7 +205,7 @@ public static class QuestionsDca
         var brut = GardeCitation.Mots(qualite);
         if (brut.Any(m => m.StartsWith("associ", StringComparison.Ordinal)) && brut.Any(m => m.StartsWith("uniq", StringComparison.Ordinal)))
         {
-            var srcAu = Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_ASSOCIE_UNIQUE"));
+            var srcAu = Source.DeChamp(d.ChampDossier("rcs.InscritMoral.EstAssocieUnique"));
             return d.Dossier?.AssocieUnique == true
                 ? new Jugement(Verdict.Conforme, "associé unique", srcAu, "l'associé unique signe sa décision ; la société est inscrite à associé unique")
                 : new Jugement(Verdict.NonConforme, "associé unique", srcAu, "le signataire se dit associé unique, la société n'est pas inscrite à associé unique -- à revoir");

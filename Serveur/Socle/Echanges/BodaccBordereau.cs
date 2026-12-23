@@ -141,14 +141,14 @@ internal static class BodaccBordereau
     private const string Judiciaire = Tribunal + """
 
             b.BDCCR_DATE_ENVOI AS Envoi, b.BDCCR_FLUX_XML AS Jugement, d.TypeRcs,
-            pm.INSPM_DENOMINATION_USAGE AS Denomination, pm.INSPM_SIGLE AS Sigle, fj.LibelleExhaustif AS Forme,
+            pm.Denomination AS Denomination, pm.Sigle AS Sigle, fj.LibelleExhaustif AS Forme,
             e.ETBPC_ID_ADRBS AS Adresse, e.ETBPC_ACTIVITE AS Activite, e.ETBPC_ENSEIGNE AS Enseigne
         FROM v2.BODACC b
         JOIN v2.EVENEMENT_PROCEDURE ev ON ev.EVNPR_ID_EVNPR=b.BDCCR_ID_EVNPR
         JOIN v2.PROCEDURE_COLLECTIVE pc ON pc.PRCLL_ID_PRCLL=ev.EVNPR_ID_PRCLL
         JOIN rcs.Dossier d ON d.Id=pc.PRCLL_ID_DSRCS
-        JOIN v2.INSCRIT_PM pm ON pm.INSPM_ID_DSRCS=d.Id
-        JOIN ref.FormeJuridique fj ON fj.Code=pm.INSPM_FORME_JURIDIQUE_UTI
+        JOIN rcs.InscritMoral pm ON pm.IdDossier=d.Id
+        JOIN ref.FormeJuridique fj ON fj.Code=pm.FormeJuridique
         JOIN v2.ETABLISSEMENT_PC e ON e.ETBPC_ID_PRCLL=pc.PRCLL_ID_PRCLL AND e.ETBPC_NUM_ORDRE=1
         AND pc.PRCLL_JURIDICTION_EXTERIEURE IS NULL AND ISNULL(pc.PRCLL_INSCRIT_REGISTRE_METIER,0)=0
 

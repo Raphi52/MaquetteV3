@@ -54,9 +54,7 @@ internal static class BancNonInscrits
             INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom, FormeJuridique) VALUES
                 (3186001, 3186001, '527600017', 'M', '', 'GAMBIER', 'Clément', NULL), (3186002, 3186002, '', 'M', '', 'GAMBIER', 'Zoé', NULL);
             SET IDENTITY_INSERT rcs.Identite OFF;
-            CREATE TABLE v2.NON_INSCRIT (NINSC_ID_NINSC int NOT NULL PRIMARY KEY, NINSC_ID_RPRTR int NULL, NINSC_NUM_SIREN varchar(9) NULL,
-                NINSC_NUM_NON_INSCRIT varchar(11) NULL, NINSC_DATE_RADIATION datetime NULL, NINSC_ID_ADRBS int NULL);
-            INSERT INTO v2.NON_INSCRIT VALUES (3180001, 3186001, NULL, '2026NI00186', NULL, 3186001), (3186002, 3186002, NULL, '2026NI00187', NULL, NULL);
+            INSERT INTO jeu.NonInscrit (Id, IdIdentite, Numero, IdAdresse) VALUES (3180001, 3186001, '2026NI00186', 3186001), (3186002, 3186002, '2026NI00187', NULL);
             INSERT INTO v2.ETABLISSEMENT VALUES (1,NULL,3180001,'NQS',0,3186001);
             SET IDENTITY_INSERT rec.Inscription ON;
             INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion)

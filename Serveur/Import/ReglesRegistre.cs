@@ -43,7 +43,7 @@ public static class Registre
         ])
         {
             EstListe = true,
-            HorsListe = new([new("DOSSIER_RCS", "DSSRC_TYPE_RCS")]),
+            HorsListe = new([new("DOSSIER_RCS", "DSSRC_TYPE_RCS"), new("NON_INSCRIT", "NINSC_TYPE_RCS")]),
             Ecartees = EcartsDeListe.Ecarter("R_TYPERCS_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL"),
                 (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
@@ -209,7 +209,7 @@ public static class Registre
             ("DSSRC_DATE_PREMIERE_IMMATRICULATION", "DatePremiereImmatriculation"), ("DSSRC_INPI_IO_ETAT", "EtatInpi"), ("DSSRC_EUID", "Euid")
         ])
         {
-            Liens = ["IdIdentite", "TypeRcs", "MotifImmatriculation"],
+            Liens = ["IdIdentite", "TypeRcs", "MotifImmatriculation"], Complements = [new("", "Genre", Conversion.Constante("Rcs"))],
             Conversions = new() { ["DSSRC_DATE_IMMAT"] = Conversion.JourSeul },
             Ecartees = EcartsDeListe.Ecarter("DSSRC_",
                 ("compteur technique des mises a jour de RIG v2, sans lecteur", "COMPTEUR_MAJ TOP_MODIFINT"),
@@ -217,7 +217,7 @@ public static class Registre
                 (Envoi, "ETAT_VAX ETAT_INFOG_ANT ETAT_TRANSMISSION DATE_MODIF_FLAG_TRANS INPI_IO_DATE_ENVOI"),
                 ("declaration de l'ancienne liasse CFE (registre des metiers), qu'aucun ecran de la V3 ne lit", "INSCRIT_REGISTRE_METIER"),
                 ("date de debut recopiee de l'etablissement, qu'aucun ecran de la V3 ne lit", "DATE_DEBUT")),
-            EstUneSource = true, Visees = new() { ["IdIdentite"] = "ENTREPRISE" }, Numeros = ["NumeroGestion", "Siren", "NumeroAnterieur"],
+            EstUneSource = true, Filtre = "f.Genre = N'Rcs'", Visees = new() { ["IdIdentite"] = "ENTREPRISE" }, Numeros = ["NumeroGestion", "Siren", "NumeroAnterieur"],
         },
         new("EXERCICE", "Exercice", "EXRCC_ID_EXRCC",
         [
@@ -307,13 +307,15 @@ public static class Registre
             ("ACTRC_CODE_PROSS", "CodeProcessus"), ("ACTRC_ETAT_ACTION", "EtatAction")
         ])
         {
-            Liens = ["IdDossier", "IdDepot", "IdInscriptionRegistre"],
+            Liens = ["IdDossier", "IdDepot", "IdInscriptionRegistre", "IdNonInscrit"],
+            // RIG v2 visait un non-inscrit par le numero de sa table ; la V3 vise son dossier. Un SQL de RIG v2 range en donnee attend le premier.
+            Rendues = new() { ["ACTRC_ID_NINSC"] = "(SELECT n.NumeroNonInscrit FROM rcs.Dossier AS n WHERE n.Id = f.IdNonInscrit)" },
             Ecartees = EcartsDeListe.Ecarter("ACTRC_",
                 (Saisie, "ETAT_INFO"),
                 ("drapeau de l'arrivee par notification, qu'aucun ecran de la V3 ne lit", "SUR_NOTIFICATION"),
                 ("un depot supprime : soc.LigneSupprimee le garde", "ID_DPTRCH")),
             Numeros = ["NumeroArrivee"],
-            Visees = new() { ["IdDossier"] = "DOSSIER_RCS" },
+            Visees = new() { ["IdDossier"] = "DOSSIER_RCS", ["IdNonInscrit"] = "NON_INSCRIT" },
         },
         new("EVENEMENT_RCS", "EvenementRegistre", "EVNRC_ID_EVNRC",
         [

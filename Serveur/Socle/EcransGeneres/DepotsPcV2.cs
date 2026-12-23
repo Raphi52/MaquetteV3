@@ -802,7 +802,7 @@ internal static class DepotsPcV2
         }
         else if (idNonInscrit is { } nonInscrit)
         {
-            await using var n = await geste.LireAsync("SELECT CONVERT(bit, ISNULL(NINSC_PM, 0)) FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = @n", ct,
+            await using var n = await geste.LireAsync("SELECT CONVERT(bit, ISNULL(EstMorale, 0)) FROM rcs.NonInscrit WHERE Id = @n", ct,
                 new SqlParameter("@n", nonInscrit));
             if (await n.ReadAsync(ct)) pm = n.GetBoolean(0);
         }
@@ -1668,7 +1668,7 @@ internal static class DepotsPcV2
         var suite = tete.Count == 4 && tete[3].Length > 0 ? tete[3] : null;
 
         // La fonction et la civilite : des valeurs de leur table (les listes de OPE_DIRIGEANTS_PC).
-        if (fonction.Length == 0 || await ValeurInconnueAsync(geste, ListeDeCodes.V2("v2.FONCTION_DIRIGEANT", "R_FONCTIONDI"), fonction, ct))
+        if (fonction.Length == 0 || await ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("FONCTION_DIRIGEANT"), fonction, ct))
             return (null, $"« {tete[0]} » n'est pas une fonction de dirigeant de la base du greffe (FONCTION_DIRIGEANT) : « {ligne} ».");
         if (civilite.Length == 0 || await ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("CIVILITE"), civilite, ct))
             return (null, $"« {tete[1]} » n'est pas une civilité de la base du greffe (CIVILITE : MR, MME, MLLE, PM…) : « {ligne} ».");

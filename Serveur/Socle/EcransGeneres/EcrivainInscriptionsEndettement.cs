@@ -2585,7 +2585,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) e.Id, e.Civilite, e.Denomination, e.FormeJuridique, e.SirenDeclare AS Siren, e.IdAdresse
             FROM rcs.Identite AS e
-            WHERE e.SirenDeclare = @v AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite WHERE i.IdPersonne = e.IdPersonne)
+            WHERE e.SirenDeclare = @v AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite WHERE i.IdPersonne = e.IdPersonne AND d.Genre = 'Rcs')
             ORDER BY e.Id DESC
             """, ct, new SqlParameter("@v", siren));
         if (!await r.ReadAsync(ct)) return null;
@@ -2599,7 +2599,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) e.Id, d.NumeroGestion, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.FormeJuridique, ISNULL(e.SirenDeclare, d.Siren) AS Siren, e.IdAdresse, d.Id AS IdDossier
             FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
-            WHERE {condition}
+            WHERE d.Genre = 'Rcs' AND {condition}
             ORDER BY d.Id DESC
             """, ct, new SqlParameter("@v", valeur));
         if (!await r.ReadAsync(ct)) return null;
@@ -2641,7 +2641,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var dossiers = new List<(int Id, string Type)>();
         await using (var r = await geste.LireAsync($"""
             SELECT d.Id, d.TypeRcs FROM rcs.Dossier AS d
-            WHERE {PersonnesRcs.MemePersonne("d.IdIdentite", "@e")} AND d.DateRadiation IS NULL
+            WHERE d.Genre = 'Rcs' AND {PersonnesRcs.MemePersonne("d.IdIdentite", "@e")} AND d.DateRadiation IS NULL
             ORDER BY d.DateImmatriculation DESC
             """, ct, new SqlParameter("@e", deb.IdEntreprise)))
         {

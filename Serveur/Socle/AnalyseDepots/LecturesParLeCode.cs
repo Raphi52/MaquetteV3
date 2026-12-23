@@ -780,7 +780,7 @@ public static partial class LecturesParLeCode
     }
 
     /// <summary>
-    /// Le capital du passif du bilan contre le capital inscrit (v2.CAPITAL), LU PAR LE CODE sur les pages du passif (et du bilan simplifie).
+    /// Le capital du passif du bilan contre le capital inscrit (rcs.DossierMorale), LU PAR LE CODE sur les pages du passif (et du bilan simplifie).
     ///   - Une ligne du capital dont CHAQUE montant (exercice, exercice precedent, « dont versé » ecrit hors parentheses) est le capital
     ///     inscrit, au centime -- Conforme, la ligne citee ; quelle que soit la colonne de l'exercice, elle porte ce montant. Une autre ligne
     ///     du capital, lue dans la couche texte, qui dit un autre montant : « Je ne sais pas ».
@@ -795,7 +795,7 @@ public static partial class LecturesParLeCode
     {
         if (d.Dossier is not { Capital: { } inscrit } dossier || dossier.CapitalVariable) return null;
         inscrit = Math.Round(inscrit, 2);
-        var srcBase = Source.DeChamp(d.ChampDossier("v2.CAPITAL.CPTL_MONTANT"));
+        var srcBase = Source.DeChamp(d.ChampDossier("rcs.DossierMorale.MontantCapital"));
         var lignes = LignesDesComptes(lues, LigneCapital(), NaturePiece.BilanPassif, NaturePiece.BilanSimplifie)
             .Select(l => (Ligne: l, Lectures: LecturesDuCapital(l.Reste, inscrit))).Where(x => x.Lectures.Any(r => r.Count > 0)).ToList();
         if (lignes.Count == 0)
@@ -1288,7 +1288,7 @@ public static partial class LecturesParLeCode
             if (n.Qualite!.Famille == "associé unique")
             {
                 if (d.Dossier?.AssocieUnique != true) continue;
-                var srcAu = Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_ASSOCIE_UNIQUE"));
+                var srcAu = Source.DeChamp(d.ChampDossier("rcs.InscritMoral.EstAssocieUnique"));
                 return Garder(d, lues, n.Zone.Texte.Piece, new Lecture(Verdict.Conforme, new Preuve($"associé unique : « {n.Ecrit} »", src, "associé unique", srcAu),
                                   $"« {n.Ecrit} » signe en associé unique ; la société est inscrite à associé unique"), (src, n.Zone.Texte.Piece));
             }
@@ -1329,7 +1329,7 @@ public static partial class LecturesParLeCode
     /// </summary>
     public static Lecture MentionAssocieUnique(DossierDca d, PiecesDuFlux lues)
     {
-        var srcAu = Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_ASSOCIE_UNIQUE"));
+        var srcAu = Source.DeChamp(d.ChampDossier("rcs.InscritMoral.EstAssocieUnique"));
         foreach (var t in PagesDuPv(lues).SelectMany(p => p))
             if (AssocieUniqueEcrit().Match(t.Norme) is { Success: true } m)
             {

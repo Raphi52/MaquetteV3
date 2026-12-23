@@ -101,7 +101,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - TSSEP : l'ancien siège et l'ancien établissement principal passent ASM et AEPM, supprimés à l'instant du geste, rang + 100000 (516348,
 ///     516349) ; le nouveau siège SPM et le nouvel établissement principal EPM, copies des anciens à la nouvelle adresse (rcs.Adresse), avec
 ///     l'action, rang 1, le NIC saisi (00025), l'activité de l'établissement recopiée (452920 -> 459554) ;
-///   - CAPI : le capital de l'inscrit PM modifié sur place (v2.CAPITAL 118075 : une ligne, 139 776 EUR) ;
+///   - CAPI : le capital de l'inscrit PM modifié sur place (rcs.DossierMorale ; CAPITAL 118075 : une ligne, 139 776 EUR) ;
 ///   - DENO : l'inscrit PM modifié sur place, la nouvelle dénomination dans INSPM_DENOMINATION_USAGE et l'ancienne dans
 ///     INSPM_DENOMINATION_USAGE_ANC (ULT_MLEGER_RCS\ULT_CTR_ANCIEN.cls:75-80 : la valeur initiale recopiée quand la dénomination change ;
 ///     « ADBO Group » -> « ADDAD GROUP », action 1550543) ; la fiche entreprise du dossier à la nouvelle (ENTRP_DESIGNATION : 46 DENO seuls sur
@@ -558,7 +558,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         }
 
         // 6. CAPI : le nouveau capital.
-        (int? IdInscrit, int? IdCapital, decimal? Montant, string? Monnaie, bool Variable) capitalActuel = (null, null, null, null, false);
+        (bool EstPm, decimal? Montant, string? Monnaie, bool Variable) capitalActuel = (false, null, null, false);
         decimal? capital = null;
         var variable = Coche(S(EtapeCapital, ChampVariable));
         var monnaie = S(EtapeCapital, ChampMonnaie).ToUpperInvariant();
@@ -574,7 +574,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 else capital = decimal.Round(c, 2);
             }
             else if (!variable) Rouge(EtapeCapital, ChampCapital, Obligatoire($"{EtapeCapital} › {ChampCapital}"));
-            if (capitalActuel.IdInscrit is null)
+            if (!capitalActuel.EstPm)
                 Rouge(EtapeCapital, ChampCapital, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} n'a pas d'inscrit personne morale (INSCRIT_PM) : son capital ne peut pas être modifié.");
             else if (capital is not null && capital == capitalActuel.Montant && variable == capitalActuel.Variable && monnaie == (capitalActuel.Monnaie ?? monnaie))
                 Rouge(EtapeCapital, ChampCapital, $"Le capital inscrit est déjà de {Montant(capital.Value)} {monnaie} : une modification du capital le change.");
@@ -656,14 +656,14 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         }
 
         // 6e. DISS : l'inscrit PM pas encore dissous, le journal d'annonces légales, le lieu de liquidation.
-        (int? IdInscrit, DateTime? Dissolution) inscritPm = (null, null);
+        (bool EstPm, DateTime? Dissolution) inscritPm = (false, null);
         string journal = "", lieuLiquidation = LieuSiege;
         DateTime? dateJal = null;
         AdresseSaisie? autreAdresse = null;
         if (diss)
         {
             inscritPm = await DissolutionAsync(geste, dossier.Id, ct);
-            if (inscritPm.IdInscrit is null)
+            if (!inscritPm.EstPm)
                 Rouge(EtapeDissolution, ChampDiss, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} n'a pas d'inscrit personne morale (INSCRIT_PM) : sa dissolution ne " +
                                                    "peut pas être inscrite.");
             else if (inscritPm.Dissolution is { } dejaDissoute)
@@ -691,13 +691,13 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
         // 6f. DENO : l'inscrit PM du dossier et sa dénomination, la nouvelle obligatoire et différente (BodaccDeno, ULT_GERBODIMR.cls:1689 :
         // RIG v2 ne publie qu'une dénomination changée ; comparaison exacte, comme VB6), pas plus longue que la fiche entreprise ne la garde.
-        (int? IdInscrit, string Denomination) inscritDeno = (null, "");
+        (bool EstPm, string Denomination) inscritDeno = (false, "");
         var nouvelleDenomination = "";
         if (deno)
         {
             inscritDeno = await DenominationAsync(geste, dossier.Id, ct);
             nouvelleDenomination = Requis(EtapeDenomination, ChampNouvelleDenomination);
-            if (inscritDeno.IdInscrit is null)
+            if (!inscritDeno.EstPm)
                 Rouge(EtapeDenomination, ChampDeno, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} n'a pas d'inscrit personne morale (INSCRIT_PM) : sa " +
                                                    "dénomination ne peut pas être modifiée.");
             else if (nouvelleDenomination.Length > 0 && string.Equals(nouvelleDenomination, inscritDeno.Denomination, StringComparison.Ordinal))
@@ -1004,23 +1004,10 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             }
         }
 
-        // CAPI : le capital de l'inscrit PM, modifié sur place (ou créé s'il n'en a pas).
-        if (capi && capitalActuel.IdInscrit is { } idInscrit)
-        {
-            var colCapital = await EditionsV2.ColonnesAsync(geste, "v2.CAPITAL", ct);
-            if (capitalActuel.IdCapital is { } idCapital)
-                await geste.EcrireAsync($"""
-                    UPDATE v2.CAPITAL SET CPTL_MONTANT = @m, CPTL_MONNAIE = @mo{(colCapital.Contains("CPTL_VARIABLE") ? ", CPTL_VARIABLE = @v" : "")}
-                    WHERE CPTL_ID_CPTL = @id
-                    """, ct, new SqlParameter("@m", (object?)capital ?? DBNull.Value), new SqlParameter("@mo", monnaie), new SqlParameter("@v", variable),
-                    new SqlParameter("@id", idCapital));
-            else
-                await geste.InsererAsync("v2.CAPITAL", "CPTL_ID_CPTL", Present(colCapital, new Dictionary<string, object?>
-                {
-                    ["CPTL_ID_INSPM"] = idInscrit, ["CPTL_MONNAIE"] = monnaie, ["CPTL_MONTANT"] = capital, ["CPTL_VARIABLE"] = variable,
-                    ["CPTL_PARTIEL_LIBERE"] = false, ["CPTL_APPORTS_NATURE"] = false, ["CPTL_APPORT_INDUSTRIE"] = false, ["CPTL_ETAT_INFO"] = "1",
-                }), ct);
-        }
+        // CAPI : le capital de la société, modifié sur place (ou posé, si elle n'en avait pas déclaré).
+        if (capi && capitalActuel.EstPm)
+            await geste.EcrireAsync("UPDATE rcs.DossierMorale SET MontantCapital = @m, MonnaieCapital = @mo, EstCapitalVariable = @v WHERE IdDossier = @d", ct,
+                new SqlParameter("@m", (object?)capital ?? DBNull.Value), new SqlParameter("@mo", monnaie), new SqlParameter("@v", variable), new SqlParameter("@d", dossier.Id));
 
         // DOMID : la ligne du dirigeant modifiée sur place (« M », la nouvelle adresse, la date d'effet, l'action ; dirigeant 365654 de l'action
         // 1549633), sans historique de l'ancienne adresse ni phrase BODACC.
@@ -1057,7 +1044,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // DISS : l'inscrit PM dissous (la date d'effet, la date de la formalité, le lieu de liquidation et son adresse, le journal et sa date).
         int? adresseLiquidation = null;
         var codeLieu = lieuLiquidation == LieuLiquidateur ? "L" : lieuLiquidation == LieuAutre ? "A" : "S";
-        if (diss && inscritPm.IdInscrit is { } idInscritDissous)
+        if (diss && inscritPm.EstPm)
         {
             adresseLiquidation = codeLieu switch
             {
@@ -1065,32 +1052,24 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 "L" => domicileLiquidateur,
                 _ => autreAdresse is { } al ? await AdresseAsync(geste, al.Numero, al.TypeVoie, al.Voie, al.Complement, al.CodePostal, al.Commune, ct) : null,
             };
-            var colPm = await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct);
-            var sets = new List<string>();
-            var valeurs = new (string Colonne, string Parametre, object? Valeur)[]
-            {
-                ("INSPM_DATE_DISSOLUTION", "@dissolution", effet!.Value), ("INSPM_DATE_FORMALITE_DISSOLUTION", "@formalite", jour),
-                ("INSPM_LIEU_LIQUIDATION_CFE", "@lieu", codeLieu), ("INSPM_ID_ADRBS", "@adresse", adresseLiquidation),
-                ("INSPM_JOURNAL_ANNONCES", "@journal", journal), ("INSPM_DISSO_JAL_DATE", "@jal", dateJal),
-            };
-            foreach (var (colonne, parametre, _) in valeurs) if (colPm.Contains(colonne)) sets.Add($"{colonne} = {parametre}");
-            if (sets.Count > 0)
-                await geste.EcrireAsync($"UPDATE v2.INSCRIT_PM SET {string.Join(", ", sets)} WHERE INSPM_ID_INSPM = @id", ct,
-                    [.. valeurs.Select(v => new SqlParameter(v.Parametre, v.Valeur ?? DBNull.Value)), new SqlParameter("@id", idInscritDissous)]);
+            await geste.EcrireAsync("""
+                UPDATE rcs.DossierMorale SET DateDissolution = @dissolution, DateFormaliteDissolution = @formalite, LieuLiquidation = @lieu, IdAdresseLiquidation = @adresse,
+                       JournalAnnonces = @journal, DateAnnonceDissolution = @jal
+                WHERE IdDossier = @d
+                """, ct, new SqlParameter("@dissolution", effet!.Value), new SqlParameter("@formalite", jour), new SqlParameter("@lieu", codeLieu),
+                new SqlParameter("@adresse", (object?)adresseLiquidation ?? DBNull.Value), new SqlParameter("@journal", journal), new SqlParameter("@jal", (object?)dateJal ?? DBNull.Value),
+                new SqlParameter("@d", dossier.Id));
         }
 
-        // DENO : l'inscrit PM prend la nouvelle dénomination et garde l'ancienne (INSPM_DENOMINATION_USAGE_ANC, rempli dans les 46 DENO seuls de
+        // DENO : l'inscrit PM prend la nouvelle dénomination, une identité de plus, et garde l'ancienne (INSPM_DENOMINATION_USAGE_ANC, rempli dans les 46 DENO seuls de
         // RIG_DEV, jamais égal à la nouvelle ; « ROSIN GROUPE » -> « ROSIN GROUP », action 1541932) ; la fiche entreprise du dossier prend la
         // nouvelle (ENTRP_DESIGNATION : 46 sur 46, lot44-deno.txt D1). Le sigle n'est pas touché (INSPM_SIGLE_ANC : 0 sur 46).
-        if (deno && inscritDeno.IdInscrit is { } idInscritRenomme)
+        if (deno && inscritDeno.EstPm)
         {
-            var avecAncienne = await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_DENOMINATION_USAGE_ANC", ct);
-            await geste.EcrireAsync($"""
-                UPDATE v2.INSCRIT_PM SET INSPM_DENOMINATION_USAGE = @nouvelle{(avecAncienne ? ", INSPM_DENOMINATION_USAGE_ANC = @ancienne" : "")}
-                WHERE INSPM_ID_INSPM = @id
-                """, ct, new SqlParameter("@nouvelle", nouvelleDenomination), new SqlParameter("@ancienne", inscritDeno.Denomination),
-                new SqlParameter("@id", idInscritRenomme));
-            await PersonnesRcs.ChangerDossierAsync(geste, dossier.Id, new Dictionary<string, object?> { ["Denomination"] = nouvelleDenomination }, ct);
+            var nom = new Dictionary<string, object?> { ["Denomination"] = nouvelleDenomination };
+            await PersonnesRcs.ChangerInscritAsync(geste, dossier.Id, nom, nom, ct);
+            await geste.EcrireAsync("UPDATE rcs.DossierMorale SET AncienneDenomination = @ancienne WHERE IdDossier = @d", ct,
+                new SqlParameter("@ancienne", inscritDeno.Denomination), new SqlParameter("@d", dossier.Id));
         }
 
         Task<string> UneLigneAsync(int? adresse) => adresse is { } a ? EcrivainImmatriculation.AdresseSurUneLigneAsync(geste, a, ct) : Task.FromResult("");
@@ -1445,7 +1424,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) d.Id, d.NumeroGestion, ISNULL(d.TypeRcs, ''), ISNULL(e.Denomination, '')
             FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
-            WHERE {(gestion.Length > 0 ? "REPLACE(d.NumeroGestion, ' ', '') = @g" : "d.Id = @id")}
+            WHERE d.Genre = 'Rcs' AND {(gestion.Length > 0 ? "REPLACE(d.NumeroGestion, ' ', '') = @g" : "d.Id = @id")}
             ORDER BY d.Id
             """, ct, new SqlParameter("@g", gestion.Replace(" ", "", StringComparison.Ordinal)), new SqlParameter("@id", (object?)demande.IdDossier ?? DBNull.Value)))
             if (await r.ReadAsync(ct))
@@ -1503,8 +1482,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     /// <summary>La forme juridique de la société (INSPM_FORME_JURIDIQUE_UTI) ; null si la base ne la dit pas.</summary>
     private static async Task<string?> FormeSocieteAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_FORME_JURIDIQUE_UTI", ct)) return null;
-        await using var r = await geste.LireAsync("SELECT TOP (1) RTRIM(INSPM_FORME_JURIDIQUE_UTI) FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @d ORDER BY INSPM_ID_INSPM", ct,
+        await using var r = await geste.LireAsync("SELECT TOP (1) RTRIM(FormeJuridique) FROM rcs.InscritMoral WHERE IdDossier = @d ORDER BY IdInscrit", ct,
             new SqlParameter("@d", dossier));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : null;
     }
@@ -1542,38 +1520,21 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         return await r.ReadAsync(ct) ? (r.GetString(0), true) : ("", false);
     }
 
-    /// <summary>Le capital de l'inscrit PM du dossier : l'inscrit, la ligne v2.CAPITAL (la première), son montant, sa monnaie, s'il est variable.</summary>
-    private static async Task<(int? IdInscrit, int? IdCapital, decimal? Montant, string? Monnaie, bool Variable)> CapitalAsync(GesteEnCours geste, int dossier,
-        CancellationToken ct)
+    /// <summary>Le capital de la société du dossier : son montant, sa monnaie, s'il est variable ; EstPm faux : le dossier n'a pas d'inscrit personne morale.</summary>
+    private static async Task<(bool EstPm, decimal? Montant, string? Monnaie, bool Variable)> CapitalAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_ID_DSRCS", ct)) return (null, null, null, null, false);
-        var cptl = await EditionsV2.ColonnesAsync(geste, "v2.CAPITAL", ct);
-        await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) pm.INSPM_ID_INSPM, c.CPTL_ID_CPTL, c.CPTL_MONTANT, {(cptl.Contains("CPTL_MONNAIE") ? "RTRIM(c.CPTL_MONNAIE)" : "NULL")},
-                   {(cptl.Contains("CPTL_VARIABLE") ? "CONVERT(bit, ISNULL(c.CPTL_VARIABLE, 0))" : "CONVERT(bit, 0)")}
-            FROM v2.INSCRIT_PM AS pm LEFT JOIN v2.CAPITAL AS c ON c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM
-            WHERE pm.INSPM_ID_DSRCS = @d ORDER BY pm.INSPM_ID_INSPM, c.CPTL_ID_CPTL
-            """, ct, new SqlParameter("@d", dossier));
-        if (!await r.ReadAsync(ct)) return (null, null, null, null, false);
-        return (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : Convert.ToDecimal(r.GetValue(2), CultureInfo.InvariantCulture),
-                r.IsDBNull(3) ? null : r.GetString(3), !r.IsDBNull(4) && r.GetBoolean(4));
+        await using var r = await geste.LireAsync("SELECT MontantCapital, MonnaieCapital, ISNULL(EstCapitalVariable, 0) FROM rcs.DossierMorale WHERE IdDossier = @d", ct, new SqlParameter("@d", dossier));
+        return await r.ReadAsync(ct) ? (true, r.IsDBNull(0) ? null : r.GetDecimal(0), r.IsDBNull(1) ? null : r.GetString(1), r.GetBoolean(2)) : (false, null, null, false);
     }
 
     /// <summary>Le capital qu'une cessation publie (PublierCapital, ULT_GERBODIMR.cls:3046-3062) : le montant, ou le minimum statutaire d'un
     /// capital variable qui en a un ; rien sans montant.</summary>
     private static async Task<(decimal? Montant, string? Monnaie, bool Variable)> CapitalPublieAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_ID_DSRCS", ct)) return (null, null, false);
-        var cptl = await EditionsV2.ColonnesAsync(geste, "v2.CAPITAL", ct);
-        await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) c.CPTL_MONTANT, {(cptl.Contains("CPTL_MONNAIE") ? "RTRIM(c.CPTL_MONNAIE)" : "NULL")},
-                   {(cptl.Contains("CPTL_VARIABLE") ? "CONVERT(bit, ISNULL(c.CPTL_VARIABLE, 0))" : "CONVERT(bit, 0)")},
-                   {(cptl.Contains("CPTL_MINIMUM_STATUTAIRE") ? "c.CPTL_MINIMUM_STATUTAIRE" : "CAST(NULL AS money)")}
-            FROM v2.INSCRIT_PM AS pm JOIN v2.CAPITAL AS c ON c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM
-            WHERE pm.INSPM_ID_DSRCS = @d ORDER BY pm.INSPM_ID_INSPM, c.CPTL_ID_CPTL
-            """, ct, new SqlParameter("@d", dossier));
+        await using var r = await geste.LireAsync("SELECT MontantCapital, MonnaieCapital, ISNULL(EstCapitalVariable, 0), CapitalMinimum FROM rcs.DossierMorale WHERE IdDossier = @d", ct,
+            new SqlParameter("@d", dossier));
         if (!await r.ReadAsync(ct)) return (null, null, false);
-        decimal? Lu(int i) => r.IsDBNull(i) ? null : Convert.ToDecimal(r.GetValue(i), CultureInfo.InvariantCulture);
+        decimal? Lu(int i) => r.IsDBNull(i) ? null : r.GetDecimal(i);
         var variable = r.GetBoolean(2);
         var montant = variable ? Lu(3) ?? Lu(0) : Lu(0);
         return montant is null ? (null, null, false) : (montant, r.IsDBNull(1) ? null : r.GetString(1), variable);
@@ -1599,27 +1560,18 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetDateTime(0).Date : null;
     }
 
-    /// <summary>L'inscrit PM du dossier et sa date de dissolution (INSPM_DATE_DISSOLUTION) ; (null, null) sans inscrit PM.</summary>
-    private static async Task<(int? IdInscrit, DateTime? Dissolution)> DissolutionAsync(GesteEnCours geste, int dossier, CancellationToken ct)
+    /// <summary>La date de dissolution de la société (INSPM_DATE_DISSOLUTION) ; EstPm faux : le dossier n'a pas d'inscrit personne morale.</summary>
+    private static async Task<(bool EstPm, DateTime? Dissolution)> DissolutionAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_ID_DSRCS", ct)) return (null, null);
-        var avecDate = await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_DATE_DISSOLUTION", ct);
-        await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) INSPM_ID_INSPM, {(avecDate ? "INSPM_DATE_DISSOLUTION" : "CAST(NULL AS datetime)")}
-            FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @d ORDER BY INSPM_ID_INSPM
-            """, ct, new SqlParameter("@d", dossier));
-        if (!await r.ReadAsync(ct)) return (null, null);
-        return (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetDateTime(1).Date);
+        await using var r = await geste.LireAsync("SELECT DateDissolution FROM rcs.DossierMorale WHERE IdDossier = @d", ct, new SqlParameter("@d", dossier));
+        return await r.ReadAsync(ct) ? (true, r.IsDBNull(0) ? null : r.GetDateTime(0).Date) : (false, null);
     }
 
-    /// <summary>L'inscrit PM du dossier et sa dénomination (INSPM_DENOMINATION_USAGE) ; (null, "") sans inscrit PM.</summary>
-    private static async Task<(int? IdInscrit, string Denomination)> DenominationAsync(GesteEnCours geste, int dossier, CancellationToken ct)
+    /// <summary>La dénomination que la société déclare (INSPM_DENOMINATION_USAGE) ; EstPm faux : le dossier n'a pas d'inscrit personne morale.</summary>
+    private static async Task<(bool EstPm, string Denomination)> DenominationAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_ID_DSRCS", ct)) return (null, "");
-        await using var r = await geste.LireAsync("""
-            SELECT TOP (1) INSPM_ID_INSPM, ISNULL(INSPM_DENOMINATION_USAGE, '') FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @d ORDER BY INSPM_ID_INSPM
-            """, ct, new SqlParameter("@d", dossier));
-        return await r.ReadAsync(ct) ? (r.GetInt32(0), r.GetString(1)) : (null, "");
+        await using var r = await geste.LireAsync("SELECT ISNULL(Denomination, '') FROM rcs.InscritMoral WHERE IdDossier = @d", ct, new SqlParameter("@d", dossier));
+        return await r.ReadAsync(ct) ? (true, r.GetString(0)) : (false, "");
     }
 
     /// <summary>
@@ -1643,11 +1595,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     /// </summary>
     private static async Task<(bool? Publier, string? Motif)> PublicationAsync(GesteEnCours geste, int dossier, IReadOnlyList<string> codes, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_BODACC_PUBLIER", ct)) return (null, null);
         string? valeur;
-        // CONVERT : tinyint dans RIG_DEV, varchar(1) dans une base où la V3 l'a ajoutée.
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) RTRIM(CONVERT(varchar(3), INSPM_BODACC_PUBLIER)) FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @d ORDER BY INSPM_ID_INSPM
+            SELECT TOP (1) CONVERT(varchar(3), PublicationBodacc) FROM rcs.InscritMoral WHERE IdDossier = @d ORDER BY IdInscrit
             """, ct, new SqlParameter("@d", dossier)))
             valeur = await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : null;
         const string Dispensee = "société dispensée de publication (associé unique dirigeant, BODACC_PUBLIER 6)";

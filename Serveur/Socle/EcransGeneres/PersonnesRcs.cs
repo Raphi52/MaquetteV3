@@ -26,7 +26,14 @@ internal static class PersonnesRcs
 
     /// <summary>Les colonnes d'une identite qu'un changement recopie telles quelles.</summary>
     private static readonly string[] Colonnes =
-        ["IdAdresse", "Civilite", "Patronyme", "Prenom", "NomUsage", "DateNaissance", "Denomination", "ComplementDenomination", "Sigle", "FormeJuridique", "CodeNaf", "SirenDeclare"];
+    [
+        "IdAdresse", "Civilite", "Patronyme", "Prenom", "NomUsage", "DateNaissance", "Denomination", "ComplementDenomination", "Sigle", "FormeJuridique", "CodeNaf", "SirenDeclare",
+        "Prenoms", "Pseudonyme", "PrenomPseudonyme", "Surnom", "NaissanceNonControlee", "LieuNaissance", "DepartementNaissance", "ArrondissementNaissance", "PaysNaissance", "Nationalite",
+        "SecondeNationalite", "TypePieceIdentite", "DatePieceIdentite", "NumeroPieceIdentite", "DenominationStatuts", "DenominationAbregee", "NomCommercial", "Enseigne",
+    ];
+
+    /// <summary>Les tables du dossier qui disent ce que l'inscrit declare au registre (RCS-006) : au plus une ligne par dossier, dans l'une des deux.</summary>
+    private static readonly string[] Inscrits = ["rcs.DossierMorale", "rcs.DossierPhysique"];
 
     /// <summary>
     /// Une identite nouvelle, et sa personne. La personne est celle qui porte deja ce SIREN valide SOUS LE MEME NOM (la regle de l'import : jamais une
@@ -56,18 +63,20 @@ internal static class PersonnesRcs
 
     /// <summary>La meme personne, avec <paramref name="changements"/> : une identite de plus, courante, qui reprend tout le reste de l'ancienne. L'ancienne
     /// n'est pas touchee. Rend l'identifiant de la nouvelle ; l'appelant la donne au role qui change (le dossier), pas aux actes passes.</summary>
-    public static async Task<int> ChangerAsync(GesteEnCours geste, int idIdentite, Dictionary<string, object?> changements, CancellationToken ct)
+    /// <param name="courante">Elle devient le nom courant de la personne ; null : seulement si l'ancienne l'etait (le nom qu'un inscrit declare ne l'est pas toujours).</param>
+    public static async Task<int> ChangerAsync(GesteEnCours geste, int idIdentite, Dictionary<string, object?> changements, CancellationToken ct, bool? courante = true)
     {
         var valeurs = new Dictionary<string, object?>();
         int personne;
-        await using (var r = await geste.LireAsync($"SELECT IdPersonne, {string.Join(", ", Colonnes)} FROM rcs.Identite WHERE Id = @id", ct, new SqlParameter("@id", idIdentite)))
+        await using (var r = await geste.LireAsync($"SELECT IdPersonne, EstCourante, {string.Join(", ", Colonnes)} FROM rcs.Identite WHERE Id = @id", ct, new SqlParameter("@id", idIdentite)))
         {
             if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"rcs.Identite {idIdentite.ToString(CultureInfo.InvariantCulture)} introuvable.");
             personne = r.GetInt32(0);
-            for (var i = 0; i < Colonnes.Length; i++) valeurs[Colonnes[i]] = r.IsDBNull(i + 1) ? null : r.GetValue(i + 1);
+            courante ??= r.GetBoolean(1);
+            for (var i = 0; i < Colonnes.Length; i++) valeurs[Colonnes[i]] = r.IsDBNull(i + 2) ? null : r.GetValue(i + 2);
         }
         foreach (var (colonne, valeur) in changements) valeurs[colonne] = valeur;
-        return await AjouterAsync(geste, personne, valeurs, ct);
+        return await AjouterAsync(geste, personne, valeurs, ct, courante.Value);
     }
 
     /// <summary>La personne d'un dossier change de nom ou d'adresse : <see cref="ChangerAsync"/>, et le dossier vise la nouvelle identite. Rien si le dossier n'a pas
@@ -80,13 +89,47 @@ internal static class PersonnesRcs
         if (identite is not { } ancienne) return;
         var nouvelle = await ChangerAsync(geste, ancienne, changements, ct);
         await geste.EcrireAsync("UPDATE rcs.Dossier SET IdIdentite = @i WHERE Id = @d", ct, new SqlParameter("@i", nouvelle), new SqlParameter("@d", idDossier));
+        // Un dossier cree en V3 n'a qu'une identite, la sienne et celle qu'il declare : elles changent ensemble.
+        foreach (var table in Inscrits)
+            await geste.EcrireAsync($"UPDATE {table} SET IdIdentite = @i WHERE IdDossier = @d AND IdIdentite = @a", ct, new SqlParameter("@i", nouvelle),
+                new SqlParameter("@d", idDossier), new SqlParameter("@a", ancienne));
     }
 
-    private static async Task<int> AjouterAsync(GesteEnCours geste, int personne, Dictionary<string, object?> valeurs, CancellationToken ct)
+    /// <summary>
+    /// Une formalite change le nom d'un inscrit : celui que le greffe donne a la personne (<paramref name="entreprise"/>) ET celui que le dossier declare au registre
+    /// (<paramref name="declare"/>, imprime au Kbis). Un dossier repris de RIG v2 a une identite pour chacun ; un dossier cree en V3, une seule pour les deux.
+    /// </summary>
+    public static async Task ChangerInscritAsync(GesteEnCours geste, int idDossier, Dictionary<string, object?> entreprise, Dictionary<string, object?> declare, CancellationToken ct)
     {
-        await geste.EcrireAsync("UPDATE rcs.Identite SET EstCourante = 0 WHERE IdPersonne = @p AND EstCourante = 1", ct, new SqlParameter("@p", personne));
+        int? dossier = null;
+        (string Table, int Identite)? inscrit = null;
+        foreach (var table in Inscrits)
+            await using (var r = await geste.LireAsync($"SELECT d.IdIdentite, x.IdIdentite FROM rcs.Dossier AS d JOIN {table} AS x ON x.IdDossier = d.Id WHERE d.Id = @d", ct, new SqlParameter("@d", idDossier)))
+                if (await r.ReadAsync(ct)) (dossier, inscrit) = (r.IsDBNull(0) ? null : r.GetInt32(0), (table, r.GetInt32(1)));
+        if (inscrit is not { } i || i.Identite == dossier)
+        {
+            await ChangerDossierAsync(geste, idDossier, new Dictionary<string, object?>([.. entreprise, .. declare.Where(c => !entreprise.ContainsKey(c.Key))]), ct);
+            return;
+        }
+        await ChangerDossierAsync(geste, idDossier, entreprise, ct);
+        var nouvelle = await ChangerAsync(geste, i.Identite, declare, ct, courante: null);
+        await geste.EcrireAsync($"UPDATE {i.Table} SET IdIdentite = @i WHERE IdDossier = @d", ct, new SqlParameter("@i", nouvelle), new SqlParameter("@d", idDossier));
+    }
+
+    /// <summary>La fiche d'inscrit d'un dossier que la V3 cree (<paramref name="table"/> : rcs.DossierMorale ou rcs.DossierPhysique) : elle declare l'identite du dossier.</summary>
+    public static async Task InscrireAsync(GesteEnCours geste, string table, int idDossier, Dictionary<string, object?> valeurs, CancellationToken ct)
+    {
+        int identite;
+        await using (var r = await geste.LireAsync("SELECT IdIdentite FROM rcs.Dossier WHERE Id = @d AND IdIdentite IS NOT NULL", ct, new SqlParameter("@d", idDossier)))
+            identite = await r.ReadAsync(ct) ? r.GetInt32(0) : throw new InvalidOperationException($"rcs.Dossier {idDossier.ToString(CultureInfo.InvariantCulture)} sans identite : rien a declarer.");
+        await geste.InsererAsync(table, "IdDossier", new Dictionary<string, object?>(valeurs) { ["IdDossier"] = idDossier, ["IdIdentite"] = identite }, ct);
+    }
+
+    private static async Task<int> AjouterAsync(GesteEnCours geste, int personne, Dictionary<string, object?> valeurs, CancellationToken ct, bool courante = true)
+    {
+        if (courante) await geste.EcrireAsync("UPDATE rcs.Identite SET EstCourante = 0 WHERE IdPersonne = @p AND EstCourante = 1", ct, new SqlParameter("@p", personne));
         return await geste.InsererAsync("rcs.Identite", "Id",
-            new Dictionary<string, object?>(valeurs) { ["IdPersonne"] = personne, ["DepuisLe"] = geste.Maintenant.Date, ["EstCourante"] = true }, ct);
+            new Dictionary<string, object?>(valeurs) { ["IdPersonne"] = personne, ["DepuisLe"] = geste.Maintenant.Date, ["EstCourante"] = courante }, ct);
     }
 
     // ---------------------------------------------------------------- rapprocher, dissocier, corriger (TRA-015 ; Entreprises/GestesEntreprises.cs)
@@ -135,11 +178,35 @@ internal static class PersonnesRcs
             SELECT @nouvelle;
             """, ct, [new("@id", idIdentite), new("@nature", nature), new("@jour", jour.Date), .. Parametres(changements)]);
 
+    /// <summary>
+    /// Une correction de la fiche « Informations du dossier » sur ce qu'un inscrit declare au registre (son nom, son etat civil) : une identite de plus, que sa fiche d'inscrit
+    /// vise ; le dossier aussi, quand il n'a qu'elle (un dossier cree en V3). <paramref name="vue"/> : rcs.InscritMoral ou rcs.InscritPhysique ; <paramref name="inscrit"/> : son IdInscrit.
+    /// </summary>
+    public static async Task CorrigerInscritAsync(SqlConnection cn, SqlTransaction tx, string vue, int inscrit, Dictionary<string, object?> changements, DateTime jour, CancellationToken ct)
+        => await JouerAsync(cn, tx, $"""
+            DECLARE @d int, @id int, @g int, @courante bit;
+            SELECT @d = v.IdDossier, @id = v.IdIdentite, @g = i.IdPersonne, @courante = i.EstCourante FROM {vue} AS v JOIN rcs.Identite AS i ON i.Id = v.IdIdentite WHERE v.IdInscrit = @inscrit;
+            UPDATE rcs.Identite SET EstCourante = 0 WHERE Id = @id;
+            {Copier(changements, "@courante")}
+            UPDATE {TableDe(vue)} SET IdIdentite = @nouvelle WHERE IdDossier = @d;
+            UPDATE rcs.Dossier SET IdIdentite = @nouvelle WHERE Id = @d AND IdIdentite = @id;
+            SELECT @nouvelle;
+            """, ct, [new("@inscrit", inscrit), new("@jour", jour.Date), .. Parametres(changements)]);
+
+    /// <summary>Une colonne d'une vue d'inscrit (RCS-006) qui vient de son identite.</summary>
+    public static bool SurIdentite(string vue, string colonne) => TableDe(vue) != vue && Colonnes.Contains(colonne, StringComparer.Ordinal);
+
+    /// <summary>La table du dossier qu'une vue d'inscrit lit ; toute autre table : elle-meme.</summary>
+    public static string TableDe(string vue) => vue switch { "rcs.InscritMoral" => Inscrits[0], "rcs.InscritPhysique" => Inscrits[1], _ => vue };
+
+    /// <summary>La cle de la fiche dans cette table (IdInscrit de la vue) ; null pour toute autre table.</summary>
+    public static string? CleDe(string vue) => TableDe(vue) == vue ? null : "ISNULL(IdV2, IdDossier)";
+
     /// <summary>« @nouvelle » : une identite courante de la personne « @g », copie de « @id » ou les colonnes changees prennent leur parametre.</summary>
-    private static string Copier(Dictionary<string, object?> changements)
+    private static string Copier(Dictionary<string, object?> changements, string courante = "1")
         => $"""
             INSERT INTO rcs.Identite (IdPersonne, DepuisLe, EstCourante, {string.Join(", ", Colonnes)})
-            SELECT @g, @jour, 1, {string.Join(", ", Colonnes.Select(c => changements.ContainsKey(c) ? "@" + c : c))} FROM rcs.Identite WHERE Id = @id;
+            SELECT @g, @jour, {courante}, {string.Join(", ", Colonnes.Select(c => changements.ContainsKey(c) ? "@" + c : c))} FROM rcs.Identite WHERE Id = @id;
             DECLARE @nouvelle int = CAST(SCOPE_IDENTITY() AS int);
             """;
 
@@ -164,6 +231,16 @@ internal static class PersonnesRcs
     public static async Task<string?> TypeVoieInconnuAsync(GesteEnCours geste, string saisi, CancellationToken ct)
         => saisi.Trim() is { Length: > 0 } code && await DepotsPcV2.ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("TYPE_VOIE"), code, ct)
             ? $"« {code} » n'est pas un type de voie de la liste (R pour rue, AV pour avenue, BD pour boulevard)." : null;
+
+    /// <summary>Un pays de naissance tape hors de la liste (jumeau de <see cref="TypeVoieInconnuAsync"/> : FK_Identite_PaysNaissance).</summary>
+    public static async Task<string?> PaysInconnuAsync(GesteEnCours geste, string? saisi, CancellationToken ct)
+        => saisi?.Trim() is { Length: > 0 } code && await DepotsPcV2.ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("PAYS"), code, ct)
+            ? $"« {code} » n'est pas un pays de la liste (FRA pour la France)." : null;
+
+    /// <summary>Une nationalite tapee hors de la liste (FK_Identite_Nationalite).</summary>
+    public static async Task<string?> NationaliteInconnueAsync(GesteEnCours geste, string? saisie, CancellationToken ct)
+        => saisie?.Trim() is { Length: > 0 } code && await DepotsPcV2.ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("NATIONALITE"), code, ct)
+            ? $"« {code} » n'est pas une nationalité de la liste (FRA pour française)." : null;
 
     /// <summary>Un SIREN qui peut designer une personne : neuf chiffres, rien d'autre, et une cle juste (la regle de l'import, ReglesPersonnes.cs).</summary>
     private static bool SirenValide(string? siren) => siren is { Length: 9 } && siren != "000000000" && VraisemblanceDossier.SirenValide(siren);

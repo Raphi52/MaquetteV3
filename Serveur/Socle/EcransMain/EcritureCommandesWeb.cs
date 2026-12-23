@@ -249,7 +249,7 @@ public static partial class EcritureCommandesWeb
 
         string gestion, designation, siren;
         int? entreprise;
-        if (nonInscrit && (await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct)).Count == 0) return (null, CibleDisparue);
+        if (nonInscrit && (await EditionsV2.ColonnesAsync(geste, "rcs.NonInscrit", ct)).Count == 0) return (null, CibleDisparue);
         await using (var r = await geste.LireAsync($"""
             SELECT d.NumeroGestion, d.IdIdentite, ISNULL({(nonInscrit ? LectureEntreprisesRequi.Nom : "e.Denomination")}, '') AS Denomination,
                    ISNULL(NULLIF(e.SirenDeclare, ''), ISNULL(d.Siren, '')) AS Siren

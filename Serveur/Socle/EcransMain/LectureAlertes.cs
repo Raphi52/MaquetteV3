@@ -73,12 +73,9 @@ public static class LectureAlertes
          WHERE EVNAT_ID_DMND = d.DMND_ID_DMND)
         """;
 
-    /// <summary>Les dossiers et leurs mentions : une ligne par mention, comme dans RIG v2. Les inscrits n'y filtrent rien, mais un dossier
-    /// qui en a deux y compte deux fois : leurs jointures restent.</summary>
-    private const string DossiersEtMentions = """
-        FROM v2.INSCRIT_PM RIGHT OUTER JOIN rcs.Dossier AS s ON INSPM_ID_DSRCS = s.Id
-        LEFT OUTER JOIN rcs.Mention ON rcs.Mention.IdDossier = s.Id LEFT OUTER JOIN v2.INSCRIT_PP ON INSPP_ID_DSRCS = s.Id
-        """;
+    /// <summary>Les dossiers et leurs mentions : une ligne par mention, comme dans RIG v2. RIG v2 y joint aussi les inscrits, qui n'y filtrent rien : un dossier en a au plus un
+    /// (la cle de rcs.DossierMorale et de rcs.DossierPhysique), leur jointure ne changerait aucun compte.</summary>
+    private const string DossiersEtMentions = "FROM rcs.Dossier AS s LEFT OUTER JOIN rcs.Mention ON rcs.Mention.IdDossier = s.Id";
 
     /// <summary>Les dépôts d'actes du guichet unique (émetteur J0001), reconnus à la première lettre de leur liaison.</summary>
     private static string DepotInpi(char lettre) => $"""
@@ -136,7 +133,7 @@ public static class LectureAlertes
               AND (SELECT MAX(LRPGN_HEURE_FIN) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = d.DMND_ID_DMND) < DATEADD(DAY, -15, CONVERT(date, GETDATE()))
             """),
         new(231, """
-            FROM v2.AVISIR INNER JOIN rcs.Dossier AS s ON s.Siren = AVSIR_SIREN
+            FROM v2.AVISIR INNER JOIN rcs.Dossier AS s ON s.Siren = AVSIR_SIREN AND s.Genre = 'Rcs'
             WHERE AVSIR_DATERECU >= '2020-01-01' AND AVSIR_EVENEMENT LIKE '%90P%' AND AVSIR_INHIBE_EVENEMENT = 0
               AND s.DateRadiation IS NULL AND s.TypeRcs <> 'AC' AND s.DateImmatriculation < AVSIR_DATERECU
             """),
@@ -173,7 +170,7 @@ public static class LectureAlertes
                 AND CAST(SWITCHOFFSET(CAST(MAJFO_DATE_CREATION AS datetime2) AT TIME ZONE 'Romance Standard Time', DATEPART(TZOFFSET, SYSDATETIMEOFFSET())) AS datetime) >= {DerniereRelance})
             """),
         new(55, """
-            FROM rcs.Dossier AS s LEFT OUTER JOIN v2.INSCRIT_PM ON INSPM_ID_DSRCS = s.Id LEFT OUTER JOIN v2.INSCRIT_PP ON INSPP_ID_DSRCS = s.Id
+            FROM rcs.Dossier AS s
             INNER JOIN rcs.Action AS r ON r.IdDossier = s.Id INNER JOIN rcs.Depot ON rcs.Depot.Id = r.IdDepot
             INNER JOIN rcs.ActeDepose ON rcs.ActeDepose.IdDepot = rcs.Depot.Id INNER JOIN rcs.Exercice ON rcs.Exercice.Id = rcs.Depot.IdExercice
             WHERE rcs.ActeDepose.CodeRejetBilan IN ('3', '7', '10', '16', '17', 'C7', 'D7', 'E7')

@@ -29,7 +29,19 @@ internal static class ControleOrigines
             var cible = regles.First(r => string.Equals(r.Table.Origine!.Table, table, StringComparison.OrdinalIgnoreCase)).Table.Nom;
             if (await RepartitionAsync(v2, table, cible, siennes, ecart, ct)) controles++;
             controles++;
-            await ColonnesAsync(v2, table, cible, siennes, catalogueV2[table], ecart, ct);
+            var (reprises, ecartees) = Reprises(siennes);
+            await ColonnesAsync(v2, table, cible, reprises, ecartees, catalogueV2[table], ecart, ct);
+            foreach (var jointe in siennes.SelectMany(r => r.Table.Origine!.Jointes).DistinctBy(j => j.Table))
+            {
+                controles += 2;
+                await ColonnesAsync(v2, jointe.Table, cible, new HashSet<string>([.. reprises, jointe.Cle, .. Noms(jointe.Lien)], StringComparer.OrdinalIgnoreCase), jointe.Ecartees.ToDictionary(e => e.V2, StringComparer.OrdinalIgnoreCase),
+                                    catalogueV2[jointe.Table], ecart, ct);
+                var sql = $"SELECT COUNT_BIG(*) FROM dbo.{SqlNom.Q(jointe.Table)} WHERE NOT EXISTS (SELECT 1 FROM dbo.{SqlNom.Q(table)} WHERE {jointe.Lien})";
+                LectureV2.ExigerLecture(sql);
+                await using var cmd = new SqlCommand(sql, v2) { CommandTimeout = 0 };
+                if ((long)(await cmd.ExecuteScalarAsync(ct))! is > 0 and var seules)
+                    ecart(cible, $"lignes {jointe.Table}", seules.ToString(CultureInfo.InvariantCulture), "0", $"{seules} ligne(s) de {jointe.Table} PERDUE(S) : elles ne rejoignent aucune ligne de {table} ({jointe.Lien})");
+            }
         }
         return controles;
     }
@@ -70,8 +82,10 @@ internal static class ControleOrigines
         }
     }
 
-    private static async Task ColonnesAsync(SqlConnection v2, string table, string cible, List<RegleImport> siennes, Dictionary<string, ColonneV2> colonnes,
-        Action<string, string, string?, string?, string> ecart, CancellationToken ct)
+    private static IEnumerable<string> Noms(string sql) => Regex.Matches(sql, @"\w+").Select(m => m.Value);
+
+    /// <summary>Les colonnes que ces regles reprennent, et celles qu'elles ecartent.</summary>
+    private static (HashSet<string> Reprises, Dictionary<string, ColonneEcartee> Ecartees) Reprises(List<RegleImport> siennes)
     {
         var reprises = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var ecartees = new Dictionary<string, ColonneEcartee>(StringComparer.OrdinalIgnoreCase);
@@ -82,10 +96,16 @@ internal static class ControleOrigines
             {
                 reprises.Add(c.V2);
                 // Une colonne que nomme l'expression d'une conversion (« nom, prenom » en une seule valeur) est reprise aussi.
-                if (c.Conversion is not null) reprises.UnionWith(Regex.Matches(c.Conversion.Expression, @"\w+").Select(m => m.Value));
+                if (c.Conversion is not null) reprises.UnionWith(Noms(c.Conversion.Expression));
             }
             foreach (var e in o.ColonnesEcartees) ecartees.TryAdd(e.V2, e);
         }
+        return (reprises, ecartees);
+    }
+
+    private static async Task ColonnesAsync(SqlConnection v2, string table, string cible, IReadOnlySet<string> reprises, IReadOnlyDictionary<string, ColonneEcartee> ecartees,
+        Dictionary<string, ColonneV2> colonnes, Action<string, string, string?, string?, string> ecart, CancellationToken ct)
+    {
         var aCompter = colonnes.Values.Where(c => !reprises.Contains(c.Nom) && c.Type != "timestamp" && ecartees.GetValueOrDefault(c.Nom)?.Prevues != ColonneEcartee.Toutes)
                                       .OrderBy(c => c.Nom, StringComparer.Ordinal).ToList();
         if (aCompter.Count == 0) return;

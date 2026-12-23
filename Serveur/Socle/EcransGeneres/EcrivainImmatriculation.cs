@@ -47,8 +47,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - l'adresse du siege et le domicile de chaque dirigeant (rcs.Adresse = ADRESSE_BASE) ; l'entreprise (rcs.Identite = ENTREPRISE : SIREN,
 ///     civilite « PM », designation, forme, NAF, etat 3, sans fiche sommaire) ; le DOSSIER (rcs.Dossier = DOSSIER_RCS : type B1, numero de
 ///     gestion, SIREN, immatriculation et premiere immatriculation, motif C, etat 1, etat info 1, etat VAX 0101, mises a jour du jour) ;
-///   - l'inscrit PM (v2.INSCRIT_PM : denomination, sigle, nom commercial, forme, associe unique, duree, expiration, cloture statutaire jjmm,
-///     BODACC a publier) et son capital (v2.CAPITAL) ; l'activite du dossier et celle de l'etablissement (v2.ACTIVITE) ;
+///   - l'inscrit PM (rcs.DossierMorale et son identite : denomination, sigle, nom commercial, forme, associe unique, duree, expiration, cloture statutaire jjmm,
+///     BODACC a publier) et son capital (rcs.DossierMorale) ; l'activite du dossier et celle de l'etablissement (v2.ACTIVITE) ;
 ///   - le siege SPM et l'etablissement principal EPM (v2.ETABLISSEMENT : NIC 00011, categorie SEP, etat CFE O, greffe, origine C, exploitation
 ///     D, debut, enseigne, permanent) ;
 ///   - l'action du registre (rcs.Action = ACTION_RCS : arrivee, B1_C, etat 1, etat info 1), son inscription (rcs.InscriptionRegistre : type
@@ -1239,12 +1239,10 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         {
             idDossier = secondaire.Id;
             // Le siège, le nom et la forme de la société changent : une identité de plus, que le dossier vise désormais (rcs.Identite ne se modifie pas).
-            var changements = new Dictionary<string, object?>
-            {
-                ["IdAdresse"] = siege, ["Denomination"] = denomination, ["FormeJuridique"] = forme, ["Sigle"] = NulSiVide(S(EtapeEntreprise, ChampSigle)),
-            };
+            var declare = new Dictionary<string, object?> { ["Denomination"] = denomination, ["FormeJuridique"] = forme, ["Sigle"] = NulSiVide(S(EtapeEntreprise, ChampSigle)) };
+            var changements = new Dictionary<string, object?>(declare) { ["IdAdresse"] = siege };
             if (naf is not null) changements["CodeNaf"] = naf;
-            await PersonnesRcs.ChangerDossierAsync(geste, idDossier, changements, ct);
+            await PersonnesRcs.ChangerInscritAsync(geste, idDossier, changements, declare, ct);
             await geste.EcrireAsync("""
                 UPDATE rcs.Dossier SET TypeRcs = 'B1', ModifieLe = @jour, DateMajInfogreffe = @jour, DateMajIntergreffe = @jour WHERE Id = @dossier;
                 """, ct, new SqlParameter("@jour", jour), new SqlParameter("@dossier", idDossier));
@@ -1269,37 +1267,25 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         }, ct);
         }
 
-        // L'inscrit PM et son capital (RIPM_RL, RCAP_1C).
-        // Une transformation complète l'inscrit PM du B2 (sa forme, posée par l'immatriculation secondaire) au lieu d'en créer un.
-        var inscritPm = Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct),
-            new Dictionary<string, object?>
-            {
-                ["INSPM_ID_DSRCS"] = idDossier, ["INSPM_DENOMINATION_USAGE"] = denomination, ["INSPM_SIGLE"] = NulSiVide(S(EtapeEntreprise, ChampSigle)),
-                ["INSPM_NOM_COMMERCIAL"] = null /* vide pour les 5 033 B1_C, B1_T, D1 et D1_T de RIG_DEV depuis 2025 : il est sur l'établissement */, ["INSPM_FORME_JURIDIQUE_UTI"] = forme,
-                ["INSPM_ASSOCIE_UNIQUE"] = Coche(S(EtapeEntreprise, ChampAssocieUnique)), ["INSPM_ABSENCE_DUREE"] = false,
-                // Un transfert n'écrit que l'expiration, comptée de l'immatriculation d'origine (INSPM_DUREE vide : 262 des 262 B1_T, 120 des 120 D1_T).
-                ["INSPM_DUREE"] = donneesTransfert is null || transformation ? (short)duree : null,
-                ["INSPM_EXPIRATION_PM"] = (transformation ? immat!.Value : donneesTransfert?.ImmatOrigine ?? immat!.Value).AddYears(duree),
-                ["INSPM_CLOTURE_STATUTAIRE"] = cloture?.ToString("ddMM", CultureInfo.InvariantCulture),
-                ["INSPM_DISSOLUTION"] = false, ["INSPM_ETAT_INFO"] = "1", ["INSPM_BODACC_PUBLIER"] = publication, ["INSPM_AMBULANT_CESSATION"] = false,
-                ["INSPM_FUSION_AUGM_CAP"] = false, ["INSPM_PRESENCE_SALARIE_RAD_NON"] = false, ["INSPM_PRESENCE_SALARIE_RAD_OUI"] = false,
-                ["INSPM_CARENCE_DIRI"] = false, ["INSPM_ECO_SOCI_SOLI"] = Coche(S(EtapeEntreprise, ChampEss)), ["INSPM_CHOIX_STATUTS"] = typeStatuts, ["INSPM_SOCI_COTEE"] = false, ["INSPM_SOCI_A_MISSION"] = false,
-            });
-        int idInscrit;
-        if (secondaire?.IdInscrit is { } inscritB2)
+        // La vie sociale de l'inscrit PM et son capital (RIPM_RL, RCAP_1C) ; son nom, son sigle et sa forme sont sur son identité, posée plus haut. Le nom commercial reste vide,
+        // comme pour les 5 033 B1_C, B1_T, D1 et D1_T de RIG_DEV depuis 2025 : il est sur l'établissement.
+        // Une transformation complète la fiche posée par l'immatriculation secondaire au lieu d'en créer une.
+        var inscritPm = new Dictionary<string, object?>
         {
-            idInscrit = inscritB2;
-            var colonnes = inscritPm.Keys.Where(k => k != "INSPM_ID_DSRCS").ToList();
-            await geste.EcrireAsync($"UPDATE v2.INSCRIT_PM SET {string.Join(", ", colonnes.Select((k, i) => $"{k} = @p{i}"))} WHERE INSPM_ID_INSPM = @id", ct,
-                [.. colonnes.Select((k, i) => new SqlParameter($"@p{i}", inscritPm[k] ?? DBNull.Value)), new SqlParameter("@id", idInscrit)]);
-        }
-        else idInscrit = await geste.InsererAsync("v2.INSCRIT_PM", "INSPM_ID_INSPM", inscritPm, ct);
+            ["EstAssocieUnique"] = Coche(S(EtapeEntreprise, ChampAssocieUnique)), ["EstSansDuree"] = false,
+            // Un transfert n'écrit que l'expiration, comptée de l'immatriculation d'origine (INSPM_DUREE vide : 262 des 262 B1_T, 120 des 120 D1_T).
+            ["Duree"] = donneesTransfert is null || transformation ? (short)duree : null,
+            ["DateExpiration"] = (transformation ? immat!.Value : donneesTransfert?.ImmatOrigine ?? immat!.Value).AddYears(duree),
+            ["ClotureStatutaire"] = cloture?.ToString("ddMM", CultureInfo.InvariantCulture), ["EstDissoute"] = false, ["PublicationBodacc"] = publication,
+            ["EstEconomieSociale"] = Coche(S(EtapeEntreprise, ChampEss)), ["ChoixStatuts"] = typeStatuts,
+        };
         if (capital is not null || variable)
-            await geste.InsererAsync("v2.CAPITAL", "CPTL_ID_CPTL", Present(await EditionsV2.ColonnesAsync(geste, "v2.CAPITAL", ct), new Dictionary<string, object?>
-            {
-                ["CPTL_ID_INSPM"] = idInscrit, ["CPTL_MONNAIE"] = monnaie, ["CPTL_MONTANT"] = capital, ["CPTL_VARIABLE"] = variable, ["CPTL_MINIMUM_STATUTAIRE"] = capitalMinimum,
-                ["CPTL_PARTIEL_LIBERE"] = false, ["CPTL_APPORTS_NATURE"] = false, ["CPTL_APPORT_INDUSTRIE"] = false, ["CPTL_ETAT_INFO"] = "1",
-            }), ct);
+            foreach (var (colonne, valeur) in new (string, object?)[] { ("MonnaieCapital", monnaie), ("MontantCapital", capital), ("EstCapitalVariable", variable), ("CapitalMinimum", capitalMinimum) })
+                inscritPm[colonne] = valeur;
+        if (secondaire is { AInscrit: true })
+            await geste.EcrireAsync($"UPDATE rcs.DossierMorale SET {string.Join(", ", inscritPm.Keys.Select(k => $"{k} = @{k}"))} WHERE IdDossier = @dossier", ct,
+                [.. inscritPm.Select(v => new SqlParameter("@" + v.Key, v.Value ?? DBNull.Value)), new SqlParameter("@dossier", idDossier)]);
+        else await PersonnesRcs.InscrireAsync(geste, "rcs.DossierMorale", idDossier, inscritPm, ct);
 
         // Les activites : celle du dossier (RPAC_1C) et celle de l'etablissement principal (RAEE_1C). Ni l'une ni l'autre n'est « permanente »
         // (ACTVT_PERMANENTE 0 pour les 4 500 activités d'EPM des B1_C, B1_T, D1 et D1_T de RIG_DEV depuis 2025) : c'est l'établissement qui l'est.
@@ -2582,7 +2568,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     private static async Task<string?> DossierDuSirenAsync(GesteEnCours geste, string siren, CancellationToken ct, string[]? types = null)
     {
         var filtre = types is null ? "" : $" AND DateRadiation IS NULL AND TypeRcs IN ({string.Join(", ", types.Select(t => $"'{t}'"))})";
-        await using var r = await geste.LireAsync($"SELECT TOP (1) NumeroGestion FROM rcs.Dossier WHERE Siren = @s{filtre} ORDER BY Id", ct, new SqlParameter("@s", siren));
+        await using var r = await geste.LireAsync($"SELECT TOP (1) NumeroGestion FROM rcs.Dossier WHERE Genre = 'Rcs' AND Siren = @s{filtre} ORDER BY Id", ct, new SqlParameter("@s", siren));
         return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "NumeroGestion") : null;
     }
 
@@ -2623,21 +2609,21 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
     /// <summary>Le dossier secondaire (B2) en cours du greffe qu'une transformation (MB2B1) fait principal : son id, son numéro de gestion, sa date
     /// d'immatriculation et l'inscrit PM que la B2 a posé (sa forme : INSCRIT_PM 136474 de la B2 D2608300552 de RIG_DEV).</summary>
-    private sealed record DossierSecondaire(int Id, string Gestion, DateTime Immatriculation, int? IdInscrit);
+    private sealed record DossierSecondaire(int Id, string Gestion, DateTime Immatriculation, bool AInscrit);
 
     /// <summary>Le dossier B2 en cours (état 1) du SIREN, verrouillé pour le geste ; null s'il n'y en a pas.</summary>
     private static async Task<DossierSecondaire?> DossierSecondaireAsync(GesteEnCours geste, string siren, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) d.Id, d.NumeroGestion, d.DateImmatriculation,
-                   (SELECT TOP (1) p.INSPM_ID_INSPM FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = d.Id ORDER BY p.INSPM_ID_INSPM) AS IdInscrit
+                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rcs.DossierMorale AS p WHERE p.IdDossier = d.Id) THEN 1 ELSE 0 END) AS AInscrit
             FROM rcs.Dossier AS d WITH (UPDLOCK)
-            WHERE d.Siren = @s AND d.TypeRcs = 'B2' AND d.EtatDossier = '1'
+            WHERE d.Genre = 'Rcs' AND d.Siren = @s AND d.TypeRcs = 'B2' AND d.EtatDossier = '1'
             ORDER BY d.Id DESC
             """, ct, new SqlParameter("@s", siren));
         if (!await r.ReadAsync(ct)) return null;
         return new DossierSecondaire(r.GetInt32(0), FormeLigne.Texte(r, "NumeroGestion"), FormeLigne.DateDe(r, "DateImmatriculation") ?? geste.Maintenant.Date,
-                                     r.IsDBNull(3) ? null : r.GetInt32(3));
+                                     r.GetBoolean(3));
     }
 
     /// <summary>Le dernier rang des mentions du dossier : celles d'une transformation suivent (MNTOB_NUM_ORDRE est un rang du dossier).</summary>

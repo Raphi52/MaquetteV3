@@ -27,7 +27,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// enveloppee par le moteur (NatureDiligence._GetResultatRechercheRig, NatureDiligence.parametre.cs:615-934). Une ligne
 /// « A relancer » = un tel dossier, Id « dossier:<id> ». La V3 n'execute pas le texte SQL d'un reglage (aucun SQL libre) : la
 /// requete de RIG_DEV est traduite ici, table par table (DossierARelancerSql). Ses conditions :
-///   - le SqlSelect : dossier non radie ; une inscription PM (v2.INSCRIT_PM) non cotee en bourse (INSPM_SOCI_COTEE 0), de forme
+///   - le SqlSelect : dossier non radie ; une inscription PM (rcs.InscritMoral) non cotee en bourse (INSPM_SOCI_COTEE 0), de forme
 ///     juridique a traiter (FORME_JURIDIQUE_UTI.TypeBeneficiaire <> 0) ; pas de siege (ETABLISSEMENT SPM) dans un pays de
 ///     l'Union europeenne hors France (PAYS.EstCee) ; pas de demande SRBE, SRBE_RAPPEL ou SRBE_OLD validee ; pas de demande
 ///     DAS, DASBEN, %[MR][BCD]1% qualifiee, en attente, interrompue ou en reclamation (Q, W, I, N) ; pas de depot de categorie
@@ -87,10 +87,10 @@ internal sealed class LecteurRelancesBeneficiaires : IRechercheEcran
     /// </summary>
     internal const string DossierARelancerSql = """
         s.DateRadiation IS NULL AND s.TypeRcs IN ('B1', 'C1', 'D1') AND s.EstEirl = 0 AND s.DateCessation IS NULL AND s.EstSansActivite = 0
-        AND EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS pm
-                    JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
-                    WHERE pm.INSPM_ID_DSRCS = s.Id AND pm.INSPM_SOCI_COTEE = 0 AND fj.TypeBeneficiaire <> 0
-                      AND pm.INSPM_DATE_DISSOLUTION IS NULL AND (pm.INSPM_EXPIRATION_PM > @aujourdhui OR pm.INSPM_EXPIRATION_PM IS NULL))
+        AND EXISTS (SELECT 1 FROM rcs.InscritMoral AS pm
+                    JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
+                    WHERE pm.IdDossier = s.Id AND pm.EstCotee = 0 AND fj.TypeBeneficiaire <> 0
+                      AND pm.DateDissolution IS NULL AND (pm.DateExpiration > @aujourdhui OR pm.DateExpiration IS NULL))
         AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS et
                         JOIN rcs.Adresse AS ad ON ad.Id = et.ETBLS_ID_ADRBS AND ad.Pays <> 'FRA'
                         JOIN ref.Pays AS py ON py.Code = ad.Pays AND py.EstCee = 1
