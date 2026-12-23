@@ -193,15 +193,17 @@ public static class RechercheEntreprisesRequi
 
         var fiches = Chercher(0, Dossiers(r));
         if (r.NonInscrits && await LectureEntreprisesRequi.AvecNonInscritsAsync(cn, ct)) fiches += "\nUNION ALL\n" + Chercher(1, NonInscrits(r));
-        // Le rang se compte sur les seules fiches montrées : un dossier radié ne cache pas les autres.
+        // Le rang se compte sur les seules fiches montrées : un dossier radié ne cache pas les autres. La note, elle, ne compte que les radiés aussi proches
+        // que la recherche les aurait montrés, pas tous ceux qui portent un « SARL ».
         var sql = $"""
             WITH mots AS (SELECT Rang, Famille, Forme, Patron FROM OPENJSON(@mots) WITH (Rang int, Famille varchar(1), Forme varchar(100), Patron varchar(200))),
                  fiches AS ({fiches}),
-                 rangs AS (SELECT f.*, DENSE_RANK() OVER (PARTITION BY CASE WHEN @radies = 1 OR f.Radie = 0 THEN 1 ELSE 0 END ORDER BY f.Mots DESC) AS Rang FROM fiches AS f)
-            SELECT TOP (@limite) NonInscrit, Id, COUNT(*) OVER () AS Total, (SELECT COUNT(*) FROM fiches WHERE Radie = 1 AND @radies = 0) AS Ecartes,
+                 rangs AS (SELECT f.*, DENSE_RANK() OVER (PARTITION BY CASE WHEN @radies = 1 OR f.Radie = 0 THEN 1 ELSE 0 END ORDER BY f.Mots DESC) AS Rang,
+                                  DENSE_RANK() OVER (ORDER BY f.Mots DESC) AS RangAvecRadies FROM fiches AS f)
+            SELECT TOP (@limite) NonInscrit, Id, COUNT(*) OVER () AS Total, (SELECT COUNT(*) FROM rangs WHERE Radie = 1 AND @radies = 0 AND RangAvecRadies <= @niveau) AS Ecartes,
                    (SELECT COUNT(*) FROM rangs WHERE Rang > @niveau AND (@radies = 1 OR Radie = 0)) AS Suivants
             FROM (SELECT * FROM rangs WHERE Rang <= @niveau AND (@radies = 1 OR Radie = 0)
-                  UNION ALL SELECT -1, 0, NULL, NULL, 0, -1, 0) AS t
+                  UNION ALL SELECT -1, 0, NULL, NULL, 0, -1, 0, 0) AS t
             ORDER BY CASE WHEN NonInscrit < 0 THEN 0 ELSE 1 END, Mots DESC,
                      CASE WHEN Nom COLLATE SQL_Latin1_General_CP1_CI_AI = @raison THEN 0 WHEN @raison <> '' AND Nom COLLATE SQL_Latin1_General_CP1_CI_AI LIKE '%' + @raison + '%' THEN 1 ELSE 2 END,
                      Nom, NonInscrit, NumeroGestion
