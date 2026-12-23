@@ -85,3 +85,7 @@ AND INSPM_DATE_DISSOLUTION IS NULL AND DSSRC_ID_DSRCS BETWEEN 1431001 AND 143119
     (1431169, 'Nature', 'SDUREE', 'ISURV', NULL, 'CritereMetier', 'ModaliteRetraitRole', N'ORDO'),
     (1431170, 'Nature', 'SDUREE', 'ISURV', NULL, 'CritereMetier', 'ModeFactu', N'T');
 SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
+-- Le groupe du juge commis demande la date limite pour deposer (DelaiInjonction = DTLIMIT), comme les deux groupes d'injonction de RIG_DEV.
+INSERT INTO rcs.GroupeDiligence (GestionDiligence, Code, Libelle, Ordre) SELECT 'INJ', 'JugeCommis', N'Surveillances Juge Commis', 2 WHERE NOT EXISTS (SELECT 1 FROM rcs.GroupeDiligence WHERE Code = 'JugeCommis');
+UPDATE rcs.NatureDiligence SET GroupeDiligence = 'JugeCommis' WHERE Code = 'SDUREE';
+INSERT INTO rcs.ReglageDiligence (Niveau, GroupeDiligence, Nom, Valeur) VALUES ('Groupe', 'JugeCommis', 'DelaiInjonction', N'DTLIMIT');

@@ -10,6 +10,36 @@ internal static partial class BancLrar
     // Le fichier V2 contient aussi le dézippeur du centre et les services GAGI et VidiGED.
     // Compiler les méthodes de réception originales, sans ces services. Un déplacement
     // de signature échoue explicitement, aucune décision n'est réécrite dans le témoin.
+    /// <summary>Les sources de RIG v2 jouées par le témoin des retours : celles de sa version de référence (dev, ae2c2f5fe), prises dans l'historique
+    /// git, lu et jamais modifié. Les fichiers du poste sont arrêtés au 31/08/2026 : ni le statut AARCFM tardif, ni la date saisie par un agent, ni la limite de
+    /// trois renvois, ni le poids et le prix du pli n'y sont.</summary>
+    private const string VersionV2 = "ae2c2f5fe";
+
+    private static async Task<string> SourcesAJourAsync(string racine, string sourcesV2)
+    {
+        var copie = Path.Combine(racine, "tests", "EchangesCheck", "binverif", "rigv2-" + VersionV2);
+        foreach (var f in new[]
+        {
+            "Edi/DLL/EdiMetier/EdiPlieuse/CmdPlieuseRetourLaPosteEdiEntrant.cs", "Edi/DLL/EdiMetier/EdiPlieuse/CmdPlieuseRetourLaPostePreuveDepotEtAREntrant.cs",
+            "Edi/DLL/EdiMetier/EdiPlieuse/CmdPlieuseSuiviEdiSortant.cs", "Outils/DLL/RigTools/SQL/OBJETS/SuiviEnveloppe.cs", "Outils/DLL/RigTools/SQL/OBJETS/RemboursementEnveloppe.cs",
+            "Outils/DLL/RigMetier/Edition/LrarInfo.cs", "Outils/DLL/RigMetier/Edition/LrarDemat.cs", "Outils/DLL/RigMetier/Edition/eTypeReceptionLrar.cs",
+        })
+        {
+            var cible = Path.Combine(copie, f.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(cible)) continue;
+            var info = new System.Diagnostics.ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, StandardOutputEncoding = Encoding.UTF8 };
+            foreach (var a in new[] { "-C", sourcesV2, "show", $"{VersionV2}:./{f}" }) info.ArgumentList.Add(a);
+            using var git = System.Diagnostics.Process.Start(info)!;
+            var erreur = git.StandardError.ReadToEndAsync();
+            var texte = await git.StandardOutput.ReadToEndAsync();
+            await git.WaitForExitAsync();
+            if (git.ExitCode != 0) throw new InvalidOperationException($"RIG v2 {VersionV2} : {f} illisible dans l'historique de {sourcesV2} ({(await erreur).Trim()}).");
+            Directory.CreateDirectory(Path.GetDirectoryName(cible)!);
+            await File.WriteAllTextAsync(cible, texte, new UTF8Encoding(true));
+        }
+        return copie;
+    }
+
     private static void ExtraireReception(string sourcesV2, string sortie)
     {
         var source = File.ReadAllText(Path.Combine(sourcesV2, @"Edi\DLL\EdiMetier\EdiPlieuse\CmdPlieuseRetourLaPostePreuveDepotEtAREntrant.cs"));
@@ -40,6 +70,12 @@ internal static partial class BancLrar
             Entre("private bool _IntegrerEnveloppeAvisReception(", "private bool _InsertionVidiged(") +
             Entre("private static void _SetFluxSucces(", "private bool _IntegrerEnveloppePreuveDepot(") +
             "\n} }");
+        // Le suivi du centre d'un greffe RIG : ExtraireRigRig, tel quel.
+        var suivi = File.ReadAllText(Path.Combine(sourcesV2, @"Edi\DLL\EdiMetier\EdiPlieuse\CmdPlieuseSuiviEdiSortant.cs"));
+        int debutSuivi = suivi.IndexOf("private bool ExtraireRigRig(", StringComparison.Ordinal), finSuivi = suivi.IndexOf("private bool ExtraireRigGagi(", StringComparison.Ordinal);
+        if (debutSuivi < 0 || finSuivi < debutSuivi) throw new InvalidDataException("Source du suivi V2 non reconnue");
+        File.WriteAllText(Path.Combine(sortie, "SuiviV2.g.cs"), "using System;\nusing RIG.SQL;\nnamespace EdiPlieuse {\npublic class SuiviV2 {\n"
+            + "public bool Extraire(string greffe, int id) { return ExtraireRigRig(greffe, RigPlieuse.ImpEnveloppe.GetEnveloppe(id)); }\n" + suivi[debutSuivi..finSuivi] + "\n} }");
     }
 
     private static async Task PreuvesAsync(Monde v2, Monde v3, DateTime heureDuJeu, string exe, string[] arguments,
@@ -211,8 +247,6 @@ internal static partial class BancLrar
             WHERE x.VGIDX_TYPE_ENTITE='INSTANCE' AND x.VGIDX_ID_ENTITE=50 AND x.VGIDX_LIBELLE LIKE '2026F00050-LRAR-SOCIETE TEST-%'
             """) is 3 && await Scalaire(v3.BaseG1, "SELECT COUNT(*) FROM v2.VIDIGED_INDEX") is 3,
             "LRAR : les trois accusés sont classés une seule fois dans la GED judiciaire de leur affaire, l'accusé rejoué n'en ajoute pas");
-        await Sql(v3.BaseG1, "DELETE v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED=9004");
-
         // L'accusé de la lettre d'un signalement de divergence va avec les pièces de ce signalement (doc.Piece, DOC-001), à la suite, et son fichier dans le
         // dossier du registre ; il n'entre pas dans la GED judiciaire. Jumeau : les trois accusés de l'instance 50, ci-dessus.
         foreach (var m in new[] { v2, v3 })
@@ -237,6 +271,26 @@ internal static partial class BancLrar
             """, ("@octets", signalement.Length)) is 1 && await Scalaire(v3.BaseG1, "SELECT COUNT(*) FROM doc.Piece") is 2 && await Scalaire(v3.BaseG1, "SELECT COUNT(*) FROM v2.VIDIGED_INDEX") is 3,
             "LRAR : l'accusé d'un signalement de divergence est sa deuxième pièce, son fichier est dans le dossier du registre, rien dans la GED judiciaire");
         await Sql(v3.BaseG1, "DELETE v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED=9003");
+
+        // V2 ae2c2f5fe : une date de réception saisie par un agent (LRARI_UTIL_MODIF) fait foi, l'accusé classé ensuite ne la remplace pas.
+        // Jumeau : 1007, déjà datée sans agent, prend la date de l'accusé.
+        foreach (var m in new[] { v2, v3 })
+        {
+            await Sql(m.Commun, """
+                UPDATE dbo.IMP_ENVELOPPE SET IENV_TYPE_TIMBRE='3', IENV_DATE_AFFRANCHISSEMENT=@depot, IENV_DATE_DISTRIBUTION=@date WHERE IENV_ID_IMP_ENVELOPPE IN (1001,1007)
+                """, ("@depot", origine), ("@date", distribution));
+            await Sql(m.BaseG1, $"UPDATE {m.Schema}.LRAR_INFOS SET LRARI_UTIL_MODIF='AGENT' WHERE LRARI_ID_ENVELOPPE=1001");
+        }
+        await Sql(v3.BaseG1, "INSERT v2.DEMANDE_EDITION (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_CODE_ENTITE_SOURCE,DMNED_VALEUR_ID_SOURCE,DMNED_DESIGNATION_DESTINATAIRE) VALUES (9007,'EDT0000001007','INSTANCE',50,'SOCIETE TEST')");
+        var saisie = await LettreTexte(v2, G1, 1001);
+        await Flux(1001, avis, Pdf(1001, avis));
+        await Flux(1007, avis, Pdf(1007, avis));
+        await Passage("date saisie par un agent, et son jumeau sans agent", 2);
+        exiger(saisie == await LettreTexte(v2, G1, 1001) && saisie == await LettreTexte(v3, G1, 1001)
+            && await LettreTexte(v2, G1, 1007) == await LettreTexte(v3, G1, 1007)
+            && (await LettreTexte(v3, G1, 1007)).StartsWith(distribution.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal),
+            "LRAR : une date de réception saisie par un agent reste, l'accusé remplace celle de La Poste, dans les deux mondes");
+        await Sql(v3.BaseG1, "DELETE v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN (9004,9007)");
     }
 
     private static byte[] Pdf(int env, string nature)

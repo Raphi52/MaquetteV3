@@ -291,6 +291,43 @@ RETOURS (statut « partiel » des lignes EdiPlieuse et « LRAR électroniques »
     production pour en faire une copie. Aucune donnée n'a été fabriquée. Mesures plus anciennes : cette base n'a ni
     SUIVI_ENVELOPPE ni ETAT_SERVICE (19/12 et 21/11/2026) ; la présence de RIG_PARAMETRE n'y a jamais été mesurée.
 
+### Recommandés électroniques, lot 3 du plan-30d57fd7 (23/12/2026)
+
+Référence RIG v2 : commit `ae2c2f5fe`, pris dans l'historique git (les fichiers du poste sont arrêtés au 31/08/2026). Le statut des lignes reste
+« partiel » : voir « Ce qui reste ».
+
+**Fait et prouvé**
+- **Vrais plis** (`tests/EchangesCheck/LrarReel.cs`, `EchangesCheck.exe --lrar-reel [graine]`, code 0). Tirage au hasard parmi les 29 075 lettres mises sous pli de
+  RIG_DEV, `ORDER BY HASHBYTES('SHA2_256', CONCAT(@graine, LRARI_NUM_LRAR))` : 60 lettres, plus 10 de divergence (69 distinctes).
+  - Code de RIG v2 compilé, mêmes lettres : 562 lignes LRAR_INFOS et LRAR_DEMAT, 553 flux, **0 écart**.
+  - Ce que RIG v2 a écrit en production : **57 identiques sur 69**. 11 datées autrement : règle changée par RIG v2 le 02/04/2026 (b15f67ba9), après ces données ;
+    1 statut doublé que RIG v2 n'écrit plus. Classement en GED (50) et en divergence (9) compris.
+  - Le centre d'impression est reconstruit depuis LRAR_DEMAT et LRAR_INFOS ; le PDF des accusés antérieurs au 16/02/2026 est fictif.
+- **Fichiers de La Poste** : 18 vrais ZIP d'EDI_GREFFE_2025, 627 pièces (211 du greffe 3801), référence, JSON et PDF identiques.
+- **Suivi du centre** (PLIEUSE_SUIVI) : 123 éditions et 20 lignes du lot 1, 0 écart avec `ExtraireRigRig` de RIG v2.
+- **Greffes GAGI** (`tests/EchangesCheck/LrarGagi.cs`, `--gagi`, code 0) : 25 vrais ZIP PLIEUSE et leurs accusés, 8 fichiers PLIEUSE_SUIVI, 8 POSTE_STATUTS, 15
+  POSTE_PREUVE_DEPOT, mêmes octets. La création des plis au centre suit le code de RIG v2 mais n'y est pas comparée (centre de production inaccessible).
+- **Règles rattrapées sur RIG v2** : AARCFM tardif ignoré, date saisie par un agent conservée, trois renvois au plus puis alerte, poids, prix et feuilles du pli,
+  mode de la lettre posé dès le suivi, enveloppe GAGI refaite.
+- **Circuit local** (`tests/EchangesCheck/LrarCircuit.cs`, mode d'emploi en tête) : ordonnance 2026JC00697 signée PAR LE SERVEUR (pas à l'écran), 2 plis, statuts,
+  preuves et accusés rangés dans l'affaire ; tout renvoyé une seconde fois, aucun doublon. Les deux imprimés papier « JLRAR » ont été décochés à la main.
+
+**Ce qui reste**
+1. Les autres modèles de lettre : `CourrierLrar.PreparerAsync` ne fabrique que `LOT2_JC_NOTIFGAL_LSE`. Vu sur `LOT2_JC_NOTIFCC_PR` : la lettre reste en phase C et
+   ne part pas.
+2. L'imprimé papier « JLRAR » bloque le pli : la V3 l'attend dans le même lot. La vraie demande D2607900613 n'en a pas ; ce qui l'enlève dans RIG v2 n'est pas établi.
+3. Le circuit depuis l'écran et la capture de la pièce dans le dossier.
+4. L'envoi réel au centre : `EnvoiLrar` n'accepte que la base jetable du poste, par construction.
+
+**Réglages** (tous vides, donc éteints, par défaut) : `Echanges:Lrar:Greffes`, `:BasePlieuse`, `:Depuis`, `:DossierPreuves` ; `Echanges:LrarEnvoi:Greffe`, `:BaseTest` ;
+`Echanges:Gagi:Greffes`, `:DossierReception`, `:DossierSortie`. Les chaînes de connexion se posent hors du dépôt.
+
+**À demander au greffe** : la date de bascule ; ses valeurs dans RIG_PARAMETRE (MISE_SOUS_PLI2, MODE_ENVOI_LRAR_ACTIF, CI_PREMIUM_DESACTIVATION, IGNORER_STATUT_LRAR_PREMIUM) ;
+ses délais DELAI_*. **À demander au centre d'impression** : un compte en lecture seule sur COMMUN_RIG (IMP_ENVELOPPE, IMP_FICHIER, SUIVI_ENVELOPPE,
+SUIVI_ENVELOPPE_CODE_STATUT, REMBOURSEMENT_ENVELOPPE) ; les valeurs communes DELAI_VALIDATION_48_H_LRAR_PREMIUM, CODE_STATUT_CONSERVE_LA_POSTE_RIG et
+TYPE_ATTESTATION_PLIEUSE ; une copie des ZIP de La Poste dans un dossier lisible ; pour l'envoi réel, la façon dont il veut recevoir les plis de la V3. Au jour J, retirer
+le greffe de POSTE_STATUTS, POSTE_PREUVE_DEPOT et PLIEUSE_SUIVI côté RIG v2.
+
 ## Dépôts dématérialisés : refait par le lot 8 de la passe 2 (19/12/2026)
 
 **Ce qui arrive vraiment** (SQL-DEV\DEV, lu le 19/12/2026) : les 23 804 lignes DEMAT_DCA de RIG_DEV depuis 2025 sont toutes d'origine

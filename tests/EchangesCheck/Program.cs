@@ -60,6 +60,10 @@ if (args is ["--transport"]) { await BancTransport.JouerAsync(racine, Exiger); r
 if (args is ["--retours"]) { await BancRetoursBodacc.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (args is ["--tirage"]) { await BancTirageBodacc.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (args is ["--plieuse"]) { await BancEnvoiLrar.JouerAsync(Exiger); return Fin(); }
+// « --lrar-reel [graine] » : de vrais plis de RIG_DEV tires au sort (LrarReel.cs, lot 3 du plan-30d57fd7).
+if (args is ["--lrar-reel", ..]) { await BancLrar.ReelAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger, args.ElementAtOrDefault(1)); return Fin(); }
+if (args is ["--lrar-circuit", ..]) return await BancLrar.CircuitAsync(args[1..]);   // le circuit dans la vraie application (LrarCircuit.cs)
+if (args is ["--gagi", ..]) { await BancLrar.GagiAsync(racine, Exiger, args.ElementAtOrDefault(1)); return Fin(); }   // vrais fichiers des greffes GAGI (LrarGagi.cs)
 if (args is ["--lrar"]) { await BancLrar.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 // « --inpi » : la seule section INPI (lot 7 du plan-e9308773, Inpi.cs), pour la rejouer sans les autres.
 if (args is ["--judiciaire", "deposer", var ou, var base3]) { await BancJudiciaire.DeposerAsync(ou, base3, Exiger); return Fin(); }
@@ -350,6 +354,8 @@ if (synthetique) await BancBodacc.MigrationAsync(racine, sourcesV2, Exiger);
 // --- 6. Les retours La Poste des LRAR Premium (lot 5 du plan-e9308773) : leur section, tests\EchangesCheck\Lrar.cs.
 await BancLrar.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
 if (synthetique) return Fin();
+await BancLrar.ReelAsync(racine, sourcesV2, dossierTemoin, Exiger, complet: false);
+await BancLrar.GagiAsync(racine, Exiger);
 await BancEnvoiLrar.JouerAsync(Exiger);
 
 // --- 7. Les annonces BODACC (lot 6 du plan-e9308773) : leur section, tests\EchangesCheck\Bodacc.cs.

@@ -153,8 +153,8 @@ public static class PlieuseGagi
                     IF @id IS NOT NULL BEGIN SELECT @id, 1; RETURN; END
                     INSERT dbo.IMP_ENVELOPPE (IENV_CODEGREFFE, IENV_BLOC_ADRESSE, IENV_ADR_LIGNE1, IENV_ADR_CODE_POSTAL, IENV_ADR_COMMUNE, IENV_ADR_PAYS, IENV_BLOC_ADRESSE_ENV, IENV_PHASE,
                         IENV_ID_IMP_FILE_DIFFEREE, IENV_NOM_FILE_RIG, IENV_CODE_PROSS, IENV_NUM_DEMANDE, IENV_DATE_VALIDATION, IENV_TYPE_TIMBRE, IENV_CIP_REF_CLIENT, IENV_CIP_TYPE_ENVOI,
-                        IENV_DELETED, IENV_DATE_CREATION)
-                    SELECT @g, @clef, @l1, @cp, @commune, @pays, @bloc, 'CREEE', IFIL_ID_IMP_FILE_DIFFEREE, 'GAGI', @type, @idEnv, @validation, @mode, @idEnv, @cip, 0, @le
+                        IENV_DELETED, IENV_DATE_CREATION, IENV_ETAT)
+                    SELECT @g, @clef, @l1, @cp, @commune, @pays, @bloc, 'CREEE', IFIL_ID_IMP_FILE_DIFFEREE, 'GAGI', @type, @idEnv, @validation, @mode, @idEnv, @cip, 0, @le, 'M'
                     FROM dbo.IMP_FILE_DIFFEREE WHERE IFIL_NOM_FILE = 'Impression Amitel';
                     IF @@ROWCOUNT <> 1 THROW 51006, 'File « Impression Amitel » absente du centre', 1;
                     SET @id = CONVERT(int, SCOPE_IDENTITY());
@@ -175,11 +175,12 @@ public static class PlieuseGagi
                         var piece = f.Pieces.FirstOrDefault(p => p.Nom == Texte(fichier, "NomFichier")) ?? throw new InvalidDataException("Pièce absente : " + Texte(fichier, "NomFichier"));
                         await using var ajout = new SqlCommand("""
                             INSERT dbo.IMP_FICHIER (IFIC_ID_IMP_ENVELOPPE, IFIC_NUM_ORDRE, IFIC_CODE_GREFFE, IFIC_FICHIER_TYPE_FICHIER_RIG, IFIC_FICHIER_ID, IFIC_BAC_PAPIER, IFIC_NB_EXEMPLAIRE,
-                                IFIC_RECTO_VERSO, IFIC_CODE_MODELE_DOC, IFIC_CODE_PROSS)
-                            VALUES (@env, @ordre, @g, 'EdiPieceJointe', @piece, @papier, @nb, @rv, 'GAGI', @type);
+                                IFIC_RECTO_VERSO, IFIC_CODE_MODELE_DOC, IFIC_CODE_PROSS, IFIC_DATE_CREATION)
+                            VALUES (@env, @ordre, @g, 'EdiPieceJointe', @piece, @papier, @nb, @rv, 'GAGI', @type, @le);
                             """, centre, tx);
                         ajout.Parameters.AddWithValue("@env", id);
                         ajout.Parameters.AddWithValue("@ordre", ordre++);
+                        ajout.Parameters.AddWithValue("@le", maintenant);
                         // PIJOEN_PIECE_JOINTE est lue dans la base EDI (CodeGreffe de la piece) : la base commune de la V3.
                         ajout.Parameters.AddWithValue("@g", CodeBaseEdi);
                         ajout.Parameters.AddWithValue("@piece", piece.Id);
@@ -222,8 +223,17 @@ public static class PlieuseGagi
         foreach (var e in suivies)
         {
             var id = (int)e[0]!;
-            // L'enveloppe d'origine : le flux PLIEUSE qui l'a creee. Sans lui, la V2 s'arrete sur un XML absent et reste a « M ».
-            if (await OrigineAsync(commune, id, greffe, ct) is not { } origine) continue;
+            // L'enveloppe d'origine : le flux PLIEUSE qui l'a creee, ou celui de la premiere enveloppe du meme envoi quand le centre l'a refaite
+            // (GetListeEnveloppesPrecedentesGAGI, V2 ae2c2f5fe). Sans lui, la V2 ne rend rien et l'enveloppe reste a « M ».
+            var origine = await OrigineAsync(commune, id, greffe, ct);
+            if (origine is null && (await LignesAsync(centre, """
+                    SELECT TOP (1) a.IENV_ID_IMP_ENVELOPPE FROM dbo.IMP_ENVELOPPE AS e JOIN dbo.IMP_ENVELOPPE AS a ON a.IENV_NUM_DEMANDE = e.IENV_NUM_DEMANDE
+                    WHERE e.IENV_ID_IMP_ENVELOPPE = @id AND UPPER(TRIM(e.IENV_NOM_FILE_RIG)) = 'GAGI' AND e.IENV_BLOC_ADRESSE_ENV <> ''
+                      AND CHARINDEX(RIGHT(e.IENV_BLOC_ADRESSE_ENV, CHARINDEX('#', REVERSE('#' + e.IENV_BLOC_ADRESSE_ENV)) - 1), a.IENV_BLOC_ADRESSE) > 0
+                    ORDER BY a.IENV_ID_IMP_ENVELOPPE
+                    """, ct, ("@id", id))).FirstOrDefault()?[0] is int premiere && premiere != id)
+                origine = await OrigineAsync(commune, premiere, greffe, ct);
+            if (origine is null) continue;
             var impression = e[5] as DateTime?;
             var affranchie = e[12] as DateTime?;
             var traitement = new XElement("Traitement",
