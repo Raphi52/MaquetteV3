@@ -619,6 +619,30 @@ internal static class BancGuichet
             Exiger(retour.Panneau?.Rapprochement?.Retenue is { Code: "2019B19001" } && retour.Panneau.Types?.Items.Single(i => i.Code == "PV").Coche == true
                    && retour.Panneau.Guichet?.Facture?.Id == interesse,
                 "pont : revenir à la première commande retrouve son dossier, ses types cochés et le client de la saisie (gardés en mémoire)");
+            // LE PROGRAMME FERME PUIS ROUVERT (plan-faba250a, lot 7) : les deux commandes de la saisie, leur dossier, leurs types, les clients.
+            {
+                JsonElement Reprise(SaisieDeSession? saisie) => JsonSerializer.SerializeToElement(saisie ?? new(new { }), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                await Geste("GuichetTexte", new { champ = "ReferenceFacture", valeur = "REF-42" });
+                await Geste("OuvrirChoixClient", "Destinataire");
+                var avant = await Geste("GuichetTexte", new { champ = RoutesGuichetCommandesWeb.ChampNom, valeur = "NOUVEAU CLIENT" });
+                var rouverte = await EcranCommandesWeb.RouvrirAsync(client, Greffe, Reprise(avant.Saisie));
+                try
+                {
+                    var gr = rouverte.Panneau?.Guichet;
+                    Exiger(avant.Saisie is not null && rouverte.Panneau?.Id == idNouvelle && rouverte.Panneau.Rapprochement?.Retenue is { Code: "2019B19001" }
+                           && rouverte.Panneau.Types?.Items.Single(i => i.Code == "PV").Coche == true && gr is { DestinataireDifferent: true, Commandes.Length: 2 }
+                           && gr.Facture is { Reference: "REF-42" } f && f.Id == interesse && gr.Destinataire is { Abrege: "CABG", EnCompte: true }
+                           && gr.Choix is { Role: "Destinataire", Interesse.Nom: "ALPHA GUICHET SARL", Nouveau.Nom: "NOUVEAU CLIENT" },
+                        $"reprise au guichet : la commande, son dossier, ses types, les deux clients et le nouveau client commencé reviennent, relus en base "
+                        + $"(lu : {rouverte.Panneau?.Id}, {rouverte.Panneau?.Rapprochement?.Retenue?.Code}, {gr?.Facture?.Reference}, {gr?.Destinataire?.Abrege}, « {rouverte.Message?.Texte} »)");
+                    Exiger(Reprise(rouverte.Saisie).GetRawText() == Reprise(avant.Saisie).GetRawText()
+                           && !Reprise(avant.Saisie).GetRawText().Contains("CABINET GUICHET", StringComparison.Ordinal),
+                        $"reprise au guichet : la meme saisie est gardee, sans copie du client lu ({Reprise(rouverte.Saisie)})");
+                }
+                finally { EcranCommandesWeb.Fermer(rouverte.Session); }
+                await Geste("FermerChoixClient");
+                await Geste("GuichetTexte", new { champ = "ReferenceFacture", valeur = "" });
+            }
             var refusSoeur = await Geste("Decider", "Valider");
             Exiger(refusSoeur.Message is { Severite: "avertissement" } ms && ms.Texte.StartsWith("Le dossier « MAN-0045 (commande n° ", StringComparison.Ordinal)
                    && refusSoeur.Panneau?.Id == soeur && await Valeur($"SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {idNouvelle}") == "S",

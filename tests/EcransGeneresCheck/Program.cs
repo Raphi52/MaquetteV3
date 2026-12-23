@@ -667,7 +667,9 @@ Exiger(parCode.GetValueOrDefault("PROC_MMA")?.Sections.SelectMany(s => s.Champs)
 foreach (var forme in new[] { "Saisie", "Fiche", "File" })
 {
     var source = Lire($"web/src/ecrans/formes/Forme{forme}.tsx");
-    Exiger(source.Contains("useErreurs()") && source.Contains("ref={rouges.racine}") && source.Contains("erreurs={rouges.erreurs}"),
+    Exiger(source.Contains("useErreurs()") && source.Contains("ref={rouges.racine}")
+           // La Fiche y ajoute les choix a trancher apres une reprise (entreTemps.tsx, conv-3074) : les erreurs du geste restent transmises.
+           && (source.Contains("erreurs={rouges.erreurs}") || source.Contains("erreurs={{ ...rouges.erreurs")),
         $"la forme {forme} met ses erreurs en rouge sur les champs (et les lignes) et amene l'agent a la premiere (useErreurs)");
 }
 Exiger(formesCommun.Contains("'aria-invalid': true") && formesCommun.Contains("'EcranGenere.Verifier'") && formesCommun.Contains("controlesPasses"),

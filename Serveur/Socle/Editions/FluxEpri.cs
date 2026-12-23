@@ -25,6 +25,8 @@ internal static class FluxEpri
         await x.ChefsDeDemandeAsync(instance);
         await x.PreventionAsync(x.Tete("2R"));
         await x.DirigeantsAsync("Affichage Dirigeant PRV", "DRGPC_ID_PREVE", x.Tete("2R"));
+        await x.EtablissementsAsync(x.Tete("2R"), "ETBPC_ID_PREVE");
+        await x.ChiffresPcAsync(x.Tete("2R"), "Chiffres PR", "CHFPC_ID_PREVE");
         await x.AffichagePcAsync(x.Tete("2P"));
         await x.InfoGeneraleAsync();
         return x.Document;

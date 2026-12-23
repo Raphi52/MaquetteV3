@@ -338,6 +338,7 @@ public sealed partial class SessionCommandesWeb
     private void RetenirCree(EntiteRapprochee nonInscrit, NonInscritCree cree)
     {
         Retenir(nonInscrit);
+        if (Selection is { } c) RetenuesParLAgent.Add(c.Id);
         RefusCreation = null;
         Message = (MessageCreation(cree), "succes");
     }

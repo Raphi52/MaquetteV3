@@ -23,44 +23,60 @@ public static class FluxModelesHtml
     private static readonly Dictionary<string, (Extracteur Extraire, string[] Modeles)> Repris = new(StringComparer.OrdinalIgnoreCase)
     {
         ["EFORMA_LOT2"] = ((cn, e, _, ct) => FluxEditionsRcs.LettreEnvoiAsync(cn, e, ct), ["LOT2_ENVOI_FORMA_RCS"]),
-        ["CDAS_LOT2"] = ((cn, e, _, ct) => FluxEditionsRcs.CertificatDepotAsync(cn, e, ct), ["LOT2_CDCA_CERTIF_DEP"]),
-        ["EDIT_DEPOT"] = ((cn, e, _, ct) => FluxDepotPc.FluxAsync(cn, e, ct), ["3801_DEPOT_PC"]),
+        ["CDAS_LOT2"] = ((cn, e, _, ct) => FluxEditionsRcs.CertificatDepotAsync(cn, e, ct), ["LOT2_CDAS_CERTIF_DEP", "LOT2_CDCA_CERTIF_DEP"]),
+        // Les surveillances du registre et l'attestation provisoire (FluxSurveillancesRcs.cs, conv-3072).
+        ["SURV_DCA"] = (FluxEditionsRcs.RelanceComptesAsync, ["G38DCARELANCE1"]),
+        ["SURVEILLANCES"] = ((cn, e, _, ct) => FluxEditionsRcs.SurveillanceAsync(cn, e, ct), ["SURV_REGUL_123100"]),
+        ["ATTES_PROV_LOT_2"] = ((cn, e, _, ct) => FluxEditionsRcs.AttestationProvisoireAsync(cn, e, ct), ["LOT2_ATTES_PROV"]),
+        ["EDIT_DEPOT"] = (FluxActesJudiciaires.DepotAsync, ["3801_DEPOT_INS", "3801_DEPOT_PC"]),
         ["EDIT_LRAR"] = (FluxLrar.FluxAsync, ["3801_JLRAR"]),
         // Lot 10 : les processus judiciaires (FluxEtapesJudiciaires.cs) ; un modele n'y entre que si le banc tests/EditionsCheck
         // (ModelesHtmlProcessus.cs) a trouve, sur sa demande d'edition de reference, le XML de la V3 egal a celui de RIG v2 et le document mot a mot.
         ["EDIT_EPI"] = (FluxEpi.FluxAsync,
         [
-            "3801_CODE_BARRE", "3801_01ENQ13", "3801_01ETATDEB", "3801_01FRAISRP", "3801_01LIJIRC2", "3801_ACC_DEB_CLOT", "3801_CONVOC_CONCIJUG",
-            "3801_CONVOC_CONCIJUS", "3801_CONVOC_DCP", "3801_CONVOC_DCP_LJ", "3801_CONVOC_DCP_RJ", "3801_CONVOC_DEB_CLOT", "3801_CONVOC_MODIF",
-            "3801_CONVOC_PC", "3801_CONVOC_PC_MDJ", "3801_CONVOC_SAUV", "3801_CONV_HUIS_CONV", "3801_DEMANDAVISMJ", "3801_JC_CONV_GAL",
-            "3801_NOTIF_CLOTRJSV", "3801_NOTIF_EMOLUMENT", "3801_NOT_DEB_OUV_LJ", "3801_OP_REMPLJC", "3801_OP_REMPLJCOUTUR", "3801_OP_REMPLJCS",
-            "3801_OP_REMPLMAMMAR", "3801_PLACET_A3_IDCA", "3801_PROCUREUR", "3802_CERTIF_OPPO", "5601_JC_NOTIFCC_SSR", "G38DBEINJREQUETE",
-            "G38DBELETASTRPREF", "G38DBESIGNIFASTREINT", "G38DCALETASTREINT", "G38DCALETASTREINTC", "G38DCALETASTRPREF", "G38DCALETTREHUISS",
-            "G38DCAPVNONDEP", "G38DCARENVHUISNOTIF", "G38DCARENVOILR", "LOT2_IP_LTR_CADSSOPD", "LOT2_IP_LTR_CADSSOPF", "LOT2_JC_CONVCREA_CC",
-            "LOT2_JC_NOTIF_RAD", "LOT2_JC_NOTIFGAL_LSE", "LOT2_OP_SUIV_FORM", "XXXX_G38DCA",
+            "0603_DELIV_JGT", "3801DCAASTR1500 exec", "3801DCAASTR3000 exec", "3801_01CLOTLJ", "3801_01CONSULCREANRJ", "3801_01ENQ13", "3801_01ETATDEB",
+            "3801_01FRAISRP", "3801_01LIJIRC2", "3801_ACC_DEB_CLOT", "3801_AVIS_CLOT_CTRL", "3801_AVIS_CLOT_PROC", "3801_AVIS_MDJ_CLOT", "3801_CCREAN_CONV_MDJ",
+            "3801_CODE_BARRE", "3801_CONVOC_ARA", "3801_CONVOC_COCONTR", "3801_CONVOC_CONCIJUG", "3801_CONVOC_CONCIJUS", "3801_CONVOC_CX", "3801_CONVOC_CX_LRAR",
+            "3801_CONVOC_DCP", "3801_CONVOC_DCP_LJ", "3801_CONVOC_DCP_RJ", "3801_CONVOC_DEB_CLOT", "3801_CONVOC_MODIF", "3801_CONVOC_PC", "3801_CONVOC_PC_LJ",
+            "3801_CONVOC_PC_MDJ", "3801_CONVOC_REOUV", "3801_CONVOC_SAUV", "3801_CONV_HUIS_CLOT", "3801_CONV_HUIS_CONV", "3801_CONV_INJ_DEFEND", "3801_CONV_INJ_DEMAND",
+            "3801_DEMANDAVISMJ", "3801_DEM_PROVISION", "3801_JC_COM_INCOMP", "3801_JC_CONV_GAL", "3801_JC_NOTIF_INCOMP", "3801_NOTIF_CLOTRJSV", "3801_NOTIF_EMOLUMENT",
+            "3801_NOTORDTRES", "3801_NOT_CO_CONTRACT", "3801_NOT_DEB_CLOT_LJ", "3801_NOT_DEB_OUV_LJ", "3801_NOT_DEB_OUV_RJ", "3801_OP_NOTIF_INJ", "3801_OP_REMPLJC",
+            "3801_OP_REMPLJCOUTUR", "3801_OP_REMPLJCS", "3801_OP_REMPLMAMMAR", "3801_ORD_NTAXLIQ", "3801_PLACET_A3_IDBE", "3801_PLACET_A3_IDCA", "3801_PROCUREUR",
+            "3801_PVAUDINT", "3801_PVAUDPC", "3801_RC_NOTIF", "3802_CERTIF_OPPO", "5601_JC_NOTIFCC_SSR", "G38DBEINJFNOTIF", "G38DBEINJNOTIFPROC", "G38DBEINJREQUETE",
+            "G38DBELETASTRPREF", "G38DBELETTREHUISS", "G38DBERENVOI", "G38DBESIGNIFASTREINT", "G38DCAINJNOTIF", "G38DCALETASTREINT", "G38DCALETASTREINTC",
+            "G38DCALETASTRPREF", "G38DCALETTREHUISS", "G38DCAPVNONDEP", "G38DCARENVHUISNOTIF", "G38DCARENVOI", "G38DCARENVOILR", "LOT2_CCREAN_CONV_CRE",
+            "LOT2_CCREAN_CONV_DEB", "LOT2_CCREA_PLACET_A3", "LOT2_IP_CERT_LTR_NOP", "LOT2_IP_CERT_NON_OPP", "LOT2_IP_CONV_DE_OPPO", "LOT2_IP_CONV_F_OPPO",
+            "LOT2_IP_LTR_CADSSOPD", "LOT2_IP_LTR_CADSSOPF", "LOT2_IP_NOTIF_ACCEP", "LOT2_IP_NOTIF_REJET", "LOT2_IP_OPPO", "LOT2_IP_OPPO_POD", "LOT2_JC_COMATP_LSE",
+            "LOT2_JC_COMCC_DR", "LOT2_JC_COMCC_PR", "LOT2_JC_COMGAL_LSE", "LOT2_JC_COMPART_LSE", "LOT2_JC_CONVCREA_CC", "LOT2_JC_LETTRE_ORDO", "LOT2_JC_NOTIFATP_LSE",
+            "LOT2_JC_NOTIFCC_DR", "LOT2_JC_NOTIFCC_PR", "LOT2_JC_NOTIFGAL_LSE", "LOT2_JC_NOTIFPAR_LSE", "LOT2_JC_NOTIF_RAD", "LOT2_OPN_TRES", "LOT2_OP_IP_NOTIF_REQ",
+            "LOT2_OP_NOTIF", "LOT2_OP_SUIV_FORM", "LOT2_OP_TAXE_NOTIF", "SURV_INJ_PV_NON", "XXXX_G38DCA",
         ]),
         ["EDIT_INS"] = (FluxIns.FluxAsync,
         [
-            "3801_01ART180", "3801_01INFIRMLJ", "3801_01LJS", "3801_01PVAUDASS", "3801_IP_NOTIF_ACCTT", "3801_IP_NOTIF_DESIST",
-            "3801_IP_NOTIF_PC_OUV", "3801_IP_NOTIF_REJTT", "3801_IP_OIP_CLI_CPT", "3801_IP_OIP_CLI_DIV", "3801_IP_ORDO_CADU", "3801_NOTIF_HOM_LRAR",
-            "3801_NOTIF_JC1", "3801_NOTIF_JC1 avoca", "3801_NOTIF_JC10", "3801_NOTIF_JC1_LRAR", "3801_NOTIF_JC3", "3801_NOTIF_JC3_LRAR",
-            "3801_NOTIF_JC5", "3801_NOTIF_JC7", "3801_NOTIF_JC7_LRAR", "3801_NOTIF_JC8", "3801_NOTIF_JC8_LRAR", "3801_NOTIF_JC9",
-            "3801_NOTIF_JC9_LRAR", "3801_ORDCONVOCJC", "3801_ORDFRAISADM", "3801_ORDFRAISCONT", "3801_ORDFRAISFOR", "3801_ORDFRAISREV",
-            "3801_ORD_NTAXLIQ", "3801_PVARA", "3801_PVAUD_GEN", "3801_PVCONCI", "AVISPROCEMO", "LOT2_CERTIF_NINSC",
+            "3801_01ART180", "3801_01INFIRMLJ", "3801_01LJS", "3801_01PVAUDASS", "3801_FICHE_INSTANCE", "3801_IP_NOTIF_ACCTT", "3801_IP_NOTIF_DESIST",
+            "3801_IP_NOTIF_PC_OUV", "3801_IP_NOTIF_REJTT", "3801_IP_OIP_CLI_CPT", "3801_IP_OIP_CLI_DIV", "3801_IP_ORDO_CADU", "3801_NOTIF_HOM_LRAR", "3801_NOTIF_JC1",
+            "3801_NOTIF_JC1 avoca", "3801_NOTIF_JC10", "3801_NOTIF_JC1_LRAR", "3801_NOTIF_JC3", "3801_NOTIF_JC3_LRAR", "3801_NOTIF_JC5", "3801_NOTIF_JC7",
+            "3801_NOTIF_JC7_LRAR", "3801_NOTIF_JC8", "3801_NOTIF_JC8_LRAR", "3801_NOTIF_JC9", "3801_NOTIF_JC9_LRAR", "3801_NOT_ETCRE", "3801_NOT_PARTIE_INCO",
+            "3801_OP_ORDO", "3801_OP_REMPLMAND", "3801_ORDCONVOCJC", "3801_ORDFRAISADM", "3801_ORDFRAISCONT", "3801_ORDFRAISFOR", "3801_ORDFRAISREV",
+            "3801_ORD_NTAXLIQ", "3801_PLACET", "3801_PVARA", "3801_PVAUD_GEN", "3801_PVAUD_JC", "3801_PVCONCI", "3801_RELFRAIS", "AVISPROCEMO", "LOT2_CERTIF_NINSC",
+            "LOT2_IP_PLACET_A4",
         ]),
         ["EDIT_EP"] = (FluxEp.FluxAsync,
         [
-            "3801_01AVISJC_FINRP", "3801_01RJLJTCEXT", "3801_PPROC_CT", "3801_PPROC_IGFP", "3801_PPROC_PPO", "3801_PRCS_IGFP", "3801_PRCS_SUSLJ",
-            "3801_PRM_CLOT", "3801_PRM_CT", "3801_PRM_IGFP", "3801_PRM_INFLJ", "3801_PRM_LJ", "3801_PRM_OLJLS", "3801_PRM_PPO", "3801_PRM_REM",
-            "3801_PRM_REPCP", "3801_PRM_SUSLJ", "3801_PTPG_CS", "3801_PTPG_CT", "3801_PTPG_IGFP", "3801_PTPG_INFLJ", "3801_PTPG_PPO",
-            "3801_PTPG_PPOCR", "3801_PTPG_REM", "3801_PTPG_SUSLJ", "3801_SIGNI_IGFP_MAND",
+            "3801_01AVISJC_FINRP", "3801_01FRAISLJ", "3801_01RJLJTCEXT", "3801_CODE_BARRE_PC", "3801_ETIQUETTE_PC", "3801_NOT_DEB_FRAISG", "3801_PPROC_CT",
+            "3801_PPROC_IGFP", "3801_PPROC_LJ", "3801_PPROC_PPO", "3801_PPROC_RJ", "3801_PRCS_CT", "3801_PRCS_IGFP", "3801_PRCS_LJ", "3801_PRCS_LJP", "3801_PRCS_MSUP",
+            "3801_PRCS_OUV", "3801_PRCS_PPO", "3801_PRCS_RAD", "3801_PRCS_SUSLJ", "3801_PRM_CLOT", "3801_PRM_CT", "3801_PRM_IGFP", "3801_PRM_INFLJ", "3801_PRM_LJ",
+            "3801_PRM_OLJLS", "3801_PRM_OUV", "3801_PRM_PPO", "3801_PRM_REM", "3801_PRM_REPCP", "3801_PRM_SUSLJ", "3801_PTPG_CLOT", "3801_PTPG_CS", "3801_PTPG_CT",
+            "3801_PTPG_IGFP", "3801_PTPG_INFLJ", "3801_PTPG_LJ", "3801_PTPG_OUV", "3801_PTPG_PPO", "3801_PTPG_PPOCR", "3801_PTPG_REM", "3801_PTPG_SUSLJ",
+            "3801_SIGNI_IGFP_MAND",
         ]),
         ["EDIT_EPRI"] = (FluxEpri.FluxAsync,
         [
-            "3801_CONVOC_PR", "3801_NOT_DEB_ACC", "3801_PRAVIS_COFF", "3801_PRCON_ARRETREMC", "3801_PRCON_ARRETREMP", "3801_PRCON_FINECHEC",
-            "3801_PRCON_FINMIS", "3801_PRCON_MAND", "3801_PRCON_OUV", "3801_PRCON_OUV_CAC", "3801_PRCON_OUV_PROC", "3801_PRMA_OUV_CAC",
-            "3801_PRMA_OUV_DEB", "3801_PRMOD_REMC", "3801_PRMOD_REMD", "3801_PRMOD_REMP", "3801_PRREJ_CON", "G38DCANOTIFRETROLE",
-            "G38DCARETROLEPROC",
+            "3801PRCON_ARRETREMD", "3801_CONVOC_ENT_PRJU", "3801_CONVOC_PR", "3801_FICHE_CON/MAH", "3801_NOT_DEB_ACC", "3801_PRAVIS_COFF", "3801_PRCON_ARRETREMC",
+            "3801_PRCON_ARRETREMP", "3801_PRCON_FINECHEC", "3801_PRCON_FINMIS", "3801_PRCON_MAND", "3801_PRCON_OUV", "3801_PRCON_OUV_AVD", "3801_PRCON_OUV_CAC",
+            "3801_PRCON_OUV_CON", "3801_PRCON_OUV_PROC", "3801_PRMA_ARRETREMMA", "3801_PRMA_ARRETREM_D", "3801_PRMA_OUV_CAC", "3801_PRMA_OUV_DEB", "3801_PRMA_OUV_MAH",
+            "3801_PRMOD_REMC", "3801_PRMOD_REMD", "3801_PRMOD_REMP", "3801_PRREJ_CON", "3801_PRREQ_PROC", "3801_PV_ENTRET", "G38DBERETROLEPROC", "G38DCANOTIFRETDIV",
+            "G38DCANOTIFRETROLE", "G38DCARETROLEPROC", "SURV_OPN_RETDBE",
         ]),
         // Lot 5 du plan-9ec7f16d : les inscriptions et l'etat d'endettement (banc tests/EditionsCheck/Inscriptions.cs).
         ["ALL_INSCRIPTIONS_LOT2"] = (FluxInscriptions.InscriptionAsync,
@@ -70,11 +86,29 @@ public static class FluxModelesHtml
         ]),
         ["ETAT_ENDETTEMENT"] = (FluxInscriptions.EtatEndettementAsync, ["LOT2_ETAT_END_RSM", "LOT2_ETAT_END_DEBEND_HM"]),
         ["EDIT_INSCR"] = (FluxInscriptions.EnMasseAsync, ["IM_BORD_INS_ACC", "IM_BORD_INS_ATT", "IM_BORD_INS_REJ"]),
+        // Les processus qui partent d'un acte (FluxActesJudiciaires.cs, conv-3072) : meme regle d'entree.
+        ["EDIT_DJ"] = (FluxActesJudiciaires.DecisionAsync,
+        [
+            "3801_CODE_BARRE_DJ", "3801_INJ-DEP_DOS_DEF", "3801_IP_ACCTT", "3801_IP_REJET", "3801_IP_REJET_PC", "3801_OP_IP_CAD", "3801_OP_MAH", "3801_ORDO_JC1",
+            "3801_ORDO_JC1_DR", "G38DBEINJONCTION", "G38DBEORDRETDEP", "G38DBEORDRETNPAI", "G38DCAINJFORD", "G38DCAORDASTR1500", "G38DCAORDASTR3000", "G38DCAORDRET",
+            "G38DCAORDRETDEP", "G38DCAORDRETNPAI", "LOT2_JC_TRESPC", "LOT2_OP_CHJCS_MASSE", "LOT2_OP_CHJCT_MASSE", "LOT2_OP_REP_AG", "LOT2_OP_TRESPC",
+        ]),
+        ["EDIT_DJPR"] = (FluxActesJudiciaires.DecisionDePreventionAsync, ["3801_PR_HONO_CONC", "3801_PR_HONO_MAH", "3801_PR_MA"]),
+        ["EDIT_PC"] = (FluxActesJudiciaires.ProcedureCollectiveAsync,
+        [
+            "3801_01CLOTCEXT", "3801_01INFOJCMAIL", "3801_01LETTRE_COL", "3801_01LJTCEXT", "3801_01PLANTCEXT", "3801_01POBSTCEXT", "3801_01RJRC2",
+            "3801_DEM_PROVISIONPC", "3801_DEM_PROV_OUVPC", "3801_FICHE_PC", "3801_FICHE_PRESIDENT", "3801_LETTRE_HUIS_DIR", "3801_LETTRE_HUIS_STE", "3801_RADMCS",
+            "3801_RCADMCS", "3801_RJCA", "3801_RJCB", "LOT2_CERT_FAILLITE",
+        ]),
+        ["EDIT_PUB"] = (FluxActesJudiciaires.PubliciteAsync, ["LOT2_PJAL_GEN"]),
+        ["EDIT_BODAC"] = (FluxActesJudiciaires.BodaccAsync, ["3801_01FRAISETAT", "3801_BODACC_GEN"]),
+        ["EDIT_CAL"] = (FluxActesJudiciaires.CalendrierAsync, ["3801_CAL SANS JF"]),
+        ["EDIT_RECU"] = (FluxActesJudiciaires.RecuAsync, ["LOT2_RECU"]),
     };
 
-    /// <summary>Vrai : la V3 extrait les donnees de ce modele pour ce processus.</summary>
+    /// <summary>Vrai : la V3 extrait les donnees de ce modele pour ce processus. Un courrier cree dans l'application : toujours, celles de son dossier.</summary>
     public static bool SaitExtraire(string processus, string modele)
-        => Repris.TryGetValue(processus.Trim(), out var r) && r.Modeles.Contains(modele.Trim(), StringComparer.OrdinalIgnoreCase);
+        => processus.Trim().Equals(CourriersNeufs.Processus, StringComparison.OrdinalIgnoreCase) || Repris.TryGetValue(processus.Trim(), out var r) && r.Modeles.Contains(modele.Trim(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Les modeles repris (le banc les parcourt).</summary>
     public static IEnumerable<(string Processus, string Modele)> ModelesRepris => Repris.SelectMany(p => p.Value.Modeles.Select(m => (p.Key, m)));
@@ -87,7 +121,8 @@ public static class FluxModelesHtml
     /// <summary>Le XML de l'edition <paramref name="e"/> par l'extracteur de son processus, quel que soit son modele (le banc s'en sert pour
     /// decider quels modeles la V3 reprend) ; null si le processus n'a pas d'extracteur.</summary>
     public static Task<XmlDocument?> FluxProcessusAsync(SqlConnection cn, MoteurModelesHtml.Edition e, CancellationToken ct, DateTime maintenant)
-        => Repris.TryGetValue(e.Processus.Trim(), out var r) ? r.Extraire(cn, e, maintenant, ct) : Task.FromResult<XmlDocument?>(null);
+        => e.Processus.Trim().Equals(CourriersNeufs.Processus, StringComparison.OrdinalIgnoreCase) ? CourriersNeufs.FluxAsync(cn, e, maintenant, ct)
+            : Repris.TryGetValue(e.Processus.Trim(), out var r) ? r.Extraire(cn, e, maintenant, ct) : Task.FromResult<XmlDocument?>(null);
 
     // ------------------------------------------------------------------------------------------------------------- OUTILS COMMUNS
 
@@ -218,6 +253,9 @@ public sealed class FluxXml
 
     public sealed class Noeud(XmlElement element)
     {
+        /// <summary>La derniere operation ecrite dans cette etape.</summary>
+        public Noeud Dernier => new((XmlElement)element.LastChild!);
+
         public Noeud Operation(string libelle)
         {
             var o = element.OwnerDocument.CreateElement("OPERATION");

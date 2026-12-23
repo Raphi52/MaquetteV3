@@ -19,7 +19,10 @@ valeur: Décision › Date prévue = 2022-03-10
 valeur: Décision › Nature doc GED = ORDONNANCE
 valeur: Décision › Nom déposant GED = Greffe du banc
 resultat: fait
-message: Une ordonnance générée pour le changement du juge-commissaire titulaire 'JUGEUN Jean' par 'JUGETROIS Luc' : rôle 2022OP00001 ; changement de juge en attente de l'ordonnance signée ; 1 édition dans la file des éditions. Les mots directeurs et le rapport Excel ne sont pas repris par la V3.
+message: Une ordonnance générée pour le changement du juge-commissaire titulaire 'JUGEUN Jean' par 'JUGETROIS Luc' : rôle 2022OP00001 ; changement de juge en attente de l'ordonnance signée ; 1 édition dans la file des éditions. Le rapport Excel n'est pas repris par la V3.
+# Comme la demande 6724430 de RIG_DEV (lot 2 du plan-9ec7f16d) : parties présentes « A », dossiers 2J, 2P et 2W, l'édition au nom du rôle.
+controle: SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2022OP00001' AND p.PRT_MODE_PRESENTATION = 'A' => 2
+controle: SELECT STRING_AGG(s.DSSDM_CODE_SEQUENCEUR, ',') WITHIN GROUP (ORDER BY s.DSSDM_CODE_SEQUENCEUR) FROM v2.DOSSIER_DEMANDE AS s JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = s.DSSDM_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2022OP00001' => 2J,2P,2W
 controle: SELECT COUNT(*) FROM v2.ETRE_JUGE_COMM_EN_ATTENTE AS a JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = a.ETJCMA_ID_DCJDC JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE a.ETJCMA_ID_PRCLL = 1400107 AND a.ETJCMA_ID_JUG_A_REMPLACER = 1400501 AND a.ETJCMA_ID_JUG_NOUVEAU = 1400503 AND a.ETJCMA_TYPE_CHANGEMENT_JUGE = 'JCT' AND a.ETJCMA_DATE_ORDOSIGN IS NULL AND i.INSTN_ID_PRCLL = 1400107 AND i.INSTN_CODE_AFFAIRE = 'OPCHJ20' AND i.INSTN_TYPE_INSTANCE = 'RP' AND i.INSTN_NUM_ROLE = '2022OP00001' AND d.DCJDC_TYPE_DECISION = 'OPCHJ6' AND d.DCJDC_DATE IS NULL AND d.DCJDC_DATE_PREVUE = '20220310' AND d.DCJDC_NOM_DEPOSANT_GED = 'Greffe du banc' => 1
 controle: SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2022OP00001' AND ((p.PRT_QUALIF_PARTIE = 'D' AND p.PRT_DESIGNATION = 'Saisine d''office') OR (p.PRT_QUALIF_PARTIE = 'F' AND p.PRT_DESIGNATION = 'CHM ETA' AND p.PRT_CIVILITE = 'PM')) => 2
 controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_CODE_PROSS = 'CHJCM' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_NUM_INDICATIF = '2022OP00001' AND m.DMND_CODE_PROSS = 'CHJCM' AND m.DMND_ETAT_DEMANDE = 'V' => 1
@@ -37,6 +40,7 @@ Nouveau juge › Date de l'acte = 2022-03-02
 Décision › Type de décision = OPCHJ6
 Décision › Date prévue = 2022-03-10
 Décision › Juge de la décision =
+Décision › Greffier de la décision =
 Décision › Nature doc GED = ORDONNANCE
 Décision › Nom déposant GED = Greffe du banc
 ---

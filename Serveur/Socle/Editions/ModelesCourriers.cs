@@ -25,6 +25,8 @@ public sealed class RefusModeleCourrier(int statut, string motif) : Exception(mo
 /// repetes « {~ etape ~ {¤ operation ¤ … ¤} ~} » (<see cref="MoteurModelesHtml"/>, qui la remplit). L'ecran modifie CE texte, sans le traduire dans un
 /// autre format : ce que l'agent ne touche pas garde ses styles, ses tableaux et ses images, et les 897 modeles lisibles s'ouvrent tous.
 ///
+/// CREER UN COURRIER : <see cref="CourriersNeufs"/>.
+///
 /// CE QUI S'ENREGISTRE : une version par enregistrement (edi.VersionModele, EDI-075), jamais modifiee ni supprimee ; la version 1 est le modele repris de
 /// RIG v2, qui reste dans v2.GED_RIG. La V3 fabrique ses courriers avec la derniere (<see cref="MoteurModelesHtml.ModeleAsync"/>) ; RIG v2, pendant la
 /// beta, garde le sien.
@@ -186,9 +188,20 @@ public sealed partial class ModelesCourriers
         await using (var cmd = new SqlCommand("SELECT CodeMaquette, MAX(Numero), MAX(EnregistreLe) FROM edi.VersionModele GROUP BY CodeMaquette", cn))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) versions[r.GetString(0)] = (r.GetInt32(1), r.GetDateTime(2));
-        return [.. (await MoteurModelesHtml.ListerAsync(cn, ct)).Select(m => versions.TryGetValue(m.Code, out var v)
-            ? new ModeleCourrierResume(m.Code, m.Libelle, m.Editions, v.Numero, v.Le)
-            : new ModeleCourrierResume(m.Code, m.Libelle, m.Editions, MoteurModelesHtml.Origine, null))];
+        var editions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        await using (var cmd = new SqlCommand("SELECT DMNED_CODE_MAQUETTE, COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = @p GROUP BY DMNED_CODE_MAQUETTE", cn))
+        {
+            cmd.Parameters.Add("@p", SqlDbType.VarChar, 40).Value = CourriersNeufs.Processus;
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct)) if (!r.IsDBNull(0)) editions[r.GetString(0).Trim()] = r.GetInt32(1);
+        }
+        // Ceux que le greffe a crees d'abord : il vient les ecrire, et les 896 autres se cherchent.
+        return [.. (await CourriersNeufs.ListerAsync(cn, null, null, ct)).OrderBy(n => n.Retire)
+                       .Select(n => new ModeleCourrierResume(n.Code, n.Libelle, editions.GetValueOrDefault(n.Code), versions.TryGetValue(n.Code, out var v) ? v.Numero : MoteurModelesHtml.Origine,
+                                                             versions.TryGetValue(n.Code, out var w) ? w.Le : n.CreeLe, n.Entite, n.Retire)),
+                .. (await MoteurModelesHtml.ListerAsync(cn, ct)).Select(m => versions.TryGetValue(m.Code, out var v)
+                       ? new ModeleCourrierResume(m.Code, m.Libelle, m.Editions, v.Numero, v.Le)
+                       : new ModeleCourrierResume(m.Code, m.Libelle, m.Editions, MoteurModelesHtml.Origine, null))];
     }
 
     /// <summary>Un modele ouvert, a sa version <paramref name="version"/> (null : la derniere) ; null s'il est inconnu.</summary>
@@ -196,18 +209,23 @@ public sealed partial class ModelesCourriers
     {
         code = code.Trim();
         if (await MoteurModelesHtml.ModeleAsync(cn, code, ct, version) is not { } m) return null;
-        var versions = await VersionsAsync(cn, code, ct);
+        var neuf = await CourriersNeufs.LireAsync(cn, code, ct);
+        var versions = await VersionsAsync(cn, code, neuf, ct);
         var libelle = (await MoteurModelesHtml.LibelleAsync(cn, code, ct)) ?? code;
         var elements = await MoteurModelesHtml.ElementsAsync(cn, ct);
         var coupe = Couper(m.Corps);
         return new ModeleDeCourrier(code, libelle, Styles(m.Corps), ReglesCourriels.Assainir(coupe.Corps), version ?? versions[^1].Numero, versions[^1].Numero, [.. versions],
             Images(m, [m.Corps, m.Entete ?? ""]), [.. elements.Values.Where(e => EstImage(e.NomFichier)).Select(e => new ImageCourrier(e.Reference, Adresse(e.NomFichier, e.Octets)))],
-            [.. await DossiersAsync(cn, code, ct)], peutModifier);
+            [.. await DossiersAsync(cn, code, neuf, ct)], peutModifier, neuf?.Entite, neuf?.Retire ?? false);
     }
 
-    private static async Task<List<VersionModeleCourrier>> VersionsAsync(SqlConnection cn, string code, CancellationToken ct)
+    private static async Task<List<VersionModeleCourrier>> VersionsAsync(SqlConnection cn, string code, CourriersNeufs.Neuf? neuf, CancellationToken ct)
     {
-        var versions = new List<VersionModeleCourrier> { new(MoteurModelesHtml.Origine, "RIG v2", null, "le modèle repris de RIG v2") };
+        var versions = new List<VersionModeleCourrier>
+        {
+            neuf is null ? new(MoteurModelesHtml.Origine, "Modèle d'origine", null, "le texte de départ, repris tel quel")
+                         : new(MoteurModelesHtml.Origine, neuf.Auteur, neuf.CreeLe, neuf.CodeOrigine is { } o ? $"courrier créé en copiant « {o} »" : "courrier créé depuis une page blanche"),
+        };
         await using var cmd = new SqlCommand("""
             SELECT v.Numero, LTRIM(RTRIM(ISNULL(c.Prenom, N'') + N' ' + ISNULL(c.Nom, N''))), v.EnregistreLe, v.Resume
             FROM edi.VersionModele AS v JOIN soc.Compte AS c ON c.Id = v.IdCompte WHERE v.CodeMaquette = @c ORDER BY v.Numero
@@ -219,8 +237,8 @@ public sealed partial class ModelesCourriers
     }
 
     /// <summary>De vraies editions du modele, dont les donnees se lisent (gardees en GED par RIG v2, sinon extraites par la V3 : celles-ci sont essayees,
-    /// une affaire absente de la base n'en rend pas).</summary>
-    private static async Task<List<DossierCourrier>> DossiersAsync(SqlConnection cn, string code, CancellationToken ct)
+    /// une affaire absente de la base n'en rend pas). Un courrier cree dans l'application se remplit aussi avec les derniers dossiers de son genre.</summary>
+    private static async Task<List<DossierCourrier>> DossiersAsync(SqlConnection cn, string code, CourriersNeufs.Neuf? neuf, CancellationToken ct)
     {
         var dossiers = new List<DossierCourrier>();
         foreach (var (id, destinataire, demande, le, garde) in await MoteurModelesHtml.EditionsDuModeleAsync(cn, code, DossiersMax * 3, ct))
@@ -228,14 +246,15 @@ public sealed partial class ModelesCourriers
             if (dossiers.Count == DossiersMax) break;
             if (!garde && (await MoteurModelesHtml.EditionAsync(cn, id, ct) is not { } e || await MoteurModelesHtml.DonneesAsync(cn, e, ct) is null)) continue;
             var nom = destinataire.Split(['\r', '\n', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
-            dossiers.Add(new DossierCourrier(id, nom ?? "sans destinataire", demande, le));
+            dossiers.Add(new DossierCourrier(DossierCourrier.PrefixeEdition + id.ToString(CultureInfo.InvariantCulture), nom ?? "sans destinataire", demande, le));
         }
+        if (neuf is not null && dossiers.Count < DossiersMax) dossiers.AddRange(await CourriersNeufs.ProposerAsync(cn, neuf.Entite, null, DossiersMax - dossiers.Count, ct));
         return dossiers;
     }
 
     // --- Le remplissage ---------------------------------------------------------------------------------------------
 
-    /// <summary>Le modele, avec le corps que l'agent est en train d'ecrire, rempli avec chaque edition demandee ; sans edition : une lettre dont les
+    /// <summary>Le modele, avec le corps que l'agent est en train d'ecrire, rempli avec chaque dossier demande ; sans dossier : une lettre dont les
     /// champs gardent leur nom, a l'heure du greffe (<paramref name="maintenant"/>). Le corps recu n'est enregistre nulle part.</summary>
     public static async Task<LettreRemplie[]> RemplirAsync(SqlConnection cn, DemandeRemplissage d, DateTime maintenant, CancellationToken ct)
     {
@@ -248,39 +267,52 @@ public sealed partial class ModelesCourriers
             var c = Couper(m.Corps);
             m = m with { Corps = c.Avant + ReglesCourriels.Assainir(corps) + c.Apres };
         }
-        if (d.Editions.Length == 0)
+        if (d.Dossiers.Length == 0)
         {
             var greffe = new MoteurModelesHtml.Contexte(await MoteurModelesHtml.GreffeAsync(cn, ct),
                 new Dictionary<string, string> { ["ADRESSE_POSTALE_DESTINATAIRE"] = "[adresse du destinataire]", ["DESIGNATION_DESTINATAIRE"] = "[destinataire]" },
                 await MoteurModelesHtml.ElementsAsync(cn, ct), null, false, maintenant);
-            return [Lettre(0, m, MoteurModelesHtml.SansDossier(m, greffe), [])];
+            return [Lettre("", m, MoteurModelesHtml.SansDossier(m, greffe), [])];
         }
         var lettres = new List<LettreRemplie>();
         MoteurModelesHtml.Contexte? commun = null;
-        foreach (var id in d.Editions.Distinct().Take(DossiersMax))
+        var neuf = await CourriersNeufs.LireAsync(cn, code, ct);
+        foreach (var cle in d.Dossiers.Distinct(StringComparer.Ordinal).Take(DossiersMax))
         {
-            if (await MoteurModelesHtml.EditionAsync(cn, id, ct) is not { } e || !string.Equals(e.Maquette, code, StringComparison.OrdinalIgnoreCase))
+            if (await EditionAsync(cn, cle, neuf, maintenant, ct) is not { } e || !string.Equals(e.Maquette, code, StringComparison.OrdinalIgnoreCase))
             {
-                lettres.Add(new LettreRemplie(id, $"L'édition {id} n'est pas un courrier de ce modèle.", "", null, [], []));
+                lettres.Add(new LettreRemplie(cle, "Ce dossier n'a pas de courrier de ce modèle.", "", null, [], []));
                 continue;
             }
             if (await MoteurModelesHtml.DonneesAsync(cn, e, ct) is not { } flux)
             {
-                lettres.Add(new LettreRemplie(id, "Les données de ce dossier ne sont plus dans la base.", "", null, [], []));
+                lettres.Add(new LettreRemplie(cle, "Les données de ce dossier ne sont plus dans la base.", "", null, [], []));
                 continue;
             }
             // A la date du courrier, comme RIG v2 l'a ecrit : « (Date) » d'un vrai dossier n'est pas celle d'aujourd'hui.
             commun = await MoteurModelesHtml.ContexteAsync(cn, e, MoteurModelesHtml.DateDuCourrier(e), ct, commun);
-            lettres.Add(Lettre(id, m, MoteurModelesHtml.Remplir(m, flux, commun), Champs(flux)));
+            lettres.Add(Lettre(cle, m, MoteurModelesHtml.Remplir(m, flux, commun), Champs(flux)));
         }
         return [.. lettres];
     }
 
-    private static LettreRemplie Lettre(int edition, MoteurModelesHtml.Modele m, (string Corps, string? Entete, List<MoteurModelesHtml.Fichier> Fichiers) f, ChampDossier[] champs)
+    /// <summary>L'edition que designe une cle : un courrier deja demande, ou celui qu'on ecrirait depuis ce dossier (un courrier cree dans l'application).</summary>
+    private static async Task<MoteurModelesHtml.Edition?> EditionAsync(SqlConnection cn, string cle, CourriersNeufs.Neuf? neuf, DateTime maintenant, CancellationToken ct)
+    {
+        if (cle.Length < 2 || !int.TryParse(cle.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return null;
+        return cle[..1] switch
+        {
+            DossierCourrier.PrefixeEdition => await MoteurModelesHtml.EditionAsync(cn, id, ct),
+            DossierCourrier.PrefixeDossier when neuf is not null => await CourriersNeufs.EditionDuDossierAsync(cn, neuf, id, maintenant, ct),
+            _ => null,
+        };
+    }
+
+    private static LettreRemplie Lettre(string dossier, MoteurModelesHtml.Modele m, (string Corps, string? Entete, List<MoteurModelesHtml.Fichier> Fichiers) f, ChampDossier[] champs)
     {
         // Les images du modele suivent l'ouverture (ModeleDeCourrier.Images) ; ici, celles que la fusion a posees (logo, sceau).
         var duModele = m.Fichiers.Select(x => x.Nom).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return new LettreRemplie(edition, null, CodesCarres(ReglesCourriels.Assainir(Couper(f.Corps).Corps)),
+        return new LettreRemplie(dossier, null, CodesCarres(ReglesCourriels.Assainir(Couper(f.Corps).Corps)),
             f.Entete is null ? null : CodesCarres(ReglesCourriels.Assainir(Couper(f.Entete).Corps)),
             [.. f.Fichiers.Where(x => !duModele.Contains(x.Nom) && EstImage(x.Nom)).Select(x => new ImageCourrier(x.Nom, Adresse(x.Nom, x.Octets)))], champs);
     }

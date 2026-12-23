@@ -64,6 +64,9 @@ internal static partial class Programme
         }
         Console.WriteLine($"Base V3 : {dev.Serveur} / {dev.BaseV3} (greffe {dev.Greffe}) ; documents V2 : RIG_DEV (SQL-DEV\\DEV), lecture seule.");
         if (SerieModelesHtml) return await SerieAsync(v3, v2, sortie);
+        if (ArgumentDonnees is not null) return await DonneesDesModelesAsync(v3, v2, sortie);
+        if (ArgumentFlux is not null) return await MontrerFluxAsync(v3, v2);
+        if (SeulementCandidats) return await CandidatsPourLaCopieAsync(v2);
         if (SeulementDocumentsWord) return await SeulementDocumentsWordAsync(v3, v2, sortie);
         if (SerieProcessus) return await SerieProcessusAsync(v3, v2, sortie);
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }

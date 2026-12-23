@@ -67,7 +67,7 @@ import { appeler, ecouter } from '../pont'
 import { useConsultation } from './commandesWeb/Consultation'
 import { Coordonnees, type CoordonneesCw } from './commandesWeb/Coordonnees'
 import { ConfirmationDecision, DecisionCertificat, type DecisionCw } from './commandesWeb/Decisions'
-import { Saisie, useSession, type Geste, type PontDeSession } from '../session'
+import { Saisie, useSession, type Geste, type PontDeSession, type VueDeSession } from '../session'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import type { ContexteDossierVue, EditionFigee, LigneEdition, SuggestionsEditions } from '../plan/types'
 import { toucheDeRecherche } from '../plan/clavier'
@@ -255,8 +255,7 @@ export interface PanneauCw {
   decision?: DecisionCw | null
   passageReussi?: boolean | null
 }
-export interface VueCommandesWeb {
-  session: string
+export interface VueCommandesWeb extends VueDeSession {
   tuiles: TuileCw[]
   rapide: string
   rechercheOuverte: boolean
@@ -292,6 +291,7 @@ const EcritUneCommande: ReadonlySet<string> = new Set([
 ])
 const pont: PontDeSession<VueCommandesWeb> = {
   ouvrir: () => appeler<VueCommandesWeb>('EcranCommandesWeb.Ouvrir'),
+  rouvrir: (saisie) => appeler<VueCommandesWeb>('EcranCommandesWeb.Rouvrir', saisie),
   agir: (session, geste, valeur) => appeler<VueCommandesWeb>('EcranCommandesWeb.Agir', session, geste, valeur),
   fermer: (session) => appeler<void>('EcranCommandesWeb.Fermer', session),
   finit: (geste, vue) => EcritUneCommande.has(geste) && vue.message?.severite === 'succes',
@@ -1068,7 +1068,7 @@ export interface ProprietesEcranCommandesWeb {
 }
 
 export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWeb) {
-  const [vue, geste] = useSession(pont)
+  const [vue, geste, reprise] = useSession(pont)
   const { bascule, sortant } = useBascule(vue?.panneau ?? null)
   const deplacement = useDeplacement(vue)
   // Largeur de la liste choisie a la poignee (px), null = celle d'origine (26 %).
@@ -1082,15 +1082,16 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
   // Ouvert depuis une affaire : des que la session repond, ses commandes sont
   // cherchees par son SIREN (critere « SIREN » puis « Rechercher », les gestes de
   // l'agent). Une seule fois : ensuite, les criteres sont les siens. Sans SIREN
-  // (affaire de test), la liste reste celle de l'accueil.
+  // (affaire de test), la liste reste celle de l'accueil. Rouvert avec une
+  // commande preparee, chercher la refermerait : ses criteres reviennent.
   const preRempli = useRef(false)
   const ouverte = vue !== null
   useEffect(() => {
-    if (!ouverte || dossier === null || dossier.siren.length === 0 || preRempli.current) return
+    if (!ouverte || dossier === null || dossier.siren.length === 0 || preRempli.current || reprise) return
     preRempli.current = true
     geste('Texte', { champ: 'SirenCherche', valeur: dossier.siren })
     geste('Rechercher')
-  }, [ouverte, dossier, geste])
+  }, [ouverte, dossier, geste, reprise])
 
   // La passe de l'automate lancee tourne sur le serveur : tant qu'elle est en cours, l'ecran relit son etat ; a sa fin, le pont relit
   // tuiles, statistiques et tableau, et la vue ne la dit plus en cours.
@@ -1196,7 +1197,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
   return (
     <>
     <StyleIllustrations />
-    <div className="rig-tcw">
+    <div className="rig-tcw" data-saisie-tenue="">
       {/* La barre des listes : chaque frappe filtre tuiles et liste. « Filtres » ouvre la recherche detaillee (type, periode…).
           L'infobulle de la loupe de NéoRIG (Filtre_Saisie_Infobulle, PR 1951), au mot près : la syntaxe est lue par
           Metier/RechercheParElements.cs (Criteres) ; en base, le serveur la cherche dans toute la base (LectureCommandesWeb.cs).

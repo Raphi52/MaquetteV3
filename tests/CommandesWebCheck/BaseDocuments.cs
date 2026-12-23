@@ -463,7 +463,18 @@ internal static class BancDocuments
                    && Doc(coupee, "État d'endettement") is { Imprimer: true, Imprimante: "IMP_B" }
                    && Doc(choisie, "État d'endettement") is { Imprimer: true, Imprimante: "IMP_A" } && Doc(choisie, "Lettre d'accompagnement") is { Imprimante: "IMP_A" },
                 $"pont : couper l'impression est refuse en clair (« {coupee.Message?.Texte} ») ; l'imprimante tapee sur une ligne vaut pour la commande");
+            // LE PROGRAMME FERME PUIS ROUVERT (plan-faba250a, lot 7) : le dossier retenu, le Courriel allume et l'imprimante tapee reviennent, et
+            // c'est la session ROUVERTE qui valide.
+            JsonElement Reprise(SaisieDeSession? saisie) => JsonSerializer.SerializeToElement(saisie ?? new(new { }), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            var rouverte = await EcranCommandesWeb.RouvrirAsync(client, Greffe, Reprise(choisie.Saisie));
+            Exiger(rouverte.Panneau?.Rapprochement?.Retenue is { Code.Length: > 0 } r1 && r1.Code == choisie.Panneau?.Rapprochement?.Retenue?.Code
+                   && Doc(rouverte, "État d'endettement") is { EnvoiParMail: true, Imprimante: "IMP_A" } && Doc(rouverte, "Lettre d'accompagnement") is { EnvoiParMail: false }
+                   && await Etat_(3180405) != "V" && Reprise(rouverte.Saisie).GetRawText() == Reprise(choisie.Saisie).GetRawText(),
+                $"reprise : le dossier, le Courriel et l'imprimante reviennent, rien n'est valide tout seul ({rouverte.Panneau?.Rapprochement?.Retenue?.Code}, « {rouverte.Message?.Texte} »)");
+            EcranCommandesWeb.Fermer(vue.Session);
+            vue = rouverte;
             var validee =await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Decider", V("Valider"));
+            Exiger(validee.Saisie is null, "reprise : validee, il n'y a plus rien a garder");
             var editionsH = await Editions(3180405);
             Exiger(validee.Message is { Severite: "succes" } && await Etat_(3180405) == "V"
                    && string.Join(" / ", editionsH) == $"EFORMA1_3_IMP|(null)|(null)|IMP_A|FILE_BANC|{neuf}|1|IMP_A / LOT2_ETAT_END_RSM|RCS|{Defaut}|IMP_A|FILE_BANC|{neuf}|1|-"

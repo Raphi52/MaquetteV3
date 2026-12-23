@@ -230,6 +230,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_XAFF: 'feuille-plus',
   PROC_CJUD: 'liste-plus',
   PROC_MJUD: 'carre-stylo',
+  PROC_OPE: 'marteau',
   PROC_MESIN: 'chronometre',
   PROC_GEDJUD: 'archive',
   PROC_VTRID: 'portable',

@@ -886,7 +886,7 @@ internal sealed partial class FluxInscriptions
     {
         if (id is not int n) return "";
         var cle = separateur + n.ToString(CultureInfo.InvariantCulture);
-        return _adresses.TryGetValue(cle, out var a) ? a : _adresses[cle] = await FluxEditionsRcs.AdresseSurLignesAsync(_cn, n, _ct, separateur);
+        return _adresses.TryGetValue(cle, out var a) ? a : _adresses[cle] = await FluxEditionsRcs.AdresseMultiLignesAsync(_cn, n, _ct, separateur);
     }
 
     private async Task<Ligne?> UneAsync(string sql, object? valeur = null, params (string Nom, object Valeur)[] autres) => (await LignesAsync(sql, valeur, autres)).FirstOrDefault();

@@ -307,7 +307,8 @@ describe('GED judiciaire', () => {
     fireEvent.click(screen.getByText('Piece 2'))
     cliquer('Modifier le document')
     fireEvent.change(libelleModif(), { target: { value: 'corrigé deux' } })
-    expect(poste.garde()).not.toMatch(/Piece|lu 1|lu 2/)
+    expect(poste.garde()).not.toMatch(/Piece/)
+    expect(poste.garde()!.match(/lu [12]/g)).toEqual(['lu 1', 'lu 2'])   // ce que l'agent avait sous les yeux du champ touche, seul
     const modifier = geste()
     poste.ouvrir(reponses([doc(1), doc(2, { codeNature: 'CC' })], { 'EcranGedJud.Modifier': modifier }))
     await waitFor(() => expect(libelleModif().value).toBe('corrigé deux'))

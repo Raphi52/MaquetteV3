@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace RigV3Desktop.Pont;
 
@@ -32,7 +33,7 @@ public sealed record VueActualites(string Session, string Titre, string Message,
                                    string CompteRendu, string StatutRendu, string CheminPartage,
                                    LigneActualite[] Liste, string SourceV2 = "", string Mode = "demo",
                                    string? MotifLecture = null, string Edition = "ajout", string Du = "", string Au = "",
-                                   string Lien = "", bool Activee = true);
+                                   string Lien = "", bool Activee = true, SaisieDeSession? Saisie = null);
 
 /// <summary>
 /// Pont de l'ecran PROC_ACTUALITES (web/src/ecrans/EcranActualites.tsx) : la
@@ -57,6 +58,14 @@ public static partial class EcranActualites
         return session.Vue(Sessions.Ouvrir(session));
     }
 
+    /// <summary>Rouvre une session avec l'actualite que l'agent ecrivait quand le programme s'est ferme.</summary>
+    public static VueActualites Rouvrir(DepotActualites depot, JsonElement reprise)
+    {
+        var session = new SessionActualites(depot);
+        session.Reposer(reprise);
+        return session.Vue(Sessions.Ouvrir(session));
+    }
+
     /// <summary>Le geste sur le fichier partage seul (tests/ActualitesCheck le joue directement).</summary>
     public static VueActualites Agir(string session, string geste, JsonElement valeur)
     {
@@ -68,6 +77,14 @@ public static partial class EcranActualites
     [JSInvokable("EcranActualites.Fermer")]
     public static void Fermer(string session) => Sessions.Fermer(session);
 }
+
+/// <summary>Ce que l'agent a ecrit, garde a la fermeture du programme : les champs qui different de la saisie de depart (titre, message, type,
+/// auteur, jours, du, au, lien), et l'actualite qu'il modifiait ou dupliquait (<paramref name="Edition"/>, <paramref name="Id"/>) -- relue
+/// en base a la reprise.</summary>
+public sealed record SaisieActualite(
+    Dictionary<string, string> Champs,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Edition = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Id = null);
 
 /// <summary>
 /// L'etat de l'ecran des actualites : le @code d'EcranActualites.razor, deplace
@@ -98,13 +115,88 @@ public sealed partial class SessionActualites
     {
         Depot = depot;
         Recharger();
+        Departir();
+    }
+
+    // ---- ce que l'agent ecrit, garde a la fermeture du programme (plan-faba250a, lot 7)
+
+    /// <summary>Le formulaire tel qu'il s'est ouvert : ce qui en differe est a l'agent.</summary>
+    private Dictionary<string, string> Depart = [];
+    /// <summary>Le formulaire apres la derniere publication, qui laisse le type, la signature et la duree : ce n'est plus une saisie.</summary>
+    private Dictionary<string, string> Enregistre = [];
+    /// <summary>La saisie telle que la page l'a rendue, quand la base n'a pas pu etre relue : gardee, jamais perdue.</summary>
+    private SaisieDeSession? EnAttente;
+
+    private void Departir() => Enregistre = Depart = Champs();
+
+    private Dictionary<string, string> Champs()
+    {
+        var v = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["titre"] = Titre, ["message"] = Message, ["type"] = Type, ["auteur"] = Auteur, ["jours"] = Jours.ToString(CultureInfo.InvariantCulture),
+        };
+        ChampsBranches(v);
+        return v;
+    }
+
+    /// <summary>Les champs, l'edition en cours et la reprise d'une session branchee (Pont/EcranActualitesBase.cs).</summary>
+    partial void ChampsBranches(Dictionary<string, string> champs);
+    partial void EditionBranchee(ref SaisieActualite saisie);
+    partial void RetrouverBranchee(SaisieActualite saisie, ref string? avis, ref bool attendre);
+    partial void TitresBranches(ref IEnumerable<string> titres);
+    partial void PoserChampsBranches(IReadOnlyDictionary<string, string> champs);
+
+    private SaisieDeSession? SaisieEnCours()
+    {
+        if (EnAttente is not null) return EnAttente;
+        var champs = Champs();
+        if (champs.All(c => Enregistre.GetValueOrDefault(c.Key) == c.Value)) return null;
+        var saisie = new SaisieActualite(champs.Where(c => Depart.GetValueOrDefault(c.Key) != c.Value).ToDictionary());
+        EditionBranchee(ref saisie);
+        return new(saisie);
+    }
+
+    /// <summary>Repose dans le formulaire ce que l'agent avait ecrit. Rien n'est publie ; « Publier » parti sans reponse se verifie dans la liste.</summary>
+    internal void Reposer(JsonElement reprise)
+    {
+        var (saisie, _, envoi) = SaisieDeSession.Lire<SaisieActualite, object>(reprise);
+        string? avis = null;
+        var attendre = false;
+        RetrouverBranchee(saisie, ref avis, ref attendre);
+        if (attendre) EnAttente = SaisieDeSession.Telle(reprise);
+        else PoserChamps(saisie.Champs);
+        if (envoi is not null && !attendre)
+        {
+            var titres = Liste.Select(a => a.Titre);
+            TitresBranches(ref titres);
+            avis = avis is not null ? $"{avis} « {envoi} » était parti quand RIG s'est fermé : c'est peut-être votre propre correction."
+                : saisie.Edition is null && titres.Contains(Titre.Trim(), StringComparer.Ordinal)
+                    ? $"« {Titre.Trim()} » est déjà dans la liste : votre publication était partie quand RIG s'est fermé. Ne la publiez pas une seconde fois."
+                    : $"« {envoi} » était parti quand RIG s'est fermé, mais la liste ne le montre pas : relisez-la avant de recommencer.";
+        }
+        (Compte_rendu, StatutRendu) = (avis ?? string.Empty, avis is null ? "ok" : "alerte");
+    }
+
+    private void PoserChamps(IReadOnlyDictionary<string, string> champs)
+    {
+        // Le type d'abord : sans serveur, il repositionne la duree, que l'agent a pu changer ensuite.
+        if (champs.TryGetValue("type", out var type))
+        {
+            if (Depot is not null && TypeActualite.Tous.FirstOrDefault(t => t.Code == type) is { } connu) ChoisirType(connu);
+            else if (Depot is null) Type = type;
+        }
+        if (champs.TryGetValue("titre", out var titre)) Titre = titre;
+        if (champs.TryGetValue("message", out var message)) Message = message;
+        if (champs.TryGetValue("auteur", out var auteur)) Auteur = auteur;
+        if (champs.TryGetValue("jours", out var texte) && int.TryParse(texte, NumberStyles.Integer, CultureInfo.InvariantCulture, out var jours)) Jours = jours;
+        PoserChampsBranches(champs);
     }
 
     internal VueActualites Vue(string session)
     {
         VueActualites? branchee = null;
         VueBranchee(session, ref branchee);
-        return branchee ?? new(
+        return (branchee ?? new(
             session, Titre, Message, Type, Auteur,
             Jours.ToString(CultureInfo.InvariantCulture),
             !string.IsNullOrWhiteSpace(Titre),
@@ -114,7 +206,7 @@ public sealed partial class SessionActualites
                     b.Fiche.Filet, b.Fiche.Libelle, b.Titre, b.Message, b.Auteur, b.Horodatage,
                     b.Expire is null ? "—" : b.Expire.Value.ToString("dd/MM"), IdsExemples.Contains(b.Id)))
                  .ToArray(),
-            SourceV2);
+            SourceV2)) with { Saisie = SaisieEnCours() };
     }
 
     /// <summary>La vue d'une session branchee (Pont/EcranActualitesBase.cs) ; absente du banc qui compile ce fichier seul.</summary>
@@ -127,6 +219,8 @@ public sealed partial class SessionActualites
 
     internal void Agir(string geste, JsonElement valeur)
     {
+        // L'agent reecrit : ce qui n'avait pas pu etre relu ne prime plus sur ce qu'il fait.
+        if (geste is not "Retirer") EnAttente = null;
         switch (geste)
         {
             case "Titre": Titre = Texte(valeur); break;
@@ -198,9 +292,15 @@ public sealed partial class SessionActualites
             Publie: maintenant,
             Expire: Jours > 0 ? maintenant.AddDays(Jours) : null,
             Type: Type));
-        Ecrire("Actualite publiee : elle s'affichera sur l'accueil des postes.");
+        // Un echec garde le texte : rien n'est parti, l'agent le renvoie sans le retaper.
+        if (!Ecrire("Actualite publiee : elle s'affichera sur l'accueil des postes."))
+        {
+            Liste.RemoveAt(0);
+            return;
+        }
         Titre = string.Empty;
         Message = string.Empty;
+        Enregistre = Champs();
     }
 
     private void Retirer(Actualite b)
@@ -211,18 +311,20 @@ public sealed partial class SessionActualites
 
     // L'echec d'ecriture ne se tait pas : sans ce retour, le redacteur croit
     // avoir preveni tout le greffe alors que rien n'est parti.
-    private void Ecrire(string reussite)
+    private bool Ecrire(string reussite)
     {
         if (Depot!.Ecrire(Liste))
         {
             Compte_rendu = reussite;
             StatutRendu = "ok";
+            return true;
         }
         else
         {
             Compte_rendu = "ECHEC : la source partagee n'a pas pu etre ecrite. "
                          + "Rien n'est parti vers les autres postes.";
             StatutRendu = "alerte";
+            return false;
         }
     }
 }

@@ -22,8 +22,10 @@ export function programme(ecran: ReactElement) {
     garde,
     /** Tout ce qui est commence est garde (ni champ suivi par la page, ni brouillon hors garde). */
     entiere: () => saisie.entiere(),
-    ouvrir(reponses: Parameters<typeof installerFauxPont>[0]) {
-      const contenu = garde()
+    /** `relire` : ce que la base rend de ce qui etait garde, s'il n'est plus le meme (une saisie d'une version precedente). */
+    ouvrir(reponses: Parameters<typeof installerFauxPont>[0], relire: (contenu: string) => string = (c) => c) {
+      const depose = garde()
+      const contenu = depose === null ? null : relire(depose)
       quitter()
       cleanup()
       saisie = new SaisieDeLEcran(contenu === null ? undefined : { ecran: 'ecran', contexte: '', contenu, le: '2026-12-22T14:05:00' })

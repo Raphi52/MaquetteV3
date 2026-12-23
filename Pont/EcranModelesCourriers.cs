@@ -20,9 +20,12 @@ public sealed record VueLettresRemplies(string? Message, LettreRemplie[] Lettres
 /// <summary>Ce qu'est devenu un enregistrement : le message a montrer, et la version creee s'il a reussi.</summary>
 public sealed record ResultatVersionCourrier(bool Ok, string Message, VersionEnregistree? Version);
 
+/// <summary>Ce qu'est devenue la creation ou le retrait d'un courrier : le message a montrer, et son code s'il a ete cree.</summary>
+public sealed record ResultatCourrierNeuf(bool Ok, string Message, string? Code = null);
+
 /// <summary>
 /// Pont de l'ecran « Modèles de courriers » (web/src/ecrans/EcranModelesCourriers.tsx), ecran NEUF de la V3 (conv-3050, conv-3072) : les courriers du greffe se
-/// modifient dans l'application, sans Word. Les modeles, leurs versions et les vrais dossiers viennent du serveur (RoutesModelesCourriers,
+/// modifient, et se creent, dans l'application, sans Word. Les modeles, leurs versions et les vrais dossiers viennent du serveur (RoutesModelesCourriers,
 /// Serveur/Socle/Editions/ModelesCourriers.cs) ; l'enregistrement y est reserve a la fonction MAQUETTE. Sans RIGV3_SERVEUR, l'ecran le dit : un modele est une
 /// donnee du greffe, il n'y en a pas d'exemple dans le code.
 /// L'ecran est la feuille imprimee (demande du 21/12/2026 : « ce que j'ai a l'ecran doit ressembler exactement a ce qui va sortir de l'imprimante ») ;
@@ -52,8 +55,23 @@ public static class EcranModelesCourriers
     }
 
     [JSInvokable("EcranModelesCourriers.Remplir")]
-    public static Task<VueLettresRemplies> Remplir(string code, string? corps, int[] editions)
-        => RemplirAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, new DemandeRemplissage(code, corps, editions));
+    public static Task<VueLettresRemplies> Remplir(string code, string? corps, string[] dossiers)
+        => RemplirAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, new DemandeRemplissage(code, corps, dossiers));
+
+    /// <summary>Les dossiers du greffe que ce numero ou ce nom designe, pour remplir un courrier cree dans l'application ; null si le serveur ne repond pas.</summary>
+    [JSInvokable("EcranModelesCourriers.Dossiers")]
+    public static async Task<DossierCourrier[]?> Dossiers(string code, string recherche)
+    {
+        if (ClientServeur.Actif is not { } serveur || SessionAgent.CodeGreffe is not { Length: > 0 } greffe) return null;
+        try { return await serveur.LireAsync<DossierCourrier[]>(RoutesModelesCourriers.Pour(RoutesModelesCourriers.Dossiers, greffe, code) + "&recherche=" + Uri.EscapeDataString(recherche ?? "")); }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException) { return null; }
+    }
+
+    [JSInvokable("EcranModelesCourriers.Creer")]
+    public static Task<ResultatCourrierNeuf> Creer(SaisieCourrierNeuf saisie) => CreerAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, saisie);
+
+    [JSInvokable("EcranModelesCourriers.Retirer")]
+    public static Task<ResultatCourrierNeuf> Retirer(string code, bool retire) => RetirerAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, new SaisieRetraitCourrier(code, retire));
 
     [JSInvokable("EcranModelesCourriers.Enregistrer")]
     public static Task<ResultatVersionCourrier> Enregistrer(SaisieVersionModele saisie) => EnregistrerAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, saisie);
@@ -96,6 +114,28 @@ public static class EcranModelesCourriers
             return new(true, $"Version {v.Numero} enregistrée." + (autres == 0 ? "" : $" Le passage commun est changé aussi dans {autres} autre{(autres > 1 ? "s" : "")} modèle{(autres > 1 ? "s" : "")}."), v);
         }
         catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException) { return new(false, "Rien n'est enregistré : " + Motif(serveur, e), null); }
+    }
+
+    public static async Task<ResultatCourrierNeuf> CreerAsync(ClientServeur? serveur, string? greffe, SaisieCourrierNeuf saisie)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe)) return new(false, "Aucun serveur n'est branché : aucun courrier n'est créé.");
+        try
+        {
+            var cree = await serveur.EnvoyerAsync<SaisieCourrierNeuf, CourrierCree>(RoutesModelesCourriers.Pour(RoutesModelesCourriers.Neufs, greffe), saisie with { Ecran = NomEcran });
+            return new(true, $"« {saisie.Libelle.Trim()} » est créé : les agents le trouvent déjà dans leurs dossiers.", cree.Code);
+        }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException) { return new(false, "Aucun courrier n'est créé : " + Motif(serveur, e)); }
+    }
+
+    public static async Task<ResultatCourrierNeuf> RetirerAsync(ClientServeur? serveur, string? greffe, SaisieRetraitCourrier saisie)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe)) return new(false, "Aucun serveur n'est branché.");
+        try
+        {
+            await serveur.EnvoyerAsync<SaisieRetraitCourrier, CourrierCree>(RoutesModelesCourriers.Pour(RoutesModelesCourriers.Retrait, greffe), saisie with { Ecran = NomEcran });
+            return new(true, saisie.Retire ? "Ce courrier est retiré : les dossiers ne le proposent plus. Les lettres déjà écrites restent." : "Ce courrier est de nouveau proposé dans les dossiers.", saisie.Code);
+        }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException) { return new(false, "Rien n'est changé : " + Motif(serveur, e)); }
     }
 
     /// <summary>Ce que l'agent lit d'un refus ou d'une panne : le motif du serveur s'il en donne un.</summary>

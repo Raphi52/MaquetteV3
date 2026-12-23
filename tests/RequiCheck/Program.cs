@@ -385,6 +385,50 @@ Geste("MasquerTraitees");
 Exiger(vue.MasquerTraitees && vue.CommandesWeb.Length == jeu.Length - 1 && vue.CommandesWeb.All(l => l.Rang != 1),
     "joue : « Masquer les traitees » la retire de la liste");
 
+// LE PROGRAMME FERME PUIS ROUVERT (plan-faba250a, lot 7) : le panier et la commande en cours reviennent.
+{
+    JsonElement Reprise(SaisieDeSession? saisie) => JsonSerializer.SerializeToElement(saisie ?? new(new { }), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    var avant = vue;
+    vue = EcranRequisitions.Ouvrir(null, null);
+    Exiger(vue.Saisie is null, "reprise : ecran neuf, rien a garder");
+    Geste("Critere", new { champ = "CritVille", valeur = "AMIENS" });
+    Geste("Rechercher");
+    Exiger(vue.Saisie is null, "reprise : chercher n'est pas saisir");
+    Geste("AjouterAuPanier", 0);
+    Geste("Article", new { champ = "NbHistorique", valeur = "2" });
+    Geste("Article", new { champ = "NomRequi", valeur = "MAITRE DURAND" });
+    Geste("Article", new { champ = "DateCnf", valeur = "2026-09-01" });
+    var cas = vue.Articles!.Cases[0].Libelle;
+    Geste("BasculerInscription", cas);
+    Geste("ChangerQteInscription", new { libelle = cas, saisie = "3" });
+    Geste("Volet", "resultats");
+    Geste("AjouterAuPanier", 1);
+    Geste("Article", new { champ = "NbDAS", valeur = "1" });
+    Geste("Volet", "panier");
+    Geste("Selectionner", 0);
+    var saisie = vue;
+    EcranRequisitions.Fermer(vue.Session);
+    vue = await EcranRequisitions.RouvrirAsync(null, null, Reprise(saisie.Saisie));
+    Exiger(saisie.Saisie is not null && vue.Session != saisie.Session && vue.NbPanier == 2 && vue.Panier.SequenceEqual(saisie.Panier)
+           && JsonSerializer.Serialize(vue.Articles) == JsonSerializer.Serialize(saisie.Articles) && vue.Volet == "panier"
+           && vue.Criteres == saisie.Criteres && Reprise(vue.Saisie).GetRawText() == Reprise(saisie.Saisie).GetRawText(),
+        $"reprise : panier, articles, commande en cours, volet et criteres reviennent (lu : {vue.NbPanier} commande(s), {vue.Panier.FirstOrDefault()?.Resume})");
+    Exiger(!Reprise(saisie.Saisie).GetRawText().Contains(saisie.Panier[0].Adresse, StringComparison.Ordinal),
+        "reprise : l'adresse lue n'est pas recopiee, la societe est relue");
+    var inconnue = Reprise(saisie.Saisie).GetRawText().Replace("\"id\":\"", "\"id\":\"PARTIE-");
+    EcranRequisitions.Fermer(vue.Session);
+    vue = await EcranRequisitions.RouvrirAsync(null, null, JsonDocument.Parse(inconnue).RootElement);
+    Exiger(vue.NbPanier == 0 && vue.Message.Contains("introuvable"), $"reprise : une societe disparue est dite, sa commande n'est pas inventee (« {vue.Message} »)");
+    EcranRequisitions.Fermer(vue.Session);
+    vue = await EcranRequisitions.RouvrirAsync(null, null, Reprise((saisie.Saisie ?? new(new { })) with { Envoi = "Terminer" }));
+    Exiger(vue.NbPanier == 2 && vue.Message.Contains("peut-être déjà enregistré"), $"reprise : « Terminer » parti sans reponse est dit, jamais rejoue (« {vue.Message} »)");
+    Geste("Supprimer", 1);
+    Geste("Supprimer", 0);
+    Exiger(vue.Saisie is null, "reprise : panier vide, plus rien a garder");
+    EcranRequisitions.Fermer(vue.Session);
+    vue = avant;
+}
+
 var gesteInconnu = false;
 try { Geste("GesteQuiNExistePas"); }
 catch (ArgumentException) { gesteInconnu = true; }

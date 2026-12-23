@@ -584,6 +584,8 @@ public sealed partial class SessionCommandesWeb
         foreach (var p in lues.Passages ?? []) Passages[p.Commande] = p;
         // Une commande au guichet garde le dossier retenu a l'ecran jusqu'a sa validation (EcranCommandesWebGuichet.cs).
         foreach (var c in Toutes.Where(c => CiblesGuichet.ContainsKey(c.Id))) c.CibleRetenue = CiblesGuichet[c.Id];
+        // ... et le type que l'agent lui a choisi : la base garde celui de sa creation jusqu'a Valider.
+        foreach (var c in Toutes.Where(EstGuichet)) if (FamillesGuichet.TryGetValue(c.Id, out var famille)) c.Famille = famille;
         foreach (var c in lignes)
         {
             Rattachements[c.Id] = (c.NumeroDemande, c.DossierDemande, c.NomDossier, c.DossierNonInscrit);
@@ -733,6 +735,7 @@ public sealed partial class SessionCommandesWeb
             return;
         }
         var suivante = TraitementCommandes.Suivante(Ordre, c);
+        OublierPreparation(c.Id);
         BandeOuverte = null;
         MotifSaisi = string.Empty;
         Selection = null;

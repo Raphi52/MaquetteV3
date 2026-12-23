@@ -292,6 +292,10 @@ internal static class EtapesInstanceV2
                 // Une edition par destinataire coche, comme celles des evenements de la meme demande (EditionsEvenement.CreerAsync ;
                 // DecouperDemandeEditionParDestinataire) : la decision n'en coche qu'un, le document interne -- RIG_DEV, D2606900627 : une edition,
                 // destinataire ENTITE « Document interne » (3 785 editions 3801_ORDO_JC1_DR pour 3 782 demandes MJUD).
+                // Ses numeros : le role seul (RIG_DEV, D2607700698 et les 608 editions de decision des MJUDS depuis 10/2025).
+                edition.Colonnes["DMNED_LES_NUMEROS"] = await RelancesRsurv.Scalaire(geste, """
+                    SELECT i.INSTN_NUM_ROLE FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE d.DCJDC_NUMERO_SOURCE = @s
+                    """, ct, new SqlParameter("@s", source)) as string;
                 foreach (var parDestinataire in EditionsEvenementV2.Decouper([edition]))
                     await EditionsEvenementV2.DeposerAsync(geste, idDemande, parDestinataire, ct);
                 deposees++;
@@ -310,7 +314,7 @@ internal static class EtapesInstanceV2
 
     /// <summary>Le juge signe-t-il en dematerialise les instances de ce type (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES, « RP;JC;08; »...) ? Le test
     /// de RIG v2 tel quel, un Contains sur le texte (OPE_PREP_DECISION.cs:484). Faux sans juge, ou sur une base sans la colonne.</summary>
-    private static async Task<bool> SigneEnDematerialiseAsync(GesteEnCours geste, int? juge, string typeInstance, CancellationToken ct)
+    internal static async Task<bool> SigneEnDematerialiseAsync(GesteEnCours geste, int? juge, string typeInstance, CancellationToken ct)
     {
         if (juge is not { } j || !(await RelancesRsurv.ColonnesAsync(geste, "v2.JUGE", ct)).Contains("JUG_SIGNATURE_DEMAT_TYPE_INSTANCES")) return false;
         return await RelancesRsurv.Scalaire(geste, "SELECT JUG_SIGNATURE_DEMAT_TYPE_INSTANCES FROM v2.JUGE WHERE JUG_ID_JUG = @j", ct,
@@ -437,7 +441,7 @@ internal static class EtapesInstanceV2
 
     /// <summary>Un avocat repertorie (la liste « Mandataire répertorié » d'OPE_MANDATAIRE.designer.cs:211 : MANDATAIRE avec un abrege, actif)
     /// par son abrege ; null s'il n'y en a pas.</summary>
-    private static async Task<(int Id, string Abrege)?> MandataireAsync(GesteEnCours geste, string abrege, CancellationToken ct)
+    internal static async Task<(int Id, string Abrege)?> MandataireAsync(GesteEnCours geste, string abrege, CancellationToken ct)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.MANDATAIRE')", ct) is null or DBNull) return null;
         var col = await RelancesRsurv.ColonnesAsync(geste, "v2.MANDATAIRE", ct);
