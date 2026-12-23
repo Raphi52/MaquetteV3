@@ -83,8 +83,10 @@ RDS retrouve l'écran **rempli**, avec la date de sa saisie et « Repartir à vi
 `src/saisies.ts`, `src/plan/ecransGardes.ts`, `Pont/SaisiesServeur.cs`) ; un écran range ce que l'agent remplit par `useBrouillon`.
 
 - **Un écran neuf est gardé ou déclaré.** `src/saisiesGardees.test.ts` rougit sur un écran de l'aiguillage qui n'est ni converti
-  (ci-dessous) ni déclaré sans saisie avec sa raison, et sur un champ tenu par `useState` qui n'est pas déclaré comme critère. La
-  page ne regarde plus les champs d'elle-même : ce qui n'est pas rangé se perd. Un écran générique n'a rien à faire, sa forme garde.
+  (ci-dessous) ni déclaré sans saisie avec sa raison, et sur un champ que `useBrouillon` ne garde pas, dans les écrans, les
+  composants, le plan de travail et l'accueil. Il remonte de la valeur montrée à ce qui la porte (`src/test/champs-saisis.ts`) :
+  un critère se déclare comme tel, une valeur qui part au C# par un geste avec l'endroit qui la garde. La page ne
+  regarde plus les champs d'elle-même : ce qui n'est pas rangé se perd. Un écran générique n'a rien à faire, sa forme garde.
 - **Quitter l'écran** (onglet fermé, ouvert pour une autre affaire) : il reste monté, caché, et revient tel quel. Sans saisie, il
   est reconstruit et relit la base.
 - **Fermer, planter, changer de serveur** : la saisie vit dans la base du greffe (`soc.SaisieEnCours`), une ligne par agent, écran
@@ -98,9 +100,11 @@ RDS retrouve l'écran **rempli**, avec la date de sa saisie et « Repartir à vi
   l'objet disparaît par un geste de l'écran (supprimé par lot), `useOublierBrouillon()` efface la sienne.
 - **Les fenêtres** : un onglet sorti a sa propre page, la saisie l'y suit. Seule reste un fichier joint : l'onglet ne sort pas, la
   page dit pourquoi, et la fenêtre qui en porte un se cache au lieu de se fermer.
-- **Une affaire et ce qui se pose dessus** : le Fil et « Signaler un défaut » ont leur saisie, même sans onglet
-  (`src/plan/saisiesAnnexes.ts`) ; Jarvitel, par `src/saisieAPart.ts`. La fiche d'informations, « Écrire un courrier », « Envoyer
-  par mail » et une tâche vivent en C# (`Pont/SaisieTenue.cs`). Fermer une de ces fenêtres garde sa saisie ; rien ne s'envoie seul.
+- **Une affaire et ce qui se pose dessus** : le Fil et « Signaler un défaut » ont leur saisie, même sans onglet, et « Compléter le
+  signalement » une par numéro de suivi (`src/plan/saisiesAnnexes.ts`) ; Jarvitel, par `src/saisieAPart.ts`. La fiche d'informations,
+  « Écrire un courrier », « Envoyer par mail », une tâche et les changements du panneau « Éditions » pas encore envoyés
+  (`Pont/PlanTravailEditions.cs`) vivent en C# (`Pont/SaisieTenue.cs`). Fermer une de ces fenêtres garde sa saisie ; rien ne
+  s'envoie seul.
 
 ### Convertir un écran fait main
 

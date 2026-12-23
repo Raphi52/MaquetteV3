@@ -373,7 +373,8 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                        hauteur={d.editionsHauteur} erreurs={d.editionsErreurs} figees={d.editionsFigees}
                        vide={d.editionsVide} avis={d.editionsAvis} suggestions={d.editionsSuggestions}
                        destinataires={d.editionsDestinataires} documents={d.editionsDocuments}
-                       affaire={{ numero: d.numero, objet: d.objet }} envois={d.editionsEnvois ?? 0} plan={plan} />
+                       affaire={{ numero: d.numero, objet: d.objet }} envois={d.editionsEnvois ?? 0}
+                       reprise={d.editionsReprise} plan={plan} />
       {/* LES RACCOURCIS d'une lettre et leur aide « ? » (lot 5, AideClavier.tsx). */}
       <RaccourcisDossier verbes={d.actions} numero={d.numero} plan={plan} copier={copier} actif={clavier} />
       {scellement.afficherSceau && (
