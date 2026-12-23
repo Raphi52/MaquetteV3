@@ -102,10 +102,10 @@ internal static partial class FluxEditionsRcs
         var montant = await ArticlesTarifaires.TtcAsync(cn, maintenant, maintenant, articles, ct);
         etape.Operation("infos DCA").Ult("COUT_DEPOT", montant == 0 ? "" : montant.ToString("00.00", FluxModelesHtml.Fr));
         await using var cmd = new SqlCommand("""
-            SELECT ISNULL(a.LibelleDeveloppe, '') FROM v2.COMPATIBILITE_FJUR_PIECE AS c JOIN v2.INSCRIT_PM AS i ON i.INSPM_FORME_JURIDIQUE_UTI = c.CODE_FORME_JURIDIQUE
+            SELECT ISNULL(a.LibelleDeveloppe, '') FROM v2.COMPATIBILITE_FJUR_PIECE AS c JOIN rcs.InscritMoral AS i ON i.FormeJuridique = c.CODE_FORME_JURIDIQUE
             LEFT JOIN rcs.TypeActe AS a ON a.Code = c.CODE_ABREGE_PIECE
-            WHERE i.INSPM_ID_DSRCS = @d AND (c.COMPATIBLE_DCA IN ('4', '6', '7') OR (c.COMPATIBLE_DCA = '5' AND EXISTS (SELECT 1 FROM v2.DIRIGEANT AS g
-                  WHERE g.DRGNT_ID_DSRCS = @d AND g.DRGNT_SUPPRIME = 0 AND g.DRGNT_FONCTION_DIRIGEANT IN ('CC', 'CCT', 'CCS')))) ORDER BY c.NUM_ORDRE
+            WHERE i.IdDossier = @d AND (c.COMPATIBLE_DCA IN ('4', '6', '7') OR (c.COMPATIBLE_DCA = '5' AND EXISTS (SELECT 1 FROM rcs.Dirigeant AS g
+                  WHERE g.IdDossier = @d AND g.EstSupprime = 0 AND g.Fonction IN ('CC', 'CCT', 'CCS')))) ORDER BY c.NUM_ORDRE
             """, cn);
         cmd.Parameters.AddWithValue("@d", dossier.Id);
         await using var lu = await cmd.ExecuteReaderAsync(ct);

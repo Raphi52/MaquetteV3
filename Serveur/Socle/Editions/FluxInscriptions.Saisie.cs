@@ -160,10 +160,10 @@ internal sealed partial class FluxInscriptions
     /// <summary>La forme juridique du débiteur n'est pas saisie : celle de la société du dernier dossier de l'entreprise, à défaut de dossier celle du non-inscrit.</summary>
     private async Task<object?> FormeDebiteurAsync(int entreprise)
         => await UneAsync("""
-            SELECT TOP (1) d.Id, (SELECT TOP (1) m.INSPM_FORME_JURIDIQUE_UTI FROM v2.INSCRIT_PM AS m WHERE m.INSPM_ID_DSRCS = d.Id) AS Forme
-            FROM rcs.Dossier AS d WHERE d.IdIdentite = @p ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 1 ELSE 2 END, d.DateImmatriculation DESC
+            SELECT TOP (1) d.Id, (SELECT TOP (1) m.FormeJuridique FROM rcs.InscritMoral AS m WHERE m.IdDossier = d.Id) AS Forme
+            FROM rcs.Dossier AS d WHERE d.Genre = 'Rcs' AND d.IdIdentite = @p ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 1 ELSE 2 END, d.DateImmatriculation DESC
             """, entreprise) is { } dossier ? dossier["Forme"]
-           : (await UneAsync("SELECT TOP (1) NINSC_FORME_JURIDIQUE_UTI AS Forme FROM v2.NON_INSCRIT WHERE NINSC_ID_RPRTR = @p ORDER BY NINSC_ID_NINSC", entreprise))?["Forme"];
+           : (await UneAsync("SELECT TOP (1) FormeJuridique AS Forme FROM rcs.NonInscrit WHERE IdIdentite = @p ORDER BY Id", entreprise))?["Forme"];
 
     /// <summary>Les opérations de ce nom, sans celles que l'agent a supprimées à l'écran (elles, ou leur groupe).</summary>
     private static List<XElement> Saisies(XElement saisie, string operation)

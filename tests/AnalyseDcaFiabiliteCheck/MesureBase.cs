@@ -328,7 +328,7 @@ internal static class MesureBase
         return new ManqueCopie(flux, (b.Dossier ?? a.Dossier)?.Id, manques, deux);
     }
 
-    /// <summary>Pourquoi un dossier n'a pas de montant de capital : une ligne v2.CAPITAL de capital variable sans montant (CPTL_VARIABLE = 1,
+    /// <summary>Pourquoi un dossier n'a pas de montant de capital : un capital variable sans montant (rcs.DossierMorale.EstCapitalVariable = 1,
     /// CPTL_MONTANT nul : dossiers 13105, 80050, 178876 de RIG_DEV le 18/12/2026), ou aucun montant (pas de ligne, ou un montant nul).</summary>
     private static string NatureCapitalAbsent(DossierRcsDca d)
         => d.CapitalVariable ? "capital variable inscrit sans montant (CAPITAL.CPTL_VARIABLE = 1, CPTL_MONTANT nul)" : "aucun montant de capital inscrit (pas de ligne CAPITAL, ou montant nul)";

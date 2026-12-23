@@ -559,24 +559,24 @@ internal sealed partial class FluxInscriptions
     private async Task<int?> SiegeAsync(Ligne entreprise)
     {
         const string dossierDe = """
-            SELECT TOP (1) d.Id, d.TypeRcs, (SELECT TOP (1) 1 FROM v2.INSCRIT_PP AS p WHERE p.INSPP_ID_DSRCS = d.Id) AS EstPp, m.INSPM_ID_INSPM, f.SiegeEtranger
-            FROM rcs.Dossier AS d OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = d.Id) AS m
-            LEFT JOIN ref.FormeJuridique AS f ON f.Code = m.INSPM_FORME_JURIDIQUE_UTI
+            SELECT TOP (1) d.Id, d.TypeRcs, (SELECT 1 FROM rcs.DossierPhysique AS p WHERE p.IdDossier = d.Id) AS EstPp, m.IdInscrit AS IdInscritMoral, f.SiegeEtranger
+            FROM rcs.Dossier AS d LEFT JOIN rcs.InscritMoral AS m ON m.IdDossier = d.Id
+            LEFT JOIN ref.FormeJuridique AS f ON f.Code = m.FormeJuridique
             """;
         const string dernier = " ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 1 ELSE 2 END, d.DateImmatriculation DESC";
         var id = entreprise.N("Id");
-        var dossier = await UneAsync($"{dossierDe} WHERE d.IdIdentite = @p{dernier}", id);
-        if (dossier is not null && entreprise.T("SirenDeclare") is { Length: > 0 } siren) dossier = await UneAsync($"{dossierDe} WHERE d.Siren = @p{dernier}", siren) ?? dossier;
+        var dossier = await UneAsync($"{dossierDe} WHERE d.Genre = 'Rcs' AND d.IdIdentite = @p{dernier}", id);
+        if (dossier is not null && entreprise.T("SirenDeclare") is { Length: > 0 } siren) dossier = await UneAsync($"{dossierDe} WHERE d.Genre = 'Rcs' AND d.Siren = @p{dernier}", siren) ?? dossier;
         if (dossier is null)
             return (await UneAsync("""
                 SELECT TOP (1) e.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS e
-                WHERE e.ETBLS_ID_NINSC = (SELECT MAX(n.NINSC_ID_NINSC) FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_RPRTR = @p) ORDER BY e.ETBLS_NUM_ORDRE, e.ETBLS_ID_ETBLS
+                WHERE e.ETBLS_ID_NINSC = (SELECT MAX(n.Id) FROM rcs.NonInscrit AS n WHERE n.IdIdentite = @p) ORDER BY e.ETBLS_NUM_ORDRE, e.ETBLS_ID_ETBLS
                 """, id))?["ETBLS_ID_ADRBS"] as int?;
 
         async Task<int?> Etablissement(string condition, string ordre = "ETBLS_NUM_ORDRE, ETBLS_TYPE_ADRESSE DESC") => (await UneAsync(
             $"SELECT TOP (1) ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @p AND ETBLS_SUPPRIME = 0 AND {condition} ORDER BY {ordre}", dossier.N("Id")))?["ETBLS_ID_ADRBS"] as int?;
         if (!dossier.Vide("EstPp") && (await Etablissement("(ETBLS_TYPE_ADRESSE LIKE 'EP%' OR ETBLS_TYPE_ADRESSE = 'APA')") ?? await Etablissement("ETBLS_TYPE_ADRESSE = 'HRP'")) is { } principal) return principal;
-        var societe = !dossier.Vide("INSPM_ID_INSPM");
+        var societe = !dossier.Vide("IdInscritMoral");
         if (societe && await Etablissement("ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM')", "ETBLS_ID_ETBLS") is { } siege) return siege;
         // DossierRCS.EtablissementReferent : une société de type 1 au siège français n'a pas d'autre référent que son siège.
         if (societe && dossier.T("TypeRcs") is var type && type != "AC" && type.Length > 1 && type[1] == '1' && dossier.T("SiegeEtranger") != "1") return null;
@@ -762,7 +762,7 @@ internal sealed partial class FluxInscriptions
         var libelleVille = Dit("RCS (Ville) : ", ville);
         // Une entreprise non inscrite sans dossier n'a pas de RCS (17447).
         if (libelleVille != "" && d["DBEND_ID_RPRTR"] is int entreprise && await UneAsync("""
-            SELECT 1 AS NonInscrite WHERE EXISTS (SELECT 1 FROM v2.NON_INSCRIT WHERE NINSC_ID_RPRTR = @p) AND NOT EXISTS (SELECT 1 FROM rcs.Dossier WHERE IdIdentite = @p)
+            SELECT 1 AS NonInscrite WHERE EXISTS (SELECT 1 FROM rcs.NonInscrit WHERE IdIdentite = @p) AND NOT EXISTS (SELECT 1 FROM rcs.Dossier WHERE Genre = 'Rcs' AND IdIdentite = @p)
             """, entreprise) is not null) libelleVille = "";
         var part = d["Part"] is { } p ? Convert.ToDecimal(p, CultureInfo.InvariantCulture).ToString(Montants) : "";
         o.Ult("DBEND_SIGLE", d.T("DBEND_SIGLE")).Ult("DBEND_ID_ADRBS", await AdresseAsync(d["DBEND_ID_ADRBS"])).Ult("DBEND_RCS_VILLE", ville).Ult("LibelleRcsVille", libelleVille)

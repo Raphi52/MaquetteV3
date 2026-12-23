@@ -25,10 +25,17 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["TYPE_GREFFE"] = "ref.TypeGreffe", ["TYPE_VOIE"] = "ref.TypeVoie",
         ["MOTIF_DILIGENCE"] = "rcs.MotifDiligence", ["NATURE_DILIGENCE"] = "rcs.NatureDiligence", ["NATURE_DILIGENCE_GESTION"] = "rcs.GestionDiligence",
         ["NATURE_DILIGENCE_GROUPE"] = "rcs.GroupeDiligence", ["TYPE_RELANCE"] = "rcs.TypeRelance",
-        ["ABREGE_PIECE"] = "rcs.TypeActe", ["CATEGORIE_DEPOT"] = "rcs.CategorieDepot", ["CODE_EVENEMENT_RCS"] = "rcs.TypeEvenementRegistre", ["CODE_MENTION"] = "rcs.TypeMention",
-        ["FORME_PIECE"] = "rcs.FormePiece", ["MOTIF_IMMAT"] = "rcs.MotifImmatriculation", ["NATURE_ACTE"] = "rcs.NatureActe", ["TYPE_EXERCICE"] = "rcs.TypeExercice",
-        ["TYPE_INS_RCS"] = "rcs.TypeInscriptionRegistre", ["TYPE_RCS"] = "rcs.TypeRcs",
+        ["ABREGE_PIECE"] = "rcs.TypeActe", ["CODE_DUREE_SOCIETE"] = "rcs.DureeSociete", ["CATEGORIE_DEPOT"] = "rcs.CategorieDepot", ["CODE_EVENEMENT_RCS"] = "rcs.TypeEvenementRegistre", ["CODE_MENTION"] = "rcs.TypeMention",
+        ["DIVERGENCE_REFERENCE"] = "rcs.TypeDivergence", ["DIVERGENCE_TYPE_MOTIF"] = "rcs.MotifDivergence",
+        ["CODE_REGIME_MAT"] = "rcs.RegimeMatrimonial", ["FONCTION_DIRIGEANT"] = "rcs.FonctionDirigeant", ["FORME_PIECE"] = "rcs.FormePiece", ["MOTIF_IMMAT"] = "rcs.MotifImmatriculation", ["NATURE_ACTE"] = "rcs.NatureActe", ["TYPE_COLLEGIAL"] = "rcs.OrganeCollegial", ["TYPE_EXERCICE"] = "rcs.TypeExercice",
+        ["TYPE_INS_RCS"] = "rcs.TypeInscriptionRegistre", ["TYPE_NON_INSCRIT"] = "rcs.MotifNonInscrit", ["TYPE_RCS"] = "rcs.TypeRcs",
         ["CHAMBRE"] = "pcol.Chambre", ["CODE_CABINET"] = "pcol.Cabinet", ["SECTION"] = "pcol.Section", ["TYPE_AUD_CAB"] = "pcol.TypeAudience",
+    };
+
+    /// <summary>Les listes FERMEES (modele-cible.md § 2.3) : ni table ni ligne a ajouter, un CHECK borne le code et son libelle est ici. Une source SQL aux colonnes Code et Libelle.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Fermees = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ENGAGE_STE"] = "(SELECT v.Code, v.Libelle FROM (VALUES (N'S', N'peut engager seul la société'), (N'C', N'peut engager conjointement la ste'), (N'N', N'Ne peut engager la société'), (N'X', N'Information Inconnue')) AS v (Code, Libelle))",
     };
 
     /// <summary>Une liste encore en v2.* : R_&lt;PREFIXE&gt;_VALEUR et R_&lt;PREFIXE&gt;_UTILISABLE_SAISIE.</summary>

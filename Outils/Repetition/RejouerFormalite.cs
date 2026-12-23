@@ -43,9 +43,9 @@ internal static partial class RejouerFormalite
     /// <summary>Une table comparee : son nom V2, le FROM ... WHERE de chaque cote (@d = la demande, @s = le dossier, @a et @b = les deux actions), l'ordre des lignes.</summary>
     private sealed record Table(string Nom, string V2, string V3, string Ordre);
 
-    /// <summary>La table V3 qui remplace <paramref name="v2"/>, ses colonnes sous leur nom V2 : la carte de l'import (Registre, lot 18 du plan-ed72ac5b) ; v2.&lt;TABLE&gt; si elle n'a pas bouge.</summary>
-    private static string Cote(string v2) => Registre.Tables.FirstOrDefault(t => t.V2 == v2) is not { } t ? $"v2.{v2}"
-        : $"(SELECT {string.Join(", ", t.Colonnes.Select(c => $"{c.V3} AS {c.V2}"))}{(v2 == "MENTION_OBSERVATION" ? ", Texte AS OBSRC_TEXTE_MENTION" : "")} FROM {Registre.Schema}.{t.V3}) AS {v2}";
+    /// <summary>La table V3 qui remplace <paramref name="v2"/>, ses colonnes sous leur nom V2 : la carte de l'import (<see cref="ModeleNeuf"/>) ; v2.&lt;TABLE&gt; si elle n'a pas bouge.</summary>
+    private static string Cote(string v2) => ModeleNeuf.DeV2(v2) is not { } t ? $"v2.{v2}"
+        : $"(SELECT {t.ColonnesSousNomsV2("f")}{(v2 == "MENTION_OBSERVATION" ? ", f.Texte AS OBSRC_TEXTE_MENTION" : "")} FROM {t.Cible} AS f WHERE {t.FiltreSur("f")}) AS {v2}";
 
     /// <summary>La meme requete des deux cotes, ecrite avec les noms V2 : « {EVENEMENT_RCS} » est la table V2 d'un cote, <see cref="Cote"/> de l'autre.</summary>
     private static Table Meme(string nom, string filtre, string ordre)
@@ -425,12 +425,12 @@ internal static partial class RejouerFormalite
         if (reprise)
         {
             var types = code == "REPRIPP" ? "'A1', 'I1'" : code == "REPRIPM" ? "'B1', 'C1', 'D1'" : "'B2', 'C2', 'D2'";
-            cible = Convert.ToInt32((await LireAsync(v3, $"SELECT TOP (1) Id FROM rcs.Dossier WHERE TypeRcs IN ({types}) AND DateRadiation IS NULL ORDER BY CASE WHEN Id = @s THEN 0 ELSE 1 END, Id DESC",
+            cible = Convert.ToInt32((await LireAsync(v3, $"SELECT TOP (1) Id FROM rcs.Dossier WHERE Genre = 'Rcs' AND TypeRcs IN ({types}) AND DateRadiation IS NULL ORDER BY CASE WHEN Id = @s THEN 0 ELSE 1 END, Id DESC",
                 ("@s", dossier))).Single()["Id"], CultureInfo.InvariantCulture);
         }
         // Rejouer deux fois la même formalité : le dossier du rejeu précédent, dans SA copie, ne doit pas faire refuser le SIREN.
         if (valeurs.TryGetValue("Dossier RCS › SIREN", out var siren))
-            await ExecuterSqlAsync(v3, "UPDATE rcs.Dossier SET DateRadiation = CONVERT(date, GETDATE()) WHERE Siren = @s AND DateRadiation IS NULL", ("@s", siren));
+            await ExecuterSqlAsync(v3, "UPDATE rcs.Dossier SET DateRadiation = CONVERT(date, GETDATE()) WHERE Genre = 'Rcs' AND Siren = @s AND DateRadiation IS NULL", ("@s", siren));
         await ExecuterSqlAsync(v3, $"""
             DECLARE @action int = NULL;
             {(reprise ? "" : """

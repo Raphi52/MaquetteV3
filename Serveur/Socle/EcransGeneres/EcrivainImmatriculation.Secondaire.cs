@@ -325,14 +325,10 @@ internal sealed partial class EcrivainImmatriculation
                 ["EstSirenProvisoire"] = false, ["EstAccre"] = false,
                 ["EstAutoEntrepreneur"] = false, ["EstEirl"] = false, ["EstAutoEntrepreneurRegularise"] = false,
             }, ct);
-            await geste.InsererAsync("v2.INSCRIT_PM", "INSPM_ID_INSPM", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct), new Dictionary<string, object?>
+            await PersonnesRcs.InscrireAsync(geste, "rcs.DossierMorale", idDossier, new Dictionary<string, object?>
             {
-                ["INSPM_ID_DSRCS"] = idDossier, ["INSPM_DENOMINATION_USAGE"] = denomination, ["INSPM_SIGLE"] = sigle, ["INSPM_FORME_JURIDIQUE_UTI"] = forme,
-                ["INSPM_ASSOCIE_UNIQUE"] = Coche(S(EtapeEntreprise, ChampAssocieUnique)), ["INSPM_ABSENCE_DUREE"] = false, ["INSPM_DISSOLUTION"] = false,
-                ["INSPM_ETAT_INFO"] = "1", ["INSPM_BODACC_PUBLIER"] = "1", ["INSPM_AMBULANT_CESSATION"] = false, ["INSPM_FUSION_AUGM_CAP"] = false,
-                ["INSPM_PRESENCE_SALARIE_RAD_NON"] = false, ["INSPM_PRESENCE_SALARIE_RAD_OUI"] = false, ["INSPM_CARENCE_DIRI"] = false,
-                ["INSPM_ECO_SOCI_SOLI"] = false, ["INSPM_SOCI_COTEE"] = false, ["INSPM_SOCI_A_MISSION"] = false,
-            }), ct);
+                ["EstAssocieUnique"] = Coche(S(EtapeEntreprise, ChampAssocieUnique)), ["EstSansDuree"] = false, ["PublicationBodacc"] = 1,
+            }, ct);
             // L'activité de l'établissement (le dossier B2 n'en porte pas : aucune pour le dossier 214673).
             var idActivite = await geste.InsererAsync("v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(await EditionsV2.ColonnesAsync(geste, "v2.ACTIVITE", ct), new Dictionary<string, object?>
             {

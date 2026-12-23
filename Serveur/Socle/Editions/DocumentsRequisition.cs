@@ -58,8 +58,8 @@ internal static partial class FluxEditionsRcs
         // ULT_7GRF2S : le registre du dossier, puis la ville du greffe.
         var registre = dossier.TypeRcs switch { "I1" or "I2" => "RSEIRL ", "AC" => "RSAC ", _ => "RCS " };
         var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, """
-            SELECT TOP (1) c.LibelleDeveloppe AS Civilite, i.INSPP_NOM_USAGE AS Nom, i.INSPP_PRENOMS_ETAT_CIVIL AS Prenoms, i.INSPP_PATRONYME AS Patronyme
-            FROM v2.INSCRIT_PP AS i LEFT JOIN ref.Civilite AS c ON c.Code = i.INSPP_CIVILITE WHERE i.INSPP_ID_DSRCS = @d
+            SELECT TOP (1) c.LibelleDeveloppe AS Civilite, i.NomUsage AS Nom, i.Prenoms, i.Patronyme
+            FROM rcs.InscritPhysique AS i LEFT JOIN ref.Civilite AS c ON c.Code = i.Civilite WHERE i.IdDossier = @d
             """, ct, ("@d", dossier.Id)) : null;
         string P(string c) => FluxModelesHtml.Texte(pp?[c]).Trim();
         // ULT_7IDENTPP : le nom d'usage, puis « né(e) » et le patronyme quand ils different.
@@ -82,9 +82,9 @@ internal static partial class FluxEditionsRcs
         if (dossier.TypeRcs == "AC" || dossier.TypeRcs.EndsWith('1'))
         {
             var siege = await FluxModelesHtml.LigneAsync(cn, """
-                SELECT TOP (1) f.SiegeEtranger, a.Pays FROM v2.INSCRIT_PM AS i LEFT JOIN ref.FormeJuridique AS f ON f.Code = i.INSPM_FORME_JURIDIQUE_UTI
-                LEFT JOIN v2.ETABLISSEMENT AS e ON e.ETBLS_ID_DSRCS = i.INSPM_ID_DSRCS AND e.ETBLS_TYPE_ADRESSE = 'SPM' AND e.ETBLS_SUPPRIME = 0
-                LEFT JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS WHERE i.INSPM_ID_DSRCS = @d
+                SELECT TOP (1) f.SiegeEtranger, a.Pays FROM rcs.InscritMoral AS i LEFT JOIN ref.FormeJuridique AS f ON f.Code = i.FormeJuridique
+                LEFT JOIN v2.ETABLISSEMENT AS e ON e.ETBLS_ID_DSRCS = i.IdDossier AND e.ETBLS_TYPE_ADRESSE = 'SPM' AND e.ETBLS_SUPPRIME = 0
+                LEFT JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS WHERE i.IdDossier = @d
                 """, ct, ("@d", dossier.Id));
             var (etranger, pays) = (FluxModelesHtml.Texte(siege?["SiegeEtranger"]).Trim(), FluxModelesHtml.Texte(siege?["Pays"]).Trim());
             return await Etablissement(etranger == "1" || etranger == "2" && pays is not ("FRA" or "") ? "ETBLS_TYPE_ADRESSE = 'EPM'" : "ETBLS_TYPE_ADRESSE IN ('SPM', 'EPP', 'APA')");
@@ -116,7 +116,7 @@ internal static partial class FluxEditionsRcs
     /// <summary>LDAS : le dossier, puis chaque depot d'actes (categorie A), le plus ancien d'abord, avec ses pieces et ses evenements.</summary>
     private static async Task ListeDesDepotsAsync(FluxXml flux, SqlConnection cn, Dossier dossier, CancellationToken ct)
     {
-        var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) INSPP_PRENOMS_ETAT_CIVIL AS Prenoms, INSPP_PATRONYME AS Patronyme FROM v2.INSCRIT_PP WHERE INSPP_ID_DSRCS = @d", ct, ("@d", dossier.Id)) : null;
+        var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) Prenoms, Patronyme FROM rcs.InscritPhysique WHERE IdDossier = @d", ct, ("@d", dossier.Id)) : null;
         flux.Etape("éditer infos sur société et dossier", false).Operation("édition infos sur société et dossie").Ult("N° de gestion en cours", dossier.NumeroGestion).Ult("N° SIREN", dossier.Siren)
             .Ult("dénomination d'usage", dossier.Denomination).Ult("prénoms de l'état civil", FluxModelesHtml.Texte(pp?["Prenoms"])).Ult("patronyme", FluxModelesHtml.Texte(pp?["Patronyme"]))
             .Ult("adresse", await AdresseEtiquetteAsync(cn, dossier.Id, "1 = 1", false, ct));
@@ -185,7 +185,7 @@ internal static partial class FluxEditionsRcs
             "A1" or "A2" => ("RCS ", "registre du commerce et des sociétés de l'entreprise"),
             _ => ("RCS ", "registre du commerce et des sociétés de la société"),
         };
-        var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) INSPP_PATRONYME AS Patronyme, INSPP_PRENOMS_ETAT_CIVIL AS Prenoms, INSPP_NOM_USAGE AS Usage FROM v2.INSCRIT_PP WHERE INSPP_ID_DSRCS = @d", ct, ("@d", dossier.Id)) : null;
+        var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) Patronyme, Prenoms, NomUsage AS Usage FROM rcs.InscritPhysique WHERE IdDossier = @d", ct, ("@d", dossier.Id)) : null;
         string P(string c) => FluxModelesHtml.Texte(pp?[c]).Trim();
         var societe = flux.Etape("la société", false);
         societe.Operation("identité PM").Ult("N° de gestion en cours", dossier.NumeroGestion).Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? registre + g.Ville : "").Ult("Libellé registre", libelle)

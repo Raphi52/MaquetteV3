@@ -90,7 +90,7 @@ internal static partial class Programme
             ("DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({editions})"), ("DEMANDE", $"DMND_ID_DMND IN ({demandes})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({demandes})"),
             ("INFO_DESTINATAIRE", $"INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_LGEDT IN ({lignes})) OR INFDS_ID_INFDS IN (SELECT DMNED_ID_INFDS FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions}))"),
             ("PSEUDO_VARIABLE", $"PSDVR_ID_DEMANDE IN ({demandes})"), ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes}))"),
-            ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})"), ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})"),
+            ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})"),
             ("BODACC", $"BDCCR_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
             ("BODACC_RCS_XML", $"BDCRCX_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
         })
@@ -98,12 +98,13 @@ internal static partial class Programme
         var depots = $"SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers})";
         foreach (var (table, filtre) in new[]
         {
-            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("ACTION_RCS", $"ACTRC_ID_DSRCS IN ({dossiers})"), ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depots})"), ("ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})"),
+            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})"),
+            ("ACTION_RCS", $"ACTRC_ID_DSRCS IN ({dossiers})"), ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depots})"), ("ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})"),
             ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN (SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
             ("INSCRIPTION_RCS", $"INSRC_ID_INSRC IN (SELECT ACTRC_ID_INSRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
         })
         {
-            var carte = Registre.Tables.First(t => t.V2 == table);
+            var carte = ModeleNeuf.Tables.First(t => t.V2 == table);
             await RecopierAsync(v2, $"SELECT {string.Join(", ", carte.Colonnes.Select(c => $"{c.V2} AS {c.V3}"))} FROM dbo.{table} WHERE {filtre}", cn, "rcs." + carte.V3);
         }
         await RecopierAsync(v2, AdressesV2($"SELECT ETBLS_ID_ADRBS FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers})"), cn, "rcs.Adresse");
@@ -126,11 +127,11 @@ internal static partial class Programme
         await SqlAsync(cn, $"UPDATE ref.InformationGreffe SET CodeGreffe = '{greffe}'");
         if (await ModelesLotUn.LireAsync(ModelesLotUn.DossierParDefaut(greffe), ModelesCommuns, code, ct, creation) is not { } m) return $"aucun modèle {code} pour le greffe {greffe}";
         var docV2 = (await DocumentV2Async(v2, e.NumeroDocument!))!;
-        // La date imprimee : le jour de la fabrication ; une demande reeditee plus tard garde le document fait le premier jour (3969198 : commande du 11/03, reedition du 27/03/2025).
-        var date = await DateDocumentV2Async(v2, e.NumeroDocument!);
-        var commande = (DateTime)(await ScalaireAsync(cn, $"SELECT DMND_DATE_CREATION FROM v2.DEMANDE WHERE DMND_ID_DMND = {e.IdDemande}"))!;
-        Console.WriteLine($"       {id} : commande du {commande:g}, édition du {creation:g}, GED du {date:g}");
-        if (date > commande.AddDays(5)) date = commande;
+        // La date imprimee : le jour de la fabrication. Une reedition (DMNED_ID_DMNED_REEDITEE) ressort le document deja fait : sa date est celle de la premiere edition
+        // (3969198 : reedition du 27/03/2025, document du 11/03) ; une edition neuve d'une ancienne commande porte la sienne (4436589 : commande du 24/03/2026, document du 07/10).
+        var date = await ScalaireAsync(v2, $"SELECT o.DMNED_DATE_CREATION FROM dbo.DEMANDE_EDITION AS e JOIN dbo.DEMANDE_EDITION AS o ON o.DMNED_ID_DMNED = e.DMNED_ID_DMNED_REEDITEE WHERE e.DMNED_ID_DMNED = {id}") is DateTime premiere
+            ? premiere : await DateDocumentV2Async(v2, e.NumeroDocument!);
+        Console.WriteLine($"       {id} : édition du {creation:g}, document du {date:g}");
         if (await ModelesLotUn.FluxAsync(cn, e, date, ct) is not { } flux) return "la V3 n'extrait pas ses données";
         flux.Save(Path.Combine(sortie, $"{code}-{id}-v3.xml"));
         var (octets, extension) = await ModelesLotUn.FabriquerAsync(cn, m, e, flux, date, ct);

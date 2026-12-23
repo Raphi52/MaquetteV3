@@ -31,9 +31,14 @@ internal static class DepotsRcsV2
 {
     // ------------------------------------------------------------ LE DOSSIER OU LE NON-INSCRIT
 
-    /// <summary>Le dossier RCS (rcs.Dossier) ou le non-inscrit (v2.NON_INSCRIT) qui recoit le depot.</summary>
+    /// <summary>Le dossier RCS (rcs.Dossier) ou le non-inscrit (rcs.NonInscrit) qui recoit le depot.</summary>
     internal sealed record EntiteRcs(bool EstDossier, int Id, string Numero, string TypeRcs, bool Eirl, bool PersonnePhysique,
-                                     string Designation, DateTime? Immatriculation);
+                                     string Designation, DateTime? Immatriculation)
+    {
+        /// <summary>Sa ligne de rcs.Dossier : <see cref="Id"/> pour un dossier du registre ; un non-inscrit a la sienne, ses autres tables le visent encore par le
+        /// numero de RIG v2 (rcs.NonInscrit.Id).</summary>
+        public int IdDossier { get; init; } = Id;
+    }
 
     /// <summary>
     /// L'entite de numero <paramref name="numero"/> : un dossier RCS par son numero de gestion, sinon un non-inscrit par son
@@ -48,7 +53,7 @@ internal static class DepotsRcsV2
             SELECT TOP (1) d.Id, d.NumeroGestion, d.TypeRcs, CONVERT(bit, ISNULL(d.EstEirl, 0)) AS Eirl, d.DateImmatriculation,
                    d.DatePremiereImmatriculation, e.Civilite, e.Denomination, e.Patronyme, e.Prenom
             FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
-            WHERE d.NumeroGestion = @n ORDER BY d.Id
+            WHERE d.Genre = 'Rcs' AND d.NumeroGestion = @n ORDER BY d.Id
             """, ct, new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct))
             {
@@ -60,18 +65,18 @@ internal static class DepotsRcsV2
                     FormeLigne.DateDe(r, "DatePremiereImmatriculation") ?? FormeLigne.DateDe(r, "DateImmatriculation"));
             }
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) n.NINSC_ID_NINSC, n.NINSC_NUM_NON_INSCRIT, n.NINSC_TYPE_RCS, CONVERT(bit, ISNULL(n.NINSC_PM, 0)) AS Pm,
-                   n.NINSC_DENOMINATION, n.NINSC_CIVILITE, n.NINSC_PATRONYME
-            FROM v2.NON_INSCRIT AS n WHERE n.NINSC_NUM_NON_INSCRIT = @n ORDER BY n.NINSC_ID_NINSC
+            SELECT TOP (1) n.Id, n.IdDossier, n.Numero, n.TypeRcs, CONVERT(bit, ISNULL(n.EstMorale, 0)) AS Pm,
+                   n.Denomination, n.Civilite, n.Patronyme
+            FROM rcs.NonInscrit AS n WHERE n.Numero = @n ORDER BY n.Id
             """, ct, new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct))
             {
                 var pm = r["Pm"] is true;
-                return new EntiteRcs(false, Convert.ToInt32(r["NINSC_ID_NINSC"], CultureInfo.InvariantCulture),
-                    FormeLigne.Texte(r, "NINSC_NUM_NON_INSCRIT"), FormeLigne.Texte(r, "NINSC_TYPE_RCS"), false, !pm,
-                    pm ? FormeLigne.Texte(r, "NINSC_DENOMINATION")
-                       : Designation("", FormeLigne.Texte(r, "NINSC_CIVILITE"), FormeLigne.Texte(r, "NINSC_PATRONYME"), ""),
-                    null);
+                return new EntiteRcs(false, Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture),
+                    FormeLigne.Texte(r, "Numero"), FormeLigne.Texte(r, "TypeRcs"), false, !pm,
+                    pm ? FormeLigne.Texte(r, "Denomination")
+                       : Designation("", FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Patronyme"), ""),
+                    null) { IdDossier = Convert.ToInt32(r["IdDossier"], CultureInfo.InvariantCulture) };
             }
         return null;
     }
@@ -197,7 +202,7 @@ internal static class DepotsRcsV2
         var depot = await InsererAsync(geste, "rcs.Depot", "Id", colonnesDepot, ct);
         var action = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
         {
-            ["IdDossier"] = s.Entite.EstDossier ? s.Entite.Id : null, ["IdNonInscrit"] = s.Entite.EstDossier ? null : s.Entite.Id,
+            ["IdDossier"] = s.Entite.EstDossier ? s.Entite.Id : null, ["IdNonInscrit"] = s.Entite.EstDossier ? null : s.Entite.IdDossier,
             ["IdDepot"] = depot, ["NumeroArrivee"] = arrivee, ["DateArrivee"] = s.DateArrivee, ["CodeProcessus"] = s.CodeProcessus,
             ["EtatAction"] = "2",
         }, ct);
@@ -264,7 +269,7 @@ internal static class DepotsRcsV2
         if (demande is null) return (null, refusDemande);
         var action = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
         {
-            ["IdDossier"] = e.EstDossier ? e.Id : null, ["IdNonInscrit"] = e.EstDossier ? null : e.Id, ["IdDepot"] = null,
+            ["IdDossier"] = e.EstDossier ? e.Id : null, ["IdNonInscrit"] = e.EstDossier ? null : e.IdDossier, ["IdDepot"] = null,
             ["NumeroArrivee"] = arrivee, ["DateArrivee"] = dateArrivee, ["CodeProcessus"] = codeProcessus,
             ["EtatAction"] = "1",
         }, ct);

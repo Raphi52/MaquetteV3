@@ -333,29 +333,16 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
     /// d'usage. Null sans dirigeant.</summary>
     private static async Task<Dirigeant?> PremierDirigeantAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DIRIGEANT", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.FONCTION_DIRIGEANT", ct))
-            return null;
-        var civilites = await DemandeClotureeV2.TableAsync(geste, "ref.Civilite", ct);
-        var commercial = await DemandeClotureeV2.ColonneAsync(geste, "v2.DIRIGEANT_PM", "DRGPM_NOM_COMMERCIAL", ct);
-        await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) dg.DRGNT_ID_ADRBS, pp.DRGPP_ID_DRGPP, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PRENOM_USAGE,
-                   pm.DRGPM_ID_DRGPM, pm.DRGPM_DENOMINATION_USAGE, {(commercial ? "pm.DRGPM_NOM_COMMERCIAL" : "NULL")} AS Commercial,
-                   {(civilites ? "c.LibelleAbrege" : "NULL")} AS Abrege
-            FROM v2.DIRIGEANT AS dg
-            JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = dg.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_REP_LEGAL = 1
-            LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dg.DRGNT_ID_DRGNT
-            LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dg.DRGNT_ID_DRGNT
-            {(civilites ? "LEFT JOIN ref.Civilite AS c ON c.Code = pp.DRGPP_CIVILITE" : "")}
-            WHERE dg.DRGNT_ID_DSRCS = @d AND dg.DRGNT_SUPPRIME = 0
-            ORDER BY dg.DRGNT_NUM_ORDRE, dg.DRGNT_ID_DRGNT
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) dg.IdAdresse, dg.EstPhysique, dg.Denomination, dg.NomCommercial, COALESCE(c.LibelleAbrege, dg.Civilite) AS Civilite, dg.NomUsage, dg.Prenom
+            FROM rcs.DirigeantNomme AS dg JOIN rcs.FonctionDirigeant AS f ON f.Code = dg.Fonction AND f.EstRepresentantLegal = 1 LEFT JOIN ref.Civilite AS c ON c.Code = dg.Civilite
+            WHERE dg.IdDossier = @d AND dg.EstSupprime = 0
+            ORDER BY dg.Ordre, dg.Id
             """, ct, new SqlParameter("@d", idDossier));
         if (!await r.ReadAsync(ct)) return null;
-        var nom = r["DRGPM_ID_DRGPM"] is not DBNull
-            ? $"{FormeLigne.Texte(r, "DRGPM_DENOMINATION_USAGE")} {FormeLigne.Texte(r, "Commercial")}"
-            : r["DRGPP_ID_DRGPP"] is not DBNull
-                ? $"{(r["Abrege"] is DBNull ? FormeLigne.Texte(r, "DRGPP_CIVILITE") : FormeLigne.Texte(r, "Abrege"))} {FormeLigne.Texte(r, "DRGPP_NOM_USAGE")} {FormeLigne.Texte(r, "DRGPP_PRENOM_USAGE")}"
-                : "";
-        return new Dirigeant(nom.Trim(), r["DRGNT_ID_ADRBS"] is DBNull ? null : Convert.ToInt32(r["DRGNT_ID_ADRBS"], CultureInfo.InvariantCulture));
+        string T(string colonne) => FormeLigne.Texte(r, colonne);
+        var nom = r["EstPhysique"] is true ? $"{T("Civilite")} {T("NomUsage")} {T("Prenom")}" : $"{T("Denomination")} {T("NomCommercial")}";
+        return new Dirigeant(nom.Trim(), r["IdAdresse"] is int adresse ? adresse : null);
     }
 
     /// <summary>L'huissier choisi dans les destinataires d'une edition (OPE_CITATIONS.cs:364-391) : un intervenant s'ajoute coche si

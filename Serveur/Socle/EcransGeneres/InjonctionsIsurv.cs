@@ -389,19 +389,13 @@ internal static class InjonctionsIsurv
         // (inscrit PM, B1 / C1 / D1 : LecteurRelancesComptesAnnuels.ExerciceRechercheSql, LecteurRelancesBeneficiaires), PROC_DCA_INJ.gestes bloc 9.
         if (d.PersonneMorale)
         {
-            var col = await RelancesRsurv.ColonnesAsync(geste, "v2.INSCRIT_PM", ct);
-            string C(string c) => col.Contains(c) ? c : $"CAST(NULL AS varchar(10)) AS {c}";
-            if (col.Contains("INSPM_ID_DSRCS"))
-                await using (var r = await geste.LireAsync($"""
-                    SELECT TOP (1) {C("INSPM_DENOMINATION_USAGE")}, {C("INSPM_FORME_JURIDIQUE_UTI")} FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @id
-                    ORDER BY {(col.Contains("INSPM_ID_INSPM") ? "INSPM_ID_INSPM" : "INSPM_ID_DSRCS")}
-                    """, ct, new SqlParameter("@id", idDossier)))
-                    if (await r.ReadAsync(ct))
-                        d = d with
-                        {
-                            NomPartie = FormeLigne.Texte(r, "INSPM_DENOMINATION_USAGE") is { Length: > 0 } den ? den : null,
-                            FormeJuridique = FormeLigne.Texte(r, "INSPM_FORME_JURIDIQUE_UTI") is { Length: > 0 } f ? f : d.FormeJuridique,
-                        };
+            await using (var r = await geste.LireAsync("SELECT Denomination, FormeJuridique FROM rcs.InscritMoral WHERE IdDossier = @id", ct, new SqlParameter("@id", idDossier)))
+                if (await r.ReadAsync(ct))
+                    d = d with
+                    {
+                        NomPartie = FormeLigne.Texte(r, "Denomination") is { Length: > 0 } den ? den : null,
+                        FormeJuridique = FormeLigne.Texte(r, "FormeJuridique") is { Length: > 0 } f ? f : d.FormeJuridique,
+                    };
             d = d with { NomPartie = await CreationV2.NomAvecFormeJuridiqueAsync(geste, d.NomPartie ?? d.Designation, d.FormeJuridique, majuscule: false, ct) };
         }
         // L'adresse : celle de l'etablissement referent, pour tout dossier (DossierRCS.cs:874-950).
@@ -409,29 +403,25 @@ internal static class InjonctionsIsurv
 
         Intervenant? intervenant = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) dg.DRGNT_NUM_SIREN, dg.DRGNT_ID_ADRBS, pp.DRGPP_ID_DRGPP, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PATRONYME,
-                   pp.DRGPP_PRENOM_USAGE, pp.DRGPP_PRENOMS_ETAT_CIVIL, pp.DRGPP_DATE_NAISSANCE, pp.DRGPP_LIEU_NAISSANCE, pp.DRGPP_DEPARTEMENT_NAISS,
-                   pp.DRGPP_ARROND_NAISSANCE, pp.DRGPP_PAYS, pm.DRGPM_DENOMINATION_USAGE, pm.DRGPM_DENOMINATION_STATUT
-            FROM v2.DIRIGEANT AS dg
-            JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = dg.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_REP_LEGAL = 1
-            LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dg.DRGNT_ID_DRGNT
-            LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dg.DRGNT_ID_DRGNT
-            WHERE dg.DRGNT_ID_DSRCS = @id AND dg.DRGNT_SUPPRIME = 0
-            ORDER BY dg.DRGNT_NUM_ORDRE, dg.DRGNT_ID_DRGNT
+            SELECT TOP (1) dg.EstPhysique, dg.Siren, dg.IdAdresse, dg.Civilite, dg.NomUsage, dg.Patronyme, dg.Prenom, dg.Prenoms, dg.DateNaissance, dg.LieuNaissance,
+                   dg.DepartementNaissance, dg.ArrondissementNaissance, dg.PaysNaissance, dg.Denomination, dg.DenominationStatuts
+            FROM rcs.DirigeantNomme AS dg JOIN rcs.FonctionDirigeant AS f ON f.Code = dg.Fonction AND f.EstRepresentantLegal = 1
+            WHERE dg.IdDossier = @id AND dg.EstSupprime = 0
+            ORDER BY dg.Ordre, dg.Id
             """, ct, new SqlParameter("@id", idDossier)))
             if (await r.ReadAsync(ct))
             {
                 string? Opt(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } s ? s : null;
-                var pp = r["DRGPP_ID_DRGPP"] is not DBNull;
+                var pp = r["EstPhysique"] is true;
                 // PROC_ISURV._GenererNomIntervenant (RIG v2 du 02/12/2026, PROC_ISURV.cs:317, :346, :377-382 ; Metier.cs:329, :335) : nom d'usage (sinon
                 // patronyme) et TOUS les prenoms d'etat civil (sinon le prenom d'usage) d'une personne physique -- avant le 02/12, le prenom
-                // d'usage d'abord (GenererNomPartie) ; la denomination d'une personne morale (DRGPM_DENOMINATION_USAGE, sinon celle des statuts).
-                var nom = pp ? $"{Opt("DRGPP_NOM_USAGE") ?? Opt("DRGPP_PATRONYME")} {Opt("DRGPP_PRENOMS_ETAT_CIVIL") ?? Opt("DRGPP_PRENOM_USAGE")}".Trim()
-                             : Opt("DRGPM_DENOMINATION_USAGE") ?? Opt("DRGPM_DENOMINATION_STATUT") ?? "";
-                intervenant = new Intervenant(nom, pp ? Opt("DRGPP_CIVILITE") ?? "" : "PM", Opt("DRGNT_NUM_SIREN"),
-                    pp ? FormeLigne.DateDe(r, "DRGPP_DATE_NAISSANCE") : null, pp ? Opt("DRGPP_LIEU_NAISSANCE") : null,
-                    pp ? Opt("DRGPP_DEPARTEMENT_NAISS") : null, pp ? Opt("DRGPP_ARROND_NAISSANCE") : null, pp ? Opt("DRGPP_PAYS") : null,
-                    r["DRGNT_ID_ADRBS"] is DBNull ? null : Convert.ToInt32(r["DRGNT_ID_ADRBS"], CultureInfo.InvariantCulture));
+                // d'usage d'abord (GenererNomPartie) ; la denomination d'une personne morale (celle d'usage, sinon celle des statuts).
+                var nom = pp ? $"{Opt("NomUsage") ?? Opt("Patronyme")} {Opt("Prenoms") ?? Opt("Prenom")}".Trim()
+                             : Opt("Denomination") ?? Opt("DenominationStatuts") ?? "";
+                intervenant = new Intervenant(nom, pp ? Opt("Civilite") ?? "" : "PM", Opt("Siren"),
+                    pp ? FormeLigne.DateDe(r, "DateNaissance") : null, pp ? Opt("LieuNaissance") : null,
+                    pp ? Opt("DepartementNaissance") : null, pp ? Opt("ArrondissementNaissance") : null, pp ? Opt("PaysNaissance") : null,
+                    r["IdAdresse"] is int adresse ? adresse : null);
             }
         if (intervenant is null)
             return (null, $"{d.Nom} : aucun dirigeant représentant légal en fonction ; RIG v2 ne peut pas créer l'intervenant de l'injonction (rien n'est enjoint).");

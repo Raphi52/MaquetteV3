@@ -119,7 +119,7 @@ SET IDENTITY_INSERT rcs.DiligenceExclue ON; INSERT INTO rcs.DiligenceExclue (Id,
 -- (dissoute : AfficherOpeEntreprise pose « dossier.INSPM_DATE_DISSOLUTION is null »). Exercices clos les 30/06 : le banc compte a part les
 -- exercices du 31/12/2023 deposes (Program.cs, PROC_DCA par lot, Deposes2023).
 -- fix-ok: mesure au banc du 10/12/2026 (lot 43) -- clos au 31/12/2023, ces exercices faisaient compter 6 depots au lieu de 2 a PROC_DCA par lot.
-INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION)
+INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, DateDissolution)
 SELECT v.Id, CASE WHEN v.Id = 1430408 THEN ''SCI43'' ELSE ''SAS43'' END, CASE WHEN v.Id = 1430409 THEN DATEADD(MONTH, -2, @aujourdhui) END
 FROM (VALUES (1430406), (1430407), (1430408), (1430409)) AS v (Id);
 SET IDENTITY_INSERT rcs.Exercice ON;

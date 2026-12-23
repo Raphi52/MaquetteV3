@@ -1,0 +1,9 @@
+# Joué après les autres gestes : il crée une demande, et décalerait les numéros que PROC_DCA.gestes attend.
+# 5. Terminé sans motif (la case « Terminé » d'OPE_STATUS, :104-109, que RIG v2 écrit vide) : le motif reste NULL, un code vide n'est dans aucune liste
+#    (FK_Divergence_MotifDivergence, RCS-009). La divergence 1600131 est celle de PROC_BEN.sql. Jumeau : le bloc 4 de PROC_DBEN_ALERT.gestes, avec un motif.
+geste: Agir Terminer le signalement
+ids: 1600131
+valeur: Motif = Terminé
+resultat: fait
+message: Signalement de divergence terminé (Terminé) : il quitte la liste des divergences ouvertes.
+controle: SELECT CONCAT(Statut, '|', COALESCE(MotifDivergence, 'aucun motif'), '|', COALESCE(CommentaireMotif, 'aucun commentaire')) FROM rcs.Divergence WHERE Id = 1600131 => 2|aucun motif|aucun commentaire

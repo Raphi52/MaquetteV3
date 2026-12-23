@@ -51,25 +51,25 @@ internal sealed class LecteurRechercheBeneficiaires : IRechercheEcran, IFicheEcr
     // ORDER BY dans une branche d'UNION ; banc EcransGeneresBase vert le 26/11/2026 (PROC_BEN.attendu et .recherches).
     private const string Requete = """
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
-        FROM (SELECT * FROM (SELECT TOP (100) 0 AS Bloc, b.BENEF_ID_BENEF, b.BENEF_ID_DSRCS, b.BENEF_PATRONYME, b.BENEF_NOM_USAGE, b.BENEF_PRENOM_ETAT_CIVIL,
-                     b.BENEF_DATE_NAISSANCE, s.NumeroGestion, s.Siren, s.DateRadiation, CAST(NULL AS datetime) AS DateDivergence,
+        FROM (SELECT * FROM (SELECT TOP (100) 0 AS Bloc, b.Id, b.IdDossier, b.Patronyme, b.NomUsage, b.Prenoms,
+                     b.DateNaissance, s.NumeroGestion, s.Siren, s.DateRadiation, CAST(NULL AS datetime) AS DateDivergence,
                      CAST(NULL AS int) AS IdDivergence, CAST(NULL AS varchar(max)) AS Demandeur
-              FROM v2.BENEFICIAIRE_EFFECTIF AS b
-              JOIN rcs.Dossier AS s ON s.Id = b.BENEF_ID_DSRCS
-              WHERE b.BENEF_SUPPRIME = 0 /*filtres*/
-              ORDER BY b.BENEF_ID_DSRCS, b.BENEF_ID_BENEF) AS b1
+              FROM rcs.BeneficiaireNomme AS b
+              JOIN rcs.Dossier AS s ON s.Id = b.IdDossier
+              WHERE b.EstSupprime = 0 /*filtres*/
+              ORDER BY b.IdDossier, b.Id) AS b1
               UNION ALL
-              SELECT * FROM (SELECT DISTINCT TOP (100) 1 AS Bloc, b.BENEF_ID_BENEF, b.BENEF_ID_DSRCS, b.BENEF_PATRONYME, b.BENEF_NOM_USAGE, b.BENEF_PRENOM_ETAT_CIVIL,
-                     b.BENEF_DATE_NAISSANCE, s.NumeroGestion, s.Siren, s.DateRadiation, d.DIVER_DATE_CREATION, d.DIVER_ID_DIVER,
-                     d.DIVER_DEMANDEUR
-              FROM v2.BENEFICIAIRE_EFFECTIF AS b
-              JOIN rcs.Dossier AS s ON s.Id = b.BENEF_ID_DSRCS
+              SELECT * FROM (SELECT DISTINCT TOP (100) 1 AS Bloc, b.Id, b.IdDossier, b.Patronyme, b.NomUsage, b.Prenoms,
+                     b.DateNaissance, s.NumeroGestion, s.Siren, s.DateRadiation, d.CreeLe AS DateDivergence, d.Id AS IdDivergence,
+                     d.Demandeur
+              FROM rcs.BeneficiaireNomme AS b
+              JOIN rcs.Dossier AS s ON s.Id = b.IdDossier
               JOIN rcs.Action AS a ON a.IdDossier = s.Id
-              JOIN v2.DIVERGENCE AS d ON d.DIVER_ID_ACTRC = a.Id
-              JOIN v2.DIVERGENCE_DETAIL AS dd ON dd.DIVDET_ID_DIVER = d.DIVER_ID_DIVER AND dd.DIVDET_ID_BENEF = b.BENEF_ID_BENEF
-              WHERE b.BENEF_SUPPRIME = 0 AND d.DIVER_STATUS = 0 /*filtres*/
-              ORDER BY b.BENEF_ID_DSRCS, b.BENEF_ID_BENEF, d.DIVER_ID_DIVER) AS b2) AS l
-        ORDER BY l.BENEF_ID_DSRCS, l.BENEF_ID_BENEF, l.Bloc, l.IdDivergence
+              JOIN rcs.Divergence AS d ON d.IdAction = a.Id
+              JOIN rcs.DivergenceDetail AS dd ON dd.IdDivergence = d.Id AND dd.IdBeneficiaireEffectif = b.Id
+              WHERE b.EstSupprime = 0 AND d.Statut = 0 /*filtres*/
+              ORDER BY b.IdDossier, b.Id, d.Id) AS b2) AS l
+        ORDER BY l.IdDossier, l.Id, l.Bloc, l.IdDivergence
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -79,21 +79,21 @@ internal sealed class LecteurRechercheBeneficiaires : IRechercheEcran, IFicheEcr
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("s.NumeroGestion = @texteNumero OR s.Siren = @texteNumero OR b.BENEF_NOM_USAGE LIKE @texte OR b.BENEF_PATRONYME LIKE @texte " +
-                      "OR b.BENEF_PRENOM_ETAT_CIVIL LIKE @texte",
+            f.Ajouter("s.NumeroGestion = @texteNumero OR s.Siren = @texteNumero OR b.NomUsage LIKE @texte OR b.Patronyme LIKE @texte " +
+                      "OR b.Prenoms LIKE @texte",
                 ("@texteNumero", CriteresConsultation.Numero(recherche.Texte)), ("@texte", FormeLigne.Contient(recherche.Texte)));
         if (recherche.Critere(CritereNumero) is { } numero)
             f.Ajouter("s.NumeroGestion = @numero OR s.Siren = @numero", ("@numero", CriteresConsultation.Numero(numero)));
         if (recherche.Critere(CritereUsage) is { } usage)
-            f.Ajouter("b.BENEF_NOM_USAGE LIKE @usage", ("@usage", FormeLigne.Contient(usage)));
+            f.Ajouter("b.NomUsage LIKE @usage", ("@usage", FormeLigne.Contient(usage)));
         if (recherche.Critere(CriterePatronyme) is { } patronyme)
-            f.Ajouter("b.BENEF_PATRONYME LIKE @patronyme", ("@patronyme", FormeLigne.Contient(patronyme)));
+            f.Ajouter("b.Patronyme LIKE @patronyme", ("@patronyme", FormeLigne.Contient(patronyme)));
         if (recherche.Critere(CriterePrenoms) is { } prenoms)
-            f.Ajouter("b.BENEF_PRENOM_ETAT_CIVIL LIKE @prenoms", ("@prenoms", FormeLigne.Contient(prenoms)));
+            f.Ajouter("b.Prenoms LIKE @prenoms", ("@prenoms", FormeLigne.Contient(prenoms)));
         if (recherche.Critere(CritereNaissance) is { } naissance)
         {
             // Une date qui ne se lit pas ne retrouve personne.
-            if (CriteresConsultation.Date(naissance) is { } date) f.Ajouter("b.BENEF_DATE_NAISSANCE = @naissance", ("@naissance", date));
+            if (CriteresConsultation.Date(naissance) is { } date) f.Ajouter("b.DateNaissance = @naissance", ("@naissance", date));
             else f.Ajouter("1 = 0");
         }
         return Lire(baseGreffe, f, CriteresConsultation.OuiNon(recherche.Critere(CritereRadies)) == true, plafond, ct);
@@ -109,8 +109,8 @@ internal sealed class LecteurRechercheBeneficiaires : IRechercheEcran, IFicheEcr
     }
 
     private static string NomDe(SqlDataReader r)
-        => LtrimJoin(FormeLigne.Texte(r, "BENEF_NOM_USAGE") is { Length: > 0 } usage ? usage : FormeLigne.Texte(r, "BENEF_PATRONYME"),
-                     FormeLigne.Texte(r, "BENEF_PRENOM_ETAT_CIVIL"));
+        => LtrimJoin(FormeLigne.Texte(r, "NomUsage") is { Length: > 0 } usage ? usage : FormeLigne.Texte(r, "Patronyme"),
+                     FormeLigne.Texte(r, "Prenoms"));
 
     private static string LtrimJoin(string a, string b) => $"{a} {b}".Trim();
 
@@ -118,7 +118,7 @@ internal sealed class LecteurRechercheBeneficiaires : IRechercheEcran, IFicheEcr
     {
         var divergence = Convert.ToInt32(r["Bloc"], System.Globalization.CultureInfo.InvariantCulture) == 1;
         var radie = FormeLigne.DateDe(r, "DateRadiation") is not null;
-        var naissance = FormeLigne.DateDe(r, "BENEF_DATE_NAISSANCE");
+        var naissance = FormeLigne.DateDe(r, "DateNaissance");
         var precisions = FormeLigne.Joindre(
             $"dossier {FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion"))}",
             naissance is { } n ? $"né(e) le {FormeLigne.Date(n)}" : null,
@@ -128,26 +128,26 @@ internal sealed class LecteurRechercheBeneficiaires : IRechercheEcran, IFicheEcr
         // La regle d'etat (en tete du fichier).
         return new LigneLue(NomDe(r), precisions, radie ? Radie : EnVigueur, divergence ? "Validee" : "AFaire", [])
         {
-            Id = FormeLigne.Texte(r, "BENEF_ID_BENEF"),
+            Id = FormeLigne.Texte(r, "Id"),
         };
     }
 
     // ------------------------------------------------------------------ LA FICHE
 
     private const string Fiche = """
-        SELECT b.BENEF_ID_BENEF, b.BENEF_PATRONYME, b.BENEF_NOM_USAGE, b.BENEF_PRENOM_ETAT_CIVIL, b.BENEF_DATE_NAISSANCE, b.BENEF_DATE_EFFET,
+        SELECT b.Id, b.Patronyme, b.NomUsage, b.Prenoms, b.DateNaissance, b.DateEffet,
                s.NumeroGestion, s.Siren
-        FROM v2.BENEFICIAIRE_EFFECTIF AS b
-        JOIN rcs.Dossier AS s ON s.Id = b.BENEF_ID_DSRCS
-        WHERE b.BENEF_ID_BENEF = @id
+        FROM rcs.BeneficiaireNomme AS b
+        JOIN rcs.Dossier AS s ON s.Id = b.IdDossier
+        WHERE b.Id = @id
         """;
 
     private const string Divergences = """
-        SELECT d.DIVER_ID_DIVER, d.DIVER_DATE_CREATION, d.DIVER_DEMANDEUR
-        FROM v2.DIVERGENCE AS d
-        JOIN v2.DIVERGENCE_DETAIL AS dd ON dd.DIVDET_ID_DIVER = d.DIVER_ID_DIVER
-        WHERE dd.DIVDET_ID_BENEF = @id AND d.DIVER_STATUS = 0
-        ORDER BY d.DIVER_DATE_CREATION DESC, d.DIVER_ID_DIVER DESC
+        SELECT d.Id, d.CreeLe, d.Demandeur
+        FROM rcs.Divergence AS d
+        JOIN rcs.DivergenceDetail AS dd ON dd.IdDivergence = d.Id
+        WHERE dd.IdBeneficiaireEffectif = @id AND d.Statut = 0
+        ORDER BY d.CreeLe DESC, d.Id DESC
         """;
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
@@ -163,14 +163,14 @@ internal sealed class LecteurRechercheBeneficiaires : IRechercheEcran, IFicheEcr
             [
                 new(ChampGestion, FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion"))),
                 new(ChampSiren, FormeLigne.Siren(FormeLigne.Texte(r, "Siren"))),
-                new(ChampNom, FormeLigne.Texte(r, "BENEF_NOM_USAGE") is { Length: > 0 } usage ? usage : FormeLigne.Texte(r, "BENEF_PATRONYME")),
-                new(ChampPrenoms, FormeLigne.Texte(r, "BENEF_PRENOM_ETAT_CIVIL")),
-                new(ChampNaissance, FormeLigne.DateFiche(FormeLigne.DateDe(r, "BENEF_DATE_NAISSANCE"))),
-                new(ChampEffet, FormeLigne.DateFiche(FormeLigne.DateDe(r, "BENEF_DATE_EFFET"))),
+                new(ChampNom, FormeLigne.Texte(r, "NomUsage") is { Length: > 0 } usage ? usage : FormeLigne.Texte(r, "Patronyme")),
+                new(ChampPrenoms, FormeLigne.Texte(r, "Prenoms")),
+                new(ChampNaissance, FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateNaissance"))),
+                new(ChampEffet, FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateEffet"))),
             ];
         }
         var divergences = await CriteresConsultation.SousListeAsync(baseGreffe, Divergences,
-            r => [FormeLigne.Texte(r, "DIVER_ID_DIVER"), FormeLigne.Date(FormeLigne.DateDe(r, "DIVER_DATE_CREATION")), FormeLigne.Texte(r, "DIVER_DEMANDEUR")],
+            r => [FormeLigne.Texte(r, "Id"), FormeLigne.Date(FormeLigne.DateDe(r, "CreeLe")), FormeLigne.Texte(r, "Demandeur")],
             ct, new SqlParameter("@id", n));
         return new FicheEcran(Procedure, id, nom.Length > 0 ? nom : $"Bénéficiaire n° {n}",
         [

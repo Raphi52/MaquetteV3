@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.Editions;
 ///     premier evenement RCS de l'action du depot, « Reçu par voie électronique » si un DEMAT_DCA porte la demande, image du sceau (reglage
 ///     KBIS_WEB_SIGNATURE : SCEAU, SCEAU_SEUL ou SIGNATURE de ELEMENT_FUSION).
 /// La V3 lit les memes entites dans sa base (v2.DEMANDE, rcs.Action, rcs.Depot, rcs.ActeDepose, rcs.TypeActe, rcs.Exercice,
-/// rcs.EvenementRegistre, rcs.Dossier, v2.INSCRIT_PM / INSCRIT_PP, rcs.Identite, v2.ETABLISSEMENT, rcs.Adresse, v2.DEMAT_DCA) et fusionne la meme
+/// rcs.EvenementRegistre, rcs.Dossier, rcs.InscritMoral, rcs.InscritPhysique, rcs.Identite, v2.ETABLISSEMENT, rcs.Adresse, v2.DEMAT_DCA) et fusionne la meme
 /// maquette (<see cref="FusionDocx"/>, DataMatrix par <see cref="DataMatrix"/>). Banc : tests\EditionsCheck\DocumentsWord.cs.
 /// NON REPRIS (null, RIG v2 reste necessaire) : le bordereau « ARRIVEE » d'une demande dematerialisee (aucune demande depuis 2025 dans RIG_DEV).
 /// </summary>
@@ -206,15 +206,15 @@ public static class BordereauNumerisation
             FROM rcs.Depot WHERE Id = @id
             """, ct, ("@id", idDepot));
         var dossier = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT ds.TypeRcs, ds.NumeroGestion, ds.Siren, en.Prenom, en.Patronyme, pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE,
+            SELECT ds.TypeRcs, ds.NumeroGestion, ds.Siren, en.Prenom, en.Patronyme, pm.IdInscrit AS IdInscritMoral, pm.Denomination,
                    fj.Libelle AS FormeJuridique, ISNULL(fj.SiegeEtranger, 0) AS SiegeEtranger,
-                   pp.INSPP_ID_INSPP, pp.INSPP_NOM_USAGE, pp.INSPP_PATRONYME, pp.INSPP_PRENOM_USAGE, pp.INSPP_PRENOMS_ETAT_CIVIL,
+                   pp.IdInscrit AS IdInscritPhysique, pp.NomUsage, pp.Patronyme AS PatronymeInscrit, pp.Prenom AS PrenomInscrit, pp.Prenoms,
                    cv.EstSexeMasculin AS Masculin, cv.EstSexeFeminin AS Feminin
             FROM rcs.Dossier AS ds LEFT JOIN rcs.Identite AS en ON en.Id = ds.IdIdentite
-            OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = ds.Id) AS pm
-            LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
-            OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PP AS y WHERE y.INSPP_ID_DSRCS = ds.Id) AS pp
-            LEFT JOIN ref.Civilite AS cv ON cv.Code = pp.INSPP_CIVILITE
+            LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = ds.Id
+            LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
+            LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = ds.Id
+            LEFT JOIN ref.Civilite AS cv ON cv.Code = pp.Civilite
             WHERE ds.Id = @id
             """, ct, ("@id", idDossier));
         if (depot is null || dossier is null) return null;
@@ -238,17 +238,17 @@ public static class BordereauNumerisation
             ["AbregePiece"] = "",
         };
         // DossierRCS.DesignationSansCivilite : la denomination de l'inscrit PM, sinon « nom prénom né(e) nom de naissance » de l'inscrit PP.
-        var pm = dossier["INSPM_ID_INSPM"] is int;
+        var pm = dossier["IdInscritMoral"] is int;
         if (pm)
         {
-            champs["DenominationPersonne"] = T(dossier, "INSPM_DENOMINATION_USAGE");
+            champs["DenominationPersonne"] = T(dossier, "Denomination");
             champs["FormeJuridique"] = T(dossier, "FormeJuridique");
         }
-        else if (dossier["INSPP_ID_INSPP"] is int)
+        else if (dossier["IdInscritPhysique"] is int)
         {
-            var usage = dossier["INSPP_NOM_USAGE"] as string ?? T(dossier, "INSPP_PATRONYME");
-            var naissance = dossier["INSPP_PATRONYME"] as string ?? T(dossier, "INSPP_NOM_USAGE");
-            var prenom = dossier["INSPP_PRENOM_USAGE"] as string ?? T(dossier, "INSPP_PRENOMS_ETAT_CIVIL");
+            var usage = dossier["NomUsage"] as string ?? T(dossier, "PatronymeInscrit");
+            var naissance = dossier["PatronymeInscrit"] as string ?? T(dossier, "NomUsage");
+            var prenom = dossier["PrenomInscrit"] as string ?? T(dossier, "Prenoms");
             var ne = dossier["Masculin"] is true ? " né " : dossier["Feminin"] is true ? " née " : " né(e) ";
             champs["DenominationPersonne"] = (usage + " " + prenom + (naissance != usage ? ne + naissance : "")).Trim();
         }

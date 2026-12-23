@@ -36,7 +36,7 @@ internal static class RelancesRsurv
     /// <paramref name="designation"/> (DesignationShortAvecCivilite) et l'adresse de son ETABLISSEMENT REFERENT (DossierRCS.EtablissementReferent,
     /// _Dossier\DossierRCS.cs:868-940 : une personne morale de type « 1 » son siege SPM ou HRM, sinon le premier etablissement du ressort --
     /// EPP, EPM, ESM, APA, puis EC, puis SPM, par numero d'ordre -- non supprime) ; une personne morale dont le premier representant legal
-    /// vivant (GetDirigeantsRepresentantLegauxVivants, :1254-1262 : fonction R_FONCTIONDI_REP_LEGAL, non supprime, par numero d'ordre) est une
+    /// vivant (GetDirigeantsRepresentantLegauxVivants, :1254-1262 : fonction EstRepresentantLegal, non supprime, par numero d'ordre) est une
     /// personne physique a la meme adresse : sa designation s'ajoute a la ligne suivante ; reglage DestinataireRelance « D » : le courrier va a
     /// ce premier dirigeant, a son adresse (DesignationShortSansCivilite). Un dossier sans etablissement referent garde un bloc vide (signale a
     /// l'ecran dans RIG v2, FT 15679, et editable). Le siege a l'etranger (IsSiegeEtranger) : le premier etablissement du ressort
@@ -50,30 +50,18 @@ internal static class RelancesRsurv
 
         // Le premier representant legal vivant.
         (int? Adresse, bool Pp, string AvecCivilite, string SansCivilite)? premier = null;
-        if (await Scalaire(geste, "SELECT OBJECT_ID(N'v2.DIRIGEANT')", ct) is not DBNull and not null
-            && await Scalaire(geste, "SELECT OBJECT_ID(N'v2.FONCTION_DIRIGEANT')", ct) is not DBNull and not null
-            && (await ColonnesAsync(geste, "v2.FONCTION_DIRIGEANT", ct)).Contains("R_FONCTIONDI_REP_LEGAL"))
-        {
-            var pp = (await ColonnesAsync(geste, "v2.DIRIGEANT_PP", ct)).Contains("DRGPP_NOM_USAGE");
-            var pmCol = (await ColonnesAsync(geste, "v2.DIRIGEANT_PM", ct)).Contains("DRGPM_DENOMINATION_STATUT");
-            await using var r = await geste.LireAsync($"""
-                SELECT TOP (1) g.DRGNT_ID_ADRBS,
-                       {(pp ? "CONVERT(bit, CASE WHEN p.DRGPP_ID_DRGNT IS NOT NULL THEN 1 ELSE 0 END)" : "CONVERT(bit, 0)")} AS Pp,
-                       {(pp ? "LTRIM(RTRIM(CONCAT(p.DRGPP_CIVILITE, ' ', p.DRGPP_NOM_USAGE, ' ', p.DRGPP_PRENOM_USAGE)))" : "''")} AS AvecCivilite,
-                       {(pp ? "LTRIM(RTRIM(CONCAT(p.DRGPP_NOM_USAGE, ' ', p.DRGPP_PRENOM_USAGE)))" : "''")} AS SansCivilitePp,
-                       {(pmCol ? "ISNULL(m.DRGPM_DENOMINATION_STATUT, '')" : "''")} AS DenominationPm
-                FROM v2.DIRIGEANT AS g JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = g.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_REP_LEGAL = 1
-                {(pp ? "LEFT JOIN v2.DIRIGEANT_PP AS p ON p.DRGPP_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
-                {(pmCol ? "LEFT JOIN v2.DIRIGEANT_PM AS m ON m.DRGPM_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
-                WHERE g.DRGNT_ID_DSRCS = @d AND ISNULL(g.DRGNT_SUPPRIME, 0) = 0
-                ORDER BY g.DRGNT_NUM_ORDRE, g.DRGNT_ID_DRGNT
-                """, ct, new SqlParameter("@d", idDossier));
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) g.IdAdresse, g.EstPhysique, LTRIM(RTRIM(CONCAT(g.Civilite, ' ', g.NomUsage, ' ', g.Prenom))) AS AvecCivilite,
+                   LTRIM(RTRIM(CONCAT(g.NomUsage, ' ', g.Prenom))) AS SansCivilitePp, ISNULL(g.DenominationStatuts, '') AS DenominationPm
+            FROM rcs.DirigeantNomme AS g JOIN rcs.FonctionDirigeant AS f ON f.Code = g.Fonction AND f.EstRepresentantLegal = 1
+            WHERE g.IdDossier = @d AND g.EstSupprime = 0
+            ORDER BY g.Ordre, g.Id
+            """, ct, new SqlParameter("@d", idDossier)))
             if (await r.ReadAsync(ct))
             {
                 var estPp = r.GetBoolean(1);
                 premier = (r.IsDBNull(0) ? null : r.GetInt32(0), estPp, estPp ? r.GetString(2) : r.GetString(4), estPp ? r.GetString(3) : r.GetString(4));
             }
-        }
         if (pm && premier is { Pp: true } dirigeant && adresseReferent is not null && dirigeant.Adresse is { } adresseDirigeant
             && (adresseDirigeant == adresseReferent || await EditionsEvenement.BlocAdresseAsync(geste, adresseDirigeant, ct) == bloc))
             designation += "\r\n" + dirigeant.AvecCivilite;

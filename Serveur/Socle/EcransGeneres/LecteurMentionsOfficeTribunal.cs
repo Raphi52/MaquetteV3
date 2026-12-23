@@ -25,7 +25,7 @@ internal sealed class LecteurMentionsOfficeTribunal : ILecteurEcran
         FROM v2.EDI_MOF AS m
         LEFT JOIN v2.CODE_EVE_PRO AS c ON c.R_CODEEVEPRO_VALEUR = m.EDIMOF_CODE_EVE_PRO
         OUTER APPLY (SELECT TOP (1) i.Denomination, i.Patronyme, i.Prenom FROM rcs.Dossier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite
-                     WHERE d.NumeroGestion = m.EDIMOF_NUM_GESTION ORDER BY d.Id) AS e
+                     WHERE d.Genre = 'Rcs' AND d.NumeroGestion = m.EDIMOF_NUM_GESTION ORDER BY d.Id) AS e
         WHERE (ISNULL(m.EDIMOF_XML_GENERE, 0) = 0 AND ISNULL(m.EDIMOF_EP_SUPPRIME, 0) = 0)
            OR (m.EDIMOF_XML_GENERE = 1 AND m.EDIMOF_DATE_EXTRACTION >= DATEADD(day, -30, @aujourdhui))
         ORDER BY ISNULL(m.EDIMOF_XML_GENERE, 0), CASE WHEN m.EDIMOF_XML_GENERE = 1 THEN NULL ELSE m.EDIMOF_DATE_EFFET END, m.EDIMOF_DATE_EXTRACTION DESC, m.EDIMOF_ID_EDIMOF

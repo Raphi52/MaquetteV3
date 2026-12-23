@@ -52,6 +52,8 @@ using RigV3.Serveur.Socle.EcransGeneres;
 //      entrent dans les tables deja importees, puis la table nouvelle qui les vise ; rien de ce que les agents ont fait ne bouge. Une source fautive sur une ligne
 //      ajoutee reste un ecart. Un numero V2 pris par une ligne creee en V3, une fiche ajoutee pour une personne deja la, une adresse hier ecartee.
 //   R. --refaire alors que des lignes creees en dev visent des lignes importees (un pays, une personne) : elles sont gardees et reecrites sur place.
+//   S. Une table fondue dans une autre (TableFondue, lot 26) : ses colonnes et ses lignes comptent comme les siennes. Contre-epreuves : une ligne qui ne rejoint
+//      personne, une colonne laissee de cote. Un lien pose apres coup : une table importee hier vise une table qui arrive aujourd'hui ; ce qu'un agent a pose reste.
 //   P. CONTRE-EPREUVE des textes longs : 5 000 caracteres coupes a 4 000, la largeur ou le controle cesse de borner les textes (ControleValeurs.Texte).
 // Il lui faut le SQL Server de developpement : docker compose up -d (racine du depot).
 // ============================================================
@@ -898,6 +900,59 @@ Exiger(code == 0 && refaits == "BEL:Belgique,FRA:France,XXX:Cree et vise / 1:voi
 if (code != 0) Console.WriteLine(sortie);
 Montrer(sortie.Replace("refaire    ", "\n"), "cop.Pays");
 Exiger(await Valeur(v3.Connexion, "SELECT COUNT(*) FROM sys.foreign_keys WHERE SCHEMA_NAME(schema_id) = N'cop' AND (is_not_trusted = 1 OR is_disabled = 1);") is 0, "R. les cles etrangeres restent fiables");
+
+// --- S. Une table fondue dans une autre, et un lien pose apres coup (lot 26, 23/12/2026) ----------------------------------------------------------------
+// Un jardin par villa, comme CAPITAL et INSCRIT_PM ; le jardin 3 n'est a aucune villa, et la regle dit pourquoi. Les visites sont importees avant leurs guides, comme les actions
+// du registre avant leurs non-inscrits ; un agent a deja donne un guide cree en V3 a la visite 2.
+await Executer(v2.Connexion, """
+    CREATE TABLE dbo.VILLA (VIL_ID int NOT NULL PRIMARY KEY, VIL_NOM varchar(20) NOT NULL);
+    CREATE TABLE dbo.JARDIN (JAR_ID int NOT NULL PRIMARY KEY, JAR_VILLA int NULL, JAR_SURFACE int NOT NULL, JAR_NOTE varchar(20) NULL);
+    CREATE TABLE dbo.GUIDE (GUI_ID int NOT NULL PRIMARY KEY, GUI_NOM varchar(20) NOT NULL);
+    CREATE TABLE dbo.VISITE (VIS_ID int NOT NULL PRIMARY KEY, VIS_VILLA int NOT NULL, VIS_GUIDE int NULL);
+    INSERT INTO dbo.VILLA VALUES (1, 'Les Pins'), (2, 'Les Roses');
+    INSERT INTO dbo.JARDIN VALUES (1, 1, 300, NULL), (2, 2, 120, 'a tailler'), (3, NULL, 50, NULL);
+    INSERT INTO dbo.GUIDE VALUES (7, 'Anne'), (8, 'Paul');
+    INSERT INTO dbo.VISITE VALUES (1, 1, 7), (2, 1, 8), (3, 2, NULL);
+    """);
+await Executer(v3.Connexion, "CREATE SCHEMA fon;");
+await Executer(v3.Connexion, """
+    CREATE TABLE fon.Villa (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Villa PRIMARY KEY, IdV2 int NULL, Nom nvarchar(20) NOT NULL, Surface int NULL);
+    CREATE UNIQUE INDEX UX_Villa_IdV2 ON fon.Villa (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE fon.Guide (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Guide PRIMARY KEY, TableV2 nvarchar(128) NULL, IdV2 int NULL, Nom nvarchar(20) NOT NULL);
+    CREATE UNIQUE INDEX UX_Guide_IdV2 ON fon.Guide (TableV2, IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE fon.Visite (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Visite PRIMARY KEY, IdV2 int NULL, IdVilla int NOT NULL CONSTRAINT FK_Visite_Villa REFERENCES fon.Villa (Id),
+        IdGuide int NULL CONSTRAINT FK_Visite_Guide REFERENCES fon.Guide (Id));
+    CREATE UNIQUE INDEX UX_Visite_IdV2 ON fon.Visite (IdV2) WHERE IdV2 IS NOT NULL;
+    """);
+var jardin = new TableFondue("JARDIN", "JAR_ID", "JAR_VILLA = VIL_ID") { Seules = new("JAR_VILLA IS NULL", "jardin d'aucune villa"), Ecartees = [new("JAR_NOTE", "penses-betes", ColonneEcartee.Toutes)] };
+TableImport Villas(TableFondue sien) => new("fon.Villa", "SELECT VIL_ID AS Id, VIL_ID AS IdV2, VIL_NOM AS Nom, jar.JAR_SURFACE AS Surface FROM dbo.VILLA LEFT JOIN dbo.JARDIN AS jar ON jar.JAR_VILLA = VIL_ID", "SELECT COUNT(*) FROM dbo.VILLA")
+    { Origine = new OrigineV2("VILLA", "VIL_ID", [new("VIL_ID", "Id"), new("VIL_NOM", "Nom"), new("", "Surface", new Conversion("celle de son jardin", "jar.JAR_SURFACE"))])
+        { Jointure = "LEFT JOIN dbo.JARDIN AS jar ON jar.JAR_VILLA = VIL_ID", Jointes = [sien] } };
+var visites = new OrigineV2("VISITE", "VIS_ID", [new("VIS_ID", "Id"), new("VIS_VILLA", "IdVilla")]) { ColonnesEcartees = [new("VIS_GUIDE", "les guides arrivent plus tard", ColonneEcartee.Toutes)] };
+var hier = Tiree("fon.Visite", visites, "1 = 1") with { Liens = [new LienImport("IdVilla", "SELECT VIS_ID, VIS_VILLA FROM dbo.VISITE")] };
+var aujourdHui = Tiree("fon.Visite", visites with { Colonnes = [.. visites.Colonnes, new("VIS_GUIDE", "IdGuide")], ColonnesEcartees = [] }, "1 = 1") with
+    { Liens = [.. hier.Liens, new LienImport("IdGuide", "SELECT VIS_ID, VIS_GUIDE FROM dbo.VISITE") { TableV2Visee = "GUIDE" }] };
+var guides = Tiree("fon.Guide", new OrigineV2("GUIDE", "GUI_ID", [new("GUI_NOM", "Nom")]), "1 = 1", "GUIDE");
+foreach (var (sien, attendu, nom) in new[]
+{
+    (jardin with { Seules = null }, "1 ligne(s) de JARDIN PERDUE(S) : elles ne rejoignent aucune ligne de VILLA", "ligne d'une table fondue qui ne rejoint personne"),
+    (jardin with { Ecartees = [] }, "JARDIN.JAR_NOTE porte 1 valeur(s) et n'est ni reprise ni ecartee", "colonne d'une table fondue laissee de cote"),
+})
+{
+    (code, sortie) = await Essai([new Domaine("fon", Villas(sien), hier)]);
+    Exiger(code == 1 && sortie.Contains(attendu) && await Valeur(v3.Connexion, "SELECT COUNT(*) FROM fon.Villa;") is 0, $"S. contre-epreuve « {nom} » : ROUGE (code {code}, attendu 1), rien n'est garde");
+    if (!sortie.Contains(attendu)) Console.WriteLine(sortie);
+    rouges.Add($"{nom} (code {code})");
+}
+(code, sortie) = await Essai([new Domaine("fon", Villas(jardin), hier)]);
+Exiger(code == 0 && await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(Id, ':', Nom, ':', Surface), ',') WITHIN GROUP (ORDER BY Id) FROM fon.Villa;") == "1:Les Pins:300,2:Les Roses:120",
+       $"S. un jardin fondu dans sa villa, celui de personne ecarte avec sa raison : code {code}");
+if (code != 0) Console.WriteLine(sortie);
+await Executer(v3.Connexion, "INSERT INTO fon.Guide (Nom) VALUES (N'Zoe'); UPDATE fon.Visite SET IdGuide = SCOPE_IDENTITY() WHERE IdV2 = 2;");
+var apresCoup = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new Domaine("fon", Villas(jardin), aujourdHui, guides)] });
+var guidees = await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(v.IdV2, ':', g.Nom), ',') WITHIN GROUP (ORDER BY v.IdV2) FROM fon.Visite AS v LEFT JOIN fon.Guide AS g ON g.Id = v.IdGuide;");
+Exiger(apresCoup.Etat == "Fini" && guidees == "1:Anne,2:Zoe,3:",
+       $"S. les guides arrives apres les visites : la visite 1 retrouve le sien, la visite 2 garde celui que l'agent lui a donne ({apresCoup.Etat}, {apresCoup.Motif} : {guidees})");
 
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,

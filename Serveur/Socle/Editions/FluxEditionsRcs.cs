@@ -15,7 +15,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// ULT -- il n'ecrit ni DSSRC_SIREN_PROVISOIRE (operation DSSRC_NI), ni simplifie, « Ce dépôt annule », « Texte diffusion confidentielle »
 /// (DEPOT_RCS), ni DCACO (références desti) : la V3 fait comme le RIG v2 qui a produit les documents, ces champs des modeles restent vides.
 /// Les entites dans la base V3 : la demande (v2.DEMANDE), son action RCS (rcs.Action, DMND_ID_ACTRC), le dossier (rcs.Dossier), le
-/// depot et l'exercice (rcs.Depot, rcs.Exercice), l'inscrit (v2.INSCRIT_PM / INSCRIT_PP), la facture (v2.FACTURE), l'agent (soc.Compte, IdV2),
+/// depot et l'exercice (rcs.Depot, rcs.Exercice), l'inscrit (rcs.InscritMoral, rcs.InscritPhysique), la facture (v2.FACTURE), l'agent (soc.Compte, IdV2),
 /// la categorie (rec.TypeDemande), le client (rec.Client), l'adresse (rcs.Adresse).
 /// NON REPRIS (le document n'est pas fabrique, RIG v2 reste necessaire) : une demande sans dossier RCS (non-inscrit), et pour le certificat un siege
 /// qui n'est pas l'etablissement SPM/HRM d'un dossier de societe principal (dossier secondaire, personne physique, siege a l'etranger).
@@ -162,22 +162,22 @@ internal static partial class FluxEditionsRcs
     {
         if (idDossier is not { } id) return null;
         var r = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT ds.TypeRcs, ds.NumeroGestion, ds.Siren, pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_FORME_JURIDIQUE_UTI,
-                   ISNULL(fj.LibelleDeveloppe, pm.INSPM_FORME_JURIDIQUE_UTI) AS FormeJuridique,
-                   pp.INSPP_ID_INSPP, pp.INSPP_PATRONYME, pp.INSPP_PRENOMS_ETAT_CIVIL, cv.LibelleDeveloppe AS CivilitePp
+            SELECT ds.TypeRcs, ds.NumeroGestion, ds.Siren, pm.IdInscrit AS IdInscritMoral, pm.Denomination,
+                   ISNULL(fj.LibelleDeveloppe, pm.FormeJuridique) AS FormeJuridique,
+                   pp.IdInscrit AS IdInscritPhysique, pp.Patronyme, pp.Prenoms, cv.LibelleDeveloppe AS CivilitePp
             FROM rcs.Dossier AS ds
-            OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = ds.Id) AS pm
-            LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
-            OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PP AS y WHERE y.INSPP_ID_DSRCS = ds.Id) AS pp
-            LEFT JOIN ref.Civilite AS cv ON cv.Code = pp.INSPP_CIVILITE
+            LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = ds.Id
+            LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
+            LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = ds.Id
+            LEFT JOIN ref.Civilite AS cv ON cv.Code = pp.Civilite
             WHERE ds.Id = @id
             """, ct, ("@id", id));
         if (r is null) return null;
-        var pp = r["INSPP_ID_INSPP"] is int && r["INSPM_ID_INSPM"] is null;
-        var denoPp = (r["CivilitePp"] is string c ? c + " " : "") + (FluxModelesHtml.Texte(r["INSPP_PRENOMS_ETAT_CIVIL"]) is { Length: > 0 } p ? p + " " : "")
-                     + FluxModelesHtml.Texte(r["INSPP_PATRONYME"]);
+        var pp = r["IdInscritPhysique"] is int && r["IdInscritMoral"] is null;
+        var denoPp = (r["CivilitePp"] is string c ? c + " " : "") + (FluxModelesHtml.Texte(r["Prenoms"]) is { Length: > 0 } p ? p + " " : "")
+                     + FluxModelesHtml.Texte(r["Patronyme"]);
         return new Dossier(id, FluxModelesHtml.Texte(r["TypeRcs"]).Trim(), FluxModelesHtml.Texte(r["NumeroGestion"]), FluxModelesHtml.Texte(r["Siren"]),
-                           r["INSPM_ID_INSPM"] as int?, FluxModelesHtml.Texte(r["INSPM_DENOMINATION_USAGE"]), FluxModelesHtml.Texte(r["FormeJuridique"]), pp, denoPp);
+                           r["IdInscritMoral"] as int?, FluxModelesHtml.Texte(r["Denomination"]), FluxModelesHtml.Texte(r["FormeJuridique"]), pp, denoPp);
     }
 
     /// <summary>Le greffe des editions (INFO_GREFFE.CODE_GREFFE) dans CODE_GREFFE : CaracteristiquesGreffe.GetOpeAdresseGreffe et ULT_RCSVille.</summary>
@@ -350,8 +350,8 @@ internal static partial class FluxEditionsRcs
     {
         if (dossier.IdInscritPm is null || dossier.TypeRcs.Length < 2 || dossier.TypeRcs[1] != '1' || dossier.TypeRcs == "AC") return null;
         var etranger = await ScalaireAsync(cn, """
-            SELECT CONVERT(varchar(1), fj.SiegeEtranger) FROM v2.INSCRIT_PM AS pm
-            JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI WHERE pm.INSPM_ID_INSPM = @p
+            SELECT CONVERT(varchar(1), fj.SiegeEtranger) FROM rcs.InscritMoral AS pm
+            JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique WHERE pm.IdInscrit = @p
             """, dossier.IdInscritPm.Value, ct);
         if (etranger == "1") return null;
         var id = await ScalaireAsync(cn, """

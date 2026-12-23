@@ -72,9 +72,9 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
                 AND n.NTFXML_DATE_GENERATION >= @debut AND n.NTFXML_DATE_GENERATION < @finExclue /*rcs*/
               UNION ALL
               SELECT 1, j.NTFJUDXML_ID_NTFJUDXML, j.NTFJUDXML_TYPE_NOTIFICATION, pc.PRCLL_NUM_PC,
-                     COALESCE(NULLIF(e.Denomination, ''), NULLIF(LTRIM(RTRIM(ni.NINSC_DENOMINATION)), ''),
-                              LTRIM(RTRIM(ISNULL(ni.NINSC_NOM_USAGE, '') + ' ' + ISNULL(ni.NINSC_PRENOMS, '')))),
-                     COALESCE(s.NumeroGestion, ni.NINSC_NUM_NON_INSCRIT), j.NTFJUDXML_CODE_GREFFE, j.NTFJUDXML_DATE_GENERATION,
+                     COALESCE(NULLIF(e.Denomination, ''), NULLIF(LTRIM(RTRIM(ni.Denomination)), ''),
+                              LTRIM(RTRIM(ISNULL(ni.NomUsage, '') + ' ' + ISNULL(ni.Prenoms, '')))),
+                     COALESCE(s.NumeroGestion, ni.Numero), j.NTFJUDXML_CODE_GREFFE, j.NTFJUDXML_DATE_GENERATION,
                      j.NTFJUDXML_DATE_ENVOI, j.NTFJUDXML_DATE_RECEPTION, j.NTFJUDXML_ETAT_TRAITMENT, t.R_ETATTRAITM_LIBELLE_ECRAN,
                      LEFT(j.NTFJUDXML_ERREUR, 160)
               FROM v2.NOTIFICATION_JUD_XML AS j
@@ -82,7 +82,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
               LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
               LEFT JOIN v2.ETAT_TRAITMENT AS t ON t.R_ETATTRAITM_VALEUR = j.NTFJUDXML_ETAT_TRAITMENT
               LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = j.NTFJUDXML_ID_PRCLL
-              LEFT JOIN v2.NON_INSCRIT AS ni ON ni.NINSC_ID_NINSC = j.NTFJUDXML_ID_NINSC
+              LEFT JOIN rcs.NonInscrit AS ni ON ni.Id = j.NTFJUDXML_ID_NINSC
               WHERE /*etat-jud*/
                 AND j.NTFJUDXML_DATE_GENERATION >= @debut AND j.NTFJUDXML_DATE_GENERATION < @finExclue /*jud*/
               UNION ALL
@@ -154,8 +154,8 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
             rcs += " AND (CONVERT(varchar(20), n.NTFXML_ID_NTFXML) = @tn OR e.Denomination LIKE @tl OR s.NumeroGestion = @tn)";
-            jud += " AND (CONVERT(varchar(20), j.NTFJUDXML_ID_NTFJUDXML) = @tn OR e.Denomination LIKE @tl OR ni.NINSC_DENOMINATION LIKE @tl " +
-                   "OR s.NumeroGestion = @tn OR ni.NINSC_NUM_NON_INSCRIT = @tn OR pc.PRCLL_NUM_PC = @tn)";
+            jud += " AND (CONVERT(varchar(20), j.NTFJUDXML_ID_NTFJUDXML) = @tn OR e.Denomination LIKE @tl OR ni.Denomination LIKE @tl " +
+                   "OR s.NumeroGestion = @tn OR ni.Numero = @tn OR pc.PRCLL_NUM_PC = @tn)";
             recue += " AND (CONVERT(varchar(20), r.DMTNTF_ID_DMTNTF) = @tn OR e.Denomination LIKE @tl OR ISNULL(s.NumeroGestion, r.DMTNTF_NUM_GESTION) = @tn)";
             parametres.Add(new SqlParameter("@tn", CriteresConsultation.Numero(recherche.Texte)));
             parametres.Add(new SqlParameter("@tl", FormeLigne.Contient(recherche.Texte)));
@@ -187,13 +187,13 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
     private const string FicheJud = """
         SELECT j.NTFJUDXML_ID_NTFJUDXML AS Identifiant, j.NTFJUDXML_TYPE_NOTIFICATION AS TypeNotif, j.NTFJUDXML_CODE_GREFFE AS CodeGreffe,
                j.NTFJUDXML_DATE_ENVOI AS DateEnvoi, j.NTFJUDXML_DATE_RECEPTION AS DateReception,
-               COALESCE(s.NumeroGestion, ni.NINSC_NUM_NON_INSCRIT) AS Dossier,
-               COALESCE(NULLIF(e.Denomination, ''), NULLIF(LTRIM(RTRIM(ni.NINSC_DENOMINATION)), '')) AS Designation,
+               COALESCE(s.NumeroGestion, ni.Numero) AS Dossier,
+               COALESCE(NULLIF(e.Denomination, ''), NULLIF(LTRIM(RTRIM(ni.Denomination)), '')) AS Designation,
                COALESCE(t.R_ETATTRAITM_LIBELLE_ECRAN, j.NTFJUDXML_ETAT_TRAITMENT) AS Etat, j.NTFJUDXML_ERREUR AS Motif
         FROM v2.NOTIFICATION_JUD_XML AS j
         LEFT JOIN rcs.Dossier AS s ON s.Id = j.NTFJUDXML_ID_DSRCS
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        LEFT JOIN v2.NON_INSCRIT AS ni ON ni.NINSC_ID_NINSC = j.NTFJUDXML_ID_NINSC
+        LEFT JOIN rcs.NonInscrit AS ni ON ni.Id = j.NTFJUDXML_ID_NINSC
         LEFT JOIN v2.ETAT_TRAITMENT AS t ON t.R_ETATTRAITM_VALEUR = j.NTFJUDXML_ETAT_TRAITMENT
         WHERE j.NTFJUDXML_ID_NTFJUDXML = @id
         """;
