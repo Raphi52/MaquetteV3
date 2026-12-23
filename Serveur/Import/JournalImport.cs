@@ -67,20 +67,21 @@ internal sealed class JournalImport
     }
 
     /// <summary>Les tables neuves deja importees dans cette base V3 (leur nom de regle, TableImport.Nom), par un import dont le domaine a fini :
-    /// un domaine migre par sous-domaines (lot 5 du plan-ed72ac5b, rcs) recoit ses tables nouvelles sans refaire les autres.</summary>
-    public static async Task<HashSet<string>> TablesImporteesAsync(string connexionV3, CancellationToken ct)
+    /// un domaine migre par sous-domaines (lot 5 du plan-ed72ac5b, rcs) recoit ses tables nouvelles sans refaire les autres. Avec chacune, les lignes V2
+    /// lues par son dernier import fini (<see cref="LignesEnPlace.ACompleterAsync"/>).</summary>
+    public static async Task<Dictionary<string, long>> TablesImporteesAsync(string connexionV3, CancellationToken ct)
     {
-        var tables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var tables = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         await using var cn = new SqlConnection(connexionV3);
         await cn.OpenAsync(ct);
         await using var cmd = new SqlCommand("""
-            SELECT DISTINCT t.TableV3 FROM imp.ImportTable t
+            SELECT t.TableV3, t.Lues FROM imp.ImportTable t
             JOIN imp.ImportDomaine d ON d.IdImport = t.IdImport AND d.Domaine = t.Domaine
             JOIN imp.Import i ON i.Id = t.IdImport
-            WHERE i.Mode = N'Import' AND d.Etat = N'Fini';
+            WHERE i.Mode = N'Import' AND d.Etat = N'Fini' ORDER BY t.IdImport;
             """, cn);
         await using var l = await cmd.ExecuteReaderAsync(ct);
-        while (await l.ReadAsync(ct)) tables.Add(l.GetString(0));
+        while (await l.ReadAsync(ct)) tables[l.GetString(0)] = l.GetInt64(1);
         return tables;
     }
 
@@ -143,7 +144,7 @@ internal sealed class JournalImport
             new SqlParameter("@rang", SqlDbType.Int) { Value = rang }, new SqlParameter("@lues", SqlDbType.BigInt) { Value = t.Lues },
             new SqlParameter("@ecrites", SqlDbType.BigInt) { Value = t.Ecrites }, new SqlParameter("@rejetees", SqlDbType.BigInt) { Value = t.Rejetees },
             new SqlParameter("@duree", SqlDbType.BigInt) { Value = t.DureeMs });
-        Dire("table", $"{t.TableV3} : {t.Lues} lues, {t.Ecrites} ecrites, {t.Rejetees} rejetees, {t.DureeMs} ms");
+        Dire("table", $"{t.TableV3} : {t.Lues} lues, {t.EnClair}, {t.DureeMs} ms");
     }
 
     public async Task RejetsAsync(IReadOnlyList<Rejet> rejets, CancellationToken ct)

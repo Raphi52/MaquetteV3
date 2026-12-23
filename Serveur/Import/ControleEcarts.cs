@@ -18,10 +18,12 @@ internal static class ControleEcarts
     private const int Citees = 10;
 
     /// <param name="regles">Les regles controlees ; <paramref name="toutes"/> : toutes les regles declarees (une ligne V2 peut etre prise ailleurs).</param>
+    /// <param name="horsControle">Les regles dont la table etait deja la (<see cref="LignesEnPlace"/>), et leurs cles V2 deja connues : seules les autres lignes sont
+    /// comparees, une par une et valeur par valeur. Un nombre, une somme ou un ensemble de la table entiere y melerait ce que les agents ont change.</param>
     /// <returns>Les ecarts, et le nombre de controles faits par domaine.</returns>
     public static async Task<(List<Ecart> Ecarts, Dictionary<string, int> Controles)> ControlerAsync(SqlConnection v2, SqlConnection v3, SqlTransaction? tx,
         IReadOnlyList<RegleImport> regles, IReadOnlyList<RegleImport> toutes, IReadOnlyDictionary<string, TableV3> catalogue,
-        IReadOnlyDictionary<string, Dictionary<string, ColonneV2>> catalogueV2, CancellationToken ct)
+        IReadOnlyDictionary<string, Dictionary<string, ColonneV2>> catalogueV2, IReadOnlyDictionary<RegleImport, HashSet<string>> horsControle, CancellationToken ct)
     {
         var ecarts = new List<Ecart>();
         var parDomaine = regles.Select(r => r.Domaine).Distinct().ToDictionary(d => d, _ => 0);
@@ -33,13 +35,23 @@ internal static class ControleEcarts
             var filtre = t.Importees(tableV2 is not null);
             void Ecart(string controle, string? valeurV2, string? valeurV3, string detail) => ecarts.Add(new Ecart(r.Domaine, r.Table.Nom, controle, valeurV2, valeurV3, detail));
 
-            // Le nombre de lignes.
-            controles++;
-            var n2 = Convert.ToInt64(await ValeurV2Async(v2, r.Table.Lignes, ct) ?? 0L, CultureInfo.InvariantCulture);
-            var n3 = Convert.ToInt64(await ValeurV3Async(v3, tx, $"SELECT COUNT_BIG(*) FROM {t.NomSql} WHERE {filtre};", tableV2, ct) ?? 0L, CultureInfo.InvariantCulture);
-            if (n2 != n3)
-                Ecart("lignes", n2.ToString(CultureInfo.InvariantCulture), n3.ToString(CultureInfo.InvariantCulture),
-                      $"{n2} ligne(s) dans la V2, {n3} dans la V3 : {Math.Abs(n2 - n3)} {(n3 < n2 ? "perdue(s)" : "en trop")}");
+            var ajoutees = horsControle.TryGetValue(r, out var hors);
+            if (ajoutees)
+            {
+                await LignesEnPlace.PoserHorsControleAsync(v2, null, hors!, ct);
+                await LignesEnPlace.PoserHorsControleAsync(v3, tx, hors!, ct);
+            }
+
+            // Le nombre de lignes. D'une table qui a recu des lignes, les valeurs, plus bas, le disent : une ligne absente ou en trop y est un ecart.
+            if (!ajoutees)
+            {
+                controles++;
+                var n2 = Convert.ToInt64(await ValeurV2Async(v2, r.Table.Lignes, ct) ?? 0L, CultureInfo.InvariantCulture);
+                var n3 = Convert.ToInt64(await ValeurV3Async(v3, tx, $"SELECT COUNT_BIG(*) FROM {t.NomSql} WHERE {filtre};", tableV2, ct) ?? 0L, CultureInfo.InvariantCulture);
+                if (n2 != n3)
+                    Ecart("lignes", n2.ToString(CultureInfo.InvariantCulture), n3.ToString(CultureInfo.InvariantCulture),
+                          $"{n2} ligne(s) dans la V2, {n3} dans la V3 : {Math.Abs(n2 - n3)} {(n3 < n2 ? "perdue(s)" : "en trop")}");
+            }
 
             // Les codes ajoutes a la liste : la base doit les porter, sinon une cle etrangere refuserait la prochaine ligne.
             if (t.CodesAjoutes.Count > 0)
@@ -52,7 +64,7 @@ internal static class ControleEcarts
             }
 
             // La somme de chaque montant (une somme vide vaut 0 des deux cotes).
-            foreach (var s in r.Table.Sommes)
+            foreach (var s in ajoutees ? [] : r.Table.Sommes)
             {
                 controles++;
                 var s2 = Decimal(await ValeurV2Async(v2, s.SourceV2, ct));
@@ -62,7 +74,7 @@ internal static class ControleEcarts
             }
 
             // L'ensemble des numeros legaux, caractere pour caractere (regles.md R10 : ni espace retire ni zero ajoute).
-            foreach (var n in r.Table.Numeros)
+            foreach (var n in ajoutees ? [] : r.Table.Numeros)
             {
                 controles++;
                 var l2 = await ListeV2Async(v2, n.SourceV2, 1, ct);
@@ -73,7 +85,7 @@ internal static class ControleEcarts
 
             // Les liens : chaque ligne vise, dans la V3 par sa cle etrangere, la ligne dont l'IdV2 est celle que la V2 designe (ou celle a laquelle
             // cette ligne V2 a ete reunie).
-            foreach (var l in r.Table.Liens)
+            foreach (var l in ajoutees ? [] : r.Table.Liens)
             {
                 controles++;
                 var cle = t.Cles.First(k => string.Equals(k.Colonne, l.Colonne, StringComparison.OrdinalIgnoreCase));
@@ -93,16 +105,16 @@ internal static class ControleEcarts
             if (r.Table.Origine!.Reunions.Count > 0)
             {
                 controles++;
-                var l2 = await ListeV2Async(v2, $"SELECT reu.IdReunie, reu.IdGardee FROM ({r.Table.Origine.SourceReunions}) AS reu (IdReunie, IdGardee)", 2, ct);
+                var l2 = await ListeV2Async(v2, $"SELECT reu.IdReunie, reu.IdGardee FROM ({r.Table.Origine.SourceReunions}) AS reu (IdReunie, IdGardee){(ajoutees ? " WHERE 1 = 1" + LignesEnPlace.HorsControle("reu.IdReunie") : "")}", 2, ct);
                 var l3 = await ListeV3Async(v3, tx,
                     $"SELECT c.IdV2, e.{t.SqlReprise} FROM imp.Correspondance c LEFT JOIN {t.NomSql} e ON e.{SqlNom.Q(t.ClePrimaire!)} = c.IdV3 " +
-                    "WHERE c.TableV3 = @cible AND c.TableV2 = @tableV2 AND c.Sort = N'Reunie';", r.Table.Etiquette, 2, ct, cible: r.Table.Cible);
+                    $"WHERE c.TableV3 = @cible AND c.TableV2 = @tableV2 AND c.Sort = N'Reunie'{(ajoutees ? LignesEnPlace.HorsControle("c.IdV2") : "")};", r.Table.Etiquette, 2, ct, cible: r.Table.Cible);
                 if (Difference(l2, l3, StringComparer.OrdinalIgnoreCase) is { } d)
                     Ecart("reunions", $"{l2.Count} ligne(s)", $"{l3.Count} ligne(s)", d + " (paire : IdV2 de la ligne reunie -> IdV2 de la ligne gardee)");
             }
 
             // Chaque valeur de chaque colonne reprise.
-            controles += await ControleValeurs.ControlerAsync(v2, v3, tx, r, toutes, catalogue, catalogueV2[r.Table.Origine.Table], Ecart, ct);
+            controles += await ControleValeurs.ControlerAsync(v2, v3, tx, r, toutes, catalogue, catalogueV2[r.Table.Origine.Table], ajoutees, Ecart, ct);
 
             // Le compteur : le prochain identifiant automatique n'a jamais servi, ni en V3 ni en V2 (la V2 a pu en donner un, puis supprimer la ligne).
             if (t.Identite is { } id)

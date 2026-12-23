@@ -41,7 +41,7 @@ using RigV3.Repetition;
 //   RigV3.Repetition gabarits-reda --greffe <code> [--dossier <C:\RIG\Reda\<greffe>\Editions>] [--base <chaine V3> | --fichier <json>]
 //       les gabarits d'en-tete et de fin des documents REDA repris dans la base V3 (soc.GabaritReda) ; 0 au moins un lu, 1 aucun.
 //       Pour une base deja transferee ; un transfert les reprend lui-meme avec --gabarits-reda.
-// Code de sortie : repeter 0 toutes les bases au bout, 1 sinon ; feu 0 vert, 4 rouge ; retour 0 vert, 1 rouge ; donnees-dev 0 pretes, 1 sinon ;
+// Code de sortie : repeter 0 toutes les bases au bout, 1 sinon ; feu 0 vert, 4 rouge ; retour 0 vert, 1 rouge ; donnees-dev 0 pretes, 3 import refuse, 1 sinon ;
 // 2 commande mal formee.
 // ============================================================
 
@@ -151,6 +151,14 @@ switch (args.FirstOrDefault())
             });
             Console.WriteLine($"Pretes : greffe {d.Greffe} ({d.NomGreffe}), base V3 {d.BaseV3}, base commune {d.Commune}, agent {d.Compte} ({d.NomAgent}).");
             return 0;
+        }
+        catch (ImportRefuse e)
+        {
+            // En rouge, et en dernier : la raison ne se cherche pas au milieu du suivi.
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.Error.WriteLine($"IMPORT REFUSE, des tables neuves sont vides ou incompletes : {e.Message}");
+            Console.ResetColor();
+            return 3;
         }
         catch (Exception e) when (e is InvalidOperationException or Microsoft.Data.SqlClient.SqlException or IOException or RigV3.Outils.Copie.RefusCopie)
         {
