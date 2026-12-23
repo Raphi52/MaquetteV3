@@ -146,8 +146,8 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
             if (Path.GetFileName(dossier) is InpiFormalites.Code or InpiFormalites.Maj)
                 bilan = await InpiFormalites.RecevoirAsync(cn, greffe, Path.GetFileName(dossier), Path.GetFileName(fichier),
                     await File.ReadAllBytesAsync(fichier, ct), fichier, ct);
-            else if (Path.GetFileName(dossier) == NotificationsGreffes.Reception)
-                bilan = await NotificationsGreffes.RecevoirAsync(cn, Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, RecoitNotifications, ct);
+            else if (Path.GetFileName(dossier) is NotificationsGreffes.Reception or NotificationsReponses.Reception)
+                bilan = await NotificationsGreffes.RecevoirAsync(cn, Path.GetFileName(dossier), Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, RecoitNotifications, ct);
             else if (Path.GetFileName(dossier) is DematActes.Code or DematActes.Maj)
                 bilan = await DematActes.RecevoirAsync(cn, greffe, Path.GetFileName(dossier), Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, ct);
             else if (string.Equals(Path.GetFileName(dossier), SousDossierDca, StringComparison.OrdinalIgnoreCase))

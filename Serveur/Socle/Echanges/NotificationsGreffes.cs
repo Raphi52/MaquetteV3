@@ -18,8 +18,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 ///     selon ses evenements (PCL et PCS : procedures collectives) ;
 ///   - integrer celles du registre (NotificationSESRCS.NotificationIntegrerRig) : l'affaire « Notif via EDI », la demande du processus que
 ///     disent le destinataire et les evenements, la ligne DEMAT_NOTIF, ses fichiers.
-/// Les notifications JUDICIAIRES sont recues et gardees « extraites », mais pas integrees : RIG v2 les range aussi dans sa GED judiciaire et y
-/// rattache la procedure. Rien n'est envoye. Reste nomme dans docs/reconstruction/couverture-v2/traitements.md.
+/// Les judiciaires et les reponses des autres greffes : NotificationsReponses. Les notres : NotificationsEmises.
 /// </summary>
 public static class NotificationsGreffes
 {
@@ -57,30 +56,38 @@ public static class NotificationsGreffes
     // Le sort de l'activite n'a de sens que pour un transfert ou une cessation d'exploitation.
     private static bool EstUnTransfert(string code) => code is "TEM" or "TES" or "TSS" or "TSM" or "TPE";
 
-    public static IEnumerable<string> Attente(string dossier) => Directory.Exists(Path.Combine(dossier, Reception))
-        ? Directory.EnumerateFiles(Path.Combine(dossier, Reception), "*.zip").Order(StringComparer.OrdinalIgnoreCase) : [];
+    private static readonly string[] CodesEdi = [Rcs, Judiciaire, NotificationsReponses.Rcs, NotificationsReponses.Judiciaire];
 
-    public static Task<bool> EnAttenteAsync(SqlConnection cn, string greffe, CancellationToken ct) => FluxEntrants.FluxAIntegrerAsync(cn, Rcs, greffe, ct);
+    /// <summary>Un sous-dossier par sorte de zip : les notifications des autres greffes, leurs reponses aux notres.</summary>
+    public static IEnumerable<string> Attente(string dossier) => new[] { Reception, NotificationsReponses.Reception }.Select(d => Path.Combine(dossier, d)).Where(Directory.Exists)
+        .SelectMany(d => Directory.EnumerateFiles(d, "*.zip").Order(StringComparer.OrdinalIgnoreCase));
 
-    private static string? T(XElement? e, string champ) => e?.Element(champ)?.Value;
+    public static async Task<bool> EnAttenteAsync(SqlConnection cn, string greffe, CancellationToken ct)
+    {
+        foreach (var code in CodesEdi)
+            if (await FluxEntrants.FluxAIntegrerAsync(cn, code, greffe, ct)) return true;
+        return false;
+    }
 
-    private static List<Evenement> Evenements(XElement notification)
+    internal static string? T(XElement? e, string champ) => e?.Element(champ)?.Value;
+
+    internal static List<Evenement> Evenements(XElement notification)
         => [.. notification.Elements("typeNotification").Where(t => !string.IsNullOrEmpty(T(t, "evenement"))).Select(t => new Evenement(T(t, "evenement")!, T(t, "sortActivite")))];
 
     // ------------------------------------------------------------------------------------------------ RECEVOIR
 
     /// <summary><paramref name="estActif"/> : la V3 recoit-elle les notifications de ce greffe ? Un zip qui vise aussi un greffe reste a RIG v2 est
     /// refuse en entier, et le dit : le partager perdrait la part de l'autre.</summary>
-    public static async Task<BilanReceptionDemat> RecevoirAsync(SqlConnection commune, string nom, byte[] zip, string? origine, Func<string, bool> estActif, CancellationToken ct)
+    public static async Task<BilanReceptionDemat> RecevoirAsync(SqlConnection commune, string dossier, string nom, byte[] zip, string? origine, Func<string, bool> estActif, CancellationToken ct)
     {
         await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
         await using (var deja = new SqlCommand("SELECT TOP (1) 1 FROM edi.FichierEntrant WITH (UPDLOCK, HOLDLOCK) WHERE CodeEdi = @c AND Nom = @n AND Etat IN (1, 2)", commune, tx))
         {
-            deja.Parameters.AddWithValue("@c", Reception);
+            deja.Parameters.AddWithValue("@c", dossier);
             deja.Parameters.AddWithValue("@n", nom);
             if (await deja.ExecuteScalarAsync(ct) is not null) return new(nom, null, 0, "Notifications déjà reçues.");
         }
-        var id = await FluxEntrants.InscrireFichierAsync(commune, tx, Reception, nom, "ZIP", zip, EtatsFichierEntrant.Recu, DateTime.Now, origine, null, null, ct);
+        var id = await FluxEntrants.InscrireFichierAsync(commune, tx, dossier, nom, "ZIP", zip, EtatsFichierEntrant.Recu, DateTime.Now, origine, null, null, ct);
         try
         {
             using var archive = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read);
@@ -90,23 +97,18 @@ public static class NotificationsGreffes
             using var lecteur = XmlReader.Create(new MemoryStream(octets), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
             var racine = XElement.Load(lecteur);
             var notifications = racine.Elements("notification").ToList();
-            if (racine.Name != "DEMAT_NOTIF_XML" || notifications.Count == 0) throw new InvalidDataException("Aucune notification dans le fichier.");
-            var autres = notifications.Select(n => T(n.Element("identificationNotification"), "codeGreffeDestinataire") ?? "?").Distinct().Where(g => !estActif(g)).ToList();
+            var reponses = dossier == NotificationsReponses.Reception;
+            if (racine.Name != (reponses ? "NI_ARREP" : "DEMAT_NOTIF_XML") || notifications.Count == 0) throw new InvalidDataException("Aucune notification dans le fichier.");
+            var autres = notifications.Select(n => T(n.Element("identificationNotification"), reponses ? "codeGreffeEmetteur" : "codeGreffeDestinataire") ?? "?").Distinct().Where(g => !estActif(g)).ToList();
             if (autres.Count > 0) throw new InvalidDataException($"Notification pour un greffe que la V3 ne reçoit pas : {string.Join(", ", autres)}.");
-            foreach (var n in notifications)
+            if (reponses) await NotificationsReponses.InscrireAsync(commune, tx, id, racine, notifications, archive, ct);
+            else foreach (var n in notifications)
             {
                 var codes = Evenements(n).Select(e => e.Code).Distinct().ToList();
                 var judiciaires = codes.Count(c => c is "PCL" or "PCS");
-                // Un flux par notification, dans la meme enveloppe (NotificationXmlSES).
-                var seule = new XElement(racine.Name, racine.Attributes(), racine.Elements().Where(e => e.Name != "notification"), n);
-                var flux = await FluxEntrants.AjouterFluxAsync(commune, tx, id, judiciaires > 0 ? Judiciaire : Rcs, T(n.Element("identificationNotification"), "codeGreffeDestinataire")!, "XML",
-                    DematActes.Octets(seule), null, null, DateTime.Now, ct);
                 string? erreur = codes.Count == 0 ? "La notification ne contient aucun évènement."
                     : judiciaires > 0 && judiciaires != codes.Count ? "La notification contient des évènements RCS et JUD." : null;
-                foreach (var piece in n.Elements("documentJoint").Select(d => (Nom: T(d, "nomFichier") ?? "", Type: T(d, "typeDocument"))))
-                    if (archive.GetEntry(piece.Nom) is not null) await FluxEntrants.AjouterPieceAsync(commune, tx, flux, piece.Nom, "PDF", piece.Type, InpiFormalites.Extraire(archive, piece.Nom), DateTime.Now, ct);
-                    else erreur ??= $"Impossible de trouver la pièce jointe {piece.Nom} dans le fichier ZIP";
-                if (erreur is not null) await FluxEntrants.ModifierFluxAsync(commune, tx, flux, EtatsFluxEntrant.ErreurIntegration, null, erreur, ct);
+                await InscrireAsync(commune, tx, id, judiciaires > 0 ? Judiciaire : Rcs, T(n.Element("identificationNotification"), "codeGreffeDestinataire")!, racine, n, archive, erreur, ct);
             }
             await FluxEntrants.FinirFichierAsync(commune, tx, id, EtatsFichierEntrant.Traite, null, DateTime.Now, octets, descriptif[0].Name, ct);
             await tx.CommitAsync(ct);
@@ -121,14 +123,28 @@ public static class NotificationsGreffes
         }
     }
 
+    /// <summary>Un flux par notification, dans la meme enveloppe (NotificationXmlSES), et ses pieces.</summary>
+    internal static async Task InscrireAsync(SqlConnection commune, SqlTransaction tx, int fichier, string codeEdi, string greffe, XElement racine, XElement n, ZipArchive archive,
+        string? erreur, CancellationToken ct)
+    {
+        var seule = new XElement(racine.Name, racine.Attributes(), racine.Elements().Where(e => e.Name != "notification"), n);
+        var flux = await FluxEntrants.AjouterFluxAsync(commune, tx, fichier, codeEdi, greffe, "XML", DematActes.Octets(seule), null, null, DateTime.Now, ct);
+        foreach (var (nom, type) in n.Elements("documentJoint").Select(d => (T(d, "nomFichier") ?? "", T(d, "typeDocument"))))
+            if (archive.GetEntry(nom) is not null) await FluxEntrants.AjouterPieceAsync(commune, tx, flux, nom, "PDF", type, InpiFormalites.Extraire(archive, nom), DateTime.Now, ct);
+            else erreur ??= $"Impossible de trouver la pièce jointe {nom} dans le fichier ZIP";
+        if (erreur is not null) await FluxEntrants.ModifierFluxAsync(commune, tx, flux, EtatsFluxEntrant.ErreurIntegration, null, erreur, ct);
+    }
+
     // ------------------------------------------------------------------------------------------------ INTEGRER
 
-    private sealed record Dossier(int Id, string NumeroGestion, string TypeRcs, string? Denomination, string? Personne);
+    internal sealed record Dossier(int Id, string NumeroGestion, string TypeRcs, string? Denomination, string? Personne);
 
     public static async Task<IReadOnlyList<string>> IntegrerAsync(SqlConnection commune, SqlConnection greffe, string codeGreffe, string dossierPieces, DistributeurNumeros numeros, CancellationToken ct)
     {
         var erreurs = new List<string>();
-        foreach (var flux in await FluxEntrants.AIntegrerAsync(commune, Rcs, codeGreffe, ct))
+        var aFaire = new List<FluxEntrantAIntegrer>();
+        foreach (var code in CodesEdi) aFaire.AddRange(await FluxEntrants.AIntegrerAsync(commune, code, codeGreffe, ct));
+        foreach (var flux in aFaire)
         {
             var maintenant = DateTime.Now;
             var crees = new List<string>();
@@ -138,7 +154,13 @@ public static class NotificationsGreffes
                 new Appelant(0, DematComptesAnnuels.AgentEdi, DematComptesAnnuels.AgentEdi, false, false, false), maintenant, numeros);
             try
             {
-                (id, reference) = await CreerAsync(g, flux, dossierPieces, crees, ct);
+                (id, reference) = flux.CodeEdi switch
+                {
+                    Rcs => await CreerAsync(g, flux, dossierPieces, crees, ct),
+                    Judiciaire => await NotificationsReponses.JudiciaireAsync(g, flux, ct),
+                    NotificationsReponses.Rcs => await NotificationsReponses.ReponseRcsAsync(commune, g, flux, dossierPieces, crees, ct),
+                    _ => await NotificationsReponses.ReponseJudAsync(commune, g, flux, ct)
+                };
                 await tx.CommitAsync(ct);
             }
             catch (Exception e)
@@ -161,16 +183,9 @@ public static class NotificationsGreffes
 
     private static async Task<(int Id, string Reference)> CreerAsync(GesteEnCours g, FluxEntrantAIntegrer flux, string racine, List<string> crees, CancellationToken ct)
     {
-        var n = XElement.Load(new MemoryStream(flux.Flux!)).Element("notification") ?? throw new InvalidDataException("Notification absente.");
-        var identification = n.Element("identificationNotification");
-        var (siren, identifiant, emetteur) = (T(n.Element("dossier"), "siren") ?? "", T(identification, "identifiant"), T(identification, "codeGreffeEmetteur") ?? "");
-        // Evry et Pontoise ont change de code (NotificationIntegrerRig).
-        var emetteurRig = emetteur switch { "7801" => "9101", "7802" => "9501", _ => emetteur };
-        await using (var deja = await g.LireAsync("""
-            SELECT TOP (1) n.DMTNTF_ID_DMTNTF FROM v2.DEMAT_NOTIF n WITH (UPDLOCK, HOLDLOCK)
-            WHERE n.DMTNTF_IDENTIFIANT = @i AND n.DMTNTF_CODE_GREFFE_EMETTEUR = @e AND n.DMTNTF_SIREN = @s AND n.DMTNTF_TYPE_NOTIF = 'RCS'
-            """, ct, new SqlParameter("@i", (object?)identifiant ?? DBNull.Value), new SqlParameter("@e", emetteurRig), new SqlParameter("@s", siren)))
-            if (await deja.ReadAsync(ct)) return (deja.GetInt32(0), flux.Reference ?? "");   // coupure entre les deux bases
+        var n = Notification(flux);
+        var (siren, identifiant, emetteur) = Identite(n);
+        if (await DejaAsync(g, identifiant, emetteur, siren, "RCS", ct) is int deja) return (deja, flux.Reference ?? "");
         var (dossier, trouves) = await DossierAsync(g, siren, ct);
         var evenements = Evenements(n);
         var destinataire = T(n, "typeDestinataire") ?? "";
@@ -188,35 +203,70 @@ public static class NotificationsGreffes
             UPDATE v2.DEMANDE SET DMND_NOM = @nom, DMND_NUM_INDICATIF = @gestion, DMND_ID_DSRCS = @dossier, DMND_ARRIVEE_SAISIE = 1, DMND_EN_COURS = 0 WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@nom", FluxEntrants.Couper(nom, 255)), new SqlParameter("@gestion", (object?)dossier?.NumeroGestion ?? DBNull.Value),
             new SqlParameter("@dossier", (object?)dossier?.Id ?? DBNull.Value), new SqlParameter("@id", demande.Id));
-        var id = await g.InsererAsync("v2.DEMAT_NOTIF", "DMTNTF_ID_DMTNTF", new Dictionary<string, object?>
-        {
-            ["DMTNTF_DATE_CREATION"] = g.Maintenant, ["DMTNTF_ETAT_TRAITEMENT"] = DematComptesAnnuels.EtatDematIntegre, ["DMTNTF_ID_DMND"] = demande.Id, ["DMTNTF_TYPE_NOTIF"] = "RCS",
-            ["DMTNTF_CODE_IDENTIFIANT"] = siren, ["DMTNTF_SIREN"] = siren, ["DMTNTF_TEXTE_MENTION"] = T(n, "texteMention"), ["DMTNTF_NUM_GESTION"] = dossier?.NumeroGestion,
-            ["DMTNTF_IDENTIFIANT"] = identifiant, ["DMTNTF_REFERENCE_FORMALITE"] = T(n, "referenceFormalite"), ["DMTNTF_CODE_GREFFE_EMETTEUR"] = emetteurRig
-        }, ct);
-        var rangement = Directory.CreateDirectory(Path.Combine(racine, flux.CodeGreffe, Reception, id.ToString("D10", CultureInfo.InvariantCulture))).FullName;
-        async Task Deposer(string fichier, byte[] octets)
-        {
-            var chemin = Path.Combine(rangement, Path.GetFileName(fichier));
-            crees.Add(chemin);
-            await File.WriteAllBytesAsync(chemin, octets, ct);
-        }
+        var id = await LigneAsync(g, n, "RCS", dossier?.NumeroGestion, demande.Id, ct);
         foreach (var piece in flux.Pieces)
-        {
             await g.InsererAsync("v2.DEMAT_NOTIF_FICHIERS", "DTNFIC_ID_DTNFIC", new Dictionary<string, object?>
             { ["DTNFIC_ID_DMTNTF"] = id, ["DTNFIC_NOM_FICHIER"] = piece.Nom, ["DTNFIC_TYPE_DOCUMENT"] = piece.Reference }, ct);
-            await Deposer(piece.Nom, piece.Contenu);
-        }
-        await Deposer(id.ToString("D10", CultureInfo.InvariantCulture) + ".xml", flux.Flux!);
+        await DeposerAsync(racine, flux, Reception, id, crees, ct);
         var reference = new ParametresV2().Fixer("GreffeEmetteur", emetteur).Fixer("Demande", demande.Numero)
-            .Fixer("NumGestion", trouves switch { 1 => dossier!.NumeroGestion, 0 => "Aucun numéro de gestion trouvé", _ => trouves + " numéros de gestion trouvés" })
+            .Fixer("NumGestion", Gestion(dossier, trouves))
             .Fixer("Siren", siren).Fixer("TypeDesti", destinataire).Fixer("CodeProcessus", processus).Fixer("Evenements", string.Join(" - ", evenements));
         if ((morale is not null ? T(morale, "denomination") : T(physique, "nom")) is { Length: > 0 } deno) reference.Fixer("Deno", deno);
         return (id, reference.ToString());
     }
 
+    internal static XElement Notification(FluxEntrantAIntegrer flux)
+        => XElement.Load(new MemoryStream(flux.Flux!)).Element("notification") ?? throw new InvalidDataException("Notification absente.");
+
+    internal static (string Siren, string Identifiant, string Emetteur) Identite(XElement n)
+    {
+        var i = n.Element("identificationNotification");
+        return (T(n.Element("dossier"), "siren") ?? "", T(i, "identifiant") ?? "", T(i, "codeGreffeEmetteur") ?? "");
+    }
+
+    // Evry et Pontoise : leur code des echanges n'est pas celui des greffes (NotificationIntegrerRig), dans les deux sens.
+    internal static string GreffeRig(string echange) => echange switch { "7801" => "9101", "7802" => "9501", _ => echange };
+    internal static string GreffeEchange(string rig) => rig switch { "9101" => "7801", "9501" => "7802", _ => rig };
+
+    internal static string Gestion(Dossier? dossier, int trouves)
+        => trouves switch { 1 => dossier!.NumeroGestion, 0 => "Aucun numéro de gestion trouvé", _ => trouves + " numéros de gestion trouvés" };
+
+    /// <summary>La notification deja ecrite dans le greffe : une coupure entre les deux bases l'a laissee « a integrer ». <paramref name="type"/> : « RCS », ou « PC » pour PCL et PCS.</summary>
+    internal static async Task<int?> DejaAsync(GesteEnCours g, string identifiant, string emetteur, string siren, string type, CancellationToken ct)
+    {
+        await using var r = await g.LireAsync("""
+            SELECT TOP (1) n.DMTNTF_ID_DMTNTF FROM v2.DEMAT_NOTIF n WITH (UPDLOCK, HOLDLOCK)
+            WHERE n.DMTNTF_IDENTIFIANT = @i AND n.DMTNTF_CODE_GREFFE_EMETTEUR = @e AND n.DMTNTF_SIREN = @s AND n.DMTNTF_TYPE_NOTIF LIKE @t + '%'
+            """, ct, new SqlParameter("@i", identifiant), new SqlParameter("@e", GreffeRig(emetteur)), new SqlParameter("@s", siren), new SqlParameter("@t", type));
+        return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
+    }
+
+    internal static Task<int> LigneAsync(GesteEnCours g, XElement n, string type, string? gestion, int? demande, CancellationToken ct)
+    {
+        var (siren, identifiant, emetteur) = Identite(n);
+        return g.InsererAsync("v2.DEMAT_NOTIF", "DMTNTF_ID_DMTNTF", new Dictionary<string, object?>
+        {
+            ["DMTNTF_DATE_CREATION"] = g.Maintenant, ["DMTNTF_ETAT_TRAITEMENT"] = DematComptesAnnuels.EtatDematIntegre, ["DMTNTF_ID_DMND"] = demande, ["DMTNTF_TYPE_NOTIF"] = type,
+            ["DMTNTF_CODE_IDENTIFIANT"] = siren, ["DMTNTF_SIREN"] = siren, ["DMTNTF_TEXTE_MENTION"] = T(n, "texteMention"), ["DMTNTF_NUM_GESTION"] = gestion,
+            ["DMTNTF_IDENTIFIANT"] = identifiant, ["DMTNTF_REFERENCE_FORMALITE"] = T(n, "referenceFormalite"), ["DMTNTF_CODE_GREFFE_EMETTEUR"] = GreffeRig(emetteur)
+        }, ct);
+    }
+
+    /// <summary>Les pieces et le XML du flux, ranges sous l'identifiant de la ligne (SetFichierNotif, SetFichierNotifCT). <paramref name="crees"/> : a effacer si le geste echoue.</summary>
+    internal static async Task DeposerAsync(string racine, FluxEntrantAIntegrer flux, string dossier, int id, List<string> crees, CancellationToken ct)
+    {
+        var numero = id.ToString("D10", CultureInfo.InvariantCulture);
+        var rangement = Directory.CreateDirectory(Path.Combine(racine, flux.CodeGreffe, dossier, numero)).FullName;
+        foreach (var (nom, octets) in flux.Pieces.Select(p => (p.Nom, p.Contenu)).Append((numero + ".xml", flux.Flux!)))
+        {
+            var chemin = Path.Combine(rangement, Path.GetFileName(nom));
+            crees.Add(chemin);
+            await File.WriteAllBytesAsync(chemin, octets, ct);
+        }
+    }
+
     // NotificationSES.GetDossierRCS : un seul dossier vivant de ce SIREN, sinon aucun ; le nombre trouve va dans la reference.
-    private static async Task<(Dossier? Seul, int Trouves)> DossierAsync(GesteEnCours g, string siren, CancellationToken ct)
+    internal static async Task<(Dossier? Seul, int Trouves)> DossierAsync(GesteEnCours g, string siren, CancellationToken ct)
     {
         var lus = new List<Dossier>();
         await using var r = await g.LireAsync("""

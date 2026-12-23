@@ -558,18 +558,19 @@ internal static partial class BancDemat
     }
 
     /// <summary>Recopie les lignes de <paramref name="table"/> qui repondent a <paramref name="filtre"/>, colonnes communes, identites gardees.</summary>
-    private static async Task CopierLignes(string source, string cible, string table, string filtre)
+    private static async Task CopierLignes(string source, string cible, string table, string filtre, string? tableCible = null)
     {
+        tableCible ??= table;
         static async Task<HashSet<string>> Colonnes(string cn, string table)
             => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('{table}')")).Select(l => (string)l["name"]!)];
-        var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, table), StringComparer.OrdinalIgnoreCase).ToList();
+        var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
         await using var cnSource = new SqlConnection(source);
         await cnSource.OpenAsync();
         await using var cmd = new SqlCommand($"SELECT {string.Join(", ", communes.Select(c => "[" + c + "]"))} FROM {table} WHERE {filtre}", cnSource) { CommandTimeout = 300 };
         await using var r = await cmd.ExecuteReaderAsync();
         await using var cnCible = new SqlConnection(cible);
         await cnCible.OpenAsync();
-        using var copie = new SqlBulkCopy(cnCible, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls, null) { DestinationTableName = table, BulkCopyTimeout = 300 };
+        using var copie = new SqlBulkCopy(cnCible, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls, null) { DestinationTableName = tableCible, BulkCopyTimeout = 300 };
         foreach (var c in communes) copie.ColumnMappings.Add(c, c);
         await copie.WriteToServerAsync(r);
     }

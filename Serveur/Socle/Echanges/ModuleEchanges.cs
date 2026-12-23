@@ -42,6 +42,10 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<RecuperationInpi>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<RecuperationInpi>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<RecuperationInpi>());
+        // Nos notifications aux autres greffes et nos reponses, preparees sans envoi (lot 15 du plan-9ec7f16d, NotificationsEmises.cs) : eteint par defaut.
+        services.AddSingleton<NotificationsEmises>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<NotificationsEmises>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<NotificationsEmises>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }
