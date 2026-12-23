@@ -130,6 +130,7 @@ static class Blocs
                 case "document:": b.Document = v; suite = "document"; break;
                 case "controle:":
                     var i = v.LastIndexOf(" => ", StringComparison.Ordinal);
+                    if (i < 0) throw new InvalidOperationException($"« controle: » sans valeur attendue (« <SQL> => <valeur> », jamais vide) : « {l} »");
                     b.Controles.Add((v[..i].Trim(), v[(i + 4)..].Trim()));
                     break;
                 case "agent:": b.Agent = v; break;
