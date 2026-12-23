@@ -85,6 +85,27 @@ describe('Panneau des editions : replie en barre', () => {
   })
 })
 
+// CE QUE L'AGENT AVAIT CHANGE EST REVENU (plan-faba250a, lot 12) : le C# le dit, le panneau le montre partout, meme replie.
+describe('Panneau des editions : la saisie revenue', () => {
+  const reprise = 'Votre saisie du 23/12 à 3 h 10 est revenue, rien n’est envoyé.'
+  it.each([['replie', true, false], ['deplie', false, false], ['en enveloppes', false, true]])('%s : elle est dite au-dessus de la barre, avec « Repartir à vide »', (_, replie, scene) => {
+    if (scene) sessionStorage.setItem('rig-editions-enveloppes', 'oui')
+    try {
+      const { container, getByRole, gestes } = rendre(editions, replie, 360, { reprise })
+      expect(container.querySelector('.rig-vged__editions--scene') !== null).toBe(scene)
+      const bandeau = container.querySelector('.rig-proc__reprise')
+      expect(bandeau?.textContent).toBe(reprise + 'Repartir à vide')
+      expect(bandeau?.nextElementSibling).toBe(container.querySelector('.rig-editions__barre'))
+      fireEvent.click(getByRole('button', { name: 'Repartir à vide' }))
+      expect(gestes()).toEqual([['editionsRepartir', null]])
+    } finally { sessionStorage.removeItem('rig-editions-enveloppes') }
+  })
+
+  it('rien de revenu : pas de bandeau', () => {
+    expect(rendre(editions, true).container.querySelector('.rig-proc__reprise')).toBeNull()
+  })
+})
+
 describe('Panneau des editions : deplie', () => {
   it('la poignee, le tableau, puis la barre TOUJOURS EN BAS ; sa bascule remonte « editionsReplier »', () => {
     const { container, gestes } = rendre(editions, false, 320)

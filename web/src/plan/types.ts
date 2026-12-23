@@ -436,6 +436,8 @@ export interface DossierVue {
   editionsAvis: string | null
   /** Combien d'envois des editions ont reussi depuis l'ouverture de la fenetre : les enveloppes s'envolent quand il monte. */
   editionsEnvois?: number
+  /** Ce que l'agent avait change dans les editions est revenu apres une fermeture : ce que le panneau en dit ; null, rien. */
+  editionsReprise?: string | null
   /** Ce que chaque champ du tableau des editions suggere pendant la saisie, par canal. */
   editionsSuggestions: SuggestionsEditions
   /** Les destinataires que le bouton « Ajouter un destinataire » des editions propose ; vide, pas de bouton. */

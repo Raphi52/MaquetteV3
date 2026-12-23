@@ -6,7 +6,7 @@ namespace RigV3Desktop.Pont;
 /// <summary>Une saisie tenue par le C#, rangee avec celles des pages (Pont/SaisiesServeur.cs). Qui s'en sert, et pourquoi : Pont/PlanTravailSaisies.cs.</summary>
 internal static class SaisieTenue
 {
-    public const string Fiche = "AFFAIRE_FICHE", Courrier = "AFFAIRE_COURRIER", Mail = "AFFAIRE_MAIL", Tache = "AFFAIRE_TACHE";
+    public const string Fiche = "AFFAIRE_FICHE", Courrier = "AFFAIRE_COURRIER", Mail = "AFFAIRE_MAIL", Tache = "AFFAIRE_TACHE", Editions = "AFFAIRE_EDITIONS";
 
     // Un contenu d'une autre version de l'application, ou il manque une valeur, ne se lit pas a moitie.
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
