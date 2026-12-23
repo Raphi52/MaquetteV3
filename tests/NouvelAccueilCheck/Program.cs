@@ -41,6 +41,17 @@ Exiger(CibleDe(236) == "PROC_DAS" && CibleDe(37) == "PROC_VNOTIF" && CibleDe(59)
        && CibleDe(185) == "PROC_ACTREJ" && CibleDe(210) == "PROC_DBEN_ALERT" && CibleDe(CatalogueAlertes.CodeReprisesAValider) == "PROC_REPRIPM",
     "une alerte mene a SON ecran : actes deposes, notifications, relances DCA, bilans en rejet, actes rejetes, divergences, reprises");
 
+// Les alertes que RIG v2 ouvre dans la liste des demandes (DESCRIPTION_ALERTE.DESCALRT_PROCESSUS vide, lu le 23/12/2026 : 243, 282, 217, 33, et 287 pour
+// les regularisations d'occultation) y menent ; les deux « en reclamations » a creer sont une part de la 33. La 190 ouvre ACTREJ_CMDWEB.
+string[] auxDemandes = ["DAS : Formalites IMR a numeriser", "Formalites d'occultation d'adresse", "Regularisations", "Regularisations d'occultation d'adresse",
+                        "En reclamations > 15 jours", "Notifications en reclamations > 15 jours", "DAS en reclamations > 15 jours"];
+var ailleurs = auxDemandes.Select(titre => types.Single(t => t.Titre == titre)).Where(t => t.Cible != "PROC_DEMANDE").Select(t => $"{t.Titre} -> {t.Cible}").ToArray();
+Exiger(ailleurs.Length == 0, $"une alerte que RIG v2 ouvre dans la liste des demandes mene aux demandes ({string.Join(" ; ", ailleurs)})");
+Exiger(CibleDe(190) == "PROC_ACTREJ_CMD_WEB", $"les commandes web en attente de numerisation menent aux actes web non transmis ({CibleDe(190)})");
+// « Taches en lot » se joue sur la demonstration (Pont/EcranTachesLot.cs, JeuDemo) : aucun dossier du greffe ne s'y trouve.
+var surLaDemo = types.Where(t => t.Cible == "PROC_TACHES_LOT").Select(t => t.Titre).ToArray();
+Exiger(surLaDemo.Length == 0, $"aucune alerte du greffe n'ouvre un ecran de demonstration ({string.Join(" ; ", surLaDemo)})");
+
 // ============================================================ 2 et 3. LA SESSION, dans un bac a sable : JAMAIS l'etat reel de l'utilisateur
 
 var etatAvant = Environment.GetEnvironmentVariable("RIGV3_ETAT");
