@@ -955,16 +955,17 @@ internal static class Banc
                    && ligneCourriel == "1|greffe@exemple.invalid|COURRIER_RCS|E",
                    $"TRA-013 CA09 : le canal courriel choisi dans la fenêtre « Écrire » est posé sur l'édition : envoi, adresse, modèle, non imprimée ({ligneCourriel} ; « {lettreCourriel?.Message} »)");
 
-            // ---- Une INSTANCE du greffe : la barre n'a que ses courriers, ceux de son type, par libellé ; ceux que la V3 ne produit pas le disent.
+            // ---- Une INSTANCE du greffe : « Écrire » propose ses courriers, ceux de son type, par libellé ; ceux que la V3 ne produit pas le disent.
             await OuvrirAsync(plan, NumeroInstance);
             var inst = Ecrire(plan);
-            var autres = plan.Vue().Dossier?.Actions.Where(v => v.Verbe != RigV3Desktop.ActionsDossier.Ecrire).SelectMany(v => v.Actions).Count() ?? -1;
-            // Puis, depuis le lot 37 (TRA-014 CA05), ses étiquettes en dernier : rien d'autre.
+            string[] autres = [.. plan.Vue().Dossier?.Actions.Where(v => v.Verbe != RigV3Desktop.ActionsDossier.Ecrire).SelectMany(v => v.Actions).Select(a => a.Code) ?? []];
+            // Puis, depuis le lot 37 (TRA-014 CA05), ses étiquettes ; puis, depuis conv-3132, les actions du tribunal, qu'elle n'avait pas.
             exiger(inst.Select(a => a.Code).SequenceEqual(["courrier:COU_LIBRE", "courrier:DEM_PROVI", "courrier:CRYSTAL", "courrier:FICHE_INST", "courrier:ABSENT",
-                                                           "courrier:SANSDOCX", "courrier:SANSPARAM", RigV3Desktop.ActionsDossier.EtiquettesInstance]) && autres == 0
+                                                           "courrier:SANSDOCX", "courrier:SANSPARAM", RigV3Desktop.ActionsDossier.EtiquettesInstance, "redaction", "envoyerDossier"])
+                   && autres.Contains("depotsJudiciaires") && autres.Contains("consultationJudiciaire") && !autres.Contains("kbis") && !autres.Contains("demandes")
                    && inst.Single(a => a.Code == "courrier:CRYSTAL").Detail.Contains("FUSION_CRYSTAL", StringComparison.Ordinal)
                    && inst.Single(a => a.Code == "courrier:FICHE_INST").Detail.StartsWith("Écrit ce courrier", StringComparison.Ordinal),
-                   $"TRA-013 CA01 : la barre d'une instance du greffe propose ses modèles actifs, rangés par libellé, puis ses seules étiquettes, et rien d'autre ; un modèle non produit le dit dans son infobulle ({string.Join(", ", inst.Select(a => a.Code))} ; {autres} autre(s))");
+                   $"TRA-013 CA01 : la barre d'une instance du greffe propose ses modèles actifs, rangés par libellé, puis ses étiquettes, puis les actions du tribunal ; un modèle non produit le dit dans son infobulle ({string.Join(", ", inst.Select(a => a.Code))} ; {string.Join(", ", autres)})");
             journal = await Valeur(b.Greffe.Connexion, "SELECT ISNULL(MAX(Id), 0) FROM soc.Journal");
             var avantLaFiche = Historique(plan);
             var fiche = await CliquerAsync(plan, "courrier:FICHE_INST");
@@ -1048,7 +1049,7 @@ internal static class Banc
             var planchesAvant = transport.Planches;
             var planche = await EtiquettesAsync(plan);
             var textePlanche = Serre(PdfAffiche(planche));
-            exiger(bouton is { Libelle: "Étiquettes des parties", Ecran: false, Refus: null } && barreInstance[^1] == bouton
+            exiger(bouton is { Libelle: "Étiquettes des parties", Ecran: false, Refus: null } && barreInstance.First(a => !a.Code.StartsWith("courrier:", StringComparison.Ordinal)) == bouton
                    && bouton.Touche is { Length: 1 } toucheEtiquettes && barreInstance.Count(a => a.Touche == toucheEtiquettes) == 1
                    && planche is { Libelle: "Étiquettes des parties - 2025R09001", Pdf: true } && transport.Planches == planchesAvant + 1
                    && textePlanche.Contains(Serre("Rôle n° 2025R09001")) && textePlanche.Contains(Serre("La SAS BANC DEMANDE"))

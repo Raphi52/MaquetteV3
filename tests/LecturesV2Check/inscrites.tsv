@@ -390,6 +390,28 @@ Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	DEMANDE	1	7c719a71
 Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	ETABLISSEMENT	1	7c719a71	
 Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	INSCRIT_PP	1	7c719a71	
 Serveur/Socle/EcransGeneres/LecteurMentionsOfficeTribunal.cs	CODE_EVE_PRO	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainImmatriculation.Secondaire.cs	BODACC_RCS_XML	1	cfc70ba1	
+Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	EDI_MOF	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.Reclamation.cs	DEMANDE	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.Reclamation.cs	INSTANCE	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.Reclamation.cs	PARTIE	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/EcrivainRetourAudience.Suites.cs	DEMAT_RPJC_REN	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/EcrivainRetourAudience.Suites.cs	DEMAT_RPJC_REN_HISTO	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/EcrivainRetourAudience.Suites.cs	ETAPE_CALENDRIER	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/EcrivainRetourAudience.Suites.cs	INSTANCE	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/EcrivainRetourAudience.cs	DEMANDE	1	cfc70ba1	
+Serveur/Socle/EcransGeneres/EcrivainRetourAudience.cs	DEMANDE_EDITION	1	cfc70ba1	
+Serveur/Socle/EcransGeneres/EditionsLegalesV2.cs	DECISION_JUDICIAIRE	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/EditionsLegalesV2.cs	DEMANDE_EDITION	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/EditionsLegalesV2.cs	DOCUMENT_DOSSIER	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/EditionsLegalesV2.cs	INSTANCE	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/EditionsLegalesV2.cs	PARTIE	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/EditionsLegalesV2.cs	TYPE_DECISION	1	f1c0fc91	
+Serveur/Socle/EcransGeneres/LecteurMentionsOfficeTribunal.cs	EDI_MOF	1	7c719a71	
+Serveur/Socle/EcransMain/EcritureAudiences.cs	COMPOSITION	1	cfc70ba1	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	JUGE	1	cfc70ba1	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	MANDATAIRE_PC	1	cfc70ba1	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	PARTICIPANT	1	cfc70ba1	
 Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	DEBITEUR_END	1	2383d6a9	
 Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	LIGNE_EDITION	1	2383d6a9	
 Serveur/Socle/EcransMain/PiecesRequi.cs	ABREGE_PIECE	1	2383d6a9	
@@ -458,3 +480,40 @@ Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	PASSAGE_CFE	1	plan-30
 Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	TYPE_BODACC	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/EcransGeneres/FormaliteCorrigeeV2.cs	PASSAGE_CFE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/EcransGeneres/LecteurCorrectionFormalite.cs	ETAT_BODACC	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/AvoirV2.cs	DEMANDE	1	plan-9ec7f16d lot 7	l’avoir reprend l’en-tête, le client et l’édition de sa facture
+Serveur/Socle/EcransGeneres/AvoirV2.cs	EXPRIMER	1	plan-9ec7f16d lot 7	l’avoir reprend l’en-tête, le client et l’édition de sa facture
+Serveur/Socle/EcransGeneres/AvoirV2.cs	FACTURE	1	plan-9ec7f16d lot 7	l’avoir reprend l’en-tête, le client et l’édition de sa facture
+Serveur/Socle/EcransGeneres/AvoirV2.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 7	l’avoir reprend l’en-tête, le client et l’édition de sa facture
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	AFFAIRE	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMANDE	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMAT_CFEC_AJMJ	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMAT_CFEC_AJMJ_TYPE_DEPOT	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMAT_CFEC_AJMJ_VIDIGED	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DOSSIER_DEMANDE	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	GERER_PC	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	MANDATAIRE_PC	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	PREVENTION	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	PROCEDURE_COLLECTIVE	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	VIDIGED_PARAMETRAGE	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/EcrivainParaphes.cs	AFFAIRE	1	plan-9ec7f16d lot 7	le paraphe des livres
+Serveur/Socle/EcransGeneres/EcrivainParaphes.cs	DEMANDE	1	plan-9ec7f16d lot 7	le paraphe des livres
+Serveur/Socle/EcransGeneres/EcrivainParaphes.cs	EXPRIMER	1	plan-9ec7f16d lot 7	le paraphe des livres
+Serveur/Socle/EcransGeneres/EcrivainParaphes.cs	INFO_DESTINATAIRE	1	plan-9ec7f16d lot 7	le paraphe des livres
+Serveur/Socle/EcransGeneres/EcrivainParaphes.cs	LISTE_PARAPHES	1	plan-9ec7f16d lot 7	le paraphe des livres
+Serveur/Socle/EcransGeneres/EcrivainParaphes.cs	PARAPHE	1	plan-9ec7f16d lot 7	le paraphe des livres
+Serveur/Socle/EcransGeneres/LecteurDepotsCoffre.cs	DEMANDE	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/LecteurDepotsCoffre.cs	DEMAT_CFEC_AJMJ	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/LecteurDepotsCoffre.cs	DEMAT_CFEC_AJMJ_TYPE_DEPOT	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/LecteurParaphes.cs	DEMANDE	1	plan-9ec7f16d lot 7	le paraphe des livres
+Serveur/Socle/EcransGeneres/LecteurParaphes.cs	FACTURE	1	plan-9ec7f16d lot 7	le paraphe des livres
+Serveur/Socle/EcransGeneres/LecteurParaphes.cs	PARAPHE	1	plan-9ec7f16d lot 7	le paraphe des livres
+Serveur/Socle/Recommandes/LettreDossier.cs	AFFAIRE	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
+Serveur/Socle/Recommandes/LettreDossier.cs	COLLECTION	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
+Serveur/Socle/Recommandes/LettreDossier.cs	DEMANDE	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
+Serveur/Socle/Recommandes/LettreDossier.cs	ETABLISSEMENT	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
+Serveur/Socle/Recommandes/LettreDossier.cs	INFO_DESTINATAIRE	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
+Serveur/Socle/Recommandes/LettreDossier.cs	INSCRIT_PM	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
+Serveur/Socle/Recommandes/LettreDossier.cs	INSCRIT_PP	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
+Serveur/Socle/Recommandes/LettreDossier.cs	LETTRE_RECOMMANDEE	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
+Serveur/Socle/Recommandes/LettreDossier.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMANDE_EDITION	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort

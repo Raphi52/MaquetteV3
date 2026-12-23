@@ -1,13 +1,12 @@
 # Les gestes de EcrivainOrdonnancePresident (« Nouvelle ordonnance présidentielle », PROC_OPE, lot 2 du plan-9ec7f16d). Données : Apres/PROC_OPE.sql.
 # Chaque refus n'écrit rien et a son jumeau accepté. Forme écrite comparée à D2607700698 de RIG_DEV (en-tête de l'écrivain).
 
-# 1. Les champs obligatoires manquants, ensemble. Jumeau : bloc 6.
+# 1. Les champs obligatoires manquants, ensemble (la date de l'acte n'en est pas : 7036658 de RIG_DEV n'en a pas). Jumeau : bloc 6.
 geste: Creer
 valeur: Instance › Code affaire = OPA2
 valeur: Demandeur › Civilité = PM
 resultat: refuse
-message: « Instance › Date de l'acte » est obligatoire ; « Instance › Saisine tribunal » est obligatoire ; « Demandeur › Désignation » est obligatoire.
-erreur: Instance › Date de l'acte = « Instance › Date de l'acte » est obligatoire.
+message: « Instance › Saisine tribunal » est obligatoire ; « Demandeur › Désignation » est obligatoire.
 erreur: Instance › Saisine tribunal = « Instance › Saisine tribunal » est obligatoire.
 erreur: Demandeur › Désignation = « Demandeur › Désignation » est obligatoire.
 ---
@@ -172,3 +171,48 @@ valeur: Facturation › Mode de facturation = Ne pas facturer
 resultat: fait
 contient: requête du tribunal digital D2614020004 acceptée
 controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_CODE_PROSS, '|', DTDCREFO_ETAT_TRAITEMENT_RIG, '|', INSTN_DEMAT_ORIGINE, '|', IIF(DTDCREFO_ID_INSTN = INSTN_ID_INSTN, 1, 0), '|', INSTN_NOM_COURANT) FROM v2.DEMANDE JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO ON DTDCREFO_ID_DMND = DMND_ID_DMND JOIN v2.INSTANCE ON INSTN_ID_AFFRE = DMND_ID_AFFRE WHERE DMND_ID_DMND = 1402004 => V|OPE_TRIDIG|A|TRIDIG|1|OPE DIGITALE
+---
+# 20. RÉCLAMER sans motif (ETP_RECLAM_REFUS.cs:443). Jumeau : bloc 21.
+geste: Creer
+valeur: Instance › Code affaire = OPA2
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE RECLAMEE
+valeur: Réclamation › Décision = Réclamer
+resultat: refuse
+erreur: Réclamation › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+---
+# 21. LA REQUÊTE RÉCLAMÉE (lot 21 du plan-9ec7f16d ; forme de 4033792, 4123191 et 4232780 de RIG_DEV) : la demande à « N », l'instance sans numéro de rôle et son
+#     demandeur, l'événement attendu JURECLAM, son détail et son motif ; ni décision, ni événement, ni facture.
+geste: Creer
+valeur: Instance › Code affaire = OPA2
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE RECLAMEE
+valeur: Demandeur › Adresse = 7 rue du Banc
+valeur: Demandeur › Code postal = 38000
+valeur: Demandeur › Ville = GRENOBLE
+valeur: Réclamation › Décision = Réclamer
+valeur: Réclamation › Code du motif = JUKB2
+resultat: fait
+contient: Requête de OPE RECLAMEE réclamée dans la base du greffe
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', ISNULL(d.DMND_NUM_INDICATIF, 'sans'), '|', ISNULL(i.INSTN_NUM_ROLE, 'sans'), '|', (SELECT COUNT(*) FROM v2.PARTIE WHERE PRT_ID_INSTN = i.INSTN_ID_INSTN), '|', (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = i.INSTN_ID_INSTN)) FROM v2.DEMANDE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_AFFRE = d.DMND_ID_AFFRE WHERE i.INSTN_NOM_COURANT = 'OPE RECLAMEE' => N|sans|sans|1|0
+controle: SELECT CONCAT(a.EVNAT_TYPE_EVENEMENT, '|', x.EVATDT_ETAT_DEMANDE, '|', ISNULL(CONVERT(varchar(8), x.EVATDT_DATE_RECEPTION, 112), 'attendue'), '|', m.MTFEV_CODE_MOTIF, '|', CAST(m.MTFEV_ETAT_SURVENU AS int)) FROM v2.EVENEMENT_ATTENDU AS a JOIN v2.EVENEMENT_ATTENDU_DETAIL AS x ON x.EVATDT_ID_EVNAT = a.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = a.EVNAT_ID_EVNAT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = a.EVNAT_ID_DMND WHERE d.DMND_NOM = 'OPE RECLAMEE' => JURECLAM|N|attendue|JUKB2|0
+---
+# 22. Une demande réclamée inconnue. Jumeau : Apres/PROC_OPE.gestes joue la reprise dans l'outil « rejouer » sur la copie de dev (le numéro n'est connu qu'à l'exécution).
+geste: Creer
+valeur: Réclamation › Demande réclamée = D0000000000
+valeur: Réclamation › Date de réception = 2026-11-05
+resultat: refuse
+erreur: Réclamation › Demande réclamée = Aucune ordonnance réclamée ne porte le numéro de demande « D0000000000 » (demande OPE à l'état « réclamée »).
+---
+# 23. LE DÉPOSANT de la pièce numérisée, saisi par l'agent (7021723 de RIG_DEV : « FRIBOURG ») : sur l'événement qui a une pièce, seul. Jumeau : bloc 6 (celui du code).
+geste: Creer
+valeur: Instance › Code affaire = OPA2
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE DEPOSANTE
+valeur: Événements › Déposant de la pièce = CASALI
+valeur: Décision › Copie exécutoire au demandeur = Oui
+valeur: Facturation › Mode de facturation = Ne pas facturer
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(e.EVNPR_CODE_EVE_PRO, ':', ISNULL(e.EVNPR_TYPE_DEPOSANT_GED, '-'), ':', ISNULL(e.EVNPR_NOM_DEPOSANT_GED, '-')), ',') WITHIN GROUP (ORDER BY e.EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_NOM_COURANT = 'OPE DEPOSANTE' => NOP2:AUTRE:CASALI,OPP2:-:-
+controle: SELECT CONCAT(i.INSTN_TEXTE_ACTE, '|', CAST(d.DCJDC_COPIE_EXECUTOIRE_DEMANDEUR AS int)) FROM v2.INSTANCE AS i JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN WHERE i.INSTN_NOM_COURANT = 'OPE DEPOSANTE' => requête|1

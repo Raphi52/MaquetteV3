@@ -96,4 +96,59 @@ describe('Saisie : ce que RIG v2 pré-remplit, puis le récapitulatif en lecture
     expect(container.querySelector('section[aria-label="Récapitulatif de la saisie enregistrée"]')).toBeNull()
     expect(saisieDe(container, 'Numéro de gestion')?.value).toBe('')
   })
+
+  // Lot 7 du plan-9ec7f16d : un objet recu « À traiter » (un document du coffre-fort) s'ouvre dans la saisie, pas en recapitulatif « Enregistré ».
+  const ligne = (nom: string, etat: string, saisies: Record<string, string>) =>
+    ({ nom, precisions: '', groupe: 'Guichet', etat, faites: [], id: nom, valeurs: [], saisies })
+  const recues = { ...base, lignes: [ligne('RECU A', 'AFaire', { 'Dossier RCS › Numéro de gestion': '2001B26001' }), ligne('RECU B', 'AFaire', { 'Dossier RCS › Numéro de gestion': '2002B26002' }),
+    ligne('FAIT C', 'Validee', { 'Dossier RCS › Numéro de gestion': '2003B26003' })] }
+  const cliquer = (c: HTMLElement, nom: string) => fireEvent.click([...c.querySelectorAll('tr')].find((x) => x.textContent?.includes(nom))!)
+
+  it('la ligne d’un objet reçu à traiter remplit la saisie, et l’écrivain propose le reste ; une autre ligne la remplace', async () => {
+    installerFauxPont({ 'EcranGenere.Lignes': () => recues, 'EcranGenere.Verifier': () => refusPropose })
+    const { container } = render(<EcranGenere descripteur={dca} />)
+    await waitFor(() => expect(container.textContent).toContain('RECU A'))
+    cliquer(container, 'RECU A')
+    await waitFor(() => expect(saisieDe(container, 'Numéro de gestion')?.value).toBe('2001B26001'))
+    expect(container.querySelector('section[aria-label="Récapitulatif de la saisie enregistrée"]')).toBeNull()
+    cliquer(container, 'RECU B')
+    await waitFor(() => expect(saisieDe(container, 'Numéro de gestion')?.value).toBe('2002B26002'))
+    fireEvent.click(bouton(container, 'Suivant'))
+    await waitFor(() => expect(saisieDe(container, 'Date de clôture')?.value).toBe('2025-12-31'))
+  })
+
+  it('jumeau : une saisie commencée par l’agent n’est pas effacée ; une ligne déjà faite reste un récapitulatif', async () => {
+    installerFauxPont({ 'EcranGenere.Lignes': () => recues, 'EcranGenere.Verifier': () => refusPropose, 'EcranGenere.EditionsDemande': () => [] })
+    const { container } = render(<EcranGenere descripteur={dca} />)
+    await waitFor(() => expect(container.textContent).toContain('RECU A'))
+    fireEvent.change(saisieDe(container, 'Numéro de gestion')!, { target: { value: '1999B00001' } })
+    cliquer(container, 'RECU A')
+    await waitFor(() => expect(container.textContent).toContain('Une saisie est commencée'))
+    expect(saisieDe(container, 'Numéro de gestion')?.value).toBe('1999B00001')
+    cliquer(container, 'FAIT C')
+    await waitFor(() => expect(container.querySelector('section[aria-label="Récapitulatif de la saisie enregistrée"]')).not.toBeNull())
+  })
+
+  it('coffre-fort : « Lire le document » ouvre le PDF de la demande et coche « Document consulté » ; un PDF illisible ne la coche pas', async () => {
+    const coffre: DescripteurEcranVue = { ...dca, code: 'PROC_DCOFFRE', marches: [{ titre: 'Document reçu', consigne: '', obligatoire: true, champs: [champ('N° de la demande'), champ('Document consulté', 'Case')] }] }
+    let lisible = false
+    URL.createObjectURL = () => 'blob:essai'
+    URL.revokeObjectURL = () => {}
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base, 'EcranGenere.Verifier': () => refusPropose,
+      'EcranGenere.DocumentCoffre': () => (lisible ? { type: 'application/pdf', pages: [btoa('%PDF-1.4')] } : { type: 'application/pdf', pages: [], motif: 'Le document n’est pas dans la GED.' }) })
+    const { container } = render(<EcranGenere descripteur={coffre} />)
+    await waitFor(() => expect(container.querySelector('.rig-eg-note')).not.toBeNull())
+    expect(bouton(container, 'Lire le document')).toBeUndefined()
+    fireEvent.change(saisieDe(container, 'N° de la demande')!, { target: { value: 'D2606100641' } })
+    fireEvent.click(bouton(container, 'Lire le document'))
+    await waitFor(() => expect(container.textContent).toContain('Le document n’est pas dans la GED.'))
+    fireEvent.click(bouton(container, 'Retour au dépôt'))
+    expect(saisieDe(container, 'Document consulté')?.checked).toBe(false)
+    lisible = true
+    fireEvent.click(bouton(container, 'Lire le document'))
+    await waitFor(() => expect(container.textContent).not.toContain('Ouverture du PDF'))
+    expect(pont.appels).toHaveBeenCalledWith('EcranGenere.DocumentCoffre', 'D2606100641')
+    fireEvent.click(bouton(container, 'Retour au dépôt'))
+    expect(saisieDe(container, 'Document consulté')?.checked).toBe(true)
+  })
 })

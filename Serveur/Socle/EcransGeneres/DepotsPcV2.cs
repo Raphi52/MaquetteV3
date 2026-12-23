@@ -31,7 +31,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - la demande, sur la PC : nom = nom de l'affaire, indicatif et numeros = numero de PC, sequenceur 2P
 ///     (ProcedureCollective.CreateDemande, ProcedureCollective.cs:811-814), validee.
 /// </summary>
-internal static class DepotsPcV2
+internal static partial class DepotsPcV2
 {
     /// <summary>Le sequenceur d'une procedure collective dans DOSSIER_DEMANDE (ProcedureCollective.cs:812).</summary>
     internal const string SequenceurPc = "2P";
@@ -153,9 +153,9 @@ internal static class DepotsPcV2
     /// des evenements de la PC, et le depot numerote. Un numero refuse : rien d'ecrit (la transaction du geste annule tout).
     /// </summary>
     internal static async Task<(DepotEcrit? Depot, string? Refus)> EcrireAsync(GesteEnCours geste, string codeProcessus, Pc pc,
-        CodeAvecDepot code, DateTime date, int? mere, CancellationToken ct, string porteur = PorteurPc)
+        CodeAvecDepot code, DateTime date, int? mere, CancellationToken ct, string porteur = PorteurPc, DocumentRecu? recu = null)
     {
-        var dateDepot = geste.Maintenant.Date;
+        var dateDepot = recu?.DateDepot ?? geste.Maintenant.Date;
         if (code.SerieDepot is null)
             return (null, $"La catégorie de dépôt « {code.Categorie} » du code « {code.Code} » n'a pas de série de numéros dans la base du greffe.");
         var (numero, refus) = await NumeroAsync(geste, code.SerieDepot, dateDepot.Year, ct);
@@ -163,9 +163,10 @@ internal static class DepotsPcV2
 
         // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : le depot PC creait sa demande sans arrivee ni ligne du rapport
         // (CreerDemandeAsync seul, CreationV2.cs:386) ; CreerDemandeAvecArriveeAsync les pose dans le meme geste (Demande.cs:476-517).
-        var (demande, refusDemande) = await CreerDemandeAvecArriveeAsync(geste, codeProcessus, "V", ct);
+        // Un document recu au coffre-fort a deja sa demande et son arrivee : elle est validee, et garde son nom derriere celui de l'affaire (OPE_DCOFFRE.cs, ValidationSauver).
+        var (demande, refusDemande) = recu is null ? await CreerDemandeAvecArriveeAsync(geste, codeProcessus, "V", ct) : (await ReprendreAsync(geste, recu, ct), null);
         if (demande is null) return (null, refusDemande);
-        await RattacherAsync(geste, demande, pc.Nom, pc.Numero, pc.Numero, porteur == PorteurPrevention ? CreationPcV2.SequenceurPrevention : SequenceurPc,
+        await RattacherAsync(geste, demande, recu is null ? pc.Nom : $"{pc.Nom} : {recu.Nom}", pc.Numero, pc.Numero, porteur == PorteurPrevention ? CreationPcV2.SequenceurPrevention : SequenceurPc,
             pc.Id.ToString(CultureInfo.InvariantCulture), ct);
         if (mere is { } idMere)
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DMND_MERE = @mere WHERE DMND_ID_DMND = @id", ct,
@@ -173,6 +174,9 @@ internal static class DepotsPcV2
 
         var survenu = await EcrireSurvenuAsync(geste, pc.Id, code, date, ct, porteur);
         var (depot, sourceDepot) = await EcrireDepotPcAsync(geste, survenu.Id, numero, code.Categorie, dateDepot, ct);
+        if (recu is not null)
+            await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
+                { ["DSSDM_ID_DMND"] = demande.Id, ["DSSDM_CODE_SEQUENCEUR"] = "2D", ["DSSDM_VALEUR_SEQUENCEUR"] = depot.ToString(CultureInfo.InvariantCulture) }, ct);
         return (new DepotEcrit(survenu.Id, depot, numero, demande.Id, demande.Numero, demande.IdAffaire, sourceDepot, survenu.IdFutur, survenu.CodeFutur,
             survenu.NumeroSource), null);
     }
@@ -1126,6 +1130,9 @@ internal static class DepotsPcV2
                 ? $"La prévention {pc.Numero} n'a pas de client (compte prévention) : saisir l'abrégé du client à facturer."
                 : $"La procédure {pc.Numero} n'a pas de client (compte PC) : saisir l'abrégé du client à facturer."));
         var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, codeProcessus, articles, p.DateReference, inpi: false, ct, clientParDefaut: pc.IdClient);
+        // Les references du client, vides, sont le numero de la procedure : 19 factures de depot sur 19 tirees au sort dans RIG_DEV (23/12/2026).
+        if (preparation is not null && preparation.Interlocuteur?.References is null)
+            preparation = preparation with { Interlocuteur = (preparation.Interlocuteur ?? new FacturationV2.Interlocuteur(null, null, null)) with { References = pc.Numero } };
         return preparation is null ? (null, refusFacture) : (new FacturePrevue(preparation, null), null);
     }
 
@@ -1174,6 +1181,16 @@ internal static class DepotsPcV2
             ["HAS_OBSERVATION"] = await ObservationAsync(geste, parametre.Code, ct), ["NUM_DEMANDE"] = depot.NumeroDemande,
         });
         var colonnes = new Dictionary<string, object?> { ["DMNED_PARAMETRE_GENERATION"] = generation, ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE" };
+        // Ce que l'edition garde du parametre et de la procedure, sur les 24 certificats de RIG_DEV tires au sort le 23/12/2026 (DEPPC et DCOFFRE) : maquette, processus, recto verso, libelle de la source, numeros.
+        if (await EditionsEvenementV2.ReglageEditionAsync(geste, parametre.Code, ct) is { } reglage)
+        {
+            string P(string cle) => reglage.Parametres.GetValueOrDefault(cle, "").Trim();
+            if (P("CODE_MAQUETTE").Length > 0) colonnes["DMNED_CODE_MAQUETTE"] = P("CODE_MAQUETTE");
+            if (P("CODE_PROCESSUS").Length > 0) colonnes["DMNED_CODE_PROCESSUS"] = P("CODE_PROCESSUS");
+            if (P("RECTO_VERSO") is "1" or "True" or "true") colonnes["DMNED_RECTO_VERSO"] = true;
+        }
+        if (!prevention) colonnes["DMNED_LIBELLE_SOURCE"] = "Dépôt PC";
+        colonnes["DMNED_LES_NUMEROS"] = await RelancesRsurv.Scalaire(geste, "SELECT DMND_LES_NUMEROS FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", depot.IdDemande)) as string;
         if (autre is not null)
         {
             // Un autre destinataire de la PC ou de la prevention, coche par l'agent au tableau des editions de RIG v2 (une demande par
@@ -1377,11 +1394,14 @@ internal static class DepotsPcV2
 
     /// <summary>Le deposant sur l'evenement survenu (OPE_EVENEMENT : EVNPR_AVEC_PIECE_NUMERISE, EVNPR_TYPE_DEPOSANT_GED « MANDATAIRE_PC »,
     /// EVNPR_ID_DEPOSANT_GED = le MANDATAIRE_PC), comme les evenements des depots en masse de RIG_DEV. Une colonne absente (un banc) n'est pas ecrite.</summary>
+    /// <summary>Le type du deposant pour la GED (VIDIGED_PARAMETRAGE, DEPOSANT) : un administrateur judiciaire, sinon un mandataire.</summary>
+    private static string TypeDeposant(Deposant deposant) => deposant.Fonction == "ADJ" ? "ADMINISTRATEUR" : "MANDATAIRE_PC";
+
     internal static async Task EcrireDeposantAsync(GesteEnCours geste, int idEvenement, Deposant deposant, CancellationToken ct)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
         var sets = new List<string> { "EVNPR_AVEC_PIECE_NUMERISE = 1" };
-        if (colonnes.Contains("EVNPR_TYPE_DEPOSANT_GED")) sets.Add("EVNPR_TYPE_DEPOSANT_GED = 'MANDATAIRE_PC'");
+        if (colonnes.Contains("EVNPR_TYPE_DEPOSANT_GED")) sets.Add($"EVNPR_TYPE_DEPOSANT_GED = '{TypeDeposant(deposant)}'");
         if (colonnes.Contains("EVNPR_ID_DEPOSANT_GED")) sets.Add("EVNPR_ID_DEPOSANT_GED = @d");
         await geste.EcrireAsync($"UPDATE v2.EVENEMENT_PROCEDURE SET {string.Join(", ", sets)} WHERE EVNPR_ID_EVNPR = @e", ct,
             new SqlParameter("@d", deposant.IdMandataire), new SqlParameter("@e", idEvenement));

@@ -206,8 +206,6 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
 
         // 2b. La requête reçue du tribunal digital, et la réponse.
         Formalite? formalite = null;
-        var refusTribunal = false;
-        string? typeRejet = null;
         if (S(EtapeInstance, ChampDemandeTribunalDigital) is { Length: > 0 } numeroTri)
         {
             formalite = await FormaliteAsync(geste, numeroTri, ct);
@@ -217,15 +215,15 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
             var reponse = S(EtapeTribunalDigital, ChampReponse);
             if (reponse.Length > 0 && reponse != Accepter && reponse != Refuser)
                 return IssueGeste.Refuser(IssueGeste.Champ(EtapeTribunalDigital, ChampReponse, $"« {Accepter} » ou « {Refuser} » attendu."));
-            refusTribunal = reponse == Refuser;
             // Le type de rejet : la liste de RIG v2 n'a qu'une valeur, posee d'office au refus (ULT_TRIDIG_COMBO_TYPE_REJET, ULT_TRIDIG_TYPE_REJET.cs:
             // 15-20 ; OPE_TRIBUNAL_DIGITAL.cs:442-443 ; les 92 refus de RIG_DEV la portent, lu le 03/12/2026) ; une autre valeur est refusee.
-            if (refusTribunal)
+            if (reponse == Refuser)
             {
-                typeRejet = S(EtapeTribunalDigital, ChampTypeRejet) is { Length: > 0 } t ? t : TypeRejetGreffe;
+                var typeRejet = S(EtapeTribunalDigital, ChampTypeRejet) is { Length: > 0 } t ? t : TypeRejetGreffe;
                 if (typeRejet != TypeRejetGreffe)
                     return IssueGeste.Refuser(IssueGeste.Champ(EtapeTribunalDigital, ChampTypeRejet,
                         $"« {typeRejet} » n'est pas un type de rejet de RIG v2 : sa liste n'a que « {TypeRejetGreffe} » (Refusé par le greffe.), posé d'office."));
+                return await RefuserRequeteAsync(geste, formalite, typeRejet, saisine, demandeur, defendeur, ct);
             }
         }
         else if (S(EtapeTribunalDigital, ChampReponse).Length > 0)
@@ -290,22 +288,9 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         var prefixe = saisine < new DateTime(2016, 5, 1) ? "" : saisine < new DateTime(2018, 5, 1) ? "16-" : "18-";
         var nbDemandeurs = demandeursRepris ? demandeursPrec.Count : 1;
         var articles = new List<FacturationV2.ArticleDemande>();
-        if (refusTribunal)
-        {
-            articles.Add(new FacturationV2.ArticleDemande(prefixe + "IPREQREFUS", 1, nom));
-            // Les frais de rejet : JRECLAM, un par réclamation faite sur la demande reprise (les détails de son événement attendu,
-            // PROC_IPE.cs:293-297 ; EVENEMENT_ATTENDU.EVNAT_ID_DMND, EVENEMENT_ATTENDU_DETAIL.EVATDT_ID_EVNAT de RIG_DEV ; l'événement
-            // attendu est le premier qui n'est pas « RETOURNER », Demande.EvenementAttendu, Demande.cs:1852-1860). Aucune
-            // réclamation : RIG v2 ajoute l'article avec 0, qui ne facture rien ; la V3 ne l'écrit pas.
-            if (await ReclamationsAsync(geste, formalite!.IdDemande, ct) is var reclamations and > 0)
-                articles.Add(new FacturationV2.ArticleDemande(prefixe + "JRECLAM", reclamations));
-        }
-        else
-        {
-            articles.Add(new FacturationV2.ArticleDemande(prefixe + "IPREQ", 1, nom));
-            var supplementaires = nbDemandeurs + (copieDefendeur ? 1 : 0) - 1;
-            if (supplementaires > 0) articles.Add(new FacturationV2.ArticleDemande(prefixe + "IPREQSUP", supplementaires));
-        }
+        articles.Add(new FacturationV2.ArticleDemande(prefixe + "IPREQ", 1, nom));
+        var supplementaires = nbDemandeurs + (copieDefendeur ? 1 : 0) - 1;
+        if (supplementaires > 0) articles.Add(new FacturationV2.ArticleDemande(prefixe + "IPREQSUP", supplementaires));
         var clientPropose = await ClientProposeAsync(geste, demandeur.Civilite, demandeur.Designation, demandeursRepris ? demandeursPrec[0] : null, ct);
         var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, saisine, inpi: false, ct,
                                                                                 clientPropose: clientPropose);
@@ -403,21 +388,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
             new SqlParameter("@d", demande.Id));
 
         // Le tribunal digital : la formalité traitée (OPE_TRIBUNAL_DIGITAL.cs:86-96), l'origine démat de l'instance.
-        if (formalite is not null)
-        {
-            await geste.EcrireAsync("""
-                UPDATE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO SET DTDCREFO_ETAT_DEMAT = '2', DTDCREFO_DATE_TRAITEMENT_RIG = @maintenant,
-                       DTDCREFO_ETAT_TRAITEMENT_RIG = @etat, DTDCREFO_TYPE_REJET = @typeRejet, DTDCREFO_MOTIF_REJET = @motif, DTDCREFO_ID_INSTN = @i
-                WHERE DTDCREFO_ID_DTDCREFO = @f
-                """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", refusTribunal ? "R" : "A"),
-                new SqlParameter("@typeRejet", (object?)typeRejet ?? DBNull.Value),
-                new SqlParameter("@motif", refusTribunal && S(EtapeTribunalDigital, ChampMotifRejet) is { Length: > 0 } m ? m : DBNull.Value),
-                new SqlParameter("@i", idInstance), new SqlParameter("@f", formalite.IdFormalite));
-            await geste.EcrireAsync("""
-                UPDATE v2.INSTANCE SET INSTN_DEMAT_ORIGINE = (SELECT TOP (1) o.DEMOR_VALEUR FROM v2.DEMAT_ORIGINE AS o WHERE o.DEMOR_TRIDIG = 1)
-                WHERE INSTN_ID_INSTN = @i AND OBJECT_ID(N'v2.DEMAT_ORIGINE') IS NOT NULL
-                """, ct, new SqlParameter("@i", idInstance));
-        }
+        if (formalite is not null) await EcrivainOrdonnancePresident.TraiterFormaliteAsync(geste, formalite, idInstance, null, null, ct);
 
         // Les événements (OPE_INSTANCE.cs:414-430, ETP_EVENEMENT_INSTANCE_SURVENU) : ceux de création du code affaire
         // (R_CODEAFFAIR_CODE_EVE_PRO_CREA, « NIP;IPPIECES » pour PDIP dans RIG_DEV), survenus du jour, puis ceux que l'agent ajoute, avec
@@ -480,7 +451,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
             facture.Message(),
         };
         if (prec is not null) precisions.Insert(0, $"dupliquée de {prec.Role}{(demandeursRepris ? $" ({demandeursPrec.Count} demandeur{(demandeursPrec.Count > 1 ? "s" : "")} repris)" : "")}");
-        if (formalite is not null) precisions.Insert(0, $"requête du tribunal digital {formalite.Numero} {(refusTribunal ? "refusée" : "acceptée")}");
+        if (formalite is not null) precisions.Insert(0, $"requête du tribunal digital {formalite.Numero} acceptée");
         if (evenements.Count > 0)
             precisions.Insert(precisions.FindIndex(p => p.StartsWith("décision préparée", StringComparison.Ordinal)) + 1,
                 $"événement{(evenements.Count > 1 ? "s" : "")} survenu{(evenements.Count > 1 ? "s" : "")} {string.Join(", ", evenements)}");
@@ -499,9 +470,43 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
                 {
                     NumeroRole = creeeInstance.NumRole, Repertoire = creeeInstance.NumRepGeneral, creeeInstance.NomCourant, Demande = demande.Numero,
                     CodeAffaire = code.Valeur, TypeDecision = type.Valeur, Chefs = chefs.Count, Duplication = prec?.Role,
-                    TribunalDigital = formalite is null ? null : refusTribunal ? "R" : "A",
+                    TribunalDigital = formalite is null ? null : "A",
                 }),
              .. decision.Traces, .. facture.Traces(idClientCree)]);
+    }
+
+    /// <summary>
+    /// Une requête du tribunal digital REFUSÉE : RIG v2 n'enrôle rien. Les 8 refus d'IPE_TRIDIG de la copie de RIG_DEV (4905425 à 5451640, lus le 23/12/2026)
+    /// gardent leur demande à « O », sans instance ni numéro de rôle, la formalité « R » REFUS_GREFFE et son motif ; les 119 acceptées sont à « V ». L'article des
+    /// refus (DoGenererLesArticlesRefusee, PROC_IPE.cs:290-298) : IPREQREFUS au nom des parties, puis JRECLAM, un par réclamation de la demande reprise.
+    /// </summary>
+    // fix-ok: défaut signalé par le lot 2 du plan-9ec7f16d -- la V3 lisait « l'état futur est quand même Validé » (PROC_IPE.cs:267-272) et créait l'instance, ses parties,
+    // sa décision et son numéro de rôle pour une requête refusée. Même règle que l'ordonnance refusée (EcrivainOrdonnancePresident.RefuserAsync).
+    private static async Task<IssueGeste> RefuserRequeteAsync(GesteEnCours geste, Formalite formalite, string typeRejet, DateTime saisine, PartieSaisie demandeur,
+                                                              PartieSaisie defendeur, CancellationToken ct)
+    {
+        var motif = Saisi(geste, EtapeTribunalDigital, ChampMotifRejet);
+        if (motif.Length == 0)
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeTribunalDigital, ChampMotifRejet, Obligatoire($"{EtapeTribunalDigital} › {ChampMotifRejet}")));
+        var prefixe = saisine < new DateTime(2016, 5, 1) ? "" : saisine < new DateTime(2018, 5, 1) ? "16-" : "18-";
+        var articles = new List<FacturationV2.ArticleDemande> { new(prefixe + "IPREQREFUS", 1, NomCourant(demandeur.Designation, defendeur.Designation)) };
+        if (await ReclamationsAsync(geste, formalite.IdDemande, ct) is var reclamations and > 0) articles.Add(new(prefixe + "JRECLAM", reclamations));
+        var client = await ClientProposeAsync(geste, demandeur.Civilite, demandeur.Designation, null, ct);
+        var (facturation, refus) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, saisine, inpi: false, ct, clientPropose: client);
+        if (facturation is null) return refus!;
+        await EcrivainOrdonnancePresident.TraiterFormaliteAsync(geste, formalite, null, typeRejet, motif, ct);
+        var idAffaire = formalite.IdAffaire ?? await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
+            new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+        await geste.EcrireAsync("""
+            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'O', DMND_EN_COURS = 0, DMND_DATE_VALIDATION = @maintenant, DMND_ID_AFFRE = @affaire WHERE DMND_ID_DMND = @d
+            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@affaire", idAffaire), new SqlParameter("@d", formalite.IdDemande));
+        await LigneRapportAsync(geste, formalite.IdDemande, "O", ct);
+        var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation, new FacturationV2.DemandeAFacturer(formalite.IdDemande, formalite.Numero, idAffaire), ct);
+        if (facture is null) return IssueGeste.Refuser(refusFacture!);
+        return IssueGeste.Ecrit($"Requête du tribunal digital {formalite.Numero} refusée dans la base du greffe, sans injonction de payer ni numéro de rôle ; {facture.Message()}.",
+            [formalite.IdDemande.ToString(CultureInfo.InvariantCulture)],
+            [new TraceGeste("demande", $"la requête du tribunal digital {formalite.Numero}", formalite.IdDemande.ToString(CultureInfo.InvariantCulture), "a modifie", null,
+                new { formalite.Numero, TypeRejet = typeRejet, Motif = motif }), .. facture.Traces(idClientCree)]);
     }
 
     private static SqlParameter Nul(string nom, int? valeur)
@@ -530,7 +535,8 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
             var date = jour;
             if (morceaux.Length == 2 && morceaux[1].Length > 0)
             {
-                if (Date(morceaux[1]) is not { } d) return (null, $"la date de la ligne « {ligne} » est illisible : un événement par ligne, son code puis « = » et sa date (« IPPIECES = 04/06/2026 »).");
+                // fix-ok: le message propose « IPPIECES = 04/06/2026 », que la lecture au seul format des champs date refusait (rejeu de 7026477, 23/12/2026).
+                if (AudiencesV2.Date(morceaux[1]) is not { } d) return (null, $"la date de la ligne « {ligne} » est illisible : un événement par ligne, son code puis « = » et sa date (« IPPIECES = 04/06/2026 »).");
                 date = d;
             }
             var connu = await RelancesRsurv.Scalaire(geste, utilisable

@@ -46,10 +46,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// les contrôles de leurs étapes ; les événements ; la facture (client, tarifs, encaissement). Chaque refus nomme son champ.
 ///
 /// NON REPRIS (nommé) : la caducité d'une IP sur requête (IPCAD) et le recours sur une ordonnance (nature particulière autre que « 0A ») -- aucune
-/// demande OPE de ces cas dans RIG_DEV depuis 2020, l'écran les refuse en le disant ; l'étape Réclamation ; le courriel « Réception d'un dossier
+/// demande OPE de ces cas dans RIG_DEV depuis 2020, l'écran les refuse en le disant ; le courriel « Réception d'un dossier
 /// concernant une ordonnance sur requête » (OPE_INSTANCE.EnvoiMail : un envoi hors du greffe, éteint).
 /// </summary>
-internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
+internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
 {
     internal const string NomEcran = "Nouvelle ordonnance présidentielle";
 
@@ -58,7 +58,12 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
     /// <summary>Les étapes et champs du descripteur PROC_OPE (Pont/EcransGeneres/OrdonnancesPresident.cs) propres à l'écran, au mot près.</summary>
     internal const string EtapeIntervenant = "Intervenant", EtapeDecision = "Décision";
 
-    internal const string ChampAutres = "Autres parties", ChampCopie = "Copie de la décision", ChampCopiesSupplementaires = "Copies facturées aux intervenants";
+    internal const string ChampAutres = "Autres parties", ChampCopie = "Copie de la décision", ChampCopiesSupplementaires = "Copies facturées aux intervenants",
+                          ChampCopieExecutoire = "Copie exécutoire au demandeur";
+
+    /// <summary>Le déposant de la pièce numérisée (EVNPR_NOM_DEPOSANT_GED, ou EVNPR_ID_DEPOSANT_GED pour un avocat) : l'agent le nomme (RIG_DEV : 18 pièces d'ordonnance
+    /// sur 22 au nom saisi, 2 à l'avocat).</summary>
+    internal const string ChampDeposant = "Déposant de la pièce";
 
     internal const string NePasFacturer = "Ne pas facturer";
 
@@ -82,7 +87,16 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
-        string S(string etape, string champ) => Saisi(geste, etape, champ);
+        // Une requête incomplète se réclame ; sa réponse reprend la demande réclamée, l'instance et les parties qu'elle porte (EcrivainOrdonnancePresident.Reclamation.cs).
+        if (ReclamationRefusV2.Decision(geste, EtapeReclamation).Length > 0) return await ReclamerAsync(geste, ct);
+        Reprise? reprise = null;
+        var reception = Date(Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampDateReception));
+        if (Saisi(geste, EtapeReclamation, ChampDemandeReclamee) is { Length: > 0 } numeroReclame)
+        {
+            if ((reprise = await RepriseAsync(geste, numeroReclame, ct)) is null) return IssueGeste.Refuser(Introuvable(numeroReclame));
+            if (reception is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception, "La date de réception de la réponse est obligatoire."));
+        }
+        string S(string etape, string champ) => Saisi(geste, etape, champ) is { Length: > 0 } v ? v : etape == EtapeInstance ? reprise?.Champs.GetValueOrDefault(champ) ?? "" : "";
         const string EtapeTri = EcrivainInjonctionsDePayer.EtapeTribunalDigital;
 
         // Le Tribunal digital : la requête reprise et la réponse.
@@ -122,8 +136,10 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
             if (nature.Length == 0) Erreur(EtapeInstance, ChampNature, Obligatoire($"{EtapeInstance} › {ChampNature}"));
             if (acte.Length == 0) Erreur(EtapeInstance, ChampActe, Obligatoire($"{EtapeInstance} › {ChampActe}"));
         }
+        // Une assignation arrive sans date d'acte (RIG_DEV, 7036658) : son texte reste alors le seul nom de l'acte.
         foreach (var champ in new[] { ChampDateActe, ChampSaisine })
-            if (S(EtapeInstance, champ).Length == 0) Erreur(EtapeInstance, champ, Obligatoire($"{EtapeInstance} › {champ}"));
+            if (S(EtapeInstance, champ).Length == 0 && champ == ChampDateActe) continue;
+            else if (S(EtapeInstance, champ).Length == 0) Erreur(EtapeInstance, champ, Obligatoire($"{EtapeInstance} › {champ}"));
             else if (Date(S(EtapeInstance, champ)) is null) Erreur(EtapeInstance, champ, $"« {EtapeInstance} › {champ} » : date illisible ({S(EtapeInstance, champ)}).");
 
         // 2. Les parties : le demandeur est obligatoire, le défendeur selon le code affaire.
@@ -132,13 +148,23 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
         {
             var saisie = Etapes.Saisissables[Etapes.SectionParties].Select(c => (Champ: c, Valeur: S(etape, c))).Where(x => x.Valeur.Length > 0)
                                .ToDictionary(x => x.Champ, x => x.Valeur, StringComparer.Ordinal);
-            if (saisie.Count > 0) parties.Add(await PartieAsync(geste, liste, etape, saisie, S(etape, ChampCopie), erreurs, ct));
+            // Les parties d'une demande réclamée sont déjà écrites ; une étape saisie en ajoute une.
+            var ecrites = reprise?.Parties.Where(p => p.Liste == liste).ToList() ?? [];
+            parties.AddRange(ecrites);
+            if (saisie.Count > 0 && ecrites.Count > 0)
+                Erreur(etape, ChampDesignation, $"« {ecrites[0].Designation} » est déjà enregistrée par la réclamation : laissez cette étape vide (une partie de plus se saisit dans « {ChampAutres} »).");
+            else if (ecrites.Count > 0) { }
+            else if (saisie.Count > 0) parties.Add(await PartieAsync(geste, liste, etape, saisie, S(etape, ChampCopie), erreurs, ct));
             else if (liste == Etapes.Demandeur || (liste == Etapes.Defendeur && ordonnance?.DefendeurExige == true))
                 foreach (var champ in new[] { ChampCivilite, ChampDesignation }) Erreur(etape, champ, Obligatoire($"{etape} › {champ}"));
             foreach (var ligne in S(etape, ChampAutres).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                if (LireAutre(ligne) is { } autre) parties.Add(await PartieAsync(geste, liste, etape, autre, "", erreurs, ct, ChampAutres));
-                else Erreur(etape, ChampAutres, $"la ligne « {ligne} » est illisible : une partie par ligne, « civilité ; désignation ; SIREN ; adresse ; code postal ; ville ; avocat » (les deux premiers obligatoires).");
+                if (LireAutre(ligne) is { } autre)
+                {
+                    autre.Remove(ChampCopie, out var copieAutre);
+                    parties.Add(await PartieAsync(geste, liste, etape, autre, copieAutre ?? "", erreurs, ct, ChampAutres));
+                }
+                else Erreur(etape, ChampAutres, $"la ligne « {ligne} » est illisible : une partie par ligne, « civilité ; désignation ; SIREN ; adresse ; code postal ; ville ; avocat ; copie (oui, non) » (les deux premiers obligatoires).");
             }
         }
         var typeSaisi = CodeSeul(S(EtapeDecision, Etapes.ChampTypeDecision)) is { Length: > 0 } t0 ? t0 : ordonnance?.TypeDecision ?? "";
@@ -156,15 +182,15 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
         var naturePart = CodeSeul(S(EtapeInstance, ChampNatureParticuliere)) is { Length: > 0 } np ? np : code.NatAffPart is { Length: > 0 } cp ? cp : "0A";
         if (naturePart != "0A")
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeInstance, ChampNatureParticuliere,
-                $"Nature particulière « {naturePart} » : un recours reprend les parties de l'ordonnance d'origine, ce que cet écran ne fait pas encore (« 0A » attendu)."));
-        var dateActe = Date(S(EtapeInstance, ChampDateActe))!.Value;
+                $"Nature particulière « {naturePart} » : un recours reprend les parties de l'ordonnance d'origine, ce que cet écran ne fait pas (« 0A » attendu)."));
+        var dateActe = Date(S(EtapeInstance, ChampDateActe));
         var saisine = Date(S(EtapeInstance, ChampSaisine))!.Value;
-        if (VerifierDates(new InstanceSaisie(code.Valeur, nature, naturePart, acte, dateActe, saisine, geste.Maintenant, null)) is { } dates)
+        if (VerifierDates(new InstanceSaisie(code.Valeur, nature, naturePart, acte, dateActe ?? saisine, saisine, geste.Maintenant, null)) is { } dates)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeInstance, ChampSaisine, dates));
 
         // 4. Les étapes Partie et Décision jouent leurs contrôles sur une instance encore sans identifiant (0) : rien n'est écrit.
         var prevue = new Etapes.Cible(0, "neuve", code.TypeInstance, code.Valeur, Xaff: false);
-        foreach (var p in parties) await PreparerPartieAsync(geste, prevue, p, erreurs, ct);
+        foreach (var p in parties.Except(reprise?.Parties ?? [])) await PreparerPartieAsync(geste, prevue, p, erreurs, ct);
         var decisionSaisie = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [Etapes.ChampTypeDecision] = typeSaisi,
@@ -173,6 +199,8 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
         foreach (var champ in new[] { Etapes.ChampSensGeneral, Etapes.ChampJuge, Etapes.ChampGreffier, Etapes.ChampPieceDecision })
             if (S(EtapeDecision, champ) is { Length: > 0 } v) decisionSaisie[champ] = v;
         await PreparerDecisionAsync(geste, prevue, decisionSaisie, erreurs, ct);
+        var (copieExecutoire, copieIllisible) = EcrivainInjonctionsDePayer.OuiNon(S(EtapeDecision, ChampCopieExecutoire), false);
+        if (copieIllisible) Erreur(EtapeDecision, ChampCopieExecutoire, "« Oui » ou « Non » attendu.");
         var copies = 0;
         if (S(EtapeDecision, ChampCopiesSupplementaires) is { Length: > 0 } cs && !int.TryParse(cs, NumberStyles.None, CultureInfo.InvariantCulture, out copies))
             Erreur(EtapeDecision, ChampCopiesSupplementaires, $"« {ChampCopiesSupplementaires} » : un nombre attendu ({cs}).");
@@ -184,6 +212,8 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
         if (pieceIllisible) Erreur(EtapeEve, EcrivainInjonctionsDePayer.ChampPieceNumerisee, "« Oui » ou « Non » attendu.");
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         var creation = await EcrivainInjonctionsDePayer.CodesCreationAsync(geste, code.Valeur, ct);
+        var deposant = S(EtapeEve, ChampDeposant);
+        var avocatDeposant = deposant.Length == 0 ? null : await Etapes.MandataireAsync(geste, CodeSeul(deposant), ct);
 
         // 5. La facture, préparée et contrôlée avant toute écriture.
         var demandeurs = parties.Where(p => p.Liste == Etapes.Demandeur).ToList();
@@ -194,6 +224,7 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
         if (mode != NePasFacturer)
         {
             var articles = await ArticlesAsync(geste, ordonnance, typeSaisi, demandeurs, defendeurs, copies, saisine, nom, ct);
+            if (reprise is { Reclamations: > 0 } reclamee) articles.Add(new(Prefixe(saisine) + "JRECLAM", reclamee.Reclamations));
             if (articles.Count > 0 || S(FacturationV2.Etape, FacturationV2.ChampArticles).Length > 0)
             {
                 var client = await ClientAsync(geste, clientDefendeur ? defendeurs.FirstOrDefault() : demandeurs[0], ct);
@@ -204,7 +235,13 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
 
         // ÉCRITURES. 6. La demande (neuve, ou celle du tribunal digital) et l'instance numérotée.
         DemandeCreee demande;
-        if (formalite is null)
+        if (reprise is not null)
+        {
+            demande = reprise.Demande;
+            if (await ReclamationRefusV2.EvenementAsync(geste, demande.Id, TypeReclamation, ct) is { } attendu)
+                await ReclamationRefusV2.ReceptionAsync(geste, attendu, reception!.Value, survenus: true, ct);
+        }
+        else if (formalite is null)
         {
             var (creee, refusDemande) = await CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "V", ct);
             if (creee is null) return IssueGeste.Refuser(refusDemande!);
@@ -213,7 +250,7 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
         else
             demande = new DemandeCreee(formalite.IdDemande, formalite.Numero, formalite.IdAffaire ?? await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
                 new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct));
-        var (instance, refusInstance) = await InstanceAsync(geste, code, nature, naturePart, acte, dateActe, saisine, demande.IdAffaire, nom, demandeurs[0].Designation, ct);
+        var (instance, refusInstance) = await InstanceAsync(geste, code, nature, naturePart, acte, dateActe, saisine, demande.IdAffaire, nom, demandeurs[0].Designation, reprise?.IdInstance, ct);
         if (instance is null) return IssueGeste.Refuser(refusInstance!);
         var cible = prevue with { Id = instance.Id, Role = instance.NumRole };
         var id = instance.Id.ToString(CultureInfo.InvariantCulture);
@@ -225,7 +262,7 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
         };
 
         // 7. Les parties, une à une (le rang de chacune se lit après la précédente), leur lien RCS, puis la décision.
-        foreach (var p in parties)
+        foreach (var p in parties.Except(reprise?.Parties ?? []))
         {
             traces.AddRange((await Etapes.EcrireAsync(geste, cible, await PreparerPartieAsync(geste, cible, p, erreurs, ct), ct)).Traces);
             await LierAsync(geste, instance.Id, p, ct);
@@ -238,6 +275,8 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
             && await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) PRT_ID_ADRBS FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = @q ORDER BY PRT_NUM_ORDRE", ct,
                    new SqlParameter("@i", instance.Id), new SqlParameter("@q", clientDefendeur ? "F" : "D")) is int adresseClient)
             facturation = facturation with { Client = divers with { IdAdresseSiege = adresseClient, Adresse = null } };
+        if (copieExecutoire)
+            await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_COPIE_EXECUTOIRE_DEMANDEUR = 1 WHERE DCJDC_ID_INSTN = @i", ct, new SqlParameter("@i", instance.Id));
         if (copies > 0)
             await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_NB_COPIE_FACT_INTERV = @n WHERE DCJDC_ID_INSTN = @i", ct,
                 new SqlParameter("@n", copies), new SqlParameter("@i", instance.Id));
@@ -251,7 +290,8 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@affaire", demande.IdAffaire), new SqlParameter("@d", demande.Id));
         if (formalite is not null) await TraiterFormaliteAsync(geste, formalite, instance.Id, null, null, ct);
 
-        // 9. Les événements de création du code affaire, puis ceux de l'agent, avec le code-barre de leur pièce ; 2V : le premier (RIG_DEV).
+        // 9. Les événements de création du code affaire, puis ceux de l'agent, avec le code-barre de leur pièce ; 2V : le premier (RIG_DEV), sauf sans
+        // pièce (6922849 : NOP et OPPIECES sans pièce, dossiers 2J et 2W seuls).
         var bilans = new List<EditionsEvenement.Bilan>();
         var evenements = new List<string>();
         foreach (var (codeEve, dateEve, ajoute) in creation.Select(c => (c, geste.Maintenant.Date, false)).Concat(ajoutes!.Select(a => (a.Code, a.Date, true))))
@@ -260,7 +300,12 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
             var piece = ecrit.Evenements[0].AvecPieceNumerisee && avecPieces;
             if (ecrit.Evenements[0].AvecPieceNumerisee && !avecPieces)
                 await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_AVEC_PIECE_NUMERISE = 0 WHERE EVNPR_ID_EVNPR = @e", ct, new SqlParameter("@e", ecrit.IdSurvenu));
-            if (evenements.Count == 0)
+            if (piece && deposant.Length > 0)
+                await geste.EcrireAsync("""
+                    UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TYPE_DEPOSANT_GED = @type, EVNPR_NOM_DEPOSANT_GED = @nom, EVNPR_ID_DEPOSANT_GED = @avocat WHERE EVNPR_ID_EVNPR = @e
+                    """, ct, new SqlParameter("@type", avocatDeposant is null ? "AUTRE" : "MANDATAIRE"), Entier("@avocat", avocatDeposant?.Id),
+                    new SqlParameter("@nom", System.Data.SqlDbType.VarChar, 128) { Value = avocatDeposant is null ? deposant : DBNull.Value }, new SqlParameter("@e", ecrit.IdSurvenu));
+            if (evenements.Count == 0 && piece)
                 await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
                 {
                     ["DSSDM_ID_DMND"] = demande.Id, ["DSSDM_CODE_SEQUENCEUR"] = EcritureCloture.SequenceurEvenement,
@@ -279,6 +324,7 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
         await MotsDirecteursV2.GenererAsync(geste, instance.Id, ct);
 
         var precisions = new List<string>();
+        if (reprise is not null) precisions.Add($"demande réclamée {demande.Numero} reprise, réponse reçue le {FormeLigne.Date(reception)}");
         if (formalite is not null) precisions.Add($"requête du tribunal digital {formalite.Numero} acceptée");
         precisions.Add($"{parties.Count} partie{(parties.Count > 1 ? "s" : "")}");
         precisions.AddRange(decision.Precisions);
@@ -341,7 +387,7 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
 
     /// <summary>La formalité traitée (OPE_TRIBUNAL_DIGITAL.cs:86-96), et l'origine démat de l'instance acceptée. La réponse part par le flux du
     /// Tribunal digital, éteint par défaut : rien n'est envoyé ici.</summary>
-    private static async Task TraiterFormaliteAsync(GesteEnCours geste, EcrivainInjonctionsDePayer.Formalite formalite, int? idInstance, string? typeRejet, string? motif,
+    internal static async Task TraiterFormaliteAsync(GesteEnCours geste, EcrivainInjonctionsDePayer.Formalite formalite, int? idInstance, string? typeRejet, string? motif,
         CancellationToken ct)
     {
         await geste.EcrireAsync("""
@@ -362,7 +408,7 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
 
     /// <summary>L'instance neuve et son dossier judiciaire (en-tête, OPE_INSTANCE et Instance.Sauve).</summary>
     private static async Task<(InstanceCreee? Instance, string? Refus)> InstanceAsync(GesteEnCours geste, CodeAffaire code, string nature, string naturePart, string acte,
-        DateTime dateActe, DateTime saisine, int idAffaire, string nom, string nomDossier, CancellationToken ct)
+        DateTime? dateActe, DateTime saisine, int idAffaire, string nom, string nomDossier, int? idReclamee, CancellationToken ct)
     {
         var (dossier, refusDossier) = await NumeroAsync(geste, "JRDSJ", saisine.Year, ct);
         if (dossier is null) return (null, refusDossier);
@@ -378,16 +424,27 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
             new Dictionary<string, object?> { ["DSJUD_NUM_DOSSIER"] = dossier, ["DSJUD_NOM_DOSSIER"] = nomDossier }, ct);
         var texteActe = await RelancesRsurv.Scalaire(geste, "SELECT R_CODEACTEPR_DEVELOPPE_EDIT FROM v2.CODE_ACTE_PROCE WHERE R_CODEACTEPR_VALEUR = @a", ct,
                                                      new SqlParameter("@a", acte)) is string developpe && developpe.Trim().Length > 0
-            ? $"{developpe.Trim()} du {FormeLigne.Date(dateActe)}" : null;
+            ? developpe.Trim() + (dateActe is { } le ? $" du {FormeLigne.Date(le)}" : "") : null;
         var note = Saisi(geste, EtapeInstance, ChampNote);
-        var id = await InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN", new Dictionary<string, object?>
+        var colonnes = new Dictionary<string, object?>
         {
             ["INSTN_ID_AFFRE"] = idAffaire, ["INSTN_CODE_AFFAIRE"] = code.Valeur, ["INSTN_NATURE_AFFAIRE"] = nature, ["INSTN_NAT_AFF_PART"] = naturePart,
             ["INSTN_CODE_ACTE_PROCE"] = acte, ["INSTN_DATE_ACTE"] = dateActe, ["INSTN_TEXTE_ACTE"] = texteActe, ["INSTN_DATE_SAISINE_GREFFE"] = saisine,
             ["INSTN_DATE_ENROLEMENT"] = geste.Maintenant.Date, ["INSTN_TYPE_INSTANCE"] = code.TypeInstance, ["INSTN_ETAT_INSTANCE"] = "0", ["INSTN_ETAT_INFO"] = "1",
             ["INSTN_NUM_ROLE"] = role, ["INSTN_NUM_REP_GENERAL"] = repertoire, ["INSTN_NOM_COURANT"] = nom, ["INSTN_ID_DSJUD"] = idDossier,
             ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["INSTN_NOTE_AUDIENCE"] = note.Length > 0 ? note : null,
-        }, ct);
+        };
+        if (idReclamee is not { } id) id = await InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN", colonnes, ct);
+        else
+        {
+            // L'instance d'une demande réclamée garde sa source (la lettre de réclamation la cite) et sa note ; elle reçoit ici ses numéros.
+            colonnes.Remove("INSTN_NUMERO_SOURCE");
+            if (note.Length == 0) colonnes.Remove("INSTN_NOTE_AUDIENCE");
+            var k = 0;
+            var valeurs = colonnes.ToDictionary(c => c.Key, _ => $"@v{k++}");
+            await geste.EcrireAsync($"UPDATE v2.INSTANCE SET {string.Join(", ", valeurs.Select(v => $"{v.Key} = {v.Value}"))} WHERE INSTN_ID_INSTN = @i", ct,
+                [new SqlParameter("@i", id), .. colonnes.Select(c => new SqlParameter(valeurs[c.Key], c.Value ?? DBNull.Value))]);
+        }
         return (new InstanceCreee(id, role, repertoire, nom, code.TypeInstance), null);
     }
 
@@ -441,10 +498,10 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
         => await RelancesRsurv.Scalaire(geste, "SELECT e.FormeJuridique FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @d", ct,
                                         new SqlParameter("@d", idDossier)) as string;
 
-    /// <summary>Une autre partie : « civilité ; désignation ; SIREN ; adresse ; code postal ; ville ; avocat ».</summary>
+    /// <summary>Une autre partie : « civilité ; désignation ; SIREN ; adresse ; code postal ; ville ; avocat ; copie (oui, non) ».</summary>
     private static Dictionary<string, string>? LireAutre(string ligne)
     {
-        string[] champs = [Etapes.ChampCivilite, Etapes.ChampDesignation, Etapes.ChampSiren, Etapes.ChampAdresse, Etapes.ChampCodePostal, Etapes.ChampVille, Etapes.ChampPostulant];
+        string[] champs = [Etapes.ChampCivilite, Etapes.ChampDesignation, Etapes.ChampSiren, Etapes.ChampAdresse, Etapes.ChampCodePostal, Etapes.ChampVille, Etapes.ChampPostulant, ChampCopie];
         var valeurs = ligne.Split(';', StringSplitOptions.TrimEntries);
         if (valeurs.Length < 2 || valeurs.Length > champs.Length || valeurs[0].Length == 0 || valeurs[1].Length == 0) return null;
         return valeurs.Select((v, k) => (Champ: champs[k], Valeur: v)).Where(x => x.Valeur.Length > 0).ToDictionary(x => x.Champ, x => x.Valeur, StringComparer.Ordinal);
@@ -541,7 +598,7 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
 
     /// <summary>La facture (références = le rôle, OPE_INSTANCE.cs:1478-1487) et son édition, non imprimée d'office (en-tête), ou la tarification.
     /// <paramref name="libelleRefus"/> : le libellé source de l'édition d'une requête refusée, sans instance.</summary>
-    private static async Task<(string Compte, IReadOnlyList<TraceGeste> Traces, string? Refus)> FacturerAsync(GesteEnCours geste, FacturationV2.Preparation? preparation,
+    internal static async Task<(string Compte, IReadOnlyList<TraceGeste> Traces, string? Refus)> FacturerAsync(GesteEnCours geste, FacturationV2.Preparation? preparation,
         string mode, DemandeCreee demande, int? idInstance, string role, string? libelleRefus, CancellationToken ct)
     {
         if (preparation is null) return ("sans facture", [], null);
@@ -559,8 +616,10 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
                 WHERE FACTU_NUMERO_FACTURE = @f
                 """, ct, new SqlParameter("@r", role), new SqlParameter("@f", facture.Facture.Numero));
         var edition = await FacturationV2.EditionFactureInstanceAsync(geste, idInstance ?? 0, demande.Id, demande.Numero, facture.Facture.Numero, facture.Facture.Client, preparation.Client, ct);
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = @imprimer, DMNED_LIBELLE_SOURCE = ISNULL(@libelle, DMNED_LIBELLE_SOURCE)
+        // L'edition de la facture ne passe pas par le tableau (absente, en-tete) : groupee, en lecture seule, sans mode d'envoi (RIG_DEV, 7019581, 7021723 et 7021735).
+        var modes = (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct)).Contains("DMNED_MODE_ENVOI");
+        await geste.EcrireAsync($"""
+            UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = @imprimer, DMNED_GROUPAGE_AUTOMATIQUE = 1, DMNED_READ_ONLY = 1, {(modes ? "DMNED_MODE_ENVOI = NULL, " : "")}DMNED_LIBELLE_SOURCE = ISNULL(@libelle, DMNED_LIBELLE_SOURCE)
             WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'INSTANCE' AND DMNED_LIBELLE_DOCUMENT = 'Facture'
             """, ct, new SqlParameter("@imprimer", libelleRefus is not null), new SqlParameter("@libelle", (object?)libelleRefus ?? DBNull.Value), new SqlParameter("@d", demande.Id));
         return ($"{facture.Message()} ; {edition}", [.. facture.Traces(idClientCree)], null);

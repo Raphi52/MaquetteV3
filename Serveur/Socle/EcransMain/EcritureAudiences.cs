@@ -32,10 +32,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - les valeurs par défaut (Outils\DLL\RigBaseGreffe\GREFFE\AUDIENCE_CABINET.cs:240-271) : 0 appel, numéros d'appel non attribués,
 ///     publique, non diffusée, disponible sur le web ; l'état « 1 » de l'audience et du cabinet, celui de toutes les audiences de RIG_DEV
 ///     (mesuré le 28/11/2026 sur la copie de développement ; même choix qu'EcrivainCabinets.cs pour PROC_CABINET).
-/// NON REPRIS (nommés) : la DEMANDE RIG v2 « Création : » + l'audience (PROC_AUDIENCE.DoSauveBeforeEtape, :74-85) -- une trace, que le
-/// journal des gestes remplace (décision du plan, comme l'arrivée du lot 7) ; les invitations de calendrier au juge et au greffier de la
-/// composition (_GererInvitationsJuges / _GererInvitationsGreffiers, :81-155) -- un courriel, service externe, et une audience neuve n'a
-/// pas encore de composition ; le préremplissage des classements admis par le paramétrage de la chambre ou de la section
+/// LOT 21 du plan-9ec7f16d (23/12/2026) : MODIFIER et SUPPRIMER une audience, et la DEMANDE GESTAUD de chaque geste (PROC_AUDIENCE.DoSauveBeforeEtape, :74-85 ; RIG_DEV
+/// 7029305 : « Création : Audience du 02/09/2026 à 14:00 - Chambre PC : assignation en RJ/LJ (ASS) »). Les invitations de calendrier (:81-155) sont éteintes au greffe.
+/// NON REPRIS (nommé) : le préremplissage des classements admis par le paramétrage de la chambre ou de la section
 /// (R_*_ORDRE_PAR_TYPE, OPE_TYPE_CLASSEMENT_ADMIS.cs:105-140) : l'écran V3 fait cocher les types admis.
 /// TRACE : famille « reglage » (comme les cabinets de la même table), « a cree ».
 /// </summary>
@@ -54,7 +53,10 @@ public static partial class EcritureAudiences
     public const string ClassementIntrouvable = "Impossible de trouver le Type de Classement souhaité.";
 
     /// <summary>Les gestes écrits : tout autre type est refusé par la route (rien d'écrit).</summary>
-    public static readonly IReadOnlyCollection<TypeGeste> Gestes = [TypeGeste.Creer];
+    public static readonly IReadOnlyCollection<TypeGeste> Gestes = [TypeGeste.Creer, TypeGeste.Modifier, TypeGeste.Supprimer];
+
+    /// <summary>Le code du processus de RIG v2, celui de la demande que chaque geste laisse (RIG_DEV : 840 demandes GESTAUD depuis 2025).</summary>
+    private const string CodeProcessus = "GESTAUD";
 
     /// <summary>L'audience saisie.</summary>
     private sealed record Saisie(DateTime Date, string Heure, string Type, string? Chambre, string? Section, string? Classements, bool Publique,
@@ -62,6 +64,14 @@ public static partial class EcritureAudiences
 
     public static async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
+        // Modifier et supprimer visent UNE audience (PROC_RECHERCHE_AUDCAB.Modifier et Supprimer, :1041-1240).
+        AudienceExistee? existante = null;
+        if (geste.Demande.Type is TypeGeste.Modifier or TypeGeste.Supprimer
+            && (geste.Demande.Ids.Length != 1 || !int.TryParse(geste.Demande.Ids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var voulue)
+                || (existante = await ExistanteAsync(geste, voulue, ct)) is null))
+            return IssueGeste.Refuser("Cette audience n'est plus dans la base du greffe : relisez la liste.");
+        if (geste.Demande.Type == TypeGeste.Supprimer) return await SupprimerAsync(geste, existante!, ct);
+
         // Les obligatoires, dans l'ordre des champs de l'écran (Designer.cs:88, 98, 108).
         var dateTexte = Valeur(geste, RoutesCreationAudience.ChampDate);
         if (dateTexte.Length == 0) return Obligatoire(RoutesCreationAudience.ChampDate);
@@ -141,11 +151,12 @@ public static partial class EcritureAudiences
         // Le doublon : AudienceCabinet.GetAudience(chambre, date, heure, section), une valeur vide = NULL (DBString, :881-905).
         if (await CompterAsync(geste, """
                 SELECT COUNT(*) FROM pcol.Audience WITH (UPDLOCK, HOLDLOCK)
-                WHERE EstAudience = 1 AND ISNULL(Chambre, '') = @c AND DateAudience = @d AND ISNULL(Heure, '') = @h
+                WHERE EstAudience = 1 AND Id <> @moi AND ISNULL(Chambre, '') = @c AND DateAudience = @d AND ISNULL(Heure, '') = @h
                   AND ISNULL(Section, '') = @s
                 """, ct, new SqlParameter("@c", chambre), new SqlParameter("@d", s.Date), new SqlParameter("@h", heure),
-                new SqlParameter("@s", section)) > 0)
+                new SqlParameter("@s", section), new SqlParameter("@moi", existante?.Id ?? 0)) > 0)
             return IssueGeste.Refuser(AudienceExistante);
+        if (existante is not null) return await ModifierAsync(geste, existante, s, libelleType, ct);
 
         var id = await geste.InsererAsync("pcol.Audience", "Id", new Dictionary<string, object?>
         {
@@ -164,11 +175,81 @@ public static partial class EcritureAudiences
             ["EstDiffusee"] = false,
             ["EstNonDisponibleWeb"] = s.NonDisponibleWeb,
         }, ct);
+        var (_, _, refusDemande) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, "Création : " + await NomAsync(geste, s, ct), ct);
+        if (refusDemande is not null) return IssueGeste.Refuser(refusDemande);
         var texteId = id.ToString(CultureInfo.InvariantCulture);
         var quoi = $"l'audience du {FormeLigne.Date(s.Date)} à {s.Heure}";
         return IssueGeste.Ecrit($"Audience créée : {libelleType} du {FormeLigne.Date(s.Date)} à {s.Heure}"
                                 + (libelleChambre is null ? "." : $", {libelleChambre}."), [texteId],
             new TraceGeste("reglage", quoi, texteId, "a cree", null, s));
+    }
+
+    /// <summary>L'audience visée, telle que la base la porte.</summary>
+    private sealed record AudienceExistee(int Id, Saisie Valeurs, int Appels);
+
+    private static async Task<AudienceExistee?> ExistanteAsync(GesteEnCours geste, int id, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT a.DateAudience, a.Heure, a.TypeAudience, a.Chambre, a.Section, a.TypesClassementAdmis, a.EstPublique, a.EstNonDisponibleWeb,
+                   (SELECT COUNT(*) FROM pcol.AppelAffaire AS x WHERE x.IdAudience = a.Id) AS Appels
+            FROM pcol.Audience AS a WITH (UPDLOCK) WHERE a.Id = @id AND a.EstAudience = 1
+            """, ct, new SqlParameter("@id", id));
+        if (!await r.ReadAsync(ct)) return null;
+        string? T(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } v ? v : null;
+        return new(id, new Saisie(FormeLigne.DateDe(r, "DateAudience") ?? DateTime.MinValue, T("Heure") ?? "", T("TypeAudience") ?? "", T("Chambre"), T("Section"), T("TypesClassementAdmis"),
+            r["EstPublique"] is true, r["EstNonDisponibleWeb"] is true), Convert.ToInt32(r["Appels"], CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// MODIFIER (PROC_AUDIENCE ouvert sur l'audience, ModifierAudience, PROC_RECHERCHE_AUDCAB.cs:1025-1031) : la saisie et les contrôles de la création ; sans changement, rien
+    /// n'est écrit (Audience.isChanged, PROC_AUDIENCE.cs:73). La demande « Modification (n°) : … ». Les invitations de calendrier sont éteintes au greffe (réglages
+    /// INVITATION_MAIL_AUDIENCE_JUGE et _GREFFIER à 0 dans RIG_DEV) : aucune ne part.
+    /// </summary>
+    private static async Task<IssueGeste> ModifierAsync(GesteEnCours geste, AudienceExistee avant, Saisie s, string libelleType, CancellationToken ct)
+    {
+        if (avant.Valeurs == s) return IssueGeste.Refuser("Rien n'a changé sur cette audience : rien n'est enregistré.");
+        await geste.EcrireAsync("""
+            UPDATE pcol.Audience SET TypeAudience = @t, TypesClassementAdmis = @k, DateAudience = @d, Heure = @h, EstPublique = @p, Chambre = @c, Section = @s, EstNonDisponibleWeb = @w
+            WHERE Id = @id
+            """, ct, new SqlParameter("@t", s.Type), new SqlParameter("@k", (object?)s.Classements ?? DBNull.Value), new SqlParameter("@d", s.Date), new SqlParameter("@h", s.Heure),
+            new SqlParameter("@p", s.Publique), new SqlParameter("@c", (object?)s.Chambre ?? DBNull.Value), new SqlParameter("@s", (object?)s.Section ?? DBNull.Value),
+            new SqlParameter("@w", s.NonDisponibleWeb), new SqlParameter("@id", avant.Id));
+        var (_, _, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, $"Modification ({avant.Id}) : {await NomAsync(geste, s, ct)}", ct);
+        if (refus is not null) return IssueGeste.Refuser(refus);
+        var texteId = avant.Id.ToString(CultureInfo.InvariantCulture);
+        return IssueGeste.Ecrit($"Audience modifiée : {libelleType} du {FormeLigne.Date(s.Date)} à {s.Heure}"
+                                + (avant.Appels == 0 ? "." : $" ; {avant.Appels} affaire{(avant.Appels > 1 ? "s" : "")} au rôle la suivent."), [texteId],
+            new TraceGeste("reglage", $"l'audience du {FormeLigne.Date(s.Date)} à {s.Heure}", texteId, "a modifie", avant.Valeurs, s));
+    }
+
+    /// <summary>
+    /// SUPPRIMER (PROC_RECHERCHE_AUDCAB.cs:1058-1240) : jamais une audience qui a un appel d'affaire ou une composition (:1073-1103, au mot près) ; la ligne rangée aux audiences
+    /// supprimées (AUDIENCE_CABINET_SUPPRIMEE, que « Audiences supprimées » montre : soc.LigneSupprimee), puis retirée ; la demande « Suppression (n°) : … » (:1217).
+    /// </summary>
+    private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, AudienceExistee a, CancellationToken ct)
+    {
+        var compositions = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.COMPOSITION')", ct) is null or DBNull ? 0
+            : await CompterAsync(geste, "SELECT COUNT(*) FROM v2.COMPOSITION WHERE CMPST_ID_ADNC = @id", ct, new SqlParameter("@id", a.Id));
+        if (a.Appels > 0 || compositions > 0)
+            return IssueGeste.Refuser("Il est impossible de supprimer une audience rattachée à un ou plusieurs appels d'affaire ou compositions.");
+        await geste.RangerSupprimeeAsync("pcol.Audience", a.Id, ct);
+        await geste.EcrireAsync("DELETE FROM pcol.Audience WHERE Id = @id", ct, new SqlParameter("@id", a.Id));
+        var (_, _, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, $"Suppression ({a.Id}) : {await NomAsync(geste, a.Valeurs, ct)}", ct);
+        if (refus is not null) return IssueGeste.Refuser(refus);
+        var texteId = a.Id.ToString(CultureInfo.InvariantCulture);
+        var quoi = $"l'audience du {FormeLigne.Date(a.Valeurs.Date)} à {a.Valeurs.Heure}";
+        return IssueGeste.Ecrit($"Audience supprimée : {quoi[2..]}. Elle reste visible dans « Audiences supprimées ».", [texteId],
+            new TraceGeste("reglage", quoi, texteId, "a supprime", a.Valeurs, null));
+    }
+
+    /// <summary>GetInfosAudience (AudienceCabinet.cs:218) : « Audience du 26/05/2026 à 11:00 - Section audience interactive (INT.LU) », la chambre sans section.</summary>
+    private static async Task<string> NomAsync(GesteEnCours geste, Saisie s, CancellationToken ct)
+    {
+        var (table, mot, code) = s.Section is { } section ? ("pcol.Section", "Section", section) : ("pcol.Chambre", "Chambre", s.Chambre);
+        var debut = $"Audience du {FormeLigne.Date(s.Date)} à {s.Heure}";
+        if (code is null) return debut;
+        var libelle = await RelancesRsurv.Scalaire(geste, $"SELECT TOP (1) Libelle FROM {table} WHERE Code = @c", ct, new SqlParameter("@c", code)) as string;
+        return $"{debut} - {mot} {libelle} ({code})";
     }
 
     private static IssueGeste Obligatoire(string champ) => IssueGeste.Refuser($"{ChampObligatoire} : {champ}.");

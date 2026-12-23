@@ -58,10 +58,27 @@ internal static partial class Programme
         // ---- La procédure collective : son débiteur, ses dates, son juge-commissaire ; la branche « Judiciaire » ; ni Kbis, ni dossier RCS.
         ouvrir(plan, "2023RJ0021");
         var pc = D(plan);
-        Exiger(pc is { Numero: "2023RJ0021", Objet: "La SAS GROUPE GO SPORT", Type: "PC", Avis: { Etat: "lu", Relire: false }, Fiche: null, Etapes: null, Bandeau: null, Actions.Length: 0 }
+        Exiger(pc is { Numero: "2023RJ0021", Objet: "La SAS GROUPE GO SPORT", Type: "PC", Avis: { Etat: "lu", Relire: false }, Fiche: null, Etapes: null, Bandeau: null }
                && (Champ(pc, "Type"), Champ(pc, "Ouverture"), Champ(pc, "Juge commissaire titulaire"), Champ(pc, "SIREN"))
                   == ("Procédure collective", "19/01/2023", "M. GONON Bernard ; M. JEANNEL Philippe", "958 808 776"),
             $"2023RJ0021 : la procédure collective, son débiteur, ses dates, ses juges-commissaires ({string.Join(" · ", pc.Sommaire.Champs.Select(c => c.Libelle + " " + c.Valeur))})");
+        // Les actions du tribunal (conv-3132, 23/12/2026 : sa page n'en avait aucune) : ni Kbis, ni registre ; un écran s'ouvre pour elle et y ramène.
+        static string[] Codes(DossierVue d) => [.. d.Actions.SelectMany(v => v.Actions).Select(a => a.Code)];
+        Exiger(Codes(pc).SequenceEqual(["imprimerArborescence", "depotsJudiciaires", "bodacc", "factures", "encaissements", "redaction", "envoyerDossier",
+                                        "copierNumero", "copierSiren", "consultationJudiciaire", "audiences", "gedJudiciaire", "verrous"]),
+            $"2023RJ0021 : sa barre a les actions du tribunal ({string.Join(", ", Codes(pc))})");
+        plan.Agir("actionDossier", Valeur("consultationJudiciaire"));
+        Exiger(plan.Vue().Proc is { Code: "PROC_CJUD", Ecran.Dossier: { Numero: "2023RJ0021", Vise: true } }, "2023RJ0021 : « Consultation judiciaire » s'ouvre sur elle");
+        plan.Agir("ongletFermer", Valeur("PROC_CJUD"));
+        plan.Agir("toutesActionsOuvrir", Valeur(null));
+        var panneau = D(plan).ToutesActions!.Groupes.SelectMany(g => g.Ecrans).ToArray();
+        bool Sur(string code) => panneau.Single(e => e.Code == code).SurLeDossier;
+        Exiger(Sur("PROC_MPC") && Sur("PROC_CREANCESREEDIT") && !Sur("PROC_DCA") && !Sur("PROC_XAFF"),
+            "2023RJ0021 : « Toutes les actions » met ses créances et sa fiche sur elle, pas les comptes annuels ni la correction d'une instance");
+        plan.Agir("ecranDuDossier", Valeur(new { Operation = "Procédures collectives", Code = "PROC_DEP" }));
+        Exiger(plan.Vue().Proc?.Ecran.Dossier is { Numero: "2023RJ0021", Champ: "Procédure › Numéro de procédure" }, "2023RJ0021 : un dépôt d'événement s'ouvre avec son numéro");
+        plan.Agir("ongletFermer", Valeur("PROC_DEP"));
+        Exiger(D(plan) is { Numero: "2023RJ0021", ToutesActions: null }, "2023RJ0021 : fermer l'écran ramène à elle");
         // Ni Kbis ni fiche : tant qu'aucune pièce n'est ouverte, la page dit où elles sont, au lieu d'un écran vide.
         Exiger(pc.Avis is { Titre: "Procédure collective 2023RJ0021" } avis && avis.Texte.Contains("dans l'arbre", StringComparison.Ordinal),
             $"2023RJ0021 : sans pièce ouverte, la colonne dit où sont les pièces ({pc.Avis?.Titre} : {pc.Avis?.Texte})");
@@ -108,6 +125,8 @@ internal static partial class Programme
                   == ("Inscription", "Gage sans dépossession", "ALPES CONSIGNE", "08/01/2029", "200 000,00 EUR") && Noeud(ins, "Inscriptions privilèges") is not null && Noeud(ins, "Dossier RCS") is null
                && ins.Sommaire.Champs.All(c => c.Ouvre is null),
             $"2024G000001 : l'inscription, son débiteur, sa créance ; sans dossier RCS dans cette base, aucun lien ({string.Join(" · ", ins.Sommaire.Champs.Select(c => c.Libelle + " " + c.Valeur))})");
+        Exiger(Codes(ins).SequenceEqual(["imprimerArborescence", "bodacc", "factures", "encaissements", "envoyerDossier", "copierNumero", "copierSiren", "verrous"]),
+            $"2024G000001 : une inscription n'est pas au rôle, sa barre n'a que ce qui vaut pour toute affaire ({string.Join(", ", Codes(ins))})");
         rienDeLaDemonstration(ins, "2024G000001, l'inscription");
     }
 }

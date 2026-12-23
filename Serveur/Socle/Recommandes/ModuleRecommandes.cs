@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.Recommandes;
 /// <summary>
 /// Les routes des LETTRES RECOMMANDEES d'un greffe (TRA-009 a TRA-012, lot 8 du plan-78e3a1ea) : sur la base V3 du greffe de l'adresse ouverte par
 /// le catalogue commun (aucun repli), l'agent admis (PolitiquesSocle.AgentAdmis) et porteur de la fonction de RIG v2 du geste
-/// (RoutesRecommandes.FonctionSaisir, FonctionBordereau, FonctionRetour, FonctionNpai). Chaque geste s'ecrit dans UNE transaction, trace au
+/// (RoutesRecommandes.FonctionSaisir, FonctionDossier, FonctionBordereau, FonctionRetour, FonctionNpai). Chaque geste s'ecrit dans UNE transaction, trace au
 /// journal des gestes (EcrivainsEcrans.JouerAsync) ; la liste et le courrier revenu sont des lectures.
 /// </summary>
 internal sealed class ModuleRecommandes : IModuleServeur
@@ -51,6 +51,28 @@ internal sealed class ModuleRecommandes : IModuleServeur
                 var geste = new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()) { Nom = "Éditer les lettres recommandées" };
                 return Rendre(await EcrivainsEcrans.JouerAsync(LettresRecommandees.Ecran, nameof(LettresRecommandees),
                     (g, jeton) => LettresRecommandees.SaisirAsync(g, greffe, saisie, jeton), cn, geste, moi, maintenant, numeros, ct));
+            }));
+
+        // LRAR : la lettre recommandee d'un dossier RCS (LettreDossier.cs), le destinataire propose puis la saisie.
+        groupe.MapGet(RoutesRecommandes.DossierLu, (string greffe, string numero, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
+                if (await NonAutorise(http, droits, commune, moi, RoutesRecommandes.FonctionDossier, ct) is { } refus) return refus;
+                return await LettreDossier.ProposerAsync(cn, numero, ct) is { } lu
+                    ? Results.Ok(lu) : Results.NotFound(new RefusGreffe($"Aucun dossier RCS ne porte « {numero} » dans ce greffe."));
+            }));
+
+        groupe.MapPost(RoutesRecommandes.Dossier, (string greffe, SaisieLettreDossier saisie, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
+                                                   BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
+                if (await NonAutorise(http, droits, commune, moi, RoutesRecommandes.FonctionDossier, ct) is { } refus) return refus;
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+                var geste = new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()) { Nom = "Éditer la lettre recommandée du dossier" };
+                return Rendre(await EcrivainsEcrans.JouerAsync(LettreDossier.Code, nameof(LettreDossier),
+                    (g, jeton) => LettreDossier.SaisirAsync(g, greffe, saisie, jeton), cn, geste, moi, maintenant, numeros, ct));
             }));
 
         groupe.MapPost(RoutesRecommandes.Bordereau, (string greffe, DemandeBordereau demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,

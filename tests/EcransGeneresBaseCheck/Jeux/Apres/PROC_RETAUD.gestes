@@ -60,7 +60,7 @@ erreur: Résultat = Le code plumitif « DEL2 » n'est pas un renvoi.
 ---
 # S3. LE DÉLIBÉRÉ, comme D2608300602 de RIG_DEV : appel DEL2 « M », événement de mise en délibéré à la date de l'audience, prochain appel au délai du
 #     code (3 semaines, classement du prononcé), décision du code PROJ2 prévue à ce délai, publique comme son type, reliée à l'appel du
-#     délibéré et à celui du prononcé ; demande MJUDS 2J sans 2W (type sans édition).
+#     délibéré et à celui du prononcé ; demande MJUDS 2J et 2V (l'événement) sans 2W (type sans édition).
 geste: Decider Saisir le résultat
 ids: 1402531
 valeur: Résultat = DEL2
@@ -71,7 +71,7 @@ controle: SELECT CONCAT(CodePlumitif, '/', EtatRetour) FROM pcol.AppelAffaire WH
 controle: SELECT CONCAT(NumeroOrdre, '|', IdAudience, '|', TypeClassement, '|', EtatRetour) FROM pcol.AppelAffaire WHERE IdInstance = 1402521 AND Id <> 1402531 => 2|1402511|TC17P|A
 controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CONVERT(varchar(8), EVNPR_DATE, 112), '|', CAST(EVNPR_AVEC_PIECE_NUMERISE AS int)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1402521 => MDEL2|20010322|1
 controle: SELECT CONCAT(DCJDC_TYPE_DECISION, '|', CONVERT(varchar(8), DCJDC_DATE_PREVUE, 112), '|', DCJDC_ID_APPAF_DELIBERER, '|', IIF(DCJDC_ID_APPAF_PRONONCER = (SELECT Id FROM pcol.AppelAffaire WHERE IdInstance = 1402521 AND IdAudience = 1402511), 1, 0), '|', CAST(DCJDC_DECISION_PUBLIQUE AS int)) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1402521 => PROJ2|20010412|1402531|1|1
-controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', (SELECT STRING_AGG(DSSDM_CODE_SEQUENCEUR, ',') FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = DMND_ID_DMND)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MJUDS' AND DMND_NUM_INDICATIF = '2026J02521' => V|2J
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', (SELECT STRING_AGG(DSSDM_CODE_SEQUENCEUR, ',') FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = DMND_ID_DMND)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MJUDS' AND DMND_NUM_INDICATIF = '2026J02521' => V|2J,2V
 ---
 # S3b. La case illisible. Jumeaux : S3 (vide : la pièce du code et son code-barre, une affaire seule), S5 (Non : sans pièce).
 geste: Decider Saisir le résultat
@@ -120,3 +120,33 @@ valeur: Résultat = RAD2
 resultat: fait
 message: 1 affaire, résultat RAD2.
 controle: SELECT CONCAT(MAX(CodePlumitif), '|', COUNT(*), '|', (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1402523)) FROM pcol.AppelAffaire WHERE IdInstance = 1402523 => RAD2|1|0
+---
+# S8a. DEUX AUDIENCES LE MÊME JOUR (lot 21) : l'heure saisie n'en désigne aucune. Jumeau : S8.
+geste: Decider Renvoyer
+ids: 1402535
+valeur: Résultat = REN2
+valeur: Prochaine audience = 2001-05-10
+valeur: Audience choisie = 11:00
+resultat: refuse
+erreur: Audience choisie = « 11:00 » ne désigne aucune audience du 10/05/2001 pour la chambre C17B : 09:00 (n° 1402513, AUD) ; 14:00 (n° 1402514, AUD).
+---
+# S8. L'une des deux choisie par son heure ; un événement ajouté à sa date ; la demande de renvoi de l'avocat pour CETTE audience ACCEPTÉE (celle d'une autre
+#     audience, 1402553, reste sans réponse), son historique : l'état « 2 » que le programme d'échange enverrait -- aucun envoi.
+geste: Decider Renvoyer
+ids: 1402535
+valeur: Résultat = REN2
+valeur: Prochaine audience = 2001-05-10
+valeur: Audience choisie = 14:00
+valeur: Événements ajoutés = MDEL2 = 23/03/2001
+resultat: fait
+controle: SELECT CONCAT(NumeroOrdre, '|', IdAudience, '|', EtatRetour) FROM pcol.AppelAffaire WHERE IdInstance = 1402525 AND Id <> 1402535 => 2|1402514|A
+controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CONVERT(varchar(8), EVNPR_DATE, 112)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1402525 => MDEL2|20010323
+controle: SELECT STRING_AGG(CONCAT(RPJCR_ID_RPJCR, ':', RPJCR_ETAT, ISNULL(RPJCR_ETAT_TRAITEMENT_RIG, '-')), ',') WITHIN GROUP (ORDER BY RPJCR_ID_RPJCR) FROM v2.DEMAT_RPJC_REN WHERE RPJCR_NUMERO_AFFAIRE = '2026J02525' => 1402551:2A,1402553:1-
+controle: SELECT COUNT(*) FROM v2.DEMAT_RPJC_REN_HISTO WHERE RPJCRH_ID_RPJCR = 1402551 AND RPJCRH_ETAT_TRAITEMENT_RIG = 'A' => 1
+---
+# S9. Une mise en délibéré REJETTE la demande de renvoi de l'avocat, avec son motif (InstanceModificationManager.UpdateRPVA, PROC_MJUDS.cs:1599-1650).
+geste: Decider Saisir le résultat
+ids: 1402536
+valeur: Résultat = DEL2
+resultat: fait
+controle: SELECT CONCAT(RPJCR_ETAT, RPJCR_ETAT_TRAITEMENT_RIG, '|', RPJCR_CODE_REJET_RIG) FROM v2.DEMAT_RPJC_REN WHERE RPJCR_ID_RPJCR = 1402552 => 2R|MISEDELIBERE

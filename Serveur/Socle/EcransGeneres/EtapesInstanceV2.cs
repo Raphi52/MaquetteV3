@@ -280,26 +280,7 @@ internal static class EtapesInstanceV2
             }, ct);
         var deposees = 0;
         foreach (var (type, source, juge, typeInstance) in ecrits.DecisionsNeuves)
-            if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, type, source, ct) is { } edition)
-            {
-                // Apres le parametre d'edition, comme RIG v2 (CreateDemandeEdition l'applique, puis :485 pose DMNED_IMPRESSION) : le parametre
-                // IMPRESSION du reglage (« 1 » pour ORDO_JC1 et ORDO_JC1_DR de RIG_DEV) ne doit pas reprendre la main (DeposerAsync l'ecrit en dernier).
-                if (await SigneEnDematerialiseAsync(geste, juge, typeInstance, ct))
-                {
-                    edition.Impression = false;
-                    if (edition.Parametres.ContainsKey("IMPRESSION")) edition.Parametres["IMPRESSION"] = "0";
-                }
-                // Une edition par destinataire coche, comme celles des evenements de la meme demande (EditionsEvenement.CreerAsync ;
-                // DecouperDemandeEditionParDestinataire) : la decision n'en coche qu'un, le document interne -- RIG_DEV, D2606900627 : une edition,
-                // destinataire ENTITE « Document interne » (3 785 editions 3801_ORDO_JC1_DR pour 3 782 demandes MJUD).
-                // Ses numeros : le role seul (RIG_DEV, D2607700698 et les 608 editions de decision des MJUDS depuis 10/2025).
-                edition.Colonnes["DMNED_LES_NUMEROS"] = await RelancesRsurv.Scalaire(geste, """
-                    SELECT i.INSTN_NUM_ROLE FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE d.DCJDC_NUMERO_SOURCE = @s
-                    """, ct, new SqlParameter("@s", source)) as string;
-                foreach (var parDestinataire in EditionsEvenementV2.Decouper([edition]))
-                    await EditionsEvenementV2.DeposerAsync(geste, idDemande, parDestinataire, ct);
-                deposees++;
-            }
+            if (await EditionDecisionAsync(geste, idDemande, numeroDemande, type, source, juge, typeInstance, ct)) deposees++;
         if (deposees > 0) precisions.Add($"{deposees} édition{(deposees > 1 ? "s" : "")} de décision");
         foreach (var (role, source, doc) in ecrits.PiecesDecisions) precisions.Add(await PieceDecisionAsync(geste, idDemande, role, source, doc, ct));
         var bilans = new List<EditionsEvenement.Bilan>();
@@ -307,6 +288,34 @@ internal static class EtapesInstanceV2
             bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numeroDemande, id, ct));
         if (bilans.Any(b => b.Editions.Count > 0 || b.NonRepris.Count > 0)) precisions.Add(EditionsEvenement.Message(bilans).TrimEnd('.'));
         return precisions;
+    }
+
+    /// <summary>L'edition de la decision neuve de source <paramref name="source"/> sur la demande (DecisionJudiciaire.CreateDemandeEdition), commune a la saisie d'une instance et au
+    /// changement de juge-commissaire (PROC_CHJCM._GenererLesEditions). Faux : son type de decision n'a pas de parametre d'edition.
+    /// <paramref name="codeCoffre"/> faux : sans code de depot au coffre (les trois ordonnances CHJCM de la copie de RIG_DEV n'en portent pas).</summary>
+    internal static async Task<bool> EditionDecisionAsync(GesteEnCours geste, int idDemande, string numeroDemande, string type, string source, int? juge, string typeInstance,
+        CancellationToken ct, bool codeCoffre = true)
+    {
+        if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, type, source, ct) is not { } edition) return false;
+        if (!codeCoffre) edition.Colonnes.Remove("DMNED_CODE_CFECP");
+        // Apres le parametre d'edition, comme RIG v2 (CreateDemandeEdition l'applique, puis :485 pose DMNED_IMPRESSION) : le parametre
+        // IMPRESSION du reglage (« 1 » pour ORDO_JC1 et ORDO_JC1_DR de RIG_DEV) ne doit pas reprendre la main (DeposerAsync l'ecrit en dernier).
+        if (await SigneEnDematerialiseAsync(geste, juge, typeInstance, ct))
+        {
+            edition.Impression = false;
+            if (edition.Parametres.ContainsKey("IMPRESSION")) edition.Parametres["IMPRESSION"] = "0";
+        }
+        // Une edition par destinataire coche, comme celles des evenements de la meme demande (EditionsEvenement.CreerAsync ;
+        // DecouperDemandeEditionParDestinataire) : la decision n'en coche qu'un, le document interne -- RIG_DEV, D2606900627 : une edition,
+        // destinataire ENTITE « Document interne » (3 785 editions 3801_ORDO_JC1_DR pour 3 782 demandes MJUD).
+        // Ses numeros : le role seul (RIG_DEV, D2607700698 et les 608 editions de decision des MJUDS depuis 10/2025).
+        var role = await RelancesRsurv.Scalaire(geste, """
+            SELECT i.INSTN_NUM_ROLE FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE d.DCJDC_NUMERO_SOURCE = @s
+            """, ct, new SqlParameter("@s", source)) as string;
+        edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;                              // comme les editions d'evenement (EditionsEvenement.CreerAsync)
+        foreach (var parDestinataire in EditionsEvenementV2.Decouper([edition]))
+            await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, role ?? "", parDestinataire, ct);
+        return true;
     }
 
     /// <summary>Le sequenceur d'une decision judiciaire sur sa demande (DICO_CHEMIN de RIG_DEV : DECISION_JUDICIAIRE -> 2W).</summary>
@@ -558,7 +567,10 @@ internal static class EtapesInstanceV2
             if (valeur.Length == 0) erreurs.Add(Erreur(S, champ, CreationV2.Obligatoire(champ)));
         if (civilite.Length > 0 && !await ExisteAsync(geste, "ref.Civilite", "Code", civilite, ct))
             erreurs.Add(Erreur(S, ChampCivilite, $"« {ChampCivilite} » : « {civilite} » n'est pas une civilité de la table CIVILITE."));
-        if (representation.Length > 0 && !await ExisteAsync(geste, "v2.MODE_PRESENTATION", "R_MODEPRESEN_VALEUR", representation, ct, "R_MODEPRESEN_UTILISABLE_SAISIE"))
+        // « R » (représenté par) n'est pas à la saisie dans MODE_PRESENTATION : RIG v2 le pose lui-même en choisissant l'avocat (RIG_DEV : 28 parties « R » d'ordonnance,
+        // toutes avec leur postulant). Sans cette lecture, toute requête représentée était refusée (7028083 rejouée le 23/12/2026).
+        var poseParLAvocat = representation == "R" && V(ChampPostulant, "").Length > 0;
+        if (representation.Length > 0 && !await ExisteAsync(geste, "v2.MODE_PRESENTATION", "R_MODEPRESEN_VALEUR", representation, ct, poseParLAvocat ? null : "R_MODEPRESEN_UTILISABLE_SAISIE"))
             erreurs.Add(Erreur(S, ChampRepresentation, $"« {ChampRepresentation} » : « {representation} » n'est pas un mode de représentation proposé à la saisie (table MODE_PRESENTATION)."));
         if (qualifiant.Length > 0 && (qualifiant[0] != lettre
                                       || !await ExisteAsync(geste, "v2.QUALIF_PARTIE", "R_QUALIFPART_VALEUR", qualifiant, ct, "R_QUALIFPART_UTILISABLE_SAISIE")))

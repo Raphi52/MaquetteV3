@@ -92,3 +92,51 @@ resultat: fait
 contient: Refus de l'immatriculation de MAISON VERTE enregistré dans la base du greffe : demande D2634001006 refusée
 controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', ac.CodeProcessus, '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-'), ':', CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rcs.Action AS ac ON ac.Id = m.DMND_ID_ACTRC WHERE m.DMND_NUM_DEMANDE = 'D2634001006' => O|B2|26-RCRET:[PM MAISON VERTE]:titre,26-1:-:lie,806:-:lie,26-9:-:lie
 controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 3401006 => ARECLARET_24_IMP:5,FACT_3_IMP:8,ILRARRET_1_IMP:9
+---
+# D. (lot 21 du plan-9ec7f16d, 23/12/2026) La location-gérance (7014249 de RIG_DEV) : ISLGB puis OETSL, l'établissement ES d'origine LG exploité en LG,
+#    l'extrait 26-55 après 26-40, sans annonce BODACC.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2634001007
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 340100908
+valeur: Entreprise › Dénomination = GERANCE DU VERCORS
+valeur: Entreprise › Forme juridique = SAS
+valeur: Immatriculation principale › Greffe de l'immatriculation principale = 6901
+valeur: Immatriculation principale › Siège — voie = 12 quai Perrache
+valeur: Immatriculation principale › Siège — code postal = 69002
+valeur: Immatriculation principale › Siège — commune = Lyon
+valeur: Établissement secondaire › Origine du fonds = Location-gérance
+valeur: Établissement secondaire › Voie = avenue Alsace-Lorraine
+valeur: Établissement secondaire › Code postal = 38000
+valeur: Établissement secondaire › Commune = Grenoble
+valeur: Établissement secondaire › Date de début d'activité = 2026-12-15
+valeur: Activité › Activité déclarée = Négoce de bois.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: évènements ISLGB et OETSL
+contient: sans annonce BODACC
+controle: SELECT CONCAT((SELECT STRING_AGG(CONCAT(ev.TypeEvenement, ':', CONVERT(int, ev.EstObjetDepot)), ',') WITHIN GROUP (ORDER BY ev.Ordre) FROM rcs.EvenementRegistre AS ev WHERE ev.IdAction = m.DMND_ID_ACTRC), '|', (SELECT STRING_AGG(CONCAT(e.ETBLS_CATEGORIE_ETBLS_CFE, ':', e.ETBLS_ORIGINE_FONDS, ':', e.ETBLS_MODE_EXPLOITATION), ',') FROM v2.ETABLISSEMENT AS e WHERE e.ETBLS_ID_ACTRC = m.DMND_ID_ACTRC), '|', (SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = m.DMND_NUM_DEMANDE), '|', (SELECT COUNT(*) FROM v2.BODACC AS b JOIN rcs.Action AS ac ON ac.IdAnnonceBodacc = b.BDCCR_ID_BDCRC WHERE ac.Id = m.DMND_ID_ACTRC)) FROM v2.DEMANDE AS m WHERE m.DMND_NUM_DEMANDE = 'D2634001007' => ISLGB:0,OETSL:1|ES:LG:LG|26-RCIPM,26-40,26-55,26-47,26-49|0
+---
+# E. L'établissement principal d'une société dont le siège est à Lyon (7019783 de RIG_DEV) : IEPCB seul, établissement EP, taxe BODACC 833 et annonce B0003.
+#    Jumeau accepté du refus 2b du jeu principal.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2634001008
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 340100916
+valeur: Entreprise › Dénomination = SCIES DU VERCORS
+valeur: Entreprise › Forme juridique = SAS
+valeur: Immatriculation principale › Greffe de l'immatriculation principale = 6901
+valeur: Immatriculation principale › Siège — voie = 12 quai Perrache
+valeur: Immatriculation principale › Siège — code postal = 69002
+valeur: Immatriculation principale › Siège — commune = Lyon
+valeur: Établissement secondaire › Rôle de l'établissement = Principal (siège dans un autre ressort)
+valeur: Établissement secondaire › Voie = avenue Alsace-Lorraine
+valeur: Établissement secondaire › Code postal = 38000
+valeur: Établissement secondaire › Commune = Grenoble
+valeur: Établissement secondaire › Date de début d'activité = 2026-12-15
+valeur: Activité › Activité déclarée = Négoce de bois.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: évènement IEPCB
+contient: annonce BODACC B0003 à envoyer
+controle: SELECT CONCAT((SELECT STRING_AGG(CONCAT(ev.TypeEvenement, ':', CONVERT(int, ev.EstObjetDepot)), ',') WITHIN GROUP (ORDER BY ev.Ordre) FROM rcs.EvenementRegistre AS ev WHERE ev.IdAction = m.DMND_ID_ACTRC), '|', (SELECT STRING_AGG(CONCAT(e.ETBLS_CATEGORIE_ETBLS_CFE, ':', e.ETBLS_ORIGINE_FONDS, ':', e.ETBLS_MODE_EXPLOITATION), ',') FROM v2.ETABLISSEMENT AS e WHERE e.ETBLS_ID_ACTRC = m.DMND_ID_ACTRC), '|', (SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = m.DMND_NUM_DEMANDE), '|', (SELECT COUNT(*) FROM v2.BODACC AS b JOIN rcs.Action AS ac ON ac.IdAnnonceBodacc = b.BDCCR_ID_BDCRC WHERE ac.Id = m.DMND_ID_ACTRC)) FROM v2.DEMANDE AS m WHERE m.DMND_NUM_DEMANDE = 'D2634001008' => IEPCB:0|EP:C:D|26-RCIPM,26-40,833,26-47,26-49|1

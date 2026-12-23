@@ -356,7 +356,8 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
     /// ou non (l'ecran cache les inactives, comme la V2). ListeDistributionMail.GetAllListeDistributionMailByLogin
     /// (ListeDistributionMail.cs:63) : <c>LSTDM_PRIVE = login OR LSTDM_PRIVE = '*'</c> -- la liste privee d'un collegue n'y est pas.
     /// </summary>
-    public static async Task<ListeDiffusion[]> ListesVisiblesAsync(SqlConnection cn, string compte, CancellationToken ct, string? typeModele = null)
+    public static async Task<ListeDiffusion[]> ListesVisiblesAsync(SqlConnection cn, string compte, CancellationToken ct, string? typeModele = null,
+        SqlTransaction? transaction = null)
     {
         await using var cmd = new SqlCommand("""
             SELECT l.Id, l.Code, l.Libelle, l.Adresses, l.Rcs, l.Judiciaire, l.Prive, l.Actif
@@ -364,7 +365,7 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
             WHERE (l.Prive = @moi OR l.Prive = @publique)
               AND (@modele IS NULL OR EXISTS (SELECT 1 FROM soc.ModeleMessageListe ml WHERE ml.IdListe = l.Id AND ml.TypeModele = @modele))
             ORDER BY l.Code;
-            """, cn);
+            """, cn, transaction);
         cmd.Parameters.Add(new SqlParameter("@moi", SqlDbType.NVarChar, 200) { Value = compte });
         cmd.Parameters.Add(new SqlParameter("@publique", SqlDbType.NVarChar, 200) { Value = RoutesCourriels.ListePublique });
         cmd.Parameters.Add(new SqlParameter("@modele", SqlDbType.NVarChar, 40) { Value = (object?)typeModele ?? DBNull.Value });

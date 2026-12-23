@@ -144,7 +144,8 @@ internal static class FacturationV2
         public bool SansPrix { get; init; }
 
         /// <summary>Vrai : l'article sans prix garde le taux de TVA de son article -- la facturation d'une modification RCS (RCSMOPMP22), hors du tableau
-        /// .NET qui l'enregistre à 0 : 833 à 20 % (23 sur 23) et 822 (5 sur 5) des MB1 et MD1 de la copie de RIG_DEV (23/12/2026).</summary>
+        /// .NET qui l'enregistre à 0 : 833 à 20 % (23 sur 23) et 822 (5 sur 5) des MB1 et MD1 de la copie de RIG_DEV (23/12/2026) ; de même
+        /// une immatriculation (832, 833 et 834 des A1_T, B2, B1_T et D1_T de 2025-2026 : 15 sur 15).</summary>
         public bool TauxGarde { get; init; }
     }
 

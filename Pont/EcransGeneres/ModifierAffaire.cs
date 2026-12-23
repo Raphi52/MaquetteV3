@@ -469,7 +469,7 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
 
         // PROC_CHM (PROC_CHJCM) : la liste et ses controles sont lus (LecteurChangementJuge.cs) ; VALIDER fabrique par PC une ordonnance
         // du president numerotee, sa decision et le changement en attente (EcrivainChangementJuge.cs, lot 6 du plan « RIG v3 complet »,
-        // 28/11/2026) ; la facture d'une PC hors forfait, les mots directeurs et le rapport Excel ne sont pas repris (nommes).
+        // 28/11/2026).
         new DescripteurEcran
         {
             Code = "PROC_CHM", Titre = "Changer le juge-commissaire", Sujet = "procédures collectives",
@@ -490,11 +490,11 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
             Groupes = ["Au forfait", "Hors forfait"],
             Sections =
             [
-                // Facultative a l'ecran : l'ecrivain prend le code affaire et le mode de facturation dans les reglages du greffe
-                // (EcrivainChangementJuge.ParametresAsync) et refuse une autre valeur. Obligatoire, elle bloquait Valider sur une
+                // Facultative a l'ecran : vide, l'ecrivain prend le code affaire et le mode de facturation dans les reglages du greffe
+                // (EcrivainChangementJuge.ParametresAsync) ; une autre valeur les remplace. Obligatoire, elle bloquait Valider sur une
                 // section que l'agent n'a rien a saisir (bureau cache, donnees de dev, 29/11/2026).
-                Marche("Paramètres", "Lecture seule par défaut. Seuls le code affaire et le mode de facturation sont enregistrés.", false,
-                    "Code affaire", "Mode de facturation"),
+                Marche("Paramètres", "Vides : ceux du greffe. Une valeur saisie est contrôlée puis enregistrée pour le greffe.", false,
+                    "Code affaire", Champ.Liste("Mode de facturation", "Facturer", "Tarifer")),
                 Marche("Nouveau juge", "Date de l'acte jamais postérieure à aujourd'hui. Le nouveau juge (son abrégé ou son nom) doit être différent de l'ancien.", true,
                     "Nouveau juge-commissaire", Champ.Date("Date de l'acte")),
                 // OPE_DECISION_JUDICIAIRE.Designer.cs:80-153 : type, date prevue, nature et deposant GED obligatoires ; le juge de la decision.

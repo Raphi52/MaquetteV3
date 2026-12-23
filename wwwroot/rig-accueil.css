@@ -5498,7 +5498,8 @@
   font: var(--rig-fs-dense)/1.5 var(--rig-font); color: var(--rig-texte-2);
   background: var(--rig-surface); border: 1px solid var(--rig-bord);
 }
-.rig-proc__dossier-retour:hover { color: var(--rig-texte); border-color: var(--rig-or); }
+span.rig-proc__dossier-retour { cursor: default; } /* un onglet sorti dans sa fenetre : l'affaire nommee, sans retour */
+button.rig-proc__dossier-retour:hover { color: var(--rig-texte); border-color: var(--rig-or); }
 .rig-proc__dossier-retour b { font: 600 12px var(--rig-font-mono); color: var(--rig-texte); }
 .rig-proc__dossier-retour span { font-weight: 600; }
 .rig-proc__dossier-retour svg {

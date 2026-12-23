@@ -13,7 +13,8 @@
 // dans la liste des points a corriger fermait TOUTE l'affaire.
 //
 // LES RACCOURCIS D'UNE LETTRE de la page du dossier (Metier/ActionsDossier.cs,
-// web/src/plan/ActionsDossier.tsx) et « ? » pour leur aide (AideClavier.tsx).
+// web/src/plan/ActionsDossier.tsx), « ? » pour leur aide (AideClavier.tsx) et « + »
+// pour toutes les actions du greffe (ToutesActions.tsx).
 // Les touches deja prises, relevees avant de choisir (20/11/2026) :
 //   - Ctrl K : la palette (Application.tsx ; Commandes web la garde pour sa recherche) ;
 //   - Echap : ce module, puis le C# ; la palette, un menu de la barre, l'aide ;
@@ -59,12 +60,12 @@ export function dansUneSaisie(cible: EventTarget | null): boolean {
   return cible.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null
 }
 
-/** La touche d'un raccourci : une lettre en capitale (« F »), ou « ? » pour l'aide ;
+/** La touche d'un raccourci : une lettre en capitale (« F »), « ? » pour l'aide, « + » pour toutes les actions ;
  *  null pour toute autre frappe. Une touche tenue ne rejoue pas l'action. */
 export function toucheDeRaccourci(e: KeyboardEvent): string | null {
   if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return null
   if (dansUneSaisie(e.target)) return null
-  if (e.key === '?') return '?'
+  if (e.key === '?' || e.key === '+') return e.key
   return /^[a-z]$/i.test(e.key) ? e.key.toUpperCase() : null
 }
 

@@ -111,6 +111,19 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
                 : Results.NotFound(new { motif = $"La pièce numérisée {guid:D} n'est pas dans la GED de RIG V3 du greffe {greffe} : elle n'a pas été reprise." })))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
+        // Le document recu au coffre-fort (PROC_DCOFFRE), pour l'agent qui a l'ecran : il le lit avant de l'accepter ou de le refuser.
+        routes.MapGet(RoutesEcransGeneres.DocumentCoffre, async (string greffe, string demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn =>
+            {
+                var moi = await droits.AppelantAsync(http, commune, cn, ct);
+                if (moi is null) return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
+                if (await NonAutoriseAsync("PROC_DCOFFRE", http, droits, commune, moi, ct) is { } refus) return refus;
+                return await LecteurDepotsCoffre.DocumentAsync(cn, demande, ct) is { } document
+                    ? Results.Ok(document)
+                    : Results.NotFound(new { motif = $"Le document de la demande {demande} n'est pas dans la GED de RIG V3." });
+            }))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+
         routes.MapGet(RoutesEcransGeneres.PieceLrar, async (string greffe, string id, string nature, CatalogueGreffes c, CancellationToken ct) =>
             await SurLaBase(c, greffe, ct, async cn => await LecteurRetourNotificationDemat.PieceAsync(cn, id, nature, ct) is { } piece
                 ? Results.Ok(piece)

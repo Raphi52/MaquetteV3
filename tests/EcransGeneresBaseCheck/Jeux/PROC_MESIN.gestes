@@ -53,7 +53,7 @@ valeur: Mesure › Caducité = 2026-09-30
 valeur: Mesure › Coût prévu de l'expertise = 1500
 valeur: Mesure › Informations = Mesure du banc, lot 5
 resultat: fait
-message: Mesure 2026M15901 modifiée dans la base du greffe : « Type de mesure », « Caducité », « Coût prévu de l'expertise », « Informations » ; demande D{QUANTIEME}00125 validée.
+message: Mesure 2026M15901 modifiée dans la base du greffe : « Type de mesure », « Caducité », « Coût prévu de l'expertise », « Informations » ; demande D{QUANTIEME}00131 validée.
 lignes:
 # Les cinq mesures du lot 26 (PROC_EXPERTBALANCE.sql, ouvertes en 2001) : en tête.
 GAMMA c/ DELTA | Mesure 2001E26015 · EXP · ouverte le 01/08/2001 · instance 2001R26002 | Expertise | AFaire | []
@@ -89,7 +89,7 @@ geste: Enregistrer
 ids: 1616901
 valeur: Mesure › Limite de dépôt du rapport = 2026-09-30
 resultat: fait
-message: Mesure 2026M16901 modifiée dans la base du greffe : « Limite de dépôt du rapport » ; événements EXDEPOTRAP au plus tard le 30/09/2026, EXPROROMIS survenu le {J+0} ; demande D{QUANTIEME}00126 validée.
+message: Mesure 2026M16901 modifiée dans la base du greffe : « Limite de dépôt du rapport » ; événements EXDEPOTRAP au plus tard le 30/09/2026, EXPROROMIS survenu le {J+0} ; demande D{QUANTIEME}00132 validée.
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1616931 AND EVNPR_SURVENU = 0 AND EVNPR_DATE IS NULL AND EVNPR_DATE_MAXI = '20260930' AND EVNPR_TEXTE = 'Au plus tard le 30/09/2026, dépot du rapport de l''expert' => 1
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = 1616901 AND EVNPR_ID_INSTN IS NULL AND EVNPR_CODE_EVE_PRO = 'EXPROROMIS' AND EVNPR_SURVENU = 1 AND EVNPR_DELAI_EXPIRE = 0 AND EVNPR_NUM_ORDRE = 2 AND EVNPR_TYPE_EVE_PRO = 'E' AND EVNPR_DATE_MAXI IS NULL AND EVNPR_NUMERO_SOURCE IS NOT NULL AND EVNPR_TEXTE LIKE 'Le __/__/20__, prorogation du délai de mission' => 1
 controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MESIN' AND DMND_NUM_INDICATIF = '2026M16901' AND DMND_ID_AFFRE = 1616921 AND DMND_LES_NUMEROS = '2026M16901 2026IP15914 2026015914' AND DMND_FACTURE = 0 => 1
@@ -102,7 +102,7 @@ ids: 1616901
 valeur: Mesure › Dépôt du rapport = 2026-09-15
 valeur: Mesure › Limite de dépôt de l'état des diligences = 2026-10-31
 resultat: fait
-message: Mesure 2026M16901 modifiée dans la base du greffe : « Dépôt du rapport », « Limite de dépôt de l'état des diligences » ; événements EXDEPOTRAP survenu le 15/09/2026, EXDEPOTDIL au plus tard le 31/10/2026 ; demande D{QUANTIEME}00127 validée.
+message: Mesure 2026M16901 modifiée dans la base du greffe : « Dépôt du rapport », « Limite de dépôt de l'état des diligences » ; événements EXDEPOTRAP survenu le 15/09/2026, EXDEPOTDIL au plus tard le 31/10/2026 ; demande D{QUANTIEME}00133 validée.
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1616931 AND EVNPR_SURVENU = 1 AND EVNPR_DATE = '20260915' AND EVNPR_DATE_MAXI IS NULL AND EVNPR_TEXTE = 'Le 15/09/2026, dépot du rapport de l''expert' => 1
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = 1616901 AND EVNPR_CODE_EVE_PRO = 'EXDEPOTDIL' AND EVNPR_SURVENU = 0 AND EVNPR_NUM_ORDRE = 3 AND EVNPR_DATE IS NULL AND EVNPR_DATE_MAXI = '20261031' AND EVNPR_TEXTE = 'Au plus tard le 31/10/2026, dépot de l''état des diligences' => 1
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = 1616901 AND EVNPR_CODE_EVE_PRO = 'EXPROROMIS' => 1
@@ -156,7 +156,7 @@ valeur: Facturation › Mode de facturation = Facturer
 valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Articles = EXORD · commentaire : 26E16901 ordonnance de taxe
 resultat: fait
-message: Mesure 2026M16901 modifiée dans la base du greffe : demande D{QUANTIEME}00128 validée ; facture n°V3-26-000051 de 9,73 € TTC (dont TVA 1,62 €) pour le client L3CPT, articles 26-EXORD, 26-9, 26-1, 26-23.
+message: Mesure 2026M16901 modifiée dans la base du greffe : demande D{QUANTIEME}00134 validée ; facture n°V3-26-000051 de 9,73 € TTC (dont TVA 1,62 €) pour le client L3CPT, articles 26-EXORD, 26-9, 26-1, 26-23.
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026M16901' AND d.DMND_FACTURE = 1 AND a.ARTUT_ID_AFFRE = 1616921 AND ISNULL(a.ARTUT_NUMERO_FACTURE, '') <> '' AND ((a.ARTUT_CODE_ARTICLE = '26-EXORD' AND a.ARTUT_ID_TITRE_LIE IS NULL AND a.ARTUT_COMMENTAIRE = '26E16901 ordonnance de taxe') OR (a.ARTUT_CODE_ARTICLE IN ('26-1', '26-23', '26-9') AND a.ARTUT_ID_TITRE_LIE IS NOT NULL)) => 4
 controle: SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_REFERENCES_CLIENT = '2026M16901' AND f.FACTU_NUMERO_FACTURE IN (SELECT a.ARTUT_NUMERO_FACTURE FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_CODE_ARTICLE = '26-EXORD') => 1
 ---
@@ -167,7 +167,7 @@ geste: Enregistrer
 ids: 1500904
 valeur: Mesure › Limite de dépôt de l'état des diligences = 2026-11-30
 resultat: fait
-message: Mesure 2026M15904 modifiée dans la base du greffe : « Limite de dépôt de l'état des diligences » ; événement DILIG15 au plus tard le 30/11/2026 ; demande D{QUANTIEME}00129 validée.
+message: Mesure 2026M15904 modifiée dans la base du greffe : « Limite de dépôt de l'état des diligences » ; événement DILIG15 au plus tard le 30/11/2026 ; demande D{QUANTIEME}00135 validée.
 lignes:
 GAMMA c/ DELTA | Mesure 2001E26015 · EXP · ouverte le 01/08/2001 · instance 2001R26002 | Expertise | AFaire | []
 GAMMA c/ DELTA | Mesure 2001M26014 · AUT · ouverte le 01/03/2001 · instance 2001R26002 | Autre mesure | AFaire | []

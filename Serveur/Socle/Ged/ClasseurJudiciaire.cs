@@ -176,6 +176,115 @@ internal static class ClasseurJudiciaire
 
     // ===================================================================== DIFFUSER
 
+    /// <summary>Le code processus de RIG v2 (DMND_CODE_PROSS des 2 421 demandes de RIG_DEV).</summary>
+    private const string CodeDiffusion = "GEDJUD_EDITION";
+
+    /// <summary>
+    /// La demande de l'affaire (<paramref name="type"/>, <paramref name="id"/>), validee : Instance, ProcedureCollective, Prevention ou Mesure.CreateDemande, une audience
+    /// nommee de sa date (OPE_GED_EDITION.cs:490-506). RIG_DEV : 4285769 (instance : « role PC », affaire, 2J), 3884948 (PC : son numero, sans affaire).
+    /// </summary>
+    private static async Task<(SauvegardeInstanceV2.DemandeValidee? Demande, string? Refus)> DemandeDeLAffaireAsync(GesteEnCours geste, string type, int id, CancellationToken ct)
+    {
+        if (type == EntitesGed.Instance)
+            return await SauvegardeInstanceV2.DemandeInstanceAsync(geste, CodeDiffusion, id, numerosAvecProcedure: true, SauvegardeInstanceV2.NomDemande.NomCourant, ct);
+        async Task<(string A, string B, string C, string D)> LireAsync(string table, string colId, params string[] voulues)
+        {
+            var colonnes = await EditionsV2.ColonnesAsync(geste, table, ct);
+            var v = new string[4];
+            await using var r = await geste.LireAsync($"""
+                SELECT {string.Join(", ", Enumerable.Range(0, 4).Select(i => i < voulues.Length && colonnes.Contains(voulues[i]) ? $"ISNULL(CONVERT(varchar(255), {voulues[i]}), '')" : "''"))}
+                FROM {table} WHERE {colId} = @id
+                """, ct, new SqlParameter("@id", id));
+            var lue = await r.ReadAsync(ct);
+            for (var i = 0; i < 4; i++) v[i] = lue ? r.GetString(i).Trim() : "";
+            return (v[0], v[1], v[2], v[3]);
+        }
+        switch (type)
+        {
+            case EntitesGed.ProcedureCollective:
+            {
+                var (numero, nom, _, _) = await LireAsync("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_NUM_PC", "PRCLL_NOM_AFFAIRE");
+                return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, null, nom, numero, numero, [("2P", id)], ct);
+            }
+            case EntitesGed.Prevention:
+            {
+                var (numero, nom, _, _) = await LireAsync("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV", "PREVE_NOM_AFFAIRE");
+                return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, null, nom, numero, numero, [("2R", id)], ct);
+            }
+            case EntitesGed.Mesure:
+            {
+                var (numero, instance, _, _) = await LireAsync("v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUM_MESURE", "MSINS_ID_INSTN");
+                (string, int)[] dossiers = int.TryParse(instance, out var idInstance) ? [("2F", id), ("2J", idInstance)] : [("2F", id)];
+                return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, null, null, numero, numero, dossiers, ct);
+            }
+            default:
+            {
+                var (_, heure, typeAudience, chambre) = await LireAsync("pcol.Audience", "Id", "DateAudience", "Heure", "TypeAudience", "Chambre");
+                DateTime? jour;
+                await using (var r = await geste.LireAsync("SELECT DateAudience FROM pcol.Audience WHERE Id = @id", ct, new SqlParameter("@id", id)))
+                    jour = await r.ReadAsync(ct) && r[0] is not DBNull ? Convert.ToDateTime(r[0], CultureInfo.InvariantCulture) : null;
+                var nom = $"{jour:dd/MM/yyyy} à {heure}- Type audience : {typeAudience}- Chambre : {chambre}";
+                return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, null, nom, "", "", [], ct);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Les destinataires proposes pour les documents <paramref name="numeros"/> (OPE_GED_EDITION.DoChargerDonnees, :71-166) : par affaire, ses juges, mandataires, parties,
+    /// participants d'une mesure et les institutionnels (les listes des editions d'evenement, EditionsEvenementV2) ; les listes de diffusion actives de l'agent ; puis les
+    /// mandataires et juges actifs du greffe (ses deux cases « ajouter tous »). Seuls ceux qui ont une adresse : RIG v2 montre les autres et refuse de les cocher (:64-69).
+    /// </summary>
+    internal static async Task<DestinataireProposeGed[]> DestinatairesAsync(GesteEnCours geste, IReadOnlyList<string> numeros, CancellationToken ct)
+    {
+        var liste = new List<DestinataireProposeGed>();
+        var vus = new HashSet<(string, string, string)>();
+        void Ajouter(string groupe, string? nom, string? adresse)
+        {
+            var (n, a) = ((nom ?? "").Trim(), (adresse ?? "").Trim().Trim(';'));
+            if (a.Length > 0 && vus.Add((groupe, n, a))) liste.Add(new DestinataireProposeGed(groupe, n.Length > 0 ? n : a, a));
+        }
+        async Task LireAsync(string groupe, string table, string select, string ordre, params string[] colonnes)
+        {
+            var presentes = await EditionsV2.ColonnesAsync(geste, table, ct);
+            if (!colonnes.All(presentes.Contains)) return;
+            await using var r = await geste.LireAsync($"{select} ORDER BY {ordre}", ct);
+            while (await r.ReadAsync(ct)) Ajouter(groupe, r.IsDBNull(0) ? "" : r.GetString(0), r.IsDBNull(1) ? "" : r.GetString(1));
+        }
+
+        var affaires = new List<(string Type, int Id)>();
+        foreach (var numero in numeros.Distinct(StringComparer.Ordinal))
+            if (await DocumentAsync(geste.Base, geste.Transaction, numero, ct) is { TypeEntite: { } t, IdEntite: { } id } && !affaires.Contains((t, id))) affaires.Add((t, id));
+        foreach (var (type, id) in affaires)
+        {
+            var instance = type == EntitesGed.Instance ? id : (int?)null;
+            if (type == EntitesGed.Mesure)
+            {
+                await using (var r = await geste.LireAsync("SELECT MSINS_ID_INSTN FROM v2.MESURE WHERE MSINS_ID_MSINS = @id", ct, new SqlParameter("@id", id)))
+                    instance = await r.ReadAsync(ct) && r[0] is int i ? i : null;
+                await LireAsync(GroupesDestinatairesGed.Affaire, "v2.PARTICIPANT", $"""
+                    SELECT CONVERT(varchar(255), CONCAT(PRTCP_CIVILITE + ' ', PRTCP_NOM)), CONVERT(varchar(1000), PRTCP_ADRESSE_MAIL) FROM v2.PARTICIPANT WHERE PRTCP_ID_MSINS = {id}
+                    """, "PRTCP_ID_PRTCP", "PRTCP_CIVILITE", "PRTCP_NOM", "PRTCP_ADRESSE_MAIL", "PRTCP_ID_MSINS", "PRTCP_ID_PRTCP");
+            }
+            var acteurs = type switch
+            {
+                EntitesGed.ProcedureCollective => await EditionsEvenementV2.ListePcAsync(geste, id, ct),
+                EntitesGed.Prevention => await EditionsEvenementV2.ListePreventionAsync(geste, id, ct),
+                _ when instance is { } i => [.. await EditionsEvenementV2.ActeursInstanceAsync(geste, i, ct), .. await EditionsEvenementV2.DestinatairesInstanceAsync(geste, ct)],
+                _ => await EditionsEvenementV2.DestinatairesInstanceAsync(geste, ct),
+            };
+            foreach (var a in acteurs) Ajouter(GroupesDestinatairesGed.Affaire, a.Libelle, a.Email);
+        }
+        foreach (var l in await ServiceCourriels.ListesVisiblesAsync(geste.Base, geste.Agent.CompteWindows, ct, transaction: geste.Transaction))
+            if (l.Actif) Ajouter(GroupesDestinatairesGed.Listes, l.Libelle, l.Adresses);
+        await LireAsync(GroupesDestinatairesGed.Mandataires, "v2.MANDATAIRE_PC",
+            "SELECT CONVERT(varchar(255), CONCAT(MNDPC_CIVILITE + ' ', MNDPC_NOM)), CONVERT(varchar(1000), MNDPC_ADRESSE_MAIL) FROM v2.MANDATAIRE_PC WHERE MNDPC_ACTIF = 1", "MNDPC_NOM",
+            "MNDPC_CIVILITE", "MNDPC_NOM", "MNDPC_ADRESSE_MAIL", "MNDPC_ACTIF");
+        await LireAsync(GroupesDestinatairesGed.Juges, "v2.JUGE",
+            "SELECT CONVERT(varchar(255), CONCAT(JUG_CIVILITE + ' ', JUG_PRENOM + ' ', JUG_NOM)), CONVERT(varchar(1000), JUG_ADRESSE_MAIL) FROM v2.JUGE WHERE JUG_ACTIF = 1", "JUG_NOM",
+            "JUG_CIVILITE", "JUG_PRENOM", "JUG_NOM", "JUG_ADRESSE_MAIL", "JUG_ACTIF");
+        return [.. liste];
+    }
+
     /// <summary>La plus longue liste de mails (VerifierDestinataires, OPE_GED_EDITION.cs:385-390).</summary>
     public const int LongueurMaxMails = 2000;
 
@@ -245,8 +354,17 @@ internal static class ClasseurJudiciaire
         var login = geste.Agent.CompteWindows;
         var formatOrigine = (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_EMAIL", ct)).Contains("DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE");
         var editions = new List<int>();
+        // Une demande GEDJUD_EDITION validee par affaire, dans l'ordre des documents (OPE_GED_EDITION.cs:488-507, cloturee :477-481).
+        var demandes = new Dictionary<(string, int), int>();
         foreach (var (doc, archive, nomFichier) in documents)
         {
+            var affaire = (doc.TypeEntite!, doc.IdEntite!.Value);
+            if (!demandes.TryGetValue(affaire, out var idDemande))
+            {
+                var (creee, refusDemande) = await DemandeDeLAffaireAsync(geste, affaire.Item1, affaire.Item2, ct);
+                if (creee is null) return IssueGeste.Refuser(refusDemande!);
+                demandes[affaire] = idDemande = creee.Id;
+            }
             // GedRig.CreateGedRig(gedDocument) (OPE_GED_EDITION.cs:520) : une copie du fichier, son propre numero, celui des editions.
             var copie = Guid.NewGuid().ToString("D").ToUpperInvariant();
             await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
@@ -259,7 +377,7 @@ internal static class ClasseurJudiciaire
             {
                 var adresse = dest.Adresse.Trim();
                 var designation = string.IsNullOrWhiteSpace(dest.Designation) ? adresse : dest.Designation.Trim();
-                var id = await EditionsV2.DemandeEditionAsync(geste, null, EditionsV2.SansParametre(doc.Libelle, "EMISSION_SIMPLE"), doc.Libelle,
+                var id = await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(doc.Libelle, "EMISSION_SIMPLE"), doc.Libelle,
                     EntiteSource(doc.TypeEntite!), doc.IdEntite!.Value.ToString(CultureInfo.InvariantCulture), null, null, ct,
                     new Dictionary<string, object?>
                     {

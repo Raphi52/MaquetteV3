@@ -124,6 +124,11 @@ public sealed partial class SessionPlanTravail
     private void OuvrirVueInitiale(string code)
     {
         if (NumeroDOngletAffaire(code) is { } numero) OuvrirParNumero(numero);
-        else OuvrirCode(code);
+        else
+        {
+            OuvrirCode(code);
+            // L'ecran ouvert POUR une affaire la garde dans sa fenetre (conv-3132) : la page y retrouve la saisie commencee pour elle, rangee par dossier.
+            if (Etat.AffairesDesOnglets.TryGetValue(code, out var affaire)) AffaireDesEcrans[code] = DossierDeNumero(affaire);
+        }
     }
 }

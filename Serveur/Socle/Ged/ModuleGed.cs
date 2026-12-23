@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur.Numerotation.Compteur;
@@ -55,6 +56,20 @@ internal sealed class ModuleGed : IModuleServeur
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is null) return Inconnu();
                 return Results.Ok(await ClasseurJudiciaire.ModelesAsync(cn, ct));
+            }));
+
+        groupe.MapGet(RoutesGed.Destinataires, (string greffe, string documents, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune,
+                                                DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
+                if (await NonAutorise(http, droits, commune, moi, RoutesGed.FonctionDiffuser, ct) is { } refus) return refus;
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+                // Une lecture : la transaction n'est jamais validee.
+                await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
+                var lecture = new GesteEnCours(cn, tx, new GesteEcran(TypeGeste.Agir, [], new Dictionary<string, string>()), moi, maintenant, numeros);
+                return Results.Ok(await ClasseurJudiciaire.DestinatairesAsync(lecture,
+                    documents.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), ct));
             }));
 
         groupe.MapGet(RoutesGed.Controle, (string greffe, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, CancellationToken ct)

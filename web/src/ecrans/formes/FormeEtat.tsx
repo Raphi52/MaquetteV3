@@ -30,7 +30,7 @@ import { CasesSansValeurs, cellules, lisible, sansValeurs } from './FormeReferen
 import {
   SAISIES_QUI_RESTENT,
   Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, deLaBase, enExemple, Exemple, erreursDeChamps, gestesDe, nombreDe, refus, synthese,
-  clesDesLignes, sansFichiersParmi, useSaisiesAVue, useAnnonce, useErreurs, useGeste, useLignes, useRecherche, type EditionGesteVue, type Saisies,
+  clesDesLignes, sansFichiersParmi, useSaisiesAVue, useAnnonce, useErreurs, useGeste, useLignes, useRecherche, useTexteDeDepart, type EditionGesteVue, type Saisies,
 } from './commun'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 
@@ -41,7 +41,7 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   const { vue, lignes } = lues
   const [parametres, poserParametres] = useBrouillon<Saisies>('paramètres', {}, { ...SAISIES_QUI_RESTENT, jamaisGarde: sansFichiersParmi(d.parametres) })
   useSaisiesAVue(parametres)
-  const [texte, poserTexte] = useRepere('recherche', '')
+  const [texte, poserTexte] = useRepere('recherche', useTexteDeDepart())
   const [groupe, poserGroupe] = useRepere('onglet', Tous)
   const [annonce, annoncer] = useAnnonce()
   // LES PARAMETRES EN ROUGE (lot 15 du plan-0b5d53ce, 04/12/2026) : un refus de l'ecrivain sur un parametre (ChampEnErreur au libelle du

@@ -82,8 +82,9 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
   const ouvrirParNumero = (numero: string) => plan('ouvrirNumero', numero)
   const ouvrirDemande = (numero: string) => plan('ouvrirDemande', numero)
   const ecran = proc.ecran
-  // L'affaire d'ou l'ecran a ete ouvert, et sa cle de montage (voir l'en-tete).
-  const dossier = ecran.dossier
+  // L'affaire d'ou l'ecran a ete ouvert, et sa cle de montage (voir l'en-tete). Un ecran qui ne designe pas un dossier, ouvert depuis
+  // « Toutes les actions », s'ouvre entier : il n'en garde que la puce de retour (Procedure.tsx).
+  const dossier = ecran.dossier?.vise === false ? null : ecran.dossier
   const cle = dossier?.numero
   switch (proc.code) {
     case 'PROC_ACTES_NUM':
@@ -245,12 +246,13 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
       // EcranGenere met en page. Sans descripteur, l'ecran est « a venir ». Ouvert par le geste d'un autre ecran (ecran.ouverture,
       // « Envoyer au VGED »), il est monte a neuf sur sa fiche (cle : le numero de l'ouverture) ; ses gestes ouvrent un autre ecran sur une
       // fiche par « ouvrirEcran » (lot 19 du plan-0b5d53ce). Ouvert par une entree du menu a groupe (ecran.groupe, « Ordonnances du
-      // juge-commissaire »), sa liste s'ouvre filtree sur ce groupe ; un autre groupe le remonte a neuf (plan-2e5c5f29, lot 1).
+      // juge-commissaire »), sa liste s'ouvre filtree sur ce groupe ; un autre groupe le remonte a neuf (plan-2e5c5f29, lot 1). Ouvert depuis
+      // un dossier, il s'ouvre sur lui (formes/commun.tsx, DossierDeLEcran), et un autre dossier le remonte a neuf (conv-3132).
       if (ecran.descripteur)
-        return <EcranGenere key={`${ecran.ouverture ? `${proc.code}#${ecran.ouverture.numero}` : proc.code}${ecran.groupe ? `@${ecran.groupe.numero}` : ''}`}
+        return <EcranGenere key={`${ecran.ouverture ? `${proc.code}#${ecran.ouverture.numero}` : proc.code}${ecran.groupe ? `@${ecran.groupe.numero}` : ''}${cle ? `=${cle}` : ''}`}
                             descripteur={ecran.descripteur}
                             ouverture={ecran.ouverture ?? null}
-                            groupe={ecran.groupe?.groupe ?? null}
+                            groupe={ecran.groupe?.groupe ?? null} dossier={dossier}
                             ouvrir={(o) => plan('ouvrirEcran', o)} ouvrirDossier={ouvrirParNumero} />
       return <EcranNonMaquette code={proc.code} libelle={proc.libelle} motif={ecran.motif} />
   }

@@ -29,6 +29,11 @@ public static class RoutesRecommandes
     /// fonction <see cref="FonctionRetour"/>. Les memes regles que l'ecran « Retours LRAR » (PROC_RETOURLRAR) : le meme ecrivain.</summary>
     public const string Retour = "/socle/greffes/{greffe}/recommandes/retour";
 
+    /// <summary>GET -> <see cref="DossierDeLettre"/> : le dossier RCS (n° de gestion ou SIREN) et le destinataire propose (404 : aucun dossier).
+    /// POST <see cref="SaisieLettreDossier"/> -> ResultatGeste dont Editions = [l'imprime produit] (422 : le refus de RIG v2, rien d'ecrit). Le processus
+    /// LRAR de RIG v2 (lot 7 du plan-9ec7f16d) ; fonction <see cref="FonctionDossier"/>.</summary>
+    public const string DossierLu = "/socle/greffes/{greffe}/recommandes/dossier/{numero}", Dossier = "/socle/greffes/{greffe}/recommandes/dossier";
+
     /// <summary>GET -> <see cref="CourrierRevenu"/> : le courrier revenu dont on saisit le numero de demande ou le numero du recommande
     /// (404 : inconnu). TRA-012 ; fonction <see cref="FonctionNpai"/>.</summary>
     public const string CourrierRevenu = "/socle/greffes/{greffe}/recommandes/npai/{courrier}";
@@ -38,10 +43,13 @@ public static class RoutesRecommandes
 
     /// <summary>Les fonctions de RIG v2 (FONCTION de RIG_DEV, lues le 20/12/2026 dans la copie de dev) : « Éditer un LR ou LRAR », « Edition
     /// bordereau LR », « Retour LRAR », « NPAI : Traitement des courriers NPAI ».</summary>
-    public const string FonctionSaisir = "JLR", FonctionBordereau = "BORDLR", FonctionRetour = "RETOURLRAR", FonctionNpai = "NPAI";
+    public const string FonctionSaisir = "JLR", FonctionBordereau = "BORDLR", FonctionRetour = "RETOURLRAR", FonctionNpai = "NPAI", FonctionDossier = "LRAR";
 
     /// <summary>Les deux sortes de lettre (LRARI_TYPE de LRAR_INFOS) : avec accuse de reception, simple.</summary>
     public const string AvecAccuse = "LRAR", Simple = "LR";
+
+    /// <summary>Le courrier « NPAI » joint a la lettre d'un dossier : celui de RIG v2 (ECOURRIER_2), ou celui des impots (ECOURRIER_3).</summary>
+    public const string CourrierNpai = "NPAI", CourrierNpaiImpots = "IMPOTS";
 
     /// <summary>Les actions sur un courrier revenu que la V3 mene (typeNPAI de RIG v2, getLibelleTypeNpai).</summary>
     public const string ActionEnregistrer = "Enreg", ActionLrarSiege = "SiegeLR";
@@ -51,6 +59,9 @@ public static class RoutesRecommandes
 
     /// <summary>L'adresse <paramref name="route"/> pour le greffe <paramref name="greffe"/>.</summary>
     public static string Pour(string route, string greffe) => route.Replace("{greffe}", Uri.EscapeDataString(greffe), StringComparison.Ordinal);
+
+    /// <summary>L'adresse du dossier <paramref name="numero"/> (n° de gestion ou SIREN) d'une lettre a saisir.</summary>
+    public static string DossierPour(string greffe, string numero) => Pour(DossierLu, greffe).Replace("{numero}", Uri.EscapeDataString(numero.Trim()), StringComparison.Ordinal);
 
     /// <summary>L'adresse du courrier revenu <paramref name="courrier"/> (numero de demande ou de recommande).</summary>
     public static string CourrierRevenuPour(string greffe, string courrier)
@@ -64,6 +75,18 @@ public sealed record DestinataireRecommande(string? Designation, string? Adresse
 /// <summary>La saisie de PROC_JLR : la sorte de lettre (<see cref="RoutesRecommandes.AvecAccuse"/> ou <see cref="RoutesRecommandes.Simple"/>)
 /// et ses destinataires (1 a <see cref="RoutesRecommandes.DestinatairesAuPlus"/>).</summary>
 public sealed record SaisieRecommande(string? Type, DestinataireRecommande[]? Destinataires);
+
+/// <summary>L'adresse d'une lettre, telle que RIG v2 la saisit (<paramref name="TypeVoie"/> : son code, R, AV, BD...).</summary>
+public sealed record AdresseLettre(string Numero, string TypeVoie, string Voie, string Complement, string CodePostal, string Commune);
+
+/// <summary>Un dossier RCS et le destinataire que RIG v2 propose : la denomination d'une societe, ou la civilite, le nom et le prenom d'une personne ; l'adresse de son
+/// siege ou de son etablissement (null : aucune) ; la premiere reference (le n° de gestion) ; <paramref name="Avertissement"/> : le dossier est radie.</summary>
+public sealed record DossierDeLettre(int IdDossier, string Numero, string Civilite, string Nom, string Prenom, string Denomination, AdresseLettre? Adresse, string Reference1, string? Avertissement);
+
+/// <summary>La lettre recommandee d'un dossier : le dossier, la sorte de lettre, le destinataire corrige par l'agent, ses trois references (15 caracteres) et le
+/// courrier NPAI a joindre (<see cref="RoutesRecommandes.CourrierNpai"/>, <see cref="RoutesRecommandes.CourrierNpaiImpots"/> ou vide).</summary>
+public sealed record SaisieLettreDossier(string? Dossier, string? Type, string? Civilite, string? Nom, string? Prenom, string? Denomination, string? Complement, AdresseLettre? Adresse,
+                                         string? Reference1, string? Reference2, string? Reference3, string? CourrierNpai);
 
 /// <summary>Une lettre recommandee du greffe : son edition (DMNED_ID_DMNED), son numero (DMNED_NUM_LRAR, « 2C 034 739 9041 0 » imprime), sa
 /// sorte, son destinataire, la demande qui l'a creee (numero et processus), sa creation, sa phase d'edition en mots, si son imprime est

@@ -53,6 +53,12 @@ public static class RoutesEcransGeneres
     public static string DocumentNumeriseePour(string greffe, Guid guid)
         => DocumentNumerisee.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{guid}", guid.ToString("D"));
 
+    /// <summary>Le document que la demande <c>{demande}</c> a recu au coffre-fort du greffe (PROC_DCOFFRE), lu dans la GED de la base V3.</summary>
+    public const string DocumentCoffre = "/ecrans-generes/{greffe}/coffre-fort/{demande}/document";
+
+    public static string DocumentCoffrePour(string greffe, string demande)
+        => DocumentCoffre.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{demande}", Uri.EscapeDataString(demande));
+
     public const string PieceLrar = "/ecrans-generes/{greffe}/retours-demat/{id}/pieces/{nature}";
 
     public static string PieceLrarPour(string greffe, string id, string nature)

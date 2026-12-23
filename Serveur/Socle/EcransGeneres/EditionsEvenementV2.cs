@@ -844,11 +844,16 @@ internal static class EditionsEvenementV2
         string C(string nom, string type) => col.Contains(nom) ? nom : $"CAST(NULL AS {type}) AS {nom}";
         await using var r = await geste.LireAsync($"""
             SELECT CAST(PRMED_LISTE AS nvarchar(max)) AS PRMED_LISTE, {C("PRMED_CODE_DOCUMENT", "varchar(20)")}, {C("PRMED_IMPRESSION", "bit")},
-                   {C("PRMED_LIBELLE", "varchar(255)")}, {C("PRMED_LOT_SUBSTITUTION", "varchar(50)")}, {C("PRMED_CODE_CFECP", "varchar(50)")}
+                   {C("PRMED_LIBELLE", "varchar(255)")}, {C("PRMED_LOT_SUBSTITUTION", "varchar(50)")}, {C("PRMED_CODE_CFECP", "varchar(50)")},
+                   {C("PRMED_TRIBUNAL_DIGITAL_NATURE_DOC", "varchar(50)")}
             FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c
             """, ct, new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct)) return null;
-        return new Reglage(Parametres(FormeLigne.Texte(r, "PRMED_LISTE")), FormeLigne.Texte(r, "PRMED_CODE_DOCUMENT"), r["PRMED_IMPRESSION"] is true,
+        var liste = Parametres(FormeLigne.Texte(r, "PRMED_LISTE"));
+        // La nature Tribunal digital du reglage (DemandeEdition.cs:714, :2598) quand sa liste n'en a pas : « AR » de JLRAR.
+        if (liste.Count > 0 && liste.GetValueOrDefault("TRIBUNAL_DIGITAL_NATURE_DOC", "").Length == 0 && FormeLigne.Texte(r, "PRMED_TRIBUNAL_DIGITAL_NATURE_DOC") is { Length: > 0 } nature)
+            liste["TRIBUNAL_DIGITAL_NATURE_DOC"] = nature;
+        return new Reglage(liste, FormeLigne.Texte(r, "PRMED_CODE_DOCUMENT"), r["PRMED_IMPRESSION"] is true,
                            FormeLigne.Texte(r, "PRMED_LIBELLE"), FormeLigne.Texte(r, "PRMED_LOT_SUBSTITUTION"),
                            FormeLigne.Texte(r, "PRMED_CODE_CFECP") is { Length: > 0 } cfecp ? cfecp : null);
     }
@@ -1005,7 +1010,7 @@ internal static class EditionsEvenementV2
         var lus = new List<(Dictionary<string, string> T, int? IdAdr)>();
         await using (var r = await geste.LireAsync($"SELECT {select} {suite}", ct, [.. parametres]))
             while (await r.ReadAsync(ct))
-                lus.Add((ChampsSource.Where(c => c != "IdAdr").ToDictionary(c => c, c => FormeLigne.Texte(r, c)),
+                lus.Add((ChampsSource.Where(c => c != "IdAdr").ToDictionary(c => c, c => c == "Adresse" ? Bloc(r, c) : FormeLigne.Texte(r, c)),
                          r["IdAdr"] is DBNull ? null : Convert.ToInt32(r["IdAdr"], CultureInfo.InvariantCulture)));
         foreach (var (t, idAdr) in lus)
         {
@@ -1034,6 +1039,10 @@ internal static class EditionsEvenementV2
             if (t["Code2"] is { Length: > 0 } code2 && code2 != "PDIR") liste.Add(Un(code2, t["Cle"]));   // « SC » : un organe sans coffre (:1655-1676)
         }
     }
+
+    /// <summary>Un bloc adresse a la forme d'une edition : ses lignes separees par « | » (TransfoTexteEnXml ; RIG_DEV, 7029612 : « Tribunal judiciaire|Grenoble »), comme
+    /// BlocAdresseAsync. FormeLigne.Texte les separait par « / » : l'enveloppe portait l'adresse sur une seule ligne.</summary>
+    private static string Bloc(SqlDataReader r, string colonne) => (r[colonne] as string ?? "").Trim().ReplaceLineEndings("|");
 
     private static string Ou(HashSet<string> col, string colonne, string alias, string type = "nvarchar(400)")
         => col.Contains(colonne) ? $"{alias}.{colonne}" : $"CAST(NULL AS {type})";
@@ -1379,7 +1388,7 @@ internal static class EditionsEvenementV2
             liste.Add(new Destinataire
             {
                 Code = "INST_" + FormeLigne.Texte(r, "DTINS_TYPE"), Valeur = FormeLigne.Texte(r, "DTINS_CODE"),
-                Libelle = FormeLigne.Texte(r, "DTINS_LIBELLE"), Adresse = FormeLigne.Texte(r, "DTINS_BLOC_ADRESSE"),
+                Libelle = FormeLigne.Texte(r, "DTINS_LIBELLE"), Adresse = Bloc(r, "DTINS_BLOC_ADRESSE"),
                 Email = FormeLigne.Texte(r, "DTINS_ADRESSE_MAIL"), NomCoffre = FormeLigne.Texte(r, "NomCoffre"),
                 Cle = "DESTINATAIRE_INSTITUTIONNEL_" + FormeLigne.Texte(r, "DTINS_CODE"),
             });
@@ -1552,7 +1561,7 @@ internal static class EditionsEvenementV2
             valeurs["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = Vide(cible.Email);
             valeurs["DMNED_NOM_COFFRE_FORT"] = Vide(cible.NomCoffre);
         }
-        valeurs["DMNED_MODE_ENVOI"] = null;                                                      // :3462 (ni LR ni LRAR)
+        valeurs["DMNED_MODE_ENVOI"] = await ModeEnvoiAsync(geste, e.Impression, p.GetValueOrDefault("MODE_ENVOI"), e.Coffre, e.Courriels, ct);
         if (e.LibelleSource is { } source) valeurs["DMNED_LIBELLE_SOURCE"] = source;
         valeurs["DMNED_PARAMETRE_GENERATION"] = new XElement("PARAMETRES", reste.Select(kv => new XAttribute(kv.Key, kv.Value)))
             .ToString(SaveOptions.DisableFormatting);
@@ -1667,14 +1676,32 @@ internal static class EditionsEvenementV2
         ligne["DMNED_IS_NON_SUPPRESSIBLE"] = L("NON_SUPPRESSIBLE") == "1";
         ligne["DMNED_LIBELLE_SOURCE"] = e.LibelleSource;
         ligne["DMNED_LES_NUMEROS"] = lesNumeros;
+        ligne["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = Nul(L("TRIBUNAL_DIGITAL_NATURE_DOC"));       // « AR » de l'imprime JLRAR (RIG_DEV 4428233)
         if (e.OrdreGroupe is { } ordre) ligne["DMNED_NUM_ORDRE_GROUPE"] = ordre;
         var mode = e.Parametres.TryGetValue("MODE_ENVOI", out var m) && m.Length > 0 && m != "EMISSION_SIMPLE" ? m : null;
         ligne["DMNED_PARAMETRE_GENERATION"] =
             $"<PARAMETRES HAS_OBSERVATION=\"{(L("HAS_OBSERVATION") is { Length: > 0 } ho ? ho : "0")}\"{(mode is null ? "" : $" MODE_ENVOI=\"{mode}\"")}"
             + $"{(numeroDemande is { Length: > 0 } nd ? $" NUM_DEMANDE=\"{nd}\"" : "")} />";
+        if (await ModeEnvoiAsync(geste, e.Impression, mode, e.Coffre, e.Courriels, ct) is { } masque) ligne["DMNED_MODE_ENVOI"] = masque;
         foreach (var (colonne, valeur) in e.Colonnes) ligne[colonne] = valeur;
         return await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
             ligne.Where(c => colonnes.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value), ct);
+    }
+
+    /// <summary>
+    /// DMNED_MODE_ENVOI a l'enregistrement d'une edition (DemandeEdition._MAJModeEnvoi, DemandeEdition.cs:1235-1290), quand le parametre MODE_ENVOI_LRAR_ACTIF du greffe
+    /// est actif ; null sinon (RIG v2 ne touche pas la colonne). Imprimee : 64 un recommande, 1024 une lettre suivie, 8 une lettre simple (l'imprime JLRAR aussi) ; non
+    /// imprimee : 0 ; plus 128 au coffre, 512 par courriel. RIG_DEV, editions d'origine depuis 2024 : 8 sur les lettres, 64 sur les LRAR, 0 sur les decochees.
+    /// Sans ce masque, l'envoi des recommandes (Echanges/LrarEnvoi.cs) ne trouvait pas ces lettres.
+    /// </summary>
+    internal static async Task<int?> ModeEnvoiAsync(GesteEnCours geste, bool impression, string? mode, bool coffre, bool courriel, CancellationToken ct)
+    {
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'commun.RIG_PARAMETRE')", ct) is DBNull or null
+            || await RelancesRsurv.Scalaire(geste, """
+                SELECT TOP (1) PARAM_VALEUR_BOOL FROM commun.RIG_PARAMETRE WHERE PARAM_NOM = 'MODE_ENVOI_LRAR_ACTIF'
+                  AND (PARAM_CODE_GREFFE IS NULL OR PARAM_CODE_GREFFE = (SELECT TOP (1) CodeGreffe FROM ref.InformationGreffe)) ORDER BY PARAM_CODE_GREFFE DESC, PARAM_ID DESC
+                """, ct) is not true) return null;
+        return (impression ? mode switch { "LRAR" => 64, "LR" => 1024, _ => 8 } : 0) + (coffre ? 128 : 0) + (courriel ? 512 : 0);
     }
 
     /// <summary>EntiteXML.DOCUMENT_INTERNE : la designation d'une edition au document interne.</summary>

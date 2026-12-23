@@ -1,0 +1,48 @@
+# Les refus, puis les gestes de « Paraphe des livres » (EcrivainParaphes ; donnees : Apres/PROC_PARAPH.sql). Ici, apres les autres jeux : chaque paraphe ecrit une facture.
+geste: Creer
+resultat: refuse
+erreur: Entreprise › Désignation = Choisissez le dossier RCS de l'entreprise, ou saisissez sa désignation.
+erreur: Entreprise › Voie = « Voie » est obligatoire.
+erreur: Entreprise › Code postal = « Code postal » est obligatoire.
+erreur: Entreprise › Commune = « Commune » est obligatoire.
+erreur: Livres › Livres à parapher = Saisissez au moins un livre à parapher.
+---
+# Le dossier inconnu ; un livre sans nom, des pages qui ne sont pas un nombre. Jumeau accepte : le bloc suivant.
+geste: Creer
+valeur: Entreprise › Dossier RCS = 1999B00001
+valeur: Livres › Livres à parapher = [{"Livre":"","Pages":"cent"}]
+resultat: refuse
+erreur: Entreprise › Dossier RCS = Aucun dossier RCS ne porte « 1999B00001 » dans ce greffe.
+erreur: Livres › Livres à parapher = Ligne 1 : le nom du livre manque (REGISTRE DES ASSEMBLEES GENERALES…).
+erreur: Livres › Livres à parapher = Ligne 1 : « Pages » : un nombre de quatre chiffres au plus.
+---
+# Deux livres d'une societe du registre, comme D2608201007 de RIG_DEV : son nom et son siege viennent du dossier, un numero par livre, 2 x 2,03 HT = 4,87 TTC.
+geste: Creer
+valeur: Entreprise › Dossier RCS = 2020 B 97101
+valeur: Livres › Livres à parapher = [{"Livre":"REGISTRE DES ASSEMBLEES GENERALES","Pages":"100"},{"Livre":"REGISTRE DES MOUVEMENTS DE TITRES","Pages":"50","Premier numéro":"1","Dernier numéro":"50"}]
+valeur: Facturation › Client à facturer = PARACPT
+resultat: fait
+contient: 2 livres paraphés pour PARAPHE BETA : n° 
+contient: facture, certificat de paraphe
+controle: SELECT STRING_AGG(CONCAT(p.PRPH_LIBELLE, ' ', p.PRPH_NOMBRES_PAGES, ' ', p.PRPH_NUMRO_PREMIERE, '-', p.PRPH_NUMERO_DERNIERE, ' ', p.PRPH_DESIGNATION, ' ', p.PRPH_ID_ADRBS, ' ', p.PRPH_ETAT_PARAPHE, p.PRPH_ETAT_CERTIFICAT, p.PRPH_ETAT_INFO, CASE WHEN p.PRPH_ID_LSTPR = l.LSTPR_ID_LSTPR THEN ' lie' ELSE ' ORPHELIN' END), ' / ') WITHIN GROUP (ORDER BY p.PRPH_ID_PRPH) FROM v2.PARAPHE AS p JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = p.PRPH_ID_DMND JOIN v2.LISTE_PARAPHES AS l ON l.LSTPR_ID_LSTPR = d.DMND_ID_AUTRE WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAPH') => REGISTRE DES ASSEMBLEES GENERALES 100 - PARAPHE BETA 9710001 210 lie / REGISTRE DES MOUVEMENTS DE TITRES 50 1-50 PARAPHE BETA 9710001 210 lie
+controle: SELECT CONCAT(l.LSTPR_NOMBRE, '|', CASE WHEN l.LSTPR_NUM_PARA_CREES = CONCAT(MIN(p.PRPH_NUM_PARAPHE), ';', MAX(p.PRPH_NUM_PARAPHE)) THEN 'numeros' ELSE l.LSTPR_NUM_PARA_CREES END, '|', CASE WHEN d.DMND_NOM = CONCAT('PARAPHE BETA ', MIN(p.PRPH_NUM_PARAPHE), '  ', MAX(p.PRPH_NUM_PARAPHE)) THEN 'nom' ELSE d.DMND_NOM END, '|', MAX(CONVERT(int, p.PRPH_NUM_PARAPHE)) - MIN(CONVERT(int, p.PRPH_NUM_PARAPHE)), '|', d.DMND_ETAT_DEMANDE) FROM v2.DEMANDE AS d JOIN v2.LISTE_PARAPHES AS l ON l.LSTPR_ID_LSTPR = d.DMND_ID_AUTRE JOIN v2.PARAPHE AS p ON p.PRPH_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAPH') GROUP BY l.LSTPR_NOMBRE, l.LSTPR_NUM_PARA_CREES, d.DMND_NOM, d.DMND_ETAT_DEMANDE => 2|numeros|nom|1|V
+controle: SELECT CONCAT(f.FACTU_ID_CLIEN, '|', f.FACTU_MONTANT_TTC, '|', f.FACTU_MONTANT_TVA) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAPH') => 9710001|4.87|0.81
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_MONTANT_TTC, ' ' + a.ARTUT_COMMENTAIRE), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAPH') => 26-PARAPH 2 0.00 Paraphes sur les sociétés : PARAPHE BETA / 26-10 2 4.87
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, ' ', i.INFDS_BLOC_ADRESSE), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE l.LGEDT_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAPH') => FACT_3_IMP 1 CONSEIL PARAPHE|9 du Conseil|38100 GRENOBLE / CPARAPH_1_IMP 1 CONSEIL PARAPHE|9 du Conseil|38100 GRENOBLE
+---
+# Une entreprise hors du registre, saisie ; les livres partent a un autre client : la lettre d'envoi de RIG v2 (EFORMA1_4), sans le certificat decoche.
+geste: Creer
+valeur: Entreprise › Désignation = PARAPHE GAMMA
+valeur: Entreprise › N° de voie = 7
+valeur: Entreprise › Type de voie = R
+valeur: Entreprise › Voie = des Registres
+valeur: Entreprise › Code postal = 38000
+valeur: Entreprise › Commune = GRENOBLE
+valeur: Livres › Livres à parapher = [{"Livre":"REGISTRE DU PERSONNEL"}]
+valeur: Facturation › Client à facturer = PARACPT
+valeur: Facturation › Client d'expédition = PARAEXP
+valeur: Éditions › Sans certificat = true
+resultat: fait
+contient: 1 livre paraphé pour PARAPHE GAMMA : n° 
+controle: SELECT CONCAT(p.PRPH_DESIGNATION, '|', p.PRPH_ID_ADRBS, '|', p.PRPH_LIBELLE) FROM v2.PARAPHE AS p WHERE p.PRPH_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAPH') => PARAPHE GAMMA|9710001|REGISTRE DU PERSONNEL
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', i.INFDS_ID_CLIEN), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE l.LGEDT_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAPH') => FACT_3_IMP 9710001 / EFORMA1_4_IMP 9710002

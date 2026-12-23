@@ -31,7 +31,7 @@ import {
   SAISIES,
   Annonce, ChampSaisie, Exemple, FicheLue, NoteRecherche, PanneauCriteres, Provenance, Sections, TableLignes, aCorriger, cleChamp,
   controlerSaisies, erreursDeChamps, erreursDeLignes, etatDe, figee, gestesDe, refus, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
-  useRecherche, versLaBase, type DemandeGeste, type Saisies,
+  useRecherche, useRienPourLeDossier, useTexteDeDepart, versLaBase, type DemandeGeste, type Saisies,
   actionsCopieLignes, sansFichiers, useCocheesVisibles,
 } from './commun'
 import { ApercuKbisLu } from './ApercuKbisLu'
@@ -49,7 +49,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
   const { vue, lignes, relire } = lues
   const [tempsGarde, poserTemps] = useRepere('temps', 0)
-  const [texte, poserTexte] = useRepere('recherche', '')
+  const [texte, poserTexte] = useRepere('recherche', useTexteDeDepart())
   const [criteres, poserCriteres] = useRepere<Saisies>('critères', {})
   const [saisies, poserSaisies] = useBrouillon<Saisies>('conséquences', {}, { ...SAISIES, jamaisGarde: sansFichiers(d.sections) })
   const [annonce, annoncer] = useAnnonce()
@@ -58,6 +58,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
   const rouges = useErreurs()
 
   const { visibles, enBase, etablie, facettes } = useRechercheEtFacettes(d, lues, texte, criteres, { garde: 'filtres' })
+  const rien = useRienPourLeDossier(texte, poserTexte, etablie)
   // Resserrees sur les lignes affichees (plan-d19f5870, lot 2) : un filtre ne laisse jamais une ligne masquee cochee.
   const coches = useCocheesVisibles('objets choisis', lues, visibles, etablie)
   const { choisies } = coches
@@ -136,7 +137,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
           <>
             {vue && <Provenance vue={vue} />}
             <NoteRecherche enBase={enBase} />
-            <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
+            <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs} rien={rien}
                          detail={(l) => <FicheLue d={d} l={l} vue={vue} />}
                          cases={{ ...coches, basculer,
                                   toutes: (cocher) => coches.toutes(cocher, visibles.filter((l) => !choisies[0] || l.groupe === choisies[0].groupe)) }} />
@@ -202,7 +203,7 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
   const { vue, lignes, relire } = lues
   const resultat = d.resultat ?? []
   const critere = d.criteres[0] ?? 'Numéro'
-  const [numero, poserNumero] = useBrouillon('numéro', '', { resteApresEcriture: true })
+  const [numero, poserNumero] = useBrouillon('numéro', useTexteDeDepart(), { resteApresEcriture: true })
   const [tempsGarde, poserTemps] = useRepere('temps', 0)
   const [aConfirmer, poserAConfirmer] = useState(false)
   const [annonce, annoncer] = useAnnonce()

@@ -1,0 +1,42 @@
+using R = RigV3.Repetition.RejouerFormalite;
+
+namespace RigV3.Repetition;
+
+/// <summary>Ce que recoit un rejeu : le serveur V3 du jeu, le fichier du jeu, la sortie, une copie de la base V2 au lieu de RIG_DEV, et l'option --formalites.</summary>
+internal sealed record Terrain(string Serveur, string Jeu, TextWriter Sortie, string? Source, bool Formalites);
+
+/// <summary>Un rejeu : la commande, ce qu'elle rejoue, et le rejeu d'une demande (0 aucun ecart, 4 des ecarts, 1 refusee, 2 non rejouee).</summary>
+internal sealed record Rejeu(string Nom, string Quoi, Func<int, Terrain, Task<int>> Une, Func<IReadOnlyCollection<int>, Terrain, Task<int>>? Ensemble = null)
+{
+    /// <summary>Rejoue les demandes l'une apres l'autre, dit le compte, rend le pire code.</summary>
+    public async Task<int> JouerAsync(IReadOnlyCollection<int> demandes, Terrain t)
+    {
+        if (Ensemble is not null) return await Ensemble(demandes, t);
+        var codes = new List<int>();
+        foreach (var id in demandes) codes.Add(await Une(id, t));
+        t.Sortie.WriteLine($"{codes.Count(c => c == 0)} sans ecart sur {codes.Count} ({codes.Count(c => c == 4)} avec, {codes.Count(c => c == 1)} refusee(s), {codes.Count(c => c == 2)} non rejouee(s)).");
+        return codes.Max();
+    }
+}
+
+/// <summary>
+/// LES REJEUX DE VRAIES DEMANDES DE RIG v2, une ligne chacun : la commande de RigV3.Repetition, ce qu'elle rejoue, sa methode. Un rejeu neuf est un
+/// fichier Rejouer*.cs et UNE ligne ici, sans toucher Program.cs : deux lots paralleles y ajoutaient chacun un bloc au meme endroit, et la reunion
+/// s'arretait (lots 7 et 21 du plan-9ec7f16d, 23/12/2026). Fichier reuni ligne a ligne par git (.gitattributes, merge=union) : une ligne par rejeu.
+/// </summary>
+internal static class Rejeux
+{
+    public static readonly Rejeu[] Tous =
+    [
+        new("rejouer-formalite", "immatriculation, reprise, modification, radiation ou mention d'office", (id, t) => R.ExecuterAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-correction", "MDEMANDE, XDEMANDE ; XACTION avec --formalites", (id, t) => t.Formalites ? R.CorrectionFormaliteAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source) : R.CorrectionAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-audience", "resultat d'audience, MJUDS", (id, t) => R.AudienceAsync(id, t.Serveur, t.Jeu, t.Sortie)),
+        new("rejouer-publicites", "publicite en attente, EPENATTENTE", (id, t) => R.PublicitesAsync(id, t.Serveur, t.Jeu, t.Sortie)),
+        new("rejouer-ordonnance", "ordonnance du president, OPE", (id, t) => R.OrdonnanceAsync(id, t.Serveur, t.Jeu, t.Sortie)),
+        new("rejouer-creation-audience", "creation d'audience, GESTAUD", (id, t) => R.CreationAudienceAsync(id, t.Serveur, t.Jeu, t.Sortie)),
+        new("rejouer-changement-juge", "changement de juge-commissaire, CHJCM", (id, t) => R.ChangementJugeAsync(id, t.Serveur, t.Jeu, t.Sortie)),
+        new("rejouer-guichet", "AVOIR, LRAR, PARAPH, DCOFFRE (jeu pose par demandes-a-soi)", (id, t) => R.GuichetAsync([id], t.Serveur, t.Jeu, t.Sortie, t.Source), (ids, t) => R.GuichetAsync(ids, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+    ];
+
+    public static Rejeu? Trouver(string nom) => Tous.FirstOrDefault(r => r.Nom == nom);
+}
