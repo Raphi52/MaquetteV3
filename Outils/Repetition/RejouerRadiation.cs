@@ -46,7 +46,6 @@ internal static partial class RejouerFormalite
         var suites = (await Q("SELECT ACTRC_CODE_PROSS FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS = @s AND ACTRC_ID_ACTRC > @a AND ACTRC_ID_INSRC IS NOT NULL")).Select(a => T(a, "ACTRC_CODE_PROSS")).Distinct().ToList();
 
         await ExecuterSqlAsync(v3, """
-            UPDATE rcs.Mention SET Ordre = 0 WHERE IdDossier = @s AND Ordre >= (SELECT MIN(Ordre) FROM rcs.Mention WHERE IdAction = @a AND Ordre > 0);
             -- Sa mention, et celles d'un rejeu precedent.
             DELETE FROM rcs.Mention WHERE IdAction = @a OR (IdDossier = @s AND DateMention >= CONVERT(date, GETDATE()));
             UPDATE v2.ETABLISSEMENT SET ETBLS_ID_ACTRC_FIN = NULL, ETBLS_ETAT_ETBLS_CFE = NULLIF(ETBLS_ETAT_ETBLS_CFE, 'F'), ETBLS_DESTINATION_ETBLS_CFE = NULL, ETBLS_SUPPRIM_DATE_FIN = NULL,
@@ -54,6 +53,9 @@ internal static partial class RejouerFormalite
                    ETBLS_NUM_ORDRE = CASE WHEN ETBLS_NUM_ORDRE >= 100000 THEN ETBLS_NUM_ORDRE - 100000 ELSE ETBLS_NUM_ORDRE END, ETBLS_SUPPRIME = 0
             WHERE ETBLS_ID_ACTRC_FIN = @a OR (ETBLS_ID_DSRCS = @s AND ETBLS_SUPPRIM_DATE_FIN >= CONVERT(date, GETDATE()));
             """, ("@s", dossier), ("@a", d["DMND_ID_ACTRC"]));
+        // Le rang des mentions du dossier, relu dans RIG v2 : celles d'avant gardent le leur, celles d'apres n'existaient pas encore.
+        var rangs = await Q("SELECT MNTOB_ID_MNOBS AS id, MNTOB_NUM_ORDRE AS n, CASE WHEN MNTOB_ID_ACTRC > @a THEN 1 ELSE 0 END AS apres FROM dbo.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = @s");
+        foreach (var m in rangs) await ExecuterSqlAsync(v3, "UPDATE rcs.Mention SET Ordre = @n WHERE Id = @i", ("@n", T(m, "apres") == "1" ? 0 : m["n"]), ("@i", m["id"]));
         if (radie) await ExecuterSqlAsync(v3, "UPDATE rcs.Dossier SET EtatDossier = '1', DateRadiation = NULL WHERE Id = @s", ("@s", dossier));
 
         var geste = new GesteEcran(TypeGeste.Agir, [], new Dictionary<string, string>());
