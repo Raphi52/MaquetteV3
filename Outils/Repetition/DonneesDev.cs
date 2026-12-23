@@ -152,6 +152,8 @@ public static class PreparationDonneesDev
                     await CompleterAsync(o, precedentes, chaine(precedentes.Copie), chaine(precedentes.BaseV3), Noter, ct);
                     // 6. Les domaines du modele neuf declares depuis la preparation : importes dans la base en place, sans la refaire.
                     if (!o.Essai) await ImporterAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), Noter, ct);
+                    // Et les tables neuves deja importees du registre recoivent les cas que le complement vient d'ajouter a la copie (CompleterModeleNeuf.cs).
+                    if (!o.Essai) await CompleterModeleNeuf.CompleterAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), Noter, ct);
                 }
                 // Le complément peut lui-même ajouter des actes. L'export reste exploitable si la V2 est hors ligne.
                 await ReprendreDepotsAsync(precedentes.BaseV3, precedentes.Greffe);

@@ -41,9 +41,27 @@ internal static partial class Programme
                 Exiger(false, $"{modele} : modèle repris dans edi.ModeleLotUn (.\\donnees-dev.ps1)");
                 continue;
             }
-            foreach (var id in choisies is null ? editions : editions.Where(choisies.Contains)) await UneEditionLotUnAsync(v3, v2, word, m, id, temoin, sortie);
-            if (choisies is null) await VisualiserLotUnAsync(v3, word, modele, editions[0]);
+            // Un jeu de dev prepare avant que RIG_DEV soit remise a une date anterieure porte parfois une autre formalite sous le meme numero : la comparer ne prouverait rien.
+            var memes = new List<int>();
+            foreach (var id in choisies is null ? editions : editions.Where(choisies.Contains))
+                if (await FormaliteLotUnAsync(v3, "v2", id) == await FormaliteLotUnAsync(v2, "dbo", id)) memes.Add(id);
+                else Console.WriteLine($"       {modele} : l'édition {id} écartée, RIG_DEV porte aujourd'hui une autre formalité sous ce numéro");
+            Exiger(choisies is not null || memes.Count >= 2, $"{modele} : {memes.Count} éditions de référence comparables sur {editions.Length} (deux au moins)");
+            foreach (var id in memes) await UneEditionLotUnAsync(v3, v2, word, m, id, temoin, sortie);
+            if (choisies is null && memes.Count > 0) await VisualiserLotUnAsync(v3, word, modele, memes[0]);
         }
+    }
+
+    /// <summary>Ce qui fait la demande de l'edition : son numero, et ce que sa formalite d'endettement porte.</summary>
+    private static async Task<string?> FormaliteLotUnAsync(SqlConnection cn, string schema, int id)
+    {
+        await using var cmd = new SqlCommand($"""
+            SELECT CONCAT(d.DMND_NUM_DEMANDE, '|', f.FMEDT_ID_INSCR, '|', f.FMEDT_ID_MNMRG, '|', f.FMEDT_ID_RDTTL)
+            FROM {schema}.DEMANDE_EDITION AS e JOIN {schema}.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND LEFT JOIN {schema}.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_FMEDT = d.DMND_ID_FMEDT
+            WHERE e.DMNED_ID_DMNED = @i
+            """, cn);
+        cmd.Parameters.AddWithValue("@i", id);
+        return await cmd.ExecuteScalarAsync() as string;
     }
 
     private static async Task VisualiserLotUnAsync(SqlConnection v3, LecteurWord word, string modele, int id)
