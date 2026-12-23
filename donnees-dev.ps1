@@ -308,6 +308,9 @@ function Start-ServeurDev {
     $enService = @(Get-CimInstance Win32_Process -Filter "Name='dotnet.exe'" -ErrorAction SilentlyContinue | ForEach-Object { $_.CommandLine })
     foreach ($sortie in Get-ChildItem $reglages -Directory -Filter 'serveur-dev*') {
         if ($sortie.FullName -eq $neuf -or ($enService -like "*$($sortie.FullName)\*")) { continue }
+        # Un autre fil le construit peut-etre encore : son serveur n'est pas lance. fix-ok: cause mesuree le 22/12/2026 (conv-3097), trois
+        # demarrages de suite morts sur « RigV3.Contrats introuvable », leur dossier vide par le serveur d'une autre copie.
+        if ($sortie.CreationTime -gt (Get-Date).AddMinutes(-30)) { continue }
         Remove-Item $sortie.FullName -Recurse -Force -ErrorAction SilentlyContinue
     }
     $commit = if ("$($sante.version)" -match '\+([0-9a-fA-F]{7})') { $Matches[1] } else { "version $($sante.version)" }

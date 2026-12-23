@@ -41,7 +41,7 @@ Socle ». Règles du plan appliquées : (2) le droit est une fonction V2 vérifi
   (`MetierCodeProcessus = "X"`), ou « menu » quand la DLL ne le pose pas, ou en pose un autre (`PROC_ACTREJ` pose `DEMANDE`).
 - **Outil d'Expresso** : la clé de `frmLeft.frm` qui ouvre la fenêtre (`Case "X"`, ou `AjouterMenu(…, "X")` quand une clé emprunte le
   droit d'une autre : `PROC_PCLENCAISS` → `PCETAT`, `frmLeft.frm:1255`).
-- **Processus VB6** (formalités) : son code au menu (« menu ») : `PROC_IMMAT` → `B1_C`, `PROC_IMMATPP` → `A1_C`, `PROC_IMMATSEC` → `B2`.
+- **Processus VB6** (formalités) : son code au menu (« menu ») : `PROC_IMMAT` → `B1_C` (ou `B1_T`, `D1`, `D1_T`), `PROC_IMMATPP` → `A1_C` (ou `A1_T`, `I1`), `PROC_IMMATAC` → `IAC`, `PROC_IMMATSEC` → `B2`.
 - **Plusieurs entrées ouvrent la même DLL** (un mode : `DCA` et `DCADEMAT`) : l'une ou l'autre suffit, comme en V2. Exceptions : les
   entrées que la V3 porte comme un écran à part (`EPENATTENTE`, `MPCS`, `MODCREA`, `RNSURVDEMAT`) et les anciens processus (code en `_`).
 
@@ -178,7 +178,7 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_EDNOTIF` | `EDNOTIF` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:764` |
 | `PROC_EDT_DIFF` | `EDT_DIFF` | `RIG\DLL\Processus\PROC_EDT_DIFF\PROC_EDT_DIFF.Designer.cs:52` |
 | `PROC_ENCPERDUS` | `ENCPERDUS` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:779` |
-| `PROC_EPENATTENTE` | `EPENATTENTE` | `RIG\DLL\Processus\PROC_RETAUD\PROC_EPENATTENTE\PROC_EPENATTENTE.Designer.cs:42` |
+| `PROC_EPENATTENTE` | `RETAUD`, `EPENATTENTE` | `RIG\DLL\Processus\PROC_RETAUD\Processus\PROC_RETAUD.Designer.cs:46` |
 | `PROC_ETATAFFAIRE` | `GESTCOMM` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:548` |
 | `PROC_ETAT_RAPPROCHEMENT` | `ETAT_RAPPROCHEMENT` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:1104` |
 | `PROC_EXPERTBALANCE` | `EXPERTBALANCE` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:1049` |
@@ -200,8 +200,9 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_GESTDROITSEXP` | `GESTDROITSEXP` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:648` |
 | `PROC_GESTMODEPAIEMENT` | `GPAIEMENT`, `GESTMODEPAIEMENT` | `RIG\DLL\Processus\PROC_GESTMODEPAIEMENT\PROC_GESTMODEPAIEMENT.Designer.cs:66` |
 | `PROC_GESTTIERSPAYEURS` | `GPAYEUR` | `RIG\DLL\Processus\PROC_GESTTIERSPAYEURS\PROC_GESTTIERSPAYEURS.Designer.cs:54` |
-| `PROC_IMMAT` | `B1_C` | menu V2 (RIG_DEV) |
-| `PROC_IMMATPP` | `A1_C` | menu V2 (RIG_DEV) |
+| `PROC_IMMAT` | `B1_C`, `B1_T`, `D1`, `D1_T` | menu V2 (RIG_DEV) |
+| `PROC_IMMATAC` | `IAC` | menu V2 (RIG_DEV) |
+| `PROC_IMMATPP` | `A1_C`, `A1_T`, `I1` | menu V2 (RIG_DEV) |
 | `PROC_IMMATSEC` | `B2` | menu V2 (RIG_DEV) |
 | `PROC_IMPLEG` | `IMPLEG` | `RIG\DLL\Processus\PROC_IMPLEG\PROC_IMPLEG\Processus\PROC_IMPLEG.Designer.cs:59` |
 | `PROC_INTEGCREANCE` | `INTCREA`, `ADDCREA`, `INTCREA_EXE` | `RIG\DLL\Processus\PROC_INTEGCREANCE\INTCREA\PROC_INTEGCREANCE.Designer.cs:56` |
@@ -247,7 +248,7 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_RELCPTEPC` | `RELCPTEPC` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:796` |
 | `PROC_RELVEBOD` | `RELVEBOD` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:929` |
 | `PROC_REMBANQ` | `REMBANQ` | `RIG\DLL\Processus\PROC_REMBANQ\PROC_REMBANQ.Designer.cs:43` |
-| `PROC_REPRIPM` | `REPRIPM` | menu V2 (RIG_DEV) |
+| `PROC_REPRIPM` | `REPRIPM`, `REPRIPM2`, `REPRIPP` | menu V2 (RIG_DEV) |
 | `PROC_REQUETES` | `LISTES` | `RIG\DLL\Processus\PROC_REQUETES\PROC_REQUETES.Designer.cs:57` |
 | `PROC_RETAUD` | `RETAUD`, `MJUDS`, `RETCAB` | `RIG\DLL\Processus\PROC_RETAUD\Processus\PROC_RETAUD.Designer.cs:46` |
 | `PROC_RETOURLRAR` | `RETOURLRAR`, `POSTE_STATUTS`, `RNDBE`, `RNDCA`, `RNSURV`, `SUIVI_LRAR_DEMAT` | `RIG\DLL\Processus\PROC_RETOURLRAR\PROC_RETOURLRAR.Designer.cs:109` |

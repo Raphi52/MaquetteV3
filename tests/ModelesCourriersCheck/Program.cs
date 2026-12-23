@@ -18,7 +18,8 @@ using RigV3.Serveur.Socle.Greffes;
 // Banc de l'ecran « Modèles de courriers » (conv-3072, 22/12/2026) : modifier les courriers du greffe dans l'application, sans Word.
 //   1. Le texte d'un modele (Couper, Paragraphes, Cle, Habiller, ReperesEntiers, EnAnsi) : sans base.
 //   2. Le vrai serveur en memoire, sur des bases JETABLES (docker compose up -d) et trois modeles inventes : ouvrir, remplir, enregistrer une version, la
-//      retablir, changer un passage commun dans les autres modeles, et les refus (droit, version depassee, passage casse, courrier vide ou inchange).
+//      retablir, changer un passage commun dans les autres modeles, et les refus (droit, version depassee, passage casse, courrier vide ou inchange) ; creer
+//      un courrier (page a l'en-tete du greffe, page blanche, copie), le remplir avec un dossier du registre, le modifier, le retirer.
 //   3. Les vrais modeles de la copie de dev, en lecture seule (VraisModeles.cs).
 // Tout refus a son jumeau accepte.
 
@@ -156,6 +157,11 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
             ('BANC_ILLISIBLE', 'RIG', 'Modèle sans texte', 'D4'), ('BANC_WORD', 'WORD', 'Pas un modèle RIG', 'D1');
         INSERT INTO v2.GED_RIG VALUES ('D1', 'maquette.html', @m1), ('D2', 'maquette.html', @m2), ('D3', 'maquette.html', @m3), ('D4', 'maquette.doc', 0x0102), ('SC', 'sceau.gif', @gif), ('FX', 'flux.xml', @flux);
         INSERT INTO v2.ELEMENT_FUSION VALUES (1, 'SCEAU', '', 1, 'SC');
+        -- Un dossier du registre, pour remplir un courrier cree dans l'application.
+        CREATE TABLE v2.FACTURE (FACTU_NUM_DEMANDE varchar(20) NULL, FACTU_NUMERO_FACTURE varchar(20) NULL);
+        CREATE TABLE v2.INSCRIT_PM (INSPM_ID_INSPM int NOT NULL, INSPM_ID_DSRCS int NULL, INSPM_DENOMINATION_USAGE varchar(200) NULL, INSPM_FORME_JURIDIQUE_UTI varchar(10) NULL);
+        CREATE TABLE v2.INSCRIT_PP (INSPP_ID_INSPP int NOT NULL, INSPP_ID_DSRCS int NULL, INSPP_PATRONYME varchar(80) NULL, INSPP_PRENOMS_ETAT_CIVIL varchar(80) NULL, INSPP_CIVILITE varchar(8) NULL);
+        CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL, ETBLS_ID_DSRCS int NULL, ETBLS_ID_ADRBS int NULL, ETBLS_TYPE_ADRESSE varchar(8) NULL, ETBLS_SUPPRIME bit NOT NULL);
         INSERT INTO v2.DEMANDE VALUES (10, 'D2612200001', NULL);
         INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_CODE_PROCESSUS, DMNED_DESIGNATION_DESTINATAIRE, DMNED_DATE_CREATION, DMNED_DATE_PRE_GENERATION,
             DMNED_NUM_DOCUMENT_FLUX, DMNED_TYPE_GENERATION)
@@ -195,8 +201,8 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
            ?? throw new InvalidOperationException($"{code} ne s'ouvre pas");
     Task<(HttpStatusCode Code, VersionEnregistree? Corps, string Motif)> Enregistrer(string compte, SaisieVersionModele s)
         => Appeler<VersionEnregistree>(HttpMethod.Post, RoutesModelesCourriers.Pour(RoutesModelesCourriers.Versions, Greffe), compte, s);
-    async Task<LettreRemplie> Remplir(string code, string? corps, params int[] editions)
-        => (await Appeler<LettreRemplie[]>(HttpMethod.Post, RoutesModelesCourriers.Pour(RoutesModelesCourriers.Remplissage, Greffe), Lecteur, new DemandeRemplissage(code, corps, editions))).Corps![0];
+    async Task<LettreRemplie> Remplir(string code, string? corps, params string[] dossiers)
+        => (await Appeler<LettreRemplie[]>(HttpMethod.Post, RoutesModelesCourriers.Pour(RoutesModelesCourriers.Remplissage, Greffe), Lecteur, new DemandeRemplissage(code, corps, dossiers))).Corps![0];
     async Task<string> Fabrique(string code)
     {
         await using var cn = new SqlConnection(v3.Connexion);
@@ -211,7 +217,7 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
     var m1 = await Ouvrir(Relance);
     Exiger(m1.Corps == ModelesCourriers.Couper(corpsRelance).Corps && m1.Styles.Contains("MsoNormal", StringComparison.Ordinal) && !m1.Styles.Contains("<!--", StringComparison.Ordinal),
         "un modele s'ouvre avec son texte exact et ses styles");
-    Exiger(m1 is { Version: 1, Derniere: 1, PeutModifier: true } && m1.Images is [{ Nom: "image001.gif" }] && m1.Fusion is [{ Nom: "SCEAU" }] && m1.Dossiers is [{ Edition: 100, Libelle: "FLEURS DU BANC" }],
+    Exiger(m1 is { Version: 1, Derniere: 1, PeutModifier: true } && m1.Images is [{ Nom: "image001.gif" }] && m1.Fusion is [{ Nom: "SCEAU" }] && m1.Dossiers is [{ Cle: "E100", Libelle: "FLEURS DU BANC" }],
         "avec ses images, le sceau du greffe et ses vrais dossiers");
     Exiger(!(await Ouvrir(Relance, Lecteur)).PeutModifier, "un agent sans la fonction MAQUETTE le lit sans pouvoir le modifier");
     Exiger((await Appeler<ModeleDeCourrier>(HttpMethod.Get, RoutesModelesCourriers.Pour(RoutesModelesCourriers.Modele, Greffe, "BANC_ILLISIBLE"), Redacteur)) is { Code: HttpStatusCode.NotFound, Motif: var word } && word.Contains("document Word", StringComparison.Ordinal)
@@ -219,16 +225,16 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
            && absent.Contains("version 9", StringComparison.Ordinal), "un modele qui est un document Word, ou une version absente : refuses, avec leur motif");
 
     // --- Le remplissage
-    var lettre = await Remplir(Relance, null, 100);
+    var lettre = await Remplir(Relance, null, "E100");
     Exiger(lettre.Motif is null && lettre.Corps.Contains("Villebanc, le 02/12/2026", StringComparison.Ordinal) && lettre.Corps.Contains("FLEURS DU BANC", StringComparison.Ordinal),
         $"la lettre se remplit avec le dossier, a la date de ce courrier ({lettre.Motif})");
     Exiger(lettre.Corps.Contains("31/12/2024", StringComparison.Ordinal) && lettre.Corps.Contains("31/12/2025", StringComparison.Ordinal), "un passage repete sort une fois par exercice");
     Exiger(lettre.Entete?.Contains("EN-TETE VILLEBANC", StringComparison.Ordinal) == true && lettre.Images.Length == 1 && lettre.Champs.Any(c => c is { Ult: "DENO", Valeur: "FLEURS DU BANC" }),
         "avec son en-tete, le sceau pose et la liste des donnees du dossier");
-    var essai = await Remplir(Relance, m1.Corps.Replace(Politesse, "Bien à vous, [DENO].", StringComparison.Ordinal), 100);
+    var essai = await Remplir(Relance, m1.Corps.Replace(Politesse, "Bien à vous, [DENO].", StringComparison.Ordinal), "E100");
     Exiger(essai.Corps.Contains("Bien à vous", StringComparison.Ordinal) && Versions() == 0, "l'essai d'un texte en cours n'enregistre rien");
     Exiger((await Remplir(Relance, null)).Corps.Contains("[DENO]", StringComparison.Ordinal), "sans dossier, les champs gardent leur nom");
-    Exiger((await Remplir(Relance, null, 101)).Motif is { Length: > 0 }, "le dossier d'un autre modele est refuse");
+    Exiger((await Remplir(Relance, null, "E101")).Motif is { Length: > 0 }, "le dossier d'un autre modele est refuse");
 
     // --- Les passages communs : le rang que l'ecran connait
     var passages = (await Appeler<PassageCommun[]>(HttpMethod.Get, RoutesModelesCourriers.Pour(RoutesModelesCourriers.Passages, Greffe, Relance), Redacteur)).Corps!;
@@ -254,10 +260,10 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
     var v2 = await Enregistrer(Redacteur, Saisie(change + "<script>alert(1)</script>"));
     Exiger(v2 is { Code: HttpStatusCode.Created, Corps: { Numero: 2, AutresModeles.Length: 0 } }, $"la version 2 s'enregistre ({(int)v2.Code} {v2.Motif})");
     var m2 = await Ouvrir(Relance);
-    Exiger(m2 is { Version: 2, Derniere: 2, Versions: [{ Numero: 1, Auteur: "RIG v2" }, { Numero: 2, Auteur: "Agent REDACTEUR", Le: not null }] }, "elle est la derniere, avec son auteur et sa date");
+    Exiger(m2 is { Version: 2, Derniere: 2, Versions: [{ Numero: 1, Auteur: "Modèle d'origine" }, { Numero: 2, Auteur: "Agent REDACTEUR", Le: not null }] }, "elle est la derniere, avec son auteur et sa date");
     Exiger(m2.Corps.Contains("salutations les <b>meilleures</b> &#8594; merci", StringComparison.Ordinal) && !m2.Corps.Contains("script", StringComparison.OrdinalIgnoreCase),
         "le texte est celui de l'agent, sans contenu actif, dans l'encodage des modeles");
-    Exiger((await Fabrique(Relance)).Contains("salutations les <b>meilleures</b>", StringComparison.Ordinal) && (await Remplir(Relance, null, 100)).Corps.Contains("meilleures", StringComparison.Ordinal),
+    Exiger((await Fabrique(Relance)).Contains("salutations les <b>meilleures</b>", StringComparison.Ordinal) && (await Remplir(Relance, null, "E100")).Corps.Contains("meilleures", StringComparison.Ordinal),
         "la V3 fabrique desormais ce courrier avec la version 2");
     Exiger(await Valeur<int>("SELECT COUNT(*) FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'D1' AND GDRG_FICHIER = (SELECT GDRG_FICHIER FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'D1')") == 1
            && (await Ouvrir(Relance, version: 1)).Corps == m1.Corps, "le modele repris de RIG v2 reste intact, en version 1");
@@ -282,7 +288,88 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
     Exiger(await Fabrique(Autre) == corpsAutre, "un modele qui ne porte pas ce passage ne bouge pas");
     Exiger((await Appeler<PassageCommun[]>(HttpMethod.Get, RoutesModelesCourriers.Pour(RoutesModelesCourriers.Passages, Greffe, Rappel), Redacteur)).Corps is [{ Paragraphe: 1, Modeles: 1 }],
         "le nouveau passage est a son tour reconnu comme commun");
+
+    // --- Creer un courrier
+    Console.WriteLine();
+    Console.WriteLine("--- Creer un courrier");
+    await Dossiers();
+    Task<(HttpStatusCode Code, CourrierCree? Corps, string Motif)> Creer(string compte, string libelle, string entite, string? depuis = null, bool enTete = false)
+        => Appeler<CourrierCree>(HttpMethod.Post, RoutesModelesCourriers.Pour(RoutesModelesCourriers.Neufs, Greffe), compte, new SaisieCourrierNeuf(libelle, entite, depuis, enTete, "Modèles de courriers"));
+    int Neufs() => Valeur<int>("SELECT COUNT(*) FROM edi.ModeleCourrier").GetAwaiter().GetResult();
+    async Task RefusDeCreer(string quoi, HttpStatusCode attendu, string compte, string libelle, string entite, string? depuis = null)
+    {
+        var avant = Neufs();
+        var r = await Creer(compte, libelle, entite, depuis);
+        Exiger(r.Code == attendu && r.Motif.Length > 0 && Neufs() == avant, $"{quoi} : refuse ({(int)r.Code}, « {r.Motif} »), rien n'est cree");
+    }
+    await RefusDeCreer("un agent sans la fonction MAQUETTE", HttpStatusCode.Forbidden, Lecteur, "Rappel", RoutesCourriers.EntiteDossierRcs);
+    await RefusDeCreer("un courrier sans nom", HttpStatusCode.BadRequest, Redacteur, "  ", RoutesCourriers.EntiteDossierRcs);
+    await RefusDeCreer("un genre de dossier inconnu", HttpStatusCode.BadRequest, Redacteur, "Rappel", "FACTURE");
+    await RefusDeCreer("la copie d'un modele absent", HttpStatusCode.NotFound, Redacteur, "Rappel", RoutesCourriers.EntiteDossierRcs, "BANC_ABSENT");
+
+    var cree = await Creer(Redacteur, "Lettre d’envoi : pièces", RoutesCourriers.EntiteDossierRcs, enTete: true);
+    Exiger(cree is { Code: HttpStatusCode.Created, Corps.Code: "V3_LETTRE_D_ENVOI_PIECES" }, $"une page a l'en-tete du greffe se cree ({(int)cree.Code} {cree.Corps?.Code} {cree.Motif})");
+    var envoi = cree.Corps!.Code;
+    Exiger((await Creer(Collegue, "Lettre d'envoi, pièces", RoutesCourriers.EntiteDossierRcs)).Corps?.Code == envoi + "_2", "un second courrier du meme nom a son propre code");
+    var n1 = await Ouvrir(envoi);
+    Exiger(n1 is { Version: 1, Derniere: 1, PeutModifier: true, Entite: RoutesCourriers.EntiteDossierRcs, Retire: false, Libelle: "Lettre d’envoi : pièces", Versions: [{ Auteur: "Agent REDACTEUR", Le: not null }] },
+        "il s'ouvre a sa version 1, avec son nom, son auteur et son genre de dossier");
+    Exiger(n1.Dossiers.Select(d => (d.Cle, d.Libelle, d.Demande)).SequenceEqual([("D71", "GARAGE DU BANC", "2025B00071"), ("D70", "SOCIÉTÉ DU BANC", "2024B00070")]), "et se propose de se remplir avec les derniers dossiers du registre");
+    var rempli = await Remplir(envoi, null, "D70");
+    Exiger(rempli.Motif is null && rempli.Corps.Contains("SOCIÉTÉ DU BANC", StringComparison.Ordinal) && rempli.Corps.Contains("Villebanc, le ", StringComparison.Ordinal) && rempli.Corps.Contains("%%LOGO%%", StringComparison.Ordinal),
+        $"la lettre porte le destinataire du dossier et la ville du greffe ({rempli.Motif})");
+    Exiger(rempli.Champs.Any(x => x is { Operation: "dossier RCS", Ult: "NumGestion", Valeur: "2024B00070" }) && rempli.Champs.Any(x => x is { Operation: "dossier RCS", Ult: "NumSIREN", Valeur: "552 100 554" }),
+        "les donnees du dossier sont la, pretes a etre posees");
+    var champ = await Remplir(envoi, n1.Corps.Replace("Votre texte", "Dossier {~ enteteEditionRcs ~{¤ dossier RCS ¤[NumGestion] ([DenoDossier])¤}~}.", StringComparison.Ordinal), "D71");
+    Exiger(champ.Corps.Contains("Dossier 2025B00071 (GARAGE DU BANC).", StringComparison.Ordinal), "un champ pose dans le texte se remplit avec un autre dossier");
+    async Task<string> Chercher(string code, string texte)
+        => string.Join(",", ((await Appeler<DossierCourrier[]>(HttpMethod.Get, RoutesModelesCourriers.Pour(RoutesModelesCourriers.Dossiers, Greffe, code) + "&recherche=" + Uri.EscapeDataString(texte), Lecteur)).Corps ?? []).Select(d => d.Cle));
+    Exiger(await Chercher(envoi, "2024B0007") == "D70" && await Chercher(envoi, "garage") == "D71" && await Chercher(envoi, "%") == "" && await Chercher(Autre, "garage") == "",
+        "un dossier se cherche par son numero ou son nom ; un modele repris n'en propose pas");
+    Exiger((await Remplir(envoi, null, "D999")).Motif is { Length: > 0 } && (await Remplir(Autre, null, "D70")).Motif is { Length: > 0 }, "un dossier absent, ou un dossier pour un modele repris : refuses");
+
+    // --- Il se modifie comme les autres
+    var n2 = await Enregistrer(Redacteur, new SaisieVersionModele(envoi, 1, n1.Corps.Replace("Votre texte", Politesse, StringComparison.Ordinal), "1 paragraphe modifié", []));
+    Exiger(n2.Corps?.Numero == 2 && (await Fabrique(envoi)).Contains(Politesse, StringComparison.Ordinal) && (await Ouvrir(envoi, version: 1)).Corps == n1.Corps, $"il s'enregistre en version 2, et sa version 1 reste ({n2.Motif})");
+
+    // --- La copie : le texte de la derniere version, l'en-tete et les images du modele d'origine
+    var copie = (await Creer(Redacteur, "Relance adoucie", RoutesCourriers.EntiteDossierRcs, Relance)).Corps!.Code;
+    var m3 = await Ouvrir(copie);
+    Exiger(m3.Corps == (await Ouvrir(Relance)).Corps && m3.Images is [{ Nom: "image001.gif" }] && m3.Versions[0].Resume.Contains(Relance, StringComparison.Ordinal), "une copie part de la derniere version du modele, avec ses images");
+    var deuxieme = (await Creer(Redacteur, "Relance bis", RoutesCourriers.EntiteDossierRcs, copie)).Corps!.Code;
+    Exiger((await Remplir(deuxieme, null, "D70")).Entete?.Contains("EN-TETE VILLEBANC", StringComparison.Ordinal) == true, "la copie d'une copie garde l'en-tete du modele d'origine");
+    await Enregistrer(Redacteur, new SaisieVersionModele(copie, 1, m3.Corps.Replace("Exercice clos", "Comptes clos", StringComparison.Ordinal), "", []));
+    Exiger((await Fabrique(Relance)).Contains("Exercice clos", StringComparison.Ordinal) && !(await Fabrique(deuxieme)).Contains("Comptes clos", StringComparison.Ordinal), "modifier la copie ne touche ni le modele, ni les autres copies");
+    Exiger(await Valeur<int>("SELECT COUNT(*) FROM v2.MAQUETTE") == 5, "rien n'est ecrit dans les tables de RIG v2");
+
+    // --- La liste, le retrait
+    async Task<ModeleCourrierResume[]> Liste() => (await Appeler<ModeleCourrierResume[]>(HttpMethod.Get, RoutesModelesCourriers.Pour(RoutesModelesCourriers.Modeles, Greffe), Lecteur)).Corps!;
+    var l1 = await Liste();
+    Exiger(l1.Length == 8 && l1.Take(4).All(m => m.Entite == RoutesCourriers.EntiteDossierRcs) && l1.Skip(4).All(m => m.Entite is null) && l1.Single(m => m.Code == envoi).Version == 2, "les courriers crees sont en tete de la liste");
+    Task<(HttpStatusCode Code, CourrierCree? Corps, string Motif)> Retirer(string compte, string code, bool retire)
+        => Appeler<CourrierCree>(HttpMethod.Post, RoutesModelesCourriers.Pour(RoutesModelesCourriers.Retrait, Greffe), compte, new SaisieRetraitCourrier(code, retire));
+    Exiger((await Retirer(Lecteur, envoi, true)).Code == HttpStatusCode.Forbidden && (await Retirer(Redacteur, Relance, true)).Code == HttpStatusCode.NotFound, "un lecteur ne retire rien, et un modele repris ne se retire pas");
+    Exiger((await Retirer(Redacteur, envoi, true)).Code == HttpStatusCode.OK && (await Liste())[3] is { Retire: true } dernier && dernier.Code == envoi && (await Ouvrir(envoi)).Retire, "un courrier retire passe apres les autres, et s'ouvre encore");
+    Exiger((await Retirer(Redacteur, envoi, false)).Code == HttpStatusCode.OK && !(await Ouvrir(envoi)).Retire, "il se remet en service");
+    Exiger(await Valeur<int>("SELECT COUNT(*) FROM soc.Journal WHERE Famille = 'modele-courrier' AND IdObjet = 'V3_LETTRE_D_ENVOI_PIECES' AND Verbe IN ('a cree', 'a modifie')") == 4, "le journal garde la creation, la version et les deux retraits");
     await app.StopAsync();
+
+    async Task Dossiers() => await Executer(v3.Connexion, """
+        INSERT INTO ref.Civilite (Code, Libelle, LibelleDeveloppe, PolitesseSimple) SELECT 'ND', 'ND', N'Madame, Monsieur', N'Salutations.' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'ND');
+        INSERT INTO v2.INSCRIT_PM VALUES (1, 70, 'SOCIÉTÉ DU BANC', NULL), (2, 71, 'GARAGE DU BANC', NULL);
+        SET IDENTITY_INSERT rcs.Personne ON;
+        INSERT INTO rcs.Personne (Id, Nature) VALUES (7, 'Morale'), (8, 'Morale');
+        SET IDENTITY_INSERT rcs.Personne OFF;
+        SET IDENTITY_INSERT rcs.Identite ON;
+        INSERT INTO rcs.Identite (Id, IdPersonne, SirenDeclare, Civilite, Denomination) VALUES (7, 7, '552100554', NULL, 'SOCIÉTÉ DU BANC'), (8, 8, '552100562', NULL, 'GARAGE DU BANC');
+        SET IDENTITY_INSERT rcs.Identite OFF;
+        INSERT INTO rcs.TypeRcs (Code) SELECT 'B1' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeRcs WHERE Code = 'B1');
+        INSERT INTO rcs.MotifImmatriculation (Code) SELECT 'C' WHERE NOT EXISTS (SELECT 1 FROM rcs.MotifImmatriculation WHERE Code = 'C');
+        SET IDENTITY_INSERT rcs.Dossier ON;
+        INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ModifieLe, EtatDossier) VALUES
+            (70, 7, 'B1', '2024B00070', '552100554', '2024-01-10', 'C', '2024-01-10', '1'), (71, 8, 'B1', '2025B00071', '552100562', '2024-01-10', 'C', '2024-01-10', '1');
+        SET IDENTITY_INSERT rcs.Dossier OFF;
+        """);
 }
 
 // ================================================================== 3. LES VRAIS MODELES

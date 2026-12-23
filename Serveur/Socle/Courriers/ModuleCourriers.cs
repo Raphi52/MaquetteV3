@@ -55,10 +55,16 @@ internal sealed class ModuleCourriers : IModuleServeur
                        return Results.Json(new { motif = EditionsEtatsV2.NonAutorise(fonction) }, statusCode: StatusCodes.Status403Forbidden);
                    // Le courrier est date du jour du greffe (SED-015 CA05), pas de celui du serveur.
                    if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+                   // Un courrier cree dans l'application se fabrique a la fin du geste : on verifie avant qu'il se fabrique, un refus n'ecrit rien.
+                   if (modele.Neuf && await CourriersNeufs.MotifNonFabriqueAsync(cn, modele.Code, int.Parse(dossier.Id, CultureInfo.InvariantCulture), maintenant, ct) is { } non)
+                       return Refuse(new ResultatGeste(false, non));
                    var geste = new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()) { Nom = "Ecrire" };
                    var resultat = await EcrivainsEcrans.JouerAsync(CourriersDuDossier.Ecran, nameof(CourriersDuDossier),
                        (g, jeton) => CourriersDuDossier.EcrireAsync(g, greffe, dossier, modele, demande, jeton), cn, geste, moi, maintenant, numeros, ct);
-                   return resultat.Fait ? Results.Ok(resultat) : Refuse(resultat);
+                   if (!resultat.Fait) return Refuse(resultat);
+                   if (modele.Neuf && resultat.Editions is [{ IdEdition: > 0 } posee, ..])
+                       await ProductionV3.ProduireAsync(cn, posee.IdEdition, maintenant, ct);
+                   return Results.Ok(resultat);
                }))
            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 

@@ -9,8 +9,8 @@ namespace RigV3.Serveur.Socle.Editions;
 
 /// <summary>
 /// Les routes des modeles de courriers (<see cref="RoutesModelesCourriers"/>, ecran « Modèles de courriers ») : la liste, un modele, ses passages communs, son
-/// remplissage avec de vraies editions (lectures, agent admis dans le greffe) et l'enregistrement d'une version, reserve a la fonction MAQUETTE. La
-/// base du greffe s'ouvre par le catalogue commun, jamais autrement.
+/// remplissage avec de vrais dossiers (lectures, agent admis dans le greffe) ; l'enregistrement d'une version, la creation et le retrait d'un courrier
+/// (<see cref="CourriersNeufs"/>), reserves a la fonction MAQUETTE. La base du greffe s'ouvre par le catalogue commun, jamais autrement.
 /// </summary>
 internal sealed class ModuleModelesCourriers : IModuleServeur
 {
@@ -42,17 +42,40 @@ internal sealed class ModuleModelesCourriers : IModuleServeur
             SurLaBase(c, greffe, ct, async cn => await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is { } maintenant
                 ? Results.Ok(await ModelesCourriers.RemplirAsync(cn, demande, maintenant, ct)) : HorlogeGreffe.SansHeure(greffe)));
 
+        modeles.MapGet(RoutesModelesCourriers.Dossiers, (string greffe, string code, string? recherche, CatalogueGreffes c, CancellationToken ct) =>
+            SurLaBase(c, greffe, ct, async cn => await CourriersNeufs.LireAsync(cn, code, ct) is { } n
+                ? Results.Ok(await CourriersNeufs.ProposerAsync(cn, n.Entite, recherche, ModelesCourriers.DossiersMax, ct))
+                : Refus(StatusCodes.Status404NotFound, $"« {code} » n'est pas un courrier créé dans l'application : il se remplit avec ses propres courriers.")));
+
         modeles.MapPost(RoutesModelesCourriers.Versions, (string greffe, SaisieVersionModele saisie, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
                                                           BaseRig commune, ModelesCourriers service, TimeProvider horloge, CancellationToken ct) =>
-            SurLaBase(c, greffe, ct, async cn =>
+            SurLaBase(c, greffe, ct, cn => Modifier(greffe, http, cn, c, droits, commune, horloge, ct, async (moi, maintenant) =>
+                Results.Json(await service.EnregistrerAsync(cn, moi, saisie, maintenant, ct), statusCode: StatusCodes.Status201Created))));
+
+        modeles.MapPost(RoutesModelesCourriers.Neufs, (string greffe, SaisieCourrierNeuf saisie, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
+                                                       BaseRig commune, TimeProvider horloge, CancellationToken ct) =>
+            SurLaBase(c, greffe, ct, cn => Modifier(greffe, http, cn, c, droits, commune, horloge, ct, async (moi, maintenant) =>
+                Results.Json(new CourrierCree(await CourriersNeufs.CreerAsync(cn, moi, saisie, maintenant, ct)), statusCode: StatusCodes.Status201Created))));
+
+        modeles.MapPost(RoutesModelesCourriers.Retrait, (string greffe, SaisieRetraitCourrier saisie, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
+                                                         BaseRig commune, TimeProvider horloge, CancellationToken ct) =>
+            SurLaBase(c, greffe, ct, cn => Modifier(greffe, http, cn, c, droits, commune, horloge, ct, async (moi, maintenant) =>
             {
-                if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Refus(StatusCodes.Status403Forbidden, "Refusé : l'agent n'est pas admis dans ce greffe.");
-                if (await droits.VerifierAsync(http, commune, moi, RoutesModelesCourriers.Fonction, ct) is not { Autorise: true })
-                    return Refus(StatusCodes.Status403Forbidden, $"Refusé : le compte {moi.CompteWindows} n'a pas la fonction {RoutesModelesCourriers.Fonction} " +
-                        $"(« Modification des maquettes ») dans le greffe {greffe} : il lit les modèles, il ne les modifie pas.");
-                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
-                return Results.Json(await service.EnregistrerAsync(cn, moi, saisie, maintenant, ct), statusCode: StatusCodes.Status201Created);
-            }));
+                await CourriersNeufs.RetirerAsync(cn, moi, saisie, maintenant, ct);
+                return Results.Ok(new CourrierCree(saisie.Code));
+            })));
+    }
+
+    /// <summary>Un geste qui ecrit : l'agent admis dans le greffe, porteur de la fonction MAQUETTE, a l'heure du greffe.</summary>
+    private static async Task<IResult> Modifier(string greffe, HttpContext http, SqlConnection cn, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, TimeProvider horloge,
+                                                CancellationToken ct, Func<Appelant, DateTime, Task<IResult>> faire)
+    {
+        if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Refus(StatusCodes.Status403Forbidden, "Refusé : l'agent n'est pas admis dans ce greffe.");
+        if (await droits.VerifierAsync(http, commune, moi, RoutesModelesCourriers.Fonction, ct) is not { Autorise: true })
+            return Refus(StatusCodes.Status403Forbidden, $"Refusé : le compte {moi.CompteWindows} n'a pas la fonction {RoutesModelesCourriers.Fonction} " +
+                $"(« Modification des maquettes ») dans le greffe {greffe} : il lit les modèles, il ne les modifie pas.");
+        if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+        return await faire(moi, maintenant);
     }
 
     private static async Task<IResult> SurLaBase(CatalogueGreffes c, string greffe, CancellationToken ct, Func<SqlConnection, Task<IResult>> faire)

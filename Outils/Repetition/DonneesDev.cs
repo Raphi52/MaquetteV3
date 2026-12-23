@@ -705,6 +705,87 @@ public static class PreparationDonneesDev
     }
 
     /// <summary>
+    /// LES COURRIERS LES PLUS UTILISES QUE LA V3 NE FABRIQUAIT PAS (conv-3072, 22/12/2026) : les dernieres editions de RIG_DEV des modeles RIG .html demandes au
+    /// moins 60 fois depuis 2025 (quatre au-dela de 800 demandes, deux sinon), nees avant la copie et dont le XML se lit encore ; la liste sort de
+    /// « tests\EditionsCheck --candidats ». Le banc « --donnees » y compare champ par champ les donnees que la V3 extrait : un modele se juge sur plusieurs
+    /// dossiers, plus sur un seul qui a pu changer depuis. Meme fermeture que les editions des processus de reference, plus les depots de la demande (2D).
+    /// </summary>
+    private static CasCopie[] CourriersLesPlusUtilises()
+    {
+        const string editions = """
+            3370635, 4048410, 4087648, 4184896, 4210997, 4211000, 4211001, 4309977, 4315941, 4324046, 4325877, 4334712, 4339042, 4339726, 4366695,
+            4372540, 4374303, 4374305, 4376306, 4382461, 4390058, 4399162, 4399163, 4399166, 4400104, 4405414, 4406328, 4409120, 4409298, 4410692,
+            4416791, 4417397, 4417684, 4417743, 4417889, 4418611, 4418728, 4419563, 4420586, 4421046, 4421172, 4424621, 4425156, 4425662, 4425774,
+            4425802, 4425900, 4426947, 4427109, 4427125, 4427368, 4428888, 4429522, 4429523, 4429525, 4429619, 4429625, 4431045, 4432599, 4433047,
+            4447158, 4447160, 4447161, 4447179, 4447184, 4447187, 4447190, 4447193, 4447194, 4447195, 4447196, 4447197, 4447198, 4447199, 4447200,
+            4447203, 4447204, 4447205, 4447206, 4447207, 4447208, 4447209, 4447210, 4447211, 4447213, 4447214, 4447272, 4447277, 4447285, 4447290,
+            4447292, 4447295, 4447297, 4447302, 4447303, 4447304, 4447305, 4447307, 4447308, 4447309, 4447310, 4447311, 4447312, 4447313, 4447314,
+            4447315, 4447316, 4447317, 4447324, 4447325, 4447326, 4447327, 4447330, 4447333, 4447335, 4447336, 4447337, 4447339, 4447344, 4447346,
+            4447347, 4447349, 4447391, 4447392, 4447395, 4447396, 4447400, 4447401, 4447402, 4447410, 4447415, 4447416, 4447435, 4447438, 4447439,
+            4447440, 4447441, 4447442, 4447444, 4447457, 4447491, 4447517, 4447567, 4447590, 4447591, 4447592, 4447593, 4447605, 4447606, 4447607,
+            4447608, 4447609, 4447632, 4447633, 4447634, 4447635, 4447636, 4447638, 4447640, 4447642, 4447643, 4447649, 4447650, 4447651, 4447652,
+            4447653, 4447655, 4447657, 4447682, 4447683, 4447685, 4447686, 4447688, 4447689, 4447695, 4447696, 4447697, 4447702, 4447703, 4447705,
+            4447707, 4447708, 4447709, 4447710, 4447711, 4447712, 4447713, 4447714, 4447716, 4447717, 4447718, 4447720, 4447721, 4447723, 4447724,
+            4447725, 4447726, 4447727, 4447730, 4447731, 4447735, 4447736, 4447737, 4447740, 4447741, 4447742, 4447743, 4447744, 4447750, 4447754,
+            4447772, 4447790, 4447792, 4447798, 4447803, 4447806, 4447808, 4447809, 4447816, 4447820, 4447821, 4447824, 4447825, 4447826, 4447828,
+            4447829, 4447832, 4447833, 4447834, 4447835, 4447836, 4447837, 4447838, 4447839, 4447843, 4447845, 4447847, 4447848, 4447849, 4447850,
+            4447851, 4447852, 4447853, 4447855, 4447856, 4447857, 4447858, 4447859, 4447860, 4447861, 4447862, 4447864, 4447872, 4447873, 4447879,
+            4447881, 4447882, 4447883, 4447884, 4447886, 4447889, 4447892, 4447893, 4447894, 4447895, 4447974, 4447980, 4447983, 4447984, 4447988,
+            4447990, 4447993, 4447994, 4448004, 4448013, 4448043, 4448051, 4448052, 4448062, 4448072, 4448073, 4448074, 4448075, 4448082, 4448088,
+            4448089, 4448093, 4448094, 4448095, 4448097, 4448098, 4448099, 4448100, 4448101, 4448110, 4448116, 4448117, 4448118, 4448121, 4448122,
+            4448126, 4448127, 4448129, 4448130, 4448131, 4448132, 4448150, 4448151, 4448159, 4448160, 4448172, 4448173, 4448174, 4448175, 4448185,
+            4448186, 4448192, 4448193, 4448200, 4448201, 4448204, 4448205, 4448210, 4448211, 4448222, 4448223, 4448225, 4448226, 4448237, 4448240,
+            4448244, 4448245, 4448246, 4448247, 4448249, 4448250, 4448263, 4448267, 4448268, 4448269, 4448282, 4448284, 4448287, 4448289, 4448290,
+            4448292, 4448293, 4448294, 4448296, 4448318, 4448319, 4448320, 4448321, 4448341, 4448342, 4448343, 4448344, 4448352, 4448367, 4448368,
+            4448369, 4448370, 4448371, 4448372, 4448373, 4448374, 4448389, 4448390, 4448391, 4448392, 4448393, 4448394, 4448396, 4448407, 4448408,
+            4448409, 4448410, 4448415, 4448418, 4448419, 4448420, 4448445, 4448446, 4448447, 4448448, 4448449, 4448450, 4448451, 4448452, 4448453,
+            4448454, 4448455, 4448456, 4448457, 4448458, 4448459, 4448493, 4448494, 4448495, 4448507, 4448508, 4448509, 4448519, 4449128, 4449130,
+            4449193, 4449195, 4449204, 4449206, 4449256, 4449258, 4449360, 4449378, 4449422, 4449425, 4449426, 4449430, 4449437, 4449438, 4449439,
+            4449452, 4449456, 4449460, 4449463, 4449464, 4449468, 4449472, 4449474, 4449475, 4449513, 4449516, 4449517, 4450006, 4450015, 4450032,
+            4450120, 4450121, 4450134, 4450136, 4450275, 4450281, 4450286, 4450394, 4450420, 4450449, 4450450, 4450458, 4450461, 4450536, 4450537,
+            4450539, 4450553, 4450554, 4450577, 4450578, 4450580, 4450583, 4450591, 4450592, 4450594, 4450599, 4450603, 4450605, 4450606, 4450607
+            """;
+        var demandes = $"SELECT de.DMNED_ID_DMND FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED IN ({editions})";
+        const string articlesImprimes = "ARTCL_CODE_ARTICLE_RIG LIKE '%-IPREQ' OR ARTCL_CODE_ARTICLE_RIG LIKE '%-IPOPP%' OR ARTCL_CODE_ARTICLE_RIG LIKE '2_-50' OR ARTCL_CODE_ARTICLE_RIG LIKE '2_-2' " +
+                                        "OR ARTCL_CODE_ARTICLE_RIG LIKE '2_-141' OR ARTCL_CODE_ARTICLE_RIG IN ('801', '821', '835')";
+        string DuRegistre(string colonne) => $"SELECT d.{colonne} FROM dbo.DEMANDE AS d JOIN dbo.DEMANDE_EDITION AS de ON de.DMNED_ID_DMND = d.DMND_ID_DMND " +
+                                             $"WHERE de.DMNED_CODE_PROCESSUS IN ('SURV_DCA', 'SURVEILLANCES', 'CDAS_LOT2') AND de.DMNED_ID_DMNED IN ({editions})";
+        var (dossiers, actions) = (DuRegistre("DMND_ID_DSRCS"), DuRegistre("DMND_ID_ACTRC"));
+        var depots = $"SELECT a.ACTRC_ID_DPTRC FROM dbo.ACTION_RCS AS a WHERE a.ACTRC_ID_ACTRC IN ({actions})";
+        var attestees = $"SELECT de.DMNED_REFERENCE_DESTINATAIRE FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_CODE_PROCESSUS = 'ATTES_PROV_LOT_2' AND de.DMNED_ID_DMNED IN ({editions})";
+        return
+        [
+            .. AffairesDesEditions("courriers les plus utilises", editions, 5),
+            new CasCopie("courriers les plus utilises : DEPOT_PC", "DEPOT_PC", $"DPTPC_ID_DPTPC IN (SELECT TRY_CONVERT(int, dd.DSSDM_VALEUR_SEQUENCEUR) " +
+                $"FROM dbo.DOSSIER_DEMANDE AS dd WHERE dd.DSSDM_CODE_SEQUENCEUR = '2D' AND dd.DSSDM_ID_DMND IN ({demandes})) OR DPTPC_NUMERO_SOURCE IN " +
+                $"(SELECT de.DMNED_VALEUR_ID_SOURCE FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_CODE_ENTITE_SOURCE = 'DEPOT_PC' AND de.DMNED_ID_DMNED IN ({editions}))", 200),
+            // Le cout d'une injonction de payer, de son opposition et d'un depot de comptes, imprime sur l'ordonnance, la lettre d'opposition et la relance : les
+            // articles, leur composition et leurs versions ; les pieces qu'une relance demande et le chef d'une demande de regularisation.
+            new CasCopie("courriers les plus utilises : ARTICLE", "ARTICLE", articlesImprimes, 200),
+            new CasCopie("courriers les plus utilises : ARTICLE_COMPOSITION", "ARTICLE_COMPOSITION", $"X_ARTCP_ID_ARTCL_PERE IN (SELECT ARTCL_ID_ARTCL FROM dbo.ARTICLE WHERE {articlesImprimes})", 500),
+            new CasCopie("courriers les plus utilises : ARTICLE (composants)", "ARTICLE", "ARTCL_ID_ARTCL IN (SELECT c.X_ARTCP_ID_ARTCL_FILS FROM dbo.ARTICLE_COMPOSITION AS c " +
+                $"WHERE c.X_ARTCP_ID_ARTCL_PERE IN (SELECT ARTCL_ID_ARTCL FROM dbo.ARTICLE WHERE {articlesImprimes}))", 500),
+            new CasCopie("courriers les plus utilises : ARTICLE_CORRESP", "ARTICLE_CORRESP", "ARTCO_REGROUPEMENT IN (SELECT x.ARTCO_REGROUPEMENT FROM dbo.ARTICLE_CORRESP AS x " +
+                "WHERE x.ARTCO_CODE_ARTICLE_CORRESP IN ('21-IPREQ', '21-50', '21-2', '21-141') OR x.ARTCO_CODE_ARTICLE_CORRESP LIKE '21-IPOPP%')", 200),
+            new CasCopie("courriers les plus utilises : COMPATIBILITE_FJUR_PIECE", "COMPATIBILITE_FJUR_PIECE", "CPBFP_ID_CPBFP > 0", 2000),
+            new CasCopie("courriers les plus utilises : NATURE_DILIGENCE_PARAM", "NATURE_DILIGENCE_PARAM", "NADIP_CODE_PARAM = 'CodeChef'", 200),
+            // Le dossier d'une relance, d'une surveillance ou d'un depot d'actes : son inscrit, son commissaire aux comptes, son siege, ses exercices ; les
+            // diligences, evenements et actes de sa formalite.
+            new CasCopie("courriers les plus utilises : INSCRIT_PM", "INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})", 200),
+            new CasCopie("courriers les plus utilises : INSCRIT_PP", "INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})", 200),
+            new CasCopie("courriers les plus utilises : DIRIGEANT", "DIRIGEANT", $"DRGNT_ID_DSRCS IN ({dossiers}) AND DRGNT_FONCTION_DIRIGEANT IN ('CC', 'CCT', 'CCS')", 300),
+            new CasCopie("courriers les plus utilises : EXERCICE", "EXERCICE", $"EXRCC_ID_DSRCS IN ({dossiers})", 600),
+            new CasCopie("courriers les plus utilises : ETABLISSEMENT", "ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})", 300),
+            new CasCopie("courriers les plus utilises : DILIGENCE_RCS", "DILIGENCE_RCS", $"DLGRC_ID_ACTRC IN ({actions})", 100),
+            new CasCopie("courriers les plus utilises : EVENEMENT_RCS", "EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN ({actions})", 200),
+            new CasCopie("courriers les plus utilises : ACTE_DEPOSE", "ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})", 200),
+            // L'attestation provisoire porte sur une AUTRE demande : celle dont le numero est la reference de son destinataire.
+            new CasCopie("courriers les plus utilises : demandes attestees", "DEMANDE", $"DMND_NUM_DEMANDE IN ({attestees})", 50),
+            new CasCopie("courriers les plus utilises : clients des demandes attestees", "EXPRIMER", $"X_EXPRM_ID_DMND IN (SELECT d.DMND_ID_DMND FROM dbo.DEMANDE AS d WHERE d.DMND_NUM_DEMANDE IN ({attestees}))", 50),
+        ];
+    }
+
+    /// <summary>
     /// LES AFFAIRES DES EDITIONS DES PROCESSUS EDIT_EPI, EDIT_INS, EDIT_EP, EDIT_EPRI, EDIT_PC ET ALL_INSCRIPTIONS_LOT2 du banc tests\EditionsCheck
     /// (ModelesHtmlProcessus.cs ; lot 10 du plan-e9308773, 19/12/2026) : la V3 y extrait le XML de donnees de chaque demande d'edition de la serie
     /// de editions.md (un modele RIG .html dont la fusion de la V3 sort identique a RIG v2), compare a celui que RIG v2 a pose en GED. Ces 188
@@ -733,38 +814,68 @@ public static class PreparationDonneesDev
             4448405, 4448509, 4448529, 4448552, 4448561, 4448563, 4448566, 4448567, 4448569, 4449440, 4449442, 4449460, 4450654, 4450874, 4451239,
             4451243, 4451510, 4451519, 4451618, 4451813, 4451866, 4453031, 4453076
             """;
+        return
+        [
+            // Pli 4427122 : l'index de l'ordonnance, sans le PDF du courrier historique.
+            new CasCopie("editions des processus de reference : VIDIGED_INDEX", "VIDIGED_INDEX", "VGIDX_ID_VGIDX = 278395", 1),
+            .. AffairesDesEditions("editions des processus de reference", editions, 1),
+        ];
+    }
+
+    /// <summary>Les editions <paramref name="editions"/> et les entites judiciaires de leurs demandes ; <paramref name="ampleur"/> multiplie les plafonds de lignes.</summary>
+    private static CasCopie[] AffairesDesEditions(string nom, string editions, int ampleur)
+    {
         var demandes = $"SELECT de.DMNED_ID_DMND FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED IN ({editions})";
         string Sequence(string code) => $"SELECT TRY_CONVERT(int, dd.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS dd " +
                                         $"WHERE dd.DSSDM_CODE_SEQUENCEUR = '{code}' AND dd.DSSDM_ID_DMND IN ({demandes})";
         var evenements = $"{Sequence("2V")} UNION SELECT TRY_CONVERT(int, e.EVNPR_ID_EVNPR) FROM dbo.EVENEMENT_PROCEDURE AS e JOIN dbo.DEMANDE_EDITION AS de " +
                          $"ON de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' AND de.DMNED_VALEUR_ID_SOURCE = e.EVNPR_NUMERO_SOURCE WHERE de.DMNED_ID_DMNED IN ({editions})";
+        // L'acte source d'une edition : un code d'entite et son NUMERO_SOURCE (la decision d'EDIT_DJ, la publicite d'EDIT_PUB, l'annonce d'EDIT_BODAC).
+        string Sources(string entites) => $"SELECT de.DMNED_VALEUR_ID_SOURCE FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_CODE_ENTITE_SOURCE IN ({entites}) AND de.DMNED_ID_DMNED IN ({editions})";
         var instances = $"{Sequence("2J")} UNION SELECT e.EVNPR_ID_INSTN FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
+        var principales = $"SELECT i.INSTN_ID_INSTN_INSTANCE_PRINCIPA FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances})";
         var pcs = $"{Sequence("2P")} UNION SELECT i.INSTN_ID_PRCLL FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}) " +
                   $"UNION SELECT e.EVNPR_ID_PRCLL FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
         var preventions = $"{Sequence("2R")} UNION SELECT i.INSTN_ID_PREVE FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}) " +
                           $"UNION SELECT e.EVNPR_ID_PREVE FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
+        // Une table liee a la PC ou a la prevention : un cas par lien. Un seul filtre avec un OU a pris 139 s sur RIG_DEV (DIRIGEANT_PC ; plus de neuf minutes pour
+        // BODACC), et l'union des deux y echoue (« the query processor ran out of internal resources », ENTOURAGE_PC), le 22/12/2026.
+        (string, string, int)[] DePcOuPrevention(string table, string prefixe, int lignes) =>
+            [(table, $"{prefixe}_ID_PRCLL IN ({pcs})", lignes), (table, $"{prefixe}_ID_PREVE IN ({preventions})", lignes)];
         (string Table, string Filtre, int Lignes)[] tables =
         [
             ("DEMANDE", $"DMND_ID_DMND IN ({demandes})", 200),
             ("DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({editions})", 200),
-            // Pli 4427122 : l'index de l'ordonnance, sans le PDF du courrier historique.
-            ("VIDIGED_INDEX", "VGIDX_ID_VGIDX = 278395", 1),
             ("DOSSIER_DEMANDE", $"DSSDM_ID_DMND IN ({demandes})", 2000),
             ("EVENEMENT_PROCEDURE", $"EVNPR_ID_EVNPR IN ({evenements})", 400),
             ("INSTANCE", $"INSTN_ID_INSTN IN ({instances})", 400),
+            ("INSTANCE", $"INSTN_ID_INSTN IN ({principales})", 100),
             ("PROCEDURE_COLLECTIVE", $"PRCLL_ID_PRCLL IN ({pcs})", 300),
             ("PREVENTION", $"PREVE_ID_PREVE IN ({preventions})", 100),
-            ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN ({instances})", 3000),
+            ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN ({instances} UNION {principales})", 3000),
+            ("DECISION_JUDICIAIRE", $"DCJDC_NUMERO_SOURCE IN ({Sources("'DECI_JUDICIAIRE', 'DECISION_JUD'")})", 200),
             ("CHEF_DEMANDE", $"CHFDM_ID_INSTN IN ({instances})", 3000),
             ("CHEF_DECISION", $"CHDCS_ID_CHFDM IN (SELECT c.CHFDM_ID_CHFDM FROM dbo.CHEF_DEMANDE AS c WHERE c.CHFDM_ID_INSTN IN ({instances}))", 3000),
             ("APPEL_AFFAIRE", $"APPAF_ID_INSTN IN ({instances})", 3000),
             ("INSTANCE_JUGE", $"JUGIN_ID_INSTN IN ({instances})", 1000),
             ("GERER_PC", $"GRRPC_ID_PREVE IN ({preventions})", 500),
-            ("DIRIGEANT_PC", $"DRGPC_ID_PRCLL IN ({pcs}) OR DRGPC_ID_PREVE IN ({preventions})", 2000),
-            ("ENTOURAGE_PC", $"ERGPC_ID_PRCLL IN ({pcs}) OR ERGPC_ID_PREVE IN ({preventions})", 2000),
-            ("ETABLISSEMENT_PC", $"ETBPC_ID_PRCLL IN ({pcs})", 2000),
+            .. DePcOuPrevention("DIRIGEANT_PC", "DRGPC", 2000),
+            .. DePcOuPrevention("ENTOURAGE_PC", "ERGPC", 2000),
+            .. DePcOuPrevention("ETABLISSEMENT_PC", "ETBPC", 2000),
+            // Ce que lisent les processus qui partent d'un acte (FluxActesJudiciaires.cs, conv-3072) : aucun ne suit par les liens d'une instance ou d'une PC.
+            ("PUBLICITE", $"PBLCT_ID_PBLCT IN ({Sequence("2U")}) OR PBLCT_NUMERO_SOURCE IN ({Sources("'PUBLICITE'")})", 100),
+            ("BODACC", $"BDCCR_ID_BDCRC IN ({Sequence("2C")})", 100),
+            ("BODACC", $"BDCCR_NUMERO_SOURCE IN ({Sources("'BODACC'")})", 100),
+            ("BODACC", $"BDCCR_ID_EVNPR IN (SELECT e.EVNPR_ID_EVNPR FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_PRCLL IN ({pcs}))", 400),
+            ("ETAPE_CALENDRIER", $"ETPCA_ID_INSTN IN ({instances})", 200),
+            ("ENCAISSEMENT", $"ENCMT_ID_ENCMT IN ({Sequence("5E")})", 50),
+            ("CREANCE_TRANSITOIRE", $"CRTRA_ID_CRTRA IN (SELECT i.INSTN_ID_CRTRA FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}))", 100),
+            ("ARTICLE_UTILISE", $"ARTUT_ID_AFFRE IN (SELECT i.INSTN_ID_AFFRE FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}))", 2000),
+            .. DePcOuPrevention("CHIFFRES_PC", "CHFPC", 200),
+            .. DePcOuPrevention("NOTE_PROCEDURE", "NTPRC", 1000),
+            ("ETRE_JUGE_COMM", $"ETJCM_ID_PREVE IN ({preventions})", 200),
         ];
-        return [.. tables.Select(t => new CasCopie($"editions des processus de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+        return [.. tables.Select(t => new CasCopie($"{nom} : {t.Table}", t.Table, t.Filtre, t.Lignes * ampleur))];
     }
 
     /// <summary>
@@ -1000,6 +1111,38 @@ public static class PreparationDonneesDev
     }
 
     /// <summary>
+    /// LES TEMOINS DE « NOUVELLE ORDONNANCE PRÉSIDENTIELLE » ET DE « SAISIR LE RÉSULTAT » (lot 2 du plan-9ec7f16d, 22/12/2026) : ce que RIG v2 a ecrit
+    /// pour le meme geste, a comparer a la V3 -- une OPE saisie (D2607700698, OPRAG 2026OP01093) et une OPE_TRIDIG acceptee (7028591) ; trois
+    /// MJUDS qui ne sont pas des renvois : un delibere D08 (D2608300602, 2026J00082), une astreinte rendue DCAASTREINTE (D2607801399) et une
+    /// decision seule RETROLNPAI (D2608301498). Parties, evenements, appels et decisions suivent l'instance. Et les tarifs OPREQ de la
+    /// facture d'une ordonnance (18-, 26-...), leur correspondance de periode et leurs composants, coupes a la copie du 01/12 ; ceux du changement de juge
+    /// (CHGTJC) et les articles des evenements, en entier (CEP_ARTICLE : 200 des 704 lignes dans la copie, NJCCHJC absent -- pas de facture).
+    /// </summary>
+    private static CasCopie[] OrdonnancesEtResultatsDeReference()
+    {
+        const string instances = "497575, 498019, 497353, 488962, 492523", demandes = "7021723, 7028591, 7029169, 7023741, 7030030";
+        const string tarifs = "SELECT a.ARTCL_ID_ARTCL FROM dbo.ARTICLE a WHERE a.ARTCL_CODE_ARTICLE_RIG LIKE '%OPREQ%' OR a.ARTCL_CODE_ARTICLE_RIG LIKE '%CHGTJC' OR a.ARTCL_CODE_ARTICLE_RIG IN ('822', '802')";
+        const string composants = $"SELECT c.X_ARTCP_ID_ARTCL_FILS FROM dbo.ARTICLE_COMPOSITION c WHERE c.X_ARTCP_ID_ARTCL_PERE IN ({tarifs})";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("INSTANCE", $"INSTN_ID_INSTN IN ({instances})", 5),
+            ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN ({instances})", 15),
+            ("APPEL_AFFAIRE", $"APPAF_ID_INSTN IN ({instances})", 15),
+            ("EVENEMENT_PROCEDURE", $"EVNPR_ID_INSTN IN ({instances})", 40),
+            ("COMPOSITION", "CMPST_ID_ADNC IN (28396, 28625)", 10),
+            ("DEMANDE", $"DMND_ID_DMND IN ({demandes})", 5),
+            ("DOSSIER_DEMANDE", $"DSSDM_ID_DMND IN ({demandes})", 20),
+            ("DEMANDE_EDITION", $"DMNED_ID_DMND IN ({demandes})", 30),
+            ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT d.DMND_NUM_DEMANDE FROM dbo.DEMANDE d WHERE d.DMND_ID_DMND IN ({demandes}))", 5),
+            ("ARTICLE", $"ARTCL_CODE_ARTICLE_RIG LIKE '%OPREQ%' OR ARTCL_CODE_ARTICLE_RIG LIKE '%CHGTJC' OR ARTCL_ID_ARTCL IN ({composants})", 200),
+            ("ARTICLE_COMPOSITION", $"X_ARTCP_ID_ARTCL_PERE IN ({tarifs})", 300),
+            ("ARTICLE_CORRESP", "ARTCO_REGROUPEMENT LIKE 'R-OPREQ%' OR ARTCO_REGROUPEMENT LIKE '%CHGTJC'", 60),
+            ("CEP_ARTICLE", "1 = 1", 1500),
+        ];
+        return [.. tables.Select(t => new CasCopie($"ordonnances et resultats d'audience de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>
     /// CONTESTATIONS DU JUGE-COMMISSAIRE A RENDRE, AVEC LEUR CABINET (lot 6 du plan-2e5c5f29, 22/12/2026) : les 15 contestations JRJC sans decision
     /// de la copie n'avaient aucun appel (10 de 2005, appels absents de la copie ; 5 creees dans la V3) -- « Ordonnances du juge-commissaire »
     /// les montrait toutes « sans cabinet », son filtre « Juge-commissaire du cabinet » vide. RIG_DEV (22/12/2026, lecture seule) : 495 des 538
@@ -1161,6 +1304,7 @@ public static class PreparationDonneesDev
             .. RelancesDesComptes(),
             .. ModelesHtmlDeReference(),
             .. ModelesHtmlProcessusDeReference(),
+            .. CourriersLesPlusUtilises(),
             .. FacturesDeReference(),
             .. BordereauxDeReference(),
             .. KbisDeReference(),
@@ -1170,6 +1314,7 @@ public static class PreparationDonneesDev
             .. ProcedureEtInscription(),
             .. DossierDuDebiteurEntier(),
             .. OrdonnancesPresidentAFacturer(),
+            .. OrdonnancesEtResultatsDeReference(),
             .. ContestationsJugeCommissaireACabinet(),
         ],
         Grappes = [new("dossiers des demandes qui attendent", "DOSSIER_RCS", DossiersQuiAttendent, DossierEntier())],

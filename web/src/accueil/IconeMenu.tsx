@@ -199,6 +199,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_MDIL: 'liste-cochee',
   PROC_REPRIPM: 'reprise',
   PROC_IMMATSEC: 'tour',
+  PROC_IMMATAC: 'poignee-de-main',
   PROC_RCS_RAPP: 'echange',
   PROC_RETIQ1: 'etiquettes',
   // DCA
@@ -230,6 +231,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_XAFF: 'feuille-plus',
   PROC_CJUD: 'liste-plus',
   PROC_MJUD: 'carre-stylo',
+  PROC_OPE: 'marteau',
   PROC_MESIN: 'chronometre',
   PROC_GEDJUD: 'archive',
   PROC_VTRID: 'portable',

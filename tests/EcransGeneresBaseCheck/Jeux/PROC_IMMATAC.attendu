@@ -1,0 +1,4 @@
+# Les demandes IAC de PROC_IMMATAC.sql, à saisir d'abord, la plus récente en tête. Refus de lecture : 9030008 supprimée (jumeau 9030005) ; les A1_C, A1_T et I1 de
+# PROC_IMMATPP.sql n'y sont pas (écran « Immatriculation d'un commerçant »).
+NEGOCE Paul | Demande D2690300005 · reçue le {J-1} | Guichet | AFaire | []
+COURTIER Ida | Demande D2690300006 · reçue le {J-2} | Guichet | AFaire | []

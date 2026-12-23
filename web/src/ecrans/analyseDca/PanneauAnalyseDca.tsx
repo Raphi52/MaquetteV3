@@ -136,7 +136,7 @@ const TeinteSynthese: Record<keyof typeof LibelleSynthese, Teinte> = { PretAVali
 const OrdreThemes = ['Cohérence des pièces', 'Signature', 'Confidentialité', 'Contrôle dossier', 'Exercices']
 
 /** L'etat RIG v2 de la demande du flux (v2.ETAT_DEMANDE). */
-const EtatDemande: Record<string, string> = {
+export const EtatDemande: Record<string, string> = {
   A: 'arrivée', Q: 'qualifiée', R: 'réservée', I: 'interrompue', W: 'en attente', N: 'réclamée', V: 'validée', T: 'terminée', O: 'refusée',
 }
 

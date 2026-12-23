@@ -52,6 +52,7 @@ public static class PerimetreProfil
         ["PROC_DEPOTJUD"] = Jud, ["PROC_DEP"] = Jud, ["PROC_DEPPCM"] = Jud,
         ["PROC_VJUD"] = Jud,
         ["PROC_ACTEUR_JUD"] = Jud,
+        ["PROC_OPE"] = Jud, // lot 2 du plan-9ec7f16d (22/12/2026)
         ["PROC_MJUD"] = Jud, ["PROC_MPC"] = Jud, ["PROC_CHM"] = Jud, // CHM : refait au lot 8 du plan-72560f4a (19/12/2026)
         ["PROC_GESTAUDS"] = Jud, ["PROC_COMPO"] = Jud,
         ["PROC_PREAUD"] = Jud, ["PROC_GCONV"] = Jud, ["PROC_MPCS"] = Jud,

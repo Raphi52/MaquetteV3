@@ -68,9 +68,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     PROC_CHJCM.cs:252-261) : la decision, la PC, l'ancien et le nouveau juge, « JCT » ou « JCS », l'auteur et la date.
 /// TRACE : famille « affaire », « a cree », par ordonnance ; la facture ou les frais tarifes (famille « facture »).
 ///
-/// NON REPRIS (nommes ; le message le dit) : le courriel a la hotline d'une facture en erreur (dite au compte rendu) ; les mots directeurs de
-/// l'instance (GenererMotDirecteur, :232-238) ; le rapport Excel archive dans le repertoire commun (_GenererRapport, :327-361) ; le
-/// greffier de la decision (DCJDC_ID_GRASS : l'ecran ne le saisit pas) ; l'ecriture des parametres de l'etape Paramètres (Sauver,
+/// COMPARE A RIG v2 (lot 2 du plan-9ec7f16d, 22/12/2026) : le geste rejoue sur la PC 2022RJ0260 de la copie, colonne par colonne avec la demande
+/// 6724430 du 01/07/2025. Manquaient, ajoutes : le texte de l'acte, la presentation « A » des parties, le sens general et le greffier de la
+/// decision, le dossier 2W de la demande, les numeros et le destinataire de l'edition, les mots directeurs.
+/// NON REPRIS (nommes ; le message le dit) : le courriel a la hotline d'une facture en erreur (dite au compte rendu) ; le rapport Excel archive dans le repertoire commun (_GenererRapport, :327-361) ; l'ecriture des parametres de l'etape Paramètres (Sauver,
 /// ChangementJugeParametres.cs:304-315) -- un parametre envoye different du reglage est refuse.
 /// </summary>
 internal sealed class EcrivainChangementJuge : IEcrivainEcran
@@ -87,7 +88,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
 
     internal const string ChampCodeAffaire = "Code affaire", ChampModeFacturation = "Mode de facturation", ChampNouveauJuge = "Nouveau juge-commissaire",
                           ChampDateActe = "Date de l'acte", ChampTypeDecision = "Type de décision", ChampDatePrevue = "Date prévue",
-                          ChampJugeDecision = "Juge de la décision", ChampNatureGed = "Nature doc GED", ChampDeposantGed = "Nom déposant GED";
+                          ChampJugeDecision = "Juge de la décision", ChampGreffierDecision = "Greffier de la décision", ChampNatureGed = "Nature doc GED", ChampDeposantGed = "Nom déposant GED";
 
     /// <summary>Les reglages du processus (ChangementJugeParametres.cs:14-17).</summary>
     internal const string ParamCivilite = "DEMANDEUR_SO_CIVILITE", ParamDesignation = "DEMANDEUR_SO_DESIGNATION",
@@ -168,6 +169,11 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         Juge? jugeDecision = null;
         if (S(SectionDecision, ChampJugeDecision).Length > 0 && (jugeDecision = await JugeSaisiAsync(geste, S(SectionDecision, ChampJugeDecision), ct)) is null)
             return IssueGeste.Refuser($"« {ChampJugeDecision} » : aucun juge de la base du greffe ne répond seul à « {S(SectionDecision, ChampJugeDecision)} ».");
+        // Le greffier de la decision (OPE_DECISION_JUDICIAIRE._GreffierChanged ; DCJDC_ID_GRASS, Ordonnance.cs:283).
+        int? greffierDecision = null;
+        if (S(SectionDecision, ChampGreffierDecision) is { Length: > 0 } abregeGreffier
+            && (greffierDecision = await InjonctionsIsurv.PersonneAsync(geste, "ref.GreffierAssermente", "Id", "Abrege", "EstActif", abregeGreffier, ct)) is null)
+            return IssueGeste.Refuser(IssueGeste.Champ(SectionDecision, ChampGreffierDecision, $"« {abregeGreffier} » n'est pas un greffier assermenté actif de la base du greffe."));
 
         // 5. et 6. Les PC : dans la recherche, sans erreur ni attente ; les verrouillees sont sautees.
         var aTraiter = new List<Pc>();
@@ -211,6 +217,9 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         if (refusMere is not null) return IssueGeste.Refuser(refusMere);
         var parametre = await EditionsV2.ParametreAsync(geste, parametreEdition, ct);
         var signatureDemat = await SignatureDematAsync(geste, jugeDecision, codeAffaire.TypeInstance, ct);
+        // Le sens general du type accepte ou rejete (DecisionJudiciaire.CreateDecisionJudiciaire ; ACCTT sur les 1 660 ordonnances depuis 2025).
+        var sensGeneral = await RelancesRsurv.Scalaire(geste, "SELECT R_TYPEDECISI_ACCEPTE FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
+                                                       new SqlParameter("@t", typeDecision)) is bool accepte ? accepte ? "ACCTT" : "REJTT" : null;
         var auteur = await AuteurAsync(geste, ct);
         var traces = new List<TraceGeste>();
         var roles = new List<string>();
@@ -229,13 +238,14 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
             await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_ID_PRCLL = @pc WHERE INSTN_ID_INSTN = @i", ct,
                 new SqlParameter("@pc", pc.Id), new SqlParameter("@i", instance.Id));
             await CompleterDefendeursAsync(geste, instance.Id, defendeurs, ct);
+            await CompleterInstanceAsync(geste, instance.Id, parametres.Value.Acte, dateActe, ct);
 
             // La decision (Ordonnance.cs:274-283 ; les valeurs du constructeur comme EcrivainMiseAuPointChambres).
             var numeroSourceDecision = Guid.NewGuid().ToString().ToUpperInvariant();
             var idDecision = await geste.InsererAsync("v2.DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC", new Dictionary<string, object?>
             {
                 ["DCJDC_ID_INSTN"] = instance.Id, ["DCJDC_NUM_ORDRE"] = (short)1, ["DCJDC_TYPE_DECISION"] = typeDecision, ["DCJDC_DATE_PREVUE"] = datePrevue,
-                ["DCJDC_NUMERO_SOURCE"] = numeroSourceDecision, ["DCJDC_ID_JUG"] = jugeDecision?.Id,
+                ["DCJDC_NUMERO_SOURCE"] = numeroSourceDecision, ["DCJDC_ID_JUG"] = jugeDecision?.Id, ["DCJDC_ID_GRASS"] = greffierDecision, ["DCJDC_SENS_GENERAL"] = sensGeneral,
                 ["DCJDC_AVEC_PIECE_NUMERISE"] = true, ["DCJDC_NATURE_DOC_GED"] = S(SectionDecision, ChampNatureGed),
                 ["DCJDC_TYPE_DEPOSANT_GED"] = "AUTRE", ["DCJDC_NOM_DEPOSANT_GED"] = S(SectionDecision, ChampDeposantGed),
                 ["DCJDC_CAT_DECISION"] = "I", ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_RESSORT"] = "0", ["DCJDC_AVANT_DIRE_DROIT"] = "0",
@@ -261,11 +271,16 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
                 new EditionsV2.ObjetDemande(idAffaire, instance.NomCourant, instance.NumRole, numeros, VerrouDemandeV2.SequenceurInstance,
                                             instance.Id.ToString(CultureInfo.InvariantCulture)), ct);
             if (refusDemande is not null) return IssueGeste.Refuser(refusDemande);
-            await EditionsV2.LierAsync(geste, idDemande, idMere, [(DepotsPcV2.SequenceurPc, pc.Id.ToString(CultureInfo.InvariantCulture))], ct);
+            await EditionsV2.LierAsync(geste, idDemande, idMere, [(DepotsPcV2.SequenceurPc, pc.Id.ToString(CultureInfo.InvariantCulture)),
+                (EtapesInstanceV2.SequenceurDecision, idDecision.ToString(CultureInfo.InvariantCulture))], ct);
             foreach (var e in aDeposer) await EditionsEvenementV2.DeposerAsync(geste, idDemande, e, ct);
             if (parametre is not null)
             {
-                var idEdition = await EditionsV2.DemandeEditionAsync(geste, idDemande, parametre, null, "INSTANCE", numeroSourceDecision, null, null, ct);
+                var idEdition = await EditionsV2.DemandeEditionAsync(geste, idDemande, parametre, null, "INSTANCE", numeroSourceDecision, null, null, ct,
+                    new Dictionary<string, object?>
+                    {
+                        ["DMNED_LES_NUMEROS"] = instance.NumRole, ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE", ["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne,
+                    });
                 if (signatureDemat)
                     await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0 WHERE DMNED_ID_DMNED = @e", ct, new SqlParameter("@e", idEdition));
             }
@@ -313,6 +328,8 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
                 }
             }
 
+            await MotsDirecteursV2.GenererAsync(geste, instance.Id, ct); // Ordonnance.GenererMotDirecteur (:232-238)
+
             // Le changement en attente (PROC_CHJCM.cs:252-261).
             await geste.InsererAsync("v2.ETRE_JUGE_COMM_EN_ATTENTE", "ETJCMA_ID_ETJCMA", new Dictionary<string, object?>
             {
@@ -333,8 +350,22 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
                       (editions == 0 ? "" : editions == 1 ? " ; 1 édition dans la file des éditions" : $" ; {editions} éditions dans la file des éditions") + "." +
                       (bloquees.Count == 0 ? "" : $" Non traitée{(bloquees.Count > 1 ? "s" : "")}, bloquée{(bloquees.Count > 1 ? "s" : "")} : {string.Join(" ; ", bloquees)}.") +
                       (factures.Count == 0 ? "" : $" Facturation : {string.Join(" ; ", factures)}.") +
-                      " Les mots directeurs et le rapport Excel ne sont pas repris par la V3.";
+                      " Le rapport Excel n'est pas repris par la V3.";
         return IssueGeste.Ecrit(message, [.. aTraiter.Select(p => p.Id.ToString(CultureInfo.InvariantCulture))], [.. traces]);
+    }
+
+    /// <summary>Le texte de l'acte (« saisine d'office du 01/07/2025 » : le developpe du code d'acte et sa date) et la presentation « A » des parties,
+    /// que la creation commune ne pose pas (Instance.Sauve et Partie : les 1 660 instances de changement de juge de RIG_DEV depuis 2025).</summary>
+    private static async Task CompleterInstanceAsync(GesteEnCours geste, int idInstance, string acte, DateTime dateActe, CancellationToken ct)
+    {
+        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_TEXTE_ACTE")
+            && (await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_ACTE_PROCE", ct)).Contains("R_CODEACTEPR_DEVELOPPE_EDIT"))
+            await geste.EcrireAsync("""
+                UPDATE v2.INSTANCE SET INSTN_TEXTE_ACTE = (SELECT NULLIF(LTRIM(RTRIM(R_CODEACTEPR_DEVELOPPE_EDIT)), '') + ' du ' + @d FROM v2.CODE_ACTE_PROCE
+                                                           WHERE R_CODEACTEPR_VALEUR = @a) WHERE INSTN_ID_INSTN = @i
+                """, ct, new SqlParameter("@d", FormeLigne.Date(dateActe)), new SqlParameter("@a", acte), new SqlParameter("@i", idInstance));
+        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct)).Contains("PRT_MODE_PRESENTATION"))
+            await geste.EcrireAsync("UPDATE v2.PARTIE SET PRT_MODE_PRESENTATION = 'A' WHERE PRT_ID_INSTN = @i AND PRT_MODE_PRESENTATION IS NULL", ct, new SqlParameter("@i", idInstance));
     }
 
     private static int? Entier(string s) => int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;

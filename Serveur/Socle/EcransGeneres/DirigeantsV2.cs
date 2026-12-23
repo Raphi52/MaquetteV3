@@ -23,7 +23,10 @@ internal static class DirigeantsV2
     /// <summary>Un dirigeant personne morale saisi : sa fonction (code de RIG v2), sa denomination, sa forme (code), son SIREN, son siege ; son
     /// representant permanent, facultatif.</summary>
     internal sealed record DirigeantPm(string Fonction, string Denomination, string Forme, string? Siren, string Voie, string CodePostal, string Commune,
-                                       Representant? Representant);
+                                       Representant? Representant, int? Rang = null);
+
+    /// <summary>Le rang, facultatif, d'un dirigeant personne morale parmi tous les dirigeants (DRGNT_NUM_ORDRE) ; vide : après les personnes physiques.</summary>
+    internal const string ColonneRang = "Rang";
 
     /// <summary>Le representant permanent d'un dirigeant personne morale (REPRESENTANT_PM : son identite et son domicile).</summary>
     internal sealed record Representant(string Civilite, string Nom, string Prenoms, DateTime Naissance, string Lieu, string Nationalite,
@@ -88,10 +91,16 @@ internal static class DirigeantsV2
                 Rouge($"le code postal du siège « {l[ColonneSiegeCp]} » doit compter cinq chiffres.");
                 refusee = true;
             }
+            int? rang = null;
+            if (l[ColonneRang].Length > 0)
+            {
+                if (int.TryParse(l[ColonneRang], out var saisi) && saisi > 0) rang = saisi;
+                else { Rouge($"le rang « {l[ColonneRang]} » doit être un nombre (1 pour le premier dirigeant)."); refusee = true; }
+            }
             if (refusee) continue;
             rangs[l.Rang] = lus.Count;
             lus.Add(new DirigeantPm(l[ColonneFonction].ToUpperInvariant(), l[ColonneDenomination], l[ColonneForme].ToUpperInvariant(), siren.Length > 0 ? siren : null,
-                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null));
+                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang));
         }
         foreach (var l in ListeSaisie.Lire(texteRepresentants, etape, champRepresentants, erreurs))
         {

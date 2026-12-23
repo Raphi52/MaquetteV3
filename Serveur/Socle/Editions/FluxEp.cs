@@ -18,6 +18,7 @@ internal static class FluxEp
         await x.OrganesPcAsync(x.Tete("2P"));
         await x.EtablissementsAsync(x.Tete("2P"));
         await x.EvenementsPcAsync(x.Tete("2P"));
+        await x.ChiffresPcAsync(x.Tete("2P"));
         await x.DirigeantsAsync("Affichage Dirigeant PC", "DRGPC_ID_PRCLL", x.Tete("2P"));
         await x.InstanceAsync(x.Tete("2J"), ecriteSansInstance: true);
         await x.DestinataireAsync();

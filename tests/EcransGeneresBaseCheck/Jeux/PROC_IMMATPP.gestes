@@ -158,3 +158,18 @@ proposition: Établissement principal › Date de début d'activité = 2026-11-2
 proposition: Établissement principal › NIC = 00014
 proposition: Activité › Activité déclarée = Livraison de repas à domicile.
 proposition: Activité › Code NAF = 5320Z
+---
+# A1_T a. Un transfert saisi sans ses champs d'origine : tous en rouge ; et un champ de transfert sur une création (bloc suivant). Jumeau : le bloc A1_T (Apres).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (A1_T) = true
+valeur: Dossier RCS › EIRL d'un non-commerçant (I1) = true
+resultat: refuse
+erreur: Transfert depuis un autre ressort › Immatriculation par transfert (A1_T) = Une formalité est un transfert (A1_T) ou une EIRL (I1), pas les deux : décochez « Immatriculation par transfert (A1_T) » ou « EIRL d'un non-commerçant (I1) ».
+---
+# A1_T b. La demande est une création : sa case « transfert » cochée est refusée, en rouge.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690300007
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (A1_T) = true
+resultat: refuse
+erreur: Transfert depuis un autre ressort › Immatriculation par transfert (A1_T) = La demande n'est pas un transfert (A1_C) : décochez « Immatriculation par transfert (A1_T) », ou validez une demande de transfert (A1_T).
