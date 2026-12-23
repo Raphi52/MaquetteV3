@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DES COMMANDES D'INFOGREFFE (lot 20 du plan-9ec7f16d) : les classes de RIG v2 qui lisent le fichier COWE_DEMANDE_COMMANDE, en
+       tirent un flux par document et ecrivent COWE_REPONSE_COMMANDE, compilees TELLES QUELLES depuis ses sources, sous .NET Framework 4.8 :
+         - Edi\DLL\EdiClassXSD\EdiCmdWeb\cowe_demande_commande.cs, cowe_demande_commande_extention.cs, cowe_reponse_commande.cs ;
+         - Outils\AmiDLL\AmiSystem\AmiSerialisation.cs (lecture et ecriture du XML) ;
+         - Edi\DLL\EdiTools\Extelia\ExteliaTools.cs (le numero de gestion).
+       ProgrammeInfogreffe.cs ne fait que les appeler. Construit et joue par CommandesWebCheck (BaseReceptionInfogreffe.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleInfogreffe</AssemblyName>
+    <RootNamespace>OracleInfogreffe</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0414;CS0649;CS0169;CS0105</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="ProgrammeInfogreffe.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiClassXSD\EdiCmdWeb\cowe_demande_commande.cs" Link="V2\cowe_demande_commande.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiClassXSD\EdiCmdWeb\cowe_demande_commande_extention.cs" Link="V2\cowe_demande_commande_extention.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiClassXSD\EdiCmdWeb\cowe_reponse_commande.cs" Link="V2\cowe_reponse_commande.cs" />
+    <Compile Include="$(SourcesV2)\Outils\AmiDLL\AmiSystem\AmiSerialisation.cs" Link="V2\AmiSerialisation.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiTools\Extelia\ExteliaTools.cs" Link="V2\ExteliaTools.cs" />
+  </ItemGroup>
+
+</Project>

@@ -30,11 +30,12 @@ void Note(string quoi) => Console.WriteLine("NOTE : " + quoi);
 
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 
-// RIGV3_CW_SEUL=requisitions, guichet ou types : cette partie seule, pour travailler dessus (le banc entier prend plus de cinq minutes).
+// RIGV3_CW_SEUL=requisitions, guichet, types ou infogreffe : cette partie seule, pour travailler dessus (le banc entier prend plus de cinq minutes).
 if (Environment.GetEnvironmentVariable("RIGV3_CW_SEUL") is { Length: > 0 } seul)
 {
     if (seul == "guichet") await BancGuichet.JouerAsync(Exiger, racine);
     else if (seul == "types") await BancTypesRecus.JouerAsync(Exiger, Note);
+    else if (seul == "infogreffe") await BancReceptionInfogreffe.JouerAsync(Exiger, Note, racine);
     else await BancRequisitions.JouerAsync(Exiger, Note, racine);
     return echecs.Count == 0 ? 0 : 1;
 }
@@ -1012,6 +1013,9 @@ await BancRequisitions.JouerAsync(Exiger, Note, racine);
 
 // ============================================================ 14. CHAQUE TYPE DE COMMANDE REÇU, JOUÉ SUR LA COPIE DE DEV (BaseTypesRecus.cs, même lot)
 await BancTypesRecus.JouerAsync(Exiger, Note);
+
+// ============================================================ 15. LES COMMANDES D'INFOGREFFE REÇUES SANS RIG v2 (BaseReceptionInfogreffe.cs, lot 20 du même plan)
+await BancReceptionInfogreffe.JouerAsync(Exiger, Note, racine);
 
 Console.WriteLine();
 if (echecs.Count == 0)
