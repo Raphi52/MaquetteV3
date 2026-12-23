@@ -5,6 +5,7 @@ using Microsoft.Data.SqlClient;
 using RecopieTransfertCheck;
 using RigV3.Base;
 using RigV3.Repetition;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.Greffes;
@@ -131,7 +132,9 @@ var sansRegle = catalogueRigDev.Tables.Keys.Count(t => !reglesServeur.Regles.Any
 Reste($"REC-001 T03 sur une base entiere : RIG_DEV a {sansRegle} tables sans regle ; le moteur refuse donc de la transferer tant que la story de chacune " +
       "n'a pas declare sa regle (telle quelle ou colonne par colonne) dans Serveur\\Recopie — c'est la regle de T03, la liste est imprimee au refus");
 
-var entieres = reglesServeur.Regles.Where(r => r.Sorte == SorteRegle.Reprise).Select(r => r.Table).Append("CATEGORIE").ToList();
+// Et les listes de codes du modele neuf : la preparation des donnees de dev, plus bas, importe ses tables, et une ligne au code absent de sa liste refuserait l'import.
+var entieres = reglesServeur.Regles.Where(r => r.Sorte == SorteRegle.Reprise).Select(r => r.Table).Append("CATEGORIE")
+    .Concat(ModeleNeuf.Tables.Where(t => t.EstListe || t.Schema == "ref").Select(t => t.V2)).ToList();
 var extraits = new Dictionary<string, string>
 {
     ["AFFAIRE"] = "SELECT TOP (3000) * FROM dbo.AFFAIRE ORDER BY AFFRE_ID_AFFRE DESC",

@@ -17,6 +17,7 @@ using RigV3.Serveur.Recopie;
 //     se lisent dans la copie ET dans la base V3 (une demande creee dans l'application) ; une ligne nee apres la photo n'entre pas, sauf le
 //     parent qu'une ligne exige ; une ligne dont l'application a pris l'identifiant entre dans la copie mais pas dans la base V3, qui la note
 //     rejetee ; celle qui la vise y entre avec ce lien vide et note ;
+//     de meme pour un numero que l'application a donne dans une table neuve (rcs.Depot) ;
 //     l'annotation d'une fiche, une demande et une preference changees dans la base V3 restent ; les cles de la copie sont toujours verifiees.
 //  4. Un second passage n'ajoute rien ; sans l'imposer, il n'est meme pas joue.
 //  4 bis. L'IMPORT D'UN JEU ELARGI (lot 25 du plan-ed72ac5b, 23/12/2026), avec les vraies regles du serveur : importe avant l'elargissement, complete apres ; les
@@ -205,7 +206,9 @@ try
         var voulues = await Lignes(source.Connexion, $"SELECT ACTRC_ID_ACTRC, ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS = {d} AND ACTRC_ID_ACTRC <> {actionNeuve} ORDER BY 1");
         var (enCopie, enV3) = (await Lignes(copie, $"SELECT ACTRC_ID_ACTRC, ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS = {d} ORDER BY 1"),
                                await Lignes(v3, $"SELECT Id, IdDepot FROM rec.ActionRegistre WHERE IdDossier = {d} ORDER BY 1"));
-        Exiger(voulues.Count >= 12 && voulues.SequenceEqual(enCopie) && voulues.SequenceEqual(enV3),
+        // Le numero du depot neuf est celui d'un depot que l'application a cree dans rcs.Depot : garde, le lien rattacherait l'action a ce depot-la.
+        var voulues3 = voulues.Select(l => l == $"{modele}|{depotNeuf}" ? $"{modele}|" : l);
+        Exiger(voulues.Count >= 12 && voulues.SequenceEqual(enCopie) && voulues3.SequenceEqual(enV3),
             $"le dossier {d}, dont une demande attend dans {(d == attendu ? "la copie" : "la base V3 seule")} : {voulues.Count} actions dans la source, {enCopie.Count} dans la copie, {enV3.Count} dans la base V3, les memes");
     }
     Exiger(await Nombre(source.Connexion, $"SELECT COUNT(*) FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = {actionNeuve}") == 1
@@ -224,6 +227,9 @@ try
         $"la demande {prise}, dont l'application a pris l'identifiant, entre dans la copie ; la base V3 garde celle de l'application et la note rejetee ({string.Join(", ", rejets)}) ; " +
         $"la {fille}, qui la visait, y entre avec ce lien vide et note ({string.Join(", ", liensVides)}) ; copie {string.Join(", ", demandesCopie)} ; " +
         $"V3 {string.Join(", ", demandesV3)} ; DEMANDE au bilan {bilan.Tables.SingleOrDefault(t => t.Table == "DEMANDE")}");
+    var lienPris = await Lignes(v3, $"SELECT IdV2, Valeur, Cause FROM rec.LienCasse WHERE TableV2 = 'ACTION_RCS' AND Colonnes = 'ACTRC_ID_DPTRC' AND Valeur = N'{depotNeuf}'");
+    Exiger(lienPris.SequenceEqual([$"{modele}|{depotNeuf}|sans equivalent dans la V3"]),
+        $"l'action {modele} vise le depot {depotNeuf}, un numero que l'application a donne a un depot a elle dans rcs.Depot : elle entre avec ce lien vide, et note ({string.Join(", ", lienPris)})");
     var correspondances = await Nombre(v3, $"SELECT COUNT(*) FROM rec.Correspondance k JOIN rec.ActionRegistre a ON k.TableV3 = 'rec.ActionRegistre' AND k.IdV3 = CONVERT(nvarchar(200), a.Id) WHERE a.IdDossier = {attendu}");
     Exiger(correspondances == avantPhoto && bilan.Copie == bilan.V3 + 1 && bilan.V3 > 0,
         $"chaque action a sa correspondance ({correspondances} sur {avantPhoto}) ; {bilan.Copie} lignes ajoutees a la copie, {bilan.V3} a la base V3");

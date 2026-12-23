@@ -153,7 +153,8 @@ Les garanties, chacune jouée par `.\tests.ps1 CompleterCopie` (bases jetables, 
 - **la copie est une photo** : une ligne née dans RIG_DEV après elle n'entre pas, sauf le parent qu'une ligne exige ;
 - **un identifiant déjà pris n'est jamais partagé** : l'application numérote ses lignes à la suite de la copie, RIG_DEV a donné les
   mêmes numéros à d'autres. Une telle ligne entre dans la copie, pas dans la base V3, qui la note dans `rec.Rejet` ; une ligne qui la
-  vise entre avec ce lien vide, noté dans `rec.LienCasse` (« sans equivalent dans la V3 »). Le script les compte.
+  vise entre avec ce lien vide, noté dans `rec.LienCasse` (« sans equivalent dans la V3 »). Le script les compte. De même pour un numéro que
+  l'application a donné dans une table du modèle neuf (`rcs.Dossier`, `rcs.Depot`…), que les tables encore en `v2` visent par le numéro V2.
 
 **Les tables du modèle neuf suivent, au même appel** (2026-12-23, `Serveur\Import\LignesEnPlace.cs` ; `modele-v3/regles.md` § 14) : les lignes ajoutées
 à la copie entrent dans les tables déjà importées, puis les tables nouvelles. **Un import refusé arrête `donnees-dev.ps1`** (code non nul, la raison en
