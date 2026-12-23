@@ -326,7 +326,7 @@ internal static class CreationPcV2
 
         // LES DIRIGEANTS.
         var colDir = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct);
-        if (colDir.Count > 0 && (await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT", ct)).Count > 0)
+        if (colDir.Count > 0)
         {
             var lignes = new List<Dictionary<string, object?>>();
             var creerPP = false;

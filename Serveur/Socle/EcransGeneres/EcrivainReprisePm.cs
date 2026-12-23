@@ -45,7 +45,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      dans tous les cas, ligne RBE ou non : le libellé du processus vise ces personnes morales (MODELE_PROCESSUS 1321, « Reprendre un dossier
 ///      personne morale 1 », le « 1 » de isPM1). Non mesuré dans RIG_DEV : le nombre de reprises validées sur un dossier d'un autre type ;
 ///   3. la radiation : signalée en avertissement, pas refusée (voir la mesure ci-dessus) ;
-///   4. l'historique RBE de la demande reçue : une demande qui porte des lignes v2.RBE_DATA (RBE_DATA.idDmnd, la clé que lit
+///   4. l'historique RBE de la demande reçue : une demande qui porte des lignes rcs.DeclarationRbe (RBE_DATA.idDmnd, la clé que lit
 ///      RbeData.GetRbeDatas, Outils\DLL\RigMetier\Beneficiaire_Effectif\RbeData.cs:16-19) est REFUSÉE, son champ en rouge : RIG v2 y charge
 ///      les bénéficiaires à valider (ULT_RBEHISTO.cs:41-96), la V3 ne le fait pas (voir NON REPRIS), et la valider ici les perdrait sans le dire.
 ///

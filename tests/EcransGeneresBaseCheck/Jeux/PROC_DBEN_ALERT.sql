@@ -16,6 +16,8 @@ INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImma
     (1801302, 1801302, 'B1', '2026B81302', '518013020', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0, DATEADD(DAY, -30, @aujourdhui));
 SET IDENTITY_INSERT rcs.Dossier OFF;
 
+-- Les motifs que « Terminer le signalement » ecrit, comme l'import les pose dans tout greffe.
+INSERT INTO rcs.MotifDivergence (Code, Libelle, EstAccepte) VALUES ('DPABSBE', N'Divergence déjà portée (Absence BE)', 1), ('DPDOUBLON', N'Divergence déjà portée (Doublon)', 1);
 INSERT INTO rcs.TypeDivergence (Code, Libelle) VALUES ('DIV18A', N'Bénéficiaire absent'), ('DIV18B', N'Date de naissance différente');
 SET IDENTITY_INSERT rcs.Divergence ON;
 INSERT INTO rcs.Divergence (Id, IdDossier, Demandeur, CreeLe, Statut) VALUES

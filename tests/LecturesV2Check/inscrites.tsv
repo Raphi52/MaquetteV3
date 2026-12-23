@@ -60,7 +60,6 @@ Serveur/Socle/Demandes/LectureDemande.cs	ETAT_DEMANDE	1	cfbaa5d3
 Serveur/Socle/Demandes/LectureDemande.cs	LIGNE_RAPP_GENE	1	cfbaa5d3	
 Serveur/Socle/Demandes/LectureDemande.cs	VENTILATION	1	cfbaa5d3	
 Serveur/Socle/EcransGeneres/CreationV2.cs	CHEF_DEMANDE	1	e67b938f	
-Serveur/Socle/EcransGeneres/EcrivainImmatriculation.cs	FONCTION_DIRIGEANT	1	f2fddf42	
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs	DECISION_JUDICIAIRE	1	e67b938f	
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs	INSTANCE	1	e67b938f	
 Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs	DOSSIER_DEMANDE	1	e67b938f	
@@ -131,9 +130,7 @@ Serveur/Socle/Editions/FluxEtapesJudiciaires.cs	NOTE_PROCEDURE	1	198ff225	conv-3
 Serveur/Socle/Editions/FluxSurveillancesRcs.cs	CODE_CHEF	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxSurveillancesRcs.cs	COMPATIBILITE_FJUR_PIECE	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxSurveillancesRcs.cs	DEMANDE	1	198ff225	conv-3072 : données des courriers les plus demandés
-Serveur/Socle/Editions/FluxSurveillancesRcs.cs	DIRIGEANT	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxSurveillancesRcs.cs	EXPRIMER	1	198ff225	conv-3072 : données des courriers les plus demandés
-Serveur/Socle/Editions/FluxSurveillancesRcs.cs	INSCRIT_PM	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxSurveillancesRcs.cs	MODELE_PROCESSUS	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/ModelesCourriers.cs	DEMANDE_EDITION	1	198ff225	conv-3072 : dernière édition du modèle, pour l’essai sur un vrai dossier
 Serveur/Socle/Editions/MoteurEditions.cs	DEMANDE	1	5e62f6ae	
@@ -254,7 +251,6 @@ Serveur/Socle/Reglages/DescriptionGreffe.cs	PARAM_EDITIONS	1	24255910
 Serveur/Socle/Reglages/DescriptionGreffe.cs	WEB_PARAMETRAGE	1	24255910	
 Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	COMMANDE_ETAT_ENDETTEMENT	1	plan-9ec7f16d lot 1	
 Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	ETABLISSEMENT	1	plan-9ec7f16d lot 1	
-Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	NON_INSCRIT	1	plan-9ec7f16d lot 1	
 Serveur/Socle/EcransGeneres/EcrivainPublicitesEnAttente.cs	DOSSIER_DEMANDE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
 Serveur/Socle/EcransGeneres/EcrivainRetourAudience.cs	DOSSIER_DEMANDE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
 Serveur/Socle/EcransGeneres/EcrivainRetourAudience.cs	EVENEMENT_PROCEDURE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
@@ -288,7 +284,6 @@ Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_LIASSE_CFE	1	plan-9ec7f16d l
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_DAS	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_DCA	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	PASSAGE_CFE	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
-Serveur/Socle/EcransGeneres/EcrivainModificationRcs.cs	DIRIGEANT_PM	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
 Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Mentions.cs	JOURNAL_ANNONCES	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
 Serveur/Socle/Editions/FluxInscriptions.cs	ACTEUR_INSCRIPTION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	ACTE_ENDETTEMENT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
@@ -316,15 +311,10 @@ Serveur/Socle/Editions/FluxInscriptions.cs	EVENEMENT_ATTENDU	1	c87420cf	plan-9ec
 Serveur/Socle/Editions/FluxInscriptions.cs	EVENEMENT_ATTENDU_DETAIL	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	EXPRIMER	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	INSCRIPTION_PARAMETRE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.Saisie.cs	INSCRIT_PM	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	INSCRIT_PM	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	INSCRIT_PP	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	MENTION_MARGINALE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	MOTIF_EVENEMENT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	PARAM_EDITIONS	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_EVENEMENT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.Saisie.cs	NON_INSCRIT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	NON_INSCRIT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	PARTS_NANTIES	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.Saisie.cs	RADIATION_TOTALE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	RADIATION_TOTALE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
@@ -345,7 +335,6 @@ Serveur/Socle/Echanges/InfogreffePlis.cs	INFO_DESTINATAIRE	1	3fcc96ec	plan-9ec7f
 Serveur/Socle/Echanges/InfogreffePlis.cs	LIGNE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/EcransGeneres/EcrivainFormaliteOffice.cs	DEMANDE	1	7c719a71	
 Serveur/Socle/EcransGeneres/EcrivainFormaliteOffice.cs	ETABLISSEMENT	1	7c719a71	
-Serveur/Socle/EcransGeneres/EcrivainFormaliteOffice.cs	INSCRIT_PM	1	7c719a71	
 Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	CODE_EVE_PRO	1	7c719a71	
 Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	DEBITEUR_AUTRE	1	7c719a71	
 Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	ETABLISSEMENT	1	7c719a71	
@@ -353,5 +342,4 @@ Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	EVENEMENT_PROCEDUR
 Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	PROCEDURE_COLLECTIVE	1	7c719a71	
 Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	DEMANDE	1	7c719a71	
 Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	ETABLISSEMENT	1	7c719a71	
-Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	INSCRIT_PP	1	7c719a71	
 Serveur/Socle/EcransGeneres/LecteurMentionsOfficeTribunal.cs	CODE_EVE_PRO	1	7c719a71	

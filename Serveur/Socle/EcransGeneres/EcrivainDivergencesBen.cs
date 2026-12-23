@@ -78,7 +78,7 @@ internal sealed class EcrivainDivergencesBen : IEcrivainEcran
         foreach (var d in lues)
         {
             await geste.EcrireAsync("""
-                UPDATE rcs.Divergence SET Statut = 2, ModifieLe = @maintenant, MotifDivergence = @motif, CommentaireMotif = ISNULL(NULLIF(@commentaire, ''), CommentaireMotif)
+                UPDATE rcs.Divergence SET Statut = 2, ModifieLe = @maintenant, MotifDivergence = NULLIF(@motif, ''), CommentaireMotif = ISNULL(NULLIF(@commentaire, ''), CommentaireMotif)
                 WHERE Id = @id AND Statut = 0
                 """, ct,
                 new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@motif", codeMotif), new SqlParameter("@commentaire", commentaire),

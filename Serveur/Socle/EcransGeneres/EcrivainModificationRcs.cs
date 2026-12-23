@@ -902,7 +902,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             await CopierAsync(geste, "rcs.Dirigeant", "Id", ancien.Id, new Dictionary<string, object?>
             {
                 ["Fonction"] = fonctionNouvelle, ["AncienneFonction"] = ancien.Fonction, ["Ordre"] = ordreZ, ["EstSupprime"] = false, ["DateFin"] = null, ["ModificationCfe"] = "Z",
-                ["DateEffetModification"] = effetPersonnes, ["IdAction"] = idAction, ["NumeroInfogreffe"] = infogreffeZ, ["IdV2"] = null,
+                ["DateEffetModification"] = effetPersonnes, ["IdAction"] = idAction, ["NumeroInfogreffe"] = infogreffeZ, ["IdV2"] = null, ["IdPhysiqueV2"] = null,
             }, ct);
             if (fonctionNouvelle == FonctionLiquidateur) domicileLiquidateur ??= ancien.IdAdresse;
             foreach (var (part, fonction) in new[] { (true, ancien.Fonction), (false, fonctionNouvelle) })

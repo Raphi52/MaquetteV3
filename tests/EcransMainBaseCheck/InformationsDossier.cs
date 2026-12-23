@@ -135,8 +135,8 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
                && Bloc("ACTIVITE")[0].Valeurs["CODE_NAF"] == "9312Z — Activités de clubs de sports" && Bloc("HORS_RESSORT").Single() is { Nom: "6901 — GTC Lyon — 2018B04521" },
             "une adresse en toutes lettres, jamais une clé ; un code NAF ou de greffe garde son numéro");
         var modalites = Bloc("BEN_EFFEC_MODAL_CTRL").Single();
-        exiger((modalites.Nom, modalites.Valeurs["CAPITAL_PCT_TOTAL"], modalites.Valeurs.GetValueOrDefault("CAP_DIRECT_TOTAL")) == ("ROSNOBLET Stéphane", "33,3333", "50"),
-            "bénéficiaire : ses pourcentages, même ceux dont RIG v2 écrit la colonne en minuscules (BENMC_CAP_DIRECT_total)");
+        exiger((modalites.Nom, modalites.Valeurs["CAPITAL_PCT_TOTAL"], modalites.Valeurs.GetValueOrDefault("CAP_DIRECT_PLEIN")) == ("ROSNOBLET Stéphane", "33,3333", "50"),
+            "bénéficiaire : ses pourcentages, même ceux dont RIG v2 écrit la colonne en minuscules (BENMC_CAP_DIRECT_plein)");
 
         // ---- Une personne physique, un dossier vide, un numéro inconnu.
         var lina = (await Lire("2026A00002"))!;

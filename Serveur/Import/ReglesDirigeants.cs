@@ -37,7 +37,7 @@ public sealed class ReglesDirigeants : IReglesImport
     private const string SaLigne = "LEFT JOIN dbo.DIRIGEANT_PM AS dpm ON dpm.DRGPM_ID_DRGNT = DRGNT_ID_DRGNT " +
                                    "LEFT JOIN dbo.DIRIGEANT_PP AS dpp ON dpp.DRGPP_ID_DRGNT = DRGNT_ID_DRGNT AND dpm.DRGPM_ID_DRGPM IS NULL";
 
-    private static readonly TableJointe[] SesLignes =
+    private static readonly TableFondue[] SesLignes =
     [
         new("DIRIGEANT_PM", "DRGPM_ID_DRGPM", "DRGPM_ID_DRGNT = DRGNT_ID_DRGNT")
         {

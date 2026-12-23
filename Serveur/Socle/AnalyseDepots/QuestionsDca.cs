@@ -246,7 +246,7 @@ public static class QuestionsDca
 
     private static (string Attendu, Source Source) Dirigeants(DossierDca d)
         => (d.Dirigeants.Count == 0 ? "aucun dirigeant inscrit" : string.Join(" ; ", d.Dirigeants.Select(x => $"{x.Nom} ({x.Fonction})")),
-            Source.DeChamp(d.ChampDossier("v2.DIRIGEANT / DIRIGEANT_PP / DIRIGEANT_PM (dirigeants non supprimés)")));
+            Source.DeChamp(d.ChampDossier("rcs.DirigeantNomme (dirigeants non supprimés)")));
 
     /// <summary>
     /// Le nom lu designe-t-il ce dirigeant ? Chaque mot du nom lu (sans civilite) est un mot du dirigeant, une initiale valant le mot qui

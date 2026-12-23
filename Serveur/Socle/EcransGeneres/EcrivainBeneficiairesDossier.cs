@@ -39,7 +39,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// part qui rend l'identifiant d'une ADRESSE_BASE partagee (Ult_Adresse.cs:283-301) ; la V3 n'a pas cet ecran (meme raison
 /// que pour l'ecran du Répertoire, retire de la V3 le 03/12/2026).
 ///
-/// CE QUI S'ECRIT (v2.BENEFICIAIRE_EFFECTIF) : les colonnes des champs modifies ; un pays vide a l'ouverture vaut « FRA »
+/// CE QUI S'ECRIT : une identite de plus aux champs modifies (rcs.Identite), que le beneficiaire (rcs.BeneficiaireEffectif) vise ; un pays vide a l'ouverture vaut « FRA »
 /// (OPE_IDENTITE.cs:62-64) et s'enregistre ainsi. Trace : famille « dossier », « a modifie », avant et apres.
 ///
 /// LA DEMANDE BE (PROC_BE.cs:147-155, nom _GetNomDemande :186-200 ; non facturee, PROC_BE.Designer.cs:89) : chaque geste ecrit sa

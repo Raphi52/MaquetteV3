@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 /// <summary>
 /// CE QUE DIT LA BASE pour UN flux DEMAT_DCA, assemble en LECTURE SEULE : la ligne v2.DEMAT_DCA (ce que le flux declare, ses fichiers,
 /// son JSON INPI DMTDCA_XMLT), sa demande (v2.DEMANDE), le dossier RCS (rcs.Dossier, rcs.Identite, rcs.InscritMoral et son capital,
-/// v2.ACTIVITE), ses dirigeants (v2.DIRIGEANT) et ses exercices (rcs.Exercice et le dernier depot de chacun, rcs.Depot).
+/// v2.ACTIVITE), ses dirigeants (rcs.DirigeantNomme) et ses exercices (rcs.Exercice et le dernier depot de chacun, rcs.Depot).
 ///
 /// Les requetes reprennent celles qui lisent deja ces tables, sans en inventer :
 ///   - le flux et sa demande : la jointure de EcrivainComptesAnnuels.DematAsync (EcrivainComptesAnnuels.cs:1055-1070 : v2.DEMANDE JOIN

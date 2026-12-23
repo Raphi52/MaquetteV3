@@ -48,7 +48,7 @@ public sealed record OrigineV2(string Table, string Cle, IReadOnlyList<ColonneRe
 
     /// <summary>Les tables V2 dont chaque ligne se fond dans une ligne de celle-ci (une societe et son capital, un dirigeant et son etat civil), lues par <see cref="Jointure"/>.
     /// Leurs colonnes et leurs lignes sont controlees comme les siennes : une valeur ni reprise ni ecartee, ou une ligne qui ne rejoint personne, est un ecart.</summary>
-    public IReadOnlyList<TableJointe> Jointes { get; init; } = [];
+    public IReadOnlyList<TableFondue> Jointes { get; init; } = [];
 
     /// <summary>« dbo.[CIVILITE] », et la jointure des conversions.</summary>
     public string De => $"dbo.{SqlNom.Q(Table)}{(Jointure is null ? "" : " " + Jointure)}";
@@ -172,7 +172,7 @@ public sealed record ColonneEcartee(string V2, string Raison, string? Prevues = 
 
 /// <summary>Une table V2 fondue dans une autre (<see cref="OrigineV2.Jointes"/>).</summary>
 /// <param name="Lien">La condition (SQL V2) qui la rattache a la ligne qui la prend (« CPTL_ID_INSPM = INSPM_ID_INSPM »).</param>
-public sealed record TableJointe(string Table, string Cle, string Lien)
+public sealed record TableFondue(string Table, string Cle, string Lien)
 {
     /// <summary>Ses colonnes non reprises, chacune avec sa raison.</summary>
     public IReadOnlyList<ColonneEcartee> Ecartees { get; init; } = [];

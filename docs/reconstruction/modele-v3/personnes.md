@@ -2,8 +2,8 @@
 
 Lot 17 du plan-ed72ac5b, 22/12/2026. Première vraie refonte : on part de la personne, plus de la table de RIG v2.
 
-**Le lot n'est pas fini.** Les adresses et les personnes sont passées au nouveau modèle. Les dossiers, les inscrits, les dirigeants et les
-bénéficiaires n'y sont pas encore : ils recopient toujours leur propre nom. Le détail est au § 6.
+Fini le 23/12/2026 par le lot 26 : les inscrits, les non-inscrits, les dirigeants et les bénéficiaires sont à leur tour des personnes (§ 6). Plus aucun écran
+ne lit leurs tables de RIG v2.
 
 ## 1. Ce qui change, en clair
 
@@ -91,17 +91,58 @@ Même base, même application ; seul le serveur change. Noms, naissances et domi
 **1 984 réponses du serveur comparées** (banc Temoins) : une seule change, l'ordre de deux noms dans la recherche des réquisitions. Les noms passent en
 `nvarchar`, et SQL Server y range autrement les tirets et les apostrophes. Écart inscrit dans `temoins.md`.
 
-## 6. Ce qui reste
+## 6. Qui est au registre (lot 26, 23/12/2026)
 
-| À faire | Tables V2 | Lectures à changer, environ |
-|---|---|---:|
-| Le dossier, immatriculé ou non | `DOSSIER_RCS` (lu par `rec.DossierRcs`), `NON_INSCRIT`, et leurs listes de codes | 290 |
-| Les inscrits | `INSCRIT_PM`, `INSCRIT_PP`, `CAPITAL`, `INSAISISSABILITE`, `SITUATION_MATRIMO` | 140 |
-| Les dirigeants | `DIRIGEANT`, `DIRIGEANT_PP`, `DIRIGEANT_PM`, `REPRESENTANT_PM`, `CAS_PARTICULIER_PM`, `FONCTION_DIRIGEANT` | 100 |
-| Les bénéficiaires | `BENEFICIAIRE_EFFECTIF`, `BEN_EFFEC_MODAL_CTRL`, leurs historiques, `DIVERGENCE*`, `RBE_DATA` | 45 |
+RIG v2 recopiait un nom dans chaque table. Pour lire celui d'un dirigeant, il fallait en ouvrir trois. Maintenant, chaque ligne dit un **rôle** dans un dossier et
+vise un **nom**.
 
-Tant que ce n'est pas fait, un dirigeant garde sa propre copie de nom : « une personne = une ligne » n'est vrai que pour les titulaires de dossier et les
-débiteurs. `ENTOURAGE` est au lot 18 dans `modele-cible.tsv`.
+```mermaid
+erDiagram
+    Dossier ||--o| DossierMorale : "une société : sa vie, son capital"
+    Dossier ||--o| DossierPhysique : "un commerçant"
+    Dossier ||--o{ Dirigeant : "ses fonctions"
+    Dirigeant ||--o{ RepresentantPermanent : "si c'est une société"
+    Dossier ||--o{ BeneficiaireEffectif : "qui la contrôle"
+    BeneficiaireEffectif ||--o{ BeneficiaireEffectifVersion : "ses états passés"
+    BeneficiaireEffectif }o--o| Dirigeant : "quand c'est le même"
+    Dirigeant }o--|| Identite : "son nom"
+    BeneficiaireEffectif }o--|| Identite : "son nom"
+    Dossier ||--o{ Divergence : "ce qu'on conteste"
+```
+
+| Migration | Ce qu'elle range | Tables de RIG v2 remplacées |
+|---|---|---|
+| `RCS-006` | l'inscrit et son capital, l'insaisissabilité | `INSCRIT_PM`, `INSCRIT_PP`, `CAPITAL`, `INSAISISSABILITE`, `CODE_DUREE_SOCIETE` |
+| `RCS-007` | le non-inscrit : un dossier comme un autre, de genre `NonInscrit` ; le lien `rcs.Action.IdNonInscrit` | `NON_INSCRIT`, `TYPE_NON_INSCRIT` |
+| `RCS-008` | le dirigeant, le représentant d'une société dirigeante, la situation matrimoniale et le conjoint | `DIRIGEANT`, `DIRIGEANT_PP`, `DIRIGEANT_PM`, `REPRESENTANT_PM`, `SITUATION_MATRIMO`, `FONCTION_DIRIGEANT`, `TYPE_COLLEGIAL`, `CODE_REGIME_MAT`, `ENGAGE_STE` |
+| `RCS-009` | le bénéficiaire et ce qu'il détient, ses états passés, les divergences, les réponses du registre des bénéficiaires | `BENEFICIAIRE_EFFECTIF`, `BEN_EFFEC_MODAL_CTRL`, leurs `_HISTO`, `DIVERGENCE`, `DIVERGENCE_DETAIL`, `DIVERGENCE_REFERENCE`, `DIVERGENCE_TYPE_MOTIF`, `DIVERGENCE_LIGNE_RAPPORT`, `RBE_DATA` |
+
+**Qui est la même personne ?** Toujours la règle du § 3, jamais une ressemblance :
+
+- un **dirigeant personne physique** a sa personne à lui. RIG_DEV en a 328 324 pour 168 757 combinaisons de nom, prénoms et naissance : rien d'écrit ne dit
+  lesquels sont la même. Deux homonymes restent deux personnes ;
+- une **société dirigeante** rejoint l'entreprise qui porte le même SIREN valide **et** le même nom ;
+- un **bénéficiaire** que RIG v2 dit être tel dirigeant (39 291 sur 74 535) est la même personne que lui. Les autres ont la leur.
+
+**La recherche d'entreprises ne les montre pas.** `rcs.Personne.EstEntreprise` vaut 0 pour quelqu'un que le greffe ne connaît que par sa fonction. Il passe à 1 le
+jour où une entreprise de même SIREN et de même nom est créée.
+
+**Ce que la mesure sur RIG_DEV entier a tranché** (lecture seule, 23/12/2026) :
+
+| Constat | Décision |
+|---|---|
+| 27 actions du registre sur 803 visent à la fois un dossier et un non-inscrit | les deux liens restent |
+| 171 dirigeants visent une action supprimée | le lien est vide |
+| 2 dirigeants ont une ligne physique et une ligne morale | la morale fait foi, comme leur case « personne physique » décochée |
+| 313 situations matrimoniales ne sont à personne | écartées |
+| 130 dirigeants portent l'ancienne case « engage seul la société », remplacée depuis | écartée |
+| 13 589 états passés de bénéficiaires et 13 604 modalités passées, que rien ne relie | le n-ième état va avec la n-ième modalité ; 21 modalités de 17 bénéficiaires sont écartées, on ne sait pas à quel état elles vont |
+| 22 points contestés ont plusieurs lignes de rapport | une table `rcs.DivergenceRapport`, pas des colonnes |
+| 11 textes de `CAS_PARTICULIER_PM` sur 6 032 lignes, des restes de reprise | archivés |
+
+**Quatre écarts avec `modele-cible.md`** : la situation matrimoniale vise le dossier du commerçant, et un dirigeant vise la sienne (rattachée à un nom, elle serait
+restée sur l'ancien au premier changement) ; `rcs.DivergenceRapport` ; `rcs.Personne.EstEntreprise` ; `rcs.Dirigeant.IdPhysiqueV2`, l'ancien numéro que vise encore la
+déclaration sociale (`v2.TNS`), à retirer avec elle.
 
 **Un point non éprouvé sur des données réelles.** RIG v2 gardait à part des compléments d'adresse (bâtiment, boîte postale) : 1 611 dans RIG_DEV
 (`modele-cible.md` § 3.3). L'import les remet dans l'adresse ; s'il y en a plusieurs différents, il s'arrête et le dit. La copie n'a aucun de ces cas.
@@ -115,6 +156,16 @@ débiteurs. `ENTOURAGE` est au lot 18 dans `modele-cible.tsv`.
 - **Une conversion d'import qui lit une autre table** : `OrigineV2.Jointure`. En sous-requête, le contrôle la recopiait à chaque emploi (342 s).
 - **Une liste de codes déjà importée** reçoit seule les codes qu'une table neuve porte et qu'elle n'a pas (`MoteurImport.cs`) : la forme juridique `ADM`,
   portée par 8 fiches, manquait.
+- **Lire un rôle et son nom d'un coup** : les vues `rcs.InscritMoral`, `InscritPhysique`, `NonInscrit`, `DirigeantNomme`, `RepresentantNomme`, `SituationNommee`,
+  `BeneficiaireNomme`. Une vue ne s'écrit pas : le rôle s'écrit dans sa table, le nom par `PersonnesRcs`.
+- **Chercher un dossier du registre dit `Genre = 'Rcs'`.** `rcs.Dossier` porte aussi les non-inscrits. Un écran nomme un non-inscrit par son numéro de RIG v2 :
+  `rcs.Dossier.NumeroNonInscrit`.
+- **Nommer quelqu'un par sa seule fonction** : `PersonnesRcs.CreerAsync(…, entreprise: false)`. Un code de civilité, de pays ou de nationalité hors de sa liste est refusé en
+  clair (`EtatCivilInconnuAsync`) : la base ne le prendrait pas.
+- **Une table V2 fondue dans une autre** (une société et son capital) se déclare par `OrigineV2.Jointes` : ses colonnes et ses lignes sont contrôlées comme les siennes.
+- **Un lien vers une table qui arrive plus tard** se pose tout seul au passage suivant de l'import, sans toucher ce qu'un agent a déjà mis.
+- **Un jeu d'essai pose une personne et son rôle d'un coup** dans `jeu.InscritMoral`, `jeu.Dirigeant`, `jeu.Beneficiaire`… (`tests/Communs/LiensDuJeu.cs`).
+- **Une liste fermée** (`ENGAGE_STE`) n'a pas de table : ses libellés sont dans `ListeDeCodes.Fermees`, ses codes dans un `CHECK`.
 - **Pas sur la base de développement partagée** avant que ce code soit dans `main` : l'ancien serveur continue de remplir `rec.*`.
 
 ## 8. Bancs

@@ -473,6 +473,31 @@ static class Refonte
         ["sed.Purge.DebutUtc"] = "l'instant universel du début de la purge, posé par la base (DEFAULT SYSUTCDATETIME()) à côté de l'heure locale du greffe : trace qui ordonne les purges de greffes de fuseaux différents (SED-016)",
     };
 
+    /// <summary>R14, par table : les colonnes que rien ne nomme et la raison qu'elles partagent (lot 26 du plan-ed72ac5b, RCS-008 et RCS-009).</summary>
+    private static readonly (string Table, string Raison, string Colonnes)[] Groupes =
+    [
+        ("rcs.BeneficiaireEffectifVersion", "un état passé de la déclaration d'un bénéficiaire (13 589 dans RIG_DEV), gardé par le modèle cible (§ 2.4) ; aucun écran ne montre encore l'historique",
+            "IdDirigeant DateDepart ModifieLe PartCapital PartVotes CapitalDirectPlein CapitalDirectNu CapitalIndivision CapitalIndivisionPlein CapitalIndivisionNu CapitalSociete CapitalSocietePlein CapitalSocieteNu " +
+            "VotesDirectPlein VotesDirectNu VotesDirectUsufruit VotesIndivision VotesIndivisionPlein VotesIndivisionNu VotesIndivisionUsufruit VotesSociete VotesSocietePlein VotesSocieteNu VotesSocieteUsufruit " +
+            "EstTitulaire AVocation PeutNommer ParAutreMoyen EstRepresentantLegal DecideEnAssemblee"),
+        ("rcs.DeclarationRbe", "la réponse reçue du registre des bénéficiaires : RIG v2 en remplit les bénéficiaires à la reprise d'une société (ULT_RBEHISTO), la V3 les chargera de même (EcrivainReprisePm.cs la refuse en attendant)",
+            "TypeDeclaration CodeRetour DateActe CodeGreffe CodeFormeJuridique FormeJuridique AdresseSiege CodePostalSiege CommuneSiege PaysSiege CommuneInseeSiege NombreBeneficiaires Civilite Patronyme " +
+            "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
+            "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
+        ("rcs.Divergence", "ce que le signalement reçu disait, et où en est sa réponse au portail : RIG v2 le traite encore (la V3 ne termine que les signalements du greffe)",
+            "SirenDemandeur CourrielDemandeur Description EstErreurMaterielle EstSansCourrier EtatTraitement DateTraitement EtatAvancement"),
+        ("rcs.DivergenceDetail", "le nom que le signalement donne au bénéficiaire, quand le greffe ne l'a pas reconnu", "NomSignale"),
+        ("rcs.DivergenceRapport", "ce que le contrôle automatique a dit d'un point contesté, à côté du signalement", "Id IdDivergenceDetail TypeRapport CodeRapport Description"),
+        ("rcs.TypeDivergence", "le code du point contesté dans la réponse au portail, que RIG v2 envoie encore", "CodeInfogreffe"),
+        ("rcs.MotifDivergence", "le code du motif dans la réponse au portail, que RIG v2 envoie encore", "CodeInfogreffe EstAccepte"),
+    ];
+
+    static Refonte()
+    {
+        foreach (var (table, raison, colonnes) in Groupes)
+            foreach (var c in colonnes.Split(' ')) ColonnesInscrites.Add($"{table}.{c}", raison);
+    }
+
     /// <summary>Les colonnes de la reprise : l'import les écrit pour toute table, sous un nom que son moteur compose (regles.md § 8).</summary>
     private static readonly HashSet<string> Reprise = new(StringComparer.OrdinalIgnoreCase) { "IdV2", "TableV2" };
 

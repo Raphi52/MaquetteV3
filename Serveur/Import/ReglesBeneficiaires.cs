@@ -153,7 +153,15 @@ public static class Beneficiaires
             ("DIVTM_TYPE_MOTIF", "EstAccepte"),
         ])
         {
-            EstListe = true, HorsListe = new([new("DIVERGENCE", "DIVER_CODE_MOTIF")]),
+            EstListe = true, 
+            HorsListe = new([new("DIVERGENCE", "DIVER_CODE_MOTIF")])
+            {
+                Connus =
+                [
+                    new("DPABSBE", "Divergence déjà portée (Absence BE)", "ecrit par « Terminer le signalement » (EcrivainDivergencesBen.cs)"),
+                    new("DPDOUBLON", "Divergence déjà portée (Doublon)", "ecrit par « Terminer le signalement » (EcrivainDivergencesBen.cs)"),
+                ],
+            },
             Conversions = new() { ["DIVTM_TYPE_MOTIF"] = new("« Accepte » ou « Refuse »", "CAST(CASE {0} WHEN 'Accepte' THEN 1 WHEN 'Refuse' THEN 0 END AS bit)") },
         },
         LeBeneficiaire = new("BENEFICIAIRE_EFFECTIF", "BeneficiaireNomme", "BENEF_ID_BENEF",

@@ -1115,7 +1115,7 @@ public static partial class LecturesParLeCode
 
     private static (string Attendu, Source Source) Inscrits(DossierDca d)
         => (string.Join(" ; ", d.Dirigeants.Where(Signe).Select(x => $"{x.Nom} ({x.Fonction})")),
-            Source.DeChamp(d.ChampDossier("v2.DIRIGEANT / DIRIGEANT_PP / DIRIGEANT_PM (dirigeants non supprimés)")));
+            Source.DeChamp(d.ChampDossier("rcs.DirigeantNomme (dirigeants non supprimés)")));
 
     /// <summary>Une phrase de fond du proces-verbal : un vote, une phrase d'affectation, un titre de resolution, la decision de l'associe unique.</summary>
     private static IEnumerable<int> FinsDeFond(TextePage t)
