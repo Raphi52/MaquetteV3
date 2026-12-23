@@ -31,7 +31,7 @@ namespace RigV3.Serveur.Socle.Impression;
 ///     L'agent du groupe est celui de sa premiere edition (GroupeImpression.Utilisateur, :124-138), a defaut celui qui imprime.
 /// LE DOCUMENT : chaque edition a imprimer qui n'a pas encore son document est produite par le MOTEUR COMMUN DU LOT 1
 /// (MoteurEditions.ProduireUneAsync, regle 8 du plan) ; puis les PDF de la GED sont assembles (PDFsharp) en un seul envoi. Une edition qui ne
-/// se produit pas, ou dont le document n'est pas un PDF, arrete l'envoi : le groupe passe en erreur avec son motif, rien ne sort.
+/// se produit pas, ou dont le document n'est ni un PDF ni un .doc de Word (converti a ce moment), arrete l'envoi : le groupe passe en erreur avec son motif, rien ne sort.
 /// ECARTS NOMMES (docs\reconstruction\editions-impression.md) : la V3 imprime A LA DEMANDE (le geste qui cloture ou relance), RIG v2 par son
 /// service qui scrute les groupes ; l'imprimante physique est SIMULEE sans le reglage « Impression:Mode » (ImprimanteFichier, ImprimanteWindows) ; l'envoi se fait dans la
 /// transaction du geste, avant sa validation (une base qui refuserait la validation laisserait un fichier ecrit).
@@ -200,6 +200,9 @@ internal static class ImprimeurGroupes
             : (r.GetString(0).Trim(), physique, null);
     }
 
+    /// <summary>Les premiers octets d'un document Word 97-2003 (.doc).</summary>
+    private static ReadOnlySpan<byte> DocumentWord => [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+
     /// <summary>Le PDF du document <paramref name="numero"/> de la GED (archive decompressee comme GedRig.GetFile, sinon sa version PDF) ; sinon
     /// le motif (absent, illisible, pas un PDF).</summary>
     private static async Task<(byte[]? Pdf, string? Motif)> PdfAsync(GesteEnCours geste, string numero, CancellationToken ct)
@@ -220,6 +223,13 @@ internal static class ImprimeurGroupes
         if (fichier is not null && FichierGed.Type(fichier) != "application/pdf" && versionPdf is not null) fichier = versionPdf;
         fichier ??= versionPdf;
         if (fichier is null) return (null, motif ?? "le fichier du document est illisible.");
+        // Un .doc de Word (une minute REDA, un imprime de La Poste) passe en PDF au moment d'imprimer, comme le service Word de RIG v2 (SavePDF,
+        // FileTraitementThread.cs:150-155) ; la GED garde son document. Sans le convertisseur, le motif le dit.
+        if (fichier.AsSpan().StartsWith(DocumentWord))
+        {
+            try { return (await CourrierLrar.PdfAsync(fichier, ct), null); }
+            catch (InvalidDataException e) { return (null, $"son document Word ne passe pas en PDF : {e.Message}"); }
+        }
         return FichierGed.Type(fichier) == "application/pdf"
             ? (fichier, null)
             : (null, $"seul un PDF part sur l'imprimante, et son document est un {(Path.GetExtension(nom) is { Length: > 1 } x ? x[1..] : "fichier")} (à rééditer par le moteur commun).");

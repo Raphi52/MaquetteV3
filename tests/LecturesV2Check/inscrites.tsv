@@ -86,6 +86,13 @@ Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	DEMANDE	1	conv-3072	courrie
 Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	DEMANDE_EDITION	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
 Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	DOSSIER_DEMANDE	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
 Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	GED_RIG	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
+Serveur/Socle/EcransMain/MinuteRedaction.cs	CODE_AFFAIRE	1	313f49da	
+Serveur/Socle/EcransMain/MinuteRedaction.cs	DECISION_JUDICIAIRE	1	313f49da	
+Serveur/Socle/EcransMain/MinuteRedaction.cs	DOCUMENT_DOSSIER	1	313f49da	
+Serveur/Socle/EcransMain/MinuteRedaction.cs	GED_RIG	1	313f49da	
+Serveur/Socle/EcransMain/MinuteRedaction.cs	INSTANCE	1	313f49da	
+Serveur/Socle/EcransMain/MinuteRedaction.cs	VIDIGED_DJ	1	313f49da	
+Serveur/Socle/EcransMain/MinuteRedaction.cs	VIDIGED_INDEX	1	313f49da	
 Serveur/Socle/Editions/CourriersNeufs.cs	ETABLISSEMENT	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris
 Serveur/Socle/Editions/CourriersNeufs.cs	INSTANCE	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris
 Serveur/Socle/Editions/CourriersNeufs.cs	MAQUETTE	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris

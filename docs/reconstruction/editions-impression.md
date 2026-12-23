@@ -45,8 +45,10 @@ rouvert, il porte quatre pages, UN, DEUX, DEUX, TROIS, chacune égale au dessin 
 envoi vide et PDF illisible refusés ; sans réglage, l'imprimante reste simulée. `EditionsImpressionCheck --imprimante` joue la file seule, sans base.
 
 **Ce qui reste avant le premier greffe** : un essai sur une vraie imprimante, avec quelqu'un devant ; le recto verso, l'agrafage et le bac de chaque édition
-(`DMNED_RECTO_VERSO`, `DMNED_AGRAFAGE`, `TAG_POSTSCRIPT`) ne sont pas transmis, l'imprimante applique ses réglages par défaut ; une minute REDA est un
-document Word, et seul un PDF part sur l'imprimante ; PaperCut reste retenu et libéré par la V3, sans parler au serveur PaperCut.
+(`DMNED_RECTO_VERSO`, `DMNED_AGRAFAGE`, `TAG_POSTSCRIPT`) ne sont pas transmis, l'imprimante applique ses réglages par défaut ; un document Word
+(.doc : une minute REDA, un imprimé de La Poste) passe en PDF par `ConversionCourrier.exe`, qui demande les composants Aspose de RIG v2
+(`C:\RIG\Bin Dot Net Gac`) sur le serveur, sinon le groupe est en erreur avec ce motif ; une minute jamais ouverte n'a pas encore de document :
+« Visualiser » la fait d'abord assembler ; PaperCut reste retenu et libéré par la V3, sans parler au serveur PaperCut.
 
 ## Ce qui existe maintenant
 
@@ -176,7 +178,7 @@ le réglage PaperCut est celui du lot 5 (`ReglagesTraitement.PaperCut`) ; la pr�
 | La V3 imprime **à la demande** (le geste qui clôture ou relance), dans la transaction du geste, avant sa validation | RIG v2 imprime par son service, qui scrute les groupes « prêts » ; une base qui refuserait la validation laisserait un fichier écrit |
 | « Imprimer » s'offre aussi sur un groupe **prêt à l'émission** (P) | un groupe clos par « Éditions différées » attend le service de RIG v2, que la V3 n'a pas ; RIG v2 ne l'offre que sur un groupe émis ou en erreur |
 | Un « Imprimer » sans document manquant est **refusé** (« choisissez « Tout réimprimer » ») | RIG v2 enverrait une demande au lanceur qui ne trouverait rien ; la V3 ne passe pas le groupe en erreur pour rien |
-| Une édition qui ne se produit pas, ou dont le document n'est pas un PDF, **arrête l'envoi** (groupe en erreur avec son motif) | la V3 n'envoie qu'un PDF assemblé ; RIG v2 imprime aussi du PostScript et des .doc par Word |
+| Une édition qui ne se produit pas, ou dont le document n'est ni un PDF ni un .doc de Word, **arrête l'envoi** (groupe en erreur avec son motif) | la V3 n'envoie qu'un PDF assemblé ; RIG v2 imprime aussi du PostScript |
 | Mettre en file **crée** la file ouverte si le lot n'en a pas ; le panneau Éditions, lui, refuse (« … ne peut pas y être rangée (rien n'est créé ici) ») | comme `_creerNumGroupe` de RIG v2 ; le refus du panneau est tenu par un autre banc (`EcransGeneresBaseCheck`), il n'est pas changé ici : à trancher par le chef |
 | Le repli de RIG v2 sur un groupe « en erreur ou intermédiaire » du lot quand il n'a pas de groupe en cours (`GetGroupeImpression(…TOP5…)`) n'est pas repris | il peut rendre un groupe déjà clos ; la V3 crée un groupe neuf |
 | Mettre en file exige un **lot actif** | la liste des lots de RIG v2 ne propose que les actifs (`CboUtilisableEnSaisie`) |

@@ -5,8 +5,10 @@ using Microsoft.Extensions.DependencyInjection;
 using PdfSharp.Drawing;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur.Socle.AnalyseDepots;
+using RigV3.Serveur.Socle.Editions;
 using RigV3.Serveur.Socle.Impression;
 using UglyToad.PdfPig;
+using static EditionsMoteurCheck.MaquetteBanc;
 
 // LA VRAIE IMPRESSION (ImprimanteWindows ; lot 8 du plan-9ec7f16d, 23/12/2026) : le service d'impression de Windows, essaye UNIQUEMENT sur « Microsoft
 // Print to PDF », dont la sortie est un fichier. Aucun autre nom de file du poste n'est ecrit ici : le banc ne peut pas faire sortir une feuille.
@@ -159,6 +161,15 @@ internal static partial class Banc
         exiger(sorties.Count == 4 && new[] { Meme(0, 1), Meme(1, 3), Meme(3, 0) } is var autres && autres.All(m => m <= VraieImprimante.Egales),
             $"IMPRIMANTE : la comparaison distingue bien deux documents différents ({string.Join(" ", new[] { Meme(0, 1), Meme(1, 3), Meme(3, 0) }.Select(m => m.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)))})");
         exiger(await ColonneAsync(b, ids[1], "DMNED_PHASE_TRAITEMENT") == "E", "IMPRIMANTE : les éditions sorties sont émises");
+
+        // Une minute est un .doc de Word : elle passe en PDF au moment d'imprimer.
+        var word = await RangerAsync(b, await CourrierLrar.DocxEnDocAsync(Docx(P(T("DOCUMENT WORD")), P(T("E")), P(T("E")), P(T("PIED"))), default), "doc", "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION");
+        var minute = await EditionAsync(b, "Vraie minute", "DOCUMENT WORD", document: word);
+        var (_, fileMinute) = await Poster(http, RoutesImpression.MettreEnFile, new MiseEnFile("FILE_VRAIE", [minute]));
+        var (_, rMinute) = await Poster(http, RoutesImpression.ImprimerFile, new ImpressionFile(fileMinute?.Ids?.FirstOrDefault() ?? "", null));
+        var sortieMinute = Envois(dossier, VraieImprimante.File) is { Length: 2 } deux ? VraieImprimante.Images(await File.ReadAllBytesAsync(deux[1])) : [];
+        exiger(rMinute is { Fait: true, Avertissement: false } && sortieMinute is [var page] && page.Gris.Count(g => g < 100) > 200 && await ColonneAsync(b, minute, "DMNED_NUM_DOCUMENT_EDITION") == word,
+            $"IMPRIMANTE : un document Word (.doc, comme une minute) passe en PDF et sort ; la GED garde le .doc ({rMinute?.Message})");
 
         var perdue = await EditionAsync(b, "Vraie perdue", "DOCUMENT PERDU");
         var (_, filePerdue) = await Poster(http, RoutesImpression.MettreEnFile, new MiseEnFile("FILE_PERDUE", [perdue]));
