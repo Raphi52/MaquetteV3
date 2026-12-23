@@ -161,6 +161,10 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
     /// enveloppes quand ce nombre monte, et seulement la (web/src/plan/enveloppes/, conv-2687).</summary>
     public int EditionsEnvois { get; init; }
 
+    /// <summary>Ce que l'agent avait change dans les editions est revenu apres une fermeture (Pont/PlanTravailEditions.cs, ReposerEditions) :
+    /// ce que le panneau en dit, avec « Repartir à vide » ; null, rien.</summary>
+    public string? EditionsReprise { get; init; }
+
     /// <summary>Ce qu'un dossier du greffe dit a la place de ses informations : lecture en cours, numero inconnu, panne, pas encore lues
     /// (Pont/DossierDuGreffe.cs) ; null sur la demonstration.</summary>
     public AvisDossierVue? Avis { get; init; }
@@ -570,6 +574,7 @@ public sealed partial class SessionPlanTravail
             Avis = DonneesVisible ? AvisDuGreffe(reel) : null,
             AvisPieces = AvisDesPieces(reel),
             EditionsEnvois = EnvoisReussis,
+            EditionsReprise = RepriseEditions,
             Exemple = reel is null,
         };
     }
@@ -987,6 +992,7 @@ public sealed partial class SessionPlanTravail
             case "editionSupprimer": RetirerEdition(Lire<GesteLigneEdition>(valeur), retiree: true); break;
             case "editionRetablir": RetirerEdition(Lire<GesteLigneEdition>(valeur), retiree: false); break;
             case "editionsValider": ValiderEditions(); break;
+            case "editionsRepartir": RepartirEditions(); break;
             // « En cours » de la colonne de suivi (PlanTravailSuivi.cs) ; « M'attribuer » y est « paletteAttribuer ».
             case "enCoursOuvrir": OuvrirTravailDuDossier(Lire<GesteTravailDossier>(valeur)); break;
             case "ouvrirNouveau": OuvrirNouveau(); break;

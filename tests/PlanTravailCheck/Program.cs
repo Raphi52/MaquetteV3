@@ -1547,12 +1547,13 @@ internal static partial class Programme
                && D().EditionsAvis == "Aucun changement : rien n'est enregistré.",
             "relue, la file est le nouveau point de depart : rien n'a change depuis, le serveur le dit");
 
-        // --- F. Quitter l'affaire et y revenir : des changements non envoyes tiennent ; sans eux, la file est relue.
+        // --- F. Quitter l'affaire et y revenir : la file est relue, les changements non envoyes se reposent dessus (plan-faba250a, lot 12).
         Agir("editionModifier", new { ligne = 0, canal = "mel", coche = false });
         Agir("ouvrirNumero", "004176");
         Agir("ouvrirNumero", "2000B00131");
-        Exiger(D().Editions[0] is { EnvoiParMail: false } && serveur.Lectures().Length == 2 && D().EditionsFigees.Length == 9,
-            "les changements non envoyes tiennent quand on quitte l'affaire et qu'on y revient (pas de relecture)");
+        Attendre();
+        Exiger(D().Editions[0] is { EnvoiParMail: false } && serveur.Lectures().Length == 3 && D().EditionsFigees.Length == 9,
+            "les changements non envoyes tiennent quand on quitte l'affaire et qu'on y revient, sur la file relue");
 
         // --- F2. AJOUTER ET RETIRER UN DESTINATAIRE sur la base (plan-b3b4f134 lot 4) : rien n'est ecrit avant Envoyer, qui poste
         // ENSEMBLE les changements, les ajouts et les retraits (lot 3), puis relit la file : la ligne ajoutee revient de la base.
@@ -1586,7 +1587,7 @@ internal static partial class Programme
                && ajout == new AjoutEditionAttente("DESTINATAIRE_INSTITUTIONNEL_URSSAF", 103),
             $"Envoyer poste ensemble : l'ajout (destinataire lu, modele = l'edition lue du document), le retrait ; ni le courriel d'une "
             + $"edition retiree ni un ajout retire ({JsonSerializer.Serialize(serveur.Envois[^1])})");
-        Exiger(D().EditionsAvis == "1 édition ajoutée, 1 édition retirée." && serveur.Lectures().Length == 3
+        Exiger(D().EditionsAvis == "1 édition ajoutée, 1 édition retirée." && serveur.Lectures().Length == 4
                && D().Editions.Select(e => e.Destinataire).SequenceEqual(["BODACC", "Me SERRANO Philippe", "URSSAF Rhône-Alpes"])
                && D().Editions.All(e => !e.Nouvelle && !e.Retiree) && D().Editions[2].NonSupprimable is null
                && D().EditionsFigees.All(f => f.Ligne < 2 || f.Canal is "trib" or "mode"),
@@ -1598,7 +1599,7 @@ internal static partial class Programme
         Agir("editionsValider");
         Attendre();
         Exiger(serveur.Envois[^1] is { Changements: [], Ajouts: [], Suppressions: [104] } && D().EditionsAvis == "1 édition retirée."
-               && D().Editions.Select(e => e.Destinataire).SequenceEqual(["BODACC", "Me SERRANO Philippe"]) && serveur.Lectures().Length == 4,
+               && D().Editions.Select(e => e.Destinataire).SequenceEqual(["BODACC", "Me SERRANO Philippe"]) && serveur.Lectures().Length == 5,
             $"retiree puis Envoyer : la ligne ajoutee disparait de la file relue ({string.Join(" / ", D().Editions.Select(e => e.Destinataire))})");
 
         // --- F3. UN AUTRE DOCUMENT de la source (DocumentsProposables, lot 2 ; « Ajout d'éditions » et OPE_ChoixEdition de RIG v2) : le geste

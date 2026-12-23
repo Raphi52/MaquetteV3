@@ -12,7 +12,8 @@ namespace RigV3Desktop.Pont;
 //   - la fenetre « Écrire » d'un courrier (Pont/PlanTravailActions.cs), par affaire et par modele ;
 //   - « Envoyer par mail », par affaire et par piece ou dossier vise ;
 //   - une TACHE (web/src/plan/Tache.tsx), par affaire et par recette. Ses valeurs s'ecrivent aussitot dans accueil.json,
-//     qui reste sur CE serveur RDS : la saisie gardee les porte sur un autre.
+//     qui reste sur CE serveur RDS : la saisie gardee les porte sur un autre ;
+//   - les EDITIONS EN ATTENTE changees et pas encore envoyees (Pont/PlanTravailEditions.cs), par affaire (lot 12).
 // Le depot fait foi : une fiche quittee se ferme, et se rouvre depuis lui, dans cette fenetre comme dans une autre.
 // « Nouveau » n'a rien a garder : un clic sur une nature cree l'element aussitot, il n'y a aucun champ.
 //
