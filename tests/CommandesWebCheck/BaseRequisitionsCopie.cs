@@ -32,12 +32,19 @@ internal static partial class BancRequisitions
             ["D2503001891", "D2507200475", "D2507301204", "D2509700490", "D2512200850", "D2512900152", "D2519800448", "D2522600004", "D2527300117", "D2529000727", "D2532200624", "D2535200537",
              "D2602001098", "D2606500955"]),
         ("article ajouté, ôté ou retarifé à la main avant la facture", ["D2517001118", "D2517801253", "D2524000440", "D2531601126", "D2534301222", "D2606400933"]),
-        ("la copie n'a pas la fiche de ce non-inscrit", ["D2516300892", "D2607201496"]),
+        // Le code l'ajoute toujours (PROC_RECH_LET.cs:734, frmRechLET.cs:4171). Des 128 réquisitions facturées avec la case NP depuis 2024 (« Tout » à part), 74 l'ont
+        // et 54 non -- la même personne, mêmes cases, même jour, l'a une fois et pas l'autre (D2530101159, D2530101173) : rien d'enregistré ne les distingue.
+        ("l'article des parts de société (PNSCE) de la case NP, que RIG v2 pose dans 74 réquisitions sur 128 sans que rien d'enregistré les distingue", ["D2607201363"]),
+        ("la fiche de ce non-inscrit n'est plus dans la base", ["D2516300892", "D2607201496", "D2606100752"]),
         ("RIG v2 a pris une pièce en quantité nulle ; la V3 la refuse", ["D2521600130"]),
         ("l'acte est devenu confidentiel depuis", ["D2600200790"]),
     ];
 
-    public static async Task<int> RejouerLaCopieAsync(string racine)
+    /// <summary>Vingt demandes de ce processus depuis 2025, tirées au sort par l'empreinte de leur numéro : la même requête rend les mêmes sur RIG_DEV.</summary>
+    private static string Tirage(string processus) => $"SELECT TOP (20) t.DMND_ID_DMND FROM dbo.DEMANDE AS t WHERE t.DMND_CODE_PROSS = '{processus}' AND t.DMND_DATE_CREATION BETWEEN '20250101' AND '20261130' ORDER BY HASHBYTES('SHA2_256', CONCAT('lot22-', t.DMND_NUM_DEMANDE))";
+
+    /// <param name="tirage">Null : toutes. « LPLURI » ou « LDEC » : les réquisitions des vingt demandes tirées au sort de ce processus.</param>
+    public static async Task<int> RejouerLaCopieAsync(string racine, string? tirage = null)
     {
         if (await OuvrirAsync() is not { } ouverte) { Console.WriteLine("Pas de copie de dev joignable."); return 2; }
         await using var _ = ouverte.Base;
@@ -47,13 +54,19 @@ internal static partial class BancRequisitions
         var temoins = Path.Combine(racine, "tests", "CommandesWebCheck", "Temoins");
         Task<List<object[]>> V2(string sql, params (string, object?)[] p) => LireAsync(sql.Replace("dbo.", $"[{v2}].dbo.", StringComparison.Ordinal), p);
 
-        var requis = await V2("""
+        var requis = await V2(tirage switch
+        {
+            "LPLURI" => $"SELECT r.DMND_ID_DMND, r.DMND_NUM_DEMANDE, r.DMND_ID_AFFRE, r.DMND_DATE_CREATION FROM dbo.DEMANDE AS r WHERE r.DMND_CODE_PROSS = 'REQUI' AND r.DMND_ID_AFFRE IN (SELECT DMND_ID_AFFRE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({Tirage(tirage)})) ORDER BY r.DMND_ID_DMND",
+            // La demande LDEC a sa propre affaire : sa REQUI est celle que le même agent a ouverte juste avant.
+            "LDEC" => $"SELECT r.DMND_ID_DMND, r.DMND_NUM_DEMANDE, r.DMND_ID_AFFRE, r.DMND_DATE_CREATION FROM dbo.DEMANDE AS l CROSS APPLY (SELECT TOP (1) q.* FROM dbo.DEMANDE AS q WHERE q.DMND_CODE_PROSS = 'REQUI' AND q.DMND_ID_DMND < l.DMND_ID_DMND AND q.DMND_ID_DMND > l.DMND_ID_DMND - 20 AND q.DMND_ID_UTLST = l.DMND_ID_UTLST ORDER BY q.DMND_ID_DMND DESC) AS r WHERE l.DMND_ID_DMND IN ({Tirage(tirage)}) ORDER BY r.DMND_ID_DMND",
+            _ => """
             SELECT r.DMND_ID_DMND, r.DMND_NUM_DEMANDE, r.DMND_ID_AFFRE, r.DMND_DATE_CREATION FROM dbo.DEMANDE AS r
             WHERE r.DMND_CODE_PROSS = 'REQUI' AND r.DMND_DATE_CREATION BETWEEN '20250101' AND '20261130' AND (EXISTS (SELECT 1 FROM dbo.COMMANDE WHERE CMMDE_ID_DMND = r.DMND_ID_DMND AND CMMDE_TYPE IN ('DJCOPIE', 'DJEXPE'))
               OR EXISTS (SELECT 1 FROM dbo.DEMANDE AS l JOIN dbo.LIGNE_EDITION ON LGEDT_ID_DMND = l.DMND_ID_DMND WHERE l.DMND_ID_AFFRE = r.DMND_ID_AFFRE AND l.DMND_CODE_PROSS = 'LPLURI'
                          AND LGEDT_CODE_MODELE_DOC IN ('ACTE_1_PDF', 'DASL_1_IMP', 'ADCANEG_1_IMP', 'ADCACONF_1_IMP')))
             ORDER BY r.DMND_ID_DMND
-            """);
+            """,
+        });
         int memes = 0, demandes = 0;
         var ecarts = new List<(string Numero, string Quoi)>();
         foreach (var r in requis)

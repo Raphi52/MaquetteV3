@@ -34,6 +34,7 @@ var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../.
 if (Environment.GetEnvironmentVariable("RIGV3_CW_SEUL") is { Length: > 0 } seul)
 {
     if (seul == "requisitions-copie") return await BancRequisitions.RejouerLaCopieAsync(racine);
+    if (seul is "tirage-LPLURI" or "tirage-LDEC") return await BancRequisitions.RejouerLaCopieAsync(racine, seul["tirage-".Length..]);
     if (seul == "recherche-requi") await BancRequisitions.ChercherCommeRigAsync(Exiger, Note, 60);
     else if (seul == "guichet") await BancGuichet.JouerAsync(Exiger, racine);
     else if (seul == "types") await BancTypesRecus.JouerAsync(Exiger, Note);
