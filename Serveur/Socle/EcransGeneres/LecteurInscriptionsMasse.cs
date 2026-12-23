@@ -169,7 +169,7 @@ internal sealed class LecteurInscriptionsMasse : IRechercheEcran, IFicheEcran
             new SectionFiche(SectionListes,
             [
                 new("Motifs de rejet", "") { Colonnes = ["Motif"], Lignes = await CodesAsync(cn, "SELECT CONCAT(CONVERT(varchar(18), IMREJ_VALEUR), ' · ', RTRIM(IMREJ_LIBELLE)) FROM v2.EDI_IM_MOTIF_REJET ORDER BY IMREJ_VALEUR", ct) },
-                new("Civilités", "") { Colonnes = ["Civilité"], Lignes = await CodesAsync(cn, "SELECT RTRIM(R_CIVILITE_VALEUR) FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR <> 'ND' ORDER BY R_CIVILITE_VALEUR", ct) },
+                new("Civilités", "") { Colonnes = ["Civilité"], Lignes = await CodesAsync(cn, "SELECT Code FROM ref.Civilite WHERE Code <> 'ND' ORDER BY Code", ct) },
             ]),
         ]) { LectureSeule = fige, Motif = fige ? $"lot {LibelleEtat(lot.Etat).ToLowerInvariant()}" : null };
     }

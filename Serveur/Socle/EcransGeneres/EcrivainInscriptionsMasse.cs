@@ -125,7 +125,7 @@ internal sealed partial class EcrivainInscriptionsMasse : IEcrivainEcran
         if (decision == Acceptee)
         {
             if (civilite is "" or "ND") Rouge(SectionDebiteur, ChampCivilite, CreationV2.Obligatoire(ChampCivilite));
-            else await using (var r = await geste.LireAsync("SELECT 1 FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = @c", ct, new SqlParameter("@c", civilite)))
+            else await using (var r = await geste.LireAsync("SELECT 1 FROM ref.Civilite WHERE Code = @c", ct, new SqlParameter("@c", civilite)))
                 if (!await r.ReadAsync(ct)) Rouge(SectionDebiteur, ChampCivilite, $"La civilité « {civilite} » n'existe pas.");
             foreach (var (champ, valeur, vaut, longueur) in new[]
                      {

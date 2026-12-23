@@ -252,6 +252,8 @@ public static class MenuAccueil
                 new("Injonctions de payer",   "les IP en attente",                  "PROC_SURVIP"),
                 new("Suivi des injonctions de payer", "signification, opposition, provision", "PROC_IPSUIVI"),
                 new("Inscriptions d'endettement", "saisir une inscription ou un lot",  "PROC_CINS"),
+                // INS_M, lot 11 du plan-9ec7f16d : les lots recus par fichier (Pont/EcransGeneres/InscriptionsMasse.cs).
+                new("Inscriptions en masse",  "contrôler et valider les lots reçus", "PROC_INS_M"),
                 // Plan-2e5c5f29, lot 1 : les instances d'injonction de payer (JRIP) dans « Modifier une instance ».
                 new("Ordonnances d'injonction de payer", "les instances d'IP, une à une", "PROC_MJUD", "Injonctions de payer")
             ])
