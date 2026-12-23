@@ -17,10 +17,10 @@ internal sealed partial class EcrivainImmatriculation
     internal const string ChampObservations = "Observations au registre", ColonneMention = "Mention", ColonneTexte = "Texte", ColonneDiffusee = "Diffusée sur l'extrait (oui ou non)";
 
     /// <summary>Une observation saisie par l'agent (AIRM, AAAAC, NODET, NODOM...) : son code, son texte, sa diffusion sur l'extrait.</summary>
-    private sealed record Observation(string Code, string Texte, bool Diffusee);
+    internal sealed record Observation(string Code, string Texte, bool Diffusee);
 
     /// <summary>Les observations saisies : un code de CODE_MENTION, un texte (vide : celui du code, s'il n'a pas de jeton à remplacer), oui ou non.</summary>
-    private static async Task<List<Observation>> LireObservationsAsync(GesteEnCours geste, string etape, string saisie, List<ChampEnErreur> erreurs, CancellationToken ct)
+    internal static async Task<List<Observation>> LireObservationsAsync(GesteEnCours geste, string etape, string saisie, List<ChampEnErreur> erreurs, CancellationToken ct)
     {
         var observations = new List<Observation>();
         foreach (var l in ListeSaisie.Lire(saisie, etape, ChampObservations, erreurs))
@@ -46,17 +46,10 @@ internal sealed partial class EcrivainImmatriculation
         return await r.ReadAsync(ct) ? r.GetString(0).TrimEnd() : null;
     }
 
-    /// <summary>Une adresse sur une ligne, comme dans les mentions de RIG v2 : « 4 Place Nelson Mandela Immeuble People Connect 38000 GRENOBLE ».</summary>
-    internal static async Task<string> AdresseSurUneLigneAsync(GesteEnCours geste, int id, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("""
-            SELECT a.NumeroVoie, a.ComplementNumero, ISNULL(t.Libelle, a.TypeVoie) AS LibelleVoie, a.NomVoie, a.SuiteAdresse, a.CodePostal, a.Localite
-            FROM rcs.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie WHERE a.Id = @i
-            """, ct, new SqlParameter("@i", id));
-        if (!await r.ReadAsync(ct)) return "";
-        return string.Join(" ", new[] { "NumeroVoie", "ComplementNumero", "LibelleVoie", "NomVoie", "SuiteAdresse", "CodePostal", "Localite" }
-            .Select(c => FormeLigne.Texte(r, c).Trim()).Where(p => p.Length > 0));
-    }
+    /// <summary>Une adresse sur une ligne, comme dans les mentions de RIG v2 (AdresseMonoLigne, modFctGenerales.bas : la fonction ReturnAdresseCompleteMinOuMaj de sa base) :
+    /// « 4 Place Nelson Mandela Immeuble People Connect 38000 GRENOBLE », ce qui précède la voie, la boîte postale, le cedex et le pays étranger compris.</summary>
+    // fix-ok: cause mesurée (6987208, 7005778) -- la mention oubliait le pays, la boîte postale, le cedex et ce qui précède la voie ; EditionsEvenement les écrit déjà.
+    internal static async Task<string> AdresseSurUneLigneAsync(GesteEnCours geste, int id, CancellationToken ct) => await EditionsEvenement.AdresseSurUneLigneAsync(geste, id, ct) ?? "";
 
     /// <summary>Le nom du greffe dans une mention (« Greffe du Tribunal de Commerce de Vienne » : R_CODEGREFFE_SIMPLIFIE_EDIT) ; à défaut, son code.</summary>
     private static async Task<string> NomGreffeAsync(GesteEnCours geste, string code, CancellationToken ct)

@@ -227,7 +227,7 @@ switch (args.FirstOrDefault())
         }
         var aSoi = await JeuDeCopie.DemandesAsync(partage, Entiers("demandes"),
             Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
-            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierASoi, Console.Out, CancellationToken.None, o.ContainsKey("affaires"), Entiers("editions"));
+            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierASoi, Opt("migrations") ?? Dossier("Base", "migrations"), Console.Out, CancellationToken.None, o.ContainsKey("affaires"), Entiers("editions"));
         int[] Entiers(string option) => [.. (Opt(option) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.Parse(x, CultureInfo.InvariantCulture))];
         Console.WriteLine($"Pret : base V3 {aSoi.BaseV3}, copie V2 {aSoi.Copie}, base commune {aSoi.Commune}.");
         return 0;
@@ -255,7 +255,7 @@ switch (args.FirstOrDefault())
         }
         var jeuLots = await JeuDeCopie.CasAsync(depart, RejouerFormalite.LotsAcopier(Opt("factures") is { } nf ? int.Parse(nf, CultureInfo.InvariantCulture) : 20, Opt("graine") ?? "lot11"),
             Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
-            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierLots, Console.Out, CancellationToken.None);
+            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierLots, Opt("migrations") ?? Dossier("Base", "migrations"), Console.Out, CancellationToken.None);
         // Les adresses et les entreprises des lots vivent au modele neuf (rcs.*) : celles que la copie vient de recevoir y entrent, sans toucher aux autres.
         await PreparationDonneesDev.ImporterAsync(ChaineLocale(jeuLots.Copie), ChaineLocale(jeuLots.BaseV3), Console.WriteLine, CancellationToken.None);
         Console.WriteLine($"Pret : base V3 {jeuLots.BaseV3}, copie V2 {jeuLots.Copie}.");

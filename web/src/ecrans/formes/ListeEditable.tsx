@@ -128,13 +128,13 @@ export function ListeEditable({ champ, valeur, changer, lecture }: {
                 </td>
               ))}
               <td>
-                <button type="button" disabled={lecture} onClick={() => modifier(lignes.filter((_, j) => j !== i))}>Retirer</button>
+                <button type="button" className="rig-bouton rig-bouton--plat" disabled={lecture} onClick={() => modifier(lignes.filter((_, j) => j !== i))}>Retirer</button>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <button type="button" disabled={lecture} onClick={() => modifier([...lignes, {}])}>Ajouter une ligne</button>
+      <button type="button" className="rig-bouton" disabled={lecture} onClick={() => modifier([...lignes, {}])}>Ajouter une ligne</button>
     </div>
   )
 }

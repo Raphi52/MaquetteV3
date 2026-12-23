@@ -340,3 +340,93 @@ controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, '|', CAST(ETBLS_SUPPRIME 
 controle: SELECT CONCAT(i1.TypeInscription, i2.TypeInscription, '|', CASE WHEN a1.NumeroArrivee <> a2.NumeroArrivee THEN 'deux arrivées' ELSE 'une seule' END, '|', e.TypeEvenement, e.Ordre, '|', ISNULL(e.Texte, 'sans texte')) FROM v2.DEMANDE AS d JOIN rcs.Action AS a1 ON a1.Id = d.DMND_ID_ACTRC JOIN rcs.InscriptionRegistre AS i1 ON i1.Id = a1.IdInscriptionRegistre JOIN rcs.Action AS a2 ON a2.IdDossier = a1.IdDossier AND a2.Id > a1.Id JOIN rcs.InscriptionRegistre AS i2 ON i2.Id = a2.IdInscriptionRegistre JOIN rcs.EvenementRegistre AS e ON e.IdAction = a2.Id WHERE d.DMND_ID_DMND = 3200915 => MB|deux arrivées|MBE5|sans texte
 controle: SELECT CONCAT(b.Patronyme, '|', b.Prenoms, '|', CAST(b.EstSupprime AS int), '|', a.Localite) FROM rcs.BeneficiaireNomme AS b JOIN rcs.Adresse AS a ON a.Id = b.IdAdresse WHERE b.IdDossier = 3200921 => PETIT|Lea|0|GRENOBLE
 controle: SELECT STRING_AGG(LGEDT_CODE_MODELE_DOC, ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE, LGEDT_CODE_MODELE_DOC DESC) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200915 => EFORMA1_1_IMP,FACT_3_IMP,KBISXML_2_PDF,KBISXML_1_PDF,CDAS_1_IMP
+---
+# LA FONCTION AJOUTÉE (« C », cumul : 11 % des MD1), LE PAYS D'UNE ADRESSE et LA MENTION LIBRE (reprise du lot 1, 23/12/2026) : l'associé BLANC Luc devient aussi gérant -- sa ligne d'associé reste, la neuve
+# prend la suite des gérants (rcs.FonctionDirigeant.Ordre) et les associés reculent, comme la MB1 6982077 et la MD1 6978206 ; BLANC Zoé part en Italie, que la mention dit (6987208) ; OBS n'a pas d'évènement (6976143).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000916
+valeur: Évènements › Date d'effet = 2026-12-10
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Dirigeants › Fonctions ajoutées à un dirigeant = [{"Fonction": "ASSO", "Nom": "blanc", "Prénoms": "Luc", "Fonction ajoutée": "geran"}]
+valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
+valeur: Adresse d'un dirigeant › Autres dirigeants qui déménagent = [{"Fonction": "ASSO", "Nom": "BLANC", "Prénoms": "Zoé Marie", "N° de voie": "5 bis", "Voie": "Via Roma", "Commune": "Torino", "Pays": "Italie"}]
+valeur: Autres évènements › Observations au registre = [{"Mention": "OBS", "Texte": "Carence de la gérance."}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: fonction ajoutée à blanc Luc (ASSO, aussi GERAN)
+controle: SELECT STRING_AGG(CONCAT(g.Ordre, g.Fonction, ' ', g.Prenoms, ISNULL(':' + g.ModificationCfe, '')), ',') WITHIN GROUP (ORDER BY g.Ordre) FROM rcs.DirigeantNomme AS g WHERE g.IdDossier = 3200941 AND g.EstSupprime = 0 => 1GERAN Pierre,2GERAN Luc:C,3ASSO Pierre,4ASSO Zoé Marie:M,5ASSO Luc:N
+controle: SELECT STRING_AGG(CONCAT(m.TypeMention, ':', REPLACE(REPLACE(m.Texte, CHAR(13), ''), CHAR(10), '/')), ' | ') WITHIN GROUP (ORDER BY m.Ordre) FROM v2.DEMANDE AS d JOIN rcs.Mention AS m ON m.IdAction = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200916 => DSTE:Modification relative aux dirigeants/BLANC Luc nom d'usage : BLANC Luc  devient gérant /à compter du 10/12/2026 | DOMID:Modification du domicile personnel de dirigeants :/Madame BLANC Zoé/Ancienne Adresse : 2 rue des Lilas 38000 GRENOBLE/Nouvelle Adresse : 5 bis Via Roma TORINO Italie | OBS:Carence de la gérance.
+controle: SELECT CONCAT(a.NumeroVoie, '|', a.ComplementNumero, '|', a.Localite, '|', a.Pays, '|', (SELECT COUNT(*) FROM rcs.EvenementRegistre AS e WHERE e.IdAction = d.DMND_ID_ACTRC)) FROM v2.DEMANDE AS d JOIN rcs.Dirigeant AS g ON g.IdAction = d.DMND_ID_ACTRC AND g.ModificationCfe = 'M' JOIN rcs.Adresse AS a ON a.Id = g.IdAdresse WHERE d.DMND_ID_DMND = 3200916 => 5|bis|TORINO|ITA|2
+---
+# LE TRANSFERT DU SIÈGE D'UNE SOCIÉTÉ DOMICILIÉE (MB1 6980710) : sans contrat au nouveau siège, l'ancien domiciliataire reste à l'ancienne adresse. ROUGE avant la reprise : la copie le portait à la nouvelle.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000917
+valeur: Évènements › Date d'effet = 2026-12-10
+valeur: Nouveau siège › Transfert du siège (TSSEP) = true
+valeur: Nouveau siège › Voie = quai des Bancs
+valeur: Nouveau siège › Code postal = 38000
+valeur: Nouveau siège › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(RTRIM(ETBLS_TYPE_ADRESSE), '|', ETBLS_STATUT_LOCAL, '|', ETBLS_DOMICILIATAIRE, '|', ETBLS_SIREN_DOMICI), ',') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 3200921 AND ETBLS_TYPE_ADRESSE IN ('SPM', 'ASM') => ASM|D|ANCIEN DOMICILIATAIRE|320094105,SPM|||
+---
+# Puis un nouveau siège chez un domiciliataire : son nom, son SIREN et la date du contrat, statut « D » déduit.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000918
+valeur: Évènements › Date d'effet = 2026-12-11
+valeur: Nouveau siège › Transfert du siège (TSSEP) = true
+valeur: Nouveau siège › Voie = cours des Essais
+valeur: Nouveau siège › Code postal = 38000
+valeur: Nouveau siège › Commune = Grenoble
+valeur: Nouveau siège › Domiciliataire = BUREAUX DELTA
+valeur: Nouveau siège › SIREN du domiciliataire = 320 094 105
+valeur: Nouveau siège › Date de domiciliation = 2026-12-01
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(ETBLS_STATUT_LOCAL, '|', ETBLS_DOMICILIATAIRE, '|', ETBLS_SIREN_DOMICI, '|', CONVERT(char(10), ETBLS_DATE_DOMICILIATION, 103)) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 3200921 AND ETBLS_TYPE_ADRESSE = 'SPM' => D|BUREAUX DELTA|320094105|01/12/2026
+---
+# LA MODIFICATION GRATUITE DES BÉNÉFICIAIRES (MBEG) : seul son titre sans prix, ni inscription ni taxe ; le signalement de divergence du dossier est réglé avec elle.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000919
+valeur: Évènements › Date d'effet = 2026-12-12
+valeur: Bénéficiaires effectifs › Nature de la déclaration = Modification gratuite
+valeur: Bénéficiaires effectifs › Bénéficiaires modifiés = [{"Nom": "Petit", "Prénoms": "Lea", "Voie": "2 rue Renommée", "Code postal": "38000", "Commune": "Grenoble"}]
+valeur: Bénéficiaires effectifs › Signalements de divergence traités = true
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: bénéficiaires effectifs (MBEG)
+controle: SELECT CONCAT(e.TypeEvenement, '|', (SELECT CONCAT(Statut, CASE WHEN ModifieLe IS NULL THEN '' ELSE ' daté' END) FROM rcs.Divergence WHERE IdDossier = 3200921)) FROM v2.DEMANDE AS d JOIN rcs.EvenementRegistre AS e ON e.IdAction = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200919 => MBEG|1 daté
+---
+# LE REPRÉSENTANT PERMANENT D'UNE SOCIÉTÉ DIRIGEANTE (ULT_CMPMNTOBS.cls:1687 et :1764 ; ULT_GERBODIMR.cls:2598) : MB1 HOLDING, arrivée ci-dessus, remplace LEMAIRE Paul par Madame VERT née BRUN, comme la
+# MB1 6876582. RIG v2 dit « modification du représentant permanent de », le départ, l'ajout, et l'annonce les nomme. ROUGE avant : la V3 ne savait ni le saisir ni l'écrire.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000920
+valeur: Évènements › Date d'effet = 2026-12-12
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Dirigeants › Changements de représentant permanent = [{"Fonction": "PRPM", "Dénomination": "mb1 holding", "Mouvement (arrive ou part)": "part", "Nom": "Lemaire"}, {"Fonction": "PRPM", "Dénomination": "MB1 HOLDING", "Mouvement (arrive ou part)": "arrive", "Civilité": "MME", "Nom": "Brun", "Prénoms": "Odile Rose", "Nom d'usage": "Vert", "Date de naissance": "03/04/1972", "Lieu de naissance": "LYON", "Domicile — voie": "8 rue des Essais", "Domicile — code postal": "38000", "Domicile — commune": "Grenoble"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: représentant permanent de MB1 HOLDING (PRPM) : départ de LEMAIRE Paul, arrivée de BRUN Odile Rose
+controle: SELECT REPLACE(REPLACE(m.Texte, CHAR(13), ''), CHAR(10), '/') FROM v2.DEMANDE AS d JOIN rcs.Mention AS m ON m.IdAction = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200920 => Modification relative aux dirigeants/modification du représentant permanent de président MB1 HOLDING Sté par actions simplifiée /Départ du représentant : Monsieur Paul LEMAIRE/Ajout du représentant : Madame Odile Rose VERT née BRUN /à compter du 12/12/2026
+controle: SELECT STRING_AGG(CONCAT(r.Patronyme, '|', r.NomUsage, '|', r.Ordre, '|', r.ModificationCfe, '|', CONVERT(int, r.EstSupprime), '|', g.ModificationCfe), ',') WITHIN GROUP (ORDER BY r.Id) FROM v2.DEMANDE AS d JOIN rcs.Dirigeant AS g ON g.IdAction = d.DMND_ID_ACTRC JOIN rcs.RepresentantNomme AS r ON r.IdDirigeant = g.Id WHERE d.DMND_ID_DMND = 3200920 => LEMAIRE|LEMAIRE|100001|P|1|M,BRUN|VERT|1|N|0|M
+---
+# La même société ne change que de siège, sous l'évènement des dirigeants : RIG v2 dit la même phrase, sans représentant (6897413, 6944744) ; l'annonce n'en dit rien.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000921
+valeur: Évènements › Date d'effet = 2026-12-13
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Adresse d'un dirigeant › Autres dirigeants qui déménagent = [{"Fonction": "PRPM", "Nom": "MB1 HOLDING", "Voie": "9 rue du Holding", "Code postal": "38000", "Commune": "Grenoble"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT REPLACE(REPLACE(m.Texte, CHAR(13), ''), CHAR(10), '/') FROM v2.DEMANDE AS d JOIN rcs.Mention AS m ON m.IdAction = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200921 => Modification relative aux dirigeants/modification du représentant permanent de président MB1 HOLDING Sté par actions simplifiée /à compter du 13/12/2026
+controle: SELECT CONCAT(g.ModificationCfe, '|', a.NomVoie) FROM v2.DEMANDE AS d JOIN rcs.Dirigeant AS g ON g.IdAction = d.DMND_ID_ACTRC JOIN rcs.Adresse AS a ON a.Id = g.IdAdresse WHERE d.DMND_ID_DMND = 3200921 => M|9 rue du Holding
+---
+# Celui qui part doit être inscrit : LEMAIRE est déjà parti, refusé.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000922
+valeur: Évènements › Date d'effet = 2026-12-13
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Dirigeants › Changements de représentant permanent = [{"Fonction": "PRPM", "Dénomination": "MB1 HOLDING", "Mouvement (arrive ou part)": "part", "Nom": "Lemaire"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Dirigeants › Changements de représentant permanent = Ligne 1 : « Lemaire » n'est pas un représentant permanent inscrit de MB1 HOLDING.
