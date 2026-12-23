@@ -15,7 +15,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// GROUPES : « Saisie directe » = OPE ; « Tribunal digital » = OPE_TRIDIG.
 /// RÈGLE D'ÉTAT (DMND_ETAT_DEMANDE) et MARCHES FRANCHIES (0 Instance, 1 Demandeur, 4 Décision, obligatoires ; 2 Défendeur, 3 Intervenant) :
 ///   V = Enregistrée (les obligatoires, et les facultatives présentes) ; O = Refusée ; W = En attente du tribunal, comme une OPE_TRIDIG à
-///   traiter ; I, ou en cours = En cours d'après ce que la base porte (À saisir sans rien). ORDRE : la plus récente d'abord.
+///   traiter ; N = réclamée, En cours jusqu'à la réponse (« Réclamation › Demande réclamée ») ; I, ou en cours = En cours d'après ce que la base porte (À saisir sans rien). ORDRE : la plus récente d'abord.
 /// </summary>
 internal sealed class LecteurOrdonnancesPresident : ILecteurEcran
 {
@@ -34,7 +34,7 @@ internal sealed class LecteurOrdonnancesPresident : ILecteurEcran
         FROM v2.DEMANDE AS d
         OUTER APPLY (SELECT TOP (1) x.* FROM v2.INSTANCE AS x WHERE x.INSTN_ID_AFFRE = d.DMND_ID_AFFRE ORDER BY x.INSTN_ID_INSTN) AS i
         WHERE d.DMND_CODE_PROSS IN ('OPE', 'OPE_TRIDIG') AND d.DMND_ID_DMND_MERE IS NULL
-          AND (d.DMND_ETAT_DEMANDE IN ('V', 'O', 'W', 'I') OR d.DMND_EN_COURS = 1)
+          AND (d.DMND_ETAT_DEMANDE IN ('V', 'O', 'W', 'I', 'N') OR d.DMND_EN_COURS = 1)
         ORDER BY d.DMND_ID_DMND DESC
         """;
 
@@ -58,7 +58,7 @@ internal sealed class LecteurOrdonnancesPresident : ILecteurEcran
         var saisine = FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE");
         var precisions = FormeLigne.Joindre(role.Length > 0 ? $"Rôle {role}" : $"demande {numero}",
             FormeLigne.Texte(r, "INSTN_CODE_AFFAIRE") is { Length: > 0 } code ? code : null,
-            saisine is null ? null : $"saisine du {FormeLigne.Date(saisine)}", etatV2 == "I" ? "interrompue" : null);
+            saisine is null ? null : $"saisine du {FormeLigne.Date(saisine)}", etatV2 == "I" ? "interrompue" : etatV2 == "N" ? $"réclamée (demande {numero})" : null);
         return new LigneLue(nom.Length > 0 ? nom : $"Demande {numero}", precisions,
             FormeLigne.Texte(r, "DMND_CODE_PROSS").Trim() == EcrivainOrdonnancePresident.CodeTribunalDigital ? TribunalDigital : SaisieDirecte, etat, [.. faites])
         { Id = FormeLigne.Texte(r, "DMND_ID_DMND") };

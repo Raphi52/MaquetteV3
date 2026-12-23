@@ -18,7 +18,7 @@ public interface IImprimantePhysique
 }
 
 /// <summary>
-/// L'IMPRESSION PHYSIQUE SIMULEE (developpement) : une « imprimante fichier ». Chaque envoi est ECRIT, tel qu'il partirait, dans le dossier de
+/// L'IMPRESSION PHYSIQUE SIMULEE (le defaut ; la vraie : <see cref="ImprimanteWindows"/>) : une « imprimante fichier ». Chaque envoi est ECRIT, tel qu'il partirait, dans le dossier de
 /// l'imprimante physique sous <see cref="Dossier"/> (un sous-dossier par imprimante : « &lt;dossier&gt;\&lt;imprimante&gt;\&lt;horodatage&gt;
 /// &lt;titre&gt;.pdf », horodate a l'heure du geste, donc du greffe). Le reglage <see cref="CleDossier"/> le choisit ; sans lui, %LOCALAPPDATA%\RigV3\Imprimantes.
 ///
@@ -49,12 +49,19 @@ public sealed class ImprimanteFichier(string dossier) : IImprimantePhysique
     {
         if (string.IsNullOrWhiteSpace(physique)) throw new IOException("Aucune imprimante physique : rien n'est envoyé.");
         if (pdf.Length == 0) throw new IOException("Rien à imprimer : le document assemblé est vide.");
+        var chemin = CheminLibre(physique, titre, maintenant);
+        await File.WriteAllBytesAsync(chemin, pdf, ct);
+        return chemin;
+    }
+
+    /// <summary>Un chemin libre pour cet envoi, son dossier cree (aussi celui de <see cref="ImprimanteWindows"/> pour une file qui ecrit un fichier).</summary>
+    internal string CheminLibre(string physique, string titre, DateTime maintenant)
+    {
         var dossierImprimante = DossierDe(physique);
         Directory.CreateDirectory(dossierImprimante);
         var horodatage = maintenant.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
         var chemin = Path.Combine(dossierImprimante, $"{horodatage} {Nom(titre, 60)}.pdf");
         for (var n = 2; File.Exists(chemin); n++) chemin = Path.Combine(dossierImprimante, $"{horodatage} {Nom(titre, 60)} ({n}).pdf");
-        await File.WriteAllBytesAsync(chemin, pdf, ct);
         return chemin;
     }
 

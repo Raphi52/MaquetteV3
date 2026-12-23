@@ -167,3 +167,32 @@ describe('EcranRedaction : provenance des decisions', () => {
     expect(screen.getByText('Aucun appel d\'affaire delibere')).toBeTruthy()
   })
 })
+
+// « Imprimer la Minute seule » (OPE_REDA_3_PROJET_REVISE_A_RENDRE ; lot 8 du plan-9ec7f16d) : offert a l'etat « révisé à rendre » seulement.
+describe('EcranRedaction : imprimer la minute seule', () => {
+  const listes = [{ champ: 'Ressort', obligatoire: false, valeurs: [{ valeur: 'P', libelle: 'Premier ressort' }] }]
+  const reponses = (minute: () => unknown) => ({ 'EcranRedaction.Decisions': () => vue({ decisions: [
+    decision({ id: 1, numero: '2026J1', affaire: 'A', delibere: true, reviseARendre: true }), decision({ id: 2, numero: '2026J2', affaire: 'B', delibere: true })] }),
+  'EcranRedaction.Listes': () => ({ listes }), 'EcranRedaction.ImprimerMinute': minute })
+
+  it('la demande pour la décision ouverte et montre son édition, sous elle seule', async () => {
+    const pont = installerFauxPont(reponses(() => ({ fait: true, message: 'Minute au tableau.', sansEcrivain: false, ids: ['1'],
+      editions: [{ document: '2026J1 MINUTE', destinataire: '', lot: '', etat: 'À générer', idEdition: 77 }] })))
+    render(<EcranRedaction />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Imprimer la minute seule' }))
+    expect(await screen.findByText('Minute au tableau.')).toBeTruthy()
+    expect(pont.appels).toHaveBeenCalledWith('EcranRedaction.ImprimerMinute', 1)
+    expect(screen.getByText('2026J1 MINUTE')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '2026J2 — B' }))
+    expect(screen.queryByText('2026J1 MINUTE')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Imprimer la minute seule' })).toBeNull()
+  })
+
+  it('un refus se dit, sans édition', async () => {
+    installerFauxPont(reponses(() => ({ fait: false, message: 'La décision est bloquée.', sansEcrivain: false, ids: [] })))
+    render(<EcranRedaction />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Imprimer la minute seule' }))
+    expect(await screen.findByText('La décision est bloquée.')).toBeTruthy()
+    expect(screen.queryByText(/MINUTE/)).toBeNull()
+  })
+})

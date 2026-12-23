@@ -261,6 +261,12 @@ export interface ContexteDossierVue {
   type: string
   /** La denomination, sinon l'objet de l'affaire. */
   nom: string
+  /** Faux : l'ecran ne designe pas un dossier, il s'ouvre entier ; il n'en garde que le retour (Pont/EcranSurDossier.cs). */
+  vise?: boolean
+  /** L'ecran est dans la fenetre d'un onglet sorti : l'affaire y est nommee, sans retour. */
+  sortie?: boolean
+  /** Le champ de sa saisie qui recoit le numero (cle « Etape › Libelle ») ; absent ou null, aucun. */
+  champ?: string | null
 }
 
 // ---- L'ecran generique (Pont/EcransGeneres/DescripteurEcran) : le contenu d'une procedure ----
@@ -453,7 +459,14 @@ export interface DossierVue {
   avisPieces?: AvisDossierVue | null
   /** Une affaire de démonstration (pas un dossier du greffe) : l'en-tête le dit, « Exemple ». */
   exemple?: boolean
+  /** « Toutes les actions » ouvert sur ce dossier (Pont/PlanTravailToutesActions.cs) ; absent ou null, ferme. */
+  toutesActions?: ToutesActionsVue | null
 }
+/** Le catalogue du greffe vu depuis un dossier : les operations du menu, dans son ordre, sans ce que la barre d'actions montre deja. */
+export interface ToutesActionsVue { groupes: GroupeActionsVue[] }
+export interface GroupeActionsVue { nom: string; domaine: string; ecrans: EcranActionVue[] }
+/** `surLeDossier` : l'ecran s'ouvre sur ce dossier ; `refus` : l'agent n'a pas le droit de l'ouvrir, et pourquoi. */
+export interface EcranActionVue { code: string; nom: string; detail: string; surLeDossier: boolean; refus: string | null }
 /** Prochain dossier non valide pret a monter de la pile apres scellement. */
 export interface DossierSuivantVue {
   numero: string

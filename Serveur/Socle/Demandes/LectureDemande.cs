@@ -18,6 +18,13 @@ internal sealed record DemandeLue(int Id, string Numero, string Nom, string Libe
     /// <summary>Les champs que « Corriger » (XDEMANDE) montre en plus.</summary>
     public ChampsCorrection Correction { get; init; } = new("", "", false, false, false, false, "");
 
+    /// <summary>L'action au registre de la demande et sa date d'arrivee (rcs.Action) ; null sans action.</summary>
+    public int? IdAction { get; init; }
+    public DateTime? ArriveeRegistre { get; init; }
+
+    /// <summary>Les evenements attendus de la demande (EvenementsAttendusV2.LireAsync).</summary>
+    public EvenementAttendu[] Evenements { get; init; } = [];
+
     /// <summary>« par l'utilisateur NOM Prenom » de RIG v2 (Demande.LibelleUtilisateurEnCours, Demande.cs:181-192) ; vide hors en cours.</summary>
     public string EnCoursPar => EnCours && Agent.Length > 0 ? $" par l'utilisateur {Agent}" : "";
 
@@ -32,7 +39,8 @@ internal sealed record DemandeLue(int Id, string Numero, string Nom, string Libe
         {
             var texte = string.Join("\u001f", Nom, Libelle, LibelleEcran, Dossier, Liaison, Processus, Etat, EnCours ? "1" : "0",
                                     Correction.ToString(), IdAgent?.ToString(CultureInfo.InvariantCulture) ?? "", IdAffaire?.ToString(CultureInfo.InvariantCulture) ?? "",
-                                    Modification?.Ticks.ToString(CultureInfo.InvariantCulture) ?? "");
+                                    Modification?.Ticks.ToString(CultureInfo.InvariantCulture) ?? "", ArriveeRegistre?.Ticks.ToString(CultureInfo.InvariantCulture) ?? "",
+                                    EvenementsAttendusV2.Texte(Evenements));
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(texte)))[..20];
         }
     }
@@ -81,8 +89,9 @@ internal static class LectureDemande
                    d.DMND_CODE_PROSS, f.Libelle AS ProcessusLibelle, d.DMND_ETAT_DEMANDE, e.R_ETATDEMAND_LIBELLE_ECRAN AS EtatLibelle,
                    d.DMND_EN_COURS, d.DMND_ID_UTLST, u.Nom AS AgentNom, u.Prenom AS AgentPrenom, d.DMND_ID_AFFRE, d.DMND_INHIBEE,
                    d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION, d.DMND_DATE_MODIFICATION, d.DMND_LES_NUMEROS, d.DMND_NOM_UTILISATEUR,
-                   d.DMND_ARRIVEE_SAISIE, d.DMND_EDITION, d.DMND_TEXTE_INHIBITEUR
+                   d.DMND_ARRIVEE_SAISIE, d.DMND_EDITION, d.DMND_TEXTE_INHIBITEUR, a.Id AS IdAction, a.DateArrivee
             FROM v2.DEMANDE AS d {(verrou ? "WITH (UPDLOCK, ROWLOCK)" : "")}
+            LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
             LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE
             LEFT JOIN soc.Fonction AS f ON f.Code = d.DMND_CODE_PROSS
             OUTER APPLY (SELECT TOP (1) c.Nom, c.Prenom FROM soc.Compte AS c WHERE c.IdV2 = d.DMND_ID_UTLST ORDER BY c.Id) AS u
@@ -91,6 +100,13 @@ internal static class LectureDemande
         cmd.Parameters.Add(new SqlParameter("@numero", SqlDbType.VarChar, 11) { Value = numero.Trim() });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
+        var lue = Lue(r);
+        await r.CloseAsync();
+        return lue with { Evenements = await EvenementsAttendusV2.LireAsync(cn, tx, lue.Id, ct) };
+    }
+
+    private static DemandeLue Lue(SqlDataReader r)
+    {
         var etat = Texte(r, "DMND_ETAT_DEMANDE");
         var code = Texte(r, "DMND_CODE_PROSS");
         return new DemandeLue(
@@ -102,6 +118,8 @@ internal static class LectureDemande
             r["DMND_ID_AFFRE"] as int?, r["DMND_INHIBEE"] is true,
             r["DMND_DATE_CREATION"] as DateTime?, r["DMND_DATE_VALIDATION"] as DateTime?, r["DMND_DATE_MODIFICATION"] as DateTime?)
         {
+            IdAction = r["IdAction"] as int?,
+            ArriveeRegistre = r["DateArrivee"] as DateTime?,
             Correction = new ChampsCorrection(Texte(r, "DMND_LES_NUMEROS"), Texte(r, "DMND_NOM_UTILISATEUR"), r["DMND_ARRIVEE_SAISIE"] is true,
                 r["DMND_EDITION"] is true, r["DMND_EN_COURS"] is true, r["DMND_INHIBEE"] is true, Texte(r, "DMND_TEXTE_INHIBITEUR")),
         };
@@ -159,7 +177,11 @@ internal static class LectureDemande
         return new FicheDemande(d.Numero, d.Nom, d.Libelle, d.LibelleEcran, d.Dossier, d.Liaison, d.Processus, d.ProcessusLibelle, d.Etat,
             d.EtatLibelle, d.EnCours, d.EnCoursPar, d.Agent, d.Creation, d.Validation,
             [.. permis.Select(v => new EtatPossible(v, libelles.GetValueOrDefault(v, v)))], ProcessusModifiable(d.Etat), peutCorriger,
-            d.Empreinte, saisieGardee) { Correction = correction ? d.Correction : null };
+            d.Empreinte, saisieGardee)
+        {
+            Correction = correction ? d.Correction : null,
+            Modification = correction ? null : await EvenementsAttendusV2.ComplementAsync(cn, tx, d, ct),
+        };
     }
 
     /// <summary>Les etats de RIG v2 : valeur -> libelle de l'ecran (v2.ETAT_DEMANDE).</summary>

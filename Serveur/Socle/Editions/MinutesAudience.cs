@@ -162,6 +162,11 @@ public static class MinutesAudience
     /// <summary>Le type de document des minutes dans DEMANDE_EDITION.</summary>
     public const string TypeDocument = "JGTM";
 
+    /// <summary>Les types de document de l'impression legale et le gabarit de chacun (DocumentREDA.CreerDemandeEditionDecision, DocumentREDA.cs:2070-2100) :
+    /// l'assemblage est celui de la minute (GenerationReda.cs), avec l'en-tete et la fin de son type et sans DataMatrix (:887, :918, minute seule).</summary>
+    public static readonly IReadOnlyDictionary<string, string> Gabarits = new Dictionary<string, string>(StringComparer.Ordinal)
+        { [TypeDocument] = "Minute", ["JGTG"] = "Grosse", ["JGTE"] = "Expedition", ["JGTC"] = "Copie" };
+
     /// <summary>Le code entite du document REDA d'une decision (DocumentREDA.cCodeEntite).</summary>
     public const string CodeEntite = "REDA_DECI_JUD";
 
@@ -255,7 +260,7 @@ public static class MinutesAudience
     /// Ce qu'il faut au poste pour assembler la minute de la decision <paramref name="idDecision"/>. <paramref name="reglagesAu"/> : les reglages
     /// crees apres cette date sont ignores (null : tous) -- pour refaire une minute telle que RIG v2 l'a produite avant un reglage.
     /// </summary>
-    public static async Task<Preparation> PreparerAsync(SqlConnection cn, int idDecision, CancellationToken ct, DateTime? reglagesAu = null)
+    public static async Task<Preparation> PreparerAsync(SqlConnection cn, int idDecision, CancellationToken ct, DateTime? reglagesAu = null, string gabarit = "Minute")
     {
         // 1. La decision et son instance (RIG v2 : « L'ID de décision judiciaire … ne correspond à aucune décision », GenerationReda.cs:1376).
         int idInstance;
@@ -297,7 +302,7 @@ public static class MinutesAudience
 
         // 3. Les gabarits.
         string? motifGabarit = null;
-        if (await GabaritsReda.LireAsync(cn, "Minute", ct, m => motifGabarit = m) is not { } gabarits) return Refus(motifGabarit!);
+        if (await GabaritsReda.LireAsync(cn, gabarit, ct, m => motifGabarit = m) is not { } gabarits) return Refus(motifGabarit!);
 
         // 4. Les sections d'edition du greffe, chacune calculee par sa refonte.
         var sections = new List<SectionMinuteReda>();
@@ -325,7 +330,7 @@ public static class MinutesAudience
         texteEntete = texteEntete.Replace("NUM_ROLE", numRole, StringComparison.Ordinal).Replace("NUM_MINUTE", numMinute, StringComparison.Ordinal);
 
         // 6. Les DataMatrix d'une minute numerisee (REDA_NUMERISATION a 1 et decision avec piece numerisee, _InsererDataMatrixDebut / Fin).
-        var numerisee = avecPieceNumerisee && await ReglageAsync(cn, "REDA_NUMERISATION", reglagesAu, ct) == "1";
+        var numerisee = gabarit == "Minute" && avecPieceNumerisee && await ReglageAsync(cn, "REDA_NUMERISATION", reglagesAu, ct) == "1";
 
         // 7. Les mesures du tableau de tete (FormaterTableauPremierePage : 4 cm, 1 cm et 3 cm sans reglage).
         double[] mesures = [await CmAsync("REDA_TAILLE_LIGNE1_ENTETE", 4), await CmAsync("REDA_TAILLE_LIGNE2_ENTETE", 1), await CmAsync("REDA_LARGEUR_COL1_LIGNE2_ENTETE", 3)];
@@ -476,18 +481,18 @@ public static class MinutesAudience
     /// </summary>
     public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int idEdition, CancellationToken ct)
     {
-        string? source;
+        string? source = null, gabarit = null;
         await using (var cmd = new SqlCommand("""
-            SELECT DMNED_VALEUR_ID_SOURCE FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMNED = @id AND DMNED_TYPE_DOCUMENT = @t AND DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD' AND DMNED_NUM_DOCUMENT_EDITION IS NULL
+            SELECT DMNED_VALEUR_ID_SOURCE, DMNED_TYPE_DOCUMENT FROM v2.DEMANDE_EDITION
+            WHERE DMNED_ID_DMNED = @id AND DMNED_TYPE_DOCUMENT IN ('JGTM', 'JGTG', 'JGTE', 'JGTC') AND DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD' AND DMNED_NUM_DOCUMENT_EDITION IS NULL
             """, cn))
         {
             cmd.Parameters.AddWithValue("@id", idEdition);
-            cmd.Parameters.AddWithValue("@t", TypeDocument);
-            source = await cmd.ExecuteScalarAsync(ct) as string;
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            if (await r.ReadAsync(ct)) (source, gabarit) = (r[0] as string, Gabarits.GetValueOrDefault((r[1] as string ?? "").Trim()));
         }
-        if (source is null || !int.TryParse(source.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var idDecision)) return null;
-        var p = await PreparerAsync(cn, idDecision, ct);
+        if (source is null || gabarit is null || !int.TryParse(source.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var idDecision)) return null;
+        var p = await PreparerAsync(cn, idDecision, ct, gabarit: gabarit);
         return p.Paquet is { } paquet
             ? new DocumentEdition(paquet.NomDocument, PaquetMinuteReda.Type, paquet.EnJson())
             : new DocumentEdition("", null, null, p.Motif);
@@ -503,13 +508,12 @@ public static class MinutesAudience
             SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de
             JOIN v2.DOCUMENT_DOSSIER AS dd ON dd.DCMDS_CODE_ENTITE = @c AND CAST(dd.DCMDS_VALEUR_ID_METIER AS varchar(20)) = LTRIM(RTRIM(de.DMNED_VALEUR_ID_SOURCE))
             JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = dd.DCMDS_NUM_DOCUMENT_1
-            WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_TYPE_DOCUMENT = @t AND de.DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD'
+            WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_TYPE_DOCUMENT IN ('JGTM', 'JGTG', 'JGTE', 'JGTC') AND de.DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD'
               AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL AND g.GDRG_FICHIER IS NOT NULL
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);
         cmd.Parameters.AddWithValue("@c", CodeEntite);
-        cmd.Parameters.AddWithValue("@t", TypeDocument);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct)) fabricables.Add(r.GetInt32(0));
         return fabricables;
@@ -535,11 +539,13 @@ public static class MinutesAudience
     ///     recto verso), recto verso REDA_MINUTE_RECTO_VERSO, agrafage REDA_AGRAFAGE, imprimante REDA_IMPRIMANTE_IMPLEG, source DECISION_JUD, code
     ///     CFE-CP et nature Tribunal digital du type de decision. Sans document (la V3 ne fabrique pas la minute sur le serveur) : phase C et type de
     ///     generation REDA_EDITION, comme RIG v2 quand le document manque (:2130-2133) ; « Visualiser » la fait assembler par le Word du poste.
+    ///   - LA MINUTE SEULE (<paramref name="seule"/> ; « Rédaction d'une décision », TraiterImpression(MinuteSeule), ImpressionREDA.cs) : toujours gardee,
+    ///     imprimee quel que soit REDA_MINUTE_IMPLEG (seule la signature dematerialisee du juge l'empeche), sans l'imprimante de l'impression legale.
     /// NON REPRIS, NOMMES : le document lui-meme range en GED au moment de l'impression (REDAGenererDoc.GenererEdition) ; le XML des parametres
     /// (DMNED_PARAMETRE_GENERATION, REDA_KEY « Minute ») ; ce que le tableau des editions de RIG v2 ecrit ensuite (destinataire « Document interne »,
     /// ordre de groupe, libelle source, imprimante choisie a l'ecran, affichage avant impression).
     /// </summary>
-    public static async Task<DemandeMinute> DemandeMinuteAsync(SqlConnection cn, SqlTransaction? tx, int idDecision, CancellationToken ct)
+    public static async Task<DemandeMinute> DemandeMinuteAsync(SqlConnection cn, SqlTransaction? tx, int idDecision, CancellationToken ct, bool seule = false)
     {
         var reglages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         await using (var cmd = new SqlCommand("""
@@ -552,7 +558,7 @@ public static class MinutesAudience
             while (await r.NextResultAsync(ct));
         bool? Booleen(string code) => reglages.TryGetValue(code, out var v) && short.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n != 0 : null;
 
-        var imprimer = Booleen("REDA_MINUTE_IMPLEG") ?? true;
+        var imprimer = seule || (Booleen("REDA_MINUTE_IMPLEG") ?? true);
         if (!imprimer && reglages.GetValueOrDefault("REDA_VALIDATION_GREFFE_IMPRESSION_MINUTE") == "1" && reglages.GetValueOrDefault("REDA_VALIDATION_GREFFE_IMPRESSION_LEGALE") == "1")
             imprimer = true;
 
@@ -601,7 +607,7 @@ public static class MinutesAudience
         var imprimerMinute = imprimer && !(juge is { } && juge != -1 && signatures.Contains(typeInstance, StringComparison.Ordinal));
 
         var papier = reglages.GetValueOrDefault("REDA_TYPE_PAPIER_MINUTE") is { Length: > 0 } p ? p : null;
-        var imprimante = reglages.GetValueOrDefault("REDA_IMPRIMANTE_IMPLEG") is { Length: > 0 } imp ? imp : null;
+        var imprimante = !seule && reglages.GetValueOrDefault("REDA_IMPRIMANTE_IMPLEG") is { Length: > 0 } imp ? imp : null;
         var libelle = $"{role} MINUTE";
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {

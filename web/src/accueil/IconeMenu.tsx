@@ -227,12 +227,15 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_ACTREJ: 'feuille-barree',
   PROC_ACTREJ_CMD_WEB: 'nuage-barre',
   PROC_ACTES_NUM: 'numerisation',
+  PROC_PARAPH: 'crayon-ligne',
+  PROC_DCOFFRE: 'coffre',
   // Surveillances
   PROC_SURV: 'jauge',
   PROC_RSURV: 'cloche',
   PROC_ISURV: 'marteau',
   PROC_RNSURVDEMAT: 'enveloppe-cochee',
   PROC_CJRECT: 'bouclier-barre',
+  PROC_XACTION: 'carre-stylo',
   // Affaires
   PROC_VJUD: 'mallette',
   PROC_XAFF: 'feuille-plus',

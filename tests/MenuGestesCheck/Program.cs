@@ -259,6 +259,8 @@ var fiches = @"D:\RigApplication\Documentation\reference\proc";
 // DEMAT_SURVEILLANCES=1, PROCF_EXE_ARGUMENT de RIG_DEV) et PROC_CJRECT (processus VB6, MODELE_PROCESSUS 1000 de RIG_DEV) ont des sources
 // mais pas de fiche : lot 14 du plan-0b5d53ce, Pont/EcransGeneres/Surveillances.cs.
 sansFiche = [.. sansFiche, "PROC_SURV", "PROC_RNSURVDEMAT", "PROC_CJRECT"];
+// PROC_XACTION (« Correction d'une formalité ») : un processus VB6 (MODELE_PROCESSUS 1499 de RIG_DEV), sans fiche. Lot 2 du plan-30d57fd7, Pont/EcransGeneres/CorrectionFormalite.cs.
+sansFiche = [.. sansFiche, "PROC_XACTION"];
 // PROC_ARTTVA (« Taux de TVA »), PROC_ARTGESTION2 (« Charges ») et PROC_PARAM (« Paramètres du greffe ») sont des outils du programme VB6
 // Expresso (PROCESSUS_ET_FONCTIONALITE de RIG_DEV : PROCF_EXE = Rig_Factu_Expresso.exe ; Source\VB6\Exe\Rig\RIG_Factu_Expresso, frmTauxTva,
 // frmListeCharges, FrmGreffeParametre) : des sources, pas de fiche. Lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs. De meme
@@ -364,6 +366,8 @@ sansFiche = [.. sansFiche, "OUVERTURE_DOSSIER"];
 // étiquettes des inscriptions du RCS », PROCF_TYPE PROCVB6, ULT_0CCETIQ.cls ; menu RCS, sous-menu ADMI_RCS de RIG_DEV) : ni dossier PROC_* ni fiche
 // proc_retiq1.md (Pont/EcranEtiquettes.cs).
 sansFiche = [.. sansFiche, "PROC_RETIQ1"];
+// Le paraphe des livres : un processus du moteur VB6, sans fiche d'ecran (lot 7 du plan-9ec7f16d).
+sansFiche = [.. sansFiche, "PROC_PARAPH", "PROC_DCOFFRE"];
 // « Relances des surveillances » et « Injonctions des surveillances » (lot 10 du plan-9ec7f16d, 23/12/2026) : SURVEILLANCES\PROC_RSURV\PROC_RSURV.cs et PROC_ISURV\PROC_ISURV.cs de
 // RIG v2, menu V2 RSURV et ISURV ; leurs classes existent, sans fiche proc_*.md.
 sansFiche = [.. sansFiche, "PROC_RSURV", "PROC_ISURV"];

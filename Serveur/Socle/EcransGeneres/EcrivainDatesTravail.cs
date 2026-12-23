@@ -20,7 +20,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - le code, le libelle et l'ancienne date ne se saisissent pas (titre du bloc, LinkDonnees l. 40 ; DoSauve ecrit l'ancienne) ;
 ///   - le message : le nom de la demande de RIG v2 (« Mise à jour ... : ancien => nouveau; »), suivi de l'avertissement qui laisse passer.
 /// NON REPRIS (nommes dans docs/reconstruction/transverse-reglages.md) : l'edition des commandes d'etat d'endettement que la fraicheur
-/// WINS rend diffusables -- des documents ; la demande RIG v2 « GESTDATE » -- une trace, que le journal des gestes remplace.
+/// WINS rend diffusables -- des documents. La demande « GESTDATE » du processus est ecrite depuis le lot 21 du plan-9ec7f16d (23/12/2026).
 /// TRACE : famille « reglage », « a modifie », comme la route.
 /// </summary>
 internal sealed class EcrivainDatesTravail : IEcrivainEcran
@@ -62,6 +62,9 @@ internal sealed class EcrivainDatesTravail : IEcrivainEcran
         if (decision.Apres is not { } apres) return IssueGeste.Refuser(decision.Message);
 
         await geste.EcrireAsync(DatesTravail.Ecriture, ct, DatesTravail.ParametresEcriture(apres));
+        // La demande du processus (RIG_DEV 7029076 : « Mise à jour Dates de travail/fraicheur domaine endettement : Date travail 23/03/2026 => 24/03/2026; … »), sans dossier.
+        var (_, _, refusDemande) = await EditionsV2.DemandeProcessusValideeAsync(geste, "GESTDATE", decision.Message.Length > 255 ? decision.Message[..255] : decision.Message, ct);
+        if (refusDemande is not null) return IssueGeste.Refuser(refusDemande);
         return IssueGeste.Ecrit(decision.Avertissement is null ? decision.Message : $"{decision.Message} {decision.Avertissement}", [avant.Code],
             new TraceGeste("reglage", $"la date de travail {avant.Code}", avant.Code, "a modifie", Trace(avant), Trace(apres)));
     }

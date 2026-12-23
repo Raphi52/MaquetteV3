@@ -9,7 +9,7 @@ message: « Faire un avoir total » vise une facture : cette ligne est un encais
 erreur: ligne 2260001 = « Faire un avoir total » vise une facture : cette ligne est un encaissement.
 ---
 # 47. L'avoir total de 26-GC22-06 (certifié : MetierFactory.CreerAvoirTotalSansEcran -> Facture.CreateAndSauveFactureAvoirDuReste) : la demande
-# AVOIR « Avoir de la facture N° 26-GC22-06 » close, chaque article en négatif (quantité, montants), son libellé de catalogue et le commentaire
+# AVOIR « Avoir de la facture N° 26-GC22-06 » close, chaque article en négatif (quantité, montants), son libellé FACTURÉ et le commentaire
 # « Avoir de la facture N° 26-GC22-06 », puis la facture de ces seuls articles (TVA -1,42, TTC -8,53) -- comme les 149 avoirs de RIG_DEV.
 geste: Agir Faire un avoir total
 ids: FACT26-GC22-06
@@ -17,8 +17,12 @@ resultat: fait
 contient: de -8,53 € sur la facture n° 26-GC22-06 (demande
 contient: , 2 articles).
 controle: SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_ID_AFFRE, '|', f.FACTU_ID_CLIEN, '|', f.FACTU_MONTANT_TTC, '|', f.FACTU_MONTANT_TVA) FROM v2.DEMANDE AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE WHERE d.DMND_NOM = 'Avoir de la facture N° 26-GC22-06' => AVOIR|V|2260307|2260201|-8.53|-1.42
-controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_MONTANT_TTC, ' ', a.ARTUT_LIBELLE, ' ', a.ARTUT_COMMENTAIRE), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NOM = 'Avoir de la facture N° 26-GC22-06' AND a.ARTUT_ID_AFFRE = 2260307 AND a.ARTUT_ID_CLIEN = 2260201 => 26-2 -2 1.03 -2.47 Certificat. Avoir de la facture N° 26-GC22-06 / 26-50 -1 5.05 -6.06 Dépôt des comptes annuels. Avoir de la facture N° 26-GC22-06
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_MONTANT_TTC, ' ', a.ARTUT_LIBELLE, ' ', a.ARTUT_COMMENTAIRE), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NOM = 'Avoir de la facture N° 26-GC22-06' AND a.ARTUT_ID_AFFRE = 2260307 AND a.ARTUT_ID_CLIEN = 2260201 => 26-2 -2 1.03 -2.47 Libelle facture en 2014 Avoir de la facture N° 26-GC22-06 / 26-50 -1 5.05 -6.06 Dépôt des comptes annuels. Avoir de la facture N° 26-GC22-06
 controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS t INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = t.ID_DOCUMENT INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE t.TABLE_SOURCE = 'FACTURE' AND d.DMND_NOM = 'Avoir de la facture N° 26-GC22-06' => 1
+# L'en-tête, l'arrivée, le client de la demande et l'édition sont ceux de la facture annulée (FrmGestionGene.frm m_CreerAvoir, ModGeneral.bas
+# m_CreerLigneEdition ; AvoirV2.cs) : ni l'adresse du client aujourd'hui, ni une seconde ligne d'édition sur la facture.
+controle: SELECT CONCAT(f.FACTU_LIGNE_ADRESSE_FACTURATION, '|', f.FACTU_REFERENCES_CLIENT, '|', CASE WHEN d.DMND_ID_ARRV = o.DMND_ID_ARRV THEN 'meme arrivee' ELSE 'autre arrivee' END, '|', (SELECT COUNT(*) FROM v2.EXPRIMER AS x WHERE x.X_EXPRM_ID_DMND = d.DMND_ID_DMND AND x.X_EXPRM_ID_CLIEN = 2260201)) FROM v2.DEMANDE AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE INNER JOIN v2.DEMANDE AS o ON o.DMND_NUM_DEMANDE = 'D22GC0007' WHERE d.DMND_NOM = 'Avoir de la facture N° 26-GC22-06' => TSA 35562|2025OP08045|meme arrivee|1
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_DESTINATION_PHYSIQUE, ' ', l.LGEDT_ID_INFDS, ' ', d.DMND_CODE_PROSS), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l INNER JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_NOM = 'Avoir de la facture N° 26-GC22-06' OR d.DMND_NUM_DEMANDE = 'D22GC0007' => FACT_3_IMP Brouillon 2260701 XGC22 / FACT_3_IMP Brouillon 2260701 AVOIR
 ---
 # 48. Encore : le reste à annuler est nul (:3270-3299, « Facture deja entierement annulee »). Jumeau accepté : bloc 47.
 geste: Agir Faire un avoir total

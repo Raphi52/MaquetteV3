@@ -25,7 +25,9 @@ describe('Visionneuse : entete, fiche sommaire en puces, points a corriger', () 
   it('l\'entete : retour, filet du statut, identite, pastille des defauts, croix', () => {
     const { container } = rendre()
     const entete = container.querySelector('.rig-vged > .rig-vged__entete')!
-    expect(morceaux(entete)).toEqual(['<button>', ' ', '<span>', ' ', '<div>', '<div>', '<button>'])
+    // L'identite, « Toutes les actions » (conv-3132), les points a corriger, la croix.
+    expect(morceaux(entete)).toEqual(['<button>', ' ', '<span>', ' ', '<div>', '<button>', '<div>', '<button>'])
+    expect(entete.children[3]!.textContent).toBe('Toutes les actions')
     expect(entete.children[1]!.className).toBe('rig-filet-v rig-filet-v--alerte')
     // Le numero est un bouton : un clic le copie (barre d'actions du dossier, 20/11/2026).
     expect(morceaux(entete.querySelector('.rig-vged__titre')!)).toEqual(['<button>', ' ', '<span>'])

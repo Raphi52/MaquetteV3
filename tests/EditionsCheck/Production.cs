@@ -51,6 +51,7 @@ internal static partial class Programme
             await using var cn = new SqlConnection(copie.Value.Connexion);
             await cn.OpenAsync();
             foreach (var (quoi, edition, nom) in EditionsProduites) await ProduireAsync(cn, v2, quoi, edition, nom, sortie);
+            await GesteMinuteRedactionAsync(cn);
         }
         finally
         {
@@ -294,7 +295,8 @@ internal static partial class Programme
                 restaurer.Parameters.AddWithValue("@f", fichier);
                 await restaurer.ExecuteNonQueryAsync();
             }
-            if (portSource != portCible) Docker("exec", Conteneur(portCible), "rm", "-f", fichier);
+            // Restauree, la sauvegarde (1 Go) ne sert plus : meme serveur compris, ou elle restait (12 fichiers du 21 au 23/12/2026).
+            Docker("exec", Conteneur(portCible), "rm", "-f", fichier);
             Console.WriteLine($"INFO  : copie écrivable {nom} de {dev.BaseV3} sur le serveur des bancs ({portCible}), {debut.Elapsed.TotalSeconds:0} s");
             return new CopieEcrivable(cible, nom);
         }

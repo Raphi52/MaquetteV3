@@ -73,36 +73,122 @@ internal static class CorrectionDemandeV2
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) > 0;
     }
 
-    /// <summary>La demande que le passage laisse (voir l'en-tete, LA TRACE), nommee du numero de la demande corrigee ; son numero, ou le refus de la
-    /// numerotation.</summary>
-    internal static async Task<(string? Numero, string? Refus)> TracerAsync(GesteEnCours geste, string processus, DemandeLue d, CancellationToken ct)
+    /// <summary>La demande que le passage laisse (voir l'en-tete, LA TRACE), nommee <paramref name="nom"/> (le numero de la demande corrigee pour MDEMANDE et XDEMANDE,
+    /// l'entreprise pour XACTION) ; son identifiant et son numero, ou le refus de la numerotation.</summary>
+    internal static async Task<(int Id, string? Numero, string? Refus)> TracerAsync(GesteEnCours geste, string processus, string nom, int idCorrigee, CancellationToken ct)
     {
         var (trace, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, processus, "V", ct);
-        if (trace is null) return (null, refus);
+        if (trace is null) return (0, null, refus);
         await geste.EcrireAsync("""
             UPDATE v2.DEMANDE SET DMND_NOM = @corrigee, DMND_ID_AUTRE = @id, DMND_FOCUS = 1, DMND_ARRIVEE_SAISIE = 0, DMND_EDITION = 0,
                                   DMND_NOM_UTILISATEUR = @poste, DMND_DATE_VALIDATION = @maintenant, DMND_DATE_MODIFICATION = @maintenant
-            WHERE DMND_ID_DMND = @trace
-            """, ct, new SqlParameter("@corrigee", d.Numero), new SqlParameter("@id", d.Id), new SqlParameter("@poste", geste.Agent.AuteurV2),
+            WHERE DMND_ID_DMND = @trace;
+            -- Le moteur VB6 pose l'arrivee « PTT » (les 6 165 passages MDEMANDE et XDEMANDE de RIG_DEV depuis 2025) ; « AUT » est celle des processus DLL.
+            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = 'PTT' WHERE ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @trace)
+            """, ct, new SqlParameter("@corrigee", nom.Length > 255 ? nom[..255] : nom), new SqlParameter("@id", idCorrigee), new SqlParameter("@poste", geste.Agent.AuteurV2),
             new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@trace", trace.Id));
-        return (trace.Numero, null);
+        return (trace.Id, trace.Numero, null);
     }
 
-    /// <summary>Le dossier du registre que le numero affecte designe (1DMD_RCS : DMND_ID_DSRCS suit DMND_NUM_INDICATIF) ; aucun dossier de ce
-    /// numero : la demande n'en porte plus. Un traitement hors du registre garde le sien.</summary>
-    internal static async Task RattacherDossierAsync(GesteEnCours geste, int id, string processus, string dossier, CancellationToken ct)
+    /// <summary>Le poste que RIG v2 ecrit sur la demande modifiee et sur sa ligne du rapport (ULT_5NOM_UTIL.cls : serveur/session/Processus:CODE ;
+    /// RIG_DEV, demande 6884211 : « .../Processus:MDEMANDE »).</summary>
+    internal static string Poste(GesteEnCours geste, string processus) => $"{geste.Agent.AuteurV2}/Processus:{processus}";
+
+    /// <summary>La ligne du rapport general du passage (M_DMD et X_DMND : 4AJT LIGNE_RAPP_GENE), close, a l'etat de la demande en sortie, au numero 1
+    /// (1NU61, valeur par defaut 1), signee du processus.</summary>
+    internal static Task RapportAsync(GesteEnCours geste, int id, int? idAgent, string processus, string etat, CancellationToken ct)
+        => geste.EcrireAsync("""
+            INSERT INTO v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND, LRPGN_ID_UTLST, LRPGN_DATE_EFFECTIVE, LRPGN_NUM_LIGNE, LRPGN_HEURE_DEBUT_SAISIE, LRPGN_HEURE_FIN,
+                                            LRPGN_ETAT_DEMANDE_SORTIE, LRPGN_SERVEUR_APPLI)
+            VALUES (@id, @agent, @jour, 1, @maintenant, @maintenant, @etat, @poste)
+            """, ct, new SqlParameter("@id", id), new SqlParameter("@agent", (object?)idAgent ?? DBNull.Value), new SqlParameter("@jour", geste.Maintenant.Date),
+            new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", etat), new SqlParameter("@poste", Poste(geste, processus)));
+
+    /// <summary>
+    /// LE DOSSIER DU REGISTRE que le numero affecte designe : DMND_ID_DSRCS suit DMND_NUM_INDICATIF, le nom de la demande devient celui de l'entreprise, coupe
+    /// a 35 caracteres, et son adresse suit (ULT_0NOM_DMD.cls, GererNouvelIdRcs). Le nom ne change pas si l'agent en a saisi un autre
+    /// (<paramref name="nomSaisi"/>), s'il porte deja un numero de liasse INPI (« H » et onze chiffres a la fin) ou si la demande vient d'une notification BRIS.
+    /// Un numero efface detache le dossier. Un numero inconnu du registre est refuse : RIG v2 efface alors le numero et le nom sous les yeux de l'agent.
+    /// Un traitement hors du registre garde son dossier. Rend le refus, ou null.
+    /// </summary>
+    internal static async Task<string?> RattacherDossierAsync(GesteEnCours geste, DemandeLue d, string processus, string dossier, bool nomSaisi, CancellationToken ct)
     {
-        if (await ActiviteAsync(geste, processus, ct) is not { Domaine: "RCS" }) return;
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ID_DSRCS = (SELECT TOP (1) Id FROM rcs.Dossier WHERE NumeroGestion = @gestion ORDER BY Id) WHERE DMND_ID_DMND = @id
-            """, ct, new SqlParameter("@gestion", dossier.Replace(" ", "", StringComparison.Ordinal)), new SqlParameter("@id", id));
+        if (await ActiviteAsync(geste.Base, geste.Transaction, processus, ct) is not { Domaine: "RCS" }) return null;
+        var numero = dossier.Replace(" ", "", StringComparison.Ordinal);
+        DepotsRcsV2.EntiteRcs? entite = null;
+        if (numero.Length > 0)
+        {
+            bool connu;
+            await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM rcs.Dossier WHERE NumeroGestion = @n", ct, new SqlParameter("@n", numero))) connu = await r.ReadAsync(ct);
+            entite = connu ? await DepotsRcsV2.TrouverAsync(geste, numero, ct) : null;
+            if (entite is null) return $"Aucun dossier du registre ne porte le numéro « {dossier} ». Rien n'est modifié.";
+        }
+        var adresse = (await LectureDemande.ColonnesAsync(geste.Base, geste.Transaction, "v2.DEMANDE", ct)).Contains("DMND_ID_ADRBS");
+        await geste.EcrireAsync($"""
+            UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier{(adresse ? """
+            , DMND_ID_ADRBS = (SELECT i.IdAdresse FROM rcs.Dossier AS r JOIN rcs.Identite AS i ON i.Id = r.IdIdentite WHERE r.Id = @dossier)
+            """ : "")} WHERE DMND_ID_DMND = @id
+            """, ct, new SqlParameter("@dossier", System.Data.SqlDbType.Int) { Value = (object?)entite?.Id ?? DBNull.Value }, new SqlParameter("@id", d.Id));
+        if (entite is null || nomSaisi || entite.Designation.Length == 0 || NomDeLiasse(d.Nom) || await BrisAsync(geste, d.Id, ct)) return null;
+        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 35) WHERE DMND_ID_DMND = @id", ct,
+            new SqlParameter("@nom", entite.Designation), new SqlParameter("@id", d.Id));
+        return null;
+    }
+
+    private static bool NomDeLiasse(string nom) => nom.Length > 12 && nom[^12] == 'H' && nom[^11..].All(char.IsAsciiDigit);
+
+    private static async Task<bool> BrisAsync(GesteEnCours geste, int id, CancellationToken ct)
+    {
+        if (!(await LectureDemande.ColonnesAsync(geste.Base, geste.Transaction, "v2.BRIS_NOTIF", ct)).Contains("BRSNTF_ID_DMND")) return false;
+        await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.BRIS_NOTIF WHERE BRSNTF_ID_DMND = @id", ct, new SqlParameter("@id", id));
+        return await r.ReadAsync(ct);
+    }
+
+    /// <summary>
+    /// CE QUE LE TRAITEMENT CHOISI CHANGE AVEC LUI : les libelles de la demande, s'ils etaient vides ou ceux de l'ancien traitement (ULT_0CP_CTGR.cls), et l'etat
+    /// d'une demande arrivee, qualifiee par un traitement de dernier niveau (ULT_0CTGR.cls : CTGR_NIVEAU = 4). Un libelle ou un etat que l'agent a change reste le sien.
+    /// </summary>
+    internal static async Task<(string Libelle, string LibelleEcran, string Etat)> SuivreTraitementAsync(GesteEnCours geste, DemandeLue d, string processus,
+        string libelle, string libelleEcran, string etat, CancellationToken ct)
+    {
+        if (!(await LectureDemande.ColonnesAsync(geste.Base, geste.Transaction, "rec.TypeDemande", ct)).IsSupersetOf(["Niveau", "Libelle", "LibelleEcran"]))
+            return (libelle, libelleEcran, etat);
+        async Task<(string Libelle, string Ecran, int Niveau)?> TypeAsync(string code)
+        {
+            await using var r = await geste.LireAsync("SELECT TOP (1) Libelle, LibelleEcran, Niveau FROM rec.TypeDemande WHERE Reference = @p ORDER BY Id", ct, new SqlParameter("@p", code));
+            return await r.ReadAsync(ct)
+                ? (LectureDemande.Texte(r, "Libelle"), LectureDemande.Texte(r, "LibelleEcran"), r["Niveau"] is DBNull ? 0 : Convert.ToInt32(r["Niveau"], CultureInfo.InvariantCulture)) : null;
+        }
+        if (await TypeAsync(processus) is not { } nouveau) return (libelle, libelleEcran, etat);
+        var ancien = d.Processus.Length == 0 ? null : await TypeAsync(d.Processus);
+        static string Suit(string lu, string saisi, string? avant, string apres, int max)
+            => saisi == lu && (lu.Length == 0 || lu == avant) && apres.Length > 0 ? apres[..Math.Min(max, apres.Length)].TrimEnd() : saisi;
+        return (Suit(d.Libelle, libelle, ancien?.Libelle, nouveau.Libelle, 70), Suit(d.LibelleEcran, libelleEcran, ancien?.Ecran, nouveau.Ecran, 35),
+                d.Etat == "A" && etat == "A" && nouveau.Niveau == 4 ? "Q" : etat);
+    }
+
+    /// <summary>Le numero de liaison saisi court, « lettre du CFE + sept chiffres au plus », tel que RIG v2 l'enregistre : la lettre, les quatre chiffres EDI du greffe
+    /// (SYNONYME_AVISIR), le numero sur sept chiffres (ULT_5MAJLIAI.cls). Un numero deja complet ne change pas.</summary>
+    internal static async Task<string> LiaisonAsync(GesteEnCours geste, string liaison, CancellationToken ct)
+    {
+        if (liaison.Length is < 2 or > 8 || !char.IsAsciiLetter(liaison[0]) || !liaison[1..].All(char.IsAsciiDigit)) return liaison;
+        if (await BodaccV2.CodeGreffeAsync(geste, ct) is not { Length: > 0 } greffe) return liaison;
+        var lettre = char.ToUpperInvariant(liaison[0]);
+        var code = greffe;
+        if ((await LectureDemande.ColonnesAsync(geste.Base, geste.Transaction, "v2.SYNONYME_AVISIR", ct)).Contains("R_SYNONYMEAV_CODE_EDI"))
+        {
+            await using var r = await geste.LireAsync("SELECT R_SYNONYMEAV_CODE_EDI FROM v2.SYNONYME_AVISIR WHERE R_SYNONYMEAV_VALEUR = @v", ct, new SqlParameter("@v", lettre + greffe));
+            if (await r.ReadAsync(ct) && LectureDemande.Texte(r, "R_SYNONYMEAV_CODE_EDI") is { Length: > 0 } edi) code = edi[..Math.Min(4, edi.Length)];
+        }
+        return $"{lettre}{code}{liaison[1..].PadLeft(7, '0')}";
     }
 
     /// <summary>L'action RCS et le passage CFE d'une demande du registre que « Modifier » enregistre (voir l'en-tete, L'ACTION RCS) ; le refus de la
     /// numerotation, ou null.</summary>
-    internal static async Task<string?> SuivreActionAsync(GesteEnCours geste, DemandeLue d, string processus, string liaison, CancellationToken ct)
+    /// <param name="arriveeSaisie">La date d'arrivee au registre que l'agent a changee ; null : inchangee (a la creation, le jour de la demande).</param>
+    internal static async Task<string?> SuivreActionAsync(GesteEnCours geste, DemandeLue d, string processus, string liaison, DateTime? arriveeSaisie, CancellationToken ct)
     {
-        var activite = (await ActiviteAsync(geste, processus, ct))?.Activite;
+        var activite = (await ActiviteAsync(geste.Base, geste.Transaction, processus, ct))?.Activite;
         var formalite = activite is "IMMAT" or "MODIF" or "RADIA";
         if (!formalite && activite is not ("DACT" or "DCAT")) return null;
         int? idAction = null, idDossier = null, idPassage = null;
@@ -112,7 +198,7 @@ internal static class CorrectionDemandeV2
             if (await r.ReadAsync(ct)) (idAction, idDossier, idPassage) = (r["DMND_ID_ACTRC"] as int?, r["DMND_ID_DSRCS"] as int?, r["IdPassageCfe"] as int?);
         if (idAction is null)
         {
-            var arrivee = d.Creation?.Date ?? geste.Maintenant.Date;
+            var arrivee = arriveeSaisie?.Date ?? d.Creation?.Date ?? geste.Maintenant.Date;
             var (numero, refus) = await CreationV2.NumeroAsync(geste, "RA1", arrivee.Year, ct);
             if (numero is null) return refus;
             idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
@@ -123,8 +209,9 @@ internal static class CorrectionDemandeV2
                 new SqlParameter("@a", idAction), new SqlParameter("@id", d.Id));
         }
         else
-            await geste.EcrireAsync("UPDATE rcs.Action SET CodeProcessus = @p, EtatAction = '2' WHERE Id = @a", ct,
-                new SqlParameter("@p", processus), new SqlParameter("@a", idAction));
+            await geste.EcrireAsync("UPDATE rcs.Action SET CodeProcessus = @p, EtatAction = '2', DateArrivee = ISNULL(@arrivee, DateArrivee) WHERE Id = @a", ct,
+                new SqlParameter("@p", processus), new SqlParameter("@a", idAction),
+                new SqlParameter("@arrivee", System.Data.SqlDbType.Date) { Value = (object?)arriveeSaisie?.Date ?? DBNull.Value });
         if (formalite && liaison.Length > 0 && idPassage is null)
         {
             var passage = await geste.InsererAsync("v2.PASSAGE_CFE", "PSSGC_ID_PSSCF", new Dictionary<string, object?>
@@ -135,6 +222,10 @@ internal static class CorrectionDemandeV2
             }, ct);
             await geste.EcrireAsync("UPDATE rcs.Action SET IdPassageCfe = @c WHERE Id = @a", ct, new SqlParameter("@c", passage), new SqlParameter("@a", idAction));
         }
+        // Le passage existant recopie le centre et le numero de la demande (5RECUP).
+        else if (formalite && liaison.Length > 0 && liaison != d.Liaison)
+            await geste.EcrireAsync("UPDATE v2.PASSAGE_CFE SET PSSGC_CFE = @cfe, PSSGC_NUM_LIAISON = @liaison WHERE PSSGC_ID_PSSCF = @c", ct,
+                new SqlParameter("@cfe", liaison[..1]), new SqlParameter("@liaison", liaison), new SqlParameter("@c", idPassage));
         return null;
     }
 
@@ -146,14 +237,16 @@ internal static class CorrectionDemandeV2
             """, ct, new SqlParameter("@nouveau", nouveau), new SqlParameter("@ancien", ancien), new SqlParameter("@id", id));
 
     /// <summary>L'activite et le domaine du traitement (CATEGORIE.CTGR_ID_CTGR_ACTIVITE et _DOMAINE, dans rec.TypeDemande) ; null s'il n'a pas de categorie.</summary>
-    private static async Task<(string Activite, string Domaine)?> ActiviteAsync(GesteEnCours geste, string processus, CancellationToken ct)
+    internal static async Task<(string Activite, string Domaine)?> ActiviteAsync(SqlConnection cn, SqlTransaction? tx, string processus, CancellationToken ct)
     {
-        if (!(await LectureDemande.ColonnesAsync(geste.Base, geste.Transaction, "rec.TypeDemande", ct)).IsSupersetOf(["IdActivite", "IdDomaine"])) return null;
-        await using var r = await geste.LireAsync("""
+        if (!(await LectureDemande.ColonnesAsync(cn, tx, "rec.TypeDemande", ct)).IsSupersetOf(["IdActivite", "IdDomaine"])) return null;
+        await using var cmd = new SqlCommand("""
             SELECT TOP (1) ISNULL(RTRIM(a.Reference), ''), ISNULL(RTRIM(d.Reference), '')
             FROM rec.TypeDemande AS t LEFT JOIN rec.TypeDemande AS a ON a.Id = t.IdActivite LEFT JOIN rec.TypeDemande AS d ON d.Id = t.IdDomaine
             WHERE t.Reference = @p ORDER BY t.Id
-            """, ct, new SqlParameter("@p", processus));
+            """, cn, tx);
+        cmd.Parameters.AddWithValue("@p", processus);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? (r.GetString(0).ToUpperInvariant(), r.GetString(1).ToUpperInvariant()) : null;
     }
 }

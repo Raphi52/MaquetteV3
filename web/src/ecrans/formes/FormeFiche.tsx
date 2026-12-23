@@ -34,6 +34,7 @@
 // champ remis a sa valeur lue n'est plus une saisie ; LE MEME champ corrige par lui se signale, et rien ne part avant le choix de l'agent
 // (entreTemps.tsx, lot 11). Absente de la liste de travail (trouvee par une recherche), elle est lue par sa route.
 
+import { useContext } from 'react'
 import { useBrouillon, useBrouillonCommence, useRepere } from '../../brouillons'
 import { PiedListe, PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
@@ -43,7 +44,7 @@ import { Resultats } from './Resultats'
 import { ChoixMode, ModeParLot } from './SaisieParLot'
 import { AvisCroises, enErreurs, estCroise, useVus, type ChoixCroises } from './entreTemps'
 import {
-  SAISIES, Annonce, aCorriger, champLu, cleChamp, controlerSections, deLaBase, enClair, erreursDeChamps, etatDe, figee, masque, memeValeur, refus, sansFichiers, teinteEtat, useAnnonce,
+  DossierDeLEcran, SAISIES, Annonce, aCorriger, champLu, cleChamp, controlerSections, deLaBase, enClair, erreursDeChamps, etatDe, figee, masque, memeValeur, refus, sansFichiers, teinteEtat, useAnnonce,
   useErreurs, useFiche, useFicheOuverte, useGeste, useLignes, type Erreurs, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies,
 } from './commun'
 
@@ -82,7 +83,9 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   })
   const commencee = useBrouillonCommence()
 
-  const fermer = () => { fermerOuverteParGeste(); poserOuverte(null); annoncer(null); rouges.poser({}) }
+  // « ← Résultats » : la fiche unique du dossier d'ou l'ecran vient ne se rouvre pas d'elle-meme (Resultats.tsx).
+  const dossier = useContext(DossierDeLEcran)
+  const fermer = () => { if (dossier) dossier.arrive = true; fermerOuverteParGeste(); poserOuverte(null); annoncer(null); rouges.poser({}) }
   // Un geste nomme part avec ce que l'agent VOIT (la saisie, sinon la valeur lue) : un champ rouge « obligatoire » ne peut pas etre un
   // champ affiche rempli. Il part de la fiche ouverte, ou de l'apercu d'une ligne, sans rien saisir.
   const agir = (geste: string, l: LigneTenue, lueIci: FicheVue | null, saisiesIci: Saisies) => {

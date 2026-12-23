@@ -11,9 +11,9 @@ l'imprimante partagée du greffe).
 > **à recaler sur les CAxx du carnet**, et la mesure `avancement_carnet.py --fichier socle-editions.json --reste` reste à jouer sur un poste
 > qui a le carnet.
 
-## Impression simulée (développement)
+## Impression simulée (le défaut)
 
-**L'impression physique est simulée en développement : une « imprimante fichier ».** Chaque envoi — une file, un lot relancé, une impression
+**Sans réglage, l'impression physique est simulée : une « imprimante fichier ».** Chaque envoi — une file, un lot relancé, une impression
 libérée — est le PDF tel qu'il partirait, **écrit dans un dossier** : `<dossier>\<imprimante physique>\<horodatage> <titre>.pdf`
 (`Serveur\Socle\Impression\ImprimanteFichier.cs`). Le dossier est le réglage `Impression:Dossier` du serveur (variable
 `Impression__Dossier`) ; sans lui, `%LOCALAPPDATA%\RigV3\Imprimantes`. Les messages des gestes le disent (« … (Amitel Plieuse12, imprimante
@@ -25,8 +25,30 @@ d'impression chez Amitel. **Tout le reste est réel** : les groupes et leurs pha
 assemblé, le travail d'impression (`commun.TRAVAIL_IMPRESSION`), la retenue PaperCut (`commun.PAPERCUT`), le journal des gestes. Seul le dernier
 pas — donner le PDF à une file Windows — est remplacé par un fichier qu'on peut ouvrir.
 
-**Ce qui reste à faire pour imprimer pour de vrai** : une seconde implémentation de `IImprimantePhysique` (le spouleur du serveur d'impression
-d'Amitel, ou l'API de PaperCut), inscrite à la place de `ImprimanteFichier` par `ModuleImpression.Inscrire`. Rien d'autre ne change.
+## Imprimer pour de vrai : le service d'impression de Windows (lot 8 du plan-9ec7f16d, 23/12/2026)
+
+`Serveur\Socle\Impression\ImprimanteWindows.cs` est la seconde `IImprimantePhysique`. **Elle est éteinte par défaut.** Pour l'allumer : réglage
+`Impression:Mode` = `Windows` du serveur (variable `Impression__Mode`), puis redémarrer le serveur. Absent, vide ou mal écrit, il laisse l'imprimante
+simulée ; le message de chaque geste dit laquelle a servi (« imprimante Windows » ou « imprimante simulée (fichier) »).
+
+- **La file** est celle que le greffe déclare (Impressions › Imprimantes, « Redirigée vers l'imprimante physique »), au nom que Windows lui donne **pour le
+  compte du serveur** : une imprimante ajoutée dans la session d'un agent n'est pas visible d'un service. Une file inconnue met le groupe en erreur,
+  avec son motif ; rien ne sort.
+- **Un envoi = un travail Windows**, ses pages dans l'ordre du PDF assemblé, exemplaires compris. Chaque page est dessinée par PDFium, à sa taille et dans
+  son sens ; elle n'est réduite que si elle dépasse la feuille. Un travail interrompu est retiré de la file.
+- **Une file qui écrit un fichier** (« Microsoft Print to PDF », ports `PORTPROMPT:` et `FILE:`) ouvrirait une fenêtre pour demander son nom : le fichier va
+  dans le dossier des impressions (`Impression:Dossier`), et le geste attend qu'il soit écrit (60 secondes au plus).
+
+**Preuve** (`tests\EditionsImpressionCheck\VraieImprimante.cs`, `.\tests.ps1 EditionsImpression`) : « Microsoft Print to PDF » **seulement**, aucune vraie
+imprimante n'est nommée dans le code. Une file de trois documents, le deuxième en deux exemplaires, sort par le serveur réglé sur « Windows » en un seul PDF ;
+rouvert, il porte quatre pages, UN, DEUX, DEUX, TROIS, chacune égale au dessin de son document. Aussi joués : portrait, paysage et A2 réduit ; file inconnue,
+envoi vide et PDF illisible refusés ; sans réglage, l'imprimante reste simulée. `EditionsImpressionCheck --imprimante` joue la file seule, sans base.
+
+**Ce qui reste avant le premier greffe** : un essai sur une vraie imprimante, avec quelqu'un devant ; le recto verso, l'agrafage et le bac de chaque édition
+(`DMNED_RECTO_VERSO`, `DMNED_AGRAFAGE`, `TAG_POSTSCRIPT`) ne sont pas transmis, l'imprimante applique ses réglages par défaut ; un document Word
+(.doc : une minute REDA, un imprimé de La Poste) passe en PDF par `ConversionCourrier.exe`, qui demande les composants Aspose de RIG v2
+(`C:\RIG\Bin Dot Net Gac`) sur le serveur, sinon le groupe est en erreur avec ce motif ; une minute jamais ouverte n'a pas encore de document :
+« Visualiser » la fait d'abord assembler ; PaperCut reste retenu et libéré par la V3, sans parler au serveur PaperCut.
 
 ## Ce qui existe maintenant
 
@@ -36,6 +58,7 @@ d'Amitel, ou l'API de PaperCut), inscrite à la place de `ImprimanteFichier` par
 | Serveur | `Serveur\Socle\Impression\ModuleImpression.cs` | les routes : `{greffe}`, agent admis, base V3 du catalogue, droit V2 par partie (`ServiceDroits.VerifierAsync`), geste en transaction et journal (`EcrivainsEcrans.JouerAsync`) |
 | | `ImprimeurGroupes.cs` | **le service d'impression de la V3** : un groupe imprimé en un seul envoi (documents produits par le moteur commun, PDF assemblés, exemplaires), nom logique → imprimante physique, retenue PaperCut, travail d'impression, phases E / PZ |
 | | `ImprimanteFichier.cs` | `IImprimantePhysique` et l'imprimante simulée (ci-dessus) |
+| | `ImprimanteWindows.cs` | la vraie impression, éteinte par défaut (ci-dessus) |
 | | `FilesDifferees.cs` | SED-004 : les files ouvertes (requête de « Éditions différées »), mettre en file (groupe ouvert repris ou créé), imprimer la file (clôture de « Éditions différées » puis impression) |
 | | `LotsEtGroupes.cs` | SED-005 : les lots et leurs groupes, les erreurs, les derniers travaux ; relancer (« Imprimer », « Tout réimprimer ») |
 | | `DeclarationsImprimantes.cs` | SED-006 : les imprimantes logiques, les noms à déclarer ; déclarer, rediriger, supprimer |
@@ -61,7 +84,7 @@ le réglage PaperCut est celui du lot 5 (`ReglagesTraitement.PaperCut`) ; la pr�
 | Imprimer un groupe d'impression dans votre geste | `ImprimeurGroupes.ImprimerAsync(geste, greffe, groupe, tout, contexte, ct)` : sorti, retenu, ou le groupe en erreur avec son motif (jamais un refus) |
 | Ranger une édition dans la file ouverte d'un lot | `FilesDifferees.GroupeOuvertAsync(geste, lot, imprimante, ct)` (le groupe repris ou créé), puis `DMNED_NUM_GROUPE` |
 | Savoir sur quelle imprimante physique sort un nom | `ImprimeurGroupes.ImprimanteAsync(geste, nomLogique, ct)` |
-| Brancher une vraie imprimante | une implémentation de `IImprimantePhysique`, inscrite par `ModuleImpression.Inscrire` |
+| Brancher une vraie imprimante | le réglage `Impression:Mode` = `Windows` (`ModuleImpression.Choisir`) ; un autre moyen : une autre `IImprimantePhysique` |
 
 ## Sources RIG v2 (D:\RigApplication\Source)
 
@@ -151,11 +174,11 @@ le réglage PaperCut est celui du lot 5 (`ReglagesTraitement.PaperCut`) ; la pr�
 
 | Écart | Pourquoi |
 | --- | --- |
-| L'impression physique est **simulée** (un PDF par envoi dans un dossier) | aucun serveur d'impression ni PaperCut joignable depuis ce poste (section « Impression simulée ») |
+| L'impression physique est **simulée** par défaut (un PDF par envoi dans un dossier) | la vraie s'allume par réglage (« Imprimer pour de vrai ») ; elle n'a été essayée que sur « Microsoft Print to PDF » |
 | La V3 imprime **à la demande** (le geste qui clôture ou relance), dans la transaction du geste, avant sa validation | RIG v2 imprime par son service, qui scrute les groupes « prêts » ; une base qui refuserait la validation laisserait un fichier écrit |
 | « Imprimer » s'offre aussi sur un groupe **prêt à l'émission** (P) | un groupe clos par « Éditions différées » attend le service de RIG v2, que la V3 n'a pas ; RIG v2 ne l'offre que sur un groupe émis ou en erreur |
 | Un « Imprimer » sans document manquant est **refusé** (« choisissez « Tout réimprimer » ») | RIG v2 enverrait une demande au lanceur qui ne trouverait rien ; la V3 ne passe pas le groupe en erreur pour rien |
-| Une édition qui ne se produit pas, ou dont le document n'est pas un PDF, **arrête l'envoi** (groupe en erreur avec son motif) | la V3 n'envoie qu'un PDF assemblé ; RIG v2 imprime aussi du PostScript et des .doc par Word |
+| Une édition qui ne se produit pas, ou dont le document n'est ni un PDF ni un .doc de Word, **arrête l'envoi** (groupe en erreur avec son motif) | la V3 n'envoie qu'un PDF assemblé ; RIG v2 imprime aussi du PostScript |
 | Mettre en file **crée** la file ouverte si le lot n'en a pas ; le panneau Éditions, lui, refuse (« … ne peut pas y être rangée (rien n'est créé ici) ») | comme `_creerNumGroupe` de RIG v2 ; le refus du panneau est tenu par un autre banc (`EcransGeneresBaseCheck`), il n'est pas changé ici : à trancher par le chef |
 | Le repli de RIG v2 sur un groupe « en erreur ou intermédiaire » du lot quand il n'a pas de groupe en cours (`GetGroupeImpression(…TOP5…)`) n'est pas repris | il peut rendre un groupe déjà clos ; la V3 crée un groupe neuf |
 | Mettre en file exige un **lot actif** | la liste des lots de RIG v2 ne propose que les actifs (`CboUtilisableEnSaisie`) |
@@ -165,4 +188,4 @@ le réglage PaperCut est celui du lot 5 (`ReglagesTraitement.PaperCut`) ; la pr�
 | Les imprimantes partagées proposées sont les imprimantes physiques des imprimantes d'édition du greffe | RIG v2 croise aussi les imprimantes Windows du serveur (`ImprimanteWindows`, base commune), que la base V3 n'a pas |
 | Coexistence | la recopie V3 → V2 ne porte pas `v2.GROUPE_IMPRESSION`, `v2.IMPRIMANTE_EDITION`, ni `commun.*` (décision du lot 10) : un geste fait ici n'atteint pas RIG v2 d'un greffe en coexistence |
 | Heure des gestes : l'heure du greffe (`HorlogeGreffe.MaintenantAsync` : `TimeProvider` du serveur lu au fuseau de sa fiche du catalogue ; SED-015 CA05, lot 35), plus `DateTime.Now` du serveur ; l'imprimante simulée horodate ses fichiers à l'heure du geste (`IImprimantePhysique.ImprimerAsync` la reçoit) | un greffe sans fuseau au catalogue est refusé (409, `HorlogeGreffe.SansHeure`) |
-| Ce qui ne se fait pas depuis ce poste | la mesure `avancement_carnet.py` (carnet absent) ; une impression physique réelle |
+| Ce qui ne se fait pas depuis ce poste | la mesure `avancement_carnet.py` (carnet absent) ; une feuille sortie d'une vraie imprimante |

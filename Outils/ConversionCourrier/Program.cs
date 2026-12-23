@@ -88,6 +88,10 @@ internal static class Program
             document.FontInfos[police].Panose = new byte[] { 5, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
             foreach (var run in codes)
                 run.Text = new string(run.Text.Select(c => c <= 255 ? (char)(0xf000 + c) : c).ToArray());
+        }
+        // Depuis le 23/12/2026 la V3 dessine le code (CodeBarre128.DansHtml) : l'imprimé se reconnaît au texte de remplacement de l'image.
+        if (codes.Length != 0 || document.GetChildNodes(NodeType.Shape, true).Cast<Shape>().Any(s => s.AlternativeText == police))
+        {
             // 4435276 : six fins de cellule vides restaient en 12 points au lieu
             // du corps du modèle (9,96 points dans le PDF Word du DOC témoin).
             foreach (Paragraph p in document.GetChildNodes(NodeType.Paragraph, true))

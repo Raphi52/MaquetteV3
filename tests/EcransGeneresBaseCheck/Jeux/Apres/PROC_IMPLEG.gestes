@@ -7,7 +7,7 @@ geste: Decider Imprimer la sélection
 ids: 2000701,2000702
 resultat: fait
 contient: 2 décisions passées « Impression légale effectuée » ; 2026IL20701 : expertise 1990X00001 ; demandes D
-contient: validées ; 2 minutes au tableau des éditions, 2 à imprimer. Aucune imprimante n'est appelée : « Visualiser » fait assembler la minute par le Word du poste.
+contient: validées ; 5 éditions légales au tableau des éditions, 3 à imprimer. Aucune imprimante n'est appelée : « Visualiser » fait assembler chacune par le Word du poste.
 controle: SELECT CONCAT(COUNT(*), ' ', MIN(DMND_NOM)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'IMPLEG' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NUM_INDICATIF IS NULL => 1 Audience du lun. 11/06/1990 à 10h00
 controle: SELECT STRING_AGG(CONCAT(d.DMND_NUM_INDICATIF, ' ', s.DSSDM_CODE_SEQUENCEUR, ' ', s.DSSDM_VALEUR_SEQUENCEUR), ', ') WITHIN GROUP (ORDER BY d.DMND_ID_DMND) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'IMPLEG' AND d.DMND_ETAT_DEMANDE = 'V' => 2026IL20701 2J 2000701, 2026IL20702 2J 2000702
 controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION + ' / ' + DCJDC_ETAT_STABILITE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000701 => 4 / 2 / 2
@@ -22,7 +22,7 @@ geste: Decider Imprimer la sélection
 ids: 2000706
 resultat: fait
 contient: Décision passée « Impression légale effectuée » ; demandes D
-contient: validées ; 1 minute au tableau des éditions, 1 à imprimer. Aucune imprimante n'est appelée : « Visualiser » fait assembler la minute par le Word du poste.
+contient: validées ; 2 éditions légales au tableau des éditions, 1 à imprimer. Aucune imprimante n'est appelée : « Visualiser » fait assembler chacune par le Word du poste.
 lignes:
 IMPLEG F | Rôle 2026IL20706 · Jugement du banc lot 10 · minute 9016400001 · Impression légale effectuée - ATTENTION - NON DIFFUSABLE · Audience du {J-1} à 11:00 | Décisions de l'audience | EnCours | []
 ---
@@ -44,7 +44,7 @@ geste: Decider Imprimer la sélection
 ids: 2000702,2000705
 resultat: fait
 contient: 2 décisions passées « Impression légale effectuée » ; 2 audiences, une demande du processus chacune ; demandes D
-contient: validées ; 2 minutes au tableau des éditions, 2 à imprimer.
+contient: validées ; 4 éditions légales au tableau des éditions, 2 à imprimer.
 controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION + ' / ' + DCJDC_ETAT_STABILITE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000705 => 4 / 2 / 2
 controle: SELECT STRING_AGG(DMND_NOM, ', ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'IMPLEG' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NUM_INDICATIF IS NULL AND DMND_NOM LIKE '%/06/1990%' => Audience du lun. 11/06/1990 à 10h00, Audience du lun. 11/06/1990 à 10h00, Audience du mar. 12/06/1990 à 10h00
 controle: SELECT STRING_AGG(DMND_NUM_INDICATIF, ', ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'IMPLEG' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NUM_INDICATIF IS NOT NULL => 2026IL20701, 2026IL20702, 2026IL20706, 2026IL20702, 2026IL20705

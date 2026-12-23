@@ -28,6 +28,7 @@ import { AvisPieces } from './Historique'
 import { CompteurScellement, SceauCire, useScellementCire } from './ScellementCire'
 import { EnCoursDossier, ResteAFaire, SuiviDossier, titreEnCours } from './Suivi'
 import { TacheDossier } from './Tache'
+import { BoutonToutesActions, ToutesActions } from './ToutesActions'
 import type { DefilementVue, DossierVue, GestePlan } from './types'
 
 /**
@@ -167,6 +168,9 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             des boutons par verbe, replie en menu si la place manque ; les ecrans s'ouvrent
             dans un onglet « pour ce dossier ». */}
         <ActionsDossier verbes={d.actions} plan={plan} copier={copier} />
+        {/* TOUT LE RESTE, sans repasser par l'accueil (conv-3132) : le catalogue du greffe, ce dossier d'abord. La fenetre d'un onglet sorti
+            n'a ni onglets ni accueil ou ouvrir un ecran. */}
+        {!d.sortie && <BoutonToutesActions ouvert={Boolean(d.toutesActions)} plan={plan} />}
         {d.boutonDocument && (
           <button className="rig-bouton rig-bouton--plat" title="Reafficher le document au centre"
                   onClick={() => plan('afficherDocument')}>Document</button>
@@ -235,6 +239,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
         <button className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer l'affaire" aria-label="Fermer l'affaire" onClick={() => plan('fermerDossier')}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
         </button>
+        {d.toutesActions && <ToutesActions vue={d.toutesActions} verbes={d.actions} numero={d.numero} nom={d.objet} plan={plan} copier={copier} />}
       </div>
 
       <div className="rig-vged__corps" style={styleDepuisTexte(d.styleCorps)}>
@@ -376,7 +381,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                        affaire={{ numero: d.numero, objet: d.objet }} envois={d.editionsEnvois ?? 0}
                        reprise={d.editionsReprise} plan={plan} />
       {/* LES RACCOURCIS d'une lettre et leur aide « ? » (lot 5, AideClavier.tsx). */}
-      <RaccourcisDossier verbes={d.actions} numero={d.numero} plan={plan} copier={copier} actif={clavier} />
+      <RaccourcisDossier verbes={d.actions} numero={d.numero} plan={plan} copier={copier} actif={clavier && !d.toutesActions} toutesActions={!d.sortie} />
       {scellement.afficherSceau && (
         <SceauCire phase={scellement.phase} cle={scellement.cle}
                    numero={d.numero} objet={d.objet}

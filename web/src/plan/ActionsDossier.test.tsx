@@ -4,6 +4,7 @@ import { ActionsDossier, formeDesVerbes, IDENTITE_MIN, largeurDesPuces, lignesDe
 import { Procedure } from './Procedure'
 import { Visionneuse } from './Visionneuse'
 import { actionsJud, actionsRcs, dossier, proc } from '../test/plan'
+import { contexteDossier } from '../test/dossier'
 import type { DossierVue, GestePlan, VerbeActionsVue } from './types'
 
 // LA BARRE D'ACTIONS DU DOSSIER (plan « Vue du dossier = coeur des actions », lot 1,
@@ -411,12 +412,13 @@ describe('Visionneuse : la barre dans l\'entete, le numero et le SIREN qui se co
     return { ...r, plan }
   }
 
-  it('la barre se place entre l\'identite et « Document »', () => {
+  it('la barre se place entre l\'identite et « Toutes les actions », puis « Document »', () => {
     const { container } = rendreVisionneuse(dossier({ actions: actionsRcs(), boutonDocument: true }))
     const enfants = [...container.querySelector('.rig-vged__entete')!.children].map((e) => e.className || e.tagName)
     const identite = enfants.indexOf('rig-vged__identite')
     expect(enfants[identite + 1]).toBe('rig-vged__agir')
-    expect(container.querySelector('.rig-vged__agir')!.nextElementSibling!.textContent).toBe('Document')
+    const suite = container.querySelector('.rig-vged__agir')!.nextElementSibling!
+    expect([suite.textContent, suite.nextElementSibling!.textContent]).toEqual(['Toutes les actions', 'Document'])
   })
 
   it('la copie depuis la barre passe par le presse-papiers et un avis bref suit les puces', async () => {
@@ -463,6 +465,13 @@ describe('Procedure : l\'ecran ouvert depuis une affaire porte la puce « ← Do
     expect(puce.textContent).toBe('Dossier 004176 SCI DU PARC')
     fireEvent.click(puce)
     expect(plan.mock.calls).toEqual([['retourDossier']])
+  })
+
+  it('dans la fenetre d\'un onglet sorti, la puce nomme l\'affaire sans y ramener', () => {
+    const p = proc()
+    const { container } = render(<Procedure proc={{ ...p, ecran: { ...p.ecran, dossier: contexteDossier({ sortie: true }) } }} plan={vi.fn<GestePlan>()} />)
+    expect(container.querySelector('.rig-proc__dossier')!.textContent).toBe('Dossier 004176 SCI DU PARC')
+    expect(container.querySelector('.rig-proc__dossier button')).toBeNull()
   })
 
   it('un ecran ouvert d\'ailleurs n\'a pas de puce', () => {

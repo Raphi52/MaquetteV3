@@ -310,6 +310,18 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
       .catch(() => { if (!perime) setModeles([]) })
     return () => { perime = true }
   }, [envoiOuvert])
+  // Les destinataires que RIG v2 propose (OPE_GED_EDITION) : ceux des affaires des documents, les listes de diffusion, les mandataires et juges du greffe.
+  const [proposes, setProposes] = useState<{ groupe: string; designation: string; adresse: string }[]>([])
+  const cleEnvoi = volet?.genre === 'diffusion' ? volet.numeros.join(';') : ''
+  useEffect(() => {
+    setProposes([])
+    if (cleEnvoi === '') return
+    let perime = false
+    void appeler<{ destinataires: { groupe: string; designation: string; adresse: string }[] }>('EcranGedJud.Destinataires', cleEnvoi.split(';'))
+      .then((v) => { if (!perime) setProposes(v.destinataires ?? []) })
+      .catch(() => { if (!perime) setProposes([]) })
+    return () => { perime = true }
+  }, [cleEnvoi])
 
   /** Un geste de la GED : son compte rendu, la liste relue s'il est fait ; vrai s'il l'est. */
   async function jouer(nom: string, ...args: unknown[]): Promise<boolean> {
@@ -769,6 +781,27 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                       {modeles.map((m) => <option key={m.type} value={m.type}>{m.libelle}</option>)}
                     </select>
                   </label>
+                  {proposes.length > 0 && (
+                    <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                      <span className="rig-saisie-champ__libelle">Ajouter un destinataire connu</span>
+                      <select className="rig-saisie-champ__saisie" value=""
+                              onChange={(e) => {
+                                const p = proposes[Number(e.target.value)]
+                                if (!p) return
+                                // Une liste de diffusion porte plusieurs adresses : une ligne pour chacune, comme les mails separes par « ; » de RIG v2.
+                                const lignes = p.adresse.split(';').map((a) => a.trim()).filter((a) => a !== '').map((adresse) => ({ designation: p.designation, adresse }))
+                                const gardes = courriel.destinataires.filter((d) => d.designation.trim() !== '' || d.adresse.trim() !== '')
+                                changerCourriel({ destinataires: [...gardes, ...lignes.filter((l) => !gardes.some((d) => d.adresse.trim() === l.adresse))] })
+                              }}>
+                        <option value="" disabled>Choisir dans l’affaire, une liste ou le greffe</option>
+                        {[...new Set(proposes.map((p) => p.groupe))].map((g) => (
+                          <optgroup key={g} label={g}>
+                            {proposes.map((p, i) => p.groupe === g && <option key={i} value={i}>{`${p.designation} — ${p.adresse}`}</option>)}
+                          </optgroup>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   {courriel.destinataires.map((d, i) => (
                     <Fragment key={i}>
                       <label className="rig-saisie-champ">

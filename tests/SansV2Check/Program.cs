@@ -565,6 +565,34 @@ await using (var vidiged = await BaseJetable.CreerAsync("Vg"))
     using var inconnue = await http.GetAsync(RigV3.Contrats.EcransGeneres.RoutesEcransGeneres.DocumentNumeriseePour(Greffe, nonRepris));
     Exiger(parGuid is { Type: "application/pdf" } && PareilQueV2(ordonnance, parGuid.Contenu) && inconnue.StatusCode == HttpStatusCode.NotFound,
         $"VidiGED coupee, route de la piece numerisee : le PDF de RIG v2 octet pour octet ; jumeau non repris -> {(int)inconnue.StatusCode}");
+    // LecteurDepotsCoffre.cs (PROC_DCOFFRE, lot 7 du plan-9ec7f16d) : le document recu au coffre-fort, par la demande ; jumeau : une demande dont la piece n'est pas reprise.
+    await using (var cn = new SqlConnection(greffe.Connexion))
+    {
+        await cn.OpenAsync();
+        await using var poser = new SqlCommand("""
+            IF OBJECT_ID(N'v2.DEMAT_CFEC_AJMJ') IS NULL
+                CREATE TABLE v2.DEMAT_CFEC_AJMJ (CFECAJ_ID_CFECAJ int NOT NULL PRIMARY KEY, CFECAJ_DATE_CREATION datetime NOT NULL, CFECAJ_ID_DMND int NOT NULL, CFECAJ_GUID_VIDIGED varchar(50) NULL);
+            IF OBJECT_ID(N'v2.DEMANDE') IS NULL
+                CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(32) NOT NULL, DMND_DATE_CREATION datetime NULL);
+            IF OBJECTPROPERTY(OBJECT_ID(N'v2.DEMANDE'), 'TableHasIdentity') = 1 SET IDENTITY_INSERT v2.DEMANDE ON;
+            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES (9720021, 'D2697200021', 'Q', 'DCOFFRE', GETDATE()), (9720022, 'D2697200022', 'Q', 'DCOFFRE', GETDATE());
+            IF OBJECTPROPERTY(OBJECT_ID(N'v2.DEMANDE'), 'TableHasIdentity') = 1 SET IDENTITY_INSERT v2.DEMANDE OFF;
+            EXEC sp_executesql N'INSERT INTO v2.DEMAT_CFEC_AJMJ (CFECAJ_ID_CFECAJ, CFECAJ_DATE_CREATION, CFECAJ_ID_DMND, CFECAJ_GUID_VIDIGED) VALUES (9720021, GETDATE(), 9720021, @bon), (9720022, GETDATE(), 9720022, @absent)', N'@bon varchar(50), @absent varchar(50)', @bon, @absent;
+            """, cn);
+        poser.Parameters.AddWithValue("@bon", ordonnance.ToString("D"));
+        poser.Parameters.AddWithValue("@absent", nonRepris.ToString("D"));
+        await poser.ExecuteNonQueryAsync();
+    }
+    // L'agent de ce banc n'a pas la fonction DCOFFRE : la route le refuse, le lecteur rend le document.
+    using var recu = await http.GetAsync(RigV3.Contrats.EcransGeneres.RoutesEcransGeneres.DocumentCoffrePour(Greffe, "D2697200021"));
+    await using (var cn = new SqlConnection(greffe.Connexion))
+    {
+        await cn.OpenAsync();
+        var bon = await RigV3.Serveur.Socle.EcransGeneres.LecteurDepotsCoffre.DocumentAsync(cn, "D2697200021", CancellationToken.None);
+        var absent = await RigV3.Serveur.Socle.EcransGeneres.LecteurDepotsCoffre.DocumentAsync(cn, "D2697200022", CancellationToken.None);
+        Exiger(PareilQueV2(ordonnance, bon?.Contenu) && absent is null && recu.StatusCode == HttpStatusCode.Forbidden,
+            $"VidiGED coupee, LecteurDepotsCoffre.cs : le document recu au coffre-fort se lit par sa demande, octet pour octet ; jumeau non repris : rien ; sans la fonction DCOFFRE, la route refuse ({(int)recu.StatusCode})");
+    }
     var edition = await http.GetFromJsonAsync<RigV3.Contrats.EcransGeneres.DocumentEdition>(RigV3.Contrats.EcransGeneres.RoutesEcransGeneres.DocumentEditionPour(Greffe, 2800902), json);
     Exiger(edition is { Type: "application/pdf" } && PareilQueV2(requete, edition.Contenu),
         $"VidiGED coupee, EcritureCloture.cs, EcrivainOrdonnancesASigner.cs, EcrivainSuiviDematerialisation.cs : l'edition dont la GED pointe la requete " +

@@ -37,9 +37,12 @@ internal static class DemandeClotureeV2
     /// <paramref name="etat"/> : l'état où le moteur de RIG v2 la clôture (Demande.Cloturer(etat), Demande.cs:749-775 : plus en cours, ligne du
     /// rapport close à cet état) -- « V » le plus souvent ; « Q » (qualifiée) pour la fiche client, que PROC_FCLIENT crée par CreateDemande
     /// (état Q, Demande.cs:499) et que le moteur clôture dans son état (Processus.moteur.cs:470, :1217 ; RIG_DEV : 9 GCLIENT sur 9 à Q). Seule
-    /// une demande « V » a une date de validation (le déclencheur T_DEMANDE_VALIDATION_INS ne vise que « V »). Lot 54 du plan-0b5d53ce.</summary>
-    internal static async Task<(Ecrite? Demande, string? Refus)> EcrireAsync(GesteEnCours geste, string codeProcessus, string nom, int? idAffaire,
-                                                                              CancellationToken ct, string etat = "V")
+    /// une demande « V » a une date de validation (le déclencheur T_DEMANDE_VALIDATION_INS ne vise que « V »). Lot 54 du plan-0b5d53ce.
+    /// <paramref name="idArrivee"/> : l'arrivée d'une autre demande, reprise telle quelle -- un avoir garde celle de sa facture (AvoirV2.cs) ; null : une arrivée neuve.
+    /// <paramref name="categorieDe"/> : le processus dont la demande prend la catégorie (« FACT » pour un avoir) ; null : le sien.
+    /// <paramref name="modeArrivee"/> : le mode de l'arrivée neuve, « PTT » pour un processus du moteur VB6 (LettreDossier.cs).</summary>
+    internal static async Task<(Ecrite? Demande, string? Refus)> EcrireAsync(GesteEnCours geste, string codeProcessus, string? nom, int? idAffaire,
+                                                                              CancellationToken ct, string etat = "V", int? idArrivee = null, string? categorieDe = null, string modeArrivee = "AUT")
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
@@ -47,12 +50,12 @@ internal static class DemandeClotureeV2
         {
             ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = etat, ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_DATE_CREATION"] = geste.Maintenant,
             ["DMND_DATE_VALIDATION"] = etat == "V" ? geste.Maintenant : null, ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.AuteurV2,
-            ["DMND_NOM"] = nom.Length > 255 ? nom[..255] : nom, ["DMND_ID_AFFRE"] = idAffaire,
+            ["DMND_NOM"] = nom is { Length: > 255 } ? nom[..255] : nom, ["DMND_ID_AFFRE"] = idAffaire,
         };
         if (await ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_UTLST", ct) && await UtilisateurV2Async(geste, ct) is { } utilisateur)
             valeurs["DMND_ID_UTLST"] = utilisateur;
         var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs, ct);
-        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, codeProcessus, etat, ct);
+        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, codeProcessus, etat, ct, idArrivee, categorieDe, modeArrivee);
         if (refusArrivee is not null) return (null, refusArrivee);
         return (new Ecrite(id, numero), null);
     }

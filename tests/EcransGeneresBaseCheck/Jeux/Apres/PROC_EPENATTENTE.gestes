@@ -20,7 +20,7 @@ geste: Agir Traiter les publicités
 ids: 7202301,7202302
 resultat: fait
 contient: 2 publicités traitées : 2025J72101 (EPA72 créé sur l'instance et sur la PC 1990P14105, annonce BODACC, publicité JAL JOURNAL DU BANC), 2025J72102 (événements déjà créés)
-contient: ; impression légale de 2025J72101 : 1 minute au tableau des éditions, 1 à imprimer (aucune imprimante n'est appelée : « Visualiser » fait assembler la minute par le Word du poste).
+contient: ; impression légale de 2025J72101 : 2 éditions légales au tableau des éditions, 1 à imprimer (aucune imprimante n'est appelée : « Visualiser » fait assembler chacune par le Word du poste).
 lignes:
 EPA GAMMA | Rôle 2025J72104 · PC 1990P14105 · événement EPA72 · Audience du {J-350} à 10:00 - | Publicités à traiter | AFaire | []
 EPA ZETA | Rôle 2025J72106 · PC 1990P14102 · événement EPA72 du {J-368} · événements créés · Audience du {J-370} à 09:30 - | Événements déjà créés | EnCours | [0]
@@ -42,7 +42,7 @@ controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TEXTE_BODACC, '|', 'J-
 controle: SELECT CONCAT(u.PBLCT_DESTINATAIRE, '|', 'J-', DATEDIFF(day, u.PBLCT_DATE_ENVOI, CONVERT(date, GETDATE())), '|', u.PBLCT_TYPE_PUBLICITE, '|', u.PBLCT_ETAT_PUBLICITE, '|', u.PBLCT_NUM_ORDRE) FROM v2.PUBLICITE AS u JOIN v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p ON u.PBLCT_ID_EVNPR = p.EVNPA_ID_EVNPR_PC WHERE p.EVNPA_ID_EVNPA = 7202301 => JOURNAL DU BANC|J-390|JAL|1|1
 controle: SELECT CONCAT(EVNPA_ID_EVNPR_INST, '|', EVNPA_ID_EVNPR_PC) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA = 7202302 => 7202201|7202202
 controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'EPENATTENTE' AND DMND_ETAT_DEMANDE = 'V' => 2
-controle: SELECT STRING_AGG(CONCAT(dd.DSSDM_CODE_SEQUENCEUR, '=', dd.DSSDM_VALEUR_SEQUENCEUR), ',') WITHIN GROUP (ORDER BY dd.DSSDM_CODE_SEQUENCEUR) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'EPENATTENTE' AND d.DMND_NUM_INDICATIF = '2025J72101' => 2J=7202101,2P=1400105,2V=7202346
+controle: SELECT STRING_AGG(dd.DSSDM_CODE_SEQUENCEUR, ',') WITHIN GROUP (ORDER BY dd.DSSDM_CODE_SEQUENCEUR) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'EPENATTENTE' AND d.DMND_NUM_INDICATIF = '2025J72101' => 2C,2J,2P,2U,2V
 ---
 # 4. EPA ALPHA une seconde fois : deja traitee par le bloc 3 -- refusee, rien n'est ecrit (le jumeau du bloc 3, l'autre cote de la meme
 #    ligne).
@@ -72,9 +72,10 @@ ids: 7201936,7201937,7201938
 valeur: Impression légale = Aussi les décisions rendues avant signature
 resultat: fait
 contient: 3 publicités traitées : 2025J72106 (événements déjà créés), 2025J72107 (événements déjà créés), 2025J72108 (événements déjà créés)
-contient: ; impression légale de 2025J72106 (expertise 1991X00001) : 1 minute au tableau des éditions, 1 à imprimer (aucune imprimante n'est appelée : « Visualiser » fait assembler la minute par le Word du poste).
+contient: ; impression légale de 2025J72106 (expertise 1991X00001) : 3 éditions légales au tableau des éditions, 2 à imprimer (aucune imprimante n'est appelée : « Visualiser » fait assembler chacune par le Word du poste).
 controle: SELECT STRING_AGG(CONCAT(de.DMNED_VALEUR_ID_SOURCE, ' ', de.DMNED_LIBELLE_DOCUMENT, ' ', d.DMND_NUM_INDICATIF), ', ') WITHIN GROUP (ORDER BY de.DMNED_VALEUR_ID_SOURCE) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE de.DMNED_TYPE_DOCUMENT = 'JGTM' AND d.DMND_CODE_PROSS = 'EPENATTENTE' => 7201941 2025J72101 MINUTE 2025J72101, 7201943 2025J72106 MINUTE 2025J72106
 controle: SELECT STRING_AGG(CONCAT(DCJDC_ID_DCJDC, ':', DCJDC_ETAT_REDACTION, '/', DCJDC_ETAT_DIFFUSION), ', ') WITHIN GROUP (ORDER BY DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN (7201943, 7201944) => 7201943:4/1, 7201944:1/1
+controle: SELECT STRING_AGG(CONCAT(de.DMNED_TYPE_DOCUMENT, ':', CAST(de.DMNED_IMPRESSION AS int)), ',') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_VALEUR_ID_SOURCE = '7201943' => JGTM:1,JGTG:1,JGTC:0
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA IN (7201936, 7201937, 7201938) AND EVNPA_DATE_TRAITEMENT IS NOT NULL => 3
 controle: SELECT MSINS_NUM_MESURE + ' / ' + CONVERT(varchar(10), MSINS_DATE_OUVERTURE, 103) FROM v2.MESURE WHERE MSINS_ID_MSINS = 2000799 => 1991X00001 / 14/05/1991
 controle: SELECT CASE WHEN DMND_LES_NUMEROS LIKE '% 1991X00001' THEN 'expertise ajoutée aux numéros' ELSE CONCAT('numéros : ', DMND_LES_NUMEROS) END FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'EPENATTENTE' AND DMND_NUM_INDICATIF = '2025J72106' => expertise ajoutée aux numéros
@@ -94,7 +95,7 @@ controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_
 #    par les blocs 3 et 6 (ALPHA, BETA, ZETA, ETA, THETA), comme apres une reponse perdue : toutes refusees « déjà traitée » (controle 1,
 #    lecture WITH (UPDLOCK) : une seconde demande attend la premiere puis la voit traitee), rien n'est ecrit une seconde fois -- ni demande, ni
 #    edition, ni minute, ni evenement, ni annonce, ni publicite JAL : les memes decomptes qu'apres les blocs 3, 6 et 7 (6 demandes
-#    EPENATTENTE, une par instance ; 2 editions, les minutes JGTM de 7201941 et 7201943). Le pont dit d'abord
+#    EPENATTENTE, une par instance ; 4 editions, les minutes JGTM de 7201941 et 7201943 et leur copie du greffe). Le pont dit d'abord
 #    « Résultat inconnu » de la reponse perdue (tests/EcransGeneresCheck, section 10) ; le jumeau accepte : le bloc 7, une publicite non traitee.
 geste: Agir Traiter les publicités
 ids: 7202301,7202302,7201936,7201937,7201938
@@ -102,7 +103,7 @@ resultat: refuse
 message: Aucune publicité cochée ne peut être traitée : rien n'est enregistré.
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA IN (7202301, 7202302, 7201936, 7201937, 7201938) AND EVNPA_DATE_TRAITEMENT IS NOT NULL => 5
 controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'EPENATTENTE' => 6
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'EPENATTENTE' => 2
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'EPENATTENTE' => 5
 controle: SELECT STRING_AGG(CONCAT(de.DMNED_VALEUR_ID_SOURCE, ' ', d.DMND_NUM_INDICATIF), ', ') WITHIN GROUP (ORDER BY de.DMNED_VALEUR_ID_SOURCE) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE de.DMNED_TYPE_DOCUMENT = 'JGTM' AND d.DMND_CODE_PROSS = 'EPENATTENTE' => 7201941 2025J72101, 7201943 2025J72106
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'EPA72' AND (EVNPR_ID_INSTN = 7202101 OR EVNPR_ID_PRCLL = 1400105) => 2
 controle: SELECT CONCAT(COUNT(DISTINCT b.BDCCR_ID_BDCRC), ' annonce, ', COUNT(DISTINCT u.PBLCT_ID_PBLCT), ' JAL') FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p LEFT JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = p.EVNPA_ID_EVNPR_PC LEFT JOIN v2.PUBLICITE AS u ON u.PBLCT_ID_EVNPR = p.EVNPA_ID_EVNPR_PC WHERE p.EVNPA_ID_EVNPA = 7202301 => 1 annonce, 1 JAL

@@ -116,7 +116,7 @@ describe('L\'aide des raccourcis (« ? »)', () => {
       ['Facturer', ['F Factures']],
       ['Écrire', ['M Envoyer le dossier par mail']],
       ['Suivre', ['N Copier le n°', 'S Copier le SIREN', 'V Dossiers verrouilles', 'T Teletransmissions (EDI)']],
-      ['Toute la page', ['Ctrl K Rechercher partout, et agir sur ce dossier', '? Afficher ou fermer cette aide',
+      ['Toute la page', ['+ Toutes les actions du greffe, ce dossier d’abord', 'Ctrl K Rechercher partout, et agir sur ce dossier', '? Afficher ou fermer cette aide',
                          'Echap Fermer : cette aide, un menu, la liste des points, puis l affaire']],
     ])
     expect(document.activeElement).toBe(boite)

@@ -31,8 +31,8 @@ namespace RigV3.Serveur.Socle.Recommandes;
 /// lot 1) : la maquette Word du parametre (3801_JLRAR / 3801_JLR de RIG_DEV) et le flux EDIT_LRAR compose ici (<see cref="Flux"/>). Un imprime
 /// qui ne se produit pas n'ecrit rien : ni demande, ni numero.
 /// ECARTS NOMMES (a valider) : les references 2 a 5 de l'imprime sont vides (le flux EDIT_LRAR de RIG v2 les tire de l'affaire d'un evenement de
-/// procedure, FluxLrar.cs ; une lettre de PROC_JLR n'en a pas) ; le code-barre est ecrit en caracteres Code 128 comme RIG v2, sans la police
-/// du poste la page le montre en lettres.
+/// procedure, FluxLrar.cs ; une lettre de PROC_JLR n'en a pas). Le code-barre, ecrit en caracteres Code 128 comme RIG v2, est dessine en barres
+/// dans le PDF sans la police du poste (RenduPdf, CodeBarre128 ; lot 8 du plan-9ec7f16d).
 /// </summary>
 // fix-ok: ecrit en plusieurs pas, pas un correctif a l'aveugle (lot 8, 20/12/2026) -- le flux sans etape « Destinataire » inventee (la fusion prend
 // le destinataire dans les valeurs simples), l'ecriture d'une lettre extraite pour le renvoi NPAI (CourriersRevenus) ; la contre-epreuve du
@@ -137,10 +137,11 @@ internal static class LettresRecommandees
     /// <paramref name="lignes"/>, dans la transaction de <paramref name="geste"/> : son numero (NUM-017) et sa ligne LRAR_INFOS, la demande
     /// d'edition du parametre JLRAR ou JLR (source DEMANDE, libelle source <paramref name="libelleSource"/>) avec son flux, puis son imprime
     /// produit par le moteur commun. La saisie (PROC_JLR) et le renvoi en LRAR d'un courrier revenu (CourriersRevenus) l'ecrivent ainsi. Refus :
-    /// le motif ; l'appelant refuse alors le geste entier, et rien ne reste.
+    /// le motif ; l'appelant refuse alors le geste entier, et rien ne reste. <paramref name="references"/> : celles de l'agent (LettreDossier.cs) ; null : ses initiales.
     /// </summary>
     internal static async Task<(LettreEcrite? Lettre, string? Refus)> EcrireLettreAsync(GesteEnCours geste, string codeGreffe, bool avecAccuse, int idDemande,
-        string numeroDemande, string designation, IReadOnlyList<string> lignes, string libelleSource, CancellationToken ct)
+        string numeroDemande, string designation, IReadOnlyList<string> lignes, string libelleSource, CancellationToken ct,
+        IReadOnlyList<string>? references = null)
     {
         var code = avecAccuse ? ParametreAvecAccuse : ParametreSimple;
         if (await EditionsV2.ParametreAsync(geste, code, ct) is not { } parametre
@@ -152,7 +153,7 @@ internal static class LettresRecommandees
         var bloc = string.Join("|", lignes.Select(l => l.Replace("|", " ", StringComparison.Ordinal)));
         var flux = Flux(numero, codeGreffe, numeroDemande, geste.Agent.NomAffiche, geste.Maintenant,
                         await DonneesEdition.ParametresEditionAsync(geste.Base, geste.Transaction, ct),
-                        await DonneesEdition.GreffeAsync(geste.Base, geste.Transaction, codeGreffe, geste.Maintenant, designation, bloc, null, ct));
+                        await DonneesEdition.GreffeAsync(geste.Base, geste.Transaction, codeGreffe, geste.Maintenant, designation, bloc, null, ct), references);
         var source = EditionsV2.Texte(idDemande);
         var autres = new Dictionary<string, object?>(reprise.Valeurs, StringComparer.OrdinalIgnoreCase)
         {
@@ -178,19 +179,18 @@ internal static class LettresRecommandees
     /// Le flux EDIT_LRAR de l'imprime (celui que lisent les maquettes 3801_JLRAR et 3801_JLR de RIG_DEV, lues le 20/12/2026 : « LRAR-LRAR-num
     /// LRAR », « -code barre », « -reference 1 » a « 4 », et DesignationDestinataire / AdresseDestinataire / AdresseMin) : l'etape « LRAR » de
     /// FluxLrar.cs avec le numero et son code-barre, puis l'etape commune « Info general sur la demande ». Les valeurs passent par le decodage de
-    /// la fusion (HttpUtility.UrlDecode, FusionMaquette) : le code-barre, qui porte n'importe quel caractere, y est encode.
+    /// la fusion (HttpUtility.UrlDecode, FusionMaquette), sauf le code-barre, qui porte n'importe quel caractere (FusionMaquette.ValeurUlt).
     /// </summary>
     internal static string Flux(string numero, string codeGreffe, string numeroDemande, string nomAgent, DateTime maintenant,
-                                IReadOnlyDictionary<string, string?> parametres, IReadOnlyDictionary<string, string> greffe)
+                                IReadOnlyDictionary<string, string?> parametres, IReadOnlyDictionary<string, string> greffe, IReadOnlyList<string>? references = null)
     {
+        string Reference(int rang, string defaut) => references is null ? defaut : references.ElementAtOrDefault(rang - 1) ?? "";
         var morceaux = nomAgent.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var initiales = morceaux.Length >= 2 ? $"{char.ToUpperInvariant(morceaux[0][0])}{char.ToUpperInvariant(morceaux[^1][0])}" : "";
-        // Le code-barre de FluxLrar est echappe pour la fusion HTML (MoteurModelesHtml) ; la maquette Word attend les caracteres eux-memes.
-        var codeBarre = WebUtility.HtmlDecode(FluxLrar.CodeBarre(numero));
         var document = DonneesEdition.Document("EDIT_LRAR");
         document.Add(DonneesEdition.Etape("LRAR", DonneesEdition.Operation("LRAR",
-            ("code évènement", ""), ("num LRAR", numero), ("Mise à jour du code à barre", ""), ("code barre", WebUtility.UrlEncode(codeBarre)),
-            ("reference 1", initiales), ("reference 2", ""), ("reference 3", ""), ("reference 4", ""), ("reference 5", ""))));
+            ("code évènement", ""), ("num LRAR", numero), ("Mise à jour du code à barre", ""), ("code barre", FluxLrar.CodeBarre(numero)),
+            ("reference 1", Reference(1, initiales)), ("reference 2", Reference(2, "")), ("reference 3", Reference(3, "")), ("reference 4", ""), ("reference 5", ""))));
         // Le destinataire n'est pas dans le flux : la fusion le prend dans les valeurs simples (DesignationDestinataire, AdresseDestinataire),
         // que le moteur tire de l'edition (DMNED_DESIGNATION_DESTINATAIRE, DMNED_BLOC_ADRESSE_DESTINATAIRE ; DonneesEdition.GreffeAsync).
         document.Add(ExtracteursEdition.InfoGeneral(parametres, greffe, codeGreffe, numeroDemande, nomAgent, maintenant));

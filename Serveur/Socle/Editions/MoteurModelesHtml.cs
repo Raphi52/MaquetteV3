@@ -126,6 +126,8 @@ public static class MoteurModelesHtml
         var (corps, entete, fichiers) = Remplir(m, flux, c);
         corps = CodesCarres(corps, false, fichiers, m.Dossier);
         if (entete is not null) entete = CodesCarres(entete, true, fichiers, m.Dossier);
+        corps = CodeBarre128.DansHtml(corps, false, fichiers, m.Dossier);
+        if (entete is not null) entete = CodeBarre128.DansHtml(entete, true, fichiers, m.Dossier);
         return new Document(Mhtml(m, corps, entete, fichiers), corps, entete);
     }
 
@@ -899,18 +901,23 @@ public static class MoteurModelesHtml
         return await DocumentAsync(cn, e, maintenant, ct);
     }
 
-    internal static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, Edition e, DateTime date, CancellationToken ct)
+    /// <param name="word">L'imprime 3801_JLRAR avec sa maquette .docx ou .html ; null : celle que le greffe a choisie (MQTT_USE_DOCX). Les bancs qui
+    /// refont un imprime d'avant ce choix demandent le .html.</param>
+    internal static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, Edition e, DateTime date, CancellationToken ct, bool? word = null)
     {
         if (!FluxModelesHtml.SaitExtraire(e.Processus, e.Maquette)) return null;
         if (await ModeleAsync(cn, e.Maquette, ct) is not { } m || NonRepris(m) is not null) return null;
         if (await FluxModelesHtml.FluxAsync(cn, e, ct, date) is not { } flux) return null;
+        var nom = NomFichier(e.Libelle.Length > 0 ? e.Libelle : e.Maquette);
+        if (e.Maquette == "3801_JLRAR" && (word ?? m.Souple) && await FluxLrar.DocumentWordAsync(cn, e, flux, date, ct) is { } imprime)
+            return new DocumentEdition(nom, null, imprime);
         var c = await ContexteAsync(cn, e, date, ct);
         var d = Fabriquer(m, flux, c);
         // fix-ok: la fusion web ouverte directement par Word rendait 590 glyphes sur 701.
         // PlugIn_G_FUSION_RIG.cs:110-135 passe par le convertisseur DOC du poste.
         var contenu = e.Maquette is "3801_JLRAR" or CourrierLrar.Maquette
             ? await CourrierLrar.ConvertirDocAsync(d.Octets, ct) : d.Octets;
-        return new DocumentEdition(NomFichier(e.Libelle.Length > 0 ? e.Libelle : e.Maquette), null, contenu);
+        return new DocumentEdition(nom, null, contenu);
     }
 
     /// <summary>Parmi <paramref name="ids"/>, les editions FUSION_RIG non produites dont la V3 extrait les donnees (<see cref="FluxModelesHtml.SaitExtraire"/>).</summary>

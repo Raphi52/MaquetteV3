@@ -47,6 +47,37 @@ describe('EcranRecommandes', () => {
     expect((await screen.findAllByText('Saisie désignation')).length).toBeGreaterThan(0)
   })
 
+  it('lettre d\'un dossier : le destinataire proposé, corrigé, part au pont avec ses références et son courrier NPAI', async () => {
+    const faux = installerFauxPont({
+      'EcranRecommandes.Lire': () => jour,
+      'EcranRecommandes.Dossier': () => ({ mode: 'serveur', message: null, dossier: {
+        idDossier: 154807, numero: '2017B01532', civilite: '', nom: '', prenom: '', denomination: 'BANC CONSEILS', reference1: '2017B01532', avertissement: null,
+        adresse: { numero: '17', typeVoie: 'R', voie: 'du Banc', complement: '', codePostal: '38120', commune: 'SAINT-EGREVE' } } }),
+      'EcranRecommandes.SaisirDossier': () => ({ fait: false, message: 'Refus du serveur', sansEcrivain: false, ids: [],
+                                                 erreurs: [{ champ: 'Lettre › Adresse', message: 'Impossible de générer un recommandé pour une adresse à l\'étranger' }] }),
+    })
+    render(<EcranRecommandes />)
+    await screen.findByText('Maître Jean DUPONT')
+    fireEvent.click(screen.getByRole('button', { name: 'Lettre pour un dossier' }))
+    fireEvent.change(screen.getByLabelText('Dossier RCS'), { target: { value: ' 2017B01532 ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le dossier' }))
+    expect(((await screen.findByLabelText('Dénomination')) as HTMLInputElement).value).toBe('BANC CONSEILS')
+    expect(faux.appels).toHaveBeenCalledWith('EcranRecommandes.Dossier', '2017B01532')
+    expect(screen.queryByLabelText('Nom')).toBeNull()
+    fireEvent.change(screen.getByLabelText('N°'), { target: { value: '19' } })
+    fireEvent.change(screen.getByLabelText('Référence 2'), { target: { value: 'RR / DCA' } })
+    fireEvent.change(screen.getByLabelText('Courrier joint'), { target: { value: 'IMPOTS' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Éditer la lettre' }))
+    await waitFor(() => expect(faux.appels).toHaveBeenCalledWith('EcranRecommandes.SaisirDossier', {
+      type: 'LRAR', dossier: '2017B01532', civilite: '', nom: '', prenom: '', denomination: 'BANC CONSEILS', complement: '',
+      adresse: { numero: '19', typeVoie: 'R', voie: 'du Banc', complement: '', codePostal: '38120', commune: 'SAINT-EGREVE' },
+      reference1: '2017B01532', reference2: 'RR / DCA', reference3: '', courrierNpai: 'IMPOTS',
+    }))
+    expect(await screen.findByText(/adresse à l'étranger/)).toBeTruthy()
+    // Refusee, la saisie de l'agent reste.
+    expect((screen.getByLabelText('Référence 2') as HTMLInputElement).value).toBe('RR / DCA')
+  })
+
   it('sans serveur : la démonstration est dite, aucune ligne', async () => {
     installerFauxPont({ 'EcranRecommandes.Lire': () => ({ ...jour, mode: 'demo', message: 'Sans serveur RIG', lettres: [] }) })
     render(<EcranRecommandes />)

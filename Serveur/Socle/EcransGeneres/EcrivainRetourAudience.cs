@@ -97,18 +97,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (OPE_FACTURATION_MASSE.cs:43-45) et jamais pour un client compte de procedure collective (CLIEN_IS_COMPTE_PC, :1131-1132).
 /// NON REPRIS (nommes) : le choix affaire par affaire de la case « Facture » (une affaire facturable du lot est facturee ; une affaire a ne
 /// pas facturer se renvoie seule, sans « Facturation ») ; la demande TECHNIQUE du lot, « MJUDS multi instances » (sans affaire ni numero,
-/// PROC_MJUDS.cs:1474-1478, validee avec les autres, :978 ; relu au lot 55 du plan-0b5d53ce, 12/12/2026) : RIG v2 la cree pour tout renvoi
-/// de plusieurs affaires, « elle corrige le bug du client de la 1re affaire » (:143-144) ; la V3 renvoie un lot ligne par ligne, une
-/// transaction et une demande MJUDS par affaire, sans etat commun aux lignes (decision du plan, « aucun etat garde ») -- dit au chef.
+/// PROC_MJUDS.cs:1474-1478) : elle ne sert qu'a « corriger le bug du client de la 1re affaire » (:143-144), que la V3 n'a pas (une demande par affaire) ;
+/// les deux envois en masse de RIG_DEV du 24/03/2026 (demandes 7029165-7029200 et 7029560-7029605) n'en portent aucune.
 /// LES EDITIONS de chaque evenement ecrit, le survenu puis son futur (PROC_MJUDS.cs:1273-1281) : elles se calculent par EditionsEvenementV2 (maquettes CEP_EDITION du code, destinataires, source « EP n° <rang> »), sans
-/// groupage automatique (:1278), et vont dans la file des editions, instance par instance dans l'ordre des roles (:1259). Une branche
-/// que EditionsEvenementV2 ne calcule pas refuse le renvoi avec son nom -- d'abord les destinataires PARTIES et AVOCATS de l'instance
-/// (D, F, I, AVx, POx, PLx : RecupDestEditLot2FROMInstance, DestinatairesEditionsLot2.cs:1232-1519), et les envois LRAR. Rien n'est
-/// enregistre a moitie : un renvoi sans ses convocations ne s'ecrit pas. Mesure du 27/11/2026 (RIG_DEV) : 180 des 250 codes de renvoi
-/// utilisables en saisie portent des editions, presque toutes vers les parties ou les avocats (AVF : 86 codes, AVD;AVF;AVI : 33,
-/// D;POD;F;POF : 22 dont RCAB, D,LRAR;POD;F,LRAR;POF : 11 ; aucun n'a que des destinataires repris) -- ceux-la se renvoient encore
-/// dans RIG v2 (le calcul des editions d'un evenement d'instance vers les parties : lot 20 du plan-0b5d53ce) ; les 70 autres n'ont pas
-/// d'edition : la V3 les renvoie, leurs articles factures seulement si l'agent le demande (LA FACTURE, ci-dessus).
+/// groupage automatique (:1278), et vont dans la file des editions, instance par instance dans l'ordre des roles (:1259), pour tous les destinataires de RIG v2 :
+/// parties, avocats et envois recommandes compris (lot 21 du plan-9ec7f16d, 23/12/2026 : EcrivainRetourAudience.Suites.cs, avec l'audience choisie, le calendrier, les evenements
+/// ajoutes et la reponse RPVA). Rejoue contre 27 demandes de RIG_DEV (Outils\Repetition\RejouerAudience.cs) : 25 sans ecart. Une branche que EditionsEvenementV2 ne calcule pas
+/// refuse le renvoi avec son nom : rien n'est enregistre a moitie.
 /// LE VERROU (« Renvoyer » seulement) : PROC_MJUDS verrouille chaque instance a son ouverture (PROC_MJUDS.cs:210, LockInstances
 /// :959-1034) ; une instance tenue par une autre demande est refusee aux messages de RIG v2 (:1014-1027), ceux de la mise au point
 /// des chambres (EcrivainMiseAuPointChambres.RefusVerrouAsync). « Marquer » ecrit sans PROC_MJUDS, depuis la grille
@@ -146,17 +141,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     IEntiteJudiciaire.cs:132-151, :144) mais ne l'enregistre pas -- seuls l'appel et l'evenement survenu sont sauves
 ///     (OPE_LIST_APPEL_AFFAIRE.cs:2254, :2263-2268), et EvenementProcedure.Sauve (:2218-) ne sauve pas les evenements lies. Le texte
 ///     de l'evenement (ConstructionTexte) non plus (EvenementsProcedureV2.cs) ;
-///   - le CALENDRIER de procedure (PROC_MJUDS.cs:1163-1174 ; AffectCalendrier, :1461-1497) : RIG v2 recopie la LISTE des etapes que
-///     l'agent a saisies (GetEtapesCalendrierSaisies, :1313-), une operation par etape. Un ecran genere ne saisit pas de sous-liste
-///     (web/src/ecrans/formes/commun.tsx:374) : sans cette saisie, il n'y a pas de calendrier a ecrire ;
 ///   - le choix d'une maquette pour un type de decision sans reglage d'edition (GetCodeMaquetteSaisi, PROC_MJUDS.cs:1343-1352) : sans
 ///     champ a l'ecran, aucune edition, comme RIG v2 quand rien n'est choisi (EcrivainMiseAuPointChambres, meme limite) ;
-///   - la reponse RPVA aux demandes de renvoi (OPE_RESULTAT.cs:627-650) : service externe.
+///   - l'ENVOI de la reponse RPVA aux demandes de renvoi (OPE_RESULTAT.cs:627-650) : la reponse et son historique sont ecrits, le programme d'echange est eteint.
 /// Le controle des deliberes repousses et son courriel « [URGENT] RETAUD » a la hotline (OPE_RESULTAT.cs:581-612) ne concerne que les
 /// codes R_CODEPLUMIT_DELIBERE_REPOUSSE : « Renvoyer » n'accepte que des codes de renvoi, et aucun code de renvoi n'en est un dans
 /// RIG_DEV (copie de dev du 04/12/2026 : 0 code RENVOI = 1 et DELIBERE_REPOUSSE = 1 ; lu au lot 55, 12/12/2026) -- rien a envoyer.
 /// </summary>
-internal sealed class EcrivainRetourAudience : IEcrivainEcran
+internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
 {
     public string Procedure => "PROC_RETAUD";
 
@@ -209,6 +201,10 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
         public IReadOnlyDictionary<string, string> TypesDecision { get; init; } = new Dictionary<string, string>();
         /// <summary>Le delai de la prochaine audience, en semaines (R_CODEPLUMIT_DELAI_AUD_CAB).</summary>
         public int? Semaines { get; init; }
+        /// <summary>Le type d'audience ou de cabinet que le code demande (R_CODEPLUMIT_TYPE_AUD_CAB).</summary>
+        public string? TypeAudience { get; init; }
+        /// <summary>Le code impose un calendrier de procedure (R_CODEPLUMIT_CALENDRIER = « 1 »).</summary>
+        public bool Calendrier { get; init; }
         /// <summary>Aucun code saisi : une decision seule (« Saisir le résultat »).</summary>
         public bool Vide => Code.Length == 0;
     }
@@ -335,13 +331,20 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
             if (jour is null) return IssueGeste.Refuser(new ChampEnErreur(ParametreProchaine, $"« {ParametreProchaine} » est obligatoire pour le code « {code.Code} » : la date de l'audience de renvoi."));
             if (code.TypeClassement is null) return IssueGeste.Refuser(new ChampEnErreur(ParametreResultat, $"Le code plumitif « {code.Code} » ne porte pas de type de classement pour le prochain appel."));
             var chambre = code.Chambre == "=" ? appels[0].Chambre : code.Chambre;
-            var trouvees = await AudiencesDuJourAsync(geste, jour.Value, code.AvecAudience == "1", chambre, ct);
-            var genre = code.AvecAudience == "1" ? "audience" : "cabinet";
-            if (trouvees.Count == 0)
-                return IssueGeste.Refuser(new ChampEnErreur(ParametreProchaine, $"Aucun{(genre == "audience" ? "e" : "")} {genre} le {FormeLigne.Date(jour)}{(chambre is null ? "" : $" pour la chambre {chambre}")} dans la base du greffe."));
-            if (trouvees.Count > 1)
-                return IssueGeste.Refuser(new ChampEnErreur(ParametreProchaine, $"Plusieurs {genre}s le {FormeLigne.Date(jour)}{(chambre is null ? "" : $" pour la chambre {chambre}")} : la V3 ne sait pas encore choisir laquelle."));
-            (idProchaine, libelleProchaine) = trouvees[0];
+            var (idChoisie, libelleChoisie, refusAudience) = await AudienceDuRenvoiAsync(geste, jour.Value, code, chambre, Parametre(ParametreAudience), ct);
+            if (refusAudience is not null) return IssueGeste.Refuser(refusAudience);
+            (idProchaine, libelleProchaine) = (idChoisie, libelleChoisie);
+        }
+        else if (Parametre(ParametreAudience).Length > 0)
+            return IssueGeste.Refuser(new ChampEnErreur(ParametreAudience, $"Le code « {code.Code} » n'ouvre pas de prochaine audience."));
+        // Le calendrier de procedure (EcrivainRetourAudience.Suites.cs), controle avant toute ecriture.
+        var calendriers = new Dictionary<int, (EtapesInstanceV2.Cible Cible, EtapesInstanceV2.Plan Plan)>();
+        foreach (var a in appels)
+        {
+            var erreurs = new List<ChampEnErreur>();
+            var prevu = await CalendrierAsync(geste, a, code, Parametre(ParametreCalendrier), Parametre(ParametrePoint), appels.Count == 1 && geste.Demande.Lot is null, erreurs, ct);
+            if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
+            if (prevu is { } calendrier) calendriers[a.Id] = calendrier;
         }
         if (saisir && saisiType.Length > 0)
             datePrevue ??= dateDelai ?? (code.Delibere && code.Prononce ? appels[0].DateAudience?.Date : null);
@@ -384,6 +387,11 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
         // et 10 avec ; seule, 65 avec piece et code-barre, 72 sans (la case de l'agent).
         var (avecPiece, pieceIllisible) = EcrivainInjonctionsDePayer.OuiNon(Parametre(ParametrePiece), appels.Count == 1 && geste.Demande.Lot is null);
         if (pieceIllisible) return IssueGeste.Refuser(new ChampEnErreur(ParametrePiece, "« Oui » ou « Non » attendu."));
+        // Les evenements que l'agent ajoute a celui du code (l'etape ETP_EVENEMENT_INSTANCE_SURVENU de PROC_MJUDS, copies sur chaque instance : AffectEvenementProcedure) :
+        // RIG_DEV, le renvoi DCARENVLR n'a pas d'evenement a son code, l'agent saisit DCARENLR au jour de l'envoi (7026477) ; CINJDEF avec un renvoi R (6999377).
+        var saisiEvenements = geste.Demande.Valeurs.GetValueOrDefault(ParametreEvenements, "");
+        var (ajoutes, refusAjoutes) = await EcrivainInjonctionsDePayer.EvenementsSaisisAsync(geste, saisiEvenements, geste.Maintenant.Date, ct);
+        if (ajoutes is null) return IssueGeste.Refuser(new ChampEnErreur(ParametreEvenements, refusAjoutes!));
         var instances = new Dictionary<int, InstanceRenvoi>();
         var prevus = new Dictionary<int, IReadOnlyList<EditionsEvenementV2.Evenement>>();
         foreach (var a in appels)
@@ -392,6 +400,7 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
             prevus[a.Id] = code.CodeEvePro is { } evePrevu
                 ? await EvenementsProcedureV2.PrevusAsync(geste, evePrevu, a.DateAudience?.Date, avecFutur: true, ct)
                 : [];
+            foreach (var x in ajoutes) prevus[a.Id] = [.. prevus[a.Id], .. await EvenementsProcedureV2.PrevusAsync(geste, x.Code, x.Date, avecFutur: true, ct)];
             foreach (var eve in prevus[a.Id])
                 if ((await EditionsEvenementAsync(geste, instances[a.IdInstance].Editions, eve, avecPiece, ct)).NonRepris is { } nonRepris)
                     return IssueGeste.Refuser(IssueGeste.Ligne(a.Id.ToString(CultureInfo.InvariantCulture), nonRepris));
@@ -493,6 +502,9 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
         // Rang : 0 l'edition d'une decision, 1 celle d'un evenement -- pour une instance, RIG v2 met les decisions avant les
         // evenements (GenererLesDemandesEdition, PROC_MJUDS.cs:1260-1270 puis :1272-1281).
         var editions = new List<(string Role, int Rang, int IdDemande, EditionsEvenementV2.Edition Edition)>();
+        // Les evenements ecrits, dans l'ordre : leurs editions se posent apres celles de la decision, une ligne par destinataire.
+        var survenus = new List<(string Role, int IdDemande, string NumeroDemande, int IdEvenement, bool Piece)>();
+        var reponsesAvocats = 0;
         foreach (var a in appels)
         {
             EvenementsProcedureV2.Ecrits? evenement = null;
@@ -505,15 +517,23 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
             // Les editions de chaque evenement ecrit, le survenu et son futur (EvenementProcedureAffected, PROC_MJUDS.cs:1557-1576 ;
             // GenererLesDemandesEdition :1273-1281), calculees comme celles des evenements prevus, controlees plus haut.
             var demande = demandes[a.IdInstance];
-            foreach (var eve in evenement?.Evenements ?? [])
+            if (evenement is not null)
+                foreach (var (id, eve) in new (int? Id, EditionsEvenementV2.Evenement Eve)[] { (evenement.IdSurvenu, evenement.Evenements[0]), (evenement.IdFutur, evenement.Evenements[^1]) })
+                    if (id is { } idEve) survenus.Add((a.Role, demande.Id, demande.Numero, idEve, avecPiece && eve.AvecPieceNumerisee));
+            foreach (var x in ajoutes)
             {
-                var calcul = await EditionsEvenementAsync(geste, demande.Instance.Editions, eve, avecPiece, ct);
-                if (calcul.NonRepris is { } nonRepris)
-                    throw new InvalidOperationException($"Renvoi du rôle {a.Role} : l'événement écrit {eve.Code} refuse ses éditions alors que "
-                                                        + $"l'événement prévu les acceptait (EvenementsProcedureV2.PrevusAsync) : {nonRepris}");
-                // Sans groupage automatique, pour les editions des evenements seulement (PROC_MJUDS.cs:1278).
-                foreach (var e in calcul.Editions) e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = false;
-                editions.AddRange(calcul.Editions.Select(e => (a.Role, 1, demande.Id, e)));
+                var ajoute = await EvenementsProcedureV2.SurvenuAsync(geste, a.IdInstance, x.Code, x.Date, avecFutur: true, ct);
+                survenus.Add((a.Role, demande.Id, demande.Numero, ajoute.IdSurvenu, avecPiece && ajoute.Evenements[0].AvecPieceNumerisee));
+                if (ajoute.IdFutur is { } futur) survenus.Add((a.Role, demande.Id, demande.Numero, futur, false));
+                traces.Add(new TraceGeste("affaire", $"l'événement {x.Code} du rôle {a.Role}", ajoute.IdSurvenu.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                    new { x.Code, Date = FormeLigne.DateFiche(x.Date), Futur = ajoute.CodeFutur }));
+            }
+            // Le calendrier, avant le prochain appel (PROC_MJUDS.cs:1163-1182) : son evenement de creation apres celui du code.
+            if (calendriers.TryGetValue(a.Id, out var calendrier))
+            {
+                var pose = await EtapesInstanceV2.EcrireAsync(geste, calendrier.Cible, calendrier.Plan, ct);
+                traces.AddRange(pose.Traces);
+                survenus.AddRange(pose.EvenementsSurvenus.Select(id => (a.Role, demande.Id, demande.Numero, id, false)));
             }
             // Le prochain appel, sauf a une instance deja appelee a une audience a venir (PROC_MJUDS.cs:1176-1182).
             if (idProchaine is { } adnc)
@@ -554,6 +574,10 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
                 if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, saisiType, decision.NumeroSource, ct) is { } edition)
                     editions.Add((a.Role, 0, demande.Id, edition));
             }
+            // La reponse aux demandes de renvoi des avocats, une fois le prochain appel ecrit (UpdateRPVA, PROC_MJUDS.cs:1217-1219).
+            var reponses = await RepondreRenvoisAsync(geste, a, code, ct);
+            reponsesAvocats += reponses.Count;
+            traces.AddRange(reponses);
         }
         // La facture du tableau de facturation (une affaire seule, controlee plus haut) : les articles des evenements ecrits, dans
         // l'affaire de l'instance, avec la demande MJUDS ; tarifes a la saisine (Instance.DateReferenceFacturation, Instance.cs:408-415).
@@ -612,24 +636,63 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
             }
             if (parties.Count > 0) compteRenduFacture = string.Join(" ; ", parties);
         }
+        // Des frais seulement tarifes laissent la demande « non facturée » (RIG_DEV, D2605601096 et D2605601091 : articles sans facture, DMND_FACTURE = 0).
+        if (compteRenduFacture is not null && saisiFacturation == Tarifer)
+            foreach (var d in demandes.Values)
+                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FACTURE = 0 WHERE DMND_ID_DMND = @d AND DMND_FACTURE = 1", ct, new SqlParameter("@d", d.Id));
         // Les editions dans la file, instance par instance dans l'ordre des roles (InstanceModifieurs.OrderBy(INSTN_NUM_ROLE),
         // PROC_MJUDS.cs:1259), la decision avant les evenements (:1260-1281).
         // fix-ok: contrôle du lot 7 (27/11/2026) -- « Renvoyer » créait la décision sans son édition (GenererLesDemandesEdition,
         // PROC_MJUDS.cs:1260-1271) ; mesure : PROC_RETAUD.gestes, bloc commenté 31 rouge (« 2 éditions », aucune DECI_JUDICIAIRE).
         var deposees = new Dictionary<int, List<int>>();
+        // Les courriers d'un evenement vont aux parties, a leurs avocats et aux institutionnels, recommandes compris, une ligne par destinataire comme le
+        // tableau des editions les enregistre (EditionsEvenement.CreerAsync). DMNED_GROUPAGE_AUTOMATIQUE reste celui du reglage : PROC_MJUDS.cs:1278 le met a faux, mais le
+        // tableau le remet (RIG_DEV : 1 sur les 45 editions d'origine des 20 MJUDS rejoues). Le dossier 2V : l'evenement de la derniere edition.
+        var courriers = 0;
+        var edites = new Dictionary<int, int>();
+        async Task EvenementsDeAsync(string role)
+        {
+            foreach (var s in survenus.Where(s => s.Role == role).ToList())
+            {
+                survenus.Remove(s);
+                var avant = await DerniereEditionAsync(geste, ct);
+                var bilan = await EditionsEvenement.CreerAsync(geste, s.IdDemande, s.NumeroDemande, s.IdEvenement, ct, codeBarre: s.Piece);
+                courriers += bilan.Editions.Count;
+                if (bilan.Editions.Count == 0) continue;
+                edites[s.IdDemande] = s.IdEvenement;
+                if (!deposees.TryGetValue(s.IdDemande, out var liste)) deposees[s.IdDemande] = liste = [];
+                await using var r = await geste.LireAsync("SELECT DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_ID_DMNED > @n ORDER BY 1", ct,
+                    new SqlParameter("@d", s.IdDemande), new SqlParameter("@n", avant));
+                while (await r.ReadAsync(ct)) liste.Add(r.GetInt32(0));
+            }
+        }
         foreach (var (role, rang, idDemande, e) in editions.OrderBy(x => x.Role, StringComparer.Ordinal).ThenBy(x => x.Rang))
         {
-            // Les numeros de la ligne : le role seul pour une decision, « role repertoire » pour un evenement ; et le document interne quand il est seul
-            // coche (RIG_DEV, MJUDS depuis 10/2025 : 608 editions de decision et 343 code-barres « Document interne », tous ainsi).
-            var instanceEdition = demandes.Values.First(d => d.Id == idDemande).Instance;
-            if (rang < 2)
-                e.Colonnes["DMNED_LES_NUMEROS"] = rang == 0 ? role : $"{role} {instanceEdition.RepGeneral}".Trim();
-            if (rang < 2 && e.Destinataires.Where(d => d.ParDefaut == "1").ToList() is [{ EstDocumentInterne: true }])
-                (e.Colonnes["DMNED_TYPE_DESTINATAIRE"], e.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"]) = ("ENTITE", EditionsEvenementV2.DocumentInterne);
+            foreach (var avant in demandes.Values.Select(d => d.Instance.Editions.Role).Where(x => string.CompareOrdinal(x, role) < 0 || (x == role && rang > 0)).Order(StringComparer.Ordinal))
+                await EvenementsDeAsync(avant);
+            // Les numeros de la ligne : le role seul pour une decision (RIG_DEV, MJUDS depuis 10/2025 : 608 editions de decision « Document interne », toutes ainsi).
+            if (rang == 0)
+            {
+                // L'edition d'une decision s'enregistre comme celle d'un evenement : une ligne par destinataire, le document interne sans autre coche.
+                if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } interne && !e.Destinataires.Any(d => d.ParDefaut == "1")) interne.ParDefaut = "1";
+                foreach (var une in EditionsEvenementV2.Decouper([e]))
+                {
+                    var ecrite = await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, demandes.Values.First(d => d.Id == idDemande).Numero, role, une, ct);
+                    if (!deposees.TryGetValue(idDemande, out var ecrites)) deposees[idDemande] = ecrites = [];
+                    ecrites.Add(ecrite);
+                }
+                continue;
+            }
             var depot = await EditionsEvenementV2.DeposerAsync(geste, idDemande, e, ct);
             if (!deposees.TryGetValue(idDemande, out var liste)) deposees[idDemande] = liste = [];
             liste.Add(depot.Id);
         }
+        foreach (var reste in demandes.Values.Select(d => d.Instance.Editions.Role).Order(StringComparer.Ordinal)) await EvenementsDeAsync(reste);
+        foreach (var (idDemande, idEvenement) in edites)
+            await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
+            {
+                ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = EcransMain.EcritureCloture.SequenceurEvenement, ["DSSDM_VALEUR_SEQUENCEUR"] = idEvenement.ToString(CultureInfo.InvariantCulture),
+            }, ct);
         foreach (var (idInstance, demande) in demandes)
             traces.Add(new TraceGeste("affaire", $"la demande {demande.Numero} du rôle {demande.Instance.Editions.Role}",
                 demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
@@ -645,8 +708,12 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
                 : $" ; {decisions} décision{(decisions > 1 ? "s" : "")} {saisiType} créée{(decisions > 1 ? "s" : "")}"
                   + (mesureLiee is null ? "" : $" avec sa mesure {mesureLiee}")
                   + (decisions < n ? $", {n - decisions} déjà délibérée{(n - decisions > 1 ? "s" : "")}" : "");
-        if (editions.Count > 0)
-            message += editions.Count == 1 ? " ; 1 édition placée dans la file des éditions" : $" ; {editions.Count} éditions placées dans la file des éditions";
+        if (calendriers.Count > 0) message += calendriers.Count == 1 ? " ; calendrier de procédure créé" : $" ; {calendriers.Count} calendriers de procédure créés";
+        var placees = editions.Count + courriers;
+        if (placees > 0)
+            message += placees == 1 ? " ; 1 édition placée dans la file des éditions" : $" ; {placees} éditions placées dans la file des éditions";
+        if (reponsesAvocats > 0)
+            message += $" ; {reponsesAvocats} demande{(reponsesAvocats > 1 ? "s" : "")} de renvoi d'avocat traitée{(reponsesAvocats > 1 ? "s" : "")} (envoi éteint)";
         if (compteRenduFacture is not null) message += " ; " + compteRenduFacture;
         return IssueGeste.Ecrit(message + ".", [.. ids], [.. traces]);
     }
@@ -818,6 +885,7 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
 
     internal static async Task<InstanceRenvoi> LireInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
+        var exterieure = await EditionsEvenement.OppositionExterieureAsync(geste, idInstance, ct);
         await using var r = await geste.LireAsync("""
             SELECT INSTN_NUM_ROLE, INSTN_ID_AFFRE, INSTN_NOM_COURANT, INSTN_NUM_REP_GENERAL, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_NUMERO_SOURCE,
                    INSTN_NATURE_AFFAIRE, INSTN_NAT_AFF_PART, INSTN_CODE_ACTE_PROCE
@@ -829,7 +897,8 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
         return new InstanceRenvoi(Id("INSTN_ID_AFFRE"), FormeLigne.Texte(r, "INSTN_NOM_COURANT"), FormeLigne.Texte(r, "INSTN_NUM_REP_GENERAL"),
             Id("INSTN_ID_PRCLL"), Id("INSTN_ID_PREVE"),
             new EditionsEvenementV2.Instance(idInstance, FormeLigne.Texte(r, "INSTN_NUM_ROLE"), Texte("INSTN_NUMERO_SOURCE"),
-                                             Texte("INSTN_NATURE_AFFAIRE"), Texte("INSTN_NAT_AFF_PART"), Texte("INSTN_CODE_ACTE_PROCE")));
+                                             Texte("INSTN_NATURE_AFFAIRE"), Texte("INSTN_NAT_AFF_PART"), Texte("INSTN_CODE_ACTE_PROCE"))
+                { Exterieure = exterieure, PcOuPrevention = Id("INSTN_ID_PRCLL") is not null || Id("INSTN_ID_PREVE") is not null });
     }
 
     /// <summary>Les decisions deja deliberees de l'appel (AppelAffaire.DecisionsJudiciairesDeliberés, AppelAffaire.cs:315-322 :
@@ -930,19 +999,17 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
                   EvenementFutur = evenement?.CodeFutur, IdEvenementFutur = evenement?.IdFutur }), evenement);
     }
 
-    /// <summary>Les editions d'un evenement du renvoi ou du resultat : aux destinataires institutionnels, avec le code-barre de sa piece
-    /// numerisee si elle est gardee, au document interne quand aucun destinataire n'est coche (le tableau des editions, EditionsEvenement.cs).</summary>
+    /// <summary>Les editions qu'un evenement du renvoi ou du resultat aura (le controle d'avant l'ecriture) : tous les destinataires de l'instance, avec le
+    /// code-barre de sa piece numerisee si elle est gardee.</summary>
     private static async Task<EditionsEvenementV2.Calcul> EditionsEvenementAsync(GesteEnCours geste, EditionsEvenementV2.Instance instance,
         EditionsEvenementV2.Evenement eve, bool avecPiece, CancellationToken ct)
     {
-        var codeBarre = avecPiece && eve.AvecPieceNumerisee;
-        var calcul = await EditionsEvenementV2.CalculerAsync(geste, instance, eve with { AvecPieceNumerisee = false }, "le renvoi", ct,
-            new EditionsEvenementV2.Acteurs(Parties: false, CodeBarre: codeBarre));
-        if (codeBarre)
-            foreach (var e in calcul.Editions.Where(e => e.Cible is null && !e.Destinataires.Any(d => d.ParDefaut == "1")))
-                if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } interne) interne.ParDefaut = "1";
-        return calcul;
+        return await EditionsEvenementV2.CalculerAsync(geste, instance, eve with { AvecPieceNumerisee = false }, "le renvoi", ct,
+            new EditionsEvenementV2.Acteurs(Parties: true, CodeBarre: avecPiece && eve.AvecPieceNumerisee));
     }
+
+    private static async Task<int> DerniereEditionAsync(GesteEnCours geste, CancellationToken ct)
+        => Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT ISNULL(MAX(DMNED_ID_DMNED), 0) FROM v2.DEMANDE_EDITION", ct), CultureInfo.InvariantCulture);
 
     // ------------------------------------------------------------------ LECTURES
 
@@ -976,6 +1043,7 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
         string C(string c) => colonnes.Contains(c) ? c : $"NULL AS {c}";
         await using var r = await geste.LireAsync($"""
             SELECT {C("R_CODEPLUMIT_TYPE_DECISION_CX")}, {C("R_CODEPLUMIT_TYPE_DECISION_PC")}, {C("R_CODEPLUMIT_TYPE_DECISION_REF")}, {C("R_CODEPLUMIT_DELAI_AUD_CAB")},
+                   {C("R_CODEPLUMIT_TYPE_AUD_CAB")}, {C("R_CODEPLUMIT_CALENDRIER")},
                    R_CODEPLUMIT_VALEUR, R_CODEPLUMIT_PRONONCE, R_CODEPLUMIT_RENVOI, R_CODEPLUMIT_DELIBERE, R_CODEPLUMIT_DELIBERE_REPOUSSE,
                    R_CODEPLUMIT_CODE_EVE_PRO, R_CODEPLUMIT_AVEC_AUDIENCE,
                    R_CODEPLUMIT_TYPE_CLASSEMENT, R_CODEPLUMIT_CHAMBRE, R_CODEPLUMIT_UTILISABLE_SAISIE,
@@ -995,6 +1063,7 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
         return new CodePlumitif(FormeLigne.Texte(r, "R_CODEPLUMIT_VALEUR"), prononce, r["R_CODEPLUMIT_RENVOI"] is true,
             prononce || r["R_CODEPLUMIT_DELIBERE"] is true || r["R_CODEPLUMIT_DELIBERE_REPOUSSE"] is true, Opt("R_CODEPLUMIT_CODE_EVE_PRO"), Opt("R_CODEPLUMIT_AVEC_AUDIENCE"), Opt("R_CODEPLUMIT_TYPE_CLASSEMENT"), Opt("R_CODEPLUMIT_CHAMBRE"), compatibles)
         {
+            TypeAudience = Opt("R_CODEPLUMIT_TYPE_AUD_CAB"), Calendrier = Convert.ToString(r["R_CODEPLUMIT_CALENDRIER"], CultureInfo.InvariantCulture)?.Trim() is "1" or "True",
             Delibere = r["R_CODEPLUMIT_DELIBERE"] is true, Repousse = r["R_CODEPLUMIT_DELIBERE_REPOUSSE"] is true,
             TypesDecision = new[] { "CX", "PC", "REF" }.Select(t => (Type: t, Decision: Opt("R_CODEPLUMIT_TYPE_DECISION_" + t))).Where(x => x.Decision is not null)
                 .ToDictionary(x => x.Type, x => x.Decision!, StringComparer.Ordinal),

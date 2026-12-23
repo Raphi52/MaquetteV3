@@ -35,19 +35,26 @@ using RigV3.Repetition;
 //       depuis y sont jouees ; si l'elargissement
 //       a change, les lignes qu'il demande en plus y sont AJOUTEES (CompleterCopie.cs) ; --completer : les chercher dans tous les cas ;
 //       --essai : de meme, puis tout annuler.
-//   RigV3.Repetition demandes-a-soi --demandes <id>[,<id>...] --fichier <donnees-dev.json a soi> [--source <chaine V2> --accord <BASE>]
+//   RigV3.Repetition demandes-a-soi --demandes <id>[,<id>...] --fichier <donnees-dev.json a soi> [--affaires : et leur affaire entiere] [--source <chaine V2> --accord <BASE>]
 //       un jeu de dev a soi (les bases du jeu partage dupliquees) ou ces demandes de RIG_DEV entrent avec tout leur dossier, facture, editions et
 //       annonce (JeuDeDemandes.cs) ; rappele, il y ajoute les suivantes. A supprimer ensuite (RigV3.Repetition supprimer).
 //   RigV3.Repetition surveillances --fichier <donnees-dev.json a soi>
 //       toutes les relances (RSURV) et injonctions (ISURV) des surveillances depuis 2025 et leurs reglages entrent dans le jeu a soi ; compte par nature, tirage au sort.
-//   RigV3.Repetition surveillances-reculer --fichier <json> ; surveillances-listes --fichier <json> ; surveillances-rejouer --fichier <json> --serveur <http://127.0.0.1:51xx> [--demandes <id>,...] ; surveillances-enjoindre, de meme ([--demandes] : les instances)
-//       le jeu ramene avant les relances de 2025-2026 ; la liste de chaque surveillance comparee a celle de RIG v2 ; vingt relances par surveillance rejouees et comparees (RejouerSurveillance.cs).
-//   RigV3.Repetition rejouer-formalite --demandes <id>[,<id>...] --serveur <http://127.0.0.1:51xx> --fichier <donnees-dev.json a soi> [--source <chaine : une copie de la base V2, au lieu de RIG_DEV>]
-//       une immatriculation ou une reprise VALIDEE de RIG_DEV (lue seulement), rejouee par l'ecran V3 sur un jeu de dev a soi, et ses lignes
-//       comparees table par table (RejouerFormalite.cs) ; 0 aucun ecart, 4 des ecarts, 1 refusee par la V3.
+//   RigV3.Repetition surveillances-reculer --fichier <json> ; surveillances-listes --fichier <json>
+//       le jeu ramene avant les relances de 2025-2026 ; la liste de chaque surveillance comparee a celle de RIG v2 (RejouerSurveillance.cs). Puis rejouer-surveillances et rejouer-injonctions (Rejeux.cs).
+//   RigV3.Repetition <un rejeu> --demandes <id>[,<id>...] --serveur <http://127.0.0.1:51xx> --fichier <donnees-dev.json a soi> [--source <copie de la base V2>]
+//       de vraies demandes de RIG v2 rejouees par l'ecran de la V3 dans un jeu a soi, et comparees ligne a ligne : la liste, une ligne par rejeu, est
+//       Rejeux.cs. 0 aucun ecart, 4 des ecarts, 1 refusee par la V3, 2 non rejouee.
+//   RigV3.Repetition tirer-demandes --codes <code>[,<code>...] [--nombre 20] [--depuis 2025-01-01] [--poste RIGAPP] [--source <chaine V2>]
+//       des demandes validees de RIG_DEV tirees au sort, toujours les memes (Tirage.cs) : ce que « couvert » doit rejouer. La base est lue seulement.
+//   RigV3.Repetition lignes-demande --demandes <id>[,<id>...] [--source <chaine V2>]
+//       tout ce que RIG v2 a ecrit pour ces demandes, table par table (lettre recommandee, paraphes, coffre-fort, facture, editions).
+//   RigV3.Repetition modele-processus --codes <code>[,<code>...] [--source <chaine V2>]
+//       les etapes, operations, zones et editions d'un processus du moteur VB6, qui ne sont que dans la base (M_ETAPE, M_OPERATION, M_ULT).
 //   RigV3.Repetition gabarits-reda --greffe <code> [--dossier <C:\RIG\Reda\<greffe>\Editions>] [--base <chaine V3> | --fichier <json>]
 //       les gabarits d'en-tete et de fin des documents REDA repris dans la base V3 (soc.GabaritReda) ; 0 au moins un lu, 1 aucun.
 //       Pour une base deja transferee ; un transfert les reprend lui-meme avec --gabarits-reda.
+//   (donnees-dev reprend aussi les modeles « lot 1 » du greffe de la copie, edi.ModeleLotUn, EDI-106 ; un transfert : RigV3.Transfert --modeles-lot-un)
 // Code de sortie : repeter 0 toutes les bases au bout, 1 sinon ; feu 0 vert, 4 rouge ; retour 0 vert, 1 rouge ; donnees-dev 0 pretes, 3 import refuse, 1 sinon ;
 // 2 commande mal formee.
 // ============================================================
@@ -190,6 +197,23 @@ switch (args.FirstOrDefault())
         if (bilanReda.Motif is not null) Console.WriteLine(bilanReda.Motif);
         return bilanReda.Lus > 0 ? 0 : 1;
     }
+    case "tirer-demandes" when Opt("codes") is { Length: > 0 } codesTires:
+    {
+        // Des demandes validees tirees au sort, toujours les memes, et combien il y en a par etat (Tirage.cs, lot 7 du plan-9ec7f16d).
+        await Tirage.DemandesAsync(Opt("source") ?? RejouerFormalite.Source, codesTires.Split(','), int.Parse(Opt("nombre") ?? "20", CultureInfo.InvariantCulture),
+            DateTime.ParseExact(Opt("depuis") ?? "2025-01-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), Opt("poste") ?? "RIGAPP", Console.Out);
+        return 0;
+    }
+    case "lignes-demande" when Opt("demandes") is { Length: > 0 } demandesLues:
+    {
+        await Tirage.LignesAsync(Opt("source") ?? RejouerFormalite.Source, [.. demandesLues.Split(',').Select(x => int.Parse(x, CultureInfo.InvariantCulture))], Console.Out);
+        return 0;
+    }
+    case "modele-processus" when Opt("codes") is { Length: > 0 } codesDefinis:
+    {
+        await Tirage.ModeleAsync(Opt("source") ?? RejouerFormalite.Source, codesDefinis.Split(','), Console.Out);
+        return 0;
+    }
     case "demandes-a-soi" when Opt("demandes") is { Length: > 0 } demandesEntieres && Opt("fichier") is { Length: > 0 } fichierASoi:
     {
         // Un jeu de dev a soi avec ces demandes entieres (JeuDeDemandes.cs, lot 1 du plan-30d57fd7), pour rejouer-formalite. Le jeu partage n'est que lu.
@@ -201,7 +225,7 @@ switch (args.FirstOrDefault())
         }
         var aSoi = await JeuDeCopie.DemandesAsync(partage, [.. demandesEntieres.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.Parse(x, CultureInfo.InvariantCulture))],
             Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
-            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierASoi, Console.Out, CancellationToken.None);
+            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierASoi, Console.Out, CancellationToken.None, o.ContainsKey("affaires"));
         Console.WriteLine($"Pret : base V3 {aSoi.BaseV3}, copie V2 {aSoi.Copie}, base commune {aSoi.Commune}.");
         return 0;
     }
@@ -217,18 +241,28 @@ switch (args.FirstOrDefault())
         return 0;
     case "surveillances-listes" when Opt("fichier") is { Length: > 0 } jeuDesListes:
         return await RejouerFormalite.ComparerListesAsync(jeuDesListes, Console.Out);
-    case "surveillances-rejouer" when Opt("fichier") is { Length: > 0 } jeuDesRelances && Opt("serveur") is { Length: > 0 } serveurDesRelances:
-        return await RejouerFormalite.RejouerSurveillancesAsync(jeuDesRelances, serveurDesRelances, Opt("demandes"), Console.Out);
-    case "surveillances-enjoindre" when Opt("fichier") is { Length: > 0 } jeuDesInjonctions && Opt("serveur") is { Length: > 0 } serveurDesInjonctions:
-        return await RejouerFormalite.RejouerInjonctionsAsync(jeuDesInjonctions, serveurDesInjonctions, Opt("demandes"), Console.Out);
-    case "rejouer-formalite" when Opt("demandes") is { Length: > 0 } demandes && Opt("serveur") is { Length: > 0 } serveurV3 && Opt("fichier") is { Length: > 0 } jeuASoi:
+    case "supprimer-demandes" when Opt("fichier") is { Length: > 0 } fichierFini:
     {
-        // De vraies formalites de RIG_DEV rejouees dans la V3 et comparees colonne par colonne (RejouerFormalite.cs, lot 3 du plan-9ec7f16d).
-        var pire = 0;
-        foreach (var id in demandes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            pire = Math.Max(pire, await RejouerFormalite.ExecuterAsync(int.Parse(id, CultureInfo.InvariantCulture), serveurV3, jeuASoi, Console.Out, Opt("source")));
-        return pire;
+        // Les trois bases et le fichier d'un jeu fait par demandes-a-soi, une fois lu : jamais le jeu de tous, seulement les bases de ce poste a son prefixe.
+        if (!File.Exists(fichierFini) || Path.GetFullPath(fichierFini).Equals(Path.GetFullPath(PreparationDonneesDev.FichierParDefaut), StringComparison.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine("Refuse : --fichier doit nommer un jeu de dev A SOI (demandes-a-soi), pas celui de tous.");
+            return 2;
+        }
+        var fini = System.Text.Json.JsonSerializer.Deserialize<DonneesDev>(await File.ReadAllTextAsync(fichierFini), DonneesDev.Json)!;
+        if (new[] { fini.Copie, fini.BaseV3, fini.Commune }.FirstOrDefault(b => !b.StartsWith(RigV3.Base.BaseJetable.Prefixe + "DonneesDev", StringComparison.OrdinalIgnoreCase)) is { } etrangere)
+        {
+            Console.Error.WriteLine($"Refuse : « {etrangere} » n'est pas une base d'un jeu a soi.");
+            return 2;
+        }
+        await JeuDeCopie.SupprimerAsync(fini, fichierFini);
+        Console.WriteLine($"Jeu {fichierFini} supprime : {fini.Copie}, {fini.BaseV3}, {fini.Commune}.");
+        return 0;
     }
+    case { } nom when Rejeux.Trouver(nom) is { } rejeu && (Opt("demandes") ?? Opt("passages")) is { Length: > 0 } ids && Opt("serveur") is { Length: > 0 } serveurV3
+                      && Opt("fichier") is { Length: > 0 } jeuASoi:
+        return await rejeu.JouerAsync([.. ids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.Parse(x, CultureInfo.InvariantCulture))],
+                                      new(serveurV3, jeuASoi, Console.Out, Opt("source"), o.ContainsKey("formalites")));
     case "supprimer" when Opt("base") is { } nomBase:
     {
         // Les bases qu'une repetition a gardees (--garder), une fois lues : sur ce poste seulement, et seulement elles.
@@ -245,7 +279,7 @@ switch (args.FirstOrDefault())
         Console.Error.WriteLine("Usage : RigV3.Repetition repeter (--source <chaine> | --sources <fichier> | --copie <chaine>) --rapport <dossier> [...]");
         Console.Error.WriteLine("        RigV3.Repetition feu --rapports <dossier> [--jour-j AAAA-MM-JJ] [--attendues 40] [--fenetre 10] [--parallele 1]");
         Console.Error.WriteLine("        RigV3.Repetition retour (--source <chaine> --accord <BASE> | --copie <chaine> --mois N) --rapport <dossier> [--max-lignes N] [--mois N] [--garder]");
-        Console.Error.WriteLine("        RigV3.Repetition rejouer-formalite --demandes <id>[,<id>...] --serveur <adresse> --fichier <json>");
+        foreach (var r in Rejeux.Tous) Console.Error.WriteLine($"        RigV3.Repetition {r.Nom} --demandes <id>[,<id>...] --serveur <adresse> --fichier <json>   ({r.Quoi})");
         Console.Error.WriteLine("        RigV3.Repetition supprimer --base rigv3_rep_<...>");
         Console.Error.WriteLine("        RigV3.Repetition donnees-dev [--source <chaine> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire | --completer | --essai] [--echanges]");
         return 2;

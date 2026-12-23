@@ -1324,7 +1324,7 @@ await Sql("""
         DCJDC_SENS_GENERAL varchar(5) NULL, DCJDC_RESSORT varchar(1) NULL, DCJDC_AVANT_DIRE_DROIT varchar(1) NULL, DCJDC_CONTRADICTOIRE varchar(1) NULL,
         DCJDC_EXECUTION_PROVISOIRE varchar(1) NOT NULL DEFAULT ('0'), DCJDC_DATE datetime NULL, DCJDC_DATE_PREVUE datetime NULL,
         DCJDC_DECISION_PUBLIQUE bit NOT NULL DEFAULT (0), DCJDC_DEBAT_PUBLIC bit NOT NULL DEFAULT (0),
-        DCJDC_ID_APPAF_DELIBERER int NULL, DCJDC_ID_APPAF_PRONONCER int NULL);
+        DCJDC_ID_APPAF_DELIBERER int NULL, DCJDC_ID_APPAF_PRONONCER int NULL, DCJDC_ETAT_REDACTION varchar(1) NULL);
     CREATE TABLE v2.TYPE_DECISION (R_TYPEDECISI_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_TYPEDECISI_LIBELLE_ECRAN varchar(100) NOT NULL,
         R_TYPEDECISI_TYPE_MESURE_LIE varchar(5) NULL);
     CREATE TABLE v2.SENS_GENERAL (R_SENSGENERA_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_SENSGENERA_LIBELLE_ECRAN varchar(35) NOT NULL);
@@ -1393,6 +1393,9 @@ await using (var cn = new SqlConnection(greffe.Connexion))
            && sansRien is { TypeDecision: "", Ressort: "", ExecutionProvisoire: "0", MiseEnDelibere: "", Prononce: "" },
         "redaction : audience sans heure ni chambre -> la date seule (un appel sans audience n'existe plus : cle etrangere) ; code sans libelle -> le code ; "
         + "sans appel -> vide");
+    await new SqlCommand("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = CASE DCJDC_ID_DCJDC WHEN 2000201 THEN '3' ELSE '4' END WHERE DCJDC_ID_DCJDC IN (2000201, 2000204)", cn).ExecuteNonQueryAsync();
+    Exiger((await LectureRedaction.LireAsync(cn, CancellationToken.None)).Lignes.Where(l => l.ReviseARendre).Select(l => l.Id).SequenceEqual([2000201]),
+        "redaction : « Imprimer la minute seule » offert a la seule decision « revise a rendre », pas a celle deja rendue");
     var redaDeux = await LectureRedaction.LireAsync(cn, CancellationToken.None, plafond: 2);
     Exiger(redaDeux.Lignes.Length == 2 && redaDeux.Total == 6, $"redaction : plafond 2 -> deux decisions, total 6 ({redaDeux.Lignes.Length}, {redaDeux.Total})");
 }

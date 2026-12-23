@@ -16,6 +16,9 @@ public sealed record DocumentGedVue(string Id, string Decision, string Minute, s
     string? Reception, string Commentaire, string MotifRejet, string[] Historiques,
     string? Document = null, bool DansVidiged = false, string CodeTypeEntite = "", int? IdEntite = null, string CodeNature = "");
 
+/// <summary>Les destinataires proposes par la diffusion (lot 21 du plan-9ec7f16d), d'ou ils viennent et le motif d'une panne.</summary>
+public sealed record VueDestinatairesGed(DestinataireProposeGed[] Destinataires, string Mode, string? Message);
+
 /// <summary>Les modeles de courriel de la diffusion (lot 15, SED-010), d'ou ils viennent et le motif d'une panne.</summary>
 public sealed record VueModelesGed(ModeleCourrielGed[] Modeles, string Mode, string? Message);
 
@@ -155,6 +158,17 @@ public static class EcranGedJud
     public static Task<ResultatGeste> DiffuserAsync(ClientServeur? serveur, string? greffe, string[] documents, DestinataireGed[] destinataires, string objet,
                                                     string texte, string? modele)
         => GesteGedAsync(serveur, greffe, RoutesGed.Diffuser, new DiffusionGed(documents, destinataires, objet, texte, modele));
+
+    /// <summary>Les destinataires que la diffusion propose pour ces documents (RoutesGed.Destinataires). Sans serveur ou refuses : aucun, avec le motif.</summary>
+    [JSInvokable("EcranGedJud.Destinataires")]
+    public static Task<VueDestinatairesGed> Destinataires(string[] documents) => DestinatairesAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, documents);
+
+    public static async Task<VueDestinatairesGed> DestinatairesAsync(ClientServeur? serveur, string? greffe, string[] documents)
+    {
+        var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les destinataires", (s, g)
+            => s.LireAsync<DestinataireProposeGed[]>(RoutesGed.Pour(RoutesGed.Destinataires, g) + "?documents=" + Uri.EscapeDataString(string.Join(';', documents))));
+        return new VueDestinatairesGed(lu.Valeur ?? [], lu.Mode, lu.Message);
+    }
 
     /// <summary>Les modeles de courriel que la diffusion propose (RoutesGed.Modeles). Sans serveur : aucun.</summary>
     [JSInvokable("EcranGedJud.Modeles")]

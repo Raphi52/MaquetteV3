@@ -53,7 +53,7 @@ public static class LectureRedaction
                ISNULL(ad.R_AVANTDIRED_LIBELLE_ECRAN, ISNULL(d.DCJDC_AVANT_DIRE_DROIT, '')) AS AvantDireDroit,
                ISNULL(co.R_CONTRADICT_LIBELLE_ECRAN, ISNULL(d.DCJDC_CONTRADICTOIRE, '')) AS Contradictoire,
                ISNULL(ep.R_EXECUTIONP_LIBELLE_ECRAN, ISNULL(d.DCJDC_EXECUTION_PROVISOIRE, '')) AS ExecutionProvisoire,
-               d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_DEBAT_PUBLIC, d.DCJDC_DECISION_PUBLIQUE, td.R_TYPEDECISI_TYPE_MESURE_LIE,
+               d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_DEBAT_PUBLIC, d.DCJDC_DECISION_PUBLIQUE, d.DCJDC_ETAT_REDACTION, td.R_TYPEDECISI_TYPE_MESURE_LIE,
                d.DCJDC_ID_APPAF_DELIBERER, aud.Id AS AudienceDelibere, aud.DateAudience AS DateDelibere, aud.Heure AS HeureDelibere, aud.Chambre AS ChambreDelibere,
                d.DCJDC_ID_APPAF_PRONONCER, aup.Id AS AudiencePrononce, aup.DateAudience AS DatePrononce, aup.Heure AS HeurePrononce, aup.Chambre AS ChambrePrononce,
                (SELECT COUNT(*) FROM v2.VIDIGED_DJ AS v WHERE v.VGDDJ_ID_DCJDC = d.DCJDC_ID_DCJDC) AS Documents,
@@ -95,7 +95,8 @@ public static class LectureRedaction
                     FormeLigne.Texte(r, "AvantDireDroit"), FormeLigne.Texte(r, "Contradictoire"), FormeLigne.Texte(r, "ExecutionProvisoire"),
                     r["DCJDC_DEBAT_PUBLIC"] is true, r["DCJDC_DECISION_PUBLIQUE"] is true,
                     FormeLigne.Texte(r, "R_TYPEDECISI_TYPE_MESURE_LIE").Trim().Length > 0,
-                    Convert.ToInt32(r["Documents"], CultureInfo.InvariantCulture), []));
+                    Convert.ToInt32(r["Documents"], CultureInfo.InvariantCulture), [])
+                    { ReviseARendre = FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION").Trim() == MinuteRedaction.ReviseARendre });
             }
         }
         if (lignes.Count == 0) return new DecisionsRedactionLues([], total);

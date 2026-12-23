@@ -429,7 +429,7 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
             + (evenements == 0 ? "" : evenements == 1 ? " 1 événement de procédure." : $" {evenements} événements de procédure.")
             + (avertissements.Count == 0 ? "" : " " + string.Join(" ", avertissements.Distinct()))
             + " Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO)."
-            + " L'impression de la minute n'est pas produite par la V3 (moteur REDA de RIG v2).";
+            + " La minute s'imprime depuis « Rédaction d'une décision » (« Imprimer la minute seule »).";
         return IssueGeste.Ecrit(message, [.. decisions.Select(Id)], [.. traces]);
     }
 

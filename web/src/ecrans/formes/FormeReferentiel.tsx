@@ -61,7 +61,7 @@ import {
   SAISIES,
   Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, Sections, aCorriger, champLu, cleChamp, clesDesLignes, controleChamp, controlerSaisies,
   controlerSections, deLaBase, enClair, enExemple, Exemple, masque, memeValeur, nombreDe, erreursDeChamps, objetDeCle, refus, sansFichiers, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
-  useRecherche, type Erreurs, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies, type VueLignesEcran,
+  useRecherche, useRienPourLeDossier, useTexteDeDepart, type Erreurs, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies, type VueLignesEcran,
 } from './commun'
 import { largeurs, useCadre } from './colonnes'
 import { poserModifs, versModifs, listeCroisee, vuDeListe } from './ListeEditable'
@@ -151,7 +151,7 @@ export function lisible(c: ChampEcranVue, valeur: string): string {
 export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
   const { vue, lignes, relire } = lues
-  const [texte, poserTexte] = useRepere('recherche', '')
+  const [texte, poserTexte] = useRepere('recherche', useTexteDeDepart())
   const [groupe, poserGroupe] = useRepere('onglet', Tous)
   const sansFichier = (e: Edition): Edition => { const saisies = sansFichiers(d.sections)(e.saisies); return saisies === e.saisies ? e : { ...e, saisies } }
   const [edition, poserEdition] = useBrouillon<Edition | null>('ligne en édition', null,
@@ -175,6 +175,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   const rouges = useErreurs()
 
   const { visibles: trouvees, enBase, filtre, etablie } = useRecherche(lues, texte, SansCritere)
+  const rien = useRienPourLeDossier(texte, poserTexte, etablie)
   const visibles = trouvees.filter((l) => groupe === Tous || l.groupe === groupe)
   // La case de chaque ligne (plan-d19f5870, lot 2) : la selection se resserre sur les lignes affichees (recherche, onglet de groupe).
   // Par la cle de chaque ligne, pas son rang : elle revient avec la saisie.
@@ -556,7 +557,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
               ))}
               {visibles.length === 0 && !estNeuve(edition) && (
                 <tr><td colSpan={nbColonnes} className="rig-table__vide">
-                  {vue === null ? <EnCours>Lecture des lignes…</EnCours> : lignes.length === 0 && !filtre ? 'Aucune ligne dans la table du greffe.' : 'Rien ne correspond à la recherche.'}
+                  {vue === null ? <EnCours>Lecture des lignes…</EnCours> : rien ? rien : lignes.length === 0 && !filtre ? 'Aucune ligne dans la table du greffe.' : 'Rien ne correspond à la recherche.'}
                 </td></tr>
               )}
             </tbody>

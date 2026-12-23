@@ -48,8 +48,10 @@ internal static partial class RejouerFormalite
         UPDATE pcol.Audience SET DateAudience = @futur, EstAudience = 0 WHERE Id = @c;
         """;
 
-    internal static async Task<int> RejouerInjonctionsAsync(string fichier, string adresse, string? instances, TextWriter sortie)
+    internal static async Task<int> RejouerInjonctionsAsync(IReadOnlyCollection<int> ids, Terrain terrain)
     {
+        var (fichier, adresse, sortie) = (terrain.Jeu, terrain.Serveur, terrain.Sortie);
+        var instances = ids.Contains(0) ? null : string.Join(",", ids);
         var (jeu, ouvrir) = JeuASoi(fichier);
         await using var v2 = ouvrir(jeu.Copie + "_avant");
         await using var v3 = ouvrir(jeu.BaseV3);

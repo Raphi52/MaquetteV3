@@ -49,6 +49,8 @@ internal static class GestesDemande
     ///   4. l'etat choisi est permis depuis l'etat actuel (ULT_CTRETADMD.cls, cas « M ») ;
     ///   5. le traitement ne change que pour une demande arrivee ou qualifiee, et vers un traitement connu (soc.Fonction).
     /// Une demande « en cours » se corrige, avec un avertissement (ULT_CTRMDMODIF : « on ne bloque pas dessus »).
+    /// « Modifier » enregistre aussi l'agent de la demande, la date d'arrivee au registre et les evenements attendus (EvenementsAttendusV2) ; ce que le traitement et
+    /// le dossier choisis changent avec eux -- libelles, etat d'une demande arrivee, nom -- suit comme dans RIG v2 (CorrectionDemandeV2).
     ///
     /// « CORRIGER » (XDEMANDE, operation X_DMND : <see cref="CorrectionDemande.Correction"/>) joue les memes controles, avec ses propres etats
     /// (CorrectionDemandeV2.EtatsPermis) et ses champs en plus ; une demande qui en a d'autres liees ne se supprime pas ; quand la demande quitte
@@ -71,7 +73,7 @@ internal static class GestesDemande
         var libelle = Valeur(c.Libelle, d.Libelle);
         var libelleEcran = Valeur(c.LibelleEcran, d.LibelleEcran);
         var dossier = Valeur(c.Dossier, d.Dossier);
-        var liaison = Valeur(c.Liaison, d.Liaison);
+        var liaison = c.Liaison is null ? d.Liaison : await CorrectionDemandeV2.LiaisonAsync(geste, c.Liaison.Trim(), ct);
         foreach (var (texte, libelleChamp, max) in new[]
                  {
                      (nom, "Nom de la demande", 255), (libelle, "Libellé complet", 70), (libelleEcran, "Libellé écran", 35),
@@ -82,6 +84,9 @@ internal static class GestesDemande
                 return IssueDemande.Refus($"« {libelleChamp} » : {max} caractères au plus ({texte.Length} saisis). Rien n'est modifié.");
 
         var etat = Valeur(c.Etat, d.Etat);
+        var processus = Valeur(c.Processus, d.Processus);
+        if (x is null && processus != d.Processus && LectureDemande.ProcessusModifiable(d.Etat))
+            (libelle, libelleEcran, etat) = await CorrectionDemandeV2.SuivreTraitementAsync(geste, d, processus, libelle, libelleEcran, etat, ct);
         var etats = await LectureDemande.EtatsAsync(cn, tx, ct);
         if (etat != d.Etat)
         {
@@ -92,7 +97,6 @@ internal static class GestesDemande
         }
         if (x is not null && etat == "X" && d.Etat != "X" && await CorrectionDemandeV2.MereAsync(cn, tx, d.Id, ct))
             return IssueDemande.Refus("On ne peut mettre en supprimé une demande avec d'autres demandes liées. Utilisez l'état Terminé. Rien n'est modifié.");
-        var processus = Valeur(c.Processus, d.Processus);
         if (processus != d.Processus)
         {
             if (!LectureDemande.ProcessusModifiable(d.Etat))
@@ -102,20 +106,38 @@ internal static class GestesDemande
                 return IssueDemande.Refus($"Traitement inconnu dans ce greffe : « {processus} ». Rien n'est modifié.");
         }
 
+        var idAgent = x is null ? c.Agent ?? d.IdAgent : d.IdAgent;
+        if (idAgent != d.IdAgent && !await AgentConnuAsync(cn, tx, idAgent!.Value, ct)) return IssueDemande.Refus("L'agent choisi n'existe plus dans ce greffe. Rien n'est modifié.");
+        var arrivee = x is null && c.ArriveeRegistre is { } saisie && saisie.Date != d.ArriveeRegistre?.Date ? saisie.Date : (DateTime?)null;
+        if (arrivee > maintenant.Date) return IssueDemande.Refus("La date d'arrivée au registre ne peut pas être dans le futur. Rien n'est modifié.");
+        var evenements = d.Evenements;
+        if (x is null && c.Evenements is { } attendus)
+        {
+            var (prets, refusEvenements) = await EvenementsAttendusV2.PreparerAsync(cn, tx, d.Evenements, attendus, ct);
+            if (prets is null) return IssueDemande.Refus(refusEvenements!);
+            evenements = prets;
+        }
+
         // La saisie gardee ne se reprend que d'une demande en attente, interrompue ou en reclamation (« WIN ») ; ailleurs elle n'est plus inhibee.
         var gardable = etat is "W" or "I" or "N";
-        var champs = x is null ? d.Correction : new ChampsCorrection(Valeur(x.LesNumeros, d.Correction.LesNumeros!), Valeur(x.Poste, d.Correction.Poste!),
+        var champs = x is null ? d.Correction with { EnCours = c.EnCours ?? d.Correction.EnCours } : new ChampsCorrection(Valeur(x.LesNumeros, d.Correction.LesNumeros!), Valeur(x.Poste, d.Correction.Poste!),
             x.ArriveeSaisie ?? d.Correction.ArriveeSaisie, x.Edition ?? d.Correction.Edition, x.EnCours ?? d.Correction.EnCours,
             gardable && (x.Inhibee ?? d.Inhibee), Valeur(x.RaisonInhibition, d.Correction.RaisonInhibition!));
-        var avant = new { d.Nom, d.Libelle, d.LibelleEcran, d.Dossier, d.Liaison, d.Processus, d.Etat, Champs = d.Correction };
-        var apres = new { Nom = nom, Libelle = libelle, LibelleEcran = libelleEcran, Dossier = dossier, Liaison = liaison, Processus = processus, Etat = etat, Champs = champs };
-        if (avant.Equals(apres)) return IssueDemande.Refus($"Rien à corriger : la demande {d.Numero} a déjà ces informations.");
+        var avant = new { d.Nom, d.Libelle, d.LibelleEcran, d.Dossier, d.Liaison, d.Processus, d.Etat, Champs = d.Correction,
+            Agent = d.IdAgent, ArriveeRegistre = d.ArriveeRegistre, Evenements = EvenementsAttendusV2.Texte(d.Evenements) };
+        var apres = new { Nom = nom, Libelle = libelle, LibelleEcran = libelleEcran, Dossier = dossier, Liaison = liaison, Processus = processus, Etat = etat, Champs = champs,
+            Agent = idAgent, ArriveeRegistre = arrivee ?? d.ArriveeRegistre, Evenements = EvenementsAttendusV2.Texte(evenements) };
+        // Sans changement, RIG v2 valide quand meme : sa trace, sa ligne du rapport, sa signature (14 des 24 passages MDEMANDE tires au hasard dans RIG_DEV).
+        var inchangee = avant.Equals(apres);
 
         await using (var cmd = new SqlCommand("""
             UPDATE v2.DEMANDE
             SET DMND_NOM = NULLIF(@nom, ''), DMND_LIBELLE = NULLIF(@libelle, ''), DMND_LIBELLE_ECRAN = NULLIF(@libelleEcran, ''),
                 DMND_NUM_INDICATIF = NULLIF(@dossier, ''), DMND_NUM_LIAISON = NULLIF(@liaison, ''), DMND_CODE_PROSS = NULLIF(@processus, ''),
-                DMND_ETAT_DEMANDE = @etat, DMND_DATE_MODIFICATION = @maintenant,
+                DMND_ETAT_DEMANDE = @etat, DMND_ID_UTLST = @agent,
+                -- T_DEMANDE_VALIDATION ne date que si l'etat change, ou « en cours » d'une demande qualifiee (RIG_DEV : 7030872 modifiee le 28/10 garde son 28/04).
+                DMND_DATE_MODIFICATION = CASE WHEN DMND_ETAT_DEMANDE <> @etat OR (DMND_ETAT_DEMANDE = 'Q' AND DMND_EN_COURS <> @enCours) THEN @maintenant
+                                              ELSE DMND_DATE_MODIFICATION END,
                 DMND_DATE_VALIDATION = CASE WHEN @etat = 'V' AND DMND_DATE_VALIDATION IS NULL THEN @maintenant ELSE DMND_DATE_VALIDATION END,
                 DMND_LES_NUMEROS = NULLIF(@lesNumeros, ''), DMND_NOM_UTILISATEUR = @poste, DMND_ARRIVEE_SAISIE = @arrivee, DMND_EDITION = @edition,
                 DMND_EN_COURS = @enCours, DMND_INHIBEE = @inhibee, DMND_TEXTE_INHIBITEUR = NULLIF(@raison, '')
@@ -124,7 +146,8 @@ internal static class GestesDemande
         {
             cmd.Parameters.AddWithValue("@lesNumeros", champs.LesNumeros);
             // « Modifier » signe la demande du poste de l'agent (M_DMD, 5NOM_UTIL) ; « Corriger » garde le poste, que l'agent peut changer.
-            cmd.Parameters.AddWithValue("@poste", x is null ? agent.AuteurV2 : champs.Poste is { Length: > 0 } poste ? poste : DBNull.Value);
+            cmd.Parameters.AddWithValue("@poste", x is null ? CorrectionDemandeV2.Poste(geste, RoutesSocleDemandes.FonctionModifier) : champs.Poste is { Length: > 0 } poste ? poste : DBNull.Value);
+            cmd.Parameters.Add(new SqlParameter("@agent", SqlDbType.Int) { Value = (object?)idAgent ?? DBNull.Value });
             cmd.Parameters.AddWithValue("@arrivee", champs.ArriveeSaisie);
             cmd.Parameters.AddWithValue("@edition", champs.Edition);
             cmd.Parameters.AddWithValue("@enCours", champs.EnCours);
@@ -142,10 +165,12 @@ internal static class GestesDemande
             await cmd.ExecuteNonQueryAsync(ct);
         }
         if (processus != d.Processus) await CategorieAsync(cn, tx, d.Id, processus, ct);
-        if (dossier != d.Dossier) await CorrectionDemandeV2.RattacherDossierAsync(geste, d.Id, processus, dossier, ct);
+        if (dossier != d.Dossier && await CorrectionDemandeV2.RattacherDossierAsync(geste, d, processus, dossier, nomSaisi: x is not null || nom != d.Nom, ct) is { } refusDossier)
+            return IssueDemande.Refus(refusDossier);
         if (x is null)
         {
-            if (await CorrectionDemandeV2.SuivreActionAsync(geste, d, processus, liaison, ct) is { } refusAction) return IssueDemande.Refus(refusAction);
+            if (await CorrectionDemandeV2.SuivreActionAsync(geste, d, processus, liaison, arrivee, ct) is { } refusAction) return IssueDemande.Refus(refusAction);
+            await EvenementsAttendusV2.EcrireAsync(geste, d.Id, d.Evenements, evenements, ct);
         }
         else
         {
@@ -159,10 +184,11 @@ internal static class GestesDemande
         }
         // La ligne du rapport de la correction (M_DMD et X_DMND : 4AJT LIGNE_RAPP_GENE, close, a l'etat de la demande en sortie), au numero 1 comme
         // RIG v2 (1NU61, valeur par defaut 1 ; RIG_DEV : 111 demandes sur 111 passees a « Terminée » par MDEMANDE depuis 2025 portent la leur au numero 1).
-        await CreationV2.EcrireLigneRapportAsync(geste, d.Id, await IdV2Async(cn, tx, agent, ct), 1, etat, ct);
-        var (trace, refusTrace) = await CorrectionDemandeV2.TracerAsync(geste, x is null ? RoutesSocleDemandes.FonctionModifier : RoutesSocleDemandes.FonctionCorriger, d, ct);
+        var passage = x is null ? RoutesSocleDemandes.FonctionModifier : RoutesSocleDemandes.FonctionCorriger;
+        await CorrectionDemandeV2.RapportAsync(geste, d.Id, await IdV2Async(cn, tx, agent, ct), passage, etat, ct);
+        var (_, trace, refusTrace) = await CorrectionDemandeV2.TracerAsync(geste, passage, d.Numero, d.Id, ct);
         if (trace is null) return IssueDemande.Refus(refusTrace!);
-        return new IssueDemande(true, $"La demande {d.Numero} est corrigée.", d, avant, apres)
+        return new IssueDemande(true, inchangee ? $"La demande {d.Numero} est enregistrée, sans changement." : $"La demande {d.Numero} est corrigée.", d, avant, apres)
         {
             // ULT_CTRMDMODIF : « La demande X est indiquee en cours par l'utilisateur Y. Verifiez que personne ne la modifie... »
             Avertissement = d.EnCours ? $"La demande {d.Numero} est indiquée en cours{d.EnCoursPar}. Vérifiez que personne ne la modifie." : null,
@@ -171,6 +197,13 @@ internal static class GestesDemande
 
     /// <summary>Le champ corrige : null = inchange, sinon la saisie sans blancs autour.</summary>
     private static string Valeur(string? saisi, string actuel) => saisi is null ? actuel : saisi.Trim();
+
+    private static async Task<bool> AgentConnuAsync(SqlConnection cn, SqlTransaction tx, int idV2, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM soc.Compte WHERE IdV2 = @u", cn, tx);
+        cmd.Parameters.AddWithValue("@u", idV2);
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) > 0;
+    }
 
     private static async Task<bool> FonctionConnueAsync(SqlConnection cn, SqlTransaction tx, string code, CancellationToken ct)
     {

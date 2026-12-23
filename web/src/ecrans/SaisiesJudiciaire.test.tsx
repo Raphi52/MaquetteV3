@@ -324,6 +324,22 @@ describe('GED judiciaire', () => {
     expect(poste.garde()).toBeNull()
   })
 
+  it('un destinataire propose s\'ajoute au courriel, une liste de diffusion par adresse, sans doublon ; garde a la fermeture', async () => {
+    const poste = ecran()
+    const envoyer = geste(fait)
+    const proposes = [{ groupe: 'Affaire', designation: 'M. JUGE', adresse: 'juge@b.example' }, { groupe: 'Listes de diffusion', designation: 'Liste', adresse: 'a@b.example;juge@b.example' }]
+    const avec = { 'EcranGedJud.Destinataires': () => ({ destinataires: proposes }), 'EcranGedJud.Diffuser': envoyer }
+    poste.ouvrir(reponses([doc(1)], avec))
+    fireEvent.click(await screen.findByText('Piece 1'))
+    cliquer('Envoyer par e-mail')
+    const choix = await screen.findByLabelText('Ajouter un destinataire connu')
+    fireEvent.change(choix, { target: { value: '0' } })
+    fireEvent.change(choix, { target: { value: '1' } })
+    expect(poste.garde()).toContain('a@b.example')
+    cliquer('Envoyer')
+    await waitFor(() => expect(envoyer).toHaveBeenCalledWith(['G1'], [{ designation: 'M. JUGE', adresse: 'juge@b.example' }, { designation: 'Liste', adresse: 'a@b.example' }], 'Piece 1', '', ''))
+  })
+
   it('les decisions cochees se reposent sur la liste relue ; une decision disparue se dit et ne part pas', async () => {
     const poste = ecran()
     const decisions = (liste: unknown[]) => ({ 'EcranGedJud.Decisions': () => ({ mode: 'serveur', decisions: { numero: 'G1', libelle: '', decisions: liste, motif: null } }) })

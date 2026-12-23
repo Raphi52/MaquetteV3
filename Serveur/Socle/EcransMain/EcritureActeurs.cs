@@ -144,6 +144,12 @@ public static class EcritureActeurs
             """, ct, ControlesSaisieV2.OuNull("@tel", apres.Telephone), ControlesSaisieV2.OuNull("@fax", apres.Fax), ControlesSaisieV2.OuNull("@mail", apres.Mail),
             new SqlParameter("@id", id));
         var nom = Texte(t.Col("NOM"));
+        // La demande du processus GJUGE (RIG_DEV 7025127 : « Modification du juge : CURTET », l'abrégé du juge), sans dossier.
+        if (t.Type == "Juge")
+        {
+            var (_, _, refusDemande) = await EditionsV2.DemandeProcessusValideeAsync(geste, "GJUGE", $"Modification du juge : {(Texte("JUG_ABREGE") is { Length: > 0 } a ? a : nom)}", ct);
+            if (refusDemande is not null) return IssueGeste.Refuser(refusDemande);
+        }
         return IssueGeste.Ecrit($"Coordonnées {De(t.Libelle)} {nom} enregistrées.", [cle],
             new TraceGeste("reglage", $"{t.Libelle} {nom}", cle, "a modifie", avant, apres));
     }

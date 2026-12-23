@@ -328,8 +328,13 @@ internal static class FusionMaquette
         return v.Trim();
     }
 
-    /// <summary>La valeur d'un ULT : decodee (HttpUtility.UrlDecode) puis nettoyee.</summary>
-    internal static string ValeurUlt(XElement ult) => Nettoyer(WebUtility.UrlDecode((string?)ult.Attribute("VALEUR") ?? ""));
+    /// <summary>La valeur d'un ULT : decodee (HttpUtility.UrlDecode) puis nettoyee. Un code-barres complet reste tel quel : ses « + », « % » et « | » sont des
+    /// valeurs du code, que le decodage et le nettoyage effaceraient (23/12/2026 : le recommande 4449470 de RIG_DEV sortait illisible).</summary>
+    internal static string ValeurUlt(XElement ult)
+    {
+        var valeur = (string?)ult.Attribute("VALEUR") ?? "";
+        return (string?)ult.Attribute("LIBELLE") == "code barre" && CodeBarre128.Lire(valeur) is not null ? valeur : Nettoyer(WebUtility.UrlDecode(valeur));
+    }
 
     /// <summary>_FiltrerCaracteresSpeciauxNomChamps de RIG v2 : sans les chiffres de fin (si <paramref name="sansChiffres"/>), le dernier
     /// morceau apres « . », les « _ » en espaces.</summary>

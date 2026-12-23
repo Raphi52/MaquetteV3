@@ -108,11 +108,25 @@ describe('Une saisie commencee ne se perd pas', () => {
   })
 
   it('un ecran qui ne suit pas l\'affaire garde sa saisie, qu\'on le rouvre du menu ou d\'un dossier', async () => {
-    const { montrer } = ouvrir(ouvert(ecran(descripteur(), { dossier: contexteDossier() })))
+    const { montrer } = ouvrir(ouvert(ecran(descripteur(), { dossier: contexteDossier({ vise: false }) })))
     await pret()
     saisir('Nom', 'SCI DU PARC')
     montrer(ouvert(creer))
     expect(valeur('Nom')).toBe('SCI DU PARC')
+  })
+
+  it('un ecran genere ouvert SUR un dossier garde une saisie par dossier : une autre ne la remplace pas, le meme la retrouve (conv-3132)', async () => {
+    const pour = (numero: string) => ouvert(ecran(descripteur(), { dossier: contexteDossier({ numero, champ: 'Demandeur › Ville' }) }))
+    const { montrer } = ouvrir(pour('2022B00004'))
+    await pret()
+    expect(valeur('Ville')).toBe('2022B00004')
+    saisir('Nom', 'SCI DU PARC')
+    montrer(pour('1995B00907'))
+    await waitFor(() => expect(valeur('Ville')).toBe('1995B00907'))
+    expect(valeur('Nom')).toBe('')
+    montrer(pour('2022B00004'))
+    await waitFor(() => expect(valeur('Nom')).toBe('SCI DU PARC'))
+    expect(valeur('Ville')).toBe('2022B00004')
   })
 
   it('le C# sait quels onglets portent une saisie en cours, et quand elle est finie', async () => {

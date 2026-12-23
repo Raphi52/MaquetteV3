@@ -41,6 +41,9 @@ public sealed record OptionsTransfert(string ConnexionV2, string ConnexionV3)
     /// GabaritsReda.DossierParDefaut), repris dans soc.GabaritReda a la fin du transfert ; un dossier sans gabarit est refuse
     /// avant toute ecriture. Null : non repris (lot 4 du plan-e7d4ca9f : avant, une commande a part, « RigV3.Repetition gabarits-reda »).</summary>
     public string? DossierGabaritsReda { get; init; }
+    /// <summary>EDI-106 : le dossier des modeles « lot 1 » du greffe (ModelesLotUn.DossierParDefaut), repris dans edi.ModeleLotUn a la fin du transfert, ceux
+    /// qu'il n'a pas depuis le dossier commun ; un dossier absent est refuse avant toute ecriture. Null : non repris.</summary>
+    public string? DossierModelesLotUn { get; init; }
     /// <summary>Lignes par lot d'ecriture : un lot est une transaction et un point de reprise (REC-005).</summary>
     public int TailleLot { get; init; } = 50_000;
     public Action<EvenementTransfert>? Suivre { get; init; }
@@ -220,6 +223,8 @@ public static class MoteurTransfert
                     .SelectMany(type => new[] { "Entete", "Fin" }.Select(partie => Socle.Editions.GabaritsReda.NomFichier(partie, type)))
                     .Any(f => File.Exists(Path.Combine(dossierReda, f))))
                 refus.Add($"gabarits REDA (SOC-064) : aucun gabarit ($edi_Entete_<Type>.doc, $edi_Fin_<Type>.doc) dans « {dossierReda} »");
+            if (o.DossierModelesLotUn is { } dossierLotUn && !Directory.Exists(dossierLotUn))
+                refus.Add($"modeles lot 1 (EDI-106) : le dossier « {dossierLotUn} » n'existe pas");
 
             // Une reprise retrouve ce que les passages precedents ont fini (une ligne de rapport par table) et entame.
             var finies = reprise ? await TablesFiniesAsync(o.ConnexionV3, journal.Id, ct) : [];
@@ -328,6 +333,16 @@ public static class MoteurTransfert
                 if (g.Lus == 0) throw new EcartTransfert($"gabarits REDA (SOC-064) : {g.Motif}");
                 await journal.EcrireAsync("reprise", $"SOC-064 gabarits REDA depuis {gabarits} : {g.Lus} lus, {g.Ajoutes} ajoutes, {g.Inchanges} deja repris tels quels " +
                                                      "(soc.GabaritReda)", ct);
+            }
+
+            // EDI-106 : les modeles « lot 1 » du greffe, hors de toute base V2 eux aussi (fichiers de son dossier d'edition).
+            if (o.DossierModelesLotUn is { } lotUn)
+            {
+                await using var v3 = new SqlConnection(o.ConnexionV3);
+                await v3.OpenAsync(ct);
+                var m = await Socle.Editions.ModelesLotUn.ReprendreAsync(v3, lotUn, Socle.Editions.ModelesLotUn.DossierParDefaut("Commun"), ct);
+                await journal.EcrireAsync("reprise", $"EDI-106 modeles lot 1 depuis {lotUn} : {m.Lus} lus, {m.Ajoutes} ajoutes, {m.Inchanges} deja repris tels quels" +
+                                                     $"{(m.Absents.Count == 0 ? "" : $", absents : {string.Join(", ", m.Absents)}")} (edi.ModeleLotUn)", ct);
             }
 
             var totaux = Totaux();

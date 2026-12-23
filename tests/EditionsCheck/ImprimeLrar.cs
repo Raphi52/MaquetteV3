@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using RigV3.Base;
 using RigV3.Serveur.Socle.AnalyseDepots;
 using RigV3.Serveur.Socle.Editions;
 using RigV3Desktop.Pont;
@@ -21,6 +22,9 @@ using UglyToad.PdfPig;
 // une page de 595,3 pt sans marge ; les glyphes Symbol l'étirent jusqu'à 918 pt et poussent
 // hors page la colonne de droite (adresse, numéro en clair, code). Même DOC V3, code passé
 // dans une police étroite par Word : 0 caractère hors page, texte jusqu'à 543 pt.
+// Depuis le 23/12/2026 (lot 8 du plan-9ec7f16d) la V3 dessine les barres elle-même
+// (CodeBarre128) : elle est lue 3 fois sur 3, dans le courrier Word et dans le PDF du
+// serveur. RIG v2, lui, reste illisible sur ce poste : le contrôle le constate toujours.
 internal static partial class Programme
 {
     private static bool SeulementImprimeLrar => Environment.GetCommandLineArgs().Contains("--imprime-lrar");
@@ -70,30 +74,199 @@ internal static partial class Programme
         Console.WriteLine($"LRAR 4435276 : V3 {v3Lu.Codes.Count}/{attendus} codes lus sur l'image, {v3Lu.HorsPage} caractères hors page, refus : {string.Join(" ; ", v3Lu.Raisons)}");
         Console.WriteLine($"LRAR 4435276 : V2 {v2Lu.Codes.Count}/{attendus} codes lus sur l'image, {v2Lu.HorsPage} caractères hors page, refus : {string.Join(" ; ", v2Lu.Raisons)}");
         LocaliserDebordement(maquette, pdfV3);
-        Exiger(v3Lu.HorsPage == v2Lu.HorsPage && v3Lu.Codes.Select(c => c.Texte == numero).SequenceEqual(v2Lu.Codes.Select(c => c.Texte == numero))
-               && v3Lu.Raisons.SequenceEqual(v2Lu.Raisons),
-            "LRAR 4435276 : même lecture et mêmes débordements sur le DOC V3 et le DOC V2 convertis par le même Word");
+        Exiger(v3Lu.Prouvee, $"LRAR 4435276 : {v3Lu.Codes.Count}/{attendus} codes lus sur la page, égaux au numéro attribué, rien hors page ({string.Join(" ; ", v3Lu.Raisons)})");
+        // RIG v2 dépend de la police : sans elle, son propre document reste illisible ici. Avec elle, il se lit aussi.
+        Exiger(v2Lu.Prouvee || v2Lu.Raisons.Any(r => r.StartsWith("police substituée", StringComparison.Ordinal)),
+            "LRAR 4435276 : le DOC de RIG v2 se lit, ou la police du poste manque");
+        await PdfServeurAsync(v3, numero);
+        await TirageImprimesAsync(v3, v2);
+        CodesRefuses(numero);
+    }
 
-        if (v3Lu.Prouvee)
+    private const int TirageImprimes = 5;
+    private static readonly DateTime PassageDocx = new(2026, 9, 1);
+
+    /// <summary>Ce que l'imprimé lit d'une procédure, recopié de RIG_DEV au modèle de la V3 ; tout le reste (maquette, greffe, références) est la base V3.</summary>
+    private static readonly (string Table, string Requete)[] SourcesImprime =
+    [
+        ("v2.DEMANDE_EDITION", "SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({0})"),
+        ("v2.DEMANDE", "SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({0}))"),
+        ("v2.DOSSIER_DEMANDE", "SELECT * FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND IN (SELECT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({0}))"),
+        ("v2.EVENEMENT_PROCEDURE", "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE IN (SELECT DMNED_VALEUR_ID_SOURCE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({0}))"),
+        ("v2.INSTANCE", "SELECT i.* FROM dbo.INSTANCE i WHERE i.INSTN_ID_INSTN IN (SELECT v.EVNPR_ID_INSTN FROM dbo.EVENEMENT_PROCEDURE v JOIN dbo.DEMANDE_EDITION e ON e.DMNED_VALEUR_ID_SOURCE = v.EVNPR_NUMERO_SOURCE WHERE e.DMNED_ID_DMNED IN ({0}))"),
+        ("v2.PROCEDURE_COLLECTIVE", "SELECT p.* FROM dbo.PROCEDURE_COLLECTIVE p WHERE p.PRCLL_ID_PRCLL IN (SELECT COALESCE(i.INSTN_ID_PRCLL, v.EVNPR_ID_PRCLL) FROM dbo.EVENEMENT_PROCEDURE v JOIN dbo.DEMANDE_EDITION e ON e.DMNED_VALEUR_ID_SOURCE = v.EVNPR_NUMERO_SOURCE LEFT JOIN dbo.INSTANCE i ON i.INSTN_ID_INSTN = v.EVNPR_ID_INSTN WHERE e.DMNED_ID_DMNED IN ({0}))"),
+        ("pcol.AppelAffaire", "SELECT APPAF_ID_APPAF AS Id, APPAF_ID_INSTN AS IdInstance, APPAF_ID_ADNC AS IdAudience, APPAF_HEURE_APPEL AS HeureAppel FROM dbo.APPEL_AFFAIRE WHERE APPAF_ID_INSTN IN (SELECT v.EVNPR_ID_INSTN FROM dbo.EVENEMENT_PROCEDURE v JOIN dbo.DEMANDE_EDITION e ON e.DMNED_VALEUR_ID_SOURCE = v.EVNPR_NUMERO_SOURCE WHERE e.DMNED_ID_DMNED IN ({0}))"),
+        ("pcol.Audience", "SELECT AUDNC_ID_ADNC AS Id, AUDNC_DATE AS DateAudience, AUDNC_CHAMBRE AS Chambre, AUDNC_HEURE AS Heure FROM dbo.AUDIENCE_CABINET"),
+    ];
+
+    /// <summary>Cinq imprimés tirés au sort (l'empreinte SHA-256 de leur identifiant : le tirage se rejoue) parmi tous ceux que RIG_DEV garde avec leurs
+    /// données : mêmes champs, même page que le document de RIG v2, trois codes lus égaux à leur numéro. La procédure de chacun est recopiée dans une base
+    /// jetable, la copie de dev n'en ayant qu'une partie.</summary>
+    private static async Task TirageImprimesAsync(SqlConnection copieDev, SqlConnection v2)
+    {
+        var tires = new List<int>();
+        var possibles = 0;
+        await using (var cmd = new SqlCommand($"""
+            SELECT e.DMNED_ID_DMNED FROM dbo.DEMANDE_EDITION e JOIN dbo.GED_RIG d ON d.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION
+            JOIN dbo.GED_RIG f ON f.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_FLUX
+            WHERE e.DMNED_CODE_MAQUETTE = @m AND e.DMNED_CODE_PROCESSUS = 'EDIT_LRAR' AND e.DMNED_DATE_CREATION >= '20250101' AND e.DMNED_ID_DMNED <= 4450607
+              AND DATALENGTH(d.GDRG_FICHIER) > 0 AND DATALENGTH(f.GDRG_FICHIER) > 0
+            ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), e.DMNED_ID_DMNED))
+            """, v2) { CommandTimeout = 300 })
         {
-            Exiger(v2Lu.Prouvee, $"LRAR 4435276 : {attendus} codes lus égaux au numéro attribué, V3 et V2");
-            return;
+            cmd.Parameters.AddWithValue("@m", Formulaire);
+            await using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync()) { possibles++; if (tires.Count < TirageImprimes) tires.Add(r.GetInt32(0)); }
         }
-        // La lecture n'est pas prouvée : le dire, le tester, et refuser tout « couvert ».
-        Exiger(v3Lu.Raisons.Any(r => r.StartsWith("police substituée", StringComparison.Ordinal)) || v3Lu.Codes.Count < attendus,
-            "LRAR 4435276 : lecture postale NON VÉRIFIABLE sur ce poste, refus de conclure à la lisibilité");
-        var fiche = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../docs/reconstruction/couverture-v2/editions.md"));
-        var ligne = File.ReadLines(fiche).FirstOrDefault(l => l.StartsWith("| 3801_JLRAR |", StringComparison.Ordinal));
-        var statut = ligne?.Split('|')[3].Trim();
-        Exiger(statut == "partiel", $"LRAR 4435276 : fiche 3801_JLRAR « {statut} », reste partielle tant que la lecture n'est pas prouvée");
-        Console.WriteLine($"LIMITE LRAR 4435276 : lecture du code-barres non prouvée ({string.Join(" ; ", v3Lu.Raisons)}).");
+        Console.WriteLine($"INFO  : tirage {Formulaire} : {possibles} imprimés depuis 2025 dont RIG_DEV garde le document et ses données ; tirés : {string.Join(", ", tires)}");
+        Exiger(tires.Count == TirageImprimes, $"tirage {Formulaire} : {tires.Count} imprimés à comparer");
+        await using var jetable = await BaseJetable.CreerAsync("ImprimesTires");
+        await using var v3 = new SqlConnection(jetable.Connexion);
+        await v3.OpenAsync();
+        foreach (var schema in new[] { "v2", "soc", "pcol", "ref", "edi", "rcs", "rec" }) await new SqlCommand($"CREATE SCHEMA {schema}", v3).ExecuteNonQueryAsync();
+        foreach (var (table, requete) in SourcesImprime) await RecopierAsync(v2, string.Format(CultureInfo.InvariantCulture, requete, string.Join(", ", tires)), v3, table);
+        var baseV3 = new SqlCommandBuilder().QuoteIdentifier(copieDev.Database);
+        await new SqlCommand($"""
+            DECLARE @sql nvarchar(max) = '';
+            SELECT @sql += 'CREATE SYNONYM ' + QUOTENAME(s.name) + '.' + QUOTENAME(t.name) + ' FOR {baseV3}.' + QUOTENAME(s.name) + '.' + QUOTENAME(t.name) + ';'
+            FROM {baseV3}.sys.tables t JOIN {baseV3}.sys.schemas s ON s.schema_id = t.schema_id
+            WHERE s.name IN ('v2', 'soc', 'pcol', 'ref', 'edi', 'rcs', 'rec')
+              AND s.name + '.' + t.name NOT IN ({string.Join(", ", SourcesImprime.Select(x => $"'{x.Table}'"))});
+            EXEC sp_executesql @sql;
+            """, v3).ExecuteNonQueryAsync();
+        var m = (await MoteurModelesHtml.ModeleAsync(v3, Formulaire, default, MoteurModelesHtml.Origine))!;
+        foreach (var id in tires)
+        {
+            var avant = Echecs.Count;
+            var e = (await MoteurModelesHtml.EditionAsync(v3, id, default))!;
+            // RIG v2 écrit deux sauts pour un retour « \r\n » de l'adresse depuis le passage au .docx (« \n » seul devient « <br/> », FusionPartage.FiltrerValue2 ;
+            // le « \r » reste, et Aspose en fait un paragraphe) : une ligne blanche coupe l'adresse. La V3 n'écrit pas cette ligne parasite. Pour prouver que
+            // c'est la seule différence, l'imprimé comparé reçoit l'adresse avec ses deux sauts.
+            var parasite = e.Creation >= PassageDocx && e.BlocAdresse.Contains("\r\n");
+            if (parasite)
+            {
+                e = e with { BlocAdresse = e.BlocAdresse.Replace("\r\n", "\n\n") };
+                Console.WriteLine($"INFO  : LRAR {id} : écart excusé, RIG v2 coupe l'adresse d'une ligne blanche que la V3 n'écrit pas");
+            }
+            var numero = e.Parametres.GetValueOrDefault("NUMLRAR") ?? "";
+            var e2 = (await MoteurModelesHtml.EditionAsync(v2, id, default, "dbo"))!;
+            var reference = Champs(m, (await FluxV2Async(v2, id))!);
+            var flux = await FluxModelesHtml.FluxAsync(v3, e, default, e.Creation);
+            var obtenus = flux is null ? [] : Champs(m, flux);
+            Exiger(reference.Count > 0 && reference.SequenceEqual(obtenus),
+                $"LRAR {id} : {reference.Count} champs, écarts [{string.Join(", ", reference.Except(obtenus).Concat(obtenus.Except(reference)).Select(x => x.Champ).Distinct())}]");
+            // RIG v2 fusionne la maquette .docx depuis le 31/08/2026 : chaque imprimé se compare avec la maquette de sa date.
+            if ((await MoteurModelesHtml.DocumentAsync(v3, e, e.Creation, default, word: e.Creation >= PassageDocx))?.Contenu is not { } document) { Exiger(false, $"LRAR {id} : imprimé produit"); continue; }
+            var lu = obtenus.FirstOrDefault(x => x.Champ.EndsWith("num LRAR", StringComparison.Ordinal)).Valeur ?? numero;
+            var temoin = CodesDessines((await DocumentV2Async(v2, e2.NumeroDocument!))!, lu);
+            ComparerDocLrar(id, temoin, document, parasite);
+            var pdf = await WordProtege.ConvertirAsync(document, ".doc");
+            ComparerPdfLrar(id, await WordProtege.ConvertirAsync(temoin, ".doc"), pdf);
+            var verdict = JugerImprime(pdf, lu, 3);
+            Exiger(verdict.Prouvee, $"LRAR {id} : {verdict.Codes.Count}/3 codes lus, égaux au numéro ({string.Join(" ; ", verdict.Raisons)})");
+            Console.WriteLine($"INFO  : LRAR {id} : {(Echecs.Count == avant ? "identique à RIG v2" : "écart")}");
+        }
+    }
+
+    /// <summary>L'autre chemin du même imprimé : la maquette .docx mise en PDF par le serveur (MoteurEditions, écran « Lettres recommandées »).</summary>
+    private static async Task PdfServeurAsync(SqlConnection v3, string numero)
+    {
+        foreach (var maquette in new[] { Formulaire, "3801_JLR" })
+        {
+            var (docx, motif) = await DonneesEdition.MaquetteAsync(v3, null, maquette, default);
+            if (docx is null) { Exiger(false, $"{maquette} : maquette .docx dans la copie de dev ({motif})"); continue; }
+            foreach (var n in new[] { numero, NumeroFictif, AutreNumeroFictif })
+            {
+                var greffe = await DonneesEdition.GreffeAsync(v3, null, "3801", new DateTime(2026, 8, 26), "Destinataire", "1 rue du Banc", "", default);
+                var flux = DonneesEdition.Document("EDIT_LRAR");
+                flux.Add(DonneesEdition.Etape("LRAR", DonneesEdition.Operation("LRAR", ("num LRAR", n),
+                    ("code barre", FluxLrar.CodeBarre(n)))));
+                var (pdf, pages) = MoteurEditions.Fabriquer(docx, new DonneesFusion(greffe, flux));
+                var lu = JugerImprime(pdf, n, 3);
+                Exiger(pages == 1 && lu.Prouvee, $"{maquette} en PDF par le serveur, {(n == numero ? "numéro attribué" : "numéro fictif")} : "
+                    + $"{lu.Codes.Count}/3 codes lus et égaux, {pages} page ({string.Join(" ; ", lu.Raisons)})");
+            }
+        }
+    }
+
+    /// <summary>Un code incomplet ou à la clé fausse arrête la fabrication ; son jumeau juste et un texte vide passent.</summary>
+    private static void CodesRefuses(string numero)
+    {
+        string Html(string code) => $"<span style='font-size:48.0pt;mso-bidi-font-size:12.0pt;font-family:\"{PoliceCode}\"'>{code}</span>";
+        string? Refus(string code)
+        {
+            try { CodeBarre128.DansHtml(Html(code), false, [], "x"); return null; }
+            catch (InvalidDataException e) { return e.Message; }
+        }
+        var juste = FluxLrar.CodeBarre(numero);
+        var decode = System.Net.WebUtility.HtmlDecode(juste);
+        var faux = decode[..^2] + (decode[^2] == '!' ? '"' : '!') + decode[^1];
+        Exiger(Refus(juste) is null && Refus(System.Net.WebUtility.HtmlEncode(faux)) is not null && Refus(System.Net.WebUtility.HtmlEncode(decode[..^1])) is not null,
+            "LRAR négatif : clé fausse ou arrêt manquant refusés à la fabrication, code juste accepté");
+        // Le code porte n'importe quel caractère (« | », « + », « % », « & »...) : aucun ne se perd dans la fusion de la maquette .docx.
+        var perdus = Enumerable.Range(0, 20000).Select(i => $"2C{i * 4999999L:00000000000}").Where(n =>
+            CodeBarre128.Lire(FusionMaquette.ValeurUlt(new System.Xml.Linq.XElement("ULT", new System.Xml.Linq.XAttribute("LIBELLE", "code barre"),
+                new System.Xml.Linq.XAttribute("VALEUR", FluxLrar.CodeBarre(n))))) is null).ToList();
+        Exiger(perdus.Count == 0, $"LRAR : 20 000 numéros fictifs, {perdus.Count} codes perdus dans la fusion .docx {perdus.FirstOrDefault()}");
+        Exiger(CodeBarre128.DansHtml(Html(""), false, [], "x") == Html(""), "LRAR : sans code, la maquette reste telle quelle");
+    }
+
+    /// <summary>Le DOC de RIG v2 dont chaque code écrit dans la police absente est remplacé, au même endroit, par les barres de la V3.</summary>
+    private static byte[] CodesDessines(byte[] doc, string numero)
+    {
+        var fichiers = new List<MoteurModelesHtml.Fichier>();
+        var balise = CodeBarre128.DansHtml($"<span style='font-size:48.0pt;font-family:\"{PoliceCode}\"'>{FluxLrar.CodeBarre(numero)}</span>", false, fichiers, "x");
+        float Pt(string cote) => float.Parse(Regex.Match(balise, cote + @":([\d.]+)pt").Groups[1].Value, CultureInfo.InvariantCulture);
+        var dossier = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "EditionsCheck", Guid.NewGuid().ToString("N"))).FullName;
+        string source = Path.Combine(dossier, "v2.doc"), sortie = Path.Combine(dossier, "temoin.doc"), image = Path.Combine(dossier, "code.png");
+        File.WriteAllBytes(source, doc);
+        File.WriteAllBytes(image, fichiers[0].Octets);
+        Exception? echec = null;
+        var remplaces = 0;
+        var fil = new Thread(() =>
+        {
+            dynamic? word = null;
+            try
+            {
+                word = WordProtege.Creer(Type.GetTypeFromProgID("Word.Application") ?? throw new IOException("Word n'est pas installé sur ce poste"));
+                dynamic d = WordProtege.Ouvrir((object)word, source);
+                foreach (dynamic p in d.Paragraphs)
+                {
+                    int debut = -1, fin = -1;
+                    foreach (dynamic c in p.Range.Characters)
+                        if ((string)c.Font.Name == PoliceCode && (float)c.Font.Size == 48f) { if (debut < 0) debut = c.Start; fin = c.End; }
+                    if (debut < 0) continue;
+                    dynamic zone = d.Range(debut, fin);
+                    zone.Text = "";
+                    dynamic posee = d.InlineShapes.AddPicture(image, false, true, d.Range(debut, debut));
+                    posee.LockAspectRatio = 0;
+                    posee.Width = Pt("width");
+                    posee.Height = Pt("height");
+                    remplaces++;
+                }
+                d.SaveAs2(sortie, 0, AddToRecentFiles: false);
+                d.Close(0);
+            }
+            catch (Exception e) { echec = e; }
+            finally { word?.Quit(0); }
+        });
+        fil.SetApartmentState(ApartmentState.STA);
+        fil.Start();
+        fil.Join();
+        try
+        {
+            if (echec is not null) throw new InvalidDataException($"Témoin V2 non préparé : {echec.Message}");
+            Exiger(remplaces == 3, $"LRAR : {remplaces} codes de RIG v2 trouvés dans la police « {PoliceCode} »");
+            return File.ReadAllBytes(sortie);
+        }
+        finally { Directory.Delete(dossier, true); }
     }
 
     /// <summary>Le verdict sur une page produite : police du code, caractères hors page, codes lus sur l'image.</summary>
     private static LecturePostale JugerImprime(byte[] pdf, string numero, int attendus, Func<OcrPages.Image, OcrPages.Image>? alterer = null)
     {
         var raisons = new List<string>();
-        if (PoliceSubstituee(pdf) is { } police) raisons.Add(police);
+        if (PoliceSubstituee(pdf) is { } police && !BarresDessinees(pdf)) raisons.Add(police);
         var hors = HorsPage(pdf);
         if (hors.Count > 0) raisons.Add($"{hors.Count} caractères hors page");
         var codes = LireCodes(pdf, alterer);
@@ -124,6 +297,14 @@ internal static partial class Programme
         var symboles = polices.Where(n => n.Contains("Symbol", StringComparison.OrdinalIgnoreCase)).ToArray();
         return code && symboles.Length == 0 ? null
             : $"police substituée ({PoliceCode} {(code ? "présente" : "absente")}{(symboles.Length > 0 ? ", " + string.Join(", ", symboles) : "")})";
+    }
+
+    /// <summary>Le code n'est écrit dans aucune police : ni celle des barres, ni sa remplaçante.</summary>
+    private static bool BarresDessinees(byte[] pdf)
+    {
+        using var p = PdfDocument.Open(pdf);
+        return !p.GetPages().SelectMany(g => g.Letters).Select(l => Police(l.FontName).Replace(" ", ""))
+            .Any(n => n.Contains("Symbol", StringComparison.OrdinalIgnoreCase) || n.Contains("Code128", StringComparison.OrdinalIgnoreCase));
     }
 
     private static List<(string Police, double X, double Y, double Taille)> HorsPage(byte[] pdf)

@@ -35,6 +35,16 @@ internal sealed class ModuleDemandes : IModuleServeur
                 return Results.Ok(await LectureDemande.FicheAsync(cn, null, d, peut, q.Correction, ct));
             }));
 
+        groupe.MapPost(RoutesSocleDemandes.Liasses, (string greffe, DemandeVisee q, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
+                                                     BaseRig commune, CancellationToken ct)
+            => SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
+                if (await NonAutorise(http, droits, commune, moi, Fonction(q.Correction), ct) is { } refus) return refus;
+                if (await LectureDemande.LireAsync(cn, null, q.Numero ?? "", verrou: false, ct) is not { } d) return Absente(q.Numero);
+                return Results.Ok(await LiasseDemandeV2.LireAsync(cn, d.Id, ct));
+            }));
+
         groupe.MapPost(RoutesSocleDemandes.Historique, (string greffe, DemandeVisee q, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
                                                         BaseRig commune, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>

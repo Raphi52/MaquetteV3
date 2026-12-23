@@ -117,13 +117,13 @@ valeur: Prochaine audience = 2001-04-13
 resultat: refuse
 message: Aucune audience le 13/04/2001 pour la chambre C17 dans la base du greffe.
 ---
-# 12b. Deux audiences de la chambre ce jour-là. Jumeau : bloc 13 (une seule).
+# 12b. Deux audiences de la chambre ce jour-là : le refus les énumère. Jumeaux : bloc 13 (une seule), Apres/PROC_RETAUD.gestes S8 (l'une choisie).
 geste: Decider Renvoyer
 ids: 1700514
 valeur: Résultat = R17
 valeur: Prochaine audience = 2001-05-10
 resultat: refuse
-message: Plusieurs audiences le 10/05/2001 pour la chambre C17 : la V3 ne sait pas encore choisir laquelle.
+message: Plusieurs audiences le 10/05/2001 pour la chambre C17 : saisissez l'heure ou le numéro dans « Audience choisie » — 09:00 (n° 1700114, AUD) ; 14:00 (n° 1700115, AUD).
 ---
 # 13. Le renvoi : résultat R17, état de retour « M » (non prononcé), et un appel neuf à l'audience du 12/04/2001 -- classement du
 #     code (TC17), état de retour « A », 2e appel de l'instance, la seule composition de l'audience (AppelAffaire.cs:675-702).
@@ -285,34 +285,24 @@ controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':'
 # (LockInstances, PROC_MJUDS.cs:986-1004), facture les articles de l'événement (:744-747) et met dans la file les éditions du survenu
 # et de son futur (GenererLesDemandesEdition, :1273-1281 ; EditionsEvenementV2.cs). Données : fin de PROC_RETAUD.sql.
 
-# 27. R17A : l'édition ED17A de l'événement EV17A vise le demandeur et les parties (« D;POD;F;POF », les destinataires du renvoi RCAB
-#     de RIG_DEV), que RIG v3 ne reprend pas (RecupDestEditLot2FROMInstance) : le renvoi est refusé, rien n'est écrit -- ni l'appel,
-#     ni l'événement, ni la demande. Jumeau : bloc 29 (ED17X vise aussi « D », mais sa condition l'écarte ; ED17V, document interne).
-#     L'affaire refusée est en rouge (une audience se traite par lot : IssueGeste.Ligne, décision du plan-0b5d53ce).
+# 27. R17A : l'édition ED17A de l'événement EV17A vise le demandeur et les parties (« D;POD;F;POF », les destinataires du renvoi RCAB de RIG_DEV) : une
+#     édition par partie de l'instance (lot 21 du plan-9ec7f16d, 23/12/2026 ; le renvoi était refusé). Cette instance n'a pas de partie : aucune édition.
 geste: Decider Renvoyer
 ids: 1700530
 valeur: Résultat = R17A
-resultat: refuse
-message: Le destinataire « D » de l'édition ED17A n'est pas repris par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
-erreur: ligne 1700530 = Le destinataire « D » de l'édition ED17A n'est pas repris par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
-controle: SELECT CONCAT(ISNULL(CodePlumitif, '-'), '/', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1700530 => -/A
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700029 => 0
-controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700029' => 0
+resultat: fait
+message: 1 affaire renvoyée (R17A).
+controle: SELECT CONCAT(ISNULL(CodePlumitif, '-'), '/', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1700530 => R17A/M
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700029 => 1
+controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700029' => 1
 ---
-# 27b. Le même renvoi en « Vérifier » : les éditions des événements que le renvoi ÉCRIRA (le survenu du code et son futur lié, prévus
-#      avant toute écriture : EvenementsProcedureV2.PrevusAsync) se calculent avant la demande, l'appel et l'événement ; le « Vérifier »
-#      voit donc ce refus (objection du juge, lot 16 du plan-0b5d53ce, 04/12/2026 : il passait, la demande étant la 1re écriture).
-#      Jumeau : bloc 29 (le « Vérifier » d'un renvoi dont les éditions se calculent est le bloc 34d).
+# 27b. L'affaire du bloc 27, déjà renvoyée : refusée en rouge, rien n'est écrit une seconde fois.
 geste: Decider Renvoyer
 ids: 1700530
 valeur: Résultat = R17A
-verifier: oui
 resultat: refuse
-message: Le destinataire « D » de l'édition ED17A n'est pas repris par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
-erreur: ligne 1700530 = Le destinataire « D » de l'édition ED17A n'est pas repris par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
-controle: SELECT CONCAT(ISNULL(CodePlumitif, '-'), '/', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1700530 => -/A
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700029 => 0
-controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700029' => 0
+contient: a déjà le résultat R17A
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700029 => 1
 ---
 # 28. R17B : l'événement EV17B porte l'article actif ART17B ; sans « Facturation », PROC_MJUDS ne génère ni articles ni facture
 #     (MetierFacture = faux, PROC_MJUDS.cs:201 ; le tableau de facturation ne s'ouvre que bouton coché, Processus.moteur.cs:1311-1320) :
@@ -330,7 +320,7 @@ controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d
 #     « rôle répertoire » en numéros, affaire de l'instance ; ses dossiers 2J (l'instance) et 2P (sa PC). Puis le survenu EV17V
 #     (rang 1) et son futur EV17W (rang 2, 10 jours maxi) ; leurs éditions dans la file, rattachées à la demande : ED17V (document
 #     interne seul) et ED17W (« DI »), source EVT_PROC = le numéro source de chaque événement, libellé source « <code> - <date>
-#     (EP n° <rang>) » -- le futur n'a pas de date --, sans groupage automatique (:1278), en phase « C ». ED17X (« D », condition
+#     (EP n° <rang>) » -- le futur n'a pas de date --, groupables au tableau des éditions (RIG_DEV), en phase « C ». ED17X (« D », condition
 #     « +NAZZ17 ») est écartée par sa condition (jumeau accepté du bloc 27).
 geste: Decider Renvoyer
 ids: 1700529
@@ -338,9 +328,9 @@ valeur: Résultat = R17V
 resultat: fait
 message: 1 affaire renvoyée (R17V) ; 2 éditions placées dans la file des éditions.
 controle: SELECT CONCAT(d.DMND_CODE_PROSS, ':', d.DMND_ETAT_DEMANDE, ':', CAST(d.DMND_EN_COURS AS int), ':', d.DMND_NOM, ':', d.DMND_NUM_INDICATIF, ':', d.DMND_LES_NUMEROS, ':', d.DMND_ID_AFFRE) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700028') => MJUDS:V:0:RENVOI EDITIONS AUD:2026J17028:2026J17028 2001000028:1700953
-controle: SELECT STRING_AGG(CONCAT(DSSDM_CODE_SEQUENCEUR, ':', DSSDM_VALEUR_SEQUENCEUR), ',') WITHIN GROUP (ORDER BY DSSDM_CODE_SEQUENCEUR) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700028') => 2J:1700028,2P:1700041
+controle: SELECT STRING_AGG(CONCAT(DSSDM_CODE_SEQUENCEUR, ':', IIF(DSSDM_CODE_SEQUENCEUR = '2V', 'evenement', DSSDM_VALEUR_SEQUENCEUR)), ',') WITHIN GROUP (ORDER BY DSSDM_CODE_SEQUENCEUR) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700028') => 2J:1700028,2P:1700041,2V:evenement
 controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':', CAST(EVNPR_SURVENU AS int), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_MAXI, 23), '-')), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700028 => 1:EV17V:1:2001-03-22:-,2:EV17W:0:-:2001-04-01
-controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', ev.EVNPR_CODE_EVE_PRO, '|', CAST(e.DMNED_GROUPAGE_AUTOMATIQUE AS int), '|', e.DMNED_PHASE_TRAITEMENT, '|', e.DMNED_TYPE_DOCUMENT), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e LEFT JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_ID_INSTN = 1700028 AND ev.EVNPR_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700028') => EV17V - 22/03/2001 (EP n° 1)|AVIS DE RENVOI 17V|EVT_PROC|EV17V|0|C|AVIS,EV17W (EP n° 2)|RAPPEL AVIS 17W|EVT_PROC|EV17W|0|C|AVIS
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', ev.EVNPR_CODE_EVE_PRO, '|', CAST(e.DMNED_GROUPAGE_AUTOMATIQUE AS int), '|', e.DMNED_PHASE_TRAITEMENT, '|', e.DMNED_TYPE_DOCUMENT), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e LEFT JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_ID_INSTN = 1700028 AND ev.EVNPR_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700028') => EV17V - 22/03/2001 (EP n° 1)|AVIS DE RENVOI 17V|EVT_PROC|EV17V|1|C|AVIS,EV17W (EP n° 2)|RAPPEL AVIS 17W|EVT_PROC|EV17W|1|C|AVIS
 ---
 # 30. R17C sur 2026J17031 : son article ART17C est en sommeil (Article.GetArticle ne lit que les actifs) et ART17B n'y est qu'un
 #     article de MESURE (type « M », listTypeEP d'une instance : « I ») -- rien à facturer, le renvoi s'écrit (jumeau accepté du
@@ -373,9 +363,9 @@ message: 1 affaire renvoyée (R17Q) ; 1 décision JGT17E créée ; 3 éditions p
 controle: SELECT CodePlumitif + '/' + EtatRetour FROM pcol.AppelAffaire WHERE Id = 1700533 => R17Q/P
 controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1700033 AND DCJDC_TYPE_DECISION = 'JGT17E' AND LEN(DCJDC_NUMERO_SOURCE) = 36 => 1
 controle: SELECT CONCAT(d.DMND_CODE_PROSS, ':', d.DMND_ETAT_DEMANDE, ':', d.DMND_NUM_INDICATIF) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700033') => MJUDS:V:2026J17033
-controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN dj.DCJDC_ID_DCJDC IS NOT NULL THEN 'decision ' + dj.DCJDC_TYPE_DECISION WHEN ev.EVNPR_ID_EVNPR IS NOT NULL THEN ev.EVNPR_CODE_EVE_PRO ELSE '-' END, '|', e.DMNED_LIBELLE_SOURCE, '|', CAST(e.DMNED_GROUPAGE_AUTOMATIQUE AS int), '|', e.DMNED_PHASE_TRAITEMENT), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e LEFT JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_INSTN = 1700033 AND dj.DCJDC_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE LEFT JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_ID_INSTN = 1700033 AND ev.EVNPR_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700033') => JUGEMENT DE RENVOI 17|DECI_JUDICIAIRE|decision JGT17E|JGT17E|1|C,AVIS DE RENVOI 17V|EVT_PROC|EV17V|EV17V - 22/03/2001 (EP n° 1)|0|C,RAPPEL AVIS 17W|EVT_PROC|EV17W|EV17W (EP n° 2)|0|C
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN dj.DCJDC_ID_DCJDC IS NOT NULL THEN 'decision ' + dj.DCJDC_TYPE_DECISION WHEN ev.EVNPR_ID_EVNPR IS NOT NULL THEN ev.EVNPR_CODE_EVE_PRO ELSE '-' END, '|', e.DMNED_LIBELLE_SOURCE, '|', CAST(e.DMNED_GROUPAGE_AUTOMATIQUE AS int), '|', e.DMNED_PHASE_TRAITEMENT), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e LEFT JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_INSTN = 1700033 AND dj.DCJDC_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE LEFT JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_ID_INSTN = 1700033 AND ev.EVNPR_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700033') => JUGEMENT DE RENVOI 17|DECI_JUDICIAIRE|decision JGT17E|JGT17E|1|C,AVIS DE RENVOI 17V|EVT_PROC|EV17V|EV17V - 22/03/2001 (EP n° 1)|1|C,RAPPEL AVIS 17W|EVT_PROC|EV17W|EV17W (EP n° 2)|1|C
 controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_NOMBRE_EXEMPLAIRE, '|', CAST(e.DMNED_IMPRESSION AS int), '|', e.DMNED_TYPE_GENERATION, '|', ISNULL(e.DMNED_CODE_CFECP, '-'), '|', ISNULL(e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '-')) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' AND e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700033') => JGT17DJ|1|1|FUSION_RIG|CFE17R|-
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e CROSS APPLY (SELECT CONVERT(xml, CONVERT(xml, e.DMNED_PARAMETRE_GENERATION).value('(/PARAMETRES/@LISTE_ENTITE_DESTINATION)[1]', 'nvarchar(max)')) AS x) AS l WHERE e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' AND e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700033') AND l.x.value('(/LISTE_ENTITES/ENTITE/@PAR_DEFAUT)[1]', 'varchar(1)') = '1' AND l.x.value('(/LISTE_ENTITES/ENTITE/@CODE)[1]', 'varchar(20)') = '' AND l.x.value('count(/LISTE_ENTITES/ENTITE[@PAR_DEFAUT="1"])', 'int') = 1 => 1
+controle: SELECT CONCAT(e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_TYPE_DESTINATAIRE, '|', e.DMNED_LES_NUMEROS) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' AND e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700033') => Document interne|ENTITE|2026J17033
 ---
 # LA FACTURE DU RENVOI (lot 16 du plan-0b5d53ce, 04/12/2026) : « Facturation » (Facturer ou Tarifer, le mode du tableau de facturation)
 # et « Client à facturer » (son abrégé ; vide : le client tiré des parties, Client.CreateClientInstance). Données : fin de PROC_RETAUD.sql.
@@ -480,4 +470,4 @@ valeur: Client à facturer = L3CPT
 resultat: fait
 message: 1 affaire renvoyée (R17B) ; frais tarifés (facturés plus tard) pour le client L3CPT, articles ART17B.
 controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, CASE WHEN a.ARTUT_NUMERO_FACTURE IS NULL THEN ' sans facture' ELSE ' facturé' END, ' | ', c.Abrege), ', ') FROM v2.ARTICLE_UTILISE AS a JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '1700035' => ART17B x 1 sans facture | L3CPT
-controle: SELECT STRING_AGG(CONCAT(d.DMND_CODE_PROSS, ':', CAST(d.DMND_FACTURE AS int)), ',') FROM v2.DEMANDE AS d WHERE EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE) AND EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '1700035') => MJUDS:1
+controle: SELECT STRING_AGG(CONCAT(d.DMND_CODE_PROSS, ':', CAST(d.DMND_FACTURE AS int)), ',') FROM v2.DEMANDE AS d WHERE EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE) AND EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '1700035') => MJUDS:0

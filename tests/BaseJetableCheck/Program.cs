@@ -12,9 +12,13 @@ using RigV3.Base;
 //  1. la creation d'une base jetable supprime les restes de plus de 24 h (base de banc, son instantane, copie de
 //     repetition faite depuis un banc), d'apres l'instant que porte leur nom ;
 //  2. elle ne touche ni un reste recent, ni un reste encore connecte, ni une copie de repetition de RIG_DEV ;
-//  3. la fin de bloc supprime aussi une base qui porte un instantane.
+//  3. la fin de bloc supprime aussi une base qui porte un instantane ;
+//  4. les SAUVEGARDES (.bak) d'une base de banc partent avec elle, et celles de plus de 24 h dont la base n'est plus la partent a la creation
+//     suivante ; ni celle d'un banc recent, ni celle des donnees de dev. Mesure le 2026-12-23 : 54 fichiers de bancs (26 Go) du 21/11 au
+//     23/12 sur le serveur partage, qu'aucun menage ne reprenait, et le disque C: du poste a 452 Mo.
 // Il lui faut « docker compose up -d ».
 
+const string Dossier = "CONVERT(nvarchar(400), SERVERPROPERTY('InstanceDefaultBackupPath'))";
 var echecs = new List<string>();
 void Exiger(bool ok, string quoi)
 {
@@ -35,12 +39,21 @@ var repDeBanc = $"rigv3_rep_rigv3bancLeurre{hasard()}_v3_{Instant(TimeSpan.FromD
 var repDeDev = $"rigv3_rep_LeurreRIGDEV{hasard()}_{Instant(TimeSpan.FromDays(3))}";
 string[] leurres = [ancien, recent, connecte, repDeBanc, repDeDev];
 
+// Les sauvegardes d'une base (Outils/Repetition/CompleterCopie.cs, les bancs qui en prennent une) : le nom de la base, puis un suffixe.
+var bakAncien = $"{BaseJetable.Prefixe}LeurreBak_{Instant(TimeSpan.FromDays(3))}_{hasard()}_avant_complement.bak";
+var bakRecent = $"{BaseJetable.Prefixe}LeurreBak_{Instant(TimeSpan.FromHours(1))}_{hasard()}.bak";
+var bakDeDev = $"rigv3_rep_LeurreBak{hasard()}_{Instant(TimeSpan.FromDays(3))}_avant_complement.bak";
+string? bakCree = null;
+
 string? nomCree = null;
 try
 {
     foreach (var nom in leurres) await Executer($"CREATE DATABASE [{nom}] COLLATE {BaseJetable.Collation};");
     await CreerInstantane(ancien, instantane);
     Exiger(await BaseJetable.ExisteAsync(ancien) && await BaseJetable.ExisteAsync(instantane), $"leurres poses : {string.Join(", ", leurres)} et l'instantane {instantane}");
+
+    foreach (var f in new[] { bakAncien, bakRecent, bakDeDev }) await Sauvegarder("model", f);
+    Exiger(await SauvegardeLa(bakAncien) && await SauvegardeLa(bakRecent) && await SauvegardeLa(bakDeDev), "sauvegardes leurres posees");
 
     // Une connexion ouverte sur le leurre « connecte » pendant la creation : quelqu'un s'en sert encore.
     await using var occupe = new SqlConnection(new SqlConnectionStringBuilder(serveur) { InitialCatalog = connecte, Pooling = false }.ConnectionString);
@@ -55,10 +68,18 @@ try
         Exiger(await BaseJetable.ExisteAsync(connecte), "2. une base de banc de 3 jours encore connectee reste");
         Exiger(await BaseJetable.ExisteAsync(repDeDev), "2. une copie de repetition qui ne vient pas d'un banc (donnees de dev) reste");
 
+        Exiger(!await SauvegardeLa(bakAncien), "4. la sauvegarde d'une base de banc de 3 jours, sans sa base, est supprimee a la creation suivante");
+        Exiger(await SauvegardeLa(bakRecent), "4. la sauvegarde d'un banc d'une heure reste (il la restaure peut-etre en ce moment)");
+        Exiger(await SauvegardeLa(bakDeDev), "4. la sauvegarde des donnees de dev reste");
+        await Sauvegarder(b.Nom, bakCree = $"{b.Nom}_avant_complement.bak");
+        Exiger(await SauvegardeLa(bakCree), "sauvegarde de la base jetable posee");
+
         await CreerInstantane(b.Nom, $"{b.Nom}_livraison_leurre");
     }
     Exiger(!await BaseJetable.ExisteAsync(nomCree) && !await BaseJetable.ExisteAsync($"{nomCree}_livraison_leurre"),
         "3. la fin de bloc supprime la base jetable meme quand elle porte un instantane, et l'instantane avec");
+    Exiger(!await SauvegardeLa(bakCree!), "4. la fin de bloc supprime la sauvegarde de la base jetable avec elle");
+    Exiger(await SauvegardeLa(bakRecent), "4. et ne touche pas celle d'une autre base");
 }
 catch (SqlException e)
 {
@@ -75,6 +96,8 @@ finally
             EXEC (@s);
             IF DB_ID(N'{nom}') IS NOT NULL BEGIN ALTER DATABASE [{nom}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{nom}]; END
             """);
+    foreach (var f in new[] { bakAncien, bakRecent, bakDeDev, bakCree }.OfType<string>())
+        await Executer($"DECLARE @f nvarchar(400) = (SELECT full_filesystem_path FROM sys.dm_os_enumerate_filesystem({Dossier}, N'{f}')); IF @f IS NOT NULL EXEC sys.xp_delete_files @f;");
 }
 
 Console.WriteLine();
@@ -87,6 +110,18 @@ async Task Executer(string sql)
     await cn.OpenAsync();
     await using var cmd = new SqlCommand(sql, cn);
     await cmd.ExecuteNonQueryAsync();
+}
+
+// Une vraie sauvegarde, dans le dossier par defaut du serveur : un nom sans dossier y va.
+Task Sauvegarder(string source, string fichier) => Executer($"BACKUP DATABASE [{source}] TO DISK = N'{fichier}' WITH COPY_ONLY, COMPRESSION, INIT;");
+
+async Task<bool> SauvegardeLa(string fichier)
+{
+    await using var cn = new SqlConnection(master);
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM sys.dm_os_enumerate_filesystem({Dossier}, @f);", cn);
+    cmd.Parameters.AddWithValue("@f", fichier);
+    return (int)(await cmd.ExecuteScalarAsync())! == 1;
 }
 
 // Un instantane (CREATE DATABASE ... AS SNAPSHOT OF) a cote des fichiers de sa base, comme Serveur/Recopie/Instantane.cs.

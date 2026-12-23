@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SaisieCourante, SaisieDeLEcran } from '../../brouillons'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
+import { enRetraits } from './EvenementsAttendus'
 import { horodatage, lignesSaisie, PanneauModifier, PanneauReprise, type RepriseDemande } from './TraitementDemande'
 import { numeroDemandeSaisie, saisieAGarder } from '../../plan/Etapes'
 import type { ChampSaisieVue, EtapesVue } from '../../plan/types'
@@ -119,5 +120,44 @@ describe('Traiter : la reprise la ou on l\'a laissee (TRA-021 CA03)', () => {
     expect(horodatage('2026-03-02T00:00:00', true)).toBe('02/03/2026')
     expect(horodatage(null)).toBe('')
     expect(lignesSaisie('{pas du json')).toEqual(['{pas du json'])
+  })
+})
+
+describe('Modifier une demande : l\'evenement attendu, l\'agent, la liasse (lot 2 du plan-30d57fd7)', () => {
+  afterEach(retirerFauxPont)
+
+  it('envoie l\'agent, l\'arrivee et l\'evenement changes ; un motif choisi donne son texte ; la liasse ne se lit qu\'ouverte', async () => {
+    const envois: unknown[] = []
+    const liasses: unknown[] = []
+    const fiche = { numero: 'D9', empreinte: 'e', nom: 'Demande', libelle: '', libelleEcran: '', dossier: '', liaison: '', processus: 'MB1', processusLibelle: 'MB1', etat: 'N',
+      etatLibelle: 'Reclamation', etatsPossibles: [{ valeur: 'N', libelle: 'Reclamation' }], peutCorriger: true, processusModifiable: false, enCours: false, enCoursPar: '', saisieGardee: false, agent: 'BANC',
+      modification: { agent: 101, agents: [{ valeur: '101', libelle: 'BANC Agent' }, { valeur: '102', libelle: 'MARTIN Paul' }], arriveeRegistre: '2026-03-01T00:00:00', auRegistre: true,
+        typesEvenement: [{ valeur: 'RINFO', libelle: 'Informations' }], motifs: [{ valeur: 'TJOUIS', libelle: 'Jouissance', texte: 'Copie du bail' }],
+        evenements: [{ id: 7, type: 'RINFO', survenu: true, transmission: '2026-03-05T10:12:00', dossier: '', demande: '', suites: [{ id: 3, traitement: '2026-03-05T10:12:00', suite: 'Reclamation', reception: null }], motifs: [] }] } }
+    installerFauxPont({
+      'EcranDemandes.Fiche': () => ({ mode: 'serveur', message: null, valeur: fiche }),
+      'EcranDemandes.Corriger': (c) => { envois.push(c); return { fait: true, message: 'ok', fiche } },
+      'EcranDemandes.Liasses': (n, correction) => { liasses.push([n, correction]); return { mode: 'serveur', message: null, valeur: { fichiers: [{ titre: 'Liasse', contenu: '<a><b>1</b></a>' }], message: null } } },
+    })
+    render(<PanneauModifier numero="D9" traitements={['MB1']} libellesTraitements={['MB1']} corrigee={() => {}} />)
+    fireEvent.change(await screen.findByLabelText('Agent de la demande'), { target: { value: '102' } })
+    fireEvent.change(screen.getByLabelText('Date d’arrivée au registre'), { target: { value: '2026-02-27' } })
+    fireEvent.change(screen.getByLabelText('Régularisation reçue le — Reclamation du 05/03/2026'), { target: { value: '2026-03-09' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter un motif' }))
+    fireEvent.change(screen.getByLabelText('Motif 1', { selector: 'select' }), { target: { value: 'TJOUIS' } })
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Texte du motif 1, pour l’avis').value).toBe('Copie du bail')
+    expect(liasses).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Voir la liasse XML' }))
+    await waitFor(() => expect(screen.getByLabelText('Liasse').textContent).toBe('<a>\n  <b>1</b>\n</a>'))
+    expect(liasses).toEqual([['D9', false]])
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(envois).toHaveLength(1))
+    expect(envois[0]).toMatchObject({ agent: 102, arriveeRegistre: '2026-02-27T00:00:00', correction: null,
+      evenements: [{ id: 7, transmission: '2026-03-05T10:12:00', suites: [{ id: 3, reception: '2026-03-09T00:00:00' }], motifs: [{ id: null, code: 'TJOUIS', texte: 'Copie du bail' }] }] })
+  })
+
+  it('le XML d\'une liasse se lit en retraits, son texte intact', () => {
+    expect(enRetraits('<?xml version="1.0"?><l a="1"><n>Jean &amp; fils</n><vide/><m><x>2</x></m></l>'))
+      .toBe('<?xml version="1.0"?>\n<l a="1">\n  <n>Jean &amp; fils</n>\n  <vide/>\n  <m>\n    <x>2</x>\n  </m>\n</l>')
   })
 })

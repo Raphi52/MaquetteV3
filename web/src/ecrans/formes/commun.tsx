@@ -193,6 +193,42 @@ export const OuvertureEcran = createContext<FicheAOuvrirVue | null>(null)
 export const GroupeOuvert = createContext<string | null>(null)
 
 /**
+ * LE DOSSIER D'OU CET ECRAN A ETE OUVERT (conv-3132, 23/12/2026) : depuis la page d'un dossier, l'ecran s'ouvre SUR lui (EcranProcVue.Dossier,
+ * Pont/EcranSurDossier.cs). Sa recherche part du numero du dossier ; une saisie en remplit son champ (`champ`) ; une Fiche ou une Consultation
+ * qui n'a qu'une ligne pour lui l'ouvre d'elle-meme, UNE fois (`arrive`). Tout s'efface comme une recherche ordinaire. Null : ouvert d'ailleurs.
+ */
+export interface DossierDeLEcranVue { numero: string; siren: string; champ: string | null; arrive: boolean }
+export const DossierDeLEcran = createContext<DossierDeLEcranVue | null>(null)
+
+/** Le texte de depart d'une recherche : le numero du dossier d'ou l'ecran a ete ouvert, sinon rien. */
+export const useTexteDeDepart = (): string => useContext(DossierDeLEcran)?.numero ?? ''
+
+/** Les saisies de depart : le numero du dossier dans le champ qui le designe, sinon rien. */
+export function useSaisiesDeDepart(): Saisies {
+  const dossier = useContext(DossierDeLEcran)
+  return useMemo(() => (dossier?.champ ? { [dossier.champ]: dossier.numero } : {}), [dossier])
+}
+
+const colle = (t: string) => t.replace(/[\s.\u00a0\u202f]/g, '').toUpperCase()
+
+/** La ligne nomme-t-elle ce dossier ? Par son numero, ecrit colle ou espace (« 2022 B 00004 »), sinon par son SIREN ; ce qu'elle apporte a une
+ *  saisie (LigneLue.Saisies) compte aussi. */
+function nommeLeDossier(l: LigneEcranVue, dossier: DossierDeLEcranVue): boolean {
+  const dit = colle([texteLigne(l), ...Object.values(l.saisies ?? {})].join(' '))
+  const siren = colle(dossier.siren)
+  return dit.includes(colle(dossier.numero)) || (/^\d{9}$/.test(siren) && dit.includes(siren))
+}
+
+/** Ce que dit une liste ouverte sur un dossier quand elle n'a rien pour lui : le dossier, et le chemin vers la liste entiere. Undefined : la
+ *  recherche est une autre, ou elle n'a pas fini ; la liste garde son message. */
+export function useRienPourLeDossier(texte: string, poserTexte: (t: string) => void, etablie: boolean): ReactNode {
+  const dossier = useContext(DossierDeLEcran)
+  if (dossier === null || !etablie || texte.trim() !== dossier.numero) return undefined
+  return <>Rien ici pour le dossier <b>{dossier.numero}</b>.{' '}
+    <button type="button" className="rig-lm-outil" onClick={() => poserTexte('')}>Voir toute la liste</button></>
+}
+
+/**
  * La fiche qu'un geste a fait ouvrir dans CET ecran (OuvertureEcran), en ligne a ouvrir aussitot -- lue par sa route des fiches (useFiche),
  * sans recherche, comme RIG v2 ouvre l'objet de la ligne -- jusqu'a ce que l'agent la ferme (« ← Résultats ») ; la page remonte l'ecran a
  * chaque ouverture, donc fermee elle ne revient pas. Undefined : aucune.
@@ -323,9 +359,12 @@ export function useRecherche(lues: LignesTenues, texte: string, criteres: Saisie
     return () => clearTimeout(minuterie)
   }, [enBase, texte, criteres, chercher])
   const cherche = normaliser(texte.trim())
+  const dossier = useContext(DossierDeLEcran)
+  const surLeDossier = dossier !== null && texte.trim() === dossier.numero ? dossier : null
   const dejaCherchees = memeRecherche(cherchee, { texte, criteres }) ? vue?.cherchees ?? [] : []
   const visibles = lignes.filter((l) => dejaCherchees.includes(l.groupe)
-    || ((!criteresALEcran || passeCriteres(l, criteres)) && (cherche === '' || normaliser(texteLigne(l)).includes(cherche))))
+    || ((!criteresALEcran || passeCriteres(l, criteres)) && (cherche === '' || normaliser(texteLigne(l)).includes(cherche)
+      || (surLeDossier !== null && nommeLeDossier(l, surLeDossier)))))
   return {
     visibles, enBase, filtre: cherche !== '' || Object.values(criteres).some((v) => v.trim() !== ''),
     etablie: vue !== null && vue.mode !== 'erreur' && (!enBase || memeRecherche(cherchee, { texte, criteres })),
@@ -1446,6 +1485,8 @@ export interface ProprietesTableLignes {
   actions?: ((l: LigneTenue) => ActionLigne[]) | undefined
   /** Ce qu'un geste refuse a rendu sur une ligne (erreursDeLignes, par cleLigne) ; il passe devant celle de la lecture (l.erreur). */
   erreurs?: Erreurs | undefined
+  /** Ce que dit la liste sans ligne, une fois lue (useRienPourLeDossier) ; absent, son message habituel. */
+  rien?: ReactNode
 }
 
 /** Ce que l'agent doit corriger sur une ligne : le refus d'un geste, sinon l'erreur lue avec elle (LigneLue.Erreur). */
@@ -1457,7 +1498,7 @@ const erreurDeLigne = (l: LigneTenue, erreurs: Erreurs) => erreurs[cleLigne(l)] 
  * elle ne se coche pas (CanSignature de RIG v2). L'etat a la largeur de son contenu (rig-eg-ajuste), l'identite prend le reste
  * (rig-eg-lignes, wwwroot/rig-ecrans-generes.css). Deux colonnes se lisent sans titre : l'en-tete n'est montre que s'il porte « Tout cocher ».
  */
-export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvrable, occupee, ouvrirEntiere, clavier, ouverte, actions, erreurs = {} }: ProprietesTableLignes) {
+export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvrable, occupee, ouvrirEntiere, clavier, ouverte, actions, erreurs = {}, rien }: ProprietesTableLignes) {
   const [depliees, poserDepliees] = useState<ReadonlySet<number>>(() => new Set())
   const avecGroupe = d.groupes.length > 1
   const nbColonnes = (cases ? 1 : 0) + (detail ? 1 : 0) + 2 + (actions ? 1 : 0)
@@ -1483,7 +1524,7 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
   const videTable = (
     <tr>
       <td colSpan={nbColonnes} className="rig-table__vide">
-        {vue === null ? <EnCours>Lecture des lignes…</EnCours> : total === 0 ? aucuneLigne : 'Rien ne correspond à la recherche.'}
+        {vue === null ? <EnCours>Lecture des lignes…</EnCours> : rien ?? (total === 0 ? aucuneLigne : 'Rien ne correspond à la recherche.')}
       </td>
     </tr>
   )

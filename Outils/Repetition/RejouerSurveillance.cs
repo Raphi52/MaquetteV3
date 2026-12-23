@@ -187,9 +187,11 @@ internal static partial class RejouerFormalite
         || colonne.StartsWith("DMNED_PHASE", StringComparison.Ordinal) || colonne.StartsWith("DMNED_DATE", StringComparison.Ordinal) || colonne.StartsWith("DMNED_ETAT", StringComparison.Ordinal)
         || colonne.StartsWith("DMNED_NUM_GROUPE", StringComparison.Ordinal) || colonne.StartsWith("LRARI_DATE", StringComparison.Ordinal) || colonne.StartsWith("LRARI_TYPE_DATE", StringComparison.Ordinal);
 
-    /// <summary>Rejoue vingt relances tirees au sort par surveillance (ou celles de <paramref name="demandes"/>) et compare. 0 : aucun ecart.</summary>
-    internal static async Task<int> RejouerSurveillancesAsync(string fichier, string adresse, string? demandes, TextWriter sortie)
+    /// <summary>Rejoue vingt relances tirees au sort par surveillance (<paramref name="ids"/> : 0), ou celles nommees, et compare. 0 : aucun ecart.</summary>
+    internal static async Task<int> RejouerSurveillancesAsync(IReadOnlyCollection<int> ids, Terrain terrain)
     {
+        var (fichier, adresse, sortie) = (terrain.Jeu, terrain.Serveur, terrain.Sortie);
+        var demandes = ids.Contains(0) ? null : string.Join(",", ids);
         var (jeu, ouvrir) = JeuASoi(fichier);
         await using var v2 = ouvrir(jeu.Copie + "_avant");
         await using var v3 = ouvrir(jeu.BaseV3);

@@ -147,7 +147,11 @@ public static class MenuAccueil
                 new("Rétention d'actes",      "actes retenus au dépôt",             "PROC_ACTRET"),
                 new("Actes rejetés",          "rejets Infogreffe",                  "PROC_ACTREJ"),
                 new("Actes web non transmis", "commandes web bloquées avant la GED", "PROC_ACTREJ_CMD_WEB"),
-                new("Actes numérisés",        "ce que le scanner a produit",        "PROC_ACTES_NUM")
+                new("Actes numérisés",        "ce que le scanner a produit",        "PROC_ACTES_NUM"),
+                // PARAPH de RIG v2 (lot 7 du plan-9ec7f16d, 23/12/2026).
+                new("Paraphe des livres",     "registres cotés et numérotés",       "PROC_PARAPH"),
+                // DCOFFRE (meme lot) ; ici, avec les depots : « Procédures collectives » et « Suivis » ont leurs huit ecrans.
+                new("Dépôts reçus au coffre-fort", "documents des mandataires",    "PROC_DCOFFRE")
             ])
         ]),
         // SURV, RNSURVDEMAT, CJRECT (lot 14 du plan-0b5d53ce, Pont/EcransGeneres/Surveillances.cs). Une operation a elles : « Formalites »
@@ -167,7 +171,9 @@ public static class MenuAccueil
                 new("Radiation d'une entreprise", "commerçant, société, agent commercial", "PROC_RADIATION"),
                 new("Radiation d'office",     "d'office, ou sur notification",      "PROC_ROF"),
                 new("Mention d'office",       "cessation, terme, régularisation",   "PROC_MOF"),
-                new("Mentions d'office du tribunal", "ce que les jugements demandent", "PROC_EDI_MOF")
+                new("Mentions d'office du tribunal", "ce que les jugements demandent", "PROC_EDI_MOF"),
+                // Lot 2 du plan-30d57fd7 (23/12/2026) : XACTION de RIG v2, a cote de « Correction du casier judiciaire » ; « Formalités » et « Dossiers RCS » ont leurs huit écrans.
+                new("Correction d'une formalité", "annonce, évènements, mentions, dépôt", "PROC_XACTION")
             ])
         ]),
         // VJUD, MJUD, MESIN, EF (enrolement), TRIDIG, GEDJUD.

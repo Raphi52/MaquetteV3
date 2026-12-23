@@ -117,9 +117,9 @@ await Sql("""
     INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, CASE WHEN CompteWindows = 'banc.agent' THEN 'BANC' ELSE 'LIMITE' END FROM soc.Compte;
     INSERT INTO soc.Fonction (Code, Libelle, TypeV2)
     SELECT v.Code, v.Libelle, 'DLL' FROM (VALUES ('JLR', N'Éditer un LR ou LRAR'), ('BORDLR', 'Edition bordereau LR'), ('RETOURLRAR', 'Retour LRAR'),
-        ('NPAI', 'NPAI : Traitement des courriers NPAI')) v (Code, Libelle)
+        ('NPAI', 'NPAI : Traitement des courriers NPAI'), ('LRAR', 'LRAR : Saisir une lettre recommandée pour un dossier')) v (Code, Libelle)
     WHERE NOT EXISTS (SELECT 1 FROM soc.Fonction f WHERE f.Code = v.Code);
-    INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'JLR'), ('BANC', 'BORDLR'), ('BANC', 'RETOURLRAR'), ('BANC', 'NPAI');
+    INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'JLR'), ('BANC', 'BORDLR'), ('BANC', 'RETOURLRAR'), ('BANC', 'NPAI'), ('BANC', 'LRAR');
 
     CREATE TABLE v2.MODE_ARRIVEE (R_MODEARRIVE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_MODEARRIVE_LIBELLE_ECRAN varchar(35) NOT NULL,
         R_MODEARRIVE_SYNONYME varchar(16) NOT NULL, R_MODEARRIVE_UTILISABLE_SAISIE bit NOT NULL);
@@ -134,7 +134,7 @@ await Sql("""
         DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL DEFAULT (0), DMND_CODE_PROSS varchar(40) NULL, DMND_LIBELLE varchar(70) NULL,
         DMND_LIBELLE_ECRAN varchar(35) NULL, DMND_NUM_LIAISON varchar(14) NULL, DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_LES_NUMEROS varchar(128) NULL,
         DMND_INHIBEE bit NOT NULL DEFAULT (0), DMND_DATE_VALIDATION datetime NULL, DMND_DATE_CREATION datetime NULL DEFAULT (getdate()),
-        DMND_DATE_MODIFICATION datetime NULL, DMND_INTERROMPU varchar(max) NULL, DMND_ARRIVEE_SAISIE bit NOT NULL DEFAULT (0),
+        DMND_DATE_MODIFICATION datetime NULL, DMND_FOCUS bit NULL, DMND_INTERROMPU varchar(max) NULL, DMND_ARRIVEE_SAISIE bit NOT NULL DEFAULT (0),
         DMND_EDITION bit NOT NULL DEFAULT (0), DMND_ETAT_PROSS varchar(3) NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL, DMND_ID_ACTRC int NULL);
     CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
         LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
@@ -289,6 +289,36 @@ await Sql("INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, Est
 var authentification = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
 authentification.Remove("Data Source");
 
+// LRAR (lot 7 du plan-9ec7f16d) : ce que la lettre d'un dossier lit et ecrit -- l'inscrit PM ou PP du dossier, son etablissement, et les tables du processus LRAR de
+// RIG v2 aux types de RIG_DEV. Le siege du dossier radie est a l'etranger ; le vivant est une societe (un ancien siege supprime, le nouveau), le cesse une personne physique.
+await Sql("""
+    CREATE TABLE v2.INSCRIT_PM (INSPM_ID_INSPM int NOT NULL PRIMARY KEY, INSPM_ID_DSRCS int NULL, INSPM_DENOMINATION_USAGE varchar(255) NULL);
+    CREATE TABLE v2.INSCRIT_PP (INSPP_ID_INSPP int NOT NULL PRIMARY KEY, INSPP_ID_DSRCS int NULL, INSPP_CIVILITE varchar(7) NULL, INSPP_NOM_USAGE varchar(100) NULL,
+        INSPP_PATRONYME varchar(100) NULL, INSPP_PRENOM_USAGE varchar(100) NULL, INSPP_PRENOMS_ETAT_CIVIL varchar(100) NULL);
+    CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL PRIMARY KEY, ETBLS_ID_DSRCS int NULL, ETBLS_ID_ADRBS int NULL, ETBLS_TYPE_ADRESSE varchar(5) NULL, ETBLS_NUM_ORDRE int NULL,
+        ETBLS_SUPPRIME bit NULL);
+    CREATE TABLE v2.COLLECTION (CLLCT_ID_CLLCT int IDENTITY(55169, 1) NOT NULL PRIMARY KEY, CLLCT_LIBELLE varchar(70) NULL, CLLCT_DATE_CREATION datetime NULL);
+    CREATE TABLE v2.LETTRE_RECOMMANDEE (LTREC_ID_LTREC int IDENTITY(49363, 1) NOT NULL PRIMARY KEY, LTREC_ID_ADRBS int NULL, LTREC_ID_DSRCS int NULL, LTREC_ID_CLLCT int NULL,
+        LTREC_NUM_RECOMMANDE varchar(18) NULL, LTREC_DATE datetime NULL, LTREC_CIVILITE varchar(7) NULL, LTREC_NOM varchar(70) NULL, LTREC_PRENOM varchar(35) NULL,
+        LTREC_DENOMINATION varchar(70) NULL, LTREC_COMPLEMENT_NOM varchar(70) NULL, LTREC_REFERENCES_1 varchar(15) NULL, LTREC_REFERENCES_2 varchar(15) NULL,
+        LTREC_REFERENCES_3 varchar(15) NULL, LTREC_AVEC_ACCUSE_RECEPTION bit NULL, LTREC_TAUX_RECOMMANDATION varchar(2) NULL, LTREC_LETTRE bit NULL);
+    CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int IDENTITY(4857792, 1) NOT NULL PRIMARY KEY, INFDS_TRANSMISSION varchar(3) NULL, INFDS_NOM_DESTINATAIRE varchar(255) NULL,
+        INFDS_COMPLEMENT_NOM varchar(50) NULL, INFDS_FORMAT_NON_STRUCTURE bit NULL, INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CLIENT bit NULL, INFDS_LOT_PRET bit NULL,
+        INFDS_LOT_TRANSMIS bit NULL, INFDS_TYPE_ADRESSE varchar(1) NULL);
+    CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int IDENTITY(8295670, 1) NOT NULL PRIMARY KEY, LGEDT_ID_DMND int NULL, LGEDT_ID_INFDS int NULL, LGEDT_ID_UTLST int NULL,
+        LGEDT_REGLE_DESTINATAIRE varchar(10) NULL, LGEDT_CODE_MODELE_DOC varchar(50) NULL, LGEDT_TRANSMISSION varchar(20) NULL, LGEDT_NUM_ORDRE smallint NULL, LGEDT_NOMBRE smallint NULL,
+        LGEDT_ETAT_EDT varchar(1) NULL, LGEDT_ETAT varchar(1) NULL, LGEDT_ETAT_TRS varchar(1) NULL, LGEDT_SCEAU varchar(255) NULL, LGEDT_IMP_BAC varchar(10) NULL);
+    INSERT INTO v2.INSCRIT_PM VALUES (3980501, 3980201, 'VIVANTE BANC'), (3980502, 3980202, 'RADIEE BANC');
+    INSERT INTO v2.INSCRIT_PP VALUES (3980503, 3980203, 'MR', NULL, 'CESSE', 'Mohamed', 'Mohamed Ali');
+    INSERT INTO v2.ETABLISSEMENT VALUES (3980601, 3980201, 3980401, 'EPM', 1, 0), (3980602, 3980201, 3980403, 'SPM', 2, 0), (3980603, 3980201, 3980402, 'SPM', 1, 1),
+        (3980604, 3980202, 3980404, 'SPM', 1, 0), (3980605, 3980203, 3980403, 'EPP', 1, 0);
+    """);
+await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
+    SET IDENTITY_INSERT rcs.Adresse ON;
+    INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES (3980404, '1', NULL, 'Rue de la Loi', '1000', 'BRUXELLES', 'BEL');
+    SET IDENTITY_INSERT rcs.Adresse OFF;
+    """));
+
 // L'horloge du serveur : celle de la machine, sauf le temps du controle SED-015 CA05 (HorlogeBanc).
 var horloge = new HorlogeBanc();
 await using var app = ServeurRig.Construire(["--environment", "Development"], s =>
@@ -323,6 +353,10 @@ Task<(HttpStatusCode Code, CourrierRevenu? Corps, string Brut)> Flasher(string c
     => Appeler<CourrierRevenu>(HttpMethod.Get, RoutesRecommandes.CourrierRevenuPour(Greffe, courrier), null, compte);
 Task<(HttpStatusCode Code, ResultatGeste? Corps, string Brut)> Traiter(TraitementNpai t, string compte = Agent)
     => Appeler<ResultatGeste>(HttpMethod.Post, RoutesRecommandes.Pour(RoutesRecommandes.Npai, Greffe), t, compte);
+Task<(HttpStatusCode Code, DossierDeLettre? Corps, string Brut)> Dossier(string numero, string compte = Agent)
+    => Appeler<DossierDeLettre>(HttpMethod.Get, RoutesRecommandes.DossierPour(Greffe, numero), null, compte);
+Task<(HttpStatusCode Code, ResultatGeste? Corps, string Brut)> SaisirDossier(SaisieLettreDossier s, string compte = Agent)
+    => Appeler<ResultatGeste>(HttpMethod.Post, RoutesRecommandes.Pour(RoutesRecommandes.Dossier, Greffe), s, compte);
 async Task<RecommandesDuGreffe?> Liste(DateTime? jour = null)
     => (await Appeler<RecommandesDuGreffe>(HttpMethod.Get, RoutesRecommandes.Pour(RoutesRecommandes.Liste, Greffe) + (jour is { } j ? $"?jour={j:yyyy-MM-dd}" : ""),
                                           null, Agent)).Corps;
@@ -674,6 +708,76 @@ var lendemain = $"{HorlogeBanc.LendemainMayotte}|{HorlogeBanc.LendemainMayotte}"
 Exiger(cMay == HttpStatusCode.OK && datesMayotte == lendemain,
        $"SED-015 CA05 : à 21:30 UTC, la lettre recommandée saisie pour un greffe de Mayotte (UTC+3) -- sa demande et son édition -- est datée du " +
        $"LENDEMAIN 00:30, l'heure du greffe, ni celle du serveur, ni UTC (attendu {lendemain}, lu {datesMayotte} ; {cMay} « {rMay?.Message ?? brutMay} »)");
+
+// ============================================================ LRAR : la lettre recommandee d'un dossier RCS (LettreDossier.cs ; lot 7 du plan-9ec7f16d, 23/12/2026)
+Console.WriteLine("LRAR : saisir une lettre recommandée pour un dossier");
+var (cPm, pm, bPm) = await Dossier("2020 b08001");
+Exiger(cPm == HttpStatusCode.OK && pm is { Denomination: "VIVANTE BANC", Nom: "", Reference1: "2020B08001", Avertissement: null } && pm.Adresse == new AdresseLettre("8", "BD", "DES CESSES", "", "38400", "SAINT-MARTIN-D'HERES"),
+       $"LRAR : une société est proposée par sa dénomination, à son siège actuel (ni l'établissement principal, ni l'ancien siège supprimé), référence 1 = le n° de gestion ({bPm})");
+var (cPp, pp, bPp) = await Dossier("418900024");
+Exiger(cPp == HttpStatusCode.OK && pp is { Civilite: "MR", Nom: "CESSE", Prenom: "Mohamed", Denomination: "", Numero: "2020B08003" },
+       $"LRAR : une personne physique, trouvée par son SIREN, est proposée par sa civilité, son nom et son prénom d'usage ({bPp})");
+Exiger((await Dossier("2020B08002")).Corps?.Avertissement == "Ce dossier est radié depuis le 01/10/2025." && (await Dossier("1999B00000")).Code == HttpStatusCode.NotFound,
+       "LRAR : un dossier radié le dit, un numéro inconnu est introuvable (404)");
+Exiger((await Dossier("2020B08001", Limite)).Code == HttpStatusCode.Forbidden
+       && (await SaisirDossier(new SaisieLettreDossier("2020B08001", "LRAR", "", "", "", "X", "", pm!.Adresse, "", "", "", ""), Limite)).Code == HttpStatusCode.Forbidden,
+       "LRAR : sans la fonction LRAR de RIG v2, ni proposition ni saisie (403)");
+
+// Les refus : rien d'ecrit, aucun numero consomme.
+var lettreDossier = new SaisieLettreDossier("2020B08001", "LRAR", "", "", "", "VIVANTE BANC", "", pm!.Adresse, "2020B08001", "RR / DCA", "", RoutesRecommandes.CourrierNpai);
+var avantLrar = await Empreinte();
+var refusLrar = new (string Quoi, SaisieLettreDossier Saisie, string Champ, string Message)[]
+{
+    ("sans destinataire", lettreDossier with { Denomination = " " }, "Lettre › Destinataire", "Saisissez le nom ou la dénomination du destinataire."),
+    ("sans commune", lettreDossier with { Adresse = pm.Adresse! with { Commune = "" } }, "Lettre › Adresse", "Saisie adresse"),
+    ("à l'étranger", lettreDossier with { Dossier = "2020B08002", Adresse = (await Dossier("2020B08002")).Corps!.Adresse }, "Lettre › Adresse", "Impossible de générer un recommandé pour une adresse à l'étranger"),
+    ("référence de 16 caractères", lettreDossier with { Reference3 = "1234567890123456" }, "Lettre › Référence 3", "« Référence 3 » : 15 caractères au plus (16 saisis)."),
+    ("type de voie inconnu", lettreDossier with { Adresse = pm.Adresse! with { TypeVoie = "ZZZ" } }, "Lettre › Adresse", "« ZZZ » n'est pas un type de voie de RIG (R, AV, BD, PL…)."),
+    ("dossier inconnu", lettreDossier with { Dossier = "1999B00000" }, "Lettre › Dossier RCS", "Aucun dossier RCS ne porte « 1999B00000 » dans ce greffe."),
+};
+foreach (var (quoi, saisie, champ, message) in refusLrar)
+{
+    var (c, r, brut) = await SaisirDossier(saisie);
+    Exiger(c == HttpStatusCode.UnprocessableEntity && r?.Erreurs?.Any(e => e.Champ == champ && e.Message == message) == true, $"LRAR refusée {quoi} : « {message} » sous « {champ} » ({c}, {brut})");
+}
+Exiger(await Empreinte() == avantLrar && await Val("SELECT COUNT(*) FROM v2.LETTRE_RECOMMANDEE") == "0", "LRAR : un refus n'écrit rien et ne consomme aucun numéro");
+
+// Le jumeau accepte : les lignes de RIG v2, colonne par colonne (celles des 20 lettres de RIG_DEV rejouees par RigV3.Repetition rejouer-guichet).
+var (cLd, rLd, bLd) = await SaisirDossier(lettreDossier with { Reference3 = "123456789012345" });
+var idLd = rLd?.Ids.Length == 1 ? int.Parse(rLd.Ids[0], CultureInfo.InvariantCulture) : 0;
+var numeroLd = idLd > 0 ? (await Edition(idLd)).GetValueOrDefault("DMNED_NUM_LRAR", "") : "";
+var demandeLd = ("@n", (object?)Formate(numeroLd));
+Exiger(cLd == HttpStatusCode.OK && CleValide(numeroLd) && await Val("""
+    SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_ID_DSRCS, '|', d.DMND_NOM, '|', CAST(d.DMND_FOCUS AS int), '|', a.ARRV_MODE_ARRIVEE, '|', c.CLLCT_LIBELLE,
+                  '|', CASE WHEN d.DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'affaire' END)
+    FROM v2.DEMANDE AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV JOIN v2.COLLECTION AS c ON c.CLLCT_ID_CLLCT = d.DMND_ID_AUTRE WHERE d.DMND_LES_NUMEROS = @n
+    """, demandeLd) == "LRAR|V|2020B08001|3980201||1|PTT|LRAR|affaire", $"LRAR : la demande validée du dossier, son arrivée PTT, sa collection, son affaire ({cLd}, {bLd})");
+Exiger(await Val("""
+    SELECT CONCAT(LTREC_ID_ADRBS, '|', LTREC_ID_DSRCS, '|', LTREC_DENOMINATION, '|', LTREC_NOM, '|', LTREC_REFERENCES_1, '|', LTREC_REFERENCES_2, '|', LTREC_REFERENCES_3, '|',
+                  CAST(LTREC_AVEC_ACCUSE_RECEPTION AS int), '|', LTREC_TAUX_RECOMMANDATION, '|', CAST(LTREC_LETTRE AS int)) FROM v2.LETTRE_RECOMMANDEE WHERE LTREC_NUM_RECOMMANDE = @n
+    """, demandeLd) == "3980403|3980201|VIVANTE BANC||2020B08001|RR / DCA|123456789012345|1|R1|1", "LRAR : la lettre garde l'adresse du dossier (la même fiche), ses trois références, le taux R1");
+const string lignesLrar = """
+    SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, ' ', l.LGEDT_IMP_BAC, ' ', l.LGEDT_REGLE_DESTINATAIRE, ' ', i.INFDS_NOM_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE)
+    FROM v2.LIGNE_EDITION AS l JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_LES_NUMEROS = @n
+    """;
+Exiger(await Val(lignesLrar, demandeLd) == "ILRAR_2_IMP 2 SB3   / ECOURRIER_2_IMP 3 NORMAL PROXIMITE Document interne", $"LRAR : l'imprimé au bac SB3 et le courrier NPAI de l'agent ({await Val(lignesLrar, demandeLd)})");
+var pdfLd = idLd > 0 ? await Document(idLd) : null;
+await Ecrire("LRAR-dossier.pdf", pdfLd);
+var texteLd = pdfLd is null ? "" : Serre(Texte(pdfLd));
+Exiger(texteLd.Contains(Serre(Formate(numeroLd)), StringComparison.Ordinal) && texteLd.Contains("VIVANTEBANC", StringComparison.Ordinal) && texteLd.Contains("DESCESSES", StringComparison.Ordinal)
+       && texteLd.Contains("2020B08001", StringComparison.Ordinal) && texteLd.Contains(Serre("RR / DCA"), StringComparison.Ordinal),
+       $"LRAR : l'imprimé de La Poste porte le numéro, le destinataire, son adresse et les références de l'agent ({texteLd})");
+Exiger((await Liste())?.Lettres.Any(l => l.Numero == numeroLd && l.Processus == "LRAR") == true, "LRAR : le pli entre au suivi des recommandés du jour (son retour pourra s'enregistrer)");
+
+// L'adresse corrigee par l'agent : une nouvelle fiche, celle du dossier n'est pas touchee ; une personne physique ; une lettre simple, avec le courrier des impots.
+await Sql("UPDATE num.Compteur SET Debut = 111014223 WHERE Type = 'LRN'");
+var (cPl, rPl, bPl) = await SaisirDossier(new SaisieLettreDossier("2020B08003", "LR", "MR", "CESSE", "Mohamed", "", "", new AdresseLettre("9", "BD", "DES CESSES", "", "38400", "Saint-Martin-d'Hères"), "2020B08003", "", "", RoutesRecommandes.CourrierNpaiImpots));
+var numeroPl = Regex.Match(rPl?.Message ?? "", @"n° (2D [\d ]+\d) enregistrée").Groups[1].Value;
+Exiger(cPl == HttpStatusCode.OK && await Val("""
+    SELECT CONCAT(l.LTREC_CIVILITE, '|', l.LTREC_NOM, '|', l.LTREC_PRENOM, '|', CAST(l.LTREC_AVEC_ACCUSE_RECEPTION AS int), '|', a.NumeroVoie, '|', a.Localite, '|', (SELECT NumeroVoie FROM rcs.Adresse WHERE Id = 3980403))
+    FROM v2.LETTRE_RECOMMANDEE AS l JOIN rcs.Adresse AS a ON a.Id = l.LTREC_ID_ADRBS WHERE l.LTREC_NUM_RECOMMANDE = @n
+    """, ("@n", numeroPl)) == "MR|CESSE|Mohamed|0|9|SAINT-MARTIN-D'HÈRES|8", $"LRAR : adresse corrigée = une fiche neuve, celle du dossier intacte ; lettre simple d'une personne physique ({cPl}, {bPl})");
+Exiger(await Val(lignesLrar, ("@n", numeroPl)) == "ILRAR_1_IMP 1 SB3   / ECOURRIER_3_IMP 4 NORMAL PROXIMITE Document interne", "LRAR : lettre simple ILRAR_1, courrier NPAI des impôts");
 
 await app.StopAsync();
 Console.WriteLine();
