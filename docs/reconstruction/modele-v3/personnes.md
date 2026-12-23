@@ -186,7 +186,20 @@ est de nouveau à traiter ; les quatre dossiers créés à la main (§ 8) perden
 
 ### Inscrits, dirigeants, bénéficiaires (lot 26)
 
-@@BANCS26@@
+Joués le 23/12/2026 sur le code livré (dernier `main` compris), sur des bases jetables.
+
+| Banc | Résultat |
+|---|---|
+| Import de la copie de RIG_DEV | fini : 37 tables, 706 contrôles, **0 écart**, valeurs comprises ; 321 bénéficiaires sur 321 sont la même personne que leur dirigeant |
+| compiler.ps1, ImportCheck, ReecritureCheck, SansV2Check | verts |
+| LecturesV2Check | vert : plus aucune lecture `v2.*` des tables du lot. Plafond « dossiers RCS » : 537 → **388** |
+| TemoinsCheck | vert, 2 051 réponses comparées ; écarts voulus inscrits dans `temoins.md` |
+| EcransGeneresBaseCheck, EcransMainBaseCheck, CommandesWebCheck | verts (13 723, 754 et 801 contrôles) |
+| AnalyseDcaCheck, AnalyseDcaStockageCheck, TransverseEntreprisesAgentsCheck, ModelesCourriersCheck | verts |
+| EditionsCheck | 1 873 contrôles verts ; la section des lettres recommandées, coupée par un délai de conversion Word (poste chargé), rejouée seule (`--lrar`) : verte, 79 contrôles |
+| Dix-sept vraies formalités de RIG v2 rejouées (`Outils/Repetition/RejouerFormalite.cs` : B1_C, D1, A1_C, MD1, reprises) | personnes, capital, dirigeants, bénéficiaires et modalités : mêmes lignes que RIG v2, hors le SIREN d'une société dirigeante (§ 6). Le code d'avant le lot rend les mêmes autres écarts, de facture et de casier : ils viennent de la copie d'essai |
+| EchangesCheck | 195 contrôles verts, 2 rouges : la lettre EDT0000000014 et le témoin BODACC de RIG v2. **Mêmes rouges sur `main` avant le lot** |
+| ModeleV3Check | 34 contrôles verts, 1 rouge : `edi.ModeleCourrier.EntiteSource` en `varchar` (EDI-076). **Même rouge sur `main` avant le lot** |
 
 ### Personnes, noms, adresses (lot 17)
 

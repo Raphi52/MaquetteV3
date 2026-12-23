@@ -108,7 +108,7 @@ internal static partial class RejouerFormalite
                     var avant = Regex.Match(textes.GetValueOrDefault("DOMID", ""), Regex.Escape(usage) + @"\s+Ancienne Adresse : (.*?) (\d{5}) (.*?)\s*(\r|\n|$)");
                     await ExecuterSqlAsync(v3, """
                         INSERT INTO rcs.Adresse (NomVoie, CodePostal, Localite) VALUES (@v, @c, @l);
-                        UPDATE v2.DIRIGEANT SET DRGNT_ID_ADRBS = SCOPE_IDENTITY(), DRGNT_ID_ACTRC = NULL WHERE DRGNT_ID_DRGNT = @i
+                        UPDATE rcs.Dirigeant SET IdAdresse = SCOPE_IDENTITY(), IdAction = NULL WHERE IdV2 = @i
                         """, ("@v", avant.Success ? avant.Groups[1].Value : "ADRESSE D'AVANT INCONNUE"), ("@c", avant.Success ? avant.Groups[2].Value : "00000"),
                         ("@l", avant.Success ? avant.Groups[3].Value : "INCONNUE"), ("@i", id));
                     break;
@@ -189,12 +189,15 @@ internal static partial class RejouerFormalite
 
     /// <summary>Le dirigeant que l'action a fait partir ou a clos revient : actif, a son rang, sans action ni modification.</summary>
     private static Task RouvrirAsync(SqlConnection v3, int id) => ExecuterSqlAsync(v3, """
-        UPDATE v2.DIRIGEANT SET DRGNT_SUPPRIME = 0, DRGNT_SUPPRIM_DATE_FIN = NULL, DRGNT_MODIF_DIRIGEANT_CFE = NULL, DRGNT_ID_ACTRC = NULL,
-               DRGNT_NUM_ORDRE = CASE WHEN DRGNT_NUM_ORDRE >= 100000 THEN DRGNT_NUM_ORDRE - 100000 ELSE DRGNT_NUM_ORDRE END
-        WHERE DRGNT_ID_DRGNT = @i
+        UPDATE rcs.Dirigeant SET EstSupprime = 0, DateFin = NULL, ModificationCfe = NULL, IdAction = NULL, Ordre = CASE WHEN Ordre >= 100000 THEN Ordre - 100000 ELSE Ordre END
+        WHERE IdV2 = @i
         """, ("@i", id));
 
-    /// <summary>Le dirigeant que l'action a fait entrer n'est pas encore la : sa ligne quitte le dossier, dans SA copie.</summary>
-    private static Task RetirerAsync(SqlConnection v3, int id)
-        => ExecuterSqlAsync(v3, "UPDATE v2.DIRIGEANT SET DRGNT_ID_DSRCS = NULL, DRGNT_ID_ACTRC = NULL, DRGNT_SUPPRIME = 1 WHERE DRGNT_ID_DRGNT = @i", ("@i", id));
+    /// <summary>Le dirigeant que l'action a fait entrer n'est pas encore la : sa ligne quitte SA copie, avec ses representants. Le beneficiaire qui le vise reste, sans ce lien.</summary>
+    private static Task RetirerAsync(SqlConnection v3, int id) => ExecuterSqlAsync(v3, """
+        UPDATE b SET IdDirigeant = NULL FROM rcs.BeneficiaireEffectif AS b JOIN rcs.Dirigeant AS d ON d.Id = b.IdDirigeant WHERE d.IdV2 = @i;
+        UPDATE b SET IdDirigeant = NULL FROM rcs.BeneficiaireEffectifVersion AS b JOIN rcs.Dirigeant AS d ON d.Id = b.IdDirigeant WHERE d.IdV2 = @i;
+        DELETE r FROM rcs.RepresentantPermanent AS r JOIN rcs.Dirigeant AS d ON d.Id = r.IdDirigeant WHERE d.IdV2 = @i;
+        DELETE FROM rcs.Dirigeant WHERE IdV2 = @i
+        """, ("@i", id));
 }
