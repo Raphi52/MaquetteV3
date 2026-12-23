@@ -1,0 +1,552 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
+using static RigV3.Serveur.Socle.EcransGeneres.CreationV2;
+using static RigV3.Serveur.Socle.EcransGeneres.DirigeantsV2;
+
+namespace RigV3.Serveur.Socle.EcransGeneres;
+
+/// <summary>
+/// CE QU'UNE MODIFICATION CHANGE A LA SOCIETE ET A SES ETABLISSEMENTS (lot 1 du plan-30d57fd7, 23/12/2026) : forme, objet, sigle, duree, exercice,
+/// associe unique, etablissement modifie, ouvert, ferme ou transfere, adresse confidentielle, transmission du patrimoine, mention d'office rapportee.
+///
+/// SOURCE : les textes, ULT_CMPMNTOBS.cls (:367-420 l'etablissement avant et apres, :540-620 la societe, :1064 TUPA, :1882 l'occultation) ; l'annonce,
+/// ULT_GERBODIMR.cls (:583-655 les descriptifs, :763 MDDA, :785 AACT et SACT, :850 TSSM, :880 TUPA, :988 DACR) ; et les lignes ecrites par RIG v2 dans
+/// RIG_DEV, lues le 23/12/2026 : FORM 7028266, EXER et OCDOM 6973182, DURE 6983450, MORCA 7026476, MORAP 7014068, TUPA 7021073, OETSC 7000775,
+/// FETS 7008066, TETS 6982274, TSSM 6980765, RUE 7007068 et 7014028, ENSE et NOCOM 6987612, MDDA 7019007, DACR 6993835, PEXE 7009992.
+/// UN ETABLISSEMENT NE SE MODIFIE PAS SUR PLACE : l'ancien se ferme (AEPM, AEC ou ASM, l'action de fin, l'etat M, T ou F, le rang qui suit les fermes),
+/// sa copie porte la modification et l'action.
+/// NON REPRIS, refuse par son nom : ce qui mute un fonds (DAAC, OETSA, AFDC, ABDA, ABDAC, ACHA, DALG...), les fusions et apports partiels (FUSI, APAF).
+/// </summary>
+internal sealed partial class EcrivainModificationRcs
+{
+    internal const string EtapeSociete = "Société", ChampForme = "Forme juridique", ChampObjet = "Objet social", ChampSigle = "Sigle", ChampCloture = "Clôture de l'exercice",
+                          ChampExpiration = "Date d'expiration", ChampPremierExercice = "Clôture du premier exercice",
+                          EtapeEtablissements = "Établissements", ChampEtablissements = "Établissements modifiés", ColonneEvenements = "Évènements", ColonneEtablissement = "Établissement",
+                          ColonneActivite = "Activité", ColonneNaf = "Code NAF", ColonneNatureActivite = "Nature de l'activité", ColonneEnseigne = "Enseigne", ColonneNomCommercial = "Nom commercial", ColonneDebut = "Date de début",
+                          ChampTupa = "Transmission à l'associé unique (TUPA)", ColonneDenomination = "Dénomination", ColonneForme = "Forme juridique", ColonneSiren = "SIREN",
+                          ColonneGreffe = "Greffe", ColonneDepuis = "Associé depuis le", ChampOccultes = "Adresses confidentielles (OCDOM)", ChampRuedi = "Par décision municipale (RUEDI)",
+                          ChampCac = "Modification des commissaires aux comptes (CAC)", ChampSansDepot = "Sans dépôt d'actes";
+
+    // Lu par SaisiesLues, un champ statique d'un autre fichier : l'ordre d'initialisation entre fichiers n'est pas garanti, d'ou une propriete.
+    private static string[] ChampsSociete => [ChampForme, ChampObjet, ChampSigle, ChampCloture, ChampExpiration, ChampPremierExercice];
+
+    /// <summary>Une valeur qu'on retire (une enseigne, un nom commercial, un sigle) : la case dit « - », vide elle ne change rien.</summary>
+    private const string Retiree = "-";
+
+    /// <summary>Les evenements d'un etablissement, et ce que chacun exige de sa ligne.</summary>
+    private static readonly Dictionary<string, string[]> EvenementsEtablissement = new(StringComparer.Ordinal)
+    {
+        ["AACT"] = [ColonneActivite], ["SACT"] = [ColonneActivite], ["AACTS"] = [ColonneActivite], ["ENSE"] = [ColonneEnseigne], ["NOCOM"] = [ColonneNomCommercial], ["SNCOM"] = [],
+        ["MDDA"] = [ColonneDebut], ["RUE"] = [ChampVoie, ChampCodePostal, ChampCommune], ["TETS"] = [ChampVoie, ChampCodePostal, ChampCommune], ["TSSM"] = [ChampVoie, ChampCodePostal, ChampCommune],
+        ["OETSC"] = [ChampVoie, ChampCodePostal, ChampCommune, ColonneActivite], ["FETS"] = [ColonneEtablissement], ["DACR"] = [ColonneActivite],
+    };
+
+    /// <summary>Les evenements de « Autres evenements » dont l'effet sur le dossier se deduit de leur code seul.</summary>
+    private static readonly string[] Automatiques = ["RLUNI", "UNIRL", "NAGE", "PROR", "MORCA", "MORAP", "REPAC", "ATIT"];
+
+    /// <summary>Les evenements que RIG v2 depose rarement ou jamais, bien que leur code soit « objet du depot » (RIG_DEV, demandes d'un seul evenement depuis 2025 : OETSC 1
+    /// sur 246, FETS 0 sur 129, MORCA 0 sur 309, RLUNI 15 sur 146, AACT 3 sur 48, TETS 5 sur 75, OCDOM 0 sur 55, MDDA 0 sur 36, ENSE 0 sur 19, MBE 23 sur 891) : ils
+    /// n'ont un depot que si l'agent saisit les actes deposes. Les autres en ont un, sauf « Sans depot d'actes ».</summary>
+    private static readonly HashSet<string> SansDepotHabituel =
+        ["OETSC", "FETS", "TETS", "ENSE", "NOCOM", "MDDA", "AACT", "SACT", "AACTS", "MORCA", "MORAP", "RLUNI", "UNIRL", "OCDOM", "RUEDI", "DACR", "REPAC", "PROR", "ASCI", "MBE", "BEFH", "BEF", "SIGL"];
+
+    private sealed record LigneEtablissement(int Rang, string[] Codes, string Designation, AdresseSaisie? Adresse, string Nic, string Activite, string Enseigne, string NomCommercial, DateTime? Debut, string Naf, string Nature);
+
+    private sealed record AssocieUnique(string Denomination, string? Forme, string? Siren, string? Greffe, AdresseSaisie Adresse, string Journal, DateTime Parution, DateTime? Depuis);
+
+    /// <summary>Un etablissement actif du dossier.</summary>
+    private sealed record EtablissementActif(int Id, string Type, string Nic, string Voie, int? IdAdresse, int? IdActivite, int? IdAction);
+
+    /// <summary>Ce que les etapes « Societe », « Etablissements » et les adresses confidentielles changent ; <see cref="Jetons"/> se remplit a l'ecriture, par evenement.</summary>
+    private sealed class Societe
+    {
+        public List<(string Code, string Etape, string Champ)> Evenements { get; } = [];
+        public string Forme = "", Objet = "", Sigle = "", Cloture = "";
+        public DateTime? Expiration, PremierExercice;
+        public List<LigneEtablissement> Etablissements { get; } = [];
+        public AssocieUnique? Tupa;
+        public List<(string Fonction, string Nom, string Prenoms)> Occultes { get; } = [];
+        public Dictionary<string, Dictionary<string, string>> Jetons { get; } = new(StringComparer.Ordinal);
+        public int? NouveauSiege;
+        public (string? Activite, DateTime? Debut, string? NomCommercial) Publie;
+        public bool EtablissementTouche;
+        public void Jeton(string code, string jeton, string valeur) => (Jetons.TryGetValue(code, out var d) ? d : Jetons[code] = [])[jeton] = valeur;
+    }
+
+    private static async Task<Societe> LireSocieteAsync(GesteEnCours geste, DossierModifie dossier, IReadOnlyCollection<(string Fonction, string Nom)> nouveaux, bool transfert, DateTime jour,
+        List<ChampEnErreur> erreurs, CancellationToken ct)
+    {
+        var s = new Societe();
+        string S(string etape, string champ) => Saisi(geste, etape, champ);
+        void Rouge(string etape, string champ, string message) => erreurs.Add(IssueGeste.Champ(etape, champ, message));
+        async Task AjouterAsync(string code, string etape, string champ)
+        {
+            if (s.Evenements.Any(e => e.Code == code)) return;
+            if (await CompatibleAsync(geste, code, dossier.TypeRcs, ct) is { } refus) Rouge(etape, champ, char.ToUpperInvariant(refus[0]) + refus[1..]);
+            s.Evenements.Add((code, etape, champ));
+        }
+
+        if (S(EtapeSociete, ChampForme) is { Length: > 0 } forme)
+        {
+            s.Forme = forme.Split(' ')[0].ToUpperInvariant();
+            if (await FormeSimplifieeAsync(geste, s.Forme, ct) is not { Length: > 0 } connue || connue == s.Forme && !await ExisteAsync(geste, "ref.FormeJuridique", s.Forme, ct))
+                Rouge(EtapeSociete, ChampForme, $"La forme juridique « {forme} » n'existe pas dans RIG v2 (FORME_JURIDIQUE_UTI) : saisissez son code (AS pour une SAS, RL pour une SARL, CI_IM pour une SCI…).");
+            else if (await FormeSocieteAsync(geste, dossier.Id, ct) == s.Forme) Rouge(EtapeSociete, ChampForme, $"La société est déjà de forme « {s.Forme} » : saisissez sa nouvelle forme.");
+            await AjouterAsync("FORM", EtapeSociete, ChampForme);
+        }
+        if (S(EtapeSociete, ChampObjet) is { Length: > 0 } objet) { s.Objet = objet; await AjouterAsync("MACTM", EtapeSociete, ChampObjet); }
+        if (S(EtapeSociete, ChampSigle) is { Length: > 0 } sigle) { s.Sigle = sigle; await AjouterAsync("SIGL", EtapeSociete, ChampSigle); }
+        if (S(EtapeSociete, ChampCloture) is { Length: > 0 } cloture)
+        {
+            if (!DateTime.TryParseExact(cloture + "/2024", ["dd/MM/yyyy", "d/M/yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var fin))
+                Rouge(EtapeSociete, ChampCloture, $"« {cloture} » n'est pas un jour de clôture : le jour et le mois (31/12).");
+            else s.Cloture = fin.ToString("ddMM", CultureInfo.InvariantCulture);
+            await AjouterAsync("EXER", EtapeSociete, ChampCloture);
+        }
+        DateTime? LireDate(string champ)
+        {
+            if (S(EtapeSociete, champ) is not { Length: > 0 } texte) return null;
+            if (Date(texte) is { } d) return d.Date;
+            Rouge(EtapeSociete, champ, $"« {EtapeSociete} › {champ} » : date illisible ({texte}).");
+            return null;
+        }
+        if ((s.Expiration = LireDate(ChampExpiration)) is { } expiration)
+        {
+            if (expiration <= jour) Rouge(EtapeSociete, ChampExpiration, "La date d'expiration de la société doit être après la date du jour.");
+            await AjouterAsync("DURE", EtapeSociete, ChampExpiration);
+        }
+        if ((s.PremierExercice = LireDate(ChampPremierExercice)) is not null) await AjouterAsync("PEXE", EtapeSociete, ChampPremierExercice);
+
+        var actifs = await ActifsAsync(geste, dossier.Id, ct);
+        foreach (var l in ListeSaisie.Lire(S(EtapeEtablissements, ChampEtablissements), EtapeEtablissements, ChampEtablissements, erreurs))
+        {
+            void RougeLigne(string message) => Rouge(EtapeEtablissements, ChampEtablissements, $"Ligne {l.Rang} : {message}");
+            var codes = l[ColonneEvenements].ToUpperInvariant().Split(['+', ',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (codes.Length == 0) { RougeLigne(Manquent([ColonneEvenements])); continue; }
+            if (codes.FirstOrDefault(c => !EvenementsEtablissement.ContainsKey(c)) is { } inconnu)
+            { RougeLigne($"« {inconnu} » n'est pas un évènement d'établissement que la V3 inscrit : {string.Join(", ", EvenementsEtablissement.Keys)}."); continue; }
+            if (codes.Length > 1 && codes.FirstOrDefault(c => c is "OETSC" or "FETS" or "DACR" or "TSSM") is { } seul) { RougeLigne($"« {seul} » se saisit seul sur sa ligne."); continue; }
+            if (codes.SelectMany(c => EvenementsEtablissement[c]).Distinct().Where(c => l[c].Length == 0).ToList() is { Count: > 0 } manquants) { RougeLigne(Manquent(manquants)); continue; }
+            if (l[ChampCodePostal].Length > 0 && !(l[ChampCodePostal].Length == 5 && l[ChampCodePostal].All(char.IsAsciiDigit))) { RougeLigne($"« {l[ChampCodePostal]} » n'est pas un code postal : cinq chiffres."); continue; }
+            if (l[ChampNic].Length > 0 && !(l[ChampNic].Length == 5 && l[ChampNic].All(char.IsAsciiDigit))) { RougeLigne($"« {l[ChampNic]} » n'est pas un NIC : cinq chiffres."); continue; }
+            if (await PersonnesRcs.TypeVoieInconnuAsync(geste, l[ChampTypeVoie], ct) is { } voieInconnue) { RougeLigne(voieInconnue); continue; }
+            DateTime? debut = null;
+            if (l[ColonneDebut].Length > 0 && (debut = ListeSaisie.Date(l[ColonneDebut])) is null) { RougeLigne($"« {l[ColonneDebut]} » n'est pas une date (jj/mm/aaaa)."); continue; }
+            var principal = actifs.FirstOrDefault(e => e.Type == "EPM");
+            if (codes[0] == "DACR" && principal is not null) { RougeLigne("la société exerce déjà une activité : un début d'activité (DACR) ne s'inscrit qu'une fois."); continue; }
+            if (codes[0] is "DACR" or "TSSM" && actifs.All(e => e.Type != "SPM")) { RougeLigne("le dossier n'a pas de siège inscrit (SPM)."); continue; }
+            if (codes[0] == "TSSM" && transfert) { RougeLigne($"le siège est déjà transféré à l'étape « {EtapeSiege} »."); continue; }
+            if (codes[0] is not ("OETSC" or "DACR" or "TSSM") && Designer(actifs, l[ColonneEtablissement]) is not { Count: 1 } vises)
+            {
+                RougeLigne($"« {(l[ColonneEtablissement].Length == 0 ? "principal" : l[ColonneEtablissement])} » ne désigne pas un établissement ouvert du dossier et un seul : « principal » (vide), « siège », son NIC, ou sa voie. " +
+                           $"Ouverts : {string.Join(" ; ", actifs.Select(e => $"{(e.Type == "SPM" ? "siège" : e.Type == "EPM" ? "principal" : "secondaire")} {e.Nic} {e.Voie}".Trim()))}.");
+                continue;
+            }
+            var adresse = l[ChampVoie].Length == 0 ? null : new AdresseSaisie(l[ChampNumeroVoie], l[ChampTypeVoie], l[ChampVoie], l[ChampComplement], l[ChampCodePostal], l[ChampCommune]);
+            s.Etablissements.Add(new LigneEtablissement(l.Rang, codes, l[ColonneEtablissement], adresse, l[ChampNic], l[ColonneActivite], l[ColonneEnseigne], l[ColonneNomCommercial], debut, l[ColonneNaf].ToUpperInvariant(), l[ColonneNatureActivite]));
+            foreach (var code in codes) await AjouterAsync(code, EtapeEtablissements, ChampEtablissements);
+        }
+
+        foreach (var l in ListeSaisie.Lire(S(EtapeDissolution, ChampTupa), EtapeDissolution, ChampTupa, erreurs))
+        {
+            void RougeLigne(string message) => Rouge(EtapeDissolution, ChampTupa, $"Ligne {l.Rang} : {message}");
+            if (new[] { ColonneDenomination, ChampVoie, ChampCodePostal, ChampCommune, ChampJal, ChampDateJal }.Where(c => l[c].Length == 0).ToList() is { Count: > 0 } manquants) { RougeLigne(Manquent(manquants)); continue; }
+            if (s.Tupa is not null) { RougeLigne("une société n'a qu'un associé unique."); continue; }
+            if (!await JournalAsync(geste, l[ChampJal].ToUpperInvariant(), ct)) { RougeLigne($"le journal « {l[ChampJal]} » n'existe pas dans RIG v2 (JOURNAL_ANNONCES) : saisissez son code (AF.FR, INFO…)."); continue; }
+            if (ListeSaisie.Date(l[ChampDateJal]) is not { } parution || parution > jour) { RougeLigne($"« {l[ChampDateJal]} » n'est pas une date de parution (jj/mm/aaaa) antérieure ou égale à la date du jour."); continue; }
+            if ((await DissolutionAsync(geste, dossier.Id, ct)).Dissolution is { } deja) { RougeLigne($"la société est déjà dissoute depuis le {deja:dd/MM/yyyy}."); continue; }
+            if (l[ColonneDepuis].Length > 0 && ListeSaisie.Date(l[ColonneDepuis]) is null) { RougeLigne($"« {l[ColonneDepuis]} » n'est pas une date (jj/mm/aaaa)."); continue; }
+            s.Tupa = new AssocieUnique(l[ColonneDenomination], NulSiVide(l[ColonneForme].ToUpperInvariant()), NulSiVide(l[ColonneSiren].Replace(" ", "", StringComparison.Ordinal)), NulSiVide(l[ColonneGreffe]),
+                new AdresseSaisie(l[ChampNumeroVoie], l[ChampTypeVoie], l[ChampVoie], l[ChampComplement], l[ChampCodePostal], l[ChampCommune]), l[ChampJal].ToUpperInvariant(), parution, ListeSaisie.Date(l[ColonneDepuis]));
+            await AjouterAsync("TUPA", EtapeDissolution, ChampTupa);
+        }
+
+        foreach (var l in ListeSaisie.Lire(S(EtapeDomicile, ChampOccultes), EtapeDomicile, ChampOccultes, erreurs))
+        {
+            if (new[] { ChampFonction, ChampNom }.Where(c => l[c].Length == 0).ToList() is { Count: > 0 } manquants) { Rouge(EtapeDomicile, ChampOccultes, $"Ligne {l.Rang} : {Manquent(manquants)}"); continue; }
+            var (fonction, nom) = (l[ChampFonction].ToUpperInvariant(), l[ChampNom]);
+            if (!nouveaux.Any(n => n.Fonction == fonction && string.Equals(n.Nom, nom, StringComparison.OrdinalIgnoreCase)) && (await DirigeantsAsync(geste, dossier.Id, fonction, nom, ct)).Count == 0)
+            { Rouge(EtapeDomicile, ChampOccultes, $"Ligne {l.Rang} : aucun dirigeant « {fonction} » nommé « {nom} » n'est inscrit au dossier ni n'arrive dans cette modification."); continue; }
+            s.Occultes.Add((fonction, nom, l[ChampPrenoms]));
+            await AjouterAsync("OCDOM", EtapeDomicile, ChampOccultes);
+        }
+        return s;
+    }
+
+    private static async Task<bool> ExisteAsync(GesteEnCours geste, string table, string code, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.TableAsync(geste, table, ct)) return false;
+        await using var r = await geste.LireAsync($"SELECT 1 FROM {table} WHERE Code = @c", ct, new SqlParameter("@c", code));
+        return await r.ReadAsync(ct);
+    }
+
+    private static async Task<List<EtablissementActif>> ActifsAsync(GesteEnCours geste, int dossier, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
+        string C(string nom, string type) => colonnes.Contains(nom) ? $"e.{nom}" : $"CAST(NULL AS {type})";
+        var liste = new List<EtablissementActif>();
+        await using var r = await geste.LireAsync($"""
+            SELECT e.ETBLS_ID_ETBLS, RTRIM(e.ETBLS_TYPE_ADRESSE), ISNULL(RTRIM({C("ETBLS_NIC", "varchar(5)")}), ''), ISNULL(RTRIM(a.NomVoie), ''), e.ETBLS_ID_ADRBS, {C("ETBLS_ID_ACTVT", "int")}, {C("ETBLS_ID_ACTRC", "int")}
+            FROM v2.ETABLISSEMENT AS e LEFT JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS
+            WHERE e.ETBLS_ID_DSRCS = @d AND e.ETBLS_TYPE_ADRESSE IN ('SPM', 'EPM', 'EC', 'EPAM'){(colonnes.Contains("ETBLS_SUPPRIME") ? " AND ISNULL(e.ETBLS_SUPPRIME, 0) = 0" : "")}
+            ORDER BY e.ETBLS_ID_ETBLS
+            """, ct, new SqlParameter("@d", dossier));
+        int? Entier(int i) => r.IsDBNull(i) ? null : Convert.ToInt32(r.GetValue(i), CultureInfo.InvariantCulture);
+        while (await r.ReadAsync(ct)) liste.Add(new EtablissementActif(r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetString(3), Entier(4), Entier(5), Entier(6)));
+        return liste;
+    }
+
+    /// <summary>L'etablissement designe : « principal » (vide), « siège », un NIC, ou le nom de la voie d'un secondaire.</summary>
+    private static List<EtablissementActif> Designer(List<EtablissementActif> actifs, string designation) => designation.Trim().ToLowerInvariant() switch
+    {
+        "" or "principal" => [.. actifs.Where(e => e.Type == "EPM")],
+        "siège" or "siege" => [.. actifs.Where(e => e.Type == "SPM")],
+        var d => [.. actifs.Where(e => e.Type is not ("SPM" or "EPM") && (e.Nic == d || (e.Voie.Length > 0 && string.Equals(e.Voie, d, StringComparison.OrdinalIgnoreCase))))],
+    };
+
+    // ------------------------------------------------------------------ LES ECRITURES
+
+    /// <summary>Le rang d'un etablissement que l'action ferme : le suivant des fermes du dossier (100 001, 100 002...), le meme pour le siege et le principal fermes ensemble.</summary>
+    private static async Task<int> RangFermeAsync(GesteEnCours geste, int dossier, int idAction, HashSet<string> colonnes, CancellationToken ct)
+    {
+        if (!colonnes.Contains("ETBLS_NUM_ORDRE")) return 100_001;
+        var autres = colonnes.Contains("ETBLS_ID_ACTRC_FIN") ? " AND ISNULL(ETBLS_ID_ACTRC_FIN, 0) <> @a" : "";
+        await using var r = await geste.LireAsync($"SELECT ISNULL(MAX(ETBLS_NUM_ORDRE), 100000) + 1 FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @d AND ETBLS_NUM_ORDRE >= 100000{autres}", ct,
+            new SqlParameter("@d", dossier), new SqlParameter("@a", idAction));
+        return await r.ReadAsync(ct) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : 100_001;
+    }
+
+    /// <summary>Ferme l'etablissement : son ancien type (AEPM, ASM, AEC), l'instant, l'action de fin, l'etat CFE (M modifie, T transfere, F ferme) et sa destination.</summary>
+    private static async Task FermerEtablissementAsync(GesteEnCours geste, int dossier, int id, string type, int idAction, string etat, string? destination, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
+        var rang = await RangFermeAsync(geste, dossier, etat == "S" ? 0 : idAction, colonnes, ct);
+        var valeurs = Present(colonnes, new Dictionary<string, object?>
+        {
+            ["ETBLS_TYPE_ADRESSE"] = type switch { "SPM" => "ASM", "EPM" => "AEPM", _ => "AEC" }, ["ETBLS_SUPPRIME"] = true, ["ETBLS_SUPPRIM_DATE_FIN"] = geste.Maintenant, ["ETBLS_NUM_ORDRE"] = rang,
+            ["ETBLS_ID_ACTRC_FIN"] = idAction, ["ETBLS_ETAT_ETBLS_CFE"] = etat, ["ETBLS_DESTINATION_ETBLS_CFE"] = destination,
+        });
+        // Un secondaire modifie garde son rang (la rue renommee de 7007068).
+        if (etat == "M" && type is not ("SPM" or "EPM")) valeurs.Remove("ETBLS_NUM_ORDRE");
+        await MettreAJourAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", id, valeurs, ct);
+    }
+
+    /// <summary>L'activite recopiee pour l'etablissement qui remplace le ferme. Recue du guichet unique, elle ne reprend ni permanence, ni resume, ni lieu d'exercice (6992586, 7014028, 6982274) ; hors guichet, elle est gardee telle
+    /// quelle (7014068, 7029348). Le transfert du siege et une activite changee lui retirent la nature declaree avant (7004193, 6989879) ; une activite changee, son ancienne date de debut.</summary>
+    private static async Task<Dictionary<string, object?>> ActiviteRecopieeAsync(GesteEnCours geste, int? ancienne, bool inpi, bool civile, bool transfertSiege, Dictionary<string, object?> change, CancellationToken ct)
+    {
+        var changee = change.ContainsKey("ACTVT_ACTIVITE_DECLAREE");
+        var valeurs = new Dictionary<string, object?> { ["ACTVT_ETAT_INFO"] = "1" };
+        if (inpi) (valeurs["ACTVT_PERMANENTE"], valeurs["ACTVT_RESUME"], valeurs["ACTVT_AUTRE_NATURE"], valeurs["ACTVT_LIEU_EXERCICE_CFE"]) = (false, null, null, null);
+        // Hors guichet, le resume d'une societe commerciale est refait : ses 140 premiers caracteres (7026476, 7014068) ; pas celui d'une civile (7029348).
+        else if (!civile && (change.GetValueOrDefault("ACTVT_ACTIVITE_DECLAREE") as string ?? await ActiviteAsync(geste, ancienne, ct)) is { } declaree) valeurs["ACTVT_RESUME"] = declaree.Length > 140 ? declaree[..140] : declaree;
+        if (changee || (inpi && transfertSiege)) valeurs["ACTVT_NATURE_ACTIVITES"] = null;
+        if (changee) valeurs["ACTVT_DATE_DEBUT"] = null;
+        foreach (var (cle, valeur) in change) valeurs[cle] = valeur;
+        return Present(await EditionsV2.ColonnesAsync(geste, "v2.ACTIVITE", ct), valeurs);
+    }
+
+    /// <summary>Ce que la copie d'un etablissement ne reprend pas de l'ancien : son etat, et des reponses de l'ancienne formalite. Le siege n'a ni activite ni salaries a lui ; il est commercial, comme tout
+    /// etablissement qui n'est pas le principal d'une societe civile (6978350, 6984688, 7029348 : 0 ; EcrivainImmatriculation, meme regle).</summary>
+    private static Dictionary<string, object?> EtablissementNeuf(string type, bool civile)
+    {
+        var valeurs = new Dictionary<string, object?>
+        {
+            ["ETBLS_SUPPRIME"] = false, ["ETBLS_SUPPRIM_DATE_FIN"] = null, ["ETBLS_ID_ACTRC_FIN"] = null, ["ETBLS_ETAT_ETBLS_CFE"] = null, ["ETBLS_DESTINATION_ETBLS_CFE"] = null, ["ETBLS_ETAT_INFO"] = "1",
+            ["ETBLS_ADRESSE_IDEM"] = false, ["ETBLS_COMMERCIAL"] = !(civile && type == "EPM"), ["ETBLS_CODE_ADRESSE_BODACC"] = type is "SPM" or "EPM" ? null : "CPL", ["ETBLS_STATUT_LOCAL"] = null, ["ETBLS_ORIGINE_FONDS"] = "C",
+            ["ETBLS_DEJA_CONNU_TRANSFERT"] = false,
+        };
+        if (type == "SPM") (valeurs["ETBLS_ID_ACTVT"], valeurs["ETBLS_PRESENCE_SALARIE_OUI"], valeurs["ETBLS_PRESENCE_SALARIE_NON"], valeurs["ETBLS_ORIGINE_FONDS"]) = (null, false, false, null);
+        return valeurs;
+    }
+
+    private static Task MettreAJourAsync(GesteEnCours geste, string table, string colonneId, int id, IReadOnlyDictionary<string, object?> valeurs, CancellationToken ct)
+        => valeurs.Count == 0 ? Task.CompletedTask : geste.EcrireAsync($"UPDATE {table} SET {string.Join(", ", valeurs.Keys.Select((c, i) => $"{c} = @v{i}"))} WHERE {colonneId} = @id", ct,
+            [.. valeurs.Values.Select((v, i) => new SqlParameter($"@v{i}", v ?? DBNull.Value)), new SqlParameter("@id", id)]);
+
+    /// <summary>La copie d'un etablissement ferme, avec la modification : active, a son rang d'avant, son activite recopiee, l'action.</summary>
+    private static async Task<int> RecreerEtablissementAsync(GesteEnCours geste, int ancien, int? idActivite, bool inpi, bool civile, Dictionary<string, object?> activite, Dictionary<string, object?> remplace, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
+        var type = remplace.GetValueOrDefault("ETBLS_TYPE_ADRESSE") as string ?? "";
+        if (idActivite is { } a && type != "SPM" && colonnes.Contains("ETBLS_ID_ACTVT"))
+            remplace["ETBLS_ID_ACTVT"] = await CopierAsync(geste, "v2.ACTIVITE", "ACTVT_ID_ACTVT", a, await ActiviteRecopieeAsync(geste, a, inpi, civile, false, activite, ct), ct);
+        foreach (var (cle, valeur) in EtablissementNeuf(type, civile)) remplace.TryAdd(cle, valeur);
+        return await CopierAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", ancien, Present(colonnes, remplace), ct);
+    }
+
+    private static async Task<string?> ActiviteAsync(GesteEnCours geste, int? id, CancellationToken ct)
+    {
+        if (id is null || !await DemandeClotureeV2.ColonneAsync(geste, "v2.ACTIVITE", "ACTVT_ACTIVITE_DECLAREE", ct)) return null;
+        await using var r = await geste.LireAsync("SELECT CONVERT(varchar(max), ACTVT_ACTIVITE_DECLAREE) FROM v2.ACTIVITE WHERE ACTVT_ID_ACTVT = @i", ct, new SqlParameter("@i", id));
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : null;
+    }
+
+    /// <summary>L'activite de la societe : celle du dossier (ACTVT_ID_DSRCS).</summary>
+    private static async Task<int?> ActiviteDossierAsync(GesteEnCours geste, int dossier, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.ACTIVITE", "ACTVT_ID_DSRCS", ct)) return null;
+        await using var r = await geste.LireAsync("SELECT TOP (1) ACTVT_ID_ACTVT FROM v2.ACTIVITE WHERE ACTVT_ID_DSRCS = @d ORDER BY ACTVT_ID_ACTVT DESC", ct, new SqlParameter("@d", dossier));
+        return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
+    }
+
+    private static async Task<object?> ValeurEtablissementAsync(GesteEnCours geste, int id, string colonne, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.ETABLISSEMENT", colonne, ct)) return null;
+        await using var r = await geste.LireAsync($"SELECT {colonne} FROM v2.ETABLISSEMENT WHERE ETBLS_ID_ETBLS = @i", ct, new SqlParameter("@i", id));
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetValue(0) : null;
+    }
+
+    private static string Lu(object? valeur) => valeur is DateTime d ? $"{d:dd/MM/yyyy}" : (valeur as string)?.Trim() ?? "";
+
+    private static async Task EcrireEtablissementsAsync(GesteEnCours geste, DossierModifie dossier, int idAction, Societe s, DateTime effet, bool inpi, CancellationToken ct)
+    {
+        Task<string> Ligne(int? adresse) => adresse is { } a ? EcrivainImmatriculation.AdresseSurUneLigneAsync(geste, a, ct) : Task.FromResult("");
+        foreach (var l in s.Etablissements)
+        {
+            var actifs = await ActifsAsync(geste, dossier.Id, ct);
+            var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
+            int? adresse = l.Adresse is { } n ? await AdresseAsync(geste, n.Numero, n.TypeVoie, n.Voie, n.Complement, n.CodePostal, n.Commune, ct) : null;
+            if (l.Codes[0] is "OETSC" or "DACR")
+            {
+                var principal = l.Codes[0] == "DACR";
+                var siege = actifs.First(e => e.Type == "SPM");
+                var activite = await InsererAsync(geste, "v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(await EditionsV2.ColonnesAsync(geste, "v2.ACTIVITE", ct), new Dictionary<string, object?>
+                { ["ACTVT_ACTIVITE_DECLAREE"] = l.Activite, ["ACTVT_ACTIVITE_AMBULANTE"] = false, ["ACTVT_ACTIVITE_FORAINE"] = false, ["ACTVT_ACTIVITE_REGLEMENTEE"] = false, ["ACTVT_PERMANENTE"] = false, ["ACTVT_SAISONNIERE"] = false, ["ACTVT_ETAT_INFO"] = "1", ["ACTVT_CODE_NAF"] = NulSiVide(l.Naf), ["ACTVT_NATURE_ACTIVITES"] = NulSiVide(l.Nature) }), ct);
+                adresse ??= siege.IdAdresse;
+                await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(colonnes, new Dictionary<string, object?>
+                {
+                    ["ETBLS_ID_DSRCS"] = dossier.Id, ["ETBLS_ID_ADRBS"] = adresse, ["ETBLS_ID_ACTVT"] = activite, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_TYPE_ADRESSE"] = principal ? "EPM" : "EC",
+                    ["ETBLS_NUM_ORDRE"] = principal ? 1 : await RangOuvertAsync(geste, dossier.Id, ct), ["ETBLS_DATE_DEBUT"] = l.Debut ?? effet, ["ETBLS_NIC"] = l.Nic.Length > 0 ? l.Nic : principal ? NulSiVide(siege.Nic) : null,
+                    ["ETBLS_ENSEIGNE"] = NulSiVide(l.Enseigne), ["ETBLS_NOM_COMMERCIAL"] = NulSiVide(l.NomCommercial), ["ETBLS_ORIGINE_FONDS"] = "C", ["ETBLS_MODE_EXPLOITATION"] = "D",
+                    ["ETBLS_ETAT_ETBLS_CFE"] = "O", ["ETBLS_CATEGORIE_ETBLS_CFE"] = principal ? "SEP" : "ES", ["ETBLS_ETAT_INFO"] = "1", ["ETBLS_SUPPRIME"] = false,
+                    ["ETBLS_DEJA_CONNU_TRANSFERT"] = principal, ["ETBLS_ACTIVITE_IDEM"] = false, ["ETBLS_ADRESSE_IDEM"] = false, ["ETBLS_COMMERCIAL"] = !(principal && dossier.Civile), ["ETBLS_CODE_GREFFE"] = await BodaccV2.CodeGreffeAsync(geste, ct), ["ETBLS_PERMANENT"] = true,
+                    ["ETBLS_CODE_ADRESSE_BODACC"] = principal ? null : "CPL", ["ETBLS_1ER_OUVERT_EN_FRANCE"] = false,
+                }), ct);
+                if (principal)
+                {
+                    await geste.EcrireAsync("UPDATE rcs.Dossier SET EstSansActivite = 0 WHERE Id = @d", ct, new SqlParameter("@d", dossier.Id));
+                    s.Publie = (l.Activite, l.Debut ?? effet, NulSiVide(l.NomCommercial));
+                    s.EtablissementTouche = true;
+                }
+                s.Jeton(l.Codes[0], principal ? "[ADR_PRI]" : "[ADR_ETAB_MOD]", await Ligne(adresse));
+                continue;
+            }
+            var vise = l.Codes[0] == "TSSM" ? actifs.First(e => e.Type == "SPM") : Designer(actifs, l.Designation)[0];
+            var (ancienneAdresse, ancienneActivite) = (vise.IdAdresse, await ActiviteAsync(geste, vise.IdActivite, ct));
+            foreach (var code in l.Codes)
+                switch (code)
+                {
+                    case "AACT" or "SACT" or "AACTS":
+                        s.Jeton(code, "[ACTIVITE_ANC]", ancienneActivite ?? ""); s.Jeton(code, "[ACTIVITE]", l.Activite);
+                        s.Jeton(code, "[ADR_ETAB_MOD]", await Ligne(ancienneAdresse));
+                        if (vise.Type == "EPM") s.Publie.Activite = l.Activite;
+                        break;
+                    case "ENSE":
+                        s.Jeton(code, "[ADR_ETAB_MOD]", await Ligne(ancienneAdresse)); s.Jeton(code, "[ENSEIGNE_ANC]", Lu(await ValeurEtablissementAsync(geste, vise.Id, "ETBLS_ENSEIGNE", ct)));
+                        s.Jeton(code, "[ENSEIGNE]", l.Enseigne == Retiree ? "" : l.Enseigne);
+                        break;
+                    case "NOCOM" or "SNCOM":
+                        s.Jeton(code, "[ADR_ETAB_MOD]", await Ligne(ancienneAdresse)); s.Jeton(code, "[NOM_COMM_ANC]", Lu(await ValeurEtablissementAsync(geste, vise.Id, "ETBLS_NOM_COMMERCIAL", ct)));
+                        s.Jeton(code, "[NOM_COMM]", l.NomCommercial == Retiree ? "" : l.NomCommercial);
+                        break;
+                    case "MDDA":
+                        s.Jeton(code, "[DATE_ACTIVITE_ANC]", Lu(await ValeurEtablissementAsync(geste, vise.Id, "ETBLS_DATE_DEBUT", ct))); s.Jeton(code, "[DATE_ACTIVITE]", $"{l.Debut:dd/MM/yyyy}");
+                        if (vise.Type == "EPM") s.Publie.Debut = l.Debut;
+                        break;
+                    case "RUE":
+                        s.Jeton(code, "[ADR_ETAB_MOD_ANC]", await Ligne(ancienneAdresse)); s.Jeton(code, "[ADR_ETAB_MOD]", await Ligne(adresse));
+                        break;
+                    case "TETS":
+                        s.Jeton(code, "[IS_PR]", vise.Type == "EPM" ? " principal" : ""); s.Jeton(code, "[ADR_ETAB_TRAN_ANC]", await Ligne(ancienneAdresse)); s.Jeton(code, "[ADR_ETAB_TRAN]", await Ligne(adresse));
+                        break;
+                    case "TSSM":
+                        s.Jeton(code, "[ADR_SIEGE_ANC]", await Ligne(ancienneAdresse)); s.Jeton(code, "[ADR_SIEGE]", await Ligne(adresse));
+                        s.NouveauSiege = adresse;
+                        break;
+                    case "FETS":
+                        s.Jeton(code, "[ADR_ETAB_FERME]", await Ligne(ancienneAdresse));
+                        break;
+                }
+            if (l.Codes[0] == "FETS") { await FermerEtablissementAsync(geste, dossier.Id, vise.Id, vise.Type, idAction, "F", "F", ct); continue; }
+            if (vise.Type == "EPM") s.EtablissementTouche = true;
+            var remplace = Present(colonnes, new Dictionary<string, object?> { ["ETBLS_ID_ACTRC"] = idAction });
+            if (adresse is not null) remplace["ETBLS_ID_ADRBS"] = adresse;
+            if (l.Nic.Length > 0) remplace["ETBLS_NIC"] = l.Nic;
+            if (l.Enseigne.Length > 0) remplace["ETBLS_ENSEIGNE"] = l.Enseigne == Retiree ? null : l.Enseigne;
+            if (l.Codes.Contains("SNCOM") || l.NomCommercial.Length > 0) remplace["ETBLS_NOM_COMMERCIAL"] = l.NomCommercial is "" or Retiree ? null : l.NomCommercial;
+            if (l.Debut is { } debut) remplace["ETBLS_DATE_DEBUT"] = debut;
+            var transfere = l.Codes.Any(c => c is "TETS" or "TSSM");
+            // Le siege et le principal reunis se separent : le principal devient « EP », le siege « S » (7004193, 6980765, 6982274).
+            if (transfere && vise.Type is "SPM" or "EPM") remplace["ETBLS_CATEGORIE_ETBLS_CFE"] = vise.Type == "SPM" ? "S" : "EP";
+            if (l.Codes.Contains("TETS")) (remplace["ETBLS_DEJA_CONNU_TRANSFERT"], remplace["ETBLS_ACTIVITE_IDEM"]) = (true, false);
+            remplace = Present(colonnes, remplace);
+            var changeActivite = new Dictionary<string, object?>();
+            if (l.Codes.Any(c => c is "AACT" or "SACT" or "AACTS")) changeActivite["ACTVT_ACTIVITE_DECLAREE"] = l.Activite;
+            // « La même activité que la société » : relu quand l'activité change, l'objet social (celle du dossier) compris (6989879 oui, 7028266 non).
+            if (vise.Type == "EPM" && changeActivite.Count > 0 && colonnes.Contains("ETBLS_ACTIVITE_IDEM")) remplace["ETBLS_ACTIVITE_IDEM"] = l.Activite == await ActiviteAsync(geste, await ActiviteDossierAsync(geste, dossier.Id, ct), ct);
+            if (l.Naf.Length > 0) changeActivite["ACTVT_CODE_NAF"] = l.Naf;
+            if (l.Nature.Length > 0) changeActivite["ACTVT_NATURE_ACTIVITES"] = l.Nature;
+            // L'etablissement que cette modification vient de creer (le siege transfere dans le meme geste) se corrige sur place.
+            if (vise.IdAction == idAction)
+            {
+                await MettreAJourAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", vise.Id, Present(colonnes, remplace), ct);
+                if (vise.IdActivite is { } sienne)
+                    await MettreAJourAsync(geste, "v2.ACTIVITE", "ACTVT_ID_ACTVT", sienne, changeActivite, ct);
+                continue;
+            }
+            // Une rue renommee l'est aussi pour le siege quand il est a la meme adresse que le principal, et l'inverse.
+            var ensemble = l.Codes.Contains("RUE") ? actifs.Where(e => e.Id == vise.Id || (e.IdAdresse == vise.IdAdresse && e.Type is "SPM" or "EPM" && vise.Type is "SPM" or "EPM" && e.IdAdresse == vise.IdAdresse)).ToList() : [vise];
+            // Le principal transfere la ou la societe a deja un secondaire (son NIC est saisi) prend sa place : ce secondaire est supprime (6982274).
+            var absorbe = l.Codes.Contains("TETS") && l.Nic.Length > 0 ? actifs.FirstOrDefault(e => e.Id != vise.Id && e.Type is not ("SPM" or "EPM") && e.Nic == l.Nic) : null;
+            foreach (var e in ensemble)
+            {
+                var garde = e.Type is "SPM" or "EPM" ? 1 : await ValeurEtablissementAsync(geste, e.Id, "ETBLS_NUM_ORDRE", ct) ?? await RangOuvertAsync(geste, dossier.Id, ct);
+                await FermerEtablissementAsync(geste, dossier.Id, e.Id, e.Type, idAction, transfere ? "T" : "M", !transfere ? null : absorbe is null ? "F" : "SI", ct);
+                if (absorbe is not null) await FermerEtablissementAsync(geste, dossier.Id, absorbe.Id, absorbe.Type, idAction, "S", null, ct);
+                var rang = Present(colonnes, new Dictionary<string, object?> { ["ETBLS_TYPE_ADRESSE"] = e.Type, ["ETBLS_NUM_ORDRE"] = garde });
+                foreach (var (cle, valeur) in remplace) if (e.Id == vise.Id || cle is "ETBLS_ID_ADRBS" or "ETBLS_ID_ACTRC") rang[cle] = valeur;
+                await RecreerEtablissementAsync(geste, e.Id, e.IdActivite, inpi, dossier.Civile, e.Id == vise.Id ? changeActivite : [], rang, ct);
+            }
+        }
+    }
+
+    /// <summary>Le rang suivant des etablissements ouverts du dossier (le principal 1, les secondaires 2, 3...).</summary>
+    private static async Task<int> RangOuvertAsync(GesteEnCours geste, int dossier, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.ETABLISSEMENT", "ETBLS_NUM_ORDRE", ct)) return 2;
+        await using var r = await geste.LireAsync("SELECT ISNULL(MAX(ETBLS_NUM_ORDRE), 1) + 1 FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @d AND ETBLS_NUM_ORDRE < 100000 AND ISNULL(ETBLS_SUPPRIME, 0) = 0", ct, new SqlParameter("@d", dossier));
+        return await r.ReadAsync(ct) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : 2;
+    }
+
+    /// <summary>La forme, l'objet, le sigle, l'exercice, la duree, l'associe unique, la transmission du patrimoine, la mention d'office rapportee : l'inscrit PM, l'activite du dossier,
+    /// son premier exercice et son etat ; puis les adresses confidentielles, une fois les dirigeants ecrits.</summary>
+    private static async Task EcrireSocieteAsync(GesteEnCours geste, DossierModifie dossier, int idAction, Societe s, IReadOnlyCollection<string> codes, DateTime effet, DateTime effetOccultation, DateTime jour, bool inpi, CancellationToken ct)
+    {
+        var pm = await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct);
+        var idInscrit = (await DissolutionAsync(geste, dossier.Id, ct)).IdInscrit;
+        async Task<object?> InscritAsync(string colonne)
+        {
+            if (idInscrit is null || !pm.Contains(colonne)) return null;
+            await using var r = await geste.LireAsync($"SELECT {colonne} FROM v2.INSCRIT_PM WHERE INSPM_ID_INSPM = @i", ct, new SqlParameter("@i", idInscrit));
+            return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetValue(0) : null;
+        }
+        var valeurs = new Dictionary<string, object?>();
+        if (s.Forme.Length > 0)
+        {
+            var ancienne = Lu(await InscritAsync("INSPM_FORME_JURIDIQUE_UTI"));
+            (valeurs["INSPM_FORME_JURIDIQUE_UTI"], valeurs["INSPM_FORME_JURIDIQUE_UTI_2"]) = (s.Forme, ancienne);
+            s.Jeton("FORM", "[FORM_JURI_ANC]", await DeveloppeAsync(geste, "ref.FormeJuridique", ancienne, ct)); s.Jeton("FORM", "[FORM_JURI]", await DeveloppeAsync(geste, "ref.FormeJuridique", s.Forme, ct));
+        }
+        if (s.Sigle.Length > 0)
+        {
+            var ancien = Lu(await InscritAsync("INSPM_SIGLE"));
+            var nouveau = s.Sigle == Retiree ? "" : s.Sigle;
+            (valeurs["INSPM_SIGLE"], valeurs["INSPM_SIGLE_ANC"]) = (NulSiVide(nouveau), NulSiVide(ancien));
+            s.Jeton("SIGL", "[SIGLE_ANC]", ancien); s.Jeton("SIGL", "[SIGLE]", nouveau);
+        }
+        if (s.Cloture.Length > 0)
+        {
+            static string EnLettres(string jjmm) => DateTime.TryParseExact(jjmm + "2024", "ddMMyyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d.ToString("dd MMMM", CultureInfo.GetCultureInfo("fr-FR")) : "";
+            s.Jeton("EXER", "[DATE_EXER_ANC]", EnLettres(Lu(await InscritAsync("INSPM_CLOTURE_STATUTAIRE")))); s.Jeton("EXER", "[DATE_EXER]", EnLettres(s.Cloture));
+            valeurs["INSPM_CLOTURE_STATUTAIRE"] = s.Cloture;
+        }
+        if (s.Expiration is { } expiration) { valeurs["INSPM_EXPIRATION_PM"] = expiration; s.Jeton("DURE", "[DATE_EXPIRATION]", $"{expiration:dd/MM/yyyy}"); }
+        if (codes.Contains("RLUNI")) valeurs["INSPM_ASSOCIE_UNIQUE"] = true;
+        if (codes.Contains("UNIRL")) valeurs["INSPM_ASSOCIE_UNIQUE"] = false;
+        if (s.Tupa is { } t)
+        {
+            (valeurs["INSPM_DATE_DISSOLUTION"], valeurs["INSPM_DATE_FORMALITE_DISSOLUTION"], valeurs["INSPM_JOURNAL_ANNONCES"], valeurs["INSPM_DISSO_JAL_DATE"], valeurs["INSPM_FUSION_SCISSION_CFE"]) =
+                (effet, jour, t.Journal, t.Parution, "T");
+            var adresse = await AdresseAsync(geste, t.Adresse.Numero, t.Adresse.TypeVoie, t.Adresse.Voie, t.Adresse.Complement, t.Adresse.CodePostal, t.Adresse.Commune, ct);
+            if (await DemandeClotureeV2.TableAsync(geste, "v2.ENTOURAGE", ct))
+                await InsererAsync(geste, "v2.ENTOURAGE", "ENTRG_ID_ENTRG", Present(await EditionsV2.ColonnesAsync(geste, "v2.ENTOURAGE", ct), new Dictionary<string, object?>
+                {
+                    ["ENTRG_ID_INSPM"] = idInscrit, ["ENTRG_ID_ADRBS"] = adresse, ["ENTRG_ROLE_ENTOURAGE"] = "ASU", ["ENTRG_NUM_ORDRE"] = 1, ["ENTRG_DATE_ENTOURAGE"] = t.Depuis ?? effet, ["ENTRG_SENS_DATE_ENTOURAGE"] = "R", ["ENTRG_CIVILITE"] = "PM", ["ENTRG_DENOMINATION"] = t.Denomination,
+                    ["ENTRG_FORME_JURIDIQUE_UTI"] = t.Forme, ["ENTRG_NUM_SIREN"] = t.Siren, ["ENTRG_CODE_GREFFE"] = t.Greffe, ["ENTRG_ETAT_INFO"] = "1", ["ENTRG_NON_INSCRIT"] = false,
+                    ["ENTRG_MODIF_DIRIGEANT_CFE"] = "N", ["ENTRG_ENGAGE_STE_SEUL"] = false, ["ENTRG_ENGAGE_STE_CONJ"] = false, ["ENTRG_SUPPRIME"] = false,
+                }), ct);
+            var siren = t.Siren is { Length: 9 } n ? $", {n[..3]} {n[3..6]} {n[6..]}" : "";
+            var greffe = "";
+            if (t.Greffe is { } g && await DemandeClotureeV2.ColonneAsync(geste, "ref.Greffe", "Libelle", ct))
+                await using (var r = await geste.LireAsync("SELECT Libelle FROM ref.Greffe WHERE Code = @c", ct, new SqlParameter("@c", g)))
+                    greffe = await r.ReadAsync(ct) ? $" RCS {FormeLigne.Texte(r, "Libelle").Trim()}" : "";
+            s.Jeton("TUPA", "[ACTIONNAIRE/ASSOCIE]", $"l'associé unique {t.Denomination} {await EcrivainImmatriculation.AdresseSurUneLigneAsync(geste, adresse, ct)}{siren}{greffe}");
+            s.Jeton("TUPA", "[JAL_DISSOLUTION]", await JournalEcritAsync(geste, t.Journal, t.Parution, ct));
+            await geste.EcrireAsync("UPDATE rcs.Dossier SET EtatDossier = '3' WHERE Id = @d", ct, new SqlParameter("@d", dossier.Id));
+        }
+        if (idInscrit is { } inscrit) await MettreAJourAsync(geste, "v2.INSCRIT_PM", "INSPM_ID_INSPM", inscrit, Present(pm, valeurs), ct);
+
+        // L'objet social : l'activite du DOSSIER (ACTVT_ID_DSRCS), modifiee sur place.
+        if (s.Objet.Length > 0 && await DemandeClotureeV2.ColonneAsync(geste, "v2.ACTIVITE", "ACTVT_ID_DSRCS", ct))
+        {
+            var sienne = await ActiviteDossierAsync(geste, dossier.Id, ct);
+            s.Jeton("MACTM", "[ACT_PRI_ANC]", await ActiviteAsync(geste, sienne, ct) ?? ""); s.Jeton("MACTM", "[ACT_PRI]", s.Objet);
+            var objet = new Dictionary<string, object?> { ["ACTVT_ACTIVITE_DECLAREE"] = s.Objet };
+            if (sienne is { } a) await MettreAJourAsync(geste, "v2.ACTIVITE", "ACTVT_ID_ACTVT", a, objet, ct);
+            else
+            {
+                objet["ACTVT_ID_DSRCS"] = dossier.Id;
+                await InsererAsync(geste, "v2.ACTIVITE", "ACTVT_ID_ACTVT", objet, ct);
+            }
+        }
+
+        // PEXE : le premier exercice, sa cloture prorogee ; l'assemblee six mois apres, le depot un mois plus tard, deux par l'INPI (exercice 631740 de RIG_DEV).
+        if (s.PremierExercice is { } cloture && await DemandeClotureeV2.TableAsync(geste, "rcs.Exercice", ct))
+        {
+            static DateTime FinDeMois(DateTime d, int mois) => new DateTime(d.Year, d.Month, 1).AddMonths(mois + 1).AddDays(-1);
+            await geste.EcrireAsync("""
+                UPDATE rcs.Exercice SET DateCloture = @c, EstClotureDerogatoire = 1, DateLimiteAssemblee = @a, DateLimiteDepot = @l
+                WHERE Id = (SELECT TOP (1) Id FROM rcs.Exercice WHERE IdDossier = @d ORDER BY DateCloture, Id)
+                """, ct, new SqlParameter("@c", cloture), new SqlParameter("@a", FinDeMois(cloture, 6)), new SqlParameter("@l", FinDeMois(cloture, inpi ? 8 : 7)), new SqlParameter("@d", dossier.Id));
+        }
+
+        // La mention d'office rapportee (MORCA la cessation, MORAP la radiation) et la reprise d'activite (REPAC) : le dossier redevient actif, son principal ferme rouvre.
+        if (codes.FirstOrDefault(c => c is "MORCA" or "MORAP" or "REPAC") is { } reprise)
+        {
+            await geste.EcrireAsync($"UPDATE rcs.Dossier SET EtatDossier = '1', DateCessation = NULL, DateFormaliteCessation = NULL{(reprise == "MORAP" ? ", DateRadiation = NULL" : "")} WHERE Id = @d", ct, new SqlParameter("@d", dossier.Id));
+            if ((await ActifsAsync(geste, dossier.Id, ct)).All(e => e.Type != "EPM"))
+            {
+                (int Id, int? Activite)? dernier = null;
+                await using (var r = await geste.LireAsync("SELECT TOP (1) ETBLS_ID_ETBLS, ETBLS_ID_ACTVT FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @d AND ETBLS_TYPE_ADRESSE = 'AEPM' ORDER BY ETBLS_ID_ETBLS DESC", ct, new SqlParameter("@d", dossier.Id)))
+                    if (await r.ReadAsync(ct)) dernier = (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1));
+                if (dernier is { } f)
+                    await RecreerEtablissementAsync(geste, f.Id, f.Activite, inpi, dossier.Civile, [], Present(await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct),
+                        new Dictionary<string, object?> { ["ETBLS_TYPE_ADRESSE"] = "EPM", ["ETBLS_NUM_ORDRE"] = 1, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_ETAT_ETBLS_CFE"] = "O", ["ETBLS_DEJA_CONNU_TRANSFERT"] = true, ["ETBLS_DATE_CES_EMPLOI_SALARIE"] = null }), ct);
+            }
+        }
+
+        // OCDOM : l'adresse confidentielle du dirigeant, y compris celui qui vient d'arriver ; il n'est « M » que si rien d'autre ne le change.
+        if (s.Occultes.Count > 0 && await DemandeClotureeV2.ColonneAsync(geste, "v2.DIRIGEANT", "DRGNT_ADRESSE_OCCULTEE", ct))
+        {
+            var texte = "";
+            var nouvelles = new HashSet<int>();
+            await using (var r = await geste.LireAsync("SELECT DRGNT_ID_DRGNT FROM v2.DIRIGEANT WHERE DRGNT_ID_DSRCS = @d AND DRGNT_ID_ACTRC = @a AND DRGNT_MODIF_DIRIGEANT_CFE = 'Z'", ct, new SqlParameter("@d", dossier.Id), new SqlParameter("@a", idAction)))
+                while (await r.ReadAsync(ct)) nouvelles.Add(r.GetInt32(0));
+            foreach (var (fonction, nom, prenoms) in s.Occultes)
+                foreach (var d in (await DirigeantsAsync(geste, dossier.Id, fonction, nom, ct)).Where(d => prenoms.Length == 0 || string.Equals(d.Prenoms, prenoms, StringComparison.OrdinalIgnoreCase)))
+                {
+                    await geste.EcrireAsync("""
+                        UPDATE v2.DIRIGEANT SET DRGNT_ADRESSE_OCCULTEE = 1, DRGNT_MODIF_DIRIGEANT_CFE = CASE WHEN DRGNT_ID_ACTRC = @a THEN DRGNT_MODIF_DIRIGEANT_CFE ELSE 'M' END,
+                               DRGNT_DATE_EFFET_MODIF = CASE WHEN DRGNT_ID_ACTRC = @a THEN DRGNT_DATE_EFFET_MODIF ELSE @e END, DRGNT_ID_ACTRC = @a WHERE DRGNT_ID_DRGNT = @i
+                        """, ct, new SqlParameter("@a", idAction), new SqlParameter("@e", effetOccultation), new SqlParameter("@i", d.Id));
+                    // Celui qui change de fonction dans la meme modification a deux lignes au dossier, l'ancienne et la nouvelle : RIG v2 l'ecrit deux fois (6960744).
+                    var fois = nouvelles.Contains(d.Id) ? 2 : 1;
+                    texte += string.Concat(Enumerable.Repeat($"\r\nOccultation de l'adresse du dirigeant {d.Prenoms} {d.NomUsage ?? d.Patronyme}", fois));
+                }
+            s.Jeton("OCDOM", "[TEXTE_OCCULTATION]", texte);
+        }
+    }
+
+    /// <summary>La phrase du descriptif BODACC d'un evenement de ce fichier ; null s'il n'est pas publie (DescriptifBodacc, ULT_GERBODIMR.cls:605).</summary>
+    private static string? Descriptif(string code, Societe s) => code switch
+    {
+        "FORM" => "Modification de la forme juridique.", "SIGL" => "Modification du sigle.", "TSSM" => "Nouveau siège.", "DACR" => "Mise en activité de la société.",
+        "AACT" or "SACT" when s.Etablissements.Any(l => l.Codes.Contains(code) && l.Designation.Trim().ToLowerInvariant() is "" or "principal") => "Modification de l'activité.",
+        "MDDA" => "Modification de la date de début d'activité.", "REPAC" => "Reprise de l'activité après suspension.",
+        "TUPA" => "Dissolution sans liquidation de la société, décision de l'associé unique. Les créanciers peuvent faire opposition dans les 30 jours du présent avis.",
+        _ => null,
+    };
+}

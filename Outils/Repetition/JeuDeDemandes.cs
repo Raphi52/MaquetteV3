@@ -1,0 +1,46 @@
+using Microsoft.Data.SqlClient;
+using RigV3.Base;
+using RigV3.Outils.Copie;
+using RigV3.Serveur.Import;
+
+namespace RigV3.Repetition;
+
+/// <summary>
+/// UN JEU DE DEV A SOI, AVEC DE VRAIES DEMANDES DU REGISTRE ENTIERES (lot 1 du plan-30d57fd7, 23/12/2026) : ce que « rejouer-formalite » exige. Le jeu
+/// partage est une copie reduite : les demandes qu'on veut rejouer n'y sont pas, ou sans leur facture, leurs editions ni leur annonce, et la comparaison les
+/// disait « non comparees ». Ici : les trois bases du jeu partage dupliquees (<see cref="RestaurerAsync"/>), puis chaque demande nommee avec son dossier
+/// entier, sa facture, ses editions, son depot, son annonce et ses arrivees, lus dans la base V2 (SELECT seul, CompleterCopie.cs), et le registre
+/// reimporte de la copie completee. Rejoue avec d'autres demandes, il les ajoute au meme jeu. Le jeu partage n'est que lu.
+/// </summary>
+public static partial class JeuDeCopie
+{
+    public static async Task<DonneesDev> DemandesAsync(DonneesDev partage, IReadOnlyCollection<int> demandes, string source, string? accord, string fichier, TextWriter sortie, CancellationToken ct)
+    {
+        void Noter(string ligne) => sortie.WriteLine($"{DateTime.Now:HH:mm:ss} {ligne}");
+        var jeu = PreparationDonneesDev.Lire(fichier) ?? await RestaurerAsync(partage, "Jeu a part pour rejouer des demandes", fichier, Noter, ct);
+        var elargissement = PreparationDonneesDev.Elargissement with { ReferencesEntieres = false, Cas = PreparationDonneesDev.DemandesEntieres(demandes), Grappes = [] };
+        var bilan = await CompleterCopie.CompleterAsync(new OptionsCompleter
+        {
+            Source = source, Accord = accord, Copie = Chaine(jeu.Copie), BaseV3 = Chaine(jeu.BaseV3), Elargir = elargissement, Sortie = sortie,
+        }, ct);
+        Noter(bilan is null ? "ces demandes y sont deja" : $"{bilan.Copie} lignes ajoutees a la copie, {bilan.V3} a la base V3, {bilan.Refusees} rejetees");
+        foreach (var n in bilan?.Notes ?? []) Noter("  note : " + n);
+        // Rien de neuf au registre (des tarifs seuls) : rien a reimporter. Un jeu ou l'on a deja rejoue porte des lignes de la V3 : de nouvelles demandes se prennent dans un jeu neuf.
+        if (bilan?.Tables.Any(t => t.Copie > 0 && Registre.Tables.Any(r => r.V2 == t.Table)) != true && await DejaImporteAsync(jeu, ct)) return jeu;
+        // Les tables du modele neuf (rcs.*) ne se completent pas ligne a ligne : leur domaine se reimporte de la copie.
+        var import = await MoteurImport.ImporterAsync(new OptionsImport(Chaine(jeu.Copie), Chaine(jeu.BaseV3)) { Refaire = true, Domaines = [Registre.Schema], Suivre = m => Noter("  import : " + m) }, ct);
+        foreach (var e in import.Ecarts.Take(20)) Noter("  ecart : " + e.Texte);
+        if (import.Etat != "Fini") throw new InvalidOperationException($"registre non reimporte ({import.Etat}) : {import.Motif}");
+        return jeu;
+    }
+
+    /// <summary>Le registre de ce jeu a ete reimporte depuis sa copie : un import termine lance par cet outil.</summary>
+    private static async Task<bool> DejaImporteAsync(DonneesDev jeu, CancellationToken ct)
+    {
+        await using var cn = new SqlConnection(Chaine(jeu.BaseV3));
+        await cn.OpenAsync(ct);
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM imp.Import WHERE EstRefait = 1 AND Etat = N'Fini' AND BaseV2 = @b", cn);
+        cmd.Parameters.AddWithValue("@b", jeu.Copie);
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture) > 0;
+    }
+}

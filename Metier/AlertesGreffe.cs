@@ -93,33 +93,36 @@ public static class CatalogueAlertes
 
     /// <summary>Les types declares par le metier. Une entree sans Code est une
     /// alerte que la feuille marque « a creer » : elle n'existe pas encore en
-    /// base, mais elle a deja sa place et sa destination.</summary>
+    /// base, mais elle a deja sa place et sa destination.
+    /// Au clic, RIG v2 ouvre le processus de DESCALRT_PROCESSUS, ou la liste des demandes quand il est vide (FORM_ACCUEIL._ExecuteAlerte ;
+    /// COMMUN_RIG.dbo.DESCRIPTION_ALERTE, lu le 23/12/2026) ; la V3 fait de meme, ou mene a l'ecran metier qui traite ces lignes. « Sans
+    /// ecran en V3 » : ce processus n'y est pas repris, le clic ouvre un ecran voisin qui ne montre pas ces lignes.</summary>
     public static readonly TypeAlerte[] Types =
     [
-        new(243, "DAS : Formalites IMR a numeriser",                 Arrivees,      "PROC_ACTES_NUM", "les actes a numeriser"),  // cible approximative : ecran PROC_NUM absent de la maquette
+        new(243, "DAS : Formalites IMR a numeriser",                 Arrivees,      "PROC_DEMANDE",         "les demandes"),
         new(236, "DAS qualifies a traiter",                          Arrivees,      "PROC_DAS", "les actes deposes"),
         new(245, "Formalites IMR numerisees et reclamees a traiter",  Arrivees,      "PROC_DEMANDE",         "les demandes"),
         new(235, "Formalites IMR qualifiees a traiter",              Arrivees,      "PROC_DEMANDE",         "les demandes"),
 
         new(270, "Formalites",                                       Formalites,    "PROC_DEMANDE",         "les demandes"),
         new(216, "Formalites (sans evenements)",                     Formalites,    "PROC_DEMANDE",         "les demandes"),
-        new(282, "Formalites d'occultation d'adresse",               Formalites,    "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_DJ_OCCULTATIONS absent de la maquette
-        new(217, "Regularisations",                                  Formalites,    "PROC_TACHES_LOT", "le traitement en lot"),  // cible approximative : ecran PROC_RELANCELOT absent de la maquette
-        new(null, "Regularisations d'occultation d'adresse",         Formalites,    "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_DJ_OCCULTATIONS absent de la maquette
+        new(282, "Formalites d'occultation d'adresse",               Formalites,    "PROC_DEMANDE",         "les demandes"),
+        new(217, "Regularisations",                                  Formalites,    "PROC_DEMANDE",         "les demandes"),
+        new(null, "Regularisations d'occultation d'adresse",         Formalites,    "PROC_DEMANDE",         "les demandes"),
         new(251, "Reclamations payees sur site local",               Formalites,    "PROC_ENCAISS",         "les encaissements"),
-        new(33,  "En reclamations > 15 jours",                       Formalites,    "PROC_TACHES_LOT", "le traitement en lot"),  // cible approximative : ecran PROC_RELANCELOT absent de la maquette
+        new(33,  "En reclamations > 15 jours",                       Formalites,    "PROC_DEMANDE",         "les demandes"),
         new(231, "Radiations d'office 90P issus des AVISIR",         Formalites,    "PROC_ARCHIRAD",        "les radiations"),
         new(165, "Attentes d'agrement > 25 jours",                   Formalites,    "PROC_DEMANDE",         "les demandes"),
 
         new(37,  "Notifications inter Greffes",                      Notifications, "PROC_VNOTIF", "les notifications"),
         new(63,  "Notifications rejetees ou en erreur",              Notifications, "PROC_VNOTIF", "les notifications"),
         new(191, "BRIS en attente",                                  Notifications, "PROC_VNOTIF", "les notifications"),
-        new(null, "Notifications en reclamations > 15 jours",        Notifications, "PROC_TACHES_LOT", "le traitement en lot"),  // cible approximative : ecran PROC_RELANCELOT absent de la maquette
+        new(null, "Notifications en reclamations > 15 jours",        Notifications, "PROC_DEMANDE",         "les demandes"),
 
         new(261, "Depot d'actes de societes",                        Das,           "PROC_DAS", "les actes deposes"),
         new(181, "Regularisations DAS",                              Das,           "PROC_DAS", "les actes deposes"),
-        new(null, "DAS en reclamations > 15 jours",                  Das,           "PROC_TACHES_LOT", "le traitement en lot"),  // cible approximative : ecran PROC_RELANCELOT absent de la maquette
-        new(190, "Commandes WEB en attente de numerisation",         Das,           "PROC_ACTES_NUM", "les actes a numeriser"),  // cible approximative : ecran PROC_NUM absent de la maquette
+        new(null, "DAS en reclamations > 15 jours",                  Das,           "PROC_DEMANDE",         "les demandes"),
+        new(190, "Commandes WEB en attente de numerisation",         Das,           "PROC_ACTREJ_CMD_WEB",  "les actes web non transmis"),
         new(213, "Actes non numerises",                              Das,           "PROC_ACTES_NUM",       "les actes a numeriser"),
 
         new(36,  "Depot des comptes annuels",                        Dca,           "PROC_DCA", "les comptes annuels"),
@@ -129,14 +132,14 @@ public static class CatalogueAlertes
         new(212, "Bilans non numerises",                             Dca,           "PROC_REJETS_BILANS", "les bilans en rejet"),
 
         new(185, "Rejets actes deposes Infogreffe",                  Corrections,   "PROC_ACTREJ", "les actes rejetes"),
-        new(31,  "Rejets BODACC RCS",                                Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_GESTBOD absent de la maquette
+        new(31,  "Rejets BODACC RCS",                                Corrections,   "PROC_DEMANDE", "les demandes"),  // sans ecran en V3 : RIG v2 ouvre BODREJ
         new(30,  "Rejets casier judiciaire",                         Corrections,   "PROC_CJRECT", "la correction du casier judiciaire"),
-        new(32,  "Rejets Kbis Infogreffe",                           Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_CJUDINFOG absent de la maquette
-        new(127, "Controle qualite rejets Bodacc RCS",               Corrections,   "PROC_CONTROLE_VIDIGED", "le controle des saisies"),  // cible approximative : ecran PROC_CORDJRCS absent de la maquette
+        new(32,  "Rejets Kbis Infogreffe",                           Corrections,   "PROC_DEMANDE", "les demandes"),  // sans ecran en V3 : RIG v2 ouvre VKREJ
+        new(127, "Controle qualite rejets Bodacc RCS",               Corrections,   "PROC_CONTROLE_VIDIGED", "le controle des saisies"),  // sans ecran en V3 : RIG v2 ouvre SURVBOD
         new(223, "RBE reprise d'historique - REPRIPM a valider",     Corrections,   "PROC_REPRIPM", "les reprises de personnes morales"),
 
-        new(35,  "Condition suspensive d'immatriculation au RM > 25 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_SURVMES absent de la maquette
-        new(279, "Condition suspensive d'immatriculation au RM > 30 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_SURVMES absent de la maquette
+        new(35,  "Condition suspensive d'immatriculation au RM > 25 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // sans ecran en V3 : RIG v2 ouvre ATT_IMMAT
+        new(279, "Condition suspensive d'immatriculation au RM > 30 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // sans ecran en V3 : RIG v2 ouvre ATT_IMMAT
         new(210, "Divergences en attente > 1 mois",                  Surveillances, "PROC_DBEN_ALERT", "les divergences"),
 
         new(38,  "Demandes interrompues",                            Divers,        "PROC_DEMANDE",         "les demandes"),

@@ -355,3 +355,31 @@ Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	DEMANDE	1	7c719a71
 Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	ETABLISSEMENT	1	7c719a71	
 Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	INSCRIT_PP	1	7c719a71	
 Serveur/Socle/EcransGeneres/LecteurMentionsOfficeTribunal.cs	CODE_EVE_PRO	1	7c719a71	
+Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	DEBITEUR_END	1	2383d6a9	
+Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	LIGNE_EDITION	1	2383d6a9	
+Serveur/Socle/EcransMain/PiecesRequi.cs	ABREGE_PIECE	1	2383d6a9	
+Serveur/Socle/EcransMain/PiecesRequi.cs	CODE_DOCUMENT	1	2383d6a9	
+Serveur/Socle/EcransMain/PiecesRequi.cs	DECISION_JUDICIAIRE	1	2383d6a9	
+Serveur/Socle/EcransMain/PiecesRequi.cs	INSTANCE	1	2383d6a9	
+Serveur/Socle/EcransMain/PiecesRequi.cs	PASSAGE_CFE	1	2383d6a9	
+Serveur/Socle/EcransMain/PiecesRequi.cs	TYPE_DECISION	1	2383d6a9	
+Serveur/Socle/EcransMain/PiecesRequi.cs	TYPE_LIASSE_CFE	1	2383d6a9	
+Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	ACTIVITE	1	2383d6a9	
+Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	DEBITEUR_END	1	2383d6a9	
+Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	DIRIGEANT	1	2383d6a9	
+Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	DIRIGEANT_PM	1	2383d6a9	
+Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	DIRIGEANT_PP	1	2383d6a9	
+Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	ETABLISSEMENT	1	2383d6a9	
+Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	INSCRIT_PM	1	2383d6a9	
+Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	INSCRIT_PP	1	2383d6a9	
+Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	NON_INSCRIT	1	2383d6a9	
+Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	RADIATION_TOTALE	1	2383d6a9	
+Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Societe.cs	ACTIVITE	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
+Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Societe.cs	DIRIGEANT	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
+Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Societe.cs	ENTOURAGE	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
+Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Societe.cs	ETABLISSEMENT	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
+Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Societe.cs	INSCRIT_PM	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
+Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Beneficiaires.cs	BENEFICIAIRE_EFFECTIF	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
+Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Beneficiaires.cs	BEN_EFFEC_MODAL_CTRL	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
+Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Beneficiaires.cs	DIRIGEANT	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
+Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Beneficiaires.cs	DIRIGEANT_PP	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires

@@ -23,8 +23,7 @@ public static class RoutesTerminerRequisitions
 
     /// <summary>Les champs d'une commande : l'identifiant du dossier RCS et le nombre de chaque document (OPE_REQUI_ARTICLES).</summary>
     public const string Dossier = "Dossier", Kbis = "Kbis", Historique = "Historique", Das = "DAS", CertifNonFaillite = "CNF",
-                        DateCertifNonFaillite = "DateCNF", CertifNonRcs = "CNRCS", CertifNonRsac = "CNRSAC", DateCertifNonRsac = "DateCNRSAC",
-                        AutresDocuments = "Autres";
+                        DateCertifNonFaillite = "DateCNF", CertifNonRcs = "CNRCS", CertifNonRsac = "CNRSAC", DateCertifNonRsac = "DateCNRSAC";
 
     /// <summary>L'identifiant d'un NON-INSCRIT, à la place de <see cref="Dossier"/> ; la date du certificat de non-inscription RCS.</summary>
     public const string NonInscrit = "NonInscrit", DateCertifNonRcs = "DateCNRCS";
@@ -35,6 +34,14 @@ public static class RoutesTerminerRequisitions
 
     /// <summary>Les cases d'inscription cochées et leur quantité : « SS=1;PN=2 » (libellés de l'écran).</summary>
     public const string Inscriptions = "Inscriptions";
+
+    /// <summary>L'adresse de la commande quand ce n'est pas la principale (« Tous les établissements ») ; ses actes déposés et certificats de dépôt, une
+    /// liste de <see cref="PieceCommandee"/> en JSON.</summary>
+    public const string Adresse = "Adresse", Pieces = "Pieces";
+
+    /// <summary>À la place de <see cref="Dossier"/> : une décision judiciaire (son identifiant), ses copies et ses expéditions ; un navire (son numéro
+    /// d'enregistrement) et le nombre d'états demandés.</summary>
+    public const string Decision = "Decision", DjCopie = "DJCOPIE", DjExpedition = "DJEXPE", Navire = "Navire", NombreNavire = "NbNavire";
 
     /// <summary>Le choix des clients de la fenêtre d'impression de RIG v2, un <see cref="ClientsGuichet"/> en JSON ; absent : non facturable, sans client.</summary>
     public const string ChampClients = "Clients";

@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <Compile Include="../Communs/LiensDuJeu.cs" />
+    <Compile Include="../Communs/FichesRechercheRequi.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="BaseRejet.cs" />
     <Compile Include="BaseDocuments.cs" />
@@ -34,6 +35,8 @@
     <Compile Include="BaseConsultation.cs" />
     <Compile Include="BaseJarvitel.cs" />
     <Compile Include="BaseRequisitions.cs" />
+    <Compile Include="BaseRequisitionsCopie.cs" />
+    <Compile Include="BaseRechercheRequi.cs" />
     <Compile Include="BaseTypesRecus.cs" />
     <Compile Include="BaseReceptionInfogreffe.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />

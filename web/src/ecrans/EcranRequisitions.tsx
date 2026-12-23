@@ -24,16 +24,18 @@
 //     reste l'infobulle de la ligne, et la bande est bornee a 32vh (rig-accueil.css, .rig-cmdweb) ; Ctrl K appartient
 //     a la liste des resultats, un seul champ par ecran.
 //   - A droite : les onglets Resultats, Panier, Articles devenus des puces de vues (meme geste « Volet »), tete avec
-//     le compteur du pont, « Aller a une societe… » Ctrl K qui filtre les resultats affiches. Resultats : societe en
+//     le compteur du pont, « Aller à une société… » Ctrl K qui filtre les resultats affiches. Resultats : societe en
 //     nom en gras (gestion et SIREN en gris), type en pastille, etat (radiee, non inscrite, inscrite) en point colore ;
 //     l'Id, le SIREN, la gestion et l'adresse detaillee sont dans la ligne depliee, avec « Ajouter au panier » (le
 //     double-clic). Panier : meme identite ; pied de liste sous chacun. Le volet Articles est un formulaire, pas une
 //     liste : il ne change pas.
 // fix-ok: application du socle des listes en plusieurs editions (lot 6), pas un correctif a l'aveugle.
 //
-// LA BASE DU GREFFE (plan « RIG v3 100 % fonctionnel », lot 6, 26/11/2026, marche du lot 17) : « Rechercher » lit les dossiers
-// de la base (Pont/EcranRequisitionsBase.cs → Serveur/Socle/EcransMain/LectureEntreprisesRequi.cs, la requete de « Dossier RCS »)
-// par raison sociale, SIREN et adresse du siege ; une note dit ce que la recherche ne reprend pas encore du moteur de RIG v2. La
+// LA BASE DU GREFFE (plan « RIG v3 100 % fonctionnel », lot 6, 26/11/2026 ; moteur de RIG v2, lot 22 du plan-9ec7f16d, 23/12/2026) : « Rechercher »
+// cherche les mots de la raison sociale et du dirigeant, l'activite et l'adresse d'un etablissement, avec la phonetique et le debut des mots
+// (Pont/EcranRequisitionsBase.cs → Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs) ; « Approfondir » ajoute les dossiers moins proches. La grande
+// barre du haut filtre la liste, et Entree y lance la recherche quand rien n'est affiche. Les actes deposes, les decisions et les navires se choisissent
+// dans requisitions/Pieces.tsx (gestes : Pont/EcranRequisitionsPieces.cs). La
 // zone des commandes web n'est PAS montree en base (lot 7 du plan « RIG v3 complet », 28/11/2026) : le REQUI de RIG v2 n'en a pas
 // (RCS\Exe\PROC_REQUI, branche Feature/RCS/275_Refonte_Requi) et les commandes web se traitent dans l'ecran « Commandes web ». Sans
 // serveur, toute la demonstration, zone comprise, marquee « exemple » ; en panne, le motif.
@@ -54,6 +56,7 @@ import { Saisie, useSession, type PontDeSession, type VueDeSession } from '../se
 import type { ContexteDossierVue } from '../plan/types'
 import { toucheDeRecherche } from '../plan/clavier'
 import { ChoixClient, ClientsEtEnvoi, type EnvoiCw } from './commandesWeb/ChoixClient'
+import { HorsDossier, PiecesDeLaCommande, type ChoixPieces, type HorsDossierRequi, type PieceCommandeeRequi } from './requisitions/Pieces'
 
 export interface LigneCommandeWebRequi {
   /** Sa place dans le jeu de l'ecran : elle revient avec le clic. */
@@ -154,6 +157,11 @@ export interface ArticlesRequi {
   toutCoche: boolean
   cases: CaseArticleRequi[]
   nbInscr: number
+  /** « dossier » (defaut), « decision » ou « navire » : ce que la commande porte. */
+  genre?: string
+  pieces?: PieceCommandeeRequi[]
+  piecesPossibles?: boolean
+  choixPieces?: ChoixPieces | null
 }
 
 export interface VueRequisitions extends VueDeSession {
@@ -184,6 +192,10 @@ export interface VueRequisitions extends VueDeSession {
   zoneCommandesWeb?: boolean
   /** Les clients et l'envoi (fenetre d'impression de RIG v2), en base seulement. */
   envoi?: EnvoiCw | null
+  /** Il reste des dossiers moins proches : « Approfondir » (btnApprofondir_Click de RIG v2). */
+  approfondir?: boolean
+  /** Le volet des decisions ou des navires ; null quand il n'est pas ouvert. */
+  horsDossier?: HorsDossierRequi | null
 }
 
 const pont: PontDeSession<VueRequisitions> = {
@@ -199,14 +211,14 @@ const pont: PontDeSession<VueRequisitions> = {
 /** Les colonnes triables de la zone haute : libelle, cle (celle du pont), classe. */
 const colonnesCommandesWeb: ReadonlyArray<readonly [string, string, string?]> = [
   ['Origine', 'Origine'],
-  ['N commande', 'Numero'],
-  ['Recue le', 'Recue'],
+  ['N° commande', 'Numero'],
+  ['Reçue le', 'Recue'],
   ['Demandeur', 'Demandeur'],
   ['Famille', 'Famille'],
   ['EDI', 'CodeEdi', 'rig-table__centre'],
-  ['Societe visee', 'Societe'],
+  ['Société visée', 'Societe'],
   ['Siren', 'Siren'],
-  ['Etat', 'Etat', 'rig-table__centre'],
+  ['État', 'Etat', 'rig-table__centre'],
 ]
 
 const bascule = (actif: boolean) => `rig-bascule ${actif ? 'rig-bascule--actif' : ''}`
@@ -224,7 +236,7 @@ const NbColonnesPanier = 5
 
 const TeinteFamille: Record<string, Teinte> = { Endettement: 'orange', Faillite: 'rouge', 'Non opposition': 'bleu' }
 const TeinteTypeSociete: Record<string, Teinte> = { PM: 'bleu', PP: 'violet' }
-const TitreVolet: Record<string, string> = { resultats: 'Resultats', panier: 'Panier', articles: 'Articles commandes' }
+const TitreVolet: Record<string, string> = { resultats: 'Résultats', panier: 'Panier', articles: 'Articles commandés', decisions: 'Décisions judiciaires', navires: 'Navires' }
 
 /** L'objet gris d'une societe : « 2001B00042 · 412 345 678 », sans « · » quand l'un des deux manque. */
 function GestionSiren({ gestion, siren }: { gestion: string; siren: string }) {
@@ -241,7 +253,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
   // Les lignes depliees par leur chevron (une par liste), par rang ; reglage d'affichage, hors session.
   const [webOuverte, setWebOuverte] = useState<number | null>(null)
   const [societeOuverte, setSocieteOuverte] = useState<number | null>(null)
-  // « Aller a une societe… » (Ctrl K) : filtre les resultats AFFICHES, sans geste vers la session.
+  // « Aller à une société… » (Ctrl K) : filtre les resultats AFFICHES, sans geste vers la session.
   const [rapide, setRapide] = useState('')
   // Les filtres rapides des commandes web et du panier, et celui des cases d'inscriptions : affichage seul, aucun geste.
   const [rapideWeb, setRapideWeb] = useState('')
@@ -293,9 +305,16 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
 
   const crit = vue.criteres
   const a = vue.articles
+  const genre = a?.genre ?? 'dossier'
   const critere = (champ: string) => (valeur: string) => geste('Critere', { champ, valeur })
   const article = (champ: string) => (valeur: string) => geste('Article', { champ, valeur })
   const rechercher = () => geste('Rechercher')
+  // Entree dans la grande barre : tant qu'aucune ligne n'y repond, le texte devient la recherche (son critere le montre ensuite).
+  const chercherDepuisLaBarre = () => {
+    if (rapide.trim() === '' || trouvees.length > 0) return
+    geste('RechercheRapide', rapide)
+    setRapide('')
+  }
   const surToucheCritere = (e: KeyboardEvent) => {
     // F5 efface les criteres et la liste, comme RAZ dans RIG v2 (frmREQUI.cs:421) : le bouton Reinitialiser.
     if (e.key === 'F5') { e.preventDefault(); geste('Effacer'); return }
@@ -322,22 +341,22 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
           C est le raccordement demande par la fiche 275 : choisir une commande
           remplit les criteres et lance la recherche pour rapprocher un dossier. */}
       {zoneWeb && <section className="rig-cmdweb rig-panneau" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-3) 0', borderBottom: 0 }}>
-        <EnteteListe titreMontre titre="Commandes web a traiter"
-                     synthese={<><b>{vue.nbATraiter}</b>{' a traiter · '}{commandesWeb.length}{' affichee(s)'}</>}
+        <EnteteListe titreMontre titre="Commandes web à traiter"
+                     synthese={<><b>{vue.nbATraiter}</b>{' à traiter · '}{commandesWeb.length}{' affichée(s)'}</>}
                      filtre={{ valeur: rapideWeb, changer: setRapideWeb, indication: 'Filtrer les commandes web…', ctrlK: false }} />
         {/* Lot 6 du plan « RIG v3 100 % fonctionnel » : les commandes web restent la demonstration (elles se lisent avec
             l'ecran « Commandes web », hors de ce lot) ; seule la recherche des entreprises lit la base du greffe. */}
         <p className="rig-eg-note" role="note"><Exemple /> Commandes web de démonstration : elles ne sont pas encore lues dans la base du greffe.</p>
-        <VuesListe vues={[{ cle: 'toutes', libelle: 'Toutes' }, { cle: 'a-traiter', libelle: 'A traiter', compte: vue.nbATraiter }]}
+        <VuesListe vues={[{ cle: 'toutes', libelle: 'Toutes' }, { cle: 'a-traiter', libelle: 'À traiter', compte: vue.nbATraiter }]}
                    active={vue.masquerTraitees ? 'a-traiter' : 'toutes'}
                    choisir={(cle) => { if ((cle === 'a-traiter') !== vue.masquerTraitees) geste('MasquerTraitees') }}>
           {/* Le pont ne connait que la bascule d'une cle : l'ordre d'arrivee se retrouve en rouvrant l'ecran. */}
           <ChoixTri cles={colonnesCommandesWeb.map(([libelle, cle]) => [libelle, cle] as const)} cleActive={vue.cleTri}
-                    ascendant={vue.triAscendant} origine="Ordre d'arrivee"
+                    ascendant={vue.triAscendant} origine="Ordre d'arrivée"
                     choisir={(cle) => { if (cle !== null && cle !== vue.cleTri) geste('BasculerTri', cle) }}
                     inverser={() => { if (vue.cleTri !== null) geste('BasculerTri', vue.cleTri) }} />
           <button type="button" className="rig-lm-outil" disabled={!vue.commandeWebChoisie}
-                  onClick={() => geste('MarquerTraitee')}>Marquer traitee</button>
+                  onClick={() => geste('MarquerTraitee')}>Marquer traitée</button>
         </VuesListe>
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
@@ -348,7 +367,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
             <thead>
               <tr>
                 <EnteteCase etat={selWeb.etat} basculer={selWeb.basculerToutes} desactive={commandesWeb.length === 0} />
-                <th aria-label="Deplier"></th>
+                <th aria-label="Déplier"></th>
                 {entetesCommandesWeb.map(([libelle, cle]) => (
                   <EnteteTriable key={cle} libelle={libelle} cle={cle} cleActive={vue.cleTri}
                                  ascendant={vue.triAscendant} trier={(c) => geste('BasculerTri', c)} />
@@ -362,7 +381,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                 return (
                   <Fragment key={web.rang}>
                     <tr className={classes || undefined}
-                        title="Double-cliquez pour rapprocher cette commande d un dossier."
+                        title="Double-cliquez pour rapprocher cette commande d'un dossier."
                         onClick={() => geste('ChoisirCommandeWeb', web.rang)}
                         onDoubleClick={() => geste('RapprocherCommandeWeb', web.rang)}>
                       <CelluleCase cochee={selWeb.estCochee(String(web.rang))} basculer={(plage) => selWeb.basculer(String(web.rang), plage)}
@@ -373,7 +392,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                       <td className="rig-table__mono">{web.recue}</td>
                       <td title={web.famille}><Pastille teinte={TeinteFamille[web.famille] ?? 'ardoise'}>{web.famille}</Pastille></td>
                       <td>
-                        <PointEtat teinte={web.etat === 'Traitee' ? 'vert' : 'orange'}>{web.etat}</PointEtat>
+                        <PointEtat teinte={web.etat === 'Traitée' ? 'vert' : 'orange'}>{web.etat}</PointEtat>
                       </td>
                     </tr>
                     {ouverte && (
@@ -419,15 +438,15 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Raison sociale</span>
-          <Saisie className="rig-saisie-champ__saisie" placeholder="nom de la societe"
+          <Saisie className="rig-saisie-champ__saisie" placeholder="nom de la société"
                   valeur={crit.raisonSociale} changer={critere('CritRaisonSociale')} />
         </label>
         {vue.raisonSocialeInvalide && (
-          <div className="rig-saisie-champ__refus">Designation invalide : saisissez autre chose que des chiffres.</div>
+          <div className="rig-saisie-champ__refus">Désignation invalide : saisissez autre chose que des chiffres.</div>
         )}
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">N identification</span>
+          <span className="rig-saisie-champ__libelle">N° d'identification</span>
           <Saisie className="rig-saisie-champ__saisie" placeholder="siren"
                   valeur={crit.siren} changer={critere('CritSiren')} />
         </label>
@@ -438,7 +457,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
         </label>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Activite</span>
+          <span className="rig-saisie-champ__libelle">Activité</span>
           <Saisie className="rig-saisie-champ__saisie" valeur={crit.activite} changer={critere('CritActivite')} />
         </label>
 
@@ -446,7 +465,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
           <div className="rig-kicker">Adresse</div>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">N voie</span>
+              <span className="rig-saisie-champ__libelle">N° de voie</span>
               <Saisie className="rig-saisie-champ__saisie" valeur={crit.numVoie} changer={critere('CritNumVoie')} />
             </label>
             <label className="rig-saisie-champ">
@@ -468,16 +487,16 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
 
         <div className="rig-criteres__bloc">
           <button className={bascule(crit.phonetique)} onClick={() => geste('BasculerCritere', 'CritPhonetique')}>
-            <span className="rig-bascule__temoin"></span><span>Phonetique</span>
+            <span className="rig-bascule__temoin"></span><span>Phonétique</span>
           </button>
           <button className={bascule(crit.etendre)} onClick={() => geste('BasculerCritere', 'CritEtendre')}>
-            <span className="rig-bascule__temoin"></span><span>Etendre la recherche</span>
+            <span className="rig-bascule__temoin"></span><span>Étendre la recherche</span>
           </button>
           <button className={bascule(crit.tousEtb)} onClick={() => geste('BasculerCritere', 'CritTousEtb')}>
-            <span className="rig-bascule__temoin"></span><span>Tous les etablissements</span>
+            <span className="rig-bascule__temoin"></span><span>Tous les établissements</span>
           </button>
           <button className={bascule(crit.supprCompris)} onClick={() => geste('BasculerCritere', 'CritSupprCompris')}>
-            <span className="rig-bascule__temoin"></span><span>Inclure les supprimes</span>
+            <span className="rig-bascule__temoin"></span><span>Inclure les supprimés</span>
           </button>
           <button className={bascule(crit.guichet)} onClick={() => geste('BasculerCritere', 'CritGuichet')}>
             <span className="rig-bascule__temoin"></span><span>Guichet</span>
@@ -485,7 +504,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
         </div>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Limite max dossiers (50 a 500)</span>
+          <span className="rig-saisie-champ__libelle">Limite max dossiers (50 à 500)</span>
           <Saisie className="rig-saisie-champ__saisie" type="number" min="50" max="500" quand="change"
                   valeur={String(crit.limiteDossiers)} changer={(v) => geste('LimiteDossiers', v)} />
         </label>
@@ -494,22 +513,22 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
           {/* .rig-criteres__actions n'est pas en colonne souple : le blanc que
               Razor gardait entre les deux boutons les espace (web/README.md). */}
           <button className="rig-bouton rig-bouton--fort" onClick={rechercher}>Rechercher</button>{' '}
-          <button className="rig-bouton" onClick={() => geste('Effacer')}>Reinitialiser</button>
+          <button className="rig-bouton" onClick={() => geste('Effacer')}>Réinitialiser</button>
         </div>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Commandes particulieres</div>
-          <button className="rig-bouton rig-bouton--plat" onClick={() => geste('NonPorte', "L edition de l Etat de synthese")}>Etat de synthese</button>
+          <div className="rig-kicker">Commandes particulières</div>
+          <button className="rig-bouton rig-bouton--plat" onClick={() => geste('NonPorte', "L'édition de l'État de synthèse")}>État de synthèse</button>
           <button className="rig-bouton rig-bouton--plat" onClick={() => geste('NonPorte', 'La visualisation du KBIS')}>Voir le KBIS</button>
-          <button className="rig-bouton rig-bouton--plat" onClick={() => geste('NonPorte', 'La commande de decisions judiciaires')}>Cmde decisions</button>
-          <button className="rig-bouton rig-bouton--plat" onClick={() => geste('NonPorte', 'La commande par navire')}>Cmde par navire</button>
+          <button className="rig-bouton rig-bouton--plat" onClick={() => geste('OuvrirHorsDossier', 'decisions')}>Commander des décisions</button>
+          <button className="rig-bouton rig-bouton--plat" onClick={() => geste('OuvrirHorsDossier', 'navires')}>Commander par navire</button>
         </div>
       </aside>
 
-      <ListeModerne etiquette={TitreVolet[vue.volet] ?? 'Resultats'}>
-        <EnteteListe titreMontre titre={TitreVolet[vue.volet] ?? 'Resultats'} synthese={vue.compteur}
+      <ListeModerne etiquette={TitreVolet[vue.volet] ?? 'Résultats'}>
+        <EnteteListe titreMontre titre={TitreVolet[vue.volet] ?? 'Résultats'} synthese={vue.compteur}
                      filtre={vue.volet === 'resultats'
-                       ? { valeur: rapide, changer: setRapide, indication: 'Aller a une societe…' }
+                       ? { valeur: rapide, changer: setRapide, indication: 'Aller à une société…', valider: chercherDepuisLaBarre }
                        : vue.volet === 'panier' ? { valeur: rapidePanier, changer: setRapidePanier, indication: 'Filtrer le panier…' } : undefined} />
         {vue.volet === 'resultats' && vue.aRecherche && (
           <>
@@ -518,9 +537,9 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
           </>
         )}
         <VuesListe vues={[
-                     { cle: 'resultats', libelle: 'Resultats', compte: vue.aRecherche ? vue.trouvees.length : undefined },
+                     { cle: 'resultats', libelle: 'Résultats', compte: vue.aRecherche ? vue.trouvees.length : undefined },
                      { cle: 'panier', libelle: 'Panier', compte: vue.nbPanier },
-                     { cle: 'articles', libelle: 'Articles commandes' },
+                     { cle: 'articles', libelle: 'Articles commandés' },
                    ]}
                    active={vue.volet} choisir={(cle) => geste('Volet', cle)} />
 
@@ -539,8 +558,8 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                 <thead>
                   <tr>
                     <EnteteCase etat={selSoc.etat} basculer={selSoc.basculerToutes} desactive={trouvees.length === 0} />
-                    <th aria-label="Deplier"></th><th>Designation</th><th>Adresse</th>
-                    <th>Type</th><th>Etat</th>
+                    <th aria-label="Déplier"></th><th>Désignation</th><th>Adresse</th>
+                    <th>Type</th><th>État</th>
                     <th className="rig-lm-droite">Nb Inscriptions</th>
                   </tr>
                 </thead>
@@ -554,14 +573,14 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                             title={soc.infobulle}
                             onDoubleClick={() => geste('AjouterAuPanier', soc.rang)}>
                           <CelluleCase cochee={selSoc.estCochee(String(soc.rang))} basculer={(plage) => selSoc.basculer(String(soc.rang), plage)}
-                                       libelle={`Cocher la societe ${soc.designation}`} />
+                                       libelle={`Cocher la société ${soc.designation}`} />
                           <CelluleChevron ouverte={ouverte} basculer={() => setSocieteOuverte(ouverte ? null : soc.rang)} />
                           <CelluleIdentite nom={soc.designation}
                                            objet={<GestionSiren gestion={soc.gestion} siren={soc.siren} />} />
                           <td title={`${soc.typeAdresse} · ${soc.adresse}`}>{soc.adresse}</td>
                           <td><Pastille teinte={TeinteTypeSociete[soc.type] ?? 'ardoise'}>{soc.type}</Pastille></td>
                           <td>
-                            {soc.radie ? <PointEtat teinte="rouge">Radiee</PointEtat>
+                            {soc.radie ? <PointEtat teinte="rouge">Radiée</PointEtat>
                               : soc.nonInscrit ? <PointEtat teinte="gris">Non inscrite</PointEtat>
                               : <PointEtat teinte="vert">Inscrite</PointEtat>}
                           </td>
@@ -583,12 +602,12 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                   })}
                   {vue.trouvees.length === 0 && (
                     <tr><td colSpan={NbColonnesResultats} className="rig-table__vide">
-                      {vue.aRecherche ? 'Aucune societe ne repond a ces filtres.' : 'Remplissez un filtre puis lancez la recherche.'}
+                      {vue.aRecherche ? 'Aucune société ne répond à ces filtres.' : 'Remplissez un filtre puis lancez la recherche.'}
                     </td></tr>
                   )}
                   {vue.trouvees.length > 0 && trouvees.length === 0 && (
                     <tr><td colSpan={NbColonnesResultats} className="rig-table__vide">
-                      {`Aucune des ${vue.trouvees.length} societes ne contient « ${rapide.trim()} ».`}
+                      {`Aucune des ${vue.trouvees.length} sociétés ne contient « ${rapide.trim()} ».`}
                     </td></tr>
                   )}
                 </tbody>
@@ -596,22 +615,26 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
             </div>
             {vue.interrompue && (
               <div className="rig-nonmaq__texte" style={{ padding: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
-                Votre recherche a ete interrompue a {vue.limiteRetenue} dossiers.
-                Veuillez preciser votre recherche pour reduire le nombre de resultats.
+                Votre recherche a été interrompue à {vue.limiteRetenue} dossiers.
+                Veuillez préciser votre recherche pour réduire le nombre de résultats.
               </div>
             )}
             <PiedListe aide="Double-clic sur une ligne pour l'ajouter au panier.">
-              <span><b>{trouvees.length}</b>{' societe(s) affichee(s)'}</span>
-              <span>Radiees <b>{radiees}</b></span>
+              <span><b>{trouvees.length}</b>{' société(s) affichée(s)'}</span>
+              <span>Radiées <b>{radiees}</b></span>
+              {vue.approfondir && (
+                <button type="button" className="rig-bouton rig-bouton--plat" title="Ajoute les dossiers qui répondent à moins de mots"
+                        onClick={() => geste('Approfondir')}>Approfondir</button>
+              )}
             </PiedListe>
             <BarreSelection nombre={socCochees.length} vider={selSoc.vider} actions={[
               { libelle: 'Ajouter au panier', fort: true, titre: 'Ajoute chaque société cochée au panier, comme son double-clic',
                 agir: () => { for (const soc of socCochees) geste('AjouterAuPanier', soc.rang); selSoc.vider() } },
               ...actionsExportCopie({
                 fichier: 'requisitions-resultats.csv',
-                entetes: ['Designation', 'Id', 'Siren', 'Gestion', 'Type Adresse', 'Adresse', 'Type', 'Etat', 'Nb Inscriptions'],
+                entetes: ['Désignation', 'Id', 'Siren', 'Gestion', 'Type Adresse', 'Adresse', 'Type', 'État', 'Nb Inscriptions'],
                 lignes: () => socCochees.map((soc) => [soc.designation, soc.id, soc.siren, soc.gestion, soc.typeAdresse, soc.adresse, soc.type,
-                                                       soc.radie ? 'Radiee' : soc.nonInscrit ? 'Non inscrite' : 'Inscrite', String(soc.nbInscriptions)]),
+                                                       soc.radie ? 'Radiée' : soc.nonInscrit ? 'Non inscrite' : 'Inscrite', String(soc.nbInscriptions)]),
               }),
             ]} />
           </>
@@ -625,7 +648,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                 <thead>
                   <tr>
                     <EnteteCase etat={selPanier.etat} basculer={selPanier.basculerToutes} desactive={panier.length === 0} />
-                    <th>N</th><th>Designation</th><th>Adresse</th><th>Articles commandes</th>
+                    <th>N°</th><th>Désignation</th><th>Adresse</th><th>Articles commandés</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -643,7 +666,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                   ))}
                   {vue.panier.length === 0 && (
                     <tr><td colSpan={NbColonnesPanier} className="rig-table__vide">
-                      Le panier est vide : double-cliquez une ligne des resultats pour l y ajouter.
+                      Le panier est vide : double-cliquez une ligne des résultats pour l'y ajouter.
                     </td></tr>
                   )}
                   {vue.panier.length > 0 && panier.length === 0 && (
@@ -675,14 +698,16 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                 agir: () => { for (const cmd of [...panierCoche].reverse()) geste('Supprimer', cmd.rang); selPanier.vider() } },
               ...actionsExportCopie({
                 fichier: 'requisitions-panier.csv',
-                entetes: ['N', 'Designation', 'Siren', 'Gestion', 'Adresse', 'Articles commandes'],
+                entetes: ['N°', 'Désignation', 'Siren', 'Gestion', 'Adresse', 'Articles commandés'],
                 lignes: () => panierCoche.map((cmd) => [String(cmd.numCommande), cmd.designation, cmd.siren, cmd.gestion, cmd.adresse, cmd.resume]),
               }),
             ]} />
           </>
+        ) : vue.horsDossier ? (
+          <HorsDossier h={vue.horsDossier} geste={geste} />
         ) : a === null ? (
           <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-4)' }}>
-            Selectionnez une commande dans le panier pour choisir ses articles.
+            Sélectionnez une commande dans le panier pour choisir ses articles.
           </div>
         ) : (
           <div style={{ padding: '0 var(--rig-esp-4) var(--rig-esp-4)', overflowY: 'auto' }}>
@@ -690,6 +715,17 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
               Commande {a.numCommande} - {a.designation}
             </div>
 
+            {genre !== 'dossier' ? (
+              <ZoneSaisir titre={`Commande ${a.numCommande}`}>
+                {(genre === 'decision' ? [['Copies', 'NbDjCopie', a.nbDjCopie], ['Expéditions', 'NbDjExpedition', a.nbDjExpedition]] as const
+                                       : [['États des inscriptions du navire', 'NbNavire', a.nbNavire]] as const).map(([libelle, champ, valeur]) => (
+                  <label key={champ} className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">{libelle}</span>
+                    {nombre(champ, valeur)}
+                  </label>
+                ))}
+              </ZoneSaisir>
+            ) : <>
             <ZoneSaisir titre={`Commande ${a.numCommande}`}>
               <div className="rig-criteres__paire">
                 <label className={`rig-saisie-champ ${a.kBisPossible ? '' : 'rig-saisie-champ--refuse'}`}>
@@ -701,12 +737,12 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                   {nombre('NbHistorique', a.nbHistorique)}
                 </label>
                 <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">DAS</span>
+                  <span className="rig-saisie-champ__libelle" title="Liste des actes déposés">Liste des actes</span>
                   {nombre('NbDAS', a.nbDAS)}
                 </label>
               </div>
               {!a.kBisPossible && (
-                <div className="rig-saisie-champ__refus">KBIS interdit : cette ligne n est pas inscrite au registre.</div>
+                <div className="rig-saisie-champ__refus">KBIS interdit : cette ligne n'est pas inscrite au registre.</div>
               )}
               <div className="rig-criteres__paire">
                 <label className={`rig-saisie-champ ${a.cnfPossible ? '' : 'rig-saisie-champ--refuse'}`}>
@@ -720,7 +756,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
               </div>
               {!a.cnfPossible && (
                 <div className="rig-saisie-champ__refus">
-                  Certificat de non faillite bloque : procedure collective en cours ou dossier radie.
+                  Certificat de non faillite bloqué : procédure collective en cours ou dossier radié.
                 </div>
               )}
               <div className="rig-criteres__paire">
@@ -769,20 +805,6 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
               </div>
               <div className="rig-criteres__paire">
                 <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">DJ Copie</span>
-                  {nombre('NbDjCopie', a.nbDjCopie)}
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">DJ Expedition</span>
-                  {nombre('NbDjExpedition', a.nbDjExpedition)}
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Navire</span>
-                  {nombre('NbNavire', a.nbNavire)}
-                </label>
-              </div>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
                   <span className="rig-saisie-champ__libelle">BE Interne</span>
                   {nombre('NbBeInterne', a.nbBeInterne)}
                 </label>
@@ -805,6 +827,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                   {date('DateTravail', a.dateTravail)}
                 </label>
               </div>
+              {a.piecesPossibles && <PiecesDeLaCommande pieces={a.pieces ?? []} choix={a.choixPieces ?? null} geste={geste} />}
               <div className="rig-eg-groupe">
                 <div className="rig-kicker">Inscriptions</div>
                 {/* Le filtre ne resserre que les cases montrees : « Tout cocher » et chaque case gardent leur geste. */}
@@ -833,7 +856,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                   <div className="rig-criteres__paire">
                     {a.cases.filter((cas) => cas.cochee).map((cas) => (
                       <label key={cas.libelle} className="rig-saisie-champ">
-                        <span className="rig-saisie-champ__libelle">Qte {cas.libelle}</span>
+                        <span className="rig-saisie-champ__libelle">Qté {cas.libelle}</span>
                         <Saisie className="rig-saisie-champ__saisie" type="number" min="0" quand="change"
                                 valeur={String(cas.qte)}
                                 changer={(saisie) => geste('ChangerQteInscription', { libelle: cas.libelle, saisie })} />
@@ -844,14 +867,15 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
               </div>
             </ZoneSaisir>
             <ZoneLire titre={`Commande ${a.numCommande}`}>
-              <TuileLue libelle="Qte inscriptions (total)" valeur={a.nbInscr} />
-              <TuileLue libelle="Age du travail" valeur={`${a.ageTravailJours} jour(s), limite ${a.joursFraicheur} jours`} />
+              <TuileLue libelle="Qté inscriptions (total)" valeur={a.nbInscr} />
+              <TuileLue libelle="Âge du travail" valeur={`${a.ageTravailJours} jour(s), limite ${a.joursFraicheur} jours`} />
             </ZoneLire>
             {!a.travailFrais && (
               <div className="rig-saisie-champ__refus" style={{ marginTop: 'var(--rig-esp-2)' }}>
-                Travail perime : {a.ageTravailJours} jour(s), au-dela des {a.joursFraicheur} jours. Pieces a refaire.
+                Travail périmé : {a.ageTravailJours} jour(s), au-delà des {a.joursFraicheur} jours. Pièces à refaire.
               </div>
             )}
+            </>}
           </div>
         )}
       </ListeModerne>
