@@ -87,7 +87,7 @@ public static class CategoriesAlerteAgent
     public const string Information = "Information", Avertissement = "Warning", Erreur = "Erreur";
 }
 
-/// <summary>Une alerte adressée à un agent (v2.ALERTE_UTILISATEUR).</summary>
+/// <summary>Une alerte adressée à un agent (tra.AlerteAgent ; ALERTE_UTILISATEUR de RIG v2).</summary>
 /// <param name="Libelle">Sa première ligne.</param>
 /// <param name="Texte">Le reste : les lignes suivantes du libellé, ou la description de l'actualité qui l'a créée ; vide sans.</param>
 /// <param name="Categorie">Une valeur de <see cref="CategoriesAlerteAgent"/>.</param>

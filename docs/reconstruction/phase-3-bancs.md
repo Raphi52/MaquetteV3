@@ -247,3 +247,229 @@ Reste : Word de ce poste (Word lancé à la main, ou rejeu sur un autre poste, p
 pour PROC_MODELES_COURRIERS (R. VILAIN et arthur.lepley, comme les écrans d'aide) ; un jeu `Jeux\PROC_ORDOJC.gestes` (plan-2e5c5f29). Les autres
 lectures de main sur des tables qu'origin a portées vérifient d'abord que la table existe et ne plantent pas (`DescriptionGreffe.cs`,
 `DonneesEdition.cs`, `ReferencesCommunes.cs`) : à porter avec les lectures de `LecturesV2Check` (décision de R. VILAIN, ci-dessus).
+
+## Passe 3 — la suite complète après les lots 32 à 37 (lot 38, 22/12/2026)
+
+`.\tests.ps1` complet rejoué sur `main` 9d292089, banc par banc avec les commandes de `tests.ps1`, seul sur le SQL de dev :
+**code 1, 13 bancs rouges sur 114** (101 verts), `WebVitest` 2 320 tests et `NodeOutils` 22 tests verts. Le tableau des rouges, leur cause
+prouvée et qui peut la lever est dans `phase-3-bilan.md` § 1.3 ; il remplace l'état des passes précédentes pour tout banc qu'il nomme.
+Ce qui change depuis le lot 29 :
+
+- **Levés** : `ModeleV3Check` (lot 33), `SansV2Check` et le 4e échec de `CouvertureV2Check` (lot 32), `TransverseAccueilCheck` et
+  `TransverseRecommandesCheck` (lot 30), `ApercuEditionCheck` (Word a tenu : 63 s), et 5 des 6 bancs de copie que la mémoire du SQL de dev
+  bloquait au lot 27 (6 144 Mo depuis le 22/12 ; de 2 656 à 3 368 Mo disponibles mesurés avant chacun) ; le 6e, `RecopieTransfertCheck`, va
+  au bout et reste rouge pour une autre cause (d3fe8fcf). `SoclePassageCheck` est allé au bout (1 238 s).
+- **Corrigés ici**, deux rouges venus de ce plan : le jeu `tests\EcransGeneresBaseCheck\Jeux\PROC_GESTDATE.sql` (libellés et anciennes dates
+  perdus à la réunion du lot 32 : `EcransGeneresBaseCheck` 11 → 4 échecs) et la sonde `tests\ParcoursCompletCheck\Sondes\CommandesWeb.cs`
+  (siège posé dans `rec.Adresse`, lu dans `rcs.Adresse` depuis d3fe8fcf : `ParcoursCompletCheck` 172 → 174/201).
+- **Corrigé ici, la mesure** : `docs\reconstruction\phase-3-mesure.py` lisait aussi `tests\<banc>\binverif\`, la sortie de `tests.ps1`
+  (31 Go après une suite) : plusieurs minutes, et un binaire périmé pouvait garder la citation d'un critère retiré du source. `binverif`
+  rejoint `bin`, `obj` et `node_modules` dans ses exclusions ; même résultat, en 1,3 s (code 1, 44 stories sur 46, 256 critères cités sur 256).
+- **Nouveaux rouges, tous d'origin** : `AnalyseDcaJarvitelCheck`, `RecopieTransfertCheck` et PROC_RCS_RAPP (RCS-004, d3fe8fcf) ;
+  `TemoinsCheck` (c82c7d1e, base figée du poste à préparer) ; la fiche de formation de `SoclePassageCheck` (e67b938f, plan-2e5c5f29).
+- **Effet de la suite sur la copie de dev partagée** : `AnalyseDcaStockageCheck` y a joué REF-002, RCS-002 à 004, PCOL-002, TRA-017,
+  SED-900, TRA-900 et SOC-029 (11:02) ; `rcs.Identite`, `rcs.Adresse`, `rcs.Personne` et `rcs.ReglageDiligence` y sont à 0 ligne jusqu'au
+  prochain import de `donnees-dev.ps1` (geste d'arthur.lepley). **Levé au lot 42** (passe 4).
+
+## LecturesV2Check vert : les lectures v2 du plan inscrites, aucun plafond monté (lot 41, 22/12/2026)
+
+Sur `main` 0812f3d4 (lots 39 et 40 dedans), `.\tests.ps1 LecturesV2Check` rendait le code 1, avec 6 échecs : dossiers RCS 748/706, procédures
+collectives et audiences 782/743, facturation 362/349, éditions et échanges 428/364, documents 101/81, lectures dynamiques 41/35.
+Le lot s'est fait en deux passes :
+- **première passe** (fc6dab57) : 182 lectures inscrites et deux plafonds baissés. Il restait 1 échec, les lectures dynamiques (41/35) ;
+- **deuxième passe**, sur la réponse du chef (msg-9b017202, option 1) : les 6 lectures dynamiques sont écrites en clair et 29 lectures
+  inscrites. **Code 0, VERT** : « VERT : reste 367 fichiers qui lisent le schéma v2 — […] dynamiques 22 f./35 occ., hors inventaire 1 l. ».
+
+`.\compiler.ps1` = 0.
+
+Méthode. 191 lectures (fichier, table) du code manquent à la colonne « Lue par » de `docs\reconstruction\modele-v3\inventaire.md`
+(relevé `LecturesV2Check --lecteurs`), dont 9 déjà inscrites. Pour chacune, on a relevé :
+- sa table V3 (`modele-v3\modele-cible.tsv`) et l'existence de celle-ci dans `Base\migrations` ;
+- le plus ancien commit qui pose `v2.<TABLE>` dans le fichier (`git log -S`), contrôlé pour les 191 : son diff ajoute la lecture, son parent
+  ne l'a pas.
+
+Les 29 lectures écrites en clair à la deuxième passe portent le commit qui avait posé leur lecture dynamique : son diff ajoute le nom de la
+table, et son parent n'a pas le fichier (dernière sous-section).
+
+### Lectures portées : aucune
+
+Aucune des 78 tables lues n'a sa table V3 remplie par l'import :
+- les cibles (rcs.Demande, rcs.Affaire, pcol.Instance, pcol.ProcedureCollective, pcol.Decision, edi.Edition, edi.Imprimante, doc.Document,
+  fac.Facture…) ne sont créées par aucune migration ;
+- les quatre qui existent ne reçoivent pas ces tables. soc.CourrielEnvoye (DEMANDE_EDITION_EMAIL, DEMANDE_EMAIL) et soc.Reglage
+  (WEB_PARAMETRAGE) n'ont pas de règle d'import. soc.LigneSupprimee ne reçoit que les audiences (`Serveur\Import\ReglesLignesSupprimees.cs`).
+  ref.InformationGreffe vient d'INFO_GREFFE, pas de PARAM_EDITIONS (`Serveur\Import\ReglesReferentiels.cs:414`) ;
+- rcs.Personne, Identite et Adresse ne sont qu'une part de DEBITEUR_END, EXPRIMER, JUGE, MANDATAIRE et PARTIE, dont la table principale
+  manque (rcs.PartieSurete, rcs.Demande, pcol.Magistrat, pcol.Mandataire, pcol.Partie) ;
+- SED-008 et SED-009 gardent par choix le fichier dans v2.GED_RIG et le classement judiciaire dans v2.VIDIGED_*
+  (`Base\migrations\SED-009_ged-greffe.sql`, en tête).
+
+Aucun banc de fichier porté n'est donc à rejouer.
+
+### Lectures inscrites de ce plan : 190, par domaine et par commit
+
+| Commit | Plan, lot | RCS | PCOL | Fact. | Éd. | Doc. | Total | Tables |
+|---|---|--:|--:|--:|--:|--:|--:|---|
+| `5e62f6ae` | plan-78e3a1ea, lot 1 (SED-001, moteur commun des documents) | 1 | 4 |  | 3 | 2 | 10 | CODE_CLOTURE, CODE_SOLUTION, DEMANDE, DEMANDE_EDITION, GED_RIG, MAQUETTE, PARAM_EDITIONS, PROCEDURE_COLLECTIVE, TYPE_PC |
+| `cfbaa5d3` | plan-78e3a1ea, lot 2 (TRA-001, TRA-002, TRA-021, demandes) | 6 |  | 2 | 5 |  | 13 | AFFAIRE, DEMANDE, DEMAT_CFEC_AJMJ, DEMAT_DAS, DEMAT_DCA, DEMAT_LIASSE_CFE, DEMAT_TRIBUNAL_DIGITAL_CREFO, ENCAISSEMENT, ETAT_DEMANDE, LIGNE_RAPP_GENE, VENTILATION |
+| `95605c6b` | plan-78e3a1ea, lot 3 (TRA-003, chiffres de l'accueil) | 4 |  |  |  |  | 4 | DEMANDE, DEPOT_RCS, INSCRIPTION_RCS, LIGNE_RAPP_GENE |
+| `ffdb7776` | plan-78e3a1ea, lot 4 (TRA-022, listes de référence) |  | 1 |  |  |  | 1 | PC_ETAT |
+| `24255910` | plan-78e3a1ea, lot 5 (TRA-017, dates de travail) |  | 1 |  | 2 |  | 3 | NATURE_AFFAIRE, PARAM_EDITIONS, WEB_PARAMETRAGE |
+| `2c9928e2` | plan-78e3a1ea, lot 6 (TRA-004, arrivées) | 4 |  |  | 3 | 1 | 8 | AFFAIRE, ARRIVEE, DEMANDE, DEMAT_DAS, DEMAT_LIASSE_CFE, GED_RIG, MAQUETTE, MODE_ARRIVEE |
+| `fe9825c5` | plan-78e3a1ea, lot 7 (TRA-006, affaires) | 7 | 2 | 6 |  |  | 15 | AFFAIRE, ARTICLE_UTILISE, DEMANDE, ENCAISSEMENT, EXPRIMER, FACTURE, INSTANCE, PROCEDURE_COLLECTIVE, VENTILATION |
+| `f1f92e18` | plan-78e3a1ea, lot 8 (TRA-009, lettres recommandées) | 3 |  |  | 6 |  | 9 | DEMANDE, DEMANDE_EDITION, LRAR_INFOS, MODELE_PROCESSUS, PARAM_LRAR_INFOS |
+| `a89bb706` | plan-78e3a1ea, lot 9 (TRA-013, courriers) | 2 | 8 |  | 2 | 1 | 13 | COURRIER_JUDICIAIRE, GED_RIG, INSCRIPTION_RCS, INSTANCE, MANDATAIRE, MAQUETTE, MODE_PRESENTATION, PARAMETRE_EDITION, PARTIE, PROCEDURE_COLLECTIVE, TYPE_INS_RCS |
+| `0188c0fe` | plan-78e3a1ea, lot 10 (TRA-015, entreprises et postes), dont 10 écrites en clair au lot 41 | 5 | 6 |  | 2 | 2 | 15 | AVOIR_INSCRIPTION, DEBITEUR_END, DEMANDE, SCANNER ; lot 41 : DEBITEUR_END, EDI_IM_DEBITEUR, EDI_IS_DEBITEUR, NON_INSCRIT, PARTIE, PREVENTION, PROCEDURE_COLLECTIVE |
+| `d6989d61` | plan-78e3a1ea, lot 12 (SED-003, documents produits) | 1 |  |  | 6 | 2 | 9 | DEMANDE, DEMANDE_EDITION, DEMANDE_EDITION_EMAIL, DEMANDE_EDITION_SUPPRIMEE, GED_RIG |
+| `3fb8b385` | plan-78e3a1ea, lot 13 (SED-004, impression) |  |  |  | 17 | 1 | 18 | DEMANDE_EDITION, GED_RIG, GROUPE_IMPRESSION, IMPRIMANTE_EDITION, IMPRIMANTE_PS, LOT, TAG_POSTSCRIPT |
+| `97ef877f` | plan-78e3a1ea, lot 14 (SED-008, envoi par courriel) |  |  |  | 4 | 1 | 5 | DEMANDE_EDITION, DEMANDE_EDITION_EMAIL, GED_RIG |
+| `ec428ec6` | plan-78e3a1ea, lot 15 (SED-009, GED du greffe) |  | 10 |  | 2 | 8 | 20 | DECISION_JUDICIAIRE, DEMANDE_EDITION, DEMANDE_EDITION_EMAIL, GED_RIG, INSTANCE, MESURE, PREVENTION, PROCEDURE_COLLECTIVE, TYPE_DECISION, VIDIGED_DJ, VIDIGED_HISTO, VIDIGED_INDEX, VIDIGED_PARAMETRAGE |
+| `c6eb09d9` | plan-78e3a1ea, lot 16 (SED-017, lettres à facturer) | 4 |  | 1 | 1 | 1 | 7 | DEMANDE, GED_RIG, INSCRIPTION_RCS, MAQUETTE, RECLAMATION_REFUS_A_FACTURER, REGISTRE_AUTHENTIQUE, TYPE_INS_RCS |
+| `e67579a7` | plan-78e3a1ea, lot 17 (SED-015, SED-016, outre-mer et purge), dont 19 écrites en clair au lot 41 | 7 |  | 4 | 23 | 4 | 38 | ARTICLE_UTILISE, BORDEREAU, DEMANDE, DEMANDE_EDITION, DEMANDE_EMAIL, DEMAT_CFEC_AJMJ, DEMAT_CFEC_AJMJ_VIDIGED, DEMAT_DAS, DEMAT_DCA, DEMAT_LIASSE_CFE, DEMAT_NOTIF, DEMAT_RSM, EVENEMENT_ATTENDU, EVENEMENT_ATTENDU_DETAIL, FACTURE, GED_RIG, INFO_DESTINATAIRE, LIGNE_EDITION, VENTILATION ; lot 41 : DEMANDE_EDITION_EMAIL, DEMANDE_EDITION_EMAIL_HISTO, DEMANDE_EDITION_HISTO, DEMANDE_EDITION_SUPPRIMEE, DEMANDE_EDITION_TRIBUNAL_DIGITAL, DEMAT_CFEC_DMNED, DOCUMENT_DOSSIER, ELEMENT_FUSION, EXPRIMER, INDUIRE, LETTRE_RECOMMANDEE, LIGNE_RAPP_GENE, MAQUETTE, PARAPHE, PRECISER_SELECTION, RECLAMATION_REFUS_A_FACTURER, REGISTRE_AUTHENTIQUE, SIREN_EN_LIGNE, VIDIGED_INDEX_TMP_OCR |
+| `f1da50b8` | plan-78e3a1ea, lot 24 (TRA-013, courrier de la barre) | 1 |  |  | 1 |  | 2 | DEMANDE, DEMANDE_EDITION |
+| **total** | | **45** | **32** | **13** | **77** | **23** | **190** | dont 161 à la première passe, 29 à la deuxième |
+
+### Lectures du plan-2e5c5f29 : 21, à part
+
+| Commit | Plan, lot | RCS | PCOL | Fact. | Éd. | Doc. | Total | Tables |
+|---|---|--:|--:|--:|--:|--:|--:|---|
+| `e67b938f` | plan-2e5c5f29, lot 3 (ordonnances du juge-commissaire) | 3 | 10 |  |  |  | 13 | CHEF_DEMANDE, CODE_AFFAIRE, CREANCE_TRANSITOIRE, DECISION_JUDICIAIRE, DEMANDE, DOSSIER_DEMANDE, INSTANCE, JUGE, PARTIE, PROCEDURE_COLLECTIVE |
+| `95359899` | plan-2e5c5f29, lot 4 (ordonnances présidentielles) | 2 | 4 |  |  |  | 6 | DECISION_JUDICIAIRE, DEMANDE, DOSSIER_DEMANDE, INSTANCE, TYPE_DECISION |
+| `2762c94e` | plan-2e5c5f29, lot 5 |  | 1 |  |  |  | 1 | NATURE_AFFAIRE |
+| `025c4238` | plan-2e5c5f29, lot 7 |  |  | 1 |  |  | 1 | FACTURE |
+| **total** | | **5** | **15** | **1** |  |  | **21** | |
+
+Ces 21 lectures ne viennent pas de ce plan mais du plan-2e5c5f29 (MJUD par métier, ordonnances par lot, fil chef conv-931). Elles sont
+arrivées sur main les 21 et 22/12, après le relevé. Elles sont inscrites avec leur vrai commit, comme l'en-tête du banc le prévoit pour le
+travail d'un autre plan. Le chef l'a accepté (msg-9b017202). Sans elles, les procédures collectives restaient rouges (741 + 15).
+
+Avec les 9 d'avant (plan-e7d4ca9f, lots 4 et 40 de ce plan), 220 lectures sont inscrites. Le banc les compte ainsi :
+
+| Domaine | Inscrites | Lectures comptées | Plafond |
+|---|--:|--:|--:|
+| dossiers RCS | 50 | 704 | 704 |
+| procédures collectives | 52 | 741 | 741 |
+| facturation | 14 | 349 | 349 |
+| éditions et échanges | 79 | 364 | 364 |
+| documents | 25 | 81 | 81 |
+
+La liste nominative (fichier, table) -> commit est `Inscrites` dans `tests\LecturesV2Check\Program.cs`.
+
+### Plafonds baissés
+
+| Plafond | Avant | Après | Pourquoi |
+|---|--:|--:|---|
+| dossiers RCS | 706 | 704 | le lot 6 a sorti ARRIVEE et MODE_ARRIVEE de `EcritureArrivee.cs` (vers `PlisArrivee.cs`, inscrites) |
+| procédures collectives et audiences | 743 | 741 | le lot 23 a sorti COURRIER_JUDICIAIRE de `CourrierJudiciairePcV2.cs` et `EtapesMjudV2.cs` (vers `CourriersDuDossier.cs`, inscrite) |
+| facturation, éditions et échanges, documents | 349, 364, 81 | inchangés | |
+| lectures dynamiques | 35 | 35 | le compte revient à 35 : égal au plafond, il ne descend pas dessous |
+| tables hors inventaire | 1 | 1 | |
+
+Aucun plafond n'est monté : le diff de `Plafonds`, `PlafondDynamiques` et `PlafondHorsInventaire` ne porte que les deux baisses.
+
+Deux contre-épreuves rendent le banc rouge. Dans les deux cas, le fichier est ensuite restitué à l'octet près (`cmp`).
+1. Sans l'inscription (`PlisArrivee.cs`, ARRIVEE), le banc rend (code 1) : `ECHEC : dossiers RCS : 705 lectures et 43 inscrite(s), plafond
+   704 — nouvelles lectures de l'ancienne organisation : ARRIVEE dans Serveur/Socle/Arrivees/PlisArrivee.cs`.
+2. On remet une dynamique : `Effacer` de `PurgeDemandes.cs` écrit `DELETE FROM v2.{NomV2(table)}`. C'est le même SQL, mais le schéma
+   n'est plus suivi de sa table. Le banc rend (code 1) : `ECHEC : lectures dynamiques du schéma v2 : 36, plafond 35`.
+
+### Lectures dynamiques : 41 -> 35, écrites en clair (option 1 du chef)
+
+Relevé du banc sur `90b3b15a` (origin, dernier état du banc vert à 35, sans le code de ce plan) contre `main` : il y a 6 occurrences de plus,
+toutes de ce plan. Les quatre fichiers que nommait la demande du lot ont le même compte sur `90b3b15a`, donc ils font partie des 35. On ne
+les a pas touchés, sur consigne du chef : `ValeursGreffe.cs` (2), `EcrivainRequetesMetier.cs` (3), `LecteurEditionsAttente.cs` (3),
+`EcrivainEditionsAttente.cs` (2).
+
+Les 6 occurrences sont écrites en clair, sur le modèle du lot 40 (`TenueReferences.NomV2`) : chaque table est nommée avec son schéma, en
+littéral (`"v2.INDUIRE"`), lisible tel quel par la regex `Nommee` du banc. Aucun préfixe n'est recollé.
+
+| Fichier | Avant (dynamique) | Après (en clair) | Lectures inscrites | Commit |
+|---|---|---|--:|---|
+| `Serveur\Socle\Exploitation\PurgeDemandes.cs` | `Effacer` : `DELETE FROM v2.{table}` (17 tables) | `Effacer("v2.INDUIRE", …)`, `DELETE FROM {table}` | 13 | `e67579a7` (lot 17) |
+| `PurgeDemandes.cs` | `ReferencesGed` : `FROM v2.{r.Table}` (8 tables) | `("v2.DEMANDE_EDITION_SUPPRIMEE", …)`, `FROM {r.Table}` | 6 | `e67579a7` |
+| `PurgeDemandes.cs` | `ColonnesV2Async` : `SCHEMA_ID(N'v2')`, colonnes de toutes les tables v2 | `TablesV2` (38 tables nommées), relevées une à une par `OBJECT_ID(N'v2.X', N'U')` ; une table absente ne rend rien, comme avant | 0 (déjà nommées) | `e67579a7` |
+| `Serveur\Socle\Entreprises\LectureEntreprises.cs` | `TableV2Async` : `"v2." + table` ; `CompterAsync` : `v2.[{table}]` | l'appelant passe `"v2.PARTIE"`… ; `OBJECT_ID(@t)` et `FROM {table}` | 5 | `0188c0fe` (lot 10) |
+| `Serveur\Socle\Entreprises\GestesEntreprises.cs` | `ReporterV2Async` : `v2.[{table}]` | l'appelant passe `"v2.PROCEDURE_COLLECTIVE"`… ; `UPDATE {table}` | 5 | `0188c0fe` |
+
+Commits vérifiés pour les 29 (fichier, table) :
+- **purge** : le diff de `e67579a7` ajoute une ligne qui porte `"<TABLE>"` dans `PurgeDemandes.cs`, et `e67579a7^` n'a pas le fichier.
+  `c6eb09d9` (lot 16) n'a ajouté que la garde `RECLAMATION_REFUS_A_FACTURER.RRAFA_NUMERO_FACTURE`, pas son `Effacer` ;
+- **entreprises** : même contrôle pour `0188c0fe` dans les deux fichiers. Le lot 39 (`65d62ed7`) a réécrit ces appels sans en ajouter : les
+  mêmes tables y sont retirées puis remises.
+
+Une garde s'ajoute. `ColonnesV2.Contains` refuse une table que la purge teste sans qu'elle soit dans `TablesV2`, au lieu de la tenir pour
+absente sans rien dire (essai : `TABLE_HORS_LISTE.*` -> `InvalidOperationException`).
+
+Le comportement reste identique (mêmes tables, même ordre, mêmes DELETE). Preuves :
+- **SQL de la purge** : `SqlDuLot` de la DLL d'avant (fc6dab57) et de celle d'après donne un SQL identique au caractère près dans 42
+  configurations : complète, sans `tra.Interruption`, chacune des 38 tables absente à tour de rôle, sans les colonnes de date et
+  d'inhibition de DEMANDE, aucune table. Outil hors dépôt : `%TEMP%\lot41-sql\comparer`, code 0 ;
+- **relevé des colonnes**, sur la vraie base V3 de dev (`rigv3_rep_RIGDEV_v3_20261204_110028`, en lecture) : l'ancien `ColonnesV2Async`,
+  restreint aux 38 tables, et le nouveau rendent les mêmes 834 entrées. Sur une base sans tables v2 (`rigv3_rep_dev_commun_…`), tous deux
+  rendent 0 (`%TEMP%\lot41-sql\base`, code 0) ;
+- **bancs des trois fichiers** : `EditionsExploitationCheck` = 0 (SED-015, SED-016 : la purge), `EditionsChronologiqueCheck` = 0 (garde
+  des lettres à facturer, lot 16), `TransverseEntreprisesAgentsCheck` = 0 (58 contrôles OK, dont la fiche d'ALPHA BANC : 2 PC,
+  2 préventions, 1 partie, 1 débiteur, rapprochement, dissociation), `EcransGeneresBaseCheck` = 0 (13 239 contrôles OK ; jeu PROC_RCS_RAPP : 92 contrôles OK, lignes, recherches et gestes).
+
+## Passe 4 — la copie de dev partagée ne se migre plus à moitié (lot 42, 22/12/2026)
+
+**À l'attention de R. VILAIN : ton banc `tests\AnalyseDcaStockageCheck` change de comportement.** Jusqu'ici, `MigrationCopieDevAsync`
+jouait sur la copie de dev partagée (`%LOCALAPPDATA%\RigV3\donnees-dev.json` : `rigv3_rep_RIGDEV_v3_20261204_110028` et sa base
+commune) **toute** migration en attente, depuis n'importe quelle copie de travail ; la décision du lot 15 était d'y jouer SOC-026. Le 22/12
+à 11:02, dans la suite du lot 38, il y a joué SED-900, SOC-029, REF-002, PCOL-002, RCS-002 à 004, TRA-017 et TRA-900, sans l'import.
+Résultat pour toutes les copies du poste : `rcs.Identite`, `rcs.Adresse`, `rcs.Personne` et `rcs.ReglageDiligence` à 0 ligne,
+`ref.DateTravail` sans libellé (`phase-3-bilan.md` § 1.1). Chaque suite complète l'aurait refait après une migration nouvelle.
+
+Désormais :
+- il joue **SOC-026 seule**, si elle attend (`SaMigration`) ;
+- si **une autre migration attend** sur la base V3 ou la base commune, un contrôle `ECHEC` les nomme, puis « ROUGE : la copie de dev
+  partagée n'est pas à jour de ce code ; rien n'y a été joué », code 1, avant tout le reste. Le remède est dit : « .\donnees-dev.ps1
+  depuis le dossier principal, à jour de main ; puis relancer ce banc ». C'est le seul chemin qui fait trois choses : jouer une migration
+  sur la copie partagée **puis** l'import (`Outils\Repetition\DonneesDev.cs`, `MettreAJourAsync` et `ImporterAsync`) ; donner un jeu à
+  part à une copie de travail dont une migration retire ou renomme (`JeuDeCopie.cs`) ; raccorder les brouillons (`BrouillonJoue.cs`) ;
+- le reste du banc ne change pas : base jetable, routes, lancement réel, `v2.*` inchangé.
+
+Le chef proposait deux options. « Refuser » est retenue plutôt qu'« enchaîner l'import », pour deux raisons. L'import « seulement les
+nouveaux » n'aurait pas rendu les libellés des dates de travail : il saute un domaine déjà importé (`Serveur\Import\MoteurImport.cs:104-110`).
+Et le banc aurait continué de contourner les garde-fous de `donnees-dev.ps1`.
+
+Preuve. Le journal `rigv3.Migration` de la copie a été relu avant et après chaque essai : 83 lignes à chaque fois.
+
+| Essai | Code | Ce que le banc a dit |
+| --- | --- | --- |
+| ancien code + migration d'essai `ESSAI-999_lot42.sql` (passe sur une base jetable, lève une erreur ailleurs ; jamais commitée, retirée après) | plantage (exception non rattrapée) | « Unhandled exception. RigV3.Base.ErreurMigration: ESSAI-999_lot42.sql, lot 1/1 (ligne 3) : ESSAI-999 : migration d'essai du lot 42, jamais sur une base partagee » : il la jouait sur la copie partagée, et son erreur l'a annulée |
+| nouveau code + la même migration | **1** | « ECHEC la copie de dev partagée attend 2 migration(s) de ce code qui ne sont pas celle de ce banc (rigv3_rep_RIGDEV_v3_20261204_110028 : ESSAI-999_lot42, rigv3_rep_dev_commun_20261204_111846 : ESSAI-999_lot42) : le banc n'y joue rien » ; aucune tentative |
+| nouveau code, migration d'essai retirée (jumeau) | **0** | « OK aucune autre migration que SOC-026 n'attend sur la copie de dev partagée », « rien à jouer » sur les deux bases, « VERT : 75 contrôles » |
+
+**Aussi pour R. VILAIN (`Serveur\Import`)** : sur une copie déjà importée, l'import « seulement les nouveaux » ne remplit pas une colonne
+remise à une table importée (TRA-017 après REF-002). Le lot 42 a réparé `ref.DateTravail` à la main : 12 lignes, puis `--controle-seul`
+sur `ref` sans écart. Il ne reprend pas non plus, c'est une hypothèse, les lignes ajoutées depuis : 21 écarts sur `pcol` et les
+diligences RCS, laissés tels quels. Réimport, captures et détail : `phase-3-bilan.md` § 1.5.
+
+**Rejeu du lot 42** (16 bancs, sur d5774f95 avec ce correctif). **14 verts** : `AnalyseDcaStockageCheck`, `AnalyseDcaJarvitelCheck`
+(rouge au lot 38), `LecturesV2Check`, `EcransGeneresBaseCheck` (rouge au lot 38) et les 10 `Transverse*`. **2 rouges**, pour des causes
+hors de ce plan : `ParcoursCompletCheck` (les 27 du lot 38) et `EditionsCheck` (353 : 275 copie partielle, 14 poste, 64 comparaisons ;
+bilan § 1.5). `SocleIdentiteCheck` n'a pas été rejoué ; il reste rouge jusqu'au choix A/B/C du compte VidiGED (plus haut).
+
+## Passe 5 — la suite complète sur l'état final de `main` (lot 45, 22/12/2026)
+
+`.\tests.ps1` complet rejoué sur `main` **6afe2d88** (lots 39 à 44 dedans), banc par banc avec les commandes de `tests.ps1`, seul sur le
+SQL de dev, 17:05-19:50 : **code 1, 12 bancs rouges sur 114** (102 verts), `WebVitest` 2 444 tests et `NodeOutils` 22 tests verts,
+`.\compiler.ps1` code 0. Le tableau des rouges, leur cause prouvée et qui peut la lever est dans `phase-3-bilan.md` § 1.3 ; il remplace
+celui de la passe 3 pour tout banc qu'il nomme. Ce qui change depuis la passe 3 (lot 38, 13 rouges) :
+
+- **Levés** : `AnalyseDcaJarvitelCheck` (copie de dev réimportée, passe 4), `EcransGeneresBaseCheck` (`PROC_RCS_RAPP`, lot 39) et
+  `LecturesV2Check` (lots 41 et 44).
+- **Nouveaux, hors de ce plan** :
+  - `FenetreVueCheck` (2 échecs). La session Windows du poste était déconnectée : un seul écran de remplacement, large de 540 px. La
+    fenêtre du banc, large de 820 px, y est retaillée (`Metier\PlacementDocument.cs:94`). Aucun fichier de ce chemin n'a changé depuis
+    9d292089, où le banc était vert. Qui : arthur.lepley, rejouer session ouverte.
+  - `ImportCheck` (1 échec). Le contrôle N, ajouté par 3c118957 (R. VILAIN), dépend de la seconde où il tombe. Deux instantanés pris
+    dans la même seconde portent le même nom (`Serveur\Recopie\Instantane.cs:45`), et le banc relit l'état par ce nom
+    (`tests\ImportCheck\Program.cs:737`). Rejoué seul deux fois : un vert, un rouge, avec les lignes du journal qui le prouvent.
+    **À l'attention de R. VILAIN** : relire l'état par l'`Id` de la ligne que le banc insère.
+- **Les 10 autres**, comparés ligne à ligne : mêmes lignes et même cause qu'aux lots 38 ou 42. `SocleSupervisionCheck` nomme
+  désormais `MoteurImport.cs:217` au lieu de `:213`, parce que 3c118957 a ajouté 4 lignes au-dessus du même `catch` (110c2d4a).
+- **Rien de ce plan à corriger** : aucun rouge n'est causé par le code des lots 1 à 44 ; aucune assertion ni aucun plafond touché.
+- **Effet sur la copie de dev partagée** : aucun. `AnalyseDcaStockageCheck` est vert (75 contrôles) et n'y a rien joué : aucune
+  migration n'attendait.

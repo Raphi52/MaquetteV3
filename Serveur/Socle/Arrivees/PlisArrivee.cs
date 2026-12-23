@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
@@ -56,7 +57,7 @@ public static class PlisArrivee
     /// <summary>L'attestation provisoire de dépôt (PROC_ARRIVEE.cs:82) et le bordereau de numérisation (:101).</summary>
     public const string ParametreAttestation = "LOT2_ATTES_PROV", ParametreBordereau = "LOT2_ARRIVEE_1_IMP";
 
-    /// <summary>Le nombre de bordereaux de numérisation (PARAMETRAGE, PROC_ARRIVEE.cs:115-119 ; 1 sans réglage).</summary>
+    /// <summary>Le nombre de bordereaux de numérisation (réglage du greffe, soc.Reglage : PARAMETRAGE de RIG v2, PROC_ARRIVEE.cs:115-119 ; 1 sans réglage).</summary>
     public const string ReglageExemplaires = "ARRIVEE_NB_EX_BDXNUM";
 
     /// <summary>Un type de demande saisi à l'arrivée (rec.TypeDemande, la CATEGORIE de RIG v2).</summary>
@@ -369,13 +370,12 @@ public static class PlisArrivee
         editions.Add(new EditionGeste(libelle, nom, autres.TryGetValue("DMNED_LOT", out var file) ? file as string ?? "" : "", EditionsV2.Phase("C")) { IdEdition = id });
     }
 
-    /// <summary>ARRIVEE_NB_EX_BDXNUM (Parametrage.GetParametrage, PROC_ARRIVEE.cs:115-119) : 1 sans réglage ni table.</summary>
+    /// <summary>ARRIVEE_NB_EX_BDXNUM (Parametrage.GetParametrage, PROC_ARRIVEE.cs:115-119), un réglage du greffe : soc.Reglage (SOC-003, la
+    /// table PARAMETRAGE de RIG v2 reprise). 1 sans réglage, ou s'il n'est pas un nombre positif.</summary>
     private static async Task<short> ExemplairesAsync(GesteEnCours geste, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRAGE", ct);
-        if (!colonnes.Contains("PARAM_CODE") || !colonnes.Contains("PARAM_VALEUR")) return 1;
-        await using var r = await geste.LireAsync("SELECT TOP (1) PARAM_VALEUR FROM v2.PARAMETRAGE WHERE PARAM_CODE = @c", ct,
-            new SqlParameter("@c", ReglageExemplaires));
+        await using var r = await geste.LireAsync("SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = @c", ct,
+            new SqlParameter("@c", SqlDbType.NVarChar, 100) { Value = ReglageExemplaires });
         return await r.ReadAsync(ct) && short.TryParse(Convert.ToString(r[0], CultureInfo.InvariantCulture), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > 0
             ? n : (short)1;
     }

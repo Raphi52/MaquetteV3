@@ -1,7 +1,8 @@
 <!-- fix-ok: notice ecrite en deux temps (le corps, puis les resultats de la suite complete une fois connus), pas un correctif -->
 # Transverse — rapprocher, dissocier, corriger une entreprise ; administrer les agents, leurs postes, les scanners
 
-Lot 10 du plan « Reconstruction de RIG — phase 3 » (plan `plan-78e3a1ea`, fil chef `conv-892`), 19/12/2026, repris le 20/12/2026.
+Lot 10 du plan « Reconstruction de RIG — phase 3 » (plan `plan-78e3a1ea`, fil chef `conv-892`), 19/12/2026, repris le 20/12/2026 ; passé
+sur `rcs.Personne` / `rcs.Identite` au lot 39 (22/12/2026, section « Lot 39 » ci-dessous), puis sur le code de R. VILAIN à la réunion du 23/12/2026.
 Stories **TRA-015** et **TRA-016** du carnet `C:\Users\raphael.vilain\Documents\Autowin\refonte-rig\carnet\socle-transverse.json`.
 Bancs : `.\tests.ps1 TransverseEntreprisesAgents` (règles et routes) et `.\tests.ps1 EcransGeneresBase` (l'écran, jeux `PROC_RCS_RAPP.*`).
 
@@ -183,6 +184,82 @@ SansV2, rouge au début du passage (les fichiers des agents absents de `dependan
   nouvelle requête au serveur) ; « Comptes des agents » reste retiré. Le critère du lot ne porte l'écran que sur les entreprises.
 - **Mesure du carnet** : `avancement_carnet.py` n'est pas sur ce poste (carnet absent) ; chaque CA est cité « TRA-015 CAxx » /
   « TRA-016 CAxx » par `tests\TransverseEntreprisesAgentsCheck\Program.cs` et, pour TRA-015, par `tests\EcransGeneresBaseCheck\Jeux\PROC_RCS_RAPP.gestes`.
+
+## Lot 39 (22/12/2026) — l'entreprise est une personne (RCS-004)
+
+**Réunion avec `origin/main` (23/12/2026) : le code décrit dans cette section est remplacé.** R. VILAIN a fait le même passage dans sa
+fusion `32943132` (lots 17 et 18 du plan-ed72ac5b), sur le registre au modèle cible : les dossiers sont dans `rcs.Dossier` (`IdIdentite`,
+RCS-005), que le code du lot 39 ne lisait pas (il lisait `rec.DossierRcs`). La réunion garde donc sa version : `PersonnesRcs.ReunirAsync`,
+`DetacherAsync`, `CorrigerAsync` (sur la connexion et la transaction du geste), `LectureEntreprises.Nommee` et `Contient`, le SIREN montré
+étant celui que l'identité courante déclare (`SirenDeclare`). `ReunirAsync(GesteEnCours…)`, `SeparerAsync`, `ChangerPersonneAsync`,
+`LectureEntreprises.Courantes` et `DossierDe` du lot 39 n'existent plus. Les écarts « à valider » ci-dessous restent ceux de la V3 ; les
+preuves sont celles du lot 39 sur son propre code ; celles de la réunion sont dans le message de son commit.
+
+**Pourquoi.** Objection du juge final : TRA-015 comptée faite, sa ligne de banc rouge (`EcransGeneresBaseCheck`, 4 échecs `PROC_RCS_RAPP` :
+« total = 10 lignes attendues (6) », blocs 7 et 10). Cause : RCS-004 (`d3fe8fcf`, R. VILAIN) remplace `rec.Entreprise` par `rcs.Personne` +
+`rcs.Identite` (`Base\migrations\RCS-004_personnes.sql:1-6`, numéros de `rec.Entreprise` gardés dans `Identite.Id`) et a passé les jeux des
+autres écrans sur `rcs.Identite` ; le rapprochement lisait encore `rec.Entreprise` : X2 DU BANC et MENTION DU BANC n'y étaient plus.
+
+**Ce qui change** (modèle : `modele-v3\personnes.md` §§ 3 et 7) :
+- **Lire** (`LectureEntreprises.cs`, `LecteurRapprochementEntreprises.cs`) : une entreprise est une **personne**, lue sous son **identité
+  courante** (`EstCourante = 1`, fragment `LectureEntreprises.Courantes`) ; son SIREN est `rcs.Personne.Siren`, à défaut le SIREN écrit
+  (`Identite.SirenDeclare`, faux ou porté par une autre personne) ; ses dossiers et ce qui la cite se comptent **par la personne**, toutes
+  ses identités (`PersonnesRcs.MemePersonne`). L'identifiant d'une entreprise est celui de son identité courante ; la fiche d'un nom passé
+  est celle de sa personne. Les trois fichiers ne nomment plus `rec.Entreprise`.
+- **Écrire** : `GestesEntreprises.cs` n'écrit plus `rcs.*` ; trois écritures ajoutées à `Serveur\Socle\EcransGeneres\PersonnesRcs.cs`, seul
+  à écrire ces deux tables, dans la transaction du geste (celle de l'écran, ou celle de `ModuleEntreprises.JouerAsync`, où le journal des
+  gestes est écrit) : **Rapprocher** → `ReunirAsync` (les identités de la rapprochée deviennent des noms passés de la gardée, qui prend son
+  SIREN si elle n'en a pas ; la personne rapprochée est supprimée) ; **Dissocier** → `SeparerAsync` (une autre personne, de même nature,
+  identité reprise de l'ancienne avec l'adresse, SIREN seulement s'il est valide et libre) ; **Corriger** → `ChangerPersonneAsync` (un nom
+  de plus, courant, daté du jour, que **tous** les dossiers de la personne visent ; un SIREN changé devient celui de la personne s'il est
+  valide et libre). Les reports de RIG v2 (dossiers, procédures collectives, préventions, parties, débiteurs, EDI, `AVOIR_INSCRIPTION`) sont
+  inchangés, vers l'identité courante de la gardée. `GestesEntreprises` prend le geste en cours (`GesteEnCours`) : un « Vérifier » s'arrête
+  à la première écriture de `PersonnesRcs`.
+- **Routes** (`ModuleEntreprises.cs`) : le geste est daté à l'heure du greffe (`HorlogeGreffe`, 409 sans elle), le nom ajouté porte ce jour.
+- **Refus nouveau** (V3 seule : FK de RCS-004) : une civilité ou une forme juridique hors des listes du greffe (`ref.Civilite`,
+  `ref.FormeJuridique`) — « La civilité « ZZ » n'est pas dans la liste des civilités : rien n'est enregistré. » ; jumeau accepté : THETA (PM, SA).
+
+**Écarts « à valider » (règle 6)** :
+- **Le doublon.** RIG v2 (et la V3 jusqu'ici) : deux fiches `ENTREPRISE` au même SIREN. Depuis RCS-004 : deux **personnes** au même SIREN
+  (celui de la personne ou celui qui est écrit). L'import réunit déjà les fiches de même SIREN valide **et** de même nom ou de même
+  naissance : elles ne sont plus des doublons mais une personne, à plusieurs dossiers si elles en avaient (« Plusieurs dossiers »,
+  dissociable). Restent en doublon les noms différents sous un même SIREN et les SIREN faux : les « SIREN à regarder » de l'import. Mesuré
+  sur la même copie de RIG_DEV : liste d'ouverture **49 → 43** lignes, « Un seul dossier » 21 → 9, « Plusieurs dossiers » 28 → 34 ; le vrai
+  doublon ELIGE / VINCI IMMOBILIER PROMOTION (SIREN 339 788 309, deux personnes) y reste.
+- **Rapprocher** : RIG v2 supprime la fiche rapprochée ; la V3 supprime sa personne mais **garde ses noms** comme noms passés de la gardée,
+  comme l'import le fait d'une fiche réunie. La route `/fiche` sur le numéro d'un nom passé rend la gardée (RIG v2 : introuvable).
+- **Dissocier** : la nouvelle entreprise est toujours une **autre personne**, même sous le même SIREN valide et le même nom (l'import, lui,
+  les réunirait) ; le SIREN reste à la personne quittée et n'est qu'écrit sur la nouvelle : à regarder par le greffe.
+- **Corriger** : une identité ne se modifie plus. La correction ajoute un nom courant ; l'ancien reste, et ce qui le visait (un acte, une
+  dette) garde le nom de sa date. RIG v2 écrasait la fiche.
+- `FicheSommaire` et `EtatInfo` de `ENTREPRISE` ne sont pas repris par RCS-004 : le banc vérifiait que la dissociation recopiait
+  `FicheSommaire`, il vérifie l'adresse et le complément de dénomination recopiés.
+
+**Preuves** (copie du lot, `main` `eb8c663e` fusionné ; bancs sur un SQL privé, même image, port 14339) :
+- `.\compiler.ps1` : **0**.
+- `.\tests.ps1 EcransGeneresBaseCheck` : **0** (241 s) — « PROC_RCS_RAPP : total = 10 lignes attendues (10) », les lignes de
+  `PROC_RCS_RAPP.attendu` dans l'ordre, recherches 1 à 8 et gestes 1 à 14 verts (contrôles des blocs 7, 10 et 13 passés sur `rcs.*`, sans
+  en retirer un). **Contre-épreuve** : l'ancienne lecture de `rec.Entreprise` remise dans `LecteurRapprochementEntreprises.cs` → **ROUGE**,
+  code 1, 19 échecs, **tous** `PROC_RCS_RAPP` (« total = 10 lignes attendues (0) ») ; le code du lot remis, identique octet pour octet.
+- `.\tests.ps1 TransverseEntreprisesAgentsCheck` : **0** (58 contrôles ; jeu passé sur `rcs.*`).
+- `LecturesV2Check` : identique avant et après le lot — 7 échecs, déjà sur `main`, 2 427 lectures v2, 48 dynamiques.
+- **Captures** (bureau caché, `verifier-copie.ps1 -Compte adminsenez -Theme clair|sombre`, agent qui a `RCS_RAPP`, `RCS_DISS`, `XENTREP`) sur
+  un jeu neuf : `RIGV3_SQL` = le SQL privé, `RIGV3_DONNEES_DEV` = un fichier à lui (copie de RIG_DEV en lecture seule, 1 238 s ; 11 560
+  personnes, 11 574 identités, 10 647 dossiers). Onglet « Rapprocher des entreprises » ouvert par les préférences de l'agent, 43 lignes :
+  [clair](captures/lot39-rapprochement-clair.png), [sombre](captures/lot39-rapprochement-sombre.png). La copie de dev partagée n'est pas
+  réimportée (lot 42).
+
+**Ce qui reste (hors de ce lot)** :
+- Lisent encore `rec.Entreprise`, que le transfert de `donnees-dev` remplit encore : `PlisArrivee`, `RegistreChronologique`,
+  `CourriersDuDossier`, `EtiquettesDuGreffe`, `ExtracteursCourriers`, `ExtracteursEdition`, `CourriersRevenus` (les 7 du plan), et aussi
+  `LecteurInjonctionsComptesAnnuels`, `LecteurInjonctionsBeneficiaires`, la recopie (`Serveur\Recopie\FichesV3.cs`, `HistoriqueAffaires.cs`).
+  Un rapprochement, une dissociation ou une correction faits dans la V3 n'y paraissent pas tant qu'ils ne lisent pas `rcs.*`.
+- **Coexistence** : la recopie vers RIG v2 porte `rec.Entreprise`, pas `rcs.*` : ces trois gestes faits dans la V3 n'atteignent plus du
+  tout RIG v2 (avant : la fiche, sans ce qui la cite). La décision du paragraphe « Risque en coexistence » ci-dessus reste à prendre.
+- Les jeux `Jeux\Apres\PROC_DBE_INJ.sql` et `PROC_DCA_INJ.sql` écrivent encore `rec.Entreprise` ; le commentaire de `IdentiteEntreprise`
+  (`Contrats\Socle\Entreprises.cs`) parle encore des « colonnes de rec.Entreprise ».
+- Hors de la liste prévue du lot : `Serveur\Socle\Entreprises\ModuleEntreprises.cs` (le geste en cours, l'heure du greffe),
+  `Serveur\Socle\EcransGeneres\EcrivainRapprochementEntreprises.cs` (trois appels), `docs\reconstruction\captures\lot39-*.png`.
 
 ## Fichiers touchés hors de la liste prévue du lot
 

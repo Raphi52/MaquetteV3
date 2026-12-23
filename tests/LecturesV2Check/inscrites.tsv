@@ -1,6 +1,5 @@
 Fichier	Table	Nombre	Commit	Note
 Contrats/Socle/EnvoiDocuments.cs	DEMANDE_EDITION_EMAIL	1	97ef877f	
-Serveur/Socle/Accueil/AlertesDesAgents.cs	ALERTE_UTILISATEUR	1	95605c6b	À REPRENDRE : table non reprise au modèle cible (« archive »), et la V3 l'écrit : lui donner sa table neuve
 Serveur/Socle/Accueil/ChiffresDuGreffe.cs	DEMANDE	1	95605c6b	
 Serveur/Socle/Accueil/ChiffresDuGreffe.cs	LIGNE_RAPP_GENE	1	95605c6b	
 Serveur/Socle/Affaires/LectureAffaires.cs	AFFAIRE	1	fe9825c5	
@@ -22,7 +21,6 @@ Serveur/Socle/Arrivees/PlisArrivee.cs	DEMANDE	1	2c9928e2
 Serveur/Socle/Arrivees/PlisArrivee.cs	DEMAT_DAS	1	2c9928e2	
 Serveur/Socle/Arrivees/PlisArrivee.cs	DEMAT_LIASSE_CFE	1	2c9928e2	
 Serveur/Socle/Arrivees/PlisArrivee.cs	MODE_ARRIVEE	1	2c9928e2	
-Serveur/Socle/Arrivees/PlisArrivee.cs	PARAMETRAGE	1	2c9928e2	À REPRENDRE : le domaine est au modèle cible, lire soc.Reglage
 Serveur/Socle/Arrivees/RegistreArrivees.cs	GED_RIG	1	2c9928e2	
 Serveur/Socle/Arrivees/RegistreArrivees.cs	MAQUETTE	1	2c9928e2	
 Serveur/Socle/Chronologique/LettresAFacturer.cs	DEMANDE	1	c6eb09d9	
@@ -160,26 +158,43 @@ Serveur/Socle/EnvoiDocuments/EnvoiDesDocuments.cs	DEMANDE_EDITION	1	97ef877f
 Serveur/Socle/EnvoiDocuments/EnvoiDesDocuments.cs	GED_RIG	1	97ef877f	
 Serveur/Socle/EnvoiDocuments/FileCourriels.cs	DEMANDE_EDITION	1	97ef877f	
 Serveur/Socle/EnvoiDocuments/FileCourriels.cs	DEMANDE_EDITION_EMAIL	1	97ef877f	
-Serveur/Socle/Exploitation/PurgeDemandes.cs	(dynamique)	3	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	ARTICLE_UTILISE	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	BORDEREAU	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EDITION	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EDITION_EMAIL	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EDITION_EMAIL_HISTO	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EDITION_HISTO	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EDITION_SUPPRIMEE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EDITION_TRIBUNAL_DIGITAL	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EMAIL	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_CFEC_AJMJ	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_CFEC_AJMJ_VIDIGED	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_CFEC_DMNED	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_DAS	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_DCA	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_LIASSE_CFE	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_NOTIF	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_RSM	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DOCUMENT_DOSSIER	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
+Serveur/Socle/Exploitation/PurgeDemandes.cs	ELEMENT_FUSION	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	EVENEMENT_ATTENDU	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	EVENEMENT_ATTENDU_DETAIL	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	EXPRIMER	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	FACTURE	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	GED_RIG	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	INDUIRE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	INFO_DESTINATAIRE	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	LETTRE_RECOMMANDEE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	LIGNE_EDITION	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	LIGNE_RAPP_GENE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
+Serveur/Socle/Exploitation/PurgeDemandes.cs	MAQUETTE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
+Serveur/Socle/Exploitation/PurgeDemandes.cs	PARAPHE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
+Serveur/Socle/Exploitation/PurgeDemandes.cs	PRECISER_SELECTION	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
+Serveur/Socle/Exploitation/PurgeDemandes.cs	REGISTRE_AUTHENTIQUE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
+Serveur/Socle/Exploitation/PurgeDemandes.cs	SIREN_EN_LIGNE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	VENTILATION	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	VIDIGED_INDEX_TMP_OCR	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Ged/ClasseurJudiciaire.cs	DECISION_JUDICIAIRE	1	ec428ec6	
 Serveur/Socle/Ged/ClasseurJudiciaire.cs	DEMANDE_EDITION_EMAIL	1	ec428ec6	
 Serveur/Socle/Ged/ClasseurJudiciaire.cs	GED_RIG	1	ec428ec6	
@@ -227,10 +242,13 @@ Serveur/Socle/Recommandes/LettresRecommandees.cs	DEMANDE	1	f1f92e18
 Serveur/Socle/Recommandes/LettresRecommandees.cs	DEMANDE_EDITION	1	f1f92e18	
 Serveur/Socle/Recommandes/LettresRecommandees.cs	LRAR_INFOS	1	f1f92e18	
 Serveur/Socle/Recommandes/LettresRecommandees.cs	PARAM_LRAR_INFOS	1	f1f92e18	
-Serveur/Socle/References/ReferencesCommunes.cs	(dynamique)	3	ffdb7776	
-Serveur/Socle/References/ReferencesCommunes.cs	COMMUNE	1	ffdb7776	À REPRENDRE : le domaine est au modèle cible, lire ref.Commune (une base neuve n'a plus v2.COMMUNE)
-Serveur/Socle/References/TenueReferences.cs	(dynamique)	4	ffdb7776	
+Serveur/Socle/References/CatalogueReferences.cs	DEMAT_CFEC_AJMJ_TYPE_DEPOT	1	ffdb7776	lot 40 (plan-78e3a1ea) : table sans table neuve, lue jusque-la par v2.{table}
+Serveur/Socle/References/CatalogueReferences.cs	PC_ETAT	1	ffdb7776	lot 40 (plan-78e3a1ea) : table sans table neuve, lue jusque-la par v2.{table}
 Serveur/Socle/References/TenueReferences.cs	PC_ETAT	1	ffdb7776	
+Serveur/Socle/References/TenueReferences.cs	PC_ETAT_DJ_EP	1	ffdb7776	lot 40 (plan-78e3a1ea) : table sans table neuve, lue jusque-la par v2.{table}
+Serveur/Socle/References/TenueReferences.cs	PC_ETAT_HISTO	1	ffdb7776	lot 40 (plan-78e3a1ea) : table sans table neuve, lue jusque-la par v2.{table}
+Serveur/Socle/References/TenueReferences.cs	PC_ETAT_SAISIE	1	ffdb7776	lot 40 (plan-78e3a1ea) : table sans table neuve, lue jusque-la par v2.{table}
+Serveur/Socle/References/TenueReferences.cs	PC_ETAT_SUIVANT	1	ffdb7776	lot 40 (plan-78e3a1ea) : table sans table neuve, lue jusque-la par v2.{table}
 Serveur/Socle/Reglages/DescriptionGreffe.cs	NATURE_AFFAIRE	1	24255910	
 Serveur/Socle/Reglages/DescriptionGreffe.cs	PARAM_EDITIONS	1	24255910	
 Serveur/Socle/Reglages/DescriptionGreffe.cs	WEB_PARAMETRAGE	1	24255910	

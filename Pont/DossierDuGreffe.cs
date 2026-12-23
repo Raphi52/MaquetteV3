@@ -19,8 +19,10 @@ namespace RigV3Desktop.Pont;
 // LE TYPE D'UN NUMÉRO SE LIT EN BASE (lot 6) : la base cherche d'abord un dossier RCS ; elle n'en a pas, elle cherche la procédure
 // collective, l'instance ou l'inscription qui le porte (Pont/DossierDuGreffeJudiciaire.cs). Rien ne se décide sur la forme du numéro.
 //
-// La démonstration reste ce qu'elle était : sans serveur, partout ; avec le serveur, pour ses seules affaires quand la recherche les
-// propose (OuvrirParNumero, exemple: true) ou quand leur numéro ne peut pas être celui d'un greffe (« 004151 »).
+// La démonstration reste ce qu'elle était : sans serveur, partout ; avec le serveur, pour le seul numéro d'une de ses affaires qui ne peut
+// pas être celui d'un greffe (« 004151 », VientDuGreffe). La palette et la page « Recherche » branchées au serveur ne proposent plus
+// aucune affaire du jeu (lot 46 du plan-78e3a1ea) : l'ouverture « exemple » qui passait outre un dossier du greffe au même numéro est
+// retirée (lot 48). Un numéro de DEMANDE ne passe pas par ici : il ouvre l'écran Demandes (OuvrirDemande, Pont/PlanTravailVue.cs).
 // ============================================================
 
 /// <summary>Ce que la page d'un dossier du greffe dit à la place de ses informations : la lecture en cours, un numéro inconnu, un type de
@@ -59,12 +61,6 @@ public sealed partial class SessionPlanTravail
         => numero is not null && Base() is (_, var greffe) ? DossiersDuGreffe.GetValueOrDefault(greffe + "|" + numero) : null;
 
     private void Retenir(DossierDuGreffe d) => DossiersDuGreffe[d.Greffe + "|" + d.Affaire.Numero] = d;
-
-    /// <summary>L'affaire de démonstration à ce numéro vient d'être choisie : la page n'est plus celle du dossier du greffe.</summary>
-    private void OublierDuGreffe(string numero)
-    {
-        if (Reel(numero) is { } reel) DossiersDuGreffe.Remove(reel.Greffe + "|" + numero);
-    }
 
     /// <summary>Ce numéro s'ouvre depuis la base : un serveur et un greffe sont là, et il a la forme d'un numéro du greffe (année, une ou
     /// deux lettres, chiffres), même s'il est aussi celui d'une affaire de démonstration -- une tâche du greffe au numéro

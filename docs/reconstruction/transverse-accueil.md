@@ -84,9 +84,11 @@ Chaque fois, le code sain remis → VERT.
   (le droit d'ouvrir un écran est celui de SOC-002, `ServiceDroits.FonctionsAutoriseesAsync`).
 - **Journal** : lire, remettre non lue ou acquitter une alerte s'écrit au journal des gestes du greffe dans la transaction
   du geste (`JournalGestes.EcrireAsync`, famille `alerte-agent`, migration `Base\migrations\TRA-018_alertes-agent.sql`).
-- **Les alertes restent dans la table de RIG v2** (`v2.ALERTE_UTILISATEUR`, recopiée telle quelle) : la V2 et la V3
-  lisent et acquittent les mêmes lignes. Un autre geste de la V3 en dépose une par
-  `AlertesDesAgents.DeposerAsync(cn, tx, idUtilisateurV2, libelle, categorie, creeeLe, idActualite, ct)`, dans sa transaction.
+- **Les alertes sont rangées dans `tra.AlerteAgent`** depuis le lot 40 (`Base\migrations\TRA-018_alertes-agents.sql` ; avant, dans
+  `v2.ALERTE_UTILISATEUR` recopiée) : une ligne par alerte, son destinataire `IdCompte` (`soc.Compte`), `Libelle`, `Categorie`,
+  `CreeeLe`, `LueLe`, `AcquitteeLe`, `IdActualite`. Un autre geste de la V3 en dépose une par
+  `AlertesDesAgents.DeposerAsync(cn, tx, idCompte, libelle, categorie, creeeLe, idActualite, ct)`, dans sa transaction.
+  Écart au modèle cible : section « Lot 40 » plus bas.
 - **Calcul de fond** (`Serveur\Socle\Accueil\CalculAlertesGreffes.cs`) : un passage par minute
   (`Accueil:CalculAlertesSecondes`), quatre greffes à la fois, dépose les comptes dans `ComptesPartages` pour deux
   périodes ; la route `RoutesAlertes.Alertes` les sert tels quels, avec `AlertesLues.CalculesLe` ; sans eux (avant le
@@ -192,3 +194,39 @@ agent de test `arthur.lepley` (thème sombre de son profil ; pas `ADMINSINTES`).
 Observé, hors de ce lot : sur l'accueil d'`adminjouguet` (même session), le chiffre « 0 » du widget Arrivées est coupé en haut (il se lit
 « U ») ; le « 3 » d'`arthur.lepley`, avec son histogramme, est entier. Composant du nouvel accueil (`web\src\accueil\nouveau`), non
 diagnostiqué ici.
+
+## Lot 40 (22/12/2026) : les alertes d'agent rangées dans `tra.AlerteAgent` — écart au modèle cible
+
+**Pourquoi.** Objection du juge final : `AlertesDesAgents` lisait et écrivait `v2.ALERTE_UTILISATEUR`, une table du domaine « référentiels »
+(plafond 0 de LecturesV2Check) que le modèle cible range en **archive** (`docs\reconstruction\modele-v3\modele-cible.md`, « Les 17
+référentiels sans lecteur » : « Vide dans RIG_DEV et sans écran V3 : les alertes de la V3 sont calculées, pas rangées »). Aucune table V3
+ne tenait les alertes d'un agent (seule `soc.AlerteExploitation`, EXP-013, par greffe).
+
+**Ce qui change** : `Base\migrations\TRA-018_alertes-agents.sql` crée `tra.AlerteAgent` (`Id`, `IdCompte` → `soc.Compte`, `Libelle`
+nvarchar(1024), `Categorie` Information | Warning | Erreur, `CreeeLe`, `LueLe`, `AcquitteeLe`, `IdActualite` vers `commun.NEWS_RIG` sans clé
+étrangère : table de la base commune recopiée, hors du modèle neuf ; index `IdCompte, AcquitteeLe, CreeeLe`). `AlertesDesAgents` la lit, la
+marque, l'acquitte et y dépose (`DeposerAsync(cn, tx, idCompte, …)` : l'agent V3, plus son numéro V2). Routes, écran, pont et journal
+des gestes (famille `alerte-agent`, mêmes verbes et objet) inchangés. `ModeleV3Check` → 0 (types, clé primaire, clé étrangère indexée,
+colonnes nommées par le code).
+
+**Écart au modèle cible, à valider** (R. VILAIN, auteur du modèle) : une alerte de TRA-018 **se range**, elle ne se calcule pas. Un geste
+la dépose pour un agent (comme `RelaisAlerte.CreeAlerteUtilisateur` de RIG v2 ou une actualité de livraison) ; l'agent la lit, la remet non
+lue, l'acquitte : ces dates n'existent que rangées. Rien n'est repris de `ALERTE_UTILISATEUR` (archive, vide dans RIG_DEV) ; RIG v2 et la V3
+ne partagent plus leurs alertes pendant la coexistence (avant, la V3 acquittait les lignes de RIG v2).
+
+**Bancs.** `TransverseAccueilCheck` pose les alertes du jeu dans `tra.AlerteAgent` (mêmes identifiants, l'agent par `soc.Compte`) et ne
+crée plus `v2.ALERTE_UTILISATEUR` : une lecture restée sur `v2` planterait. TRA-018 CA01 à CA05 restent cités, mêmes attentes, lues dans
+`LueLe` / `AcquitteeLe`. `TransverseArriveesCheck` pose `ARRIVEE_NB_EX_BDXNUM` dans `soc.Reglage` (lot 40 : `PlisArrivee` ne lit plus
+`v2.PARAMETRAGE`) : TRA-004 CA06 attend toujours 2 exemplaires du bordereau. Résultats : `.\tests.ps1 TransverseAccueilCheck` → **0**
+(35 contrôles), `TransverseArriveesCheck` → **0** (55), SQL privé 14340 ; `LecturesV2Check` : « référentiels » à 0 lecture (plus de
+`ALERTE_UTILISATEUR`, `COMMUNE`, `PARAMETRAGE`), voir `transverse-references.md`, section « Lot 40 ».
+
+**À l'écran** (`.\verifier-copie.ps1 -Compte arthur.lepley`, données neuves sur le SQL privé 14340 : RIG_DEV recopié en lecture seule et
+importé au modèle neuf ; bureau caché ; la copie de dev partagée n'est pas touchée). Deux alertes déposées en SQL pour `arthur.lepley`
+(`soc.Compte` 241) : la cloche compte « 2 » en rouge ; ouvrir la première la déplie et la marque lue (« 1 non lue », cloche orange ;
+`tra.AlerteAgent.LueLe` posée, journal « a modifie » 1) ; « Marquer comme traitée » sur la seconde la retire (« 0 non lue » ; `AcquitteeLe`
+posée, journal « a valide » 2). En sombre, une troisième non lue en tête, la lue en dessous, l'acquittée absente.
+Captures : clair [`lot40-01-alertes-clair.png`](captures/lot40-01-alertes-clair.png), sombre
+[`lot40-03-alertes-sombre.png`](captures/lot40-03-alertes-sombre.png).
+Constat en route, hors de ce lot : deux `verifier-copie.ps1` lancés en même temps ont pris le même port (5101, choisi avant que le serveur
+écoute) et le second a remplacé le serveur du premier ; repassé sur un autre port, rien arrêté chez l'autre copie (signalé au chef).

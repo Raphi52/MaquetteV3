@@ -2,6 +2,9 @@
 -- de RIG_DEV (DATE_TRAVAIL.cs de RigBaseGreffe) ; aucun autre jeu ne la cree. Codes WINS et DATW (ceux que la V2 controle,
 -- OPE_DATE_TRAVAIL.cs:50) et « L14... ». Les dates sont FIXES (2099 = futur, 2026 avant novembre = passe) : les messages des gestes, que le
 -- banc lit tels quels, les citent.
+-- Lot 38 du plan-78e3a1ea (22/12/2026) : libelle, ancienne date et fraicheur automatique remis, comme avant la reunion d'origin du lot 32
+-- (3d530dcb) ; REF-002 (d224b6df) les avait retires du jeu, TRA-017_dates-travail.sql (lot 32) les a rendus a ref.DateTravail, que l'ecran
+-- et les messages de ses gestes (« Mise a jour RCS : ... ») lisent.
 
 EXEC sp_executesql N'
 INSERT INTO ref.DateTravail (Code, Libelle, DateTravail, AncienneDateTravail, DateFraicheur,

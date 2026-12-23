@@ -25,7 +25,8 @@ using RigV3.Serveur.Socle.Greffes;
 // Docker 127.0.0.1,14330, greffe 3801 = copie de RIG_DEV), appele comme l'ecran l'appellera, au nom d'un agent de la copie qui n'est pas
 // celui de l'utilisateur. Le banc exige :
 //   1. la migration SOC-026 : jouee sur une base jetable apres SOC-025, ses gardes (une seule analyse en cours par flux, etat Finie avec
-//      synthese, Impossible avec raison, JSON valide, un seul avis qui fait foi par controle) ; puis jouee sur la copie de dev, sans table v2 ;
+//      synthese, Impossible avec raison, JSON valide, un seul avis qui fait foi par controle) ; puis jouee sur la copie de dev, sans table v2,
+//      ELLE SEULE : une autre migration en attente sur la copie partagee arrete le banc sans rien y jouer (MigrationCopieDevAsync) ;
 //   2. l'empreinte de la ligne v2.DEMAT_DCA (base jetable, copie de la ligne 89220) : la meme d'une base a l'autre, inchangee par les colonnes
 //      de suivi de RIG v2, changee par ce que le flux declare -> analyse perimee ; partage injoignable -> « on ne sait pas » ;
 //   3. les routes, sur un dossier de pieces de TRAVAIL (copie locale des pieces de 89220 : le partage n'est jamais ecrit) : 400 (absent, non
@@ -79,7 +80,11 @@ internal static class Programme
             Console.WriteLine($"ROUGE : {Echecs.Count} échec(s) sur la base jetable ; la copie de dev n'est pas touchée");
             return 1;
         }
-        await MigrationCopieDevAsync(dev, migrations);
+        if (!await MigrationCopieDevAsync(dev, migrations))
+        {
+            Console.WriteLine("ROUGE : la copie de dev partagée n'est pas à jour de ce code ; rien n'y a été joué");
+            return 1;
+        }
         var v2Avant = await InstantaneV2Async(dev);
         Console.WriteLine($"v2.* avant : {v2Avant.Count} tables, {v2Avant.Values.Sum(v => v.Lignes)} lignes");
 
@@ -193,20 +198,47 @@ internal static class Programme
         }
     }
 
-    private static async Task MigrationCopieDevAsync(DonneesDev dev, string migrations)
+    private const string SaMigration = "SOC-026_analyse_depots";
+
+    /// <summary>
+    /// SOC-026, la migration de CE banc, sur la copie de dev (base V3 et base commune), et elle seule. Cette copie est PARTAGEE par toutes les
+    /// copies de travail du poste : ses autres migrations n'y entrent que par .\donnees-dev.ps1 lance du dossier principal, qui les joue PUIS
+    /// importe ce que leurs tables attendent (Outils\Repetition\DonneesDev.cs, MettreAJourAsync et ImporterAsync), et qui donne un jeu a part
+    /// a une copie de travail dont une migration retire ou renomme (JeuDeCopie.cs). Une autre migration en attente : rien n'est joue, le banc
+    /// le dit et rend false. fix-ok: cause mesuree le 22/12/2026 (lot 42 du plan-78e3a1ea) -- ce banc jouait TOUTE migration en attente, depuis
+    /// n'importe quelle copie : a 11:02, dans la suite du lot 38, REF-002, RCS-002 a 004, TRA-017... sans l'import, d'ou rcs.Identite,
+    /// rcs.Adresse, rcs.Personne a 0 ligne et ref.DateTravail sans libelle sur la copie de tous (docs\reconstruction\phase-3-bilan.md, § 1.1).
+    /// </summary>
+    private static async Task<bool> MigrationCopieDevAsync(DonneesDev dev, string migrations)
     {
-        Titre("migration SOC-026 sur la copie de dev (base V3 et base commune, comme donnees-dev.ps1)");
+        Titre("migration SOC-026 sur la copie de dev (base V3 et base commune) : la sienne seule, jamais celle d'un autre");
         var tablesV2 = await Valeur<int>(dev.Base(dev.BaseV3), "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('v2');");
+        var duCode = Migrateur.Lire(migrations).Select(m => m.Id).ToList();
+        var attente = new Dictionary<string, List<string>>();
         foreach (var b in new[] { dev.BaseV3, dev.Commune })
         {
-            var jouees = (await Migrateur.AppliquerAsync(dev.Base(b), migrations)).Jouees;
+            var jouees = (await Migrateur.JoueesAsync(dev.Base(b))).ToHashSet(StringComparer.Ordinal);
+            attente[b] = [.. duCode.Where(id => !jouees.Contains(id))];
+        }
+        var autres = attente.SelectMany(a => a.Value.Where(id => id != SaMigration).Select(id => $"{a.Key} : {id}")).ToList();
+        Exiger(autres.Count == 0,
+               autres.Count == 0
+                   ? "aucune autre migration que SOC-026 n'attend sur la copie de dev partagée"
+                   : $"la copie de dev partagée attend {autres.Count} migration(s) de ce code qui ne sont pas celle de ce banc ({string.Join(", ", autres)}) : " +
+                     "le banc n'y joue rien (jouées sans l'import, leurs tables resteraient vides pour toutes les copies). Les jouer avec l'import : " +
+                     ".\\donnees-dev.ps1 depuis le dossier principal, à jour de main ; puis relancer ce banc");
+        if (autres.Count > 0) return false;
+        foreach (var b in new[] { dev.BaseV3, dev.Commune })
+        {
+            IReadOnlyList<string> jouees = attente[b].Count == 0 ? [] : (await Migrateur.AppliquerAsync(dev.Base(b), migrations)).Jouees;
             Console.WriteLine($"{b} : {(jouees.Count == 0 ? "rien à jouer" : string.Join(", ", jouees) + " jouée(s)")}");
         }
-        Exiger(await Valeur<int>(dev.Base(dev.BaseV3), "SELECT COUNT(*) FROM rigv3.Migration WHERE Id = 'SOC-026_analyse_depots';") == 1
+        Exiger(await Valeur<int>(dev.Base(dev.BaseV3), $"SELECT COUNT(*) FROM rigv3.Migration WHERE Id = '{SaMigration}';") == 1
                && await Valeur<int>(dev.Base(dev.BaseV3), "SELECT COUNT(*) FROM sys.tables WHERE SCHEMA_NAME(schema_id) = 'soc' AND name IN ('AnalyseDepot', 'AvisAnalyseDepot');") == 2,
                $"SOC-026 inscrite au journal de {dev.BaseV3} (rigv3.Migration), soc.AnalyseDepot et soc.AvisAnalyseDepot présentes");
         Exiger(await Valeur<int>(dev.Base(dev.BaseV3), "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('v2');") == tablesV2,
                $"aucune table v2.* ajoutée ni retirée ({tablesV2})");
+        return true;
     }
 
     // ==============================================================================================================================
