@@ -38,6 +38,10 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<ReceptionCommandesInfogreffe>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<ReceptionCommandesInfogreffe>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<ReceptionCommandesInfogreffe>());
+        // Les avocats, RPVA / RPJC (lot 17 du plan-9ec7f16d, AvocatsRpva.cs).
+        services.AddSingleton<EchangeAvocats>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeAvocats>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeAvocats>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }
