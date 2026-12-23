@@ -460,9 +460,9 @@ internal static partial class RejouerFormalite
         if (colonne.Contains("ID_ADRBS", StringComparison.Ordinal))
         {
             if (valeur is null) return "";
-            var a = (await LireAsync(cn, schema == "dbo" ? "SELECT ADRBS_CODE_POSTAL AS Cp, ADRBS_LOCALITE_POSTALE AS Ville FROM dbo.ADRESSE_BASE WHERE ADRBS_ID_ADRBS = @i"
-                                                         : "SELECT CodePostal AS Cp, Localite AS Ville FROM rcs.Adresse WHERE Id = @i", ("@i", valeur))).FirstOrDefault();
-            return a is null ? "?" : $"{T(a, "Cp")} {T(a, "Ville")}";
+            var a = (await LireAsync(cn, schema == "dbo" ? "SELECT ADRBS_CODE_POSTAL AS Cp, ADRBS_LOCALITE_POSTALE AS Ville, ADRBS_PAYS AS Pays FROM dbo.ADRESSE_BASE WHERE ADRBS_ID_ADRBS = @i"
+                                                         : "SELECT CodePostal AS Cp, Localite AS Ville, Pays FROM rcs.Adresse WHERE Id = @i", ("@i", valeur))).FirstOrDefault();
+            return a is null ? "?" : $"{T(a, "Cp")} {T(a, "Ville")}{(T(a, "Pays") is "" or "FRA" ? "" : " " + T(a, "Pays"))}".Trim();
         }
         var texte = valeur switch
         {
@@ -525,7 +525,7 @@ internal static partial class RejouerFormalite
 
     private static readonly Dictionary<string, string> TypesVoie = [];
     private static string Voie(Dictionary<string, object?> a) =>
-        string.Join(" ", new[] { T(a, "ADRBS_NUM_VOIE"), TypesVoie.GetValueOrDefault(T(a, "ADRBS_TYPE_VOIE"), T(a, "ADRBS_TYPE_VOIE")), T(a, "ADRBS_NOM_VOIE") }.Where(p => p.Length > 0));
+        string.Join(" ", new[] { T(a, "ADRBS_NUM_VOIE"), T(a, "ADRBS_COMPLEMENT_NO"), TypesVoie.GetValueOrDefault(T(a, "ADRBS_TYPE_VOIE"), T(a, "ADRBS_TYPE_VOIE")), T(a, "ADRBS_NOM_VOIE") }.Where(p => p.Length > 0));
 
     private static string T(Dictionary<string, object?> r, string colonne) => r.GetValueOrDefault(colonne) is { } v ? Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim() : "";
     private static bool Vrai(object? v) => v is true || (v is not (null or bool) && Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim() == "1");

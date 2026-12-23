@@ -226,7 +226,7 @@ switch (args.FirstOrDefault())
         }
         var aSoi = await JeuDeCopie.DemandesAsync(partage, Entiers("demandes"),
             Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
-            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierASoi, Console.Out, CancellationToken.None, o.ContainsKey("affaires"), Entiers("editions"));
+            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierASoi, Opt("migrations") ?? Dossier("Base", "migrations"), Console.Out, CancellationToken.None, o.ContainsKey("affaires"), Entiers("editions"));
         int[] Entiers(string option) => [.. (Opt(option) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.Parse(x, CultureInfo.InvariantCulture))];
         Console.WriteLine($"Pret : base V3 {aSoi.BaseV3}, copie V2 {aSoi.Copie}, base commune {aSoi.Commune}.");
         return 0;
