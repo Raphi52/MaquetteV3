@@ -36,7 +36,7 @@
 // texte, plus en pastille de couleur, comme la maquette choisie.
 //
 // LE TRAITEMENT D'UNE DEMANDE (plan « Reconstruction de RIG — phase 3 », lot 2, 18/12/2026 ; demandes/TraitementDemande.tsx) : le menu de
-// la ligne porte « Modifier la demande » (TRA-001, MDEMANDE), « Rapport de la demande » (TRA-002, RAP_DEM) et « Traiter » (TRA-021, la
+// la ligne porte « Modifier la demande » (TRA-001, MDEMANDE), « Corriger la demande » (XDEMANDE), « Rapport de la demande » (TRA-002, RAP_DEM) et « Traiter » (TRA-021, la
 // reprise la ou on l'a laissee) du menu de la grille de RIG v2 (OPE_RESULTATS.cs:380-404) ; chacun s'ouvre dans la ligne depliee. Le
 // bouton « Activité des agents » des filtres ouvre le controle d'activite (TRA-002, CTRLACT) au-dessus des resultats.
 //
@@ -202,7 +202,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   const [relecture, setRelecture] = useState(0)
   // Le traitement ouvert dans une ligne depliee (« Modifier la demande », « Rapport », « Traiter ») ; le controle d'activite.
   // Ce que « Traiter » a rendu n'est pas garde : le programme rouvert ne le rejoue pas.
-  const [traitement, setTraitement] = useRepere<{ cle: string; numero: string; mode: 'modifier' | 'rapport' | 'reprise' } | null>('traitement', null)
+  const [traitement, setTraitement] = useRepere<{ cle: string; numero: string; mode: 'modifier' | 'corriger' | 'rapport' | 'reprise' } | null>('traitement', null)
   const [reprise, setReprise] = useState<RepriseDemande | null>(null)
   const [activite, setActivite] = useRepere('activité des agents', false)
 
@@ -266,7 +266,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est repris." })
     }
   }
-  function ouvrirTraitement(cle: string, numero: string, mode: 'modifier' | 'rapport') {
+  function ouvrirTraitement(cle: string, numero: string, mode: 'modifier' | 'corriger' | 'rapport') {
     setOuverte(cle)
     setTraitement({ cle, numero, mode })
   }
@@ -340,10 +340,11 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   })
   const fermerDetail = () => { setOuverte(null); setTraitement(null) }
   // La demande en cours de correction n'est plus dans la liste (depassee par de plus recentes, sortie du filtre) : sa saisie se montre au-dessus.
-  const horsListe = vue !== null && traitement?.mode === 'modifier' && ouverte === traitement.cle
+  const corrige = traitement?.mode === 'corriger'
+  const horsListe = vue !== null && (traitement?.mode === 'modifier' || corrige) && ouverte === traitement.cle
     && !trouvees.some((d) => d.numero === traitement.numero) ? traitement.numero : null
   const panneauModifier = (numero: string) => (
-    <PanneauModifier key={numero} numero={numero} traitements={vue?.traitements ?? []} libellesTraitements={vue?.libellesTraitements ?? []}
+    <PanneauModifier key={`${numero} ${corrige}`} numero={numero} correction={corrige} traitements={vue?.traitements ?? []} libellesTraitements={vue?.libellesTraitements ?? []}
                      corrigee={() => setRelecture((n) => n + 1)} />
   )
   // La demande dont on cherche l'affaire (« Rattacher à une affaire… »), ou null.
@@ -535,6 +536,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                           ouvrirDossier,
                           { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
                           { libelle: 'Modifier la demande', agir: () => ouvrirTraitement(cle, dem.numero, 'modifier') },
+                          { libelle: 'Corriger la demande', agir: () => ouvrirTraitement(cle, dem.numero, 'corriger') },
                           { libelle: 'Rapport de la demande', agir: () => ouvrirTraitement(cle, dem.numero, 'rapport') },
                           { libelle: 'Traiter', desactive: dem.enCours, agir: () => { void traiter(cle, dem.numero) } },
                           { libelle: 'Supprimer l’état en cours', desactive: !dem.enCours, agir: () => { void supprimerEtatEnCours([dem.numero]) } },
@@ -553,7 +555,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                       { libelle: 'En cours', valeur: dem.enCours ? 'oui' : 'non' },
                       { libelle: 'Date de validation', valeur: dem.validation },
                     ]}>
-                      {traitement?.cle === cle && traitement.mode === 'modifier' && panneauModifier(dem.numero)}
+                      {traitement?.cle === cle && (traitement.mode === 'modifier' || corrige) && panneauModifier(dem.numero)}
                       {traitement?.cle === cle && traitement.mode === 'rapport' && <PanneauRapport numero={dem.numero} />}
                       {traitement?.cle === cle && traitement.mode === 'reprise' && reprise && (
                         <PanneauReprise reprise={reprise} ouvrir={ouvrir}

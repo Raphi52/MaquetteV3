@@ -168,3 +168,13 @@ suit : dans `GestesDemande.InterrompreAsync`, `@numero` et `@agent`, qui ne vise
 `@maintenant` reste `DateTime`, il écrit aussi `v2.DEMANDE`. La clé `tra.Interruption.IdDemande` (le numéro de la demande dans RIG v2, sans
 clé étrangère possible tant qu'elle est en `v2`) est inscrite avec sa raison dans `Refonte.ClesSansIdentite` de `tests\ModeleV3Check`.
 Preuves : `.\tests.ps1 ModeleV3Check` vert ; `.\tests.ps1 TransverseDemandesCheck` vert.
+
+## La trace d'un passage et « Corriger » (lot 4 du plan-9ec7f16d, 23/12/2026)
+
+- **« Modifier » (MDEMANDE) laisse sa demande**, comme RIG v2 : validée, nommée du numéro de la demande corrigée, liée à elle (`DMND_ID_AUTRE`), avec
+  son affaire, son arrivée et sa ligne au rapport général. Une demande du registre reçoit aussi son dossier (par le numéro affecté), son action RCS
+  (numéro d'arrivée, état 2) et, si elle a un numéro de liaison, son passage CFE.
+- **« Corriger la demande » (XDEMANDE)** : le même panneau, avec les numéros, le poste, les cases et la reprise sans saisie, et les états que la correction
+  seule rouvre. Règles et sources : en tête de `Serveur\Socle\Demandes\CorrectionDemandeV2.cs`. L'ancienne valeur est au journal des gestes.
+- La ligne du rapport d'une correction porte le **numéro 1**, comme RIG v2 (`1NU61`, défaut 1), et non plus le suivant.
+- Reste : saisir l'évènement attendu (étape 1DMDATT), l'agent de la demande et la date d'arrivée RCS dans « Modifier ».

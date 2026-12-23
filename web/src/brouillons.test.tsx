@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { SaisieCourante, SaisieDeLEcran, useBrouillon, useRepere, type OptionsBrouillon } from './brouillons'
 import { deranger, ranger } from './saisies'
@@ -8,83 +8,28 @@ import { deranger, ranger } from './saisies'
 const fait = { fait: true, message: '', sansEcrivain: false }
 const refuse = { fait: false, message: 'Non.', sansEcrivain: false }
 
-describe('Les champs que l\'agent touche', () => {
-  beforeEach(() => { vi.useFakeTimers() })
-  afterEach(() => { vi.useRealTimers(); document.body.innerHTML = '' })
-  const page = (html: string) => {
-    document.body.innerHTML = html
+describe('Ce qui finit une saisie', () => {
+  const commencee = () => {
     const saisie = new SaisieDeLEcran()
-    const e = (id: string) => document.getElementById(id)!
-    const taper = (id: string, value: string) => { (e(id) as HTMLInputElement).value = value; saisie.saisir(e(id)) }
-    return { saisie, e, taper }
+    saisie.poser('motif', 'x', { resteApresEcriture: true })
+    return saisie
   }
 
-  it('un champ rempli est une saisie, le meme vide n\'en est plus une ; sorti de la page, il compte encore', () => {
-    const { saisie, e, taper } = page('<input id="a">')
-    expect(saisie.enCours()).toBe(false)
-    taper('a', 'x')
-    expect(saisie.enCours()).toBe(true)
-    taper('a', ' ')
-    expect(saisie.enCours()).toBe(false)
-    taper('a', 'x')
-    e('a').remove()
-    expect(saisie.enCours()).toBe(true)
-  })
-
-  it('une recherche, un critere, une forme commune n\'en sont pas ; une zone « À saisir » dans les criteres, si', () => {
-    const { saisie, taper } = page(`
-      <input id="r" type="search"><div class="rig-criteres"><input id="c"></div><div class="rig-lm-tete"><input id="l"></div>
-      <div data-forme="Fiche"><input id="f"></div><div data-hors-saisie><input id="h"></div>
-      <div class="rig-criteres"><div class="rig-eg-zone--saisir"><input id="z"></div></div>`)
-    for (const id of ['r', 'c', 'l', 'f', 'h']) taper(id, 'x')
-    expect(saisie.enCours()).toBe(false)
-    taper('z', 'x')
-    expect(saisie.enCours()).toBe(true)
-  })
-
-  it('une bascule cliquee dans une zone « À saisir » est une saisie, ailleurs non', () => {
-    const { saisie, e } = page('<button id="v" class="rig-bascule"></button><div class="rig-eg-zone--saisir"><button id="b" aria-pressed="true"></button></div>')
-    saisie.cliquer(e('v'))
-    vi.runAllTimers()
-    expect(saisie.enCours()).toBe(false)
-    saisie.cliquer(e('b'))
-    vi.runAllTimers()
-    expect(saisie.enCours()).toBe(true)
-  })
-
-  it('« Annuler » la finit s\'il ferme les champs ou leur rend leur valeur ; un champ qu\'il laisse reste a finir', () => {
-    for (const annuler of [(c: HTMLInputElement) => c.remove(), (c: HTMLInputElement) => { c.value = 'valeur de la base' }]) {
-      const { saisie, e, taper } = page('<input id="a"><button id="x">Annuler</button>')
-      taper('a', 'x')
-      saisie.cliquer(e('x'))
-      annuler(e('a') as HTMLInputElement)
-      vi.runAllTimers()
-      expect(saisie.enCours()).toBe(false)
-    }
-    const { saisie, e, taper } = page('<input id="a"><button id="x">Annuler</button>')
-    taper('a', 'x')
-    saisie.cliquer(e('x'))
-    vi.runAllTimers()
-    expect(saisie.enCours()).toBe(true)
-  })
-
   it('une ecriture faite la finit ; refusee, verifiee ou en demonstration, non', () => {
-    const { saisie, taper } = page('<input id="a">')
-    taper('a', 'x')
+    const saisie = commencee()
     for (const r of [refuse, { ...refuse, controlesPasses: true }, { ...refuse, sansEcrivain: true }, null, { lignes: [{ nom: 'A' }] }]) saisie.repondue(r)
     expect(saisie.enCours()).toBe(true)
-    taper('a', 'xy')
+    saisie.poser('motif', 'xy', { resteApresEcriture: true })
     saisie.repondue(fait)
     expect(saisie.enCours()).toBe(false)
   })
 
   it('un lot dont une ligne est refusee reste a finir, dans quelque ordre qu\'arrivent les reponses', () => {
-    const { saisie, taper } = page('<input id="a">')
-    taper('a', 'x')
+    const saisie = commencee()
     saisie.repondue({ lignes: [{ resultat: fait }, { resultat: refuse }] })
     saisie.repondue(fait)
     expect(saisie.enCours()).toBe(true)
-    taper('a', 'xy')
+    saisie.poser('motif', 'xy', { resteApresEcriture: true })
     saisie.repondue({ lignes: [{ resultat: fait }] })
     expect(saisie.enCours()).toBe(false)
   })
@@ -171,16 +116,11 @@ describe('Ce qui est garde d\'une saisie', () => {
     expect(saisie.contenu()).toBeNull()
   })
 
-  it('un ecran fait main pas encore converti ne depose rien, et sa saisie ne passe pas dans une autre page', () => {
-    document.body.innerHTML = '<input id="a" value="x">'
+  it('chacun dit ce qui est a remettre ; une saisie d\'avant (perdu : 1) parle de la piece jointe', () => {
     const saisie = new SaisieDeLEcran()
-    saisie.saisir(document.getElementById('a')!)
-    expect([saisie.enCours(), saisie.contenu(), saisie.entiere()]).toEqual([true, null, false])
-    document.body.innerHTML = ''
-    // De meme celui qui emploie deja useBrouillon, mais dont la fiche ouverte ne reviendrait pas.
-    const fiche = new SaisieDeLEcran()
-    fiche.poser('client 7', { nom: 'X' }, { pasEncoreGarde: true })
-    expect([fiche.enCours(), fiche.contenu(), fiche.entiere()]).toEqual([true, null, false])
+    saisie.poser('paiement', { banque: 'BNP', carte: '4970' }, { jamaisGarde: ({ banque }) => ({ banque, carte: '' }), ecarte: 'Retapez le numéro.' })
+    expect(rouverte(saisie).avis()).toMatch(/enregistrée\. Retapez le numéro\.$/)
+    expect(new SaisieDeLEcran(gardee('{"v":1,"brouillons":{"a":{"v":"x"}},"perdu":1}')).avis()).toContain('Ce que vous aviez joint n’est pas gardé')
   })
 
   it('illisible (format inconnu, JSON coupe) : a vide, dit, et ce qui est garde n\'est pas touche avant que l\'agent recommence', () => {

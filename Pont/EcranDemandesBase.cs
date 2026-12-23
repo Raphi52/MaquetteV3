@@ -58,6 +58,12 @@ public static partial class EcranDemandes
         => LireTraitementAsync<DemandeVisee, FicheDemande>(ClientServeur.Actif, SessionAgent.CodeGreffe, "la demande", RoutesSocleDemandes.Fiche,
                                                            new DemandeVisee(numero ?? ""));
 
+    /// <summary>La fiche de « Corriger la demande » (XDEMANDE) : ses etats et ses champs propres.</summary>
+    [JSInvokable("EcranDemandes.FicheCorrection")]
+    public static Task<VueTraitement<FicheDemande>> FicheCorrection(string numero)
+        => LireTraitementAsync<DemandeVisee, FicheDemande>(ClientServeur.Actif, SessionAgent.CodeGreffe, "la demande", RoutesSocleDemandes.Fiche,
+                                                           new DemandeVisee(numero ?? "") { Correction = true });
+
     [JSInvokable("EcranDemandes.Historique")]
     public static Task<VueTraitement<HistoriqueDemande>> Historique(string numero)
         => LireTraitementAsync<DemandeVisee, HistoriqueDemande>(ClientServeur.Actif, SessionAgent.CodeGreffe, "le rapport de la demande",

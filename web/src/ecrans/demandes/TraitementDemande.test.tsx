@@ -66,6 +66,30 @@ describe('Modifier une demande, passer a une autre, revenir (conv-3074)', () => 
   })
 })
 
+describe('Corriger une demande (XDEMANDE, lot 4 du plan-9ec7f16d)', () => {
+  afterEach(retirerFauxPont)
+
+  it('le meme panneau lit la fiche de correction, montre ses champs et envoie ceux qui changent', async () => {
+    const envois: Record<string, unknown>[] = []
+    const fiche = { numero: 'D1', empreinte: 'e', nom: 'Demande', libelle: '', libelleEcran: '', dossier: '', liaison: '', processus: 'MB1', processusLibelle: 'MB1',
+      etat: 'N', etatLibelle: 'Réclamation', etatsPossibles: [{ valeur: 'N', libelle: 'Réclamation' }, { valeur: 'Q', libelle: 'Qualifiée' }], peutCorriger: true,
+      processusModifiable: false, enCours: true, enCoursPar: '', agent: '', creation: null, validation: null, saisieGardee: false,
+      correction: { lesNumeros: 'F26/1-', poste: 'PC/agent', arriveeSaisie: true, edition: false, inhibee: false, raisonInhibition: '' } }
+    installerFauxPont({
+      'EcranDemandes.FicheCorrection': () => ({ mode: 'serveur', message: null, valeur: fiche }),
+      'EcranDemandes.Corriger': (c) => { envois.push(c as Record<string, unknown>); return { fait: true, message: 'La demande D1 est corrigée.', fiche } },
+    })
+    render(<PanneauModifier correction numero="D1" traitements={['MB1']} libellesTraitements={['MB1']} corrigee={() => {}} />)
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Les numéros').value).toBe('F26/1-'))
+    fireEvent.click(screen.getByLabelText('Demande en cours'))
+    fireEvent.click(screen.getByLabelText('Reprise sans sa saisie'))
+    fireEvent.change(screen.getByLabelText('Raison'), { target: { value: 'saisie perdue' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(envois).toHaveLength(1))
+    expect(envois[0]!.correction).toEqual({ lesNumeros: 'F26/1-', poste: 'PC/agent', arriveeSaisie: true, edition: false, enCours: false, inhibee: true, raisonInhibition: 'saisie perdue' })
+  })
+})
+
 describe('Traiter : la reprise la ou on l\'a laissee (TRA-021 CA03)', () => {
   const reprise: RepriseDemande = {
     fait: true, message: 'La demande D2600000010 est reprise là où elle a été laissée : étape 3.', dossier: '2020B00010', processus: 'IMMAT',

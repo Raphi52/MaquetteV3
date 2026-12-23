@@ -131,7 +131,7 @@ public static class DroitsDesGestes
         ["PROC_LCGROUPEES"] = new(["LCGROUPEES"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:759"),
         ["PROC_LIBAFFAIRE"] = new(["LIBAFFAIRE"], @"RIG\DLL\Processus\PROC_LIBAFFAIRE\PROC_LIBAFFAIRE.Designer.cs:44"),
         ["PROC_LISTE_DELIBERES"] = new(["LSTDELIB"], @"menu"),
-        ["PROC_MB1"] = new(["MB1"], @"menu"),
+        ["PROC_MB1"] = new(["MB1", "MD1"], @"menu"),
         ["PROC_MDIL"] = new(["MDIL"], @"RIG\DLL\Processus\SURVEILLANCES\PROC_MDIL\PROC_MDIL\PROC_MDIL.Designer.cs:62"),
         ["PROC_MESIN"] = new(["MESIN"], @"RIG\DLL\Processus\PROC_MESIN\PROC_MESIN\Processus\PROC_MESIN.Designer.cs:196"),
         ["PROC_MJUD"] = new(["MJUD", "MJUD_TRIDIG", "MODIPR"], @"RIG\DLL\Processus\PROC_MJUD\Processus\PROC_MJUD.Designer.cs:321"),

@@ -46,7 +46,7 @@ import {
 import type { ContexteDossierVue } from '../plan/types'
 import { EcranVisible } from '../plan/visibilite'
 import { Annonce, ZoneSaisir, type CompteRendu, type EditionGesteVue, type ResultatGesteVue } from './formes/commun'
-import { AvisDeChangement, avecChamp, sansNumeroDeCarte, useSaisieDepliee } from './guichet/saisie'
+import { AvisDeChangement, CARTE_A_RETAPER, avecChamp, sansNumeroDeCarte, useSaisieDepliee } from './guichet/saisie'
 
 interface Ventilation {
   identifiant: string
@@ -162,7 +162,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
     || (dossier ? numeroAffaire(l) === dossier.numero : ['V-2026-8801', 'V-2026-8802'].includes(l.identifiant))
 
   const parCarte = (code: string) => code === 'CB' || /carte/i.test(modes.find((m) => m.code === code)?.libelle ?? '')
-  const [saisie, setSaisie] = useBrouillon<SaisieEncaissement>('encaissement', {}, { jamaisGarde: (s) => sansNumeroDeCarte(s, parCarte(s.mode ?? '')) })
+  const [saisie, setSaisie] = useBrouillon<SaisieEncaissement>('encaissement', {}, { jamaisGarde: (s) => sansNumeroDeCarte(s, parCarte(s.mode ?? '')), ecarte: CARTE_A_RETAPER })
   // Ce qui restait a regler quand l'agent a commence : relu different, il l'apprend et rien ne part avant qu'il ait verifie.
   const [soldesVus, setSoldesVus] = useRepere<Soldes | null>('soldes au début de la saisie', null)
   const commencee = Object.keys(saisie).length > 0

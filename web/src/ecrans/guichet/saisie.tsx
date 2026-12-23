@@ -40,6 +40,9 @@ const numeroDeCarte = (texte: string): boolean => {
   return somme % 10 === 0
 }
 
+/** Ce que l'ecran en dit a la reprise (useBrouillon, ecarte). */
+export const CARTE_A_RETAPER = 'Le numéro de carte n’est jamais gardé : retapez-le.'
+
 /**
  * Un numero de carte n'est JAMAIS garde (useBrouillon, jamaisGarde) : le n de titre d'un paiement par carte, et tout numero de carte tape
  * dans un autre champ. Rend la MEME valeur quand il n'y en a pas.

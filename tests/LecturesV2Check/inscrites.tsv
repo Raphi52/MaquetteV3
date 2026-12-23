@@ -260,6 +260,14 @@ Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	INSTANCE	1	5c403ebc	p
 Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	PARTIE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
 Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	INFO_DESTINATAIRE	1	plan-9ec7f16d lot 1	
 Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	PSEUDO_VARIABLE	1	plan-9ec7f16d lot 1	
+Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMANDE	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
+Serveur/Socle/Demandes/CorrectionDemandeV2.cs	FACTURE	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
+Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_LIASSE_CFE	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
+Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_DAS	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
+Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_DCA	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
+Serveur/Socle/Demandes/CorrectionDemandeV2.cs	PASSAGE_CFE	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
+Serveur/Socle/EcransGeneres/EcrivainModificationRcs.cs	DIRIGEANT_PM	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
+Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Mentions.cs	JOURNAL_ANNONCES	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
 Serveur/Socle/Editions/FluxInscriptions.cs	ACTEUR_INSCRIPTION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	ACTE_ENDETTEMENT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	BIEN_CONCERNE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
