@@ -81,7 +81,7 @@ public sealed class ReglesInscrits : IReglesImport
             new("INSPM_PRESENCE_SALARIE_RAD_NON", "EstRadieeSansSalarie", Non), new("INSPM_PRESENCE_SALARIE_RAD_OUI", "EstRadieeAvecSalarie", Non),
             new("INSPM_BODACC_PUBLIER", "PublicationBodacc"), new("INSPM_CARENCE_DIRI", "EstSansDirigeant"), new("INSPM_ECO_SOCI_SOLI", "EstEconomieSociale"), new("INSPM_SOCI_COTEE", "EstCotee"),
             new("INSPM_SOCI_A_MISSION", "EstMission"), new("INSPM_SOCI_A_MISSION_DATE_EFFET", "DateEffetMission"), new("INSPM_CHOIX_STATUTS", "ChoixStatuts"),
-            new("INSPM_STATUT_LEGAL", "StatutLegal"), new("INSPM_NUMRNA", "NumeroRna"), Inscrits.Montant("VARIABLE", "EstCapitalVariable"), Inscrits.Montant("MONTANT", "MontantCapital"),
+            new("INSPM_STATUT_LEGAL", "StatutLegal"), new("INSPM_NUMRNA", "NumeroRna"), new("INSPM_DATE_AGREMENT", "DateAgrement", Conversion.JourSeul), Inscrits.Montant("VARIABLE", "EstCapitalVariable"), Inscrits.Montant("MONTANT", "MontantCapital"),
             new("", "MonnaieCapital", new Conversion("monnaie du capital (CAPITAL)", "NULLIF(cap.CPTL_MONNAIE, '')")), Inscrits.Montant("MINIMUM_STATUTAIRE", "CapitalMinimum"),
             Inscrits.Montant("MAXIMUM_STATUTAIRE", "CapitalMaximum"), Inscrits.Montant("DATE_EFFET", "DateEffetCapital"),
         ])
@@ -97,7 +97,7 @@ public sealed class ReglesInscrits : IReglesImport
             ],
             ColonnesEcartees =
             [
-                .. EcartsDeListe.Ecarter("INSPM_", (Saisie, "ETAT_INFO"), (Liasse, "FUSION_SCISSION_CFE FUSION_AUGM_CAP DATE_AGREMENT"),
+                .. EcartsDeListe.Ecarter("INSPM_", (Saisie, "ETAT_INFO"), (Liasse, "FUSION_SCISSION_CFE FUSION_AUGM_CAP"),
                     ("seconde forme juridique, celle d'une transformation : aucun ecran de la V3 ne la lit, chaque passage au registre dit la sienne", "FORME_JURIDIQUE_UTI_2"),
                     ("texte libre sur la cloture : 1 a 5 lignes sur 133 238, qu'aucun ecran de la V3 ne lit", "OBS_CLOTURE ANNEE_CLOTURE_STATUT"),
                     ("ancien oui/non de la publication, remplace par BODACC_PUBLIER dans RIG v2 lui-meme", "BODACC_OUI_X"),

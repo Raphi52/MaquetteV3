@@ -92,7 +92,7 @@ internal sealed class ComposeurExtraitKbis
 
     /// <summary>« SAINT-MARTIN D'HERES » → « Saint-Martin d'Heres » (AmiSystem\AmiString.cs:569) : une lettre seule avant une apostrophe reste
     /// en minuscule.</summary>
-    private static string Majuscules(string texte)
+    internal static string Majuscules(string texte)
     {
         var mots = string.Concat(texte.Trim().ToLower(CultureInfo.GetCultureInfo("fr-FR")).Select(c => c is '-' or '\'' or ',' or '.' or '"' ? $" {c} " : c.ToString())).Split(' ');
         for (var i = 0; i < mots.Length; i++)

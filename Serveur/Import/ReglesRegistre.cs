@@ -67,7 +67,7 @@ public static class Registre
             ("R_ABREGEPIEC_VALEUR", "Code"), ("R_ABREGEPIEC_LIBELLE_ECRAN", "Libelle"), ("R_ABREGEPIEC_ABREGE_EDIT", "LibelleAbrege"),
             ("R_ABREGEPIEC_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_ABREGEPIEC_DEVELOPPE_EDIT", "LibelleDeveloppe"),
             ("R_ABREGEPIEC_UTILISABLE_SAISIE", "EstActif"), ("R_ABREGEPIEC_SYNONYME", "Synonyme"), ("R_ABREGEPIEC_NOM_PIECE", "NomPiece"),
-            ("R_ABREGEPIEC_INFOGREFFE", "CodeInfogreffe"), ("R_ABREGEPIEC_NUM_ORDRE", "Ordre")
+            ("R_ABREGEPIEC_INFOGREFFE", "CodeInfogreffe"), ("R_ABREGEPIEC_NUM_ORDRE", "Ordre"), ("R_ABREGEPIEC_CONFIDENTIEL_RNE", "EstConfidentielRne")
         ])
         {
             EstListe = true,
@@ -77,7 +77,7 @@ public static class Registre
                 (EcartsDeListe.AideSaisie, "REC_AUTH REC_STOP REC_NIV EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES TEXTES_LEGAUX DATE_PIECE_OBLIG AUTEUR_PIECE_OBLI"),
                 ("reglage de saisie ou de publication de RIG v2, qu'aucun ecran de la V3 ne lit", "FORME_PIECE NATURE_ACTE OBJET_ACTE CATEGORIE_DEPOT DCA DPR DAS COMMANDABLE_DCA COMMANDABLE_DPR COMMANDABLE_DAS"),
                 (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
-                (EcartsDeListe.Partenaire, "CODE_NFEAI VALEUR_NFEAI CODE_INPI VALEUR_INPI INFOGREFFE_RECEP CONFIDENTIEL_RNE"),
+                (EcartsDeListe.Partenaire, "CODE_NFEAI VALEUR_NFEAI CODE_INPI VALEUR_INPI INFOGREFFE_RECEP"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF ETAT")),
         },
         new("CATEGORIE_DEPOT", "CategorieDepot", "R_CATEGORIED_VALEUR",
@@ -163,7 +163,7 @@ public static class Registre
             ("R_CODEEVENEM_BODACC_PP1", "RubriqueBodaccPhysique"), ("R_CODEEVENEM_BODACC_PM1", "RubriqueBodaccMorale"),
             ("R_CODEEVENEM_BODACC_PM2", "SecondeRubriqueBodaccMorale"), ("R_CODEEVENEM_INFOGREFFE", "CodeInfogreffe"),
             ("R_CODEEVENEM_PARAMETRE_OP_RCS", "ParametreOperation"), ("R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE", "EstBodaccAssocieUnique"),
-            ("R_CODEEVENEM_ISBENEF", "EstBeneficiaire")
+            ("R_CODEEVENEM_ISBENEF", "EstBeneficiaire"), ("R_CODEEVENEM_INFOGREFFE_DECISION", "DecisionInfogreffe")
         ])
         {
             EstListe = true,
@@ -171,7 +171,7 @@ public static class Registre
             Ecartees = EcartsDeListe.Ecarter("R_CODEEVENEM_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AGORA GAGI PARIS SYNONYME_BODACC"),
                 (EcartsDeListe.AideSaisie, "CONSIGNES COMPA_FAMILLE COMPA_ORIGINE HORS_CFE CARDINALITE_MAXI ORIENTATION CONTROLE_CODE CONTROLE_PROG DATE_EFFET_OBL TEXTE_AIDE"),
-                (EcartsDeListe.Partenaire, "CODE_NFEAI VALEUR_INPI INPI_GRATUIT_PR INPI_GRATUIT_SE EVENEMENT_INTERGREFFE VALEUR_NFEAI_RECEP VALEUR_NFEAI_EMIS MARQUANT_BDF NUM_BDF NAR_BDF TYPE_EMISNOTIF_X1M TYPE_EMISNOTIF_X1S TYPE_EMISNOTIF_X2 INFOGREFFE_DECISION INFOGREFFE_RECEP INFOGREFFE_EVT_RECEP CODE_DEPOT_ACTE_INPI TYPE_IO"),
+                (EcartsDeListe.Partenaire, "CODE_NFEAI VALEUR_INPI INPI_GRATUIT_PR INPI_GRATUIT_SE EVENEMENT_INTERGREFFE VALEUR_NFEAI_RECEP VALEUR_NFEAI_EMIS MARQUANT_BDF NUM_BDF NAR_BDF TYPE_EMISNOTIF_X1M TYPE_EMISNOTIF_X1S TYPE_EMISNOTIF_X2 INFOGREFFE_RECEP INFOGREFFE_EVT_RECEP CODE_DEPOT_ACTE_INPI TYPE_IO"),
                 ("reglage de saisie ou de publication de RIG v2, qu'aucun ecran de la V3 ne lit", "BODACC_MPRINCIPAL BODACC_MSECONDAIR BODACC_SI_A1 A1_SI_PREALABLE BODACC_SI_A2 B1_SI_PREALABLE BODACC_SI_B2 B2_SI_PREALABLE BODACC_SI_C1 C1_SI_PREALABLE BODACC_SI_C2 D1_SI_PREALABLE D2_SI_PREALABLE BODACC_SI_D1 BODACC_SI_D2 AP_POSSIBLE NOTIF_OBS DATE_ARR_DCA DIFFUSABLE_1ER_EXTRAIT BODACC_CATEGORIE_PM_AP BODACC_CATEGORIE_PP_AP BODACC_PP1_AP BODACC_PP2 BODACC_PM1_AP BODACC_PM2_AP MODIF_DIRIGEANT GRATUIT IMMAT_SANS_ACTIVITE DEBUT_ACTIVITE"),
                 (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF ETAT")),
@@ -182,7 +182,7 @@ public static class Registre
             ("R_CODEMENTIO_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_CODEMENTIO_DEVELOPPE_EDIT", "LibelleDeveloppe"),
             ("R_CODEMENTIO_UTILISABLE_SAISIE", "EstActif"), ("R_CODEMENTIO_TYPE_MENTION", "Nature"), ("R_CODEMENTIO_TEXTE_PAR_DEFAUT", "TexteParDefaut"),
             ("R_CODEMENTIO_DIFFUSABLE_KBIS", "EstDiffusableKbis"), ("R_CODEMENTIO_DIFFUSABLE_HISTO", "EstDiffusableHistorique"),
-            ("R_CODEMENTIO_INFOGREFFE_AGREGE", "AgregatInfogreffe")
+            ("R_CODEMENTIO_INFOGREFFE_AGREGE", "AgregatInfogreffe"), ("R_CODEMENTIO_INFOGREFFE", "CodeInfogreffe")
         ])
         {
             EstListe = true,
@@ -192,7 +192,7 @@ public static class Registre
                 (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES MENTION_SPECIAL TEXTE_PAR_DEFAUT_TAG"),
                 (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF ETAT"),
-                (EcartsDeListe.Partenaire, "BDF INFOGREFFE INFOGREFFE_RECEP TYPE_IO"),
+                (EcartsDeListe.Partenaire, "BDF INFOGREFFE_RECEP TYPE_IO"),
                 ("code de radiation d'un ancien logiciel (Agora), qu'aucun ecran de la V3 ne lit", "AGORA_RADIATION")),
         },
         new("DOSSIER_RCS", "Dossier", "DSSRC_ID_DSRCS",
@@ -206,17 +206,16 @@ public static class Registre
             ("DSSRC_AUTO_ENTREPRENEUR_REGUL", "EstAutoEntrepreneurRegularise"), ("DSSRC_ACCRE", "EstAccre"), ("DSSRC_FINAL_GESTION", "FinalGestion"),
             ("DSSRC_NUM_ARCHIVAGE", "NumeroArchivage"), ("DSSRC_DATE_MAJ_CADUCITE", "DateCaducite"), ("DSSRC_DATE_MAJ_INFOG", "DateMajInfogreffe"),
             ("DSSRC_DATE_MAJ_INTERG", "DateMajIntergreffe"), ("DSSRC_EIRL", "EstEirl"), ("DSSRC_SIREN_PROVISOIRE", "EstSirenProvisoire"),
-            ("DSSRC_DATE_PREMIERE_IMMATRICULATION", "DatePremiereImmatriculation"), ("DSSRC_INPI_IO_ETAT", "EtatInpi"), ("DSSRC_EUID", "Euid")
+            ("DSSRC_DATE_PREMIERE_IMMATRICULATION", "DatePremiereImmatriculation"), ("DSSRC_INPI_IO_ETAT", "EtatInpi"), ("DSSRC_EUID", "Euid"), ("DSSRC_DATE_DEBUT", "DateDebutActivite")
         ])
         {
             Liens = ["IdIdentite", "TypeRcs", "MotifImmatriculation"], Complements = [new("", "Genre", Conversion.Constante("Rcs"))],
-            Conversions = new() { ["DSSRC_DATE_IMMAT"] = Conversion.JourSeul },
+            Conversions = new() { ["DSSRC_DATE_IMMAT"] = Conversion.JourSeul, ["DSSRC_DATE_DEBUT"] = Conversion.JourSeul },
             Ecartees = EcartsDeListe.Ecarter("DSSRC_",
                 ("compteur technique des mises a jour de RIG v2, sans lecteur", "COMPTEUR_MAJ TOP_MODIFINT"),
                 (Saisie, "ETAT_INFO"),
                 (Envoi, "ETAT_VAX ETAT_INFOG_ANT ETAT_TRANSMISSION DATE_MODIF_FLAG_TRANS INPI_IO_DATE_ENVOI"),
-                ("declaration de l'ancienne liasse CFE (registre des metiers), qu'aucun ecran de la V3 ne lit", "INSCRIT_REGISTRE_METIER"),
-                ("date de debut recopiee de l'etablissement, qu'aucun ecran de la V3 ne lit", "DATE_DEBUT")),
+                ("declaration de l'ancienne liasse CFE (registre des metiers), qu'aucun ecran de la V3 ne lit", "INSCRIT_REGISTRE_METIER")),
             EstUneSource = true, Filtre = "f.Genre = N'Rcs'", Visees = new() { ["IdIdentite"] = "ENTREPRISE" }, Numeros = ["NumeroGestion", "Siren", "NumeroAnterieur"],
         },
         new("EXERCICE", "Exercice", "EXRCC_ID_EXRCC",
@@ -332,15 +331,14 @@ public static class Registre
             ("MNTOB_ID_MNOBS", "Id"), ("MNTOB_ID_DSRCS", "IdDossier"), ("MNTOB_ID_ACTRC", "IdAction"), ("MNTOB_NUM_ORDRE", "Ordre"),
             ("MNTOB_DATE_MENTION", "DateMention"), ("MNTOB_CODE_MENTION", "TypeMention"), ("MNTOB_NUM_MENTION", "NumeroMention"),
             ("MNTOB_DIFFUSABLE", "EstDiffusable"), ("MNTOB_DIFFUSABLE_HISTO", "EstDiffusableHistorique"),
-            ("MNTOB_ARTICLE60_A_ENVOYER", "EstArticle60AEnvoyer")
+            ("MNTOB_ARTICLE60_A_ENVOYER", "EstArticle60AEnvoyer"), ("MNTOB_NUM_INFOGREFFE", "NumeroInfogreffe")
         ])
         {
             Liens = ["IdDossier", "IdAction", "TypeMention"],
             Ecartees = EcartsDeListe.Ecarter("MNTOB_",
                 ("le texte de la mention est sur la meme ligne, le numero n'a plus d'objet", "ID_OFFPC ID_OFFAU ID_OBSRC"),
                 ("version d'historique d'une ancienne reprise, qu'aucun ecran de la V3 ne lit", "ID_HSTRC"),
-                (Saisie, "ETAT_INFO"),
-                (Envoi, "NUM_INFOGREFFE")),
+                (Saisie, "ETAT_INFO")),
             Rendues = new() { ["MNTOB_ID_OBSRC"] = "CASE WHEN f.Texte IS NOT NULL THEN f.Id END" },
             Jointure = "LEFT JOIN dbo.OBSERVATION_RCS AS obs ON obs.OBSRC_ID_OBSRC = MNTOB_ID_OBSRC LEFT JOIN dbo.OFFICE_PC AS opc ON opc.OFFPC_ID_OFFPC = MNTOB_ID_OFFPC " +
                        "LEFT JOIN dbo.OFFICE_AUTRE AS oau ON oau.OFFAU_ID_OFFAU = MNTOB_ID_OFFAU LEFT JOIN dbo.MENTION_SPECIAL AS spe ON spe.MNTSP_ID_MNOBS = MNTOB_ID_MNOBS",

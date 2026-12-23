@@ -19,7 +19,7 @@ using RigV3.Serveur.Socle.Supervision;
 // LE TEMOIN EST CE QUE RIG v2 A VRAIMENT ENVOYE. EDI_GREFFE_2025 (SQL-DEV\DEV, une copie de la base EDI de production prise le 18/02/2026) garde le contenu des fichiers
 // et des flux des 16, 17 et 18 fevrier 2026 ; RIG_DEV est la base du meme greffe (3801), copiee le 24/03/2026. Le banc met a la V3 les MEMES lignes et compare octet
 // pour octet, ou noeud par noeud, a ce qui est parti. Lecture seule des deux cotes ; tout s'ecrit dans des bases jetables ; aucune donnee reelle n'est affichee.
-internal static class BancInfogreffe
+internal static partial class BancInfogreffe
 {
     private const string Greffe = "3801";
     private static readonly GreffeInfogreffe Codes = new("0007", "0031", "3801");
@@ -50,6 +50,7 @@ internal static class BancInfogreffe
         try
         {
             if (partie == "site") { await SiteWebAsync(edi, cn); return; }
+            if (partie == "kbis") { await KbisAsync(rig, cn, Ouvrir, schemas, sortie); return; }
             await IndexAsync(edi, rig, cn, bg, schemas);
             await DecisionsAsync(edi, schemas);
             await FichiersAsync(edi, cn, Ouvrir, schemas, sortie);
