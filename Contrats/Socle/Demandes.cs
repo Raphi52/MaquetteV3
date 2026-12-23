@@ -39,6 +39,10 @@ public static class RoutesSocleDemandes
     /// Fonction : le processus de la demande (DMND_CODE_PROSS) ; une demande arrivee se qualifie par <see cref="FonctionModifier"/>.</summary>
     public const string Reprendre = "/socle/greffes/{greffe}/demandes/reprendre";
 
+    /// <summary>POST <see cref="DemandeVisee"/> -> <see cref="LiassesDemande"/> : la liasse XML de la demande (etape X_EDI, « fichiers EDI »), pour « Corriger »
+    /// comme pour « Modifier ». Fonction : celle de la fiche (<see cref="DemandeVisee.Correction"/>).</summary>
+    public const string Liasses = "/socle/greffes/{greffe}/demandes/liasses";
+
     /// <summary>« Modifier une demande » (PROCESSUS_ET_FONCTIONALITE de RIG_DEV, PROCVB6).</summary>
     public const string FonctionModifier = "MDEMANDE";
 
@@ -83,7 +87,39 @@ public sealed record FicheDemande(string Numero, string Nom, string Libelle, str
 {
     /// <summary>Les champs que seule « Corriger » montre (X_DMND) ; null dans la fiche de « Modifier ».</summary>
     public ChampsCorrection? Correction { get; init; }
+
+    /// <summary>Les champs que seule « Modifier » montre (M_DMD et son etape 1DMDATT) ; null dans la fiche de « Corriger ».</summary>
+    public ComplementModification? Modification { get; init; }
 }
+
+/// <summary>
+/// Ce que « Modifier une demande » (MDEMANDE) montre en plus (lot 2 du plan-30d57fd7, 23/12/2026) : l'agent de la demande (UTILISATEUR.UTLST, son numero
+/// RIG v2) et ses choix ; la date d'arrivee au registre (ACTION_RCS.DATE_ARRIVEE), null sans action ; <paramref name="AuRegistre"/> : la demande a une action
+/// ou en recevra une ; ses evenements attendus, avec les types et les motifs utilisables en saisie.
+/// </summary>
+public sealed record ComplementModification(int? Agent, ChoixActivite[] Agents, DateTime? ArriveeRegistre, bool AuRegistre, EvenementAttendu[] Evenements,
+                                            ChoixActivite[] TypesEvenement, MotifPossible[] Motifs);
+
+/// <summary>
+/// Un evenement attendu de la demande (etape 1DMDATT : EVENEMENT_ATTENDU) : ce que le greffe attend du demandeur. <paramref name="Id"/> null : a creer.
+/// <paramref name="Dossier"/> ne sert qu'aux types « CDA » et « VDA », <paramref name="Demande"/> qu'a « VDM » et « VDA » (ULT_R0EVA_1.cls).
+/// </summary>
+public sealed record EvenementAttendu(int? Id, string Type, bool Survenu, DateTime? Transmission, string? Dossier, string? Demande, SuiteAttendue[] Suites, MotifAttendu[] Motifs);
+
+/// <summary>Une suite donnee a l'evenement (EVENEMENT_ATTENDU_DETAIL) : sa date et l'etat donne se lisent, la date de reception de la regularisation se saisit.</summary>
+public sealed record SuiteAttendue(int Id, DateTime? Traitement, string Suite, DateTime? Reception);
+
+/// <summary>Un motif de l'evenement (MOTIF_EVENEMENT). <paramref name="Id"/> null : a ajouter ; un texte vide prend le libelle developpe du code (ULT_3CDD.cls).</summary>
+public sealed record MotifAttendu(int? Id, string Code, string? Texte);
+
+/// <summary>Un motif utilisable en saisie (CODE_MOTIF) et le texte qu'il propose.</summary>
+public sealed record MotifPossible(string Valeur, string Libelle, string Texte);
+
+/// <summary>Un fichier de la liasse d'une demande dematerialisee, tel que recu.</summary>
+public sealed record FichierLiasse(string Titre, string Contenu);
+
+/// <summary>La liasse XML d'une demande ; <paramref name="Message"/> quand elle n'en a pas.</summary>
+public sealed record LiassesDemande(FichierLiasse[] Fichiers, string? Message);
 
 /// <summary>
 /// Les champs propres a « Corriger » (XDEMANDE, operation X_DMND) : les numeros (DMND_LES_NUMEROS), le poste (DMND_NOM_UTILISATEUR), les cases
@@ -101,6 +137,19 @@ public sealed record CorrectionDemande(string Numero, string Empreinte, string? 
 {
     /// <summary>« Corriger » (XDEMANDE) et ses champs propres ; null : « Modifier » (MDEMANDE).</summary>
     public ChampsCorrection? Correction { get; init; }
+
+    /// <summary>« Modifier » seulement : le numero RIG v2 de l'agent de la demande.</summary>
+    public int? Agent { get; init; }
+
+    /// <summary>« Modifier » seulement : la date d'arrivee au registre.</summary>
+    public DateTime? ArriveeRegistre { get; init; }
+
+    /// <summary>« Modifier » seulement : la case « Demande en cours » de M_DMD.</summary>
+    public bool? EnCours { get; init; }
+
+    /// <summary>« Modifier » seulement : TOUS les evenements attendus de la demande, tels qu'ils doivent rester. Un motif absent est retire ; un evenement absent
+    /// ne l'est pas (RIG v2 ne supprime pas l'evenement).</summary>
+    public EvenementAttendu[]? Evenements { get; init; }
 }
 
 /// <summary>Ce qu'un geste sur une demande a donne : <paramref name="Fait"/> faux = refuse, rien n'est ecrit ; la fiche relue apres.</summary>

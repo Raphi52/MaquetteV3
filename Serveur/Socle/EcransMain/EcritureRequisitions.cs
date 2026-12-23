@@ -21,8 +21,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - PROC_RECH_LET.cs : les articles et la facture (DoGenererLesArticles :290-908), la lettre et la facture sur la REQUI, une demande LPLURI
 ///     « REQUI de la [n°] - [nom] » par commande et ses documents (DoGenererLesDemandesEditions :913-1680), l'EXPRIMER du client, la REQUI nommée
 ///     des numéros des LPLURI, toutes closes « V » (DoSauveAfterEtape). Les documents et les articles : EcritureDocumentsRequi.cs.
-/// NON REPRIS (nommés, refus lisibles, rien d'écrit) : la copie des ACTES déposés et le certificat de non-dépôt des comptes (choisis pièce par pièce
-/// dans la GED de RIG v2 : ACTE_1_PDF, DASL_1_IMP, ADCANEG_1_IMP), les DÉCISIONS judiciaires (copie, expédition) et les NAVIRES.
+///     Une commande de décision va sur la demande LDEC de son affaire, un navire sur sa LPLURI ; les actes déposés se choisissent un par un
+///     (PiecesRequi.cs, lot 22 du plan-9ec7f16d, 23/12/2026).
 /// L'IMPRESSION attend le service d'édition. TRACE : famille « demande », « a cree ».
 /// </summary>
 // fix-ok: cause mesurée le 22/12/2026 sur RIG_DEV -- 5 382 des 9 142 LPLURI depuis 2025 portent un état d'inscriptions et 3 407 REQUI une facture, que
@@ -53,13 +53,33 @@ public static class EcritureRequisitions
     public static async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var commandes = new List<EcritureDocumentsRequi.Commande>();
-        for (var n = 1; (Valeur(geste, n, RoutesTerminerRequisitions.Dossier) ?? Valeur(geste, n, RoutesTerminerRequisitions.NonInscrit)) is { Length: > 0 } cle; n++)
+        string[] cibles = [RoutesTerminerRequisitions.Dossier, RoutesTerminerRequisitions.NonInscrit, RoutesTerminerRequisitions.Decision, RoutesTerminerRequisitions.Navire];
+        for (var n = 1; cibles.Select(champ => Valeur(geste, n, champ)).FirstOrDefault(v => v is { Length: > 0 }) is { } cle; n++)
         {
+            if (Valeur(geste, n, RoutesTerminerRequisitions.Decision) is { Length: > 0 } || Valeur(geste, n, RoutesTerminerRequisitions.Navire) is { Length: > 0 })
+            {
+                var (horsDossier, motif) = await HorsDossierAsync(geste, n, ct);
+                if (horsDossier is null) return IssueGeste.Refuser($"Commande n°{n} : {motif}. Rien n'est enregistré.");
+                if (horsDossier.EstVide) return IssueGeste.Refuser(SansDocument(n));
+                commandes.Add(horsDossier);
+                continue;
+            }
             var nonInscrit = Valeur(geste, n, RoutesTerminerRequisitions.Dossier) is not { Length: > 0 };
             if (!int.TryParse(cle, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
                 return IssueGeste.Refuser($"La commande n°{n} ne porte pas un dossier de la base du greffe ({cle}).");
             if (await EcritureDocumentsRequi.LireCibleAsync(geste, nonInscrit, id, ct) is not { } cible)
                 return IssueGeste.Refuser($"Le {(nonInscrit ? "non-inscrit" : "dossier")} {id} n'est pas dans la base du greffe. Rien n'est enregistré.");
+            if (int.TryParse(Valeur(geste, n, RoutesTerminerRequisitions.Adresse), NumberStyles.None, CultureInfo.InvariantCulture, out var adresse) && adresse != cible.Adresse)
+            {
+                if (!await EcritureDocumentsRequi.EstSonAdresseAsync(geste, cible, adresse, ct))
+                    return IssueGeste.Refuser($"Commande n°{n} : l'adresse choisie n'est plus celle du dossier {cible.Gestion}. Relancez la recherche ; rien n'est enregistré.");
+                cible = cible with { Adresse = adresse };
+            }
+            PieceCommandee[] choisies;
+            try { choisies = Valeur(geste, n, RoutesTerminerRequisitions.Pieces) is { Length: > 0 } json ? JsonSerializer.Deserialize<PieceCommandee[]>(json, GuichetCommandesWeb.Json)! : []; }
+            catch (JsonException e) { return IssueGeste.Refuser($"Commande n°{n} : les pièces envoyées sont illisibles ({e.Message})."); }
+            var (pieces, refusPiece) = await PiecesRequi.ResoudreAsync(geste, cible, choisies, ct);
+            if (refusPiece is not null) return IssueGeste.Refuser($"Commande n°{n} : {refusPiece}. Rien n'est enregistré.");
             var (inscriptions, inconnue) = Inscriptions(Valeur(geste, n, RoutesTerminerRequisitions.Inscriptions));
             if (inconnue is not null) return IssueGeste.Refuser($"Commande n°{n} : le type d'inscription « {inconnue} » n'existe pas dans RIG v2. Rien n'est enregistré.");
             var c = new EcritureDocumentsRequi.Commande(n, cible)
@@ -71,11 +91,8 @@ public static class EcritureRequisitions
                 Tup = Nombre(geste, n, RoutesTerminerRequisitions.NonOppoTup), TupBodacc = Nombre(geste, n, RoutesTerminerRequisitions.NonOppoTupBodacc),
                 BeInterne = Nombre(geste, n, RoutesTerminerRequisitions.BeInterne), BeExterne = Nombre(geste, n, RoutesTerminerRequisitions.BeExterne),
                 DateNonFaillite = Jour(geste, n, RoutesTerminerRequisitions.DateCertifNonFaillite), DateNonRcs = Jour(geste, n, RoutesTerminerRequisitions.DateCertifNonRcs),
-                DateNonRsac = Jour(geste, n, RoutesTerminerRequisitions.DateCertifNonRsac), Inscriptions = inscriptions,
+                DateNonRsac = Jour(geste, n, RoutesTerminerRequisitions.DateCertifNonRsac), Inscriptions = inscriptions, Pieces = pieces,
             };
-            if (Nombre(geste, n, RoutesTerminerRequisitions.AutresDocuments) > 0)
-                return IssueGeste.Refuser($"Commande n°{n} : les décisions judiciaires et les navires ne sont pas encore repris par RIG v3. "
-                                        + "Retirez-les pour terminer. Rien n'est enregistré.");
             if (c.EstVide) return IssueGeste.Refuser(SansDocument(n));
             if (nonInscrit && c.Kbis > 0) return IssueGeste.Refuser($"Commande n°{n} : KBIS interdit, cette ligne n'est pas inscrite au registre. Rien n'est enregistré.");
             if (inscriptions.Count > 0 && cible.Entreprise is null)
@@ -111,7 +128,8 @@ public static class EcritureRequisitions
         }, ct);
         var (requi, refus) = await DemandeAsync(geste, affaire, "REQUI", "REQUI", agentV2, ct);
         if (requi is null) return IssueGeste.Refuser($"{refus} La commande n'est pas enregistrée.");
-        await RattacherAsync(geste, requi.Value.Id, commandes[0].Cible, ct);
+        // La REQUI prend le dossier de sa première commande ; une décision ou un navire n'en a pas (:972-984).
+        if (commandes[0] is { Decision: null, Navire: null }) await RattacherAsync(geste, requi.Value.Id, commandes[0].Cible, ct);
 
         foreach (var c in commandes)
             foreach (var (type, quantite) in EcritureDocumentsRequi.LignesCommande(c))
@@ -139,31 +157,64 @@ public static class EcritureRequisitions
         var (sortie, refusSortie) = await EcritureDocumentsRequi.SortieAsync(geste, await EcritureDocumentsRequi.LireDestinataireAsync(geste, info, toque, ct), agentV2, ct);
         if (sortie is null) return IssueGeste.Refuser(refusSortie!);
         var documents = await EcritureDocumentsRequi.SurLaRequiAsync(geste, sortie, requi.Value.Id, requi.Value.Numero, !guichet, facture is not null, ct);
-        var numeros = new List<string>();
-        foreach (var c in commandes)
+        var (numeros, ecrites) = (new List<string>(), new List<string>());
+        var decisions = commandes.Where(c => c.Decision is not null).ToList();
+        if (decisions.Count > 0)
+        {
+            var (ldec, refusLdec) = await LdecAsync(geste, decisions[0].Decision!, agentV2, ct);
+            if (ldec is null) return IssueGeste.Refuser($"{refusLdec} La commande n'est pas enregistrée.");
+            documents.AddRange(await EcritureDocumentsRequi.SurLaLdecAsync(geste, sortie, ldec.Value.Id, ldec.Value.Numero, decisions, ct));
+            await CloturerAsync(geste, ldec.Value.Id, null, ct);
+            ecrites.Add(ldec.Value.Numero);
+        }
+        foreach (var c in commandes.Where(c => c.Decision is null))
         {
             var (demande, refusLpluri) = await DemandeAsync(geste, affaire, GuichetCommandesWeb.NomLpluri(requi.Value.Numero, c.Cible.Nom), "LPLURI", agentV2, ct);
             if (demande is null) return IssueGeste.Refuser($"{refusLpluri} La commande n'est pas enregistrée.");
             await RattacherAsync(geste, demande.Value.Id, c.Cible, ct);
             numeros.Add(demande.Value.Numero);
-            documents.AddRange(await EcritureDocumentsRequi.SurLaLpluriAsync(geste, sortie, demande.Value.Id, demande.Value.Numero, c, ct));
+            if (c.Navire is not null) documents.Add(await EcritureDocumentsRequi.SurLeNavireAsync(geste, sortie, demande.Value.Id, c, ct));
+            else documents.AddRange(await EcritureDocumentsRequi.SurLaLpluriAsync(geste, sortie, demande.Value.Id, demande.Value.Numero, c, ct));
             await CloturerAsync(geste, demande.Value.Id, null, ct);
         }
         var liste = GuichetCommandesWeb.NomRequi(numeros);
         await CloturerAsync(geste, requi.Value.Id, liste, ct);
+        ecrites.AddRange(numeros);
 
-        var apres = new { Demande = requi.Value.Numero, Demandes = liste, sortie.Imprimante, sortie.Sceau, Guichet = guichet, Facture = facture?.Numero, MontantTtc = facture?.Ttc,
+        var apres = new { Demande = requi.Value.Numero, Demandes = string.Join(";", ecrites), sortie.Imprimante, sortie.Sceau, Guichet = guichet, Facture = facture?.Numero, MontantTtc = facture?.Ttc,
                           Documents = documents.Select(d => new { d.Modele, d.Nombre }) };
         var traces = new List<TraceGeste>
         {
             new("demande", $"la commande de réquisitions {requi.Value.Numero}", requi.Value.Id.ToString(CultureInfo.InvariantCulture), "a cree", null, apres),
         };
         if (facture is not null) traces.Add(EcritureFactures.Trace(facture));
-        return IssueGeste.Ecrit($"Votre commande est terminée : demande {requi.Value.Numero} ({commandes.Count} commande(s), demande(s) {liste}, "
+        return IssueGeste.Ecrit($"Votre commande est terminée : demande {requi.Value.Numero} ({commandes.Count} commande(s), demande(s) {string.Join(";", ecrites)}, "
                               + $"{documents.Count} édition(s) pour l'imprimante « {sortie.Imprimante} »). "
                               + (facture is null ? "Non facturée. " : $"Facture n°{facture.Numero} : {CriteresConsultation.Euros(facture.Ttc)} TTC. ")
                               + (guichet ? "Remise au guichet." : "Envoyée avec sa lettre.") + " L'impression attend le service d'édition.",
             [requi.Value.Numero], [.. traces]);
+    }
+
+    /// <summary>La commande d'une décision (copies, expéditions) ou d'un navire ; le motif quand elle ne peut pas être servie.</summary>
+    private static async Task<(EcritureDocumentsRequi.Commande? Commande, string? Refus)> HorsDossierAsync(GesteEnCours geste, int n, CancellationToken ct)
+    {
+        if (Valeur(geste, n, RoutesTerminerRequisitions.Navire) is { Length: > 0 } numero)
+            return await PiecesRequi.LireNavireAsync(geste, numero, ct) is not { } navire ? (null, $"le navire {numero} n'est pas dans la base du greffe")
+                : (new(n, new(null, null, navire.Id, "", navire.Nom, "", "", null)) { Navire = numero, NombreNavire = Nombre(geste, n, RoutesTerminerRequisitions.NombreNavire) }, null);
+        if (!int.TryParse(Valeur(geste, n, RoutesTerminerRequisitions.Decision), NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return (null, "la décision envoyée est illisible");
+        var (decision, refus) = await PiecesRequi.LireDecisionAsync(geste, id, ct);
+        return decision is null ? (null, refus)
+            : (new(n, new(null, null, null, decision.Role, decision.Nom, "", "", null)) { Decision = decision, DjCopie = Nombre(geste, n, RoutesTerminerRequisitions.DjCopie), DjExpedition = Nombre(geste, n, RoutesTerminerRequisitions.DjExpedition) }, null);
+    }
+
+    /// <summary>La demande LDEC, sur l'affaire de la décision et nommée d'elle (Demande.CreateDemande, :1530) ; son sequenceur « DECISION_JUD » porte l'instance.</summary>
+    private static async Task<((int Id, string Numero)? Demande, string? Refus)> LdecAsync(GesteEnCours geste, PiecesRequi.Decision d, int? agentV2, CancellationToken ct)
+    {
+        if (d.Affaire is not { } affaire) return (null, $"L'affaire {d.Role} n'a pas de dossier d'affaire.");
+        var (demande, refus) = await DemandeAsync(geste, affaire, d.Nom, "LDEC", agentV2, ct);
+        if (demande is not { } cree) return (null, refus);
+        await CreationV2.RattacherAsync(geste, new CreationV2.DemandeCreee(cree.Id, cree.Numero, affaire), d.Nom, d.Role, $"{d.Role} {d.Repertoire}".Trim(), "DECISION_JUD", d.Instance.ToString(CultureInfo.InvariantCulture), ct);
+        return (cree, null);
     }
 
     /// <summary>« SS=1;PN=2 » : les cases d'inscription de RIG v2 et leur quantité ; la première inconnue, sinon null.</summary>
@@ -210,7 +261,7 @@ public static class EcritureRequisitions
     private static async Task CloturerAsync(GesteEnCours geste, int demande, string? nom, CancellationToken ct)
     {
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_NOM = COALESCE(@nom, DMND_NOM) WHERE DMND_ID_DMND = @id
+            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_NOM = CASE WHEN @nom IS NULL THEN DMND_NOM ELSE NULLIF(@nom, '') END WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@nom", (object?)nom ?? DBNull.Value), new SqlParameter("@id", demande));
         await CreationV2.CloreSessionAsync(geste, demande, "V", ct);
     }

@@ -173,7 +173,7 @@ internal sealed record BancJarvitelMains(Action<bool, string> Verifier, string C
         var radiee = Elements(avecRadies, "lignes").FirstOrDefault(l => Texte(l, "dossier") == "1643003");
         Exiger(codeR == 200 && Texte(trouvees, "mode") == "serveur" && Texte(alpha, "siren") == "516 430 001" && Texte(alpha, "gestion") == "2011B64301"
                && Elements(trouvees, "lignes").All(l => Texte(l, "dossier") != "1643003")
-               && Liste(radiee, "signale").Contains("Dossier radie"),
+               && Liste(radiee, "signale").Contains("Dossier radié"),
             $"requisitions-chercher : les dossiers de la base, le radié seulement avec « inclureSupprimes », signalé (« {Texte(trouvees, "resume")} »)");
 
         var commandes0 = await CommandesEcrites();

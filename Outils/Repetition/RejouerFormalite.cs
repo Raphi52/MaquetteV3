@@ -105,25 +105,9 @@ internal static partial class RejouerFormalite
     /// <summary>Rend 0 sans ecart, 4 avec, 1 si la V3 refuse la saisie, 2 pour une demande ou un jeu inutilisable.</summary>
     internal static async Task<int> ExecuterAsync(int idDemande, string adresse, string fichier, TextWriter sortie, string? source = null)
     {
-        if (!File.Exists(fichier) || Path.GetFullPath(fichier).Equals(Path.GetFullPath(PreparationDonneesDev.FichierParDefaut), StringComparison.OrdinalIgnoreCase))
-        {
-            sortie.WriteLine($"Refuse : --fichier doit nommer un jeu de dev A SOI (RIGV3_DONNEES_DEV), pas celui de tous ({PreparationDonneesDev.FichierParDefaut}).");
-            return 2;
-        }
-        var jeu = JsonDocument.Parse(File.ReadAllText(fichier)).RootElement;
-        string J(string nom) => jeu.GetProperty(nom).GetString()!;
-        // Le SQL Server des bancs de ce poste (RIGV3_SQL) : celui du jeu, et local.
-        var chaine = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
-        if (!BaseJetable.EstServeurLocal(chaine.ConnectionString) || chaine.DataSource != J("serveur"))
-        {
-            sortie.WriteLine($"Refuse : le jeu est sur {J("serveur")}, RIGV3_SQL vise {chaine.DataSource} (un SQL Server de ce poste).");
-            return 2;
-        }
-        chaine.InitialCatalog = J("baseV3");
-        await using var v2 = new SqlConnection(source ?? Source);
-        await v2.OpenAsync();
-        await using var v3 = new SqlConnection(chaine.ConnectionString);
-        await v3.OpenAsync();
+        if (await OuvrirJeuAsync(fichier, sortie, source) is not { } bases) return 2;
+        await using var v2 = bases.V2;
+        await using var v3 = bases.V3;
 
         var d = (await LireAsync(v2, "SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", idDemande))).SingleOrDefault();
         if (d is null || T(d, "DMND_ETAT_DEMANDE") != "V" || Ecran(T(d, "DMND_CODE_PROSS")) is not { } ecran)
@@ -135,17 +119,17 @@ internal static partial class RejouerFormalite
         var dossier = Convert.ToInt32(d["DMND_ID_DSRCS"], CultureInfo.InvariantCulture);
         foreach (var t in await LireAsync(v3, "SELECT Code, Libelle FROM ref.TypeVoie")) TypesVoie[T(t, "Code")] = T(t, "Libelle");
         _jourSource = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date;
-        if (EstRadiation(code)) return await RadiationAsync(v2, v3, d, dossier, code, adresse, J("greffe"), J("compte"), sortie);
-        if (ecran == "PROC_MB1") return await ModificationAsync(v2, v3, d, dossier, code, adresse, J("greffe"), J("compte"), sortie);
+        if (EstRadiation(code)) return await RadiationAsync(v2, v3, d, dossier, code, adresse, bases.Greffe, bases.Compte, sortie);
+        if (ecran == "PROC_MB1") return await ModificationAsync(v2, v3, d, dossier, code, adresse, bases.Greffe, bases.Compte, sortie);
         var valeurs = await SaisieAsync(v2, v3, d, dossier, code);
         var numero = await PoserDemandeAsync(v3, d, code, dossier, valeurs);
         valeurs["Demande reçue › N° de la demande"] = numero;
         foreach (var vide in valeurs.Where(v => v.Value.Length == 0).Select(v => v.Key).ToList()) valeurs.Remove(vide);
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
-        http.DefaultRequestHeaders.Add("X-RigV3-Compte", J("compte"));
+        http.DefaultRequestHeaders.Add("X-RigV3-Compte", bases.Compte);
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(J("greffe"), ecran), new GesteEcran(TypeGeste.Creer, [], valeurs), json);
+        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(bases.Greffe, ecran), new GesteEcran(TypeGeste.Creer, [], valeurs), json);
         var texte = await reponse.Content.ReadAsStringAsync();
         sortie.WriteLine($"{code} {idDemande} -> {ecran}, demande {numero} : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + texte);

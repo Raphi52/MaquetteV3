@@ -18,5 +18,12 @@ internal sealed class ModuleRequisitions : IModuleServeur
         routes.MapPost(RoutesTerminerRequisitions.Commande, (string greffe, CommandeRequiDemandee demandee, CatalogueGreffes c, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureCommandesRequi.LireAsync(cn, demandee, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        // Les actes déposés d'un dossier, les décisions d'une affaire et les navires (PiecesRequi.cs, lot 22 du plan-9ec7f16d).
+        routes.MapPost(RoutesPiecesRequi.Pieces, (string greffe, PiecesRequiDemandees d, CatalogueGreffes c, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await PiecesRequi.LireAsync(cn, d, ct)))).RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        routes.MapPost(RoutesPiecesRequi.Decisions, (string greffe, DecisionsRequiDemandees d, CatalogueGreffes c, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await PiecesRequi.LireDecisionsAsync(cn, d, ct)))).RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        routes.MapPost(RoutesPiecesRequi.Navires, (string greffe, NaviresRequiDemandes d, CatalogueGreffes c, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await PiecesRequi.LireNaviresAsync(cn, d, ct)))).RequireAuthorization(PolitiquesSocle.AgentAdmis);
     }
 }

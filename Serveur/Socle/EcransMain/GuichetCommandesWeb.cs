@@ -1092,7 +1092,7 @@ public static class GuichetCommandesWeb
     private static string Chiffres(string valeur) => new([.. valeur.Where(char.IsAsciiDigit)]);
 
     /// <summary>Le code du greffe de la base (commun.Reprise, comme EcritureActualites), sinon celui du compte de l'agent.</summary>
-    private static async Task<string> CodeGreffeAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<string> CodeGreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
         await using (var r = await geste.LireAsync("SELECT TOP (1) CodeGreffe FROM commun.Reprise WHERE CodeGreffe IS NOT NULL ORDER BY ReprisLe DESC, Id DESC", ct))
             if (await r.ReadAsync(ct) && FormeLigne.Texte(r, "CodeGreffe").Trim() is { Length: > 0 } code) return code;

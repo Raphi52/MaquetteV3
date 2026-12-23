@@ -322,3 +322,26 @@ INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRG
 INSERT INTO v2.DIRIGEANT_PM (DRGPM_ID_DRGPM, DRGPM_ID_DRGNT, DRGPM_DENOMINATION_USAGE, DRGPM_FORME_JURIDIQUE_UTI) VALUES (3200944, 3200944, ''HOLDING IOTA'', ''SAS'');');
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_DSRCS, DMND_EN_COURS)
 VALUES (3200914, 'D2632000914', NULL, 'A', 'MD1', DATEADD(day, -1, @aujourdhui), 3200941, 0);
+
+-- LOT 1 du plan-30d57fd7 (23/12/2026) : l'objet social, l'exercice, l'associe unique, l'etablissement modifie et la seconde action des beneficiaires. La demande D2632000915 (guichet) du
+-- dossier 3200921 « MB1 EPSILON UNIPERSONNELLE » (Apres, en dernier) ; son activite, celle du dossier ; les evenements comme dans RIG_DEV (objet du depot, sans rubrique BODACC).
+IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_CLOTURE_STATUTAIRE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_CLOTURE_STATUTAIRE varchar(4) NULL;
+IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_ASSOCIE_UNIQUE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_ASSOCIE_UNIQUE bit NULL;
+IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_NOM_COMMERCIAL') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_NOM_COMMERCIAL varchar(255) NULL;
+EXEC sp_executesql N'
+UPDATE v2.INSCRIT_PM SET INSPM_CLOTURE_STATUTAIRE = ''3112'', INSPM_ASSOCIE_UNIQUE = 0 WHERE INSPM_ID_DSRCS = 3200921;
+INSERT INTO v2.ACTIVITE (ACTVT_ID_ACTVT, ACTVT_ID_DSRCS, ACTVT_ACTIVITE_DECLAREE, ACTVT_ETAT_INFO, ACTVT_PERMANENTE) VALUES
+    (3200921, 3200921, N''Vente de lampes'', ''1'', 1), (3200922, NULL, N''Vente de lampes'', ''1'', 1);
+UPDATE v2.ETABLISSEMENT SET ETBLS_ID_ACTVT = 3200922, ETBLS_NOM_COMMERCIAL = ''EPSI'' WHERE ETBLS_ID_ETBLS = 3200922;
+INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi, EstObjetDepot, LibelleDeveloppe, TypesRcs)
+SELECT v.c, NULL, ''1'', ''1'', 1, v.l, ''B1;C1;D1'' FROM (VALUES (''MACTM'', N''Modification de l''''objet social''), (''EXER'', N''Changement de la date de cloture''), (''RLUNI'', N''Societe devenue unipersonnelle''),
+    (''NOCOM'', N''Nom commercial''), (''FETS'', N''Fermeture d''''etablissement secondaire''), (''FORM'', N''Changement de forme juridique''), (''MBE'', N''Beneficiaires effectifs'')) AS v (c, l)
+WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre AS x WHERE x.Code = v.c);
+UPDATE rcs.TypeEvenementRegistre SET EstObjetDepot = 1, TypesRcs = ''B1;C1;D1'' WHERE Code IN (''MACTM'', ''EXER'', ''RLUNI'', ''NOCOM'', ''FETS'', ''FORM'', ''MBE'');
+INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique, LibelleEdition, LibelleDeveloppe, AgregatInfogreffe)
+SELECT v.c, ''O'', 0, 1, ''1'', ''1'', ''1'' FROM (VALUES (''MACTM''), (''EXER''), (''RLUNI''), (''NOCOM''), (''FORM'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention AS x WHERE x.Code = v.c);
+UPDATE rcs.TypeMention SET TexteParDefaut = CASE Code WHEN ''MACTM'' THEN N''Ancienne : [ACT_PRI_ANC] ; nouvelle : [ACT_PRI] au [DATE_EFFET]'' WHEN ''EXER'' THEN N''Ancienne date : [DATE_EXER_ANC] ; nouvelle date : [DATE_EXER]''
+    WHEN ''RLUNI'' THEN N''Société devenue unipersonnelle à compter du [DATE_EFFET]'' WHEN ''NOCOM'' THEN N''Ancien nom : [NOM_COMM_ANC] ; nouveau nom : [NOM_COMM]'' ELSE N''Ancienne forme : [FORM_JURI_ANC] ; nouvelle : [FORM_JURI]'' END
+WHERE Code IN (''MACTM'', ''EXER'', ''RLUNI'', ''NOCOM'', ''FORM'')';
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_DSRCS, DMND_EN_COURS)
+VALUES (3200915, 'D2632000915', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0);

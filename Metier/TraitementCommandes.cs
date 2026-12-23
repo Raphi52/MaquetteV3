@@ -485,8 +485,8 @@ public static class TraitementCommandes
 
     private static string Nature(EntrepriseRequi e) => e.TypeAdresse switch
     {
-        "Siege" => NatureSiege,
-        "Etablissement" => NatureEtablissement,
+        "Siège" => NatureSiege,
+        "Établissement" => NatureEtablissement,
         _ => NatureDebiteur,
     };
 

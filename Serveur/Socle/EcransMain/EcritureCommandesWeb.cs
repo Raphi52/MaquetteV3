@@ -663,7 +663,7 @@ public static partial class EcritureCommandesWeb
     /// <summary>Le paramètre d'édition de l'état (PARAMETRE_EDITION LOT2_ETAT_END_RSM) ; null s'il n'existe pas.</summary>
     internal sealed record ParametreEtat(string TypeGeneration, string Maquette, string? Processus, string TypePapier, bool RectoVerso);
 
-    internal static async Task<ParametreEtat?> ParametreEtatAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<ParametreEtat?> ParametreEtatAsync(GesteEnCours geste, CancellationToken ct, string code = MaquetteEtatEndettement)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
         if (!colonnes.Contains("PRMED_CODE")) return null;
@@ -671,10 +671,10 @@ public static partial class EcritureCommandesWeb
         await using var r = await geste.LireAsync($"""
             SELECT {C("PRMED_TYPE_GENERATION")}, {C("PRMED_CODE_MAQUETTE")}, {C("PRMED_CODE_PROCESSUS")}, {C("PRMED_TYPE_PAPIER")}, {C("PRMED_RECTO_VERSO")}
             FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code
-            """, ct, new SqlParameter("@code", MaquetteEtatEndettement));
+            """, ct, new SqlParameter("@code", code));
         if (!await r.ReadAsync(ct)) return null;
         string Ou(string colonne, string defaut) => FormeLigne.Texte(r, colonne).Trim() is { Length: > 0 } t ? t : defaut;
-        return new ParametreEtat(Ou("PRMED_TYPE_GENERATION", GenerationEtat), Ou("PRMED_CODE_MAQUETTE", MaquetteEtatEndettement),
+        return new ParametreEtat(Ou("PRMED_TYPE_GENERATION", GenerationEtat), Ou("PRMED_CODE_MAQUETTE", code),
                                  FormeLigne.Texte(r, "PRMED_CODE_PROCESSUS").Trim() is { Length: > 0 } pr ? pr : null, Ou("PRMED_TYPE_PAPIER", "SECURISE"),
                                  r["PRMED_RECTO_VERSO"] is bool rv && rv);
     }

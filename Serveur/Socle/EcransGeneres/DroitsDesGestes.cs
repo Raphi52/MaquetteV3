@@ -189,6 +189,7 @@ public static class DroitsDesGestes
         ["PROC_SURVIP"] = new(["SURVIP"], @"RIG\DLL\Processus\PROC_SURVIP\PROC_SURVIP.Designer.cs:75"),
         ["PROC_TRANSDOC"] = new(["TRANSDOC", "DCOFFRE", "DCOFFRE_GED", "DOC_TRIDIG", "DOC_TRIDIG_GED"], @"RIG\DLL\Processus\PROC_TRANSDOC\PROC_TRANSDOC\PROC_TRANSDOC.Designer.cs:53"),
         ["PROC_TROPPERCU"] = new(["TROPPERCU"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:754"),
+        ["PROC_XACTION"] = new(["XACTION"], @"menu"),
         ["PROC_XAFF"] = new(["XAFF"], @"RIG\DLL\Processus\PROC_XAFF\PROC_XAFF.Designer.cs:269"),
         ["PROC_XEX"] = new(["XEX"], @"RIG\DLL\Processus\PROC_XEX\PROC_XEX.Designer.cs:56"),
     };

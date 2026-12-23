@@ -29,9 +29,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// l'entreprise bloquent ; une seule bloque sauf si elle est non diffusable sans non-inscrit, si son code de cloture arrete la
 /// diffusion (R_CODECLOTUR_ARRET_DIFF_INFO) ou si son etat est « N ». Le rouge de la designation (VerifSiPC « DOSS ») n'est pas
 /// porte a part : l'ecran n'a qu'un drapeau.
-/// NON REPRIS, nommes : la phonetique et l'extension de la recherche, le dirigeant et l'activite (le moteur de la V2), les
-/// etablissements secondaires (« Tous les etablissements », TODO #275 de la V2 elle-meme).
-/// ORDRE : designation, puis numero de gestion.
+/// LE MOTEUR DE RIG v2 (mots, phonetique, dirigeant, activite, tous les etablissements), pour « Réquisitions » : RechercheEntreprisesRequi.cs choisit les
+/// fiches, elles se relisent ici. Sans lui (« Commandes web », automate) : la requete ci-dessous. ORDRE : designation, puis numero de gestion.
 /// </summary>
 public static class LectureEntreprisesRequi
 {
@@ -59,7 +58,7 @@ public static class LectureEntreprisesRequi
         SELECT TOP (@limite) s.Id, s.Siren, s.NumeroGestion, {Nom} AS Designation, e.FormeJuridique,
                CASE WHEN NULLIF(LTRIM(RTRIM(e.Denomination)), '') IS NULL THEN 'PP' ELSE 'PM' END AS Personne,
                LTRIM(RTRIM(CONCAT(a.NumeroVoie, ' ', a.TypeVoie, ' ', a.NomVoie))) AS Adresse, a.CodePostal, a.Localite,
-               CASE WHEN s.DateRadiation IS NULL THEN 0 ELSE 1 END AS Radie, COUNT(*) OVER () AS Total,
+               CASE WHEN s.DateRadiation IS NULL THEN 0 ELSE 1 END AS Radie, COUNT(*) OVER () AS Total, a.Id AS IdAdresse,
                (SELECT COUNT(*) FROM rec.Inscription AS i
                 JOIN v2.DEBITEUR_END AS b ON b.DBEND_ID_INSCR = i.Id
                 LEFT JOIN v2.RADIATION_TOTALE AS r ON r.RDTTL_ID_INSCR = i.Id
@@ -75,7 +74,8 @@ public static class LectureEntreprisesRequi
                     ELSE 0 END AS ProcedureCollective
         FROM {fiches} AS s
         JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        LEFT JOIN rcs.Adresse AS a ON a.Id = {adresse}
+        LEFT JOIN OPENJSON(@ids) WITH (Id int, Adresse int, Rang int) AS ch ON ch.Id = s.Id
+        LEFT JOIN rcs.Adresse AS a ON a.Id = COALESCE(ch.Adresse, {adresse})
         CROSS JOIN (SELECT COALESCE((SELECT TOP (1) COALESCE(db.DateFraicheur, da.DateFraicheur, dd.DateFraicheur)
                                      FROM rec.TypeDemande AS t
                                      LEFT JOIN rec.TypeDemande AS td ON td.Id = t.IdDomaine
@@ -91,14 +91,15 @@ public static class LectureEntreprisesRequi
           AND (@codePostal = '' OR a.CodePostal LIKE @codePostal + '%')
           AND (@ville = '' OR a.Localite LIKE '%' + @ville + '%')
           AND (@radies = 1 OR s.DateRadiation IS NULL)
-          AND (@ids IS NULL OR s.Id IN (SELECT CAST(j.value AS int) FROM OPENJSON(@ids) AS j))
-        ORDER BY {Nom}, s.NumeroGestion
+          AND (@ids IS NULL OR ch.Id IS NOT NULL)
+        ORDER BY {Nom}, s.NumeroGestion, ch.Rang
         """;
 
     /// <summary>Les dossiers de <paramref name="r"/> ; aucun critere cherchable : aucune ligne.</summary>
     public static async Task<EntreprisesLues> LireAsync(SqlConnection baseGreffe, RechercheEntreprises r, CancellationToken ct)
     {
         string T(string? s) => (s ?? "").Trim();
+        if (r.Moteur) return await ParLeMoteurAsync(baseGreffe, r, ct);
         var siren = T(r.Siren).Replace(" ", "");
         if (T(r.RaisonSociale).Length == 0 && siren.Length == 0 && T(r.NumVoie).Length == 0 && T(r.Adresse).Length == 0
             && T(r.CodePostal).Length == 0 && T(r.Ville).Length == 0)
@@ -110,17 +111,46 @@ public static class LectureEntreprisesRequi
         return new EntreprisesLues([.. dossiers.Lignes.Concat(nonInscrits.Lignes).Take(Math.Clamp(r.Limite, LimiteMin, LimiteMax))], dossiers.Total + nonInscrits.Total);
     }
 
+    /// <summary>Les fiches du moteur de RIG v2, relues dans son ordre ; avec « Tous les etablissements », leurs autres adresses juste dessous.</summary>
+    private static async Task<EntreprisesLues> ParLeMoteurAsync(SqlConnection baseGreffe, RechercheEntreprises r, CancellationToken ct)
+    {
+        if (new[] { r.RaisonSociale, r.Siren, r.NumVoie, r.Adresse, r.CodePostal, r.Ville, r.Dirigeant, r.Activite }.All(string.IsNullOrWhiteSpace)) return new([], 0);
+        var trouvees = await RechercheEntreprisesRequi.ChercherAsync(baseGreffe, r, Math.Clamp(r.Limite, LimiteMin, LimiteMax), ct);
+        var lignes = await LireParIdsAsync(baseGreffe, trouvees.Fiches, ct);
+        if (r.TousEtablissements && lignes.Length > 0)
+        {
+            var autres = await RechercheEntreprisesRequi.AutresAdressesAsync(baseGreffe, trouvees.Fiches, r.InclureRadies, ct);
+            var lues = new List<EntrepriseLue>();
+            foreach (var sorte in autres.GroupBy(a => a.NonInscrit))
+                lues.AddRange(await LireAdressesAsync(baseGreffe, sorte.Key, [.. sorte.Select((a, rang) => (a.Id, (int?)a.Adresse, rang))], ct));
+            var types = autres.ToLookup(a => (a.NonInscrit, a.Id, (int?)a.Adresse), a => a.Type);
+            var parFiche = lues.ToLookup(l => (l.NonInscrit, l.Id));
+            lignes = [.. lignes.SelectMany(l => parFiche[(l.NonInscrit, l.Id)].Select(a => a with { TypeAdresse = types[(a.NonInscrit, a.Id, a.IdAdresse)].FirstOrDefault() ?? "" }).Prepend(l))];
+        }
+        return new(lignes, trouvees.Total, trouvees.RadiesEcartes, trouvees.Suite);
+    }
+
+    /// <summary>Des fiches a une adresse choisie (nulle : la leur), dans leur rang.</summary>
+    private static async Task<EntrepriseLue[]> LireAdressesAsync(SqlConnection baseGreffe, bool nonInscrits, IReadOnlyList<(int Id, int? Adresse, int Rang)> choix, CancellationToken ct)
+    {
+        var lues = new List<EntrepriseLue>();
+        foreach (var lot in choix.Chunk(LimiteMax))
+            lues.AddRange((await LireAsync(baseGreffe, new RechercheEntreprises("", "", "", "", "", "", InclureRadies: true, LimiteMax), lot, nonInscrits, ct)).Lignes);
+        return [.. lues];
+    }
+
     /// <summary>Les dossiers RCS et les non-inscrits d'identifiants <paramref name="ids"/>, dans leur ordre, lus comme ceux de la recherche
     /// (PropositionsCommandesWeb.cs les a choisis) : memes inscriptions, meme regle de procedure collective.</summary>
     internal static async Task<EntrepriseLue[]> LireParIdsAsync(SqlConnection baseGreffe, IReadOnlyList<(bool NonInscrit, int Id)> ids, CancellationToken ct)
     {
         var lus = new List<EntrepriseLue>();
         foreach (var sorte in ids.GroupBy(i => i.NonInscrit, i => i.Id))
-            lus.AddRange((await LireAsync(baseGreffe, new RechercheEntreprises("", "", "", "", "", "", InclureRadies: true, LimiteMin), [.. sorte], sorte.Key, ct)).Lignes);
-        return [.. ids.Select(i => lus.FirstOrDefault(l => l.NonInscrit == i.NonInscrit && l.Id == i.Id)).OfType<EntrepriseLue>()];
+            lus.AddRange(await LireAdressesAsync(baseGreffe, sorte.Key, [.. sorte.Select((id, rang) => (id, (int?)null, rang))], ct));
+        var parFiche = lus.ToLookup(l => (l.NonInscrit, l.Id));
+        return [.. ids.Select(i => parFiche[i].FirstOrDefault()).OfType<EntrepriseLue>()];
     }
 
-    private static async Task<EntreprisesLues> LireAsync(SqlConnection baseGreffe, RechercheEntreprises r, IReadOnlyList<int>? ids, bool nonInscrits,
+    private static async Task<EntreprisesLues> LireAsync(SqlConnection baseGreffe, RechercheEntreprises r, IReadOnlyList<(int Id, int? Adresse, int Rang)>? ids, bool nonInscrits,
                                                          CancellationToken ct)
     {
         string T(string? s) => (s ?? "").Trim();
@@ -136,14 +166,14 @@ public static class LectureEntreprisesRequi
             new SqlParameter("@codePostal", SqlDbType.VarChar, 10) { Value = T(r.CodePostal) },
             new SqlParameter("@ville", SqlDbType.VarChar, 70) { Value = T(r.Ville) },
             new SqlParameter("@radies", SqlDbType.Bit) { Value = r.InclureRadies },
-            new SqlParameter("@ids", SqlDbType.NVarChar, -1) { Value = ids is null ? DBNull.Value : JsonSerializer.Serialize(ids) });
+            new SqlParameter("@ids", SqlDbType.NVarChar, -1) { Value = ids is null ? DBNull.Value : JsonSerializer.Serialize(ids.Select(i => new { i.Id, i.Adresse, i.Rang })) });
         while (await lu.ReadAsync(ct))
         {
             total = Convert.ToInt32(lu["Total"], CultureInfo.InvariantCulture);
             lignes.Add(new EntrepriseLue(Convert.ToInt32(lu["Id"], CultureInfo.InvariantCulture), Chaine(lu, "Siren"), Chaine(lu, "NumeroGestion"),
                 Chaine(lu, "Designation"), Chaine(lu, "Personne"), Chaine(lu, "FormeJuridique"), Chaine(lu, "Adresse"), Chaine(lu, "CodePostal"), Chaine(lu, "Localite"),
                 Convert.ToInt32(lu["Radie"], CultureInfo.InvariantCulture) == 1, Convert.ToInt32(lu["NbInscriptions"], CultureInfo.InvariantCulture),
-                Convert.ToInt32(lu["ProcedureCollective"], CultureInfo.InvariantCulture) == 1, nonInscrits));
+                Convert.ToInt32(lu["ProcedureCollective"], CultureInfo.InvariantCulture) == 1, nonInscrits, lu["IdAdresse"] is int adresse ? adresse : null));
         }
         return new EntreprisesLues([.. lignes], total);
     }

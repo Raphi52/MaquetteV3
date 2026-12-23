@@ -23,10 +23,13 @@ internal static class DirigeantsV2
     /// <summary>Un dirigeant personne morale saisi : sa fonction (code de RIG v2), sa denomination, sa forme (code), son SIREN, son siege ; son
     /// representant permanent, facultatif.</summary>
     internal sealed record DirigeantPm(string Fonction, string Denomination, string Forme, string? Siren, string Voie, string CodePostal, string Commune,
-                                       Representant? Representant, int? Rang = null);
+                                       Representant? Representant, int? Rang = null, string? Greffe = null);
 
     /// <summary>Le rang, facultatif, d'un dirigeant personne morale parmi tous les dirigeants (DRGNT_NUM_ORDRE) ; vide : après les personnes physiques.</summary>
     internal const string ColonneRang = "Rang";
+
+    /// <summary>Le greffe, facultatif, qui immatricule la personne morale (DRGPM_CODE_GREFFE, son code).</summary>
+    internal const string ColonneGreffePm = "Greffe";
 
     /// <summary>Le representant permanent d'un dirigeant personne morale (REPRESENTANT_PM : son identite et son domicile).</summary>
     internal sealed record Representant(string Civilite, string Nom, string Prenoms, DateTime Naissance, string Lieu, string Nationalite,
@@ -100,7 +103,7 @@ internal static class DirigeantsV2
             if (refusee) continue;
             rangs[l.Rang] = lus.Count;
             lus.Add(new DirigeantPm(l[ColonneFonction].ToUpperInvariant(), l[ColonneDenomination], l[ColonneForme].ToUpperInvariant(), siren.Length > 0 ? siren : null,
-                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang));
+                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang, l[ColonneGreffePm] is { Length: > 0 } greffe ? greffe : null));
         }
         foreach (var l in ListeSaisie.Lire(texteRepresentants, etape, champRepresentants, erreurs))
         {
@@ -162,7 +165,7 @@ internal static class DirigeantsV2
             new Dictionary<string, object?>
             {
                 ["DRGPM_ID_DRGNT"] = idDirigeant, ["DRGPM_DENOMINATION_USAGE"] = pm.Denomination, ["DRGPM_FORME_JURIDIQUE_UTI"] = pm.Forme,
-                ["DRGPM_NUM_SIREN"] = pm.Siren, ["DRGPM_ETAT_INFO"] = "1",
+                ["DRGPM_NUM_SIREN"] = pm.Siren, ["DRGPM_CODE_GREFFE"] = pm.Greffe, ["DRGPM_ETAT_INFO"] = "1",
             }), ct);
         if (pm.Representant is { } rp)
         {
