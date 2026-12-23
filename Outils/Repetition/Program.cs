@@ -35,7 +35,7 @@ using RigV3.Repetition;
 //       depuis y sont jouees ; si l'elargissement
 //       a change, les lignes qu'il demande en plus y sont AJOUTEES (CompleterCopie.cs) ; --completer : les chercher dans tous les cas ;
 //       --essai : de meme, puis tout annuler.
-//   RigV3.Repetition rejouer-formalite --demandes <id>[,<id>...] --serveur <http://127.0.0.1:51xx> --fichier <donnees-dev.json a soi>
+//   RigV3.Repetition rejouer-formalite --demandes <id>[,<id>...] --serveur <http://127.0.0.1:51xx> --fichier <donnees-dev.json a soi> [--source <chaine : une copie de la base V2, au lieu de RIG_DEV>]
 //       une immatriculation ou une reprise VALIDEE de RIG_DEV (lue seulement), rejouee par l'ecran V3 sur un jeu de dev a soi, et ses lignes
 //       comparees table par table (RejouerFormalite.cs) ; 0 aucun ecart, 4 des ecarts, 1 refusee par la V3.
 //   RigV3.Repetition gabarits-reda --greffe <code> [--dossier <C:\RIG\Reda\<greffe>\Editions>] [--base <chaine V3> | --fichier <json>]
@@ -188,7 +188,7 @@ switch (args.FirstOrDefault())
         // De vraies formalites de RIG_DEV rejouees dans la V3 et comparees colonne par colonne (RejouerFormalite.cs, lot 3 du plan-9ec7f16d).
         var pire = 0;
         foreach (var id in demandes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            pire = Math.Max(pire, await RejouerFormalite.ExecuterAsync(int.Parse(id, CultureInfo.InvariantCulture), serveurV3, jeuASoi, Console.Out));
+            pire = Math.Max(pire, await RejouerFormalite.ExecuterAsync(int.Parse(id, CultureInfo.InvariantCulture), serveurV3, jeuASoi, Console.Out, Opt("source")));
         return pire;
     }
     case "supprimer" when Opt("base") is { } nomBase:

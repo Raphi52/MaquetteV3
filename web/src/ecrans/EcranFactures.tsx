@@ -67,7 +67,7 @@ import {
 import { PourLeDossier } from '../composants/PourLeDossier'
 import type { ContexteDossierVue } from '../plan/types'
 import { Annonce, RepliLireEcran, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
-import { AvisDeChangement, avecChamp, sansNumeroDeCarte, useSaisieDepliee } from './guichet/saisie'
+import { AvisDeChangement, CARTE_A_RETAPER, avecChamp, sansNumeroDeCarte, useSaisieDepliee } from './guichet/saisie'
 
 /** Un article du tarif : ses montants POUR UNE UNITE. */
 interface ArticleTarif {
@@ -319,7 +319,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
 
   const [dateDuJour, setDateDuJour] = useState('')
   const ventilationId = dossier || !demonstration ? '' : 'V-2026-8801'
-  const [saisie, setSaisie] = useBrouillon<SaisieFacture>('facture', {}, { jamaisGarde: (s) => sansNumeroDeCarte(s, s.mode === ParCarte) })
+  const [saisie, setSaisie] = useBrouillon<SaisieFacture>('facture', {}, { jamaisGarde: (s) => sansNumeroDeCarte(s, s.mode === ParCarte), ecarte: CARTE_A_RETAPER })
   // La facture telle que l'agent l'avait sous les yeux en commencant : relue differente, il l'apprend.
   const [vueAuDebut, setVueAuDebut] = useRepere<EtatFacture | null>('facture au début de la saisie', null)
   // La ligne depliee par son chevron, le filtre pose par une carte, le filtre rapide de l'en-tete et les cases cochees.

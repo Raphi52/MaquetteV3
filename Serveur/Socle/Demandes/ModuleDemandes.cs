@@ -1,6 +1,9 @@
 using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
+using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
@@ -28,8 +31,8 @@ internal sealed class ModuleDemandes : IModuleServeur
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await LectureDemande.LireAsync(cn, null, q.Numero ?? "", verrou: false, ct) is not { } d) return Absente(q.Numero);
-                var peut = (await droits.VerifierAsync(http, commune, moi, RoutesSocleDemandes.FonctionModifier, ct)).Autorise;
-                return Results.Ok(await LectureDemande.FicheAsync(cn, null, d, peut, ct));
+                var peut = (await droits.VerifierAsync(http, commune, moi, Fonction(q.Correction), ct)).Autorise;
+                return Results.Ok(await LectureDemande.FicheAsync(cn, null, d, peut, q.Correction, ct));
             }));
 
         groupe.MapPost(RoutesSocleDemandes.Historique, (string greffe, DemandeVisee q, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
@@ -52,14 +55,16 @@ internal sealed class ModuleDemandes : IModuleServeur
             }));
 
         groupe.MapPost(RoutesSocleDemandes.Corriger, (string greffe, CorrectionDemande q, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                      BaseRig commune, TimeProvider horloge, CancellationToken ct)
+                                                      BaseRig commune, TimeProvider horloge, DistributeurNumeros numeros, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
-                if (await NonAutorise(http, droits, commune, moi, RoutesSocleDemandes.FonctionModifier, ct) is { } refus) return refus;
+                var correction = q.Correction is not null;
+                if (await NonAutorise(http, droits, commune, moi, Fonction(correction), ct) is { } refus) return refus;
                 if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } heure) return HorlogeGreffe.SansHeure(greffe);
-                var issue = await JouerAsync(cn, moi, heure, (tx, maintenant) => GestesDemande.CorrigerAsync(cn, tx, moi, maintenant, q, ct), ct);
-                return await Rendre(cn, http, droits, commune, moi, issue, ct);
+                var issue = await JouerAsync(cn, moi, heure, (tx, maintenant) => GestesDemande.CorrigerAsync(
+                    new GesteEnCours(cn, tx, new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()), moi, maintenant, numeros), q, ct), ct);
+                return await Rendre(cn, http, droits, commune, moi, issue, ct, correction);
             }));
 
         groupe.MapPost(RoutesSocleDemandes.Interrompre, (string greffe, InterruptionDemande q, HttpContext http, CatalogueGreffes c,
@@ -119,14 +124,17 @@ internal sealed class ModuleDemandes : IModuleServeur
         }
     }
 
+    /// <summary>La fonction de RIG v2 du geste : XDEMANDE pour « Corriger », MDEMANDE pour « Modifier ».</summary>
+    private static string Fonction(bool correction) => correction ? RoutesSocleDemandes.FonctionCorriger : RoutesSocleDemandes.FonctionModifier;
+
     /// <summary>Le resultat d'une correction ou d'une interruption, avec la fiche relue apres le geste (ou telle qu'elle est apres un refus).</summary>
     private static async Task<IResult> Rendre(SqlConnection cn, HttpContext http, ServiceDroits droits, BaseRig commune, Appelant moi,
-                                              IssueDemande issue, CancellationToken ct)
+                                              IssueDemande issue, CancellationToken ct, bool correction = false)
     {
         FicheDemande? fiche = null;
         if (issue.Demande is { } d && await LectureDemande.LireAsync(cn, null, d.Numero, verrou: false, ct) is { } relue)
             fiche = await LectureDemande.FicheAsync(cn, null, relue,
-                (await droits.VerifierAsync(http, commune, moi, RoutesSocleDemandes.FonctionModifier, ct)).Autorise, ct);
+                (await droits.VerifierAsync(http, commune, moi, Fonction(correction), ct)).Autorise, correction, ct);
         var resultat = new ResultatDemande(issue.Fait, issue.Message) { Fiche = fiche, Avertissement = issue.Avertissement };
         return issue.Fait ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
     }

@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { SaisieCourante, useBrouillon } from '../brouillons'
+import { RepartirAVide, RepriseDeLaSaisie } from '../plan/Reprise'
+import { AnnexesDeLaPage, COMPLEMENT, SaisiesAnnexes } from '../plan/saisiesAnnexes'
 import { appeler } from '../pont'
 
 const statuts = {
@@ -37,7 +40,9 @@ export function FilJarvitel({ recu, saisie, occupe, limite, fermer, nouveau, chi
   const [panne, setPanne] = useState(false)
   const [envoi, setEnvoi] = useState(false)
   const [refus, setRefus] = useState(false)
-  const [brouillons, setBrouillons] = useState<Record<string, string>>({})
+  // Un complément par numéro de suivi : il attend que l'agent rouvre CE suivi, même après la fermeture du programme.
+  const page = useContext(AnnexesDeLaPage)
+  const propres = useMemo(() => new SaisiesAnnexes(null), [])   // monté seul par un test
   const historique = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -51,11 +56,10 @@ export function FilJarvitel({ recu, saisie, occupe, limite, fermer, nouveau, chi
   }, [lecture])
 
   // Ne pas prendre une liste pas encore lue pour un premier échange.
-  // Conserver le reçu et les saisies lors des actualisations.
+  // Conserver le reçu lors des actualisations.
   const premiereLecture = chargement && !recu && !saisie && !fils.length && !panne
   const fil = choix === null ? (saisie ? undefined : fils[0]) : fils.find(f => f.suivi === choix)
   const indisponible = panne || (!chargement && choix && !fil)
-  const texte = fil ? brouillons[fil.suivi] ?? '' : ''
   const changer = (suivi: string) => { setChoix(suivi); setRefus(false) }
   const relire = () => { if (fil) changer(fil.suivi); setChargement(true); setLecture(n => n + 1) }
 
@@ -64,14 +68,15 @@ export function FilJarvitel({ recu, saisie, occupe, limite, fermer, nouveau, chi
     if (liste) liste.scrollTop = liste.scrollHeight
   }, [fil])
 
-  async function completer(echange: Echange) {
+  /** Vrai : le complément est parti. */
+  async function completer(echange: Echange, texte: string) {
     setEnvoi(true)
     try {
-      const suite = await appeler<Echange>('FilJarvitel.Completer', echange.suivi, echange.revision, texte.trim())
+      const suite = await appeler<Echange>('FilJarvitel.Completer', echange.suivi, echange.revision, texte)
       setFils(liste => liste.map(f => f.suivi === suite.suivi ? suite : f))
-      setBrouillons(b => ({ ...b, [suite.suivi]: '' }))
       setRefus(false)
-    } catch { setRefus(true) }
+      return true
+    } catch { setRefus(true); return false }
     finally { setEnvoi(false) }
   }
 
@@ -125,19 +130,48 @@ export function FilJarvitel({ recu, saisie, occupe, limite, fermer, nouveau, chi
               </div>
             ))}
           </div>
-          {fil.etat !== 'Refuse' && <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Compléter le signalement</span>
-            <textarea className="rig-saisie-champ__saisie" rows={2} maxLength={limite} disabled={envoi} value={texte}
-                      onChange={e => setBrouillons({ ...brouillons, [fil.suivi]: e.target.value })} />
-          </label>}
-          {refus && <div role="alert" style={secondaire}>Envoi non confirmé. Actualisez l’échange avant de réessayer.</div>}
-          <div className="rig-impression__pied">
-            {fil.etat !== 'Refuse' && <button className="rig-bouton rig-bouton--fort" disabled={envoi || chargement || !texte.trim()}
-                    onClick={() => void completer(fil)}>Ajouter le complément</button>}
-            <button className="rig-bouton" onClick={fermer}>Fermer</button>
-          </div>
+          {fil.etat === 'Refuse' ? <div className="rig-impression__pied"><button className="rig-bouton" onClick={fermer}>Fermer</button></div> : (
+            <SaisieCourante.Provider value={(page ?? propres).de(COMPLEMENT, fil.suivi)}>
+              <RepartirAVide.Provider value={page?.repartir(COMPLEMENT, fil.suivi) ?? null}>
+                <Complement key={fil.suivi} limite={limite} envoi={envoi} chargement={chargement} refus={refus} fermer={fermer}
+                            envoyer={texte => completer(fil, texte)} />
+              </RepartirAVide.Provider>
+            </SaisieCourante.Provider>
+          )}
         </>
       )}
+    </>
+  )
+}
+
+interface ProprietesComplement {
+  limite: number, envoi: boolean, chargement: boolean, refus: boolean
+  envoyer: (texte: string) => Promise<boolean>
+  fermer: () => void
+}
+
+/** Le complément d'UN suivi. Sa saisie est celle que FilJarvitel lui donne : elle survit au composant, à la boîte et au programme. */
+function Complement({ limite, envoi, chargement, refus, envoyer, fermer }: ProprietesComplement) {
+  const saisie = useContext(SaisieCourante)
+  useState(() => { if (saisie?.enCours()) saisie.revenir() })   // une fois, avant le premier dessin du bandeau
+  const [texte, setTexte] = useBrouillon('complément', '')
+  const ajouter = async () => {
+    if (await envoyer(texte.trim())) setTexte(t => t === texte ? '' : t)   // la boîte refermée puis rouverte a pu recevoir une suite
+  }
+  return (
+    <>
+      <RepriseDeLaSaisie />
+      <label className="rig-saisie-champ">
+        <span className="rig-saisie-champ__libelle">Compléter le signalement</span>
+        <textarea className="rig-saisie-champ__saisie" rows={2} maxLength={limite} disabled={envoi} value={texte}
+                  onChange={e => setTexte(e.target.value)} />
+      </label>
+      {refus && <div role="alert" style={secondaire}>Envoi non confirmé. Actualisez l’échange avant de réessayer.</div>}
+      <div className="rig-impression__pied">
+        <button className="rig-bouton rig-bouton--fort" disabled={envoi || chargement || !texte.trim()}
+                onClick={() => void ajouter()}>Ajouter le complément</button>
+        <button className="rig-bouton" onClick={fermer}>Fermer</button>
+      </div>
     </>
   )
 }

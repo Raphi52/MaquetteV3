@@ -39,7 +39,7 @@ internal sealed partial class EcrivainImmatriculation
     }
 
     /// <summary>Le texte par défaut d'un code mention ; null si le code (ou la table, dans une base de banc) n'existe pas.</summary>
-    private static async Task<string?> TexteMentionAsync(GesteEnCours geste, string code, CancellationToken ct)
+    internal static async Task<string?> TexteMentionAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeMention", "TexteParDefaut", ct)) return null;
         await using var r = await geste.LireAsync("SELECT ISNULL(TexteParDefaut, '') AS Texte FROM rcs.TypeMention WHERE Code = @c", ct, new SqlParameter("@c", code));
@@ -47,7 +47,7 @@ internal sealed partial class EcrivainImmatriculation
     }
 
     /// <summary>Une adresse sur une ligne, comme dans les mentions de RIG v2 : « 4 Place Nelson Mandela Immeuble People Connect 38000 GRENOBLE ».</summary>
-    private static async Task<string> AdresseSurUneLigneAsync(GesteEnCours geste, int id, CancellationToken ct)
+    internal static async Task<string> AdresseSurUneLigneAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
             SELECT a.NumeroVoie, a.ComplementNumero, ISNULL(t.Libelle, a.TypeVoie) AS LibelleVoie, a.NomVoie, a.SuiteAdresse, a.CodePostal, a.Localite

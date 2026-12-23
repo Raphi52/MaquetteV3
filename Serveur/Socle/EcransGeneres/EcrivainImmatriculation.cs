@@ -521,10 +521,10 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
     /// <summary>La pièce d'identité présentée (TYPE_PIECE_IDENT, DATE_PIECE_IDENT, NUM_PIECE_IDENT : 9 038 des 9 059 dirigeants des B1_C et D1 validées
     /// depuis 2025, 4 211 des 4 283 commerçants et agents commerciaux) : son type est un code de ref.PieceIdentite (CNI, PSP, TSE, TIE, ATN).</summary>
-    private sealed record PieceIdentite(string Type, DateTime? Date, string? Numero);
+    internal sealed record PieceIdentite(string Type, DateTime? Date, string? Numero);
 
     /// <summary>Lit une pièce d'identité saisie ; rend l'erreur du champ fautif sinon. Rien de saisi : aucune pièce, comme RIG v2 l'admet.</summary>
-    private static (PieceIdentite? Piece, string? Champ, string? Erreur) LirePiece(string type, string date, string numero, Func<string, DateTime?> lire, DateTime jour)
+    internal static (PieceIdentite? Piece, string? Champ, string? Erreur) LirePiece(string type, string date, string numero, Func<string, DateTime?> lire, DateTime jour)
     {
         if (type.Length == 0)
             return date.Length > 0 || numero.Length > 0 ? (null, ChampPiece, $"« {ChampPiece} » dit de quelle pièce sont la date et le numéro : choisissez-la, ou videz-les.") : (null, null, null);
@@ -2613,7 +2613,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
     /// <summary>Vrai si le dirigeant de fonction <paramref name="fonction"/> est interrogé au casier judiciaire (R_FONCTIONDI_SAISIE_CASIER) ; une base
     /// qui n'a pas la colonne (un banc) interroge tout le monde.</summary>
-    private static async Task<bool> AuCasierAsync(GesteEnCours geste, string fonction, CancellationToken ct)
+    internal static async Task<bool> AuCasierAsync(GesteEnCours geste, string fonction, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.FONCTION_DIRIGEANT", "R_FONCTIONDI_SAISIE_CASIER", ct)) return true;
         await using var r = await geste.LireAsync("SELECT CONVERT(int, ISNULL(R_FONCTIONDI_SAISIE_CASIER, 1)) FROM v2.FONCTION_DIRIGEANT WHERE R_FONCTIONDI_VALEUR = @f", ct,

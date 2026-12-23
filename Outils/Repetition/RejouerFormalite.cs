@@ -22,7 +22,7 @@ namespace RigV3.Repetition;
 /// (<see cref="PoseesApres"/> : numerisation, transmissions, reponse du casier, bordereau BODACC, comptabilisation).
 /// La sortie porte de vrais noms : elle ne se commite pas.
 /// </summary>
-internal static class RejouerFormalite
+internal static partial class RejouerFormalite
 {
     private const string Source = "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly;Application Name=RigV3.RejouerFormalite";
 
@@ -97,6 +97,7 @@ internal static class RejouerFormalite
         "IAC" => "PROC_IMMATAC",
         "B2" => "PROC_IMMATSEC",
         "REPRIPM" or "REPRIPM2" or "REPRIPP" => "PROC_REPRIPM",
+        "MB1" or "MD1" => "PROC_MB1",
         _ => null,
     };
 
@@ -126,13 +127,14 @@ internal static class RejouerFormalite
         var d = (await LireAsync(v2, "SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", idDemande))).SingleOrDefault();
         if (d is null || T(d, "DMND_ETAT_DEMANDE") != "V" || Ecran(T(d, "DMND_CODE_PROSS")) is not { } ecran)
         {
-            sortie.WriteLine($"Refuse : la demande {idDemande} n'est pas une immatriculation ni une reprise validee.");
+            sortie.WriteLine($"Refuse : la demande {idDemande} n'est pas une immatriculation, une reprise ni une modification de societe validee.");
             return 2;
         }
         var code = T(d, "DMND_CODE_PROSS");
         var dossier = Convert.ToInt32(d["DMND_ID_DSRCS"], CultureInfo.InvariantCulture);
         foreach (var t in await LireAsync(v3, "SELECT Code, Libelle FROM ref.TypeVoie")) TypesVoie[T(t, "Code")] = T(t, "Libelle");
         _jourSource = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date;
+        if (ecran == "PROC_MB1") return await ModificationAsync(v2, v3, d, dossier, code, adresse, J("greffe"), J("compte"), sortie);
         var valeurs = await SaisieAsync(v2, v3, d, dossier, code);
         var numero = await PoserDemandeAsync(v3, d, code, dossier, valeurs);
         valeurs["Demande reçue › N° de la demande"] = numero;

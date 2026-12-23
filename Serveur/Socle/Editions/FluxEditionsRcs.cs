@@ -252,6 +252,13 @@ internal static partial class FluxEditionsRcs
         etape.Operation("interlocuteur").Ult("'Votre interlocuteur :'", "Votre interlocuteur :").Ult("interlocuteur", interlocuteur);
     }
 
+    /// <summary>Le type de demande V3 de la CATEGORIE RIG v2 « @p » d'une demande (DMND_ID_CTGR) : son libelle d'edition, puis son libelle.</summary>
+    internal const string TypeDeDemande = """
+        SELECT TOP (1) t.LibelleEdition, t.Libelle FROM rec.TypeDemande AS t
+        WHERE t.Id = ISNULL((SELECT TOP (1) TRY_CONVERT(int, k.IdV3) FROM rec.Correspondance AS k
+                             WHERE k.TableV2 = N'CATEGORIE' AND k.TableV3 = N'rec.TypeDemande' AND k.IdV2 = CONVERT(nvarchar(20), @p)), @p)
+        """;
+
     /// <summary>TexteLettre.EtpTexteLettre (demande principale = la demande, ses demandes filles comprises) : la civilite, l'objet, les pieces jointes.</summary>
     private static async Task TexteLettreAsync(FluxXml flux, SqlConnection cn, MoteurModelesHtml.Edition e, Demande d, CancellationToken ct)
     {
@@ -270,11 +277,7 @@ internal static partial class FluxEditionsRcs
         // ObjetEnvoi : « Votre demande de <categorie> a été régularisée… » (« d' » devant une voyelle).
         // La categorie : DMND_ID_CTGR est le numero RIG v2 de la CATEGORIE (ReglesRecopie.NumerosV2) ; son type de demande V3 par rec.Correspondance
         // (Recopie\TypesDemande.TypeV3Async), a defaut (base nee dans la V3) le numero lui-meme.
-        var categorie = d.IdCategorie is { } idC ? await ScalaireAsync(cn, """
-            SELECT TOP (1) t.LibelleEdition FROM rec.TypeDemande AS t
-            WHERE t.Id = ISNULL((SELECT TOP (1) TRY_CONVERT(int, k.IdV3) FROM rec.Correspondance AS k
-                                 WHERE k.TableV2 = N'CATEGORIE' AND k.TableV3 = N'rec.TypeDemande' AND k.IdV2 = CONVERT(nvarchar(20), @p)), @p)
-            """, idC, ct) : "";
+        var categorie = d.IdCategorie is { } idC ? await ScalaireAsync(cn, TypeDeDemande, idC, ct) : "";
         var de = categorie.Length > 0 && "AEIOU".Contains(char.ToUpperInvariant(categorie[0]), StringComparison.Ordinal) ? "d'" : "de ";
         etape.Operation("objet de l'envoi").Ult("date arrivee", d.DateArrivee?.ToString("dd/MM/yyyy", FluxModelesHtml.Fr) ?? "")
             .Ult("objet envoi", "Votre demande " + de + categorie + " a été régularisée par les services du greffe. Vous trouverez sous ce pli :")
@@ -321,7 +324,7 @@ internal static partial class FluxEditionsRcs
     }
 
     /// <summary>AmiString.AllFirstLetterToUpper : la premiere lettre de chaque mot (espace, tiret) en majuscule, le reste en minuscules.</summary>
-    private static string PremieresMajuscules(string s)
+    internal static string PremieresMajuscules(string s)
     {
         var c = s.ToLower(FluxModelesHtml.Fr).ToCharArray();
         for (var i = 0; i < c.Length; i++)
@@ -347,9 +350,9 @@ internal static partial class FluxEditionsRcs
     }
 
     /// <summary>AdresseBase.AdresseMultiLignesPourEdition (RigMetier\ADRESSE\AdresseBase.cs:1087 et ReturnAdresseCompleteMinouMaj, :980-1040) :
-    /// les lignes de l'adresse separees par « | » (type special, pre-adresse, voie avec le type en clair, boite postale et suite, code postal et
+    /// les lignes de l'adresse separees par « | », ou par <paramref name="separateur"/> (type special, pre-adresse, voie avec le type en clair, boite postale et suite, code postal et
     /// localite et cedex, pays hors France), espaces doubles reduits.</summary>
-    internal static async Task<string> AdresseMultiLignesAsync(SqlConnection cn, int id, CancellationToken ct)
+    internal static async Task<string> AdresseMultiLignesAsync(SqlConnection cn, int id, CancellationToken ct, string separateur = "|")
     {
         var a = await FluxModelesHtml.LigneAsync(cn, """
             SELECT ad.*, tv.Libelle AS LibelleVoie, py.Libelle AS LibellePays
@@ -360,16 +363,16 @@ internal static partial class FluxEditionsRcs
         string V(string c) => FluxModelesHtml.Texte(a[c]);
         var retour = "";
         var special = V("TypeSpecial") switch { "T" => "Toque", "C" => "Case", "B" => "Boîte Greffe", "O" => "Boîte Ordre", _ => "" };
-        if (special != "") retour += (special + (V("ValeurSpecial") != "" ? " n° " + V("ValeurSpecial") : "")).Trim() + "|";
-        if (V("PreAdresse") != "") retour += V("PreAdresse") + "|";
+        if (special != "") retour += (special + (V("ValeurSpecial") != "" ? " n° " + V("ValeurSpecial") : "")).Trim() + separateur;
+        if (V("PreAdresse") != "") retour += V("PreAdresse") + separateur;
         var temp = (V("NumeroVoie") != "" ? V("NumeroVoie") + " " : "") + (V("ComplementNumero") != "" ? V("ComplementNumero") + " " : "")
                    + (V("LibelleVoie") != "" ? V("LibelleVoie") + " " : "") + V("NomVoie");
-        if (temp != "") retour += temp.Trim() + "|";
+        if (temp != "") retour += temp.Trim() + separateur;
         temp = (V("BoitePostale") != "" ? "BP " + V("BoitePostale") + " " : "") + V("SuiteAdresse");
-        if (temp != "") retour += temp.Trim() + "|";
+        if (temp != "") retour += temp.Trim() + separateur;
         temp = (V("CodePostal") != "" ? V("CodePostal") + " " : "") + (V("Localite") != "" ? V("Localite") + " " : "") + (V("Cedex") != "" ? "CEDEX " : "")
                + (V("Cedex") != "." ? V("Cedex") + " " : "");
-        if (temp != "") retour += temp.Trim() + "|";
+        if (temp != "") retour += temp.Trim() + separateur;
         if (V("Pays") is not ("" or "FRA")) retour += V("LibellePays");
         retour = retour.Trim();
         while (retour.Contains("  ", StringComparison.Ordinal)) retour = retour.Replace("  ", " ", StringComparison.Ordinal);

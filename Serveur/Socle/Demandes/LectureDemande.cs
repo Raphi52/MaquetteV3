@@ -15,6 +15,9 @@ internal sealed record DemandeLue(int Id, string Numero, string Nom, string Libe
                                   string Processus, string ProcessusLibelle, string Etat, string EtatLibelle, bool EnCours, int? IdAgent,
                                   string Agent, int? IdAffaire, bool Inhibee, DateTime? Creation, DateTime? Validation, DateTime? Modification)
 {
+    /// <summary>Les champs que « Corriger » (XDEMANDE) montre en plus.</summary>
+    public ChampsCorrection Correction { get; init; } = new("", "", false, false, false, false, "");
+
     /// <summary>« par l'utilisateur NOM Prenom » de RIG v2 (Demande.LibelleUtilisateurEnCours, Demande.cs:181-192) ; vide hors en cours.</summary>
     public string EnCoursPar => EnCours && Agent.Length > 0 ? $" par l'utilisateur {Agent}" : "";
 
@@ -28,7 +31,7 @@ internal sealed record DemandeLue(int Id, string Numero, string Nom, string Libe
         get
         {
             var texte = string.Join("\u001f", Nom, Libelle, LibelleEcran, Dossier, Liaison, Processus, Etat, EnCours ? "1" : "0",
-                                    IdAgent?.ToString(CultureInfo.InvariantCulture) ?? "", IdAffaire?.ToString(CultureInfo.InvariantCulture) ?? "",
+                                    Correction.ToString(), IdAgent?.ToString(CultureInfo.InvariantCulture) ?? "", IdAffaire?.ToString(CultureInfo.InvariantCulture) ?? "",
                                     Modification?.Ticks.ToString(CultureInfo.InvariantCulture) ?? "");
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(texte)))[..20];
         }
@@ -58,6 +61,15 @@ internal static class LectureDemande
         _ => [initial],
     };
 
+    /// <summary>Les etats que l'agent peut choisir : par « Corriger » (XDEMANDE, CorrectionDemandeV2.EtatsPermis) ou par « Modifier ».</summary>
+    internal static async Task<IReadOnlyList<string>> EtatsPermisAsync(SqlConnection cn, SqlTransaction? tx, DemandeLue d, bool correction,
+                                                                       IEnumerable<string> tous, CancellationToken ct)
+    {
+        if (!correction) return EtatsPermis(d.Etat, await BloqueeAsync(cn, tx, d.Id, ct));
+        var (liee, inpi) = await CorrectionDemandeV2.LiensAsync(cn, tx, d, ct);
+        return CorrectionDemandeV2.EtatsPermis(d.Etat, liee, inpi, tous);
+    }
+
     /// <summary>Le traitement ne se change que pour une demande arrivee ou qualifiee (ULT_CTRETADMD.ChangementFocus, booLectureSeule).</summary>
     internal static bool ProcessusModifiable(string etat) => etat is "A" or "Q";
 
@@ -68,7 +80,8 @@ internal static class LectureDemande
             SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_LIBELLE, d.DMND_LIBELLE_ECRAN, d.DMND_NUM_INDICATIF, d.DMND_NUM_LIAISON,
                    d.DMND_CODE_PROSS, f.Libelle AS ProcessusLibelle, d.DMND_ETAT_DEMANDE, e.R_ETATDEMAND_LIBELLE_ECRAN AS EtatLibelle,
                    d.DMND_EN_COURS, d.DMND_ID_UTLST, u.Nom AS AgentNom, u.Prenom AS AgentPrenom, d.DMND_ID_AFFRE, d.DMND_INHIBEE,
-                   d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION, d.DMND_DATE_MODIFICATION
+                   d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION, d.DMND_DATE_MODIFICATION, d.DMND_LES_NUMEROS, d.DMND_NOM_UTILISATEUR,
+                   d.DMND_ARRIVEE_SAISIE, d.DMND_EDITION, d.DMND_TEXTE_INHIBITEUR
             FROM v2.DEMANDE AS d {(verrou ? "WITH (UPDLOCK, ROWLOCK)" : "")}
             LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE
             LEFT JOIN soc.Fonction AS f ON f.Code = d.DMND_CODE_PROSS
@@ -87,7 +100,11 @@ internal static class LectureDemande
             etat, Texte(r, "EtatLibelle") is { Length: > 0 } etatLibelle ? etatLibelle : etat,
             r["DMND_EN_COURS"] is true, r["DMND_ID_UTLST"] as int?, Agent(Texte(r, "AgentNom"), Texte(r, "AgentPrenom")),
             r["DMND_ID_AFFRE"] as int?, r["DMND_INHIBEE"] is true,
-            r["DMND_DATE_CREATION"] as DateTime?, r["DMND_DATE_VALIDATION"] as DateTime?, r["DMND_DATE_MODIFICATION"] as DateTime?);
+            r["DMND_DATE_CREATION"] as DateTime?, r["DMND_DATE_VALIDATION"] as DateTime?, r["DMND_DATE_MODIFICATION"] as DateTime?)
+        {
+            Correction = new ChampsCorrection(Texte(r, "DMND_LES_NUMEROS"), Texte(r, "DMND_NOM_UTILISATEUR"), r["DMND_ARRIVEE_SAISIE"] is true,
+                r["DMND_EDITION"] is true, r["DMND_EN_COURS"] is true, r["DMND_INHIBEE"] is true, Texte(r, "DMND_TEXTE_INHIBITEUR")),
+        };
     }
 
     /// <summary>
@@ -129,10 +146,10 @@ internal static class LectureDemande
     ];
 
     /// <summary>La fiche que « Modifier une demande » montre, avec les etats permis et le droit de corriger de l'agent.</summary>
-    internal static async Task<FicheDemande> FicheAsync(SqlConnection cn, SqlTransaction? tx, DemandeLue d, bool peutCorriger, CancellationToken ct)
+    internal static async Task<FicheDemande> FicheAsync(SqlConnection cn, SqlTransaction? tx, DemandeLue d, bool peutCorriger, bool correction, CancellationToken ct)
     {
         var libelles = await EtatsAsync(cn, tx, ct);
-        var permis = EtatsPermis(d.Etat, await BloqueeAsync(cn, tx, d.Id, ct));
+        var permis = await EtatsPermisAsync(cn, tx, d, correction, libelles.Keys, ct);
         bool saisieGardee;
         await using (var cmd = new SqlCommand("SELECT COUNT(*) FROM tra.Interruption WHERE IdDemande = @id", cn, tx))
         {
@@ -142,7 +159,7 @@ internal static class LectureDemande
         return new FicheDemande(d.Numero, d.Nom, d.Libelle, d.LibelleEcran, d.Dossier, d.Liaison, d.Processus, d.ProcessusLibelle, d.Etat,
             d.EtatLibelle, d.EnCours, d.EnCoursPar, d.Agent, d.Creation, d.Validation,
             [.. permis.Select(v => new EtatPossible(v, libelles.GetValueOrDefault(v, v)))], ProcessusModifiable(d.Etat), peutCorriger,
-            d.Empreinte, saisieGardee);
+            d.Empreinte, saisieGardee) { Correction = correction ? d.Correction : null };
     }
 
     /// <summary>Les etats de RIG v2 : valeur -> libelle de l'ecran (v2.ETAT_DEMANDE).</summary>
