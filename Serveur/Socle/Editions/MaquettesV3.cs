@@ -59,6 +59,8 @@ public static class MaquettesV3
            ?? await DocumentsCommande.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
            // La liste des depots PC crees en masse, LDEPPCM (ListeDepotsPc, meme lot).
            ?? await ListeDepotsPc.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
+           // L'acte numerise qu'une commande delivre, ACTE_1_PDF (ActeNumerise, meme lot).
+           ?? await ActeNumerise.DocumentAsync(baseGreffe, idEdition, ct)
            // Lot 3 du meme plan : l'extrait Kbis KBISXML_1_PDF, compose depuis la base (Kbis).
            ?? await Kbis.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
            // Et les minutes REDA (JGTM) : le paquet que le Word du poste assemble (MinutesAudience, Pont\AssemblageMinuteReda.cs).
@@ -75,6 +77,7 @@ public static class MaquettesV3
             .. await EtatsCommande.FabricablesAsync(baseGreffe, ids, ct),
             .. await DocumentsCommande.FabricablesAsync(baseGreffe, ids, ct),
             .. await ListeDepotsPc.FabricablesAsync(baseGreffe, ids, ct),
+            .. await ActeNumerise.FabricablesAsync(baseGreffe, ids, ct),
             .. await Kbis.FabricablesAsync(baseGreffe, ids, ct),
             .. await MinutesAudience.FabricablesAsync(baseGreffe, ids, ct)];
 

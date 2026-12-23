@@ -63,6 +63,66 @@ internal static partial class Programme
         }
     }
 
+    /// <summary>L'acte numerise d'une commande (ACTE_1_PDF) : TOUTES les editions dont RIG v2 a encore le document (douze). L'empreinte et la taille que RIG v2 a notees de l'acte a son depot
+    /// disent que le document edite EST l'acte ; la V3, l'acte range dans sa GED, rend le meme fichier par « Visualiser ». Un acte d'avant ces empreintes ne se compare que par ses pages.</summary>
+    private static async Task ActesNumerisesAsync(SqlConnection v2)
+    {
+        Console.WriteLine();
+        Console.WriteLine($"=== {ActeNumerise.Modele} : le document de RIG v2, l'acte déposé et le document de la V3");
+        var ct = CancellationToken.None;
+        var editions = new List<(int Id, int Acte, string Document)>();
+        await using (var cmd = new SqlCommand("""
+            SELECT e.DMNED_ID_DMNED, l.LGEDT_TEXTE_PARAMETRE, CONVERT(varchar(64), e.DMNED_NUM_DOCUMENT_EDITION) FROM dbo.DEMANDE_EDITION AS e JOIN dbo.LIGNE_EDITION AS l ON l.LGEDT_ID_LGEDT = e.DMNED_ID_LGEDT
+            JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION
+            WHERE e.DMNED_CODE_MAQUETTE = 'ACTE_1_PDF' AND e.DMNED_DATE_CREATION >= '20250101' AND DATALENGTH(g.GDRG_FICHIER) > 0 AND l.LGEDT_TEXTE_PARAMETRE LIKE 'idActeDepose=[0-9]%' ORDER BY e.DMNED_ID_DMNED
+            """, v2) { CommandTimeout = 180 })
+        await using (var r = await cmd.ExecuteReaderAsync())
+            while (await r.ReadAsync()) editions.Add((r.GetInt32(0), int.Parse(r.GetString(1).Split('=', ';')[1], CultureInfo.InvariantCulture), r.GetString(2)));
+        await using var jetable = await BaseJetable.CreerAsync("ActesNumerises");
+        await using var cn = new SqlConnection(jetable.Connexion);
+        await cn.OpenAsync();
+        foreach (var schema in new[] { "v2", "rcs" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
+        var ids = string.Join(", ", editions.Select(e => e.Id));
+        await RecopierAsync(v2, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({ids})", cn, "v2.DEMANDE_EDITION");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_LGEDT IN (SELECT DMNED_ID_LGEDT FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({ids}))", cn, "v2.LIGNE_EDITION");
+        await RecopierAsync(v2, "SELECT TOP (0) * FROM dbo.GED_RIG", cn, "v2.GED_RIG");
+        var carte = ModeleNeuf.Tables.First(t => t.V2 == "ACTE_DEPOSE");
+        await RecopierAsync(v2, $"SELECT {string.Join(", ", carte.Colonnes.Select(c => $"{c.V2} AS {c.V3}"))} FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({string.Join(", ", editions.Select(e => e.Acte))})", cn, "rcs.ActeDepose");
+        await SqlAsync(cn, "UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL");
+        Exiger((await ActeNumerise.FabricablesAsync(cn, [.. editions.Select(e => e.Id)], ct)).Count == 0, $"{ActeNumerise.Modele} : sans la pièce dans la GED, « Visualiser » ne s'offre pas");
+        var (prouves, sansEmpreinte, faux) = (0, 0, 0);
+        foreach (var (id, acte, document) in editions)
+        {
+            var docV2 = (await DocumentV2Async(v2, document))!;
+            var empreinte = (await ScalaireAsync(cn, $"SELECT EmpreinteMd5 FROM rcs.ActeDepose WHERE Id = {acte}") as string)?.Trim();
+            var pages = Convert.ToInt32(await ScalaireAsync(cn, $"SELECT ISNULL(NombrePages, 0) FROM rcs.ActeDepose WHERE Id = {acte}"), CultureInfo.InvariantCulture);
+            var piece = (Guid)(await ScalaireAsync(cn, $"SELECT GuidDocument FROM rcs.ActeDepose WHERE Id = {acte}"))!;
+            await using (var cmd = new SqlCommand("INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_GUID_VIDIGED, GDRG_BASE_VIDIGED, GDRG_EXTENSION, GDRG_NOM_FICHIER, GDRG_FICHIER, GDRG_DATE_ARCHIVAGE) VALUES (CONVERT(varchar(36), NEWID()), @g, 'DEPOT', 'pdf', @n, @f, GETDATE())", cn))
+            {
+                cmd.Parameters.AddWithValue("@g", piece);
+                cmd.Parameters.AddWithValue("@n", $"{piece:D}.pdf");
+                cmd.Parameters.Add("@f", System.Data.SqlDbType.VarBinary, -1).Value = docV2;
+                await cmd.ExecuteNonQueryAsync();
+            }
+            var offerte = (await ActeNumerise.FabricablesAsync(cn, [id], ct)).Contains(id);
+            string ecart;
+            try { ecart = (await ActeNumerise.DocumentAsync(cn, id, ct))?.Contenu is not { } docV3 ? "la V3 ne le rend pas" : docV3.AsSpan().SequenceEqual(docV2) ? "" : "octets différents"; }
+            catch (InvalidDataException e) { ecart = e.Message; }
+            if (!offerte) ecart += " ; non offerte à Visualiser";
+            using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(docV2), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+            if (ecart.Length > 0) faux++; else if (string.IsNullOrEmpty(empreinte)) sansEmpreinte++; else prouves++;
+            Console.WriteLine($"INFO  : {ActeNumerise.Modele} {id} : {(ecart.Length > 0 ? ecart : string.IsNullOrEmpty(empreinte) ? $"rendu ; RIG v2 n'a pas noté l'empreinte de cet acte ({pdf.PageCount} pages, {pages} à l'acte)" : $"identique à l'octet près, empreinte de l'acte déposé vérifiée ({docV2.Length} octets, {pdf.PageCount} pages)")}");
+        }
+        Exiger(faux == 0 && prouves >= 5, $"{ActeNumerise.Modele} : {prouves}/{editions.Count - sansEmpreinte} éditions égales à l'acte déposé à l'octet près, {sansEmpreinte} acte(s) sans empreinte dans RIG v2");
+        // Le jumeau refuse : un autre fichier sous le numero de la piece n'est jamais delivre.
+        var (premiere, premierActe, _) = editions.First(e => ScalaireAsync(cn, $"SELECT EmpreinteMd5 FROM rcs.ActeDepose WHERE Id = {e.Acte}").GetAwaiter().GetResult() is string);
+        await SqlAsync(cn, $"UPDATE v2.GED_RIG SET GDRG_FICHIER = GDRG_FICHIER + 0x20 WHERE GDRG_GUID_VIDIGED = (SELECT GuidDocument FROM rcs.ActeDepose WHERE Id = {premierActe})");
+        var refuse = false;
+        try { await ActeNumerise.DocumentAsync(cn, premiere, ct); }
+        catch (InvalidDataException) { refuse = true; }
+        Exiger(refuse, $"{ActeNumerise.Modele} : un fichier qui n'est pas l'acte (empreinte différente) est refusé");
+    }
+
     /// <summary>La base jetable : les referentiels et les reglages de la base V3, puis ce que RIG_DEV sait des editions tirees.</summary>
     private static async Task RemplirRequisitionsAsync(SqlConnection v3, SqlConnection v2, SqlConnection cn, string editions)
     {

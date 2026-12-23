@@ -75,6 +75,7 @@ internal static partial class Programme
         if (SeulementCommandes) { await CommandesAsync(v3, v2, sortie); return Bilan(); }
         if (Argument("--liste-depots-pc") is not null) { await ListeDepotsPcAsync(v2, sortie); return Bilan(); }
         if (Argument("--creances-contestees") is not null) { await CreancesContesteesAsync(v3, v2, sortie); return Bilan(); }
+        if (Argument("--actes-numerises") is not null) { await ActesNumerisesAsync(v2); return Bilan(); }
         if (SeulementRequisitions) { await RequisitionsAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementReclamations) { await ReclamationsAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }
@@ -96,6 +97,7 @@ internal static partial class Programme
         await Section("Kbis", () => KbisAsync(v3, v2, sortie));
         await Section("documents de commande", () => CommandesAsync(v3, v2, sortie));
         await Section("documents de requisition", () => RequisitionsAsync(v3, v2, sortie));
+        await Section("actes numerises", () => ActesNumerisesAsync(v2));
         await Section("liste des contestations de creances", () => CreancesContesteesAsync(v3, v2, sortie));
         await Section("liste des depots PC", () => ListeDepotsPcAsync(v2, sortie));
         await Section("circuit du document", () => ProductionAsync(dev, v2, sortie));
