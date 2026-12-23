@@ -156,7 +156,7 @@ internal sealed partial class EcrivainModificationRcs
             var (kbis, historique) = await MentionDiffusableAsync(geste, code, ct);
             await geste.InsererAsync("rcs.Mention", "Id", Present(colonnes, new Dictionary<string, object?>
             {
-                ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Texte"] = NulSiVide(texte), ["EstDiffusable"] = kbis, ["Ordre"] = ++rang, ["DateMention"] = jour,
+                ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Texte"] = string.IsNullOrWhiteSpace(texte) ? null : texte, ["EstDiffusable"] = kbis, ["Ordre"] = ++rang, ["DateMention"] = jour,
                 ["TypeMention"] = code, ["NumeroMention"] = chrono, ["EstDiffusableHistorique"] = historique, ["EstArticle60AEnvoyer"] = true,
             }), ct);
         }
