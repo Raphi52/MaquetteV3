@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { EcranFactures } from './EcranFactures'
 import { HabitDesListes } from '../composants/ListeModerne'
 import { EcranVisible } from '../plan/visibilite'
-import { monterAvecSaisie } from '../test/saisie-gardee'
+import { monterAvecSaisie } from '../test/programme-rouvert'
 import { ThemeRig } from '../composants/ThemeRig'
 import type { MatierePanneaux } from '../accueil/types'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'

@@ -93,7 +93,7 @@ describe('EcranVisibiliteRecherche', () => {
     render(<EcranVisibiliteRecherche />)
     await screen.findByRole('table', { name: 'Qui voit quoi' })
     fireEvent.click(screen.getByRole('button', { name: 'Toute la ligne RECETTE' }))
-    const ligne = screen.getByRole('group', { name: 'Toute la ligne RECETTE' })
+    const ligne = await screen.findByRole('group', { name: 'Toute la ligne RECETTE' })
     fireEvent.click(coche(ligne, 'Procédures'))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Appliquer' }))
     await waitFor(() => expect(faux.appels).toHaveBeenCalledWith('EcranVisibiliteRecherche.Modifier', [
@@ -177,7 +177,7 @@ describe('EcranVisibiliteRecherche', () => {
     render(<EcranVisibiliteRecherche />)
     await screen.findByRole('table', { name: 'Qui voit quoi' })
     fireEvent.click(screen.getByRole('button', { name: 'Toute la colonne DEV' }))
-    const colonne = screen.getByRole('group', { name: 'Toute la colonne DEV' })
+    const colonne = await screen.findByRole('group', { name: 'Toute la colonne DEV' })
     const tout = within(colonne).getByRole('button', { name: 'Tout cocher (familles)' })
     expect(tout.textContent).toBe('Tout')
     fireEvent.click(tout)

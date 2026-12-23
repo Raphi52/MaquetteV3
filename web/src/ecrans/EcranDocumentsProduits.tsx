@@ -20,7 +20,7 @@
 // reviennent apres la fermeture du programme avec les criteres et le document choisi. Rien n'est reedite ni envoye a la reprise.
 
 import { useEffect, useState } from 'react'
-import { useBrouillon, useRepere } from '../brouillons'
+import { useBrouillon, useOublierBrouillon, useRepere } from '../brouillons'
 import { avecChamp } from './guichet/saisie'
 import { appeler } from '../pont'
 import {
@@ -121,6 +121,7 @@ export function EcranDocumentsProduits() {
   // Ce que l'agent remplit pour le document choisi : les seuls champs changes.
   const [reedition, setReedition] = useBrouillon<{ mode?: string; remplacer?: boolean }>(`réédition ${choisi}`, {})
   const [envoiSaisi, setEnvoiSaisi] = useBrouillon<{ adresse?: string }>(`courriel ${choisi}`, {})
+  const oublier = useOublierBrouillon()
   const [volet, setVolet] = useRepere('volet de réédition', false)
   const commence = Object.keys(reedition).length > 0 || envoiSaisi.adresse !== undefined
   const reprise = { mode: 'simple', remplacer: false, ...reedition }
@@ -182,8 +183,10 @@ export function EcranDocumentsProduits() {
     for (const d of lignes) {
       try {
         const r = await appeler<ResultatGesteVue>('EcranDocumentsProduits.Agir', { action, id: d.idEdition })
-        if (r.fait) faits.push(r.message)
-        else refus.push(`${d.libelle} (n° ${d.idEdition}) : ${r.message}`)
+        if (r.fait) {
+          faits.push(r.message)
+          if (action === 'supprimer') { oublier(`réédition ${d.idEdition}`); oublier(`courriel ${d.idEdition}`) }
+        } else refus.push(`${d.libelle} (n° ${d.idEdition}) : ${r.message}`)
       } catch {
         refus.push(`${d.libelle} (n° ${d.idEdition}) : le pont n'a pas répondu, rien n'est enregistré.`)
       }
