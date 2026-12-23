@@ -1017,8 +1017,9 @@ internal static class GestesGestionCommerciale
                                                  (manquant is null ? "" : $" (L'article {manquant} de la facture n'existe plus. Faites un avoir partiel.)")));
                 continue;
             }
+            // Le libellé facturé, pas celui du catalogue d'aujourd'hui (m_CreerAvoir, FrmGestionGene.frm:3560 ; lot 7 du plan-9ec7f16d).
             for (var i = 0; i < lignes.Count; i++)
-                lignes[i] = lignes[i] with { Libelle = await LibelleArticleAsync(geste, lignes[i].Code, ct), Commentaire = reference };
+                lignes[i] = lignes[i] with { Libelle = lignes[i].Libelle ?? await LibelleArticleAsync(geste, lignes[i].Code, ct), Commentaire = reference };
             aEcrire.Add((id, f, lignes));
         }
         if (aEcrire.Count == 0) return Refus(erreurs, "Aucune facture n'est sélectionnée dans la liste.");
@@ -1030,17 +1031,19 @@ internal static class GestesGestionCommerciale
         var faits = new List<string>();
         foreach (var (_, f, lignes) in aEcrire)
         {
-            var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, "AVOIR", Rattachement.PrefixeAvoir + f.Numero, f.Affaire, ct);
+            var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, "AVOIR", Rattachement.PrefixeAvoir + f.Numero, f.Affaire, ct, idArrivee: f.Arrivee, categorieDe: "FACT");
             if (demande is null) return IssueGeste.Refuser(refus ?? "La demande de l'avoir n'a pas pu être écrite.");
             // dmnd.EtatDemande = Validee, DMND_ETAT_PROSS « 1 », DMND_FOCUS, DMND_EDITION (Facture.cs:184-190 ; les 149 avoirs de RIG_DEV).
             await DrapeauxDemandeAsync(geste, demande.Id, ct);
             await EcrireArticlesAsync(geste, lignes, f.Affaire!.Value, demande.Numero, ct);
             var (avoir, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true);
             if (avoir is null) return IssueGeste.Refuser(refusFacture ?? "L'avoir n'a pas pu être écrit.");
+            var avertissement = await AvoirV2.CompleterAsync(geste, f.Numero, avoir.Numero, demande.Id, ct);
             // aff.AFFRE_ID_UTLST_EN_COURS = null ; aff.Sauve (Facture.cs:191-192).
             await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = NULL WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", f.Affaire));
             traces.Add(EcritureFactures.Trace(avoir));
-            faits.Add($"Avoir n° {avoir.Numero} de {CriteresConsultation.Euros(avoir.Ttc)} sur la facture n° {f.Numero} (demande {demande.Numero}, {lignes.Count} article{(lignes.Count > 1 ? "s" : "")})");
+            faits.Add($"Avoir n° {avoir.Numero} de {CriteresConsultation.Euros(avoir.Ttc)} sur la facture n° {f.Numero} (demande {demande.Numero}, {lignes.Count} article{(lignes.Count > 1 ? "s" : "")})" +
+                      (avertissement is null ? "" : $". {avertissement}"));
         }
         return new IssueGeste.Fait(Message(faits, erreurs), [.. traces], [.. aEcrire.Select(a => a.Id)]) { Erreurs = [.. erreurs] };
     }
@@ -1070,6 +1073,7 @@ internal static class GestesGestionCommerciale
         if (colonnes.Contains("DMND_ETAT_PROSS")) sets.Add("DMND_ETAT_PROSS = '1'");
         if (colonnes.Contains("DMND_FOCUS")) sets.Add("DMND_FOCUS = 1");
         if (colonnes.Contains("DMND_EDITION")) sets.Add("DMND_EDITION = 1");
+        if (colonnes.Contains("DMND_DATE_MODIFICATION")) sets.Add("DMND_DATE_MODIFICATION = DMND_DATE_CREATION");
         if (sets.Count > 0)
             await geste.EcrireAsync($"UPDATE v2.DEMANDE SET {string.Join(", ", sets)} WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", idDemande));
     }
@@ -1133,18 +1137,19 @@ internal static class GestesGestionCommerciale
     }
 
     /// <summary>L'en-tête que Refacturer recopie de la facture d'origine (Facture.cs:553-565) : la référence, la désignation et l'adresse de
-    /// facturation, le tiers payeur -- les colonnes que la base porte.</summary>
-    private static async Task RecopierEnTeteAsync(GesteEnCours geste, string origine, string neuve, string reference, CancellationToken ct)
+    /// facturation, le tiers payeur -- les colonnes que la base porte. <paramref name="reference"/> null : celle de l'origine, comme l'avoir (AvoirV2.cs).</summary>
+    internal static async Task RecopierEnTeteAsync(GesteEnCours geste, string origine, string neuve, string? reference, CancellationToken ct)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.FACTURE", ct);
         // La garde d'écriture du socle lit la table visée après UPDATE (EcrivainEcran.cs, ExigerEcritureV2) : pas d'alias, une sous-requête par colonne.
         var recopiees = new[] { "FACTU_DESIGNATION_FACTURATION", "FACTU_LIGNE_ADRESSE_FACTURATION", "FACTU_SUITE_ADRESSE_FACTURATION", "FACTU_CODE_POSTAL_FACTURATION",
                                 "FACTU_LOCALITE_POSTALE_FACTURATION", "FACTU_PAYS_FACTURATION", "FACTU_ID_PYEUR", "FACTU_ALATTENTION", "FACTU_ID_ADRBS" }
             .Where(colonnes.Contains).Select(c => $"{c} = (SELECT o.{c} FROM v2.FACTURE AS o WHERE o.FACTU_NUMERO_FACTURE = @origine)").ToList();
-        if (colonnes.Contains("FACTU_REFERENCES_CLIENT")) recopiees.Add("FACTU_REFERENCES_CLIENT = @ref");
+        if (colonnes.Contains("FACTU_REFERENCES_CLIENT"))
+            recopiees.Add("FACTU_REFERENCES_CLIENT = " + (reference is null ? "(SELECT o.FACTU_REFERENCES_CLIENT FROM v2.FACTURE AS o WHERE o.FACTU_NUMERO_FACTURE = @origine)" : "@ref"));
         if (recopiees.Count == 0) return;
         await geste.EcrireAsync($"UPDATE v2.FACTURE SET {string.Join(", ", recopiees)} WHERE FACTU_NUMERO_FACTURE = @neuve", ct,
-            new SqlParameter("@ref", reference), new SqlParameter("@neuve", neuve), new SqlParameter("@origine", origine));
+            new SqlParameter("@ref", (object?)reference ?? DBNull.Value), new SqlParameter("@neuve", neuve), new SqlParameter("@origine", origine));
     }
 
     // ---- Déplacer une demande vers une autre affaire ou une nouvelle (MnudeplaceDmnd_Click / MnudeplaceDmndNew_Click FGG:3791-3797 -> MoveDemande
@@ -1527,23 +1532,24 @@ internal static class GestesGestionCommerciale
                 {
                     Code = codeAvoir, Quantite = -prise, Ttc = -decimal.Round(a.Ttc * ratio, 2), Inpi = -decimal.Round(a.Inpi * ratio, 2),
                     Bodacc = -decimal.Round(a.Bodacc * ratio, 2), Autre = -decimal.Round(a.Autre * ratio, 2), Client = a.Client ?? f.Client,
-                    Libelle = await LibelleArticleAsync(geste, codeAvoir, ct), Commentaire = reference,
+                    Libelle = a.Libelle ?? await LibelleArticleAsync(geste, codeAvoir, ct), Commentaire = reference,
                 });
             }
         }
-        if (lignes.Any(l => l.Libelle is null))
+        if (lignes.Any(l => l.Code == "LIBRE") && await LibelleArticleAsync(geste, "LIBRE", ct) is null)
             return Ligne("L'avoir n'a pu etre cree : un article de la facture n'existe plus dans les tarifs du greffe, ni l'article LIBRE.");
         // Le droit EXPAVOIR (:3326-3333).
         if (!await EditionsEtatsV2.ProcessusAutoriseAsync(geste, "EXPAVOIR", ct)) return Ligne("Vous n'avez pas les droits suffisants pour faire un avoir.");
-        var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, "AVOIR", reference, affaire, ct);
+        var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, "AVOIR", reference, affaire, ct, idArrivee: f.Arrivee, categorieDe: "FACT");
         if (demande is null) return IssueGeste.Refuser(refus ?? "La demande de l'avoir n'a pas pu être écrite.");
         await DrapeauxDemandeAsync(geste, demande.Id, ct);
         await EcrireArticlesAsync(geste, lignes, affaire, demande.Numero, ct);
         var (avoir, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true);
         if (avoir is null) return IssueGeste.Refuser(refusFacture ?? "L'avoir n'a pas pu être écrit.");
+        var avertissement = await AvoirV2.CompleterAsync(geste, numero, avoir.Numero, demande.Id, ct);
         await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = NULL WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", affaire));
         return new IssueGeste.Fait($"Avoir partiel n° {avoir.Numero} de {CriteresConsultation.Euros(avoir.Ttc)} sur la facture n° {numero} (demande {demande.Numero} ; " +
-                                   $"{string.Join(", ", demandes.Select(d => $"{d.Key} x {d.Value}"))}).", [EcritureFactures.Trace(avoir)], [v.Id]) { Erreurs = [.. erreurs] };
+                                   $"{string.Join(", ", demandes.Select(d => $"{d.Key} x {d.Value}"))}).{(avertissement is null ? "" : " " + avertissement)}", [EcritureFactures.Trace(avoir)], [v.Id]) { Erreurs = [.. erreurs] };
     }
 
     // ---- Consulter la facture (MnuModifFact_Click FGG:4533-4642, nœuds FACT et AVOI ; certifié, le menu devient « Consulter cette facture »,
@@ -1700,7 +1706,8 @@ internal static class GestesGestionCommerciale
 
     /// <summary>insertion_lgedition (frmGenererLigneEdition.frm:171-190), au mot près : FACT_3_IMP, transmission IMP, « Proximité », ordre 1, un
     /// exemplaire, ni différée ni retenue, personnalisation et sceau vides, diagnostic 0, état « 1 », recto verso.</summary>
-    internal static async Task<int> LigneEditionFactureAsync(GesteEnCours geste, int idDemande, int idDestinataire, CancellationToken ct)
+    /// <paramref name="autres"/> : les colonnes qu'un avoir reprend de la ligne de sa facture (AvoirV2.cs).
+    internal static async Task<int> LigneEditionFactureAsync(GesteEnCours geste, int idDemande, int? idDestinataire, CancellationToken ct, IReadOnlyDictionary<string, object?>? autres = null)
     {
         var presentes = await EditionsV2.ColonnesAsync(geste, "v2.LIGNE_EDITION", ct);
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
@@ -1715,6 +1722,7 @@ internal static class GestesGestionCommerciale
             ["LGEDT_A_TRANSMETTRE"] = false, ["LGEDT_FICHIER_SOURCE"] = false, ["LGEDT_CERTIFICAT_ELECTRONIQUE"] = false, ["LGEDT_EST_PDF"] = false,
             ["LGEDT_IMPRIMER"] = true, ["LGEDT_NON_SUPPRESSIBLE"] = false, ["LGEDT_NON_MODIFIABLE"] = false,
         };
+        foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
         string[] essentielles = ["LGEDT_ID_DMND", "LGEDT_CODE_MODELE_DOC", "LGEDT_TRANSMISSION"];
         return await geste.InsererAsync("v2.LIGNE_EDITION", "LGEDT_ID_LGEDT",
             valeurs.Where(x => essentielles.Contains(x.Key) || presentes.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value), ct);

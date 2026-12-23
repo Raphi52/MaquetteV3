@@ -320,8 +320,8 @@ controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + ' ' + d.DMND_NUM_INDI
 controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO + '|' + CONVERT(varchar(1), ISNULL(e.EVNPR_AVEC_PIECE_NUMERISE, 0)), ' / ') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) + ' ; codes-barres ' + (SELECT CONVERT(varchar(5), COUNT(*)) FROM v2.DEMANDE_EDITION AS x WHERE x.DMNED_ID_DMND = 1500104 AND x.DMNED_LIBELLE_DOCUMENT LIKE 'Code barre :%') FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00003' => NIP15|0 / IPP15|0 ; codes-barres 0
 controle: SELECT f.DTDCREFO_ETAT_DEMAT + f.DTDCREFO_ETAT_TRAITEMENT_RIG + ' ' + i.INSTN_NUM_ROLE + ' ' + i.INSTN_DEMAT_ORIGINE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = f.DTDCREFO_ID_INSTN WHERE f.DTDCREFO_ID_DTDCREFO = 1500951 => 2A 2026IP00003 TRIDIG
 ---
-# 15. (lot 9) La requete du tribunal digital REFUSEE (OPE_TRIBUNAL_DIGITAL.cs:78-96 ; PROC_IPE.cs:267-272 : refusee, la demande est
-#    quand meme validee) : la demande 1500109 recoit l'instance 2026IP00004 ; sa formalite 1500953 est traitee R, type REFUS_GREFFE pose
+# 15. (lots 9 et 21) La requete du tribunal digital REFUSEE : la demande 1500109 passe « O », sans instance ni role (les 8 refus IPE_TRIDIG de RIG_DEV,
+#    lus le 23/12/2026 ; l'ecran creait une affaire) ; sa formalite 1500953 est traitee R, type REFUS_GREFFE pose
 #    d'office (le seul de RIG v2, ULT_TRIDIG_TYPE_REJET.cs:15-20), le motif saisi. La FACTURE des refus (DoGenererLesArticlesRefusee,
 #    :290-298) : 18-IPREQREFUS commente du nom courant, puis les frais de rejet 18-JRECLAM, un par reclamation de l'evenement attendu
 #    JURECLAM (2 details ; le RETOURNER qui le precede est ecarte : Demande.EvenementAttendu, Demande.cs:1852-1860), chacun a sa version
@@ -345,8 +345,8 @@ valeur: Tribunal digital › Réponse = Refuser
 valeur: Tribunal digital › Motif du rejet = Pièces justificatives absentes
 valeur: Événements › Pièce numérisée = Non
 resultat: fait
-message: Injonction de payer 2026IP00004 enregistrée dans la base du greffe (répertoire général 2026000015) : requête du tribunal digital D2615000109 refusée ; décision préparée IPAT (prévue le 02/11/2026) ; événements survenus NIP15 du {J+0}, IPP15 du {J+0} ; sans chef de demande ; facture n°V3-26-000049 de 4,94 € TTC (dont TVA 0,82 €) pour le client IPEAVOCAT, articles 26-IPREQREFUS, 26-9, 26-1, 26-JRECLAM x 2, 26-1 x 2 ; ordonnance « Ordonnance IP acceptation totale » en file d'édition. 1 édition en file : « Placet des injonctions de payer » → Document interne.
-controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + ' ' + d.DMND_NUM_INDICATIF FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 1500109 => IPE_TRIDIGV 2026IP00004
-controle: SELECT f.DTDCREFO_ETAT_DEMAT + f.DTDCREFO_ETAT_TRAITEMENT_RIG + ' ' + f.DTDCREFO_TYPE_REJET + ' ' + f.DTDCREFO_MOTIF_REJET + ' ' + i.INSTN_NUM_ROLE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = f.DTDCREFO_ID_INSTN WHERE f.DTDCREFO_ID_DTDCREFO = 1500953 => 2R REFUS_GREFFE Pièces justificatives absentes 2026IP00004
+message: Requête du tribunal digital D2615000109 refusée dans la base du greffe, sans injonction de payer ni numéro de rôle ; facture n°V3-26-000049 de 4,94 € TTC (dont TVA 0,82 €) pour le client IPEAVOCAT, articles 26-IPREQREFUS, 26-9, 26-1, 26-JRECLAM x 2, 26-1 x 2.
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, ' ', ISNULL(d.DMND_NUM_INDICATIF, 'sans rôle'), ' ', (SELECT COUNT(*) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_AFFRE = d.DMND_ID_AFFRE)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 1500109 => IPE_TRIDIGO sans rôle 0
+controle: SELECT CONCAT(f.DTDCREFO_ETAT_DEMAT, f.DTDCREFO_ETAT_TRAITEMENT_RIG, ' ', f.DTDCREFO_TYPE_REJET, ' ', f.DTDCREFO_MOTIF_REJET, ' ', ISNULL(CAST(f.DTDCREFO_ID_INSTN AS varchar(20)), 'sans instance')) FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f WHERE f.DTDCREFO_ID_DTDCREFO = 1500953 => 2R REFUS_GREFFE Pièces justificatives absentes sans instance
 controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + 'x' + CONVERT(varchar(5), a.ARTUT_QUANTITE), ' ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2615000109' => 26-IPREQREFUSx1 26-9x1 26-1x1 26-JRECLAMx2 26-1x2
 controle: SELECT a.ARTUT_COMMENTAIRE FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2615000109' AND a.ARTUT_CODE_ARTICLE = '26-IPREQREFUS' => IPE DEMANDEUR REFUSE # IPE DEFENDEUR REFUSE

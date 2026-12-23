@@ -501,16 +501,22 @@ internal static class CreationV2
     /// <paramref name="etatSortie"/> null : la demande RESTE OUVERTE, comme celle d'« Envoyer vers XDCA » que RIG v2 ne cloture pas
     /// (OPE_REJETS_BILANS.cs:252-256) -- la ligne du rapport reste ouverte (ni heure de fin ni etat de sortie) et l'affaire verrouillee.
     /// Une table ou une colonne que la base du greffe n'a pas (base de banc partielle) n'est pas ecrite. Rend le numero d'arrivee (null sans
-    /// table ARRIVEE), ou le refus de sa numerotation.
+    /// table ARRIVEE), ou le refus de sa numerotation. <paramref name="arriveeReprise"/> : l'arrivee d'une autre demande, liee sans en creer une.
+    /// <paramref name="categorieDe"/> : le processus dont la categorie est prise, quand ce n'est pas celui de la demande.
     /// </summary>
     internal static async Task<(string? Arrivee, string? Refus)> EnregistrerDemandeAsync(GesteEnCours geste, int idDemande, string codeProcessus,
-        string? etatSortie, CancellationToken ct)
+        string? etatSortie, CancellationToken ct, int? arriveeReprise = null, string? categorieDe = null, string modeArrivee = "AUT")
     {
         var maintenant = geste.Maintenant;
         var colDemande = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct);
         string? numeroArrivee = null;
         var colArrivee = await RelancesRsurv.ColonnesAsync(geste, "v2.ARRIVEE", ct);
-        if (colArrivee.Count > 0)
+        if (arriveeReprise is not null)
+        {
+            if (colDemande.Contains("DMND_ID_ARRV"))
+                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_ARRV = @a WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@a", arriveeReprise), new SqlParameter("@d", idDemande));
+        }
+        else if (colArrivee.Count > 0)
         {
             var n = await geste.AttribuerNumeroAsync(new DemandeNumero("ARRD", maintenant.Year, maintenant.DayOfYear), ct);
             if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero))
@@ -518,7 +524,7 @@ internal static class CreationV2
             numeroArrivee = n.Numero;
             var arrivee = new Dictionary<string, object?>
             {
-                ["ARRV_NUM_ARRIVEE"] = n.Numero, ["ARRV_MODE_ARRIVEE"] = "AUT", ["ARRV_DATEHEURE"] = maintenant, ["ARRV_PAIEMENT_JOINT"] = false,
+                ["ARRV_NUM_ARRIVEE"] = n.Numero, ["ARRV_MODE_ARRIVEE"] = modeArrivee, ["ARRV_DATEHEURE"] = maintenant, ["ARRV_PAIEMENT_JOINT"] = false,
             };
             var idArrivee = await geste.InsererAsync("v2.ARRIVEE", "ARRV_ID_ARRV",
                 arrivee.Where(v => colArrivee.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
@@ -530,7 +536,7 @@ internal static class CreationV2
         {
             int? categorie;
             await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.TypeDemande WHERE Reference = @p ORDER BY Id", ct,
-                             new SqlParameter("@p", codeProcessus)))
+                             new SqlParameter("@p", categorieDe ?? codeProcessus)))
                 categorie = await r.ReadAsync(ct) ? Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture) : null;
             // fix-ok: cause mesuree (decision du lot 47 du plan-0b5d53ce, signalee par le lot 22, 11/12/2026) -- la copie de dev portait
             // DMND_ID_CTGR = 175 (rec.TypeDemande.Id du DCA) sur les DCA de la V3, la ou RIG v2 ecrit 892, son numero de CATEGORIE (rec.Correspondance).

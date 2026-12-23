@@ -27,13 +27,23 @@ public static partial class EcranAudiences
     [JSInvokable("EcranAudiences.Creer")]
     public static Task<ResultatGeste> Creer(SaisieAudience saisie) => CreerAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, saisie);
 
+    /// <summary>« Enregistrer la modification » de l'audience <paramref name="id"/> : la saisie et les controles de la creation.</summary>
+    [JSInvokable("EcranAudiences.Modifier")]
+    public static Task<ResultatGeste> Modifier(int id, SaisieAudience saisie)
+        => CreerAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, saisie, TypeGeste.Modifier, [id.ToString(CultureInfo.InvariantCulture)]);
+
+    /// <summary>« Supprimer » l'audience <paramref name="id"/> : refusee par le serveur si une affaire ou une composition y est attachee.</summary>
+    [JSInvokable("EcranAudiences.Supprimer")]
+    public static Task<ResultatGeste> Supprimer(int id)
+        => CreerAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, new SaisieAudience(null, null, null, null, null, null), TypeGeste.Supprimer, [id.ToString(CultureInfo.InvariantCulture)]);
+
     /// <summary>Le geste sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/> : sans eux, « Démonstration ».</summary>
-    public static async Task<ResultatGeste> CreerAsync(ClientServeur? serveur, string? greffe, SaisieAudience s)
+    public static async Task<ResultatGeste> CreerAsync(ClientServeur? serveur, string? greffe, SaisieAudience s, TypeGeste type = TypeGeste.Creer, string[]? ids = null)
     {
         if (serveur is null || string.IsNullOrWhiteSpace(greffe))
             return new ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
         return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesCreationAudience.Creer, greffe),
-            new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>
+            new GesteEcran(type, ids ?? [], new Dictionary<string, string>
             {
                 [RoutesCreationAudience.ChampDate] = s.Date?.Trim() ?? "",
                 [RoutesCreationAudience.ChampHeure] = s.Heure?.Trim() ?? "",
@@ -54,7 +64,11 @@ public static partial class EcranAudiences
         if (lu.Mode == LectureEcransMain.Demo) return Exemple();
         if (lu.Valeur is not { } v) return new VueAudiences([], [], [], [], [], lu.Mode, lu.Message);
         return new VueAudiences([.. v.Lignes.Select(a => new LigneAudience(a.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
-                                    a.Heure, a.Type, a.Chambre, a.Section, a.Publique, !a.NonDisponibleWeb, a.Affaires))],
+                                    a.Heure, a.Type, a.Chambre, a.Section, a.Publique, !a.NonDisponibleWeb, a.Affaires)
+                                {
+                                    Id = a.Id, CodeType = a.CodeType, CodeChambre = a.CodeChambre, CodeSection = a.CodeSection,
+                                    Classements = a.Classements.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+                                })],
                                 v.Types, v.Chambres, v.Sections, v.Classements, lu.Mode, null, v.Total)
         {
             Options = [.. v.Options.Select(o => new OptionAudienceVue(o.Liste, o.Code, o.Libelle))],

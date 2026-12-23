@@ -41,6 +41,7 @@ const CHAMPS_LIBRES: Record<string, string> = {
   'EcranCorrespondances.recherche': 'recherche', 'EcranCorrespondances.statut': 'filtre', 'EcranTeletransmission.mode': 'filtre',
   ...chacun('EcranGestionAudiences', 'dateDebut dateFin suppressionDu suppressionAu critType critChambre critSection critJuge critTypeCabinet '
     + 'critCodeCabinet critClassement maxTexte', 'critère'),
+  'EcranGedJud.select': 'un destinataire proposé : le choisir l’ajoute aussitôt au courriel, que son brouillon garde',
   'EcranParametres.plages': 'où chercher les scanners', 'EcranParametres.adresse': 'ajoutée aussitôt tapée',
   'EcranMessagerie.lien': 'l’adresse d’un lien, posée dans le message par la petite fenêtre qui la demande',
   'EcranMessagerie.div': 'l’éditeur du texte d’un modèle : chaque frappe est rendue à l’écran, qui la garde (useFicheModifiee)',

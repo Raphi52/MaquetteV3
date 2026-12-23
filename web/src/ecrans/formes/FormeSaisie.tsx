@@ -31,6 +31,7 @@
 import { useState } from 'react'
 import { useBrouillon, useRepere } from '../../brouillons'
 import { appeler } from '../../pont'
+import { PdfDuGreffe } from './PdfDuGreffe'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 import { lireLignes } from './ListeEditable'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
@@ -58,6 +59,8 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const [parLot, poserParLot] = useRepere('par lot', false)
   // Les valeurs posees par « Vérifier » (ResultatGeste.Propositions), telles qu'elles ont ete posees.
   const [proposees, poserProposees] = useRepere<Saisies>('valeurs proposées', {})
+  // Ce que la ligne ouverte a apporte (« reprendre ») : ce n'est pas une saisie de l'agent.
+  const [reprise, poserReprise] = useRepere<Saisies>('ligne reprise', {})
   // Le recapitulatif de la derniere saisie creee (lecture seule), jusqu'a « Nouvelle saisie ».
   const [recap, poserRecap] = useState<{ saisies: Saisies; message: string; editions: EditionGesteVue[] } | null>(null)
   const etape = etapes[courante]
@@ -100,6 +103,21 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
     poserSaisies((avant) => ({ ...avant, ...Object.fromEntries(cles.filter((c) => (avant[c] ?? '').trim() === '').map((c) => [c, p[c]!])) }))
     poserProposees((avant) => ({ ...avant, ...Object.fromEntries(cles.map((c) => [c, p[c]!])) }))
     rouges.retirer(...cles, ...cles.map((c) => c.split(' › ')[0]!))
+  }
+  // UN OBJET RECU, A TRAITER (lot 7 du plan-9ec7f16d) : sa ligne apporte ce que RIG v2 remplit en l'ouvrant (LigneLue.Saisies : la demande d'un document du coffre-fort, sa procedure,
+  // son evenement) ; l'ecrivain propose le reste. Une saisie deja commencee n'est pas effacee : l'agent la termine ou la vide d'abord.
+  const reprendre = (apportees: Saisies) => {
+    if (Object.entries(saisies).some(([c, v]) => v.trim() !== '' && v !== reprise[c] && v !== proposees[c])) {
+      annoncer({ refus: 'Une saisie est commencée : terminez-la, ou videz ses champs, avant d’ouvrir une autre ligne.' })
+      return
+    }
+    poserRecap(null); rouges.poser({}); annoncer(null); poserCourante(0)
+    poserSaisies({ ...apportees }); poserReprise({ ...apportees }); poserProposees({})
+    const g = { type: 'Creer' as const, groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: apportees, verifier: true }
+    if (versLaBase(vue, g)) void envoyerGeste(d, g).then((r) => {
+      const neuves = Object.fromEntries(Object.entries(r?.propositions ?? {}).filter(([c]) => !(c in apportees)))
+      poserSaisies((avant) => ({ ...neuves, ...avant })); poserProposees(neuves)
+    })
   }
   // En silence : ce que RIG v2 pre-remplit une fois la premiere etape remplie (un « Vérifier » dont seules les propositions servent).
   const preremplir = () => {
@@ -171,6 +189,14 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
     annoncer('Décision « Réclamer » et motif préremplis depuis l’analyse : choisissez le code du motif, relisez, puis « Créer ». Rien n’est encore enregistré.')
   }
 
+  // LE DOCUMENT RECU AU COFFRE-FORT (PROC_DCOFFRE, OPE_DCOFFRE.cs) : l'agent le lit avant de l'accepter ou de le refuser ; l'ouvrir coche « Document consulté », comme « Vu » dans RIG v2.
+  const demandeRecue = d.code === 'PROC_DCOFFRE' ? (saisies[cleChamp('Document reçu', 'N° de la demande')] ?? '').trim() : ''
+  const [lecture, lireDocument] = useState<string | null>(null)
+  if (lecture !== null)
+    return <PdfDuGreffe titre={`Document reçu · ${lecture}`} methode="EcranGenere.DocumentCoffre" arguments={[lecture]} retour={() => lireDocument(null)} libelleRetour="Retour au dépôt"
+                        indisponible="Le PDF du document est indisponible." coupe="Impossible de lire le document. Vérifiez la connexion au greffe."
+                        ouvert={() => poserSaisies((avant) => ({ ...avant, [cleChamp('Document reçu', 'Document consulté')]: 'oui' }))} />
+
   const lotOffert = d.parLot !== false
   const lot = lotOffert && <ModeParLot ouvert={parLot}><SaisieParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} /></ModeParLot>
   if (lotOffert && parLot) return <>{null}{lot}</>
@@ -202,6 +228,8 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
             {recap === null && analyseDca && <PanneauAnalyseDca dossier={analyseDca.dossier} cloture={analyseDca.cloture} reclamer={reclamerAvec} />}
             <Annonce texte={annonce} />
             <PiedListe>
+              {recap === null && courante === 0 && demandeRecue !== '' &&
+                <button type="button" className="rig-lm-outil" onClick={() => lireDocument(demandeRecue)}>Lire le document</button>}
               <button type="button" className="rig-lm-outil" disabled={recap !== null || courante === 0} onClick={() => poserCourante(courante - 1)}>Précédent</button>
               <button type="button" className="rig-lm-outil" disabled={recap !== null || courante >= etapes.length - 1} onClick={() => aller(courante + 1)}>Suivant</button>
               <span className="rig-eg-espace" />
@@ -223,6 +251,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
         <TableLignes d={d} vue={vue} lignes={lignes} total={lignes.length}
                      ouvrir={(l) => {
                        if (!l.id || vue === null || vue.mode === 'exemple' || vue.exemples.includes(l.groupe)) return
+                       if (l.etat === 'AFaire' && l.saisies && Object.keys(l.saisies).length > 0) { reprendre(l.saisies); return }
                        void appeler<EditionGesteVue[]>('EcranGenere.EditionsDemande', l.id)
                          .then((editions) => poserRecap({ saisies: {}, message: `${l.nom} — ${l.precisions}`, editions: editions ?? [] }))
                      }} />

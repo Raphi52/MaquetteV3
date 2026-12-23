@@ -71,8 +71,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// COMPARE A RIG v2 (lot 2 du plan-9ec7f16d, 22/12/2026) : le geste rejoue sur la PC 2022RJ0260 de la copie, colonne par colonne avec la demande
 /// 6724430 du 01/07/2025. Manquaient, ajoutes : le texte de l'acte, la presentation « A » des parties, le sens general et le greffier de la
 /// decision, le dossier 2W de la demande, les numeros et le destinataire de l'edition, les mots directeurs.
-/// NON REPRIS (nommes ; le message le dit) : le courriel a la hotline d'une facture en erreur (dite au compte rendu) ; le rapport Excel archive dans le repertoire commun (_GenererRapport, :327-361) ; l'ecriture des parametres de l'etape Paramètres (Sauver,
-/// ChangementJugeParametres.cs:304-315) -- un parametre envoye different du reglage est refuse.
+/// LOT 21 (23/12/2026) : le rapport Excel (_GenererRapport, :327-361) est remis a l'agent ; le courriel a la hotline d'une facture en erreur est prepare (:244-249) ; les
+/// parametres saisis (code affaire, mode de facturation) sont controles puis enregistres au greffe (Sauver, ChangementJugeParametres.cs:304-315).
 /// </summary>
 internal sealed class EcrivainChangementJuge : IEcrivainEcran
 {
@@ -209,19 +209,28 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
             return IssueGeste.Refuser($"L'événement {eve.CodePc} de la procédure collective, lié à l'événement {eve.Code} du code affaire {codeAffaire.Valeur}, " +
                                       $"n'est pas repris par RIG v3 : rien n'est enregistré, faire {Objet} dans RIG v2.");
 
-        // ECRITURES. La demande du processus (_ValidationSauver :300-305), mere des demandes par instance.
+        // ECRITURES. Les parametres du greffe changes a l'ecran (ChangementJugeParametres.Sauver).
+        var traces = new List<TraceGeste>();
+        var reglesChangees = new List<string>();
+        foreach (var (reglage, valeur, nom) in new[] { (ParamCodeAffaire, codeAffaire.Valeur, ChampCodeAffaire), (ParamModeFactu, parametres.Value.Tarifer ? "T" : "F", ChampModeFacturation) })
+            if (await RelancesRsurv.Scalaire(geste, "SELECT Valeur FROM soc.Reglage WHERE Code = @c", ct, new SqlParameter("@c", reglage)) as string != valeur
+                && await geste.ModifierReglageAsync(reglage, valeur, ct) is Greffes.ReglageEcrit.Modifie modifie)
+            {
+                traces.Add(modifie.Trace);
+                reglesChangees.Add($"{nom} : {valeur}");
+            }
+        // La demande du processus (_ValidationSauver :300-305), mere des demandes par instance.
         var fonction = suppleant ? "suppléant" : "titulaire";
         var titre = aTraiter.Count == 1 ? "Une ordonnance générée" : $"{aTraiter.Count} ordonnances générées";
         var (idMere, numeroMere, refusMere) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus,
             $"{titre} pour le changement du juge-commissaire {fonction} '{ancien.Nom}' par '{nouveau.Nom}'", ct);
         if (refusMere is not null) return IssueGeste.Refuser(refusMere);
-        var parametre = await EditionsV2.ParametreAsync(geste, parametreEdition, ct);
-        var signatureDemat = await SignatureDematAsync(geste, jugeDecision, codeAffaire.TypeInstance, ct);
         // Le sens general du type accepte ou rejete (DecisionJudiciaire.CreateDecisionJudiciaire ; ACCTT sur les 1 660 ordonnances depuis 2025).
         var sensGeneral = await RelancesRsurv.Scalaire(geste, "SELECT R_TYPEDECISI_ACCEPTE FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
                                                        new SqlParameter("@t", typeDecision)) is bool accepte ? accepte ? "ACCTT" : "REJTT" : null;
         var auteur = await AuteurAsync(geste, ct);
-        var traces = new List<TraceGeste>();
+        var rapport = new List<object?[]>();
+        var typeChangement = $"Changement juge-commissaire {fonction}";
         var roles = new List<string>();
         var editions = 0;
         var factures = new List<string>();
@@ -274,20 +283,13 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
             await EditionsV2.LierAsync(geste, idDemande, idMere, [(DepotsPcV2.SequenceurPc, pc.Id.ToString(CultureInfo.InvariantCulture)),
                 (EtapesInstanceV2.SequenceurDecision, idDecision.ToString(CultureInfo.InvariantCulture))], ct);
             foreach (var e in aDeposer) await EditionsEvenementV2.DeposerAsync(geste, idDemande, e, ct);
-            if (parametre is not null)
-            {
-                var idEdition = await EditionsV2.DemandeEditionAsync(geste, idDemande, parametre, null, "INSTANCE", numeroSourceDecision, null, null, ct,
-                    new Dictionary<string, object?>
-                    {
-                        ["DMNED_LES_NUMEROS"] = instance.NumRole, ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE", ["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne,
-                    });
-                if (signatureDemat)
-                    await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0 WHERE DMNED_ID_DMNED = @e", ct, new SqlParameter("@e", idEdition));
-            }
-            editions += aDeposer.Count + (parametre is null ? 0 : 1);
+            // L'ordonnance en file avec sa maquette (6691541 et 6692775 de RIG_DEV : LOT2_OP_CHJCT_MASSE, EDIT_DJ).
+            var ordonnanceEnFile = await EtapesInstanceV2.EditionDecisionAsync(geste, idDemande, numeroDemande, typeDecision, numeroSourceDecision, jugeDecision?.Id, codeAffaire.TypeInstance, ct, codeCoffre: false);
+            editions += aDeposer.Count + (ordonnanceEnFile ? 1 : 0);
 
             // LA FACTURE d'une PC hors forfait (en tete du fichier) : ses articles, son edition (mode Facturer), puis la facture ou les frais
             // tarifes ; une facture que RIG v2 n'aurait pas creee est dite au compte rendu, l'ordonnance est enregistree quand meme.
+            var factureDuRapport = "Non facturé";
             if (!pc.Forfait)
             {
                 var articles = new List<FacturationV2.ArticleDemande>();
@@ -320,11 +322,23 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
                         if (facture is not null)
                         {
                             factures.Add($"PC {pc.Numero} : {facture.Message()}");
+                            factureDuRapport = parametres.Value.Tarifer ? "Tarifée" : facture.Facture.Numero;
                             traces.AddRange(facture.Traces(idClientCree, numeroDemande));
                         }
                         motif = motifFacture;
                     }
-                    if (motif is not null) factures.Add($"PC {pc.Numero} : facture non créée ({motif})");
+                    if (motif is not null)
+                    {
+                        factures.Add($"PC {pc.Numero} : facture non créée ({motif})");
+                        // Le courriel a la hotline (_Sauver, PROC_CHJCM.cs:244-249), prepare apres la validation du geste (GesteEnCours.EnvoyerApres) : rien ne part, l'envoi est
+                        // celui des courriels du greffe, eteint par defaut.
+                        var texte = $"Greffe : {await BodaccV2.CodeGreffeAsync(geste, ct)}, utilisateur : {geste.Agent.CompteWindows}\r\n"
+                                    + $"Erreur lors de la génération de la facture pour l'ordonnance {instance.NumRole}\r\n\r\n{motif}";
+                        geste.EnvoyerApres(new Courriels.CourrielCompose("HOTLINE_FACTURE_CHJCM", EcrivainConvocations.HotlineJudiciaire, EcrivainConvocations.HotlineJudiciaire,
+                            $"Erreur génération de la facture ({instance.NumRole}) dans {CodeProcessus}", texte,
+                            System.Net.WebUtility.HtmlEncode(texte).Replace("\r\n", "<br/>", StringComparison.Ordinal), Mode: "AUTO",
+                            Origine: $"Changement de juge-commissaire : facture de l'ordonnance {instance.NumRole}", Agent: geste.Agent.CompteWindows));
+                    }
                 }
             }
 
@@ -337,6 +351,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
                 ["ETJCMA_TYPE_CHANGEMENT_JUGE"] = suppleant ? "JCS" : "JCT", ["ETJCMA_DATE_CREATION"] = geste.Maintenant, ["ETJCMA_AUTEUR_CREATION"] = auteur,
             }, ct);
             roles.Add(instance.NumRole);
+            rapport.Add([pc.Numero, pc.NomAffaire, typeChangement, instance.NumRole, factureDuRapport, numeroDemande]);
             traces.Add(new TraceGeste("affaire", $"l'ordonnance du rôle {instance.NumRole} (PC {pc.Numero})", instance.Id.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new
                 {
@@ -350,8 +365,14 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
                       (editions == 0 ? "" : editions == 1 ? " ; 1 édition dans la file des éditions" : $" ; {editions} éditions dans la file des éditions") + "." +
                       (bloquees.Count == 0 ? "" : $" Non traitée{(bloquees.Count > 1 ? "s" : "")}, bloquée{(bloquees.Count > 1 ? "s" : "")} : {string.Join(" ; ", bloquees)}.") +
                       (factures.Count == 0 ? "" : $" Facturation : {string.Join(" ; ", factures)}.") +
-                      " Le rapport Excel n'est pas repris par la V3.";
-        return IssueGeste.Ecrit(message, [.. aTraiter.Select(p => p.Id.ToString(CultureInfo.InvariantCulture))], [.. traces]);
+                      (reglesChangees.Count == 0 ? "" : $" Paramètres du greffe enregistrés : {string.Join(", ", reglesChangees)}.");
+        // Le rapport (_GenererRapport, PROC_CHJCM.cs:327-361 ; ChangementJugeRapport.cs) : memes colonnes, meme nom de fichier, remis a l'agent (RIG v2 le range dans le
+        // repertoire commun du greffe, que la V3 n'ecrit pas).
+        var fichier = string.Concat($"CHJCM {ancien.Nom} en {nouveau.Nom} - {geste.Maintenant:dd-MM-yyyy HH-mm-ss}.xlsx".Select(c => "\\/:*?\"<>|".Contains(c) ? '-' : c));
+        var classeur = ClasseurExcel.Ecrire($"{typeChangement} : {ancien.Nom} remplacé par {nouveau.Nom}, le {FormeLigne.Date(geste.Maintenant)}",
+            ["N° PC", "Nom de l'affaire", "Type de changement", "N° d'instance", "Facture", "N° de demande"], rapport);
+        return new IssueGeste.Fait($"{message} Rapport « {fichier} » enregistré sur le poste.", [.. traces], [.. aTraiter.Select(p => p.Id.ToString(CultureInfo.InvariantCulture))])
+            { Fichier = new FichierGeste(fichier, Convert.ToBase64String(classeur)) { EnBase64 = true } };
     }
 
     /// <summary>Le texte de l'acte (« saisine d'office du 01/07/2025 » : le developpe du code d'acte et sa date) et la presentation « A » des parties,
@@ -377,7 +398,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
                                               IReadOnlyList<Evenement> Evenements, bool Tarifer);
 
     /// <summary>VerifierParametrage (ChangementJugeParametres.cs:160-277), aux messages de la V2 ; un parametre envoye par l'ecran
-    /// different du reglage est refuse (l'etape Paramètres de la V2 les sauve, non reprise).</summary>
+    /// remplace celui du greffe et passe les memes controles.</summary>
     private static async Task<(Parametres? Valeurs, string? Refus)> ParametresAsync(GesteEnCours geste, CancellationToken ct)
     {
         var reglages = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -392,9 +413,10 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         var designation = reglages[ParamDesignation];
         var code = reglages[ParamCodeAffaire];
         var mode = reglages[ParamModeFactu];
-        if (CreationV2.Saisi(geste, SectionParametres, ChampCodeAffaire) is { Length: > 0 } codeEnvoye && codeEnvoye != code
-            || CreationV2.Saisi(geste, SectionParametres, ChampModeFacturation) is { Length: > 0 } modeEnvoye && modeEnvoye != mode)
-            return (null, "Les paramètres du processus (code affaire, mode de facturation) se changent dans l'étape Paramètres de RIG v2 : la V3 prend ceux du greffe.");
+        // L'étape Paramètres : une valeur saisie remplace celle du greffe, contrôlée comme elle, puis enregistrée (JouerAsync ; Sauver, ChangementJugeParametres.cs:304-315).
+        if (CreationV2.Saisi(geste, SectionParametres, ChampCodeAffaire) is { Length: > 0 } codeEnvoye) code = codeEnvoye.Split(" · ", 2)[0].Trim();
+        if (CreationV2.Saisi(geste, SectionParametres, ChampModeFacturation) is { Length: > 0 } modeEnvoye)
+            mode = modeEnvoye switch { FacturationV2.ModeFacturer => "F", FacturationV2.ModeTarifer => "T", _ => modeEnvoye };
         if (civilite.Length == 0) return (null, "La civilité du demandeur n'est pas paramétré dans le processus 'PARAMJUD'.");
         await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM ref.Civilite WHERE Code = @c", ct, new SqlParameter("@c", civilite)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) == 0) return (null, "La civilité du demandeur n'existe pas dans la table de référence 'CIVILITE'.");
@@ -516,8 +538,12 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         var edition = new EditionsEvenementV2.Edition
         {
             Parametres = new SortedDictionary<string, string>(reglage.Parametres, StringComparer.Ordinal), TypeGeneration = "RIG_LOT_UN",
-            LibelleImpose = "Facture", Impression = false, LibelleSource = instance.NomCourant,
+            LibelleImpose = "Facture", Impression = false, LibelleSource = "Instance",
         };
+        // En lecture seule, groupée, le rôle et le répertoire (6691541 et 6724430 de RIG_DEV).
+        edition.Colonnes["DMNED_READ_ONLY"] = true;
+        edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
+        edition.Colonnes["DMNED_LES_NUMEROS"] = $"{instance.NumRole} {instance.NumRepGeneral}".Trim();
         edition.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "INSTANCE";
         edition.Colonnes["DMNED_VALEUR_ID_SOURCE"] = numeroSource;
         edition.Colonnes["DMNED_IMPRESSION"] = false;
@@ -622,14 +648,6 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
                 ["PRT_ID_RPRTR"] = d.IdEntreprise, ["PRT_ID_ADRBS"] = d.IdAdresse, ["PRT_ID_DSRCS"] = d.IdDossierRcs, ["PRT_ID_NINSC"] = d.IdNonInscrit,
             }, ct);
         }
-    }
-
-    /// <summary>Le juge de la decision signe en dematerialise ce type d'instance (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES, Ordonnance.cs:96-98).</summary>
-    private static async Task<bool> SignatureDematAsync(GesteEnCours geste, Juge? juge, string typeInstance, CancellationToken ct)
-    {
-        if (juge is null || !(await EditionsV2.ColonnesAsync(geste, "v2.JUGE", ct)).Contains("JUG_SIGNATURE_DEMAT_TYPE_INSTANCES")) return false;
-        await using var r = await geste.LireAsync("SELECT JUG_SIGNATURE_DEMAT_TYPE_INSTANCES FROM v2.JUGE WHERE JUG_ID_JUG = @j", ct, new SqlParameter("@j", juge.Id));
-        return await r.ReadAsync(ct) && FormeLigne.Texte(r, "JUG_SIGNATURE_DEMAT_TYPE_INSTANCES").Contains(typeInstance, StringComparison.Ordinal);
     }
 
     /// <summary>L'auteur du changement en attente : « nom prenom » de l'utilisateur (EtreJugeCommEnAttente.cs:131), le nom affiche de

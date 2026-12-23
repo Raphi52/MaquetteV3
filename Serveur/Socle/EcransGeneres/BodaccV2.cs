@@ -256,7 +256,7 @@ internal static class BodaccV2
     /// qu'une immatriculation l'ait cree (EcrivainImmatriculation.cs). Rend le refus de RIG v2 sans type BODACC.
     /// </summary>
     internal static async Task<(Annonce? Annonce, string? Refus)> EvenementAsync(GesteEnCours geste, string evenement, CancellationToken ct,
-        bool personnePhysique = false)
+        bool personnePhysique = false, string? colonneDuType = null)
     {
         var evts = await EditionsV2.ColonnesAsync(geste, "rcs.TypeEvenementRegistre", ct);
         var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
@@ -265,6 +265,8 @@ internal static class BodaccV2
         // R_CODEEVENEM_BODACC_PP1 = A0010, R_CODEEVENEM_BODACC_CATEGORIE_PP = CPP ; leurs colonnes PM sont vides).
         var (colonneType, colonneCategorie) = personnePhysique ? ("RubriqueBodaccPhysique", "CategorieBodaccPhysique")
                                                                : ("RubriqueBodaccMorale", "CategorieBodaccMorale");
+        // Le type d'un dossier B2 est dans sa propre colonne (ULT_GERBODIMR.cls:505 : R_CODEEVENEM_BODACC_PM2).
+        if (colonneDuType is not null) colonneType = colonneDuType;
         if (!evts.Contains(colonneType) || (await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct)).Count == 0)
             return (null, SansType(evenement));
         string T(HashSet<string> c, string alias, string nom) => c.Contains(nom) ? $"{alias}.{nom}" : "NULL";

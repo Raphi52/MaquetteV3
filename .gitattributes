@@ -2,3 +2,5 @@
 # (vécu le 22/12/2026, lot 1 du plan-9ec7f16d, puis lots 9 et 20). Une ligne retirée d'un côté et gardée de l'autre revient : le banc
 # LecturesV2 la dit périmée.
 tests/LecturesV2Check/inscrites.tsv merge=union
+# Une ligne par rejeu de vraies demandes : même raison (lots 7 et 21, 23/12/2026).
+Outils/Repetition/Rejeux.cs merge=union

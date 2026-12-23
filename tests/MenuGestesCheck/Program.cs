@@ -366,6 +366,8 @@ sansFiche = [.. sansFiche, "OUVERTURE_DOSSIER"];
 // étiquettes des inscriptions du RCS », PROCF_TYPE PROCVB6, ULT_0CCETIQ.cls ; menu RCS, sous-menu ADMI_RCS de RIG_DEV) : ni dossier PROC_* ni fiche
 // proc_retiq1.md (Pont/EcranEtiquettes.cs).
 sansFiche = [.. sansFiche, "PROC_RETIQ1"];
+// Le paraphe des livres : un processus du moteur VB6, sans fiche d'ecran (lot 7 du plan-9ec7f16d).
+sansFiche = [.. sansFiche, "PROC_PARAPH", "PROC_DCOFFRE"];
 
 if (Directory.Exists(fiches))
 {

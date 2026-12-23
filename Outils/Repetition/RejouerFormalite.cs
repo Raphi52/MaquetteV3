@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
@@ -24,7 +25,7 @@ namespace RigV3.Repetition;
 /// </summary>
 internal static partial class RejouerFormalite
 {
-    private const string Source = "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly;Application Name=RigV3.RejouerFormalite";
+    internal const string Source = "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly;Application Name=RigV3.RejouerFormalite";
 
     private static readonly string[] PoseesApres =
     [
@@ -289,6 +290,11 @@ internal static partial class RejouerFormalite
                 (s[e + "Greffe de l'immatriculation principale"], s[e + "Siège — voie"], s[e + "Siège — code postal"], s[e + "Siège — commune"]) =
                     (T(siege, "ETBLS_CODE_GREFFE"), Voie(hr), T(hr, "ADRBS_CODE_POSTAL"), T(hr, "ADRBS_LOCALITE_POSTALE"));
                 s["Établissement secondaire › Nom commercial"] = T(principal, "ETBLS_NOM_COMMERCIAL");
+                s["Établissement secondaire › Rôle de l'établissement"] = T(principal, "ETBLS_TYPE_ADRESSE") == "ESM" ? "Principal (siège dans un autre ressort)" : "Secondaire";
+                s["Établissement secondaire › Origine du fonds"] = T(principal, "ETBLS_ORIGINE_FONDS") switch
+                {
+                    "A" => "Achat", "LG" => "Location-gérance", "APAF" => "Apport partiel d'actif", "AQF" => "Fusion", "TUP" => "Transmission universelle du patrimoine", _ => "Création",
+                };
             }
             else await SocieteAsync(v2, s, pm, principal, dossier, action);
         }
@@ -479,14 +485,20 @@ internal static partial class RejouerFormalite
         if (colonne.EndsWith("NUMERO_FACTURE", StringComparison.Ordinal) && texte.StartsWith("V3-", StringComparison.Ordinal)) texte = texte[3..];
         // Un texte peut citer le jour (« ... du 22/12/2026 »).
         texte = texte.Replace(jour.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "JOUR", StringComparison.Ordinal);
-        var numero = new[] { "NUM_GESTION", "NUM_CHRONO", "NUM_DEPOT", "NUM_ARRIVEE", "NUM_DEMANDE", "NUM_MENTION", "LES_NUMEROS", "NUMERO_FACTURE", "NUM_INDICATIF" }.Any(n => colonne.EndsWith(n, StringComparison.Ordinal));
+        var numero = new[] { "NUM_GESTION", "NUM_CHRONO", "NUM_DEPOT", "NUM_ARRIVEE", "NUM_DEMANDE", "NUM_MENTION", "LES_NUMEROS", "NUMERO_FACTURE", "NUM_INDICATIF", "NUM_RECOMMANDE", "NUM_PARAPHE", "NUM_PARA_CREES" }.Any(n => colonne.EndsWith(n, StringComparison.Ordinal));
         texte = texte.ReplaceLineEndings(" / ");
+        // Le nom d'une demande de paraphe porte ses numeros (« ALPES MENUISERIE 2600123  2600124 »).
+        if (colonne == "DMND_NOM") texte = Regex.Replace(texte, @"\b2\d{6}\b", "9999999");
+        // La copie rejouee d'une demande recue porte « X » a la place de son « D ».
+        if (colonne.EndsWith("NUM_DEMANDE", StringComparison.Ordinal) && texte.StartsWith('X')) texte = "D" + texte[1..];
+        // Le numero de la demande dans les parametres d'une edition, celui du depot dans son libelle, le rang de l'evenement dans sa source.
+        if (colonne is "DMNED_PARAMETRE_GENERATION" or "DMNED_LIBELLE_DOCUMENT") texte = Regex.Replace(Regex.Replace(texte, "\"[DX](\\d{10})\"", "\"D9999999999\""), @"\b([A-Z][A-Z0-9]*\d{4}/)\d+$", "${1}99999");
         return numero ? string.Concat(texte.Select(c => char.IsAsciiDigit(c) ? '9' : c)) : texte;
     }
 
     // ------------------------------------------------------------------------------------------------ LES LECTURES
 
-    private static async Task<List<Dictionary<string, object?>>> LireAsync(SqlConnection cn, string sql, params (string Nom, object? Valeur)[] p)
+    internal static async Task<List<Dictionary<string, object?>>> LireAsync(SqlConnection cn, string sql, params (string Nom, object? Valeur)[] p)
     {
         await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 120 };
         foreach (var (nom, valeur) in p) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);

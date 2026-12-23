@@ -139,6 +139,9 @@ public static class DroitsDesGestes
         ["PROC_MJUD"] = new(["MJUD", "MJUD_TRIDIG", "MODIPR"], @"RIG\DLL\Processus\PROC_MJUD\Processus\PROC_MJUD.Designer.cs:321"),
         ["PROC_MMA"] = new(["MMA"], @"RIG\DLL\Processus\Inscriptions\PROC_MMA\PROC_MMA.Designer.cs:162"),
         ["PROC_MOF"] = new(["MOF"], @"menu"),
+        // Paraphe des livres : le processus PARAPH du moteur VB6 (lot 7 du plan-9ec7f16d).
+        ["PROC_PARAPH"] = new(["PARAPH"], @"menu"),
+        ["PROC_DCOFFRE"] = new(["DCOFFRE"], @"RIG\DLL\Processus\PROC_TRANSDOC\PROC_TRANSDOC\PROC_DCOFFRE\PROC_DCOFFRE_GED.Designer.cs"),
         ["PROC_MODCREANCE"] = new(["MODCREA"], @"RIG\DLL\Processus\PROC_INTEGCREANCE\MODCREA\PROC_MODCREANCE.Designer.cs:108"),
         ["PROC_MPC"] = new(["MPC", "MODPR", "MPR"], @"RIG\DLL\Processus\PROC_MPC\PROC_MPC.Designer.cs:511"),
         ["PROC_MPCS"] = new(["MPCS"], @"RIG\DLL\Processus\PROC_RETAUD\PROC_MPCS\PROC_MPCS.Designer.cs:266"),

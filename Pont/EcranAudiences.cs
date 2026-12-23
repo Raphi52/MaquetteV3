@@ -1,7 +1,15 @@
 namespace RigV3Desktop.Pont;
 
 /// <summary>Une audience a venir de l'ecran (« AudienceLigne » dans web/src/ecrans/EcranAudiences.tsx) ; date = aaaa-mm-jj.</summary>
-public sealed record LigneAudience(string Date, string Heure, string Type, string Chambre, string Section, bool Publique, bool Web, int NbAffaires);
+public sealed record LigneAudience(string Date, string Heure, string Type, string Chambre, string Section, bool Publique, bool Web, int NbAffaires)
+{
+    /// <summary>L'audience de la base et ses codes, pour « Modifier » et « Supprimer » ; 0 dans la demonstration.</summary>
+    public int Id { get; init; }
+    public string CodeType { get; init; } = "";
+    public string CodeChambre { get; init; } = "";
+    public string CodeSection { get; init; } = "";
+    public string[] Classements { get; init; } = [];
+}
 
 /// <summary>Ce que l'ecran montre : les audiences a venir, les listes de la creation, d'ou elles viennent (Pont/LectureEcranMain.cs)
 /// et le total des audiences.</summary>

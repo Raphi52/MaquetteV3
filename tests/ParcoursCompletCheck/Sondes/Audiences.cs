@@ -1,3 +1,4 @@
+using RigV3.Contrats.EcransGeneres;
 using RigV3Desktop.Pont;
 
 namespace ParcoursCompletCheck;
@@ -62,10 +63,25 @@ public sealed class SondeAudiences : ISondeEcran
         if (doublon.Fait || doublon.Message != "L'audience saisie existe déjà. Merci de vérifier votre saisie." || await c.Journal() != journal)
             return new(true, false, $"Créer l'audience fait (n°{id}), mais la même audience rejouée : {(doublon.Fait ? "faite" : "refusée")} « {doublon.Message} »");
 
+        // « Modifier » puis « Supprimer » (lot 21 du plan-9ec7f16d, 23/12/2026) sur une seconde audience, avec leurs jumeaux refusés : rien n'a changé, déjà supprimée.
+        var seconde = await EcranAudiences.CreerAsync(c.Client, c.Greffe, saisie with { Heure = "15:00" });
+        if (!seconde.Fait || seconde.Ids is not [var id2]) return new(true, false, $"Créer une seconde audience : « {seconde.Message} »");
+        journal = await c.Journal();
+        var sansChangement = await EcranAudiences.CreerAsync(c.Client, c.Greffe, saisie with { Heure = "15:00" }, TypeGeste.Modifier, [id2]);
+        if (sansChangement.Fait || await c.Journal() != journal) return new(true, false, $"Modifier sans changement : attendu un refus, rendu « {sansChangement.Message} »");
+        var modifiee = await EcranAudiences.CreerAsync(c.Client, c.Greffe, saisie with { Heure = "16:15", Publique = false }, TypeGeste.Modifier, [id2]);
+        var apres = await c.Valeur($"SELECT CONCAT(Heure, '|', CAST(EstPublique AS int)) FROM pcol.Audience WHERE Id = {int.Parse(id2)}");
+        if (!modifiee.Fait || apres != "16:15|0") return new(true, false, $"Modifier l'audience : « {modifiee.Message} », base « {apres} »");
+        var supprimee = await EcranAudiences.CreerAsync(c.Client, c.Greffe, saisie, TypeGeste.Supprimer, [id2]);
+        var reste = await c.Valeur($"SELECT CONCAT((SELECT COUNT(*) FROM pcol.Audience WHERE Id = {int.Parse(id2)}), '|', (SELECT COUNT(*) FROM soc.LigneSupprimee WHERE TableV3 = N'pcol.Audience'))");
+        var encore = await EcranAudiences.CreerAsync(c.Client, c.Greffe, saisie, TypeGeste.Supprimer, [id2]);
+        if (!supprimee.Fait || !reste.StartsWith("0|", StringComparison.Ordinal) || reste == "0|0" || encore.Fait)
+            return new(true, false, $"Supprimer l'audience : « {supprimee.Message} », reste {reste} ; rejoué : « {encore.Message} »");
+
         return vue.Mode == "serveur" && lue is { Chambre: "Chambre de la sonde 39", Section: "Section A de la sonde 39", Publique: true, Web: true, NbAffaires: 0 }
                && enBase == $"{Chambre}|{Section}|{Classement}"
             ? new(true, true, $"Créer l'audience fait (« {r.Message} »), relue par le pont : {lue.Date} {lue.Heure}, {lue.Type}, {lue.Chambre}, " +
-                              $"{lue.Section} ; jumeaux refusés sans écriture (chambre exigée, doublon)")
+                              $"{lue.Section} ; jumeaux refusés sans écriture (chambre exigée, doublon) ; une seconde modifiée puis supprimée")
             : new(true, false, $"Créer l'audience rendu fait (n°{id}), mais relue : {vue.Mode}, "
                                + (lue is null ? "absente des audiences à venir" : $"« {lue.Chambre} / {lue.Section} / web {lue.Web} »") + $", base « {enBase} »");
     }

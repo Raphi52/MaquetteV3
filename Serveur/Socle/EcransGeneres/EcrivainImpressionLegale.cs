@@ -29,8 +29,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (Editions\MinutesAudience.cs, DemandeMinuteAsync) ; « Visualiser » la fait assembler par le Word du poste (MaquettesV3).
 /// Traces : famille « affaire », « a modifie », l'etat de redaction et le numero d'expertise avant et apres.
 ///
-/// NON REPRIS (nomme) : les autres editions de l'impression legale (lettres de notification, grosses, copies, expeditions des destinataires,
-/// DocumentREDA.cs:1913-) ; aucune imprimante n'est appelee (REDA_IMPRIMANTE_IMPLEG est seulement ecrit sur la minute, l'imprimante choisie a l'ecran ne
+///   - LES LETTRES, GROSSES, COPIES ET EXPEDITIONS de ses destinataires (EditionsLegalesV2, lot 21 du plan-9ec7f16d, 23/12/2026).
+/// NON REPRIS (nomme) : aucune imprimante n'est appelee (REDA_IMPRIMANTE_IMPLEG est seulement ecrit sur la minute, l'imprimante choisie a l'ecran ne
 /// l'est pas) ; la regeneration des depens (case « dépens », :315-328) ; la creation d'une mesure absente (AddMesure, :411-415 -- « code à
 /// laisser temporairement ») : sans mesure, pas d'expertise a numeroter ; l'ecran recapitulatif des expertises (ETP_RECAP) : le message les donne.
 /// </summary>
@@ -84,7 +84,7 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
         // processus par audience, avec SES demandes d'instance et SES minutes, sans melange.
         var demandes = new List<string>();
         var idsProcessus = new List<int>();
-        int minutes = 0, imprimees = 0;
+        var legales = new EditionsLegalesV2.Bilan(0, 0, 0);
         foreach (var audience in decisions.GroupBy(d => d.IdAudience))
         {
             // Les demandes (en tete du fichier) : celle du processus d'abord (RIG v2 la cree a l'ouverture : son numero precede ceux des instances).
@@ -111,14 +111,7 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
             // Les minutes (ImpressionREDA.TraiterImpression(ImpressionLegaleEnMasse), :367) : une demande d'edition JGTM par decision, sur la demande
             // du processus de SON audience, comme RIG v2 la cree et la garde (MinutesAudience.DemandeMinuteAsync).
             foreach (var d in audience)
-            {
-                var minute = await Editions.MinutesAudience.DemandeMinuteAsync(geste.Base, geste.Transaction, d.Id, ct);
-                if (!minute.Garder) continue;
-                await EditionsV2.DemandeEditionAsync(geste, idProcessus, EditionsV2.SansParametre(minute.Libelle, "REDA_EDITION"), minute.Libelle,
-                    "DECISION_JUD", EditionsV2.Texte(d.Id), null, minute.Imprimante, ct, minute.Colonnes);
-                minutes++;
-                if (minute.Imprimer) imprimees++;
-            }
+                legales += await EditionsLegalesV2.PoserAsync(geste, idProcessus, numeroProcessus!, d.Id, avecEvenements: false, ct);
         }
 
         var nombre = decisions.Count;
@@ -126,9 +119,8 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
             + (expertises.Count == 0 ? "" : $" ; {string.Join(", ", expertises)}")
             + (idsProcessus.Count > 1 ? $" ; {idsProcessus.Count} audiences, une demande du processus chacune" : "")
             + $" ; demandes {string.Join(", ", demandes)} validées"
-            + (minutes == 0 ? " ; aucune minute à imprimer (réglage REDA_MINUTE_IMPLEG du greffe)"
-               : $" ; {minutes} minute{(minutes > 1 ? "s" : "")} au tableau des éditions, {imprimees} à imprimer")
-            + ". Aucune imprimante n'est appelée : « Visualiser » fait assembler la minute par le Word du poste.";
+            + $" ; {legales.Phrase}"
+            + ". Aucune imprimante n'est appelée : « Visualiser » fait assembler chacune par le Word du poste.";
         // Le tableau des editions apres la validation (OPE_IMPLEG.cs:367-404 : ParametreEdition.ListeDemandesEdition), celles de la demande du
         // processus : chaque minute y porte « Visualiser » (MaquettesV3).
         return new IssueGeste.Fait(message, [.. traces], [.. decisions.Select(d => d.Id.ToString(CultureInfo.InvariantCulture))])

@@ -171,7 +171,7 @@ static class Blocs
     /// FrmComptabilisation.frm:464, Format(…, "DD-MM-YYYY")), {J-1:tiret}. Un second decalage, en jours, suit le premier : {D-1+5} = le 6 du mois
     /// precedent (« DATEADD(DAY, 5, @mois) » d'un jeu, que ni {J-n} ni {R+n} ne disent tous les mois).</summary>
     public static string Dates(string ligne, DateTime jour) => Regex.Replace(
-        ligne.Replace("{QUANTIEME}", $"{jour:yy}{jour.DayOfYear:000}", StringComparison.Ordinal), @"\{([JMADFR])([+-]\d+)([+-]\d+)?(:iso|:tiret)?\}", m =>
+        ligne.Replace("{QUANTIEME}", $"{jour:yy}{jour.DayOfYear:000}", StringComparison.Ordinal), @"\{([JMADFR])([+-]\d+)([+-]\d+)?(:iso|:tiret|:saisie)?\}", m =>
     {
         var n = int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
         var mois = new DateTime(jour.Year, jour.Month, 1).AddMonths(n);
@@ -184,6 +184,8 @@ static class Blocs
         return m.Groups[4].Value switch
         {
             ":iso" => date.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture),
+            // Le format d'un champ date de saisie, celui d'une proposition.
+            ":saisie" => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             ":tiret" => date.ToString("dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture),
             _ => FormeLigne.Date(date),
         };

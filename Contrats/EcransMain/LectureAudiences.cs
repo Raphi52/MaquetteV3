@@ -12,7 +12,15 @@ public static class RoutesAudiences
 /// <summary>Une audience a venir : date, heure, type (libelle), chambre et section (libelles), publique, non disponible sur le web,
 /// nombre d'affaires au role.</summary>
 public sealed record AudienceProgrammeeLue(DateTime? Date, string Heure, string Type, string Chambre, string Section, bool Publique,
-                                           bool NonDisponibleWeb, int Affaires);
+                                           bool NonDisponibleWeb, int Affaires)
+{
+    /// <summary>L'audience et ses codes : ce que « Modifier » et « Supprimer » visent et reprennent.</summary>
+    public int Id { get; init; }
+    public string CodeType { get; init; } = "";
+    public string CodeChambre { get; init; } = "";
+    public string CodeSection { get; init; } = "";
+    public string Classements { get; init; } = "";
+}
 
 /// <summary>Les audiences a venir (au plus le plafond), leur total, et les listes de saisie de la creation : types d'audience,
 /// chambres, sections, types de classement.</summary>

@@ -29,7 +29,7 @@ public static class LectureAudiences
     public const int Plafond = 200;
 
     private const string Requete = """
-        SELECT TOP (@plafond) a.DateAudience, a.Heure, COALESCE(t.Libelle, a.TypeAudience) AS Type,
+        SELECT TOP (@plafond) a.Id, a.TypeAudience, a.Chambre AS CodeChambre, a.Section AS CodeSection, a.TypesClassementAdmis, a.DateAudience, a.Heure, COALESCE(t.Libelle, a.TypeAudience) AS Type,
                COALESCE(ch.Libelle, a.Chambre) AS Chambre, COALESCE(se.Libelle, a.Section) AS Section,
                CONVERT(bit, ISNULL(a.EstPublique, 0)) AS Publique, CONVERT(bit, ISNULL(a.EstNonDisponibleWeb, 0)) AS NonDisponibleWeb,
                (SELECT COUNT(*) FROM pcol.AppelAffaire AS aa WHERE aa.IdAudience = a.Id) AS Affaires, COUNT(*) OVER () AS Total
@@ -53,7 +53,11 @@ public static class LectureAudiences
                 total = Convert.ToInt32(lu["Total"], CultureInfo.InvariantCulture);
                 lignes.Add(new AudienceProgrammeeLue(lu["DateAudience"] as DateTime?, Chaine(lu, "Heure"), Chaine(lu, "Type"), Chaine(lu, "Chambre"),
                     Chaine(lu, "Section"), lu["Publique"] is true, lu["NonDisponibleWeb"] is true,
-                    Convert.ToInt32(lu["Affaires"], CultureInfo.InvariantCulture)));
+                    Convert.ToInt32(lu["Affaires"], CultureInfo.InvariantCulture))
+                {
+                    Id = Convert.ToInt32(lu["Id"], CultureInfo.InvariantCulture), CodeType = Chaine(lu, "TypeAudience"), CodeChambre = Chaine(lu, "CodeChambre"),
+                    CodeSection = Chaine(lu, "CodeSection"), Classements = Chaine(lu, "TypesClassementAdmis"),
+                });
             }
         var options = new List<OptionAudience>();
         var types = await ListeAsync(baseGreffe, OptionAudience.Types, ListeDeCodes.ChoixSql("pcol.TypeAudience", "EstAudience = 1"), options, ct);

@@ -61,6 +61,8 @@ INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_OR
     (7201945, 7201909, 1, DATEADD(day, -383, @aujourdhui), DATEADD(day, -383, @aujourdhui), ''ILSANS20'', ''3'', ''3'', ''2'', ''2507250005'', 7201917, 7201918);',
     N'@aujourdhui datetime', @aujourdhui;
 EXEC sp_executesql N'
+-- La décision d''expertise porte une grosse supplémentaire (EditionsLegalesV2 : « 1 ») : sa minute, cette grosse à imprimer, et la copie gardée non imprimée.
+UPDATE v2.TYPE_DECISION SET R_TYPEDECISI_SUPPLEMENT_GROSSE = ''1'' WHERE R_TYPEDECISI_VALEUR = ''ILEXP20'';
 INSERT INTO v2.MESURE (MSINS_ID_MSINS, MSINS_ID_INSTN, MSINS_ID_DCJDC, MSINS_NUM_MESURE) VALUES (2000799, 7201906, 7201943, NULL);
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''JMEXP'' AND Annee = 1991)
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''JMEXP'', 1991, ''ALC'', 4, ''X'', 5, 1);';

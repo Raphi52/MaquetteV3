@@ -121,11 +121,19 @@ internal static class EditionsEvenement
             if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } di) di.ParDefaut = "1";
             else e.Destinataires.Add(new EditionsEvenementV2.Destinataire { ParDefaut = "1" });
 
+        // GenererLesNumeros (DemandeEdition.cs:1494-1530) : « role repertoire » pour une source INSTANCE ; pour l'evenement, le numero de sa PC et de sa prevention entre les
+        // deux (RIG_DEV : « 2025F01629 2025RJ0280 2025013051 » sur les MJUDS, EPENATTENTE et ORDOSIGN d'une instance de procedure).
         var numeros = repertoire is null ? role : $"{role} {repertoire}";
+        var procedure = avecPcOuPrevention ? await NumeroProcedureAsync(geste, idInstance, ct) : "";
+        var numerosEvenement = procedure.Length == 0 ? numeros : string.Join(" ", new[] { role, procedure, repertoire }.Where(n => !string.IsNullOrEmpty(n)));
         var editions = new List<string>();
         foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions))
         {
-            await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, numeros, e, ct);
+            // Le tableau des editions les enregistre toutes groupables, quel que soit le reglage (GROUPAGE_AUTOMATIQUE="0" sur 780 des 946 reglages ; RIG_DEV, editions
+            // d'origine de 2025-2026 : 1 sur les 51 des MJUDS, 76 des EPENATTENTE, 31 des OPE, 29 des MJUD).
+            e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
+            await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande,
+                e.Parametres.GetValueOrDefault("CODE_ENTITE_SOURCE") == "INSTANCE" ? numeros : numerosEvenement, e, ct);
             editions.Add($"« {e.Libelle} » → {(e.Cible!.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : e.Cible.Libelle)}");
         }
         var notification = calcul.Editions.LastOrDefault(e => e.TypeDocument == "NOTIF")?.Destinataires.FirstOrDefault(d => d.ParDefaut == "1");
@@ -192,6 +200,7 @@ internal static class EditionsEvenement
             if (await demande() is not { } d) return Bilan.Vide;
             foreach (var e in decoupees)
             {
+                e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;                                    // comme CreerAsync : le tableau des editions les groupe toutes
                 await EditionsEvenementV2.EcrireParDestinataireAsync(geste, d.Id, d.Numero, role, e, ct);
                 editions.Add($"« {e.Libelle} » → {(e.Cible!.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : e.Cible.Libelle)}");
             }
@@ -210,6 +219,17 @@ internal static class EditionsEvenement
         if (nonRepris.Count > 0)
             texte.Append($" Éditions non reprises par la V3 : {string.Join(" ; ", nonRepris)}.");
         return texte.ToString();
+    }
+
+    /// <summary>Le numero de la procedure collective puis de la prevention de l'instance, « » sans elles (ou dans une base de banc qui n'a pas leurs numeros).</summary>
+    private static async Task<string> NumeroProcedureAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+    {
+        var numeros = new List<string>();
+        foreach (var (lien, table, cle, numero) in new[] { ("INSTN_ID_PRCLL", "v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_NUM_PC"), ("INSTN_ID_PREVE", "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV") })
+            if ((await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains(lien) && (await RelancesRsurv.ColonnesAsync(geste, table, ct)).Contains(numero)
+                && await RelancesRsurv.Scalaire(geste, $"SELECT p.{numero} FROM v2.INSTANCE AS i JOIN {table} AS p ON p.{cle} = i.{lien} WHERE i.INSTN_ID_INSTN = @i", ct,
+                    new SqlParameter("@i", idInstance)) is string { Length: > 0 } n) numeros.Add(n.Trim());
+        return string.Join(" ", numeros);
     }
 
     // ------------------------------------------------------------------ L'OPPOSITION EXTERIEURE (condition IE)

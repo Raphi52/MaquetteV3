@@ -52,6 +52,12 @@ export interface AudienceLigne {
   publique: boolean
   web: boolean
   nbAffaires: number
+  /** L'audience de la base et ses codes (absents de la demonstration) : ce que « Modifier » et « Supprimer » visent. */
+  id?: number
+  codeType?: string
+  codeChambre?: string
+  codeSection?: string
+  classements?: string[]
 }
 
 /** Ce que le pont rend (Pont/EcranAudiences.cs, VueAudiences). */
@@ -189,6 +195,38 @@ export function EcranAudiences() {
     changer({ admis: s })
   }
 
+  // L'audience en cours de modification : ses valeurs remplissent le panneau de saisie, « Enregistrer la modification » remplace « Creer ».
+  const [modifiee, setModifiee] = useState<{ id: number; nom: string } | null>(null)
+  const [aSupprimer, setASupprimer] = useState<number | null>(null)
+  const nomDe = (a: AudienceLigne) => `${dateCourte(a.date)} ${a.heure}`
+
+  function modifier(a: AudienceLigne) {
+    setSaisie({ date: a.date, heureTexte: a.heure, heure: a.heure, type: a.codeType ?? '', chambre: a.codeChambre ?? '', section: a.codeSection ?? '',
+      publique: a.publique, nonWeb: !a.web, admis: new Set(a.classements ?? []) })
+    setModifiee({ id: a.id ?? 0, nom: nomDe(a) })
+    setAnnonce(null)
+    rouvrirCriteres()
+  }
+
+  function quitterModification() {
+    setModifiee(null)
+    setSaisie({})
+  }
+
+  async function supprimer(a: AudienceLigne) {
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatGesteVue>('EcranAudiences.Supprimer', a.id ?? 0)
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) { setOuverte(null); setVue(await appeler<VueAudiences>('EcranAudiences.Vue')) }
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setASupprimer(null)
+      setEnvoi(false)
+    }
+  }
+
   /** Le geste : ecrit par le serveur (controles de RIG v2) ; fait, la liste relit la base. Sans serveur : rien n'est enregistre. */
   async function creer() {
     if (vue?.mode !== 'serveur') {
@@ -197,12 +235,14 @@ export function EcranAudiences() {
     }
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranAudiences.Creer', {
+      const envoyee = {
         date: dateAudience, heure, type: typeAudience, chambre, section,
         classements: Classements.filter((c) => admis.has(c.valeur)).map((c) => c.valeur), publique, nonDisponibleWeb: nonWeb,
-      })
+      }
+      const r = modifiee ? await appeler<ResultatGesteVue>('EcranAudiences.Modifier', modifiee.id, envoyee)
+        : await appeler<ResultatGesteVue>('EcranAudiences.Creer', envoyee)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) { finirSaisie(); setVue(await appeler<VueAudiences>('EcranAudiences.Vue')) }
+      if (r.fait) { if (modifiee) quitterModification(); setOuverte(null); finirSaisie(); setVue(await appeler<VueAudiences>('EcranAudiences.Vue')) }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -232,7 +272,7 @@ export function EcranAudiences() {
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Creation d'une audience</div>
+        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>{modifiee ? `Modification de l'audience du ${modifiee.nom}` : "Creation d'une audience"}</div>
 
         <ZoneSaisir titre="Creation d'une audience" nombre={7 + Classements.length}>
           <label className="rig-saisie-champ">
@@ -298,7 +338,10 @@ export function EcranAudiences() {
         )}
 
         <div className="rig-criteres__actions">
-          <button className="rig-bouton rig-bouton--fort" onClick={() => void creer()} disabled={envoi}>Creer l'audience</button>
+          <button className="rig-bouton rig-bouton--fort" onClick={() => void creer()} disabled={envoi}>
+            {modifiee ? 'Enregistrer la modification' : "Creer l'audience"}
+          </button>
+          {modifiee && <button className="rig-bouton" onClick={quitterModification} disabled={envoi}>Annuler</button>}
         </div>
         <Annonce texte={annonce} />
         <span className={`rig-etat rig-etat--${mailActif ? 'ok' : 'attente'}`}>
@@ -356,7 +399,19 @@ export function EcranAudiences() {
                                  colonnes={NbColonnes} champs={[
                       { libelle: 'Section', valeur: a.section },
                       { libelle: 'Publiee sur le web', valeur: a.web ? 'oui' : '' },
-                    ]} />
+                    ]}>
+                      {vue?.mode === 'serveur' && a.id ? (
+                        <div className="rig-criteres__actions">
+                          <button className="rig-bouton" onClick={() => modifier(a)} disabled={envoi}>Modifier</button>{' '}
+                          {aSupprimer === a.id
+                            ? <>
+                                <button className="rig-bouton rig-bouton--fort" onClick={() => void supprimer(a)} disabled={envoi}>Confirmer la suppression</button>{' '}
+                                <button className="rig-bouton" onClick={() => setASupprimer(null)} disabled={envoi}>Garder l'audience</button>
+                              </>
+                            : <button className="rig-bouton" onClick={() => setASupprimer(a.id ?? null)} disabled={envoi}>Supprimer</button>}
+                        </div>
+                      ) : null}
+                    </LigneDetail>
                   )}
                   </Fragment>
                 )
