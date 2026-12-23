@@ -78,39 +78,33 @@ ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fa
 
 ## Une saisie commencée ne se perd pas
 
-Demande du 22/12/2026 (conv-3074) : un agent qui commence à remplir un écran, le quitte et y revient retrouve tout.
-Le mécanisme est commun (`src/brouillons.tsx`, `src/plan/ecransGardes.ts`, `src/plan/Procedure.tsx`,
-`Pont/PlanTravailSaisies.cs`) ; un écran neuf n'a **rien à déclarer** s'il suit ces règles, sauf pour survivre à la fermeture
-du programme (« Convertir un écran fait main »).
+Demande du 22/12/2026 (conv-3074) : un agent qui commence à remplir un écran, le quitte, ferme le programme ou change de serveur
+RDS retrouve l'écran **rempli**, avec la date de sa saisie et « Repartir à vide ». Le mécanisme est commun (`src/brouillons.tsx`,
+`src/saisies.ts`, `src/plan/ecransGardes.ts`, `Pont/SaisiesServeur.cs`) ; un écran range ce que l'agent remplit par `useBrouillon`.
 
-- **L'écran entier reste monté, caché**, tant que sa saisie n'est pas finie : onglet fermé, ouvert pour une autre
-  affaire. Rouvert, il revient tel quel et propose « Repartir à vide ». Sans saisie, il est reconstruit et relit la base.
-- **Ce qui compte comme une saisie** : un champ touché, hors recherche et critères (`.rig-criteres`, `.rig-lm-tete`…).
-  Une zone « À saisir » compte toujours. Un champ écrit aussitôt dans la base se met sous `data-hors-saisie`.
-- **Ce qui la finit** : une écriture qui rend un `ResultatGeste` « fait » (vue passer par `suivreAppels`, `src/pont.ts`),
-  des champs vidés, « Annuler ». Une écriture qui rend autre chose appelle `useFinDeSaisie()` ; un écran à session
-  dit lequel de ses gestes a enregistré (`finit`, `PontDeSession`).
-- **Une fiche parmi d'autres dans le même écran** (client, décision, ligne) : sa saisie se range **par objet**, avec
-  `useBrouillon('client ' + id, {})` à la place de `useState`, et la zone porte `data-saisie-tenue`. N'y garde que les
-  champs **changés**, posés sur la fiche relue : garder toute la fiche réécrirait ce qu'un collègue a corrigé entre-temps.
-  Modèle : `formes/FormeFiche.tsx`.
-- **Les fenêtres** : un onglet sorti a sa propre page. La saisie d'un écran **converti** (ci-dessous) l'y suit. Celle d'un
-  écran qui ne l'est pas n'y passerait pas : son onglet ne sort donc pas (la page dit pourquoi), et la fenêtre qui en porte
-  une se cache au lieu de se fermer ; son onglet la ramène. Une affaire sort toujours : tout ce qu'on y commence est gardé.
-- **Une affaire et ce qui se pose dessus** : le Fil et la phrase de « Signaler un défaut » ont leur saisie, une par affaire, même
-  sans onglet (`src/plan/saisiesAnnexes.ts`). La fiche d'informations, « Écrire un courrier », « Envoyer par mail » et une tâche
-  vivent en C# : `Pont/SaisieTenue.cs` les range au même endroit (`Pont/PlanTravailSaisies.cs` dit lesquelles). Le bandeau et
-  « Repartir à vide » sont ceux de `src/plan/Reprise.tsx`. Fermer une de ces fenêtres garde sa saisie ; rien ne s'envoie seul.
-- **Le programme fermé, planté ou rouvert sur un autre serveur RDS** : la saisie d'un écran converti revient remplie, avec sa
-  date et « Repartir à vide ». Rien n'est écrit sur le disque : elle vit dans la base du greffe (`soc.SaisieEnCours`), une
-  ligne par agent, écran et contexte. La page la dépose à chaque changement (`src/saisies.ts`), `Pont/SaisiesServeur.cs` fait
-  foi entre les fenêtres et l'envoie une seconde plus tard, tout de suite si elle est finie, et à la fermeture. Un plantage
-  perd donc une seconde de frappe au plus. Sans serveur, ou en panne, l'application marche comme avant.
+- **Un écran neuf est gardé ou déclaré.** `src/saisiesGardees.test.ts` rougit sur un écran de l'aiguillage qui n'est ni converti
+  (ci-dessous) ni déclaré sans saisie avec sa raison, et sur un champ tenu par `useState` qui n'est pas déclaré comme critère. La
+  page ne regarde plus les champs d'elle-même : ce qui n'est pas rangé se perd. Un écran générique n'a rien à faire, sa forme garde.
+- **Quitter l'écran** (onglet fermé, ouvert pour une autre affaire) : il reste monté, caché, et revient tel quel. Sans saisie, il
+  est reconstruit et relit la base.
+- **Fermer, planter, changer de serveur** : la saisie vit dans la base du greffe (`soc.SaisieEnCours`), une ligne par agent, écran
+  et contexte ; rien sur le disque du poste. La page la dépose à chaque changement, `Pont/SaisiesServeur.cs` fait foi entre les
+  fenêtres et l'envoie une seconde plus tard, tout de suite si elle est finie, et à la fermeture. Un plantage perd donc une seconde
+  de frappe au plus. Serveur coupé : l'agent continue, tout part à son retour. Sans serveur, l'application marche comme avant.
+- **Ce qui la finit** : une écriture qui rend un `ResultatGeste` « fait » (vue passer par `suivreAppels`, `src/pont.ts`), des
+  champs vidés, « Repartir à vide » ; sinon le ménage, 30 jours sans changement. Une écriture qui rend autre chose appelle
+  `useFinDeSaisie()` ; un écran à session dit lequel de ses gestes a enregistré (`finit`, `PontDeSession`).
+- **Une fiche parmi d'autres dans le même écran** : sa saisie se range **par objet** (`useBrouillon('client ' + id, {})`). Si
+  l'objet disparaît par un geste de l'écran (supprimé par lot), `useOublierBrouillon()` efface la sienne.
+- **Les fenêtres** : un onglet sorti a sa propre page, la saisie l'y suit. Seule reste un fichier joint : l'onglet ne sort pas, la
+  page dit pourquoi, et la fenêtre qui en porte un se cache au lieu de se fermer.
+- **Une affaire et ce qui se pose dessus** : le Fil et « Signaler un défaut » ont leur saisie, même sans onglet
+  (`src/plan/saisiesAnnexes.ts`) ; Jarvitel, par `src/saisieAPart.ts`. La fiche d'informations, « Écrire un courrier », « Envoyer
+  par mail » et une tâche vivent en C# (`Pont/SaisieTenue.cs`). Fermer une de ces fenêtres garde sa saisie ; rien ne s'envoie seul.
 
 ### Convertir un écran fait main
 
-Un écran qui n'est pas converti ne dépose rien ; celui qui emploie déjà `useBrouillon` le dit par `{ pasEncoreGarde: true }`, à
-retirer en le convertissant. Deux crochets de `src/brouillons.tsx` prennent la place de `useState` :
+Deux crochets de `src/brouillons.tsx` prennent la place de `useState` :
 
 - `useBrouillon(cle, depart)` : ce que l'agent **remplit**. C'est lui qui commence la saisie ;
 - `useRepere(cle, depart)` : **où il en était** (fiche ouverte, étape, onglet, critères). Gardé avec la saisie, il ne la
@@ -126,7 +120,7 @@ export function EcranArrivee() {
 }
 ```
 
-- **`data-saisie-tenue` sur la racine**, une fois TOUS les champs passés par `useBrouillon` : la page ne les suit plus.
+- **`data-saisie-tenue` sur la racine**, une fois TOUS les champs passés par `useBrouillon` : c'est ce que le contrôle cherche.
 - **Départ vide** (`{}`, `''`, `[]`, `null`) : une valeur vide n'est pas une saisie. Un champ prérempli (date du jour, client) se
   calcule à l'affichage (`saisie.date ?? aujourdHui`) ; un effet qui le poserait à la réponse du serveur écraserait ce qui revient.
 - **Que des identifiants et des champs changés** : ni la fiche lue, ni un compte rendu. Un champ remis à sa valeur lue se retire
@@ -138,17 +132,14 @@ export function EcranArrivee() {
   `if (rouges.retenir(choix, setAnnonce)) return` (`useErreurs`). Modèle : `EcranActeurs.tsx`.
 - **Valeurs** : JSON, plus `Set`, `Map`, `Date`. Le reste (fichier, élément de page) est écarté, et l'écran le dit à la reprise.
   Un fichier en texte (base64) ou un mot de passe se déclare : `{ jamaisGarde: (v) => ({ ...v, secret: '' }) }` (les formes :
-  `sansFichiers`).
+  `sansFichiers`), et `ecarte` donne la phrase dite à la reprise quand ce n'est pas une pièce jointe.
 - **La forme d'une valeur change ?** Une valeur gardée d'un autre genre que `depart` est écartée, et un écran qui casse dessus
   s'ouvre à vide en le disant. Quand `depart` vaut `null`, ou pour un contrôle plus fin : `{ lisible: (v) => … }`.
 - **Clé stable** d'un démarrage à l'autre : un identifiant de la base, jamais un rang ni un numéro de session.
 - Une écriture qui ne rend pas de `ResultatGeste` appelle `useFinDeSaisie()`, et l'écran vide ses brouillons (`setSaisie({})`).
 
-Le test type est dans `src/composants/SaisieGardee.test.tsx` (« Le programme rouvert ») : remplir, `demarrer(...)` de nouveau, relire.
-
-**Piège mesuré.** Ne note jamais une frappe à la descente de l'évènement (`onInputCapture`) : React redessine avant la
-remontée et rend au champ sa valeur d'avant. Chaque lettre tapée disparaissait, seuls les espaces passaient, et vitest
-restait vert (jsdom enchaîne les deux temps sans redessiner). `SaisieGardee.test.tsx` surveille ce moment.
+Le test type : `src/test/programme-rouvert.tsx` (l'écran seul, fermé puis rouvert) ; l'application entière :
+`src/composants/SaisieGardee.test.tsx` (« Le programme rouvert »). Dans la vraie application : `.\verifier-copie.ps1 -Rouvrir`.
 
 ## Comment ça tient ensemble
 

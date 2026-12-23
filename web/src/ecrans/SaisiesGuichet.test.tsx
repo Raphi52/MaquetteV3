@@ -9,7 +9,7 @@ import { EcranFicheClient } from './EcranFicheClient'
 import { EcranRecommandes } from './EcranRecommandes'
 import { contexteDossier } from '../test/dossier'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
-import { monterAvecSaisie } from '../test/saisie-gardee'
+import { monterAvecSaisie } from '../test/programme-rouvert'
 
 // LES ECRANS DU GUICHET ET DE L'ARGENT REVIENNENT REMPLIS (lot 4 du plan « les saisies commencees survivent a la fermeture », 22/12/2026) :
 // saisir, fermer, rouvrir avec le seul contenu garde. La reponse de depart du serveur n'ecrase rien ; intacte, elle n'est pas une saisie.
