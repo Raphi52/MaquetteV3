@@ -90,7 +90,7 @@ public sealed class DomaineSurveillances : IDomaineEcrans
             // Les saisies de l'injonction ISURV (l'etape « Cabinet et decision » d'Injonctions comptes annuels et bénéficiaires,
             // InjonctionsIsurv.cs), au mot pres : « Injonctions » les passe a l'ecrivain de chaque surveillance cochee ; les relances
             // n'en lisent aucune (la recherche de leur ecran, criteres par defaut).
-            Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue"),
+            Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue"), Champ.Date("Date limite pour déposer"),
                           "Type du cabinet à créer"],
             // Une surveillance sans dossier a traiter (« A jour ») n'a rien a relancer ni a enjoindre ; les deux autres etats, si. Une
             // surveillance sans indicateur, ou a plusieurs (« < Erreur > » de RIG v2), est « En erreur », toujours cochable comme dans RIG v2
@@ -178,7 +178,7 @@ public sealed class DomaineSurveillances : IDomaineEcrans
             Recherche = "Rechercher une entreprise, un numéro de gestion, un SIREN…",
             Criteres = ["Surveillance", "Numéro de gestion ou SIREN"],
             Valider = "Générer les injonctions",
-            Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue"),
+            Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue"), Champ.Date("Date limite pour déposer"),
                           "Type du cabinet à créer"],
             Rang = 5,
             Etats = [.. EtatsEcran.Trois("À enjoindre", "À vérifier", "Enjoint"), new EtatEcran("Rejetee", "Bloqué", "rejetee")],
@@ -190,8 +190,8 @@ public sealed class DomaineSurveillances : IDomaineEcrans
                     "Surveillance", "Numéro de gestion"),
                 Marche("À vérifier", "Un dossier « À vérifier » n'est pas coché par RIG v2 : son motif est dans la ligne. Un dossier « Bloqué » ne s'enjoint pas : dirigeant ou adresse à compléter au registre d'abord.", false,
                     "Motif"),
-                Marche("Cabinet et décision", "Le cabinet de liquidation d'astreinte (à venir), le type de classement, puis le juge, le greffier et la date prévue de l'ordonnance. Juge, greffier et type de classement viennent du cabinet s'ils ne sont pas saisis.", true,
-                    "Cabinet", "Type de classement", "Juge", "Greffier", "Date prévue"),
+                Marche("Cabinet et décision", "Le cabinet de liquidation d'astreinte (à venir), le type de classement, puis le juge, le greffier, la date prévue de l'ordonnance et la date limite pour déposer (d'un à six mois, si le greffe la demande). Juge, greffier et type de classement viennent du cabinet s'ils ne sont pas saisis.", true,
+                    "Cabinet", "Type de classement", "Juge", "Greffier", "Date prévue", "Date limite pour déposer"),
                 Marche("Injonction", "Chaque dossier (chaque exercice pour les comptes annuels) reçoit son instance numérotée, ses parties, son ordonnance, sa facture ou son tarif, et la relance d'injonction.", true,
                     "Numéro de rôle", "Ordonnance"),
             ],
