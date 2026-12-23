@@ -498,11 +498,13 @@ erreur: Société › Forme juridique = La forme juridique « ZZZ » n'existe pa
 erreur: Société › Clôture de l'exercice = « 31/02 » n'est pas un jour de clôture : le jour et le mois (31/12).
 erreur: Établissements › Établissements modifiés = Ligne 1 : « 99999 » ne désigne pas un établissement ouvert du dossier et un seul : « principal » (vide), « siège », son NIC, ou sa voie. Ouverts : siège 00013 des Associés ; principal 00013 des Associés.
 ---
-# Un bénéficiaire effectif : un pourcentage va de 0 à 100 (jumeau : 60 %, Apres).
+# Un bénéficiaire effectif : un pourcentage va de 0 à 100, une nationalité est dans la liste (FK_Identite_Nationalite : sans ce refus, erreur 500).
+# Jumeau : 60 %, sans nationalité tapée (FRA), Apres.
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632000915
 valeur: Évènements › Date d'effet = 2026-12-01
-valeur: Bénéficiaires effectifs › Nouveaux bénéficiaires = [{"Nom": "Petit", "Prénoms": "Lea", "Voie": "2 rue Haute", "Code postal": "38000", "Commune": "Grenoble", "% du capital": "120"}]
+valeur: Bénéficiaires effectifs › Nouveaux bénéficiaires = [{"Nom": "Petit", "Prénoms": "Lea", "Voie": "2 rue Haute", "Code postal": "38000", "Commune": "Grenoble", "% du capital": "120"}, {"Nom": "Durand", "Prénoms": "Luc", "Nationalité": "ALG", "Voie": "3 rue Haute", "Code postal": "38000", "Commune": "Grenoble", "% du capital": "10"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 erreur: Bénéficiaires effectifs › Nouveaux bénéficiaires = Ligne 1 : un pourcentage est un nombre de 0 à 100.
+erreur: Bénéficiaires effectifs › Nouveaux bénéficiaires = Ligne 2 : « ALG » n'est pas une nationalité de la liste (FRA pour française).

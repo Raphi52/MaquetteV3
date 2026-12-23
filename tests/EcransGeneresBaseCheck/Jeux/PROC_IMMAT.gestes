@@ -333,7 +333,8 @@ message: Ligne 1 : « Domicile — commune » est obligatoire.
 erreur: Dirigeants › Autres dirigeants = Ligne 1 : « Domicile — commune » est obligatoire.
 ---
 # 6 bis. Les bénéficiaires effectifs en rouge (BEEFFECTIF, INFIDBEEFF et MODCTRLBE) : la date d'effet oubliée (1DT01, obligatoire), un
-#        dirigeant qui n'est pas saisi, un pourcentage au-delà de 100. Jumeau : bloc 8, ses deux dirigeants bénéficiaires à 50 %.
+#        dirigeant qui n'est pas saisi, un pourcentage au-delà de 100, une civilité hors de la liste (FK_Identite_Civilite : sans ce refus,
+#        erreur 500). Jumeau : bloc 8, ses deux dirigeants bénéficiaires à 50 %.
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001001
 valeur: Demande reçue › Date d'arrivée = 2026-11-30
@@ -366,12 +367,13 @@ valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Facturation › Client à facturer = L11DEPOT
-valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "3", "% du capital": "50", "% des droits de vote": "50"}, {"Civilité": "MR", "Nom": "OMEGA", "Prénoms": "Paul", "Date de naissance": "1985-04-12", "Lieu de naissance": "LYON", "Département de naissance": "69", "Nationalité": "FRA", "Voie": "8 rue des Associés", "Code postal": "69001", "Commune": "LYON", "% du capital": "40", "% des droits de vote": "140"}]
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "3", "% du capital": "50", "% des droits de vote": "50"}, {"Civilité": "MR", "Nom": "OMEGA", "Prénoms": "Paul", "Date de naissance": "1985-04-12", "Lieu de naissance": "LYON", "Département de naissance": "69", "Nationalité": "FRA", "Voie": "8 rue des Associés", "Code postal": "69001", "Commune": "LYON", "% du capital": "40", "% des droits de vote": "140"}, {"Civilité": "XX", "Nom": "OMEGA", "Prénoms": "Jean", "Voie": "8 rue des Associés", "Code postal": "69001", "Commune": "LYON", "% du capital": "10", "% des droits de vote": "10"}]
 resultat: refuse
-message: « Bénéficiaires effectifs › Date d'effet » est obligatoire ; Ligne 1 : aucun dirigeant n° 3 n'est saisi (2 dirigeants personnes physiques) ; Ligne 2 : le pourcentage des droits de vote « 140 » doit être un nombre de 0 à 100.
+message: « Bénéficiaires effectifs › Date d'effet » est obligatoire ; Ligne 1 : aucun dirigeant n° 3 n'est saisi (2 dirigeants personnes physiques) ; Ligne 2 : le pourcentage des droits de vote « 140 » doit être un nombre de 0 à 100 ; Ligne 3 : « XX » n'est pas une civilité de la liste (MR ou MME).
 erreur: Bénéficiaires effectifs › Date d'effet = « Bénéficiaires effectifs › Date d'effet » est obligatoire.
 erreur: Bénéficiaires effectifs › Bénéficiaires = Ligne 1 : aucun dirigeant n° 3 n'est saisi (2 dirigeants personnes physiques).
 erreur: Bénéficiaires effectifs › Bénéficiaires = Ligne 2 : le pourcentage des droits de vote « 140 » doit être un nombre de 0 à 100.
+erreur: Bénéficiaires effectifs › Bénéficiaires = Ligne 3 : « XX » n'est pas une civilité de la liste (MR ou MME).
 ---
 # 6 ter. Aucun bénéficiaire effectif : l'étape BEEFFECTIF est obligatoire dans le modèle B1_C (ETP_OBLIGATOIRE 1, une occurrence au moins).
 #        Jumeau : bloc 8.

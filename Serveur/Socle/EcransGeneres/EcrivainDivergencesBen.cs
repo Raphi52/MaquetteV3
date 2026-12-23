@@ -27,8 +27,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   1. au moins une ligne cochee ; le motif est l'un des trois (a defaut, « Terminé ») ;
 ///   2. chaque divergence existe et est OUVERTE (statut 0) -- une divergence traitee ou terminee n'est pas « terminable »
 ///      (_AllowTerminer, OPE_SIGNALEMENTS.cs:769-775) ;
-///   3. une divergence DEMATERIALISEE (une ligne DIVERGENCE_DEMAT : Divergence.IsDemat, Divergence.cs:198-201) ne se termine pas ici :
-///      RIG v2 ne le permet pas (_AllowTerminer) -- elle se clot par sa reponse au portail.
+///   3. une divergence DEMATERIALISEE ne se termine pas ici : RIG v2 ne le permet pas (_AllowTerminer) -- elle se clot par sa reponse au
+///      portail. RIG v2 la reconnait a son message recu (Divergence.IsDemat, Divergence.cs:198-201), la V3 a son origine « Signalement » :
+///      seule la reception du message l'ecrit, dans la meme transaction (BeDivergenceEdiEntrant.cs:741 et 1056 ; 288 pour 288 dans RIG_DEV).
 /// Traces : famille « dossier », « a modifie », le statut avant et apres ; la demande, famille « demande ».
 /// </summary>
 internal sealed class EcrivainDivergencesBen : IEcrivainEcran
@@ -106,10 +107,8 @@ internal sealed class EcrivainDivergencesBen : IEcrivainEcran
     /// dematerialisee ; null si elle n'existe pas.</summary>
     private static async Task<Lue?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        var demat = await DemandeClotureeV2.ColonneAsync(geste, "v2.DIVERGENCE_DEMAT", "DIVDMT_ID_DIVER", ct);
-        await using var r = await geste.LireAsync($"""
-            SELECT d.IdDossier, s.NumeroGestion, d.Demandeur, d.Statut,
-                   {(demat ? "CASE WHEN EXISTS (SELECT 1 FROM v2.DIVERGENCE_DEMAT AS m WHERE m.DIVDMT_ID_DIVER = d.Id) THEN 1 ELSE 0 END" : "0")} AS Demat
+        await using var r = await geste.LireAsync("""
+            SELECT d.IdDossier, s.NumeroGestion, d.Demandeur, d.Statut, CASE WHEN d.Origine = N'Signalement' THEN 1 ELSE 0 END AS Demat
             FROM rcs.Divergence AS d WITH (UPDLOCK) JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
             WHERE d.Id = @id
             """, ct, new SqlParameter("@id", id));

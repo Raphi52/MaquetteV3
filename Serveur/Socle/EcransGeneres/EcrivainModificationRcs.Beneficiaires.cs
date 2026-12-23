@@ -81,6 +81,7 @@ internal sealed partial class EcrivainModificationRcs
             DateTime? naissance = null, effetLigne = null;
             if (l[ChampNaissance].Length > 0 && ((naissance = ListeSaisie.Date(l[ChampNaissance])) is null || naissance >= jour)) { RougeLigne($"« {l[ChampNaissance]} » n'est pas une date de naissance (jj/mm/aaaa)."); return null; }
             if (l[ChampEffetBe].Length > 0 && ((effetLigne = ListeSaisie.Date(l[ChampEffetBe])) is null || effetLigne > jour)) { RougeLigne($"« {l[ChampEffetBe]} » n'est pas une date d'effet (jj/mm/aaaa) antérieure ou égale à la date du jour."); return null; }
+            if (nouveau && dirigeant is null && await PersonnesRcs.EtatCivilInconnuAsync(geste, l[ChampCivilite].ToUpperInvariant(), l[ChampPays].ToUpperInvariant(), l[ChampNationalite].ToUpperInvariant(), ct) is { } codeInconnu) { RougeLigne(codeInconnu); return null; }
             var adresse = l[ChampVoie].Length == 0 ? null : new AdresseSaisie("", "", l[ChampVoie], "", l[ChampCodePostal], l[ChampCommune]);
             return new BeneficiaireSaisi(l[ChampNom].ToUpperInvariant(), l[ChampPrenoms], NulSiVide(l[ChampCivilite].ToUpperInvariant()), NulSiVide(l[ChampNomUsage]), naissance, NulSiVide(l[ChampLieu]), NulSiVide(l[ChampDepartement]),
                 l[ChampPays] is { Length: > 0 } pays ? pays.ToUpperInvariant() : "FRA", l[ChampNationalite] is { Length: > 0 } nationalite ? nationalite.ToUpperInvariant() : "FRA", adresse, dirigeant?.Id, dirigeant?.IdAdresse, capital, votes, effetLigne, []);

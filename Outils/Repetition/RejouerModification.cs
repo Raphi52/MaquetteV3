@@ -84,7 +84,8 @@ internal static partial class RejouerFormalite
         }
         await ExecuterSqlAsync(v3, "IF SCHEMA_ID('rejeu') IS NULL EXEC ('CREATE SCHEMA rejeu')");
         foreach (var (table, _, _) in LignesNeuves)
-            await ExecuterSqlAsync(v3, $"IF OBJECT_ID('rejeu.{table}') IS NULL SELECT TOP (0) u.DossierRejoue, t.* INTO rejeu.{table} FROM (SELECT 1 AS DossierRejoue) AS u LEFT JOIN rcs.{table} AS t ON 1 = 0");
+            // fix-ok: la photo heritait du compteur automatique de Id (SELECT INTO le recopie), et l'INSERT qui la remplit etait refuse ; un UNION ALL ne le recopie pas.
+            await ExecuterSqlAsync(v3, $"IF OBJECT_ID('rejeu.{table}') IS NULL SELECT TOP (0) 1 AS DossierRejoue, t.* INTO rejeu.{table} FROM rcs.{table} AS t UNION ALL SELECT TOP (0) 1, t.* FROM rcs.{table} AS t");
         if ((await LireAsync(v3, "SELECT 1 AS n FROM rejeu.Dossier WHERE DossierRejoue = @s", ("@s", dossier))).Count == 0)
         {
             // Le dossier en dernier : une photo coupee en route se reprend.

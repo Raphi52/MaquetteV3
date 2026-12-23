@@ -1027,6 +1027,11 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                 RougeBe($"le code postal « {l[ChampCodePostal]} » doit compter cinq chiffres.");
                 continue;
             }
+            if (rang is null && await PersonnesRcs.EtatCivilInconnuAsync(geste, l[ChampCivilite].ToUpperInvariant(), l[ChampPays].ToUpperInvariant(), l[ChampNationalite].ToUpperInvariant(), ct) is { } codeInconnuBe)
+            {
+                RougeBe(codeInconnuBe);
+                continue;
+            }
             beneficiaires.Add(rang is { } rangDirigeant
                 ? new Beneficiaire(rangDirigeant - 1, null, "", "", null, null, null, "FRA", null, null, null, capitalBe, votesBe)
                 : new Beneficiaire(null, NulSiVide(l[ChampCivilite].ToUpperInvariant()), l[ChampNom].ToUpperInvariant(), l[ChampPrenoms], naissanceBe, NulSiVide(l[ChampLieu]),
@@ -2466,7 +2471,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         return new AdresseReprise(null, null, lignes[0], lignes.Length > 2 ? string.Join(" ", lignes[1..^1]) : null, lignes[^1][..5], lignes[^1][5..].Trim());
     }
 
-    /// <summary>La ligne BEN_EFFEC_MODAL_CTRL d'un beneficiaire : son total et ses parts, chacune dans sa colonne (sans l'identifiant du beneficiaire).</summary>
+    /// <summary>Ce qu'un beneficiaire detient, en colonnes de rcs.BeneficiaireEffectif : son total et ses parts, chacune dans la sienne.</summary>
     internal static Dictionary<string, object?> LigneModalites(double? capitalTotal, double? votesTotal, IReadOnlyList<Detention> parts)
     {
         // La pleine propriete directe est le total moins les parts saisies (aucune n'est comptee deux fois) ; vide quand il n'en reste
