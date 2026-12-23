@@ -29,6 +29,7 @@
     <Compile Include="Inpi.cs" />
     <Compile Include="Judiciaire.cs" />
     <Compile Include="JudiciaireTribunal.cs" />
+    <Compile Include="JudiciaireAnnonces.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />

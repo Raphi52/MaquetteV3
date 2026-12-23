@@ -94,6 +94,7 @@ internal static partial class BancJudiciaire
         await PreparerAsync(b, baseGreffe.Nom);
         if (seul is null or "avocats") await AvocatsAsync(b, racine, sourcesV2, exiger);
         if (seul is null or "tribunal") await TribunalDigitalAsync(b, exiger);
+        if (seul is null or "annonces") await AnnoncesLegalesAsync(b, racine, sourcesV2, exiger);
     }
 
     /// <summary>La numerotation, l'agent de l'EDI et le catalogue ; les cles etrangeres du modele neuf ne gardent pas ce jeu partiel.</summary>

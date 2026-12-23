@@ -46,6 +46,10 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<EchangeTribunalDigital>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeTribunalDigital>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeTribunalDigital>());
+        // Les annonces legales des procedures (lot 17 du plan-9ec7f16d, AnnoncesLegales.cs).
+        services.AddSingleton<EchangeAnnoncesLegales>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeAnnoncesLegales>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeAnnoncesLegales>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }
