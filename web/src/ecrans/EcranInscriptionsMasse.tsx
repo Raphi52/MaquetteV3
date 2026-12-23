@@ -8,7 +8,7 @@
 // LA SAISIE COMMENCEE est gardee par inscription (useBrouillon), l'endroit ou l'agent en etait aussi (useRepere).
 import { useEffect, useRef, useState } from 'react'
 import { useBrouillon, useBrouillonCommence, useRepere } from '../brouillons'
-import { EnCours, HabitDesListes, PointEtat } from '../composants/ListeModerne'
+import { EnCours, PointEtat } from '../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue } from '../plan/types'
 import { FormeFile } from './formes/FormeFile'
 import {
@@ -24,11 +24,7 @@ const tableau = (fiche: FicheVue | null, section: string, libelle: string): stri
 
 export function EcranInscriptionsMasse({ descripteur: d }: { descripteur: DescripteurEcranVue }) {
   const [ouvert, ouvrir] = useRepere<string | null>('lot ouvert', null)
-  return (
-    <HabitDesListes.Provider value="rig-panneau">
-      {ouvert === null ? <FormeFile d={d} ouvrirLigne={(l) => { if (l.id) ouvrir(l.id) }} /> : <LotOuvert key={ouvert} d={d} id={ouvert} ouvrir={ouvrir} />}
-    </HabitDesListes.Provider>
-  )
+  return ouvert === null ? <FormeFile d={d} ouvrirLigne={(l) => { if (l.id) ouvrir(l.id) }} /> : <LotOuvert key={ouvert} d={d} id={ouvert} ouvrir={ouvrir} />
 }
 
 function LotOuvert({ d, id, ouvrir }: { d: DescripteurEcranVue; id: string; ouvrir: (id: string | null) => void }) {

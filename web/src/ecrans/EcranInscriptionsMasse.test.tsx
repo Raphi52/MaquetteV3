@@ -2,7 +2,7 @@
 // ce que l'agent a saisi ; corrigee, elle s'enregistre et l'ecran passe a la suivante ; la derniere decidee, le lot se valide. Le faux pont joue le serveur.
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
-import { EcranInscriptionsMasse } from './EcranInscriptionsMasse'
+import { EcranGenere } from './EcranGenere'
 import type { ChampEcranVue, DescripteurEcranVue, TypeChampVue } from '../plan/types'
 import { SaisieCourante, SaisieDeLEcran } from '../brouillons'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
@@ -64,7 +64,7 @@ const gestes = (pont: ReturnType<typeof installerFauxPont>) => pont.appels.mock.
 
 async function ouvrir(refus: Parameters<typeof lot>[0]) {
   const serveur = lot(refus)
-  const vue = render(<SaisieCourante.Provider value={new SaisieDeLEcran()}><EcranInscriptionsMasse descripteur={descripteur} /></SaisieCourante.Provider>)
+  const vue = render(<SaisieCourante.Provider value={new SaisieDeLEcran()}><EcranGenere descripteur={descripteur} /></SaisieCourante.Provider>)
   await waitFor(() => expect(vue.container.querySelector('.rig-lm-identite__nom')).not.toBeNull())
   fireEvent.click(vue.container.querySelector('.rig-lm-identite__nom')!)
   await vue.findByRole('heading', { name: 'DEBITEUR I1' })

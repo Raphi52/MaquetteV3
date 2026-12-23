@@ -44,7 +44,7 @@ import { Resultats } from './Resultats'
 import { ChoixMode, ModeParLot } from './SaisieParLot'
 import { AvisCroises, enErreurs, estCroise, useVus, type ChoixCroises } from './entreTemps'
 import {
-  DossierDeLEcran, SAISIES, Annonce, aCorriger, champLu, cleChamp, controlerSections, deLaBase, enClair, erreursDeChamps, etatDe, figee, masque, memeValeur, refus, sansFichiers, teinteEtat, useAnnonce,
+  DossierDeLEcran, SAISIES, Annonce, aCorriger, champLu, cleChamp, controlerSections, deLaBase, decideSansValider, enClair, erreursDeChamps, etatDe, figee, masque, memeValeur, refus, sansFichiers, teinteEtat, useAnnonce,
   useErreurs, useFiche, useFicheOuverte, useGeste, useLignes, type Erreurs, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies,
 } from './commun'
 
@@ -155,7 +155,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     const lu = champLu(fiche, s.titre, c.libelle)
     if (!lu?.modifiable) return null
     return { valeur: saisie ?? lu.valeur, saisie: saisie !== undefined && saisie !== lu.valeur }
-  }, fiche !== null)
+  }, fiche !== null && !decideSansValider(saisies[cleChamp('Décision', 'Décision')] ?? ''))
   // Rien ne part tant qu'un champ est rouge : l'agent est amene au premier.
   const bloque = (prefixe = ''): boolean => {
     if (rouges.retenir(choix, annoncer, prefixe)) return true

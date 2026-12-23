@@ -5,7 +5,7 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // entreprise du greffe est le debiteur, accepter ou rejeter --, valide le lot dans RIG, facture et imprime les bordereaux. La saisie a la main d'un lot est
 // l'autre ecran, « Inscriptions d'endettement » en mode « Par lot » (CINSM, Inscriptions.cs).
 // SOURCE : D:\RigApplication\Source\RCS\Exe\InscriptionsMasse et VB6\Bin Client Serveur Local\RIG_CliSerL_Inscription. Serveur : EcrivainInscriptionsMasse.cs.
-// Mise en page a lui : web/src/ecrans/EcranInscriptionsMasse.tsx (Aiguillage.tsx) ; elle parle au serveur par les gestes communs des ecrans generes.
+// Mise en page a lui : web/src/ecrans/EcranInscriptionsMasse.tsx (EcranGenere.tsx) ; elle parle au serveur par les gestes communs des ecrans generes.
 public sealed class DomaineInscriptionsMasse : IDomaineEcrans
 {
     private const string ATraiter = "AFaire", Traite = "EnCours", Valide = "Validee", Facture = "Facture", Emis = "Emis";
@@ -47,6 +47,8 @@ public sealed class DomaineInscriptionsMasse : IDomaineEcrans
                     [Champ.Liste("Décision", "Acceptée", "Rejetée"), Champ.Texte("Motif de rejet"), Champ.Zone("Commentaire"), "Date du commentaire", Champ.Case("Publiable")]),
                 new("Listes", "Les motifs de rejet et les civilités du greffe.", false, [Champ.Tableau("Motifs de rejet"), Champ.Tableau("Civilités")]),
             ],
+            // Les cellules de chaque ligne (LecteurInscriptionsMasse.cs, Valeurs) : la recherche les lit.
+            Colonnes = ["N° lot", "Créancier", "Date d'arrivée", "Type", Champ.Nombre("À traiter"), Champ.Nombre("Acceptées"), Champ.Nombre("Rejetées"), "N° facture", "Traité par"],
             // Demonstration ANONYME : noms fictifs, jamais des donnees reelles.
             Lignes =
             [

@@ -101,7 +101,7 @@ public sealed class DomaineInscriptionsExistantes : IDomaineEcrans
             Sections =
             [
                 Marche("Radiation", "L'acte qui radie (BR : bordereau de radiation) et sa date. Texte vide : il est composé depuis l'acte. La radiation prend la date de travail des inscriptions.", true,
-                    Champ.Texte("Code de l'acte"), Champ.Date("Date de l'acte"), Champ.Texte("Auteur de l'acte"), Champ.Texte("Localisation de l'auteur"), Champ.Date("Date d'enregistrement"),
+                    Champ.Texte("Code de l'acte").Requis(), Champ.Date("Date de l'acte"), Champ.Texte("Auteur de l'acte"), Champ.Texte("Localisation de l'auteur"), Champ.Date("Date d'enregistrement"),
                     Champ.Texte("Lieu d'enregistrement"), Champ.Zone("Texte de la radiation"), Champ.Texte("Radiée le")),
                 .. Decision("Radier", "Sans certificat de radiation", "L'article de la radiation est calculé d'après le type et le montant de l'inscription, puis l'envoi des documents."),
                 Marche("Inscription", "L'inscription à radier, en lecture.", false, Inscription), Marche("Créance", "", false, Creance), Marche("Créanciers", "", false, Creanciers),

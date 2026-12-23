@@ -57,7 +57,6 @@ import { EcranRedaction } from '../ecrans/EcranRedaction'
 import { EcranRequisitions } from '../ecrans/EcranRequisitions'
 import { EcranTachesLot } from '../ecrans/EcranTachesLot'
 import { EcranTeletransmission } from '../ecrans/EcranTeletransmission'
-import { EcranInscriptionsMasse } from '../ecrans/EcranInscriptionsMasse'
 import { EcranVerrous } from '../ecrans/EcranVerrous'
 import { EcranVisibiliteRecherche } from '../ecrans/EcranVisibiliteRecherche'
 import { EcranRecommandes } from '../ecrans/EcranRecommandes'
@@ -235,10 +234,6 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
       return ecran.lot
         ? <EcranTachesLot key={ecran.lot.session} session={ecran.lot.session} version={ecran.lot.version} />
         : null
-
-    case 'PROC_INS_M':
-      // Les lots d'inscriptions recus (INS_M, lot 11 du plan-9ec7f16d) : la file commune, et un lot ouvert controle ligne par ligne.
-      return ecran.descripteur ? <EcranInscriptionsMasse key={proc.code} descripteur={ecran.descripteur} /> : <EcranNonMaquette code={proc.code} libelle={proc.libelle} motif={ecran.motif} />
 
     case 'PROC_VERROUS':
       return <EcranVerrous key={cle} ouvrirDossier={ouvrirParNumero} dossier={dossier} />
