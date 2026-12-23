@@ -50,6 +50,17 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<EchangeAnnoncesLegales>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeAnnoncesLegales>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeAnnoncesLegales>());
+        // Les interdits de gerer et le casier judiciaire (lot 17 du plan-9ec7f16d, InterditsDeGerer.cs, CasierJudiciaireNational.cs).
+        services.AddSingleton<IConnecteurFnig, Fnig.ConnecteurFnig>();
+        services.AddSingleton<EchangeFnig>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeFnig>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeFnig>());
+        services.AddSingleton<EchangeInterdictionsEchues>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeInterdictionsEchues>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeInterdictionsEchues>());
+        services.AddSingleton<EchangeCasierJudiciaire>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeCasierJudiciaire>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeCasierJudiciaire>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }

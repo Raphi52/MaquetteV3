@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DU FNIG (lot 17 du plan-9ec7f16d) : le client du service web de RIG v2 (Outils\AmiDLL\AmiWsFNIG), compile TEL QUEL sous .NET Framework 4.8.
+       ProgrammeFnig.cs lui donne les demandes lues (SELECT) et l'adresse du faux service du banc. Construit et joue par JudiciaireInterdits.cs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>OracleFnig</AssemblyName>
+    <RootNamespace>OracleFnig</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Data" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="Microsoft.CSharp" />
+    <Compile Include="ProgrammeFnig.cs" />
+    <Compile Include="$(SourcesV2)\Outils\AmiDLL\AmiWsFNIG\HTTP\*.cs;$(SourcesV2)\Outils\AmiDLL\AmiWsFNIG\SERVICE\**\*.cs;$(SourcesV2)\Outils\AmiDLL\AmiWsFNIG\TOOLS\*.cs" LinkBase="V2" />
+  </ItemGroup>
+
+</Project>

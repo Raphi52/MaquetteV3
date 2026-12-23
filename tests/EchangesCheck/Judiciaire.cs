@@ -75,9 +75,10 @@ internal static partial class BancJudiciaire
         await copie.WriteToServerAsync(lignes);
     }
 
-    /// <summary><paramref name="seul"/> : une seule section (« avocats », « tribunal », « annonces », « interdits »).</summary>
+    /// <summary><paramref name="seul"/> : une seule section (« avocats », « tribunal », « annonces », « interdits », « acceptation »).</summary>
     public static async Task JouerAsync(string racine, string sourcesV2, Action<bool, string> exiger, string? seul = null)
     {
+        if (seul is not (null or "avocats" or "tribunal" or "annonces" or "interdits" or "acceptation")) { exiger(false, $"section « {seul} » inconnue"); return; }
         Console.WriteLine();
         Console.WriteLine("--- Échanges judiciaires (lot 17 du plan-9ec7f16d)");
         await using var rig = new SqlConnection(Serveur + "RIG_DEV");
@@ -95,6 +96,8 @@ internal static partial class BancJudiciaire
         if (seul is null or "avocats") await AvocatsAsync(b, racine, sourcesV2, exiger);
         if (seul is null or "tribunal") await TribunalDigitalAsync(b, exiger);
         if (seul is null or "annonces") await AnnoncesLegalesAsync(b, racine, sourcesV2, exiger);
+        if (seul is null or "interdits") await InterditsAsync(b, racine, sourcesV2, exiger);
+        if (seul is null or "acceptation") await AcceptationAsync(b, exiger);
     }
 
     /// <summary>La numerotation, l'agent de l'EDI et le catalogue ; les cles etrangeres du modele neuf ne gardent pas ce jeu partiel.</summary>
@@ -106,6 +109,7 @@ internal static partial class BancJudiciaire
             IF SCHEMA_ID('v2') IS NULL EXEC ('CREATE SCHEMA v2');
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'Arrivées', 'LAQC', 2, 'A', '', 5, 1);
+            INSERT INTO ref.InformationGreffe (CodeGreffe, CodeGreffePourAdresse) VALUES ('3801', '3801');
             INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES ('3801', 'EDI', 'EDI');
             INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive) SELECT 217, 'amiservice', 'AMISERVICE', '', 'AMI', '', '3801', Id, 0 FROM soc.Service;
             """);

@@ -290,9 +290,7 @@ public abstract class EchangeJudiciaire(CatalogueGreffes catalogue, BaseRig comm
                 aDire.AddRange(element.Charge == ChargeIntegrer ? await IntegrerAsync(cn, g, greffe, ct) : await PreparerAsync(cn, g, greffe, ct));
             }
             else throw new InvalidOperationException($"Charge inconnue pour {Nom} : « {element.Charge} ».");
-            foreach (var texte in aDire)
-                await journal.EcrireAsync(new ErreurAEcrire(Suivis.Nouveau(), NiveauxErreur.Erreur, OriginesErreur.Traitement, greffe, null, supervision.Site,
-                    $"traitement {Nom}", null, texte, null, DateTime.UtcNow), CancellationToken.None);
+            foreach (var texte in aDire) await DireAsync(greffe, texte);
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -300,6 +298,10 @@ public abstract class EchangeJudiciaire(CatalogueGreffes catalogue, BaseRig comm
                 supervision.Site, $"traitement {Nom}"), CancellationToken.None);
         }
     }
+
+    /// <summary>Une ligne au journal technique.</summary>
+    protected Task DireAsync(string greffe, string texte)
+        => journal.EcrireAsync(new ErreurAEcrire(Suivis.Nouveau(), NiveauxErreur.Erreur, OriginesErreur.Traitement, greffe, null, supervision.Site, $"traitement {Nom}", null, texte, null, DateTime.UtcNow), CancellationToken.None);
 
     private async Task<IReadOnlyList<string>> RecevoirTousAsync(SqlConnection cn, string greffe, CancellationToken ct)
     {
