@@ -129,6 +129,9 @@ public static class RetoursBodacc
         return reference.ToString();
     }
 
+    /// <summary>L'avis d'une annonce que le greffe n'a pas : la V2 le note tel quel, sans le préfixe de ses autres pannes (BodaccEdiEntrant.cs, 200-206).</summary>
+    private sealed class AnnonceInconnue(string message) : Exception(message);
+
     private sealed record Publiee(int IdAnnonce, int IdAction, int? Dossier, int? NonInscrit, string Gestion);
 
     /// <summary>IntegrerRig(greffe) : tous les avis reçus du greffe, puis leurs certificats, dans une transaction du greffe ; ensuite les flux sont notés.</summary>
@@ -152,10 +155,10 @@ public static class RetoursBodacc
                     if (publiee is not null) publiees.Add(publiee);
                     issues.Add((f, EtatsFluxEntrant.Integre, erreur));
                 }
-                catch (Exception e) when (e is SqlException or InvalidDataException or XmlException or FormatException or OverflowException)
+                catch (Exception e) when (e is SqlException or AnnonceInconnue or InvalidDataException or XmlException or FormatException or OverflowException)
                 {
                     await tx.RollbackAsync("avis", ct);
-                    issues.Add((f, EtatsFluxEntrant.ErreurIntegration, $"Erreur d'intégration du flux entrant d'id {f.Id} : {e.Message}"));
+                    issues.Add((f, EtatsFluxEntrant.ErreurIntegration, e is AnnonceInconnue ? e.Message : $"Erreur d'intégration du flux entrant d'id {f.Id} : {e.Message}"));
                 }
             }
             if (publiees.Count > 0) await CertificatsAsync(geste, publiees, ct);
@@ -180,7 +183,7 @@ public static class RetoursBodacc
             SELECT TOP (1) BDCCR_ID_BDCRC, BDCCR_ETAT_BODACC, BDCCR_TYPE_BODACC FROM v2.BODACC WITH (UPDLOCK) WHERE BDCCR_IDENTIFIANT_CLIENT = @c ORDER BY BDCCR_ID_BDCRC
             """, ct, new SqlParameter("@c", SqlDbType.VarChar, 50) { Value = identifiant }))
         {
-            if (!await r.ReadAsync(ct)) throw new InvalidDataException($"Aucun bodacc trouvé pour l'identifiant client {identifiant} sur le greffe {greffe}");
+            if (!await r.ReadAsync(ct)) throw new AnnonceInconnue($"Aucun bodacc trouvé pour l'identifiant client {identifiant} sur le greffe {greffe}");
             (id, etat, type) = (r.GetInt32(0), FormeLigne.Texte(r, "BDCCR_ETAT_BODACC"), FormeLigne.Texte(r, "BDCCR_TYPE_BODACC"));
         }
         var dila = codeEdi == CodeDila;
@@ -286,13 +289,13 @@ public static class RetoursBodacc
 
     /// <summary>
     /// _getInfoDestinataireIniByBodacc : le bloc d'adresse de la formalité d'origine. Sa première lettre d'envoi (EFORMA1), sinon sa première ligne imprimée hors
-    /// documents internes, sinon sa première demande d'édition EFORMA ; à chaque étape seule la PREMIÈRE compte, vide ou « Document interne » on passe à la suivante.
+    /// documents internes, sinon sa première demande d'édition EFORMA ; à chaque étape seule la PREMIÈRE compte (ordre d'impression de la V2, DemandePourServices.cs:56 et Demande.cs:1684), vide ou « Document interne » on passe à la suivante.
     /// </summary>
     private static async Task<string?> AdresseInitialeAsync(GesteEnCours geste, int idAction, CancellationToken ct)
     {
         const string Lignes = """
             SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM v2.DEMANDE AS d INNER JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND
-            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE d.DMND_ID_ACTRC = @a AND {0} ORDER BY d.DMND_ID_DMND, l.LGEDT_NUM_ORDRE, l.LGEDT_ID_LGEDT
+            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE d.DMND_ID_ACTRC = @a AND {0} ORDER BY d.DMND_ID_DMND, l.LGEDT_DESTINATION_PHYSIQUE, l.LGEDT_ID_INFDS, l.LGEDT_NUM_ORDRE
             """;
         foreach (var sql in new[]
         {
@@ -300,7 +303,7 @@ public static class RetoursBodacc
             string.Format(CultureInfo.InvariantCulture, Lignes, "l.LGEDT_TRANSMISSION = 'IMP' AND l.LGEDT_CODE_MODELE_DOC NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP')"),
             """
             SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM v2.DEMANDE AS d INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND
-            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS WHERE d.DMND_ID_ACTRC = @a AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' ORDER BY d.DMND_ID_DMND, e.DMNED_ID_DMNED
+            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS WHERE d.DMND_ID_ACTRC = @a AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' ORDER BY d.DMND_ID_DMND, e.DMNED_IMPRIMANTE, e.DMNED_NUM_ORDRE_GROUPE, e.DMNED_ID_DMNED
             """,
         })
             await using (var r = await geste.LireAsync(sql, ct, new SqlParameter("@a", idAction)))

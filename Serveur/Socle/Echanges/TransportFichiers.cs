@@ -181,7 +181,8 @@ public static class TransportFichiers
             string? refus;
             try
             {
-                var p = new ParametresV2((await File.ReadAllTextAsync(chemin, Encoding.UTF8, ct)).ReplaceLineEndings(";"));
+                // La procédure CFT passe toute la ligne entre guillemets à l'exécutable : écrite telle quelle dans le fichier, elle les garde.
+                var p = new ParametresV2((await File.ReadAllTextAsync(chemin, Encoding.UTF8, ct)).Trim().Trim('"').ReplaceLineEndings(";"));
                 string? Lire(params string[] cles) => cles.Select(p.Lire).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim().Trim('"');
                 var (nom, idEnvoi, infos, resultat, edi) = (Lire("NomFichier"), Lire("Id", "IDT"), Lire("Infos", "IDF"), Lire("Resultat"), Lire("CodeEdi"));
                 refus = nom is null || idEnvoi is null || infos is null || resultat is not ("0" or "1") ? "il doit dire NomFichier, Id, Infos et Resultat (0 ou 1)"

@@ -376,11 +376,11 @@ namespace RIG.METIER
                 var p = InscritPP.De("INSPP_ID_DSRCS = " + DSSRC_ID_DSRCS.Valeur, CodeGreffe);
                 if (p == null) return "";
                 string abrege = null, ne = " né(e) ";
-                using (var dr = cn.select("SELECT R_CIVILITE_ABREGE_EDIT, R_CIVILITE_MASCULIN, R_CIVILITE_FEMININ FROM CIVILITE WHERE R_CIVILITE_VALEUR = " + p.INSPP_CIVILITE.ToSQL()))
+                using (var dr = cn.select("SELECT R_CIVILITE_ABREGE_EDIT, R_CIVILITE_SEXE_MASCULIN, R_CIVILITE_SEXE_FEMININ FROM CIVILITE WHERE R_CIVILITE_VALEUR = " + p.INSPP_CIVILITE.ToSQL()))
                     if (dr.Read())
                     {
                         abrege = p.INSPP_CIVILITE.Valeur == "PM" || p.INSPP_CIVILITE.Valeur == "ND" ? "" : dr.GetStringValeur("R_CIVILITE_ABREGE_EDIT");
-                        ne = dr.GetStringValeur("R_CIVILITE_MASCULIN") == "True" ? " né " : dr.GetStringValeur("R_CIVILITE_FEMININ") == "True" ? " née " : ne;
+                        ne = dr.GetStringValeur("R_CIVILITE_SEXE_MASCULIN") == "True" ? " né " : dr.GetStringValeur("R_CIVILITE_SEXE_FEMININ") == "True" ? " née " : ne;
                     }
                 var usage = p.INSPP_NOM_USAGE.isNull ? p.INSPP_PATRONYME.Valeur : p.INSPP_NOM_USAGE.Valeur;
                 var patro = p.INSPP_PATRONYME.isNull ? p.INSPP_NOM_USAGE.Valeur : p.INSPP_PATRONYME.Valeur;

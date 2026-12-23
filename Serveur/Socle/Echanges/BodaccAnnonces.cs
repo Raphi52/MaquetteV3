@@ -224,7 +224,8 @@ public static class AnnoncesBodacc
                 var document = Nouveau(f, schema.Version, "0", dateTraitement);
                 var ajout = f.ParBordereau ? AjouterBordereau(f, document, Texte(ligne["Xml"])) : AjouterAnnonce(f, document, Texte(ligne["TypeAnnonce"]), Texte(ligne["Xml"]));
                 if (ajout is not null)
-                    erreur = idFlux => Formater(f.ParBordereau ? "Erreur lors de l'ajout des annonces du bordereau du flux sortant d'id. {0} : {1}"
+                    erreur = idFlux => Formater(f.EstPolynesie ? "Erreur lors de l'ajout du noeud 'demandeArchivageCentralisation' correspondant au flux sortant d'id. {0} dans le doc technique XML : {1}"
+                                                               : f.ParBordereau ? "Erreur lors de l'ajout des annonces du bordereau du flux sortant d'id. {0} : {1}"
                                                                : "Erreur lors de l'ajout de l'annonce du flux sortant d'id. {0} : {1}", idFlux, ajout);
                 else
                 {

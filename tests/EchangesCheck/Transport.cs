@@ -167,7 +167,7 @@ internal static class BancTransport
                 "l'accuse d'une annonce est rendu a sa confirmation (empreinte, partenaire, numero, date) ; l'etat du fichier lui est laisse");
 
             // --- 8. Le traitement planifie, eteint puis allume.
-            var serveur = new SqlConnectionStringBuilder(BaseJetable.ServeurDeveloppement) { InitialCatalog = "" };
+            var serveur = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { InitialCatalog = "" };
             await B.Sql(commune.Connexion, "INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, BaseV3CreeeLe, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe) SELECT v, v, @s, v, 'x' + v, SYSDATETIME(), 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME() FROM (VALUES ('3801'), ('6901')) AS g(v);", ("@s", serveur.DataSource));
             var horloge = new BancBanqueDeFrance.Horloge { Utc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(le, DateTimeKind.Unspecified), TimeZoneInfo.Local) };
             EnvoiParTransport Service(IConfiguration c) => new(new CatalogueGreffes(b, c), b, new JournalErreurs(b, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), c, horloge);

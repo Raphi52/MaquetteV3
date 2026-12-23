@@ -1477,9 +1477,9 @@ internal static class BancBodacc
     }
 
 
-    internal static async Task<(int Code, string Sortie)> Lancer(string exe, IEnumerable<string> arguments)
+    internal static async Task<(int Code, string Sortie)> Lancer(string exe, IEnumerable<string> arguments, Encoding? encodage = null)
     {
-        var info = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        var info = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, StandardOutputEncoding = encodage };
         foreach (var a in arguments) info.ArgumentList.Add(a);
         using var p = Process.Start(info)!;
         var sortie = p.StandardOutput.ReadToEndAsync();

@@ -26,7 +26,7 @@ namespace RIG.TOOLS
 {
     public enum eLogLevel { eLog0Debug, eLog1Info, eLog2Warning, eLog3Erreur, eLog9Crash }
 
-    public static class Common
+    public class Common
     {
         public static string CodeGreffeRig { get; set; } = "";
         /// <summary>Le « greffe » de la base EDI (RigGreffe.cs, CodeGreffeBaseEdi).</summary>
@@ -54,7 +54,7 @@ namespace RIG.TOOLS
     }
 
     /// <summary>RigGreffe : ici, la chaine de connexion de chaque « greffe » (base RIG d'un greffe, ou base EDI) est donnee.</summary>
-    public static class RigGreffe
+    public sealed partial class RigGreffe
     {
         private static readonly Dictionary<string, string> Connexions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public static void Inscrire(string code, string connexion) => Connexions[code.Trim()] = connexion;
@@ -159,7 +159,7 @@ namespace RIG.SQL
     public sealed class SqlRigConnectionWriteOnly : SqlRigConnection { public SqlRigConnectionWriteOnly(string codeGreffe) : base(codeGreffe) { } }
     public sealed class SqlRigConnectionReadOnly : SqlRigConnection { public SqlRigConnectionReadOnly(string codeGreffe) : base(codeGreffe) { } }
 
-    public sealed class SqlRigDataReader : IDisposable
+    public sealed partial class SqlRigDataReader : IDisposable
     {
         private readonly SqlDataReader dr;
         internal SqlRigDataReader(SqlDataReader dr) { this.dr = dr; }
@@ -238,7 +238,7 @@ namespace AmiSystem
 {
     /// <summary>ListeParametre (AmiSystem\ListeParametre.cs) : SetParametre(:121-133) remplace la valeur d'une cle deja la (comparee sans
     /// accents ni casse), sinon l'ajoute ; ToString (:297-309) : « cle=valeur » separes par « ; », dans l'ordre d'ajout.</summary>
-    public sealed class ListeParametre
+    public sealed partial class ListeParametre
     {
         private readonly List<KeyValuePair<string, string>> parametres = new List<KeyValuePair<string, string>>();
         public void SetParametre(string param, string valeur)
@@ -301,7 +301,7 @@ namespace AmiArchives
 {
     /// <summary>AmiArchive (AmiArchives\AmiArchive.cs:53, :246, :361) : ici System.IO.Compression au lieu de SevenZip ; l'entree porte le
     /// nom du fichier relatif a <c>pathRoot</c>, comme l'archive de la V2.</summary>
-    public sealed class AmiArchive : IDisposable
+    public sealed partial class AmiArchive : IDisposable
     {
         private readonly string fichier, racine;
         private readonly List<string> aAjouter = new List<string>();
@@ -359,7 +359,7 @@ namespace RIG.METIER
     using RIG.SQL;
 
     /// <summary>BODACC d'un greffe (RigMetier\Bodacc\Bodacc.cs, RigBaseGreffe\GREFFE\BODACC.cs).</summary>
-    public sealed class Bodacc : LigneV2
+    public sealed partial class Bodacc : LigneV2
     {
         private readonly string greffe;
         protected override string Table => "BODACC";
@@ -383,7 +383,10 @@ namespace RIG.METIER
             BDCCR_ETAT_XML = Champ("BDCCR_ETAT_XML", new DBString(2));
             BDCCR_IDENTIFIANT_CLIENT = Champ("BDCCR_IDENTIFIANT_CLIENT", new DBString(50));
             BDCCR_TYPE_ANNONCE = Champ("BDCCR_TYPE_ANNONCE", new DBString(1));
+            Completer();
         }
+
+        partial void Completer();
 
         /// <summary>Bodacc.cs:201-211 : la ligne, ou null.</summary>
         public static Bodacc GetBodacc(int idBodacc, string codeGreffe)
@@ -446,12 +449,13 @@ namespace RIG.METIER
     }
 
     /// <summary>ACTION_RCS d'un greffe (RigMetier\ActionRcs\ActionRcs.cs) : son dossier (:438-449) et son inscription (:520-530).</summary>
-    public sealed class ActionRcs : LigneV2
+    public sealed partial class ActionRcs : LigneV2
     {
         private readonly string greffe;
         protected override string Table => "ACTION_RCS";
         protected override string Cle => "ACTRC_ID_ACTRC";
         public override string CodeGreffe => greffe;
+        public DBInt ACTRC_ID_ACTRC_ACTION_RCS { get; }
         public DBString ACTRC_CODE_PROSS { get; }
         public DBInt ACTRC_ID_DSRCS { get; }
         public DBInt ACTRC_ID_INSRC { get; }
@@ -459,11 +463,14 @@ namespace RIG.METIER
         private ActionRcs(string greffe)
         {
             this.greffe = greffe;
-            Champ("ACTRC_ID_ACTRC", new DBInt());
+            ACTRC_ID_ACTRC_ACTION_RCS = Champ("ACTRC_ID_ACTRC", new DBInt());
             ACTRC_CODE_PROSS = Champ("ACTRC_CODE_PROSS", new DBString(40));
             ACTRC_ID_DSRCS = Champ("ACTRC_ID_DSRCS", new DBInt());
             ACTRC_ID_INSRC = Champ("ACTRC_ID_INSRC", new DBInt());
+            Completer();
         }
+
+        partial void Completer();
 
         /// <summary>Bodacc._LoadActionRCS (Bodacc.cs:308-316) : « SELECT ... FROM ACTION_RCS WHERE ACTRC_ID_BDCRC = id », la premiere lue.</summary>
         internal static ActionRcs DeLAnnonce(int idBodacc, string greffe)
@@ -478,7 +485,7 @@ namespace RIG.METIER
     }
 
     /// <summary>DOSSIER_RCS d'un greffe (RigMetier\_Dossier\DossierRCS.cs).</summary>
-    public sealed class DossierRCS : LigneV2
+    public sealed partial class DossierRCS : LigneV2
     {
         private readonly string greffe;
         protected override string Table => "DOSSIER_RCS";
@@ -490,7 +497,10 @@ namespace RIG.METIER
             this.greffe = greffe;
             Champ("DSSRC_ID_DSRCS", new DBInt());
             DSSRC_NUM_GESTION = Champ("DSSRC_NUM_GESTION", new DBString(10));
+            Completer();
         }
+
+        partial void Completer();
         public static DossierRCS GetDossierRCS(int id, string greffe)
         {
             var d = new DossierRCS(greffe);
@@ -499,7 +509,7 @@ namespace RIG.METIER
     }
 
     /// <summary>INSCRIPTION_RCS d'un greffe (RigMetier\InscriptionRCS, RigBaseGreffe\GREFFE\INSCRIPTION_RCS.cs:43).</summary>
-    public sealed class InscriptionRCS : LigneV2
+    public sealed partial class InscriptionRCS : LigneV2
     {
         private readonly string greffe;
         protected override string Table => "INSCRIPTION_RCS";
@@ -511,7 +521,10 @@ namespace RIG.METIER
             this.greffe = greffe;
             Champ("INSRC_ID_INSRC", new DBInt());
             INSRC_NUM_CHRONO = Champ("INSRC_NUM_CHRONO", new DBString());
+            Completer();
         }
+
+        partial void Completer();
         public static InscriptionRCS GetInscriptionRCS(int id, string greffe)
         {
             var i = new InscriptionRCS(greffe);
@@ -539,7 +552,7 @@ namespace RIG.EDI
     public enum FichierType : int { NONE = 0, XML = 1, PDF = 2, TXT = 3, ZIP = 4, JPG = 5, P7F = 6, PNG = 7, TIF = 8 }
 
     /// <summary>EdiSortant de la V2 (EdiTools\EdiSortant.cs) : sa configuration (EDI_SORTANT, EDI_SORTANT_GREFFE, EDI_SORTANT_PARAMETRE) est donnee.</summary>
-    public abstract class EdiSortant
+    public abstract partial class EdiSortant
     {
         public static List<string> Actifs { get; set; } = new List<string>();
         /// <summary>EDI_SORTANT_PARAMETRE : « code EDI:nom » -> valeur.</summary>
