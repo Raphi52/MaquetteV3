@@ -413,10 +413,10 @@ public static class DematComptesAnnuels
     /// <summary>Le dossier des pieces d'un depot, connu des sa creation : efface si la transaction du greffe est annulee.</summary>
     private sealed class DossierDepot { public string? Chemin; }
 
-    private sealed record AgentV2(int? IdV2, string Nom);
+    internal sealed record AgentV2(int? IdV2, string Nom);
 
     /// <summary>AMISERVICE dans les comptes de la base du greffe (soc.Compte repris de UTILISATEUR) ; null s'il n'y est pas (la V2 garde alors l'agent courant).</summary>
-    private static async Task<AgentV2?> AgentEdiAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<AgentV2?> AgentEdiAsync(GesteEnCours geste, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("SELECT TOP (1) IdV2, Nom FROM soc.Compte WHERE CompteWindows = @c ORDER BY Id", ct, new SqlParameter("@c", AgentEdi));
         return await r.ReadAsync(ct) ? new AgentV2(r.IsDBNull(0) ? null : r.GetInt32(0), r.IsDBNull(1) ? AgentEdi : r.GetString(1)) : null;

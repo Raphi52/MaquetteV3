@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DES RETOURS BODACC (DILA, Polynesie) ET DES ENVOIS DE POLYNESIE (lot 14 du plan-9ec7f16d) : le code de RIG v2 compile TEL QUEL depuis ses sources.
+       SocleBodacc.cs et SocleRetours.cs remplacent la seule plomberie. Construit et joue par EchangesCheck (BodaccRetours.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleRetours</AssemblyName>
+    <RootNamespace>OracleRetours</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0612;CS0168;CS0219;CS0162;CS0414;CS0649;CS0169</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="ProgrammeRetours.cs" />
+    <Compile Include="SocleBodacc.cs" />
+    <Compile Include="SocleRetours.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\BodaccEdiEntrant.cs" Link="V2\BodaccEdiEntrant.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\BodaccPF*.cs" Link="V2\%(Filename).cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\Xsd\Bopf*.cs" Link="V2\Xsd\%(Filename).cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiClassXSD\EdiBodacc\Polynesie\*.cs" Link="V2\Classes\%(Filename).cs" />
+    <Compile Include="$(SourcesV2)\Outils\AmiDLL\AmiSystem\AmiSerialisation.cs" Link="V2\AmiSerialisation.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigTools\XML\RigXml.cs" Link="V2\RigXml.cs" />
+  </ItemGroup>
+
+</Project>

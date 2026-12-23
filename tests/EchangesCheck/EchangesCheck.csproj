@@ -26,6 +26,10 @@
     <Compile Include="LrarEnvoi.cs" />
     <Compile Include="SchemaPlieuse.cs" />
     <Compile Include="Bodacc.cs" />
+    <Compile Include="BanqueDeFrance.cs" />
+    <Compile Include="Transport.cs" />
+    <Compile Include="BodaccRetours.cs" />
+    <Compile Include="BodaccTirage.cs" />
     <Compile Include="Inpi.cs" />
     <Compile Include="Infogreffe.cs" />
     <Compile Include="InfogreffeKbis.cs" />
