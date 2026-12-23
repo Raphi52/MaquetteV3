@@ -85,7 +85,7 @@ internal static partial class BancDemat
         var migrations = Path.Combine(racine, "Base", "migrations");
         foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, migrations);
         foreach (var t in new[] { "AFFAIRE", "DEMANDE", "ARRIVEE", "LIGNE_RAPP_GENE", "DEMAT_DCA", "TYPE_PJ_CREFO", "INSCRIT_PM", "DEMAT_PJ_CONTROLE",
-                                  "DEMAT_LIASSE_CFE", "DEMAT_CREFO_PJ" })
+                                  "DEMAT_LIASSE_CFE", "DEMAT_CREFO_PJ", "DEMAT_MAJFO_DCA" })
             await CopierStructure(copieV3, greffe.Connexion, "v2." + t);
         var listeSirens = string.Join(",", sirens.Select(s => "'" + s + "'"));
         await CopierLignes(copieV3, greffe.Connexion, "rcs.Dossier", $"Siren IN ({listeSirens})");
@@ -333,24 +333,45 @@ internal static partial class BancDemat
                && neuf.Count == 1 && (int)neuf[0]["Etat"]! == EtatsFluxEntrant.Integre,
             $"doublon du numéro national : refusé avec le message de la V2 ({(doublon.Count == 1 ? doublon[0]["Erreur"] : "aucun flux")}) ; jumeau, un numéro neuf est intégré");
 
-        // Une mise a jour (meme id INPI, nouveau zip) : sur une demande validee, le flux est annule (motif de la V2) ; jumeau, sur une demande
-        // encore qualifiee, la regularisation n'est pas reprise par la V3 : erreur nommee, rien d'ecrit.
+        // Une mise a jour (INPI_DCA_MAJ, meme id INPI) : sur une demande validee, le flux est annule (motif de la V2) ; jumeau, sur une demande
+        // encore qualifiee, elle est integree : une ligne DEMAT_MAJFO_DCA de plus, le dossier des pieces refait, aucune demande neuve.
         var idSecond = ((int)depots[1]["idRequest"]!).ToString(CultureInfo.InvariantCulture);
         await Sql(greffe.Connexion, $"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = (SELECT DMTDCA_ID_DMND FROM v2.DEMAT_DCA WHERE DMTDCA_IDREQUEST = '{idPremier}')");
         var demandesAvant = await Scalaire(greffe.Connexion, "SELECT COUNT(*) FROM v2.DEMANDE");
-        await File.WriteAllBytesAsync(Path.Combine(reception, DematReception.SousDossierDca, $"{Greffe}_DCA_{idPremier}_MAJ.zip"), ZipRecu(xmltPremier, piecesPremier));
-        await File.WriteAllBytesAsync(Path.Combine(reception, DematReception.SousDossierDca, $"{Greffe}_DCA_{idSecond}_MAJ.zip"),
-            ZipRecu((string)v2ParId[idSecond]["DMTDCA_XMLT"]!, depots[1]["pieces"]!.AsArray().Select(p => p!.AsObject()).ToList()));
-        await Passage();
-        var majValidee = await Lignes(commune.Connexion, $"SELECT f.Etat, f.Erreur, f.Reference FROM edi.FluxEntrant AS f JOIN edi.FichierEntrant AS e ON e.Id = f.IdFichier WHERE e.Nom = '{Greffe}_DCA_{idPremier}_MAJ.zip'");
-        var majQualifiee = await Lignes(commune.Connexion, $"SELECT f.Etat, f.Erreur FROM edi.FluxEntrant AS f JOIN edi.FichierEntrant AS e ON e.Id = f.IdFichier WHERE e.Nom = '{Greffe}_DCA_{idSecond}_MAJ.zip'");
-        exiger(majValidee.Count == 1 && (int)majValidee[0]["Etat"]! == EtatsFluxEntrant.Annule
-               && (string?)majValidee[0]["Erreur"] == "Motif d'annulation : Réception d'une mise à jour de DCA sur une demande Validee"
-               && new ParametresV2((string?)majValidee[0]["Reference"]).Lire("CreateDemat") == "Non"
-               && majQualifiee.Count == 1 && (int)majQualifiee[0]["Etat"]! == EtatsFluxEntrant.ErreurIntegration
-               && ((string)majQualifiee[0]["Erreur"]!).Contains("n'est pas reprise par la V3")
+        var boiteMaj = Directory.CreateDirectory(Path.Combine(reception, DematComptesAnnuels.CodeMaj)).FullName;
+        var secondes = depots[1]["pieces"]!.AsArray().Select(p => p!.AsObject()).ToList();
+        var zipSecond = ZipRecu((string)v2ParId[idSecond]["DMTDCA_XMLT"]!, secondes);
+        async Task<Dictionary<string, object?>> Maj(string id, byte[] zip)
+        {
+            await File.WriteAllBytesAsync(Path.Combine(boiteMaj, $"{Greffe}_DCA_MAJ_{id}.zip"), zip);
+            await Passage();
+            return (await Lignes(commune.Connexion, $"SELECT TOP (1) f.Id, f.Etat, f.Erreur, f.Reference FROM edi.FluxEntrant AS f JOIN edi.FichierEntrant AS e ON e.Id = f.IdFichier WHERE e.Nom = '{Greffe}_DCA_MAJ_{id}.zip' ORDER BY f.Id DESC"))[0];
+        }
+        async Task<int> Regularisations() => (int)(await Scalaire(greffe.Connexion, "SELECT COUNT(*) FROM v2.DEMAT_MAJFO_DCA"))!;
+        var majValidee = await Maj(idPremier, ZipRecu(xmltPremier, piecesPremier));
+        exiger((int)majValidee["Etat"]! == EtatsFluxEntrant.Annule
+               && (string?)majValidee["Erreur"] == "Motif d'annulation : Réception d'une mise à jour de DCA sur une demande Validee"
+               && new ParametresV2((string?)majValidee["Reference"]).Lire("CreateDemat") == "Non" && await Regularisations() == 0,
+            "INPI_DCA_MAJ : sur une demande validée, flux annulé avec le motif de la V2, rien d'écrit");
+        var idDcaSecond = (int)(await Scalaire(greffe.Connexion, $"SELECT DMTDCA_ID_DMTDCA FROM v2.DEMAT_DCA WHERE DMTDCA_IDREQUEST = '{idSecond}'"))!;
+        var dossierSecond = Path.Combine(pieces, Greffe, idDcaSecond.ToString("D10", CultureInfo.InvariantCulture));
+        var temoin = Path.Combine(dossierSecond, "temoin-d-avant.txt");
+        await File.WriteAllTextAsync(temoin, "avant");
+        // Une piece illisible : tout est annule, le dossier d'avant est remis.
+        var abime = await Maj(idSecond, Remplacer(zipSecond, (string)secondes.First(p => (string)p["type"]! == "PDF")["nom"]!, [1, 2, 3]));
+        exiger((int)abime["Etat"]! == EtatsFluxEntrant.ErreurIntegration && await Regularisations() == 0 && File.Exists(temoin)
+               && Directory.GetDirectories(Path.Combine(pieces, Greffe), "*.avant-*").Length == 0, "INPI_DCA_MAJ : pièce illisible, rien d'écrit et le dossier d'avant est remis en place");
+        var majQualifiee = await Maj(idSecond, zipSecond);
+        var ligneMaj = (await Lignes(greffe.Connexion, $"SELECT * FROM v2.DEMAT_MAJFO_DCA WHERE MAJFO_ID_DMTDCA = {idDcaSecond}")).SingleOrDefault();
+        exiger((int)majQualifiee["Etat"]! == EtatsFluxEntrant.Integre && ligneMaj is not null && Convert.ToInt32(ligneMaj["MAJFO_NUM_ORDRE"]) == 2 && (string?)ligneMaj["MAJFO_EMETTEUR"] == "INPI"
+               && !File.Exists(temoin) && Directory.GetFiles(dossierSecond).Length > 0 && Directory.GetDirectories(Path.Combine(pieces, Greffe), "*.avant-*").Length == 0
                && Equals(await Scalaire(greffe.Connexion, "SELECT COUNT(*) FROM v2.DEMANDE"), demandesAvant),
-            "mise à jour d'un dépôt : sur une demande validée, flux annulé avec le motif de la V2 ; jumeau, sur une demande qualifiée, régularisation non reprise (erreur nommée), aucune demande écrite");
+            $"INPI_DCA_MAJ : jumeau sur une demande qualifiée, une régularisation de rang 2, le dossier des pièces refait, aucune demande neuve ({majQualifiee["Erreur"]})");
+        await Sql(commune.Connexion, $"UPDATE edi.FluxEntrant SET Etat = 1 WHERE Id = {majQualifiee["Id"]} OR (CodeEdi = 'INPI_DCA' AND Etat = 2)");
+        await Passage();
+        exiger(await Regularisations() == 1 && Equals(await Scalaire(greffe.Connexion, "SELECT COUNT(*) FROM v2.DEMANDE"), demandesAvant)
+               && (int)(await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FluxEntrant WHERE Etat = 1"))! == 0, "coupure entre les deux bases : dépôts et régularisation finis sans rien refaire");
+        await RegularisationsReellesAsync(greffe.Connexion, exiger);
 
         // L'activation : sans reglage, aucun greffe n'est actif (rien n'est pris) ; actif sans dossier = refus au demarrage ; « * » les active tous.
         var parDefaut = Reception(Config());
@@ -399,6 +420,41 @@ internal static partial class BancDemat
             foreach (var p in pdfs) Ajouter((string)p["nom"]!, Pdf((string)p["reference"]! + " " + (string)p["nom"]!));
         }
         return m.ToArray();
+    }
+
+    /// <summary>Le meme zip, une entree remplacee.</summary>
+    private static byte[] Remplacer(byte[] zip, string nom, byte[] octets)
+    {
+        using var m = new MemoryStream();
+        m.Write(zip);
+        using (var archive = new ZipArchive(m, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            archive.GetEntry(nom)!.Delete();
+            using var s = archive.CreateEntry(nom).Open();
+            s.Write(octets);
+        }
+        return m.ToArray();
+    }
+
+    // Les regularisations que RIG v2 a recues en 2025-2026, tirees au sort (lot 15) : les deux XML qu'il en a tires, refaits du meme XML technique.
+    private static async Task RegularisationsReellesAsync(string cn, Action<bool, string> exiger)
+    {
+        if (Environment.GetEnvironmentVariable("RIGV3_FORMALITES_REFERENCE") != "RIG_DEV") { Console.WriteLine("INPI_DCA_MAJ réels : non joués, RIGV3_FORMALITES_REFERENCE=RIG_DEV requis."); return; }
+        var cas = await Lignes(RigDev, $"""
+            SELECT TOP (40) m.MAJFO_ID_MAJFO id, m.MAJFO_XML_TECHNIQUE t, m.MAJFO_XML_FONCTIONNEL f, m.MAJFO_XML_PAIEMENT p, m.MAJFO_INDICE_TRANS i, RTRIM(d.DMTDCA_NUM_GESTION) g
+            FROM dbo.DEMAT_MAJFO_DCA m JOIN dbo.DEMAT_DCA d ON d.DMTDCA_ID_DMTDCA = m.MAJFO_ID_DMTDCA
+            WHERE m.MAJFO_SENS = 'E' AND m.MAJFO_EMETTEUR = 'INPI' AND m.MAJFO_DATE_CREATION >= '20250301' ORDER BY HASHBYTES('MD5', CONCAT('{Graine}', m.MAJFO_ID_MAJFO))
+            """);
+        static string Net(object? v) => (v?.ToString() ?? "").Replace("\r\n", "\n").TrimEnd();
+        var ecarts = new List<string>();
+        foreach (var c in cas)
+        {
+            var dca = DcaInpiRecu.Lire(Encoding.UTF8.GetBytes((string)c["t"]!))!;
+            var champs = new[] { (Net(c["f"]) == Net(DematComptesAnnuels.XmlFonctionnel(dca, Greffe, (string?)c["g"] ?? "")), "fonctionnel"),
+                (Net(c["p"]) == Net(DematComptesAnnuels.XmlPaiement(dca)), "paiement"), (Net(c["i"]) == dca.T("annualAccount/id"), "indice") }.Where(x => !x.Item1).Select(x => x.Item2).ToList();
+            if (champs.Count > 0) ecarts.Add($"{c["id"]} ({string.Join(", ", champs)})");
+        }
+        exiger(cas.Count > 0 && ecarts.Count <= cas.Count / 10, $"INPI_DCA_MAJ, cas tirés au sort : {cas.Count - ecarts.Count}/{cas.Count} régularisations identiques à RIG v2 {string.Join(" ; ", ecarts)}");
     }
 
     private static byte[] Pdf(string titre)

@@ -42,7 +42,7 @@ internal static partial class BancDemat
     }
 
     private static byte[] ZipFormalite(int id, string statut, XElement forme, XElement liasse,
-        List<(int Id, string Nom, string Type, string Etat)> documents, bool incomplet)
+        List<(int Id, string Nom, string Type, string Etat)> documents, bool incomplet, XElement? beneficiaires = null)
     {
         var catalogue = new XElement("ArrayOfAttachment");
         using var buffer = new MemoryStream();
@@ -58,6 +58,7 @@ internal static partial class BancDemat
                 new XElement("partnerCenter", new XElement("code", "G3801")), new XElement("formality", forme.Elements())));
             Xml("formality.xml", forme);
             Xml("liasse_norme_fonctionnelle.xml", liasse);
+            if (beneficiaires is not null) Xml("beneficiaires_effectifs.xml", new XElement("ArrayOfBeneficiairesEffectifs", beneficiaires.Elements()));
             foreach (var d in documents)
             {
                 catalogue.Add(new XElement("Attachment", new XElement("id", d.Id), new XElement("nomDocument", d.Nom),
@@ -69,7 +70,7 @@ internal static partial class BancDemat
         return buffer.ToArray();
     }
 
-    public static async Task FormalitesAsync(string racine, string sourcesV2, Action<bool, string> exiger)
+    public static async Task FormalitesAsync(string racine, string sourcesV2, Action<bool, string> exiger, int parType = 0, int actes = 0)
     {
         var racineTest = Directory.CreateTempSubdirectory("Formalites-").FullName;
         var boite = Directory.CreateDirectory(Path.Combine(racineTest, "INPI_FORMA")).FullName;
@@ -132,7 +133,11 @@ internal static partial class BancDemat
             await CopierStructure(copie, cn, "v2." + t);
         foreach (var t in new[] { "TYPE_PJ_CREFO", "ABREGE_PIECE", "ETAT_DEMANDE" })
             await CopierLignes(copie, cn, "v2." + t, "1=1");
-        await CopierLignes(copie, cn, "ref.FormeJuridique", "1=1");  // REF-001, creee par les migrations
+        foreach (var t in new[] { "ORIGINE_FONDS", "ETABLISSEMENT", "INSCRIT_PM" }) await CopierStructure(copie, cn, "v2." + t);
+        await CopierLignes(copie, cn, "v2.ORIGINE_FONDS", "1=1");
+        await CopierLignes(copie, cn, "rcs.TypeActe", "1=1");
+        foreach (var t in new[] { "FormeJuridique", "Commune", "TypeAdresse", "InformationGreffe" })   // creees par les migrations REF
+            await CopierLignes(copie, cn, "ref." + t, "1=1");
         await CopierLignes(copie, cn, "soc.Compte", "CompteWindows='AMISERVICE'");
         await Sql(cn, """
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
@@ -143,6 +148,14 @@ internal static partial class BancDemat
         await using var baseSql = new SqlConnection(cn);
         await communeSql.OpenAsync();
         await baseSql.OpenAsync();
+        if (actes > 0)
+        {
+            var eteinte = Reception();
+            valeurs[DematActes.CleGreffes] = Greffe;
+            await ActesAsync(cn, edi, communeSql, baseSql, pieces, racineTest, eteinte, Reception(), actes, exiger);
+            return;
+        }
+        if (parType > 0) { await LiassesTireesAsync(cn, edi, pieces, parType, exiger); return; }
         var element = 0L;
         async Task<string> Passage()
         {
@@ -184,8 +197,11 @@ internal static partial class BancDemat
         exiger((await Passage()).Contains("Numéro national") && await Nombre("v2.DEMANDE") == 1, "Autre id, même numéro national refusé");
         var modification = Formalite(502, "M");
         var modifV2 = oracle(modification, false, false, "MB1");
-        await Deposer(502, modification);
-        exiger((await Passage()).Contains("sans dossier") && await Nombre("v2.DEMANDE") == 1, "Modification sans dossier refusée sans demande orpheline");
+        // La liasse décide, pas la lettre de l'INPI (LiasseCfe2016.IMR) : une « modification » sans dossier vivant dans ce greffe est une immatriculation.
+        await Deposer(508, Formalite(508, "M"));
+        erreur = await Passage();
+        exiger(erreur == "" && await Nombre("v2.DEMANDE WHERE DMND_CODE_PROSS='B1_C' AND DMND_NUM_LIAISON='J00010000508'") == 1, "Formalité « M » sans dossier : une immatriculation, comme RIG v2 " + erreur);
+        await Sql(cn, "DELETE FROM v2.DEMANDE WHERE DMND_NUM_LIAISON='J00010000508'");
         await DossierAsync(cn, "123456789");
         await Deposer(502, modification);
         erreur = await Passage();
@@ -287,6 +303,6 @@ internal static partial class BancDemat
 
     private static Task DossierAsync(string cn, string siren) => Sql(cn, """
         INSERT INTO rcs.Dossier (TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
-        VALUES ('B1','2025B00001',@s,'20250101','1',0,'20250101','1',0,0,0,0,0)
+        VALUES ('B1',CONCAT('2025B', RIGHT(CONCAT('0000', (SELECT COUNT(*) + 1 FROM rcs.Dossier)), 5)),@s,'20250101','1',0,'20250101','1',0,0,0,0,0)
         """, ("@s", siren));
 }
