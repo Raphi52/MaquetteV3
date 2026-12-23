@@ -595,6 +595,7 @@ foreach (var (tables, attendu, nom) in new (TableImport[], string, string)[]
 (code, sortie) = await Essai([new Domaine("fus", TouteFusion(contact: Contacts() with { Origine = contacts with { Reunions = [contacts.Reunions[0] with { TableV2Gardee = "CONTACT" }] } }))], "--refaire");
 Exiger(code == 2 && sortie.Contains("1 ligne(s) de CONTACT a reunir, 0 seulement a une ligne qui est dans fus.Personne (CONTACT)") && await Fusion() == fusion,
        $"J. une reunion a une ligne qui n'est pas dans la V3 : refusee, rien n'est garde (code {code})");
+if (code != 2) Console.WriteLine(sortie);
 (code, sortie) = await Essai([new Domaine("fus", TouteFusion(contact: Contacts() with { Source = "SELECT CTC_ID AS Id, CTC_ID AS IdV2, CTC_NOM AS Nom, CTC_PRENOM AS Prenom FROM dbo.CONTACT WHERE CTC_ID_PRS IS NULL",
     Origine = contacts with { Colonnes = [new("CTC_ID", "Id"), .. contacts.Colonnes] } }))], "--refaire");
 Exiger(code == 2 && sortie.Contains("fus.Personne : PERSONNE et CONTACT y reprennent toutes deux leur identifiant V2"), $"J. deux sources qui gardent leur identifiant V2 dans la meme table : refusees (code {code})");
