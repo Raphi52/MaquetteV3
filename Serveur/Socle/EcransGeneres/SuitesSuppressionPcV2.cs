@@ -339,7 +339,7 @@ internal static class SuitesSuppressionPcV2
     /// le non-inscrit : sa dénomination s'il est PM, sinon sa personne), le n° de gestion du dossier, le type d'entité (M, P, F) et le SIREN du dossier ou
     /// du non-inscrit (DSSRC_SIREN, NINSC_NUM_SIREN).
     /// </summary>
-    private static async Task<(string Designation, string Gestion, string Type, string Siren)> DebiteurAsync(GesteEnCours geste, int? dossier, int? nonInscrit,
+    internal static async Task<(string Designation, string Gestion, string Type, string Siren)> DebiteurAsync(GesteEnCours geste, int? dossier, int? nonInscrit,
         CancellationToken ct)
     {
         if (dossier is { } d)

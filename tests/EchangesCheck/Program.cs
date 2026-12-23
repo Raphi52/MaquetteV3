@@ -54,6 +54,10 @@ if (synthetique) Console.WriteLine("Sélection synthétique uniquement : Banque 
 if (args is ["--bodacc-migration"]) { await BancBodacc.MigrationAsync(racine, sourcesV2, Exiger); return Fin(); }
 // « --bodacc » : la seule section BODACC (lot 6 du plan-e9308773, Bodacc.cs), pour la rejouer sans les autres.
 if (args is ["--bodacc"]) { await BancBodacc.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
+// Lot 14 du plan-9ec7f16d : Banque de France hors avis RCS, transport, retours BODACC, chacun seul.
+if (args is ["--bdf"]) { await BancBanqueDeFrance.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
+if (args is ["--transport"]) { await BancTransport.JouerAsync(racine, Exiger); return Fin(); }
+if (args is ["--retours"]) { await BancRetoursBodacc.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (args is ["--plieuse"]) { await BancEnvoiLrar.JouerAsync(Exiger); return Fin(); }
 if (args is ["--lrar"]) { await BancLrar.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 // « --inpi » : la seule section INPI (lot 7 du plan-e9308773, Inpi.cs), pour la rejouer sans les autres.
@@ -344,6 +348,11 @@ await BancEnvoiLrar.JouerAsync(Exiger);
 
 // --- 7. Les annonces BODACC (lot 6 du plan-e9308773) : leur section, tests\EchangesCheck\Bodacc.cs.
 await BancBodacc.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
+
+// Lot 14 du plan-9ec7f16d : BanqueDeFrance.cs, Transport.cs, BodaccRetours.cs.
+await BancBanqueDeFrance.JouerAsync(racine, sourcesV2, Exiger);
+await BancTransport.JouerAsync(racine, Exiger);
+await BancRetoursBodacc.JouerAsync(racine, sourcesV2, Exiger);
 
 // --- 8. La transmission des depots a l'INPI (lot 7 du plan-e9308773) : sa section, tests\EchangesCheck\Inpi.cs.
 await BancInpi.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);

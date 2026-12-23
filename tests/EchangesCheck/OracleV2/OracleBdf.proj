@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DE LA BANQUE DE FRANCE, HORS AVIS RCS (lot 14 du plan-9ec7f16d) : le code de RIG v2 compile TEL QUEL depuis ses sources (SourcesV2), sous
+       .NET Framework 4.8 comme en production :
+         - Edi\DLL\EdiMetier\EdiBanqueFrance\EdiBanqueFranceAvisJUDEdiSortant.cs (avis judiciaires) et EdiBanqueFrance.cs ;
+         - Edi\DLL\EdiMetier\EdiMofRofPc\EdiMofRofPcEdiSortant.cs (mentions et radiations d'office du tribunal) ;
+         - Edi\DLL\EdiMetier\EDICorrectifALaDemande\...\EdiCorrEvnEdiBdfRcs.cs et EdiCorrSirenBdfRcs.cs (correctifs a la demande).
+       Le socle : SocleV2.cs (celui des avis RCS) et SocleBdf.cs, qui ne remplacent que la plomberie. Construit et joue par EchangesCheck (BanqueDeFrance.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleBdf</AssemblyName>
+    <RootNamespace>OracleBdf</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0414;CS0649;CS0169</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="ProgrammeBdf.cs" />
+    <Compile Include="SocleBdf.cs" />
+    <Compile Include="SocleV2.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBanqueFrance\EdiBanqueFrance.cs" Link="V2\EdiBanqueFrance.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBanqueFrance\EdiBanqueFranceAvisJUDEdiSortant.cs" Link="V2\EdiBanqueFranceAvisJUDEdiSortant.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiMofRofPc\EdiMofRofPcEdiSortant.cs" Link="V2\EdiMofRofPcEdiSortant.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EDICorrectifALaDemande\EdiCorrectifEvenementEdiBdfRcs\EdiCorrEvnEdiBdfRcs.cs" Link="V2\EdiCorrEvnEdiBdfRcs.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EDICorrectifALaDemande\EdiCorrectifNumSirenEdiBdfRcs\EdiCorrSirenBdfRcs.cs" Link="V2\EdiCorrSirenBdfRcs.cs" />
+  </ItemGroup>
+
+</Project>

@@ -14,7 +14,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 //     qu'une troisieme etape (EdiSortantEnvoyerFichier) envoie par CFT.
 // La V3 : les deux tables vivent dans la base commune (edi.FluxSortant, edi.FichierSortant), ce fichier en tient les
 // ecritures communes a tous les echanges ; chaque echange (AvisRcsBanqueDeFrance.cs...) dit quoi extraire et comment
-// ecrire son fichier. La V3 n'ENVOIE rien : le fichier construit est depose dans le dossier de sortie (Echanges:DossierSortie).
+// ecrire son fichier. Le fichier construit est depose dans le dossier de sortie (Echanges:DossierSortie) ; le remettre au transport du
+// partenaire est TransportFichiers.cs, eteint par defaut.
 // ============================================================
 
 /// <summary>Les etats d'un flux sortant, ceux de la V2 (Edi\DLL\EdiTools\FluxSortant.cs:349, FluxSortantEtat).</summary>
@@ -116,7 +117,7 @@ public static class FluxSortants
         if (greffes.Count == 0) return lus;
         // Le releve est fige avant l'installation de BodaccSource. Surtout pas de jointure
         // interne sur la source : sa disparition sur un flux recent doit faire echouer le lot.
-        var bodacc = AnnoncesBodacc.Familles.Any(f => f.CodeEdi == codeEdi);
+        var bodacc = AnnoncesBodacc.EstUnEnvoi(codeEdi);
         const string controle = """
             , CASE WHEN s.IdFlux IS NOT NULL AND h.IdFlux IS NULL AND s.IdFichier IS NULL AND f.IdFichier IS NULL
                    AND s.CodeEdi = f.CodeEdi AND s.CodeGreffe = f.CodeGreffe AND s.RigId = f.RigId

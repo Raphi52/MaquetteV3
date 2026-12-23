@@ -36,8 +36,9 @@ namespace RigV3.Serveur.Socle.Echanges;
 // rcs.Dossier) et la base commune (edi.*). Banc de preuve, qui compare au code V2 joue sur les memes annonces de la copie de dev :
 // tests\EchangesCheck\Bodacc.cs. Planification : EnvoiAnnoncesBodacc (fin de ce fichier).
 //
-// BodaccBordereau prépare les nouvelles annonces avant l'extraction. Restent les retours DILA
-// (BodaccEdiEntrant) et l'envoi à Infogreffe des annonces publiées (EdiInfogBodacc).
+// BodaccBordereau prépare les nouvelles annonces avant l'extraction. Les retours de la DILA et de la Polynésie :
+// BodaccRetours.cs ; l'envoi à Infogreffe des annonces publiées : BodaccInfogreffe.cs ; le dépôt chez le partenaire et
+// son accusé : TransportFichiers.cs (lot 14 du plan-9ec7f16d).
 // ============================================================
 
 /// <summary>
@@ -48,7 +49,16 @@ namespace RigV3.Serveur.Socle.Echanges;
 public sealed record FamilleBodacc(string Nom, string CodeEdi, string Libelle, IReadOnlyList<string> TypesBordereau, string PrefixeFichier,
                                    string Schema, Type Document, bool ParBordereau)
 {
-    internal FieldInfo ChampListe => Document.GetField("listeAvis")!;
+    /// <summary>L'element qui porte les avis : « listeAvis » (DILA), « AnnoncesBOPF » (journal officiel de Polynesie).</summary>
+    public string Liste { get; init; } = "listeAvis";
+
+    /// <summary>La Polynesie (lot 14 du plan-9ec7f16d) : un fichier XML par greffe, sans zip, nomme par le numero entier du fichier (BodaccPFImmatEdiSortant.cs, ConstruireFichier).</summary>
+    public bool EstPolynesie => Liste != "listeAvis";
+
+    internal string NomFichier(DateTime le, int id) => PrefixeFichier + le.ToString("yyyyMMdd", CultureInfo.InvariantCulture)
+        + (EstPolynesie ? id.ToString(CultureInfo.InvariantCulture) : id.ToString(CultureInfo.InvariantCulture).PadLeft(4, '0')[^4..]);
+
+    internal FieldInfo ChampListe => Document.GetField(Liste)!;
     internal FieldInfo Champ(string nom) => ChampListe.FieldType.GetField(nom)!;
     internal Type Avis(string nom) => Champ(nom).FieldType.GetElementType()!;
 }
@@ -69,6 +79,30 @@ public static class AnnoncesBodacc
 
     /// <summary>Les quatre familles, dans l'ordre ou la V3 construit leurs fichiers.</summary>
     public static IReadOnlyList<FamilleBodacc> Familles { get; } = [A, B, Pcl, C];
+
+    /// <summary>
+    /// Les trois familles de Polynesie (BodaccPF{Immat,ModifRad,Procedure}EdiSortant.cs) : le journal officiel de Polynesie, pas la DILA. Memes types de bordereau,
+    /// memes etats ; un document de meme forme. La V2 n'a jamais extrait une procedure collective de Polynesie : sa requete colle « is null » a « AND »
+    /// (BodaccPFProcedureEdiSortant.cs, _BodaccAExtraire), SQL Server la refuse, et EDI_GREFFE_2025 n'a aucun flux BOPF_PROCEDURE. La V3 les extrait.
+    /// </summary>
+    public static IReadOnlyList<FamilleBodacc> FamillesPolynesie { get; } =
+    [
+        new("BOPF_Immat", "BOPF_IMMAT", "immatriculations de Polynésie", A.TypesBordereau, "ITImmat", "BOPF_Immat_v01.xsd", typeof(BopfXsd.Immat.SchemaImmat_RCS_Type), false) { Liste = "AnnoncesBOPF" },
+        new("BOPF_ModifRad", "BOPF_MODIF_RAD", "modifications et radiations de Polynésie", B.TypesBordereau, "ITModifRad", "BOPF_ModifRad_v01.xsd", typeof(BopfXsd.ModifRad.SchemaModifRad_RCS_Type), false) { Liste = "AnnoncesBOPF" },
+        new("BOPF_Procedure", "BOPF_PROCEDURE", "procédures collectives de Polynésie", Pcl.TypesBordereau, "ITProcedure", "BOPF_Procedure_v01.xsd", typeof(BopfXsd.Procedure.SchemaProcedure_Type), true) { Liste = "AnnoncesBOPF" },
+    ];
+
+    /// <summary>Un greffe de Polynesie (9871 Papeete, 9879).</summary>
+    public static bool EstPolynesie(string greffe) => greffe.StartsWith("987", StringComparison.Ordinal);
+
+    /// <summary>Les familles des annonces d'un greffe : celles de la DILA, ou celles de la Polynesie.</summary>
+    public static IReadOnlyList<FamilleBodacc> FamillesDe(string greffe) => EstPolynesie(greffe) ? FamillesPolynesie : Familles;
+
+    /// <summary>Cet EDI est-il un envoi d'annonces, DILA ou Polynesie ?</summary>
+    public static bool EstUnEnvoi(string codeEdi) => Familles.Concat(FamillesPolynesie).Any(f => f.CodeEdi == codeEdi);
+
+    /// <summary>Les schemas du journal officiel de Polynesie, a cote de ceux de la DILA (EDI_SORTANT_PARAMETRE, « SchemaValidateur »).</summary>
+    public const string DossierSchemasPolynesieParDefaut = @"\\ged2\Schema_RIG_XSD$\BOPF";
 
     /// <summary>Les schemas de production de la V2 (EdiClassXSD\EdiBodacc\Metropole\_readme.txt) : le dossier par defaut.</summary>
     public const string DossierSchemasParDefaut = @"\\ged2\Schema_RIG_XSD$\BODACC";
@@ -141,7 +175,8 @@ public static class AnnoncesBodacc
         return new BilanExtraction(greffe, ids.Count, extraits, erreurs);
     }
 
-    private static string Classe(FamilleBodacc f) => f == A ? "BodaccAEdiSortant" : f == B ? "BodaccBEdiSortant" : f == C ? "BodaccCEdiSortant" : "BodaccPclEdiSortant";
+    private static string Classe(FamilleBodacc f) => f == A ? "BodaccAEdiSortant" : f == B ? "BodaccBEdiSortant" : f == C ? "BodaccCEdiSortant"
+        : f == Pcl ? "BodaccPclEdiSortant" : f.CodeEdi == "BOPF_IMMAT" ? "BodaccPFImmatEdiSortant" : f.CodeEdi == "BOPF_MODIF_RAD" ? "BodaccPFModifRadEdiSortant" : "BodaccPFProcedureEdiSortant";
 
     // Meme verrou pour l'extraction, l'affectation a un fichier et la reprise, y compris entre serveurs.
     private static Task VerrouillerAsync(SqlConnection cn, SqlTransaction tx, FamilleBodacc f, CancellationToken ct) =>
@@ -324,8 +359,9 @@ public static class AnnoncesBodacc
         f.Document.GetField("versionSchema")!.SetValue(document, version);
         var champNumero = f.Document.GetField("numeroTransmission")!;
         champNumero.SetValue(document, Convert.ChangeType(numero, champNumero.FieldType, CultureInfo.InvariantCulture));
-        f.Document.GetField("dateHeureEmission")!.SetValue(document,
-            new DateTime(maintenant.Year, maintenant.Month, maintenant.Day, maintenant.Hour, maintenant.Minute, maintenant.Second));
+        var emission = f.Document.GetField("dateHeureEmission")!;   // un texte dans le schema de Polynesie, une date dans ceux de la DILA
+        emission.SetValue(document, emission.FieldType == typeof(string) ? maintenant.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)
+            : new DateTime(maintenant.Year, maintenant.Month, maintenant.Day, maintenant.Hour, maintenant.Minute, maintenant.Second));
         var emetteur = f.Document.GetField("emetteurTransmission")!;
         emetteur.SetValue(document, Enum.Parse(emetteur.FieldType, "Intergreffe"));
         f.ChampListe.SetValue(document, Activator.CreateInstance(f.ChampListe.FieldType));
@@ -373,9 +409,9 @@ public static class AnnoncesBodacc
         {
             // PROC_ENV_BOD fournit deja listeAvis. Une double enveloppe serait deserialisee
             // sans erreur en une liste vide, y compris si l'avis interne est invalide.
-            var enveloppe = xml?.TrimStart().StartsWith("<listeAvis", StringComparison.Ordinal) == true;
-            using var lecteur = new StringReader(enveloppe ? xml! : "<listeAvis>" + xml + "</listeAvis>");
-            var liste = Serialiseur(f.ChampListe.FieldType, "listeAvis").Deserialize(lecteur)!;
+            var enveloppe = xml?.TrimStart().StartsWith("<" + f.Liste, StringComparison.Ordinal) == true;
+            using var lecteur = new StringReader(enveloppe ? xml! : $"<{f.Liste}>{xml}</{f.Liste}>");
+            var liste = Serialiseur(f.ChampListe.FieldType, f.Liste).Deserialize(lecteur)!;
             if (!Genres.Any(genre => f.Champ(genre).GetValue(liste) is Array { Length: > 0 }))
                 return "Le bordereau ne contient aucun avis.";
             foreach (var genre in Genres)
@@ -457,7 +493,7 @@ public static class AnnoncesBodacc
         var enveloppe = XElement.Parse(Encoding.UTF8.GetString(Serialiser(Nouveau(f, schema.Version, "0", date))));
         return avis =>
         {
-            enveloppe.Element("listeAvis")!.ReplaceNodes(avis);
+            enveloppe.Element(f.Liste)!.ReplaceNodes(avis);
             return Valider(Encoding.UTF8.GetBytes(enveloppe.ToString()), schemas, schema.Validateur);
         };
     }
@@ -523,7 +559,7 @@ public static class AnnoncesBodacc
 
         // Le fichier est inscrit d'abord « en erreur de construction », comme FichierSortant.CreateFichierSortant puis Sauve(null) de la V2
         // (FichierSortant.cs:58-64 ; BodaccAEdiSortant.cs:163-165) : son numero fait le numero de transmission et le nom.
-        var id = await FluxSortants.InscrireFichierAsync(commune, tx, f.CodeEdi, "ZIP", null, maintenant(), ct);
+        var id = await FluxSortants.InscrireFichierAsync(commune, tx, f.CodeEdi, f.EstPolynesie ? "XML" : "ZIP", null, maintenant(), ct);
         await EcrireAsync(commune, tx, ct, "UPDATE edi.FichierSortant SET Etat = @etat WHERE Id = @id;", ("@etat", EtatsFichierSortant.ErreurConstruction), ("@id", id));
         var document = Nouveau(f, schema.Version, id.ToString(CultureInfo.InvariantCulture), maintenant());
         var integres = new List<int>();
@@ -536,8 +572,8 @@ public static class AnnoncesBodacc
         }
 
         // Le nom de la V2 (:182-186) : prefixe + aaaammjj + les 4 derniers chiffres du numero ; le XML dans un zip, sous son nom « .xml ».
-        var numero = id.ToString(CultureInfo.InvariantCulture).PadLeft(4, '0');
-        var nomBase = f.PrefixeFichier + dateTraitement.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + numero[^4..];
+        var nomBase = f.NomFichier(dateTraitement, id);
+        var nom = nomBase + (f.EstPolynesie ? ".xml" : ".XML.zip");
         var xml = Fichier(document, schema.Localisation);
         var validation = Valider(xml, ChargerSchema(schema.Validateur), schema.Validateur);
         if (validation is not null || integres.Count == 0)
@@ -549,7 +585,7 @@ public static class AnnoncesBodacc
             await tx.CommitAsync(ct);
             erreurs.Add($"{Classe(f)}.ConstruireFichier : Erreur d'enregistrement du bodacc xml/zip : {validation ?? "aucun flux intégrable"}");
             erreurs.Add($"{Classe(f)}.ConstruireFichier : La construction du fichier sortant a échoué");
-            return new FichierConstruit(id, nomBase + ".XML.zip", [], 0, null, erreurs);
+            return new FichierConstruit(id, nom, [], 0, null, erreurs);
         }
         foreach (var (idFlux, erreur) in enErreur)
         {
@@ -558,9 +594,10 @@ public static class AnnoncesBodacc
                 ("@etat", EtatsFluxSortant.ErreurIntegration), ("@err", erreur), ("@id", idFlux));
         }
         await EcrireAsync(commune, tx, ct, "UPDATE edi.FichierSortant SET Etat = @etat WHERE Id = @id;", ("@etat", EtatsFichierSortant.Construit), ("@id", id));
-        byte[] contenu;
-        using (var zip = new MemoryStream())
+        var contenu = xml;
+        if (!f.EstPolynesie)
         {
+            using var zip = new MemoryStream();
             using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
             {
                 var entree = archive.CreateEntry(nomBase + ".xml", CompressionLevel.Optimal);
@@ -570,7 +607,6 @@ public static class AnnoncesBodacc
             }
             contenu = zip.ToArray();
         }
-        var nom = nomBase + ".XML.zip";
 
         // Valider les octets et la composition AVANT le premier acces au disque. Chemin reste NULL
         // jusqu'au renommage. Une panne n'oblige ainsi ni a reextraire, ni a renumeroter.
@@ -885,7 +921,7 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
     public const string CleHeure = "Echanges:Bodacc:Heure", CleHeureFichier = "Echanges:Bodacc:HeureFichier", CleFin = "Echanges:Bodacc:Fin";
 
     /// <summary>Le dossier des schemas DILA (\\ged2\Schema_RIG_XSD$\BODACC par defaut, celui de la V2 en production).</summary>
-    public const string CleSchemas = "Echanges:Bodacc:Schemas";
+    public const string CleSchemas = "Echanges:Bodacc:Schemas", CleSchemasPolynesie = "Echanges:Bodacc:SchemasPolynesie";
 
     /// <summary>Les parametres EDI d'une famille, comme EDI_SORTANT_PARAMETRE de la V2 : « Echanges:Bodacc:BODACC_A:SchemaValidateur »
     /// (defaut : le schema de la famille dans <see cref="CleSchemas"/>), « :SchemaLocation » (defaut : son nom de fichier), « :VersionSchema »
@@ -905,9 +941,11 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
     /// <summary>Les parametres de la famille (configuration, sinon les defauts).</summary>
     public SchemaBodacc Schema(FamilleBodacc f)
     {
-        var dossier = string.IsNullOrWhiteSpace(configuration[CleSchemas]) ? AnnoncesBodacc.DossierSchemasParDefaut : configuration[CleSchemas]!.Trim();
+        var (cle, defaut) = f.EstPolynesie ? (CleSchemasPolynesie, AnnoncesBodacc.DossierSchemasPolynesieParDefaut) : (CleSchemas, AnnoncesBodacc.DossierSchemasParDefaut);
+        var dossier = string.IsNullOrWhiteSpace(configuration[cle]) ? defaut : configuration[cle]!.Trim();
         return new SchemaBodacc(configuration[Cle(f, "SchemaValidateur")] ?? Path.Combine(dossier, f.Schema),
-                                configuration[Cle(f, "SchemaLocation")] ?? f.Schema, configuration[Cle(f, "VersionSchema")] ?? "");
+                                configuration[Cle(f, "SchemaLocation")] ?? (f.EstPolynesie ? "https://www.amitel.fr/bopf/schemabook/" : "") + f.Schema,
+                                configuration[Cle(f, "VersionSchema")] ?? (f.EstPolynesie ? "V01" : ""));
     }
 
     private static string? DossierSortie(IConfiguration configuration)
@@ -945,22 +983,22 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
             var debutSoiree = TimeZoneInfo.ConvertTimeFromUtc(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(debutLocal, DateTimeKind.Unspecified), tz), temps.LocalTimeZone);
             await using var baseGreffe = await catalogue.OuvrirBaseV3Async(greffe.Code, ct);
             await using var cn = await commune.OuvrirAsync(ct);
-            if (await BodaccBordereau.APreparerAsync(baseGreffe, localComplet, ct)) charges.Add(ChargeExtraire);
+            if (await BodaccBordereau.APreparerAsync(baseGreffe, greffe.Code, localComplet, ct)) charges.Add(ChargeExtraire);
             else
-                foreach (var f in AnnoncesBodacc.Familles)
+                foreach (var f in AnnoncesBodacc.FamillesDe(greffe.Code))
                     if (await AnnoncesBodacc.AExtraireAsync(baseGreffe, cn, f, greffe.Code, debutSoiree, ct)) { charges.Add(ChargeExtraire); break; }
         }
         if (Dans(local, heureFichier, fin))
         {
             await using var cn = await commune.OuvrirAsync(ct);
-            foreach (var f in AnnoncesBodacc.Familles)
+            foreach (var f in AnnoncesBodacc.FamillesDe(greffe.Code))
                 if ((await FluxSortants.AReunirAsync(cn, null, f.CodeEdi, [greffe.Code], ct)).Count > 0 ||
                     (await AnnoncesBodacc.EnAttenteAsync(cn, f, greffe.Code, true, false, ct)).Count > 0)
                 { charges.Add(ChargeConstruire); break; }
         }
         await using (var cn = await commune.OuvrirAsync(ct))
         {
-            foreach (var f in AnnoncesBodacc.Familles)
+            foreach (var f in AnnoncesBodacc.FamillesDe(greffe.Code))
                 if ((await AnnoncesBodacc.EnAttenteAsync(cn, f, greffe.Code, false, lecteurCft is not null, ct)).Count > 0)
                 { charges.Add(ChargeConfirmer); break; }
         }
@@ -979,7 +1017,7 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
             {
                 await using var baseGreffe = await catalogue.OuvrirBaseV3Async(greffe, ct);
                 await BodaccBordereau.PreparerAsync(baseGreffe, greffe, Maintenant(), Schema, erreurs, ct);
-                foreach (var f in AnnoncesBodacc.Familles)
+                foreach (var f in AnnoncesBodacc.FamillesDe(greffe))
                 {
                     var bilan = await AnnoncesBodacc.ExtraireAsync(baseGreffe, cn, greffe, f, Schema(f), Maintenant, ct);
                     if (bilan.AExtraire > 0) log.LogInformation("BODACC {Famille}, greffe {Greffe} : {Extraits} extraits sur {AExtraire}", f.Nom, greffe, bilan.Extraits, bilan.AExtraire);
@@ -988,7 +1026,9 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
             }
             else if (element.Charge == ChargeConstruire)
             {
-                var actifs = (await catalogue.ListerAsync(ct)).Where(g => g.BaseV3CreeeLe is not null && EstActif(g.Code)).Select(g => g.Code).ToList();
+                var actifs = (await catalogue.ListerAsync(ct)).Where(g => g.BaseV3CreeeLe is not null && EstActif(g.Code)).Select(g => g.Code)
+                    // La DILA recoit un fichier de tous les greffes ; la Polynesie, un fichier par greffe (IEdiSortantConstructionFichierMonoGreffe).
+                    .Where(g => AnnoncesBodacc.EstPolynesie(greffe) ? g == greffe : !AnnoncesBodacc.EstPolynesie(g)).ToList();
                 await using (var attente = new SqlCommand("""
                     SELECT CodeEdi, CodeGreffe, COUNT(*), MIN(IdFlux) FROM edi.BodaccEnAttenteDeReprise
                     WHERE CodeGreffe IN (SELECT value FROM STRING_SPLIT(@actifs, ','))
@@ -1001,7 +1041,7 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
                         erreurs.Add($"{r.GetString(0)}, greffe {r.GetString(1)} : {r.GetInt32(2)} flux antérieur(s) à rapprocher du transport " +
                                     $"dans edi.BodaccEnAttenteDeReprise (premier flux {r.GetInt32(3)}). Aucun renvoi automatique.");
                 }
-                foreach (var f in AnnoncesBodacc.Familles)
+                foreach (var f in AnnoncesBodacc.FamillesDe(greffe))
                 {
                     // Chaque famille a sa transaction et sa reprise. Une cible occupee ne
                     // doit ni bloquer les autres archives, ni faire perdre leur diagnostic.
@@ -1021,7 +1061,7 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
             }
             else if (element.Charge == ChargeConfirmer)
             {
-                foreach (var f in AnnoncesBodacc.Familles)
+                foreach (var f in AnnoncesBodacc.FamillesDe(greffe))
                     foreach (var id in await AnnoncesBodacc.EnAttenteAsync(cn, f, greffe, false, lecteurCft is not null, ct))
                     {
                         try { await AnnoncesBodacc.ConfirmerAsync(cn, f, id, catalogue, EstActif, lecteurCft, Maintenant(), ct); }
