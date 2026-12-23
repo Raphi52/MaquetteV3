@@ -14,10 +14,13 @@ namespace RigV3.Repetition;
 /// </summary>
 public static partial class JeuDeCopie
 {
-    public static async Task<DonneesDev> DemandesAsync(DonneesDev partage, IReadOnlyCollection<int> demandes, string source, string? accord, string fichier, TextWriter sortie, CancellationToken ct, bool affaires = false, IReadOnlyCollection<int>? editions = null)
+    public static async Task<DonneesDev> DemandesAsync(DonneesDev partage, IReadOnlyCollection<int> demandes, string source, string? accord, string fichier, string dossierMigrations, TextWriter sortie,
+        CancellationToken ct, bool affaires = false, IReadOnlyCollection<int>? editions = null)
     {
         void Noter(string ligne) => sortie.WriteLine($"{DateTime.Now:HH:mm:ss} {ligne}");
         var jeu = PreparationDonneesDev.Lire(fichier) ?? await RestaurerAsync(partage, "Jeu a part pour rejouer des demandes", fichier, Noter, ct);
+        // Les migrations de CE depot : sans elles, l'import du registre etait refuse dans une copie de travail en avance sur le jeu partage (23/12/2026, « table absente de la base V3 »).
+        await PreparationDonneesDev.MettreAJourAsync(Chaine(jeu.Copie), Chaine(jeu.BaseV3), Chaine(jeu.Commune), dossierMigrations, Noter, ct);
         var elargissement = PreparationDonneesDev.Elargissement with { ReferencesEntieres = false, Grappes = [], Cas =
         [
             .. demandes.Count > 0 ? PreparationDonneesDev.DemandesEntieres(demandes) : [], .. affaires && demandes.Count > 0 ? PreparationDonneesDev.AffairesEntieres(demandes) : [],

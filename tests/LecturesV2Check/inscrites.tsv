@@ -330,23 +330,16 @@ Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_INSCRIPTION	1	c87420cf	plan-9ec7
 Serveur/Socle/Editions/FluxInscriptions.cs	WARRANT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	ZONE_NOTE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxReclamations.cs	AFFAIRE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
-Serveur/Socle/Editions/FluxReclamations.cs	BENEFICIAIRE_EFFECTIF	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	BIEN_CONCERNE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	CFE_LOT_ACTION	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	DEBITEUR_END	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	DEMANDE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	DEMAT_DCA	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
-Serveur/Socle/Editions/FluxReclamations.cs	DIRIGEANT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
-Serveur/Socle/Editions/FluxReclamations.cs	DIRIGEANT_PP	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
-Serveur/Socle/Editions/FluxReclamations.cs	DIVERGENCE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
-Serveur/Socle/Editions/FluxReclamations.cs	DIVERGENCE_DETAIL	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
-Serveur/Socle/Editions/FluxReclamations.cs	DIVERGENCE_REFERENCE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	EVENEMENT_ATTENDU	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	EVENEMENT_ATTENDU_DETAIL	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	FACTURE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	FORMALITE_ENDETTEMENT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	INFO_DESTINATAIRE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
-Serveur/Socle/Editions/FluxReclamations.cs	INSCRIT_PP	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	LIGNE_RAPP_GENE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	MENTION_MARGINALE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	MOTIF_EVENEMENT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
@@ -411,23 +404,11 @@ Serveur/Socle/EcransMain/PiecesRequi.cs	TYPE_DECISION	1	2383d6a9
 Serveur/Socle/EcransMain/PiecesRequi.cs	TYPE_LIASSE_CFE	1	2383d6a9	
 Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	ACTIVITE	1	2383d6a9	
 Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	DEBITEUR_END	1	2383d6a9	
-Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	DIRIGEANT	1	2383d6a9	
-Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	DIRIGEANT_PM	1	2383d6a9	
-Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	DIRIGEANT_PP	1	2383d6a9	
 Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	ETABLISSEMENT	1	2383d6a9	
-Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	INSCRIT_PM	1	2383d6a9	
-Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	INSCRIT_PP	1	2383d6a9	
-Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	NON_INSCRIT	1	2383d6a9	
 Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	RADIATION_TOTALE	1	2383d6a9	
 Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Societe.cs	ACTIVITE	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
-Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Societe.cs	DIRIGEANT	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
 Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Societe.cs	ENTOURAGE	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
 Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Societe.cs	ETABLISSEMENT	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
-Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Societe.cs	INSCRIT_PM	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
-Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Beneficiaires.cs	BENEFICIAIRE_EFFECTIF	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
-Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Beneficiaires.cs	BEN_EFFEC_MODAL_CTRL	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
-Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Beneficiaires.cs	DIRIGEANT	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
-Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Beneficiaires.cs	DIRIGEANT_PP	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	ARRIVEE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	BRIS_NOTIF	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	LIGNE_RAPP_GENE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
@@ -500,8 +481,6 @@ Serveur/Socle/Recommandes/LettreDossier.cs	COLLECTION	1	plan-9ec7f16d lot 7	la l
 Serveur/Socle/Recommandes/LettreDossier.cs	DEMANDE	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
 Serveur/Socle/Recommandes/LettreDossier.cs	ETABLISSEMENT	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
 Serveur/Socle/Recommandes/LettreDossier.cs	INFO_DESTINATAIRE	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
-Serveur/Socle/Recommandes/LettreDossier.cs	INSCRIT_PM	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
-Serveur/Socle/Recommandes/LettreDossier.cs	INSCRIT_PP	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
 Serveur/Socle/Recommandes/LettreDossier.cs	LETTRE_RECOMMANDEE	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
 Serveur/Socle/Recommandes/LettreDossier.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
 Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMANDE_EDITION	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
