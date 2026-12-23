@@ -152,6 +152,11 @@ internal static class BancReceptionInfogreffe
         {
             await Copier("SELECT R_PAYS_VALEUR Code, R_PAYS_LIBELLE_ECRAN Libelle, CAST(1 AS bit) EstActif, CAST(ISNULL(R_PAYS_CEE, 0) AS bit) EstCee, R_PAYS_CODE_PAYS_2C CodeDeuxLettres, R_PAYS_MAJUSCULE_SANS_ACCENT MajusculeSansAccent, R_PAYS_INFOGREFFE CodeInfogreffe FROM PAYS", "ref.Pays");
             await Copier("SELECT R_TYPEVOIE_VALEUR Code, R_TYPEVOIE_LIBELLE_ECRAN Libelle FROM TYPE_VOIE", "ref.TypeVoie");
+            // Le fichier postal que RIG v2 lit (lot 12 du plan-9ec7f16d) : la vraie reprise, la base entiere.
+            await using var mediaPoste = new SqlConnection(new SqlConnectionStringBuilder(RigDev) { InitialCatalog = "MEDIA_POSTE" }.ConnectionString);
+            await mediaPoste.OpenAsync();
+            var postal = await RigV3.Serveur.Import.FichierPostal.ReprendreAsync(mediaPoste, g, default);
+            exiger(postal is { Communes: > 70_000, Voies: > 3_000_000 }, $"commandes Infogreffe : fichier postal de RIG v2 repris ({postal.Communes} noms de commune, {postal.Voies} voies, {postal.Duree.TotalSeconds:F0} s)");
             await Copier("SELECT R_COMMUNE_COMMUNE Nom, R_COMMUNE_COMMUNE_MAJ NomMajuscule, R_COMMUNE_COMMUNE_MIN NomMinuscule, R_COMMUNE_CODE_POSTAL CodePostal, R_COMMUNE_CODE_INSEE CodeInsee, R_COMMUNE_LOCALITE_POSTALE LocalitePostale, CAST(ISNULL(TRY_CONVERT(int, R_COMMUNE_CODE_PERIME), 0) AS bit) EstPerime FROM COMMUNE", "ref.Commune");
         }
         else await Lire(g, "INSERT INTO ref.Pays (Code, CodeDeuxLettres, Libelle, EstActif, EstCee, MajusculeSansAccent, CodeInfogreffe) VALUES ('FRA','FR','France',1,1,'FRANCE','FR'),('CHE','CH','Suisse',1,0,'SUISSE','CH'); INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('R','rue'); INSERT INTO ref.Commune (Nom, NomMajuscule, CodePostal, CodeInsee, EstPerime) VALUES ('GRENOBLE','GRENOBLE','38000','38185',0);");
@@ -526,6 +531,13 @@ internal static class BancReceptionInfogreffe
         var deV3 = await Exporter(g, "v2.", rigIds.Where(x => x.Id is not null).Select(x => x.Id!.Value), "UNION ALL SELECT idd, 30, " + string.Format(Adresse, "a.NumeroVoie, '|', a.ComplementNumero, '|', a.TypeVoie, '|', LTRIM(a.NomVoie), '|', a.CodePostal, '|', a.Localite, '|', a.Pays, '|', a.PreAdresse, '|', a.SuiteAdresse, '|', a.BoitePostale, '|', a.Cedex") + " FROM v2.COMMANDE_WEB JOIN #d ON idd = CMDWB_ID_DMND LEFT JOIN rcs.Adresse a ON a.Id = CMDWB_ID_ADRBS");
         var montrer = Environment.GetEnvironmentVariable("RIGV3_INFOGREFFE_ECARTS") == "1";
         var (adressesEgales, adressesAuxAccents, adresses, reprises) = (0, 0, 0, 0);
+        // Deux adresses de RIG_DEV ne viennent pas de sa regle de reception : celles d'avant sa mise en service (le 08/10/2026 vers 15 h 10 : le meme demandeur, a la meme adresse, y est
+        // vide a 15:03:22 et rempli a 15:13:50), et celles que CreateAdresseBaseWithError n'a pas ecrites (elle pose toujours ADRBS_FORMATE_POUR_MEDIAPOST, AdresseBase.cs:190).
+        var horsRegle = (await Rig("""
+            SELECT CMDWB_ID_DMND, CASE WHEN CMDWB_ID_ADRBS IS NULL THEN 'avant' ELSE 'autre' END FROM COMMANDE_WEB LEFT JOIN ADRESSE_BASE ON ADRBS_ID_ADRBS = CMDWB_ID_ADRBS
+            WHERE @n > 0 AND ((CMDWB_ID_ADRBS IS NULL AND CMDWB_DATE_CREATION < '2026-10-08T15:10') OR (ADRBS_ID_ADRBS IS NOT NULL AND ADRBS_FORMATE_POUR_MEDIAPOST IS NULL))
+            """)).ToDictionary(l => (int)l[0], l => S(l[1]));
+        var excusees = new List<int>();
         foreach (var produit in vraies.Select((v, i) => (v, i)).GroupBy(x => x.v.Produit).OrderByDescending(p => p.Count()))
         {
             var (egales, comparees, ecarts) = (0, 0, new List<string>());
@@ -541,6 +553,7 @@ internal static class BancReceptionInfogreffe
                     adresses++;
                     if (b.Contains(adr)) adressesEgales++;
                     else if (b.Any(x => SansAccent(x) == SansAccent(adr))) adressesAuxAccents++;
+                    else if (horsRegle.ContainsKey(v.Demande)) excusees.Add(v.Demande);
                     else if (montrer) Console.WriteLine($"  ADRESSE {v.Demande}\n    v2 {adr}\n    v3 {b.FirstOrDefault(x => x.StartsWith("ADR "))}");
                 }
                 var (la, lb) = (a.Where(x => !x.StartsWith("ADR ")).ToList(), b.Where(x => !x.StartsWith("ADR ")).ToList());
@@ -550,6 +563,7 @@ internal static class BancReceptionInfogreffe
             }
             exiger(ecarts.Count == 0, $"vraies commandes, {produit.Key} : {egales} sur {comparees} avec les mêmes lignes que RIG v2 (demande, arrivée, rapport, éditions, destinataire){(ecarts.Count == 0 ? "" : " ; " + string.Join(" | ", ecarts.Take(4)))}");
         }
+        exiger(adressesEgales + excusees.Count == adresses, $"vraies commandes : l'adresse du demandeur est celle de RIG v2, à la lettre ({adressesEgales} sur {adresses - excusees.Count}) ; hors de sa règle : {excusees.Count(e => horsRegle[e] == "avant")} reçues avant sa mise en service, {excusees.Count(e => horsRegle[e] == "autre")} adresses écrites autrement");
         note($"vraies commandes : l'adresse du demandeur est celle de RIG v2 sur {adressesEgales} commandes sur {adresses}, aux accents de la voie près sur {adressesAuxAccents} ; {illisibles} demandes sans date lisible et {disparus} actes ou bilans disparus de RIG_DEV et {pays2} pays corrigés depuis ne se rejouent pas, {reprises} demandes complétées ensuite par un agent ne se comparent pas ; bilan : {bilan.Servies} servies, {bilan.Deposees} déposées, {bilan.DejaRecues} déjà reçues, {bilan.EnAttente} en attente d'une image, en {duree.Elapsed.TotalSeconds:F0} s");
         await using var factures = new SqlCommand("SELECT COUNT(*) FROM DEMANDE JOIN FACTURE ON FACTU_NUM_DEMANDE = DMND_NUM_DEMANDE WHERE DMND_CODE_PROSS = 'CMD_WEB' AND DMND_DATE_CREATION >= '20250101' AND DMND_NOM_UTILISATEUR LIKE 'RIGBATCH2%' AND DMND_ETAT_DEMANDE = 'V'", rig);
         exiger((int)(await factures.ExecuteScalarAsync())! == 0, "facture : RIG v2 n'en fait aucune à la réception, la V3 non plus");

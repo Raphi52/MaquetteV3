@@ -12,8 +12,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// des lignes libres de la livraison. Regles de RIG v2 (branche Development, commit 12294d4f7 du 17/11/2026), EdiTraitementCommande.cs :
 /// _GetNomRequerantCommande, _GetBlocVoieLivraison, _GetVilleLivraison, _GetAdresseLivraison ; puis AdresseStandardisation.ExtraireAdresse
 /// (RigMetier\ADRESSE\AdresseStandardisation.cs:694-910) et AdresseBase.CreateAdresseBaseWithError (AdresseBase.cs:68-190).
-/// LE FICHIER POSTAL : RIG v2 lit MEDIA_POSTE (FIC_HEXCOM, FIC_HEXAVIA), que la base V3 n'a pas ; la V3 lit la commune dans ref.Commune et
-/// l'orthographe de la voie dans les adresses du greffe. Une adresse non conforme laisse la colonne
+/// LE FICHIER POSTAL : RIG v2 lit MEDIA_POSTE (FIC_HEXCOM, FIC_HEXAVIA) ; la V3 le reprend (REF-112, <see cref="RigV3.Serveur.Import.FichierPostal"/>) et le lit de meme
+/// (InfogreffeAdressePostale.cs). Une base qui ne l'a pas encore lit la commune dans ref.Commune et l'orthographe de la voie dans les adresses du greffe. Une adresse non conforme laisse la colonne
 /// vide, comme RIG v2 : l'ecran et les editions lisent alors la livraison dans le flux.
 /// </summary>
 // fix-ok: ecarts mesures sur les commandes de RIG_DEV (23/12/2026) -- RIG v2 cherche le type de voie par PREFIXE de libelle ; ref.Commune ne porte qu'un
@@ -92,6 +92,7 @@ internal static partial class AdresseCommandeInfogreffe
     [GeneratedRegex(@"[+;:\.]")] private static partial Regex Ponctuation();
     [GeneratedRegex(@"^([a-q])([, \.])(.*)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex ComplementDeNumero();
     [GeneratedRegex(@"[ ]{2,}")] private static partial Regex DoubleBlanc();
+    [GeneratedRegex(@"[.\-',;:_&]")] private static partial Regex SignesDuType();
     [GeneratedRegex(@"[^0-9a-zA-Z]+")] private static partial Regex Special();
 
     /// <summary>L'adresse de la livraison, conforme a une commune du referentiel ; null sinon (la colonne reste vide).</summary>
@@ -107,9 +108,23 @@ internal static partial class AdresseCommandeInfogreffe
         var ville = FinCedex().Replace(Arrondissement().Replace(NumeroArrondissement().Replace(recue, ""), ""), "").Trim();
         var codePostal = (l.codePostal ?? "").Trim();
         // Un pays que le referentiel ignore (« RE », « NC ») vaut la France (AdresseBase.cs:109-110) : la Reunion et Noumea sont dans ses communes.
-        var pays = await PaysAsync(geste, l.codePays, ct) ?? "FRA";
+        var paysLu = await PaysAsync(geste, l.codePays, ct);
+        var pays = paysLu ?? "FRA";
+        // DecoupageLigneAdresse (AdresseBase.cs:1235-1295) : ni numero ni type -- « Avenue Jean Benazet - », que son tiret final a empeche de lire -- le premier mot peut etre un type de voie.
+        if (numero.Length == 0 && type.Length == 0 && nom.Length > 0)
+        {
+            var mots = nom.Split(' ', 2);
+            (complement, type) = ("", voies.Code(SignesDuType().Replace(mots[0], "")) ?? "");
+            if (type.Length > 0) nom = mots.Length > 1 ? mots[1] : "";
+        }
         var insee = "";
-        if (pays == "FRA")
+        var postal = pays == "FRA" ? await FichierPostalAsync(geste, codePostal, ville, paysLu is not null, type, nom, ct) : new LecturePostale(true);
+        if (pays == "FRA" && postal.Repris)
+        {
+            if (postal.Ville is null) return null;
+            (ville, insee, nom) = (postal.Ville, postal.Insee, postal.Voie);
+        }
+        else if (pays == "FRA")
         {
             if (await CommuneAsync(geste, codePostal, ville, ct) is not { } commune) return null;
             (ville, insee) = commune;
@@ -119,7 +134,7 @@ internal static partial class AdresseCommandeInfogreffe
         // « Grande Rue » : un type de voie seul en devient le nom.
         if (nom.Length == 0 && type.Length > 0) (nom, type) = (voies.Libelle(type) ?? type, "");
         string C(string s, int n) => s.Length <= n ? s : s[..n];
-        if (pays == "FRA" && type.Length > 0) nom = await OrthographeAsync(geste, nom, type, codePostal, ct);
+        if (!postal.Repris && type.Length > 0) nom = await OrthographeAsync(geste, nom, type, codePostal, ct);
         return new Adresse(C(numero, 15), C(complement, 7), type, C(nom, 70), C(codePostal, 10), C(ville, 70), pays, C(pre, 255), C(suite, 255), insee);
     }
 

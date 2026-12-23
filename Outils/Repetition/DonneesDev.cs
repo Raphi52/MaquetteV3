@@ -130,6 +130,7 @@ public static partial class PreparationDonneesDev
                     foreach (var nom in new[] { precedentes.Commune, precedentes.BaseV3 }) await BrouillonJoue.RaccorderAsync(chaine(nom), o.DossierMigrations, Noter, ct);
                 if (!o.Essai) await MettreAJourAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), chaine(precedentes.Commune), o.DossierMigrations, Noter, ct);
                 if (!o.Essai) await ReprendreModelesLotUnAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), Noter, ct);
+                if (!o.Essai) await ReprendreFichierPostalAsync(o.Source, chaine(precedentes.BaseV3), Noter, ct);
                 if (o.Echanges)
                 {
                     await using var v3 = new SqlConnection(chaine(precedentes.BaseV3));
@@ -216,6 +217,7 @@ public static partial class PreparationDonneesDev
             var courriels = await ReprendreCourrielsAsync(chaine(b.Copie), chaine(b.BaseV3), seulementSiAbsents: false, ct);
             Noter($"modeles de courriel repris de la copie : {(courriels is null ? "aucun dans la copie" : Bilan(courriels))}");
             await ReprendreModelesLotUnAsync(chaine(b.Copie), chaine(b.BaseV3), Noter, ct);
+            await ReprendreFichierPostalAsync(o.Source, chaine(b.BaseV3), Noter, ct);
             if (o.MaxLignes is not null) await CompleterCopie.NoterAsync(chaine(b.Copie), Elargissement, ct);
 
             // 6. L'import a sens unique des domaines du modele neuf, en plus du transfert. Refuse, l'ancien jeu reste ; sans ancien jeu, celui-ci est garde (24 min
@@ -274,6 +276,26 @@ public static partial class PreparationDonneesDev
         catch (Exception e) when (e is ErreurMigration or SqlException)
         {
             noter($"ATTENTION : bases NON mises a jour ({e.Message}) ; le jeu en place sert tel quel, le prochain appel recommencera");
+        }
+    }
+
+    /// <summary>Le fichier postal (REF-112, FichierPostal), lu dans la base MEDIA_POSTE du serveur de la source ; deja repris, il n'est pas relu.</summary>
+    private static async Task ReprendreFichierPostalAsync(string source, string baseV3, Action<string> noter, CancellationToken ct)
+    {
+        try
+        {
+            await using var v3 = new SqlConnection(baseV3);
+            await v3.OpenAsync(ct);
+            await using (var cmd = new SqlCommand("SELECT CASE WHEN EXISTS (SELECT 1 FROM ref.CommunePostale) THEN 1 ELSE 0 END", v3))
+                if ((int)(await cmd.ExecuteScalarAsync(ct))! == 1) return;
+            await using var postal = new SqlConnection(new SqlConnectionStringBuilder(source) { InitialCatalog = "MEDIA_POSTE" }.ConnectionString);
+            await postal.OpenAsync(ct);
+            var b = await RigV3.Serveur.Import.FichierPostal.ReprendreAsync(postal, v3, ct);
+            noter($"fichier postal repris (ref.CommunePostale, ref.VoiePostale) : {b.Communes} noms de commune, {b.Voies} voies, {b.Duree.TotalSeconds:F0} s");
+        }
+        catch (Exception e) when (e is SqlException or InvalidOperationException)
+        {
+            noter($"ATTENTION : fichier postal non repris ({e.Message}) ; les adresses se cherchent dans ref.Commune, le prochain appel recommencera");
         }
     }
 

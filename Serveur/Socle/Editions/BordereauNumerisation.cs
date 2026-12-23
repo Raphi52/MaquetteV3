@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.Editions;
 
@@ -207,7 +208,7 @@ public static class BordereauNumerisation
             """, ct, ("@id", idDepot));
         var dossier = await FluxModelesHtml.LigneAsync(cn, """
             SELECT ds.TypeRcs, ds.NumeroGestion, ds.Siren, en.Prenom, en.Patronyme, pm.IdInscrit AS IdInscritMoral, pm.Denomination,
-                   fj.Libelle AS FormeJuridique, ISNULL(fj.SiegeEtranger, 0) AS SiegeEtranger,
+                   fj.Libelle AS FormeJuridique,
                    pp.IdInscrit AS IdInscritPhysique, pp.NomUsage, pp.Patronyme AS PatronymeInscrit, pp.Prenom AS PrenomInscrit, pp.Prenoms,
                    cv.EstSexeMasculin AS Masculin, cv.EstSexeFeminin AS Feminin
             FROM rcs.Dossier AS ds LEFT JOIN rcs.Identite AS en ON en.Id = ds.IdIdentite
@@ -254,19 +255,10 @@ public static class BordereauNumerisation
         }
         else champs["DenominationPersonne"] = "";
 
-        // L'etablissement referent (DossierRCS.EtablissementReferent) et son adresse complete sur une ligne, suivie du pays.
-        var typeRcs = T(dossier, "TypeRcs").Trim();
-        var type1 = typeRcs == "AC" || (typeRcs.Length > 1 && typeRcs[1] == '1');
-        var siege = typeRcs != "AC" && pm && type1 && dossier["SiegeEtranger"] is not true;
-        var adresse = await FluxModelesHtml.LigneAsync(cn, siege
-            ? "SELECT TOP (1) ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND ETBLS_SUPPRIME = 0 AND ETBLS_ID_DSRCS = @id"
-            : """
-              SELECT TOP (1) ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT
-              WHERE ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM') AND ETBLS_SUPPRIME = 0
-                AND (ETBLS_CODE_GREFFE IS NULL OR ETBLS_CODE_GREFFE = (SELECT TOP (1) CodeGreffePourAdresse FROM ref.InformationGreffe)) AND ETBLS_ID_DSRCS = @id
-              ORDER BY CASE WHEN ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN ETBLS_TYPE_ADRESSE = 'EC' THEN 2 ELSE 3 END, ETBLS_NUM_ORDRE
-              """, ct, ("@id", idDossier));
-        if (adresse?["ETBLS_ID_ADRBS"] is int idAdresse && await AdresseCompleteAsync(cn, idAdresse, ct) is { } complete) champs["Adresse"] = complete;
+        // L'etablissement referent (DossierRCS.EtablissementReferent) et son adresse complete sur une ligne, suivie du pays : la regle commune, siege etranger compris.
+        // fix-ok: cause lue -- ref.FormeJuridique.SiegeEtranger est un code (« 0 », « 1 », « 2 ») que cette copie de la regle comparait a true : une societe au siege
+        // etranger recevait toujours l'adresse de son siege (lot 12 du plan-9ec7f16d, 23/12/2026).
+        if ((await DestinataireDossierV2.ReferentAsync(cn, null, idDossier, ct))?.IdAdresse is { } idAdresse && await AdresseCompleteAsync(cn, idAdresse, ct) is { } complete) champs["Adresse"] = complete;
 
         var annule = T(depot, "DPTRC_NUM_DEPOT_ANNULE");
         if (annule.Length > 0)
@@ -290,7 +282,7 @@ public static class BordereauNumerisation
             : depot["Simplifiee"] is true
                 ? "Selon votre déclaration ce dépôt de comptes annuels aura une publicité restreinte en application de l'article L.232-25 alinéa 3 du code de commerce."
                 : "";
-        champs["LibelleRegistre"] = typeRcs switch
+        champs["LibelleRegistre"] = T(dossier, "TypeRcs").Trim() switch
         {
             "I1" or "I2" => "registre spécial des entrepreneurs individuels à responsabilité limitée",
             "AC" => "registre spécial des agents commerciaux",
