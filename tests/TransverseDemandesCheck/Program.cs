@@ -97,12 +97,25 @@ await Sql("""
         DMND_NUM_LIAISON varchar(14) NULL, DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_LES_NUMEROS varchar(128) NULL, DMND_INHIBEE bit NOT NULL DEFAULT (0),
         DMND_DATE_VALIDATION datetime NULL, DMND_DATE_CREATION datetime NULL DEFAULT (getdate()), DMND_DATE_MODIFICATION datetime NULL,
         DMND_INTERROMPU varchar(max) NULL, DMND_ID_ACTRC int NULL, DMND_ID_AUTRE int NULL, DMND_FOCUS bit NOT NULL DEFAULT (0),
-        DMND_ARRIVEE_SAISIE bit NOT NULL DEFAULT (0), DMND_EDITION bit NOT NULL DEFAULT (0), DMND_TEXTE_INHIBITEUR varchar(255) NULL);
+        DMND_ARRIVEE_SAISIE bit NOT NULL DEFAULT (0), DMND_EDITION bit NOT NULL DEFAULT (0), DMND_TEXTE_INHIBITEUR varchar(255) NULL, DMND_ID_ADRBS int NULL);
+    CREATE TABLE v2.TYPE_EVENEMENT (R_TYPEEVENEM_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_TYPEEVENEM_LIBELLE_ECRAN varchar(35) NULL, R_TYPEEVENEM_UTILISABLE_SAISIE bit NULL);
+    INSERT INTO v2.TYPE_EVENEMENT VALUES ('RINFO', N'Demande d''informations', 1), ('VDA', N'Validation d''une demande', 1), ('VIEUX', N'Ancien', 0);
+    CREATE TABLE v2.CODE_MOTIF (R_CODEMOTIF_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODEMOTIF_LIBELLE_ECRAN varchar(35) NULL, R_CODEMOTIF_DEVELOPPE_EDIT varchar(max) NULL,
+        R_CODEMOTIF_UTILISABLE_SAISIE bit NULL);
+    INSERT INTO v2.CODE_MOTIF VALUES ('9LIB', N'Motif libre', 'Veuillez', 1), ('TJOUIS', N'Titre de jouissance', 'Copie du justificatif', 1);
+    CREATE TABLE v2.EVENEMENT_ATTENDU (EVNAT_ID_DMND int NULL, EVNAT_TYPE_EVENEMENT varchar(10) NOT NULL, EVNAT_DEMANDE_ATTENDUE varchar(10) NULL, EVNAT_DOSSIER_ATTENDU varchar(10) NULL,
+        EVNAT_ETAT bit NOT NULL, EVNAT_DATE_TRANSMIS datetime NULL, EVNAT_ID_EVNAT int IDENTITY(1, 1) NOT NULL PRIMARY KEY);
+    CREATE TABLE v2.EVENEMENT_ATTENDU_DETAIL (EVATDT_ID_EVATDT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, EVATDT_ID_EVNAT int NULL, EVATDT_DATE_TRAITEMENT datetime NULL,
+        EVATDT_ETAT_DEMANDE varchar(1) NULL, EVATDT_DATE_RECEPTION datetime NULL);
+    CREATE TABLE v2.MOTIF_EVENEMENT (MTFEV_ID_EVNAT int NULL, MTFEV_CODE_MOTIF varchar(10) NOT NULL, MTFEV_NUM_ORDRE smallint NOT NULL, MTFEV_TEXTE_MOTIF varchar(max) NULL,
+        MTFEV_ETAT_SURVENU bit NOT NULL, MTFEV_ID_MTFEV int IDENTITY(1, 1) NOT NULL PRIMARY KEY);
     CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int IDENTITY(1, 1) NOT NULL PRIMARY KEY, PSSGC_CFE varchar(5) NOT NULL, PSSGC_NUM_LIAISON varchar(20) NOT NULL,
         PSSGC_DATE_CFE datetime NULL, PSSGC_ETAT_CFE varchar(5) NOT NULL, PSSGC_DIRECT bit NOT NULL, PSSGC_RM bit NULL, PSSGC_CCI bit NULL, PSSGC_CA bit NULL,
         PSSGC_EMISSION_EDI bit NULL, PSSGC_IS_DEMAT bit NOT NULL);
     CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMTLCF_ORIGINE varchar(20) NOT NULL, DMTLCF_CODE_EMETTEUR varchar(8) NULL,
-        DMTLCF_ID_DMND int NULL, DMTLCF_ID_DMND_PJ int NULL);
+        DMTLCF_ID_DMND int NULL, DMTLCF_ID_DMND_PJ int NULL, DMTLCF_XML varchar(max) NULL, DMTLCF_XMLT varchar(max) NULL, DMTLCF_XML_PAIEMENT varchar(max) NULL,
+        DMTLCF_XML_COMPLEMENT varchar(max) NULL);
+    CREATE TABLE v2.DEMAT_MAJFO (MAJFO_ID_MAJFO int IDENTITY(1, 1) NOT NULL PRIMARY KEY, MAJFO_ID_DMTLCF int NULL, MAJFO_XML_FONCTIONNEL varchar(max) NULL, MAJFO_XML_TECHNIQUE varchar(max) NULL);
     CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
         LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
         LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL, LRPGN_SERVEUR_APPLI varchar(255) NULL);
@@ -319,10 +332,10 @@ Exiger(c1.Code == HttpStatusCode.OK && c1.R is { Fait: true, Fiche: not null }
     $"TRA-001 CA03 : la demande est corrigee (nom, libelle, libelle ecran, dossier affecte, liaison) et RELUE apres rechargement ({c1.R?.Message})");
 Exiger(await Ligne("D2600000001", "DMND_NOM, DMND_NUM_INDICATIF, DMND_NUM_LIAISON, DMND_LIBELLE_ECRAN") ==
        "Immatriculation - ALPHA BANC SARL|2019B00099|L2026000123|ALPHA BANC SARL"
-       && DateTime.Parse(await Val($"SELECT DMND_DATE_MODIFICATION FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600000001'"), CultureInfo.InvariantCulture) >= debut,
-    "TRA-001 CA03 : ecrit dans v2.DEMANDE, avec DMND_DATE_MODIFICATION (le declencheur T_DEMANDE_VALIDATION de RIG v2)");
+       && await Ligne("D2600000001", "CONVERT(char(8), DMND_DATE_MODIFICATION, 112)") == "20260301",
+    "TRA-001 CA03 : ecrit dans v2.DEMANDE ; l'etat n'a pas change, DMND_DATE_MODIFICATION non plus (le declencheur T_DEMANDE_VALIDATION de RIG v2)");
 Exiger(await Val($"SELECT CONCAT_WS('|', LRPGN_NUM_LIGNE, LRPGN_ETAT_DEMANDE_SORTIE, LRPGN_ID_UTLST, LRPGN_SERVEUR_APPLI, IIF(LRPGN_HEURE_FIN IS NULL, 'ouverte', 'close')) " +
-                 $"FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {Id("D2600000001")}") == "1|Q|101|RIG v3/banc.agent|close"
+                 $"FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {Id("D2600000001")}") == "1|Q|101|RIG v3/banc.agent/Processus:MDEMANDE|close"
        && await Val($"SELECT COUNT(*) FROM soc.Journal WHERE Famille = 'demande' AND Objet = 'la demande D2600000001' AND Verbe = 'a modifie' " +
                     "AND Ecran = 'Demandes' AND Avant LIKE '%ALPHA BANC\"%' AND Apres LIKE '%ALPHA BANC SARL%'") == "1",
     "TRA-001 CA03 : la correction a sa ligne au rapport general (M_DMD : close, a l'etat de la demande) et au journal des gestes (avant, apres)");
@@ -424,14 +437,14 @@ async Task<string> Trace(string code, string corrigee) => await Val($"""
 
 await Demande("D2600000101", "Modification au guichet", "A", false, "MB1", null, 101, 14);
 var qualifiee = await Corriger(new CorrectionDemande("D2600000101", (await Fiche("D2600000101")).Empreinte, Dossier: "2026D00001", Liaison: "J00254412182", Processus: "MD1", Etat: "Q"));
-Exiger(qualifiee.R is { Fait: true } && await Trace("MDEMANDE", "D2600000101") == "D2600000101|V|1|0|0|RIG v3/banc.agent|101|validee|AUT|affaire|1V",
+Exiger(qualifiee.R is { Fait: true } && await Trace("MDEMANDE", "D2600000101") == "D2600000101|V|1|0|0|RIG v3/banc.agent|101|validee|PTT|affaire|1V",
     $"MDEMANDE : le passage laisse sa demande, validee, nommee de la demande corrigee, comme D2630100040 de RIG_DEV ({await Trace("MDEMANDE", "D2600000101")} ; {qualifiee.R?.Message})");
 Exiger(await Val("""
            SELECT CONCAT_WS('|', d.DMND_NOM_UTILISATEUR, s.NumeroGestion, a.NumeroArrivee, CONVERT(char(10), a.DateArrivee, 103), a.CodeProcessus, a.EtatAction, p.PSSGC_CFE,
                   p.PSSGC_NUM_LIAISON, p.PSSGC_ETAT_CFE, p.PSSGC_DIRECT)
            FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
            LEFT JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE d.DMND_NUM_DEMANDE = 'D2600000101'
-           """) == "RIG v3/banc.agent|2026D00001|26r000001|01/03/2026|MD1|2|J|J00254412182|0|0",
+           """) == "RIG v3/banc.agent/Processus:MDEMANDE|2026D00001|26r000001|01/03/2026|MD1|2|J|J00254412182|0|0",
     "MDEMANDE : une demande du registre recoit son dossier, son action (numero d'arrivee, processus, etat 2) et son passage CFE (0CTGR, 5NUM_RA1, passage 568551)");
 await Demande("D2600000102", "Facture hors registre", "Q", false, "IMMAT", null, 101, 15);
 var horsRegistre = await Corriger(new CorrectionDemande("D2600000102", (await Fiche("D2600000102")).Empreinte, Liaison: "J00254412183"));
@@ -464,7 +477,7 @@ var rouverte = await CorrigerX("D2600000107", new CorrectionDemande("", "", Nom:
     { Correction = new ChampsCorrection("26-1/A26-2", "PC/agent", true, true, null, true, "raison") });
 Exiger(rouverte.R is { Fait: true } && await Ligne("D2600000107", "DMND_NOM, DMND_ETAT_DEMANDE, DMND_LES_NUMEROS, DMND_NOM_UTILISATEUR, DMND_ARRIVEE_SAISIE, DMND_EDITION, DMND_INHIBEE")
            == "Rouverte|Q|26-1/A26-2|PC/agent|1|1|0" && await Val("SELECT COUNT(*) FROM tra.Interruption WHERE NumeroDemande = 'D2600000107'") == "0"
-       && await Trace("XDEMANDE", "D2600000107") == "D2600000107|V|1|0|0|RIG v3/banc.agent|101|validee|AUT|affaire|1V"
+       && await Trace("XDEMANDE", "D2600000107") == "D2600000107|V|1|0|0|RIG v3/banc.agent|101|validee|PTT|affaire|1V"
        && await Val("SELECT COUNT(*) FROM soc.Journal WHERE Objet = 'la demande D2600000107' AND Avant LIKE '%Interrompue seule%' AND Apres LIKE '%Rouverte%'") == "1",
     $"XDEMANDE : la correction ecrit ses champs, efface la saisie gardee d'une demande qui n'attend plus (9VAL_DMND), laisse sa demande et garde l'ancienne valeur au journal ({rouverte.R?.Message})");
 var mere = await CorrigerX("D2600000108", new CorrectionDemande("", "", Etat: "X"));
@@ -478,6 +491,83 @@ var sansX = await Poster<ResultatDemande>(RoutesSocleDemandes.Corriger, new Corr
     { Correction = new ChampsCorrection(null, null, null, null, null, null, null) }, Limite);
 Exiger(sansX.Code == HttpStatusCode.Forbidden && Motif(sansX.Brut) == "Vous n'êtes pas autorisé à exécuter le processus 'XDEMANDE'.",
     $"XDEMANDE : sans sa fonction, la correction est refusee ({(int)sansX.Code} « {Motif(sansX.Brut)} »)");
+
+// ============================================================ LOT 2 du plan-30d57fd7 : l'evenement attendu, l'agent, l'arrivee au registre, la liasse XML
+
+Console.WriteLine("--- MDEMANDE : l'evenement attendu, l'agent, l'arrivee au registre, ce qui suit le traitement et le dossier ; la liasse XML");
+var qualifiee2 = await Fiche("D2600000101");
+Exiger(qualifiee2.Modification is { AuRegistre: true, Agent: 101, Evenements.Length: 0, ArriveeRegistre: { } arriveeLue } complement && arriveeLue == new DateTime(2026, 3, 1)
+       && complement.Agents.Any(a => a is { Valeur: "102", Libelle: "MARTIN Paul" }) && string.Join(",", complement.TypesEvenement.Select(x => x.Valeur)) == "RINFO,VDA"
+       && complement.Motifs.Single(m => m.Valeur == "9LIB").Texte == "Veuillez" && (await Poster<FicheDemande>(RoutesSocleDemandes.Fiche, new DemandeVisee("D2600000101") { Correction = true })).Corps!.Modification is null,
+    "MDEMANDE : la fiche donne l'agent et ses choix, l'arrivee au registre, les types et motifs utilisables ; celle de XDEMANDE, non");
+var attendu = await Corriger(new CorrectionDemande("D2600000101", qualifiee2.Empreinte)
+{
+    Agent = 102, ArriveeRegistre = new DateTime(2026, 2, 27),
+    Evenements = [new EvenementAttendu(null, "RINFO", true, null, null, "ignoree", [], [new MotifAttendu(null, "9LIB", "Donne le fonds"), new MotifAttendu(null, "TJOUIS", "")])],
+});
+async Task<string> Attendus() => await Val($"""
+    SELECT STRING_AGG(CONCAT_WS('|', e.EVNAT_TYPE_EVENEMENT, e.EVNAT_ETAT, ISNULL(CONVERT(varchar(8), e.EVNAT_DATE_TRANSMIS, 112), '-'), ISNULL(e.EVNAT_DEMANDE_ATTENDUE, '-'),
+               m.MTFEV_NUM_ORDRE, m.MTFEV_CODE_MOTIF, m.MTFEV_TEXTE_MOTIF), ';') WITHIN GROUP (ORDER BY m.MTFEV_NUM_ORDRE)
+    FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE e.EVNAT_ID_DMND = {Id("D2600000101")}
+    """);
+Exiger(attendu.R is { Fait: true } && await Attendus() == "RINFO|1|-|-|1|9LIB|Donne le fonds;RINFO|1|-|-|2|TJOUIS|Copie du justificatif"
+       && await Ligne("D2600000101", "DMND_ID_UTLST") == "102" && await Val("SELECT CONVERT(char(10), DateArrivee, 103) FROM rcs.Action WHERE NumeroArrivee = '26r000001'") == "27/02/2026",
+    $"MDEMANDE : un evenement attendu se cree sans date de transmission, comme 262595 de RIG_DEV, un motif sans texte prend son libelle developpe (3CDD) ; l'agent et l'arrivee au registre changent ({await Attendus()} ; {attendu.R?.Message})");
+await Sql($"INSERT INTO v2.EVENEMENT_ATTENDU_DETAIL (EVATDT_ID_EVNAT, EVATDT_DATE_TRAITEMENT, EVATDT_ETAT_DEMANDE) SELECT EVNAT_ID_EVNAT, '20260305 10:00', 'N' FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = {Id("D2600000101")}");
+var avecSuite = await Fiche("D2600000101");
+var ev = avecSuite.Modification!.Evenements.Single();
+var regularisee = await Corriger(new CorrectionDemande("D2600000101", avecSuite.Empreinte)
+    { Evenements = [ev with { Suites = [ev.Suites[0] with { Reception = new DateTime(2026, 3, 9), Suite = "triche", Traitement = null }], Motifs = [ev.Motifs[1] with { Texte = "Bail" }] }] });
+Exiger(ev.Suites is [{ Suite: "Réclamation", Reception: null }] && regularisee.R is { Fait: true } && await Attendus() == "RINFO|1|-|-|2|TJOUIS|Bail"
+       && await Val("SELECT CONCAT_WS('|', EVATDT_ETAT_DEMANDE, CONVERT(char(16), EVATDT_DATE_TRAITEMENT, 120), CONVERT(char(8), EVATDT_DATE_RECEPTION, 112)) FROM v2.EVENEMENT_ATTENDU_DETAIL") == "N|2026-03-05 10:00|20260309"
+       && await Val("SELECT COUNT(*) FROM soc.Journal WHERE Objet = 'la demande D2600000101' AND Avant LIKE '%Donne le fonds%' AND Apres LIKE '%Bail%'") == "1",
+    "MDEMANDE : la reception de la regularisation se saisit, la suite et sa date se lisent seulement ; un motif se corrige ou se retire, l'ancienne valeur reste au journal");
+var typeFaux = await Corriger(new CorrectionDemande("D2600000101", (await Fiche("D2600000101")).Empreinte) { Evenements = [new EvenementAttendu(null, "RIEN", true, null, null, null, [], [])] });
+var futur = await Corriger(new CorrectionDemande("D2600000101", (await Fiche("D2600000101")).Empreinte) { ArriveeRegistre = DateTime.Today.AddDays(40) });
+Exiger(typeFaux.R is { Fait: false } && futur.R is { Fait: false } && await Val($"SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = {Id("D2600000101")}") == "1",
+    $"MDEMANDE (jumeau) : un type inconnu, une arrivee dans le futur sont refuses (« {typeFaux.R?.Message} » ; « {futur.R?.Message} »)");
+
+var traces = await Val("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MDEMANDE'");
+var telle = await Corriger(new CorrectionDemande("D2600000101", (await Fiche("D2600000101")).Empreinte));
+Exiger(telle.R is { Fait: true, Message: { } sansRien } && sansRien.Contains("sans changement", StringComparison.Ordinal)
+       && await Val("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MDEMANDE'") == (int.Parse(traces, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture),
+    $"MDEMANDE : enregistree sans changement, la demande laisse quand meme sa trace, comme 14 des 24 passages tires au hasard ({telle.R?.Message})");
+
+await Sql("""
+    UPDATE rec.TypeDemande SET Libelle = 'Modification MB1', LibelleEcran = 'Modif MB1' WHERE Reference = 'MB1';
+    UPDATE rec.TypeDemande SET Libelle = 'Modification MD1', LibelleEcran = 'Modif MD1' WHERE Reference = 'MD1';
+    INSERT INTO rcs.Personne (Nature) VALUES (N'Morale');
+    INSERT INTO rcs.Adresse (Localite) VALUES (N'Grenoble');
+    INSERT INTO rcs.Identite (IdPersonne, EstCourante, IdAdresse, Denomination) SELECT MAX(p.Id), 1, (SELECT MAX(Id) FROM rcs.Adresse), N'SOCIETE DU BANC AVEC UN NOM DE PLUS DE TRENTE-CINQ LETTRES' FROM rcs.Personne AS p;
+    UPDATE rcs.Dossier SET IdIdentite = (SELECT MAX(Id) FROM rcs.Identite) WHERE NumeroGestion = '2026D00001';
+    """);
+await Demande("D2600000120", "Arrivee a qualifier", "A", false, "MB1", null, 101, 14);
+await Sql("UPDATE v2.DEMANDE SET DMND_LIBELLE = 'Modification MB1' WHERE DMND_NUM_DEMANDE = 'D2600000120'");
+var f120 = await Fiche("D2600000120");
+// L'ecran envoie toute la fiche : ce que l'agent n'a pas touche y est, tel que lu.
+var suivie = await Corriger(new CorrectionDemande("D2600000120", f120.Empreinte, f120.Nom, f120.Libelle, f120.LibelleEcran, "2026D00001", "J4412184", "MD1", f120.Etat));
+Exiger(suivie.R is { Fait: true } && await Ligne("D2600000120", "DMND_ETAT_DEMANDE, DMND_LIBELLE, DMND_LIBELLE_ECRAN, DMND_NOM, IIF(DMND_ID_ADRBS IS NULL, 'sans', 'adresse')")
+           == "Q|Modification MD1|Modif MD1|SOCIETE DU BANC AVEC UN NOM DE PLUS|adresse",
+    $"MDEMANDE : le traitement choisi donne ses libelles et qualifie une demande arrivee (0CP_CTGR, 0CTGR), le dossier donne son nom, coupe a 35, et son adresse (0NOM_DMD) ({await Ligne("D2600000120", "DMND_ETAT_DEMANDE, DMND_LIBELLE, DMND_LIBELLE_ECRAN, DMND_NOM")} ; {suivie.R?.Message})");
+Exiger(DateTime.Parse(await Ligne("D2600000120", "CONVERT(varchar(23), DMND_DATE_MODIFICATION, 126)"), CultureInfo.InvariantCulture) >= debut,
+    "MDEMANDE (jumeau de CA03) : l'etat change, DMND_DATE_MODIFICATION aussi");
+await Demande("D2600000121", "Arrivee gardee", "A", false, "MB1", null, 101, 14);
+var f121 = await Fiche("D2600000121");
+var gardee = await Corriger(new CorrectionDemande("D2600000121", f121.Empreinte, "Mon nom", "Mon libelle", f121.LibelleEcran, "2026D00001", f121.Liaison, "MD1", f121.Etat));
+var inconnuDossier = await Corriger(new CorrectionDemande("D2600000121", (await Fiche("D2600000121")).Empreinte, Dossier: "1999D09999"));
+Exiger(gardee.R is { Fait: true } && await Ligne("D2600000121", "DMND_NOM, DMND_LIBELLE") == "Mon nom|Mon libelle" && inconnuDossier.R is { Fait: false, Message: { } mDossier } && mDossier.StartsWith("Aucun dossier du registre", StringComparison.Ordinal) && await Ligne("D2600000121", "DMND_NUM_INDICATIF") == "2026D00001",
+    $"MDEMANDE (jumeau) : un nom et un libelle saisis restent ceux de l'agent ; un dossier inconnu du registre est refuse (« {inconnuDossier.R?.Message} »)");
+
+await Sql($"""
+    UPDATE v2.DEMAT_LIASSE_CFE SET DMTLCF_XML = '<liasse><nom>BANC</nom></liasse>', DMTLCF_XML_PAIEMENT = '<paiement/>' WHERE DMTLCF_ID_DMND = {Id("D2600000105")};
+    INSERT INTO v2.DEMAT_MAJFO (MAJFO_ID_DMTLCF, MAJFO_XML_FONCTIONNEL) SELECT DMTLCF_ID_DMTLCF, '<suite/>' FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ID_DMND = {Id("D2600000105")};
+    """);
+var liasse = (await Poster<LiassesDemande>(RoutesSocleDemandes.Liasses, new DemandeVisee("D2600000105") { Correction = true })).Corps!;
+var sansLiasse = (await Poster<LiassesDemande>(RoutesSocleDemandes.Liasses, new DemandeVisee("D2600000101"))).Corps!;
+var liasseInterdite = await Poster<LiassesDemande>(RoutesSocleDemandes.Liasses, new DemandeVisee("D2600000105") { Correction = true }, Limite);
+Exiger(string.Join(";", liasse.Fichiers.Select(f => f.Titre + "=" + f.Contenu)) == "Liasse=<liasse><nom>BANC</nom></liasse>;Liasse, mise à jour 1=<suite/>;Paiement=<paiement/>"
+       && sansLiasse is { Fichiers.Length: 0, Message.Length: > 0 } && liasseInterdite.Code == HttpStatusCode.Forbidden,
+    $"X_EDI : la liasse XML de la demande, ses mises a jour et son paiement se lisent, tels que recus ; sans liasse, l'ecran le dit ; sans la fonction, 403 ({string.Join(", ", liasse.Fichiers.Select(f => f.Titre))})");
 
 // ============================================================ TRA-021 : interrompre une demande, la reprendre la ou on l'a laissee
 

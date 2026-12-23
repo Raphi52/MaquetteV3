@@ -15,7 +15,7 @@ import {
 } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, NoteRecherche, PanneauCriteres, Provenance, TableLignes, actionsCopieLignes, cleLigne, deLaBase, etatDe, synthese, teinteEtat, teinteGroupe, useFiche,
+  Annonce, NoteRecherche, PanneauCriteres, Provenance, TableLignes, actionsCopieLignes, cleLigne, deLaBase, enClair, etatDe, synthese, teinteEtat, teinteGroupe, useFiche,
   type CompteRendu, type FicheVue, type LignesTenues, type LigneTenue, type Saisies, type VueLignesEcran,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
@@ -44,6 +44,11 @@ function Apercu({ d, l, vue, fermer, ouvrir, gestes }: {
   const fiche = aJour ? vueFiche?.fiche ?? null : null
   const enLecture = deLaBase(vue, l) && (!aJour || vueFiche === null)
   const etat = etatDe(d, l)
+  // Comme la fiche ouverte : une date en jj/mm/aaaa, une case en Oui / Non, une liste editable en lignes (enClair) ; un champ que le descripteur n'a pas reste tel quel.
+  const dire = (section: string, libelle: string, valeur: string) => {
+    const decrit = d.sections.find((s) => s.titre === section)?.champs.find((c) => c.libelle === libelle)
+    return decrit ? enClair(decrit, valeur) : valeur
+  }
   const sections = fiche?.sections.map((s) => ({ ...s, champs: s.champs.filter((c) => c.colonnes.length === 0) })).filter((s) => s.champs.length > 0) ?? []
   const [nom = '', ...numeros] = l.nom.split(' · ')
   return (
@@ -59,7 +64,7 @@ function Apercu({ d, l, vue, fermer, ouvrir, gestes }: {
       {sections.map((s) => (
         <section key={s.titre}>
           {sections.length > 1 && <h3 className="rig-lm-fiche__section">{s.titre}</h3>}
-          <ChampsFiche champs={s.champs.map((c) => ({ libelle: c.libelle, valeur: c.valeur.trim() }))} />
+          <ChampsFiche champs={s.champs.map((c) => ({ libelle: c.libelle, valeur: dire(s.titre, c.libelle, c.valeur.trim()) }))} />
         </section>
       ))}
     </FicheLaterale>

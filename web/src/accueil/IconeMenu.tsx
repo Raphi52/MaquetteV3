@@ -231,6 +231,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_SURV: 'jauge',
   PROC_RNSURVDEMAT: 'enveloppe-cochee',
   PROC_CJRECT: 'bouclier-barre',
+  PROC_XACTION: 'carre-stylo',
   // Affaires
   PROC_VJUD: 'mallette',
   PROC_XAFF: 'feuille-plus',

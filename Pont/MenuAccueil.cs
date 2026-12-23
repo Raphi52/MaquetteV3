@@ -164,7 +164,9 @@ public static class MenuAccueil
                 new("Radiation d'une entreprise", "commerçant, société, agent commercial", "PROC_RADIATION"),
                 new("Radiation d'office",     "d'office, ou sur notification",      "PROC_ROF"),
                 new("Mention d'office",       "cessation, terme, régularisation",   "PROC_MOF"),
-                new("Mentions d'office du tribunal", "ce que les jugements demandent", "PROC_EDI_MOF")
+                new("Mentions d'office du tribunal", "ce que les jugements demandent", "PROC_EDI_MOF"),
+                // Lot 2 du plan-30d57fd7 (23/12/2026) : XACTION de RIG v2, a cote de « Correction du casier judiciaire » ; « Formalités » et « Dossiers RCS » ont leurs huit écrans.
+                new("Correction d'une formalité", "annonce, évènements, mentions, dépôt", "PROC_XACTION")
             ])
         ]),
         // VJUD, MJUD, MESIN, EF (enrolement), TRIDIG, GEDJUD.

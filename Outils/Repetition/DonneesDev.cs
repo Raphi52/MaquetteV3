@@ -639,6 +639,8 @@ public static partial class PreparationDonneesDev
             ("FACTURE", $"FACTU_NUM_DEMANDE IN ({numeros})"), ("ARTICLE_UTILISE", $"ARTUT_NUM_DEMANDE IN ({numeros})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({ids})"),
             ("EVENEMENT_ATTENDU", $"EVNAT_ID_DMND IN ({ids})"),
             ("EVENEMENT_ATTENDU_DETAIL", $"EVATDT_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),
+            ("MOTIF_EVENEMENT", $"MTFEV_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),
+            ("DEMAT_LIASSE_CFE", $"DMTLCF_ID_DMND IN ({ids})"),
             // Les tarifs du greffe en entier : la facture rejouee lit l'article, sa composition et sa correspondance de periode (21-44 devient 26-44).
             .. new[] { "ARTICLE", "ARTICLE_COMPOSITION", "ARTICLE_CORRESP", "ARTICLE_CORRESP_PERIODE", "ARTICLE_TVA", "ARTICLE_GROUPE" }.Select(t => (t, "1 = 1")),
             .. DossierEntier().Where(c => c.Table != "DEMANDE_EDITION").Select(c => (c.Table, c.Filtre.Replace(GrappeCopie.Marque, dossiers, StringComparison.Ordinal))),

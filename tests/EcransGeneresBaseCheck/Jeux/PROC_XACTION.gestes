@@ -1,0 +1,53 @@
+# Les refus de « Correction d'une formalité » (EcrivainCorrectionFormalite) ; leurs jumeaux : Apres/PROC_XACTION.gestes. Formalités : PROC_XACTION.sql.
+# Une annonce publiée ne se corrige plus (ULT_BODGERETA.cls). Jumeau accepté : Apres, le rectificatif.
+geste: Enregistrer
+ids: 9210203
+valeur: Texte de l'annonce › Activité déclarée = Vente de fruits
+resultat: refuse
+erreur: Texte de l'annonce › Activité déclarée = L'annonce est publiée : elle ne se corrige plus. Choisissez « Un rectificatif » dans « Publier ensuite ».
+---
+# Un rectificatif d'une annonce pas encore publiée (ULT_XBODGERREC.cls).
+geste: Enregistrer
+ids: 9210201
+valeur: Annonce BODACC › Publier ensuite = Un rectificatif
+resultat: refuse
+erreur: Annonce BODACC › Publier ensuite = Seule une annonce publiée, qui n'est pas elle-même une annulation, se rectifie ou s'annule.
+---
+# Suspendre se fait avant l'envoi, renvoyer après une suspension (ULT_G0BODSUSP.cls, ULT_G0BODRENV.cls).
+geste: Enregistrer
+ids: 9210201
+valeur: Annonce BODACC › Envoi de l'annonce = Renvoyer l'annonce
+resultat: refuse
+erreur: Annonce BODACC › Envoi de l'annonce = Seule une annonce suspendue, rejetée ou en attente du SIREN se renvoie.
+---
+# Le champ obligatoire vidé, le code inconnu, la date illisible : chacun sur son champ.
+geste: Enregistrer
+ids: 9210201
+valeur: Action au registre › Date d'arrivée = 31/02/2026
+valeur: Passage CFE › Centre de formalités = 
+valeur: Annonce BODACC › Nature de l'annonce = ZZZZZ
+resultat: refuse
+erreur: Action au registre › Date d'arrivée = « Date d'arrivée » : 31/02/2026 n'est pas une date.
+erreur: Passage CFE › Centre de formalités = « Centre de formalités » est obligatoire.
+erreur: Annonce BODACC › Nature de l'annonce = « Nature de l'annonce » : le code « ZZZZZ » n'existe pas.
+---
+# Un acte parti à l'INPI fige la transmission du dépôt (ULT_R0ENVINPI.cls). Jumeau accepté : Apres, 9210201.
+geste: Enregistrer
+ids: 9210202
+valeur: Dépôt › Non transmis à l'INPI = oui
+resultat: refuse
+erreur: Dépôt › Non transmis à l'INPI = État incompatible : des documents sont en cours de transmission, ou déjà transmis à l'INPI.
+---
+# Une formalité dont l'annonce est publiée ne se supprime pas (ULT_SUPPACTX.cls). Jumeau accepté : Apres, 9210204.
+geste: Enregistrer
+ids: 9210203
+valeur: Suppression › Supprimer la formalité = oui
+resultat: refuse
+erreur: Suppression › Supprimer la formalité = L'annonce BODACC de cette formalité est partie, ou prête à partir : la formalité ne se supprime pas.
+---
+# Un numéro ne se libère pas seul.
+geste: Enregistrer
+ids: 9210204
+valeur: Suppression › Libérer le numéro de dépôt = oui
+resultat: refuse
+erreur: Suppression › Libérer le numéro de dépôt = Un numéro ne se libère qu'avec la suppression de ce qui le porte.
