@@ -96,7 +96,7 @@ foreach (var champ in new[] { "CritRaisonSociale", "CritSiren", "CritDirigeant",
 foreach (var caseACocher in new[] { "CritPhonetique", "CritEtendre", "CritTousEtb", "CritGuichet" })
     Exiger(!corpsCritere.Contains(caseACocher),
         $"AuMoinsUnCritere ne compte PAS la case {caseACocher}");
-Exiger(texte.Contains("Veuillez saisir un critere de recherche."),
+Exiger(texte.Contains("Veuillez saisir un critère de recherche."),
     "une recherche sans critere affiche le refus");
 
 // --- 4. _ValiderRaisonSociale : au-dela de 6 caracteres, une designation faite
@@ -135,7 +135,7 @@ foreach (var famille in new[] { "Endettement", "Faillite", "Non opposition" })
 foreach (var code in new[] { "ET-CREQ", "ET-PREQ" })
     Exiger(metier.Contains(code), $"le jeu de commandes web porte le code EDI {code}");
 
-Exiger(tsx.Contains("Commandes web a traiter"),
+Exiger(tsx.Contains("Commandes web à traiter"),
     "l'ecran affiche la liste des commandes web a traiter");
 // Avant : @ondblclick="() => RapprocherCommandeWeb(web)". Maintenant le .tsx
 // remonte le geste au double-clic, et le pont l'aiguille vers la meme methode.
@@ -155,7 +155,7 @@ Exiger(corpsTraitee.Contains("Etat = \"Traitee\""),
 Exiger(corpsTraitee.Contains("TODO #275"),
     "le sens exact de la validation reste marque TODO #275 (non defini par la fiche)");
 
-Exiger(Regex.IsMatch(texte, @"NbATraiter\s*=>\s*CommandesWeb\.Count\(c\s*=>\s*c\.Etat\s*!=\s*""Traitee""\)"),
+Exiger(Regex.IsMatch(texte, @"NbATraiter\s*=>\s*CommandesWeb\.Count\(c\s*=>\s*c\.Etat\s*!=\s*""Traitée""\)"),
     "le compteur ne compte que les commandes encore a traiter");
 
 // --- 8. Fiche 275 : les points de la commande qui manquaient a l ecran.
@@ -217,7 +217,7 @@ Exiger(ChampLie("DateTravail", "date")
        && Regex.IsMatch(texte, @"CommandeEnCours\s+is\s+\{\s*\}\s+a\b") && texte.Contains("a.TravailFrais")
        && tsx.Contains("a.travailFrais"),
     "l ecran fait saisir la date de travail et affiche sa fraicheur");
-Exiger(tsx.Contains("Travail perime"),
+Exiger(tsx.Contains("Travail périmé"),
     "un travail au-dela du seuil est signale comme perime");
 
 //        Nom du requi : le requerant pour le compte de qui la commande est passee.
@@ -250,7 +250,7 @@ var corpsResume = Regex.Match(texte, @"string\s+Resume\(CommandeRequi\s+c\).*?\n
 Exiger(corpsResume.Contains("NbCertifNonOppo"), "le panier resume le certificat Non Opposition");
 Exiger(corpsResume.Contains("QteParInscription"), "le panier resume la quantite par type d inscription");
 Exiger(corpsResume.Contains("NomRequi"), "le panier resume le nom du requi");
-Exiger(corpsResume.Contains("DateTravail") && corpsResume.Contains("perime"),
+Exiger(corpsResume.Contains("DateTravail") && corpsResume.Contains("périmé"),
     "le panier resume la date de travail et signale un travail perime");
 Exiger(tsx.Contains("{cmd.resume}") && Regex.IsMatch(texte, @"Resume\(c\)\)\)\.ToArray\(\)"),
     "la colonne « Articles commandes » du panier affiche ce resume");
@@ -276,18 +276,18 @@ VueRequisitions Geste(string geste, object? valeur = null) =>
     vue = EcranRequisitions.Agir(vue.Session, geste, JsonSerializer.SerializeToElement(valeur));
 int[] Rangs() => vue.CommandesWeb.Select(l => l.Rang).ToArray();
 
-Exiger(vue.CommandesWeb.Length == jeu.Length && vue.NbATraiter == jeu.Count(c => c.Etat != "Traitee")
+Exiger(vue.CommandesWeb.Length == jeu.Length && vue.NbATraiter == jeu.Count(c => c.Etat != "Traitée")
        && vue.CommandesWeb.Select(l => l.Numero).SequenceEqual(jeu.Select(c => c.Numero)),
     $"a l'ouverture, la zone haute montre les {jeu.Length} commandes web du jeu de Metier, dans l'ordre d'arrivee");
 
 Geste("Rechercher");
-Exiger(vue.Message == "Veuillez saisir un critere de recherche." && !vue.ARecherche && vue.Trouvees.Length == 0,
+Exiger(vue.Message == "Veuillez saisir un critère de recherche." && !vue.ARecherche && vue.Trouvees.Length == 0,
     "joue : Rechercher sans critere est refuse");
 Geste("Critere", new { champ = "CritRaisonSociale", valeur = "1234567" });
 Exiger(vue.RaisonSocialeInvalide && vue.Criteres.RaisonSociale == "1234567",
     "joue : une raison sociale de 7 chiffres est signalee des la frappe");
 Geste("Rechercher");
-Exiger(vue.Message.StartsWith("Designation invalide") && vue.Trouvees.Length == 0,
+Exiger(vue.Message.StartsWith("Désignation invalide") && vue.Trouvees.Length == 0,
     "joue : ... et la recherche la refuse");
 
 Geste("Effacer");
@@ -301,12 +301,12 @@ Geste("LimiteDossiers", "abc");
 Geste("Rechercher");
 Exiger(vue.Criteres.LimiteDossiers == 9000 && vue.LimiteRetenue == 500,
     "joue : une limite illisible garde la precedente, et 9000 est ramene a 500");
-Exiger(vue.Trouvees.All(t => t.TypeAdresse != "Etablissement"),
-    "joue : « Tous les etablissements » decoche, seuls les sieges remontent");
+Exiger(vue.Trouvees.All(t => t.TypeAdresse != "Établissement"),
+    "joue : « Tous les établissements » decoche, seuls les sieges remontent");
 Geste("BasculerCritere", "CritTousEtb");
 Geste("Rechercher");
-Exiger(vue.Criteres.TousEtb && vue.Trouvees.Any(t => t.TypeAdresse == "Etablissement"),
-    "joue : la bascule « Tous les etablissements » ramene les etablissements");
+Exiger(vue.Criteres.TousEtb && vue.Trouvees.Any(t => t.TypeAdresse == "Établissement"),
+    "joue : la bascule « Tous les établissements » ramene les etablissements");
 
 // Le tri de la zone haute : premier clic croissant, second clic inverse.
 Geste("BasculerTri", "Demandeur");
@@ -360,7 +360,7 @@ Exiger(vue.Articles is { TravailFrais: false } a9 && a9.AgeTravailJours == Comma
     $"joue : une date de travail a {CommandeRequi.JoursFraicheur + 10} jours est perimee");
 Geste("Volet", "panier");
 Exiger(vue.Panier.Length == 1 && vue.Panier[0].Resume.Contains("3 Certif. Non Opposition")
-       && vue.Panier[0].Resume.Contains("requi MAITRE DURAND") && vue.Panier[0].Resume.Contains("(perime)"),
+       && vue.Panier[0].Resume.Contains("requi MAITRE DURAND") && vue.Panier[0].Resume.Contains("(périmé)"),
     $"joue : le panier resume la saisie (lu : {vue.Panier.FirstOrDefault()?.Resume})");
 
 Geste("Valider");
@@ -378,7 +378,7 @@ Exiger(vue.NbPanier == 1 && vue.Panier[0].NumCommande == 1 && vue.Panier[0].Desi
 
 Geste("ChoisirCommandeWeb", 1);
 Geste("MarquerTraitee");
-Exiger(vue.NbATraiter == jeu.Length - 1 && vue.CommandesWeb.Single(l => l.Rang == 1).Etat == "Traitee"
+Exiger(vue.NbATraiter == jeu.Length - 1 && vue.CommandesWeb.Single(l => l.Rang == 1).Etat == "Traitée"
        && vue.Message.Contains("TODO #275"),
     "joue : « Marquer traitee » passe la commande web a Traitee et le compteur baisse");
 Geste("MasquerTraitees");

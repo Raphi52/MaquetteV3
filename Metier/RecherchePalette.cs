@@ -261,8 +261,8 @@ public static partial class RecherchePalette
         var jours = (int)(JeuDemo.Aujourdhui.Date - c.Recue.Date).TotalDays;
         var titre = $"{c.Famille} - {c.Societe}";
         var detail = $"Commande web · {c.Origine} · {c.Demandeur} · {c.Recue:dd/MM/yyyy HH:mm}";
-        return c.Etat == "Traitee"
-            ? new("cmd", c.Numero, dossier, "PROC_COMMANDES_WEB", titre, detail, "Traitee", "ok", "ok",
+        return c.Etat == "Traitée"
+            ? new("cmd", c.Numero, dossier, "PROC_COMMANDES_WEB", titre, detail, "Traitée", "ok", "ok",
                   "", c.Recue, Termine, jours, null, c.Siren, false)
             : new("cmd", c.Numero, dossier, "PROC_COMMANDES_WEB", titre, detail, c.Etat, "", "action",
                   "", c.Recue, 1, jours, null, c.Siren, true);

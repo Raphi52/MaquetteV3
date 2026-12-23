@@ -14,7 +14,7 @@ using RigV3.Serveur.Socle.EcransMain;
 // lignes, relues par la même requête, doivent être celles de RIG v2 : COMMANDE, articles et prix, montants de la facture, lignes d'édition, demandes
 // d'édition, état commandé, demandes. La copie n'a qu'une partie des articles : Temoins/requisitions-tarifs.json (RIG_DEV) la complète, dans la même
 // transaction. Sans copie de dev : une NOTE, rien n'est prouvé.
-internal static class BancRequisitions
+internal static partial class BancRequisitions
 {
     private static SqlConnection _cn = null!;
     private static SqlTransaction _tx = null!;
@@ -69,6 +69,31 @@ internal static class BancRequisitions
         ) t ORDER BY o, i, l
         """;
 
+    /// <summary>Les articles que la copie n'a pas, dans la transaction (Temoins/requisitions-tarifs.json).</summary>
+    private static async Task PreparerAsync(string temoins)
+    {
+        await using var tarifs = new SqlCommand("""
+            SET IDENTITY_INSERT v2.ARTICLE ON;
+            INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+                ARTCL_STATUT, ARTCL_DATE_CREATION, ARTCL_ID_UTLST, ARTCL_ID_ARTGR, ARTCL_HUISSIER, ARTCL_REGROUPE_FACTURE)
+            SELECT j.id, j.code, j.code, j.libelle, j.prix, j.type, j.date, j.statut, j.date, 0, j.groupe, 0, 0
+            FROM OPENJSON(@json, '$.articles') WITH (id int, code varchar(30), libelle varchar(255), prix money, type varchar(10), date datetime, statut varchar(1), groupe int) AS j
+            WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE AS a WHERE a.ARTCL_ID_ARTCL = j.id);
+            SET IDENTITY_INSERT v2.ARTICLE OFF;
+            INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE, X_ARTCP_CLASSEMENT)
+            SELECT j.pere, j.fils, j.quantite, j.classement FROM OPENJSON(@json, '$.compositions') WITH (pere int, fils int, quantite int, classement int) AS j
+            WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_COMPOSITION AS c WHERE c.X_ARTCP_ID_ARTCL_PERE = j.pere AND c.X_ARTCP_ID_ARTCL_FILS = j.fils);
+            SET IDENTITY_INSERT v2.ARTICLE_CORRESP ON;
+            INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP, ARTCO_DATE_DEBUT)
+            SELECT j.id, j.base, j.corresp, j.regroupement, j.periode, '19000101'
+            FROM OPENJSON(@json, '$.correspondances') WITH (id int, base varchar(30), corresp varchar(30), regroupement varchar(100), periode int) AS j
+            WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_CORRESP AS c WHERE c.ARTCO_ID_ARTCO = j.id);
+            SET IDENTITY_INSERT v2.ARTICLE_CORRESP OFF;
+            """, _cn, _tx);
+        tarifs.Parameters.AddWithValue("@json", File.ReadAllText(Path.Combine(temoins, "requisitions-tarifs.json")));
+        await tarifs.ExecuteNonQueryAsync();
+    }
+
     private sealed record Temoin(string Numero, string[] Commandes, string Envoi, string? Prix, List<string> Lignes)
     {
         /// <summary>D26 082 01239 : le 82e jour de 2026.</summary>
@@ -87,6 +112,34 @@ internal static class BancRequisitions
             else lus[^1].Lignes.Add(ligne);
         return lus;
     }
+
+    /// <summary>La demande LDEC qu'une REQUI de décisions a ouverte, au format des témoins.</summary>
+    private const string ExportLdec = """
+        SELECT CONCAT('LDE ', DMNED_CODE_ENTITE_SOURCE, ' ', DMNED_TYPE_DOCUMENT, ' ', DMNED_NOMBRE_EXEMPLAIRE, ' ', DMNED_TYPE_PAPIER, ' ', DMNED_TYPE_GENERATION, ' ', DMNED_RECTO_VERSO, ' ', DMND_ETAT_DEMANDE, ' ', DMND_EN_COURS, ' ', DSSDM_CODE_SEQUENCEUR)
+        FROM v2.DEMANDE JOIN v2.DEMANDE_EDITION ON DMNED_ID_DMND = DMND_ID_DMND JOIN v2.DOSSIER_DEMANDE ON DSSDM_ID_DMND = DMND_ID_DMND
+        WHERE DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'LDEC') ORDER BY DMNED_ID_DMNED
+        """;
+
+    /// <summary>Un acte déposé au dossier, le temps de la transaction, que son code de document (CODE_DOCUMENT) désigne : numérisé ou non, statuts, bilan complet ou autre.</summary>
+    private static async Task<int> DeposerAsync(int dossier, string code) => Convert.ToInt32((await LireAsync("""
+        DECLARE @depot int;
+        INSERT INTO rcs.Depot (NumeroDepot, DateDepot, CategorieDepot) VALUES ('A2025/BANC22', '20250102', CASE WHEN @code LIKE '%[_]BC' THEN 'B' WHEN @code LIKE '%STATUT' THEN 'A' ELSE 'D' END);
+        SET @depot = SCOPE_IDENTITY();
+        INSERT INTO rcs.ActeDepose (IdDepot, Ordre, TypeActe, Description, EstCommandable, GuidDocument)
+            VALUES (@depot, 1, (SELECT TOP (1) t.Code FROM rcs.TypeActe AS t LEFT JOIN v2.ABREGE_PIECE AS p ON p.R_ABREGEPIEC_VALEUR = t.Code WHERE ISNULL(p.R_ABREGEPIEC_CONFIDENTIEL_RNE, 0) = 0 AND t.Code NOT LIKE '%DAP%'
+                AND t.Code NOT IN ('BILA', 'BILAS', 'SIMPL', 'BEN', 'CONFI') ORDER BY t.Code), IIF(@code LIKE '%STATUT', 'Statuts mis à jour', 'Procès-verbal'), 1, IIF(@code LIKE 'NUM%', NEWID(), NULL));
+        DECLARE @acte int = SCOPE_IDENTITY();
+        INSERT INTO rcs.Action (IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES (@s, @depot, 'ZTAMIT001', '3');
+        SELECT @acte;
+        """, ("@s", dossier), ("@code", code)))[0][0]);
+
+    /// <summary>La liasse numérisée d'une formalité du dossier, le temps de la transaction.</summary>
+    private static async Task<int> LiasseAsync(int dossier) => Convert.ToInt32((await LireAsync("""
+        DECLARE @cfe int = (SELECT MIN(PSSGC_ID_PSSCF) FROM v2.PASSAGE_CFE);
+        UPDATE v2.PASSAGE_CFE SET PSSGC_VIDI_GUID_LIASSE = NEWID() WHERE PSSGC_ID_PSSCF = @cfe;
+        INSERT INTO rcs.Action (IdDossier, IdInscriptionRegistre, IdPassageCfe, CodeProcessus, EtatAction) VALUES (@s, (SELECT MIN(Id) FROM rcs.InscriptionRegistre), @cfe, 'ZTAMIT001', '3');
+        SELECT @cfe;
+        """, ("@s", dossier)))[0][0]);
 
     public static async Task JouerAsync(Action<bool, string> exiger, Action<string> note, string racine)
     {
@@ -126,29 +179,34 @@ internal static class BancRequisitions
             return;
         }
 
-        async Task Preparer()
+        // Ce qui se commande hors des documents du dossier : une décision diffusable de la copie, les pièces posées le temps de la transaction.
+        async Task<Dictionary<string, string>> ValeursAsync(string[] commandes, string envoi)
         {
-            await using var tarifs = new SqlCommand("""
-                SET IDENTITY_INSERT v2.ARTICLE ON;
-                INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-                    ARTCL_STATUT, ARTCL_DATE_CREATION, ARTCL_ID_UTLST, ARTCL_ID_ARTGR, ARTCL_HUISSIER, ARTCL_REGROUPE_FACTURE)
-                SELECT j.id, j.code, j.code, j.libelle, j.prix, j.type, j.date, j.statut, j.date, 0, j.groupe, 0, 0
-                FROM OPENJSON(@json, '$.articles') WITH (id int, code varchar(30), libelle varchar(255), prix money, type varchar(10), date datetime, statut varchar(1), groupe int) AS j
-                WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE AS a WHERE a.ARTCL_ID_ARTCL = j.id);
-                SET IDENTITY_INSERT v2.ARTICLE OFF;
-                INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE, X_ARTCP_CLASSEMENT)
-                SELECT j.pere, j.fils, j.quantite, j.classement FROM OPENJSON(@json, '$.compositions') WITH (pere int, fils int, quantite int, classement int) AS j
-                WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_COMPOSITION AS c WHERE c.X_ARTCP_ID_ARTCL_PERE = j.pere AND c.X_ARTCP_ID_ARTCL_FILS = j.fils);
-                SET IDENTITY_INSERT v2.ARTICLE_CORRESP ON;
-                INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP, ARTCO_DATE_DEBUT)
-                SELECT j.id, j.base, j.corresp, j.regroupement, j.periode, '19000101'
-                FROM OPENJSON(@json, '$.correspondances') WITH (id int, base varchar(30), corresp varchar(30), regroupement varchar(100), periode int) AS j
-                WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_CORRESP AS c WHERE c.ARTCO_ID_ARTCO = j.id);
-                SET IDENTITY_INSERT v2.ARTICLE_CORRESP OFF;
-                """, _cn, _tx);
-            tarifs.Parameters.AddWithValue("@json", File.ReadAllText(Path.Combine(temoins, "requisitions-tarifs.json")));
-            await tarifs.ExecuteNonQueryAsync();
+            var valeurs = Valeurs([.. commandes.Select(c => string.Join(' ', c.Split(' ').Where(m => !HorsDossier(m))))], envoi);
+            for (var n = 1; n <= commandes.Length; n++)
+            {
+                var pieces = new List<PieceCommandee>();
+                foreach (var m in commandes[n - 1].Split(' ').Where(HorsDossier))
+                {
+                    var quantite = int.Parse(m.Split('=')[1]);
+                    if (m.StartsWith("ACTE:")) pieces.Add(new("ACTE", quantite, await DeposerAsync(dossiers[n - 1], m[5..].Split('=')[0])));
+                    else if (m.StartsWith("FORM")) pieces.Add(new("FORM", quantite, await LiasseAsync(dossiers[n - 1])));
+                    else if (m.StartsWith("NONDCA")) pieces.Add(new("NONDCA", quantite, Cloture: "31/12/1989"));
+                    else
+                    {
+                        valeurs.Remove(Cle(n, RoutesTerminerRequisitions.Dossier));
+                        valeurs[Cle(n, RoutesTerminerRequisitions.Decision)] = (await LireAsync("""
+                            DECLARE @d int = (SELECT MIN(DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE JOIN v2.INSTANCE ON INSTN_ID_INSTN = DCJDC_ID_INSTN WHERE INSTN_NUM_ROLE <> '');
+                            UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_DIFFUSION = '3' WHERE DCJDC_ID_DCJDC = @d; SELECT @d;
+                            """))[0][0].ToString()!;
+                        valeurs[Cle(n, m.StartsWith("DJCOPIE") ? RoutesTerminerRequisitions.DjCopie : RoutesTerminerRequisitions.DjExpedition)] = quantite.ToString();
+                    }
+                }
+                if (pieces.Count > 0) valeurs[Cle(n, RoutesTerminerRequisitions.Pieces)] = Pieces([.. pieces]);
+            }
+            return valeurs;
         }
+        static bool HorsDossier(string mot) => mot.StartsWith("ACTE:") || mot.Split('=')[0] is "FORM" or "NONDCA" or "DJCOPIE" or "DJEXPE";
 
         Dictionary<string, string> Valeurs(string[] commandes, string envoi)
         {
@@ -176,12 +234,13 @@ internal static class BancRequisitions
             _tx = (SqlTransaction)await _cn.BeginTransactionAsync();
             try
             {
-                await Preparer();
-                if (t.Prix?.Split('=') is [var article, var prix])
-                    await LireAsync("UPDATE v2.ARTICLE SET ARTCL_PRIX_UHT = CAST(@p AS money) WHERE ARTCL_CODE_ARTICLE_RIG = @a", ("@p", prix), ("@a", article));
-                var issue = await Terminer(t.Jour, Valeurs(t.Commandes, t.Envoi));
+                await PreparerAsync(temoins);
+                foreach (var p in t.Prix?.Split(';') ?? [])
+                    if (p.Split('=') is [var article, var prix]) await LireAsync("UPDATE v2.ARTICLE SET ARTCL_PRIX_UHT = CAST(@p AS money) WHERE ARTCL_CODE_ARTICLE_RIG = @a", ("@p", prix), ("@a", article));
+                var issue = await Terminer(t.Jour, await ValeursAsync(t.Commandes, t.Envoi));
                 if (issue is not IssueGeste.Fait fait) { Exiger(false, $"{t.Numero} ({string.Join(" + ", t.Commandes)}, {t.Envoi}) refusée : {(issue as IssueGeste.Refus)?.Motif}"); continue; }
                 var lues = (await LireAsync(Export, ("@n", fait.Ids[0]))).Select(l => (string)l[0]).ToList();
+                if (t.Lignes.Any(l => l.StartsWith("LDE "))) lues.AddRange((await LireAsync(ExportLdec)).Select(l => (string)l[0]));
                 var manque = t.Lignes.Except(lues).Concat(t.Lignes.GroupBy(x => x).Where(g => g.Count() != lues.Count(l => l == g.Key)).Select(g => $"{g.Key} x{g.Count()} (V3 : {lues.Count(l => l == g.Key)})")).Distinct().ToList();
                 var trop = lues.Except(t.Lignes).ToList();
                 Exiger(lues.SequenceEqual(t.Lignes), $"{t.Numero} ({string.Join(" + ", t.Commandes)}, {t.Envoi}) : {t.Lignes.Count} lignes de RIG v2, les mêmes par RIG v3, dans le même ordre"
@@ -198,7 +257,7 @@ internal static class BancRequisitions
             _tx = (SqlTransaction)await _cn.BeginTransactionAsync();
             try
             {
-                await Preparer();
+                await PreparerAsync(temoins);
                 var valeurs = Valeurs([commande], envoi);
                 changer(valeurs);
                 var issue = await Terminer(new DateTime(2026, 3, 23), valeurs);
@@ -206,13 +265,19 @@ internal static class BancRequisitions
             }
             finally { await _tx.RollbackAsync(); await _tx.DisposeAsync(); }
         }
+        static string Pieces(params PieceCommandee[] p) => JsonSerializer.Serialize(p, JsonSerializerOptions.Web);
         void Clients(Dictionary<string, string> v, ClientsGuichet c) => v[RoutesTerminerRequisitions.ChampClients] = JsonSerializer.Serialize(c, JsonSerializerOptions.Web);
         await Refus("sans client ni « Non facturable »", EcritureRequisitions.SansClientFacture, v => Clients(v, new(null, null, false, false, true)));
         await Refus("sans client, ni guichet", EcritureRequisitions.SansClient, v => Clients(v, new(null, null, false, true, false)), envoi: "Envoi");
         await Refus("une commande vide", EcritureRequisitions.SansDocument(1), v => v[Cle(1, RoutesTerminerRequisitions.Kbis)] = "0");
         await Refus("aucune commande", EcritureRequisitions.SansCommande, v => v.Remove(Cle(1, RoutesTerminerRequisitions.Dossier)));
         await Refus("un Kbis de non-inscrit", "KBIS interdit", _ => { }, "NI Kbis=1");
-        await Refus("une décision judiciaire", "décisions judiciaires", v => v[Cle(1, RoutesTerminerRequisitions.AutresDocuments)] = "1");
+        await Refus("une décision absente", "n'est pas dans la base du greffe", v => { v.Remove(Cle(1, RoutesTerminerRequisitions.Dossier)); v[Cle(1, RoutesTerminerRequisitions.Decision)] = "999999999"; });
+        await Refus("un navire absent", "n'est pas dans la base du greffe", v => { v.Remove(Cle(1, RoutesTerminerRequisitions.Dossier)); v[Cle(1, RoutesTerminerRequisitions.Navire)] = "ZZ9999"; });
+        await Refus("un acte d'un autre dossier", "n'est pas un dépôt en vigueur", v => v[Cle(1, RoutesTerminerRequisitions.Pieces)] = Pieces(new PieceCommandee("ACTE", 1, 999999999)));
+        await Refus("une pièce en quantité nulle", "quantité d'une pièce est nulle", v => v[Cle(1, RoutesTerminerRequisitions.Pieces)] = Pieces(new PieceCommandee("NONDCA", 0, Cloture: "31/12/1989")));
+        await Refus("un non-dépôt à une date illisible", "illisible", v => v[Cle(1, RoutesTerminerRequisitions.Pieces)] = Pieces(new PieceCommandee("NONDCA", 1, Cloture: "31/02/1989")));
+        await Refus("une adresse d'une autre société", "n'est plus celle du dossier", v => v[Cle(1, RoutesTerminerRequisitions.Adresse)] = "999999999");
         await Refus("un type d'inscription inconnu", "« ZZ »", v => v[Cle(1, RoutesTerminerRequisitions.Inscriptions)] = "ZZ=1");
         await Refus("un dossier absent", "n'est pas dans la base", v => v[Cle(1, RoutesTerminerRequisitions.Dossier)] = "999999999");
     }

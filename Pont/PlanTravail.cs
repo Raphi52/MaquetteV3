@@ -2255,7 +2255,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         var ouvert = AffairesOuvertes.Details.FirstOrDefault(x => x.Numero == d.Numero);
         var sommaire = SommairesDemo.GetValueOrDefault(d.Numero);
         var societe = JeuDemo.EntreprisesRequi.Where(x => x.Gestion == d.Numero)
-                                              .OrderBy(x => x.TypeAdresse == "Siege" ? 0 : 1).FirstOrDefault();
+                                              .OrderBy(x => x.TypeAdresse == "Siège" ? 0 : 1).FirstOrDefault();
         var demande = JeuDemo.Demandes.FirstOrDefault(x => x.Dossier == d.Numero);
         var immatriculation = ouvert is { Immatriculation: var date } && date != default ? date.ToString("yyyy-MM-dd")
             : DateTime.TryParseExact(SommaireDeLaSociete(d)?.Immatriculation, "dd/MM/yyyy",

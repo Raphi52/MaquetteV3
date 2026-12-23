@@ -34,6 +34,8 @@
     <Compile Include="BaseConsultation.cs" />
     <Compile Include="BaseJarvitel.cs" />
     <Compile Include="BaseRequisitions.cs" />
+    <Compile Include="BaseRequisitionsCopie.cs" />
+    <Compile Include="BaseRechercheRequi.cs" />
     <Compile Include="BaseTypesRecus.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />

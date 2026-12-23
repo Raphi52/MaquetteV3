@@ -31,7 +31,7 @@ function espionnerCopieExport() {
 // Pont/EcranRequisitions.cs et EXECUTEES par tests/RequiCheck. Ici : l'ecran
 // affiche la vue que la session lui rend, et lui remonte le bon geste.
 
-const web = (rang: number, numero: string, recue: string, etat = 'A traiter'): LigneCommandeWebRequi => ({
+const web = (rang: number, numero: string, recue: string, etat = 'À traiter'): LigneCommandeWebRequi => ({
   rang, classe: '', origine: 'Infogreffe', numero, recue, demandeur: 'ETUDE MARTIN', famille: 'Endettement',
   codeEdi: 'ET-CREQ', societe: 'TRANSNORD SA', siren: '412 345 678', etat,
 })
@@ -44,7 +44,7 @@ function vueDeBase(): VueRequisitions {
     criteres: { raisonSociale: '', siren: '', dirigeant: '', activite: '', numVoie: '', adresse: '', codePostal: '',
                 ville: '', phonetique: false, etendre: false, tousEtb: false, supprCompris: false, guichet: false,
                 limiteDossiers: 500 },
-    raisonSocialeInvalide: false, volet: 'resultats', nbPanier: 0, compteur: 'recherche non lancee', message: '',
+    raisonSocialeInvalide: false, volet: 'resultats', nbPanier: 0, compteur: 'recherche non lancée', message: '',
     trouvees: [], aRecherche: false, interrompue: false, limiteRetenue: 500, panier: [], articles: null,
   }
 }
@@ -77,17 +77,17 @@ describe('EcranRequisitions', () => {
     expect(screen.queryByText('Remplissez un filtre puis lancez la recherche.')).toBeNull()
 
     repondre(vueDeBase())
-    expect(await screen.findByText('Commandes web a traiter')).toBeTruthy()
+    expect(await screen.findByText('Commandes web à traiter')).toBeTruthy()
     expect(screen.getByText('Remplissez un filtre puis lancez la recherche.')).toBeTruthy()
-    expect(container.querySelector('.rig-cmdweb .rig-lm-synthese')!.textContent).toBe('2 a traiter · 2 affichee(s)')
-    expect(container.querySelector('.rig-resultats-proc .rig-lm-synthese')!.textContent).toBe('recherche non lancee')
+    expect(container.querySelector('.rig-cmdweb .rig-lm-synthese')!.textContent).toBe('2 à traiter · 2 affichée(s)')
+    expect(container.querySelector('.rig-resultats-proc .rig-lm-synthese')!.textContent).toBe('recherche non lancée')
     // Neuf colonnes d'avant : origine, demandeur, EDI et SIREN sont dans la ligne depliee (et dans « Trier »).
     const entetes = [...container.querySelectorAll('.rig-cmdweb thead th')].map((th) => th.textContent?.trim())
     // La case « Tout cocher », puis le chevron.
-    expect(entetes).toEqual(['', '', 'Societe visee', 'N commande', 'Recue le', 'Famille', 'Etat'])
+    expect(entetes).toEqual(['', '', 'Société visée', 'N° commande', 'Reçue le', 'Famille', 'Etat'])
     const tri = within(container.querySelector('.rig-cmdweb') as HTMLElement).getByLabelText('Trier') as HTMLSelectElement
     expect([...tri.options].map((o) => o.textContent))
-      .toEqual(['Ordre d\'arrivee', 'Origine', 'N commande', 'Recue le', 'Demandeur', 'Famille', 'EDI', 'Societe visee', 'Siren', 'Etat'])
+      .toEqual(['Ordre d\'arrivée', 'Origine', 'N° commande', 'Reçue le', 'Demandeur', 'Famille', 'EDI', 'Société visée', 'Siren', 'Etat'])
   })
 
   // Le REQUI de RIG v2 n'a pas de zone des commandes web (RCS\Exe\PROC_REQUI, branche 275) : branchee a la base, la session ne la
@@ -100,7 +100,7 @@ describe('EcranRequisitions', () => {
     })
     const { container } = render(<HabitDesListes.Provider value="rig-panneau"><EcranRequisitions /></HabitDesListes.Provider>)
     expect(await screen.findByText('Remplissez un filtre puis lancez la recherche.')).toBeTruthy()
-    expect(screen.queryByText('Commandes web a traiter')).toBeNull()
+    expect(screen.queryByText('Commandes web à traiter')).toBeNull()
     expect(screen.queryByText(/Commandes web de démonstration/)).toBeNull()
     expect(container.querySelector('.rig-cmdweb')).toBeNull()
     expect(container.querySelector('.rig-proc__corps--cmdweb')).toBeNull()
@@ -120,7 +120,7 @@ describe('EcranRequisitions', () => {
     await screen.findByText('IG-2')
 
     // L'en-tete de colonne (« Recue le » est aussi une option de « Trier »).
-    fireEvent.click(within(container.querySelector('.rig-cmdweb thead') as HTMLElement).getByText('Recue le'))
+    fireEvent.click(within(container.querySelector('.rig-cmdweb thead') as HTMLElement).getByText('Reçue le'))
     await waitFor(() => expect(container.querySelector('.rig-cmdweb tbody tr td:nth-child(4)')!.textContent).toBe('IG-1'))
     expect(gestes).toEqual([['BasculerTri', 'Recue']])
   })
@@ -151,9 +151,9 @@ describe('EcranRequisitions', () => {
     expect(zone.getByRole('button', { name: 'Toutes' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(zone.getByRole('button', { name: 'Toutes' }))
     expect(gestes).toEqual([])
-    fireEvent.click(zone.getByRole('button', { name: 'A traiter 2' }))
-    await waitFor(() => expect(zone.getByRole('button', { name: 'A traiter 2' }).getAttribute('aria-pressed')).toBe('true'))
-    const marquer = zone.getByRole('button', { name: 'Marquer traitee' }) as HTMLButtonElement
+    fireEvent.click(zone.getByRole('button', { name: 'À traiter 2' }))
+    await waitFor(() => expect(zone.getByRole('button', { name: 'À traiter 2' }).getAttribute('aria-pressed')).toBe('true'))
+    const marquer = zone.getByRole('button', { name: 'Marquer traitée' }) as HTMLButtonElement
     expect(marquer.disabled).toBe(true)
     fireEvent.click(screen.getByText('IG-1').closest('tr')!)
     await waitFor(() => expect(marquer.disabled).toBe(false))
@@ -182,7 +182,7 @@ describe('EcranRequisitions', () => {
     const { gestes } = session()
     render(<EcranRequisitions />)
     const ligne = (await screen.findByText('IG-1')).closest('tr')!
-    expect(ligne.getAttribute('title')).toBe('Double-cliquez pour rapprocher cette commande d un dossier.')
+    expect(ligne.getAttribute('title')).toBe('Double-cliquez pour rapprocher cette commande d\'un dossier.')
     // fireEvent.doubleClick n'envoie que « dblclick » (un vrai double-clic envoie aussi deux « click »).
     fireEvent.click(ligne)
     fireEvent.doubleClick(ligne)
@@ -192,7 +192,7 @@ describe('EcranRequisitions', () => {
   it('une frappe dans un critere remonte a chaque touche ; Entree dans les criteres lance la recherche', async () => {
     const { gestes } = session()
     render(<EcranRequisitions />)
-    const raison = await screen.findByPlaceholderText('nom de la societe')
+    const raison = await screen.findByPlaceholderText('nom de la société')
 
     fireEvent.input(raison, { target: { value: 'TRANS' } })
     fireEvent.keyDown(raison, { key: 'Enter' })
@@ -202,7 +202,7 @@ describe('EcranRequisitions', () => {
   it('F7 lance la recherche et F5 efface les criteres, comme dans l\'ancien RIG (frmREQUI.cs:421-425) ; la page ne les garde pas', async () => {
     const { gestes } = session()
     render(<EcranRequisitions />)
-    const raison = await screen.findByPlaceholderText('nom de la societe')
+    const raison = await screen.findByPlaceholderText('nom de la société')
 
     // fireEvent rend faux quand la touche est marquee traitee (preventDefault) : le navigateur n'en fait rien.
     expect(fireEvent.keyDown(raison, { key: 'F7' })).toBe(false)
@@ -213,7 +213,7 @@ describe('EcranRequisitions', () => {
   it('la limite de dossiers (un @bind d\'entier) ne remonte qu\'a la sortie du champ', async () => {
     const { gestes } = session()
     render(<EcranRequisitions />)
-    const limite = (await screen.findByText('Limite max dossiers (50 a 500)')).parentElement!.querySelector('input')!
+    const limite = (await screen.findByText('Limite max dossiers (50 à 500)')).parentElement!.querySelector('input')!
     expect(limite.value).toBe('500')
     fireEvent.input(limite, { target: { value: '120' } })
     expect(gestes).toEqual([])
@@ -226,7 +226,7 @@ describe('EcranRequisitions', () => {
     const { container } = render(<EcranRequisitions />)
     await screen.findByText('Rechercher')
     const actions = container.querySelector('.rig-criteres .rig-criteres__actions')!
-    expect(actions.textContent).toBe('Rechercher Reinitialiser')
+    expect(actions.textContent).toBe('Rechercher Réinitialiser')
   })
 
   it('le resultat double-clique part au panier par son rang', async () => {
@@ -234,8 +234,8 @@ describe('EcranRequisitions', () => {
     installerFauxPont({
       'EcranRequisitions.Ouvrir': () => ({
         ...vueDeBase(), aRecherche: true, compteur: '1 ligne(s) / 1 dossier',
-        trouvees: [{ rang: 0, radie: true, infobulle: 'TRANSNORD SA\nDossier radie', id: '7', siren: '412 345 678',
-                     gestion: '2001B00042', designation: 'TRANSNORD SA', typeAdresse: 'Siege', adresse: '1 rue du Port',
+        trouvees: [{ rang: 0, radie: true, infobulle: 'TRANSNORD SA\nDossier radié', id: '7', siren: '412 345 678',
+                     gestion: '2001B00042', designation: 'TRANSNORD SA', typeAdresse: 'Siège', adresse: '1 rue du Port',
                      type: 'PM', nonInscrit: false, nbInscriptions: 3 }],
       }),
       'EcranRequisitions.Agir': (_s, geste, valeur) => { gestes.push([geste as string, valeur]); return vueDeBase() },
@@ -244,29 +244,29 @@ describe('EcranRequisitions', () => {
     render(<EcranRequisitions />)
     const ligne = (await screen.findByText('2001B00042')).closest('tr')!
     expect(ligne.className).toBe('rig-table__ligne--inerte')
-    expect(ligne.getAttribute('title')).toBe('TRANSNORD SA\nDossier radie')
+    expect(ligne.getAttribute('title')).toBe('TRANSNORD SA\nDossier radié')
     // La societe en gras, gestion et SIREN en gris ; le type en pastille, l'etat en point colore.
     expect(ligne.querySelector('.rig-lm-identite')!.textContent).toBe('TRANSNORD SA2001B00042 · 412 345 678')
     expect(ligne.querySelector('.rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-bleu')
-    expect(ligne.querySelector('.rig-lm-etat')!.textContent).toBe('Radiee')
+    expect(ligne.querySelector('.rig-lm-etat')!.textContent).toBe('Radiée')
     expect(document.querySelector('.rig-resultats-proc .rig-lm-pied')!.textContent)
-      .toBe('1 societe(s) affichee(s)Radiees 1Double-clic sur une ligne pour l\'ajouter au panier.')
+      .toBe('1 société(s) affichée(s)Radiées 1Double-clic sur une ligne pour l\'ajouter au panier.')
     fireEvent.doubleClick(ligne)
     expect(gestes).toEqual([['AjouterAuPanier', 0]])
     // La ligne depliee : Id, gestion, adresse, et « Ajouter au panier », le geste du double-clic.
     fireEvent.click(within(ligne).getByRole('button', { name: 'Deplier la ligne' }))
     const detail = document.querySelector('.rig-resultats-proc tr.rig-lm-detail')!
     expect(detail.textContent).toContain('Id7')
-    expect(detail.textContent).toContain('Type AdresseSiege')
+    expect(detail.textContent).toContain('Type AdresseSiège')
     fireEvent.click(within(detail as HTMLElement).getByRole('button', { name: 'Ajouter au panier' }))
     expect(gestes).toEqual([['AjouterAuPanier', 0], ['AjouterAuPanier', 0]])
   })
 
-  it('« Aller a une societe… » (Ctrl K) filtre les resultats affiches, sans geste ; les puces changent de volet', async () => {
+  it('« Aller à une société… » (Ctrl K) filtre les resultats affiches, sans geste ; les puces changent de volet', async () => {
     const gestes: Array<[string, unknown]> = []
     const societe = (rang: number, designation: string, gestion: string) => ({
       rang, radie: false, infobulle: designation, id: String(rang), siren: '412 345 678', gestion, designation,
-      typeAdresse: 'Siege', adresse: '1 rue du Port', type: 'PM', nonInscrit: false, nbInscriptions: 1,
+      typeAdresse: 'Siège', adresse: '1 rue du Port', type: 'PM', nonInscrit: false, nbInscriptions: 1,
     })
     installerFauxPont({
       'EcranRequisitions.Ouvrir': () => ({
@@ -278,17 +278,17 @@ describe('EcranRequisitions', () => {
     })
     const { container } = render(<EcranRequisitions />)
     await screen.findByText('2001B00042')
-    const champ = screen.getByLabelText('Aller a une societe…')
+    const champ = screen.getByLabelText('Aller à une société…')
     expect(fireEvent.keyDown(window, { key: 'k', ctrlKey: true })).toBe(false)
     expect(document.activeElement).toBe(champ)
     fireEvent.change(champ, { target: { value: 'parc' } })
     expect([...container.querySelectorAll('.rig-resultats-proc tbody tr')].map((tr) => tr.querySelector('.rig-lm-identite__nom')!.textContent))
       .toEqual(['SCI DU PARC'])
     fireEvent.change(champ, { target: { value: 'zzz' } })
-    expect(screen.getByText('Aucune des 2 societes ne contient « zzz ».')).toBeTruthy()
+    expect(screen.getByText('Aucune des 2 sociétés ne contient « zzz ».')).toBeTruthy()
     expect(gestes).toEqual([])
     const vues = within(container.querySelector('.rig-resultats-proc .rig-lm-vues') as HTMLElement)
-    expect(vues.getByRole('button', { name: 'Resultats 2' }).getAttribute('aria-pressed')).toBe('true')
+    expect(vues.getByRole('button', { name: 'Résultats 2' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(vues.getByRole('button', { name: 'Panier 0' }))
     expect(gestes).toEqual([['Volet', 'panier']])
   })
@@ -300,7 +300,7 @@ describe('EcranRequisitions', () => {
       nbCertifNonRsac: 0, dateCnRsac: '2026-11-18', nbCertifNonOppo: 0, nbNonOppoFusion: 0, nbNonOppoTup: 0, nbNonOppoTupBodacc: 0, dateCnOppo: '2026-11-18', nbDjCopie: 0,
       nbDjExpedition: 0, nbNavire: 0, nbBeInterne: 0, nbBeExterne: 0, nomSci: '', nomRequi: '',
       dateTravail: '2026-09-01', travailFrais: false, ageTravailJours: 78, joursFraicheur: 30, toutCoche: false,
-      cases: [{ libelle: 'NJ', titre: 'NJ', cochee: false, qte: 0 }, { libelle: 'Privilege', titre: 'Types d inscription : PRIV', cochee: true, qte: 2 }],
+      cases: [{ libelle: 'NJ', titre: 'NJ', cochee: false, qte: 0 }, { libelle: 'Privilege', titre: 'Types d\'inscription : PRIV', cochee: true, qte: 2 }],
       nbInscr: 2,
     }
     const gestes: Array<[string, unknown]> = []
@@ -312,22 +312,22 @@ describe('EcranRequisitions', () => {
     const { container } = render(<HabitDesListes.Provider value="rig-panneau"><EcranRequisitions /></HabitDesListes.Provider>)
     const commande = await screen.findByText('Commande 1 - TRANSNORD SA')
     const corps = container.querySelector('.rig-proc__corps--cmdweb')!
-    expect(screen.getByText('Commandes web a traiter').closest('.rig-panneau')).toBe(corps.querySelector(':scope > .rig-cmdweb'))
+    expect(screen.getByText('Commandes web à traiter').closest('.rig-panneau')).toBe(corps.querySelector(':scope > .rig-cmdweb'))
     expect(screen.getByText('Rechercher').closest('.rig-panneau')).toBe(corps.querySelector(':scope > .rig-criteres'))
-    const volet = screen.getByRole('region', { name: 'Articles commandes' })
+    const volet = screen.getByRole('region', { name: 'Articles commandés' })
     expect(commande.closest('.rig-panneau')).toBe(volet)
     expect(volet.classList.contains('rig-panneau--groupe')).toBe(true)
     expect(corps.querySelectorAll('.rig-panneau')).toHaveLength(3)
-    expect(screen.getByText('KBIS interdit : cette ligne n est pas inscrite au registre.')).toBeTruthy()
+    expect(screen.getByText('KBIS interdit : cette ligne n\'est pas inscrite au registre.')).toBeTruthy()
     expect(screen.getByText('KBIS').parentElement!.querySelector('input')!.disabled).toBe(true)
-    expect(screen.getByText('Travail perime : 78 jour(s), au-dela des 30 jours. Pieces a refaire.')).toBeTruthy()
+    expect(screen.getByText('Travail périmé : 78 jour(s), au-delà des 30 jours. Pièces à refaire.')).toBeTruthy()
 
     // « À saisir / À lire » (conv-2576) : le total des inscriptions est la somme du C#, il se lit.
-    expect(libellesZone('Commande 1', 'à lire')).toEqual(['Qte inscriptions (total)', 'Age du travail'])
-    expect([valeurAffichee('Qte inscriptions (total)'), valeurAffichee('Age du travail')]).toEqual(['2', '78 jour(s), limite 30 jours'])
-    expect(libellesZone('Commande 1', 'à saisir')).toContain('Qte Privilege')
+    expect(libellesZone('Commande 1', 'à lire')).toEqual(['Qté inscriptions (total)', 'Âge du travail'])
+    expect([valeurAffichee('Qté inscriptions (total)'), valeurAffichee('Âge du travail')]).toEqual(['2', '78 jour(s), limite 30 jours'])
+    expect(libellesZone('Commande 1', 'à saisir')).toContain('Qté Privilege')
 
-    const qte = screen.getByText('Qte Privilege').parentElement!.querySelector('input')!
+    const qte = screen.getByText('Qté Privilege').parentElement!.querySelector('input')!
     expect(qte.value).toBe('2')
     fireEvent.change(qte, { target: { value: '5' } })
     fireEvent.click(within(container.querySelector('.rig-inscriptions') as HTMLElement).getByText('NJ'))
@@ -337,7 +337,7 @@ describe('EcranRequisitions', () => {
       ['BasculerInscription', 'NJ'],
       ['Article', { champ: 'DateTravail', valeur: '2026-11-17' }],
     ])
-    expect(screen.getByText('Privilege').closest('button')!.getAttribute('title')).toBe('Types d inscription : PRIV')
+    expect(screen.getByText('Privilege').closest('button')!.getAttribute('title')).toBe('Types d\'inscription : PRIV')
   })
 
   it('appelle SON pont, et lui seul, et ferme la session au demontage', async () => {
@@ -357,7 +357,7 @@ describe('EcranRequisitions', () => {
 describe('EcranRequisitions : filtres et sélection multiple', () => {
   const societe = (rang: number, designation: string) => ({
     rang, radie: false, infobulle: designation, id: String(rang + 1), siren: `41${rang} 000 000`, gestion: `2001B0004${rang}`, designation,
-    typeAdresse: 'Siege', adresse: '1 rue du Port', type: 'PM', nonInscrit: false, nbInscriptions: rang,
+    typeAdresse: 'Siège', adresse: '1 rue du Port', type: 'PM', nonInscrit: false, nbInscriptions: rang,
   })
   const commande = (rang: number, designation: string) => ({
     rang, enCours: false, numCommande: rang + 1, siren: '412 345 678', gestion: '', designation, adresse: '1 rue du Port', resume: 'KBIS x1',
@@ -378,7 +378,7 @@ describe('EcranRequisitions : filtres et sélection multiple', () => {
     const { copier } = espionnerCopieExport()
     fireEvent.click(zone.getByRole('button', { name: 'Copier' }))
     await waitFor(() => expect(copier).toHaveBeenCalledTimes(1))
-    expect(String(copier.mock.calls[0]![0]).split('\r\n')[1]).toBe('Infogreffe\tIG-1\t10/11/2026 09:00\tETUDE MARTIN\tEndettement\tET-CREQ\tTRANSNORD SA\t412 345 678\tA traiter')
+    expect(String(copier.mock.calls[0]![0]).split('\r\n')[1]).toBe('Infogreffe\tIG-1\t10/11/2026 09:00\tETUDE MARTIN\tEndettement\tET-CREQ\tTRANSNORD SA\t412 345 678\tÀ traiter')
     fireEvent.click(zone.getByRole('button', { name: 'Marquer traitées' }))
     await waitFor(() => expect(gestes).toEqual([['ChoisirCommandeWeb', 1], ['MarquerTraitee', null]]))
     expect(zone.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
@@ -513,17 +513,17 @@ describe('EcranRequisitions ouvert depuis une affaire', () => {
     const { rerender } = render(<EcranRequisitions dossier={contexteDossier()} />)
     await waitFor(() => expect(gestes).toEqual([['Critere', { champ: 'CritSiren', valeur: '812 445 901' }], ['Rechercher', null]]))
     rerender(<EcranRequisitions dossier={contexteDossier()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Reinitialiser' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Réinitialiser' }))
     await waitFor(() => expect(gestes.map(([g]) => g)).toEqual(['Critere', 'Rechercher', 'Effacer']))
   })
 
   it('sans affaire, ou une affaire sans SIREN : aucun geste a l\'ouverture', async () => {
     const { gestes } = session()
     const sans = render(<EcranRequisitions dossier={null} />)
-    await screen.findByText('Commandes web a traiter')
+    await screen.findByText('Commandes web à traiter')
     sans.unmount()
     render(<EcranRequisitions dossier={contexteDossier({ siren: '' })} />)
-    await screen.findByText('Commandes web a traiter')
+    await screen.findByText('Commandes web à traiter')
     fireEvent.click(screen.getByRole('button', { name: 'Rechercher' }))
     await waitFor(() => expect(gestes).toEqual([['Rechercher', null]]))
   })
@@ -534,7 +534,7 @@ describe('EcranRequisitions, identite d\'une societe', () => {
   it('sans gestion, le SIREN seul ; avec, « gestion · SIREN »', async () => {
     const societe = (rang: number, gestion: string, siren: string) => ({
       rang, radie: false, infobulle: '', id: String(rang), siren, gestion, designation: `SOCIETE ${rang}`,
-      typeAdresse: 'Siege', adresse: '1 rue du Port', type: 'PP', nonInscrit: gestion === '', nbInscriptions: 0,
+      typeAdresse: 'Siège', adresse: '1 rue du Port', type: 'PP', nonInscrit: gestion === '', nbInscriptions: 0,
     })
     installerFauxPont({
       'EcranRequisitions.Ouvrir': () => ({ ...vueDeBase(), aRecherche: true, compteur: '3 ligne(s)',

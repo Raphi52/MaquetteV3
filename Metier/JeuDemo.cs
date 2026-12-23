@@ -39,7 +39,21 @@ public sealed record EntrepriseRequi(string Id, string Siren, string Gestion, st
                                      string TypeAdresse, string Adresse, string Type,
                                      bool NonInscrit, int NbInscriptions, bool Radie,
                                      bool ProcedureCollective, string CodePostal, string Ville,
-                                     string Dirigeant, string Activite);
+                                     string Dirigeant, string Activite, int? IdAdresse = null);
+
+/// <summary>Une piece d'une commande : un acte depose ou une formalite a copier (son identifiant en base), ou un certificat de non-depot (ses
+/// clotures « jj/mm/aaaa;jj/mm/aaaa » et la date de son courrier). Format : BC complet, BM moyen ou BS simplifie, pour un bilan.</summary>
+public sealed class PieceRequi
+{
+    public string Type { get; set; } = "ACTE";
+    public int Acte { get; set; }
+    public int Quantite { get; set; } = 1;
+    public string Format { get; set; } = "BC";
+    public string Cloture { get; set; } = "";
+    public string Courrier { get; set; } = "";
+    public string Libelle { get; set; } = "";
+    public bool Bilan { get; set; }
+}
 
 /// <summary>
 /// Une ligne de panier : une commande de documents groupee par entreprise et
@@ -73,6 +87,9 @@ public sealed class CommandeRequi
     /// <summary>Le jour ou la commande est ouverte, propose pour chaque date (DateTime.Now de PROC_RECH_LET.cs:52-56) : celui du poste sur la
     /// base du greffe, celui du jeu d'exemple en demonstration.</summary>
     public readonly DateTime Jour;
+
+    /// <summary>Les actes deposes et certificats de depot commandes, dans l'ordre de l'agent.</summary>
+    public readonly List<PieceRequi> Pieces = [];
 
     public DateTime DateCnf, DateCnRcs, DateCnRsac, DateCnOppo;
 
@@ -137,8 +154,8 @@ public sealed class CommandeWeb
     /// <summary>La societe visee, telle que le demandeur l a saisie sur le web.</summary>
     public string Societe = string.Empty;
     public string Siren = string.Empty;
-    /// <summary>« A traiter » ou « Traitee ».</summary>
-    public string Etat = "A traiter";
+    /// <summary>« À traiter » ou « Traitée ».</summary>
+    public string Etat = "À traiter";
 
     /// <summary>D ou vient la commande : « Site local » (le site du greffe) ou
     /// « Infogreffe ». Fiche 275, « Nom de la demande ».</summary>
@@ -460,16 +477,16 @@ public static class JeuDemo
     /// aucune base n est branchee dans la maquette.</summary>
     public static readonly EntrepriseRequi[] EntreprisesRequi =
     [
-        new("1",  "402 118 447", "2026B01067", "AMIENS BILLARDS",            "Siege",           "12 rue des Trois Cailloux, 80000 AMIENS",   "PM", false, 14, false, false, "80000", "AMIENS",   "DUPONT Jean",      "Commerce de detail"),
-        new("2",  "402 118 447", "2026B01067", "AMIENS BILLARDS",            "Etablissement",   "4 avenue du General Leclerc, 80090 AMIENS",  "PM", false,  3, false, false, "80090", "AMIENS",   "DUPONT Jean",      "Commerce de detail"),
-        new("3",  "812 445 906", "004176",     "SCI DU PARC",                "Siege",           "18 rue du Parc, 80480 DURY",                 "PM", false,  6, false, false, "80480", "DURY",     "LEROY Anne",       "Location immobiliere"),
-        new("4",  "318 552 007", "004151",     "TRANSNORD SA",               "Siege",           "ZI Nord, 80440 BOVES",                       "PM", false, 21, false, true,  "80440", "BOVES",    "MARCHAND Paul",    "Transport routier"),
-        new("5",  "318 552 007", "004155",     "TRANSNORD SA",               "Etablissement",   "Quai de Somme, 80100 ABBEVILLE",             "PM", false,  2, false, true,  "80100", "ABBEVILLE","MARCHAND Paul",    "Transport routier"),
-        new("6",  "790 220 114", "004168",     "BATIPRO SARL",               "Siege",           "7 rue de la Briqueterie, 80000 AMIENS",      "PM", false,  9, false, false, "80000", "AMIENS",   "BERTIN Sophie",    "Travaux de maconnerie"),
-        new("7",  "",            "004179",     "MARTIN Eric (EURL)",         "Siege",           "2 place Gambetta, 80200 PERONNE",            "PP", false,  4, true,  false, "80200", "PERONNE",  "MARTIN Eric",      "Conseil de gestion"),
-        new("8",  "823 445 902", "004144",     "LES TROIS CHENES",           "Siege",           "31 route de Doullens, 80260 VILLERS",        "PM", false, 11, true,  false, "80260", "VILLERS",  "CARON Luc",        "Restauration"),
+        new("1",  "402 118 447", "2026B01067", "AMIENS BILLARDS",            "Siège",           "12 rue des Trois Cailloux, 80000 AMIENS",   "PM", false, 14, false, false, "80000", "AMIENS",   "DUPONT Jean",      "Commerce de detail"),
+        new("2",  "402 118 447", "2026B01067", "AMIENS BILLARDS",            "Établissement",   "4 avenue du General Leclerc, 80090 AMIENS",  "PM", false,  3, false, false, "80090", "AMIENS",   "DUPONT Jean",      "Commerce de detail"),
+        new("3",  "812 445 906", "004176",     "SCI DU PARC",                "Siège",           "18 rue du Parc, 80480 DURY",                 "PM", false,  6, false, false, "80480", "DURY",     "LEROY Anne",       "Location immobiliere"),
+        new("4",  "318 552 007", "004151",     "TRANSNORD SA",               "Siège",           "ZI Nord, 80440 BOVES",                       "PM", false, 21, false, true,  "80440", "BOVES",    "MARCHAND Paul",    "Transport routier"),
+        new("5",  "318 552 007", "004155",     "TRANSNORD SA",               "Établissement",   "Quai de Somme, 80100 ABBEVILLE",             "PM", false,  2, false, true,  "80100", "ABBEVILLE","MARCHAND Paul",    "Transport routier"),
+        new("6",  "790 220 114", "004168",     "BATIPRO SARL",               "Siège",           "7 rue de la Briqueterie, 80000 AMIENS",      "PM", false,  9, false, false, "80000", "AMIENS",   "BERTIN Sophie",    "Travaux de maconnerie"),
+        new("7",  "",            "004179",     "MARTIN Eric (EURL)",         "Siège",           "2 place Gambetta, 80200 PERONNE",            "PP", false,  4, true,  false, "80200", "PERONNE",  "MARTIN Eric",      "Conseil de gestion"),
+        new("8",  "823 445 902", "004144",     "LES TROIS CHENES",           "Siège",           "31 route de Doullens, 80260 VILLERS",        "PM", false, 11, true,  false, "80260", "VILLERS",  "CARON Luc",        "Restauration"),
         new("9",  "",            "",           "CABINET LEROY (non inscrit)", "Correspondance", "9 rue Saint-Leu, 80000 AMIENS",              "PP", true,   0, false, false, "80000", "AMIENS",   "LEROY Anne",       "Activite juridique"),
-        new("10", "901 553 226", "004188",     "NORD MARINE SAS",            "Siege",           "Bassin a flot, 80230 SAINT-VALERY",          "PM", false,  5, false, false, "80230", "SAINT-VALERY", "VASSEUR Marc", "Reparation navale")
+        new("10", "901 553 226", "004188",     "NORD MARINE SAS",            "Siège",           "Bassin a flot, 80230 SAINT-VALERY",          "PM", false,  5, false, false, "80230", "SAINT-VALERY", "VASSEUR Marc", "Reparation navale")
     ];
 
     /// <summary>Les commandes web arrivees par EDI et pas encore traitees.
