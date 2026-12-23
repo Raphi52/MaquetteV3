@@ -4,3 +4,6 @@
 tests/LecturesV2Check/inscrites.tsv merge=union
 # Une ligne par rejeu de vraies demandes : même raison (lots 7 et 21, 23/12/2026).
 Outils/Repetition/Rejeux.cs merge=union
+# Un bloc de services par partenaire, une ligne par fichier de banc : même raison (lots 14, 15, 16 et 17, 23/12/2026).
+Serveur/Socle/Echanges/ModuleEchanges.cs merge=union
+tests/EchangesCheck/EchangesCheck.csproj merge=union
