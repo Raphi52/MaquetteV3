@@ -1,12 +1,20 @@
-// CE QUI SE COMMENCE HORS DES ECRANS D'ONGLET (plan-faba250a, lot 8, 22/12/2026) : le Fil d'une affaire, la phrase de « Signaler un défaut ».
-// Chacun a sa saisie (src/brouillons.tsx), une par affaire : elle attend que l'agent y revienne, meme si l'onglet de l'affaire ne se rouvre
+// CE QUI SE COMMENCE HORS DES ECRANS D'ONGLET (plan-faba250a, lot 8, 22/12/2026) : le Fil d'une affaire, la phrase de « Signaler un défaut »,
+// le complement d'un signalement. Chacun a sa saisie (src/brouillons.tsx), une par affaire ou par numero de suivi : elle attend que l'agent y revienne, meme si l'onglet de l'affaire ne se rouvre
 // pas. Les ecrans d'onglet, eux, restent montes tant que leur saisie n'est pas finie : ecransGardes.ts.
 
+import { createContext } from 'react'
 import { SaisieDeLEcran } from '../brouillons'
 import type { DepotSaisies } from '../saisies'
 
 /** Leur nom dans la base (soc.SaisieEnCours.Ecran) ; le C# range les siennes sous AFFAIRE_… (Pont/SaisieTenue.cs). */
-export const AFFAIRE = 'AFFAIRE', SIGNALEMENT = 'SIGNALEMENT'
+export const AFFAIRE = 'AFFAIRE', SIGNALEMENT = 'SIGNALEMENT', COMPLEMENT = 'SIGNALEMENT_COMPLEMENT'
+
+/** Les saisies annexes de la page (Application.tsx), pour un composant qui en a une PAR OBJET : il donne lui-meme celle de l'objet montre a
+ *  SaisieCourante, et `repartir` a RepartirAVide. Null hors de la page. */
+export const AnnexesDeLaPage = createContext<{
+  de: (ecran: string, contexte: string) => SaisieDeLEcran
+  repartir: (ecran: string, contexte: string) => () => void
+} | null>(null)
 
 interface Annexe { ecran: string; contexte: string; saisie: SaisieDeLEcran; quitter: () => void }
 

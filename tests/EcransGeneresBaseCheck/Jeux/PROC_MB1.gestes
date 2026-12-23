@@ -22,8 +22,8 @@ erreur: Demande reçue › N° de la demande = La demande D2632001004 est déjà
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001001
 resultat: refuse
-message: La demande D2611001001 est une formalité « B1_C », pas une modification de société commerciale principale (MB1).
-erreur: Demande reçue › N° de la demande = La demande D2611001001 est une formalité « B1_C », pas une modification de société commerciale principale (MB1).
+message: La demande D2611001001 est une formalité « B1_C », pas une modification de société commerciale principale (MB1) ni de société civile principale (MD1).
+erreur: Demande reçue › N° de la demande = La demande D2611001001 est une formalité « B1_C », pas une modification de société commerciale principale (MB1) ni de société civile principale (MD1).
 ---
 # Le dossier d'une MB1 est une société principale B1 : le dossier 3201002 est un B2 (jumeau : le dossier 3201001, B1, Apres).
 geste: Creer
@@ -36,7 +36,7 @@ erreur: Dossier RCS › Numéro de gestion = Le dossier 2021 B 03202 est de type
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001001
 resultat: refuse
-erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution (DISS) et la dénomination (DENO). Les autres ne se valident pas encore dans la V3 : statuts (MSTA), bénéficiaires effectifs (MBE), non-dissolution (PERT), activités (MACTM), société devenue unipersonnelle (RLUNI), adjonction d'activité (AACT), forme juridique (FORM), cession de parts (CPAR), commissaires aux comptes (CAC), exercice social (EXER), société devenue pluripersonnelle (UNIRL)…
+erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution (DISS), la dénomination (DENO), les associés d'une société civile (ASCI), et, dans « Autres évènements », les statuts (MSTA), les cessions, donations et transmissions de parts (CPAR, DONA, DEVO, PART), les apports (APPO), les pertes (PERT)… Les autres ne se valident pas encore dans la V3 : bénéficiaires effectifs (MBE), activités (MACTM, AACT), société devenue unipersonnelle ou pluripersonnelle (RLUNI, UNIRL), forme juridique (FORM), exercice social (EXER)…
 erreur: Évènements › Date d'effet = « Évènements › Date d'effet » est obligatoire.
 erreur: Facturation › Client à facturer = Le client à facturer est obligatoire : une modification se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
 ---
@@ -362,7 +362,7 @@ valeur: Évènements › Date d'effet = 2026-12-01
 valeur: Dénomination › Nouvelle dénomination = ALPHA DISTRIBUTION GROUPE
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution (DISS) et la dénomination (DENO). Les autres ne se valident pas encore dans la V3 : statuts (MSTA), bénéficiaires effectifs (MBE), non-dissolution (PERT), activités (MACTM), société devenue unipersonnelle (RLUNI), adjonction d'activité (AACT), forme juridique (FORM), cession de parts (CPAR), commissaires aux comptes (CAC), exercice social (EXER), société devenue pluripersonnelle (UNIRL)…
+erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution (DISS), la dénomination (DENO), les associés d'une société civile (ASCI), et, dans « Autres évènements », les statuts (MSTA), les cessions, donations et transmissions de parts (CPAR, DONA, DEVO, PART), les apports (APPO), les pertes (PERT)… Les autres ne se valident pas encore dans la V3 : bénéficiaires effectifs (MBE), activités (MACTM, AACT), société devenue unipersonnelle ou pluripersonnelle (RLUNI, UNIRL), forme juridique (FORM), exercice social (EXER)…
 erreur: Dénomination › Nouvelle dénomination = « Modification de la dénomination (DENO) » n'est pas cochée : cochez-la, ou videz ce champ.
 ---
 # DENO : la fiche entreprise garde 512 caractères au plus (ENTREPRISE.ENTRP_DESIGNATION varchar(512), RigDatabase\dbo\Tables\ENTREPRISE.sql:5) :
@@ -452,3 +452,26 @@ valeur: Passage CFE › Centre de formalités = Greffe
 resultat: refuse
 message: Le passage CFE se pose à la validation de la formalité : videz l'étape « Passage CFE » pour réclamer, mettre en attente ou refuser.
 erreur: Passage CFE › Centre de formalités = Le passage CFE se pose à la validation de la formalité : videz l'étape « Passage CFE » pour réclamer, mettre en attente ou refuser.
+---
+# MD1 (lot 4 du plan-9ec7f16d) : deux associés ROUX, il faut les prénoms ; un évènement qui change le dossier n'est pas « sans donnée ».
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000914
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dirigeants › Modification des associés (ASCI) = true
+valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "GERAN", "Nom": "INCONNU"}]
+valeur: Autres évènements › Autres évènements = [{"Évènement": "FORM"}, {"Évènement": "DSTE"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Autres évènements › Autres évènements = Ligne 1 : « FORM » ne s'inscrit pas encore dans la V3 : il change le dossier. Ceux qui s'inscrivent ici : MSTA, CPAR, DONA, DEVO, PART, APPO, RMAND, PERT, RECP, SUBST, SUBRP.
+erreur: Autres évènements › Autres évènements = Ligne 2 : « DSTE » se saisit dans « Dirigeants » (« Modification des dirigeants (DSTE) »).
+erreur: Dirigeants › Dirigeants qui partent = Aucun dirigeant actif « GERAN » nommé « INCONNU » n'est inscrit au dossier 2022 D 03206 : saisissez sa fonction et son nom tels qu'ils sont inscrits.
+---
+# L'évènement ASCI n'existe que pour une société civile (R_CODEEVENEM_TYPE_RCS « D1 »).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001003
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dirigeants › Modification des associés (ASCI) = true
+valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "DG", "Nom": "DURAND"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Dirigeants › Modification des associés (ASCI) = L'évènement « ASCI » ne concerne pas un dossier de type B1 (D1).

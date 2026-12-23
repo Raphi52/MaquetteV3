@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { BarreJarvitel } from '../composants/BarreJarvitel'
 import { DepotSaisies, type SaisieDuPoste } from '../saisies'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
-import { monterAvecSaisie } from '../test/saisie-gardee'
+import { monterAvecSaisie } from '../test/programme-rouvert'
 import { EcranArchivage } from './EcranArchivage'
 import { EcranDocumentsProduits } from './EcranDocumentsProduits'
 import { EcranImpressions } from './EcranImpressions'
@@ -173,6 +173,26 @@ describe('Documents produits', () => {
     return { ...monterAvecSaisie(<EcranDocumentsProduits />), pont, base, repondre: (r: unknown) => { reponse = r } }
   }
   const choisir = async (nom: string) => fireEvent.click((await screen.findAllByText(nom)).at(-1)!.closest('tr')!)
+
+  it('un document supprimé avec les lignes cochées oublie sa saisie ; celle d’un document refusé reste', async () => {
+    const { garde, repondre } = ouvrir()
+    for (const nom of ['Certificat', 'Lettre']) {
+      await choisir(nom)
+      saisir('Adresse du destinataire', `${nom}@amitel.fr`)
+    }
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher l\'édition 11' }))
+    const supprimer = async () => {
+      cliquer('Supprimer les 1 éditions')
+      cliquer('Oui, supprimer')
+      await screen.findByText(/édition\(s\) supprimée\(s\)/)
+    }
+    await supprimer()
+    expect(garde()).toContain('Certificat@amitel.fr')
+    repondre(fait)
+    await supprimer()
+    await waitFor(() => expect(garde()).not.toContain('Certificat@amitel.fr'))
+    expect(garde()).toContain('Lettre@amitel.fr')
+  })
 
   it('l’adresse et la réédition commencées reviennent sur leur document, avec les critères ; envoyée, l’adresse est effacée', async () => {
     const { pont, garde, enCours, rouvrir, tenue, repondre } = ouvrir()

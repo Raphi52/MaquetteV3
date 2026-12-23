@@ -24,7 +24,7 @@ import { Procedure } from '../plan/Procedure'
 import { SaisieCourante, SaisieDeLEcran } from '../brouillons'
 import { ecranNeuf, garderEcrans, type EcranGarde } from '../plan/ecransGardes'
 import { RepartirAVide } from '../plan/Reprise'
-import { AFFAIRE, SIGNALEMENT, SaisiesAnnexes } from '../plan/saisiesAnnexes'
+import { AFFAIRE, AnnexesDeLaPage, SIGNALEMENT, SaisiesAnnexes } from '../plan/saisiesAnnexes'
 import { DepotSaisies } from '../saisies'
 import type { GestePlan, VueApplication } from '../plan/types'
 import { Visionneuse } from '../plan/Visionneuse'
@@ -135,12 +135,15 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
     }
     redessiner()
   }, [depot])
-  // Ce qui est commence dans une affaire (le Fil) revient avec elle ; la phrase de « Signaler un défaut », avec sa boite (saisiesAnnexes.ts).
+  // Ce qui est commence dans une affaire (le Fil) revient avec elle ; la phrase de « Signaler un défaut » et le complement
+  // d'un signalement, avec leur boite (saisiesAnnexes.ts).
   const annexes = useMemo(() => new SaisiesAnnexes(depot), [depot])
   const affaire = v.dossier?.numero ?? null
   const affaireMontree = useRef(affaire)
   affaireMontree.current = affaire
   const repartirAnnexe = (ecran: string, contexte: string) => () => { annexes.oublier(ecran, contexte); redessiner() }
+  // Un objet neuf a chaque dessin, expres : la page redessinee peut avoir change la saisie d'un objet.
+  const annexesDeLaPage = { de: (ecran: string, contexte: string) => annexes.de(ecran, contexte), repartir: repartirAnnexe }
   // Une autre fenetre, ou le serveur revenu d'une panne : l'ecran d'ici qui n'a rien commence reprend ce qui est garde.
   useEffect(() => depot?.ecouter((c) => {
     if (annexes.changee(c.ecran, c.contexte, c.quoi, c.refus, c.ecran === AFFAIRE && c.contexte === affaireMontree.current)) redessiner()
@@ -232,7 +235,7 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
       {v.palette && !(v.palette.ancree && v.accueil) && <Palette vue={v.palette} plan={gestePlan} />}
       {/* SIGNALER UN DEFAUT (SOC-022 CA06) : fermee tant que l'agent ne l'ouvre pas, dans chaque fenetre. */}
       <SaisieCourante.Provider value={annexes.de(SIGNALEMENT, '')}><RepartirAVide.Provider value={repartirAnnexe(SIGNALEMENT, '')}>
-        <SignalementDefaut ecran={ecranOuvert} />
+        <AnnexesDeLaPage.Provider value={annexesDeLaPage}><SignalementDefaut ecran={ecranOuvert} /></AnnexesDeLaPage.Provider>
       </RepartirAVide.Provider></SaisieCourante.Provider>
     </div>
   )

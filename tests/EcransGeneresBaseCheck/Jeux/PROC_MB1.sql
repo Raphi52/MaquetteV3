@@ -275,3 +275,50 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMA
     (3200911, ''D2632000911'', NULL, ''A'', ''MB1'', DATEADD(day, -1, @aujourdhui), NULL, NULL, 3201001, NULL, 0, NULL),
     (3200912, ''D2632000912'', ''MB1 DELTA SERVICES J00263200912'', ''Q'', ''MB1'', DATEADD(day, -1, @aujourdhui), NULL, ''J00263200912'', 3200901, NULL, 0, 3200901),
     (3200913, ''D2632000913'', NULL, ''A'', ''MB1'', DATEADD(day, -1, @aujourdhui), NULL, NULL, 3201001, NULL, 0, NULL);', N'@aujourdhui datetime', @aujourdhui;
+
+-- ---------------------------------------------------------------- MD1, la societe CIVILE (lot 4 du plan-9ec7f16d, 23/12/2026)
+-- Le dossier 3200941 « SCI MD1 THETA », SCI, 2022 D 03206, D1 : gerant ROUX Pierre, associes ROUX Pierre (100001 : homonyme d'un second associe ROUX
+-- Anne) et la societe HOLDING IOTA (SAS). La demande 3200914 D2632000914 (A, guichet) : ASCI + CPAR + MSTA (PROC_MB1.gestes : ses refus ;
+-- Apres : sa validation). Textes de mention : ceux de CODE_MENTION de RIG_DEV ; ni CPAR ni MSTA n'en ont (aucune mention pour eux).
+EXEC(N'
+UPDATE rcs.TypeMention SET TexteParDefaut = CASE Code
+    WHEN ''DSTE'' THEN CONCAT(''Modification relative aux dirigeants'', CHAR(13), CHAR(10), ''[TEXTE_DIRIGEANT]à compter du [DATE_EFFET]'')
+    WHEN ''DOMID'' THEN ''Modification du domicile personnel de dirigeants :[DIRI_ADR_MOD]''
+    WHEN ''CAPI'' THEN CONCAT(''Modification du capital social :'', CHAR(13), CHAR(10), ''Ancien capital : [CAPITAL_ANC] '', CHAR(13), CHAR(10), ''Nouveau capital : [CAPITAL]'', CHAR(13), CHAR(10), ''à compter du [DATE_EFFET]'')
+    WHEN ''TSSEP'' THEN ''Transfert du siège social et du principal établissement du [ADR_SIEGE_ANC] au [ADR_SIEGE] à compter du [DATE_EFFET]''
+    WHEN ''CESM'' THEN ''Cessation totale d''''activité à compter du [DATE_CESSATION]''
+    WHEN ''DISS'' THEN ''Dissolution anticipée de la société à compter du [DATE_DISSOLUTION] - Siège de la liquidation : [ADR_LIQUIDATION][JAL_DISSOLUTION]''
+    WHEN ''DENO'' THEN CONCAT(''Ancienne mention : [DENO_ANC]'', CHAR(13), CHAR(10), ''Nouvelle mention : [DENO]'') ELSE TexteParDefaut END
+WHERE Code IN (''DSTE'', ''DOMID'', ''CAPI'', ''TSSEP'', ''CESM'', ''DISS'', ''DENO'');
+INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique, LibelleEdition, LibelleDeveloppe, AgregatInfogreffe, TexteParDefaut)
+SELECT ''ASCI'', ''O'', 0, 1, ''1'', ''1'', ''1'', ''Modification relative aux associés de société civile : [TEXTE_DIRIGEANT]'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = ''ASCI'');
+INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi, EstObjetDepot, LibelleDeveloppe, TypesRcs)
+SELECT v.c, NULL, ''1'', ''1'', 1, v.l, v.t FROM (VALUES (''ASCI'', N''Modification relative aux associés de société civile'', ''D1''), (''CPAR'', N''Cession de parts'', ''B1;C1;D1''),
+    (''MSTA'', N''Modification des statuts'', ''B1;C1;D1'')) AS v (c, l, t) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre AS x WHERE x.Code = v.c);
+UPDATE rcs.TypeEvenementRegistre SET EstObjetDepot = 1, TypesRcs = ''B1;C1;D1'', LibelleDeveloppe = CASE Code WHEN ''CPAR'' THEN N''Cession de parts'' ELSE N''Modification des statuts'' END WHERE Code IN (''CPAR'', ''MSTA'');
+UPDATE rcs.TypeEvenementRegistre SET TypesRcs = ''D1'' WHERE Code = ''ASCI'';
+INSERT INTO rcs.TypeRcs (Code) SELECT ''D1'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeRcs WHERE Code = ''D1'');
+INSERT INTO ref.FormeJuridique (Code) SELECT ''SCI'' WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = ''SCI'');
+IF NOT EXISTS (SELECT 1 FROM v2.FONCTION_DIRIGEANT WHERE R_FONCTIONDI_VALEUR = ''ASSO'')
+    INSERT INTO v2.FONCTION_DIRIGEANT (R_FONCTIONDI_VALEUR, R_FONCTIONDI_LIBELLE_ECRAN, R_FONCTIONDI_REP_LEGAL) VALUES (''ASSO'', ''Associé'', 0);
+UPDATE v2.FONCTION_DIRIGEANT SET R_FONCTIONDI_DEVELOPPE_EDIT = ''associé'' WHERE R_FONCTIONDI_VALEUR = ''ASSO'';
+IF COL_LENGTH(''v2.FONCTION_DIRIGEANT'', ''R_FONCTIONDI_SAISIE_CASIER'') IS NOT NULL
+    EXEC(N''UPDATE v2.FONCTION_DIRIGEANT SET R_FONCTIONDI_SAISIE_CASIER = 0 WHERE R_FONCTIONDI_VALEUR = ''''ASSO'''''');
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (3200941, ''Morale'');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES (3200941, 3200941, 3201505, ''320094106'', ''PM'', N''SCI MD1 THETA'', ''SCI'');
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (3200941, 3200941, ''D1'', ''2022D03206'', ''320094106'', ''20220315'', ''C'', 0, ''20220315'', ''1'', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_DENOMINATION_USAGE, INSPM_FORME_JURIDIQUE_UTI, INSPM_BODACC_PUBLIER) VALUES (3200941, ''SCI MD1 THETA'', ''SCI'', 1);
+INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT, DRGNT_ID_ADRBS, DRGNT_PERSONNE_PHYSIQUE, DRGNT_NUM_INFOGREFFE) VALUES
+    (3200941, 3200941, 1, 0, ''GERAN'', 3201502, 1, 1), (3200942, 3200941, 2, 0, ''ASSO'', 3201502, 1, 2), (3200943, 3200941, 3, 0, ''ASSO'', 3201502, 1, 3), (3200944, 3200941, 4, 0, ''ASSO'', 3201502, 0, 4);
+INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_PRENOMS_ETAT_CIVIL, DRGPP_NOM_USAGE) VALUES
+    (3200941, 3200941, ''MR'', ''ROUX'', ''Pierre'', ''ROUX''), (3200942, 3200942, ''MR'', ''ROUX'', ''Pierre'', ''ROUX''), (3200943, 3200943, ''MME'', ''ROUX'', ''Anne'', ''ROUX'');
+INSERT INTO v2.DIRIGEANT_PM (DRGPM_ID_DRGPM, DRGPM_ID_DRGNT, DRGPM_DENOMINATION_USAGE, DRGPM_FORME_JURIDIQUE_UTI) VALUES (3200944, 3200944, ''HOLDING IOTA'', ''SAS'');');
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_DSRCS, DMND_EN_COURS)
+VALUES (3200914, 'D2632000914', NULL, 'A', 'MD1', DATEADD(day, -1, @aujourdhui), 3200941, 0);

@@ -126,7 +126,7 @@ describe('Une saisie commencee ne se perd pas', () => {
   })
 })
 
-// Un ecran fait main, qui ne declare rien : la page suit ses champs. Ses zones « À saisir » sont dans le panneau des criteres.
+// Un ecran fait main : ses zones « À saisir » sont dans le panneau des criteres, a cote de sa recherche.
 describe('Un ecran fait main (Encaissements)', () => {
   const pour = (numero: string | null) => proc({ code: 'PROC_ENCAISS', libelle: 'Encaissements',
     ecran: { ...proc().ecran, dossier: numero === null ? null : { ...contexteDossier(), numero } } })

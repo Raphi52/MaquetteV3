@@ -145,27 +145,45 @@ export function BarreListe({ titre, titreMontre = false, synthese, detail, filtr
   ordre.current = [...ordre.current.filter((cle) => recus.some((j) => j.cle === cle)), ...recus.map((j) => j.cle).filter((cle) => !ordre.current.includes(cle))]
   const jetons = [...recus].sort((a, b) => ordre.current.indexOf(a.cle) - ordre.current.indexOf(b.cle))
   const barre = useRef<HTMLDivElement>(null)
+  // Un champ du panneau est lui-meme un jeton : ceci tourne a chaque lettre tapee. Mesure du 23/12/2026 (conv-3106, 8 ecrans ouverts) : 250 ms
+  // par lettre, dont 96 a chaque « +N » pose par textContent. Remplacer un noeud fait reevaluer tous les :has() de la page a la lecture
+  // suivante ; changer le texte en place en coute 2. Une lecture dit combien ranger, une seconde le confirme.
   const ranger = () => {
     const l = barre.current?.querySelector<HTMLElement>('.rig-lm-jetons'), plus = l?.querySelector<HTMLElement>('.rig-lm-jetons__plus')
     if (!l || !plus) return
     const tous = [...l.querySelectorAll<HTMLElement>('.rig-lm-jeton')]
     plus.hidden = true
     for (const j of tous) j.hidden = false
-    for (let n = 0; n < tous.length - 1 && l.scrollWidth > l.clientWidth + 1; n++) {
+    const trop = l.scrollWidth - l.clientWidth - 1
+    if (trop <= 0 || tous.length < 2) return
+    const bords = tous.map((j) => j.offsetLeft)
+    let n = Math.max(1, bords.findIndex((b) => b - bords[0]! >= trop))
+    for (const j of tous.slice(0, n)) j.hidden = true
+    plus.hidden = false
+    for (; ; n++) {
+      if (plus.firstChild) plus.firstChild.nodeValue = `+${n}`
+      else plus.textContent = `+${n}`
+      if (n >= tous.length - 1 || l.scrollWidth <= l.clientWidth + 1) break
       tous[n]!.hidden = true
-      plus.hidden = false
-      plus.textContent = `+${n + 1}`
-      plus.setAttribute('aria-label', `${n + 1} autre${n > 0 ? 's' : ''} filtre${n > 0 ? 's' : ''} posé${n > 0 ? 's' : ''}`)
-      plus.title = tous.slice(0, n + 1).map((j) => j.innerText || j.textContent).join(' · ')
     }
+    const s = n > 1 ? 's' : ''
+    plus.setAttribute('aria-label', `${n} autre${s} filtre${s} posé${s}`)
+    plus.title = tous.slice(0, n).map((j) => j.textContent).join(' · ')
   }
-  useLayoutEffect(ranger)
+  useLayoutEffect(ranger, [jetons.map((j) => j.libelle).join('\n')])
+  // La place change aussi quand la barre, ou ce qui la partage avec les jetons (le compte), change de largeur.
   useLayoutEffect(() => {
     if (typeof ResizeObserver === 'undefined' || !barre.current) return
-    const observateur = new ResizeObserver(ranger)
-    observateur.observe(barre.current)
+    const voisins = [...barre.current.querySelectorAll<HTMLElement>('.rig-lm-jetons, .rig-lm-cherche')]
+    let place = NaN
+    const observateur = new ResizeObserver(() => {
+      const avant = place
+      place = voisins.reduce((s, e) => s + e.clientWidth, 0)
+      if (Math.abs(place - avant) > 2 || Number.isNaN(avant)) ranger()
+    })
+    for (const e of [barre.current, ...voisins]) observateur.observe(e)
     return () => observateur.disconnect()
-  }, [])
+  }, [jetons.length > 0])
 
   const suite = filtre ? enCoursDEcriture(filtre.valeur, offerts) : null
   const reste = suite && !/\s$/.test(filtre!.valeur) ? suite.offert.libelle.slice(suite.ecrit) : null
