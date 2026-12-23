@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.Editions;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -150,6 +151,10 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
             }
             else sautees.Add($"{nom} : {refusAdmission}");
         }
+        // La liste des contestations du lot, jointe a la convocation du debiteur (EditionCreances.cs:1172-1208).
+        var contestees = instances.Where(i => i.Mode == "Contestation").ToList();
+        var (listes, sansListe) = contestees.Count == 0 ? (0, null)
+            : await ListeCreancesContestees.PoserAsync(geste, [.. contestees.Select(i => i.Demande.Id)], [.. contestees.Select(i => i.IdInstance)], ct);
         if (traces.Count == 0)
             return IssueGeste.Refuser("Aucune créance intégrée : " + string.Join(" ; ", sautees));
         // Les avis d'admission (EditionCreances, OPE_CREANCES_ADMISSION.cs:447-487) : une demande du processus par PC, ses avis et son bordereau
@@ -189,6 +194,8 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
                        (i.Decision is { } d ? $", décision {d}" : "") + ".";
             if (i.NonRepris.Count > 0) message += $" Non repris : {string.Join(" ; ", i.NonRepris)}.";
         }
+        if (listes > 0) message += $" Avec la liste des contestations jointe à la convocation du débiteur ({contestees.Count} créance{(contestees.Count > 1 ? "s" : "")}).";
+        else if (sansListe is not null) message += $" Non posée : la liste des contestations jointe à la convocation du débiteur. {sansListe}";
         if (sautees.Count > 0) message += " Non intégrées par la V3 : " + string.Join(" ; ", sautees);
         // Le tableau des editions apres la validation (ResultatGeste.Editions, EditionsV2.DuGesteAsync ; modele : EcrivainComptesAnnuels).
         return new IssueGeste.Fait(message, [.. traces], [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))])

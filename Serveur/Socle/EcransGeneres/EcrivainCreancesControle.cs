@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.Editions;
 using RigV3.Contrats.Numerotation;
 using RigV3.Serveur.Socle.EcransMain;
 
@@ -464,6 +465,7 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
             demandes.Add(poses.Demande.Id);
             faits.Add($"PC {poses.NumPc} : {poses.Editions - 1} avis d'admission et le bordereau (demande {poses.Demande.Numero})");
         }
+        var demandesContestees = new List<int>();
         foreach (var (cle, instance) in contestees)
         {
             // La demande de la contestation : celle de l'affaire de son instance (ContestationsCreancesV2.EcrireAsync crée l'instance sur l'affaire de sa demande).
@@ -488,10 +490,16 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
             traces.Add(new TraceGeste("demande", $"les éditions de la contestation {role}", idDemande.Value.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Instance = instance, Evenements = evenements.Count, Editions = editions }));
             demandes.Add(idDemande.Value);
+            demandesContestees.Add(idDemande.Value);
             faits.Add($"contestation {role} : {editions} édition{(editions > 1 ? "s" : "")} de ses {evenements.Count} évènement{(evenements.Count > 1 ? "s" : "")}");
             faites.Add(cle);
         }
         if (faites.Count == 0) return IssueGeste.Refuser(erreurs.Count == 1 ? erreurs[0].Message : $"{erreurs.Count} créances refusées, en rouge : rien n'est édité.", erreurs);
+        if (demandesContestees.Count > 0 && await ListeCreancesContestees.PoserAsync(geste, demandesContestees, [.. contestees.Where(c => faites.Contains(c.Cle)).Select(c => c.Instance)], ct) is var (listes, sansListe))
+        {
+            if (listes > 0) faits.Add($"la liste des contestations jointe à la convocation du débiteur");
+            else if (sansListe is not null) faits.Add($"sans la liste des contestations : {sansListe}");
+        }
         return new IssueGeste.Fait($"Éditions générées : {string.Join(" ; ", faits)}.", [.. traces], [.. faites])
         {
             Erreurs = [.. erreurs],

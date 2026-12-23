@@ -37,6 +37,13 @@ public static class ModelesLotUn
         ["ARECLAREJ_7_IMP"] = "ARECLAREJ",
         ["ARECLARET_8_IMP"] = "ARECLARET",
         ["BORDACTE_1_IMP"] = "BORDACTE",
+        // Les documents d'une requisition (DocumentsRequisition.cs, lot 12 du plan-9ec7f16d).
+        ["ACNF_1_IMP"] = "ACNF",
+        ["EFORMA1_3_IMP"] = "EFORMA1",
+        ["LDAS_1_IMP"] = "LDAS",
+        ["CDAS_1_IMP"] = "CDAS",
+        ["7CNO_2_IMP"] = "7CNO",
+        ["7CNO_3_IMP"] = "7CNO",
     };
 
     // ------------------------------------------------------------------------------------------------------------- LA REPRISE DES MODELES
@@ -55,9 +62,7 @@ public static class ModelesLotUn
         var absents = new List<string>();
         foreach (var code in Processus.Keys)
         {
-            var chemin = new[] { ".docx", ".ht2" }.SelectMany(ext => new[] { dossier, commun }.OfType<string>().Select(d => Path.Combine(d, code + ext)))
-                .FirstOrDefault(File.Exists);
-            if (chemin is null) { absents.Add(code); continue; }
+            if (Chemin(dossier, commun, code) is not { } chemin) { absents.Add(code); continue; }
             var fichiers = await FichiersAsync(chemin, code, ct);
             var empreinte = Empreinte(fichiers);
             lus++;
@@ -87,6 +92,23 @@ public static class ModelesLotUn
             ajoutes++;
         }
         return new Bilan(lus, ajoutes, inchanges, absents);
+    }
+
+    private static string? Chemin(string dossier, string? commun, string code, DateTime? avant = null)
+        => new[] { ".docx", ".ht2" }.SelectMany(ext => new[] { dossier, commun }.OfType<string>().Select(d => Path.Combine(d, code + ext)))
+            .FirstOrDefault(f => File.Exists(f) && (avant is null || File.GetLastWriteTime(f) < avant) && !(f.EndsWith(".docx", StringComparison.Ordinal) && EstEssaiDocx(File.ReadAllBytes(f))));
+
+    /// <summary>Les maquettes Word que l'equipe de RIG v2 essaie depuis novembre 2026 sur le seul greffe de developpement (9995), avec des noms de champs composes
+    /// (« Identité-référencesdossier-N°SIREN », « --VilleMin ») que sa nouvelle fusion seule comprend : le .ht2, celui des greffes en service, est pris a leur place.</summary>
+    private static bool EstEssaiDocx(byte[] docx) => FusionDocx.Champs(docx).Any(c => c.StartsWith("--", StringComparison.Ordinal) || c.Contains("|-|", StringComparison.Ordinal) || Regex.IsMatch(c, @"^[^ \-]+-[^ \-]+-[^ ]+$", RegexOptions.CultureInvariant));
+
+    /// <summary>Le modele <paramref name="code"/> lu dans <paramref name="dossier"/>, a defaut dans <paramref name="commun"/>, sans passer par la base (le banc : un document de RIG v2
+    /// se compare avec le modele du greffe qui l'a fait) ; <paramref name="avant"/> : celui qui y etait deja ce jour-la.</summary>
+    public static async Task<Modele?> LireAsync(string dossier, string? commun, string code, CancellationToken ct, DateTime? avant = null)
+    {
+        if (Chemin(dossier, commun, code, avant) is not { } chemin) return null;
+        var fichiers = await FichiersAsync(chemin, code, ct);
+        return DeFichier(code, fichiers[0].Nom, fichiers[0].Nom.EndsWith(".docx", StringComparison.Ordinal) ? fichiers[0].Octets : Archive(fichiers));
     }
 
     /// <summary>Le modele et ses fichiers annexes, renommes au code (« ARECLAREJ_7_imp.ht2 » ou « ARECLAREJ_7_IMP.ht2 » selon les greffes).</summary>
@@ -134,7 +156,11 @@ public static class ModelesLotUn
         cmd.Parameters.Add("@c", SqlDbType.NVarChar, 40).Value = code;
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
-        var (fichier, contenu) = (r.GetString(0), (byte[])r[1]);
+        return DeFichier(code, r.GetString(0), (byte[])r[1]);
+    }
+
+    private static Modele? DeFichier(string code, string fichier, byte[] contenu)
+    {
         if (fichier.EndsWith(".docx", StringComparison.OrdinalIgnoreCase)) return new Modele(code, contenu, null);
         return MoteurModelesHtml.Lire(code, fichier, contenu) is { } m ? new Modele(code, null, m with { Corps = Noms(m.Corps), Entete = m.Entete is null ? null : Noms(m.Entete) }) : null;
     }
@@ -143,6 +169,8 @@ public static class ModelesLotUn
     /// espaces insecables) ; ProcOpeOcc._fusion change les espaces insecables d'un champ. Les noms sont mis au net une fois, ici.</summary>
     private static string Noms(string ht2)
     {
+        // Le titre du fichier n'est pas fusionne (« il peut avoir des tags d'etape dans le titre », GenererDocumentLot1) : LDAS_1_IMP y porte une etape jamais fermee.
+        ht2 = Regex.Replace(ht2, "<title>.*?</title>", "", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Singleline);
         static string Net(string s) => WebUtility.HtmlDecode(s).Replace('\u00A0', ' ');
         ht2 = Regex.Replace(ht2, @"\{~([^~]*)~", m => "{~" + Net(m.Groups[1].Value) + "~", RegexOptions.CultureInvariant);
         ht2 = Regex.Replace(ht2, @"\{¤([^¤]*)¤", m => "{¤" + Net(m.Groups[1].Value) + "¤", RegexOptions.CultureInvariant);
@@ -155,7 +183,8 @@ public static class ModelesLotUn
         if (schema is not ("v2" or "dbo")) throw new ArgumentException("schema v2 ou dbo", nameof(schema));
         if (await FluxModelesHtml.LigneAsync(cn, $"""
                 SELECT DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
-                       CONVERT(nvarchar(max), DMNED_BLOC_ADRESSE_DESTINATAIRE) AS Bloc, DMNED_ID_INFDS, CONVERT(nvarchar(max), DMNED_OBSERVATION) AS Observation,
+                       CONVERT(nvarchar(max), DMNED_BLOC_ADRESSE_DESTINATAIRE) AS Bloc,
+                       ISNULL(DMNED_ID_INFDS, (SELECT l.LGEDT_ID_INFDS FROM {schema}.LIGNE_EDITION AS l WHERE l.LGEDT_ID_LGEDT = DMNED_ID_LGEDT)) AS Destinataire, CONVERT(nvarchar(max), DMNED_OBSERVATION) AS Observation,
                        CONVERT(varchar(64), DMNED_NUM_DOCUMENT_EDITION) AS Document, CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) AS Parametres
                 FROM {schema}.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id AND DMNED_TYPE_GENERATION = '{TypeGeneration}'
                 """, ct, ("@id", id)) is not { } e) return null;
@@ -165,7 +194,7 @@ public static class ModelesLotUn
         if (demande is null && MoteurModelesHtml.ListeParametres(V("Parametres")).GetValueOrDefault("NUM_DEMANDE") is { Length: > 0 } numero)
             demande = (await FluxModelesHtml.LigneAsync(cn, $"SELECT DMND_ID_DMND FROM {schema}.DEMANDE WHERE DMND_NUM_DEMANDE = @n", ct, ("@n", numero)))?["DMND_ID_DMND"] as int?;
         return demande is not { } d ? null
-            : new Edition(id, d, V("DMNED_CODE_MAQUETTE"), V("DMNED_LIBELLE_DOCUMENT"), V("DMNED_DESIGNATION_DESTINATAIRE"), V("Bloc"), e["DMNED_ID_INFDS"] as int?,
+            : new Edition(id, d, V("DMNED_CODE_MAQUETTE"), V("DMNED_LIBELLE_DOCUMENT"), V("DMNED_DESIGNATION_DESTINATAIRE"), V("Bloc"), e["Destinataire"] as int?,
                           V("Observation"), V("Document") is { Length: > 0 } n ? n : null);
     }
 
