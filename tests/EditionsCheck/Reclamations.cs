@@ -51,14 +51,13 @@ internal static partial class Programme
         async Task JouerAsync(string sql)
         {
             await using var cmd = new SqlCommand(sql, v3);
-            cmd.Parameters.AddWithValue("@i", id);
             await cmd.ExecuteNonQueryAsync();
         }
         Exiger(!(await MaquettesV3.FabricablesAsync(v3, [id], CancellationToken.None)).Contains(id), $"{modele} : l'édition {id}, dont le document existe, n'est pas refaite");
         await JouerAsync("BEGIN TRANSACTION");
         try
         {
-            await JouerAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = @i");
+            await JouerAsync($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = {id}");
             var offerte = (await MaquettesV3.FabricablesAsync(v3, [id], CancellationToken.None)).Contains(id);
             var document = await MaquettesV3.DocumentEditionAsync(v3, id, DateTime.Now, CancellationToken.None);
             var mots = document is null ? 0 : word.Lire(document.Contenu!, Path.GetExtension(document.Nom))?.SelectMany(Mots).Count() ?? 0;

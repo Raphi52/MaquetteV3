@@ -381,8 +381,9 @@ internal static partial class Programme
                             foreach (dynamic forme in r.ShapeRange)
                                 if ((int)forme.Type == 17 && (int)forme.TextFrame.HasText != 0)
                                 {
-                                    images += (int)RetirerImages(forme.TextFrame.TextRange);
-                                    LireParagraphes(forme.TextFrame.TextRange, liste);
+                                    // Ses images se comptent sans etre retirees : Word perd la zone avec elles (« L'objet a été supprimé »).
+                                    images += (int)forme.TextFrame.TextRange.InlineShapes.Count;
+                                    LireParagraphes(forme.TextFrame.TextRange, liste, avecImages: true);
                                 }
                         if (type is 1 or 5) Images += images;
                         else imagesDesEntetes = Math.Max(imagesDesEntetes, images);
@@ -402,7 +403,7 @@ internal static partial class Programme
             return images;
         }
 
-        private static void LireParagraphes(dynamic recit, List<string> liste)
+        private static void LireParagraphes(dynamic recit, List<string> liste, bool avecImages = false)
         {
             foreach (dynamic p in recit.Paragraphs)
             {
@@ -410,7 +411,9 @@ internal static partial class Programme
                 if ((int)pr.Font.Color == 16777215) continue;
                 pr.TextRetrievalMode.IncludeHiddenText = false;
                 // Un saut de ligne de la V3 est un paragraphe chez RIG v2 : deux lignes des deux cotes, sinon une ligne repetee des en-tetes ne se reconnait que d'un cote.
-                var lignes = ((string)pr.Text).Split('\v').Select(l => Regex.Replace(l, @"[\x00-\x1F]", " ").Trim()).Where(l => l.Length > 0).ToList();
+                var texte = (string)pr.Text;
+                if (avecImages && (int)pr.InlineShapes.Count > 0) texte = texte.Replace("/", "", StringComparison.Ordinal);
+                var lignes = texte.Split('\v').Select(l => Regex.Replace(l, @"[\x00-\x1F]", " ").Trim()).Where(l => l.Length > 0).ToList();
                 // La puce ou le numero d'une liste : Word les calcule dans la V3 ; le service Word de RIG v2 les a ecrits dans le texte.
                 if (lignes.Count > 0 && (int)pr.ListFormat.ListType != 0) lignes[0] = (string)pr.ListFormat.ListString + " " + lignes[0];
                 liste.AddRange(lignes.Select(Norme));
