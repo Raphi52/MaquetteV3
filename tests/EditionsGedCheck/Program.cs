@@ -248,6 +248,28 @@ internal static class Banc
                 (3970501, 3970601, 'B1', '2021B09701', '419700001', '20210115', 'C', 0, '20210115', '1', 0, 0, 0, 0, 0);
             SET IDENTITY_INSERT rcs.Dossier OFF;
             """));
+        // Ce que la demande d'une diffusion et ses destinataires proposes lisent (lot 21 du plan-9ec7f16d) : la serie DMD, la suite de la demande, un juge et une liste.
+        await Executer(greffe.Connexion, """
+            INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
+            ALTER TABLE v2.DEMANDE ADD DMND_ETAT_DEMANDE varchar(1) NULL, DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL, DMND_EN_COURS bit NULL,
+                DMND_NOM varchar(255) NULL, DMND_LES_NUMEROS varchar(128) NULL, DMND_ID_AFFRE int NULL;
+            CREATE TABLE v2.DOSSIER_DEMANDE (DSSDM_ID_DSSDM int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DSSDM_ID_DMND int NOT NULL, DSSDM_CODE_SEQUENCEUR varchar(4) NOT NULL,
+                DSSDM_VALEUR_SEQUENCEUR varchar(40) NULL);
+            ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NOM_AFFAIRE varchar(255) NULL;
+            CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL, DTINS_BLOC_ADRESSE varchar(150) NULL,
+                DTINS_TYPE varchar(10) NOT NULL, DTINS_CIVILITE_DEVELOPPEE varchar(500) NULL, DTINS_FORMULE_POLITESSE varchar(1000) NULL, DTINS_ADRESSE_MAIL varchar(1000) NULL,
+                DTINS_NOM_COFFRE varchar(100) NULL, DTINS_DATE_DEMARRAGE_COFFRE datetime NULL, DTINS_ACTIF bit NOT NULL);
+            CREATE TABLE v2.JUGE (JUG_ID_JUG int NOT NULL PRIMARY KEY, JUG_CIVILITE varchar(5) NULL, JUG_PRENOM varchar(50) NULL, JUG_NOM varchar(50) NULL,
+                JUG_ADRESSE_MAIL varchar(100) NULL, JUG_ACTIF bit NULL);
+            CREATE TABLE v2.ETRE_JUGE_COMM (ETJCM_ID_ETJCM int NOT NULL PRIMARY KEY, ETJCM_ID_PRCLL int NULL, ETJCM_ID_JUG int NULL, ETJCM_FONCTION_PC varchar(10) NULL, ETJCM_FIN_MISSION bit NULL);
+            """);
+        await Executer(greffe.Connexion, """
+            UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_NOM_AFFAIRE = 'BANC GED' WHERE PRCLL_ID_PRCLL = 3970101;
+            INSERT INTO v2.JUGE VALUES (1, 'M.', 'Jean', 'COMMISSAIRE', 'jean.commissaire@juge.example', 1), (2, 'Mme', 'Anne', 'SANSMAIL', NULL, 1), (3, 'M.', 'Luc', 'PARTI', 'luc.parti@juge.example', 0);
+            INSERT INTO v2.ETRE_JUGE_COMM VALUES (1, 3970101, 1, 'JC', 0), (2, 3970101, 3, 'JC', 1);
+            INSERT INTO soc.ListeDiffusion (Code, Libelle, Adresses, Rcs, Judiciaire, Prive, Actif) VALUES ('BANC', 'Mandataires du banc', 'a@banc.example;b@banc.example', 0, 1, '*', 1),
+                ('PRIVEE', 'Liste d''un collègue', 'c@banc.example', 0, 1, 'autre.agent', 1), ('VIEILLE', 'Liste inactive', 'd@banc.example', 0, 1, '*', 0);
+            """);
         return new Bases(commune, greffe);
     }
 
@@ -623,6 +645,16 @@ internal static class Banc
             $"SED-010 CA03 : refusés, rien d'écrit -- une décision hors de l'affaire, aucun changement, une prévention sans prévention jointe (RIG v2 ne "
             + $"prend que les instances des préventions jointes) ({horsAffaire.Message} ; {lierPrev.Message})");
 
+        // Les destinataires proposes (OPE_GED_EDITION.DoChargerDonnees) : le juge de la PC (pas celui dont la mission est finie), la liste publique active, les juges actifs.
+        var proposes = await EcranGedJud.DestinatairesAsync(client, Greffe, [doc1]);
+        var texteProposes = string.Join(" ; ", proposes.Destinataires.Select(p => $"{p.Groupe} > {p.Designation} > {p.Adresse}"));
+        var proposesLecteur = await lecteur.GetAsync(RoutesGed.Pour(RoutesGed.Destinataires, Greffe) + $"?documents={doc1}");
+        exiger(proposes.Destinataires.Count(p => p.Adresse == "jean.commissaire@juge.example") == 2 && proposes.Destinataires[0].Groupe == GroupesDestinatairesGed.Affaire
+               && proposes.Destinataires.Any(p => p is { Groupe: GroupesDestinatairesGed.Listes, Adresse: "a@banc.example;b@banc.example" })
+               && !proposes.Destinataires.Any(p => p.Adresse is "luc.parti@juge.example" or "c@banc.example" or "d@banc.example")
+               && proposesLecteur.StatusCode == HttpStatusCode.Forbidden,
+            $"SED-010 : destinataires proposés à la diffusion, sans adresse absente, mission finie, liste privée ou inactive ({texteProposes}{proposes.Message}) ; sans GEDJUD_EDITION : {(int)proposesLecteur.StatusCode}");
+
         // ================================================================ SED-010 CA04 : diffuser des documents par courriel.
         var etatDiffuser = await EtatAsync(b);
         var sansDest = await EcranGedJud.DiffuserAsync(client, Greffe, [doc1], [], "Jugement", "", "GEDJUD");
@@ -666,6 +698,14 @@ internal static class Banc
             $"SED-010 CA04 : diffusé à deux destinataires -- une copie du document (mêmes octets, son propre numéro), une édition d'émission simple par "
             + $"destinataire (sans impression, par courriel, émise, entité source de l'affaire, modèle) et son courriel préparé (objet et texte saisis, "
             + $"type et copie du modèle) ({diffusion.Message} ; {editionsDiffusees})");
+        var demandeDiffusion = await Valeur(b.Greffe.Connexion, """
+            SELECT STRING_AGG(CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_LES_NUMEROS, '|', s.DSSDM_CODE_SEQUENCEUR, ':', s.DSSDM_VALEUR_SEQUENCEUR, '|',
+                n.Editions), ' ; ') FROM v2.DEMANDE AS d LEFT JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND
+            CROSS APPLY (SELECT COUNT(*) AS Editions FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.DMND_ID_DMND) AS n
+            WHERE d.DMND_CODE_PROSS = 'GEDJUD_EDITION'
+            """);
+        exiger(demandeDiffusion == $"V|BANC GED|{NumeroPc}|{NumeroPc}|2P:{Pc}|2",
+            $"SED-010 : la diffusion écrit UNE demande GEDJUD_EDITION validée pour l'affaire, ses deux éditions dessous, aucune pour les refus (3884948 de RIG_DEV) ({demandeDiffusion})");
         var passage = await app.Services.GetRequiredService<EnvoiDesDocuments>().PasserAsync(Greffe, DateTime.Now.AddMinutes(10), CancellationToken.None);
         var courriels = Directory.Exists(depot) ? Directory.GetFiles(depot, "*.eml", SearchOption.AllDirectories).Select(File.ReadAllText).ToList() : [];
         exiger(passage.Envoyes == 2 && courriels.Count >= 1 && courriels.Any(m => m.Contains("paul.mandataire@etude.example", StringComparison.Ordinal))

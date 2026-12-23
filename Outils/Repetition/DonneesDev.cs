@@ -592,7 +592,7 @@ public static partial class PreparationDonneesDev
     /// actes, l'annonce BODACC, le passage au CFE, l'observation, les offices, l'origine du fonds, les adresses, et le document d'une edition
     /// (GED_RIG : 1 740 pour ces dossiers, 8 Mo en tout, 141 Ko au plus, mesure du 17/12/2026). VIDIGED_INDEX n'a aucune ligne de dossier
     /// RCS (INSTANCE, PROCEDURE_COLLECTIVE, PREVENTION, MESURE, AUDIENCE seulement) : les actes y sont par leur GUID (ACTDP_GUID_VIDIGED).</summary>
-    private static CasCopie[] DossierEntier()
+    internal static CasCopie[] DossierEntier()
     {
         const string r = GrappeCopie.Marque;
         static string Cle(string colonne, string table, string ou) => $"SELECT {colonne} FROM dbo.{table} WHERE {ou}";
@@ -1523,6 +1523,7 @@ public static partial class PreparationDonneesDev
             .. OrdonnancesPresidentAFacturer(),
             .. OrdonnancesEtResultatsDeReference(),
             .. ContestationsJugeCommissaireACabinet(),
+            .. TemoinsPetitsEcarts.Tous(),
         ],
         Grappes = [new("dossiers des demandes qui attendent", "DOSSIER_RCS", DossiersQuiAttendent, DossierEntier())],
     };

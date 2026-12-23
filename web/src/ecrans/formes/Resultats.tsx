@@ -7,15 +7,16 @@
 // L'APERCU (/draft du 17/12/2026, conv-2696, « La barre ») : une ligne cliquee, ou atteinte aux fleches depuis le champ ou la liste, montre
 // sa fiche a droite sans quitter la liste ; « Modifier », le double-clic ou Entree ouvrent la fiche entiere. Ses gestes nommes y partent
 // aussi, sur les valeurs que la fiche lue affiche.
+// OUVERT DEPUIS UN DOSSIER (conv-3132) : la recherche part de son numero ; une seule ligne pour lui, sa fiche s'ouvre d'elle-meme.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BarreSelection, ChampsFiche, EnteteListe, FicheLaterale, ListeModerne, Pastille, PiedListe, PointEtat, useSelectionListe,
   type ActionLigne,
 } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, NoteRecherche, PanneauCriteres, Provenance, TableLignes, actionsCopieLignes, cleLigne, deLaBase, enClair, etatDe, synthese, teinteEtat, teinteGroupe, useFiche,
+  Annonce, DossierDeLEcran, NoteRecherche, PanneauCriteres, Provenance, TableLignes, actionsCopieLignes, cleLigne, deLaBase, enClair, etatDe, synthese, teinteEtat, teinteGroupe, useFiche, useRienPourLeDossier,
   type CompteRendu, type FicheVue, type LignesTenues, type LigneTenue, type Saisies, type VueLignesEcran,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
@@ -80,9 +81,19 @@ export function Resultats({ d, lignes: lues, ouvrir, forme, invite, mode, annonc
   gestes: GestesApercu
 }) {
   const { vue, lignes } = lues
-  const [texte, poserTexte] = useState('')
+  const dossier = useContext(DossierDeLEcran)
+  const [texte, poserTexte] = useState(dossier?.numero ?? '')
   const [criteres, poserCriteres] = useState<Saisies>({})
-  const { visibles, enBase, filtre, facettes } = useRechercheEtFacettes(d, lues, texte, criteres)
+  const { visibles, enBase, filtre, etablie, facettes } = useRechercheEtFacettes(d, lues, texte, criteres)
+  const rien = useRienPourLeDossier(texte, poserTexte, etablie)
+  // La fiche unique du dossier s'ouvre a l'arrivee, et une fois : revenu aux resultats (« ← Résultats »), l'agent y reste.
+  const arrivee = dossier !== null && !dossier.arrive && etablie && texte === dossier.numero
+  useEffect(() => {
+    if (!arrivee) return
+    dossier.arrive = true
+    if (visibles.length === 1) ouvrir(visibles[0]!)
+    // Les lignes etablies de l'arrivee : la suite ne rejoue rien.
+  }, [arrivee])
   // La ligne de l'apercu, par son objet : une relecture renumerote les lignes. Sortie de la liste, l'apercu se ferme.
   const [apercue, poserApercue] = useState<string | null>(null)
   const rang = apercue === null ? -1 : visibles.findIndex((l) => cleDApercu(l) === apercue)
@@ -103,7 +114,7 @@ export function Resultats({ d, lignes: lues, ouvrir, forme, invite, mode, annonc
         <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes, { montrees: filtre ? visibles.length : undefined })}
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche, valider, parcourir }} facettes={facettes} mode={mode} />
         <Annonce texte={annonce} />
-        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} ouverte={ligne?.i} ouvrirEntiere={ouvrir}
+        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} ouverte={ligne?.i} ouvrirEntiere={ouvrir} rien={rien}
                      ouvrir={(l) => poserApercue(apercue === cleDApercu(l) ? null : cleDApercu(l))}
                      clavier={{ parcourir, valider, fermer: ligne ? () => poserApercue(null) : undefined }}
                      cases={{

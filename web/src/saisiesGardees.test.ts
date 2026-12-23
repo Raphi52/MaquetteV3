@@ -41,6 +41,7 @@ const CHAMPS_LIBRES: Record<string, string> = {
   'EcranCorrespondances.recherche': 'recherche', 'EcranCorrespondances.statut': 'filtre', 'EcranTeletransmission.mode': 'filtre',
   ...chacun('EcranGestionAudiences', 'dateDebut dateFin suppressionDu suppressionAu critType critChambre critSection critJuge critTypeCabinet '
     + 'critCodeCabinet critClassement maxTexte', 'critère'),
+  'EcranGedJud.select': 'un destinataire proposé : le choisir l’ajoute aussitôt au courriel, que son brouillon garde',
   'EcranParametres.plages': 'où chercher les scanners', 'EcranParametres.adresse': 'ajoutée aussitôt tapée',
   'EcranMessagerie.lien': 'l’adresse d’un lien, posée dans le message par la petite fenêtre qui la demande',
   'EcranMessagerie.div': 'l’éditeur du texte d’un modèle : chaque frappe est rendue à l’écran, qui la garde (useFicheModifiee)',
@@ -77,7 +78,7 @@ const CHAMPS_LIBRES: Record<string, string> = {
   ...chacun('Modales', 'vue.file vue.papier vue.exemplaires', 'le réglage d’UNE impression, choisi juste avant de la lancer : pas gardé'),
   'Etapes.champs.valeur': 'les étapes d’une affaire de démonstration, jamais du greffe : écrites avec les réglages du poste (AccueilEtat.Saisies)',
   'Tache.tache.effets.coche': 'un effet coché à la main, gardé sous AFFAIRE_TACHE',
-  'Editions.filtreLignes': 'filtre des lignes',
+  'Editions.filtreLignes': 'filtre des lignes', 'ToutesActions.texte': 'recherche d’une action',
   ...chacun('Editions', 'c.code e e.exemplaires e.detail.modeleCourriel',
     'le panneau « Éditions » d’une affaire, tenu par le C# (Pont/PlanTravailEditions.cs) et gardé sous AFFAIRE_EDITIONS : lot 12'),
   'Enveloppes.Modèle du courriel': 'la même chose que le panneau « Éditions » : le choix part au C# (editionModifier), AFFAIRE_EDITIONS, lot 12',

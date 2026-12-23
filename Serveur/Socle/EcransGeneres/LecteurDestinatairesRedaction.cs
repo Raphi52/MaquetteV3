@@ -337,6 +337,13 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
         _ => string.Join(" + ", code.Select(c => c switch { 'G' => "grosse", 'C' => "copie", 'E' => "expédition", 'L' => "lettre de notification", _ => c.ToString() })),
     };
 
+    /// <summary>Les destinataires de la decision <paramref name="idDecision"/>, dans l'ordre de RIG v2 : ce que l'impression legale imprime (EditionsLegalesV2).</summary>
+    internal static async Task<List<Destinataire>> DeLaDecisionAsync(Func<string, SqlParameter[], Task<SqlDataReader>> lire, int idDecision, CancellationToken ct)
+    {
+        var sql = (await DestinatairesAsync(lire, ct)).Replace("/*filtre*/", " AND d.DCJDC_ID_DCJDC = @dj", StringComparison.Ordinal).Replace("/*id*/", "", StringComparison.Ordinal);
+        return (await LireDestinatairesAsync(lire, sql, [new("@plafond", 1000), new("@dj", idDecision)], ct)).Item1;
+    }
+
     /// <summary>Le destinataire <paramref name="id"/> ; null s'il n'existe pas. <paramref name="lire"/> : le SELECT du lecteur ou du geste.</summary>
     internal static async Task<Destinataire?> DestinataireAsync(Func<string, SqlParameter[], Task<SqlDataReader>> lire, string id, CancellationToken ct)
     {

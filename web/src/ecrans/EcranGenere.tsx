@@ -25,9 +25,10 @@
 // les panneaux de criteres par leur classe (formes/commun.tsx, FormeFile, FormeAudience, FormeEtat). Sous la racine d'une forme il n'y a
 // que ces deux zones : rien d'autre ne tombe sur la peinture.
 
+import { useMemo } from 'react'
 import { HabitDesListes } from '../composants/ListeModerne'
-import type { DescripteurEcranVue, FicheAOuvrirVue } from '../plan/types'
-import { GroupeOuvert, OuvertureEcran, OuvrirDossier, OuvrirEcran, RepliLireEcran, type OuvrirEcranVue } from './formes/commun'
+import type { ContexteDossierVue, DescripteurEcranVue, FicheAOuvrirVue } from '../plan/types'
+import { DossierDeLEcran, GroupeOuvert, OuvertureEcran, OuvrirDossier, OuvrirEcran, RepliLireEcran, type OuvrirEcranVue } from './formes/commun'
 import { FormeAudience } from './formes/FormeAudience'
 import { FormeConsultation } from './formes/FormeConsultation'
 import { FormeEtat } from './formes/FormeEtat'
@@ -50,17 +51,25 @@ export interface ProprietesEcranGenere {
   /** Le groupe sur lequel une entree du menu a ouvert cet ecran (EntreeMenu.Groupe) : sa liste s'ouvre filtree sur lui ; absent, toute la
    *  liste. La page remonte l'ecran quand il change. */
   groupe?: string | null | undefined
+  /** Le dossier depuis lequel l'ecran a ete ouvert : il s'ouvre sur lui (formes/commun.tsx, DossierDeLEcran) ; absent ou null, ouvert d'ailleurs.
+   *  La page remonte l'ecran quand il change. */
+  dossier?: ContexteDossierVue | null | undefined
 }
 
-export function EcranGenere({ descripteur: d, ouvrir, ouverture = null, ouvrirDossier, groupe = null }: ProprietesEcranGenere) {
+export function EcranGenere({ descripteur: d, ouvrir, ouverture = null, ouvrirDossier, groupe = null, dossier = null }: ProprietesEcranGenere) {
+  // Le meme objet a chaque rendu : la page rend un contexte neuf a chaque vue, l'arrivee sur le dossier ne se joue qu'une fois.
+  const { numero, siren = '', champ = null } = dossier ?? {}
+  const surLeDossier = useMemo(() => (numero === undefined ? null : { numero, siren, champ, arrive: false }), [numero, siren, champ])
   return (
     <OuvrirEcran.Provider value={ouvrir ?? null}>
       <OuvrirDossier.Provider value={ouvrirDossier ?? null}>
         <OuvertureEcran.Provider value={ouverture}>
           <GroupeOuvert.Provider value={groupe}>
-            <HabitDesListes.Provider value="rig-panneau">
-              <RepliLireEcran><Forme d={d} /></RepliLireEcran>
-            </HabitDesListes.Provider>
+            <DossierDeLEcran.Provider value={surLeDossier}>
+              <HabitDesListes.Provider value="rig-panneau">
+                <RepliLireEcran><Forme d={d} /></RepliLireEcran>
+              </HabitDesListes.Provider>
+            </DossierDeLEcran.Provider>
           </GroupeOuvert.Provider>
         </OuvertureEcran.Provider>
       </OuvrirDossier.Provider>

@@ -19,7 +19,8 @@ valeur: Décision › Date prévue = 2022-03-10
 valeur: Décision › Nature doc GED = ORDONNANCE
 valeur: Décision › Nom déposant GED = Greffe du banc
 resultat: fait
-message: Une ordonnance générée pour le changement du juge-commissaire titulaire 'JUGEUN Jean' par 'JUGETROIS Luc' : rôle 2022OP00001 ; changement de juge en attente de l'ordonnance signée ; 1 édition dans la file des éditions. Le rapport Excel n'est pas repris par la V3.
+contient: Une ordonnance générée pour le changement du juge-commissaire titulaire 'JUGEUN Jean' par 'JUGETROIS Luc' : rôle 2022OP00001 ; changement de juge en attente de l'ordonnance signée ; 1 édition dans la file des éditions.
+contient: Rapport « CHJCM JUGEUN Jean en JUGETROIS Luc - 
 # Comme la demande 6724430 de RIG_DEV (lot 2 du plan-9ec7f16d) : parties présentes « A », dossiers 2J, 2P et 2W, l'édition au nom du rôle.
 controle: SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2022OP00001' AND p.PRT_MODE_PRESENTATION = 'A' => 2
 controle: SELECT STRING_AGG(s.DSSDM_CODE_SEQUENCEUR, ',') WITHIN GROUP (ORDER BY s.DSSDM_CODE_SEQUENCEUR) FROM v2.DOSSIER_DEMANDE AS s JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = s.DSSDM_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2022OP00001' => 2J,2P,2W

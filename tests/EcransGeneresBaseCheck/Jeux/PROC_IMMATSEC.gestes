@@ -42,17 +42,17 @@ valeur: Établissement secondaire › Code postal = 38000
 valeur: Établissement secondaire › Date de début d'activité = 2026-12-15
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-message: Le numéro de Siren est non valide ; « Entreprise › Dénomination » est obligatoire ; Le greffe 9201 est celui de la base : une société immatriculée ici à titre principal ouvre un établissement par une modification, pas par une immatriculation secondaire ; Le code postal « 690 » doit compter cinq chiffres ; « Achat » : la V3 ne reprend pas l'immatriculation secondaire par achat du fonds (ISACB puis OETSA, 15 des 371 B2 de RIG v2 depuis 2025) : ni la mutation du fonds, ni l'annonce BODACC A0004 (A0023 après une annonce préalable) que RIG v2 publie pour ces évènements d'un dossier B2 (ULT_GERBODIMR.cls:505) ; seule la création (ISCRB) est reprise ; « Établissement secondaire › Commune » est obligatoire ; « Activité › Activité déclarée » est obligatoire.
+message: Le numéro de Siren est non valide ; « Entreprise › Dénomination » est obligatoire ; Le greffe 9201 est celui de la base : une société immatriculée ici à titre principal ouvre un établissement par une modification, pas par une immatriculation secondaire ; Le code postal « 690 » doit compter cinq chiffres ; « Achat » : la V3 ne reprend pas l'immatriculation secondaire par achat du fonds (ISACB, OETSA et IEPAB, 28 des 371 B2 de RIG v2 depuis 2025) : son annonce BODACC A0004 publie l'acte de vente, l'ancien propriétaire, le prix et les oppositions, que cet écran ne saisit pas ; « Établissement secondaire › Commune » est obligatoire ; « Activité › Activité déclarée » est obligatoire.
 erreur: Dossier RCS › SIREN = Le numéro de Siren est non valide
 erreur: Entreprise › Dénomination = « Entreprise › Dénomination » est obligatoire.
 erreur: Immatriculation principale › Greffe de l'immatriculation principale = Le greffe 9201 est celui de la base : une société immatriculée ici à titre principal ouvre un établissement par une modification, pas par une immatriculation secondaire.
 erreur: Immatriculation principale › Siège — code postal = Le code postal « 690 » doit compter cinq chiffres.
-erreur: Établissement secondaire › Origine du fonds = « Achat » : la V3 ne reprend pas l'immatriculation secondaire par achat du fonds (ISACB puis OETSA, 15 des 371 B2 de RIG v2 depuis 2025) : ni la mutation du fonds, ni l'annonce BODACC A0004 (A0023 après une annonce préalable) que RIG v2 publie pour ces évènements d'un dossier B2 (ULT_GERBODIMR.cls:505) ; seule la création (ISCRB) est reprise.
+erreur: Établissement secondaire › Origine du fonds = « Achat » : la V3 ne reprend pas l'immatriculation secondaire par achat du fonds (ISACB, OETSA et IEPAB, 28 des 371 B2 de RIG v2 depuis 2025) : son annonce BODACC A0004 publie l'acte de vente, l'ancien propriétaire, le prix et les oppositions, que cet écran ne saisit pas.
 erreur: Établissement secondaire › Commune = « Établissement secondaire › Commune » est obligatoire.
 erreur: Activité › Activité déclarée = « Activité › Activité déclarée » est obligatoire.
 ---
-# 2b. Un fonds en location-gérance : refusé par son nom, sa seule erreur, sans annonce BODACC à taire (ISLGB et OETSL n'ont pas de type pour un
-#     dossier B2 dans RIG_DEV). Rien n'est écrit. Jumeau : bloc 1, la même saisie sans origine (une création).
+# 2b. Un établissement PRINCIPAL (le siège est dans un autre ressort) reçu par fusion : RIG v2 ne l'immatricule que par création (IEPCB) ou
+#     location-gérance (IEPLG). Rien n'est écrit. Jumeaux acceptés : blocs D et E du jeu Apres (lot 21 du plan-9ec7f16d, 23/12/2026).
 geste: Creer
 valeur: Demande reçue › Date d'arrivée = 2026-11-30
 valeur: Dossier RCS › SIREN = 340100064
@@ -62,7 +62,8 @@ valeur: Immatriculation principale › Greffe de l'immatriculation principale = 
 valeur: Immatriculation principale › Siège — voie = 12 quai Perrache
 valeur: Immatriculation principale › Siège — code postal = 69002
 valeur: Immatriculation principale › Siège — commune = Lyon
-valeur: Établissement secondaire › Origine du fonds = Location-gérance
+valeur: Établissement secondaire › Rôle de l'établissement = Principal (siège dans un autre ressort)
+valeur: Établissement secondaire › Origine du fonds = Fusion
 valeur: Établissement secondaire › Voie = avenue Alsace-Lorraine
 valeur: Établissement secondaire › Code postal = 38000
 valeur: Établissement secondaire › Commune = Grenoble
@@ -70,8 +71,8 @@ valeur: Établissement secondaire › Date de début d'activité = 2026-12-15
 valeur: Activité › Activité déclarée = Négoce de bois.
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-message: « Location-gérance » : la V3 ne reprend pas l'immatriculation secondaire par location-gérance du fonds (ISLGB puis OETSL, 15 et 19 des 371 B2 de RIG v2 depuis 2025 ; sans annonce BODACC, ces évènements n'ont pas de type pour un dossier B2) ; seule la création (ISCRB) est reprise.
-erreur: Établissement secondaire › Origine du fonds = « Location-gérance » : la V3 ne reprend pas l'immatriculation secondaire par location-gérance du fonds (ISLGB puis OETSL, 15 et 19 des 371 B2 de RIG v2 depuis 2025 ; sans annonce BODACC, ces évènements n'ont pas de type pour un dossier B2) ; seule la création (ISCRB) est reprise.
+message: « Fusion » : l'établissement principal d'une société dont le siège est ailleurs s'immatricule par création (IEPCB) ou location-gérance (IEPLG).
+erreur: Établissement secondaire › Origine du fonds = « Fusion » : l'établissement principal d'une société dont le siège est ailleurs s'immatricule par création (IEPCB) ou location-gérance (IEPLG).
 ---
 # 3. Le SIREN d'un dossier du greffe (340100015, la B2 « TRANSPORTS ALPINS ») : une immatriculation secondaire crée un dossier neuf. Rien n'est écrit.
 #    Jumeau : bloc 1 (SIREN libre).

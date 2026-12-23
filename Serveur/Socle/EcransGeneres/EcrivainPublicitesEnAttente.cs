@@ -53,8 +53,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     posees par cet ecran pour l'audience du 24/03/2026 (dont 4431442) sont egales sur 14 colonnes a celles de la V3.
 /// TRACE : famille « affaire », « a modifie », une par publicite ; la demande de chaque instance ; une par impression legale.
 ///
-/// NON REPRIS (nommes ; le message du geste le dit quand il s'applique) : de l'impression legale, les autres editions REDA (lettres de
-/// notification, grosses, copies, expeditions des destinataires, DocumentREDA.cs:1913-), la minute a pieces numerisees (REDA_NUMERISATION :
+/// NON REPRIS (nommes ; le message du geste le dit quand il s'applique) : de l'impression legale (minute, lettres, grosses, copies et expeditions :
+/// EditionsLegalesV2, lot 21 du plan-9ec7f16d), la minute a pieces numerisees (REDA_NUMERISATION :
 /// la decision sans index VidiGED en rouge, :651-664, non reprise) et la creation d'une mesure absente (AddMesure) ; le choix de l'impression
 /// legale ligne par ligne (une saisie de l'action pour les lignes cochees) ;
 /// la modification a l'ecran du code, de la date PACT, des textes et du journal d'une ligne (:767-905 : la V3 traite les valeurs preparees au
@@ -177,7 +177,7 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
         var nonRepris = new List<string>();
         var comptes = new List<string>();
         var impressions = new List<string>();
-        int minutes = 0, imprimees = 0;
+        var legales = new EditionsLegalesV2.Bilan(0, 0, 0);
         foreach (var p in publicites)
         {
             var demande = demandes[p.IdInstance];
@@ -194,11 +194,7 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
             var posees = new List<string>();
             // Le dossier 2V : l'evenement de la PC (comme 7029612, 7029569, 7029556, 7029549 et 7029538 de RIG_DEV), sinon celui de l'instance.
             if ((idPc ?? idInst) is { } evenementLie)
-                await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-                {
-                    ["DSSDM_ID_DMND"] = demande.Id, ["DSSDM_CODE_SEQUENCEUR"] = EcransMain.EcritureCloture.SequenceurEvenement,
-                    ["DSSDM_VALEUR_SEQUENCEUR"] = evenementLie.ToString(CultureInfo.InvariantCulture),
-                }, ct);
+                await DossierAsync(geste, demande.Id, EcransMain.EcritureCloture.SequenceurEvenement, evenementLie, ct);
             if (idInst is { } ei)
             {
                 // Avec le code-barre de sa piece numerisee (RIG_DEV, 4431441 « Code barre : 4PPO du 24/03/2026 », premiere edition de 7029612).
@@ -206,7 +202,8 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
                                                          new SqlParameter("@e", ei)) is true;
                 var bilan = await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ei, ct, codeBarre: piece);
                 posees.AddRange(bilan.Editions);
-                nonRepris.AddRange(bilan.NonRepris);
+                // Une maquette mal parametree que RIG v2 refuse aussi (PJAL_GEN posee sur l'instance) n'est pas un manque de la V3.
+                nonRepris.AddRange(bilan.NonRepris.Where(n => !n.Contains("RIG v2 la refuse aussi", StringComparison.Ordinal)));
             }
             if (idPc is { } ep)
             {
@@ -230,14 +227,8 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
             var (decision, etat) = await DecisionDeLaPubliciteAsync(geste, p.Id, ct);
             var cochee = choixImpleg != Aucune && (etat == "3" || (etat == "4" && choixImpleg == AussiRendues));
             if (!cochee || decision is null || await EcrivainImpressionLegale.DecisionAsync(geste, decision.Value, ct) is not { } dj) continue;
-            var minute = await Editions.MinutesAudience.DemandeMinuteAsync(geste.Base, geste.Transaction, dj.Id, ct);
-            if (minute.Garder)
-            {
-                await EditionsV2.DemandeEditionAsync(geste, demande.Id, EditionsV2.SansParametre(minute.Libelle, "REDA_EDITION"), minute.Libelle,
-                    "DECISION_JUD", EditionsV2.Texte(dj.Id), null, minute.Imprimante, ct, minute.Colonnes);
-                minutes++;
-                if (minute.Imprimer) imprimees++;
-            }
+            var poseesLegales = await EditionsLegalesV2.PoserAsync(geste, demande.Id, demande.Numero, dj.Id, avecEvenements: true, ct);
+            legales += poseesLegales;
             var (numero, expertise, refusExpertise) = await EcrivainImpressionLegale.RendreAvantSignatureAsync(geste, dj, ct);
             if (refusExpertise is not null) return refusExpertise;
             if (expertise is not null)
@@ -248,7 +239,7 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
             impressions.Add(expertise is null ? p.Role : $"{p.Role} (expertise {numero})");
             traces.Add(new TraceGeste("affaire", $"l'impression légale de la décision du rôle {dj.Role}", EditionsV2.Texte(dj.Id), "a modifie",
                 new { EtatRedaction = LecteurImpressionLegale.LibelleEtat(dj.Etat, ""), Expertise = dj.NumeroMesure },
-                new { EtatRedaction = LecteurImpressionLegale.LibelleEtat("4", ""), Expertise = numero, Minute = minute.Garder ? minute.Libelle : null }));
+                new { EtatRedaction = LecteurImpressionLegale.LibelleEtat("4", ""), Expertise = numero, Editions = poseesLegales.Posees }));
         }
 
         var n = publicites.Count;
@@ -257,8 +248,8 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
                       + (nonRepris.Count == 0 ? "" : " ; éditions non reprises par la V3 : " + string.Join(" ; ", nonRepris.Distinct()))
                       + (refus.Count == 0 ? "" : $" ; {refus.Count} ligne{(refus.Count > 1 ? "s" : "")} non traitée{(refus.Count > 1 ? "s" : "")} (en rouge)")
                       + (impressions.Count == 0 ? " ; aucune impression légale"
-                         : $" ; impression légale de {string.Join(", ", impressions)} : {minutes} minute{(minutes > 1 ? "s" : "")} au tableau des éditions, {imprimees} à imprimer"
-                           + " (aucune imprimante n'est appelée : « Visualiser » fait assembler la minute par le Word du poste)")
+                         : $" ; impression légale de {string.Join(", ", impressions)} : {legales.Phrase}"
+                           + " (aucune imprimante n'est appelée : « Visualiser » fait assembler chacune par le Word du poste)")
                       + ".";
         // Le tableau des editions apres la validation (DoGenererLesEditions : ParametreEdition.ListeDemandesEdition), celles des demandes des
         // instances : une minute y porte « Visualiser » (MaquettesV3).
@@ -403,23 +394,32 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
             // RIG v2 l'envoie a la date de l'evenement (BDCCR_DATE_ENVOI = dateEP, :562), passee ou non.
             await geste.EcrireAsync("UPDATE v2.BODACC SET BDCCR_DATE_ENVOI = @d WHERE BDCCR_ID_BDCRC = @b", ct,
                 new SqlParameter("@d", date.Date), new SqlParameter("@b", idBodacc));
+            await DossierAsync(geste, idDemande, "2C", idBodacc, ct);
             morceaux.Add("annonce BODACC");
         }
         if (prep.Jal is { } jal)
         {
             var colPub = await EditionsV2.ColonnesAsync(geste, "v2.PUBLICITE", ct);
-            await geste.InsererAsync("v2.PUBLICITE", "PBLCT_ID_PBLCT", new Dictionary<string, object?>
+            var idPublicite = await geste.InsererAsync("v2.PUBLICITE", "PBLCT_ID_PBLCT", new Dictionary<string, object?>
             {
                 // Un evenement neuf n'a pas encore de publicite : numero d'ordre 1 (:569-572).
                 ["PBLCT_ID_EVNPR"] = surPc.Id, ["PBLCT_NUM_ORDRE"] = 1, ["PBLCT_DESTINATAIRE"] = p.NomJal, ["PBLCT_DATE_ENVOI"] = date.Date,
                 ["PBLCT_TYPE_PUBLICITE"] = jal.Type.Length == 0 ? null : jal.Type,
                 ["PBLCT_GREFFE_EXTERIEUR"] = jal.GreffeExterieur, ["PBLCT_PUBLICITE_EXTERIEURE"] = jal.PubliciteExterieure,
-                ["PBLCT_ETAT_PUBLICITE"] = jal.Type.Length == 0 ? null : "1",
+                ["PBLCT_ETAT_PUBLICITE"] = jal.Type.Length == 0 ? null : "1", ["PBLCT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             }.Where(v => colPub.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            await DossierAsync(geste, idDemande, "2U", idPublicite, ct);
             morceaux.Add($"publicité JAL {p.NomJal}");
         }
         return (surInstance.IdSurvenu, surPc.Id, string.Join(", ", morceaux));
     }
+
+    /// <summary>Un dossier de la demande : l'evenement (2V), l'annonce BODACC (2C), la publicite JAL (2U) qu'elle a crees (RIG_DEV, 7029549 et 7029530).</summary>
+    private static Task DossierAsync(GesteEnCours geste, int idDemande, string sequenceur, int id, CancellationToken ct)
+        => geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
+        {
+            ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = id.ToString(CultureInfo.InvariantCulture),
+        }, ct);
 
     /// <summary>L'identifiant V2 de l'agent (soc.Compte.IdV2), celui que RIG v2 pose (Utilisateur.GetUtilisateurCourant, :579) ; null sans lui.</summary>
     private static async Task<int?> IdV2Async(GesteEnCours geste, CancellationToken ct)

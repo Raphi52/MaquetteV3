@@ -146,7 +146,11 @@ public static class MenuAccueil
                 new("Rétention d'actes",      "actes retenus au dépôt",             "PROC_ACTRET"),
                 new("Actes rejetés",          "rejets Infogreffe",                  "PROC_ACTREJ"),
                 new("Actes web non transmis", "commandes web bloquées avant la GED", "PROC_ACTREJ_CMD_WEB"),
-                new("Actes numérisés",        "ce que le scanner a produit",        "PROC_ACTES_NUM")
+                new("Actes numérisés",        "ce que le scanner a produit",        "PROC_ACTES_NUM"),
+                // PARAPH de RIG v2 (lot 7 du plan-9ec7f16d, 23/12/2026).
+                new("Paraphe des livres",     "registres cotés et numérotés",       "PROC_PARAPH"),
+                // DCOFFRE (meme lot) ; ici, avec les depots : « Procédures collectives » et « Suivis » ont leurs huit ecrans.
+                new("Dépôts reçus au coffre-fort", "documents des mandataires",    "PROC_DCOFFRE")
             ])
         ]),
         // SURV, RNSURVDEMAT, CJRECT (lot 14 du plan-0b5d53ce, Pont/EcransGeneres/Surveillances.cs). Une operation a elles : « Formalites »

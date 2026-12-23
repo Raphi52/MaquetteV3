@@ -56,10 +56,19 @@ export interface CourrierRevenuVue {
 }
 export interface VueCourrierRevenu { mode: ModeLecture | 'inconnu'; message: string | null; courrier: CourrierRevenuVue | null }
 
+/** L'adresse d'une lettre, et le dossier RCS dont on saisit la lettre (Contrats AdresseLettre, DossierDeLettre ; Pont VueDossierLettre). */
+export interface AdresseLettreVue { numero: string; typeVoie: string; voie: string; complement: string; codePostal: string; commune: string }
+export interface DossierLettreVue {
+  idDossier: number; numero: string; civilite: string; nom: string; prenom: string; denomination: string
+  adresse: AdresseLettreVue | null; reference1: string; avertissement: string | null
+}
+export interface VueDossierLettre { mode: ModeLecture | 'inconnu'; message: string | null; dossier: DossierLettreVue | null }
+
 /** Les gestes de l'ecran, un panneau chacun. */
-type Geste = 'saisir' | 'bordereau' | 'retour' | 'npai'
+type Geste = 'dossier' | 'saisir' | 'bordereau' | 'retour' | 'npai'
 const GESTES: { cle: Geste; libelle: string }[] = [
-  { cle: 'saisir', libelle: 'Saisir une lettre' },
+  { cle: 'dossier', libelle: 'Lettre pour un dossier' },
+  { cle: 'saisir', libelle: 'Lettre libre' },
   { cle: 'bordereau', libelle: 'Bordereau La Poste' },
   { cle: 'retour', libelle: 'Retour d\'un pli' },
   { cle: 'npai', libelle: 'Courrier revenu (NPAI)' },
@@ -86,6 +95,21 @@ interface DestinataireSaisi { designation: string; adresse: string; exemplaires:
 const DestinataireVide: DestinataireSaisi = { designation: '', adresse: '', exemplaires: '1' }
 const estVide = (d: DestinataireSaisi) => (Object.keys(DestinataireVide) as (keyof DestinataireSaisi)[]).every((c) => d[c] === DestinataireVide[c])
 
+/** La lettre d'un dossier (processus LRAR de RIG v2) : ce que l'agent a CHANGE du destinataire propose par le serveur, ses references, le courrier NPAI. */
+interface LettreDossierSaisie extends AdresseLettreVue {
+  type: 'LRAR' | 'LR'; civilite: string; nom: string; prenom: string; denomination: string; complementNom: string
+  reference1: string; reference2: string; reference3: string; courrierNpai: '' | 'NPAI' | 'IMPOTS'
+}
+const COURRIERS_NPAI: { cle: LettreDossierSaisie['courrierNpai']; libelle: string }[] = [
+  { cle: 'NPAI', libelle: 'Courrier NPAI' }, { cle: 'IMPOTS', libelle: 'Courrier NPAI impôts' }, { cle: '', libelle: 'Aucun courrier joint' },
+]
+/** Les champs du destinataire d'une societe, d'une personne, puis son adresse : le libelle, la largeur. */
+type ChampLettre = Exclude<keyof LettreDossierSaisie, 'type' | 'courrierNpai'>
+const CHAMPS_ADRESSE: [ChampLettre, string, number][] = [
+  ['numero', 'N°', 70], ['typeVoie', 'Type de voie', 90], ['voie', 'Voie', 260], ['complement', 'Complément d\'adresse', 200], ['codePostal', 'Code postal', 90], ['commune', 'Commune', 220],
+]
+const CHAMPS_REFERENCES: [ChampLettre, string, number][] = [['reference1', 'Référence 1', 140], ['reference2', 'Référence 2', 140], ['reference3', 'Référence 3', 140]]
+
 /** Le retour des plis, hors leurs numeros. */
 interface Retour { modalite: string; date: string; sansDate: boolean }
 
@@ -111,6 +135,18 @@ export function EcranRecommandes() {
   const saisirRetour = <C extends keyof Retour>(champRetour: C, valeur: Retour[C]) =>
     setRetourSaisi((avant) => avecChamp<Partial<Retour>, C>(avant, champRetour, valeur, retourPropose[champRetour]))
   const finir = useFinDeSaisie()
+  // La lettre d'un dossier : le numero tape, le dossier lu (relu a la reouverture), et ce que l'agent a change de la proposition.
+  const [numeroDossier, setNumeroDossier] = useBrouillon('dossier de la lettre', '')
+  const [dossierLu, setDossierLu] = useRepere('dossier ouvert', '')
+  const [lecturesDossier, setLecturesDossier] = useState(0)
+  const [dossier, setDossier] = useState<VueDossierLettre | null>(null)
+  const [lettreSaisie, setLettreSaisie] = useBrouillon<Partial<LettreDossierSaisie>>('lettre du dossier', {})
+  useEffect(() => {
+    if (dossierLu === '' && lecturesDossier === 0) return
+    let perime = false
+    void appeler<VueDossierLettre>('EcranRecommandes.Dossier', dossierLu).then((v) => { if (!perime) setDossier(v) })
+    return () => { perime = true }
+  }, [dossierLu, lecturesDossier])
   const [courrier, setCourrier] = useBrouillon('courrier revenu', '')
   // Le numero flashe ; le courrier lui-meme est lu, a chaque « Rechercher » et a la reouverture.
   const [flashe, setFlashe] = useRepere('courrier recherché', '')
@@ -166,6 +202,38 @@ export function EcranRecommandes() {
     })
     if (r?.fait) setDestinataires([])
   }
+  const d = dossier?.dossier ?? null
+  const vide: AdresseLettreVue = { numero: '', typeVoie: '', voie: '', complement: '', codePostal: '', commune: '' }
+  const lettreProposee: LettreDossierSaisie = {
+    ...(d?.adresse ?? vide), type: 'LRAR', civilite: d?.civilite ?? '', nom: d?.nom ?? '', prenom: d?.prenom ?? '', denomination: d?.denomination ?? '',
+    complementNom: '', reference1: d?.reference1 ?? '', reference2: '', reference3: '', courrierNpai: 'NPAI',
+  }
+  const lettre = { ...lettreProposee, ...lettreSaisie }
+  const saisirLettre = <C extends keyof LettreDossierSaisie>(c: C, valeur: LettreDossierSaisie[C]) =>
+    setLettreSaisie((avant) => avecChamp<Partial<LettreDossierSaisie>, C>(avant, c, valeur, lettreProposee[c]))
+  const ouvrirDossier = () => {
+    setAnnonce(null)
+    setErreurs({})
+    setEditions([])
+    if (numeroDossier.trim() !== dossierLu) { setDossier(null); setLettreSaisie({}) }
+    setDossierLu(numeroDossier.trim())
+    setLecturesDossier((n) => n + 1)
+  }
+  const saisirDossier = async () => {
+    const { numero, typeVoie, voie, complement, codePostal, commune, complementNom, ...reste } = lettre
+    const r = await jouer('EcranRecommandes.SaisirDossier', {
+      ...reste, dossier: d?.numero ?? '', complement: complementNom, adresse: { numero, typeVoie, voie, complement, codePostal, commune },
+    })
+    if (r?.fait) { setLettreSaisie({}); setNumeroDossier(''); setDossierLu(''); setLecturesDossier(0); setDossier(null) }
+  }
+  const zone = ([c, libelle, largeur]: [ChampLettre, string, number]) => (
+    <label key={c} className="rig-saisie-champ">
+      <span className="rig-saisie-champ__libelle">{libelle}</span>
+      <input className="rig-saisie-champ__saisie" style={{ width: largeur }} aria-label={libelle} maxLength={c.startsWith('reference') ? 15 : undefined} value={lettre[c]}
+             onChange={(e) => saisirLettre(c, e.target.value)} />
+      {champ(`Lettre › ${libelle}`)}
+    </label>
+  )
   const bordereau = () => void jouer('EcranRecommandes.Bordereau', jour, cochees.filter((l) => l.type === 'LRAR').map((l) => l.idEdition))
   const enregistrerRetour = async () => {
     const r = await jouer('EcranRecommandes.Retour', {
@@ -217,6 +285,53 @@ export function EcranRecommandes() {
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Lettres recommandées" />}
 
         <section className="rig-panneau rig-recommandes__geste" aria-label={GESTES.find((g) => g.cle === geste)?.libelle}>
+          {geste === 'dossier' && (
+            <>
+              <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', alignItems: 'flex-end' }}>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Dossier RCS (n° de gestion ou SIREN)</span>
+                  <input className="rig-saisie-champ__saisie" aria-label="Dossier RCS" placeholder="2026B00123" value={numeroDossier}
+                         onChange={(e) => setNumeroDossier(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') ouvrirDossier() }} />
+                  {champ('Lettre › Dossier RCS')}
+                </label>
+                <button type="button" className="rig-bouton" onClick={ouvrirDossier}>Ouvrir le dossier</button>
+              </div>
+              {dossier && dossier.mode !== 'serveur' && <p className="rig-eg-note" role="alert">{dossier.message}</p>}
+              {d && (
+                <div aria-label={`Lettre du dossier ${d.numero}`} role="group" style={{ display: 'grid', gap: 'var(--rig-esp-3)' }}>
+                  {d.avertissement && <p className="rig-eg-note" role="note"><PointEtat teinte="rouge">{d.avertissement}</PointEtat></p>}
+                  <div role="radiogroup" aria-label="Type de lettre du dossier" style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>
+                    {(['LRAR', 'LR'] as const).map((t) => (
+                      <button key={t} role="radio" aria-checked={lettre.type === t} className={`rig-bascule${lettre.type === t ? ' rig-bascule--actif' : ''}`}
+                              disabled={t === 'LR' && vue?.plageLrCommandee === false} onClick={() => saisirLettre('type', t)}>
+                        <span className="rig-bascule__temoin"></span>
+                        <span>{t === 'LRAR' ? 'Avec accusé de réception' : 'Lettre simple'}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap' }}>
+                    {(d.nom === '' ? [['denomination', 'Dénomination', 320]] as [ChampLettre, string, number][]
+                      : [['civilite', 'Civilité', 70], ['nom', 'Nom', 200], ['prenom', 'Prénom', 160]] as [ChampLettre, string, number][]).map(zone)}
+                    {zone(['complementNom', 'Complément', 220])}
+                    {champ('Lettre › Destinataire')}
+                  </div>
+                  <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap' }}>{CHAMPS_ADRESSE.map(zone)}</div>
+                  {champ('Lettre › Adresse')}
+                  <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                    {CHAMPS_REFERENCES.map(zone)}
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Courrier joint</span>
+                      <select className="rig-saisie-champ__saisie" aria-label="Courrier joint" value={lettre.courrierNpai}
+                              onChange={(e) => saisirLettre('courrierNpai', e.target.value as LettreDossierSaisie['courrierNpai'])}>
+                        {COURRIERS_NPAI.map((n) => <option key={n.cle} value={n.cle}>{n.libelle}</option>)}
+                      </select>
+                    </label>
+                    <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void saisirDossier()}>Éditer la lettre</button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
           {geste === 'saisir' && (
             <>
               <div role="radiogroup" aria-label="Type de lettre" style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>

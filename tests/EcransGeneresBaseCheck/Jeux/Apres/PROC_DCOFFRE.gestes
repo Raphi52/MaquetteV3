@@ -1,0 +1,63 @@
+# Les documents du coffre-fort (EcrivainDepotsCoffre ; donnees : Apres/PROC_DCOFFRE.sql). Le numero seul : ce que l'ecran remplit a l'ouverture du document, et le controle « visualisé » de RIG v2.
+geste: Creer
+valeur: Document reçu › N° de la demande = D2697100011
+resultat: refuse
+erreur: Document reçu › Document consulté = Le document n'a pas été visualisé. Vous devez visualiser le document pour pouvoir valider le processus.
+proposition: Document reçu › Date du dépôt = {J-2:saisie}
+proposition: Procédure › Numéro de procédure = 1990P14101
+proposition: Événement survenu › Code de l'événement = D15GED
+proposition: Événement survenu › Date = {J+0:saisie}
+proposition: Événement survenu › Déposant de la pièce numérisée = MDJ
+---
+# Ni une demande du coffre, ni un document sans deposant. Jumeau accepte : le bloc 4.
+geste: Creer
+valeur: Document reçu › N° de la demande = D2600197101
+resultat: refuse
+erreur: Document reçu › N° de la demande = La demande « D2600197101 » n'est pas un document reçu au coffre-fort.
+---
+geste: Creer
+valeur: Document reçu › N° de la demande = D2697100011
+valeur: Document reçu › Document consulté = true
+valeur: Procédure › Numéro de procédure = 1990P14101
+valeur: Événement survenu › Code de l'événement = D15GED
+valeur: Événement survenu › Date = 2026-11-20
+resultat: refuse
+erreur: Événement survenu › Déposant de la pièce numérisée = Le nom de déposant doit être renseigné pour l'intégration du document en GED (« MDJ », « LIQ », « ADJ »…).
+---
+# Accepte : le depot sur la demande recue (aucune demande de plus), a la date du document ; la fiche traitee ; le document en attente de numerisation avec son evenement, son depot et son certificat.
+geste: Creer
+valeur: Document reçu › N° de la demande = D2697100011
+valeur: Document reçu › Document consulté = true
+valeur: Procédure › Numéro de procédure = 1990P14101
+valeur: Événement survenu › Code de l'événement = D15GED
+valeur: Événement survenu › Date = 2026-11-20
+valeur: Événement survenu › Déposant de la pièce numérisée = MDJ
+resultat: fait
+contient: enregistré dans la base du greffe sur la procédure 1990P14101 (D15GED du 20/11/2026)
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', CASE WHEN DMND_NOM LIKE '% : 1990P14101 réception dépôt coffre : rapport.pdf' THEN 'nom de l''affaire' ELSE DMND_NOM END, '|', (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DCOFFRE' AND DMND_ID_DMND >= 9720011)) FROM v2.DEMANDE WHERE DMND_ID_DMND = 9720011 => V|1990P14101|nom de l'affaire|2
+controle: SELECT CONCAT(CFECAJ_DEMAT_ETAT, '|', CFECAJ_ETAT_TRAITEMENT_RIG, '|', CASE WHEN CFECAJ_DATE_TRAITEMENT_RIG IS NULL THEN '-' ELSE 'date' END) FROM v2.DEMAT_CFEC_AJMJ WHERE CFECAJ_ID_CFECAJ = 9720011 => 2|A|date
+controle: SELECT CONCAT(v.CFECAJV_DEMAT_ETAT, '|', v.CFECAJV_NATURE_DOC, '|', v.CFECAJV_TYPE_DEPOSANT, '|', v.CFECAJV_ID_DEPOSANT, '|', CASE WHEN p.DPTPC_ID_EVNPR = v.CFECAJV_ID_EVNPR THEN 'evenement' ELSE 'AUTRE' END, '|', CASE WHEN e.DMNED_ID_DMND = 9720011 THEN 'certificat' ELSE 'SANS' END, '|', DATEDIFF(day, p.DPTPC_DATE, GETDATE())) FROM v2.DEMAT_CFEC_AJMJ_VIDIGED AS v JOIN v2.DEPOT_PC AS p ON p.DPTPC_ID_DPTPC = v.CFECAJV_ID_DPTPC LEFT JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = v.CFECAJV_ID_DMNED WHERE v.CFECAJV_ID_CFECAJ = 9720011 => 2|NATGED|MANDATAIRE_PC|1400551|evenement|certificat|2
+controle: SELECT STRING_AGG(CASE DSSDM_CODE_SEQUENCEUR WHEN '2P' THEN '2P ' + DSSDM_VALEUR_SEQUENCEUR ELSE DSSDM_CODE_SEQUENCEUR END, ', ') WITHIN GROUP (ORDER BY DSSDM_CODE_SEQUENCEUR) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = 9720011 => 2D, 2P 1400101
+---
+# Deja traite : le meme document ne se depose pas deux fois.
+geste: Creer
+valeur: Document reçu › N° de la demande = D2697100011
+resultat: refuse
+erreur: Document reçu › N° de la demande = Le document de la demande D2697100011 est déjà traité.
+---
+# Refuser sans motif, puis avec : rien n'est depose, la demande est classee (OPE_DCOFFRE, ValidationSauver : etat O, « REJET (motif) »).
+geste: Creer
+valeur: Document reçu › N° de la demande = D2697100012
+valeur: Document reçu › Document consulté = true
+valeur: Réclamation ou refus › Décision = Refuser le document
+resultat: refuse
+erreur: Réclamation ou refus › Motif du refus = Le motif du refus est obligatoire.
+---
+geste: Creer
+valeur: Document reçu › N° de la demande = D2697100012
+valeur: Document reçu › Document consulté = true
+valeur: Réclamation ou refus › Décision = Refuser le document
+valeur: Réclamation ou refus › Motif du refus = document illisible
+resultat: fait
+message: Document de la demande D2697100012 refusé : document illisible. Aucun courriel n'est parti au mandataire (envois éteints) : prévenez-le.
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM, '|', f.CFECAJ_DEMAT_ETAT, f.CFECAJ_ETAT_TRAITEMENT_RIG, '|', f.CFECAJ_MOTIF_REJET, '|', (SELECT COUNT(*) FROM v2.DEMAT_CFEC_AJMJ_VIDIGED WHERE CFECAJV_ID_CFECAJ = 9720012)) FROM v2.DEMANDE AS d JOIN v2.DEMAT_CFEC_AJMJ AS f ON f.CFECAJ_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND = 9720012 => O|REJET (document illisible) 1990P14101 réception dépôt coffre : illisible.pdf|2R|document illisible|0

@@ -1171,7 +1171,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             // Le « bis » de la création (21-42) ne vaut que pour une B1 dont le siège n'est pas à l'étranger (ULT_ADD_CREA.cs:18-20 et :51-66).
             articles.Add(new FacturationV2.ArticleDemande(transfert || civile || sansActivite || regleForme.SiegeEtranger ? "21-40" : "21-42", 1));
             articles.Add(new FacturationV2.ArticleDemande("21-52", 1));
-            if (annonce is not null && CodeArticleBodacc(annonce.Tarif) is { Length: > 0 } taxeBodacc) articles.Add(new FacturationV2.ArticleDemande(taxeBodacc, 1));
+            if (annonce is not null && CodeArticleBodacc(annonce.Tarif) is { Length: > 0 } taxeBodacc) articles.Add(new FacturationV2.ArticleDemande(taxeBodacc, 1) { TauxGarde = true });
         }
         // La notification au greffe d'origine d'un transfert : l'etape « Articles Notification » (ADD_NOTIFX) de RCSIMPMT1, au rang 6 de ses
         // operations, avant REJETRCS (rang 41) et FactuBE (rang 43) -- 26-49 suit 834 sur la facture 26-019322 de 7028613.

@@ -386,7 +386,7 @@ internal sealed partial class EcrivainImmatriculation
                 if (!micro && notification is { } typeNotification)
                     articles.AddRange(ArticlesNotification(typeNotification, greffeOrigine, Coche(S(EtapeTransfert, ChampChequeGreffe)))
                         .Select(code => new FacturationV2.ArticleDemande(code, 1)));
-                if (annonce is not null && CodeArticleBodacc(annonce.Tarif) is { Length: > 0 } taxe) articles.Add(new FacturationV2.ArticleDemande(taxe, 1));
+                if (annonce is not null && CodeArticleBodacc(annonce.Tarif) is { Length: > 0 } taxe) articles.Add(new FacturationV2.ArticleDemande(taxe, 1) { TauxGarde = true });
             }
             if (attestation is not null)
             {

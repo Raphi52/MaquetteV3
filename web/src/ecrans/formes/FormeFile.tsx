@@ -43,7 +43,7 @@ import {
   SAISIES_QUI_RESTENT,
   Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
   erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, gestesParGroupe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot,
-  useLignes,
+  useLignes, useRienPourLeDossier, useTexteDeDepart,
   type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
   actionsCopieLignes, clesDesLignes, partAuServeur, sansFichiersParmi, useSaisiesAVue, useCocheesVisibles, useOuvrirDossier,
 } from './commun'
@@ -66,7 +66,7 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
   // 05/12/2026) : le bandeau disait « 1 ligne refusee en rouge », aucune ligne n'etait rouge, la relecture ne rendait que les lignes a relancer.
   const [refusees, poserRefusees] = useState<LigneTenue[]>([])
   const lignes = [...refusees.filter((r) => !lues.lignes.some((l) => cleLigne(l) === cleLigne(r))), ...lues.lignes]
-  const [texte, poserTexte] = useRepere('recherche', '')
+  const [texte, poserTexte] = useRepere('recherche', useTexteDeDepart())
   const [etatChoisi, poserEtatChoisi] = useRepere<string | null>('tuile', null)
   const [annonce, annoncer] = useAnnonce()
   // Un clic sur une ligne ouvre le dossier qu'elle nomme (conv-3050) ; une ligne qui n'en nomme aucun deplie son detail.
@@ -89,6 +89,7 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
   // Un objet stable : la recherche part a chaque nouvel objet.
   const envoyes = useMemo(() => (d.parametresCherchent ? { ...criteres, ...saisies } : criteres), [d.parametresCherchent, criteres, saisies])
   const { visibles: trouvees, enBase, filtre, etablie, facettes } = useRechercheEtFacettes(d, { ...lues, lignes }, texte, envoyes, { criteresALEcran: false, etats: false, garde: 'filtres' })
+  const rien = useRienPourLeDossier(texte, poserTexte, etablie && etatChoisi === null)
   // Une ligne en rouge : lue en erreur, ou refusee par le dernier geste (voir l'en-tete, « la tuile À corriger »).
   const rouge = (l: LigneTenue) => !!(rouges.erreurs[cleLigne(l)] ?? l.erreur)
   const etatACorriger = d.etats.find((e) => normaliser(e.libelle) === normaliser(A_CORRIGER))?.code ?? null
@@ -259,7 +260,7 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
         {coches.reprise}
         <TableauEditionsGeste editions={editions} />
 
-        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
+        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs} rien={rien}
                      ouvrir={ouvrirLigne ?? dossier?.ouvrir} ouvrable={ouvrirLigne ? undefined : dossier?.peut} occupee={ouvrirLigne ? undefined : dossier?.cherche}
                      cases={coches}
                      detail={() => {

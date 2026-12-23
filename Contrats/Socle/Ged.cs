@@ -32,6 +32,10 @@ public static class RoutesGed
     /// <summary>POST <see cref="DiffusionGed"/> : diffuser des documents par courriel (fonction <see cref="FonctionDiffuser"/>).</summary>
     public const string Diffuser = "/socle/greffes/{greffe}/ged/diffusions";
 
+    /// <summary>GET <c>?documents=a;b</c> -> <see cref="DestinataireProposeGed"/>[] : les destinataires que la diffusion propose pour les affaires de ces
+    /// documents (OPE_GED_EDITION.DoChargerDonnees de RIG v2), les listes de diffusion de l'agent, puis tous les mandataires et juges du greffe.</summary>
+    public const string Destinataires = "/socle/greffes/{greffe}/ged/destinataires";
+
     /// <summary>GET -> <see cref="ModeleCourrielGed"/>[] : les modeles de courriel du greffe que la diffusion propose (soc.ModeleMessage).</summary>
     public const string Modeles = "/socle/greffes/{greffe}/ged/modeles";
 
@@ -125,6 +129,18 @@ public sealed record LiensDocumentGed(string Numero, int[] Decisions);
 
 /// <summary>Un destinataire d'une diffusion : sa designation et son adresse de courriel.</summary>
 public sealed record DestinataireGed(string Designation, string Adresse);
+
+/// <summary>Un destinataire propose : le groupe ou RIG v2 le range (<see cref="GroupesDestinatairesGed"/>), sa designation, son adresse.</summary>
+public sealed record DestinataireProposeGed(string Groupe, string Designation, string Adresse);
+
+/// <summary>Les groupes de destinataires de la diffusion, dans l'ordre de l'ecran de RIG v2 (ses deux cases « ajouter tous les ... » ferment la liste).</summary>
+public static class GroupesDestinatairesGed
+{
+    public const string Affaire = "Affaire";
+    public const string Listes = "Listes de diffusion";
+    public const string Mandataires = "Mandataires du greffe";
+    public const string Juges = "Juges du greffe";
+}
 
 /// <summary>Diffuser les documents <paramref name="Documents"/> (numeros) par courriel aux <paramref name="Destinataires"/>, avec cet objet et ce
 /// texte (« Envoyer par e-mail » de RIG v2) ; <paramref name="Modele"/> : le modele de courriel (EMAIL_MODEL, soc.ModeleMessage.Type), qui donne

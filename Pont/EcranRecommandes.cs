@@ -26,6 +26,9 @@ public sealed record VueRecommandes(string Mode, string? Message, string Jour, L
 /// <summary>Le courrier revenu flashe, ou pourquoi il ne se lit pas (meme <paramref name="Mode"/> ; « inconnu » : 404).</summary>
 public sealed record VueCourrierRevenu(string Mode, string? Message, CourrierRevenu? Courrier);
 
+/// <summary>Le dossier RCS d'une lettre a saisir et son destinataire propose (meme <paramref name="Mode"/> ; « inconnu » : aucun dossier).</summary>
+public sealed record VueDossierLettre(string Mode, string? Message, DossierDeLettre? Dossier);
+
 /// <summary>Le retour saisi a l'ecran : numeros, modalite, date (aaaa-mm-jj), case « Date non renseignée ».</summary>
 public sealed record RetourVue(string[]? Numeros, string? Modalite, string? Date, bool SansDate);
 
@@ -49,6 +52,13 @@ public static class EcranRecommandes
     [JSInvokable("EcranRecommandes.Saisir")]
     public static Task<ResultatGeste> Saisir(SaisieRecommande saisie)
         => GesteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, RoutesRecommandes.Saisir, saisie);
+
+    [JSInvokable("EcranRecommandes.Dossier")]
+    public static Task<VueDossierLettre> Dossier(string numero) => DossierAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, numero);
+
+    [JSInvokable("EcranRecommandes.SaisirDossier")]
+    public static Task<ResultatGeste> SaisirDossier(SaisieLettreDossier saisie)
+        => GesteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, RoutesRecommandes.Dossier, saisie);
 
     [JSInvokable("EcranRecommandes.Bordereau")]
     public static Task<ResultatGeste> Bordereau(string? jour, int[]? plis) => BordereauAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, jour, plis);
@@ -122,6 +132,17 @@ public static class EcranRecommandes
         {
             return new VueCourrierRevenu(Erreur, Panne(e, serveur, greffe), null);
         }
+    }
+
+    /// <summary>Le dossier <paramref name="numero"/> (n° de gestion ou SIREN) d'une lettre a saisir (processus LRAR de RIG v2).</summary>
+    public static async Task<VueDossierLettre> DossierAsync(ClientServeur? serveur, string? greffe, string? numero, CancellationToken ct = default)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe)) return new VueDossierLettre(LectureEcransMain.Demo, MotifSansServeur, null);
+        if (string.IsNullOrWhiteSpace(numero)) return new VueDossierLettre(Inconnu, "Saisissez le n° de gestion ou le SIREN du dossier.", null);
+        try { return new VueDossierLettre(Serveur, null, await serveur.LireAsync<DossierDeLettre>(RoutesRecommandes.DossierPour(greffe, numero), ct)); }
+        catch (ErreurServeur e) when (e.CodeHttp == 404) { return new VueDossierLettre(Inconnu, MotifDuServeur(e) ?? e.Message, null); }
+        catch (ErreurServeur e) when (e.CodeHttp is 401 or 403) { return new VueDossierLettre(Refuse, MotifDuServeur(e) ?? e.Message, null); }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException) { return new VueDossierLettre(Erreur, Panne(e, serveur, greffe), null); }
     }
 
     /// <summary>Un geste : le resultat, le refus de RIG v2 (422, tel quel) ou de droit (403, son motif), ou la panne -- jamais un faux succes.</summary>

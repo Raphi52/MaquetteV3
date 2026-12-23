@@ -766,3 +766,20 @@ n'est pas celui d'un dossier RCS (une « Admission créance » porte celui de la
 la forme du numéro. Vérifier : `tests/DossierReelCheck` (la page, aucun texte de la démonstration) ; sur les données de
 développement, `EcransMainBaseCheck.exe dossier-copie`, `informations-copie`, `pieces-copie` et `judiciaire-copie` (face à un
 SELECT de RIG v2 sur la copie ; le dernier ouvre aussi chaque tâche et chaque délai de quatre agents par le vrai serveur).
+
+## Tout faire depuis un dossier (conv-3132, 23/12/2026)
+
+Demande des greffes : la page du dossier est le centre, on y fait tout sans repasser par l'accueil ni par sa barre du bas. Le bouton
+« Toutes les actions » de l'entête, ou la touche `+`, ouvre `src/plan/ToutesActions.tsx` : les actions de la barre, les écrans qui
+s'ouvrent sur CE dossier, puis le reste du greffe (`Pont/PlanTravailToutesActions.cs`, les entrées de `MenuAccueil`). Un écran choisi garde
+la puce « ← Dossier » ; fermer son onglet ramène au dossier.
+
+- **Un écran neuf y est déjà** : le panneau lit le menu. `Pont/EcranSurDossier.cs` décide s'il s'ouvre SUR le dossier, d'après ce que son
+  descripteur promet : l'indication de sa recherche (« un numéro de gestion », « un numéro de rôle », « une PC »), ou le champ de sa saisie
+  (« Numéro de gestion », « N° de PC »). Écrire ces textes justes suffit ; `tests/ToutesActionsCheck` tient la règle.
+- **Un écran généré** lit `DossierDeLEcran` (`formes/commun.tsx`) : sa recherche part de `useTexteDeDepart()`, une saisie de
+  `useSaisiesDeDepart()`, et la fiche unique du dossier s'ouvre d'elle-même. Rien pour ce dossier : la liste le dit
+  (`useRienPourLeDossier`) et propose la liste entière.
+- **Un écran fait main** reçoit `dossier` par l'aiguillage et part de `useRepere('recherche', dossier?.numero ?? '')`. Un écran qui ne
+  désigne pas un dossier le reçoit nul (`ContexteDossierVue.Vise` faux) : il n'en garde que le retour.
+- **Une saisie se garde par dossier** : la même saisie ouverte pour un autre dossier est une autre saisie.

@@ -243,7 +243,8 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // faites » faute de moteur de facturation (faux depuis FacturationV2, lot 5) ; descriptions GCONV et RETAUD mises à jour ensemble.
             // « Imprimer les factures » : l'option de la facturation en masse (OPE_FACTURATION_MASSE.Designer.cs:54-61), plusieurs affaires
             // renvoyées ensemble, chacune facturée au client de son affaire (PROC_MJUDS.cs:1140-1225, réglage MJUDS_FACTURATION_MASSE ; lot 55).
-            Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Liste("Mode", "Audience", "Cabinet"), "Résultat", Champ.Date("Prochaine audience"),
+            Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Liste("Mode", "Audience", "Cabinet"), "Résultat", Champ.Date("Prochaine audience"), "Audience choisie",
+                          "Calendrier de procédure", Champ.Date("Départ du calendrier"), "Événements ajoutés",
                           "Type de décision", Champ.Date("Date prévue"), "Juge", "Greffier", Champ.Liste("Pièce numérisée", "Oui", "Non"),
                           Champ.Liste("Facturation", "Facturer", "Tarifer"), "Client à facturer",
                           Champ.Case("Imprimer les factures")],
@@ -261,7 +262,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             [
                 Marche("Audience", "Une audience ou un cabinet se choisit ; la liste de ses affaires s'affiche.", true,
                     "Audience", "Cabinet"),
-                Marche("Résultat par affaire", "« Renvoyer » pose un code de renvoi ; « Saisir le résultat » pose tout autre code (délibéré, décision rendue, radiation). La prochaine audience et le type de décision vides sont ceux du code ; la date prévue vide est celle du délai du code. Sans code, un type de décision seul ajoute la décision.", true,
+                Marche("Résultat par affaire", "« Renvoyer » pose un code de renvoi ; « Saisir le résultat » pose tout autre code (délibéré, décision rendue, radiation). La prochaine audience et le type de décision vides sont ceux du code ; la date prévue vide est celle du délai du code. Sans code, un type de décision seul ajoute la décision. Plusieurs audiences le même jour : « Audience choisie » prend l'heure ou le numéro. Un calendrier de procédure part de l'audience, sauf autre départ. « Événements ajoutés » : un code, ou « CODE = date », séparés par « ; » (la lettre recommandée d'un renvoi, une injonction de conclure). Une demande de renvoi d'avocat reçoit sa réponse ; son envoi est éteint.", true,
                     "Résultat", "Prochaine audience", "Modèle de jugement", "Numéro de minute"),
                 // « Décision judiciaire » : les décisions de l'instance, sur lesquelles ouvre le menu de la ligne (FichesAudienceV2.cs).
                 Marche("Décision", "Depuis le menu de la ligne : décision judiciaire, procédure collective, modification des parties.", false,

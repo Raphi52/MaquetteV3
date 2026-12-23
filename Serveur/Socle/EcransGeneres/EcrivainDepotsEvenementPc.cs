@@ -107,12 +107,16 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
     public string Ecran => NomEcran;
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Creer];
 
-    public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => DeposerAsync(geste, null, ct);
+
+    /// <summary>Le dépôt, sur une demande neuve ou sur la demande d'un document <paramref name="recu"/> au coffre-fort (processus DCOFFRE, EcrivainDepotsCoffre.cs) : les mêmes étapes de RIG v2
+    /// (PROC_DCOFFRE_GED reprend celles de PROC_DEPPC et PROC_DEPPRV).</summary>
+    internal static async Task<IssueGeste> DeposerAsync(GesteEnCours geste, DepotsPcV2.DocumentRecu? recu, CancellationToken ct)
     {
         string S(string etape, string champ) => Saisi(geste, etape, champ);
         static IssueGeste Rouge(string etape, string champ, string motif) => IssueGeste.Refuser(motif, [IssueGeste.Champ(etape, champ, motif)]);
         // 0. Ce que l'ecrivain ne lit pas.
-        if (geste.Demande.Valeurs.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v.Value) && !SaisiesLues.Contains(v.Key) && v.Value is not ("false" or "0"))
+        if (geste.Demande.Valeurs.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v.Value) && !SaisiesLues.Contains(v.Key) && !(recu is not null && v.Key.StartsWith(DepotsPcV2.EtapeDocument + " › ", StringComparison.Ordinal)) && v.Value is not ("false" or "0"))
                 is { Key: { } nonLue })
         {
             // Le champ fautif passe en rouge (exigence 3 du plan) : la cle est « etape › champ » (GesteEcran.Cle).
@@ -134,6 +138,7 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
             return Rouge(EtapeProcedure, ChampNumero, $"Aucune procédure collective ni prévention ne porte le numéro « {numero} » dans la base du greffe.");
         var surPrevention = prevention is not null;
         var (processus, porteur) = surPrevention ? ("DEPPR", DepotsPcV2.PorteurPrevention) : ("DEPPC", DepotsPcV2.PorteurPc);
+        if (recu is not null) processus = DepotsPcV2.CodeCoffre;
         if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, surPrevention ? "Prévention" : "Procédure collective",
                 surPrevention ? CreationPcV2.SequenceurPrevention : DepotsPcV2.SequenceurPc, pc.Id.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
             return Rouge(EtapeProcedure, ChampNumero, verrou);
@@ -143,6 +148,8 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
         // La categorie du depot : celle du code, sinon celle que l'agent choisit (OPE_DEPOT.cs:174-183).
         var (code, refusCategorie) = await DepotsPcV2.CategorieAsync(geste, codeLu, S(EtapeEvenement, DepotsPcV2.ChampCategorie), ct);
         if (code is null) return Rouge(EtapeEvenement, DepotsPcV2.ChampCategorie, refusCategorie!);
+        // Un document recu au coffre-fort est la piece numerisee de l'evenement, meme quand le code n'en prevoit pas ; son deposant est un organe de la procedure.
+        if (recu is not null) code = code with { PieceNumerisee = true, NatureDocGed = recu.Nature.Length > 0 ? recu.Nature : code.NatureDocGed, TypeDeposantGed = "MANDATAIRE_PC" };
         // 3-4. La facture et le certificat, prepares avant toute ecriture.
         var (facture, refusFacture) = await DepotsPcV2.PreparerFactureAsync(geste, pc, code.Code, processus, ct, surPrevention);
         if (facture is null) return refusFacture!;
@@ -226,7 +233,7 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
         }
 
         // L'ecriture : le depot, la facture, le certificat.
-        var (depot, refus) = await DepotsPcV2.EcrireAsync(geste, processus, pc, code, date, mere: null, ct, porteur);
+        var (depot, refus) = await DepotsPcV2.EcrireAsync(geste, processus, pc, code, date, mere: null, ct, porteur, recu);
         if (depot is null) return IssueGeste.Refuser(refus!);
         if (deposant is not null) await DepotsPcV2.EcrireDeposantAsync(geste, depot.IdEvenement, deposant, ct);
         // La publicite JAL, sur l'evenement qui vient d'etre ecrit (OPE_PUBLICITE l'enregistre avec lui).
@@ -250,6 +257,8 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
         var idAutres = new List<(int Id, EditionsEvenementV2.Destinataire Destinataire)>();
         foreach (var autre in autres)
             idAutres.Add((await DepotsPcV2.EcrireCertificatAsync(geste, certificat!, depot, ct, surPrevention, autre: autre), autre));
+        if (recu is not null) await DepotsPcV2.TraiterDocumentAsync(geste, recu, code, depot, deposant, idCertificat, ct);
+        if (facturation is not null) await DepotsPcV2.EditionFactureAsync(geste, pc, surPrevention, depot, facturation.Facture.Client, ct);
         int? idAnnonce = annonce is null ? null : await DepotsPcV2.EcrireAnnonceAsync(geste, annonce, pc, depot, date, masse: false, ct);
         var mof = mention is null ? null
             : await MentionsOfficeV2.EcrireAsync(geste, mention, pcMof!, pc.Id, pc.Numero, depot.IdEvenement, depot.NumeroSourceEvenement, date, depot.IdDemande, ct);
@@ -258,6 +267,7 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
         // prevention, apres l'ecriture des organes, de l'annonce et de la mention que leurs destinataires et leurs conditions lisent.
         var contexte = surPrevention ? await DepotsPcV2.ContextePreventionAsync(geste, pc, ct) : await DepotsPcV2.ContexteAsync(geste, pc, ct);
         var bilan = await EditionsEvenement.CreerPcAsync(geste, depot.IdDemande, depot.NumeroDemande, pc.Id, surPrevention, contexte, depot.IdEvenement, ct);
+        if (recu is not null) await DepotsPcV2.ClasserEditionsAsync(geste, depot, idCertificat, ct);
         // LES MOTS DIRECTEURS, en dernier : l'etape PC du depot (ETP_PROCEDURE_COLLECTIVE, PROC_DEPPC.Designer.cs:29), ou prevention (ETP_PREVENTION,
         // PROC_DEPPRV.Designer.cs:28), est en lecture seule (PROC_DEPPC.cs:107) mais chargee : le moteur lui passe la validation sans regarder la
         // lecture seule (Etape.Moteur.cs:572-583), et elle les regenere (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246, OPE_PREVENTION.cs:523-529), avec
