@@ -1,6 +1,6 @@
 -- Jeu de « Relances des surveillances » (PROC_RSURV), pose juste avant ses gestes (PROC_RSURV.gestes). Lot 10 du plan-9ec7f16d, 23/12/2026. Dossiers 14310xx : un type de relance
 -- reellement faite dans RIG_DEV depuis 2025 par dossier, et le jumeau que sa requete ecarte. Les requetes SqlSelect sont celles de RIG_DEV (NATURE_DILIGENCE_PARAM, lues dans la copie du
--- 01/12/2026), bornees aux dossiers du jeu ; raccourcies : SASSOSCI (la liste des formes CI), SRCAP (les clauses « RECP » et de l'exercice redresse), SDIVBE47 (DIVERGENCE_REFERENCE),
+-- 01/12/2026), bornees aux dossiers du jeu ; raccourcies : SASSOSCI (la liste des formes CI), SRCAP (les clauses « RECP » et de l'exercice redresse),
 -- SDCA (formes et dirigeants : PROC_DCA_RELANCE.sql les prouve). Celle de SDUREE est posee par PROC_ISURV.sql, joue avant.
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES
@@ -136,6 +136,9 @@ SET IDENTITY_INSERT rcs.Relance OFF;
 SET IDENTITY_INSERT rcs.Divergence ON;
 INSERT INTO rcs.Divergence (Id, IdAction, IdDossier, Demandeur, CreeLe, Statut) VALUES (1431009, 1431009, 1431009, ''Greffe'', ''20260301'', 0), (1431010, 1431010, 1431010, ''Greffe'', ''20260301'', 0);
 SET IDENTITY_INSERT rcs.Divergence OFF;
+-- Le point conteste de RIG_DEV : aucun beneficiaire declare (BE_DIV_ABS) ; la requete le lit par DIVERGENCE_DETAIL et DIVERGENCE_REFERENCE.
+IF NOT EXISTS (SELECT 1 FROM rcs.TypeDivergence WHERE Code = ''BE_DIV_ABS'') INSERT INTO rcs.TypeDivergence (Code, Libelle) VALUES (''BE_DIV_ABS'', N''Aucun bénéficiaire déclaré'');
+INSERT INTO rcs.DivergenceDetail (IdDivergence, TypeDivergence) VALUES (1431009, ''BE_DIV_ABS''), (1431010, ''BE_DIV_ABS'');
 -- SRCAP : trois bilans consecutifs sous la moitie du capital, clos il y a plus de trois ans (1431005 ; sa forme sans depot obligatoire l''ecarte de SPERT, PROC_SURV.gestes).
 -- SDCA : deux exercices non deposes, limite de depot passee ; le plus ancien n''est relance que si les criteres le proposent (« Comptes clos depuis »).
 SET IDENTITY_INSERT rcs.Exercice ON;
@@ -221,7 +224,9 @@ WHERE DSSRC_DATE_RADIATION is null AND DSSRC_ID_DSRCS BETWEEN 1431001 AND 143109
 FROM DOSSIER_RCS
 INNER JOIN INSCRIT_PM ON DSSRC_ID_DSRCS = INSPM_ID_DSRCS
 WHERE DSSRC_DATE_RADIATION IS NULL
-AND EXISTS (SELECT 1 FROM ACTION_RCS AC INNER JOIN DIVERGENCE DV ON DV.DIVER_ID_ACTRC = AC.ACTRC_ID_ACTRC AND DV.DIVER_STATUS = 0 WHERE AC.ACTRC_ID_DSRCS = DSSRC_ID_DSRCS)
+AND EXISTS (SELECT 1 FROM ACTION_RCS AC INNER JOIN DIVERGENCE DV ON DV.DIVER_ID_ACTRC = AC.ACTRC_ID_ACTRC AND DV.DIVER_STATUS = 0
+		INNER JOIN DIVERGENCE_DETAIL DT ON DV.DIVER_ID_DIVER = DT.DIVDET_ID_DIVER
+		INNER JOIN DIVERGENCE_REFERENCE DF ON DT.DIVDET_ID_DIVREF = DF.DIVREF_ID_DIVREF AND DIVREF_CODE_REFERENCE = ''BE_DIV_ABS'' WHERE AC.ACTRC_ID_DSRCS = DSSRC_ID_DSRCS)
 AND NOT EXISTS (
 		SELECT 1
 		FROM RELANCE_RCS REL

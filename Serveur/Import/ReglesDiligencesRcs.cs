@@ -75,6 +75,7 @@ public static class DiligencesRcs
         ])
         {
             EstListe = true,
+            NumeroDeListe = "NDILGEST_ID_NDILGEST",
             Ecartees = [new("NDILGEST_ID_NDILGEST", "numero de RIG v2 : la gestion se designe par son code", ColonneEcartee.Toutes)],
         },
         new("NATURE_DILIGENCE_GROUPE", "GroupeDiligence", "NDILGRP_CODE",
@@ -84,6 +85,7 @@ public static class DiligencesRcs
         ])
         {
             EstListe = true,
+            NumeroDeListe = "NDILGRP_ID_NDILGRP",
             Ecartees = [new("NDILGRP_ID_NDILGRP", "numero de RIG v2 : le groupe se designe par son code", ColonneEcartee.Toutes)],
             Liens = ["GestionDiligence"],
             Conversions = new() { ["NDILGRP_ID_NDILGEST"] = Conversion.CodeDe("NATURE_DILIGENCE_GESTION", "NDILGEST_ID_NDILGEST", "NDILGEST_TYPE_GESTION") },

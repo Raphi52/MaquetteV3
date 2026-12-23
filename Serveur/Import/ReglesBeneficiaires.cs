@@ -145,6 +145,7 @@ public static class Beneficiaires
         ])
         {
             EstListe = true,
+            NumeroDeListe = "DIVREF_ID_DIVREF",
             Ecartees = EcartsDeListe.Ecarter("DIVREF_", ("le numero de la ligne : le code la designe", "ID_DIVREF"), (EcartsDeListe.Suivi, "DATE_CREATION DATE_MODIFICATION"),
                 ("une remarque, sur une seule ligne, qu'aucun ecran ne lit", "COMMENTAIRE")),
         },
