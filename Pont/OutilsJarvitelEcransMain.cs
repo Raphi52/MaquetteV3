@@ -90,7 +90,7 @@ public sealed record ParametresCommanderRequisitions(
     [Description("les commandes, une par dossier : [{\"siren\":\"…\", \"kbis\":2, \"certifNonFaillite\":1, …}] (champs : siren, dossier, kbis, "
                  + "historique, das, certifNonFaillite, dateCertifNonFaillite, certifNonRcs, certifNonRsac, dateCertifNonRsac)")]
     CommandeRequisitionJarvitel[] Commandes,
-    [Description("vrai = case « Guichet » : documents remis au guichet. RIG v3 ne reprend pas encore le choix d'un client : sans elle, le serveur refuse")]
+    [Description("vrai = case « Guichet » : documents remis au guichet. l'outil ne choisit pas de client : sans elle, le serveur refuse")]
     bool Guichet);
 
 // ------------------------------------------------------------------ Arrivée du courrier
@@ -319,7 +319,7 @@ public static class OutilsJarvitelEcransMain
         new(Requisitions, "PROC_REQUI", "base du greffe",
             ["Rechercher (critères)", "Ajouter au panier", "Sélectionner", "Supprimer du panier", "Valider (nouvelle commande)", "Articles", "Guichet"],
             ["Terminer (la commande de documents)"], ["requisitions-chercher"], ["requisitions-commander"],
-            "les cases d'inscription par type, DJ, navire, BE, opposition (autres documents), le nom de la demande ; le choix d'un client (RIG v3 : guichet seul)"),
+            "les cases d'inscription par type, DJ, navire, BE, opposition (autres documents), le nom de la demande ; le choix d'un client et la facture (à l'écran)"),
         new(Arrivee, "PROC_ARRIVEE", "base du greffe", ["Trouver (filtres)", "Exporter (fichier sur le poste)"], ["Enregistrer une arrivée"],
             ["arrivee-lire"], ["arrivee-enregistrer"], "l'export (un fichier sur le poste de l'agent)"),
         new(Demandes, "PROC_DEMANDE", "base du greffe", ["Trouver (filtres)"], ["Supprimer l'état en cours"],
@@ -437,7 +437,7 @@ public static class OutilsJarvitelEcransMain
                 if (trouvee.Message.Length > 0) throw new ArgumentException($"{Requisitions}, SIREN {c.Siren} : {trouvee.Message}");
                 var siren = Chiffres(c.Siren);
                 var candidats = trouvee.Trouvees.Where(t => Chiffres(t.Siren) == siren
-                                                            && (c.Dossier is null || t.Id == c.Dossier.Trim())).ToArray();
+                                                            && (c.Dossier is null ? !t.NonInscrit : t.Id == c.Dossier.Trim())).ToArray();
                 var ligne = candidats switch
                 {
                     [var seul] => seul,
@@ -479,7 +479,9 @@ public static class OutilsJarvitelEcransMain
                            + (ligne.Adresse.Length > 0 ? $", {ligne.Adresse}" : "") + " : " + string.Join(", ", documents) + ".");
             }
             if (p.Guichet) await Agir("BasculerCritere", "CritGuichet");
-            lignes.Add(p.Guichet ? "Remis au guichet (case « Guichet »), sans facture : RIG v3 ne facture pas encore les réquisitions."
+            // L'outil ne choisit pas de client : la commande est « Non facturable » (frmGestionImprimante.cs) ; facturée, elle se termine à l'écran.
+            await Agir("GuichetCase", new { cle = nameof(ClientsEnvoi.NonFacturable), coche = true });
+            lignes.Add(p.Guichet ? "Remis au guichet (case « Guichet »), non facturable : une commande facturée se termine à l'écran, qui choisit le client."
                                  : "Sans la case « Guichet ».");
             geste = EcranRequisitions.Sessions.Lire(vue.Session).TerminerEnBase()
                     ?? throw new InvalidOperationException($"{Requisitions} : le panier ne vient pas de la base du greffe, rien ne peut être écrit.");

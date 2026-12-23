@@ -24,7 +24,20 @@ public static class RoutesTerminerRequisitions
     /// <summary>Les champs d'une commande : l'identifiant du dossier RCS et le nombre de chaque document (OPE_REQUI_ARTICLES).</summary>
     public const string Dossier = "Dossier", Kbis = "Kbis", Historique = "Historique", Das = "DAS", CertifNonFaillite = "CNF",
                         DateCertifNonFaillite = "DateCNF", CertifNonRcs = "CNRCS", CertifNonRsac = "CNRSAC", DateCertifNonRsac = "DateCNRSAC",
-                        Inscriptions = "Inscriptions", AutresDocuments = "Autres";
+                        AutresDocuments = "Autres";
+
+    /// <summary>L'identifiant d'un NON-INSCRIT, à la place de <see cref="Dossier"/> ; la date du certificat de non-inscription RCS.</summary>
+    public const string NonInscrit = "NonInscrit", DateCertifNonRcs = "DateCNRCS";
+
+    /// <summary>Les quatre certificats de non-opposition de RIG v2 (réduction de capital, fusion, TUP, TUP BODACC : 7CNO_2 à 7CNO_5) et les extraits
+    /// du registre des bénéficiaires effectifs, interne et externe.</summary>
+    public const string NonOppoCapital = "CNO2", NonOppoFusion = "CNO3", NonOppoTup = "CNO4", NonOppoTupBodacc = "CNO5", BeInterne = "BEI", BeExterne = "BEE";
+
+    /// <summary>Les cases d'inscription cochées et leur quantité : « SS=1;PN=2 » (libellés de l'écran).</summary>
+    public const string Inscriptions = "Inscriptions";
+
+    /// <summary>Le choix des clients de la fenêtre d'impression de RIG v2, un <see cref="ClientsGuichet"/> en JSON ; absent : non facturable, sans client.</summary>
+    public const string ChampClients = "Clients";
 
     /// <summary>La clé du champ <paramref name="champ"/> de la commande <paramref name="numero"/> dans les Valeurs du geste.</summary>
     public static string Cle(int numero, string champ) => $"Commande {numero} › {champ}";

@@ -119,6 +119,25 @@ internal static class BancGuichet
                 CMMDE_PROVENANCE varchar(10) NULL, CMMDE_GUICHET bit NULL);
             CREATE TABLE v2.EXPRIMER (X_EXPRM_ID_DMND int NOT NULL, X_EXPRM_ID_CLIEN int NOT NULL, X_EXPRM_DESIGNATION varchar(255) NOT NULL,
                 X_EXPRM_LOCALITE_POSTALE varchar(35) NULL, X_EXPRM_CATEGORIE_CLIENT varchar(15) NOT NULL, X_EXPRM_TYPE_ADRESSE varchar(1) NULL);
+            CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int IDENTITY(3180301, 1) NOT NULL PRIMARY KEY, LGEDT_ID_DMND int NULL,
+                LGEDT_CODE_MODELE_DOC varchar(50) NULL, LGEDT_TRANSMISSION varchar(3) NULL, LGEDT_NUM_ORDRE smallint NULL, LGEDT_NOMBRE smallint NULL,
+                LGEDT_ETAT_EDT varchar(1) NULL, LGEDT_ETAT varchar(1) NULL, LGEDT_ETAT_TRS varchar(1) NULL, LGEDT_SCEAU varchar(100) NULL,
+                LGEDT_IMP_BAC varchar(20) NULL, LGEDT_DESTINATION_PHYSIQUE varchar(255) NULL, LGEDT_RECTO_VERSO bit NULL, LGEDT_ID_INFDS int NULL,
+                LGEDT_ID_UTLST int NULL);
+            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3180401, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
+                DMNED_DATE_CREATION datetime NULL, DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL,
+                DMNED_CODE_MAQUETTE varchar(40) NULL, DMNED_TYPE_PAPIER varchar(10) NULL, DMNED_NOMBRE_EXEMPLAIRE smallint NULL,
+                DMNED_ID_LGEDT int NULL, DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_TYPE_GENERATION varchar(32) NULL,
+                DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_CODE_ENTITE_SOURCE varchar(16) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL,
+                DMNED_LIBELLE_SOURCE varchar(max) NULL, DMNED_LES_NUMEROS varchar(128) NULL, DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL,
+                DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL, DMNED_IMPRIMANTE varchar(255) NULL, DMNED_LOT varchar(255) NULL,
+                DMNED_NUM_GROUPE varchar(40) NULL, DMNED_IMPRESSION bit NULL, DMNED_EMAIL_TYPE varchar(40) NULL,
+                DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(1000) NULL);
+            CREATE TABLE v2.COMMANDE_ETAT_ENDETTEMENT (CMDEND_ID_CMDEND int IDENTITY(3180601, 1) NOT NULL PRIMARY KEY, CMDEND_ID_ENTRP int NULL,
+                CMDEND_ID_DMND int NOT NULL, CMDEND_TYPE_INS_CMND varchar(max) NOT NULL, CMDEND_KBIS bit NOT NULL, CMDEND_ETAT_TRAITEMENT varchar(2) NOT NULL,
+                CMDEND_ORIGINE varchar(50) NULL, CMDEND_ID_DBEND int NULL, CMDEND_ID_ADRBS_CONCERNANT int NULL, CMDEND_CERTIF_NON_FAILLITE bit NOT NULL);
+            CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3180701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
+                PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(max) NULL);
             CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int IDENTITY(3190601, 1) NOT NULL PRIMARY KEY, INFDS_TRANSMISSION varchar(3) NULL,
                 INFDS_DATE_EN_TETE datetime NULL, INFDS_CIVILITE varchar(7) NULL, INFDS_NOM_DESTINATAIRE varchar(99) NULL,
                 INFDS_FORMAT_NON_STRUCTURE bit NULL, INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CLIENT bit NULL, INFDS_REFERENCES_CLIENT varchar(35) NULL,
@@ -147,7 +166,8 @@ internal static class BancGuichet
                 FACTU_LOCALITE_POSTALE_FACTURATION varchar(255) NULL, FACTU_PAYS_FACTURATION varchar(3) NULL, FACTU_MONTANT_TVA money NULL,
                 FACTU_NIVEAU_RELANCE tinyint NOT NULL DEFAULT (0));
             -- Ce que lit la recherche du rapprochement (LectureEntreprisesRequi.cs), vide.
-            CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL, DBEND_ID_ADRBS int NULL);
+            CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL, DBEND_ID_ADRBS int NULL,
+                DBEND_DENOMINATION varchar(255) NULL, DBEND_DESIGNATION varchar(255) NULL);
             -- fix-ok: cause mesuree : ce banc ne creait ni v2.ARRIVEE, ni v2.LIGNE_RAPP_GENE, ni le compteur ARRD (BaseGuichet.cs, DDL des lignes 102-156), donc la REQUI du guichet n'avait aucune arrivee a controler. DDL du banc DCA (PROC_DCA_INJ.sql:139-146).
             CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL,
                 ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),
@@ -461,11 +481,21 @@ internal static class BancGuichet
         var num1 = await Valeur($"SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {lp1}");
         var num2 = await Valeur($"SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {lp2}");
         var numeroFacture = await Valeur($"SELECT FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroRequi}'");
-        Exiger(sV == HttpStatusCode.OK && rV.Fait && rV.Avertissement
+        Exiger(sV == HttpStatusCode.OK && rV.Fait && !rV.Avertissement
                && rV.Message.StartsWith(GuichetCommandesWeb.FactureFaite(GuichetCommandesWeb.Validee(2, "MAN-0042")), StringComparison.Ordinal)
-               && rV.Message.EndsWith(GuichetCommandesWeb.SansEditions, StringComparison.Ordinal),
-            $"valider la saisie : faite, « Saisie validée : 2 dossier(s) sous la référence MAN-0042. Facture faite : la demande est close. », les "
-            + $"éditions non reprises DITES en avertissement (lu : {(int)sV} « {rV.Message} »)");
+               && rV.Message.EndsWith(GuichetCommandesWeb.Editees(5), StringComparison.Ordinal),
+            $"valider la saisie : faite, « Saisie validée : 2 dossier(s) sous la référence MAN-0042. Facture faite : la demande est close. », ses "
+            + $"5 documents dans la file (lu : {(int)sV} « {rV.Message} »)");
+        // Les documents du REQUI (EcritureDocumentsRequi.cs, mêmes lignes que RIG v2 : BaseRequisitions.cs) : la lettre et la facture sur la REQUI,
+        // l'état commandé en deux exemplaires sur la première LPLURI, les deux certificats sur la seconde.
+        var editions = await Lignes($"""
+            SELECT CONCAT(DMND_CODE_PROSS, '|', DMNED_CODE_MAQUETTE, '|', DMNED_NOMBRE_EXEMPLAIRE, '|', DMNED_DESIGNATION_DESTINATAIRE)
+            FROM v2.DEMANDE_EDITION JOIN v2.DEMANDE ON DMND_ID_DMND = DMNED_ID_DMND WHERE DMND_ID_AFFRE = {affaire} ORDER BY DMNED_ID_DMNED
+            """);
+        Exiger(editions.SequenceEqual(["REQUI|EFORMA1_3_IMP|1|Jean MARTIN", "REQUI|FACT_3_IMP|1|Jean MARTIN", "LPLURI|LOT2_ETAT_END_RSM|2|Jean MARTIN",
+                                       "LPLURI|ACNF_1_IMP|1|Jean MARTIN", "LPLURI|CNIRC_2_IMP|1|Jean MARTIN"])
+               && await Valeur($"SELECT CMDEND_TYPE_INS_CMND FROM v2.COMMANDE_ETAT_ENDETTEMENT WHERE CMDEND_ID_DMND = {lp1}") == "V",
+            $"les documents de la saisie dans la file des éditions (lu : {string.Join(" ; ", editions)})");
         Exiger(await Commande(c1) == $"MAN-0042||V|2|419000001|ALPHA GUICHET SARL|CABINET GUICHET|{Greffe}|MAN|{IdV2Agent}"
                && await Commande(c2) == $"MAN-0042|2|V|5|419000002|BETA GUICHET SAS|CABINET GUICHET|{Greffe}|MAN|{IdV2Agent}",
             $"les deux commandes : validées (V), la dénomination et le SIREN de leur dossier, le client facturé pour requérant (lu : {await Commande(c1)} / {await Commande(c2)})");
@@ -516,7 +546,7 @@ internal static class BancGuichet
         var cNf = Id(rNf);
         var requiNf = await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {cNf}");
         var (sNf, rNfv) = await Valider(cNf, [Alpha(cNf, ["V"], 1)], new(null, new ClientChoisiGuichet(3190704, "T-1"), true, true, true));
-        Exiger(sNf == HttpStatusCode.OK && rNfv.Message == $"{GuichetCommandesWeb.Validee(1, "MAN-0043")} {GuichetCommandesWeb.SansEditions}"
+        Exiger(sNf == HttpStatusCode.OK && rNfv.Message == $"{GuichetCommandesWeb.Validee(1, "MAN-0043")} {GuichetCommandesWeb.Editees(1)}"
                && (await Demande(int.Parse(requiNf, CultureInfo.InvariantCulture))).StartsWith("REQUI|V|0|", StringComparison.Ordinal)
                && await Valeur($"SELECT COUNT(*) FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = {requiNf}") == "0"
                && await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {requiNf})") == "0"
@@ -686,7 +716,7 @@ internal static class BancGuichet
             await Geste("SelectionnerClient", 3190701);
             await Geste("RetenirClientSelectionne");
             var sansFacture = await Geste("Decider", "Valider");
-            Exiger(sansFacture.Message is { } mn && mn.Texte == $"{GuichetCommandesWeb.Validee(1, "MAN-0046")} {GuichetCommandesWeb.SansEditions}"
+            Exiger(sansFacture.Message is { } mn && mn.Texte == $"{GuichetCommandesWeb.Validee(1, "MAN-0046")} {GuichetCommandesWeb.Editees(2)}"
                    && (await Commande(seule)).StartsWith("MAN-0046||V|2|419000001|ALPHA GUICHET SARL|-|", StringComparison.Ordinal),
                 $"pont, « Non facturable » et le destinataire seul : validée sans facture, le requérant vide (pas le destinataire) "
                 + $"(lu : « {sansFacture.Message?.Texte} », {await Commande(seule)})");

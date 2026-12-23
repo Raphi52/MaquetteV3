@@ -356,13 +356,14 @@ public static class EnvoisCommandesWeb
     /// l'entreprise ; celles de l'adresse retenue (le siège) donnent le débiteur ; une d'un type commandé à une autre adresse, et pas déjà à
     /// l'adresse retenue, pose AUTRES INSCRIPTIONS.
     /// </summary>
-    internal static async Task<Debiteur> DebiteurAsync(GesteEnCours geste, int entreprise, IReadOnlyList<string> types, CancellationToken ct)
+    internal static async Task<Debiteur> DebiteurAsync(GesteEnCours geste, int entreprise, IReadOnlyList<string> types, CancellationToken ct,
+                                                         int? adresseCommandee = null)
     {
         Task<SqlDataReader> lire(string sql, params SqlParameter[] p) => geste.LireAsync(sql, ct, p);
         var tables = await TablesAsync(lire, ct);
         int? adresse;
         await using (var r = await lire("SELECT IdAdresse FROM rcs.Identite WHERE Id = @e", new SqlParameter("@e", entreprise)))
-            adresse = await r.ReadAsync(ct) && r["IdAdresse"] is int a ? a : null;
+            adresse = adresseCommandee ?? (await r.ReadAsync(ct) && r["IdAdresse"] is int a ? a : null);
         if (!tables.Contains("DEBITEUR_END")) return new(null, adresse, null, false);
         var radiation = tables.Contains("RADIATION_TOTALE")
             ? "AND NOT EXISTS (SELECT 1 FROM v2.RADIATION_TOTALE AS x WHERE x.RDTTL_ID_INSCR = i.Id AND x.RDTTL_DATE_RADIATION <= @maintenant)" : "";

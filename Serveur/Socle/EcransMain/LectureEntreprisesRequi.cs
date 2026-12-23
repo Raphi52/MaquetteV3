@@ -30,8 +30,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// diffusion (R_CODECLOTUR_ARRET_DIFF_INFO) ou si son etat est « N ». Le rouge de la designation (VerifSiPC « DOSS ») n'est pas
 /// porte a part : l'ecran n'a qu'un drapeau.
 /// NON REPRIS, nommes : la phonetique et l'extension de la recherche, le dirigeant et l'activite (le moteur de la V2), les
-/// etablissements secondaires (« Tous les etablissements », TODO #275 de la V2 elle-meme) ; les non-inscrits ne sont pas dans la recherche
-/// de « Réquisitions », le champ du dossier de « Commandes web » les lit par leurs identifiants (<see cref="LireParIdsAsync"/>).
+/// etablissements secondaires (« Tous les etablissements », TODO #275 de la V2 elle-meme).
 /// ORDRE : designation, puis numero de gestion.
 /// </summary>
 public static class LectureEntreprisesRequi
@@ -104,7 +103,11 @@ public static class LectureEntreprisesRequi
         if (T(r.RaisonSociale).Length == 0 && siren.Length == 0 && T(r.NumVoie).Length == 0 && T(r.Adresse).Length == 0
             && T(r.CodePostal).Length == 0 && T(r.Ville).Length == 0)
             return new EntreprisesLues([], 0);
-        return await LireAsync(baseGreffe, r, null, false, ct);
+        var dossiers = await LireAsync(baseGreffe, r, null, false, ct);
+        if (!r.NonInscrits || !await AvecNonInscritsAsync(baseGreffe, ct)) return dossiers;
+        // Le moteur de RIG v2 rend les non-inscrits avec les dossiers (RechercheDossier) : 450 des 9 000 commandes REQUI depuis 2025 en visent un.
+        var nonInscrits = await LireAsync(baseGreffe, r, null, true, ct);
+        return new EntreprisesLues([.. dossiers.Lignes.Concat(nonInscrits.Lignes).Take(Math.Clamp(r.Limite, LimiteMin, LimiteMax))], dossiers.Total + nonInscrits.Total);
     }
 
     /// <summary>Les dossiers RCS et les non-inscrits d'identifiants <paramref name="ids"/>, dans leur ordre, lus comme ceux de la recherche

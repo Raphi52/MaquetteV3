@@ -47,7 +47,7 @@ public sealed record CommandeGardee(int Id,
 
 public sealed record ClientGarde(int Id, string Abrege);
 
-/// <summary>« Client et envoi » d'une saisie au guichet.</summary>
+/// <summary>« Client et envoi » d'une saisie au guichet ou d'un panier de « Réquisitions » (ClientsEnvoi.cs).</summary>
 public sealed record ClientsGardes(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClientGarde? Facture, string ReferenceFacture, string AttentionFacture,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClientGarde? Destinataire, string ReferenceDestinataire, string AttentionDestinataire,
@@ -183,22 +183,14 @@ public sealed partial class SessionCommandesWeb
     private GuichetGarde? GuichetEnCours()
     {
         if (!EnBase) return null;
-        var clients = SaisiesGuichet.ToDictionary(s => s.Key, s => Garder(s.Value)).Where(s => s.Value != Garder(new ClientsSaisie())).ToDictionary();
+        var clients = SaisiesGuichet.Where(s => s.Value.Gardes is not null).ToDictionary(s => s.Key, s => s.Value.Gardes!);
         var commandes = Toutes.Where(EstGuichet).ToDictionary(c => c.Id, c => new CommandeGuichetGardee(
                 FamillesGuichet.TryGetValue(c.Id, out var famille) ? famille.ToString() : null, DossierGardeDe(CiblesGuichet.GetValueOrDefault(c.Id)),
                 ChoixGuichet.TryGetValue(c.Id, out var choix) && !MemeChoix(choix, ChoixInitial()) ? Garder(choix) : null))
             .Where(c => c.Value != new CommandeGuichetGardee()).ToDictionary();
-        var fenetre = ChoixClient is { } o && (o.Recherche.Trim().Length > 0 || o.Nouveau.Values.Any(v => v.Trim().Length > 0))
-            ? new FenetreClientGardee(o.Role, o.Recherche, new(o.Nouveau)) : null;
+        var fenetre = SaisiesGuichet.Values.Select(s => s.FenetreGardee).FirstOrDefault(f => f is not null);
         return clients.Count == 0 && commandes.Count == 0 && fenetre is null ? null
             : new(clients.Count == 0 ? null : clients, commandes.Count == 0 ? null : commandes, fenetre);
-    }
-
-    private static ClientsGardes Garder(ClientsSaisie s)
-    {
-        static ClientGarde? Client(ClientGuichetLu? c) => c is null ? null : new(c.Id, c.Abrege);
-        return new(Client(s.Facture), s.ReferenceFacture, s.AttentionFacture, Client(s.Destinataire), s.ReferenceDestinataire, s.AttentionDestinataire,
-                   s.DestinataireDifferent, s.RemiseAuGuichet, s.NonFacturable);
     }
 
     private static ChoixGarde Garder(ChoixCommande c) => new([.. c.TypesCoches.Order(StringComparer.Ordinal)], c.QuantiteInscriptions,
@@ -375,12 +367,7 @@ public sealed partial class SessionCommandesWeb
             }
             if (p is not null) PoserPreparation(c, p);
             if (p?.Adresse is not null) await ReprendreAdresseAsync(serveur, greffe, c, p.Adresse, avis);
-            if (saisie.Guichet?.Fenetre is { } fenetre && EstGuichet(c))
-            {
-                ChoixClient = new ChoixClientOuvert(fenetre.Role) { Recherche = fenetre.Recherche };
-                foreach (var (champ, valeur) in fenetre.Nouveau) ChoixClient.Nouveau[champ] = valeur;
-                await ProposerAsync(serveur, greffe, c);
-            }
+            if (saisie.Guichet?.Fenetre is { } fenetre && EstGuichet(c)) await Clients(c).RouvrirFenetreAsync(serveur, greffe, fenetre, DossierDe(c));
         }
         DireReprise(avis);
     }
@@ -420,24 +407,9 @@ public sealed partial class SessionCommandesWeb
                 c.CibleRetenue = CiblesGuichet[id] = e.Cle;
             }
         }
-        async Task<ClientGuichetLu?> Client(ClientGarde? garde)
-        {
-            if (garde is null) return null;
-            var lu = await LectureEcransMain.LireAsync(serveur, greffe, "le client retenu", (s, g) => s.LireAsync<ClientsGuichetLus>(
-                RoutesEcransMain.Pour(RoutesGuichetCommandesWeb.Clients, g) + "?texte=" + Uri.EscapeDataString(garde.Abrege)));
-            if (lu.Valeur?.Lignes.FirstOrDefault(l => l.Id == garde.Id) is { } client) return client;
-            avis.Add($"Le client {garde.Abrege} n'a pas été retrouvé : choisissez-le à nouveau.");
-            return null;
-        }
         foreach (var (reference, s) in guichet.Clients ?? [])
         {
-            if (!Toutes.Any(c => c.Reference == reference && EstGuichet(c))) continue;
-            SaisiesGuichet[reference] = new ClientsSaisie
-            {
-                Facture = await Client(s.Facture), ReferenceFacture = s.ReferenceFacture, AttentionFacture = s.AttentionFacture,
-                Destinataire = await Client(s.Destinataire), ReferenceDestinataire = s.ReferenceDestinataire, AttentionDestinataire = s.AttentionDestinataire,
-                DestinataireDifferent = s.DestinataireDifferent, RemiseAuGuichet = s.RemiseAuGuichet, NonFacturable = s.NonFacturable,
-            };
+            if (Toutes.Any(c => c.Reference == reference && EstGuichet(c))) SaisiesGuichet[reference] = await ClientsEnvoi.ReprendreAsync(serveur, greffe, s, avis);
         }
     }
 }

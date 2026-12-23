@@ -30,6 +30,15 @@ void Note(string quoi) => Console.WriteLine("NOTE : " + quoi);
 
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 
+// RIGV3_CW_SEUL=requisitions, guichet ou types : cette partie seule, pour travailler dessus (le banc entier prend plus de cinq minutes).
+if (Environment.GetEnvironmentVariable("RIGV3_CW_SEUL") is { Length: > 0 } seul)
+{
+    if (seul == "guichet") await BancGuichet.JouerAsync(Exiger, racine);
+    else if (seul == "types") await BancTypesRecus.JouerAsync(Exiger, Note);
+    else await BancRequisitions.JouerAsync(Exiger, Note, racine);
+    return echecs.Count == 0 ? 0 : 1;
+}
+
 // ============================================================ 1. REGLES
 
 // --- Le jeu et la liste a l'ouverture : « À traiter », groupe par type.
@@ -997,6 +1006,12 @@ await BancConsultation.JouerAsync(Exiger, racine);
 
 // ============================================================ 12. LES OUTILS DES COMMANDES WEB DE JARVITEL EN BASE (BaseJarvitel.cs, lot 2 du plan-a1f4ec4b)
 await BancJarvitel.JouerAsync(Exiger, racine);
+
+// ============================================================ 13. LES RÉQUISITIONS COMPARÉES À RIG v2 (BaseRequisitions.cs, lot 1 du plan-9ec7f16d)
+await BancRequisitions.JouerAsync(Exiger, Note, racine);
+
+// ============================================================ 14. CHAQUE TYPE DE COMMANDE REÇU, JOUÉ SUR LA COPIE DE DEV (BaseTypesRecus.cs, même lot)
+await BancTypesRecus.JouerAsync(Exiger, Note);
 
 Console.WriteLine();
 if (echecs.Count == 0)

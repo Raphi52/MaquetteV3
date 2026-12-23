@@ -5,8 +5,10 @@ using RigV3.Contrats.EcransMain;
 
 namespace RigV3Desktop.Pont;
 
-/// <summary>Le panier garde a la fermeture du programme (plan-faba250a, lot 7).</summary>
-public sealed record SaisieRequisitions(CommandeGardeeRequi[] Panier);
+/// <summary>Le panier garde a la fermeture du programme (plan-faba250a, lot 7), ses clients et son envoi (ClientsEnvoi.cs, base du greffe).</summary>
+public sealed record SaisieRequisitions(CommandeGardeeRequi[] Panier,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClientsGardes? Clients = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FenetreClientGardee? Fenetre = null);
 
 /// <summary>Une commande du panier : sa societe (l'identifiant de son dossier et de quoi la relire) et les articles que l'agent a changes
 /// (<paramref name="Articles"/>, cles de SessionRequisitions.PoserArticle ; <paramref name="Inscriptions"/>, case -> quantite).</summary>
@@ -26,7 +28,7 @@ public sealed record OuRequisitions(CriteresRequi Criteres, string Volet, int? E
 /// de voie, adresse, code postal, ville, « Inclure les supprimes » -- puis Rechercher() les range sous la meme limite que la V2.
 /// Chaque dossier est le siege de l'entreprise, avec son nombre d'inscriptions et sa procedure collective lus par la regle de la
 /// V2 (LectureEntreprisesRequi.cs). Ce que la base ne cherche pas est dit dans la note des resultats : le dirigeant et l'activite
-/// (moteur RechercheDossier de RIG v2), la phonetique, les etablissements secondaires et les non-inscrits. Les controles de la V2
+/// (moteur RechercheDossier de RIG v2), la phonetique et les etablissements secondaires. Les controles de la V2
 /// (raison sociale en chiffres, aucun critere) passent avant : rien n'est lu.
 /// SANS serveur : la demonstration (JeuDemo.EntreprisesRequi). En panne : le motif et aucune ligne.
 ///
@@ -43,9 +45,8 @@ public sealed partial class SessionRequisitions
     internal bool ZoneCommandesWeb { get; init; } = true;
 
     /// <summary>La note des resultats lus en base : ce que la recherche ne reprend pas de RIG v2.</summary>
-    public const string NoteBase = "Base du greffe : les dossiers RCS dont la dénomination contient la raison sociale, au SIREN "
-                                 + "et à l'adresse du siège saisis. Phonétique, établissements secondaires et non-inscrits "
-                                 + "ne sont pas encore repris de RIG v2.";
+    public const string NoteBase = "Base du greffe : les dossiers RCS et les non-inscrits dont la dénomination contient la raison sociale, au SIREN "
+                                 + "et à l'adresse du siège saisis. Phonétique et établissements secondaires ne sont pas encore repris de RIG v2.";
 
     /// <summary>La note quand seuls le dirigeant ou l'activite sont saisis.</summary>
     public const string NoteNonCherches = "Le dirigeant et l'activité se cherchent par le moteur de recherche de RIG v2 : RIG v3 ne les "
@@ -74,7 +75,7 @@ public sealed partial class SessionRequisitions
         if (serveur is null || RaisonSocialeInvalide || !AuMoinsUnCritere) return;
 
         var recherche = new RechercheEntreprises(CritRaisonSociale, CritSiren, CritNumVoie, CritAdresse, CritCodePostal, CritVille,
-                                                 CritSupprCompris, Limite);
+                                                 CritSupprCompris, Limite, NonInscrits: true);
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les entreprises", (s, g) =>
             s.EnvoyerAsync<RechercheEntreprises, EntreprisesLues>(RoutesEcransMain.Pour(RoutesRequisitions.Entreprises, g), recherche));
         ModeResultats = lu.Mode;
@@ -96,8 +97,6 @@ public sealed partial class SessionRequisitions
     /// <summary>La saisie telle que la page l'a rendue, quand la base n'a pas pu etre relue : gardee, jamais perdue.</summary>
     private SaisieDeSession? EnAttente;
 
-    private static readonly CommandeRequi Neuve = new();
-
     /// <summary>Les articles, par la cle de <see cref="PoserArticle"/> : lus, et reposes par elle.</summary>
     private static readonly (string Champ, Func<CommandeRequi, string> Lire)[] Articles =
     [
@@ -106,6 +105,8 @@ public sealed partial class SessionRequisitions
             (nameof(CommandeRequi.NbKBis), c => c.NbKBis), (nameof(CommandeRequi.NbHistorique), c => c.NbHistorique), (nameof(CommandeRequi.NbDAS), c => c.NbDAS),
             (nameof(CommandeRequi.NbCertifNonFaillite), c => c.NbCertifNonFaillite), (nameof(CommandeRequi.NbCertifNonRcs), c => c.NbCertifNonRcs),
             (nameof(CommandeRequi.NbCertifNonRsac), c => c.NbCertifNonRsac), (nameof(CommandeRequi.NbCertifNonOppo), c => c.NbCertifNonOppo),
+            (nameof(CommandeRequi.NbNonOppoFusion), c => c.NbNonOppoFusion), (nameof(CommandeRequi.NbNonOppoTup), c => c.NbNonOppoTup),
+            (nameof(CommandeRequi.NbNonOppoTupBodacc), c => c.NbNonOppoTupBodacc),
             (nameof(CommandeRequi.NbDjCopie), c => c.NbDjCopie), (nameof(CommandeRequi.NbDjExpedition), c => c.NbDjExpedition),
             (nameof(CommandeRequi.NbNavire), c => c.NbNavire), (nameof(CommandeRequi.NbBeInterne), c => c.NbBeInterne), (nameof(CommandeRequi.NbBeExterne), c => c.NbBeExterne),
         }.Select(a => (a.Item1, new Func<CommandeRequi, string>(c => a.Item2(c).ToString(CultureInfo.InvariantCulture)))),
@@ -119,11 +120,19 @@ public sealed partial class SessionRequisitions
 
     /// <summary>Un panier commence est une saisie ; chercher n'en est pas une.</summary>
     private SaisieDeSession? SaisieEnCours()
-        => Panier.Count == 0 ? EnAttente
-            : new(new SaisieRequisitions([.. Panier.Select(c => new CommandeGardeeRequi(c.Societe.Id, c.Societe.Siren, c.Societe.Designation,
-                        Articles.Where(a => a.Lire(c) != a.Lire(Neuve)).ToDictionary(a => a.Champ, a => a.Lire(c)),
-                        c.Inscriptions.Count == 0 ? null : c.Inscriptions.Order(StringComparer.Ordinal).ToDictionary(i => i, i => c.QteParInscription.GetValueOrDefault(i))))]),
+    {
+        // Une date laissee au jour propose n'est pas une saisie : rouverte un autre jour, la commande propose ce jour-la.
+        static Dictionary<string, string> Changes(CommandeRequi c)
+        {
+            var neuve = new CommandeRequi(c.Jour);
+            return Articles.Where(a => a.Lire(c) != a.Lire(neuve)).ToDictionary(a => a.Champ, a => a.Lire(c));
+        }
+        return Panier.Count == 0 ? EnAttente
+            : new(new SaisieRequisitions([.. Panier.Select(c => new CommandeGardeeRequi(c.Societe.Id, c.Societe.Siren, c.Societe.Designation, Changes(c),
+                        c.Inscriptions.Count == 0 ? null : c.Inscriptions.Order(StringComparer.Ordinal).ToDictionary(i => i, i => c.QteParInscription.GetValueOrDefault(i))))],
+                      Envoi.Gardes, Envoi.FenetreGardee),
                   new OuRequisitions(CriteresSaisis(), Volet, CommandeEnCours?.NumCommande, ForcerNouvelleCommande, ARecherche, CommandeWebEnCours?.Numero));
+    }
 
     private void PoserCriteres(CriteresRequi c)
     {
@@ -142,6 +151,7 @@ public sealed partial class SessionRequisitions
     {
         var (saisie, ou, envoi) = SaisieDeSession.Lire<SaisieRequisitions, OuRequisitions>(reprise);
         var avis = new List<string>();
+        var enBase = serveur is not null && !string.IsNullOrWhiteSpace(greffe);
         foreach (var garde in saisie.Panier)
         {
             var (societe, panne) = await RetrouverAsync(serveur, greffe, garde);
@@ -157,7 +167,7 @@ public sealed partial class SessionRequisitions
                 avis.Add($"{garde.Designation} est introuvable : sa commande n'est pas reprise.");
                 continue;
             }
-            CommandeEnCours = new CommandeRequi { NumCommande = Panier.Count + 1, Societe = societe };
+            CommandeEnCours = new CommandeRequi(enBase ? DateTime.Today : JeuDemo.Aujourdhui) { NumCommande = Panier.Count + 1, Societe = societe };
             Panier.Add(CommandeEnCours);
             foreach (var (champ, valeur) in garde.Articles) PoserArticle(champ, valeur);
             foreach (var (cas, quantite) in garde.Inscriptions ?? [])
@@ -172,6 +182,11 @@ public sealed partial class SessionRequisitions
                 avis.Add($"{societe.Designation} : le certificat de non-faillite n'est plus possible, vérifiez ses articles.");
         }
         CommandeEnCours = null;
+        if (enBase)
+        {
+            if (saisie.Clients is not null) Envoi = await ClientsEnvoi.ReprendreAsync(serveur!, greffe!, saisie.Clients, avis);
+            if (saisie.Fenetre is not null) await Envoi.RouvrirFenetreAsync(serveur!, greffe!, saisie.Fenetre, DossierDesClients);
+        }
         if (ou is not null)
         {
             PoserCriteres(ou.Criteres);
@@ -187,7 +202,7 @@ public sealed partial class SessionRequisitions
             if (Panier.Count == saisie.Panier.Length) CommandeEnCours = Panier.FirstOrDefault(c => c.NumCommande == ou.EnCours);
         }
         // « Terminer » n'ecrit que ce qui vient de la base, meme si la derniere recherche n'a rien lu (TerminerEnBase).
-        if (serveur is not null && !string.IsNullOrWhiteSpace(greffe)) ModeResultats = "serveur";
+        if (enBase) ModeResultats = "serveur";
         if (Volet == "articles" && CommandeEnCours is null) Volet = "panier";
         if (envoi is not null)
             avis.Insert(0, $"« {envoi} » était parti quand RIG s'est fermé : ce panier est peut-être déjà enregistré. Vérifiez avant de le terminer à nouveau.");
@@ -202,7 +217,8 @@ public sealed partial class SessionRequisitions
         var siren = garde.Siren.Replace(" ", string.Empty);
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les entreprises", (s, g) =>
             s.EnvoyerAsync<RechercheEntreprises, EntreprisesLues>(RoutesEcransMain.Pour(RoutesRequisitions.Entreprises, g),
-                new RechercheEntreprises(siren.Length > 0 ? "" : garde.Designation, siren, "", "", "", "", InclureRadies: true, Limite: 500)));
+                new RechercheEntreprises(siren.Length > 0 ? "" : garde.Designation, siren, "", "", "", "", InclureRadies: true, Limite: 500,
+                    NonInscrits: garde.Id.StartsWith('N'))));
         return lu.Valeur is { } v ? (v.Lignes.Select(DeLaBase).FirstOrDefault(e => e.Id == garde.Id), null) : (null, lu.Message ?? "Lecture impossible.");
     }
 
@@ -210,7 +226,8 @@ public sealed partial class SessionRequisitions
     {
         var siren = e.Siren.Length == 9 ? $"{e.Siren[..3]} {e.Siren[3..6]} {e.Siren[6..]}" : e.Siren;
         var adresse = string.Join(", ", new[] { e.Adresse, $"{e.CodePostal} {e.Ville}".Trim() }.Where(x => x.Length > 0));
-        return new EntrepriseRequi(e.Id.ToString(CultureInfo.InvariantCulture), siren, e.Gestion, e.Designation, "Siege", adresse, e.Personne,
-            NonInscrit: false, e.NbInscriptions, e.Radie, e.ProcedureCollective, e.CodePostal, e.Ville, Dirigeant: "", Activite: "");
+        var id = e.Id.ToString(CultureInfo.InvariantCulture);
+        return new EntrepriseRequi(e.NonInscrit ? "N" + id : id, siren, e.Gestion, e.Designation, "Siege", adresse, e.Personne,
+            NonInscrit: e.NonInscrit, e.NbInscriptions, e.Radie, e.ProcedureCollective, e.CodePostal, e.Ville, Dirigeant: "", Activite: "");
     }
 }

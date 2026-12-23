@@ -9,3 +9,9 @@ contient: Reprise du dossier 2018B70005 validée
 controle: SELECT CONCAT(COUNT(*), '|', MIN(DMND_ETAT_DEMANDE)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REPRIPM' AND DMND_ID_DSRCS = 2300705 => 1|V
 controle: SELECT CASE WHEN DMND_NOM IS NULL OR DMND_NOM = '' THEN 'non' ELSE 'oui' END FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REPRIPM' AND DMND_ID_DSRCS = 2300705 => oui
 controle: SELECT CONCAT(COUNT(*), '|', MIN(Etat)) FROM rec.FileMessageBatch WHERE Libelle = 'Regeneration KBIS de 2300705' => 1|en attente
+---
+# Sans demande recue, le type du dossier choisit la reprise : le dossier A1 2018B70004 devient une REPRIPP (jumeau du refus 4, un dossier A2).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2018B70004
+resultat: fait
+controle: SELECT CONCAT(COUNT(*), '|', MIN(DMND_CODE_PROSS), '|', MIN(DMND_ETAT_DEMANDE)) FROM v2.DEMANDE WHERE DMND_ID_DSRCS = 2300704 AND DMND_ETAT_DEMANDE = 'V' => 1|REPRIPP|V
