@@ -706,7 +706,7 @@ internal static class FacturationV2
 
     /// <summary>Article.LitComposition (Article.cs:136-149) : les articles qui composent le titre <paramref name="idTitre"/> (leur code) et
     /// leur quantité, dans l'ordre de classement.</summary>
-    private static async Task<List<(string Code, int Quantite)>> CompositionAsync(GesteEnCours geste, int idTitre, CancellationToken ct)
+    internal static async Task<List<(string Code, int Quantite)>> CompositionAsync(GesteEnCours geste, int idTitre, CancellationToken ct)
     {
         var composition = new List<(string, int)>();
         var classement = await DemandeClotureeV2.ColonneAsync(geste, "v2.ARTICLE_COMPOSITION", "X_ARTCP_CLASSEMENT", ct);
