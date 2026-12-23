@@ -12,6 +12,7 @@ namespace RigV3.Serveur.Socle.Editions;
 ///   - ACNF_1_IMP, le certificat de non-faillite : l'identite et l'adresse du dossier (ULT_7IDENTPP, ULT_7ADRCNF), la date que la commande porte (pseudo-variable DATE_CERTIFICAT) ;
 ///   - EFORMA1_3_IMP, la lettre d'envoi : les references, l'interlocuteur, la politesse, comme les lettres de reclamation (FluxReclamations.cs) ;
 ///   - LDAS_1_IMP, la liste des depots d'actes du dossier, evenements compris (ULT_TRIACT les range par date de depot) ;
+///   - DASL_1_IMP, le bordereau des actes commandes (ULT_CLGED : ceux de la pseudo-variable ACTES, que RIG v2 recopie sur la ligne d'edition) ;
 ///   - CDAS_1_IMP, le certificat de depot d'actes (ULT_7LABELRS, ULT_IDENTPERS, ULT_0EVNRCS) ;
 ///   - 7CNO_2_IMP et 7CNO_3_IMP, les certificats de non-opposition a une reduction de capital ou a une fusion (ULT_7CNOINFOS.cs).
 /// </summary>
@@ -37,6 +38,10 @@ internal static partial class FluxEditionsRcs
                 break;
             case "LDAS" when dossier is not null:
                 await ListeDesDepotsAsync(flux, cn, dossier, ct);
+                break;
+            case "DASL":
+                await ReferencesLotUnAsync(flux, cn, e, d, dossier, dest, g, ct, bordereau: true);
+                if (!await ActesCommandesAsync(flux, cn, e, ct)) return false;
                 break;
             case "CDAS" when dossier is not null:
                 if (!await CertificatDesActesAsync(flux, cn, d, dossier, dest, e, g, ct)) return false;
@@ -162,6 +167,30 @@ internal static partial class FluxEditionsRcs
                 while (await r.ReadAsync(ct)) etape.Operation("edite la liste des évènements").Ult("code évènement RCS", FluxModelesHtml.Texte(r[0]));
             }
         }
+    }
+
+    /// <summary>DASL, ULT_CLGED : une ligne de titres, puis les actes commandes (« 457637*NUM_BC#1|457640*NUM_BC#1| » : l'acte, sa nature, sa quantite), par numero de depot. Faux : la demande
+    /// n'en nomme plus aucun (RIG v2 efface ses pseudo-variables, la ligne d'edition garde la liste).</summary>
+    private static async Task<bool> ActesCommandesAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, CancellationToken ct)
+    {
+        var liste = await VariableDeLaDemandeAsync(cn, e.IdDemande, "ACTES", ct);
+        if (liste.Length == 0) liste = await ScalaireAsync(cn, "SELECT TOP (1) LGEDT_PERSONNALISATION FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @p AND LGEDT_CODE_MODELE_DOC = 'DASL_1_IMP'", e.IdDemande, ct);
+        var quantites = new Dictionary<int, string>();
+        // RIG v2 ne lit que le premier chiffre de la quantite.
+        foreach (Match m in Regex.Matches(liste, @"(\d+)\*[^#|]*#(\d)")) quantites.TryAdd(int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), m.Groups[2].Value);
+        if (quantites.Count == 0) return false;
+        var etape = flux.Etape("liste des depots", false);
+        void Ligne(string date, string libelle, string numero, string cloture, string quantite, string ged)
+            => etape.Operation("Creation des libelles de depots").Ult("DATE", date).Ult("LIBELLE", libelle).Ult("NUM DEPOT", numero).Ult("DATE CLOTURE", cloture).Ult("QUANTITE", quantite).Ult("ID_GED", ged);
+        Ligne("Date de dépôt", "Libellé", "Numéro de dépôt", "Date de clôture", "Quantité", "N° GED");
+        await using var cmd = new SqlCommand($"""
+            SELECT a.Id, p.DateDepot, t.LibelleDeveloppe, p.NumeroDepot, x.DateCloture, a.NumeroGed FROM rcs.ActeDepose AS a JOIN rcs.Depot AS p ON p.Id = a.IdDepot JOIN rcs.TypeActe AS t ON t.Code = a.TypeActe
+            LEFT JOIN rcs.Exercice AS x ON x.Id = p.IdExercice WHERE a.Id IN ({string.Join(", ", quantites.Keys)}) ORDER BY p.NumeroDepot, p.DateDepot DESC
+            """, cn);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            Ligne(FluxModelesHtml.Texte(r[1]), FluxModelesHtml.Texte(r[2]), FluxModelesHtml.Texte(r[3]), FluxModelesHtml.Texte(r[4]), quantites[r.GetInt32(0)], FluxModelesHtml.Texte(r[5]));
+        return true;
     }
 
     /// <summary>CDAS : le destinataire, le depot de la demande, la societe et son siege, les pieces, puis les evenements. Faux : la demande n'a pas de depot, ou un depot saisi piece par piece

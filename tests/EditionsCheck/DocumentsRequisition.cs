@@ -19,7 +19,7 @@ internal static partial class Programme
     /// documents d'apres (dont « Evaluation Only. Created with Aspose.Words », 4452613) ne sont pas ceux des greffes et ne se tirent pas.</summary>
     private static readonly Dictionary<string, DateTime> ModelesRequisition = new()
     {
-        ["ACNF_1_IMP"] = new(2026, 12, 15), ["EFORMA1_3_IMP"] = new(2026, 11, 10), ["LDAS_1_IMP"] = new(2026, 12, 15), ["CDAS_1_IMP"] = new(2026, 11, 10), ["7CNO_2_IMP"] = new(2026, 11, 10), ["7CNO_3_IMP"] = new(2026, 11, 10),
+        ["ACNF_1_IMP"] = new(2026, 12, 15), ["EFORMA1_3_IMP"] = new(2026, 11, 10), ["LDAS_1_IMP"] = new(2026, 12, 15), ["CDAS_1_IMP"] = new(2026, 11, 10), ["DASL_1_IMP"] = new(2026, 11, 10), ["7CNO_2_IMP"] = new(2026, 11, 10), ["7CNO_3_IMP"] = new(2026, 11, 10),
     };
 
     /// <summary>Les modeles sous les 90 % : ce que la V3 tient deja et ne doit pas perdre, et l'ecart qui reste (editions.md les dit « partiel »).</summary>
@@ -76,7 +76,6 @@ internal static partial class Programme
         await RemplirRequisitionsAsync(v3, v2, cn, "4427185, 4427186");
         // La personne vient de l'inscrit (rcs.InscritMoral) ; la fiche d'identite ne sert qu'a dire que ce n'est pas une personne physique.
         await SqlAsync(cn, "CREATE TABLE rcs.Identite (Id int NULL, Patronyme nvarchar(255) NULL, Prenom nvarchar(255) NULL)");
-        await RecopierAsync(v3, "SELECT TOP (0) * FROM rcs.Exercice", cn, "rcs.Exercice");
         await RecopierAsync(v2, "SELECT TOP (0) * FROM dbo.DEMAT_DCA", cn, "v2.DEMAT_DCA");
         using var word = new LecteurWord();
         foreach (var (id, type) in new[] { (4427185, "DEPOT-ACTE"), (4427186, "DEPOT-MAND") })
@@ -189,6 +188,7 @@ internal static partial class Programme
             ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})"),
             ("ACTION_RCS", $"ACTRC_ID_DSRCS IN ({dossiers})"), ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depots})"), ("ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})"),
             ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN (SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
+            ("EXERCICE", $"EXRCC_ID_EXRCC IN (SELECT DPTRC_ID_EXRCC FROM dbo.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN ({depots}))"),
             ("INSCRIPTION_RCS", $"INSRC_ID_INSRC IN (SELECT ACTRC_ID_INSRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
         })
         {
