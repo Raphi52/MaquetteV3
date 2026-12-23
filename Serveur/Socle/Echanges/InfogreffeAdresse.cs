@@ -87,6 +87,8 @@ internal static partial class AdresseCommandeInfogreffe
     [GeneratedRegex(@"\s+ARRONDISS\w*", RegexOptions.IgnoreCase)] private static partial Regex Arrondissement();
     [GeneratedRegex(@"\s+(?:CEDEX|CDX)\b.*$", RegexOptions.IgnoreCase)] private static partial Regex FinCedex();
     [GeneratedRegex(@"(?:BP ?|B.P ?|Boite postale ?)([0-9]+)", RegexOptions.IgnoreCase)] private static partial Regex BoitePostale();
+    [GeneratedRegex(@"^(?:(?:0[1-9]|[1-8][0-9]|9[0-5])\s?\d{3}|980\d{2}|97[0-8]\d{2}|98[6-8]\d{2}|AD[1-7]00) *.*$", RegexOptions.IgnoreCase)] private static partial Regex LigneDeCodePostal();
+    [GeneratedRegex(@"\s(\d{5})")] private static partial Regex CinqChiffres();
     [GeneratedRegex(@"[+;:\.]")] private static partial Regex Ponctuation();
     [GeneratedRegex(@"^([a-q])([, \.])(.*)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex ComplementDeNumero();
     [GeneratedRegex(@"[ ]{2,}")] private static partial Regex DoubleBlanc();
@@ -104,7 +106,8 @@ internal static partial class AdresseCommandeInfogreffe
         var recue = (l.bureauDistributeur ?? "").Trim();
         var ville = FinCedex().Replace(Arrondissement().Replace(NumeroArrondissement().Replace(recue, ""), ""), "").Trim();
         var codePostal = (l.codePostal ?? "").Trim();
-        if (await PaysAsync(geste, l.codePays, ct) is not { } pays) return null;
+        // Un pays que le referentiel ignore (« RE », « NC ») vaut la France (AdresseBase.cs:109-110) : la Reunion et Noumea sont dans ses communes.
+        var pays = await PaysAsync(geste, l.codePays, ct) ?? "FRA";
         var insee = "";
         if (pays == "FRA")
         {
@@ -126,11 +129,17 @@ internal static partial class AdresseCommandeInfogreffe
     private static (string Numero, string Complement, string Type, string Nom, string Pre, string Suite) Extraire(string[] bloc, TypesDeVoie voies)
     {
         var (numero, nom, pre) = ("", "", "");
-        bool vuBp = false, vuNumero = false, vuNom = false, vuPre = false;
+        bool vuBp = false, vuCodePostal = false, vuNumero = false, vuNom = false, vuPre = false;
         foreach (var ligne in bloc.Reverse())
         {
             var t = ligne.Replace(",", " ");
             if (!vuBp && BoitePostale().Match(t) is { Success: true } b) { vuBp = true; t = t.Replace(b.Value, "").Trim(); }
+            // Cinq chiffres dans la voie passent pour un code postal et en sont otes : « BP 58649 » et « CS 30364 » y perdent leur numero, comme dans RIG v2.
+            if (!vuCodePostal && t.Trim().Length > 0)
+            {
+                if (LigneDeCodePostal().IsMatch(t)) (t, vuCodePostal) = ("", true);
+                else if (CinqChiffres().Match(t) is { Success: true } cp) (t, vuCodePostal) = (t.Replace(cp.Groups[1].Value, "").Trim(), true);
+            }
             if (!vuNumero && t.Trim() is { Length: > 0 } a && char.IsAsciiDigit(a[0]))
             {
                 var m = Regex.Match(a, @"\d+-\d+") is { Success: true } plage ? plage : Regex.Match(a, @"\d+");

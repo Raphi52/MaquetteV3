@@ -514,9 +514,10 @@ internal static class BancReceptionInfogreffe
         // Ce que RIG_DEV change a une ligne APRES la reception, ou parce qu'il est une copie d'essai du greffe 3801 et non le greffe 3801 :
         //   - NOMBRE_LIGNE_SQL : 2 a la creation (EdiTraitementCommandeJugement.cs:94), remplace par le nombre de lignes lues quand le bordereau est genere ;
         //   - codeGreffeVidiged=3801 : ecrit quand le greffe du document n'est pas celui de la base (EdiTraitementCommandeBilanActe.cs:138), vrai de la seule copie d'essai ;
+        //   - DMNED_IMPRESSION : 1 a la creation (EdiTraitementCommandeJugement.cs:97 et 172), 0 sur 4 des 144 jugements depuis 2025 ;
         //   - CMDWB_CODE_GREFFE : le code de cette copie d'essai ;
         //   - DMND_EN_COURS : 1 sur les 108 demandes ouvertes du 03/12/2026, la version de RIG v2 suivie ici (son mode d'emploi, § 1) ; 0 avant elle.
-        static string DeRigDev(string l) => Regex.Replace(Regex.Replace(l.Replace(";codeGreffeVidiged=" + Greffe, ""), "NOMBRE_LIGNE_SQL=\"\\d+\"", "NOMBRE_LIGNE_SQL=\"2\"").Replace("|Q|0|CMD_WEB|", "|Q|1|CMD_WEB|"), @"^WEB \d{4}\|", $"WEB {Greffe}|");
+        static string DeRigDev(string l) => Regex.Replace(Regex.Replace(Regex.Replace(l, @"^(EDT (?:[^|]*\|){8}\d)\d", "${1}1").Replace(";codeGreffeVidiged=" + Greffe, ""), "NOMBRE_LIGNE_SQL=\"\\d+\"", "NOMBRE_LIGNE_SQL=\"2\"").Replace("|Q|0|CMD_WEB|", "|Q|1|CMD_WEB|"), @"^WEB \d{4}\|", $"WEB {Greffe}|");
         // Le XML des parametres se compare attribut par attribut.
         static string Normaliser(string l) => l.IndexOf("<PARAMETRES ", StringComparison.Ordinal) is >= 0 and var i ? l[..i] + string.Join(";", XElement.Parse(l[i..]).Attributes().Select(a => a.Name + "=" + Regex.Replace(a.Value, @"\s+", " ").Trim()).Order(StringComparer.Ordinal)) : l;
         static string SansAccent(string s) => string.Concat(s.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
@@ -524,13 +525,16 @@ internal static class BancReceptionInfogreffe
         var deV2 = await Exporter(rig, "", vraies.Select(v => v.Demande), "UNION ALL SELECT idd, 30, " + string.Format(Adresse, "ADRBS_NUM_VOIE, '|', ADRBS_COMPLEMENT_NO, '|', ADRBS_TYPE_VOIE, '|', LTRIM(ADRBS_NOM_VOIE), '|', ADRBS_CODE_POSTAL, '|', ADRBS_LOCALITE_POSTALE, '|', ADRBS_PAYS, '|', ADRBS_PRE_ADRESSE, '|', ADRBS_SUITE_ADRESSE, '|', ADRBS_BOITE_POSTALE, '|', ADRBS_CEDEX") + " FROM COMMANDE_WEB JOIN #d ON idd = CMDWB_ID_DMND LEFT JOIN ADRESSE_BASE ON ADRBS_ID_ADRBS = CMDWB_ID_ADRBS");
         var deV3 = await Exporter(g, "v2.", rigIds.Where(x => x.Id is not null).Select(x => x.Id!.Value), "UNION ALL SELECT idd, 30, " + string.Format(Adresse, "a.NumeroVoie, '|', a.ComplementNumero, '|', a.TypeVoie, '|', LTRIM(a.NomVoie), '|', a.CodePostal, '|', a.Localite, '|', a.Pays, '|', a.PreAdresse, '|', a.SuiteAdresse, '|', a.BoitePostale, '|', a.Cedex") + " FROM v2.COMMANDE_WEB JOIN #d ON idd = CMDWB_ID_DMND LEFT JOIN rcs.Adresse a ON a.Id = CMDWB_ID_ADRBS");
         var montrer = Environment.GetEnvironmentVariable("RIGV3_INFOGREFFE_ECARTS") == "1";
-        var (adressesEgales, adressesAuxAccents, adresses) = (0, 0, 0);
+        var (adressesEgales, adressesAuxAccents, adresses, reprises) = (0, 0, 0, 0);
         foreach (var produit in vraies.Select((v, i) => (v, i)).GroupBy(x => x.v.Produit).OrderByDescending(p => p.Count()))
         {
-            var (egales, ecarts) = (0, new List<string>());
+            var (egales, comparees, ecarts) = (0, 0, new List<string>());
             foreach (var (v, i) in produit)
             {
                 var a = deV2.GetValueOrDefault(v.Demande) ?? [];
+                // Un agent a ajoute ses propres editions a la demande apres coup : ce n'est plus ce que la reception ecrit.
+                if (a.Any(x => x.StartsWith("EDT ") && !x.Contains("|amiservice|"))) { reprises++; continue; }
+                comparees++;
                 var b = rigIds[i].Id is { } id ? deV3.GetValueOrDefault(id) ?? [] : [];
                 if (a.FirstOrDefault(x => x.StartsWith("ADR ")) is { } adr)
                 {
@@ -544,9 +548,9 @@ internal static class BancReceptionInfogreffe
                 ecarts.Add(rigIds[i].Id is null ? $"{v.Demande} non servie : {rigIds[i].Erreur}" : $"{v.Demande} : {string.Join(", ", la.Except(lb).Concat(lb.Except(la)).Select(x => x[..3]).Distinct())}");
                 if (montrer) Console.WriteLine($"  ECART {produit.Key} {v.Demande} {rigIds[i].Erreur}\n    v2 {string.Join("\n       ", la.Except(lb))}\n    v3 {string.Join("\n       ", lb.Except(la))}");
             }
-            exiger(ecarts.Count == 0, $"vraies commandes, {produit.Key} : {egales} sur {produit.Count()} avec les mêmes lignes que RIG v2 (demande, arrivée, rapport, éditions, destinataire){(ecarts.Count == 0 ? "" : " ; " + string.Join(" | ", ecarts.Take(4)))}");
+            exiger(ecarts.Count == 0, $"vraies commandes, {produit.Key} : {egales} sur {comparees} avec les mêmes lignes que RIG v2 (demande, arrivée, rapport, éditions, destinataire){(ecarts.Count == 0 ? "" : " ; " + string.Join(" | ", ecarts.Take(4)))}");
         }
-        note($"vraies commandes : l'adresse du demandeur est celle de RIG v2 sur {adressesEgales} commandes sur {adresses}, aux accents de la voie près sur {adressesAuxAccents} ; {illisibles} demandes sans date lisible et {disparus} actes ou bilans disparus de RIG_DEV et {pays2} pays corrigés depuis ne se rejouent pas ; bilan : {bilan.Servies} servies, {bilan.Deposees} déposées, {bilan.DejaRecues} déjà reçues, {bilan.EnAttente} en attente d'une image, en {duree.Elapsed.TotalSeconds:F0} s");
+        note($"vraies commandes : l'adresse du demandeur est celle de RIG v2 sur {adressesEgales} commandes sur {adresses}, aux accents de la voie près sur {adressesAuxAccents} ; {illisibles} demandes sans date lisible et {disparus} actes ou bilans disparus de RIG_DEV et {pays2} pays corrigés depuis ne se rejouent pas, {reprises} demandes complétées ensuite par un agent ne se comparent pas ; bilan : {bilan.Servies} servies, {bilan.Deposees} déposées, {bilan.DejaRecues} déjà reçues, {bilan.EnAttente} en attente d'une image, en {duree.Elapsed.TotalSeconds:F0} s");
         await using var factures = new SqlCommand("SELECT COUNT(*) FROM DEMANDE JOIN FACTURE ON FACTU_NUM_DEMANDE = DMND_NUM_DEMANDE WHERE DMND_CODE_PROSS = 'CMD_WEB' AND DMND_DATE_CREATION >= '20250101' AND DMND_NOM_UTILISATEUR LIKE 'RIGBATCH2%' AND DMND_ETAT_DEMANDE = 'V'", rig);
         exiger((int)(await factures.ExecuteScalarAsync())! == 0, "facture : RIG v2 n'en fait aucune à la réception, la V3 non plus");
     }
