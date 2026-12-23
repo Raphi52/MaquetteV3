@@ -324,6 +324,30 @@ public sealed class OcrPages(OptionsReconnaissance options) : IDisposable
                 }
             }
 
+            /// <summary>Le nombre de pages.</summary>
+            public int Pages { get { lock (Verrou) return FPDF_GetPageCount(doc); } }
+
+            /// <summary>Les dimensions de la page <paramref name="index"/>, en points, dans le sens ou elle se lit.</summary>
+            public (double Largeur, double Hauteur) Taille(int index)
+                => AvecPage(index, page => ((double)FPDF_GetPageWidthF(page), (double)FPDF_GetPageHeightF(page)));
+
+            /// <summary>Dessine la page <paramref name="index"/> sur le contexte d'une imprimante Windows (Socle/Impression/ImprimanteWindows.cs), avec
+            /// ses annotations (FPDF_ANNOT 0x01) et ce que le document montre a l'impression (FPDF_PRINTING 0x800).</summary>
+            [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+            public void Imprimer(int index, IntPtr dc, int x, int y, int largeur, int hauteur)
+                => AvecPage(index, page => { FPDF_RenderPage(dc, page, x, y, largeur, hauteur, 0, 0x01 | 0x800); return true; });
+
+            private T AvecPage<T>(int index, Func<IntPtr, T> lire)
+            {
+                lock (Verrou)
+                {
+                    var page = FPDF_LoadPage(doc, index);
+                    if (page == IntPtr.Zero) throw new IOException($"PDFium ne charge pas la page {index + 1} (erreur {FPDF_GetLastError()})");
+                    try { return lire(page); }
+                    finally { FPDF_ClosePage(page); }
+                }
+            }
+
             public void Dispose()
             {
                 lock (Verrou) FPDF_CloseDocument(doc);
@@ -339,6 +363,8 @@ public sealed class OcrPages(OptionsReconnaissance options) : IDisposable
         [DllImport(Lib)] private static extern void FPDF_ClosePage(IntPtr page);
         [DllImport(Lib)] private static extern float FPDF_GetPageWidthF(IntPtr page);
         [DllImport(Lib)] private static extern float FPDF_GetPageHeightF(IntPtr page);
+        [DllImport(Lib)] private static extern int FPDF_GetPageCount(IntPtr document);
+        [DllImport(Lib)] private static extern void FPDF_RenderPage(IntPtr dc, IntPtr page, int x, int y, int largeur, int hauteur, int rotation, int options);
         [DllImport(Lib)] private static extern IntPtr FPDFBitmap_Create(int largeur, int hauteur, int alpha);
         [DllImport(Lib)] private static extern int FPDFBitmap_FillRect(IntPtr bitmap, int gauche, int haut, int largeur, int hauteur, uint couleur);
         [DllImport(Lib)] private static extern void FPDF_RenderPageBitmap(IntPtr bitmap, IntPtr page, int x, int y, int largeur, int hauteur, int rotation, int options);

@@ -51,6 +51,7 @@ internal static partial class Programme
             await using var cn = new SqlConnection(copie.Value.Connexion);
             await cn.OpenAsync();
             foreach (var (quoi, edition, nom) in EditionsProduites) await ProduireAsync(cn, v2, quoi, edition, nom, sortie);
+            await GesteMinuteRedactionAsync(cn);
         }
         finally
         {

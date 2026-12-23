@@ -73,6 +73,7 @@ internal static partial class Programme
         if (SeulementReclamations) { await ReclamationsAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }
         if (SeulementInscriptions) { await InscriptionsAsync(v3, v2, sortie); return Bilan(); }
+        if (Environment.GetCommandLineArgs().Contains("--minutes-redaction")) { await MinutesRedactionAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementProduction) { await ProductionAsync(dev, v2, sortie); return Bilan(); }
         await Section("courrier LRAR", () => CourrierLrarAsync(v3, v2));
         if (Environment.GetCommandLineArgs().Contains("--lrar") || SeulementImprimeLrar) return Echecs.Count == 0 ? 0 : 1;

@@ -35,6 +35,7 @@ using static EditionsMoteurCheck.MaquetteBanc;
 //     ecrite rend SED-007 CA03 rouge) ; l'impression d'un autre agent ne se libere pas ;
 //   - l'agent sans les fonctions de RIG v2 : lirait ou ecrirait sans droit.
 // L'imprimante physique est SIMULEE (ImprimanteFichier) : chaque envoi est un PDF ecrit dans un dossier jetable, relu ici par PdfPig.
+// La vraie (ImprimanteWindows, lot 8 du plan-9ec7f16d) est jouee a la fin par VraieImprimante.cs, sur « Microsoft Print to PDF » SEULEMENT.
 // Il faut le SQL Server de developpement : « docker compose up -d ». Identifiants des jeux : 3 950 000 et plus.
 var echecs = new List<string>();
 var reussis = 0;
@@ -44,6 +45,7 @@ void Exiger(bool ok, string quoi)
     else { echecs.Add(quoi); Console.WriteLine("  ECHEC  " + quoi); }
 }
 
+if (args.Contains("--imprimante")) return await VraieImprimante.SeuleAsync(Exiger) && echecs.Count == 0 ? 0 : 1;
 try { await Banc.JouerAsync(Exiger); }
 catch (Exception e)
 {
@@ -54,7 +56,7 @@ Console.WriteLine();
 Console.WriteLine($"EditionsImpressionCheck : {reussis} controle(s) passe(s), {echecs.Count} echec(s).");
 return echecs.Count == 0 ? 0 : 1;
 
-internal static class Banc
+internal static partial class Banc
 {
     private const string Greffe = "9383", Agent = "banc.impression", Lecteur = "banc.lecteur", Autre = "autre.agent";
     private const int Demande = 3950501;
@@ -196,7 +198,7 @@ internal static class Banc
         return new Bases(commune, greffe);
     }
 
-    private static async Task<WebApplication> ServeurAsync(Bases b, string dossier)
+    private static async Task<WebApplication> ServeurAsync(Bases b, string dossier, string? mode = null)
     {
         var serveurBancs = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
         var authentification = new SqlConnectionStringBuilder(serveurBancs.ConnectionString);
@@ -208,6 +210,7 @@ internal static class Banc
             s.Configuration["ConnectionStrings:RigV3"] = b.Commune.Connexion;
             s.Configuration[CatalogueGreffes.CleAuthentification] = authentification.ConnectionString;
             s.Configuration[ImprimanteFichier.CleDossier] = dossier;
+            if (mode is not null) s.Configuration[ImprimanteWindows.CleMode] = mode;
         });
         await app.StartAsync();
         return app;
@@ -327,7 +330,11 @@ internal static class Banc
         await using var b = await PreparerAsync(RacineDepot());
         var dossier = Path.Combine(Path.GetTempPath(), "EdImpressionBanc-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dossier);
-        try { await JouerAsync(b, dossier, exiger); }
+        try
+        {
+            await JouerAsync(b, dossier, exiger);
+            await ImprimerPourDeVraiAsync(b, dossier, exiger);
+        }
         finally { if (Directory.Exists(dossier)) Directory.Delete(dossier, recursive: true); }
     }
 

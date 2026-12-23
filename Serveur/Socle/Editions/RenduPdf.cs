@@ -670,8 +670,13 @@ internal sealed class MiseEnPage
     {
         if (e.Type is "image") return e.Largeur;
         if (e.Texte.Length == 0) return 0;
+        if (CodeBarres(e) is { } code) return code.Modules * CodeBarre128.Mesures(e.P.Taille).Module;
         return Segments(e.Texte, e.P).Sum(s => _mesure.MeasureString(s.Texte, s.Fonte).Width);
     }
+
+    /// <summary>Les barres d'un mot ecrit dans la police du code-barres de La Poste, que le serveur n'a pas ; null pour tout autre texte.</summary>
+    private static (IReadOnlyList<(int Debut, int Largeur)> Barres, int Modules)? CodeBarres(Element e)
+        => e.P.Police.Equals(CodeBarre128.Police, StringComparison.OrdinalIgnoreCase) ? CodeBarre128.Lire(e.Texte) : null;
 
     /// <summary>Le texte en segments de police : les petites capitales ecrivent les minuscules en capitales a 80 %.</summary>
     private static IEnumerable<(string Texte, XFont Fonte)> Segments(string texte, ProprietesTexte p)
@@ -828,6 +833,12 @@ internal sealed class MiseEnPage
                     var brosse = new XSolidBrush(e.P.Couleur);
                     var by = ligneDeBase - (e.P.Position == 1 ? e.P.Taille * 0.33 : e.P.Position == -1 ? -e.P.Taille * 0.12 : 0);
                     var sx = px;
+                    if (CodeBarres(e) is { } code)
+                    {
+                        var (module, haut) = CodeBarre128.Mesures(e.P.Taille);
+                        foreach (var (debut, largeur) in code.Barres) g.DrawRectangle(brosse, px + debut * module, by - haut, largeur * module, haut);
+                        break;
+                    }
                     foreach (var (texte, fonte) in Segments(e.Texte, e.P))
                     {
                         g.DrawString(texte, fonte, brosse, sx, by, XStringFormats.BaseLineLeft);
@@ -888,9 +899,9 @@ internal sealed class MiseEnPage
         var total = grille.Sum();
         var decalage = alignement switch { "center" => (largeur - total) / 2, "right" or "end" => largeur - total, _ => retrait };
 
-        for (var i = 0; i < lignes.Count; i++)
+        var rangees = new List<(List<Cellule> Cellules, double Hauteur, bool Exacte)>();
+        foreach (var tr in lignes)
         {
-            var tr = lignes[i];
             var cellules = new List<Cellule>();
             var col = 0;
             foreach (var tc in tr.Elements(W + "tc"))
@@ -900,21 +911,49 @@ internal sealed class MiseEnPage
                 var gl = grille.Skip(col).Take(etendue).Sum();
                 col += etendue;
                 var tcPr = tc.Element(W + "tcPr");
-                var suite = tcPr?.Element(W + "vMerge") is { } vm && (string?)vm.Attribute(W + "val") is null or "continue";
+                var fusion = tcPr?.Element(W + "vMerge");
+                var suite = fusion is not null && (string?)fusion.Attribute(W + "val") is null or "continue";
                 var mg = Largeur(tcPr?.Element(W + "tcMar")?.Element(W + "left")) ?? margeG;
                 var md = Largeur(tcPr?.Element(W + "tcMar")?.Element(W + "right")) ?? margeD;
                 var contenu = suite ? [] : Blocs(tc.Elements(), Math.Max(5, gl - mg - md), partie, champ).ToList();
                 cellules.Add(new Cellule(gx, gl, mg, contenu, (string?)tcPr?.Element(W + "vAlign")?.Attribute(W + "val") ?? "top",
-                                         tcPr?.Element(W + "tcBorders"), suite));
+                                         tcPr?.Element(W + "tcBorders"), suite, fusion is not null && !suite));
             }
-            var hauteur = cellules.Select(c => Boite(c.Contenu)).DefaultIfEmpty(0).Max() + margeH + margeB;
+            // Une cellule fusionnee vers le bas ne grandit pas sa premiere ligne : elle occupe aussi les suivantes (plus bas).
+            var hauteur = cellules.Where(c => !c.Fusion).Select(c => Boite(c.Contenu)).DefaultIfEmpty(0).Max() + margeH + margeB;
+            var exacte = false;
             if (tr.Element(W + "trPr")?.Element(W + "trHeight") is { } th)
             {
                 var hr = PaquetWord.Twips((string?)th.Attribute(W + "val"));
-                hauteur = (string?)th.Attribute(W + "hRule") == "exact" ? hr : Math.Max(hauteur, hr);
+                exacte = (string?)th.Attribute(W + "hRule") == "exact";
+                hauteur = exacte ? hr : Math.Max(hauteur, hr);
             }
+            rangees.Add((cellules, hauteur, exacte));
+        }
+        // fix-ok: l'imprime 3801_JLRAR sortait une seconde page blanche (23/12/2026) -- une adresse fusionnee sur trois lignes de 17, 67 et 34 points
+        // agrandissait la premiere. Son contenu se compte sur toutes ses lignes ; ce qui manque s'ajoute a la derniere, comme Word.
+        double Occupee(int ligne, Cellule c)
+        {
+            var somme = rangees[ligne].Hauteur;
+            for (var j = ligne + 1; j < rangees.Count && Continue(j, c); j++) somme += rangees[j].Hauteur;
+            return somme;
+        }
+        bool Continue(int ligne, Cellule c) => rangees[ligne].Cellules.Any(x => x.Suite && Math.Abs(x.Gx - c.Gx) < 0.5);
+        for (var i = 0; i < rangees.Count; i++)
+            foreach (var c in rangees[i].Cellules.Where(c => c.Fusion))
+            {
+                var manque = Boite(c.Contenu) + margeH + margeB - Occupee(i, c);
+                var fin = i;
+                while (fin + 1 < rangees.Count && Continue(fin + 1, c)) fin++;
+                if (manque > 0 && !rangees[fin].Exacte) rangees[fin] = rangees[fin] with { Hauteur = rangees[fin].Hauteur + manque };
+            }
+
+        for (var i = 0; i < rangees.Count; i++)
+        {
+            var (cellules, hauteur, _) = rangees[i];
+            var occupees = cellules.Select(c => c.Fusion ? Occupee(i, c) : hauteur).ToArray();
             var premiere = i == 0;
-            var derniere = i == lignes.Count - 1;
+            var derniere = i == rangees.Count - 1;
             var h = hauteur;
             var mh = margeH;
             yield return new Morceau(h, 0, 0, false, (g, x, y, pag) =>
@@ -924,7 +963,7 @@ internal sealed class MiseEnPage
                 {
                     var c = cellules[k];
                     var hc = Boite(c.Contenu);
-                    var dy = c.AlignV switch { "center" => (h - hc) / 2, "bottom" => h - hc, _ => mh };
+                    var dy = c.AlignV switch { "center" => (occupees[k] - hc) / 2, "bottom" => occupees[k] - hc, _ => mh };
                     if (!c.Suite) DessinerBoite(g, c.Contenu, x0 + c.Gx + c.MargeG, y + Math.Max(0, dy), pag);
                     // Les bordures : celles du tableau (exterieures et interieures), remplacees par celles de la cellule.
                     var gx = x0 + c.Gx;
@@ -942,8 +981,9 @@ internal sealed class MiseEnPage
         }
     }
 
-    /// <summary>Une cellule posee : son bord gauche et sa largeur dans la grille, sa marge gauche, son contenu.</summary>
-    private sealed record Cellule(double Gx, double Gl, double MargeG, List<Morceau> Contenu, string AlignV, XElement? Bords, bool Suite);
+    /// <summary>Une cellule posee : son bord gauche et sa largeur dans la grille, sa marge gauche, son contenu ; <c>Fusion</c> : la
+    /// premiere d'une fusion verticale, <c>Suite</c> : une des suivantes.</summary>
+    private sealed record Cellule(double Gx, double Gl, double MargeG, List<Morceau> Contenu, string AlignV, XElement? Bords, bool Suite, bool Fusion);
 
     private static int Etendue(XElement tc)
         => int.TryParse((string?)tc.Element(W + "tcPr")?.Element(W + "gridSpan")?.Attribute(W + "val"), out var n) && n > 0 ? n : 1;
