@@ -468,7 +468,6 @@ static class Refonte
         ["rcs.TypeEvenementRegistre.EstNotifieAuPrincipal"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
         ["rcs.TypeEvenementRegistre.EstNotifieAuSecondaire"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
         ["rcs.TypeEvenementRegistre.RubriqueBodaccB1"] = "la rubrique BODACC d'une société commerciale, à côté des trois autres rubriques de l'événement que l'annonce lit déjà",
-        ["soc.LigneSupprimee.IdLigne"] = "le numero qu'avait la ligne supprimee, sa cle metier (modele-cible.md § 4.18) : pour la retrouver depuis un journal ou un lien reste en texte",
         ["soc.FamilleJournal.Libelle"] = "le nom lisible de la famille, écrit par les migrations pour qui relit le journal en base",
         ["soc.FamilleJournal.Facturation"] = "lue par la contrainte CK_FamilleJournal_Facturation : une famille de facturation se garde six ans au moins",
         ["sed.Purge.DebutUtc"] = "l'instant universel du début de la purge, posé par la base (DEFAULT SYSUTCDATETIME()) à côté de l'heure locale du greffe : trace qui ordonne les purges de greffes de fuseaux différents (SED-016)",
