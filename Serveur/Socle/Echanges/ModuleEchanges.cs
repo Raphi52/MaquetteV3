@@ -46,6 +46,29 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<ReceptionSiteWeb>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<ReceptionSiteWeb>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<ReceptionSiteWeb>());
+        // Les avocats, RPVA / RPJC (lot 17 du plan-9ec7f16d, AvocatsRpva.cs).
+        services.AddSingleton<EchangeAvocats>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeAvocats>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeAvocats>());
+        // Les saisines du Tribunal digital (lot 17 du plan-9ec7f16d, TribunalDigital.cs).
+        services.AddSingleton<EchangeTribunalDigital>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeTribunalDigital>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeTribunalDigital>());
+        // Les annonces legales des procedures (lot 17 du plan-9ec7f16d, AnnoncesLegales.cs).
+        services.AddSingleton<EchangeAnnoncesLegales>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeAnnoncesLegales>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeAnnoncesLegales>());
+        // Les interdits de gerer et le casier judiciaire (lot 17 du plan-9ec7f16d, InterditsDeGerer.cs, CasierJudiciaireNational.cs).
+        services.AddSingleton<IConnecteurFnig, Fnig.ConnecteurFnig>();
+        services.AddSingleton<EchangeFnig>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeFnig>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeFnig>());
+        services.AddSingleton<EchangeInterdictionsEchues>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeInterdictionsEchues>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeInterdictionsEchues>());
+        services.AddSingleton<EchangeCasierJudiciaire>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeCasierJudiciaire>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeCasierJudiciaire>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }

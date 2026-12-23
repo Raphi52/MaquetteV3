@@ -29,6 +29,12 @@
     <Compile Include="Inpi.cs" />
     <Compile Include="Infogreffe.cs" />
     <Compile Include="InfogreffeKbis.cs" />
+    <Compile Include="Judiciaire.cs" />
+    <Compile Include="JudiciaireTribunal.cs" />
+    <Compile Include="JudiciaireAnnonces.cs" />
+    <Compile Include="JudiciaireInterdits.cs" />
+    <Compile Include="JudiciaireAcceptation.cs" />
+    <Compile Include="JudiciaireDepot.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
