@@ -234,14 +234,22 @@ internal static partial class FluxEditionsRcs
         return true;
     }
 
-    /// <summary>La designation d'un dossier (DossierRCS.Designation) ou d'un non-inscrit (NonInscrit.Designation) : la denomination d'une societe, le nom et les prenoms d'une personne.</summary>
+    /// <summary>La designation d'un dossier (DossierRCS.Designation, donc DesignationAvecCivilite : Divers\Metier.cs:326-350) ou d'un non-inscrit (NonInscrit.Designation, NonInscrit.cs:288) : la denomination d'une
+    /// societe ; pour une personne, sa civilite (abregee pour un dossier, son code pour un non-inscrit), son nom d'usage, son prenom, et « né(e) » suivi du patronyme s'il differe.</summary>
     internal static async Task<string> DesignationAsync(SqlConnection cn, SqlTransaction? tx, int? dossier, int? nonInscrit, CancellationToken ct)
     {
+        const string ne = "CASE WHEN c.EstSexeMasculin = 1 THEN N' né ' WHEN c.EstSexeFeminin = 1 THEN N' née ' ELSE N' né(e) ' END";
         await using var cmd = new SqlCommand(nonInscrit is not null
-            ? "SELECT TOP (1) COALESCE(NULLIF(RTRIM(NINSC_DENOMINATION), ''), RTRIM(CONCAT(NINSC_PATRONYME, ' ', NINSC_PRENOMS))) FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = @i"
-            : """
-              SELECT TOP (1) COALESCE(NULLIF(RTRIM(CONVERT(nvarchar(max), pm.INSPM_DENOMINATION_USAGE)), ''), RTRIM(CONCAT(ISNULL(NULLIF(pp.INSPP_NOM_USAGE, ''), pp.INSPP_PATRONYME), ' ', pp.INSPP_PRENOMS_ETAT_CIVIL)))
-              FROM rcs.Dossier AS d LEFT JOIN v2.INSCRIT_PM AS pm ON pm.INSPM_ID_DSRCS = d.Id LEFT JOIN v2.INSCRIT_PP AS pp ON pp.INSPP_ID_DSRCS = d.Id WHERE d.Id = @i
+            ? $"""
+              SELECT TOP (1) CASE WHEN n.NINSC_PM = 1 THEN n.NINSC_DENOMINATION
+                          ELSE CONCAT(n.NINSC_CIVILITE, ' ', n.NINSC_NOM_USAGE, ' ', n.NINSC_PRENOMS, CASE WHEN ISNULL(n.NINSC_PATRONYME, '') <> ISNULL(n.NINSC_NOM_USAGE, '') THEN CONCAT({ne}, n.NINSC_PATRONYME) END) END
+              FROM v2.NON_INSCRIT AS n LEFT JOIN ref.Civilite AS c ON c.Code = n.NINSC_CIVILITE WHERE n.NINSC_ID_NINSC = @i
+              """
+            : $"""
+              SELECT TOP (1) COALESCE(NULLIF(RTRIM(CONVERT(nvarchar(max), pm.INSPM_DENOMINATION_USAGE)), ''),
+                          CONCAT(c.LibelleAbrege + ' ', COALESCE(NULLIF(pp.INSPP_NOM_USAGE, ''), pp.INSPP_PATRONYME), ' ', COALESCE(NULLIF(pp.INSPP_PRENOM_USAGE, ''), pp.INSPP_PRENOMS_ETAT_CIVIL),
+                                 CASE WHEN NULLIF(pp.INSPP_NOM_USAGE, '') <> NULLIF(pp.INSPP_PATRONYME, '') THEN CONCAT({ne}, pp.INSPP_PATRONYME) END))
+              FROM rcs.Dossier AS d LEFT JOIN v2.INSCRIT_PM AS pm ON pm.INSPM_ID_DSRCS = d.Id LEFT JOIN v2.INSCRIT_PP AS pp ON pp.INSPP_ID_DSRCS = d.Id LEFT JOIN ref.Civilite AS c ON c.Code = pp.INSPP_CIVILITE WHERE d.Id = @i
               """, cn, tx);
         cmd.Parameters.AddWithValue("@i", (object?)(nonInscrit ?? dossier) ?? DBNull.Value);
         return FluxModelesHtml.Texte(await cmd.ExecuteScalarAsync(ct)).Trim();

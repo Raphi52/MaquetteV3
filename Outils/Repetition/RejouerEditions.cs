@@ -20,7 +20,8 @@ internal static partial class RejouerFormalite
     /// <summary>Ce que l'impression pose apres le geste sur une ligne d'edition et son lot, et les drapeaux du poste.</summary>
     private const string SansImpression = "LGEDT_CODE_MODELE_DOC, LGEDT_TRANSMISSION, LGEDT_NUM_ORDRE, LGEDT_NOMBRE, LGEDT_DIFFERE, LGEDT_SCEAU, LGEDT_RECTO_VERSO, LGEDT_IMP_BAC, LGEDT_REGLE_DESTINATAIRE, LGEDT_CERTIFICAT_ELECTRONIQUE, LGEDT_EST_PDF";
 
-    private static readonly Table LignesPosees = Meme("LIGNE_EDITION", "LGEDT_ID_DMND = @d", "LGEDT_NUM_ORDRE") with
+    // Des proprietes, pas des champs : l'ordre d'initialisation d'une classe « partial » suit celui des fichiers, et celui-ci passe avant RejouerFormalite.cs, dont il lit les tables.
+    private static Table LignesPosees => Meme("LIGNE_EDITION", "LGEDT_ID_DMND = @d", "LGEDT_NUM_ORDRE") with
     {
         V2 = SansImpression + " FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d", V3 = SansImpression + " FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d",
     };
@@ -29,7 +30,7 @@ internal static partial class RejouerFormalite
     private static string DestinataireEtFile(string s) => $"i.*, (SELECT f.FLEDT_NOM_RIG FROM {s}.TRAITEMENT_EDITION AS t JOIN {s}.FILE_EDITION AS f ON f.FLEDT_ID_FLEDT = t.TRTED_ID_FLEDT WHERE t.TRTED_ID_TRTED = i.INFDS_ID_TRTED) AS NOM_FILE "
         + $"FROM {s}.INFO_DESTINATAIRE AS i WHERE i.INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM {s}.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d)";
 
-    private static readonly Table[] TablesEdition =
+    private static Table[] TablesEdition =>
     [
         Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
         // Ce que la demande vise : la comparaison des lignes ecarte les identifiants.
@@ -49,14 +50,14 @@ internal static partial class RejouerFormalite
     private static string Registre_(string s, string rattachees) => $"r.RGAUT_TYPE_REGISTRE, r.RGAUT_ETAT_REGISTRE, r.RGAUT_MIN AS PREMIER, r.RGAUT_MAX AS DERNIER, CONVERT(varchar(30), r.RGAUT_DATE_MIN, 121) AS DEBUT, CONVERT(varchar(30), r.RGAUT_DATE_MAX, 121) AS FIN, "
         + $"LEN(r.RGAUT_NUM_REGISTRE) AS LONGUEUR_NUMERO, ({rattachees}) AS FORMALITES FROM {s}.REGISTRE_AUTHENTIQUE AS r WHERE r.RGAUT_ID_LGEDT IN (SELECT LGEDT_ID_LGEDT FROM {s}.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d)";
 
-    private static readonly Table[] TablesRegistre =
+    private static Table[] TablesRegistre =>
     [
         .. TablesEdition, Collection(),
         new("REGISTRE_AUTHENTIQUE", Registre_("dbo", "SELECT COUNT(*) FROM dbo.INSCRIPTION_RCS WHERE INSRC_ID_RGAUT = r.RGAUT_ID_RGAUT"), Registre_("v2", "SELECT COUNT(*) FROM rcs.InscriptionRegistre WHERE IdRegistreAuthentique = r.RGAUT_ID_RGAUT"), "PREMIER"),
     ];
 
     /// <summary>Le processus : l'ecran V3 qui le fait, son droit, ses tables.</summary>
-    private static readonly Dictionary<string, (string Ecran, string Droit, Table[] Tables)> Editions = new()
+    private static Dictionary<string, (string Ecran, string Droit, Table[] Tables)> Editions => new()
     {
         ["REGR"] = ("PROC_REGR", "REGR", TablesRegistre), ["BODCP"] = ("PROC_BODCP", "BODCP", TablesEdition), ["LBODCP"] = ("PROC_BODCP", "BODCP", TablesEdition), ["TRCJNRET"] = ("PROC_TRCJNRET", "TRCJNRET", TablesEdition),
     };
@@ -168,8 +169,15 @@ internal static partial class RejouerFormalite
               WHERE b.DMND_CODE_PROSS = 'BODCP' AND b.DMND_NOM_UTILISATEUR = @u AND b.DMND_DATE_CREATION BETWEEN @j AND DATEADD(second, 120, @j) ORDER BY b.DMND_ID_DMND
               """, code == "BODCP" ? [("@a", d["DMND_ID_ACTRC"])] : [("@u", d["DMND_NOM_UTILISATEUR"]), ("@j", d["DMND_DATE_CREATION"])]);
         if (annonces.Count == 0) { sortie.WriteLine("  aucune annonce retrouvee"); return null; }
-        // Le certificat de RIG v2 mis de cote : son adresse ne doit pas servir de source au notre.
-        foreach (var a in annonces) await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_ID_ACTRC = NULL WHERE DMND_CODE_PROSS = 'BODCP' AND DMND_ID_ACTRC = @a", ("@a", a["a"]));
+        foreach (var a in annonces)
+        {
+            // Ce qui a suivi le certificat de RIG v2, lui compris, mis de cote : son adresse ne doit pas servir de source au notre ; un certificat anterieur, lui, en est une pour RIG v2 aussi.
+            await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_ID_ACTRC = NULL WHERE DMND_ID_DMND >= @d AND DMND_ID_ACTRC = @a", ("@d", d["DMND_ID_DMND"]), ("@a", a["a"]));
+            // Les demandes d'edition de la formalite et leur destinataire, que la copie du jeu n'a pas : l'adresse du certificat s'y lit.
+            const string editions = "DMNED_ID_DMND IN (SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_ID_ACTRC = @a AND DMND_ID_DMND < @d)";
+            await ApporterAsync(v2, v3, "INFO_DESTINATAIRE", "INFDS_ID_INFDS", $"INFDS_ID_INFDS IN (SELECT DMNED_ID_INFDS FROM dbo.DEMANDE_EDITION WHERE {editions})", ("@a", a["a"]), ("@d", d["DMND_ID_DMND"]));
+            await ApporterAsync(v2, v3, "DEMANDE_EDITION", "DMNED_ID_DMNED", editions, ("@a", a["a"]), ("@d", d["DMND_ID_DMND"]));
+        }
         return new GesteEcran(TypeGeste.Agir, [.. annonces.Select(a => T(a, "i"))], new Dictionary<string, string>()) { Nom = code == "BODCP" ? "Éditer les certificats" : "Éditer la liste" };
     }
 
