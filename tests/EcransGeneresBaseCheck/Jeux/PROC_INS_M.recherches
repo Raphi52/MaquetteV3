@@ -1,0 +1,25 @@
+# Les criteres de RIG v2 (EdiImChargerLot.sql). Une recherche trouve aussi un lot facture, sans recocher son etat ; « État du lot » la restreint.
+critere: N° lot = E9005 ; E9001
+lignes:
+E9001 · BAILLEUR DU BANC | 02/06/2025 · Plusieurs types · 4 à traiter · 0 acceptée · 0 rejetée | Lots d'inscriptions | AFaire | []
+E9005 · BAILLEUR DU BANC | 05/06/2025 · Crédit bail · 0 à traiter · 1 acceptée · 0 rejetée · facture 25-009005 | Lots d'inscriptions | Facture | []
+---
+# Le meme SIREN partout, mais un seul lot facture.
+critere: SIREN débiteur = 511 010 301
+critere: État du lot = Facturé
+lignes:
+E9005 · BAILLEUR DU BANC | 05/06/2025 · Crédit bail · 0 à traiter · 1 acceptée · 0 rejetée · facture 25-009005 | Lots d'inscriptions | Facture | []
+---
+critere: N° inscription = 9110
+lignes:
+E9006 · BAILLEUR DU BANC | 06/06/2025 · Crédit bail · 0 à traiter · 0 acceptée · 1 rejetée | Lots d'inscriptions | Validee | []
+---
+critere: Date d'arrivée à partir du = 2025-06-04
+critere: Date d'arrivée jusqu'au = 2025-06-05
+lignes:
+E9004 · BAILLEUR DU BANC | 04/06/2025 · Crédit bail · 0 à traiter · 2 acceptées · 0 rejetée | Lots d'inscriptions | Validee | []
+E9005 · BAILLEUR DU BANC | 05/06/2025 · Crédit bail · 0 à traiter · 1 acceptée · 0 rejetée · facture 25-009005 | Lots d'inscriptions | Facture | []
+---
+# Jumeau : un texte que rien ne porte.
+texte: AUCUN LOT DU BANC
+lignes:

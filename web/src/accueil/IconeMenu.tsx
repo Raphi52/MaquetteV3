@@ -163,6 +163,7 @@ export const ICONE_OPERATION: Readonly<Record<string, NomIcone>> = {
   'Décisions': 'marteau',
   'Procédures collectives': 'bouee',
   'Injonctions de payer': 'billet',
+  'Endettement': 'cadenas',
   'Suivis': 'pouls',
   'Tarifs': 'etiquette',
   'Expresso': 'tasse',
@@ -278,7 +279,12 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_IPE: 'feuille-plus',
   PROC_SURVIP: 'sablier',
   PROC_IPSUIVI: 'bouclier-coche',
+  // Endettement
   PROC_CINS: 'livre-ouvert',
+  PROC_INS_M: 'liste-cochee',
+  PROC_RADINS: 'feuille-barree',
+  PROC_REN: 'calendrier-jours',
+  PROC_XINS: 'crayon-ligne',
   // Suivis
   PROC_SDEMATJUD: 'journal',
   PROC_VNOTIF: 'echange',

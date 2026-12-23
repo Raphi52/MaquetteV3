@@ -65,9 +65,12 @@ sous SOC-002, la vérification d'un droit). `SOC-020` n'est pas pris : il désig
 |---|---|
 | `PROC_BODACCGESTION` | Expresso, clé `BODACC` (`frmLeft.frm:953` et `:1320`) : droit du seul menu d'Expresso ; `BODACC` n'est pas au menu de RIG v2 |
 | `PROC_EDI_MOF` | `MOF`, `ROF` | menu V2 (RIG_DEV) |
+| `PROC_INS_M` | `INS_M` | menu |
 | `PROC_MOF` | `MOF` | menu V2 (RIG_DEV) |
 | `PROC_MOULINETTEPC` | Expresso, clé `MOULINETTEPC` (`frmLeft.frm:977`) : ni au menu de RIG v2, ni au menu d'Expresso (aucun `AjouterMenu`) |
 | `PROC_RADIATION` | `RA1`, `RB1`, `RB2`, `RD1`, `RADAC` | menu V2 (RIG_DEV) |
+| `PROC_RADINS` | `RAD_INS` | `RIG\DLL\Processus\Inscriptions\PROC_RADINS\PROC_RADINS.Designer.cs:119` |
+| `PROC_REN` | `REN` | `RIG\DLL\Processus\Inscriptions\PROC_REN\PROC_REN.Designer.cs:121` |
 | `PROC_ROF` | `ROF`, `RY` | menu V2 (RIG_DEV) |
 | `PROC_VERIFBASE` | Expresso, clé `VERIFBASE` (`frmLeft.frm:633`) : ni au menu de RIG v2, ni au menu d'Expresso |
 
@@ -270,3 +273,4 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_XACTION` | `XACTION` | menu V2 (RIG_DEV) |
 | `PROC_XAFF` | `XAFF` | `RIG\DLL\Processus\PROC_XAFF\PROC_XAFF.Designer.cs:269` |
 | `PROC_XEX` | `XEX` | `RIG\DLL\Processus\PROC_XEX\PROC_XEX.Designer.cs:56` |
+| `PROC_XINS` | `XINS` | `RIG\DLL\Processus\Inscriptions\PROC_XINS\PROC_XINS.Designer.cs:95` |

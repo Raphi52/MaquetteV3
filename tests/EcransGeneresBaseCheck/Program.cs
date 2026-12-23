@@ -817,8 +817,12 @@ if (string.IsNullOrEmpty(gardeAvant) && Environment.GetEnvironmentVariable("RIGV
 // fix-ok: mesure au banc du 04/12/2026 -- 23 echecs de numeros dans IMMAT, INTEGCREANCE, IPE, IPSUIVI et MESIN quand la citation facturee
 // etait jouee dans Jeux/PROC_GCONV.gestes ; la meme, jouee ici apres les autres, ne decale rien.
 var dossierApres = Path.Combine(dossierJeux, "Apres");
+// MISE AU POINT (lot 11 du plan-9ec7f16d) : RIGV3_BANC_SEUL=PROC_A,PROC_B ne joue que les gestes de ces ecrans, puis s'arrete en code 3 : jamais
+// un vert du banc (les numeros des autres jeux ne sont pas controles), mais quelques minutes au lieu de la suite entiere.
+var seuls = (Environment.GetEnvironmentVariable("RIGV3_BANC_SEUL") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(StringComparer.Ordinal)
-             .Concat(Directory.Exists(dossierApres) ? Directory.GetFiles(dossierApres, "*.gestes").Order(StringComparer.Ordinal) : []))
+             .Concat(Directory.Exists(dossierApres) ? Directory.GetFiles(dossierApres, "*.gestes").Order(StringComparer.Ordinal) : [])
+             .Where(f => seuls.Length == 0 || seuls.Contains(Path.GetFileNameWithoutExtension(f))))
 {
     var code = Path.GetFileNameWithoutExtension(fichier);
     // RIGV3_BANC_GARDER_AVANT (lot 29, 07/12/2026) : les gestes de ce jeu ne sont PAS joues ; la base est gardee ici, comme plus haut. Une
@@ -1016,6 +1020,11 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             Exiger(lue == attendue, $"{quoi} : controle « {sql} » = {attendue} (lu : {lue})");
         }
     }
+}
+if (seuls.Length > 0)
+{
+    Console.WriteLine($"MISE AU POINT : seuls les gestes de {string.Join(", ", seuls)} sont joues, {echecs.Count} echec(s) -- pas un vert du banc.");
+    return 3;
 }
 
 // fix-ok: extension, pas un correctif (lot 18 du plan-0b5d53ce, 04/12/2026) -- cause mesuree : aucun banc ne prouvait l'acheminement vers COMMUN_RIG ;

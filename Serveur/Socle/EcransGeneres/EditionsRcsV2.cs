@@ -117,6 +117,9 @@ internal static class EditionsRcsV2
         /// <summary>DMNED_TYPE_DESTINATAIRE pose par la procedure : « ENTITE » pour le bordereau de numerisation d'une inscription (document
         /// interne, mesure dans RIG_DEV le 03/12/2026 : 1 838 sur 1 838 depuis 2025) ; null : la regle d'avant (LIBRE avec un destinataire).</summary>
         public string? TypeDestinataire { get; init; }
+
+        /// <summary>Des colonnes DMNED_* que la procédure pose elle-même, par-dessus celles du paramètre (les demandes sur une inscription : DemandeInscriptionV2). Null : aucune.</summary>
+        public IReadOnlyDictionary<string, object?>? Colonnes { get; init; }
     }
 
     /// <summary>La source d'une edition posee par la procedure : l'entite et son identifiant (null, null : aucune).</summary>
@@ -354,6 +357,7 @@ internal static class EditionsRcsV2
             }
             else autres["DMNED_DESIGNATION_DESTINATAIRE"] = DocumentInterne;
             if (p.TypeDestinataire is { } typeDestinataire) autres["DMNED_TYPE_DESTINATAIRE"] = typeDestinataire;
+            foreach (var (colonne, valeur) in p.Colonnes ?? new Dictionary<string, object?>()) autres[colonne] = valeur;
             var libelle = p.LibelleDocument ?? e.Libelle;
             // Le numero de recommande d'une edition qui emporte sa lettre, tire a sa creation si son parametre porte NUMLRAR (NumeroLrarAsync).
             var numeroLrar = p.LettreRecommandee is not null && e.NumeroLrar ? await NumeroLrarAsync(geste, ct) : null;
