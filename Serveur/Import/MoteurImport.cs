@@ -21,9 +21,9 @@ public sealed record OptionsImport(string ConnexionV2, string ConnexionV3)
     /// retirees puis reecrites, dans la meme transaction que les domaines lies : un ecart rend l'ancien import intact). Sans elle, il est refuse.</summary>
     public bool Refaire { get; init; }
 
-    /// <summary>Pour les bases de dev en place (donnees-dev.ps1) : les domaines deja importes sont SAUTES au lieu d'etre refuses, et sans
-    /// domaine nouveau rien n'est fait ni journalise. Un domaine importe qui declare des tables nouvelles (migre par sous-domaines) recoit
-    /// celles-la seules.</summary>
+    /// <summary>Pour les bases de dev en place (donnees-dev.ps1) : les domaines deja importes sont SAUTES au lieu d'etre refuses, et sans rien de
+    /// nouveau rien n'est fait ni journalise. Un domaine importe recoit ses tables nouvelles (migre par sous-domaines), et ses tables deja importees les
+    /// lignes que la V2 a en plus (<see cref="LignesEnPlace"/>) ; aucune ligne en place n'est reecrite ni retiree.</summary>
     public bool SeulementNouveaux { get; init; }
 
     /// <summary>Les regles ; null : celles du serveur (<see cref="DomainesImport.Decouvrir"/>).</summary>
@@ -45,7 +45,8 @@ public sealed record OptionsImport(string ConnexionV2, string ConnexionV3)
 ///  2. Le journal (imp.Import, IMP-001) est ouvert sous le verrou de la base V3 (un import a la fois). Un domaine deja importe est REFUSE,
 ///     sauf <see cref="OptionsImport.Refaire"/> (demande explicite) ; une base V3 qui a deja recu une autre base V2 aussi. Un domaine
 ///     importe qui declare depuis des tables nouvelles, ou une SOURCE de plus pour une table deja remplie (rcs.Adresse recoit les adresses de
-///     plusieurs domaines), importe celles-la seules (imp.ImportTable).
+///     plusieurs domaines), importe celles-la seules (imp.ImportTable). Une base de dev dont la copie V2 a recu des lignes depuis les recoit aussi, dans la
+///     meme transaction et avant les tables qui les visent (<see cref="LignesEnPlace"/>, lot 25).
 ///  3. Un instantane de la base V2 (Serveur/Recopie/Instantane.cs) : tout est lu dans cet etat fige, sans bloquer la V2.
 ///  4. Les catalogues des deux bases jugent chaque table neuve AVANT toute ecriture : presente (sa migration jouee), une colonne IdV2 tenue par
 ///     un index unique (regles.md R9 ; une liste de codes n'a que son Code), un identifiant automatique (R13), une somme declaree pour chaque
@@ -91,7 +92,7 @@ public static class MoteurImport
             return Rapport("Refuse", "la base V3 n'a pas les migrations IMP-001_journal-import et IMP-002_correspondance : lancer Base\\RigV3.Migrations sur elle d'abord");
 
         var demandes = (o.Domaines ?? declares).Select(d => d.Trim().ToLowerInvariant()).Where(d => d.Length > 0).Distinct().ToList();
-        await using var verrou = await VerrouAsync(o.ConnexionV3, ct);
+        await using var verrou = await VerrouAsync(o, ct);
         if (verrou is not null)
         {
             await JournalImport.CloreLesPerdusAsync(o.ConnexionV3, ct);
@@ -102,10 +103,22 @@ public static class MoteurImport
         // importe » : ses tables nouvelles seules sont importees, les autres restent telles quelles (sauf --refaire, qui les refait toutes).
         var tablesImportees = await JournalImport.TablesImporteesAsync(o.ConnexionV3, ct);
         bool Importe(string d) => importes.Any(i => i.Domaine == d);
-        bool Complet(string d) => Importe(d) && regles.Where(r => r.Domaine == d).All(r => tablesImportees.Contains(r.Table.Nom));
+        bool DejaImportee(RegleImport r) => Importe(r.Domaine) && tablesImportees.ContainsKey(r.Table.Nom);
+        bool Complet(string d) => Importe(d) && regles.Where(r => r.Domaine == d).All(DejaImportee);
+        var enPlace = regles.Where(r => DejaImportee(r) && !(o.Refaire && demandes.Contains(r.Domaine))).ToList();
+        Dictionary<RegleImport, int> aCompleter = [];
         if (o.SeulementNouveaux && !o.ControleSeul && verrou is not null)
         {
-            demandes = [.. demandes.Where(d => !Complet(d))];
+            // Sur la base V2 elle-meme, sans instantane ni journal : le plus souvent il n'y a rien de nouveau.
+            if (fautes.Count == 0)
+            {
+                await using var vivante = new SqlConnection(o.ConnexionV2);
+                await vivante.OpenAsync(ct);
+                await LignesEnPlace.PreparerAsync(vivante, o.ConnexionV3, enPlace, ct);
+                var tables3 = await CatalogueImport.LireAsync(o.ConnexionV3, enPlace.Select(r => r.Table.Cible), ct);
+                aCompleter = await LignesEnPlace.ACompleterAsync(vivante, o.ConnexionV3, enPlace.Where(r => demandes.Contains(r.Domaine)), tables3, tablesImportees, ct);
+            }
+            demandes = [.. demandes.Where(d => !Complet(d) || aCompleter.Keys.Any(r => r.Domaine == d))];
             if (demandes.Count == 0)
                 return Rapport("Fini", declares.Count == 0 ? "aucun domaine declare : rien a importer"
                                                           : $"rien de nouveau : domaine(s) {string.Join(", ", declares)} deja importe(s)");
@@ -125,6 +138,7 @@ public static class MoteurImport
             await journal.InstantaneAsync(instantane.Nom, instantane.Le, ct);
             await using var lecture = new SqlConnection(instantane.Connexion);
             await lecture.OpenAsync(ct);
+            await LignesEnPlace.PreparerAsync(lecture, o.ConnexionV3, enPlace, ct);
             apercu = await ApercuAsync(lecture, ct);
             journal.Dire("base V2", $"{baseV2} : {apercu.Tables} tables, {apercu.Lignes} lignes ; domaines declares : " +
                                     (declares.Count == 0 ? "aucun" : string.Join(", ", declares)));
@@ -141,9 +155,15 @@ public static class MoteurImport
                 catalogue[r.Table.Cible] = catalogue[r.Table.Cible] with { CodesAjoutes = await CodesAjoutesV2.LireAsync(lecture, r.Table.Origine!, ct) };
 
             var selection = regles.Where(r => demandes.Contains(r.Domaine)
-                                              && (o.Refaire || o.ControleSeul || !Importe(r.Domaine) || !tablesImportees.Contains(r.Table.Nom))).ToList();
-            foreach (var d in demandes.Where(d => !o.Refaire && !o.ControleSeul && Importe(d) && !Complet(d)))
-                journal.Dire("domaine", $"{d} deja importe : ses tables nouvelles seules ({string.Join(", ", selection.Where(r => r.Domaine == d).Select(r => r.Table.Nom))})");
+                                              && (o.Refaire || o.ControleSeul || !DejaImportee(r) || aCompleter.ContainsKey(r))).ToList();
+            foreach (var d in demandes.Where(d => !o.Refaire && !o.ControleSeul && Importe(d)))
+            {
+                var siennes = selection.Where(r => r.Domaine == d).ToList();
+                var nouvelles = siennes.Where(r => !aCompleter.ContainsKey(r)).Select(r => r.Table.Nom).ToList();
+                if (nouvelles.Count > 0) journal.Dire("domaine", $"{d} deja importe : ses tables nouvelles seules ({string.Join(", ", nouvelles)})");
+                if (nouvelles.Count < siennes.Count)
+                    journal.Dire("complement", $"{d} : la V2 a des lignes de plus depuis l'import, elles s'ajoutent ({string.Join(", ", siennes.Where(aCompleter.ContainsKey).Select(r => $"{r.Table.Nom} +{aCompleter[r]}"))})");
+            }
             refus.AddRange(Verifier(selection, catalogue, catalogueV2));
             var sources = refus.Count == 0 ? await SourcesAsync(lecture, selection, catalogue, refus, ct) : [];
             var plan = refus.Count == 0 ? Ordonner(selection, regles, catalogue, sources, o.Refaire, refus) : [];
@@ -162,20 +182,20 @@ public static class MoteurImport
                                            where domaineDe.TryGetValue(k.Visee, out var e) && demandes.Contains(e)
                                            select (r, k))
                         refus.Add($"--refaire {domaineDe[k.Visee]} : le domaine {r.Domaine}, deja importe, le vise ({r.Table.Cible}.{k.Colonne} -> {k.Visee}) : refaire les deux ensemble (--domaines {string.Join(",", demandes.Append(r.Domaine))})");
-                foreach (var d in demandes.Where(d => !o.Refaire && Complet(d)))
+                foreach (var d in demandes.Where(d => !o.Refaire && !o.SeulementNouveaux && Complet(d)))
                     if (importes.Last(i => i.Domaine == d) is var deja)
                         refus.Add($"le domaine {d} est deja importe dans cette base V3 (import {deja.IdImport} du {deja.Fin:yyyy-MM-dd HH:mm}, depuis {deja.BaseV2}) : " +
                                   "--refaire pour le remplacer (demande explicite)");
                 foreach (var autre in importes.Select(i => i.BaseV2).Where(b => !string.Equals(b, baseV2, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase))
                     refus.Add($"cette base V3 a deja recu la base V2 {autre} (domaines {string.Join(", ", importes.Where(i => i.BaseV2 == autre).Select(i => i.Domaine).Distinct())}) : " +
                               "une base V3 recoit un seul greffe ; repartir d'une base V3 neuve");
-                if (!o.Refaire) refus.AddRange(await LignesEnPlaceAsync(o.ConnexionV3, selection, catalogue, ct));
+                if (!o.Refaire) refus.AddRange(await LignesEnPlaceAsync(o.ConnexionV3, [.. selection.Where(r => !aCompleter.ContainsKey(r))], catalogue, ct));
             }
             if (refus.Count > 0) throw new RefusImport(refus);
 
             // 5. Domaine par domaine (un groupe de domaines en boucle a la fois).
             string? arret = null;
-            var contexte = new Contexte(o, journal, lecture, catalogue, catalogueV2, regles, tables, ecarts, rejets);
+            var contexte = new Contexte(o, journal, lecture, catalogue, catalogueV2, regles, tables, ecarts, rejets, [.. aCompleter.Keys], []);
             var rang = 0;
             foreach (var groupe in plan)
             {
@@ -194,7 +214,7 @@ public static class MoteurImport
             }
 
             // Une base importee avant que ses cles soient automatiques (lots 5 et 6) : ses compteurs repartent eux aussi apres le dernier numero de la V2.
-            if (!o.ControleSeul && arret is null) await RecalerEnPlaceAsync(contexte, regles.Except(plan.SelectMany(g => g.Ordre)).Where(r => tablesImportees.Contains(r.Table.Nom)), ct);
+            if (!o.ControleSeul && arret is null) await RecalerEnPlaceAsync(contexte, regles.Except(plan.SelectMany(g => g.Ordre)).Where(r => tablesImportees.ContainsKey(r.Table.Nom)), ct);
             if (!o.ControleSeul && arret is null) await FiabiliserClesAsync(contexte, demandes, ct);
 
             var etat = domaines.Any(d => d.Etat == "Refuse") ? "Refuse" : domaines.Any(d => d.Etat == "Ecart") ? "Ecart" : "Fini";
@@ -233,6 +253,13 @@ public static class MoteurImport
         }
     }
 
+    /// <summary>Les tables neuves declarees qu'aucun import fini n'a remplies dans cette base V3 : un serveur de ce code y lirait du vide.</summary>
+    public static async Task<IReadOnlyList<string>> JamaisImporteesAsync(string connexionV3, CancellationToken ct = default)
+    {
+        var importees = await JournalImport.PresentAsync(connexionV3, ct) ? await JournalImport.TablesImporteesAsync(connexionV3, ct) : [];
+        return [.. DomainesImport.Lire(DomainesImport.Decouvrir()).Regles.Select(r => r.Table.Nom).Where(n => !importees.ContainsKey(n))];
+    }
+
     /// <summary>L'instantane d'un import coupe (Ctrl+C, poste eteint) reste sur le serveur de la V2, qui y recopie chaque page que la V2 modifie : le journal
     /// en garde le nom, le passage suivant le supprime, verrou tenu. Un instantane qui resiste est dit et n'empeche pas l'import : il est repris au passage d'apres.</summary>
     private static async Task SupprimerInstantanesPerdusAsync(OptionsImport o, string baseV2, CancellationToken ct)
@@ -250,9 +277,12 @@ public static class MoteurImport
             }
     }
 
+    /// <param name="ACompleter">Les regles deja importees qui recoivent les seules lignes que la V3 ne connait pas.</param>
+    /// <param name="HorsControle">Par regle, les cles V2 que ce passage n'a ni ecrites ni a controler : deja la, ou ecartees parce que leur ligne a ete supprimee.</param>
     private sealed record Contexte(OptionsImport Options, JournalImport Journal, SqlConnection Lecture, Dictionary<string, TableV3> Catalogue,
                                    Dictionary<string, Dictionary<string, ColonneV2>> CatalogueV2, IReadOnlyList<RegleImport> Toutes,
-                                   List<TableImportee> Tables, List<Ecart> Ecarts, List<Rejet> Rejets);
+                                   List<TableImportee> Tables, List<Ecart> Ecarts, List<Rejet> Rejets,
+                                   HashSet<RegleImport> ACompleter, Dictionary<RegleImport, HashSet<string>> HorsControle);
 
     /// <summary>Des domaines importes dans une meme transaction (un seul, sauf boucle entre domaines, ou --refaire de domaines lies), leurs regles dans l'ordre d'ecriture, et les
     /// liens poses en second passage : (table neuve, colonne).</summary>
@@ -509,6 +539,8 @@ public static class MoteurImport
             for (var i = 0; i < g.Ordre.Count; i++)
             {
                 var r = g.Ordre[i];
+                // Une ligne ecartee hier peut entrer aujourd'hui (une fiche ajoutee vise son adresse) : ses lignes ecartees se reinscrivent toutes, a la fin.
+                if (c.ACompleter.Contains(r)) await Correspondances.OublierAsync(cn, tx, r, ct, ecarteesSeules: true);
                 var t = c.Catalogue[r.Table.Cible];
                 var (table, rejets, differes) = await EcrireTableAsync(c, g, cn, tx, r, liens, ct);
                 enAttente.AddRange(differes);
@@ -521,7 +553,7 @@ public static class MoteurImport
                 // La table est complete (toutes ses sources) : ses lignes reunies ont leur ligne gardee, les liens qui suivent les suivront.
                 if (i + 1 == g.Ordre.Count || !string.Equals(g.Ordre[i + 1].Table.Cible, r.Table.Cible, StringComparison.OrdinalIgnoreCase))
                     foreach (var x in g.Ordre.Where(x => string.Equals(x.Table.Cible, r.Table.Cible, StringComparison.OrdinalIgnoreCase)))
-                        await Correspondances.ReunirAsync(c.Lecture, cn, tx, x, t, ct);
+                        await Correspondances.ReunirAsync(c.Lecture, cn, tx, x, t, c.HorsControle.GetValueOrDefault(x), ct);
             }
             foreach (var d in enAttente)
             {
@@ -529,7 +561,7 @@ public static class MoteurImport
                 c.Rejets.AddRange(rejets);
                 await c.Journal.RejetsAsync(rejets, ct);
             }
-            var (ecarts, controles) = await ControleEcarts.ControlerAsync(c.Lecture, cn, tx, g.Ordre, c.Toutes, c.Catalogue, c.CatalogueV2, ct);
+            var (ecarts, controles) = await ControleEcarts.ControlerAsync(c.Lecture, cn, tx, g.Ordre, c.Toutes, c.Catalogue, c.CatalogueV2, c.HorsControle, ct);
             if (ecarts.Count > 0)
             {
                 await tx.RollbackAsync(ct);
@@ -537,7 +569,7 @@ public static class MoteurImport
                 await c.Journal.EcartsAsync(ecarts, ct);
                 return await suivi.FinirAsync("Ecart", $"{ecarts.Count} ecart(s) sur {controles.Values.Sum()} controle(s) : import du domaine REFUSE, ses lignes annulees", controles, ct);
             }
-            foreach (var r in g.Ordre) await Correspondances.InscrireAsync(c.Lecture, cn, tx, r, c.Catalogue[r.Table.Cible], ct);
+            foreach (var r in g.Ordre) await Correspondances.InscrireAsync(c.Lecture, cn, tx, r, c.Catalogue[r.Table.Cible], c.ACompleter.Contains(r), ct);
             await tx.CommitAsync(ct);
             return await suivi.FinirAsync("Fini", "", controles, ct,
                 d => ("Fini", $"{g.Ordre.Count(r => r.Domaine == d)} table(s), {controles[d]} controle(s), aucun ecart"));
@@ -556,9 +588,22 @@ public static class MoteurImport
     }
 
     /// <summary>--refaire : les lignes importees du groupe retirees, les tables qui visent d'abord ; les liens du second passage sont vides avant
-    /// (une boucle n'a pas de bon ordre de retrait).</summary>
+    /// (une boucle n'a pas de bon ordre de retrait). Une ligne que vise encore une ligne qui reste -- creee dans la V3, ou d'une table hors de l'import -- est
+    /// gardee avec son identifiant ; <see cref="EcrireTableAsync"/> la reecrit sur place.
+    /// fix-ok: cause mesuree le 22/12/2026 (imp.Import 17) : l'adresse d'un compte cree en dev tenait un pays, le DELETE arretait tout sur FK_Adresse_Pays (code 4).</summary>
     private static async Task RetirerAsync(Contexte c, Groupe g, SqlConnection cn, SqlTransaction tx, CancellationToken ct)
     {
+        // Lu une fois : chaque cle etrangere, sous la forme « NOT EXISTS (une ligne qui vise celle-ci) », par table visee.
+        var visees = new List<(string Table, string Libre)>();
+        await using (var cles = new SqlCommand("""
+            SELECT CONCAT(OBJECT_SCHEMA_NAME(k.referenced_object_id), N'.', OBJECT_NAME(k.referenced_object_id)),
+                   CONCAT(N' AND NOT EXISTS (SELECT 1 FROM ', QUOTENAME(OBJECT_SCHEMA_NAME(k.parent_object_id)), N'.', QUOTENAME(OBJECT_NAME(k.parent_object_id)), N' AS p WHERE ',
+                          STRING_AGG(CONCAT(N'p.', QUOTENAME(COL_NAME(kc.parent_object_id, kc.parent_column_id)), N' = e.', QUOTENAME(COL_NAME(kc.referenced_object_id, kc.referenced_column_id))), N' AND '), N')')
+            FROM sys.foreign_keys AS k JOIN sys.foreign_key_columns AS kc ON kc.constraint_object_id = k.object_id
+            GROUP BY k.object_id, k.referenced_object_id, k.parent_object_id;
+            """, cn, tx) { CommandTimeout = 0 })
+        await using (var l = await cles.ExecuteReaderAsync(ct))
+            while (await l.ReadAsync(ct)) visees.Add((l.GetString(0), l.GetString(1)));
         foreach (var (cible, colonne) in g.Differes)
         {
             var t = c.Catalogue[cible];
@@ -569,10 +614,14 @@ public static class MoteurImport
         {
             var t = c.Catalogue[r.Table.Cible];
             await Correspondances.OublierAsync(cn, tx, r, ct);
-            await using var cmd = new SqlCommand($"DELETE FROM {t.NomSql} WHERE {(t with { CodesAjoutes = [] }).Importees(r.Table.TableV2 is not null)};", cn, tx) { CommandTimeout = 0 };
+            var libre = string.Concat(visees.Where(v => string.Equals(v.Table, t.Nom, StringComparison.OrdinalIgnoreCase)).Select(v => v.Libre));
+            await using var cmd = new SqlCommand($"DELETE e FROM {t.NomSql} AS e WHERE {(t with { CodesAjoutes = [] }).Importees(r.Table.TableV2 is not null, "e.")}{libre};", cn, tx) { CommandTimeout = 0 };
             if (r.Table.TableV2 is not null) cmd.Parameters.Add(new SqlParameter("@tableV2", SqlDbType.NVarChar, 128) { Value = r.Table.TableV2 });
             var n = await cmd.ExecuteNonQueryAsync(ct);
-            c.Journal.Dire("refaire", $"{r.Table.Nom} : {n} ligne(s) importee(s) retiree(s) (annule avec le domaine s'il est refuse)");
+            var gardees = await LignesEnPlace.PorteesAsync(cn, tx, r, t, ct);
+            await LignesEnPlace.PrefererAsync(c.Lecture, r, gardees, ct);
+            c.Journal.Dire("refaire", $"{r.Table.Nom} : {n} ligne(s) importee(s) retiree(s) (annule avec le domaine s'il est refuse)" +
+                                      (gardees.Count == 0 ? "" : $" ; {gardees.Count} gardee(s) et reecrite(s) sur place : une ligne creee dans la V3 les vise"));
         }
     }
 
@@ -641,7 +690,7 @@ public static class MoteurImport
             var n = await CompterAsync(cn, c.Catalogue[r.Table.Cible], r.Table.TableV2, ct);
             c.Tables.Add(new TableImportee(r.Domaine, r.Table.Nom, n, n, 0, 0));
         }
-        var (ecarts, controles) = await ControleEcarts.ControlerAsync(c.Lecture, cn, null, g.Ordre, c.Toutes, c.Catalogue, c.CatalogueV2, ct);
+        var (ecarts, controles) = await ControleEcarts.ControlerAsync(c.Lecture, cn, null, g.Ordre, c.Toutes, c.Catalogue, c.CatalogueV2, c.HorsControle, ct);
         c.Ecarts.AddRange(ecarts);
         await c.Journal.EcartsAsync(ecarts, ct);
         return await suivi.FinirAsync("Fini", "", controles, ct, d =>
@@ -696,6 +745,10 @@ public static class MoteurImport
     /// Une table neuve : la source lue dans l'instantane, les liens traduits, les lignes ecrites par paquets (SqlBulkCopy, contraintes
     /// VERIFIEES : sans CheckConstraints, SQL Server marquerait les cles etrangeres non fiables, contre la regle R3). Un paquet refuse par la
     /// base est rejoue ligne a ligne, chacune sous un point de sauvegarde : les lignes refusees sont rejetees avec le message de SQL Server.
+    ///
+    /// Dans une base qui a vecu (<see cref="LignesEnPlace"/>) : une ligne connue est laissee telle quelle ; une ligne qu'un --refaire a gardee est reecrite sur
+    /// place ; une ligne dont le numero V2 a ete donne en V3 a une autre entre sous un numero neuf, son IdV2 garde ; une ligne qui en vise une supprimee en V3
+    /// n'entre pas, et le journal le dit.
     /// </summary>
     private static async Task<(TableImportee, List<Rejet>, List<LienDiffere>)> EcrireTableAsync(Contexte c, Groupe g, SqlConnection cn, SqlTransaction tx, RegleImport r,
                                                                                                CacheLiens liens, CancellationToken ct)
@@ -712,6 +765,12 @@ public static class MoteurImport
         foreach (var col in colonnes) paquet.Columns.Add(col, typeof(object));
         if (r.Table.TableV2 is not null) paquet.Columns.Add(t.Colonne("TableV2")!.Nom, typeof(object));
         var iIdV2 = colonnes.FindIndex(n => Egal(n, t.Reprise!.Nom));
+        var iId = t.Identite is { } id0 ? colonnes.FindIndex(n => Egal(n, id0.Nom)) : -1;
+        var complete = c.ACompleter.Contains(r);
+        var deja = complete ? await LignesEnPlace.ConnuesAsync(cn, tx, r, t, ct) : c.Options.Refaire ? await LignesEnPlace.PorteesAsync(cn, tx, r, t, ct) : [];
+        if (complete) c.HorsControle[r] = deja;
+        var pris = iId < 0 ? [] : await NumerosAsync(cn, tx, t, ct);
+        var (gardees, neufs) = (paquet.Clone(), paquet.Clone());
         var traduits = new List<(int Index, LienImport Lien, CleV3 Cle, Dictionary<string, object> Carte)>();
         var differes = new List<(int Index, LienDiffere Lien)>();
         foreach (var l in r.Table.Liens)
@@ -723,41 +782,44 @@ public static class MoteurImport
         }
 
         // La source rend l'identifiant automatique : la ligne garde celui de la V2 (KeepIdentity = SET IDENTITY_INSERT).
-        var identite = t.Identite is { } id0 && colonnes.Any(n => Egal(n, id0.Nom)) ? SqlBulkCopyOptions.KeepIdentity : SqlBulkCopyOptions.Default;
-        using var bulk = new SqlBulkCopy(cn, SqlBulkCopyOptions.CheckConstraints | SqlBulkCopyOptions.KeepNulls | identite, tx)
+        SqlBulkCopy Ecriture(SqlBulkCopyOptions identite, Func<string, bool> ecrite)
         {
-            DestinationTableName = t.NomSql, BulkCopyTimeout = 0,
-        };
-        foreach (DataColumn col in paquet.Columns) bulk.ColumnMappings.Add(col.ColumnName, col.ColumnName);
+            var b = new SqlBulkCopy(cn, SqlBulkCopyOptions.CheckConstraints | SqlBulkCopyOptions.KeepNulls | identite, tx) { DestinationTableName = t.NomSql, BulkCopyTimeout = 0 };
+            foreach (var n in paquet.Columns.Cast<DataColumn>().Select(col => col.ColumnName).Where(ecrite)) b.ColumnMappings.Add(n, n);
+            return b;
+        }
+        using var bulk = Ecriture(iId >= 0 ? SqlBulkCopyOptions.KeepIdentity : SqlBulkCopyOptions.Default, _ => true);
+        using var bulkNeufs = Ecriture(SqlBulkCopyOptions.Default, n => iId < 0 || !Egal(n, colonnes[iId]));
 
-        long lues = 0, ecrites = 0, rejetees = 0;
+        long lues = 0, ecrites = 0, rejetees = 0, dejaLa = 0;
+        var suivies = new List<string>();
         var rejets = new List<Rejet>();
         void Rejeter(object? idV2, string motif)
         {
             rejetees++;
             if (rejets.Count < JournalImport.RejetsParTable) rejets.Add(new Rejet(t.Nom, ValeurImport.Exacte(idV2), motif));
         }
-        async Task EcrireAsync()
+        async Task EcrireAsync(DataTable lignes, SqlBulkCopy vers)
         {
-            if (paquet.Rows.Count == 0) return;
+            if (lignes.Rows.Count == 0) return;
             tx.Save("paquet");
             try
             {
-                await bulk.WriteToServerAsync(paquet, ct);
-                ecrites += paquet.Rows.Count;
+                await vers.WriteToServerAsync(lignes, ct);
+                ecrites += lignes.Rows.Count;
             }
             catch (Exception e) when (e is SqlException or InvalidOperationException)
             {
                 tx.Rollback("paquet");
-                var seule = paquet.Clone();
-                foreach (DataRow ligne in paquet.Rows)
+                var seule = lignes.Clone();
+                foreach (DataRow ligne in lignes.Rows)
                 {
                     seule.Clear();
                     seule.ImportRow(ligne);
                     tx.Save("ligne");
                     try
                     {
-                        await bulk.WriteToServerAsync(seule, ct);
+                        await vers.WriteToServerAsync(seule, ct);
                         ecrites++;
                     }
                     catch (Exception refusee) when (refusee is SqlException or InvalidOperationException)
@@ -767,8 +829,11 @@ public static class MoteurImport
                     }
                 }
             }
-            paquet.Clear();
+            lignes.Clear();
         }
+        // Une ligne V2 dont la ligne visee a ete importee, puis supprimee dans la V3.
+        async Task<bool> SuitAsync(LienImport l, CleV3 cle, string visee)
+            => c.Options.SeulementNouveaux && (await liens.SupprimeesAsync(c.Catalogue[cle.Visee], l.TableV2Visee, ct)).Contains(visee);
 
         var valeurs = new object[colonnes.Count];
         while (await lecteur.ReadAsync(ct))
@@ -776,14 +841,19 @@ public static class MoteurImport
             lues++;
             lecteur.GetValues(valeurs);
             if (valeurs[iIdV2] is DBNull) { Rejeter(null, $"{t.Reprise!.Nom} vide : la source ne donne pas la cle V2 de la ligne"); continue; }
+            var idV2 = ValeurImport.Cle(valeurs[iIdV2])!;
+            if (complete && deja.Contains(idV2)) { dejaLa++; continue; }
             string? motif = null;
-            var ligne = paquet.NewRow();
+            var suit = false;
+            var vers = deja.Remove(idV2) ? gardees : iId >= 0 && valeurs[iId] is not DBNull && pris.Contains(Convert.ToInt64(valeurs[iId], System.Globalization.CultureInfo.InvariantCulture)) ? neufs : paquet;
+            var ligne = vers.NewRow();
             for (var i = 0; i < valeurs.Length; i++) ligne[i] = valeurs[i];
             foreach (var (i, l, cle, carte) in traduits)
             {
                 if (valeurs[i] is DBNull) continue;
                 var visee = ValeurImport.Cle(valeurs[i])!;
                 if (carte.TryGetValue(visee, out var id)) ligne[i] = id;
+                else if (await SuitAsync(l, cle, visee)) suit = true;
                 else
                 {
                     motif = LienAbsent(l, cle, visee);
@@ -791,6 +861,8 @@ public static class MoteurImport
                 }
             }
             if (motif is not null) { Rejeter(valeurs[iIdV2], motif); continue; }
+            foreach (var (i, d) in differes) suit |= valeurs[i] is not DBNull && await SuitAsync(d.Lien, d.Cle, ValeurImport.Cle(valeurs[i])!);
+            if (suit) { suivies.Add(idV2); continue; }
             foreach (var (i, d) in differes)
             {
                 if (valeurs[i] is DBNull) continue;
@@ -798,11 +870,57 @@ public static class MoteurImport
                 ligne[i] = DBNull.Value;
             }
             if (r.Table.TableV2 is not null) ligne[colonnes.Count] = r.Table.TableV2;
-            paquet.Rows.Add(ligne);
-            if (paquet.Rows.Count >= c.Options.TailleLot) await EcrireAsync();
+            vers.Rows.Add(ligne);
+            if (paquet.Rows.Count >= c.Options.TailleLot) await EcrireAsync(paquet, bulk);
         }
-        await EcrireAsync();
-        return (new TableImportee(r.Domaine, r.Table.Nom, lues, ecrites, rejetees, chrono.ElapsedMilliseconds), rejets, [.. differes.Select(d => d.Lien)]);
+        ecrites += await ReecrireAsync(cn, tx, r, t, colonnes, gardees, ct);
+        await EcrireAsync(paquet, bulk);
+        if (neufs.Rows.Count > 0) c.Journal.Dire("numeros", $"{r.Table.Nom} : {neufs.Rows.Count} ligne(s) dont une ligne creee dans la V3 a pris le numero : numero neuf, cle V2 gardee dans IdV2");
+        await EcrireAsync(neufs, bulkNeufs);
+        if (suivies.Count > 0)
+        {
+            await Correspondances.EcarterAsync(cn, tx, r, suivies, LignesEnPlace.Suit, ct);
+            if (!c.HorsControle.TryGetValue(r, out var hors)) c.HorsControle[r] = hors = new(StringComparer.OrdinalIgnoreCase);
+            hors.UnionWith(suivies);
+        }
+        // Un code garde par --refaire et que la V2 n'a pas : un agent l'a cree. Il reste, comme un code hors liste, et n'est pas un ecart.
+        if (!complete && !t.AIdV2 && deja.Except(t.CodesAjoutes.Select(a => a.Code), StringComparer.OrdinalIgnoreCase).ToList() is { Count: > 0 } crees)
+            c.Catalogue[r.Table.Cible] = t with { CodesAjoutes = [.. t.CodesAjoutes, .. crees.Select(code => new CodeAjoute(code, code, true, "cree dans la V3, et encore vise"))] };
+        return (new TableImportee(r.Domaine, r.Table.Nom, lues, ecrites, rejetees, chrono.ElapsedMilliseconds) { DejaLa = dejaLa, Ecartees = suivies.Count }, rejets, [.. differes.Select(d => d.Lien)]);
+    }
+
+    /// <summary>Les numeros en place dans la table : une ligne V2 qui reprend le sien ne le prend pas a une autre.</summary>
+    private static async Task<HashSet<long>> NumerosAsync(SqlConnection cn, SqlTransaction tx, TableV3 t, CancellationToken ct)
+    {
+        var numeros = new HashSet<long>();
+        await using var cmd = new SqlCommand($"SELECT CAST({SqlNom.Q(t.Identite!.Nom)} AS bigint) FROM {t.NomSql};", cn, tx) { CommandTimeout = 0 };
+        await using var l = await cmd.ExecuteReaderAsync(ct);
+        while (await l.ReadAsync(ct)) numeros.Add(l.GetInt64(0));
+        return numeros;
+    }
+
+    /// <summary>Les lignes qu'un --refaire a gardees parce qu'une ligne creee dans la V3 les vise : leurs valeurs redeviennent celles de la V2, leur identifiant reste.</summary>
+    private static async Task<int> ReecrireAsync(SqlConnection cn, SqlTransaction tx, RegleImport r, TableV3 t, IReadOnlyList<string> colonnes, DataTable gardees, CancellationToken ct)
+    {
+        if (gardees.Rows.Count == 0) return 0;
+        var reecrites = colonnes.Where(n => n != t.Reprise!.Nom && n != t.Identite?.Nom).ToList();
+        if (reecrites.Count == 0) return gardees.Rows.Count;
+        async Task ExecuterAsync(string sql, bool source = false)
+        {
+            await using var cmd = new SqlCommand(sql, cn, tx) { CommandTimeout = 0 };
+            if (source && r.Table.TableV2 is { } s) cmd.Parameters.Add(new SqlParameter("@tableV2", SqlDbType.NVarChar, 128) { Value = s });
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+        await ExecuterAsync($"SELECT TOP (0) {t.SqlReprise}, {string.Join(", ", reecrites.Select(SqlNom.Q))} INTO #gardees FROM {t.NomSql};");
+        using (var bulk = new SqlBulkCopy(cn, SqlBulkCopyOptions.KeepNulls, tx) { DestinationTableName = "#gardees", BulkCopyTimeout = 0 })
+        {
+            foreach (var n in reecrites.Prepend(t.Reprise!.Nom)) bulk.ColumnMappings.Add(n, n);
+            await bulk.WriteToServerAsync(gardees, ct);
+        }
+        await ExecuterAsync($"UPDATE e SET {string.Join(", ", reecrites.Select(n => $"e.{SqlNom.Q(n)} = g.{SqlNom.Q(n)}"))} FROM {t.NomSql} AS e JOIN #gardees AS g ON g.{t.SqlReprise} = e.{t.SqlReprise} " +
+                            $"WHERE {(t with { CodesAjoutes = [] }).Importees(r.Table.TableV2 is not null, "e.")};", source: true);
+        await ExecuterAsync("DROP TABLE #gardees;");
+        return gardees.Rows.Count;
     }
 
     /// <summary>La traduction des liens : IdV2 d'une table visee -> sa cle V3, lue une fois par groupe dans sa transaction (les lignes ecrites
@@ -810,6 +928,11 @@ public static class MoteurImport
     private sealed class CacheLiens(SqlConnection cn, SqlTransaction tx)
     {
         private readonly Dictionary<string, Dictionary<string, object>> Cartes = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, HashSet<string>> Supprimees = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Les lignes V2 importees que la V3 n'a plus (<see cref="LignesEnPlace.SupprimeesAsync"/>).</summary>
+        public async Task<HashSet<string>> SupprimeesAsync(TableV3 visee, string? tableV2, CancellationToken ct)
+            => Supprimees.TryGetValue($"{visee.Nom}|{tableV2}", out var s) ? s : Supprimees[$"{visee.Nom}|{tableV2}"] = await LignesEnPlace.SupprimeesAsync(cn, tx, visee, tableV2, ct);
 
         public async Task<Dictionary<string, object>> CarteAsync(TableV3 visee, string colonneVisee, string? tableV2, CancellationToken ct)
         {
@@ -857,13 +980,23 @@ public static class MoteurImport
         }
     }
 
-    private static async Task<Verrou?> VerrouAsync(string connexionV3, CancellationToken ct)
+    private static async Task<Verrou?> VerrouAsync(OptionsImport o, CancellationToken ct)
     {
-        var cn = new SqlConnection(new SqlConnectionStringBuilder(connexionV3) { Pooling = false }.ConnectionString);
+        var cn = new SqlConnection(new SqlConnectionStringBuilder(o.ConnexionV3) { Pooling = false }.ConnectionString);
         await cn.OpenAsync(ct);
-        await using var cmd = new SqlCommand("DECLARE @r int; EXEC @r = sp_getapplock @Resource = N'rigv3-import', @LockMode = 'Exclusive', " +
-                                             "@LockOwner = 'Session', @LockTimeout = 0; SELECT @r;", cn);
-        if (Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) >= 0) return new Verrou(cn);
+        async Task<bool> PrendreAsync(int attente)
+        {
+            await using var cmd = new SqlCommand("DECLARE @r int; EXEC @r = sp_getapplock @Resource = N'rigv3-import', @LockMode = 'Exclusive', " +
+                                                 $"@LockOwner = 'Session', @LockTimeout = {attente}; SELECT @r;", cn) { CommandTimeout = 0 };
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) >= 0;
+        }
+        if (await PrendreAsync(0)) return new Verrou(cn);
+        // Deux fils qui lancent donnees-dev.ps1 : le second attend le premier, puis n'a le plus souvent plus rien a faire. Refuse, il arreterait son appelant.
+        if (o.SeulementNouveaux)
+        {
+            o.Suivre?.Invoke($"{"attente",-10} un import tourne deja dans cette base V3 : attente de sa fin (30 min au plus)");
+            if (await PrendreAsync(1_800_000)) return new Verrou(cn);
+        }
         await cn.DisposeAsync();
         return null;
     }

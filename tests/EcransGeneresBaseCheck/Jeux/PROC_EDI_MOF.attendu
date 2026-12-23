@@ -1,0 +1,8 @@
+# Les mentions en attente de PROC_EDI_MOF.sql, la plus ancienne en tête ; celle à venir en dernier. Sans ligne : 9120006, dont l'évènement est supprimé (jumeau 9120001).
+OFFICE ALPHA | Dossier 2024 B 91201 · procédure 2026RJ9121 · Clôture insuffisance d'actif · effet au 05/01/2026 | Radiations | AFaire | []
+OFFICE Bruno | Dossier 2021 A 91202 · procédure 2026RJ9122 · Interdiction de gérer · effet au 06/01/2026 | Mentions | AFaire | []
+OFFICE GAMMA | Dossier 2019 B 91203 · procédure 2026RJ9123 · Clôture insuffisance d'actif · effet au 07/01/2026 | Radiations | AFaire | []
+OFFICE Bruno | Dossier 2021 A 91202 · procédure 2026RJ9121 · Interdiction de gérer · effet au 08/01/2026 | Mentions | AFaire | []
+Dossier 1900 B 00000 | Dossier 1900 B 00000 · procédure 2026RJ9121 · Interdiction de gérer · effet au 10/01/2026 | Mentions | AFaire | []
+OFFICE Bruno | Dossier 2021 A 91202 · procédure 2026RJ9122 · Interdiction de gérer · effet au 11/01/2026 | Mentions | AFaire | []
+OFFICE ALPHA | Dossier 2024 B 91201 · procédure 2026RJ9121 · Interdiction de gérer · effet au {J+9} | Mentions | EnAttente | []

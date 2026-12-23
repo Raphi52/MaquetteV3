@@ -389,11 +389,15 @@ public static class LecturePiecesDossier
 
     private static DocumentLu DocumentDeLEdition(SqlDataReader r)
     {
+        return DocumentDeLEdition(Entier(r, "EnBase") == 1, r["Guid"] as Guid?, T(r, "Extension"), CriteresConsultation.EntierDe(r, "Pages"), Entier(r, "IdEdition"));
+    }
+
+    /// <summary>Où est le document d'une édition : la même règle pour un dossier RCS et pour une affaire judiciaire (LectureDossierJudiciaire).</summary>
+    internal static DocumentLu DocumentDeLEdition(bool enBase, Guid? numerisee, string extension, int? pages, int idEdition)
+    {
         // Une edition dont la GED pointe une piece numerisee : sa route la lit dans la GED de la base V3 (EditionsV2.DocumentAsync).
-        var numerisee = r["Guid"] as Guid?;
-        var etat = Entier(r, "EnBase") == 1 ? EtatDocument.Base : numerisee is not null ? EtatDocument.VidiGed : EtatDocument.Absent;
-        return new DocumentLu(etat, T(r, "Extension").ToLowerInvariant(), CriteresConsultation.EntierDe(r, "Pages"), etat == EtatDocument.Absent ? null : Entier(r, "IdEdition"),
-                              Numerisee: etat == EtatDocument.VidiGed ? numerisee : null);
+        var etat = enBase ? EtatDocument.Base : numerisee is not null ? EtatDocument.VidiGed : EtatDocument.Absent;
+        return new DocumentLu(etat, extension.ToLowerInvariant(), pages, etat == EtatDocument.Absent ? null : idEdition, Numerisee: etat == EtatDocument.VidiGed ? numerisee : null);
     }
 
     private static string T(SqlDataReader r, string colonne) => FormeLigne.Texte(r, colonne).Trim();

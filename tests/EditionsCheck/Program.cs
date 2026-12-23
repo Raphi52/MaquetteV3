@@ -66,6 +66,7 @@ internal static partial class Programme
         if (SerieModelesHtml) return await SerieAsync(v3, v2, sortie);
         if (ArgumentDonnees is not null) return await DonneesDesModelesAsync(v3, v2, sortie);
         if (ArgumentFlux is not null) return await MontrerFluxAsync(v3, v2);
+        if (ArgumentChamps is not null) return await ChampsMalEcritsAsync(v3, v2);
         if (SeulementCandidats) return await CandidatsPourLaCopieAsync(v2);
         if (SeulementDocumentsWord) return await SeulementDocumentsWordAsync(v3, v2, sortie);
         if (SerieProcessus) return await SerieProcessusAsync(v3, v2, sortie);

@@ -38,7 +38,11 @@ public sealed record AffaireDemandee(AffaireJudiciaireLue? Affaire);
 /// <param name="Evenements">Ses événements de procédure, survenus puis à venir ; aucun pour une inscription.</param>
 /// <param name="Documents">Ses pièces de la GED judiciaire (VidiGED) ou de l'endettement, la plus récente d'abord.</param>
 public sealed record AffaireJudiciaireLue(string Nature, int Id, string Numero, string Titre, string Nom, string Siren, DossierLie? Dossier, string Mention,
-                                         ChampAffaireLu[] Champs, DecisionLue[] Decisions, EvenementLu[] Evenements, ElementLu[] Documents);
+                                         ChampAffaireLu[] Champs, DecisionLue[] Decisions, EvenementLu[] Evenements, ElementLu[] Documents)
+{
+    /// <summary>Les courriers et les autres éditions des demandes d'une procédure collective ou d'une instance, les plus récents d'abord ; aucun pour une inscription.</summary>
+    public ElementLu[] Editions { get; init; } = [];
+}
 
 /// <summary>Le dossier RCS d'un débiteur : la page en fait un lien.</summary>
 public sealed record DossierLie(string Numero, string Designation);

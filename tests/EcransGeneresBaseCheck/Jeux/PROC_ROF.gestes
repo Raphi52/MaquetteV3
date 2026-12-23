@@ -1,0 +1,39 @@
+# Les refus de « Radiation d'office » (EcrivainFormaliteOffice : ROF et RY) ; leurs jumeaux : Apres/PROC_ROF.gestes. Dossiers : PROC_EDI_MOF.sql.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2022A91205
+resultat: refuse
+erreur: Formalité › Motif = « Motif » est obligatoire.
+erreur: Formalité › Date d'effet = « Date d'effet » est obligatoire.
+---
+# Un dossier déjà radié.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2019B91203
+valeur: Formalité › Motif = RATSS — notification : transfert du siège
+valeur: Formalité › Date d'effet = 2026-01-15
+valeur: Formalité › Texte de la mention = Transfert.
+resultat: refuse
+erreur: Dossier RCS › Numéro de gestion = Le dossier 2019 B 91203 est déjà radié, depuis le 05/01/2026.
+---
+# ROSS ne concerne pas une société (CODE_EVENEMENT_RCS, types A1 A2 AC I1 I2), et le dossier sans établissement référent ne se radie pas (DossierRCS.cs:1153).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2018B91207
+valeur: Formalité › Motif = ROSS — organisme de sécurité sociale (L. 613-4)
+valeur: Formalité › Date d'effet = 2026-01-15
+resultat: refuse
+erreur: Formalité › Motif = Le motif « ROSS » ne concerne pas un dossier de type B1 (A1, A2, AC, I1, I2).
+erreur: Dossier RCS › Numéro de gestion = Impossible de trouver l'établissement concerné par la Formalité.
+---
+# Le numéro d'une notification avec un motif d'office : l'un ou l'autre.
+geste: Creer
+valeur: Dossier RCS › N° de la notification reçue = D2691200006
+valeur: Formalité › Motif = ROSS — organisme de sécurité sociale (L. 613-4)
+valeur: Formalité › Date d'effet = 2026-01-15
+resultat: refuse
+erreur: Dossier RCS › N° de la notification reçue = Le motif « ROSS » n'est pas une radiation sur notification : videz ce numéro, ou choisissez RATSS, RATEP, ROFN, ROTUP ou RAFU.
+---
+# Une réclamation vise une notification reçue (jumeau : D2691200009, Apres).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2022A91205
+valeur: Réclamation ou refus › Décision = Réclamer
+resultat: refuse
+erreur: Dossier RCS › N° de la notification reçue = « Réclamer » vise une notification reçue d'un autre greffe : saisissez son numéro (D…).

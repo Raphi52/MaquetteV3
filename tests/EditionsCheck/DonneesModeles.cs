@@ -15,10 +15,13 @@ using RigV3.Serveur.Socle.Editions;
 //   « --candidats »                   les dernieres editions de RIG_DEV de chaque modele, a donner a la copie de dev (Outils\Repetition\DonneesDev.cs,
 //                                     CourriersLesPlusUtilises)
 //   « --flux=4448392 »                le XML de RIG v2 et celui de la V3 pour cette edition
+//   « --champs[=LOT2_IP_PV_OPPO…] »   les champs qu'un modele, a sa DERNIERE version, ecrit autrement que la donnee (« [adresse] » pour « Adresse ») : la fusion d'un
+//                                     modele .html les compare a la lettre pres, ils n'impriment donc rien, sans rien dire. Code 1 s'il en reste dans les modeles demandes
 internal static partial class Programme
 {
     private static string? ArgumentDonnees => Argument("--donnees");
     private static string? ArgumentFlux => Argument("--flux=");
+    private static string? ArgumentChamps => Argument("--champs");
     private static bool SeulementCandidats => Argument("--candidats") is not null;
 
     private static string? Argument(string debut) => Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(a => a.StartsWith(debut, StringComparison.OrdinalIgnoreCase));
@@ -95,6 +98,45 @@ internal static partial class Programme
         static string Aplati(XmlDocument x) => string.Join("\n", x.DocumentElement!.ChildNodes.Cast<XmlNode>().SelectMany(etape =>
             etape.ChildNodes.Cast<XmlNode>().SelectMany(op => op.ChildNodes.Cast<XmlNode>().Select(u =>
                 $"{etape.Attributes?["LIBELLE"]?.Value} › {op.Attributes?["LIBELLE"]?.Value} › {u.Attributes?["LIBELLE"]?.Value} = {u.Attributes?["VALEUR"]?.Value}"))));
+    }
+
+    /// <summary>« --champs » : chaque champ d'un modele que ses donnees n'ont pas sous ce nom mais sous un autre, a la casse, aux accents et aux blancs pres ; sur ses
+    /// dernieres editions que la base V3 porte (trois au plus). Le defaut mesure (conv-3072, 23/12/2026) : LOT2_IP_PV_OPPO demandait « [adresse] » depuis janvier 2016. Un modele que RIG v2
+    /// imprime avec sa version Word (<see cref="MoteurModelesHtml.Modele.Souple"/>) imprime le champ malgre tout : compte a part.</summary>
+    private static async Task<int> ChampsMalEcritsAsync(SqlConnection v3, SqlConnection v2)
+    {
+        var modeles = await ModelesDemandesAsync(v2);
+        if (ArgumentChamps!.Split('=', 2) is [_, var filtre])
+        {
+            var f = filtre.Split(',').ToHashSet(StringComparer.OrdinalIgnoreCase);
+            modeles = [.. modeles.Where(m => f.Contains(m.Code) || f.Contains(m.Processus))];
+        }
+        int lus = 0, fautifs = 0, souples = 0;
+        foreach (var modele in modeles)
+        {
+            if (await MoteurModelesHtml.ModeleAsync(v3, modele.Code, CancellationToken.None) is not { } m) continue;
+            if (m.Souple) { souples++; continue; }
+            var donnees = new HashSet<(string Etape, string Operation, string Ult)>();
+            foreach (var (id, _, _, _, _) in await MoteurModelesHtml.EditionsDuModeleAsync(v3, modele.Code, 3, CancellationToken.None))
+                if (await MoteurModelesHtml.EditionAsync(v3, id, CancellationToken.None) is { } e && await MoteurModelesHtml.DonneesAsync(v3, e, CancellationToken.None) is { } flux)
+                    foreach (XmlNode etape in flux.DocumentElement!.ChildNodes)
+                        foreach (XmlNode operation in etape.ChildNodes)
+                            foreach (XmlNode ult in operation.ChildNodes) donnees.Add((Nom(etape), Nom(operation), Nom(ult)));
+            if (donnees.Count == 0) continue;
+            lus++;
+            var fautes = MoteurModelesHtml.References(m).Distinct().Where(r => !donnees.Contains(r))
+                .Select(r => (Champ: r, Donnee: donnees.Where(d => d.Etape == r.Etape && d.Operation == r.Operation && Pareil(d.Ult, r.Ult)).Select(d => d.Ult).FirstOrDefault()))
+                .Where(x => x.Donnee is not null).ToList();
+            if (fautes.Count == 0) continue;
+            fautifs++;
+            Console.WriteLine($"  {modele.Demandes,6} demandes  {modele.Code,-24} {string.Join(" ; ", fautes.Select(x => $"{x.Champ.Etape} › {x.Champ.Operation} › [{x.Champ.Ult}] pour « {x.Donnee} »"))}");
+        }
+        Console.WriteLine($"CHAMPS : {fautifs} modèle(s) sur {lus} écrivent un champ autrement que la donnée, qui ne s'imprime donc pas ; {souples} autre(s) l'impriment quand même (Modele.Souple)");
+        return fautifs == 0 && lus + souples > 0 ? 0 : 1;
+
+        static string Nom(XmlNode n) => n.Attributes?["LIBELLE"]?.Value ?? "";
+        static bool Pareil(string a, string b) => CultureInfo.InvariantCulture.CompareInfo.Compare(Serre(a), Serre(b), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0;
+        static string Serre(string s) => string.Concat(s.Where(c => !char.IsWhiteSpace(c)));
     }
 
     private sealed record MesureModele(ModeleDemande Modele, int Essayes, int Egaux, int Edition, List<string> Ecarts, string Motif, List<int>? Egales = null);

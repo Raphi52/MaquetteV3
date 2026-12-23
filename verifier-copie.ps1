@@ -13,7 +13,8 @@
 #                                                               ... l'agent ouvre deja dans ce theme et ces panneaux (conv-2845) :
 #                                                               un ecran se photographie dans chaque mode sans cliquer les reglages
 #
-# Rejoue apres une retouche, il referme d'abord ce qu'il avait ouvert : jamais l'ancien code a l'ecran.
+# Rejoue apres une retouche, il referme ce qu'il avait ouvert avant de rouvrir : jamais l'ancien code a l'ecran. Il ne le referme qu'une fois le
+# serveur neuf pret : un import refuse (donnees-dev.ps1) laisse la verification d'avant ouverte, son serveur compris.
 # Cliquer ensuite : <Autowin>\scripts\hdesk-act.ps1 -InstanceId <id> -X .. -Y .. ; photographier : hdesk-observe.ps1.
 #
 # Rien de l'utilisateur n'est touche : ni sa fenetre ni bin\Debug (l'application se compile dans tests\...\binverif), ni
@@ -44,7 +45,7 @@ if ($Id -notmatch '^[a-zA-Z0-9_-]+$' -or -not $Fil) { throw 'Passer -Fil <conv-N
 $scripts = Join-Path $Autowin 'scripts'
 if (-not (Test-Path (Join-Path $scripts 'hdesk-lancer.ps1'))) { throw "Autowin introuvable dans $Autowin : passer -Autowin <dossier>." }
 $temp = Join-Path $env:TEMP "rigv3-verif-$Id"
-$note = Join-Path $temp 'port.txt'
+$note = Join-Path $temp 'port.txt'   # un port par ligne : le serveur de la seance, et celui qui demarre a cote
 $seance = Join-Path $temp 'seance.json'
 $fiche = Join-Path $env:LOCALAPPDATA "autowin-hdesk\$Id.json"
 $sortie = Join-Path $PSScriptRoot 'tests\NouvelAccueilCheck\binverif\Debug\net10.0-windows\'
@@ -97,9 +98,13 @@ function Close-Bureau([int]$DelaiDoux = 5) {
     return $premier
 }
 
+function Stop-Serveurs([string[]]$Ports) {
+    foreach ($p in $Ports) { & (Join-Path $PSScriptRoot 'donnees-dev.ps1') -Arreter -Port ([int]$p) }
+}
+
 function Close-Verification {
     if (Test-Path $fiche) { $null = Close-Bureau }
-    if (Test-Path $note) { & (Join-Path $PSScriptRoot 'donnees-dev.ps1') -Arreter -Port ([int](Get-Content $note)) }
+    if (Test-Path $note) { Stop-Serveurs (Get-Content $note) }
     if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
 }
 
@@ -125,18 +130,29 @@ if ($Theme) {
     if ($Theme -notin $themes) { throw "Theme inconnu : $Theme. Codes : $($themes -join ', ')." }
 }
 
-Close-Verification
 New-Item -ItemType Directory -Force $temp | Out-Null
+
+# Le serveur de la copie, EN PREMIER et a cote de celui d'avant : refuse, rien de ce qui est ouvert n'a bouge. La note d'abord : un arret en
+# plein demarrage se referme quand meme par -Fermer.
+$anciens = @(if (Test-Path $note) { Get-Content $note })
+$pris = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port
+$port = 5101..5199 | Where-Object { $_ -notin $pris -and "$_" -notin $anciens } | Select-Object -First 1
+Set-Content $note ($anciens + $port)
+try { & (Join-Path $PSScriptRoot 'donnees-dev.ps1') -Port $port }
+catch {
+    Stop-Serveurs $port
+    if ($anciens) { Set-Content $note $anciens } else { Remove-Item $note }
+    throw
+}
+
+# La verification d'avant, refermee : son application tient les fichiers que la compilation remplace.
+if (Test-Path $fiche) { $null = Close-Bureau }
+Stop-Serveurs $anciens
+Set-Content $note $port
 
 # L'application : le banc la reference, OutputPath l'envoie hors de bin\ (meme geste que tests.ps1).
 & dotnet build (Join-Path $PSScriptRoot 'tests\NouvelAccueilCheck\NouvelAccueilCheck.csproj') --nologo -v:q "-p:OutputPath=$sortie" | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "L'application ne compile pas (lignes au-dessus)." }
-
-# Le serveur de la copie. La note d'abord : un demarrage rate se referme quand meme par -Fermer.
-$pris = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port
-$port = 5101..5199 | Where-Object { $_ -notin $pris } | Select-Object -First 1
-Set-Content $note $port
-& (Join-Path $PSScriptRoot 'donnees-dev.ps1') -Port $port
 
 # Le theme et les panneaux voulus, au nom de l'agent de test : l'application les relit sur le serveur a l'ouverture
 # (Pont/PreferencesServeur.cs). Valeurs JSON, comme l'ecran les ecrit ; les autres preferences ne bougent pas.

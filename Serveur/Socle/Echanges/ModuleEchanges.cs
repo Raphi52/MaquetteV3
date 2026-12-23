@@ -34,6 +34,10 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<EnvoiDepotsInpi>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EnvoiDepotsInpi>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EnvoiDepotsInpi>());
+        // Les commandes de documents d'Infogreffe, recues et servies sans RIG v2 (lot 20 du plan-9ec7f16d, InfogreffeCommandes.cs).
+        services.AddSingleton<ReceptionCommandesInfogreffe>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<ReceptionCommandesInfogreffe>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<ReceptionCommandesInfogreffe>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }

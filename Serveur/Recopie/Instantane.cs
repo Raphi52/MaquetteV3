@@ -42,7 +42,9 @@ public sealed class Instantane : IAsyncDisposable
         var baseV2 = b.InitialCatalog;
         if (string.IsNullOrWhiteSpace(baseV2)) throw new InvalidOperationException("La chaine de la base V2 ne nomme pas sa base (Database=...).");
         var master = new SqlConnectionStringBuilder(connexionV2) { InitialCatalog = "master", ApplicationIntent = ApplicationIntent.ReadWrite }.ConnectionString;
-        var nom = $"{baseV2}_{usage}_{DateTime.UtcNow:yyyyMMdd_HHmmss}";
+        // A la milliseconde. fix-ok: cause mesuree le 23/12/2026 (ImportCheck, essai N, deux passages sur six en parallele) -- a la seconde, deux imports courts de la
+        // meme base portaient le meme nom, et imp.Import rendait l'etat de l'un pour l'autre.
+        var nom = $"{baseV2}_{usage}_{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}";
         if (nom.Length > 128) nom = nom[^128..];
 
         await using var cn = new SqlConnection(master);

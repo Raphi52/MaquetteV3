@@ -339,24 +339,33 @@ internal static class CourriersDuDossier
     /// dossier, rattachee comme RIG v2 rattache la demande d'un courrier. Un dossier RCS : DMND_ID_DSRCS et son numero de gestion
     /// (PROC_COURRIER._RattacherDemande, :134-139 ; le VB6 le faisait sur 66 069 des 66 107 demandes COURRIER de recette, contexte.md). Une
     /// instance ou une procedure collective : l'affaire de l'entite (DMND_ID_AFFRE, la ou la V3 retrouve les demandes judiciaires :
-    /// LectureAffaires) et son numero (role, numero de PC) en indicatif -- ecart nomme : RIG v2 n'ecrit ce courrier que dans la demande du
+    /// LectureAffaires), son numero (role, numero de PC) en indicatif et son DOSSIER_DEMANDE (2J l'instance, avec 2P sa procedure collective ou 2R sa prevention,
+    /// SauvegardeInstanceV2 ; 2P la procedure collective) : c'est par lui que la page de l'affaire retrouve ses courriers (LectureDossierJudiciaire) -- ecart nomme : RIG v2 n'ecrit ce courrier que dans la demande du
     /// processus judiciaire ouvert (MJUD, CJUD...), la barre de la V3 n'en a pas. Rend la demande, sa trace « a cree », ou le refus.
     /// </summary>
     private static async Task<(DemandeClotureeV2.Ecrite? Demande, TraceGeste? Trace, string? Refus)> DemandeAsync(GesteEnCours geste, Dossier d,
         ModeleCourrierLu modele, CancellationToken ct)
     {
         int? affaire = null;
-        var (table, colonneAffaire, colonneId) = d.Entite switch
+        var dossiers = new List<(string Sequenceur, string Valeur)>();
+        if (d.Entite == RoutesCourriers.EntiteInstance)
         {
-            RoutesCourriers.EntiteInstance => ("v2.INSTANCE", "INSTN_ID_AFFRE", "INSTN_ID_INSTN"),
-            RoutesCourriers.EntiteProcedureCollective => ("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_AFFRE", "PRCLL_ID_PRCLL"),
-            _ => ("", "", ""),
-        };
-        if (table.Length > 0 && await DemandeClotureeV2.ColonneAsync(geste, table, colonneAffaire, ct))
-        {
-            await using var r = await geste.LireAsync($"SELECT {colonneAffaire} FROM {table} WHERE {colonneId} = @id", ct,
+            dossiers.Add((VerrouDemandeV2.SequenceurInstance, d.Id));
+            await using var r = await geste.LireAsync("SELECT INSTN_ID_AFFRE, INSTN_ID_PRCLL, INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", ct,
                                                       new SqlParameter("@id", int.Parse(d.Id, CultureInfo.InvariantCulture)));
-            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) affaire = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+            if (await r.ReadAsync(ct))
+            {
+                affaire = Entier(r, 0);
+                if (Entier(r, 1) is { } pc) dossiers.Add((LecteurProceduresCollectives.SequenceurPc, pc.ToString(CultureInfo.InvariantCulture)));
+                else if (Entier(r, 2) is { } prevention) dossiers.Add((LecteurProceduresCollectives.SequenceurPrevention, prevention.ToString(CultureInfo.InvariantCulture)));
+            }
+        }
+        else if (d.Entite == RoutesCourriers.EntiteProcedureCollective)
+        {
+            dossiers.Add((LecteurProceduresCollectives.SequenceurPc, d.Id));
+            await using var r = await geste.LireAsync("SELECT PRCLL_ID_AFFRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id", ct,
+                                                      new SqlParameter("@id", int.Parse(d.Id, CultureInfo.InvariantCulture)));
+            if (await r.ReadAsync(ct)) affaire = Entier(r, 0);
         }
         var nom = d.Nom.Length > 0 ? d.Nom : d.Numero;
         var (ecrite, refus) = await DemandeClotureeV2.EcrireAsync(geste, RoutesCourriers.ProcessusCourrier, nom, affaire, ct);
@@ -375,10 +384,13 @@ internal static class CourriersDuDossier
         }
         if (rattachement.Count > 0)
             await geste.EcrireAsync($"UPDATE v2.DEMANDE SET {string.Join(", ", rattachement)} WHERE DMND_ID_DMND = @d", ct, [.. parametres]);
+        await EditionsV2.LierAsync(geste, ecrite.Id, null, dossiers, ct);
         var objet = $"la demande {ecrite.Numero} du courrier « {modele.Libelle} » de {d.Libelle}";
         return (ecrite, new TraceGeste("demande", objet.Length > 120 ? objet[..120] : objet, ecrite.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                                        new { ecrite.Numero, Processus = RoutesCourriers.ProcessusCourrier, d.Entite, Dossier = d.Id, Affaire = affaire,
                                              Indicatif = d.Numero, Etat = "V" }), null);
+
+        static int? Entier(SqlDataReader r, int i) => r.IsDBNull(i) ? null : Convert.ToInt32(r.GetValue(i), CultureInfo.InvariantCulture);
     }
 
     /// <summary>

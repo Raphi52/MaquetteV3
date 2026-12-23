@@ -67,7 +67,7 @@ internal static class CourriersNeufs
     {
         if (await LireAsync(cn, code, ct) is not { } n) return null;
         var habit = n.CodeOrigine is { } o ? await MoteurModelesHtml.ModeleAsync(cn, o, ct, MoteurModelesHtml.Origine) : null;
-        return new MoteurModelesHtml.Modele(n.Code, habit?.Nom ?? "maquette.html", n.Corps, habit?.Entete, habit?.NomEntete ?? "header.html", habit?.Fichiers ?? []);
+        return new MoteurModelesHtml.Modele(n.Code, habit?.Nom ?? "maquette.html", n.Corps, habit?.Entete, habit?.NomEntete ?? "header.html", habit?.Fichiers ?? []) { Souple = true };
     }
 
     // --- La creation ------------------------------------------------------------------------------------------------

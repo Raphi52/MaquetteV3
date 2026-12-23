@@ -158,7 +158,13 @@ public static class MenuAccueil
             [
                 new("Console des surveillances", "relancer et enjoindre par lot", "PROC_SURV"),
                 new("Retour de notification démat", "LRAR électroniques revenus", "PROC_RNSURVDEMAT"),
-                new("Correction du casier judiciaire", "rejets du casier national", "PROC_CJRECT")
+                new("Correction du casier judiciaire", "rejets du casier national", "PROC_CJRECT"),
+                // Lot 9 du plan-9ec7f16d (23/12/2026) : RA1, RB1, RB2, RD1, RADAC, ROF, RY, MOF, EDI_MOF et EDI_ROF de RIG v2. Avec la console, qui radie déjà d'office par
+                // lot : « Formalités » et « Dossiers RCS » ont leurs huit écrans (MenuGestesCheck).
+                new("Radiation d'une entreprise", "commerçant, société, agent commercial", "PROC_RADIATION"),
+                new("Radiation d'office",     "d'office, ou sur notification",      "PROC_ROF"),
+                new("Mention d'office",       "cessation, terme, régularisation",   "PROC_MOF"),
+                new("Mentions d'office du tribunal", "ce que les jugements demandent", "PROC_EDI_MOF")
             ])
         ]),
         // VJUD, MJUD, MESIN, EF (enrolement), TRIDIG, GEDJUD.

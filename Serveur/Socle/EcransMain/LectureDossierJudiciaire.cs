@@ -30,6 +30,10 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     (ListeEvenementsProcedureSurvenus / FutursSeuls, ProcedureCollective.cs:565-600 : un événement sans code n'y est pas, un délai expiré non plus) ;
 ///     ses DOCUMENTS : la GED judiciaire de l'entité (« GED_PC », FORM_VJUD.cs:187-218 ; VIDIGED_INDEX de type PROCEDURE_COLLECTIVE), sans les
 ///     rejetés (OPE_RECHERCHE_DOC.cs:376), conservés dans VidiGED.
+///   - LES ÉDITIONS d'une PC ou d'une instance (conv-3072, 23/12/2026) : celles des demandes que DOSSIER_DEMANDE lui rattache (séquenceur « 2P » ou « 2J »,
+///     ProcedureCollective.cs:812, Instance.cs:4761-4767), comme un dossier RCS montre celles des siennes (LecturePiecesDossier.RequeteEditions). Mesuré sur
+///     RIG_DEV depuis juin 2025 : ce lien porte 99 % des éditions d'événement, d'instance ou de PC, et 85 % de celles d'une décision rédigée (REDA). ÉCART NOMMÉ :
+///     une demande qui sert plusieurs affaires sans leur être rattachée (rédaction en masse) n'y est pas ; les lignes d'édition du lot 1 (LIGNE_EDITION) non plus.
 ///   - L'INSTANCE (ETP_VJUD_INS, proc_vjud.md §4) : nature de l'affaire, enrôlement, acte introductif, juge, la PC qu'elle sert, ses PARTIES
 ///     (PARTIE, par qualité puis rang) ; ses décisions (DCJDC_ID_INSTN), ses événements (EVNPR_ID_INSTN) et sa GED (type INSTANCE). Son dossier RCS :
 ///     celui de la première partie qui en a un (PROC_VDOSSIER\PROC_VGED.cs:258-262, FDDA 18054).
@@ -44,7 +48,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// v2.DECISION_JUDICIAIRE.DCJDC_ID_INSTN, v2.EVENEMENT_PROCEDURE.EVNPR_ID_PRCLL et .EVNPR_ID_INSTN, v2.VIDIGED_INDEX.VGIDX_ID_ENTITE (avec
 /// VGIDX_TYPE_ENTITE), v2.PARTIE.PRT_ID_INSTN, v2.DEBITEUR_END.DBEND_ID_INSCR, v2.CREANCIER.CREND_ID_INSCR, v2.MENTION_MARGINALE.MNMRG_ID_INSCR,
 /// v2.RADIATION_TOTALE.RDTTL_ID_INSCR, v2.FORMALITE_ENDETTEMENT.FMEDT_ID_INSCR, .FMEDT_ID_MNMRG et .FMEDT_ID_RDTTL,
-/// v2.INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR.
+/// v2.INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR, v2.DOSSIER_DEMANDE.DSSDM_VALEUR_SEQUENCEUR (avec DSSDM_CODE_SEQUENCEUR), v2.DEMANDE_EDITION.DMNED_ID_DMND.
 /// </summary>
 public static class LectureDossierJudiciaire
 {
@@ -146,13 +150,33 @@ public static class LectureDossierJudiciaire
                  CASE WHEN ISNULL(v.EVNPR_SURVENU, 0) = 1 THEN v.EVNPR_DATE ELSE v.EVNPR_DATE_FIXE END DESC, v.EVNPR_ID_EVNPR DESC
         """;
 
+    // Le document d'une édition de l'affaire n'y est pas deux fois : la V3 classe aussi ce qu'elle produit dans la GED judiciaire (GedGreffe.RangerProduitAsync), sous le même
+    // identifiant et la nature par défaut du greffe (« Assignation » pour une fiche d'instance, vu sur 2022J00003) ; ses éditions le nomment mieux.
     private const string RequeteGed = """
         SELECT x.VGIDX_ID_VGIDX, x.VGIDX_LIBELLE, x.VGIDX_EXTENSION, x.VGIDX_DATE_RECEPTION, x.VGIDX_NB_PAGES, x.VGIDX_NOM_DEPOSANT, x.VGIDX_GUID_DOCUMENT, n.VGPRM_LIBELLE AS Nature
         FROM v2.VIDIGED_INDEX AS x
         OUTER APPLY (SELECT TOP (1) p.VGPRM_LIBELLE FROM v2.VIDIGED_PARAMETRAGE AS p
                      WHERE p.VGPRM_CODE = x.VGIDX_NATURE_DOC AND p.VGPRM_TYPE = 'NATURE_DOC' ORDER BY p.VGPRM_ID_VGPRM) AS n
         WHERE x.VGIDX_TYPE_ENTITE = @type AND x.VGIDX_ID_ENTITE = @id AND ISNULL(x.VGIDX_ETAT, '') <> 'R'
+          AND NOT EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS l JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = l.DSSDM_ID_DMND
+                          WHERE l.DSSDM_VALEUR_SEQUENCEUR = @valeur AND l.DSSDM_CODE_SEQUENCEUR = @sequenceur
+                            AND e.DMNED_NUM_DOCUMENT_EDITION = CONVERT(varchar(36), x.VGIDX_GUID_DOCUMENT))
         ORDER BY x.VGIDX_DATE_RECEPTION DESC, x.VGIDX_ID_VGIDX DESC
+        """;
+
+    // Les éditions des demandes rattachées à l'affaire. EnBase : le fichier est là, sans le lire (une édition sans numéro de document n'est pas encore
+    // produite : le serveur la fabrique ou le dit à l'ouverture), comme LecturePiecesDossier.RequeteEditions. Son libellé est celui du document seul : la source d'une
+    // édition judiciaire est un code et une date d'événement (« NOIP - 13/01/2022 (EP n° 1) »).
+    private const string RequeteEditions = """
+        SELECT e.DMNED_ID_DMNED, COALESCE(NULLIF(LTRIM(RTRIM(e.DMNED_LIBELLE_DOCUMENT)), ''), e.DMNED_LIBELLE_SOURCE) AS Libelle,
+               COALESCE(e.DMNED_DATE_PRE_GENERATION, e.DMNED_DATE_CREATION, d.DMND_DATE_CREATION) AS Du,
+               e.DMNED_DESIGNATION_DESTINATAIRE, d.DMND_NUM_DEMANDE, g.GDRG_EXTENSION, g.GDRG_NB_PAGE, CONVERT(varchar(36), g.GDRG_GUID_VIDIGED) AS Guid,
+               CAST(CASE WHEN e.DMNED_NUM_DOCUMENT_EDITION IS NULL OR g.GDRG_FICHIER IS NOT NULL OR g.GDRG_FICHIER_PDF IS NOT NULL THEN 1 ELSE 0 END AS bit) AS EnBase
+        FROM (SELECT DISTINCT l.DSSDM_ID_DMND AS Id FROM v2.DOSSIER_DEMANDE AS l WHERE l.DSSDM_VALEUR_SEQUENCEUR = @valeur AND l.DSSDM_CODE_SEQUENCEUR = @sequenceur) AS n
+        JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = n.Id
+        JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND
+        LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION
+        ORDER BY Du DESC, e.DMNED_ID_DMNED DESC
         """;
 
     private const string RequeteInscription = """
@@ -229,7 +253,11 @@ public static class LectureDossierJudiciaire
             _ => await InscriptionAsync(baseGreffe, id, ct),
         };
         // Une piece numerisee par RIG v2 s'ouvre si la GED de la base V3 en a le fichier (lot 1 du plan-e7d4ca9f).
-        return affaire is null ? null : affaire with { Documents = await PiecesNumerisees.ResoudreAsync(baseGreffe, affaire.Documents, ct) };
+        return affaire is null ? null : affaire with
+        {
+            Documents = await PiecesNumerisees.ResoudreAsync(baseGreffe, affaire.Documents, ct),
+            Editions = await PiecesNumerisees.ResoudreAsync(baseGreffe, affaire.Editions, ct),
+        };
     }
 
     // ================= La procédure collective =================
@@ -261,7 +289,7 @@ public static class LectureDossierJudiciaire
             p.T("NumeroGestion") is { Length: > 0 } g ? new DossierLie(g, p.T("Designation")) : null,
             cloture is not null || p.T("PRCLL_CODE_CLOTURE").Length > 0 ? Joindre("clôturée", Du(cloture, "le")) : "",
             Remplis(champs), await DecisionsAsync(cn, "i.INSTN_ID_PRCLL = @id", id, ct), await EvenementsAsync(cn, "v.EVNPR_ID_PRCLL = @id", id, ct),
-            await GedAsync(cn, "PROCEDURE_COLLECTIVE", id, ct));
+            await GedAsync(cn, "PROCEDURE_COLLECTIVE", LecteurProceduresCollectives.SequenceurPc, id, ct)) { Editions = await EditionsAsync(cn, LecteurProceduresCollectives.SequenceurPc, id, ct) };
     }
 
     // ================= L'instance =================
@@ -285,7 +313,7 @@ public static class LectureDossierJudiciaire
             avecDossier?.T("Siren") is { Length: > 0 } siren ? siren : parties.Select(x => x.T("PRT_SIREN")).FirstOrDefault(x => x.Length > 0) ?? "",
             avecDossier is null ? null : new DossierLie(avecDossier.T("NumeroGestion"), avecDossier.T("Designation")), "",
             Remplis(champs), await DecisionsAsync(cn, "i.INSTN_ID_INSTN = @id", id, ct), await EvenementsAsync(cn, "v.EVNPR_ID_INSTN = @id", id, ct),
-            await GedAsync(cn, "INSTANCE", id, ct));
+            await GedAsync(cn, "INSTANCE", VerrouDemandeV2.SequenceurInstance, id, ct)) { Editions = await EditionsAsync(cn, VerrouDemandeV2.SequenceurInstance, id, ct) };
     }
 
     // ================= L'inscription =================
@@ -341,14 +369,27 @@ public static class LectureDossierJudiciaire
             new EvenementLu($"evenement-{v.N("EVNPR_ID_EVNPR")}", v.T("EVNPR_CODE_EVE_PRO"), Majuscule(v.T("Libelle") is { Length: > 0 } l ? l : v.T("EVNPR_CODE_EVE_PRO")),
                 v.B("Survenu"), v.D("EVNPR_DATE"), v.D("EVNPR_DATE_FIXE"), v.D("EVNPR_DATE_MINI"), v.D("EVNPR_DATE_MAXI"), v.T("EVNPR_TEXTE")))];
 
-    private static async Task<ElementLu[]> GedAsync(SqlConnection cn, string type, int id, CancellationToken ct)
-        => [.. (await Rangee.ToutesAsync(cn, RequeteGed, ct, new SqlParameter("@type", type), new SqlParameter("@id", id))).Select(x =>
+    private static async Task<ElementLu[]> GedAsync(SqlConnection cn, string type, string sequenceur, int id, CancellationToken ct)
+        => [.. (await Rangee.ToutesAsync(cn, RequeteGed, ct, [new SqlParameter("@type", type), new SqlParameter("@id", id), .. Rattachement(sequenceur, id)])).Select(x =>
             // Sa nature et son déposant (« Divers — juge GONON ») : son libellé de VidiGED (« 2023RJ0021-PIECEDIV-JUGE GONON-22/01/2026 10:14:16 ») en dit
             // autant, en codes ; il reste à côté, pour le retrouver dans RIG v2.
             new ElementLu($"ged-{x.N("VGIDX_ID_VGIDX")}",
                 x.T("Nature") is { Length: > 0 } nature ? string.Join(" — ", new[] { nature, x.T("VGIDX_NOM_DEPOSANT") }.Where(m => m.Length > 0)) : x.T("VGIDX_LIBELLE"),
                 x.D("VGIDX_DATE_RECEPTION"), x.T("Nature").Length > 0 ? x.T("VGIDX_LIBELLE") : "",
                 Numerise(x.T("VGIDX_GUID_DOCUMENT"), x.T("VGIDX_EXTENSION").ToLowerInvariant(), x.N("VGIDX_NB_PAGES")), []))];
+
+    /// <summary>Les courriers et les autres éditions des demandes que DOSSIER_DEMANDE rattache à cette affaire, les plus récents d'abord.</summary>
+    /// <param name="sequenceur">« 2J » pour une instance, « 2P » pour une procédure collective.</param>
+    public static async Task<ElementLu[]> EditionsAsync(SqlConnection cn, string sequenceur, int id, CancellationToken ct)
+        => [.. (await Rangee.ToutesAsync(cn, RequeteEditions, ct, Rattachement(sequenceur, id))).Select(e =>
+            new ElementLu($"edition-{e.N("DMNED_ID_DMNED")}", Majuscule(e.T("Libelle").Trim()), e.D("Du"),
+                $"Édition{(e.T("DMNED_DESIGNATION_DESTINATAIRE") is { Length: > 0 } pour ? " pour " + pour : "")}, demande {e.T("DMND_NUM_DEMANDE")}",
+                LecturePiecesDossier.DocumentDeLEdition(e.B("EnBase"), Guid.TryParse(e.T("Guid"), out var g) ? g : null, e.T("GDRG_EXTENSION"), e.N("GDRG_NB_PAGE"),
+                                                        e.N("DMNED_ID_DMNED")!.Value), []))];
+
+    /// <summary>L'affaire telle que DOSSIER_DEMANDE la désigne. En varchar : un nvarchar ou un entier ferait parcourir son index.</summary>
+    private static SqlParameter[] Rattachement(string sequenceur, int id)
+        => [new("@sequenceur", SqlDbType.VarChar) { Value = sequenceur }, new("@valeur", SqlDbType.VarChar) { Value = id.ToString(CultureInfo.InvariantCulture) }];
 
     // ================= Les mots =================
 

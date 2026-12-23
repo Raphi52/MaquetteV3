@@ -165,8 +165,19 @@ internal static class BancJudiciaire
             var gedV2 = (await SelectAsync(copie, """
                 SELECT x.VGIDX_ID_VGIDX, x.VGIDX_DATE_RECEPTION FROM dbo.VIDIGED_INDEX AS x
                 WHERE x.VGIDX_TYPE_ENTITE = 'PROCEDURE_COLLECTIVE' AND x.VGIDX_ID_ENTITE = @id AND ISNULL(x.VGIDX_ETAT, '') <> 'R'
+                  AND CONVERT(varchar(36), x.VGIDX_GUID_DOCUMENT) NOT IN (SELECT e.DMNED_NUM_DOCUMENT_EDITION FROM dbo.DEMANDE_EDITION AS e WHERE e.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL
+                      AND e.DMNED_ID_DMND IN (SELECT l.DSSDM_ID_DMND FROM dbo.DOSSIER_DEMANDE AS l WHERE l.DSSDM_CODE_SEQUENCEUR = '2P' AND l.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), @id)))
                 """, ("@id", idPc))).ToDictionary(x => "ged-" + x["VGIDX_ID_VGIDX"], x => x["VGIDX_DATE_RECEPTION"]);
             Liste("Documents de la GED judiciaire", gedV2, pc.Documents.ToDictionary(x => x.Cle, x => J(x.Date)), exiger);
+            // Ses courriers et autres editions (conv-3072) : celles des demandes que DOSSIER_DEMANDE rattache a la PC (sequenceur 2P).
+            var editionsV2 = (await SelectAsync(copie, """
+                SELECT e.DMNED_ID_DMNED, COALESCE(e.DMNED_DATE_PRE_GENERATION, e.DMNED_DATE_CREATION) AS Du FROM dbo.DEMANDE_EDITION AS e
+                WHERE e.DMNED_ID_DMND IN (SELECT l.DSSDM_ID_DMND FROM dbo.DOSSIER_DEMANDE AS l WHERE l.DSSDM_CODE_SEQUENCEUR = '2P' AND l.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), @id))
+                """, ("@id", idPc))).ToDictionary(x => "edition-" + x["DMNED_ID_DMNED"], x => x["Du"]);
+            Liste("Courriers et éditions", editionsV2, pc.Editions.ToDictionary(x => x.Cle, x => J(x.Date)), exiger);
+            exiger(pc.Editions.Length > 0 && pc.Editions.All(x => x.Libelle.Length > 0 && x.Origine.StartsWith("Édition", StringComparison.Ordinal))
+                   && pc.Editions.Select(x => x.Date).SequenceEqual(pc.Editions.Select(x => x.Date).OrderByDescending(x => x)),
+                $"éditions : un libellé, un destinataire et une demande chacune, la plus récente d'abord ({pc.Editions.FirstOrDefault()?.Libelle} ; {pc.Editions.FirstOrDefault()?.Origine})");
             exiger(pc.Documents.All(x => x.Document is { Etat: EtatDocument.VidiGed or EtatDocument.NonNumerise }), "ses documents sont dans VidiGED : la page le dit, elle ne les ouvre pas");
             exiger(pc.Decisions.Select(x => x.Date ?? x.Prevue).SequenceEqual(pc.Decisions.Select(x => x.Date ?? x.Prevue).OrderByDescending(x => x)), "décisions : la plus récente d'abord");
         }

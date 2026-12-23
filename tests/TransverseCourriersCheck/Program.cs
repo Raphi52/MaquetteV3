@@ -75,7 +75,7 @@ return echecs.Count == 0 ? 0 : 1;
 internal static class Banc
 {
     private const string Greffe = "9391", Agent = "banc.courriers", TypeSeul = "banc.typeseul", Lecteur = "banc.lecteur";
-    private const int Instance = 3950101, InstancePrevention = 3950102, InstanceSansPartie = 3950103, DossierRcs = 3950201, AffaireInstance = 3955001;
+    private const int Instance = 3950101, InstancePrevention = 3950102, InstanceSansPartie = 3950103, DossierRcs = 3950201, AffaireInstance = 3955001, ProcedureDeLInstance = 3956001;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static string Texte(UglyToad.PdfPig.Content.Page page) => string.Join(" ", page.GetWords().Select(w => w.Text));
@@ -404,8 +404,15 @@ internal static class Banc
             SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
             """));
         // L'affaire de l'instance (lot 24) : la demande COURRIER d'un courrier de l'instance y est rattachee, comme ses demandes judiciaires.
-        await Executer(b.Greffe.Connexion, "ALTER TABLE v2.INSTANCE ADD INSTN_ID_AFFRE int NULL;");
-        await Executer(b.Greffe.Connexion, "UPDATE v2.INSTANCE SET INSTN_ID_AFFRE = @a WHERE INSTN_ID_INSTN = @i;", ("@a", AffaireInstance), ("@i", Instance));
+        await Executer(b.Greffe.Connexion, """
+            ALTER TABLE v2.INSTANCE ADD INSTN_ID_AFFRE int NULL, INSTN_ID_PRCLL int NULL;
+            ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_AFFRE int NULL;
+            ALTER TABLE v2.GED_RIG ADD GDRG_GUID_VIDIGED uniqueidentifier NULL;
+            CREATE TABLE v2.DOSSIER_DEMANDE (DSSDM_ID_DSSDM int IDENTITY(1, 1) NOT NULL, DSSDM_ID_DMND int NOT NULL, DSSDM_CODE_SEQUENCEUR varchar(2) NOT NULL,
+                DSSDM_VALEUR_SEQUENCEUR varchar(100) NOT NULL, PRIMARY KEY (DSSDM_ID_DMND, DSSDM_CODE_SEQUENCEUR));
+            """);
+        await Executer(b.Greffe.Connexion, "UPDATE v2.INSTANCE SET INSTN_ID_AFFRE = @a, INSTN_ID_PRCLL = @p WHERE INSTN_ID_INSTN = @i;", ("@a", AffaireInstance), ("@p", ProcedureDeLInstance),
+            ("@i", Instance));
     }
 
     private static async Task<int> CompterAsync(Bases b, string table)
@@ -698,19 +705,26 @@ internal static class Banc
     /// Le transport de la session du plan de travail. La LECTURE du dossier RCS et de l'instance (leurs bancs : tests/EcransMainBaseCheck et
     /// tests/DossierReelCheck, sur des dizaines de tables de RIG v2 que la base de ce banc n'a pas) rend ce que la base du banc porte pour eux
     /// (rec.DossierRcs 3950201 et son adresse, v2.INSTANCE 3950101) ; tout le reste va au VRAI serveur en memoire : la liste des courriers,
-    /// leur ecriture, la lecture de leur document.
+    /// leur ecriture, la lecture de leur document. Les EDITIONS de l'instance se lisent par la vraie lecture (LectureDossierJudiciaire.EditionsAsync).
     /// </summary>
-    private sealed class TransportDuPlan(HttpMessageHandler serveur) : DelegatingHandler(serveur)
+    private sealed class TransportDuPlan(HttpMessageHandler serveur, string baseGreffe) : DelegatingHandler(serveur)
     {
         private const string Dossiers = "/ecrans-main/" + Greffe + "/dossiers/", Affaires = "/ecrans-main/" + Greffe + "/affaires/";
 
         /// <summary>Les planches d'etiquettes demandees au serveur (TRA-014, lot 37) : un bouton grise n'en demande aucune.</summary>
         public int Planches { get; private set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
         {
             var chemin = requete.RequestUri!.AbsolutePath;
             if (chemin == RoutesCourriers.EtiquettesPour(Greffe)) Planches++;
+            ElementLu[] editions = [];
+            if (chemin == Affaires + NumeroInstance)
+            {
+                await using var cn = new SqlConnection(baseGreffe);
+                await cn.OpenAsync(ct);
+                editions = await RigV3.Serveur.Socle.EcransMain.LectureDossierJudiciaire.EditionsAsync(cn, "2J", Instance, ct);
+            }
             object? lu = chemin switch
             {
                 Dossiers + NumeroRcs => new DossierDemande(new DossierLu(DossierRcs, NumeroRcs, "418900002", "BANC RCS", false,
@@ -718,12 +732,12 @@ internal static class Banc
                     new RegistreLu(new GreffeLu("Greffe du Tribunal de Commerce de Grenoble", "GRENOBLE", "Place Firmin Gautier"), "B1", false), [])),
                 Dossiers + NumeroInstance => new DossierDemande(null),
                 Affaires + NumeroInstance => new AffaireDemandee(new AffaireJudiciaireLue(NaturesAffaire.Instance, Instance, NumeroInstance, "Instance",
-                    "La SAS BANC DEMANDE # Monsieur Jean DUPONT", "", null, "", [], [], [], [])),
+                    "La SAS BANC DEMANDE # Monsieur Jean DUPONT", "", null, "", [], [], [], []) { Editions = editions }),
                 _ when chemin.StartsWith(Dossiers, StringComparison.Ordinal) && chemin.EndsWith("/pieces", StringComparison.Ordinal) => new PiecesDemandees([]),
                 _ => null,
             };
-            return lu is null ? base.SendAsync(requete, ct)
-                : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(lu, lu.GetType(), options: Json) });
+            return lu is null ? await base.SendAsync(requete, ct)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(lu, lu.GetType(), options: Json) };
         }
     }
 
@@ -839,7 +853,7 @@ internal static class Banc
         // Bac a sable : JAMAIS l'etat reel de l'utilisateur (onglets, affaires recentes).
         var etat = Path.Combine(Path.GetTempPath(), "rigv3-courriers-barre-" + Guid.NewGuid().ToString("N") + ".json");
         Environment.SetEnvironmentVariable("RIGV3_ETAT", etat);
-        var transport = new TransportDuPlan(app.GetTestServer().CreateHandler());
+        var transport = new TransportDuPlan(app.GetTestServer().CreateHandler(), b.Greffe.Connexion);
         try
         {
             AffairesOuvertes.Relire();
@@ -859,6 +873,7 @@ internal static class Banc
                 Agir(s, "ouvrirNumero", numero);
                 await s.LectureDuDossier;
             }
+            static PieceHistoriqueVue[] Historique(SessionPlanTravail s) => s.Vue().Dossier?.Historique ?? [];
             static async Task<ApercuVue?> CliquerAsync(SessionPlanTravail s, string code)
             {
                 Agir(s, "actionDossier", code);
@@ -951,6 +966,7 @@ internal static class Banc
                    && inst.Single(a => a.Code == "courrier:FICHE_INST").Detail.StartsWith("Écrit ce courrier", StringComparison.Ordinal),
                    $"TRA-013 CA01 : la barre d'une instance du greffe propose ses modèles actifs, rangés par libellé, puis ses seules étiquettes, et rien d'autre ; un modèle non produit le dit dans son infobulle ({string.Join(", ", inst.Select(a => a.Code))} ; {autres} autre(s))");
             journal = await Valeur(b.Greffe.Connexion, "SELECT ISNULL(MAX(Id), 0) FROM soc.Journal");
+            var avantLaFiche = Historique(plan);
             var fiche = await CliquerAsync(plan, "courrier:FICHE_INST");
             var texteFiche = Serre(PdfAffiche(fiche));
             var ligneFiche = await DerniereEditionAsync("DMNED_CODE_ENTITE_SOURCE, '|', DMNED_VALEUR_ID_SOURCE, '|', DMNED_DESIGNATION_DESTINATAIRE, '|', DMNED_PHASE_TRAITEMENT");
@@ -958,6 +974,21 @@ internal static class Banc
             exiger(fiche is { Libelle: "Fiche Instance - 2025R09001", Pdf: true } && texteFiche.Contains(Serre("2025R09001")) && !texteFiche.Contains(Serre("Document interne"))
                    && ligneFiche == "INSTANCE|3950101|Document interne|E" && verbesFiche == "a cree,a cree,a modifie",
                    $"TRA-013 CA03 (contrôle clé) : un clic sur « Fiche Instance » : son PDF (document interne) dans la colonne du document, l'édition de l'instance, le geste au journal ({fiche?.Message} ; {ligneFiche} ; journal {verbesFiche})");
+
+            // L'« Historique des pièces » d'une instance (conv-3072, 23/12/2026) : sa demande COURRIER lui est rattachee comme dans RIG v2 (DOSSIER_DEMANDE 2J, et 2P sa
+            // procedure collective) ; la page, relue apres l'ecriture, montre le courrier sans la rouvrir, et il s'ouvre depuis l'historique.
+            var liensFiche = await Valeur(b.Greffe.Connexion, """
+                SELECT STRING_AGG(CONCAT(l.DSSDM_CODE_SEQUENCEUR, '=', l.DSSDM_VALEUR_SEQUENCEUR), ',') WITHIN GROUP (ORDER BY l.DSSDM_CODE_SEQUENCEUR) FROM v2.DOSSIER_DEMANDE AS l
+                WHERE l.DSSDM_ID_DMND = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = (SELECT MAX(DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION))
+                """);
+            var apresLaFiche = Historique(plan);
+            var neuve = apresLaFiche.FirstOrDefault(p => !avantLaFiche.Any(a => a.Libelle == p.Libelle && a.Origine == p.Origine));
+            if (neuve is not null) Agir(plan, "historiqueOuvrir", neuve.Id);
+            await plan.LectureDuDocument;
+            var rouverteFiche = plan.Vue().Dossier?.Apercu?.Apercu;
+            exiger(liensFiche == $"2J={Instance},2P={ProcedureDeLInstance}" && apresLaFiche.Length == avantLaFiche.Length + 1
+                   && neuve is { Libelle: "Fiche Instance" } && Serre(PdfAffiche(rouverteFiche)).Contains(Serre(NumeroInstance)),
+                   $"TRA-013 CA08 : le courrier d'une instance rejoint son « Historique des pièces » sans rouvrir la page, et s'y ouvre ({avantLaFiche.Length} puis {apresLaFiche.Length} pièces ; « {neuve?.Libelle} », {neuve?.Origine} ; liens {liensFiche})");
 
             // ---- Les REFUS du serveur se disent dans la colonne du document ; rien n'est ecrit.
             editions = await CompterAsync(b, "v2.DEMANDE_EDITION");

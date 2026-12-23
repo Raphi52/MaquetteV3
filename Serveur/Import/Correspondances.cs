@@ -11,16 +11,34 @@ namespace RigV3.Serveur.Import;
 /// </summary>
 internal static class Correspondances
 {
-    /// <summary>Oublier ce qu'un import precedent en avait inscrit (--refaire), avant de retirer ses lignes.</summary>
-    public static async Task OublierAsync(SqlConnection cn, SqlTransaction tx, RegleImport r, CancellationToken ct)
+    /// <summary>Oublier ce qu'un import precedent en avait inscrit (--refaire), avant de retirer ses lignes. <paramref name="ecarteesSeules"/> : seulement les lignes que
+    /// la regle ecarte, qu'<see cref="InscrireAsync"/> reinscrit (une table deja importee qui recoit des lignes, <see cref="LignesEnPlace"/>).</summary>
+    public static async Task OublierAsync(SqlConnection cn, SqlTransaction tx, RegleImport r, CancellationToken ct, bool ecarteesSeules = false)
     {
-        await using var cmd = Commande(cn, tx, "DELETE FROM imp.Correspondance WHERE TableV3 = @cible AND TableV2 = @source;", r);
+        await using var cmd = Commande(cn, tx, $"DELETE FROM imp.Correspondance WHERE TableV3 = @cible AND TableV2 = @source{(ecarteesSeules ? " AND Sort = N'Ecartee' AND Raison <> @suit" : "")};", r);
+        if (ecarteesSeules) cmd.Parameters.Add(new SqlParameter("@suit", SqlDbType.NVarChar, 400) { Value = LignesEnPlace.Suit });
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
+    /// <summary>Des lignes V2 qui n'entrent pas, et pourquoi.</summary>
+    public static async Task EcarterAsync(SqlConnection cn, SqlTransaction tx, RegleImport r, IEnumerable<string> cles, string raison, CancellationToken ct)
+    {
+        var lignes = Ecartees();
+        foreach (var k in cles) lignes.Rows.Add(r.Table.Cible, r.Table.Etiquette, k, "Ecartee", raison);
+        await EcrireAsync(cn, tx, "imp.Correspondance", lignes, ct);
+    }
+
+    private static DataTable Ecartees()
+    {
+        var ecartees = new DataTable();
+        foreach (var nom in new[] { "TableV3", "TableV2", "IdV2", "Sort", "Raison" }) ecartees.Columns.Add(nom, typeof(string));
+        return ecartees;
+    }
+
     /// <summary>Les lignes V2 reunies a une autre : inscrites avec la ligne V3 qui porte la ligne gardee. Une ligne reunie a deux lignes differentes,
-    /// ou a une ligne qui n'est pas dans la V3, est un refus : ses liens iraient n'importe ou.</summary>
-    public static async Task ReunirAsync(SqlConnection v2, SqlConnection cn, SqlTransaction tx, RegleImport r, TableV3 t, CancellationToken ct)
+    /// ou a une ligne qui n'est pas dans la V3, est un refus : ses liens iraient n'importe ou. <paramref name="connues"/> : la table etait deja importee ; les
+    /// lignes que la V3 connait restent ou elles sont, et une ligne reunie a une personne supprimee dans la V3 n'entre pas.</summary>
+    public static async Task ReunirAsync(SqlConnection v2, SqlConnection cn, SqlTransaction tx, RegleImport r, TableV3 t, HashSet<string>? connues, CancellationToken ct)
     {
         foreach (var reunion in r.Table.Origine!.Reunions)
         {
@@ -29,13 +47,20 @@ internal static class Correspondances
             paires.Columns.Add("IdGardee", typeof(string));
             await using (var lire = CommandeV2(v2, $"SELECT DISTINCT CAST(reu.IdReunie AS nvarchar(400)), CAST(reu.IdGardee AS nvarchar(400)) FROM ({reunion.SourceV2}) AS reu (IdReunie, IdGardee)"))
             await using (var l = await lire.ExecuteReaderAsync(ct))
-                while (await l.ReadAsync(ct)) paires.Rows.Add(l.GetValue(0), l.GetValue(1));
+                while (await l.ReadAsync(ct)) if (connues?.Contains(l.GetString(0)) != true) paires.Rows.Add(l.GetValue(0), l.GetValue(1));
             var deuxFois = paires.Rows.Cast<DataRow>().GroupBy(p => p[0]).Where(g => g.Count() > 1).Select(g => $"{g.Key}").ToList();
             if (deuxFois.Count > 0)
                 throw new RefusImport([$"{r.Table.Nom} : {deuxFois.Count} ligne(s) de {r.Table.Origine.Table} reunie(s) a deux lignes a la fois : IdV2 {ControleValeurs.Liste(deuxFois)}"]);
             await ExecuterAsync(cn, tx, "CREATE TABLE #reunion (IdReunie nvarchar(400) COLLATE DATABASE_DEFAULT NOT NULL, IdGardee nvarchar(400) COLLATE DATABASE_DEFAULT NULL);", ct);
             await EcrireAsync(cn, tx, "#reunion", paires, ct);
             var gardee = reunion.TableV2Gardee ?? r.Table.TableV2;
+            if (connues is not null && paires.Rows.Count > 0)
+            {
+                var supprimees = await LignesEnPlace.SupprimeesAsync(cn, tx, t, gardee, ct);
+                var suivent = paires.Rows.Cast<DataRow>().Where(p => p[1] is string g && supprimees.Contains(g)).ToList();
+                await EcarterAsync(cn, tx, r, suivent.Select(p => (string)p[0]), LignesEnPlace.Suit, ct);
+                foreach (var p in suivent) { connues.Add((string)p[0]); paires.Rows.Remove(p); }
+            }
             await using (var cmd = Commande(cn, tx, $"""
                 INSERT INTO imp.Correspondance (TableV3, TableV2, IdV2, IdV3, Sort, Raison)
                 SELECT @cible, @source, d.IdReunie, e.{SqlNom.Q(t.ClePrimaire!)}, N'Reunie', @raison
@@ -54,15 +79,17 @@ internal static class Correspondances
     }
 
     /// <summary>Les lignes reprises (chaque ligne V3 dit deja sa cle V2) et les lignes ecartees avec leur raison (la premiere condition qui les prend).
-    /// Rien pour une liste de codes, ni pour une table dont la cle n'est pas une seule colonne entiere : la cle V3 n'y a pas de numero a donner.</summary>
-    public static async Task InscrireAsync(SqlConnection v2, SqlConnection cn, SqlTransaction tx, RegleImport r, TableV3 t, CancellationToken ct)
+    /// Rien pour une liste de codes, ni pour une table dont la cle n'est pas une seule colonne entiere : la cle V3 n'y a pas de numero a donner.
+    /// <paramref name="complement"/> : la table etait deja importee, les seules lignes pas encore inscrites.</summary>
+    public static async Task InscrireAsync(SqlConnection v2, SqlConnection cn, SqlTransaction tx, RegleImport r, TableV3 t, bool complement, CancellationToken ct)
     {
         var o = r.Table.Origine!;
         if (t.AIdV2 && t.CleEntiere)
             await using (var cmd = Commande(cn, tx, $"""
                 INSERT INTO imp.Correspondance (TableV3, TableV2, IdV2, IdV3, Sort)
                 SELECT @cible, @source, CAST(e.IdV2 AS nvarchar(400)), e.{SqlNom.Q(t.ClePrimaire!)}, N'Reprise'
-                FROM {t.NomSql} AS e WHERE {t.Importees(r.Table.TableV2 is not null, "e.")};
+                FROM {t.NomSql} AS e WHERE {t.Importees(r.Table.TableV2 is not null, "e.")}
+                {(complement ? "AND NOT EXISTS (SELECT 1 FROM imp.Correspondance AS k WHERE k.TableV3 = @cible AND k.TableV2 = @source AND k.IdV2 = CAST(e.IdV2 AS nvarchar(400)))" : "")};
                 """, r))
             {
                 if (r.Table.TableV2 is { } source) cmd.Parameters.Add(new SqlParameter("@tableV2", SqlDbType.NVarChar, 128) { Value = source });
@@ -70,9 +97,7 @@ internal static class Correspondances
             }
         if (o.Ecartees.Count == 0) return;
         var raison = "CASE " + string.Join(" ", o.Ecartees.Select((e, i) => $"WHEN ({e.Filtre}) THEN {i}")) + " END";
-        var ecartees = new DataTable();
-        foreach (var (nom, type) in new[] { ("TableV3", typeof(string)), ("TableV2", typeof(string)), ("IdV2", typeof(string)), ("Sort", typeof(string)), ("Raison", typeof(string)) })
-            ecartees.Columns.Add(nom, type);
+        var ecartees = Ecartees();
         await using (var lire = CommandeV2(v2, $"SELECT CAST(x.k AS nvarchar(400)), x.rang FROM (SELECT {o.ExpressionCle} AS k, {raison} AS rang FROM {o.De} WHERE {o.Visees}) AS x WHERE x.rang IS NOT NULL"))
         await using (var l = await lire.ExecuteReaderAsync(ct))
             while (await l.ReadAsync(ct)) ecartees.Rows.Add(r.Table.Cible, r.Table.Etiquette, l.GetString(0), "Ecartee", o.Ecartees[l.GetInt32(1)].Raison);

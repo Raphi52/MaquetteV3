@@ -298,6 +298,9 @@ sansFiche = [.. sansFiche, "PROC_REPRIPM"];
 // PROC_IMMATAC (« Immatriculation d'un agent commercial », lot 3 du plan-9ec7f16d, 22/12/2026) saisit le processus IAC, formalite du MOTEUR VB6 comme
 // B1_C et A1_C (MODELE_PROCESSUS 1077, PROCF_VISIBLE_DANS_MENU) : ni DLL ni fiche.
 sansFiche = [.. sansFiche, "PROC_IMMATAC"];
+// PROC_RADIATION, PROC_ROF, PROC_MOF et PROC_EDI_MOF (« Radiations », lot 9 du plan-9ec7f16d, 23/12/2026) saisissent RA1, RB1, RB2, RD1, RADAC, ROF, RY, MOF,
+// EDI_MOF et EDI_ROF, formalites du MOTEUR VB6 comme B1_C (MODELE_PROCESSUS de RIG_DEV) : ni DLL ni fiche (Pont/EcransGeneres/Radiations.cs).
+sansFiche = [.. sansFiche, "PROC_RADIATION", "PROC_ROF", "PROC_MOF", "PROC_EDI_MOF"];
 // Même cause (lot 22 du plan-0b5d53ce, 09/12/2026) : « Lettres-chèques groupées » (PROC_LCGROUPEES) n'a pas de fiche proc_lcgroupees.md ; c'est le
 // menu Expresso LCGROUPEES (frmLeft.frm:759-762), frmLCGroupees.frm.
 sansFiche = [.. sansFiche, "PROC_LCGROUPEES"];
