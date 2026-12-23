@@ -247,7 +247,7 @@ public static class MenuAccueil
                 new("Ordonnances du juge-commissaire", "contestations de créances, en série", "PROC_ORDOJC")
             ])
         ]),
-        // IPE ; CINS et CINSM, les inscriptions d'endettement (Pont/EcransGeneres/Inscriptions.cs, lot 13 du plan-0b5d53ce).
+        // IPE.
         new("Injonctions de payer", "jud", "I",
         [
             new("",
@@ -255,15 +255,23 @@ public static class MenuAccueil
                 new("Injonction de payer",    "créer une IP",                       "PROC_IPE"),
                 new("Injonctions de payer",   "les IP en attente",                  "PROC_SURVIP"),
                 new("Suivi des injonctions de payer", "signification, opposition, provision", "PROC_IPSUIVI"),
+                // Plan-2e5c5f29, lot 1 : les instances d'injonction de payer (JRIP) dans « Modifier une instance ».
+                new("Ordonnances d'injonction de payer", "les instances d'IP, une à une", "PROC_MJUD", "Injonctions de payer")
+            ])
+        ]),
+        // L'endettement a son operation depuis le lot 11 du plan-9ec7f16d (23/12/2026) : CINS et CINSM (Pont/EcransGeneres/Inscriptions.cs, lot 13 du
+        // plan-0b5d53ce) etaient ranges avec les injonctions de payer, qui passaient a neuf ecrans.
+        new("Endettement", "jud", "E",
+        [
+            new("",
+            [
                 new("Inscriptions d'endettement", "saisir une inscription ou un lot",  "PROC_CINS"),
                 // INS_M, lot 11 du plan-9ec7f16d : les lots recus par fichier (Pont/EcransGeneres/InscriptionsMasse.cs).
                 new("Inscriptions en masse",  "contrôler et valider les lots reçus", "PROC_INS_M"),
                 // RAD_INS, REN et XINS, lot 11 du plan-9ec7f16d : une inscription qui existe deja (Pont/EcransGeneres/InscriptionsExistantes.cs).
                 new("Radier une inscription", "radiation totale sur un acte",       "PROC_RADINS"),
                 new("Renouveler une inscription", "avant sa péremption",            "PROC_REN"),
-                new("Corriger une inscription", "tout son contenu, sa radiation",   "PROC_XINS"),
-                // Plan-2e5c5f29, lot 1 : les instances d'injonction de payer (JRIP) dans « Modifier une instance ».
-                new("Ordonnances d'injonction de payer", "les instances d'IP, une à une", "PROC_MJUD", "Injonctions de payer")
+                new("Corriger une inscription", "tout son contenu, sa radiation",   "PROC_XINS")
             ])
         ]),
         // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, TRANSDOC, REQUETES.
