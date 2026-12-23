@@ -50,6 +50,22 @@ internal static partial class BancLrar
         await Sql(v2.BaseG1, """
             CREATE TABLE dbo.ArchiveAr (Flux int, Enveloppe int, Numero varchar(13), Nom varchar(128), DatePiece datetime, Pdf varbinary(max))
             """);
+        // Le classement de l'accusé dans l'affaire de son édition (LrarClassement.cs) : 1004, 1010 et 1011 viennent de l'instance 50.
+        await Sql(v3.BaseG1, """
+            ALTER TABLE v2.INSTANCE ADD INSTN_NUM_ROLE varchar(20), INSTN_NUMERO_SOURCE varchar(40);
+            ALTER TABLE v2.DEMANDE ADD DMND_NUM_DEMANDE varchar(20);
+            ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DESIGNATION_DESTINATAIRE varchar(255);
+            CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50), GDRG_EXTENSION varchar(10), GDRG_FICHIER varbinary(max), GDRG_FICHIER_PDF varbinary(max),
+                GDRG_NOM_FICHIER varchar(100), GDRG_REFERENCE varchar(100), GDRG_LOGIN_NT_ARCHIVAGE varchar(35), GDRG_DATE_ARCHIVAGE datetime, GDRG_DATE_FICHIER_PDF datetime, GDRG_GUID_VIDIGED uniqueidentifier);
+            CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_VGIDX int IDENTITY PRIMARY KEY, VGIDX_LIBELLE varchar(200), VGIDX_EXTENSION varchar(10), VGIDX_DATE_RECEPTION datetime, VGIDX_NATURE_DOC varchar(50),
+                VGIDX_NOM_DEPOSANT varchar(100), VGIDX_TYPE_DEPOSANT varchar(50), VGIDX_ID_ENTITE int, VGIDX_TYPE_ENTITE varchar(50), VGIDX_GUID_DOSSIER uniqueidentifier, VGIDX_GUID_DOCUMENT uniqueidentifier,
+                VGIDX_ETAT varchar(3), VGIDX_NB_PAGES int, VGIDX_ORIGINE varchar(50), VGIDX_NUM_LRAR varchar(13), VGIDX_TYPE_GED varchar(15));
+            """);
+        await Sql(v3.BaseG1, """
+            UPDATE v2.INSTANCE SET INSTN_NUM_ROLE='2026F00050' WHERE INSTN_ID_INSTN=50;
+            UPDATE v2.DEMANDE_EDITION SET DMNED_CODE_ENTITE_SOURCE='INSTANCE', DMNED_VALEUR_ID_SOURCE=50, DMNED_DESIGNATION_DESTINATAIRE='SOCIETE TEST' WHERE DMNED_NUM_LRAR IN ('EDT0000001010','EDT0000001011');
+            INSERT v2.DEMANDE_EDITION (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_CODE_ENTITE_SOURCE,DMNED_VALEUR_ID_SOURCE,DMNED_DESIGNATION_DESTINATAIRE) VALUES (9004,'EDT0000001004','INSTANCE',50,'SOCIETE TEST');
+            """);
         var origine = heureDuJeu.Date.AddDays(-6);
         // Après la prise en charge à -72 h, de part et d'autre du délai de 48 h.
         var distribution = heureDuJeu.AddHours(-60);
@@ -189,6 +205,13 @@ internal static partial class BancLrar
         exiger(await Scalaire(v3.BaseG1, "SELECT COUNT(*) FROM edi.PieceLrar") is 4
             && await Scalaire(v3.BaseG1, "SELECT COUNT(*) FROM edi.PieceLrar WHERE IdEnveloppe=1010") is 2,
             "LRAR : 9 flux distincts, 4 pièces uniques dont dépôt et AR sur 1010. V2 : doublure GED sans dédoublonnage externe");
+        exiger(await Scalaire(v3.BaseG1, """
+            SELECT COUNT(*) FROM v2.VIDIGED_INDEX x JOIN sed.DocumentGed d ON d.Numero=CONVERT(varchar(36),x.VGIDX_GUID_DOCUMENT) AND d.TypeEntite='INSTANCE' AND d.IdEntite=50
+            JOIN v2.GED_RIG g ON g.GDRG_NUM_DOCUMENT=d.Numero AND g.GDRG_FICHIER IS NOT NULL JOIN edi.PieceLrar p ON p.Numero=x.VGIDX_NUM_LRAR AND p.Nature='AvisReception' AND p.DatePiece=x.VGIDX_DATE_RECEPTION
+            WHERE x.VGIDX_TYPE_ENTITE='INSTANCE' AND x.VGIDX_ID_ENTITE=50 AND x.VGIDX_LIBELLE LIKE '2026F00050-LRAR-SOCIETE TEST-%'
+            """) is 3 && await Scalaire(v3.BaseG1, "SELECT COUNT(*) FROM v2.VIDIGED_INDEX") is 3,
+            "LRAR : les trois accusés sont classés une seule fois dans la GED judiciaire de leur affaire, l'accusé rejoué n'en ajoute pas");
+        await Sql(v3.BaseG1, "DELETE v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED=9004");
     }
 
     private static byte[] Pdf(int env, string nature)

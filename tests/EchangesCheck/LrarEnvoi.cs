@@ -5,6 +5,7 @@ using RigV3.Base;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RigV3.Contrats.Socle;
+using RigV3.Serveur;
 using RigV3.Serveur.Socle.Echanges;
 using RigV3.Serveur.Socle.Supervision;
 
@@ -20,7 +21,7 @@ internal static class BancEnvoiLrar
             ["Echanges:LrarEnvoi:Greffe"] = greffe
         }).Build();
         var services = new ServiceCollection();
-        services.AddLogging().AddSingleton<IConfiguration>(config);
+        services.AddLogging().AddSingleton<IConfiguration>(config).AddSingleton(new BaseRig(baseTest.Connexion));
         new ModuleEchanges().Inscrire(services, config);
         await using var constructeur = services.BuildServiceProvider();
         var import = constructeur.GetRequiredService<EnvoiLrar>();
@@ -56,7 +57,7 @@ internal static class BancEnvoiLrar
         var inactif = new EnvoiLrar(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             [RetoursLrarLaPoste.CleGreffes] = greffe, [RetoursLrarLaPoste.CleBasePlieuse] = baseTest.Connexion
-        }).Build(), NullLogger<EnvoiLrar>.Instance);
+        }).Build(), new BaseRig(baseTest.Connexion), NullLogger<EnvoiLrar>.Instance);
         exiger((await inactif.ChargesDuesAsync(fiche, date, ct)).Count == 0 && (await inactif.PasserAsync(date, ct)).Recus == 0 && await Aucun(),
             "LRAR : les réglages des retours seuls n'activent jamais l'envoi");
         config[EnvoiLrar.CleBase] = new SqlConnectionStringBuilder(baseTest.Connexion) { InitialCatalog = "COMMUN_RIG" }.ConnectionString;

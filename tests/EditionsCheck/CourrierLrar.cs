@@ -269,7 +269,7 @@ internal static partial class Programme
         {
             [EnvoiLrar.CleBase] = simulation.Connexion, [EnvoiLrar.CleGreffe] = "3801"
         }).Build();
-        var envoi = new EnvoiLrar(config, NullLogger<EnvoiLrar>.Instance);
+        var envoi = new EnvoiLrar(config, new RigV3.Serveur.BaseRig(cn.ConnectionString), NullLogger<EnvoiLrar>.Instance);
         if (factureTemoin != null)
         {
             await PliCompletAsync(cn, simulation.Connexion, envoi, e, edition, demande, numeros, docV2, factureTemoin);

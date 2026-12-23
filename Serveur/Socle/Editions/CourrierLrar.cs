@@ -88,10 +88,9 @@ internal static class CourrierLrar
         await using var cmd = new SqlCommand($"""
             SELECT e.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION e JOIN v2.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
             WHERE {Eligible}
-              AND EXISTS (SELECT 1 FROM dbo.RIG_PARAMETRE WHERE PARAM_CODE_GREFFE=@g AND PARAM_NOM='MISE_SOUS_PLI2'
+              AND EXISTS (SELECT 1 FROM commun.RIG_PARAMETRE WHERE PARAM_CODE_GREFFE=@g AND PARAM_NOM='MISE_SOUS_PLI2'
                           AND PARAM_VALEUR_STRING=e.DMNED_LOT AND PARAM_VALEUR_INT=2)
-              AND NOT EXISTS (SELECT 1 FROM dbo.RIG_PARAMETRE WHERE PARAM_CODE_GREFFE=@g
-                              AND PARAM_NOM='CI_PREMIUM_DESACTIVATION' AND PARAM_VALEUR_BOOL=1)
+              AND ISNULL({Plieuse.Reglage("CI_PREMIUM_DESACTIVATION", "PARAM_VALEUR_BOOL")},0)=0
             ORDER BY e.DMNED_ID_DMNED
             """, cn);
         cmd.Parameters.AddWithValue("@modele", Maquette);

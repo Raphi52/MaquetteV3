@@ -37,7 +37,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 //   - le XML du flux (FLUENT_FLUX, Sortant :261) n'est pas ecrit : l'integration ne le lit jamais (Entrant :78-80) ;
 //   - le tri V2 s'arrete au premier statut ecarte par le filtre des codes d'une enveloppe et reprend au passage suivant (Sortant
 //     :248-251 « return true ») ; la V3 traite tous les statuts du passage : meme resultat, en un passage au lieu de plusieurs ;
-//   - les flux POSTE_PREUVE_DEPOT déjà extraits sont lus après les statuts. Le centre conserve la réception des ZIP.
+// Un passage, dans l'ordre (lot 3 du plan-30d57fd7) : les ZIP de La Poste (LrarReception.cs), le tri et l'intégration des statuts, les
+// pièces (LrarPreuves.cs) classées dans le dossier (LrarClassement.cs), puis le suivi du centre sur les éditions (LrarSuivi.cs).
 // ============================================================
 
 /// <summary>Ce qu'un passage a fait pour un greffe.</summary>
@@ -543,10 +544,14 @@ public sealed class RetoursLrarLaPoste(CatalogueGreffes catalogue, BaseRig commu
     /// <summary>« aaaa-mm-jj » : les statuts enregistres a partir de ce jour sont repris (le jour de la coupure, moins le delai de validation).</summary>
     public const string CleDepuis = "Echanges:Lrar:Depuis";
 
+    /// <summary>Le dossier ou La Poste (ou sa copie) depose les ZIP des preuves de depot et des accuses. Vide : aucun fichier n'est pris.</summary>
+    public const string CleDossierPreuves = "Echanges:Lrar:DossierPreuves";
+
     public string Nom => NomTraitement;
 
     string ITachePlanifiee.Traitement => NomTraitement;
 
+    private readonly string? dossierPreuves = string.IsNullOrWhiteSpace(configuration[CleDossierPreuves]) ? null : configuration[CleDossierPreuves]!.Trim();
     private readonly string[] greffes = [.. (configuration[CleGreffes] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
     private readonly string? basePlieuse = BasePlieuse(configuration);
     private readonly DateTime depuis = Depuis(configuration);
@@ -591,6 +596,37 @@ public sealed class RetoursLrarLaPoste(CatalogueGreffes catalogue, BaseRig commu
         return Task.FromResult<IReadOnlyList<string>>([ChargeRetours]);
     }
 
+    /// <summary>Prend les ZIP deposes, tous greffes meles, au premier passage venu : les pieces des greffes actifs deviennent des flux, chacun
+    /// les integre a son passage. Un ZIP pris va dans « Traités », un doublon ou un fichier illisible dans « Rejetés ». Rend les erreurs.</summary>
+    public async Task<IReadOnlyList<string>> RecevoirAsync(SqlConnection plieuse, SqlConnection cn, SqlConnection parametres, CancellationToken ct)
+    {
+        var erreurs = new List<string>();
+        if (dossierPreuves is null || !Directory.Exists(dossierPreuves)) return erreurs;
+        var gagi = EnvoiLrar.GreffesGagi(configuration);
+        async Task<bool> Gagi(SqlTransaction tx, RetoursLrar.PieceGagi p, CancellationToken jeton)
+        {
+            if (!gagi.Contains(p.Greffe)) return false;
+            await PlieuseGagi.GarderPreuveAsync(plieuse, cn, tx, p, DateTime.Now, jeton);
+            return true;
+        }
+        foreach (var fichier in Directory.EnumerateFiles(dossierPreuves, "*.zip").Order(StringComparer.OrdinalIgnoreCase).ToList())
+        {
+            ct.ThrowIfCancellationRequested();
+            var nom = Path.GetFileName(fichier);
+            byte[] octets;
+            // Encore en cours de depot : le passage suivant le prendra.
+            try { octets = await File.ReadAllBytesAsync(fichier, ct); } catch (IOException) { continue; }
+            var bilan = await RetoursLrar.RecevoirZipAsync(plieuse, cn, parametres, nom, octets, fichier, EstActif, Gagi, DateTime.Now, ct);
+            log.LogInformation("Fichier La Poste {Fichier} : {Pieces} pièces prises, {Autres} d'autres greffes, {Erreurs} illisibles{Doublon}",
+                nom, bilan.Pieces, bilan.AutresGreffes, bilan.Erreurs.Count, bilan.Doublon ? ", doublon écarté" : "");
+            erreurs.AddRange(bilan.Erreurs.Select(e => $"{nom} : {e}"));
+            var rangement = Path.Combine(dossierPreuves, bilan.Doublon || (bilan.Pieces == 0 && bilan.Erreurs.Count > 0) ? DematControlePieces.DossierRejetes : DematControlePieces.DossierTraites);
+            Directory.CreateDirectory(rangement);
+            File.Move(fichier, Path.Combine(rangement, nom), overwrite: true);
+        }
+        return erreurs;
+    }
+
     public async Task TraiterAsync(ElementFile element, CancellationToken ct)
     {
         var greffe = element.CodeGreffe ?? "";
@@ -602,11 +638,14 @@ public sealed class RetoursLrarLaPoste(CatalogueGreffes catalogue, BaseRig commu
             await using var cn = await commune.OuvrirAsync(ct);
             await using var baseGreffe = await catalogue.OuvrirBaseV3Async(greffe, ct);
             await using var plieuse = await RetoursLrar.OuvrirPlieuseAsync(basePlieuse, ct);
+            var receptions = await RecevoirAsync(plieuse, cn, baseGreffe, ct);
             var bilan = await RetoursLrar.PasserAsync(plieuse, cn, baseGreffe, greffe, depuis, () => DateTime.Now, ct, log: log);
+            var suivies = await RetoursLrar.SuivreAsync(plieuse, baseGreffe, greffe, DateTime.Now, ct);
+            log.LogInformation("Suivi du centre d'impression, greffe {Greffe} : {Suivies} éditions mises à jour", greffe, suivies);
             log.LogInformation("Retours La Poste, greffe {Greffe} : {Lus} statuts lus, {Extraits} flux extraits, {Introuvables} sans lettre ; {Integres} integres, "
                              + "{Attente} en attente, {Erreurs} en erreur ; {Remboursements} remboursements préparés localement",
                 greffe, bilan.Lus, bilan.Extraits, bilan.LrarIntrouvables, bilan.Integres, bilan.EnAttente, bilan.EnErreur, bilan.RemboursementsNonRepris);
-            foreach (var erreur in bilan.Erreurs)
+            foreach (var erreur in receptions.Concat(bilan.Erreurs))
                 await journal.EcrireAsync(new ErreurAEcrire(Suivis.Nouveau(), NiveauxErreur.Erreur, OriginesErreur.Traitement, greffe, null, supervision.Site,
                     $"traitement {NomTraitement}", null, erreur, null, DateTime.UtcNow), CancellationToken.None);
             log.LogInformation("Retours La Poste : {Nombre} renvois préparés localement", bilan.PlisPerdusDeSurveillance.Count);

@@ -2,8 +2,9 @@
 internal static class SchemaPlieuse
 {
     internal const string Tables = """
-        CREATE TABLE dbo.RIG_PARAMETRE(PARAM_ID int IDENTITY PRIMARY KEY,PARAM_NOM varchar(80),PARAM_CODE_GREFFE varchar(5),
-            PARAM_VALEUR_STRING varchar(255),PARAM_VALEUR_INT int,PARAM_VALEUR_TEXT varchar(max),PARAM_VALEUR_BOOL bit);
+        -- Les réglages de la base V3 (REC-016), sous le nom que lit le témoin V2 : les deux mondes lisent les mêmes lignes.
+        EXEC('CREATE VIEW dbo.RIG_PARAMETRE AS SELECT PARAM_NOM,PARAM_CODE_GREFFE,PARAM_VALEUR_STRING,PARAM_VALEUR_INT,PARAM_VALEUR_TEXT,PARAM_VALEUR_BOOL
+            FROM commun.RIG_PARAMETRE');
         CREATE TABLE dbo.IMP_MODELE_DOC(IMD_CODE_GREFFE varchar(5),IMD_CODE_MODELE_DOC varchar(50),IMD_HAVE_ADRESSE bit);
         CREATE TABLE dbo.SUIVI_ENVELOPPE(SVE_ID_SUIVI_ENVELOPPE int IDENTITY PRIMARY KEY,SVE_IENV_ID_IMP_ENVELOPPE int,
             SVE_CODE_STATUT varchar(40),SVE_DATE_HEURE_ENREGISTREMENT_AMITEL datetime);

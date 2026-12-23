@@ -21,18 +21,22 @@ internal sealed class Plieuse(SqlConnection cn, SqlTransaction tx, string greffe
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
+    /// <summary>Un réglage de RIG_PARAMETRE, repris dans la base V3 (commun.RIG_PARAMETRE, REC-016) : celui du greffe @g, sinon le commun
+    /// (RigParametre.GetRigParametre, RigParametre.cs:271-275).</summary>
+    internal static string Reglage(string nom, string colonne) => $"""
+        (SELECT TOP (1) {colonne} FROM commun.RIG_PARAMETRE WHERE PARAM_NOM='{nom}' AND (PARAM_CODE_GREFFE=@g OR NULLIF(PARAM_CODE_GREFFE,'') IS NULL)
+         ORDER BY CASE WHEN PARAM_CODE_GREFFE=@g THEN 0 ELSE 1 END,PARAM_ID)
+        """;
+
     internal async Task<List<FileImport>> Files(CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("""
+        await using var cmd = new SqlCommand($"""
             SELECT p.PARAM_VALEUR_STRING,p.PARAM_VALEUR_INT,p.PARAM_VALEUR_TEXT,f.IFIL_ID_IMP_FILE_DIFFEREE,
-                   (SELECT PARAM_VALEUR_INT FROM dbo.RIG_PARAMETRE WHERE PARAM_NOM='MSP_PAGE_GARDE_AUTO_DESACTIVATION'
-                    AND PARAM_CODE_GREFFE=@g AND PARAM_VALEUR_BOOL=1),
-                   (SELECT PARAM_VALEUR_BOOL FROM dbo.RIG_PARAMETRE WHERE PARAM_NOM='PLIEUSE_MODELE_DOC_PAR_CODE_PROCESSUS_ACTIF'
-                    AND PARAM_CODE_GREFFE=@g)
-            FROM dbo.RIG_PARAMETRE p CROSS JOIN dbo.IMP_FILE_DIFFEREE f
+                   {Reglage("MSP_PAGE_GARDE_AUTO_DESACTIVATION", "CASE WHEN PARAM_VALEUR_BOOL=1 THEN PARAM_VALEUR_INT END")},
+                   {Reglage("PLIEUSE_MODELE_DOC_PAR_CODE_PROCESSUS_ACTIF", "PARAM_VALEUR_BOOL")}
+            FROM commun.RIG_PARAMETRE p CROSS JOIN dbo.IMP_FILE_DIFFEREE f
             WHERE f.IFIL_NOM_FILE='Impression Amitel' AND p.PARAM_NOM='MISE_SOUS_PLI2' AND p.PARAM_CODE_GREFFE=@g
-            AND NOT EXISTS (SELECT 1 FROM dbo.RIG_PARAMETRE WHERE PARAM_NOM='CI_PREMIUM_DESACTIVATION'
-                            AND PARAM_VALEUR_BOOL=1 AND PARAM_CODE_GREFFE=@g)
+            AND ISNULL({Reglage("CI_PREMIUM_DESACTIVATION", "PARAM_VALEUR_BOOL")},0)=0
             ORDER BY p.PARAM_ID
             """, cn, tx);
         cmd.Parameters.AddWithValue("@g", greffe);

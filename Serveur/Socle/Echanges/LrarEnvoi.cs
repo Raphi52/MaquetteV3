@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// <summary>Import par la plieuse de test. La file du greffe (v2.*) et le centre simulé (dbo.*)
 /// résident dans la même base jetable. Une seule transaction couvre donc aussi la panne entre
 /// réception et changement de phase. Aucun accès à la connexion des retours.</summary>
-public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> log) : ITraitementDeFond, ITachePlanifiee
+public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILogger<EnvoiLrar> log) : ITraitementDeFond, ITachePlanifiee
 {
     public const string CleGreffe = "Echanges:LrarEnvoi:Greffe";
     public const string CleBase = "Echanges:LrarEnvoi:BaseTest";
@@ -30,6 +30,70 @@ public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> l
         var bilan = await PasserAsync(DateTime.Now, ct);
         log.LogInformation("Plieuse locale {Greffe} : {Nombre} plis reçus, {Attente} en attente", actif, bilan.Recus, bilan.Attente.Count);
         foreach (var motif in bilan.Attente) log.LogWarning("Plieuse locale {Greffe} : {Motif}", actif, motif);
+        if (GreffesGagi(configuration).Length == 0) return;
+        await using var cn = await commune.OuvrirAsync(ct);
+        foreach (var erreur in await PasserGagiAsync(cn, DateTime.Now, ct)) log.LogWarning("Plieuse locale, greffes GAGI : {Motif}", erreur);
+    }
+
+    // Les greffes GAGI n'ont ni base RIG ni fiche au catalogue : le centre local les sert a son passage (PlieuseGagi.cs).
+    /// <summary>Les greffes GAGI que le centre local sert, separes par des virgules. Vide : aucun.</summary>
+    public const string CleGagi = "Echanges:Gagi:Greffes";
+
+    /// <summary>Le dossier de leurs ZIP « IMPEXT.*.zip », et celui ou vont les reponses. Obligatoires avec <see cref="CleGagi"/>.</summary>
+    public const string CleGagiReception = "Echanges:Gagi:DossierReception", CleGagiSortie = "Echanges:Gagi:DossierSortie";
+
+    internal static string[] GreffesGagi(IConfiguration configuration)
+        => (configuration[CleGagi] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>Un passage pour les greffes GAGI : recevoir et accuser, creer les plis, rendre suivi, statuts et preuves. Rend les erreurs.</summary>
+    public async Task<IReadOnlyList<string>> PasserGagiAsync(SqlConnection edi, DateTime maintenant, CancellationToken ct)
+    {
+        string Dossier(string cle) => configuration[cle] is { Length: > 0 } d ? d.Trim() : throw new InvalidOperationException($"{CleGagi} : {cle} doit dire où sont les fichiers.");
+        string reception = Dossier(CleGagiReception), sortie = Dossier(CleGagiSortie);
+        var erreurs = new List<string>();
+        await using var centre = await OuvrirCentreLocalAsync(ct);
+        async Task Deposer(PlieuseGagi.Fichier f)
+        {
+            Directory.CreateDirectory(sortie);
+            await File.WriteAllBytesAsync(Path.Combine(sortie, f.Nom), f.Contenu, ct);
+        }
+        async Task<string?> Pays(string code)
+        {
+            await using var cmd = new SqlCommand("SELECT TOP (1) MajusculeSansAccent FROM ref.Pays WHERE CodeInfogreffe=@c ORDER BY Code", centre);
+            cmd.Parameters.AddWithValue("@c", code);
+            return await cmd.ExecuteScalarAsync(ct) as string;
+        }
+        if (Directory.Exists(reception))
+            foreach (var fichier in Directory.EnumerateFiles(reception, "*.zip").Order(StringComparer.OrdinalIgnoreCase).ToList())
+            {
+                var (accuse, _, erreur) = await PlieuseGagi.RecevoirAsync(edi, Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, maintenant, ct);
+                await Deposer(accuse);
+                if (erreur is not null) erreurs.Add($"{Path.GetFileName(fichier)} : {erreur}");
+                var rangement = Path.Combine(reception, erreur is null ? DematControlePieces.DossierTraites : DematControlePieces.DossierRejetes);
+                Directory.CreateDirectory(rangement);
+                File.Move(fichier, Path.Combine(rangement, Path.GetFileName(fichier)), overwrite: true);
+            }
+        foreach (var greffe in GreffesGagi(configuration))
+        {
+            erreurs.AddRange((await PlieuseGagi.IntegrerAsync(centre, edi, centre, greffe, Pays, maintenant, ct)).Erreurs);
+            await PlieuseGagi.SuivreAsync(centre, edi, centre, greffe, maintenant, ct);
+            await PlieuseGagi.StatutsAsync(centre, edi, centre, greffe, maintenant, ct);
+            foreach (var f in await PlieuseGagi.ConstruireAsync(edi, greffe, maintenant, ct)) await Deposer(f);
+        }
+        return erreurs;
+    }
+
+    /// <summary>La base du centre simule, sur le poste et jetable : le garde-fou de l'envoi. Aucune autre base n'est acceptee.</summary>
+    private async Task<SqlConnection> OuvrirCentreLocalAsync(CancellationToken ct)
+    {
+        var b = new SqlConnectionStringBuilder(configuration[CleBase]);
+        BaseJetable.ExigerServeurLocal(b.ConnectionString);
+        if (!Regex.IsMatch(b.DataSource, @"\A127\.0\.0\.1,[0-9]{1,5}\z") || b.FailoverPartner.Length != 0
+            || b.AttachDBFilename.Length != 0 || !Regex.IsMatch(b.InitialCatalog, @"\Arigv3_banc_LrarPlieuse_\d{8}_\d{6}_[a-f0-9]{8}\z"))
+            throw new InvalidOperationException("La simulation LRAR exige la base jetable LrarPlieuse sur le poste.");
+        var cn = new SqlConnection(b.ConnectionString);
+        try { await cn.OpenAsync(ct); } catch { await cn.DisposeAsync(); throw; }
+        return cn;
     }
 
     public sealed record Bilan(int Recus, IReadOnlyList<string> Attente);
@@ -37,13 +101,7 @@ public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> l
     public async Task<Bilan> PasserAsync(DateTime maintenant, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(actif)) return new(0, []);
-        var b = new SqlConnectionStringBuilder(configuration[CleBase]);
-        BaseJetable.ExigerServeurLocal(b.ConnectionString);
-        if (!Regex.IsMatch(b.DataSource, @"\A127\.0\.0\.1,[0-9]{1,5}\z") || b.FailoverPartner.Length != 0
-            || b.AttachDBFilename.Length != 0 || !Regex.IsMatch(b.InitialCatalog, @"\Arigv3_banc_LrarPlieuse_\d{8}_\d{6}_[a-f0-9]{8}\z"))
-            throw new InvalidOperationException("La simulation LRAR exige la base jetable LrarPlieuse sur le poste.");
-        await using var cn = new SqlConnection(b.ConnectionString);
-        await cn.OpenAsync(ct);
+        await using var cn = await OuvrirCentreLocalAsync(ct);
         var attente = await Socle.Editions.CourrierLrar.PreparerAsync(cn, actif, maintenant, ct);
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var centre = new Plieuse(cn, tx, actif);
