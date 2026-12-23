@@ -104,6 +104,12 @@ public static partial class JeuDeCopie
         return propre;
     }
 
+    /// <summary>Une copie de <paramref name="source"/> sous le nom <paramref name="cible"/>, si elle n'y est pas deja (RejouerSurveillance.cs : l'etat d'avant le recul).</summary>
+    internal static async Task DupliquerSiAbsenteAsync(string source, string cible, CancellationToken ct)
+    {
+        if (!await BaseJetable.ExisteAsync(cible, ct)) await DupliquerAsync(source, cible, ct);
+    }
+
     private static async Task DupliquerAsync(string source, string cible, CancellationToken ct)
     {
         var sauvegarde = await Sauvegardes.SauvegarderAsync(source, cible, ct);

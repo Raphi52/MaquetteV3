@@ -38,6 +38,10 @@ using RigV3.Repetition;
 //   RigV3.Repetition demandes-a-soi --demandes <id>[,<id>...] --fichier <donnees-dev.json a soi> [--source <chaine V2> --accord <BASE>]
 //       un jeu de dev a soi (les bases du jeu partage dupliquees) ou ces demandes de RIG_DEV entrent avec tout leur dossier, facture, editions et
 //       annonce (JeuDeDemandes.cs) ; rappele, il y ajoute les suivantes. A supprimer ensuite (RigV3.Repetition supprimer).
+//   RigV3.Repetition surveillances --fichier <donnees-dev.json a soi>
+//       toutes les relances (RSURV) et injonctions (ISURV) des surveillances depuis 2025 et leurs reglages entrent dans le jeu a soi ; compte par nature, tirage au sort.
+//   RigV3.Repetition surveillances-reculer --fichier <json> ; surveillances-listes --fichier <json> ; surveillances-rejouer --fichier <json> --serveur <http://127.0.0.1:51xx> [--demandes <id>,...] ; surveillances-enjoindre, de meme ([--demandes] : les instances)
+//       le jeu ramene avant les relances de 2025-2026 ; la liste de chaque surveillance comparee a celle de RIG v2 ; vingt relances par surveillance rejouees et comparees (RejouerSurveillance.cs).
 //   RigV3.Repetition rejouer-formalite --demandes <id>[,<id>...] --serveur <http://127.0.0.1:51xx> --fichier <donnees-dev.json a soi> [--source <chaine : une copie de la base V2, au lieu de RIG_DEV>]
 //       une immatriculation ou une reprise VALIDEE de RIG_DEV (lue seulement), rejouee par l'ecran V3 sur un jeu de dev a soi, et ses lignes
 //       comparees table par table (RejouerFormalite.cs) ; 0 aucun ecart, 4 des ecarts, 1 refusee par la V3.
@@ -201,6 +205,22 @@ switch (args.FirstOrDefault())
         Console.WriteLine($"Pret : base V3 {aSoi.BaseV3}, copie V2 {aSoi.Copie}, base commune {aSoi.Commune}.");
         return 0;
     }
+    case "surveillances" when Opt("fichier") is { Length: > 0 } jeuSurveillances && !Path.GetFullPath(jeuSurveillances).Equals(Path.GetFullPath(PreparationDonneesDev.FichierParDefaut), StringComparison.OrdinalIgnoreCase):
+    {
+        // Les relances et injonctions des surveillances depuis 2025, comptees par nature et tirees au sort, dans un jeu a soi (JeuDeSurveillances.cs, lot 10 du plan-9ec7f16d).
+        await JeuDeCopie.SurveillancesAsync(jeuSurveillances, Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
+            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), Console.Out, CancellationToken.None);
+        return 0;
+    }
+    case "surveillances-reculer" when Opt("fichier") is { Length: > 0 } jeuARculer:
+        await RejouerFormalite.ReculerSurveillancesAsync(jeuARculer, Console.Out);
+        return 0;
+    case "surveillances-listes" when Opt("fichier") is { Length: > 0 } jeuDesListes:
+        return await RejouerFormalite.ComparerListesAsync(jeuDesListes, Console.Out);
+    case "surveillances-rejouer" when Opt("fichier") is { Length: > 0 } jeuDesRelances && Opt("serveur") is { Length: > 0 } serveurDesRelances:
+        return await RejouerFormalite.RejouerSurveillancesAsync(jeuDesRelances, serveurDesRelances, Opt("demandes"), Console.Out);
+    case "surveillances-enjoindre" when Opt("fichier") is { Length: > 0 } jeuDesInjonctions && Opt("serveur") is { Length: > 0 } serveurDesInjonctions:
+        return await RejouerFormalite.RejouerInjonctionsAsync(jeuDesInjonctions, serveurDesInjonctions, Opt("demandes"), Console.Out);
     case "rejouer-formalite" when Opt("demandes") is { Length: > 0 } demandes && Opt("serveur") is { Length: > 0 } serveurV3 && Opt("fichier") is { Length: > 0 } jeuASoi:
     {
         // De vraies formalites de RIG_DEV rejouees dans la V3 et comparees colonne par colonne (RejouerFormalite.cs, lot 3 du plan-9ec7f16d).

@@ -12,8 +12,8 @@
 geste: Agir Relances
 ids: SAGREM,SPERT
 resultat: fait
-contient: « Relances du groupe Surveillances Président » : SAGREM (2 dossiers de sa recherche) : Relance 1 faite pour 2 dossiers
-contient: SPERT (1 dossier de sa recherche) : Relance 1 faite pour 1 dossier
+contient: « Relances du groupe Surveillances Président » : SAGREM (2 dossiers) : Relance 1 faite pour 2 dossiers
+contient: SPERT (1 dossier) : Relance 1 faite pour 1 dossier
 controle: SELECT STRING_AGG(CONCAT(a.IdDossier, ' ', g.NatureDiligence), ', ') WITHIN GROUP (ORDER BY a.IdDossier) FROM rcs.Diligence AS g JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier BETWEEN 1430401 AND 1430409 => 1430401 SAGREM, 1430402 SAGREM, 1430406 SPERT
 controle: SELECT COUNT(*) FROM rcs.Diligence AS g JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier BETWEEN 1430401 AND 1430409 AND a.CodeProcessus = g.NatureDiligence AND a.EtatAction = '2' AND a.DateArrivee = CONVERT(date, GETDATE()) AND a.NumeroArrivee IS NOT NULL AND g.OrigineInformation = 'G' AND g.MotifDiligence = 'NP' AND g.EtatDiligence = '1' AND g.EtatRelance = '2' AND g.EtatEdi IS NULL => 3
 controle: SELECT COUNT(*) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier BETWEEN 1430401 AND 1430409 AND r.NumeroOrdre = 1 AND r.Auteur = '3' AND r.Intervenant = '1' AND r.TypeRelance = 'S' AND r.DateRelance = CONVERT(date, GETDATE()) AND r.DateLimite = DATEADD(MONTH, 1, CONVERT(date, GETDATE())) AND r.EstFacturee = 0 => 3
@@ -37,3 +37,13 @@ geste: Agir Injonctions
 ids: SDCA
 resultat: refuse
 message: SDCA : « Date du cabinet » est obligatoire.
+---
+# Injonctions de SDUREE depuis la console (lot 10 du plan-9ec7f16d) : 1431102, coche d'office ; 1431104, que sa cessation decoche, reste a enjoindre a l'ecran PROC_ISURV (Apres/PROC_ISURV.sql).
+geste: Agir Injonctions
+ids: SDUREE
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CB18
+valeur: Date prévue = 2099-01-15
+resultat: fait
+contient: SDUREE
+controle: SELECT STRING_AGG(CONCAT(a.IdDossier, ' ', CASE WHEN EXISTS (SELECT 1 FROM rcs.Relance AS r WHERE r.IdDiligence = g.Id AND r.TypeRelance = 'ISDUREE' AND r.IdInstance IS NOT NULL) THEN 'enjoint' ELSE 'a enjoindre' END), ', ') WITHIN GROUP (ORDER BY a.IdDossier) FROM rcs.Diligence AS g JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier IN (1431102, 1431104) => 1431102 enjoint, 1431104 a enjoindre

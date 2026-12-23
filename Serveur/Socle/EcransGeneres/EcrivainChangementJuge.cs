@@ -355,8 +355,9 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
     }
 
     /// <summary>Le texte de l'acte (« saisine d'office du 01/07/2025 » : le developpe du code d'acte et sa date) et la presentation « A » des parties,
-    /// que la creation commune ne pose pas (Instance.Sauve et Partie : les 1 660 instances de changement de juge de RIG_DEV depuis 2025).</summary>
-    private static async Task CompleterInstanceAsync(GesteEnCours geste, int idInstance, string acte, DateTime dateActe, CancellationToken ct)
+    /// que la creation commune ne pose pas (Instance.Sauve et Partie : les 1 660 instances de changement de juge de RIG_DEV depuis 2025).
+    /// Les injonctions des surveillances aussi (InjonctionsIsurv).</summary>
+    internal static async Task CompleterInstanceAsync(GesteEnCours geste, int idInstance, string acte, DateTime dateActe, CancellationToken ct)
     {
         if ((await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_TEXTE_ACTE")
             && (await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_ACTE_PROCE", ct)).Contains("R_CODEACTEPR_DEVELOPPE_EDIT"))

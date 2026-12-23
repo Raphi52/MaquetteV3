@@ -135,12 +135,31 @@ internal static class DestinataireDossierV2
             pm = await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) == 1;
         var premier = await PremierDirigeantAsync(geste, idDossier, ct);
         if (pm && premier is { Pp: true } d && referent is not null && d.IdAdresse is { } adresseDirigeant
-            && (adresseDirigeant == referent || await EditionsEvenement.BlocAdresseAsync(geste, adresseDirigeant, ct) == bloc))
+            && (adresseDirigeant == referent || await EditionsEvenement.BlocAdresseAsync(geste, adresseDirigeant, ct) == bloc || await MemeVoieAsync(geste, referent.Value, adresseDirigeant, ct)))
             designation += "\r\n" + d.AvecCivilite;
         if (auPremierDirigeant && premier is { IdAdresse: { } adresse } p)
             return new Destinataire(p.SansCivilite, await EditionsEvenement.BlocAdresseAsync(geste, adresse, ct));
         return new Destinataire(designation, bloc);
     }
+
+    /// <summary>AdresseBase.CompareTo (ADRESSE\AdresseBase.cs:1337-1375) : numero, type et nom de voie, code postal et ville, sans casse ni accents ; le complement du numero (« 12 B »,
+    /// « 12 bis ») n'est PAS compare. Mesure : relance SDCA 6893753. Une voie vide ne se compare pas.</summary>
+    private static async Task<bool> MemeVoieAsync(GesteEnCours geste, int a, int b, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.Adresse", ct);
+        string[] comparees = ["NumeroVoie", "TypeVoie", "NomVoie", "CodePostal", "Localite"];
+        if (!colonnes.IsSupersetOf(comparees)) return false;
+        return await RelancesRsurv.Scalaire(geste, $"""
+            SELECT 1 FROM rcs.Adresse AS x JOIN rcs.Adresse AS y ON y.Id = @b
+            WHERE x.Id = @a AND ISNULL(x.NomVoie, '') <> '' AND {string.Join(" AND ", comparees.Select(c => $"LTRIM(RTRIM(ISNULL(x.{c}, ''))) = LTRIM(RTRIM(ISNULL(y.{c}, ''))) COLLATE Latin1_General_CI_AI"))}
+            """, ct, new SqlParameter("@a", a), new SqlParameter("@b", b)) is not null;
+    }
+
+    /// <summary>La civilite d'une personne telle que RIG v2 l'ecrit (CIVILITE.AbregeEdit, TableRef\CIVILITE.cs:63 : « M. », « Mme » ; rien pour « PM » et « ND »), en SQL sur la
+    /// colonne <paramref name="code"/> ; le code tel quel si la base n'a pas la table des civilites.</summary>
+    internal static async Task<string> CiviliteAbregeeAsync(GesteEnCours geste, string code, CancellationToken ct)
+        => (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("LibelleAbrege")
+            ? $"CASE WHEN {code} IN ('PM', 'ND') THEN '' ELSE ISNULL((SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = {code}), {code}) END" : code;
 
     private sealed record Dirigeant(bool Pp, string AvecCivilite, string SansCivilite, int? IdAdresse);
 
@@ -150,8 +169,9 @@ internal static class DestinataireDossierV2
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.DIRIGEANT", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.FONCTION_DIRIGEANT", ct))
             return null;
-        await using var r = await geste.LireAsync("""
-            SELECT TOP (1) dg.DRGNT_ID_ADRBS, pp.DRGPP_ID_DRGPP, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PATRONYME, pp.DRGPP_PRENOM_USAGE,
+        var civilites = await CiviliteAbregeeAsync(geste, "pp.DRGPP_CIVILITE", ct);
+        await using var r = await geste.LireAsync($"""
+            SELECT TOP (1) dg.DRGNT_ID_ADRBS, pp.DRGPP_ID_DRGPP, {civilites} AS DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PATRONYME, pp.DRGPP_PRENOM_USAGE,
                    pp.DRGPP_PRENOMS_ETAT_CIVIL, pm.DRGPM_DENOMINATION_USAGE, pm.DRGPM_DENOMINATION_STATUT
             FROM v2.DIRIGEANT AS dg
             JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = dg.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_REP_LEGAL = 1

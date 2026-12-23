@@ -30,23 +30,20 @@ resultat: refuse
 message: La surveillance S123-125 est une surveillance du greffe (relance et radiation d'office) : elle n'a pas d'injonction.
 erreur: ligne S123-125 = La surveillance S123-125 est une surveillance du greffe (relance et radiation d'office) : elle n'a pas d'injonction.
 ---
-# Refus, avec SAGREM coche a cote (lot 43) : la relance 1 de S123-125 part en recommande (TypeRelance « A », RIG_DEV) ; l'imprime LR de La
-# Poste (PROC_RSURV.cs:772-790) n'est pas repris. Une ligne refusee refuse le geste : rien n'est ecrit, SAGREM non plus (son jumeau accepte,
-# dernier bloc). Le controle : aucune diligence SAGREM sur les dossiers du lot 43.
+# Refus : S123-125 n'a pas, a ce moment du banc, de requete de recherche ; SAGREM, cochee a cote, ne propose que des dossiers BLOQUES (14304xx sans dirigeant ni adresse, TreeViewDossiersRCS.
+# LoadDossierRCS) : la console ne relance que les dossiers coches d'office. Jumeaux acceptes : Apres/PROC_SURV.gestes (SAGREM, dossiers completes) et Apres/PROC_RSURV.gestes (S123-125 en
+# recommande, repris au lot 10 du plan-9ec7f16d).
 geste: Agir Relances
 ids: S123-125,SAGREM
 resultat: refuse
-message: La relance 1 de la surveillance S123-125 part en recommandé (TypeRelance « A ») : l'imprimé LR de La Poste n'est pas encore repris dans RIG v3, faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
-erreur: ligne S123-125 = La relance 1 de la surveillance S123-125 part en recommandé (TypeRelance « A ») : l'imprimé LR de La Poste n'est pas encore repris dans RIG v3, faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
+message: Aucun dossier à traiter pour « Relances » sur les surveillances cochées : rien n'est enregistré.
 controle: SELECT COUNT(*) FROM rcs.Diligence AS g JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier BETWEEN 1430401 AND 1430409 => 0
 ---
-# Refus : les « Injonctions » de SAGREM (gestion INJ, le moteur ISURV generique) ne sont pas reprises ; rien n'est ecrit. Jumeau : ses
-# « Relances » (dernier bloc).
+# Refus : les « Injonctions » de SAGREM sans aucune relance echue. Jumeau accepte : SDUREE, Apres/PROC_SURV.gestes.
 geste: Agir Injonctions
 ids: SAGREM
 resultat: refuse
-message: « Injonctions » de la surveillance SAGREM n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
-erreur: ligne SAGREM = « Injonctions » de la surveillance SAGREM n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
+message: Aucun dossier à traiter pour « Injonctions » sur les surveillances cochées : rien n'est enregistré.
 ---
 # Refus, deux lignes en rouge : SDBE (injonction) n'a pas de radiation d'office ; S123-136 n'a pas, dans la base du banc, le code mention
 # d'office de sa nature (CodeMentionOffice, CritereMetier : PROC_ROFSURV.ajoutRadiationOffice, PROC_ROFSURV.cs:394-397). Rien n'est ecrit.

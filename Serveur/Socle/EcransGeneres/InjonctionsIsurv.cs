@@ -362,7 +362,8 @@ internal static class InjonctionsIsurv
     /// Le dossier <paramref name="idDossier"/> en defendeur et son intervenant ; un refus si RIG v2 ne pourrait pas creer l'intervenant
     /// (PrepaParties prend le premier dirigeant par .First(), PROC_ISURV.cs:305 et :327 : sans dirigeant, il s'arrete).
     /// </summary>
-    internal static async Task<(Dossier? Dossier, string? Refus)> DossierAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+    /// <paramref name="avecIntervenant"/> faux : une surveillance du juge commis, dont l'instance n'a pas d'intervenant (PrepaParties, branche JugeCommis).
+    internal static async Task<(Dossier? Dossier, string? Refus)> DossierAsync(GesteEnCours geste, int idDossier, CancellationToken ct, bool avecIntervenant = true)
     {
         Dossier? d = null;
         await using (var r = await geste.LireAsync("""
@@ -407,6 +408,7 @@ internal static class InjonctionsIsurv
         // L'adresse : celle de l'etablissement referent, pour tout dossier (DossierRCS.cs:874-950).
         d = d with { IdAdresse = await DestinataireDossierV2.AdresseReferentAsync(geste, idDossier, ct) };
 
+        if (!avecIntervenant) return (d, null);
         Intervenant? intervenant = null;
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) dg.DRGNT_NUM_SIREN, dg.DRGNT_ID_ADRBS, pp.DRGPP_ID_DRGPP, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PATRONYME,
@@ -488,24 +490,25 @@ internal static class InjonctionsIsurv
 
         // Les trois parties.
         static string? Couper(string? s, int n) => s is null ? null : s.Length <= n ? s : s[..n];   // Instance.TronquageAuto (PROC_ISURV.cs:579)
-        var parties = new (string Qualif, Dictionary<string, object?> Valeurs)[]
+        var parties = new List<(string Qualif, Dictionary<string, object?> Valeurs)>
         {
             ("D", new() { ["PRT_DESIGNATION"] = demandeur, ["PRT_NOM"] = demandeur, ["PRT_CIVILITE"] = Couper(reglages["CiviliteDemandeur"], 7) }),
             ("F", new()
             {
-                ["PRT_MODE_PRESENTATION"] = "A", ["PRT_DESIGNATION"] = d.Defendeur, ["PRT_NOM"] = d.Defendeur, ["PRT_SIREN"] = d.Siren,
+                ["PRT_DESIGNATION"] = d.Defendeur, ["PRT_NOM"] = d.Defendeur, ["PRT_SIREN"] = d.Siren,
                 ["PRT_CIVILITE"] = Couper(d.Civilite, 7), ["PRT_FORME_JURIDIQUE_UTI"] = d.FormeJuridique, ["PRT_DATE_NAISSANCE"] = d.DateNaissance,
                 ["PRT_ID_DSRCS"] = d.Id, ["PRT_ID_RPRTR"] = d.IdEntreprise, ["PRT_ID_ADRBS"] = d.IdAdresse,
             }),
-            ("I", new()
-            {
-                ["PRT_DESIGNATION"] = d.Intervenant!.Nom, ["PRT_NOM"] = d.Intervenant.Nom, ["PRT_CIVILITE"] = Couper(d.Intervenant.Civilite, 7),
-                ["PRT_SIREN"] = d.Intervenant.Siren, ["PRT_DATE_NAISSANCE"] = d.Intervenant.DateNaissance,
-                ["PRT_LIEU_NAISSANCE"] = Couper(d.Intervenant.Lieu, 50), ["PRT_DEPARTEMENT_NAISS"] = Couper(d.Intervenant.Departement, 3),
-                ["PRT_ARROND_NAISSANCE"] = Couper(d.Intervenant.Arrondissement, 2), ["PRT_PAYS"] = Couper(d.Intervenant.Pays, 3),
-                ["PRT_ID_ADRBS"] = d.Intervenant.IdAdresse,
-            }),
         };
+        if (d.Intervenant is { } intervenant)
+            parties.Add(("I", new()
+            {
+                ["PRT_DESIGNATION"] = intervenant.Nom, ["PRT_NOM"] = intervenant.Nom, ["PRT_CIVILITE"] = Couper(intervenant.Civilite, 7),
+                ["PRT_SIREN"] = intervenant.Siren, ["PRT_DATE_NAISSANCE"] = intervenant.DateNaissance,
+                ["PRT_LIEU_NAISSANCE"] = Couper(intervenant.Lieu, 50), ["PRT_DEPARTEMENT_NAISS"] = Couper(intervenant.Departement, 3),
+                ["PRT_ARROND_NAISSANCE"] = Couper(intervenant.Arrondissement, 2), ["PRT_PAYS"] = Couper(intervenant.Pays, 3),
+                ["PRT_ID_ADRBS"] = intervenant.IdAdresse,
+            }));
         // Le numero source de chaque partie (le constructeur Partie(codeGreffe), Partie.cs:410) : les colonnes que la table du greffe porte
         // (une base de banc n'en a qu'une partie).
         var colPartie = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
@@ -522,16 +525,27 @@ internal static class InjonctionsIsurv
             await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", valeurs.Where(v => v.Value is not null).ToDictionary(v => v.Key, v => v.Value), ct);
         }
 
+        // fix-ok: trois manques mesures en rejouant 40 vraies injonctions tirees au sort (lot 10 du plan-9ec7f16d, 23/12/2026) -- le texte de l'acte de saisine, la presentation du
+        // demandeur et de l'intervenant, le texte et la monnaie du chef de demande n'etaient pas ecrits.
+        // Le texte de l'acte de saisine (Instance.ConstruireTexteActeSaisine, Instance.cs:3862-3881 : « saisine d'office du 20/03/2026 ») et la presentation « A » de chaque partie (Partie.cs:408).
+        await EcrivainChangementJuge.CompleterInstanceAsync(geste, idInstance, reglages["ActeSaisine"]!, jour, ct);
+
         // Le chef de demande.
         if (reglages["CodeChef"] is { } codeChef)
         {
             var texte = cloture is { } dc ? FormeLigne.Date(dc)
                 : await RelancesRsurv.Scalaire(geste, "SELECT R_CODECHEF_TEXTE_DEMANDE FROM v2.CODE_CHEF WHERE R_CODECHEF_VALEUR = @c", ct,
                                                new SqlParameter("@c", codeChef)) as string;
-            await geste.InsererAsync("v2.CHEF_DEMANDE", "CHFDM_ID_CHFDM", new Dictionary<string, object?>
-            {
-                ["CHFDM_ID_INSTN"] = idInstance, ["CHFDM_NUM_ORDRE"] = (short)1, ["CHFDM_CODE_CHEF"] = codeChef, ["CHFDM_TEXTE_LIBRE"] = texte,
-            }, ct);
+            var chef = new Dictionary<string, object?> { ["CHFDM_ID_INSTN"] = idInstance, ["CHFDM_NUM_ORDRE"] = (short)1, ["CHFDM_CODE_CHEF"] = codeChef, ["CHFDM_TEXTE_LIBRE"] = texte };
+            // Le texte de la demande (ChefDemande.ConstruireTexteDemande a la sauvegarde, ChefDemande.cs:368-395) : le modele du code chef, « [Libre] » = le texte libre, les autres balises
+            // vides ; la monnaie est celle par defaut de la table V2.
+            var colChef = await RelancesRsurv.ColonnesAsync(geste, "v2.CHEF_DEMANDE", ct);
+            if (colChef.Contains("CHFDM_TEXTE_DEMANDE")
+                && await RelancesRsurv.Scalaire(geste, "SELECT R_CODECHEF_TEXTE_DEMANDE FROM v2.CODE_CHEF WHERE R_CODECHEF_VALEUR = @c", ct, new SqlParameter("@c", codeChef)) is string modele)
+                chef["CHFDM_TEXTE_DEMANDE"] = new[] { "[Somme]", "[Somme1]", "[Date1]", "[Date2]", "[TauxInteret]", "[TypeInteret]" }.Aggregate(modele, (t, balise) => t.Replace(balise, "", StringComparison.Ordinal))
+                    .Replace("[Libre]", texte, StringComparison.Ordinal);
+            if (colChef.Contains("CHFDM_MONNAIE")) chef["CHFDM_MONNAIE"] = "EUR";
+            await geste.InsererAsync("v2.CHEF_DEMANDE", "CHFDM_ID_CHFDM", chef, ct);
         }
 
         // Le cabinet (cree a la premiere injonction s'il est a creer), l'appel au cabinet, puis son heure.

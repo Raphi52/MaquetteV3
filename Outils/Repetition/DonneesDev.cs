@@ -619,6 +619,10 @@ public static partial class PreparationDonneesDev
         return [.. tables.Select(t => new CasCopie($"dossier des taches : {t.Table}", t.Table, t.Filtre, 20_000))];
     }
 
+    /// <summary>Les tables d'un dossier entier, sans ses demandes d'edition, pour les dossiers que rend le SELECT <paramref name="dossiers"/> (JeuDeSurveillances.cs).</summary>
+    internal static IEnumerable<CasCopie> DossierEntierDe(string dossiers) =>
+        DossierEntier().Where(c => c.Table != "DEMANDE_EDITION").Select(c => c with { Filtre = c.Filtre.Replace(GrappeCopie.Marque, dossiers, StringComparison.Ordinal) });
+
     /// <summary>Des demandes du registre en entier, pour les rejouer (JeuDeDemandes.cs) : la demande, son dossier, ses deux actions et ce qui en depend
     /// (annonce, casiers, courriers), sa facture, ses editions demandees, ses evenements attendus. Le depot, l'inscription, l'observation et les adresses
     /// suivent en parents. Sans les DEMANDE_EDITION du dossier : leurs documents (GED_RIG) ne servent pas a la comparaison.</summary>

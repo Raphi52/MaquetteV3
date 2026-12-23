@@ -229,6 +229,8 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_ACTES_NUM: 'numerisation',
   // Surveillances
   PROC_SURV: 'jauge',
+  PROC_RSURV: 'cloche',
+  PROC_ISURV: 'marteau',
   PROC_RNSURVDEMAT: 'enveloppe-cochee',
   PROC_CJRECT: 'bouclier-barre',
   // Affaires

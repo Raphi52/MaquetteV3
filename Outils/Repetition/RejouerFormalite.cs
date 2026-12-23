@@ -43,8 +43,8 @@ internal static partial class RejouerFormalite
     private sealed record Table(string Nom, string V2, string V3, string Ordre);
 
     /// <summary>La table V3 qui remplace <paramref name="v2"/>, ses colonnes sous leur nom V2 : la carte de l'import (Registre, lot 18 du plan-ed72ac5b) ; v2.&lt;TABLE&gt; si elle n'a pas bouge.</summary>
-    private static string Cote(string v2) => Registre.Tables.FirstOrDefault(t => t.V2 == v2) is not { } t ? $"v2.{v2}"
-        : $"(SELECT {string.Join(", ", t.Colonnes.Select(c => $"{c.V3} AS {c.V2}"))}{(v2 == "MENTION_OBSERVATION" ? ", Texte AS OBSRC_TEXTE_MENTION" : "")} FROM {Registre.Schema}.{t.V3}) AS {v2}";
+    private static string Cote(string v2) => ModeleNeuf.Tables.FirstOrDefault(t => t.V2 == v2) is not { } t ? $"v2.{v2}"
+        : $"(SELECT {string.Join(", ", t.Colonnes.Select(c => $"{c.V3} AS {c.V2}"))}{(v2 == "MENTION_OBSERVATION" ? ", Texte AS OBSRC_TEXTE_MENTION" : "")} FROM {t.Schema}.{t.V3}) AS {v2}";
 
     /// <summary>La meme requete des deux cotes, ecrite avec les noms V2 : « {EVENEMENT_RCS} » est la table V2 d'un cote, <see cref="Cote"/> de l'autre.</summary>
     private static Table Meme(string nom, string filtre, string ordre)

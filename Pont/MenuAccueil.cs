@@ -114,6 +114,7 @@ public static class MenuAccueil
                 new("Comptes annuels",        "déposer les comptes de l'exercice",  "PROC_DCA"),
                 new("Relances comptes annuels", "DCA en retard",                    "PROC_DCA_RELANCE"),
                 new("Injonctions comptes annuels", "passer à l'injonction",         "PROC_DCA_INJ"),
+                new("Injonctions des surveillances", "choisir les dossiers à enjoindre", "PROC_ISURV"),
                 new("Bilans en rejet",        "comptes annuels refusés",            "PROC_REJETS_BILANS"),
                 new("Chiffres d'un dossier",  "données financières RCS",            "PROC_VCHIFFRES"),
                 // Plan-2e5c5f29, lot 1 : les ordonnances presidentielles (JROP : 26 % des demandes MJUD depuis 2025, G38DCAORDRETDEP), faites en
@@ -157,6 +158,8 @@ public static class MenuAccueil
             new("",
             [
                 new("Console des surveillances", "relancer et enjoindre par lot", "PROC_SURV"),
+                // Lot 10 du plan-9ec7f16d (23/12/2026) : RSURV de RIG v2, dossier par dossier. ISURV est avec les injonctions (« DCA ») : huit écrans ici, le maximum.
+                new("Relances des surveillances", "choisir les dossiers à relancer", "PROC_RSURV"),
                 new("Retour de notification démat", "LRAR électroniques revenus", "PROC_RNSURVDEMAT"),
                 new("Correction du casier judiciaire", "rejets du casier national", "PROC_CJRECT"),
                 // Lot 9 du plan-9ec7f16d (23/12/2026) : RA1, RB1, RB2, RD1, RADAC, ROF, RY, MOF, EDI_MOF et EDI_ROF de RIG v2. Avec la console, qui radie déjà d'office par

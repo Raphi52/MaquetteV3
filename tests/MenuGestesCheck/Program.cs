@@ -364,6 +364,9 @@ sansFiche = [.. sansFiche, "OUVERTURE_DOSSIER"];
 // étiquettes des inscriptions du RCS », PROCF_TYPE PROCVB6, ULT_0CCETIQ.cls ; menu RCS, sous-menu ADMI_RCS de RIG_DEV) : ni dossier PROC_* ni fiche
 // proc_retiq1.md (Pont/EcranEtiquettes.cs).
 sansFiche = [.. sansFiche, "PROC_RETIQ1"];
+// « Relances des surveillances » et « Injonctions des surveillances » (lot 10 du plan-9ec7f16d, 23/12/2026) : SURVEILLANCES\PROC_RSURV\PROC_RSURV.cs et PROC_ISURV\PROC_ISURV.cs de
+// RIG v2, menu V2 RSURV et ISURV ; leurs classes existent, sans fiche proc_*.md.
+sansFiche = [.. sansFiche, "PROC_RSURV", "PROC_ISURV"];
 
 if (Directory.Exists(fiches))
 {

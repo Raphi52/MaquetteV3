@@ -116,8 +116,11 @@ internal static class FormaliteOfficeV2
     /// <summary>Le dossier <paramref name="idDossier"/> ; null s'il n'existe pas.</summary>
     internal static async Task<Dossier?> DossierAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("""
-            SELECT s.NumeroGestion, s.TypeRcs, s.DateCessation, ISNULL(RTRIM(e.Civilite), '') AS Civilite, RTRIM(e.Denomination) AS Denomination,
+        // DesignationShort (Divers\Metier.cs:355-360) : la civilite abregee et le PRENOM D'USAGE, a defaut les prenoms de l'etat civil ; mesure sur les relances SAGREM (lot 10 du plan-9ec7f16d).
+        var usage = (await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PP", ct)).IsSupersetOf(["INSPP_ID_DSRCS", "INSPP_PRENOM_USAGE"])
+            ? "(SELECT TOP (1) RTRIM(pp.INSPP_PRENOM_USAGE) FROM v2.INSCRIT_PP AS pp WHERE pp.INSPP_ID_DSRCS = s.Id)" : "CAST(NULL AS varchar(1))";
+        await using var r = await geste.LireAsync($"""
+            SELECT s.NumeroGestion, s.TypeRcs, s.DateCessation, ISNULL(RTRIM({await DestinataireDossierV2.CiviliteAbregeeAsync(geste, "e.Civilite", ct)}), '') AS Civilite, {usage} AS PrenomUsage, RTRIM(e.Denomination) AS Denomination,
                    RTRIM(e.Patronyme) AS Patronyme, RTRIM(e.NomUsage) AS NomUsage, RTRIM(e.Prenom) AS Prenom
             FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.Id = @d
             """, ct, new SqlParameter("@d", idDossier));
@@ -128,7 +131,7 @@ internal static class FormaliteOfficeV2
             : string.Join(' ', new[] { Texte("NomUsage") ?? Texte("Patronyme"), Texte("Prenom") }.Where(x => x is not null));
         // DossierRCS.DesignationShortAvecCivilite (_Dossier\DossierRCS.cs:628) : la designation de l'inscrit PM telle quelle (sans la
         // civilite « PM » de la fiche), la civilite devant le nom d'une personne physique seulement.
-        var avec = pm ? sans : string.Join(' ', new[] { Texte("Civilite"), sans }.Where(x => !string.IsNullOrEmpty(x)));
+        var avec = pm ? sans : string.Join(' ', new[] { Texte("Civilite"), Texte("NomUsage") ?? Texte("Patronyme"), Texte("PrenomUsage") ?? Texte("Prenom") }.Where(x => !string.IsNullOrEmpty(x)));
         return new Dossier(idDossier, FormeLigne.Texte(r, "NumeroGestion"), FormeLigne.Texte(r, "TypeRcs"), avec, sans, pm,
             FormeLigne.DateDe(r, "DateCessation"));
     }
