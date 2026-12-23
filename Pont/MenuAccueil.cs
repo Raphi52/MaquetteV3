@@ -258,6 +258,10 @@ public static class MenuAccueil
                 new("Inscriptions d'endettement", "saisir une inscription ou un lot",  "PROC_CINS"),
                 // INS_M, lot 11 du plan-9ec7f16d : les lots recus par fichier (Pont/EcransGeneres/InscriptionsMasse.cs).
                 new("Inscriptions en masse",  "contrôler et valider les lots reçus", "PROC_INS_M"),
+                // RAD_INS, REN et XINS, lot 11 du plan-9ec7f16d : une inscription qui existe deja (Pont/EcransGeneres/InscriptionsExistantes.cs).
+                new("Radier une inscription", "radiation totale sur un acte",       "PROC_RADINS"),
+                new("Renouveler une inscription", "avant sa péremption",            "PROC_REN"),
+                new("Corriger une inscription", "tout son contenu, sa radiation",   "PROC_XINS"),
                 // Plan-2e5c5f29, lot 1 : les instances d'injonction de payer (JRIP) dans « Modifier une instance ».
                 new("Ordonnances d'injonction de payer", "les instances d'IP, une à une", "PROC_MJUD", "Injonctions de payer")
             ])

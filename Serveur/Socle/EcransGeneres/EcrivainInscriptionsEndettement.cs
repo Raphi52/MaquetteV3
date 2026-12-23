@@ -310,7 +310,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                           ChampLocalisation = "Localisation de l'auteur", ChampDateEnregistrement = "Date d'enregistrement", ChampLieuEnregistrement = "Lieu d'enregistrement",
                           ChampReponseImpaye = "Réponse à l'impayé", ChampDuree = "Durée de validité de l'acte", ChampAutresActes = "Actes suivants";
     /// <summary>Un acte, saisi ou projeté d'une pièce RSM (<paramref name="IdPiece"/> : ACEND_ID_DMCOPJ, ActeEndettement.cs:46-54).</summary>
-    private sealed record ActeSaisi(string Code, DateTime? DateActe, string? Auteur, string? Localisation, DateTime? DateEnregistrement,
+    internal sealed record ActeSaisi(string Code, DateTime? DateActe, string? Auteur, string? Localisation, DateTime? DateEnregistrement,
                                     string? LieuEnregistrement, string? ReponseImpaye, string? Duree, string? Designation, int? IdPiece = null);
     /// <summary>Les colonnes des « Actes suivants », dans l'ordre : le champ de l'acte unique que chacune reprend (mêmes contrôles, LireActeAsync).</summary>
     internal static readonly (string Champ, string Colonne)[] ColonnesActes =
@@ -361,7 +361,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                           SansCertificatTransfert = "Sans certificat de transfert de warrant";
 
     /// <summary>Les types sur bateau, non repris (le bateau et sa copropriété, la blockchain des hypothèques maritimes).</summary>
-    private static readonly HashSet<string> TypesBateau = new(StringComparer.Ordinal) { "H", "Q", "SF", "SM", "JF" };
+    internal static readonly HashSet<string> TypesBateau = new(StringComparer.Ordinal) { "H", "Q", "SF", "SM", "JF" };
 
     /// <summary>TYPE_INSCRIPTION.GetCodeProcessus (TableRef\TYPE_INSCRIPTION.cs:125-180) : la fin du nom de la demande validée.</summary>
     private static readonly IReadOnlyDictionary<string, string> CodesProcessus = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -427,7 +427,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>Une demande CINS en réclamation du débiteur, que la réponse reprend.</summary>
     private sealed record DemandeReclamee(int Id, string Numero, int IdAffaire);
 
-    private sealed record DossierDebiteur(int IdEntreprise, string NumeroGestion, string Civilite, string Denomination, string Patronyme,
+    internal sealed record DossierDebiteur(int IdEntreprise, string NumeroGestion, string Civilite, string Denomination, string Patronyme,
                                           string Prenom, string FormeJuridique, string Siren, int? IdAdresse,
                                           bool Nouveau = false, int IdDossier = 0)
     {
@@ -1085,7 +1085,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             }
         }
         // Inscription.NomDemandeValidee (Inscription.cs:76-80) : tous les débiteurs, « / » entre eux (DesignationDebiteursSansCivilite, :585-591).
-        var nom = $"{designations} ({(CodesProcessus.TryGetValue(t.Code, out var cp) ? cp : "")})";
+        var nom = $"{designations} ({ProcessusDuType(t.Code)})";
         await geste.EcrireAsync("""
             UPDATE v2.DEMANDE SET DMND_ID_INSCR = @i, DMND_ID_FMEDT = @f, DMND_NUM_INDICATIF = @n, DMND_NOM = LEFT(@nom, 255), DMND_LES_NUMEROS = @r,
                 DMND_DATE_VALIDATION = @maintenant
@@ -1305,7 +1305,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // réponse à l'attente retrouve sa demande (ReclameeAsync ; RIG v2 la rouvre depuis l'onglet des demandes).
         // fix-ok: correction (lot 52, 12/12/2026) -- cause mesurée sur la copie de dev : la V3 REMPLAÇAIT le nom, y compris celui de la formalité RSM D2632400081.
         var denomination = deb.Denomination.Length > 0 ? deb.Denomination : $"{deb.Patronyme} {deb.Prenom}".Trim();
-        var nomNeuf = $"Inscription de type {t.Code} ({(CodesProcessus.TryGetValue(t.Code, out var cp) ? cp : "")}) en date du {FormeLigne.Date(dateInscription)}";
+        var nomNeuf = $"Inscription de type {t.Code} ({ProcessusDuType(t.Code)}) en date du {FormeLigne.Date(dateInscription)}";
         var suffixe = attente ? "" : $" à l'encontre de {denomination} {deb.Siren}";
         var demandeReprise = reclamee is not null || rsm is not null;
         await geste.EcrireAsync("""
@@ -1688,8 +1688,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// (CODE_ACTE_END, COMPATIBILITE_TYPEINS_ACTEEND, RIG v2 OPE_ACTE_ENDETTEMENT.cs) ; la date et l'auteur sont exigés selon le code ; les longueurs des
     /// colonnes ACTE_ENDETTEMENT sont contrôlées avant écriture. <paramref name="lu"/> rend la saisie d'un champ de l'acte, <paramref name="erreur"/> met en
     /// rouge le champ fautif (l'étape) ou la ligne de la liste (les actes suivants). Une date se saisit « aaaa-mm-jj » ou « jj/mm/aaaa ».</summary>
-    private static async Task<ActeSaisi?> LireActeAsync(GesteEnCours geste, string type, bool obligatoire, Func<string, string> lu, Action<string, string> erreur,
-                                                       CancellationToken ct)
+    internal static async Task<ActeSaisi?> LireActeAsync(GesteEnCours geste, string type, bool obligatoire, Func<string, string> lu, Action<string, string> erreur,
+                                                       CancellationToken ct, bool radiation = false)
     {
         var code = lu(ChampCodeActe);
         if (code.Length == 0)
@@ -1702,11 +1702,12 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         string? codeTable = null, designation = null;
         var dateExigee = false;
         var auteurExige = false;
-        await using (var r = await geste.LireAsync("""
+        // Un acte de RADIATION (PROC_RADINS, OPE_ACTE_ENDETTEMENT.cs:75-84) se choisit parmi les actes que le type admet pour radier.
+        await using (var r = await geste.LireAsync($"""
             SELECT c.R_CODEACTEEN_VALEUR, c.R_CODEACTEEN_DATE_PIECE_OBLIG, c.R_CODEACTEEN_TEXTE_PAR_DEFAUT, p.CPBTA_COMPATIBLE_AUTEUR
             FROM v2.CODE_ACTE_END AS c
             JOIN v2.COMPATIBILITE_TYPEINS_ACTEEND AS p ON p.CPBTA_CODE_ACTE_ENDETTEMENT = c.R_CODEACTEEN_VALEUR
-            WHERE c.R_CODEACTEEN_VALEUR = @c AND p.CPBTA_TYPE_INSCRIPTION = @t AND p.CPBTA_COMPATIBLE_INS = 1
+            WHERE c.R_CODEACTEEN_VALEUR = @c AND p.CPBTA_TYPE_INSCRIPTION = @t AND p.{(radiation ? "CPBTA_COMPATIBLE_RAD" : "CPBTA_COMPATIBLE_INS")} = 1
             """, ct, new SqlParameter("@c", code), new SqlParameter("@t", type)))
         {
             if (await r.ReadAsync(ct))
@@ -1757,7 +1758,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>La ligne ACTE_ENDETTEMENT de l'inscription (ActeEndettement.cs) : ses dates, son auteur, sa réponse à l'impayé, sa durée de validité ; d'un acte
     /// projeté d'une pièce RSM, son lien ACEND_ID_DMCOPJ (ActeEndettement.cs:46-54). Le certificat de dépôt et l'état d'édition restent à faux : les éditions de
     /// l'acte ne sont pas reprises. Renvoie l'identifiant de la ligne.</summary>
-    private static Task<int> EcrireActeAsync(GesteEnCours geste, int idInscription, ActeSaisi a, CancellationToken ct)
+    internal static Task<int> EcrireActeAsync(GesteEnCours geste, int idInscription, ActeSaisi a, CancellationToken ct, int? idRadiation = null)
     {
         var colonnes = new Dictionary<string, object?>
         {
@@ -1767,6 +1768,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             ["ACEND_ETAT_EDIT_C"] = false, ["ACEND_CERTIFICAT_DEPOT"] = false,
         };
         if (a.IdPiece is { } piece) colonnes["ACEND_ID_DMCOPJ"] = piece;
+        if (idRadiation is { } rad) colonnes["ACEND_ID_RDTTL"] = rad;
         return geste.InsererAsync("v2.ACTE_ENDETTEMENT", "ACEND_ID_ACEND", colonnes, ct);
     }
 
@@ -1950,7 +1952,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// adresse, sa civilité, sa forme, sa dénomination ou son patronyme et ses prénoms, son SIREN -- et, d'un nantissement de parts, sa société ÉMETTRICE
     /// (EMETTRICE : le SIREN et la dénomination de <paramref name="emettrice"/>, son dossier RCS ; FT 17851, Inscription.cs:1815-1833) écrite avant lui
     /// (DebiteurEnd.cs:453-456). Renvoie l'identifiant de la ligne DEBITEUR_END.</summary>
-    private static async Task<int> EcrireDebiteurAsync(GesteEnCours geste, int idInscription, short ordre, DossierDebiteur d, PartSaisie? emettrice,
+    internal static async Task<int> EcrireDebiteurAsync(GesteEnCours geste, int idInscription, short ordre, DossierDebiteur d, PartSaisie? emettrice,
                                                        CancellationToken ct)
     {
         int? idEmettrice = null;
@@ -2023,7 +2025,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>Une société dont les parts sont nanties, telle que PARTS_NANTIES l'écrit (Parts_Nanties.Create_Parts_Nanties, Parts_Nanties.cs:83-104), avec la
     /// description de son bien (« Parts sociales de la SARL X », OPEG_BIEN_CONCERNE.SetDescriptionBienConcernePartsSociales, :208-226) et son dossier RCS.</summary>
-    private sealed record PartSaisie(string Siren, string? CodeGreffe, string Denomination, string? Forme, int? IdAdresse, string? Nombre, decimal? ValeurNominale,
+    internal sealed record PartSaisie(string Siren, string? CodeGreffe, string Denomination, string? Forme, int? IdAdresse, string? Nombre, decimal? ValeurNominale,
                                      string Monnaie, string? Numeros, bool CreancierAgree, int? IdDossier, string Description);
 
     /// <summary>Les parts nanties (« Parts nanties »), contrôlées ligne par ligne -- en rouge sur la liste, « Ligne n : … ». Seuls un gage (G) et un nantissement de
@@ -2410,7 +2412,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// enveloppe de 5, 7 ou 15 g selon le nombre de feuilles que les réglages du greffe admettent (INS_MAX_FEUILLES_ENVELOPPE_DL, _C5, lus à 0 quand ils
     /// manquent, comme RIG v2). Le code 801 jusqu'à 20 g, 802 jusqu'à 50 g, 803, 804, 805 (Article.GetArticleCourrierByPoids, Article.cs:350-362), puis sa
     /// correspondance à la date de l'inscription (ARTICLE_CORRESP).</summary>
-    private static async Task<string> CodeFraisAuPoidsAsync(GesteEnCours geste, DateTime date, CancellationToken ct, int feuilles = 2)
+    internal static async Task<string> CodeFraisAuPoidsAsync(GesteEnCours geste, DateTime date, CancellationToken ct, int feuilles = 2)
     {
         var maxDl = Entier(await FacturationV2.ReglageAsync(geste, "INS_MAX_FEUILLES_ENVELOPPE_DL", ct));
         var maxC5 = Entier(await FacturationV2.ReglageAsync(geste, "INS_MAX_FEUILLES_ENVELOPPE_C5", ct));
@@ -2602,7 +2604,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     }
 
     /// <summary>L'entreprise du répertoire qui porte ce SIREN et n'a AUCUN dossier RCS : un débiteur hors RCS déjà saisi. Null sinon.</summary>
-    private static async Task<DossierDebiteur?> EntrepriseSansDossierAsync(GesteEnCours geste, string siren, CancellationToken ct)
+    internal static async Task<DossierDebiteur?> EntrepriseSansDossierAsync(GesteEnCours geste, string siren, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) e.Id, e.Civilite, e.Denomination, e.FormeJuridique, e.SirenDeclare AS Siren, e.IdAdresse
@@ -2616,7 +2618,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     }
 
     /// <summary>Le dossier RCS (et son entreprise) qui répond à <paramref name="condition"/> : le dernier par identifiant.</summary>
-    private static async Task<DossierDebiteur?> DossierAsync(GesteEnCours geste, string condition, string valeur, CancellationToken ct)
+    internal static async Task<DossierDebiteur?> DossierAsync(GesteEnCours geste, string condition, string valeur, CancellationToken ct)
     {
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) e.Id, d.NumeroGestion, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.FormeJuridique, ISNULL(e.SirenDeclare, d.Siren) AS Siren, e.IdAdresse, d.Id AS IdDossier
@@ -2792,7 +2794,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>Une mention du renouvellement (RenouvelerInscription, Inscription.cs:1394-1409) : son type, son texte, la date de travail, un numéro
     /// de registre « EAR » de son année (Inscription.Sauve, :1838-1843), sans formalité ; « ne pas éditer dans le certificat » coché comme les
     /// quatre renouvellements CINS de RIG_DEV (REN1 ET REN2 à 1, lus le 03/12/2026 ; le code pose REN2 à faux, :1405).</summary>
-    private static async Task<string?> MentionRenouvellementAsync(GesteEnCours geste, int idInscription, string typeMention, string texte,
+    internal static async Task<string?> MentionRenouvellementAsync(GesteEnCours geste, int idInscription, string typeMention, string texte,
         DateTime date, CancellationToken ct)
     {
         var (registre, refus) = await CreationV2.NumeroAsync(geste, EcrivainMentionsEnMarge.SerieRegistre, date.Year, ct);
@@ -2857,6 +2859,18 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     }
 
     // ---------------------------------------------------------------- LOT 39 : éditions sur demande, choix des éditions, facture de la commande d'état
+
+    /// <summary>TYPE_INSCRIPTION.GetCodeProcessus ; vide pour un type sans processus (NP).</summary>
+    internal static string ProcessusDuType(string type) => CodesProcessus.GetValueOrDefault(type, "");
+
+    /// <summary>Le choix des éditions d'une demande qui n'en offre pas (PROC_REN, PROC_XINS) : le récépissé seul, chaque débiteur de l'inscription à son rang, sans commande d'état.</summary>
+    internal static async Task EcrireChoixParDefautAsync(GesteEnCours geste, int idDemande, string type, int idInscription, CancellationToken ct)
+    {
+        var debiteurs = new List<(int, CommandeSaisie?, string)>();
+        await using (var r = await geste.LireAsync("SELECT DBEND_NUM_ORDRE FROM v2.DEBITEUR_END WHERE DBEND_ID_INSCR = @i ORDER BY DBEND_NUM_ORDRE, DBEND_ID_DBEND", ct, new SqlParameter("@i", idInscription)))
+            while (await r.ReadAsync(ct)) debiteurs.Add((Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture), null, ""));
+        await EcrireTexteParametreAsync(geste, idDemande, TexteParametre(EditionsDemandees.Aucune, false, true, type, debiteurs), ct);
+    }
 
     /// <summary>DMND_TEXTE_PARAMETRE de la demande (le choix des éditions, <see cref="TexteParametre"/>), si la base a la colonne.</summary>
     private static async Task EcrireTexteParametreAsync(GesteEnCours geste, int idDemande, string texte, CancellationToken ct)

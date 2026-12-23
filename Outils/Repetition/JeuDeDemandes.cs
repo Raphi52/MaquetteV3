@@ -15,7 +15,8 @@ namespace RigV3.Repetition;
 public static partial class JeuDeCopie
 {
     public static Task<DonneesDev> DemandesAsync(DonneesDev partage, IReadOnlyCollection<int> demandes, string source, string? accord, string fichier, TextWriter sortie, CancellationToken ct, bool affaires = false) =>
-        CasAsync(partage, affaires ? [.. PreparationDonneesDev.DemandesEntieres(demandes), .. PreparationDonneesDev.AffairesEntieres(demandes)] : PreparationDonneesDev.DemandesEntieres(demandes),
+        CasAsync(partage, affaires ? [.. PreparationDonneesDev.DemandesEntieres(demandes), .. PreparationDonneesDev.AffairesEntieres(demandes), .. RejouerFormalite.InscriptionsEntieres(demandes)]
+            : [.. PreparationDonneesDev.DemandesEntieres(demandes), .. RejouerFormalite.InscriptionsEntieres(demandes)],
             source, accord, fichier, sortie, ct);
 
     /// <summary>Le meme jeu, complete de <paramref name="cas"/> (les lots recus d'INS_M : RejouerInscriptionsMasse.cs).</summary>

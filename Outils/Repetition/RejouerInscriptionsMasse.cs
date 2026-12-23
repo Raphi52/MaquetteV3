@@ -107,10 +107,14 @@ internal static partial class RejouerFormalite
     {
         if (valeur is DateTime t)
         {
-            var reperes = new[] { "DATE_INSCRIPTION", "DATE_PEREMPTION", "DATE_EFFET", "DATE_DIFFUSION", "DATE_FORMALITE", "DATE_TRANSMIS" }.Any(c => colonne.EndsWith(c, StringComparison.Ordinal)) ? inscription : geste;
+            var compte = new[] { "DATE_INSCRIPTION", "DATE_PEREMPTION", "DATE_EFFET", "DATE_DIFFUSION", "DATE_FORMALITE", "DATE_TRANSMIS", "DATE_RADIATION", "MNMRG_DATE" }.Any(c => colonne.EndsWith(c, StringComparison.Ordinal));
+            var reperes = compte ? inscription : geste;
             var mois = (t.Year - reperes.Year) * 12 + t.Month - reperes.Month;
-            return t.Date == reperes ? "JOUR" : reperes == inscription && reperes.AddMonths(mois) == t.Date ? $"JOUR+{mois}mois" : t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return t.Date == reperes ? "JOUR" : compte && reperes.AddMonths(mois) == t.Date ? $"JOUR+{mois}mois" : t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
+        if (colonne == "AFFRE_LIBELLE") return T(new() { ["T"] = valeur }, "T").Replace(geste.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture), "JOUR", StringComparison.Ordinal);
+        // Le texte d'une mention garde ses dates : seul le numero d'une inscription citee change d'un rejeu a l'autre.
+        if (colonne == "MNMRG_TEXTE_MENTION") return System.Text.RegularExpressions.Regex.Replace(T(new() { ["T"] = valeur }, "T").ReplaceLineEndings(" "), @"\b\d{4}[A-Z]{1,2}\d{5,6}\b", "9999X999999");
         // Le dossier d'une demande de validation : une des inscriptions du lot, la derniere que RIG v2 lisait, sans ordre (Inscriptions.cls, Charger). Compare au lot.
         if (colonne == "DSSDM_VALEUR_SEQUENCEUR")
             return T((await LireAsync(cn, $"SELECT IMINS_ID_IMLOT AS L FROM {(schema == "dbo" ? "dbo" : "v2")}.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMINS = TRY_CONVERT(int, @x)", ("@x", valeur))).FirstOrDefault() ?? [], "L");
@@ -120,7 +124,9 @@ internal static partial class RejouerFormalite
     }
 
     /// <summary>Compare les lignes de deux demandes ; rend le nombre d'ecarts.</summary>
-    private static async Task<int> ComparerDemandeAsync(SqlConnection v2, SqlConnection v3, int demandeV2, int demandeV3, DateTime inscriptionV2, DateTime inscriptionV3, string titre, TextWriter sortie, Dictionary<string, int> parColonne)
+    private static async Task<int> ComparerDemandeAsync(SqlConnection v2, SqlConnection v3, int demandeV2, int demandeV3, DateTime inscriptionV2, DateTime inscriptionV3, string titre, TextWriter sortie, Dictionary<string, int> parColonne,
+        (string Nom, string V2, string V3, string Ordre)[]? tables = null, DateTime? validationV2 = null,
+        Func<string, Dictionary<string, object?>, Dictionary<string, object?>, string, string, Task<bool>>? excuse = null, params string[] sauf)
     {
         async Task<(Dictionary<string, object?> Ligne, (string, object?)[] P)> Lue(SqlConnection cn, string schema, int id)
         {
@@ -128,9 +134,9 @@ internal static partial class RejouerFormalite
             return (d, [("@d", id), ("@i", d["DMND_ID_INSCR"]), ("@n", d["DMND_NUM_DEMANDE"]), ("@affaire", d["DMND_ID_AFFRE"]), ("@arrivee", d["DMND_ID_ARRV"])]);
         }
         var (a, b) = (await Lue(v2, "dbo", demandeV2), await Lue(v3, "v2", demandeV3));
-        var (jourV2, jourV3) = (((DateTime)a.Ligne["DMND_DATE_CREATION"]!).Date, ((DateTime)b.Ligne["DMND_DATE_CREATION"]!).Date);
+        var (jourV2, jourV3) = (validationV2 ?? ((DateTime)a.Ligne["DMND_DATE_CREATION"]!).Date, ((DateTime)b.Ligne["DMND_DATE_CREATION"]!).Date);
         // Une demande ou une inscription reprise APRES ce geste (un XINS, une radiation, un essai de l'editeur) ne montre plus ce que le geste avait ecrit.
-        if (a.Ligne["DMND_DATE_MODIFICATION"] is DateTime m && m.Date != jourV2 || (await LireAsync(v2, "SELECT INEDT_DATE_MAJ AS M FROM dbo.INSCRIPTION WHERE INEDT_ID_INSCR = @i", a.P)).FirstOrDefault()?["M"] is DateTime maj && maj.Date > jourV2)
+        if (tables is null && (a.Ligne["DMND_DATE_MODIFICATION"] is DateTime m && m.Date != jourV2 || (await LireAsync(v2, "SELECT INEDT_DATE_MAJ AS M FROM dbo.INSCRIPTION WHERE INEDT_ID_INSCR = @i", a.P)).FirstOrDefault()?["M"] is DateTime maj && maj.Date > jourV2))
         {
             sortie.WriteLine($"  NON COMPAREE {titre} : reprise depuis dans RIG v2.");
             return -1;
@@ -142,7 +148,7 @@ internal static partial class RejouerFormalite
             parColonne[colonne] = parColonne.GetValueOrDefault(colonne) + 1;
             if (parColonne[colonne] <= 3) sortie.WriteLine($"  ECART {titre} {colonne} : {detail}");
         }
-        foreach (var t in TablesDemande)
+        foreach (var t in tables ?? TablesDemande)
         {
             var (avant, apres) = (await LireAsync(v2, t.V2, a.P), await LireAsync(v3, t.V3, b.P));
             var autreTarif = false;
@@ -159,10 +165,11 @@ internal static partial class RejouerFormalite
             if (avant.Count != apres.Count) Ecart(t.Nom, $"{avant.Count} ligne(s) en V2, {apres.Count} en V3");
             _comparees[t.Nom] = _comparees.GetValueOrDefault(t.Nom) + Math.Min(avant.Count, apres.Count);
             for (var i = 0; i < Math.Min(avant.Count, apres.Count); i++)
-                foreach (var c in avant[i].Keys.Where(c => apres[i].ContainsKey(c) && !Ignoree(c) && !(autreTarif && (c.Contains("MONTANT", StringComparison.Ordinal) || c.Contains("PRIX", StringComparison.Ordinal))) && !ApresLeGeste.Any(x => c.StartsWith(x, StringComparison.Ordinal))))
+                foreach (var c in avant[i].Keys.Where(c => apres[i].ContainsKey(c) && !Ignoree(c) && !sauf.Contains(c) && !(autreTarif && (c.Contains("MONTANT", StringComparison.Ordinal) || c.Contains("PRIX", StringComparison.Ordinal))) && !ApresLeGeste.Any(x => c.StartsWith(x, StringComparison.Ordinal))))
                 {
+                    if (tables is not null && avant[i][c] is DateTime memeV2 && apres[i][c] is DateTime memeV3 && memeV2 == memeV3) continue;
                     var (x, y) = (await FormeAsync(v2, "dbo", c, avant[i][c], inscriptionV2, jourV2), await FormeAsync(v3, "v3", c, apres[i][c], inscriptionV3, jourV3));
-                    if (!string.Equals(x, y, StringComparison.OrdinalIgnoreCase)) Ecart($"{t.Nom}.{c}", $"V2 « {x} », V3 « {y} »");
+                    if (!string.Equals(x, y, StringComparison.OrdinalIgnoreCase) && !(excuse is not null && await excuse(c, avant[i], apres[i], x, y))) Ecart($"{t.Nom}.{c}", $"V2 « {x} », V3 « {y} »");
                 }
         }
         return ecarts;

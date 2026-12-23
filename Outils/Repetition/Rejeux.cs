@@ -35,6 +35,7 @@ internal static class Rejeux
         new("rejouer-ordonnance", "ordonnance du president, OPE", (id, t) => R.OrdonnanceAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-creation-audience", "creation d'audience, GESTAUD", (id, t) => R.CreationAudienceAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-changement-juge", "changement de juge-commissaire, CHJCM", (id, t) => R.ChangementJugeAsync(id, t.Serveur, t.Jeu, t.Sortie)),
+        new("rejouer-inscriptions", "radiation (RAD_INS), renouvellement (REN) et correction (XINS) d'une inscription", (id, t) => R.InscriptionsAsync([id], t.Serveur, t.Jeu, t.Sortie), (ids, t) => R.InscriptionsAsync(ids, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-guichet", "AVOIR, LRAR, PARAPH, DCOFFRE (jeu pose par demandes-a-soi)", (id, t) => R.GuichetAsync([id], t.Serveur, t.Jeu, t.Sortie, t.Source), (ids, t) => R.GuichetAsync(ids, t.Serveur, t.Jeu, t.Sortie, t.Source)),
     ];
 
