@@ -28,7 +28,8 @@ namespace RigV3.Serveur.Socle.Editions;
 ///
 /// ÉCARTS NOMMÉS : l'adresse de courriel du greffe (« MailRejet », R_CODEGREFFE_EMAIL) n'est pas dans ref.Greffe, aucun modèle ne la lit ; le port d'un
 /// navire sort par son code, la table des quartiers maritimes étant dans la base commune de RIG v2 (RIG_DEV n'a ni bateau ni inscription maritime :
-/// ces branches suivent la source, sans cas réel comparé) ; à Papeete, le numéro d'une entreprise est son SIREN, pas son numéro de gestion abrégé.
+/// ces branches suivent la source, sans cas réel comparé) ; depuis le 28/08/2026 RIG v2 dev fait
+/// le récépissé d'inscription avec un modèle Word (réglage MQTT_USE_DOCX), la V3 avec son modèle HTML ; à Papeete, le numéro d'une entreprise est son SIREN, pas son numéro de gestion abrégé.
 /// </summary>
 internal sealed partial class FluxInscriptions
 {
