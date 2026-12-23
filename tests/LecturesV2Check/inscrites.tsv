@@ -302,3 +302,31 @@ Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_CATEGORIE_BIEN	1	c87420cf	plan-9
 Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_INSCRIPTION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	WARRANT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	ZONE_NOTE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxReclamations.cs	AFFAIRE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	BENEFICIAIRE_EFFECTIF	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	BIEN_CONCERNE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	CFE_LOT_ACTION	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DEBITEUR_END	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DEMANDE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DEMAT_DCA	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DIRIGEANT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DIRIGEANT_PP	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DIVERGENCE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DIVERGENCE_DETAIL	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DIVERGENCE_REFERENCE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	EVENEMENT_ATTENDU	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	EVENEMENT_ATTENDU_DETAIL	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	FACTURE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	FORMALITE_ENDETTEMENT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	INFO_DESTINATAIRE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	INSCRIT_PP	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	LIGNE_RAPP_GENE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	MENTION_MARGINALE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	MOTIF_EVENEMENT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	PASSAGE_CFE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	RADIATION_TOTALE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	TYPE_EVENEMENT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	TYPE_INSCRIPTION	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/ModelesLotUn.cs	(dynamique)	2	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/ModelesLotUn.cs	DEMANDE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/ModelesLotUn.cs	DEMANDE_EDITION	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription

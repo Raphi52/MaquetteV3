@@ -374,19 +374,18 @@ internal static partial class Programme
                     {
                         // Une image dans le texte : Word l'ecrit « / » si elle est incorporee (la V3) et en champ INCLUDEPICTURE si elle est
                         // liee (le .doc de RIG v2, ou le service Word l'a liee a son dossier temporaire) -- elle est comptee a part, puis retiree.
-                        var images = 0;
-                        while ((int)r.InlineShapes.Count > 0)
-                        {
-                            images++;
-                            r.InlineShapes[1].Delete();
-                        }
-                        if (type is 1 or 5) Images += images;
-                        else imagesDesEntetes = Math.Max(imagesDesEntetes, images);
+                        int images = RetirerImages(r);
                         LireParagraphes(r, liste);
                         // Les zones de texte d'un en-tete (le bloc d'adresse des lettres « lot 1 ») ne sont dans aucun recit : elles se lisent par leur forme.
                         if (type is not (1 or 5))
                             foreach (dynamic forme in r.ShapeRange)
-                                if ((int)forme.Type == 17 && (int)forme.TextFrame.HasText != 0) LireParagraphes(forme.TextFrame.TextRange, liste);
+                                if ((int)forme.Type == 17 && (int)forme.TextFrame.HasText != 0)
+                                {
+                                    images += (int)RetirerImages(forme.TextFrame.TextRange);
+                                    LireParagraphes(forme.TextFrame.TextRange, liste);
+                                }
+                        if (type is 1 or 5) Images += images;
+                        else imagesDesEntetes = Math.Max(imagesDesEntetes, images);
                         r = r.NextStoryRange;
                     }
                 }
@@ -394,6 +393,13 @@ internal static partial class Programme
                 return [.. corps, .. entetes.Distinct(StringComparer.Ordinal)];
             }
             finally { d.Close(0); }
+        }
+
+        private static int RetirerImages(dynamic recit)
+        {
+            var images = 0;
+            for (; (int)recit.InlineShapes.Count > 0; images++) recit.InlineShapes[1].Delete();
+            return images;
         }
 
         private static void LireParagraphes(dynamic recit, List<string> liste)
