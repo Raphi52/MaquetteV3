@@ -133,3 +133,55 @@ INSERT INTO v2.ULT (ULT_ID_ULT, ULT_ID_OPRTN, ULT_CODE, ULT_NUM_ORDRE, ULT_TABLE
     (2907018, 2906005, ''1AP01'', 3, ''ETABLISSEMENT'', ''NIC'', ''00014''),
     (2907019, 2906006, ''1TL01'', 1, ''ACTIVITE'', ''ACTIVITE_DECLAREE'', ''Livraison de repas à domicile.''),
     (2907020, 2906006, ''1CD02'', 2, ''ACTIVITE'', ''CODE_NAF'', ''5320Z'');', N'@aujourdhui datetime', @aujourdhui;
+-- ================================================================ LE TRANSFERT (A1_T) ET L'EIRL (I1) ; lot 3 du plan-9ec7f16d, 22/12/2026
+-- Les demandes : 9030003 D2690300003 (A1_T du guichet unique, sa saisie : l'ANCIEN etablissement AEPP en occurrence 1, le nouveau EPP en 2, comme les
+-- quatre A1_T de RIG_DEV qui la gardent), 9030004 D2690300004 (I1, guichet), 9030007 D2690300007 (A1_C, guichet, dont le SIREN est celui d'un dossier
+-- RADIE : la reprise apres cessation). Validees dans Apres/PROC_IMMATPP.gestes.
+IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_DESTINATION_ETBLS_CFE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_DESTINATION_ETBLS_CFE varchar(5) NULL;
+EXEC sp_executesql N'
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RGI'')
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''RGI'', YEAR(@aujourdhui), ''ALC'', 4, ''I'', 5, 1);
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RC5'')
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES (''RC5'', YEAR(@aujourdhui), ''LASC'', 2, ''F'', ''/'', 6, 1);
+INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie)
+SELECT v.c, NULL FROM (VALUES (''ITRCA''), (''IEIRL'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre AS x WHERE x.Code = v.c);
+UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccPhysique = ''A0022'', CategorieBodaccPhysique = ''IPPT'' WHERE Code = ''ITRCA'';
+IF NOT EXISTS (SELECT 1 FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = ''2'')
+    INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT) VALUES (''2'', ''Transfert, mutation RCS A'', 70);
+IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0022'')
+    INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''A0022'', ''2'');
+-- Les articles (prix de RIG_DEV au 22/12/2026) : le 201 (39), la notification (46, 48), la taxe 832, l''EIRL (I1, 78).
+-- Le dossier radie d''un ancien commercant : son SIREN 903000073 revient (motif 2, « reprise apres cessation »).
+SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature) VALUES (9031007, ''Physique''); SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, Patronyme, Prenom, FormeJuridique)
+VALUES (9031007, 9031007, 2903501, ''903000073'', ''MME'', N''RETOUR Nadia'', N''RETOUR'', N''Nadia'', ''PP'');
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation)
+VALUES (9031007, 9031007, ''A1'', ''2015A09007'', ''903000073'', ''20150105'', ''1'', 0, ''20200630'', ''1'', 0, 0, 0, 0, 0, ''20200630'');
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES
+    (9030003, ''2026009303'', DATEADD(day, -12, CAST(@aujourdhui AS date)), ''A1_T'', ''1'');
+SET IDENTITY_INSERT rcs.Action OFF;
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON, DMND_ID_ACTRC, DMND_EN_COURS) VALUES
+    (9030003, ''D2690300003'', ''Elsa VOYAGE J00269030003'', ''Q'', ''A1_T'', DATEADD(day, -12, @aujourdhui), ''J00269030003'', 9030003, 0),
+    (9030004, ''D2690300004'', ''CONSEIL Luc'', ''A'', ''I1'', DATEADD(day, -13, @aujourdhui), NULL, NULL, 0),
+    (9030007, ''D2690300007'', ''RETOUR Nadia'', ''A'', ''A1_C'', DATEADD(day, -14, @aujourdhui), NULL, NULL, 0);
+INSERT INTO v2.ETAPE (ETP_ID_ETP, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, ETP_IDDMD) VALUES
+    (9035101, ''1RA1'', 4, 1, 9030003), (9035102, ''2RIPP_S'', 8, 1, 9030003), (9035103, ''ETB_PCPEC'', 10, 1, 9030003), (9035104, ''ETB_PCPEC'', 10, 2, 9030003);
+INSERT INTO v2.OPERATION (OPRTN_ID_OPRTN, OPRTN_ID_ETP, OPRTN_CODE, OPRTN_NUM_ORDRE) VALUES
+    (9036101, 9035101, ''RDOS_1C'', 1), (9036102, 9035102, ''RIPP_1C'', 1), (9036103, 9035103, ''ETB_PCPEC'', 1), (9036104, 9035104, ''ETB_PCPEC'', 1), (9036105, 9035104, ''RAEE_1C'', 2);
+INSERT INTO v2.ULT (ULT_ID_ULT, ULT_ID_OPRTN, ULT_CODE, ULT_NUM_ORDRE, ULT_TABLE, ULT_ATTRIBUT, ULT_VALEUR)
+SELECT 9037100 + v.n, 9036100 + v.o, ''BANC'', v.n, v.t, v.a, v.v FROM (VALUES
+    (1, 1, ''ACTION_RCS'', ''DATE_ARRIVEE'', ''20/11/2026''), (2, 1, ''DOSSIER_RCS'', ''SIREN'', ''903000032''), (3, 1, ''DOSSIER_RCS'', ''AUTO_ENTREPRENEUR'', ''1''),
+    (4, 1, ''DOSSIER_RCS'', ''DATE_PREMIERE_IMMATRICULATION'', ''05/09/2020''), (5, 1, ''EVENEMENT_RCS'', ''DATE_EFFET'', ''18/11/2026''),
+    (6, 2, ''INSCRIT_PP'', ''CIVILITE'', ''MME''), (7, 2, ''INSCRIT_PP'', ''PATRONYME'', ''VOYAGE''), (8, 2, ''INSCRIT_PP'', ''PRENOMS_ETAT_CIVIL'', ''Elsa Sonia''),
+    (9, 2, ''INSCRIT_PP'', ''NOM_USAGE'', ''VOYAGE-DEPART''), (10, 2, ''INSCRIT_PP'', ''DATE_NAISSANCE'', ''05/09/1990''), (11, 2, ''INSCRIT_PP'', ''LIEU_NAISSANCE'', ''ECHIROLLES''),
+    (12, 2, ''ADRESSE_BASE'', ''ID_ADRBS'', ''9033996@9 chemin Neuf'' + CHAR(13) + CHAR(10) + ''38210 MONTAUD''),
+    (13, 3, ''ETABLISSEMENT'', ''TYPE_ADRESSE'', ''AEPP''), (14, 3, ''ETABLISSEMENT'', ''CODE_GREFFE'', ''1704''), (15, 3, ''ETABLISSEMENT'', ''NIC'', ''00019''),
+    (16, 3, ''ADRESSE_BASE'', ''ID_ADRBS'', ''9033995@2 quai Vieux'' + CHAR(13) + CHAR(10) + ''17000 LA ROCHELLE''),
+    (17, 4, ''ETABLISSEMENT'', ''TYPE_ADRESSE'', ''EPP''), (18, 4, ''ETABLISSEMENT'', ''DATE_DEBUT'', ''18/11/2026''), (19, 4, ''ETABLISSEMENT'', ''NIC'', ''00027''),
+    (20, 4, ''ADRESSE_BASE'', ''ID_ADRBS'', ''9033996@9 chemin Neuf'' + CHAR(13) + CHAR(10) + ''38210 MONTAUD''),
+    (21, 5, ''ACTIVITE'', ''ACTIVITE_DECLAREE'', ''Vente de bijoux fantaisie.'')) AS v (n, o, t, a, v);', N'@aujourdhui datetime', @aujourdhui;

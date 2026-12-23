@@ -35,6 +35,9 @@ using RigV3.Repetition;
 //       depuis y sont jouees ; si l'elargissement
 //       a change, les lignes qu'il demande en plus y sont AJOUTEES (CompleterCopie.cs) ; --completer : les chercher dans tous les cas ;
 //       --essai : de meme, puis tout annuler.
+//   RigV3.Repetition rejouer-formalite --demandes <id>[,<id>...] --serveur <http://127.0.0.1:51xx> --fichier <donnees-dev.json a soi>
+//       une immatriculation ou une reprise VALIDEE de RIG_DEV (lue seulement), rejouee par l'ecran V3 sur un jeu de dev a soi, et ses lignes
+//       comparees table par table (RejouerFormalite.cs) ; 0 aucun ecart, 4 des ecarts, 1 refusee par la V3.
 //   RigV3.Repetition gabarits-reda --greffe <code> [--dossier <C:\RIG\Reda\<greffe>\Editions>] [--base <chaine V3> | --fichier <json>]
 //       les gabarits d'en-tete et de fin des documents REDA repris dans la base V3 (soc.GabaritReda) ; 0 au moins un lu, 1 aucun.
 //       Pour une base deja transferee ; un transfert les reprend lui-meme avec --gabarits-reda.
@@ -172,6 +175,14 @@ switch (args.FirstOrDefault())
         if (bilanReda.Motif is not null) Console.WriteLine(bilanReda.Motif);
         return bilanReda.Lus > 0 ? 0 : 1;
     }
+    case "rejouer-formalite" when Opt("demandes") is { Length: > 0 } demandes && Opt("serveur") is { Length: > 0 } serveurV3 && Opt("fichier") is { Length: > 0 } jeuASoi:
+    {
+        // De vraies formalites de RIG_DEV rejouees dans la V3 et comparees colonne par colonne (RejouerFormalite.cs, lot 3 du plan-9ec7f16d).
+        var pire = 0;
+        foreach (var id in demandes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            pire = Math.Max(pire, await RejouerFormalite.ExecuterAsync(int.Parse(id, CultureInfo.InvariantCulture), serveurV3, jeuASoi, Console.Out));
+        return pire;
+    }
     case "supprimer" when Opt("base") is { } nomBase:
     {
         // Les bases qu'une repetition a gardees (--garder), une fois lues : sur ce poste seulement, et seulement elles.
@@ -188,6 +199,7 @@ switch (args.FirstOrDefault())
         Console.Error.WriteLine("Usage : RigV3.Repetition repeter (--source <chaine> | --sources <fichier> | --copie <chaine>) --rapport <dossier> [...]");
         Console.Error.WriteLine("        RigV3.Repetition feu --rapports <dossier> [--jour-j AAAA-MM-JJ] [--attendues 40] [--fenetre 10] [--parallele 1]");
         Console.Error.WriteLine("        RigV3.Repetition retour (--source <chaine> --accord <BASE> | --copie <chaine> --mois N) --rapport <dossier> [--max-lignes N] [--mois N] [--garder]");
+        Console.Error.WriteLine("        RigV3.Repetition rejouer-formalite --demandes <id>[,<id>...] --serveur <adresse> --fichier <json>");
         Console.Error.WriteLine("        RigV3.Repetition supprimer --base rigv3_rep_<...>");
         Console.Error.WriteLine("        RigV3.Repetition donnees-dev [--source <chaine> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire | --completer | --essai] [--echanges]");
         return 2;

@@ -1615,7 +1615,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
 
     /// <summary>Le libellé développé d'une pièce (R_ABREGEPIEC_DEVELOPPE_EDIT, la description de l'acte déposé, gardé tel quel comme RIG v2), sinon
     /// son libellé d'écran, sinon son abrégé ; null si la pièce n'existe pas (ABREGE_PIECE).</summary>
-    private static async Task<string?> PieceAsync(GesteEnCours geste, string piece, CancellationToken ct)
+    internal static async Task<string?> PieceAsync(GesteEnCours geste, string piece, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "rcs.TypeActe", ct)) return null;
         var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.TypeActe", ct);

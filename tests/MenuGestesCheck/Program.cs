@@ -295,6 +295,9 @@ sansFiche = [.. sansFiche, "PROC_CLILISTE", "PROC_CLIETIQUETTE", "PROC_CLIEVOLSO
 // MODELE_PROCESSUS 1321 de RIG_DEV) n'a pas de fiche (D:\RigApplication\Documentation\reference\proc\proc_repripm.md absente, lue le 08/12/2026) ;
 // sa source est D:\RigApplication\Source\Bin Ult Dot Net\ULT_CRIBAUD_NET\ULT_RBEHISTO.cs (Pont/EcransGeneres/FormalitesReprisePm.cs). Même cas que PROC_CLIBALANCE.
 sansFiche = [.. sansFiche, "PROC_REPRIPM"];
+// PROC_IMMATAC (« Immatriculation d'un agent commercial », lot 3 du plan-9ec7f16d, 22/12/2026) saisit le processus IAC, formalite du MOTEUR VB6 comme
+// B1_C et A1_C (MODELE_PROCESSUS 1077, PROCF_VISIBLE_DANS_MENU) : ni DLL ni fiche.
+sansFiche = [.. sansFiche, "PROC_IMMATAC"];
 // Même cause (lot 22 du plan-0b5d53ce, 09/12/2026) : « Lettres-chèques groupées » (PROC_LCGROUPEES) n'a pas de fiche proc_lcgroupees.md ; c'est le
 // menu Expresso LCGROUPEES (frmLeft.frm:759-762), frmLCGroupees.frm.
 sansFiche = [.. sansFiche, "PROC_LCGROUPEES"];
