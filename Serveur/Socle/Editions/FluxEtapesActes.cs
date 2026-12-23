@@ -77,14 +77,17 @@ internal sealed partial class ExtractionJudiciaire
                 """, ("@c", await CodeGreffeAsync()))).ToLower(FluxModelesHtml.Fr).Replace("economique", "économique", StringComparison.Ordinal);
         var piece = T(d, "DCJDC_AVEC_PIECE_NUMERISE");
         var numero = id.ToString(CultureInfo.InvariantCulture);
-        // « Cout IP » (DecisionJudiciaire.CoutIP) : le tarif d'une injonction sur requete, a la date de saisine de l'instance.
-        op.Ult("Cout IP", EnEuros(await ArticlesTarifaires.TtcAsync(_cn, Maintenant, d["INSTN_DATE_SAISINE_GREFFE"] as DateTime? ?? Maintenant, [("16-IPREQ", 1)], _ct)));
+        op.Ult("Cout IP", await CoutIpAsync(d));
         op.Ult("par délégation du président", delegation).Ult("avec pièce numérisée", piece).Ult("nature doc", T(d, "DCJDC_NATURE_DOC_GED"))
           .Ult("type deposant", T(d, "DCJDC_TYPE_DEPOSANT_GED")).Ult("id deposant GED", T(d, "DCJDC_ID_DEPOSANT_GED"))
           .Ult("nom deposant", await NomDeposantAsync(T(d, "DCJDC_TYPE_DEPOSANT_GED"), T(d, "DCJDC_ID_DEPOSANT_GED"), T(d, "DCJDC_NOM_DEPOSANT_GED")))
           .Ult("code barre", piece == "1" ? "*JUDD" + numero.PadLeft(9, '0') + "*" : "")
           .Ult("code DataMatrixDebut", piece == "1" ? "JUDO" + numero : "").Ult("code DataMatrixFin", piece == "1" ? "END/" + numero : "");
     }
+
+    /// <summary>« Cout IP » (DecisionJudiciaire.CoutIP) : le tarif d'une injonction sur requete, a la date de saisine de l'instance.</summary>
+    private async Task<string> CoutIpAsync(Dictionary<string, object?> decision)
+        => EnEuros(await ArticlesTarifaires.TtcAsync(_cn, Maintenant, decision["INSTN_DATE_SAISINE_GREFFE"] as DateTime? ?? Maintenant, [("16-IPREQ", 1)], _ct));
 
     /// <summary>Le script « nom deposant » : le juge, le mandataire ou le mandataire de la PC en « civilite nom prenom » ; le nom saisi pour « AUTRE ».</summary>
     private async Task<string> NomDeposantAsync(string type, string idDeposant, string nomSaisi)
@@ -135,7 +138,8 @@ internal sealed partial class ExtractionJudiciaire
                     ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC) AS Decision
             FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @p
             """, ("@p", p)) : null;
-        op.Ult("cout de l'opposition IP Greffe", await CoutOppositionAsync((int)i["INSTN_ID_INSTN"]!, i["INSTN_DATE_SAISINE_GREFFE"] as DateTime?));
+        var (greffe, exterieur) = await CoutOppositionAsync((int)i["INSTN_ID_INSTN"]!, i["INSTN_DATE_SAISINE_GREFFE"] as DateTime?);
+        op.Ult("cout de l'opposition IP Greffe", greffe).Ult("cout de l'opposition IP Greffe ext", exterieur);
         op.Ult("num instance principale", T(principale, "INSTN_NUM_ROLE")).Ult("date première DJ instance mère", T(principale, "Decision"));
         op.Ult("idAffaire", T(i, "INSTN_ID_AFFRE"));
         if (i["INSTN_ID_AFFRE"] is not int affaire) return;
@@ -158,8 +162,9 @@ internal sealed partial class ExtractionJudiciaire
 
     /// <summary>« cout de l'opposition IP Greffe » (Instance.ListeOppositionIPGreffe, RigMetier\JUDICIAIRE\Instance.cs:5562-5602) : l'opposition jugee ici coute son
     /// titre, un supplement par demandeur au-dela du premier et un autre par demandeur represente ; portee devant un autre greffe (une voie de recours
-    /// « I1408 » de la decision, DecisionJudiciaire.VoieRecoursIPE), son seul titre « hors juridiction ». Rien sans decision.</summary>
-    private async Task<string> CoutOppositionAsync(int idInstance, DateTime? saisine)
+    /// « I1408 » de la decision, DecisionJudiciaire.VoieRecoursIPE), son seul titre « hors juridiction ». Rien sans decision. Exterieur : ce que l'autre greffe demandera
+    /// (Instance.ListeOppositionIPGreffeExt, :5610-5642), zero si l'opposition se juge ici ; ses supplements sont au tarif du jour, non a celui de la saisine.</summary>
+    private async Task<(string Greffe, string Exterieur)> CoutOppositionAsync(int idInstance, DateTime? saisine)
     {
         var l = await Ligne("""
             SELECT TOP (1) (SELECT COUNT(*) FROM v2.VOIE_RECOURS AS v WHERE v.VRCRS_ID_DCJDC = d.DCJDC_ID_DCJDC AND v.VRCRS_TYPE_RECOURS = 'I1408') AS Exterieur,
@@ -167,10 +172,12 @@ internal sealed partial class ExtractionJudiciaire
                    (SELECT COUNT(*) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE LIKE 'D%' AND p.PRT_ID_MNDTR_POS IS NOT NULL) AS Representes
             FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = @i ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC
             """, ("@i", idInstance));
-        if (l is null) return EnEuros(0);
-        (string, int)[] articles = (int)l["Exterieur"]! > 0 ? [("16-IPOPPHR", 1)]
-            : [("16-IPOPPDR", 1), ("16-IPOPPSUP", (int)l["Demandeurs"]! - 1), ("16-IPOPPREP", (int)l["Representes"]!)];
-        return EnEuros(await ArticlesTarifaires.TtcAsync(_cn, Maintenant, saisine ?? Maintenant, articles, _ct));
+        if (l is null) return (EnEuros(0), EnEuros(0));
+        async Task<decimal> Cout(DateTime reference, params (string, int)[] articles) => await ArticlesTarifaires.TtcAsync(_cn, Maintenant, reference, articles, _ct);
+        var ici = saisine ?? Maintenant;
+        (string, int)[] supplements = [("16-IPOPPSUP", (int)l["Demandeurs"]! - 1), ("16-IPOPPREP", (int)l["Representes"]!)];
+        return (int)l["Exterieur"]! > 0 ? (EnEuros(await Cout(ici, ("16-IPOPPHR", 1))), EnEuros(await Cout(ici, ("16-IPOPPHREXT", 1)) + await Cout(Maintenant, supplements)))
+            : (EnEuros(await Cout(ici, [("16-IPOPPDR", 1), .. supplements])), EnEuros(0));
     }
 
     /// <summary>Etape « EP survenu instance » (2J8, EDIT_INS) : les evenements survenus de l'instance, du plus ancien au plus recent.</summary>
@@ -178,10 +185,20 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("EP survenu instance");
         if (idInstance is not int id) return;
-        foreach (var e in await Lignes("""
-                SELECT EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_AUTEUR, EVNPR_TEXTE, EVNPR_TEXTE_CONVOC FROM v2.EVENEMENT_PROCEDURE
-                WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 ORDER BY EVNPR_DATE, EVNPR_ID_EVNPR
-                """, ("@i", id)))
+        var evenements = await Lignes("""
+            SELECT EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_AUTEUR, EVNPR_TEXTE, EVNPR_TEXTE_CONVOC, EVNPR_SURVENU FROM v2.EVENEMENT_PROCEDURE
+            WHERE EVNPR_ID_INSTN = @i ORDER BY COALESCE(EVNPR_DATE, EVNPR_DATE_FIXE, EVNPR_DATE_MINI, EVNPR_DATE_MAXI), EVNPR_ID_EVNPR
+            """, ("@i", id));
+        // « EP IORDO » : la date de l'ordonnance d'injonction ou de sa notification, sinon celle de NIP ; « EP ISIGNI » : chaque signification.
+        string[] ordonnances = ["IORDOACC", "IORDOPAR", "IORDOREJ", "INOTIFACC", "INOTIFPAR", "INOTIFREJ"];
+        Dictionary<string, object?>? Premier(params string[] codes) => evenements.Where(e => codes.Contains(T(e, "EVNPR_CODE_EVE_PRO"), StringComparer.OrdinalIgnoreCase)).MinBy(e => e["EVNPR_DATE"] as DateTime? ?? DateTime.MaxValue);
+        if (evenements.Count > 0) etape.Operation("EP IORDO").Ult("date ordo IP", T(Premier(ordonnances), "EVNPR_DATE") is { Length: > 0 } ordonnance ? ordonnance : T(Premier("NIP"), "EVNPR_DATE"));
+        // « EP ISIGNI » est obligatoire (CARDINA_MINI = 1) : ecrite vide quand l'instance n'a aucune signification.
+        var significations = evenements.Where(e => T(e, "EVNPR_CODE_EVE_PRO").Equals("ISIGNI", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (evenements.Count > 0 && significations.Count == 0) etape.Operation("EP ISIGNI").Ult("texte", "").Ult("date", "").Ult("auteur", "");
+        foreach (var e in significations)
+            etape.Operation("EP ISIGNI").Ult("texte", T(e, "EVNPR_TEXTE")).Ult("date", T(e, "EVNPR_DATE")).Ult("auteur", T(e, "EVNPR_AUTEUR"));
+        foreach (var e in evenements.Where(e => T(e, "EVNPR_SURVENU") == "1"))
             etape.Operation("EP survenu instance").Ult("2J8 evenement_procedure (survenu = 1)", T(e, "EVNPR_ID_EVNPR")).Ult("code évènement", T(e, "EVNPR_CODE_EVE_PRO"))
                 .Ult("code évènement dev", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(e, "EVNPR_CODE_EVE_PRO"))).Ult("date", T(e, "EVNPR_DATE")).Ult("auteur", T(e, "EVNPR_AUTEUR"))
                 .Ult("texte", T(e, "EVNPR_TEXTE")).Ult("texte convoc", T(e, "EVNPR_TEXTE_CONVOC"));
@@ -261,13 +278,16 @@ internal sealed partial class ExtractionJudiciaire
         var etape = Flux.Etape("Affichage Publicite");
         if (idPublicite is not int id || await Ligne("""
                 SELECT p.PBLCT_ID_PBLCT, p.PBLCT_DATE_ENVOI, p.PBLCT_DATE_REALISATION, p.PBLCT_JOURNAL_ANNONCES, p.PBLCT_DESTINATAIRE, p.PBLCT_TEXTE_JAL, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE,
-                       e.EVNPR_DATE_FIXE, e.EVNPR_DATE_PACT, e.EVNPR_TEXTE, (SELECT TOP (1) DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_TYPE = 'JAL' AND DTINS_CODE = p.PBLCT_DESTINATAIRE) AS Journal
-                FROM v2.PUBLICITE AS p LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.PBLCT_ID_EVNPR WHERE p.PBLCT_ID_PBLCT = @p
+                       e.EVNPR_DATE_FIXE, e.EVNPR_DATE_PACT, e.EVNPR_TEXTE, c.PRCLL_DATE_CESS_PAIEMENT, (SELECT TOP (1) DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_TYPE = 'JAL' AND DTINS_CODE = p.PBLCT_DESTINATAIRE) AS Journal
+                FROM v2.PUBLICITE AS p LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.PBLCT_ID_EVNPR LEFT JOIN v2.PROCEDURE_COLLECTIVE AS c ON c.PRCLL_ID_PRCLL = e.EVNPR_ID_PRCLL WHERE p.PBLCT_ID_PBLCT = @p
                 """, ("@p", id)) is not { } p) return;
+        var publie = await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(p, "EVNPR_CODE_EVE_PRO"));
         var op = etape.Operation("Infos Publicité").Ult("ID_PBLCT : ID publicité", T(p, "PBLCT_ID_PBLCT")).Ult("Date envoi", T(p, "PBLCT_DATE_ENVOI")).Ult("Date Realisation", T(p, "PBLCT_DATE_REALISATION"))
             .Ult("Journal Annonces", T(p, "PBLCT_JOURNAL_ANNONCES")).Ult("JAL Destinataire code", T(p, "PBLCT_DESTINATAIRE")).Ult("JAL Destinataire libelle", T(p, "Journal"))
             .Ult("Texte JAL EDI", T(p, "PBLCT_TEXTE_JAL")).Ult("Code Eve Pro", T(p, "EVNPR_CODE_EVE_PRO")).Ult("Date", T(p, "EVNPR_DATE")).Ult("Date fixe", T(p, "EVNPR_DATE_FIXE"))
-            .Ult("Date PA", T(p, "EVNPR_DATE_PACT")).Ult("Texte Evenement", T(p, "EVNPR_TEXTE"));
+            .Ult("Date PA", T(p, "EVNPR_DATE_PACT")).Ult("Texte Evenement", T(p, "EVNPR_TEXTE")).Ult("Lib Dev Edition", publie).Ult("MAJ Lib Dev Edition", publie.ToUpper(FluxModelesHtml.Fr))
+            // ULT_DCPDIFFOUV : la cessation des paiements, quand elle n'est pas le jour de l'evenement publie.
+            .Ult("DCP differente de ouverture", p["PRCLL_DATE_CESS_PAIEMENT"] is DateTime cessation && !cessation.Equals(p["EVNPR_DATE"]) ? "Date de cessation des paiements le " + FluxModelesHtml.Texte(cessation) + ". " : "");
         if (T(p, "EVNPR_DATE_PACT").Length > 0) op.Ult("Poursuite Activite", " autorisée jusqu'au " + T(p, "EVNPR_DATE_PACT"));
     }
 
@@ -277,12 +297,13 @@ internal sealed partial class ExtractionJudiciaire
         var etape = Flux.Etape("Affichage Bodacc");
         if (idBodacc is not int id || await Ligne("""
                 SELECT b.BDCCR_ID_BDCRC, b.BDCCR_DATE_ENVOI, b.BDCCR_COUT_BODACC, b.BDCCR_TEXTE_BODACC, b.BDCCR_DATE_PUBLICITE, b.BDCCR_NUM_PARUTION, b.BDCCR_NUMERO_ANNONCE,
-                       e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE, e.EVNPR_DATE_FIXE, e.EVNPR_DATE_PACT
+                       e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE, e.EVNPR_DATE_FIXE, e.EVNPR_DATE_PACT, (SELECT TOP (1) PBLCT_DATE_REALISATION FROM v2.PUBLICITE WHERE PBLCT_ID_EVNPR = e.EVNPR_ID_EVNPR ORDER BY PBLCT_ID_PBLCT) AS Realisation
                 FROM v2.BODACC AS b LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE b.BDCCR_ID_BDCRC = @b
                 """, ("@b", id)) is not { } b) return;
+        var publie = await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(b, "EVNPR_CODE_EVE_PRO"));
         var op = etape.Operation("Infos Bodacc").Ult("ID_BDCRC : ID BODACC RCS", T(b, "BDCCR_ID_BDCRC")).Ult("Date Envoi", T(b, "BDCCR_DATE_ENVOI")).Ult("Texte Bodacc", T(b, "BDCCR_TEXTE_BODACC"))
             .Ult("Date Publication", T(b, "BDCCR_DATE_PUBLICITE")).Ult("Numero Publication", T(b, "BDCCR_NUM_PARUTION")).Ult("Numero Annonce", T(b, "BDCCR_NUMERO_ANNONCE"))
-            .Ult("Code Eve Pro", T(b, "EVNPR_CODE_EVE_PRO")).Ult("Lib Dev Edition", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(b, "EVNPR_CODE_EVE_PRO")))
+            .Ult("Code Eve Pro", T(b, "EVNPR_CODE_EVE_PRO")).Ult("Lib Dev Edition", publie).Ult("MAJ Lib Dev Edition", publie.ToUpper(FluxModelesHtml.Fr)).Ult("Date realisation", T(b, "Realisation"))
             .Ult("Date", T(b, "EVNPR_DATE")).Ult("Date fixe", T(b, "EVNPR_DATE_FIXE")).Ult("Date PA", T(b, "EVNPR_DATE_PACT"));
         if (T(b, "EVNPR_DATE_PACT").Length > 0) op.Ult("Poursuite Activite", " autorisée jusqu'au " + T(b, "EVNPR_DATE_PACT"));
     }
@@ -298,6 +319,7 @@ internal sealed partial class ExtractionJudiciaire
         etape.Operation("Encaissement").Ult("5E - Encaissement", T(e, "ENCMT_ID_ENCMT")).Ult("date encaissement", T(e, "ENCMT_DATE_ENCAISSEMENT")).Ult("payeur", T(e, "ENCMT_DESIGNATION_PAYEUR"))
             .Ult("MONTANT", Montant(e, "ENCMT_MONTANT")).Ult("mode règlement dev", await Reference("MODE_PAIEMENT", "MODEPAIEME", T(e, "ENCMT_MODE_PAIEMENT")))
             .Ult("numtitre", titre).Ult("numtitretitre", titre.Length > 0 ? "N° titre : " : "");
+        await PaiementEnLigneAsync(etape, id);
     }
 
     /// <summary>Etape « Affichage Depot PC » (2D, EDIT_DEPOT) : la piece deposee et son evenement.</summary>
@@ -305,11 +327,11 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Affichage Depot PC");
         if (idDepot is not int id || await Ligne("""
-                SELECT d.DPTPC_NUM_DEPOT, e.EVNPR_ID_EVNPR, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE, e.EVNPR_AVEC_PIECE_NUMERISE
+                SELECT d.DPTPC_NUM_DEPOT, d.DPTPC_DATE, e.EVNPR_ID_EVNPR, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE, e.EVNPR_AVEC_PIECE_NUMERISE
                 FROM v2.DEPOT_PC AS d LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @d
                 """, ("@d", id)) is not { } d) return;
         var piece = T(d, "EVNPR_AVEC_PIECE_NUMERISE");
-        etape.Operation("Infos Depot PC").Ult("N° du dépôt", T(d, "DPTPC_NUM_DEPOT")).Ult("Lib Code Eve Pro", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(d, "EVNPR_CODE_EVE_PRO")))
+        etape.Operation("Infos Depot PC").Ult("N° du dépôt", T(d, "DPTPC_NUM_DEPOT")).Ult("Date Dépôt", T(d, "DPTPC_DATE")).Ult("Lib Code Eve Pro", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(d, "EVNPR_CODE_EVE_PRO")))
             .Ult("Date", T(d, "EVNPR_DATE")).Ult("avec pièce numérisée", piece).Ult("code barre", piece == "1" ? "*JUDJ" + T(d, "EVNPR_ID_EVNPR").PadLeft(9, '0') + "*" : "");
     }
 }

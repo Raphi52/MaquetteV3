@@ -13,8 +13,9 @@ internal static class FluxEpri
     public static async Task<XmlDocument?> FluxAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_EPRI", maintenant, ct);
-        var instance = x.Tete("2J");
-        await x.EvenementSourceAsync(await x.EvenementAsync());
+        var evenement = await x.EvenementAsync();
+        var instance = await x.EntierAsync(FluxEpi.InstanceDeLEvenement, evenement) ?? x.Tete("2J");
+        await x.EvenementSourceAsync(evenement);
         await x.InstanceAsync(instance);
         await x.DestinataireAsync();
         await x.PartiesAsync("Partie demandeur", "D", instance);

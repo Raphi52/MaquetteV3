@@ -109,6 +109,18 @@ public static class FluxModelesHtml
         ["EDIT_BODAC"] = (FluxActesJudiciaires.BodaccAsync, ["3801_01FRAISETAT", "3801_BODACC_GEN"]),
         ["EDIT_CAL"] = (FluxActesJudiciaires.CalendrierAsync, ["3801_CAL SANS JF"]),
         ["EDIT_RECU"] = (FluxActesJudiciaires.RecuAsync, ["LOT2_RECU"]),
+        // Les processus les moins demandes (FluxActesRares.cs, lot 13 du plan-9ec7f16d) : meme regle d'entree, sur des editions tirees au sort (tests/EditionsCheck/TirageModeles.cs).
+        ["EDIT_MESUR"] = (FluxActesRares.ExpertiseAsync, []),
+        ["EDIT_DPTPR"] = (FluxActesRares.DepotDePreventionAsync, []),
+        ["EDIT_LDEC"] = (FluxActesRares.DecisionFrappeeDAppelAsync, []),
+        ["EDIT_PRV"] = (FluxActesRares.FicheDePreventionAsync, []),
+        ["EDIT_CDIV"] = (FluxActesRares.CertificatDiversAsync, []),
+        ["EDIT_EPR"] = (FluxActesRares.EvenementDePreventionAsync, []),
+        ["EDIT_SURIP"] = (FluxActesRares.SurveillanceInjonctionAsync, []),
+        ["EDIT_CJ"] = (FluxActesRares.CasierJudiciaireAsync, []),
+        ["EDT_CRTBOD"] = (FluxActesRares.ParutionBodaccAsync, []),
+        ["EDT_CRTBPR"] = (FluxActesRares.ParutionBodaccAsync, []),
+        ["EDT_CRTJAL"] = (FluxActesRares.ParutionJournalAsync, []),
     };
 
     /// <summary>Vrai : la V3 extrait les donnees de ce modele pour ce processus. Un courrier cree dans l'application : toujours, celles de son dossier.</summary>
@@ -189,28 +201,36 @@ public static class FluxModelesHtml
         return Texte(await cmd.ExecuteScalarAsync(ct));
     }
 
-    /// <summary>Une adresse sur une ligne, comme l'ULT « Adresse Ligne » du moteur C++ (type FORMATADR, gabarit « [PRE_ADRESSE] [NUM_VOIE]
-    /// [COMPLEMENT_NO] [TYPE_VOIE] [NOM_VOIE] [SUITE_ADRESSE] [BOITE_POSTALE] [CODE_POSTAL] [LOCALITE_POSTALE] [CEDEX] [DIVISION_TERRIT] [PAYS] ») :
-    /// le type de voie en clair (LibelleDeveloppe : « HAM » → « hameau »), le pays seulement hors France, les champs vides sautes.
-    /// L'adresse est celle de la base V3 (rcs.Adresse, l'ADRESSE_BASE de RIG v2).</summary>
-    internal static async Task<string> AdresseLigneAsync(SqlConnection cn, int id, CancellationToken ct)
+    /// <summary>Les gabarits de l'ULT FORMATADR (M_ULT.ULT_TEXTE_PARAMETRE, relus dans RIG_DEV le 23/12/2026 sur les 26 processus d'edition judiciaires : neuf formes, 1 732
+    /// zones ; celles que les modeles repris lisent). « Cartouche » : une espace apres le nom de voie ; « hors ressort » : le cedex avant le code postal, la boite apres.</summary>
+    internal const string AdresseLigne = "[PRE_ADRESSE] [NUM_VOIE] [COMPLEMENT_NO] [TYPE_VOIE] [NOM_VOIE] [SUITE_ADRESSE] [BOITE_POSTALE] [CODE_POSTAL] [LOCALITE_POSTALE] [CEDEX] [DIVISION_TERRIT] [PAYS]",
+        AdresseHorsRessort = "[PRE_ADRESSE] [NUM_VOIE] [COMPLEMENT_NO] [TYPE_VOIE] [NOM_VOIE] [SUITE_ADRESSE] [CEDEX] [CODE_POSTAL] [LOCALITE_POSTALE] [BOITE_POSTALE] [DIVISION_TERRIT]",
+        AdresseLignes = "[PRE_ADRESSE]\r\n[NUM_VOIE] [COMPLEMENT_NO] [TYPE_VOIE] [NOM_VOIE]\r\n[SUITE_ADRESSE]\r\n[BOITE_POSTALE]\r\n[CODE_POSTAL] [LOCALITE_POSTALE] [CEDEX] [DIVISION_TERRIT]\r\n[PAYS]",
+        AdresseCartouche = "[PRE_ADRESSE]\r\n[NUM_VOIE] [COMPLEMENT_NO] [TYPE_VOIE] [NOM_VOIE] \r\n[SUITE_ADRESSE]\r\n[BOITE_POSTALE]\r\n[CODE_POSTAL] [LOCALITE_POSTALE] [CEDEX] [DIVISION_TERRIT]\r\n[PAYS]";
+
+    /// <summary>L'ULT FORMATADR (VB6\Bin Ult\ULT_CBOURRET_JUD\ULT_FORMATADR.cls, OnEvt) : le gabarit <paramref name="gabarit"/> rempli de l'adresse, ligne a ligne. La boite postale
+    /// s'y ecrit « BP n », le cedex « Cedex n », le type de voie en clair, le pays (son libelle d'ecran) hors de France seulement ; puis les espaces doubles et les lignes vides
+    /// sont reduits, l'ensemble rogne. Avant le 23/12/2026 la V3 ecrivait « 93901 BOBIGNY 9 » au lieu de « 93901 BOBIGNY Cedex 9 » (edition 4447787 ; 47 862 adresses de RIG_DEV
+    /// ont un cedex). L'adresse est celle de la base V3 (rcs.Adresse, l'ADRESSE_BASE de RIG v2).</summary>
+    internal static async Task<string> AdresseAsync(SqlConnection cn, int id, string gabarit, CancellationToken ct)
     {
         var a = await LigneAsync(cn, """
-            SELECT PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, SuiteAdresse, BoitePostale, CodePostal, Localite, Cedex,
-                   DivisionTerritoriale, Pays
-            FROM rcs.Adresse WHERE Id = @id
+            SELECT a.PreAdresse AS [PRE_ADRESSE], a.NumeroVoie AS [NUM_VOIE], a.ComplementNumero AS [COMPLEMENT_NO], v.LibelleDeveloppe AS [TYPE_VOIE], a.NomVoie AS [NOM_VOIE],
+                   a.SuiteAdresse AS [SUITE_ADRESSE], 'BP ' + NULLIF(a.BoitePostale, '') AS [BOITE_POSTALE], a.CodePostal AS [CODE_POSTAL], a.Localite AS [LOCALITE_POSTALE],
+                   'Cedex ' + NULLIF(a.Cedex, '') AS [CEDEX], a.DivisionTerritoriale AS [DIVISION_TERRIT], CASE WHEN ISNULL(a.Pays, '') NOT IN ('FRA', '') THEN p.Libelle END AS [PAYS]
+            FROM rcs.Adresse AS a LEFT JOIN ref.TypeVoie AS v ON v.Code = a.TypeVoie LEFT JOIN ref.Pays AS p ON p.Code = a.Pays WHERE a.Id = @id
             """, ct, ("@id", id));
         if (a is null) return "";
-        var pays = Texte(a["Pays"]).Trim();
-        string[] parties =
-        [
-            Texte(a["PreAdresse"]), Texte(a["NumeroVoie"]), Texte(a["ComplementNumero"]),
-            await DeveloppeAsync(cn, "TYPE_VOIE", "TYPEVOIE", Texte(a["TypeVoie"]).Trim(), ct), Texte(a["NomVoie"]), Texte(a["SuiteAdresse"]),
-            Texte(a["BoitePostale"]), Texte(a["CodePostal"]), Texte(a["Localite"]), Texte(a["Cedex"]), Texte(a["DivisionTerritoriale"]),
-            pays is "" or "FRA" ? "" : await DeveloppeAsync(cn, "PAYS", "PAYS", pays, ct),
-        ];
-        return string.Join(" ", parties.Select(p => p.Trim()).Where(p => p.Length > 0));
+        var s = System.Text.RegularExpressions.Regex.Replace(gabarit, @"\[(\w+)\]", m => Texte(a[m.Groups[1].Value]));
+        foreach (var (avant, apres) in new[] { ("  ", " "), ("\r\n\r\n", "\r\n"), ("\r\n \r\n", "\r\n") })
+            while (s.Contains(avant, StringComparison.Ordinal)) s = s.Replace(avant, apres, StringComparison.Ordinal);
+        if (s.StartsWith("\r\n", StringComparison.Ordinal)) s = s[2..];
+        if (s.EndsWith("\r\n", StringComparison.Ordinal)) s = s[..^2];
+        return s.Trim(' ');
     }
+
+    /// <summary>L'adresse sur une ligne (« Adresse Ligne »).</summary>
+    internal static Task<string> AdresseLigneAsync(SqlConnection cn, int id, CancellationToken ct) => AdresseAsync(cn, id, AdresseLigne, ct);
 
     /// <summary>dbo.FirstUpper de RIG v2 : premiere lettre en majuscule, le reste en minuscules, chaque partie autour d'un « - ».</summary>
     internal static string PremiereMajuscule(string? s)

@@ -25,6 +25,7 @@
     <Compile Include="Reclamations.cs" />
     <Compile Include="Inscriptions.cs" />
     <Compile Include="DonneesModeles.cs" />
+    <Compile Include="TirageModeles.cs" />
     <Compile Include="Kbis.cs" />
     <Compile Include="Minutes.cs" />
     <Compile Include="AnnexesMinuteReda.cs" />

@@ -20,7 +20,9 @@ internal static class FluxIns
     /// <summary>Les etapes de l'instance ; un courrier cree dans l'application pour une affaire (<see cref="CourriersNeufs"/>) a les memes.</summary>
     internal static async Task EtapesAsync(ExtractionJudiciaire x)
     {
-        var instance = x.Tete("2J");
+        // L'instance dont l'edition est la source, puis sa procedure (script « TB_EDITION » d'EDIT0 : 2P = INSTN_ID_PRCLL de 2J).
+        var instance = await x.SourceAsync("SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_NUMERO_SOURCE = @s", "2J", "INSTANCE");
+        var pc = await x.EntierAsync(FluxActesJudiciaires.PcDeLInstance, instance) ?? x.Tete("2P");
         await x.InstanceAsync(instance);
         await x.DestinataireAsync();
         await x.PartiesAsync("Partie demandeur", "D", instance);
@@ -29,15 +31,16 @@ internal static class FluxIns
         await x.PartiesAsync("Partie défendeur 1", "F", instance, 1);
         await x.AppelAffaireFuturAsync(instance);
         await x.AppelsAsync(instance);
-        await x.DecisionsAsync(instance);
+        await x.DecisionsAsync(instance, coutIp: true);
         await x.ChefsDeDemandeAsync(instance);
         await x.AffichageEpAsync(x.Tete("2V"));
         await x.EvenementsSurvenusAsync(instance);
-        await x.AffichagePcAsync(x.Tete("2P"));
-        await x.OrganesPcAsync(x.Tete("2P"));
-        await x.EtablissementsAsync(x.Tete("2P"));
-        await x.EvenementsPcAsync(x.Tete("2P"));
-        await x.DirigeantsAsync("Affichage Dirigeant PC", "DRGPC_ID_PRCLL", x.Tete("2P"));
+        await x.EvenementAttenduAsync();
+        await x.AffichagePcAsync(pc);
+        await x.OrganesPcAsync(pc);
+        await x.EtablissementsAsync(pc);
+        await x.EvenementsPcAsync(pc);
+        await x.DirigeantsAsync("Affichage Dirigeant PC", "DRGPC_ID_PRCLL", pc);
         await x.InfoGeneraleAsync();
     }
 }
