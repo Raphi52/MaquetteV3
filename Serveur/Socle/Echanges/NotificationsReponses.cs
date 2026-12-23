@@ -74,7 +74,7 @@ public static class NotificationsReponses
     }
 
     // Un document recu dans v2.GED_RIG, retrouve par son GUID (PiecesNumerisees), comme VidiGED dans RIG v2.
-    private static async Task<Guid> RangerAsync(GesteEnCours g, string nom, string extension, byte[] contenu, CancellationToken ct)
+    internal static async Task<Guid> RangerAsync(GesteEnCours g, string nom, string extension, byte[] contenu, CancellationToken ct)
     {
         // L'archive a un seul fichier, comme RIG v2 : la consultation (FichierGed) rend ce fichier tel qu'il est arrive, un zip compris.
         var guid = Guid.NewGuid();

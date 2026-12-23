@@ -70,7 +70,7 @@ internal static partial class BancDemat
         return buffer.ToArray();
     }
 
-    public static async Task FormalitesAsync(string racine, string sourcesV2, Action<bool, string> exiger, int parType = 0, int actes = 0, bool notifications = false)
+    public static async Task FormalitesAsync(string racine, string sourcesV2, Action<bool, string> exiger, int parType = 0, int actes = 0, bool notifications = false, bool mandataires = false)
     {
         var racineTest = Directory.CreateTempSubdirectory("Formalites-").FullName;
         var boite = Directory.CreateDirectory(Path.Combine(racineTest, "INPI_FORMA")).FullName;
@@ -154,6 +154,14 @@ internal static partial class BancDemat
                 "TYPE_NOTIFICATION_RCS_XML", "NOTIFICATION_JUD_XML", "PROCEDURE_COLLECTIVE", "GED_RIG", "VIDIGED_INDEX", "DEMANDE_EDITION", "FACTURE", "ETABLISSEMENT", "INSCRIT_PP" }) await CopierStructure(copie, cn, "v2." + t);
             await LibererInscritAsync(cn);
             await NotificationsAsync(cn, edi, communeSql, baseSql, pieces, exiger);
+            return;
+        }
+        if (mandataires)
+        {
+            foreach (var t in new[] { "DEMAT_CFEC_AJMJ", "GED_RIG" }) await CopierStructure(copie, cn, "v2." + t);
+            var eteinte = Reception();
+            valeurs[DematMandataires.CleGreffes] = Greffe;
+            await MandatairesAsync(cn, edi, communeSql, baseSql, racineTest, eteinte, Reception(), exiger);
             return;
         }
         if (actes > 0)
