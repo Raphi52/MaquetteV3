@@ -76,7 +76,7 @@ public sealed record DonneesDev(
 /// (CompleterCopie.cs), sans rien y modifier ; la source injoignable, le jeu en place sert tel quel, et c'est dit.
 /// Tout s'ecrit sur le serveur des bancs de ce poste (<see cref="BaseJetable.ExigerServeurLocal"/>), jamais ailleurs.
 /// </summary>
-public static class PreparationDonneesDev
+public static partial class PreparationDonneesDev
 {
     /// <summary>Le fichier par defaut : %LOCALAPPDATA%\RigV3\donnees-dev.json (un reglage du poste, pas du depot).</summary>
     public static string FichierParDefaut => Path.Combine(
@@ -1380,6 +1380,7 @@ public static class PreparationDonneesDev
             .. ModelesHtmlProcessusDeReference(),
             .. InscriptionsDeReference(),
             .. CourriersLesPlusUtilises(),
+            .. RadiationsDeReference(),
             .. FacturesDeReference(),
             .. BordereauxDeReference(),
             .. KbisDeReference(),

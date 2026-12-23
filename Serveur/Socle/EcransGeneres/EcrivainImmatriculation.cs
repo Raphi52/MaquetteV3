@@ -2056,7 +2056,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
     /// <summary>Le nombre de reclamations de l'evenement attendu <paramref name="evenement"/> (ses details N), au moins 1 : la quantite du titre
     /// RCREJ que la reponse ou le refus facture (A1_C D2606500902 de RIG_DEV : quatre lettres de reclamation, 26-RCREJ x 4 et 26-1 x 4).</summary>
-    private static async Task<int> NombreReclamationsAsync(GesteEnCours geste, int evenement, CancellationToken ct)
+    internal static async Task<int> NombreReclamationsAsync(GesteEnCours geste, int evenement, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_ETAT_DEMANDE = 'N'", ct,
             new SqlParameter("@e", evenement));
@@ -2069,7 +2069,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     // fix-ok: cause mesuree le 09/12/2026 sur la copie de dev -- le refus B1_T D2634300018 n'y facturait que 26-RCREJ, sans l'acte 26-1 : le titre
     // RCREJ n'a AUCUNE composition dans la base (ARTICLE_COMPOSITION de la copie de RIG_DEV : rien pour 21-, 24- ni 26-RCREJ) ; seul le banc lui
     // en donnait une (Jeux/PROC_IMMAT.sql, 1103111 -> 1103113), qui masquait l'ecart. L'acte vient de la regle de l'etape, pas du titre.
-    private static FacturationV2.ArticleDemande[] FraisReclamations(int nombre, string? commentaire = null) =>
+    internal static FacturationV2.ArticleDemande[] FraisReclamations(int nombre, string? commentaire = null) =>
         [new("21-RCREJ", nombre, commentaire) { TraiterCodeTitre = false }, new("21-1", nombre)];
 
     /// <summary>La denomination d'une demande recue : son nom, sans le numero de liaison que l'arrivee de l'INPI y ajoute (« ARCH MARKET
@@ -2686,7 +2686,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
     /// <summary>Pose la règle de destinataire NOTIF_IG sur la ligne d'édition de la notification, comme RIG v2 (LGEDT_REGLE_DESTINATAIRE des B2 et
     /// MB2B1 de RIG_DEV) : le service d'édition l'adresse au greffe de l'immatriculation principale. Une base sans la colonne ne la porte pas.</summary>
-    private static async Task NotificationGreffeAsync(GesteEnCours geste, int idLigne, CancellationToken ct)
+    internal static async Task NotificationGreffeAsync(GesteEnCours geste, int idLigne, CancellationToken ct)
     {
         if (await DemandeClotureeV2.ColonneAsync(geste, "v2.LIGNE_EDITION", "LGEDT_REGLE_DESTINATAIRE", ct))
             await geste.EcrireAsync("UPDATE v2.LIGNE_EDITION SET LGEDT_REGLE_DESTINATAIRE = 'NOTIF_IG' WHERE LGEDT_ID_LGEDT = @id", ct, new SqlParameter("@id", idLigne));

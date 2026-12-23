@@ -1,0 +1,35 @@
+# Les refus de « Radiation d'une entreprise » (EcrivainRadiationRcs.cs) ; leurs jumeaux validés : Apres/PROC_RADIATION.gestes. Dossiers : PROC_RADIATION.sql.
+# Une modification n'est pas une radiation.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001001
+resultat: refuse
+erreur: Demande reçue › N° de la demande = La demande D2632001001 est une formalité « MB1 », pas une radiation sur demande (RA1, RB1, RD1, RB2, RADAC).
+---
+# Un dossier déjà radié ; un motif qui n'est pas celui d'une société ; la date d'effet et le client manquent.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201107
+valeur: Radiation › Motif = RADI — cessation d'activité d'un commerçant
+resultat: refuse
+erreur: Radiation › Motif = « RADI » n'est pas un motif d'une RB1 : RAPM, RTUPA, RAFU.
+erreur: Radiation › Date d'effet = « Radiation › Date d'effet » est obligatoire.
+erreur: Dossier RCS › Numéro de gestion = Le dossier 2010 B 91217 est déjà radié, depuis le 05/01/2026.
+erreur: Facturation › Client à facturer = Le client à facturer est obligatoire (son abrégé, l'étape « Sélection du client » de RIG v2).
+---
+# Une transmission universelle n'a pas de dépôt : ses actes seraient perdus.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201104
+valeur: Radiation › Motif = RTUPA — transmission universelle du patrimoine
+valeur: Radiation › Date d'effet = 2026-01-10
+valeur: Actes déposés › Actes déposés = [{"Pièce": "AGE", "Date de l'acte": "05/01/2026"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Actes déposés › Actes déposés = Une RD1 de motif RTUPA n'a pas de dépôt où porter ces actes : videz la liste.
+---
+# Une fusion : le texte nomme l'absorbante, il est à compléter.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201104
+valeur: Radiation › Motif = RAFU — fusion
+valeur: Radiation › Date d'effet = 2026-01-10
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Radiation › Texte de la mention = Complétez ce texte (ce qui est entre crochets).

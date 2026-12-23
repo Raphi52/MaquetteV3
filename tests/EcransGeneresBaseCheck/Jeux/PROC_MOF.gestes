@@ -1,0 +1,16 @@
+# Les refus de « Mention d'office » (EcrivainFormaliteOffice) ; leurs jumeaux : Apres/PROC_MOF.gestes. Dossiers : PROC_EDI_MOF.sql.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2018B91207
+valeur: Formalité › Motif = CES40 — cessation d'office d'activité (R. 123-125)
+valeur: Formalité › Date d'effet = 2026-01-15
+resultat: refuse
+erreur: Dossier RCS › Numéro de gestion = Le dossier 2018 B 91207 est déjà en cessation d'activité, depuis le 30/06/2025.
+---
+# Le texte de la mention ORIAS attend son numéro : il est rendu dans le champ.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2020B91204
+valeur: Formalité › Motif = MORIA — immatriculation à l'ORIAS
+valeur: Formalité › Date d'effet = 2026-01-15
+resultat: refuse
+erreur: Formalité › Texte de la mention = Complétez ce texte (ce qui est entre crochets, ou le numéro).
+proposition: Formalité › Texte de la mention = Immatriculation au registre des intermédiaires en assurance sous le numéro :

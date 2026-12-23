@@ -25,6 +25,10 @@ MPC BETA | PC 2027P16102 · liquidation judiciaire après RJ | Procédure collec
 MPC ALPHA | PC 2027P16101 · redressement judiciaire · ouverte le 10/01/2026 · bloquée par la demande 27016000001 | Procédure collective (PC) | EnAttente | []
 # Lot 10 (PROC_COURRIERM.sql) : la PC 2000201 du courrier en masse.
 # Les neuf PC des comptes PC du lot 24 (Jeux/PROC_PCORDTRESOR.sql, 10/12/2026), ouvertes à J-200.
+# Les procédures de PROC_EDI_MOF.sql (lot 9 du plan-9ec7f16d).
+OFFICE GAMMA | PC 2026RJ9123 | Procédure collective (PC) | AFaire | []
+OFFICE Bruno | PC 2026RJ9122 | Procédure collective (PC) | AFaire | []
+OFFICE ALPHA | PC 2026RJ9121 | Procédure collective (PC) | AFaire | []
 ISSAS SOMMEIL | PC 2026RJ7409 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
 HAUBAN BOIS | PC 2026RJ7408 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
 GREEMENT FOURNITURES | PC 2026RJ7407 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
