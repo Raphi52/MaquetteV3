@@ -51,6 +51,7 @@ internal static partial class Programme
         {
             var tirees = await TirerEditionsAsync(v2, code, TirageCommande);
             // Un tirage vide se dit : RIG_DEV n'a garde aucun document des deux etats, les deux autres modeles en ont.
+            // RPT_JUGEMENT se compare alors dans RIG_RECETTE (JugementsDeRecetteAsync).
             if (tirees.Count == 0) Exiger(code.StartsWith("RPT_", StringComparison.Ordinal), $"{code} : aucun document de RIG v2 à comparer dans RIG_DEV");
             tirage.AddRange(tirees.Select(id => (code, id)));
         }
@@ -66,6 +67,50 @@ internal static partial class Programme
             foreach (var (code, id) in par) if (await UneCommandeAsync(cn, v3, v2, word, code, id, sortie)) identiques++;
             Exiger(identiques >= par.Count() * 0.9, $"{par.Key} : {identiques}/{par.Count()} éditions tirées au sort identiques à RIG v2, données et document");
         }
+        await JugementsDeRecetteAsync(v3, word, sortie);
+    }
+
+    private const string RigRecette = "Server=SQL-DEV\\DEV;Database=RIG_RECETTE;Integrated Security=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly;Connect Timeout=20";
+
+    /// <summary>RPT_JUGEMENT : RIG_DEV n'a plus aucun document de ce modele (archives dans EDITION_LOT2, ou jamais produits en 2026) ; RIG_RECETTE, l'autre base de developpement, garde ceux des
+    /// commandes de decembre 2024. Son modele, son greffe et ses images viennent d'elle : la V3 fabrique le document du meme greffe, des memes parametres.</summary>
+    private static async Task JugementsDeRecetteAsync(SqlConnection v3, LecteurWord word, string sortie)
+    {
+        const string code = "RPT_JUGEMENT";
+        await using var recette = new SqlConnection(RigRecette);
+        await recette.OpenAsync();
+        // Le numero d'edition dit l'age : seules les dernieres ont encore leur fichier. Le plan de la base ne finit pas en vingt secondes si on lui demande la GED d'abord.
+        var ids = new List<int>();
+        await using (var cmd = new SqlCommand("""
+            SELECT x.Id FROM (SELECT TOP (200) DMNED_ID_DMNED Id, DMNED_NUM_DOCUMENT_EDITION Document FROM dbo.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = @c AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL ORDER BY DMNED_ID_DMNED DESC) AS x
+            JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = x.Document WHERE DATALENGTH(g.GDRG_FICHIER) > 0 ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), x.Id))
+            """, recette) { CommandTimeout = 180 })
+        {
+            cmd.Parameters.AddWithValue("@c", code);
+            await using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync()) ids.Add(r.GetInt32(0));
+        }
+        var nombre = ids.Count;
+        ids = [.. ids.Take(TirageCommande)];
+        if (ids.Count == 0) { Exiger(false, $"{code} : RIG_RECETTE n'a plus de document à comparer"); return; }
+        await using var jetable = await BaseJetable.CreerAsync("JugementsRecette");
+        await using var cn = new SqlConnection(jetable.Connexion);
+        await cn.OpenAsync();
+        foreach (var schema in new[] { "v2", "ref" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
+        foreach (var table in new[] { "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe" }) await RecopierAsync(v3, $"SELECT * FROM {table}", cn, table);
+        await SqlAsync(cn, $"UPDATE ref.InformationGreffe SET CodeGreffe = '{await ScalaireAsync(recette, "SELECT CODE_GREFFE_POURADRESSE FROM dbo.INFO_GREFFE")}'");
+        await RecopierAsync(recette, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", ids)})", cn, "v2.DEMANDE_EDITION");
+        await RecopierAsync(recette, $"SELECT DMND_ID_DMND, DMND_INTERROMPU FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", ids)}))", cn, "v2.DEMANDE");
+        await RecopierAsync(recette, "SELECT * FROM dbo.PARAM_EDITIONS", cn, "v2.PARAM_EDITIONS");
+        await RecopierAsync(recette, "SELECT * FROM dbo.ELEMENT_FUSION", cn, "v2.ELEMENT_FUSION");
+        await RecopierAsync(recette, $"SELECT * FROM dbo.MAQUETTE WHERE MQTT_CODE_MAQUETTE = '{code}'", cn, "v2.MAQUETTE");
+        await RecopierAsync(recette, $"""
+            SELECT GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_FICHIER FROM dbo.GED_RIG
+            WHERE GDRG_NUM_DOCUMENT IN (SELECT ELMFS_NUM_DOCUMENT FROM dbo.ELEMENT_FUSION) OR GDRG_NUM_DOCUMENT IN (SELECT MQTT_NUM_DOCUMENT FROM dbo.MAQUETTE WHERE MQTT_CODE_MAQUETTE = '{code}')
+            """, cn, "v2.GED_RIG");
+        var identiques = 0;
+        foreach (var id in ids) if (await UneCommandeAsync(cn, cn, recette, word, code, id, sortie)) identiques++;
+        Exiger(identiques >= ids.Count * 0.9, $"{code} : {identiques}/{ids.Count} éditions de RIG_RECETTE tirées au sort parmi {nombre} identiques à RIG v2, données et document");
     }
 
     /// <summary>La liste des creances contestees : cinq editions tirees au sort parmi celles dont le flux est encore en GED. L'agent choisit les creances et leur ordre : ce sont les affaires du flux
