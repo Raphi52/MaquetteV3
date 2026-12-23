@@ -71,13 +71,14 @@ public static partial class CopieV2
         foreach (var s in schema.Tables.Select(t => t.Schema).Distinct(StringComparer.OrdinalIgnoreCase).Where(s => !s.Equals("dbo", StringComparison.OrdinalIgnoreCase)))
             await ExecuterAsync(cn, $"EXEC(N'CREATE SCHEMA {Ddl.Q(s).Replace("'", "''")}');", ct);
         // Une table d'attente ne se cree qu'a sa premiere ligne (860 tables, une centaine servent) ; celles que lit une grappe, tout de suite.
-        var enCopie = schema.Tables.ToDictionary(t => t.Id, TableEnCopie.Preparer);
+        var enCopie = schema.Tables.ToDictionary(t => t.Id, t => TableEnCopie.Preparer(t));
         foreach (var (t, e) in schema.Tables.Select(t => (t, enCopie[t.Id])))
         {
             e.Creer = async () =>
             {
                 await ExecuterAsync(cn, Ddl.CreerTable(t), ct);
-                foreach (var i in schema.Index.Where(i => i.Table == t.Id && i.Primaire)) await ExecuterAsync(cn, Ddl.CreerIndex(t, i), ct);
+                // La cle a part des lignes (type 2, NONCLUSTERED) : rien a trier a l'ecriture, quel que soit le type de la cle (EcrireAsync, Copie.cs).
+                foreach (var i in schema.Index.Where(i => i.Table == t.Id && i.Primaire)) await ExecuterAsync(cn, Ddl.CreerIndex(t, i with { Type = 2 }), ct);
             };
             if (o.Elargir.Grappes.Any(g => g.Racines.Contains(t.Libelle, StringComparison.OrdinalIgnoreCase)))
             {

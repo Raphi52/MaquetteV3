@@ -45,8 +45,8 @@ internal static partial class FluxEditionsRcs
         EtapeGreffe(flux, g);
         await EnteteAsync(flux, cn, e, d, dossier, g, ct);
         var diligence = d.IdAction is { } action ? await FluxModelesHtml.LigneAsync(cn, """
-            SELECT TOP (1) dl.NatureDiligence, (SELECT TOP (1) c.R_CODECHEF_TEXTE_DEMANDE FROM v2.NATURE_DILIGENCE_PARAM AS p JOIN v2.CODE_CHEF AS c ON c.R_CODECHEF_VALEUR = p.NADIP_VALEUR_PARAM
-                                                WHERE p.NADIP_NATURE_DILIGENCE = dl.NatureDiligence AND p.NADIP_CODE_PARAM = 'CodeChef' AND p.NADIP_TYPE_PARAM = 'CritereMetier') AS Demande
+            SELECT TOP (1) dl.NatureDiligence, (SELECT TOP (1) c.R_CODECHEF_TEXTE_DEMANDE FROM rcs.ReglageDiligence AS p JOIN v2.CODE_CHEF AS c ON c.R_CODECHEF_VALEUR = p.Valeur
+                                                WHERE p.Niveau = 'Nature' AND p.NatureDiligence = dl.NatureDiligence AND p.Nom = 'CodeChef' AND p.TypeParametre = 'CritereMetier') AS Demande
             FROM rcs.Diligence AS dl WHERE dl.IdActionRcs = @a ORDER BY dl.Id
             """, ct, ("@a", action)) : null;
         flux.Etape("info 123100", false).Operation("CodeChefInjonction").Ult("CodeChefLibelle", FluxModelesHtml.Texte(diligence?["Demande"]));
@@ -102,8 +102,8 @@ internal static partial class FluxEditionsRcs
         var montant = await ArticlesTarifaires.TtcAsync(cn, maintenant, maintenant, articles, ct);
         etape.Operation("infos DCA").Ult("COUT_DEPOT", montant == 0 ? "" : montant.ToString("00.00", FluxModelesHtml.Fr));
         await using var cmd = new SqlCommand("""
-            SELECT ISNULL(a.R_ABREGEPIEC_DEVELOPPE_EDIT, '') FROM v2.COMPATIBILITE_FJUR_PIECE AS c JOIN v2.INSCRIT_PM AS i ON i.INSPM_FORME_JURIDIQUE_UTI = c.CODE_FORME_JURIDIQUE
-            LEFT JOIN v2.ABREGE_PIECE AS a ON a.R_ABREGEPIEC_VALEUR = c.CODE_ABREGE_PIECE
+            SELECT ISNULL(a.LibelleDeveloppe, '') FROM v2.COMPATIBILITE_FJUR_PIECE AS c JOIN v2.INSCRIT_PM AS i ON i.INSPM_FORME_JURIDIQUE_UTI = c.CODE_FORME_JURIDIQUE
+            LEFT JOIN rcs.TypeActe AS a ON a.Code = c.CODE_ABREGE_PIECE
             WHERE i.INSPM_ID_DSRCS = @d AND (c.COMPATIBLE_DCA IN ('4', '6', '7') OR (c.COMPATIBLE_DCA = '5' AND EXISTS (SELECT 1 FROM v2.DIRIGEANT AS g
                   WHERE g.DRGNT_ID_DSRCS = @d AND g.DRGNT_SUPPRIME = 0 AND g.DRGNT_FONCTION_DIRIGEANT IN ('CC', 'CCT', 'CCS')))) ORDER BY c.NUM_ORDRE
             """, cn);
