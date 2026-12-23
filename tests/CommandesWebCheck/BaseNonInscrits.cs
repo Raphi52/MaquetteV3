@@ -180,6 +180,21 @@ internal static class BancNonInscrits
             EcranCommandesWeb.Fermer(neuve.Session);
             var raisons = string.Join(" | ", (neuve.Statistiques?.Raisons ?? []).Select(r => $"{r.Nombre} {r.Texte}"));
             Exiger(neuve.Statistiques?.Ratees == 6 && raisons == "4 Aucun débiteur trouvé | 2 Autre greffe", $"les statistiques comptent a part les commandes d'un autre greffe ({raisons})");
+            // --- G. AU PANIER DE « RÉQUISITIONS », PUIS LE PROGRAMME FERME ET ROUVERT : le non-inscrit est relu parmi les non-inscrits (jamais « introuvable »),
+            // avec les certificats de non-opposition a une fusion ou a une TUP (lot 1 du plan-9ec7f16d, reunion avec le plan-faba250a).
+            var requi = EcranRequisitions.Ouvrir(client, greffe);
+            async Task<VueRequisitions> Requi(string geste, object? v) => requi = await EcranRequisitions.AgirAsync(client, greffe, requi.Session, geste, V(v));
+            await Requi("Critere", new { champ = "CritRaisonSociale", valeur = "GAMBIER" });
+            await Requi("Rechercher", null);
+            await Requi("AjouterAuPanier", requi.Trouvees.First(t => t.Designation == "GAMBIER Clément").Rang);
+            await Requi("Article", new { champ = "NbCertifNonRcs", valeur = "1" });
+            await Requi("Article", new { champ = "NbNonOppoFusion", valeur = "2" });
+            var avant = requi;
+            EcranRequisitions.Fermer(requi.Session);
+            requi = await EcranRequisitions.RouvrirAsync(client, greffe, JsonSerializer.SerializeToElement(avant.Saisie, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+            Exiger(avant.NbPanier == 1 && requi.NbPanier == 1 && requi.Panier.SequenceEqual(avant.Panier) && requi.Articles is { NbCertifNonRcs: 1, NbNonOppoFusion: 2 } && requi.Message == "",
+                $"un non-inscrit au panier des requisitions revient, relu en base, avec ses articles ({requi.NbPanier} commande(s), « {requi.Message} »)");
+            EcranRequisitions.Fermer(requi.Session);
         }
         finally { EcranCommandesWeb.Fermer(vue.Session); }
     }

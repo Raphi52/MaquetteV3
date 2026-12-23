@@ -20,6 +20,11 @@ public static partial class AdressesCommandesWeb
 
     // ServiceDroits.cs:124-144,182-198 et TraitementCommandes.cs:161. Relire le droit sur la connexion du greffe
     // même pour une commande affichée avant la désactivation du compte ou le retrait de son rôle.
+    // LE DROIT : la fonction PROC_COMMANDES_WEB n'existe ni dans RIG v2 (PROCESSUS_ET_FONCTIONALITE de RIG_DEV) ni dans NéoRIG, et aucun compte repris ne
+    // l'a (0 sur la copie de dev, 22/12/2026) : exigée seule, elle refusait « Valider » à tout agent réel (403). Comme les autres écrans
+    // (DroitsDesGestes.cs), le droit est celui du même travail dans RIG v2 : REQUI, la commande de documents, dont cet écran reprend les écritures.
+    // PROC_COMMANDES_WEB reste acceptée pour un greffe qui la donnerait à part.
+    // fix-ok: cause mesurée -- soc.Droit de la copie de dev : 0 compte pour PROC_COMMANDES_WEB, 94 pour REQUI.
     internal static async Task<bool> AutoriseAsync(SqlConnection cn, Appelant agent, string greffe, CancellationToken ct,
         GesteEnCours? geste = null)
         => await GreffeAutoriseAsync(cn,agent,ct,geste) is { } code && code == greffe;
@@ -27,9 +32,9 @@ public static partial class AdressesCommandesWeb
     private static async Task<string?> GreffeAutoriseAsync(SqlConnection cn, Appelant agent, CancellationToken ct, GesteEnCours? geste)
     {
         const string sql = """
-            SELECT c.CodeGreffe FROM soc.Compte c JOIN soc.Droit d ON d.IdCompte=c.Id
+            SELECT TOP (1) c.CodeGreffe FROM soc.Compte c JOIN soc.Droit d ON d.IdCompte=c.Id
             WHERE c.Id=@id AND c.CompteWindows=@compte AND c.Desactive=0
-              AND d.Fonction='PROC_COMMANDES_WEB'
+              AND d.Fonction IN ('REQUI','PROC_COMMANDES_WEB')
             """;
         SqlParameter[] p = [new("@id",agent.Id),new("@compte",agent.CompteWindows)];
         await using var r = geste is null ? await LectureV2.LireAsync(cn,sql,ct,p) : await geste.LireAsync(sql,ct,p);
