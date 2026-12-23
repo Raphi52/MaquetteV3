@@ -56,6 +56,7 @@ if (args is ["--actes", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2
 if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
 if (args is ["--notifications"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true); return Fin(); }
 if (args is ["--mandataires"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true); return Fin(); }
+if (args is ["--retours"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true); return Fin(); }
 if (args is ["--demat"]) { await BancDemat.JouerAsync(racine, Exiger); return Fin(); }
 if (args is ["--formalites"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (!synthetique && args.Length == 0) await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger);

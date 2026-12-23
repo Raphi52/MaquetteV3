@@ -46,6 +46,10 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<NotificationsEmises>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<NotificationsEmises>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<NotificationsEmises>());
+        // Les retours de l'INPI a nos depots transmis (lot 15 du plan-9ec7f16d, InpiRetours.cs) : eteint par defaut.
+        services.AddSingleton<InpiRetours>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<InpiRetours>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<InpiRetours>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }
