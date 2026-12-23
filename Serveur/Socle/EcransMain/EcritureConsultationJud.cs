@@ -19,10 +19,10 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     greffe, :96-98) et la date de traitement est l'instant du geste (:102-104) ; DoSauve ecrit l'enregistrement (:252-255) ;
 ///   - REFUSER (PROC_CJUD.cs:1370-1375, :1388-1390) : ni tableau d'editions, ni facture, ni instance (etP_INSTANCE1.DontSave) ; la
 ///     demande est validee (Demande.Cloturer : DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, Demande.cs:738-741).
-/// ACCEPTER n'est PAS repris, nomme : il cree l'instance depuis le XML (Instance.CreateInstanceFromXmlRPJCEnr, PROC_CJUD.cs:461), la
-/// met en GED avec la piece recue par la base EDI du greffe (:1411-1420), qui n'est pas dans la base V3 : refuse, rien d'ecrit.
-/// ECART NOMME : RIG v2 exige d'avoir visualise les pieces jointes avant de valider (OPE_CJUDINFOG.cs:238-247) ; elles viennent du
-/// flux entrant de la base EDI (FluxEntrant.GetFluxEntrant, :106, :152), absente de la base V3 : la V3 ne peut pas l'exiger.
+///   - ACCEPTER (lot 17 du plan-9ec7f16d, 23/12/2026) : l'affaire creee depuis le flux de l'avocat, AcceptationEnrolement.cs ; ce qui
+///     n'y est pas repris (facture, placet, classement de l'assignation) est dit a l'agent.
+/// ECART NOMME : RIG v2 exige d'avoir visualise les pieces jointes avant de valider (OPE_CJUDINFOG.cs:238-247) ; elles sont dans la base
+/// commune de la V3 (edi.PieceJointeEntrant) ou restees chez RIG v2 : la V3 ne l'exige pas.
 /// Un enrolement deja traite n'est plus a traiter : RIG v2 l'ouvre par SA demande, validee et close une fois traitee (message de la V3).
 /// </summary>
 internal static class EcritureConsultationJud
@@ -38,10 +38,6 @@ internal static class EcritureConsultationJud
 
     /// <summary>La longueur du motif de rejet (MetierMaxLength, OPE_CJUDINFOG.Designer.cs:133).</summary>
     public const int MotifMax = 300;
-
-    /// <summary>Le refus de l'acceptation, que RIG v3 ne reprend pas.</summary>
-    public const string AccepterNonRepris = "Accepter l'enrôlement crée l'instance depuis son XML et met en GED la pièce reçue par la base EDI "
-                                          + "du greffe : RIG v3 ne le reprend pas, rien n'est enregistré. Acceptez-le dans RIG v2.";
 
     /// <summary>Les gestes ecrits : tout autre type est refuse par la route (GesteFaitMain, rien d'ecrit).</summary>
     public static readonly IReadOnlyCollection<TypeGeste> Gestes = [TypeGeste.Enregistrer];
@@ -68,7 +64,7 @@ internal static class EcritureConsultationJud
 
         var etat = (geste.Valeur(TraitementEnrolement.Section, TraitementEnrolement.Etat) ?? "").Trim();
         if (etat.Length == 0) return IssueGeste.Refuser(Obligatoire(TraitementEnrolement.Etat));
-        if (etat == "A") return IssueGeste.Refuser(AccepterNonRepris);
+        if (etat == "A") return await AcceptationEnrolement.AccepterAsync(geste, id, ct);
         if (etat != "R") return IssueGeste.Refuser($"« {etat} » n'est pas un état de traitement de la liste (A Accepté, R Refusé).");
         var type = (geste.Valeur(TraitementEnrolement.Section, TraitementEnrolement.TypeRejet) ?? "").Trim();
         if (type.Length == 0) return IssueGeste.Refuser(Obligatoire(TraitementEnrolement.TypeRejet));
