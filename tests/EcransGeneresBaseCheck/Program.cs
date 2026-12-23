@@ -966,7 +966,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             Exiger(r?.Fichier is { } fichierRendu && fichierRendu.Nom.StartsWith("Injonctions traitées le ", StringComparison.Ordinal)
                    && fichierRendu.Contenu.Contains(morceau, StringComparison.Ordinal),
                 $"{quoi} : le fichier rendu au poste (« {r?.Fichier?.Nom ?? "aucun"} ») porte « {morceau} »");
-        // La derniere liste SRBE rangee en GED (lot 18, EditionsV2.FluxAsync) : son archive ZIP porte un XML (EditionsV2.XmlListeAspose) qui contient les morceaux attendus.
+        // La derniere liste SRBE, ou des creances contestees (lot 12 du plan-9ec7f16d), rangee en GED (lot 18, EditionsV2.FluxAsync) : son archive ZIP porte un XML (EditionsV2.XmlListeAspose) qui contient les morceaux attendus.
         foreach (var morceau in bloc.FluxListeContient)
         {
             byte[]? archive;
@@ -977,7 +977,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
                     SELECT TOP (1) g.GDRG_FICHIER FROM v2.GED_RIG AS g
                     JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_DOCUMENT_FLUX = g.GDRG_NUM_DOCUMENT
                     JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
-                    WHERE d.DMND_CODE_PROSS = 'SRBE' AND d.DMND_ID_DSRCS IS NULL AND e.DMNED_TYPE_GENERATION = 'FUSION_ASPOSE'
+                    WHERE e.DMNED_TYPE_GENERATION = 'FUSION_ASPOSE' AND (e.DMNED_CODE_MAQUETTE = 'LOT2_CCREAN_LST_CONT' OR (d.DMND_CODE_PROSS = 'SRBE' AND d.DMND_ID_DSRCS IS NULL))
                     ORDER BY e.DMNED_ID_DMNED DESC
                     """, cn);
                 archive = await cmd.ExecuteScalarAsync() as byte[];
@@ -994,7 +994,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             }
             // fix-ok: libellé corrigé (lot 18) -- cause mesurée : le texte d'échec « ne porte pas » s'imprimait en « OK » (Exiger imprime le libellé dans les deux issues, Program.cs:106-109).
             Exiger(xmlLu.Contains(morceau, StringComparison.Ordinal),
-                $"{quoi} : la liste SRBE rangée en GED doit porter « {morceau} » (archive : {(archive is null ? "aucune" : archive.Length + " octets")}, XML lu : {xmlLu.Length} caractères)");
+                $"{quoi} : la liste rangée en GED doit porter « {morceau} » (archive : {(archive is null ? "aucune" : archive.Length + " octets")}, XML lu : {xmlLu.Length} caractères)");
         }
         if (bloc.Fiche is { } ficheId)
         {
