@@ -1,8 +1,5 @@
 using System.Data;
-using System.Globalization;
-using System.Text;
 using Microsoft.Data.SqlClient;
-using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.Echanges;
 
@@ -165,93 +162,12 @@ public static class AvisRcsBanqueDeFrance
     /// du fichier dans la base de son greffe. Rien a reunir : aucun fichier (null). <paramref name="ouvrirBaseGreffe"/> ouvre la
     /// base V3 d'un greffe (CatalogueGreffes.OuvrirBaseV3Async).
     /// </summary>
-    public static async Task<FichierConstruit?> ConstruireAsync(SqlConnection commune, IReadOnlyCollection<string> greffesActifs,
-                                                                Func<string, CancellationToken, Task<SqlConnection>> ouvrirBaseGreffe,
-                                                                string? dossierSortie, string idfCft, Func<DateTime> maintenant,
-                                                                CancellationToken ct)
-    {
-        var erreurs = new List<string>();
-        await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        // Deux serveurs ou deux passages ne construisent pas le meme fichier : le second attend, puis ne trouve plus rien.
-        await using (var verrou = new SqlCommand("EXEC sp_getapplock @Resource = N'edi-construire-BDF_RCS', @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = -1;", commune, tx))
-            await verrou.ExecuteNonQueryAsync(ct);
-        var flux = await FluxSortants.AReunirAsync(commune, tx, CodeEdi, greffesActifs, ct);
-        if (flux.Count == 0) return null;
-
-        var genereLe = maintenant();
-        var id = await FluxSortants.InscrireFichierAsync(commune, tx, CodeEdi, "TXT", idfCft, maintenant(), ct);
-        var chrono = FluxSortants.Numerique(id.ToString(CultureInfo.InvariantCulture), 10) + "1";
-        var nom = "BDF_RCS_" + chrono + ".txt";
-
-        // Le fichier, ligne a ligne comme la V2 (WriteLine : CRLF) ; les lignes d'entete sur 350 caracteres.
-        var texte = new StringBuilder();
-        void Ligne(string ligne) => texte.Append(ligne).Append("\r\n");
-        Ligne(FluxSortants.Alphanumerique("01" + maintenant().ToString("yyyyMMdd", CultureInfo.InvariantCulture) + chrono, Largeur));
-        string? greffeEnCours = null;
-        int fluxDuGreffe = 0, greffes = 0;
-        var integres = new List<FluxAReunir>();
-        foreach (var f in flux)
-        {
-            if (greffeEnCours != f.CodeGreffe)
-            {
-                greffes++;
-                if (greffeEnCours is not null) Ligne(FluxSortants.Alphanumerique("95" + fluxDuGreffe.ToString(CultureInfo.InvariantCulture).PadLeft(4, '0'), Largeur));
-                fluxDuGreffe = 0;
-                greffeEnCours = f.CodeGreffe;
-                // FLUSOR_CODE_GREFFE est un char(4) dans la V2 : un code plus court y est complete par des blancs.
-                Ligne(FluxSortants.Alphanumerique("05" + greffeEnCours.PadRight(4) + "04", Largeur));
-            }
-            Ligne(FluxSortants.Ansi.GetString(f.Flux));
-            fluxDuGreffe++;
-            integres.Add(f);
-        }
-        Ligne(FluxSortants.Alphanumerique("95" + fluxDuGreffe.ToString(CultureInfo.InvariantCulture).PadLeft(4, '0'), Largeur));
-        Ligne(FluxSortants.Alphanumerique("99" + greffes.ToString(CultureInfo.InvariantCulture).PadLeft(4, '0')
-                                               + flux.Count.ToString(CultureInfo.InvariantCulture).PadLeft(4, '0'), Largeur));
-        var contenu = FluxSortants.Ansi.GetBytes(texte.ToString());
-
-        // Le fichier est d'abord ecrit sous un nom provisoire, renomme une fois la base a jour : un fichier du dossier de sortie
-        // est toujours un fichier inscrit, et un fichier inscrit est dans le dossier.
-        string? chemin = null, provisoire = null;
-        if (!string.IsNullOrWhiteSpace(dossierSortie))
-        {
-            Directory.CreateDirectory(dossierSortie);
-            chemin = Path.Combine(dossierSortie, nom);
-            provisoire = chemin + ".encours";
-            await File.WriteAllBytesAsync(provisoire, contenu, ct);
-        }
-        try
-        {
-            await FluxSortants.FinirFichierAsync(commune, tx, id, nom, contenu, chemin, [.. integres.Select(f => f.Id)], genereLe, ct);
-            await tx.CommitAsync(ct);
-        }
-        catch when (provisoire is not null)
-        {
-            File.Delete(provisoire);
-            throw;
-        }
-        if (provisoire is not null) File.Move(provisoire, chemin!, overwrite: false);
-
-        // Chaque avis recoit le numero et la date du fichier, dans la base de son greffe (:225-230), hors transaction comme la V2.
-        foreach (var parGreffe in integres.Where(f => f.RigId is not null).GroupBy(f => f.CodeGreffe))
-        {
-            try
-            {
-                await using var baseGreffe = await ouvrirBaseGreffe(parGreffe.Key, ct);
-                await using var maj = new SqlCommand("""
-                    UPDATE v2.EDI_BDF_RCS SET DBDRC_ID_TRANSMISSION = @fichier, DBDRC_DATE_ENVOI = @le
-                    WHERE DBDRC_ID_DBDRC IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','));
-                    """, baseGreffe);
-                maj.Parameters.Add(new SqlParameter("@fichier", SqlDbType.Int) { Value = id });
-                maj.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = genereLe });
-                maj.Parameters.Add(new SqlParameter("@ids", SqlDbType.VarChar, -1) { Value = string.Join(',', parGreffe.Select(f => f.RigId)) });
-                await maj.ExecuteNonQueryAsync(ct);
-            }
-            catch (Exception e) when (e is SqlException or InvalidOperationException or BaseGreffeInjoignable or GreffeInconnu)
-            {
-                erreurs.Add($"{Classe}.ConstruireFichier : le fichier {nom} est construit, mais les avis du greffe {parGreffe.Key} n'ont pas reçu son numéro : {e.Message}");
-            }
-        }
-        return new FichierConstruit(id, nom, contenu, integres.Count, chemin, erreurs);
-    }
+    public static Task<FichierConstruit?> ConstruireAsync(SqlConnection commune, IReadOnlyCollection<string> greffesActifs,
+                                                          Func<string, CancellationToken, Task<SqlConnection>> ouvrirBaseGreffe,
+                                                          string? dossierSortie, string idfCft, Func<DateTime> maintenant,
+                                                          CancellationToken ct)
+        => FichierBanqueDeFrance.ConstruireAsync(commune, CodeEdi, greffesVides: false, """
+            UPDATE v2.EDI_BDF_RCS SET DBDRC_ID_TRANSMISSION = @fichier, DBDRC_DATE_ENVOI = @le
+            WHERE DBDRC_ID_DBDRC IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','));
+            """, Classe, greffesActifs, ouvrirBaseGreffe, dossierSortie, idfCft, maintenant, ct);
 }

@@ -46,6 +46,21 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<ReceptionSiteWeb>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<ReceptionSiteWeb>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<ReceptionSiteWeb>());
+        // Lot 14 du plan-9ec7f16d : la Banque de France judiciaire et ses correctifs, les retours BODACC, les mentions d'office, le transport.
+        Planifier<EnvoiAvisJudiciairesBanqueDeFrance>(services);
+        Planifier<CorrectionsAvisBanqueDeFrance>(services);
+        Planifier<ReceptionRetoursBodacc>(services);
+        Planifier<MentionsOfficeAutomatiques>(services);
+        Planifier<EnvoiParTransport>(services);
+        // Transport eteint : personne ne lit d'accuse, une annonce deposee attend sans etre confirmee (EnvoiAnnoncesBodacc).
+        if (ReglagesTransport.Depuis(configuration).Actif) services.AddSingleton<ILecteurResultatsCft, LecteurAccusesTransport>();
+    }
+
+    private static void Planifier<T>(IServiceCollection services) where T : EchangePlanifie
+    {
+        services.AddSingleton<T>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<T>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<T>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }

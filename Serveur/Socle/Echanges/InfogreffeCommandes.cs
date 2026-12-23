@@ -164,7 +164,7 @@ public static class CommandesInfogreffe
     // ================================================================================================= 2. INTEGRER
 
     /// <summary>Le refus d'une commande : son flux passe en erreur, avec ce texte (SetErreurIntegration).</summary>
-    private sealed class CommandeRefusee(string message) : Exception(message);
+    internal sealed class CommandeRefusee(string message) : Exception(message);
 
     /// <summary>Ce qu'une commande est devenue : sa demande, et si elle attend l'agent (deposee), une image (null) ou rien (servie).</summary>
     private sealed record Issue(int IdDemande, string Numero, bool Deposee, bool DejaRecue = false);
@@ -523,7 +523,7 @@ public static class CommandesInfogreffe
                    + (pays is not ("" or "FRA") ? "|" + libelle.ToUpper(CultureInfo.GetCultureInfo("fr-FR")) : "");
         return await geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS", new Dictionary<string, object?>
         {
-            ["INFDS_ID_TRTED"] = await LotOuvertAsync(geste, ct), ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_NOM_DESTINATAIRE"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(nom, 255)),
+            ["INFDS_ID_TRTED"] = await LotOuvertAsync(geste, await EcritureCommandesWeb.ReglageAsync(geste, "DIFFERE_PROCESSUS_CMD_WEB", ct), ct), ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_NOM_DESTINATAIRE"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(nom, 255)),
             ["INFDS_FORMAT_NON_STRUCTURE"] = false, ["INFDS_BLOC_ADRESSE"] = FluxEntrants.Couper(bloc.Replace("||", "|"), 800), ["INFDS_NOM_VOIE"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(voie, 35)),
             ["INFDS_CODE_POSTAL"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(codePostal, 9)), ["INFDS_LOCALITE_POSTALE"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(ville, 35)),
             ["INFDS_PAYS"] = AdresseCommandeInfogreffe.Vide(pays), ["INFDS_CLIENT"] = false, ["INFDS_LOT_PRET"] = false, ["INFDS_LOT_TRANSMIS"] = false, ["INFDS_TYPE_ADRESSE"] = "P",
@@ -541,9 +541,8 @@ public static class CommandesInfogreffe
     }
 
     /// <summary>FileEdition.GetFileEdition(nom) puis GetTraitementEditionOuverte : le lot ouvert de la file, cree s'il n'y en a pas.</summary>
-    private static async Task<int> LotOuvertAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<int> LotOuvertAsync(GesteEnCours geste, string? nom, CancellationToken ct)
     {
-        var nom = await EcritureCommandesWeb.ReglageAsync(geste, "DIFFERE_PROCESSUS_CMD_WEB", ct);
         int file;
         object? auto, imprimante;
         await using (var r = await geste.LireAsync("""
@@ -552,7 +551,7 @@ public static class CommandesInfogreffe
             FROM v2.FILE_EDITION AS f WHERE f.FLEDT_NOM_RIG = @n ORDER BY f.FLEDT_ID_FLEDT
             """, ct, new SqlParameter("@n", (object?)nom ?? DBNull.Value)))
         {
-            if (!await r.ReadAsync(ct)) throw new CommandeRefusee($"la file d'édition des commandes « {nom} » (réglage DIFFERE_PROCESSUS_CMD_WEB) n'existe pas dans ce greffe");
+            if (!await r.ReadAsync(ct)) throw new CommandeRefusee($"la file d'édition « {nom} » n'existe pas dans ce greffe (pour les commandes : réglage DIFFERE_PROCESSUS_CMD_WEB)");
             if (!r.IsDBNull(3)) return r.GetInt32(3);
             (file, auto, imprimante) = (r.GetInt32(0), r[1], r[2]);
         }

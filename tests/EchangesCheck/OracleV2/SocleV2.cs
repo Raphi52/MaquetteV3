@@ -134,7 +134,7 @@ namespace RIG.SQL
         public override void Charger(object valeur) { if (valeur == null || valeur == DBNull.Value) isNull = true; else Valeur = Convert.ToInt32(valeur); }
     }
 
-    public sealed class DBDateTime : DBModel<DateTime>
+    public sealed partial class DBDateTime : DBModel<DateTime>
     {
         public override void Charger(object valeur) { if (valeur == null || valeur == DBNull.Value) isNull = true; else Valeur = (DateTime)valeur; }
     }
@@ -145,22 +145,25 @@ namespace RIG.SQL
     }
 
     /// <summary>SqlRigConnection : une connexion, sa transaction nommee, et select.</summary>
-    public sealed class SqlRigConnection : IDisposable
+    // « partial », non scelle : le temoin des avis judiciaires, des MOF / ROF et des correctifs (OracleBdf.proj, SocleBdf.cs) complete ce socle.
+    public partial class SqlRigConnection : IDisposable
     {
         private readonly SqlConnection cn;
         private SqlTransaction tx;
         public SqlRigConnection(string connexion) { cn = new SqlConnection(connexion); cn.Open(); }
 
-        public void BeginTransaction(string nom) => tx = cn.BeginTransaction(nom);
-        public void CommitTransaction(string nom) { tx.Commit(); tx = null; }
-        public void RollbackTransaction(string nom) { if (tx != null) { tx.Rollback(); tx = null; } }
+        // Une transaction ouverte dans une autre se referme avec elle (@@TRANCOUNT), comme sur SQL Server.
+        private int profondeur;
+        public void BeginTransaction(string nom) { if (tx == null) tx = cn.BeginTransaction(nom); else profondeur++; }
+        public void CommitTransaction(string nom) { if (profondeur > 0) { profondeur--; return; } tx.Commit(); tx = null; }
+        public void RollbackTransaction(string nom) { if (tx != null) { tx.Rollback(); tx = null; profondeur = 0; } }
 
         public SqlCommand Commande(string sql) => new SqlCommand(sql, cn, tx) { CommandTimeout = 120 };
         public SqlRigDataReader select(string sql) => new SqlRigDataReader(Commande(sql).ExecuteReader());
         public void Dispose() { tx?.Dispose(); cn.Dispose(); }
     }
 
-    public sealed class SqlRigDataReader : IDisposable
+    public sealed partial class SqlRigDataReader : IDisposable
     {
         private readonly SqlDataReader dr;
         internal SqlRigDataReader(SqlDataReader dr) { this.dr = dr; }
@@ -176,7 +179,7 @@ namespace RIG.SQL
     {
         protected abstract string Table { get; }
         protected abstract string Cle { get; }
-        protected abstract string CodeGreffe { get; }
+        public abstract string CodeGreffe { get; }
         private readonly Dictionary<string, IChampV2> champs = new Dictionary<string, IChampV2>();
 
         protected TDB Champ<TDB>(string colonne, TDB champ) where TDB : IChampV2 { champs[colonne] = champ; return champ; }
@@ -248,7 +251,7 @@ namespace RIG.METIER
         private readonly string greffe;
         protected override string Table => "EDI_BDF_RCS";
         protected override string Cle => "DBDRC_ID_DBDRC";
-        protected override string CodeGreffe => greffe;
+        public override string CodeGreffe => greffe;
         public DBInt DBDRC_ID_DBDRC_EDI_BDF_RCS { get; }
         public DBString DBDRC_NUM_GESTION { get; }
         public DBString DBDRC_NUM_SIREN { get; }
@@ -280,12 +283,12 @@ namespace RIG.METIER
     }
 
     /// <summary>DOSSIER_RCS d'un greffe (RigMetier\_Dossier\DossierRCS.cs).</summary>
-    public sealed class DossierRCS : LigneV2
+    public sealed partial class DossierRCS : LigneV2
     {
         private readonly string greffe;
         protected override string Table => "DOSSIER_RCS";
         protected override string Cle => "DSSRC_ID_DSRCS";
-        protected override string CodeGreffe => greffe;
+        public override string CodeGreffe => greffe;
         public DBInt DSSRC_ID_DSRCS { get; }
         public DBString DSSRC_NUM_GESTION { get; }
         public DBString DSSRC_SIREN { get; }
@@ -296,7 +299,10 @@ namespace RIG.METIER
             DSSRC_ID_DSRCS = Champ("DSSRC_ID_DSRCS", new DBInt());
             DSSRC_NUM_GESTION = Champ("DSSRC_NUM_GESTION", new DBString(10));
             DSSRC_SIREN = Champ("DSSRC_SIREN", new DBString(9));
+            Completer();
         }
+
+        partial void Completer();
 
         /// <summary>DossierRCS.cs:397-400 : ClauseSelect("DSSRC_NUM_GESTION", new DBString(numGestion)).</summary>
         public static DossierRCS GetDossierRCSByNumGestion(string numGestion, string codeGreffe = null)
@@ -326,7 +332,7 @@ namespace RIG.EDI
     public enum FichierType : int { NONE = 0, XML = 1, PDF = 2, TXT = 3 }
 
     /// <summary>EdiSortant de la V2 (EdiTools\EdiSortant.cs) : sa configuration (EDI_SORTANT, EDI_SORTANT_GREFFE) est donnee.</summary>
-    public abstract class EdiSortant
+    public abstract partial class EdiSortant
     {
         public static string CftIdf { get; set; } = "";
         public static List<string> Actifs { get; set; } = new List<string>();
@@ -343,14 +349,16 @@ namespace RIG.EDI
         }
 
         /// <summary>EdiSortant.cs:576-607 (FluxAConcatener(greffeRig, top)) avec greffeRig vide : tous les greffes actifs.</summary>
-        public List<FluxSortant> FluxAConcatener()
+        public List<FluxSortant> FluxAConcatener() => FluxAConcatener("");
+
+        public List<FluxSortant> FluxAConcatener(string greffeRig)
         {
             var flux = new List<FluxSortant>();
             var etat = new DBInt((int)FluxSortantEtat.ExtractionSucces);
             var sql = "SELECT FLUX_SORTANT.* FROM FLUX_SORTANT"
                     + " WHERE FLUSOR_CODE_EDI = " + EDISOR_CODE_EDI.ToSQL()
                     + " AND FLUSOR_ETAT = " + etat.ToSQL()
-                    + " AND FLUSOR_CODE_GREFFE IN (" + string.Join(", ", GreffesActifs.Select(g => new DBString(g).ToSQL())) + ")"
+                    + " AND FLUSOR_CODE_GREFFE IN (" + string.Join(", ", GreffesActifs.Where(g => greffeRig == "" || g == greffeRig).Select(g => new DBString(g).ToSQL())) + ")"
                     + " ORDER BY FLUSOR_CODE_GREFFE, FLUSOR_DATE_CREATION";
             try
             {
@@ -375,7 +383,7 @@ namespace RIG.EDI
     {
         protected override string Table => "FLUX_SORTANT";
         protected override string Cle => "FLUSOR_ID_FLUSOR";
-        protected override string CodeGreffe => Common.CodeGreffeEdi;
+        public override string CodeGreffe => Common.CodeGreffeEdi;
         public DBInt FLUSOR_ID_FLUSOR_FLUX_SORTANT { get; }
         public DBString FLUSOR_CODE_EDI { get; }
         public DBString FLUSOR_CODE_GREFFE { get; }
@@ -458,11 +466,11 @@ namespace RIG.EDI
     }
 
     /// <summary>FICHIER_SORTANT de la base EDI (EdiTools\FichierSortant.cs, EdiBase\EDIGREFFE\FICHIER_SORTANT.cs).</summary>
-    public sealed class FichierSortant : LigneV2
+    public sealed partial class FichierSortant : LigneV2
     {
         protected override string Table => "FICHIER_SORTANT";
         protected override string Cle => "FICSOR_ID_FICSOR";
-        protected override string CodeGreffe => Common.CodeGreffeEdi;
+        public override string CodeGreffe => Common.CodeGreffeEdi;
         public DBInt FICSOR_ID_FICSOR_FICHIER_SORTANT { get; }
         public DBString FICSOR_CODE_EDI { get; }
         public DBInt FICSOR_ETAT { get; }
