@@ -33,7 +33,7 @@ function lot(refus: (valeurs: Record<string, string>) => { champ: string; messag
   const c = (libelle: string, valeur: string, lignes: string[][] = []) => ({ libelle, valeur, modifiable: true, colonnes: [], lignes })
   const recue = (id: string) => ({
     procedure: 'PROC_INS_M', id, nom: `Lot E1 · DEBITEUR ${id}`, lectureSeule: false, motif: null, sections: [
-      { titre: 'Inscription reçue', champs: [c('N° reçu', id), c('Type', 'Crédit bail'), c('Montant', '12000')] },
+      { titre: 'Inscription reçue', champs: [c('N° reçu', id), c('Type', 'Crédit bail'), c('Montant', '12000.50'), c('Monnaie', 'EUR')] },
       { titre: 'Débiteur', champs: [c('Civilité', 'PM'), c('Dénomination', `DEBITEUR ${id}`), c('SIREN', '511010301'), c('Adresse retenue', '7')] },
       { titre: 'Entreprises trouvées', champs: [c('Entreprises', '', [['D10', '7', `DEBITEUR ${id}`, '1 rue A', '511010301', '2020B1', '3', '', '', 'PM', 'S'], ['D11', '8', 'AUTRE', '2 rue B', '511010302', '2020B2', '0', '', '', 'PM', 'S']])] },
       { titre: 'Listes', champs: [c('Motifs de rejet', '', [['80 · Défaut de montant']]), c('Civilités', '', [['PM'], ['MME']])] },
@@ -75,6 +75,9 @@ describe('Inscriptions en masse', () => {
   it('une ligne refusée reste ouverte en rouge avec sa saisie, puis passe une fois corrigée ; la dernière décidée, le lot se valide', async () => {
     const e = await ouvrir((v) => v['Décision › Décision'] === 'Rejetée' && !v['Décision › Motif de rejet'] ? [{ champ: 'Décision › Motif de rejet', message: 'Veuillez choisir un motif de rejet' }] : [])
     const zone = () => e.container.querySelector('.rig-insm__recue')!
+    // Le montant se lit à la française, et le pied reste hors de ce qui défile : posé par-dessus, il se mélangeait aux champs (capture du 23/12/2026).
+    expect(e.getByText('12 000,50 €')).toBeTruthy()
+    expect(e.getByRole('button', { name: 'Enregistrer et passer à la suivante' }).closest('.rig-insm__defile')).toBeNull()
 
     // Alt+R rejette, Ctrl+Entrée envoie : refusée, la ligne reste là, en rouge, et rien n'est enregistré.
     fireEvent.keyDown(zone(), { key: 'r', altKey: true })
@@ -95,6 +98,12 @@ describe('Inscriptions en masse', () => {
     fireEvent.click(e.getByRole('radio', { name: /1 rue A/ }))
     fireEvent.keyDown(zone(), { key: 'Enter', ctrlKey: true })
     await waitFor(() => expect((e.getByRole('button', { name: 'Valider le lot dans RIG' }) as HTMLButtonElement).disabled).toBe(false))
+    // La dernière décidée reste ouverte : sa fiche est relue APRÈS le geste, elle montre l'entreprise retenue.
+    await waitFor(() => {
+      const noms = e.pont.appels.mock.calls.map((x) => `${String(x[0])} ${JSON.stringify(x.slice(1))}`)
+      const geste = noms.map((n) => n.startsWith('EcranGenere.Geste')).lastIndexOf(true)
+      expect(noms.slice(geste).some((n) => n.startsWith('EcranGenere.Fiche') && n.includes('I2'))).toBe(true)
+    })
     const decision = gestes(e.pont).at(-1)!
     expect([decision.ids, decision.valeurs['Décision › Décision'], decision.valeurs['Débiteur › Entreprise retenue']]).toEqual([['I2'], 'Acceptée', 'D10'])
     fireEvent.click(e.getByRole('button', { name: 'Valider le lot dans RIG' }))

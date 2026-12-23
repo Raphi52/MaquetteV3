@@ -8,7 +8,7 @@
 // LA SAISIE COMMENCEE est gardee par inscription (useBrouillon), l'endroit ou l'agent en etait aussi (useRepere).
 import { useEffect, useRef, useState } from 'react'
 import { useBrouillon, useBrouillonCommence, useRepere } from '../brouillons'
-import { EnCours, PointEtat } from '../composants/ListeModerne'
+import { EnCours, PointEtat, montant } from '../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue } from '../plan/types'
 import { FormeFile } from './formes/FormeFile'
 import {
@@ -104,7 +104,7 @@ function LotOuvert({ d, id, ouvrir }: { d: DescripteurEcranVue; id: string; ouvr
           </>
         )}
       </aside>
-      <section className="rig-zone rig-panneau rig-zone--defile rig-insm__fiche" aria-label="L’inscription">
+      <section className="rig-zone rig-panneau rig-insm__fiche" aria-label="L’inscription">
         <Annonce texte={annonce} />
         {courante && (
           <Recue key={courante[0]} d={d} id={courante[0]!} fige={fige} occupe={enCours !== null}
@@ -122,6 +122,9 @@ function LotOuvert({ d, id, ouvrir }: { d: DescripteurEcranVue; id: string; ouvr
   )
 }
 
+/** Le montant envoye par le creancier, dans sa monnaie : « 25 135,23 € ». */
+const montantRecu = (valeur: string, monnaie: string) => montant(Number(valeur), { devise: monnaie === '' || monnaie === 'EUR' ? '€' : monnaie })
+
 /** Une entreprise proposee : les colonnes du tableau « Entreprises » (LecteurInscriptionsMasse.cs). */
 const enEntreprise = (l: string[]) => ({
   cle: l[0]!, idAdresse: l[1]!, nom: l[2]!, adresse: l[3]!, siren: l[4]!, numero: l[5]!, inscriptions: l[6]!, procedure: l[7] === 'oui', radie: l[8] === 'oui', physique: l[9] === 'PP', nature: l[10]!,
@@ -136,7 +139,7 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
   // Les mots cherches a la place du nom recu (« I34|carrefour ») ; vides, le SIREN puis le nom du debiteur.
   const [mots, poserMots] = useRepere(`recherche ${id}`, '')
   const [tapes, poserTapes] = useState(mots)
-  const { fiche: vueFiche } = useFiche(d, ligneDe(mots === '' ? id : `${id}|${mots.replaceAll('/', ' ')}`, groupe), vue)
+  const { fiche: vueFiche, relire } = useFiche(d, ligneDe(mots === '' ? id : `${id}|${mots.replaceAll('/', ' ')}`, groupe), vue)
   const [fiche, poserFiche] = useState<FicheVue | null>(null)
   useEffect(() => { if (vueFiche?.fiche) poserFiche(vueFiche.fiche) }, [vueFiche])
   const [saisies, poserSaisies] = useBrouillon<Saisies>(`inscription ${id}`, {}, SAISIES)
@@ -171,7 +174,8 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
     if (!rejet) { valeurs[cleChamp(DECISION, 'Motif de rejet')] = ''; valeurs[cleChamp(DEBITEUR, 'Entreprise retenue')] = retenue }
     const r = await decider(valeurs)
     rouges.poser(erreursDeChamps(r))
-    if (r?.fait) poserSaisies({})
+    // La derniere du lot reste ouverte : relue, elle montre l'entreprise retenue ; sans relecture, elle disait « aucune » (capture du 23/12/2026).
+    if (r?.fait) { poserSaisies({}); relire() }
   }
   const clavier = (e: React.KeyboardEvent) => {
     if (fige) return
@@ -191,6 +195,7 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
   const erreurEntreprise = rouges.erreurs[cleChamp(DEBITEUR, 'Entreprise retenue')]
   return (
     <div className="rig-insm__recue" ref={rouges.racine} onKeyDown={clavier}>
+      <div className="rig-insm__defile">
       <header className="rig-insm__entete">
         <div>
           <div className="rig-kicker">Inscription n° {lu(RECUE, 'N° reçu')} · {lu(RECUE, 'Type')}{lu(RECUE, 'N° inscription') && ` · ${lu(RECUE, 'N° inscription')}`}</div>
@@ -200,7 +205,7 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
       </header>
       <dl className="rig-insm__recu">
         {['Montant', "Date d'expiration", 'Référence du contrat', 'Adresse reçue', 'Forme juridique reçue', 'Description du bien'].filter((l) => lu(RECUE, l) !== '').map((l) => (
-          <div key={l} className={l === 'Description du bien' ? 'rig-insm__pleine' : undefined}><dt>{l}</dt><dd>{enClair(champ(RECUE, l), lu(RECUE, l))}</dd></div>
+          <div key={l} className={l === 'Description du bien' ? 'rig-insm__pleine' : undefined}><dt>{l}</dt><dd>{l === 'Montant' ? montantRecu(lu(RECUE, l), lu(RECUE, 'Monnaie')) : enClair(champ(RECUE, l), lu(RECUE, l))}</dd></div>
         ))}
       </dl>
 
@@ -270,6 +275,7 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
         </fieldset>
       )}
 
+      </div>
       {!fige && (
         <footer className="rig-insm__pied">
           <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={occupe} onClick={() => void enregistrer()}>Enregistrer et passer à la suivante</button>
