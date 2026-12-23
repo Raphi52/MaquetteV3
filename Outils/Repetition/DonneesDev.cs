@@ -670,6 +670,9 @@ public static partial class PreparationDonneesDev
             ("CASIER_JUDICIAIRE", $"CSRJD_ID_ACTRC IN ({actions})"), ("BODACC_RCS_XML", $"BDCRCX_ID_BDCRC IN ({annonces})"),
             ("BODACC_RCS_XML_DET", $"BDCRCXD_ID_BDCRCX IN (SELECT BDCRCX_ID_BDCRCX FROM dbo.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC IN ({annonces}))"),
             ("NOTIFICATION_RCS", $"NTFRC_ID_ACTRC IN ({actions})"),
+            // Les signalements de divergence des beneficiaires, leur diligence et ses relances : une declaration qui les regle les facture.
+            ("DIVERGENCE", $"DIVER_ID_DSRCS IN ({dossiers})"), ("DILIGENCE_RCS", $"DLGRC_ID_ACTRC IN (SELECT DIVER_ID_ACTRC FROM dbo.DIVERGENCE WHERE DIVER_ID_DSRCS IN ({dossiers}))"),
+            ("RELANCE_RCS", $"RLCRC_ID_DLGRC IN (SELECT DLGRC_ID_DLGRC FROM dbo.DILIGENCE_RCS WHERE DLGRC_ID_ACTRC IN (SELECT DIVER_ID_ACTRC FROM dbo.DIVERGENCE WHERE DIVER_ID_DSRCS IN ({dossiers})))"),
             ("FACTURE", $"FACTU_NUM_DEMANDE IN ({numeros})"), ("ARTICLE_UTILISE", $"ARTUT_NUM_DEMANDE IN ({numeros})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({ids})"),
             ("EVENEMENT_ATTENDU", $"EVNAT_ID_DMND IN ({ids})"),
             ("EVENEMENT_ATTENDU_DETAIL", $"EVATDT_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),

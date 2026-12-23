@@ -35,6 +35,12 @@ describe('liste editable : ajouter, saisir, retirer', () => {
     expect(valeurs.at(-1)).toBe('[]')
   })
 
+  it('ses boutons portent le style des autres boutons', () => {
+    const { getByRole } = render(<ListeEditable champ={champ} valeur={'[{"Nom":"Dupont"}]'} changer={() => {}} lecture={false} />)
+    expect(getByRole('button', { name: 'Ajouter une ligne' }).className).toContain('rig-bouton')
+    expect(getByRole('button', { name: 'Retirer' }).className).toContain('rig-bouton')
+  })
+
   it('en lecture seule, rien ne se change', () => {
     const { getByRole } = render(<ListeEditable champ={champ} valeur={'[{"id":"3","Nom":"Dupont"}]'} changer={() => {}} lecture />)
     expect((getByRole('button', { name: 'Ajouter une ligne' }) as HTMLButtonElement).disabled).toBe(true)
