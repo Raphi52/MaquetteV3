@@ -336,10 +336,12 @@ public static class DematActes
     }
 
     // AmiSerialisation.SerializeObjetToString(objet, false, true, true).
-    internal static string Ecrire(XElement racine)
+    internal static string Ecrire(XElement racine) => Encoding.UTF8.GetString(Octets(racine));
+
+    internal static byte[] Octets(XElement racine)
     {
         using var flux = new MemoryStream();
         using (var xml = XmlWriter.Create(flux, new XmlWriterSettings { Indent = true, NewLineChars = "\r\n", Encoding = new UTF8Encoding(false) })) racine.Save(xml);
-        return Encoding.UTF8.GetString(flux.ToArray());
+        return flux.ToArray();
     }
 }

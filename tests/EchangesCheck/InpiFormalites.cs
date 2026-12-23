@@ -70,7 +70,7 @@ internal static partial class BancDemat
         return buffer.ToArray();
     }
 
-    public static async Task FormalitesAsync(string racine, string sourcesV2, Action<bool, string> exiger, int parType = 0, int actes = 0)
+    public static async Task FormalitesAsync(string racine, string sourcesV2, Action<bool, string> exiger, int parType = 0, int actes = 0, bool notifications = false)
     {
         var racineTest = Directory.CreateTempSubdirectory("Formalites-").FullName;
         var boite = Directory.CreateDirectory(Path.Combine(racineTest, "INPI_FORMA")).FullName;
@@ -148,6 +148,13 @@ internal static partial class BancDemat
         await using var baseSql = new SqlConnection(cn);
         await communeSql.OpenAsync();
         await baseSql.OpenAsync();
+        if (notifications)
+        {
+            foreach (var t in new[] { "DEMAT_NOTIF", "DEMAT_NOTIF_FICHIERS" }) await CopierStructure(copie, cn, "v2." + t);
+            await LibererInscritAsync(cn);
+            await NotificationsAsync(cn, edi, communeSql, baseSql, pieces, exiger);
+            return;
+        }
         if (actes > 0)
         {
             var eteinte = Reception();

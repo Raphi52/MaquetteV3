@@ -54,6 +54,7 @@ if (args is ["--liasses", ..]) { await BancDemat.FormalitesAsync(racine, sources
 if (args is ["--actes", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, actes: args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
 // « --connecteur » : l'API de l'INPI contre une doublure locale (lot 15, InpiConnecteur.cs).
 if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
+if (args is ["--notifications"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true); return Fin(); }
 if (args is ["--demat"]) { await BancDemat.JouerAsync(racine, Exiger); return Fin(); }
 if (args is ["--formalites"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (!synthetique && args.Length == 0) await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger);

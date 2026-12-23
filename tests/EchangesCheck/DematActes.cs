@@ -85,9 +85,7 @@ internal static partial class BancDemat
             SELECT id, total FROM (SELECT DMTDAS_ID_DMTDAS id, COUNT(*) OVER () total, ROW_NUMBER() OVER (ORDER BY HASHBYTES('MD5', CONCAT('{Graine}', DMTDAS_ID_DMTDAS))) rang
                 FROM dbo.DEMAT_DAS WHERE DMTDAS_DATE_CREATION >= '20250201' AND DMTDAS_XML_TECHNIQUE LIKE '%<DasInpi>%') t WHERE rang <= {parType} ORDER BY rang
             """);
-        // Seule la denomination de l'inscrit sert ici : les autres colonnes obligatoires de la table sont liberees dans cette base jetable.
-        foreach (var c in await Lignes(cn, "SELECT c.name, t.name type, c.max_length l FROM sys.columns c JOIN sys.types t ON t.user_type_id=c.user_type_id WHERE c.object_id=OBJECT_ID('v2.INSCRIT_PM') AND c.is_nullable=0 AND c.is_identity=0"))
-            await Sql(cn, $"ALTER TABLE v2.INSCRIT_PM ALTER COLUMN [{c["name"]}] {c["type"]}{((string)c["type"]! is "varchar" or "char" ? $"({(Convert.ToInt32(c["l"]) < 0 ? "max" : c["l"])})" : "")} NULL");
+        await LibererInscritAsync(cn);
         var egaux = 0;
         foreach (var t in tires)
         {
@@ -96,6 +94,13 @@ internal static partial class BancDemat
             else Console.WriteLine($"  écart DAS {t["id"]} : {string.Join(", ", ecarts)}");
         }
         exiger(tires.Count > 0 && egaux >= 0.9 * tires.Count, $"INPI_DAS, cas tirés au sort : {egaux}/{tires.Count} identiques à RIG v2 (sur {(tires.Count > 0 ? tires[0]["total"] : 0)} reçus)");
+    }
+
+    private static async Task LibererInscritAsync(string cn)
+    {
+        // Seule la denomination de l'inscrit sert ici : les autres colonnes obligatoires de la table sont liberees dans cette base jetable.
+        foreach (var c in await Lignes(cn, "SELECT c.name, t.name type, c.max_length l FROM sys.columns c JOIN sys.types t ON t.user_type_id=c.user_type_id WHERE c.object_id=OBJECT_ID('v2.INSCRIT_PM') AND c.is_nullable=0 AND c.is_identity=0"))
+            await Sql(cn, $"ALTER TABLE v2.INSCRIT_PM ALTER COLUMN [{c["name"]}] {c["type"]}{((string)c["type"]! is "varchar" or "char" ? $"({(Convert.ToInt32(c["l"]) < 0 ? "max" : c["l"])})" : "")} NULL");
     }
 
     private static async Task<List<string>> ActeReelAsync(string cn, string edi, Func<int, byte[], bool, Task<string>> jouer, int id)

@@ -20,6 +20,7 @@
     <Compile Include="InpiLiasses.cs" />
     <Compile Include="DematActes.cs" />
     <Compile Include="InpiConnecteur.cs" />
+    <Compile Include="Notifications.cs" />
     <Compile Include="OracleV2/ReceptionFormalites.cs" />
     <!-- Compiler les seuls blocs locaux du guichet unique avec le compilateur du SDK du banc. -->
     <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
