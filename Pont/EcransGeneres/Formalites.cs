@@ -377,10 +377,10 @@ public sealed class DomaineFormalites : IDomaineEcrans
             Marches =
             [
                 // 1GDMN1 « demande » : la demande MB1 reçue (guichet ou guichet unique), son dossier posé dès l'arrivée.
-                Marche("Demande reçue", "La modification part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI). Saisissez son numéro (D…) ; la demande doit être une modification de société (MB1) qui n'est ni validée, ni refusée, ni supprimée. Vide, la date d'arrivée est celle de la demande ; elle ne peut pas être après le jour.", true,
+                Marche("Demande reçue", "La modification part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI). Saisissez son numéro (D…) ; la demande doit être une modification de société commerciale (MB1) ou de société civile (MD1) qui n'est ni validée, ni refusée, ni supprimée. Vide, la date d'arrivée est celle de la demande ; elle ne peut pas être après le jour.", true,
                     Champ.Requis("N° de la demande"), Champ.Date("Date d'arrivée")),
                 // 1RMABCD « configurer une modification de personne » : le dossier modifié, une société commerciale immatriculée à titre principal (B1).
-                Marche("Dossier RCS", "Le dossier modifié : celui que la demande porte (vide), sinon son numéro de gestion. Ce doit être une société commerciale immatriculée à titre principal (type B1).", false,
+                Marche("Dossier RCS", "Le dossier modifié : celui que la demande porte (vide), sinon son numéro de gestion. Ce doit être une société immatriculée à titre principal : commerciale (type B1) pour une MB1, civile (type D1) pour une MD1.", false,
                     "Numéro de gestion"),
                 // Les évènements RCS de la modification (REVN, EVENEMENT_RCS) : leur date d'effet (EVNRC_DATE_EFFET) ; chaque évènement se coche dans
                 // sa section (Dirigeants, Nouveau siège, Capital, Adresse d'un dirigeant, Cessation d'activité, Dissolution, Dénomination), qui montre
@@ -389,12 +389,17 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Date("Date d'effet").Requis()),
                 // 2RDIR_S1 « saisir un dirigeant d'une personne morale RCS » : le dirigeant qui part (DRGNT_MODIF_DIRIGEANT_CFE « P »), le nouveau (« N »),
                 // celui qui change de fonction (l'ancienne ligne « F », la nouvelle « Z » : le gérant qui devient liquidateur d'une dissolution).
-                Marche("Dirigeants", "Cochez « Modification des dirigeants (DSTE) ». Les dirigeants qui partent : une ligne de grille chacun, sa fonction (code de RIG v2 : PRPM président, DG directeur général, GERAN gérant…) et son nom, tels qu'ils sont inscrits au dossier. Un dirigeant qui change de fonction (le gérant qui devient liquidateur d'une dissolution) : sa ligne, avec sa nouvelle fonction (LIQ). Un nouveau dirigeant, personne physique : cochez « Nouveau dirigeant », puis sa fonction, son identité, sa naissance et son domicile ; moins de 18 ans ou 90 ans et plus est signalé ; il part au casier judiciaire. Un nouveau dirigeant personne morale : une ligne de la grille « Nouveaux dirigeants personnes morales », sa forme juridique en code de RIG v2 (AS pour une SAS, RL pour une SARL…), son SIREN facultatif ; son représentant permanent dans la grille « Représentants permanents », au numéro de la ligne de sa personne morale. Une date de naissance de grille s'écrit jj/mm/aaaa.", false,
+                Marche("Dirigeants", "Cochez « Modification des dirigeants (DSTE) » ou, pour une société civile, « Modification des associés (ASCI) » : un associé a la fonction ASSO. Les prénoms ne servent qu'à départager deux personnes de même nom. Les dirigeants qui partent : une ligne de grille chacun, sa fonction (code de RIG v2 : PRPM président, DG directeur général, GERAN gérant…) et son nom, tels qu'ils sont inscrits au dossier. Un dirigeant qui change de fonction (le gérant qui devient liquidateur d'une dissolution) : sa ligne, avec sa nouvelle fonction (LIQ). Un nouveau dirigeant, personne physique : cochez « Nouveau dirigeant », puis sa fonction, son identité, sa naissance et son domicile ; moins de 18 ans ou 90 ans et plus est signalé ; il part au casier judiciaire. Un nouveau dirigeant personne morale : une ligne de la grille « Nouveaux dirigeants personnes morales », sa forme juridique en code de RIG v2 (AS pour une SAS, RL pour une SARL…), son SIREN facultatif ; son représentant permanent dans la grille « Représentants permanents », au numéro de la ligne de sa personne morale. Une date de naissance de grille s'écrit jj/mm/aaaa.", false,
                     Champ.Case("Modification des dirigeants (DSTE)"),
+                    // Les associés d'une société civile (évènement ASCI, D1 seulement) : mêmes grilles, fonction ASSO ; elles servent aux deux cases, donc
+                    // toujours montrées (VisibleSi ne suit qu'une case) : remplies sans aucune des deux, elles refusent.
+                    Champ.Case("Modification des associés (ASCI)"),
+                    // MB1 6771682 de RIG_DEV : la dénomination au 17/04/2025, l'administrateur parti le 01/04/2025.
+                    Champ.Date("Date d'effet, si elle diffère"),
                     // Les grilles (lot 56, 12/12/2026) : leurs colonnes, au mot près d'EcrivainModificationRcs et de DirigeantsV2.
-                    Champ.ListeEditable("Dirigeants qui partent", "Fonction", "Nom") with { VisibleSi = "Modification des dirigeants (DSTE)" },
-                    Champ.ListeEditable("Dirigeants qui changent de fonction", "Fonction", "Nom", "Nouvelle fonction") with { VisibleSi = "Modification des dirigeants (DSTE)" },
-                    Champ.Case("Nouveau dirigeant") with { VisibleSi = "Modification des dirigeants (DSTE)" },
+                    Champ.ListeEditable("Dirigeants qui partent", "Fonction", "Nom", "Prénoms"),
+                    Champ.ListeEditable("Dirigeants qui changent de fonction", "Fonction", "Nom", "Prénoms", "Nouvelle fonction"),
+                    Champ.Case("Nouveau dirigeant"),
                     Champ.Texte("Fonction").Requis() with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Texte("Civilité").Requis() with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Texte("Nom").Requis() with { VisibleSi = "Nouveau dirigeant" },
@@ -408,10 +413,17 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Texte("Domicile — voie").Requis() with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Texte("Domicile — code postal").Requis() with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Texte("Domicile — commune").Requis() with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Liste("Pièce d'identité", "CNI — carte nationale d'identité", "PSP — passeport", "TSE — titre de séjour", "TIE — titre étranger", "ATN — acte de naissance") with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Date("Date de la pièce") with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("N° de la pièce") with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Date("Date d'entrée") with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.ListeEditable("Autres nouveaux dirigeants", "Fonction", "Civilité", "Nom", "Prénoms", "Nom d'usage", "Date de naissance", "Lieu de naissance",
+                        "Département de naissance", "Pays de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune",
+                        "Pièce d'identité", "Date de la pièce", "N° de la pièce", "Date d'entrée"),
                     Champ.ListeEditable("Nouveaux dirigeants personnes morales", "Fonction", "Dénomination", "Forme juridique", "SIREN", "Siège — voie",
-                        "Siège — code postal", "Siège — commune") with { VisibleSi = "Modification des dirigeants (DSTE)" },
+                        "Siège — code postal", "Siège — commune"),
                     Champ.ListeEditable("Représentants permanents", "Dirigeant personne morale n°", "Civilité", "Nom", "Prénoms", "Date de naissance",
-                        "Lieu de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune") with { VisibleSi = "Modification des dirigeants (DSTE)" }),
+                        "Lieu de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune")),
                 // ETB_SIEGE et ETB_PCPEC : le nouveau siège (SPM) et l'établissement principal (EPM) à la même adresse ; l'ancien passe ASM et AEPM.
                 Marche("Nouveau siège", "Cochez « Transfert du siège (TSSEP) », puis la nouvelle adresse du siège, où s'exploite aussi l'établissement principal. La voie, le code postal (cinq chiffres en France) et la commune sont obligatoires ; le NIC est celui du nouvel établissement (vide : celui de l'ancien).", false,
                     Champ.Case("Transfert du siège (TSSEP)"),
@@ -437,7 +449,10 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Texte("Voie").Requis() with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
                     Champ.Texte("Complément d'adresse") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
                     Champ.Texte("Code postal").Requis() with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
-                    Champ.Texte("Commune").Requis() with { VisibleSi = "Adresse d'un dirigeant (DOMID)" }),
+                    Champ.Texte("Commune").Requis() with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    // Un couple d'associés, une fratrie : plusieurs dirigeants déménagent dans la même modification, une ligne chacun.
+                    Champ.ListeEditable("Autres dirigeants qui déménagent", "Fonction", "Nom", "Prénoms", "N° de voie", "Type de voie", "Voie", "Complément d'adresse",
+                        "Code postal", "Commune") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" }),
                 // CESM : la date de cessation du dossier (DSSRC_DATE_CESSATION, état « en sommeil ») et l'établissement principal fermé (AEPM).
                 Marche("Cessation d'activité", "Cochez « Cessation totale d'activité (CESM) » : la société cesse toute activité sans disparaître. La date de cessation est la date d'effet ; le dossier passe « en sommeil » et l'établissement principal est fermé. Choisissez ce qu'il devient (vide : fermé). Une société dont l'activité a déjà cessé est refusée.", false,
                     Champ.Case("Cessation totale d'activité (CESM)"),
@@ -460,6 +475,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Marche("Dénomination", "Cochez « Modification de la dénomination (DENO) », puis la nouvelle dénomination de la société, telle que l'acte la donne : elle est obligatoire, doit changer, et tient en 512 caractères. L'ancienne est gardée au dossier ; la fiche de l'entreprise prend la nouvelle, que l'annonce BODACC publie. Des actes sont déposés.", false,
                     Champ.Case("Modification de la dénomination (DENO)"),
                     Champ.Texte("Nouvelle dénomination").Requis() with { VisibleSi = "Modification de la dénomination (DENO)" }),
+                // REVN : les évènements qui n'écrivent que l'évènement et sa mention (EcrivainModificationRcs.Mentions.cs, SansDonnee).
+                Marche("Autres évènements", "Les évènements qui ne changent aucune donnée du dossier, une ligne chacun : MSTA modification des statuts, CPAR cession de parts, DONA donation, DEVO dévolution successorale, PART partage, APPO apport en nature, PERT non-dissolution malgré les pertes, SUBST ou SUBRP substitution d'actes. La date d'effet est celle de la modification si elle est vide. Le texte de la mention est celui de RIG v2 s'il est vide ; un évènement sans mention au registre (statuts, cession, donation) n'en a pas.", false,
+                    Champ.ListeEditable("Autres évènements", "Évènement", "Date d'effet", "Texte de la mention")),
                 // 2RACT « actes déposés » (lot 56, 12/12/2026) : les pièces du dépôt d'actes (ACTE_DEPOSE), une ligne de grille chacune ; colonnes au mot
                 // près d'EcrivainModificationRcs (ColonnePiece, ColonneDateActe).
                 Marche("Actes déposés", "Les pièces déposées avec la modification, une ligne chacune : l'abrégé de la pièce dans RIG v2 (STMJ statuts mis à jour, AGE procès-verbal d'assemblée générale extraordinaire, AGO ordinaire, DASU décision de l'associé unique, DGER décision de gérance…) et, s'il est daté, la date de l'acte (jj/mm/aaaa). Elles se déposent seulement quand un évènement coché est objet d'un dépôt d'actes (pas l'adresse d'un dirigeant ni la cessation seules).", false,
@@ -490,10 +508,10 @@ public sealed class DomaineFormalites : IDomaineEcrans
             [
                 Ligne("Iota Conseil SAS", "Demande D2633800001 · reçue le 10/03/2026", "Guichet", "AFaire"),
                 Ligne("Kappa Négoce SARL", "Demande D2633800002 · dossier 2019 B 00201 · reçue le 11/03/2026", "Guichet unique (INPI)", "EnCours", 0, 1),
-                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 11),
-                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 14),
-                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 14),
-                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 11),
+                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 12),
+                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 15),
+                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 15),
+                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 12),
             ],
         },
     ];

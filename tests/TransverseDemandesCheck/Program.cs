@@ -79,13 +79,13 @@ await Sql("""
     INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, CASE WHEN CompteWindows IN ('banc.agent', 'banc.second') THEN 'BANC' ELSE 'LIMITE' END FROM soc.Compte;
     INSERT INTO soc.Fonction (Code, Libelle, TypeV2)
     SELECT v.Code, v.Libelle, v.TypeV2
-    FROM (VALUES ('MDEMANDE', 'Modifier une demande', 'PROCVB6'), ('RAP_DEM', 'Visualiser le rapport general d''une demande', 'PROCVB6'),
+    FROM (VALUES ('MDEMANDE', 'Modifier une demande', 'PROCVB6'), ('XDEMANDE', 'Modification d''une demande', 'PROCVB6'), ('RAP_DEM', 'Visualiser le rapport general d''une demande', 'PROCVB6'),
                  ('CTRLACT', 'Controle d''activite d''un greffe', 'PROCVB6'), ('IMMAT', 'Immatriculation', 'EXE'),
                  ('DCA', 'Depot des comptes annuels', 'DLL'), ('MODIF', 'Modification', 'EXE'), ('REQUI', 'Requisitions', 'DLL'))
          AS v (Code, Libelle, TypeV2)
     WHERE NOT EXISTS (SELECT 1 FROM soc.Fonction f WHERE f.Code = v.Code);
     -- BANC a tout, sauf REQUI (le processus d'une demande que l'agent n'a pas le droit de traiter, TRA-021 CA06).
-    INSERT INTO soc.RoleFonction (Role, Fonction) SELECT 'BANC', Code FROM soc.Fonction WHERE Code IN ('MDEMANDE', 'RAP_DEM', 'CTRLACT', 'IMMAT', 'DCA', 'MODIF');
+    INSERT INTO soc.RoleFonction (Role, Fonction) SELECT 'BANC', Code FROM soc.Fonction WHERE Code IN ('MDEMANDE', 'XDEMANDE', 'RAP_DEM', 'CTRLACT', 'IMMAT', 'DCA', 'MODIF');
 
     CREATE TABLE v2.ETAT_DEMANDE (R_ETATDEMAND_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ETATDEMAND_LIBELLE_ECRAN varchar(35) NOT NULL);
     INSERT INTO v2.ETAT_DEMANDE VALUES ('A', N'Arrivée'), ('I', N'Interrompue'), ('N', N'Réclamation'), ('O', N'Refusée'), ('Q', N'Qualifiée'),
@@ -96,7 +96,13 @@ await Sql("""
         DMND_EN_COURS bit NOT NULL DEFAULT (0), DMND_CODE_PROSS varchar(40) NULL, DMND_LIBELLE varchar(70) NULL, DMND_LIBELLE_ECRAN varchar(35) NULL,
         DMND_NUM_LIAISON varchar(14) NULL, DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_LES_NUMEROS varchar(128) NULL, DMND_INHIBEE bit NOT NULL DEFAULT (0),
         DMND_DATE_VALIDATION datetime NULL, DMND_DATE_CREATION datetime NULL DEFAULT (getdate()), DMND_DATE_MODIFICATION datetime NULL,
-        DMND_INTERROMPU varchar(max) NULL);
+        DMND_INTERROMPU varchar(max) NULL, DMND_ID_ACTRC int NULL, DMND_ID_AUTRE int NULL, DMND_FOCUS bit NOT NULL DEFAULT (0),
+        DMND_ARRIVEE_SAISIE bit NOT NULL DEFAULT (0), DMND_EDITION bit NOT NULL DEFAULT (0), DMND_TEXTE_INHIBITEUR varchar(255) NULL);
+    CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int IDENTITY(1, 1) NOT NULL PRIMARY KEY, PSSGC_CFE varchar(5) NOT NULL, PSSGC_NUM_LIAISON varchar(20) NOT NULL,
+        PSSGC_DATE_CFE datetime NULL, PSSGC_ETAT_CFE varchar(5) NOT NULL, PSSGC_DIRECT bit NOT NULL, PSSGC_RM bit NULL, PSSGC_CCI bit NULL, PSSGC_CA bit NULL,
+        PSSGC_EMISSION_EDI bit NULL, PSSGC_IS_DEMAT bit NOT NULL);
+    CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMTLCF_ORIGINE varchar(20) NOT NULL, DMTLCF_CODE_EMETTEUR varchar(8) NULL,
+        DMTLCF_ID_DMND int NULL, DMTLCF_ID_DMND_PJ int NULL);
     CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
         LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
         LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL, LRPGN_SERVEUR_APPLI varchar(255) NULL);
@@ -383,6 +389,95 @@ var tropLong = await Corriger(new CorrectionDemande("D2600000010", (await Fiche(
 Exiger(enCoursCorrigee.R is { Fait: true, Avertissement: { } av } && av.Contains("en cours par l'utilisateur MARTIN Paul", StringComparison.Ordinal)
        && tropLong.R is { Fait: false, Message: { } ml } && ml.Contains("35 caractères au plus", StringComparison.Ordinal),
     $"TRA-001 CA08 : une demande en cours se corrige avec l'avertissement (« {enCoursCorrigee.R?.Avertissement} ») ; un libelle ecran de 36 caracteres est refuse");
+
+// ============================================================ LOT 4 du plan-9ec7f16d : la trace de « Modifier », l'action RCS, « Corriger » (XDEMANDE)
+
+Console.WriteLine("--- MDEMANDE et XDEMANDE : la demande du passage, l'action RCS, la correction");
+await Sql("""
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES ('RA1', 2026, 'ALC', 2, 'r', '', 6, 1);
+    INSERT INTO rec.TypeDemande (Reference, Nom, Libelle, Niveau, LibelleEcran, CreationDossier, AffichageTous, DistributionAuto, AffichageDistribution, PrioriteGroupe, RegistreArrivee)
+    VALUES ('RCS', 'RCS', 'Registre', 1, '', 0, 0, 0, 0, 0, 0), ('MODIFRCS', 'MODIFRCS', 'Modifications', 3, '', 0, 0, 0, 0, 0, 0);
+    INSERT INTO rec.TypeDemande (Reference, Nom, Libelle, Niveau, LibelleEcran, CreationDossier, AffichageTous, DistributionAuto, AffichageDistribution, PrioriteGroupe, RegistreArrivee, IdActivite, IdDomaine)
+    SELECT v.Code, v.Code, v.Code, 4, '', 0, 0, 0, 0, 0, 0, a.Id, d.Id FROM (VALUES ('MB1'), ('MD1')) AS v (Code)
+    CROSS JOIN (SELECT Id FROM rec.TypeDemande WHERE Reference = 'MODIFRCS') AS a CROSS JOIN (SELECT Id FROM rec.TypeDemande WHERE Reference = 'RCS') AS d;
+    UPDATE rec.TypeDemande SET Reference = 'MODIF' WHERE Reference = 'MODIFRCS';
+    INSERT INTO soc.Fonction (Code, Libelle, TypeV2) SELECT v.Code, v.Code, 'PROCVB6' FROM (VALUES ('MB1'), ('MD1')) AS v (Code)
+    WHERE NOT EXISTS (SELECT 1 FROM soc.Fonction AS f WHERE f.Code = v.Code);
+    INSERT INTO rcs.TypeRcs (Code) SELECT 'D1' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeRcs WHERE Code = 'D1');
+    INSERT INTO rcs.MotifImmatriculation (Code) SELECT '1' WHERE NOT EXISTS (SELECT 1 FROM rcs.MotifImmatriculation WHERE Code = '1');
+    INSERT INTO rcs.Dossier (NumeroGestion, TypeRcs, DateImmatriculation, MotifImmatriculation, ModifieLe, EtatDossier) VALUES ('2026D00001', 'D1', '20260101', '1', '20260101', '1');
+    """);
+async Task<(HttpStatusCode Code, ResultatDemande? R, string Brut)> CorrigerX(string numero, CorrectionDemande c, string compte = Agent)
+{
+    var (_, fiche, _) = await Poster<FicheDemande>(RoutesSocleDemandes.Fiche, new DemandeVisee(numero) { Correction = true }, compte);
+    return await Corriger(c with { Numero = numero, Empreinte = fiche!.Empreinte, Correction = c.Correction ?? new ChampsCorrection(null, null, null, null, null, null, null) }, compte);
+}
+async Task<string> EtatsX(string numero)
+    => string.Join(",", (await Poster<FicheDemande>(RoutesSocleDemandes.Fiche, new DemandeVisee(numero) { Correction = true }, Agent)).Corps!.EtatsPossibles.Select(e => e.Valeur));
+async Task<string> Trace(string code, string corrigee) => await Val($"""
+    SELECT CONCAT_WS('|', t.DMND_NOM, t.DMND_ETAT_DEMANDE, t.DMND_FOCUS, t.DMND_ARRIVEE_SAISIE, t.DMND_EDITION, t.DMND_NOM_UTILISATEUR, t.DMND_ID_UTLST,
+           IIF(t.DMND_DATE_VALIDATION IS NULL, 'sans', 'validee'), a.ARRV_MODE_ARRIVEE, IIF(t.DMND_ID_AFFRE IS NULL, 'sans', 'affaire'),
+           (SELECT STRING_AGG(CONCAT(l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE), ',') FROM v2.LIGNE_RAPP_GENE AS l WHERE l.LRPGN_ID_DMND = t.DMND_ID_DMND))
+    FROM v2.DEMANDE AS t LEFT JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = t.DMND_ID_ARRV
+    WHERE t.DMND_CODE_PROSS = '{code}' AND t.DMND_ID_AUTRE = {await Val($"SELECT DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = '{corrigee}'")}
+    """);
+
+await Demande("D2600000101", "Modification au guichet", "A", false, "MB1", null, 101, 14);
+var qualifiee = await Corriger(new CorrectionDemande("D2600000101", (await Fiche("D2600000101")).Empreinte, Dossier: "2026D00001", Liaison: "J00254412182", Processus: "MD1", Etat: "Q"));
+Exiger(qualifiee.R is { Fait: true } && await Trace("MDEMANDE", "D2600000101") == "D2600000101|V|1|0|0|RIG v3/banc.agent|101|validee|AUT|affaire|1V",
+    $"MDEMANDE : le passage laisse sa demande, validee, nommee de la demande corrigee, comme D2630100040 de RIG_DEV ({await Trace("MDEMANDE", "D2600000101")} ; {qualifiee.R?.Message})");
+Exiger(await Val("""
+           SELECT CONCAT_WS('|', d.DMND_NOM_UTILISATEUR, s.NumeroGestion, a.NumeroArrivee, CONVERT(char(10), a.DateArrivee, 103), a.CodeProcessus, a.EtatAction, p.PSSGC_CFE,
+                  p.PSSGC_NUM_LIAISON, p.PSSGC_ETAT_CFE, p.PSSGC_DIRECT)
+           FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+           LEFT JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE d.DMND_NUM_DEMANDE = 'D2600000101'
+           """) == "RIG v3/banc.agent|2026D00001|26r000001|01/03/2026|MD1|2|J|J00254412182|0|0",
+    "MDEMANDE : une demande du registre recoit son dossier, son action (numero d'arrivee, processus, etat 2) et son passage CFE (0CTGR, 5NUM_RA1, passage 568551)");
+await Demande("D2600000102", "Facture hors registre", "Q", false, "IMMAT", null, 101, 15);
+var horsRegistre = await Corriger(new CorrectionDemande("D2600000102", (await Fiche("D2600000102")).Empreinte, Liaison: "J00254412183"));
+Exiger(horsRegistre.R is { Fait: true } && await Val("SELECT COUNT(*) FROM v2.PASSAGE_CFE") == "1" && await Val("SELECT COUNT(DMND_ID_ACTRC) FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600000102'") == "0",
+    "MDEMANDE (jumeau) : une demande hors du registre n'a ni action ni passage CFE");
+
+await Demande("D2600000103", "Validee facturee", "V", false, "MB1", null, 101, 16, validee: new DateTime(2026, 3, 2));
+await Demande("D2600000104", "Reclamation", "N", false, "MB1", null, 101, 17);
+await Demande("D2600000105", "Validee INPI", "V", false, "MB1", null, 101, 18, validee: new DateTime(2026, 3, 2));
+await Demande("D2600000106", "Reclamation INPI", "N", false, "MB1", null, 101, 18);
+await Demande("D2600000107", "Interrompue seule", "I", false, "MB1", null, 101, 19);
+await Demande("D2600000108", "Mere", "I", false, "MB1", null, 101, 19);
+await Demande("D2600000109", "Fille", "Q", false, "MB1", null, 101, 19);
+await Demande("D2600000110", "Qualifiee facturee", "Q", false, "MB1", null, 101, 20);
+await Sql("""
+    INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE) VALUES ('26-000103', 'D2600000103'), ('26-000110', 'D2600000110');
+    INSERT INTO v2.DEMAT_LIASSE_CFE (DMTLCF_ORIGINE, DMTLCF_CODE_EMETTEUR, DMTLCF_ID_DMND)
+    SELECT 'INPI_FORMA', 'J0001', DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE IN ('D2600000105', 'D2600000106');
+    UPDATE v2.DEMANDE SET DMND_ID_DMND_MERE = (SELECT DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600000108') WHERE DMND_NUM_DEMANDE = 'D2600000109';
+    INSERT INTO rcs.Action (NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES ('26r000777', '20260301', 'MB1', '1');
+    UPDATE v2.DEMANDE SET DMND_ID_ACTRC = (SELECT Id FROM rcs.Action WHERE NumeroArrivee = '26r000777') WHERE DMND_NUM_DEMANDE = 'D2600000109';
+    INSERT INTO tra.Interruption (IdDemande, NumeroDemande, Etape, Saisie, Agent, InterrompueLe)
+    SELECT DMND_ID_DMND, DMND_NUM_DEMANDE, 1, '{}', 'banc.agent', '20260301' FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600000107';
+    """);
+var etatsX = string.Join(" ", await EtatsX("D2600000103"), await EtatsX("D2600000104"), await EtatsX("D2600000105"), await EtatsX("D2600000106"), await EtatsX("D2600000109"), await EtatsX("D2600000110"));
+Exiger(etatsX == "V,T N,A,I,O,Q,R,T,W V N,Q Q,T Q",
+    $"XDEMANDE : les etats de RIG v2 (ULT_CTRETADMD « X » puis ULT_CTR_ETADMN) -- validee facturee : T ; reclamation : tout sauf X et V ; INPI validee : figee, " +
+    $"INPI reclamee : Q ; qualifiee : T, facturee : figee ({etatsX})");
+var rouverte = await CorrigerX("D2600000107", new CorrectionDemande("", "", Nom: "Rouverte", Etat: "Q")
+    { Correction = new ChampsCorrection("26-1/A26-2", "PC/agent", true, true, null, true, "raison") });
+Exiger(rouverte.R is { Fait: true } && await Ligne("D2600000107", "DMND_NOM, DMND_ETAT_DEMANDE, DMND_LES_NUMEROS, DMND_NOM_UTILISATEUR, DMND_ARRIVEE_SAISIE, DMND_EDITION, DMND_INHIBEE")
+           == "Rouverte|Q|26-1/A26-2|PC/agent|1|1|0" && await Val("SELECT COUNT(*) FROM tra.Interruption WHERE NumeroDemande = 'D2600000107'") == "0"
+       && await Trace("XDEMANDE", "D2600000107") == "D2600000107|V|1|0|0|RIG v3/banc.agent|101|validee|AUT|affaire|1V"
+       && await Val("SELECT COUNT(*) FROM soc.Journal WHERE Objet = 'la demande D2600000107' AND Avant LIKE '%Interrompue seule%' AND Apres LIKE '%Rouverte%'") == "1",
+    $"XDEMANDE : la correction ecrit ses champs, efface la saisie gardee d'une demande qui n'attend plus (9VAL_DMND), laisse sa demande et garde l'ancienne valeur au journal ({rouverte.R?.Message})");
+var mere = await CorrigerX("D2600000108", new CorrectionDemande("", "", Etat: "X"));
+var fille = await CorrigerX("D2600000107", new CorrectionDemande("", "", Etat: "X"));
+Exiger(mere.R is { Fait: false, Message: { } mMere } && mMere.Contains("autres demandes liées", StringComparison.Ordinal) && fille.R is { Fait: false },
+    $"XDEMANDE : une demande qui en a d'autres liees ne se supprime pas (« {mere.R?.Message} »), une qualifiee non plus");
+var autreProcessus = await CorrigerX("D2600000109", new CorrectionDemande("", "", Processus: "MD1"));
+Exiger(autreProcessus.R is { Fait: true } && await Val("SELECT CONCAT(CodeProcessus, EtatAction) FROM rcs.Action WHERE NumeroArrivee = '26r000777'") == "MD11",
+    "XDEMANDE : le traitement change suit dans l'action, dont l'etat ne bouge pas (ULT_9CDPROCACT)");
+var sansX = await Poster<ResultatDemande>(RoutesSocleDemandes.Corriger, new CorrectionDemande("D2600000107", "x", Nom: "y")
+    { Correction = new ChampsCorrection(null, null, null, null, null, null, null) }, Limite);
+Exiger(sansX.Code == HttpStatusCode.Forbidden && Motif(sansX.Brut) == "Vous n'êtes pas autorisé à exécuter le processus 'XDEMANDE'.",
+    $"XDEMANDE : sans sa fonction, la correction est refusee ({(int)sansX.Code} « {Motif(sansX.Brut)} »)");
 
 // ============================================================ TRA-021 : interrompre une demande, la reprendre la ou on l'a laissee
 

@@ -215,7 +215,7 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_LCGROUPEES` | `LCGROUPEES` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:759` |
 | `PROC_LIBAFFAIRE` | `LIBAFFAIRE` | `RIG\DLL\Processus\PROC_LIBAFFAIRE\PROC_LIBAFFAIRE.Designer.cs:44` |
 | `PROC_LISTE_DELIBERES` | `LSTDELIB` | menu V2 (RIG_DEV) |
-| `PROC_MB1` | `MB1` | menu V2 (RIG_DEV) |
+| `PROC_MB1` | `MB1`, `MD1` | menu V2 (RIG_DEV) |
 | `PROC_MDIL` | `MDIL` | `RIG\DLL\Processus\SURVEILLANCES\PROC_MDIL\PROC_MDIL\PROC_MDIL.Designer.cs:62` |
 | `PROC_MESIN` | `MESIN` | `RIG\DLL\Processus\PROC_MESIN\PROC_MESIN\Processus\PROC_MESIN.Designer.cs:196` |
 | `PROC_MJUD` | `MJUD`, `MJUD_TRIDIG`, `MODIPR` | `RIG\DLL\Processus\PROC_MJUD\Processus\PROC_MJUD.Designer.cs:321` |

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur.Socle.Comptes;
+using RigV3.Serveur.Socle.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.Demandes;
 
@@ -48,10 +49,15 @@ internal static class GestesDemande
     ///   4. l'etat choisi est permis depuis l'etat actuel (ULT_CTRETADMD.cls, cas « M ») ;
     ///   5. le traitement ne change que pour une demande arrivee ou qualifiee, et vers un traitement connu (soc.Fonction).
     /// Une demande « en cours » se corrige, avec un avertissement (ULT_CTRMDMODIF : « on ne bloque pas dessus »).
+    ///
+    /// « CORRIGER » (XDEMANDE, operation X_DMND : <see cref="CorrectionDemande.Correction"/>) joue les memes controles, avec ses propres etats
+    /// (CorrectionDemandeV2.EtatsPermis) et ses champs en plus ; une demande qui en a d'autres liees ne se supprime pas ; quand la demande quitte
+    /// « en attente », « interrompue » ou « réclamation », ou qu'elle est inhibee, sa saisie gardee est effacee (ULT_9VAL_DMND.cls : ses etapes).
+    /// Les deux laissent leur propre demande, validee, nommee du numero de la demande corrigee (CorrectionDemandeV2, LA TRACE).
     /// </summary>
-    internal static async Task<IssueDemande> CorrigerAsync(SqlConnection cn, SqlTransaction tx, Appelant agent, DateTime maintenant,
-                                                           CorrectionDemande c, CancellationToken ct)
+    internal static async Task<IssueDemande> CorrigerAsync(GesteEnCours geste, CorrectionDemande c, CancellationToken ct)
     {
+        var (cn, tx, agent, maintenant, x) = (geste.Base, geste.Transaction, geste.Agent, geste.Maintenant, c.Correction);
         var numero = c.Numero?.Trim() ?? "";
         if (numero.Length == 0) return IssueDemande.Refus("Aucune demande choisie : rien n'est modifié.");
         if (await LectureDemande.LireAsync(cn, tx, numero, verrou: true, ct) is not { } d)
@@ -70,6 +76,7 @@ internal static class GestesDemande
                  {
                      (nom, "Nom de la demande", 255), (libelle, "Libellé complet", 70), (libelleEcran, "Libellé écran", 35),
                      (dossier, "Numéro du dossier affecté", 14), (liaison, "Numéro de liaison", 14),
+                     (x?.LesNumeros ?? "", "Les numéros", 128), (x?.Poste ?? "", "Utilisateur", 255), (x?.RaisonInhibition ?? "", "Raison de l'inhibition", 255),
                  })
             if (texte.Length > max)
                 return IssueDemande.Refus($"« {libelleChamp} » : {max} caractères au plus ({texte.Length} saisis). Rien n'est modifié.");
@@ -78,11 +85,13 @@ internal static class GestesDemande
         var etats = await LectureDemande.EtatsAsync(cn, tx, ct);
         if (etat != d.Etat)
         {
-            var permis = LectureDemande.EtatsPermis(d.Etat, await LectureDemande.BloqueeAsync(cn, tx, d.Id, ct));
+            var permis = await LectureDemande.EtatsPermisAsync(cn, tx, d, x is not null, etats.Keys, ct);
             if (!permis.Contains(etat) || !etats.ContainsKey(etat))
                 return IssueDemande.Refus($"Une demande « {d.EtatLibelle} » ne passe pas à l'état « {etats.GetValueOrDefault(etat, etat)} ». " +
                     $"États possibles : {string.Join(", ", permis.Select(v => etats.GetValueOrDefault(v, v)))}. Rien n'est modifié.");
         }
+        if (x is not null && etat == "X" && d.Etat != "X" && await CorrectionDemandeV2.MereAsync(cn, tx, d.Id, ct))
+            return IssueDemande.Refus("On ne peut mettre en supprimé une demande avec d'autres demandes liées. Utilisez l'état Terminé. Rien n'est modifié.");
         var processus = Valeur(c.Processus, d.Processus);
         if (processus != d.Processus)
         {
@@ -93,8 +102,13 @@ internal static class GestesDemande
                 return IssueDemande.Refus($"Traitement inconnu dans ce greffe : « {processus} ». Rien n'est modifié.");
         }
 
-        var avant = new { d.Nom, d.Libelle, d.LibelleEcran, d.Dossier, d.Liaison, d.Processus, d.Etat };
-        var apres = new { Nom = nom, Libelle = libelle, LibelleEcran = libelleEcran, Dossier = dossier, Liaison = liaison, Processus = processus, Etat = etat };
+        // La saisie gardee ne se reprend que d'une demande en attente, interrompue ou en reclamation (« WIN ») ; ailleurs elle n'est plus inhibee.
+        var gardable = etat is "W" or "I" or "N";
+        var champs = x is null ? d.Correction : new ChampsCorrection(Valeur(x.LesNumeros, d.Correction.LesNumeros!), Valeur(x.Poste, d.Correction.Poste!),
+            x.ArriveeSaisie ?? d.Correction.ArriveeSaisie, x.Edition ?? d.Correction.Edition, x.EnCours ?? d.Correction.EnCours,
+            gardable && (x.Inhibee ?? d.Inhibee), Valeur(x.RaisonInhibition, d.Correction.RaisonInhibition!));
+        var avant = new { d.Nom, d.Libelle, d.LibelleEcran, d.Dossier, d.Liaison, d.Processus, d.Etat, Champs = d.Correction };
+        var apres = new { Nom = nom, Libelle = libelle, LibelleEcran = libelleEcran, Dossier = dossier, Liaison = liaison, Processus = processus, Etat = etat, Champs = champs };
         if (avant.Equals(apres)) return IssueDemande.Refus($"Rien à corriger : la demande {d.Numero} a déjà ces informations.");
 
         await using (var cmd = new SqlCommand("""
@@ -102,10 +116,20 @@ internal static class GestesDemande
             SET DMND_NOM = NULLIF(@nom, ''), DMND_LIBELLE = NULLIF(@libelle, ''), DMND_LIBELLE_ECRAN = NULLIF(@libelleEcran, ''),
                 DMND_NUM_INDICATIF = NULLIF(@dossier, ''), DMND_NUM_LIAISON = NULLIF(@liaison, ''), DMND_CODE_PROSS = NULLIF(@processus, ''),
                 DMND_ETAT_DEMANDE = @etat, DMND_DATE_MODIFICATION = @maintenant,
-                DMND_DATE_VALIDATION = CASE WHEN @etat = 'V' AND DMND_DATE_VALIDATION IS NULL THEN @maintenant ELSE DMND_DATE_VALIDATION END
+                DMND_DATE_VALIDATION = CASE WHEN @etat = 'V' AND DMND_DATE_VALIDATION IS NULL THEN @maintenant ELSE DMND_DATE_VALIDATION END,
+                DMND_LES_NUMEROS = NULLIF(@lesNumeros, ''), DMND_NOM_UTILISATEUR = @poste, DMND_ARRIVEE_SAISIE = @arrivee, DMND_EDITION = @edition,
+                DMND_EN_COURS = @enCours, DMND_INHIBEE = @inhibee, DMND_TEXTE_INHIBITEUR = NULLIF(@raison, '')
             WHERE DMND_ID_DMND = @id
             """, cn, tx))
         {
+            cmd.Parameters.AddWithValue("@lesNumeros", champs.LesNumeros);
+            // « Modifier » signe la demande du poste de l'agent (M_DMD, 5NOM_UTIL) ; « Corriger » garde le poste, que l'agent peut changer.
+            cmd.Parameters.AddWithValue("@poste", x is null ? agent.AuteurV2 : champs.Poste is { Length: > 0 } poste ? poste : DBNull.Value);
+            cmd.Parameters.AddWithValue("@arrivee", champs.ArriveeSaisie);
+            cmd.Parameters.AddWithValue("@edition", champs.Edition);
+            cmd.Parameters.AddWithValue("@enCours", champs.EnCours);
+            cmd.Parameters.AddWithValue("@inhibee", champs.Inhibee);
+            cmd.Parameters.AddWithValue("@raison", champs.RaisonInhibition);
             cmd.Parameters.AddWithValue("@nom", nom);
             cmd.Parameters.AddWithValue("@libelle", libelle);
             cmd.Parameters.AddWithValue("@libelleEcran", libelleEcran);
@@ -118,8 +142,26 @@ internal static class GestesDemande
             await cmd.ExecuteNonQueryAsync(ct);
         }
         if (processus != d.Processus) await CategorieAsync(cn, tx, d.Id, processus, ct);
-        // La ligne du rapport de la correction (M_DMD : 4AJT LIGNE_RAPP_GENE, close, a l'etat de la demande en sortie).
-        await LigneRapportAsync(cn, tx, agent, maintenant, d.Id, ouverte: false, etat, ct);
+        if (dossier != d.Dossier) await CorrectionDemandeV2.RattacherDossierAsync(geste, d.Id, processus, dossier, ct);
+        if (x is null)
+        {
+            if (await CorrectionDemandeV2.SuivreActionAsync(geste, d, processus, liaison, ct) is { } refusAction) return IssueDemande.Refus(refusAction);
+        }
+        else
+        {
+            if (processus != d.Processus) await CorrectionDemandeV2.ProcessusActionAsync(geste, d.Id, d.Processus, processus, ct);
+            if (champs.Inhibee is true || (d.Etat is "W" or "I" or "N" && !gardable))
+            {
+                await using var oubli = new SqlCommand("DELETE FROM tra.Interruption WHERE IdDemande = @id", cn, tx);
+                oubli.Parameters.AddWithValue("@id", d.Id);
+                await oubli.ExecuteNonQueryAsync(ct);
+            }
+        }
+        // La ligne du rapport de la correction (M_DMD et X_DMND : 4AJT LIGNE_RAPP_GENE, close, a l'etat de la demande en sortie), au numero 1 comme
+        // RIG v2 (1NU61, valeur par defaut 1 ; RIG_DEV : 111 demandes sur 111 passees a « Terminée » par MDEMANDE depuis 2025 portent la leur au numero 1).
+        await CreationV2.EcrireLigneRapportAsync(geste, d.Id, await IdV2Async(cn, tx, agent, ct), 1, etat, ct);
+        var (trace, refusTrace) = await CorrectionDemandeV2.TracerAsync(geste, x is null ? RoutesSocleDemandes.FonctionModifier : RoutesSocleDemandes.FonctionCorriger, d, ct);
+        if (trace is null) return IssueDemande.Refus(refusTrace!);
         return new IssueDemande(true, $"La demande {d.Numero} est corrigée.", d, avant, apres)
         {
             // ULT_CTRMDMODIF : « La demande X est indiquee en cours par l'utilisateur Y. Verifiez que personne ne la modifie... »

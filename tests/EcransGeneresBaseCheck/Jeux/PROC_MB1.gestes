@@ -452,3 +452,25 @@ valeur: Passage CFE › Centre de formalités = Greffe
 resultat: refuse
 message: Le passage CFE se pose à la validation de la formalité : videz l'étape « Passage CFE » pour réclamer, mettre en attente ou refuser.
 erreur: Passage CFE › Centre de formalités = Le passage CFE se pose à la validation de la formalité : videz l'étape « Passage CFE » pour réclamer, mettre en attente ou refuser.
+---
+# MD1 (lot 4 du plan-9ec7f16d) : deux associés ROUX, il faut les prénoms ; un évènement qui change le dossier n'est pas « sans donnée ».
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000914
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dirigeants › Modification des associés (ASCI) = true
+valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "GERAN", "Nom": "INCONNU"}]
+valeur: Autres évènements › Autres évènements = [{"Évènement": "FORM"}, {"Évènement": "DSTE"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Dirigeants › Dirigeants qui partent = Aucun dirigeant actif « GERAN » nommé « INCONNU » n'est inscrit au dossier 2022 D 03206 : saisissez sa fonction et son nom tels qu'ils sont inscrits.
+erreur: Autres évènements › Autres évènements = Ligne 1 : « FORM » ne s'inscrit pas encore dans la V3 : il change le dossier. Ceux qui s'inscrivent ici : MSTA, CPAR, DONA, DEVO, PART, APPO, RMAND, PERT, RECP, SUBST, SUBRP.
+---
+# L'évènement ASCI n'existe que pour une société civile (R_CODEEVENEM_TYPE_RCS « D1 »).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001003
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dirigeants › Modification des associés (ASCI) = true
+valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "DG", "Nom": "DURAND"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Dirigeants › Modification des associés (ASCI) = L'évènement « ASCI » ne concerne pas un dossier de type B1 (D1).
