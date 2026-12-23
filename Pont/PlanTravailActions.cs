@@ -408,12 +408,19 @@ public sealed partial class SessionPlanTravail
         ApercuPage = 1;
         ImpressionOuverte = false;
         GuideVisible = true;
-        // Un dossier RCS lu : ses pieces sont relues apres le courrier ecrit, qui rejoint son « Historique des pièces » (lot 24 : sa demande COURRIER
-        // le rattache au dossier, LecturePiecesDossier.RequeteEditions).
-        EcritureDuCourrier = EcrireCourrierAsync(serveur, greffe, cle, extension, demande, reel.Etat == EtatDuGreffe.Lu ? reel.Affaire.Numero : null, saisie);
+        // Les pieces du dossier sont relues apres le courrier ecrit, qui rejoint son « Historique des pièces » : sa demande COURRIER le rattache a un dossier RCS
+        // (lot 24, LecturePiecesDossier.RequeteEditions), a une instance ou a une procedure collective (conv-3072, LectureDossierJudiciaire.RequeteEditions).
+        var numero = reel.Affaire.Numero;
+        Func<Task>? relire = reel.Etat switch
+        {
+            EtatDuGreffe.Lu => () => LirePiecesAsync(serveur, greffe, numero),
+            EtatDuGreffe.Judiciaire => () => RelireAffaireAsync(serveur, greffe, numero),
+            _ => null,
+        };
+        EcritureDuCourrier = EcrireCourrierAsync(serveur, greffe, cle, extension, demande, relire, saisie);
     }
 
-    private async Task EcrireCourrierAsync(ClientServeur serveur, string greffe, string cle, string extension, DemandeCourrier demande, string? piecesARelire, SaisieCourrier? saisie)
+    private async Task EcrireCourrierAsync(ClientServeur serveur, string greffe, string cle, string extension, DemandeCourrier demande, Func<Task>? relire, SaisieCourrier? saisie)
     {
         var envoi = await LectureEcransMain.LireAsync(serveur, greffe, "l'écriture du courrier", async (s, g) =>
         {
@@ -434,7 +441,7 @@ public sealed partial class SessionPlanTravail
             else GarderCourrier(saisie);
         }
         Planifier(() => PoserCourrierEcrit(greffe, cle, extension, resultat));
-        if (resultat.Fait && piecesARelire is not null) await LirePiecesAsync(serveur, greffe, piecesARelire);
+        if (resultat.Fait && relire is not null) await relire();
     }
 
     /// <summary>La reponse du serveur arrive : le courrier ecrit devient le document produit de son edition (lu comme une piece du greffe), ou dit

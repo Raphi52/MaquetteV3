@@ -794,7 +794,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             new FacturationV2.ArticleDemande("21-RCMPM", 1, dossier.Denomination), new FacturationV2.ArticleDemande("21-44", 1),
             .. taxe is null ? Array.Empty<FacturationV2.ArticleDemande>() : [new FacturationV2.ArticleDemande(taxe, 1) { SansPrix = true }],
             .. depotActes ? [new FacturationV2.ArticleDemande("21-52", 1)] : Array.Empty<FacturationV2.ArticleDemande>(),
-            .. demande.Etat == "N" && evenementEnAttente is not null ? [new FacturationV2.ArticleDemande("21-RCREJ", 1)] : Array.Empty<FacturationV2.ArticleDemande>(),
+            .. demande.Etat == "N" && evenementEnAttente is not null ? EcrivainImmatriculation.FraisReclamations(await EcrivainImmatriculation.NombreReclamationsAsync(geste, evenementEnAttente.Value, ct)) : Array.Empty<FacturationV2.ArticleDemande>(),
         ], arrivee!.Value, demande.Inpi, ct);
         if (facturation is null) return refusFacturation!;
 
@@ -1203,6 +1203,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     /// </summary>
     private static async Task<IssueGeste> DeciderAsync(GesteEnCours geste, DemandeRecue demande, DossierModifie dossier, CancellationToken ct)
     {
+        // La radiation sur notification d'un autre greffe (RY) n'est jamais facturée, même refusée (46 refus sur 46 depuis 2025).
+        var gratuite = demande.Code == EcrivainFormaliteOffice.Ry;
         string S(string etape, string champ) => Saisi(geste, etape, champ);
         var jour = geste.Maintenant.Date;
         var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_RCS_RECL", "R_CODEMOTIF_RCS_REF", ct, attenteAdmise: true);
@@ -1258,9 +1260,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             else reception = lue.Date;
         }
         var client = S(FacturationV2.Etape, FacturationV2.ChampClient);
-        if (refus && client.Length == 0)
+        if (refus && !gratuite && client.Length == 0)
             erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampClient,
-                "Le client à facturer est obligatoire : un refus de modification est facturé (décision de refus, avec la réclamation qui l'a précédé)."));
+                "Le client à facturer est obligatoire : un refus est facturé (décision de refus, avec la réclamation qui l'a précédé)."));
         if (!refus && Facturation.Skip(2).FirstOrDefault(c => S(FacturationV2.Etape, c).Length > 0) is { } champFacture)
             erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, champFacture,
                 $"{(attente ? "Une mise en attente" : "Une réclamation")} n'est pas facturée à sa saisie : ses frais le sont avec le refus ou la validation qui suit. Videz ce champ."));
@@ -1269,11 +1271,14 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // La facture du refus (REJETRCS : RCREJ après une réclamation, puis RCSMOPMR22 : RCRET), chaque titre avec sa composition.
         FacturationV2.Preparation? facturation = null;
         FacturationV2.ClientChoisi? clientLettre = null;
-        if (refus)
+        if (refus && !gratuite)
         {
-            List<FacturationV2.ArticleDemande> articles = reclamee
-                ? [new("21-RCREJ", 1, dossier.Denomination), new("21-RCRET", 1, dossier.Denomination)]
-                : [new("21-RCRET", 1, dossier.Denomination)];
+            // Le titre RCREJ n'a pas de composition en base (FraisReclamations) : son acte de greffe le suit, en même quantité. Le refus d'un
+            // commerçant ne facture pas l'avis (le 9 de la composition de RCRET : 37 des 49 RA1 refusées depuis 2025).
+            var physique = demande.Code is "RA1" or "RADAC";
+            var nomme = physique && await FormaliteOfficeV2.DossierAsync(geste, dossier.Id, ct) is { } fiche ? fiche.AvecCivilite : dossier.Denomination;
+            List<FacturationV2.ArticleDemande> articles = reclamee ? [.. EcrivainImmatriculation.FraisReclamations(await EcrivainImmatriculation.NombreReclamationsAsync(geste, evenement!.Value, ct), nomme)] : [];
+            articles.AddRange(demande.Code == "RA1" ? [new("21-RCRET", 1, reclamee ? null : nomme) { TraiterCodeTitre = false }, new("21-1", 1), new("806", 1)] : [new("21-RCRET", 1, reclamee ? null : nomme)]);
             var (preparee, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier.Entite, demande.Code, articles, arrivee!.Value, demande.Inpi, ct);
             if (preparee is null) return refusFacturation!;
             facturation = preparee;
@@ -1313,12 +1318,13 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         FacturationV2.Facturation? facture = null;
         int? idClientCree = null;
         if (refus)
-        {
             await geste.InsererAsync("v2.EVENEMENT_ATTENDU", "EVNAT_ID_EVNAT", new Dictionary<string, object?>
             {
                 ["EVNAT_ID_DMND"] = demande.Id, ["EVNAT_TYPE_EVENEMENT"] = TypeEvenementRetour, ["EVNAT_ETAT"] = true, ["EVNAT_DATE_TRANSMIS"] = geste.Maintenant,
             }, ct);
-            var (ecriteFacture, cree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation!,
+        if (facturation is not null)
+        {
+            var (ecriteFacture, cree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
                 new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, await AffaireAsync(geste, demande, ct)), ct);
             if (ecriteFacture is null) return IssueGeste.Refuser(refusFacture!);
             (facture, idClientCree) = (ecriteFacture, cree);
@@ -1330,7 +1336,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         var editions = new List<string>();
         if (!refus && !sansLettre)
         {
-            await LignesEditionV2.AjouterAsync(geste, demande.Id, "ARECLAREJ_9_IMP", 1, null, "signature", ct, rectoVerso: true);
+            await LignesEditionV2.AjouterAsync(geste, demande.Id, "ARECLAREJ_9_IMP", 1, null, "signature", ct, gratuite ? (short)2 : (short)1, rectoVerso: true);
             editions.Add("lettre de réclamation");
         }
         if (refus)
@@ -1343,7 +1349,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                     LettreDemandeClient => ("ARECLARET_22_IMP", (short)3),
                     _ => ("ARECLARET_24_IMP", (short)5),
                 };
-                await LignesEditionV2.AjouterAsync(geste, demande.Id, codeLettre, rangLettre, null, "sceau-et-signature", ct, rectoVerso: true);
+                await LignesEditionV2.AjouterAsync(geste, demande.Id, codeLettre, rangLettre, null, "sceau-et-signature", ct, gratuite && lettre == LettreNonRegularisee ? (short)2 : (short)1, rectoVerso: true);
                 editions.Add("lettre de refus");
                 if (copieCfe)
                 {
@@ -1352,12 +1358,13 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                     editions.Add("copie de la lettre de refus au CFE");
                 }
             }
-            if (!Coche(S(EditionsRcsV2.Etape, SansFacture)))
+            if (facture is not null && !Coche(S(EditionsRcsV2.Etape, SansFacture)))
             {
                 await LignesEditionV2.AjouterAsync(geste, demande.Id, "FACT_3_IMP", 8, null, "sceau-et-signature", ct, rectoVerso: true);
                 editions.Add("facture");
             }
-            if (!sansLettre)
+            // Le refus direct d'une RY part sans recommandé (37 sur 37 depuis août 2025) ; après une réclamation, avec.
+            if (!sansLettre && !(gratuite && lettre != LettreNonRegularisee))
             {
                 await LignesEditionV2.AjouterAsync(geste, demande.Id, "ILRARRET_1_IMP", 7, null, "sceau-et-signature", ct, bac: "SB3");
                 if (await DemandeClotureeV2.TableAsync(geste, "v2.LETTRE_RECOMMANDEE", ct))
@@ -1375,17 +1382,18 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         }
 
         var quoi = refus ? "Refus" : attente ? "Mise en attente" : "Réclamation";
-        var message = $"{quoi} de la modification du dossier {FormeLigne.NumeroGestion(dossier.Gestion)} de {dossier.Denomination} {(refus ? "enregistré" : "enregistrée")} " +
+        var laquelle = gratuite || Radiation.Processus.ContainsKey(demande.Code) ? "radiation" : "modification";
+        var message = $"{quoi} de la {laquelle} du dossier {FormeLigne.NumeroGestion(dossier.Gestion)} de {dossier.Denomination} {(refus ? "enregistré" : "enregistrée")} " +
                       $"dans la base du greffe : demande {demande.Numero} {(refus ? "refusée" : attente ? "en attente" : "en réclamation")}" +
                       (numArrivee is null ? "" : $", arrivée {numArrivee}") + $", motif {motif!.Code} : {motif.Texte}" +
-                      (facture is not null ? $" ; {facture.Message()}" : " ; non facturée à sa saisie (frais facturés avec le refus ou la validation qui suit)") +
+                      (facture is not null ? $" ; {facture.Message()}" : gratuite ? " ; gratuite" : " ; non facturée à sa saisie (frais facturés avec le refus ou la validation qui suit)") +
                       $" ; éditions mises dans la file : {(editions.Count == 0 ? "aucune" : string.Join(", ", editions))}." +
                       // La réponse au guichet unique : le service EDI de RIG v2 la construit des lignes d'édition posées ici
                       // (EdiInpiFormalite.GetLignesEditionAExtraire, EdiInpiFormalite.cs:47-75), comme pour l'immatriculation.
                       "";
         return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
         [
-            new TraceGeste("dossier", $"{(refus ? "le refus" : attente ? "la mise en attente" : "la réclamation")} de la modification du dossier {FormeLigne.NumeroGestion(dossier.Gestion)}",
+            new TraceGeste("dossier", $"{(refus ? "le refus" : attente ? "la mise en attente" : "la réclamation")} de la {laquelle} du dossier {FormeLigne.NumeroGestion(dossier.Gestion)}",
                 demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null, new Dictionary<string, string>
                 {
                     ["Demande"] = demande.Numero, ["État"] = etat, ["Motif"] = $"{motif.Code} : {motif.Texte}", ["Événement attendu"] = TypeEvenementAttendu,
@@ -1405,7 +1413,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     ];
 
     /// <summary>La demande reçue de numéro <paramref name="numero"/>, verrouillée pour le geste ; null et le refus sinon.</summary>
-    private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct)
+    private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct, bool radiation = false, bool notification = false)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ID_AFFRE, d.DMND_DATE_CREATION, d.DMND_ETAT_DEMANDE, d.DMND_CODE_PROSS,
@@ -1414,10 +1422,12 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return (null, $"Aucune demande ne porte le numéro « {numero} » dans la base du greffe.");
         var code = FormeLigne.Texte(r, "DMND_CODE_PROSS");
-        if (!Processus.ContainsKey(code))
+        if (radiation && !Radiation.Processus.ContainsKey(code))
+            return (null, $"La demande {numero} est une formalité « {code} », pas une radiation sur demande ({string.Join(", ", Radiation.Processus.Keys)}).");
+        if (!radiation && !notification && !Processus.ContainsKey(code))
             return (null, $"La demande {numero} est une formalité « {code} », pas une modification de société commerciale principale (MB1) ni de société civile principale (MD1).");
         var etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
-        if (etat is "V" or "T") return (null, $"La demande {numero} est déjà validée : sa modification est inscrite.");
+        if (etat is "V" or "T") return (null, $"La demande {numero} est déjà validée : {(radiation ? "le dossier est radié" : "sa modification est inscrite")}.");
         if (etat == "O") return (null, $"La demande {numero} est refusée : elle ne se valide plus.");
         if (etat == "X") return (null, $"La demande {numero} est supprimée.");
         var liaison = FormeLigne.Texte(r, "DMND_NUM_LIAISON");
@@ -1444,6 +1454,10 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             return (null, gestion.Length > 0 ? DepotsRcsV2.Introuvable(gestion) : $"Le dossier {demande.IdDossier} de la demande {demande.Numero} est introuvable.");
         if (demande.IdDossier is { } porte && porte != dossier.Id)
             return (null, $"La demande {demande.Numero} porte un autre dossier : videz le numéro de gestion, ou saisissez celui de la demande.");
+        if (demande.Code == EcrivainFormaliteOffice.Ry) return (dossier, null);
+        if (Radiation.Processus.TryGetValue(demande.Code, out var radiation))
+            return radiation.Type == dossier.TypeRcs ? (dossier, null)
+                : (null, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} est de type « {dossier.TypeRcs} » : une {demande.Code} radie {radiation.Libelle} ({radiation.Type}).");
         var (type, libelle) = Processus[demande.Code];
         if (dossier.TypeRcs != type)
             return (null, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} est de type « {dossier.TypeRcs} » : une {demande.Code} modifie une {libelle} immatriculée à titre principal ({type}).");

@@ -12,7 +12,7 @@ using RigV3.Serveur.Socle.Editions;
 //   2. le document : la V3 fusionne son modele (base V3) avec SON XML et le contexte lu dans SA base ; le banc compare le texte visible, lu par le
 //      meme Word du poste, au document de RIG v2 de la meme demande, mot a mot.
 // Sans argument : chaque modele que FluxModelesHtml reprend pour ces processus (ligne « couvert » de editions.md) doit passer les deux.
-// « --processus » (ou « --processus=EDIT_EPI,EDIT_INS ») : toute la serie de editions.md de ces processus ; resultat par modele dans
+// « --processus » (ou « --processus=EDIT_EPI,LOT2_IP_PV_OPPO ») : toute la serie de editions.md de ces processus ; resultat par modele dans
 // %TEMP%\EditionsCheck\serie-processus.tsv (« couvert » : les deux egaux ; sinon l'ecart nomme).
 internal static partial class Programme
 {
@@ -77,7 +77,7 @@ internal static partial class Programme
     {
         // Les modeles de reference du lot 1 (ReferencesHtml) ont leur propre banc : ModelesHtmlAsync.
         var lignes = LignesProcessus().Where(l => !ReferencesHtml.Any(r => r.Modele == l.Modele)).ToList();
-        if (ArgumentProcessus!.Split('=', 2) is [_, var filtre]) lignes = [.. lignes.Where(l => filtre.Split(',').Contains(l.Processus, StringComparer.Ordinal))];
+        if (ArgumentProcessus!.Split('=', 2) is [_, var filtre]) lignes = [.. lignes.Where(l => filtre.Split(',').Intersect([l.Processus, l.Modele], StringComparer.Ordinal).Any())];
         Console.WriteLine($"Série : {lignes.Count} modèles des processus {string.Join(", ", ProcessusJudiciaires)} dans editions.md");
         using var word = new LecteurWord();
         var resultats = new List<(LigneProcessus Ligne, ResultatProcessus R)>();

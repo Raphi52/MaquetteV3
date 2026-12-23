@@ -121,6 +121,7 @@ public static class IndexDesLectures
         I("EVENEMENT_PROCEDURE", ["EVNPR_ID_PRCLL"], "IDX_EVNPR_ID_PRCLL", Judiciaire),                               // 1 678 740
         I("EVENEMENT_PROCEDURE", ["EVNPR_ID_INSTN"], "IDX_EVNPR_ID_INSTN", Judiciaire),
         I("VIDIGED_INDEX", ["VGIDX_ID_ENTITE"], "IDX_VGIDX_ID_ENTITE", Judiciaire),                                   // 270 821
+        I("DOSSIER_DEMANDE", ["DSSDM_VALEUR_SEQUENCEUR", "DSSDM_CODE_SEQUENCEUR"], "IDX_DSSDM_VALEUR_SEQUENCEUR_DSSDM_CODE_SEQUENCEUR", Judiciaire),
         I("PARTIE", ["PRT_ID_INSTN"], "IDX_PRT_ID_INSTN", Judiciaire),                                                // 1 047 798
         I("CREANCIER", ["CREND_ID_INSCR"], "IDX_CREND_ID_INSCR", Judiciaire),                                         // 261 761
 

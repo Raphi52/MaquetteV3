@@ -84,6 +84,10 @@ Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	DOSSIER_DEMANDE	1	95359899
 Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	FACTURE	1	95359899	
 Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	INSTANCE	1	95359899	
 Serveur/Socle/EcransGeneres/PiecesNumerisees.cs	GED_RIG	1	d00eac77	
+Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	DEMANDE	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
+Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	DEMANDE_EDITION	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
+Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	DOSSIER_DEMANDE	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
+Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	GED_RIG	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
 Serveur/Socle/Editions/CourriersNeufs.cs	ETABLISSEMENT	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris
 Serveur/Socle/Editions/CourriersNeufs.cs	INSTANCE	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris
 Serveur/Socle/Editions/CourriersNeufs.cs	MAQUETTE	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris
@@ -310,3 +314,26 @@ Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_CATEGORIE_BIEN	1	c87420cf	plan-9
 Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_INSCRIPTION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	WARRANT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	ZONE_NOTE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	COMMANDE_WEB	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	DEMANDE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	DEMANDE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	FILE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	INFO_DESTINATAIRE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	INSTANCE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	LIGNE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	TRAITEMENT_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffePlis.cs	DEMANDE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffePlis.cs	INFO_DESTINATAIRE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffePlis.cs	LIGNE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/EcransGeneres/EcrivainFormaliteOffice.cs	DEMANDE	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainFormaliteOffice.cs	ETABLISSEMENT	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainFormaliteOffice.cs	INSCRIT_PM	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	CODE_EVE_PRO	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	DEBITEUR_AUTRE	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	ETABLISSEMENT	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	EVENEMENT_PROCEDURE	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainMentionsOfficeTribunal.cs	PROCEDURE_COLLECTIVE	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	DEMANDE	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	ETABLISSEMENT	1	7c719a71	
+Serveur/Socle/EcransGeneres/EcrivainRadiationRcs.cs	INSCRIT_PP	1	7c719a71	
+Serveur/Socle/EcransGeneres/LecteurMentionsOfficeTribunal.cs	CODE_EVE_PRO	1	7c719a71	

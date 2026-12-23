@@ -65,7 +65,38 @@ internal static class FormaliteOfficeV2
 
     /// <summary>Ce qui varie d'une formalite d'office a l'autre (Demande.ParametreFormaliteOfficeRcs, Demande.cs:1186-1205).</summary>
     internal sealed record Parametres(int IdDemande, string CodeMention, IReadOnlyDictionary<string, string> Remplacements, string CodeProcessus,
-        string TypeInscription, bool InpiAEnvoyer, string CodeEvenement, DateTime DateEffet, bool EmissionEdi, Correspondance Correspondance);
+        string TypeInscription, bool InpiAEnvoyer, string CodeEvenement, DateTime DateEffet, bool EmissionEdi, Correspondance Correspondance)
+    {
+        /// <summary>Le texte de la mention, quand il n'est pas celui du code (une mention venue du tribunal, ou celui que l'agent a saisi).</summary>
+        public string? Texte { get; init; }
+
+        /// <summary>Le jugement d'une interdiction (MENTION_SPECIAL de RIG v2) : sa date et sa duree en mois.</summary>
+        public (DateTime Date, int? Mois)? Jugement { get; init; }
+
+        /// <summary>Une formalite du MOTEUR VB6 (EDI_MOF, EDI_ROF, MOF, ROF, RY : lignes de RIG_DEV du 24/03/2026), pas de RigMetier : ses dates sont
+        /// des JOURS, sans heure, et le signataire est le nom du greffe (R_CODEGREFFE_NOM_GREFFE, ULT_ADRCFE_MOF.cs), pas son libelle ecran.</summary>
+        public bool DuMoteur { get; init; }
+
+        /// <summary>Le texte de la mention recopie dans l'info CFE (ULT_R0TXTM_OBS), a la taille de sa colonne : 300 caracteres.</summary>
+        public bool TexteAuCfe { get; init; }
+
+        /// <summary>Le texte de l'evenement (EVNRC_TEXTE_EVENEMENT) et s'il est l'objet d'un depot, quand RIG v2 les pose.</summary>
+        public string? TexteEvenement { get; init; }
+        public bool ObjetDepot { get; init; }
+
+        /// <summary>Une notification deja recue : son action du registre et son arrivee, son numero de liaison ; null, la formalite les cree.</summary>
+        public (int Id, string Arrivee, DateTime Date)? Action { get; init; }
+        public string? Liaison { get; init; }
+
+        /// <summary>Une radiation SUR NOTIFICATION d'un autre greffe (RY, 687 sur 687 depuis 2025) : liasse « N », sans info CFE.</summary>
+        public bool SurNotification { get; init; }
+
+        /// <summary>Le passage n'a pas d'info CFE : une notification reçue (RY), l'immatriculation à l'ORIAS (MORIA : 33 sur 33 depuis 2025).</summary>
+        public bool SansInfoCfe { get; init; }
+
+        /// <summary>La date de mise a jour du passage CFE (PSSGC_DATE_MAJ), que posent MOF, ROF et RY saisis par un agent, pas EDI_MOF ni EDI_ROF.</summary>
+        public bool MajDuCfe { get; init; }
+    }
 
     /// <summary>Le dossier de la formalite : sa designation avec et sans civilite (DesignationShortAvecCivilite, DesignationSansCivilite).</summary>
     internal sealed record Dossier(int Id, string Numero, string TypeRcs, string AvecCivilite, string SansCivilite, bool PersonneMorale,
@@ -125,7 +156,7 @@ internal static class FormaliteOfficeV2
         return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "R_CODEMENTIO_TEXTE_PAR_DEFAUT") : null;
     }
 
-    private sealed record Greffe(string Libelle, Dictionary<string, object?> Adresse);
+    private sealed record Greffe(string Libelle, string Nom, Dictionary<string, object?> Adresse);
 
     /// <summary>Le greffe signataire : son libelle ecran et son adresse (AddInfoCfeSignataireGreffe : CreateAdresseBase des champs CODE_GREFFE).</summary>
     private static async Task<Greffe?> GreffeAsync(GesteEnCours geste, CancellationToken ct)
@@ -134,14 +165,15 @@ internal static class FormaliteOfficeV2
         var colonnes = await EditionsV2.ColonnesAsync(geste, "ref.Greffe", ct);
         string C(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
         await using var r = await geste.LireAsync($"""
-            SELECT Libelle, {C("NumeroVoie")}, {C("ComplementNumero")}, {C("TypeVoie")},
+            SELECT Libelle, {C("NomGreffe")}, {C("NumeroVoie")}, {C("ComplementNumero")}, {C("TypeVoie")},
                    {C("NomVoie")}, {C("CodePostal")}, {C("LocalitePostale")}, {C("Pays")},
                    {C("SuiteAdresse")}, {C("BoitePostale")}, {C("Cedex")}
             FROM ref.Greffe WHERE Code = @c
             """, ct, new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct)) return null;
         object? V(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
-        return new Greffe(FormeLigne.Texte(r, "Libelle"), new Dictionary<string, object?>
+        var libelle = FormeLigne.Texte(r, "Libelle");
+        return new Greffe(libelle, FormeLigne.Texte(r, "NomGreffe") is { Length: > 0 } nomGreffe ? nomGreffe : libelle, new Dictionary<string, object?>
         {
             ["NumeroVoie"] = V("NumeroVoie"), ["ComplementNumero"] = V("ComplementNumero"), ["TypeVoie"] = V("TypeVoie"),
             ["NomVoie"] = V("NomVoie"), ["CodePostal"] = V("CodePostal"), ["Localite"] = V("LocalitePostale"),
@@ -160,21 +192,28 @@ internal static class FormaliteOfficeV2
     /// </summary>
     internal static async Task<(Formalite? Formalite, string? Refus)> CreerAsync(GesteEnCours geste, Parametres p, Dossier d, CancellationToken ct)
     {
-        var texte = await TexteParDefautAsync(geste, p.CodeMention, ct) ?? "";
+        var texte = p.Texte ?? await TexteParDefautAsync(geste, p.CodeMention, ct) ?? "";
         foreach (var (jeton, valeur) in p.Remplacements) texte = texte.Replace(jeton, valeur, StringComparison.Ordinal);
         var greffe = await GreffeAsync(geste, ct);
         if (greffe is null) return (null, "Le greffe signataire de la formalité d'office est introuvable (CODE_GREFFE) : rien n'est enregistré.");
 
         // Les numeros : arrivee (RA1), chrono de l'inscription (file du dossier), liaison du passage CFE (LIAI).
         var maintenant = geste.Maintenant;
-        var (arrivee, r1) = await CreationV2.NumeroAsync(geste, "RA1", maintenant.Year, ct);
+        var date = p.DuMoteur ? maintenant.Date : maintenant;
+        var signataire = p.DuMoteur ? greffe.Nom : greffe.Libelle;
+        var (arrivee, r1) = p.Action is { } recue ? (recue.Arrivee, null) : await CreationV2.NumeroAsync(geste, "RA1", maintenant.Year, ct);
         if (arrivee is null) return (null, r1);
         var (chrono, r2) = await CreationV2.NumeroAsync(geste, TypeNumeroMetier(d.TypeRcs), maintenant.Year, ct);
         if (chrono is null) return (null, r2);
-        if (await RelancesRsurv.Scalaire(geste, NumerosSpeciaux.CodeLiaisonSql, ct) is not string { Length: > 0 } codeLiaison)
-            return (null, NumerosSpeciaux.SansCodeLiaison.Message);
-        var liaison = NumerosSpeciaux.FinirLiaison(await geste.AttribuerNumeroAsync(new DemandeNumero("LIAI", CodeGreffe: codeLiaison), ct));
-        if (liaison.Numero is null) return (null, liaison.Message);
+        var numeroLiaison = p.Liaison;
+        if (string.IsNullOrEmpty(numeroLiaison))
+        {
+            if (await RelancesRsurv.Scalaire(geste, NumerosSpeciaux.CodeLiaisonSql, ct) is not string { Length: > 0 } codeLiaison)
+                return (null, NumerosSpeciaux.SansCodeLiaison.Message);
+            var liaison = NumerosSpeciaux.FinirLiaison(await geste.AttribuerNumeroAsync(new DemandeNumero("LIAI", CodeGreffe: codeLiaison), ct));
+            if (liaison.Numero is null) return (null, liaison.Message);
+            numeroLiaison = liaison.Numero;
+        }
 
         var inscription = new Dictionary<string, object?>
         {
@@ -185,38 +224,48 @@ internal static class FormaliteOfficeV2
         var idInscription = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", await PresentesAsync(geste, "rcs.InscriptionRegistre", inscription, ct), ct);
 
         // L'info CFE : le greffe signataire et son adresse ; la correspondance.
-        var adresseGreffe = await geste.InsererAsync("rcs.Adresse", "Id", greffe.Adresse, ct);
+        int? adresseGreffe = p.SurNotification || p.SansInfoCfe ? null : await geste.InsererAsync("rcs.Adresse", "Id", greffe.Adresse, ct);
         string correspondance;
         int? adresseCorrespondance;
-        if (p.Correspondance == Correspondance.Greffe) (correspondance, adresseCorrespondance) = (greffe.Libelle, adresseGreffe);
+        if (p.Correspondance == Correspondance.Greffe) (correspondance, adresseCorrespondance) = (signataire, adresseGreffe);
         else
         {
             correspondance = d.AvecCivilite.Length > 100 ? d.AvecCivilite[..100] : d.AvecCivilite;
             adresseCorrespondance = await DestinataireDossierV2.AdresseReferentAsync(geste, d.Id, ct);
         }
-        var idInfo = await geste.InsererAsync("v2.INFO_CFE", "INFCF_ID_INFCF", await PresentesAsync(geste, "v2.INFO_CFE", new Dictionary<string, object?>
+        int? idInfo = p.SurNotification || p.SansInfoCfe ? null : await geste.InsererAsync("v2.INFO_CFE", "INFCF_ID_INFCF", await PresentesAsync(geste, "v2.INFO_CFE", new Dictionary<string, object?>
         {
-            ["INFCF_SIGNATAIRE"] = greffe.Libelle.Length > 120 ? greffe.Libelle[..120] : greffe.Libelle, ["INFCF_DATE_SIGNATURE"] = maintenant,
+            ["INFCF_SIGNATAIRE"] = signataire.Length > 120 ? signataire[..120] : signataire, ["INFCF_DATE_SIGNATURE"] = date,
+            ["INFCF_OBSERV_DECLARANT"] = !p.TexteAuCfe ? null : texte.Length > 300 ? texte[..300] : texte,
             ["INFCF_ID_ADRBS_SIGNATAIRE"] = adresseGreffe, ["INFCF_DENOMINATION_CORRESPONDANCE"] = correspondance,
             ["INFCF_ID_ADRBS_CORRESPONDANCE"] = adresseCorrespondance, ["INFCF_SIGNAL_INCOMPLET"] = true, ["INFCF_NON_DIFFUSION_PUBLIC"] = false,
         }, ct), ct);
         var idPassage = await geste.InsererAsync("v2.PASSAGE_CFE", "PSSGC_ID_PSSCF", await PresentesAsync(geste, "v2.PASSAGE_CFE", new Dictionary<string, object?>
         {
-            ["PSSGC_ID_INFCF"] = idInfo, ["PSSGC_CFE"] = "G", ["PSSGC_ETAT_CFE"] = "0", ["PSSGC_NUM_LIAISON"] = liaison.Numero, ["PSSGC_DATE_CFE"] = maintenant,
-            ["PSSGC_TYPE_LIASSE_CFE"] = "O", ["PSSGC_EMISSION_EDI"] = p.EmissionEdi, ["PSSGC_DIRECT"] = false, ["PSSGC_RM"] = false, ["PSSGC_CCI"] = false,
-            ["PSSGC_CA"] = false, ["PSSGC_IS_DEMAT"] = false,
+            ["PSSGC_ID_INFCF"] = idInfo, ["PSSGC_CFE"] = "G", ["PSSGC_ETAT_CFE"] = "0", ["PSSGC_NUM_LIAISON"] = numeroLiaison, ["PSSGC_DATE_CFE"] = p.Action?.Date ?? date,
+            ["PSSGC_TYPE_LIASSE_CFE"] = p.SurNotification ? "N" : "O", ["PSSGC_DATE_MAJ"] = p.MajDuCfe ? date : null, ["PSSGC_EMISSION_EDI"] = p.EmissionEdi, ["PSSGC_DIRECT"] = false, ["PSSGC_RM"] = false, ["PSSGC_CCI"] = false,
+            ["PSSGC_CA"] = false, ["PSSGC_IS_DEMAT"] = p.SurNotification && p.Action is not null,
         }, ct), ct);
 
-        var idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
+        int idAction;
+        if (p.Action is { } existante)
+        {
+            idAction = existante.Id;
+            await geste.EcrireAsync("UPDATE rcs.Action SET IdDossier = @d, IdInscriptionRegistre = @i, IdPassageCfe = @p, EtatAction = '2' WHERE Id = @id", ct,
+                new SqlParameter("@d", d.Id), new SqlParameter("@i", idInscription), new SqlParameter("@p", idPassage), new SqlParameter("@id", idAction));
+        }
+        else idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
         {
             ["IdDossier"] = d.Id, ["IdInscriptionRegistre"] = idInscription, ["IdPassageCfe"] = idPassage, ["NumeroArrivee"] = arrivee,
-            ["DateArrivee"] = maintenant, ["CodeProcessus"] = p.CodeProcessus, ["EtatAction"] = "2",
+            ["DateArrivee"] = date, ["CodeProcessus"] = p.CodeProcessus, ["EtatAction"] = "2",
         }, ct);
-        var idEvenement = await geste.InsererAsync("rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
+        var evenement = new Dictionary<string, object?>
         {
             ["IdAction"] = idAction, ["Ordre"] = (short)1, ["TypeEvenement"] = p.CodeEvenement, ["DateEffet"] = p.DateEffet,
-            ["EstObjetDepot"] = false,
-        }, ct);
+            ["EstObjetDepot"] = p.ObjetDepot,
+        };
+        if (p.TexteEvenement is not null) evenement["Texte"] = p.TexteEvenement;
+        var idEvenement = await geste.InsererAsync("rcs.EvenementRegistre", "Id", evenement, ct);
 
         // La mention et son texte, au rang suivant du dossier.
         var rang = Convert.ToInt16(await RelancesRsurv.Scalaire(geste, "SELECT ISNULL(MAX(Ordre), 0) FROM rcs.Mention WHERE IdDossier = @d",
@@ -224,14 +273,24 @@ internal static class FormaliteOfficeV2
         var idMention = await geste.InsererAsync("rcs.Mention", "Id", await PresentesAsync(geste, "rcs.Mention", new Dictionary<string, object?>
         {
             ["IdDossier"] = d.Id, ["IdAction"] = idAction, ["EstDiffusable"] = true,
-            ["EstDiffusableHistorique"] = true, ["Ordre"] = (short)(rang + 1), ["DateMention"] = maintenant, ["TypeMention"] = p.CodeMention,
+            ["EstDiffusableHistorique"] = true, ["Ordre"] = (short)(rang + 1), ["DateMention"] = date, ["TypeMention"] = p.CodeMention,
             ["NumeroMention"] = chrono, ["EstArticle60AEnvoyer"] = true, ["Texte"] = texte,
+            ["DateJugement"] = p.Jugement?.Date, ["DureeInterdiction"] = p.Jugement?.Mois,
         }, ct), ct);
 
         // La demande porte l'action et le numero de liaison.
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_ACTRC = @a, DMND_NUM_LIAISON = @l WHERE DMND_ID_DMND = @id", ct,
-            new SqlParameter("@a", idAction), new SqlParameter("@l", liaison.Numero), new SqlParameter("@id", p.IdDemande));
-        return (new Formalite(idAction, arrivee, idInscription, chrono, idMention, idEvenement, idPassage, liaison.Numero, texte), null);
+            new SqlParameter("@a", idAction), new SqlParameter("@l", numeroLiaison), new SqlParameter("@id", p.IdDemande));
+        return (new Formalite(idAction, arrivee, idInscription, chrono, idMention, idEvenement, idPassage, numeroLiaison, texte), null);
+    }
+
+    /// <summary>« Les numeros » de la demande d'une formalite du moteur VB6 : son numero chronologique suivi d'un tiret (« F26/009870- »).</summary>
+    internal static async Task NumerosDeLaDemandeAsync(GesteEnCours geste, int idDemande, string chrono, CancellationToken ct, string? depot = null)
+    {
+        // La date de modification : le déclencheur T_DEMANDE_VALIDATION de RIG v2 la pose à chaque validation (GestesDemande.cs) ; la base V3 ne l'a pas.
+        var datee = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_DATE_MODIFICATION", ct);
+        await geste.EcrireAsync($"UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LEFT(@n, 128){(datee ? ", DMND_DATE_MODIFICATION = @m" : "")} WHERE DMND_ID_DMND = @id", ct,
+            new SqlParameter("@n", $"{chrono}-{depot}"), new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", idDemande));
     }
 
     /// <summary>Les valeurs dont la table du greffe porte la colonne (une base de banc n'en a qu'une partie).</summary>
@@ -435,7 +494,7 @@ internal static class FormaliteOfficeV2
 
     /// <summary>DossierRCS.DeterminerCategorieEtablissementCfe (:1127-1141) : siege etranger « PEF » ; dossier secondaire « EP » pour un ESM,
     /// sinon « ES » ; l'etablissement principal (meme adresse que le premier EPP/EPM/ESM/APA du dossier) « SEP » ; sinon « S ».</summary>
-    private static async Task<string> CategorieCfeAsync(GesteEnCours geste, Dossier d, DestinataireDossierV2.Referent referent, CancellationToken ct)
+    internal static async Task<string> CategorieCfeAsync(GesteEnCours geste, Dossier d, DestinataireDossierV2.Referent referent, CancellationToken ct)
     {
         if (referent.SiegeEtranger) return "PEF";
         var type = await RelancesRsurv.Scalaire(geste, "SELECT ETBLS_TYPE_ADRESSE FROM v2.ETABLISSEMENT WHERE ETBLS_ID_ETBLS = @id", ct,

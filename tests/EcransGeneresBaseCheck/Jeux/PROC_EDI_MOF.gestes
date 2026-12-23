@@ -1,0 +1,20 @@
+# Les refus de « Mentions d'office du tribunal » (EcrivainMentionsOfficeTribunal) : rien d'écrit. Leurs jumeaux inscrits : Apres/PROC_EDI_MOF.gestes.
+geste: Agir Inscrire au registre
+ids:
+resultat: refuse
+message: Cochez au moins une mention à inscrire au registre.
+---
+# Une date d'effet à venir (EDIMOF_DATE_EFFET <= maintenant, EdiMofRofPcEdiSortant.cs) et un évènement supprimé : elles n'attendent pas.
+geste: Agir Inscrire au registre
+ids: 9120004,9120006
+resultat: refuse
+erreur: ligne 9120004 = Cette mention n'attend plus : elle est déjà inscrite, son évènement est supprimé, ou sa date d'effet n'est pas arrivée.
+erreur: ligne 9120006 = Cette mention n'attend plus : elle est déjà inscrite, son évènement est supprimé, ou sa date d'effet n'est pas arrivée.
+---
+# Les contrôles de MofRofIntegrationMetier.Integrer : dossier introuvable, dossier hors de la procédure, évènement déjà inscrit pour CE dossier.
+geste: Agir Inscrire au registre
+ids: 9120005,9120007,9120008
+resultat: refuse
+erreur: ligne 9120007 = Dossier RCS introuvable pour le numéro de gestion « 1900B00000 ».
+erreur: ligne 9120005 = Le dossier 2021 A 91202 n'appartient pas à la procédure 2026RJ9121 de l'évènement.
+erreur: ligne 9120008 = Mention d'office déjà inscrite au dossier 2021 A 91202 pour cet évènement.

@@ -202,6 +202,11 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_IMMATAC: 'poignee-de-main',
   PROC_RCS_RAPP: 'echange',
   PROC_RETIQ1: 'etiquettes',
+  // Surveillances : radiations et mentions (lot 9 du plan-9ec7f16d)
+  PROC_RADIATION: 'boutique',
+  PROC_ROF: 'feuille-barree',
+  PROC_MOF: 'crayon-ligne',
+  PROC_EDI_MOF: 'balance',
   // DCA
   PROC_DCA: 'calculatrice',
   PROC_DCA_RELANCE: 'cloche',

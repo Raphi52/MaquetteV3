@@ -40,9 +40,10 @@ internal static class ControleValeurs
     /// <summary>Un ecart trouve : le controle, une valeur V2, une valeur V3, le detail.</summary>
     internal delegate void Signaler(string controle, string? valeurV2, string? valeurV3, string detail);
 
-    /// <summary>Compare les valeurs d'une regle ; rend le nombre de controles (un par colonne reprise).</summary>
+    /// <summary>Compare les valeurs d'une regle ; rend le nombre de controles (un par colonne reprise). <paramref name="ajoutees"/> : seulement les lignes que la V3
+    /// ne connaissait pas (<see cref="LignesEnPlace.HorsControle"/>, pose sur les deux connexions).</summary>
     public static async Task<int> ControlerAsync(SqlConnection v2, SqlConnection v3, SqlTransaction? tx, RegleImport regle, IReadOnlyList<RegleImport> toutes,
-        IReadOnlyDictionary<string, TableV3> catalogue, IReadOnlyDictionary<string, ColonneV2> colonnesV2, Signaler ecart, CancellationToken ct)
+        IReadOnlyDictionary<string, TableV3> catalogue, IReadOnlyDictionary<string, ColonneV2> colonnesV2, bool ajoutees, Signaler ecart, CancellationToken ct)
     {
         var o = regle.Table.Origine!;
         var t = catalogue[regle.Table.Cible];
@@ -65,6 +66,10 @@ internal static class ControleValeurs
                 valeurV3 = $"{p}.{catalogue[cle.Visee].SqlReprise}";
                 typeV3 = catalogue[cle.Visee].Reprise!;
             }
+            else if (cible.Identite && t.AIdV2 && o.Cles.Count == 1 && string.Equals(c.V2, o.Cles[0], StringComparison.OrdinalIgnoreCase))
+                // Le numero V2 qu'une ligne creee dans la V3 a pris : la ligne importee en a recu un neuf (MoteurImport), sa cle V2 reste dans IdV2. Pas un ecart.
+                valeurV3 = $"CASE WHEN {valeurV3} <> e.[IdV2] AND EXISTS (SELECT 1 FROM {t.NomSql} AS pris WHERE pris.{SqlNom.Q(cible.Nom)} = e.[IdV2] AND (pris.[IdV2] IS NULL" +
+                           $"{(regle.Table.TableV2 is null ? "" : " OR pris.TableV2 <> e.TableV2")})) THEN e.[IdV2] ELSE {valeurV3} END";
             var reunions = lien is null ? null : LiensReunis(lien, t, toutes);
             var typeV2 = c.Conversion is null && c.V2.Length > 0 ? colonnesV2[c.V2] : null;
             string FormeDe(string colonneV2)
@@ -84,9 +89,9 @@ internal static class ControleValeurs
 
         string Lignes(string cle, IEnumerable<string> formes, string de, string ou)
             => $"SELECT {(cleEntiere ? $"CAST({cle} AS bigint)" : $"CAST({cle} AS nvarchar(400))")} AS k{string.Concat(formes.Select((f, i) => $", {f} AS c{i}"))} FROM {de} WHERE {ou}";
-        var lignesV2 = Lignes(o.ExpressionCle, comparees.Select(c => c.FormeV2), o.De, o.Ecrites);
+        var lignesV2 = Lignes(o.ExpressionCle, comparees.Select(c => c.FormeV2), o.De, o.Ecrites + (ajoutees ? LignesEnPlace.HorsControle(o.ExpressionCle) : ""));
         var lignesV3 = Lignes("e." + t.SqlReprise, comparees.Select(c => c.FormeV3), $"{t.NomSql} AS e{string.Concat(jointures)}",
-                              t.Importees(regle.Table.TableV2 is not null, "e."));
+                              t.Importees(regle.Table.TableV2 is not null, "e.") + (ajoutees ? LignesEnPlace.HorsControle("e." + t.SqlReprise) : ""));
         var tranche = cleEntiere ? $"s.k / {ParTranche}" : $"ABS(CAST(SUBSTRING(HASHBYTES('SHA2_256', s.k), 1, 4) AS int) % {PartsTexte})";
 
         // 1. Une empreinte par tranche. Le premier terme est nvarchar(max) : sans lui, SQL Server couperait la ligne a 4 000 caracteres. Chaque valeur

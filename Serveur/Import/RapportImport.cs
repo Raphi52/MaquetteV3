@@ -3,7 +3,16 @@ using System.Text;
 namespace RigV3.Serveur.Import;
 
 /// <summary>Une table neuve ecrite (ou relue, en controle seul : Lues = Ecrites = ses lignes importees).</summary>
-public sealed record TableImportee(string Domaine, string TableV3, long Lues, long Ecrites, long Rejetees, long DureeMs);
+public sealed record TableImportee(string Domaine, string TableV3, long Lues, long Ecrites, long Rejetees, long DureeMs)
+{
+    /// <summary>Les lignes V2 que la V3 connaissait deja : ni reecrites, ni controlees (<see cref="LignesEnPlace"/>).</summary>
+    public long DejaLa { get; init; }
+
+    /// <summary>Les lignes V2 qui visent une ligne supprimee dans la V3 : elles n'entrent pas.</summary>
+    public long Ecartees { get; init; }
+
+    internal string EnClair => (DejaLa > 0 ? $"{DejaLa} deja la, " : "") + $"{Ecrites} ecrites, {Rejetees} rejetees" + (Ecartees > 0 ? $", {Ecartees} ecartee(s) : {LignesEnPlace.Suit}" : "");
+}
 
 /// <summary>Une ligne V2 non ecrite, et pourquoi.</summary>
 public sealed record Rejet(string TableV3, string? IdV2, string Motif);
@@ -49,7 +58,7 @@ public sealed record RapportImport(
             s.AppendLine($"Domaine {d.Domaine} : {d.Etat}{(d.Motif is null ? "" : $" — {d.Motif}")}");
             foreach (var t in Tables.Where(t => t.Domaine == d.Domaine))
                 s.AppendLine(Mode == "Import"
-                    ? $"  {t.TableV3,-36} {t.Lues,10} lues {t.Ecrites,10} ecrites {t.Rejetees,8} rejetees {t.DureeMs,8} ms"
+                    ? $"  {t.TableV3,-36} {t.Lues,10} lues {t.Ecrites,10} ecrites {t.Rejetees,8} rejetees {t.DureeMs,8} ms{(t.DejaLa > 0 ? $" ({t.DejaLa} deja la)" : "")}"
                     : $"  {t.TableV3,-36} {t.Ecrites,10} lignes importees");
             if (d.Controles > 0)
                 s.AppendLine($"  controles : {d.Controles}, ecarts : {Ecarts.Count(e => e.Domaine == d.Domaine)}");

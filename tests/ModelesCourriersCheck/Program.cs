@@ -89,6 +89,13 @@ Console.WriteLine("--- Le texte d'un modele");
     Exiger(ModelesCourriers.ReperesEntiers("{~ a ~{¤ b ¤[c]¤}~}") && !ModelesCourriers.ReperesEntiers("{~ a ~{¤ b ¤[c]~}") && !ModelesCourriers.ReperesEntiers("[c]¤}~}"),
         "un passage repete sans son debut ou sans sa fin se voit");
     Exiger(ModelesCourriers.EnAnsi("1500 € l’été → 👍") == "1500 € l’été &#8594; &#128077;", "un caractere hors de l'encodage des modeles devient son entite");
+    // La casse et les blancs d'un champ (LOT2_IP_PV_OPPO, « [adresse] » pour « Adresse », 23/12/2026) : lus quand RIG v2 imprime le modele avec Word, a la lettre pres sinon.
+    var donnees = new System.Xml.XmlDocument();
+    donnees.LoadXml("<E><ETAPE LIBELLE='Partie'><OPERATION LIBELLE='Partie'><ULT LIBELLE='Adresse' VALEUR='1 rue du Banc'/><ULT LIBELLE='nom' VALEUR='BANC'/></OPERATION></ETAPE></E>");
+    const string Champs = "{~ Partie ~{¤ Partie ¤[nom], [adresse], [ A_dresse ], [inconnu]¤}~}";
+    var (strict, souple) = (MoteurModelesHtml.Fusionner(Champs, donnees), MoteurModelesHtml.Fusionner(Champs, donnees, souple: true));
+    Exiger(strict == "BANC, , , " && souple == "BANC, 1 rue du Banc, 1 rue du Banc, ",
+        $"un champ ecrit autrement que la donnee s'imprime dans un modele que RIG v2 imprime avec Word, reste vide sinon ; un champ inconnu reste vide (« {strict} » ; « {souple} »)");
 }
 
 // ================================================================== 2. LE SERVEUR, SUR DES BASES JETABLES
@@ -140,7 +147,8 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
     await Executer(v3.Connexion, "IF SCHEMA_ID(N'v2') IS NULL EXEC (N'CREATE SCHEMA v2');");
     await Executer(v3.Connexion, """
         CREATE TABLE v2.GED_RIG (GDRG_NUM_DOCUMENT varchar(40) NOT NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_FICHIER varbinary(max) NULL);
-        CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(40) NOT NULL, MQTT_TYPE_MAQUETTE varchar(20) NULL, MQTT_LIBELLE varchar(100) NULL, MQTT_NUM_DOCUMENT varchar(40) NULL);
+        CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(40) NOT NULL, MQTT_TYPE_MAQUETTE varchar(20) NULL, MQTT_LIBELLE varchar(100) NULL, MQTT_NUM_DOCUMENT varchar(40) NULL,
+            MQTT_USE_DOCX bit NOT NULL DEFAULT 0);
         CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL, DMND_NUM_DEMANDE varchar(20) NULL, DMND_INTERROMPU nvarchar(max) NULL);
         CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL, DMNED_ID_DMND int NULL, DMNED_CODE_MAQUETTE varchar(40) NULL, DMNED_CODE_PROCESSUS varchar(40) NULL,
             DMNED_CODE_ENTITE_SOURCE varchar(40) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL, DMNED_PARAMETRE_GENERATION nvarchar(max) NULL,
@@ -153,7 +161,7 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
             PRMED_TELEPHONE varchar(40) NULL, PRMED_TELECOPIE varchar(40) NULL);
         INSERT INTO v2.PARAM_EDITIONS (PRMED_VILLE_MIN, PRMED_VILLE_MAJ) VALUES ('Villebanc', 'VILLEBANC');
         CREATE TABLE v2.ELEMENT_FUSION (ELMFS_ID_ELMFS int NOT NULL, ELMFS_REFERENCE varchar(40) NOT NULL, ELMFS_VERSION varchar(20) NULL, ELMFS_PAR_DEFAUT bit NULL, ELMFS_NUM_DOCUMENT varchar(40) NULL);
-        INSERT INTO v2.MAQUETTE VALUES ('BANC_RELANCE', 'RIG', 'Relance du banc', 'D1'), ('BANC_RAPPEL', 'RIG', 'Rappel du banc', 'D2'), ('BANC_AUTRE', 'RIG', 'Autre courrier', 'D3'),
+        INSERT INTO v2.MAQUETTE (MQTT_CODE_MAQUETTE, MQTT_TYPE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT) VALUES ('BANC_RELANCE', 'RIG', 'Relance du banc', 'D1'), ('BANC_RAPPEL', 'RIG', 'Rappel du banc', 'D2'), ('BANC_AUTRE', 'RIG', 'Autre courrier', 'D3'),
             ('BANC_ILLISIBLE', 'RIG', 'Modèle sans texte', 'D4'), ('BANC_WORD', 'WORD', 'Pas un modèle RIG', 'D1');
         INSERT INTO v2.GED_RIG VALUES ('D1', 'maquette.html', @m1), ('D2', 'maquette.html', @m2), ('D3', 'maquette.html', @m3), ('D4', 'maquette.doc', 0x0102), ('SC', 'sceau.gif', @gif), ('FX', 'flux.xml', @flux);
         INSERT INTO v2.ELEMENT_FUSION VALUES (1, 'SCEAU', '', 1, 'SC');
