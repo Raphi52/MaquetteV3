@@ -830,30 +830,14 @@ internal static class FacturationV2
     // siege n'a pas d'adresse (OPE_FACTU_RCS.cs:309-330 : l'agent saisit l'abrege) » : il est propose ici.
     private static async Task<ClientChoisi?> PremierDirigeantAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite, CancellationToken ct)
     {
-        var g = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT", ct);
-        var colonne = entite.EstDossier ? "DRGNT_ID_DSRCS" : "DRGNT_ID_NINSC";
-        if (!g.Contains(colonne) || !g.Contains("DRGNT_ID_ADRBS")) return null;
-        var pp = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PP", ct);
-        var pm = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PM", ct);
-        var avecPp = pp.Contains("DRGPP_ID_DRGNT") && pp.Contains("DRGPP_PATRONYME");
-        var avecPm = pm.Contains("DRGPM_ID_DRGNT") && pm.Contains("DRGPM_DENOMINATION_USAGE");
-        string Pp(string colonne) => avecPp && pp.Contains(colonne) ? $"p.{colonne}" : "NULL";
         string civilite, nom;
         string? prenom;
         int idAdresse;
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) g.DRGNT_ID_ADRBS,
-                   CONVERT(bit, {(avecPp ? "CASE WHEN p.DRGPP_ID_DRGNT IS NULL THEN 0 ELSE 1 END" : "0")}) AS Pp,
-                   ISNULL(RTRIM({Pp("DRGPP_CIVILITE")}), '') AS Civilite,
-                   RTRIM(ISNULL({Pp("DRGPP_NOM_USAGE")}, {Pp("DRGPP_PATRONYME")})) AS Nom,
-                   RTRIM(ISNULL({Pp("DRGPP_PRENOM_USAGE")}, {Pp("DRGPP_PRENOMS_ETAT_CIVIL")})) AS Prenom,
-                   {(avecPm ? "RTRIM(m.DRGPM_DENOMINATION_USAGE)" : "NULL")} AS Denomination
-            FROM v2.DIRIGEANT AS g
-            {(avecPp ? "LEFT JOIN v2.DIRIGEANT_PP AS p ON p.DRGPP_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
-            {(avecPm ? "LEFT JOIN v2.DIRIGEANT_PM AS m ON m.DRGPM_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
-            WHERE g.{colonne} = @e{(g.Contains("DRGNT_SUPPRIME") ? " AND ISNULL(g.DRGNT_SUPPRIME, 0) = 0" : "")}
-            ORDER BY {(g.Contains("DRGNT_NUM_ORDRE") ? "g.DRGNT_NUM_ORDRE, " : "")}g.DRGNT_ID_DRGNT
-            """, ct, new SqlParameter("@e", entite.Id)))
+            SELECT TOP (1) g.IdAdresse, g.EstPhysique, ISNULL(RTRIM(g.Civilite), '') AS Civilite, RTRIM(ISNULL(g.NomUsage, g.Patronyme)) AS Nom, RTRIM(ISNULL(g.Prenom, g.Prenoms)) AS Prenom,
+                   RTRIM(g.Denomination) AS Denomination
+            FROM rcs.DirigeantNomme AS g WHERE g.IdDossier = @e AND g.EstSupprime = 0 ORDER BY g.Ordre, g.Id
+            """, ct, new SqlParameter("@e", entite.IdDossier)))
         {
             if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return null;
             idAdresse = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
@@ -937,7 +921,7 @@ internal static class FacturationV2
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) ISNULL(RTRIM(e.Civilite), ''), RTRIM(e.Denomination), RTRIM(e.Patronyme), RTRIM(e.Prenom), e.IdAdresse
             FROM rcs.Identite AS e
-            WHERE e.Id = {(entite.EstDossier ? "(SELECT d.IdIdentite FROM rcs.Dossier AS d WHERE d.Id = @e)" : "(SELECT n.NINSC_ID_RPRTR FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @e)")}
+            WHERE e.Id = {(entite.EstDossier ? "(SELECT d.IdIdentite FROM rcs.Dossier AS d WHERE d.Id = @e)" : "(SELECT n.IdIdentite FROM rcs.NonInscrit AS n WHERE n.Id = @e)")}
             """, ct, new SqlParameter("@e", entite.Id)))
         {
             if (!await r.ReadAsync(ct) || r.IsDBNull(4)) return null;
@@ -1811,7 +1795,7 @@ internal static class FacturationV2
         CancellationToken ct)
     {
         var condition = dossier is not null ? "e.Id = (SELECT d.IdIdentite FROM rcs.Dossier AS d WHERE d.Id = @x)"
-            : nonInscrit is not null ? "e.Id = (SELECT n.NINSC_ID_RPRTR FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @x)"
+            : nonInscrit is not null ? "e.Id = (SELECT n.IdIdentite FROM rcs.NonInscrit AS n WHERE n.Id = @x)"
             : entreprise is not null ? "e.Id = @x" : null;
         if (condition is null) return null;
         await using var r = await geste.LireAsync($"""

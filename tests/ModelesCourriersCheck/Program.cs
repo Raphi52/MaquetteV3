@@ -167,8 +167,6 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
         INSERT INTO v2.ELEMENT_FUSION VALUES (1, 'SCEAU', '', 1, 'SC');
         -- Un dossier du registre, pour remplir un courrier cree dans l'application.
         CREATE TABLE v2.FACTURE (FACTU_NUM_DEMANDE varchar(20) NULL, FACTU_NUMERO_FACTURE varchar(20) NULL);
-        CREATE TABLE v2.INSCRIT_PM (INSPM_ID_INSPM int NOT NULL, INSPM_ID_DSRCS int NULL, INSPM_DENOMINATION_USAGE varchar(200) NULL, INSPM_FORME_JURIDIQUE_UTI varchar(10) NULL);
-        CREATE TABLE v2.INSCRIT_PP (INSPP_ID_INSPP int NOT NULL, INSPP_ID_DSRCS int NULL, INSPP_PATRONYME varchar(80) NULL, INSPP_PRENOMS_ETAT_CIVIL varchar(80) NULL, INSPP_CIVILITE varchar(8) NULL);
         CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL, ETBLS_ID_DSRCS int NULL, ETBLS_ID_ADRBS int NULL, ETBLS_TYPE_ADRESSE varchar(8) NULL, ETBLS_SUPPRIME bit NOT NULL);
         INSERT INTO v2.DEMANDE VALUES (10, 'D2612200001', NULL);
         INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_CODE_PROCESSUS, DMNED_DESIGNATION_DESTINATAIRE, DMNED_DATE_CREATION, DMNED_DATE_PRE_GENERATION,
@@ -364,7 +362,6 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
 
     async Task Dossiers() => await Executer(v3.Connexion, """
         INSERT INTO ref.Civilite (Code, Libelle, LibelleDeveloppe, PolitesseSimple) SELECT 'ND', 'ND', N'Madame, Monsieur', N'Salutations.' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'ND');
-        INSERT INTO v2.INSCRIT_PM VALUES (1, 70, 'SOCIÉTÉ DU BANC', NULL), (2, 71, 'GARAGE DU BANC', NULL);
         SET IDENTITY_INSERT rcs.Personne ON;
         INSERT INTO rcs.Personne (Id, Nature) VALUES (7, 'Morale'), (8, 'Morale');
         SET IDENTITY_INSERT rcs.Personne OFF;
@@ -377,6 +374,7 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
         INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ModifieLe, EtatDossier) VALUES
             (70, 7, 'B1', '2024B00070', '552100554', '2024-01-10', 'C', '2024-01-10', '1'), (71, 8, 'B1', '2025B00071', '552100562', '2024-01-10', 'C', '2024-01-10', '1');
         SET IDENTITY_INSERT rcs.Dossier OFF;
+        INSERT INTO rcs.DossierMorale (IdDossier, IdIdentite) VALUES (70, 7), (71, 8);
         """);
 }
 

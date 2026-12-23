@@ -54,8 +54,8 @@ internal sealed class TablesExtrait
     public required IReadOnlyDictionary<int, Rangee> Adresses { get; init; }
     public required ILookup<string, Rangee> Communes { get; init; }
 
-    public bool Morale => Dossier.N("INSPM_ID_INSPM") is not null;
-    public bool Physique => Dossier.N("INSPP_ID_INSPP") is not null;
+    public bool Morale => Dossier.N("IdInscritMoral") is not null;
+    public bool Physique => Dossier.N("IdInscritPhysique") is not null;
 
     /// <summary>Un établissement sans greffe, ou du greffe qui tient les adresses de cette base (CODE_GREFFE.isRessort).</summary>
     public bool DansLeRessort(Rangee e) => e.T("Greffe").Length == 0 || e.T("Greffe") == Greffe.T("Ressort");
@@ -121,7 +121,7 @@ internal sealed class TablesExtrait
 /// les mêmes lignes, une fois chacune. « IS NOT NULL » devant une liste n'écarte rien (IN ne retient jamais NULL), mais il le dit à SQL
 /// Server : sans lui, une colonne presque toujours vide (ENTRG_ID_ANACT, MTFND_ID_ANACT) lui faisait compter 12 000 lignes par branche,
 /// et il parcourait toute la table au lieu d'y chercher (2 592 pages lues contre 80). v2.LOI_1956 et v2.ACTIVITE_CONDITIONS_EXERCICE
-/// (moins de 6 000 lignes, sans index) gardent le OR, comme v2.SITUATION_MATRIMO, dont la seconde condition (= @inscrit) se cherche.
+/// (moins de 6 000 lignes, sans index) gardent le OR, comme rcs.SituationMatrimoniale, dont la seconde condition (= @commercant) se cherche.
 /// </summary>
 internal static class LectureExtraitKbis
 {
@@ -168,48 +168,42 @@ internal static class LectureExtraitKbis
         WHERE g.Code = @greffe
         """;
 
+    // Le pouvoir d'engager la societe, au code Infogreffe (ENGAGE_STE de RIG v2, liste fermee de quatre codes ; « X », inconnu, ne se dit pas) : celui d'une personne physique.
     private static readonly string RequeteDirigeants = $"""
-        SELECT d.DRGNT_ID_DRGNT, d.DRGNT_NUM_ORDRE, d.DRGNT_ADRESSE_OCCULTEE AS Occultee, pp.DRGPP_ID_DRGPP, pm.DRGPM_ID_DRGPM,
-               fct.R_FONCTIONDI_INFOGREFFE AS CodeFonction, fct.R_FONCTIONDI_DEVELOPPE_EDIT AS Fonction, eng.R_ENGAGE_STE_INFOGREFFE AS Pouvoir,
-               CASE WHEN ISNULL(pp.DRGPP_TYPE_CONJOINT, '') <> '' THEN pp.DRGPP_ID_MTRMN END AS IdConjoint, pp.DRGPP_TEXTE_RPPP, pm.DRGPM_TEXTE_RPPM,
-               {Personne("pp", "DRGPP_PATRONYME", "DRGPP_PRENOMS_ETAT_CIVIL", "DRGPP_NOM_USAGE", Pseudonyme("pp.DRGPP_PSEUDONYME", "pp.DRGPP_PRENOM_PSEUDO"), "DRGPP_DATE_NAISSANCE",
-                         "pp.DRGPP_DATE_NAISSANCE_NC", "DRGPP_LIEU_NAISSANCE", "DRGPP_ARROND_NAISSANCE", "d.DRGNT_ID_ADRBS")},
-               pm.DRGPM_DENOMINATION_USAGE AS Denomination, pm.DRGPM_SIGLE AS Sigle, pm.DRGPM_ASSOCIE_UNIQUE AS AssocieUnique, pm.DRGPM_NUM_SIREN AS Siren,
-               {Morale}
-        FROM v2.DIRIGEANT AS d
-        LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = d.DRGNT_ID_DRGNT
-        LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = d.DRGNT_ID_DRGNT
-        LEFT JOIN v2.FONCTION_DIRIGEANT AS fct ON fct.R_FONCTIONDI_VALEUR = d.DRGNT_FONCTION_DIRIGEANT
-        LEFT JOIN v2.ENGAGE_STE AS eng ON eng.R_ENGAGE_STE_VALEUR = pp.DRGPP_ENGAGE_STE
-        {JointuresPersonne("pp", "DRGPP_DEPARTEMENT_NAISS", "DRGPP_PAYS", "DRGPP_NATIONALITE")}
-        {JointuresMorale("pm", "DRGPM_FORME_JURIDIQUE_UTI", "DRGPM_CODE_GREFFE")}
-        WHERE d.DRGNT_ID_DSRCS = @id AND d.DRGNT_SUPPRIME = 0
-        ORDER BY d.DRGNT_NUM_ORDRE, d.DRGNT_ID_DRGNT
+        SELECT d.Id, d.Ordre, d.EstAdresseOccultee AS Occultee, d.EstPhysique, fct.CodeInfogreffe AS CodeFonction, fct.LibelleDeveloppe AS Fonction,
+               CASE WHEN d.EstPhysique = 1 THEN CASE d.EngagementSociete WHEN 'C' THEN 'CONJOINTEMENT' WHEN 'N' THEN 'NON' WHEN 'S' THEN 'SEUL' END END AS Pouvoir,
+               CASE WHEN ISNULL(d.TypeConjoint, '') <> '' THEN d.IdSituationMatrimoniale END AS IdConjoint, d.TexteRepresentation,
+               {Personne("d", "Patronyme", "Prenoms", "NomUsage", Pseudonyme("d.Pseudonyme", "d.PrenomPseudonyme"), "DateNaissance", "d.NaissanceNonControlee", "LieuNaissance",
+                         "ArrondissementNaissance", "d.IdAdresse")},
+               d.Denomination, d.Sigle, d.EstAssocieUnique AS AssocieUnique, d.Siren, {Morale}
+        FROM rcs.DirigeantNomme AS d
+        LEFT JOIN rcs.FonctionDirigeant AS fct ON fct.Code = d.Fonction
+        {JointuresPersonne("d", "DepartementNaissance", "PaysNaissance", "Nationalite")}
+        {JointuresMorale("d", "FormeJuridique", "CodeGreffe")}
+        WHERE d.IdDossier = @id AND d.EstSupprime = 0
+        ORDER BY d.Ordre, d.Id
         """;
 
     private static readonly string RequeteRepresentants = $"""
-        SELECT r.RPPM_ID_DRGPM, r.RPPM_ADRESSE_OCCULTEE AS Occultee, ISNULL(cv.EstToujoursPersonneMorale, 0) AS EstMorale,
-               {Personne("r", "RPPM_PATRONYME", "RPPM_PRENOMS_ETAT_CIVIL", "RPPM_NOM_USAGE", "NULL", "RPPM_DATE_NAISSANCE", "NULL", "RPPM_LIEU_NAISSANCE",
-                         "RPPM_ARROND_NAISSANCE", "r.RPPM_ID_ADRBS")},
-               r.RPPM_DENOMINATION AS Denomination, r.RPPM_NUM_SIREN AS Siren, {Morale}
-        FROM v2.DIRIGEANT AS d
-        INNER JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = d.DRGNT_ID_DRGNT
-        INNER JOIN v2.REPRESENTANT_PM AS r ON r.RPPM_ID_DRGPM = pm.DRGPM_ID_DRGPM
-        LEFT JOIN ref.Civilite AS cv ON cv.Code = r.RPPM_CIVILITE
-        {JointuresPersonne("r", "RPPM_DEPARTEMENT_NAISS", "RPPM_PAYS", "RPPM_NATIONALITE")}
-        {JointuresMorale("r", "RPPM_FORME_JURIDIQUE_UTI", "RPPM_CODE_GREFFE")}
-        WHERE d.DRGNT_ID_DSRCS = @id AND d.DRGNT_SUPPRIME = 0 AND r.RPPM_SUPPRIME = 0
-        ORDER BY r.RPPM_NUM_ORDRE, r.RPPM_ID_RPPM
+        SELECT r.IdDirigeant, r.EstAdresseOccultee AS Occultee, ISNULL(cv.EstToujoursPersonneMorale, 0) AS EstMorale,
+               {Personne("r", "Patronyme", "Prenoms", "NomUsage", "NULL", "DateNaissance", "NULL", "LieuNaissance", "ArrondissementNaissance", "r.IdAdresse")},
+               r.Denomination, r.Siren, {Morale}
+        FROM rcs.Dirigeant AS d
+        INNER JOIN rcs.RepresentantNomme AS r ON r.IdDirigeant = d.Id
+        LEFT JOIN ref.Civilite AS cv ON cv.Code = r.Civilite
+        {JointuresPersonne("r", "DepartementNaissance", "PaysNaissance", "Nationalite")}
+        {JointuresMorale("r", "FormeJuridique", "CodeGreffe")}
+        WHERE d.IdDossier = @id AND d.EstSupprime = 0 AND r.EstSupprime = 0
+        ORDER BY r.Ordre, r.Id
         """;
 
     private static readonly string RequeteConjoints = $"""
-        SELECT m.MTRMN_ID_MTRMN, m.MTRMN_ID_INSPP, m.MTRMN_ADRESSE_OCCULTEE AS Occultee,
-               {Personne("m", "MTRMN_NOM_CONJOINT", "MTRMN_PRENOMS_CONJOINT", "MTRMN_NOM_USAGE_CONJOINT", "NULL", "MTRMN_DATE_NAISSANCE", "m.MTRMN_DATE_NAISSANCE_NC",
-                         "MTRMN_LIEU_NAISSANCE_CONJ", "MTRMN_ARROND_NAISS_CONJ", "m.MTRMN_ID_ADRBS")}
-        FROM v2.SITUATION_MATRIMO AS m
-        {JointuresPersonne("m", "MTRMN_DEPART_NAISS_CONJ", "MTRMN_PAYS_2", "MTRMN_NATIONALITE")}
-        WHERE m.MTRMN_ID_MTRMN IN {Dans("@ids")} OR m.MTRMN_ID_INSPP = @inscrit
-        ORDER BY m.MTRMN_ID_MTRMN
+        SELECT m.Id, m.IdDossier, m.EstAdresseOccultee AS Occultee,
+               {Personne("m", "Patronyme", "Prenoms", "NomUsage", "NULL", "DateNaissance", "m.NaissanceNonControlee", "LieuNaissance", "ArrondissementNaissance", "m.IdAdresse")}
+        FROM rcs.SituationNommee AS m
+        {JointuresPersonne("m", "DepartementNaissance", "PaysNaissance", "Nationalite")}
+        WHERE m.Id IN {Dans("@ids")} OR m.IdDossier = @commercant
+        ORDER BY m.Id
         """;
 
     // Ce qu'un etablissement et une branche d'activite ont en commun, aux memes noms.
@@ -371,18 +365,18 @@ internal static class LectureExtraitKbis
         var id = dossier.N("Id")!.Value;
         var type = dossier.T("TypeRcs");
         var type1 = type == "AC" || type.EndsWith('1');
-        var inscritMoral = dossier.N("INSPM_ID_INSPM");
-        var inscritPhysique = inscritMoral is null ? dossier.N("INSPP_ID_INSPP") : null;
+        var inscritMoral = dossier.N("IdInscritMoral");
+        var inscritPhysique = inscritMoral is null ? dossier.N("IdInscritPhysique") : null;
         Task<List<Rangee>> Lire(string sql, params SqlParameter[] p) => Rangee.ToutesAsync(baseGreffe, sql, ct, p);
         Task<List<Rangee>> DuDossier(string sql) => Lire(sql, new SqlParameter("@id", id));
         static SqlParameter Liste(string nom, IEnumerable<int?> ids) => new(nom, string.Join(',', ids.OfType<int>().Distinct()));
 
         var etablissements = await DuDossier(RequeteEtablissements);
         var dirigeants = inscritMoral is not null && type1 ? await DuDossier(RequeteDirigeants) : [];
-        var representants = dirigeants.Any(d => d.N("DRGPM_ID_DRGPM") is not null) ? await DuDossier(RequeteRepresentants) : [];
-        var conjoint = type1 && (dossier.B("INSPP_CONJOINT_COLLABO") || dossier.B("INSPP_CONJOINT_SALARIE")) ? inscritPhysique : null;
+        var representants = dirigeants.Any(d => !d.B("EstPhysique")) ? await DuDossier(RequeteRepresentants) : [];
+        var conjoint = type1 && (dossier.B("EstConjointCollaborateur") || dossier.B("EstConjointSalarie")) ? inscritPhysique : null;
         var conjoints = conjoint is not null || dirigeants.Any(d => d.N("IdConjoint") is not null)
-            ? await Lire(RequeteConjoints, Liste("@ids", dirigeants.Select(d => d.N("IdConjoint"))), new SqlParameter("@inscrit", conjoint ?? -1)) : [];
+            ? await Lire(RequeteConjoints, Liste("@ids", dirigeants.Select(d => d.N("IdConjoint"))), new SqlParameter("@commercant", conjoint is null ? -1 : id)) : [];
 
         var branches = etablissements.Count > 0 ? await DuDossier(RequeteBranches) : [];
         SqlParameter DesEtablissements() => Liste("@etablissements", etablissements.Select(e => e.N("Id")));
@@ -401,7 +395,7 @@ internal static class LectureExtraitKbis
         // Le conjoint d'un dirigeant occulte l'est aussi : son domicile est le meme, et RIG v2 ne le tait que s'il peut les comparer.
         var conjointsOccultes = dirigeants.Where(d => d.B("Occultee")).Select(d => d.N("IdConjoint")).ToHashSet();
         var adressables = etablissements.Concat(horsRessort).Concat(patrimoines).Concat(entourages).Append(dossier)
-            .Concat(Adressables(dirigeants)).Concat(Adressables(representants)).Concat(Adressables(conjoints).Where(c => !conjointsOccultes.Contains(c.N("MTRMN_ID_MTRMN"))));
+            .Concat(Adressables(dirigeants)).Concat(Adressables(representants)).Concat(Adressables(conjoints).Where(c => !conjointsOccultes.Contains(c.N("Id"))));
         var adresses = (await Lire(RequeteAdresses, Liste("@ids", adressables.Select(r => r.N("IdAdresse"))))).ToDictionary(a => a.N("Id")!.Value);
 
         var noms = adresses.Values.Select(a => Ville(a)).Concat(new[] { dossier }.Concat(dirigeants).Concat(representants).Concat(conjoints).Concat(entourages).Select(p => p.T("LieuNaissance")))

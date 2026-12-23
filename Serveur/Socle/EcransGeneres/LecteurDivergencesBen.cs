@@ -32,18 +32,18 @@ internal sealed class LecteurDivergencesBen : ILecteurEcran
     internal const string Actifs = "Dossiers actifs", Radies = "Dossiers radiés";
 
     private const string Requete = """
-        SELECT TOP (@plafond) dv.DIVER_ID_DIVER, dv.DIVER_DATE_CREATION, dv.DIVER_DEMANDEUR, s.NumeroGestion, s.DateRadiation,
+        SELECT TOP (@plafond) dv.Id, dv.CreeLe, dv.Demandeur, s.NumeroGestion, s.DateRadiation,
                e.Denomination,
-               (SELECT STRING_AGG(CAST(rf.DIVREF_CODE_REFERENCE + ' (' + rf.DIVREF_LIBELLE + ')' AS nvarchar(max)), ', ')
-                       WITHIN GROUP (ORDER BY dd.DIVDET_ID_DIVDET)
-                FROM v2.DIVERGENCE_DETAIL AS dd JOIN v2.DIVERGENCE_REFERENCE AS rf ON rf.DIVREF_ID_DIVREF = dd.DIVDET_ID_DIVREF
-                WHERE dd.DIVDET_ID_DIVER = dv.DIVER_ID_DIVER) AS Detail,
+               (SELECT STRING_AGG(CAST(rf.Code + ' (' + rf.Libelle + ')' AS nvarchar(max)), ', ')
+                       WITHIN GROUP (ORDER BY dd.Id)
+                FROM rcs.DivergenceDetail AS dd JOIN rcs.TypeDivergence AS rf ON rf.Code = dd.TypeDivergence
+                WHERE dd.IdDivergence = dv.Id) AS Detail,
                COUNT(*) OVER () AS Total
-        FROM v2.DIVERGENCE AS dv
-        JOIN rcs.Dossier AS s ON s.Id = dv.DIVER_ID_DSRCS
+        FROM rcs.Divergence AS dv
+        JOIN rcs.Dossier AS s ON s.Id = dv.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE dv.DIVER_STATUS = 0
-        ORDER BY dv.DIVER_DATE_CREATION, dv.DIVER_ID_DIVER
+        WHERE dv.Statut = 0
+        ORDER BY dv.CreeLe, dv.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -53,11 +53,11 @@ internal sealed class LecteurDivergencesBen : ILecteurEcran
     {
         var nom = FormeLigne.Joindre(FormeLigne.Texte(r, "Denomination"), FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion")));
         var radiation = FormeLigne.DateDe(r, "DateRadiation");
-        var precisions = FormeLigne.Joindre($"Divergence du {FormeLigne.Date(FormeLigne.DateDe(r, "DIVER_DATE_CREATION"))}",
-                                            FormeLigne.Texte(r, "DIVER_DEMANDEUR") is { Length: > 0 } d ? $"demandeur {d}" : null,
+        var precisions = FormeLigne.Joindre($"Divergence du {FormeLigne.Date(FormeLigne.DateDe(r, "CreeLe"))}",
+                                            FormeLigne.Texte(r, "Demandeur") is { Length: > 0 } d ? $"demandeur {d}" : null,
                                             FormeLigne.Texte(r, "Detail"),
                                             radiation is null ? null : $"radié le {FormeLigne.Date(radiation)}");
         // La regle d'etat (en tete du fichier) : toute divergence listee est ouverte.
-        return new LigneLue(nom, precisions, radiation is null ? Actifs : Radies, "AFaire", []) { Id = FormeLigne.Texte(r, "DIVER_ID_DIVER") };
+        return new LigneLue(nom, precisions, radiation is null ? Actifs : Radies, "AFaire", []) { Id = FormeLigne.Texte(r, "Id") };
     }
 }

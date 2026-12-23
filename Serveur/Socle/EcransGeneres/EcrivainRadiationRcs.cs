@@ -320,9 +320,9 @@ internal sealed partial class EcrivainModificationRcs
             // Le nom commercial publié est celui de l'établissement (940 sur 940).
             var enseigne = await DemandeClotureeV2.ColonneAsync(geste, "v2.ETABLISSEMENT", "ETBLS_NOM_COMMERCIAL", ct) ? "ETBLS_NOM_COMMERCIAL" : "NULL";
             await using var r = await geste.LireAsync($"""
-                SELECT TOP (1) INSPP_PATRONYME, INSPP_PRENOMS_ETAT_CIVIL, INSPP_NOM_USAGE,
+                SELECT TOP (1) Patronyme AS INSPP_PATRONYME, Prenoms AS INSPP_PRENOMS_ETAT_CIVIL, NomUsage AS INSPP_NOM_USAGE,
                        (SELECT TOP (1) {enseigne} FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @d AND ETBLS_TYPE_ADRESSE = 'EPP' AND ETBLS_SUPPRIME = 0 ORDER BY ETBLS_ID_ETBLS) AS Enseigne
-                FROM v2.INSCRIT_PP WHERE INSPP_ID_DSRCS = @d ORDER BY INSPP_ID_INSPP
+                FROM rcs.InscritPhysique WHERE IdDossier = @d ORDER BY IdInscrit
                 """, ct, new SqlParameter("@d", idDossier));
             return await r.ReadAsync(ct) ? new BodaccV2.Commercant(FormeLigne.Texte(r, "INSPP_PATRONYME"), FormeLigne.Texte(r, "INSPP_PRENOMS_ETAT_CIVIL"), FormeLigne.Texte(r, "INSPP_NOM_USAGE"), FormeLigne.Texte(r, "Enseigne") is { Length: > 0 } nom ? nom : null, adresse) : null;
         }

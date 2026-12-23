@@ -569,10 +569,9 @@ internal static partial class BancAutomate
 
         await Ajouter(3190515,"CNO-TUP",13,"419000001");
         await Sql("""
-            CREATE TABLE v2.INSCRIT_PM(INSPM_ID_DSRCS int,INSPM_DISSO_JAL_DATE datetime,INSPM_JOURNAL_ANNONCES varchar(10));
             CREATE TABLE v2.JOURNAL_ANNONCES(R_JOURNALANN_VALEUR varchar(10));
             INSERT INTO v2.JOURNAL_ANNONCES VALUES ('JAL1');
-            INSERT INTO v2.INSCRIT_PM VALUES (3190001,NULL,'JAL1');
+            INSERT INTO jeu.InscritMoral (IdDossier, JournalAnnonces) VALUES (3190001,'JAL1');
             INSERT INTO rcs.EvenementRegistre (IdAction, Ordre, TypeEvenement, DateEffet) SELECT MIN(Id),3,'TUPA',GETDATE() FROM rcs.Action WHERE IdDossier=3190001;
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('TUP_TEST','Transmission');
             INSERT INTO soc.Reglage(Code,Libelle,Valeur) VALUES ('CMDWEB_MAQUETTE_CNO_TUP','TUP','TUP_TEST');

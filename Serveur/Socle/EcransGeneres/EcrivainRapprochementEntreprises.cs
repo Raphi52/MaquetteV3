@@ -94,7 +94,7 @@ internal sealed class EcrivainRapprochementEntreprises : IEcrivainEcran
         if (saisi.Length == 0)
             return new(IssueGeste.Refuser(IssueGeste.Champ(SectionRapprochement, Destination, GestesEntreprises.MessageDestination)), null);
         int? destination = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE REPLACE(NumeroGestion, ' ', '') = @numero ORDER BY Id", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE Genre = 'Rcs' AND REPLACE(NumeroGestion, ' ', '') = @numero ORDER BY Id", ct,
                          new SqlParameter("@numero", saisi)))
             if (await r.ReadAsync(ct)) destination = r.GetInt32(0);
         if (destination is null)

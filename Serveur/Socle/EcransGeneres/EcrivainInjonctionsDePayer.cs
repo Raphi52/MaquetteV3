@@ -615,14 +615,14 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         var dossiers = new List<(int Dossier, int? Entreprise, int? Adresse)>();
         await using (var r = await geste.LireAsync("""
             SELECT TOP (2) d.Id, e.Id AS IdEntreprise, e.IdAdresse FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
-            WHERE REPLACE(ISNULL(d.Siren, e.SirenDeclare), ' ', '') = @s ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 0 ELSE 1 END, d.Id DESC
+            WHERE d.Genre = 'Rcs' AND REPLACE(ISNULL(d.Siren, e.SirenDeclare), ' ', '') = @s ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 0 ELSE 1 END, d.Id DESC
             """, ct, new SqlParameter("@s", s)))
             while (await r.ReadAsync(ct))
                 dossiers.Add((r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : r.GetInt32(2)));
         if (dossiers.Count >= 1) return new LienDefendeur(dossiers[0].Dossier, null, dossiers[0].Entreprise, dossiers[0].Adresse);
-        if (!(await RelancesRsurv.ColonnesAsync(geste, "v2.NON_INSCRIT", ct)).Contains("NINSC_NUM_SIREN")) return new LienDefendeur(null, null, null, null);
+        if (!(await RelancesRsurv.ColonnesAsync(geste, "rcs.NonInscrit", ct)).Contains("Siren")) return new LienDefendeur(null, null, null, null);
         var nonInscrits = new List<int>();
-        await using (var r = await geste.LireAsync("SELECT TOP (2) NINSC_ID_NINSC FROM v2.NON_INSCRIT WHERE REPLACE(NINSC_NUM_SIREN, ' ', '') = @s", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (2) Id FROM rcs.NonInscrit WHERE REPLACE(Siren, ' ', '') = @s", ct,
                          new SqlParameter("@s", s)))
             while (await r.ReadAsync(ct)) nonInscrits.Add(r.GetInt32(0));
         return nonInscrits.Count == 1 ? new LienDefendeur(null, nonInscrits[0], null, null) : new LienDefendeur(null, null, null, null);

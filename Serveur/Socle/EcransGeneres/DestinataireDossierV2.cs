@@ -90,11 +90,11 @@ internal static class DestinataireDossierV2
     {
         string? formeEtrangere = null;
         if (await DemandeClotureeV2.ColonneAsync(cn, tx, "ref.FormeJuridique", "SiegeEtranger", ct)
-            && await DemandeClotureeV2.ColonneAsync(cn, tx, "v2.INSCRIT_PM", "INSPM_FORME_JURIDIQUE_UTI", ct))
+            && await DemandeClotureeV2.ColonneAsync(cn, tx, "rcs.InscritMoral", "FormeJuridique", ct))
             await using (var f = await LectureV2.LireAsync(cn, tx, """
-                SELECT TOP (1) fj.SiegeEtranger FROM v2.INSCRIT_PM AS pm
-                JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
-                WHERE pm.INSPM_ID_DSRCS = @d
+                SELECT TOP (1) fj.SiegeEtranger FROM rcs.InscritMoral AS pm
+                JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
+                WHERE pm.IdDossier = @d
                 """, ct, new SqlParameter("@d", idDossier)))
                 if (await f.ReadAsync(ct) && !f.IsDBNull(0)) formeEtrangere = f.GetValue(0).ToString();
         var pays = await DemandeClotureeV2.ColonneAsync(cn, tx, "rcs.Adresse", "Pays", ct);
@@ -144,28 +144,22 @@ internal static class DestinataireDossierV2
 
     private sealed record Dirigeant(bool Pp, string AvecCivilite, string SansCivilite, int? IdAdresse);
 
-    /// <summary>Le premier dirigeant representant legal vivant (FONCTION_DIRIGEANT.R_FONCTIONDI_REP_LEGAL, non supprime, par numero
+    /// <summary>Le premier dirigeant representant legal vivant (rcs.FonctionDirigeant.EstRepresentantLegal, non supprime, par numero
     /// d'ordre) : DesignationShortAvecCivilite / SansCivilite (Dirigeant.cs:159) et son adresse ; null sans dirigeant.</summary>
     private static async Task<Dirigeant?> PremierDirigeantAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DIRIGEANT", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.FONCTION_DIRIGEANT", ct))
-            return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) dg.DRGNT_ID_ADRBS, pp.DRGPP_ID_DRGPP, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PATRONYME, pp.DRGPP_PRENOM_USAGE,
-                   pp.DRGPP_PRENOMS_ETAT_CIVIL, pm.DRGPM_DENOMINATION_USAGE, pm.DRGPM_DENOMINATION_STATUT
-            FROM v2.DIRIGEANT AS dg
-            JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = dg.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_REP_LEGAL = 1
-            LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dg.DRGNT_ID_DRGNT
-            LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dg.DRGNT_ID_DRGNT
-            WHERE dg.DRGNT_ID_DSRCS = @d AND dg.DRGNT_SUPPRIME = 0
-            ORDER BY dg.DRGNT_NUM_ORDRE, dg.DRGNT_ID_DRGNT
+            SELECT TOP (1) dg.IdAdresse, dg.EstPhysique, dg.Civilite, dg.NomUsage, dg.Patronyme, dg.Prenom, dg.Prenoms, dg.Denomination, dg.DenominationStatuts
+            FROM rcs.DirigeantNomme AS dg JOIN rcs.FonctionDirigeant AS f ON f.Code = dg.Fonction AND f.EstRepresentantLegal = 1
+            WHERE dg.IdDossier = @d AND dg.EstSupprime = 0
+            ORDER BY dg.Ordre, dg.Id
             """, ct, new SqlParameter("@d", idDossier));
         if (!await r.ReadAsync(ct)) return null;
         string? Opt(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } s ? s : null;
-        var pp = r["DRGPP_ID_DRGPP"] is not DBNull;
-        var sans = pp ? $"{Opt("DRGPP_NOM_USAGE") ?? Opt("DRGPP_PATRONYME")} {Opt("DRGPP_PRENOM_USAGE") ?? Opt("DRGPP_PRENOMS_ETAT_CIVIL")}".Trim()
-                      : Opt("DRGPM_DENOMINATION_USAGE") ?? Opt("DRGPM_DENOMINATION_STATUT") ?? "";
-        var avec = pp && Opt("DRGPP_CIVILITE") is { } civilite ? $"{civilite} {sans}" : sans;
-        return new Dirigeant(pp, avec, sans, r["DRGNT_ID_ADRBS"] is DBNull ? null : Convert.ToInt32(r["DRGNT_ID_ADRBS"], CultureInfo.InvariantCulture));
+        var pp = r["EstPhysique"] is true;
+        var sans = pp ? $"{Opt("NomUsage") ?? Opt("Patronyme")} {Opt("Prenom") ?? Opt("Prenoms")}".Trim()
+                      : Opt("Denomination") ?? Opt("DenominationStatuts") ?? "";
+        var avec = pp && Opt("Civilite") is { } civilite ? $"{civilite} {sans}" : sans;
+        return new Dirigeant(pp, avec, sans, r["IdAdresse"] is int adresse ? adresse : null);
     }
 }

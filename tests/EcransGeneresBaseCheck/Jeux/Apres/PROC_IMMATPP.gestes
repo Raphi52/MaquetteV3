@@ -44,9 +44,9 @@ controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', d.Siren, '|', d.Mo
 # L'entreprise (RIG_DEV : civilité, désignation « NOM Prénom », patronyme, prénom, forme PP, NAF, état 3, à l'adresse de l'établissement).
 controle: SELECT CONCAT(e.Civilite, '|', e.Denomination, '|', e.Patronyme, '|', e.Prenom, '|', CONVERT(char(10), e.DateNaissance, 23), '|', e.FormeJuridique, '|', ISNULL(e.ComplementDenomination, '-'), '|', e.CodeNaf) FROM rcs.Identite AS e JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id WHERE d.Siren = '290100031' => MR|GARNIER Hugo|GARNIER|Hugo|1990-04-02|PP|-|8130Z
 # L'inscrit PP (RIG_DEV : nom d'usage = le patronyme, prénom d'usage = le premier prénom, ni nom commercial, ni conjoint collaborateur ; au domicile).
-controle: SELECT CONCAT(p.INSPP_CIVILITE, '|', p.INSPP_PATRONYME, '|', p.INSPP_PRENOMS_ETAT_CIVIL, '|', p.INSPP_NOM_USAGE, '|', p.INSPP_PRENOM_USAGE, '|', ISNULL(p.INSPP_NOM_COMMERCIAL, '-'), '|', p.INSPP_LIEU_NAISSANCE, '|', p.INSPP_DEPARTEMENT_NAISS, '|', p.INSPP_PAYS, '|', p.INSPP_NATIONALITE, '|', CONVERT(int, p.INSPP_CONJOINT_COLLABO), '|', a.NomVoie, '|', a.CodePostal) FROM v2.INSCRIT_PP AS p JOIN rcs.Dossier AS d ON d.Id = p.INSPP_ID_DSRCS JOIN rcs.Adresse AS a ON a.Id = p.INSPP_ID_ADRBS WHERE d.Siren = '290100031' => MR|GARNIER|Hugo Louis|GARNIER|Hugo|-|GRENOBLE|38|FRA|FRA|0|8 rue Neuve|38000
+controle: SELECT CONCAT(p.Civilite, '|', p.Patronyme, '|', p.Prenoms, '|', p.NomUsage, '|', p.Prenom, '|', ISNULL(p.NomCommercial, '-'), '|', p.LieuNaissance, '|', p.DepartementNaissance, '|', p.PaysNaissance, '|', p.Nationalite, '|', CONVERT(int, p.EstConjointCollaborateur), '|', a.NomVoie, '|', a.CodePostal) FROM rcs.InscritPhysique AS p JOIN rcs.Dossier AS d ON d.Id = p.IdDossier JOIN rcs.Adresse AS a ON a.Id = p.IdAdresseDomicile WHERE d.Siren = '290100031' => MR|GARNIER|Hugo Louis|GARNIER|Hugo|-|GRENOBLE|38|FRA|FRA|0|8 rue Neuve|38000
 # L'établissement principal (RIG_DEV : EPP rang 1, origine C, exploitation D, catégorie EP ; au domicile ; sans NIC saisi, aucun), et son activité.
-controle: SELECT CONCAT(e.ETBLS_TYPE_ADRESSE, '|', e.ETBLS_NUM_ORDRE, '|', e.ETBLS_ORIGINE_FONDS, '|', e.ETBLS_MODE_EXPLOITATION, '|', e.ETBLS_CATEGORIE_ETBLS_CFE, '|', ISNULL(e.ETBLS_NIC, '-'), '|', CONVERT(char(10), e.ETBLS_DATE_DEBUT, 23), '|', CASE WHEN e.ETBLS_ID_ADRBS = p.INSPP_ID_ADRBS THEN 'domicile' ELSE 'autre' END, '|', CASE WHEN e.ETBLS_ID_ACTRC = m.DMND_ID_ACTRC THEN 'action' ELSE '?' END, '|', a.ACTVT_ACTIVITE_DECLAREE, '|', a.ACTVT_CODE_NAF) FROM v2.ETABLISSEMENT AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS JOIN v2.INSCRIT_PP AS p ON p.INSPP_ID_DSRCS = e.ETBLS_ID_DSRCS JOIN v2.ACTIVITE AS a ON a.ACTVT_ID_ACTVT = e.ETBLS_ID_ACTVT WHERE m.DMND_NUM_DEMANDE = 'D2629001001' => EPP|1|C|D|EP|-|2026-11-25|domicile|action|Création et entretien de jardins.|8130Z
+controle: SELECT CONCAT(e.ETBLS_TYPE_ADRESSE, '|', e.ETBLS_NUM_ORDRE, '|', e.ETBLS_ORIGINE_FONDS, '|', e.ETBLS_MODE_EXPLOITATION, '|', e.ETBLS_CATEGORIE_ETBLS_CFE, '|', ISNULL(e.ETBLS_NIC, '-'), '|', CONVERT(char(10), e.ETBLS_DATE_DEBUT, 23), '|', CASE WHEN e.ETBLS_ID_ADRBS = p.IdAdresseDomicile THEN 'domicile' ELSE 'autre' END, '|', CASE WHEN e.ETBLS_ID_ACTRC = m.DMND_ID_ACTRC THEN 'action' ELSE '?' END, '|', a.ACTVT_ACTIVITE_DECLAREE, '|', a.ACTVT_CODE_NAF) FROM v2.ETABLISSEMENT AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS JOIN rcs.InscritPhysique AS p ON p.IdDossier = e.ETBLS_ID_DSRCS JOIN v2.ACTIVITE AS a ON a.ACTVT_ID_ACTVT = e.ETBLS_ID_ACTVT WHERE m.DMND_NUM_DEMANDE = 'D2629001001' => EPP|1|C|D|EP|-|2026-11-25|domicile|action|Création et entretien de jardins.|8130Z
 # L'activité du dossier (RIG_DEV : le NAF seul, l'activité déclarée vide -- 807 sur 807).
 controle: SELECT CONCAT(COUNT(*), '|', MAX(ISNULL(a.ACTVT_ACTIVITE_DECLAREE, '-')), '|', MAX(a.ACTVT_CODE_NAF)) FROM v2.ACTIVITE AS a JOIN rcs.Dossier AS d ON d.Id = a.ACTVT_ID_DSRCS WHERE d.Siren = '290100031' => 1|-|8130Z
 # L'action A1_C sans dépôt, son inscription I, son évènement ICRE (objet du dépôt) et sa mention ICRE (numéro = le chronologique, non diffusable).
@@ -73,7 +73,7 @@ contient: de MARCHAND Léa (SIREN 290 100 023), demande D2629001002 validée, ar
 contient: sans facture (micro-entrepreneur, émoluments non dus)
 contient: éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis
 controle: SELECT CONCAT(d.TypeRcs, '|', d.MotifImmatriculation, '|', CONVERT(int, d.EstAutoEntrepreneur), '|', m.DMND_ID_ACTRC, '|', CASE WHEN ac.IdDossier = d.Id THEN 'dossier' ELSE '?' END, '|', ac.NumeroArrivee, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE), '|', m.DMND_NOM) FROM v2.DEMANDE AS m JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS JOIN rcs.Action AS ac ON ac.Id = m.DMND_ID_ACTRC WHERE m.DMND_NUM_DEMANDE = 'D2629001002' => A1|1|1|2901002|dossier|2026002902|0|Léa Marchand J00262900002
-controle: SELECT CONCAT(e.Civilite, '|', e.Denomination, '|', ISNULL(e.ComplementDenomination, '-'), '|', e.CodeNaf, '|', ISNULL(p.INSPP_NOM_COMMERCIAL, '-'), '|', p.INSPP_PRENOMS_ETAT_CIVIL, '|', p.INSPP_PRENOM_USAGE, '|', et.ETBLS_NIC, '|', ISNULL(et.ETBLS_NOM_COMMERCIAL, '-'), '|', CASE WHEN et.ETBLS_ID_ADRBS = p.INSPP_ID_ADRBS THEN 'domicile' ELSE 'autre' END) FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite JOIN v2.INSCRIT_PP AS p ON p.INSPP_ID_DSRCS = d.Id JOIN v2.ETABLISSEMENT AS et ON et.ETBLS_ID_DSRCS = d.Id WHERE d.Siren = '290100023' => MME|MARCHAND Léa|Livraisons Léa|5320Z|-|Léa Marie|Léa|00014|Livraisons Léa|domicile
+controle: SELECT CONCAT(e.Civilite, '|', e.Denomination, '|', ISNULL(e.ComplementDenomination, '-'), '|', e.CodeNaf, '|', ISNULL(p.NomCommercial, '-'), '|', p.Prenoms, '|', p.Prenom, '|', et.ETBLS_NIC, '|', ISNULL(et.ETBLS_NOM_COMMERCIAL, '-'), '|', CASE WHEN et.ETBLS_ID_ADRBS = p.IdAdresseDomicile THEN 'domicile' ELSE 'autre' END) FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite JOIN rcs.InscritPhysique AS p ON p.IdDossier = d.Id JOIN v2.ETABLISSEMENT AS et ON et.ETBLS_ID_DSRCS = d.Id WHERE d.Siren = '290100023' => MME|MARCHAND Léa|Livraisons Léa|5320Z|-|Léa Marie|Léa|00014|Livraisons Léa|domicile
 controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 2901002 => EFORMA1_1_IMP:1:1,KBISXML_1_PDF:4:1
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_PATRONYME, '|', x.BDCRCX_PRENOMS_ETAT_CIVIL, '|', ISNULL(x.BDCRCX_NOM_COMMERCIAL, '-'), '|', x.BDCRCX_BODACC_CATEGORIE) FROM v2.DEMANDE AS m JOIN rcs.Action AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = ac.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE m.DMND_NUM_DEMANDE = 'D2629001002' => A0010|MARCHAND|Léa Marie|Livraisons Léa|CPP
 ---
@@ -114,7 +114,7 @@ contient: de DURAND Paul (SIREN 290 100 049), demande D2629001006 validée
 contient: articles 26-RCIPP, 26-41, 26-RCREJ, 26-1
 controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', CASE WHEN ac.IdDossier = m.DMND_ID_DSRCS THEN 'dossier' ELSE '?' END, '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rcs.Action AS ac ON ac.Id = m.DMND_ID_ACTRC WHERE m.DMND_NUM_DEMANDE = 'D2629001006' => V|dossier|26-RCIPP:1:[PP DURAND ],26-41:1:-,26-RCREJ:1:-,26-1:1:-
 # L'établissement hors du domicile (16 + 101 des 914 A1_C de 2026) : une adresse propre, distincte du domicile de l'inscrit.
-controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', CASE WHEN e.ETBLS_ID_ADRBS = p.INSPP_ID_ADRBS THEN 'domicile' ELSE 'autre' END) FROM v2.ETABLISSEMENT AS e JOIN v2.INSCRIT_PP AS p ON p.INSPP_ID_DSRCS = e.ETBLS_ID_DSRCS JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS JOIN rcs.Dossier AS d ON d.Id = e.ETBLS_ID_DSRCS WHERE d.Siren = '290100049' => place du Marché|38000|autre
+controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', CASE WHEN e.ETBLS_ID_ADRBS = p.IdAdresseDomicile THEN 'domicile' ELSE 'autre' END) FROM v2.ETABLISSEMENT AS e JOIN rcs.InscritPhysique AS p ON p.IdDossier = e.ETBLS_ID_DSRCS JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS JOIN rcs.Dossier AS d ON d.Id = e.ETBLS_ID_DSRCS WHERE d.Siren = '290100049' => place du Marché|38000|autre
 ---
 # E. Le refus direct d'une demande du guichet (sans réclamation), la lettre « Non-conformité » : comme le refus A1_C D2607900022 de RIG_DEV,
 #    la facture porte 26-RCRET « PP  » (rien de saisi), 26-1 et 806, sans 26-9 ; ses lettres de refus, facture et recommandé.
@@ -202,6 +202,38 @@ valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: évènement IRCRE
 controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN DateRadiation IS NULL THEN 1 ELSE 0 END)) FROM rcs.Dossier WHERE Siren = '903000073' => 2|1
+---
+# Un pays et une nationalité hors de leur liste (clés de rcs.Identite, lot 26) : un refus lisible, rien d'écrit. Jumeau : le bloc suivant (DZA).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 903000065
+valeur: Dossier RCS › Micro-entrepreneur = true
+valeur: Commerçant › Civilité = MME
+valeur: Commerçant › Nom = Biens
+valeur: Commerçant › Prénoms = Lucie
+valeur: Commerçant › Date de naissance = 1985-07-07
+valeur: Commerçant › Lieu de naissance = ALGER
+valeur: Commerçant › Pays de naissance = ALG
+valeur: Commerçant › Nationalité = ALG
+valeur: Commerçant › Prénoms du père = Karim
+valeur: Commerçant › Nom de la mère = Saada
+valeur: Commerçant › Prénoms de la mère = Nour
+valeur: Commerçant › Domicile — voie = 2 rue des Commerçants
+valeur: Commerçant › Domicile — code postal = 38000
+valeur: Commerçant › Domicile — commune = Grenoble
+valeur: Commerçant › Conjoint commun en biens informé = true
+valeur: Commerçant › Attestation d'information du conjoint, date = 2026-11-20
+valeur: Établissement principal › Date de début d'activité = 2026-11-23
+valeur: Établissement principal › Statut du local = D — contrat de domiciliation
+valeur: Établissement principal › Domiciliataire = DOMI DU BANC
+valeur: Établissement principal › SIREN du domiciliataire = 111 001 004
+valeur: Activité › Activité déclarée = Couture.
+valeur: Activité › Observations au registre = [{"Mention": "AIRM"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « ALG » n'est pas un pays de la liste (FRA pour la France) ; « ALG » n'est pas une nationalité de la liste (FRA pour française).
+erreur: Commerçant › Pays de naissance = « ALG » n'est pas un pays de la liste (FRA pour la France).
+erreur: Commerçant › Nationalité = « ALG » n'est pas une nationalité de la liste (FRA pour française).
 ---
 # LE CONJOINT INFORME, LA DOMICILIATION ET LA MENTION (lot 3 du plan-9ec7f16d, 22/12/2026), comparés aux A1_C 7016565 et 7008791 de RIG_DEV : le dépôt D (série
 #    RD2) de l'attestation ACONJ et son article 26-52, dus même par un micro-entrepreneur ; le certificat de dépôt ; l'évènement ACONJ au rang 2 ; le

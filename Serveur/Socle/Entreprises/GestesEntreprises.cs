@@ -76,7 +76,7 @@ internal static class GestesEntreprises
             return IssueEntreprise.Refus(MessageDestination);
         if (rapproche.IdEntreprise is not { } idAncienne) return IssueEntreprise.Refus(MessageSansEntreprise);
         if (idAncienne == idGardee) return IssueEntreprise.Refus(MessageIdentiques);
-        if (await LectureEntreprises.CompterAsync(cn, tx, "NON_INSCRIT", "NINSC_ID_RPRTR", idAncienne, ct) > 0) return IssueEntreprise.Refus(MessageNonInscrit);
+        if (await LectureEntreprises.CompterNonInscritsAsync(cn, tx, idAncienne, ct) > 0) return IssueEntreprise.Refus(MessageNonInscrit);
 
         var ancienne = (await LectureEntreprises.FicheAsync(cn, tx, idAncienne, ct))!;
         var gardee = (await LectureEntreprises.FicheAsync(cn, tx, idGardee, ct))!;

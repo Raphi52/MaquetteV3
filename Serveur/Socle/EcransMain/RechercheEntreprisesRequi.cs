@@ -97,19 +97,22 @@ public static class RechercheEntreprisesRequi
              + string.Join(" OR ", colonnes.Select(c => Mot(Colle(Propre($"ISNULL({c}, '')"))))) + " THEN 1 ELSE 0 END = 1";
     }
 
-    /// <summary>Une fiche cherchée : les dossiers ou les non-inscrits, et la colonne qui les désigne dans les tables d'établissements et de dirigeants.</summary>
-    private sealed record Fiche(string Source, string Adresse, string Colonne, string NomsPropres);
+    /// <summary>Une fiche cherchée : les dossiers ou les non-inscrits, la colonne qui les désigne dans la table des établissements, et leur numéro d'après leur dossier « o ».</summary>
+    private sealed record Fiche(string Source, string Adresse, string Colonne, string Numero, string Genre, string NomsPropres);
 
-    private static Fiche Dossiers(RechercheEntreprises r) => new("rcs.Dossier", "e.IdAdresse", "ID_DSRCS", $"""
-        UNION ALL SELECT p.INSPM_ID_DSRCS, m.Rang FROM v2.INSCRIT_PM AS p JOIN mots AS m ON m.Famille = 'N'
-                  AND {Porte(r, "p.INSPM_DENOMINATION_USAGE", "p.INSPM_DENOMINATION_ABREGEE", "p.INSPM_SIGLE", "p.INSPM_ENSEIGNE_GENERALE", "p.INSPM_NOM_COMMERCIAL")}
-        UNION ALL SELECT p.INSPP_ID_DSRCS, m.Rang FROM v2.INSCRIT_PP AS p JOIN mots AS m ON 1 = 1
-                  AND {Porte(r, "p.INSPP_PATRONYME", "p.INSPP_NOM_USAGE", "p.INSPP_PRENOM_USAGE", "p.INSPP_PRENOMS_ETAT_CIVIL")}
+    /// <summary>Les dossiers du registre : rcs.Dossier porte aussi les non-inscrits.</summary>
+    private const string FicheDossier = "(SELECT * FROM rcs.Dossier WHERE Genre = 'Rcs')";
+
+    private static Fiche Dossiers(RechercheEntreprises r) => new(FicheDossier, "e.IdAdresse", "ID_DSRCS", "o.Id", "Rcs", $"""
+        UNION ALL SELECT p.IdDossier, m.Rang FROM rcs.InscritMoral AS p JOIN mots AS m ON m.Famille = 'N'
+                  AND {Porte(r, "p.Denomination", "p.DenominationAbregee", "p.Sigle", "p.Enseigne", "p.NomCommercial")}
+        UNION ALL SELECT p.IdDossier, m.Rang FROM rcs.InscritPhysique AS p JOIN mots AS m ON 1 = 1
+                  AND {Porte(r, "p.Patronyme", "p.NomUsage", "p.Prenom", "p.Prenoms")}
         """);
 
-    private static Fiche NonInscrits(RechercheEntreprises r) => new(LectureEntreprisesRequi.FicheNonInscrit, "s.IdAdresse", "ID_NINSC", $"""
-        UNION ALL SELECT p.NINSC_ID_NINSC, m.Rang FROM v2.NON_INSCRIT AS p JOIN mots AS m ON m.Famille = 'N'
-                  AND {Porte(r, "p.NINSC_DENOMINATION", "p.NINSC_SIGLE", "p.NINSC_ENSEIGNE_GENERALE", "p.NINSC_NOM_USAGE", "p.NINSC_PATRONYME", "p.NINSC_PRENOMS")}
+    private static Fiche NonInscrits(RechercheEntreprises r) => new(LectureEntreprisesRequi.FicheNonInscrit, "s.IdAdresse", "ID_NINSC", "o.NumeroNonInscrit", "NonInscrit", $"""
+        UNION ALL SELECT p.Id, m.Rang FROM rcs.NonInscrit AS p JOIN mots AS m ON m.Famille = 'N'
+                  AND {Porte(r, "p.Denomination", "p.Sigle", "p.Enseigne", "p.NomUsage", "p.Patronyme", "p.Prenoms")}
         """);
 
     /// <summary>Les mots trouvés par fiche : son identité, ses noms propres, ses établissements, ses dirigeants (et l'inscrit d'un commerçant). La société
@@ -120,10 +123,10 @@ public static class RechercheEntreprisesRequi
                    AND {Porte(r, "e.Denomination", "e.Patronyme", "e.Prenom", "e.NomUsage", "e.Sigle", "e.ComplementDenomination")}
             {f.NomsPropres}
             UNION ALL SELECT t.ETBLS_{f.Colonne}, m.Rang FROM v2.ETABLISSEMENT AS t JOIN mots AS m ON m.Famille = 'N' AND {Porte(r, "t.ETBLS_ENSEIGNE", "t.ETBLS_NOM_COMMERCIAL")}
-            UNION ALL SELECT g.DRGNT_{f.Colonne}, m.Rang FROM v2.DIRIGEANT AS g JOIN v2.DIRIGEANT_PP AS p ON p.DRGPP_ID_DRGNT = g.DRGNT_ID_DRGNT JOIN mots AS m ON m.Famille = 'D'
-                   AND {Porte(r, "p.DRGPP_PATRONYME", "p.DRGPP_PRENOMS_ETAT_CIVIL", "p.DRGPP_NOM_USAGE", "p.DRGPP_PRENOM_USAGE", "p.DRGPP_PSEUDONYME", "p.DRGPP_SURNOM")}
-            UNION ALL SELECT g.DRGNT_{f.Colonne}, m.Rang FROM v2.DIRIGEANT AS g JOIN v2.DIRIGEANT_PM AS p ON p.DRGPM_ID_DRGNT = g.DRGNT_ID_DRGNT JOIN mots AS m ON 1 = 1
-                   AND {Porte(r, "p.DRGPM_DENOMINATION_USAGE", "p.DRGPM_SIGLE")}
+            UNION ALL SELECT {f.Numero}, m.Rang FROM rcs.DirigeantNomme AS g JOIN rcs.Dossier AS o ON o.Id = g.IdDossier AND o.Genre = '{f.Genre}' JOIN mots AS m ON m.Famille = 'D' AND g.EstPhysique = 1
+                   AND {Porte(r, "g.Patronyme", "g.Prenoms", "g.NomUsage", "g.Prenom", "g.Pseudonyme", "g.Surnom")}
+            UNION ALL SELECT {f.Numero}, m.Rang FROM rcs.DirigeantNomme AS g JOIN rcs.Dossier AS o ON o.Id = g.IdDossier AND o.Genre = '{f.Genre}' JOIN mots AS m ON g.EstPhysique = 0
+                   AND {Porte(r, "g.Denomination", "g.Sigle")}
         ) AS x WHERE x.Id IS NOT NULL GROUP BY x.Id
         """;
 
@@ -231,7 +234,7 @@ public static class RechercheEntreprisesRequi
         var lues = new List<(bool, int, int, string)>();
         foreach (var sorte in fiches.GroupBy(f => f.NonInscrit, f => f.Id))
         {
-            var (source, adresse, colonne) = sorte.Key ? (LectureEntreprisesRequi.FicheNonInscrit, "s.IdAdresse", "ID_NINSC") : ("rcs.Dossier", "e.IdAdresse", "ID_DSRCS");
+            var (source, adresse, colonne) = sorte.Key ? (LectureEntreprisesRequi.FicheNonInscrit, "s.IdAdresse", "ID_NINSC") : (FicheDossier, "e.IdAdresse", "ID_DSRCS");
             await using var r = await LectureV2.LireAsync(cn, $"""
                 WITH f AS (SELECT s.Id, s.IdIdentite, {adresse} AS Principale FROM {source} AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
                            WHERE s.Id IN (SELECT CAST(j.value AS int) FROM OPENJSON(@ids) AS j)),

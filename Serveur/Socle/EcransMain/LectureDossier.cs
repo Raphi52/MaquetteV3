@@ -36,28 +36,26 @@ public static class LectureDossier
     private static readonly string Requete = $"""
         SELECT TOP (1) s.Id, s.NumeroGestion, s.TypeRcs, s.Siren, s.DateImmatriculation, s.NumeroAnterieur, s.DateCessation, s.DateRadiation, s.ModifieLe,
                s.DatePremiereImmatriculation, s.EstSansActivite, s.Euid,
-               {LecteurKbisInterne.Designation} AS NomEntreprise, COALESCE(fj.Libelle, NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS FormeEcran,
+               {LecteurKbisInterne.Designation} AS NomEntreprise, COALESCE(fj.Libelle, NULLIF(pm.FormeJuridique, ''), e.FormeJuridique) AS FormeEcran,
                fj.SiegeEtranger, fj.CodeInfogreffe AS CodeForme, fj.LibelleDeveloppe AS Forme, cv.Libelle,
-               pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_SIGLE AS Sigle, pm.INSPM_NOM_COMMERCIAL, pm.INSPM_ASSOCIE_UNIQUE, pm.INSPM_EXPIRATION_PM,
-               pm.INSPM_ABSENCE_DUREE, pm.INSPM_CODE_DUREE_SOCIETE, dur.R_CODEDUREES_DEVELOPPE_EDIT AS Duree, pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_CARENCE_DIRI,
-               pm.INSPM_ECO_SOCI_SOLI, pm.INSPM_SOCI_A_MISSION,
-               cp.CPTL_MONTANT, cp.CPTL_MINIMUM_STATUTAIRE, cp.CPTL_VARIABLE, mo.CodeInfogreffe AS CodeMonnaie, mo.LibelleMajuscule AS Monnaie,
+               pm.IdInscrit AS IdInscritMoral, pm.Denomination, pm.Sigle, pm.NomCommercial AS NomCommercialMoral, pm.EstAssocieUnique, pm.DateExpiration,
+               pm.EstSansDuree, pm.DureeSociete, dur.LibelleDeveloppe AS Duree, pm.ClotureStatutaire, pm.EstSansDirigeant, pm.EstEconomieSociale, pm.EstMission,
+               pm.MontantCapital, pm.CapitalMinimum, pm.EstCapitalVariable, mo.CodeInfogreffe AS CodeMonnaie, mo.LibelleMajuscule AS Monnaie,
                ac.ACTVT_ACTIVITE_DECLAREE,
-               pp.INSPP_ID_INSPP, pp.INSPP_PRENOM_USAGE, pp.INSPP_NOM_COMMERCIAL, pp.INSPP_FORAIN, pp.INSPP_CONJOINT_COLLABO, pp.INSPP_CONJOINT_SALARIE,
-               {LectureExtraitKbis.Personne("pp", "INSPP_PATRONYME", "INSPP_PRENOMS_ETAT_CIVIL", "INSPP_NOM_USAGE", LectureExtraitKbis.Pseudonyme("pp.INSPP_PSEUDONYME", "pp.INSPP_PRENOM_PSEUDO"),
-                         "INSPP_DATE_NAISSANCE", "pp.INSPP_DATE_NAISSANCE_NC", "INSPP_LIEU_NAISSANCE", "INSPP_ARROND_NAISSANCE", "pp.INSPP_ID_ADRBS")}
+               pp.IdInscrit AS IdInscritPhysique, pp.Prenom AS PrenomInscrit, pp.NomCommercial AS NomCommercialPhysique, pp.EstForain, pp.EstConjointCollaborateur, pp.EstConjointSalarie,
+               {LectureExtraitKbis.Personne("pp", "Patronyme", "Prenoms", "NomUsage", LectureExtraitKbis.Pseudonyme("pp.Pseudonyme", "pp.PrenomPseudonyme"),
+                         "DateNaissance", "pp.NaissanceNonControlee", "LieuNaissance", "ArrondissementNaissance", "pp.IdAdresseDomicile")}
         FROM rcs.Dossier AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
-        OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PP AS p WHERE p.INSPP_ID_DSRCS = s.Id AND pm.INSPM_ID_INSPM IS NULL ORDER BY p.INSPP_ID_INSPP DESC) AS pp
-        OUTER APPLY (SELECT TOP (1) c.* FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM ORDER BY c.CPTL_DATE_EFFET DESC, c.CPTL_ID_CPTL DESC) AS cp
+        LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
+        LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = s.Id AND pm.IdDossier IS NULL
         OUTER APPLY (SELECT TOP (1) t.* FROM v2.ACTIVITE AS t WHERE t.ACTVT_ID_DSRCS = s.Id ORDER BY t.ACTVT_ID_ACTVT) AS ac
-        LEFT JOIN ref.Monnaie AS mo ON mo.Code = cp.CPTL_MONNAIE
-        LEFT JOIN v2.CODE_DUREE_SOCIETE AS dur ON dur.R_CODEDUREES_VALEUR = pm.INSPM_CODE_DUREE_SOCIETE
-        LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique)
-        LEFT JOIN ref.Civilite AS cv ON cv.Code = CASE WHEN pm.INSPM_ID_INSPM IS NOT NULL THEN 'PM' ELSE pp.INSPP_CIVILITE END
-        {LectureExtraitKbis.JointuresPersonne("pp", "INSPP_DEPARTEMENT_NAISS", "INSPP_PAYS", "INSPP_NATIONALITE")}
-        WHERE s.NumeroGestion = @numero
+        LEFT JOIN ref.Monnaie AS mo ON mo.Code = pm.MonnaieCapital
+        LEFT JOIN rcs.DureeSociete AS dur ON dur.Code = pm.DureeSociete
+        LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.FormeJuridique, ''), e.FormeJuridique)
+        LEFT JOIN ref.Civilite AS cv ON cv.Code = CASE WHEN pm.IdDossier IS NOT NULL THEN 'PM' ELSE pp.Civilite END
+        {LectureExtraitKbis.JointuresPersonne("pp", "DepartementNaissance", "PaysNaissance", "Nationalite")}
+        WHERE s.Genre = 'Rcs' AND s.NumeroGestion = @numero
         ORDER BY s.Id DESC
         """;
 
@@ -79,13 +77,13 @@ public static class LectureDossier
         if (await DossierAsync(baseGreffe, numero, ct) is not { } r) return null;
         var t = await LectureExtraitKbis.LireAsync(baseGreffe, greffe, r, ct);
         string Premier(string a, string b) => r.T(a) is { Length: > 0 } v ? v : r.T(b);
-        var nom = t.Morale ? r.T("INSPM_DENOMINATION_USAGE") : $"{Premier("NomUsage", "Patronyme")} {Premier("INSPP_PRENOM_USAGE", "Prenoms")}".Trim();
+        var nom = t.Morale ? r.T("Denomination") : $"{Premier("NomUsage", "Patronyme")} {Premier("PrenomInscrit", "Prenoms")}".Trim();
         var type = r.T("TypeRcs");
         var referent = (t.Morale && type != "AC" && type.EndsWith('1') && !t.SiegeEtranger ? t.Siege : t.Premier)?.N("IdAdresse");
         var adresse = referent is { } a && (await AdressesAsync(baseGreffe, [a], ct)).TryGetValue(a, out var lue) ? lue.Texte : "";
         var registre = string.Concat(r.T("NumeroGestion").Where(char.IsAsciiLetter)) switch { "AC" => "RSAC", "I" => "RSEIRL", _ => "RCS" };
         return new DossierLu(r.N("Id")!.Value, r.T("NumeroGestion"), r.T("Siren"), nom.Length > 0 ? nom : r.T("NomEntreprise"), t.Physique,
-            new IdentiteDossierLue(r.T("FormeEcran"), r.T("Sigle"), Premier("INSPM_NOM_COMMERCIAL", "INSPP_NOM_COMMERCIAL"), r.T("Libelle"), adresse, r.T("NumeroAnterieur"),
+            new IdentiteDossierLue(r.T("FormeEcran"), r.T("Sigle"), Premier("NomCommercialMoral", "NomCommercialPhysique"), r.T("Libelle"), adresse, r.T("NumeroAnterieur"),
                 r.D("DateImmatriculation"), r.D("DateCessation"), r.D("DateRadiation"), r.D("ModifieLe")),
             new RegistreLu(new GreffeLu(t.Greffe.T("NomGreffe"), t.Greffe.T("VilleGreffe"), Ligne(t.Greffe.T)), registre, type.EndsWith('2')),
             FeuilleNationaleKbis.Rubriques(ComposeurExtraitKbis.Composer(t), DateTime.Today));

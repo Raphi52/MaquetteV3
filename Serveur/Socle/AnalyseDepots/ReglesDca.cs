@@ -272,13 +272,13 @@ public static partial class ReglesDca
         if (string.IsNullOrWhiteSpace(trouve)) return NeSaitPas("ni le JSON INPI ni le flux ne déclarent de dénomination");
         var noms = new (string Nom, string Champ, string Quoi)[]
         {
-            (dossier.Denomination, "v2.INSCRIT_PM.INSPM_DENOMINATION_STATUT", "dénomination"), (dossier.DenominationUsage, "v2.INSCRIT_PM.INSPM_DENOMINATION_USAGE", "dénomination d'usage"),
-            (dossier.DenominationAncienne, "v2.INSCRIT_PM.INSPM_DENOMINATION_USAGE_ANC", "ancienne dénomination"),
-            (dossier.Sigle, "v2.INSCRIT_PM.INSPM_SIGLE", "sigle"), (dossier.NomCommercial, "v2.INSCRIT_PM.INSPM_NOM_COMMERCIAL", "nom commercial"),
+            (dossier.Denomination, "rcs.InscritMoral.DenominationStatuts", "dénomination"), (dossier.DenominationUsage, "rcs.InscritMoral.Denomination", "dénomination d'usage"),
+            (dossier.DenominationAncienne, "rcs.InscritMoral.AncienneDenomination", "ancienne dénomination"),
+            (dossier.Sigle, "rcs.InscritMoral.Sigle", "sigle"), (dossier.NomCommercial, "rcs.InscritMoral.NomCommercial", "nom commercial"),
         }.Where(x => !string.IsNullOrWhiteSpace(x.Nom)).ToList();
         var actuels = new[] { dossier.Denomination, dossier.DenominationUsage }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
         var preuve = new Preuve(trouve.Trim(), src, actuels.Count > 0 ? string.Join(" / ", actuels) : "(vide)",
-                                Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_DENOMINATION_STATUT / INSPM_DENOMINATION_USAGE")));
+                                Source.DeChamp(d.ChampDossier("rcs.InscritMoral.DenominationStatuts / Denomination")));
         if (noms.Count == 0) return NeSaitPas("le dossier RCS n'a pas de dénomination", preuve);
         if (noms.FirstOrDefault(x => MemeNom(trouve, x.Nom, tronquee)) is { Nom.Length: > 0 } meme)
             return Ok(new Preuve(trouve.Trim(), src, meme.Nom.Trim(), Source.DeChamp(d.ChampDossier(meme.Champ))),
@@ -339,7 +339,7 @@ public static partial class ReglesDca
         if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : pas de clôture statutaire à comparer");
         if (d.Cloture() is not ({ } cloture, var srcCloture)) return NeSaitPas("ni le flux ni le JSON INPI ne déclarent de date de clôture");
         var statutaire = dossier.ClotureStatutaire;
-        var srcStat = Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_CLOTURE_STATUTAIRE"));
+        var srcStat = Source.DeChamp(d.ChampDossier("rcs.InscritMoral.ClotureStatutaire"));
         var jjmm = cloture.ToString("ddMM", CultureInfo.InvariantCulture);
         var preuve = new Preuve(cloture.ToString("dd/MM", CultureInfo.InvariantCulture), srcCloture,
                                 statutaire.Length == 4 ? $"{statutaire[..2]}/{statutaire[2..]}" : Texte(statutaire), srcStat);
@@ -368,10 +368,10 @@ public static partial class ReglesDca
             return Non(new Preuve(Jour(cloture), srcCloture, $"clôture au plus tard le {Jour(radiation)}", Source.DeChamp(d.ChampDossier("rcs.Dossier.DateRadiation"))),
                        $"le dossier est radié depuis le {Jour(radiation)}, avant la clôture de l'exercice", null);
         if (!dossier.SansDuree && dossier.DateFinSociete is { } fin && fin < cloture)
-            return Non(new Preuve(Jour(cloture), srcCloture, $"clôture au plus tard le {Jour(fin)}", Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_EXPIRATION_PM"))),
+            return Non(new Preuve(Jour(cloture), srcCloture, $"clôture au plus tard le {Jour(fin)}", Source.DeChamp(d.ChampDossier("rcs.InscritMoral.DateExpiration"))),
                        $"la société a pris fin à son terme statutaire le {Jour(fin)}, avant la clôture : vérifier une prorogation ou une liquidation", null);
         var attendu = dossier.SansDuree || dossier.DateFinSociete is null ? "aucune date de fin inscrite" : $"fin de la société le {Jour(dossier.DateFinSociete)}";
-        return Ok(new Preuve(Jour(cloture), srcCloture, attendu, Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_EXPIRATION_PM / rcs.Dossier.DateRadiation"))),
+        return Ok(new Preuve(Jour(cloture), srcCloture, attendu, Source.DeChamp(d.ChampDossier("rcs.InscritMoral.DateExpiration / rcs.Dossier.DateRadiation"))),
                   dossier.DateRadiation is { } r ? $"radiée le {Jour(r)}, après la clôture : les derniers comptes restent à déposer" : "la société existe à la date de clôture");
     }
 
@@ -1042,10 +1042,10 @@ public static partial class ReglesDca
     private static Regle RegleFormeJuridique(DossierDca d, Pieces p)
     {
         if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : forme juridique inconnue");
-        var srcRegistre = Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_FORME_JURIDIQUE_UTI (ref.FormeJuridique)"));
+        var srcRegistre = Source.DeChamp(d.ChampDossier("rcs.InscritMoral.FormeJuridique (ref.FormeJuridique)"));
         if (!p.Disponibles) return NeSaitPas(p.Raison);
         // La forme du registre n'est cherchee qu'une fois une forme lue : sans mention imprimee, il n'y a rien a comparer (mesure dca-1.4.0 :
-        // 13 « registre non reconnu » sur 167 depots, des dossiers de la copie de dev sans v2.INSCRIT_PM ni forme de l'entreprise).
+        // 13 « registre non reconnu » sur 167 depots, des dossiers de la copie de dev sans rcs.InscritMoral ni forme de l'entreprise).
         var registre = FamilleDuRegistre(dossier.Forme, dossier.CodeForme);
         var attendu = registre is null ? $"{Texte(dossier.Forme)} (code {Texte(dossier.CodeForme)})" : $"{Texte(dossier.Forme)} ({registre})";
         var lues = FormesImprimees(p.Lues!, dossier).ToList();
@@ -1441,13 +1441,13 @@ public static partial class ReglesDca
         return NeSaitPas($"trop peu de critères connus pour trancher ({trouve})", preuve);
     }
 
-    /// <summary>Le capital social du passif du bilan contre celui du registre (v2.CAPITAL) ; un capital variable peut differer. Regle du cote
+    /// <summary>Le capital social du passif du bilan contre celui du registre (rcs.DossierMorale) ; un capital variable peut differer. Regle du cote
     /// sur (lot 17, dca-1.7.0) : Conforme seulement AU CENTIME ; un ecart d'un euro au plus (bilan arrondi a l'euro) rend « Je ne sais pas »
     /// -- avant, un euro d'ecart passait Conforme. Le moteur fait d'abord trancher ce controle par le code (LecturesParLeCode.CapitalDuBilan).</summary>
     private static Regle RegleCapital(DossierDca d, Valeurs v)
     {
         if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : pas de capital inscrit");
-        var srcBase = Source.DeChamp(d.ChampDossier("v2.CAPITAL.CPTL_MONTANT"));
+        var srcBase = Source.DeChamp(d.ChampDossier("rcs.DossierMorale.MontantCapital"));
         if (dossier.Capital is not { } inscrit) return NeSaitPas("aucun capital inscrit au registre (personne physique ou capital absent)");
         if (v.Montant(ValeurCapital) is not { } lu) return NeSaitPas($"capital au bilan : {v.Pourquoi(ValeurCapital)}");
         var bilan = lu.Montant;

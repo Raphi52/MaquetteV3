@@ -101,7 +101,7 @@ internal static class ChampsPcV2
         // Les tables facultatives (absentes d'une base de banc) : OBJECT_ID et COL_LENGTH, lus d'abord.
         bool inscritPp = false, nonInscrit = false, dossier = false, nonInscritPc = false;
         const string Presence = """
-            SELECT CASE WHEN OBJECT_ID(N'v2.INSCRIT_PP') IS NULL THEN 0 ELSE 1 END, CASE WHEN COL_LENGTH('v2.NON_INSCRIT', 'NINSC_PM') IS NULL THEN 0 ELSE 1 END,
+            SELECT CASE WHEN OBJECT_ID(N'rcs.InscritPhysique') IS NULL THEN 0 ELSE 1 END, CASE WHEN COL_LENGTH('rcs.NonInscrit', 'EstMorale') IS NULL THEN 0 ELSE 1 END,
                    CASE WHEN COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_DSRCS') IS NULL THEN 0 ELSE 1 END,
                    CASE WHEN COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_NINSC') IS NULL THEN 0 ELSE 1 END
             """;
@@ -111,8 +111,8 @@ internal static class ChampsPcV2
             if (await r.ReadAsync(ct))
                 (inscritPp, nonInscrit, dossier, nonInscritPc) = (r.GetInt32(0) == 1, r.GetInt32(1) == 1, r.GetInt32(2) == 1, r.GetInt32(3) == 1);
         var ei = new List<string>();
-        if (inscritPp && dossier) ei.Add("EXISTS (SELECT 1 FROM v2.INSCRIT_PP AS pp WHERE pp.INSPP_ID_DSRCS = p.PRCLL_ID_DSRCS)");
-        if (nonInscrit && nonInscritPc) ei.Add("EXISTS (SELECT 1 FROM v2.NON_INSCRIT AS ni WHERE ni.NINSC_ID_NINSC = p.PRCLL_ID_NINSC AND ISNULL(ni.NINSC_PM, 0) = 0)");
+        if (inscritPp && dossier) ei.Add("EXISTS (SELECT 1 FROM rcs.InscritPhysique AS pp WHERE pp.IdDossier = p.PRCLL_ID_DSRCS)");
+        if (nonInscrit && nonInscritPc) ei.Add("EXISTS (SELECT 1 FROM rcs.NonInscrit AS ni WHERE ni.Id = p.PRCLL_ID_NINSC AND ISNULL(ni.EstMorale, 0) = 0)");
         var sql = Select
             .Replace("/*ei*/", ei.Count == 0 ? "0" : $"CASE WHEN {string.Join(" OR ", ei)} THEN 1 ELSE 0 END")
             .Replace("/*greffe*/", "(SELECT TOP (1) ig.CodeGreffe FROM ref.InformationGreffe AS ig)")

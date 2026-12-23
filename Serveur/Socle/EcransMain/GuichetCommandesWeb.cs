@@ -1026,22 +1026,18 @@ public static class GuichetCommandesWeb
         string? civilite = null, nom = null;
         int? adresse = null;
         await using (var r = await Lire(cn, tx, """
-            SELECT TOP (1) d.TypeRcs, dg.DRGNT_ID_ADRBS, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PRENOM_USAGE, pp.DRGPP_PATRONYME,
-                   pp.DRGPP_PRENOMS_ETAT_CIVIL, pm.DRGPM_DENOMINATION_USAGE
-            FROM rcs.Dossier AS d
-            JOIN v2.DIRIGEANT AS dg ON dg.DRGNT_ID_DSRCS = d.Id AND dg.DRGNT_SUPPRIME = 0
-            LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dg.DRGNT_ID_DRGNT
-            LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dg.DRGNT_ID_DRGNT
+            SELECT TOP (1) dg.IdAdresse, dg.Civilite, dg.NomUsage, dg.Prenom, dg.Patronyme, dg.Prenoms, dg.Denomination
+            FROM rcs.Dossier AS d JOIN rcs.DirigeantNomme AS dg ON dg.IdDossier = d.Id AND dg.EstSupprime = 0
             WHERE d.Id = @d AND LTRIM(RTRIM(ISNULL(d.TypeRcs, ''))) NOT IN ('', 'A1', 'A2', 'I1', 'I2')
-            ORDER BY dg.DRGNT_NUM_ORDRE, dg.DRGNT_ID_DRGNT
+            ORDER BY dg.Ordre, dg.Id
             """, ct, new SqlParameter("@d", dossier)))
             if (await r.ReadAsync(ct))
             {
                 string? V(string c) => FormeLigne.Texte(r, c).Trim() is { Length: > 0 } s ? s : null;
-                var personne = string.Join(' ', new[] { V("DRGPP_PRENOM_USAGE") ?? V("DRGPP_PRENOMS_ETAT_CIVIL"), V("DRGPP_NOM_USAGE") ?? V("DRGPP_PATRONYME") }
+                var personne = string.Join(' ', new[] { V("Prenom") ?? V("Prenoms"), V("NomUsage") ?? V("Patronyme") }
                                                 .Where(p => p is not null));
-                (civilite, nom) = personne.Length > 0 ? (V("DRGPP_CIVILITE"), personne) : (null, V("DRGPM_DENOMINATION_USAGE"));
-                adresse = r["DRGNT_ID_ADRBS"] is DBNull ? null : Convert.ToInt32(r["DRGNT_ID_ADRBS"], CultureInfo.InvariantCulture);
+                (civilite, nom) = personne.Length > 0 ? (V("Civilite"), personne) : (null, V("Denomination"));
+                adresse = r["IdAdresse"] is int a ? a : null;
             }
         if (nom is null) return null;
         var (c, n, _) = Identite(civilite, nom, null);

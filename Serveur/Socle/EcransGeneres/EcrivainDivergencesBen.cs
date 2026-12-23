@@ -74,15 +74,13 @@ internal sealed class EcrivainDivergencesBen : IEcrivainEcran
         }
         if (lues.Count == 0) return IssueGeste.Refuser([.. refus]);
 
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DIVERGENCE", ct);
         var traces = new List<TraceGeste>();
         foreach (var d in lues)
         {
-            var affectations = new List<string> { "DIVER_STATUS = 2" };
-            if (colonnes.Contains("DIVER_DATE_MODIFICATION")) affectations.Add("DIVER_DATE_MODIFICATION = @maintenant");
-            if (colonnes.Contains("DIVER_CODE_MOTIF")) affectations.Add("DIVER_CODE_MOTIF = @motif");
-            if (colonnes.Contains("DIVER_COMMENTAIRES_MOTIF") && commentaire.Length > 0) affectations.Add("DIVER_COMMENTAIRES_MOTIF = @commentaire");
-            await geste.EcrireAsync($"UPDATE v2.DIVERGENCE SET {string.Join(", ", affectations)} WHERE DIVER_ID_DIVER = @id AND DIVER_STATUS = 0", ct,
+            await geste.EcrireAsync("""
+                UPDATE rcs.Divergence SET Statut = 2, ModifieLe = @maintenant, MotifDivergence = NULLIF(@motif, ''), CommentaireMotif = ISNULL(NULLIF(@commentaire, ''), CommentaireMotif)
+                WHERE Id = @id AND Statut = 0
+                """, ct,
                 new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@motif", codeMotif), new SqlParameter("@commentaire", commentaire),
                 new SqlParameter("@id", d.Id));
             // La demande du signalement, terminee (ETP_TERMINER.cs:71-75), au nom de PROC_DBEN.cs:705.
@@ -110,14 +108,14 @@ internal sealed class EcrivainDivergencesBen : IEcrivainEcran
     {
         var demat = await DemandeClotureeV2.ColonneAsync(geste, "v2.DIVERGENCE_DEMAT", "DIVDMT_ID_DIVER", ct);
         await using var r = await geste.LireAsync($"""
-            SELECT d.DIVER_ID_DSRCS, s.NumeroGestion, d.DIVER_DEMANDEUR, d.DIVER_STATUS,
-                   {(demat ? "CASE WHEN EXISTS (SELECT 1 FROM v2.DIVERGENCE_DEMAT AS m WHERE m.DIVDMT_ID_DIVER = d.DIVER_ID_DIVER) THEN 1 ELSE 0 END" : "0")} AS Demat
-            FROM v2.DIVERGENCE AS d WITH (UPDLOCK) JOIN rcs.Dossier AS s ON s.Id = d.DIVER_ID_DSRCS
-            WHERE d.DIVER_ID_DIVER = @id
+            SELECT d.IdDossier, s.NumeroGestion, d.Demandeur, d.Statut,
+                   {(demat ? "CASE WHEN EXISTS (SELECT 1 FROM v2.DIVERGENCE_DEMAT AS m WHERE m.DIVDMT_ID_DIVER = d.Id) THEN 1 ELSE 0 END" : "0")} AS Demat
+            FROM rcs.Divergence AS d WITH (UPDLOCK) JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
+            WHERE d.Id = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
-        return new Lue(id, Convert.ToInt32(r["DIVER_ID_DSRCS"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "NumeroGestion"),
-            FormeLigne.Texte(r, "DIVER_DEMANDEUR"), Convert.ToInt32(r["DIVER_STATUS"], CultureInfo.InvariantCulture),
+        return new Lue(id, Convert.ToInt32(r["IdDossier"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "NumeroGestion"),
+            FormeLigne.Texte(r, "Demandeur"), Convert.ToInt32(r["Statut"], CultureInfo.InvariantCulture),
             Convert.ToInt32(r["Demat"], CultureInfo.InvariantCulture) == 1);
     }
 }

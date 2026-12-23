@@ -15,7 +15,7 @@ namespace RigV3.Repetition;
 /// copie partielle) est dite « non comparee », jamais passee sous silence. Un evenement que l'outil ne sait pas defaire l'arrete.
 /// LOT 1 DU PLAN-30d57fd7 (23/12/2026) : tous les evenements que l'ecran inscrit, la deuxieme action des beneficiaires, l'inscrit PM, les etablissements et leurs
 /// activites, la facture, les editions et le detail de l'annonce. La source est la copie V2 du jeu a soi (JeuDeDemandes.cs), qui porte ces demandes entieres ; les
-/// lignes du dossier y sont relues avant chaque rejeu (RemettreAsync) : la meme demande se rejoue autant de fois qu'on veut.
+/// lignes du dossier reprennent leur etat d'avant a chaque rejeu (RemettreAsync) : la meme demande se rejoue autant de fois qu'on veut.
 /// NE SE COMPARE PAS : les frais d'une reclamation (RCREJ), que la demande reposee n'a pas eue ; les tables BODACC, FACTURE en portent la note.
 /// </summary>
 internal static partial class RejouerFormalite
@@ -40,8 +40,7 @@ internal static partial class RejouerFormalite
         Meme("ETABLISSEMENT", LesEtablissements[(LesEtablissements.IndexOf("WHERE", StringComparison.Ordinal) + 6)..], "ETBLS_TYPE_ADRESSE, ETBLS_ID_ETBLS"),
         Meme("ACTIVITE", $"ACTVT_ID_DSRCS = @s OR ACTVT_ID_ACTVT IN (SELECT ETBLS_ID_ACTVT FROM {LesEtablissements})", "ACTVT_ID_DSRCS, CONVERT(varchar(400), ACTVT_ACTIVITE_DECLAREE), ACTVT_ID_ACTVT"),
         Meme("BENEFICIAIRE_EFFECTIF", BenefDuJour, "BENEF_PATRONYME, BENEF_PRENOM_ETAT_CIVIL"),
-        new("BEN_EFFEC_MODAL_CTRL", $"m.* FROM dbo.BEN_EFFEC_MODAL_CTRL AS m JOIN dbo.BENEFICIAIRE_EFFECTIF ON BENEF_ID_BENEF = BENMC_ID_BENEF WHERE {BenefDuJour}",
-            $"m.* FROM v2.BEN_EFFEC_MODAL_CTRL AS m JOIN v2.BENEFICIAIRE_EFFECTIF ON BENEF_ID_BENEF = BENMC_ID_BENEF WHERE {BenefDuJour}", "BENEF_PATRONYME, BENEF_PRENOM_ETAT_CIVIL"),
+        Meme("BEN_EFFEC_MODAL_CTRL", $"BENMC_ID_BENEF IN (SELECT BENEF_ID_BENEF FROM {{BENEFICIAIRE_EFFECTIF}} WHERE {BenefDuJour})", "BENMC_ID_BENEF"),
         Meme("ENTOURAGE", "ENTRG_ID_INSPM IN (SELECT INSPM_ID_INSPM FROM {INSCRIT_PM} WHERE INSPM_ID_DSRCS = @s) AND ENTRG_ROLE_ENTOURAGE = 'ASU'", "ENTRG_ID_ENTRG"),
         Meme("EXERCICE", "EXRCC_ID_DSRCS = @s", "EXRCC_DATE_CLOTURE"),
         Meme("BODACC_RCS_XML", "BDCRCX_ID_BDCRC IN " + LesAnnonces, "BDCRCX_ID_BDCRCX"),
@@ -52,28 +51,66 @@ internal static partial class RejouerFormalite
         AvecEtape = ["DSTE", "ASCI", "CAC", "DOMID", "RUEDI", "CAPI", "DENO", "TSSEP", "CESM", "DISS", "FORM", "MACTM", "SIGL", "EXER", "DURE", "PEXE", "TUPA", "OCDOM", "AACT", "SACT", "AACTS", "ENSE", "NOCOM", "SNCOM",
                      "MDDA", "RUE", "TETS", "TSSM", "OETSC", "FETS", "DACR", "MBE", "BEFH", "BEF"];
 
-    /// <summary>Les tables d'un dossier que l'ecran modifie : leur cle, et les lignes du dossier (@s).</summary>
+    /// <summary>Les tables d'un dossier que l'ecran modifie et qui sont encore celles de RIG v2 : leur cle, et les lignes du dossier (@s ; {0} : ses inscrits).</summary>
     private static readonly (string Table, string Cle, string Filtre)[] LignesDuDossier =
     [
-        ("DIRIGEANT", "DRGNT_ID_DRGNT", "DRGNT_ID_DSRCS = @s"), ("INSCRIT_PM", "INSPM_ID_INSPM", "INSPM_ID_DSRCS = @s"), ("ETABLISSEMENT", "ETBLS_ID_ETBLS", "ETBLS_ID_DSRCS = @s"),
-        ("CAPITAL", "CPTL_ID_CPTL", "CPTL_ID_INSPM IN (SELECT INSPM_ID_INSPM FROM {0}INSCRIT_PM WHERE INSPM_ID_DSRCS = @s)"), ("ACTIVITE", "ACTVT_ID_ACTVT", "ACTVT_ID_DSRCS = @s"),
-        ("BENEFICIAIRE_EFFECTIF", "BENEF_ID_BENEF", "BENEF_ID_DSRCS = @s"), ("BEN_EFFEC_MODAL_CTRL", "BENMC_ID_BENMC", "BENMC_ID_BENEF IN (SELECT BENEF_ID_BENEF FROM {0}BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_DSRCS = @s)"),
-        ("ENTOURAGE", "ENTRG_ID_ENTRG", "ENTRG_ID_INSPM IN (SELECT INSPM_ID_INSPM FROM {0}INSCRIT_PM WHERE INSPM_ID_DSRCS = @s)"),
+        ("ETABLISSEMENT", "ETBLS_ID_ETBLS", "ETBLS_ID_DSRCS = @s"), ("ACTIVITE", "ACTVT_ID_ACTVT", "ACTVT_ID_DSRCS = @s"), ("ENTOURAGE", "ENTRG_ID_ENTRG", "ENTRG_ID_INSPM IN ({0})"),
+    ];
+    private const string InscritsV2 = "SELECT INSPM_ID_INSPM FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS = @s", InscritsV3 = "SELECT IdInscrit FROM rcs.InscritMoral WHERE IdDossier = @s";
+
+    /// <summary>Celles du modele neuf, une table visee avant celle qui la vise. Une ligne de RIG v2 s'y decoupe (qui il est, ce qu'il fait) : elles ne se relisent pas dans la
+    /// copie V2, mais dans la photo prise au premier rejeu du dossier (schema « rejeu » de SA copie V3).</summary>
+    private static readonly (string Table, string Cle, string Filtre)[] LignesNeuves =
+    [
+        ("Identite", "Id", "Id IN (SELECT IdIdentite FROM rcs.Dossier WHERE Id = @s UNION SELECT IdIdentite FROM rcs.DossierMorale WHERE IdDossier = @s)"), ("Dossier", "Id", "Id = @s"),
+        ("DossierMorale", "IdDossier", "IdDossier = @s"), ("Dirigeant", "Id", "IdDossier = @s"), ("RepresentantPermanent", "Id", "IdDirigeant IN (SELECT Id FROM rcs.Dirigeant WHERE IdDossier = @s)"),
+        ("BeneficiaireEffectif", "Id", "IdDossier = @s"), ("BeneficiaireEffectifVersion", "Id", "IdBeneficiaireEffectif IN (SELECT Id FROM rcs.BeneficiaireEffectif WHERE IdDossier = @s)"),
     ];
 
-    /// <summary>Le dossier de SA copie V3 redevient celui de sa copie V2 : les lignes qu'un rejeu precedent a creees partent, les autres reprennent leurs valeurs.</summary>
+    /// <summary>Le dossier de SA copie V3 redevient celui d'avant le premier rejeu : les lignes qu'un rejeu precedent a creees partent, celles qu'il a retirees reviennent, les autres reprennent leurs valeurs.</summary>
     private static async Task RemettreAsync(SqlConnection v2, SqlConnection v3, int dossier)
     {
         foreach (var (table, cle, filtre) in LignesDuDossier.Reverse())
         {
-            var source = await LireAsync(v2, $"SELECT * FROM dbo.{table} WHERE {string.Format(CultureInfo.InvariantCulture, filtre, "dbo.")}", ("@s", dossier));
+            var source = await LireAsync(v2, $"SELECT * FROM dbo.{table} WHERE {string.Format(CultureInfo.InvariantCulture, filtre, InscritsV2)}", ("@s", dossier));
             var ids = source.Count == 0 ? "0" : string.Join(", ", source.Select(l => T(l, cle)));
-            await ExecuterSqlAsync(v3, $"DELETE FROM v2.{table} WHERE {string.Format(CultureInfo.InvariantCulture, filtre, "v2.")} AND {cle} NOT IN ({ids})", ("@s", dossier));
+            await ExecuterSqlAsync(v3, $"DELETE FROM v2.{table} WHERE {string.Format(CultureInfo.InvariantCulture, filtre, InscritsV3)} AND {cle} NOT IN ({ids})", ("@s", dossier));
             var colonnes = (await LireAsync(v3, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@t) AND is_identity = 0 AND is_computed = 0", ("@t", "v2." + table))).Select(c => T(c, "name")).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var l in source)
             {
                 var valeurs = l.Where(c => colonnes.Contains(c.Key) && !c.Key.Equals(cle, StringComparison.OrdinalIgnoreCase)).ToList();
                 await ExecuterSqlAsync(v3, $"UPDATE v2.{table} SET {string.Join(", ", valeurs.Select((c, i) => $"{c.Key} = @v{i}"))} WHERE {cle} = @id", [.. valeurs.Select((c, i) => ($"@v{i}", c.Value)), ("@id", l[cle])]);
+            }
+        }
+        await ExecuterSqlAsync(v3, "IF SCHEMA_ID('rejeu') IS NULL EXEC ('CREATE SCHEMA rejeu')");
+        foreach (var (table, _, _) in LignesNeuves)
+            await ExecuterSqlAsync(v3, $"IF OBJECT_ID('rejeu.{table}') IS NULL SELECT TOP (0) u.DossierRejoue, t.* INTO rejeu.{table} FROM (SELECT 1 AS DossierRejoue) AS u LEFT JOIN rcs.{table} AS t ON 1 = 0");
+        if ((await LireAsync(v3, "SELECT 1 AS n FROM rejeu.Dossier WHERE DossierRejoue = @s", ("@s", dossier))).Count == 0)
+        {
+            // Le dossier en dernier : une photo coupee en route se reprend.
+            foreach (var (table, _, filtre) in LignesNeuves.OrderBy(l => l.Table == "Dossier"))
+                await ExecuterSqlAsync(v3, $"DELETE FROM rejeu.{table} WHERE DossierRejoue = @s; INSERT INTO rejeu.{table} SELECT @s, t.* FROM rcs.{table} AS t WHERE {filtre.Replace("Id IN (SELECT IdIdentite", "t.Id IN (SELECT IdIdentite", StringComparison.Ordinal)}", ("@s", dossier));
+        }
+        else
+        {
+            await ExecuterSqlAsync(v3, """
+                UPDATE rcs.BeneficiaireEffectif SET IdDirigeant = NULL WHERE IdDossier = @s;
+                UPDATE v SET IdDirigeant = NULL FROM rcs.BeneficiaireEffectifVersion AS v JOIN rcs.BeneficiaireEffectif AS b ON b.Id = v.IdBeneficiaireEffectif WHERE b.IdDossier = @s;
+                DELETE FROM rcs.BeneficiaireEffectif WHERE IdDossier = @s AND Id NOT IN (SELECT Id FROM rejeu.BeneficiaireEffectif WHERE DossierRejoue = @s);
+                DELETE FROM rcs.RepresentantPermanent WHERE IdDirigeant IN (SELECT Id FROM rcs.Dirigeant WHERE IdDossier = @s) AND Id NOT IN (SELECT Id FROM rejeu.RepresentantPermanent WHERE DossierRejoue = @s);
+                DELETE FROM rcs.Dirigeant WHERE IdDossier = @s AND Id NOT IN (SELECT Id FROM rejeu.Dirigeant WHERE DossierRejoue = @s);
+                UPDATE rcs.Identite SET EstCourante = 0 WHERE IdPersonne IN (SELECT IdPersonne FROM rejeu.Identite WHERE DossierRejoue = @s)
+                """, ("@s", dossier));
+            foreach (var (table, cle, _) in LignesNeuves)
+            {
+                var colonnes = await LireAsync(v3, "SELECT name, is_identity FROM sys.columns WHERE object_id = OBJECT_ID(@t) AND is_computed = 0", ("@t", "rcs." + table));
+                var (noms, automatique) = (colonnes.Select(c => T(c, "name")).ToList(), colonnes.Any(c => Vrai(c["is_identity"])));
+                await ExecuterSqlAsync(v3, $"""
+                    UPDATE t SET {string.Join(", ", noms.Where(c => c != cle).Select(c => $"{c} = s.{c}"))} FROM rcs.{table} AS t JOIN rejeu.{table} AS s ON s.{cle} = t.{cle} WHERE s.DossierRejoue = @s;
+                    {(automatique ? $"SET IDENTITY_INSERT rcs.{table} ON;" : "")}
+                    INSERT INTO rcs.{table} ({string.Join(", ", noms)}) SELECT {string.Join(", ", noms)} FROM rejeu.{table} AS s WHERE s.DossierRejoue = @s AND NOT EXISTS (SELECT 1 FROM rcs.{table} AS t WHERE t.{cle} = s.{cle});
+                    {(automatique ? $"SET IDENTITY_INSERT rcs.{table} OFF;" : "")}
+                    """, ("@s", dossier));
             }
         }
         var d = (await LireAsync(v2, "SELECT * FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS = @s", ("@s", dossier))).Single();
@@ -93,11 +130,8 @@ internal static partial class RejouerFormalite
             return 2;
         }
         await RemettreAsync(v2, v3, dossier);
-        // Les lignes d'essais du jeu partage (dirigeants, casiers) dont l'action a disparu au reimport : elles pointeraient l'action que ce rejeu cree.
-        await ExecuterSqlAsync(v3, """
-            UPDATE v2.DIRIGEANT SET DRGNT_ID_ACTRC = NULL WHERE DRGNT_ID_ACTRC > (SELECT MAX(Id) FROM rcs.Action);
-            UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ID_ACTRC = NULL WHERE CSRJD_ID_ACTRC > (SELECT MAX(Id) FROM rcs.Action)
-            """);
+        // Les casiers d'essais du jeu partage dont l'action a disparu au reimport : ils pointeraient l'action que ce rejeu cree.
+        await ExecuterSqlAsync(v3, "UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ID_ACTRC = NULL WHERE CSRJD_ID_ACTRC > (SELECT MAX(Id) FROM rcs.Action)");
         // Les anciennes valeurs, dans le texte des mentions de RIG v2.
         var mentions = (await Q("SELECT MNTOB_CODE_MENTION, OBSRC_TEXTE_MENTION, MNTOB_DIFFUSABLE FROM dbo.MENTION_OBSERVATION JOIN dbo.OBSERVATION_RCS ON OBSRC_ID_OBSRC = MNTOB_ID_OBSRC WHERE MNTOB_ID_ACTRC = @a"))
             .GroupBy(m => T(m, "MNTOB_CODE_MENTION")).ToDictionary(g => g.Key, g => g.First());
@@ -272,7 +306,7 @@ internal static partial class RejouerFormalite
                 && textes.GetValueOrDefault("OCDOM", "").Contains($"{prenoms} {T(pp ?? [], "DRGPP_NOM_USAGE")}".Trim(), StringComparison.OrdinalIgnoreCase))
             {
                 occultes.Add(new() { ["Fonction"] = fonction, ["Nom"] = nom, ["Prénoms"] = prenoms });
-                await ExecuterSqlAsync(v3, "UPDATE v2.DIRIGEANT SET DRGNT_ADRESSE_OCCULTEE = 0 WHERE DRGNT_ID_DRGNT = @i", ("@i", id));
+                await ExecuterSqlAsync(v3, "UPDATE rcs.Dirigeant SET EstAdresseOccultee = 0 WHERE IdV2 = @i", ("@i", id));
             }
             switch (modification)
             {
@@ -281,7 +315,7 @@ internal static partial class RejouerFormalite
                     fermes.Add((fonction, nom, prenoms));
                     await RouvrirAsync(v3, id);
                     // Sa copie « Z » a garde son rang.
-                    await ExecuterSqlAsync(v3, "UPDATE v2.DIRIGEANT SET DRGNT_NUM_ORDRE = z.DRGNT_NUM_ORDRE FROM v2.DIRIGEANT CROSS JOIN (SELECT TOP (1) c.DRGNT_NUM_ORDRE FROM v2.DIRIGEANT AS c JOIN v2.DIRIGEANT_PP AS cp ON cp.DRGPP_ID_DRGNT = c.DRGNT_ID_DRGNT WHERE c.DRGNT_ID_ACTRC = @a AND c.DRGNT_MODIF_DIRIGEANT_CFE = 'Z' AND cp.DRGPP_PATRONYME = @n AND cp.DRGPP_PRENOMS_ETAT_CIVIL = @p) AS z WHERE v2.DIRIGEANT.DRGNT_ID_DRGNT = @i",
+                    await ExecuterSqlAsync(v3, "UPDATE g SET Ordre = z.Ordre FROM rcs.Dirigeant AS g CROSS JOIN (SELECT TOP (1) c.Ordre FROM rcs.DirigeantNomme AS c WHERE c.IdAction = @a AND c.ModificationCfe = 'Z' AND c.Patronyme = @n AND c.Prenoms = @p) AS z WHERE g.IdV2 = @i",
                         ("@a", g["DRGNT_ID_ACTRC"]), ("@n", nom), ("@p", prenoms), ("@i", id));
                     break;
                 case "Z":
@@ -309,11 +343,11 @@ internal static partial class RejouerFormalite
                         ["Voie"] = T(a, "ADRBS_NOM_VOIE"), ["Complément d'adresse"] = T(a, "ADRBS_SUITE_ADRESSE"), ["Code postal"] = T(a, "ADRBS_CODE_POSTAL"), ["Commune"] = T(a, "ADRBS_LOCALITE_POSTALE") });
                     await ExecuterSqlAsync(v3, """
                         INSERT INTO rcs.Adresse (NomVoie, CodePostal, Localite) VALUES (@v, @c, @l);
-                        UPDATE v2.DIRIGEANT SET DRGNT_ID_ADRBS = SCOPE_IDENTITY(), DRGNT_ID_ACTRC = NULL WHERE DRGNT_ID_DRGNT = @i
+                        UPDATE rcs.Dirigeant SET IdAdresse = SCOPE_IDENTITY(), IdAction = NULL WHERE IdV2 = @i
                         """, ("@v", avant.Groups[1].Value), ("@c", avant.Groups[2].Value), ("@l", avant.Groups[3].Value), ("@i", id));
                     break;
                 case "M" when occultes.Any(o => o["Nom"] == nom && o["Prénoms"] == prenoms):
-                    await ExecuterSqlAsync(v3, "UPDATE v2.DIRIGEANT SET DRGNT_ID_ACTRC = NULL, DRGNT_MODIF_DIRIGEANT_CFE = NULL WHERE DRGNT_ID_DRGNT = @i", ("@i", id));
+                    await ExecuterSqlAsync(v3, "UPDATE rcs.Dirigeant SET IdAction = NULL, ModificationCfe = NULL WHERE IdV2 = @i", ("@i", id));
                     break;
                 case var autre: sortie.WriteLine($"  (dirigeant {id} modifie « {autre} » : pas rejoue)"); break;
             }
@@ -326,7 +360,7 @@ internal static partial class RejouerFormalite
                     occultes.Add(new() { ["Fonction"] = T(g, "DRGNT_FONCTION_DIRIGEANT"), ["Nom"] = T(g, "DRGPP_PATRONYME"), ["Prénoms"] = T(g, "DRGPP_PRENOMS_ETAT_CIVIL") });
                     sortie.WriteLine("  NOTE la ligne du dirigeant occulte n'est plus reliee a cette action dans RIG v2 : non comparee");
                     s["#occulte repris"] = "oui";
-                    await ExecuterSqlAsync(v3, "UPDATE v2.DIRIGEANT SET DRGNT_ADRESSE_OCCULTEE = 0 WHERE DRGNT_ID_DRGNT = @i", ("@i", g["DRGNT_ID_DRGNT"]));
+                    await ExecuterSqlAsync(v3, "UPDATE rcs.Dirigeant SET EstAdresseOccultee = 0 WHERE IdV2 = @i", ("@i", g["DRGNT_ID_DRGNT"]));
                 }
         // Le premier dirigeant qui demenage se saisit dans les champs, les autres dans la grille : la grille seule suffit a la V3 des qu'il y en a un.
         s["Dirigeants › Dirigeants qui partent"] = Grille(partants);
@@ -349,32 +383,33 @@ internal static partial class RejouerFormalite
     private static async Task SocieteAvantAsync(SqlConnection v3, Func<string, Task<List<Dictionary<string, object?>>>> q, Dictionary<string, string> s, Func<string, string, string> entre, HashSet<string> coches, int dossier, DateTime effet)
     {
         var pm = (await q("SELECT * FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS = @s")).First();
-        Task Inscrit(string colonne, object? valeur) => ExecuterSqlAsync(v3, $"UPDATE v2.INSCRIT_PM SET {colonne} = @v WHERE INSPM_ID_DSRCS = @s", ("@v", valeur), ("@s", dossier));
+        Task Inscrit(string colonne, object? valeur) => ExecuterSqlAsync(v3, $"UPDATE rcs.DossierMorale SET {colonne} = @v WHERE IdDossier = @s", ("@v", valeur), ("@s", dossier));
+        // Le nom, la forme et le sigle : ceux que le greffe donne a la societe et ceux qu'elle declare (RIG v2 change les deux).
+        Task Nommer(string colonne, object? valeur) => ExecuterSqlAsync(v3,
+            $"UPDATE rcs.Identite SET {colonne} = @v WHERE Id IN (SELECT IdIdentite FROM rcs.Dossier WHERE Id = @s UNION SELECT IdIdentite FROM rcs.DossierMorale WHERE IdDossier = @s)", ("@v", valeur), ("@s", dossier));
         if (coches.Contains("CAPI"))
         {
             var capital = (await q("SELECT c.* FROM dbo.CAPITAL AS c JOIN dbo.INSCRIT_PM ON INSPM_ID_INSPM = CPTL_ID_INSPM WHERE INSPM_ID_DSRCS = @s")).First();
             var ancien = entre("CAPI", @"Ancien capital : ([\d.]+) ");
             (s["Capital › Modification du capital (CAPI)"], s["Capital › Nouveau capital"], s["Capital › Monnaie"]) = ("true", Convert.ToDecimal(capital["CPTL_MONTANT"], CultureInfo.InvariantCulture).ToString("0.##", CultureInfo.InvariantCulture), T(capital, "CPTL_MONNAIE"));
             s["Capital › Capital variable"] = Vrai(capital["CPTL_VARIABLE"]) ? "true" : "";
-            await ExecuterSqlAsync(v3, "UPDATE c SET CPTL_MONTANT = @m FROM v2.CAPITAL AS c JOIN v2.INSCRIT_PM ON INSPM_ID_INSPM = CPTL_ID_INSPM WHERE INSPM_ID_DSRCS = @s",
-                ("@m", decimal.Parse(ancien, CultureInfo.InvariantCulture)), ("@s", dossier));
+            await Inscrit("MontantCapital", decimal.Parse(ancien, CultureInfo.InvariantCulture));
         }
         if (coches.Contains("DENO"))
         {
             (s["Dénomination › Modification de la dénomination (DENO)"], s["Dénomination › Nouvelle dénomination"]) = ("true", T(pm, "INSPM_DENOMINATION_USAGE"));
-            await ExecuterSqlAsync(v3, "UPDATE i SET Denomination = @v FROM rcs.Identite AS i JOIN rcs.Dossier AS o ON o.IdIdentite = i.Id WHERE o.Id = @s", ("@v", entre("DENO", @"Ancienne mention : (.*?)\s*\r?\nNouvelle")), ("@s", dossier));
-            await Inscrit("INSPM_DENOMINATION_USAGE", entre("DENO", @"Ancienne mention : (.*?)\s*\r?\nNouvelle"));
+            await Nommer("Denomination", entre("DENO", @"Ancienne mention : (.*?)\s*\r?\nNouvelle"));
         }
-        if (coches.Contains("FORM")) { s["Société › Forme juridique"] = T(pm, "INSPM_FORME_JURIDIQUE_UTI"); await Inscrit("INSPM_FORME_JURIDIQUE_UTI", pm["INSPM_FORME_JURIDIQUE_UTI_2"]); }
-        if (coches.Contains("SIGL")) { s["Société › Sigle"] = T(pm, "INSPM_SIGLE") is { Length: > 0 } sigle ? sigle : "-"; await Inscrit("INSPM_SIGLE", pm["INSPM_SIGLE_ANC"]); }
+        if (coches.Contains("FORM")) { s["Société › Forme juridique"] = T(pm, "INSPM_FORME_JURIDIQUE_UTI"); await Nommer("FormeJuridique", pm["INSPM_FORME_JURIDIQUE_UTI_2"]); }
+        if (coches.Contains("SIGL")) { s["Société › Sigle"] = T(pm, "INSPM_SIGLE") is { Length: > 0 } sigle ? sigle : "-"; await Nommer("Sigle", pm["INSPM_SIGLE_ANC"]); }
         if (coches.Contains("EXER"))
         {
             var cloture = T(pm, "INSPM_CLOTURE_STATUTAIRE");
             s["Société › Clôture de l'exercice"] = $"{cloture[..2]}/{cloture[2..]}";
-            await Inscrit("INSPM_CLOTURE_STATUTAIRE", DateTime.TryParseExact(entre("EXER", @"Ancienne date : (.*?)\s*\r?\n") + " 2024", "d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"), DateTimeStyles.None, out var ancienne) ? ancienne.ToString("ddMM", CultureInfo.InvariantCulture) : null);
+            await Inscrit("ClotureStatutaire", DateTime.TryParseExact(entre("EXER", @"Ancienne date : (.*?)\s*\r?\n") + " 2024", "d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"), DateTimeStyles.None, out var ancienne) ? ancienne.ToString("ddMM", CultureInfo.InvariantCulture) : null);
         }
-        if (coches.Contains("DURE")) { s["Société › Date d'expiration"] = Jour(pm["INSPM_EXPIRATION_PM"]); await Inscrit("INSPM_EXPIRATION_PM", null); }
-        if (coches.Contains("RLUNI") || coches.Contains("UNIRL")) await Inscrit("INSPM_ASSOCIE_UNIQUE", coches.Contains("UNIRL"));
+        if (coches.Contains("DURE")) { s["Société › Date d'expiration"] = Jour(pm["INSPM_EXPIRATION_PM"]); await Inscrit("DateExpiration", null); }
+        if (coches.Contains("RLUNI") || coches.Contains("UNIRL")) await Inscrit("EstAssocieUnique", coches.Contains("UNIRL"));
         if (coches.Contains("PEXE") && (await q("SELECT TOP (1) * FROM dbo.EXERCICE WHERE EXRCC_ID_DSRCS = @s ORDER BY EXRCC_DATE_CLOTURE")).FirstOrDefault() is { } exercice)
         {
             s["Société › Clôture du premier exercice"] = Jour(exercice["EXRCC_DATE_CLOTURE"]);
@@ -412,8 +447,8 @@ internal static partial class RejouerFormalite
                 await ExecuterSqlAsync(v3, "DELETE FROM v2.ENTOURAGE WHERE ENTRG_ID_ENTRG = @i", ("@i", associe["ENTRG_ID_ENTRG"]));
             }
             await ExecuterSqlAsync(v3, """
-                UPDATE v2.INSCRIT_PM SET INSPM_DATE_DISSOLUTION = NULL, INSPM_DATE_FORMALITE_DISSOLUTION = NULL, INSPM_LIEU_LIQUIDATION_CFE = NULL, INSPM_ID_ADRBS = NULL, INSPM_JOURNAL_ANNONCES = NULL, INSPM_DISSO_JAL_DATE = NULL,
-                       INSPM_FUSION_SCISSION_CFE = NULL WHERE INSPM_ID_DSRCS = @s;
+                UPDATE rcs.DossierMorale SET DateDissolution = NULL, DateFormaliteDissolution = NULL, LieuLiquidation = NULL, IdAdresseLiquidation = NULL, JournalAnnonces = NULL, DateAnnonceDissolution = NULL
+                WHERE IdDossier = @s;
                 UPDATE rcs.Dossier SET EtatDossier = '1' WHERE Id = @s
                 """, ("@s", dossier));
         }
@@ -505,7 +540,7 @@ internal static partial class RejouerFormalite
             {
                 ligne["Date de départ"] = JourFr(b["BENEF_DEPART_DATE"]);
                 partants.Add(ligne);
-                await ExecuterSqlAsync(v3, "UPDATE v2.BENEFICIAIRE_EFFECTIF SET BENEF_SUPPRIME = 0, BENEF_TYPE_MODIF_BE = NULL, BENEF_DEPART_DATE = NULL, BENEF_DATE_MODIFICATION = NULL WHERE BENEF_ID_BENEF = @i", ("@i", id));
+                await ExecuterSqlAsync(v3, "UPDATE rcs.BeneficiaireEffectif SET EstSupprime = 0, TypeModification = NULL, DateDepart = NULL, ModifieLe = NULL WHERE IdV2 = @i", ("@i", id));
                 continue;
             }
             (ligne["% du capital"], ligne["% des droits de vote"], ligne["Date d'effet"]) = (T(b, "BENMC_CAPITAL_PCT_TOTAL"), T(b, "BENMC_DROITVOTE_PCT_TOTAL"), JourFr(b["BENEF_DATE_EFFET"]));
@@ -521,12 +556,16 @@ internal static partial class RejouerFormalite
                     (ligne["Voie"], ligne["Code postal"], ligne["Commune"]) = (Voie(a), T(a, "ADRBS_CODE_POSTAL"), T(a, "ADRBS_LOCALITE_POSTALE"));
                 }
                 nouveaux.Add(ligne);
-                await ExecuterSqlAsync(v3, "DELETE FROM v2.BEN_EFFEC_MODAL_CTRL WHERE BENMC_ID_BENEF = @i; DELETE FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = @i", ("@i", id));
+                await ExecuterSqlAsync(v3, """
+                    DELETE v FROM rcs.BeneficiaireEffectifVersion AS v JOIN rcs.BeneficiaireEffectif AS x ON x.Id = v.IdBeneficiaireEffectif WHERE x.IdV2 = @i;
+                    UPDATE t SET IdBeneficiaireEffectif = NULL FROM rcs.DivergenceDetail AS t JOIN rcs.BeneficiaireEffectif AS x ON x.Id = t.IdBeneficiaireEffectif WHERE x.IdV2 = @i;
+                    DELETE FROM rcs.BeneficiaireEffectif WHERE IdV2 = @i
+                    """, ("@i", id));
             }
             else
             {
                 modifies.Add(ligne);
-                await ExecuterSqlAsync(v3, "UPDATE v2.BENEFICIAIRE_EFFECTIF SET BENEF_TYPE_MODIF_BE = NULL, BENEF_DATE_MODIFICATION = NULL WHERE BENEF_ID_BENEF = @i", ("@i", id));
+                await ExecuterSqlAsync(v3, "UPDATE rcs.BeneficiaireEffectif SET TypeModification = NULL, ModifieLe = NULL WHERE IdV2 = @i", ("@i", id));
             }
             foreach (var (m, mode) in new[] { ("DIRECT", "directe"), ("INDIVI", "indivision"), ("PM", "personne morale") })
                 foreach (var (n, nature) in new[] { ("plein", "pleine propriété"), ("nue", "nue-propriété"), ("usu", "usufruit") })
@@ -539,12 +578,15 @@ internal static partial class RejouerFormalite
 
     /// <summary>Le dirigeant que l'action a fait partir ou a clos revient : actif, a son rang, sans action ni modification.</summary>
     private static Task RouvrirAsync(SqlConnection v3, int id) => ExecuterSqlAsync(v3, """
-        UPDATE v2.DIRIGEANT SET DRGNT_SUPPRIME = 0, DRGNT_SUPPRIM_DATE_FIN = NULL, DRGNT_MODIF_DIRIGEANT_CFE = NULL, DRGNT_ID_ACTRC = NULL,
-               DRGNT_NUM_ORDRE = CASE WHEN DRGNT_NUM_ORDRE >= 100000 THEN DRGNT_NUM_ORDRE - 100000 ELSE DRGNT_NUM_ORDRE END
-        WHERE DRGNT_ID_DRGNT = @i
+        UPDATE rcs.Dirigeant SET EstSupprime = 0, DateFin = NULL, ModificationCfe = NULL, IdAction = NULL, Ordre = CASE WHEN Ordre >= 100000 THEN Ordre - 100000 ELSE Ordre END
+        WHERE IdV2 = @i
         """, ("@i", id));
 
-    /// <summary>Le dirigeant que l'action a fait entrer n'est pas encore la : sa ligne quitte le dossier, dans SA copie.</summary>
-    private static Task RetirerAsync(SqlConnection v3, int id)
-        => ExecuterSqlAsync(v3, "UPDATE v2.DIRIGEANT SET DRGNT_ID_DSRCS = NULL, DRGNT_ID_ACTRC = NULL, DRGNT_SUPPRIME = 1 WHERE DRGNT_ID_DRGNT = @i", ("@i", id));
+    /// <summary>Le dirigeant que l'action a fait entrer n'est pas encore la : sa ligne quitte SA copie, avec ses representants. Le beneficiaire qui le vise reste, sans ce lien.</summary>
+    private static Task RetirerAsync(SqlConnection v3, int id) => ExecuterSqlAsync(v3, """
+        UPDATE b SET IdDirigeant = NULL FROM rcs.BeneficiaireEffectif AS b JOIN rcs.Dirigeant AS d ON d.Id = b.IdDirigeant WHERE d.IdV2 = @i;
+        UPDATE b SET IdDirigeant = NULL FROM rcs.BeneficiaireEffectifVersion AS b JOIN rcs.Dirigeant AS d ON d.Id = b.IdDirigeant WHERE d.IdV2 = @i;
+        DELETE r FROM rcs.RepresentantPermanent AS r JOIN rcs.Dirigeant AS d ON d.Id = r.IdDirigeant WHERE d.IdV2 = @i;
+        DELETE FROM rcs.Dirigeant WHERE IdV2 = @i
+        """, ("@i", id));
 }

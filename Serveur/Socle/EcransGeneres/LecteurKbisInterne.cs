@@ -59,31 +59,28 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
 
     // L'extrait d'UN dossier (@id) : une ligne, chaque table de RIG v2 par OUTER APPLY (absente : ses colonnes vides).
     private const string RequeteKbis = $"""
-        SELECT s.Siren, s.DateImmatriculation, COALESCE(NULLIF(LTRIM(RTRIM(pm.INSPM_DENOMINATION_STATUT)), ''), {Designation}) AS Denomination,
-               COALESCE(fj.Libelle, NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS Forme,
-               cp.CPTL_MONTANT, cp.CPTL_VARIABLE, cp.CPTL_MONNAIE,
+        SELECT s.Siren, s.DateImmatriculation, COALESCE(NULLIF(LTRIM(RTRIM(pm.DenominationStatuts)), ''), {Designation}) AS Denomination,
+               COALESCE(fj.Libelle, NULLIF(pm.FormeJuridique, ''), e.FormeJuridique) AS Forme,
+               pm.MontantCapital AS CPTL_MONTANT, pm.EstCapitalVariable AS CPTL_VARIABLE, pm.MonnaieCapital AS CPTL_MONNAIE,
                et.ETBLS_CODE_GREFFE, et.ETBLS_DATE_DEBUT, {LecteurDossierRcs.Adresse} AS Adresse,
                COALESCE(ofd.R_ORIGINEFON_LIBELLE_ECRAN, et.ETBLS_ORIGINE_FONDS) AS Origine,
                COALESCE(me.R_MODEEXPLOI_LIBELLE_ECRAN, et.ETBLS_MODE_EXPLOITATION) AS Exploitation,
-               COALESCE(fd.R_FONCTIONDI_LIBELLE_ECRAN, dg.DRGNT_FONCTION_DIRIGEANT) AS Qualite, dg.DRGNT_DATE_ENTREE, dg.DRGNT_NUM_SIREN,
+               COALESCE(fd.Libelle, dg.Fonction) AS Qualite, dg.DateEntree, dg.Siren AS SirenDirigeant,
                ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_DATE_DEBUT, ac.ACTVT_CODE_NAF,
-               CASE WHEN pm.INSPM_ID_INSPM IS NULL AND EXISTS (SELECT 1 FROM v2.INSCRIT_PP AS ip WHERE ip.INSPP_ID_DSRCS = s.Id) THEN 1 ELSE 0 END AS Physique
+               CASE WHEN pm.IdDossier IS NULL AND EXISTS (SELECT 1 FROM rcs.InscritPhysique AS ip WHERE ip.IdDossier = s.Id) THEN 1 ELSE 0 END AS Physique
         FROM rcs.Dossier AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        OUTER APPLY (SELECT TOP (1) p.INSPM_ID_INSPM, p.INSPM_DENOMINATION_STATUT, p.INSPM_FORME_JURIDIQUE_UTI FROM v2.INSCRIT_PM AS p
-                     WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
-        LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique)
-        OUTER APPLY (SELECT TOP (1) c.CPTL_MONTANT, c.CPTL_VARIABLE, c.CPTL_MONNAIE FROM v2.CAPITAL AS c
-                     WHERE c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM ORDER BY c.CPTL_DATE_EFFET DESC, c.CPTL_ID_CPTL DESC) AS cp
+        LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
+        LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.FormeJuridique, ''), e.FormeJuridique)
         OUTER APPLY (SELECT TOP (1) x.ETBLS_CODE_GREFFE, x.ETBLS_DATE_DEBUT, x.ETBLS_ID_ADRBS, x.ETBLS_ORIGINE_FONDS, x.ETBLS_MODE_EXPLOITATION
                      FROM v2.ETABLISSEMENT AS x WHERE x.ETBLS_ID_DSRCS = s.Id AND x.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND x.ETBLS_SUPPRIME = 0
                      ORDER BY x.ETBLS_ID_ETBLS) AS et
         LEFT JOIN rcs.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
         LEFT JOIN v2.ORIGINE_FONDS AS ofd ON ofd.R_ORIGINEFON_VALEUR = et.ETBLS_ORIGINE_FONDS
         LEFT JOIN v2.MODE_EXPLOITATION AS me ON me.R_MODEEXPLOI_VALEUR = et.ETBLS_MODE_EXPLOITATION
-        OUTER APPLY (SELECT TOP (1) d.DRGNT_FONCTION_DIRIGEANT, d.DRGNT_DATE_ENTREE, d.DRGNT_NUM_SIREN FROM v2.DIRIGEANT AS d
-                     WHERE d.DRGNT_ID_DSRCS = s.Id AND d.DRGNT_SUPPRIME = 0 ORDER BY d.DRGNT_NUM_ORDRE, d.DRGNT_ID_DRGNT) AS dg
-        LEFT JOIN v2.FONCTION_DIRIGEANT AS fd ON fd.R_FONCTIONDI_VALEUR = dg.DRGNT_FONCTION_DIRIGEANT
+        OUTER APPLY (SELECT TOP (1) d.Fonction, d.DateEntree, d.Siren FROM rcs.DirigeantNomme AS d
+                     WHERE d.IdDossier = s.Id AND d.EstSupprime = 0 ORDER BY d.Ordre, d.Id) AS dg
+        LEFT JOIN rcs.FonctionDirigeant AS fd ON fd.Code = dg.Fonction
         OUTER APPLY (SELECT TOP (1) t.ACTVT_ACTIVITE_DECLAREE, t.ACTVT_DATE_DEBUT, t.ACTVT_CODE_NAF FROM v2.ACTIVITE AS t
                      WHERE t.ACTVT_ID_DSRCS = s.Id AND t.ACTVT_SUPPRIM_DATE_FIN IS NULL ORDER BY t.ACTVT_ID_ACTVT) AS ac
         WHERE s.Id = @id
@@ -101,7 +98,7 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         OUTER APPLY (SELECT COUNT(*) AS NbKbis, MAX(COALESCE(d.DMND_DATE_VALIDATION, d.DMND_DATE_CREATION)) AS Dernier
                      FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = s.Id AND d.DMND_CODE_PROSS = 'XEX') AS x
-        WHERE /*filtres*/
+        WHERE s.Genre = 'Rcs' AND (/*filtres*/)
         ORDER BY x.Dernier DESC, s.NumeroGestion, s.Id
         """;
 
@@ -162,8 +159,8 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
             new(KbisDenomination, T("Denomination")), new(KbisForme, T("Forme")), new(KbisCapital, capital),
             new(KbisCapitalVariable, FormeLigne.Case(r["CPTL_VARIABLE"] is bool v && v)), new(KbisMonnaie, T("CPTL_MONNAIE")),
             new(KbisAdresse, T("Adresse")), new(KbisDebutSiege, D("ETBLS_DATE_DEBUT")), new(KbisOrigine, T("Origine")),
-            new(KbisExploitation, T("Exploitation")), new(KbisQualite, T("Qualite")), new(KbisEntree, D("DRGNT_DATE_ENTREE")),
-            new(KbisSirenDirigeant, T("DRGNT_NUM_SIREN")), new(KbisActivite, T("ACTVT_ACTIVITE_DECLAREE")),
+            new(KbisExploitation, T("Exploitation")), new(KbisQualite, T("Qualite")), new(KbisEntree, D("DateEntree")),
+            new(KbisSirenDirigeant, T("SirenDirigeant")), new(KbisActivite, T("ACTVT_ACTIVITE_DECLAREE")),
             new(KbisDebutActivite, D("ACTVT_DATE_DEBUT")), new(KbisNaf, T("ACTVT_CODE_NAF")), new(KbisPhysique, FormeLigne.Case(Convert.ToInt32(r["Physique"], CultureInfo.InvariantCulture) == 1)),
         ]);
     }

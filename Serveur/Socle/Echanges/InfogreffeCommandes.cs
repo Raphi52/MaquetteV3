@@ -318,7 +318,7 @@ public static class CommandesInfogreffe
 
     private static async Task<int?> DossierAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE NumeroGestion = @n ORDER BY Id", ct, new SqlParameter("@n", numero));
+        await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE Genre = 'Rcs' AND NumeroGestion = @n ORDER BY Id", ct, new SqlParameter("@n", numero));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }
 

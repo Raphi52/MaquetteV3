@@ -84,7 +84,7 @@ internal static class EcritureDocumentsRequi
     /// <param name="adresse">L'adresse choisie parmi celles du dossier (« Tous les établissements ») ; nulle : la principale.</param>
     internal static async Task<Cible?> LireCibleAsync(GesteEnCours geste, bool nonInscrit, int id, CancellationToken ct, int? adresse = null)
     {
-        if (nonInscrit && (await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct)).Count == 0) return null;
+        if (nonInscrit && (await EditionsV2.ColonnesAsync(geste, "rcs.NonInscrit", ct)).Count == 0) return null;
         var fiche = nonInscrit
             ? $"SELECT d.Id, d.NumeroGestion, d.IdIdentite, d.Siren, '' AS TypeRcs, d.IdAdresse, {LectureEntreprisesRequi.Nom} AS Nom FROM {LectureEntreprisesRequi.FicheNonInscrit} AS d"
             : $"SELECT d.Id, d.NumeroGestion, d.IdIdentite, COALESCE(NULLIF(LTRIM(RTRIM(d.Siren)), ''), e.SirenDeclare) AS Siren, d.TypeRcs, e.IdAdresse, {LectureEntreprisesRequi.Nom} AS Nom FROM rcs.Dossier AS d";
