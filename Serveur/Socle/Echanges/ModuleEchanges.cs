@@ -38,6 +38,10 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<ReceptionCommandesInfogreffe>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<ReceptionCommandesInfogreffe>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<ReceptionCommandesInfogreffe>());
+        // La recuperation des depots sur l'API de l'INPI et leur accuse (lot 15 du plan-9ec7f16d, InpiConnecteur.cs) : eteinte par defaut.
+        services.AddSingleton<RecuperationInpi>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<RecuperationInpi>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<RecuperationInpi>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }

@@ -52,6 +52,8 @@ var synthetique = args.Length == 0 && Environment.GetEnvironmentVariable("RIGV3_
 if (args is ["--liasses", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
 // « --actes [n] » : les actes deposes a l'INPI, n tires au sort (lot 15, DematActes.cs).
 if (args is ["--actes", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, actes: args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+// « --connecteur » : l'API de l'INPI contre une doublure locale (lot 15, InpiConnecteur.cs).
+if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
 if (args is ["--demat"]) { await BancDemat.JouerAsync(racine, Exiger); return Fin(); }
 if (args is ["--formalites"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (!synthetique && args.Length == 0) await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger);
