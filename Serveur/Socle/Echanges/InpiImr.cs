@@ -848,7 +848,7 @@ public static class DepotsInpi
 
     /// <summary>NumTransmission.GenererNumTransmission (EdiTools\NumTransmission.cs:17-45) : le numero suivant du code pour ce greffe (1 au
     /// premier), dans sa propre transaction comme la V2 (connexion a part).</summary>
-    private static async Task<int> GenererNumeroTransmissionAsync(Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, string code, string greffe, CancellationToken ct)
+    internal static async Task<int> GenererNumeroTransmissionAsync(Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, string code, string greffe, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(code)) return 1;
         await using var cn = await ouvrirCommune(ct);

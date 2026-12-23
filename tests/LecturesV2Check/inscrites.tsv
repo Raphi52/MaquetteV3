@@ -310,3 +310,14 @@ Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_CATEGORIE_BIEN	1	c87420cf	plan-9
 Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_INSCRIPTION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	WARRANT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	ZONE_NOTE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	COMMANDE_WEB	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	DEMANDE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	DEMANDE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	FILE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	INFO_DESTINATAIRE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	INSTANCE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	LIGNE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffeCommandes.cs	TRAITEMENT_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffePlis.cs	DEMANDE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffePlis.cs	INFO_DESTINATAIRE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
+Serveur/Socle/Echanges/InfogreffePlis.cs	LIGNE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe

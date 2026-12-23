@@ -79,7 +79,7 @@ internal static class DepotsRcsV2
     // fix-ok: mesure le 26/11/2026 (lot 5) -- rcs.Identite.Denomination est NOT NULL (REC-012_fiches-partagees.sql:66) : une
     // personne physique a donc toujours une denomination, et la V2 la designe par l'inscrit PP (« civilite patronyme prenom »),
     // pas par elle ; la famille de trace « registre » n'existe pas dans soc.FamilleJournal (migrations lues), « dossier » oui.
-    private static string Designation(string denomination, string civilite, string patronyme, string prenom)
+    internal static string Designation(string denomination, string civilite, string patronyme, string prenom)
         => denomination.Length > 0 ? denomination : string.Join(" ", new[] { civilite, patronyme, prenom }.Where(s => s.Length > 0));
 
     /// <summary>Le refus d'un numero qui ne designe rien dans la base du greffe.</summary>

@@ -35,6 +35,7 @@
     <Compile Include="BaseJarvitel.cs" />
     <Compile Include="BaseRequisitions.cs" />
     <Compile Include="BaseTypesRecus.cs" />
+    <Compile Include="BaseReceptionInfogreffe.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
