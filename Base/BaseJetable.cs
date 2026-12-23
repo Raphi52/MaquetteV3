@@ -60,6 +60,9 @@ public sealed class BaseJetable : IAsyncDisposable
         @"^(?:rigv3_banc_[A-Za-z0-9]{0,40}_(?<t>\d{8}_\d{6})_[0-9a-f]{8}|rigv3_rep_rigv3banc[A-Za-z0-9]{0,31}_(?:v3_)?(?<t>\d{8}_\d{6}))$",
         RegexOptions.CultureInvariant);
 
+    /// <summary>La sauvegarde d'une base jetable : son nom, puis ce que l'outil y ajoute (« _avant_complement », « _0 »...).</summary>
+    private static readonly Regex NomDeSauvegarde = new(@"^rigv3_banc_[A-Za-z0-9]{0,40}_(?<t>\d{8}_\d{6})_[0-9a-f]{8}\w*\.bak$", RegexOptions.CultureInvariant);
+
     /// <summary>Nom de la base creee.</summary>
     public string Nom { get; }
 
@@ -96,6 +99,7 @@ public sealed class BaseJetable : IAsyncDisposable
         await using (var cn = await OuvrirMaster(serveur, ct))
         {
             await SupprimerRestesAsync(cn, ct);
+            await SupprimerSauvegardesAsync(cn, Prefixe, anciennes: true, ct);
             await using var cmd = new SqlCommand($"CREATE DATABASE [{nom}] COLLATE {Collation};", cn);
             await cmd.ExecuteNonQueryAsync(ct);
         }
@@ -119,15 +123,53 @@ public sealed class BaseJetable : IAsyncDisposable
         var limite = DateTime.UtcNow - AgeDesRestes;
         foreach (var nom in candidats)
         {
-            var m = NomDeReste.Match(nom);
-            if (!m.Success || !DateTime.TryParseExact(m.Groups["t"].Value, "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture,
-                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var creee) || creee >= limite)
-                continue;
+            if (!EstAncien(NomDeReste.Match(nom), limite)) continue;
             // Un autre banc qui demarre en meme temps peut supprimer le meme reste : l'echec d'un reste ne doit pas
             // empecher CE banc de creer sa base. Il est dit sur la sortie d'erreur, et repris a la creation suivante.
             try { await SupprimerAvecInstantanesAsync(master, nom, ct); }
             catch (SqlException e) { Console.Error.WriteLine($"BaseJetable : reste {nom} non supprime ({e.Message})"); }
         }
+    }
+
+    /// <summary>Le nom reconnu porte-t-il un instant de creation d'avant <paramref name="limite"/> ?</summary>
+    private static bool EstAncien(Match m, DateTime limite)
+        => m.Success && DateTime.TryParseExact(m.Groups["t"].Value, "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture,
+               DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var creee) && creee < limite;
+
+    /// <summary>
+    /// Supprime les sauvegardes de bases jetables dont le nom commence par <paramref name="debut"/>, dans le dossier de sauvegarde du serveur ;
+    /// <paramref name="anciennes"/> : seulement celles de plus de <see cref="AgeDesRestes"/>. Une sauvegarde recente dont la base n'est pas la
+    /// peut etre en cours de restauration (tests/EditionsCheck/Production.cs) : elle reste. Un echec est dit, il n'arrete pas le banc.
+    /// </summary>
+    // fix-ok: mesure le 2026-12-23 : 54 sauvegardes de bancs (26 Go) du 21/11 au 23/12 sur le serveur partage. Le menage reprenait les bases
+    // et leurs instantanes, jamais leurs .bak (1 Go par base completee, Outils/Repetition/CompleterCopie.cs) ; C: est tombe a 452 Mo.
+    private static async Task SupprimerSauvegardesAsync(SqlConnection master, string debut, bool anciennes, CancellationToken ct)
+    {
+        var limite = DateTime.UtcNow - AgeDesRestes;
+        try
+        {
+            var fichiers = new List<string>();
+            await using (var cmd = new SqlCommand("""
+                SELECT file_or_directory_name, full_filesystem_path
+                FROM sys.dm_os_enumerate_filesystem(CONVERT(nvarchar(400), SERVERPROPERTY('InstanceDefaultBackupPath')), @motif);
+                """, master))
+            {
+                cmd.Parameters.AddWithValue("@motif", debut + "*.bak");
+                await using var r = await cmd.ExecuteReaderAsync(ct);
+                while (await r.ReadAsync(ct))
+                {
+                    var m = NomDeSauvegarde.Match(r.GetString(0));
+                    if (anciennes ? EstAncien(m, limite) : m.Success) fichiers.Add(r.GetString(1));
+                }
+            }
+            foreach (var fichier in fichiers)
+            {
+                await using var cmd = new SqlCommand("EXEC sys.xp_delete_files @f;", master);
+                cmd.Parameters.AddWithValue("@f", fichier);
+                await cmd.ExecuteNonQueryAsync(ct);
+            }
+        }
+        catch (SqlException e) { Console.Error.WriteLine($"BaseJetable : sauvegardes {debut}* non supprimees ({e.Message})"); }
     }
 
     /// <summary>Supprime la base <paramref name="nom"/> et ses instantanes (une base qui en porte ne se supprime pas),
@@ -157,7 +199,7 @@ public sealed class BaseJetable : IAsyncDisposable
         return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
     }
 
-    /// <summary>Supprime la base et ses instantanes, connexions ouvertes comprises.</summary>
+    /// <summary>Supprime la base, ses instantanes et ses sauvegardes, connexions ouvertes comprises.</summary>
     public async ValueTask DisposeAsync()
     {
         if (Supprimee) return;
@@ -166,6 +208,7 @@ public sealed class BaseJetable : IAsyncDisposable
         using (var cn = new SqlConnection(Connexion)) SqlConnection.ClearPool(cn);
         await using var master = await OuvrirMaster(Serveur, CancellationToken.None);
         await SupprimerAvecInstantanesAsync(master, Nom);
+        await SupprimerSauvegardesAsync(master, Nom, anciennes: false, CancellationToken.None);
     }
 
     /// <summary>

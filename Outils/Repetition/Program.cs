@@ -41,9 +41,14 @@ using RigV3.Repetition;
 //   RigV3.Repetition rejouer-formalite --demandes <id>[,<id>...] --serveur <http://127.0.0.1:51xx> --fichier <donnees-dev.json a soi> [--source <chaine : une copie de la base V2, au lieu de RIG_DEV>]
 //       une immatriculation ou une reprise VALIDEE de RIG_DEV (lue seulement), rejouee par l'ecran V3 sur un jeu de dev a soi, et ses lignes
 //       comparees table par table (RejouerFormalite.cs) ; 0 aucun ecart, 4 des ecarts, 1 refusee par la V3.
+//   RigV3.Repetition rejouer-correction --passages <id>[,<id>...] --serveur <http://127.0.0.1:51xx> --fichier <donnees-dev.json a soi>
+//       de vrais passages « Modifier une demande » (MDEMANDE) et « Modification d'une demande » (XDEMANDE) de RIG_DEV : la demande corrigee est remise dans son etat
+//       d'avant, corrigee par la route de la V3, et comparee colonne par colonne avec sa trace (RejouerCorrection.cs) ; les memes codes de sortie.
+//       --formalites : de vrais passages « Corriger toute information sur une formalité » (XACTION), par l'ecran PROC_XACTION (RejouerCorrectionFormalite.cs).
 //   RigV3.Repetition gabarits-reda --greffe <code> [--dossier <C:\RIG\Reda\<greffe>\Editions>] [--base <chaine V3> | --fichier <json>]
 //       les gabarits d'en-tete et de fin des documents REDA repris dans la base V3 (soc.GabaritReda) ; 0 au moins un lu, 1 aucun.
 //       Pour une base deja transferee ; un transfert les reprend lui-meme avec --gabarits-reda.
+//   (donnees-dev reprend aussi les modeles « lot 1 » du greffe de la copie, edi.ModeleLotUn, EDI-106 ; un transfert : RigV3.Transfert --modeles-lot-un)
 // Code de sortie : repeter 0 toutes les bases au bout, 1 sinon ; feu 0 vert, 4 rouge ; retour 0 vert, 1 rouge ; donnees-dev 0 pretes, 3 import refuse, 1 sinon ;
 // 2 commande mal formee.
 // ============================================================
@@ -209,6 +214,16 @@ switch (args.FirstOrDefault())
             pire = Math.Max(pire, await RejouerFormalite.ExecuterAsync(int.Parse(id, CultureInfo.InvariantCulture), serveurV3, jeuASoi, Console.Out, Opt("source")));
         return pire;
     }
+    case "rejouer-correction" when Opt("passages") is { Length: > 0 } passages && Opt("serveur") is { Length: > 0 } serveurCorrection && Opt("fichier") is { Length: > 0 } jeuCorrection:
+    {
+        var codes = new List<int>();
+        // --formalites : des corrections de formalite (XACTION), RejouerCorrectionFormalite.cs ; sinon des corrections de demande.
+        foreach (var id in passages.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            codes.Add(await (o.ContainsKey("formalites") ? RejouerFormalite.CorrectionFormaliteAsync(int.Parse(id, CultureInfo.InvariantCulture), serveurCorrection, jeuCorrection, Console.Out, Opt("source"))
+                : RejouerFormalite.CorrectionAsync(int.Parse(id, CultureInfo.InvariantCulture), serveurCorrection, jeuCorrection, Console.Out, Opt("source"))));
+        Console.WriteLine($"{codes.Count(c => c == 0)} sans ecart sur {codes.Count} ({codes.Count(c => c == 4)} avec, {codes.Count(c => c == 1)} refusee(s), {codes.Count(c => c == 2)} non rejouee(s)).");
+        return codes.Max();
+    }
     case "supprimer" when Opt("base") is { } nomBase:
     {
         // Les bases qu'une repetition a gardees (--garder), une fois lues : sur ce poste seulement, et seulement elles.
@@ -226,6 +241,7 @@ switch (args.FirstOrDefault())
         Console.Error.WriteLine("        RigV3.Repetition feu --rapports <dossier> [--jour-j AAAA-MM-JJ] [--attendues 40] [--fenetre 10] [--parallele 1]");
         Console.Error.WriteLine("        RigV3.Repetition retour (--source <chaine> --accord <BASE> | --copie <chaine> --mois N) --rapport <dossier> [--max-lignes N] [--mois N] [--garder]");
         Console.Error.WriteLine("        RigV3.Repetition rejouer-formalite --demandes <id>[,<id>...] --serveur <adresse> --fichier <json>");
+        Console.Error.WriteLine("        RigV3.Repetition rejouer-correction --passages <id>[,<id>...] --serveur <adresse> --fichier <json> [--formalites]");
         Console.Error.WriteLine("        RigV3.Repetition supprimer --base rigv3_rep_<...>");
         Console.Error.WriteLine("        RigV3.Repetition donnees-dev [--source <chaine> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire | --completer | --essai] [--echanges]");
         return 2;

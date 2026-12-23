@@ -445,6 +445,7 @@ static class Refonte
     public static readonly Dictionary<string, string> ColonnesInscrites = new(StringComparer.OrdinalIgnoreCase)
     {
         ["edi.BodaccAnterieur.ReleveLe"] = "date du relevé, posée par la base (DEFAULT) : trace d'une reprise faite une fois",
+        ["edi.ModeleLotUn.ReprisLe"] = "date de reprise du modèle, posée par la base (DEFAULT) : trace de l'import",
         ["num.Compteur.CreeLe"] = "date de création du compteur, posée par la base (DEFAULT) : trace d'un compteur légal",
         ["num.NumeroRendu.RenduLe"] = "date où le numéro a été rendu, posée par la base (DEFAULT) : trace d'un numéro légal",
         ["soc.ArchiveFiscale.ProduiteLe"] = "date de production de l'archive, posée par la base (DEFAULT) : trace exigée d'une archive fiscale",
@@ -458,12 +459,9 @@ static class Refonte
         ["rcs.DiligenceExclue.IdCompte"] = "qui l'a ecarte : meme trace",
         ["rcs.Dossier.FinalGestion"] = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)",
         ["rcs.Dossier.NumeroArchivage"] = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)",
-        ["rcs.Dossier.DateCaducite"] = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)",
         ["rcs.ActeDepose.TailleDocument"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
         ["rcs.ActeDepose.EmpreinteMd5"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
         ["rcs.ActeDepose.AvecPageGarde"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
-        ["rcs.ActeDepose.FormePiece"] = "la forme de la pièce déposée (original, copie), saisie par le greffe sur 596 651 actes de RIG_DEV ; aucun écran ne la montre encore",
-        ["rcs.ActeDepose.NatureActe"] = "la nature de l'acte déposé, saisie par le greffe sur 37 182 actes de RIG_DEV ; aucun écran ne la montre encore",
         ["rcs.TypeEvenementRegistre.CodeInpi"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
         ["rcs.TypeEvenementRegistre.CodeInfogreffe"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
         ["rcs.TypeEvenementRegistre.EstNotifieAuPrincipal"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",

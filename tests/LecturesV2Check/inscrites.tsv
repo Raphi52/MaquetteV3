@@ -332,6 +332,34 @@ Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_CATEGORIE_BIEN	1	c87420cf	plan-9
 Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_INSCRIPTION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	WARRANT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	ZONE_NOTE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
+Serveur/Socle/Editions/FluxReclamations.cs	AFFAIRE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	BENEFICIAIRE_EFFECTIF	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	BIEN_CONCERNE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	CFE_LOT_ACTION	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DEBITEUR_END	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DEMANDE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DEMAT_DCA	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DIRIGEANT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DIRIGEANT_PP	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DIVERGENCE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DIVERGENCE_DETAIL	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	DIVERGENCE_REFERENCE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	EVENEMENT_ATTENDU	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	EVENEMENT_ATTENDU_DETAIL	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	FACTURE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	FORMALITE_ENDETTEMENT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	INFO_DESTINATAIRE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	INSCRIT_PP	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	LIGNE_RAPP_GENE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	MENTION_MARGINALE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	MOTIF_EVENEMENT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	PASSAGE_CFE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	RADIATION_TOTALE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	TYPE_EVENEMENT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/FluxReclamations.cs	TYPE_INSCRIPTION	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/ModelesLotUn.cs	(dynamique)	2	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/ModelesLotUn.cs	DEMANDE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
+Serveur/Socle/Editions/ModelesLotUn.cs	DEMANDE_EDITION	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Echanges/InfogreffeCommandes.cs	COMMANDE_WEB	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/Echanges/InfogreffeCommandes.cs	DEMANDE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/Echanges/InfogreffeCommandes.cs	DEMANDE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
@@ -383,3 +411,43 @@ Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Beneficiaires.cs	BENEFICIAIR
 Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Beneficiaires.cs	BEN_EFFEC_MODAL_CTRL	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
 Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Beneficiaires.cs	DIRIGEANT	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
 Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Beneficiaires.cs	DIRIGEANT_PP	1	plan-30d57fd7 lot 1	la modification d’une société change ses établissements et ses bénéficiaires
+Serveur/Socle/Demandes/CorrectionDemandeV2.cs	ARRIVEE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/CorrectionDemandeV2.cs	BRIS_NOTIF	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/CorrectionDemandeV2.cs	LIGNE_RAPP_GENE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/EvenementsAttendusV2.cs	CODE_MOTIF	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/EvenementsAttendusV2.cs	ETAT_DEMANDE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/EvenementsAttendusV2.cs	EVENEMENT_ATTENDU	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/EvenementsAttendusV2.cs	EVENEMENT_ATTENDU_DETAIL	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/EvenementsAttendusV2.cs	MOTIF_EVENEMENT	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/LiasseDemandeV2.cs	DEMAT_DAS	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/LiasseDemandeV2.cs	DEMAT_DCA	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/LiasseDemandeV2.cs	DEMAT_LIASSE_CFE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/LiasseDemandeV2.cs	DEMAT_MAJFO	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/LiasseDemandeV2.cs	DEMAT_MAJFO_DCA	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.Suppression.cs	ACTE_DEPOSE_HISTO	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.Suppression.cs	BODACC_RCS_XML	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.Suppression.cs	BODACC_RCS_XML_DET	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.Suppression.cs	CASIER_JUDICIAIRE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.Suppression.cs	CFE_LIASSE_XML_FILE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.Suppression.cs	DEMANDE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.Suppression.cs	DEMAT_LIASSE_CFE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.Suppression.cs	DEMAT_NOTIF	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.Suppression.cs	DEPOT_RCS_HISTO	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.Suppression.cs	JUSTIFICATIF_RCS	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	BODACC_RCS_XML_DET	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	CODE_TARIF_BODACC	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	DEMANDE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/FormaliteCorrigeeV2.cs	BODACC	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/FormaliteCorrigeeV2.cs	BODACC_RCS_XML	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/FormaliteCorrigeeV2.cs	BODACC_RCS_XML_DET	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/FormaliteCorrigeeV2.cs	DEMANDE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/LecteurCorrectionFormalite.cs	BODACC	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/LecteurCorrectionFormalite.cs	DEMANDE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	(dynamique)	1	plan-30d57fd7 lot 2	une valeur saisie se cherche dans la liste de codes de son champ
+Serveur/Socle/Demandes/CorrectionDemandeV2.cs	SYNONYME_AVISIR	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/EvenementsAttendusV2.cs	TYPE_EVENEMENT	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.Suppression.cs	PROCEDURE_JUGE_RCS	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	PASSAGE_CFE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	TYPE_BODACC	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/FormaliteCorrigeeV2.cs	PASSAGE_CFE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/EcransGeneres/LecteurCorrectionFormalite.cs	ETAT_BODACC	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité

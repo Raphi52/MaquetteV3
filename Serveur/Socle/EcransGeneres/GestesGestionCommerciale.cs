@@ -278,9 +278,11 @@ internal static class GestesGestionCommerciale
 
     /// <summary>Le solde de l'affaire pour un client (RetournerSoldeAffaire FGG:1711-1743) : ses ventilations moins ses factures rattachées par un article
     /// de l'affaire (chaque facture une fois), arrondi au centime (Format "0.00").</summary>
-    internal static async Task<decimal> SoldeAsync(GesteEnCours geste, int affaire, int client, CancellationToken ct)
+    internal static Task<decimal> SoldeAsync(GesteEnCours geste, int affaire, int client, CancellationToken ct) => SoldeAsync(geste.Base, geste.Transaction, affaire, client, ct);
+
+    internal static async Task<decimal> SoldeAsync(SqlConnection cnx, SqlTransaction? tx, int affaire, int client, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("""
+        await using var r = await LecteurArticles.Lire(cnx, tx, """
             SELECT ISNULL((SELECT SUM(VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE = @a AND VENTI_ID_CLIEN = @c), 0)
                  - ISNULL((SELECT SUM(x.Ttc) FROM (SELECT DISTINCT f.FACTU_NUMERO_FACTURE, ISNULL(f.FACTU_MONTANT_TTC, 0) AS Ttc FROM v2.FACTURE AS f
                            INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE

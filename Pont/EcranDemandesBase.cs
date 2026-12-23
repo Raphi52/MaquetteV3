@@ -64,6 +64,12 @@ public static partial class EcranDemandes
         => LireTraitementAsync<DemandeVisee, FicheDemande>(ClientServeur.Actif, SessionAgent.CodeGreffe, "la demande", RoutesSocleDemandes.Fiche,
                                                            new DemandeVisee(numero ?? "") { Correction = true });
 
+    /// <summary>La liasse XML de la demande (« fichiers EDI »), depuis « Corriger » (XDEMANDE) ou « Modifier » (MDEMANDE).</summary>
+    [JSInvokable("EcranDemandes.Liasses")]
+    public static Task<VueTraitement<LiassesDemande>> Liasses(string numero, bool correction)
+        => LireTraitementAsync<DemandeVisee, LiassesDemande>(ClientServeur.Actif, SessionAgent.CodeGreffe, "la liasse de la demande", RoutesSocleDemandes.Liasses,
+                                                             new DemandeVisee(numero ?? "") { Correction = correction });
+
     [JSInvokable("EcranDemandes.Historique")]
     public static Task<VueTraitement<HistoriqueDemande>> Historique(string numero)
         => LireTraitementAsync<DemandeVisee, HistoriqueDemande>(ClientServeur.Actif, SessionAgent.CodeGreffe, "le rapport de la demande",

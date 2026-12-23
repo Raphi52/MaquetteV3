@@ -2,6 +2,7 @@
 //   - « Modifier la demande » (TRA-001, MDEMANDE de RIG v2) : la fiche, ses etats permis, le traitement modifiable seulement a
 //     l'arrivee ou qualifiee ; « Enregistrer » envoie l'empreinte lue (une demande modifiee depuis est refusee) ;
 //   - « Corriger la demande » (XDEMANDE, lot 4 du plan-9ec7f16d) : le meme panneau, avec les champs et les etats que la correction seule rouvre ;
+//     « Modifier » porte aussi l'agent, l'arrivee au registre et l'evenement attendu, les deux la liasse XML (EvenementsAttendus.tsx) ;
 //   - « Rapport de la demande » (TRA-002, RAP_DEM) : les lignes du rapport general ;
 //   - « Traiter » (TRA-021, _ReprendreProcessus) : la reprise, et la saisie gardee a l'interruption (l'etape, les valeurs) ;
 //   - « Activité des agents » (TRA-002, CTRLACT) : les sessions d'une periode, par agent.
@@ -16,6 +17,7 @@ import { AvisCroises, ChampTenu, enErreurs } from '../formes/entreTemps'
 import { choixDe, useFicheModifiee } from '../ficheModifiee'
 import { AvisDeChangement } from '../guichet/saisie'
 import { Annonce, useErreurs, type CompteRendu } from '../formes/commun'
+import { EvenementsAttendus, isoDe, jourDe, LiasseXml, type ComplementModification, type EvenementAttendu } from './EvenementsAttendus'
 
 export interface VueTraitement<T> { mode: string; message?: string | null; valeur: T | null }
 export interface EtatPossible { valeur: string; libelle: string }
@@ -26,13 +28,18 @@ export interface FicheDemande {
   empreinte: string; saisieGardee: boolean
   /** Les champs de « Corriger » (XDEMANDE) ; null dans la fiche de « Modifier ». */
   correction?: ChampsCorrection | null
+  /** Ce que « Modifier » (MDEMANDE) montre en plus ; null dans la fiche de « Corriger ». */
+  modification?: ComplementModification | null
 }
 export interface ChampsCorrection {
   lesNumeros: string; poste: string; arriveeSaisie: boolean; edition: boolean; inhibee: boolean; raisonInhibition: string
 }
 /** La fiche tenue par le panneau : les champs de la correction a plat, pour que chacun se garde et se croise seul. */
-type FichePlate = Omit<FicheDemande, 'correction'> & Partial<ChampsCorrection>
-const aplatir = ({ correction, ...fiche }: FicheDemande): FichePlate => ({ ...fiche, ...(correction ?? {}) })
+type FichePlate = Omit<FicheDemande, 'correction'> & Partial<ChampsCorrection> & { idAgent?: string; arriveeRegistre?: string; evenements?: EvenementAttendu[] }
+const aplatir = ({ correction, ...fiche }: FicheDemande): FichePlate => ({
+  ...fiche, ...(correction ?? {}),
+  ...(fiche.modification ? { idAgent: String(fiche.modification.agent ?? ''), arriveeRegistre: jourDe(fiche.modification.arriveeRegistre), evenements: fiche.modification.evenements } : {}),
+})
 export interface ResultatDemande { fait: boolean; message: string; fiche?: FicheDemande | null; avertissement?: string | null }
 export interface LigneHistorique {
   ligne: number; le: string | null; etatSortie: string; etatSortieLibelle: string; debut: string | null; fin: string | null; poste: string; agent: string
@@ -84,6 +91,7 @@ const LIBELLES: Partial<Record<keyof FichePlate, string>> = {
   nom: 'Nom de la demande', libelle: 'Libellé complet', libelleEcran: 'Libellé écran', dossier: 'N° du dossier affecté', liaison: 'N° de liaison',
   processus: 'Traitement', etat: 'État de la demande', lesNumeros: 'Les numéros', poste: 'Utilisateur', arriveeSaisie: 'Demande saisie par arrivée',
   edition: 'Édition', enCours: 'Demande en cours', inhibee: 'Reprise sans sa saisie', raisonInhibition: 'Raison',
+  idAgent: 'Agent de la demande', arriveeRegistre: 'Date d’arrivée au registre', evenements: 'Évènement attendu',
 }
 
 /** Ce qui ne se change plus sur la fiche relue ne repart pas : le serveur le refuserait, et la liste montrerait autre chose. L'agent le lit. */
@@ -114,10 +122,14 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
   const fiche = vue.valeur
   if (fiche === null || saisie === null) return <Annonce texte={{ refus: vue.message ?? 'La demande ne se lit pas.' }} />
 
-  const changer = (champ: keyof FichePlate, valeur: string | boolean) => poser((f) => ({ ...f, [champ]: valeur }))
+  const complement = fiche.modification ?? null
+  const agentDe = (id: string) => complement?.agents.find((a) => a.valeur === id)?.libelle ?? (id === '' ? 'Aucun' : id)
+  const changer = (champ: keyof FichePlate, valeur: string | boolean | EvenementAttendu[]) => poser((f) => ({ ...f, [champ]: valeur }))
   const traitement = (code: string) => libellesTraitements[traitements.indexOf(code)] ?? code
   const choix = choixDe(tenue, { libelles: LIBELLES, choisi: () => setAnnonce(null),
-    dire: (champ, lue) => (champ === 'etat' ? lue.etatLibelle : champ === 'processus' ? lue.processusLibelle || traitement(lue.processus) : undefined) })
+    dire: (champ, lue) => (champ === 'etat' ? lue.etatLibelle : champ === 'processus' ? lue.processusLibelle || traitement(lue.processus)
+      : champ === 'idAgent' ? agentDe(lue.idAgent ?? '') : champ === 'arriveeRegistre' ? horodatage(lue.arriveeRegistre, true)
+      : champ === 'evenements' ? `${lue.evenements?.length ?? 0} évènement(s), ${(lue.evenements ?? []).reduce((n, e) => n + e.motifs.length, 0)} motif(s)` : undefined) })
   const enRouge = enErreurs(choix)
   // La fiche ne nomme plus un etat qu'elle ne permet plus : son libelle vient de la table des etats de RIG v2.
   const nomDe = (champ: string, code: string) => {
@@ -139,6 +151,10 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
           lesNumeros: saisie.lesNumeros, poste: saisie.poste, arriveeSaisie: saisie.arriveeSaisie, edition: saisie.edition, enCours: saisie.enCours,
           inhibee: saisie.inhibee, raisonInhibition: saisie.raisonInhibition,
         } : null,
+        ...(complement ? {
+          enCours: saisie.enCours, agent: saisie.idAgent ? Number(saisie.idAgent) : null, evenements: saisie.evenements,
+          arriveeRegistre: isoDe(saisie.arriveeRegistre ?? ''),
+        } : {}),
       })
       setAnnonce(compteRendu(r.fait, r.avertissement ? `${r.message} ${r.avertissement}` : r.message))
       // Refusee, la correction reste, posee sur la fiche relue : modifiee entre-temps, elle montre ce qu'un collegue a change.
@@ -215,9 +231,32 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
           {gardable && saisie.inhibee && champ('Raison', 'raisonInhibition', 255)}
         </>
       )}
+      {complement && (
+        <>
+          <div className="rig-criteres__paire">
+            <ChampTenu libelle="Agent de la demande" erreur={enRouge.idAgent}>{(controle) => (
+              <select {...controle} value={saisie.idAgent ?? ''} disabled={!fiche.peutCorriger} onChange={(e) => changer('idAgent', e.target.value)}>
+                {fiche.idAgent === '' && <option value="">Aucun</option>}
+                {fiche.idAgent !== '' && !complement.agents.some((a) => a.valeur === fiche.idAgent) && <option value={fiche.idAgent}>{fiche.idAgent}</option>}
+                {complement.agents.map((a) => <option key={a.valeur} value={a.valeur}>{a.libelle}</option>)}
+              </select>
+            )}</ChampTenu>
+            {complement.auRegistre && (
+              <ChampTenu libelle="Date d’arrivée au registre" erreur={enRouge.arriveeRegistre}>{(controle) => (
+                <input {...controle} type="date" value={saisie.arriveeRegistre ?? ''} disabled={!fiche.peutCorriger} onChange={(e) => changer('arriveeRegistre', e.target.value)} />
+              )}</ChampTenu>
+            )}
+          </div>
+          {coche('Demande en cours', 'enCours')}
+          {enRouge.evenements && <div className="rig-saisie-champ__erreur">{enRouge.evenements}</div>}
+          <EvenementsAttendus evenements={saisie.evenements ?? []} types={complement.typesEvenement} motifs={complement.motifs} fige={!fiche.peutCorriger}
+                              changer={(evenements) => changer('evenements', evenements)} />
+        </>
+      )}
+      <LiasseXml numero={fiche.numero} correction={correction} />
       <Annonce texte={annonce} />
       <div className="rig-criteres__actions">
-        <button type="button" className="rig-bouton rig-bouton--fort" disabled={!fiche.peutCorriger || !modifiee || envoi}
+        <button type="button" className="rig-bouton rig-bouton--fort" disabled={!fiche.peutCorriger || envoi}
                 title={fiche.peutCorriger ? undefined : correction ? 'Il vous faut la fonction XDEMANDE (Modification d’une demande)' : 'Il vous faut la fonction MDEMANDE (Modifier une demande)'}
                 onClick={() => { void enregistrer() }}>Enregistrer</button>
         <button type="button" className="rig-bouton" disabled={!modifiee || envoi} onClick={() => { oublier(); setAnnonce(null) }}>Annuler</button>

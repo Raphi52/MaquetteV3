@@ -47,6 +47,8 @@ public static class MaquettesV3
     public static async Task<DocumentEdition?> DocumentEditionAsync(SqlConnection baseGreffe, int idEdition, DateTime maintenant, CancellationToken ct)
         => await MoteurModelesHtml.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
            ?? await Facture.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
+           // Lot 6 du plan-9ec7f16d : les editions « lot 1 » (reclamation et retour des comptes annuels, bordereau d'inscription ; ModelesLotUn).
+           ?? await ModelesLotUn.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
            // Lot 4 du meme plan : le bordereau de numerisation CDCA_2_IMP (BordereauNumerisation, maquette .docx fusionnee par FusionDocx).
            ?? await BordereauNumerisation.DocumentAsync(baseGreffe, idEdition, ct)
            // Et les listes Word FUSION_ASPOSE : maquette .docx et flux XML de l'edition (FusionAspose).
@@ -63,6 +65,7 @@ public static class MaquettesV3
     public static async Task<IReadOnlyCollection<int>> FabricablesAsync(SqlConnection baseGreffe, IReadOnlyCollection<int> ids, CancellationToken ct)
         => [.. await MoteurModelesHtml.FabricablesAsync(baseGreffe, ids, ct),
             .. await Facture.FabricablesAsync(baseGreffe, ids, ct),
+            .. await ModelesLotUn.FabricablesAsync(baseGreffe, ids, ct),
             .. await BordereauNumerisation.FabricablesAsync(baseGreffe, ids, ct),
             .. await FusionAspose.FabricablesAsync(baseGreffe, ids, ct),
             .. await EtatsCommande.FabricablesAsync(baseGreffe, ids, ct),

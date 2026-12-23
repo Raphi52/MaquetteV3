@@ -29,6 +29,7 @@ Routes (toutes `POST`, `{greffe}`, `PolitiquesSocle.AgentAdmis`, base V3 du gref
 |---|---|---|
 | `/socle/greffes/{greffe}/demandes/fiche` | aucune (comme la liste) ; la fiche dit si l'agent a `MDEMANDE` | non |
 | `/socle/greffes/{greffe}/demandes/corriger` | `MDEMANDE` | `v2.DEMANDE`, `v2.LIGNE_RAPP_GENE`, journal |
+| `/socle/greffes/{greffe}/demandes/liasses` | aucune | non : la liasse XML de la demande, montrée dans « Corriger la demande » |
 | `/socle/greffes/{greffe}/demandes/historique` | `RAP_DEM` | non |
 | `/socle/greffes/{greffe}/demandes/activite` | `CTRLACT` | non |
 | `/socle/greffes/{greffe}/demandes/interrompre` | le traitement de la demande (`DMND_CODE_PROSS`) | `tra.Interruption`, `v2.DEMANDE`, `v2.LIGNE_RAPP_GENE`, `v2.AFFAIRE`, journal |
@@ -56,6 +57,11 @@ Sources V2 lues : `D:\RigApplication\Source` et, en lecture seule sur `SQL-DEV\D
 | CA06 | Une correction partie d'une version périmée (corrigée depuis par un autre, ou par RIG v2) est refusée, rien n'est écrit ; rouverte, elle passe | `ULT_CTRMDMODIF.cs` (fiche 2274) |
 | CA07 | Sans la fonction `MDEMANDE`, la correction est refusée | `FormRigClientAccueil.cs:1925-1946` |
 | CA08 | Une demande en cours se corrige, avec l'avertissement « indiquée en cours par l'utilisateur … » ; les longueurs de RIG v2 (255, 70, 35, 14, 14) | `ULT_CTRMDMODIF.cs`, `ADPUL_TAILLE_MAXI` de `M_DMD` |
+
+Complété le 23/12/2026 (lot 2 du plan-30d57fd7) : l'évènement attendu de l'étape `1DMDATT` (type, date de réception, suites, motifs), l'agent de la
+demande et la date d'arrivée de l'action au registre se corrigent dans « Modifier la demande » (`Serveur\Socle\Demandes\EvenementsAttendusV2.cs`). La
+comparaison avec de vrais passages de RIG v2 : `RigV3.Repetition rejouer-correction` (résultats dans `couverture-v2\ecrans.md`). La correction d'une formalité
+(`XACTION`) a son écran : `PROC_XACTION`, « Correction d'une formalité ».
 
 ### TRA-002 — l'historique de traitement d'une demande, l'activité d'un agent
 

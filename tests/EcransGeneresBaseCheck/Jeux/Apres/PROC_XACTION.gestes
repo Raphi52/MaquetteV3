@@ -1,0 +1,44 @@
+# Les corrections de « Correction d'une formalité » (EcrivainCorrectionFormalite) ; les refus : ../PROC_XACTION.gestes. Formalités : ../PROC_XACTION.sql.
+# L'annonce avant son envoi : la nature change le tarif et le coût (ULT_MAJTRFBOD.cls, ULT_MAJCOUTBOD.cls), le texte et l'adresse se corrigent ; un évènement corrigé, un ajouté (PTRAT, qui préfixe le nom) ; la mention retirée, une neuve ; le dépôt non transmis à l'INPI.
+geste: Enregistrer
+ids: 9210201
+valeur: Annonce BODACC › Nature de l'annonce = Z0001
+valeur: Texte de l'annonce › Descriptif des modifications = Modification du capital.
+valeur: Texte de l'annonce › Siège — voie = 5 rue du Texte Juste
+valeur: Évènements › Évènements de la formalité = [{"id": "9210201", "Ordre": "1", "Évènement": "XEVT1", "Date d'effet": "01/06/2026", "Objet du dépôt (oui ou non)": "non", "Texte": "Texte juste"}, {"Évènement": "PTRAT", "Date d'effet": "02/06/2026", "Texte": "Ajouté"}]
+valeur: Mentions › Mentions de la formalité = [{"Mention": "XMEN2", "Texte": "Mention neuve"}]
+valeur: Dépôt › Non transmis à l'INPI = oui
+resultat: fait
+controle: SELECT CONCAT(BDCCR_TARIF_BO_APPLIQUE, '|', CAST(BDCCR_COUT_BODACC AS int), '|', BDCCR_ETAT_BODACC) FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 9210201 => Z|22|1
+controle: SELECT CONCAT(x.BDCRCX_DESCRIPTIF, '|', a.NomVoie, '|', a.CodePostal) FROM v2.BODACC_RCS_XML AS x JOIN rcs.Adresse AS a ON a.Id = x.BDCRCX_ID_ADRBS_SP WHERE x.BDCRCX_ID_BDCRC = 9210201 => Modification du capital.|5 rue du Texte Juste|38000
+controle: SELECT STRING_AGG(CONCAT(Ordre, RTRIM(TypeEvenement), ':', Texte), ',') WITHIN GROUP (ORDER BY Ordre) FROM rcs.EvenementRegistre WHERE IdAction = 9210201 => 1XEVT1:Texte juste,2PTRAT:Ajouté
+controle: SELECT STRING_AGG(CONCAT(RTRIM(TypeMention), ':', NumeroMention, ':', CAST(EstDiffusable AS int)), ',') FROM rcs.Mention WHERE IdAction = 9210201 => XMEN2:F26/921001:0
+controle: SELECT CONCAT(CAST(d.EstEnvoyeInpi AS int), '|', a.EtatInpi, '|', DATEDIFF(day, p.PSSGC_DATE_MAJ, GETDATE())) FROM rcs.Depot AS d JOIN rcs.ActeDepose AS a ON a.IdDepot = d.Id CROSS JOIN v2.PASSAGE_CFE AS p WHERE d.Id = 9210201 AND p.PSSGC_ID_PSSCF = 9210201 => 1|0|0
+controle: SELECT TOP (1) CONCAT(DMND_NOM, '|', DMND_LES_NUMEROS, '|', DMND_NUM_INDICATIF, '|', DMND_ID_ACTRC) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'XACTION' AND DMND_ID_AUTRE = 9210201 ORDER BY DMND_ID_DMND DESC => Projet de transfert : CORRIGE ALPHA|F26/921001-A2026/921001|2020B92101|9210201
+---
+# Suspendre une annonce à envoyer, sans extrait Kbis.
+geste: Enregistrer
+ids: 9210201
+valeur: Annonce BODACC › Envoi de l'annonce = Suspendre l'envoi
+valeur: Éditions › Sans extrait Kbis = oui
+resultat: fait
+controle: SELECT BDCCR_ETAT_BODACC FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 9210201 => 14
+controle: SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_CODE_PROSS = 'XACTION' AND d.DMND_ID_AUTRE = 9210201 => 1
+---
+# Un rectificatif : une annonce neuve, au texte corrigé ; l'ancienne reste telle que publiée (ULT_G0BODREC.cls). Le nom de la demande porte le premier prénom.
+geste: Enregistrer
+ids: 9210203
+valeur: Annonce BODACC › Publier ensuite = Un rectificatif
+valeur: Texte de l'annonce › Activité déclarée = Vente de fruits
+resultat: fait
+controle: SELECT CONCAT(b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ID_PREC_BOD, '|', CAST(b.BDCCR_COUT_BODACC AS int), '|', x.BDCRCX_ACTIVITE_DECLAREE, '|', t.BDCRCXD_ADMINISTRATION) FROM rcs.Action AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC JOIN v2.BODACC_RCS_XML_DET AS t ON t.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 9210203 => M|8|9210203|4|Vente de fruits|Acquéreur du banc
+controle: SELECT CONCAT(b.BDCCR_ETAT_BODACC, '|', x.BDCRCX_ACTIVITE_DECLAREE) FROM v2.BODACC AS b JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE b.BDCCR_ID_BDCRC = 9210203 => 5|Vente de légumes
+controle: SELECT TOP (1) CONCAT(DMND_NOM, '|', DMND_LES_NUMEROS, '|', DMND_NUM_INDICATIF, '|', DMND_ID_ACTRC) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'XACTION' AND DMND_ID_AUTRE = 9210203 ORDER BY DMND_ID_DMND DESC => MR CORRIGE Gaston|F26/921003-|2026A92103|9210203
+---
+# La formalité supprimée, avec son dépôt, son annonce, ses évènements et ses mentions (ULT_SUPPACTX.cls).
+geste: Enregistrer
+ids: 9210204
+valeur: Suppression › Supprimer la formalité = oui
+resultat: fait
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Action WHERE Id = 9210204), (SELECT COUNT(*) FROM rcs.Depot WHERE Id = 9210204), (SELECT COUNT(*) FROM rcs.InscriptionRegistre WHERE Id = 9210204), (SELECT COUNT(*) FROM rcs.EvenementRegistre WHERE IdAction = 9210204), (SELECT COUNT(*) FROM rcs.Mention WHERE IdAction = 9210204), (SELECT COUNT(*) FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 9210204), (SELECT COUNT(*) FROM v2.PASSAGE_CFE WHERE PSSGC_ID_PSSCF = 9210204)) => 0000000
+controle: SELECT TOP (1) CONCAT(DMND_NOM, '|', DMND_LES_NUMEROS, '|', DMND_NUM_INDICATIF, '|', DMND_ID_ACTRC) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'XACTION' AND DMND_ID_AUTRE = 9210204 ORDER BY DMND_ID_DMND DESC => CORRIGE DELTA - Suppression formalité F26/921004 sans libération du numéro. - Suppression dépôt A2026/921004 sans libération du numéro.||2020B92104|

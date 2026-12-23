@@ -131,7 +131,7 @@ public static class Referentiels
             ("R_CODEGREFFE_PAYS", "Pays"), ("R_CODEGREFFE_MONNAIE", "Monnaie"), ("R_CODEGREFFE_TAUX_TVA", "TauxTva"),
             ("R_CODEGREFFE_LIGNE1_PIED_PAGE_DENOMINATION", "PiedPageLigne1"), ("R_CODEGREFFE_LIGNE2_PIED_PAGE_NOM_RCS_NUM_SIREN", "PiedPageLigne2"),
             ("R_CODEGREFFE_LIGNE3_PIED_PAGE_TELEPHONE_SITE_INFOGREFFE", "PiedPageLigne3"), ("R_CODEGREFFE_EDI_NOTIF_PC", "ANotificationEdiPc"),
-            ("R_CODEGREFFE_INFOGREFFE", "CodeInfogreffe"), ("R_CODEGREFFE_CODE_GREFFE_BODACC", "CodeGreffeBodacc"), ("R_CODEGREFFE_ETAT", "Etat")
+            ("R_CODEGREFFE_INFOGREFFE", "CodeInfogreffe"), ("R_CODEGREFFE_CODE_GREFFE_BODACC", "CodeGreffeBodacc"), ("R_CODEGREFFE_ETAT", "Etat"), ("R_CODEGREFFE_EMAIL", "Courriel")
         ])
         {
             EstListe = true,
@@ -144,7 +144,7 @@ public static class Referentiels
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
                 ("reglage de la compensation entre greffes, que la V3 ne fait pas", "DISTRI_GENE_AUTO EN_COMPTE UNITAIRE_CHEQUE UNITAIRE_VIREMENT MENSUEL_COMPENSA"),
                 ("ressort du greffe : la V3 le lit commune par commune (ref.Commune)", "DEPARTEMENT DEPARTEMENT_ENTIER"),
-                ("telephones, telecopie et courriel des autres greffes, qu'aucun ecran ne lit", "PHONE_STANDARD PHONE_RCS PHONE_JUDICIAIRE FAX EMAIL CODE_ROUTAGE")),
+                ("telephones et telecopie des autres greffes, qu'aucun ecran ne lit", "PHONE_STANDARD PHONE_RCS PHONE_JUDICIAIRE FAX CODE_ROUTAGE")),
         },
         new("ANCIEN_CODE_GREFFE", "AncienCodeGreffe", "ANCIEN_CODE",
         [
@@ -414,7 +414,7 @@ public static class Referentiels
         new("INFO_GREFFE", "InformationGreffe", "CODE_GREFFE",
         [
             ("CODE_GREFFE", "CodeGreffe"), ("LIGNE_ADRESSE", "LigneAdresse"), ("CODE_POSTAL", "CodePostal"), ("VILLE", "Ville"), ("SITE_LOCAL", "SiteLocal"),
-            ("CODE_GREFFE_POURADRESSE", "CodeGreffePourAdresse"), ("CIVILITE_TGI", "CiviliteTgi"), ("NOM_TGI", "NomTgi"), ("ADRESSE_TGI", "AdresseTgi"),
+            ("CODE_GREFFE_POURADRESSE", "CodeGreffePourAdresse"), ("CIVILITE_TGI", "CiviliteTgi"), ("NOM_TGI", "NomTgi"), ("ADRESSE_TGI", "AdresseTgi"), ("DE_VILLE_TGI", "DeVilleTgi"),
             ("NOM_COMPLET_COUR_APPEL", "NomCompletCourAppel"), ("ADRESSE_COUR_APPEL", "AdresseCourAppel"), ("LRAR_RAISON_SOCIALE", "LrarRaisonSociale"),
             ("LRAR_SITE_DEPOT", "LrarSiteDepot"), ("LRAR_NUM_COCLICO", "LrarNumeroCoclico"), ("LRAR_NUM_CPTE_SUIVI", "LrarNumeroCompteSuivi"),
             ("ADRESSE_MAIL_RCS", "CourrielRcs"), ("ADRESSE_MAIL_JUDICIAIRE", "CourrielJudiciaire"), ("ADRESSE_MAIL_NANTISSEMENTS", "CourrielNantissements"),
@@ -428,7 +428,7 @@ public static class Referentiels
                 (EcartsDeListe.AncienCode, "SYNONYME"),
                 (EcartsDeListe.Partenaire, "CODE_CLIENT_EXPERIAN CODE_ABONNE_EXPERIAN"),
                 (EcartsDeListe.Suivi, "DATE_MODIF"),
-                (EcartsDeListe.FormeEdition, "NOM_COUR_APPEL DE_VILLE_TGI"),
+                (EcartsDeListe.FormeEdition, "NOM_COUR_APPEL"),
                 ("reglage de l'ancien logiciel, qu'aucun ecran de la V3 ne lit", "MODE_COMPTABILISATION NIVEAU_ROMPU DIFFERE NIVEAU_DOMAINE STATUT GESTION_ARCHIVE SERVEUR_EDITION LR_NUM_CPTE_SUIVI"),
                 ("identite fiscale du greffe : la V3 la tient dans soc.Greffe et soc.ParametreGreffe", "SIREN SIRET TVA_INTRA"),
                 ("certification NF525 de RIG v2 : la V3 a la sienne (soc.Certification)", "CERTIF_NF525 DATE_ACTIVATION_CERTIF_NF525"),

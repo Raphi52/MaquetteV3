@@ -206,10 +206,10 @@ internal static partial class Programme
     private static async Task<DateTime> DateFluxGardeeAsync(SqlConnection v2, int id)
         => _datesFlux.TryGetValue(id, out var d) ? d : _datesFlux[id] = await DateFluxV2Async(v2, id);
 
-    /// <summary>Le XML de RIG v2, garde d'un passage a l'autre (%TEMP%\EditionsCheck\flux) : il ne change plus, et chaque lecture de la GED de RIG_DEV prend une seconde.</summary>
+    /// <summary>Le XML de RIG v2, garde d'un passage a l'autre (%TEMP%\EditionsCheck\flux-utf8) : il ne change plus, et chaque lecture de la GED de RIG_DEV prend une seconde.</summary>
     private static async Task<XmlDocument?> FluxV2GardeAsync(SqlConnection v2, int id)
     {
-        var fichier = Path.Combine(Path.GetTempPath(), "EditionsCheck", "flux", $"{id}.xml");
+        var fichier = Path.Combine(Path.GetTempPath(), "EditionsCheck", "flux-utf8", $"{id}.xml");
         var doc = new XmlDocument();
         if (File.Exists(fichier))
         {
@@ -219,6 +219,8 @@ internal static partial class Programme
         }
         Directory.CreateDirectory(Path.GetDirectoryName(fichier)!);
         if (await FluxV2Async(v2, id) is not { } lu) { await File.WriteAllBytesAsync(fichier, []); return null; }
+        // En UTF-8 : le XML de RIG v2 se dit ISO-8859-1, et l'ecrire ainsi changeait « l’attention » en « l'attention » -- champ introuvable au passage suivant.
+        if (lu.FirstChild is XmlDeclaration declaration) declaration.Encoding = "utf-8";
         lu.Save(fichier);
         return lu;
     }

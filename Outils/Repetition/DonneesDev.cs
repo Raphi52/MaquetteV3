@@ -6,6 +6,7 @@ using RigV3.Serveur.Import;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.Courriels;
+using RigV3.Serveur.Socle.Editions;
 
 namespace RigV3.Repetition;
 
@@ -128,6 +129,7 @@ public static partial class PreparationDonneesDev
                 if (!o.Essai && o.FichierCopie is null)
                     foreach (var nom in new[] { precedentes.Commune, precedentes.BaseV3 }) await BrouillonJoue.RaccorderAsync(chaine(nom), o.DossierMigrations, Noter, ct);
                 if (!o.Essai) await MettreAJourAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), chaine(precedentes.Commune), o.DossierMigrations, Noter, ct);
+                if (!o.Essai) await ReprendreModelesLotUnAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), Noter, ct);
                 if (o.Echanges)
                 {
                     await using var v3 = new SqlConnection(chaine(precedentes.BaseV3));
@@ -213,6 +215,7 @@ public static partial class PreparationDonneesDev
             // 5. Les modeles de courriel du greffe.
             var courriels = await ReprendreCourrielsAsync(chaine(b.Copie), chaine(b.BaseV3), seulementSiAbsents: false, ct);
             Noter($"modeles de courriel repris de la copie : {(courriels is null ? "aucun dans la copie" : Bilan(courriels))}");
+            await ReprendreModelesLotUnAsync(chaine(b.Copie), chaine(b.BaseV3), Noter, ct);
             if (o.MaxLignes is not null) await CompleterCopie.NoterAsync(chaine(b.Copie), Elargissement, ct);
 
             // 6. L'import a sens unique des domaines du modele neuf, en plus du transfert. Refuse, l'ancien jeu reste ; sans ancien jeu, celui-ci est garde (24 min
@@ -271,6 +274,29 @@ public static partial class PreparationDonneesDev
         catch (Exception e) when (e is ErreurMigration or SqlException)
         {
             noter($"ATTENTION : bases NON mises a jour ({e.Message}) ; le jeu en place sert tel quel, le prochain appel recommencera");
+        }
+    }
+
+    /// <summary>Les modeles « lot 1 » (EDI-106, ModelesLotUn) du greffe de la copie : son code d'edition (INFO_GREFFE.CODE_GREFFE : 9995 pour RIG_DEV, pas le 3801
+    /// du catalogue) designe son dossier du partage d'edition. Un modele deja repris n'est pas reecrit ; un partage injoignable est dit et n'arrete rien.</summary>
+    private static async Task ReprendreModelesLotUnAsync(string copie, string baseV3, Action<string> noter, CancellationToken ct)
+    {
+        try
+        {
+            await using var v2 = new SqlConnection(copie);
+            await v2.OpenAsync(ct);
+            await using var cmd = new SqlCommand("SELECT TOP (1) CODE_GREFFE FROM dbo.INFO_GREFFE", v2);
+            var dossier = ModelesLotUn.DossierParDefaut($"{await cmd.ExecuteScalarAsync(ct)}".Trim());
+            if (!Directory.Exists(dossier)) { noter($"ATTENTION : modeles lot 1 non repris, {dossier} injoignable"); return; }
+            await using var v3 = new SqlConnection(baseV3);
+            await v3.OpenAsync(ct);
+            var b = await ModelesLotUn.ReprendreAsync(v3, dossier, ModelesLotUn.DossierParDefaut("Commun"), ct);
+            if (b.Ajoutes > 0 || b.Absents.Count > 0)
+                noter($"modeles lot 1 repris de {dossier} (edi.ModeleLotUn) : {b.Ajoutes} ajoute(s), {b.Inchanges} deja la{(b.Absents.Count > 0 ? $" ; absents : {string.Join(", ", b.Absents)}" : "")}");
+        }
+        catch (Exception e) when (e is SqlException or IOException or UnauthorizedAccessException)
+        {
+            noter($"ATTENTION : modeles lot 1 non repris ({e.Message}) ; le jeu en place sert tel quel, le prochain appel recommencera");
         }
     }
 
@@ -639,6 +665,8 @@ public static partial class PreparationDonneesDev
             ("FACTURE", $"FACTU_NUM_DEMANDE IN ({numeros})"), ("ARTICLE_UTILISE", $"ARTUT_NUM_DEMANDE IN ({numeros})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({ids})"),
             ("EVENEMENT_ATTENDU", $"EVNAT_ID_DMND IN ({ids})"),
             ("EVENEMENT_ATTENDU_DETAIL", $"EVATDT_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),
+            ("MOTIF_EVENEMENT", $"MTFEV_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),
+            ("DEMAT_LIASSE_CFE", $"DMTLCF_ID_DMND IN ({ids})"),
             // Les tarifs du greffe en entier : la facture rejouee lit l'article, sa composition et sa correspondance de periode (21-44 devient 26-44).
             .. new[] { "ARTICLE", "ARTICLE_COMPOSITION", "ARTICLE_CORRESP", "ARTICLE_CORRESP_PERIODE", "ARTICLE_TVA", "ARTICLE_GROUPE" }.Select(t => (t, "1 = 1")),
             .. DossierEntier().Where(c => c.Table != "DEMANDE_EDITION").Select(c => (c.Table, c.Filtre.Replace(GrappeCopie.Marque, dossiers, StringComparison.Ordinal))),
@@ -810,6 +838,72 @@ public static partial class PreparationDonneesDev
             new CasCopie("courriers les plus utilises : demandes attestees", "DEMANDE", $"DMND_NUM_DEMANDE IN ({attestees})", 50),
             new CasCopie("courriers les plus utilises : clients des demandes attestees", "EXPRIMER", $"X_EXPRM_ID_DMND IN (SELECT d.DMND_ID_DMND FROM dbo.DEMANDE AS d WHERE d.DMND_NUM_DEMANDE IN ({attestees}))", 50),
         ];
+    }
+
+    /// <summary>
+    /// LES RECLAMATIONS ET LES RETOURS (lot 6 du plan-9ec7f16d, 23/12/2026) : les dernieres editions de RIG_DEV de leurs modeles dont le document (et, pour un modele
+    /// RIG .html, le XML) se lit encore en GED, nees avant la copie. Pour les editions « lot 1 » (ARECLAREJ, ARECLARET, BORDACTE), celles d'avril a novembre
+    /// 2026 seulement : les plus anciennes ont ete faites sous un autre code de greffe (3801, puis 9995), avec d'autres modeles. Le banc tests\EditionsCheck
+    /// (Reclamations.cs) y compare les donnees et le document : la demande, son action, son dossier, ce que le greffe reclame (EVENEMENT_ATTENDU, ses motifs et
+    /// ses suites), le destinataire, le depot dematerialise, la divergence et ses beneficiaires, l'inscription et sa formalite, et les articles du tarif.
+    /// </summary>
+    private static CasCopie[] ReclamationsDeReference()
+    {
+        const string editions = """
+            3840362, 4206796, 4225976, 4330404, 4427496, 4427497, 4429195, 4429737, 4431589, 4431592, 4431827, 4431878, 4448237, 4448239, 4448240, 4448242,
+            4448243, 4448244, 4448245, 4448246, 4448247, 4448249, 4448250, 4448393, 4448394, 4448395, 4448396, 4448439, 4448440, 4448441, 4448442, 4448443,
+            4448444, 4448445, 4448446, 4448456, 4448457, 4448458, 4448459, 4450605, 4450606, 4450607,
+            4431806, 4431879, 4432487, 4433050, 4433061, 4435049, 4435101, 4435102, 4435103, 4435104, 4448822, 4448823, 4448824, 4448825, 4448828, 4448829,
+            4434884, 4435327, 4447154, 4448830, 4448831, 4450581
+            """;
+        string De(string colonne) => $"SELECT d.{colonne} FROM dbo.DEMANDE AS d JOIN dbo.DEMANDE_EDITION AS de ON de.DMNED_ID_DMND = d.DMND_ID_DMND WHERE de.DMNED_ID_DMNED IN ({editions})";
+        var (demandes, actions, dossiers, inscriptions) = (De("DMND_ID_DMND"), De("DMND_ID_ACTRC"), De("DMND_ID_DSRCS"), De("DMND_ID_INSCR"));
+        var attendus = $"SELECT e.EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU AS e WHERE e.EVNAT_ID_DMND IN ({demandes})";
+        var formalites = De("DMND_ID_FMEDT");
+        var divergences = $"SELECT v.DIVER_ID_DIVER FROM dbo.DIVERGENCE AS v WHERE v.DIVER_ID_ACTRC IN ({actions})";
+        const string articles = "ARTCL_CODE_ARTICLE_RIG LIKE '__-1' OR ARTCL_CODE_ARTICLE_RIG LIKE '__-2' OR ARTCL_CODE_ARTICLE_RIG LIKE '__-50' OR ARTCL_CODE_ARTICLE_RIG LIKE '__-141' " +
+                                "OR ARTCL_CODE_ARTICLE_RIG LIKE '__-84-1' OR ARTCL_CODE_ARTICLE_RIG LIKE '__-BEHISTO' OR ARTCL_CODE_ARTICLE_RIG IN ('801', '804', '809', '821', '835')";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("DEMANDE", $"DMND_ID_DMND IN ({demandes})", 100),
+            ("DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({editions})", 100),
+            // Les autres editions de la demande : les pieces jointes d'une lettre (TexteLettre).
+            ("DEMANDE_EDITION", $"DMNED_ID_DMND IN ({demandes})", 400),
+            ("ACTION_RCS", $"ACTRC_ID_ACTRC IN ({actions})", 100),
+            ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN ({actions})", 200),
+            ("CFE_LOT_ACTION", $"LOTAC_ID_ACTRC IN ({actions})", 100),
+            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})", 100),
+            ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})", 100),
+            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})", 100),
+            ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})", 300),
+            ("DIRIGEANT", $"DRGNT_ID_DSRCS IN ({dossiers})", 400),
+            ("DIRIGEANT_PP", $"DRGPP_ID_DRGNT IN (SELECT g.DRGNT_ID_DRGNT FROM dbo.DIRIGEANT AS g WHERE g.DRGNT_ID_DSRCS IN ({dossiers}))", 400),
+            ("DIRIGEANT_PM", $"DRGPM_ID_DRGNT IN (SELECT g.DRGNT_ID_DRGNT FROM dbo.DIRIGEANT AS g WHERE g.DRGNT_ID_DSRCS IN ({dossiers}))", 400),
+            ("EVENEMENT_ATTENDU", $"EVNAT_ID_DMND IN ({demandes})", 200),
+            ("EVENEMENT_ATTENDU_DETAIL", $"EVATDT_ID_EVNAT IN ({attendus})", 400),
+            ("MOTIF_EVENEMENT", $"MTFEV_ID_EVNAT IN ({attendus})", 600),
+            ("INFO_DESTINATAIRE", $"INFDS_ID_INFDS IN (SELECT de.DMNED_ID_INFDS FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED IN ({editions}))", 100),
+            ("DEMAT_DCA", $"DMTDCA_ID_DMND IN ({demandes})", 100),
+            ("FACTURE", $"FACTU_NUM_DEMANDE IN ({De("DMND_NUM_DEMANDE")})", 100),
+            ("ARTICLE_UTILISE", $"ARTUT_ID_AFFRE IN ({De("DMND_ID_AFFRE")})", 2000),
+            ("VENTILATION", $"VENTI_ID_AFFRE IN ({De("DMND_ID_AFFRE")})", 400),
+            ("EXPRIMER", $"X_EXPRM_ID_DMND IN ({demandes})", 100),
+            ("LIGNE_RAPP_GENE", $"LRPGN_ID_DMND IN ({demandes})", 400),
+            ("DIVERGENCE", $"DIVER_ID_ACTRC IN ({actions})", 50),
+            ("DIVERGENCE_DETAIL", $"DIVDET_ID_DIVER IN ({divergences})", 200),
+            ("BENEFICIAIRE_EFFECTIF", $"BENEF_ID_BENEF IN (SELECT t.DIVDET_ID_BENEF FROM dbo.DIVERGENCE_DETAIL AS t WHERE t.DIVDET_ID_DIVER IN ({divergences}))", 200),
+            ("INSCRIPTION", $"INEDT_ID_INSCR IN ({inscriptions})", 50),
+            ("DEBITEUR_END", $"DBEND_ID_INSCR IN ({inscriptions})", 100),
+            ("BIEN_CONCERNE", $"BNCNC_ID_INSCR IN ({inscriptions})", 100),
+            ("FORMALITE_ENDETTEMENT", $"FMEDT_ID_FMEDT IN ({formalites})", 50),
+            ("ARTICLE", articles, 2000),
+            ("ARTICLE_COMPOSITION", $"X_ARTCP_ID_ARTCL_PERE IN (SELECT ARTCL_ID_ARTCL FROM dbo.ARTICLE WHERE {articles})", 4000),
+            ("ARTICLE", $"ARTCL_ID_ARTCL IN (SELECT c.X_ARTCP_ID_ARTCL_FILS FROM dbo.ARTICLE_COMPOSITION AS c WHERE c.X_ARTCP_ID_ARTCL_PERE IN " +
+                $"(SELECT ARTCL_ID_ARTCL FROM dbo.ARTICLE WHERE {articles}))", 4000),
+            ("ARTICLE_CORRESP", "ARTCO_REGROUPEMENT IN (SELECT x.ARTCO_REGROUPEMENT FROM dbo.ARTICLE_CORRESP AS x WHERE x.ARTCO_CODE_ARTICLE_CORRESP IN " +
+                "('21-1', '21-2', '21-50', '21-141', '21-84-1', '21-BEHISTO'))", 200),
+        ];
+        return [.. tables.Select(t => new CasCopie($"reclamations et retours : {t.Table}", t.Table, t.Filtre, t.Lignes))];
     }
 
     /// <summary>
@@ -1416,6 +1510,7 @@ public static partial class PreparationDonneesDev
             .. ModelesHtmlProcessusDeReference(),
             .. InscriptionsDeReference(),
             .. CourriersLesPlusUtilises(),
+            .. ReclamationsDeReference(),
             .. RadiationsDeReference(),
             .. FacturesDeReference(),
             .. BordereauxDeReference(),
