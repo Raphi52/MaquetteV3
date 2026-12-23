@@ -1,9 +1,11 @@
+// @vitest-environment node
 // AUCUN ECRAN OUBLIE (plan-faba250a, lot 10, 23/12/2026) : une saisie commencee survit a la fermeture du programme si l'ecran la range par
 // useBrouillon (web/README.md, « Une saisie commencée ne se perd pas »). Rien ne le rattrape s'il ne le fait pas : ce controle lit les
-// SOURCES et rougit sur un ecran de l'aiguillage qui n'est ni garde ni declare ici sans saisie, et sur un champ tenu par useState qui n'est
-// pas declare ici non plus. Ce qui revient vraiment, ecran par ecran : les tests « Saisies… », « Reprises… » et composants/SaisieGardee.
+// SOURCES et rougit sur un ecran de l'aiguillage qui n'est ni garde ni declare ici sans saisie, et sur un champ que rien ne garde et qui
+// n'est pas declare ici non plus, dans les ecrans comme hors d'eux (composants, plan de travail, accueil). Ce qui revient vraiment, ecran par ecran : les tests « Saisies… », « Reprises… » et composants/SaisieGardee.
 
 import { describe, expect, it } from 'vitest'
+import { champsDe } from './test/champs-saisis'
 
 const sources = import.meta.glob<string>(['./**/*.tsx', '!./**/*.test.tsx', '!./test/**'], { query: '?raw', import: 'default', eager: true })
 
@@ -26,17 +28,65 @@ const SANS_SAISIE: Record<string, string> = {
   FormeConsultation: 'une fiche en lecture seule',
 }
 
-/** Les champs tenus par useState, qui ne reviennent donc pas : « Ecran.nom de l'etat ». Les recherches (type=search, filtre d'une liste) n'ont
- *  pas a y etre. */
+/** La meme raison pour plusieurs champs d'un fichier. */
+const chacun = (fichier: string, champs: string, raison: string) => Object.fromEntries(champs.split(' ').map((c) => [`${fichier}.${c}`, raison]))
+
+/** Les champs que useBrouillon ne garde pas : « Fichier.ce qui porte la valeur », et pourquoi rien ne s'y perd. Une recherche (type=search) n'a
+ *  pas a y etre. Hors des ecrans, un champ dont la valeur va au C# ou a l'appelant dit OU elle est gardee. */
 const CHAMPS_LIBRES: Record<string, string> = {
-  'EcranConflits.vue': 'filtre', 'EcranControleVidiged.plafondTexte': 'critère', 'EcranControleVidiged.criteres': 'critères',
+  // ---- Ecrans : criteres et filtres, qui ne s'enregistrent pas
+  'EcranCommandesWeb.filtre': 'filtre d’une liste de cases',
+  ...chacun('EcranConflits', 'vue', 'filtres : à traiter ou traités, et la table'),
+  'EcranControleVidiged.plafondTexte': 'critère', 'EcranControleVidiged.criteres': 'critères',
   'EcranCorrespondances.recherche': 'recherche', 'EcranCorrespondances.statut': 'filtre', 'EcranTeletransmission.mode': 'filtre',
-  'EcranVerrous.utilisateur': 'filtre', 'RechercheAffaire.c': 'critères de recherche',
-  ...Object.fromEntries(['dateDebut', 'dateFin', 'suppressionDu', 'suppressionAu', 'critType', 'critChambre', 'critSection', 'critJuge',
-    'critTypeCabinet', 'critCodeCabinet', 'critClassement', 'maxTexte'].map((c) => [`EcranGestionAudiences.${c}`, 'critère'])),
+  ...chacun('EcranGestionAudiences', 'dateDebut dateFin suppressionDu suppressionAu critType critChambre critSection critJuge critTypeCabinet '
+    + 'critCodeCabinet critClassement maxTexte', 'critère'),
   'EcranParametres.plages': 'où chercher les scanners', 'EcranParametres.adresse': 'ajoutée aussitôt tapée',
   'EcranMessagerie.lien': 'l’adresse d’un lien, posée dans le message par la petite fenêtre qui la demande',
+  'EcranMessagerie.div': 'l’éditeur du texte d’un modèle : chaque frappe est rendue à l’écran, qui la garde (useFicheModifiee)',
   'EcranModelesCourriers.partout': 'la question posée au moment d’enregistrer un passage commun',
+  'EcranRecherche.depotVoulu': 'où déposer un document : un seul geste avec le dépôt',
+  'EcranRequisitions.filtreInscriptions': 'filtre d’une liste de cases', 'EcranTachesLot.filtreDe': 'filtre de la liste',
+  'EcranVerrous.utilisateur': 'filtre', 'EcranVisibiliteRecherche.filtre': 'filtre des greffes', 'RechercheAffaire.c': 'critères de recherche',
+  'commun.filtre': 'filtre d’une liste',
+
+  // ---- Composants : ceux qui rendent la frappe a leur appelant, qui la garde et que ce controle lit aussi
+  'Liste.valeur': 'la liste déroulante commune : son appelant tient la valeur', 'session.valeur': 'la case commune (Saisie) : son appelant tient la valeur',
+  ...chacun('SaisieAdresse', 'valeur identite.civilite identite.nom identite.prenoms identite.dateNaissance identite.paysNaissance '
+    + 'identite.departementNaissance identite.communeNaissance identite.nationalite adresse.pays adresse.numero adresse.complementNumero '
+    + 'adresse.typeVoie adresse.voie adresse.complement adresse.boitePostale adresse.codePostal adresse.commune adresse.cedex',
+    'rendu à chaque frappe à la forme qui l’emploie, gardé dans son brouillon (formes/commun.tsx)'),
+  'ChampProbable.tape': 'ce qu’on tape pour trouver un choix ; le choix, lui, est rendu à l’écran',
+  // ---- Composants : filtres, rangement
+  ...chacun('BarreListe', 'filtre.valeur', 'recherche d’une liste'), 'ColonnesFiltres.filtresColonnes': 'filtre d’une colonne',
+  'ColonnesFiltres.valeursMulti': 'cases d’un filtre de colonne', 'ListeModerne.cleActive': 'tri d’une liste', 'ListeModerne.filtre': 'filtre d’une liste de cases',
+  'ListeModerne.nom': 'le nom d’une vue de liste, tapé et validé d’une traite : quitter la case l’abandonne, par choix',
+  'Palette.saisie': 'la recherche Ctrl K', 'Palette.filtreGestes': 'filtre des gestes de Ctrl K',
+  'ClasseurArbre.ligne.texte': 'renommer une pièce sur place : écrit en quittant la case (arbreRenommer)',
+  // ---- Composants : saisies gardees ailleurs
+  ...chacun('FicheInformationsDossier', 'valeur bloc.lignes.champs.valeur guide.valeur',
+    'la fiche d’une affaire et la saisie guidée d’une tâche, tenues par le C# (Pont/FicheInformationsDossier.cs) et gardées sous AFFAIRE_FICHE et AFFAIRE_TACHE'),
+  'FicheInformationsDossier.vue': 'filtre des champs de la fiche',
+  'FilJarvitel.fils': 'quel échange est ouvert, rien à remplir', 'FilJarvitel.choix': 'quel échange est ouvert, rien à remplir',
+
+  // ---- L'affaire (plan/) : tenue par le C#, gardee par Pont/SaisieTenue.cs
+  ...chacun('Modales', 'vue.adresse vue.texte vue.canal vue.courriel vue.modeleCourriel', '« Écrire un courrier », gardé sous AFFAIRE_COURRIER'),
+  'Modales.vue.destinataire': 'gardé sous AFFAIRE_COURRIER (« Écrire un courrier ») ou AFFAIRE_MAIL (« Envoyer par mail »)',
+  'Modales.vue.message': '« Envoyer par mail », gardé sous AFFAIRE_MAIL',
+  'Modales.vue.imprimante': 'l’imprimante choisie est retenue aussitôt pour l’agent (AccueilEtat.MemoriserImprimante)',
+  ...chacun('Modales', 'vue.file vue.papier vue.exemplaires', 'le réglage d’UNE impression, choisi juste avant de la lancer : pas gardé'),
+  'Etapes.champs.valeur': 'les étapes d’une affaire de démonstration, jamais du greffe : écrites avec les réglages du poste (AccueilEtat.Saisies)',
+  'Tache.tache.effets.coche': 'un effet coché à la main, gardé sous AFFAIRE_TACHE',
+  'Editions.filtreLignes': 'filtre des lignes',
+  ...chacun('Editions', 'c.code e e.exemplaires e.detail.modeleCourriel',
+    'le panneau « Éditions » d’une affaire, tenu par le C# (Pont/PlanTravailEditions.cs) et gardé sous AFFAIRE_EDITIONS : lot 12'),
+  'Enveloppes.Modèle du courriel': 'la même chose que le panneau « Éditions » : le choix part au C# (editionModifier), AFFAIRE_EDITIONS, lot 12',
+
+  // ---- Accueil : rien a finir, chaque reglage est ecrit au geste
+  'Menu.cherche': 'recherche d’un écran', 'Recherche.Rechercher partout': 'recherche : la première lettre ouvre Ctrl K',
+  'Tuiles.vue.filtre': 'filtre de l’activité', ...chacun('Tuiles', 'vue.niveauMini vue.tri vue.limite', 'réglage d’une tuile, écrit au geste (Pont/Accueil.cs)'),
+  'Reglages.panneau.theme': 'réglage, écrit au geste', 'Reglages.taille': 'réglage, écrit au geste',
+  ...chacun('Widgets', 'note.note.texte note.rappel', 'le pense-bête : écrit dans les préférences de l’agent moins d’une seconde après la frappe (useNote)'),
 }
 
 const CROCHET = /\b(useBrouillon|useFicheModifiee|useSession|useSaisieDeSession)\b\s*[<(]/
@@ -64,14 +114,12 @@ function ecransOublies(textes: Record<string, string>, sansSaisie = SANS_SAISIE)
   })]
 }
 
-/** « Ecran.etat » de chaque champ tenu par useState. */
+/** « Fichier.ce qui porte la valeur » de chaque champ que rien ne garde. Un morceau d'ecran (ecrans/) rend souvent la frappe a l'ecran qui le
+ *  monte, lu lui aussi : son parametre n'y est pas une question. Hors des ecrans, il faut dire ou la valeur va. */
 function champsNonGardes(textes: Record<string, string>): string[] {
-  return Object.entries(textes).filter(([chemin]) => chemin.startsWith('./ecrans/')).flatMap(([chemin, texte]) => {
-    const etats = new Set([...texte.matchAll(/const \[(\w+)(?:, \w+)?\] = useState\b/g)].map((m) => m[1]))
-    const balises = [...texte.matchAll(/<(?:input|textarea|select|Champ\w*|Saisie)\b[\s\S]*?(?:onChange|onInput|changer|poser|\/>)/g)].map((m) => m[0])
-    return balises.filter((b) => !/type="search"|__filtre"/.test(b))
-      .flatMap((b) => { const etat = /\b(?:value|checked|valeur)=\{(\w+)/.exec(b)?.[1]; return etat && etats.has(etat) ? [`${nomDe(chemin)}.${etat}`] : [] })
-  })
+  return [...new Set(Object.entries(textes).flatMap(([chemin, texte]) => champsDe(chemin, texte)
+    .filter((c) => !chemin.startsWith('./ecrans/') || c.porteur === 'etat' || c.porteur === 'aucun')
+    .map((c) => `${nomDe(chemin)}.${c.nom}`)))]
 }
 
 describe('Chaque ecran garde sa saisie, ou dit pourquoi il n\'en a pas', () => {
@@ -80,20 +128,36 @@ describe('Chaque ecran garde sa saisie, ou dit pourquoi il n\'en a pas', () => {
     expect(ecransOublies(sources)).toEqual([])
   })
 
-  it('aucun champ n\'est tenu par useState sans etre declare', () => {
-    const trouves = [...new Set(champsNonGardes(sources))]
-    expect(trouves.filter((c) => !(c in CHAMPS_LIBRES)).map((c) => `${c} : ce champ est tenu par useState, il se perdrait à la fermeture. Le `
-      + 'ranger par useBrouillon (web/README.md), ou le déclarer dans CHAMPS_LIBRES (src/saisiesGardees.test.ts) si c’est une recherche ou un critère.')).toEqual([])
+  it('aucun champ, d\'un ecran, d\'un composant, du plan de travail ou de l\'accueil, n\'est perdu sans etre declare', () => {
+    for (const dossier of ['ecrans', 'composants', 'plan', 'accueil']) expect(Object.keys(sources).some((c) => c.startsWith(`./${dossier}/`))).toBe(true)
+    const trouves = champsNonGardes(sources)
+    expect(trouves.filter((c) => !(c in CHAMPS_LIBRES)).map((c) => `${c} : rien ne garde ce champ, il se perdrait à la fermeture. Le ranger par `
+      + 'useBrouillon (web/README.md), ou le déclarer dans CHAMPS_LIBRES (src/saisiesGardees.test.ts) avec l’endroit qui le garde, ou la raison de ne pas le garder.')).toEqual([])
     expect(Object.keys(CHAMPS_LIBRES).filter((c) => !trouves.includes(c))).toEqual([])   // une declaration sans objet se retire
   })
 
   it('un ecran neuf fait main rougit, tant qu\'il n\'est ni converti ni declare', () => {
-    const avec = (ecran: string) => ({ './plan/Aiguillage.tsx': 'case \'X\': return <EcranNeuf key={cle} />', './ecrans/EcranNeuf.tsx': ecran })
-    const faitMain = avec('const [nom, setNom] = useState(\'\')\nreturn <div><input value={nom} onChange={(e) => setNom(e.target.value)} /></div>')
+    const avec = (ecran: string) => ({ './plan/Aiguillage.tsx': 'function Aiguillage() { return <EcranNeuf key={cle} /> }', './ecrans/EcranNeuf.tsx': ecran })
+    const faitMain = avec('function EcranNeuf() { const [nom, setNom] = useState(\'\')\nreturn <div><input value={nom} onChange={(e) => setNom(e.target.value)} /></div> }')
     expect(ecransOublies(faitMain, {})).toEqual([expect.stringContaining('EcranNeuf n’est ni gardé ni déclaré')])
     expect(champsNonGardes(faitMain)).toEqual(['EcranNeuf.nom'])
     expect(ecransOublies(faitMain, { EcranNeuf: 'une raison' })).toEqual([])
-    const converti = avec('const [nom, setNom] = useBrouillon(\'nom\', \'\')\nreturn <div data-saisie-tenue=""><input value={nom} onChange={(e) => setNom(e.target.value)} /></div>')
+    const converti = avec('function EcranNeuf() { const [nom, setNom] = useBrouillon(\'nom\', \'\')\nreturn <div data-saisie-tenue=""><input value={nom} onChange={(e) => setNom(e.target.value)} /></div> }')
     expect([ecransOublies(converti, {}), champsNonGardes(converti)]).toEqual([[], []])
+  })
+
+  it('un champ calcule depuis un etat, hors des ecrans, rougit aussi (le complement de Jarvitel, 23/12/2026)', () => {
+    const fil = (crochet: string) => ({ './composants/Fil.tsx': `export function Fil({ fil, limite }) {
+      const [brouillons, setBrouillons] = ${crochet}
+      const texte = fil ? brouillons[fil.suivi] ?? '' : ''
+      return <textarea maxLength={limite} value={texte} onChange={(e) => setBrouillons({ ...brouillons, [fil.suivi]: e.target.value })} />
+    }` })
+    expect(champsNonGardes(fil('useState<Record<string, string>>({})'))).toEqual(['Fil.brouillons'])
+    expect(champsNonGardes(fil('useBrouillon<Record<string, string>>(\'textes\', {})'))).toEqual([])
+  })
+
+  it('hors des ecrans, un champ qui va au C# par un geste doit dire qui le garde ; une case sans valeur aussi', () => {
+    expect(champsNonGardes({ './plan/Mail.tsx': 'const Mail = ({ vue, plan }) => <Saisie valeur={vue.objet} changer={(v) => plan(\'objet\', v)} />',
+      './accueil/Libre.tsx': 'const Libre = () => <textarea aria-label="Note" />' })).toEqual(['Mail.vue.objet', 'Libre.Note'])
   })
 })
