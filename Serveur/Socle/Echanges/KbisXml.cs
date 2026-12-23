@@ -1,0 +1,65 @@
+namespace RigV3.Serveur.Socle.Echanges;
+
+/// <summary>Les controles qu'Infogreffe fait sur un Kbis recu, en clair : LIBELLE_ERREUR de la base EDI de RIG v2 (KBISXML_CI), lue le 23/12/2026 dans EDI_GREFFE_2025.
+/// Les codes que le partenaire n'explique pas (« . ») n'y sont pas : leur code est affiche.</summary>
+public static class ControlesKbis
+{
+    private static readonly Dictionary<string, string> Libelles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ERR1"] = "Incohérence sur le Numéro d'envoi du dossier.",
+        ["ERR2"] = "Le statut du dossier (A, B, C, D, AC, I) est incorrect.",
+        ["ERR3"] = "Le numéro SIREN du dossier n'est pas valide.",
+        ["ERR4"] = "Un numéro SIREN contenu dans le dossier (representants, intervenants, ...) n'est pas valide.",
+        ["ERR5"] = "Le numéro SIRET(NIC) de l'établissement n'est pas valide.",
+        ["ERR6"] = "Le NIC existe déjà sur un autre établissement de ce dossier.",
+        ["ERR7"] = "Le SIREN existe sur un autre dossier vivant du Greffe.",
+        ["ERR8"] = "Incohérence entre le type d'inscription (principale ou secondaire) et les types d'établissements transmis (siège, siège étranger, établissement principal, établissement secondaire ).",
+        ["ERR9"] = "Localisation des établissements dans le ressort",
+        ["ERR10"] = "Donnée codifiée non présente dans le référentiel.",
+        ["ERR11"] = "Aucun dirigeant en fonction dans le dossier.",
+        ["ERR12"] = "Forme juridique absente.",
+        ["ERR13"] = "Un dossier de type AC, I ne peut pas contenir d'établissements.",
+        ["ERR14"] = "Plusieurs DAP contiennent le même identifiant.",
+        ["ERR15"] = "Intégrité id DAP entre données EIRL et dépôts.",
+        ["ERR16"] = "Le dépôt doit être obligatoirement lié à une DAP.",
+        ["ERR17"] = "Société ne déposant pas de bilans ou d'actes.",
+        ["ERR18"] = "La personne doit avoir plus de 16 ans (date de naissance).",
+        ["ERR19"] = "La date de naissance est inférieure à la date minimum acceptable.",
+        ["ERR20"] = "La date doit-être obligatoirement inférieure à la date du jour.",
+        ["ERR21"] = "La date est inférieure à la date minimum acceptable.",
+        ["ERR22"] = "La date est supérieure à la date maximum acceptable.",
+        ["ERR23"] = "Cohérence version/type dossier.",
+        ["ERR24"] = "Référentiels SES_EMETTEUR,  GREFFE_EDI.",
+        ["ERR25"] = "Le caractère sédentaire ne peut-être présent que pour une personne physique.",
+        ["ERR26"] = "Validité du numéro de dépôt.",
+        ["ERR27"] = "Information n'ayant pas lieu d'être pour un dossier secondaire.",
+        ["ERR28"] = "Un dirigeant ne peut pas figurer dans un dossier personne physique.",
+        ["ERR29"] = "Date d'immatriculation ou date debut activite ou No identification ou adresse n'est pas renseignée.",
+        ["ERR30"] = "Sanctions personnelles (lien manquant vers observation et/ou representant)",
+        ["ERR31"] = "Un dossier de type A ne peut pas contenir un établissement de type siège.",
+        ["ERR32"] = "Date parution journal trop lointaine dans le futur.",
+        ["ERR33"] = "Il existe des balises texte illimité tronquées en base.",
+        ["ERR34"] = "Le nom patronymique est obligatoire pour les personnes physiques.",
+        ["ERR35"] = "Dates devant être <= à date du jour + MM (paramétré en base).",
+        ["ERR36"] = "Complément d'information autorisé sur certains codes qualité.",
+        ["ERR37"] = "Problème d'unicité d'un chrono.",
+        ["ERR42"] = "Contrôle de validité de l'identifiant de l'evenement",
+        ["ERR43"] = "L'identifiant de l'evenement est obligatoire",
+        ["ERR44"] = "Le montant capital doit être renseigné.",
+        ["ERR45"] = "Controle informations personne physique",
+        ["ERR46"] = "Résultat de l'exercice invalide",
+        ["ERR47"] = "Le code postal est obligatoire",
+        ["ERR49"] = "Greffe supprimé",
+        ["ERR52"] = "Erreur bénéficiaire effectif",
+        ["ERR53"] = "Erreur bénéficiaire effectif",
+        ["ERR55"] = "Erreur BRIS",
+        ["ERR61"] = "Site internet incorrect",
+        ["ERR63"] = "Erreur BRIS",
+        ["ERR65"] = "Erreur BRIS",
+        ["ERR66"] = "Erreur BRIS",
+        ["ERR67"] = "Date de naissance obligatoire",
+        ["ERR999"] = "Exception java",
+    };
+
+    public static string Libelle(string code) => Libelles.GetValueOrDefault(code, code);
+}

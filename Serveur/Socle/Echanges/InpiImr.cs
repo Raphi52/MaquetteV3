@@ -803,7 +803,7 @@ public static class DepotsInpi
 
     /// <summary>RigXml.VerifierSchema (RigTools\XML\RigXml.cs:69-97) : null si valide ; un schema absent rend le document invalide. Le texte d'une
     /// erreur est celui du runtime (.NET 10 en anglais, .NET Framework en francais dans la V2) : ecart nomme dans traitements.md.</summary>
-    private static string? Valider(byte[] xml, string schema)
+    internal static string? Valider(byte[] xml, string schema)
     {
         if (string.IsNullOrEmpty(schema) || !File.Exists(schema)) return $"Le schéma {schema} est introuvable : le document ne peut pas être validé.";
         var schemas = new XmlSchemaSet { XmlResolver = XmlResolver.FileSystemResolver };

@@ -38,6 +38,10 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<ReceptionCommandesInfogreffe>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<ReceptionCommandesInfogreffe>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<ReceptionCommandesInfogreffe>());
+        // Les dossiers transmis a Infogreffe et ses retours (lot 16 du plan-9ec7f16d, InfogreffeTransmissions.cs).
+        services.AddSingleton<EchangesInfogreffe>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangesInfogreffe>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangesInfogreffe>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }

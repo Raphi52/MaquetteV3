@@ -59,6 +59,9 @@ if (args is ["--lrar"]) { await BancLrar.JouerAsync(racine, sourcesV2, Path.Comb
 // « --inpi » : la seule section INPI (lot 7 du plan-e9308773, Inpi.cs), pour la rejouer sans les autres.
 if (args is ["--inpi"]) { await BancInpi.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 
+// « --infogreffe » : les dossiers transmis a Infogreffe et ses retours (lot 16 du plan-9ec7f16d, Infogreffe.cs).
+if (args is ["--infogreffe"]) { await BancInfogreffe.JouerAsync(racine, Exiger); return Fin(); }
+
 const int DernierFichierV2 = 13405718;   // MAX(FICSOR_ID_FICSOR) de EDI_GREFFE_2025 (SQL-DEV\DEV), lu le 19/12/2026
 const string G1 = "3801", G2 = "6901", Inactif = "7501";
 var paris = TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time");
@@ -347,6 +350,7 @@ await BancBodacc.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
 
 // --- 8. La transmission des depots a l'INPI (lot 7 du plan-e9308773) : sa section, tests\EchangesCheck\Inpi.cs.
 await BancInpi.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
+await BancInfogreffe.JouerAsync(racine, Exiger);
 return Fin();
 
 // ------------------------------------------------------------------------------------------------------------------------
