@@ -334,7 +334,7 @@ internal static partial class Programme
                 var type = Type.GetTypeFromProgID("Word.Application") ?? throw new IOException("Word n'est pas installé sur ce poste");
                 _word = RigV3Desktop.Pont.WordProtege.Creer(type);
             }
-            dynamic d = RigV3Desktop.Pont.WordProtege.Ouvrir((object)_word, fichier);
+            dynamic d = RigV3Desktop.Pont.WordProtege.Ouvrir((object)_word, fichier, affiche: true);
             Images = 0;
             try
             {
@@ -371,16 +371,11 @@ internal static partial class Programme
                         }
                         if (type is 1 or 5) Images += images;
                         else imagesDesEntetes = Math.Max(imagesDesEntetes, images);
-                        foreach (dynamic p in r.Paragraphs)
-                        {
-                            dynamic pr = p.Range;
-                            if ((int)pr.Font.Color == 16777215) continue;
-                            pr.TextRetrievalMode.IncludeHiddenText = false;
-                            var t = Regex.Replace((string)pr.Text, @"[\x00-\x1F]", " ").Trim();
-                            // La puce ou le numero d'une liste : Word les calcule dans la V3 ; le service Word de RIG v2 les a ecrits dans le texte.
-                            if (t.Length > 0 && (int)pr.ListFormat.ListType != 0) t = (string)pr.ListFormat.ListString + " " + t;
-                            if (t.Length > 0) liste.Add(Norme(t));
-                        }
+                        LireParagraphes(r, liste);
+                        // Les zones de texte d'un en-tete (le bloc d'adresse des lettres « lot 1 ») ne sont dans aucun recit : elles se lisent par leur forme.
+                        if (type is not (1 or 5))
+                            foreach (dynamic forme in r.ShapeRange)
+                                if ((int)forme.Type == 17 && (int)forme.TextFrame.HasText != 0) LireParagraphes(forme.TextFrame.TextRange, liste);
                         r = r.NextStoryRange;
                     }
                 }
@@ -388,6 +383,21 @@ internal static partial class Programme
                 return [.. corps, .. entetes.Distinct(StringComparer.Ordinal)];
             }
             finally { d.Close(0); }
+        }
+
+        private static void LireParagraphes(dynamic recit, List<string> liste)
+        {
+            foreach (dynamic p in recit.Paragraphs)
+            {
+                dynamic pr = p.Range;
+                if ((int)pr.Font.Color == 16777215) continue;
+                pr.TextRetrievalMode.IncludeHiddenText = false;
+                // Un saut de ligne de la V3 est un paragraphe chez RIG v2 : deux lignes des deux cotes, sinon une ligne repetee des en-tetes ne se reconnait que d'un cote.
+                var lignes = ((string)pr.Text).Split('\v').Select(l => Regex.Replace(l, @"[\x00-\x1F]", " ").Trim()).Where(l => l.Length > 0).ToList();
+                // La puce ou le numero d'une liste : Word les calcule dans la V3 ; le service Word de RIG v2 les a ecrits dans le texte.
+                if (lignes.Count > 0 && (int)pr.ListFormat.ListType != 0) lignes[0] = (string)pr.ListFormat.ListString + " " + lignes[0];
+                liste.AddRange(lignes.Select(Norme));
+            }
         }
 
         public void Dispose()

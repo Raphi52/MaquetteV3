@@ -11,7 +11,7 @@ using RigV3.Serveur.Socle.Editions;
 //   2. mot a mot : le document que la V3 fabrique porte exactement les mots et les images de celui de RIG v2, zones de texte et en-tetes compris -- une valeur de RIG v2
 //      que la V3 n'aurait pas extraite manquerait ici ;
 //   3. contre-epreuve : le meme document avec UN champ change n'est plus egal (la comparaison voit une donnee fausse).
-// Puis « Visualiser » : une edition sans document est offerte et rendue. « EditionsCheck --reclamations » ne joue que cette section ;
+// Puis « Visualiser » (MaquettesV3) : la meme edition, videe de son document le temps d'une transaction annulee, est offerte et rendue. « EditionsCheck --reclamations » ne joue que cette section ;
 // « --reclamations=4448824,... » ces editions.
 internal static partial class Programme
 {
@@ -42,7 +42,29 @@ internal static partial class Programme
                 continue;
             }
             foreach (var id in choisies is null ? editions : editions.Where(choisies.Contains)) await UneEditionLotUnAsync(v3, v2, word, m, id, temoin, sortie);
+            if (choisies is null) await VisualiserLotUnAsync(v3, word, modele, editions[0]);
         }
+    }
+
+    private static async Task VisualiserLotUnAsync(SqlConnection v3, LecteurWord word, string modele, int id)
+    {
+        async Task JouerAsync(string sql)
+        {
+            await using var cmd = new SqlCommand(sql, v3);
+            cmd.Parameters.AddWithValue("@i", id);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        Exiger(!(await MaquettesV3.FabricablesAsync(v3, [id], CancellationToken.None)).Contains(id), $"{modele} : l'édition {id}, dont le document existe, n'est pas refaite");
+        await JouerAsync("BEGIN TRANSACTION");
+        try
+        {
+            await JouerAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = @i");
+            var offerte = (await MaquettesV3.FabricablesAsync(v3, [id], CancellationToken.None)).Contains(id);
+            var document = await MaquettesV3.DocumentEditionAsync(v3, id, DateTime.Now, CancellationToken.None);
+            var mots = document is null ? 0 : word.Lire(document.Contenu, Path.GetExtension(document.Fichier))?.SelectMany(Mots).Count() ?? 0;
+            Exiger(offerte && mots > 20, $"« Visualiser » : l'édition {id} ({modele}) sans document est offerte et rendue ({document?.Fichier}, {mots} mots)");
+        }
+        finally { await JouerAsync("ROLLBACK TRANSACTION"); }
     }
 
     private static async Task UneEditionLotUnAsync(SqlConnection v3, SqlConnection v2, LecteurWord word, ModelesLotUn.Modele m, int id, string temoin, string sortie)
@@ -72,12 +94,14 @@ internal static partial class Programme
             var (octets, extension) = await ModelesLotUn.FabriquerAsync(v3, m, e, donnees, date, ct);
             if (fichier is not null) await File.WriteAllBytesAsync(Path.Combine(sortie, $"{fichier}{extension}"), octets);
             if (word.Lire(octets, extension) is not { } texteV3) return "Word ne lit pas le document de la V3";
+            if (fichier is not null) await File.WriteAllLinesAsync(Path.Combine(sortie, $"{fichier}.txt"), texteV3);
             var (manquent, deTrop, _) = Ecarts(texteV2.Select(SansTypographie).SelectMany(Mots), texteV3.Select(SansTypographie).SelectMany(Mots));
             var mots = manquent.Count == 0 && deTrop.Count == 0 || Serre(string.Concat(texteV3)) == pageV2;
             return (mots ? "" : $"manquent à la V3 {string.Join(", ", manquent.Take(8))} ; en trop {string.Join(", ", deTrop.Take(8))}") + (word.Images == imagesV2 ? "" : $" ; images {imagesV2} V2, {word.Images} V3");
         }
         var ecart = await EcartAsync(flux, $"{m.Code}-{id}-v3");
         await File.WriteAllBytesAsync(Path.Combine(sortie, $"{m.Code}-{id}-v2.doc"), docV2);
+        await File.WriteAllLinesAsync(Path.Combine(sortie, $"{m.Code}-{id}-v2.txt"), texteV2);
         Exiger(ecart.Length == 0, $"{titre} : document de la V3 = document de RIG v2 mot à mot ({texteV2.SelectMany(Mots).Count()} mots, {imagesV2} image(s) ou zone(s)){(ecart.Length == 0 ? "" : " -- " + ecart)}");
 
         // 3. La contre-epreuve.

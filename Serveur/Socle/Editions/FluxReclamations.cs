@@ -58,7 +58,8 @@ internal static partial class FluxEditionsRcs
         EtapeAttendu(flux, d, attendu ?? new Attendu("", "", "", null, 0m, 0m, []));
         // DetailArticles.OpeArticles : une liasse d'un centre de formalites (PSSGC_CFE autre que « G »), et l'immatriculation d'une societe (lot « 98M »).
         var liasse = d.IdPassageCfe is { } idCfe ? (await ScalaireAsync(cn, "SELECT PSSGC_CFE FROM v2.PASSAGE_CFE WHERE PSSGC_ID_PSSGC = @p", idCfe, ct)).Trim() : "";
-        var duCentre = liasse is not ("" or "G");
+        var boap = d.Processus == "BOAP";   // un depot d'acte : ni avis au centre de formalites, ni juge competent
+        var duCentre = !boap && liasse is not ("" or "G");
         var immatriculation = duCentre && d.IdAction is { } idAction
                               && await ScalaireAsync(cn, "SELECT TOP (1) 1 FROM v2.CFE_LOT_ACTION WHERE LOTAC_ID_ACTRC = @p AND LOTAC_LISTE_CODE_EVT = '98M'", idAction, ct) == "1";
         flux.Etape("articles", false).Operation("articles").Ult("Article R.123-97 alinéa 3 et 5 du code de commerce", "Article R.123-97 alinéa 3 et 5 du code de commerce.")
@@ -67,9 +68,11 @@ internal static partial class FluxEditionsRcs
         // ReferencesARECLARET : la civilite du premier dirigeant (de l'inscrit pour une personne physique), le juge competent selon le type du dossier. Les
         // champs « introduction texte », « d'inscription/de publication », « actes et ou rien » sont vides dans RIG v2 (« todo »).
         flux.Etape("references ARECLARET", false).Operation("références ARECLARET").Ult("civilite", await CiviliteDuDossierAsync(cn, dossier, ct))
-            .Ult("type dossier RCS", dossier.TypeRcs.Length > 0 && dossier.TypeRcs[0] is 'C' or 'D' ? "Président du tribunal judiciaire  " + await VilleDuTribunalAsync(cn, ct) + "."
+            .Ult("type dossier RCS", boap ? "" : dossier.TypeRcs.Length > 0 && dossier.TypeRcs[0] is 'C' or 'D' ? "Président du tribunal judiciaire  " + await VilleDuTribunalAsync(cn, ct) + "."
                 : "Juge commis à la surveillance du régistre du commerce et des sociétés  " + await DeNomDuGreffeAsync(cn, ct) + ".")
             .Ult("immat sauf transfert", "des modifications statutaires ");
+        // BOAP.OpeCondiBOAP : une operation vide, toujours ecrite ; LOT2_ARECLARET_23 et _24 n'impriment les articles R. 123-139 a R. 123-142 que si elle est la.
+        flux.Etape("BOAP", false).Operation("condi BOAP");
         return flux.Document;
     }
 
@@ -274,8 +277,8 @@ internal static partial class FluxEditionsRcs
     {
         if (d["DMND_ID_INSCR"] is not int idInscription || d["DMND_ID_FMEDT"] is not int idFormalite
             || await FluxModelesHtml.LigneAsync(cn, """
-                SELECT i.NumeroInscription, i.DateInscription, t.R_TYPEINSCRI_DEVELOPPE_EDIT AS Type, c.CNEND_MONTANT_TOTAL AS Montant, c.CNEND_MONNAIE AS Monnaie
-                FROM rec.Inscription AS i LEFT JOIN v2.TYPE_INSCRIPTION AS t ON t.R_TYPEINSCRI_VALEUR = i.TypeInscription LEFT JOIN v2.CREANCE_END AS c ON c.CNEND_ID_CNEND = i.IdCreance
+                SELECT i.NumeroInscription, i.DateInscription, t.R_TYPEINSCRI_DEVELOPPE_EDIT AS Type, c.MontantTotal AS Montant, c.Monnaie AS Monnaie
+                FROM rec.Inscription AS i LEFT JOIN v2.TYPE_INSCRIPTION AS t ON t.R_TYPEINSCRI_VALEUR = i.TypeInscription LEFT JOIN rec.Creance AS c ON c.Id = i.IdCreance
                 WHERE i.Id = @i
                 """, ct, ("@i", idInscription)) is not { } inscription
             || await FluxModelesHtml.LigneAsync(cn, """

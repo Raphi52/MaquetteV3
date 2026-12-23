@@ -73,7 +73,8 @@ internal static class WordProtege
         return word;
     }
 
-    internal static object Ouvrir(object instance, string source)
+    /// <summary><paramref name="affiche"/> : le document a sa fenetre, dans un Word qui reste invisible ; sans elle, les zones de texte d'un en-tete HTML ne se lisent pas.</summary>
+    internal static object Ouvrir(object instance, string source, bool affiche = false)
     {
         dynamic word = instance;
         word.AutomationSecurity = 3; // msoAutomationSecurityForceDisable avant chaque ouverture
@@ -82,7 +83,7 @@ internal static class WordProtege
         try
         {
             word.Options.UpdateLinksAtOpen = false;
-            return word.Documents.Open(source, false, true, false, Visible: false);
+            return word.Documents.Open(source, false, true, false, Visible: affiche);
         }
         finally { word.Options.UpdateLinksAtOpen = liens; }
     }
