@@ -112,6 +112,8 @@ export interface ProprietesClasseurArbre {
   menuContextuel: (souris: SourisArbre) => void
   /** Un fichier accepte, depose ou choisi sur un dossier : le pont le joint a l'affaire. */
   joindre: (fichier: FichierJoint) => void
+  /** Le dossier que le ruban de l'entete vise (DossierVue.ruban) : sa carte ou son intertitre le montre ; vide, aucun. */
+  choisi?: string
 }
 
 /** Ce que l'ecran remonte au pont pour un fichier joint (geste « arbreJoindre »). */
@@ -298,7 +300,7 @@ function Contenu({ lignes, profondeur, p, depot }: { lignes: LigneArbreVue[], pr
         return (
           <Fragment key={l.id}>
             {/* Un fichier glisse SUR l'intertitre va dans ce sous-dossier. */}
-            <div className={'rig-classeur__it' + (l.chemin ? ' rig-classeur__it--chemin' : '')
+            <div className={'rig-classeur__it' + (l.chemin ? ' rig-classeur__it--chemin' : '') + (l.id === p.choisi ? ' rig-classeur__it--choisi' : '')
                             + (depot.survol === l.id ? ' rig-classeur__depot' : '')}
                  style={{ '--p': profondeur } as CSSProperties}
                  role="button" aria-expanded={ouvert} onClick={() => p.replier(l.id)} {...depot.zone(l.id)}>
@@ -372,7 +374,7 @@ function Rubrique({ r, p, depot }: { r: LigneArbreVue, p: ProprietesClasseurArbr
              aria-label={r.texte} {...depot.zone(r.id)}>
       {/* L'onglet : emoji, nom, pastille du nombre de pieces, chevron ; la date de la plus
           recente a droite, sur le filet de sa couleur ; les trois points au survol. */}
-      <div className={'rig-int__tete rig-classeur__tete' + (r.chemin ? ' rig-classeur__tete--chemin' : '')}
+      <div className={'rig-int__tete rig-classeur__tete' + (r.chemin ? ' rig-classeur__tete--chemin' : '') + (r.id === p.choisi ? ' rig-classeur__tete--choisie' : '')}
            role="button" aria-expanded={r.ouvert} onClick={() => p.rubrique(r.id)}>
         <span className="rig-int__onglet">
           <Emoji emoji={emojiDeRubrique(r.texte)} />

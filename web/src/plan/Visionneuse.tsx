@@ -19,12 +19,14 @@ import type { CSSProperties, MutableRefObject } from 'react'
 import { ClasseurArbre } from '../composants/ClasseurArbre'
 import { FicheInformationsDossier } from '../composants/FicheInformationsDossier'
 import { Saisie } from '../session'
-import { ActionsDossier, useCopie } from './ActionsDossier'
+import { useCopie } from './ActionsDossier'
 import { RaccourcisDossier } from './AideClavier'
 import { Apercu } from './Apercu'
 import { EditionsDossier } from './Editions'
-import { Bilan, Etapes } from './Etapes'
+import { Bilan, Etapes, useInterruption } from './Etapes'
 import { AvisPieces } from './Historique'
+import { groupesDuDossier, OngletsRuban, Ruban, teinteDuRuban } from './Ruban'
+import { groupesDeLElement } from './rubanElement'
 import { CompteurScellement, SceauCire, useScellementCire } from './ScellementCire'
 import { EnCoursDossier, ResteAFaire, SuiviDossier, titreEnCours } from './Suivi'
 import { TacheDossier } from './Tache'
@@ -122,29 +124,120 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
         : scellement.phase === 'entree' ? ' rig-vged--scelle-entree'
           : ''
   const statutFilet = scellement.afficherSceau || d.etapes?.recap.valide ? 'ok' : d.statut
+  // LE RUBAN suit ce que l'agent touche (Pont/PlanTravailRuban.cs). Une ligne ou un champ deja vise ne remonte rien : le curseur y
+  // passe a chaque case.
+  const { surElement, element } = d.ruban
+  const interruption = useInterruption(d.etapes)
+  const [ajouts, poserAjouts] = useState(0)
+  const champAViser = useRef(false)
+  const etapeChoisie = element?.genre === 'etape' ? element.etape : -1
+  const editionChoisie = element?.genre === 'edition' ? element.ligne : -1
+  const teinte = teinteDuRuban(d.ruban, d.etapes)
+  const groupes = surElement && element
+    ? groupesDeLElement(element, d, plan, {
+        valider: scellement.declencher, demande: interruption.numero, interrompre: interruption.interrompre,
+        ajouterDestinataire: () => poserAjouts((n) => n + 1),
+        viserLeChamp: () => { champAViser.current = true; plan('elementAgir', 'champ') },
+      })
+    : groupesDuDossier(d.actions, plan, copier)
   return (
     <div className={'rig-vged' + classeScellement}>
       <div className="rig-vged__entete rig-panneau">
-        {/* La fleche ramene a l'accueil comme la maison : l'onglet de l'affaire
-            reste dans la barre (19/11/2026). La croix, a droite, la ferme.
-            Dans la fenetre d'un onglet SORTI, il n'y a pas d'accueil : pas de fleche
-            (fermer la fenetre ramene l'affaire dans son onglet). */}
-        {!d.sortie && (
-          <button className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Retour à l'accueil" aria-label="Retour à l'accueil" onClick={() => plan('accueil')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"></path><path d="M12 19l-7-7 7-7"></path></svg>
-          </button>
-        )}{' '}
-        <span className={'rig-filet-v rig-filet-v--' + statutFilet}></span>{' '}
-        {/* IDENTITE (proposition 5 du /draft du 19/11/2026) : le numero et l'objet
-            en titre, la FICHE SOMMAIRE en puces dessous -- les champs d'identite
-            que RIG v2 affiche au-dessus du treeview (PROC_VDOSSIER). UN SEUL
-            FLUX : chaque champ VIDE disparait, libelle compris. */}
-        <div className="rig-vged__identite">
+        <div className="rig-ruban__tete">
+          {/* La fleche ramene a l'accueil comme la maison : l'onglet de l'affaire
+              reste dans la barre (19/11/2026). La croix, a droite, la ferme.
+              Dans la fenetre d'un onglet SORTI, il n'y a pas d'accueil : pas de fleche
+              (fermer la fenetre ramene l'affaire dans son onglet). */}
+          {!d.sortie && (
+            <button className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Retour à l'accueil" aria-label="Retour à l'accueil" onClick={() => plan('accueil')}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"></path><path d="M12 19l-7-7 7-7"></path></svg>
+            </button>
+          )}{' '}
+          <span className={'rig-filet-v rig-filet-v--' + statutFilet}></span>{' '}
+          {/* L'IDENTITE, puis les onglets du ruban : « Dossier », et l'element choisi. */}
           <div className="rig-vged__titre">
             <button type="button" className="rig-vged__numero" title="Copier le n°"
-                    onClick={() => copier(d.numero, 'n°')}>{d.numero}</button>{' '}<span>{d.objet}</span>
+                    onClick={() => copier(d.numero, 'n°')}>{d.numero}</button>{' '}<span title={d.objet}>{d.objet}</span>
             {d.exemple && <span className="rig-vged__exemple" title="Une affaire de démonstration : ses valeurs ne viennent d'aucun greffe.">Exemple</span>}
           </div>
+          <OngletsRuban dossier={d} plan={plan} />
+          {/* TOUT LE RESTE, sans repasser par l'accueil (conv-3132) : le catalogue du greffe, ce dossier d'abord. La fenetre d'un onglet sorti
+              n'a ni onglets ni accueil ou ouvrir un ecran. */}
+          {!d.sortie && <BoutonToutesActions ouvert={Boolean(d.toutesActions)} plan={plan} />}
+          {d.boutonDocument && (
+            <button className="rig-bouton rig-bouton--plat" title="Reafficher le document au centre"
+                    onClick={() => plan('afficherDocument')}>Document</button>
+          )}
+          {/* LES POINTS A CORRIGER, en pastille : visible des qu'un requis manque
+              ou qu'une valeur est refusee -- ou, sans defaut, des qu'un travail est en
+              cours ou une tache ouverte. Elle deroule le SUIVI du dossier (proposition 3
+              du /draft du 03/12/2026, conv-2344 : « le dropdown ca doit etre le suivi ») :
+              la TACHE ouverte (son seul endroit depuis le 04/12/2026), EN COURS quand
+              l'affaire en a, le RESTE A FAIRE (une ligne par etape, un clic l'ouvre)
+              et le bilan du controle quand la saisie est ouverte. */}
+          {(d.bandeau || enCours > 0 || d.tache) && (
+            <div className={'rig-vged__defauts' + (d.bandeau?.erreur ? ' rig-vged__defauts--erreur' : '')}
+                 role={d.bandeau ? 'alert' : undefined}>
+              {/* Echap referme la liste SEULE : la touche marquee traitee, l'ecoute du
+                  document (clavier.ts) ne ferme pas l'affaire. */}
+              <details ref={defauts} onToggle={(e) => bornerListe(e.currentTarget)} onKeyDown={(e) => {
+                if (e.key !== 'Escape' || !e.currentTarget.open) return
+                e.preventDefault()
+                e.currentTarget.open = false
+              }}>
+                {d.bandeau
+                  ? (
+                    <summary className="rig-vged__defauts-pastille" title="Voir les sections a corriger">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2z"></path><path d="M12 10v4"></path><path d="M12 17v.5"></path></svg>
+                      <b>{d.bandeau.nombre}</b>{' '}{d.bandeau.nombre === 1 ? 'point a corriger' : 'points a corriger'}
+                      {puceTache}
+                    </summary>
+                  )
+                  : enCours > 0
+                    ? (
+                      <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title={titreEnCours(d.enCours)}>
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.5 1.5"></path></svg>
+                        <b>{enCours}</b>{' en cours'}
+                        {puceTache}
+                      </summary>
+                    )
+                    : (
+                      <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title="Voir la tache ouverte">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10"></path><path d="M3 8h10"></path><path d="M3 12h6"></path></svg>
+                        {'Tache'}
+                        {puceTache}
+                      </summary>
+                    )}
+                {/* Le choix d'une ligne (ou de tout bouton de la liste) la referme. */}
+                <div className="rig-vged__defauts-liste" onClick={(e) => {
+                  if ((e.target as Element).closest('button') && defauts.current) defauts.current.open = false
+                }}>
+                  {d.tache && <TacheDossier tache={d.tache} plan={plan} />}
+                  {enCours > 0 && <EnCoursDossier enCours={d.enCours} plan={plan} />}
+                  <ResteAFaire liens={d.bandeau?.liens ?? []} plan={plan} />
+                  {d.etapes && (
+                    <div className="rig-vged__defauts-bilan">
+                      <Bilan recap={d.etapes.recap} total={d.etapes.total} plan={plan} />
+                    </div>
+                  )}
+                </div>
+              </details>
+            </div>
+          )}
+          {scellement.afficherCompteur && (
+            <CompteurScellement avant={scellement.avant} apres={scellement.apres}
+                                roule={scellement.roule} cle={scellement.cle}
+                                suivant={d.scellement?.suivant ?? null} />
+          )}
+          <button className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer l'affaire" aria-label="Fermer l'affaire" onClick={() => plan('fermerDossier')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+          </button>
+        </div>
+        {/* LE RUBAN : les grandes icones de l'onglet montre, et a droite la FICHE SOMMAIRE en puces -- les champs d'identite que RIG v2
+            affiche au-dessus du treeview (PROC_VDOSSIER) ; chaque champ VIDE disparait, libelle compris. La cle rejoue l'arrivee des
+            boutons quand l'onglet ou l'element change. */}
+        <div id="rig-ruban" className={'rig-ruban rig-ruban--' + teinte.ton} style={teinte.style} role="tabpanel" aria-label={surElement && element ? element.titre : 'Dossier'}>
+          <Ruban key={surElement && element ? [element.genre, element.id, element.etape, element.ligne].join(' ') : 'dossier'} groupes={groupes} />
           <div className="rig-vged__puces" aria-label="Fiche sommaire">
             {s.champs.map((c, i) => {
               const contenu = <>
@@ -158,87 +251,12 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                 : c.libelle === 'SIREN' && /\d/.test(c.valeur)
                 ? <button key={i} type="button" className="rig-vged__puce rig-vged__puce--copie" title="Copier le SIREN"
                           onClick={() => copier(c.valeur, 'SIREN')}>{contenu}</button>
-                : <span key={i} className="rig-vged__puce">{contenu}</span>
+                : <span key={i} className="rig-vged__puce" title={c.libelle + ' ' + c.valeur}>{contenu}</span>
             })}
             {s.mention.length > 0 && <span className="rig-vged__mention">{s.mention}</span>}
             {avisCopie && <span className="rig-vged__copie" role="status">{avisCopie}</span>}
           </div>
         </div>
-        {/* LA BARRE D'ACTIONS (plan « Vue du dossier = coeur des actions », 20/11/2026) :
-            des boutons par verbe, replie en menu si la place manque ; les ecrans s'ouvrent
-            dans un onglet « pour ce dossier ». */}
-        <ActionsDossier verbes={d.actions} plan={plan} copier={copier} />
-        {/* TOUT LE RESTE, sans repasser par l'accueil (conv-3132) : le catalogue du greffe, ce dossier d'abord. La fenetre d'un onglet sorti
-            n'a ni onglets ni accueil ou ouvrir un ecran. */}
-        {!d.sortie && <BoutonToutesActions ouvert={Boolean(d.toutesActions)} plan={plan} />}
-        {d.boutonDocument && (
-          <button className="rig-bouton rig-bouton--plat" title="Reafficher le document au centre"
-                  onClick={() => plan('afficherDocument')}>Document</button>
-        )}
-        {/* LES POINTS A CORRIGER, en pastille : visible des qu'un requis manque
-            ou qu'une valeur est refusee -- ou, sans defaut, des qu'un travail est en
-            cours ou une tache ouverte. Elle deroule le SUIVI du dossier (proposition 3
-            du /draft du 03/12/2026, conv-2344 : « le dropdown ca doit etre le suivi ») :
-            la TACHE ouverte (son seul endroit depuis le 04/12/2026), EN COURS quand
-            l'affaire en a, le RESTE A FAIRE (une ligne par etape, un clic l'ouvre)
-            et le bilan du controle quand la saisie est ouverte. */}
-        {(d.bandeau || enCours > 0 || d.tache) && (
-          <div className={'rig-vged__defauts' + (d.bandeau?.erreur ? ' rig-vged__defauts--erreur' : '')}
-               role={d.bandeau ? 'alert' : undefined}>
-            {/* Echap referme la liste SEULE : la touche marquee traitee, l'ecoute du
-                document (clavier.ts) ne ferme pas l'affaire. */}
-            <details ref={defauts} onToggle={(e) => bornerListe(e.currentTarget)} onKeyDown={(e) => {
-              if (e.key !== 'Escape' || !e.currentTarget.open) return
-              e.preventDefault()
-              e.currentTarget.open = false
-            }}>
-              {d.bandeau
-                ? (
-                  <summary className="rig-vged__defauts-pastille" title="Voir les sections a corriger">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2z"></path><path d="M12 10v4"></path><path d="M12 17v.5"></path></svg>
-                    <b>{d.bandeau.nombre}</b>{' '}{d.bandeau.nombre === 1 ? 'point a corriger' : 'points a corriger'}
-                    {puceTache}
-                  </summary>
-                )
-                : enCours > 0
-                  ? (
-                    <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title={titreEnCours(d.enCours)}>
-                      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.5 1.5"></path></svg>
-                      <b>{enCours}</b>{' en cours'}
-                      {puceTache}
-                    </summary>
-                  )
-                  : (
-                    <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title="Voir la tache ouverte">
-                      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10"></path><path d="M3 8h10"></path><path d="M3 12h6"></path></svg>
-                      {'Tache'}
-                      {puceTache}
-                    </summary>
-                  )}
-              {/* Le choix d'une ligne (ou de tout bouton de la liste) la referme. */}
-              <div className="rig-vged__defauts-liste" onClick={(e) => {
-                if ((e.target as Element).closest('button') && defauts.current) defauts.current.open = false
-              }}>
-                {d.tache && <TacheDossier tache={d.tache} plan={plan} />}
-                {enCours > 0 && <EnCoursDossier enCours={d.enCours} plan={plan} />}
-                <ResteAFaire liens={d.bandeau?.liens ?? []} plan={plan} />
-                {d.etapes && (
-                  <div className="rig-vged__defauts-bilan">
-                    <Bilan recap={d.etapes.recap} total={d.etapes.total} plan={plan} />
-                  </div>
-                )}
-              </div>
-            </details>
-          </div>
-        )}
-        {scellement.afficherCompteur && (
-          <CompteurScellement avant={scellement.avant} apres={scellement.apres}
-                              roule={scellement.roule} cle={scellement.cle}
-                              suivant={d.scellement?.suivant ?? null} />
-        )}
-        <button className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer l'affaire" aria-label="Fermer l'affaire" onClick={() => plan('fermerDossier')}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
-        </button>
         {d.toutesActions && <ToutesActions vue={d.toutesActions} verbes={d.actions} numero={d.numero} nom={d.objet} plan={plan} copier={copier} />}
       </div>
 
@@ -292,7 +310,8 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                            replier={(id) => plan('arbreReplierDossier', id)}
                            renommer={(r) => plan('arbreRenommer', r)}
                            menuContextuel={(souris) => plan('arbreMenu', souris)}
-                           joindre={(fichier) => plan('arbreJoindre', fichier)} />
+                           joindre={(fichier) => plan('arbreJoindre', fichier)}
+                           choisi={element?.genre === 'rubrique' ? element.id : ''} />
           </div>
         </div>
         )}
@@ -345,7 +364,8 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             {d.etapes && (
               <Etapes key="etapes" etapes={d.etapes} pagination={pagination} defilement={defilement}
                       defilementJoue={defilementJoue} plan={plan}
-                      onValider={scellement.declencher} enFrappe={scellement.phase === 'frappe'} />
+                      onValider={scellement.declencher} enFrappe={scellement.phase === 'frappe'} interruption={interruption} viser={champAViser}
+                      choisie={etapeChoisie} choisir={(index) => { if (!surElement || index !== etapeChoisie) plan('etapeChoisir', index) }} />
             )}
           </div>
         )}
@@ -379,7 +399,8 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                        vide={d.editionsVide} avis={d.editionsAvis} suggestions={d.editionsSuggestions}
                        destinataires={d.editionsDestinataires} documents={d.editionsDocuments}
                        affaire={{ numero: d.numero, objet: d.objet }} envois={d.editionsEnvois ?? 0}
-                       reprise={d.editionsReprise} plan={plan} />
+                       reprise={d.editionsReprise} plan={plan} ajouts={ajouts}
+                       choisie={editionChoisie} choisir={(ligne) => { if (!surElement || ligne !== editionChoisie) plan('editionChoisir', ligne) }} />
       {/* LES RACCOURCIS d'une lettre et leur aide « ? » (lot 5, AideClavier.tsx). */}
       <RaccourcisDossier verbes={d.actions} numero={d.numero} plan={plan} copier={copier} actif={clavier && !d.toutesActions} toutesActions={!d.sortie} />
       {scellement.afficherSceau && (

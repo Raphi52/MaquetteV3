@@ -23,7 +23,8 @@ const permis = jetonsDuPanneauCss()
 function dansLeDossier(e: EtapesVue) {
   const { container } = render(
     <div className="rig-vged"><div className="rig-vged__milieu rig-panneau">
-      <Etapes etapes={e} pagination={0} defilement={null} defilementJoue={{ current: 0 }} plan={vi.fn<GestePlan>()} />
+      <Etapes etapes={e} pagination={0} defilement={null} defilementJoue={{ current: 0 }} plan={vi.fn<GestePlan>()}
+              interruption={{ numero: null, message: null, interrompre: () => {} }} />
     </div></div>)
   return container.querySelector('.rig-vged__milieu')!
 }

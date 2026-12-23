@@ -8,7 +8,7 @@ namespace RigV3Desktop.Pont;
 // ============================================================
 // LA BARRE D'ACTIONS DU DOSSIER, cote session (plan « Vue du dossier = coeur des
 // actions », lot 1, 20/11/2026). Le catalogue est Metier/ActionsDossier.cs ; la
-// barre, web/src/plan/ActionsDossier.tsx. Un seul geste, « actionDossier » :
+// barre, le ruban de l'entete (web/src/plan/Ruban.tsx). Un seul geste, « actionDossier » :
 //   - une action LOCALE se joue dans la page de l'affaire : le Kbis a jour dans la
 //     colonne du document, son impression, l'impression de l'arborescence, l'envoi
 //     du dossier entier par mail (les modales existantes) ;
@@ -214,6 +214,8 @@ public sealed partial class SessionPlanTravail
         // En mode tache, l'arbre replie sur la recette ne la liste pas : le document
         // s'ouvre quand meme -- le droit de le voir est deja verifie (KbisVisible).
         if (!GuideVisible || !ReferenceEquals(ApercuNoeud, kbis)) OuvrirApercu(kbis);
+        // Il a son onglet dans le ruban, sans l'ouvrir : les boutons du dossier restent sous la souris.
+        RetenirNoeud(kbis, montrer: false);
     }
 
     /// <summary>

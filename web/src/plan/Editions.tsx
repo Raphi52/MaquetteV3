@@ -70,7 +70,7 @@
 // exporte (« Exporter », CSV) : les lignes cochees ET montrees, les colonnes ouvertes du tableau en en-tetes (lot 8). Une seule ligne,
 // ou les enveloppes : rien de tout cela.
 
-import { Fragment, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { ChampSuggere } from '../composants/ChampSuggere'
 import {
@@ -120,6 +120,12 @@ export interface ProprietesEditions {
   /** Monte dans un autre ecran (la marche « Edition » d'une commande web) : ni poignee ni hauteur fixee, et pas d'« Envoyer »,
    *  l'ecran a le sien (Valider). */
   integre?: boolean
+  /** La ligne que le ruban de l'entete vise (sa place dans le tableau du C#) ; -1, aucune. Absent avec `choisir` : pas de ruban. */
+  choisie?: number
+  /** Une ligne touchee -- un clic, ou le curseur dans une de ses cases : le ruban la suit. */
+  choisir?: (ligne: number) => void
+  /** Combien de fois le ruban a demande « Ajouter un destinataire » : quand il monte, le menu s'ouvre. */
+  ajouts?: number
   actionsPiece?: (ligne: number) => ReactNode
 }
 
@@ -203,7 +209,7 @@ function nombreEditions(n: number): string {
 
 export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], figees = [],
   vide = 'Aucune édition sur ce dossier.', avis = null, suggestions = SANS_SUGGESTION, destinataires = [], documents = [],
-  affaire = SANS_AFFAIRE, envois = 0, reprise = null, plan, integre = false, actionsPiece }: ProprietesEditions) {
+  affaire = SANS_AFFAIRE, envois = 0, reprise = null, plan, integre = false, actionsPiece, choisie = -1, choisir: choisirLigne, ajouts = 0 }: ProprietesEditions) {
   // Le glissement de la poignee : le point de saisie et la hauteur RENDUE a cet instant (la
   // feuille plafonne le panneau sous la hauteur du C# dans une fenetre basse : partir de
   // celle-ci ferait sauter le bord). Le pointeur est capture par la poignee : il la suit
@@ -226,6 +232,16 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
   }
   // Les lignes du tableau (retirees comprises : elles restent jusqu'a Envoyer, qui les supprime), et celles qui partiront.
   const lignes = editions.filter((e) => !e.estGroupe).length
+  // « Ajouter un destinataire » du ruban : le panneau s'ouvre sur son tableau (pas les enveloppes), qui deroule alors le menu.
+  const ajoutsVus = useRef(ajouts)
+  const [aAjouter, poserAAjouter] = useState(false)
+  useEffect(() => {
+    if (ajouts === ajoutsVus.current) return
+    ajoutsVus.current = ajouts
+    if (replie) plan('editionsDeplier')
+    montrerEnveloppes(false)
+    poserAAjouter(true)
+  }, [ajouts]) // eslint-disable-line react-hooks/exhaustive-deps
   const nombre = editions.filter((e) => !e.estGroupe && !e.retiree).length
   // Chaque ligne garde sa place dans le tableau du C# (`ligne`, groupes compris) : les gestes et les erreurs s'y rapportent.
   const parLigne = editions.flatMap((e, ligne) => e.estGroupe ? [] : [{ e, ligne }])
@@ -493,7 +509,8 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                       return (
                         <div key={ligne} role="row"
                              className={'rig-editions__rang' + (e.retiree ? ' rig-editions__rang--retiree' : e.nouvelle ? ' rig-editions__rang--nouvelle' : '')
-                               + (cochee ? ' rig-lm-cochee' : '')}>
+                               + (cochee ? ' rig-lm-cochee' : '') + (choisie === ligne ? ' rig-editions__rang--choisi' : '')}
+                             onClick={choisirLigne && (() => choisirLigne(ligne))} onFocus={choisirLigne && (() => choisirLigne(ligne))}>
                           <div className="rig-editions__qui" role="cell" title={infobulleDestinataire(e)}>
                             <span className="rig-editions__nom">
                               {plusieurs && (
@@ -527,6 +544,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                     })}
                     {montrees.length === 0 && <div className="rig-suivi__vide" role="status">Aucune ligne ne correspond au filtre.</div>}
                     <AjoutDestinataire editions={editions} destinataires={destinataires} documents={documents} plan={plan}
+                                       aOuvrir={aAjouter} ouvrir={() => poserAAjouter(false)}
                                        pour={par === 'destinataire' ? destinataires.find((d) => d.nom === affiche.nom) : undefined}
                                        montrer={(destinataire, document) => choisir(par === 'document' ? document : destinataire)} />
                   </>
@@ -654,9 +672,11 @@ const nombreDocuments = (n: number) => n + (n === 1 ? ' document' : ' documents'
  *  marque et ne s'y ajoute pas ; celui qui les recoit tous l'est des le premier menu. Sans destinataire a proposer ni edition, pas
  *  de bouton. L'edition ajoutee, la liste passe sur elle (`montrer`). `pour` : le destinataire que la liste montre, par destinataire ;
  *  devant, un bouton « + Ajouter un document » ouvre alors le menu sur ses documents, sans passer par le choix du destinataire. */
-function AjoutDestinataire({ editions, destinataires, documents: lus, plan, pour, montrer }:
+function AjoutDestinataire({ editions, destinataires, documents: lus, plan, pour, montrer, aOuvrir, ouvrir }:
   { editions: readonly LigneEdition[], destinataires: readonly DestinataireEdition[], documents: readonly DocumentAjoutable[],
-    plan: GestePlan, pour: DestinataireEdition | undefined, montrer: (destinataire: string, document: string) => void }) {
+    plan: GestePlan, pour: DestinataireEdition | undefined, montrer: (destinataire: string, document: string) => void,
+    /** Le ruban de l'entete demande son menu : il s'ouvre, puis le dit (`ouvrir`). */
+    aOuvrir: boolean, ouvrir: () => void }) {
   const id = useId()
   const boutonDestinataire = useRef<HTMLButtonElement>(null)
   const boutonDocument = useRef<HTMLButtonElement>(null)
@@ -665,6 +685,12 @@ function AjoutDestinataire({ editions, destinataires, documents: lus, plan, pour
   // document », sans destinataire a rechoisir.
   const [ouvert, poserOuvert] = useState<{ choisi: DestinataireEdition | null, direct: boolean } | null>(null)
   const bouton = ouvert?.direct ? boutonDocument : boutonDestinataire
+  useEffect(() => {
+    if (!aOuvrir) return
+    boutonDestinataire.current?.scrollIntoView?.({ block: 'nearest' })
+    poserOuvert({ choisi: null, direct: false })
+    ouvrir()
+  }, [aOuvrir]) // eslint-disable-line react-hooks/exhaustive-deps
   const actives = editions.filter((e) => !e.estGroupe && !e.retiree)
   const documents = [...new Set(actives.map((e) => e.nomDocument))]
   if (destinataires.length === 0 || documents.length === 0) return null

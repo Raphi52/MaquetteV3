@@ -22,12 +22,13 @@ function rendre(d: DossierVue = dossier()) {
 }
 
 describe('Visionneuse : entete, fiche sommaire en puces, points a corriger', () => {
-  it('l\'entete : retour, filet du statut, identite, pastille des defauts, croix', () => {
+  it('l\'entete : retour, filet du statut, identite, onglets du ruban, pastille des defauts, croix ; le ruban dessous', () => {
     const { container } = rendre()
-    const entete = container.querySelector('.rig-vged > .rig-vged__entete')!
-    // L'identite, « Toutes les actions » (conv-3132), les points a corriger, la croix.
-    expect(morceaux(entete)).toEqual(['<button>', ' ', '<span>', ' ', '<div>', '<button>', '<div>', '<button>'])
-    expect(entete.children[3]!.textContent).toBe('Toutes les actions')
+    expect([...container.querySelector('.rig-vged > .rig-vged__entete')!.children].map((e) => e.className)).toEqual(['rig-ruban__tete', 'rig-ruban rig-ruban--dossier'])
+    const entete = container.querySelector('.rig-vged__entete > .rig-ruban__tete')!
+    // L'identite, les onglets, « Toutes les actions » (conv-3132), les points a corriger, la croix.
+    expect(morceaux(entete)).toEqual(['<button>', ' ', '<span>', ' ', '<div>', '<div>', '<button>', '<div>', '<button>'])
+    expect([...entete.children].slice(3, 5).map((e) => e.textContent)).toEqual(['Dossier', 'Toutes les actions'])
     expect(entete.children[1]!.className).toBe('rig-filet-v rig-filet-v--alerte')
     // Le numero est un bouton : un clic le copie (barre d'actions du dossier, 20/11/2026).
     expect(morceaux(entete.querySelector('.rig-vged__titre')!)).toEqual(['<button>', ' ', '<span>'])
@@ -37,8 +38,8 @@ describe('Visionneuse : entete, fiche sommaire en puces, points a corriger', () 
 
   it('dans la fenetre d\'un onglet sorti, pas de fleche « Retour » (il n\'y a pas d\'accueil) ; la croix reste', () => {
     const { container, gestes } = rendre(dossier({ sortie: true }))
-    const entete = container.querySelector('.rig-vged > .rig-vged__entete')!
-    expect(morceaux(entete)).toEqual([' ', '<span>', ' ', '<div>', '<div>', '<button>'])
+    const entete = container.querySelector('.rig-vged__entete > .rig-ruban__tete')!
+    expect(morceaux(entete)).toEqual([' ', '<span>', ' ', '<div>', '<div>', '<div>', '<button>'])
     expect(container.querySelector('[aria-label="Retour a l\'accueil"]')).toBeNull()
     fireEvent.click(entete.lastElementChild!)
     expect(gestes()).toEqual([['fermerDossier', null]])
@@ -51,7 +52,7 @@ describe('Visionneuse : entete, fiche sommaire en puces, points a corriger', () 
     expect(gestes()).toEqual([['afficherDocument', null]])
   })
 
-  it('la fiche sommaire : une puce par champ, sous le titre ; la mention en rouge si elle existe', () => {
+  it('la fiche sommaire : une puce par champ, a droite du ruban ; la mention en rouge si elle existe', () => {
     const { container, rerender, plan } = rendre()
     const puces = container.querySelectorAll('.rig-vged__entete .rig-vged__puces > .rig-vged__puce')
     expect(puces).toHaveLength(2)
@@ -83,7 +84,7 @@ describe('Visionneuse : entete, fiche sommaire en puces, points a corriger', () 
 
   it('les points a corriger : une pastille dans l\'entete, qui deroule le suivi -- reste a faire, puis bilan du controle', () => {
     const { container, gestes } = rendre()
-    const defauts = container.querySelector('.rig-vged__entete > .rig-vged__defauts')!
+    const defauts = container.querySelector('.rig-ruban__tete > .rig-vged__defauts')!
     expect(defauts.className).toBe('rig-vged__defauts rig-vged__defauts--erreur')
     expect(defauts.getAttribute('role')).toBe('alert')
     expect(morceaux(defauts.querySelector('summary')!)).toEqual(['<svg>', '<b>', ' ', 'point a corriger'])
@@ -698,11 +699,11 @@ describe('Visionneuse : la peinture du theme derriere, chaque zone en panneau', 
   it('le menu ouvert sur les colonnes emprunte ses couleurs à l’entête, sans second panneau', () => {
     const { container } = rendre(dossier({ actions: actionsRcs() }))
     const entete = container.querySelector('.rig-vged__entete.rig-panneau')!
-    const verbe = entete.querySelector('details.rig-vged__agir-verbe')!
+    const verbe = entete.querySelector('details.rig-ruban__autres')!
     fireEvent.click(verbe.querySelector('summary')!)
     const menu = verbe.querySelector('details[open] > [role="menu"]')!
     expect(menu.closest('.rig-panneau')).toBe(entete)
-    expect(horsDuPanneau(menu, regles, jetonsDuPanneauCss())).toEqual([])
+    expect(horsDuPanneau(menu, [...regles, ...lireRegles(lireDepot('wwwroot/rig-ruban.css'))], jetonsDuPanneauCss())).toEqual([])
   })
 
   it('l’aide clavier ouverte au-dessus du dossier suit les couleurs des dialogues, touches comprises', () => {
@@ -776,7 +777,7 @@ describe('Visionneuse : la peinture du theme derriere, chaque zone en panneau', 
   it('l\'entete ne garde aucune couleur de l\'ancienne proue sombre : ses textes sont ceux du panneau', () => {
     const { container } = rendre(dossier({ actions: actionsRcs() }))
     const entete = container.querySelector('.rig-vged__entete')!
-    expect(entete.querySelector('.rig-vged__agir')).not.toBeNull()
+    expect(entete.querySelector('.rig-ruban__bouton')).not.toBeNull()
     expect(entete.querySelector('.rig-vged__defauts-pastille')).not.toBeNull()
     // Les regles qui portent une couleur de la proue (le rail de la charte, l'or clair), puis celles qui touchent l'entete.
     const sombres = regles.filter((r) => /--rig-rail|--rig-or-clair/.test(r.declarations))

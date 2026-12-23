@@ -1,0 +1,130 @@
+/* LE RUBAN DU DOSSIER (/draft conv-3132, 23/12/2026, « Le ruban » ; web/src/plan/Ruban.tsx) : l'entete de la page a deux etages dans un
+   seul panneau. En haut, un bandeau a peine plus soutenu : retour, numero et nom, les ONGLETS, puis les boutons de toujours. Dessous, le
+   ruban : les grandes icones de l'onglet montre, et la fiche sommaire en puces a droite.
+   L'onglet montre se prolonge dans le ruban par un filet de sa couleur : celle de sa rubrique dans le classeur (--g, comme .rig-int), l'alerte
+   d'une etape incomplete, l'encre d'une edition. Celui du dossier a la surface du panneau. */
+
+.rig-ruban { --rig-ruban-teinte: transparent; }
+/* Hors rubrique, le gris de son intercalaire dans le classeur. */
+.rig-ruban--rubrique, .rig-ruban__onglet--rubrique { --g: #8A8A8A; }
+.rig-ruban--rubrique { --rig-ruban-teinte: color-mix(in srgb, var(--g) 62%, var(--rig-int-encre)); }
+.rig-ruban--alerte { --rig-ruban-teinte: var(--rig-alerte); }
+.rig-ruban--encre { --rig-ruban-teinte: var(--rig-texte); }
+
+/* ---- Le bandeau ---- */
+.rig-ruban__tete {
+  display: flex; align-items: center; gap: var(--rig-esp-3); min-height: 40px; padding: 4px 10px 0 10px;
+  border-radius: var(--rig-vged-arrondi) var(--rig-vged-arrondi) 0 0;
+  background: color-mix(in srgb, var(--rig-texte) 7%, transparent);
+}
+/* Seuls le nom de l'affaire et les onglets cedent la place : ils s'abregent. */
+.rig-ruban__tete > :not(.rig-vged__titre, .rig-ruban__onglets) { flex-shrink: 0; }
+.rig-ruban__tete > .rig-bouton--plat { color: var(--rig-texte-2); background: transparent; border-color: transparent; border-radius: 999px; }
+.rig-ruban__tete > .rig-bouton--plat:hover { color: var(--rig-texte); background: color-mix(in srgb, var(--rig-texte) 8%, transparent); }
+.rig-ruban__tete > .rig-filet-v { align-self: center; height: 22px; }
+.rig-ruban__tete > .rig-vged__titre { flex: 0 1 auto; min-width: 120px; }
+
+/* ---- Les onglets : poses sur le ruban, le reste du bandeau a leur droite. ---- */
+.rig-ruban__onglets { flex: 1 1 0; min-width: 200px; align-self: flex-end; display: flex; align-items: flex-end; gap: 4px; margin-left: 6px; }
+.rig-ruban__onglet {
+  --t: var(--rig-surface);
+  flex: 0 1 auto; min-width: 0; max-width: 380px; padding: 7px 18px 8px; border: 0; border-radius: 11px 11px 0 0; cursor: pointer;
+  font: 600 13px/1.35 var(--rig-font); color: var(--rig-texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--rig-surface) 45%, transparent);
+}
+.rig-ruban__onglet--dossier { flex: none; }
+.rig-ruban__onglet:hover { color: var(--rig-texte); background: color-mix(in srgb, var(--rig-surface) 75%, transparent); }
+.rig-ruban__onglet:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -3px; }
+.rig-ruban__onglet--dossier.rig-ruban__onglet--montre { color: var(--rig-texte); background: var(--rig-surface); }
+.rig-ruban__onglet--rubrique { --t: color-mix(in srgb, var(--g) 62%, var(--rig-int-encre)); --e: #FFFFFF; }
+.rig-ruban__onglet--alerte { --t: var(--rig-alerte); --e: var(--rig-surface); }
+.rig-ruban__onglet--encre { --t: var(--rig-texte); --e: var(--rig-surface); }
+/* L'element garde un filet de sa couleur quand on est sur « Dossier » : on sait ce qu'on retrouvera. */
+.rig-ruban__onglet:not(.rig-ruban__onglet--dossier) { box-shadow: inset 0 3px 0 var(--t); }
+.rig-ruban__onglet--montre:not(.rig-ruban__onglet--dossier),
+.rig-ruban__onglet--montre:not(.rig-ruban__onglet--dossier):hover { color: var(--e); background: var(--t); }
+
+/* ---- Le ruban ---- */
+.rig-ruban {
+  display: flex; align-items: stretch; gap: 12px; min-height: 102px; padding: 5px 14px 5px 6px; box-sizing: border-box;
+  border-top: 3px solid var(--rig-ruban-teinte);
+}
+/* Sa largeur ne depend pas de ses boutons (0 au depart, puis tout ce qui reste) : Ruban.tsx la lit pour savoir combien en montrer. */
+.rig-ruban__groupes { flex: 1 1 0; min-width: 0; display: flex; align-items: stretch; animation: rig-ruban-vient .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes rig-ruban-vient { from { opacity: 0; transform: translateY(-5px); } }
+.rig-ruban__groupe {
+  flex: none; box-sizing: border-box; min-width: calc(var(--rig-ruban-groupe) + 17px); padding: 0 8px; border-right: 1px solid var(--rig-bord);
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.rig-ruban__groupe:last-child { border-right-color: transparent; }
+.rig-ruban__boutons { flex: 1 1 auto; display: flex; align-items: flex-start; justify-content: center; gap: var(--rig-ruban-ecart); }
+.rig-ruban__bouton {
+  width: var(--rig-ruban-bouton); box-sizing: border-box; padding: 4px 3px 3px; border: 0; border-radius: 10px; background: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--rig-texte);
+  transition: background .15s, transform .15s;
+}
+.rig-ruban__bouton:hover:not([aria-disabled]) { background: var(--rig-survol-ligne); transform: translateY(-1px); }
+.rig-ruban__bouton:active:not([aria-disabled]) { transform: none; }
+.rig-ruban__bouton:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -1px; }
+.rig-ruban__bouton[aria-disabled] { opacity: .45; cursor: not-allowed; }
+.rig-ruban__bouton--presse { background: color-mix(in srgb, var(--rig-accent) 14%, transparent); box-shadow: inset 0 0 0 1px var(--rig-accent); }
+.rig-ruban__objet { flex: none; width: 36px; height: 36px; }
+.rig-ruban__libelle {
+  max-width: 100%; font: 500 12px/1.2 var(--rig-font); text-align: center; overflow-wrap: break-word;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+
+/* Le nom du groupe ; quand il lui reste des actions, il les deroule. */
+.rig-ruban__nom {
+  display: flex; align-items: center; justify-content: center; gap: 4px; height: 18px; padding: 0 6px; border-radius: 6px; white-space: nowrap;
+  font: 500 11px/1 var(--rig-font); color: var(--rig-texte-3);
+}
+.rig-ruban__autres { position: relative; }
+summary.rig-ruban__nom { list-style: none; cursor: pointer; user-select: none; }
+summary.rig-ruban__nom::-webkit-details-marker { display: none; }
+summary.rig-ruban__nom b { font-weight: 700; color: var(--rig-accent); }
+summary.rig-ruban__nom svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+summary.rig-ruban__nom:hover, .rig-ruban__autres[open] > summary { color: var(--rig-texte); background: color-mix(in srgb, var(--rig-texte) 8%, transparent); }
+summary.rig-ruban__nom:focus-visible { outline: 2px solid var(--rig-focus); }
+.rig-ruban__autres[open] > summary svg { transform: rotate(180deg); }
+.rig-ruban__menu {
+  position: absolute; left: 0; top: calc(100% + 8px); z-index: 30; min-width: 250px; padding: 6px; display: flex; flex-direction: column; gap: 1px;
+  border: 1px solid var(--rig-bord); border-radius: 12px; background: var(--rig-surface); box-shadow: var(--rig-panneau-ombre);
+}
+.rig-ruban__autres--droite > .rig-ruban__menu { left: auto; right: 0; }
+.rig-ruban__menu button {
+  display: flex; align-items: center; gap: 9px; width: 100%; padding: 3px 8px 3px 5px; border: 0; border-radius: 8px; background: none; cursor: pointer;
+  text-align: left; white-space: nowrap; font: 500 13px/1.35 var(--rig-font); color: var(--rig-texte);
+}
+.rig-ruban__menu button > span { flex: 1 1 auto; }
+.rig-ruban__menu button:hover, .rig-ruban__menu button:focus-visible { background: var(--rig-survol-ligne); outline: none; }
+.rig-ruban__menu button[aria-disabled] { opacity: .5; cursor: not-allowed; }
+.rig-ruban__menu .rig-ruban__objet { width: 26px; height: 26px; }
+.rig-ruban__menu button > svg { flex: none; width: 13px; height: 13px; fill: none; stroke: var(--rig-texte-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Simple · LR · LRAR, l'un sous l'autre dans la largeur d'un bouton. */
+.rig-ruban__crans {
+  width: var(--rig-ruban-bouton); box-sizing: border-box; padding: 2px; display: flex; flex-direction: column; border-radius: 13px; box-shadow: inset 0 0 0 1px var(--rig-bord);
+}
+.rig-ruban__crans button { padding: 3px 4px; border: 0; border-radius: 99px; background: none; cursor: pointer; font: 600 11.5px/1.35 var(--rig-font); color: var(--rig-texte-2); }
+.rig-ruban__crans button:hover:not(:disabled, [aria-checked="true"]) { background: var(--rig-survol-ligne); }
+.rig-ruban__crans button[aria-checked="true"] { background: var(--rig-accent); color: var(--rig-surface); }
+.rig-ruban__crans button:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
+.rig-ruban__crans button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* La fiche sommaire : trois ou quatre lignes de puces a droite, la moitie vide du ruban. */
+.rig-ruban > .rig-vged__puces { flex: 0 0 auto; max-width: min(36%, 520px); align-self: center; justify-content: flex-end; }
+
+/* ---- Ce que le ruban vise, montre la ou il est (la piece choisie a deja le sien, .rig-arbre__ligne--actif). ---- */
+.rig-classeur__tete--choisie .rig-int__onglet { box-shadow: 0 0 0 2px var(--rig-accent); }
+.rig-classeur__it--choisi { border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
+.rig-accordeon__etape--choisie > .rig-accordeon__ligne { box-shadow: inset 3px 0 0 var(--rig-accent); }
+.rig-editions__rang--choisi { box-shadow: inset 3px 0 0 var(--rig-accent); background: color-mix(in srgb, var(--rig-accent) 9%, transparent); }
+
+/* Fenetre etroite : la fiche passe sous les boutons, qui prennent toute la largeur. */
+@media (max-width: 1000px) {
+  .rig-ruban { flex-wrap: wrap; }
+  .rig-ruban__groupes { flex-basis: 100%; }
+  .rig-ruban > .rig-vged__puces { max-width: 100%; justify-content: flex-start; padding-left: 8px; }
+  .rig-ruban__tete .rig-ta__bouton { font-size: 0; gap: 0; padding: 7px 10px; }
+}

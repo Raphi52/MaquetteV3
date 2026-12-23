@@ -270,7 +270,7 @@ describe('Vue du dossier : le suivi sous la pastille de l\'entete', () => {
 
   it('sans defaut mais du travail en cours : la pastille dit le travail, sans alerte ; la liste dit « Rien a corriger. »', () => {
     const { container } = rendre(dossier({ bandeau: null, enCours: enCours004151() }))
-    const defauts = container.querySelector('.rig-vged__entete > .rig-vged__defauts')!
+    const defauts = container.querySelector('.rig-ruban__tete > .rig-vged__defauts')!
     expect(defauts.className).toBe('rig-vged__defauts')
     expect(defauts.getAttribute('role')).toBeNull()
     const pastille = defauts.querySelector('summary')!

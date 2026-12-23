@@ -183,6 +183,9 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
     /// sont la, et sur la demonstration.</summary>
     public AvisDossierVue? AvisPieces { get; init; }
 
+    /// <summary>L'onglet montre par le ruban de l'entete, et l'element choisi qui a le sien (Pont/PlanTravailRuban.cs).</summary>
+    public required RubanVue Ruban { get; init; }
+
     /// <summary>« Toutes les actions » ouvert sur ce dossier (Pont/PlanTravailToutesActions.cs) ; null, ferme.</summary>
     public ToutesActionsVue? ToutesActions { get; init; }
 
@@ -589,6 +592,7 @@ public sealed partial class SessionPlanTravail
             EditionsReprise = RepriseEditions,
             Exemple = reel is null,
             ToutesActions = VueToutesActions(d),
+            Ruban = VueRuban(etapes is not null),
         };
     }
 
@@ -996,6 +1000,11 @@ public sealed partial class SessionPlanTravail
             // La barre d'actions du dossier et la puce « ← Dossier » d'un ecran (PlanTravailActions.cs).
             case "actionDossier": AgirSurDossier(Texte(valeur)); break;
             case "retourDossier": RetournerAuDossierDeLEcran(); break;
+            // Le ruban : l'onglet montre, l'element choisi et ses boutons (PlanTravailRuban.cs).
+            case "rubanOnglet":
+            case "etapeChoisir":
+            case "editionChoisir":
+            case "elementAgir": AgirRuban(geste, valeur); break;
             // « Toutes les actions » (PlanTravailToutesActions.cs).
             case "toutesActionsOuvrir": OuvrirToutesActions(); break;
             case "toutesActionsFermer": ToutesActionsDe = null; break;
@@ -1005,6 +1014,7 @@ public sealed partial class SessionPlanTravail
             {
                 var g = Lire<GesteDefaut>(valeur);
                 AllerAuDefautDepuisBandeau(new Defaut(g.Etape, "", g.Fiche, "", "", "", "", true));
+                RetenirEtape(g.Etape);
                 break;
             }
             case "redimDebut":
@@ -1047,10 +1057,11 @@ public sealed partial class SessionPlanTravail
                 {
                     ArbreGedNoeud.Activer(active, NoeudsOuverts, Domaines, AjoutsArbre, MasquesArbre, RecetteArbre);
                     OuvrirApercu(active);
+                    RetenirNoeud(active);
                 }
                 break;
             case "arbreRubrique":
-                if (NoeudDe(Texte(valeur)) is { EstPiece: false, EstFiche: false } rubrique) BasculerRubrique(rubrique);
+                if (NoeudDe(Texte(valeur)) is { EstPiece: false, EstFiche: false } rubrique) { BasculerRubrique(rubrique); RetenirNoeud(rubrique); }
                 break;
             case "arbreRubriques":
             {
@@ -1060,10 +1071,10 @@ public sealed partial class SessionPlanTravail
             }
             case "arbreTri": ClasserLeClasseur(Texte(valeur)); break;
             case "arbreReplierDossier":
-                if (NoeudDe(Texte(valeur)) is { } sousDossier) BasculerSousDossier(sousDossier);
+                if (NoeudDe(Texte(valeur)) is { } sousDossier) { BasculerSousDossier(sousDossier); RetenirNoeud(sousDossier); }
                 break;
             case "historiqueOuvrir":
-                if (NoeudDe(Texte(valeur)) is { EstPiece: true } piece) OuvrirDepuisHistorique(piece);
+                if (NoeudDe(Texte(valeur)) is { EstPiece: true } piece) { OuvrirDepuisHistorique(piece); RetenirNoeud(piece); }
                 break;
             case "filEcrire": EcrireAuFil(Texte(valeur)); break;
             case "arbreRenommer":
@@ -1097,8 +1108,8 @@ public sealed partial class SessionPlanTravail
 
             // ---- Saisie guidee ----
             case "fermerEtapes": DonneesVisible = false; break;
-            case "allerEtape": AllerEtape(Entier(valeur)); break;
-            case "basculerEtape": BasculerEtape(Entier(valeur)); break;
+            case "allerEtape": AllerEtape(Entier(valeur)); RetenirEtape(Entier(valeur)); break;
+            case "basculerEtape": BasculerEtape(Entier(valeur)); RetenirEtape(Entier(valeur)); break;
             case "etapeVisible": EtapeVisible(Entier(valeur)); break;
             case "choisirFiche": { var g = Lire<GesteFiche>(valeur); ChoisirFiche(EtapeDe(g.Etape), g.Index); break; }
             case "ajouterFiche": AjouterFiche(EtapeDe(Texte(valeur))); break;
@@ -1110,6 +1121,7 @@ public sealed partial class SessionPlanTravail
             {
                 var g = Lire<GesteDefaut>(valeur);
                 AllerAuDefaut(new Defaut(g.Etape, "", g.Fiche, "", "", "", "", true));
+                RetenirEtape(g.Etape);
                 break;
             }
             case "saisie":

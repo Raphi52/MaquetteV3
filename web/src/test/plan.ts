@@ -5,7 +5,7 @@
 
 import type { LigneArbreVue } from '../composants/ClasseurArbre'
 import type {
-  ActionDossierVue, ApercuVue, DossierVue, EtapesVue, PageEtapeVue, PaletteVue, PieceHistoriqueVue, ProcVue, TacheVue,
+  ActionDossierVue, ApercuVue, DossierVue, ElementDossierVue, EtapesVue, PageEtapeVue, PaletteVue, PieceHistoriqueVue, ProcVue, RubanVue, TacheVue,
   VerbeActionsVue, VueApplication,
 } from '../plan/types'
 
@@ -136,8 +136,14 @@ export function dossier(partiel: Partial<DossierVue> = {}): DossierVue {
     editionsVide: 'Aucune édition sur ce dossier.', editionsAvis: null,
     editionsSuggestions: { imp: [], cof: [], mel: [], trib: [], catalogue: { imp: [], cof: [] } }, editionsDestinataires: [],
     editionsDocuments: [],
+    ruban: { surElement: false, element: null },
     ...partiel,
   }
+}
+
+/** Le ruban de l'entete sur un element choisi (Pont/PlanTravailRuban.cs), son onglet montre. */
+export function ruban(element: Partial<ElementDossierVue> & Pick<ElementDossierVue, 'genre' | 'titre'>, surElement = true): RubanVue {
+  return { surElement, element: { id: '', groupe: 0, pieces: 0, toutOuvert: false, editable: false, refus: null, etape: -1, multiple: false, ligne: -1, ...element } }
 }
 
 /** Une action de la barre du dossier (Pont/PlanTravailActions.cs : VueActions). */

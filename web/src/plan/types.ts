@@ -461,6 +461,30 @@ export interface DossierVue {
   exemple?: boolean
   /** « Toutes les actions » ouvert sur ce dossier (Pont/PlanTravailToutesActions.cs) ; absent ou null, ferme. */
   toutesActions?: ToutesActionsVue | null
+  /** L'onglet que le ruban de l'entete montre, et l'element choisi qui a le sien (Pont/PlanTravailRuban.cs). */
+  ruban: RubanVue
+}
+/** Le ruban de l'entete : « Dossier », ou l'element que l'agent vient de toucher ; `element` null : rien de choisi, « Dossier » est seul. */
+export interface RubanVue { surElement: boolean; element: ElementDossierVue | null }
+/** L'element choisi du dossier (Pont/PlanTravailRuban.cs, ElementDossierVue) et ce que ses boutons ont besoin de savoir. */
+export interface ElementDossierVue {
+  genre: 'piece' | 'rubrique' | 'etape' | 'edition'
+  titre: string
+  /** L'identifiant de sa ligne dans le classeur ; vide pour une etape ou une edition. */
+  id: string
+  /** La teinte de sa rubrique (1 a 8), 0 hors rubrique. */
+  groupe: number
+  /** Une rubrique : ses pieces, sous-dossiers compris ; sa carte et ses sous-dossiers sont tous ouverts. */
+  pieces: number
+  toutOuvert: boolean
+  /** Une piece : elle a un formulaire. */
+  editable: boolean
+  refus: RefusGestesVue | null
+  /** Une etape : son rang dans la liste (-1 sinon) ; elle a plusieurs fiches. */
+  etape: number
+  multiple: boolean
+  /** Une edition : sa place dans le tableau du dossier (-1 sinon). */
+  ligne: number
 }
 /** Le catalogue du greffe vu depuis un dossier : les operations du menu, dans son ordre, sans ce que la barre d'actions montre deja. */
 export interface ToutesActionsVue { groupes: GroupeActionsVue[] }
