@@ -90,6 +90,9 @@ internal static partial class RejouerFormalite
             var iso = futur.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             var valeurs = new Dictionary<string, string> { ["Date du cabinet"] = iso, ["Date prévue"] = iso, ["Type de classement"] = T(d, "Classement"), ["Heure d'appel"] = T(d, "Heure"),
                 ["Greffier"] = Convert.ToString((await LireAsync(v3, "SELECT Abrege FROM ref.GreffierAssermente WHERE Id = @g", ("@g", d["Greffier"]))).FirstOrDefault()?["Abrege"], CultureInfo.InvariantCulture) ?? "" };
+            // La date limite pour deposer que l'agent a saisie ce jour-la (INJLIMITE), au meme ecart du jour.
+            if ((await LireAsync(v2, "SELECT MIN(EVNPR_DATE_MAXI) AS Limite FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = 'INJLIMITE'", ("@i", d["Instance"]))).Single()["Limite"] is DateTime limiteV2)
+                valeurs["Date limite pour déposer"] = DateTime.Today.AddDays((limiteV2.Date - ((DateTime)d["Jour"]!).Date).Days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             var debut = Convert.ToInt32((await LireAsync(v3, "SELECT ISNULL(MAX(INSTN_ID_INSTN), 0) AS n FROM v2.INSTANCE")).Single()["n"], CultureInfo.InvariantCulture);
             var geste = new GesteEcran(TypeGeste.Agir, [$"S{type[1..]}:{T(d, "Dossier")}"], valeurs) { Nom = "Générer les injonctions" };
             var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_ISURV"), geste, new JsonSerializerOptions(JsonSerializerDefaults.Web));
@@ -122,10 +125,13 @@ internal static partial class RejouerFormalite
                         sortie.WriteLine($"  ECART {t.Nom}[{n + 1}].{colonne} : V2 « {x} », V3 « {y} »");
                     }
             }
-            const string evenements = "SELECT DISTINCT EVNPR_CODE_EVE_PRO AS Code FROM {0}.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i";
-            var enV2 = (await LireAsync(v2, string.Format(CultureInfo.InvariantCulture, evenements, "dbo"), ("@i", d["Instance"]))).Select(x => T(x, "Code")).ToHashSet(StringComparer.Ordinal);
-            var absents = (await LireAsync(v3, string.Format(CultureInfo.InvariantCulture, evenements, "v2"), ("@i", ecrite["RLCRC_ID_INSTN"]))).Select(x => T(x, "Code")).Where(c => !enV2.Contains(c)).ToList();
-            if (absents.Count > 0 && !reglageChange) { ecarts++; sortie.WriteLine($"  ECART EVENEMENT_PROCEDURE : {string.Join(", ", absents)} en V3 seulement (V2 : {string.Join(", ", enV2)})"); }
+            // Les evenements DE LA GENERATION, dans les deux sens : la date limite pour deposer, et ceux du jour ; ceux d'apres (signature, notification, citation...) ne se comparent pas.
+            const string evenements = "SELECT CONCAT(EVNPR_CODE_EVE_PRO, ' ', DATEDIFF(DAY, @j, EVNPR_DATE_MAXI)) AS Code FROM {0}.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND (EVNPR_SURVENU = 0 AND EVNPR_CODE_EVE_PRO = 'INJLIMITE' OR {1})";
+            var saisine = reglageChange ? "1 = 0" : "CONVERT(date, EVNPR_DATE) = @j";
+            async Task<string> EvenementsAsync(SqlConnection cn, string schema, object? i, DateTime jour, string lesquels) => string.Join(", ",
+                (await LireAsync(cn, string.Format(CultureInfo.InvariantCulture, evenements, schema, lesquels), ("@i", i), ("@j", jour))).Select(x => T(x, "Code").Trim()).Order(StringComparer.Ordinal));
+            var (evtV2, evtV3) = (await EvenementsAsync(v2, "dbo", d["Instance"], jourV2, saisine), await EvenementsAsync(v3, "v2", ecrite["RLCRC_ID_INSTN"], jourV3, reglageChange ? saisine : "EVNPR_CODE_EVE_PRO <> 'INJLIMITE'"));
+            if (evtV2 != evtV3) { ecarts++; sortie.WriteLine($"  ECART EVENEMENT_PROCEDURE : V2 « {evtV2} », V3 « {evtV3} »"); }
             sortie.WriteLine($"{type} {instance} -> {T(ecrite, "RLCRC_ID_INSTN")} : {ecarts} ecart(s)");
             bilan[type] = ecarts == 0 ? b with { Identiques = b.Identiques + 1 } : b with { Ecarts = b.Ecarts + 1 };
         }
