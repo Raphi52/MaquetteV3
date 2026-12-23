@@ -368,6 +368,9 @@ sansFiche = [.. sansFiche, "OUVERTURE_DOSSIER"];
 sansFiche = [.. sansFiche, "PROC_RETIQ1"];
 // Le paraphe des livres : un processus du moteur VB6, sans fiche d'ecran (lot 7 du plan-9ec7f16d).
 sansFiche = [.. sansFiche, "PROC_PARAPH", "PROC_DCOFFRE"];
+// « Relances des surveillances » et « Injonctions des surveillances » (lot 10 du plan-9ec7f16d, 23/12/2026) : SURVEILLANCES\PROC_RSURV\PROC_RSURV.cs et PROC_ISURV\PROC_ISURV.cs de
+// RIG v2, menu V2 RSURV et ISURV ; leurs classes existent, sans fiche proc_*.md.
+sansFiche = [.. sansFiche, "PROC_RSURV", "PROC_ISURV"];
 
 if (Directory.Exists(fiches))
 {

@@ -117,7 +117,10 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   // Un geste qui declare ses groupes (groupesGestes) ne vise que leurs lignes : « Facturer les ordonnances » (lot 6 du plan-2e5c5f29).
   const vaut = (geste: string, l: LigneTenue) => !l.erreur && gestes.includes(geste) && gesteVaut(d, geste, l.etat, l.groupe)
   // Resserrees sur les lignes affichees (plan-d19f5870, lot 2) : un filtre ne laisse jamais une ligne masquee cochee.
-  const coches = useCocheesVisibles('lignes cochées', { vue, lignes }, visibles, etablie, { cochable: (l) => gestes.some((g) => vaut(g, l)) })
+  // « Tout cocher » s'en tient aux etats que l'ecran declare (etatsToutCocher) : un dossier « À vérifier » se coche a la main.
+  const coches = useCocheesVisibles('lignes cochées', { vue, lignes }, visibles, etablie, {
+    cochable: (l) => gestes.some((g) => vaut(g, l)), enTout: (l) => !d.etatsToutCocher?.length || d.etatsToutCocher.includes(l.etat),
+  })
   const { choisies } = coches
   const portee = (geste: string) => choisies.filter((l) => vaut(geste, l))
   // Pourquoi une action de la barre de selection est grisee : les lignes cochees sont dans un etat, ou un groupe, qu'elle ne vise pas.

@@ -36,6 +36,8 @@ internal static class Rejeux
         new("rejouer-creation-audience", "creation d'audience, GESTAUD", (id, t) => R.CreationAudienceAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-changement-juge", "changement de juge-commissaire, CHJCM", (id, t) => R.ChangementJugeAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-guichet", "AVOIR, LRAR, PARAPH, DCOFFRE (jeu pose par demandes-a-soi)", (id, t) => R.GuichetAsync([id], t.Serveur, t.Jeu, t.Sortie, t.Source), (ids, t) => R.GuichetAsync(ids, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-surveillances", "relances des surveillances, RSURV (jeu : surveillances, puis surveillances-reculer) ; --demandes 0 : vingt au sort par surveillance", (id, t) => R.RejouerSurveillancesAsync([id], t), R.RejouerSurveillancesAsync),
+        new("rejouer-injonctions", "injonctions des surveillances, ISURV (le meme jeu) ; --demandes : des instances, 0 : vingt au sort par type", (id, t) => R.RejouerInjonctionsAsync([id], t), R.RejouerInjonctionsAsync),
     ];
 
     public static Rejeu? Trouver(string nom) => Tous.FirstOrDefault(r => r.Nom == nom);

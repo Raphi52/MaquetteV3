@@ -81,6 +81,14 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
     public string Ecran => "Relances comptes annuels";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
 
+    /// <summary>Le groupe du lot quand la relance vient de PROC_RSURV (« Relances du groupe Surveillances Président - n occurence(s) », PROC_RSURV.cs, fin de Sauvegarder) ;
+    /// null : l'ecran PROC_RDCA, « Relance des DCA - n occurence(s) ».</summary>
+    internal string? GroupeDuLot { get; init; }
+
+    /// <summary>Les exercices que la liste de PROC_RSURV propose (ses criteres : les trois derniers exercices dans RIG_DEV) : la relance 1 s'y tient, elle n'en relance pas de plus
+    /// anciens ; null : les exercices de la recherche de cet ecran.</summary>
+    internal IReadOnlyCollection<int>? ExercicesDeLaListe { get; init; }
+
     /// <summary>Le refus de volume de RIG v2 (PROC_RSURV.cs:55-56), au mot pres.</summary>
     internal const int RelancesMax = 1500;
     internal const string MessageVolume = "Vous ne pouvez sélectionner que 1500 relances simultanéments";
@@ -185,7 +193,7 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                     Rouge(id, $"Relance introuvable dans la base du greffe ({id}).");
                     continue;
                 }
-                await using (var r = await geste.LireAsync(ExercicesRelance1, ct, [new SqlParameter("@id", idDossier), .. Recherche()]))
+                await using (var r = await geste.LireAsync(ExercicesDeLaListe is { } proposes ? $"SELECT * FROM ({ExercicesRelance1.Replace("ORDER BY xd.DateCloture, xd.Id", "", StringComparison.Ordinal)}) AS l WHERE l.EXRCC_ID_EXRCC IN ({string.Join(",", proposes.DefaultIfEmpty(0))}) ORDER BY l.EXRCC_DATE_CLOTURE, l.EXRCC_ID_EXRCC" : ExercicesRelance1, ct, [new SqlParameter("@id", idDossier), .. Recherche()]))
                     while (await r.ReadAsync(ct))
                     {
                         d.Exercices.Add(((int)r["EXRCC_ID_EXRCC"], (DateTime)r["EXRCC_DATE_CLOTURE"], r["EXRCC_ID_DLGRC"] is int g ? g : null));
@@ -239,7 +247,7 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
         if (fautives.Count > 0) return IssueGeste.Refuser([.. fautives]);
 
         // La demande du lot (PROC_RDCA.cs:115-119), validee avec ses filles (PROC_RSURV.cs:245-247).
-        var lot = await RelancesRsurv.DemandeAsync(geste, null, $"Relance des DCA - {lignes.Count + dossiers.Count} occurence(s)", null, null, null, null, ct);
+        var lot = await RelancesRsurv.DemandeAsync(geste, null, $"{(GroupeDuLot is null ? "Relance des DCA" : $"Relances du groupe {GroupeDuLot}")} - {lignes.Count + dossiers.Count} occurence(s)", null, null, null, null, ct);
         if (lot.Refus is not null) return IssueGeste.Refuser(lot.Refus);
 
         var traces = new List<TraceGeste>();
@@ -295,10 +303,11 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                 var clotures = $" ({string.Join(",", d.Exercices.Select(x => FormeLigne.Date(x.Cloture)))})";
                 var parametres = $"LstIdExer={string.Concat(d.Exercices.Select(x => x.Id.ToString(CultureInfo.InvariantCulture) + ","))};"
                                + $"NumRelance=1;NatureDiligence=SDCA;IdDiligenceRcs={derniere}";
-                var fille = await RelancesRsurv.DemandeAsync(geste, d.IdDossier, $"Relance 1 SDCA{clotures} : {d.Designation}", d.NumeroGestion, lot.Id,
+                var designation1 = (await FormaliteOfficeV2.DossierAsync(geste, d.IdDossier, ct))?.AvecCivilite ?? d.Designation;
+                var fille = await RelancesRsurv.DemandeAsync(geste, d.IdDossier, $"Relance 1 SDCA{clotures} : {designation1}", d.NumeroGestion, lot.Id,
                                                              parametres, action, ct);
                 if (fille.Refus is not null) return IssueGeste.Refuser(fille.Refus);
-                var destinataire1 = await RelancesRsurv.DestinataireAsync(geste, d.IdDossier, d.Designation, reglages1.Destinataire, ct);
+                var destinataire1 = await RelancesRsurv.DestinataireAsync(geste, d.IdDossier, designation1, reglages1.Destinataire, ct);
                 var courrier = await RelancesRsurv.CourrierAsync(geste, fille.Id!.Value, d.IdDossier, destinataire1.Designation, "SDCA", reglages1, ct,
                                                                  destinataire1.Bloc);
                 if (courrier is not null) courriers.Add(courrier);
@@ -334,11 +343,12 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
             var clotures = exercices.Count == 0 ? "" : $" ({string.Join(",", exercices.Select(x => FormeLigne.Date(x.Cloture)))})";
             var parametres = $"LstIdExer={string.Concat(exercices.Select(x => x.Id.ToString(CultureInfo.InvariantCulture) + ","))};"
                            + $"NumRelance={l.Relance};NatureDiligence=SDCA;IdDiligenceRcs={l.Id}";
-            var fille = await RelancesRsurv.DemandeAsync(geste, l.IdDossier, $"Relance {l.Relance} SDCA{clotures} : {l.Designation}", l.NumeroGestion, lot.Id,
+            var designation = (await FormaliteOfficeV2.DossierAsync(geste, l.IdDossier, ct))?.AvecCivilite ?? l.Designation;
+            var fille = await RelancesRsurv.DemandeAsync(geste, l.IdDossier, $"Relance {l.Relance} SDCA{clotures} : {designation}", l.NumeroGestion, lot.Id,
                 parametres, l.IdAction, ct);
             if (fille.Refus is not null) return IssueGeste.Refuser(fille.Refus);
 
-            var destinataire = await RelancesRsurv.DestinataireAsync(geste, l.IdDossier, l.Designation, reglages.Destinataire, ct);
+            var destinataire = await RelancesRsurv.DestinataireAsync(geste, l.IdDossier, designation, reglages.Destinataire, ct);
             var courrier = await RelancesRsurv.CourrierAsync(geste, fille.Id!.Value, l.IdDossier, destinataire.Designation, "SDCA", reglages, ct,
                                                              destinataire.Bloc);
             if (courrier is not null) courriers.Add(courrier);

@@ -1,0 +1,142 @@
+# « Relances des surveillances » (PROC_RSURV) : EcrivainRelancesSurveillances sur la liste de LecteurSurveillancesDossiers. Donnees : PROC_ISURV.sql (SDUREE) et PROC_RSURV.sql, un dossier
+# par type de relance fait dans RIG_DEV depuis 2025 ; SAGREM et SPERT : PROC_SURV.gestes. Joue apres les autres jeux : il prend des numeros de demande et d'arrivee.
+# Les memes ecritures, comparees ligne a ligne a de vraies relances de RIG v2 : RigV3.Repetition surveillances-rejouer (lot 10 du plan-9ec7f16d).
+
+# 1. Refus : aucune ligne cochee. Jumeau : bloc 9.
+geste: Agir Relancer
+ids: 
+resultat: refuse
+message: Vous devez sélectionner au moins un dossier à traiter.
+---
+# 2. Refus, SDUREE : 1431002 expire dans un an, la requete de RIG v2 ne le propose pas. Jumeau : 1431001, bloc 9.
+geste: Agir Relancer
+ids: SDUREE:1431002
+resultat: refuse
+message: Ce dossier n'est plus à relancer pour la surveillance SDUREE : la recherche de RIG v2 ne le propose plus.
+---
+# 3. Refus, SASSOSCI : 1431004 a un associe. Jumeau : 1431003, bloc 10.
+geste: Agir Relancer
+ids: SASSOSCI:1431004
+resultat: refuse
+message: Ce dossier n'est plus à relancer pour la surveillance SASSOSCI : la recherche de RIG v2 ne le propose plus.
+---
+# 4. Refus, une ligne bloquee : 1431013 n'a pas de dirigeant ; 1431001, coche avec lui, n'est pas relance non plus. Jumeau : 1431001 seul, bloc 9.
+geste: Agir Relancer
+ids: SDUREE:1431001,SDUREE:1431013
+resultat: refuse
+message: SANS DIRIGEANT SAS : ! absence dirigeants !
+erreur: ligne SDUREE:1431013 = SANS DIRIGEANT SAS : ! absence dirigeants !
+---
+# 5. Refus, SDIVBE47 : la diligence de 1431010 est close, rien a completer, la recherche ne le propose plus. Jumeau : 1431009, bloc 15.
+geste: Agir Relancer
+ids: SDIVBE47:1431010
+resultat: refuse
+message: Ce dossier n'est plus à relancer pour la surveillance SDIVBE47 : la recherche de RIG v2 ne le propose plus.
+---
+# 6. Refus, SRCAP : sans la date de cloture que RIG v2 exige (OPE_SRCAP). Jumeau : bloc 11.
+geste: Agir Relancer
+ids: SRCAP:1431005
+resultat: refuse
+message: La surveillance SRCAP compte les bilans clos depuis une date que vous choisissez, à trois ans au moins : saisissez « Comptes clos depuis ».
+---
+# 7. Refus, SRCAP : une date a moins de trois ans. Jumeau : bloc 11.
+geste: Agir Relancer
+ids: SRCAP:1431005
+valeur: Comptes clos depuis = 2099-01-01
+resultat: refuse
+message: Date de clôture trop récente (moins de 3 ans).
+---
+# 8. Refus : RIG v2 n'ecarte sans courrier que les dossiers de S123-125. Jumeau : bloc 14.
+geste: Agir Écarter sans courrier
+ids: SDUREE:1431001
+resultat: refuse
+message: RIG v2 n'écarte sans courrier que les dossiers de la surveillance S123-125 : laissez ce dossier décoché.
+---
+# 9. SDUREE (17 relances dans RIG_DEV depuis 2025) : action, diligence, relance 1 a un mois, demande fille du lot, courrier avec SON MODELE a la file de la plieuse.
+geste: Agir Relancer
+ids: SDUREE:1431001
+resultat: fait
+contient: Relances du groupe Surveillances Juge Commis
+controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Auteur, r.Intervenant, r.TypeRelance, ' ', DATEDIFF(MONTH, r.DateRelance, r.DateLimite), ' ', a.EtatAction, a.CodeProcessus) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = 1431001 AND r.DateRelance = CONVERT(date, GETDATE()) => 12 131S 1 2SDUREE
+controle: SELECT CONCAT(d.DMND_NOM, '|', d.DMND_ETAT_DEMANDE, '|', m.DMND_NOM) FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1431001 AND d.DMND_CODE_PROSS = 'RSURV' => Relance 1 SDUREE : DUREE ECHUE SAS|V|Relances du groupe Surveillances Juge Commis - 1 occurence(s)
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LOT, '|', e.DMNED_MODE_ENVOI, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', REPLACE(REPLACE(e.DMNED_DESIGNATION_DESTINATAIRE, CHAR(13), ''), CHAR(10), '/'), '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431001 AND d.DMND_CODE_PROSS = 'RSURV' => Courrier de régularisation du banc 43 SDUREE|SURV_REGUL_123100|AMIRCSRBE||DOSSIER_RCS|DUREE ECHUE SAS/M. DURAND1 Paul|1 Rue du Banc|38000 GRENOBLE
+---
+# 10. SASSOSCI (4 relances).
+geste: Agir Relancer
+ids: SASSOSCI:1431003
+resultat: fait
+contient: SASSOSCI (1 dossier)
+controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Auteur, r.Intervenant, r.TypeRelance, ' ', DATEDIFF(MONTH, r.DateRelance, r.DateLimite), ' ', a.EtatAction, a.CodeProcessus) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = 1431003 AND r.DateRelance = CONVERT(date, GETDATE()) => 12 131S 1 2SASSOSCI
+controle: SELECT CONCAT(d.DMND_NOM, '|', d.DMND_ETAT_DEMANDE, '|', m.DMND_NOM) FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1431003 AND d.DMND_CODE_PROSS = 'RSURV' => Relance 1 SASSOSCI : SCI SANS ASSOCIE|V|Relances du groupe Surveillances Juge Commis - 1 occurence(s)
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LOT, '|', e.DMNED_MODE_ENVOI, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', REPLACE(REPLACE(e.DMNED_DESIGNATION_DESTINATAIRE, CHAR(13), ''), CHAR(10), '/'), '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431003 AND d.DMND_CODE_PROSS = 'RSURV' => Courrier de régularisation du banc 43 SASSOSCI|SURV_REGUL_123100|AMIRCSRBE||DOSSIER_RCS|SCI SANS ASSOCIE/M. DURAND3 Paul|3 Rue du Banc|38000 GRENOBLE
+---
+# 11. SRCAP (1 relance) : trois bilans consecutifs sous la moitie du capital depuis la date saisie.
+geste: Agir Relancer
+ids: SRCAP:1431005
+valeur: Comptes clos depuis = 2020-01-01
+resultat: fait
+contient: SRCAP (1 dossier)
+controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Auteur, r.Intervenant, r.TypeRelance, ' ', DATEDIFF(MONTH, r.DateRelance, r.DateLimite), ' ', a.EtatAction, a.CodeProcessus) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = 1431005 AND r.DateRelance = CONVERT(date, GETDATE()) => 12 131S 1 2SRCAP
+controle: SELECT CONCAT(d.DMND_NOM, '|', d.DMND_ETAT_DEMANDE, '|', m.DMND_NOM) FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1431005 AND d.DMND_CODE_PROSS = 'RSURV' => Relance 1 SRCAP : FONDS PROPRES SAS|V|Relances du groupe Surveillances Juge Commis - 1 occurence(s)
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LOT, '|', e.DMNED_MODE_ENVOI, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', REPLACE(REPLACE(e.DMNED_DESIGNATION_DESTINATAIRE, CHAR(13), ''), CHAR(10), '/'), '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431005 AND d.DMND_CODE_PROSS = 'RSURV' => Courrier de régularisation du banc 43 SRCAP|SURV_REGUL_123100|AMIRCSRBE||DOSSIER_RCS|FONDS PROPRES SAS/M. DURAND5 Paul|5 Rue du Banc|38000 GRENOBLE
+---
+# 12. S123-130 (1 relance) : la cessation decoche la ligne (« À vérifier ») sans l'interdire ; trois mois pour repondre.
+geste: Agir Relancer
+ids: S123-130:1431006
+resultat: fait
+contient: S123-130 (1 dossier)
+controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Auteur, r.Intervenant, r.TypeRelance, ' ', DATEDIFF(MONTH, r.DateRelance, r.DateLimite), ' ', a.EtatAction, a.CodeProcessus) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = 1431006 AND r.DateRelance = CONVERT(date, GETDATE()) => 12 131S 3 2S123-130
+controle: SELECT CONCAT(d.DMND_NOM, '|', d.DMND_ETAT_DEMANDE, '|', m.DMND_NOM) FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1431006 AND d.DMND_CODE_PROSS = 'RSURV' => Relance 1 S123-130 : CESSATION ANCIENNE SARL|V|Relances du groupe Surveillances Greffe - 1 occurence(s)
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LOT, '|', e.DMNED_MODE_ENVOI, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', REPLACE(REPLACE(e.DMNED_DESIGNATION_DESTINATAIRE, CHAR(13), ''), CHAR(10), '/'), '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431006 AND d.DMND_CODE_PROSS = 'RSURV' => Courrier de régularisation du banc 43 S123-130|SURV_REGUL_123100|||DOSSIER_RCS|CESSATION ANCIENNE SARL/M. DURAND6 Paul|6 Rue du Banc|38000 GRENOBLE
+---
+# 13. S123-125, en recommande imprime au greffe : le courrier et l'imprime de La Poste, son numero de recommande.
+geste: Agir Relancer
+ids: S123-125:1431007
+resultat: fait
+contient: S123-125 (1 dossier)
+controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Auteur, r.Intervenant, r.TypeRelance, ' ', DATEDIFF(MONTH, r.DateRelance, r.DateLimite), ' ', a.EtatAction, a.CodeProcessus) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = 1431007 AND r.DateRelance = CONVERT(date, GETDATE()) => 12 131A 3 2S123-125
+controle: SELECT CONCAT(d.DMND_NOM, '|', d.DMND_ETAT_DEMANDE, '|', m.DMND_NOM) FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1431007 AND d.DMND_CODE_PROSS = 'RSURV' => Relance 1 S123-125 : ADRESSE PERDUE SAS|V|Relances du groupe Surveillances Greffe - 1 occurence(s)
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LOT, '|', e.DMNED_MODE_ENVOI, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', REPLACE(REPLACE(e.DMNED_DESIGNATION_DESTINATAIRE, CHAR(13), ''), CHAR(10), '/'), '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431007 AND d.DMND_CODE_PROSS = 'RSURV' => Courrier de régularisation du banc 43 S123-125|SURV_REGUL_123100||64|DOSSIER_RCS|ADRESSE PERDUE SAS/M. DURAND7 Paul|7 Rue du Banc|38000 GRENOBLE ; Imprimé LR La Poste - Dossier 2001B31007, surveillance S123-125||||DOSSIER_RCS|ADRESSE PERDUE SAS/M. DURAND7 Paul|7 Rue du Banc|38000 GRENOBLE
+controle: SELECT COUNT(*) FROM v2.LRAR_INFOS AS l JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_LRAR = l.LRARI_NUM_LRAR JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431007 AND l.LRARI_TYPE = 'LRAR' => 1
+---
+# 14. S123-125, une ligne ecartee : diligence close, demande terminee « Non relancé », aucun courrier (_GetLignesDecochees).
+geste: Agir Écarter sans courrier
+ids: S123-125:1431008
+resultat: fait
+contient: écarté sans courrier
+controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Auteur, r.Intervenant, r.TypeRelance, ' ', DATEDIFF(MONTH, r.DateRelance, r.DateLimite), ' ', a.EtatAction, a.CodeProcessus) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = 1431008 AND r.DateRelance = CONVERT(date, GETDATE()) => 82 131A 3 2S123-125
+controle: SELECT CONCAT(d.DMND_NOM, '|', d.DMND_ETAT_DEMANDE, '|', m.DMND_NOM) FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1431008 AND d.DMND_CODE_PROSS = 'RSURV' => Non relancé - Relance 1 S123-125 : ADRESSE VERIFIEE SAS|T|Relances du groupe Surveillances Greffe - 1 occurence(s)
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LOT, '|', e.DMNED_MODE_ENVOI, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', REPLACE(REPLACE(e.DMNED_DESIGNATION_DESTINATAIRE, CHAR(13), ''), CHAR(10), '/'), '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431008 AND d.DMND_CODE_PROSS = 'RSURV' =>
+---
+# 15. SDIVBE47 (97 relances) : la relance 2 en recommande complete la diligence du signalement, sans date limite ; a la plieuse, le courrier porte lui-meme son numero « EDT », sans
+#     imprime de La Poste.
+geste: Agir Relancer
+ids: SDIVBE47:1431009
+resultat: fait
+contient: SDIVBE47 (1 dossier)
+controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Auteur, r.Intervenant, r.TypeRelance, ' ', DATEDIFF(MONTH, r.DateRelance, r.DateLimite), ' ', a.EtatAction, a.CodeProcessus) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = 1431009 AND r.DateRelance = CONVERT(date, GETDATE()) => 14 231A  2SDIVBE47
+controle: SELECT CONCAT(d.DMND_NOM, '|', d.DMND_ETAT_DEMANDE, '|', m.DMND_NOM) FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1431009 AND d.DMND_CODE_PROSS = 'RSURV' => Relance 2 SDIVBE47 : DIVERGENCE UN SAS|V|Relances du groupe Surveillances Greffe - 1 occurence(s)
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LOT, '|', e.DMNED_MODE_ENVOI, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', REPLACE(REPLACE(e.DMNED_DESIGNATION_DESTINATAIRE, CHAR(13), ''), CHAR(10), '/'), '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431009 AND d.DMND_CODE_PROSS = 'RSURV' => Courrier de régularisation du banc 43 SDIVBE47|SURV_REGUL_123100|AMIRCSRBE|64|DIVERGENCE|DIVERGENCE UN SAS/M. DURAND9 Paul|9 Rue du Banc|38000 GRENOBLE
+controle: SELECT CONCAT(l.LRARI_TYPE, '|', CASE WHEN l.LRARI_NUM_LRAR = CONCAT('EDT', RIGHT(CONCAT('0000000000', e.DMNED_ID_DMNED), 10)) THEN 'EDT du courrier' ELSE l.LRARI_NUM_LRAR END, '|', e.DMNED_VALEUR_ID_SOURCE) FROM v2.LRAR_INFOS AS l JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_LRAR = l.LRARI_NUM_LRAR JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431009 => CIPREMIUM_LRAR|EDT du courrier|1431009
+---
+# 16. SDEADPM (586 relances) : le dirigeant que le jeu d'Infogreffe dit decede ; le courrier le nomme (valeur attendue). 1431012, dont le dirigeant n'est pas la personne
+#     signalee, est decoche d'office mais se relance si l'agent le coche.
+geste: Agir Relancer
+ids: SDEADPM:1431011,SDEADPM:1431012
+resultat: fait
+contient: SDEADPM (2 dossiers)
+controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Auteur, r.Intervenant, r.TypeRelance, ' ', DATEDIFF(MONTH, r.DateRelance, r.DateLimite), ' ', a.EtatAction, a.CodeProcessus) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = 1431011 AND r.DateRelance = CONVERT(date, GETDATE()) => 12 131S 1 2SDEADPM
+controle: SELECT CONCAT(d.DMND_NOM, '|', d.DMND_ETAT_DEMANDE, '|', m.DMND_NOM) FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1431011 AND d.DMND_CODE_PROSS = 'RSURV' => Relance 1 SDEADPM : GERANT DECEDE SAS|V|Relances du groupe Surveillances Juge Commis - 2 occurence(s)
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LOT, '|', e.DMNED_MODE_ENVOI, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', REPLACE(REPLACE(e.DMNED_DESIGNATION_DESTINATAIRE, CHAR(13), ''), CHAR(10), '/'), '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431011 AND d.DMND_CODE_PROSS = 'RSURV' => Courrier de régularisation du banc 43 SDEADPM|SURV_REGUL_123100|AMIRCSRBE||DOSSIER_RCS|GERANT DECEDE SAS/M. DURAND11 Paul|11 Rue du Banc|38000 GRENOBLE
+controle: SELECT STRING_AGG(g.ValeurAttendue, ' ; ') WITHIN GROUP (ORDER BY a.IdDossier) FROM rcs.Diligence AS g JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier IN (1431011, 1431012) AND g.NatureDiligence = 'SDEADPM' => Il apparaît que le dirigeant DURAND11 Paul Louis né(e) le 12/05/1940 est décédé(e) le 03/02/2025. ; Il apparaît que le dirigeant MARTIN Odette né(e) le 02/01/1931 est décédé(e) le 24/12/2024.
+---
+# 17. SDCA (7 651 relances) : seuls les exercices que la liste propose ; clos depuis 2024, l'exercice de 2004 n'est pas relance.
+geste: Agir Relancer
+ids: SDCA:1431014
+valeur: Comptes clos depuis = 2024-01-01
+resultat: fait
+contient: Relance 1 faite
+controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Auteur, r.Intervenant, r.TypeRelance, ' ', DATEDIFF(MONTH, r.DateRelance, r.DateLimite), ' ', a.EtatAction, a.CodeProcessus) FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = 1431014 AND r.DateRelance = CONVERT(date, GETDATE()) => 12 131S 1 2SDCA
+controle: SELECT CONCAT(d.DMND_NOM, '|', d.DMND_ETAT_DEMANDE, '|', m.DMND_NOM) FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1431014 AND d.DMND_CODE_PROSS = 'RSURV' => Relance 1 SDCA (30/09/2024) : COMPTES EN RETARD SAS|V|Relances du groupe Surveillances Président - 1 occurence(s)
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LOT, '|', e.DMNED_MODE_ENVOI, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', REPLACE(REPLACE(e.DMNED_DESIGNATION_DESTINATAIRE, CHAR(13), ''), CHAR(10), '/'), '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1431014 AND d.DMND_CODE_PROSS = 'RSURV' => Relance Greffe RG DCA SDCA||AMIRCSRBE||DOSSIER_RCS|COMPTES EN RETARD SAS/M. DURAND14 Paul|14 Rue du Banc|38000 GRENOBLE
+controle: SELECT STRING_AGG(CONCAT(YEAR(DateCloture), ' ', EtatDca), ', ') WITHIN GROUP (ORDER BY DateCloture) FROM rcs.Exercice WHERE IdDossier = 1431014 => 2004 00, 2024 22

@@ -28,13 +28,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (OPE_RESULTATS.cs:75) ;
 ///   - APRES LA REQUETE (_GetResultatRechercheRig, :1243-1370) : un dossier par ligne, ses exercices (SDCA) et sa divergence (SDIVBE) ; la
 ///     divergence d'une autre nature est ignoree ; SPERT garde ses deux exercices (idExer1, idExer2) ; la liste par numero de gestion.
-/// NON REPRIS (nomme ; la recherche le refuse, sans rien ecrire) :
-///   - une nature dont les indicateurs viennent d'Infogreffe (parametre DataSet de type Infogreffe, NatureDiligence.indicateurs.cs:14-18 :
-///     SADIRPM, SDEADBE, SDEADPM, SDENODI, SFORMDIR dans RIG_DEV) : sa population est le jeu de donnees que RIG v2 telecharge d'Infogreffe
-///     (_GetResultatRechercheInfoGreffe), un service que la V3 n'appelle pas ;
-///   - SRCAP au-dela d'un exercice (NombreDCA > 1, :1333-1364 : les bilans consecutifs sous la moitie du capital) et le delai supplementaire
-///     des exercices SDCA (:1310-1330) : leurs ecrans (Relances DCA) gardent leur propre recherche ;
-///   - les criteres saisis a la main (numeros, fichier importe, dates) : la console joue la recherche aux criteres de l'ecran.
+///     SRCAP a plusieurs exercices (NombreDCA) : les bilans consecutifs dont les fonds propres sont sous la moitie du capital (<see cref="SousLaMoitieDuCapital"/>) ;
+///   - UNE NATURE DONT LES INDICATEURS VIENNENT D'INFOGREFFE (parametre DataSet, NatureDiligence.indicateurs.cs:14-18) : RechercheSurveillancesV2.Infogreffe.cs.
+/// NON REPRIS (nomme) :
+///   - le delai supplementaire des exercices SDCA (:1310-1330) : leur ecran (Relances DCA) garde sa propre recherche ;
+///   - le fichier Excel de numeros importe : les ecrans « Relances » et « Injonctions des surveillances » cherchent par surveillance et par numero de gestion.
 /// </summary>
 internal static partial class RechercheSurveillancesV2
 {
@@ -66,18 +64,33 @@ internal static partial class RechercheSurveillancesV2
         private static bool Egal(string? a, string b) => string.Equals(a?.Trim(), b, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Une lecture (un SELECT seul) de la base du greffe : dans la transaction d'un geste (GesteEnCours.LireAsync) ou pour une liste (<see cref="Dans"/>) -- la liste
+    /// montree et la relance jouee sont ainsi la MEME recherche.</summary>
+    internal delegate Task<SqlDataReader> Lecture(string sql, CancellationToken ct, params SqlParameter[] parametres);
+
+    /// <summary>Les lectures d'une liste, hors d'un geste.</summary>
+    internal static Lecture Dans(SqlConnection baseGreffe) => (sql, ct, parametres) => Greffes.LectureV2.LireAsync(baseGreffe, sql, ct, parametres);
+
+    private static async Task<object?> ScalaireAsync(Lecture lire, string sql, CancellationToken ct, params SqlParameter[] parametres)
+    {
+        await using var r = await lire(sql, ct, parametres);
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetValue(0) : null;
+    }
+
     /// <summary>La nature <paramref name="code"/> et ses parametres (NATURE_DILIGENCE_PARAM de la base du greffe).</summary>
-    internal static async Task<Nature> NatureAsync(GesteEnCours geste, string code, CancellationToken ct)
+    internal static Task<Nature> NatureAsync(GesteEnCours geste, string code, CancellationToken ct) => NatureAsync(geste.LireAsync, code, ct);
+
+    internal static async Task<Nature> NatureAsync(Lecture lire, string code, CancellationToken ct)
     {
         var parametres = new List<Parametre>();
-        await using (var r = await geste.LireAsync("""
+        await using (var r = await lire("""
             SELECT CodeProcessus, TypeParametre, Nom, Ordre, Valeur
             FROM rcs.ReglageDiligence WHERE Niveau = 'Nature' AND NatureDiligence = @n ORDER BY Id
             """, ct, new SqlParameter("@n", code)))
             while (await r.ReadAsync(ct))
                 parametres.Add(new Parametre(r.IsDBNull(0) ? null : r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), r.GetString(2),
                     r.IsDBNull(3) ? null : Convert.ToInt32(r.GetValue(3), CultureInfo.InvariantCulture), r.IsDBNull(4) ? "" : r.GetString(4)));
-        var gestion = await RelancesRsurv.Scalaire(geste, """
+        var gestion = await ScalaireAsync(lire, """
             SELECT GestionDiligence FROM rcs.NatureDiligence WHERE Code = @n
             """, ct, new SqlParameter("@n", code)) as string;
         return new Nature(code, gestion?.Trim(), parametres);
@@ -124,7 +137,8 @@ internal static partial class RechercheSurveillancesV2
     /// GetCriteresRechercheSurveillanceByNatDil(nature, processus == ISURV, processus == ROFSURV) (CriteresRechercheSurveillance.cs:554-686) :
     /// les criteres que l'ecran de la surveillance pose avant toute saisie, au plus <paramref name="nombreMax"/> dossiers.
     /// </summary>
-    internal static Criteres CriteresParDefaut(Nature n, string processus, DateTime jour, int nombreMax)
+    /// <paramref name="depuis"/> : la date « Du » de l'ecran, que RIG v2 n'exige que pour SRCAP (« Date de clôture », OPE_SRCAP) : sa requete la lit toujours.
+    internal static Criteres CriteresParDefaut(Nature n, string processus, DateTime jour, int nombreMax, DateTime? depuis = null)
     {
         var injonction = processus == Injonction;
         var radiation = processus == Radiation;
@@ -174,6 +188,9 @@ internal static partial class RechercheSurveillancesV2
             RadieesOffice = Critere("RadieeOffice") == "1",
             Intervalle = intervalle,
             DateAu = intervalle == Intervalle.Aucun ? null : jour,
+            DateDu = intervalle == Intervalle.DateCloture ? depuis : null,
+            // « Exercices clos du ... » (SDCA) : la meme date de l'ecran ; sans elle, tous les exercices, comme RIG v2.
+            ClotureDu = sdca ? depuis : null,
             SeulementDejaRelance = dejaRelance,
             NumRelance = numRelance,
             InclureProcedure = Critere("InclureDossierAvecProcedure") == "1",
@@ -223,7 +240,8 @@ internal static partial class RechercheSurveillancesV2
                     w.Append(" AND ( INSPM_DATE_DISSOLUTION IS NULL OR ( INSPM_DATE_DISSOLUTION IS NOT NULL AND INSPM_DATE_DISSOLUTION > EXRCC_DATE_CLOTURE )) ").Append(nl);
                 if (!c.ProvSansActivite && nature != "SSAC2A") w.Append(" AND dossier.DSSRC_PROVISOIREMENT_SANS = 0 ").Append(nl);
                 if (!c.SocietesExpirees && nature != "SDUREE")
-                    w.Append(" AND (dossier.INSPM_EXPIRATION_PM > GETDATE() or dossier.INSPM_EXPIRATION_PM is null) ").Append(nl);
+                    // RIG v2 lit dossier.INSPM_EXPIRATION_PM ; la requete ISURV de SDBE ne rend plus cette colonne (reglage de RIG_DEV) : lue dans sa table, memes dossiers.
+                    w.Append(" AND NOT EXISTS (SELECT 1 FROM INSCRIT_PM AS expiree WHERE expiree.INSPM_ID_DSRCS = dossier.DSSRC_ID_DSRCS AND expiree.INSPM_EXPIRATION_PM <= GETDATE()) ").Append(nl);
                 if (c.UniOuPluri == "UNI") w.Append(" AND dossier.INSPM_ASSOCIE_UNIQUE = 1 ").Append(nl);
                 else if (c.UniOuPluri == "PLURI") w.Append(" AND dossier.INSPM_ASSOCIE_UNIQUE = 0 ").Append(nl);
             }
@@ -356,10 +374,10 @@ internal static partial class RechercheSurveillancesV2
     /// meme WITH, d'une table commune par table V2 qu'elle nomme -- une table du modele neuf (DOSSIER_RCS = rcs.Dossier, ACTION_RCS =
     /// rcs.Action...) rendue sous ses noms de colonnes V2, une table v2.* telle quelle. Le texte de RIG v2 n'est pas touche.
     /// </summary>
-    internal static async Task<string> EnNomsV3Async(GesteEnCours geste, string sqlV2, CancellationToken ct)
+    internal static async Task<string> EnNomsV3Async(Lecture lire, string sqlV2, CancellationToken ct)
     {
         var tablesV2 = new List<string>();
-        await using (var r = await geste.LireAsync("SELECT t.name FROM sys.tables AS t JOIN sys.schemas AS s ON s.schema_id = t.schema_id WHERE s.name = 'v2'", ct))
+        await using (var r = await lire("SELECT t.name FROM sys.tables AS t JOIN sys.schemas AS s ON s.schema_id = t.schema_id WHERE s.name = 'v2'", ct))
             while (await r.ReadAsync(ct)) tablesV2.Add(r.GetString(0));
         return EnNomsV3(sqlV2, tablesV2);
     }
@@ -393,66 +411,127 @@ internal static partial class RechercheSurveillancesV2
     }
 
     /// <summary>Un dossier que la recherche propose : son exercice (SDCA), sa divergence (SDIVBE), ses deux exercices (SPERT).</summary>
-    internal sealed record Trouve(int IdDossier, string NumeroGestion, int? IdExercice, int? IdDivergence, int? IdExercice1, int? IdExercice2);
+    internal sealed record Trouve(int IdDossier, string NumeroGestion, int? IdExercice, int? IdDivergence, int? IdExercice1, int? IdExercice2)
+    {
+        /// <summary>SDCA : tous les exercices que la recherche remonte pour ce dossier (une ligne par exercice).</summary>
+        public IReadOnlyList<int> Exercices { get; init; } = [];
+        /// <summary>L'avertissement que la recherche pose elle-meme (une personne decedee qu'Infogreffe signale et que le dossier n'a pas) ; vide sinon.</summary>
+        public string Avertissement { get; init; } = "";
+        /// <summary>Ce que le courrier dit du signalement (NatureDiligenceRecherche.InfosCourrier, DLGRC_VALEUR_ATTENDUE) ; vide sans lui. SPERT : <see cref="InfosCourrierSpertAsync"/>.</summary>
+        public string InfosCourrier { get; init; } = "";
+    }
 
     /// <summary>Le resultat : les dossiers (un par dossier, par numero de gestion), le comptage RIG v2, ou le refus (rien d'ecrit).</summary>
     internal sealed record Resultat(IReadOnlyList<Trouve> Dossiers, int Compte, string? Refus);
+
+    internal static string SansDateDeCloture(string nature) => $"La surveillance {nature} compte les bilans clos depuis une date que vous choisissez, à trois ans au moins : saisissez « {LecteurSurveillancesDossiers.CritereCloture} ».";
+
+    /// <summary>Au mot pres d'OPE_SRCAP.DoVerifier.</summary>
+    internal const string DateTropRecente = "Date de clôture trop récente (moins de 3 ans).";
 
     internal static string SansRequete(string nature) =>
         $"La surveillance {nature} n'a pas de requête de recherche dans la base du greffe (NATURE_DILIGENCE_PARAM, SqlSelect) : RIG v2 n'y trouve aucun dossier, la V3 non plus.";
 
     internal static string Infogreffe(string nature) =>
-        $"Les dossiers de la surveillance {nature} viennent des indicateurs d'Infogreffe, que RIG v2 télécharge : RIG v3 n'appelle pas ce service. Faites cette surveillance dans RIG v2. Rien n'est écrit pour elle : décochez la ligne.";
+        $"Les dossiers de la surveillance {nature} viennent des indicateurs d'Infogreffe, et la base du greffe n'en a aucun : RIG v3 n'appelle pas ce service. Rien n'est écrit pour elle : décochez la ligne.";
 
     /// <summary>
     /// La recherche de la nature <paramref name="n"/> pour <paramref name="processus"/>, aux criteres de l'ecran : GetResultatRecherche
     /// (NatureDiligence.parametre.cs:753-848) et _GetResultatRechercheRig (:1243-1370). Relance : testExistenceDiligenceRcsActive (OPE_RESULTATS.cs:75).
     /// </summary>
-    internal static async Task<Resultat> RechercherAsync(GesteEnCours geste, Nature n, string processus, int nombreMax, CancellationToken ct)
+    internal static Task<Resultat> RechercherAsync(GesteEnCours geste, Nature n, string processus, int nombreMax, CancellationToken ct)
+        => RechercherAsync(geste.LireAsync, geste.Maintenant, n, processus, nombreMax, ct);
+
+    internal static async Task<Resultat> RechercherAsync(Lecture lire, DateTime maintenant, Nature n, string processus, int nombreMax, CancellationToken ct, DateTime? depuis = null)
     {
-        if (n.IndicateursInfogreffe) return new Resultat([], 0, Infogreffe(n.Code));
-        var criteres = CriteresParDefaut(n, processus, geste.Maintenant.Date, nombreMax);
-        var codesLevee = processus == Radiation ? await CodesLeveeRadiationAsync(geste, ct) : [];
-        if (Sql(n, criteres, processus, processus == Relance, geste.Maintenant, codesLevee) is not { } sql) return new Resultat([], 0, SansRequete(n.Code));
+        var criteres = CriteresParDefaut(n, processus, maintenant.Date, nombreMax, depuis);
+        // OPE_SRCAP.DoVerifier et DoInitEvent : la date de cloture, a trois ans au moins ; sans elle, la requete de RIG v2 tombe en erreur (« convert(datetime, 0001-01-01) »).
+        if (criteres.Intervalle == Intervalle.DateCloture && processus == Relance)
+        {
+            if (depuis is null) return new Resultat([], 0, SansDateDeCloture(n.Code));
+            if (depuis > maintenant.Date.AddYears(-3)) return new Resultat([], 0, DateTropRecente);
+        }
+        if (n.IndicateursInfogreffe && processus == Relance) return await DepuisInfogreffeAsync(lire, n, criteres, ct);
+        var codesLevee = processus == Radiation ? await CodesLeveeRadiationAsync(lire, ct) : [];
+        var requetes = n.IndicateursInfogreffe && processus == Injonction ? SqlInjonctionInfogreffe(n, criteres) : Sql(n, criteres, processus, processus == Relance, maintenant, codesLevee);
+        if (requetes is not { } sql) return new Resultat([], 0, SansRequete(n.Code));
         var comptage = 0;
-        await using (var r = await geste.LireAsync(await EnNomsV3Async(geste, sql.Comptage, ct), ct))
+        await using (var r = await lire(await EnNomsV3Async(lire, sql.Comptage, ct), ct))
             if (await r.ReadAsync(ct)) comptage = r.GetInt32(0);
         var parDossier = new Dictionary<int, Trouve>();
         var ordre = new List<int>();
-        await using (var r = await geste.LireAsync(await EnNomsV3Async(geste, sql.Resultats, ct), ct))
+        var lignes = new List<(int Id, int? Exercice, int? Divergence, int? Exercice1, int? Exercice2)>();
+        await using (var r = await lire(await EnNomsV3Async(lire, sql.Resultats, ct), ct))
         {
             var colonnes = Enumerable.Range(0, r.FieldCount).Select(r.GetName).ToHashSet(StringComparer.OrdinalIgnoreCase);
             int? Entier(string col) => colonnes.Contains(col) && r[col] is not DBNull ? Convert.ToInt32(r[col], CultureInfo.InvariantCulture) : null;
-            while (await r.ReadAsync(ct))
-            {
-                var id = Entier("DSSRC_ID_DSRCS")!.Value;
-                var divergence = Entier("DIVER_ID_DIVER");
-                if (divergence is { } dv && !await DivergenceDeLaNatureAsync(geste, dv, n.Code, ct)) continue;
-                if (parDossier.ContainsKey(id)) continue;
-                parDossier[id] = new Trouve(id, "", Entier("EXRCC_ID_EXRCC"), divergence, Entier("idExer1"), Entier("idExer2"));
-                ordre.Add(id);
-            }
+            while (await r.ReadAsync(ct)) lignes.Add((Entier("DSSRC_ID_DSRCS")!.Value, Entier("EXRCC_ID_EXRCC"), Entier("DIVER_ID_DIVER"), Entier("idExer1"), Entier("idExer2")));
         }
-        // La liste par numero de gestion (:1369).
+        foreach (var (id, exercice, divergence, exercice1, exercice2) in lignes)
+        {
+            if (divergence is { } dv && !await DivergenceDeLaNatureAsync(lire, dv, n.Code, ct)) continue;
+            if (!parDossier.TryGetValue(id, out var deja)) ordre.Add(id);
+            // La divergence relancee est la premiere par identifiant (GenererLesEditionsRelance : « OrderBy(DIVER_ID_DIVER).FirstOrDefault() »), quel que soit l'ordre des lignes.
+            parDossier[id] = deja is null ? new Trouve(id, "", exercice, divergence, exercice1, exercice2) { Exercices = exercice is { } e ? [e] : [] }
+                : deja with { IdDivergence = divergence < deja.IdDivergence ? divergence : deja.IdDivergence, Exercices = exercice is { } autre ? [.. deja.Exercices, autre] : deja.Exercices };
+        }
+        if (n.Code == "SRCAP" && NombreDca(n) is { } nombre && nombre != 1)
+        {
+            var retenus = await SousLaMoitieDuCapital(lire, ordre, nombre, criteres.DateDu, ct);
+            ordre = [.. ordre.Where(retenus.Contains)];
+            comptage = ordre.Count;
+        }
+        return new Resultat(await ParNumeroAsync(lire, ordre.Select(id => parDossier[id]), ct), comptage, null);
+    }
+
+    /// <summary>La liste par numero de gestion (:1369).</summary>
+    private static async Task<List<Trouve>> ParNumeroAsync(Lecture lire, IEnumerable<Trouve> trouves, CancellationToken ct)
+    {
+        var dossiers = trouves.ToList();
         var numeros = new Dictionary<int, string>();
-        foreach (var lot in ordre.Chunk(500))
-            await using (var r = await geste.LireAsync($"SELECT Id, NumeroGestion FROM rcs.Dossier WHERE Id IN ({string.Join(",", lot)})", ct))
+        foreach (var lot in dossiers.Select(t => t.IdDossier).Chunk(500))
+            await using (var r = await lire($"SELECT Id, NumeroGestion FROM rcs.Dossier WHERE Id IN ({string.Join(",", lot)})", ct))
                 while (await r.ReadAsync(ct)) numeros[r.GetInt32(0)] = r.IsDBNull(1) ? "" : r.GetString(1);
-        var dossiers = ordre.Select(id => parDossier[id] with { NumeroGestion = numeros.GetValueOrDefault(id, "") })
-                            .OrderBy(t => t.NumeroGestion, StringComparer.Ordinal).ToList();
-        return new Resultat(dossiers, comptage, null);
+        return [.. dossiers.Select(t => t with { NumeroGestion = numeros.GetValueOrDefault(t.IdDossier, "") }).OrderBy(t => t.NumeroGestion, StringComparer.Ordinal)];
+    }
+
+    /// <summary>Le critere NombreDCA de la nature (CriteresRechercheSurveillance.cs:572-576), null sans lui.</summary>
+    internal static int? NombreDca(Nature n)
+        => int.TryParse(n.ParType("NombreDCA", "CritereRecherche"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var nb) ? nb : null;
+
+    /// <summary>
+    /// SRCAP : les dossiers dont au moins <paramref name="nombre"/> exercices deposes CONSECUTIFS ont des fonds propres (capitaux propres et autres fonds propres)
+    /// sous la moitie du capital social (_GetResultatRechercheRig, NatureDiligence.parametre.cs:1359-1395) ; les exercices, du plus recent au plus ancien, clos depuis
+    /// <paramref name="depuis"/> (la date « Du » de l'ecran, vide par defaut) et qui portent leurs chiffres (CHIFFRES_SEUILS).
+    /// </summary>
+    private static async Task<HashSet<int>> SousLaMoitieDuCapital(Lecture lire, IReadOnlyList<int> dossiers, int nombre, DateTime? depuis, CancellationToken ct)
+    {
+        var suites = new Dictionary<int, (int EnCours, int Record)>();
+        foreach (var lot in dossiers.Chunk(500))
+            await using (var r = await lire($"""
+                SELECT e.IdDossier, CASE WHEN ISNULL(e.AutresFondsPropres, 0) + ISNULL(e.CapitauxPropres, 0) < ISNULL(e.CapitalSocial, 0) / 2 THEN 1 ELSE 0 END AS Sous
+                FROM rcs.Exercice AS e
+                WHERE e.IdDossier IN ({string.Join(",", lot)}) AND e.EstDepose = 1 AND e.Monnaie IS NOT NULL AND e.DateCloture >= @depuis
+                ORDER BY e.IdDossier, e.DateCloture DESC, e.Id
+                """, ct, new SqlParameter("@depuis", System.Data.SqlDbType.Date) { Value = depuis ?? DateTime.MinValue }))
+                while (await r.ReadAsync(ct))
+                {
+                    var (enCours, record) = suites.GetValueOrDefault(r.GetInt32(0));
+                    suites[r.GetInt32(0)] = r.GetInt32(1) == 1 ? (enCours + 1, Math.Max(record, enCours + 1)) : (0, record);
+                }
+        return [.. suites.Where(s => s.Value.Record >= nombre).Select(s => s.Key)];
     }
 
     /// <summary>La divergence remontee est liee a une diligence de la nature (:1268-1274), sinon RIG v2 l'ignore.</summary>
-    private static async Task<bool> DivergenceDeLaNatureAsync(GesteEnCours geste, int idDivergence, string nature, CancellationToken ct)
-        => await RelancesRsurv.Scalaire(geste, """
+    private static async Task<bool> DivergenceDeLaNatureAsync(Lecture lire, int idDivergence, string nature, CancellationToken ct)
+        => await ScalaireAsync(lire, """
             SELECT 1 FROM rcs.Divergence AS d JOIN rcs.Diligence AS g ON g.IdActionRcs = d.IdAction
             WHERE d.Id = @d AND g.NatureDiligence = @n
             """, ct, new SqlParameter("@d", idDivergence), new SqlParameter("@n", nature)) is not null;
 
     /// <summary>Parametrage.GetValeursParametrage("CodeMentionLeveeRadiation") : les codes, separes par des points-virgules (:1127-1129).</summary>
-    private static async Task<IReadOnlyList<string>> CodesLeveeRadiationAsync(GesteEnCours geste, CancellationToken ct)
-        => (await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = 'CodeMentionLeveeRadiation'", ct) as string ?? "")
+    private static async Task<IReadOnlyList<string>> CodesLeveeRadiationAsync(Lecture lire, CancellationToken ct)
+        => (await ScalaireAsync(lire, "SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = 'CodeMentionLeveeRadiation'", ct) as string ?? "")
                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     /// <summary>

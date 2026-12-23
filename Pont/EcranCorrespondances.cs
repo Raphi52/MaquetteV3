@@ -141,8 +141,6 @@ public static class EcranCorrespondances
         // deja leur fonction sous un autre code.
         ["PROC_RAPPRO_ACTEURS"] = "PROC_RAPPACTEUR",           // meme rapprochement des juges et des mandataires
         ["PROC_ENV_BOD"] = "BODACC",                           // web/src/ecrans/EcranBodacc.tsx en cite la source
-        ["PROC_RSURV"] = "PROC_DCA_RELANCE",                   // surveillance des relances DCA / DBE
-        ["PROC_ISURV"] = "PROC_DCA_INJ",                       // surveillance des injonctions DCA / DBE
         ["PROC_ROFSURV"] = "PROC_ROFSURVEILLANCES",            // radiations d'office
         ["PROC_IMPRIMANTEWINDOWS"] = "PROC_IMP_WIN",           // pilotes et imprimantes du serveur
         ["PROC_TABLEAU_LOT_2"] = PageDossier,                  // le tableau des editions s'ouvre depuis l'affaire
