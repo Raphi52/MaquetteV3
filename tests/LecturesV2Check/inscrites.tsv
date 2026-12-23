@@ -484,6 +484,17 @@ Serveur/Socle/Recommandes/LettreDossier.cs	INFO_DESTINATAIRE	1	plan-9ec7f16d lot
 Serveur/Socle/Recommandes/LettreDossier.cs	LETTRE_RECOMMANDEE	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
 Serveur/Socle/Recommandes/LettreDossier.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
 Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMANDE_EDITION	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/Echanges/LrarClassement.cs	ACTION_RCS_GED_ANNEXES	1	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarClassement.cs	DECISION_JUDICIAIRE	1	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarClassement.cs	DEMANDE	1	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarClassement.cs	DEMANDE_EDITION	1	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarClassement.cs	EVENEMENT_PROCEDURE	1	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarClassement.cs	GED_RIG	3	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarClassement.cs	VIDIGED_INDEX	3	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarSuivi.cs	DEMANDE_EDITION	2	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarSuivi.cs	LIGNE_EDITION	1	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarSuivi.cs	LRAR_INFOS	1	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarReception.cs	LRAR_DEMAT	1	plan-30d57fd7 lot 3	
 Serveur/Socle/EcransGeneres/RechercheSurveillancesV2.Infogreffe.cs	CODE_CLOTURE	1	plan-9ec7f16d lot 10	les personnes et procédures des surveillances d’Infogreffe
 Serveur/Socle/EcransGeneres/RechercheSurveillancesV2.Infogreffe.cs	CODE_SOLUTION	1	plan-9ec7f16d lot 10	les personnes et procédures des surveillances d’Infogreffe
 Serveur/Socle/EcransGeneres/RechercheSurveillancesV2.Infogreffe.cs	PROCEDURE_COLLECTIVE	1	plan-9ec7f16d lot 10	les personnes et procédures des surveillances d’Infogreffe
@@ -515,7 +526,10 @@ Serveur/Socle/Echanges/BodaccRetours.cs	DEMANDE_EDITION	1	plan-9ec7f16d lot 14
 Serveur/Socle/Echanges/BodaccRetours.cs	INFO_DESTINATAIRE	3	plan-9ec7f16d lot 14	
 Serveur/Socle/Echanges/BodaccRetours.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 14	
 Serveur/Socle/Echanges/CasierJudiciaireNational.cs	CASIER_JUDICIAIRE	5	plan-9ec7f16d lot 17	
+Serveur/Socle/Echanges/CasierJudiciaireNational.cs	CODE_GREFFE	1	plan-9ec7f16d lot 17	R_CODEGREFFE_CODE_CJN, colonne laissee par le lot 16 faute de lecteur : a reprendre dans ref.Greffe (lot 24)
+Serveur/Socle/Echanges/CasierJudiciaireNational.cs	PAYS	1	plan-9ec7f16d lot 17	R_PAYS_CODE_PAYS_NUM, colonne laissee par le lot 16 faute de lecteur : a reprendre dans ref.Pays (lot 24)
 Serveur/Socle/Echanges/InfogreffeRetours.cs	KBIS_XML	1	plan-9ec7f16d lot 16	
+Serveur/Socle/Echanges/InfogreffeRetours.cs	(dynamique)	3	plan-9ec7f16d lot 16	la table des pieces judiciaires de l'envoi (VIDIGED_INDEX, DEMAT_GEIDE_DDE_EDITION)
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	DECISION_JUDICIAIRE	4	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	DEMAT_GEIDE_DDE_EDITION	4	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	DEMAT_GEIDE_PARAMETRAGE	3	plan-9ec7f16d lot 16	
@@ -556,6 +570,7 @@ Serveur/Socle/Echanges/KbisXmlLecture.cs	ORIGINE_FONDS	1	plan-9ec7f16d lot 16
 Serveur/Socle/Echanges/KbisXmlLecture.cs	PASSAGE_CFE	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/KbisXmlLecture.cs	ROLE_ENTOURAGE	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/KbisXmlLecture.cs	TYPE_REGISTRE	1	plan-9ec7f16d lot 16	
+Serveur/Socle/Echanges/KbisXmlLecture.cs	PARTENAIRE	1	plan-9ec7f16d lot 16	liste archivee par le lot 16 faute de lecteur : a reprendre dans ref (lot 24)
 Serveur/Socle/Echanges/MessagesExtelia.cs	AFFAIRE	1	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/MessagesExtelia.cs	DEMANDE	2	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/MessagesExtelia.cs	ENCAISSEMENT	1	plan-9ec7f16d lot 17	
@@ -572,6 +587,7 @@ Serveur/Socle/EcransMain/AcceptationEnrolement.cs	MANDATAIRE	1	plan-9ec7f16d lot
 Serveur/Socle/EcransMain/AcceptationEnrolement.cs	NATURE_AFFAIRE	1	plan-9ec7f16d lot 17	
 Serveur/Socle/EcransMain/AcceptationEnrolement.cs	NOTE_PROCEDURE	1	plan-9ec7f16d lot 17	
 Serveur/Socle/EcransMain/AcceptationEnrolement.cs	PARTIE	2	plan-9ec7f16d lot 17	
+Serveur/Socle/EcransMain/AcceptationEnrolement.cs	(dynamique)	1	plan-9ec7f16d lot 17	une liste de codes de la V2, celle de la rubrique
 Serveur/Socle/Editions/FluxActesRares.cs	BODACC	2	plan-9ec7f16d lot 13	
 Serveur/Socle/Editions/FluxActesRares.cs	CASIER_JUDICIAIRE	1	plan-9ec7f16d lot 13	
 Serveur/Socle/Editions/FluxActesRares.cs	DEPOT_PC	2	plan-9ec7f16d lot 13	
@@ -633,3 +649,7 @@ Serveur/Socle/Editions/ListeDepotsPc.cs	DEMANDE_EDITION	1	plan-9ec7f16d lot 12
 Serveur/Socle/Editions/ListeDepotsPc.cs	DEPOT_PC	1	plan-9ec7f16d lot 12	
 Serveur/Socle/Editions/ListeDepotsPc.cs	EVENEMENT_PROCEDURE	1	plan-9ec7f16d lot 12	
 Serveur/Socle/Editions/ListeDepotsPc.cs	PROCEDURE_COLLECTIVE	1	plan-9ec7f16d lot 12	
+Serveur/Socle/Echanges/LrarClassement.cs	INSTANCE	2	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarClassement.cs	MESURE	2	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarClassement.cs	PREVENTION	2	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/LrarClassement.cs	PROCEDURE_COLLECTIVE	2	plan-30d57fd7 lot 3	

@@ -116,6 +116,7 @@ erDiagram
 | `RCS-007` | le non-inscrit : un dossier comme un autre, de genre `NonInscrit` ; le lien `rcs.Action.IdNonInscrit` | `NON_INSCRIT`, `TYPE_NON_INSCRIT` |
 | `RCS-008` | le dirigeant, le représentant d'une société dirigeante, la situation matrimoniale et le conjoint | `DIRIGEANT`, `DIRIGEANT_PP`, `DIRIGEANT_PM`, `REPRESENTANT_PM`, `SITUATION_MATRIMO`, `FONCTION_DIRIGEANT`, `TYPE_COLLEGIAL`, `CODE_REGIME_MAT`, `ENGAGE_STE` |
 | `RCS-009` | le bénéficiaire et ce qu'il détient, ses états passés, les divergences, les réponses du registre des bénéficiaires | `BENEFICIAIRE_EFFECTIF`, `BEN_EFFEC_MODAL_CTRL`, leurs `_HISTO`, `DIVERGENCE`, `DIVERGENCE_DETAIL`, `DIVERGENCE_REFERENCE`, `DIVERGENCE_TYPE_MOTIF`, `DIVERGENCE_LIGNE_RAPPORT`, `RBE_DATA` |
+| `DOC-001` | les pièces d'une divergence : première source de `doc.Piece`, la table de toutes les pièces | `DIVERGENCE_PJ` |
 
 **Qui est la même personne ?** Toujours la règle du § 3, jamais une ressemblance :
 
@@ -157,6 +158,10 @@ Le même dossier (neuf dirigeants, dont trois sociétés, et trois bénéficiair
 
 **Une saisie faite dans la base de développement ne suit pas.** L'import part de RIG v2 : la divergence n° 8, terminée à la main dans la V3 le 03/12/2026,
 est de nouveau à traiter ; les quatre dossiers créés à la main (§ 8) perdent leurs cinq dirigeants et leurs quatre bénéficiaires.
+
+**Un signalement dématérialisé se reconnaît à son origine**, `Signalement`. RIG v2 cherchait son message dans `DIVERGENCE_DEMAT` ; or il n'écrit cette origine qu'en
+recevant ce message (`BeDivergenceEdiEntrant.cs:741` et 1056 ; 288 pour 288 dans RIG_DEV). La V3 ne lit donc plus cette table. Le message lui-même va dans
+`edi.DepotDemat`, avec les autres dépôts reçus (lot 24).
 
 **Un point non éprouvé sur des données réelles.** RIG v2 gardait à part des compléments d'adresse (bâtiment, boîte postale) : 1 611 dans RIG_DEV
 (`modele-cible.md` § 3.3). L'import les remet dans l'adresse ; s'il y en a plusieurs différents, il s'arrête et le dit. La copie n'a aucun de ces cas.
