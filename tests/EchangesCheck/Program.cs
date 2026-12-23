@@ -57,6 +57,7 @@ if (args is ["--bodacc"]) { await BancBodacc.JouerAsync(racine, sourcesV2, Path.
 if (args is ["--plieuse"]) { await BancEnvoiLrar.JouerAsync(Exiger); return Fin(); }
 if (args is ["--lrar"]) { await BancLrar.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 // « --inpi » : la seule section INPI (lot 7 du plan-e9308773, Inpi.cs), pour la rejouer sans les autres.
+if (args is ["--judiciaire", "deposer", var ou, var base3]) { await BancJudiciaire.DeposerAsync(ou, base3, Exiger); return Fin(); }
 if (args is ["--judiciaire", ..]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1)); return Fin(); }   // lot 17 du plan-9ec7f16d
 if (args is ["--inpi"]) { await BancInpi.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 

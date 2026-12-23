@@ -32,6 +32,7 @@
     <Compile Include="JudiciaireAnnonces.cs" />
     <Compile Include="JudiciaireInterdits.cs" />
     <Compile Include="JudiciaireAcceptation.cs" />
+    <Compile Include="JudiciaireDepot.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
