@@ -132,6 +132,7 @@ public static class RetoursBodacc
     /// <summary>L'avis d'une annonce que le greffe n'a pas : la V2 le note tel quel, sans le préfixe de ses autres pannes (BodaccEdiEntrant.cs, 200-206).</summary>
     private sealed class AnnonceInconnue(string message) : Exception(message);
 
+    /// <summary>Une annonce publiée, et qui elle concerne : son dossier, ou le numéro RIG v2 de son non-inscrit ; Gestion : le numéro de gestion de l'un ou de l'autre.</summary>
     private sealed record Publiee(int IdAnnonce, int IdAction, int? Dossier, int? NonInscrit, string Gestion);
 
     /// <summary>IntegrerRig(greffe) : tous les avis reçus du greffe, puis leurs certificats, dans une transaction du greffe ; ensuite les flux sont notés.</summary>
@@ -220,12 +221,12 @@ public static class RetoursBodacc
         Publiee? publiee = null;
         var sansSiren = false;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) a.Id, a.IdDossier, a.IdNonInscrit, d.NumeroGestion, CASE WHEN d.Siren IS NULL OR d.EstSirenProvisoire = 1 THEN 1 ELSE 0 END AS SansSiren
-            FROM rcs.Action AS a LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE a.IdAnnonceBodacc = @id ORDER BY a.Id
+            SELECT TOP (1) a.Id, a.IdDossier, n.Id AS NonInscrit, ISNULL(n.Numero, d.NumeroGestion) AS NumeroGestion, CASE WHEN d.Siren IS NULL OR d.EstSirenProvisoire = 1 THEN 1 ELSE 0 END AS SansSiren
+            FROM rcs.Action AS a LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit WHERE a.IdAnnonceBodacc = @id ORDER BY a.Id
             """, ct, new SqlParameter("@id", id)))
             if (await r.ReadAsync(ct))
             {
-                publiee = new Publiee(id, r.GetInt32(0), r["IdDossier"] as int?, r["IdNonInscrit"] as int?, FormeLigne.Texte(r, "NumeroGestion"));
+                publiee = new Publiee(id, r.GetInt32(0), r["IdDossier"] as int?, r["NonInscrit"] as int?, FormeLigne.Texte(r, "NumeroGestion"));
                 sansSiren = r.GetInt32(4) == 1;
             }
         if (publiee?.Dossier is not null)
@@ -277,10 +278,8 @@ public static class RetoursBodacc
         foreach (var p in publiees)
         {
             var designation = (await SuitesSuppressionPcV2.DebiteurAsync(geste, p.NonInscrit is null ? p.Dossier : null, p.NonInscrit, ct)).Designation;
-            var gestion = p.NonInscrit is { } n ? Convert.ToString(await RelancesRsurv.Scalaire(geste, "SELECT NINSC_NUM_NON_INSCRIT FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = @n", ct,
-                new SqlParameter("@n", n)), CultureInfo.InvariantCulture) : p.Gestion;
             var adresse = await AdresseInitialeAsync(geste, p.IdAction, ct);
-            var demande = await DemandeAsync("BODCP", designation, p, gestion);
+            var demande = await DemandeAsync("BODCP", designation, p, p.Gestion);
             var destinataire = await DestinataireAsync(FluxEntrants.Couper(designation, 128)!, adresse);
             await LigneAsync(demande, "EFORMA1_1_IMP", 1, "signature", false, destinataire);
             await LigneAsync(demande, "ABODCP_1_IMP", 2, "sceau-et-signature", true, destinataire);

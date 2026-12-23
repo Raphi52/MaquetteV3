@@ -127,7 +127,24 @@ internal static class BancBanqueDeFrance
         var select = neuve.SourceV2 + " WHERE " + filtre;
         var noms = Regex.Matches(select[..select.LastIndexOf(" FROM dbo." + table, StringComparison.Ordinal)], @" AS (\w+)(?=, |$)").Select(m => m.Groups[1].Value).Where(colonnes.Contains).Distinct().ToList();
         if (!neuve.EstListe && colonnes.Contains("Id") && !noms.Contains("Id")) select = $"SELECT s.IdV2 AS Id, {string.Join(", ", noms.Select(n => "s." + n))} FROM ({select}) AS s";
-        await B.CopierSelection(source, v3, neuve.Cible, select);
+        if (await B.Scalaire(v3, $"SELECT OBJECT_ID('{neuve.Cible}', 'V')") is null) await B.CopierSelection(source, v3, neuve.Cible, select);
+        else
+        {
+            // Une vue (rcs.InscritMoral, rcs.NonInscrit...) ne s'ecrit pas : jeu.* du meme nom repartit la ligne (Communs/LiensDuJeu.cs). L'entreprise d'un dossier copie sans elle est posee vide.
+            var jeu = "jeu." + neuve.V3;
+            await B.Sql(v3, """
+                DECLARE @n TABLE (Id int);
+                INSERT INTO @n SELECT DISTINCT d.IdIdentite FROM rcs.Dossier AS d WHERE NOT EXISTS (SELECT 1 FROM rcs.Identite AS i WHERE i.Id = d.IdIdentite);
+                SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature) SELECT Id, N'Morale' FROM @n; SET IDENTITY_INSERT rcs.Personne OFF;
+                SET IDENTITY_INSERT rcs.Identite ON; INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante) SELECT Id, Id, 1 FROM @n; SET IDENTITY_INSERT rcs.Identite OFF;
+                """);
+            await LiensDuJeu.SuspendreAsync(v3);
+            var dites = (await B.Lignes(v3, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('{jeu}') AND NOT ('{neuve.V3}' = 'NonInscrit' AND name = 'IdIdentite')")).Select(l => (string)l[0]!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            await B.CopierSelection(source, v3, jeu, $"SELECT {string.Join(", ", noms.Where(n => dites.Contains(n) && !n.Contains("Capital", StringComparison.Ordinal)).Select(n => "s." + n))} FROM ({select}) AS s");
+        }
+        // Une action vise le dossier du non-inscrit, plus son numero de RIG v2.
+        if (neuve.Cible is "rcs.NonInscrit" or "rcs.Action")
+            await B.Sql(v3, "UPDATE a SET IdNonInscrit = n.IdDossier FROM rcs.Action AS a JOIN rcs.NonInscrit AS n ON n.Id = a.IdNonInscrit;");
     }
 
     internal static Task AdressesAsync(string source, string v3, string filtre) => B.CopierSelection(source, v3, "rcs.Adresse", $"""

@@ -66,12 +66,12 @@ public static partial class RetoursLrar
                 _ = Entier(e.Valeur, out var source);
                 if (e.Source == "DIVERGENCE") ids.Add(source);
                 else if (source == demande && action is { } a
-                         && await GedGreffe.ScalaireAsync(bg, tx, "SELECT TOP (1) DIVER_ID_DIVER FROM v2.DIVERGENCE WHERE DIVER_ID_ACTRC = @a ORDER BY DIVER_ID_DIVER", ct,
+                         && await GedGreffe.ScalaireAsync(bg, tx, "SELECT TOP (1) Id FROM rcs.Divergence WHERE IdAction = @a ORDER BY Id", ct,
                                                           new SqlParameter("@a", a)) is int id) ids.Add(id);
             }
             if (ids.Count != 1) throw new InvalidDataException($"Le pli porte {ids.Count} divergences : l'accusé ne se classe pas.");
             var divergence = ids.Single();
-            if (await GedGreffe.ScalaireAsync(bg, tx, "SELECT DIVER_ID_DSRCS FROM v2.DIVERGENCE WHERE DIVER_ID_DIVER = @d", ct, new SqlParameter("@d", divergence)) is not int duDossier)
+            if (await GedGreffe.ScalaireAsync(bg, tx, "SELECT IdDossier FROM rcs.Divergence WHERE Id = @d", ct, new SqlParameter("@d", divergence)) is not int duDossier)
                 throw new InvalidDataException($"Divergence {divergence} introuvable : l'accusé ne se classe pas.");
             var piece = await geste.InsererAsync("v2.DIVERGENCE_PJ", "DIVPJ_ID_DIVPJ", new Dictionary<string, object?>
             {

@@ -247,10 +247,10 @@ public static partial class TransmissionsInfogreffe
     {
         var l = await LigneAsync(cn, """
             SELECT TOP (1) a.Ordre, a.TypeActe, p.Libelle, p.CodeInfogreffe, a.GuidDocument, a.NombrePages, a.EmpreinteMd5, a.NumeroInfogreffe, d.NumeroDepot, d.DateDepot,
-                   c.EstComptesAnnuels, d.EstConfidentiel, d.EstResultatConfidentiel, d.EstPresentationSimplifiee, e.DateCloture, r.Id AS IdAction, s.NumeroGestion, n.NINSC_NUM_NON_INSCRIT AS NonInscrit
+                   c.EstComptesAnnuels, d.EstConfidentiel, d.EstResultatConfidentiel, d.EstPresentationSimplifiee, e.DateCloture, r.Id AS IdAction, s.NumeroGestion, n.Numero AS NonInscrit
             FROM rcs.ActeDepose AS a JOIN rcs.Depot AS d ON d.Id = a.IdDepot
             LEFT JOIN rcs.CategorieDepot AS c ON c.Code = d.CategorieDepot LEFT JOIN rcs.TypeActe AS p ON p.Code = a.TypeActe LEFT JOIN rcs.Exercice AS e ON e.Id = d.IdExercice
-            LEFT JOIN rcs.Action AS r ON r.IdDepot = d.Id LEFT JOIN rcs.Dossier AS s ON s.Id = r.IdDossier LEFT JOIN v2.NON_INSCRIT AS n ON n.NINSC_ID_NINSC = r.IdNonInscrit
+            LEFT JOIN rcs.Action AS r ON r.IdDepot = d.Id LEFT JOIN rcs.Dossier AS s ON s.Id = r.IdDossier LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = r.IdNonInscrit
             WHERE a.Id = @id ORDER BY r.Id
             """, id, ct) ?? throw new InvalidOperationException("l'acte déposé est introuvable");
         var (numero, piece, libelle, le2) = (l.Texte("NumeroDepot"), l.Texte("TypeActe"), l.Texte("Libelle"), l.Date("DateDepot") ?? throw new InvalidOperationException("le dépôt n'a pas de date"));

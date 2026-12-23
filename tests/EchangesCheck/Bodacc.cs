@@ -1459,7 +1459,7 @@ internal static class BancBodacc
         await using var r = await cmd.ExecuteReaderAsync();
         await using var cnCible = new SqlConnection(cible);
         await cnCible.OpenAsync();
-        using var copie = new SqlBulkCopy(cnCible, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls, null) { DestinationTableName = tableCible, BulkCopyTimeout = 300 };
+        using var copie = new SqlBulkCopy(cnCible, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls | (tableCible.StartsWith("jeu.", StringComparison.Ordinal) ? SqlBulkCopyOptions.FireTriggers : 0), null) { DestinationTableName = tableCible, BulkCopyTimeout = 300 };
         for (var i = 0; i < r.FieldCount; i++) copie.ColumnMappings.Add(i, r.GetName(i));
         await copie.WriteToServerAsync(r);
     }

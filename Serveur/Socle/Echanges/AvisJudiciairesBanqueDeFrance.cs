@@ -230,23 +230,22 @@ public static class AvisJudiciairesBanqueDeFrance
     private static async Task<Personne> PersonneAsync(SqlConnection cn, SqlTransaction tx, string pc, CancellationToken ct)
     {
         var l = await LireAsync(cn, tx, """
-            SELECT TOP (1) pm.INSPM_ID_INSPM AS Morale, pm.INSPM_DENOMINATION_USAGE AS DenominationMorale, pp.INSPP_ID_INSPP AS Physique, n.NINSC_ID_NINSC AS NonInscrit,
-                   n.NINSC_DENOMINATION AS DenominationNonInscrit, x.*, a.Id AS Adresse, a.NumeroVoie, a.NomVoie, a.CodePostal, a.Localite, a.CodeInsee,
+            SELECT TOP (1) pm.IdInscrit AS Morale, pm.Denomination AS DenominationMorale, pp.IdInscrit AS Physique, n.Id AS NonInscrit,
+                   n.Denomination AS DenominationNonInscrit, x.*, a.Id AS Adresse, a.NumeroVoie, a.NomVoie, a.CodePostal, a.Localite, a.CodeInsee,
                    v.Libelle AS TypeVoie, pn.CodeDeuxLettres AS PaysNaissance, pa.CodeDeuxLettres AS PaysAdresse, pa.Code AS PaysAdresseConnu
             FROM v2.PROCEDURE_COLLECTIVE AS p
             LEFT JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS
-            LEFT JOIN v2.INSCRIT_PM AS pm ON pm.INSPM_ID_DSRCS = d.Id
-            LEFT JOIN v2.INSCRIT_PP AS pp ON pp.INSPP_ID_DSRCS = d.Id
-            LEFT JOIN v2.NON_INSCRIT AS n ON n.NINSC_ID_NINSC = p.PRCLL_ID_NINSC
-            LEFT JOIN v2.ETABLISSEMENT AS et ON et.ETBLS_ID_NINSC = n.NINSC_ID_NINSC
-            OUTER APPLY (SELECT pp.INSPP_PATRONYME AS Patronyme, pp.INSPP_PRENOMS_ETAT_CIVIL AS Prenoms, pp.INSPP_NOM_USAGE AS NomUsage, pp.INSPP_CIVILITE AS Civilite,
-                                pp.INSPP_DATE_NAISSANCE AS NeLe, pp.INSPP_DATE_NAISSANCE_NC AS NeVers, pp.INSPP_PAYS AS Pays, pp.INSPP_LIEU_NAISSANCE AS Lieu,
-                                pp.INSPP_DEPARTEMENT_NAISS AS Departement, pp.INSPP_ARROND_NAISSANCE AS Arrondissement, pp.INSPP_ID_ADRBS AS IdAdresse
-                         WHERE pp.INSPP_ID_INSPP IS NOT NULL
+            LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = d.Id
+            LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = d.Id
+            LEFT JOIN rcs.NonInscrit AS n ON n.Id = p.PRCLL_ID_NINSC
+            LEFT JOIN v2.ETABLISSEMENT AS et ON et.ETBLS_ID_NINSC = n.Id
+            OUTER APPLY (SELECT pp.Patronyme, pp.Prenoms, pp.NomUsage, pp.Civilite, pp.DateNaissance AS NeLe, pp.NaissanceNonControlee AS NeVers, pp.PaysNaissance AS Pays,
+                                pp.LieuNaissance AS Lieu, pp.DepartementNaissance AS Departement, pp.ArrondissementNaissance AS Arrondissement, pp.IdAdresseDomicile AS IdAdresse
+                         WHERE pp.IdDossier IS NOT NULL
                          UNION ALL
-                         SELECT n.NINSC_PATRONYME, n.NINSC_PRENOMS, n.NINSC_NOM_USAGE, n.NINSC_CIVILITE, n.NINSC_DATE_NAISSANCE, n.NINSC_DATE_NAISSANCE_NC, n.NINSC_PAYS,
-                                n.NINSC_LIEU_NAISSANCE, n.NINSC_DEPARTEMENT_NAISS, n.NINSC_ARROND_NAISSANCE, et.ETBLS_ID_ADRBS
-                         WHERE pp.INSPP_ID_INSPP IS NULL) AS x
+                         SELECT n.Patronyme, n.Prenoms, n.NomUsage, n.Civilite, n.DateNaissance, n.NaissanceNonControlee, n.PaysNaissance, n.LieuNaissance,
+                                n.DepartementNaissance, n.ArrondissementNaissance, et.ETBLS_ID_ADRBS
+                         WHERE pp.IdDossier IS NULL) AS x
             LEFT JOIN rcs.Adresse AS a ON a.Id = x.IdAdresse
             LEFT JOIN ref.TypeVoie AS v ON v.Code = a.TypeVoie
             LEFT JOIN ref.Pays AS pn ON pn.Code = x.Pays
