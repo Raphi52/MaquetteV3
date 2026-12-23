@@ -45,7 +45,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// </summary>
 public static class LecturePiecesDossier
 {
-    private const string RequeteDossier = "SELECT TOP (1) s.Id, s.IdIdentite FROM rcs.Dossier AS s WHERE s.NumeroGestion = @numero ORDER BY s.Id DESC";
+    private const string RequeteDossier = "SELECT TOP (1) s.Id, s.IdIdentite FROM rcs.Dossier AS s WHERE s.Genre = 'Rcs' AND s.NumeroGestion = @numero ORDER BY s.Id DESC";
 
     private const string RequeteDepots = """
         SELECT p.Id AS DPTRC_ID_DPTRC, a.Id AS IdAction, p.NumeroDepot AS DPTRC_NUM_DEPOT, p.DateDepot AS DPTRC_DATE, UPPER(p.CategorieDepot) AS Categorie, p.IdExercice AS DPTRC_ID_EXRCC,

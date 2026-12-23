@@ -475,7 +475,8 @@ Exiger(parGreffe.Keys.Order().SequenceEqual([Greffe, GreffeAutre, GreffeMuet]) &
     "EXP-013 CA01 : un passage du serveur compte les alertes de chaque greffe du catalogue dont la base V3 existe et les garde ; la base muette est notee et "
     + $"n'arrete pas les autres ; le greffe sans base V3 n'est pas compte ({string.Join(", ", passage.Select(p => $"{p.Greffe} {p.Comptees}/{p.SansCompte}{(p.Erreur is null ? "" : " panne")}"))})");
 var servis = (await http.GetFromJsonAsync<AlertesLues>(RoutesEcransMain.Pour(RoutesAlertes.Alertes, GreffeAutre), json))!;
-int[] registre = [185, 190, 212, 213];   // elles ne lisent que le registre (rcs.*, lot 18) : ses tables existent dans toute base V3, vides ici, donc zero et non « sans compte »
+// Elles ne lisent que le registre (rcs.*, lots 18 et 26) : ses tables existent dans toute base V3, vides ici, donc zero et non « sans compte ».
+int[] registre = [55, 165, 185, 190, 212, 213, 223];
 Exiger(servis.Comptes.Single(c => c.Code == 36).Nombre == 2 && servis.Comptes.Single(c => c.Code == 38).Nombre == 1
        && registre.All(code => servis.Comptes.Single(c => c.Code == code).Nombre == 0)
        && servis.Comptes.Where(c => c.Code is not (36 or 38) && !registre.Contains(c.Code)).All(c => c.Nombre is null) && servis.CalculesLe is not null,

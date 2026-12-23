@@ -178,9 +178,8 @@ internal static class CasierEvenementPcV2
             """, ct, new SqlParameter("@pc", idPc)))
             if (await r.ReadAsync(ct)) (entreprise, dossier, nonInscrit) = (r[0] as int?, r["Dossier"] as int?, r["NonInscrit"] as int?);
         if (entreprise is null) return propose;
-        var colPp = await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PP", ct);
-        var inscritPp = dossier is { } d && colPp.Contains("INSPP_ID_DSRCS")
-            && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.INSCRIT_PP WHERE INSPP_ID_DSRCS = @d", ct, new SqlParameter("@d", d)) is int n && n > 0;
+        var inscritPp = dossier is { } d
+            && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM rcs.InscritPhysique WHERE IdDossier = @d", ct, new SqlParameter("@d", d)) is int n && n > 0;
         if (!inscritPp && nonInscrit is null) return propose;
 
         // Le premier casier d'une action RCS d'un dossier de l'entreprise (:186-193), recopié par RecopierFromCasier (:294-325).
@@ -196,7 +195,7 @@ internal static class CasierEvenementPcV2
                 SELECT TOP (1) {string.Join(", ", lues.Select(c => "c." + c))}
                 FROM rcs.Dossier AS d JOIN rcs.Action AS a ON a.IdDossier = d.Id
                 JOIN v2.CASIER_JUDICIAIRE AS c ON c.CSRJD_ID_ACTRC = a.Id
-                WHERE d.IdIdentite = @e ORDER BY c.CSRJD_ID_CSRJD
+                WHERE d.IdIdentite = @e AND d.Genre = 'Rcs' ORDER BY c.CSRJD_ID_CSRJD
                 """, ct, new SqlParameter("@e", entreprise));
             if (await r.ReadAsync(ct))
             {
@@ -209,21 +208,19 @@ internal static class CasierEvenementPcV2
             && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc", ct, new SqlParameter("@pc", idPc)) is int autres && autres > 0)
             return propose;
         // L'inscrit PP du dossier RCS (:199-219), sinon le non-inscrit (:220-236).
-        var (table, prefixe, cle, valeurCle, prenoms) = dossier is not null && inscritPp
-            ? ("v2.INSCRIT_PP", "INSPP", "INSPP_ID_DSRCS", dossier.Value, "INSPP_PRENOMS_ETAT_CIVIL")
-            : dossier is null && nonInscrit is { } ni ? ("v2.NON_INSCRIT", "NINSC", "NINSC_ID_NINSC", ni, "NINSC_PRENOMS") : (null!, "", "", 0, "");
+        var (table, cle, valeurCle) = dossier is not null && inscritPp ? ("rcs.InscritPhysique", "IdDossier", dossier.Value)
+            : dossier is null && nonInscrit is { } ni ? ("rcs.NonInscrit", "Id", ni) : (null!, "", 0);
         if (table is null) return propose;
         var col = await EditionsV2.ColonnesAsync(geste, table, ct);
         var correspondance = new (string Source, string Cible)[]
         {
-            ($"{prefixe}_PATRONYME", "CSRJD_PATRONYME"), ($"{prefixe}_NOM_USAGE", "CSRJD_NOM_USAGE"), (prenoms, "CSRJD_PRENOMS_ETAT_CIVIL"),
-            ($"{prefixe}_DATE_NAISSANCE", "CSRJD_DATE_NAISSANCE"), ($"{prefixe}_DATE_NAISSANCE_NC", "CSRJD_DATE_NAISSANCE_NC"),
-            ($"{prefixe}_LIEU_NAISSANCE", "CSRJD_LIEU_NAISSANCE"), ($"{prefixe}_DEPARTEMENT_NAISS", "CSRJD_DEPARTEMENT_NAISS"),
-            ($"{prefixe}_ARROND_NAISSANCE", "CSRJD_ARROND_NAISSANCE"), ($"{prefixe}_PAYS", "CSRJD_PAYS"), ($"{prefixe}_NATIONALITE", "CSRJD_NATIONALITE"),
-            ($"{prefixe}_ID_ADRBS", "CSRJD_ID_ADRBS"),
+            ("Patronyme", "CSRJD_PATRONYME"), ("NomUsage", "CSRJD_NOM_USAGE"), ("Prenoms", "CSRJD_PRENOMS_ETAT_CIVIL"), ("DateNaissance", "CSRJD_DATE_NAISSANCE"),
+            ("NaissanceNonControlee", "CSRJD_DATE_NAISSANCE_NC"), ("LieuNaissance", "CSRJD_LIEU_NAISSANCE"), ("DepartementNaissance", "CSRJD_DEPARTEMENT_NAISS"),
+            ("ArrondissementNaissance", "CSRJD_ARROND_NAISSANCE"), ("PaysNaissance", "CSRJD_PAYS"), ("Nationalite", "CSRJD_NATIONALITE"),
+            (cle == "IdDossier" ? "IdAdresseDomicile" : "IdAdresse", "CSRJD_ID_ADRBS"),
         }.Where(c => col.Contains(c.Source)).ToList();
-        var sexe = col.Contains($"{prefixe}_CIVILITE") && (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EstSexeMasculin")
-            ? $"(SELECT TOP (1) CASE WHEN cv.EstSexeMasculin = 1 THEN 'M' WHEN cv.EstSexeFeminin = 1 THEN 'F' END FROM ref.Civilite AS cv WHERE cv.Code = x.{prefixe}_CIVILITE)"
+        var sexe = col.Contains("Civilite") && (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EstSexeMasculin")
+            ? $"(SELECT TOP (1) CASE WHEN cv.EstSexeMasculin = 1 THEN 'M' WHEN cv.EstSexeFeminin = 1 THEN 'F' END FROM ref.Civilite AS cv WHERE cv.Code = x.Civilite)"
             : "CAST(NULL AS varchar(1))";
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) {string.Join(", ", correspondance.Select(c => $"x.{c.Source}").Append($"{sexe} AS Sexe"))}

@@ -47,7 +47,7 @@ public static class PropositionsCommandesWeb
 
     /// <summary>Les dossiers RCS et, quand la base en porte, les non-inscrits.</summary>
     private static string Fiches(bool nonInscrits) => $"""
-        FROM ({Lues(0, "rcs.Dossier", "e.IdAdresse")}{(nonInscrits ? " UNION ALL " + Lues(1, LectureEntreprisesRequi.FicheNonInscrit, "s.IdAdresse") : "")}) AS d
+        FROM ({Lues(0, "(SELECT * FROM rcs.Dossier WHERE Genre = 'Rcs')", "e.IdAdresse")}{(nonInscrits ? " UNION ALL " + Lues(1, LectureEntreprisesRequi.FicheNonInscrit, "s.IdAdresse") : "")}) AS d
         CROSS APPLY (SELECT ' ' + d.Designation {SansAccent} AS Nom) AS n
         """;
 

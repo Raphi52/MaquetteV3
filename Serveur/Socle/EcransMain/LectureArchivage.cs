@@ -48,7 +48,7 @@ public static class LectureArchivage
         SELECT TOP (@plafond) d.Id, d.NumeroGestion, d.TypeRcs, d.DateRadiation, e.Denomination, e.Prenom, COUNT(*) OVER () AS Total
         FROM rcs.Dossier AS d
         LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
-        WHERE
+        WHERE d.Genre = 'Rcs' AND
         """;
 
     private const string Ordre = "\nORDER BY d.DateRadiation, d.NumeroGestion";

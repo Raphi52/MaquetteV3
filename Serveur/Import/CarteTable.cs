@@ -69,19 +69,30 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     /// </summary>
     public string ColonnesSousNomsV2(string alias)
         => string.Join(", ", (Colonnes.Any(c => c.V2 == CleV2) ? [] : new[] { $"{alias}.IdV2 AS [{CleV2}]" })
-                             .Concat(Colonnes.Where(c => Conversions.GetValueOrDefault(c.V2) is not { EstCodeVise: true }).Select(c => $"{alias}.{c.V3} AS [{c.V2}]")));
+                             .Concat(Colonnes.Where(c => !Rendues.ContainsKey(c.V2) && Conversions.GetValueOrDefault(c.V2) is not { EstCodeVise: true }).Select(c => $"{alias}.{c.V3} AS [{c.V2}]"))
+                             .Concat(Rendues.Select(r => $"{r.Value.Replace("f.", alias + ".", StringComparison.Ordinal)} AS [{r.Key}]")));
 
     /// <summary>Le nom neuf de chaque colonne V2 reprise.</summary>
     public Dictionary<string, string> NomsV3 => Colonnes.ToDictionary(c => c.V2, c => c.V3, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Ceux que la fiche peut corriger la ou elle les lit : une colonne <see cref="Rendues"/> par une expression se corrige sur la ligne qui la porte.</summary>
+    public Dictionary<string, string> NomsCorrigeables => Colonnes.Where(c => !Rendues.ContainsKey(c.V2)).ToDictionary(c => c.V2, c => c.V3, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>La table commune qui rend la table neuve sous son nom et ses colonnes V2 : « CIVILITE AS (SELECT f.Code AS [R_CIVILITE_VALEUR],
     /// ... FROM ref.Civilite AS f) ». Pour un texte SQL de RIG v2 range en donnee (requete metier, requete de surveillance) : il garde ses noms,
     /// la table neuve est lue.</summary>
-    public string TableCommuneV2 => $"{V2} AS (SELECT {string.Join(", ", Rendues.Select(r => $"{r.Value} AS [{r.Key}]").Prepend(ColonnesSousNomsV2("f")))} FROM {Cible} AS f)";
+    public string TableCommuneV2 => $"{V2} AS (SELECT {ColonnesSousNomsV2("f")} FROM {Cible} AS f{(Filtre is null ? "" : " WHERE " + FiltreSur("f"))})";
 
-    /// <summary>Les colonnes V2 qui n'ont plus de colonne neuve, mais qu'un SQL de RIG v2 range en donnee lit encore : l'expression qui les rend (« f » : la table
+    /// <summary>Les colonnes V2 qui n'ont plus de colonne neuve a elles, mais que la fiche ou un SQL de RIG v2 range en donnee lit encore : l'expression qui les rend (« f » : la table
     /// neuve). « EXRCC_ID_CHPSL », le numero des chiffres d'un exercice : les chiffres sont sur sa ligne, il est le sien.</summary>
     public Dictionary<string, string> Rendues { get; init; } = [];
+
+    /// <summary>Les lignes de la table neuve qui viennent de cette table V2 (« f » : la table neuve), quand elle en reunit d'autres : « f.Genre = N'Rcs' » (un dossier du
+    /// registre, pas un non-inscrit), « f.EstCapitalVariable IS NOT NULL » (une societe qui avait une ligne CAPITAL). Null : toutes.</summary>
+    public string? Filtre { get; init; }
+
+    /// <summary><see cref="Filtre"/>, la table neuve lue sous <paramref name="alias"/> ; « 1 = 1 » sans filtre.</summary>
+    public string FiltreSur(string alias) => Filtre?.Replace("f.", alias + ".", StringComparison.Ordinal) ?? "1 = 1";
 
     /// <summary>La table V2 sous les noms V3 : chaque colonne V2 sous son nom V3, la cle sous IdV2 (la source de l'import, et ce que lit
     /// une requete ecrite pour la V3 quand elle part dans une base RIG v2 elle-meme : DossierDca.Sql).</summary>
@@ -118,8 +129,9 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
 public static class ModeleNeuf
 {
     /// <summary>Les tables neuves des domaines migres : referentiels (ref, lot 4), diligences et relances du RCS (rcs, lot 5), audiences et
-    /// roles (pcol, lot 6), registre (rcs, lot 18).</summary>
-    public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables, .. Registre.Tables];
+    /// roles (pcol, lot 6), registre (rcs, lot 18), inscrits et
+    /// dirigeants, beneficiaires et divergences (rcs, lot 26 : des VUES, <see cref="Inscrits"/>, <see cref="Dirigeants"/>, <see cref="Beneficiaires"/>).</summary>
+    public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables, .. Registre.Tables, .. Inscrits.Tables, .. Dirigeants.Tables, .. Beneficiaires.Tables];
 
     /// <summary>La table neuve d'une table V2 (casse ignoree) ; null si elle n'est pas encore au modele neuf.</summary>
     public static CarteTable? DeV2(string tableV2) => Tables.FirstOrDefault(t => string.Equals(t.V2, tableV2, StringComparison.OrdinalIgnoreCase));

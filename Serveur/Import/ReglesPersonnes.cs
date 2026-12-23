@@ -80,7 +80,7 @@ public sealed class ReglesPersonnes : IReglesImport
     private static Conversion Complete(string quoi) => new("completee par SOUS_ADRESSE_X quand l'adresse ne l'a pas", $"COALESCE(NULLIF({{0}}, ''), cpl.{quoi})") { Vides = "{0} = ''" };
 
     /// <summary>La colonne qui visait un complement a part : reprise dans l'adresse, sauf si l'adresse en a plusieurs differents.</summary>
-    private static ColonneEcartee SousAdresse(string colonne, string adresse) => new(colonne, "son complement est remis dans l'adresse (rcs.Adresse)",
+    internal static ColonneEcartee SousAdresse(string colonne, string adresse) => new(colonne, "son complement est remis dans l'adresse (rcs.Adresse)",
         $"{adresse} IS NULL OR {adresse} NOT IN (SELECT k.Adr FROM ({Complements}) AS k GROUP BY k.Adr HAVING COUNT(DISTINCT k.Suite) > 1 OR COUNT(DISTINCT k.Bp) > 1 OR COUNT(DISTINCT k.Cdx) > 1)");
 
     /// <summary>Un SIREN de neuf chiffres dont la cle de controle est juste (un chiffre sur deux double, somme multiple de dix).</summary>
@@ -91,7 +91,7 @@ public sealed class ReglesPersonnes : IReglesImport
     private static string NatureDe(string alias) => $"CASE WHEN {alias}ENTRP_CIVILITE = 'PM' THEN N'Morale' ELSE N'Physique' END";
 
     /// <summary>(Siren, Id) : la fiche ENTREPRISE qui donne sa personne a chaque SIREN valide.</summary>
-    private static readonly string Elues =
+    internal static readonly string Elues =
         "SELECT s.Siren, MIN(s.Poids) % 1000000000 AS Id FROM (SELECT ENTRP_SIREN AS Siren, CAST(ENTRP_ID_RPRTR AS bigint) + " +
         $"CASE WHEN EXISTS (SELECT 1 FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_RPRTR = ENTRP_ID_RPRTR) THEN 0 ELSE 1000000000 END + {EnPlace.Rang("rcs.Personne", "ENTREPRISE", "ENTRP_ID_RPRTR", 2_000_000_000)} AS Poids " +
         $"FROM dbo.ENTREPRISE WHERE {Valide("ENTRP_SIREN")}) AS s GROUP BY s.Siren";
@@ -100,6 +100,26 @@ public sealed class ReglesPersonnes : IReglesImport
         $"SELECT e.ENTRP_ID_RPRTR AS IdReunie, g.ENTRP_ID_RPRTR AS IdGardee FROM dbo.ENTREPRISE AS e JOIN ({Elues}) AS c ON c.Siren = e.ENTRP_SIREN JOIN dbo.ENTREPRISE AS g ON g.ENTRP_ID_RPRTR = c.Id " +
         $"WHERE e.ENTRP_ID_RPRTR <> g.ENTRP_ID_RPRTR AND {NatureDe("e.")} = {NatureDe("g.")} AND (UPPER(LTRIM(RTRIM(e.ENTRP_DESIGNATION))) = UPPER(LTRIM(RTRIM(g.ENTRP_DESIGNATION))) " +
         "OR e.ENTRP_DATE_NAISSANCE = g.ENTRP_DATE_NAISSANCE)", "le meme SIREN valide, et le meme nom ou la meme date de naissance");
+
+    /// <summary>La fiche ENTREPRISE qui porte la personne de la fiche <paramref name="fiche"/> (elle-meme, ou celle a laquelle elle est reunie) ; a employer avec
+    /// <see cref="JointurePersonne"/>.</summary>
+    internal static string PersonneDe(string fiche) => $"COALESCE(mpr.IdGardee, {fiche})";
+
+    internal static string JointurePersonne(string fiche) => $"LEFT JOIN ({MemeSiren.SourceV2}) AS mpr ON mpr.IdReunie = {fiche}";
+
+    /// <summary>Une regle ecrite depuis sa seule carte : la source, le compte des lignes et le controle de chaque lien en sont tires.</summary>
+    /// <param name="etiquette">La source, quand la table neuve en a plusieurs (sa colonne TableV2) ; null : une seule.</param>
+    /// <param name="liens">(colonne neuve, source des lignes visees quand la table visee en a plusieurs).</param>
+    internal static TableImport Regle(string cible, string? etiquette, OrigineV2 origine, params (string V3, string? Visee)[] liens)
+    {
+        string Expression(string v3) => origine.Colonnes.Single(c => c.V3 == v3) is var c && c.Conversion is { } k ? k.Sql(c.V2) : c.V2;
+        return new TableImport(cible, $"SELECT {origine.ExpressionCle} AS IdV2, {Colonnes(origine.Colonnes)} FROM {origine.De} WHERE {origine.Ecrites}",
+                               $"SELECT COUNT(*) FROM {origine.De} WHERE {origine.Ecrites}")
+        {
+            TableV2 = etiquette, Origine = origine,
+            Liens = [.. liens.Select(l => new LienImport(l.V3, $"SELECT {origine.ExpressionCle}, {Expression(l.V3)} FROM {origine.De} WHERE {origine.Ecrites}") { TableV2Visee = l.Visee })],
+        };
+    }
 
     private static string Colonnes(IEnumerable<ColonneReprise> colonnes) => string.Join(", ", colonnes.Select(c => $"{c.Conversion?.Sql(c.V2) ?? c.V2} AS {c.V3}"));
 

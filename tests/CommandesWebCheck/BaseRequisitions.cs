@@ -165,7 +165,7 @@ internal static partial class BancRequisitions
             WHERE s.TypeRcs NOT IN ('I1', 'I2', 'AC') AND s.DateRadiation IS NULL AND e.IdAdresse IS NOT NULL AND e.Denomination <> '' ORDER BY s.Id
             """);
         var nonInscrits = await Ids("""
-            SELECT TOP (2) n.NINSC_ID_NINSC FROM v2.NON_INSCRIT AS n JOIN rcs.Identite AS e ON e.Id = n.NINSC_ID_RPRTR WHERE e.IdAdresse IS NOT NULL ORDER BY n.NINSC_ID_NINSC
+            SELECT TOP (2) n.Id FROM rcs.NonInscrit AS n JOIN rcs.Identite AS e ON e.Id = n.IdIdentite WHERE e.IdAdresse IS NOT NULL ORDER BY n.Id
             """);
         const string Client = """
             SELECT TOP (1) c.Id FROM rec.Client AS c JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id AND ca.ParDefaut = 1 JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse

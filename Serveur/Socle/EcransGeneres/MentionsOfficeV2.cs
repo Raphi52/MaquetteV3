@@ -242,14 +242,14 @@ internal static partial class MentionsOfficeV2
         }
         else if (nonInscrit is { } n)
         {
-            var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct);
-            var entreprise = colonnes.Contains("NINSC_ID_RPRTR")
-                ? "(SELECT TOP (1) RTRIM(e.SirenDeclare) FROM rcs.Identite AS e WHERE e.Id = ni.NINSC_ID_RPRTR)" : "''";
-            if (colonnes.Contains("NINSC_NUM_SIREN"))
+            var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.NonInscrit", ct);
+            var entreprise = colonnes.Contains("IdIdentite")
+                ? "(SELECT TOP (1) RTRIM(e.SirenDeclare) FROM rcs.Identite AS e WHERE e.Id = ni.IdIdentite)" : "''";
+            if (colonnes.Contains("Siren"))
             {
                 await using var r = await geste.LireAsync($"""
-                    SELECT ISNULL(RTRIM(ni.NINSC_NUM_SIREN), '') AS Siren, ISNULL({entreprise}, '') AS SirenEntreprise
-                    FROM v2.NON_INSCRIT AS ni WHERE ni.NINSC_ID_NINSC = @n
+                    SELECT ISNULL(RTRIM(ni.Siren), '') AS Siren, ISNULL({entreprise}, '') AS SirenEntreprise
+                    FROM rcs.NonInscrit AS ni WHERE ni.Id = @n
                     """, ct, new SqlParameter("@n", n));
                 if (await r.ReadAsync(ct)) siren = FormeLigne.Texte(r, "Siren") is { Length: > 0 } s ? s : FormeLigne.Texte(r, "SirenEntreprise");
             }
@@ -344,12 +344,12 @@ internal static partial class MentionsOfficeV2
     private static async Task<bool> EiAsync(GesteEnCours geste, int? dossier, int? nonInscrit, CancellationToken ct)
     {
         // « dossierRCS?.IsPP == true || nonInscrit?.IsPP == true » : un dossier non PP laisse le non-inscrit decider.
-        if (dossier is { } d && (await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PP", ct)).Contains("INSPP_ID_DSRCS")
-            && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.INSCRIT_PP WHERE INSPP_ID_DSRCS = @d", ct, new SqlParameter("@d", d)) is int pp && pp > 0)
+        if (dossier is { } d && (await EditionsV2.ColonnesAsync(geste, "rcs.InscritPhysique", ct)).Contains("IdDossier")
+            && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM rcs.InscritPhysique WHERE IdDossier = @d", ct, new SqlParameter("@d", d)) is int pp && pp > 0)
             return true;
-        if (nonInscrit is { } n && (await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct)).Contains("NINSC_PM"))
+        if (nonInscrit is { } n && (await EditionsV2.ColonnesAsync(geste, "rcs.NonInscrit", ct)).Contains("EstMorale"))
         {
-            await using var r = await geste.LireAsync("SELECT CONVERT(bit, ISNULL(NINSC_PM, 0)) FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = @n", ct, new SqlParameter("@n", n));
+            await using var r = await geste.LireAsync("SELECT CONVERT(bit, ISNULL(EstMorale, 0)) FROM rcs.NonInscrit WHERE Id = @n", ct, new SqlParameter("@n", n));
             return await r.ReadAsync(ct) && !r.GetBoolean(0);
         }
         return false;
@@ -884,13 +884,13 @@ internal static partial class MentionsOfficeV2
                     gestion = FormeLigne.Texte(r, "NumeroGestion").Trim();
                     if (siren.Length == 0) siren = FormeLigne.Texte(r, "Siren").Trim();
                 }
-            if ((await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct)).Contains("INSPM_ID_DSRCS"))
-                await using (var r = await geste.LireAsync("SELECT TOP (1) INSPM_DENOMINATION_USAGE FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @d ORDER BY INSPM_ID_INSPM", ct,
+            if ((await EditionsV2.ColonnesAsync(geste, "rcs.InscritMoral", ct)).Contains("IdDossier"))
+                await using (var r = await geste.LireAsync("SELECT TOP (1) Denomination AS INSPM_DENOMINATION_USAGE FROM rcs.InscritMoral WHERE IdDossier = @d ORDER BY IdInscrit", ct,
                                  new SqlParameter("@d", d)))
                     if (await r.ReadAsync(ct)) (type, denomination) = ("M", FormeLigne.Texte(r, "INSPM_DENOMINATION_USAGE"));
-            if (type.Length == 0 && (await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PP", ct)).Contains("INSPP_ID_DSRCS"))
+            if (type.Length == 0 && (await EditionsV2.ColonnesAsync(geste, "rcs.InscritPhysique", ct)).Contains("IdDossier"))
                 await using (var r = await geste.LireAsync("""
-                    SELECT TOP (1) INSPP_CIVILITE, INSPP_NOM_USAGE, INSPP_PATRONYME, INSPP_PRENOMS_ETAT_CIVIL FROM v2.INSCRIT_PP WHERE INSPP_ID_DSRCS = @d ORDER BY INSPP_ID_INSPP
+                    SELECT TOP (1) Civilite AS INSPP_CIVILITE, NomUsage AS INSPP_NOM_USAGE, Patronyme AS INSPP_PATRONYME, Prenoms AS INSPP_PRENOMS_ETAT_CIVIL FROM rcs.InscritPhysique WHERE IdDossier = @d ORDER BY IdInscrit
                     """, ct, new SqlParameter("@d", d)))
                     if (await r.ReadAsync(ct))
                     {
@@ -902,17 +902,17 @@ internal static partial class MentionsOfficeV2
         else if (nonInscrit is { } n)
         {
             type = "F";
-            var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct);
+            var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.NonInscrit", ct);
             string N(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
             await using var r = await geste.LireAsync($"""
-                SELECT {N("NINSC_NUM_SIREN")}, {N("NINSC_DENOMINATION")}, {N("NINSC_CIVILITE")}, {N("NINSC_NOM_USAGE")}, {N("NINSC_PATRONYME")}, {N("NINSC_PRENOMS")}
-                FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = @n
+                SELECT {N("Siren")}, {N("Denomination")}, {N("Civilite")}, {N("NomUsage")}, {N("Patronyme")}, {N("Prenoms")}
+                FROM rcs.NonInscrit WHERE Id = @n
                 """, ct, new SqlParameter("@n", n));
             if (await r.ReadAsync(ct))
             {
-                if (siren.Length == 0) siren = FormeLigne.Texte(r, "NINSC_NUM_SIREN").Trim();
-                denomination = FormeLigne.Texte(r, "NINSC_DENOMINATION") is { Length: > 0 } den ? den
-                    : NomPersonne(FormeLigne.Texte(r, "NINSC_CIVILITE"), FormeLigne.Texte(r, "NINSC_NOM_USAGE"), FormeLigne.Texte(r, "NINSC_PATRONYME"), FormeLigne.Texte(r, "NINSC_PRENOMS"));
+                if (siren.Length == 0) siren = FormeLigne.Texte(r, "Siren").Trim();
+                denomination = FormeLigne.Texte(r, "Denomination") is { Length: > 0 } den ? den
+                    : NomPersonne(FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "NomUsage"), FormeLigne.Texte(r, "Patronyme"), FormeLigne.Texte(r, "Prenoms"));
             }
         }
         if (denomination.Length > 0) denomination = "\r\nDénomination de l'entreprise : " + denomination;

@@ -166,8 +166,6 @@ await Sql("""
         DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
     CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL, DMTDCA_ORIGINE varchar(10) NOT NULL,
         DMTDCA_EXERCICE_MILLESIME varchar(4) NULL, DMTDCA_DATE_CLOTURE datetime NULL);
-    CREATE TABLE v2.INSCRIT_PM (INSPM_ID_INSPM int IDENTITY PRIMARY KEY, INSPM_ID_DSRCS int NULL, INSPM_EXPIRATION_PM datetime NULL,
-        INSPM_DATE_DISSOLUTION datetime NULL, INSPM_DATE_FORMALITE_DISSOLUTION datetime NULL, INSPM_DATE_EXPIRATION_PRORO_DISS datetime NULL);
     CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int IDENTITY PRIMARY KEY, PRCLL_ID_DSRCS int NULL, PRCLL_CODE_SOLUTION varchar(5) NULL,
         PRCLL_CODE_CLOTURE varchar(5) NULL);
     CREATE TABLE v2.CODE_SOLUTION (R_CODESOLUTI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODESOLUTI_SURVEILLANCE_RCS bit NOT NULL);
@@ -201,7 +199,7 @@ async Task Demande(int id, string code, string etat, int? dossier, DateTime? cre
     => await Sql("INSERT INTO v2.DEMANDE VALUES (@id, @d, @a, @n, @e, @c, @cr, @va);",
         ("@id", id), ("@d", dossier), ("@a", action), ("@n", $"26{id:000000000}"), ("@e", etat), ("@c", code), ("@cr", creee), ("@va", validee));
 async Task Pm(int dossier, DateTime? expiration = null, DateTime? formaliteDissolution = null, DateTime? proroDissolution = null)
-    => await Sql("INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_EXPIRATION_PM, INSPM_DATE_FORMALITE_DISSOLUTION, INSPM_DATE_EXPIRATION_PRORO_DISS) VALUES (@d, @e, @f, @p);",
+    => await Sql("INSERT INTO jeu.InscritMoral (IdDossier, DateExpiration, DateFormaliteDissolution, DateFinProrogation) VALUES (@d, @e, @f, @p);",
         ("@d", dossier), ("@e", expiration), ("@f", formaliteDissolution), ("@p", proroDissolution));
 var numeroRelance = 0;
 async Task Relance(int dossier, string nature, DateTime relance, DateTime? limite, string etatDiligence = "1", string etatRelance = "2", short ordre = 1)
@@ -1833,7 +1831,7 @@ File.Delete(supportVidiged);
 }
 
 // ============================================================ 3f. LA MENTION D'OFFICE ET L'ENVOI BANQUE DE FRANCE D'UN DEPOT PC (lot 8 du plan-0b5d53ce)
-// fix-ok: mesure le 03/12/2026 (lot 8) -- v2.INSCRIT_PM existe deja sur le banc, cle IDENTITY (« Cannot insert explicit value for identity column ») : une ligne sans id, retiree a la fin ; un refus revient en HTTP non 2xx avec son ResultatGeste (lu « illisible ») : le corps est lu quel que soit le statut.
+// fix-ok: mesure le 03/12/2026 (lot 8) -- l'inscrit pose ici est retire a la fin ; un refus revient en HTTP non 2xx avec son ResultatGeste (lu « illisible ») : le corps est lu quel que soit le statut.
 // « Dépôts d'événement PC » (PROC_DEP, MentionsOfficeV2 ; OPE_EVENEMENT RefreshAffichageMOF_BDF et ValidationSauver) sur deux PC posees
 // ICI, apres les jeux (aucune liste relue n'en change) : 1519961 (1990P15196, non exterieure, ouverte le 01/11/2026, cessation 15/10/2026,
 // dossier 1990B16101 et entreprise de PROC_NPC.sql, inscrit PM « NPC ALPHA SAS », liquidateur ABMDJ et son adresse) ; 1519962 (1990P15195,
@@ -1843,8 +1841,7 @@ File.Delete(supportVidiged);
 // D15MOFPA (texte a completer) ; jumeau de ce dernier : son texte saisi. L'inscrit PM et le SIREN poses ici sont retires a la fin.
 {
     await Sql("""
-        IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_DENOMINATION_USAGE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_DENOMINATION_USAGE varchar(250) NULL;
-        INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_DENOMINATION_USAGE) VALUES (1516101, 'NPC ALPHA SAS');
+        INSERT INTO jeu.InscritMoral (IdDossier, Denomination) VALUES (1516101, 'NPC ALPHA SAS');
         UPDATE rcs.Identite SET SirenDeclare = '516101000' WHERE Id = 1516101;
         SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
         INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR, PRCLL_ID_CLIEN,
@@ -1894,7 +1891,7 @@ File.Delete(supportVidiged);
     const string TexteSaisi = "Jugement du Tribunal de Commerce du Banc en date du 12/11/2026 autorisant la poursuite d'activité jusqu'au 12/05/2027.";
     var saisi = await Deposer("1990P15196", "D15MOFPA", "2026-11-12", TexteSaisi);
     var ligneSaisie = await Valeur("SELECT MAX(EDIMOF_TEXTE_MOF) FROM v2.EDI_MOF WHERE EDIMOF_NUM_PC = '1990P15196' AND EDIMOF_CODE_EVE_PRO = 'D15MOFPA'");
-    await Sql("DELETE FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = 1516101 AND INSPM_DENOMINATION_USAGE = 'NPC ALPHA SAS'; UPDATE rcs.Identite SET SirenDeclare = NULL WHERE Id = 1516101;");
+    await Sql("DELETE FROM rcs.DossierMorale WHERE IdDossier = 1516101; UPDATE rcs.Identite SET SirenDeclare = NULL WHERE Id = 1516101;");
     Exiger(nonOuverte is { Fait: false } && nonOuverte.Message == Ouverte && nonOuverte.Erreurs is [{ Champ: ChampTexte, Message: Ouverte }]
            && aCompleter is { Fait: false } && aCompleter.Message.StartsWith("Vous devez saisir les informations manquantes dans le texte de la mention d'office (texte " +
                                                                              "calculé : « VEUILLEZ COMPLETER LES INFORMATIONS SUIVANTES ET REVALORISER : Date de poursuite activité ¶ ", StringComparison.Ordinal)
@@ -3447,15 +3444,13 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_ADRBS') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_ADRBS int NULL;
         IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_TYPE_PATRIMOINE_EI') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_TYPE_PATRIMOINE_EI varchar(5) NULL;
         IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_NINSC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_NINSC int NULL;
-        IF COL_LENGTH('v2.NON_INSCRIT', 'NINSC_PM') IS NULL ALTER TABLE v2.NON_INSCRIT ADD NINSC_PM bit NULL;
-        IF COL_LENGTH('v2.NON_INSCRIT', 'NINSC_NUM_SIREN') IS NULL ALTER TABLE v2.NON_INSCRIT ADD NINSC_NUM_SIREN varchar(9) NULL;
         """);
     await Sql("""
         INSERT INTO v2.REGIME_PC (R_REGIMEPC_VALEUR, R_REGIMEPC_DEVELOPPE_EDIT) VALUES ('R15', 'régime général du banc');
         INSERT INTO v2.LIEN_PRINCIPALE (R_LIENPRINCI_VALEUR, R_LIENPRINCI_LIBELLE_ECRAN, R_LIENPRINCI_DEVELOPPE_EDIT) VALUES ('L15', 'Filiale du banc', 'filiale du banc');
         INSERT INTO ref.CategorieJuridique (Code, LibelleDeveloppe) VALUES ('C15TT', 'entrepreneur individuel du banc');
         INSERT INTO v2.TYPE_PATRIMOINE_EI (R_TYPEPATEI_VALEUR, R_TYPEPATEI_TEXTE_DE_LOI) VALUES ('P15', 'patrimoine professionnel du banc (article L. 526-22)');
-        INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_PM, NINSC_NUM_SIREN) VALUES (1515370, 0, '515370123');
+        INSERT INTO jeu.NonInscrit (Id, EstMorale, Siren) VALUES (1515370, 0, '515370123');
         INSERT INTO rcs.Adresse (NumeroVoie, NomVoie, CodePostal, Localite, Pays) VALUES ('12', 'RUE DE LA PAIX', '38000', 'GRENOBLE', 'FRA');
         UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_REGIME_PC = 'R15', PRCLL_ID_PRCLL_PC_JOINTE = 1400102, PRCLL_LIEN_PRINCIPALE = 'L15',
             PRCLL_INSCRIT_REGISTRE_METIER = 1, PRCLL_NUM_RM = NULL, PRCLL_CATEGORIE_JURIDIQUE = 'C15TT', PRCLL_ID_ADRBS = SCOPE_IDENTITY(),

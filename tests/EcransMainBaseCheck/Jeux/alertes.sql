@@ -16,12 +16,8 @@ CREATE TABLE v2.MOTIF_EVENEMENT (MTFEV_ID_EVNAT int NULL, MTFEV_ETAT_SURVENU bit
 CREATE TABLE v2.DEMAT_NOTIF (DMTNTF_ID_DMND int NULL);
 CREATE TABLE v2.BRIS_NOTIF (BRSNTF_ID_DMND int NULL, BRSNTF_ETAT_TRAITEMENT varchar(2) NULL);
 CREATE TABLE v2.NOTIFICATION_RCS_XML (NTFXML_ETAT_TRAITMENT varchar(2) NULL);
-CREATE TABLE v2.RBE_DATA (ID int IDENTITY NOT NULL PRIMARY KEY, idDmnd int NULL);
 CREATE TABLE v2.AVISIR (AVSIR_SIREN varchar(9) NULL, AVSIR_DATERECU datetime NULL, AVSIR_EVENEMENT varchar(3) NULL, AVSIR_INHIBE_EVENEMENT bit NOT NULL);
-CREATE TABLE v2.INSCRIT_PM (INSPM_ID_DSRCS int NULL, INSPM_DENOMINATION_USAGE varchar(255) NULL);
-CREATE TABLE v2.INSCRIT_PP (INSPP_ID_DSRCS int NULL, INSPP_PATRONYME varchar(100) NULL, INSPP_PRENOM_USAGE varchar(100) NULL);
 CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY);
-CREATE TABLE v2.DIVERGENCE (DIVER_ID_DSRCS int NOT NULL, DIVER_STATUS int NOT NULL, DIVER_DATE_CREATION datetime NOT NULL);
 CREATE TABLE v2.BODACC (BDCCR_ETAT_BODACC varchar(2) NULL, BDCCR_ID_EVNPR int NULL, BDCCR_CONTROLE_QUALITE varchar(255) NULL, BDCCR_CONTROLE_QUALITE_VERIFIE bit NOT NULL,
     BDCCR_TYPE_BODACC varchar(5) NULL, BDCCR_DATE_PUBLICITE datetime NULL);
 CREATE TABLE v2.TYPE_BODACC (R_TYPEBODACC_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEBODACC_BORDEREAU varchar(3) NULL);
@@ -120,7 +116,7 @@ INSERT INTO v2.DEMAT_MAJFO_DCA (MAJFO_ID_DMND, MAJFO_SENS, MAJFO_DATE_CREATION) 
 INSERT INTO v2.DEMAT_NOTIF (DMTNTF_ID_DMND) VALUES (40), (41), (42);
 INSERT INTO v2.BRIS_NOTIF (BRSNTF_ID_DMND, BRSNTF_ETAT_TRAITEMENT) VALUES (43, '1'), (44, '2');
 INSERT INTO v2.NOTIFICATION_RCS_XML (NTFXML_ETAT_TRAITMENT) VALUES ('5'), ('8'), ('9'), ('1'), (NULL);   -- compte 63 : les trois premieres
-INSERT INTO v2.RBE_DATA (idDmnd) VALUES (45), (45), (47);
+INSERT INTO rcs.DeclarationRbe (IdDemande) VALUES (45), (45), (47);
 -- Le domaine est celui de RIG v2 : 2 registre, 4 tribunal, 6 les deux, vide non renseigne. ALERTREG n'est dans aucun menu (alerte 38).
 INSERT INTO soc.Fonction (Code, Libelle, TypeV2, Domaine) VALUES ('ALERTRCS', 'Un traitement du registre', 'DLL', 2), ('ALERTJUD', 'Un traitement du tribunal', 'DLL', 4),
     ('ALERTREG', 'Un traitement du registre, hors menu', 'DLL', 2), ('ALERTMIX', 'Un traitement du registre et du tribunal', 'DLL', 6), ('ALERTNUL', 'Un traitement sans domaine', 'DLL', NULL);
@@ -165,8 +161,8 @@ INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImma
     SELECT Id, Id, CASE Id WHEN 3 THEN 'AC' ELSE 'B1' END, '2015B0000' + CONVERT(varchar, Id), SirenDeclare, CASE Id WHEN 4 THEN '20240101' ELSE '20150101' END, CASE Id WHEN 2 THEN '20200101' END,
            'C', 0, '20150101', '1', 0, 0, 0, 0, 0 FROM rcs.Identite;
 SET IDENTITY_INSERT rcs.Dossier OFF;
-INSERT INTO v2.INSCRIT_PP (INSPP_ID_DSRCS) VALUES (1), (1);
-INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS) VALUES (4);
+INSERT INTO jeu.InscritPhysique (IdDossier) VALUES (1);
+INSERT INTO jeu.InscritMoral (IdDossier) VALUES (4);
 INSERT INTO v2.AVISIR (AVSIR_SIREN, AVSIR_DATERECU, AVSIR_EVENEMENT, AVSIR_INHIBE_EVENEMENT) VALUES
     ('100000001', '20210101', '90P', 0),    -- compte 231
     ('100000002', '20210101', '90P', 0),    -- radie
@@ -180,7 +176,7 @@ SET IDENTITY_INSERT rcs.Action ON;
 INSERT INTO rcs.Action (Id, IdDossier, IdPassageCfe, CodeProcessus, EtatAction) VALUES (1001, 4, 1, 'IMMAT', '2'), (1002, 4, NULL, 'IMMAT', '2');
 SET IDENTITY_INSERT rcs.Action OFF;
 INSERT INTO rcs.Mention (IdDossier, IdAction, TypeMention, EstDiffusable, DateMention, Ordre) VALUES
-    (1, NULL, 'AAAAC', 1, DATEADD(day, -40, @j), 1),   -- compte 165, deux fois (deux inscrits)
+    (1, NULL, 'AAAAC', 1, DATEADD(day, -40, @j), 1),   -- compte 165
     (4, NULL, 'ASCS', 1, NULL, 1),                     -- compte 165
     (1, NULL, 'ASCS', 1, DATEADD(day, -5, @j), 1),     -- trop recente
     (1, NULL, 'ASCS', 0, DATEADD(day, -40, @j), 1),    -- pas diffusable
@@ -191,7 +187,7 @@ INSERT INTO rcs.Mention (IdDossier, IdAction, TypeMention, EstDiffusable, DateMe
 -- CWMOIS : un mois en arriere, la valeur de RIG_DEV.
 MERGE soc.Reglage AS r USING (VALUES ('CWMOIS', '-1'), ('VDCAREJ_DATE_DEBUT', '01/01/2020')) AS x (Code, Valeur) ON r.Code = x.Code
     WHEN MATCHED THEN UPDATE SET Valeur = x.Valeur, AuteurModif = 'banc', DateModif = GETDATE() WHEN NOT MATCHED THEN INSERT (Code, Libelle, Valeur) VALUES (x.Code, x.Code, x.Valeur);
-INSERT INTO v2.DIVERGENCE (DIVER_ID_DSRCS, DIVER_STATUS, DIVER_DATE_CREATION) VALUES
+INSERT INTO rcs.Divergence (IdDossier, Statut, CreeLe) VALUES
     (1, 0, DATEADD(day, -90, @j)),          -- compte 210
     (1, 0, @j),                             -- moins d'un mois
     (1, 1, DATEADD(day, -90, @j)),          -- deja traitee
@@ -224,7 +220,7 @@ INSERT INTO rcs.ActeDepose (IdDepot, TypeActe, GuidDocument, EstSansDocument, Id
     (3, 'STAT', NULL, 1, 7, NULL, NULL, NULL, 1),         -- compte 190 ; sans document
     (4, 'STAT', NULL, 0, NULL, NULL, NULL, NULL, 1),      -- depose hier
     (11, 'RAPP', @g, 0, NULL, NULL, NULL, NULL, 1),
-    (12, 'BILA', @g, 0, NULL, NULL, '3', '20240601', 1),  -- compte 55, deux fois (deux inscrits)
+    (12, 'BILA', @g, 0, NULL, NULL, '3', '20240601', 1),  -- compte 55
     (13, 'BILA', @g, 0, NULL, NULL, 'C7', '20190601', 1), -- saisi avant la date du reglage
     (14, 'BILA', @g, 0, NULL, NULL, NULL, NULL, 1), (14, 'CONFI', @g, 0, NULL, NULL, NULL, NULL, 1),
     (15, 'DAPCPT', @g, 0, NULL, NULL, NULL, NULL, 1), (15, 'CONFI', @g, 0, NULL, NULL, NULL, NULL, 1), (15, 'RESUL', NULL, 0, NULL, NULL, NULL, NULL, 1),

@@ -115,7 +115,7 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
     private static async Task<(FormaliteOfficeV2.Dossier? Dossier, (string Mof, string Rof)? Evenement, string? Motif)> ControlerAsync(GesteEnCours geste, Attente l, CancellationToken ct)
     {
         int? idDossier = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE NumeroGestion = @g ORDER BY Id", ct, new SqlParameter("@g", l.Gestion)))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE Genre = 'Rcs' AND NumeroGestion = @g ORDER BY Id", ct, new SqlParameter("@g", l.Gestion)))
             if (await r.ReadAsync(ct)) idDossier = r.GetInt32(0);
         if (idDossier is null || await FormaliteOfficeV2.DossierAsync(geste, idDossier.Value, ct) is not { } dossier)
             return (null, null, $"Dossier RCS introuvable pour le numéro de gestion « {l.Gestion} ».");

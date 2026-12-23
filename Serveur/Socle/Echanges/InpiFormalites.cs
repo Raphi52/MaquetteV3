@@ -328,7 +328,7 @@ public static class InpiFormalites
         {
             await using var r = await g.LireAsync("""
                 SELECT TOP(1) Id, NumeroGestion, TypeRcs FROM rcs.Dossier
-                WHERE Siren=@s AND DateRadiation IS NULL AND TypeRcs<>'AC' ORDER BY DateImmatriculation DESC, Id DESC
+                WHERE Genre = 'Rcs' AND Siren=@s AND DateRadiation IS NULL AND TypeRcs<>'AC' ORDER BY DateImmatriculation DESC, Id DESC
                 """, ct, new SqlParameter("@s", m.Siren));
             if (!await r.ReadAsync(ct)) throw new InvalidDataException("Modification sans dossier RCS actif dans ce greffe.");
             dossier = r.GetInt32(0);

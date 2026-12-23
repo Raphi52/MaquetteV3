@@ -10,11 +10,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LES DIRIGEANTS D'UNE FORMALITE RCS, communs a l'immatriculation (EcrivainImmatriculation.cs : B1_C, B1_T, MB2B1, A1_C, B2) et a la
 /// modification (EcrivainModificationRcs.cs : MB1). Lot 56 du plan-0b5d53ce (12/12/2026) : les deux ecrivains portaient chacun une copie, au
 /// caractere pres, de FonctionAsync et AdresseAsync ; elles sont ici, avec ce qui servait aux deux sans y etre encore :
-///   - le referentiel : la fonction (FONCTION_DIRIGEANT), la forme juridique (FORME_JURIDIQUE_UTI), l'adresse (rcs.Adresse = ADRESSE_BASE) ;
+///   - le referentiel : la fonction (rcs.FonctionDirigeant), la forme juridique (FORME_JURIDIQUE_UTI), l'adresse (rcs.Adresse = ADRESSE_BASE) ;
 ///   - LE DIRIGEANT PERSONNE MORALE (etape 2RDIR_S1, operation RDPM_1C de RIG v2) saisi en GRILLE (ListeSaisie.cs) : une ligne par personne morale
 ///     (fonction, denomination, forme, SIREN facultatif, siege) et, dans une seconde grille, son representant permanent au rang de sa ligne
 ///     (REPRESENTANT_PM rang 1 : 24 des 419 dirigeants personnes morales des B1_C validees de RIG_DEV depuis 2025 en ont un) ; son ecriture
-///     (DIRIGEANT au siege, personne morale, sans SIREN -- 0 des 419 ; DIRIGEANT_PM : denomination, forme, SIREN -- 411 des 419 ; REPRESENTANT_PM)
+///     (rcs.Dirigeant au siege ; son identite : denomination, forme, SIREN -- 411 des 419 ; rcs.RepresentantPermanent)
 ///     et sa phrase BODACC (ULT_GERBODIMR.cls, BodaccDirigeantPM :2536-2583 pour une modification, PublierRepresentantPM :3302-3352).
 /// Schemas : BaseDeDonnées\RigDatabase\dbo\Tables\DIRIGEANT.sql, DIRIGEANT_PM.sql, REPRESENTANT_PM.sql.
 /// </summary>
@@ -25,10 +25,10 @@ internal static class DirigeantsV2
     internal sealed record DirigeantPm(string Fonction, string Denomination, string Forme, string? Siren, string Voie, string CodePostal, string Commune,
                                        Representant? Representant, int? Rang = null, string? Greffe = null);
 
-    /// <summary>Le rang, facultatif, d'un dirigeant personne morale parmi tous les dirigeants (DRGNT_NUM_ORDRE) ; vide : après les personnes physiques.</summary>
+    /// <summary>Le rang, facultatif, d'un dirigeant personne morale parmi tous les dirigeants (rcs.Dirigeant.Ordre) ; vide : après les personnes physiques.</summary>
     internal const string ColonneRang = "Rang";
 
-    /// <summary>Le greffe, facultatif, qui immatricule la personne morale (DRGPM_CODE_GREFFE, son code).</summary>
+    /// <summary>Le greffe, facultatif, qui immatricule la personne morale (rcs.Dirigeant.CodeGreffe, son code).</summary>
     internal const string ColonneGreffePm = "Greffe";
 
     /// <summary>Le representant permanent d'un dirigeant personne morale (REPRESENTANT_PM : son identite et son domicile).</summary>
@@ -128,6 +128,11 @@ internal static class DirigeantsV2
                 Rouge($"« {l[ColonneNaissance]} » n'est pas une date de naissance (jj/mm/aaaa) antérieure à la date du jour.");
                 continue;
             }
+            if (await PersonnesRcs.EtatCivilInconnuAsync(geste, l[ColonneCivilite].ToUpperInvariant(), null, l[ColonneNationalite].ToUpperInvariant(), ct) is { } codeInconnu)
+            {
+                Rouge(codeInconnu);
+                continue;
+            }
             if (!CodePostalFrancais(l[ColonneDomCp]))
             {
                 Rouge($"le code postal du domicile « {l[ColonneDomCp]} » doit compter cinq chiffres.");
@@ -144,45 +149,61 @@ internal static class DirigeantsV2
 
     /// <summary>
     /// Ecrit le dirigeant personne morale <paramref name="pm"/> du dossier <paramref name="idDossier"/> par l'action <paramref name="idAction"/> : le
-    /// DIRIGEANT (au siege de la personne morale, rang <paramref name="ordre"/>, numero Infogreffe <paramref name="infogreffe"/>, code CFE
-    /// <paramref name="modifCfe"/> : N nouveau, T transfere ; entree et effet a <paramref name="effet"/> pour une modification), sa DIRIGEANT_PM et son
-    /// REPRESENTANT_PM (rang 1). Rend l'id du DIRIGEANT.
+    /// dirigeant (au siege de la personne morale, rang <paramref name="ordre"/>, numero Infogreffe <paramref name="infogreffe"/>, code CFE
+    /// <paramref name="modifCfe"/> : N nouveau, T transfere ; entree et effet a <paramref name="effet"/> pour une modification), sa societe et son
+    /// representant permanent (rang 1). Rend l'id du dirigeant.
     /// </summary>
     internal static async Task<int> EcrirePmAsync(GesteEnCours geste, DirigeantPm pm, int idDossier, int idAction, int ordre, int infogreffe, string modifCfe,
-                                                  DateTime? effet, CancellationToken ct)
+                                                  DateTime? effet, CancellationToken ct, bool occultee = false)
     {
-        var colDir = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT", ct);
-        var siege = await AdresseAsync(geste, "", "", pm.Voie, "", pm.CodePostal, pm.Commune, ct);
-        var idDirigeant = await InsererAsync(geste, "v2.DIRIGEANT", "DRGNT_ID_DRGNT", Present(colDir, new Dictionary<string, object?>
+        var idDirigeant = await NommerAsync(geste, PersonnesRcs.Morale, new Dictionary<string, object?>
         {
-            ["DRGNT_ID_ADRBS"] = siege, ["DRGNT_ID_DSRCS"] = idDossier, ["DRGNT_ID_ACTRC"] = idAction, ["DRGNT_NUM_ORDRE"] = ordre,
-            ["DRGNT_ORGANE_COLLEGIAL"] = false, ["DRGNT_FONCTION_DIRIGEANT"] = pm.Fonction, ["DRGNT_PERSONNE_PHYSIQUE"] = false,
-            ["DRGNT_SUPPRIME"] = false, ["DRGNT_PAS_SUR_MINITEL"] = false, ["DRGNT_ETAT_INFO"] = "1",
-            ["DRGNT_MODIF_DIRIGEANT_CFE"] = modifCfe, ["DRGNT_NUM_INFOGREFFE"] = infogreffe, ["DRGNT_ADRESSE_OCCULTEE"] = false,
-            ["DRGNT_DATE_ENTREE"] = effet, ["DRGNT_DATE_EFFET_MODIF"] = effet,
-        }.Where(v => effet is not null || v.Key is not ("DRGNT_DATE_ENTREE" or "DRGNT_DATE_EFFET_MODIF")).ToDictionary(v => v.Key, v => v.Value)), ct);
-        var idDirigeantPm = await InsererAsync(geste, "v2.DIRIGEANT_PM", "DRGPM_ID_DRGPM", Present(await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PM", ct),
-            new Dictionary<string, object?>
-            {
-                ["DRGPM_ID_DRGNT"] = idDirigeant, ["DRGPM_DENOMINATION_USAGE"] = pm.Denomination, ["DRGPM_FORME_JURIDIQUE_UTI"] = pm.Forme,
-                ["DRGPM_NUM_SIREN"] = pm.Siren, ["DRGPM_CODE_GREFFE"] = pm.Greffe, ["DRGPM_ETAT_INFO"] = "1",
-            }), ct);
+            ["Civilite"] = "PM", ["Denomination"] = pm.Denomination, ["FormeJuridique"] = pm.Forme, ["SirenDeclare"] = pm.Siren,
+        }, new Dictionary<string, object?>
+        {
+            ["IdAdresse"] = await AdresseAsync(geste, "", "", pm.Voie, "", pm.CodePostal, pm.Commune, ct), ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Ordre"] = ordre,
+            ["Fonction"] = pm.Fonction, ["ModificationCfe"] = modifCfe, ["NumeroInfogreffe"] = infogreffe, ["DateEntree"] = effet, ["DateEffetModification"] = effet,
+            ["EstAdresseOccultee"] = occultee, ["CodeGreffe"] = pm.Greffe,
+        }, ct);
         if (pm.Representant is { } rp)
         {
-            var domicile = await AdresseAsync(geste, "", "", rp.DomVoie, "", rp.DomCp, rp.DomCommune, ct);
-            // RPPM_ADRESSE_OCCULTEE et RPPM_PAS_SUR_MINITEL sont NOT NULL sans defaut dans la base de dev (mesure le 09/12/2026 : « Cannot insert the
-            // value NULL into column 'RPPM_ADRESSE_OCCULTEE' ») ; RIG v2 les pose a faux, comme pour le dirigeant (REPRESENTANT_PM.sql:18).
-            await InsererAsync(geste, "v2.REPRESENTANT_PM", "RPPM_ID_RPPM", Present(await EditionsV2.ColonnesAsync(geste, "v2.REPRESENTANT_PM", ct),
-                new Dictionary<string, object?>
-                {
-                    ["RPPM_ID_DRGPM"] = idDirigeantPm, ["RPPM_ID_ADRBS"] = domicile, ["RPPM_CIVILITE"] = rp.Civilite, ["RPPM_PATRONYME"] = rp.Nom,
-                    ["RPPM_NOM_USAGE"] = rp.Nom, ["RPPM_PRENOMS_ETAT_CIVIL"] = rp.Prenoms, ["RPPM_NATIONALITE"] = rp.Nationalite,
-                    ["RPPM_DATE_NAISSANCE"] = rp.Naissance, ["RPPM_LIEU_NAISSANCE"] = rp.Lieu, ["RPPM_NUM_ORDRE"] = 1, ["RPPM_SUPPRIME"] = false,
-                    ["RPPM_ADRESSE_OCCULTEE"] = false, ["RPPM_PAS_SUR_MINITEL"] = false,
-                }), ct);
+            var identite = await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Physique, new Dictionary<string, object?>
+            {
+                ["Civilite"] = rp.Civilite, ["Patronyme"] = rp.Nom, ["NomUsage"] = rp.Nom, ["Prenoms"] = rp.Prenoms, ["Nationalite"] = rp.Nationalite,
+                ["DateNaissance"] = rp.Naissance, ["LieuNaissance"] = rp.Lieu,
+            }, ct, entreprise: false);
+            await geste.InsererAsync("rcs.RepresentantPermanent", "Id", new Dictionary<string, object?>
+            {
+                ["IdDirigeant"] = idDirigeant, ["IdIdentite"] = identite, ["Ordre"] = 1,
+                ["IdAdresse"] = await AdresseAsync(geste, "", "", rp.DomVoie, "", rp.DomCp, rp.DomCommune, ct),
+            }, ct);
         }
         return idDirigeant;
     }
+
+    /// <summary>Un dirigeant entre en fonction : qui il est (<paramref name="identite"/>, les colonnes de rcs.Identite), et la fonction qu'il exerce dans le dossier
+    /// (<paramref name="fonction"/>, celles de rcs.Dirigeant). Rend le numero du dirigeant.</summary>
+    internal static async Task<int> NommerAsync(GesteEnCours geste, string nature, Dictionary<string, object?> identite, Dictionary<string, object?> fonction, CancellationToken ct)
+        => await geste.InsererAsync("rcs.Dirigeant", "Id", new Dictionary<string, object?>(fonction)
+        {
+            ["IdIdentite"] = await PersonnesRcs.CreerAsync(geste, nature, identite, ct, entreprise: false),
+        }, ct);
+
+    /// <summary>L'identite du dirigeant <paramref name="idDirigeant"/> : un beneficiaire effectif qui est ce dirigeant porte la meme.</summary>
+    internal static async Task<int> IdentiteDirigeantAsync(GesteEnCours geste, int idDirigeant, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT IdIdentite FROM rcs.Dirigeant WHERE Id = @id", ct, new SqlParameter("@id", idDirigeant));
+        return await r.ReadAsync(ct) ? r.GetInt32(0) : throw new InvalidOperationException($"rcs.Dirigeant {idDirigeant.ToString(CultureInfo.InvariantCulture)} introuvable.");
+    }
+
+    /// <summary>L'etat civil d'un dirigeant personne physique saisi (RDPP_1C), en colonnes de rcs.Identite ; le nom d'usage vide est le patronyme, comme dans RIG v2.</summary>
+    internal static Dictionary<string, object?> EtatCivil(string civilite, string nom, string prenoms, string? usage, DateTime naissance, string lieu, string? departement,
+                                                          string? pays, string? nationalite, EcrivainImmatriculation.PieceIdentite? piece) => new()
+    {
+        ["Civilite"] = civilite, ["Patronyme"] = nom, ["Prenoms"] = prenoms, ["NomUsage"] = usage ?? nom, ["Prenom"] = prenoms.Split(' ')[0], ["DateNaissance"] = naissance,
+        ["LieuNaissance"] = lieu, ["DepartementNaissance"] = departement, ["PaysNaissance"] = pays, ["Nationalite"] = nationalite,
+        ["TypePieceIdentite"] = piece?.Type, ["DatePieceIdentite"] = piece?.Date, ["NumeroPieceIdentite"] = piece?.Numero,
+    };
 
     /// <summary>Le representant permanent mis en forme pour le BODACC (PublierRepresentantPM, ULT_GERBODIMR.cls:3302-3352) : « PATRONYME Prénoms nom
     /// d'usage : X » ; le nom d'usage est le patronyme (RPPM_NOM_USAGE, ecrit ci-dessus). Null sans representant.</summary>
@@ -222,16 +243,12 @@ internal static class DirigeantsV2
         return await r.ReadAsync(ct) ? r.GetBoolean(0) : null;
     }
 
-    /// <summary>La fonction de dirigeant de RIG v2 : son libelle developpe (R_FONCTIONDI_DEVELOPPE_EDIT, celui de la phrase BODACC), sinon son
+    /// <summary>La fonction de dirigeant (rcs.FonctionDirigeant) : son libelle developpe (celui de la phrase BODACC), sinon son
     /// libelle d'ecran, sinon son code ; null si elle n'existe pas.</summary>
     internal static async Task<string?> FonctionAsync(GesteEnCours geste, string fonction, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.FONCTION_DIRIGEANT", ct)) return fonction;
-        var developpe = await DemandeClotureeV2.ColonneAsync(geste, "v2.FONCTION_DIRIGEANT", "R_FONCTIONDI_DEVELOPPE_EDIT", ct);
-        var ecran = await DemandeClotureeV2.ColonneAsync(geste, "v2.FONCTION_DIRIGEANT", "R_FONCTIONDI_LIBELLE_ECRAN", ct);
-        await using var r = await geste.LireAsync($"""
-            SELECT COALESCE({(developpe ? "NULLIF(RTRIM(R_FONCTIONDI_DEVELOPPE_EDIT), ''), " : "")}{(ecran ? "NULLIF(RTRIM(R_FONCTIONDI_LIBELLE_ECRAN), ''), " : "")}R_FONCTIONDI_VALEUR)
-            FROM v2.FONCTION_DIRIGEANT WHERE R_FONCTIONDI_VALEUR = @f
+        await using var r = await geste.LireAsync("""
+            SELECT COALESCE(NULLIF(RTRIM(LibelleDeveloppe), ''), NULLIF(RTRIM(Libelle), ''), Code) FROM rcs.FonctionDirigeant WHERE Code = @f
             """, ct, new SqlParameter("@f", fonction));
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : null;
     }

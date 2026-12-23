@@ -711,8 +711,8 @@ internal sealed partial class ExtractionJudiciaire
         if (rm.Length == 0)
         {
             var ni = pc?.GetValueOrDefault(prefixe + "_ID_NINSC") is int idN
-                ? await Ligne("SELECT NINSC_CIVILITE, NINSC_NUM_SIREN FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = @id", ("@id", idN)) : null;
-            var sirenNi = T(ni, "NINSC_NUM_SIREN");
+                ? await Ligne("SELECT Civilite, Siren FROM rcs.NonInscrit WHERE Id = @id", ("@id", idN)) : null;
+            var sirenNi = T(ni, "Siren");
             rm = Siren(sirenNi.Length > 0 ? sirenNi : siren);
         }
         op.Ult("ID_DSRCS : ID dossier RCS", T(dossier, "Id")).Ult("NumGestion", gestion).Ult("n° gestion", gestion.Length > 0 ? "N° de Gestion : " + gestion : "")

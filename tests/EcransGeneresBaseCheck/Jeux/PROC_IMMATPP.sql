@@ -15,13 +15,6 @@
 --   2901008 D2629001008  A  guichet « PETIT Jean »                          « À saisir »   -- mise en attente (Apres)
 
 -- ---------------------------------------------------------------- LES TABLES (types de RIG_DEV, sys.columns de la copie de dev du 04/12/2026)
--- L'inscrit personne physique (v2.INSCRIT_PP) : les colonnes que la validation ecrit.
-IF OBJECT_ID(N'v2.INSCRIT_PP') IS NULL
-    CREATE TABLE v2.INSCRIT_PP (INSPP_ID_INSPP int NOT NULL PRIMARY KEY, INSPP_ID_DSRCS int NULL, INSPP_ID_ADRBS int NULL, INSPP_CIVILITE varchar(7) NOT NULL,
-        INSPP_PATRONYME varchar(70) NOT NULL, INSPP_PRENOMS_ETAT_CIVIL varchar(70) NOT NULL, INSPP_NOM_USAGE varchar(70) NULL, INSPP_PRENOM_USAGE varchar(70) NULL,
-        INSPP_NOM_COMMERCIAL varchar(512) NULL, INSPP_DATE_NAISSANCE datetime NULL, INSPP_LIEU_NAISSANCE varchar(50) NULL, INSPP_DEPARTEMENT_NAISS varchar(3) NULL,
-        INSPP_PAYS varchar(3) NULL, INSPP_NATIONALITE varchar(15) NULL, INSPP_CONJOINT_COLLABO bit NOT NULL, INSPP_ETAT_INFO varchar(1) NOT NULL,
-        INSPP_CESS_DECES bit NULL, INSPP_TUTELLE bit NOT NULL, INSPP_CURATELLE bit NOT NULL, INSPP_CONJOINT_SALARIE bit NOT NULL, INSPP_FORAIN bit NOT NULL);
 -- L'evenement en personne physique (ICRE, IRCRE : R_CODEEVENEM_BODACC_PP1 = A0010, categorie CPP ; leurs colonnes PM sont vides dans RIG_DEV).
 -- L'annonce d'un commercant : son identite, son nom commercial, l'adresse de son etablissement principal (annonce 743901 de RIG_DEV).
 IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_PATRONYME') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_PATRONYME varchar(70) NULL;
@@ -161,6 +154,7 @@ SET IDENTITY_INSERT rcs.Dossier ON;
 INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation)
 VALUES (9031007, 9031007, ''A1'', ''2015A09007'', ''903000073'', ''20150105'', ''1'', 0, ''20200630'', ''1'', 0, 0, 0, 0, 0, ''20200630'');
 SET IDENTITY_INSERT rcs.Dossier OFF;
+INSERT INTO ref.Pays (Code, EstCee) SELECT ''DZA'', 0 WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = ''DZA'');
 SET IDENTITY_INSERT rcs.Action ON;
 INSERT INTO rcs.Action (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES
     (9030003, ''2026009303'', DATEADD(day, -12, CAST(@aujourdhui AS date)), ''A1_T'', ''1'');
