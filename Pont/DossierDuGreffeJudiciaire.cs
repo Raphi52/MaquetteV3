@@ -14,7 +14,7 @@ namespace RigV3Desktop.Pont;
 //
 // SA PAGE : au bandeau, ce que la fiche de RIG v2 montre (débiteur ou parties, dates, juges-commissaires et mandataires, créance), et le
 // dossier RCS du débiteur quand la base en a un : un clic l'ouvre. Dans l'arbre, une seule branche, « Judiciaire » (une inscription :
-// « Inscriptions privilèges »), avec ses décisions, ses événements et ses documents ; ni Kbis, ni « Dossier RCS ». Une décision ou un
+// « Inscriptions privilèges »), avec ses décisions, ses événements, ses documents et ses éditions (ses courriers) ; ni Kbis, ni « Dossier RCS ». Une décision ou un
 // événement se lit dans la colonne du document ; une pièce de VidiGED dit qu'elle s'ouvre dans RIG v2 (DossierDuGreffePieces.cs).
 // Un numéro que la base n'a nulle part le dit.
 // ============================================================
@@ -26,11 +26,18 @@ public sealed partial class SessionPlanTravail
 
     private async Task LireAffaireJudiciaireAsync(ClientServeur serveur, string greffe, string numero)
     {
-        var lu = await LectureEcransMain.LireAsync(serveur, greffe, "cette affaire", (s, g) => s.LireAsync<AffaireDemandee>(RoutesDossierJudiciaire.Pour(g, numero)));
-        Planifier(() => PoserAffaireJudiciaire(greffe, numero, lu));
+        var lu = await RelireAffaireAsync(serveur, greffe, numero);
         // Ses courriers (PlanTravailActions.cs), une fois l'affaire trouvée : une instance ou une procédure collective ; une inscription n'en a pas.
         if (lu is { DuServeur: true, Valeur.Affaire: { } affaire } && EntiteDesCourriers(affaire) is { } entite)
             await LireCourriersAsync(serveur, greffe, numero, entite, affaire.Id);
+    }
+
+    /// <summary>L'affaire seule, sans les courriers qu'elle propose : après un courrier écrit, qui rejoint ses éditions (PlanTravailActions.cs).</summary>
+    private async Task<LectureEcranMain<AffaireDemandee>> RelireAffaireAsync(ClientServeur serveur, string greffe, string numero)
+    {
+        var lu = await LectureEcransMain.LireAsync(serveur, greffe, "cette affaire", (s, g) => s.LireAsync<AffaireDemandee>(RoutesDossierJudiciaire.Pour(g, numero)));
+        Planifier(() => PoserAffaireJudiciaire(greffe, numero, lu));
+        return lu;
     }
 
     private void PoserAffaireJudiciaire(string greffe, string numero, LectureEcranMain<AffaireDemandee> lu)
@@ -50,8 +57,8 @@ public sealed partial class SessionPlanTravail
                 Objet = a.Nom, Siren = a.Siren, Type = TypeDeLAffaire(a), Statut = a.Mention.Length > 0 ? "neutre" : "action", SansDossierRcs = true, TypeDossier = a.Titre,
             };
             Retenir(new(greffe, affaire, EtatDuGreffe.Judiciaire, Judiciaire: a));
-            // Ses documents : où ils sont (VidiGED, pas encore numérisés), comme ceux d'un dossier RCS.
-            foreach (var document in a.Documents) DocumentsDesPieces[greffe + "|" + document.Cle] = document.Document!;
+            // Ses documents et ses éditions : où ils sont (la base du greffe, VidiGED, pas encore numérisés), comme ceux d'un dossier RCS.
+            foreach (var document in a.Documents.Concat(a.Editions)) DocumentsDesPieces[greffe + "|" + document.Cle] = document.Document!;
         }
         else
             Retenir(avant with
@@ -129,6 +136,7 @@ public sealed partial class SessionPlanTravail
             Rubrique(inscription ? "Mentions en marge" : "Événements survenus", [.. a.Evenements.Where(e => e.Survenu).Select(Evenement)]),
             Rubrique("Événements à venir", [.. a.Evenements.Where(e => !e.Survenu).Select(Evenement)]),
             Rubrique(inscription ? "Formalités d'endettement" : "Documents de la GED judiciaire", [.. a.Documents.Select(Document)]),
+            Rubrique("Éditions", [.. a.Editions.Select(Document)]),
         ];
         return Branche(titre, [Branche(inscription ? "Inscriptions privilèges" : "Judiciaire", [.. rubriques.Where(r => r.Enfants.Length > 0)],
                                        inscription ? DomaineGed.Endettement : ArbreDemo.DomaineJudiciaire)]);
@@ -162,7 +170,7 @@ public sealed partial class SessionPlanTravail
             : new NoeudGed(echeance.Length > 0 ? $"{e.Libelle}, {echeance}" : e.Libelle, "piece", "", DocumentPartage.PagesDuTexte(texte), "À VENIR", "Événement à venir", texte, []);
     }
 
-    /// <summary>Une pièce de la GED judiciaire ou de l'endettement : son identité dans la base, comme une pièce d'un dossier RCS ; son document se
+    /// <summary>Une pièce de la GED judiciaire ou de l'endettement, un courrier ou une autre édition : son identité dans la base, comme une pièce d'un dossier RCS ; son document se
     /// dit par DocumentDuGreffe (VidiGED, pas encore numérisé).</summary>
     private static NoeudGed Document(ElementLu e)
         => new(e.Libelle, "piece", Jour(e.Date), e.Document?.Pages ?? 0, e.Document is { } d ? NatureDuFichier(d) : "", e.Origine, "", []) { Cle = e.Cle };

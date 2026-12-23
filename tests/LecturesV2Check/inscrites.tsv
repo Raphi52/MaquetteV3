@@ -84,6 +84,10 @@ Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	DOSSIER_DEMANDE	1	95359899
 Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	FACTURE	1	95359899	
 Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	INSTANCE	1	95359899	
 Serveur/Socle/EcransGeneres/PiecesNumerisees.cs	GED_RIG	1	d00eac77	
+Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	DEMANDE	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
+Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	DEMANDE_EDITION	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
+Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	DOSSIER_DEMANDE	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
+Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	GED_RIG	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
 Serveur/Socle/Editions/CourriersNeufs.cs	ETABLISSEMENT	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris
 Serveur/Socle/Editions/CourriersNeufs.cs	INSTANCE	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris
 Serveur/Socle/Editions/CourriersNeufs.cs	MAQUETTE	1	198ff225	conv-3072 : courrier créé dans la V3 : dossier d’où il part et modèle repris

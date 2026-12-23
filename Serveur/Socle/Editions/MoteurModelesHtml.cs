@@ -54,6 +54,12 @@ public static class MoteurModelesHtml
     /// le nom de l'en-tete fusionne (header.htm ou header.html), les autres fichiers de son dossier « _fichiers » (hors .ht2).</summary>
     public sealed record Modele(string Code, string Nom, string Corps, string? Entete, string NomEntete, IReadOnlyList<Fichier> Fichiers)
     {
+        /// <summary>RIG v2 imprime ce modele avec sa version Word (MQTT_USE_DOCX, 662 des 904 modeles de RIG_DEV) : sa fusion Word retrouve un champ sans regarder les
+        /// majuscules, les espaces ni les « _ » (EtapeMailMergeDataSource, <see cref="FusionMaquette"/>), celle des modeles .html a la lettre pres (FusionRig.cs:132-172).
+        /// Vrai aussi pour un courrier cree dans la V3. fix-ok: cause lue le 23/12/2026 (conv-3072) : LOT2_IP_PV_OPPO ecrit « [adresse] » dans ses deux versions, la donnee
+        /// s'appelle « Adresse » ; RIG v2 imprimait l'adresse des parties, la V3 non.</summary>
+        public bool Souple { get; init; }
+
         /// <summary>Le dossier des fichiers du document (« maquette_fichiers »), comme AmiSystem.ChangeExtension(fichier, "_fichiers").</summary>
         public string Dossier => Path.GetFileNameWithoutExtension(Nom) + "_fichiers";
     }
@@ -128,7 +134,7 @@ public static class MoteurModelesHtml
     internal static (string Corps, string? Entete, List<Fichier> Fichiers) Remplir(Modele m, XmlDocument flux, Contexte c)
     {
         var fichiers = new List<Fichier>();
-        var corps = Generer(m.Corps, flux, c, false, fichiers, m.Dossier);
+        var corps = Generer(m.Corps, flux, c, false, fichiers, m);
         string? entete = null;
         if (m.Entete is not null)
         {
@@ -137,7 +143,7 @@ public static class MoteurModelesHtml
             foreach (var f in m.Fichiers)
                 if (!f.Nom.Equals(m.NomEntete, StringComparison.OrdinalIgnoreCase) && !fichiers.Any(x => x.Nom.Equals(f.Nom, StringComparison.OrdinalIgnoreCase)))
                     fichiers.Add(f);
-            entete = Generer(m.Entete, flux, c, true, fichiers, m.Dossier);
+            entete = Generer(m.Entete, flux, c, true, fichiers, m);
         }
         return (corps, entete, fichiers);
     }
@@ -154,17 +160,18 @@ public static class MoteurModelesHtml
 
     /// <summary>FusionRig.Generer (FusionOld\FusionRig.cs:30-62) : fusion, balises, images, balises speciales, DataMatrix. Les images vont dans
     /// <paramref name="fichiers"/>, sous leur nom dans le dossier des fichiers du document.</summary>
-    private static string Generer(string ht2, XmlDocument flux, Contexte c, bool entete, List<Fichier> fichiers, string dossier)
+    private static string Generer(string ht2, XmlDocument flux, Contexte c, bool entete, List<Fichier> fichiers, Modele m)
     {
-        var s = Fusionner(ht2, flux, c.Max);
+        var s = Fusionner(ht2, flux, c.Max, m.Souple);
         s = Balises(s, c);
-        s = Images(s, entete, c, fichiers, dossier);
+        s = Images(s, entete, c, fichiers, m.Dossier);
         if (c.AvecDemande) s = BalisesSpeciales(s, c.Interrompu);
         return s;
     }
 
-    /// <summary>FusionRig.fusionner (FusionOld\FusionRig.cs:76-130), a l'identique, bizarreries comprises (les separateurs « µ » des Split).</summary>
-    public static string Fusionner(string maquette, XmlDocument flux, int max = 100)
+    /// <summary>FusionRig.fusionner (FusionOld\FusionRig.cs:76-130), a l'identique, bizarreries comprises (les separateurs « µ » des Split).
+    /// <paramref name="souple"/> : <see cref="Modele.Souple"/>.</summary>
+    public static string Fusionner(string maquette, XmlDocument flux, int max = 100, bool souple = false)
     {
         var texteMaquette = maquette.Replace("(Sceau)", "%%Sceau%%", StringComparison.Ordinal);
         var builder = new StringBuilder();
@@ -187,8 +194,8 @@ public static class MoteurModelesHtml
                 var lsOperation = contenuEtape.Replace("{¤", "µ", StringComparison.Ordinal).Split('µ');
                 var etapeCourante = EtapeParNom(nomEtape, flux, j);
                 var ordreXml = etapeCourante?.Attributes?["CONSERVER_ORDRE_XML"]?.Value == "1";
-                var rempli = ordreXml ? EtapeAvecOrdreXml(max, flux, nomEtape, j, tmp, lsOperation)
-                                      : EtapeSansOrdreXml(max, flux, nomEtape, j, tmp, lsOperation);
+                var rempli = ordreXml ? EtapeAvecOrdreXml(max, flux, nomEtape, j, tmp, lsOperation, souple)
+                                      : EtapeSansOrdreXml(max, flux, nomEtape, j, tmp, lsOperation, souple);
                 if (!rempli) j = -2;
                 else builder.Append(tmp);
                 j++;
@@ -203,6 +210,9 @@ public static class MoteurModelesHtml
 
     private static string Libelle(XmlNode n) => n.Attributes?["LIBELLE"]?.Value ?? "";
 
+    /// <summary>Le nom d'un champ sans blancs ni « _ » (Word coupe les noms longs par un retour a la ligne dans le .html).</summary>
+    private static string Serrer(string s) => string.Concat(s.Where(c => !char.IsWhiteSpace(c) && c != '_'));
+
     private static XmlNode? EtapeParNom(string nomEtape, XmlDocument flux, int j)
     {
         foreach (XmlNode node in flux.ChildNodes)
@@ -214,7 +224,7 @@ public static class MoteurModelesHtml
     }
 
     /// <summary>FusionRig._FusionnerEtapeSansOrdreXML (FusionOld\FusionRig.cs:214-252).</summary>
-    private static bool EtapeSansOrdreXml(int max, XmlDocument flux, string nomEtape, int j, StringBuilder tmp, string[] lsOperation)
+    private static bool EtapeSansOrdreXml(int max, XmlDocument flux, string nomEtape, int j, StringBuilder tmp, string[] lsOperation, bool souple)
     {
         var rempli = false;
         foreach (var txtOperation in lsOperation)
@@ -231,7 +241,7 @@ public static class MoteurModelesHtml
             var gabaritVide = Crochets.Replace(gabarit, "");
             while ((isFilled || isFusion || isFusion2) && i < max)
             {
-                var contenu = FusionUlt(gabarit, flux, nomEtape, nomOperation, i, j);
+                var contenu = FusionUlt(gabarit, flux, nomEtape, nomOperation, i, j, souple);
                 isFusion = OperationPresente(flux, nomEtape, nomOperation, i, j, etapeVideCompte: true);
                 isFusion2 = OperationPresente(flux, nomEtape, nomOperation, i, j, etapeVideCompte: false);
                 isFilled = contenu != gabaritVide;
@@ -250,7 +260,7 @@ public static class MoteurModelesHtml
     }
 
     /// <summary>FusionRig._FusionnerEtapeAvecOrdreXML (FusionOld\FusionRig.cs:150-212) : les operations dans l'ordre du XML.</summary>
-    private static bool EtapeAvecOrdreXml(int max, XmlDocument flux, string nomEtape, int j, StringBuilder tmp, string[] lsOperation)
+    private static bool EtapeAvecOrdreXml(int max, XmlDocument flux, string nomEtape, int j, StringBuilder tmp, string[] lsOperation, bool souple)
     {
         var rempli = false;
         foreach (XmlNode noeud in flux.ChildNodes)
@@ -275,9 +285,7 @@ public static class MoteurModelesHtml
                         var nomOperation = txtOperation.Split('¤')[0];
                         var contenu = txtOperation.Split('¤')[1];
                         if (operation != nomOperation.Trim()) continue;
-                        if ((isFilled || isFusion || isFusion2) && i < max)
-                            foreach (XmlNode ult in noeudOperation.ChildNodes)
-                                contenu = contenu.Replace("[" + Libelle(ult) + "]", Valeur(ult), StringComparison.Ordinal);
+                        if ((isFilled || isFusion || isFusion2) && i < max) contenu = Remplacer(contenu, [noeudOperation], souple);
                         contenu = CrochetsSansBalise.Replace(contenu, "");
                         isFusion = OperationPresente(flux, nomEtape, nomOperation, i, j, etapeVideCompte: true);
                         isFusion2 = OperationPresente(flux, nomEtape, nomOperation, i, j, etapeVideCompte: false);
@@ -310,9 +318,10 @@ public static class MoteurModelesHtml
 
     /// <summary>FusionRig.fusionUlt (FusionOld\FusionRig.cs:132-172) : les ULT de la <paramref name="skip"/>-ieme operation de ce nom, dans la
     /// <paramref name="skipEtape"/>-ieme etape de ce nom ; comme RIG v2, les operations suivantes du meme nom remplissent ce qui reste.</summary>
-    private static string FusionUlt(string contenu, XmlDocument flux, string nomEtape, string nomOperation, int skip, int skipEtape)
+    private static string FusionUlt(string contenu, XmlDocument flux, string nomEtape, string nomOperation, int skip, int skipEtape, bool souple)
     {
         int i = 0, j = 0;
+        var operations = new List<XmlNode>();
         foreach (XmlNode noeud in flux.ChildNodes)
             foreach (XmlNode noeudEtape in noeud.ChildNodes)
             {
@@ -323,11 +332,22 @@ public static class MoteurModelesHtml
                 {
                     if (Libelle(noeudOperation) != nomOperation.Trim()) continue;
                     if (i < skip) { i++; continue; }
-                    foreach (XmlNode ult in noeudOperation.ChildNodes)
-                        contenu = contenu.Replace("[" + Libelle(ult) + "]", Valeur(ult), StringComparison.Ordinal);
+                    operations.Add(noeudOperation);
                 }
             }
-        return CrochetsSansBalise.Replace(contenu, "");
+        return CrochetsSansBalise.Replace(Remplacer(contenu, operations, souple), "");
+    }
+
+    /// <summary>Les « [ult] » de <paramref name="contenu"/> remplis par ces operations, dans l'ordre : a la lettre pres d'abord ; puis, si le modele est
+    /// <paramref name="souple"/>, ce qui reste sans regarder les majuscules, les espaces ni les « _ ». Le nom de l'etape et de
+    /// l'operation reste a la lettre pres : 3801_01AVISJC_FINRP coupe « juge commissaire titulaire » par un retour a la ligne, et RIG v2 n'y imprime pas le juge.</summary>
+    private static string Remplacer(string contenu, List<XmlNode> operations, bool souple)
+    {
+        foreach (var ult in operations.SelectMany(Enfants)) contenu = contenu.Replace("[" + Libelle(ult) + "]", Valeur(ult), StringComparison.Ordinal);
+        if (!souple || !contenu.Contains('[')) return contenu;
+        var valeurs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ult in operations.SelectMany(Enfants)) valeurs.TryAdd(Serrer(Libelle(ult)), Valeur(ult));
+        return CrochetsSansBalise.Replace(contenu, x => valeurs.GetValueOrDefault(Serrer(x.Value[1..^1]), x.Value));
     }
 
     /// <summary>FusionRig.isFusionUlt / isFusionUlt2 (FusionOld\FusionRig.cs:174-212) : la <paramref name="skip"/>-ieme operation existe dans la
@@ -574,17 +594,18 @@ public static class MoteurModelesHtml
     {
         byte[]? archive = null;
         var nom = "";
+        var word = false;
         await using (var cmd = new SqlCommand("""
-            SELECT g.GDRG_FICHIER, ISNULL(g.GDRG_NOM_FICHIER, '')
+            SELECT g.GDRG_FICHIER, ISNULL(g.GDRG_NOM_FICHIER, ''), CONVERT(bit, ISNULL(m.MQTT_USE_DOCX, 0))
             FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
             WHERE m.MQTT_CODE_MAQUETTE = @c AND m.MQTT_TYPE_MAQUETTE = 'RIG'
             """, cn))
         {
             cmd.Parameters.AddWithValue("@c", code);
             await using var r = await cmd.ExecuteReaderAsync(ct);
-            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) (archive, nom) = ((byte[])r[0], r.GetString(1).Trim());
+            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) (archive, nom, word) = ((byte[])r[0], r.GetString(1).Trim(), r.GetBoolean(2));
         }
-        if ((archive is null ? await CourriersNeufs.ModeleAsync(cn, code, ct) : Lire(code, nom, archive)) is not { } origine) return null;
+        if ((archive is null ? await CourriersNeufs.ModeleAsync(cn, code, ct) : Lire(code, nom, archive) is { } lu ? lu with { Souple = word } : null) is not { } origine) return null;
         if (version == Origine) return origine;
         await using var derniere = new SqlCommand("""
             SELECT TOP (1) Corps FROM edi.VersionModele WHERE CodeMaquette = @c AND (@v IS NULL OR Numero = @v) ORDER BY Numero DESC
