@@ -39,6 +39,10 @@ using RigV3.Repetition;
 //   RigV3.Repetition demandes-a-soi --editions <id>[,<id>...] --fichier <donnees-dev.json a soi>   (des editions judiciaires et leur affaire : « EditionsCheck --tirage --liste » les donne)
 //       un jeu de dev a soi (les bases du jeu partage dupliquees) ou ces demandes de RIG_DEV entrent avec tout leur dossier, facture, editions et
 //       annonce (JeuDeDemandes.cs) ; rappele, il y ajoute les suivantes. A supprimer ensuite (RigV3.Repetition supprimer).
+//   RigV3.Repetition surveillances --fichier <donnees-dev.json a soi>
+//       toutes les relances (RSURV) et injonctions (ISURV) des surveillances depuis 2025 et leurs reglages entrent dans le jeu a soi ; compte par nature, tirage au sort.
+//   RigV3.Repetition surveillances-reculer --fichier <json> ; surveillances-listes --fichier <json>
+//       le jeu ramene avant les relances de 2025-2026 ; la liste de chaque surveillance comparee a celle de RIG v2 (RejouerSurveillance.cs). Puis rejouer-surveillances et rejouer-injonctions (Rejeux.cs).
 //   RigV3.Repetition <un rejeu> --demandes <id>[,<id>...] --serveur <http://127.0.0.1:51xx> --fichier <donnees-dev.json a soi> [--source <copie de la base V2>]
 //       de vraies demandes de RIG v2 rejouees par l'ecran de la V3 dans un jeu a soi, et comparees ligne a ligne : la liste, une ligne par rejeu, est
 //       Rejeux.cs. 0 aucun ecart, 4 des ecarts, 1 refusee par la V3, 2 non rejouee.
@@ -227,6 +231,18 @@ switch (args.FirstOrDefault())
         Console.WriteLine($"Pret : base V3 {aSoi.BaseV3}, copie V2 {aSoi.Copie}, base commune {aSoi.Commune}.");
         return 0;
     }
+    case "surveillances" when Opt("fichier") is { Length: > 0 } jeuSurveillances && !Path.GetFullPath(jeuSurveillances).Equals(Path.GetFullPath(PreparationDonneesDev.FichierParDefaut), StringComparison.OrdinalIgnoreCase):
+    {
+        // Les relances et injonctions des surveillances depuis 2025, comptees par nature et tirees au sort, dans un jeu a soi (JeuDeSurveillances.cs, lot 10 du plan-9ec7f16d).
+        await JeuDeCopie.SurveillancesAsync(jeuSurveillances, Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
+            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), Console.Out, CancellationToken.None);
+        return 0;
+    }
+    case "surveillances-reculer" when Opt("fichier") is { Length: > 0 } jeuARculer:
+        await RejouerFormalite.ReculerSurveillancesAsync(jeuARculer, Console.Out);
+        return 0;
+    case "surveillances-listes" when Opt("fichier") is { Length: > 0 } jeuDesListes:
+        return await RejouerFormalite.ComparerListesAsync(jeuDesListes, Console.Out);
     case "supprimer-demandes" when Opt("fichier") is { Length: > 0 } fichierFini:
     {
         // Les trois bases et le fichier d'un jeu fait par demandes-a-soi, une fois lu : jamais le jeu de tous, seulement les bases de ce poste a son prefixe.

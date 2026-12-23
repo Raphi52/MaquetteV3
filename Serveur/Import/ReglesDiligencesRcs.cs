@@ -143,12 +143,13 @@ public static class DiligencesRcs
             ("NDILIND_ID_NDILIND", "Id"), ("NDILIND_NATURE_DILIGENCE", "NatureDiligence"), ("NDILIND_DATEHEURE", "DateHeure"),
             ("NDILIND_NB_DOSSIERS_A_RELANCER", "NombreARelancer"), ("NDILIND_NB_DOSSIERS_A_ENJOINDRE", "NombreAEnjoindre"),
             ("NDILIND_NB_DOSSIERS_A_RADIER", "NombreARadier"), ("NDILIND_DATE_LAST_RELANCE", "DerniereRelanceLe"),
-            ("NDILIND_DATE_LAST_INJONCTION", "DerniereInjonctionLe"), ("NDILIND_DATE_LAST_RADIATION", "DerniereRadiationLe")
+            ("NDILIND_DATE_LAST_INJONCTION", "DerniereInjonctionLe"), ("NDILIND_DATE_LAST_RADIATION", "DerniereRadiationLe"),
+            ("NDILIND_IFG_DATARECORDS", "DonneesInfogreffe")
         ])
         {
             Liens = ["NatureDiligence"],
             Ecartees = EcartsDeListe.Ecarter("NDILIND_",
-                ("compte telecharge d'Infogreffe, service que la V3 n'appelle pas (RechercheSurveillancesV2.Infogreffe)", "IFG_DATASET IFG_DATARECORDS")),
+                ("deja dit par le parametre DataSet de la nature (rcs.ReglageDiligence)", "IFG_DATASET")),
         },
         new("DILIGENCE_RCS_PARAMETRE", "ParametreDiligence", "DLGPA_ID_DLGPA",
         [

@@ -110,7 +110,7 @@ public sealed class DomaineSurveillances : IDomaineEcrans
                 Marche("Indicateurs", "Les nombres de dossiers et les dates viennent du calcul de nuit des surveillances (sa date est dans la ligne). Une date de dernière relance ou d'injonction plus vieille que le délai de son groupe est signalée « délai dépassé ». « NC » : la surveillance n'a pas de relance ou de radiation.", true,
                     "Type", "Libellé", Champ.Nombre("Nb dossiers à relancer"), Champ.Date("Date dernière relance"), Champ.Nombre("Nb dossiers à enjoindre"),
                     Champ.Date("Date dernière injonction"), Champ.Nombre("Nb dossiers à radier"), Champ.Date("Date dernière radiation")),
-                Marche("Relances", "« Relances » relance d'un coup tous les dossiers à relancer des surveillances cochées : SDCA et SDBE avec la recherche de leur écran (Relances comptes annuels, Relances bénéficiaires), les autres avec la recherche de RIG v2 (la requête de la surveillance dans la base du greffe), un lot par groupe : courriers, demandes, liste des dossiers relancés, contrôle des 1 500 relances. Une surveillance sans relance (« NC »), dont les dossiers viennent d'Infogreffe ou dont la relance part en recommandé (pas encore repris) est refusée en rouge : décochez-la.", false,
+                Marche("Relances", "« Relances » relance d'un coup les dossiers à relancer des surveillances cochées, ceux que RIG v2 coche d'office (pour choisir dossier par dossier : « Relances des surveillances ») : SDCA et SDBE avec la recherche de leur écran (Relances comptes annuels, Relances bénéficiaires), les autres avec la recherche de RIG v2 (la requête de la surveillance dans la base du greffe), un lot par groupe : courriers, demandes, liste des dossiers relancés, contrôle des 1 500 relances. Une surveillance sans relance (« NC »), dont les dossiers viennent d'Infogreffe ou dont la relance part en recommandé (pas encore repris) est refusée en rouge : décochez-la.", false,
                     "Surveillances cochées"),
                 Marche("Injonctions", "« Injonctions » enjoint d'un coup les dossiers à enjoindre des surveillances cochées du président et du juge commis (Injonctions comptes annuels, Injonctions bénéficiaires) : ordonnance, facture et éditions de leur écran. Une surveillance du greffe (relance et radiation) n'a pas d'injonction : refusée en rouge.", false,
                     "Surveillances cochées"),
@@ -126,6 +126,84 @@ public sealed class DomaineSurveillances : IDomaineEcrans
                 Ligne("SASSOSCI · Associés de SCI", "à relancer 0 · à enjoindre 0", "Surveillances Juge Commis", "Validee"),
                 Ligne("S123-125 · Commerçant à l'adresse inconnue", "relance NC · à radier 3", "Surveillances Greffe", "AFaire"),
                 Ligne("S123-136 · Personne morale dissoute", "à relancer 0 · à radier 0", "Surveillances Greffe", "Validee"),
+            ],
+        },
+
+        // PROC_RSURV : FILE. Une ligne par dossier que la recherche de RIG v2 propose a la relance, surveillance par surveillance (lot 10 du plan-9ec7f16d, 23/12/2026) :
+        // coche d'office, a verifier (decoche d'office, cochable) ou bloque (TreeViewDossiersRCS.LoadDossierRCS). Les deux gestes : le VALIDER de FORM_RSURV sur les lignes
+        // cochees, et la ligne decochee de S123-125, tracee sans courrier (PROC_RSURV._GetLignesDecochees).
+        new DescripteurEcran
+        {
+            Code = "PROC_RSURV", Titre = "Relances des surveillances", Sujet = "dossiers à relancer",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher une entreprise, un numéro de gestion, un SIREN…",
+            Criteres = ["Surveillance", "Numéro de gestion ou SIREN", "Comptes clos depuis"],
+            // La date de cloture de SRCAP (OPE_SRCAP) : la recherche et la relance la lisent toutes deux.
+            Parametres = [Champ.Date("Comptes clos depuis")],
+            ParametresCherchent = true,
+            Valider = "Relancer",
+            Gestes = ["Relancer", "Écarter sans courrier"],
+            Rang = 5,
+            Etats = [.. EtatsEcran.Trois("À relancer", "À vérifier", "Relancé"), new EtatEcran("Rejetee", "Bloqué", "rejetee")],
+            EtatsToutCocher = ["AFaire"], // un dossier « À vérifier » reste decoche, comme dans RIG v2
+            Groupes = ["Surveillances Président", "Surveillances Juge Commis", "Surveillances Greffe"],
+            Sections =
+            [
+                Marche("Dossier à relancer", "Les dossiers viennent de la recherche de RIG v2, surveillance par surveillance. « Surveillance » en choisit une par son type : SDCA (comptes annuels), SAGREM (activité réglementée), SPERT (perte de la moitié du capital)… SRCAP compte les bilans clos depuis une date à saisir dans « Comptes clos depuis », à trois ans au moins.", true,
+                    "Surveillance", "Numéro de gestion"),
+                Marche("À vérifier", "Un dossier « À vérifier » n'est pas coché par RIG v2 : cessation, dissolution, procédure collective en cours, personne décédée introuvable… Son motif est dans la ligne ; il se relance si vous le cochez. Un dossier « Bloqué » ne se relance pas : dirigeant ou adresse à compléter au registre d'abord.", false,
+                    "Motif"),
+                Marche("Relance", "« Relancer » enregistre la relance du jour et sa date limite, qui commande le prochain passage, et met le courrier dans la file des éditions, en recommandé si la surveillance le demande. Un lot par groupe de surveillances, avec la liste des dossiers relancés. 1 500 dossiers au plus.", true,
+                    "Relance", Champ.Date("Date limite"), "Courrier"),
+                Marche("Écarter", "« Écarter sans courrier » clôt la surveillance S123-125 d'un dossier sans lui écrire ; les autres surveillances n'ont pas ce geste.", false,
+                    "Dossiers écartés"),
+            ],
+            Lignes =
+            [
+                Ligne("Alpha Services SARL · 2021 B 00001", "SDCA relance 1 · Dépôt des comptes annuels · 1 exercice", "Surveillances Président", "AFaire"),
+                Ligne("Bêta Industrie SAS · 2019 B 00002", "SDCA relance 1 · Dépôt des comptes annuels · 2 exercices · Cessation le 31/12/2025", "Surveillances Président", "EnCours", 0),
+                Ligne("Gamma Conseil SARL · 2022 B 00003", "SAGREM relance 1 · Activité réglementée", "Surveillances Juge Commis", "AFaire"),
+                Ligne("Delta Transports SAS · 2018 B 00004", "SPERT relance 1 · Perte de la moitié du capital", "Surveillances Juge Commis", "AFaire"),
+                Ligne("Epsilon Habitat SCI · 2015 D 00005", "SDUREE relance 1 · ! absence dirigeants !", "Surveillances Juge Commis", "Rejetee"),
+                Ligne("Zêta Commerce SAS · 2020 B 00006", "SDIVBE47 relance 2 · Absence de bénéficiaire effectif · en recommandé", "Surveillances Greffe", "AFaire"),
+                Ligne("Êta Boulangerie · 2016 A 00007", "S123-130 relance 1 · Cessation depuis deux ans · relancé le 02/03/2026", "Surveillances Greffe", "Validee", 0, 2),
+            ],
+        },
+
+        // PROC_ISURV : FILE. Les dossiers a enjoindre, meme liste ; les Parametres sont les saisies de l'etape « Cabinet et decision » (InjonctionsIsurv), au mot pres.
+        new DescripteurEcran
+        {
+            Code = "PROC_ISURV", Titre = "Injonctions des surveillances", Sujet = "dossiers à enjoindre",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher une entreprise, un numéro de gestion, un SIREN…",
+            Criteres = ["Surveillance", "Numéro de gestion ou SIREN"],
+            Valider = "Générer les injonctions",
+            Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue"),
+                          "Type du cabinet à créer"],
+            Rang = 5,
+            Etats = [.. EtatsEcran.Trois("À enjoindre", "À vérifier", "Enjoint"), new EtatEcran("Rejetee", "Bloqué", "rejetee")],
+            EtatsToutCocher = ["AFaire"], // un dossier « À vérifier » reste decoche, comme dans RIG v2
+            Groupes = ["Surveillances Président", "Surveillances Juge Commis", "Surveillances Greffe"],
+            Sections =
+            [
+                Marche("Dossier à enjoindre", "Les dossiers relancés dont la date limite est passée sans réponse, et sans injonction, surveillance par surveillance.", true,
+                    "Surveillance", "Numéro de gestion"),
+                Marche("À vérifier", "Un dossier « À vérifier » n'est pas coché par RIG v2 : son motif est dans la ligne. Un dossier « Bloqué » ne s'enjoint pas : dirigeant ou adresse à compléter au registre d'abord.", false,
+                    "Motif"),
+                Marche("Cabinet et décision", "Le cabinet de liquidation d'astreinte (à venir), le type de classement, puis le juge, le greffier et la date prévue de l'ordonnance. Juge, greffier et type de classement viennent du cabinet s'ils ne sont pas saisis.", true,
+                    "Cabinet", "Type de classement", "Juge", "Greffier", "Date prévue"),
+                Marche("Injonction", "Chaque dossier (chaque exercice pour les comptes annuels) reçoit son instance numérotée, ses parties, son ordonnance, sa facture ou son tarif, et la relance d'injonction.", true,
+                    "Numéro de rôle", "Ordonnance"),
+            ],
+            Lignes =
+            [
+                Ligne("Alpha Services SARL · 2021 B 00001", "SDCA injonction · Dépôt des comptes annuels · 1 exercice", "Surveillances Président", "AFaire"),
+                Ligne("Bêta Industrie SAS · 2019 B 00002", "SDCA injonction · Dépôt des comptes annuels · 2 exercices · Dissolution le 15/01/2026", "Surveillances Président", "EnCours", 0),
+                Ligne("Gamma Conseil SARL · 2022 B 00003", "SDBE injonction · Bénéficiaires effectifs", "Surveillances Président", "AFaire"),
+                Ligne("Delta Transports SAS · 2018 B 00004", "SPERT injonction · Perte de la moitié du capital", "Surveillances Juge Commis", "AFaire"),
+                Ligne("Epsilon Habitat SCI · 2015 D 00005", "SDUREE injonction · ! absence dirigeants !", "Surveillances Juge Commis", "Rejetee"),
+                Ligne("Zêta Commerce SAS · 2020 B 00006", "SDCA injonction · Dépôt des comptes annuels · 1 exercice", "Surveillances Président", "AFaire"),
+                Ligne("Êta Boulangerie SARL · 2016 B 00007", "SDCA injonction · rôle 2026OP00012", "Surveillances Président", "Validee", 0, 2, 3),
             ],
         },
 

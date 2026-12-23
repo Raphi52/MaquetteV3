@@ -101,6 +101,37 @@ describe('TableLignes : « Tout cocher » a demi coche quand une partie des lign
   })
 })
 
+// PROC_RSURV et PROC_ISURV (plan-9ec7f16d, 23/12/2026) : un dossier « À vérifier » (cessation, procedure collective) se coche a la main, jamais par
+// « Tout cocher » -- RIG v2 le laisse decoche d'office, il ne recoit pas de courrier sans qu'un agent l'ait voulu.
+describe('File : « Tout cocher » ne prend que les etats que l’ecran declare (etatsToutCocher)', () => {
+  const file = (partiel: Partial<DescripteurEcranVue>) => descripteur('File', {
+    gestes: ['Relancer'], etats: [{ code: 'AFaire', libelle: 'À relancer', icone: 'a-traiter' }, { code: 'EnCours', libelle: 'À vérifier', icone: 'en-cours' }], ...partiel,
+  })
+  const vue = base([lignes[0]!, { ...lignes[1]!, etat: 'EnCours' }, lignes[2]!])
+  const etats = (c: HTMLElement) => ['ALPHA', 'BETA', 'GAMMA'].map((n) => cochee(c, n))
+  const teteDe = (c: HTMLElement) => c.querySelector<HTMLInputElement>('thead input[aria-label="Tout cocher"]')!
+
+  it('la ligne a verifier reste decochee, se coche a la main, et la case de tete vide tout', async () => {
+    const c = monter(file({ etatsToutCocher: ['AFaire'] }), vue)
+    await waitFor(() => expect(caseDe(c, 'BETA')).not.toBeNull())
+    fireEvent.click(teteDe(c))
+    expect([etats(c), nombre(c), teteDe(c).checked]).toEqual([[true, false, true], '2', true])
+    fireEvent.click(caseDe(c, 'BETA'))
+    expect([etats(c), nombre(c), teteDe(c).checked]).toEqual([[true, true, true], '3', true])
+    fireEvent.click(teteDe(c))
+    expect(etats(c)).toEqual([false, false, false])
+    fireEvent.click(caseDe(c, 'BETA'))
+    expect([teteDe(c).checked, teteDe(c).indeterminate]).toEqual([false, true])
+  })
+
+  it('jumeau : sans etat declare, « Tout cocher » prend toutes les lignes', async () => {
+    const c = monter(file({}), vue)
+    await waitFor(() => expect(caseDe(c, 'BETA')).not.toBeNull())
+    fireEvent.click(teteDe(c))
+    expect(etats(c)).toEqual([true, true, true])
+  })
+})
+
 describe('Consultation et Fiche : les lignes cochees se copient et s’exportent', () => {
   for (const forme of ['Consultation', 'Fiche'] as const) {
     it(`${forme} : Copier (texte tabule) et Exporter (CSV) portent les seules lignes cochees, aux colonnes de la liste`, async () => {

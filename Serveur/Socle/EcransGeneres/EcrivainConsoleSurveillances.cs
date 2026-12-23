@@ -36,21 +36,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// « RELANCES » DES AUTRES NATURES (lot 43 du plan-0b5d53ce, 10/12/2026, conv-750) : le moteur PROC_RSURV lui-meme
 /// (SURVEILLANCES\PROC_RSURV\PROC_RSURV.cs), sur les dossiers de la recherche generique de RIG v2 (RechercheSurveillancesV2 : la requete
 /// SqlSelect de la nature, lue dans la base du greffe, et le filtre de NatureDiligence.parametre.cs:870-1242, aux criteres par defaut).
-///   CONTROLES, sur la ligne de la nature, avant toute ecriture : ses dossiers ne viennent pas d'Infogreffe (parametre DataSet, :14-18) ;
-///   sa relance n'est pas en recommande (TypeRelance « A ») ; SRCAP compte un seul exercice (NombreDCA). Au plus 1 500 relances (DoVerifier, :58-64).
-///   CE QUI S'ECRIT (Sauvegarder, branche des natures sans exercice ni divergence, :174-181 et :214-235 ; GenererLesEditionsRelance, :648-800) :
-///   - UNE demande du lot par groupe de natures cochees, « Relances du groupe <libelle> - n occurence(s) » (:244-246), n = les couples
-///     (dossier, nature) relances ; puis, par couple :
-///   - rcs.Action : l'action de la nature (trt.Dmnd.AddActionRcs(nature, aujourd'hui, processusRIG, ActionValidee, "RA1"), :177) ;
-///   - v2.DILIGENCE_RCS : origine « G », motif « NP », en cours « 1 », etat relance « 2 » (:179) ; etat EDI « 1 » si le reglage EnvoiEdi de
-///     la nature vaut « 1 » (:220-222) ; DLGRC_VALEUR_ATTENDUE = InfosCourrier (SPERT : capital et capitaux propres des deux derniers
-///     exercices deposes, NatureDiligence.cs:358-370 ; :214-216) ;
-///   - v2.RELANCE_RCS : la relance N (auteur « 3 », intervenant « 1 », type du reglage, « S » sans lui, :180 et :665-666), date limite DelaiRelance ;
-///   - v2.DEMANDE : la demande RSURV validee du dossier, « Relance N <nature> : <designation> » (:677), fille du lot, portant l'action, parametres
-///     « NumRelance=N;NatureDiligence=<nature>;IdDiligenceRcs=<id> » (:223-226) ; arrivee et ligne de rapport (RelancesRsurv.DemandeAsync) ;
-///   - v2.DEMANDE_EDITION : le courrier du reglage CodeParamEdition (:701-745 : libelle source = numero de gestion, destinataire et adresse
-///     de l'etablissement referent, premier dirigeant au reglage DestinataireRelance « D ») ; et la liste Word des dossiers relances de chaque
-///     nature (EditionListAspose, :601 et :812-870 ; RelancesRsurv.ListeDossiersAsync).
+///   CE QUI S'ECRIT : RelancesSurveillancesV2 (le moteur, partage depuis le lot 10 du plan-9ec7f16d avec l'ecran « Relances des surveillances », PROC_RSURV). La console
+///   ne traite que les dossiers que RIG v2 coche d'office (ListeSurveillancesV2) ; les autres se choisissent a cet ecran. Au plus 1 500 relances (DoVerifier, :58-64).
 /// « RADIATIONS D'OFFICE » (lot 43, 10/12/2026, conv-750) : le moteur PROC_ROFSURV (SURVEILLANCES\PROC_ROFSURV\PROC_ROFSURV\PROC_ROFSURV.cs,
 /// code processus MOFSURV : CodeProcessusSurveillance.cs:16-19), sur les dossiers de la recherche generique de RIG v2 (RechercheSurveillancesV2,
 /// processus MOFSURV, criteres par defaut).
@@ -89,13 +76,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   passage CFE G / 0 / O, emission EDI ; info CFE : signataire le greffe, correspondance « VERTEQ » ; dossier radie « 5 », InpiIoEtat
 ///   « AEnvoyer » ; relance de radiation 1 « ROF », auteur 4, de la diligence S123-131 creee ; editions Bdx et K-bis -- la forme de
 ///   D2611900087 et D2608301212 de RIG_DEV (Q4), a l'ecart R/M pres (ci-dessus).
-/// NON REPRIS, refuse en rouge sur sa ligne, sans rien ecrire :
-///   - les natures dont les dossiers viennent d'Infogreffe (SADIRPM, SDEADBE, SDEADPM, SDENODI, SFORMDIR dans RIG_DEV) : un service que la V3
-///     n'appelle pas ;
-///   - les relances en recommande (TypeRelance « A » : S123-125 relance 1, SDIVBE47 et SDIVBE47-1 relance 2 dans RIG_DEV) : leur imprime LR
-///     de La Poste (JLRAR, PROC_RSURV.cs:772-790) et la relance sur la divergence (:149-174) ne sont pas encore ecrits ;
-///   - les « Injonctions » des natures INJ autres que SDCA et SDBE (SAGREM, SPERT, SDUREE... : le moteur ISURV generique) ;
-///   - SRCAP a plusieurs exercices (NombreDCA = 3 dans RIG_DEV ; le compte des bilans consecutifs, NatureDiligence.parametre.cs:1333-1364).
+/// « INJONCTIONS » DES AUTRES NATURES (SAGREM, SPERT, SDUREE... : le juge commis) : EcrivainInjonctionsSurveillances (lot 10 du plan-9ec7f16d, 23/12/2026).
+/// NON REPRIS, refuse en rouge sur sa ligne : la relance SDEADBE (elle cree une divergence sur le beneficiaire decede ; aucune depuis 2025).
 /// Restent aussi NON REPRIS : le parametrage (SURV_PARAM), le suivi (SUIVI_SURV, un export Excel) et la documentation (PDF) de la barre de la
 /// console ; les « Notifications » (ORDOSIGN), « Citations » (GCONV), retours de citation (RSIG) et de cabinet (RETCAB), qui sont des ecrans a
 /// eux ; le retour de notification (RNSURVDEMAT, a cote dans le menu : EcrivainRetourNotificationDemat.cs, NPAI) ; les lignes decochees de RIG v2
@@ -135,14 +117,6 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
     /// <summary>La case de la console : la lettre au procureur (le bouton LETTRE_ENVOI de la barre de RIG v2, PROC_ROFSURV.cs:742).</summary>
     internal const string LettreProcureur = "Lettre au procureur";
 
-    /// <summary>Refus en rouge, ligne par ligne, sans rien écrire : les « Injonctions » d'une nature INJ autre que SDCA et SDBE (le moteur
-    /// ISURV générique n'est pas repris).</summary>
-    internal static string SansEcran(string geste, string nature)
-        => $"« {geste} » de la surveillance {nature} n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.";
-    internal static string RelanceRecommandee(string nature, int relance)
-        => $"La relance {relance} de la surveillance {nature} part en recommandé (TypeRelance « A ») : l'imprimé LR de La Poste n'est pas encore repris dans RIG v3, faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.";
-    internal static string SrcapPlusieursExercices(string nature, int nombre)
-        => $"La surveillance {nature} compte {nombre} exercices consécutifs (NombreDCA) : ce compte n'est pas encore repris dans RIG v3, faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.";
     internal static string RienATraiter(string geste) => $"Aucun dossier à traiter pour « {geste} » sur les surveillances cochées : rien n'est enregistré.";
 
     /// <summary>Une surveillance de la console ; <paramref name="Groupe"/> : le libelle de son groupe (NDILGRP_LIBELLE), un lot de relances par groupe.</summary>
@@ -202,7 +176,8 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
         var surveillances = await SurveillancesAsync(geste, ct);
         var erreurs = new List<ChampEnErreur>();
         var aTraiter = new List<(Surveillance S, IEcrivainEcran Ecrivain, string Requete)>();
-        var generiques = new List<(Surveillance S, RechercheSurveillancesV2.Nature Nature, int Relance)>();
+        var generiques = new List<ListeSurveillancesV2.Surveillance>();
+        var listees = (await ListeSurveillancesV2.SurveillancesAsync(geste.LireAsync, ct)).ToDictionary(x => x.Nature, StringComparer.Ordinal);
         var radiations = new List<RadiationNature>();
         foreach (var nature in natures)
         {
@@ -231,16 +206,9 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
                 else radiations.Add(preparee);
                 continue;
             }
-            if (nom != Relances) { erreurs.Add(IssueGeste.Ligne(nature, SansEcran(nom, nature))); continue; }
-            // Les autres natures : le moteur PROC_RSURV sur la recherche generique (RechercheSurveillancesV2), aux criteres par defaut.
-            var natureV2 = await RechercheSurveillancesV2.NatureAsync(geste, nature, ct);
-            var relance = RechercheSurveillancesV2.CriteresParDefaut(natureV2, RechercheSurveillancesV2.Relance, geste.Maintenant.Date, s.NbMax).NumRelance;
-            var refusGenerique = natureV2.IndicateursInfogreffe ? RechercheSurveillancesV2.Infogreffe(nature)
-                : (await RelancesRsurv.ReglagesAsync(geste, nature, relance, ct)).Type == "A" ? RelanceRecommandee(nature, relance)
-                : nature == "SRCAP" && NombreDca(natureV2) is { } nb && nb != 1 ? SrcapPlusieursExercices(nature, nb)
-                : null;
-            if (refusGenerique is not null) { erreurs.Add(IssueGeste.Ligne(nature, refusGenerique)); continue; }
-            generiques.Add((s, natureV2, relance));
+            // Les autres natures : le moteur generique (RelancesSurveillancesV2, EcrivainInjonctionsSurveillances) sur les dossiers que la recherche coche d'office.
+            if (nom == Relances && RelancesSurveillancesV2.NonReprise(nature) is { } nonReprise) { erreurs.Add(IssueGeste.Ligne(nature, nonReprise)); continue; }
+            generiques.Add(listees[nature]);
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
@@ -249,32 +217,36 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
         var editions = new List<EditionGeste>();
         var avertissement = false;
 
-        // Les relances des autres natures : la recherche de chacune (lecture seule) avant toute ecriture, puis un lot par groupe.
+        // Les relances et injonctions des autres natures : la liste de chacune (lecture seule) avant toute ecriture ; ses dossiers coches d'office se traitent, les autres
+        // -- bloques, ou decoches d'office par RIG v2 -- se comptent dans le message et se choisissent a l'ecran « Relances » ou « Injonctions des surveillances ».
         if (generiques.Count > 0)
         {
-            var trouves = new List<(Surveillance S, RechercheSurveillancesV2.Nature Nature, int Relance, IReadOnlyList<RechercheSurveillancesV2.Trouve> Dossiers)>();
-            foreach (var (s, natureV2, relance) in generiques)
+            var processus = nom == Injonctions ? RechercheSurveillancesV2.Injonction : RechercheSurveillancesV2.Relance;
+            var trouves = new List<(ListeSurveillancesV2.Surveillance S, ListeSurveillancesV2.Liste Liste, List<ListeSurveillancesV2.Ligne> Cochees)>();
+            foreach (var s in generiques)
             {
-                var resultat = await RechercheSurveillancesV2.RechercherAsync(geste, natureV2, RechercheSurveillancesV2.Relance, s.NbMax, ct);
-                if (resultat.Dossiers.Count == 0)
-                {
-                    messages.Add(resultat.Refus is { } sansRequete ? $"{s.Nature} : aucun dossier à traiter. {sansRequete}" : $"{s.Nature} : aucun dossier à traiter.");
-                    continue;
-                }
-                trouves.Add((s, natureV2, relance, resultat.Dossiers));
+                var liste = await ListeSurveillancesV2.LireAsync(geste.Base, geste.Transaction, geste.Maintenant, s, processus, s.NbMax, ct);
+                var cochees = liste.Lignes.Where(l => l.CocheeDOffice).ToList();
+                if (liste.Lignes.Count > cochees.Count)
+                    messages.Add($"{s.Nature} : {liste.Lignes.Count - cochees.Count} dossier(s) à vérifier ou bloqué(s), non traité(s) (écran « {(nom == Injonctions ? "Injonctions" : "Relances")} des surveillances »).");
+                if (cochees.Count > 0) trouves.Add((s, liste, cochees));
+                else messages.Add(liste.Refus is { } sansRequete ? $"{s.Nature} : aucun dossier à traiter. {sansRequete}" : $"{s.Nature} : aucun dossier à traiter.");
             }
             // 1 500 relances au plus (DoVerifier, PROC_RSURV.cs:58-64).
-            if (trouves.Sum(t => t.Dossiers.Count) > EcrivainRelancesComptesAnnuels.RelancesMax)
+            if (trouves.Sum(t => t.Cochees.Count) > EcrivainRelancesComptesAnnuels.RelancesMax)
                 return IssueGeste.Refuser(EcrivainRelancesComptesAnnuels.MessageVolume,
-                    [.. trouves.Select(t => IssueGeste.Ligne(t.S.Nature, $"{t.S.Nature} : {t.Dossiers.Count} dossiers à relancer. {EcrivainRelancesComptesAnnuels.MessageVolume}"))]);
+                    [.. trouves.Select(t => IssueGeste.Ligne(t.S.Nature, $"{t.S.Nature} : {t.Cochees.Count} dossiers à traiter. {EcrivainRelancesComptesAnnuels.MessageVolume}"))]);
             foreach (var groupe in trouves.GroupBy(t => t.S.Groupe))
             {
-                var ecrit = await RelancerGroupeAsync(geste, [.. groupe], ct);
+                var ecrit = nom == Injonctions
+                    ? await EcrivainInjonctionsSurveillances.EnjoindreAsync(geste, [.. groupe.Select(t => (t.Liste, t.Cochees))], ct)
+                    : await RelancesSurveillancesV2.RelancerAsync(geste, groupe.Key, [.. groupe.Select(t => new RelancesSurveillancesV2.ParNature(t.Liste.Nature, t.Liste.Relance, [.. t.Cochees.Select(l => l.Trouve)]))], ct);
                 if (ecrit is IssueGeste.Refus r)
-                    return IssueGeste.Refuser(r.Motif, [.. groupe.Select(t => IssueGeste.Ligne(t.S.Nature, $"{t.S.Nature} : {r.Motif}"))]);
+                    return IssueGeste.Refuser(r.Motif, [.. groupe.Select(t => IssueGeste.Ligne(t.S.Nature, $"{t.S.Nature} : {r.Motif}")), .. r.Erreurs.Where(e => e.Id is null && e.Champ.Length > 0)]);
                 var fait = (IssueGeste.Fait)ecrit;
                 messages.Add(fait.Message);
                 traces.AddRange(fait.Traces);
+                avertissement |= fait.Avertissement;
             }
         }
 
@@ -333,115 +305,6 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
         if (traces.Count == 0) return IssueGeste.Refuser(RienATraiter(nom));
         return (IssueGeste.Fait)IssueGeste.Ecrit(string.Join(" ", messages), natures, [.. traces]) with
         { Editions = [.. editions], Avertissement = avertissement };
-    }
-
-    /// <summary>Le critere NombreDCA de la nature (CriteresRechercheSurveillance.cs:572-576), null sans lui.</summary>
-    private static int? NombreDca(RechercheSurveillancesV2.Nature n)
-        => int.TryParse(n.ParType("NombreDCA", "CritereRecherche"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var nb) ? nb : null;
-
-    /// <summary>
-    /// Les relances d'un groupe de natures cochees (PROC_RSURV, en tete) : la demande du lot du groupe, puis par couple (dossier, nature)
-    /// l'action, la diligence, la relance, la demande fille et son courrier ; enfin la liste des dossiers relances de chaque nature.
-    /// </summary>
-    private static async Task<IssueGeste> RelancerGroupeAsync(GesteEnCours geste,
-        IReadOnlyList<(Surveillance S, RechercheSurveillancesV2.Nature Nature, int Relance, IReadOnlyList<RechercheSurveillancesV2.Trouve> Dossiers)> natures,
-        CancellationToken ct)
-    {
-        var jour = geste.Maintenant.Date;
-        var occurences = natures.Sum(t => t.Dossiers.Count);
-        var lot = await RelancesRsurv.DemandeAsync(geste, null, $"Relances du groupe {natures[0].S.Groupe} - {occurences} occurence(s)", null, null, null, null, ct);
-        if (lot.Refus is not null) return IssueGeste.Refuser(lot.Refus);
-
-        var traces = new List<TraceGeste>();
-        var parNature = new List<string>();
-        foreach (var (s, n, relance, dossiers) in natures)
-        {
-            var nature = n.Code;
-            var reglages = await RelancesRsurv.ReglagesAsync(geste, nature, relance, ct);
-            var limite = RelancesRsurv.Limite(reglages.Delai, jour);
-            var envoiEdi = n.ParProcessus("EnvoiEdi", RechercheSurveillancesV2.Relance)?.Trim() == "1";
-            var courriers = new List<string>();
-            var lignesListe = new List<RelancesRsurv.LigneListe>();
-            foreach (var d in dossiers)
-            {
-                // Le dossier : sa designation (DesignationShortAvecCivilite, demande et courrier) et son immatriculation (liste).
-                var fiche = await FormaliteOfficeV2.DossierAsync(geste, d.IdDossier, ct);
-                string numero = fiche?.Numero ?? d.NumeroGestion, designation = fiche?.AvecCivilite ?? "";
-                var immatriculation = await ImmatriculationAsync(geste, d.IdDossier, ct);
-
-                // L'action, la diligence et la relance (Sauvegarder, PROC_RSURV.cs:176-181, 214-222).
-                var (arrivee, refusArrivee) = await CreationV2.NumeroAsync(geste, "RA1", jour.Year, ct);
-                if (arrivee is null) return IssueGeste.Refuser(refusArrivee!);
-                var action = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
-                {
-                    ["IdDossier"] = d.IdDossier, ["NumeroArrivee"] = arrivee, ["DateArrivee"] = jour, ["CodeProcessus"] = nature,
-                    ["EtatAction"] = "2",
-                }, ct);
-                var diligence = new Dictionary<string, object?>
-                {
-                    ["IdActionRcs"] = action, ["OrigineInformation"] = "G", ["NatureDiligence"] = nature, ["MotifDiligence"] = "NP",
-                    ["EtatDiligence"] = "1", ["EtatRelance"] = "2",
-                };
-                if (envoiEdi) diligence["EtatEdi"] = "1";
-                string? valeurAttendue = null;
-                if (nature == "SPERT" && d.IdExercice1 is { } n1 && d.IdExercice2 is { } n2)
-                    diligence["ValeurAttendue"] = valeurAttendue = await RechercheSurveillancesV2.InfosCourrierSpertAsync(geste, n1, n2, ct);
-                var idDiligence = await geste.InsererAsync("rcs.Diligence", "Id", diligence, ct);
-                await geste.InsererAsync("rcs.Relance", "Id", new Dictionary<string, object?>
-                {
-                    ["IdDiligence"] = idDiligence, ["NumeroOrdre"] = (short)relance, ["Auteur"] = "3", ["Intervenant"] = "1",
-                    ["DateRelance"] = jour, ["TypeRelance"] = reglages.Type, ["DateLimite"] = limite, ["EstFacturee"] = false,
-                }, ct);
-
-                // La demande du dossier (GenererLesEditionsRelance, :677-686 ; parametres :223-226) et son courrier (:701-745).
-                var fille = await RelancesRsurv.DemandeAsync(geste, d.IdDossier, $"Relance {relance} {nature} : {designation}", numero, lot.Id,
-                    $"NumRelance={relance};NatureDiligence={nature};IdDiligenceRcs={idDiligence}", action, ct);
-                if (fille.Refus is not null) return IssueGeste.Refuser(fille.Refus);
-                var destinataire = await DestinataireDossierV2.DestinataireAsync(geste, d.IdDossier, designation, reglages.Destinataire == "D", ct);
-                var courrier = await RelancesRsurv.CourrierAsync(geste, fille.Id!.Value, d.IdDossier, destinataire.Designation, nature, reglages, ct);
-                if (courrier is not null)
-                {
-                    courriers.Add(courrier);
-                    await DestinataireCourrierAsync(geste, fille.Id!.Value, destinataire, numero, ct);
-                    lignesListe.Add(new RelancesRsurv.LigneListe(numero, designation, null, null, immatriculation));
-                }
-                var details = new Dictionary<string, string>
-                {
-                    ["Relance"] = $"relance {relance} {nature} du {FormeLigne.Date(jour)}{(limite is { } l ? $", limite {FormeLigne.Date(l)}" : "")}",
-                    ["Diligence"] = idDiligence.ToString(CultureInfo.InvariantCulture), ["Arrivee"] = arrivee, ["Demande"] = fille.Numero!,
-                    ["Courrier"] = courrier ?? "aucun : pas de paramètre d'édition",
-                };
-                if (valeurAttendue is not null) details["Valeur attendue"] = valeurAttendue;
-                traces.Add(new TraceGeste("dossier", $"le dossier {numero}", d.IdDossier.ToString(CultureInfo.InvariantCulture), "a cree", null, details));
-            }
-            // La liste Word des dossiers relances de la nature, sur la demande du lot (:812-870).
-            var (liste, refusListe) = await RelancesRsurv.ListeDossiersAsync(geste, lot.Id!.Value, lot.Numero!, nature, relance, lignesListe, ct);
-            if (refusListe is not null) return IssueGeste.Refuser(refusListe);
-            if (liste is not null)
-                traces.Add(new TraceGeste("demande", $"la liste des {lignesListe.Count} dossier(s) relancé(s) {nature}", lot.Id!.Value.ToString(CultureInfo.InvariantCulture),
-                    "a cree", null, new { Demande = lot.Numero, Liste = liste }));
-            parNature.Add($"{nature} ({dossiers.Count} dossier{(dossiers.Count > 1 ? "s" : "")} de sa recherche) : "
-                          + EcrivainRelancesComptesAnnuels.Message(dossiers.Select(_ => relance), courriers)
-                          + (liste is not null ? $" Liste des dossiers relancés dans la file des éditions ({liste})." : ""));
-        }
-        return IssueGeste.Ecrit($"Lot {lot.Numero} « Relances du groupe {natures[0].S.Groupe} » : {string.Join(" ", parNature)}",
-            [.. natures.Select(t => t.S.Nature)], [.. traces]);
-    }
-
-    /// <summary>Le destinataire du courrier et le numero de gestion en libelle source (PROC_RSURV.cs:709, 741-742), sur la demande d'edition
-    /// que RelancesRsurv.CourrierAsync vient d'ecrire pour la demande fille -- la meme ecriture que la relance SDBE
-    /// (EcrivainRelancesBeneficiaires.DestinataireAsync, privee a son ecrivain).</summary>
-    private static async Task DestinataireCourrierAsync(GesteEnCours geste, int idFille, DestinataireDossierV2.Destinataire d, string numeroGestion, CancellationToken ct)
-    {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        var affectations = new List<string>();
-        if (colonnes.Contains("DMNED_DESIGNATION_DESTINATAIRE")) affectations.Add("DMNED_DESIGNATION_DESTINATAIRE = @designation");
-        if (colonnes.Contains("DMNED_BLOC_ADRESSE_DESTINATAIRE")) affectations.Add("DMNED_BLOC_ADRESSE_DESTINATAIRE = @bloc");
-        if (colonnes.Contains("DMNED_LIBELLE_SOURCE")) affectations.Add("DMNED_LIBELLE_SOURCE = @source");
-        if (affectations.Count == 0) return;
-        await geste.EcrireAsync($"UPDATE v2.DEMANDE_EDITION SET {string.Join(", ", affectations)} WHERE DMNED_ID_DMND = @fille", ct,
-            new SqlParameter("@designation", d.Designation), new SqlParameter("@bloc", d.Bloc), new SqlParameter("@source", numeroGestion),
-            new SqlParameter("@fille", idFille));
     }
 
     // ------------------------------------------------------------ « RADIATIONS D'OFFICE » (PROC_ROFSURV, en tete)
@@ -526,7 +389,7 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
                 var (relance, avertissementRelance) = await RelanceRadiationAsync(geste, d, nature, r.Nature.DivergenceBe, ct);
                 if (avertissementRelance is not null) avertissements.Add(avertissementRelance);
                 var editions = await EditionsRadiationAsync(geste, r, d, idDemande.Value, lettreProcureur, ct);
-                lignesListe.Add(new RelancesRsurv.LigneListe(d.Numero, d.AvecCivilite, null, null, await ImmatriculationAsync(geste, d.Id, ct)));
+                lignesListe.Add(new RelancesRsurv.LigneListe(d.Numero, d.AvecCivilite, null, null, await RelancesSurveillancesV2.ImmatriculationAsync(geste, d.Id, ct)));
                 faites.Add($"{d.Numero} (demande {numeroDemande}, {r.CodeMention} {f.Chrono}, {fin}{(relance is null ? "" : ", " + relance)}"
                            + (editions.Count > 0 ? $", éditions : {string.Join(", ", editions)}" : "") + ")");
                 traces.Add(new TraceGeste("dossier", $"la {(r.MentionOffice ? "mention" : "radiation")} d'office {nature} du dossier {d.Numero}",
@@ -547,9 +410,6 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
             + (avertissements.Count > 0 ? " Attention : " + string.Join(" ", avertissements) : ""), [.. natures.Select(t => t.R.S.Nature)], [.. traces]);
         return issue with { Avertissement = avertissements.Count > 0 };
     }
-
-    private static async Task<DateTime?> ImmatriculationAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
-        => await RelancesRsurv.Scalaire(geste, "SELECT DateImmatriculation FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", idDossier)) as DateTime?;
 
     /// <summary>
     /// La relance de radiation (DossierRCS.CreerRelanceRadiation, en tete) : la diligence de la nature -- SDIVBE47 / SDIVBE47-1, celle en cours

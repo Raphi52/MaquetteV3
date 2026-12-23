@@ -114,6 +114,9 @@ public static class MenuAccueil
                 new("Comptes annuels",        "déposer les comptes de l'exercice",  "PROC_DCA"),
                 new("Relances comptes annuels", "DCA en retard",                    "PROC_DCA_RELANCE"),
                 new("Injonctions comptes annuels", "passer à l'injonction",         "PROC_DCA_INJ"),
+                // Lot 10 du plan-9ec7f16d (23/12/2026) : RSURV et ISURV de RIG v2, dossier par dossier, ici avec les relances ; « Surveillances » a déjà ses huit écrans (MenuGestesCheck).
+                new("Relances des surveillances", "choisir les dossiers à relancer", "PROC_RSURV"),
+                new("Injonctions des surveillances", "choisir les dossiers à enjoindre", "PROC_ISURV"),
                 new("Bilans en rejet",        "comptes annuels refusés",            "PROC_REJETS_BILANS"),
                 new("Chiffres d'un dossier",  "données financières RCS",            "PROC_VCHIFFRES"),
                 // Plan-2e5c5f29, lot 1 : les ordonnances presidentielles (JROP : 26 % des demandes MJUD depuis 2025, G38DCAORDRETDEP), faites en

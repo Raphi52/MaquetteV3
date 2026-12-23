@@ -1,0 +1,43 @@
+# « Injonctions des surveillances » (PROC_ISURV) : EcrivainInjonctionsSurveillances. Les injonctions SDCA et SDBE, seules faites dans RIG_DEV depuis 2025, passent par les ecrivains de
+# leurs ecrans (PROC_DCA_INJ.gestes, PROC_DBE_INJ.gestes) ; ici, celle du juge commis (SDUREE). Donnees : PROC_ISURV.sql. Lot 10 du plan-9ec7f16d, 23/12/2026.
+
+# 1. Refus : la date du cabinet manque. Jumeau : bloc 4.
+geste: Agir Générer les injonctions
+ids: SDUREE:1431101
+resultat: refuse
+message: « Date du cabinet » est obligatoire.
+---
+# 2. Refus : 1431103 a ete relance hier, son delai court encore. Jumeau : 1431101, relance echue, bloc 4.
+geste: Agir Générer les injonctions
+ids: SDUREE:1431103
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CB18
+valeur: Date prévue = 2099-01-15
+resultat: refuse
+message: Ce dossier n'est plus à enjoindre pour la surveillance SDUREE : la recherche de RIG v2 ne le propose plus.
+---
+# 3. Refus : aucune ligne cochee. Jumeau : bloc 4.
+geste: Agir Générer les injonctions
+ids: 
+resultat: refuse
+message: Vous devez sélectionner au moins un dossier à traiter.
+---
+# 4. L'injonction du juge commis : l'instance, ses DEUX parties (le juge commis, la societe ; pas d'intervenant), la relance ISDUREE qui la porte ; 1431102 reste a enjoindre.
+geste: Agir Générer les injonctions
+ids: SDUREE:1431101
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CB18
+valeur: Date prévue = 2099-01-15
+resultat: fait
+contient: Récapitulatif des injonctions enregistré sur le poste.
+controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Auteur, r.Intervenant, r.TypeRelance, ' ', CASE WHEN r.IdInstance IS NULL THEN 'sans' ELSE 'avec' END, ' instance') FROM rcs.Relance AS r JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence WHERE g.Id = 1431101 AND r.NumeroOrdre = 2 => 14 241ISDUREE avec instance
+controle: SELECT STRING_AGG(CONCAT(p.PRT_QUALIF_PARTIE, ' ', p.PRT_DESIGNATION), ' | ') WITHIN GROUP (ORDER BY p.PRT_NUM_ORDRE) FROM v2.PARTIE AS p JOIN rcs.Relance AS r ON r.IdInstance = p.PRT_ID_INSTN WHERE r.IdDiligence = 1431101 => D Juge commis à la surveillance du registre du commerce et des sociétés | F la Société EXPIREE ENJOINTE SAS
+---
+# 5. Refus : 1431101 porte maintenant son injonction. Jumeau : bloc 4.
+geste: Agir Générer les injonctions
+ids: SDUREE:1431101
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CB18
+valeur: Date prévue = 2099-01-15
+resultat: refuse
+message: Ce dossier n'est plus à enjoindre pour la surveillance SDUREE : la recherche de RIG v2 ne le propose plus.

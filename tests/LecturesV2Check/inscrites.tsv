@@ -505,3 +505,10 @@ Serveur/Socle/Recommandes/LettreDossier.cs	INSCRIT_PP	1	plan-9ec7f16d lot 7	la l
 Serveur/Socle/Recommandes/LettreDossier.cs	LETTRE_RECOMMANDEE	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
 Serveur/Socle/Recommandes/LettreDossier.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
 Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMANDE_EDITION	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
+Serveur/Socle/EcransGeneres/RechercheSurveillancesV2.Infogreffe.cs	CODE_CLOTURE	1	plan-9ec7f16d lot 10	les personnes et procédures des surveillances d’Infogreffe
+Serveur/Socle/EcransGeneres/RechercheSurveillancesV2.Infogreffe.cs	CODE_SOLUTION	1	plan-9ec7f16d lot 10	les personnes et procédures des surveillances d’Infogreffe
+Serveur/Socle/EcransGeneres/RechercheSurveillancesV2.Infogreffe.cs	PROCEDURE_COLLECTIVE	1	plan-9ec7f16d lot 10	les personnes et procédures des surveillances d’Infogreffe
+Serveur/Socle/EcransGeneres/ListeSurveillancesV2.cs	DEMANDE	1	plan-9ec7f16d lot 10	les motifs de blocage de la liste des surveillances
+Serveur/Socle/EcransGeneres/ListeSurveillancesV2.cs	ETABLISSEMENT	1	plan-9ec7f16d lot 10	les motifs de blocage de la liste des surveillances
+Serveur/Socle/EcransGeneres/ListeSurveillancesV2.cs	PROCEDURE_COLLECTIVE	1	plan-9ec7f16d lot 10	les motifs de blocage de la liste des surveillances
+Serveur/Socle/EcransGeneres/RelancesRsurv.cs	DEMANDE	1	plan-9ec7f16d lot 10	le numéro de demande du courrier de relance

@@ -592,7 +592,7 @@ NATURE_DILIGENCE_GESTION	codes	rcs.GestionDiligence	16	Liste de 2 codes, portée
 NATURE_DILIGENCE_GESTION_PARAM	fusion	rcs.ReglageDiligence	16	Trois tables nom/valeur (gestion, groupe, nature) posées une pour une par le lot 5 : une seule, avec le niveau visé. [5 col., 5 sans lecteur]
 NATURE_DILIGENCE_GROUPE	codes	rcs.GroupeDiligence	16	Liste de 3 codes, portée par 22 lignes (NATURE_DILIGENCE) ; 3 lecteurs ; forme unique (§ 2.3). [7 col., 1 vides, 1 sans lecteur]
 NATURE_DILIGENCE_GROUPE_PARAM	fusion	rcs.ReglageDiligence	16	Réglages du groupe, avec NATURE_DILIGENCE_GESTION_PARAM. [4 col., 1 sans lecteur]
-NATURE_DILIGENCE_INDICATEURS	reprise	rcs.IndicateurNatureDiligence	16	Table saine, posée par le lot 5. [11 col., 2 vides, 2 sans lecteur]
+NATURE_DILIGENCE_INDICATEURS	reprise	rcs.IndicateurNatureDiligence	16	Table saine, posée par le lot 5. Le jeu de données d'Infogreffe (NDILIND_IFG_DATARECORDS) y est depuis RCS-110, lu par les relances des surveillances. [11 col., 2 vides, 2 sans lecteur]
 NATURE_DILIGENCE_PARAM	fusion	rcs.ReglageDiligence	16	Réglages de la nature, avec NATURE_DILIGENCE_GESTION_PARAM. Le SQL en noms V2 que 30 lignes portent est réécrit. [10 col., 3 sans lecteur]
 NATURE_EQUI_EDI	archive	-	8	Ancien dictionnaire d'échanges, avec XML_EQUI_EDI. [26 col., 11 vides, 15 sans lecteur]
 NATURE_ETAPE	archive	-	19	Liste vide du moteur de saisie V2. [31 col., table vide]
