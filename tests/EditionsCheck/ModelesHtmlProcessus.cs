@@ -65,11 +65,14 @@ internal static partial class Programme
         Exiger(couverts.Select(c => c.Modele).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(repris.Select(r => r.Modele).OrderBy(x => x, StringComparer.Ordinal)),
             $"les lignes « couvert » de editions.md sont les modèles que la V3 reprend ({couverts.Count} lignes, {repris.Count} modèles"
             + $"{(couverts.Count == repris.Count ? "" : $" ; en trop dans editions.md : {string.Join(", ", couverts.Select(c => c.Modele).Except(repris.Select(r => r.Modele)))} ; manquent : {string.Join(", ", repris.Select(r => r.Modele).Except(couverts.Select(c => c.Modele)))}")})");
+        // « --rares » : ceux-la seuls, en quelques minutes ; les autres prennent plus d'une heure de Word.
+        var seulementRares = Argument("--rares") is not null;
         using var word = new LecteurWord();
         foreach (var (processus, modele) in repris)
         {
             var ligne = lignes.FirstOrDefault(l => l.Modele == modele && l.Processus == processus);
             if (ligne is null) { Exiger(false, $"{modele} ({processus}) : editions.md nomme sa demande d'édition de référence"); continue; }
+            if (seulementRares && !ligne.DonneesSeules) continue;
             var r = ligne.DonneesSeules ? await DonneesSeulesAsync(v3, v2, new(modele, processus, 0), ligne.Edition) : await UnModeleProcessusAsync(v3, v2, word, ligne, sortie);
             Exiger(r.XmlEgal, $"{modele} ({processus}, demande d'édition {ligne.Edition}) : XML de la V3 = XML de RIG v2, {r.Champs} champs lus par le modèle{(r.XmlEgal ? "" : " -- " + r.Ecart)}");
             if (!ligne.DonneesSeules) Exiger(r.DocumentEgal, $"{modele} ({processus}, demande d'édition {ligne.Edition}) : document de la V3 = document de RIG v2 mot à mot ({r.Mots} mots){(r.DocumentEgal ? "" : " -- " + r.Ecart)}");
