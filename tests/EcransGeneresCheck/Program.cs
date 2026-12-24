@@ -490,6 +490,9 @@ foreach (var d in descripteurs)
         defauts.Add($"etats de « Tout cocher » sur une forme {d.Forme} : seule une File les lit");
     foreach (var e in d.EtatsToutCocher.Where(e => d.Etats.All(x => x.Code != e)))
         defauts.Add($"etat « {e} » de « Tout cocher » absent des etats de l'ecran");
+    // Une étape dont chaque champ vide a sa valeur d'office ne se dit pas obligatoire : la page refusait l'ordonnance laissée au type du code affaire (lot 34 du plan-9ec7f16d).
+    foreach (var m in d.Marches.Where(m => m.Obligatoire && m.Consigne.Contains("Type vide : celui du code affaire", StringComparison.Ordinal)))
+        defauts.Add($"etape « {m.Titre} » obligatoire alors que sa consigne admet le type vide");
     // Le champ dont la valeur commune coche les lignes suivantes (PROC_ORDOSIGN : la date de decision) est une saisie de la ligne, que seule une File montre.
     if (d.CocherSuivantesDeMeme.Length > 0 && (d.Forme != FormeEcran.File || d.SaisiesDeLigne.All(c => c.Libelle != d.CocherSuivantesDeMeme)))
         defauts.Add($"« {d.CocherSuivantesDeMeme} » coche les lignes suivantes sans etre une saisie de ligne d'une File");

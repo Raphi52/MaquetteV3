@@ -332,8 +332,8 @@ valeur: Parties › Partie = Défendeur
 valeur: Parties › N° de la partie = 2
 valeur: Parties › Avocat postulant = ZZZ42
 resultat: refuse
-contient: « Avocat postulant » : « ZZZ42 » n'est pas un mandataire répertorié actif (table MANDATAIRE).
-erreur: Parties › Avocat postulant = « Avocat postulant » : « ZZZ42 » n'est pas un mandataire répertorié actif (table MANDATAIRE).
+contient: « Avocat postulant » : « ZZZ42 » n'est pas un mandataire répertorié actif (table MANDATAIRE) : son abrégé, son nom exact, ou « n° » et le numéro de sa fiche.
+erreur: Parties › Avocat postulant = « Avocat postulant » : « ZZZ42 » n'est pas un mandataire répertorié actif (table MANDATAIRE) : son abrégé, son nom exact, ou « n° » et le numéro de sa fiche.
 ---
 # 42-16. Son avocat ARD15 et ses references, son adresse (rcs.Adresse, ville en majuscules), la delivrance de l'acte et l'aide juridictionnelle
 #        partielle : la partie n'ecrit que ces zones ; la fiche montre l'avocat a cote de la representation.
@@ -352,6 +352,16 @@ valeur: Parties › Numéro AJ = AJ-42
 resultat: fait
 contient: défendeur n° 2 modifié, avocat ARD15, adresse écrite ; demande D{QUANTIEME}
 controle: SELECT CONCAT(p.PRT_ID_MNDTR_POS, '|', p.PRT_REFERENCES_MANDATAIRE, '|', a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', p.PRT_DELIVRANCE, '|', CONVERT(int, p.PRT_AIDE_JURIDIC_PARTIELLE), '|', CONVERT(int, p.PRT_AIDE_JURIDIC_TOTALE), '|', p.PRT_AIDE_JURIDIC_NUM) FROM v2.PARTIE AS p JOIN rcs.Adresse AS a ON a.Id = p.PRT_ID_ADRBS WHERE p.PRT_ID_INSTN = 1200001 AND p.PRT_DESIGNATION = 'DELTA BANC SAS' => 1500101|REF42|12 RUE DU BANC|38000|GRENOBLE|D12|1|0|AJ-42
+---
+# 42-16 bis. Le greffe ou la partie est immatriculee, hors du ressort (cboCodeGreffe, OPE_PARTIE.cs:369) : la meme zone que dans PROC_OPE (lot 34 du plan-9ec7f16d).
+geste: Enregistrer
+ids: 1200001
+valeur: Parties › Partie = Défendeur
+valeur: Parties › N° de la partie = 2
+valeur: Parties › Greffe d'immatriculation = 6901
+resultat: fait
+contient: défendeur n° 2 modifié
+controle: SELECT p.PRT_CODE_GREFFE FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = 1200001 AND p.PRT_DESIGNATION = 'DELTA BANC SAS' => 6901
 ---
 # 42-17. Un demandeur personne physique ne dans une commune que la France n'a pas : le lieu de naissance en rouge (_VerifierNaissance,
 #        OPE_PARTIE.cs:2131-2141), rien n'est ecrit. Jumeau : 42-18.
