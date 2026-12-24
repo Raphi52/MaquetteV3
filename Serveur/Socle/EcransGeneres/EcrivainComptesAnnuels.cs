@@ -184,7 +184,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     private static readonly HashSet<string> SaisiesLues =
     [
         GesteEcran.Cle(EtapeDossier, ChampNumero), GesteEcran.Cle(EtapeDossier, ChampSiren), GesteEcran.Cle(EtapeDossier, ChampOrigine),
-        GesteEcran.Cle(EtapeDossier, ChampDemande), GesteEcran.Cle(EtapeReclamation, ChampFrais),
+        GesteEcran.Cle(EtapeDossier, ChampDemande), GesteEcran.Cle(EtapeReclamation, ChampFrais), GesteEcran.Cle(EtapeReclamation, ReclamationRefusV2.ChampAutresMotifs),
         GesteEcran.Cle(EtapeExercices, ChampCloture), GesteEcran.Cle(EtapeExercices, ChampBilanConfidentiel),
         GesteEcran.Cle(EtapeExercices, ChampResultatConfidentiel), GesteEcran.Cle(EtapeExercices, ChampSimplifiee),
         GesteEcran.Cle(EtapeExercices, ChampConsolides), GesteEcran.Cle(EtapeExercices, ChampArrivee), GesteEcran.Cle(EtapeExercices, ChampMalgre),
@@ -210,7 +210,11 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 
     /// <summary>La demande DCADEMAT du flux et sa ligne DEMAT_DCA : l'origine, l'INPI, ce que le flux declare et ses fichiers.</summary>
     private sealed record DematLu(int IdDemande, int IdDemat, string Origine, bool Inpi, bool Confidentiel, bool ResultatConfidentiel, bool Simplifiee,
-                                  bool Bilan, bool Declaration, bool Resultat, bool BilanSimplifie, bool Consolide, bool Illisible);
+                                  bool Bilan, bool Declaration, bool Resultat, bool BilanSimplifie, bool Consolide, bool Illisible)
+    {
+        /// <summary>La cloture que le deposant a declaree, quand l'agent depose sur un AUTRE exercice ; null : la meme.</summary>
+        public DateTime? AutreCloture { get; init; }
+    }
 
     /// <summary>La demande en reclamation de l'exercice (EXRCC_ID_DMND_RECLA, etat N) : son code processus.</summary>
     private sealed record ReclameeLue(int Id, string Code);
@@ -286,7 +290,9 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         if (dossier.PersonnePhysique) dossier = dossier with { Designation = await DesignationPersonneAsync(geste, dossier, ct) };
 
         // 3. Le flux d'un DCA dematerialise ; puis, une reclamation preremplie par l'analyse d'un flux, ce flux-la seulement (FluxAnalyseAsync).
-        DematLu? flux = demat ? await DematAsync(geste, dossier.Id, dateCloture, ct) : null;
+        // Le deposant s'est trompe d'exercice : l'agent choisit celui qui aurait du etre depose (OPE_ACTES.SetUltMauvaiseDateClotureDemat, OPE_ACTES.cs:211-214), et le confirme.
+        // fix-ok: cause mesuree au tirage neuf du lot 35 (demande 6909088, flux au 29/02/2024, exercice au 28/02/2024) : la V3 refusait ces depots, 180 sur 15 107 depuis juin 2025.
+        DematLu? flux = !demat ? null : await DematAsync(geste, dossier.Id, dateCloture, ct) ?? await DematAsync(geste, dossier.Id, null, ct);
         if (await FluxAnalyseAsync(geste, flux, dateCloture, ct) is { } autreQueLAnalyse) return autreQueLAnalyse;
         if (demat && flux is null)
             return IssueGeste.Refuser(E(EtapeDossier, ChampOrigine,
@@ -352,6 +358,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                 avertissements.Add(E(EtapeExercices, ChampResultatConfidentiel, "Le flux déclare un compte de résultat confidentiel et la case « Résultat confidentiel » n'est pas cochée : le résultat serait publié"));
             if (flux.Simplifiee && !simplifiee)
                 avertissements.Add(E(EtapeExercices, ChampSimplifiee, "Le flux demande une présentation simplifiée et la case n'est pas cochée : le bilan entier serait publié"));
+            if (flux.AutreCloture is { } declaree)
+                avertissements.Add(E(EtapeExercices, ChampCloture, $"L'exercice renseigné par le déposant ({declaree:dd/MM/yyyy}) n'est pas celui que vous déposez ({dateCloture:dd/MM/yyyy}) ; s'il s'est trompé, gardez l'exercice qui aurait dû être déposé"));
             if (flux.Illisible)
                 avertissements.Add(E(EtapeExercices, ChampBilanConfidentiel, "Le flux de ce dépôt est illisible : contrôlez sa confidentialité dans les pièces avant de valider"));
             if (flux.Inpi)
@@ -438,7 +446,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         else if (Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampDateReception).Length > 0)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
                 $"L'exercice clos le {cloture:dd/MM/yyyy} n'est pas en réclamation : la date de réception ne sert qu'à valider la réponse à une réclamation."));
-        if (Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampCodeMotif).Length > 0 || Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampMotif).Length > 0)
+        if (Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampCodeMotif).Length > 0 || Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampMotif).Length > 0
+            || Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampAutresMotifs).Length > 0)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDecision,
                 "Un motif est saisi sans décision : choisissez « Réclamer » ou « Refuser », ou videz le motif pour valider le dépôt."));
 
@@ -676,6 +685,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         // 8. La decision, son motif ; une reclamation ne se facture pas a sa saisie.
         var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_DCA_RECL", "R_CODEMOTIF_DCA_REF", ct);
         if (motif is null) return IssueGeste.Refuser(erreursMotif.ToArray());
+        var (autresMotifs, refusAutres) = await ReclamationRefusV2.AutresMotifsAsync(geste, "R_CODEMOTIF_DCA_RECL", "R_CODEMOTIF_DCA_REF", ct);
+        if (refusAutres is not null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampAutresMotifs, refusAutres));
         var refus = ReclamationRefusV2.Decision(geste) == ReclamationRefusV2.Refuser;
         var etat = refus ? "O" : "N";
         DateTime? reception = null;
@@ -829,7 +840,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             new SqlParameter("@d", refus ? DBNull.Value : idDemande), new SqlParameter("@e", idExercice));
 
         // L'evenement attendu, son detail et le motif.
-        var ecrite = await ReclamationRefusV2.EcrireAsync(geste, idDemande, TypeEvenementAttendu, etat, motif, reception, ct, fraisInpi);
+        var ecrite = await ReclamationRefusV2.EcrireAsync(geste, idDemande, TypeEvenementAttendu, etat, motif, reception, ct, fraisInpi, autresMotifs);
         if (refus) await ReclamationRefusV2.RetournerAsync(geste, idDemande, geste.Maintenant, ct);
 
         // La facture du refus -- ou sa tarification (« Tarifer ») --, sinon le client de la lettre.
@@ -878,7 +889,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 
         var quoi = refus ? "Refus" : "Réclamation";
         var message = $"{quoi} du dépôt des comptes de l'exercice clos le {cloture:dd/MM/yyyy} {(refus ? "enregistré" : "enregistrée")} pour {dossier.Designation} " +
-                      $"({FormeLigne.NumeroGestion(dossier.Numero)}), demande {numeroDemande}, motif {motif.Code} : {motif.Texte}" +
+                      $"({FormeLigne.NumeroGestion(dossier.Numero)}), demande {numeroDemande}, motif {motif.Code} : {motif.Texte}" + string.Concat(autresMotifs.Select(m => $", {m.Code} : {m.Texte}")) +
                       (facture is not null ? $" ; {facture.Message()}" : tarification is not null ? $" ; {tarification.Message()}"
                        : refus ? " ; non facturé (frais à facturer avec le dépôt suivant)" : aFacturer is null ? " ; sans frais" : " ; frais à facturer avec le dépôt qui y répondra") +
                       $" ; {EditionsRcsV2.Message(editions)}{CourrielPrepare(deposants)}." + s.Attention;
@@ -1236,7 +1247,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// :317-324), ce que le flux declare, ses fichiers (DMTDCA_NOM_FICHIER, _DECLA_CONFI, _RESULTAT_CONFI, _PRESENTATION_SIMPLIFIEE), le type de
     /// compte (DMTDCA_TYPE_COMPTE « DCACO » : consolide).
     /// </summary>
-    private static async Task<DematLu?> DematAsync(GesteEnCours geste, int idDossier, DateTime cloture, CancellationToken ct)
+    /// Sans date (<paramref name="cloture"/> null) : le SEUL flux du dossier qui attend, dont la cloture n'est pas celle que l'agent a choisie ; plusieurs, aucun n'est devine.
+    private static async Task<DematLu?> DematAsync(GesteEnCours geste, int idDossier, DateTime? cloture, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DCA", ct)) return null;
         static string Fichier(string colonne) => $"CONVERT(bit, CASE WHEN LEN(LTRIM(ISNULL(m.{colonne}, ''))) > 0 THEN 1 ELSE 0 END)";
@@ -1252,20 +1264,24 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                    m.DMTDCA_DATE_CLOTURE, {json}, {xml}
             FROM v2.DEMANDE AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
             WHERE d.DMND_ID_DSRCS = @d AND d.DMND_CODE_PROSS = 'DCADEMAT' AND d.DMND_ETAT_DEMANDE IN ('Q', 'I', 'N')
-              AND (CONVERT(date, m.DMTDCA_DATE_CLOTURE) = @c OR m.DMTDCA_DATE_CLOTURE IS NULL)
+              AND (@c IS NULL OR CONVERT(date, m.DMTDCA_DATE_CLOTURE) = @c OR m.DMTDCA_DATE_CLOTURE IS NULL)
             ORDER BY d.DMND_ID_DMND DESC
-            """, ct, new SqlParameter("@d", idDossier), new SqlParameter("@c", cloture.Date));
+            """, ct, new SqlParameter("@d", idDossier), new SqlParameter("@c", System.Data.SqlDbType.Date) { Value = (object?)cloture?.Date ?? DBNull.Value });
+        DematLu? seul = null;
         while (await r.ReadAsync(ct))
         {
-            if (ClotureDuFlux(r.IsDBNull(12) ? null : r.GetDateTime(12), r.IsDBNull(13) ? null : r.GetString(13)) != cloture.Date) continue;
+            var duFlux = ClotureDuFlux(r.IsDBNull(12) ? null : r.GetDateTime(12), r.IsDBNull(13) ? null : r.GetString(13));
+            if (cloture is { } voulue ? duFlux != voulue.Date : duFlux is null) continue;
+            if (seul is not null) return null;
             // Ce que le flux declare : RIG v2 ne remplit pas ces colonnes et relit le flux (FluxDepotDcaV2).
             var texte = r.IsDBNull(14) ? null : r.GetString(14);
             var declare = FluxDepotDcaV2.Declaree(texte, r.GetBoolean(4), r.GetBoolean(5), r.GetBoolean(6));
-            return new DematLu(r.GetInt32(0), r.GetInt32(1), r.GetString(2).Trim(), r.GetString(3).Trim() == "INPI", declare.Bilan, declare.Resultat,
+            seul = new DematLu(r.GetInt32(0), r.GetInt32(1), r.GetString(2).Trim(), r.GetString(3).Trim() == "INPI", declare.Bilan, declare.Resultat,
                                declare.Simplifiee, r.GetBoolean(7), r.GetBoolean(8), r.GetBoolean(9), r.GetBoolean(10), r.GetString(11).Trim() == "DCACO",
-                               Illisible: !string.IsNullOrWhiteSpace(texte) && !declare.Lu);
+                               Illisible: !string.IsNullOrWhiteSpace(texte) && !declare.Lu) { AutreCloture = cloture is null ? duFlux : null };
+            if (cloture is not null) return seul;
         }
-        return null;
+        return seul;
     }
 
     /// <summary>
@@ -1301,6 +1317,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         if (!int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out var analyse) || analyse <= 0)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ChampFluxAnalyse,
                 $"« {texte} » n'est pas un numéro de flux : le flux analysé que « Réclamer avec ces motifs » a posé, ou vide pour une réclamation saisie à la main."));
+        // Le flux pris malgre une autre cloture (AutreCloture) n'est pas « le depot de cette date » : les motifs analyses restent ceux de SA cloture.
+        if (trouve is { AutreCloture: not null }) trouve = null;
         if (trouve?.IdDemat == analyse) return null;
 
         // Le flux analyse et sa cloture, lue comme le geste la lit (la colonne, sinon le JSON INPI : ClotureDuFlux).

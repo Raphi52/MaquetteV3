@@ -85,7 +85,7 @@ internal static partial class RejouerFormalite
                 UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUM_DEMANDE = 'D0000000000' WHERE ARTUT_NUM_DEMANDE = @n;
                 UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = 'D0000000000' WHERE FACTU_NUM_DEMANDE = @n;
                 UPDATE v2.DEMANDE_EDITION SET DMNED_ID_DMND = @autre WHERE DMNED_ID_DMND = @d;
-                DELETE FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @d;
+                DELETE FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @d AND @etat <> 'I' AND EXISTS (SELECT 1 FROM v2.DEMANDE WHERE DMND_ID_DMND = @d AND DMND_CODE_PROSS = 'DCADEMAT');
                 DELETE FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DMND = @d;
                 UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_ID_DMND = @autre WHERE EVNAT_ID_DMND = @d;
                 UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = NULL WHERE DMTDCA_ID_DMND = @d;
@@ -120,6 +120,14 @@ internal static partial class RejouerFormalite
         // « - » : l'agent a vide les references que le paiement du flux proposait.
         Saisir("Facturation", "Références client", T(exprime, "X_EXPRM_REFERENCES") is { Length: > 0 } saisies ? saisies : demat ? "-" : "");
         Saisir("Facturation", "À l'attention de", T(exprime, "X_EXPRM_ALATTENTION"));
+        // Un courriel qui n'est pas celui du flux, c'est l'agent qui l'a tape ou garde du client.
+        if (demat && (await LireAsync(v2, """
+                SELECT TOP (1) e.DMNED_ADRESSE_MAIL_DESTINATAIRE AS Tape FROM dbo.DEMANDE_EDITION AS e JOIN dbo.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = e.DMNED_ID_DMND
+                WHERE e.DMNED_ID_DMND = @d AND e.DMNED_CODE_PROCESSUS = 'FACT' AND e.DMNED_ADRESSE_MAIL_DESTINATAIRE > ''
+                  AND CHARINDEX('<adresseEmail>' + e.DMNED_ADRESSE_MAIL_DESTINATAIRE + '<', CONVERT(varchar(max), m.DMTDCA_XML_PAIEMENT)) = 0
+                ORDER BY e.DMNED_ID_DMNED
+                """, ("@d", idDemande))).FirstOrDefault() is { } tape)
+            Saisir("Facturation", "Courriel du client", T(tape, "Tape"));
 
         // Une case de frais que l'agent a decochee : RIG v2 n'a facture aucune reclamation.
         if (!demat && !articlesV2.Any(a => T(a, "ARTUT_CODE_ARTICLE").EndsWith("-RCDCAREC", StringComparison.Ordinal))) Saisir("Facturation", "Ajout frais réclamation", "non");
@@ -134,6 +142,10 @@ internal static partial class RejouerFormalite
         {
             var decision = valeurs.Where(v => v.Key != "Facturation › Ajout frais réclamation" && !v.Key.StartsWith("Facturation › Réf", StringComparison.Ordinal) && !v.Key.StartsWith("Facturation › À", StringComparison.Ordinal)).ToDictionary(v => v.Key, v => v.Value);
             var m = motifs.ElementAtOrDefault(Math.Min(i, motifs.Count - 1)) ?? [];
+            // Les motifs de trop (RIG v2 n'ecrit pas lesquels allaient avec quelle reclamation) : ceux de la derniere, dans « Autres motifs ».
+            if (i == details.Count - 1 && motifs.Count > details.Count)
+                decision["Réclamation ou refus › Autres motifs"] = string.Join('\n', motifs.Skip(details.Count).Select(a =>
+                    T(a, "MTFEV_CODE_MOTIF") + (a["MTFEV_MONTANT_MANQUANT"] is { } montant ? " " + Convert.ToDecimal(montant, CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture) : "") + " : " + T(a, "MTFEV_TEXTE_MOTIF").ReplaceLineEndings(" ")));
             decision["Réclamation ou refus › Décision"] = "Réclamer";
             decision["Réclamation ou refus › Code du motif"] = T(m, "MTFEV_CODE_MOTIF");
             decision["Réclamation ou refus › Motif"] = T(m, "MTFEV_TEXTE_MOTIF");
@@ -215,6 +227,7 @@ internal static partial class RejouerFormalite
             "ARTUT_COMMENTAIRE" when p.StartsWith("le ", StringComparison.Ordinal) && q == "le JOUR" => "reclamation rejouee le jour meme",
             "DMND_NUM_INDICATIF" or "DMNED_LES_NUMEROS" or "DMNED_LIBELLE_SOURCE" or "BDCRCX_STATUT_RCS" when Renumerote => "dossier renumerote depuis",
             "BDCRCX_FORME_JURIDIQUE_UTI" when q == FormeActuelle => "forme juridique changee depuis",
+            "DMND_TEXTE_PARAMETRE" when q.Length > 0 && Regex.IsMatch(p, "^" + Regex.Escape(q) + @"(;DateCloture=\d\d/\d\d/\d{4})+$") => "une decision commencee puis abandonnee par l'agent",
             "DMEEE_CORPS_HTML" => "modele de courriel passe en HTML depuis",
             "DMNED_EMAIL_SUJET" or "DMNED_EMAIL_CORPS" or "DMEEE_SUJET" or "DMEEE_CORPS" when (T(ligne, "DMNED_EMAIL_TYPE") + T(ligne, "DMEEE_TYPE")).EndsWith("_RECLA", StringComparison.Ordinal) => "modele INPI_DCA_RECLA reecrit depuis",
             "DMND_NOM" when Jour < new DateTime(2025, 7, 28) && q.StartsWith(p + " (", StringComparison.OrdinalIgnoreCase) => "RIG v2 ne mettait pas encore la cloture dans le nom",
@@ -341,6 +354,8 @@ internal static partial class RejouerFormalite
                 {
                     var (p, q) = (await NormaliserAsync(v2, "dbo", c, avant[i][c], jour), await NormaliserAsync(v3, "v3", c, apres[i][c], DateTime.Today));
                     if (string.Equals(p, q, StringComparison.OrdinalIgnoreCase)) continue;
+                    // « le 25/11/2025 » des deux cotes : la relance du jour meme, que la normalisation des dates ne cache que d'un cote.
+                    if (avant[i][c] is string ta && apres[i][c] is string tb && ta.Trim().Equals(tb.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
                     // Une date saisie telle quelle (la cloture) est la meme des deux cotes ; une date comptee du geste, autant de jours avant lui.
                     if (avant[i][c] is DateTime da && apres[i][c] is DateTime db && (da.Date == db.Date || (jour - da.Date).Days == (DateTime.Today - db.Date).Days)) continue;
                     ecarts += Compter(sortie, $"{t.Nom}[{i + 1}]", c, p, q, avant[i]);
@@ -355,6 +370,9 @@ internal static partial class RejouerFormalite
     {
         const string ordre = "DMNED_CODE_MAQUETTE, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_ID_DMNED";
         var nees = await LignesAsync(v2, "* FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ordre, d);
+        // Un depot de comptes : les editions qu'un agent a refaites une demi-heure ou plus apres la validation (« Reprise d'édition ») ne sont pas celles du geste.
+        if (_excuse is not null && nees.RemoveAll(e => e["DMNED_DATE_CREATION"] is DateTime cree && cree > Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).AddMinutes(30)) is > 0 and var refaites)
+            sortie.WriteLine($"  {refaites} edition(s) refaite(s) apres coup par un agent, hors du geste");
         var neuves = await LignesAsync(v3, "* FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ordre, ecrite);
         var ecarts = 0;
         static string Nom(Dictionary<string, object?> e) => $"{T(e, "DMNED_CODE_PROCESSUS")} {T(e, "DMNED_LIBELLE_DOCUMENT")}";

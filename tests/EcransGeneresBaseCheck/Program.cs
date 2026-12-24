@@ -165,6 +165,7 @@ await Sql("""
         DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
         DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
     CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL, DMTDCA_ORIGINE varchar(10) NOT NULL,
+                               DMTDCA_CONFIDENTIALITE bit NULL, DMTDCA_RESULTAT_CONFI bit NULL, DMTDCA_PRESENTATION_SIMPLIFIEE bit NULL, DMTDCA_XML nvarchar(max) NULL, DMTDCA_XML_PAIEMENT nvarchar(max) NULL,
         DMTDCA_EXERCICE_MILLESIME varchar(4) NULL, DMTDCA_DATE_CLOTURE datetime NULL);
     CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int IDENTITY PRIMARY KEY, PRCLL_ID_DSRCS int NULL, PRCLL_CODE_SOLUTION varchar(5) NULL,
         PRCLL_CODE_CLOTURE varchar(5) NULL);
@@ -283,7 +284,7 @@ await Demande(104, "DCADEMAT", "V", 4, jour.AddDays(-10), jour.AddDays(-8));    
 await Demande(106, "DCA", "O", 6, jour.AddDays(-40));                                  // refus
 await Demande(107, "DCA", "X", 1, jour.AddDays(-1));                                   // supprimee : pas de ligne
 await Demande(108, "ROF", "Q", 1, jour.AddDays(-1));                                   // autre procedure : pas de ligne
-await Sql("INSERT INTO v2.DEMAT_DCA VALUES (1, 104, 'INPI_DCA', '2025', '20251231'), (2, 105, 'CREFO_DCA', '2025', NULL);");
+await Sql("INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTDCA_EXERCICE_MILLESIME, DMTDCA_DATE_CLOTURE) VALUES (1, 104, 'INPI_DCA', '2025', '20251231'), (2, 105, 'CREFO_DCA', '2025', NULL);");
 
 const string Guichet = "Guichet", Demat = "Dématérialisé (INPI, CREFO)";
 var dca = await Lire("PROC_DCA");
