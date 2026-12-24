@@ -155,7 +155,7 @@ public static class LectureBodacc
                 // En PCL cet état est posé dès la préparation (BodaccBordereau).
                 var clos = etat == "3" || (etat == "" && transmission.HasValue);
                 var partiel = etat == "2" && Chaine(lu, "BDCCR_ETAT_XML") == "2"
-                    && AnnoncesBodacc.Familles.Any(f => !f.ParBordereau && f.TypesBordereau.Contains(type));
+                    && AnnoncesBodacc.FamillesDila.Any(f => !f.ParBordereau && f.TypesBordereau.Contains(type));
                 lignes.Add(new AnnonceBodaccLue(
                     Chaine(lu, "BDCCR_NUMERO_ANNONCE"), Chaine(lu, "NumPc"), TypeAnnonce(Chaine(lu, "BDCCR_TYPE_ANNONCE")),
                     Chaine(lu, "EVNPR_CODE_EVE_PRO"), lu["EVNPR_DATE"] as DateTime?, prevue,

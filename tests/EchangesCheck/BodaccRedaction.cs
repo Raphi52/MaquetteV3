@@ -1,11 +1,16 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
-using RigV3.Bancs;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using RigV3.Base;
+using RigV3.Serveur;
 using RigV3.Serveur.Socle.Echanges;
+using RigV3.Serveur.Socle.Greffes;
+using RigV3.Serveur.Socle.Supervision;
 using B = BancBodacc;
 using Bdf = BancBanqueDeFrance;
 
@@ -90,7 +95,7 @@ internal static class BancRedactionBodacc
             INSERT INTO ref.FormeJuridique (Code, Libelle, LibelleExhaustif, FileNumeroGestion) VALUES ('SARL', 'SARL', 'Société à responsabilité limitée', 'B');
             INSERT INTO ref.TypeVoie (Code, Libelle, LibelleDeveloppe) VALUES ('R', 'Rue', 'rue');
             INSERT INTO ref.Pays (Code, Libelle) SELECT 'FRA', 'France' WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = 'FRA');
-            INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_BORDEREAU, R_TYPEBODACC_DOMAINE, R_TYPEBODACC_NATURE_JUGEMENT) VALUES ('A1', 'AU', 'RCS', NULL), ('AP', 'AP', 'RCS', NULL), ('B1', 'B', 'RCS', NULL), ('C1', 'C', 'RCS', NULL),
+            INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_BORDEREAU, R_TYPEBODACC_DOMAINE, R_TYPEBODACC_NATURE_JUGEMENT) VALUES ('A1', 'AU', 'RCS', NULL), ('AP', 'AP', 'RCS', NULL), ('B1', 'B', 'RCS', NULL), ('C1', 'C', 'RCS', NULL), ('C0399', 'C', 'RCS', NULL),
                 ('J1', NULL, 'JUD', 'JGT_OUV'), ('JX', NULL, 'JUD', 'JGT_EXT1');
             INSERT INTO v2.BODACC_CATEGORIE (R_BODACCCATE_VALEUR, R_BODACCCATE_EXHAUSTIF_EDIT, R_BODACCCATE_TYPE_CATEGORIE) VALUES ('V', 'Achat d''un fonds par une personne morale (insertion provisoire)', 'V'), ('DCA', 'Comptes annuels et rapports', NULL);
             SET IDENTITY_INSERT rcs.Adresse ON; INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, Cedex, EstInconnue) VALUES (1, '12', 'BIS', 'R', 'DES LILAS', '38000', 'GRENOBLE', 'FRA', '9', 0); SET IDENTITY_INSERT rcs.Adresse OFF;
@@ -118,7 +123,7 @@ internal static class BancRedactionBodacc
                 SET IDENTITY_INSERT v2.BODACC_RCS_XML ON;
                 INSERT INTO v2.BODACC_RCS_XML (BDCRCX_ID_BDCRCX, BDCRCX_ID_BDCRC, BDCRCX_STATUT_RCS, BDCRCX_DENOMINATION_USAGE, BDCRCX_FORME_JURIDIQUE_UTI, BDCRCX_PATRONYME, BDCRCX_PRENOMS_ETAT_CIVIL, BDCRCX_ID_ADRBS_SP, BDCRCX_ID_ADRBS_EP, BDCRCX_ACTIVITE_DECLAREE,
                         BDCRCX_DESCRIPTIF, BDCRCX_ORIGINE_FONDS, BDCRCX_TYPE_ADRESSE, BDCRCX_OPPOSITIONS, BDCRCX_BODACC_CATEGORIE, BDCRCX_VARIABLE, BDCRCX_RADIATION, BDCRCX_DATE_EFFET, BDCRCX_DATE_CLOTURE, BDCRCX_CODE_GREFFE)
-                    VALUES (@id, @id, @statut, 'BANC', 'SARL', 'ÉCLAIR', 'JEAN ÉLOI', 1, 1, 'commerce de détail', CASE WHEN @type <> 'C1' THEN 'cession du fonds' END, 'achat', 'Etablissement principal', 'au fonds vendu', CASE WHEN @type = 'C1' THEN 'DCA' ELSE 'V' END, 0, 0, '20260101', '20251231', '3801');
+                    VALUES (@id, @id, @statut, 'BANC', 'SARL', 'ÉCLAIR', 'JEAN ÉLOI', 1, 1, 'commerce de détail', CASE WHEN @type = 'C0399' THEN 'La société a déposé le rapport.' WHEN @type <> 'C1' THEN 'cession du fonds' END, 'achat', 'Etablissement principal', 'au fonds vendu', CASE WHEN @type = 'C1' THEN 'DCA' ELSE 'V' END, 0, 0, '20260101', '20251231', '3801');
                 SET IDENTITY_INSERT v2.BODACC_RCS_XML OFF;
                 INSERT INTO rcs.Action (IdDossier, IdNonInscrit, IdInscriptionRegistre, IdDepot, IdAnnonceBodacc, CodeProcessus, EtatAction) VALUES (CASE WHEN @ni = 1 THEN NULL ELSE @dossier END, CASE WHEN @ni = 1 THEN @dossier END, 1, 1, @id, 'BANC', '2');
                 """, ("@id", id), ("@genre", genre), ("@etat", etat), ("@type", type), ("@prec", precedente), ("@ni", surNonInscrit), ("@statut", statut), ("@dossier", dossier));
@@ -148,6 +153,7 @@ internal static class BancRedactionBodacc
         await Registre(106, "S", "B1", 1, "8", "A", 2);
         await Registre(107, "M", "C1", 1, "8");
         await Registre(108, "S", "C1", 1, "8");
+        await Registre(112, "C", "C0399");
         await Registre(109, "M", "A1", 2, "8");                      // refuse : l'annonce corrigee n'a pas paru (jumeau : 104)
         await Registre(110, "M", "A1", 1, "14");                     // suspendue par le greffe : ni preparee, ni dite en erreur
 
@@ -179,7 +185,7 @@ internal static class BancRedactionBodacc
         await Judiciaire(210, "C", null, 4, rm: "38");               // refuse : un artisan sans SIREN (jumeau : 204)
         // La procedure 208 est etendue le jour du jugement au dossier 2, et un autre jour au non-inscrit 3 : l'avis ne nomme que le premier.
         await B.Sql(v3.Connexion, "INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_PRCLL, DBTAT_ID_DSRCS, DBTAT_ID_NINSC, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_DATE_EXTENSION, DBTAT_INSCRIT_REGISTRE_METIER) VALUES (208, 2, NULL, 2, 1, '20260110', 0), (208, NULL, 3, 3, 2, '20250601', 0);");
-        // Rejetee puis renvoyee par un agent : elle garde son ancien bordereau, l'extraction la croirait deja partie.
+        // Rejetee puis renvoyee par un agent : elle garde son ancien bordereau et son ancien avis ; elle est redigee de nouveau.
         await Registre(111, "C", "A1", etat: "8");
         await B.Sql(v3.Connexion, "UPDATE v2.BODACC SET BDCCR_ID_BRDRC = 77, BDCCR_ETAT_XML = '1', BDCCR_FLUX_XML = '<annonce/>' WHERE BDCCR_ID_BDCRC = 111;");
 
@@ -216,6 +222,7 @@ internal static class BancRedactionBodacc
             [106] = ("annulation d'une modification", Avis("annulation", 106, "<personnePhysique><nom>ÉCLAIR</nom><prenom>JEAN</prenom><prenom>ÉLOI</prenom>" + Rcs("223 456 789", "Grenoble", "A") + "</personnePhysique></dossier><acte><modificationsGenerales>O</modificationsGenerales></acte>" + Facture + Parue("BODACC B"))),
             [107] = ("rectificatif d'un dépôt de comptes", Avis("rectificatif", 107, ici + "<denomination>BANC</denomination>" + Sarl + "<adresseFrance>" + VoieRcs + "</adresseFrance></dossier><depot><dateCloture>2025-12-31</dateCloture><typeDepot>Comptes annuels et rapports</typeDepot></depot><facturation><dateDepotAvis>2026-01-06</dateDepotAvis>" + Tarif + Parue("BODACC C"))),
             [108] = ("annulation d'un dépôt de comptes", Avis("annulation", 108, ici + "<denomination>BANC</denomination></dossier><facturation><dateDepotAvis>2026-01-06</dateDepotAvis>" + Tarif + Parue("BODACC C"))),
+            [112] = ("rapport sur l'impôt sur les bénéfices : un dépôt sans type, dans son propre bordereau", Avis("annonce", 112, ici + "<denomination>BANC</denomination>" + Sarl + "<adresseFrance>" + VoieRcs + "</adresseFrance></dossier><depot><dateCloture>2025-12-31</dateCloture><descriptif>La société a déposé le rapport.</descriptif></depot><facturation><dateDepotAvis>2026-01-06</dateDepotAvis>" + Tarif)),
             [201] = ("procédure d'un commerçant : nom d'usage « (EI) »", Jud("annonce", 201, eclair, Prix + Jugement)),
             [202] = ("procédure d'un non-inscrit immatriculé à Lyon", Jud("annonce", 202, "<personneMorale><denomination>AILLEURS</denomination>" + Sarl + Rcs("323 456 789", "Lyon", "B") + Lieu + "</personneMorale>", Prix + Jugement)),
             [203] = ("procédure d'un non-inscrit sans SIREN : non inscrit, « EI » déjà dit", Jud("annonce", 203, "<personnePhysique><nom>SANS</nom><prenom>Numero</prenom><nomUsage>EI SANS</nomUsage>" + Ni + Lieu + "</personnePhysique>", Prix + Jugement)),
@@ -232,12 +239,68 @@ internal static class BancRedactionBodacc
                 : " : " + (erreurs.FirstOrDefault(m => m.Contains($"annonce {id} ", StringComparison.Ordinal)) ?? "absent")));
         foreach (var (id, motif) in new[] { (109, "attendre sa parution"), (209, "Pas d'établissement"), (210, "SIREN du débiteur manquant") })
             exiger(!rediges.ContainsKey(id) && erreurs.Count(m => m.Contains($"annonce {id} ", StringComparison.Ordinal) && m.Contains(motif, StringComparison.Ordinal)) == 1, $"annonce {id} refusee et nommee au journal ({motif})");
-        exiger(erreurs.Count == 4 && erreurs.Any(m => m.Contains("première annonce 111", StringComparison.Ordinal)) && !rediges.ContainsKey(110)
-               && (string?)await B.Scalaire(v3.Connexion, "SELECT BDCCR_FLUX_XML FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 111") == "<annonce/>",
-            $"une annonce rejetee puis renvoyee est dite au journal, une annonce suspendue n'est ni preparee ni dite ({erreurs.Count} lignes au journal)" + (erreurs.Count == 4 ? "" : " : " + string.Join(" | ", erreurs)));
+        exiger(erreurs.Count == 3 && !rediges.ContainsKey(110) && rediges.TryGetValue(111, out var renvoyee) && renvoyee.Element("dossier") is not null,
+            $"une annonce rejetee puis renvoyee est redigee de nouveau, une annonce suspendue n'est ni preparee ni dite ({erreurs.Count} lignes au journal)" + (erreurs.Count == 3 ? "" : " : " + string.Join(" | ", erreurs)));
         var etats = string.Join(",", (await B.Lignes(v3.Connexion, "SELECT BDCCR_ID_BDCRC, BDCCR_ETAT_BODACC FROM v2.BODACC WHERE BDCCR_ID_BDCRC IN (101, 104, 109, 110, 207) ORDER BY 1")).Select(l => $"{l[0]}={l[1]}"));
         exiger(etats == "101=2,104=2,109=8,110=14,207=4", $"etats apres la preparation : envoyee (2), renvoyee apres rejet (4), refusee ou suspendue inchangee ({etats})");
-        exiger((await PreparerAsync(v3)).Count == 4 && (await AvisAsync(v3)).Count == rediges.Count, "second soir : rien de prepare deux fois, les memes refus redits");
+        exiger((string?)await B.Scalaire(v3.Connexion, "SELECT CONCAT(BRDRC_TYPE_BODACC, BRDRC_NOMBRE) FROM v2.BORDEREAU JOIN v2.BODACC ON BDCCR_ID_BRDRC = BRDRC_ID_BRDRC WHERE BDCCR_ID_BDCRC = 112") == "CBC1"
+               && AnnoncesBodacc.FamillesDe(G).Count(f => f == AnnoncesBodacc.Cbc) == 1 && !AnnoncesBodacc.FamillesDe("9871").Contains(AnnoncesBodacc.Cbc), "le rapport sur l'impot part seul, sous « CBC », jamais avec les depots de comptes ; la Polynesie n'en a pas");
+        exiger((await PreparerAsync(v3)).Count == 3 && (await AvisAsync(v3)).Count == rediges.Count, "second soir : rien de prepare deux fois, les memes refus redits");
+        await JusquAuFichierAsync(racine, v3, exiger);
+    }
+
+    /// <summary>L'accuse du transport : positif, pour chaque fichier construit. Rien n'est envoye.</summary>
+    private sealed class Accuse(string commune, TimeProvider horloge) : ILecteurResultatsCft
+    {
+        public async Task<ResultatEnvoiCft?> LireAsync(int idFichier, CancellationToken ct)
+        {
+            var f = (await B.Lignes(commune, $"SELECT CodeEdi, Nom, Contenu FROM edi.FichierSortant WHERE Id = {idFichier}")).Single();
+            return new(idFichier, (string)f[0]!, (string)f[1]!, Convert.ToHexString(SHA256.HashData((byte[])f[2]!)), "CFT-BANC", "BANC-" + idFichier, true, horloge.GetLocalNow().DateTime);
+        }
+    }
+
+    /// <summary>Les avis rediges vont jusqu'au fichier de chaque famille, par le vrai traitement du soir ; une annonce rejetee puis renvoyee repart, une seule fois, dans un autre bordereau.</summary>
+    private static async Task JusquAuFichierAsync(string racine, BaseJetable v3, Action<bool, string> exiger)
+    {
+        await using var commune = await BaseJetable.CreerAsync("RedactionCommune");
+        await Migrateur.AppliquerAsync(commune.Connexion, Path.Combine(racine, "Base", "migrations"));
+        var serveur = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { InitialCatalog = "" };
+        await B.Sql(commune.Connexion, """
+            INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, BaseV3CreeeLe, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe) VALUES (@c, @c, @s, @c, @b, SYSDATETIME(), 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());
+            """, ("@c", G), ("@s", serveur.DataSource), ("@b", v3.Nom));
+        var sortie = Directory.CreateTempSubdirectory("RedactionSortie_").FullName;
+        try
+        {
+            var bases = new BaseRig(commune.Connexion);
+            var horloge = new Bdf.Horloge();
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection([new(CatalogueGreffes.CleAuthentification, serveur.ConnectionString), new(EnvoiAnnoncesBodacc.CleGreffes, G), new(EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, sortie)]).Build();
+            var envoi = new EnvoiAnnoncesBodacc(new CatalogueGreffes(bases, configuration), bases, new JournalErreurs(bases, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), configuration,
+                NullLogger<EnvoiAnnoncesBodacc>.Instance, horloge, new Accuse(commune.Connexion, horloge));
+            async Task<List<(string Nom, XElement Liste)>> Soir(int jour)
+            {
+                var avant = Directory.GetFiles(sortie).ToHashSet();
+                foreach (var (mn, charge) in new[] { (1, EnvoiAnnoncesBodacc.ChargeExtraire), (6, EnvoiAnnoncesBodacc.ChargeConstruire), (30, EnvoiAnnoncesBodacc.ChargeConfirmer) })
+                {
+                    horloge.Utc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(DateTime.Today.AddDays(jour).AddHours(21).AddMinutes(mn), DateTimeKind.Unspecified), TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time"));
+                    await envoi.TraiterAsync(new ElementFile(1, EnvoiAnnoncesBodacc.NomTraitement, G, charge, 0), default);
+                }
+                return [.. Directory.GetFiles(sortie).Where(f => !avant.Contains(f)).Order().Select(f => (Path.GetFileName(f)[..5], XElement.Load(new MemoryStream(B.Entrees(File.ReadAllBytes(f)).Single().Octets)).Element("listeAvis")!))];
+            }
+            static string Dire(List<(string Nom, XElement Liste)> fichiers) => string.Join(" ; ", fichiers.Select(f => f.Nom + " " + string.Join(",", f.Liste.Elements().GroupBy(e => e.Name.LocalName).OrderBy(g => g.Key).Select(g => $"{g.Key}={g.Count()}"))));
+            var premier = Dire(await Soir(0));
+            exiger(premier == "ITCBC annonce=1 ; ITDPC annulation=1,rectificatif=1 ; ITPCL annonce=6,annulation=1,rectificatif=1 ; ITRCI annonce=3,annulation=1,rectificatif=1 ; ITRCM annonce=1,annulation=1", $"un fichier par famille, avec annonces, rectificatifs et annulations ({premier})");
+            exiger((int)(await B.Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.BORDEREAU WHERE BRDRC_ETAT_XML = '3'"))! == 6 && Dire(await Soir(1)) == "", "accuse recu : les six bordereaux sont clos ; le lendemain, rien ne repart");
+            // Ce que fait un rejet de la DILA (BodaccRetours.cs), puis « Renvoyer » (EcrivainCorrectionFormalite.cs).
+            await B.Sql(v3.Connexion, "UPDATE v2.BODACC SET BDCCR_ETAT_BODACC = '9', BDCCR_NUM_BORDEREAU = NULL, BDCCR_IDENTIFIANT_REEMISSION = 'DILA-7' WHERE BDCCR_ID_BDCRC = 101;");
+            exiger(Dire(await Soir(2)) == "", "rejetee, l'annonce attend la decision de l'agent");
+            await B.Sql(v3.Connexion, "UPDATE v2.BODACC SET BDCCR_ETAT_BODACC = '8' WHERE BDCCR_ID_BDCRC = 101;");
+            var second = await Soir(3);
+            exiger(Dire(second) == "ITRCI annonce=1" && (string?)second[0].Liste.Element("annonce")!.Element("identifiantClient") == "38010000000101" && (string?)second[0].Liste.Element("annonce")!.Element("identifiantReemission") == "DILA-7" && Dire(await Soir(4)) == "",
+                $"renvoyee par l'agent, elle repart seule, avec le numero de reemission du partenaire, et une seule fois ({Dire(second)})");
+            var journal = string.Join(" | ", (await B.Lignes(commune.Connexion, "SELECT DISTINCT LEFT(Message, 200) FROM soc.ErreurTechnique WHERE Message NOT LIKE '%annonce 109 %' AND Message NOT LIKE '%annonce 209 %' AND Message NOT LIKE '%annonce 210 %'")).Select(l => l[0]));
+            exiger(journal.Length == 0, "aucune autre erreur au journal" + (journal.Length == 0 ? "" : " : " + journal));
+        }
+        finally { try { Directory.Delete(sortie, true); } catch (IOException) { } }
     }
 
     // ------------------------------------------------------------------------------------------------------------------ 2. les vraies annonces
@@ -263,15 +326,16 @@ internal static class BancRedactionBodacc
     private static async Task ReellesAsync(string racine, int taille, Action<bool, string> exiger)
     {
         // Les familles : les trois du lot, puis tout le reste. Une annonce est de la premiere qui la prend.
-        // Hors du compte : un jugement supprime depuis (son annonce n'a plus d'evenement, EvenementProcedure.Delete) ; les essais du bordereau « CBC », que la RIG v2 en cours d'ecriture ajoute.
-        const string Depuis = "b.BDCCR_DATE_ENVOI >= '20250101' AND b.BDCCR_ID_BRDRC IS NOT NULL", Hors = "(b.BDCCR_ID_EVNPR IS NULL AND b.BDCCR_TYPE_BODACC LIKE 'P%' OR b.BDCCR_TYPE_BODACC = 'C0399')";
-        Console.WriteLine($"    hors du compte : {await B.Scalaire(Dev, $"SELECT COUNT(*) FROM BODACC AS b WHERE {Depuis} AND b.BDCCR_ID_EVNPR IS NULL AND b.BDCCR_TYPE_BODACC LIKE 'P%'")} jugement(s) supprime(s) depuis, {await B.Scalaire(Dev, $"SELECT COUNT(*) FROM BODACC AS b WHERE {Depuis} AND b.BDCCR_TYPE_BODACC = 'C0399'")} annonce(s) CBC, que la V3 refuse (schema a part)");
+        // Hors du compte : un jugement supprime depuis (son annonce n'a plus d'evenement, EvenementProcedure.Delete).
+        const string Depuis = "b.BDCCR_DATE_ENVOI >= '20250101' AND b.BDCCR_ID_BRDRC IS NOT NULL", Hors = "(b.BDCCR_ID_EVNPR IS NULL AND b.BDCCR_TYPE_BODACC LIKE 'P%')";
+        Console.WriteLine($"    hors du compte : {await B.Scalaire(Dev, $"SELECT COUNT(*) FROM BODACC AS b WHERE {Depuis} AND b.BDCCR_ID_EVNPR IS NULL AND b.BDCCR_TYPE_BODACC LIKE 'P%'")} jugement(s) supprime(s) depuis");
         const string Morale = "EXISTS (SELECT 1 FROM EVENEMENT_PROCEDURE JOIN PROCEDURE_COLLECTIVE ON PRCLL_ID_PRCLL = EVNPR_ID_PRCLL JOIN INSCRIT_PM ON INSPM_ID_DSRCS = PRCLL_ID_DSRCS WHERE EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR AND PRCLL_ID_NINSC IS NULL AND PRCLL_INSCRIT_REGISTRE_METIER = 0)";
         const string Cite = "EXISTS (SELECT 1 FROM BODACC_RCS_XML JOIN BODACC_RCS_XML_DET ON BDCRCXD_ID_BDCRCX = BDCRCX_ID_BDCRCX WHERE BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC AND BDCRCXD_TYPE_DETAIL <> 'DIRI')";
         var familles = new Dictionary<string, List<int>>();
         var prises = new HashSet<int>();
         foreach (var (nom, filtre) in new[]
         {
+            ("rapports sur l'impot sur les benefices (CBC)", "b.BDCCR_TYPE_BODACC = 'C0399'"),
             ("rectificatifs et annulations", "b.BDCCR_TYPE_ANNONCE IN ('M', 'S')"),
             ("ventes et modifications qui citent quelqu'un", $"b.BDCCR_ID_EVNPR IS NULL AND {Cite}"),
             ("procedures d'un debiteur autre qu'une societe immatriculee", $"b.BDCCR_ID_EVNPR IS NOT NULL AND NOT {Morale}"),
@@ -345,7 +409,10 @@ internal static class BancRedactionBodacc
         // Quelques annonces de 2026 ont ete ecrites par la base de dev elle-meme, sous son greffe d'essai 9995 : ici le greffe est 3801, son en-tete ne se compare pas.
         var essais = attendus.Values.Where(a => (string?)a.Element("dossier")?.Element("numeroGreffe") == "9995").ToList();
         foreach (var a in essais.Concat(attendus.Where(a => essais.Contains(a.Value)).Select(a => rediges.GetValueOrDefault(a.Key)!)).Where(a => a is not null).ToList())
-            foreach (var balise in new[] { "numeroGreffe", "numeroDepartement", "tribunal" }) a.Element("dossier")!.Element(balise)?.Remove();
+            {
+                foreach (var balise in new[] { "numeroGreffe", "numeroDepartement", "tribunal" }) a.Element("dossier")!.Element(balise)?.Remove();
+                a.Descendants("nomGreffeImmat").Where(e => e.Value is "." or "Ville Amitel Dev").Remove();   // le nom de ce greffe d'essai a change
+            }
         if (essais.Count > 0) Console.WriteLine($"    {essais.Count} annonces ecrites sous le greffe d'essai 9995 : comparees sans l'en-tete du greffe");
         foreach (var (nom, ids) in familles)
         {
@@ -362,7 +429,7 @@ internal static class BancRedactionBodacc
             foreach (var id in refusees) detail?.AppendLine(CultureInfo.InvariantCulture, $"{nom}\t{id}\tREFUS {refus.GetValueOrDefault(id)}");
             var tirage = ids.Take(25).ToList();
             var bons = tirage.Count(id => rediges.ContainsKey(id) && ecarts.All(e => e.Id != id));
-            exiger(tirage.Count >= 20 && bons * 10 >= tirage.Count * 9, $"{nom} : {bons} identiques sur {tirage.Count} tirees au sort{(bons == tirage.Count ? "" : " ; les autres : " + string.Join(", ", tirage.Where(id => !rediges.ContainsKey(id) || ecarts.Any(e => e.Id == id))))}");
+            exiger((tirage.Count >= 20 || tirage.Count == ids.Count && tirage.Count > 0) && bons * 10 >= tirage.Count * 9, $"{nom} : {bons} identiques sur {tirage.Count} tirees au sort{(bons == tirage.Count ? "" : " ; les autres : " + string.Join(", ", tirage.Where(id => !rediges.ContainsKey(id) || ecarts.Any(e => e.Id == id))))}");
         }
         if (detail is not null) await File.WriteAllTextAsync(Environment.GetEnvironmentVariable("RIGV3_REDACTION_DETAIL")!, detail.ToString());
         exiger(refus.Count == 0, $"{refus.Count} annonce(s) refusee(s) sur {prises.Count}");

@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// <summary>
 /// L'AVIS BODACC RÉDIGÉ DEPUIS LES DONNÉES DE L'ANNONCE (lot 28 du plan-9ec7f16d, 24/12/2026) : annonce, rectificatif ou annulation, tels que RIG v2 les écrit.
 ///
-///   Registre (<see cref="RegistreAsync"/>) : VB6\Bin Ult\ULT_CPETIOT\modFctBodaccXML.bas -- GenererFluxXMLBodaccA, B et C, CollecterDonneesBodacc, AdressePourXML. L'avis dit ce que
+///   Registre (<see cref="RegistreAsync"/>) : VB6\Bin Ult\ULT_CPETIOT\modFctBodaccXML.bas -- GenererFluxXMLBodaccA, B et C, CollecterDonneesBodacc, AdressePourXML ; GenerateurFluxBodaccRcs.cs:507 (CBC). L'avis dit ce que
 ///     l'annonce a figé (BODACC_RCS_XML) et les personnes qu'elle cite (BODACC_RCS_XML_DET) : dirigeant, précédent propriétaire (PPRO), précédent exploitant (PE), second acquéreur (ACQ).
 ///   Judiciaire (<see cref="JudiciaireAsync"/>) : GenerationXml.cs et LignePersonne.cs (Outils\DLL\RigMetier\JUDICIAIRE\GenerationXML IPubliciteJudiciaire). L'avis dit le débiteur
 ///     tel qu'il est le jour de l'envoi, puis chaque débiteur à qui la procédure est étendue ; son jugement est déjà écrit dans l'annonce.
@@ -190,7 +190,7 @@ internal static class BodaccRedaction
     private static async Task<Avis> RegistreAsync(GesteEnCours geste, int id, string greffe, FamilleBodacc f, CancellationToken ct)
     {
         var a = f.TypesBordereau == AnnoncesBodacc.A.TypesBordereau;
-        var c = f == AnnoncesBodacc.C;
+        var c = f == AnnoncesBodacc.C || f == AnnoncesBodacc.Cbc;
         var r = await UneAsync(geste, Registre, "Dossier ou référence du greffe absent.", ct, ("@id", id), ("@g", greffe));
         string X(string cle) => Nettoyer(r.Brut("BDCRCX_" + cle));
         string? Jour(string cle) => r.Jour("BDCRCX_" + cle);
@@ -224,7 +224,7 @@ internal static class BodaccRedaction
             if (!annule)
             {
                 dossier.Add(sigle, forme, siege);
-                xml.Add(new XElement("depot", Champ("dateCloture", Jour("DATE_CLOTURE")), Champ("typeDepot", r.Texte("Categorie")), descriptif));
+                xml.Add(new XElement("depot", Champ("dateCloture", Jour("DATE_CLOTURE")), f == AnnoncesBodacc.Cbc ? null : Champ("typeDepot", r.Texte("Categorie")), descriptif));
             }
             xml.Add(facture, precedent);
             return new(id, identifiant, xml, date.Value);
