@@ -74,7 +74,7 @@ public static class NotificationsReponses
     }
 
     // Un document recu dans v2.GED_RIG, retrouve par son GUID (PiecesNumerisees), comme VidiGED dans RIG v2.
-    internal static async Task<Guid> RangerAsync(GesteEnCours g, string nom, string extension, byte[] contenu, CancellationToken ct)
+    internal static async Task<Guid> RangerAsync(GesteEnCours g, string nom, string extension, byte[] contenu, CancellationToken ct, string baseGed = "JUDICIAIRE")
     {
         // L'archive a un seul fichier, comme RIG v2 : la consultation (FichierGed) rend ce fichier tel qu'il est arrive, un zip compris.
         var guid = Guid.NewGuid();
@@ -86,7 +86,7 @@ public static class NotificationsReponses
         }
         await CreationV2.InsererAsync(g, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
         {
-            ["GDRG_NUM_DOCUMENT"] = guid.ToString("D"), ["GDRG_GUID_VIDIGED"] = guid, ["GDRG_BASE_VIDIGED"] = "JUDICIAIRE", ["GDRG_NOM_FICHIER"] = nom,
+            ["GDRG_NUM_DOCUMENT"] = guid.ToString("D"), ["GDRG_GUID_VIDIGED"] = guid, ["GDRG_BASE_VIDIGED"] = baseGed, ["GDRG_NOM_FICHIER"] = nom,
             ["GDRG_EXTENSION"] = extension, ["GDRG_FICHIER"] = archive.ToArray(),
             ["GDRG_LOGIN_NT_ARCHIVAGE"] = g.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = g.Maintenant
         }, ct);

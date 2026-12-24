@@ -193,7 +193,7 @@ internal static partial class BancAutomate
                 DBEND_DESIGNATION varchar(128) NULL, DBEND_NUM_SIREN varchar(10) NULL, DBEND_DENOMINATION varchar(max) NULL);
             CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_RDTTL int NOT NULL PRIMARY KEY, RDTTL_ID_INSCR int NULL, RDTTL_DATE_RADIATION datetime NULL);
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
-                PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL);
+                PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SIGNATURE', 'Signature', 'Signature'),
@@ -231,7 +231,7 @@ internal static partial class BancAutomate
                 (3190901, '2020N19001', 'N', 0, '20200101', NULL, 0, 'C', '20200101');
             SET IDENTITY_INSERT rec.Inscription OFF;
             INSERT INTO v2.DEBITEUR_END VALUES (3191001, 3190001, 3190901, 3190801, 'ALPHA DESIGNATION', '419000001', 'ALPHA DEBITEUR');
-            INSERT INTO v2.PROCEDURE_COLLECTIVE VALUES (3191201, 3190005, 0, NULL, 'O', NULL);
+            INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_ID_RPRTR, PRCLL_NON_DIFFUSABLE, PRCLL_ID_NINSC, PRCLL_ETAT_PC, PRCLL_CODE_CLOTURE) VALUES (3191201, 3190005, 0, NULL, 'O', NULL);
             """);
         await Sql(SchemaCertificats);
         await Sql("""

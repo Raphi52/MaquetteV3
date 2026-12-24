@@ -70,7 +70,7 @@ internal static partial class BancDemat
         return buffer.ToArray();
     }
 
-    public static async Task FormalitesAsync(string racine, string sourcesV2, Action<bool, string> exiger, int parType = 0, int actes = 0, bool notifications = false, bool mandataires = false, bool retours = false)
+    public static async Task FormalitesAsync(string racine, string sourcesV2, Action<bool, string> exiger, int parType = 0, int actes = 0, bool notifications = false, bool mandataires = false, bool retours = false, int divergences = 0)
     {
         var racineTest = Directory.CreateTempSubdirectory("Formalites-").FullName;
         var boite = Directory.CreateDirectory(Path.Combine(racineTest, "INPI_FORMA")).FullName;
@@ -157,6 +157,14 @@ internal static partial class BancDemat
         {
             await CopierStructure(copie, cn, "v2.INPI_TRANS_DEPOT_IMR");
             await RetoursAsync(cn, edi, communeSql, baseSql, exiger);
+            return;
+        }
+        if (divergences > 0)
+        {
+            foreach (var t in new[] { "DIVERGENCE_DEMAT", "GED_RIG" }) await CopierStructure(copie, cn, "v2." + t);
+            var fermee = Reception();
+            valeurs[DivergencesBeneficiaires.CleGreffes] = Greffe;
+            await DivergencesAsync(cn, edi, communeSql, baseSql, racineTest, fermee, Reception(), divergences, exiger);
             return;
         }
         if (mandataires)

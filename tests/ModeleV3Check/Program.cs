@@ -476,8 +476,8 @@ static class Refonte
     private static readonly (string Table, string Raison, string Colonnes)[] Groupes =
     [
         // Lot 27 (RCS-010) : ce que déclare un établissement, son activité, l'origine de son fonds.
-        ("rcs.Activite", ParLaFiche, "AutreModification Importance PieceAttendue"),
-        ("rcs.Etablissement", ParLaFiche, "AutreDestination TexteLibre ResteEnActivite AvecPea SansPea NombreSalariesEntreprise NombreApprentis DateEmbauche PieceAttendue"),
+        ("rcs.Activite", ParLaFiche, "Importance PieceAttendue"),
+        ("rcs.Etablissement", ParLaFiche, "TexteLibre ResteEnActivite AvecPea SansPea NombreApprentis DateEmbauche PieceAttendue"),
         ("rcs.ImmatriculationExterieure", ParLaFiche, "SuiteTransfert EstAncienSiege EstEtrangere NomRegistre LoiEtrangere"),
         ("rcs.OrigineFonds", ParLaFiche, "DateJouissance EstPrixEvalue GreffeCreances DateEnregistrement Perception Volume ABodaccPrealable EstDispenseConditions"),
         ("rcs.PatrimoineAffecte", ParLaFiche, "TypeRenoncement DateSuppression ImpositionBenefices RegimeTva OptionTva AvecVersementLiberatoire AvecImpotSocietes AvecCreancesDettes"),
@@ -491,11 +491,7 @@ static class Refonte
             "TypeDeclaration CodeRetour DateActe CodeGreffe CodeFormeJuridique FormeJuridique AdresseSiege CodePostalSiege CommuneSiege PaysSiege CommuneInseeSiege NombreBeneficiaires Civilite Patronyme " +
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
-        ("rcs.Divergence", "ce que le signalement reçu disait, et où en est sa réponse au portail : RIG v2 le traite encore (la V3 ne termine que les signalements du greffe)",
-            "SirenDemandeur CourrielDemandeur Description EstSansCourrier EtatTraitement DateTraitement EtatAvancement"),
-        ("rcs.DivergenceDetail", "le nom que le signalement donne au bénéficiaire, quand le greffe ne l'a pas reconnu", "NomSignale"),
-        ("rcs.DivergenceRapport", "ce que le contrôle automatique a dit d'un point contesté, à côté du signalement", "Id IdDivergenceDetail TypeRapport CodeRapport Description"),
-        ("rcs.MotifDivergence", "le code du motif dans la réponse au portail, que RIG v2 envoie encore", "CodeInfogreffe EstAccepte"),
+        ("rcs.MotifDivergence", "le code du motif dans la réponse au portail, que RIG v2 envoie encore", "EstAccepte"),
     ];
 
     static Refonte()
