@@ -22,7 +22,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     cherchent sur UN MÊME établissement non supprimé, et tous sont exigés ;
 ///   - RechercheDossier.cls (RetournerFideliteSuivante) : seuls les dossiers qui portent LE PLUS de mots sortent ; « Approfondir » ajoute le rang suivant.
 /// L'INDEX DE MOTS (RIG_MOTS_DIRECTEURS_ENTRP) n'est pas repris (modele-cible.tsv) : les mots se lisent dans ce qu'il indexait (Indexation.cls,
-/// IndexRCSFromID) -- identité, dénominations, sigle, enseignes, noms commerciaux, dirigeants -- donc toujours à jour.
+/// IndexRCSFromID, IndexEntrepriseFromID) -- identité, dénominations, sigle, enseignes, noms commerciaux, dirigeants, nom des procédures collectives
+/// (souvent l'enseigne ou l'ancien nom : 5 406 sur 28 423 dans RIG_DEV) -- donc toujours à jour.
 /// ÉCARTS VOULUS : quand aucun mot entier ne répond, la raison sociale est cherchée telle quelle dans le nom (RIG v2 ne rendait rien) ; l'adresse du
 /// siège compte même sans ligne d'établissement. Comparé au moteur V2, requête contre requête : tests/CommandesWebCheck/BaseRechercheRequi.cs.
 /// </summary>
@@ -116,7 +117,7 @@ public static class RechercheEntreprisesRequi
                   AND {Porte(r, "p.Denomination", "p.Sigle", "p.Enseigne", "p.NomUsage", "p.Patronyme", "p.Prenoms")}
         """);
 
-    /// <summary>Les mots trouvés par fiche : son identité, ses noms propres, ses établissements, ses dirigeants (et l'inscrit d'un commerçant). La société
+    /// <summary>Les mots trouvés par fiche : son identité, ses noms propres, ses établissements, ses dirigeants (et l'inscrit d'un commerçant), ses procédures collectives. La société
     /// qui dirige se trouve aussi par la raison sociale : l'index de RIG v2 range son nom sous les deux types de mot.</summary>
     private static string Trouves(RechercheEntreprises r, Fiche f) => $"""
         SELECT x.Id, COUNT(DISTINCT x.Rang) AS Mots FROM (
@@ -128,6 +129,8 @@ public static class RechercheEntreprisesRequi
                    AND {Porte(r, "g.Patronyme", "g.Prenoms", "g.NomUsage", "g.Prenom", "g.Pseudonyme", "g.Surnom")}
             UNION ALL SELECT {f.Numero}, m.Rang FROM rcs.DirigeantNomme AS g JOIN rcs.Dossier AS o ON o.Id = g.IdDossier AND o.Genre = '{f.Genre}' JOIN mots AS m ON g.EstPhysique = 0
                    AND {Porte(r, "g.Denomination", "g.Sigle")}
+            UNION ALL SELECT s.Id, m.Rang FROM v2.PROCEDURE_COLLECTIVE AS p JOIN mots AS m ON m.Famille = 'N' AND {Porte(r, "p.PRCLL_NOM_AFFAIRE")}
+                   JOIN rcs.Identite AS mp ON mp.Id = p.PRCLL_ID_RPRTR JOIN rcs.Identite AS mc ON mc.IdPersonne = mp.IdPersonne JOIN {f.Source} AS s ON s.IdIdentite = mc.Id
         ) AS x WHERE x.Id IS NOT NULL GROUP BY x.Id
         """;
 

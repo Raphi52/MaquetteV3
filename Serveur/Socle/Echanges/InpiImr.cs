@@ -33,8 +33,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 // rcs.InscritMoral, rcs.InscritPhysique, ref.Civilite, rcs.Etablissement, rcs.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
 // edi.NumTransmission : Base\migrations\EDI-067_inpi-depots.sql). Elle n'ENVOIE rien : le zip est depose dans Echanges:DossierSortie.
 // La V3 conserve la référence DEPOT, mais attend la construction complète avant d'inscrire la transmission.
-// NON REPRIS : les inscriptions (INPI_SUPDOUBLE_IMR), l'historique (INPI_SUPDOUBLE_HISTO), le RCSI et les retours de
-// l'INPI (AR/CT, ETDOC) restent dans RIG v2.
+// Les inscriptions (INPI_SUPDOUBLE_IMR) : InpiInscriptions.cs ; les retours : InpiRetours.cs. NON REPRIS : la reprise d'historique (INPI_SUPDOUBLE_HISTO).
 // ============================================================
 
 /// <summary>Les reglages de l'EDI tels que la base EDI de la V2 les porte (EDI_SORTANT, EDI_SORTANT_PARAMETRE, EXTELIA_FICHIER_TYPE,
@@ -51,7 +50,7 @@ public sealed record BilanDepotsInpi(int AExtraire, int Extraits, IReadOnlyList<
 
 public sealed record FichierInpiConstruit(int Id, string Nom, int Flux, string? Chemin, IReadOnlyList<string> Erreurs);
 
-public static class DepotsInpi
+public static partial class DepotsInpi
 {
     public const string CodeEdi = "INPI_SUPDOUBLE_DEPOT";
 
@@ -103,14 +102,16 @@ public static class DepotsInpi
     // L'acte reste à 1 jusqu'au ZIP. Un flux prêt attend sa construction, sans seconde extraction.
     internal static async Task<IReadOnlyList<int>> RestantsAsync(SqlConnection baseGreffe, SqlConnection commune,
         string greffe, DateTime maintenant, CancellationToken ct)
+        => await SansFluxPretAsync(commune, CodeEdi, greffe, await AExtraireAsync(baseGreffe, maintenant, ct), ct);
+
+    private static async Task<IReadOnlyList<int>> SansFluxPretAsync(SqlConnection commune, string codeEdi, string greffe, IReadOnlyList<int> ids, CancellationToken ct)
     {
-        var ids = await AExtraireAsync(baseGreffe, maintenant, ct);
         if (ids.Count == 0) return ids;
         await using var cmd = new SqlCommand("""
             SELECT RigId FROM edi.FluxSortant WHERE CodeEdi = @edi AND CodeGreffe = @g
               AND Etat = @extrait AND IdFichier IS NULL AND RigId IS NOT NULL
             """, commune);
-        cmd.Parameters.AddWithValue("@edi", CodeEdi);
+        cmd.Parameters.AddWithValue("@edi", codeEdi);
         cmd.Parameters.AddWithValue("@g", greffe);
         cmd.Parameters.AddWithValue("@extrait", EtatsFluxSortant.Extrait);
         var prets = new HashSet<int>();
@@ -152,11 +153,40 @@ public static class DepotsInpi
             erreurs.Add($"Impossible de charger l'acte déposé d'id {idActe} sur le greffe {greffe}");
             return false;
         }
+        return await ExtraireDocumentAsync(commune, ouvrirCommune, Depots, greffe, new(idActe, $"Acte déposé {idActe}", acte.GuidVidiged, $"Le GUID de l'acte déposé d'id. {idActe} est null.",
+            () => BordereauAsync(baseGreffe, acte, greffe, reglages, ct),
+            (idFlux, bordereau, pdf, le) => (Demande(acte, Codes(reglages, greffe), reglages, idFlux, bordereau, pdf, greffe, le), null),
+            // Les references du flux (FDDA 16523, :138-145).
+            r => r.Fixer("Depot", acte.NumeroDepot).Fixer("Dossier", acte.NumeroGestion).Fixer("Siren", acte.Siren).Fixer("Piece", acte.AbregePiece + " (" + acte.LibelleAbregePiece + ")")),
+            reglages, maintenant, erreurs, ct);
+    }
+
+    /// <summary>Un document à transmettre : ses trois morceaux propres (bordereau, demande, références) ; le reste est commun aux dépôts et aux inscriptions.</summary>
+    private sealed record DocumentInpi(int Id, string Nom, string Guid, string SansGuid, Func<Task<(type_fichierBordereau? Bordereau, string? Message)>> Bordereau,
+        Func<int, string, string, DateTime, (type_fichierDemandeArchivageCentralisationDocument? Demande, string? Message)> Demande, Action<ParametresV2> References);
+
+    /// <summary>Ce qui distingue les deux transmissions : l'EDI, la base de la GED, la lecture du PDF, l'état « envoyé » dans la base du greffe et la colonne de INPI_TRANS_DEPOT_IMR.</summary>
+    private sealed record GenreInpi(string CodeEdi, string BaseGed, string Colonne, string SqlEnvoye,
+        Func<SqlConnection, int, Guid, type_demandeArchivageCentralisation, CancellationToken, Task<byte[]>> LirePdf);
+
+    private static readonly GenreInpi Depots = new(CodeEdi, "DEPOT", "ITDI_ID_ACDPS", """
+        UPDATE rcs.ActeDepose SET EtatInpi = '2'
+        WHERE Id = @a AND GuidDocument = @guid AND EtatInpi = '1';
+        IF @@ROWCOUNT <> 1 THROW 50001, 'Acte modifié depuis son extraction.', 1;
+        """, async (baseGreffe, idActe, guid, _, ct) =>
+        {
+            var (original, garde) = await ReprisePiecesDepot.LireAsync(baseGreffe, idActe, guid, ct);
+            return garde ? SansPremierePage(original) : original;
+        });
+
+    private static async Task<bool> ExtraireDocumentAsync(SqlConnection commune, Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, GenreInpi genre, string greffe, DocumentInpi document,
+        ReglagesDepotsInpi reglages, Func<DateTime> maintenant, List<string> erreurs, CancellationToken ct)
+    {
         await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
         try
         {
             var creeLe = maintenant();
-            var idFlux = await FluxSortants.EcrireAsync(commune, tx, CodeEdi, greffe, idActe, EtatsFluxSortant.Extrait, null, "XML", null, null, creeLe, ct);
+            var idFlux = await FluxSortants.EcrireAsync(commune, tx, genre.CodeEdi, greffe, document.Id, EtatsFluxSortant.Extrait, null, "XML", null, null, creeLe, ct);
             await ExecuterAsync(commune, tx, "DELETE FROM edi.PieceJointeSortant WHERE IdFlux = @f;", ct, ("@f", idFlux));
             // Le flux repris garde son contenu d'avant tant qu'aucun n'est ecrit (la V2 ne le touche pas) ; la reference est ecrite a la fin.
             var codes = Codes(reglages, greffe);
@@ -165,7 +195,7 @@ public static class DepotsInpi
             var fichier = NomExtelia(codes.CodeClient, codes.CodeAbonne, numero, dateGeneration, reglages.TypeFichier, -1, reglages.Plateforme, "pdf");
             string? erreur = null;
             var references = new ParametresV2();
-            var (bordereau, messageBordereau) = await BordereauAsync(baseGreffe, acte, greffe, reglages, ct);
+            var (bordereau, messageBordereau) = await document.Bordereau();
             if (bordereau is not null)
             {
                 var nomBordereau = Sequence(fichier, 1, TypeBordereauXml, "xml");
@@ -173,44 +203,44 @@ public static class DepotsInpi
                 await AjouterPieceAsync(commune, tx, idFlux, nomBordereau, "XML", octets, null, null, null, ct);
                 if (invalide is null)
                 {
-                    if (acte.GuidVidiged != "")
+                    if (document.Guid != "")
                     {
                         var nomPdf = Sequence(fichier, 1, TypePieceJointe, "pdf");
-                        await AjouterPieceAsync(commune, tx, idFlux, nomPdf, "PDF", null, "DEPOT", acte.GuidVidiged, greffe, ct, dateGeneration: maintenant());
+                        await AjouterPieceAsync(commune, tx, idFlux, nomPdf, "PDF", null, genre.BaseGed, document.Guid, greffe, ct, dateGeneration: maintenant());
                         // Le constructeur de INPISupDoubleOrigDemandeXml (:18-46) : le schema, l'identifiant et la cle du greffe.
                         var technique = !File.Exists(reglages.SchemaDemande) ? "Le schéma validateur XSD de la demande de centralisation pour archivage est inaccessible ou introuvable."
                             : codes.Identifiant == "" ? $"L'identifiant du greffe {greffe} est vide."
                             : codes.CleCryptage == "" ? $"La clé de cryptage du greffe {greffe} est vide." : null;
                         if (technique is null)
                         {
-                            var demande = Demande(acte, codes, reglages, idFlux, nomBordereau, nomPdf, greffe, maintenant());
-                            var (flux, demandeInvalide) = DocumentDemandeFlux(demande, reglages.SchemaDemande);
-                            await ExecuterAsync(commune, tx, "UPDATE edi.FluxSortant SET Flux = @x WHERE Id = @f;", ct, ("@x", flux), ("@f", idFlux));
-                            erreur = demandeInvalide;
+                            (var demande, erreur) = document.Demande(idFlux, nomBordereau, nomPdf, maintenant());
+                            if (demande is not null)
+                            {
+                                (var flux, erreur) = DocumentDemandeFlux(demande, reglages.SchemaDemande);
+                                await ExecuterAsync(commune, tx, "UPDATE edi.FluxSortant SET Flux = @x WHERE Id = @f;", ct, ("@x", flux), ("@f", idFlux));
+                            }
                         }
                         else erreur = $"Erreur durant la création du document technique correspondant au flux sortant d'id. {idFlux} : {technique}";
                     }
-                    else erreur = $"Le GUID de l'acte déposé d'id. {idActe} est null.";
+                    else erreur = document.SansGuid;
                 }
                 else erreur = invalide;
             }
             else erreur = "Erreur de création du bordereau XML : " + messageBordereau;
-            // Les references du flux (FDDA 16523, :138-145), coupees a la colonne.
-            references.Fixer("Depot", acte.NumeroDepot).Fixer("Dossier", acte.NumeroGestion).Fixer("Siren", acte.Siren)
-                      .Fixer("Piece", acte.AbregePiece + " (" + acte.LibelleAbregePiece + ")");
+            document.References(references);
             await ExecuterAsync(commune, tx, """
                 UPDATE edi.FluxSortant SET Reference = @ref, Etat = @etat, Erreur = @err WHERE Id = @f;
                 """, ct, ("@ref", FluxEntrants.Couper(references.ToString(), FluxEntrants.LongueurReference)),
                 ("@etat", erreur is null ? EtatsFluxSortant.Extrait : EtatsFluxSortant.ErreurExtraction), ("@err", erreur), ("@f", idFlux));
             await tx.CommitAsync(ct);
-            if (erreur is not null) erreurs.Add($"Acte déposé {idActe} : {erreur}");
+            if (erreur is not null) erreurs.Add($"{document.Nom} : {erreur}");
             return true;
         }
         catch (Exception e) when (e is SqlException or InvalidOperationException or NullReferenceException or FormatException or ArgumentException or XmlException
                                      or XmlSchemaException or IOException)
         {
             await tx.RollbackAsync(CancellationToken.None);
-            erreurs.Add($"Greffe : {greffe} - Id Acte Déposé : {idActe} : {e.Message}");
+            erreurs.Add($"Greffe : {greffe} - {document.Nom} : {e.Message}");
             return false;
         }
     }
@@ -223,21 +253,26 @@ public static class DepotsInpi
     /// garde otee ; puis le XML technique (sequence 1) qui reunit les demandes ; le zip est inscrit, ses flux passent « dans un fichier »
     /// et il est depose dans <paramref name="dossierSortie"/>. Rien n'est envoye.
     /// </summary>
-    public static async Task<IReadOnlyList<FichierInpiConstruit>> ConstruireAsync(SqlConnection baseGreffe, SqlConnection commune,
+    public static Task<IReadOnlyList<FichierInpiConstruit>> ConstruireAsync(SqlConnection baseGreffe, SqlConnection commune,
+        Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, string greffe,
+        ReglagesDepotsInpi reglages, string? dossierSortie, Func<DateTime> maintenant, CancellationToken ct)
+        => ConstruireAsync(Depots, baseGreffe, commune, ouvrirCommune, greffe, reglages, dossierSortie, maintenant, ct);
+
+    private static async Task<IReadOnlyList<FichierInpiConstruit>> ConstruireAsync(GenreInpi genre, SqlConnection baseGreffe, SqlConnection commune,
         Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, string greffe,
         ReglagesDepotsInpi reglages, string? dossierSortie, Func<DateTime> maintenant, CancellationToken ct)
     {
         var fichiers = new List<FichierInpiConstruit>();
         while (true)
         {
-            var flux = await AReunirAsync(commune, greffe, ct);
+            var flux = await AReunirAsync(commune, genre.CodeEdi, greffe, ct);
             if (flux.Count == 0) break;
-            fichiers.Add(await ConstruirePaquetAsync(baseGreffe, commune, ouvrirCommune, greffe, reglages, flux, dossierSortie, maintenant, ct));
+            fichiers.Add(await ConstruirePaquetAsync(genre, baseGreffe, commune, ouvrirCommune, greffe, reglages, flux, dossierSortie, maintenant, ct));
         }
         return fichiers;
     }
 
-    private static async Task<FichierInpiConstruit> ConstruirePaquetAsync(SqlConnection baseGreffe, SqlConnection commune,
+    private static async Task<FichierInpiConstruit> ConstruirePaquetAsync(GenreInpi genre, SqlConnection baseGreffe, SqlConnection commune,
         Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, string greffe, ReglagesDepotsInpi reglages,
         IReadOnlyList<(int Id, int? RigId, byte[] Flux)> flux, string? dossierSortie,
         Func<DateTime> maintenant, CancellationToken ct)
@@ -259,16 +294,15 @@ public static class DepotsInpi
             {
                 var pieces = await PiecesAsync(commune, idFlux, ct);
                 if (rigId is not int idActe || pieces is not [{ Type: "XML", Contenu: { Length: > 0 } bordereau } xml,
-                        { Type: "PDF", Base: "DEPOT", Contenu: null } piece]
-                    || piece.Greffe != greffe || !Guid.TryParse(piece.GuidVidiged, out var guid))
-                    throw new InvalidDataException("Bordereau ou référence DEPOT du greffe absent ou incohérent.");
+                        { Type: "PDF", Contenu: null } piece]
+                    || piece.Base != genre.BaseGed || piece.Greffe != greffe || !Guid.TryParse(piece.GuidVidiged, out var guid))
+                    throw new InvalidDataException($"Bordereau ou référence {genre.BaseGed} du greffe absent ou incohérent.");
                 if (Valider(bordereau, reglages.SchemaBordereau) is { } motif)
                     throw new InvalidDataException($"Bordereau invalide : {motif}");
-                var (original, garde) = await ReprisePiecesDepot.LireAsync(baseGreffe, idActe, guid, ct);
-                var pdf = garde ? SansPremierePage(original) : original;
                 var nomBdxXml = Sequence(zip, sequence, TypeBordereauXml, "XML");
                 var nomBdxPdf = Sequence(zip, sequence, TypePieceJointe, "PDF");
                 var demande = Lire<type_fichierDemandeArchivageCentralisationDocument>(octetsFlux).demandeArchivageCentralisation[0];
+                var pdf = await genre.LirePdf(baseGreffe, idActe, guid, demande, ct);
                 demande.infoArchivageCentralisation.infoArchivage.fichierBordereauXml = nomBdxXml;
                 demande.infoArchivageCentralisation.infoArchivage.fichierDocument = nomBdxPdf;
                 // Ne rien ajouter avant que la paire soit complète, même au milieu d'un paquet.
@@ -300,7 +334,7 @@ public static class DepotsInpi
         var chemin = dossierSortie is null ? null : Path.Combine(dossierSortie, zip);
         await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
         await using var txGreffe = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
-        var idFichier = await FluxSortants.InscrireFichierAsync(commune, tx, CodeEdi, "ZIP", reglages.IdfCft, dateGeneration, ct);
+        var idFichier = await FluxSortants.InscrireFichierAsync(commune, tx, genre.CodeEdi, "ZIP", reglages.IdfCft, dateGeneration, ct);
         await ExecuterAsync(commune, tx, """
             UPDATE edi.FichierSortant SET Nom = @nom, Contenu = @contenu, Chemin = @chemin, Etat = @etat, NomXmlt = @nomXmlt, Xmlt = @xmlt WHERE Id = @id;
             """, ct, ("@nom", zip), ("@contenu", contenu), ("@chemin", chemin), ("@etat", EtatsFichierSortant.Construit), ("@nomXmlt", nomXmlt),
@@ -309,12 +343,8 @@ public static class DepotsInpi
             await ExecuterAsync(commune, tx, "UPDATE edi.PieceJointeSortant SET Nom = @n WHERE Id = @p;", ct, ("@n", nom), ("@p", idPiece));
         foreach (var (idFlux, idActe, guid) in complets)
         {
-            await ExecuterAsync(baseGreffe, txGreffe, """
-                UPDATE rcs.ActeDepose SET EtatInpi = '2'
-                WHERE Id = @a AND GuidDocument = @guid AND EtatInpi = '1';
-                IF @@ROWCOUNT <> 1 THROW 50001, 'Acte modifié depuis son extraction.', 1;
-                """, ct, ("@a", idActe), ("@guid", guid));
-            var transmission = await TransmissionAsync(baseGreffe, txGreffe, idActe, dateGeneration, ct);
+            await ExecuterAsync(baseGreffe, txGreffe, genre.SqlEnvoye, ct, ("@a", idActe), ("@guid", guid));
+            var transmission = await TransmissionAsync(baseGreffe, txGreffe, genre.Colonne, idActe, dateGeneration, ct);
             await ExecuterAsync(commune, tx, """
                 UPDATE edi.FluxSortant SET Etat = @etat, Erreur = NULL, FichierLe = @le, IdFichier = @fichier,
                        Reference = LEFT(CONCAT('Itdi=', @itdi, ';', Reference), @longueur)
@@ -336,14 +366,14 @@ public static class DepotsInpi
     }
 
     /// <summary>FluxAConcatener(greffe, 100) : les flux extraits de l'EDI pour ce greffe, par date de creation.</summary>
-    private static async Task<IReadOnlyList<(int Id, int? RigId, byte[] Flux)>> AReunirAsync(SqlConnection commune, string greffe, CancellationToken ct)
+    private static async Task<IReadOnlyList<(int Id, int? RigId, byte[] Flux)>> AReunirAsync(SqlConnection commune, string codeEdi, string greffe, CancellationToken ct)
     {
         var lus = new List<(int, int?, byte[])>();
         await using var cmd = new SqlCommand("""
             SELECT TOP (@n) Id, RigId, Flux FROM edi.FluxSortant WHERE CodeEdi = @edi AND Etat = @extrait AND CodeGreffe = @g ORDER BY CreeLe, Id;
             """, commune);
         cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.Int) { Value = FluxParFichier });
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = CodeEdi });
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = codeEdi });
         cmd.Parameters.Add(new SqlParameter("@extrait", SqlDbType.Int) { Value = EtatsFluxSortant.Extrait });
         cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = greffe });
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -351,8 +381,8 @@ public static class DepotsInpi
         return lus;
     }
 
-    public static async Task<bool> AReunirExisteAsync(SqlConnection commune, string greffe, CancellationToken ct)
-        => (await AReunirAsync(commune, greffe, ct)).Count > 0;
+    public static async Task<bool> AReunirExisteAsync(SqlConnection commune, string greffe, CancellationToken ct, string codeEdi = CodeEdi)
+        => (await AReunirAsync(commune, codeEdi, greffe, ct)).Count > 0;
 
     // ------------------------------------------------------------------------------------------------------------- L'ACTE ET SON DOSSIER
 
@@ -432,9 +462,9 @@ public static class DepotsInpi
     /// <summary>AdresseBase de RigMetier (ADRESSE\AdresseBase.cs:850-883) : ses lignes et son bureau distributeur.</summary>
     private sealed record AdresseV2(string CodePostal, string Ligne1, string Ligne2, string BureauDistributeur, string Pays);
 
-    private static async Task<Dossier> LireDossierAsync(SqlConnection baseGreffe, Acte acte, CancellationToken ct)
+    private static async Task<Dossier> LireDossierAsync(SqlConnection baseGreffe, int idDossier, string typeRcs, CancellationToken ct)
     {
-        var pp = await LireInscritPpAsync(baseGreffe, acte.IdDossier, ct);
+        var pp = await LireInscritPpAsync(baseGreffe, idDossier, ct);
         string? denomination = null, codeFj = null, libelleFj = null, siegeEtranger = null;
         var fjConnue = false;
         var estPm = false;
@@ -445,7 +475,7 @@ public static class DepotsInpi
             WHERE i.IdDossier = @d;
             """, baseGreffe))
         {
-            cmd.Parameters.Add(new SqlParameter("@d", SqlDbType.Int) { Value = acte.IdDossier });
+            cmd.Parameters.Add(new SqlParameter("@d", SqlDbType.Int) { Value = idDossier });
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (await r.ReadAsync(ct))
             {
@@ -459,21 +489,21 @@ public static class DepotsInpi
         }
         // L'etablissement referent : le siege d'une PM de type 1 dont le siege n'est pas a l'etranger, le premier etablissement du ressort
         // sinon (et pour une PP, un AC, une PM de type 2).
-        var type1 = acte.TypeRcs == "AC" || (acte.TypeRcs.Length > 1 && acte.TypeRcs.Substring(1, 1) == "1");
+        var type1 = typeRcs == "AC" || (typeRcs.Length > 1 && typeRcs.Substring(1, 1) == "1");
         int? idAdresse = null;
-        if (acte.TypeRcs != "AC" && estPm && type1)
+        if (typeRcs != "AC" && estPm && type1)
         {
             var siege = await EtablissementAsync(baseGreffe, """
                 SELECT TOP (1) IdAdresse AS IdAdresse, CodeGreffe AS CodeGreffe, CASE WHEN IdAdresse IS NULL THEN 0 ELSE 1 END FROM rcs.Etablissement
                 WHERE TypeAdresse IN ('SPM', 'HRM') AND EstSupprime = 0 AND IdDossier = @d;
-                """, acte.IdDossier, ct);
+                """, idDossier, ct);
             // InscritPM.IsSiegeEtranger (InscritPM.cs:124-136) : forme juridique « 1 » (toujours), ou « 2 » et le siege hors de France ou au greffe 9999.
             var etranger = fjConnue && (siegeEtranger == "1" || (siegeEtranger == "2" && siege is not null
                 && ((siege.Value.IdAdresse is int ia && await AdresseEtrangereAsync(baseGreffe, ia, ct)) || siege.Value.CodeGreffe == "9999")));
             if (!etranger) idAdresse = siege?.IdAdresse;
-            else idAdresse = (await PremierEtablissementRessortAsync(baseGreffe, acte.IdDossier, ct))?.IdAdresse;
+            else idAdresse = (await PremierEtablissementRessortAsync(baseGreffe, idDossier, ct))?.IdAdresse;
         }
-        else idAdresse = (await PremierEtablissementRessortAsync(baseGreffe, acte.IdDossier, ct))?.IdAdresse;
+        else idAdresse = (await PremierEtablissementRessortAsync(baseGreffe, idDossier, ct))?.IdAdresse;
         var adresse = idAdresse is int id ? await AdresseAsync(baseGreffe, id, ct) : null;
         return new Dossier(pp, estPm, denomination ?? "", codeFj, libelleFj, fjConnue, adresse);
     }
@@ -536,49 +566,12 @@ public static class DepotsInpi
         var b = new type_fichierBordereau
         {
             version = reglages.Version,
-            referenceVersement = new type_referenceVersement { emetteurVersement = greffe, identifiantVersement = await IdentifiantVersementAsync(baseGreffe, greffe, acte.Id, ct) },
+            referenceVersement = new type_referenceVersement { emetteurVersement = greffe, identifiantVersement = await IdentifiantVersementAsync(baseGreffe, greffe, ParametreVersement, acte.Id, ct) },
         };
         if (string.IsNullOrWhiteSpace(b.referenceVersement.identifiantVersement)) return (null, "L'identifant de versement n'a pas pu être déterminé.");
-        var dossier = await LireDossierAsync(baseGreffe, acte, ct);
-        b.identificationDossier = new type_identificationDossier
-        {
-            numeroGestion = Couper(acte.NumeroGestion, 10),
-            numeroSiren = string.IsNullOrEmpty(acte.Siren) ? null : acte.Siren,   // DSSRC_SIREN.ValeurNullable : vide = absent
-            infoEntreprise = new type_infoEntreprise(),
-        };
-        var info = b.identificationDossier.infoEntreprise;
-        if (dossier.Pp is { } pp)
-        {
-            // INPISupDoubleOrigBordereauXml.cs:68-80,233-243. Le XSD accepte une dénomination libre :
-            // refuser ici une identité incomplète avant d'écrire le bordereau ou la transmission.
-            if (dossier.EstPm) return (null, "Le dossier comporte à la fois un inscrit personne physique et un inscrit personne morale.");
-            if (string.IsNullOrWhiteSpace(pp.Nom)) return (null, "Personne physique sans nom d’usage ni nom de naissance.");
-            if (string.IsNullOrWhiteSpace(pp.Prenom)) return (null, "Personne physique sans prénom d’usage ni prénoms d’état civil.");
-            info.denomination = Couper(pp.DesignationAvecCivilite(), 500);
-            info.natureEntreprise = type_natureEntreprise.A;
-            info.formeJuridique = new type_infoFormeJuridique { codeFormeJuridique = "", libelleFormeJuridique = "" };
-        }
-        else if (dossier.EstPm)
-        {
-            info.denomination = Couper(dossier.DenominationPm, 500);
-            switch (acte.TypeRcs[..1])
-            {
-                case "B": info.natureEntreprise = type_natureEntreprise.B; break;
-                case "C": info.natureEntreprise = type_natureEntreprise.C; break;
-                case "D": info.natureEntreprise = type_natureEntreprise.D; break;
-            }
-            if (!dossier.FormeJuridiqueConnue) throw new InvalidOperationException($"La forme juridique du dossier {acte.NumeroGestion} est inconnue (FORME_JURIDIQUE_UTI).");
-            info.formeJuridique = new type_infoFormeJuridique { codeFormeJuridique = dossier.CodeFormeJuridique, libelleFormeJuridique = Couper(dossier.LibelleFormeJuridique ?? "", 400) };
-        }
-        else
-            return (null, $"Impossible de déterminer si c'est une personne physique ou une personne morale concernant le dossier d'id. {acte.IdDossier} de l'acte déposé d'id. {acte.Id}");
-        if (dossier.Adresse is { } a)
-        {
-            info.codePostal = Couper(a.CodePostal, 5);
-            info.adresseLigne = [Couper(a.Ligne1, 38), Couper(a.Ligne2, 38)];
-            info.bureauDistributeur = Couper(a.BureauDistributeur, 30);
-            info.codePays = Couper(a.Pays, 10);
-        }
+        var (identification, estPm, refus) = await IdentificationAsync(baseGreffe, acte.IdDossier, acte.TypeRcs, acte.NumeroGestion, acte.Siren, ct);
+        if (identification is null) return (null, refus ?? $"Impossible de déterminer si c'est une personne physique ou une personne morale concernant le dossier d'id. {acte.IdDossier} de l'acte déposé d'id. {acte.Id}");
+        b.identificationDossier = identification;
         b.infoDocument = new type_infoDocument
         {
             dateDepot = acte.DateDepot.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -605,7 +598,7 @@ public static class DepotsInpi
         {
             var p = new type_profilActe
             {
-                codeNatureActe = acte.Categorie == "P" ? "R" : acte.Categorie == "N" ? "E" : dossier.EstPm ? "A" : "P",
+                codeNatureActe = acte.Categorie == "P" ? "R" : acte.Categorie == "N" ? "E" : estPm ? "A" : "P",
             };
             if (string.IsNullOrEmpty(acte.AbregeInfogreffe))
                 return (null, $"Le type d'acte est vide. Dossier {b.identificationDossier.numeroGestion} - ACTDP_ABREGE_PIECE = {acte.AbregePiece} - ACTDP_DESCRIPTION = {acte.Description}");
@@ -620,25 +613,72 @@ public static class DepotsInpi
         return (b, null);
     }
 
+    /// <summary>L'entreprise du bordereau, la même pour un dépôt et pour une inscription. Sans identification ni message : le dossier n'a pas d'inscrit.</summary>
+    private static async Task<(type_identificationDossier? Identification, bool EstPm, string? Message)> IdentificationAsync(SqlConnection baseGreffe, int idDossier, string typeRcs, string numeroGestion,
+        string? siren, CancellationToken ct)
+    {
+        var dossier = await LireDossierAsync(baseGreffe, idDossier, typeRcs, ct);
+        var identification = new type_identificationDossier
+        {
+            numeroGestion = Couper(numeroGestion, 10),
+            numeroSiren = string.IsNullOrEmpty(siren) ? null : siren,   // DSSRC_SIREN.ValeurNullable : vide = absent
+            infoEntreprise = new type_infoEntreprise(),
+        };
+        var info = identification.infoEntreprise;
+        if (dossier.Pp is { } pp)
+        {
+            // INPISupDoubleOrigBordereauXml.cs:68-80,233-243. Le XSD accepte une dénomination libre :
+            // refuser ici une identité incomplète avant d'écrire le bordereau ou la transmission.
+            if (dossier.EstPm) return (null, false, "Le dossier comporte à la fois un inscrit personne physique et un inscrit personne morale.");
+            if (string.IsNullOrWhiteSpace(pp.Nom)) return (null, false, "Personne physique sans nom d’usage ni nom de naissance.");
+            if (string.IsNullOrWhiteSpace(pp.Prenom)) return (null, false, "Personne physique sans prénom d’usage ni prénoms d’état civil.");
+            info.denomination = Couper(pp.DesignationAvecCivilite(), 500);
+            info.natureEntreprise = type_natureEntreprise.A;
+            info.formeJuridique = new type_infoFormeJuridique { codeFormeJuridique = "", libelleFormeJuridique = "" };
+        }
+        else if (dossier.EstPm)
+        {
+            info.denomination = Couper(dossier.DenominationPm, 500);
+            switch (typeRcs[..1])
+            {
+                case "B": info.natureEntreprise = type_natureEntreprise.B; break;
+                case "C": info.natureEntreprise = type_natureEntreprise.C; break;
+                case "D": info.natureEntreprise = type_natureEntreprise.D; break;
+            }
+            if (!dossier.FormeJuridiqueConnue) throw new InvalidOperationException($"La forme juridique du dossier {numeroGestion} est inconnue (FORME_JURIDIQUE_UTI).");
+            info.formeJuridique = new type_infoFormeJuridique { codeFormeJuridique = dossier.CodeFormeJuridique, libelleFormeJuridique = Couper(dossier.LibelleFormeJuridique ?? "", 400) };
+        }
+        else
+            return (null, false, null);
+        if (dossier.Adresse is { } a)
+        {
+            info.codePostal = Couper(a.CodePostal, 5);
+            info.adresseLigne = [Couper(a.Ligne1, 38), Couper(a.Ligne2, 38)];
+            info.bureauDistributeur = Couper(a.BureauDistributeur, 30);
+            info.codePays = Couper(a.Pays, 10);
+        }
+        return (identification, dossier.EstPm, null);
+    }
+
     /// <summary>_GetIdentifiantVersement (INPISupDoubleOrigBordereauXml.cs:417-431) : PARAM_VALEUR_INT du parametre du greffe suivi de
     /// l'identifiant de l'acte ; vide sans parametre.</summary>
-    private static async Task<string> IdentifiantVersementAsync(SqlConnection baseGreffe, string greffe, int idActe, CancellationToken ct)
+    private static async Task<string> IdentifiantVersementAsync(SqlConnection baseGreffe, string greffe, string parametre, int id, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
             SELECT TOP (1) PARAM_VALEUR_INT FROM commun.RIG_PARAMETRE WHERE PARAM_NOM = @n AND (PARAM_CODE_GREFFE = @g OR PARAM_CODE_GREFFE IS NULL)
             ORDER BY CASE WHEN PARAM_CODE_GREFFE = @g THEN 0 ELSE 1 END, PARAM_ID;
             """, baseGreffe);
-        cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.NVarChar, 80) { Value = ParametreVersement });
+        cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.NVarChar, 80) { Value = parametre });
         cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 40) { Value = greffe });
         var v = await cmd.ExecuteScalarAsync(ct);
         if (v is null) return "";
-        return (v is DBNull ? "0" : Convert.ToString(v, CultureInfo.InvariantCulture)) + idActe.ToString(CultureInfo.InvariantCulture);
+        return (v is DBNull ? "0" : Convert.ToString(v, CultureInfo.InvariantCulture)) + id.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>PjSetFile (INPISupDoubleOrigBordereauXml.cs:401-416) : le bordereau serialise (XmlSerializer sur un flux, comme
     /// AmiSerialisation.SerializeObjet), son attribut xsi:noNamespaceSchemaLocation, reecrit par XmlDocument.Save ; puis valide. Rend
     /// les octets et l'erreur de validation (null : valide).</summary>
-    private static (byte[] Octets, string? Erreur) DocumentBordereau(type_fichierBordereau b, string schema)
+    internal static (byte[] Octets, string? Erreur) DocumentBordereau(type_fichierBordereau b, string schema)
         => AvecSchema(Serialiser(b), "dbor_bordereau.xsd", schema);
 
     // ------------------------------------------------------------------------------------------------------------- LA DEMANDE D'ARCHIVAGE
@@ -660,14 +700,7 @@ public static class DepotsInpi
     private static type_fichierDemandeArchivageCentralisationDocument Demande(Acte acte, GreffeInpi codes, ReglagesDepotsInpi reglages, int idFlux,
                                                                                string nomBordereau, string nomPdf, string greffe, DateTime maintenant)
     {
-        var document = Enveloppe(codes, reglages, maintenant);
-        var d = new type_demandeArchivageCentralisation
-        {
-            referenceCentralisation = new type_referenceCentralisation { emetteurCentralisation = document.emetteur, identifiantCentralisation = idFlux.ToString(CultureInfo.InvariantCulture) },
-            dateHeureDemande = document.dateHeureGenerationXml,
-            codeGreffeEdiDepositaire = "G" + codes.CodeGreffeExtelia,
-            identifiantDocument = new type_identifiantDocumentEtendu(),
-        };
+        var identifiant = new type_identifiantDocumentEtendu();
         var numeroDepot = acte.NumeroDepot.Substring(6, 6);
         if (acte.Categorie is "B" or "K")
         {
@@ -694,10 +727,10 @@ public static class DepotsInpi
             if (acte.Confidentiel) { bilan.ConfidentialiteChoice = ItemChoiceType.confidentialite; bilan.ConfidentialiteValeur = true; }
             else if (acte.ResultatConfidentiel) { bilan.ConfidentialiteChoice = ItemChoiceType.confidentialiteCompteResultat; bilan.ConfidentialiteValeur = true; }
             else if (acte.PresentationSimplifiee) { bilan.ConfidentialiteChoice = ItemChoiceType.publicationSimplifiee; bilan.ConfidentialiteValeur = true; }
-            d.identifiantDocument.identifiantBilan = bilan;
+            identifiant.identifiantBilan = bilan;
         }
         else
-            d.identifiantDocument.identifiantActe = new type_identifiantActe
+            identifiant.identifiantActe = new type_identifiantActe
             {
                 chronoActe = acte.NumOrdre.ToString(CultureInfo.InvariantCulture),
                 codeGreffe = greffe,
@@ -705,6 +738,21 @@ public static class DepotsInpi
                 numeroDepot = numeroDepot,
                 numeroGestion = acte.NumeroGestion,
             };
+        return Demande(identifiant, codes, reglages, idFlux, nomBordereau, nomPdf, maintenant);
+    }
+
+    /// <summary>L'enveloppe et la demande d'un document déjà identifié : la fin commune des deux AddDemandeArchivageCentralisation.</summary>
+    private static type_fichierDemandeArchivageCentralisationDocument Demande(type_identifiantDocumentEtendu identifiant, GreffeInpi codes, ReglagesDepotsInpi reglages, int idFlux,
+                                                                               string nomBordereau, string nomPdf, DateTime maintenant)
+    {
+        var document = Enveloppe(codes, reglages, maintenant);
+        var d = new type_demandeArchivageCentralisation
+        {
+            referenceCentralisation = new type_referenceCentralisation { emetteurCentralisation = document.emetteur, identifiantCentralisation = idFlux.ToString(CultureInfo.InvariantCulture) },
+            dateHeureDemande = document.dateHeureGenerationXml,
+            codeGreffeEdiDepositaire = "G" + codes.CodeGreffeExtelia,
+            identifiantDocument = identifiant,
+        };
         d.infoArchivageCentralisation = new type_infoArchivageCentralisation
         {
             typeDestinataire = "INPI",
@@ -731,7 +779,7 @@ public static class DepotsInpi
 
     /// <summary>SaveXml(flusor) (:299-314) : AmiSerialisation.SerializeObjetToMemoryStream(document, true, true, true) -- declaration,
     /// espaces xsi et xsd, indente, UTF-8 sans BOM -- puis la validation ; le flux est ecrit meme invalide.</summary>
-    private static (byte[] Octets, string? Erreur) DocumentDemandeFlux(type_fichierDemandeArchivageCentralisationDocument document, string schema)
+    internal static (byte[] Octets, string? Erreur) DocumentDemandeFlux(type_fichierDemandeArchivageCentralisationDocument document, string schema)
     {
         var parametres = new XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(false), OmitXmlDeclaration = false };
         using var ms = new MemoryStream();
@@ -887,14 +935,14 @@ public static class DepotsInpi
 
     /// <summary>InpiTransDepotImr.CreateInpiTransDepotImr(cnx, acteDepose, dateEnvoi, greffe) (RigMetier\_Dossier\InpiTransDepotImr.cs:52-66) :
     /// les envois deja faits de l'acte deviennent de l'historique, puis la nouvelle transmission est la derniere ; rend son identifiant.</summary>
-    private static async Task<int> TransmissionAsync(SqlConnection baseGreffe, SqlTransaction tx, int idActe, DateTime dateEnvoi, CancellationToken ct)
+    private static async Task<int> TransmissionAsync(SqlConnection baseGreffe, SqlTransaction tx, string colonne, int id, DateTime dateEnvoi, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("""
-            UPDATE v2.INPI_TRANS_DEPOT_IMR SET ITDI_IS_LAST = 0 WHERE ITDI_ID_ACDPS = @a;
-            INSERT INTO v2.INPI_TRANS_DEPOT_IMR (ITDI_ID_ACDPS, ITDI_IS_LAST, ITDI_DATE_ENVOI) VALUES (@a, 1, @d);
+        await using var cmd = new SqlCommand($"""
+            UPDATE v2.INPI_TRANS_DEPOT_IMR SET ITDI_IS_LAST = 0 WHERE {colonne} = @a;
+            INSERT INTO v2.INPI_TRANS_DEPOT_IMR ({colonne}, ITDI_IS_LAST, ITDI_DATE_ENVOI) VALUES (@a, 1, @d);
             SELECT CONVERT(int, SCOPE_IDENTITY());
             """, baseGreffe, tx);
-        cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = idActe });
+        cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = id });
         cmd.Parameters.Add(new SqlParameter("@d", SqlDbType.DateTime) { Value = dateEnvoi });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
     }
@@ -1022,19 +1070,23 @@ public sealed class EnvoiDepotsInpi(CatalogueGreffes catalogue, BaseRig commune,
     }
 
     /// <summary>Les reglages de l'EDI et des greffes actifs, lus de la configuration (aucun defaut pour un code Extelia : il vient de la base EDI de la V2).</summary>
-    public ReglagesDepotsInpi Reglages()
+    public ReglagesDepotsInpi Reglages() => Lire(configuration, "Echanges:Inpi");
+
+    /// <summary>Les réglages d'un des deux EDI : ceux de sa <paramref name="section"/>, sinon ceux des dépôts (Echanges:Inpi), qui portent aussi les codes de chaque greffe.</summary>
+    internal static ReglagesDepotsInpi Lire(IConfiguration configuration, string section)
     {
-        string Exige(string cle) => configuration[cle] is { Length: > 0 } v ? v.Trim()
-            : throw new InvalidOperationException($"{cle} est vide : il vient de la base EDI de RIG v2 (traitements.md, ligne INPI, « Mise en service »).");
-        var schemas = string.IsNullOrWhiteSpace(configuration["Echanges:Inpi:Schemas"]) ? DepotsInpi.DossierSchemasParDefaut : configuration["Echanges:Inpi:Schemas"]!.Trim();
+        string? Valeur(string nom) => configuration[$"{section}:{nom}"] is { Length: > 0 } propre ? propre : configuration[$"Echanges:Inpi:{nom}"];
+        string Exige(string nom) => Valeur(nom) is { Length: > 0 } v ? v.Trim()
+            : throw new InvalidOperationException($"{section}:{nom} est vide : il vient de la base EDI de RIG v2 (traitements.md, ligne INPI, « Mise en service »).");
+        var schemas = string.IsNullOrWhiteSpace(Valeur("Schemas")) ? DepotsInpi.DossierSchemasParDefaut : Valeur("Schemas")!.Trim();
         var codes = new Dictionary<string, GreffeInpi>(StringComparer.OrdinalIgnoreCase);
-        foreach (var section in configuration.GetSection("Echanges:Inpi").GetChildren().Where(s => s.Key.All(char.IsDigit)))
-            codes[section.Key] = new GreffeInpi(section["CodeClient"] ?? "", section["CodeAbonne"] ?? "", section["CodeGreffeExtelia"] ?? "",
-                                                section["Identifiant"] ?? "", section["CleCryptage"] ?? "");
-        return new ReglagesDepotsInpi(Exige("Echanges:Inpi:CodeNumTransmission"), Exige("Echanges:Inpi:TypeFichier"), Exige("Echanges:Inpi:Plateforme"),
-            configuration["Echanges:Inpi:IdfCft"], Exige("Echanges:Inpi:Version"), Exige("Echanges:Inpi:CodeDestinataire"),
-            Path.Combine(schemas, configuration["Echanges:Inpi:SchemaBordereau"] ?? "dbor_bordereau.xsd"),
-            Path.Combine(schemas, configuration["Echanges:Inpi:SchemaDemande"] ?? "geid_demande_archivage_centralisation_document.xsd"), codes);
+        foreach (var g in configuration.GetSection("Echanges:Inpi").GetChildren().Where(s => s.Key.All(char.IsDigit)))
+            codes[g.Key] = new GreffeInpi(g["CodeClient"] ?? "", g["CodeAbonne"] ?? "", g["CodeGreffeExtelia"] ?? "",
+                                                g["Identifiant"] ?? "", g["CleCryptage"] ?? "");
+        return new ReglagesDepotsInpi(Exige("CodeNumTransmission"), Exige("TypeFichier"), Exige("Plateforme"),
+            Valeur("IdfCft"), Exige("Version"), Exige("CodeDestinataire"),
+            Path.Combine(schemas, Valeur("SchemaBordereau") ?? "dbor_bordereau.xsd"),
+            Path.Combine(schemas, Valeur("SchemaDemande") ?? "geid_demande_archivage_centralisation_document.xsd"), codes);
     }
 
     public bool EstActif(string code) => greffes.Contains("*") || greffes.Contains(code, StringComparer.OrdinalIgnoreCase);

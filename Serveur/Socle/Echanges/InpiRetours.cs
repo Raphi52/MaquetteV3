@@ -9,7 +9,7 @@ using RigV3.Serveur.Socle.Supervision;
 namespace RigV3.Serveur.Socle.Echanges;
 
 /// <summary>
-/// LES RETOURS DE L'INPI A NOS TRANSMISSIONS DE DEPOTS (EdiINPISupDoubleOrig de RIG v2, lot 15 du plan-9ec7f16d). Trois fichiers XML, un sous-dossier chacun :
+/// LES RETOURS DE L'INPI A NOS TRANSMISSIONS DE DEPOTS ET D'INSCRIPTIONS (EdiINPISupDoubleOrig de RIG v2, lot 15 du plan-9ec7f16d). Trois fichiers XML, un sous-dossier chacun :
 ///   - INPI_SUPDOUBLE_AR (FW_ARFIC) : la plateforme a recu notre zip : etat 5 et date d'accuse de chaque acte du zip ;
 ///   - INPI_SUPDOUBLE_CT (FW_CTFIC) : elle l'a traite : etat 7, ou 6 et le motif pour chaque acte rejete ;
 ///   - INPI_SUPDOUBLE (DBOR_ETAT_DOCUMENT) : l'INPI dit ou en est chaque document (4 envoye, 5 recu, 9 valide, 8 rejete) ; l'acte ne suit que si
@@ -90,9 +90,10 @@ public sealed class InpiRetours(CatalogueGreffes catalogue, BaseRig commune, Jou
 
     private static async Task<(int Id, string Greffe)?> NotreFichierAsync(SqlConnection commune, SqlTransaction? tx, string nom, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) f.Id, x.CodeGreffe FROM edi.FichierSortant f JOIN edi.FluxSortant x ON x.IdFichier = f.Id WHERE f.Nom = @n AND f.CodeEdi = @c ORDER BY f.Id DESC", commune, tx);
+        await using var cmd = new SqlCommand("SELECT TOP (1) f.Id, x.CodeGreffe FROM edi.FichierSortant f JOIN edi.FluxSortant x ON x.IdFichier = f.Id WHERE f.Nom = @n AND f.CodeEdi IN (@c, @i) ORDER BY f.Id DESC", commune, tx);
         cmd.Parameters.AddWithValue("@n", nom);
         cmd.Parameters.AddWithValue("@c", DepotsInpi.CodeEdi);
+        cmd.Parameters.AddWithValue("@i", DepotsInpi.CodeEdiInscriptions);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? (r.GetInt32(0), r.GetString(1)) : null;
     }
@@ -162,7 +163,8 @@ public sealed class InpiRetours(CatalogueGreffes catalogue, BaseRig commune, Jou
 
     // ------------------------------------------------------------------------------------------------ INTEGRER
 
-    private sealed record Envoi(int Flux, int Acte, int Transmission);
+    /// <summary>Un envoi : l'acte déposé, ou l'inscription (Rcsi.IntegrerRig, INPISupDoubleOrigImrAREdiEntrant et CTEdiEntrant), et sa ligne INPI_TRANS_DEPOT_IMR.</summary>
+    private sealed record Envoi(int Flux, int Acte, int Transmission, bool Inscription);
 
     public static async Task<IReadOnlyList<string>> IntegrerAsync(SqlConnection commune, SqlConnection greffe, string codeGreffe, CancellationToken ct)
     {
@@ -215,23 +217,25 @@ public sealed class InpiRetours(CatalogueGreffes catalogue, BaseRig commune, Jou
     private static async Task<List<Envoi>> EnvoisAsync(SqlConnection commune, string filtre, int id, CancellationToken ct)
     {
         var lus = new List<Envoi>();
-        await using var cmd = new SqlCommand($"SELECT Id, RigId, Reference FROM edi.FluxSortant WHERE CodeEdi = @c AND {filtre} ORDER BY Id", commune);
+        await using var cmd = new SqlCommand($"SELECT Id, RigId, Reference, CodeEdi FROM edi.FluxSortant WHERE CodeEdi IN (@c, @i) AND {filtre} ORDER BY Id", commune);
         cmd.Parameters.AddWithValue("@c", DepotsInpi.CodeEdi);
+        cmd.Parameters.AddWithValue("@i", DepotsInpi.CodeEdiInscriptions);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
-            lus.Add(new(r.GetInt32(0), r.IsDBNull(1) ? 0 : r.GetInt32(1), int.TryParse(new ParametresV2(r[2] as string).Lire("Itdi"), NumberStyles.None, CultureInfo.InvariantCulture, out var t) ? t : 0));
+            lus.Add(new(r.GetInt32(0), r.IsDBNull(1) ? 0 : r.GetInt32(1), int.TryParse(new ParametresV2(r[2] as string).Lire("Itdi"), NumberStyles.None, CultureInfo.InvariantCulture, out var t) ? t : 0, r.GetString(3) == DepotsInpi.CodeEdiInscriptions));
         return lus;
     }
 
     // Le seul ecrivain des deux lignes du greffe. « toujours » : l'accuse et le compte rendu touchent l'acte sans regarder si l'envoi est le dernier.
     private static async Task EcrireAsync(SqlConnection greffe, SqlTransaction tx, Envoi e, string etat, string dates, DateTime le, string? motif, bool toujours, CancellationToken ct)
     {
+        var table = e.Inscription ? "rcs.InscriptionRegistre" : "rcs.ActeDepose";
         await using var cmd = new SqlCommand($"""
             UPDATE v2.INPI_TRANS_DEPOT_IMR SET {dates} WHERE ITDI_ID_ITDI = @t;
             IF @@ROWCOUNT = 0 THROW 50001, 'transmission introuvable', 1;
-            UPDATE a SET EtatInpi = @etat FROM rcs.ActeDepose a WHERE a.Id = @a AND (@toujours = 1 OR EXISTS (SELECT 1 FROM v2.INPI_TRANS_DEPOT_IMR t WHERE t.ITDI_ID_ITDI = @t AND t.ITDI_IS_LAST = 1));
-            SELECT COUNT(*) FROM rcs.ActeDepose WHERE Id = @a;
+            UPDATE a SET EtatInpi = @etat FROM {table} a WHERE a.Id = @a AND (@toujours = 1 OR EXISTS (SELECT 1 FROM v2.INPI_TRANS_DEPOT_IMR t WHERE t.ITDI_ID_ITDI = @t AND t.ITDI_IS_LAST = 1));
+            SELECT COUNT(*) FROM {table} WHERE Id = @a;
             """, greffe, tx);
         cmd.Parameters.AddWithValue("@t", e.Transmission);
         cmd.Parameters.AddWithValue("@a", e.Acte);
@@ -241,7 +245,7 @@ public sealed class InpiRetours(CatalogueGreffes catalogue, BaseRig commune, Jou
         cmd.Parameters.AddWithValue("@motif", (object?)motif ?? DBNull.Value);
         try
         {
-            if (await cmd.ExecuteScalarAsync(ct) is not 1) throw new InvalidDataException($"L'acte déposé d'id. {e.Acte} n'a pas pu être récupéré.");
+            if (await cmd.ExecuteScalarAsync(ct) is not 1) throw new InvalidDataException(e.Inscription ? $"L'inscription RCS d'id. {e.Acte} n'a pas pu être récupérée." : $"L'acte déposé d'id. {e.Acte} n'a pas pu être récupéré.");
         }
         catch (SqlException x) when (x.Number == 50001) { throw new InvalidDataException($"L'enregistrement d'id. {e.Transmission} n'a pas pu être récupéré dans la table INPI_TRANS_DEPOT_IMR."); }
     }

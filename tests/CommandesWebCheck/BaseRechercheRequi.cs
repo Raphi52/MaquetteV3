@@ -55,8 +55,9 @@ internal static partial class BancRequisitions
         }
         static RechercheEntreprises Vide() => new("", "", "", "", "", "", true, 500) { Moteur = true, NonInscrits = true };
 
-        // L'index de RIG v2 garde les mots d'un nom changé depuis, et ceux d'une autre fiche de la même personne : la fiche ne porte plus, nulle part, le
-        // mot cherché (son nom, ses enseignes, ses dirigeants).
+        // L'index de RIG v2 garde les mots d'un nom changé depuis, et ceux d'une autre fiche de la même personne : la fiche ne porte plus TOUS les mots
+        // cherchés, là où RIG v2 indexe ce critère (Indexation.cls) : son nom, ses enseignes, le nom de ses procédures collectives ; ses dirigeants quand
+        // c'est un dirigeant qu'on cherche. Un mot de deux ne suffit pas : « yves jean » excusait 12144, où Jean n'est plus dirigeant (24/12/2026).
         async Task<bool> PerimeeAsync(string fiche, RechercheEntreprises r)
         {
             var c = fiche[0] == 'D' ? "ID_DSRCS" : "ID_NINSC";
@@ -65,11 +66,13 @@ internal static partial class BancRequisitions
                 UNION ALL SELECT CONCAT(Denomination, ' ', DenominationAbregee, ' ', Sigle, ' ', Enseigne, ' ', NomCommercial) FROM rcs.InscritMoral WHERE 'ID_DSRCS' = '{c}' AND IdDossier = @i
                 UNION ALL SELECT CONCAT(t.Enseigne, ' ', t.NomCommercial) FROM rcs.Etablissement AS t JOIN rcs.Dossier AS o ON o.Id = t.IdDossier WHERE {(fiche[0] == 'D' ? "o.Id" : "o.NumeroNonInscrit")} = @i
                 UNION ALL SELECT CONCAT(g.Patronyme, ' ', g.Prenoms, ' ', g.NomUsage, ' ', g.Pseudonyme, ' ', g.Denomination, ' ', g.Sigle) FROM rcs.DirigeantNomme AS g JOIN rcs.Dossier AS o ON o.Id = g.IdDossier
+                          WHERE {(fiche[0] == 'D' ? "o.Id" : "o.NumeroNonInscrit")} = @i AND (g.EstPhysique = 0 OR @dirigeant = 1)
+                UNION ALL SELECT p.PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rcs.Identite AS mp ON mp.Id = p.PRCLL_ID_RPRTR JOIN rcs.Identite AS mc ON mc.IdPersonne = mp.IdPersonne JOIN rcs.Dossier AS o ON o.IdIdentite = mc.Id
                           WHERE {(fiche[0] == 'D' ? "o.Id" : "o.NumeroNonInscrit")} = @i
-                """, ("@i", int.Parse(fiche[1..])));
+                """, ("@i", int.Parse(fiche[1..])), ("@dirigeant", r.Dirigeant.Length > 0));
             var mots = textes.SelectMany(l => RechercheEntreprisesRequi.MotsDe((string)l[0]).Append(string.Concat(RechercheEntreprisesRequi.MotsDe((string)l[0])))).Where(m => m.Length > 0).ToHashSet();
             bool Porte(string m) => r.Phonetique ? mots.Any(x => Sonne(x) == Sonne(m)) : r.Etendre ? mots.Any(x => x.StartsWith(m, StringComparison.Ordinal)) : mots.Contains(m);
-            return !RechercheEntreprisesRequi.MotsDe(r.RaisonSociale + " " + r.Dirigeant).Any(Porte);
+            return !RechercheEntreprisesRequi.MotsDe(r.RaisonSociale + " " + r.Dirigeant).All(Porte);
         }
         // SOUNDEX de SQL Server : la première lettre, puis trois chiffres.
         static string Sonne(string m)
@@ -109,6 +112,16 @@ internal static partial class BancRequisitions
             .Concat(dirigeants.Take(25).Select(m => (m, (Func<Task<HashSet<string>>>)(() => CommeRig(MotDirigeant, [m], true, false)), Vide() with { Dirigeant = m, Phonetique = true }))));
         await Comparer("étendre (le début du mot)", raisons.Where(m => m.Length > 5).Take(25).Select(m => m[..5])
             .Select(m => (m, (Func<Task<HashSet<string>>>)(() => CommeRig(MotRaison, [m], false, true)), Vide() with { RaisonSociale = m, Etendre = true })));
+
+        // Le nom de la procédure collective (IndexEntrepriseFromID) : souvent l'enseigne ou l'ancien nom, que la fiche ne porte pas ailleurs.
+        var procedures = (await V2($"""
+            SELECT TOP ({combien}) MIN(MDENTRP_MOT) FROM dbo.RIG_MOTS_DIRECTEURS_ENTRP JOIN dbo.PROCEDURE_COLLECTIVE ON PRCLL_ID_RPRTR = MDENTRP_ID_RPRTR JOIN dbo.ENTREPRISE ON ENTRP_ID_RPRTR = MDENTRP_ID_RPRTR
+            WHERE MDENTRP_TYPE_MOT = {MotRaison} AND LEN(MDENTRP_MOT) BETWEEN 5 AND 11 AND MDENTRP_MOT NOT LIKE '%[^a-z]%' AND MDENTRP_MOT NOT IN ('enseigne', 'commercial', 'exploitant', 'entreprise', 'societe')
+              AND CONCAT(' ', REPLACE(PRCLL_NOM_AFFAIRE, '"', ' '), ' ') COLLATE SQL_Latin1_General_CP1_CI_AI LIKE '% ' + MDENTRP_MOT + ' %'
+              AND CONCAT(ENTRP_DESIGNATION, ' ', ENTRP_PATRONYME, ' ', ENTRP_PRENOM, ' ', ENTRP_SIGLE, ' ', ENTRP_COMPLEMENT_DESIGN) COLLATE SQL_Latin1_General_CP1_CI_AI NOT LIKE '%' + MDENTRP_MOT + '%'
+            GROUP BY PRCLL_ID_PRCLL ORDER BY PRCLL_ID_PRCLL DESC
+            """)).Select(l => (string)l[0]).Distinct();
+        await Comparer("nom d'une procédure collective", procedures.Select(m => (m, (Func<Task<HashSet<string>>>)(() => CommeRig(MotRaison, [m], false, false)), Vide() with { RaisonSociale = m })));
 
         // Deux mots d'une même fiche, dans l'ordre inverse : seules les fiches qui portent les deux.
         var paires = (await V2($"""

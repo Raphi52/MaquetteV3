@@ -476,7 +476,7 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
         return corps;
     }
 
-    private static string Json(object corps)
+    internal static string Json(object corps)
     {
         using var flux = new MemoryStream();
         new DataContractJsonSerializer(corps.GetType()).WriteObject(flux, corps);
@@ -548,7 +548,7 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
             try
             {
                 if (f.Tente && await api.StatutAsync($"{racine}/{f.Requete}", ct) == (reclamation ? AttendCorrection : f.Statut)) { await FinirAsync(commune, f.Fichier, null, maintenant(), ct); continue; }
-                var contenu = await ReserverAsync(commune, f, racine, maintenant(), ct);
+                var contenu = await ReserverAsync(commune, f.Fichier, f.Tente, racine, maintenant(), ct);
                 if (contenu is null) continue;   // un autre serveur s'en charge
                 await api.RepondreAsync(reclamation ? HttpMethod.Post : HttpMethod.Put, reclamation ? cheminReclamations : $"{racine}/{f.Requete}", contenu, ct);
                 await FinirAsync(commune, f.Fichier, null, maintenant(), ct);
@@ -565,22 +565,23 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
         return erreurs;
     }
 
-    private static async Task<string?> ReserverAsync(SqlConnection commune, AEnvoyer f, string racine, DateTime le, CancellationToken ct)
+    /// <summary>Note l'intention d'envoyer AVANT l'appel, et rend le contenu ; null si un autre serveur s'en charge.</summary>
+    internal static async Task<string?> ReserverAsync(SqlConnection commune, int fichier, bool tente, string racine, DateTime le, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT Contenu FROM edi.FichierSortant WHERE Id = @f AND Etat = @construit", commune);
-        cmd.Parameters.AddWithValue("@f", f.Fichier);
+        cmd.Parameters.AddWithValue("@f", fichier);
         cmd.Parameters.AddWithValue("@construit", EtatsFichierSortant.Construit);
         if (await cmd.ExecuteScalarAsync(ct) is not byte[] contenu) return null;
-        await using var noter = new SqlCommand(f.Tente ? "UPDATE edi.Transport SET Essai += 1, ReserveLe = @le WHERE IdFichier = @f AND DeposeLe IS NULL"
+        await using var noter = new SqlCommand(tente ? "UPDATE edi.Transport SET Essai += 1, ReserveLe = @le WHERE IdFichier = @f AND DeposeLe IS NULL"
             : "INSERT INTO edi.Transport (IdFichier, Empreinte, Dossier, ReserveLe) SELECT @f, @h, @d, @le WHERE NOT EXISTS (SELECT 1 FROM edi.Transport WITH (UPDLOCK, HOLDLOCK) WHERE IdFichier = @f)", commune);
-        noter.Parameters.AddWithValue("@f", f.Fichier);
+        noter.Parameters.AddWithValue("@f", fichier);
         noter.Parameters.AddWithValue("@h", SHA256.HashData(contenu));
         noter.Parameters.AddWithValue("@d", racine);
         noter.Parameters.AddWithValue("@le", le);
         return await noter.ExecuteNonQueryAsync(ct) == 1 ? Encoding.UTF8.GetString(contenu).TrimStart('\uFEFF') : null;
     }
 
-    private static async Task FinirAsync(SqlConnection commune, int fichier, string? erreur, DateTime le, CancellationToken ct)
+    internal static async Task FinirAsync(SqlConnection commune, int fichier, string? erreur, DateTime le, CancellationToken ct)
     {
         await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
         await using var cmd = new SqlCommand("""

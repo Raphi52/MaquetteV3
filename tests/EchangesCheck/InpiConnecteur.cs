@@ -52,14 +52,14 @@ internal static partial class BancDemat
             if (c.Request.Headers["Authorization"] != "Bearer jeton" + Jeton) { Rendre(401, "{}"u8.ToArray()); return; }
             if (Pannes503 > 0) { Pannes503--; Rendre(503, "{}"u8.ToArray()); return; }
             // Une validation ou un refus (PUT), une réclamation (POST) : InpiReponses.cs.
-            if (methode == "PUT" || chemin == "/api/regularization_requests")
+            if (methode == "PUT" || chemin is "/api/regularization_requests" or "/api/simplified_formalities")
             {
                 using var lire = new StreamReader(c.Request.InputStream);
                 var corps = lire.ReadToEnd();
                 if (AccusePerdu) { AccusePerdu = false; Rendre(500, "{}"u8.ToArray()); return; }
                 Reponses.Enqueue((methode, chemin, corps));
                 if (RefusReponse is not null) { Rendre(400, Encoding.UTF8.GetBytes("{\"detail\":\"" + RefusReponse + "\"}")); return; }
-                Depots[int.Parse(Regex.Match(chemin + corps, @"validation_requests\\?/(\d+)").Groups[1].Value)]["status"] = methode == "PUT" ? (string)JsonNode.Parse(corps)!["status"]! : "AMENDMENT_PENDING";
+                if (chemin != "/api/simplified_formalities") Depots[int.Parse(Regex.Match(chemin + corps, @"validation_requests\\?/(\d+)").Groups[1].Value)]["status"] = methode == "PUT" ? (string)JsonNode.Parse(corps)!["status"]! : "AMENDMENT_PENDING";
                 if (AccuseSansReponse) { AccuseSansReponse = false; c.Response.Abort(); return; }
                 Json("{}");
                 return;
