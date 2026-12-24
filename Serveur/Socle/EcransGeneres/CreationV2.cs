@@ -105,13 +105,31 @@ internal static class CreationV2
         var completes = new Dictionary<string, object?>(valeurs, StringComparer.OrdinalIgnoreCase);
         if (DefautsRigDev.TryGetValue(table, out var defauts))
         {
-            var presentes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            await using (var r = await geste.LireAsync("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@t)", ct, new SqlParameter("@t", table)))
-                while (await r.ReadAsync(ct)) presentes.Add(r.GetString(0));
+            var presentes = await geste.ColonnesAsync(table, ct);
             foreach (var (colonne, valeur) in defauts)
                 if (presentes.Contains(colonne) && !completes.ContainsKey(colonne)) completes[colonne] = valeur;
+            // Une demande nee validee est datee (declencheur T_DEMANDE_VALIDATION_INS de RIG v2, DEMANDE.sql:219-234), que la base V3 n'a pas.
+            if (table == "v2.DEMANDE" && presentes.Contains("DMND_DATE_VALIDATION") && completes.GetValueOrDefault("DMND_ETAT_DEMANDE") is "V"
+                && completes.GetValueOrDefault("DMND_DATE_VALIDATION") is null or DBNull)
+                completes["DMND_DATE_VALIDATION"] = geste.Maintenant;
         }
         return await geste.InsererAsync(table, colonneId, completes, ct);
+    }
+
+    /// <summary>
+    /// LA DATE D'UNE DEMANDE QUI VIENT DE PASSER A « V » : validation et modification, si elle n'en a pas encore (declencheur T_DEMANDE_VALIDATION de RIG v2,
+    /// DEMANDE.sql:189-215, que la base V3 n'a pas). A appeler apres tout changement d'etat : une demande dans un autre etat n'est pas touchee, une demande deja
+    /// datee garde sa date. Une demande creee validee est datee par <see cref="InsererAsync"/>. Le banc EcransGeneresCheck (ValidationDatee.cs) refuse les oublis.
+    /// Lot 37 du plan-9ec7f16d (24/12/2026) : 0 demande validee sans date sur 13 867 INTCREA dans RIG_DEV.
+    /// </summary>
+    internal static async Task DaterValidationAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+    {
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct);
+        if (!colonnes.Contains("DMND_DATE_VALIDATION")) return;
+        await geste.EcrireAsync($"""
+            UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m{(colonnes.Contains("DMND_DATE_MODIFICATION") ? ", DMND_DATE_MODIFICATION = @m" : "")}
+            WHERE DMND_ID_DMND = @d AND DMND_ETAT_DEMANDE = 'V' AND DMND_DATE_VALIDATION IS NULL
+            """, ct, new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", idDemande));
     }
 
     /// <summary>La valeur saisie (blancs retires) du champ <paramref name="libelle"/> de <paramref name="section"/> ; vide si absente.</summary>
@@ -292,14 +310,21 @@ internal static class CreationV2
             ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             ["INSTN_NOTE_AUDIENCE"] = string.IsNullOrWhiteSpace(i.Note) ? null : i.Note,
         }, ct);
+        // Le numero source de chaque partie (Partie.cs:410, :1412) : les editions la designent par lui (PART_D, PART_AVF). Sans lui, une partie sans mandataire n'est destinataire d'aucun
+        // courrier (EditionsEvenementV2, « si elle a un numero source ») ; RIG_DEV : 0 partie sans numero source depuis 2025. Lot 37 du plan-9ec7f16d.
+        var avecSource = (await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct)).Contains("PRT_NUMERO_SOURCE");
         foreach (var (p, qualif) in new[] { (demandeur, qualifDemandeur), (defendeur, qualifDefendeur) })
-            await InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", new Dictionary<string, object?>
+        {
+            var partie = new Dictionary<string, object?>
             {
                 ["PRT_ID_INSTN"] = id, ["PRT_NUM_ORDRE"] = (short)1, ["PRT_CIVILITE"] = p.Civilite, ["PRT_DESIGNATION"] = p.Designation,
                 ["PRT_NOM"] = p.Designation, ["PRT_SIREN"] = p.Siren.Length > 0 ? p.Siren.Replace(" ", "", StringComparison.Ordinal) : null,
                 ["PRT_QUALIF_PARTIE"] = qualif, ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D",
                 ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D",
-            }, ct);
+            };
+            if (avecSource) partie["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant();
+            await InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", partie, ct);
+        }
         return (new InstanceCreee(id, role, repertoire, nom, code.TypeInstance), null);
     }
 

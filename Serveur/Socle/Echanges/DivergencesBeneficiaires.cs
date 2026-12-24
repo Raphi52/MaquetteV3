@@ -205,6 +205,8 @@ public static class DivergencesBeneficiaires
             """, ct, new SqlParameter("@agent", DematComptesAnnuels.AgentEdi), new SqlParameter("@affaire", demande.IdAffaire), new SqlParameter("@nom", nom), new SqlParameter("@numero", d.NumeroGestion),
             new SqlParameter("@dossier", d.Id), new SqlParameter("@action", action), new SqlParameter("@divergence", divergence), new SqlParameter("@etat", acceptee ? "V" : CreationV2.EtatQualifiee), new SqlParameter("@id", demande.Id));
 
+        if (acceptee) await CreationV2.DaterValidationAsync(g, demande.Id, ct);
+
         // Les pièces : la synthèse en premier, puis les justificatifs, tous en PDF.
         var pieces = flux.Pieces.Where(p => p.Reference == Justificatif).Select(p => (Nom: Path.GetFileNameWithoutExtension(p.Nom) + ".pdf", Type: "Justif", Pdf: EnPdf(p)))
             .Prepend((Nom: $"Synthese_Signalement_Divergence_Be_{s.Id}.pdf", Type: "Synthese", Pdf: Synthetiser(s, rapport)));

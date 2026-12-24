@@ -705,6 +705,8 @@ public static partial class PreparationDonneesDev
             ("EVENEMENT_ATTENDU_DETAIL", $"EVATDT_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),
             ("MOTIF_EVENEMENT", $"MTFEV_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),
             ("DEMAT_LIASSE_CFE", $"DMTLCF_ID_DMND IN ({ids})"),
+            // Le client de la demande, ses references, et le courriel de ses editions (lot 35 du plan-9ec7f16d : sans eux, le rejeu d'un DCA les disait absents des deux cotes).
+            ("EXPRIMER", $"X_EXPRM_ID_DMND IN ({ids})"), ("DEMANDE_EDITION_EMAIL", $"DMEEE_ID_DMNED IN (SELECT DMNED_ID_DMNED FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND IN ({ids}))"),
             // Une mention d'office du tribunal (EDI_MOF, EDI_ROF) : la ligne que le robot de 16 h attend, et l'evenement de procedure qui la demande.
             ("EDI_MOF", $"EDIMOF_ID_EDIMOF IN ({mentions})"), ("EVENEMENT_PROCEDURE", $"EVNPR_ID_EVNPR IN (SELECT EDIMOF_ID_EVEPRO FROM dbo.EDI_MOF WHERE EDIMOF_ID_EDIMOF IN ({mentions}))"),
             // Une radiation d'office de la console des surveillances : l'avis URSSAF qui la motive (ROSS), et les reglages des natures (la copie partagee n'en garde que 200 lignes).

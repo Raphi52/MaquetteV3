@@ -207,6 +207,7 @@
 .rig-lm-table.rig-eg-lignes { table-layout: auto; }
 .rig-eg-lignes th.rig-eg-ajuste, .rig-eg-lignes td.rig-eg-ajuste { width: 1%; white-space: nowrap; }
 .rig-eg-lignes .rig-lm-identite { width: 0; min-width: 100%; }
+.rig-eg-saisie-ligne .rig-saisie-champ__saisie { padding: 3px 6px; font-size: 12px; }
 
 /* La grille editable d'un referentiel : la ligne en cours de modification porte ses champs. */
 .rig-eg-grille td .rig-saisie-champ__saisie { padding: 3px 6px; font-size: 12px; }

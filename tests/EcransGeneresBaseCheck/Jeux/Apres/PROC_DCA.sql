@@ -1,0 +1,42 @@
+-- Jeux/Apres/PROC_DCA.sql -- lot 35 du plan-9ec7f16d (24/12/2026) : les ecarts d'un depot de comptes avec RIG v2 (docs/reconstruction/couverture-v2/tirages-lot33.md), blocs 13 a
+-- 21 de PROC_DCA.gestes. Dossiers B1, tous au 570A avenue des Comptes :
+--   2635001 SIGMA : au guichet, une demande posee par l'arrivee (2635101, qualifiee, avec son affaire), et une demande VIDE laissee par un ecran ferme (2635105) ;
+--   2635002 OMEGA : flux INPI du 31/12/2025 dont les COLONNES disent « public » et le XML « resultat confidentiel », paye par carte (payeur, courriel, reference) ;
+--   2635003 PHI   : flux INPI, la reclamation a plusieurs motifs et ses frais ;
+--   2635004 CHI   : flux INPI au 29/02/2024, exercice depose au 28/02/2024.
+-- Le courriel de l'INPI : son modele et ses trois reglages ; rien ne l'envoie (le passage EnvoiDocuments est eteint hors production).
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+    (2635501, '570', 'A', NULL, 'avenue des Comptes', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2635001, 'Morale'), (2635002, 'Morale'), (2635003, 'Morale'), (2635004, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES
+    (2635001, 2635001, '526035001', NULL, N'LOT35 SIGMA SAS', 2635501), (2635002, 2635002, '526035002', NULL, N'LOT35 OMEGA SAS', 2635501),
+    (2635003, 2635003, '526035003', NULL, N'LOT35 PHI SAS', 2635501), (2635004, 2635004, '526035004', NULL, N'LOT35 CHI SAS', 2635501);
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', '2001B35' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Siren, '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0
+FROM (VALUES (2635001, '526035001'), (2635002, '526035002'), (2635003, '526035003'), (2635004, '526035004')) AS v (Id, Siren);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+IF NOT EXISTS (SELECT 1 FROM soc.ModeleMessage WHERE Type = 'LOT35DEPOT')
+    INSERT INTO soc.ModeleMessage (Type, Sujet, Corps, CorpsHtml, Expediteur) VALUES
+        ('LOT35DEPOT', 'Depot de vos comptes', 'Votre certificat de depot.', 0, 'noreply@exemple.fr'), ('LOT35RECLA', 'Reclamation sur vos comptes', 'Une piece manque.', 0, 'noreply@exemple.fr');
+INSERT INTO soc.Reglage (Code, Libelle, Valeur) SELECT v.c, 'Banc EcransGeneresBase lot 35 (plan-9ec7f16d)', v.v
+FROM (VALUES ('INPI_MODELE_EMAIL_DCA', 'LOT35DEPOT'), ('INPI_MODELE_EMAIL_DCA_RECLA', 'LOT35RECLA')) AS v (c, v) WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = v.c);
+IF COL_LENGTH('v2.DEMANDE', 'DMND_ARRIVEE_SAISIE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ARRIVEE_SAISIE bit NULL;
+EXEC sp_executesql N'
+INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION) VALUES (2635301, ''20261020''), (2635302, ''20261020''), (2635303, ''20261020''), (2635304, ''20261020'');
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_AFFRE, DMND_ARRIVEE_SAISIE) VALUES
+    (2635105, 2635001, ''D2635105'', ''Q'', ''DCA'', ''20261019'', NULL, 0), (2635101, 2635001, ''D2635101'', ''Q'', ''DCA'', ''20261020'', 2635301, 1),
+    (2635102, 2635002, ''D2635102'', ''Q'', ''DCADEMAT'', ''20261020'', 2635302, NULL), (2635103, 2635003, ''D2635103'', ''Q'', ''DCADEMAT'', ''20261020'', 2635303, NULL),
+    (2635104, 2635004, ''D2635104'', ''Q'', ''DCADEMAT'', ''20261020'', 2635304, NULL);
+DECLARE @carte nvarchar(max) = N''<paiement><paiementCarteBleue><nomPayeur>CABINET PAYEUR LOT35</nomPayeur><adressePayeur><numeroDeVoie>4</numeroDeVoie><libelleDeVoie>rue du Payeur</libelleDeVoie><codePostal>38000</codePostal><localite>Grenoble</localite><codePays>FR</codePays></adressePayeur><adresseEmail>depot.lot35@exemple.fr</adresseEmail><referencePaiement>REFLOT35</referencePaiement></paiementCarteBleue></paiement>'';
+INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTDCA_EXERCICE_MILLESIME, DMTDCA_DATE_CLOTURE, DMTDCA_DEPOT_EMETTEUR,
+    DMTDCA_CONFIDENTIALITE, DMTDCA_RESULTAT_CONFI, DMTDCA_PRESENTATION_SIMPLIFIEE, DMTDCA_NOM_FICHIER, DMTDCA_NOM_FICHIER_DECLA_CONFI, DMTDCA_NOM_FICHIER_RESULTAT_CONFI, DMTDCA_TYPE_COMPTE, DMTDCA_XML, DMTDCA_XML_PAIEMENT) VALUES
+    (2635202, 2635102, ''INPI_DCA'', ''2025'', ''20251231'', ''INPI'', 0, 0, 0, ''bilan-omega.pdf'', ''confi-omega.pdf'', ''resultat-omega.pdf'', ''DCA'', N''<depot><infoDepot><confidentialiteCompteResultat>true</confidentialiteCompteResultat></infoDepot></depot>'', @carte),
+    (2635203, 2635103, ''INPI_DCA'', ''2025'', ''20251231'', ''INPI'', 0, 0, 0, ''bilan-phi.pdf'', NULL, NULL, ''DCA'', N''<depot><infoDepot/></depot>'', @carte),
+    (2635204, 2635104, ''INPI_DCA'', ''2024'', ''20240229'', ''INPI'', 0, 0, 0, ''bilan-chi.pdf'', NULL, NULL, ''DCA'', N''<depot><infoDepot/></depot>'', @carte);';

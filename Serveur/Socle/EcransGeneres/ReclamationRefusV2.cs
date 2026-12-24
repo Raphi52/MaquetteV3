@@ -82,25 +82,8 @@ internal static class ReclamationRefusV2
         if (erreurs.Count > 0) return (null, erreurs);
 
         var colonne = decision == Refuser ? colonneRefus : colonneReclamation;
-        string? developpe = null;
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.CODE_MOTIF", ct))
-        {
-            var avecColonne = await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_MOTIF", colonne, ct);
-            await using var r = await geste.LireAsync($"""
-                SELECT ISNULL(R_CODEMOTIF_DEVELOPPE_EDIT, R_CODEMOTIF_LIBELLE_ECRAN) AS Texte,
-                       CONVERT(bit, ISNULL(R_CODEMOTIF_UTILISABLE_SAISIE, 1)) AS Utilisable,
-                       {(avecColonne ? $"CONVERT(bit, ISNULL({colonne}, 0))" : "CONVERT(bit, 1)")} AS Ouvert
-                FROM v2.CODE_MOTIF WHERE R_CODEMOTIF_VALEUR = @c
-                """, ct, new SqlParameter("@c", code));
-            if (!await r.ReadAsync(ct))
-                erreurs.Add(IssueGeste.Champ(etape, ChampCodeMotif, $"Aucun motif « {code} » dans les motifs du greffe (CODE_MOTIF)."));
-            else if (r["Utilisable"] is false)
-                erreurs.Add(IssueGeste.Champ(etape, ChampCodeMotif, $"Le motif « {code} » n'est pas utilisable en saisie."));
-            else if (r["Ouvert"] is false)
-                erreurs.Add(IssueGeste.Champ(etape, ChampCodeMotif,
-                    $"Le motif « {code} » n'est pas proposé pour {(decision == Reclamer ? "une réclamation" : decision == Attendre ? "une mise en attente" : "un refus")} de ce dépôt."));
-            else developpe = r.IsDBNull(0) ? null : r.GetString(0).Trim();
-        }
+        var (developpe, refuse) = await TexteDuMotifAsync(geste, code, colonne, decision, ct);
+        if (refuse is not null) erreurs.Add(IssueGeste.Champ(etape, ChampCodeMotif, refuse));
         decimal? manquant = null;
         var texteManquant = Saisi(geste, ChampMontantManquant, etape);
         if (texteManquant.Length > 0)
@@ -114,6 +97,52 @@ internal static class ReclamationRefusV2
         if (erreurs.Count > 0) return (null, erreurs);
         var texte = Saisi(geste, ChampMotif, etape);
         return (new MotifSaisi(code, texte.Length > 0 ? texte : developpe ?? code, manquant), []);
+    }
+
+    /// <summary>« Autres motifs » : les motifs suivants de la MEME decision (OPE_MOTIF_EVT s'ajoute autant de fois que l'agent le veut), un par ligne : « CODE », « CODE : texte », et le
+    /// montant manquant d'un « 9PAY » apres son code (« 9PAYINPI 24,00 »). Mesure dans RIG_DEV depuis 2025 : 2 299 des 8 983 DCA reclames ou refuses en ont plus que de decisions.</summary>
+    internal const string ChampAutresMotifs = "Autres motifs";
+
+    /// <summary>Les motifs de « Autres motifs », controles comme le premier (<see cref="MotifAsync"/>) ; la premiere ligne fausse est nommee.</summary>
+    internal static async Task<(IReadOnlyList<MotifSaisi> Motifs, string? Refus)> AutresMotifsAsync(GesteEnCours geste, string colonneReclamation, string colonneRefus, CancellationToken ct)
+    {
+        var motifs = new List<MotifSaisi>();
+        var decision = Decision(geste);
+        foreach (var ligne in Saisi(geste, ChampAutresMotifs).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var deux = ligne.Split(':', 2, StringSplitOptions.TrimEntries);
+            var mots = deux[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (mots.Length is 0 or > 2) return ([], $"« {ligne} » : un code de motif par ligne, suivi s'il le faut de « : » et de son texte.");
+            var code = mots[0].ToUpperInvariant();
+            var (developpe, refuse) = await TexteDuMotifAsync(geste, code, decision == Refuser ? colonneRefus : colonneReclamation, decision, ct);
+            if (refuse is not null) return ([], refuse);
+            decimal? manquant = null;
+            if (mots.Length == 2)
+            {
+                if (!decimal.TryParse(mots[1].Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var m)) return ([], $"« {mots[1]} » n'est pas le montant manquant du motif {code}.");
+                manquant = decimal.Round(m, 2);
+            }
+            else if (code.StartsWith("9PAY", StringComparison.Ordinal)) return ([], $"Le montant manquant du motif {code} est obligatoire : « {code} 24,00 ».");
+            motifs.Add(new MotifSaisi(code, deux.Length == 2 && deux[1].Length > 0 ? deux[1] : developpe ?? code, manquant));
+        }
+        return (motifs, null);
+    }
+
+    /// <summary>Le texte d'office du motif <paramref name="code"/> (son libelle developpe), ou pourquoi il ne peut pas servir a cette decision.</summary>
+    private static async Task<(string? Developpe, string? Refus)> TexteDuMotifAsync(GesteEnCours geste, string code, string colonne, string decision, CancellationToken ct)
+    {
+        if (!await  DemandeClotureeV2.TableAsync(geste, "v2.CODE_MOTIF", ct)) return (null, null);
+        var avecColonne = await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_MOTIF", colonne, ct);
+        await using var r = await geste.LireAsync($"""
+            SELECT ISNULL(R_CODEMOTIF_DEVELOPPE_EDIT, R_CODEMOTIF_LIBELLE_ECRAN) AS Texte,
+                   CONVERT(bit, ISNULL(R_CODEMOTIF_UTILISABLE_SAISIE, 1)) AS Utilisable,
+                   {(avecColonne ? $"CONVERT(bit, ISNULL({colonne}, 0))" : "CONVERT(bit, 1)")} AS Ouvert
+            FROM v2.CODE_MOTIF WHERE R_CODEMOTIF_VALEUR = @c
+            """, ct, new SqlParameter("@c", code));
+        return !await r.ReadAsync(ct) ? (null, $"Aucun motif « {code} » dans les motifs du greffe (CODE_MOTIF).")
+            : r["Utilisable"] is false ? (null, $"Le motif « {code} » n'est pas utilisable en saisie.")
+            : r["Ouvert"] is false ? (null, $"Le motif « {code} » n'est pas proposé pour {(decision == Reclamer ? "une réclamation" : decision == Attendre ? "une mise en attente" : "un refus")} de ce dépôt.")
+            : (r.IsDBNull(0) ? null : r.GetString(0).Trim(), null);
     }
 
     /// <summary>L'evenement attendu de la demande <paramref name="idDemande"/> (EVNAT_ID_DMND) du type <paramref name="type"/> ; null s'il n'y
@@ -133,27 +162,29 @@ internal static class ReclamationRefusV2
     /// <summary>
     /// ECRIT la decision <paramref name="etat"/> (« N » reclamee, « O » refusee) de la demande : l'evenement attendu (cree s'il manque, type
     /// <paramref name="type"/>), la date de reception <paramref name="reception"/> sur le detail precedent qui n'en a pas (une nouvelle
-    /// reclamation ou un refus apres une reclamation : l'exemple D2617300030 de RIG_DEV), le detail neuf et le motif.
+    /// reclamation ou un refus apres une reclamation : l'exemple D2617300030 de RIG_DEV), le detail neuf et le motif. <paramref name="frais"/> : les frais de reclamation
+    /// d'une demande de l'INPI, sur le detail et l'evenement (OPE_EVT_ATTENDU_DETAIL.cs:93-98) ; null : aucun, comme au guichet.
     /// </summary>
     internal static async Task<DecisionEcrite> EcrireAsync(GesteEnCours geste, int idDemande, string type, string etat, MotifSaisi motif,
-        DateTime? reception, CancellationToken ct)
+        DateTime? reception, CancellationToken ct, decimal? frais = null, IReadOnlyList<MotifSaisi>? autres = null)
     {
         var existant = await EvenementAsync(geste, idDemande, type, ct);
         var evenement = existant ?? await geste.InsererAsync("v2.EVENEMENT_ATTENDU", "EVNAT_ID_EVNAT", new Dictionary<string, object?>
         {
             ["EVNAT_ID_DMND"] = idDemande, ["EVNAT_TYPE_EVENEMENT"] = type, ["EVNAT_ETAT"] = true, ["EVNAT_DATE_TRANSMIS"] = geste.Maintenant,
-            ["EVNAT_FRAIS_RECLAMATION"] = 0m,
+            ["EVNAT_FRAIS_RECLAMATION"] = frais ?? 0m,
         }, ct);
         if (existant is not null)
         {
-            await geste.EcrireAsync("UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_DATE_TRANSMIS = @m WHERE EVNAT_ID_EVNAT = @e", ct,
-                new SqlParameter("@m", geste.Maintenant), new SqlParameter("@e", evenement));
+            await geste.EcrireAsync("UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_DATE_TRANSMIS = @m, EVNAT_FRAIS_RECLAMATION = ISNULL(@f, EVNAT_FRAIS_RECLAMATION) WHERE EVNAT_ID_EVNAT = @e", ct,
+                new SqlParameter("@m", geste.Maintenant), new SqlParameter("@f", System.Data.SqlDbType.Decimal) { Precision = 18, Scale = 2, Value = (object?)frais ?? DBNull.Value },
+                new SqlParameter("@e", evenement));
             if (reception is { } date) await ReceptionAsync(geste, evenement, date, survenus: false, ct);
         }
         var detail = await geste.InsererAsync("v2.EVENEMENT_ATTENDU_DETAIL", "EVATDT_ID_EVATDT", new Dictionary<string, object?>
         {
             ["EVATDT_ID_EVNAT"] = evenement, ["EVATDT_DATE_TRAITEMENT"] = geste.Maintenant, ["EVATDT_ETAT_DEMANDE"] = etat,
-            ["EVATDT_FRAIS_RECLAMATION"] = 0m,
+            ["EVATDT_FRAIS_RECLAMATION"] = frais ?? 0m,
         }, ct);
         short ordre;
         await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(MTFEV_NUM_ORDRE), 0) + 1 FROM v2.MOTIF_EVENEMENT WHERE MTFEV_ID_EVNAT = @e", ct,
@@ -162,11 +193,13 @@ internal static class ReclamationRefusV2
             await r.ReadAsync(ct);
             ordre = Convert.ToInt16(r.GetValue(0), CultureInfo.InvariantCulture);
         }
-        var idMotif = await geste.InsererAsync("v2.MOTIF_EVENEMENT", "MTFEV_ID_MTFEV", new Dictionary<string, object?>
+        Task<int> EcrireMotifAsync(MotifSaisi m, short rang) => geste.InsererAsync("v2.MOTIF_EVENEMENT", "MTFEV_ID_MTFEV", new Dictionary<string, object?>
         {
-            ["MTFEV_ID_EVNAT"] = evenement, ["MTFEV_CODE_MOTIF"] = motif.Code, ["MTFEV_NUM_ORDRE"] = ordre, ["MTFEV_TEXTE_MOTIF"] = motif.Texte,
-            ["MTFEV_ETAT_SURVENU"] = false, ["MTFEV_MONTANT_MANQUANT"] = motif.MontantManquant,
+            ["MTFEV_ID_EVNAT"] = evenement, ["MTFEV_CODE_MOTIF"] = m.Code, ["MTFEV_NUM_ORDRE"] = rang, ["MTFEV_TEXTE_MOTIF"] = m.Texte,
+            ["MTFEV_ETAT_SURVENU"] = false, ["MTFEV_MONTANT_MANQUANT"] = m.MontantManquant,
         }, ct);
+        var idMotif = await EcrireMotifAsync(motif, ordre);
+        foreach (var m in autres ?? []) await EcrireMotifAsync(m, ++ordre);
         return new DecisionEcrite(evenement, existant is null, detail, idMotif);
     }
 

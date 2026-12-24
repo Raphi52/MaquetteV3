@@ -279,6 +279,12 @@ public sealed record DescripteurEcran
     /// <summary>Les parametres saisis avant de lancer : la periode d'un Etat, la date et la chambre d'une Audience.</summary>
     public ChampEcran[] Parametres { get; init; } = [];
 
+    /// <summary>Une <see cref="FormeEcran.File"/> : ce que l'agent saisit sur CHAQUE ligne cochee, une colonne de la liste par champ (la « Date de
+    /// décision » de PROC_ORDOSIGN, OPE_LISTE_ORDONNANCES.cs:1000-1005). La ligne donne sa valeur de depart sous le libelle du champ (<see
+    /// cref="LigneEcran.Saisies"/>) ; sans ce libelle, elle n'a pas ce champ. Une date de depart vide prend la derniere date saisie, sinon le jour,
+    /// quand la ligne se coche. Envoye avec le geste sous la cle « Libelle › id de la ligne » (GesteEcran.Cle). Lot 36 du plan-9ec7f16d.</summary>
+    public ChampEcran[] SaisiesDeLigne { get; init; } = [];
+
     /// <summary>Les gestes nommes par la fiche : actions en lot d'une File, gestes par affaire d'une Audience, outils
     /// d'un Document, d'un Etat ou d'une Consultation, boutons de confirmation d'une Operation (« Générer » ou « Supprimer le
     /// bordereau »), gestes du menu de ligne d'un Referentiel en plus de Modifier et Supprimer (« Dupliquer »). Vide : le
