@@ -95,7 +95,7 @@ public static class Referentiels
             ("R_PAYS_VALEUR", "Code"), ("R_PAYS_LIBELLE_ECRAN", "Libelle"), ("R_PAYS_SIMPLIFIE_EDIT", "LibelleEdition"),
             ("R_PAYS_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_PAYS_UTILISABLE_SAISIE", "EstActif"), ("R_PAYS_CODE_PAYS_2C", "CodeDeuxLettres"),
             ("R_PAYS_CEE", "EstCee"), ("R_PAYS_MAJUSCULE_SANS_ACCENT", "MajusculeSansAccent"), ("R_PAYS_VALEUR_NFEAI_EMIS", "CodeNfeaiEmission"),
-            ("R_PAYS_INFOGREFFE", "CodeInfogreffe")
+            ("R_PAYS_INFOGREFFE", "CodeInfogreffe"), ("R_PAYS_CODE_PAYS_NUM", "CodeNumerique")
         ])
         {
             EstListe = true,
@@ -105,8 +105,7 @@ public static class Referentiels
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS BRIS"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP CODE_NFEAI_EMIS"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
-                (EcartsDeListe.FormeEdition, "GENRE_NOM_COURANT NOMBRE_NOM_COURANT OFFICIEL_FRANCAIS NOM_ANGLAIS"),
-                ("code numerique ISO, qu'aucun ecran ne lit", "CODE_PAYS_NUM")),
+                (EcartsDeListe.FormeEdition, "GENRE_NOM_COURANT NOMBRE_NOM_COURANT OFFICIEL_FRANCAIS NOM_ANGLAIS")),
         },
         new("MONNAIE", "Monnaie", "R_MONNAIE_VALEUR",
         [
@@ -133,7 +132,7 @@ public static class Referentiels
             ("R_CODEGREFFE_PAYS", "Pays"), ("R_CODEGREFFE_MONNAIE", "Monnaie"), ("R_CODEGREFFE_TAUX_TVA", "TauxTva"),
             ("R_CODEGREFFE_LIGNE1_PIED_PAGE_DENOMINATION", "PiedPageLigne1"), ("R_CODEGREFFE_LIGNE2_PIED_PAGE_NOM_RCS_NUM_SIREN", "PiedPageLigne2"),
             ("R_CODEGREFFE_LIGNE3_PIED_PAGE_TELEPHONE_SITE_INFOGREFFE", "PiedPageLigne3"), ("R_CODEGREFFE_EDI_NOTIF_PC", "ANotificationEdiPc"),
-            ("R_CODEGREFFE_INFOGREFFE", "CodeInfogreffe"), ("R_CODEGREFFE_CODE_GREFFE_BODACC", "CodeGreffeBodacc"), ("R_CODEGREFFE_ETAT", "Etat"), ("R_CODEGREFFE_EMAIL", "Courriel")
+            ("R_CODEGREFFE_INFOGREFFE", "CodeInfogreffe"), ("R_CODEGREFFE_CODE_GREFFE_BODACC", "CodeGreffeBodacc"), ("R_CODEGREFFE_ETAT", "Etat"), ("R_CODEGREFFE_EMAIL", "Courriel"), ("R_CODEGREFFE_CODE_CJN", "CodeCasierJudiciaire")
         ])
         {
             EstListe = true,
@@ -141,7 +140,7 @@ public static class Referentiels
             Conversions = new() { ["R_CODEGREFFE_TAUX_TVA"] = Conversion.EnType("decimal(9,4)") },
             Ecartees = EcartsDeListe.Ecarter("R_CODEGREFFE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
-                (EcartsDeListe.Partenaire, "CODE_CJN CODE_STATISTIQUE VALEUR_NFEAI_EMIS VALEUR_NFEAI_RECEP EDI_NOTIF CODE_GREFFE_JAL"),
+                (EcartsDeListe.Partenaire, "CODE_STATISTIQUE VALEUR_NFEAI_EMIS VALEUR_NFEAI_RECEP EDI_NOTIF CODE_GREFFE_JAL"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATIO"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
                 ("reglage de la compensation entre greffes, que la V3 ne fait pas", "DISTRI_GENE_AUTO EN_COMPTE UNITAIRE_CHEQUE UNITAIRE_VIREMENT MENSUEL_COMPENSA"),
