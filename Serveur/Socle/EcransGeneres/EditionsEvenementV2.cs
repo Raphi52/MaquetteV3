@@ -701,6 +701,24 @@ internal static class EditionsEvenementV2
         return parDestinataire;
     }
 
+    /// <summary>Une file de la mise sous pli Amitel (DemandeEdition.IsFileAMI, DemandeEdition.cs:2979).</summary>
+    internal static bool FileAmitel(string? lot) => lot?.StartsWith("AMI", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>
+    /// L'imprime de La Poste (LRAR ou LR) d'une lettre que la mise sous pli envoie elle-meme : le tableau des editions de RIG v2 ne l'enregistre
+    /// pas (OPE_TABLOT2.cs:422 ; IsImprimeLRAR et IsImprimeLR, DemandeEdition.cs:1875-1884). RIG_DEV depuis 2024 : 23 060 imprimes, aucun dans une
+    /// file « AMI ». Enregistre, il resterait non pret et bloquerait le pli de la lettre (LrarEnvoi : toutes les editions de la file attendues).
+    /// </summary>
+    internal static bool ImprimeInutile(Edition e)
+    {
+        var maquette = e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "");
+        return FileAmitel(e.Lot) && ImprimePoste(maquette);
+    }
+
+    internal static bool ImprimePoste(string maquette)
+        => maquette.EndsWith("_JLRAR", StringComparison.OrdinalIgnoreCase) || maquette.StartsWith("LRAR_RCS", StringComparison.OrdinalIgnoreCase)
+           || maquette.EndsWith("_JLR", StringComparison.OrdinalIgnoreCase) || maquette.StartsWith("LR_RCS", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// DecouperDemandeEditionParDestinataire (Edition\DemandeEdition.cs:2725-2800) : une edition par destinataire COCHE de sa liste
     /// (le document interne compris, « Document interne »), ses autres valeurs copiees ; sa liste devient celle de tous les destinataires
