@@ -659,7 +659,7 @@ erDiagram
     rcs_Action |o--o{ DemandeCasier : "IdAction"
     pcol_Evenement |o--o{ DemandeCasier : "IdEvenement"
     rcs_Identite ||--o{ DemandeCasier : "IdIdentite"
-    DemandeCasier |o--o| InterdictionGerer : "IdDemandeCasier"
+    DemandeCasier |o--o{ InterdictionGerer : "IdDemandeCasier"
     rcs_Identite ||--o{ InterdictionGerer : "IdIdentite"
     InterdictionGerer ||--o{ InterdictionEntreprise : "IdInterdictionGerer"
     rcs_Identite ||--o{ InterdictionEntreprise : "IdIdentite"
@@ -672,14 +672,14 @@ erDiagram
     rcs_Demande |o--o{ Paraphe : "IdDemande"
     DemandeCasier {
         int Id PK
-        int IdAction FK, UK
-        int Ordre UK
+        int IdAction FK
+        int Ordre
         int IdEvenement FK
         int IdIdentite FK
     }
     InterdictionGerer {
         int Id PK
-        int IdDemandeCasier FK, UK
+        int IdDemandeCasier FK
         int IdIdentite FK
     }
     InterdictionEntreprise {
@@ -736,9 +736,9 @@ erDiagram
 
 | Table | Une ligne = | Clé métier | Liens | Statuts et codes | Ce qui est daté |
 |---|---|---|---|---|---|
-| `rcs.DemandeCasier` | une demande de casier judiciaire d'un dirigeant, avec l'état civil et les parents tels qu'envoyés | `IdAction`, `Ordre` | IdAction → `rcs.Action`?, IdEvenement → `pcol.Evenement`?, IdIdentite → `rcs.Identite`, IdAdresse → `rcs.Adresse`? | Etat, MotifRejetCasier, Motif | CreeLe, EnvoyeeLe, RecueLe |
-| `rcs.InterdictionGerer` | une interdiction de gérer déclarée au fichier national | `IdDemandeCasier` | IdDemandeCasier → `rcs.DemandeCasier`?, IdIdentite → `rcs.Identite` | Etat, TypeProhibition | DateJugement, DateDebut, DateFin, EnvoyeeLe |
-| `rcs.InterdictionEntreprise` | une entreprise visée par l'interdiction | `IdInterdictionGerer`, `IdIdentite` | IdInterdictionGerer → `rcs.InterdictionGerer`, IdIdentite → `rcs.Identite`, IdAdresse → `rcs.Adresse`? | — | — |
+| `rcs.DemandeCasier` | une demande de casier judiciaire d'un dirigeant, avec l'état civil et les parents tels qu'envoyés | — (337 couples `IdAction`, `Ordre` sont en double dans RIG v2) | IdAction → `rcs.Action`?, IdEvenement → `pcol.Evenement`?, IdIdentite → `rcs.Identite`, IdAdresse → `rcs.Adresse`?, IdCompte → `soc.Compte`? | Etat, EtatFnig, Registre, Sexe bornés ; CodesRejet : jusqu'à cinq codes de `rcs.MotifRejetCasier`, collés comme le casier national les rend | CreeLe, EnvoyeeLe, RecueLe, RejeteeLe |
+| `rcs.InterdictionGerer` | une interdiction de gérer déclarée au fichier national | — (une désactivation est une ligne de plus, sur la même demande) | IdDemandeCasier → `rcs.DemandeCasier`?, IdIdentite → `rcs.Identite`, IdCompte → `soc.Compte`? | TypeDemande, Etat, TypeProhibition bornés ; pays, nationalité et adresse en texte, tels que le fichier national les reçoit | DateJugement, DateDebut, DateFin, CreeLe, EnvoyeeLe |
+| `rcs.InterdictionEntreprise` | une entreprise visée par l'interdiction | `IdInterdictionGerer`, `IdIdentite` | IdInterdictionGerer → `rcs.InterdictionGerer`, IdIdentite → `rcs.Identite` | — ; adresse en texte, telle qu'envoyée | — |
 | `rcs.Diligence` | une démarche du greffe envers un dossier (dépôt des comptes, bénéficiaires…) | `IdDossier`, `NatureDiligence`, `CreeLe` | IdAction → `rcs.Action`?, IdParametreDiligence → `rcs.ParametreDiligence`? | NatureDiligence, MotifDiligence ; Etat et EtatRelance bornés | CreeLe |
 | `rcs.Relance` | une relance envoyée pour une diligence | `IdDiligence`, `Ordre` | IdDiligence → `rcs.Diligence`, IdInstance → `pcol.Instance`? | TypeRelance, IntervenantRelance | DateRelance |
 | `rcs.ParametreDiligence` | les réglages d'une campagne de diligences | `Nom` | — | — | CreeLe |

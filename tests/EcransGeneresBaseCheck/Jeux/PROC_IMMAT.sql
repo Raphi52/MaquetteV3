@@ -28,12 +28,7 @@ IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD 
 INSERT INTO ref.CodeNaf (Code) SELECT v.value FROM STRING_SPLIT('1610A 4673A 4690Z 5320Z 6420Z 6820A 6820B 6831Z 7010Z 7022Z 7911Z 8121Z 8130Z', ' ') AS v WHERE NOT EXISTS (SELECT 1 FROM ref.CodeNaf WHERE Code = v.value);
 INSERT INTO ref.Greffe (Code) SELECT v.value FROM STRING_SPLIT('1303 1704 2601 2602 5952 6901 7301', ' ') AS v WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = v.value);
 INSERT INTO ref.StatutLocal (Code) SELECT v.value FROM STRING_SPLIT('D E G J P R', ' ') AS v WHERE NOT EXISTS (SELECT 1 FROM ref.StatutLocal WHERE Code = v.value);
--- Les dirigeants (crees par PROC_DBE_INJ.sql), le casier judiciaire.
-IF OBJECT_ID(N'v2.CASIER_JUDICIAIRE') IS NULL
-    CREATE TABLE v2.CASIER_JUDICIAIRE (CSRJD_ID_CSRJD int NOT NULL PRIMARY KEY, CSRJD_ID_ACTRC int NULL, CSRJD_NUM_ORDRE smallint NOT NULL,
-        CSRJD_SEXE varchar(1) NULL, CSRJD_PATRONYME varchar(100) NULL, CSRJD_PRENOMS_ETAT_CIVIL varchar(100) NULL, CSRJD_NOM_USAGE varchar(100) NULL,
-        CSRJD_DATE_NAISSANCE datetime NULL, CSRJD_LIEU_NAISSANCE varchar(100) NULL, CSRJD_PAYS varchar(3) NULL, CSRJD_ETAT_CJN varchar(1) NULL,
-        CSRJD_ETAT_INFO varchar(1) NULL, CSRJD_NUM_CHRONO varchar(20) NULL, CSRJD_CODE_MOTIF varchar(5) NULL);
+-- Les dirigeants (crees par PROC_DBE_INJ.sql).
 -- L'inscription, l'evenement, le depot et ses actes (crees par Program.cs, PROC_DAS.sql, PROC_DBE_INJ.sql).
 -- Les editions « lot un » (a la forme de tests/ParcoursCompletCheck/Sondes/JeuSonde.cs) et le detail BODACC des dirigeants.
 -- LIGNE_EDITION a la forme de Retires/PROC_RELANCEFILE.sql (joue apres, qui la cree si elle manque et y ecrit ses identifiants).
@@ -430,9 +425,6 @@ SELECT 9037000 + v.n, 9036000 + v.e, ''BANC'', v.n, v.t, v.a, v.v FROM (VALUES
     (28, 9, ''ETABLISSEMENT'', ''TYPE_ADRESSE'', ''AEPM''), (29, 9, ''ADRESSE_BASE'', ''ID_ADRBS'', ''9033998@1 place Ancienne'' + CHAR(13) + CHAR(10) + ''26000 VALENCE''),
     (30, 10, ''ETABLISSEMENT'', ''TYPE_ADRESSE'', ''EPM''), (31, 10, ''ETABLISSEMENT'', ''DATE_DEBUT'', ''20/11/2012'')) AS v (n, e, t, a, v);', N'@aujourdhui datetime', @aujourdhui;
 -- LE TEXTE DES MENTIONS (rcs.TypeMention : textes par defaut de RIG_DEV, jetons compris), les codes que ces gestes posent et les colonnes des cas du 22/12/2026.
-IF OBJECT_ID(N'v2.CASIER_JUDICIAIRE') IS NOT NULL AND COL_LENGTH('v2.CASIER_JUDICIAIRE', 'CSRJD_PRENOMS_PERE') IS NULL ALTER TABLE v2.CASIER_JUDICIAIRE ADD CSRJD_PRENOMS_PERE varchar(50) NULL;
-IF OBJECT_ID(N'v2.CASIER_JUDICIAIRE') IS NOT NULL AND COL_LENGTH('v2.CASIER_JUDICIAIRE', 'CSRJD_NOM_MERE') IS NULL ALTER TABLE v2.CASIER_JUDICIAIRE ADD CSRJD_NOM_MERE varchar(50) NULL;
-IF OBJECT_ID(N'v2.CASIER_JUDICIAIRE') IS NOT NULL AND COL_LENGTH('v2.CASIER_JUDICIAIRE', 'CSRJD_PRENOMS_MERE') IS NULL ALTER TABLE v2.CASIER_JUDICIAIRE ADD CSRJD_PRENOMS_MERE varchar(50) NULL;
 EXEC(N'INSERT INTO rcs.TypeActe (Code, LibelleDeveloppe) SELECT ''STCCONF'', ''Statuts constitutifs (confidentiel)''
 WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeActe WHERE Code = ''STCCONF'');
 UPDATE rcs.TypeActe SET NatureActe = ''STC'' WHERE Code = ''STCCONF'';');

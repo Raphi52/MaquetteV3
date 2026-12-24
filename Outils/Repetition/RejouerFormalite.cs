@@ -498,8 +498,6 @@ internal static partial class RejouerFormalite
             INSERT INTO rcs.Action (NumeroArrivee, DateArrivee, CodeProcessus, EtatAction)
             VALUES (CONCAT(RIGHT(YEAR(@arrivee), 2), 'r', RIGHT(@numero, 6)), @arrivee, @code, @etat);
             SET @action = SCOPE_IDENTITY();
-            -- Le registre reimporte renumerote ses actions : un casier qu'un essai anterieur du jeu partage a laisse ne doit pas devenir celui de cette action.
-            DELETE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_ACTRC = @action;
             """)}
             INSERT INTO v2.DEMANDE (DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON, DMND_ID_ACTRC, DMND_ID_DSRCS,
                 DMND_EN_COURS, DMND_FOCUS, DMND_ARRIVEE_SAISIE, DMND_EDITION, DMND_INHIBEE, DMND_FACTURE, DMND_LIBELLE, DMND_LIBELLE_ECRAN)

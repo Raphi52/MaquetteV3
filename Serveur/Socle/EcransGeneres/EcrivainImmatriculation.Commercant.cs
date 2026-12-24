@@ -589,17 +589,16 @@ internal sealed partial class EcrivainImmatriculation
                 }, ct);
 
             // Le casier judiciaire du commerçant (RCJU : état 1 « à envoyer », motif IRC, comme la demande 7028686 de RIG_DEV).
-            var colCasier = await EditionsV2.ColonnesAsync(geste, "v2.CASIER_JUDICIAIRE", ct);
-            if (numCasier is not null && colCasier.Contains("CSRJD_ID_ACTRC"))
-                await InsererAsync(geste, "v2.CASIER_JUDICIAIRE", "CSRJD_ID_CSRJD", Present(colCasier, new Dictionary<string, object?>
+            if (numCasier is not null)
+                await CasiersRcs.CreerAsync(geste, await CasiersRcs.DeLInscritAsync(geste, idDossier, ct), new Dictionary<string, object?>
                 {
-                    ["CSRJD_ID_ACTRC"] = idAction, ["CSRJD_NUM_ORDRE"] = (short)1, ["CSRJD_SEXE"] = civilite == "MR" ? "M" : "F", ["CSRJD_PATRONYME"] = nom,
-                    ["CSRJD_PRENOMS_ETAT_CIVIL"] = prenoms, ["CSRJD_NOM_USAGE"] = nomUsage ?? nom, ["CSRJD_DATE_NAISSANCE"] = naissance,
-                    ["CSRJD_DATE_NAISS_FORCEE"] = false, ["CSRJD_LIEU_NAISSANCE"] = lieu, ["CSRJD_DEPARTEMENT_NAISS"] = departement, ["CSRJD_PAYS"] = pays,
-                    ["CSRJD_NOM_PERE"] = NomDuPere(S(EtapePersonne, ChampPereNom).ToUpperInvariant(), nom), ["CSRJD_PRENOMS_PERE"] = NulSiVide(S(EtapePersonne, ChampPerePrenoms)), ["CSRJD_NOM_MERE"] = NulSiVide(S(EtapePersonne, ChampMereNom)),
-                    ["CSRJD_PRENOMS_MERE"] = NulSiVide(S(EtapePersonne, ChampMerePrenoms)), ["CSRJD_ETAT_CJN"] = "1", ["CSRJD_ETAT_INFO"] = "1", ["CSRJD_NATIONALITE"] = nationalite,
-                    ["CSRJD_NUM_CHRONO"] = numCasier, ["CSRJD_DATE_HEURE_CREATION"] = geste.Maintenant, ["CSRJD_CODE_MOTIF"] = AgentCommercial ? "IRAC" : "IRC",
-                }), ct);
+                    ["IdAction"] = idAction, ["Ordre"] = (short)1, ["Sexe"] = civilite == "MR" ? "M" : "F", ["Patronyme"] = nom,
+                    ["Prenoms"] = prenoms, ["NomUsage"] = nomUsage ?? nom, ["DateNaissance"] = naissance,
+                    ["LieuNaissance"] = lieu, ["DepartementNaissance"] = departement, ["PaysNaissance"] = pays,
+                    ["NomPere"] = NomDuPere(S(EtapePersonne, ChampPereNom).ToUpperInvariant(), nom), ["PrenomsPere"] = NulSiVide(S(EtapePersonne, ChampPerePrenoms)), ["NomMere"] = NulSiVide(S(EtapePersonne, ChampMereNom)),
+                    ["PrenomsMere"] = NulSiVide(S(EtapePersonne, ChampMerePrenoms)), ["Etat"] = "1", ["Nationalite"] = nationalite,
+                    ["Numero"] = numCasier, ["CreeLe"] = geste.Maintenant, ["Registre"] = AgentCommercial ? "IRAC" : "IRC",
+                }, ct);
 
             // La demande validée (« F26/009935- » : le chronologique, sans dépôt), avec son affaire ; son arrivée, sa catégorie et son rapport général.
             var idAffaire = await AffaireAsync(geste, demande, ct);

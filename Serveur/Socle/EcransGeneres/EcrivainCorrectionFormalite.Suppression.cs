@@ -17,7 +17,7 @@ internal sealed partial class EcrivainCorrectionFormalite
     /// <summary>Tout ce qui designe l'action et part avec elle, puis ce qui en empeche la suppression.</summary>
     private static readonly (string Table, string Colonne)[] Dependances =
     [
-        ("rcs.EvenementRegistre", "IdAction"), ("rcs.Mention", "IdAction"), ("v2.CASIER_JUDICIAIRE", "CSRJD_ID_ACTRC"), ("v2.JUSTIFICATIF_RCS", "PCRCS_ID_ACTRC"),
+        ("rcs.EvenementRegistre", "IdAction"), ("rcs.Mention", "IdAction"), ("rcs.DemandeCasier", "IdAction"), ("v2.JUSTIFICATIF_RCS", "PCRCS_ID_ACTRC"),
         ("v2.PROCEDURE_JUGE_RCS", "PRJRC_ID_ACTRC"), ("v2.CFE_LIASSE_XML_FILE", "LIAFILE_ID_ACTRC"),
     ];
 

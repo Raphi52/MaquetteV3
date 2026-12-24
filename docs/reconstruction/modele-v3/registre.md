@@ -160,7 +160,7 @@ D'après `modele-cible.tsv` :
 | Sujet | Tables V2 | Lectures |
 |---|---|---:|
 | Sûretés | `INSCRIPTION`, `DEBITEUR_END`, `CREANCIER`, `ACTEUR_INSCRIPTION`, `DOMICILE_ELU`, `EMETTRICE`, `BIEN_CONCERNE`, `TYPE_CATEGORIE_BIEN`, `PARTS_NANTIES`, `WARRANT`, `ACTE_ENDETTEMENT`, `FORMALITE_ENDETTEMENT`, `MENTION_MARGINALE`, `RADIATION_TOTALE`, `COMMANDE_ETAT_ENDETTEMENT`, `INSCRIPTION_PARAMETRE`, `TYPE_INSCRIPTION`, `TYPE_MMA`, `CODE_ACTE_END`, `COMPATIBILITE_TYPEINS_ACTEEND` | 47 |
-| Casier, passages au CFE, notes, petites listes | `CASIER_JUDICIAIRE*`, `ETAT_CJN`, `CODE_REJET`, `PASSAGE_CFE`, `INFO_CFE`, `NOTE_ACTION_RCS`, `ZONE_NOTE`, `PROCEDURE_JUGE_RCS`, `ABREGE_PIECE_DEFAUT` | 27 |
+| Passages au CFE, notes, petites listes | `PASSAGE_CFE`, `INFO_CFE`, `NOTE_ACTION_RCS`, `NOTE_DOSSIER_RCS`, `ZONE_NOTE`, `PROCEDURE_JUGE_RCS`, `ABREGE_PIECE_DEFAUT`, `REGISTRE_AUTHENTIQUE` | 25 |
 
 Les sûretés ne dépendent de rien d'autre et peuvent partir tout de suite.
 
@@ -247,3 +247,38 @@ immatriculation hors ressort.
 
 **La base figée des témoins** date d'avant ce lot, et une immatriculation extérieure y cite une adresse que la copie n'avait pas suivie. `Outils/Temoins/JeuFige.cs` la complète à chaque
 passage : rien à refaire sur les postes.
+
+## 9. Les demandes au casier judiciaire et les interdictions de gérer
+
+Lot 27 du plan-ed72ac5b, 24/12/2026. Migration `RCS-011`, import `Serveur/Import/ReglesCasier.cs`, écriture `Serveur/Socle/EcransGeneres/CasiersRcs.cs`.
+
+RIG v2 recopie l'état civil d'un dirigeant sur chaque demande. Ici, la demande vise **l'identité envoyée**, qui ne change jamais. Corriger une demande lui donne une identité neuve, sur la
+même personne : l'ancien état civil reste lisible.
+
+| Table (son nom : la vue `…Nommee`) | Une ligne = | Remplace | Lignes dans RIG_DEV |
+|---|---|---|---:|
+| `rcs.DemandeCasier` | une demande au casier judiciaire national | `CASIER_JUDICIAIRE` | 173 812 |
+| `rcs.InterdictionGerer` | un jugement déclaré au fichier national des interdits de gérer (FNIG) | `CASIER_JUDICIAIRE_FNIG` | 583 |
+| `rcs.InterdictionEntreprise` | une entreprise que ce jugement vise | `CASIER_JUDICIAIRE_FNIG_ENTREPRISE` | 406 |
+| `rcs.MotifRejetCasier` | un motif de rejet | `CODE_REJET` | 39 |
+
+`ETAT_CJN` est une liste fermée (`ListeDeCodes.Fermees`, un CHECK).
+
+### Lire et écrire
+
+- **Lire** : `rcs.DemandeCasierNommee`. Une demande vient d'une formalité (`IdAction`) ou d'un évènement de procédure (`IdEvenement`), jamais des deux.
+- **Écrire** : `CasiersRcs.CreerAsync` et `CorrigerAsync`, jamais la table. Une demande faite pour un dirigeant ou un inscrit connu rejoint sa personne (`DuDirigeantAsync`, `DeLInscritAsync`).
+- **Les codes de rejet** restent collés deux à deux (« 3622000000 »), comme le casier national les rend.
+
+### Ce que la mesure de RIG_DEV entier a décidé
+
+| Mesuré (lecture seule, 24/12/2026) | Décidé |
+|---|---|
+| Rien ne dit de quel dirigeant parle une demande de RIG v2 | Chacune a sa personne : un nom qui se ressemble n'est pas une preuve |
+| 427 des 583 interdictions nomment leur demande | C'est la même personne |
+| 337 couples action et rang sont en double | Pas de clé métier : le rang ne garantit rien |
+| L'adresse, le pays et la nationalité d'une interdiction sont ceux que le FNIG a reçus | Gardés en texte, hors des listes du greffe |
+| `ETAT_INFO`, naissance « forcée », numéros de lot, dates de communication au juge | Non repris, chacun avec sa raison (`ReglesCasier.cs`) |
+
+**À connaître.** Un évènement de procédure dont la demande de casier a servi à déclarer un interdit de gérer ne se supprime pas : l'écran le dit en rouge. La base de RIG v2 le refusait déjà, par
+une clé.

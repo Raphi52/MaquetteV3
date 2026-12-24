@@ -77,9 +77,9 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
     /// leurs colonnes (_RemplirFormulaire, OPE_EDITION_PERSONNE.cs:188-196) ; Exige : MetierObligatoire.</summary>
     private static readonly (string Champ, string Colonne, bool Date, bool Exige)[] ChampsPersonne =
     [
-        ("Nom", "CFNIG_NOM", false, true), ("Nom d'usage", "CFNIG_NOM_USAGE", false, false), ("Prénom", "CFNIG_PRENOM", false, true),
-        ("Date de naissance", "CFNIG_DATE_NAISSANCE", true, true), ("Ville de naissance", "CFNIG_LIEU_NAISSANCE", false, false),
-        ("Nationalité", "CFNIG_NATIONALITE", false, false),
+        ("Nom", "Patronyme", false, true), ("Nom d'usage", "NomUsage", false, false), ("Prénom", "Prenoms", false, true),
+        ("Date de naissance", "DateNaissance", true, true), ("Ville de naissance", "LieuNaissance", false, false),
+        ("Nationalité", "Nationalite", false, false),
     ];
 
     /// <summary>Les types de sanction de la liste (OPE_EDITION_JUGEMENT.cs:77-80).</summary>
@@ -107,6 +107,9 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
         if (d.Naissance is { } naissance && d.Jugement is { } jugement2 && naissance > jugement2) return JugementAvantNaissance;
         return null;
     }
+
+    /// <summary>Ce que rcs.InterdictionGererNommee tient de l'identite : le nom de la personne.</summary>
+    private static readonly string[] Civiles = ["Civilite", "Patronyme", "NomUsage", "Prenoms", "DateNaissance", "LieuNaissance"];
 
     private sealed record Demande(int Id, string Personne, string Etat, string Type, bool RattacheeCasier,
         DateTime? Jugement, DateTime? Debut, DateTime? Fin, DateTime? Naissance, Dictionary<string, object?> Colonnes);
@@ -192,54 +195,58 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
             {
                 if (saisie.Length > 0) apres[colonne] = date ? CreationV2.Date(saisie) : saisie;
             }
-            Poser("CFNIG_TYPE_PROHIBITION", Saisi(ChampType), false);
-            Poser("CFNIG_DATE_JUGEMENT", Saisi(ChampJugement), true);
-            Poser("CFNIG_SANCTION", Saisi(ChampSanction), false);
-            Poser("CFNIG_DATE_DEBUT_INTERDICTION", Saisi(ChampDebut), true);
-            Poser("CFNIG_DATE_FIN_INTERDICTION", Saisi(ChampFin), true);
-            Poser("CFNIG_JURIDICTION", Saisi(ChampJuridiction), false);
+            Poser("TypeProhibition", Saisi(ChampType), false);
+            Poser("DateJugement", Saisi(ChampJugement), true);
+            Poser("Sanction", Saisi(ChampSanction), false);
+            Poser("DateDebut", Saisi(ChampDebut), true);
+            Poser("DateFin", Saisi(ChampFin), true);
+            Poser("Juridiction", Saisi(ChampJuridiction), false);
             foreach (var p in ChampsPersonne) Poser(p.Colonne, Saisi(p.Champ), p.Date);
             object? Valeur(string colonne) => apres.TryGetValue(colonne, out var v) ? v : d.Colonnes.GetValueOrDefault(colonne);
-            var debut = Valeur("CFNIG_DATE_DEBUT_INTERDICTION") as DateTime?;
+            var debut = Valeur("DateDebut") as DateTime?;
             // Une demande saisie a la main : la duree (sinon celle que RIG v2 recalcule a l'ouverture, l. 276-280), la fin qui en decoule
             // (_RensignerDateFin, l. 308-312).
             if (manuelle)
             {
                 var dureeAvant = debut is { } du && d.Fin is { } au ? au.Year - du.Year : 0;
                 var dureeApres = dureeSaisie ?? dureeAvant;
-                if (debut is { } depuis && dureeApres > 0 && (dureeSaisie is not null || apres.ContainsKey("CFNIG_DATE_DEBUT_INTERDICTION")))
-                    apres["CFNIG_DATE_FIN_INTERDICTION"] = depuis.AddYears(dureeApres);
+                if (debut is { } depuis && dureeApres > 0 && (dureeSaisie is not null || apres.ContainsKey("DateDebut")))
+                    apres["DateFin"] = depuis.AddYears(dureeApres);
                 if (dureeApres <= 0) return Rouge(ChampDuree, DureeObligatoire);
             }
             // OPE_EDITION_JUGEMENT.DoVerifier (l. 210-233) sur les valeurs modifiees, chaque message sur son champ (ErreurValidation) ; ses
             // controles precedent les champs exiges de l'operation (base.DoVerifier en fin, l. 232).
             var modifiee = d with
             {
-                Jugement = Valeur("CFNIG_DATE_JUGEMENT") as DateTime?, Debut = debut, Fin = Valeur("CFNIG_DATE_FIN_INTERDICTION") as DateTime?,
-                Naissance = Valeur("CFNIG_DATE_NAISSANCE") as DateTime?,
+                Jugement = Valeur("DateJugement") as DateTime?, Debut = debut, Fin = Valeur("DateFin") as DateTime?,
+                Naissance = Valeur("DateNaissance") as DateTime?,
             };
             if (Refus(modifiee) is { } motif)
                 return Rouge(motif switch { DebutAvantJugement => ChampDebut, DebutApresFin => ChampFin, JugementAvantNaissance => ChampJugement, _ => ChampDuree }, motif);
             // Les champs exiges (MetierObligatoire), sur la demande modifiee.
-            var exiges = new List<(string Champ, string Colonne)> { (ChampType, "CFNIG_TYPE_PROHIBITION"), (ChampJugement, "CFNIG_DATE_JUGEMENT"),
-                (ChampSanction, "CFNIG_SANCTION"), (ChampDebut, "CFNIG_DATE_DEBUT_INTERDICTION") };
-            if (manuelle) exiges.AddRange([(ChampJuridiction, "CFNIG_JURIDICTION"), .. ChampsPersonne.Where(p => p.Exige).Select(p => (p.Champ, p.Colonne))]);
-            else exiges.Add((ChampFin, "CFNIG_DATE_FIN_INTERDICTION"));
+            var exiges = new List<(string Champ, string Colonne)> { (ChampType, "TypeProhibition"), (ChampJugement, "DateJugement"),
+                (ChampSanction, "Sanction"), (ChampDebut, "DateDebut") };
+            if (manuelle) exiges.AddRange([(ChampJuridiction, "Juridiction"), .. ChampsPersonne.Where(p => p.Exige).Select(p => (p.Champ, p.Colonne))]);
+            else exiges.Add((ChampFin, "DateFin"));
             if (exiges.FirstOrDefault(e => Valeur(e.Colonne) is null || (Valeur(e.Colonne) is string t && t.Trim().Length == 0)) is { Champ: { } vide })
                 return Rouge(vide, CreationV2.Obligatoire(vide));
             // L'utilisateur choisi, sinon celui de la demande (le combo s'ouvre sur lui, OPE_EDITION_DEMANDE.cs:124-136).
-            var utilisateur = choisi ?? (d.Colonnes.GetValueOrDefault("CFNIG_ID_UTLST") is { } idUtlst
-                ? await UtilisateurFnigAsync(geste, "IdV2", Convert.ToInt32(idUtlst, CultureInfo.InvariantCulture), ct) : null);
+            var utilisateur = choisi ?? (d.Colonnes.GetValueOrDefault("IdCompte") is { } idUtlst
+                ? await UtilisateurFnigAsync(geste, "Id", Convert.ToInt32(idUtlst, CultureInfo.InvariantCulture), ct) : null);
             if (utilisateur is not { } u) return Rouge(ChampUtilisateur, CreationV2.Obligatoire(ChampUtilisateur));
-            apres["CFNIG_UTILISATEUR"] = u.Fnig;
-            apres["CFNIG_ID_UTLST"] = u.Id;
-            if (d.Etat == "Envoye") apres["CFNIG_TYPE_DEMANDE_FNIG"] = "Modification";   // _Modifier, l. 316-318
-            apres["CFNIG_ETAT_FNIG"] = "AEnvoyer";                                        // l. 248
+            apres["Utilisateur"] = u.Fnig;
+            apres["IdCompte"] = u.Id;
+            if (d.Etat == "Envoye") apres["TypeDemande"] = "Modification";   // _Modifier, l. 316-318
+            apres["Etat"] = "AEnvoyer";                                        // l. 248
             // l. 249 : « "" » dans RIG v2, que DBString ecrit NULL (DBObject.cs:165-167 : une chaine vide met la colonne a nul).
-            apres["CFNIG_ERREUR_ENVOI_FNIG"] = null;
+            apres["ErreurEnvoi"] = null;
             var colonnes = apres.Keys.ToList();
-            await geste.EcrireAsync($"UPDATE v2.CASIER_JUDICIAIRE_FNIG SET {string.Join(", ", colonnes.Select((c, k) => $"{c} = @p{k}"))} WHERE CFNIG_ID_CFNIG = @id", ct,
-                [.. colonnes.Select((c, k) => new SqlParameter($"@p{k}", apres[c] ?? DBNull.Value)), new SqlParameter("@id", d.Id)]);
+            // Son nom ne change pas : c'est un nom de plus de la meme personne, que la demande vise desormais (rcs.Identite).
+            var ecrites = apres.Where(v => !Civiles.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value);
+            if (apres.Where(v => Civiles.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value) is { Count: > 0 } nom)
+                ecrites["IdIdentite"] = await PersonnesRcs.ChangerAsync(geste, (int)d.Colonnes["IdIdentite"]!, nom, ct, courante: null);
+            await geste.EcrireAsync($"UPDATE rcs.InterdictionGerer SET {string.Join(", ", ecrites.Keys.Select((c, k) => $"{c} = @p{k}"))} WHERE Id = @id", ct,
+                [.. ecrites.Values.Select((v, k) => new SqlParameter($"@p{k}", v ?? DBNull.Value)), new SqlParameter("@id", d.Id)]);
             string Lu(object? v) => v is DateTime t ? t.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : Convert.ToString(v, CultureInfo.InvariantCulture)?.Trim() ?? "";
             traces.Add(new TraceGeste("demande", $"la demande FNIG n° {ligne} ({d.Personne})", ligne, "a modifie",
                 colonnes.ToDictionary(c => c, c => Lu(d.Colonnes.GetValueOrDefault(c))), colonnes.ToDictionary(c => c, c => Lu(apres[c]))));
@@ -256,7 +263,7 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
     /// UTLST_ID_UTLST) et son NomUtilisateurFnig (Utilisateur.cs:121 : « login : nom prenom ») ; null s'il n'y en a pas.</summary>
     private static async Task<(int Id, string Fnig)?> UtilisateurFnigAsync(GesteEnCours geste, string colonne, object valeur, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync($"SELECT IdV2, CompteWindows, Nom, Prenom FROM soc.Compte WHERE {colonne} = @v AND IdV2 IS NOT NULL", ct,
+        await using var r = await geste.LireAsync($"SELECT Id, CompteWindows, Nom, Prenom FROM soc.Compte WHERE {colonne} = @v AND IdV2 IS NOT NULL", ct,
             new SqlParameter("@v", valeur));
         if (!await r.ReadAsync(ct)) return null;
         return (r.GetInt32(0), $"{FormeLigne.Texte(r, "CompteWindows")} : {FormeLigne.Texte(r, "Nom")} {FormeLigne.Texte(r, "Prenom")}");
@@ -267,8 +274,8 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
     {
         // L'utilisateur courant de RIG v2 (Utilisateur.GetUtilisateurCourant, l. 237) : le compte de l'agent, repris de UTILISATEUR
         // (Serveur/Recopie/FichesV3.cs:250 : CompteWindows = UTLST_LOGIN, Nom = UTLST_NOM, Prenom = UTLST_PRENOM ; IdV2 = UTLST_ID_UTLST).
-        if (await UtilisateurFnigAsync(geste, "CompteWindows", geste.Agent.CompteWindows, ct) is not var (idV2, utilisateurFnig))
-            return IssueGeste.Refuser("Votre compte n'a pas d'utilisateur RIG v2 : la désactivation ne peut pas porter son auteur (CFNIG_UTILISATEUR).");
+        if (await UtilisateurFnigAsync(geste, "CompteWindows", geste.Agent.CompteWindows, ct) is not var (idCompte, utilisateurFnig))
+            return IssueGeste.Refuser("Votre compte n'a pas d'utilisateur RIG v2 : la désactivation ne peut pas porter son auteur (Utilisateur).");
         var raison = geste.Demande.Valeurs.TryGetValue(RaisonAnnulation, out var saisie) ? saisie.Trim() : "";
 
         var traces = new List<TraceGeste>();
@@ -277,16 +284,17 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
         {
             var copie = new Dictionary<string, object?>(d.Colonnes, StringComparer.OrdinalIgnoreCase)
             {
-                ["CFNIG_TYPE_DEMANDE_FNIG"] = "Desactivation", // _Desactiver, l. 326, avant la copie
-                ["CFNIG_UTILISATEUR"] = utilisateurFnig,        // l. 239
-                ["CFNIG_ID_UTLST"] = idV2,                      // l. 240
-                ["CFNIG_DATE_ENVOI"] = null,                    // l. 241
-                ["CFNIG_ETAT_FNIG"] = "AEnvoyer",               // l. 242
-                ["CFNIG_ERREUR_ENVOI_FNIG"] = null,             // l. 243 : « "" », ecrit NULL par DBString (DBObject.cs:165-167)
-                ["CFNIG_DATE_CREATION"] = geste.Maintenant,     // l. 244
+                ["TypeDemande"] = "Desactivation", // _Desactiver, l. 326, avant la copie
+                ["Utilisateur"] = utilisateurFnig,        // l. 239
+                ["IdCompte"] = idCompte,                      // l. 240
+                ["EnvoyeeLe"] = null,                    // l. 241
+                ["Etat"] = "AEnvoyer",               // l. 242
+                ["ErreurEnvoi"] = null,             // l. 243 : « "" », ecrit NULL par DBString (DBObject.cs:165-167)
+                ["CreeLe"] = geste.Maintenant,     // l. 244
             };
-            if (raison.Length > 0) copie["CFNIG_RAISON_ANNULATION"] = raison;
-            var id = await geste.InsererAsync("v2.CASIER_JUDICIAIRE_FNIG", "CFNIG_ID_CFNIG", copie, ct);
+            if (raison.Length > 0) copie["RaisonAnnulation"] = raison;
+            foreach (var c in Civiles.Append("IdPersonne")) copie.Remove(c);   // son nom est celui de la demande desactivee : la meme identite
+            var id = await geste.InsererAsync("rcs.InterdictionGerer", "Id", copie, ct);
             var cle = id.ToString(CultureInfo.InvariantCulture);
             nouvelles.Add(cle);
             traces.Add(new TraceGeste("demande", $"la désactivation FNIG n° {cle} ({d.Personne})", cle, "a cree", null,
@@ -294,7 +302,7 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
                 {
                     ["Demande désactivée"] = d.Id.ToString(CultureInfo.InvariantCulture), ["Type"] = "Desactivation",
                     ["Etat"] = "AEnvoyer (à envoyer au FNIG)", ["Utilisateur FNIG"] = utilisateurFnig,
-                    ["Raison annulation"] = raison.Length > 0 ? raison : Texte(d.Colonnes, "CFNIG_RAISON_ANNULATION"),
+                    ["Raison annulation"] = raison.Length > 0 ? raison : Texte(d.Colonnes, "RaisonAnnulation"),
                 }));
         }
         var premiere = demandes[0];
@@ -313,10 +321,10 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
         foreach (var d in demandes)
         {
             await geste.EcrireAsync("""
-                UPDATE v2.CASIER_JUDICIAIRE_FNIG SET CFNIG_ETAT_FNIG = 'AEnvoyer', CFNIG_ERREUR_ENVOI_FNIG = NULL WHERE CFNIG_ID_CFNIG = @id
+                UPDATE rcs.InterdictionGerer SET Etat = 'AEnvoyer', ErreurEnvoi = NULL WHERE Id = @id
                 """, ct, new SqlParameter("@id", d.Id));
             traces.Add(new TraceGeste("demande", $"la demande FNIG n° {d.Id} ({d.Personne})", d.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
-                new Dictionary<string, string> { ["Etat"] = "Erreur (envoi refusé)", ["Erreur"] = Texte(d.Colonnes, "CFNIG_ERREUR_ENVOI_FNIG") },
+                new Dictionary<string, string> { ["Etat"] = "Erreur (envoi refusé)", ["Erreur"] = Texte(d.Colonnes, "ErreurEnvoi") },
                 new Dictionary<string, string> { ["Etat"] = "AEnvoyer (à envoyer au FNIG)", ["Erreur"] = "" }));
         }
         return IssueGeste.Ecrit(
@@ -334,19 +342,19 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
     /// <summary>La demande, toutes ses colonnes (la copie de la desactivation les reprend, sauf l'identifiant).</summary>
     private static async Task<Demande?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT * FROM v2.CASIER_JUDICIAIRE_FNIG WITH (UPDLOCK) WHERE CFNIG_ID_CFNIG = @id", ct,
+        await using var r = await geste.LireAsync("SELECT * FROM rcs.InterdictionGererNommee WITH (UPDLOCK) WHERE Id = @id", ct,
             new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         var colonnes = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < r.FieldCount; i++)
-            if (!string.Equals(r.GetName(i), "CFNIG_ID_CFNIG", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(r.GetName(i), "Id", StringComparison.OrdinalIgnoreCase))
                 colonnes[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
         DateTime? Date(string colonne) => colonnes.TryGetValue(colonne, out var v) && v is DateTime d ? d : null;
-        var personne = $"{Texte(colonnes, "CFNIG_NOM")} {Texte(colonnes, "CFNIG_PRENOM")}".Trim();
-        return new Demande(id, personne.Length > 0 ? personne : $"demande n° {id}", Texte(colonnes, "CFNIG_ETAT_FNIG"),
-            Texte(colonnes, "CFNIG_TYPE_DEMANDE_FNIG"),
-            colonnes.TryGetValue("CFNIG_ID_CSRJD", out var casier) && casier is not null,
-            Date("CFNIG_DATE_JUGEMENT"), Date("CFNIG_DATE_DEBUT_INTERDICTION"), Date("CFNIG_DATE_FIN_INTERDICTION"),
-            Date("CFNIG_DATE_NAISSANCE"), colonnes);
+        var personne = $"{Texte(colonnes, "Patronyme")} {Texte(colonnes, "Prenoms")}".Trim();
+        return new Demande(id, personne.Length > 0 ? personne : $"demande n° {id}", Texte(colonnes, "Etat"),
+            Texte(colonnes, "TypeDemande"),
+            colonnes.TryGetValue("IdDemandeCasier", out var casier) && casier is not null,
+            Date("DateJugement"), Date("DateDebut"), Date("DateFin"),
+            Date("DateNaissance"), colonnes);
     }
 }
