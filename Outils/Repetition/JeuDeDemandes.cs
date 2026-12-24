@@ -44,7 +44,8 @@ public static partial class JeuDeCopie
         // Rien de neuf au registre (des tarifs seuls) : rien a reimporter. Un jeu ou l'on a deja rejoue porte des lignes de la V3 : de nouvelles demandes se prennent dans un jeu neuf.
         if (bilan?.Tables.Any(t => t.Copie > 0 && (Registre.Tables.Any(r => r.V2 == t.Table) || t.Table is "DILIGENCE_RCS" or "RELANCE_RCS")) != true && !audiences && await DejaImporteAsync(jeu, ct)) return jeu;
         // Les tables du modele neuf (rcs.*) ne se completent pas ligne a ligne : leur domaine se reimporte de la copie.
-        var import = await MoteurImport.ImporterAsync(new OptionsImport(Chaine(jeu.Copie), Chaine(jeu.BaseV3)) { Refaire = true, Domaines = audiences ? [Registre.Schema, Audiences.Schema] : [Registre.Schema], Suivre = m => Noter("  import : " + m) }, ct);
+        // Les pieces (doc) avec lui : doc.Piece vise rcs.Divergence, et --refaire rcs seul est refuse (mesure le 24/12/2026, lot 33 du plan-9ec7f16d).
+        var import = await MoteurImport.ImporterAsync(new OptionsImport(Chaine(jeu.Copie), Chaine(jeu.BaseV3)) { Refaire = true, Domaines = audiences ? [Registre.Schema, Audiences.Schema, "doc"] : [Registre.Schema, "doc"], Suivre = m => Noter("  import : " + m) }, ct);
         foreach (var e in import.Ecarts.Take(20)) Noter("  ecart : " + e.Texte);
         if (import.Etat != "Fini") throw new InvalidOperationException($"registre non reimporte ({import.Etat}) : {import.Motif}");
         return jeu;
