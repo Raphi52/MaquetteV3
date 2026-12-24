@@ -60,7 +60,7 @@ public static class RoutesGed
     /// <summary>« Envoyer par e-mail » de la GED judiciaire (PROC_GEDJUD_EDITION.Designer.cs:46).</summary>
     public const string FonctionDiffuser = "GEDJUD_EDITION";
 
-    /// <summary>La GED judiciaire, d'ou RIG v2 ouvre « Envoyer par e-mail » : elle suffit pour diffuser.</summary>
+    /// <summary>La GED judiciaire, d'ou RIG v2 ouvre « Envoyer par e-mail », « Lier à une décision » et « Insérer un document » : elle suffit pour les trois.</summary>
     public const string FonctionGedJudiciaire = "GEDJUD";
 
     /// <summary>« Contrôle des scans » (PROC_CONTROLE_VIDIGED_PROC.Designer.cs:42).</summary>
