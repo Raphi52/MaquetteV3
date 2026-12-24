@@ -361,8 +361,9 @@ internal static class FusionMaquette
             if (debut.ElementsBeforeSelf().Any(Porte)) modele[0].Add(new XElement(W + "r", new XAttribute(Bord, "")));
             if (fin.ElementsAfterSelf().Any(Porte)) modele[^1].Add(new XElement(W + "r", new XAttribute(Bord, "")));
             // Une region qui tient exactement dans ses paragraphes se repete par paragraphes entiers : rien ne se joint d'une occurrence a la suivante (deux sommes de 3801_IP_ACCTT separees par
-            // une ligne blanche, 4447829 ; deux dirigeants de 3801_LETTRE_HUIS_DIR, chacun a sa ligne, 4447185).
-            var entiers = !debut.ElementsBeforeSelf().Any(Compte) && !fin.ElementsAfterSelf().Any(Compte) && milieu.All(e => e.Name == W + "p");
+            // une ligne blanche, 4447829 ; deux dirigeants de 3801_LETTRE_HUIS_DIR, chacun a sa ligne, 4447185). Sauf celle qu'une autre contient et dont le dernier paragraphe n'a que sa
+            // marque de fin : ce paragraphe vide ne se repete pas (treize etablissements de 3801_01LJTCEXT sans ligne blanche entre eux, 4447184).
+            var entiers = (parent.EstRacine || fin.ElementsBeforeSelf().Any(Compte)) && !debut.ElementsBeforeSelf().Any(Compte) && !fin.ElementsAfterSelf().Any(Compte) && milieu.All(e => e.Name == W + "p");
             var rien = true;
             var sortie = new List<XElement>();
             // Ce qui precede et ce qui suit la region ne se copie pas, il se deplace : une marque que l'appelant tient (celle d'une region voisine) reste la meme.
@@ -542,6 +543,8 @@ internal static class FusionMaquette
         private readonly XElement? _noeud;
 
         internal bool CommeAspose => _donnees.CommeAspose;
+
+        internal bool EstRacine => _noeud is null;
 
         private Contexte(DonneesFusion donnees, Dictionary<string, string> simples, XElement? noeud)
             => (_donnees, _simples, _noeud) = (donnees, simples, noeud);

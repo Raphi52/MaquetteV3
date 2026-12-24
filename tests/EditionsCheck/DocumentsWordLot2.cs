@@ -51,24 +51,28 @@ internal static partial class Programme
     private static void ZonesRepetees()
     {
         static string Champ(string code) => $"<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>MERGEFIELD {code}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>x</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
-        static string Fusion(string corps, params string[] sommes)
+        static string Fusion(string corps, params string[][] etapes)
         {
-            var flux = new XElement("DOCUMENT", new XElement("ETAPE", new XAttribute("LIBELLE", "Chefs"), sommes.Select(s => new XElement("OPERATION", new XAttribute("LIBELLE", "Chef"),
-                new XElement("ULT", new XAttribute("LIBELLE", "texte"), new XAttribute("VALEUR", s))))));
+            var flux = new XElement("DOCUMENT", etapes.Select(e => new XElement("ETAPE", new XAttribute("LIBELLE", "Chefs"), e.Select(s => new XElement("OPERATION", new XAttribute("LIBELLE", "Chef"),
+                new XElement("ULT", new XAttribute("LIBELLE", "texte"), new XAttribute("VALEUR", s)))))));
             var partie = $"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{corps}</w:body></w:document>";
             var fusionnee = XDocument.Parse(Encoding.UTF8.GetString(FusionMaquette.FusionnerPartie(Encoding.UTF8.GetBytes(partie), new DonneesFusion(new Dictionary<string, string>(), flux) { CommeAspose = true })).TrimStart('\uFEFF'));
             return string.Join("|", fusionnee.Descendants(FusionMaquette.W + "p").Select(p => string.Concat(p.Descendants(FusionMaquette.W + "t").Select(t => t.Value))));
         }
         var zone = $"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Champ("Chefs-Chef-texte")}</w:p><w:p>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>";
-        var deux = Fusion(zone, "100 euros", "20 euros");
+        var deux = Fusion(zone, ["100 euros"], ["20 euros"]);
         Exiger(deux == "100 euros||20 euros|", $"fusion Word : une zone qui remplit ses paragraphes se répète par paragraphes entiers, une ligne blanche entre deux sommes ({deux})");
-        var une = Fusion(zone, "100 euros");
+        var interieure = Fusion(zone, ["100 euros", "20 euros"]);
+        Exiger(interieure == "100 euros|20 euros|", $"fusion Word : la zone qu'elle contient se joint, aucune ligne blanche entre deux établissements ({interieure})");
+        var pleine = Fusion($"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}<w:r><w:t>Nom</w:t></w:r></w:p><w:p>{Champ("Chefs-Chef-texte")}{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros", "20 euros"]);
+        Exiger(pleine == "Nom|100 euros|Nom|20 euros", $"fusion Word : la zone contenue qui finit par du texte garde ses paragraphes, chaque dirigeant à sa ligne ({pleine})");
+        var une = Fusion(zone, ["100 euros"]);
         Exiger(une == "100 euros|", $"fusion Word : la même zone, une seule somme ({une})");
         // Le morceau de paragraphe qui precede la zone n'est pas a elle : les occurrences se joignent (recepisse 4448284).
-        var jointe = Fusion($"<w:p><w:r><w:t>Soit </w:t></w:r>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Champ("Chefs-Chef-texte")}</w:p><w:p>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", "100 euros");
+        var jointe = Fusion($"<w:p><w:r><w:t>Soit </w:t></w:r>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Champ("Chefs-Chef-texte")}</w:p><w:p>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros"]);
         Exiger(jointe == "Soit 100 euros|", $"fusion Word : une zone précédée de texte garde ce texte ({jointe})");
         // « Chefs-Chef(tabulation)-texte » : RIG v2 lit le champ « Chefs-Chef », qui n'a pas de valeur ; sans tabulation, la valeur.
-        var coupe = Fusion($"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}<w:r><w:t>[</w:t></w:r>{Champ("Chefs-Chef</w:instrText></w:r><w:r><w:tab/></w:r><w:r><w:instrText>-texte")}<w:r><w:t>]</w:t></w:r>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", "100 euros");
+        var coupe = Fusion($"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}<w:r><w:t>[</w:t></w:r>{Champ("Chefs-Chef</w:instrText></w:r><w:r><w:tab/></w:r><w:r><w:instrText>-texte")}<w:r><w:t>]</w:t></w:r>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros"]);
         Exiger(coupe == "[]", $"fusion Word : le nom d'un champ s'arrête à la première tabulation ({coupe})");
     }
 
