@@ -60,7 +60,7 @@ internal static partial class Programme
                     try { resultat = Lire(d, pdf); }
                     finally { d.Close(0); }
                 }
-                catch (Exception e) when (e is System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or IOException)
+                catch (Exception e) when (e is System.Runtime.InteropServices.COMException or MissingMemberException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or IOException)
                 {
                     Console.WriteLine($"       (Word : {e.Message})");
                     try { _word?.Quit(0); } catch (System.Runtime.InteropServices.COMException) { }
