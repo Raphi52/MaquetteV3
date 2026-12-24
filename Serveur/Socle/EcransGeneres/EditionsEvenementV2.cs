@@ -71,6 +71,10 @@ internal static class EditionsEvenementV2
         /// <summary>PAYS : « FRA » par defaut (le constructeur d'ENTITE, :308) ; ADRBS_PAYS de son adresse quand RIG v2 la lit (un
         /// mandataire, :1643, vide si la colonne l'est).</summary>
         public string Pays { get; init; } = "FRA";
+        /// <summary>Hors de France, d'Andorre et de Monaco (IsPaysEtranger, DemandeEditionPourServices.cs:101-113).</summary>
+        public bool Etranger => Pays is not ("FRA" or "AND" or "MDA" or "");
+        /// <summary>LRAR_ETRANGER_AU_GREFFE_DESACTIVE : le greffe laisse a la file Amitel les recommandes vers l'etranger ; faux par defaut (:337-340).</summary>
+        public bool EtrangerParAmitel { get; init; }
         /// <summary>REFERENCE_DESTINATAIRE (un mandataire : GRRPC_NUMERO_INTERNE, :1647, :2009) ; null : absent, comme le serialiseur de
         /// RIG v2 omet un attribut nul.</summary>
         public string? Reference { get; init; }
@@ -95,7 +99,7 @@ internal static class EditionsEvenementV2
         public Destinataire AvecCode(string code) => new()
         {
             ParDefaut = ParDefaut, Code = code, Valeur = Valeur, Libelle = Libelle, Adresse = Adresse, Email = Email, NomCoffre = NomCoffre, Cle = Cle,
-            Pays = Pays, Reference = Reference, BoiteInterne = BoiteInterne, Libentite = Libentite, ModeleMail = ModeleMail, CodeDepotCoffre = CodeDepotCoffre,
+            Pays = Pays, EtrangerParAmitel = EtrangerParAmitel, Reference = Reference, BoiteInterne = BoiteInterne, Libentite = Libentite, ModeleMail = ModeleMail, CodeDepotCoffre = CodeDepotCoffre,
         };
     }
 
@@ -712,7 +716,19 @@ internal static class EditionsEvenementV2
     internal static bool ImprimeInutile(Edition e)
     {
         var maquette = e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "");
-        return FileAmitel(e.Lot) && ImprimePoste(maquette);
+        return ImprimePoste(maquette) && (FileAmitel(e.Lot) || e.Cible?.Etranger == true);
+    }
+
+    /// <summary>
+    /// LE RECOMMANDE VERS L'ETRANGER PART DU GREFFE (ForcerImpressionGreffeAMIEtranger, DemandeEditionPourServices.cs:336-353, puis _ForcerImpressionGreffeLrarAmi, DemandeEdition.cs:1214-1226 ; le tableau
+    /// des editions l'appelle a l'ouverture, TreeViewDestinataire.cs:1448) : une lettre recommandee ou suivie d'une file « AMI » dont le destinataire est a l'etranger quitte cette file. Son imprime de La Poste
+    /// n'est pas enregistre (:1455-1457, <see cref="ImprimeInutile"/>). RIG_DEV, convocations de creanciers de juillet 2025 a mars 2026 : 100 vers l'etranger, aucune dans une file, aucun imprime sauf un.
+    /// </summary>
+    private static void RendreAuGreffe(Edition e)
+    {
+        if (e.Cible is not { Etranger: true, EtrangerParAmitel: false } || !FileAmitel(e.Lot) || e.Parametres.GetValueOrDefault("MODE_ENVOI") is not ("LRAR" or "LR")) return;
+        e.Lot = null;
+        e.Parametres["LOT"] = "";
     }
 
     internal static bool ImprimePoste(string maquette)
@@ -744,6 +760,7 @@ internal static class EditionsEvenementV2
                 if (cache.Add(cle)) une.Destinataires.AddRange(autres);
                 else une.SansListeDestinataires = true;
                 une.Courriel = d.Email.Length > 0 ? d.Email : null;
+                RendreAuGreffe(une);
                 resultat.Add(une);
             }
         }
@@ -1045,12 +1062,14 @@ internal static class EditionsEvenementV2
             };
             var adresse = idAdr is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : t["Adresse"];
             var boite = idAdr is { } b && await BoiteInterneAsync(geste, b, ct);
+            var pays = t["Pays"].Trim() is { Length: > 0 } py ? py : await PaysAsync(geste, idAdr, ct);
+            var parAmitel = await EtrangerParAmitelAsync(geste, pays, ct);
             if (dedoublonner && liste.Any(e => e.Code == t["Code"] && e.Libelle == libelle && e.Adresse == adresse)) continue;
             Destinataire Un(string code, string cle) => new()
             {
                 Code = code, Valeur = t["Valeur"], Libelle = libelle, Adresse = adresse, BoiteInterne = boite, Email = t["Email"].Trim(),
                 NomCoffre = t["Coffre"].Trim(), Reference = t["Reference"].Trim() is { Length: > 0 } rf ? rf : null, Libentite = t["Libentite"].Trim(),
-                Pays = t["Pays"].Trim() is { Length: > 0 } py ? py : "FRA", Cle = cle,
+                Pays = pays, EtrangerParAmitel = parAmitel, Cle = cle,
             };
             if (t["Code2"] == "PDIR") liste.Add(Un("PDIR", "PDIR_" + t["Cle"]));
             if (t["Code"].Length > 0) liste.Add(Un(t["Code"], t["Cle"]));
@@ -1086,6 +1105,13 @@ internal static class EditionsEvenementV2
     /// PC (PC.instanceDeTravail, :1912-1925) n'y est pas : un champ que les processus de RIG v2 posent en memoire, nul pour une PC lue.
     /// </summary>
     internal static async Task<List<Destinataire>> ListePcAsync(GesteEnCours geste, int idPc, CancellationToken ct)
+    {
+        if (geste.ActeursDePc is not { } gardes) return await LirePcAsync(geste, idPc, ct);
+        if (!gardes.TryGetValue(idPc, out var lus)) gardes[idPc] = lus = await LirePcAsync(geste, idPc, ct);
+        return [.. lus.Select(d => d.Copie())];
+    }
+
+    private static async Task<List<Destinataire>> LirePcAsync(GesteEnCours geste, int idPc, CancellationToken ct)
     {
         var liste = new List<Destinataire>();
         SqlParameter[] Id() => [new("@id", idPc)];
@@ -1480,20 +1506,37 @@ internal static class EditionsEvenementV2
         }
         var resultat = new List<Destinataire>();
         foreach (var (code, valeur, nom, email, adresse, reference) in liste)
+        {
+            var pays = await PaysAsync(geste, adresse, ct);
             resultat.Add(new Destinataire
             {
+                Pays = pays, EtrangerParAmitel = await EtrangerParAmitelAsync(geste, pays, ct),
                 Code = code, Valeur = valeur, Libelle = nom, Email = email, Cle = valeur, Reference = reference.Length > 0 ? reference : null,
                 Adresse = adresse is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : "",
                 BoiteInterne = adresse is { } b && await BoiteInterneAsync(geste, b, ct),
             });
+        }
         return resultat;
     }
 
     /// <summary>IS_BOITE_INTERNE_GREFFE (:1286) : l'adresse a un type special (rcs.Adresse.TypeSpecial). Faux sans la colonne.</summary>
     private static async Task<bool> BoiteInterneAsync(GesteEnCours geste, int idAdresse, CancellationToken ct)
-        => (await RelancesRsurv.ColonnesAsync(geste, "rcs.Adresse", ct)).Contains("TypeSpecial")
+        => geste.BoitesInternes.TryGetValue(idAdresse, out var connue) ? connue : geste.BoitesInternes[idAdresse] = (await RelancesRsurv.ColonnesAsync(geste, "rcs.Adresse", ct)).Contains("TypeSpecial")
            && await RelancesRsurv.Scalaire(geste, "SELECT TypeSpecial FROM rcs.Adresse WHERE Id = @a", ct, new SqlParameter("@a", idAdresse))
                   is string s && s.Trim().Length > 0;
+
+    /// <summary>PAYS d'un destinataire : celui de son adresse (ADRBS_PAYS, DestinatairesEditionsLot2.cs:1284 et suivantes) ; « FRA », le defaut d'ENTITE (:308), sans adresse ni pays.</summary>
+    private static async Task<string> PaysAsync(GesteEnCours geste, int? idAdresse, CancellationToken ct)
+    {
+        if (idAdresse is not { } id) return "FRA";
+        if (geste.PaysDesAdresses.TryGetValue(id, out var connu)) return connu;
+        return geste.PaysDesAdresses[id] = (await RelancesRsurv.ColonnesAsync(geste, "rcs.Adresse", ct)).Contains("Pays")
+            && await RelancesRsurv.Scalaire(geste, "SELECT Pays FROM rcs.Adresse WHERE Id = @a", ct, new SqlParameter("@a", id)) is string s && s.Trim().Length > 0 ? s.Trim() : "FRA";
+    }
+
+    /// <summary>LRAR_ETRANGER_AU_GREFFE_DESACTIVE, lu seulement pour un destinataire a l'etranger.</summary>
+    private static async Task<bool> EtrangerParAmitelAsync(GesteEnCours geste, string pays, CancellationToken ct)
+        => pays is not ("FRA" or "AND" or "MDA") && (await CreationPcV2.ParametreAsync(geste, "LRAR_ETRANGER_AU_GREFFE_DESACTIVE", ct))?.Trim().ToUpperInvariant() is "1" or "TRUE";
 
     // ------------------------------------------------------------------------------------------------ L'ECRITURE
 

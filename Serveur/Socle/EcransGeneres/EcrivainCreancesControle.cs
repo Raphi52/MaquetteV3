@@ -25,6 +25,7 @@ internal static class CreancesExpresso
         var (creance, erreur, _) = await CreancesPcV2.IntegrerAdmissionAsync(geste, t, ct);
         if (creance is null) return (null, null, CreancesPcV2.EchecIntegration(erreur ?? "intégration impossible"));
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", creance.Demande.Id));
+        await CreationV2.DaterValidationAsync(geste, creance.Demande.Id, ct);
         return (creance, CreancesPcV2.Trace(t, creance), null);
     }
 
@@ -39,6 +40,7 @@ internal static class CreancesExpresso
         if (refus is not null) return (null, refus, []);
         if (integree is null) return (null, IssueGeste.Refuser("La contestation n'a pas pu être intégrée : rien n'est enregistré."), []);
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", integree.Demande.Id));
+        await CreationV2.DaterValidationAsync(geste, integree.Demande.Id, ct);
         return (integree, null, []);
     }
 

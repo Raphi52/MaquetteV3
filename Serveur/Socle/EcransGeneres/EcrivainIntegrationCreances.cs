@@ -98,6 +98,7 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
             erreursControle.AddRange(erreurs);
             if (prevu is not null) preparees[id] = prevu;
         }
+        ContestationsCreancesV2.RegrouperDatesManquantes(erreursControle);
         if (erreursControle.Count > 0)
             return IssueGeste.Refuser($"Intégration impossible : {erreursControle.Count} point{(erreursControle.Count > 1 ? "s" : "")} à compléter, en rouge. Rien n'est intégré.",
                 erreursControle.DistinctBy(e => (e.Champ, e.Id, e.Message)).ToList());
@@ -108,8 +109,11 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
         var sautees = new List<string>();
         var admises = new List<(CreancesPcV2.Transitoire T, CreancesPcV2.CreanceIntegree C)>();
         var instances = new List<ContestationsCreancesV2.Integree>();
-        // La convocation du debiteur part une fois pour le lot, avec la premiere contestation integree (EditionCreances.cs:1138-1157).
-        var debiteurConvoque = false;
+        // Un lot par procedure et par nature (RIG v2 integre une procedure a la fois) : la convocation du debiteur part une fois par lot, avec sa premiere contestation
+        // (EditionCreances.cs:1138-1157), et les articles de ses evenements font une seule facture.
+        var lots = new Dictionary<(int Pc, bool Defaut), (CreancesPcV2.Pc Pc, List<ContestationsCreancesV2.Integree> Integrees, List<FacturationV2.ArticleDemande> Articles)>();
+        // Les acteurs de la procedure, lus une fois pour le lot : un lot de 149 contestations les relisait 149 fois, avec leurs 184 creanciers (mesure du 24/12/2026 : 143 s).
+        geste.ActeursDePc = [];
         // Dans l'ordre des identifiants, comme la V2 (OrderBy CRTRA_ID_CRTRA, IntegrationCreances.cs:107).
         foreach (var id in ids)
         {
@@ -117,13 +121,15 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
             if (t.Contestee || t.DefautReponse)
             {
                 if (!preparees.TryGetValue(id, out var prevu)) { sautees.Add($"n° {id} (non contrôlée)"); continue; }
-                var (integree, refus) = await ContestationsCreancesV2.EcrireAsync(geste, prevu, editionDuDebiteur: !debiteurConvoque, ct);
+                if (!lots.TryGetValue((prevu.Pc.Id, prevu.Defaut), out var lot)) lots[(prevu.Pc.Id, prevu.Defaut)] = lot = (prevu.Pc, [], []);
+                var (integree, refus) = await ContestationsCreancesV2.EcrireAsync(geste, prevu, editionDuDebiteur: lot.Integrees.Count == 0, ct, lot.Articles);
                 if (refus is not null) return refus;
                 if (integree is null) continue;
-                if (!prevu.Defaut) debiteurConvoque = true;
+                lot.Integrees.Add(integree);
                 // _CloturerDemandes (OPE_CREANCES_BASE.cs:373-380) : la demande de la creance passe validee, comme l'admission.
                 await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct,
                     new SqlParameter("@id", integree.Demande.Id));
+                await CreationV2.DaterValidationAsync(geste, integree.Demande.Id, ct);
                 instances.Add(integree);
                 traces.Add(integree.Trace);
                 continue;
@@ -132,11 +138,13 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
             var (creance, refusAdmission, natureErreur) = await CreancesPcV2.IntegrerAdmissionAsync(geste, t, ct);
             if (creance is not null)
             {
+                geste.ActeursDePc = []; // la creance admise ajoute son creancier aux acteurs de la procedure
                 // _CloturerDemandes (OPE_CREANCES_BASE.cs:373-380, apres SauveCreancesImportees : OPE_CREANCES_ADMISSION.cs:307-308) : la demande
                 // de la creance passe validee ; sa ligne du rapport general reste ouverte. Mesure sur RIG_DEV le 03/12/2026 : demandes 7024785 et
                 // 7024786, etat V, ligne sans heure de fin ni etat de sortie. « Ajouter une créance » (PROC_ADDCREANCE) ne le fait pas.
                 await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct,
                     new SqlParameter("@id", creance.Demande.Id));
+                await CreationV2.DaterValidationAsync(geste, creance.Demande.Id, ct);
                 integrees.Add($"{nom} (créance n° {creance.NumeroOrdre} de la PC {creance.NumPc})");
                 admises.Add((t, creance));
                 traces.Add(CreancesPcV2.Trace(t, creance));
@@ -151,12 +159,18 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
             }
             else sautees.Add($"{nom} : {refusAdmission}");
         }
-        // La liste des contestations du lot, jointe a la convocation du debiteur (EditionCreances.cs:1172-1208).
-        var contestees = instances.Where(i => i.Mode == "Contestation").ToList();
-        var (listes, sansListe) = contestees.Count == 0 ? (0, null)
-            : await ListeCreancesContestees.PoserAsync(geste, [.. contestees.Select(i => i.Demande.Id)], [.. contestees.Select(i => i.IdInstance)], ct);
         if (traces.Count == 0)
             return IssueGeste.Refuser("Aucune créance intégrée : " + string.Join(" ; ", sautees));
+        // La demande de chaque lot, avec sa facture et la liste des contestations jointe a la convocation du debiteur (EditionCreances.cs:1172-1208).
+        var lotsEcrits = new List<(ContestationsCreancesV2.Lot Lot, int Nombre)>();
+        foreach (var ((_, defaut), lot) in lots)
+        {
+            var (ecrit, refusLot) = await ContestationsCreancesV2.EcrireLotAsync(geste, lot.Pc, defaut, lot.Integrees, lot.Articles, ct);
+            if (refusLot is not null) return refusLot;
+            lotsEcrits.Add((ecrit!, lot.Integrees.Count));
+            traces.Add(new TraceGeste("demande", $"la demande {ecrit!.Demande.Numero} ({ecrit.Nom})", ecrit.Demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                new { Pc = lot.Pc.Numero, Creances = lot.Integrees.Count, ecrit.Listes }));
+        }
         // Les avis d'admission (EditionCreances, OPE_CREANCES_ADMISSION.cs:447-487) : une demande du processus par PC, ses avis et son bordereau
         // dans la file des editions (CreancesPcV2.AvisAsync). Les admissions seulement : la contestation n'a pas d'avis.
         var avis = new List<CreancesPcV2.AvisPoses>();
@@ -194,13 +208,17 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
                        (i.Decision is { } d ? $", décision {d}" : "") + ".";
             if (i.NonRepris.Count > 0) message += $" Non repris : {string.Join(" ; ", i.NonRepris)}.";
         }
-        if (listes > 0) message += $" Avec la liste des contestations jointe à la convocation du débiteur ({contestees.Count} créance{(contestees.Count > 1 ? "s" : "")}).";
-        else if (sansListe is not null) message += $" Non posée : la liste des contestations jointe à la convocation du débiteur. {sansListe}";
+        foreach (var (l, n) in lotsEcrits)
+        {
+            message += $" Demande du lot {l.Demande.Numero} (« {l.Nom} »){(l.Facture.Length > 0 ? " : " + l.Facture : "")}.";
+            if (l.Listes > 0) message += $" Avec la liste des contestations jointe à la convocation du débiteur ({n} créance{(n > 1 ? "s" : "")}).";
+            else if (l.SansListe is not null) message += $" Non posée : la liste des contestations jointe à la convocation du débiteur. {l.SansListe}";
+        }
         if (sautees.Count > 0) message += " Non intégrées par la V3 : " + string.Join(" ; ", sautees);
         // Le tableau des editions apres la validation (ResultatGeste.Editions, EditionsV2.DuGesteAsync ; modele : EcrivainComptesAnnuels).
         return new IssueGeste.Fait(message, [.. traces], [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))])
         {
-            Editions = await EditionsV2.DuGesteAsync(geste, [.. avis.Select(a => a.Demande.Id), .. instances.Select(i => i.Demande.Id)], ct),
+            Editions = await EditionsV2.DuGesteAsync(geste, [.. avis.Select(a => a.Demande.Id), .. lotsEcrits.Select(l => l.Lot.Demande.Id), .. instances.Select(i => i.Demande.Id)], ct),
         };
     }
 }
