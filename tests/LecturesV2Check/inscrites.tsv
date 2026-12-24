@@ -771,7 +771,6 @@ Serveur/Socle/Editions/LettreEnvoiReda.cs	TYPE_DECISION	1	18c16842	lot 25 (plan-
 Serveur/Socle/EcransMain/FichesJuge.cs	VIDIGED_INDEX	1	8247b9dd	lot 25 (plan-9ec7f16d)
 Serveur/Socle/EcransGeneres/TamponCopieConforme.cs	VIDIGED_PARAMETRAGE	1	d8b361ae	lot 25 (plan-9ec7f16d)
 Serveur/Socle/EcransGeneres/TamponCopieConforme.cs	VIDIGED_PARAMETRAGE_COPIE_CONFORME	1	d8b361ae	lot 25 (plan-9ec7f16d)
-Serveur/Socle/Editions/DocumentsRequisition.cs	ACTIVITE	1	ef82601b	lot 5 (plan-30d57fd7)
 Serveur/Socle/Editions/DocumentsRequisition.cs	DEMANDE	1	ef82601b	lot 5 (plan-30d57fd7)
 Serveur/Socle/Editions/DocumentsRequisition.cs	JOURNAL_ANNONCES	1	ef82601b	lot 5 (plan-30d57fd7)
 Serveur/Socle/Editions/FluxEditionsALaDemande.cs	ABREGE_PIECE	1	4985556a	plan-9ec7f16d lot 24

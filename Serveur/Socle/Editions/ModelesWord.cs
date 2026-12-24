@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -65,10 +66,10 @@ internal static class ModelesWord
         "3801_PR_HONO_CONC", "3801_PR_HONO_MAH", "3801_PR_MREMUMA", "3801_PR_PROMA", "3801_PR_REJCON", "3801_PR_SURSIS", "3801_PR_VIERGE", "3801_PTPG_CLOTRJSV",
         "3801_PTPG_LJ", "3801_PTPG_OUV", "3801_PVAUDINT", "3801_PVAUDPC", "3801_PVAUDPROC", "3801_PVAUD_GEN", "3801_PVAUD_JC", "3801_PVCONCI", "3801_PV_CARENCE",
         "3801_RC_NOTIF", "3801_RELFRAIS", "3801_REOUVDEB", "3801_SOLDE_CREDITEUR", "3801_bodacc_crea_40", "5601_JC_NOTIFCC_DEM", "AVISPROCEMO", "G38DBEINJFNOTIF",
-        "G38DBEINJNOTIFPROC", "G38DBEINJREQUETE", "G38DBELETTREHUISS", "G38DBELIQASNOTIFPROC", "G38DBEORDASTR1000", "G38DBEORDASTR3000", "G38DBEORDRET",
+        "G38DBEINJNOTIFPROC", "G38DBEINJREQUETE", "G38DBELETTREHUISS", "G38DBELIQASNOTIFPROC", "G38DBENOTIFASTREINT", "G38DBEORDASTR1000", "G38DBEORDASTR3000", "G38DBEORDRET",
         "G38DBEORDRETDEP", "G38DBEPVNONDEP", "G38DBERENVOI", "G38DBERETROLEPROC", "G38DCAINJFORD", "G38DCANOTIFRETDIV", "G38DCANOTIFRETROLE", "G38DCAORDASTR1000",
         "G38DCAORDASTR1500", "G38DCAORDASTR3000", "G38DCAORDASTR500", "G38DCAORDASTR750", "G38DCAORDRET", "G38DCAORDRETDEP", "G38DCAORDRETNPAI", "G38DCAPVNONDEP",
-        "G38DCARENVOI", "G38DCARETROLE", "G38DCARETROLEPROC", "LOT2_CCREA_PLACET_A4", "LOT2_CORDJRCS_RECL", "LOT2_CORDJRCS_REFU", "LOT2_COURRIER_LIBRE",
+        "G38DCARENVOI", "G38DCARETROLE", "G38DCARETROLEPROC", "LOT2_CCREA_PLACET_A4", "LOT2_CERT_OPP", "LOT2_CORDJRCS_RECL", "LOT2_CORDJRCS_REFU", "LOT2_COURRIER_LIBRE",
         "LOT2_DMDE_PROVISION", "LOT2_IP_2ND_EXECUT", "LOT2_IP_CERT_LTR_NOP", "LOT2_IP_CERT_NON_OPP", "LOT2_IP_ENVOI_EXECUT", "LOT2_IP_NOTIF_ACCEP", "LOT2_IP_OPPO",
         "LOT2_IP_OPPO_POD", "LOT2_IP_OPPO_RENV_EX", "LOT2_IP_PV_OPPO", "LOT2_IP_RECL", "LOT2_IP_REFU", "LOT2_IP_REJET", "LOT2_JCRPGELSOM", "LOT2_JC_AVIS_PROC",
         "LOT2_JC_COMATP_LSE", "LOT2_JC_COMCC_DR", "LOT2_JC_COMCC_PR", "LOT2_JC_COMGAL_L85", "LOT2_JC_COMGAL_LSE", "LOT2_JC_COMPART_LSE", "LOT2_JC_COM_CADUCITE",
@@ -103,6 +104,11 @@ internal static class ModelesWord
             simples.TryAdd(reference, Marque(reference));
             simples.TryAdd("--" + reference, Marque(reference));
         }
+        // Les references du dossier, hors de toute region : LOT2_CERT_OPP, « Nos réf : --NumGestion / --Denomination ». Regle lue sur les documents de RIG v2 (4446667, 4448376), pas dans
+        // sa source : le commit 864dbb720 ne la porte pas encore.
+        var dossier = flux.SelectSingleNode("/DOCUMENT/ETAPE[@LIBELLE='Info sur le Dossier RCS']/OPERATION[@LIBELLE='Info sur le Dossier RCS']");
+        foreach (var (champ, ult) in new[] { ("--NumGestion", "Num gestion"), ("--Denomination", "Denomination") })
+            if (dossier?.SelectSingleNode($"ULT[@LIBELLE='{ult}']/@VALEUR")?.Value is { } valeur) simples.TryAdd(champ, WebUtility.UrlDecode(valeur));
         var donnees = new DonneesFusion(simples, XElement.Parse(flux.DocumentElement!.OuterXml)) { CommeAspose = true };
         return Poser(FusionMaquette.Fusionner(maquette, donnees), elements);
     }

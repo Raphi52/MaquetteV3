@@ -30,7 +30,7 @@ internal static partial class Programme
     private static async Task<ILookup<(string Code, string Processus), int>> TirerEditionsAsync(SqlConnection v2)
     {
         await using var cmd = new SqlCommand("""
-            SELECT x.Code, x.Processus, x.Id, CONVERT(bit, CASE WHEN g.GDRG_NOM_FICHIER LIKE '%.v[0-9]%.doc%' THEN 1 ELSE 0 END), ISNULL((SELECT TOP (1) m.MQTT_USE_DOCX FROM dbo.MAQUETTE AS m WHERE m.MQTT_CODE_MAQUETTE = x.Code), 0) FROM (SELECT d.DMNED_ID_DMNED AS Id, d.DMNED_CODE_MAQUETTE AS Code, d.DMNED_CODE_PROCESSUS AS Processus, d.DMNED_NUM_DOCUMENT_FLUX AS Flux, d.DMNED_NUM_DOCUMENT_EDITION AS Document,
+            SELECT x.Code, x.Processus, x.Id, ISNULL(g.GDRG_NOM_FICHIER, ''), ISNULL(g.GDRG_DATE_ARCHIVAGE, '19000101'), ISNULL((SELECT TOP (1) m.MQTT_USE_DOCX FROM dbo.MAQUETTE AS m WHERE m.MQTT_CODE_MAQUETTE = x.Code), 0) FROM (SELECT d.DMNED_ID_DMNED AS Id, d.DMNED_CODE_MAQUETTE AS Code, d.DMNED_CODE_PROCESSUS AS Processus, d.DMNED_NUM_DOCUMENT_FLUX AS Flux, d.DMNED_NUM_DOCUMENT_EDITION AS Document,
                     ROW_NUMBER() OVER (PARTITION BY d.DMNED_CODE_MAQUETTE, d.DMNED_CODE_PROCESSUS ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), d.DMNED_ID_DMNED))) AS Rang
                 FROM dbo.DEMANDE_EDITION AS d WHERE d.DMNED_DATE_CREATION >= @depuis AND d.DMNED_ID_DMNED <= @x AND (d.DMNED_CODE_PROCESSUS LIKE 'ED%' OR d.DMNED_CODE_PROCESSUS IN ('SURV_DCA', 'SURV_DBE', 'MODI', 'CDAS_LOT2', 'ALL_INSCRIPTIONS_LOT2', 'ARECLAREJ_LOT2', 'ARECLARET_LOT2', 'DIVERGENCE_LOT2', 'SURVEILLANCES'))
                 AND d.DMNED_NUM_DOCUMENT_FLUX IS NOT NULL AND d.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL) AS x
@@ -43,9 +43,10 @@ internal static partial class Programme
         cmd.Parameters.AddWithValue("@x", DerniereEditionSure);
         // RIG v2 imprime ses versions Word depuis le 28/08/2026 : sans ce jour, un modele tres demande n'en aurait aucune parmi ses 400 premieres.
         cmd.Parameters.AddWithValue("@depuis", Argument("--word") is not null ? new DateTime(2026, 8, 28) : new DateTime(2025, 1, 1));
+        var versions = await VersionsWordAsync(v2);
         var tirees = new List<((string, string) Modele, int Id, bool DuJour)>();
         await using var r = await cmd.ExecuteReaderAsync();
-        while (await r.ReadAsync()) tirees.Add(((r.GetString(0).Trim().ToUpperInvariant(), r.GetString(1).Trim()), r.GetInt32(2), r.GetBoolean(3) == r.GetBoolean(4)));
+        while (await r.ReadAsync()) tirees.Add(((r.GetString(0).Trim().ToUpperInvariant(), r.GetString(1).Trim()), r.GetInt32(2), EstVersionWord(r.GetString(3), r.GetDateTime(4), versions) == r.GetBoolean(5)));
         // Un modele a deux versions, .html et Word : seuls comptent les documents de celle que RIG v2 imprime aujourd'hui (MQTT_USE_DOCX), s'il en a deja fait.
         return tirees.GroupBy(t => t.Modele).SelectMany(g => Argument("--word") is not null || g.Any(t => t.DuJour) ? g.Where(t => t.DuJour) : g).ToLookup(t => t.Modele, t => t.Id);
     }

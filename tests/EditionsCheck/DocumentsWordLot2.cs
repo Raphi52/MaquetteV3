@@ -12,10 +12,37 @@ internal static partial class Programme
     /// <summary>Le document de RIG v2 vient-il de la version Word du modele ?</summary>
     private static async Task<bool> EstVersionWordAsync(SqlConnection v2, string numero)
     {
-        await using var cmd = new SqlCommand("SELECT ISNULL(GDRG_NOM_FICHIER, '') FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT = @n", v2);
-        cmd.Parameters.AddWithValue("@n", numero);
-        return Regex.IsMatch(await cmd.ExecuteScalarAsync() as string ?? "", @"\.v\d+\.docx?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var (nom, le) = ("", DateTime.MinValue);
+        await using (var cmd = new SqlCommand("SELECT ISNULL(GDRG_NOM_FICHIER, ''), GDRG_DATE_ARCHIVAGE FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT = @n", v2))
+        {
+            cmd.Parameters.AddWithValue("@n", numero);
+            await using var r = await cmd.ExecuteReaderAsync();
+            if (await r.ReadAsync()) (nom, le) = (r.GetString(0), r.IsDBNull(1) ? DateTime.MinValue : r.GetDateTime(1));
+        }
+        return EstVersionWord(nom, le, await VersionsWordAsync(v2));
     }
+
+    private static Dictionary<string, DateTime>? _versionsWord;
+
+    /// <summary>Le nom de chaque version Word en service dans RIG v2, et le jour ou elle y est entree.</summary>
+    private static async Task<IReadOnlyDictionary<string, DateTime>> VersionsWordAsync(SqlConnection v2)
+    {
+        if (_versionsWord is not null) return _versionsWord;
+        var versions = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        await using var cmd = new SqlCommand("""
+            SELECT g.GDRG_NOM_FICHIER, g.GDRG_DATE_ARCHIVAGE FROM dbo.MAQUETTE AS m INNER LOOP JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT_DOCX
+            WHERE m.MQTT_USE_DOCX = 1 AND g.GDRG_NOM_FICHIER IS NOT NULL AND g.GDRG_DATE_ARCHIVAGE IS NOT NULL
+            """, v2);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync()) versions[r.GetString(0).Trim()] = r.GetDateTime(1);
+        return _versionsWord = versions;
+    }
+
+    /// <summary>Le document porte le nom de sa maquette Word : « maquetteOri(CODE).v2.doc », ou, d'une maquette reprise a la main, « LOT2_CERT_OPP.doc » pour « LOT2_CERT_OPP.docx » ; de celle-ci,
+    /// seuls comptent les documents faits depuis sa mise en service, les autres viennent d'une version que RIG_DEV n'a plus.</summary>
+    private static bool EstVersionWord(string nom, DateTime le, IReadOnlyDictionary<string, DateTime> versions)
+        => Regex.IsMatch(nom, @"\.v\d+\.docx?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+           || versions.TryGetValue(Path.ChangeExtension(nom.Trim(), ".docx"), out var depuis) && le >= depuis;
 
     /// <summary>La mise en page d'un document, lue par Word. Une ligne : page, hauteur du paragraphe sur la page (points), texte.</summary>
     private sealed record MiseEnPage(int Pages, string[] Tableaux, string[] Images, (int Page, double Hauteur, string Texte)[] Lignes)

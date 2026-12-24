@@ -159,7 +159,9 @@ internal static class FusionMaquette
             }
             if (!champ.Separe)
             {
-                foreach (var t in course.Elements(W + "instrText")) champ.Code.Append(t.Value);
+                // Une tabulation dans le code finit le nom du champ : « Partieintervenant-Partie(tabulations)-civilité » est, pour RIG v2, un champ « Partieintervenant-Partie » sans donnee
+                // (G38DBENOTIFASTREINT, 4447620) ; oubliee, la V3 recollait les deux morceaux et imprimait le dirigeant.
+                foreach (var t in course.Elements().Where(e => e.Name == W + "instrText" || e.Name == W + "tab")) champ.Code.Append(t.Name == W + "tab" ? "\t" : t.Value);
                 champ.Siennes.Add(course);
                 aRetirer.Add(course);
             }
