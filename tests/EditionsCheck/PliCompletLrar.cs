@@ -22,7 +22,7 @@ internal static partial class Programme
             var facture = new Edition { Impression = true, TypeGeneration = "RIG_LOT_UN" };
             facture.Colonnes["DMNED_CODE_MAQUETTE"] = Facture.Maquette;
             var x = new Intercalage(new(new(1, Guid.NewGuid(), "pdf", "Test", ""), null, "NORMAL", "NORMAL", null,
-                true, false, new("TEST", false, facture), null, null, new Dictionary<string, DateTime>(), DateTime.Today, true), null);
+                true, false, new("TEST", false, facture), null, null, new Dictionary<(string Genre, string Valeur), DateTime>(), DateTime.Today, true), null);
             var ordre = Ordonner([lettre], [new('D', "D", "", "", true)], new(), x);
             Exiger(ordre.Count == 3 && ordre[0] == lettre && x.Ged.ContainsKey(ordre[1]) && ordre[2] == facture
                 && ordre.All(e => Equals(e.Colonnes.GetValueOrDefault("DMNED_MODE_ENVOI"), mode))
@@ -155,7 +155,7 @@ internal static partial class Programme
             facture.Colonnes["DMNED_CODE_MAQUETTE"] = Facture.Maquette;
             facture.Colonnes["DMNED_CODE_PROCESSUS"] = "FACT";
             var x = new Intercalage(new(piece, "COPIE_CONFORME", "NORMAL", "NORMAL", null, true, false,
-                new(origine, false, facture), null, null, new Dictionary<string, DateTime>(), e.Creation, true), null);
+                new(origine, false, facture), null, null, new Dictionary<(string Genre, string Valeur), DateTime>(), e.Creation, true), null);
             var lettre = modele.Copie();
             var ordre = await ComposerAsync(geste, [lettre], [new('D', lettre.Cible!.Valeur, "", "", true)], new(), x, default);
             var ids = await DeposerEditionsAsync(geste, e.IdDemande.Value, demande, numeros, ordre, x, default);
