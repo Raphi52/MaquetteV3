@@ -130,6 +130,10 @@ internal static class BancPieces
         INSERT INTO v2.CODE_MODELE_DOC VALUES ('VDAS1', 'Déclaration au VDAS', 1), ('ORD', 'Modèle ordinaire', 0);
         INSERT INTO v2.INFO_DESTINATAIRE VALUES (1, 'INSEE');
         INSERT INTO v2.LIGNE_EDITION VALUES (300, 103, 1, 'VDAS1', '20260111', @g), (301, 103, NULL, 'MOF_PC', '20260110', NULL);
+        -- Un courrier vide de la V3 : sa ligne ET sa demande d'edition (204), une seule piece attendue (lot 24 du plan-9ec7f16d).
+        INSERT INTO v2.LIGNE_EDITION VALUES (302, 104, NULL, 'ECOURRIER_1_IMP', '20260113', NULL);
+        ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_MAQUETTE varchar(40) NULL;
+        EXEC (N'UPDATE v2.DEMANDE_EDITION SET DMNED_CODE_MAQUETTE = ''ECOURRIER_1_IMP'' WHERE DMNED_ID_DMNED = 204');
 
         SET IDENTITY_INSERT rec.Inscription ON;
         INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion) VALUES

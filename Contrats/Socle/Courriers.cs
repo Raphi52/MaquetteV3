@@ -57,6 +57,10 @@ public static class RoutesCourriers
     /// <summary>Le code du courrier divers d'un dossier RCS : le parametre d'edition COURRIER_DIV de PROC_COURRIER.</summary>
     public const string CodeCourrierDiversRcs = "COURRIER_DIV";
 
+    /// <summary>Le « Courrier vide » d'un dossier RCS (processus COURRIER de RIG v2, edition ECOURRIER_1) : l'en-tete, l'adresse du dossier, ses references, la formule et le sceau ; l'agent en ecrit
+    /// le corps dans Word.</summary>
+    public const string CodeCourrierVide = "ECOURRIER_1_IMP";
+
     /// <summary>Les entites dont la V3 ecrit les courriers (<see cref="DemandeCourrier.Entite"/>) : les codes d'entite source de RIG v2.</summary>
     public const string EntiteInstance = "INSTANCE", EntiteProcedureCollective = "PROC_COLL", EntiteDossierRcs = "DOSSIER_RCS";
 

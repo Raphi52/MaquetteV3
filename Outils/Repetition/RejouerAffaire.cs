@@ -1,0 +1,138 @@
+using System.Globalization;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+
+namespace RigV3.Repetition;
+
+/// <summary>
+/// REJOUER UNE VRAIE MODIFICATION D'AFFAIRE (MJUD) DANS LA V3 et comparer (lot 33 du plan-9ec7f16d, 24/12/2026).
+/// CE QUE RIG v2 GARDE DU GESTE : la demande, et ce qu'elle nomme -- la decision ajoutee (2W), l'evenement ajoute (2V), les articles, les editions. Il ne garde ni l'ancienne valeur d'un champ,
+/// ni la trace d'une partie corrigee. L'outil rejoue donc ce que la demande nomme ; quand elle ne nomme rien, il corrige la note de l'affaire (alteree d'abord dans la V3, puis ressaisie telle que
+/// RIG v2 l'a laissee) : la demande et l'instance ecrites par toute modification se comparent, pas le champ que l'agent a touche ce jour-la.
+/// L'AVANT : la decision et l'evenement de la demande sont mis de cote (rattaches a une autre instance), les demandes en cours de l'instance fermees.
+/// </summary>
+internal static partial class RejouerFormalite
+{
+    /// <summary>Rend 0 sans ecart, 4 avec, 1 si la V3 refuse, 2 pour une demande ou un jeu inutilisable.</summary>
+    internal static async Task<int> AffaireAsync(int idDemande, string adresse, string fichier, TextWriter sortie, string? source)
+    {
+        if (await OuvrirJeuAsync(fichier, sortie, source ?? CopieDuJeu(fichier)) is not { } jeu) return 2;
+        await using var v2 = jeu.V2;
+        await using var v3 = jeu.V3;
+        var d = (await LireAsync(v2, "SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND = @d AND DMND_CODE_PROSS = 'MJUD' AND DMND_ETAT_DEMANDE = 'V'", ("@d", idDemande))).SingleOrDefault();
+        if (d is null) { sortie.WriteLine($"Refuse : {idDemande} n'est pas une modification d'affaire validee de la copie."); return 2; }
+        return await ModifierInstanceAsync(jeu, d, adresse, sortie);
+    }
+
+    /// <summary>Une date que la demande a posee : autant de jours avant (ou apres) aujourd'hui qu'elle l'etait de la validation de RIG v2.</summary>
+    private static string Decalee(object? date, DateTime jour) => date is DateTime x ? (DateTime.Today + (x.Date - jour)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
+
+    /// <summary>Le geste « Enregistrer » de la fiche de l'instance (PROC_MJUD), pour une demande MJUD, ou MPC ouverte sur une instance : la fiche de la V3 est la meme.</summary>
+    private static async Task<int> ModifierInstanceAsync(Jeu jeu, Dictionary<string, object?> d, string adresse, TextWriter sortie)
+    {
+        var (v2, v3, code, idDemande) = (jeu.V2, jeu.V3, T(d, "DMND_CODE_PROSS"), T(d, "DMND_ID_DMND"));
+        var jour = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date;
+        async Task<int?> Lie(string sequenceur) => (await LireAsync(v2, "SELECT TRY_CONVERT(int, DSSDM_VALEUR_SEQUENCEUR) AS i FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d AND DSSDM_CODE_SEQUENCEUR = @c", ("@d", d["DMND_ID_DMND"]), ("@c", sequenceur))).FirstOrDefault()?["i"] as int?;
+        var instance = await Lie("2J");
+        var i = instance is null ? null : (await LireAsync(v2, "SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN = @i", ("@i", instance))).SingleOrDefault();
+        if (i is null) { sortie.WriteLine($"{code} {idDemande} : son instance n'est plus dans RIG_DEV."); return 2; }
+
+        var valeurs = new Dictionary<string, string>(StringComparer.Ordinal);
+        void Saisir(string etape, string champ, string valeur) { if (valeur.Length > 0) valeurs[GesteEcran.Cle(etape, champ)] = valeur; }
+        var gestes = new List<string>();
+        // La decision ajoutee.
+        var decision = await Lie("2W") is { } idDecision ? (await LireAsync(v2, "SELECT x.*, j.JUG_ABREGE FROM dbo.DECISION_JUDICIAIRE AS x LEFT JOIN dbo.JUGE AS j ON j.JUG_ID_JUG = x.DCJDC_ID_JUG WHERE x.DCJDC_ID_DCJDC = @j", ("@j", idDecision))).SingleOrDefault() : null;
+        if (decision is not null)
+        {
+            await ExecuterSqlAsync(v3, "UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_INSTN = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_INSTN <> @i ORDER BY INSTN_ID_INSTN) WHERE DCJDC_ID_DCJDC = @j; UPDATE v2.JUGE SET JUG_ACTIF = 1 WHERE JUG_ID_JUG = @u",
+                ("@i", instance), ("@j", decision["DCJDC_ID_DCJDC"]), ("@u", decision["DCJDC_ID_JUG"]));
+            Saisir("Décision judiciaire", "Type de décision", T(decision, "DCJDC_TYPE_DECISION"));
+            Saisir("Décision judiciaire", "Date prévue", Decalee(decision["DCJDC_DATE_PREVUE"], jour));
+            Saisir("Décision judiciaire", "Juge", T(decision, "JUG_ABREGE"));
+            gestes.Add($"decision {T(decision, "DCJDC_TYPE_DECISION")}");
+        }
+        // L'evenement ajoute, celui de la demande ou celui de son depot.
+        var depot = await Lie("2D") is { } idDepot ? (await LireAsync(v2, "SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_ID_DPTPC = @p", ("@p", idDepot))).SingleOrDefault() : null;
+        var evenement = (await Lie("2V") ?? depot?["DPTPC_ID_EVNPR"] as int?) is { } idEvenement ? (await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ("@e", idEvenement))).SingleOrDefault() : null;
+        if (evenement is not null)
+        {
+            await ExecuterSqlAsync(v3, "UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_ID_INSTN = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_INSTN <> @i ORDER BY INSTN_ID_INSTN) WHERE EVNPR_ID_EVNPR = @e", ("@i", instance), ("@e", evenement["EVNPR_ID_EVNPR"]));
+            Saisir("Événements", "Code évènement de procédure", T(evenement, "EVNPR_CODE_EVE_PRO"));
+            Saisir("Événements", "Date", Decalee(evenement["EVNPR_DATE"], jour));
+            Saisir("Événements", "Auteur", T(evenement, "EVNPR_AUTEUR"));
+            Saisir("Événements", "Texte", T(evenement, "EVNPR_TEXTE"));
+            gestes.Add($"evenement {T(evenement, "EVNPR_CODE_EVE_PRO")}{(depot is null ? "" : $" et son depot {T(depot, "DPTPC_CATEGORIE_DEPOT")}")}");
+        }
+        // Les articles, au code de la periode d'aujourd'hui ; un article compose par un titre vient avec lui.
+        var articles = await LireAsync(v2, "SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_ID_ARTUT", ("@n", d["DMND_NUM_DEMANDE"]));
+        if (articles.Count > 0)
+        {
+            Saisir("Facturation", "Articles", string.Join("\n", articles.Where(a => a["ARTUT_ID_TITRE_LIE"] is null or 0).Select(a =>
+                (T(a, "ARTUT_CODE_ARTICLE") is ['2', '4', '-', .. var suite] ? "26-" + suite : T(a, "ARTUT_CODE_ARTICLE")) + $" x {T(a, "ARTUT_QUANTITE")}" + (T(a, "ARTUT_COMMENTAIRE") is { Length: > 0 } c ? $" · commentaire : {c}" : ""))));
+            var facture = (await LireAsync(v2, "SELECT FACTU_ID_CLIEN FROM dbo.FACTURE WHERE FACTU_NUM_DEMANDE = @n", ("@n", d["DMND_NUM_DEMANDE"]))).FirstOrDefault();
+            Saisir("Facturation", "Client à facturer", await ClientDuJeuAsync(v3, facture?["FACTU_ID_CLIEN"], sortie));
+            gestes.Add($"facture de {articles.Count} article(s)");
+        }
+        if (gestes.Count == 0)
+        {
+            // La note ne se modifie que sur ces types d'instance (InstanceLue.Modifiables) ; la date de saisine, sur tous.
+            var note = T(i, "INSTN_TYPE_INSTANCE") is "07" or "08" or "09" or "JC";
+            await ExecuterSqlAsync(v3, note ? "UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = 'rejeu' WHERE INSTN_ID_INSTN = @i"
+                : "UPDATE v2.INSTANCE SET INSTN_DATE_SAISINE_GREFFE = DATEADD(day, -1, INSTN_DATE_SAISINE_GREFFE) WHERE INSTN_ID_INSTN = @i", ("@i", instance));
+            if (note) valeurs[GesteEcran.Cle("Instance", "Note sur l'affaire")] = T(i, "INSTN_NOTE_AUDIENCE");
+            else valeurs[GesteEcran.Cle("Instance", "Saisine tribunal")] = Convert.ToDateTime(i["INSTN_DATE_SAISINE_GREFFE"], CultureInfo.InvariantCulture).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            gestes.Add($"rien de nomme par la demande : {(note ? "la note de l'affaire" : "la date de saisine")} est ressaisie");
+        }
+        await ExecuterSqlAsync(v3, """
+            UPDATE v2.DEMANDE SET DMND_EN_COURS = 0, DMND_ETAT_DEMANDE = CASE WHEN DMND_ETAT_DEMANDE IN ('W', 'I', 'N') THEN 'V' ELSE DMND_ETAT_DEMANDE END
+            WHERE DMND_ID_DMND IN (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), @i))
+            """, ("@i", instance));
+        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) AS d, (SELECT MAX(EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE) AS e, (SELECT MAX(DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE) AS j, (SELECT MAX(DPTPC_ID_DPTPC) FROM v2.DEPOT_PC) AS p")).Single();
+
+        using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
+        http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
+        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_MJUD"), new GesteEcran(TypeGeste.Enregistrer, [instance!.Value.ToString(CultureInfo.InvariantCulture)], valeurs), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var texte = System.Text.RegularExpressions.Regex.Unescape(await reponse.Content.ReadAsStringAsync());
+        sortie.WriteLine($"{code} {idDemande} (instance {T(i, "INSTN_NUM_ROLE")}, {string.Join(" + ", gestes)}, validee le {jour:dd/MM/yyyy}) : {(int)reponse.StatusCode}");
+        sortie.WriteLine("  " + (texte.Length > 700 ? texte[..700] + "…" : texte));
+        var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS IN ('MJUD', 'MPC') ORDER BY DMND_ID_DMND", ("@n", borne["d"]))).SingleOrDefault();
+        if (!reponse.IsSuccessStatusCode) { sortie.WriteLine($"  {code} {idDemande} : REFUSEE par la V3"); return 1; }
+        if (neuve is null) { sortie.WriteLine("  ECART DEMANDE : 1 ligne(s) en V2, 0 en V3"); sortie.WriteLine($"  {code} {idDemande} : 1 ecart(s)"); return 4; }
+
+        var ecarts = await ComparerTablesAsync(v2, v3, d, neuve,
+        [
+            Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
+            Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d" },
+            Meme("ARRIVEE", "ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "ARRV_ID_ARRV"),
+            Meme("FACTURE", "FACTU_NUM_DEMANDE = @n", "FACTU_NUMERO_FACTURE"),
+            Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "CASE WHEN ARTUT_CODE_ARTICLE LIKE '__-%' THEN SUBSTRING(ARTUT_CODE_ARTICLE, 4, 20) ELSE ARTUT_CODE_ARTICLE END, ARTUT_ID_ARTUT"),
+        ], jour, sortie);
+        if (decision is not null)
+        {
+            // Ce que la redaction, la signature et la diffusion ecrivent ensuite.
+            foreach (var c in decision.Keys.Where(c => c.Contains("ETAT", StringComparison.Ordinal) || c is "DCJDC_DATE" or "DCJDC_NUM_REPERTOIRE" or "JUG_ABREGE" || c.Contains("COPIE", StringComparison.Ordinal) || c.Contains("DATE_MAJ", StringComparison.Ordinal)).ToList()) decision.Remove(c);
+            var neuves = await LireAsync(v3, "SELECT * FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC > @j", ("@j", borne["j"]));
+            foreach (var x in neuves.Append(decision)) if (x["DCJDC_DATE_PREVUE"] is DateTime p) x["DCJDC_DATE_PREVUE"] = $"JOUR{(p.Date - (x == decision ? jour : DateTime.Today)).Days:+0;-0;+0}";
+            ecarts += await ComparerLignesAsync(v2, v3, jour, "DECISION_JUDICIAIRE", [decision], neuves, sortie);
+        }
+        if (evenement is not null) ecarts += await ComparerEvenementAsync(v2, v3, evenement, depot, borne, jour, sortie);
+        ecarts += await ComparerEditionsAsync(v2, v3, d, neuve, jour, sortie, ApresLaSignature);
+        sortie.WriteLine($"  {code} {idDemande} : {ecarts} ecart(s)");
+        return ecarts == 0 ? 0 : 4;
+    }
+
+    /// <summary>L'evenement ajoute et son depot : la ligne du meme code nee du rejeu.</summary>
+    private static async Task<int> ComparerEvenementAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> evenement, Dictionary<string, object?>? depot, Dictionary<string, object?> borne, DateTime jour, TextWriter sortie)
+    {
+        var neufs = await LireAsync(v3, "SELECT * FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR > @e AND EVNPR_SURVENU = 1 AND EVNPR_CODE_EVE_PRO = @c", ("@e", borne["e"]), ("@c", evenement["EVNPR_CODE_EVE_PRO"]));
+        foreach (var c in ApresIntegration) evenement.Remove(c);
+        foreach (var x in neufs.Append(evenement)) if (x["EVNPR_DATE"] is DateTime p) x["EVNPR_DATE"] = $"JOUR{(p.Date - (x == evenement ? jour : DateTime.Today)).Days:+0;-0;+0}";
+        var ecarts = await ComparerLignesAsync(v2, v3, jour, "EVENEMENT_PROCEDURE", [evenement], neufs, sortie);
+        if (depot is null) return ecarts;
+        var depots = await LireAsync(v3, "SELECT * FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC > @p", ("@p", borne["p"]));
+        foreach (var x in depots.Append(depot)) if (x["DPTPC_DATE"] is DateTime p) x["DPTPC_DATE"] = $"JOUR{(p.Date - (x == depot ? jour : DateTime.Today)).Days:+0;-0;+0}";
+        return ecarts + await ComparerLignesAsync(v2, v3, jour, "DEPOT_PC", [depot], depots, sortie);
+    }
+}

@@ -209,11 +209,11 @@ public static class RepriseDroits
         var comptes = Table(("IdV2", typeof(int)), ("CompteWindows", typeof(string)), ("Nom", typeof(string)), ("Prenom", typeof(string)),
             ("Abrege", typeof(string)), ("Civilite", typeof(string)), ("CodeGreffe", typeof(string)), ("IdService", typeof(int)),
             ("Desactive", typeof(bool)), ("EstAmitel", typeof(bool)), ("EstAdministrateur", typeof(bool)), ("EstAssistance", typeof(bool)),
-            ("DateCreation", typeof(DateTime)));
+            ("DateCreation", typeof(DateTime)), ("Initiales", typeof(string)));
         foreach (var u in v2.Utilisateurs)
             comptes.Rows.Add(u.Id, u.Login, u.Nom, u.Prenom, u.Abrege, u.Civilite, (object?)u.CodeGreffe ?? DBNull.Value,
                 u.IdService is { } ids && servicesV3.TryGetValue(ids, out var idV3) ? idV3 : DBNull.Value,
-                u.Desactive, u.EstAmitel, u.EstAdministrateur, u.EstAssistance, (object?)u.DateCreation ?? DBNull.Value);
+                u.Desactive, u.EstAmitel, u.EstAdministrateur, u.EstAssistance, (object?)u.DateCreation ?? DBNull.Value, (object?)u.Initiales ?? DBNull.Value);
         await Copier(cn, tx, "soc.Compte", comptes, ct);
         var comptesV3 = await Correspondance(cn, tx, "soc.Compte", ct);
 
@@ -327,7 +327,7 @@ public sealed class DonneesV2
     public sealed record Service(int Id, string? CodeDirection, string CodeGreffe, string Abrege, string? Nom,
                                  bool DistributionSpecifique, bool DistributionAuto, DateTime? HeureDistribution);
     public sealed record Utilisateur(int Id, int? IdService, string? CodeGreffe, string Abrege, string Civilite, string Login,
-                                     string Nom, string Prenom, bool Desactive, DateTime? DateCreation, bool EstAmitel, bool EstAdministrateur, bool EstAssistance);
+                                     string Nom, string Prenom, bool Desactive, DateTime? DateCreation, bool EstAmitel, bool EstAdministrateur, bool EstAssistance, string? Initiales);
     public sealed record Role(string Nom, string Libelle, bool ReserveAmitel, bool ReserveAdministrateur);
     public sealed record Fonction(string Code, string Type, string Libelle, int? Domaine, bool ReserveAmitel, bool ReserveAdministrateur, string? CategorieGed);
     public sealed record Categorie(int Id, string Reference, int Niveau, int? IdDomaine, int? IdActivite);
@@ -411,9 +411,9 @@ public sealed class DonneesV2
             // Sans UTLST_PASSWORD : la colonne n'est ni lue ni copiee (SOC-001 CA08).
             Utilisateurs = await Lire($"""
                 SELECT UTLST_ID_UTLST, UTLST_ID_SRVC, UTLST_CODE_GREFFE, UTLST_ABREGE, UTLST_CIVILITE, UTLST_LOGIN, UTLST_NOM, UTLST_PRENOM,
-                       UTLST_DESACTIVE, UTLST_DATE_CREATION, UTLST_ISAMITEL, UTLST_ISADMIN, UTLST_IS_HOTLINE FROM {b}UTILISATEUR{Filtre("UTLST_ID_UTLST")};
+                       UTLST_DESACTIVE, UTLST_DATE_CREATION, UTLST_ISAMITEL, UTLST_ISADMIN, UTLST_IS_HOTLINE, UTLST_INITIALES FROM {b}UTILISATEUR{Filtre("UTLST_ID_UTLST")};
                 """, l => new Utilisateur(l.GetInt32(0), Int(l, 1), Str(l, 2), l.GetString(3), l.GetString(4), l.GetString(5), l.GetString(6),
-                    l.GetString(7), l.GetBoolean(8), l.IsDBNull(9) ? null : l.GetDateTime(9), l.GetBoolean(10), l.GetBoolean(11), l.GetBoolean(12))),
+                    l.GetString(7), l.GetBoolean(8), l.IsDBNull(9) ? null : l.GetDateTime(9), l.GetBoolean(10), l.GetBoolean(11), l.GetBoolean(12), Str(l, 13))),
             Roles = await Lire($"SELECT HROLE_NOM_ROLE, HROLE_LIBELLE, HROLE_ONLYAMITEL, HROLE_ONLYADMIN FROM {b}HABILIT_ROLE_USER;",
                 l => new Role(l.GetString(0), l.GetString(1), l.GetBoolean(2), l.GetBoolean(3))),
             Fonctions = await Lire($"""

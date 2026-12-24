@@ -1,0 +1,380 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml;
+using Microsoft.Data.SqlClient;
+
+namespace RigV3.Serveur.Socle.Editions;
+
+/// <summary>
+/// LES DONNEES DES EDITIONS A LA DEMANDE (lot 24 du plan-9ec7f16d, 23/12/2026), extraites de la base V3 : les registres du RCS (REGR), le certificat de parution au BODACC, sa lettre
+/// d'envoi et sa liste (BODCP, LBODCP), les listes de retour du casier judiciaire (TRCJNRET). Modeles « lot 1 » du greffe (<see cref="ModelesLotUn"/>).
+/// Les champs de RIG v2 : la definition des processus VB6 (LCHRORC, PDAS, ABODCP, EFORMA1 ; `RigV3.Repetition modele-processus`) et leurs ULT (VB6\Bin Ult), ou le greffon C# qui ecrit le
+/// fichier « .mot » (EdiMetier\EdiBodacc\BodaccEdiEntrant.cs, EdiCasierJudiciaire\CasierJudiciaireEdiEntrant.cs). Ne sont ecrits que les champs que les modeles impriment.
+/// CE QUE L'EDITION COUVRE est dans ses parametres (DMNED_PARAMETRE_GENERATION), pas dans SELECTION et ELEMENT_ID, que la V3 ne reprend pas : REGISTRE (REGISTRE_AUTHENTIQUE), DU et AU
+/// (jours inclus) ou DU_NUMERO et AU_NUMERO, BODACC, CASIERS.
+/// </summary>
+internal static partial class FluxEditionsRcs
+{
+    /// <summary>Les parametres d'une edition a la demande.</summary>
+    internal const string ParamRegistre = "REGISTRE", ParamDu = "DU", ParamAu = "AU", ParamDuNumero = "DU_NUMERO", ParamAuNumero = "AU_NUMERO", ParamBodacc = "BODACC", ParamCasiers = "CASIERS";
+
+    private const string SirenAttendu = "Numéro de SIREN en cours d'attribution";
+
+    /// <summary>Les donnees de l'edition <paramref name="e"/> ; null : ses entites manquent, le document n'est pas fabrique.</summary>
+    internal static async Task<XmlDocument?> ALaDemandeAsync(SqlConnection cn, ModelesLotUn.Edition e, CancellationToken ct)
+    {
+        var p = MoteurModelesHtml.ListeParametres(await ScalaireAsync(cn, "SELECT CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @p", e.Id, ct));
+        var flux = new FluxXml(e.Maquette);
+        var fait = e.Maquette switch
+        {
+            "LCHRORC_1_IMP" or "LCHRORC_3_IMP" => await ChronologiqueAsync(flux, cn, p, ct),
+            "PDAS_1_IMP" => await DepotsActesAsync(flux, cn, p, ct),
+            "ABODCP_1_IMP" => await CertificatParutionAsync(flux, cn, p, ct),
+            "EFORMA1_1_IMP" => await LettreDEnvoiAsync(flux, cn, e, ct),
+            "ECOURRIER_1_IMP" => await CourrierVideAsync(flux, cn, e, ct),
+            "LBODCP_1_IMP" => await ListeParutionsAsync(flux, cn, p, ct),
+            "ACJNREPONS_1_IMP" or "ACJNREJET_1_IMP" or "ACSCJN_1_IMP" => await RetourCasierAsync(flux, cn, e.Maquette, p, ct),
+            _ => false,
+        };
+        return fait ? flux.Document : null;
+    }
+
+    private static async Task<List<Dictionary<string, object?>>> LignesAsync(SqlConnection cn, string sql, CancellationToken ct, params (string Nom, object? Valeur)[] parametres)
+    {
+        await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 120 };
+        foreach (var (nom, valeur) in parametres) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);
+        var lues = new List<Dictionary<string, object?>>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct)) lues.Add(Enumerable.Range(0, r.FieldCount).ToDictionary(r.GetName, i => r.IsDBNull(i) ? null : r.GetValue(i)));
+        return lues;
+    }
+
+    private static string Jour(object? date) => date is DateTime d ? d.ToString("dd/MM/yyyy", FluxModelesHtml.Fr) : "";
+
+    private static DateTime? Date(IReadOnlyDictionary<string, string> p, string cle)
+        => DateTime.TryParseExact(p.GetValueOrDefault(cle), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+
+    /// <summary>Les identifiants d'un parametre (« 12,34 ») ; rien d'autre que des nombres.</summary>
+    private static int[] Identifiants(IReadOnlyDictionary<string, string> p, string cle)
+        => [.. (p.GetValueOrDefault(cle) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => int.TryParse(x, NumberStyles.None, CultureInfo.InvariantCulture, out var i) ? i : 0).Where(i => i > 0)];
+
+    /// <summary>§PHRASE : les morceaux separes d'un blanc, jamais deux de suite.</summary>
+    private static string Phrase(params string[] morceaux) => Regex.Replace(string.Join(' ', morceaux), " {2,}", " ").Trim();
+
+    // ------------------------------------------------------------------------------------------------------------- LES REGISTRES DU RCS (REGR)
+
+    /// <summary>LCHRORC : une formalite par ligne, au numero chronologique croissant (RCHROTRI), sans les dossiers « AC », « I1 » et « I2 » (RCHRO_C1). Le registre certifie : ses formalites
+    /// rattachees (ULT_R9CREG), son numero et ses bornes (ULT_TITCERTREG).</summary>
+    private static async Task<bool> ChronologiqueAsync(FluxXml flux, SqlConnection cn, IReadOnlyDictionary<string, string> p, CancellationToken ct)
+    {
+        int? registre = Identifiants(p, ParamRegistre) is [var unique] ? unique : null;
+        if (registre is null && Date(p, ParamDu) is null && string.IsNullOrEmpty(p.GetValueOrDefault(ParamDuNumero))) return false;
+        var formalites = await LignesAsync(cn, $"""
+            SELECT i.DateFormalite, i.TypeInscription, i.NumeroChrono, u.Util, pp.Patronyme, pp.Prenoms, pm.Denomination,
+                   fj.AbregeFrancais AS Forme, d.NumeroGestion, d.Siren, c.PSSGC_NUM_LIAISON AS Liaison, a.CodeProcessus, COALESCE(m1.B, m2.B, m3.B) AS Bodacc, COALESCE(m1.I, m2.I, m3.I) AS Inpi, COALESCE(m1.E, m2.E, m3.E) AS Emol
+            FROM rcs.InscriptionRegistre AS i JOIN rcs.Action AS a ON a.IdInscriptionRegistre = i.Id JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
+            LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = d.Id
+            LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = d.Id
+            LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
+            LEFT JOIN v2.PASSAGE_CFE AS c ON c.PSSGC_ID_PSSCF = a.IdPassageCfe
+            OUTER APPLY (SELECT TOP (1) LEFT(COALESCE(NULLIF(k.Initiales, ''), LEFT(k.Prenom, 1) + LEFT(k.Nom, 1)), 3) AS Util FROM v2.DEMANDE AS x JOIN soc.Compte AS k ON k.IdV2 = x.DMND_ID_UTLST
+                         WHERE x.DMND_ID_ACTRC = a.Id AND x.DMND_CODE_PROSS = a.CodeProcessus ORDER BY x.DMND_ID_DMND) AS u
+            OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
+                         FROM v2.DEMANDE AS x JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_NUM_DEMANDE = x.DMND_NUM_DEMANDE WHERE x.DMND_ID_ACTRC = a.Id) AS m1
+            OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
+                         FROM v2.INSTANCE AS n JOIN v2.DEMANDE AS x ON x.DMND_ID_AFFRE = n.INSTN_ID_AFFRE JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = x.DMND_NUM_DEMANDE
+                         JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE n.INSTN_ID_INSTN = a.IdInstance) AS m2
+            OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
+                         FROM v2.DEMANDE AS x JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_ID_AFFRE = x.DMND_ID_AFFRE
+                         WHERE x.DMND_ID_ACTRC = a.Id AND pm.FormeJuridique IS NOT NULL AND y.ARTUT_ID_TITRE_LIE NOT IN
+                               (SELECT z.ARTUT_ID_ARTUT FROM v2.ARTICLE_UTILISE AS z WHERE z.ARTUT_CODE_ARTICLE LIKE '%BEN%' AND z.ARTUT_ID_AFFRE = x.DMND_ID_AFFRE)) AS m3
+            WHERE ISNULL(d.TypeRcs, '') NOT IN ('AC', 'I1', 'I2')
+              AND {(registre is not null ? "i.IdRegistreAuthentique = @registre" : Date(p, ParamDu) is not null ? "i.DateFormalite >= @du AND i.DateFormalite < DATEADD(day, 1, @au)" : "i.NumeroChrono BETWEEN @n1 AND @n2")}
+            ORDER BY i.NumeroChrono, a.Id
+            """, ct, ("@registre", registre), ("@du", Date(p, ParamDu)), ("@au", Date(p, ParamAu)), ("@n1", p.GetValueOrDefault(ParamDuNumero)), ("@n2", p.GetValueOrDefault(ParamAuNumero)));
+        string Montant(object? m) => m is null ? "" : Convert.ToDecimal(m, CultureInfo.InvariantCulture).ToString("0.00", FluxModelesHtml.Fr);
+        string Total(string c) => formalites.Sum(f => f[c] is { } m ? Convert.ToDecimal(m, CultureInfo.InvariantCulture) : 0m).ToString("0.00", FluxModelesHtml.Fr);
+        var etape = flux.Etape("données registre chronologique", false);
+        etape.Operation("titres").Ult("Mt total BODACC", Total("Bodacc")).Ult("Mt Total INPI", Total("Inpi")).Ult("Mt Total Emol", Total("Emol"));
+        if (registre is { } id)
+        {
+            var r = await FluxModelesHtml.LigneAsync(cn, "SELECT RGAUT_NUM_REGISTRE, RGAUT_DATE_MIN, RGAUT_DATE_MAX FROM v2.REGISTRE_AUTHENTIQUE WHERE RGAUT_ID_RGAUT = @i", ct, ("@i", id));
+            if (r is null) return false;
+            string Instant(string c) => r[c] is DateTime d ? d.ToString("dd/MM/yyyy HH:mm:ss", FluxModelesHtml.Fr) : "";
+            etape.Operation("Certireg").Ult("NumRegistre", FluxModelesHtml.Texte(r["RGAUT_NUM_REGISTRE"]).Trim()).Ult("DateDebut", Instant("RGAUT_DATE_MIN")).Ult("DateFin", Instant("RGAUT_DATE_MAX"));
+        }
+        foreach (var f in formalites)
+        {
+            string V(string c) => FluxModelesHtml.Texte(f[c]).Trim();
+            etape.Operation("données du registre").Ult("date formalité", Jour(f["DateFormalite"])).Ult("Type Formalite", V("TypeInscription")).Ult("N° chronologique RCS", V("NumeroChrono")).Ult("Util", V("Util"))
+                .Ult("patronyme", V("Patronyme")).Ult("prénoms de l'état civil", V("Prenoms")).Ult("dénomination d'usage", V("Denomination")).Ult("Récup forme juridique", V("Forme"))
+                .Ult("N° de gestion en cours", V("NumeroGestion")).Ult("LSIREN", V("Siren")).Ult("N° SIREN", SirenFormate(V("Siren")) is { Length: > 0 } s ? s : SirenAttendu).Ult("N° liaison", V("Liaison"))
+                .Ult("code formalité", V("CodeProcessus")).Ult("mt BODACC", Montant(f["Bodacc"])).Ult("mt INPI", Montant(f["Inpi"])).Ult("mt Emol", Montant(f["Emol"]));
+        }
+        return true;
+    }
+
+    /// <summary>PDAS : un proces-verbal par depot d'actes (categories A, P, D, E et F : la condition 6RDAS_1 de RIG v2 ; pas les comptes), au numero de depot croissant, avec ses actes et ce qu'ils constatent.</summary>
+    private static async Task<bool> DepotsActesAsync(FluxXml flux, SqlConnection cn, IReadOnlyDictionary<string, string> p, CancellationToken ct)
+    {
+        var parDates = Date(p, ParamDu) is not null;
+        if (!parDates && string.IsNullOrEmpty(p.GetValueOrDefault(ParamDuNumero))) return false;
+        var depots = await LignesAsync(cn, $"""
+            SELECT d.Id, d.DateDepot, d.NumeroDepot, a.Id AS IdAction, a.IdDossier, a.IdNonInscrit, s.NumeroGestion, s.Siren, pm.Denomination, fj.LibelleDeveloppe AS Forme,
+                   pp.Patronyme, pp.Prenoms, pp.NomUsage, siege.IdAdresse,
+                   ni.Numero AS NumeroNi, ni.Denomination AS DenominationNi, siegeNi.IdAdresse AS IdAdresseNi
+            FROM rcs.Depot AS d JOIN rcs.Action AS a ON a.IdDepot = d.Id LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
+            LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
+            LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
+            LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = s.Id
+            OUTER APPLY (SELECT TOP (1) x.IdAdresse FROM rcs.Etablissement AS x WHERE x.IdDossier = s.Id AND x.TypeAdresse IN ('SPM', 'EPP', 'APA') ORDER BY x.Id) AS siege
+            LEFT JOIN rcs.NonInscrit AS ni ON ni.IdDossier = a.IdNonInscrit
+            OUTER APPLY (SELECT TOP (1) x.IdAdresse FROM rcs.Etablissement AS x WHERE x.IdDossier = ni.IdDossier ORDER BY x.Id) AS siegeNi
+            WHERE d.CategorieDepot IN ('A', 'P', 'D', 'E', 'F') AND {(parDates ? "d.DateDepot >= @du AND d.DateDepot < DATEADD(day, 1, @au)" : "d.NumeroDepot BETWEEN @n1 AND @n2")}
+            ORDER BY d.NumeroDepot, a.Id
+            """, ct, ("@du", Date(p, ParamDu)), ("@au", Date(p, ParamAu)), ("@n1", p.GetValueOrDefault(ParamDuNumero)), ("@n2", p.GetValueOrDefault(ParamAuNumero)));
+        if (depots.Count == 0) flux.Etape("Collecte des donnees PDAS", false);
+        foreach (var d in depots)
+        {
+            string V(string c) => FluxModelesHtml.Texte(d[c]).Trim();
+            var etape = flux.Etape("Collecte des donnees PDAS", false);
+            etape.Operation("référence dépôt d'acte").Ult("date du dépôt", Jour(d["DateDepot"])).Ult("N° de dépôt d'acte", V("NumeroDepot"));
+            if (d["IdDossier"] is int)
+            {
+                var siren = V("Siren");
+                etape.Operation("Editer l'identité de la socitété").Ult("N° de gestion en cours", V("NumeroGestion")).Ult("'N° SIREN'", siren.Length > 0 ? "- N° SIREN :" : "").Ult("N° SIREN", siren.Length > 0 ? SirenFormate(siren) : "")
+                    .Ult("dénomination", V("Denomination")).Ult("forme juridique utilisée", V("Forme")).Ult("patronyme", V("Patronyme")).Ult("prénoms", V("Prenoms"))
+                    .Ult("annoncer nom d'usage", V("NomUsage").Length > 0 ? " Nom d'usage :" : "").Ult("nom usage", V("NomUsage"))
+                    .Ult("adresse siège", d["IdAdresse"] is int siege ? await EtiquetteAsync(cn, siege, ct) : "");
+            }
+            etape.Operation("éditer identité non inscrit").Ult("N°non inscrit", V("NumeroNi")).Ult("dénomination", V("DenominationNi")).Ult("adresse siège", d["IdAdresseNi"] is int ni ? await EtiquetteAsync(cn, ni, ct) : "");
+            foreach (var a in await LignesAsync(cn, """
+                SELECT t.R_ABREGEPIEC_DEVELOPPE_EDIT AS Piece, a.ACTDP_ABREGE_PIECE AS Code, a.ACTDP_NOMBRE AS Nombre
+                FROM v2.ACTE_DEPOSE AS a LEFT JOIN v2.ABREGE_PIECE AS t ON t.R_ABREGEPIEC_VALEUR = a.ACTDP_ABREGE_PIECE WHERE a.ACTDP_ID_DPTRC = @d ORDER BY a.ACTDP_NUM_ORDRE, a.ACTDP_ID_ACDPS
+                """, ct, ("@d", d["Id"])))
+                etape.Operation("editer les actes déposés").Ult("'A été reçu en dépôt :'", FluxModelesHtml.Texte(a["Code"]).Trim().Length > 0 ? "A été reçu en dépôt :" : "")
+                    .Ult("abrégé de la pièce", FluxModelesHtml.Texte(a["Piece"])).Ult("nombre d'exemplaires", Exemplaires(a["Nombre"]));
+            foreach (var o in await LignesAsync(cn, """
+                SELECT e.EVNRC_TEXTE_EVENEMENT AS Texte, t.LibelleDeveloppe AS Libelle FROM v2.EVENEMENT_RCS AS e LEFT JOIN rcs.TypeEvenementRegistre AS t ON t.Code = e.EVNRC_CODE_EVENEMENT_RCS
+                WHERE e.EVNRC_ID_ACTRC = @a ORDER BY e.EVNRC_NUM_ORDRE, e.EVNRC_ID_EVNRC
+                """, ct, ("@a", d["IdAction"])))
+            {
+                // 0PRECNUL : le libelle du code quand l'evenement n'a pas de texte.
+                var texte = FluxModelesHtml.Texte(o["Texte"]).Trim();
+                var sansTexte = texte is "" or "Néant";
+                etape.Operation("l'objet du dépot").Ult("évènement", sansTexte ? FluxModelesHtml.Texte(o["Libelle"]) : "").Ult("TEXTE_EVENEMENT", sansTexte ? "" : texte);
+            }
+        }
+        return true;
+    }
+
+    /// <summary>ULT_7NEXEMP.</summary>
+    private static string Exemplaires(object? nombre) => int.TryParse(FluxModelesHtml.Texte(nombre).Trim(), out var n) ? n > 1 ? $"({n} exemplaires)" : n == 1 ? "(1 exemplaire)" : "" : "(1 exemplaire)";
+
+    // ------------------------------------------------------------------------------------------------------------- LA PARUTION AU BODACC (BODCP, LBODCP)
+
+    /// <summary>ABODCP : l'avis paru, tel qu'il a ete envoye (BODACC_RCS_XML et son detail : le precedent proprietaire « PPRO », les autres acquereurs « ACQ »).</summary>
+    private static async Task<bool> CertificatParutionAsync(FluxXml flux, SqlConnection cn, IReadOnlyDictionary<string, string> p, CancellationToken ct)
+    {
+        if (Identifiants(p, ParamBodacc) is not [var id] || await FluxModelesHtml.LigneAsync(cn, """
+                SELECT b.BDCCR_TYPE_BODACC, b.BDCCR_DATE_PUBLICITE, b.BDCCR_NUM_PARUTION, x.*, fj.LibelleExhaustif AS Forme, prec.BDCCR_DATE_PUBLICITE AS DatePrec, prec.BDCCR_NUM_PARUTION AS NumeroPrec
+                FROM v2.BODACC AS b JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = x.BDCRCX_FORME_JURIDIQUE_UTI
+                LEFT JOIN v2.BODACC AS prec ON prec.BDCCR_ID_BDCRC = b.BDCCR_ID_PREC_BOD WHERE b.BDCCR_ID_BDCRC = @b
+                """, ct, ("@b", id)) is not { } b) return false;
+        string V(string c) => FluxModelesHtml.Texte(b[c]).Trim();
+        string X(string c) => V("BDCRCX_" + c);
+        static string Si(string valeur, string titre) => valeur.Length > 0 ? titre : "";
+        static string NomUsage(string nom) => Si(nom, "- nom d'usage :");
+        var etape = flux.Etape("Certificat de parution au Bodacc", false);
+        etape.Operation("BODACC Prec").Ult("Bodacc precedent", V("NumeroPrec").Length > 0 ? $"n° {V("NumeroPrec")} du {Jour(b["DatePrec"])} et rectificatif" : "");
+        var (origine, activite, oppositions, creances) = (X("ORIGINE_FONDS"), X("ACTIVITE_DECLAREE"), X("OPPOSITIONS"), X("DECLARATION_CREANCES"));
+        var adresse = b["BDCRCX_ID_ADRBS_EP"] is int idAdresse ? await AdresseBodaccAsync(cn, idAdresse, ct) : "";
+        etape.Operation("Editer le Bodacc").Ult("Numéro de parution", V("BDCCR_NUM_PARUTION")).Ult("Date de parution", Jour(b["BDCCR_DATE_PUBLICITE"])).Ult("LF", "|").Ult("Origine du fonds", origine)
+            .Ult("phrase_carac", Si(origine, "dont les caractéristiques sont reprises ci-après.")).Ult("Titre nouveau", Si(origine, "|NOUVEAU PROPRIETAIRE :"))
+            .Ult("Désignation", Si(origine, Phrase(X("DENOMINATION_USAGE"), V("Forme"), X("PRENOMS_ETAT_CIVIL"), X("PATRONYME"), NomUsage(X("NOM_USAGE")), X("NOM_USAGE"))))
+            .Ult("Titre activité", Si(activite, "|ACTIVITE :")).Ult("Activité", activite).Ult("Titre adresse", Si(adresse, "||ADRESSE :")).Ult("Adresse établissement", adresse)
+            .Ult("Titre déclaration", Si(creances, "||DECLARATION DE CREANCES :")).Ult("Déclaration de créances", creances)
+            .Ult("Titre oppositions", Si(oppositions, "||DOMICILE ELU POUR LES OPPOSITIONS :")).Ult("Oppositions", oppositions).Ult("Titre commentaire", "|COMMENTAIRE :")
+            // ULT_0DESCBOD : le texte de l'annonce, s'il nomme l'ancien proprietaire (ou une annonce A0107).
+            .Ult("Descriptif", V("BDCCR_TYPE_BODACC") == "A0107" || X("DESCRIPTIF").Contains("ancien ", StringComparison.Ordinal) ? X("DESCRIPTIF") : "");
+        foreach (var d in await LignesAsync(cn, "SELECT * FROM v2.BODACC_RCS_XML_DET WHERE BDCRCXD_ID_BDCRCX = @x AND BDCRCXD_TYPE_DETAIL IN ('PPRO', 'ACQ') ORDER BY BDCRCXD_ID_BDCRCXD", ct, ("@x", b["BDCRCX_ID_BDCRCX"])))
+        {
+            string D(string c) => FluxModelesHtml.Texte(d["BDCRCXD_" + c]).Trim();
+            if (D("TYPE_DETAIL") == "ACQ") etape.Operation("Editer autres acquéreurs").Ult("LF", "|").Ult("Désignation ACQ", Phrase(D("PRENOMS"), D("PATRONYME"), D("DENOMINATION_USAGE")));
+            else if (Phrase(D("PRENOMS"), D("PATRONYME"), NomUsage(D("NOM_USAGE")), D("NOM_USAGE"), D("DENOMINATION_USAGE")) is { Length: > 0 } precedent)
+                etape.Operation("Editer précédent propriétaire").Ult("Titre précédent", "|PRECEDENT PROPRIETAIRE :").Ult("Désignation PPRO", precedent);
+        }
+        EtapePiedGreffe(flux, await GreffeAsync(cn, ct));
+        return true;
+    }
+
+    /// <summary>§ADRESGR : les trois lignes du greffe, en pied de page.</summary>
+    private static void EtapePiedGreffe(FluxXml flux, Greffe g) => flux.Etape("adresse greffe", false).Operation("Adresse greffe").Ult("adresse greffe", Regex.Replace(g.AdresseGreffe, @"\|{2,}", "|"))
+        .Ult("adresse greffe DCA", Regex.Replace(g.AdresseDca, " {2,}", " ").Trim());
+
+    /// <summary>clsBodaccXMLAdresse.TexteAdresse (ULT_BODCPADR) : l'adresse de l'annonce sur une ligne, le type de voie en clair, la commune telle quelle.</summary>
+    private static async Task<string> AdresseBodaccAsync(SqlConnection cn, int id, CancellationToken ct)
+    {
+        if (await FluxModelesHtml.LigneAsync(cn, "SELECT a.*, t.Libelle AS LibelleVoie FROM rcs.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie WHERE a.Id = @i", ct, ("@i", id)) is not { } a) return "";
+        string V(string c) => FluxModelesHtml.Texte(a[c]).Trim();
+        return Phrase(V("PreAdresse"), V("NumeroVoie"), V("ComplementNumero"), V("LibelleVoie"), V("NomVoie"), V("SuiteAdresse"), V("BoitePostale").Length > 0 ? "BP " + V("BoitePostale") : "", V("CodePostal"), V("Localite"), V("Cedex").Length > 0 ? "Cedex " + V("Cedex") : "");
+    }
+
+    /// <summary>LBODCP (BodaccEdiEntrant._CreerFichierMotLBODCP) : une ligne par annonce parue, dans l'ordre du parametre.</summary>
+    private static async Task<bool> ListeParutionsAsync(FluxXml flux, SqlConnection cn, IReadOnlyDictionary<string, string> p, CancellationToken ct)
+    {
+        foreach (var id in Identifiants(p, ParamBodacc))
+            if (await FluxModelesHtml.LigneAsync(cn, """
+                    SELECT TOP (1) b.BDCCR_NUM_BORDEREAU, b.BDCCR_DATE_PUBLICITE, a.IdDossier, a.IdNonInscrit, s.NumeroGestion, n.Numero AS NumeroNi
+                    FROM v2.BODACC AS b JOIN rcs.Action AS a ON a.IdAnnonceBodacc = b.BDCCR_ID_BDCRC LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit
+                    WHERE b.BDCCR_ID_BDCRC = @b
+                    """, ct, ("@b", id)) is { } b)
+                flux.Etape("parution", false).Operation("parution").Ult("denomination", await DesignationAsync(cn, null, b["IdDossier"] as int?, b["IdNonInscrit"] as int?, ct))
+                    .Ult("num gestion", FluxModelesHtml.Texte(b["NumeroNi"]).Trim() is { Length: > 0 } ni ? ni : FluxModelesHtml.Texte(b["NumeroGestion"]).Trim())
+                    .Ult("num bordereau", FluxModelesHtml.Texte(b["BDCCR_NUM_BORDEREAU"]).Trim()).Ult("date parution", Jour(b["BDCCR_DATE_PUBLICITE"]));
+        return true;
+    }
+
+    /// <summary>La designation d'un dossier (DossierRCS.Designation, donc DesignationAvecCivilite : Divers\Metier.cs:326-350) ou d'un non-inscrit (NonInscrit.Designation, NonInscrit.cs:288) : la denomination d'une
+    /// societe ; pour une personne, sa civilite (abregee pour un dossier, son code pour un non-inscrit), son nom d'usage, son prenom, et « né(e) » suivi du patronyme s'il differe.</summary>
+    internal static async Task<string> DesignationAsync(SqlConnection cn, SqlTransaction? tx, int? dossier, int? nonInscrit, CancellationToken ct)
+    {
+        const string ne = "CASE WHEN c.EstSexeMasculin = 1 THEN N' né ' WHEN c.EstSexeFeminin = 1 THEN N' née ' ELSE N' né(e) ' END";
+        await using var cmd = new SqlCommand(nonInscrit is not null
+            ? $"""
+              SELECT TOP (1) CASE WHEN n.EstMorale = 1 THEN n.Denomination
+                          ELSE CONCAT(n.Civilite, ' ', n.NomUsage, ' ', n.Prenoms, CASE WHEN ISNULL(n.Patronyme, '') <> ISNULL(n.NomUsage, '') THEN CONCAT({ne}, n.Patronyme) END) END
+              FROM rcs.NonInscrit AS n LEFT JOIN ref.Civilite AS c ON c.Code = n.Civilite WHERE n.IdDossier = @i
+              """
+            : $"""
+              SELECT TOP (1) COALESCE(NULLIF(RTRIM(CONVERT(nvarchar(max), pm.Denomination)), ''),
+                          CONCAT(c.LibelleAbrege + ' ', COALESCE(NULLIF(pp.NomUsage, ''), pp.Patronyme), ' ', COALESCE(NULLIF(pp.Prenom, ''), pp.Prenoms),
+                                 CASE WHEN NULLIF(pp.NomUsage, '') <> NULLIF(pp.Patronyme, '') THEN CONCAT({ne}, pp.Patronyme) END))
+              FROM rcs.Dossier AS d LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = d.Id LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = d.Id LEFT JOIN ref.Civilite AS c ON c.Code = pp.Civilite WHERE d.Id = @i
+              """, cn, tx);
+        cmd.Parameters.AddWithValue("@i", (object?)(nonInscrit ?? dossier) ?? DBNull.Value);
+        return FluxModelesHtml.Texte(await cmd.ExecuteScalarAsync(ct)).Trim();
+    }
+
+    /// <summary>EFORMA1 : la lettre qui accompagne les documents d'une demande ; ses pieces jointes sont les autres lignes d'edition de la demande.</summary>
+    private static async Task<bool> LettreDEnvoiAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, CancellationToken ct)
+    {
+        if (await DemandeAsync(cn, MoteurModelesHtml.Edition.Neuve(e.Maquette, "", "", "", "", "", "", default) with { IdDemande = e.IdDemande }, ct) is not { } d || await DossierAsync(cn, d.IdDossier, ct) is not { } dossier) return false;
+        var g = await GreffeAsync(cn, ct);
+        var q = await FluxModelesHtml.LigneAsync(cn, """
+            SELECT d.DMND_NUM_LIAISON, i.NumeroChrono, k.Prenom, k.Nom, k.Abrege, s.EstSirenProvisoire, x.INFDS_REFERENCES_CLIENT, x.INFDS_CIVILITE, x.INFDS_ALATTENTION, x.INFDS_BLOC_ADRESSE
+            FROM v2.DEMANDE AS d LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre LEFT JOIN soc.Compte AS k ON k.IdV2 = d.DMND_ID_UTLST
+            LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier LEFT JOIN v2.INFO_DESTINATAIRE AS x ON x.INFDS_ID_INFDS = @x WHERE d.DMND_ID_DMND = @d
+            """, ct, ("@d", e.IdDemande), ("@x", e.IdDestinataire ?? 0));
+        string V(string c) => FluxModelesHtml.Texte(q?[c]).Trim();
+        var references = flux.Etape("références", false);
+        references.Operation("références client").Ult("références client", V("INFDS_REFERENCES_CLIENT")).Ult("'non indiquées'", V("INFDS_REFERENCES_CLIENT").Length == 0 ? "non indiquées" : "")
+            .Ult("adresse destinataire", V("INFDS_BLOC_ADRESSE").Replace("\r\n", "|", StringComparison.Ordinal));
+        references.Operation("nos références").Ult("N° de demande", d.Numero).Ult("separateur/Liaison", V("DMND_NUM_LIAISON").Length > 0 ? "/" : "").Ult("N° de liaison", V("DMND_NUM_LIAISON"))
+            .Ult("separateur/", V("NumeroChrono").Length > 0 ? "/" : "").Ult("N° chrono", V("NumeroChrono"));
+        var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, """
+            SELECT TOP (1) c.LibelleDeveloppe AS Civilite, i.Prenoms, i.Patronyme FROM rcs.InscritPhysique AS i LEFT JOIN ref.Civilite AS c ON c.Code = i.Civilite WHERE i.IdDossier = @d
+            """, ct, ("@d", dossier.Id)) : null;
+        var siren = SirenFormate(dossier.Siren);
+        references.Operation("références dossier").Ult("N° de gestion", dossier.NumeroGestion).Ult("separateur/", siren.Length > 0 ? "/" : "").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? "RCS " + g.Ville : "")
+            .Ult("PM dénomination d'usage", dossier.Denomination).Ult("PP civilité", Capitale(FluxModelesHtml.Texte(pp?["Civilite"]))).Ult("PP prénoms", FluxModelesHtml.Texte(pp?["Prenoms"])).Ult("PP patronyme", FluxModelesHtml.Texte(pp?["Patronyme"]))
+            .Ult("'Siren provisoire'", q?["EstSirenProvisoire"] is true ? "* Le numéro d'identification SIRENE a un caractère provisoire jusqu'à sa confirmation écrite par l'INSEE." : "");
+        var interlocuteur = await GreffeEditions.ReglageAsync(cn, "INITIALES_POUR_INTERLOCUTEUR", ct) == "1" ? V("Abrege")
+            : (V("Prenom").Length > 0 ? PremieresMajuscules(V("Prenom")) + " " : "") + V("Nom").ToUpper(FluxModelesHtml.Fr);
+        references.Operation("interlocuteur").Ult("interlocuteur", interlocuteur);
+        var attention = V("INFDS_ALATTENTION");
+        var politesse = await FluxModelesHtml.LigneAsync(cn, "SELECT LibelleDeveloppe, PolitesseSimple FROM ref.Civilite WHERE Code = @c", ct, ("@c", attention.Length > 0 || V("INFDS_CIVILITE").Length == 0 ? "ND" : V("INFDS_CIVILITE")));
+        var lettre = flux.Etape("texte lettre", false);
+        lettre.Operation("à l'att. de, vocatif et politesse").Ult("civilité", attention.Length > 0 || FluxModelesHtml.Texte(politesse?["LibelleDeveloppe"]) is not { Length: > 0 } vocatif ? "" : Capitale(vocatif) + ",")
+            .Ult("'A l'attention de'", attention.Length > 0 ? "A l'attention de" : "").Ult("à l'attention de", attention).Ult("formule politesse", FluxModelesHtml.Texte(politesse?["PolitesseSimple"]));
+        lettre.Operation("objet de l'envoi").Ult("objet envoi", $"Votre demande {(await DeCategorieAsync(cn, d, ct)).ToLower(FluxModelesHtml.Fr)} a été régularisée par les services du greffe. Vous trouverez sous ce pli :");
+        foreach (var l in await LignesAsync(cn, """
+            SELECT LGEDT_CODE_MODELE_DOC AS Code, LGEDT_NOMBRE AS Nombre FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d AND LGEDT_CODE_MODELE_DOC NOT LIKE 'EFORMA1%' ORDER BY LGEDT_NUM_ORDRE, LGEDT_ID_LGEDT
+            """, ct, ("@d", e.IdDemande)))
+            lettre.Operation("pièce jointe").Ult("code modèle document", ModelesLotUn.ALaDemande.GetValueOrDefault(FluxModelesHtml.Texte(l["Code"]).Trim(), "")).Ult("nombre d'exemplaires", Exemplaires(l["Nombre"]));
+        flux.Etape("cas spéciaux RCS", false);
+        EtapePiedGreffe(flux, g);
+        return true;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- LE COURRIER VIDE (COURRIER)
+
+    /// <summary>ECOURRIER_1 : le courrier d'un dossier RCS dont l'agent ecrit le corps dans Word. RIG v2 propose de decocher la ville et la date, le greffier, la formule et le sceau (toutes cochees au
+    /// depart, RCOURRIE) ; la V3 les met toutes, l'agent retire dans Word celle qu'il ne veut pas. L'adresse est celle du dossier (RCHDS1, §PHRASE).</summary>
+    private static async Task<bool> CourrierVideAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, CancellationToken ct)
+    {
+        var q = await FluxModelesHtml.LigneAsync(cn, """
+            SELECT d.DMND_ID_DSRCS AS IdDossier, k.Prenom, k.Nom, k.Abrege, x.INFDS_REFERENCES_CLIENT FROM v2.DEMANDE AS d LEFT JOIN soc.Compte AS k ON k.IdV2 = d.DMND_ID_UTLST
+            LEFT JOIN v2.INFO_DESTINATAIRE AS x ON x.INFDS_ID_INFDS = @x WHERE d.DMND_ID_DMND = @d
+            """, ct, ("@d", e.IdDemande), ("@x", e.IdDestinataire ?? 0));
+        if (q is null || await DossierAsync(cn, q["IdDossier"] as int?, ct) is not { } dossier) return false;
+        string V(string c) => FluxModelesHtml.Texte(q[c]).Trim();
+        var g = await GreffeAsync(cn, ct);
+        var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, """
+            SELECT TOP (1) i.Civilite AS Code, c.LibelleDeveloppe AS Civilite, i.Prenoms, i.Patronyme, i.NomUsage, i.Prenom FROM rcs.InscritPhysique AS i LEFT JOIN ref.Civilite AS c ON c.Code = i.Civilite WHERE i.IdDossier = @d
+            """, ct, ("@d", dossier.Id)) : null;
+        string P(string c) => FluxModelesHtml.Texte(pp?[c]).Trim();
+        var siren = SirenFormate(dossier.Siren);
+        var references = flux.Etape("références", false);
+        references.Operation("références client").Ult("références client", V("INFDS_REFERENCES_CLIENT")).Ult("'non indiquées'", V("INFDS_REFERENCES_CLIENT").Length == 0 ? "non indiquées" : "");
+        references.Operation("références dossier").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? "RCS " + g.Ville : "").Ult("N° de gestion", dossier.NumeroGestion)
+            .Ult("PM dénomination d'usage", dossier.Denomination).Ult("PP civilité", Capitale(P("Civilite"))).Ult("PP prénoms", P("Prenoms")).Ult("PP patronyme", P("Patronyme"));
+        var interlocuteur = await GreffeEditions.ReglageAsync(cn, "INITIALES_POUR_INTERLOCUTEUR", ct) == "1" ? V("Abrege")
+            : (V("Prenom").Length > 0 ? PremieresMajuscules(V("Prenom")) + " " : "") + V("Nom").ToUpper(FluxModelesHtml.Fr);
+        references.Operation("interlocuteur").Ult("'Votre interlocuteur :'", "Interlocuteur :").Ult("interlocuteur", interlocuteur);
+        var nom = dossier.Pp ? Phrase(P("Code"), P("NomUsage"), P("Prenom")) : dossier.Denomination;
+        var adresse = await AdresseEtiquetteAsync(cn, dossier.Id, "EstSupprime = 0 AND TypeAdresse IN ('EPP', 'SPM', 'HRP', 'HRM', 'APA')", false, ct);
+        var politesse = await ScalaireTexteAsync(cn, "SELECT TOP (1) PolitesseSimple FROM ref.Civilite WHERE Code = @c", ct, ("@c", dossier.Pp && P("Code").Length > 0 ? P("Code") : "PM"));
+        flux.Etape("Courrier vide", false).Operation("Courrier vide").Ult("adresse destinataire", nom + "|" + adresse).Ult("Ville, le date", "(VilleMin), le (Date)")
+            .Ult("Le Greffier du Tribunal...", "Le Greffier du Tribunal de Commerce (De NomMin)").Ult("Politesse simplifiée", politesse).Ult("Sceau", "(Sceau)");
+        flux.Etape("Adresse du greffe en cours", false).Operation("Adresse greffe").Ult("adresse greffe", Regex.Replace(g.AdresseGreffe, @"\|{2,}", "|"));
+        return true;
+    }
+
+    private static async Task<string> ScalaireTexteAsync(SqlConnection cn, string sql, CancellationToken ct, params (string Nom, object? Valeur)[] p)
+        => FluxModelesHtml.Texte((await FluxModelesHtml.LigneAsync(cn, sql, ct, p))?.Values.FirstOrDefault()).Trim();
+
+    // ------------------------------------------------------------------------------------------------------------- LE RETOUR DU CASIER JUDICIAIRE (TRCJNRET)
+
+    /// <summary>Les trois listes de CasierJudiciaireEdiEntrant : les reponses (ACJNREPONS), les rejets (ACJNREJET), les bulletins « néant » des agents commerciaux (ACSCJN).
+    /// Ce que RIG v2 lit dans le flux recu du casier national, la V3 le lit dans la demande de casier qu'il a mise a jour (CASIER_JUDICIAIRE).</summary>
+    private static async Task<bool> RetourCasierAsync(FluxXml flux, SqlConnection cn, string maquette, IReadOnlyDictionary<string, string> p, CancellationToken ct)
+    {
+        var ids = Identifiants(p, ParamCasiers);
+        if (ids.Length == 0) return false;
+        var greffe = await GreffeEditions.CodeGreffeAsync(cn, ct);
+        var casiers = (await LignesAsync(cn, $"""
+            SELECT c.*, d.NumeroGestion FROM v2.CASIER_JUDICIAIRE AS c LEFT JOIN rcs.Action AS a ON a.Id = c.CSRJD_ID_ACTRC LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE c.CSRJD_ID_CSRJD IN ({string.Join(", ", ids)})
+            """, ct)).ToDictionary(c => (int)c["CSRJD_ID_CSRJD"]!);
+        var etapeAc = maquette == "ACSCJN_1_IMP" ? flux.Etape("AC sans casier", false) : null;
+        foreach (var c in ids.Where(casiers.ContainsKey).Select(i => casiers[i]))
+        {
+            string V(string col) => FluxModelesHtml.Texte(c["CSRJD_" + col]).Trim();
+            var gestion = FluxModelesHtml.Texte(c["NumeroGestion"]).Trim();
+            switch (maquette)
+            {
+                case "ACJNREPONS_1_IMP":
+                    flux.Etape("réponses du CJN", false).Operation("réponses du casier").Ult("identifiant", gestion).Ult("num chrono", V("NUM_CHRONO")).Ult("patronyme", V("PATRONYME")).Ult("prénoms", V("PRENOMS_ETAT_CIVIL"))
+                        .Ult("date retour CJN", Jour(c["CSRJD_RETOUR_CJN"])).Ult("libelle état_cjn", V("ETAT_CJN") == CasierNeant ? "casier \"néant\"" : "casier \"à communiquer juge");
+                    break;
+                case "ACJNREJET_1_IMP":
+                    flux.Etape("demandes rejetees", false).Operation("demandes rejetees").Ult("identifiant", gestion).Ult("patronyme", V("PATRONYME")).Ult("prénoms", V("PRENOMS_ETAT_CIVIL"))
+                        .Ult("date réception rejet", Jour(c["CSRJD_DATE_RECEP_REJET"])).Ult("code rejet", V("LIBELLE_REJET"));
+                    break;
+                default:
+                    etapeAc!.Operation("Identité de l'agent commercial").Ult("Identifiant AC", V("NUM_CHRONO")).Ult("'nom'", "Nom :").Ult("patronyme", V("PATRONYME")).Ult("'prénom'", "Prénom :").Ult("prénoms", V("PRENOMS_ETAT_CIVIL"))
+                        .Ult("'nom d'usage'", "Nom d'usage :").Ult("nom d'usage", V("NOM_USAGE")).Ult("'date naissance'", "Né").Ult("'date naissance'", "née").Ult("'le'", "le").Ult("date naissance", Jour(c["CSRJD_DATE_NAISSANCE"]))
+                        .Ult("'lieu naissance'", "à").Ult("lieu de naissance", V("LIEU_NAISSANCE")).Ult("arrondissement", V("ARROND_NAISSANCE")).Ult("département", V("DEPARTEMENT_NAISS")).Ult("pays", V("PAYS"))
+                        .Ult("'nom père'", "Nom père :").Ult("nom du père", V("NOM_PERE")).Ult("'prénom père'", "Prénom père :").Ult("prénoms du père", V("PRENOMS_PERE"))
+                        .Ult("'nom mère'", "Nom mère :").Ult("nom de la mère", V("NOM_MERE")).Ult("'prénom mère'", "Prénom mère :").Ult("prénoms de la mère", V("PRENOMS_MERE"))
+                        .Ult("'service'", "Service :").Ult("service", "REGISTRE DU COMMERCE (INSCRIPTION)").Ult("'référence'", "V/Réf :").Ult("'motif'", "Motif :")
+                        .Ult("Référence casier", $"{greffe}-{V("ID_CSRJD")}-{V("ID_TRANSMISSION")}".TrimEnd('-')).Ult("néant", "NEANT");
+                    break;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>ETAT_CJN de RIG v2 (CasierJudiciaireEtat) : « 8 » pas de casier, « 3 » a communiquer au juge, « 2 » rejet a corriger.</summary>
+    internal const string CasierNeant = "8", CasierACommuniquer = "3", CasierRejete = "2";
+}

@@ -43,6 +43,7 @@ public static partial class PreparationDonneesDev
         var ids = string.Join(", ", demandes.Order());
         var instances = $"SELECT TRY_CONVERT(int, d.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS d WHERE d.DSSDM_CODE_SEQUENCEUR = '2J' AND d.DSSDM_ID_DMND IN ({ids})";
         var decisions = $"SELECT j.DCJDC_ID_DCJDC FROM dbo.DECISION_JUDICIAIRE AS j WHERE j.DCJDC_ID_INSTN IN ({instances})";
+        var integrees = $"SELECT DMND_NUM_INDICATIF FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_ID_DMND IN ({ids}) UNION SELECT LEFT(DMND_LES_NUMEROS, 10) FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_ID_DMND IN ({ids})";
         (string Table, string Filtre)[] tables =
         [
             ("DEMANDE_EDITION", $"DMNED_ID_DMND IN ({ids})"),
@@ -54,6 +55,13 @@ public static partial class PreparationDonneesDev
             ("MESURE", $"MSINS_ID_DCJDC IN ({decisions})"),
             // GEDJUD_EDITION : le document diffuse (son libelle est celui de l'edition), les natures de document et les tampons « copie conforme » du greffe.
             ("VIDIGED_INDEX", $"VGIDX_LIBELLE IN (SELECT DMNED_LIBELLE_DOCUMENT FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND IN (SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'GEDJUD_EDITION' AND DMND_ID_DMND IN ({ids})))"),
+            // ORDOSIGN : la piece numerisee de chaque decision, que la signature joint a ses courriers. INTCREA : la procedure que la demande nomme, sa creance recue et ses creances (lot 33 du plan-9ec7f16d).
+            ("VIDIGED_INDEX", $"VGIDX_ID_DCJDC IN ({decisions})"),
+            ("PROCEDURE_COLLECTIVE", $"PRCLL_NUM_PC IN ({integrees})"), ("CREANCE_PC", $"CRNPC_ID_PRCLL IN (SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC IN ({integrees}))"),
+            ("CREANCE_TRANSITOIRE", $"CRTRA_NUM_PC IN ({integrees})"),
+            ("AUDIENCE_CABINET", $"AUDNC_ID_ADNC IN (SELECT CRTRA_ID_CAB FROM dbo.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CAB IS NOT NULL AND CRTRA_NUM_PC IN ({integrees}))"),
+            ("NOTE_PROCEDURE", $"NTPRC_ID_INSTN IN ({instances})"), ("REPONSE_DEFENDEUR", $"RPNDF_ID_INSTN IN ({instances})"),
+            ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({ids}))"), ("ARTICLE_UTILISE", $"ARTUT_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({ids}))"),
             ("VIDIGED_PARAMETRAGE", "1 = 1"), ("VIDIGED_PARAMETRAGE_COPIE_CONFORME", "1 = 1"), ("JUGE", "1 = 1"),
         ];
         return [.. AffairesDesEditions("demandes judiciaires a rejouer", "0", 20, $"SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({ids})"), .. tables.Select(t => new CasCopie($"demandes judiciaires a rejouer : {t.Table}", t.Table, t.Filtre, 100_000))];
