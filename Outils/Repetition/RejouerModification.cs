@@ -489,6 +489,17 @@ internal static partial class RejouerFormalite
                 }
                 return trouves;
             }
+            // L'adresse confidentielle d'un representant : nommee dans la mention, sa ligne est « M » (« N » s'il arrive) ; elle redevient publique.
+            var representantOcculte = false;
+            if (pm is not null && coches.Contains("OCDOM"))
+                foreach (var rep in await LireAsync(v2, "SELECT * FROM dbo.REPRESENTANT_PM WHERE RPPM_ID_DRGPM = @x AND RPPM_ADRESSE_OCCULTEE = 1 AND ISNULL(RPPM_SUPPRIME, 0) = 0", ("@x", pm["DRGPM_ID_DRGPM"])))
+                    if (textes.GetValueOrDefault("OCDOM", "").Split('\n').Any(l => l.Contains("représentant", StringComparison.OrdinalIgnoreCase) && l.Contains(T(rep, "RPPM_PRENOMS_ETAT_CIVIL").Split(' ')[0], StringComparison.OrdinalIgnoreCase)
+                        && (l.Contains(T(rep, "RPPM_NOM_USAGE"), StringComparison.OrdinalIgnoreCase) || l.Contains(T(rep, "RPPM_PATRONYME"), StringComparison.OrdinalIgnoreCase))))
+                    {
+                        representantOcculte = true;
+                        occultes.Add(new() { ["Fonction"] = fonction, ["Nom"] = nom, ["Prénoms"] = "", ["Représentant permanent"] = $"{T(rep, "RPPM_PATRONYME")} {T(rep, "RPPM_PRENOMS_ETAT_CIVIL")}" });
+                        await ExecuterSqlAsync(v3, "UPDATE rcs.RepresentantPermanent SET EstAdresseOccultee = 0, ModificationCfe = NULL WHERE IdV2 = @i", ("@i", rep["RPPM_ID_RPPM"]));
+                    }
             var sesRepresentants = modification is "M" or "P" ? await RepresentantsAsync(fonction) : 0;
             switch (modification)
             {
@@ -543,7 +554,7 @@ internal static partial class RejouerFormalite
                         """, // Une ancienne adresse a l'etranger, sans code postal francais, se garde telle que la mention la dit.
                         ("@v", avant.Groups[2].Success ? avant.Groups[1].Value : avant.Groups[4].Value), ("@c", avant.Groups[2].Success ? avant.Groups[2].Value : null), ("@l", avant.Groups[2].Success ? avant.Groups[3].Value : ""), ("@i", id));
                     break;
-                case "M" when occultes.Any(o => o["Nom"] == nom && o["Prénoms"] == prenoms):
+                case "M" when sesRepresentants == 0 && (representantOcculte || occultes.Any(o => o["Nom"] == nom && o["Prénoms"] == prenoms)):
                     await ExecuterSqlAsync(v3, "UPDATE rcs.Dirigeant SET IdAction = NULL, ModificationCfe = NULL WHERE IdV2 = @i", ("@i", id));
                     break;
                 case "M" when Renomme(fonction, nom, prenoms) is { } change:
