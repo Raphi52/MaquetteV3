@@ -105,6 +105,22 @@ public static class FluxSortants
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
     }
 
+    /// <summary>Le dernier envoi de cette ligne du greffe porte deja CE contenu, et le partenaire ne l'a pas refuse : apres une coupure entre les deux bases, il ne se prepare pas une seconde fois.</summary>
+    public static async Task<bool> DejaPrepareAsync(SqlConnection commune, SqlTransaction tx, string codeEdi, string greffe, int rigId, byte[] flux, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT COUNT(*) FROM (SELECT TOP (1) f.Flux, s.Etat FROM edi.FluxSortant f WITH (UPDLOCK, HOLDLOCK) JOIN edi.FichierSortant s ON s.Id = f.IdFichier
+                                  WHERE f.CodeEdi = @edi AND f.CodeGreffe = @g AND f.RigId = @rig ORDER BY f.Id DESC) x
+            WHERE x.Etat <> @refuse AND x.Flux = @x;
+            """, commune, tx);
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = codeEdi });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
+        cmd.Parameters.Add(new SqlParameter("@rig", SqlDbType.Int) { Value = rigId });
+        cmd.Parameters.Add(new SqlParameter("@refuse", SqlDbType.Int) { Value = EtatsFichierSortant.EnvoiCftErreur });
+        cmd.Parameters.Add(new SqlParameter("@x", SqlDbType.VarBinary, -1) { Value = flux });
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) > 0;
+    }
+
     /// <summary>
     /// Les flux extraits a reunir, dans l'ordre du fichier : EdiSortant.FluxAConcatener() de la V2 (EdiTools\EdiSortant.cs:576-607),
     /// greffes actifs seulement, tries par greffe puis date de creation (l'identifiant departage deux flux de la meme date, a

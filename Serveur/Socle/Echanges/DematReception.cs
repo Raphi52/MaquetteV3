@@ -53,6 +53,8 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
     private bool RecoitMandataires(string code) => EstActif(code) && (mandataires.Contains("*") || mandataires.Contains(code));
     private readonly string[] notifications = (configuration[NotificationsGreffes.CleGreffes] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     private bool RecoitNotifications(string code) => EstActif(code) && (notifications.Contains("*") || notifications.Contains(code));
+    private readonly string[] divergences = (configuration[DivergencesBeneficiaires.CleGreffes] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    private bool RecoitDivergences(string code) => EstActif(code) && (divergences.Contains("*") || divergences.Contains(code));
     private bool RecoitFormalites(string code) => EstActif(code) && (formalites.Contains("*") || formalites.Contains(code));
     private readonly string? dossierReception = Dossier(configuration, CleDossierReception);
     private readonly string? dossierPieces = Dossier(configuration, CleDossierPieces);
@@ -79,6 +81,7 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
                 .. RecoitFormalites(greffe) ? InpiFormalites.Attente(dossierReception, greffe) : [],
                 .. RecoitActes(greffe) ? DematActes.Attente(dossierReception, greffe) : [],
                 .. RecoitMandataires(greffe) ? DematMandataires.Attente(dossierReception, greffe) : [],
+                .. RecoitDivergences(greffe) ? DivergencesBeneficiaires.Attente(dossierReception, greffe) : [],
                 .. RecoitNotifications(greffe) ? NotificationsGreffes.Attente(dossierReception) : [],
                 .. Lister(Path.Combine(dossierReception, SousDossierControle), greffe + "*.json")];
     }
@@ -95,6 +98,7 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
             || (RecoitFormalites(greffe.Code) && await InpiFormalites.EnAttenteAsync(cn, greffe.Code, ct))
             || (RecoitNotifications(greffe.Code) && await NotificationsGreffes.EnAttenteAsync(cn, greffe.Code, ct))
             || (RecoitMandataires(greffe.Code) && await DematMandataires.EnAttenteAsync(cn, greffe.Code, ct))
+            || (RecoitDivergences(greffe.Code) && await DivergencesBeneficiaires.EnAttenteAsync(cn, greffe.Code, ct))
             || (RecoitActes(greffe.Code) && await DematActes.EnAttenteAsync(cn, greffe.Code, ct))
             || charges.Count > 0)
             charges.Add(ChargeIntegrer);
@@ -119,6 +123,7 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
                 if (RecoitNotifications(greffe)) erreurs.AddRange(await NotificationsGreffes.IntegrerAsync(cn, baseGreffe, greffe, dossierPieces!, numeros, ct));
                 if (RecoitActes(greffe)) erreurs.AddRange(await DematActes.IntegrerAsync(cn, baseGreffe, greffe, dossierPieces!, numeros, ct));
                 if (RecoitMandataires(greffe)) erreurs.AddRange(await DematMandataires.IntegrerAsync(cn, baseGreffe, greffe, numeros, ct));
+                if (RecoitDivergences(greffe)) erreurs.AddRange(await DivergencesBeneficiaires.IntegrerAsync(cn, baseGreffe, greffe, numeros, ct));
                 var controles = await DematControlePieces.IntegrerAsync(cn, baseGreffe, greffe, () => DateTime.Now, ct);
                 log.LogInformation("Dépôts dématérialisés, greffe {Greffe} : {Dca} comptes annuels et {Controles} contrôles de pièces intégrés",
                     greffe, dca.Traites, controles.Traites);
@@ -157,6 +162,8 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
                 bilan = await DematActes.RecevoirAsync(cn, greffe, Path.GetFileName(dossier), Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, ct);
             else if (Path.GetFileName(dossier) == DematMandataires.Code)
                 bilan = await DematMandataires.RecevoirAsync(cn, greffe, Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, ct);
+            else if (Path.GetFileName(dossier) == DivergencesBeneficiaires.Code)
+                bilan = await DivergencesBeneficiaires.RecevoirAsync(cn, greffe, Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, ct);
             else if (string.Equals(Path.GetFileName(dossier), SousDossierDca, StringComparison.OrdinalIgnoreCase))
                 bilan = await DematComptesAnnuels.RecevoirAsync(cn, Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, DateTime.Now, ct);
             else if (Path.GetFileName(dossier) == DematComptesAnnuels.CodeMaj)

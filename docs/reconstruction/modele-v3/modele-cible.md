@@ -2801,6 +2801,7 @@ erDiagram
 | Table | Une ligne = | Clé métier | Liens | Statuts et codes | Ce qui est daté |
 |---|---|---|---|---|---|
 | `ref.Commune` | une commune de l'INSEE | `CodeInsee`, `Nom` | — | Departement | — |
+| `ref.CommuneOrganisme` | les organismes qui reçoivent les liasses REGENT d'une commune (REF-115) | `IdCommune` | IdCommune → `ref.Commune` | ChambreMetiers, Urssaf, Insee, ChambreAgriculture, Rsi | — |
 | `ref.DateTravail` | une date de travail nommée du greffe | `Code` | — | — | DateTravail |
 | `ref.GreffierAssermente` | un greffier qui signe | `Abrege` | IdCompte → `soc.Compte`? | Civilite, Statut ; EstActif | — |
 | `ref.InformationGreffe` | le greffe de la base : nom, formes pour les éditions, coordonnées | `CodeGreffe` | IdAdresse → `rcs.Adresse`? | Greffe | — |

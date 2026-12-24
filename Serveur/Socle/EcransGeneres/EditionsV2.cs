@@ -162,9 +162,21 @@ internal static class EditionsV2
             ["DMNED_ENVOI_AU_COFFRE"] = false, ["DMNED_MAIL_ENVOYE_VALIDATION"] = false,
         };
         foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
+        VerrouillerFacture(valeurs);
         var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
         return await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
             valeurs.Where(v => presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+    }
+
+    // fix-ok: cause mesuree (lots 33 et 35 du plan-9ec7f16d, 24/12/2026) -- l'edition d'une facture restait modifiable (DMNED_READ_ONLY 0) : RIG v2 la
+    // verrouille a l'enregistrement, pour tout processus (RIG_DEV, 2026 : 12 281 editions FACT_3_IMP sur 12 281).
+    /// <summary>« Facture non modifiable » (DemandeEdition.Sauve, DemandeEdition.cs:1296-1298 ; isFacture, :2008 : la maquette « FACT_[0-9]*_IMP ») : l'edition
+    /// d'une facture passe en lecture seule, quel que soit l'ecran. Appelee juste avant chaque ecriture d'une demande d'edition.</summary>
+    internal static void VerrouillerFacture(IDictionary<string, object?> edition)
+    {
+        if (edition.TryGetValue("DMNED_CODE_MAQUETTE", out var maquette) && maquette is string code
+            && System.Text.RegularExpressions.Regex.IsMatch(code, "FACT_[0-9]*_IMP"))
+            edition["DMNED_READ_ONLY"] = true;
     }
 
     /// <summary>

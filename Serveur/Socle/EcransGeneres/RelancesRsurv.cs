@@ -194,6 +194,7 @@ internal static class RelancesRsurv
             valeurs["DMNED_LES_NUMEROS"] = numeroGestion;
             valeurs["DMNED_LIBELLE_SOURCE"] = numeroGestion;
         }
+        EditionsV2.VerrouillerFacture(valeurs);
         // Les colonnes que la table du greffe porte (une base de banc n'en a qu'une partie) : celles de RIG v2 sinon.
         var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
         await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
