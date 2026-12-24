@@ -64,17 +64,18 @@ public static class ReprisePiecesDepot
     }
 
     /// <summary>Une seule pièce par GUID et greffe. Un nom de fichier n'est jamais une clé de recherche.</summary>
-    private static async Task<byte[]?> LireGedAsync(SqlConnection v3, SqlTransaction? tx, Guid guid, CancellationToken ct)
+    internal static async Task<byte[]?> LireGedAsync(SqlConnection v3, SqlTransaction? tx, Guid guid, CancellationToken ct, string baseGed = "DEPOT")
     {
         await using var cmd = new SqlCommand("""
             SELECT GDRG_NOM_FICHIER, GDRG_FICHIER,
                    CASE WHEN GDRG_FICHIER IS NULL OR GDRG_DATE_FICHIER_PDF > GDRG_DATE_ARCHIVAGE
                         THEN CONVERT(varbinary(max), GDRG_FICHIER_PDF) END
             FROM v2.GED_RIG
-            WHERE GDRG_GUID_VIDIGED = @guid AND GDRG_BASE_VIDIGED = 'DEPOT'
+            WHERE GDRG_GUID_VIDIGED = @guid AND GDRG_BASE_VIDIGED = @base
               AND (GDRG_FICHIER IS NOT NULL OR GDRG_FICHIER_PDF IS NOT NULL)
             """, v3, tx);
         cmd.Parameters.AddWithValue("@guid", guid);
+        cmd.Parameters.AddWithValue("@base", baseGed);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         byte[]? pdf = null;
         while (await r.ReadAsync(ct))
@@ -83,7 +84,7 @@ public static class ReprisePiecesDepot
             if (octets is null && r[1] is byte[] archive)
                 octets = FichierGed.Extraire(archive, r[0] as string ?? "", out var motif) ?? throw new InvalidDataException(motif);
             if (octets is null || pdf is not null && !pdf.AsSpan().SequenceEqual(octets))
-                throw new InvalidDataException("Plusieurs contenus incompatibles pour la même pièce DEPOT.");
+                throw new InvalidDataException($"Plusieurs contenus incompatibles pour la même pièce {baseGed}.");
             pdf = octets;
         }
         return pdf;

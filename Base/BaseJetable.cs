@@ -100,7 +100,7 @@ public sealed class BaseJetable : IAsyncDisposable
         {
             await SupprimerRestesAsync(cn, ct);
             await SupprimerSauvegardesAsync(cn, Prefixe, anciennes: true, ct);
-            await using var cmd = new SqlCommand($"CREATE DATABASE [{nom}] COLLATE {Collation};", cn);
+            await using var cmd = new SqlCommand($"CREATE DATABASE [{nom}] COLLATE {Collation};", cn) { CommandTimeout = 0 };   // comme la suppression : sur le serveur partage charge, plus de 30 s (24/12/2026, trois bancs coupes)
             await cmd.ExecuteNonQueryAsync(ct);
         }
         return new BaseJetable(serveur, nom);
