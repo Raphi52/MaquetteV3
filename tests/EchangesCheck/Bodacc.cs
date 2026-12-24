@@ -182,11 +182,15 @@ internal static class BancBodacc
         {
             await g.OpenAsync();
             await cn.OpenAsync();
-            // La copie peut porter un bordereau judiciaire valide, pas encore transmis (26BB/0314, 57 avis, constate le 23/12/2026) : celui-la doit ressortir, lui seul.
-            var prets = (await Lignes(copieV2, $"SELECT COUNT(*) FROM BORDEREAU WHERE BRDRC_TYPE_BODACC = 'A_PCL' AND BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BRDRC_ID_BRDRC IN (SELECT BDCCR_ID_BRDRC FROM BODACC WHERE BDCCR_ID_BDCRC IN ({ids}))")).Single()[0] is > 0;
+            // La copie peut porter un bordereau valide, pas encore transmis (judiciaire 26BB/0314 ; modifications, vu le 24/12/2026) : celui-la doit ressortir, lui seul.
+            // Attendu lu dans la copie V2, famille par famille, avec la selection de la V2.
             foreach (var f in AnnoncesBodacc.Familles)
-                Exiger(await AnnoncesBodacc.AExtraireAsync(g, cn, f, G1, DateTime.Today, default) == (f.ParBordereau && prets),
-                    $"{f.PrefixeFichier} : aucun bordereau envoyé de la copie ne ressort{(f.ParBordereau && prets ? " (seul le bordereau validé et pas encore transmis est pris)" : "")}");
+            {
+                var types = string.Join(", ", f.TypesBordereau.Select(t => $"'{t}'"));
+                var prets = (await Lignes(copieV2, $"SELECT COUNT(*) FROM BODACC JOIN BORDEREAU ON BRDRC_ID_BRDRC = BDCCR_ID_BRDRC WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BRDRC_TYPE_BODACC IN ({types}) AND BDCCR_ID_BDCRC IN ({ids}){(f.ParBordereau ? "" : " AND BDCCR_ETAT_XML = '1'")}")).Single()[0] is > 0;
+                Exiger(await AnnoncesBodacc.AExtraireAsync(g, cn, f, G1, DateTime.Today, default) == prets,
+                    $"{f.PrefixeFichier} : aucun bordereau envoyé de la copie ne ressort{(prets ? " (seul le bordereau validé et pas encore transmis est pris)" : "")}");
+            }
         }
         foreach (var (b, schema) in new[] { (v2G1, "dbo"), (v2G2, "dbo"), (v3G1, "v2"), (v3G2, "v2") })
             await Sql(b.Connexion, $"""

@@ -254,10 +254,13 @@ internal static class BancBanqueDeFrance
             {
                 var valeurs = l!.AsObject().ToDictionary(c => c.Key, c => (object?)c.Value?.ToString());
                 foreach (var (c, type) in obligatoires) if (!valeurs.ContainsKey(c)) valeurs[c] = type.Contains("char") ? "" : type.Contains("date") ? "19000101" : "0";
+                if (table == "DOSSIER_RCS") valeurs.TryAdd("DSSRC_ID_RPRTR", 1_000_000_000 + int.Parse((string)valeurs["DSSRC_ID_DSRCS"]!, CultureInfo.InvariantCulture));   // son entreprise, que rcs.Dossier exige : posee vide par CopierAsync
                 var noms = valeurs.Keys.ToList();
                 await B.Sql(reels.Connexion, (identite ? $"SET IDENTITY_INSERT dbo.{table} ON; " : "") + $"INSERT INTO dbo.{table} ({string.Join(", ", noms)}) VALUES ({string.Join(", ", noms.Select((_, i) => "@p" + i))});",
                     [.. noms.Select((n, i) => ("@p" + i, valeurs[n]))]);
             }
+            // Ce que la requete de l'import joint (le capital d'une societe) : vide, si les vraies lignes ne le donnent pas.
+            foreach (var jointe in Regex.Matches(ModeleNeuf.DeV2(table)?.SourceV2 ?? "", @"\bdbo\.(\w+)").Select(x => x.Groups[1].Value).Distinct()) await B.CopierStructure(source, "dbo." + jointe, reels.Connexion, "dbo." + jointe);
             if (table != "ADRESSE_BASE") { await CopierAsync(reels.Connexion, v2, v3, table, "1 = 1"); continue; }
             await B.CopierLignes(reels.Connexion, "dbo." + table, v2, "dbo." + table, "1 = 1");
             await AdressesAsync(reels.Connexion, v3, "1 = 1");
