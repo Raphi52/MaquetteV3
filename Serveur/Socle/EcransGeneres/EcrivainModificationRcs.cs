@@ -749,6 +749,14 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             }
         }
 
+        // L'adresse confidentielle d'un représentant permanent : il est inscrit pour cette société, ou il arrive dans cette modification.
+        foreach (var o in societe.Occultes.Where(o => o.Representant.Length > 0))
+        {
+            var connus = new List<Representant>(representants.Where(r => r.Societe.Fonction == o.Fonction && string.Equals(r.Societe.Patronyme, o.Nom, StringComparison.OrdinalIgnoreCase)).SelectMany(r => r.Nouveaux));
+            foreach (var d in await DirigeantsAsync(geste, dossier.Id, o.Fonction, o.Nom, ct)) connus.AddRange((await RepresentantsInscritsAsync(geste, d.Id, ct)).Select(r => r.Qui));
+            if (!connus.Any(q => EstNomme(q, o.Representant))) Rouge(EtapeDomicile, ChampOccultes, $"« {o.Representant} » n'est pas un représentant permanent de {o.Nom}, et n'arrive pas dans cette modification.");
+        }
+
         // Sans DOMID ni RUEDI, une personne qui déménage n'aurait ni évènement ni mention ; une société dirigeante a la sienne dans celle des dirigeants.
         if (!domid && demenagements.FirstOrDefault(d => d.Dirigeant.FormePm is null) is { Dirigeant: { } sansMention })
             Rouge(EtapeDomicile, ChampAutresDomiciles, $"{sansMention.Patronyme} {sansMention.Prenoms} déménage : cochez « {ChampDomid} », sa nouvelle adresse a sa mention.");

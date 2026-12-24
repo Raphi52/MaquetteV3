@@ -478,7 +478,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                         "Code postal", "Commune", "Pays", "Avant la voie (lieu-dit, bâtiment)", "Date d'effet", "Correction interne (oui)") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
                     // RUEDI : la même adresse, changée par décision municipale (gratuite). OCDOM : l'adresse que l'extrait ne montre plus (DRGNT_ADRESSE_OCCULTEE).
                     Champ.Case("Par décision municipale (RUEDI)"),
-                    Champ.ListeEditable("Adresses confidentielles (OCDOM)", "Fonction", "Nom", "Prénoms")),
+                    Champ.ListeEditable("Adresses confidentielles (OCDOM)", "Fonction", "Nom", "Prénoms", "Représentant permanent")),
                 // CESM : la date de cessation du dossier (DSSRC_DATE_CESSATION, état « en sommeil ») et l'établissement principal fermé (AEPM).
                 Marche("Cessation d'activité", "Cochez « Cessation totale d'activité (CESM) » : la société cesse toute activité sans disparaître. La date de cessation est la date d'effet ; le dossier passe « en sommeil » et l'établissement principal est fermé. Choisissez ce qu'il devient (vide : fermé). Une société dont l'activité a déjà cessé est refusée.", false,
                     Champ.Case("Cessation totale d'activité (CESM)"),
