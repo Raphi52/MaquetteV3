@@ -133,27 +133,29 @@ internal static class ReclamationRefusV2
     /// <summary>
     /// ECRIT la decision <paramref name="etat"/> (« N » reclamee, « O » refusee) de la demande : l'evenement attendu (cree s'il manque, type
     /// <paramref name="type"/>), la date de reception <paramref name="reception"/> sur le detail precedent qui n'en a pas (une nouvelle
-    /// reclamation ou un refus apres une reclamation : l'exemple D2617300030 de RIG_DEV), le detail neuf et le motif.
+    /// reclamation ou un refus apres une reclamation : l'exemple D2617300030 de RIG_DEV), le detail neuf et le motif. <paramref name="frais"/> : les frais de reclamation
+    /// d'une demande de l'INPI, sur le detail et l'evenement (OPE_EVT_ATTENDU_DETAIL.cs:93-98) ; null : aucun, comme au guichet.
     /// </summary>
     internal static async Task<DecisionEcrite> EcrireAsync(GesteEnCours geste, int idDemande, string type, string etat, MotifSaisi motif,
-        DateTime? reception, CancellationToken ct)
+        DateTime? reception, CancellationToken ct, decimal? frais = null)
     {
         var existant = await EvenementAsync(geste, idDemande, type, ct);
         var evenement = existant ?? await geste.InsererAsync("v2.EVENEMENT_ATTENDU", "EVNAT_ID_EVNAT", new Dictionary<string, object?>
         {
             ["EVNAT_ID_DMND"] = idDemande, ["EVNAT_TYPE_EVENEMENT"] = type, ["EVNAT_ETAT"] = true, ["EVNAT_DATE_TRANSMIS"] = geste.Maintenant,
-            ["EVNAT_FRAIS_RECLAMATION"] = 0m,
+            ["EVNAT_FRAIS_RECLAMATION"] = frais ?? 0m,
         }, ct);
         if (existant is not null)
         {
-            await geste.EcrireAsync("UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_DATE_TRANSMIS = @m WHERE EVNAT_ID_EVNAT = @e", ct,
-                new SqlParameter("@m", geste.Maintenant), new SqlParameter("@e", evenement));
+            await geste.EcrireAsync("UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_DATE_TRANSMIS = @m, EVNAT_FRAIS_RECLAMATION = ISNULL(@f, EVNAT_FRAIS_RECLAMATION) WHERE EVNAT_ID_EVNAT = @e", ct,
+                new SqlParameter("@m", geste.Maintenant), new SqlParameter("@f", System.Data.SqlDbType.Decimal) { Precision = 18, Scale = 2, Value = (object?)frais ?? DBNull.Value },
+                new SqlParameter("@e", evenement));
             if (reception is { } date) await ReceptionAsync(geste, evenement, date, survenus: false, ct);
         }
         var detail = await geste.InsererAsync("v2.EVENEMENT_ATTENDU_DETAIL", "EVATDT_ID_EVATDT", new Dictionary<string, object?>
         {
             ["EVATDT_ID_EVNAT"] = evenement, ["EVATDT_DATE_TRAITEMENT"] = geste.Maintenant, ["EVATDT_ETAT_DEMANDE"] = etat,
-            ["EVATDT_FRAIS_RECLAMATION"] = 0m,
+            ["EVATDT_FRAIS_RECLAMATION"] = frais ?? 0m,
         }, ct);
         short ordre;
         await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(MTFEV_NUM_ORDRE), 0) + 1 FROM v2.MOTIF_EVENEMENT WHERE MTFEV_ID_EVNAT = @e", ct,

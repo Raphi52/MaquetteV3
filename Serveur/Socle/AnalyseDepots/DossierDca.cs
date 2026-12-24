@@ -326,14 +326,18 @@ public sealed record FluxDca
         ["DMTDCA_NOM_FICHIER", "DMTDCA_NOM_FICHIER_DECLA_CONFI", "DMTDCA_NOM_FICHIER_RESULTAT_CONFI", "DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE",
          "DMTDCA_NOM_FICHIER_RAPPORT_CAC", "DMTDCA_NOM_FICHIER_BORDEREAU_MANDATAIRE"];
 
-    internal static FluxDca De(Rangee f) => new()
+    internal static FluxDca De(Rangee f) => De(f, EcransGeneres.FluxDepotDcaV2.Declaree(f.T("DMTDCA_XML"),
+        f.B("DMTDCA_CONFIDENTIALITE"), f.B("DMTDCA_RESULTAT_CONFI"), f.B("DMTDCA_PRESENTATION_SIMPLIFIEE")));
+
+    // La confidentialite vient du flux -- RIG v2 laisse les colonnes a 0 et relit le flux (FluxDepotDcaV2, lot 35 du plan-9ec7f16d).
+    private static FluxDca De(Rangee f, EcransGeneres.FluxDepotDcaV2.Confidentialite declare) => new()
     {
         IdFlux = f.N("DMTDCA_ID_DMTDCA") ?? 0, IdDemande = f.N("DMTDCA_ID_DMND"), Origine = f.T("DMTDCA_ORIGINE"), Emetteur = f.T("DMTDCA_DEPOT_EMETTEUR"),
         Siren = f.T("DMTDCA_CODE_IDENTIFIANT"), NumeroGestion = f.T("DMTDCA_NUM_GESTION"), RaisonSociale = f.T("DMTDCA_RAISON_SOCIALE"),
         FormeJuridique = f.T("DMTDCA_FORME_JURIDIQUE"), TypeCompte = f.T("DMTDCA_TYPE_COMPTE"), Millesime = f.T("DMTDCA_EXERCICE_MILLESIME"),
         DureeMois = f.N("DMTDCA_EXERCICE_DUREE"), DateCloture = f.D("DMTDCA_DATE_CLOTURE")?.Date, DateCreation = f.D("DMTDCA_DATE_CREATION"),
-        Confidentialite = f.B("DMTDCA_CONFIDENTIALITE"), ResultatConfidentiel = f.B("DMTDCA_RESULTAT_CONFI"),
-        PresentationSimplifiee = f.B("DMTDCA_PRESENTATION_SIMPLIFIEE"), DispenseAnnexes = f.B("DMTDCA_DISPENSE_ANNEXE"),
+        Confidentialite = declare.Bilan, ResultatConfidentiel = declare.Resultat,
+        PresentationSimplifiee = declare.Simplifiee, DispenseAnnexes = f.B("DMTDCA_DISPENSE_ANNEXE"),
         Fichiers = [.. ColonnesFichiers.Where(c => f.T(c).Length > 0).Select(c => new FichierDeclare(c, f.T(c)))],
     };
 }

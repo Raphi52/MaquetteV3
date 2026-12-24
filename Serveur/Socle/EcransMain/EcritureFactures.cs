@@ -156,10 +156,17 @@ public static class EcritureFactures
         }
         (string? Ligne, string? Suite, string? CodePostal, string? Localite, string? Pays, int? IdAdresse) adresse = (null, null, null, null, null, null);
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) LigneAdresse, SuiteAdresse, CodePostal, Localite, Pays, IdAdresse FROM rec.ClientAdresse WHERE IdClient = @client ORDER BY ParDefaut DESC, Id
+            SELECT TOP (1) CASE WHEN a.ComplementNumero > '' AND a.NumeroVoie > '' AND ca.LigneAdresse LIKE a.NumeroVoie + ' ' + a.ComplementNumero + '%'
+                                THEN STUFF(ca.LigneAdresse, LEN(a.NumeroVoie) + 1, 1, '')
+                                WHEN ca.LigneAdresse = '.' AND a.Id IS NOT NULL AND ISNULL(a.NomVoie, '') = '' THEN '' ELSE ca.LigneAdresse END,
+                   ca.SuiteAdresse, ca.CodePostal, ca.Localite, ca.Pays, ca.IdAdresse
+            FROM rec.ClientAdresse AS ca LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse WHERE ca.IdClient = @client ORDER BY ca.ParDefaut DESC, ca.Id
             """, ct, new SqlParameter("@client", client)))
+            // Facture._setAdresseFacture (Facture.cs:833-857) : le complement se colle au numero (« 570A », :842 : (" " + complement).Trim()) ; la ligne finit toujours par « " " + nom de voie » (:847), donc une voie saisie dans le complement
+            // laisse un blanc, jamais le « . » de :849 qu'elle n'atteint pas ; un client sans adresse (:836) laisse l'adresse de la facture vide.
+            // fix-ok: cause mesuree (lot 33 du plan-9ec7f16d) -- la V3 ecrivait ce « . », imprime sur 18 factures de 40.
             if (await r.ReadAsync(ct))
-                adresse = (Texte(r, 0, 255), Texte(r, 1, 255), Texte(r, 2, 10), Texte(r, 3, 255), Texte(r, 4, 3), r.IsDBNull(5) ? null : r.GetInt32(5));
+                adresse = (Texte(r, 0, 255) is { Length: > 0 } l ? l : " ", Texte(r, 1, 255), Texte(r, 2, 10), Texte(r, 3, 255), Texte(r, 4, 3), r.IsDBNull(5) ? null : r.GetInt32(5));
 
         var (tva, ttc) = Montants(articles.Select(a => (a.PrixUht, a.Taux, a.Quantite, a.Bodacc, a.Inpi, a.Autre)));
 
@@ -182,7 +189,7 @@ public static class EcritureFactures
             new SqlParameter("@demande", numeroDemande), new SqlParameter("@client", client),
             new SqlParameter("@utilisateur", (object?)await DemandeClotureeV2.UtilisateurV2Async(geste, ct) ?? DBNull.Value),
             new SqlParameter("@designation", designation.Length > 255 ? designation[..255] : designation),
-            new SqlParameter("@ligne", (object?)(adresse.Ligne is { Length: > 0 } l ? l : ".") ?? DBNull.Value),
+            new SqlParameter("@ligne", (object?)adresse.Ligne ?? DBNull.Value),
             new SqlParameter("@suite", (object?)adresse.Suite ?? DBNull.Value), new SqlParameter("@cp", (object?)adresse.CodePostal ?? DBNull.Value),
             new SqlParameter("@localite", (object?)adresse.Localite ?? DBNull.Value), new SqlParameter("@pays", (object?)adresse.Pays ?? DBNull.Value),
             new SqlParameter("@tva", tva));

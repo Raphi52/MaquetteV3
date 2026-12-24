@@ -131,6 +131,14 @@ internal static class DepotsRcsV2
         /// Null : une demande neuve.</summary>
         public int? IdDemandeExistante { get; init; }
 
+        // fix-ok: cause mesuree (lots 33 et 35 du plan-9ec7f16d, 24/12/2026) -- l'evenement d'un DCA partait « objet du dépôt » : 0 sur 30 123 dans RIG_DEV depuis 2025
+        // (AddEvenementRcs, ActionRcs.cs:176-182, ne le pose pas), 1 970 depots d'actes sur 1 972 l'ont.
+        /// <summary>L'evenement est l'objet du depot (EVNRC_OBJET_DEPOT) : vrai pour un depot d'actes, faux pour des comptes annuels.</summary>
+        public bool ObjetDuDepot { get; init; } = true;
+
+        /// <summary>DMND_NOM quand la procedure le compose (« SOCIÉTÉ (31/12/2024) » d'un DCA, ETP_EXERCICES.cs:114, :127) ; null : la designation.</summary>
+        public string? NomDemande { get; init; }
+
         /// <summary>DMND_FOCUS de la demande d'un non-inscrit (ETP_DEPOT.cs:117).</summary>
         public bool Focus { get; init; }
 
@@ -211,7 +219,7 @@ internal static class DepotsRcsV2
             await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
             {
                 ["IdAction"] = action, ["Ordre"] = (short)(i + 1), ["TypeEvenement"] = evenements[i].Code,
-                ["DateEffet"] = evenements[i].DateEffet, ["EstObjetDepot"] = true,
+                ["DateEffet"] = evenements[i].DateEffet, ["EstObjetDepot"] = s.ObjetDuDepot,
                 ["Texte"] = string.IsNullOrWhiteSpace(evenements[i].Texte) ? null : evenements[i].Texte,
             }, ct);
         if (s.Actes is { } actes)
@@ -239,7 +247,7 @@ internal static class DepotsRcsV2
             UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@indicatif, 14), DMND_LES_NUMEROS = @numero,
                    DMND_ID_ACTRC = @action, DMND_ID_DSRCS = @dossier, DMND_ID_AUTRE = @autre
             WHERE DMND_ID_DMND = @id
-            """, ct, new SqlParameter("@nom", s.Entite.Designation), new SqlParameter("@indicatif", s.Entite.Numero),
+            """, ct, new SqlParameter("@nom", s.NomDemande ?? s.Entite.Designation), new SqlParameter("@indicatif", s.Entite.Numero),
             new SqlParameter("@numero", numero), new SqlParameter("@action", action),
             new SqlParameter("@dossier", s.Entite.EstDossier ? s.Entite.Id : DBNull.Value),
             new SqlParameter("@autre", s.Entite.EstDossier ? DBNull.Value : s.Entite.Id), new SqlParameter("@id", idDemande));
