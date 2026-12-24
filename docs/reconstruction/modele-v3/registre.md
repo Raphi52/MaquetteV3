@@ -278,10 +278,25 @@ même personne : l'ancien état civil reste lisible.
 | 427 des 583 interdictions nomment leur demande | C'est la même personne |
 | 337 couples action et rang sont en double | Pas de clé métier : le rang ne garantit rien |
 | L'adresse, le pays et la nationalité d'une interdiction sont ceux que le FNIG a reçus | Gardés en texte, hors des listes du greffe |
+| Le libellé du rejet et le numéro de transmission servent aux retours du casier et à l'édition des rejets | Repris |
 | `ETAT_INFO`, naissance « forcée », numéros de lot, dates de communication au juge | Non repris, chacun avec sa raison (`ReglesCasier.cs`) |
 
 **À connaître.** Un évènement de procédure dont la demande de casier a servi à déclarer un interdit de gérer ne se supprime pas : l'écran le dit en rouge. La base de RIG v2 le refusait déjà, par
 une clé.
+
+### Le contrôle
+
+**Une demande de casier, avant et après.** Écran « Correction du casier judiciaire », même base, même application ; seul le serveur change. Les noms et les numéros sont masqués.
+
+| | Avant | Après | Points différents, onglets exceptés, sur 1 805 760 |
+|---|---|---|---:|
+| L'identité envoyée | ![avant](registre/avant-casier-identite.png) | ![après](registre/apres-casier-identite.png) | 63 : une nuance de couleur sur 255 |
+| Le registre et l'état de la demande | ![avant](registre/avant-casier-etat.png) | ![après](registre/apres-casier-etat.png) | 63 : une nuance de couleur sur 255 |
+
+La liste (74 points), la naissance (65) et la filiation (63) sont pareilles ; elles ne sont pas montrées, elles ne contiennent que des données personnelles.
+
+**Une correction d'essai n'est pas reprise.** Cette demande avait été corrigée dans RigV3 le 04/12 : registre, commune et arrondissement de naissance. RIG v2 ne l'a jamais reçue. L'import part
+de RIG v2, donc l'efface, comme au lot 18. Les trois valeurs ont été reposées à la main avant la capture. Sur la base de développement, 1 demande corrigée et 5 créées à l'essai sont concernées.
 
 ## 10. Les passages au centre de formalités, les notes et les registres scellés
 
@@ -303,6 +318,7 @@ Une action et une inscription visaient déjà leur passage et leur registre par 
 | Mesuré (lecture seule, 24/12/2026) | Décidé |
 |---|---|
 | 251 906 passages n'ont pas de signataire ; 7 762 signataires n'ont pas de passage | Le signataire est facultatif ; les seconds restent en archive : leur liasse n'existe plus |
+| Le SIREN de la liasse, le second téléphone, la télécopie et le signataire tiers servent aux liasses de l'INPI | Repris |
 | L'état d'un passage vaut « 0 » partout ; un registre a toujours le même type et le même état | Non repris |
 | La qualité du signataire est écrite en toutes lettres, et redite par quatre cases | Le texte seul ; 165 lignes n'ont que la case, qu'aucun écran ne lit |
 | 2 pièces par défaut sur 254 visent un événement que la liste n'a pas | Écartées : RIG v2 ne les propose jamais |
