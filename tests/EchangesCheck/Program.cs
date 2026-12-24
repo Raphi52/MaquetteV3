@@ -48,6 +48,18 @@ int Fin()
 // tests.ps1 lance sans arguments. Sur un poste sans copie autorisée, limiter explicitement
 // le passage aux sections entièrement synthétiques, sans changer les contrôles du banc complet.
 var synthetique = args.Length == 0 && Environment.GetEnvironmentVariable("RIGV3_ECHANGES_SYNTHETIQUES") == "1";
+// « --liasses [n] » : n liasses de l'INPI de chaque type, tirées au sort dans RIG_DEV (lot 15 du plan-9ec7f16d, InpiLiasses.cs).
+if (args is ["--liasses", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+// « --actes [n] » : les actes deposes a l'INPI, n tires au sort (lot 15, DematActes.cs).
+if (args is ["--actes", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, actes: args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+// « --connecteur » : l'API de l'INPI contre une doublure locale (lot 15, InpiConnecteur.cs).
+// « --reponses [n] » : validations, refus et réclamations à l'INPI, n vraies de chaque sorte (lot 15, InpiReponses.cs).
+if (args is ["--reponses", ..]) { await BancDemat.ReponsesAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
+if (args is ["--notifications"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true); return Fin(); }
+if (args is ["--mandataires"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true); return Fin(); }
+if (args is ["--inpi-retours"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true); return Fin(); }
+if (args is ["--demat"]) { await BancDemat.JouerAsync(racine, Exiger); return Fin(); }
 if (args is ["--formalites"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (!synthetique && args.Length == 0) await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger);
 if (synthetique) Console.WriteLine("Sélection synthétique uniquement : Banque de France, migration BODACC et retours LRAR.");
