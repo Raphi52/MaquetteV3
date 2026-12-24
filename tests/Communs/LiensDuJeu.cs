@@ -84,8 +84,8 @@ internal static class LiensDuJeu
             SELECT p.Numero, ISNULL(p.Personne, p.Numero), CASE WHEN p.Personne IS NULL THEN 1 ELSE 0 END, N''NON_INSCRIT'', l.Id, l.IdAdresse, l.' + REPLACE(@i, N', ', N', l.') + N' FROM inserted AS l JOIN @p AS p ON p.Id = l.Id;
             SET IDENTITY_INSERT rcs.Identite OFF;
             SET IDENTITY_INSERT rcs.Dossier ON;
-            INSERT INTO rcs.Dossier (Id, Genre, IdIdentite, NumeroGestion, Siren, TypeRcs, MotifNonInscrit, EstPrincipal, DateRadiation, ModifieLe, TableV2, IdV2)
-            SELECT p.Numero, N''NonInscrit'', ISNULL(l.IdIdentite, p.Numero), ISNULL(l.Numero, CONCAT(N''NI'', l.Id)), l.Siren, l.TypeRcs, l.MotifNonInscrit, l.EstPrincipal, l.DateRadiation, l.ModifieLe, N''NON_INSCRIT'', l.Id
+            INSERT INTO rcs.Dossier (Id, Genre, IdIdentite, NumeroGestion, Siren, TypeRcs, MotifNonInscrit, EstPrincipal, DateRadiation, ModifieLe, CodeGreffe, TableV2, IdV2)
+            SELECT p.Numero, N''NonInscrit'', ISNULL(l.IdIdentite, p.Numero), ISNULL(l.Numero, CONCAT(N''NI'', l.Id)), l.Siren, l.TypeRcs, l.MotifNonInscrit, l.EstPrincipal, l.DateRadiation, l.ModifieLe, l.CodeGreffe, N''NON_INSCRIT'', l.Id
             FROM inserted AS l JOIN @p AS p ON p.Id = l.Id;
             SET IDENTITY_INSERT rcs.Dossier OFF;
             INSERT INTO rcs.DossierMorale (IdDossier, IdIdentite, MontantCapital, MonnaieCapital, TableV2, IdV2)
