@@ -73,7 +73,7 @@ Les deux défauts vus au tirage neuf, corrigés ensuite : l'exemplaire du greffe
 |---|---|
 | O1 | corrigé : colonne « Date de décision » par ligne, préremplie par la date prévue, modifiable ; décision, minute, mesure, coffre et arrivée du dépôt la suivent, l'évènement reste au jour comme dans RIG v2 ; la lettre imprimée la cite |
 | O2 | corrigé : lien `2V` de la demande à l'évènement |
-| O3 | corrigé dans l'écran : la facture est verrouillée (posée par `EcrivainOrdonnancesASigner.cs`, pas par `EditionsV2.cs:151`). Le recto verso marchait déjà : les relances manquaient au jeu du lot 33 |
+| O3 | corrigé : la facture est verrouillée pour tous les écrans (`EditionsV2.VerrouillerFacture`, lot 35). Le recto verso marchait déjà : les relances manquaient au jeu du lot 33 |
 | O4 | corrigé : mandataires et intervenants dont le coffre était ouvert à la date de la décision ; dépôt préparé, rien n'est envoyé |
 | O5 | corrigé : numéro de la procédure sur les éditions de l'évènement |
 | de plus | IP européenne refusée, case LRAR par ligne, comme dans RIG v2 |

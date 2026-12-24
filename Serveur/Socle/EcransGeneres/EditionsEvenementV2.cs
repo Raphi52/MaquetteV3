@@ -1587,6 +1587,7 @@ internal static class EditionsEvenementV2
         valeurs["DMNED_PARAMETRE_GENERATION"] = new XElement("PARAMETRES", reste.Select(kv => new XAttribute(kv.Key, kv.Value)))
             .ToString(SaveOptions.DisableFormatting);
         foreach (var (colonne, valeur) in e.Colonnes) valeurs[colonne] = valeur;
+        EditionsV2.VerrouillerFacture(valeurs);
         var id = await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
             valeurs.Where(v => types.ContainsKey(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         return new Depot(id, valeurs["DMNED_ENVOI_AU_COFFRE"] is true, valeurs["DMNED_IMPRESSION"] is true,
@@ -1706,6 +1707,7 @@ internal static class EditionsEvenementV2
             + $"{(numeroDemande is { Length: > 0 } nd ? $" NUM_DEMANDE=\"{nd}\"" : "")} />";
         if (await ModeEnvoiAsync(geste, e.Impression, mode, e.Coffre, e.Courriels, ct) is { } masque) ligne["DMNED_MODE_ENVOI"] = masque;
         foreach (var (colonne, valeur) in e.Colonnes) ligne[colonne] = valeur;
+        EditionsV2.VerrouillerFacture(ligne);
         return await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
             ligne.Where(c => colonnes.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value), ct);
     }

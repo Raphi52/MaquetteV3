@@ -1015,7 +1015,6 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         {
             ["CODE_ENTITE_SOURCE"] = "INSTANCE", ["VALEUR_ENTITE_SOURCE"] = c.Instance.NumeroSource ?? "", ["GROUPAGE_AUTOMATIQUE"] = "0",
             ["RECTO_VERSO"] = reglage.Valeurs.GetValueOrDefault("DMNED_RECTO_VERSO") is true ? "1" : "0",
-            ["READ_ONLY"] = "1",                                                                   // une facture ne se modifie pas (DemandeEdition.Sauve, DemandeEdition.cs:1296-1298)
         };
         // Recto verso pour une instance de relance SDCA ou SDBE (:2817-2821).
         if (nature is "SDCA" or "SDBE") p["RECTO_VERSO"] = "1";
