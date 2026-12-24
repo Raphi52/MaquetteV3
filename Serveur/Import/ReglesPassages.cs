@@ -77,8 +77,9 @@ public sealed class ReglesPassages : IReglesImport
             ColonnesEcartees = EcartsDeListe.Ecarter("NACRC_", (Saisie, "ETAT_INFO"), ("« transfert mention ok » partout (197 032 sur 197 038)", "TITRE_NOTE"), (Envoi, "DATE_MAJ_INFOG DATE_MAJ_INTERG ETAT_VAX")),
         }, ("IdAction", null));
 
+    /// <summary>La note d'un dossier garde son numero : la fiche « Informations du dossier » et son journal la nomment par lui.</summary>
     private static TableImport NotesDossier => ReglesPersonnes.Regle("rcs.Note", DossierV2, new OrigineV2(DossierV2, "NDSRC_ID_NDSRC_",
-        [new("NDSRC_ID_DSRCS", "IdDossier"), new("NDSRC_NUM_ORDRE", "Ordre"), new("NDSRC_TEXTE_NOTE", "Texte")])
+        [new("NDSRC_ID_NDSRC_", "Id"), new("NDSRC_ID_DSRCS", "IdDossier"), new("NDSRC_NUM_ORDRE", "Ordre"), new("NDSRC_TEXTE_NOTE", "Texte")])
         { ColonnesEcartees = EcartsDeListe.Ecarter("NDSRC_", (Saisie, "ETAT_INFO")) }, ("IdDossier", "DOSSIER_RCS"));
 
     private static TableImport NotesSurete => ReglesPersonnes.Regle("rcs.Note", SureteV2, new OrigineV2(SureteV2, "ZNNT_ID_ZNNT",

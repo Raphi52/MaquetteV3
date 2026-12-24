@@ -65,7 +65,7 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 
 | Route | Clé | Champ | Au plus | Raison | Lot |
 |---|---|---|---|---|---|
-| GET /ecrans-main/{greffe}/dossiers/{numero}/informations | * | `informations.blocs[].lignes[].valeurs.ETAT_INFO` | 295 | n'est plus dans le modèle neuf : compteur ou drapeau technique de RIG v2, qu'aucun champ de la fiche ne montre (la fiche a 523 champs, celui-ci n'en est pas) | lot 18, lot 27 |
+| GET /ecrans-main/{greffe}/dossiers/{numero}/informations | * | `informations.blocs[].lignes[].valeurs.ETAT_INFO` | 299 | n'est plus dans le modèle neuf : compteur ou drapeau technique de RIG v2, qu'aucun champ de la fiche ne montre (la fiche a 523 champs, celui-ci n'en est pas) | lot 18, lot 27 |
 | GET /ecrans-main/{greffe}/dossiers/{numero}/informations | * | `informations.blocs[].lignes[].valeurs.DATE_DEBUT` | 49 | revient sur le dossier : le Kbis XML d'Infogreffe la lit (RCS-116, lot 16 du plan-9ec7f16d) ; aucun champ de la fiche ne la montre | lot 26 |
 | GET /ecrans-main/{greffe}/dossiers/{numero}/informations | * | `informations.blocs[].lignes[].valeurs.OBS_CLOTURE` | 9 | n'est plus sur la société : texte libre sur la clôture, 1 à 5 lignes sur 133 238 dans RIG_DEV, et aucun champ de la fiche ne le montre | lot 26 |
 | GET /ecrans-main/{greffe}/dossiers/{numero}/informations | * | `informations.blocs[].lignes[].valeurs.NUM_INFOGREFFE` | 155 | le numéro d'une mention chez Infogreffe revient : le Kbis XML le porte (RCS-116, lot 16 du plan-9ec7f16d) ; aucun champ de la fiche ne le montre | lot 26 |
@@ -142,6 +142,7 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | GET /ecrans-main/{greffe}/dossiers/{numero}/informations | * | `informations.blocs[].lignes[].valeurs.NM_HERIT_AYAN_DROI` | 2 | n'est plus dans le modèle neuf : une colonne de RIG v2 qu'aucun champ de la fiche ne montre pour un patrimoine affecté : l'héritier est maintenant une personne de l'entourage | lot 27 |
 | GET /ecrans-main/{greffe}/dossiers/{numero}/informations | * | `informations.blocs[].lignes[].valeurs.PREN_HERIT_AYAN_DROI` | 2 | n'est plus dans le modèle neuf : une colonne de RIG v2 qu'aucun champ de la fiche ne montre pour un patrimoine affecté : l'héritier est maintenant une personne de l'entourage | lot 27 |
 | GET /ecrans-generes/{greffe}/PROC_GESTDATE/fiches/{id} | * | `sections[].champs[]` | 1 | « Éditer les états d'endettement en attente » : une case de plus dans les dates de travail, reprise de RIG v2 (lot 25 du plan-9ec7f16d) | lot 27 |
+| GET /ecrans-generes/{greffe}/PROC_DCA/lignes | * | `lignes[].precisions` | 43 | la ligne d'un dépôt de comptes dit la confidentialité que le déposant demande, comme RIG v2 (74c17712, lot 35 du plan-9ec7f16d) ; le reste de la ligne est le même | lot 27 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 
