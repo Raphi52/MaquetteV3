@@ -39,7 +39,17 @@ internal static class ContestationsCreancesV2
     /// <summary>Les libelles des Parametres de la File « Intégrer des créances » : la saisie d'audience, comme la saisit l'agent.</summary>
     internal const string ChampDateCabinet = "Date du cabinet", ChampCabinet = "Cabinet", ChampHeure = "Heure d'appel",
                           ChampClassement = "Type de classement", ChampLieu = "Lieu de l'audience", ChampJuge = "Juge",
-                          ChampGreffier = "Greffier", ChampDatePrevue = "Date prévue";
+                          ChampGreffier = "Greffier", ChampDatePrevue = "Date prévue",
+                          ChampDateActe = "Date de l'acte introductif (pour les contestations)",
+                          ChampConvocation = "Convocation du débiteur", ChampConvocationCreancier = "Convocation du créancier", ChampSansEdition = "Sans aucune édition";
+
+    /// <summary>Qui convoquer pour la societe debitrice. RIG v2 propose le debiteur ET ses dirigeants (CEP_EDITION 1592 : « AVF,LRAR;DIR,LRAR »), et l'agent decoche dans le tableau des editions :
+    /// RIG_DEV, convocations du débiteur depuis 2025 : le dirigeant seul 437 fois, le debiteur seul 237 fois, les deux 13 fois. Vide : les deux.</summary>
+    internal const string LesDeux = "Le débiteur et son dirigeant", DebiteurSeul = "Le débiteur seul", DirigeantSeul = "Le dirigeant seul";
+
+    /// <summary>Qui convoquer quand le creancier a un mandataire. RIG v2 propose les deux (CEP_EDITION 1593 : « D,LRAR;POD,LRAR ») et l'agent decoche : en 2025, le mandataire seul 324 fois, le creancier seul 136,
+    /// les deux 24. Vide : les deux ; un creancier sans mandataire est toujours convoque.</summary>
+    internal const string LesDeuxCreancier = "Le créancier et son mandataire", CreancierSeul = "Le créancier seul", MandataireSeul = "Le mandataire seul";
 
     /// <summary>Les reglages du greffe de l'integration (ETCREA_*, ParametrageCreance.cs:126-153), lus par CreationPcV2.ParametreAsync.</summary>
     internal const string RegCodeContest = "ETCREA_CODE_AFFAIRE_CONTEST", RegNatureContest = "ETCREA_NATURE_AFFAIRE_CONTEST",
@@ -59,11 +69,21 @@ internal static class ContestationsCreancesV2
     internal sealed record Audience(DateTime? DateCabinet, string Cabinet, string Heure, string Classement, string Lieu, string Juge,
                                     string Greffier, DateTime? DatePrevue)
     {
+        /// <summary>La date de l'acte introductif : UNE saisie pour les contestations cochees, comme celle du bandeau de RIG v2, qui l'ecrit sur chaque creance
+        /// (OPE_INFOS_PC_CREANCES._ReplaceDateActe, :163-170). Vide : chaque creance garde la sienne ; une creance qui n'en a pas est refusee.</summary>
+        internal DateTime? DateActe { get; init; }
+
+        /// <summary>Qui convoquer pour le debiteur (<see cref="LesDeux"/> si vide), et « Sans aucune édition » : les contestations s'integrent sans courrier (155 lots sur 589 depuis 2025).</summary>
+        internal string Convocation { get; init; } = "";
+        internal string ConvocationCreancier { get; init; } = "";
+        internal bool SansEdition { get; init; }
+
         internal static Audience Lire(GesteEnCours geste)
         {
             string V(string libelle) => geste.Demande.Valeurs.GetValueOrDefault(libelle)?.Trim() ?? "";
             return new Audience(Date(V(ChampDateCabinet)), V(ChampCabinet), V(ChampHeure), V(ChampClassement), V(ChampLieu),
-                                V(ChampJuge), V(ChampGreffier), Date(V(ChampDatePrevue)));
+                                V(ChampJuge), V(ChampGreffier), Date(V(ChampDatePrevue))) 
+                { DateActe = Date(V(ChampDateActe)), Convocation = V(ChampConvocation), ConvocationCreancier = V(ChampConvocationCreancier), SansEdition = DemandeInscriptionV2.Coche(V(ChampSansEdition)) };
         }
     }
 
@@ -72,7 +92,28 @@ internal static class ContestationsCreancesV2
                                  string Acte, string QualifJuridiction, string QualifProcedure, CreationPcV2.Debiteur Debiteur,
                                  int? IdCabinet, string Heure, string Classement, string Lieu, int? IdJuge, int? IdGreffier,
                                  DateTime? DatePrevue, string? TypeDecision, string EtatCreance, string? CodeEveDebiteur,
-                                 IReadOnlyList<string> CodesEvenements);
+                                 IReadOnlyList<string> CodesEvenements)
+    {
+        internal string Convocation { get; init; } = "";
+        internal string ConvocationCreancier { get; init; } = "";
+        internal bool SansEdition { get; init; }
+
+        /// <summary>Le courrier de convocation du creancier part-il a ce destinataire ?</summary>
+        internal bool ConvoqueCreancier(string? code) => ConvocationCreancier switch
+        {
+            CreancierSeul => code is not "PART_POD",
+            MandataireSeul => code is not "PART_D",
+            _ => true,
+        };
+
+        /// <summary>Le courrier au debiteur part-il a ce destinataire ? Les mandataires et les controleurs restent toujours.</summary>
+        internal bool Convoque(string? code) => Convocation switch
+        {
+            DebiteurSeul => code is not ("DIR" or "PDIR"),
+            DirigeantSeul => code is not ("PART_AVF" or "PART_F" or "PART_POF"),
+            _ => true,
+        };
+    }
 
     /// <summary>Ce qu'une creance integree a produit : le role, la demande, les evenements, les editions, la facture, la decision.
     /// DebiteurSansEdition : la convocation du debiteur n'est pas posee pour cette contestation (elle part une fois pour le lot, avec la premiere).</summary>
@@ -112,12 +153,14 @@ internal static class ContestationsCreancesV2
         foreach (var t in contestations)
         {
             await EcrireAudienceAsync(geste, t.Id, idCabinet!.Value, heure, classement, lieu, ct);
+            if (a.DateActe is { } acte)
+                await geste.EcrireAsync("UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_ACTE = @d WHERE CRTRA_ID_CRTRA = @id", ct, new SqlParameter("@d", acte), new SqlParameter("@id", t.Id));
             traces.Add(new TraceGeste("affaire", $"l'audience de la créance transitoire n° {t.Id} ({NomDe(t)})", t.Id.ToString(CultureInfo.InvariantCulture),
                 "a modifie", null, new { Cabinet = a.Cabinet, Heure = heure, Classement = classement, Lieu = lieu }));
         }
         var quand = a.DateCabinet!.Value.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
         var n = contestations.Count;
-        return new IssueGeste.Fait($"Audience saisie pour {n} contestation{(n > 1 ? "s" : "")} : cabinet {a.Cabinet} le {quand} à {heure}, type de classement {classement}, lieu « {lieu} ». " +
+        return new IssueGeste.Fait($"Audience saisie pour {n} contestation{(n > 1 ? "s" : "")} : cabinet {a.Cabinet} le {quand} à {heure}, type de classement {classement}, lieu « {lieu} »{(a.DateActe is { } dateActe ? $", acte introductif du {dateActe:dd/MM/yyyy}" : "")}. " +
                                    "Rien n'est intégré : « Intégrer les créances sélectionnées » intègre ces contestations.",
                                    [.. traces], [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))]);
     }
@@ -162,6 +205,18 @@ internal static class ContestationsCreancesV2
         return (idCabinet, heure, classement, lieu);
     }
 
+    private const string DateObligatoire = "La date de l'acte introductif est obligatoire : ", SansElle = " est arrivée sans elle.";
+
+    /// <summary>Un seul champ a remplir pour tout le lot : un seul message, qui nomme trois creanciers au plus.</summary>
+    internal static void RegrouperDatesManquantes(List<ChampEnErreur> erreurs)
+    {
+        var noms = erreurs.Where(e => e.Champ == ChampDateActe && e.Message.EndsWith(SansElle, StringComparison.Ordinal)).Select(e => e.Message[DateObligatoire.Length..^SansElle.Length]).ToList();
+        if (noms.Count < 2) return;
+        erreurs.RemoveAll(e => e.Champ == ChampDateActe && e.Message.EndsWith(SansElle, StringComparison.Ordinal));
+        var cites = noms.Count <= 3 ? $"{string.Join(", ", noms[..^1])} et {noms[^1]}" : $"{string.Join(", ", noms.Take(3))} et {noms.Count - 3} autre{(noms.Count > 4 ? "s" : "")}";
+        erreurs.Insert(0, new ChampEnErreur(ChampDateActe, $"{DateObligatoire}{cites} sont arrivées sans elle."));
+    }
+
     /// <summary>
     /// CONTROLES, sans ecriture (un refus n'ecrit rien). Rend ce qui s'integrera, ou les erreurs : un champ de la saisie (rouge sur le champ,
     /// le cabinet manquant d'abord) ou une ligne de creance (rouge sur sa ligne, avec son message).
@@ -187,7 +242,13 @@ internal static class ContestationsCreancesV2
         if ((t.IdMandataire is not null || t.Lignes.NomMand.Length > 0) && t.IdAdresseMand is null
             && (t.Lignes.CpMand.Trim().Length == 0 || t.Lignes.VilleMand.Trim().Length == 0))
             Ligne("l'adresse du mandataire est manquante.");
-        if (!defaut && t.DateActe is null) Ligne("la date de l'acte introductif n'est pas renseignée.");
+        if (!defaut && a.Convocation is not ("" or LesDeux or DebiteurSeul or DirigeantSeul))
+            erreurs.Add(new ChampEnErreur(ChampConvocation, $"« {a.Convocation} » n'est pas un choix : {LesDeux}, {DebiteurSeul} ou {DirigeantSeul}."));
+        if (!defaut && a.ConvocationCreancier is not ("" or LesDeuxCreancier or CreancierSeul or MandataireSeul))
+            erreurs.Add(new ChampEnErreur(ChampConvocationCreancier, $"« {a.ConvocationCreancier} » n'est pas un choix : {LesDeuxCreancier}, {CreancierSeul} ou {MandataireSeul}."));
+        if (!defaut && a.DateActe is { } dateActe) t = t with { DateActe = dateActe };
+        if (!defaut && t.DateActe is null)
+            erreurs.Add(new ChampEnErreur(ChampDateActe, DateObligatoire + nom + SansElle));
 
         // L'audience d'une CONTESTATION est celle de SA creance (transitoire : CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT,
         // CRTRA_LIEU_CONTEST_CREANCE), saisie par « Saisir l'audience » (AudienceControleeAsync) : l'integration la lit sur la creance, pas dans
@@ -292,15 +353,16 @@ internal static class ContestationsCreancesV2
 
         if (erreurs.Count > 0) return (null, erreurs);
         return (new Prevu(t, defaut, pc, code, nature.Trim(), acte.Trim(), qualifJurid, qualifProc, debiteur, idCabinet,
-                          heure, classement, lieu, idJuge, idGreffier, a.DatePrevue, typeDecision, etat, codeDebiteur, codes), erreurs);
+                          heure, classement, lieu, idJuge, idGreffier, a.DatePrevue, typeDecision, etat, codeDebiteur, codes) { Convocation = a.Convocation, ConvocationCreancier = a.ConvocationCreancier, SansEdition = a.SansEdition }, erreurs);
     }
 
     /// <summary>
     /// ECRIT la creance : la demande, l'instance et ses parties, l'appel, les evenements (texte et editions), la facture (contestation), la
     /// decision (defaut), les mots directeurs, la transitoire. Rend ce qui a ete cree, ou le refus de l'etape (le socle annule le geste).
     /// </summary>
+    /// <remarks><paramref name="articlesDuLot"/> : les articles de la contestation y vont, et la facture est celle du lot (<see cref="FacturerLotAsync"/>) ; null : la creance a sa facture (Expresso).</remarks>
     internal static async Task<(Integree? Integree, IssueGeste? Refus)> EcrireAsync(GesteEnCours geste, Prevu p, bool editionDuDebiteur,
-                                                                                    CancellationToken ct)
+                                                                                    CancellationToken ct, List<FacturationV2.ArticleDemande>? articlesDuLot = null)
     {
         var t = p.T;
         var jour = geste.Maintenant.Date;
@@ -317,8 +379,6 @@ internal static class ContestationsCreancesV2
         var libelleAffaire = "Intégration auto de créances" + (p.Defaut ? " (défaut de réponse)" : " (contestation)");
         await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle WHERE AFFRE_ID_AFFRE = @id", ct,
             new SqlParameter("@libelle", libelleAffaire), new SqlParameter("@id", demande.IdAffaire));
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255) WHERE DMND_ID_DMND = @id", ct,
-            new SqlParameter("@nom", (p.Defaut ? "Défaut de réponse " : "Contestation créance ") + nom), new SqlParameter("@id", demande.Id));
         await CreancesPcV2.CategorieEtLigneAsync(geste, demande.Id, ct);
 
         // Le mandataire et les adresses (les memes fiches que l'admission) ; le debiteur est le defendeur.
@@ -330,14 +390,18 @@ internal static class ContestationsCreancesV2
                                                                  defendeur, QualifDefendeur, ct);
         if (instance is null) return (null, IssueGeste.Refuser(refusInstance ?? "L'instance de la créance n'a pas pu être créée."));
         var idInstance = instance.Id;
+        // Son numero est celui de l'affaire, ses numeros la procedure puis l'affaire (CreanceTransitoire.SauveImportation, :1074-1079) ; ses dossiers : la procedure (EditionCreances.cs:1110-1114),
+        // et, plus bas, l'affaire et l'evenement de sa premiere edition. RIG_DEV, contestations depuis 2025 : 5 163 « 2P » sur 5 163 ; « 2J » et « 2V » sur les 4 236 qui ont des editions.
+        await RattacherAsync(geste, demande, (p.Defaut ? "Défaut de réponse " : "Contestation créance ") + nom, instance.NumRole, $"{p.Pc.Numero} {instance.NumRole}",
+                             DepotsPcV2.SequenceurPc, p.Pc.Id.ToString(CultureInfo.InvariantCulture), ct);
 
         // Ce que RIG v2 pose en plus de CreationV2.CreerInstanceAsync : la transitoire (INSTN_ID_CRTRA), la PC, l'etat VAX, les qualifications,
         // les references et l'adresse des parties (PRT_*), le representant du debiteur (PRT_ID_RPRTR = PRCLL_ID_RPRTR, mesure sur 497611).
         await geste.EcrireAsync("""
             UPDATE v2.INSTANCE SET INSTN_ID_CRTRA = @t, INSTN_ID_PRCLL = @pc, INSTN_ETAT_VAX = '0202',
-                   INSTN_QUALIF_JURIDICTION = @qj, INSTN_QUALIF_PROCEDURE = @qp
+                   INSTN_QUALIF_JURIDICTION = @qj, INSTN_QUALIF_PROCEDURE = @qp, INSTN_NOM_COURANT = LEFT(@nom, 250)
             WHERE INSTN_ID_INSTN = @i
-            """, ct, new SqlParameter("@t", t.Id), new SqlParameter("@pc", p.Pc.Id), new SqlParameter("@qj", p.QualifJuridiction),
+            """, ct, new SqlParameter("@nom", nom), new SqlParameter("@t", t.Id), new SqlParameter("@pc", p.Pc.Id), new SqlParameter("@qj", p.QualifJuridiction),
             new SqlParameter("@qp", p.QualifProcedure), new SqlParameter("@i", idInstance));
         await geste.EcrireAsync("""
             UPDATE v2.PARTIE SET PRT_ID_MNDTR_POS = @mandataire, PRT_ID_ADRBS = @adresse, PRT_MODE_PRESENTATION = @mode,
@@ -350,6 +414,8 @@ internal static class ContestationsCreancesV2
             UPDATE v2.PARTIE SET PRT_ID_ADRBS = @adresse, PRT_ID_RPRTR = @rprtr WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = 'F'
             """, ct, new SqlParameter("@adresse", (object?)p.Debiteur.IdAdresse ?? DBNull.Value),
             new SqlParameter("@rprtr", (object?)p.Pc.IdEntreprise ?? DBNull.Value), new SqlParameter("@i", idInstance));
+        // Le texte de l'acte et le debiteur presente « A » (Instance.ConstruireTexteActeSaisine, Instance.cs:3840-3863 ; Partie.cs:408).
+        await EcrivainChangementJuge.CompleterInstanceAsync(geste, idInstance, p.Acte, t.DateActe ?? jour, ct);
 
         var traces = new List<TraceGeste>
         {
@@ -367,6 +433,10 @@ internal static class ContestationsCreancesV2
                 ["TypeClassement"] = p.Classement, ["HeureAppel"] = p.Heure, ["EtatPreparation"] = "0", ["EtatRetour"] = "A",
             };
             var idAppel = await geste.InsererAsync("pcol.AppelAffaire", "Id", appel.Where(v => colApp.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            // La premiere audience est celle du premier appel (Instance.Sauve, Instance.cs:3928-3935).
+            if ((await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_PREMIERE_AUDIENCE"))
+                await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_PREMIERE_AUDIENCE = (SELECT DateAudience FROM pcol.Audience WHERE Id = @a) WHERE INSTN_ID_INSTN = @i", ct,
+                    new SqlParameter("@a", cabinet), new SqlParameter("@i", idInstance));
             traces.Add(new TraceGeste("affaire", $"l'appel du rôle {instance.NumRole} au cabinet {p.Classement} à {p.Heure}", idAppel.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new { Cabinet = cabinet, p.Classement, p.Heure, p.Lieu }));
         }
@@ -389,9 +459,21 @@ internal static class ContestationsCreancesV2
                 await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TEXTE = @t WHERE EVNPR_ID_EVNPR = @id", ct,
                     new SqlParameter("@t", DepotsPcV2.TexteSurvenu(jour, developpe)), new SqlParameter("@id", ecrit.IdSurvenu));
             // L'edition du debiteur (son evenement 2CONCECDEB) : sautee pour une contestation suivante du lot (voir debiteurSansEdition).
-            var bilan = debiteurSansEdition && codeEve == p.CodeEveDebiteur
+            var duDebiteur = codeEve == p.CodeEveDebiteur;
+            var bilan = p.SansEdition || (debiteurSansEdition && duDebiteur)
                 ? EditionsEvenement.Bilan.Vide
-                : await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ecrit.IdSurvenu, ct);
+                : await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ecrit.IdSurvenu, ct, retenu: duDebiteur ? p.Convoque : idMandataire is null ? null : p.ConvoqueCreancier);
+            // Un choix qui ne convoque personne se refuse : la procedure n'a pas de dirigeant, ou le debiteur n'est pas un destinataire.
+            if (duDebiteur && !p.SansEdition && !debiteurSansEdition && p.Convocation is DebiteurSeul or DirigeantSeul
+                && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_DESTINATAIRE IN ('PART_AVF', 'PART_F', 'PART_POF', 'DIR', 'PDIR')",
+                                                 ct, new SqlParameter("@d", demande.Id)) is 0)
+            {
+                var personne = $"« {p.Convocation} » ne convoque personne sur la PC {p.Pc.Numero} : choisissez un autre destinataire.";
+                return (null, IssueGeste.Refuser(personne, [new ChampEnErreur(ChampConvocation, personne)]));
+            }
+            // Les deux derniers dossiers de la demande, poses avec sa premiere edition : l'affaire (« 2J ») et l'evenement (« 2V »).
+            if (editions == 0 && bilan.Editions.Count > 0)
+                await EditionsV2.LierAsync(geste, demande.Id, null, [(VerrouDemandeV2.SequenceurInstance, idInstance.ToString(CultureInfo.InvariantCulture)), (EcransMain.EcritureCloture.SequenceurEvenement, ecrit.IdSurvenu.ToString(CultureInfo.InvariantCulture))], ct);
             editions += bilan.Editions.Count;
             nonRepris.AddRange(bilan.NonRepris);
             evenements.Add(codeEve);
@@ -411,19 +493,10 @@ internal static class ContestationsCreancesV2
                 if (refusArticles is not null) return (null, IssueGeste.Refuser(refusArticles));
                 articles.AddRange(lus ?? []);
             }
-            if (articles.Count > 0)
-            {
-                if (p.Pc.IdClient is null)
-                    return (null, IssueGeste.Refuser(IssueGeste.Champ("", "Client de la facture", $"La procédure {p.Pc.Numero} n'a pas de client (compte PC) : la facture de la contestation ne peut pas partir.")));
-                var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, "INTCREA", articles, jour, inpi: false, ct,
-                                                                                    clientParDefaut: p.Pc.IdClient);
-                if (preparation is null) return (null, refusFacture);
-                var (ecrite, _, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation,
-                    new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct);
-                if (refusEcriture is not null) return (null, IssueGeste.Refuser(refusEcriture));
-                facture = ecrite is null ? "facture non écrite" : $"facture écrite ({articles.Count} article{(articles.Count > 1 ? "s" : "")})";
-            }
-            else facture = "sans facture (aucun article à facturer sur les évènements)";
+            if (articlesDuLot is not null) articlesDuLot.AddRange(articles);
+            var (texteFacture, refusFacture) = articles.Count > 0 && articlesDuLot is not null ? ("à facturer avec le lot", null) : await FacturerAsync(geste, p.Pc, demande, articles, ct);
+            if (refusFacture is not null) return (null, refusFacture);
+            facture = texteFacture;
         }
 
         // La decision du defaut (ordonnance du juge-commissaire de non-reponse) : son type du reglage, sa date prevue, son juge et son greffier.
@@ -436,7 +509,7 @@ internal static class ContestationsCreancesV2
                 new SqlParameter("@id", dec.Id));
             // L'ordonnance de la decision, rattachee a la demande de la creance (EditionCreances.cs:1266, decision.CreateDemandeEdition) :
             // la meme edition que les chambres (EditionDecisionAsync). Sans reglage d'edition pour le type, rien n'est pose (comme la V2).
-            if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, typeDecision, dec.NumeroSource, ct) is { } editionDecision)
+            if (!p.SansEdition && await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, typeDecision, dec.NumeroSource, ct) is { } editionDecision)
             {
                 await EditionsEvenementV2.DeposerAsync(geste, demande.Id, editionDecision, ct);
                 editions++;
@@ -450,8 +523,9 @@ internal static class ContestationsCreancesV2
         await MotsDirecteursV2.GenererAsync(geste, idInstance, ct);
 
         // La transitoire integree : sa date d'insertion, son erreur effacee, ses fiches, et l'audience saisie (contestation) ou son etat (defaut).
+        await CreancesPcV2.SauverProcedureAsync(geste, p.Pc.Id, t.NomDebiteur, ct);
         await geste.EcrireAsync("""
-            UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_INSERTION_RIG = @maintenant, CRTRA_NATURE_ERREUR = NULL,
+            UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_INSERTION_RIG = @maintenant, CRTRA_NATURE_ERREUR = NULL, CRTRA_DATE_ACTE = ISNULL(@acte, CRTRA_DATE_ACTE),
                 CRTRA_ID_MNDTR = @mandataire, CRTRA_ID_ADRBS_CR = @adresse,
                 CRTRA_ID_ADRBS_MAND = CASE WHEN @mandataire IS NULL THEN CRTRA_ID_ADRBS_MAND ELSE ISNULL(@adresseMand, CRTRA_ID_ADRBS_MAND) END,
                 CRTRA_ETAT_CREANCE = CASE WHEN @defaut = 1 THEN @etat ELSE CRTRA_ETAT_CREANCE END
@@ -460,7 +534,8 @@ internal static class ContestationsCreancesV2
             new SqlParameter("@mandataire", (object?)idMandataire ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
             new SqlParameter("@adresse", (object?)idAdresse ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
             new SqlParameter("@adresseMand", (object?)idAdresseMand ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
-            new SqlParameter("@defaut", p.Defaut ? 1 : 0), new SqlParameter("@etat", p.EtatCreance));
+            new SqlParameter("@defaut", p.Defaut ? 1 : 0), new SqlParameter("@etat", p.EtatCreance),
+            new SqlParameter("@acte", System.Data.SqlDbType.DateTime) { Value = (object?)t.DateActe ?? DBNull.Value });
         if (!p.Defaut && p.IdCabinet is { } idCabinetCreance)
             await EcrireAudienceAsync(geste, t.Id, idCabinetCreance, p.Heure, p.Classement, p.Lieu, ct);
 
@@ -468,6 +543,39 @@ internal static class ContestationsCreancesV2
             new { Mode = mode, Instance = instance.NumRole, Demande = demande.Numero });
         return (new Integree(mode, nom, idInstance, instance.NumRole, instance.NumRepGeneral, demande, evenements, editions, debiteurSansEdition,
                              nonRepris, facture, decision, trace), null);
+    }
+
+    /// <summary>La facture des <paramref name="articles"/> au client de la procedure, sur <paramref name="demande"/> ; aucun article : aucune facture.</summary>
+    private static async Task<(string Facture, IssueGeste? Refus)> FacturerAsync(GesteEnCours geste, CreancesPcV2.Pc pc, DemandeCreee demande,
+        IReadOnlyList<FacturationV2.ArticleDemande> articles, CancellationToken ct)
+    {
+        if (articles.Count == 0) return ("sans facture (aucun article à facturer sur les évènements)", null);
+        if (pc.IdClient is null)
+            return ("", IssueGeste.Refuser(IssueGeste.Champ("", "Client de la facture", $"La procédure {pc.Numero} n'a pas de client (compte PC) : la facture de la contestation ne peut pas partir.")));
+        var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, "INTCREA", [.. articles], geste.Maintenant.Date, inpi: false, ct, clientParDefaut: pc.IdClient);
+        if (preparation is null) return ("", refusFacture);
+        var (ecrite, _, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation, new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct);
+        if (refusEcriture is not null) return ("", IssueGeste.Refuser(refusEcriture));
+        return (ecrite is null ? "facture non écrite" : $"facture écrite ({articles.Count} article{(articles.Count > 1 ? "s" : "")})", null);
+    }
+
+    /// <summary>Un lot : les contestations, ou les defauts de reponse, d'une procedure integres ensemble. Listes : les listes des contestations posees ; SansListe : pourquoi il n'y en a pas.</summary>
+    internal sealed record Lot(DemandeCreee Demande, string Nom, bool Defaut, string Facture, int Listes, string? SansListe);
+
+    /// <summary>
+    /// LA DEMANDE DU LOT (OPE_CREANCES_CONTESTATION.cs:327-337 ; OPE_CREANCES_DEFAUT_REPONSE.cs:319-329) : « Contestations de N créances pour <procedure> », validee, au numero de la procedure.
+    /// Elle porte la liste des contestations jointe a la convocation du debiteur (EditionCreances.cs:1298, _demandeProcessus) et la facture des evenements (Processus.facture). RIG_DEV : 589 depuis 2025.
+    /// </summary>
+    internal static async Task<(Lot? Lot, IssueGeste? Refus)> EcrireLotAsync(GesteEnCours geste, CreancesPcV2.Pc pc, bool defaut, IReadOnlyList<Integree> integrees,
+        IReadOnlyList<FacturationV2.ArticleDemande> articles, CancellationToken ct)
+    {
+        var (demande, nom, refus) = await CreancesPcV2.DemandeDuLotAsync(geste, defaut ? "Défauts de réponse" : "Contestations", integrees.Count, pc.Id, pc.Numero, ct);
+        if (demande is null) return (null, IssueGeste.Refuser(refus ?? "La demande du lot n'a pas pu être créée."));
+        if (defaut) return (new Lot(demande, nom, true, "", 0, null), null);
+        var (facture, refusFacture) = await FacturerAsync(geste, pc, demande, articles, ct);
+        if (refusFacture is not null) return (null, refusFacture);
+        var (listes, sansListe) = await Editions.ListeCreancesContestees.PoserAsync(geste, [.. integrees.Select(i => i.Demande.Id)], [.. integrees.Select(i => i.IdInstance)], ct, demande.Id);
+        return (new Lot(demande, nom, false, facture, listes, sansListe), null);
     }
 
     /// <summary>L'audience ecrite SUR LA CREANCE (CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT, CRTRA_LIEU_CONTEST_CREANCE) : la meme

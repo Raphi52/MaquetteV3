@@ -70,7 +70,7 @@ Re-mesuré à la fin de la passe 2 (lot 9 du plan-e9308773, `.\tests.ps1 Couvert
 | EdiBanqueFrance | Banque de France — flux Banque de France (jugements, FIBEN) | Edi/DLL/EdiMetier/EdiBanqueFrance/EdiBanqueFrance.csproj | couvert | avis RCS et avis judiciaires faits depuis la base V3 (`Serveur/Socle/Echanges/AvisRcsBanqueDeFrance.cs`, `Serveur/Socle/Echanges/AvisJudiciairesBanqueDeFrance.cs`), comparés au code V2 compilé tel quel sur 328 et 34 vrais avis tirés au sort, 0 écart ; éteints par défaut. Reste : l'envoi réel ; voir « BODACC et Banque de France, jusqu'à la porte d'envoi » plus bas | EDI_BDF : 42 360 lignes, dernière 08/09/2026, 2 698 depuis 2025 ; EDI_BDF_RCS : 271 546 lignes, dernière 24/03/2026, 23 970 depuis 2025 | — |
 | EdiBase | EDI — socle commun des flux EDI (base EDI_GREFFE, fichiers entrants et sortants) | Edi/DLL/EdiBase/EdiBase.csproj | sans objet | bibliothèque des programmes EDI ci-dessous | non mesuré dans RIG_DEV (aucune table propre) | — |
 | EdiBeDivergence | INPI / RBE — réception des divergences de bénéficiaires effectifs | Edi/DLL/EdiMetier/EdiBeDivergence/EdiBeDivergence.csproj | partiel | lot 15 du plan-9ec7f16d : la réception est refaite (`Serveur/Socle/Echanges/DivergencesBeneficiaires.cs`), éteinte par défaut : affaire, demande DBEN, divergence, point contesté, rapport de contrôle, pièces et synthèse ; 269 signalements sur les 288 gardés par RIG v2 sont identiques (`tests/EchangesCheck/Divergences.cs`). Le portail est lu, accusé et répondu (`Serveur/Socle/Echanges/DivergencesPortail.cs`, `tests/EchangesCheck/DivergencesPortail.cs`), éteint par défaut : 192 réponses sur les 204 de RIG v2 identiques. Restent, en plus de l'appel réel : l'écran où l'agent accepte ou refuse un signalement (PROC_SIGNALEMENT, ecrans.md), sans lequel seules les acceptations d'office partent ; les deux contrôles qui interrogent la déclaration DIBE chez Infogreffe (codes 7 et 9, 8 signalements) | DIVERGENCE_DEMAT : 288 lignes | 2 (P3) |
-| EdiBodacc | BODACC — construction et envoi des annonces BODACC | Edi/DLL/EdiMetier/EdiBodacc/EdiBodacc.csproj | partiel | annonces, retours de la DILA (parution, rejet, accusé, certificats) et Polynésie faits par la V3 (`Serveur/Socle/Echanges/BodaccAnnonces.cs`, `Serveur/Socle/Echanges/BodaccBordereau.cs`, `Serveur/Socle/Echanges/BodaccRetours.cs`) et comparés au code V2 compilé tel quel : 510 annonces tirées au sort, 340 retours, 0 écart ; éteints par défaut. Restent : la rédaction par la V3 de l'avis de 1 035 annonces sur 55 970 depuis 2025 (1,8 %), nommées plus bas, et l'envoi réel ; voir « BODACC et Banque de France, jusqu'à la porte d'envoi » plus bas | BODACC : 738 894 lignes, dernière 06/11/2026, 55 988 depuis 2025 | 9 (P1) |
+| EdiBodacc | BODACC — construction et envoi des annonces BODACC | Edi/DLL/EdiMetier/EdiBodacc/EdiBodacc.csproj | couvert | tout avis rédigé par la V3 depuis les données de l'annonce (`Serveur/Socle/Echanges/BodaccRedaction.cs`, `Serveur/Socle/Echanges/BodaccBordereau.cs`) : 56 024 annonces refaites, aucune refusée, 55 492 identiques à l'avis gardé par RIG v2, 532 écarts nommés ; fichiers, retours de la DILA et Polynésie (`Serveur/Socle/Echanges/BodaccAnnonces.cs`, `Serveur/Socle/Echanges/BodaccRetours.cs`) comparés au code V2 compilé tel quel : 510 annonces tirées au sort, 340 retours, 0 écart ; éteints par défaut. Reste : l'envoi réel ; voir « Avis BODACC rédigés par la V3 » plus bas | BODACC : 738 894 lignes, dernière 06/11/2026, 55 988 depuis 2025 | — |
 | EdiBris | Europe (BRIS) — interconnexion des registres européens | Edi/DLL/EdiMetier/EdiBris/EdiBris.csproj | absent | recherche : « EdiBris » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | non mesuré dans RIG_DEV (aucune table propre) | 2 (P3) |
 | EdiCasierJudiciaire | Casier judiciaire — envois au casier judiciaire national | Edi/DLL/EdiMetier/EdiCasierJudiciaire/EdiCasierJudiciaire.csproj | partiel | `Serveur/Socle/Echanges/CasierJudiciaireNational.cs` ; 181/181 demandes : la ligne de 403 caractères que RIG v2 a envoyée et son flux ; 165/165 retours (`tests/EchangesCheck/JudiciaireInterdits.cs`). Non repris : les trois listes papier du retour (processus TRCJNRET, 571 demandes depuis 2025) ; un fichier par greffe au lieu d’un pour tous | CASIER_JUDICIAIRE : 12 805 demandes envoyées depuis 2025 | 3 (P2) |
 | EdiCfe | INPI / CFE — ÉMISSION des liasses CFE au format REGENT vers les organismes (LiasseCfeEdiSortant, LiasseCfeCompleteEdiSortant : la liasse XML que RIG v2 génère à l'étape d'émission ; relu le 19/12/2026, lot 7 de la passe 2) | Edi/DLL/EdiMetier/EdiCfe/EdiCfe/EdiCfe.csproj | couvert | lot 15 du plan-9ec7f16d : la liasse REGENT est rédigée depuis les données de la V3 (`Serveur/Socle/Echanges/LiassesRegent.cs`, `Serveur/Socle/Echanges/LiassesRegentNorme.cs`), puis réunie le soir en un fichier par organisme (`Serveur/Socle/Echanges/LiassesRegentEnvoi.cs`), éteint par défaut. `tests/EchangesCheck/LiassesRegent.cs` : 4 043 liasses sur 4 226 identiques au caractère près à LIAFILE_XML (toutes celles du 01/07/2025 au 01/04/2026), les 14 flux et les 3 fichiers gardés par RIG v2 identiques à l'octet. Reste : l'envoi réel ; et 28 liasses refusées en le disant, dont 19 à un autre évènement (créations, transferts) : voir « Liasses REGENT » plus bas | CFE_LIASSE_XML_FILE : 7 370 liasses émises depuis 2025, dernière envoyée le 24/03/2026 | 9 (P1) |
@@ -183,7 +183,7 @@ Re-mesuré à la fin de la passe 2 (lot 9 du plan-e9308773, `.\tests.ps1 Couvert
 |---|---|---|---|---|---|---|
 | Infogreffe | transmissions, Kbis XML, GEIDE, commandes web | EdiTransInfogreffe, EdiKbisXml, EdiGEIDEDeCIx*, EdiCmdWeb | partiel | les quatre échanges sont faits par la V3 et comparés à RIG v2, éteints par défaut : commandes de documents (`Serveur/Socle/Echanges/InfogreffeCommandes.cs`), actes, pièces et décisions (`Serveur/Socle/Echanges/InfogreffeTransmissions.cs`), Kbis et non-inscrits (`Serveur/Socle/Echanges/InfogreffeKbis.cs`) ; voir « Infogreffe et site web du greffe » plus bas. Restent : l'EUID demandé à Infogreffe pour une société venue d'un autre greffe ; les courriels d'alerte de RIG v2 à Amitel ; un premier échange réel avec Infogreffe | depuis 09/2024, 40 greffes (EDI_GREFFE_2025) : Kbis 14 206 fichiers, non-inscrits 10 308, actes 16 031, pièces judiciaires 34 596, décisions 1 712 ; COMMANDE_WEB : 3 513 depuis 2025 | 9 (P1) |
 | INPI / RNE | actes et bilans déposés transmis à l'INPI (INPI_TRANS_DEPOT_IMR), IMR CSV, lots, liasses CFE / guichet unique, RBE | EdiINPISupDoubleOrig, EdiImrINPI, EdiINPILot, EdiCfe, EdiLiasseCfe, EdiFluxGenerique (INPI_FORMA), EdiRbeHisto, EdiBeDivergence | partiel | refaits, comparés à RIG v2 et éteints par défaut : dépôts et inscriptions transmis et leurs retours (`Serveur/Socle/Echanges/InpiImr.cs`, `Serveur/Socle/Echanges/InpiInscriptions.cs`, `Serveur/Socle/Echanges/InpiRetours.cs`), formalités, actes et comptes reçus (`Serveur/Socle/Echanges/InpiFormalites.cs`), connecteur et accusé (`Serveur/Socle/Echanges/InpiConnecteur.cs`), validations, refus et réclamations (`Serveur/Socle/Echanges/InpiReponses.cs`), liasses REGENT émises (`Serveur/Socle/Echanges/LiassesRegentEnvoi.cs`), divergences reçues (`Serveur/Socle/Echanges/DivergencesBeneficiaires.cs`), portail lu et répondu (`Serveur/Socle/Echanges/DivergencesPortail.cs`), inscriptions d'office envoyées (`Serveur/Socle/Echanges/InpiOffice.cs`) ; voir « Échanges avec l'INPI et entre greffes » plus bas. Restent, en plus de l'envoi réel : l'écran de décision sur un signalement (PROC_SIGNALEMENT), deux contrôles de la déclaration DIBE (8 signalements sur 288) et 28 liasses REGENT sur 4 226, refusées en le disant | INPI_TRANS_DEPOT_IMR : 874 917 lignes, dernière 25/03/2026, 25 879 depuis 2025 ; DEMAT_LIASSE_CFE : 185 567 lignes, dernière 20/07/2026, 37 358 depuis 2025 | 9 (P1) |
-| BODACC | annonces légales (directes et par Infogreffe) | EdiBodacc, EdiInfogBodacc | partiel | annonces, retours DILA et Polynésie faits et comparés sans écart (`Serveur/Socle/Echanges/BodaccAnnonces.cs`, `Serveur/Socle/Echanges/BodaccRetours.cs`) ; l'échange par Infogreffe est sans objet (arrêté en 2022). Restent : la rédaction de l'avis de 1,8 % des annonces (débiteur autre qu'une société immatriculée, vente citant un vendeur, rectificatif, annulation) et l'envoi réel ; voir « BODACC et Banque de France, jusqu'à la porte d'envoi » plus bas | BODACC : 738 894 lignes, dernière 06/11/2026, 55 988 depuis 2025 | 9 (P1) |
+| BODACC | annonces légales (directes et par Infogreffe) | EdiBodacc, EdiInfogBodacc | couvert | avis rédigés, fichiers, retours DILA et Polynésie faits et comparés à RIG v2 (`Serveur/Socle/Echanges/BodaccRedaction.cs`, `Serveur/Socle/Echanges/BodaccAnnonces.cs`, `Serveur/Socle/Echanges/BodaccRetours.cs`) : 0 annonce refusée sur 56 024 ; l'échange par Infogreffe est sans objet (arrêté en 2022) ; éteint par défaut. Reste : l'envoi réel ; voir « Avis BODACC rédigés par la V3 » plus bas | BODACC : 738 894 lignes, dernière 06/11/2026, 55 988 depuis 2025 | — |
 | Banque de France | jugements, FIBEN, MOF/ROF | EdiBanqueFrance, EdiMofRofPc, EdiCorr*BdfRcs | couvert | avis RCS, avis judiciaires, mentions et radiations d'office, correctifs : `Serveur/Socle/Echanges/AvisRcsBanqueDeFrance.cs`, `Serveur/Socle/Echanges/AvisJudiciairesBanqueDeFrance.cs`, `Serveur/Socle/Echanges/MentionsOfficeAutomatiques.cs`, `Serveur/Socle/Echanges/CorrectifsBanqueDeFrance.cs`, comparés à la V2 sur des lignes réelles tirées au sort, 0 écart ; éteints par défaut. Reste : l'envoi réel ; voir « BODACC et Banque de France, jusqu'à la porte d'envoi » plus bas | EDI_BDF : 42 360 lignes, dernière 08/09/2026, 2 698 depuis 2025 ; EDI_BDF_RCS : 271 546 lignes, dernière 24/03/2026, 23 970 depuis 2025 ; EDI_MOF : 41 066 lignes, dernière 24/03/2026, 2 989 depuis 2025 | — |
 | Avocats (RPVA / RPJC) | enrôlements, inscriptions, renvois, conclusions | EdiRPJC* | partiel | demandes reçues, réponses et accusés refaits par la V3 et comparés à RIG v2, éteints par défaut (`Serveur/Socle/Echanges/AvocatsRpva.cs`) ; voir « Avocats, Tribunal digital, annonces légales, interdits de gérer » plus bas. Restent : les courriels d’information ; à l’acceptation, la facture, le placet et le classement de l’assignation (509 acceptations depuis 2025) | DEMAT_RPJC_ENR : 521 depuis 2025 ; DEMAT_RPJC_INS : 302 ; DEMAT_RPJC_REN : 194 ; DEMAT_RPJC_TRCNC : 349 | 6 (P1) |
 | Tribunal digital | saisines et pièces | EdiFluxTRID | partiel | saisines, réponses et retours refaits par la V3 et comparés à RIG v2, éteints par défaut (`Serveur/Socle/Echanges/TribunalDigital.cs`) ; voir « Avocats, Tribunal digital, annonces légales, interdits de gérer » plus bas. Restent : les documents du greffe vers le portail (0 envoi dans RIG_DEV), les courriels d’information | DEMAT_TRIBUNAL_DIGITAL_CREFO : 1 726 lignes, dernière 03/12/2026, 644 depuis 2025 | 6 (P1) |
@@ -388,7 +388,7 @@ JUD, réponses) : un échange dans les deux sens avec les autres greffes, non tr
 
 **De la saisie au dépôt local.** Les trois écritures du registre dans `Serveur/Socle/EcransGeneres/BodaccV2.cs` créent une annonce et son détail sans XML.
 Pour les procédures collectives, `Serveur/Socle/EcransGeneres/DepotsPcV2.cs` écrit le jugement de la saisie. Celui-ci ne contient ni le dossier ni le bordereau.
-`Serveur/Socle/Echanges/BodaccBordereau.cs` assemble les créations à échéance et contrôle chaque avis avec le schéma DILA avant de numéroter.
+`Serveur/Socle/Echanges/BodaccBordereau.cs` assemble les créations, rectificatifs et annulations à échéance et contrôle chaque avis avec le schéma DILA avant de numéroter.
 Il crée la demande et le bordereau par type de parution dans la même transaction. Le registre conserve les fragments concaténés du VB6
 (`modFctBodaccXML.bas`, lignes 1548 à 1720). Le judiciaire conserve une seule liste, comme `PROC_ENV_BOD` (`OPE_A_ENVOYER.cs`, lignes 109 à 152 et 382 à 420).
 `Serveur/Socle/Echanges/BodaccAnnonces.cs` construit un ZIP par famille. `Echanges:Bodacc:Greffes` est vide par défaut.
@@ -411,7 +411,7 @@ Sur les avis déjà préparés, quatre fichiers et 25 flux comparés sans écart
   `listeAvis`. En ajoutant une seconde liste, `BodaccPcl.AddAnnonce` ignore les avis et clôt le bordereau avec un fichier vide.
   La V3 accepte les fragments et la liste complète. Une liste vide ou un avis incomplet ne produit aucun ZIP et reste sans confirmation.
 - **Adresses (lot 13).** Le registre suit `modFctBodaccXML.bas` : type de voie développé et nom de voie avec majuscule initiale
-  (« Route », « Des … »). Le judiciaire suit `GenerationXml.GenererAdresse` : libellé du type en minuscules, nom de voie sans majuscule
+  (« Route », « Des … »). Corrigé au lot 28 : le nom de voie du registre part tel que saisi, seule sa première lettre passe en majuscule. Le judiciaire suit `GenerationXml.GenererAdresse` : libellé du type en minuscules, nom de voie sans majuscule
   au premier mot (« rue », « de la … »). Ramener le type RCS au libellé brut et forcer la majuscule du nom PCL redonne les 6 écarts
   du dernier essai du lot 5 (typeVoie DPC et RCI, nomVoie PCL, code 1). Le code intégré n'en a plus.
 - **Limites.** Voir « BODACC et Banque de France, jusqu'à la porte d'envoi » plus bas.
@@ -445,11 +445,7 @@ comparé à celui que le robot de RIG v2 avait lu.
 **Schéma illisible.** Une coupure de `\\ged2` faisait refuser toutes les annonces du soir, comme dans RIG v2. La V3 écrit maintenant une seule erreur par famille au journal,
 ne refuse rien, et reprend au passage suivant. Un retour reçu attend de même au lieu d'être rangé parmi les rejetés.
 
-**Ce que la V3 ne rédige pas encore** (annonces depuis 2025, RIG_DEV ; elle le dit au journal et l'annonce reste « à envoyer ») :
-- 449 annonces de procédure collective sur 2 857 : débiteur personne physique (116), non-inscrit (291), registre des métiers (42). Règles : `GenerationXml.cs` de RIG v2.
-  Pour un non-inscrit immatriculé ailleurs (102), il faut d'abord rétablir NINSC_CODE_GREFFE, que l'import du modèle neuf écarte (`Serveur/Import/ReglesNonInscrits.cs`) ;
-- 479 annonces de vente qui citent un vendeur, un précédent exploitant ou un second acquéreur (`modFctBodaccXML.bas`, AjouterElementDetailEntourage) ;
-- 107 rectificatifs et annulations.
+**Ce que la V3 ne rédigeait pas** (1 035 annonces) : fait au lot 28, section suivante.
 
 **À ne jamais envoyer** : les 163 301 annonces « à envoyer à Infogreffe » (`EdiInfogBodacc`, plus haut), et les annonces encore à 1 sur un bordereau déjà parti (3) : la V3 ne prend
 que les bordereaux à 2 jamais transmis.
@@ -469,6 +465,49 @@ que les bordereaux à 2 jamais transmis.
 | `Echanges:Transport:Essais`, `Echanges:Transport:DelaiAccuseHeures` | facultatifs : 1 essai, 24 heures |
 
 **Avant le premier soir** : reprendre la numérotation des fichiers de RIG v2 (`FluxSortants.ReprendreNumerotationAsync`, voir la section 3).
+
+## Avis BODACC rédigés par la V3 (lot 28 du plan-9ec7f16d, 24/12/2026)
+
+La V3 refusait 1 035 annonces depuis 2025 : elles restaient « à envoyer ». Elle les rédige toutes. Règles : `modFctBodaccXML.bas` (registre), `GenerationXml.cs` et `LignePersonne.cs` (judiciaire).
+
+**La preuve part des données, pas de l'avis de RIG v2.** Les annonces envoyées depuis 2025 (RIG_DEV, lecture seule) sont copiées sans leur avis, remises « à envoyer », préparées par le vrai
+traitement du soir (schéma de la DILA compris), puis comparées à l'avis que RIG v2 a gardé (`BDCCR_FLUX_XML` ; en judiciaire `BRDRC_DONNEES_XML`). Tirage rejouable : ordre MD5 de l'identifiant.
+Commande : `EchangesCheck --redaction` (toutes, 30 min) ou `--redaction 25` (par famille), avec `RIGV3_BODACC_REFERENCE=RIG_DEV`.
+
+| Annonces envoyées depuis 2025 | Nombre | Refusées avant | Refusées | Identiques | Tirage |
+|---|---:|---:|---:|---:|---:|
+| Ventes et modifications qui citent un vendeur, un précédent exploitant ou un second acquéreur | 479 | 479 | 0 | 473 | 25 sur 25 |
+| Procédures d'un débiteur autre qu'une société immatriculée | 449 | 449 | 0 | 446 | 24 sur 25 |
+| Rectificatifs et annulations | 107 | 107 | 0 | 105 | 25 sur 25 |
+| Rapports sur l'impôt sur les bénéfices (« CBC », nouveau dans RIG v2 le 13/11/2026) | 7 | 7 | 0 | 7 | 7 sur 7 |
+| Autres procédures | 2 399 | 0 | 0 | 2 377 | 24 sur 25 |
+| Autres annonces du registre | 52 583 | 0 | 0 | 52 084 | 25 sur 25 |
+| **Total** | **56 024** | **1 042** | **0** | **55 492** (99,05 %) | |
+
+Hors du compte : un jugement supprimé depuis, dont l'annonce n'a plus d'évènement. 141 annonces écrites par la base de dev sous son greffe d'essai 9995 sont comparées sans l'en-tête du greffe.
+
+**Les 11 écarts des trois familles, un par un** (la donnée de RIG_DEV est celle d'aujourd'hui, l'avis celui du jour de l'envoi) :
+
+| Annonces | Écart | Cause |
+|---|---|---|
+| 693718, 690194, 731981, 724721, 728953 | accent de la commune « Autrans-Méaudre-en-Vercors » | la liste COMMUNE a changé le 18/09/2026 : la ligne accentuée est périmée, sa remplaçante n'a pas l'accent |
+| 716504 | mêmes dirigeants, autre ordre | la requête de RIG v2 n'a pas d'ordre ; la V3 prend celui de la saisie |
+| 698117 | une lettre dans le nom du mandataire | la donnée d'aujourd'hui n'a plus la faute de frappe de l'avis envoyé |
+| 711108 | SIREN | dossier modifié le 30/09/2025, annonce du 03/07/2025 |
+| 739865, 733455 | « non inscrit » dans RIG v2, RCS d'un autre greffe dans la V3 | fiches du non-inscrit modifiées les 24/03/2026 et 23/03/2026, annonces des 17/02/2026 et 23/12/2025 |
+| 705530 | activité absente dans RIG v2 | fiche modifiée le 28/05/2025, annonce du 21/05/2025 |
+
+**Les 521 autres écarts** (annonces que la V3 rédigeait déjà), classés par balise et non expliqués un par un : commune ou code postal (190, surtout l'accent ci-dessus) ; mêmes dirigeants dans un
+autre ordre (184) ; voie ou complément d'adresse (113) ; micro-entrepreneur (18) ; divers (16). Les annonces du judiciaire regardées ont toutes une formalité postérieure à l'annonce : la donnée a
+changé depuis. Aucun de ces écarts n'est une règle manquante connue : la même règle donne des milliers d'avis identiques.
+
+**Ce que la V3 fait de plus qu'avant :**
+- le greffe où un non-inscrit est immatriculé est repris (`NINSC_CODE_GREFFE`, migration `RCS-128`, `rcs.Dossier.CodeGreffe`). **Une base déjà importée le garde vide jusqu'à son prochain import** :
+  ces débiteurs seraient publiés « non inscrits » ;
+- une annonce rejetée par la DILA puis renvoyée par l'agent repart, une seule fois, dans un autre bordereau (`EDI-128`), quand l'envoi précédent est confirmé ;
+- un rectificatif attend la parution de l'annonce qu'il corrige ; un artisan sans SIREN, un débiteur sans établissement sont refusés, comme dans RIG v2, et nommés au journal.
+
+**Avant d'allumer** : la V3 prend désormais les annonces à l'état 8, comme RIG v2. RIG_DEV en a 35 jamais envoyées, dont des anciennes : à trier par le greffe avant le premier soir.
 
 ## Formalités reçues du guichet unique (lot 6 de la passe 3, 20/12/2026)
 

@@ -15,16 +15,16 @@ internal static class Tirage
     /// le 23/12/2026) : ils ne disent rien de l'usage du greffe. Vide : toutes les demandes. <paramref name="avant"/> : RIG_DEV est une restauration du 24/03/2026,
     /// les demandes nees ensuite sont des essais, et reprennent des numeros deja servis. <paramref name="graine"/> change le tirage ; <paramref name="dejaCitees"/>
     /// (les numeros lus dans l'inventaire) n'y entrent pas : une demande sur laquelle l'ecran a ete mis au point ne le prouve plus. <paramref name="sansMere"/> : celles qu'un agent a saisies,
-    /// pas celles qu'une autre demande a creees (une ordonnance nee d'une injonction en masse).</summary>
+    /// pas celles qu'une autre demande a creees (une ordonnance nee d'une injonction en masse). <paramref name="nom"/> : celles dont le nom commence ainsi (les contestations d'INTCREA).</summary>
     internal static async Task DemandesAsync(string source, IReadOnlyCollection<string> codes, int nombre, DateTime depuis, string poste, TextWriter sortie,
-                                             DateTime? avant = null, string graine = "", IReadOnlyCollection<int>? dejaCitees = null, bool sansMere = false)
+                                             DateTime? avant = null, string graine = "", IReadOnlyCollection<int>? dejaCitees = null, bool sansMere = false, string nom = "")
     {
         await using var cn = new SqlConnection(source);
         await cn.OpenAsync();
-        var filtre = "DMND_CODE_PROSS = @c AND DMND_DATE_CREATION >= @d AND DMND_DATE_CREATION < @a AND DMND_NOM_UTILISATEUR LIKE @u" + (sansMere ? " AND ISNULL(DMND_ID_DMND_MERE, 0) = 0" : "");
+        var filtre = "DMND_CODE_PROSS = @c AND DMND_DATE_CREATION >= @d AND DMND_DATE_CREATION < @a AND DMND_NOM_UTILISATEUR LIKE @u" + (sansMere ? " AND ISNULL(DMND_ID_DMND_MERE, 0) = 0" : "") + (nom.Length > 0 ? " AND DMND_NOM LIKE @nom" : "");
         foreach (var code in codes)
         {
-            (string, object?)[] p = [("@c", code), ("@d", depuis), ("@a", avant ?? new DateTime(9999, 1, 1)), ("@u", poste + "%")];
+            (string, object?)[] p = [("@c", code), ("@d", depuis), ("@a", avant ?? new DateTime(9999, 1, 1)), ("@u", poste + "%"), ("@nom", nom + "%")];
             var etats = await RejouerFormalite.LireAsync(cn, $"SELECT DMND_ETAT_DEMANDE AS e, COUNT(*) AS n FROM dbo.DEMANDE WHERE {filtre} GROUP BY DMND_ETAT_DEMANDE", p);
             sortie.WriteLine($"{code} depuis le {depuis:dd/MM/yyyy} : {string.Join(", ", etats.Select(e => $"{e["n"]} a l'etat « {e["e"]} »"))}");
             var tirees = await RejouerFormalite.LireAsync(cn, $"""

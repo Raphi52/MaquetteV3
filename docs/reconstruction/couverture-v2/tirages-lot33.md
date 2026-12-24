@@ -13,7 +13,7 @@ comparées ligne à ligne : demande et ses liens, dossier, évènements, dépôt
 | PROC_DCA | DCA, DCADEMAT | 40 | 0 | 0 | 0 % | partiel | 0 |
 | PROC_ORDOSIGN | ORDOSIGN | 20 | 0 | 0 | 0 % | partiel | 0 |
 | PROC_MJUD | MJUD | 20 | 14 | 2 | 80 % | partiel | 0 |
-| PROC_INTEGCREANCE | INTCREA | 20 | 0 | 0 | 0 % | partiel | 0 |
+| PROC_INTEGCREANCE | INTCREA | 20 | 0 | 0 | 0 % | partiel ; **couvert depuis** (lot 37, en fin de page) | 0 |
 | PROC_MPC | MPC | 20 | 0 | 0 | 0 % | partiel | 2 |
 
 Un 0 % ne dit pas que l'écran ne marche pas : l'acte s'enregistre (118 sur 120, dont 3 contestations après que l'outil a posé la date que l'écran ne laisse pas saisir), mais il manque à **chaque** demande au moins une valeur que RIG v2 écrit, souvent la même.
@@ -232,3 +232,62 @@ Un dépôt reçu par RIG v2 et traité dans la V3 paraîtrait **non confidentiel
 - Une valeur que seul l'agent connaissait (texte libre, case cochée puis décochée) est ressaisie depuis ce que RIG v2 a enregistré, quand l'écran a le champ.
 - Dates : la V3 enregistre au jour du rejeu ; les dates du jour de la demande sont comparées entre elles.
 - Rien n'est parti vers l'extérieur ; ni nom ni adresse ne figure ici.
+
+## INTCREA corrigé et remesuré (lot 37, 24/12/2026)
+
+Demandes de RIG_DEV validées avant le 25/03/2026, rejouées par la route de l'écran, une contestation avec tout son lot. Une base à soi, remise à neuf avant chaque rejeu.
+
+| Tirage | Quand | Demandes | Identiques | Excusées | Taux |
+|---|---|---:|---:|---:|---:|
+| Lot 33, rejoué | code final | 20 | 19 | 1 | 100 % |
+| Neuf, graine `lot37` | 19 h 22, avant les corrections 8 et 9 ci-dessous | 20 | 12 | 5 | 85 % |
+| Le même, rejoué | code final | 20 | 12 | 8 | 100 % |
+| **Neuf, graine `lot37b`** | **19 h 42, premier et seul passage, avant toute retouche** | **20** | **17** | **3** | **100 %** |
+| 10 contestations, graine `lot37` | 19 h 22 | 10 | 4 | 6 | 100 % |
+| 10 contestations, graine `lot37b` | 19 h 42, premier passage | 10 | 8 | 2 | 100 % |
+
+Le tirage `lot37` a trouvé de vrais défauts : il ne compte plus pour le code corrigé. C'est le tirage `lot37b`, tiré après coup et sans rien changer ensuite au comportement rejoué, qui fait foi.
+Sans aucune excuse, il donne 85 % (17 sur 20).
+
+```
+RigV3.Repetition tirer-demandes --codes INTCREA --nombre 20 --avant 2026-03-25 --graine lot37  --exclure ecrans.md,tirages-lot33.md
+RigV3.Repetition tirer-demandes --codes INTCREA --nombre 10 --avant 2026-03-25 --graine lot37  --nom Contestation --exclure ecrans.md,tirages-lot33.md,<les 20>
+RigV3.Repetition tirer-demandes --codes INTCREA --nombre 20 --avant 2026-03-25 --graine lot37b --exclure ecrans.md,tirages-lot33.md,<les 30>
+RigV3.Repetition tirer-demandes --codes INTCREA --nombre 10 --avant 2026-03-25 --graine lot37b --nom Contestation --exclure ecrans.md,tirages-lot33.md,<les 50>
+RigV3.Repetition demandes-a-soi --judiciaires --demandes <ids> --fichier <jeu a soi> ; RigV3.Repetition rejouer-creances --demandes <ids> --serveur <url> --fichier <jeu a soi>
+```
+
+- `lot37` : 6804645, 6560676, 6803603, 6723214, 6680029, 6874445, 6784879, 6679478, 6595523, 6548774, 6671452, 6909990, 6943559, 6909293, 6594976, 6679642, 6714760, 6560102, 6766965, 6714639.
+- `lot37`, contestations : 6909875, 6724435, 6986529, 6910049, 6648261, 6937620, 6725970, 6874482, 6770189, 6821551.
+- `lot37b` : 6993948, 6548766, 6602691, 6775309, 6595516, 6993886, 6919876, 6992925, 6818911, 6960134, 6549594, 6855310, 6715190, 6767108, 6540882, 6646032, 6788243, 6968123, 7022544, 6993437.
+- `lot37b`, contestations : 6769193, 7019929, 6770202, 6774881, 6995697, 6549728, 6823094, 6962870, 6854714, 6549604.
+
+### Défauts corrigés, chacun avec son jeu rouge puis vert (Jeux/Apres/PROC_INTEGCREANCE, sauf mention)
+
+1. **Demande validée sans date** : posée par `CreationV2.InsererAsync` à la création, par `CreationV2.DaterValidationAsync` ailleurs (10 écritures de Serveur/Socle). Garde : `EcransGeneresCheck/ValidationDatee.cs`.
+2. **Date de l'acte introductif** : l'écran la demande ; sans elle le champ est rouge, une seule fois pour tout le lot. RIG v2, lui, écrit la date du jour sans rien dire.
+3. **Numéro et liens** : le rôle de l'affaire ; liée à l'affaire, à la procédure et à l'évènement de sa première édition.
+4. **Demande du lot** « Contestations de N créances pour… », avec la facture et la liste des contestations.
+5. **L'affaire** : nommée du créancier seul, texte de l'acte, première audience, débiteur présenté « A ».
+6. **Un créancier sans mandataire n'était convoqué par aucun courrier** : la partie n'avait pas de numéro source.
+7. **Qui convoquer** : le débiteur ou son dirigeant, le créancier ou son mandataire, ou aucune édition, au choix de l'agent.
+8. **Recommandé vers l'étranger** : il part du greffe, jamais de la file Amitel (177 convocations de RIG_DEV depuis 2024, 0 dans la file).
+9. **Avis et bordereau d'admission** : type et maquette que RIG v2 enregistre (`EMISSION_SIMPLE`, `ETCREA_Avis_<greffe>` ; Jeux/PROC_INTEGCREANCE).
+
+### Écarts excusés, un par un
+
+- **Adresse, courriel ou nom d'un mandataire changés depuis** (éditions de RIG_DEV du même mandataire avant et après) : 6803556 ; 6803603, 6671452, 6714760, 6909990, 6560102 ; 6910049, 6648261 ; 6769193.
+- **Références du mandataire** (`CREPC_REFERENCES_MAND`, `PRT_REFERENCES_MANDATAIRE`) : RIG v2 ne les a écrites qu'à partir d'octobre 2025, 0 fois sur 206 contestations et 0 fois sur 455 admissions de janvier à septembre 2025 ; la V3 suit la version actuelle : 6594976, 6767108, 6788243, 6774881.
+- **Mode de présentation « RA » du débiteur** : posé à l'audience. Affaires de contestation dont l'audience est à venir : 403, toutes « A » ; audience tenue : 508 « RA ». Chacune des demandes ci-après a son audience tenue et sa décision : 6784879 ; 6937620, 6821551 ; 6855310, 6774881.
+- **Bordereau non imprimé** : 0 jusqu'en août 2025, 1 depuis novembre 2025 : 6560102.
+- **Imprimé de La Poste d'un créancier étranger** (6714639, 24/06/2025) : RIG v2 ne l'enregistre plus depuis juillet 2025.
+- **Second liquidateur** (6714639) : RIG v2 et la V3 proposent les deux ; l'agent en a décoché un. Sur les procédures à plusieurs liquidateurs, certains lots en convoquent deux, d'autres un seul, pas toujours le premier.
+- **Convocation retirée de la file Amitel** (6986529, 13/02/2026) : choix de l'agent ce jour-là, 42 convocations sans file contre 168 dans la file le même mois.
+- **Éditions effacées depuis** (6725970) : ses liens prouvent qu'elles ont existé.
+
+### L'écran, comparé à celui de RIG v2
+
+- Demandé comme dans RIG v2 : date de l'acte introductif, cabinet, heure, type de classement, lieu, juge, greffier, date prévue. Vu à l'écran : deux contestations sans date refusées en rouge, puis intégrées au 15/01/2026.
+- RIG v2 choisit les destinataires au tableau des éditions, avant l'enregistrement ; la V3 le fait par trois choix avant l'intégration, puis au tableau des éditions en attente (un liquidateur, la file).
+- **Limite** : un lot de 149 contestations s'intègre en 53 s (plus de 5 min avant ce lot), mais l'application n'attend une réponse que 30 s. Au-delà d'environ 85 contestations elle dit « Résultat inconnu » alors que l'intégration aboutit ; 5 à 10 lots sur 589 depuis 2025.
+- Non repris : une admission à l'état 6 ou sur une procédure ouverte avant le 15/02/2009 (RIG v2 crée une instance) est refusée, avec son motif.

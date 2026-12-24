@@ -45,11 +45,57 @@ controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_MAQUET
 controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT, ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => Convocation au débiteur (banc) ; Convocation au créancier (banc)
 controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = N'Convocation du banc : la séance se déroulera dans la salle du banc.' THEN 'oui' ELSE 'non' END FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCECDEB' => oui
 controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = N'Convocation du banc : la séance se déroulera dans la salle du banc.' THEN 'oui' ELSE 'non' END FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCEC' => oui
-# Nom courant = demandeur # defendeur, comme RIG v2 (Instance.cs:864-905, separateur « # » : Instance.cs:796 ; socle CreationV2.NomCourant), le
-# defendeur recevant la designation de l'entreprise debitrice (IntegrationCreances.cs:291-305, nom calcule apres son ajout, :305).
-# RIG_DEV 497611 porte « LOCAM » seul, alors que sa partie defendeur porte « BOULANGERIE NUMIDIE » (releve du 04/12/2026, non relu) : le nom n'a pas
-# ete recalcule apres cette designation, ou elle etait vide a l'ecriture. Cause non tranchee sans relire RIG_DEV ; la V3 suit la regle RIG v2.
-controle: SELECT CASE WHEN i.INSTN_NOM_COURANT = CONCAT(pd.PRT_DESIGNATION, ' # ', pf.PRT_DESIGNATION) THEN 'oui' ELSE 'non' END FROM v2.INSTANCE AS i JOIN v2.PARTIE AS pd ON pd.PRT_ID_INSTN = i.INSTN_ID_INSTN AND pd.PRT_QUALIF_PARTIE = 'D' JOIN v2.PARTIE AS pf ON pf.PRT_ID_INSTN = i.INSTN_ID_INSTN AND pf.PRT_QUALIF_PARTIE = 'F' WHERE i.INSTN_ID_CRTRA = 2202104 => oui
+# Lot 37 (plan-9ec7f16d, 24/12/2026), les defauts C1, C3, C4 et C5 du tirage au sort (tirages-lot33.md) :
+# C5. L'affaire porte le creancier SEUL (INSTN_NOM_COURANT = CRTRA_NOM_CR, IntegrationCreances.cs:232 ; 5 087 instances KCC7 sur 5 205 depuis 2025 dans RIG_DEV, les
+# autres renommees ensuite) ; le debiteur se presente « A » (Partie.cs:408) ; le texte de l'acte (Instance.ConstruireTexteActeSaisine) ; la premiere audience, celle du cabinet.
+controle: SELECT CONCAT(INSTN_NOM_COURANT, '|', REPLACE(INSTN_TEXTE_ACTE, CONVERT(varchar(10), INSTN_DATE_ACTE, 103), 'sa date'), '|', CONVERT(varchar(10), INSTN_PREMIERE_AUDIENCE, 103)) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202104 => CREANCIER CONTESTE D|requête du représentant des créanciers du sa date|15/01/2099
+controle: SELECT p.PRT_MODE_PRESENTATION FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND p.PRT_QUALIF_PARTIE = 'F' => A
+# C6. Chaque partie a son numero source, distinct (Partie.cs:410) : sans lui, un creancier sans mandataire n'etait convoque par aucun courrier (« Convoc créancier », PART_D).
+controle: SELECT COUNT(DISTINCT p.PRT_NUMERO_SOURCE) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND LEN(p.PRT_NUMERO_SOURCE) = 36 => 2
+# C1. Validee, donc datee (le declencheur T_DEMANDE_VALIDATION de RIG v2, DEMANDE.sql:189-215).
+# C3. Son numero est le role de l'affaire, ses numeros la procedure puis le role (CreanceTransitoire.SauveImportation, :1074-1079) ; liee a l'affaire (2J), a la procedure (2P) et a
+# l'evenement de sa premiere edition (2V : 2CONCECDEB pour la premiere du lot, 2CONCEC ensuite ; 4 236 sur 4 236 dans RIG_DEV).
+controle: SELECT CONCAT(CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'sans date' ELSE 'datee' END, '|', CASE WHEN d.DMND_NUM_INDICATIF = i.INSTN_NUM_ROLE THEN 'role' ELSE 'autre' END, '|', CASE WHEN d.DMND_LES_NUMEROS = CONCAT('L12PC0001 ', i.INSTN_NUM_ROLE) THEN 'pc et role' ELSE 'autres' END) FROM v2.DEMANDE AS d CROSS JOIN v2.INSTANCE AS i WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' AND i.INSTN_ID_CRTRA = 2202104 => datee|role|pc et role
+controle: SELECT STRING_AGG(x.lien, ',') WITHIN GROUP (ORDER BY x.lien) FROM (SELECT CONCAT(s.DSSDM_CODE_SEQUENCEUR, '=', CASE s.DSSDM_CODE_SEQUENCEUR WHEN '2J' THEN CASE WHEN s.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(12), i.INSTN_ID_INSTN) THEN 'oui' ELSE 'non' END WHEN '2P' THEN CASE WHEN s.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(12), i.INSTN_ID_PRCLL) THEN 'oui' ELSE 'non' END ELSE (SELECT e.EVNPR_CODE_EVE_PRO FROM v2.EVENEMENT_PROCEDURE AS e WHERE CONVERT(varchar(12), e.EVNPR_ID_EVNPR) = s.DSSDM_VALEUR_SEQUENCEUR AND e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN) END) AS lien FROM v2.DOSSIER_DEMANDE AS s JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = s.DSSDM_ID_DMND CROSS JOIN v2.INSTANCE AS i WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' AND i.INSTN_ID_CRTRA = 2202104) AS x => 2J=oui,2P=oui,2V=2CONCECDEB
+# C4. La demande du lot (OPE_CREANCES_CONTESTATION.cs:327-337), validee, datee, au numero de la procedure, avec son arrivee et sans dossier.
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'sans date' ELSE 'datee' END, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_LES_NUMEROS, '|', (SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS s WHERE s.DSSDM_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d WHERE d.DMND_NOM = 'Contestations de 1 créances pour PC CREANCES ALPHA' => V|datee|L12PC0001|L12PC0001|0
+---
+# 14e. Lot 37, C2 : la contestation 2202114 est arrivee SANS la date de son acte introductif. L'ecran la demande (« Date de l’acte introductif (pour les contestations) »,
+# OPE_INFOS_PC_CREANCES.Designer.cs:101) : vide, le champ est rouge et rien n'est ecrit. Jumeau accepte : bloc 14f.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202114
+resultat: refuse
+message: Intégration impossible : 1 point à compléter, en rouge. Rien n'est intégré.
+erreur: Date de l'acte introductif (pour les contestations) = La date de l'acte introductif est obligatoire : CREANCIER SANS DATE est arrivée sans elle.
+controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202114 => 0
+---
+# 14e ter. Deux contestations sans date : un seul champ a remplir, donc un seul point en rouge, qui les nomme.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202114,2202117
+resultat: refuse
+message: Intégration impossible : 1 point à compléter, en rouge. Rien n'est intégré.
+erreur: Date de l'acte introductif (pour les contestations) = La date de l'acte introductif est obligatoire : CREANCIER SANS DATE et CREANCIER SANS DATE NON PLUS sont arrivées sans elle.
+---
+# 14e bis. Lot 37, C7 : l'agent choisit qui convoquer pour le debiteur, comme il decoche une ligne du tableau des editions de RIG v2. Un choix qui ne convoque personne est refuse, en rouge
+# (la maquette du banc est un document interne : aucun dirigeant) ; un choix inconnu aussi. Rien n'est ecrit.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202114
+valeur: Date de l'acte introductif (pour les contestations) = 2026-11-05
+valeur: Convocation du débiteur = Le dirigeant seul
+resultat: refuse
+erreur: Convocation du débiteur = « Le dirigeant seul » ne convoque personne sur la PC L12PC0001 : choisissez un autre destinataire.
+controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202114 => 0
+---
+# 14f. Lot 37, C2 et C7 : « Sans aucune édition » (155 lots de RIG_DEV sur 589 depuis 2025) integre sans courrier : la demande n'a que le lien a sa procedure, comme dans RIG v2 (2J et 2V viennent
+# avec la premiere edition). Et la date saisie s'ecrit sur la creance recue (_ReplaceDateActe, OPE_INFOS_PC_CREANCES.cs:163-170) puis date l'affaire et le texte de son acte.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202114
+valeur: Date de l'acte introductif (pour les contestations) = 2026-11-05
+valeur: Sans aucune édition = oui
+resultat: fait
+contient: Contestation de CREANCIER SANS DATE : instance
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.DMND_ID_DMND), '|', (SELECT STRING_AGG(s.DSSDM_CODE_SEQUENCEUR, ',') FROM v2.DOSSIER_DEMANDE AS s WHERE s.DSSDM_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d WHERE d.DMND_NOM = 'Contestation créance CREANCIER SANS DATE' => 0|2P
+controle: SELECT CONCAT(CONVERT(varchar(10), i.INSTN_DATE_ACTE, 103), '|', i.INSTN_TEXTE_ACTE, '|', CONVERT(varchar(10), t.CRTRA_DATE_ACTE, 103)) FROM v2.INSTANCE AS i JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA WHERE i.INSTN_ID_CRTRA = 2202114 => 05/11/2026|requête du représentant des créanciers du 05/11/2026|05/11/2026
 ---
 # 14b. Lot 27 : le juge du defaut doit etre connu et actif. « INCONNU-DEMO » est refuse en champ rouge (ContestationsCreancesV2.cs, ChampJuge), rien n'est ecrit. Jumeau accepte : bloc 15 (juge JEN27).
 geste: Agir Intégrer les créances sélectionnées
@@ -103,6 +149,8 @@ controle: SELECT COUNT(*) FROM pcol.AppelAffaire AS a JOIN v2.INSTANCE AS i ON i
 controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 => 2DEFREP
 controle: SELECT CONCAT(CRTRA_ETAT_CREANCE, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202108 => 3|oui
 controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = '' THEN 'oui' ELSE 'non' END FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 AND e.EVNPR_CODE_EVE_PRO = '2DEFREP' => oui
+# Lot 37 : le defaut aussi a son numero, sa date, son lien a la procedure et la demande de son lot (OPE_CREANCES_DEFAUT_REPONSE.cs:321-329).
+controle: SELECT CONCAT(CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'sans date' ELSE 'datee' END, '|', CASE WHEN d.DMND_NUM_INDICATIF = i.INSTN_NUM_ROLE THEN 'role' ELSE 'autre' END, '|', (SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS s WHERE s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2P'), '|', (SELECT COUNT(*) FROM v2.DEMANDE AS l WHERE l.DMND_NOM = 'Défauts de réponse de 1 créances pour PC CREANCES ALPHA')) FROM v2.DEMANDE AS d CROSS JOIN v2.INSTANCE AS i WHERE d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT H' AND i.INSTN_ID_CRTRA = 2202108 => datee|role|1|1
 # L'ordonnance de la decision (EditionCreances.cs:1266 ; la meme edition que les chambres, EditionDecisionAsync) : posee sur la demande du defaut,
 # avec le libelle du reglage du type JCCRENRRJT (ORDJC27 du banc). Le nombre de lignes depend des destinataires de l'instance : on verifie la presence.
 controle: SELECT CASE WHEN COUNT(*) > 0 THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT H' AND e.DMNED_LIBELLE_DOCUMENT = 'Ordonnance JC non-réponse (banc)' => oui
@@ -131,9 +179,12 @@ contient: Audience saisie pour 1 contestation : cabinet CJDIV le 15/01/2099 à 1
 # reglage ETCREA_EDITION_CONTEST_LISTE_CREANCES_DEBITEUR a 1 : une ligne par contestation du lot ; lot 12 du plan-9ec7f16d) ; la seconde n'en porte pas (EditionCreances.cs:1138-1157, « un évènement Débiteur pour éditions unique pour toutes les contestations »). Chacune a son instance, ses
 # evenements 2CONCECDEB (un par creance) et sa convocation du creancier (2CONCEC, maquette CONVCRE27). La bannière compte les 2 integrees.
 reglage: ETCREA_EDITION_CONTEST_LISTE_CREANCES_DEBITEUR = 1
+# Lot 37 (C4) : la liste est posee sur la demande du LOT, pas sur celle de la premiere contestation (LOT2_CreateDemandeEditionListeCreances, EditionCreances.cs:1298 : _demandeProcessus ;
+# les 1 039 listes de RIG_DEV depuis 2025). La seconde contestation est liee a l'evenement de sa propre edition (2CONCEC).
 geste: Agir Intégrer les créances sélectionnées
 ids: 2202112,2202113
 resultat: fait
+controle: SELECT e.EVNPR_CODE_EVE_PRO FROM v2.DOSSIER_DEMANDE AS s JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = s.DSSDM_ID_DMND JOIN v2.EVENEMENT_PROCEDURE AS e ON CONVERT(varchar(12), e.EVNPR_ID_EVNPR) = s.DSSDM_VALEUR_SEQUENCEUR WHERE s.DSSDM_CODE_SEQUENCEUR = '2V' AND d.DMND_NOM = 'Contestation créance CREANCIER BATCH H' => 2CONCEC
 contient: 2 créances intégrées dans la base du greffe : CREANCIER BATCH G (contestation), CREANCIER BATCH H (contestation) ; 0 créance en erreur.
 contient: Contestation de CREANCIER BATCH G : instance
 contient: Contestation de CREANCIER BATCH H : instance
@@ -141,8 +192,8 @@ contient: 1 édition dans la file des éditions (la convocation du débiteur par
 contient: Avec la liste des contestations jointe à la convocation du débiteur (2 créances)
 flux-liste-contient: CREANCIER BATCH G
 flux-liste-contient: CREANCIER BATCH H
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NOM = 'Contestation créance CREANCIER BATCH G' => 3
-controle: SELECT CONCAT(COUNT(*), '|', MIN(d.DMND_NOM), '|', MIN(e.DMNED_LIBELLE_DOCUMENT), '|', MIN(e.DMNED_TYPE_GENERATION), '|', MIN(e.DMNED_LIBELLE_SOURCE)) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE e.DMNED_CODE_MAQUETTE = 'LOT2_CCREAN_LST_CONT' => 1|Contestation créance CREANCIER BATCH G|Liste des créances contestées|FUSION_ASPOSE|L12PC0001
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NOM = 'Contestation créance CREANCIER BATCH G' => 2
+controle: SELECT CONCAT(COUNT(*), '|', MIN(d.DMND_NOM), '|', MIN(e.DMNED_LIBELLE_DOCUMENT), '|', MIN(e.DMNED_TYPE_GENERATION), '|', MIN(e.DMNED_LIBELLE_SOURCE)) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE e.DMNED_CODE_MAQUETTE = 'LOT2_CCREAN_LST_CONT' => 1|Contestations de 2 créances pour PC CREANCES ALPHA|Liste des créances contestées|FUSION_ASPOSE|L12PC0001
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NOM = 'Contestation créance CREANCIER BATCH H' => 1
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NOM IN ('Contestation créance CREANCIER BATCH G', 'Contestation créance CREANCIER BATCH H') AND e.DMNED_LIBELLE_DOCUMENT = 'Convocation au débiteur (banc)' => 1
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NOM IN ('Contestation créance CREANCIER BATCH G', 'Contestation créance CREANCIER BATCH H') AND e.DMNED_LIBELLE_DOCUMENT = 'Convocation au créancier (banc)' => 2
@@ -170,9 +221,20 @@ geste: Agir Intégrer les créances sélectionnées
 ids: 2202111
 resultat: fait
 contient: Contestation de CREANCIER FACTURE F : instance
+# Lot 37 (C4) : la facture est celle du lot (Processus.facture), avec les articles de toutes ses contestations.
 contient: facture écrite (1 article)
 controle: SELECT CONCAT(i.INSTN_CODE_AFFAIRE, '|', i.INSTN_ETAT_VAX, '|', CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'non' ELSE 'oui' END) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202111 => KCC8|0202|oui
 controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202111 => 2CONCECDEB,2CONCEC8
-controle: SELECT CONCAT(COUNT(*), '|', CAST(MIN(f.FACTU_MONTANT_TTC) AS decimal(9,2)), '|', CAST(MIN(f.FACTU_MONTANT_TVA) AS decimal(9,2)), '|', MIN(f.FACTU_ID_CLIEN)) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Contestation créance CREANCIER FACTURE F' => 1|1.24|0.21|990301
-controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', CAST(a.ARTUT_TAUX_TVA AS int), ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_NOM = 'Contestation créance CREANCIER FACTURE F' => 26-2:1:1.03:20:1.24
+controle: SELECT CONCAT(COUNT(*), '|', CAST(MIN(f.FACTU_MONTANT_TTC) AS decimal(9,2)), '|', CAST(MIN(f.FACTU_MONTANT_TVA) AS decimal(9,2)), '|', MIN(f.FACTU_ID_CLIEN)) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_ID_DMND = (SELECT MAX(l.DMND_ID_DMND) FROM v2.DEMANDE AS l WHERE l.DMND_NOM = 'Contestations de 1 créances pour PC CREANCES ALPHA') => 1|1.24|0.21|990301
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', CAST(a.ARTUT_TAUX_TVA AS int), ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = (SELECT MAX(l.DMND_ID_DMND) FROM v2.DEMANDE AS l WHERE l.DMND_NOM = 'Contestations de 1 créances pour PC CREANCES ALPHA') => 26-2:1:1.03:20:1.24
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NOM = 'Contestation créance CREANCIER FACTURE F' => 2
+---
+# 17. Lot 37, C8 : LE RECOMMANDE D'UN CREANCIER A L'ETRANGER PART DU GREFFE. RIG v2 retire de la file Amitel toute lettre recommandee ou suivie d'un destinataire hors de France, d'Andorre et de
+# Monaco, et n'enregistre pas son imprime de La Poste (DemandeEditionPourServices.ForcerImpressionGreffeAMIEtranger, :336-353 ; TreeViewDestinataire.cs:1448-1457). RIG_DEV, contestations de
+# juillet 2025 a mars 2026 : 100 convocations a l'etranger, 0 dans la file AMIJUD ; en France, 2 547 dans la file. Le jumeau de Grenoble reste dans la file.
+reglage: ETCREA_CODE_AFFAIRE_CONTEST = KCC9
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202115,2202116
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '=', ISNULL(NULLIF(e.DMNED_LOT, ''), 'au greffe')), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE e.DMNED_CODE_ENTITE_DESTINATAIRE = 'PART_D' AND d.DMND_NOM = 'Contestation créance CREANCIER D ALLEMAGNE' => Convoc créancier (banc 37) - LRAR=au greffe
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '=', ISNULL(NULLIF(e.DMNED_LOT, ''), 'au greffe')), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE e.DMNED_CODE_ENTITE_DESTINATAIRE = 'PART_D' AND d.DMND_NOM = 'Contestation créance CREANCIER DE GRENOBLE' => Convoc créancier (banc 37) - LRAR=AMIJUD

@@ -251,6 +251,35 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         return await cmd.ExecuteReaderAsync(ct);
     }
 
+    private readonly Dictionary<string, HashSet<string>> _colonnes = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Les colonnes de <paramref name="table"/> dans la base du greffe (une base de banc n'en porte qu'une partie), lues une fois par geste : aucun geste ne change une table.
+    /// fix-ok: cause mesuree (lot 37 du plan-9ec7f16d, 24/12/2026) -- un lot de 149 contestations depassait 5 minutes : 74 000 lectures de sys.columns pour 64 creances.
+    /// Rend une copie : l'appelant peut la changer.
+    /// </summary>
+    internal async Task<HashSet<string>> ColonnesAsync(string table, CancellationToken ct)
+    {
+        if (!_colonnes.TryGetValue(table, out var lues))
+        {
+            lues = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await using var r = await LireAsync("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@table)", ct, new SqlParameter("@table", table));
+            while (await r.ReadAsync(ct)) lues.Add(r.GetString(0));
+            _colonnes[table] = lues;
+        }
+        return new HashSet<string>(lues, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Les adresses deja mises en bloc par ce geste (EditionsEvenement.BlocAdresseAsync, EditionsEvenementV2.BoiteInterneAsync), par identifiant : chaque evenement d'un lot relisait celles de
+    /// tous les creanciers de la procedure. Videes des qu'une adresse est modifiee ou supprimee.</summary>
+    internal Dictionary<int, string> AdressesEnBloc { get; } = [];
+    internal Dictionary<int, bool> BoitesInternes { get; } = [];
+    internal Dictionary<int, string> PaysDesAdresses { get; } = [];
+
+    /// <summary>Les acteurs d'une procedure (EditionsEvenementV2.ListePcAsync), gardes d'une piece a l'autre par un geste qui DIT ne pas les changer ; null : relus a chaque fois.
+    /// L'integration d'un lot de contestations le pose : elle ne touche ni les organes, ni les dirigeants, ni les creanciers admis. A vider si le geste en ajoute un.</summary>
+    internal Dictionary<int, List<EditionsEvenementV2.Destinataire>>? ActeursDePc { get; set; }
+
     /// <summary>
     /// Une ecriture (INSERT, UPDATE, DELETE, MERGE) dans la transaction du geste ; rend le nombre de lignes touchees.
     /// Leve si une table ecrite n'est pas dans un schema de <see cref="SchemasEcrits"/> (mode d'emploi, point 3).
@@ -259,6 +288,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     {
         ExigerEcritureV2(sql);
         ArreterSiVerification();
+        if (sql.Contains("rcs.Adresse", StringComparison.OrdinalIgnoreCase)) { AdressesEnBloc.Clear(); BoitesInternes.Clear(); PaysDesAdresses.Clear(); }
         await using var cmd = new SqlCommand(sql, Base, Transaction) { CommandTimeout = 120 };
         cmd.Parameters.AddRange(parametres);
         return await cmd.ExecuteNonQueryAsync(ct);

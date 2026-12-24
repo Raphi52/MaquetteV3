@@ -1570,13 +1570,7 @@ internal static class FacturationV2
     }
 
     /// <summary>Les colonnes facultatives d'ARTICLE_UTILISE que la base porte (toutes dans RIG_DEV ; les tables des bancs en ont moins).</summary>
-    private static async Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, CancellationToken ct)
-    {
-        var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var r = await geste.LireAsync("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'v2.ARTICLE_UTILISE')", ct);
-        while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
-        return colonnes;
-    }
+    private static Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, CancellationToken ct) => geste.ColonnesAsync("v2.ARTICLE_UTILISE", ct);
 
     // ------------------------------------------------------------ 4. LA FACTURE D'UNE INSTANCE (plan-0b5d53ce, lot 5, 03/12/2026)
     // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la facture d'une injonction et celle du depot qui la

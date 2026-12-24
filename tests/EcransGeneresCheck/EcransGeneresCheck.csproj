@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="ValidationDatee.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
   </ItemGroup>
 

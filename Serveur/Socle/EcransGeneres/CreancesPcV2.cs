@@ -254,23 +254,7 @@ internal static class CreancesPcV2
         foreach (var d in Declares) valeurs["CRNPC_" + d] = t.Declares[d];
         var creance = await geste.InsererAsync("v2.CREANCE_PC", "CRNPC_ID_CRNPC", valeurs, ct);
 
-        await geste.EcrireAsync("""
-            UPDATE v2.PROCEDURE_COLLECTIVE SET
-                PRCLL_COMPTEUR_MAJ = ISNULL(PRCLL_COMPTEUR_MAJ, 0) + 1, PRCLL_DATE_MAJ = @maintenant,
-                PRCLL_ETAT_INFO = CASE WHEN PRCLL_ETAT_INFO IN ('1', '2') THEN PRCLL_ETAT_INFO
-                                       WHEN PRCLL_ETAT_INFO IN ('3', '4', '5', '6') THEN '2' ELSE '1' END,
-                PRCLL_NOM_AFFAIRE_FICHIER = CASE WHEN @debiteur IS NOT NULL AND @debiteur <> PRCLL_NOM_AFFAIRE
-                                                 AND ISNULL(PRCLL_NOM_AFFAIRE_FICHIER, '') <> @debiteur THEN LEFT(@debiteur, 250)
-                                                 ELSE PRCLL_NOM_AFFAIRE_FICHIER END
-            WHERE PRCLL_ID_PRCLL = @id
-            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@debiteur", (object?)t.NomDebiteur ?? DBNull.Value),
-            new SqlParameter("@id", pc.Id));
-        // ProcedureCollective.Sauve (:2959-2965) recalcule aussi l'etat et le type de la PC et son acte de saisine : le meme calcul que la fiche
-        // « Procédure collective » (EcrivainProceduresCollectives.RecalculerAsync). Le nombre d'etablissements n'est recompte que si la
-        // sauvegarde a charge leur liste (:2971), ce que l'integration ne fait pas.
-        if (await LecteurProceduresCollectives.LireProcedureAsync(geste.Base, geste.Transaction, $"P-{pc.Id.ToString(CultureInfo.InvariantCulture)}", ct)
-                is { } lue)
-            await EcrivainProceduresCollectives.RecalculerAsync(geste, lue, ct);
+        await SauverProcedureAsync(geste, pc.Id, t.NomDebiteur, ct);
         // La transitoire integree (ImportationTerminee, CreanceTransitoire.cs:975-977) et les fiches qu'elle a recues (Sauve, :553-566).
         await geste.EcrireAsync("""
             UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_INSERTION_RIG = @maintenant, CRTRA_NATURE_ERREUR = NULL,
@@ -282,6 +266,45 @@ internal static class CreancesPcV2
             new SqlParameter("@adresse", (object?)idAdresse ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
             new SqlParameter("@adresseMand", (object?)idAdresseMand ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int });
         return (new CreanceIntegree(creance, ordre, creancier, pc.Id, pc.Numero, demande), null, null);
+    }
+
+    /// <summary>La procedure sauvee avec chaque creance, admission comme contestation (CreanceTransitoire.SauveImportation, :1069 : procedureCollective.Sauve) : son compteur, sa date de mise a
+    /// jour, le nom que le fichier du mandataire lui donne (IntegrationCreances.cs:522-530) et son etat recalcule.</summary>
+    internal static async Task SauverProcedureAsync(GesteEnCours geste, int idPc, string? nomDebiteur, CancellationToken ct)
+    {
+        await geste.EcrireAsync("""
+            UPDATE v2.PROCEDURE_COLLECTIVE SET
+                PRCLL_COMPTEUR_MAJ = ISNULL(PRCLL_COMPTEUR_MAJ, 0) + 1, PRCLL_DATE_MAJ = @maintenant,
+                PRCLL_ETAT_INFO = CASE WHEN PRCLL_ETAT_INFO IN ('1', '2') THEN PRCLL_ETAT_INFO
+                                       WHEN PRCLL_ETAT_INFO IN ('3', '4', '5', '6') THEN '2' ELSE '1' END,
+                PRCLL_NOM_AFFAIRE_FICHIER = CASE WHEN @debiteur IS NOT NULL AND @debiteur <> PRCLL_NOM_AFFAIRE
+                                                 AND ISNULL(PRCLL_NOM_AFFAIRE_FICHIER, '') <> @debiteur THEN LEFT(@debiteur, 250)
+                                                 ELSE PRCLL_NOM_AFFAIRE_FICHIER END
+            WHERE PRCLL_ID_PRCLL = @id
+            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@debiteur", (object?)nomDebiteur ?? DBNull.Value),
+            new SqlParameter("@id", idPc));
+        // ProcedureCollective.Sauve (:2959-2965) recalcule aussi l'etat et le type de la PC et son acte de saisine : le meme calcul que la fiche
+        // « Procédure collective » (EcrivainProceduresCollectives.RecalculerAsync). Le nombre d'etablissements n'est recompte que si la
+        // sauvegarde a charge leur liste (:2971), ce que l'integration ne fait pas.
+        if (await LecteurProceduresCollectives.LireProcedureAsync(geste.Base, geste.Transaction, $"P-{idPc.ToString(CultureInfo.InvariantCulture)}", ct)
+                is { } lue)
+            await EcrivainProceduresCollectives.RecalculerAsync(geste, lue, ct);
+    }
+
+    /// <summary>LA DEMANDE D'UN LOT de creances d'une procedure : « <paramref name="mode"/> de N créances pour <procedure> » (N créances au pluriel meme pour une, comme RIG v2), validee, au numero
+    /// de la procedure, avec son arrivee. Commune aux admissions (OPE_CREANCES_ADMISSION.cs:327-335), aux contestations et aux defauts de reponse.</summary>
+    internal static async Task<(DemandeCreee? Demande, string Nom, string? Refus)> DemandeDuLotAsync(GesteEnCours geste, string mode, int nombre, int idPc, string numPc, CancellationToken ct)
+    {
+        var nomPc = "";
+        await using (var r = await geste.LireAsync("SELECT PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id", ct, new SqlParameter("@id", idPc)))
+            if (await r.ReadAsync(ct)) nomPc = FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE");
+        var (demande, refus) = await CreerDemandeAvecArriveeAsync(geste, "INTCREA", "V", ct);
+        if (demande is null) return (null, "", refus);
+        var nom = $"{mode} de {nombre} créances pour {nomPc}";
+        if (nom.Length > 255) nom = nom[..255];
+        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = @nom, DMND_LES_NUMEROS = @num, DMND_NUM_INDICATIF = @num WHERE DMND_ID_DMND = @id", ct,
+            new SqlParameter("@nom", nom), new SqlParameter("@num", numPc), new SqlParameter("@id", demande.Id));
+        return (demande, nom, null);
     }
 
     /// <summary>
@@ -375,7 +398,8 @@ internal static class CreancesPcV2
     /// demande 7022482 : les avis ADJ d'abord, puis CREAN, puis MDJ.
     /// L'ETAT CRYSTAL : RIG v2 le genere sur le poste (RigCrystalReport -> PDF -> GED, CRY_GenerationCrystal :897-963, CRY_SaveReport :1052-1076)
     /// puis enregistre l'edition emise (EMISSION_SIMPLE, phase G, son document) ; la V3 n'a pas de generateur Crystal : elle pose l'etat dans la
-    /// file des editions comme EditionsEtatsV2 (FUSION_CRYSTAL, phase C), avec ce que la V2 donne a l'etat : TitreEtat, Destinataire, AdrDesti
+    /// file des editions (phase C), au type et a la maquette que RIG v2 enregistre (EMISSION_SIMPLE, ETCREA_Avis_<greffe>, ETCREA_Bord_<greffe> : DMNED_CODE_MAQUETTE = NomRapport,
+    /// EditionCreances.cs:1040 ; les 20 134 de RIG_DEV depuis 2025), avec ce que la V2 donne a l'etat : TitreEtat, Destinataire, AdrDesti
     /// (:862-866), NOMRPT (ETCREA_Avis.rpt, ETCREA_Bord.rpt -- la variante du greffe, ETCREA_Avis_3801 dans RIG_DEV, se trouve sur le poste,
     /// RigGreffe.GetRapportCrystal) et REQUETE, qui relit les creances PC (la V2 : sa table temporaire, :335-486, effacee apres l'etat). Les
     /// parametres du greffe (GreffeNom, GreffeAdresseComplete, GreffeVille, GreffeTelephone) sont relus par le generateur dans la base du
@@ -386,10 +410,6 @@ internal static class CreancesPcV2
     {
         if (admissions.Count == 0) return (null, null);
         var (idPc, numPc) = (admissions[0].C.IdPc, admissions[0].C.NumPc);
-        var nomPc = "";
-        await using (var r = await geste.LireAsync("SELECT PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id", ct,
-                         new SqlParameter("@id", idPc)))
-            if (await r.ReadAsync(ct)) nomPc = FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE");
         var fileAmitel = await CreationPcV2.ParametreAsync(geste, "ETCREA_EDITION_FILE_AMITEL", ct) ?? "";
         var admissionAmitel = (await CreationPcV2.ParametreAsync(geste, "ETCREA_EDITION_ADMISSIONS_AMITEL", ct))?.Trim() == "1";
         var mandataireAmitel = (await CreationPcV2.ParametreAsync(geste, "ETCREA_EDITION_AVIS_MANDATAIRE_AMITEL", ct))?.Trim() == "1";
@@ -444,13 +464,10 @@ internal static class CreancesPcV2
         // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree : ce site ecrivait deja son arrivee par un appel explicite apres la mise a jour du nom
         // (EnregistrerDemandeAsync « V ») ; CreerDemandeAvecArriveeAsync pose la meme arrivee et la meme ligne fermee « V » a la creation,
         // sans changer le resultat. Le site 156 (Demande.CreateDemandeSeule, IntegrationCreances.cs:131) reste sans arrivee, comme RIG v2.
-        var (demande, refus) = await CreerDemandeAvecArriveeAsync(geste, "INTCREA", "V", ct);
+        var (demande, nom, refus) = await DemandeDuLotAsync(geste, "Admissions", admissions.Count, idPc, numPc, ct);
         if (demande is null) return (null, refus);
-        var nom = $"Admissions de {admissions.Count} créances pour {nomPc}";
-        if (nom.Length > 255) nom = nom[..255];
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = @nom, DMND_LES_NUMEROS = @num, DMND_NUM_INDICATIF = @num WHERE DMND_ID_DMND = @id", ct,
-            new SqlParameter("@nom", nom), new SqlParameter("@num", numPc), new SqlParameter("@id", demande.Id));
 
+        var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
         foreach (var p in ordonnes)
         {
             var d = p.Destinataire;
@@ -460,6 +477,7 @@ internal static class CreancesPcV2
                 ["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = d.Adresse,
                 ["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = d.Mail, ["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference, ["DMNED_NOM_COFFRE_FORT"] = d.Coffre,
                 ["DMNED_ENVOI_AU_COFFRE"] = false, ["DMNED_ENVOI_PAR_MAIL"] = false, ["DMNED_IMPRESSION"] = true, ["DMNED_LIBELLE_SOURCE"] = p.LibelleSource,
+                ["DMNED_CODE_MAQUETTE"] = Path.GetFileNameWithoutExtension(p.NomRpt) + (string.IsNullOrEmpty(greffe) ? "" : "_" + greffe),
                 ["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
                 {
                     ["TitreEtat"] = p.Titre.Length > 255 ? p.Titre[..255] : p.Titre, ["Destinataire"] = d.Designation,
@@ -478,7 +496,7 @@ internal static class CreancesPcV2
                 else if (mandataireAmitel && fileAmitel.Trim().Length > 0) lot = fileAmitel;
             }
             else if (admissionAmitel && fileAmitel.Trim().Length > 0 && d.Code is { Length: > 0 }) lot = fileAmitel;
-            await EditionsV2.DemandeEditionAsync(geste, demande.Id, new EditionsV2.ParametreEdition("", p.Libelle, "FUSION_CRYSTAL", null, null),
+            await EditionsV2.DemandeEditionAsync(geste, demande.Id, new EditionsV2.ParametreEdition("", p.Libelle, "EMISSION_SIMPLE", null, null),
                 p.Libelle, null, null, lot, null, ct, colonnes);
         }
         return (new AvisPoses(demande, nom, ordonnes.Count, numPc), null);
