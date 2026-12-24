@@ -232,6 +232,7 @@ Rejoué le 24/12/2026 après la réunion avec `main` (c624061b).
 | TemoinsCheck | vert, code 0 : 2 076 réponses comparées. Seule la fiche « Informations du dossier » change : des colonnes qu'elle n'affiche pas, et le numéro de trois branches d'activité (`temoins.md`) |
 | Kbis XML d'Infogreffe, face à ceux que RIG v2 a envoyés | 96 sur 100 dossiers tirés au sort, 31 sur 32 non-inscrits, 4 824 sur 4 824 textes : les résultats de `main` |
 | Liasses de l'INPI, face à RIG v2 (`EchangesCheck --liasses 8`) | 276 sur 276, 43 types de formalité |
+| EditionsCheck, face aux documents de RIG v2 | vert. Joué en deux fois, le poste étant saturé : 1 341 contrôles, puis chaque section restante seule (Kbis 38, inscriptions 148, réclamations 62, commandes 21, réquisitions 23, production 70…). Un délai de conversion dépassé et une pagination de Word n'ont pas reparu au second passage |
 | Notifications entre greffes (`EchangesCheck --notifications`) | 39 sur 42 reçues, 15 sur 16 émises : les résultats de `main` |
 
 **Un dossier à cinq établissements, avant et après.** Même base, même application ; seul le serveur change. 2000B01089 : cinq établissements, quatre activités, deux origines de fonds, une
