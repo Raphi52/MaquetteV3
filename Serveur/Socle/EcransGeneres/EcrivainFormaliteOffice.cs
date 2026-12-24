@@ -38,7 +38,7 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
     // Les étapes et champs des descripteurs PROC_ROF et PROC_MOF (Pont/EcransGeneres/Radiations.cs), au mot près.
     internal const string EtapeDossier = "Dossier RCS", ChampGestion = "Numéro de gestion", ChampNotification = "N° de la notification reçue",
                           EtapeFormalite = "Formalité", ChampMotif = "Motif", ChampEffet = "Date d'effet", ChampCessation = "Date de cessation d'activité",
-                          ChampSalaries = "Fin de l'emploi de salariés", ChampTexte = "Texte de la mention",
+                          ChampSalaries = "Fin de l'emploi de salariés", ChampTexte = "Texte de la mention", ChampPrincipalFerme = "Établissement principal fermé aussi",
                           EtapeEditions = "Éditions", SansCertificat = "Sans certificat", SansKbis = "Sans Kbis", SansAvis = "Sans avis à l'INPI", ChampProcureur = "Lettre au procureur";
 
     /// <summary>Un motif offert : son code d'évènement, sa mention, son processus, et la lettre au procureur que RIG v2 lui connaît.</summary>
@@ -127,12 +127,22 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
         if (Coche(ChampProcureur) && motif.Procureur is null)
             Rouge(EtapeEditions, ChampProcureur, $"RIG v2 n'a pas de lettre au procureur pour le motif « {motif.Code} » : décochez-la.");
 
+        // Le transfert du siège garde d'ordinaire l'établissement principal ici (15 RATSS sur 16 du tirage du lot 23) ; notifié « ancien principal supprimé » (MTS), il le ferme aussi (6989918).
+        var principalFerme = S(EtapeFormalite, ChampPrincipalFerme) is "true" or "1";
+        if (principalFerme && motif.Code != "RATSS") Rouge(EtapeFormalite, ChampPrincipalFerme, "Seul le transfert du siège (RATSS) laisse le choix : les autres motifs ferment l'établissement que RIG v2 ferme.");
+
+        // ROSS (L. 613-4), 80 % des radiations d'office : l'avis URSSAF « 90P » du dossier, que la console de RIG v2 (ROFSURV) lisait pour écrire la formalité à sa façon : son motif en seconde
+        // mention, hors de l'extrait ; un évènement sans texte, l'établissement fermé sans date, le certificat et l'extrait aux rangs 1 et 2 (31 ROSS sur 31 des deux tirages du lot 23). Sans avis,
+        // la radiation est celle que l'agent saisit (7029753).
+        var avis = motif.Code == EcrivainConsoleSurveillances.Ross ? await FormaliteOfficeV2.AvisUrssafAsync(geste, dossier.Id, ct) : null;
+        var urssaf = avis is not null;
+
         // 3. Le texte de la mention : saisi, ou celui du code, jetons remplis ; ce qui reste à compléter est rendu dans le champ.
         var texte = S(EtapeFormalite, ChampTexte);
         if (texte.Length == 0)
         {
             texte = (await EcrivainImmatriculation.TexteMentionAsync(geste, motif.Mention, ct) ?? "")
-                .Replace("[DATE_EFFET]", $"{effet:dd/MM/yyyy}", StringComparison.Ordinal).Replace("[DATE_CESSATION]", $"{cessation ?? effet:dd/MM/yyyy}", StringComparison.Ordinal)
+                .Replace("[DATE_EFFET]", $"{(urssaf ? jour : effet):dd/MM/yyyy}", StringComparison.Ordinal).Replace("[DATE_CESSATION]", $"{cessation ?? effet:dd/MM/yyyy}", StringComparison.Ordinal)
                 .Replace("[DATE_RADIATION]", $"{jour:dd/MM/yyyy}", StringComparison.Ordinal).Replace("[DATE_DISSOLUTION]", $"{effet:dd/MM/yyyy}", StringComparison.Ordinal);
             if (texte.Contains('[') || motif.Code == Orias || texte.Length == 0)
                 return new IssueGeste.Refus($"Le texte de la mention « {motif.Mention} » est à compléter : il est posé dans le champ, complétez-le puis validez.")
@@ -147,19 +157,23 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
         // ------------------------------------------------ LES ÉCRITURES
         var surNotification = motif.Processus == Ry;
         var (idDemande, numero) = (notification?.Id, notification?.Numero);
+        // Une mention d'office nomme la personne entière (« MR RODRIGUES Antonio Manuel né MARTINS RODRIGUES » : 3 MOF sur 3 du tirage du lot 23) ; une radiation d'office, non (« NAHOUI Mehdi »).
+        var nomme = motif.Processus == FormaliteOfficeV2.Mof && !dossier.PersonneMorale ? await EcrivainModificationRcs.Radiation.NommeAsync(geste, dossier.Id, ct) ?? dossier.SansCivilite : dossier.SansCivilite;
         if (idDemande is null)
         {
-            (idDemande, numero, var refusDemande) = await RelancesRsurv.DemandeAsync(geste, dossier.Id, (surNotification ? "Notification " : "") + dossier.SansCivilite, dossier.Numero, null, null, null, ct, motif.Processus);
+            (idDemande, numero, var refusDemande) = await RelancesRsurv.DemandeAsync(geste, dossier.Id, (surNotification ? "Notification " : "") + nomme, dossier.Numero, null, null, null, ct, motif.Processus);
             if (idDemande is null) return IssueGeste.Refuser(refusDemande!);
         }
         var (f, refus) = await FormaliteOfficeV2.CreerAsync(geste, new FormaliteOfficeV2.Parametres(idDemande.Value, motif.Mention, new Dictionary<string, string>(), motif.Processus,
-            radiation ? "R" : "M", radiation && !surNotification || motif.Code == Terme, motif.Code, effet!.Value, !surNotification && motif.Code != Orias, FormaliteOfficeV2.Correspondance.Dossier)
+            radiation ? "R" : "M", radiation && !surNotification || motif.Code == Terme, motif.Code, effet!.Value, !surNotification && motif.Code != Orias && !urssaf, FormaliteOfficeV2.Correspondance.Dossier)
         {
-            Texte = texte, DuMoteur = true, MajDuCfe = true, SurNotification = surNotification, SansInfoCfe = motif.Code == Orias, TexteEvenement = $"{developpe} du {effet:dd/MM/yyyy}", ObjetDepot = objetDepot,
+            Texte = texte, DuMoteur = true, MajDuCfe = !urssaf, SurNotification = surNotification, SansInfoCfe = motif.Code == Orias, TexteEvenement = urssaf ? null : $"{developpe} du {effet:dd/MM/yyyy}", ObjetDepot = objetDepot && !urssaf,
+            SecondeMention = avis?.Motif,
             Action = notification?.Action, Liaison = notification?.Liaison,
         }, dossier, ct);
         if (f is null) return IssueGeste.Refuser(refus!);
         await FormaliteOfficeV2.NumerosDeLaDemandeAsync(geste, idDemande.Value, f.Chrono, ct);
+        if (urssaf) await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = NULL WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", idDemande.Value));
         if (notification is not null)
         {
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_DSRCS = @d, DMND_NUM_INDICATIF = @g, DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @id", ct,
@@ -180,11 +194,11 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
                 new SqlParameter("@e", effet!.Value), new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", dossier.Id));
         await geste.EcrireAsync($"UPDATE rcs.Dossier SET {string.Join(", ", sets)} WHERE Id = @d", ct, new SqlParameter("@j", jour), new SqlParameter("@m", geste.Maintenant),
             new SqlParameter("@c", (object?)(cesse ? cessation ?? effet : cessation) ?? DBNull.Value), new SqlParameter("@d", dossier.Id));
-        var fermes = radiation ? await FermerReferentAsync(geste, dossier, referent!, f.IdAction, finSalaries, ct)
+        var fermes = radiation ? await FermerReferentAsync(geste, dossier, referent!, f.IdAction, finSalaries, ct, date: !urssaf) + (principalFerme ? await FermerPrincipalAsync(geste, dossier.Id, f.IdAction, finSalaries, ct) : 0)
             : motif.Code == FormaliteOfficeV2.CodeCessation ? await FermerActivitesAsync(geste, dossier.Id, f.IdAction, finSalaries, ct) : 0;
 
         var editions = new List<string>();
-        foreach (var (modele, rang, nombre, sceau, bac, sans, libelle, rectoVerso, differe) in Editions(motif))
+        foreach (var (modele, rang, nombre, sceau, bac, sans, libelle, rectoVerso, differe) in urssaf ? EditionsUrssaf : Editions(motif))
             if (sans is null ? Coche(ChampProcureur) : sans.Length == 0 || !Coche(sans))
             {
                 await LignesEditionV2.AjouterAsync(geste, idDemande.Value, modele, rang, null, sceau, ct, nombre, bac, rectoVerso, differe: differe);
@@ -220,6 +234,12 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
         if (m.Procureur is { } lettre) lignes.Add((lettre, 2, 1, sceau, "NORMAL", null, "lettre au procureur", false, false));
         return lignes;
     }
+
+    /// <summary>Les éditions d'une radiation ROSS sur avis URSSAF : le certificat puis l'extrait, tout de suite.</summary>
+    private static readonly List<(string Modele, short Rang, short Nombre, string Sceau, string Bac, string? Sans, string Libelle, bool RectoVerso, bool Differe)> EditionsUrssaf =
+    [
+        ("ROFRCSED_1_IMP", 1, 1, "sceau-et-signature", "NORMAL", SansCertificat, "certificat de radiation d'office", true, false), ("KBISXML_1_PDF", 2, 1, "sceau-et-signature", "SECURISE", SansKbis, "extrait Kbis", true, false),
+    ];
 
     private sealed record Notification(int Id, string Numero, int? IdDossier, string? Liaison, (int Id, string Arrivee, DateTime Date)? Action);
 
@@ -259,13 +279,21 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
 
     /// <summary>L'établissement référent d'une radiation : fermé, pas supprimé (ETB_SIEGE, ETB_PCPECO : 1 204 EPP et 801 SPM des ROF, 685 des 687 RY).</summary>
     internal static async Task<int> FermerReferentAsync(GesteEnCours geste, FormaliteOfficeV2.Dossier d, DestinataireDossierV2.Referent referent, int idAction, DateTime? finSalaries, CancellationToken ct,
-        string devenir = "F")
+        string devenir = "F", bool date = true)
         => await geste.EcrireAsync("""
-            UPDATE rcs.Etablissement SET Etat = 'F', Destination = @devenir, IdActionFermeture = @a, DateFin = @m,
+            UPDATE rcs.Etablissement SET Etat = 'F', Destination = @devenir, IdActionFermeture = @a, DateFin = COALESCE(@m, DateFin),
                    DateFinEmploi = COALESCE(@s, DateFinEmploi), Categorie = COALESCE(NULLIF(Categorie, ''), @c)
             WHERE Id = @e
-            """, ct, new SqlParameter("@devenir", devenir), new SqlParameter("@a", idAction), new SqlParameter("@m", geste.Maintenant), new SqlParameter("@s", (object?)finSalaries ?? DBNull.Value),
+            """, ct, new SqlParameter("@devenir", devenir), new SqlParameter("@a", idAction), new SqlParameter("@m", System.Data.SqlDbType.DateTime2) { Value = date ? geste.Maintenant : DBNull.Value }, new SqlParameter("@s", (object?)finSalaries ?? DBNull.Value),
             new SqlParameter("@c", await FormaliteOfficeV2.CategorieCfeAsync(geste, d, referent, ct)), new SqlParameter("@e", referent.IdEtablissement));
+
+    /// <summary>L'établissement principal d'une société dont le siège part : fermé comme le siège, pas supprimé.</summary>
+    private static Task<int> FermerPrincipalAsync(GesteEnCours geste, int idDossier, int idAction, DateTime? finSalaries, CancellationToken ct)
+        => geste.EcrireAsync("""
+            UPDATE rcs.Etablissement SET Etat = 'F', Destination = 'F', IdActionFermeture = @a, DateFin = @m,
+                   DateFinEmploi = COALESCE(@s, DateFinEmploi)
+            WHERE IdDossier = @d AND EstSupprime = 0 AND TypeAdresse = 'EPM'
+            """, ct, new SqlParameter("@a", idAction), new SqlParameter("@m", geste.Maintenant), new SqlParameter("@s", (object?)finSalaries ?? DBNull.Value), new SqlParameter("@d", idDossier));
 
     /// <summary>Les établissements d'exploitation d'une cessation d'office (903 AEPM et 7 AEC depuis 2025) : fermés, supprimés, leur type précédé de « A ».</summary>
     private static Task<int> FermerActivitesAsync(GesteEnCours geste, int idDossier, int idAction, DateTime? finSalaries, CancellationToken ct)

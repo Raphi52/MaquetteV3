@@ -344,7 +344,7 @@ internal sealed partial class EcrivainImmatriculation
             {
                 idAction = actionExistante;
                 await geste.EcrireAsync("""
-                    UPDATE rcs.Action SET IdDossier = @dossier, IdInscriptionRegistre = @inscription, EtatAction = '1' WHERE Id = @id
+                    UPDATE rcs.Action SET IdDossier = @dossier, IdInscriptionRegistre = @inscription, EtatAction = COALESCE(NULLIF(EtatAction, ''), '1') WHERE Id = @id
                     """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@inscription", idInscription), new SqlParameter("@id", idAction));
             }
             else

@@ -125,7 +125,11 @@ internal sealed partial class EcrivainImmatriculation
                                                     "les actes joints autres que l'attestation du conjoint, le conjoint collaborateur.";
 
         /// <summary>L'information donnée au conjoint commun en biens (évènement ACONJ, 154 des 3 787 A1_C et 7 des 429 IAC de RIG_DEV depuis 2025).</summary>
-        private const string ChampConjoint = "Conjoint commun en biens informé", ChampAttestation = "Attestation d'information du conjoint, date";
+        private const string ChampGratuitInpi = "Dépôt gratuit à l'INPI" /* 1CC01 « Dépôt INPI Gratuit ? » : 150 des 362 dépôts */, ChampConjoint = "Conjoint commun en biens informé", ChampAttestation = "Attestation d'information du conjoint, date";
+
+        /// <summary>Ce que la saisie d'un agent commercial porte en plus (étapes ETB_PCPEC, 2RPAC_3 et 1RAC du modèle 1077) : l'activité de l'établissement (57 des 419 IAC
+        /// validées depuis 2025 n'ont pas celle du dossier), son début propre (85), celui de l'activité déclarée (244), le fonds créé (239), la date d'effet du dossier (24).</summary>
+        internal const string ChampDebutActivite = "Date de début de cette activité", ChampDebutDeclaree = "Date de début de l'activité déclarée", ChampFondsCree = "Fonds créé par l'agent", ChampEffetDossier = "Date d'effet du dossier";
 
         /// <summary>Le libellé de la pièce ACONJ de RIG v2, espaces compris.</summary>
         private const string TexteAttestation = "Attestation de délivrance de l'information donnée au conjoint commun en biens, sur les conséquences des dettes " +
@@ -137,13 +141,14 @@ internal sealed partial class EcrivainImmatriculation
             .. new[] { ChampDemande, ChampArrivee }.Select(c => GesteEcran.Cle(EtapeDemande, c)),
             .. (AgentCommercial ? new[] { ChampSiren, ChampImmat, ChampMicro } : [ChampSiren, ChampImmat, ChampMotif, ChampMicro, ChampEirl]).Select(c => GesteEcran.Cle(EtapeDossier, c)),
             .. new[] { ChampCivilite, ChampNom, ChampPrenoms, ChampNomUsage, ChampNaissance, ChampLieu, ChampDepartement, ChampPays, ChampNationalite,
-                       ChampDomVoie, ChampDomCp, ChampDomCommune, ChampNomCommercial, ChampPiece, ChampPieceDate, ChampPieceNumero, ChampConjoint, ChampAttestation, ChampPerePrenoms, ChampMereNom, ChampMerePrenoms }
+                       ChampDomVoie, ChampDomCp, ChampDomCommune, ChampNomCommercial, ChampPiece, ChampPieceDate, ChampPieceNumero, ChampConjoint, ChampAttestation, ChampPerePrenoms, ChampMereNom, ChampMerePrenoms, ChampPereNom, ChampPrenomUsage, ChampGratuitInpi }
                 .Select(c => GesteEcran.Cle(EtapePersonne, c)),
-            .. new[] { ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampDebut, ChampEnseigne, ChampNic, ChampStatutLocal,
+            .. new[] { ChampAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampDebut, ChampEffet, ChampSalaries, ChampEnseigne, ChampNic, ChampStatutLocal,
                        ChampDomiciliataire, ChampSirenDomiciliataire, ChampDateDomiciliation }
                 .Select(c => GesteEcran.Cle(EtapeEtablissement, c)),
             .. (AgentCommercial ? [] : ChampsTransfertPp.Append(ChampTransfertPp)).Select(c => GesteEcran.Cle(EtapeTransfert, c)),
             .. new[] { ChampActivite, ChampNaf, ChampNature, ChampAmbulante, ChampObservations }.Select(c => GesteEcran.Cle(EtapeActivite, c)),
+            .. (AgentCommercial ? new[] { GesteEcran.Cle(EtapeActivite, ChampActiviteEtablissement), GesteEcran.Cle(EtapeActivite, ChampDebutActivite), GesteEcran.Cle(EtapeActivite, ChampDebutDeclaree), GesteEcran.Cle(EtapeEtablissement, ChampFondsCree), GesteEcran.Cle(EtapeDossier, ChampEffetDossier) } : []),
             .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
             .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis, SansCertificat]),
             .. ReclamationRefusV2.Saisies,
@@ -296,6 +301,14 @@ internal sealed partial class EcrivainImmatriculation
             if (nic is not null && !(nic.Length == 5 && nic.All(char.IsAsciiDigit)))
                 Rouge(EtapeEtablissement, ChampNic, $"Le NIC « {nic} » compte cinq chiffres (le SIRET moins le SIREN).");
             var debut = LireDate(EtapeEtablissement, ChampDebut, true);
+            // La date d'effet de la formalité, son évènement et sa mention : à part du début de l'établissement (230 des 3 752 A1_C et 39 des 419 IAC validées
+            // depuis 2025, tirage du lot 23 du plan-9ec7f16d) -- une activité civile commencée bien avant l'immatriculation. L'annonce garde le début.
+            var effetSaisi = LireDate(EtapeEtablissement, ChampEffet, false);
+            if (effetSaisi is not null && transfert) Rouge(EtapeEtablissement, ChampEffet, $"Un transfert a sa date d'effet à l'étape « {EtapeTransfert} » : videz celle-ci.");
+            var dateEffet = effetSaisi ?? debut;
+            var (debutActivite, effetDossier) = AgentCommercial ? (LireDate(EtapeActivite, ChampDebutActivite, false), LireDate(EtapeDossier, ChampEffetDossier, false)) : (null, null);
+            var debutDeclaree = AgentCommercial ? LireDate(EtapeActivite, ChampDebutDeclaree, false) : null;
+            var activiteEtab = AgentCommercial ? NulSiVide(S(EtapeActivite, ChampActiviteEtablissement)) : null;
             var activite = Requis(EtapeActivite, ChampActivite);
             var naf = NulSiVide(S(EtapeActivite, ChampNaf).ToUpperInvariant());
             if (await EtablissementsRcs.NafInconnuAsync(geste, naf, ct) is { } nafInconnu) Rouge(EtapeActivite, ChampNaf, nafInconnu);
@@ -395,7 +408,7 @@ internal sealed partial class EcrivainImmatriculation
             if (attestation is not null)
             {
                 // Le dépôt d'actes (52) suit l'immatriculation, avant la taxe BODACC et les réclamations (130 factures « RCIPP,52 »).
-                var rang = articles.FindIndex(a => a.Code is "832" or "834");
+                var rang = articles.FindIndex(a => a.Code is "832" or "834" or "803" /* un agent commercial : 8 IAC sur 8 */);
                 articles.Insert(rang < 0 ? articles.Count : rang, new FacturationV2.ArticleDemande("21-52", 1));
             }
             var reclamee = demande?.Etat == "N" && evenementEnAttente is not null;
@@ -448,12 +461,12 @@ internal sealed partial class EcrivainImmatriculation
             var domicile = await AdresseAsync(geste, "", "", domVoie, "", domCp, domCommune, ct);
             var adresseEtablissement = auDomicile ? domicile
                 : await AdresseAsync(geste, S(EtapeEtablissement, ChampNumeroVoie), S(EtapeEtablissement, ChampTypeVoie), adresseEtab[0],
-                                     S(EtapeEtablissement, ChampComplement), adresseEtab[1], adresseEtab[2], ct);
+                                     S(EtapeEtablissement, ChampComplement), adresseEtab[1], adresseEtab[2], ct, avant: S(EtapeEtablissement, ChampAvantVoie));
             var premierPrenom = prenoms.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
             var idEntreprise = await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Physique, new Dictionary<string, object?>
             {
                 ["IdAdresse"] = adresseEtablissement, ["SirenDeclare"] = siren, ["Civilite"] = civilite, ["Denomination"] = designation, ["Patronyme"] = nom,
-                ["Prenom"] = premierPrenom, ["DateNaissance"] = naissance, ["FormeJuridique"] = "PP", ["ComplementDenomination"] = nomCommercial,
+                ["Prenom"] = NulSiVide(S(EtapePersonne, ChampPrenomUsage)) ?? premierPrenom, ["DateNaissance"] = naissance, ["FormeJuridique"] = "PP", ["ComplementDenomination"] = nomCommercial,
                 ["CodeNaf"] = naf, ["Prenoms"] = prenoms, ["NomUsage"] = nomUsage ?? nom, ["LieuNaissance"] = lieu, ["DepartementNaissance"] = departement, ["PaysNaissance"] = pays,
                 ["Nationalite"] = nationalite, ["TypePieceIdentite"] = piece?.Type, ["DatePieceIdentite"] = piece?.Date, ["NumeroPieceIdentite"] = piece?.Numero,
             }, ct);
@@ -464,10 +477,11 @@ internal sealed partial class EcrivainImmatriculation
                 ["EtatDossier"] = "1", ["DateMajInfogreffe"] = jour, ["DateMajIntergreffe"] = jour,
                 ["EstSirenProvisoire"] = false,
                 ["EstAccre"] = false, ["EstAutoEntrepreneur"] = micro, ["EstEirl"] = eirl,
+                // Un commerçant qui reprend après cessation a été immatriculé avant : RIG v2 laisse la date vide (487 des 509 A1_C de motif 2 depuis 2025), jamais celle du jour.
                 // La première immatriculation : celle du greffe d'origine pour un transfert ; un agent commercial n'en porte pas, mais la date où son
                 // inscription expire, cinq ans après (429 sur 429 : L. 134-6, R. 134-6 du code de commerce).
-                ["DatePremiereImmatriculation"] = AgentCommercial ? null : immatOrigine ?? immat,
-                ["DateCaducite"] = AgentCommercial ? immat!.Value.AddYears(5) : null, ["EstAutoEntrepreneurRegularise"] = false,
+                ["DatePremiereImmatriculation"] = AgentCommercial || motif == MotifReprise ? null : immatOrigine ?? immat,
+                ["DateEffet"] = effetDossier, ["DateCaducite"] = AgentCommercial ? immat!.Value.AddYears(5) : null, ["EstAutoEntrepreneurRegularise"] = false,
             }, ct);
             // Le nom commercial n'est pas sur l'inscrit (INSPP_NOM_COMMERCIAL NULL pour 7035488 de RIG_DEV, « Livreur flash ») : il est en complément
             // de désignation, sur l'établissement et dans l'annonce.
@@ -476,7 +490,7 @@ internal sealed partial class EcrivainImmatriculation
             // Les activités : celle du dossier (le NAF seul) et celle de l'établissement (l'activité déclarée).
             Dictionary<string, object?> Activite(bool deLInscrit) => new()
             {
-                ["ActiviteDeclaree"] = !deLInscrit || AgentCommercial ? activite : null, ["NatureActivite"] = deLInscrit ? null : nature, ["CodeNaf"] = naf,
+                ["ActiviteDeclaree"] = !deLInscrit ? activiteEtab ?? activite : AgentCommercial ? activite : null, ["DateDebut"] = deLInscrit ? debutDeclaree : debutActivite, ["NatureActivite"] = deLInscrit ? null : nature, ["CodeNaf"] = naf,
                 ["EstAmbulante"] = !deLInscrit && Coche(S(EtapeActivite, ChampAmbulante)), ["EstForaine"] = false, ["EstReglementee"] = false,
                 ["EstPermanente"] = false, ["EstSaisonniere"] = false,
             };
@@ -495,7 +509,7 @@ internal sealed partial class EcrivainImmatriculation
             {
                 idAction = actionExistante;
                 await geste.EcrireAsync("""
-                    UPDATE rcs.Action SET IdDossier = @dossier, IdInscriptionRegistre = @inscription, EtatAction = '1' WHERE Id = @id
+                    UPDATE rcs.Action SET IdDossier = @dossier, IdInscriptionRegistre = @inscription, EtatAction = COALESCE(NULLIF(EtatAction, ''), '1') WHERE Id = @id
                     """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@inscription", idInscription), new SqlParameter("@id", idAction));
             }
             else
@@ -506,15 +520,15 @@ internal sealed partial class EcrivainImmatriculation
                 }, ct);
             await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
             {
-                ["IdAction"] = idAction, ["Ordre"] = (short)1, ["TypeEvenement"] = evenement, ["DateEffet"] = effet ?? debut,
+                ["IdAction"] = idAction, ["Ordre"] = (short)1, ["TypeEvenement"] = evenement, ["DateEffet"] = effet ?? dateEffet,
                 ["EstObjetDepot"] = !AgentCommercial,
                 ["Texte"] = evenement switch
                 {
-                    EvenementReprisePp => $"Reprise de l'activité non salariée du {debut:dd/MM/yyyy}",
+                    EvenementReprisePp => $"Reprise de l'activité non salariée du {dateEffet:dd/MM/yyyy}",
                     EvenementTransfertPp => $"Immatriculation principale d'une personne physique suite à transfert du {effet:dd/MM/yyyy}",
-                    EvenementEirl => $"Immatriculation d'une EIRL du {debut:dd/MM/yyyy}",
-                    EvenementAgent => $"Immatriculation d'un agent commercial du {debut:dd/MM/yyyy}",
-                    _ => $"Immatriculation d'une personne physique (création) du {debut:dd/MM/yyyy}",
+                    EvenementEirl => $"Immatriculation d'une EIRL du {dateEffet:dd/MM/yyyy}",
+                    EvenementAgent => $"Immatriculation d'un agent commercial du {dateEffet:dd/MM/yyyy}",
+                    _ => $"Immatriculation d'une personne physique (création) du {dateEffet:dd/MM/yyyy}",
                 },
             }, ct);
             if (attestation is { } dateAttestation)
@@ -522,7 +536,7 @@ internal sealed partial class EcrivainImmatriculation
                 var idDepot = await InsererAsync(geste, "rcs.Depot", "Id", new Dictionary<string, object?>
                 {
                     ["NumeroDepot"] = numDepot, ["DateDepot"] = jour, ["CategorieDepot"] = AgentCommercial ? "F" : eirl ? "E" : "D", ["EstSaisieSimplifiee"] = true,
-                    ["EstEnvoyeInpi"] = demande.Inpi, ["EstGratuit"] = false, 
+                    ["EstEnvoyeInpi"] = demande.Inpi, ["EstGratuit"] = Coche(S(EtapePersonne, ChampGratuitInpi)), 
                     
                 }, ct);
                 await InsererAsync(geste, "rcs.ActeDepose", "Id", new Dictionary<string, object?>
@@ -535,15 +549,15 @@ internal sealed partial class EcrivainImmatriculation
             if (Coche(S(EtapePersonne, ChampConjoint)))
                 await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
                 {
-                    ["IdAction"] = idAction, ["Ordre"] = (short)2, ["TypeEvenement"] = "ACONJ", ["DateEffet"] = effet ?? debut,
-                    ["EstObjetDepot"] = true, ["Texte"] = $"Information donnée au conjoint commun en biens du {effet ?? debut:dd/MM/yyyy}",
+                    ["IdAction"] = idAction, ["Ordre"] = (short)2, ["TypeEvenement"] = "ACONJ", ["DateEffet"] = effet ?? dateEffet,
+                    ["EstObjetDepot"] = true, ["Texte"] = $"Information donnée au conjoint commun en biens du {effet ?? dateEffet:dd/MM/yyyy}",
                 }, ct);
             var adresseMention = await AdresseSurUneLigneAsync(geste, adresseEtablissement, ct);
             await EcrireMentionAsync(geste, idDossier, idAction, evenement, 1, transfert, chrono, jour, new Dictionary<string, string>
             {
                 ["[ADR_PRI]"] = adresseMention, ["[ADRESSES_AC]"] = $"Adresse professionnelle : {adresseMention}", ["[ADR_ETAB_TRAN]"] = adresseMention,
                 ["[ADR_ETAB_TRAN_ANC]"] = string.Join(" ", voieAncien, cpAncien, communeAncien),
-                ["[GREFFE_PRI_TRA]"] = transfert ? await NomGreffeAsync(geste, greffeOrigine, ct) : "", ["[DATE_EFFET]"] = DateMention(effet ?? debut),
+                ["[GREFFE_PRI_TRA]"] = transfert ? await NomGreffeAsync(geste, greffeOrigine, ct) : "", ["[DATE_EFFET]"] = DateMention(effet ?? dateEffet),
             }, null, ct);
             foreach (var (o, n) in observations.Select((o, n) => (o, n + 2)))
                 await EcrireMentionAsync(geste, idDossier, idAction, o.Code, n, o.Diffusee, chrono, jour, null, o.Texte, ct);
@@ -553,12 +567,12 @@ internal sealed partial class EcrivainImmatriculation
             var idEtablissement = await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
             {
                 ["IdDossier"] = idDossier, ["IdAdresse"] = adresseEtablissement, ["IdActionOuverture"] = idAction, ["Ordre"] = 1,
-                ["TypeAdresse"] = AgentCommercial ? "APA" : "EPP", ["EstActiviteIdentique"] = false, ["Nic"] = nic, ["StatutLocal"] = statutLocal,
+                ["TypeAdresse"] = AgentCommercial ? "APA" : "EPP", ["EstActiviteIdentique"] = AgentCommercial && activiteEtab is null, ["AvecSalarie"] = Coche(S(EtapeEtablissement, ChampSalaries)), ["Nic"] = nic, ["StatutLocal"] = statutLocal,
                 ["Domiciliataire"] = domiciliataire, ["SirenDomiciliataire"] = sirenDomiciliataire, ["GreffeDomiciliataire"] = domiciliataire is null ? null : greffe, ["DateDomiciliation"] = domiciliation, ["EstAdresseIdentique"] = false,
                 ["EstCommercial"] = !AgentCommercial, ["EstSupprime"] = false, ["CodeGreffe"] = greffe, ["Etat"] = transfert ? null : "O",
                 ["Categorie"] = "EP", ["DateDebut"] = debut,
-                // Un agent commercial n'a ni fonds ni mode d'exploitation (76 des 100 IAC de 2026).
-                ["OrigineFonds"] = AgentCommercial ? null : "C", ["ModeExploitation"] = AgentCommercial ? null : "D", ["Enseigne"] = NulSiVide(S(EtapeEtablissement, ChampEnseigne)),
+                // Un agent commercial n'a pas de mode d'exploitation (419 sur 419) ; son fonds est « créé » si la saisie le dit (239 sur 419).
+                ["OrigineFonds"] = !AgentCommercial || Coche(S(EtapeEtablissement, ChampFondsCree)) ? "C" : null, ["ModeExploitation"] = AgentCommercial ? null : "D", ["Enseigne"] = NulSiVide(S(EtapeEtablissement, ChampEnseigne)),
                 ["NomCommercial"] = nomCommercial,
             }, ct);
             await EtablissementsRcs.AjouterActiviteAsync(geste, idDossier, idEtablissement, Activite(deLInscrit: false), ct);
@@ -582,7 +596,7 @@ internal sealed partial class EcrivainImmatriculation
                     ["CSRJD_ID_ACTRC"] = idAction, ["CSRJD_NUM_ORDRE"] = (short)1, ["CSRJD_SEXE"] = civilite == "MR" ? "M" : "F", ["CSRJD_PATRONYME"] = nom,
                     ["CSRJD_PRENOMS_ETAT_CIVIL"] = prenoms, ["CSRJD_NOM_USAGE"] = nomUsage ?? nom, ["CSRJD_DATE_NAISSANCE"] = naissance,
                     ["CSRJD_DATE_NAISS_FORCEE"] = false, ["CSRJD_LIEU_NAISSANCE"] = lieu, ["CSRJD_DEPARTEMENT_NAISS"] = departement, ["CSRJD_PAYS"] = pays,
-                    ["CSRJD_NOM_PERE"] = nom, ["CSRJD_PRENOMS_PERE"] = NulSiVide(S(EtapePersonne, ChampPerePrenoms)), ["CSRJD_NOM_MERE"] = NulSiVide(S(EtapePersonne, ChampMereNom)),
+                    ["CSRJD_NOM_PERE"] = NomDuPere(S(EtapePersonne, ChampPereNom).ToUpperInvariant(), nom), ["CSRJD_PRENOMS_PERE"] = NulSiVide(S(EtapePersonne, ChampPerePrenoms)), ["CSRJD_NOM_MERE"] = NulSiVide(S(EtapePersonne, ChampMereNom)),
                     ["CSRJD_PRENOMS_MERE"] = NulSiVide(S(EtapePersonne, ChampMerePrenoms)), ["CSRJD_ETAT_CJN"] = "1", ["CSRJD_ETAT_INFO"] = "1", ["CSRJD_NATIONALITE"] = nationalite,
                     ["CSRJD_NUM_CHRONO"] = numCasier, ["CSRJD_DATE_HEURE_CREATION"] = geste.Maintenant, ["CSRJD_CODE_MOTIF"] = AgentCommercial ? "IRAC" : "IRC",
                 }), ct);
@@ -720,6 +734,9 @@ internal sealed partial class EcrivainImmatriculation
             Poser(EtapePersonne, ChampPiece, P("TYPE_PIECE_IDENT"));
             Poser(EtapePersonne, ChampPieceDate, JourUlt(P("DATE_PIECE_IDENT")));
             Poser(EtapePersonne, ChampPieceNumero, P("NUM_PIECE_IDENT"));
+            if (V("2RIPP_S", "CASIER_JUDICIAIRE", "NOM_PERE") is { } pere && !string.Equals(pere, P("PATRONYME"), StringComparison.OrdinalIgnoreCase)) Poser(EtapePersonne, ChampPereNom, pere);
+            Poser(EtapePersonne, ChampPrenomUsage, PrenomAutre(P("PRENOM_USAGE"), P("PRENOMS_ETAT_CIVIL") ?? ""));
+            Poser(EtapePersonne, ChampGratuitInpi, V("2RDAS", "DEPOT_RCS", "GRATUIT") is "1" ? "true" : null);
             if (ults.Any(u => u is { Table: "EVENEMENT_RCS", Attribut: "CODE_EVENEMENT_RCS" } && u.Valeur.Trim() == "ACONJ")) Poser(EtapePersonne, ChampConjoint, "true");
             Poser(EtapePersonne, ChampNomCommercial, P("NOM_COMMERCIAL") ?? E("ETABLISSEMENT", "NOM_COMMERCIAL"));
             var adresseDomicile = V("2RIPP_S", "ADRESSE_BASE", "ID_ADRBS");
@@ -734,6 +751,7 @@ internal sealed partial class EcrivainImmatriculation
             static string? Id(string? valeur) => valeur?.Split('@', 2)[0];
             if (adresseEtab is not null && Id(adresseEtab) != Id(adresseDomicile) && await AdresseRepriseAsync(geste, adresseEtab, ct) is { } etab)
             {
+                Poser(EtapeEtablissement, ChampAvantVoie, etab.Avant);
                 Poser(EtapeEtablissement, ChampNumeroVoie, etab.Numero);
                 Poser(EtapeEtablissement, ChampTypeVoie, etab.Type);
                 Poser(EtapeEtablissement, ChampVoie, etab.Voie);
@@ -742,7 +760,19 @@ internal sealed partial class EcrivainImmatriculation
                 Poser(EtapeEtablissement, ChampCommune, etab.Commune);
             }
             Poser(EtapeEtablissement, ChampDebut, JourUlt(E("ETABLISSEMENT", "DATE_DEBUT")));
+            if (demande.Code != TransfertCommercant.Code && JourUlt(V(entree, "EVENEMENT_RCS", "DATE_EFFET")) is { } effetRecu && effetRecu != reprises.GetValueOrDefault(GesteEcran.Cle(EtapeEtablissement, ChampDebut)))
+                Poser(EtapeEtablissement, ChampEffet, effetRecu);
+            Poser(EtapeEtablissement, ChampSalaries, E("ETABLISSEMENT", "PRESENCE_SALARIE_OUI") is "1" ? "true" : null);
             Poser(EtapeEtablissement, ChampEnseigne, E("ETABLISSEMENT", "ENSEIGNE"));
+            if (AgentCommercial)
+            {
+                Poser(EtapeEtablissement, ChampFondsCree, E("ETABLISSEMENT", "ORIGINE_FONDS") is "C" ? "true" : null);
+                Poser(EtapeDossier, ChampEffetDossier, JourUlt(V(entree, "DOSSIER_RCS", "DATE_EFFET")));
+                Poser(EtapeActivite, ChampDebutActivite, JourUlt(E("ACTIVITE", "DATE_DEBUT", "RAEE_1C")));
+                if (E("ETABLISSEMENT", "ACTIVITE_IDEM") != "1") Poser(EtapeActivite, ChampActiviteEtablissement, E("ACTIVITE", "ACTIVITE_DECLAREE", "RAEE_1C"));
+                Poser(EtapeActivite, ChampActivite, V("2RPAC_3", "ACTIVITE", "ACTIVITE_DECLAREE"));
+                Poser(EtapeActivite, ChampDebutDeclaree, JourUlt(V("2RPAC_3", "ACTIVITE", "DATE_DEBUT")));
+            }
             Poser(EtapeEtablissement, ChampStatutLocal, E("ETABLISSEMENT", "STATUT_LOCAL"));
             Poser(EtapeEtablissement, ChampDomiciliataire, E("ETABLISSEMENT", "DOMICILIATAIRE"));
             Poser(EtapeEtablissement, ChampDateDomiciliation, JourUlt(E("ETABLISSEMENT", "DATE_DOMICILIATION")));

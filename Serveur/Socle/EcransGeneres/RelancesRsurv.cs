@@ -117,6 +117,8 @@ internal static class RelancesRsurv
             ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
         };
         if (idAction is not null) valeurs["DMND_ID_ACTRC"] = idAction;
+        // Le declencheur T_DEMANDE_VALIDATION de RIG v2 date chaque demande validee (56 demandes de la console sur 56) ; la base V3 ne l'a pas.
+        if (etat == "V" && await RigV3.Serveur.Socle.EcransMain.DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_DATE_MODIFICATION", ct)) valeurs["DMND_DATE_MODIFICATION"] = geste.Maintenant;
         // L'arrivee, la categorie et la ligne du rapport general que Demande.CreateDemande cree avec elle (Demande.cs:476-517), la ligne
         // close a l'etat de cloture (Cloturer) : CreationV2.InsererDemandeAvecArriveeAsync (lot 5, puis lot 18 du plan-0b5d53ce).
         var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, processus, etat, valeurs, ct);

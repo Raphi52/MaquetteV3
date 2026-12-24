@@ -158,18 +158,18 @@ export function actionsRcs(): VerbeActionsVue[] {
     { verbe: 'Délivrer', principale: 'kbis', actions: [
       action('kbis', 'Kbis à jour', 'K', false), action('imprimerKbis', 'Imprimer le Kbis', 'I', false),
       action('imprimerArborescence', "Imprimer l'arborescence", 'P', false),
-      action('requisitions', 'Requisitions - commande de documents', 'R', true), action('commandesWeb', 'Commandes web', 'W', true),
+      action('requisitions', 'Réquisitions - commande de documents', 'R', true), action('commandesWeb', 'Commandes web', 'W', true),
     ] },
     { verbe: 'Enregistrer', principale: null, actions: [
       action('demandes', 'Demandes', 'D', true), action('bodacc', 'BODACC', 'B', true),
-      action('cloture', 'Cloture', 'O', true), action('archivage', 'Archivage / radiation', 'A', true),
+      action('cloture', 'Clôture', 'O', true), action('archivage', 'Archivage / radiation', 'A', true),
     ] },
     { verbe: 'Facturer', principale: 'factures', actions: [action('factures', 'Factures', 'F', true), action('encaissements', 'Encaissements', null, true)] },
     // Aucun courrier divers : ils sont judiciaires, et aucune lettre type RCS n'existe (Metier/CourriersDivers.cs).
     { verbe: 'Écrire', principale: 'envoyerDossier', actions: [action('envoyerDossier', 'Envoyer le dossier par mail', 'M', false)] },
     { verbe: 'Suivre', principale: null, actions: [
       action('copierNumero', 'Copier le n°', 'N', false, '004176'), action('copierSiren', 'Copier le SIREN', 'S', false, '812 445 901'),
-      action('verrous', 'Dossiers verrouilles', 'V', true), action('teletransmissions', 'Teletransmissions (EDI)', 'T', true),
+      action('verrous', 'Dossiers verrouillés', 'V', true), action('teletransmissions', 'Télétransmissions (EDI)', 'T', true),
     ] },
   ]
 }
@@ -179,16 +179,16 @@ export function actionsRcs(): VerbeActionsVue[] {
 export function actionsJud(): VerbeActionsVue[] {
   return [
     { verbe: 'Délivrer', principale: 'imprimerArborescence', actions: [action('imprimerArborescence', "Imprimer l'arborescence", 'P', false)] },
-    { verbe: 'Enregistrer', principale: null, actions: [action('depotsJudiciaires', 'Depots judiciaires', 'D', true), action('bodacc', 'BODACC', 'B', true)] },
+    { verbe: 'Enregistrer', principale: null, actions: [action('depotsJudiciaires', 'Dépôts judiciaires', 'D', true), action('bodacc', 'BODACC', 'B', true)] },
     { verbe: 'Facturer', principale: 'factures', actions: [action('factures', 'Factures', 'F', true), action('encaissements', 'Encaissements', null, true)] },
     { verbe: 'Écrire', principale: 'courrier:CD_NOTIF', actions: [
-      action('courrier:CD_NOTIF', 'Notification au mandataire', 'C', false), action('redaction', "Redaction d'une decision", 'R', true),
+      action('courrier:CD_NOTIF', 'Notification au mandataire', 'C', false), action('redaction', "Rédaction d'une décision", 'R', true),
       action('envoyerDossier', 'Envoyer le dossier par mail', 'M', false),
     ] },
     { verbe: 'Suivre', principale: null, actions: [
       action('copierNumero', 'Copier le n°', 'N', false, '2026P00031'),
       action('consultationJudiciaire', 'Consultation judiciaire', 'J', true), action('audiences', 'Audiences', 'U', true),
-      action('gedJudiciaire', 'GED judiciaire', 'G', true), action('verrous', 'Dossiers verrouilles', 'V', true),
+      action('gedJudiciaire', 'GED judiciaire', 'G', true), action('verrous', 'Dossiers verrouillés', 'V', true),
     ] },
   ]
 }

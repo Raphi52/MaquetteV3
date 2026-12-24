@@ -2048,16 +2048,22 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
     /// <summary>Le libellé développé d'une pièce (R_ABREGEPIEC_DEVELOPPE_EDIT, la description de l'acte déposé, gardé tel quel comme RIG v2), sinon
     /// son libellé d'écran, sinon son abrégé ; null si la pièce n'existe pas (ABREGE_PIECE).</summary>
-    internal static async Task<string?> PieceAsync(GesteEnCours geste, string piece, CancellationToken ct)
+    internal static async Task<string?> PieceAsync(GesteEnCours geste, string piece, CancellationToken ct) => (await TypePieceAsync(geste, piece, ct))?.Libelle;
+
+    /// <summary>Une pièce du greffe : son libellé développé, sa forme (ORI original, EXP expédition, ECC extrait) et sa nature, celle de l'acte publié (STC5 : EXP,
+    /// STC). RIG v2 les pose tous trois sur l'acte à partir de son abrégé (R_ABREGEPIEC_FORME_PIECE, _NATURE_ACTE) : l'agent ne les saisit pas.</summary>
+    internal sealed record TypePiece(string Libelle, string? Forme, string? Nature);
+
+    internal static async Task<TypePiece?> TypePieceAsync(GesteEnCours geste, string piece, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "rcs.TypeActe", ct)) return null;
         var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.TypeActe", ct);
         string C(string nom) => colonnes.Contains(nom) ? $"NULLIF({nom}, '')" : "NULL";
         await using var r = await geste.LireAsync($"""
-            SELECT COALESCE({C("LibelleDeveloppe")}, {C("Libelle")}, Code)
+            SELECT COALESCE({C("LibelleDeveloppe")}, {C("Libelle")}, Code), {C("FormePiece")}, {C("NatureActe")}
             FROM rcs.TypeActe WHERE Code = @p
             """, ct, new SqlParameter("@p", piece));
-        return await r.ReadAsync(ct) ? r.GetString(0) : null;
+        return await r.ReadAsync(ct) ? new TypePiece(r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2)) : null;
     }
 
     /// <summary>Une ligne de <paramref name="table"/> recopiée (toutes ses colonnes sauf son identifiant et celui de RIG v2, qu'une ligne neuve n'a pas), <paramref name="remplace"/> remplaçant

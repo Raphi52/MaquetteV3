@@ -50,12 +50,15 @@ internal sealed partial class EcrivainModificationRcs
         internal const string EtapeRadiation = "Radiation", ChampMotif = "Motif", ChampCessation = "Date de cessation d'activité", ChampAssemblee = "Date de l'assemblée",
                               ChampFinSalaries = "Fin de l'emploi de salariés", ChampTexte = "Texte de la mention";
 
+        /// <summary>La case de la notification à un autre greffe, à l'étape « Éditions ».</summary>
+        internal const string ChampNotifie = "Notification à un autre greffe";
+
         private static readonly HashSet<string> Lues =
         [
             .. new[] { ChampDemande, ChampArrivee }.Select(c => GesteEcran.Cle(EtapeDemande, c)), GesteEcran.Cle(EtapeDossier, ChampGestion),
             .. new[] { ChampMotif, ChampEffet, ChampCessation, ChampAssemblee, ChampFinSalaries, ChampDevenir, ChampTexte }.Select(c => GesteEcran.Cle(EtapeRadiation, c)),
             GesteEcran.Cle(EtapeActes, ChampActes), .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
-            .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis, SansCertificat, SansBodacc]), .. ReclamationRefusV2.Saisies,
+            .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis, SansCertificat, SansBodacc, ChampNotifie]), .. ReclamationRefusV2.Saisies,
             GesteEcran.Cle(EtapeReclamation, ChampLettreRefus), GesteEcran.Cle(EtapeReclamation, EcrivainImmatriculation.ChampCopieCfe),
         ];
 
@@ -109,17 +112,20 @@ internal sealed partial class EcrivainModificationRcs
                     dejaCesse = FormeLigne.DateDe(r, "DateCessation");
                 }
 
-            var actes = new List<(string Piece, DateTime? Date, string Description)>();
+            var actes = new List<(string Piece, DateTime? Date, string Description, TypePiece Type)>();
             foreach (var l in ListeSaisie.Lire(S(EtapeActes, ChampActes), EtapeActes, ChampActes, erreurs))
             {
                 var piece = l[ColonnePiece].ToUpperInvariant();
                 var dateActe = l[ColonneDateActe].Length == 0 ? null : ListeSaisie.Date(l[ColonneDateActe]);
-                if (piece.Length == 0 || await PieceAsync(geste, piece, ct) is not { } libelle) Rouge(EtapeActes, ChampActes, $"Ligne {l.Rang} : « {piece} » n'est pas une pièce du greffe (ABREGE_PIECE).");
+                if (piece.Length == 0 || await TypePieceAsync(geste, piece, ct) is not { } type) Rouge(EtapeActes, ChampActes, $"Ligne {l.Rang} : « {piece} » n'est pas une pièce du greffe (ABREGE_PIECE).");
                 else if (l[ColonneDateActe].Length > 0 && (dateActe is null || dateActe > jour)) Rouge(EtapeActes, ChampActes, $"Ligne {l.Rang} : « {l[ColonneDateActe]} » n'est pas une date d'acte (jj/mm/aaaa) antérieure ou égale à la date du jour.");
-                else actes.Add((piece, dateActe, dateActe is { } da ? $"{libelle} du {da:dd/MM/yyyy}" : libelle));
+                else actes.Add((piece, dateActe, dateActe is { } da ? $"{type.Libelle} du {da:dd/MM/yyyy}" : type.Libelle, type));
             }
             var reclamee = demande.Etat == "N" && enAttente is not null;
-            var facturee = !(demande.Code == "RA1" || code == "RTUPA") || reclamee || S(FacturationV2.Etape, FacturationV2.ChampArticles).Length > 0;
+            // La notification au greffe où la société garde un établissement (ANOTIF_1_IMP, l'article 49) : 4 des 40 RB1 tirées au sort (lot 23) ; elle fait facturer une transmission universelle (6785001).
+            var notifie = Coche(S(EditionsRcsV2.Etape, ChampNotifie));
+            if (notifie && demande.Code is not ("RB1" or "RD1")) Rouge(EditionsRcsV2.Etape, ChampNotifie, "Seule la radiation d'une société se notifie à un autre greffe par cette case ; celle d'un établissement secondaire l'est d'office.");
+            var facturee = !(demande.Code == "RA1" || code == "RTUPA") || notifie || reclamee || S(FacturationV2.Etape, FacturationV2.ChampArticles).Length > 0;
             if (facturee && S(FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
                 Rouge(FacturationV2.Etape, FacturationV2.ChampClient, "Le client à facturer est obligatoire (son abrégé, l'étape « Sélection du client » de RIG v2).");
             if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
@@ -140,7 +146,7 @@ internal sealed partial class EcrivainModificationRcs
             {
                 texte = (await EcrivainImmatriculation.TexteMentionAsync(geste, codeMention, ct) ?? "").Replace("[DATE_RADIATION]", $"{jour:dd/MM/yyyy}", StringComparison.Ordinal)
                     .Replace("[DATE_CESSATION]", $"{cesse ?? dejaCesse:dd/MM/yyyy}", StringComparison.Ordinal).Replace("[DATE_EFFET]", $"{effet:dd/MM/yyyy}", StringComparison.Ordinal)
-                    .Replace(" (Assemblée générale[DATE_AG])", assemblee is null ? "" : $" (Assemblée générale en date du {assemblee:dd/MM/yyyy})", StringComparison.Ordinal);
+                    .Replace("[DATE_AG]", assemblee is null ? "" : $" en date du {assemblee:dd/MM/yyyy}", StringComparison.Ordinal);
                 if (texte.Length == 0 || texte.Contains('['))
                     return new IssueGeste.Refus($"Le texte de la mention « {codeMention} » est à compléter : il est posé dans le champ, complétez-le puis validez.")
                     {
@@ -169,7 +175,7 @@ internal sealed partial class EcrivainModificationRcs
             if (facturee)
             {
                 // Le commentaire du premier article nomme la personne, avec sa civilité (« MR JULLIN Kilian Gaston »), ou la société.
-                var nomme = demande.Code is "RA1" or "RADAC" && await FormaliteOfficeV2.DossierAsync(geste, dossier.Id, ct) is { } fiche ? fiche.AvecCivilite : dossier.Denomination;
+                var nomme = demande.Code is "RA1" or "RADAC" ? await NommeAsync(geste, dossier.Id, ct) ?? dossier.Denomination : dossier.Denomination;
                 List<FacturationV2.ArticleDemande> articles = demande.Code switch
                 {
                     "RA1" => [new("21-RCRPP", 1, nomme)],
@@ -177,6 +183,7 @@ internal sealed partial class EcrivainModificationRcs
                     "RB2" => [new("21-RCRPM", 1, nomme), new("21-47", 1), new("21-49", 1)],
                     _ => depotActes ? [new("21-RCRPM", 1, nomme), new("21-52", 1)] : [new("21-RCRPM", 1, nomme)],
                 };
+                if (notifie) articles.Add(new("21-49", 1));
                 if (reclamee) articles.AddRange(EcrivainImmatriculation.FraisReclamations(await EcrivainImmatriculation.NombreReclamationsAsync(geste, enAttente!.Value, ct)));
                 var (preparee, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier.Entite, demande.Code, articles, arrivee, demande.Inpi, ct);
                 if (preparee is null) return refusFacturation!;
@@ -201,7 +208,7 @@ internal sealed partial class EcrivainModificationRcs
                 for (var i = 0; i < actes.Count; i++)
                     await InsererAsync(geste, "rcs.ActeDepose", "Id", new Dictionary<string, object?>
                     {
-                        ["IdDepot"] = idDepot, ["Ordre"] = i + 1, ["TypeActe"] = actes[i].Piece, ["Nombre"] = "1", ["DateActe"] = actes[i].Date, ["Description"] = actes[i].Description, ["EstCommandable"] = true,
+                        ["IdDepot"] = idDepot, ["Ordre"] = i + 1, ["TypeActe"] = actes[i].Piece, ["Nombre"] = "1", ["DateActe"] = actes[i].Date, ["Description"] = actes[i].Description, ["FormePiece"] = actes[i].Type.Forme, ["NatureActe"] = actes[i].Type.Nature, ["EstCommandable"] = true,
                     }, ct);
             }
             var idInscription = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.InscriptionRegistre", ct), new Dictionary<string, object?>
@@ -262,9 +269,9 @@ internal sealed partial class EcrivainModificationRcs
                          ("EFORMA1_1_IMP", 1, 1, "signature", "NORMAL", SansLettre, "lettre d'envoi de la formalité"), ("FACT_3_IMP", 2, 1, "sceau-et-signature", "NORMAL", SansFacture, "facture"),
                          ("KBISXML_1_PDF", demande.Code == "RADAC" ? (short)4 : (short)3, demande.Code == "RADAC" ? (short)4 : physique ? (short)1 : (short)3, "sceau-et-signature", "SB", SansKbis, "extrait"),
                          ("CDAS_1_IMP", 6, 1, "sceau-et-signature", "SB", SansCertificat, "certificat de dépôt des actes"),
-                         (EcrivainImmatriculation.EditionNotification, 6, 1, "sceau-et-signature", "NORMAL", null, "notification au greffe du siège"),
+                         (EcrivainImmatriculation.EditionNotification, notifie ? (short)9 : (short)6, 1, "sceau-et-signature", "NORMAL", null, notifie ? "notification à l'autre greffe" : "notification au greffe du siège"),
                      })
-                if ((sans is null ? demande.Code == "RB2" : !Coche(S(EditionsRcsV2.Etape, sans))) && (sans != SansCertificat || depotActes) && (sans != SansFacture || facture is not null))
+                if ((sans is null ? demande.Code == "RB2" || notifie : !Coche(S(EditionsRcsV2.Etape, sans))) && (sans != SansCertificat || depotActes) && (sans != SansFacture || facture is not null))
                 {
                     var idLigne = await LignesEditionV2.AjouterAsync(geste, demande.Id, modele, ordre, null, sceau, ct, nombre, bac, rectoVerso: sans is not null, differe: sans is not null);
                     if (sans is null) await EcrivainImmatriculation.NotificationGreffeAsync(geste, idLigne, ct);
@@ -291,6 +298,22 @@ internal sealed partial class EcrivainModificationRcs
             if (demande is null) return IssueGeste.Refuser(IssueGeste.Champ(EcrivainFormaliteOffice.EtapeDossier, EcrivainFormaliteOffice.ChampNotification, refus!));
             var (dossier, refusDossier) = await DossierAsync(geste, demande, gestion, ct);
             return dossier is null ? IssueGeste.Refuser(IssueGeste.Champ(EtapeDossier, ChampGestion, refusDossier!)) : await DeciderAsync(geste, demande, dossier, ct);
+        }
+
+        /// <summary>La personne au commentaire de sa facture : le code de civilité, le nom d'usage, tous les prénoms, et le nom de naissance s'il diffère (« MME POIRIER Patricia Marie-Thérèse
+        /// née ANTOINE »). fix-ok: cause mesurée le 24/12/2026 (lot 23 du plan-9ec7f16d) -- lue de la désignation courte des courriers (FormaliteOfficeV2.DossierAsync), que le lot 10 a passée à
+        /// la civilité abrégée et au prénom d'usage : 8 radiations d'agents commerciaux sur 10 tirées au sort en différaient.</summary>
+        internal static async Task<string?> NommeAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+        {
+            await using var r = await geste.LireAsync("""
+                SELECT TOP (1) RTRIM(Civilite) AS Civilite, RTRIM(Patronyme) AS Patronyme, RTRIM(NomUsage) AS NomUsage, RTRIM(Prenoms) AS Prenoms FROM rcs.InscritPhysique WHERE IdDossier = @d ORDER BY IdInscrit
+                """, ct, new SqlParameter("@d", idDossier));
+            if (!await r.ReadAsync(ct) || FormeLigne.Texte(r, "Patronyme") is not { Length: > 0 } patronyme) return null;
+            var civilite = FormeLigne.Texte(r, "Civilite");
+            // Une dame sans nom d'usage saisi se nomme par ses prénoms puis son nom de naissance (« MME Ana Maria née POPA » : 3 sur 3 dans RIG_DEV ; un nom d'usage égal reste en tête, 6 sur 6).
+            var usage = FormeLigne.Texte(r, "NomUsage") is { Length: > 0 } u ? u : civilite == "MME" ? "" : patronyme;
+            var naissance = string.Equals(usage, patronyme, StringComparison.OrdinalIgnoreCase) ? "" : $"{(civilite == "MR" ? "né" : "née")} {patronyme}";
+            return string.Join(' ', new[] { civilite, usage, FormeLigne.Texte(r, "Prenoms"), naissance }.Where(x => x.Length > 0));
         }
 
         /// <summary>Les établissements encore ouverts que la radiation ferme (en tête, « L'ÉTABLISSEMENT ») ; ils gardent leur type et leur rang.</summary>

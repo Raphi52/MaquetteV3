@@ -272,7 +272,10 @@ valeur: Siège et établissement › Type de voie = R
 valeur: Siège et établissement › Voie = des Alpes
 valeur: Siège et établissement › Code postal = 38000
 valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Mention avant la voie = Bâtiment B
 valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Siège et établissement › Date d'effet, si différente du début d'activité = 2026-11-24
+valeur: Siège et établissement › Emploie des salariés = true
 valeur: Activité › Activité déclarée = Activité de holding.
 valeur: Activité › Code NAF = 6420Z
 valeur: Dirigeants › Dirigeants personnes morales = [{"Fonction": "PRPM", "Dénomination": "IMMAT12 HOLDING BETA", "Forme juridique": "AS", "SIREN": "111 001 210", "Siège — voie": "4 rue des Fleurs", "Siège — code postal": "38000", "Siège — commune": "Grenoble"}, {"Fonction": "DG", "Dénomination": "IMMAT12 GAMMA", "Forme juridique": "RL", "Siège — voie": "9 cours Vitton", "Siège — code postal": "69006", "Siège — commune": "Lyon"}]
@@ -281,8 +284,8 @@ valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-09-30
-valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
-valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Civilité": "MR", "Nom": "MARTIN", "Prénoms": "Paul", "Date de naissance": "1975-04-04", "Lieu de naissance": "GRENOBLE", "Département de naissance": "38", "Nationalité": "FRA", "Voie": "4 rue des Fleurs", "Code postal": "38000", "Commune": "Grenoble", "% du capital": "60", "% des droits de vote": "60"}, {"Civilité": "MR", "Nom": "DUPONT", "Prénoms": "Jean", "Date de naissance": "1980-03-03", "Lieu de naissance": "LYON", "Département de naissance": "69", "Nationalité": "FRA", "Voie": "1 rue du Lac", "Code postal": "69001", "Commune": "Lyon", "% du capital": "40", "% des droits de vote": "40"}]
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-20
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Civilité": "MR", "Nom": "MARTIN", "Prénoms": "Paul", "Date de naissance": "1975-04-04", "Lieu de naissance": "GRENOBLE", "Département de naissance": "38", "Nationalité": "FRA", "Voie": "4 rue des Fleurs", "Code postal": "38000", "Commune": "Grenoble", "% du capital": "60", "% des droits de vote": "60"}, {"Civilité": "MR", "Nom": "DUPONT", "Prénoms": "Jean", "Date de naissance": "1980-03-03", "Lieu de naissance": "LYON", "Département de naissance": "69", "Nationalité": "FRA", "Voie": "1 rue du Lac", "Code postal": "69001", "Commune": "Lyon", "% du capital": "40", "% des droits de vote": "40", "Date d'effet": "18/11/2026", "Pays de l'adresse": "AFG", "Décide en assemblée": "oui"}]
 valeur: Bénéficiaires effectifs › Modalités de détention = [{"Bénéficiaire n°": "1", "Mode": "personne morale", "% du capital": "30", "% des droits de vote": "30"}, {"Bénéficiaire n°": "1", "Mode": "personne morale", "Nature": "nue-propriété", "% du capital": "30", "% des droits de vote": "20"}, {"Bénéficiaire n°": "1", "Mode": "personne morale", "Nature": "usufruit", "% des droits de vote": "10"}, {"Bénéficiaire n°": "2", "Mode": "personne morale", "% du capital": "30", "% des droits de vote": "30"}, {"Bénéficiaire n°": "2", "Mode": "indivision", "% du capital": "4", "% des droits de vote": "4"}, {"Bénéficiaire n°": "2", "Mode": "directe", "Nature": "nue-propriété", "% du capital": "2", "% des droits de vote": "2"}]
 valeur: Passage CFE › Centre de formalités = Greffe
 valeur: Passage CFE › Signataire = Représentant légal
@@ -301,6 +304,9 @@ controle: SELECT CONCAT(p.PSSGC_CFE, '|', p.PSSGC_ETAT_CFE, '|', p.PSSGC_TYPE_LI
 controle: SELECT CONCAT(d.TypeRcs, '|', LEFT(d.NumeroGestion, 5), '|', d.Siren, '|', d.MotifImmatriculation, '|', d.EtatDossier, '|', e.Civilite, '|', e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf) FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Siren = '111001202' => B1|2026B|111001202|C|1|PM|IMMAT12 HOLDING ALPHA|SAS|6420Z
 # Les événements de l'action : la création (CCREB) et la déclaration des bénéficiaires (BEF), comme le bloc 8.
 controle: SELECT STRING_AGG(ev.TypeEvenement, ',') WITHIN GROUP (ORDER BY ev.Ordre) FROM rcs.EvenementRegistre AS ev JOIN rcs.Action AS ac ON ac.Id = ev.IdAction JOIN rcs.Dossier AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001202' => CCREB,BEF
+# La date d'effet de la formalité date ses deux évènements (957 BEF sur 958), la déclaration garde la sienne, un bénéficiaire la sienne propre ; salariés et mention avant la voie (tirage au sort du lot 23,
+# 24/12/2026 : 0 B1_C identique sur 20 avant ces champs).
+controle: SELECT CONCAT((SELECT STRING_AGG(CONCAT(ev.TypeEvenement, CONVERT(char(8), ev.DateEffet, 112)), ',') WITHIN GROUP (ORDER BY ev.Ordre) FROM rcs.EvenementRegistre AS ev JOIN rcs.Action AS ac ON ac.Id = ev.IdAction WHERE ac.IdDossier = d.Id), '|', (SELECT STRING_AGG(CONCAT(b.Patronyme, CONVERT(char(8), b.DateEffet, 112), a.Pays, CONVERT(int, b.DecideEnAssemblee)), ',') WITHIN GROUP (ORDER BY b.Id) FROM rcs.BeneficiaireNomme AS b JOIN rcs.Adresse AS a ON a.Id = b.IdAdresse WHERE b.IdDossier = d.Id), '|', CONVERT(int, t.AvecSalarie), CONVERT(int, t.EstActiviteIdentique), CONVERT(char(8), t.DateDebut, 112), '|', s.PreAdresse) FROM rcs.Dossier AS d JOIN rcs.Etablissement AS t ON t.IdDossier = d.Id AND t.TypeAdresse = 'EPM' JOIN rcs.Adresse AS s ON s.Id = t.IdAdresse WHERE d.Siren = '111001202' => CCREB20261124,BEF20261124|MARTIN20261120FRA0,DUPONT20261118AFG1|1120261123|Bâtiment B
 # Les dirigeants personnes morales : DIRIGEANT au siège (personne morale, SANS SIREN, code CFE N), DIRIGEANT_PM (dénomination, forme en code de
 # RIG v2, SIREN s'il est saisi) ; le représentant permanent du premier (REPRESENTANT_PM : identité, naissance, rang 1, domicile distinct du
 # siège) ; aucun pour le second.

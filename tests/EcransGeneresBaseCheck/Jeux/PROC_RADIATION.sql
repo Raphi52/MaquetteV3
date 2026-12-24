@@ -42,7 +42,7 @@ INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImma
     (9120109, 9120109, ''B1'', ''2011B91219'', ''912010906'', ''20110115'', ''C'', 0, ''20110115'', ''1'', 0, 0, 0, 0, 0, NULL, NULL), (9120110, 9120110, ''A1'', ''2019A91220'', ''912011003'', ''20190115'', ''C'', 0, ''20190115'', ''1'', 0, 0, 0, 0, 0, NULL, NULL);
 SET IDENTITY_INSERT rcs.Dossier OFF;
 INSERT INTO jeu.InscritPhysique (IdInscrit, IdDossier, Civilite, Patronyme, NomUsage, Prenoms, EstConjointCollaborateur, EstSousTutelle, EstSousCuratelle, EstConjointSalarie, EstForain) VALUES
-    (9120101, 9120101, ''MR'', ''RADIE'', ''RADIE'', ''Alain Marc'', 0, 0, 0, 0, 0), (9120105, 9120105, ''MR'', ''AGENT'', ''AGENT'', ''Eric'', 0, 0, 0, 0, 0), (9120106, 9120106, ''MME'', ''RECLAME'', ''RECLAME'', ''Fanny'', 0, 0, 0, 0, 0);
+    (9120101, 9120101, ''MR'', ''RADIE'', ''RADIE'', ''Alain Marc'', 0, 0, 0, 0, 0), (9120105, 9120105, ''MME'', ''AGENT'', NULL, ''Erica Rose'', 0, 0, 0, 0, 0), (9120106, 9120106, ''MME'', ''RECLAME'', ''RECLAME'', ''Fanny'', 0, 0, 0, 0, 0);
 INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime, Ordre) VALUES
     (9120111, 9120001, 9120101, ''EPP'', 0, 1), (9120121, 9120001, 9120102, ''SPM'', 0, 1), (9120122, 9120001, 9120102, ''EPM'', 0, 1), (9120131, 9120001, 9120103, ''SPM'', 0, 1), (9120132, 9120001, 9120103, ''ESM'', 0, 1),
     (9120141, 9120001, 9120104, ''SPM'', 0, 1), (9120142, 9120001, 9120104, ''EPM'', 0, 1), (9120151, 9120001, 9120105, ''APA'', 0, 1), (9120161, 9120001, 9120106, ''EPP'', 0, 1), (9120171, 9120001, 9120107, ''SPM'', 0, 1),

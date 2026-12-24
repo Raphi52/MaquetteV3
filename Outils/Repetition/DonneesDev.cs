@@ -703,6 +703,9 @@ public static partial class PreparationDonneesDev
             ("DEMAT_LIASSE_CFE", $"DMTLCF_ID_DMND IN ({ids})"),
             // Une mention d'office du tribunal (EDI_MOF, EDI_ROF) : la ligne que le robot de 16 h attend, et l'evenement de procedure qui la demande.
             ("EDI_MOF", $"EDIMOF_ID_EDIMOF IN ({mentions})"), ("EVENEMENT_PROCEDURE", $"EVNPR_ID_EVNPR IN (SELECT EDIMOF_ID_EVEPRO FROM dbo.EDI_MOF WHERE EDIMOF_ID_EDIMOF IN ({mentions}))"),
+            // Une radiation d'office de la console des surveillances : l'avis URSSAF qui la motive (ROSS), et les reglages des natures (la copie partagee n'en garde que 200 lignes).
+            ("AVISIR", $"AVSIR_SIREN IN (SELECT DSSRC_SIREN FROM dbo.DOSSIER_RCS WHERE DSSRC_SIREN IS NOT NULL AND DSSRC_ID_DSRCS IN ({dossiers}))"),
+            .. new[] { "NATURE_DILIGENCE_PARAM", "NATURE_DILIGENCE_GROUPE_PARAM", "NATURE_DILIGENCE_INDICATEURS" }.Select(t => (t, "1 = 1")),
             // Les tarifs du greffe en entier : la facture rejouee lit l'article, sa composition et sa correspondance de periode (21-44 devient 26-44).
             .. new[] { "ARTICLE", "ARTICLE_COMPOSITION", "ARTICLE_CORRESP", "ARTICLE_CORRESP_PERIODE", "ARTICLE_TVA", "ARTICLE_GROUPE" }.Select(t => (t, "1 = 1")),
             .. DossierEntier().Where(c => c.Table != "DEMANDE_EDITION").Select(c => (c.Table, c.Filtre.Replace(GrappeCopie.Marque, dossiers, StringComparison.Ordinal))),
