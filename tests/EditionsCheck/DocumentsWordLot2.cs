@@ -34,7 +34,8 @@ internal static partial class Programme
             {
                 if (i >= Lignes.Length || i >= v3.Lignes.Length) { ecarts.Add($"paragraphes : {Lignes.Length} dans RIG v2, {v3.Lignes.Length} dans la V3"); break; }
                 var (a, b) = (Lignes[i], v3.Lignes[i]);
-                if (a.Texte == b.Texte && a.Page == b.Page && Math.Abs(a.Hauteur - b.Hauteur) <= Tolerance) continue;
+                // Les blancs de fin de ligne ne se voient pas ; les mots sont compares avant.
+                if (a.Texte.TrimEnd() == b.Texte.TrimEnd() && a.Page == b.Page && Math.Abs(a.Hauteur - b.Hauteur) <= Tolerance) continue;
                 ecarts.Add($"paragraphe {i + 1} : « {Court(a.Texte)} » page {a.Page} à {a.Hauteur:0.#} pt dans RIG v2, « {Court(b.Texte)} » page {b.Page} à {b.Hauteur:0.#} pt dans la V3");
                 break;
             }
