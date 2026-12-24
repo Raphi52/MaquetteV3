@@ -688,6 +688,56 @@ Serveur/Socle/Echanges/LrarClassement.cs	INSTANCE	2	plan-30d57fd7 lot 3
 Serveur/Socle/Echanges/LrarClassement.cs	MESURE	2	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/LrarClassement.cs	PREVENTION	2	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/LrarClassement.cs	PROCEDURE_COLLECTIVE	2	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/DematActes.cs	AFFAIRE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/DematActes.cs	DEMANDE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/DematActes.cs	DEMAT_DAS	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/DematActes.cs	DEMAT_MAJFO	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/DematActes.cs	TYPE_PJ_CREFO	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/DematComptesAnnuels.cs	DEMAT_MAJFO_DCA	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/DematMandataires.cs	AFFAIRE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/DematMandataires.cs	DEMANDE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/DematMandataires.cs	DEMAT_CFEC_AJMJ	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiLiasses.cs	ETABLISSEMENT	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	AFFAIRE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	CODE_MODELE_DOC	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	CODE_MOTIF	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	CODE_MOTIF_INPI	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	DEMANDE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	DEMANDE_EDITION	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	DEMAT_DAS	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	DEMAT_DCA	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	DEMAT_LIASSE_CFE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	DEMAT_MAJFO	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	DEMAT_MAJFO_DCA	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	EVENEMENT_ATTENDU	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	EVENEMENT_ATTENDU_DETAIL	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	FACTURE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsEmises.cs	DEMANDE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsEmises.cs	DEMANDE_EDITION	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsEmises.cs	DEMAT_NOTIF	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsEmises.cs	ETABLISSEMENT	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsEmises.cs	FACTURE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsGreffes.cs	AFFAIRE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsGreffes.cs	DEMANDE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsGreffes.cs	DEMAT_NOTIF	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsGreffes.cs	DEMAT_NOTIF_FICHIERS	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsReponses.cs	DEMAT_NOTIF_CT	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsReponses.cs	DEMAT_NOTIF_CT_FICHIERS	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsReponses.cs	DEMAT_NOTIF_FICHIERS	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsReponses.cs	GED_RIG	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsReponses.cs	PROCEDURE_COLLECTIVE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsReponses.cs	VIDIGED_INDEX	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiLiasses.cs	ORIGINE_FONDS	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	INFO_DESTINATAIRE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	LIGNE_EDITION	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiReponses.cs	MOTIF_EVENEMENT	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/InpiRetours.cs	INPI_TRANS_DEPOT_IMR	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsEmises.cs	NOTIFICATION_RCS_XML	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsEmises.cs	NOTIFICATION_RCS_XML_DETAIL	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsEmises.cs	NOTIFICATION_RCS_XML_MANDATAIRE	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsEmises.cs	TYPE_NOTIFICATION_RCS_XML	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsReponses.cs	NOTIFICATION_JUD_XML	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Echanges/NotificationsReponses.cs	NOTIFICATION_RCS_XML	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/InfogreffeKbis.cs	DEBITEUR_AUTRE	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
 Serveur/Socle/Echanges/InfogreffeKbis.cs	DEMANDE	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
 Serveur/Socle/Echanges/InfogreffeKbis.cs	KBIS_XML	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe

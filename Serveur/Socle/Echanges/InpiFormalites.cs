@@ -39,8 +39,8 @@ public static class InpiFormalites
     public static async Task<bool> EnAttenteAsync(SqlConnection cn, string greffe, CancellationToken ct)
         => await FluxEntrants.FluxAIntegrerAsync(cn, Code, greffe, ct) || await FluxEntrants.FluxAIntegrerAsync(cn, Maj, greffe, ct);
 
-    private sealed record Message(string Id, string Numero, string Liaison, string Nature, string Personne, string Designation,
-        XElement Forme, XElement Service, XElement References, string? Siren, string? Juridique, string Emetteur, ParametresV2 Reference);
+    private sealed record Message(string Id, string Numero, string Liaison, XElement Forme, XElement Regent, XElement Service, XElement References,
+        string? Siren, string Emetteur, ParametresV2 Reference);
 
     private static XElement Xml(byte[] contenu, string racine)
     {
@@ -77,12 +77,13 @@ public static class InpiFormalites
             throw new InvalidDataException("Mauvaise destination de la formalité INPI.");
         if (Requis(racine, "VersionNorme") != "V2016.02" || !Requis(racine, "Emetteur").StartsWith('J'))
             throw new InvalidDataException("Liasse hors du circuit du guichet unique.");
-        if (Requis(forme, "liasseNumber") != liaison || Requis(resume, "liasseNumber") != liaison ||
-            Requis(resume, "numNat") != national || Requis(resume, "typeFormalite") != nature ||
+        // Le numéro de liasse de l'INPI peut différer du C02 de la norme (dépôt repris sous un nouveau numéro) : la V2 garde le C02 pour la
+        // demande et cite l'autre dans la référence du flux.
+        var numeroLiasse = Requis(forme, "liasseNumber");
+        if (Requis(resume, "liasseNumber") != numeroLiasse || Requis(resume, "numNat") != national || Requis(resume, "typeFormalite") != nature ||
             Requis(resume, "typePersonne") != personne || Identifiant(resume!) != Identifiant(forme))
             throw new InvalidDataException("Identifiants ou nature incohérents entre les XML de la formalité.");
-        if (nature is not ("C" or "M") || personne is not ("M" or "P"))
-            throw new InvalidDataException("Type de formalité non pris en charge (création ou modification attendue).");
+        // Création (C), modification (M) ou cessation (R) : la V2 n'en déduit rien, la liasse décide (InpiLiasses.QualifierAsync).
         var refs = forme.Element("references") ?? throw new InvalidDataException("Nœud references absent.");
         var siren = Requis(refs, "siren");
         Requis(refs, "nicSiege");
@@ -94,20 +95,15 @@ public static class InpiFormalites
         var entreprise = liasse!.Element("Entreprise")?.Element("IPU")?.Element("U02")?.Value;
         if (siren.Length != 9 || !siren.All(char.IsAsciiDigit) || (!string.IsNullOrEmpty(entreprise) && entreprise != siren))
             throw new InvalidDataException("SIREN invalide ou différent de celui de la liasse.");
-        if (nature == "M" && string.IsNullOrEmpty(entreprise)) throw new InvalidDataException("SIREN de la modification absent.");
-        var pm = liasse.Element("PersonneMorale");
-        var pp = liasse.Element("PersonnePhysique")?.Element("ICP")?.Element("P01");
-        var designation = personne == "M" ? Requis(pm?.Element("ICM")?.Element("M01"), "M01.1")
-            : Requis(pp, "P01.3") + " " + Requis(pp, "P01.2");
         var deno = resume!.Element("companyName")?.Value;
-        var reference = new ParametresV2().Fixer("IdRequest", id).Fixer("NumLiasse", liaison).Fixer("TypeFormalite", nature)
-            .Fixer("TypePersonne", personne == "M" ? "PM" : "PP")
+        var reference = new ParametresV2().Fixer("IdRequest", id).Fixer("NumLiasse", numeroLiasse).Fixer("TypeFormalite", nature)
+            .Fixer("TypePersonne", personne.ToUpperInvariant() switch { "P" => "PP", "M" => "PM", "E" => "EC", _ => "None" })
             .Fixer("Deno", string.IsNullOrEmpty(deno) ? resume.Element("referenceMandataire")?.Value : deno).Fixer("NumNational", national);
-        return new(id, national, liaison, nature, personne, designation, forme, service, refs, entreprise,
-            pm?.Element("FJM")?.Element("M21")?.Element("M21.1")?.Value, Requis(racine, "Emetteur"), reference);
+        InpiBeneficiaires.Referencer(reference, forme);
+        return new(id, national, liaison, forme, racine, service, refs, entreprise, Requis(racine, "Emetteur"), reference);
     }
 
-    private static byte[] Extraire(ZipArchive zip, string nom)
+    internal static byte[] Extraire(ZipArchive zip, string nom)
     {
         var entree = zip.GetEntry(nom) ?? throw new InvalidDataException($"Fichier manquant : {nom}.");
         using var source = entree.Open();
@@ -161,7 +157,15 @@ public static class InpiFormalites
         message.Reference.Fixer("BE", be ? "Oui" : "Non");
         var meta = Ajouter(Catalogue, "XML", "XML-METADATA");
         Xml(meta, "ArrayOfAttachment");
-        var documents = PieceInpi.Lire(meta);
+        pieces.AddRange(PiecesDuCatalogue(zip, meta));
+        return (message, flux, pieces);
+    }
+
+    /// <summary>Les PDF annoncés par le catalogue de l'INPI, contrôlés un par un ; la synthèse (PJ_99) et le reçu (PJ_95) sont obligatoires.</summary>
+    internal static List<PieceEntrante> PiecesDuCatalogue(ZipArchive zip, byte[] catalogue)
+    {
+        var pieces = new List<PieceEntrante>();
+        var documents = PieceInpi.Lire(catalogue);
         foreach (var type in new[] { "PJ_99", "PJ_95" })
             if (!documents.Any(d => d.TypeDocument == type)) throw new InvalidDataException($"Pièce obligatoire absente : {type}.");
         var ids = new HashSet<int>();
@@ -174,9 +178,11 @@ public static class InpiFormalites
                 throw new InvalidDataException("Nom ou identifiant de pièce invalide ou en double.");
             if (!string.Equals(d.Extension, "pdf", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Pièce hors format PDF.");
             if (zip.GetEntry(fichier) is null) throw new InvalidDataException($"Pièce annoncée manquante (id {d.Id}).");
-            VerifierPdf(Ajouter(fichier, "PDF", d.TypeDocument));
+            var octets = Extraire(zip, fichier);
+            VerifierPdf(octets);
+            pieces.Add(new(0, fichier, "PDF", d.TypeDocument, octets));
         }
-        return (message, flux, pieces);
+        return pieces;
     }
 
     private static string Texte(byte[] contenu) => Encoding.UTF8.GetString(contenu).TrimStart('\uFEFF');
@@ -321,49 +327,15 @@ public static class InpiFormalites
 
     private static async Task<Demande> CreerAsync(GesteEnCours g, Message m, FluxEntrantAIntegrer f, CancellationToken ct)
     {
-        int? dossier = null;
-        string? gestion = null;
-        string processus;
-        if (m.Nature == "M")
-        {
-            await using var r = await g.LireAsync("""
-                SELECT TOP(1) Id, NumeroGestion, TypeRcs FROM rcs.Dossier
-                WHERE Genre = 'Rcs' AND Siren=@s AND DateRadiation IS NULL AND TypeRcs<>'AC' ORDER BY DateImmatriculation DESC, Id DESC
-                """, ct, new SqlParameter("@s", m.Siren));
-            if (!await r.ReadAsync(ct)) throw new InvalidDataException("Modification sans dossier RCS actif dans ce greffe.");
-            dossier = r.GetInt32(0);
-            gestion = r.GetString(1).Trim();
-            processus = "M" + r.GetString(2).Trim();
-        }
-        else
-        {
-            // LiasseCfe2016.CodeProcessusImmat, création simple dans le ressort.
-            var lettre = "A";
-            if (m.Personne == "M")
-            {
-                // fix-ok: LectureV2.ExigerLecture refusait le point-virgule littéral de STRING_SPLIT dès la première création B1_C.
-                // Le séparateur est une donnée de la liste des formes juridiques.
-                await using var r = await g.LireAsync("""
-                    SELECT DISTINCT RTRIM(FileNumeroGestion) FROM ref.FormeJuridique
-                    CROSS APPLY STRING_SPLIT(CodeNfeaiReception,@separateur) c WHERE TRIM(c.value)=@forme
-                    """, ct, new SqlParameter("@separateur", SqlDbType.VarChar, 1) { Value = ";" }, new SqlParameter("@forme", m.Juridique ?? ""));
-                if (!await r.ReadAsync(ct) || r.IsDBNull(0)) throw new InvalidDataException("Forme juridique non reconnue.");
-                lettre = r.GetString(0);
-                if (await r.ReadAsync(ct)) throw new InvalidDataException("Forme juridique ambiguë.");
-            }
-            processus = lettre switch { "A" or "B" => lettre + "1_C", "D" => "D1", _ => throw new InvalidDataException("Registre non pris en charge.") };
-        }
-
-        var nom = m.Designation + (m.Liaison.StartsWith('J') || m.Liaison.StartsWith('H') ? " " + m.Liaison : "");
-        if (m.Service.Element("EDF")?.Element("C11")?.Value is { Length: > 0 } avant && avant != ".") nom += " - corrige la liasse n° " + avant;
-        nom = FluxEntrants.Couper(nom, 255)!;
+        var q = await InpiLiasses.QualifierAsync(g, m.Regent, f.CodeGreffe, ct);
+        var (processus, nom) = (q.Processus, FluxEntrants.Couper(q.NomDemande, 255)!);
         var (demande, refus) = await CreationV2.CreerDemandeAsync(g, processus, CreationV2.EtatQualifiee, ct);
         if (demande is null) throw new InvalidOperationException(refus);
         var (_, motif) = await CreationV2.EnregistrerDemandeAsync(g, demande.Id, processus, CreationV2.EtatQualifiee, ct);
         if (motif is not null) throw new InvalidOperationException(motif);
         var action = await g.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
         {
-            ["IdDossier"] = dossier, ["DateArrivee"] = g.Maintenant.Date, ["CodeProcessus"] = processus,
+            ["IdDossier"] = q.Dossier, ["DateArrivee"] = g.Maintenant.Date, ["CodeProcessus"] = processus,
             ["EtatAction"] = "1",
         }, ct);
         await g.EcrireAsync("""
@@ -377,12 +349,12 @@ public static class InpiFormalites
             """, ct, new SqlParameter("@id", demande.Id));
         await g.EcrireAsync("""
             UPDATE v2.DEMANDE SET DMND_NOM=@nom, DMND_NUM_INDICATIF=@gestion, DMND_ID_DSRCS=@dossier, DMND_ID_ACTRC=@action,
-               DMND_ARRIVEE_SAISIE=1, DMND_NUM_LIAISON=@liaison, DMND_EN_COURS=0, DMND_ETAT_DEMANDE='Q',
+               DMND_ARRIVEE_SAISIE=1, DMND_NUM_LIAISON=@liaison, DMND_EN_COURS=0, DMND_ETAT_DEMANDE=@etat,
                DMND_ID_UTLST=(SELECT TOP(1) IdV2 FROM soc.Compte WHERE CompteWindows=@agent ORDER BY Id),
                DMND_NOM_UTILISATEUR=ISNULL((SELECT TOP(1) Nom FROM soc.Compte WHERE CompteWindows=@agent ORDER BY Id),@agent)
             WHERE DMND_ID_DMND=@id
-            """, ct, new SqlParameter("@nom", nom), new SqlParameter("@gestion", (object?)gestion ?? DBNull.Value),
-            new SqlParameter("@dossier", (object?)dossier ?? DBNull.Value), new SqlParameter("@action", action), new SqlParameter("@liaison", m.Liaison),
+            """, ct, new SqlParameter("@nom", nom), new SqlParameter("@gestion", (object?)q.NumeroGestion ?? DBNull.Value),
+            new SqlParameter("@dossier", (object?)q.DossierDeLaDemande ?? DBNull.Value), new SqlParameter("@action", action), new SqlParameter("@liaison", m.Liaison is ['H' or 'Q', ..] ? DBNull.Value : m.Liaison), new SqlParameter("@etat", q.EtatDemande),
             new SqlParameter("@agent", DematComptesAnnuels.AgentEdi), new SqlParameter("@id", demande.Id));
         if (string.IsNullOrEmpty(m.Siren))
             await g.InsererAsync("v2.AVISIR", "AVSIR_ID_AVSIR", new Dictionary<string, object?>
@@ -404,11 +376,15 @@ public static class InpiFormalites
             ["DMTLCF_AVEC_PAIEMENT"] = false, ["DMTLCF_DATE_SAISINE_C01"] = DematComptesAnnuels.Date(idf.Element("C01")?.Value),
             ["DMTLCF_DATE_TRANSMISSION_C04"] = DematComptesAnnuels.Date(idf.Element("C04")?.Value),
             ["DMTLCF_DATE_RECEP_EDI"] = g.Maintenant, ["DMTLCF_ID_FLUENT"] = f.Id, ["DMTLCF_ID_DMND"] = demande.Id,
-            ["DMTLCF_ID_DSRCS"] = dossier, ["DMTLCF_NUM_GESTION"] = gestion, ["DMTLCF_ORIGINE"] = Code,
+            ["DMTLCF_ID_DSRCS"] = q.Dossier, ["DMTLCF_NUM_GESTION"] = q.NumeroGestion,
+            ["DMTLCF_XML_COMPLEMENT"] = Complement(m, f, q), ["DMTLCF_ORIGINE"] = Code,
             ["DMTLCF_NUM_CREFO"] = m.Id, ["DMTLCF_NUMERO_NATIONAL_INPI"] = m.Numero, ["DMTLCF_ARCHIVAGE_ETAT"] = "1"
         }, ct);
-        return new(demande.Id, demande.IdAffaire, liasse, demande.Numero, processus, nom, CreationV2.EtatQualifiee);
+        return new(demande.Id, demande.IdAffaire, liasse, demande.Numero, processus, nom, q.EtatDemande);
     }
+
+    private static string? Complement(Message m, FluxEntrantAIntegrer f, QualificationLiasse q)
+        => InpiBeneficiaires.Complement(m.Forme, f.Piece(Be) is { } be ? Xml(be.Contenu, "ArrayOfBeneficiairesEffectifs") : null, q.TypeLiasse);
 
     private static async Task RegulariserAsync(GesteEnCours g, Message m, FluxEntrantAIntegrer f, Demande demande, CancellationToken ct)
     {
@@ -420,22 +396,26 @@ public static class InpiFormalites
             await r.ReadAsync(ct);
             ordre = r.GetInt32(0);
         }
+        var q = await InpiLiasses.QualifierAsync(g, m.Regent, f.CodeGreffe, ct);
         await g.InsererAsync("v2.DEMAT_MAJFO", "MAJFO_ID_MAJFO", new Dictionary<string, object?>
         {
             ["MAJFO_ID_DMTLCF"] = demande.Liasse, ["MAJFO_ID_DMND"] = demande.Id, ["MAJFO_ID_FLUENT"] = f.Id,
             ["MAJFO_SENS"] = "E", ["MAJFO_DATE_CREATION"] = g.Maintenant, ["MAJFO_CLOTUREE"] = false,
             ["MAJFO_NUM_ORDRE"] = ordre, ["MAJFO_EMETTEUR"] = m.Emetteur, ["MAJFO_INDICE_TRANS"] = Requis(m.Forme, "id"),
             ["MAJFO_XML_FONCTIONNEL"] = Texte(f.Flux!), ["MAJFO_XML_TECHNIQUE"] = Texte(f.Piece(Fonctionnel)!.Contenu),
+            ["MAJFO_XML_COMPLEMENT"] = Complement(m, f, q),
             ["MAJFO_JSON_FONCTIONNEL"] = f.Piece(Json) is { } json ? Texte(json.Contenu) : null
         }, ct);
     }
 
     private sealed record TypePiece(string Code, string[] Correspondances, string Categorie, int? Abrege, int? Ordre);
 
-    // FluxGenerique.DeposerPiecesInpi : l'indice est celui du catalogue, le rang est celui de l'écran.
-    private static async Task DeposerAsync(GesteEnCours g, FluxEntrantAIntegrer f, int liasse, bool maj, string racine,
-        List<string> fichiersCrees, CancellationToken ct)
+    // FluxGenerique.DeposerPiecesInpi : l'indice est celui du catalogue, le rang est celui de l'écran. Les pièces d'un acte isolé (DEMAT_DAS)
+    // passent par la même écriture que celles d'une formalité : sa synthèse reste un justificatif, et la liasse d'une occultation a son type.
+    internal static async Task DeposerAsync(GesteEnCours g, FluxEntrantAIntegrer f, int liasse, bool maj, string racine,
+        List<string> fichiersCrees, CancellationToken ct, bool acte = false, bool occultation = false)
     {
+        var colonne = acte ? "DMCOPJ_ID_DMTDAS" : "DMCOPJ_ID_DMTLCF";
         var types = new List<TypePiece>();
         await using (var r = await g.LireAsync("""
             SELECT RTRIM(t.R_TYPEPJCREF_VALEUR),t.R_TYPEPJCREF_INPI_PJ,t.R_TYPEPJCREF_CATEG_PJ,
@@ -447,15 +427,15 @@ public static class InpiFormalites
                 types.Add(new(r.GetString(0), r[1].ToString()!.Split(';', StringSplitOptions.TrimEntries), r[2].ToString()!.Trim(),
                     r.IsDBNull(3) ? null : Convert.ToInt32(r[3]), r.IsDBNull(4) ? null : Convert.ToInt32(r[4])));
 
-        var dossier = Path.Combine(racine, f.CodeGreffe, Code, liasse.ToString("D10", CultureInfo.InvariantCulture));
+        var dossier = Path.Combine(racine, f.CodeGreffe, acte ? DematActes.Code : Code, liasse.ToString("D10", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dossier);
         var anciennes = new Dictionary<string, int>();
         var rangs = new List<(int Id, TypePiece Type)>();
         if (maj)
         {
-            await using var r = await g.LireAsync("""
+            await using var r = await g.LireAsync($"""
                 SELECT DMCOPJ_ID_DMCOPJ,DMCOPJ_ID_INPI,DMCOPJ_INDICE,DMCOPJ_TYPE_PJ_CREFO FROM v2.DEMAT_CREFO_PJ
-                WHERE DMCOPJ_ID_DMTLCF=@l ORDER BY DMCOPJ_NUM_ORDRE
+                WHERE {colonne}=@l ORDER BY DMCOPJ_NUM_ORDRE
                 """, ct, new SqlParameter("@l", liasse));
             while (await r.ReadAsync(ct))
             {
@@ -484,8 +464,9 @@ public static class InpiFormalites
                         """, ct, new SqlParameter("@retire", retire), new SqlParameter("@le", g.Maintenant), new SqlParameter("@id", ancien));
                 continue;
             }
-            var type = types.FirstOrDefault(t => t.Correspondances.Contains(p.TypeDocument)) ?? types.FirstOrDefault(t => t.Code == p.TypeDocument)
-                ?? types.FirstOrDefault(t => t.Code == "JUSTIF-T6") ?? throw new InvalidDataException("Type de pièce non référencé.");
+            var type = acte && p.TypeDocument == "PJ_99" ? null : types.FirstOrDefault(t => t.Correspondances.Contains(p.TypeDocument)) ?? types.FirstOrDefault(t => t.Code == p.TypeDocument);
+            type ??= types.FirstOrDefault(t => t.Code == "JUSTIF-T6") ?? throw new InvalidDataException("Type de pièce non référencé.");
+            if (occultation && type.Code == "PJ_115") type = types.FirstOrDefault(t => t.Code == "RCS-LIASSE_COSA") ?? type;
             var nom = cle + "-" + p.NomDocument;
             var chemin = Path.Combine(dossier, nom);
             await using (var sortie = new FileStream(chemin, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -495,7 +476,7 @@ public static class InpiFormalites
             }
             var id = await g.InsererAsync("v2.DEMAT_CREFO_PJ", "DMCOPJ_ID_DMCOPJ", new Dictionary<string, object?>
             {
-                ["DMCOPJ_ID_DMTLCF"] = liasse, ["DMCOPJ_ID_INPI"] = cle, ["DMCOPJ_INDICE"] = indice, ["DMCOPJ_NUM_ORDRE"] = indice,
+                [colonne] = liasse, ["DMCOPJ_ID_INPI"] = cle, ["DMCOPJ_INDICE"] = indice, ["DMCOPJ_NUM_ORDRE"] = indice,
                 ["DMCOPJ_DATE_CREATION"] = DematComptesAnnuels.Date(liste[p.Id].Element("created")?.Value, true) ?? g.Maintenant,
                 ["DMCOPJ_TYPE_PJ_CREFO"] = type.Code, ["DMCOPJ_NOM_FICHIER"] = nom, ["DMCOPJ_SUPPRIME"] = retire,
                 ["DMCOPJ_DATE_SUPPRIME"] = retire ? g.Maintenant : null, ["DMCOPJ_ETAT_INFOGREFFE"] = retire ? "Modification" : maj ? "Nouvelle" : null

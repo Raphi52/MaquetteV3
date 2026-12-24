@@ -47,6 +47,12 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
 
     private readonly string[] greffes = [.. (configuration[CleGreffes] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
     private readonly string[] formalites = (configuration[InpiFormalites.CleGreffes] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    private readonly string[] actes = (configuration[DematActes.CleGreffes] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    private bool RecoitActes(string code) => EstActif(code) && (actes.Contains("*") || actes.Contains(code));
+    private readonly string[] mandataires = (configuration[DematMandataires.CleGreffes] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    private bool RecoitMandataires(string code) => EstActif(code) && (mandataires.Contains("*") || mandataires.Contains(code));
+    private readonly string[] notifications = (configuration[NotificationsGreffes.CleGreffes] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    private bool RecoitNotifications(string code) => EstActif(code) && (notifications.Contains("*") || notifications.Contains(code));
     private bool RecoitFormalites(string code) => EstActif(code) && (formalites.Contains("*") || formalites.Contains(code));
     private readonly string? dossierReception = Dossier(configuration, CleDossierReception);
     private readonly string? dossierPieces = Dossier(configuration, CleDossierPieces);
@@ -69,7 +75,11 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
         static IEnumerable<string> Lister(string dossier, string motif)
             => Directory.Exists(dossier) ? Directory.EnumerateFiles(dossier, motif, SearchOption.TopDirectoryOnly).Order(StringComparer.OrdinalIgnoreCase) : [];
         return [.. Lister(Path.Combine(dossierReception, SousDossierDca), greffe + "_DCA_*.zip"),
+                .. Lister(Path.Combine(dossierReception, DematComptesAnnuels.CodeMaj), greffe + "_DCA_MAJ_*.zip"),
                 .. RecoitFormalites(greffe) ? InpiFormalites.Attente(dossierReception, greffe) : [],
+                .. RecoitActes(greffe) ? DematActes.Attente(dossierReception, greffe) : [],
+                .. RecoitMandataires(greffe) ? DematMandataires.Attente(dossierReception, greffe) : [],
+                .. RecoitNotifications(greffe) ? NotificationsGreffes.Attente(dossierReception) : [],
                 .. Lister(Path.Combine(dossierReception, SousDossierControle), greffe + "*.json")];
     }
 
@@ -80,8 +90,12 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
         if (FichiersEnAttente(greffe.Code).Count > 0) charges.Add(ChargeRecevoir);
         await using var cn = await commune.OuvrirAsync(ct);
         if (await FluxEntrants.FluxAIntegrerAsync(cn, DematComptesAnnuels.CodeEdi, greffe.Code, ct)
+            || await FluxEntrants.FluxAIntegrerAsync(cn, DematComptesAnnuels.CodeMaj, greffe.Code, ct)
             || await FluxEntrants.FluxAIntegrerAsync(cn, DematControlePieces.CodeEdi, greffe.Code, ct)
             || (RecoitFormalites(greffe.Code) && await InpiFormalites.EnAttenteAsync(cn, greffe.Code, ct))
+            || (RecoitNotifications(greffe.Code) && await NotificationsGreffes.EnAttenteAsync(cn, greffe.Code, ct))
+            || (RecoitMandataires(greffe.Code) && await DematMandataires.EnAttenteAsync(cn, greffe.Code, ct))
+            || (RecoitActes(greffe.Code) && await DematActes.EnAttenteAsync(cn, greffe.Code, ct))
             || charges.Count > 0)
             charges.Add(ChargeIntegrer);
         return charges;
@@ -102,6 +116,9 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
                 var dca = await DematComptesAnnuels.IntegrerAsync(cn, baseGreffe, greffe, dossierPieces!, numeros, () => DateTime.Now, ct);
                 if (RecoitFormalites(greffe))
                     erreurs.AddRange(await InpiFormalites.IntegrerAsync(cn, baseGreffe, greffe, dossierPieces!, numeros, ct));
+                if (RecoitNotifications(greffe)) erreurs.AddRange(await NotificationsGreffes.IntegrerAsync(cn, baseGreffe, greffe, dossierPieces!, numeros, ct));
+                if (RecoitActes(greffe)) erreurs.AddRange(await DematActes.IntegrerAsync(cn, baseGreffe, greffe, dossierPieces!, numeros, ct));
+                if (RecoitMandataires(greffe)) erreurs.AddRange(await DematMandataires.IntegrerAsync(cn, baseGreffe, greffe, numeros, ct));
                 var controles = await DematControlePieces.IntegrerAsync(cn, baseGreffe, greffe, () => DateTime.Now, ct);
                 log.LogInformation("Dépôts dématérialisés, greffe {Greffe} : {Dca} comptes annuels et {Controles} contrôles de pièces intégrés",
                     greffe, dca.Traites, controles.Traites);
@@ -134,8 +151,16 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
             if (Path.GetFileName(dossier) is InpiFormalites.Code or InpiFormalites.Maj)
                 bilan = await InpiFormalites.RecevoirAsync(cn, greffe, Path.GetFileName(dossier), Path.GetFileName(fichier),
                     await File.ReadAllBytesAsync(fichier, ct), fichier, ct);
+            else if (Path.GetFileName(dossier) is NotificationsGreffes.Reception or NotificationsReponses.Reception)
+                bilan = await NotificationsGreffes.RecevoirAsync(cn, Path.GetFileName(dossier), Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, RecoitNotifications, ct);
+            else if (Path.GetFileName(dossier) is DematActes.Code or DematActes.Maj)
+                bilan = await DematActes.RecevoirAsync(cn, greffe, Path.GetFileName(dossier), Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, ct);
+            else if (Path.GetFileName(dossier) == DematMandataires.Code)
+                bilan = await DematMandataires.RecevoirAsync(cn, greffe, Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, ct);
             else if (string.Equals(Path.GetFileName(dossier), SousDossierDca, StringComparison.OrdinalIgnoreCase))
                 bilan = await DematComptesAnnuels.RecevoirAsync(cn, Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, DateTime.Now, ct);
+            else if (Path.GetFileName(dossier) == DematComptesAnnuels.CodeMaj)
+                bilan = await DematComptesAnnuels.RecevoirAsync(cn, Path.GetFileName(fichier), await File.ReadAllBytesAsync(fichier, ct), fichier, DateTime.Now, ct, DematComptesAnnuels.CodeMaj);
             else
             {
                 // _CleanDirectoryReponses : la V2 ecarte d'abord ce qui n'est pas du JSON (ici, seuls les « *.json » sont listes).
@@ -145,7 +170,7 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
             var rangement = Path.Combine(dossier, bilan.IdFichier is null ? DematControlePieces.DossierRejetes : DematControlePieces.DossierTraites);
             Directory.CreateDirectory(rangement);
             var destination = Path.Combine(rangement, Path.GetFileName(fichier));
-            if (Path.GetFileName(dossier) is InpiFormalites.Code or InpiFormalites.Maj)
+            if (Path.GetFileName(dossier) is InpiFormalites.Code or InpiFormalites.Maj or DematActes.Code or DematActes.Maj or DematComptesAnnuels.CodeMaj)
             {
                 if (File.Exists(destination)) destination += "." + Guid.NewGuid().ToString("N");
                 File.Move(fichier, destination);
