@@ -1259,7 +1259,8 @@ internal static class BancBodacc
         const string pc = "SELECT EVNPR_ID_PRCLL FROM EVENEMENT_PROCEDURE JOIN BODACC ON BDCCR_ID_EVNPR=EVNPR_ID_EVNPR WHERE BDCCR_ID_BDCRC=743432";
         const string dossierPc = "SELECT PRCLL_ID_DSRCS FROM PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL IN (" + pc + ")";
         var references = new Dictionary<int, (int, string, string, string)>();
-        await CopierLignes(dev, "dbo.DOSSIER_RCS", v2, "dbo.DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})");
+        await BancBanqueDeFrance.CopierAsync(dev, v2, v3, "DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers} UNION {dossierPc})");
+        await BancBanqueDeFrance.CopierAsync(dev, v2, v3, "INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossierPc})");
         await CopierLignes(dev, "dbo.ACTION_RCS", v2, "dbo.ACTION_RCS", $"ACTRC_ID_BDCRC IN ({rcs})");
         foreach (var (table, filtre) in new Dictionary<string, string>
         {
@@ -1267,7 +1268,6 @@ internal static class BancBodacc
             ["DEPOT_RCS"] = "DPTRC_ID_DPTRC IN (SELECT ACTRC_ID_DPTRC FROM ACTION_RCS WHERE ACTRC_ID_BDCRC=743404)",
             ["EVENEMENT_PROCEDURE"] = $"EVNPR_ID_EVNPR IN (SELECT BDCCR_ID_EVNPR FROM BODACC WHERE BDCCR_ID_BDCRC={pcl})",
             ["PROCEDURE_COLLECTIVE"] = $"PRCLL_ID_PRCLL IN ({pc})",
-            ["INSCRIT_PM"] = $"INSPM_ID_DSRCS IN ({dossierPc})",
             ["ETABLISSEMENT_PC"] = $"ETBPC_ID_PRCLL IN ({pc})"
         })
         {
@@ -1283,13 +1283,6 @@ internal static class BancBodacc
             WHERE ADRBS_ID_ADRBS IN (SELECT BDCRCX_ID_ADRBS_SP FROM BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC IN ({rcs})
                 UNION SELECT ETBPC_ID_ADRBS FROM ETABLISSEMENT_PC WHERE ETBPC_ID_PRCLL IN ({pc}))
             """);
-        foreach (var d in await Lignes(dev, $"SELECT DSSRC_ID_DSRCS,DSSRC_TYPE_RCS,DSSRC_NUM_GESTION,DSSRC_SIREN FROM DOSSIER_RCS WHERE DSSRC_ID_DSRCS IN ({dossiers} UNION {dossierPc})"))
-            await Sql(v3, """
-                SET IDENTITY_INSERT rcs.Dossier ON;
-                INSERT INTO rcs.Dossier (Id, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
-                VALUES (@id,@type,@gestion,@siren,'20210301','C',0,SYSDATETIME(),'1',0,0,0,0,0);
-                SET IDENTITY_INSERT rcs.Dossier OFF;
-                """, ("@id", d[0]), ("@type", d[1]), ("@gestion", d[2]), ("@siren", d[3]));
 
         await using var cn = new SqlConnection(v3);
         await cn.OpenAsync();

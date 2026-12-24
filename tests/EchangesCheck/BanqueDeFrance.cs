@@ -146,7 +146,7 @@ internal static class BancBanqueDeFrance
             var jeu = "jeu." + neuve.V3;
             await B.Sql(v3, """
                 DECLARE @n TABLE (Id int);
-                INSERT INTO @n SELECT DISTINCT d.IdIdentite FROM rcs.Dossier AS d WHERE NOT EXISTS (SELECT 1 FROM rcs.Identite AS i WHERE i.Id = d.IdIdentite);
+                INSERT INTO @n SELECT DISTINCT d.IdIdentite FROM rcs.Dossier AS d WHERE d.IdIdentite IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Identite AS i WHERE i.Id = d.IdIdentite);
                 SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature) SELECT Id, N'Morale' FROM @n; SET IDENTITY_INSERT rcs.Personne OFF;
                 SET IDENTITY_INSERT rcs.Identite ON; INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante) SELECT Id, Id, 1 FROM @n; SET IDENTITY_INSERT rcs.Identite OFF;
                 """);

@@ -37,7 +37,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 // tests\EchangesCheck\Bodacc.cs. Planification : EnvoiAnnoncesBodacc (fin de ce fichier).
 //
 // BodaccBordereau prépare les nouvelles annonces avant l'extraction. Les retours de la DILA et de la Polynésie :
-// BodaccRetours.cs ; l'envoi à Infogreffe des annonces publiées : BodaccInfogreffe.cs ; le dépôt chez le partenaire et
+// BodaccRetours.cs ; l'envoi à Infogreffe des annonces publiées : sans objet (arrêté dans RIG v2 le 08/03/2022) ; le dépôt chez le partenaire et
 // son accusé : TransportFichiers.cs (lot 14 du plan-9ec7f16d).
 // ============================================================
 

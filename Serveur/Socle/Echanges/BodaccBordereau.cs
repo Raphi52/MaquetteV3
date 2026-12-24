@@ -46,6 +46,13 @@ internal static class BodaccBordereau
         var candidats = new List<(int Id, string Type)>();
         await using (var r = await geste.LireAsync(Candidats(true, greffe) + " ORDER BY 1", ct, new SqlParameter("@jour", jour)))
             while (await r.ReadAsync(ct)) candidats.Add((r.GetInt32(0), r.GetString(1).Trim()));
+        // Les rectificatifs et annulations saisis dans la V3 (EcrivainCorrectionFormalite.cs, EvenementsSaisisPcV2.cs) ne se preparent pas encore : le dire, chaque soir ou l'on prepare.
+        await using (var r = await geste.LireAsync("""
+            SELECT COUNT(*), MIN(BDCCR_ID_BDCRC) FROM v2.BODACC WHERE BDCCR_TYPE_ANNONCE IN ('M', 'S') AND BDCCR_ETAT_BODACC IN ('1', '8') AND BDCCR_ID_BRDRC IS NULL
+              AND BDCCR_NUM_BORDEREAU IS NULL AND (BDCCR_DATE_ENVOI IS NULL OR BDCCR_DATE_ENVOI < DATEADD(day, 1, CONVERT(date, @jour)))
+            """, ct, new SqlParameter("@jour", jour)))
+            if (await r.ReadAsync(ct) && r.GetInt32(0) is > 0 and var attente)
+                erreurs.Add($"BODACC : {attente} rectificatif(s) ou annulation(s) en attente (première annonce {r.GetInt32(1)}). La V3 ne les prépare pas : à envoyer au BODACC autrement.");
         foreach (var groupe in candidats.GroupBy(c => c.Type))
         {
             var f = AnnoncesBodacc.FamillesDe(greffe).Single(f => f.TypesBordereau.Contains(groupe.Key));
@@ -101,10 +108,10 @@ internal static class BodaccBordereau
         await tx.CommitAsync(ct);
     }
 
-    private static async Task<Dictionary<string, object>> LigneAsync(GesteEnCours geste, string sql, int id, string greffe, CancellationToken ct)
+    private static async Task<Dictionary<string, object>> LigneAsync(GesteEnCours geste, string sql, int id, string greffe, CancellationToken ct, string absente = "Dossier ou référence du greffe absent.")
     {
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@id", id), new SqlParameter("@g", greffe));
-        if (!await r.ReadAsync(ct)) throw new InvalidDataException("Dossier ou référence du greffe absent.");
+        if (!await r.ReadAsync(ct)) throw new InvalidDataException(absente);
         var ligne = Enumerable.Range(0, r.FieldCount).ToDictionary(r.GetName, r.GetValue);
         if (await r.ReadAsync(ct)) throw new InvalidDataException("Plusieurs dossiers pour une même annonce.");
         return ligne;
@@ -177,7 +184,9 @@ internal static class BodaccBordereau
         var pcl = f.ParBordereau;
         var a = f.TypesBordereau == AnnoncesBodacc.A.TypesBordereau;
         var c = f == AnnoncesBodacc.C;
-        var r = await LigneAsync(geste, pcl ? Judiciaire : Registre, id, greffe, ct);
+        var r = await LigneAsync(geste, pcl ? Judiciaire : Registre, id, greffe, ct, pcl
+            ? "Le débiteur n'est pas une société immatriculée au greffe (personne physique, non-inscrit, registre des métiers ou juridiction extérieure) : la V3 ne prépare pas cet avis, à envoyer au BODACC autrement."
+            : "Dossier ou référence du greffe absent.");
         string T(string cle) => r[cle].ToString()!.Trim();
         string X(string cle) => T("BDCRCX_" + cle);
         string? Jour(string cle) => Date(r["BDCRCX_" + cle]);
@@ -244,7 +253,7 @@ internal static class BodaccBordereau
             """, ct, new SqlParameter("@id", r["BDCRCX_ID_BDCRCX"])))
             while (await det.ReadAsync(ct))
             {
-                if (det.GetString(0).Trim() != "DIRI") throw new InvalidDataException("Entourage de la vente à compléter.");
+                if (det.GetString(0).Trim() != "DIRI") throw new InvalidDataException("L'annonce cite un vendeur, un précédent exploitant ou un second acquéreur : la V3 ne prépare pas encore cet avis, à envoyer au BODACC autrement.");
                 if (Champ("administration", det[1] as string) is { } dirigeant) administration.Add(dirigeant);
             }
         var ep = await AdresseAsync(geste, r["BDCRCX_ID_ADRBS_EP"], false, a, ct);
