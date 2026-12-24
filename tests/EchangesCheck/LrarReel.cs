@@ -131,6 +131,12 @@ internal static partial class BancLrar
             catch (SqlException e) { throw new InvalidOperationException($"copie de {table} : {e.Message}", e); }
         }
 
+        // Les pieces deja la d'un signalement (sa synthese, ses justificatifs) sont dans doc.Piece en V3 (DOC-001) : l'accuse prend leur suite.
+        await Sql(v3G.Connexion, """
+            INSERT INTO doc.Piece (IdDivergence, Ordre, TypePiece, NomFichier, GuidDocument, NombrePages, Taille, EstDematerialisee, CreeLe)
+            SELECT DIVPJ_ID_DIVER, DIVPJ_NUM_ORDRE, DIVPJ_TYPE_PJ, DIVPJ_NOM_FICHIER, DIVPJ_GUID, DIVPJ_NB_PAGE, DIVPJ_TAILLE, ISNULL(DIVPJ_IS_DEMAT, 0), DIVPJ_DATE_CREATION FROM v2.DIVERGENCE_PJ;
+            """);
+
         // Ce que la production a ecrit pour ces lettres : le temoin.
         const string Effacer = "LRARI_DATE_RECEPTION = NULL, LRARI_TYPE_DATE = NULL, LRARI_SMARTDATA = NULL, LRARI_ID_PLI_CIP = NULL, LRARI_MODE_TRAITEMENT = NULL, LRARI_DATE_VALIDATION_RIG = NULL, LRARI_UTIL_MODIF = NULL, LRARI_NUM_LRAR_RENVOYE = NULL";
         var production = (await Brutes(rig, $"""
@@ -163,7 +169,7 @@ internal static partial class BancLrar
             ("@a", Delai), ("@b", Ignorer), ("@c", Conserves));
         await Sql(v3G.Connexion, $"UPDATE v2.LRAR_INFOS SET {Effacer};");
         await Sql(v2G.Connexion, $"UPDATE dbo.LRAR_INFOS SET {Effacer};");
-        var sauvegarde = await Lignes(v3G.Connexion, "SELECT ISNULL(MAX(DIVPJ_ID_DIVPJ), 0) FROM v2.DIVERGENCE_PJ");
+        var sauvegarde = await Lignes(v3G.Connexion, "SELECT ISNULL(MAX(Id), 0) FROM doc.Piece");
         var dernierIndex = (await Lignes(v3G.Connexion, "SELECT ISNULL(MAX(VGIDX_ID_VGIDX), 0) FROM v2.VIDIGED_INDEX"))[0];
 
         await using var centre = await RetoursLrar.OuvrirPlieuseAsync(v3Centre.Connexion, default);
@@ -231,10 +237,13 @@ internal static partial class BancLrar
         static Dictionary<string, List<string>> SansHeure(Dictionary<string, List<string>> d) => d.ToDictionary(p => p.Key, p => p.Value.Select(v => Instant.Replace(v, "{maintenant}")).ToList());
         var (indexProd, indexV3) = (SansHeure(await Par(rig, string.Format(CultureInfo.InvariantCulture, Index, "dbo") + $" VGIDX_NUM_LRAR IN ({nums})")),
                                     SansHeure(await Par(v3G.Connexion, string.Format(CultureInfo.InvariantCulture, Index, "v2") + " VGIDX_ID_VGIDX > " + dernierIndex)));
-        const string Pj = """
-            SELECT SUBSTRING(DIVPJ_NOM_FICHIER, 5, 14), DIVPJ_ID_DIVER, DIVPJ_NOM_FICHIER, DIVPJ_IS_DEMAT, DIVPJ_NB_PAGE, DIVPJ_TYPE_PJ, CASE WHEN DIVPJ_GUID IS NULL THEN 'sans' ELSE 'guid' END FROM {0}.DIVERGENCE_PJ WHERE DIVPJ_TYPE_PJ = 'ARN_LRAR'
-            """;
-        var (pjProd, pjV3) = (await Par(rig, string.Format(CultureInfo.InvariantCulture, Pj, "dbo")), await Par(v3G.Connexion, string.Format(CultureInfo.InvariantCulture, Pj, "v2")));
+        var pjProd = await Par(rig, """
+            SELECT SUBSTRING(DIVPJ_NOM_FICHIER, 5, 14), DIVPJ_ID_DIVER, DIVPJ_NUM_ORDRE, DIVPJ_NOM_FICHIER, DIVPJ_IS_DEMAT, DIVPJ_NB_PAGE, DIVPJ_TYPE_PJ, CASE WHEN DIVPJ_GUID IS NULL THEN 'sans' ELSE 'guid' END
+            FROM dbo.DIVERGENCE_PJ WHERE DIVPJ_TYPE_PJ = 'ARN_LRAR'
+            """);
+        var pjV3 = await Par(v3G.Connexion, """
+            SELECT SUBSTRING(NomFichier, 5, 14), IdDivergence, Ordre, NomFichier, EstDematerialisee, NombrePages, TypePiece, CASE WHEN GuidDocument IS NULL THEN 'sans' ELSE 'guid' END FROM doc.Piece WHERE TypePiece = 'ARN_LRAR'
+            """);
         var ecarts = new Dictionary<string, List<string>>();
         void Ecart(string quoi, string detail) { if (!ecarts.TryGetValue(quoi, out var l)) ecarts[quoi] = l = []; l.Add(detail); }
         List<string> Val(Dictionary<string, List<string>> d, string? cle) => cle is not null && d.TryGetValue(cle, out var l) ? l : [];
@@ -264,14 +273,14 @@ internal static partial class BancLrar
             + $"le 02/04/2026, {doublons.Count} avec un statut doublé que RIG v2 n'écrit plus, {lettres.Count - justes.Count - regle.Count - doublons.Count} inexpliquée(s), {justes.Count} identiques à ce que RIG v2 a écrit en production (date et type de réception, timbre, pli, mode, "
             + $"{dematProd.Values.Sum(v => v.Count)} statuts, {indexProd.Values.Count} classements en GED, libellé et affaire compris, {lettres.Count(l => l.Voie == "divergence")} en divergence)");
         var doubles = await Lignes(v3G.Connexion, "SELECT Numero, Nature, COUNT(*) FROM edi.PieceLrar GROUP BY Numero, Nature HAVING COUNT(*) > 1");
-        var avantRelance = (await Lignes(v3G.Connexion, "SELECT (SELECT COUNT(*) FROM v2.LRAR_DEMAT), (SELECT COUNT(*) FROM v2.VIDIGED_INDEX), (SELECT COUNT(*) FROM v2.DIVERGENCE_PJ), (SELECT COUNT(*) FROM edi.PieceLrar), (SELECT COUNT(*) FROM v2.GED_RIG)"))[0];
+        var avantRelance = (await Lignes(v3G.Connexion, "SELECT (SELECT COUNT(*) FROM v2.LRAR_DEMAT), (SELECT COUNT(*) FROM v2.VIDIGED_INDEX), (SELECT COUNT(*) FROM doc.Piece), (SELECT COUNT(*) FROM edi.PieceLrar), (SELECT COUNT(*) FROM v2.GED_RIG)"))[0];
         await Sql(v3Commune.Connexion, "UPDATE edi.FluxEntrant SET Etat = 1, IntegreLe = NULL WHERE Etat = 2");
         await RetoursLrar.PasserAsync(centre, commune, greffe, Reel, depuis, () => passages[^1].AddHours(1), default);
-        var apresRelance = (await Lignes(v3G.Connexion, "SELECT (SELECT COUNT(*) FROM v2.LRAR_DEMAT), (SELECT COUNT(*) FROM v2.VIDIGED_INDEX), (SELECT COUNT(*) FROM v2.DIVERGENCE_PJ), (SELECT COUNT(*) FROM edi.PieceLrar), (SELECT COUNT(*) FROM v2.GED_RIG)"))[0];
+        var apresRelance = (await Lignes(v3G.Connexion, "SELECT (SELECT COUNT(*) FROM v2.LRAR_DEMAT), (SELECT COUNT(*) FROM v2.VIDIGED_INDEX), (SELECT COUNT(*) FROM doc.Piece), (SELECT COUNT(*) FROM edi.PieceLrar), (SELECT COUNT(*) FROM v2.GED_RIG)"))[0];
         Exiger(doubles.Count == 0 && avantRelance == apresRelance, $"tous les flux rejoués une seconde fois : aucun doublon ({avantRelance})");
 
         // --- B. Le code de RIG v2, tout arrive.
-        await Sql(v3G.Connexion, $"UPDATE v2.LRAR_INFOS SET {Effacer}; DELETE v2.LRAR_DEMAT; DELETE edi.PieceLrar; DELETE edi.DemandeLrar; DELETE v2.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX > {dernierIndex}; DELETE v2.DIVERGENCE_PJ WHERE DIVPJ_ID_DIVPJ > {sauvegarde[0]}; DBCC CHECKIDENT ('v2.LRAR_DEMAT', RESEED, 0) WITH NO_INFOMSGS;");
+        await Sql(v3G.Connexion, $"UPDATE v2.LRAR_INFOS SET {Effacer}; DELETE v2.LRAR_DEMAT; DELETE edi.PieceLrar; DELETE edi.DemandeLrar; DELETE v2.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX > {dernierIndex}; DELETE doc.Piece WHERE Id > {sauvegarde[0]}; DBCC CHECKIDENT ('v2.LRAR_DEMAT', RESEED, 0) WITH NO_INFOMSGS;");
         await Sql(v3Commune.Connexion, "DELETE edi.PieceJointeEntrant; DELETE edi.FluxEntrant;");
         foreach (var s in statuts) await PoserStatut(v2Commun.Connexion, s);
         foreach (var l in lettres.Where(l => l.Accuse is not null))
