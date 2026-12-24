@@ -92,6 +92,9 @@ internal sealed partial class EcrivainImmatriculation
         // Les étapes et champs du descripteur PROC_IMMATPP (Pont/EcransGeneres/Formalites.cs), au mot près. « Demande reçue », « Dossier RCS »,
         // « Activité », « Facturation », « Éditions » et « Réclamation ou refus » sont celles de l'immatriculation d'une société.
         internal const string EtapeCommercant = "Commerçant", EtapeEtablissement = "Établissement principal";
+
+        /// <summary>Le commerçant exerce en ambulant (ETBLS_AMBULANT, l'« E » de la rubrique E73.2 des liasses) : 7 des 3 752 A1_C depuis 2025 ; à ne pas confondre avec l'activité ambulante (504).</summary>
+        internal const string ChampCommercantAmbulant = "Commerçant ambulant";
         internal const string ChampMotif = "Motif", ChampMicro = "Micro-entrepreneur",
                               MotifNouveau = "Nouveau commerçant", MotifReprise = "Reprise après cessation";
 
@@ -146,6 +149,7 @@ internal sealed partial class EcrivainImmatriculation
             .. new[] { ChampAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampDebut, ChampEffet, ChampSalaries, ChampEnseigne, ChampNic, ChampStatutLocal,
                        ChampDomiciliataire, ChampSirenDomiciliataire, ChampDateDomiciliation }
                 .Select(c => GesteEcran.Cle(EtapeEtablissement, c)),
+            .. (AgentCommercial ? [] : new[] { GesteEcran.Cle(EtapeEtablissement, ChampCommercantAmbulant) }),
             .. (AgentCommercial ? [] : ChampsTransfertPp.Append(ChampTransfertPp)).Select(c => GesteEcran.Cle(EtapeTransfert, c)),
             .. new[] { ChampActivite, ChampNaf, ChampNature, ChampAmbulante, ChampObservations }.Select(c => GesteEcran.Cle(EtapeActivite, c)),
             .. (AgentCommercial ? new[] { GesteEcran.Cle(EtapeActivite, ChampActiviteEtablissement), GesteEcran.Cle(EtapeActivite, ChampDebutActivite), GesteEcran.Cle(EtapeActivite, ChampDebutDeclaree), GesteEcran.Cle(EtapeEtablissement, ChampFondsCree), GesteEcran.Cle(EtapeDossier, ChampEffetDossier) } : []),
@@ -573,7 +577,7 @@ internal sealed partial class EcrivainImmatriculation
                 ["Categorie"] = "EP", ["DateDebut"] = debut,
                 // Un agent commercial n'a pas de mode d'exploitation (419 sur 419) ; son fonds est « créé » si la saisie le dit (239 sur 419).
                 ["OrigineFonds"] = !AgentCommercial || Coche(S(EtapeEtablissement, ChampFondsCree)) ? "C" : null, ["ModeExploitation"] = AgentCommercial ? null : "D", ["Enseigne"] = NulSiVide(S(EtapeEtablissement, ChampEnseigne)),
-                ["NomCommercial"] = nomCommercial,
+                ["NomCommercial"] = nomCommercial, ["EstAmbulant"] = !AgentCommercial && Coche(S(EtapeEtablissement, ChampCommercantAmbulant)),
             }, ct);
             await EtablissementsRcs.AjouterActiviteAsync(geste, idDossier, idEtablissement, Activite(deLInscrit: false), ct);
 

@@ -65,6 +65,9 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
     /// sur 22 au nom saisi, 2 à l'avocat).</summary>
     internal const string ChampDeposant = "Déposant de la pièce";
 
+    /// <summary>« Pièce numérisée » : la pièce de la requête (OPPIECES) seule, sans celle de la notification (NOP) -- 33 des 138 ordonnances à deux événements depuis 2025 ; RIG v2 la coche événement par événement.</summary>
+    internal const string PieceRequeteSeule = "Celle de la requête seulement", EvenementNotification = "NOP";
+
     internal const string NePasFacturer = "Ne pas facturer";
 
     /// <summary>Le réglage des codes affaire dont RIG v2 ne propose aucun article (PROC_OPE.cs:76-77).</summary>
@@ -164,7 +167,7 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
                     autre.Remove(ChampCopie, out var copieAutre);
                     parties.Add(await PartieAsync(geste, liste, etape, autre, copieAutre ?? "", erreurs, ct, ChampAutres));
                 }
-                else Erreur(etape, ChampAutres, $"la ligne « {ligne} » est illisible : une partie par ligne, « civilité ; désignation ; SIREN ; adresse ; code postal ; ville ; avocat ; copie (oui, non) » (les deux premiers obligatoires).");
+                else Erreur(etape, ChampAutres, $"la ligne « {ligne} » est illisible : une partie par ligne, « civilité ; désignation ; SIREN ; adresse ; code postal ; ville ; avocat ; copie (oui, non) ; date de naissance ; greffe » (les deux premiers obligatoires).");
             }
         }
         var typeSaisi = CodeSeul(S(EtapeDecision, Etapes.ChampTypeDecision)) is { Length: > 0 } t0 ? t0 : ordonnance?.TypeDecision ?? "";
@@ -208,8 +211,9 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         var (ajoutes, refusEvenements) = await EcrivainInjonctionsDePayer.EvenementsSaisisAsync(geste, S(EtapeEve, EcrivainInjonctionsDePayer.ChampEvenements),
             geste.Maintenant.Date, ct);
         if (ajoutes is null) Erreur(EtapeEve, EcrivainInjonctionsDePayer.ChampEvenements, refusEvenements!);
-        var (avecPieces, pieceIllisible) = EcrivainInjonctionsDePayer.OuiNon(S(EtapeEve, EcrivainInjonctionsDePayer.ChampPieceNumerisee), true);
-        if (pieceIllisible) Erreur(EtapeEve, EcrivainInjonctionsDePayer.ChampPieceNumerisee, "« Oui » ou « Non » attendu.");
+        var pieceRequeteSeule = S(EtapeEve, EcrivainInjonctionsDePayer.ChampPieceNumerisee) == PieceRequeteSeule;
+        var (avecPieces, pieceIllisible) = pieceRequeteSeule ? (true, false) : EcrivainInjonctionsDePayer.OuiNon(S(EtapeEve, EcrivainInjonctionsDePayer.ChampPieceNumerisee), true);
+        if (pieceIllisible) Erreur(EtapeEve, EcrivainInjonctionsDePayer.ChampPieceNumerisee, $"« Oui », « Non » ou « {PieceRequeteSeule} » attendu.");
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         var creation = await EcrivainInjonctionsDePayer.CodesCreationAsync(geste, code.Valeur, ct);
         var deposant = S(EtapeEve, ChampDeposant);
@@ -290,22 +294,23 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@affaire", demande.IdAffaire), new SqlParameter("@d", demande.Id));
         if (formalite is not null) await TraiterFormaliteAsync(geste, formalite, instance.Id, null, null, ct);
 
-        // 9. Les événements de création du code affaire, puis ceux de l'agent, avec le code-barre de leur pièce ; 2V : le premier (RIG_DEV), sauf sans
+        // 9. Les événements de création du code affaire, puis ceux de l'agent, avec le code-barre de leur pièce ; 2V : le premier qui a sa pièce (6766067 : OPPIECES), sauf sans
         // pièce (6922849 : NOP et OPPIECES sans pièce, dossiers 2J et 2W seuls).
         var bilans = new List<EditionsEvenement.Bilan>();
         var evenements = new List<string>();
+        var evenementLie = false;
         foreach (var (codeEve, dateEve, ajoute) in creation.Select(c => (c, geste.Maintenant.Date, false)).Concat(ajoutes!.Select(a => (a.Code, a.Date, true))))
         {
             var ecrit = await EvenementsProcedureV2.SurvenuAsync(geste, instance.Id, codeEve, dateEve, avecFutur: ajoute, ct);
-            var piece = ecrit.Evenements[0].AvecPieceNumerisee && avecPieces;
-            if (ecrit.Evenements[0].AvecPieceNumerisee && !avecPieces)
+            var piece = ecrit.Evenements[0].AvecPieceNumerisee && avecPieces && !(pieceRequeteSeule && codeEve == EvenementNotification);
+            if (ecrit.Evenements[0].AvecPieceNumerisee && !piece)
                 await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_AVEC_PIECE_NUMERISE = 0 WHERE EVNPR_ID_EVNPR = @e", ct, new SqlParameter("@e", ecrit.IdSurvenu));
             if (piece && deposant.Length > 0)
                 await geste.EcrireAsync("""
                     UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TYPE_DEPOSANT_GED = @type, EVNPR_NOM_DEPOSANT_GED = @nom, EVNPR_ID_DEPOSANT_GED = @avocat WHERE EVNPR_ID_EVNPR = @e
                     """, ct, new SqlParameter("@type", avocatDeposant is null ? "AUTRE" : "MANDATAIRE"), Entier("@avocat", avocatDeposant?.Id),
                     new SqlParameter("@nom", System.Data.SqlDbType.VarChar, 128) { Value = avocatDeposant is null ? deposant : DBNull.Value }, new SqlParameter("@e", ecrit.IdSurvenu));
-            if (evenements.Count == 0 && piece)
+            if (!evenementLie && (evenementLie = piece))
                 await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
                 {
                     ["DSSDM_ID_DMND"] = demande.Id, ["DSSDM_CODE_SEQUENCEUR"] = EcritureCloture.SequenceurEvenement,
@@ -318,7 +323,8 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         var editions = await Etapes.EditionsAsync(geste, decision, demande.Id, demande.Numero, ct);
 
         // 10. La facture ou la tarification.
-        var (compteFacture, tracesFacture, refusFacture) = await FacturerAsync(geste, facturation, mode, demande, instance.Id, instance.NumRole, null, ct);
+        var courriel = await CourrielFactureAsync(geste, clientDefendeur ? defendeurs.FirstOrDefault() : demandeurs[0], ct);
+        var (compteFacture, tracesFacture, refusFacture) = await FacturerAsync(geste, facturation, mode, demande, instance.Id, instance.NumRole, null, ct, courriel);
         if (refusFacture is not null) return IssueGeste.Refuser(refusFacture);
         traces.AddRange(tracesFacture);
         await MotsDirecteursV2.GenererAsync(geste, instance.Id, ct);
@@ -498,10 +504,11 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         => await RelancesRsurv.Scalaire(geste, "SELECT e.FormeJuridique FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @d", ct,
                                         new SqlParameter("@d", idDossier)) as string;
 
-    /// <summary>Une autre partie : « civilité ; désignation ; SIREN ; adresse ; code postal ; ville ; avocat ; copie (oui, non) ».</summary>
+    /// <summary>Une autre partie : « civilité ; désignation ; SIREN ; adresse ; code postal ; ville ; avocat ; copie (oui, non) ; date de naissance ; greffe ».</summary>
     private static Dictionary<string, string>? LireAutre(string ligne)
     {
-        string[] champs = [Etapes.ChampCivilite, Etapes.ChampDesignation, Etapes.ChampSiren, Etapes.ChampAdresse, Etapes.ChampCodePostal, Etapes.ChampVille, Etapes.ChampPostulant, ChampCopie];
+        string[] champs = [Etapes.ChampCivilite, Etapes.ChampDesignation, Etapes.ChampSiren, Etapes.ChampAdresse, Etapes.ChampCodePostal, Etapes.ChampVille, Etapes.ChampPostulant, ChampCopie,
+                           Etapes.ChampDateNaissance, Etapes.ChampGreffePartie];
         var valeurs = ligne.Split(';', StringSplitOptions.TrimEntries);
         if (valeurs.Length < 2 || valeurs.Length > champs.Length || valeurs[0].Length == 0 || valeurs[1].Length == 0) return null;
         return valeurs.Select((v, k) => (Champ: champs[k], Valeur: v)).Where(x => x.Valeur.Length > 0).ToDictionary(x => x.Champ, x => x.Valeur, StringComparer.Ordinal);
@@ -527,6 +534,10 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
     /// <summary>Le lien RCS de la partie qui vient d'être écrite, et l'adresse du dossier quand aucune n'est saisie.</summary>
     private static async Task LierAsync(GesteEnCours geste, int idInstance, PartiePrevue p, CancellationToken ct)
     {
+        // La première partie de chaque liste édite pour son plaidant (« D »), les suivantes non (« X ») : 1 865 et 67 parties d'ordonnance sur 1 932 (RIG_DEV, depuis 2024).
+        await geste.EcrireAsync("""
+            UPDATE v2.PARTIE SET PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT = 'X' WHERE PRT_NUM_ORDRE > 1 AND PRT_ID_PRT = (SELECT MAX(x.PRT_ID_PRT) FROM v2.PARTIE AS x WHERE x.PRT_ID_INSTN = @i)
+            """, ct, new SqlParameter("@i", idInstance));
         if (p.Lien.IdDossier is null && p.Lien.IdNonInscrit is null) return;
         await geste.EcrireAsync("""
             UPDATE v2.PARTIE SET PRT_ID_DSRCS = @dossier, PRT_ID_NINSC = @ninsc, PRT_ID_RPRTR = @rprtr, PRT_ID_ADRBS = ISNULL(PRT_ID_ADRBS, @adresse)
@@ -596,10 +607,21 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
                                                     : FacturationV2.ClientDiversSansAdresse(civilite, nom);
     }
 
+    /// <summary>Le courriel de l'édition de la facture (ClientAFacturer.EMAIL, OPE_FACTU_GESTCOM.cs:1450-1493) : celui du client que l'agent a choisi (CLIEN_EMAIL) ; pour le client
+    /// proposé, celui de l'avocat qui représente la partie (MNDTR_ADRESSE_MAIL, vide sur sa fiche : aucun), sinon celui de la partie.</summary>
+    private static async Task<string?> CourrielFactureAsync(GesteEnCours geste, PartiePrevue? partie, CancellationToken ct)
+    {
+        if (Saisi(geste, FacturationV2.Etape, FacturationV2.ChampClient) is { Length: > 0 } abrege)
+            return await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) Email FROM rec.Client WHERE Abrege = @a ORDER BY Id", ct, new SqlParameter("@a", CodeSeul(abrege))) as string;
+        if (partie?.Avocat is { } avocat)
+            return await RelancesRsurv.Scalaire(geste, "SELECT MNDTR_ADRESSE_MAIL FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @i", ct, new SqlParameter("@i", avocat)) as string;
+        return partie?.Saisie.GetValueOrDefault(Etapes.ChampCourriel);
+    }
+
     /// <summary>La facture (références = le rôle, OPE_INSTANCE.cs:1478-1487) et son édition, non imprimée d'office (en-tête), ou la tarification.
     /// <paramref name="libelleRefus"/> : le libellé source de l'édition d'une requête refusée, sans instance.</summary>
     internal static async Task<(string Compte, IReadOnlyList<TraceGeste> Traces, string? Refus)> FacturerAsync(GesteEnCours geste, FacturationV2.Preparation? preparation,
-        string mode, DemandeCreee demande, int? idInstance, string role, string? libelleRefus, CancellationToken ct)
+        string mode, DemandeCreee demande, int? idInstance, string role, string? libelleRefus, CancellationToken ct, string? courriel = null)
     {
         if (preparation is null) return ("sans facture", [], null);
         var aFacturer = new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire);
@@ -619,9 +641,11 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         // L'edition de la facture ne passe pas par le tableau (absente, en-tete) : groupee, en lecture seule, sans mode d'envoi (RIG_DEV, 7019581, 7021723 et 7021735).
         var modes = (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct)).Contains("DMNED_MODE_ENVOI");
         await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = @imprimer, DMNED_GROUPAGE_AUTOMATIQUE = 1, DMNED_READ_ONLY = 1, {(modes ? "DMNED_MODE_ENVOI = NULL, " : "")}DMNED_LIBELLE_SOURCE = ISNULL(@libelle, DMNED_LIBELLE_SOURCE)
+            UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = @imprimer, DMNED_GROUPAGE_AUTOMATIQUE = 1, DMNED_READ_ONLY = 1, {(modes ? "DMNED_MODE_ENVOI = NULL, " : "")}DMNED_LIBELLE_SOURCE = ISNULL(@libelle, DMNED_LIBELLE_SOURCE),
+                   DMNED_ADRESSE_MAIL_DESTINATAIRE = ISNULL(@courriel, DMNED_ADRESSE_MAIL_DESTINATAIRE)
             WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'INSTANCE' AND DMNED_LIBELLE_DOCUMENT = 'Facture'
-            """, ct, new SqlParameter("@imprimer", libelleRefus is not null), new SqlParameter("@libelle", (object?)libelleRefus ?? DBNull.Value), new SqlParameter("@d", demande.Id));
+            """, ct, new SqlParameter("@imprimer", libelleRefus is not null), new SqlParameter("@libelle", (object?)libelleRefus ?? DBNull.Value),
+            new SqlParameter("@courriel", courriel?.Trim() is { Length: > 0 } c ? c : DBNull.Value), new SqlParameter("@d", demande.Id));
         return ($"{facture.Message()} ; {edition}", [.. facture.Traces(idClientCree)], null);
     }
 }
