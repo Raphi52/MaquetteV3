@@ -219,3 +219,30 @@ Huit listes ont la forme commune : `rcs.ModeExploitation`, `TypeOrigineFonds`, `
 - **Une diligence dont l'action a ouvert ou fermé un établissement, ou inscrit un dirigeant ou un nom de domaine, ne se supprime plus** : RIG v2 laissait la ligne sans son action.
 - **Écarts avec `modele-cible.md` § 4.2.** Une condition d'exercice vise son établissement, et la branche seulement si c'est elle : les 9 de RIG_DEV sont dites d'un lieu. Une activité garde
   « permanente », « foraine » et ses codes NAF et APE : la fiche les montre. Le journal d'annonces reste un code en texte jusqu'au lot 24.
+
+### Le contrôle
+
+Rejoué le 24/12/2026 après la réunion avec `main` (c624061b).
+
+| Contrôle | Résultat |
+|---|---|
+| Import, copie de développement | 37 tables du registre, 756 contrôles, valeurs comprises, 0 rejet, 0 écart |
+| ImportCheck, ModeleV3Check, SansV2Check, ReecritureCheck, LecturesV2Check | verts, code 0. Plafond « dossiers RCS » : 386 → 340 |
+| EcransGeneresBaseCheck (14 343 contrôles), EcransMainBaseCheck (775) | verts, code 0 |
+| TemoinsCheck | vert, code 0 : 2 076 réponses comparées. Seule la fiche « Informations du dossier » change : des colonnes qu'elle n'affiche pas, et le numéro de trois branches d'activité (`temoins.md`) |
+| Kbis XML d'Infogreffe, face à ceux que RIG v2 a envoyés | 96 sur 100 dossiers tirés au sort, 31 sur 32 non-inscrits, 4 824 sur 4 824 textes : les résultats de `main` |
+| Liasses de l'INPI, face à RIG v2 (`EchangesCheck --liasses 8`) | 276 sur 276, 43 types de formalité |
+| Notifications entre greffes (`EchangesCheck --notifications`) | 39 sur 42 reçues, 15 sur 16 émises : les résultats de `main` |
+
+**Un dossier à cinq établissements, avant et après.** Même base, même application ; seul le serveur change. 2000B01089 : cinq établissements, quatre activités, deux origines de fonds, une
+immatriculation hors ressort.
+
+| | Avant | Après | Points différents sur 2 073 600 |
+|---|---|---|---:|
+| Le Kbis, les activités et les établissements | ![avant](registre/avant-etablissements.png) | ![après](registre/apres-etablissements.png) | 109 : l'heure d'impression |
+| L'activité, l'origine du fonds, l'immatriculation hors ressort | ![avant](registre/avant-fonds.png) | ![après](registre/apres-fonds.png) | 1 : l'arrondi d'un cadre |
+
+**Pas rejoués** : les trois outils qui refont une vraie formalité de RIG v2 (`Outils/Repetition/RejouerModification.cs`, `RejouerRadiation.cs`, `RejouerGuichet.cs`). Ils sont convertis et se compilent.
+
+**La base figée des témoins** date d'avant ce lot, et une immatriculation extérieure y cite une adresse que la copie n'avait pas suivie. `Outils/Temoins/JeuFige.cs` la complète à chaque
+passage : rien à refaire sur les postes.
