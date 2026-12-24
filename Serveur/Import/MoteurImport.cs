@@ -772,7 +772,7 @@ public static class MoteurImport
     }
 
     private static string LienAbsent(LienImport l, CleV3 cle, string visee)
-        => $"lien {l.Colonne} : aucune ligne de {cle.Visee}{(l.TableV2Visee is null ? "" : $" ({l.TableV2Visee})")} n'a l'IdV2 {visee}";
+        => $"lien {l.Colonne} : aucune ligne de {cle.Visee}{(l.TableV2Visee is null || l.EstSelonLaLigne ? "" : $" ({l.TableV2Visee})")} n'a l'IdV2 {visee}";
 
     /// <summary>
     /// Une table neuve : la source lue dans l'instantane, les liens traduits, les lignes ecrites par paquets (SqlBulkCopy, contraintes

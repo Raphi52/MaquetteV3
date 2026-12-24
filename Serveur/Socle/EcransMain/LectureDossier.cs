@@ -41,7 +41,7 @@ public static class LectureDossier
                pm.IdInscrit AS IdInscritMoral, pm.Denomination, pm.Sigle, pm.NomCommercial AS NomCommercialMoral, pm.EstAssocieUnique, pm.DateExpiration,
                pm.EstSansDuree, pm.DureeSociete, dur.LibelleDeveloppe AS Duree, pm.ClotureStatutaire, pm.EstSansDirigeant, pm.EstEconomieSociale, pm.EstMission,
                pm.MontantCapital, pm.CapitalMinimum, pm.EstCapitalVariable, mo.CodeInfogreffe AS CodeMonnaie, mo.LibelleMajuscule AS Monnaie,
-               ac.ACTVT_ACTIVITE_DECLAREE,
+               ac.ActiviteDeclaree,
                pp.IdInscrit AS IdInscritPhysique, pp.Prenom AS PrenomInscrit, pp.NomCommercial AS NomCommercialPhysique, pp.EstForain, pp.EstConjointCollaborateur, pp.EstConjointSalarie,
                {LectureExtraitKbis.Personne("pp", "Patronyme", "Prenoms", "NomUsage", LectureExtraitKbis.Pseudonyme("pp.Pseudonyme", "pp.PrenomPseudonyme"),
                          "DateNaissance", "pp.NaissanceNonControlee", "LieuNaissance", "ArrondissementNaissance", "pp.IdAdresseDomicile")}
@@ -49,7 +49,7 @@ public static class LectureDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
         LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = s.Id AND pm.IdDossier IS NULL
-        OUTER APPLY (SELECT TOP (1) t.* FROM v2.ACTIVITE AS t WHERE t.ACTVT_ID_DSRCS = s.Id ORDER BY t.ACTVT_ID_ACTVT) AS ac
+        OUTER APPLY (SELECT TOP (1) t.* FROM rcs.Activite AS t WHERE t.IdDossier = s.Id AND t.Niveau = N'Inscrit' ORDER BY t.Id) AS ac
         LEFT JOIN ref.Monnaie AS mo ON mo.Code = pm.MonnaieCapital
         LEFT JOIN rcs.DureeSociete AS dur ON dur.Code = pm.DureeSociete
         LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.FormeJuridique, ''), e.FormeJuridique)

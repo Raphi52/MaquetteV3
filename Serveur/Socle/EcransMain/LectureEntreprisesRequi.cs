@@ -42,7 +42,7 @@ public static class LectureEntreprisesRequi
     /// <summary>Un NON-INSCRIT sous les noms de colonnes d'un dossier RCS : son numero, l'entreprise de son repertoire (NINSC_ID_RPRTR), son
     /// SIREN celui de l'entreprise, sinon le sien (CibleRattachementRepository.cs:329-332 de NéoRIG lit celui de l'entreprise).</summary>
     internal const string FicheNonInscrit = """
-        (SELECT n.Id, COALESCE(NULLIF(LTRIM(RTRIM(r.SirenDeclare)), ''), n.Siren) AS Siren, n.Numero AS NumeroGestion,
+        (SELECT n.Id, n.IdDossier, COALESCE(NULLIF(LTRIM(RTRIM(r.SirenDeclare)), ''), n.Siren) AS Siren, n.Numero AS NumeroGestion,
                 n.DateRadiation, n.IdIdentite, COALESCE(n.IdAdresse, r.IdAdresse) AS IdAdresse
          FROM rcs.NonInscrit AS n JOIN rcs.Identite AS r ON r.Id = n.IdIdentite)
         """;

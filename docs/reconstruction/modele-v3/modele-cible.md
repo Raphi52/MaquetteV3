@@ -416,7 +416,8 @@ erDiagram
     rcs_Action |o--o{ Etablissement : "IdActionFermeture"
     rcs_Dossier ||--o{ Activite : "IdDossier"
     Etablissement |o--o{ Activite : "IdEtablissement"
-    Activite ||--o{ ConditionExercice : "IdActivite"
+    Etablissement ||--o{ ConditionExercice : "IdEtablissement"
+    Activite |o--o{ ConditionExercice : "IdActivite"
     Etablissement |o--o{ OrigineFonds : "IdEtablissement"
     Entourage |o--o{ OrigineFonds : "IdEntourage"
     edi_JournalAnnonces |o--o{ OrigineFonds : "IdJournal"
@@ -448,6 +449,7 @@ erDiagram
     }
     ConditionExercice {
         int Id PK
+        int IdEtablissement FK, UK
         int IdActivite FK, UK
         nvarchar Autorite UK
     }
@@ -496,7 +498,7 @@ erDiagram
 |---|---|---|---|---|---|
 | `rcs.Etablissement` | un lieu où la personne exerce, déclaré dans un dossier | `IdDossier`, `Ordre` | IdDossier → `rcs.Dossier`, IdAdresse → `rcs.Adresse`, IdActionOuverture → `rcs.Action`?, IdActionFermeture → `rcs.Action`? | TypeAdresse, ModeExploitation, StatutLocal, Categorie, Etat, Destination ; EstSupprime, EstPrincipal | DateDebut, DateFin |
 | `rcs.Activite` | une activité exercée dans un établissement ; les branches d'une activité sont des lignes avec un rang | `IdEtablissement`, `Ordre` | IdDossier → `rcs.Dossier`, IdEtablissement → `rcs.Etablissement`? | NatureActivite, LieuExercice, CodeNaf ; EstPrincipale, EstAmbulante, EstReglementee, EstSaisonniere | DateDebut, DateFin |
-| `rcs.ConditionExercice` | une autorisation d'exercer | `IdActivite`, `Autorite` | IdActivite → `rcs.Activite` | — | DateDelivrance, DateEcheance |
+| `rcs.ConditionExercice` | une autorisation d'exercer | `IdEtablissement`, `IdActivite`, `Autorite` | IdEtablissement → `rcs.Etablissement`, IdActivite → `rcs.Activite`? (une branche) | — | DateDelivrance, DateEcheance |
 | `rcs.OrigineFonds` | l'acte par lequel le fonds est venu : achat, apport, donation, location-gérance | `IdEtablissement`, `DateActe` | IdEtablissement → `rcs.Etablissement`?, IdEntourage → `rcs.Entourage`?, IdJournal → `edi.JournalAnnonces`? | Nature (rcs.TypeOrigineFonds) ; EstTaciteReconduction | DateActe, DateJouissance, DateEffet, DateExpiration, dates de publication ; Montant decimal(19,4) |
 | `rcs.Entourage` | une personne liée au dossier sans le diriger : précédent propriétaire, loueur, fondé de pouvoir | `IdDossier`, `Ordre` | IdDossier → `rcs.Dossier`, IdEtablissement → `rcs.Etablissement`?, IdIdentite → `rcs.Identite`, IdAdresse → `rcs.Adresse`? | Role (rcs.RoleEntourage), SensDate ; EstSupprime | DateRole |
 | `rcs.NomDomaine` | un nom de domaine déclaré par la société ou l'établissement | `IdDossier`, `Nom` | IdDossier → `rcs.Dossier`, IdEtablissement → `rcs.Etablissement`?, IdAction → `rcs.Action`? | Etat borné | — |

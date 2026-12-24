@@ -2,8 +2,8 @@
 
 Lot 18 du plan-ed72ac5b, 22/12/2026. Migration `RCS-005`, import `Serveur/Import/ReglesRegistre.cs`.
 
-**Le lot n'est pas fini.** Le dossier et tout ce qu'un passage au registre porte sont au nouveau modèle. Les établissements, les sûretés, les demandes de
-casier et les passages au CFE n'y sont pas encore. Le détail est au § 7.
+**Le lot n'est pas fini.** Le dossier, tout ce qu'un passage au registre porte, et les établissements (§ 8, lot 27) sont au nouveau modèle. Les sûretés, les
+demandes de casier et les passages au CFE n'y sont pas encore. Le détail est au § 7.
 
 ## 1. Ce qui change, en clair
 
@@ -155,15 +155,67 @@ Ces points sont sur l'arrondi des cadres, aucun sur un texte. Revu après la ré
 
 ## 7. Ce qui reste
 
-126 lectures dans 44 tables, d'après `modele-cible.tsv` :
+D'après `modele-cible.tsv` :
 
 | Sujet | Tables V2 | Lectures |
 |---|---|---:|
-| Établissements et activités | `ETABLISSEMENT`, `ACTIVITE`, `BRANCHE_ACTIVITE`, `ORIGINE_FONDS`, `MODE_EXPLOITATION`, `HORS_RESSORT`, `AFFECTATION_PATRIMOINE`, `MUTATION_FONDS`, `LOI_1956`, `ACTIVITE_CONDITIONS_EXERCICE`, `ENTOURAGE`, `ROLE_ENTOURAGE`, `NOMDOMAINE_PM` | 47 |
 | Sûretés | `INSCRIPTION`, `DEBITEUR_END`, `CREANCIER`, `ACTEUR_INSCRIPTION`, `DOMICILE_ELU`, `EMETTRICE`, `BIEN_CONCERNE`, `TYPE_CATEGORIE_BIEN`, `PARTS_NANTIES`, `WARRANT`, `ACTE_ENDETTEMENT`, `FORMALITE_ENDETTEMENT`, `MENTION_MARGINALE`, `RADIATION_TOTALE`, `COMMANDE_ETAT_ENDETTEMENT`, `INSCRIPTION_PARAMETRE`, `TYPE_INSCRIPTION`, `TYPE_MMA`, `CODE_ACTE_END`, `COMPATIBILITE_TYPEINS_ACTEEND` | 47 |
 | Casier, passages au CFE, notes, petites listes | `CASIER_JUDICIAIRE*`, `ETAT_CJN`, `CODE_REJET`, `PASSAGE_CFE`, `INFO_CFE`, `NOTE_ACTION_RCS`, `ZONE_NOTE`, `PROCEDURE_JUGE_RCS`, `ABREGE_PIECE_DEFAUT` | 27 |
 
-**Ordre conseillé.** Les établissements d'un non-inscrit (38 483 sur 509 182) visent un non-inscrit : c'est un dossier de genre `NonInscrit` depuis le lot 26 (`personnes.md` § 6). Les
-sûretés ne dépendent de rien d'autre et peuvent partir tout de suite.
+Les sûretés ne dépendent de rien d'autre et peuvent partir tout de suite.
+
+**Dans aucun lot** : `CONTRAT_APPUI` (8 lignes, `rcs.ContratAppui` dans `modele-cible.tsv`). La fiche « Informations du dossier » le lit encore dans `v2`.
 
 Hors du lot 18, le domaine « dossiers RCS » garde aussi le guichet (lot 19). Les inscrits, dirigeants, bénéficiaires et non-inscrits sont finis (lot 26).
+
+## 8. Les établissements et ce qui s'y exerce
+
+Lot 27 du plan-ed72ac5b, 24/12/2026. Migration `RCS-010`, import `Serveur/Import/ReglesEtablissements.cs`.
+
+| Avant (RIG v2) | Maintenant |
+|---|---|
+| Un établissement pointe son activité, sa mutation, sa location-gérance. 252 854 activités sur 449 248 ne disent pas à quel dossier elles sont. | **Le lien va dans l'autre sens** : chaque ligne dit son dossier et son établissement. |
+| Une branche d'activité a sa table, avec les mêmes colonnes qu'une activité. | Une activité dit son **niveau** : celle de l'inscrit, celle d'un établissement, ou une branche. |
+| Un achat, un apport et une location-gérance sont dans deux tables. | **Une table**, `rcs.OrigineFonds`, et sa nature. |
+| Un nom de domaine est sur la société ou sur l'établissement. | Une table, `rcs.NomDomaine`. |
+| Qui est lié au dossier (précédent propriétaire, loueur…) a son nom et son état civil recopiés sur sa ligne. | C'est une personne, comme un dirigeant (`personnes.md` § 1). |
+
+| Table | Une ligne = | Remplace | Lignes dans RIG_DEV |
+|---|---|---|---:|
+| `rcs.Etablissement` | un lieu d'exercice, d'un inscrit ou d'un non-inscrit | `ETABLISSEMENT` | 509 184 |
+| `rcs.Activite` | une activité, ou une branche | `ACTIVITE`, `BRANCHE_ACTIVITE` | 451 985 |
+| `rcs.Entourage` (son nom : la vue `rcs.EntourageNomme`) | une personne liée au dossier sans le diriger | `ENTOURAGE` | 87 127 |
+| `rcs.OrigineFonds` | d'où vient le fonds | `MUTATION_FONDS`, `LOI_1956` | 42 118 |
+| `rcs.ImmatriculationExterieure` | la même personne, immatriculée ailleurs | `HORS_RESSORT` | 15 627 |
+| `rcs.PatrimoineAffecte` | le patrimoine affecté d'un entrepreneur | `AFFECTATION_PATRIMOINE` | 635 |
+| `rcs.NomDomaine` | un nom de domaine déclaré | `NOMDOMAINE_PM`, une colonne d'`ETABLISSEMENT` | 473 |
+| `rcs.ConditionExercice` | une autorisation d'exercer | `ACTIVITE_CONDITIONS_EXERCICE` | 9 |
+
+Huit listes ont la forme commune : `rcs.ModeExploitation`, `TypeOrigineFonds`, `RoleEntourage`, `CategorieEtablissement`, `EtatEtablissement`,
+`DestinationEtablissement`, `NatureActivite`, `LieuExercice`. Neuf petites listes sont fermées par la base (`ListeDeCodes.Fermees`).
+
+### Lire et écrire
+
+- **L'activité d'un établissement** : `rcs.Activite` par `IdEtablissement`, hors branche. Une au plus, la base le garantit. Celle de l'inscrit : `IdDossier` et
+  `Niveau = 'Inscrit'`. Les deux conditions sont écrites une fois : `EtablissementsRcs.DeLEtablissement`, `DeLInscrit`.
+- **L'origine de son fonds** : `rcs.OrigineFonds` par `IdEtablissement`, `IdActivite IS NULL` (une branche a la sienne), et la nature.
+- **Le non-inscrit d'un établissement** est un dossier : `IdDossier`. Son ancien numéro mène à lui par `rcs.Dossier.NumeroNonInscrit`.
+- **Écrire** : l'établissement d'abord, puis son activité (`EtablissementsRcs.AjouterActiviteAsync`).
+- **Un établissement recopié** (un siège transféré, une enseigne changée) emporte son activité, l'origine de son fonds et son nom de domaine en lignes à lui, comme RIG v2.
+
+### Ce que la mesure de RIG_DEV entier a décidé
+
+| Mesuré (lecture seule, 24/12/2026) | Décidé |
+|---|---|
+| 38 485 établissements d'un non-inscrit, 6 de personne | Les premiers visent leur dossier ; les 6 sont écartés, avec leur raison |
+| 2 450 activités, 97 mutations et 15 locations ne sont à rien ; 2 788 personnes liées à aucun dossier | Écartées, avec leur raison (`imp.Correspondance`) ; elles restent en archive |
+| 2 activités pointées par deux établissements | Chacun a la sienne |
+| 46 mutations au prix de -1 | Reprises telles quelles : le Kbis et la fiche les ignorent, comme RIG v2 |
+| `BRACT_ID_ACTVT` (l'activité d'une branche) n'est jamais rempli | La branche est l'activité |
+
+### Trois différences à connaître
+
+- **Un code hors liste est refusé en clair.** Un code NAF, une nature d'activité ou un greffe absent de sa liste : la base le refuse, donc l'écran le dit en rouge.
+- **Une diligence dont l'action a ouvert ou fermé un établissement, ou inscrit un dirigeant ou un nom de domaine, ne se supprime plus** : RIG v2 laissait la ligne sans son action.
+- **Écarts avec `modele-cible.md` § 4.2.** Une condition d'exercice vise son établissement, et la branche seulement si c'est elle : les 9 de RIG_DEV sont dites d'un lieu. Une activité garde
+  « permanente », « foraine » et ses codes NAF et APE : la fiche les montre. Le journal d'annonces reste un code en texte jusqu'au lot 24.

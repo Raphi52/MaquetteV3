@@ -30,7 +30,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //   - CONSTRUIRE (:296-442) : par paquets de 100 flux, un zip Extelia (le XML technique, puis par flux son bordereau et son PDF, page de
 //     garde otee) ; ENVOYER (:444-455) : CFT.
 // La V3 fait les deux premieres etapes depuis la base V3 du greffe (rcs.ActeDepose, rcs.Depot, rcs.Action, rcs.Dossier,
-// rcs.InscritMoral, rcs.InscritPhysique, ref.Civilite, v2.ETABLISSEMENT, rcs.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
+// rcs.InscritMoral, rcs.InscritPhysique, ref.Civilite, rcs.Etablissement, rcs.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
 // edi.NumTransmission : Base\migrations\EDI-067_inpi-depots.sql). Elle n'ENVOIE rien : le zip est depose dans Echanges:DossierSortie.
 // La V3 conserve la référence DEPOT, mais attend la construction complète avant d'inscrire la transmission.
 // NON REPRIS : les inscriptions (INPI_SUPDOUBLE_IMR), l'historique (INPI_SUPDOUBLE_HISTO), le RCSI et les retours de
@@ -464,8 +464,8 @@ public static class DepotsInpi
         if (acte.TypeRcs != "AC" && estPm && type1)
         {
             var siege = await EtablissementAsync(baseGreffe, """
-                SELECT TOP (1) ETBLS_ID_ADRBS, ETBLS_CODE_GREFFE, CASE WHEN ETBLS_ID_ADRBS IS NULL THEN 0 ELSE 1 END FROM v2.ETABLISSEMENT
-                WHERE ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND ETBLS_SUPPRIME = 0 AND ETBLS_ID_DSRCS = @d;
+                SELECT TOP (1) IdAdresse AS IdAdresse, CodeGreffe AS CodeGreffe, CASE WHEN IdAdresse IS NULL THEN 0 ELSE 1 END FROM rcs.Etablissement
+                WHERE TypeAdresse IN ('SPM', 'HRM') AND EstSupprime = 0 AND IdDossier = @d;
                 """, acte.IdDossier, ct);
             // InscritPM.IsSiegeEtranger (InscritPM.cs:124-136) : forme juridique « 1 » (toujours), ou « 2 » et le siege hors de France ou au greffe 9999.
             var etranger = fjConnue && (siegeEtranger == "1" || (siegeEtranger == "2" && siege is not null
@@ -489,13 +489,13 @@ public static class DepotsInpi
         return trouve;
     }
 
-    /// <summary>_LoadEtablissementPremierEtblsRessort (DossierRCS.cs:934-950), sa requete telle quelle sur v2.ETABLISSEMENT et ref.InformationGreffe.</summary>
+    /// <summary>_LoadEtablissementPremierEtblsRessort (DossierRCS.cs:934-950), sa requete telle quelle sur rcs.Etablissement et ref.InformationGreffe.</summary>
     private static Task<(int? IdAdresse, string? CodeGreffe)?> PremierEtablissementRessortAsync(SqlConnection baseGreffe, int idDossier, CancellationToken ct)
         => EtablissementAsync(baseGreffe, """
-            SELECT TOP 1 ETBLS_ID_ADRBS, ETBLS_CODE_GREFFE FROM v2.ETABLISSEMENT WHERE ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM')
-            AND ETBLS_SUPPRIME = 0 AND (ETBLS_CODE_GREFFE IS NULL OR ETBLS_CODE_GREFFE = (SELECT CodeGreffePourAdresse FROM ref.InformationGreffe))
-            AND ETBLS_ID_DSRCS = @d
-            ORDER BY CASE WHEN ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN ETBLS_TYPE_ADRESSE = 'EC' THEN 2 ELSE 3 END, ETBLS_NUM_ORDRE;
+            SELECT TOP 1 IdAdresse AS IdAdresse, CodeGreffe AS CodeGreffe FROM rcs.Etablissement WHERE TypeAdresse IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM')
+            AND EstSupprime = 0 AND (CodeGreffe IS NULL OR CodeGreffe = (SELECT CodeGreffePourAdresse FROM ref.InformationGreffe))
+            AND IdDossier = @d
+            ORDER BY CASE WHEN TypeAdresse IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN TypeAdresse = 'EC' THEN 2 ELSE 3 END, Ordre;
             """, idDossier, ct);
 
     /// <summary>AdresseBase.isEtrangere (AdresseBase.cs:842-846) : un pays connu autre que la France (le pays vide est la France).</summary>

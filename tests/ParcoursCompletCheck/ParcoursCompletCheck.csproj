@@ -18,7 +18,6 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="Sondes/*.cs" />
-    <Compile Include="../Communs/FichesRechercheRequi.cs" />
     <!-- L'analyseur des jeux .gestes / .recherches, le meme que celui du banc qui les joue tous. -->
     <Compile Include="../EcransGeneresBaseCheck/Blocs.cs" Link="Blocs.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />

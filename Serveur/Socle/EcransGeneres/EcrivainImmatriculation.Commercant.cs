@@ -45,8 +45,8 @@ internal sealed partial class EcrivainImmatriculation
     ///     2, micro-entrepreneur, état 1, VAX 0101, première immatriculation) ;
     ///   - l'INSCRIT PP (rcs.DossierPhysique et son identité : identité, nom d'usage -- le patronyme sans autre --, prénom d'usage -- le premier --, sans nom commercial,
     ///     naissance, pays et nationalité, au domicile ; ni conjoint collaborateur, ni tutelle, ni curatelle) ;
-    ///   - l'activité du dossier (v2.ACTIVITE : le NAF seul, l'activité déclarée vide -- 807 sur 807 --, non permanente) et celle de
-    ///     l'établissement (l'activité déclarée et son NAF) ; l'établissement principal EPP (v2.ETABLISSEMENT : rang 1, début, origine C,
+    ///   - l'activité du dossier (rcs.Activite : le NAF seul, l'activité déclarée vide -- 807 sur 807 --, non permanente) et celle de
+    ///     l'établissement (l'activité déclarée et son NAF) ; l'établissement principal EPP (rcs.Etablissement : rang 1, début, origine C,
     ///     exploitation D, NIC, catégorie EP, état CFE O, permanent, commercial, enseigne, nom commercial, greffe) ;
     ///   - l'ACTION A1_C (sans dépôt), son inscription I (envoi INPI), son évènement ICRE « Immatriculation d'une personne physique (création) du
     ///     <début> » ou IRCRE « Reprise de l'activité non salariée du <début> » (objet du dépôt), sa mention ICRE ou IRCRE (non diffusable, numéro
@@ -298,6 +298,7 @@ internal sealed partial class EcrivainImmatriculation
             var debut = LireDate(EtapeEtablissement, ChampDebut, true);
             var activite = Requis(EtapeActivite, ChampActivite);
             var naf = NulSiVide(S(EtapeActivite, ChampNaf).ToUpperInvariant());
+            if (await EtablissementsRcs.NafInconnuAsync(geste, naf, ct) is { } nafInconnu) Rouge(EtapeActivite, ChampNaf, nafInconnu);
             var statutLocal = CodeDeListe(S(EtapeEtablissement, ChampStatutLocal), CodesStatutLocal, "un statut du local", out var refusStatut);
             if (refusStatut is not null) Rouge(EtapeEtablissement, ChampStatutLocal, refusStatut);
             var observations = await LireObservationsAsync(geste, EtapeActivite, S(EtapeActivite, ChampObservations), erreurs, ct);
@@ -323,6 +324,7 @@ internal sealed partial class EcrivainImmatriculation
                 greffeOrigine = Requis(EtapeTransfert, ChampGreffeOrigine);
                 if (greffeOrigine.Length > 0 && !(greffeOrigine.Length == 4 && greffeOrigine.All(char.IsAsciiDigit)))
                     Rouge(EtapeTransfert, ChampGreffeOrigine, $"Le code greffe « {greffeOrigine} » doit compter quatre chiffres.");
+                else if (await EtablissementsRcs.GreffeInconnuAsync(geste, greffeOrigine, ct) is { } greffeInconnu) Rouge(EtapeTransfert, ChampGreffeOrigine, greffeInconnu);
                 immatOrigine = LireDate(EtapeTransfert, ChampImmatOrigine, true);
                 if (immatOrigine > jour) Rouge(EtapeTransfert, ChampImmatOrigine, "La date d'immatriculation hors ressort doit être antérieure ou égale à la date du jour.");
                 effet = LireDate(EtapeTransfert, ChampEffetTransfert, true);
@@ -472,16 +474,14 @@ internal sealed partial class EcrivainImmatriculation
             await PersonnesRcs.InscrireAsync(geste, "rcs.DossierPhysique", idDossier, new Dictionary<string, object?> { ["IdAdresseDomicile"] = domicile, ["EstCessationDeces"] = false }, ct);
 
             // Les activités : celle du dossier (le NAF seul) et celle de l'établissement (l'activité déclarée).
-            var colActivite = await EditionsV2.ColonnesAsync(geste, "v2.ACTIVITE", ct);
-            Dictionary<string, object?> Activite(int? dossier) => new()
+            Dictionary<string, object?> Activite(bool deLInscrit) => new()
             {
-                ["ACTVT_ID_DSRCS"] = dossier, ["ACTVT_ACTIVITE_DECLAREE"] = dossier is null || AgentCommercial ? activite : null, ["ACTVT_NATURE_ACTIVITES"] = dossier is null ? nature : null, ["ACTVT_CODE_NAF"] = naf,
-                ["ACTVT_ACTIVITE_AMBULANTE"] = dossier is null && Coche(S(EtapeActivite, ChampAmbulante)), ["ACTVT_ACTIVITE_FORAINE"] = false, ["ACTVT_ACTIVITE_REGLEMENTEE"] = false, ["ACTVT_ETAT_INFO"] = "1",
-                ["ACTVT_PERMANENTE"] = false, ["ACTVT_SAISONNIERE"] = false,
+                ["ActiviteDeclaree"] = !deLInscrit || AgentCommercial ? activite : null, ["NatureActivite"] = deLInscrit ? null : nature, ["CodeNaf"] = naf,
+                ["EstAmbulante"] = !deLInscrit && Coche(S(EtapeActivite, ChampAmbulante)), ["EstForaine"] = false, ["EstReglementee"] = false,
+                ["EstPermanente"] = false, ["EstSaisonniere"] = false,
             };
             // Un transfert et une EIRL n'ont que l'activité de l'établissement (70 A1_T sur 70) ; celle d'un agent commercial porte son texte (429 sur 429).
-            if (!transfert && !eirl) await geste.InsererAsync("v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(colActivite, Activite(idDossier)), ct);
-            var idActiviteEtab = await geste.InsererAsync("v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(colActivite, Activite(null)), ct);
+            if (!transfert && !eirl) await EtablissementsRcs.AjouterActiviteAsync(geste, idDossier, null, Activite(deLInscrit: true), ct);
 
             // L'action A1_C (sans dépôt), son inscription I, son évènement et sa mention.
             var idInscription = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.InscriptionRegistre", ct),
@@ -550,28 +550,29 @@ internal sealed partial class EcrivainImmatriculation
 
             // L'établissement principal EPP (rang 1, création, exploitation directe, catégorie EP, état CFE O) ; le NIC saisi ou repris, sans valeur d'office.
             var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
-            await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct), new Dictionary<string, object?>
+            var idEtablissement = await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
             {
-                ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = adresseEtablissement, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_NUM_ORDRE"] = 1,
-                ["ETBLS_TYPE_ADRESSE"] = AgentCommercial ? "APA" : "EPP", ["ETBLS_ACTIVITE_IDEM"] = false, ["ETBLS_NIC"] = nic, ["ETBLS_STATUT_LOCAL"] = statutLocal,
-                ["ETBLS_DOMICILIATAIRE"] = domiciliataire, ["ETBLS_SIREN_DOMICI"] = sirenDomiciliataire, ["ETBLS_CODE_GREFFE_2"] = domiciliataire is null ? null : greffe, ["ETBLS_DATE_DOMICILIATION"] = domiciliation, ["ETBLS_ETAT_INFO"] = "1", ["ETBLS_ADRESSE_IDEM"] = false,
-                ["ETBLS_COMMERCIAL"] = !AgentCommercial, ["ETBLS_SUPPRIME"] = false, ["ETBLS_CODE_GREFFE"] = greffe, ["ETBLS_ETAT_ETBLS_CFE"] = transfert ? null : "O",
-                ["ETBLS_CATEGORIE_ETBLS_CFE"] = "EP", ["ETBLS_PERMANENT"] = true, ["ETBLS_ID_ACTVT"] = idActiviteEtab, ["ETBLS_DATE_DEBUT"] = debut,
+                ["IdDossier"] = idDossier, ["IdAdresse"] = adresseEtablissement, ["IdActionOuverture"] = idAction, ["Ordre"] = 1,
+                ["TypeAdresse"] = AgentCommercial ? "APA" : "EPP", ["EstActiviteIdentique"] = false, ["Nic"] = nic, ["StatutLocal"] = statutLocal,
+                ["Domiciliataire"] = domiciliataire, ["SirenDomiciliataire"] = sirenDomiciliataire, ["GreffeDomiciliataire"] = domiciliataire is null ? null : greffe, ["DateDomiciliation"] = domiciliation, ["EstAdresseIdentique"] = false,
+                ["EstCommercial"] = !AgentCommercial, ["EstSupprime"] = false, ["CodeGreffe"] = greffe, ["Etat"] = transfert ? null : "O",
+                ["Categorie"] = "EP", ["DateDebut"] = debut,
                 // Un agent commercial n'a ni fonds ni mode d'exploitation (76 des 100 IAC de 2026).
-                ["ETBLS_ORIGINE_FONDS"] = AgentCommercial ? null : "C", ["ETBLS_MODE_EXPLOITATION"] = AgentCommercial ? null : "D", ["ETBLS_ENSEIGNE"] = NulSiVide(S(EtapeEtablissement, ChampEnseigne)),
-                ["ETBLS_NOM_COMMERCIAL"] = nomCommercial,
-            }), ct);
+                ["OrigineFonds"] = AgentCommercial ? null : "C", ["ModeExploitation"] = AgentCommercial ? null : "D", ["Enseigne"] = NulSiVide(S(EtapeEtablissement, ChampEnseigne)),
+                ["NomCommercial"] = nomCommercial,
+            }, ct);
+            await EtablissementsRcs.AjouterActiviteAsync(geste, idDossier, idEtablissement, Activite(deLInscrit: false), ct);
 
             // L'ancien établissement d'un transfert (AEPP 523342 de RIG_DEV) : au greffe d'origine, clos par l'action, rang 100001.
             if (transfert)
-                await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct), new Dictionary<string, object?>
+                await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
                 {
-                    ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = await AdresseAsync(geste, "", "", voieAncien, "", cpAncien, communeAncien, ct),
-                    ["ETBLS_ID_ACTRC_FIN"] = idAction, ["ETBLS_NUM_ORDRE"] = 100001, ["ETBLS_TYPE_ADRESSE"] = "AEPP", ["ETBLS_ACTIVITE_IDEM"] = false,
-                    ["ETBLS_ETAT_INFO"] = "1", ["ETBLS_SUPPRIM_DATE_FIN"] = geste.Maintenant, ["ETBLS_ADRESSE_IDEM"] = false, ["ETBLS_COMMERCIAL"] = true,
-                    ["ETBLS_SUPPRIME"] = true, ["ETBLS_CODE_GREFFE"] = greffeOrigine, ["ETBLS_DESTINATION_ETBLS_CFE"] = "F", ["ETBLS_ETAT_ETBLS_CFE"] = "T",
-                    ["ETBLS_CATEGORIE_ETBLS_CFE"] = "EP", ["ETBLS_PERMANENT"] = true, ["ETBLS_NIC"] = ancienNic, ["ETBLS_GREFFE_HR_RESTE_ACT_NON"] = true, // 59 AEPP sur 66.
-                }), ct);
+                    ["IdDossier"] = idDossier, ["IdAdresse"] = await AdresseAsync(geste, "", "", voieAncien, "", cpAncien, communeAncien, ct),
+                    ["IdActionFermeture"] = idAction, ["Ordre"] = 100001, ["TypeAdresse"] = "AEPP", ["EstActiviteIdentique"] = false,
+                    ["DateFin"] = geste.Maintenant, ["EstAdresseIdentique"] = false, ["EstCommercial"] = true,
+                    ["EstSupprime"] = true, ["CodeGreffe"] = greffeOrigine, ["Destination"] = "F", ["Etat"] = "T",
+                    ["Categorie"] = "EP", ["Nic"] = ancienNic, ["CesseActivite"] = true, // 59 AEPP sur 66.
+                }, ct);
 
             // Le casier judiciaire du commerçant (RCJU : état 1 « à envoyer », motif IRC, comme la demande 7028686 de RIG_DEV).
             var colCasier = await EditionsV2.ColonnesAsync(geste, "v2.CASIER_JUDICIAIRE", ct);

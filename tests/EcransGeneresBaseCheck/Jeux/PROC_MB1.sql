@@ -31,16 +31,12 @@
 -- de RIG_DEV (lot44-bodacc6.txt, R2 et R3 : aucune autre valeur).
 
 -- ---------------------------------------------------------------- LES COLONNES (types de RIG_DEV)
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_SUPPRIM_DATE_FIN') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_SUPPRIM_DATE_FIN datetime NULL;
 IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_DESCRIPTIF') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_DESCRIPTIF varchar(max) NULL;
 IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_MONTANT') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_MONTANT money NULL;
 IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_MONNAIE') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_MONNAIE varchar(3) NULL;
 IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_ID_ADRBS_SP') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_ID_ADRBS_SP int NULL;
 -- Lot 44 : le dirigeant modifie (DOMID « M », changement de fonction « F » / « Z »), l'etablissement ferme par une cessation, l'inscrit PM
 -- dissous, la mention diffusable selon son code (CODE_MENTION), les journaux d'annonces legales (types de RIG_DEV).
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_ID_ACTRC_FIN') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_ID_ACTRC_FIN int NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_ETAT_ETBLS_CFE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_ETAT_ETBLS_CFE varchar(5) NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_DESTINATION_ETBLS_CFE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_DESTINATION_ETBLS_CFE varchar(5) NULL;
 -- DENO : l'ancienne dénomination de l'inscrit PM (INSCRIT_PM.AncienneDenomination, varchar(max) dans RIG_DEV).
 IF OBJECT_ID(N'v2.JOURNAL_ANNONCES') IS NULL
     CREATE TABLE v2.JOURNAL_ANNONCES (R_JOURNALANN_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_JOURNALANN_LIBELLE_ECRAN varchar(35) NOT NULL);
@@ -182,14 +178,11 @@ INSERT INTO jeu.Capital (IdInscrit, MonnaieCapital, MontantCapital, EstCapitalVa
 SELECT pm.IdInscrit, ''EUR'', 5000, 0 FROM rcs.InscritMoral AS pm WHERE pm.IdDossier = 3200901;
 
 -- Le siege et l''etablissement principal (NIC 00011, l''activite 3201001 de l''etablissement).
-INSERT INTO v2.ACTIVITE (ACTVT_ID_ACTVT, ACTVT_ID_DSRCS, ACTVT_ACTIVITE_DECLAREE, ACTVT_CODE_NAF, ACTVT_ETAT_INFO, ACTVT_PERMANENTE)
-VALUES (3201001, NULL, ''Commerce de gros de fournitures'', ''4690Z'', ''1'', 1);
-INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_NUM_ORDRE, ETBLS_NIC, ETBLS_ID_ACTVT) VALUES
-    (3201001, 3201501, 3201001, ''SPM'', 0, 1, ''00011'', NULL), (3201002, 3201501, 3201001, ''EPM'', 0, 1, ''00011'', 3201001);
-INSERT INTO v2.ACTIVITE (ACTVT_ID_ACTVT, ACTVT_ID_DSRCS, ACTVT_ACTIVITE_DECLAREE, ACTVT_CODE_NAF, ACTVT_ETAT_INFO, ACTVT_PERMANENTE)
-VALUES (3200901, NULL, ''Nettoyage courant des batiments'', ''8121Z'', ''1'', 1);
-INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_NUM_ORDRE, ETBLS_NIC, ETBLS_ID_ACTVT) VALUES
-    (3200901, 3201503, 3200901, ''SPM'', 0, 1, ''00019'', NULL), (3200902, 3201503, 3200901, ''EPM'', 0, 1, ''00019'', 3200901);
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime, Ordre, Nic) VALUES
+    (3201001, 3201501, 3201001, ''SPM'', 0, 1, ''00011''), (3201002, 3201501, 3201001, ''EPM'', 0, 1, ''00011''),
+    (3200901, 3201503, 3200901, ''SPM'', 0, 1, ''00019''), (3200902, 3201503, 3200901, ''EPM'', 0, 1, ''00019'');
+INSERT INTO jeu.Activite (Id, IdEtablissement, ActiviteDeclaree, CodeNaf, EstPermanente) VALUES
+    (3201001, 3201002, ''Commerce de gros de fournitures'', ''4690Z'', 1), (3200901, 3200902, ''Nettoyage courant des batiments'', ''8121Z'', 1);
 
 -- Les dirigeants : PRPM MARTIN Paul (rang 1) et DG DURAND Julie (rang 2).
 INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, Fonction, IdAdresse, NumeroInfogreffe) VALUES
@@ -231,9 +224,9 @@ INSERT INTO jeu.InscritMoral (IdDossier, Denomination, FormeJuridique, Publicati
     (3200921, ''MB1 EPSILON UNIPERSONNELLE'', ''SARL'', 6), (3200931, ''MB1 ZETA NON PUBLIEE'', ''SAS'', 0);
 INSERT INTO jeu.Capital (IdInscrit, MonnaieCapital, MontantCapital, EstCapitalVariable)
 SELECT pm.IdInscrit, ''EUR'', 1000, 0 FROM rcs.InscritMoral AS pm WHERE pm.IdDossier IN (3200921, 3200931);
-INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_NUM_ORDRE, ETBLS_NIC, ETBLS_ID_ACTVT) VALUES
-    (3200921, 3201505, 3200921, ''SPM'', 0, 1, ''00013'', NULL), (3200922, 3201505, 3200921, ''EPM'', 0, 1, ''00013'', NULL),
-    (3200931, 3201505, 3200931, ''SPM'', 0, 1, ''00017'', NULL), (3200932, 3201505, 3200931, ''EPM'', 0, 1, ''00017'', NULL);
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime, Ordre, Nic) VALUES
+    (3200921, 3201505, 3200921, ''SPM'', 0, 1, ''00013''), (3200922, 3201505, 3200921, ''EPM'', 0, 1, ''00013''),
+    (3200931, 3201505, 3200931, ''SPM'', 0, 1, ''00017''), (3200932, 3201505, 3200931, ''EPM'', 0, 1, ''00017'');
 
 -- Les actions d''arrivee des demandes du guichet unique (numeros RA1 « 2026003201 », « 2026003202 »).
 SET IDENTITY_INSERT rcs.Action ON;
@@ -308,12 +301,11 @@ VALUES (3200914, 'D2632000914', NULL, 'A', 'MD1', DATEADD(day, -1, @aujourdhui),
 
 -- LOT 1 du plan-30d57fd7 (23/12/2026) : l'objet social, l'exercice, l'associe unique, l'etablissement modifie et la seconde action des beneficiaires. La demande D2632000915 (guichet) du
 -- dossier 3200921 « MB1 EPSILON UNIPERSONNELLE » (Apres, en dernier) ; son activite, celle du dossier ; les evenements comme dans RIG_DEV (objet du depot, sans rubrique BODACC).
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_NOM_COMMERCIAL') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_NOM_COMMERCIAL varchar(255) NULL;
 EXEC sp_executesql N'
 UPDATE rcs.DossierMorale SET ClotureStatutaire = ''3112'', EstAssocieUnique = 0 WHERE IdDossier = 3200921;
-INSERT INTO v2.ACTIVITE (ACTVT_ID_ACTVT, ACTVT_ID_DSRCS, ACTVT_ACTIVITE_DECLAREE, ACTVT_ETAT_INFO, ACTVT_PERMANENTE) VALUES
-    (3200921, 3200921, N''Vente de lampes'', ''1'', 1), (3200922, NULL, N''Vente de lampes'', ''1'', 1);
-UPDATE v2.ETABLISSEMENT SET ETBLS_ID_ACTVT = 3200922, ETBLS_NOM_COMMERCIAL = ''EPSI'' WHERE ETBLS_ID_ETBLS = 3200922;
+INSERT INTO jeu.Activite (Id, IdDossier, IdEtablissement, ActiviteDeclaree, EstPermanente) VALUES
+    (3200921, 3200921, NULL, N''Vente de lampes'', 1), (3200922, 3200921, 3200922, N''Vente de lampes'', 1);
+UPDATE rcs.Etablissement SET NomCommercial = ''EPSI'' WHERE Id = 3200922;
 INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi, EstObjetDepot, LibelleDeveloppe, TypesRcs)
 SELECT v.c, NULL, ''1'', ''1'', 1, v.l, ''B1;C1;D1'' FROM (VALUES (''MACTM'', N''Modification de l''''objet social''), (''EXER'', N''Changement de la date de cloture''), (''RLUNI'', N''Societe devenue unipersonnelle''),
     (''NOCOM'', N''Nom commercial''), (''FETS'', N''Fermeture d''''etablissement secondaire''), (''FORM'', N''Changement de forme juridique''), (''MBE'', N''Beneficiaires effectifs'')) AS v (c, l)

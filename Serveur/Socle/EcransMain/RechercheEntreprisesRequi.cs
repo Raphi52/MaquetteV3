@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
 using static RigV3.Serveur.Socle.EcransMain.LectureDemandes;
 
@@ -97,20 +98,20 @@ public static class RechercheEntreprisesRequi
              + string.Join(" OR ", colonnes.Select(c => Mot(Colle(Propre($"ISNULL({c}, '')"))))) + " THEN 1 ELSE 0 END = 1";
     }
 
-    /// <summary>Une fiche cherchée : les dossiers ou les non-inscrits, la colonne qui les désigne dans la table des établissements, et leur numéro d'après leur dossier « o ».</summary>
-    private sealed record Fiche(string Source, string Adresse, string Colonne, string Numero, string Genre, string NomsPropres);
+    /// <summary>Une fiche cherchée : les dossiers ou les non-inscrits « s », leur dossier, et leur numéro d'après leur dossier « o ».</summary>
+    private sealed record Fiche(string Source, string Adresse, string Dossier, string Numero, string Genre, string NomsPropres);
 
     /// <summary>Les dossiers du registre : rcs.Dossier porte aussi les non-inscrits.</summary>
     private const string FicheDossier = "(SELECT * FROM rcs.Dossier WHERE Genre = 'Rcs')";
 
-    private static Fiche Dossiers(RechercheEntreprises r) => new(FicheDossier, "e.IdAdresse", "ID_DSRCS", "o.Id", "Rcs", $"""
+    private static Fiche Dossiers(RechercheEntreprises r) => new(FicheDossier, "e.IdAdresse", "s.Id", "o.Id", "Rcs", $"""
         UNION ALL SELECT p.IdDossier, m.Rang FROM rcs.InscritMoral AS p JOIN mots AS m ON m.Famille = 'N'
                   AND {Porte(r, "p.Denomination", "p.DenominationAbregee", "p.Sigle", "p.Enseigne", "p.NomCommercial")}
         UNION ALL SELECT p.IdDossier, m.Rang FROM rcs.InscritPhysique AS p JOIN mots AS m ON 1 = 1
                   AND {Porte(r, "p.Patronyme", "p.NomUsage", "p.Prenom", "p.Prenoms")}
         """);
 
-    private static Fiche NonInscrits(RechercheEntreprises r) => new(LectureEntreprisesRequi.FicheNonInscrit, "s.IdAdresse", "ID_NINSC", "o.NumeroNonInscrit", "NonInscrit", $"""
+    private static Fiche NonInscrits(RechercheEntreprises r) => new(LectureEntreprisesRequi.FicheNonInscrit, "s.IdAdresse", "s.IdDossier", "o.NumeroNonInscrit", "NonInscrit", $"""
         UNION ALL SELECT p.Id, m.Rang FROM rcs.NonInscrit AS p JOIN mots AS m ON m.Famille = 'N'
                   AND {Porte(r, "p.Denomination", "p.Sigle", "p.Enseigne", "p.NomUsage", "p.Patronyme", "p.Prenoms")}
         """);
@@ -122,7 +123,7 @@ public static class RechercheEntreprisesRequi
             SELECT s.Id, m.Rang FROM {f.Source} AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite JOIN mots AS m ON m.Famille = 'N'
                    AND {Porte(r, "e.Denomination", "e.Patronyme", "e.Prenom", "e.NomUsage", "e.Sigle", "e.ComplementDenomination")}
             {f.NomsPropres}
-            UNION ALL SELECT t.ETBLS_{f.Colonne}, m.Rang FROM v2.ETABLISSEMENT AS t JOIN mots AS m ON m.Famille = 'N' AND {Porte(r, "t.ETBLS_ENSEIGNE", "t.ETBLS_NOM_COMMERCIAL")}
+            UNION ALL SELECT {f.Numero}, m.Rang FROM rcs.Etablissement AS t JOIN rcs.Dossier AS o ON o.Id = t.IdDossier AND o.Genre = '{f.Genre}' JOIN mots AS m ON m.Famille = 'N' AND {Porte(r, "t.Enseigne", "t.NomCommercial")}
             UNION ALL SELECT {f.Numero}, m.Rang FROM rcs.DirigeantNomme AS g JOIN rcs.Dossier AS o ON o.Id = g.IdDossier AND o.Genre = '{f.Genre}' JOIN mots AS m ON m.Famille = 'D' AND g.EstPhysique = 1
                    AND {Porte(r, "g.Patronyme", "g.Prenoms", "g.NomUsage", "g.Prenom", "g.Pseudonyme", "g.Surnom")}
             UNION ALL SELECT {f.Numero}, m.Rang FROM rcs.DirigeantNomme AS g JOIN rcs.Dossier AS o ON o.Id = g.IdDossier AND o.Genre = '{f.Genre}' JOIN mots AS m ON g.EstPhysique = 0
@@ -181,9 +182,9 @@ public static class RechercheEntreprisesRequi
             var lieu = Lieu("ae");
             if (lieu.Length > 0 || T(r.Activite).Length > 0)
             {
-                var activite = T(r.Activite).Length == 0 ? "" : "LEFT JOIN v2.ACTIVITE AS ac ON ac.ACTVT_ID_ACTVT = t.ETBLS_ID_ACTVT ";
-                var surPlace = $"EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS t LEFT JOIN rcs.Adresse AS ae ON ae.Id = t.ETBLS_ID_ADRBS {activite}WHERE t.ETBLS_{f.Colonne} = s.Id AND t.ETBLS_SUPPRIME = 0"
-                    + (lieu.Length > 0 ? " AND " + lieu : "") + (activite.Length > 0 ? " AND ac.ACTVT_ACTIVITE_DECLAREE COLLATE SQL_Latin1_General_CP1_CI_AI LIKE '%' + @activite + '%'" : "") + ")";
+                var activite = T(r.Activite).Length == 0 ? "" : $"LEFT JOIN rcs.Activite AS ac ON {EtablissementsRcs.DeLEtablissement("ac", "t")} ";
+                var surPlace = $"EXISTS (SELECT 1 FROM rcs.Etablissement AS t LEFT JOIN rcs.Adresse AS ae ON ae.Id = t.IdAdresse {activite}WHERE t.IdDossier = {f.Dossier} AND t.EstSupprime = 0"
+                    + (lieu.Length > 0 ? " AND " + lieu : "") + (activite.Length > 0 ? " AND ac.ActiviteDeclaree COLLATE SQL_Latin1_General_CP1_CI_AI LIKE '%' + @activite + '%'" : "") + ")";
                 conditions.Add(activite.Length > 0 ? surPlace : $"({surPlace} OR ({Lieu("a")}))");
             }
             return $"""
@@ -234,15 +235,15 @@ public static class RechercheEntreprisesRequi
         var lues = new List<(bool, int, int, string)>();
         foreach (var sorte in fiches.GroupBy(f => f.NonInscrit, f => f.Id))
         {
-            var (source, adresse, colonne) = sorte.Key ? (LectureEntreprisesRequi.FicheNonInscrit, "s.IdAdresse", "ID_NINSC") : (FicheDossier, "e.IdAdresse", "ID_DSRCS");
+            var (source, adresse, dossier) = sorte.Key ? (LectureEntreprisesRequi.FicheNonInscrit, "s.IdAdresse", "s.IdDossier") : (FicheDossier, "e.IdAdresse", "s.Id");
             await using var r = await LectureV2.LireAsync(cn, $"""
-                WITH f AS (SELECT s.Id, s.IdIdentite, {adresse} AS Principale FROM {source} AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+                WITH f AS (SELECT s.Id, {dossier} AS Dossier, s.IdIdentite, {adresse} AS Principale FROM {source} AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
                            WHERE s.Id IN (SELECT CAST(j.value AS int) FROM OPENJSON(@ids) AS j)),
-                     t AS (SELECT f.Id, x.ETBLS_ID_ADRBS AS Adresse, CONCAT(CASE WHEN x.ETBLS_SUPPRIME = 1 THEN 'Supprimé : ' END, COALESCE(NULLIF(c.LibelleEdition, ''), c.Libelle, x.ETBLS_TYPE_ADRESSE)) AS Type,
-                                  ROW_NUMBER() OVER (PARTITION BY f.Id, x.ETBLS_ID_ADRBS ORDER BY x.ETBLS_SUPPRIME, x.ETBLS_NUM_ORDRE) AS Rang, ISNULL(x.ETBLS_NUM_ORDRE, 0) AS Ordre
-                           FROM f JOIN v2.ETABLISSEMENT AS x ON x.ETBLS_{colonne} = f.Id LEFT JOIN ref.TypeAdresse AS c ON c.Code = x.ETBLS_TYPE_ADRESSE
-                           WHERE x.ETBLS_ID_ADRBS IS NOT NULL AND x.ETBLS_ID_ADRBS <> ISNULL(f.Principale, 0) AND (@supprimes = 1 OR x.ETBLS_SUPPRIME = 0)),
-                     b AS (SELECT DISTINCT f.Id, d.DBEND_ID_ADRBS AS Adresse FROM f JOIN v2.DEBITEUR_END AS d ON {EcransGeneres.PersonnesRcs.MemePersonne("d.DBEND_ID_RPRTR", "f.IdIdentite")}
+                     t AS (SELECT f.Id, x.IdAdresse AS Adresse, CONCAT(CASE WHEN x.EstSupprime = 1 THEN 'Supprimé : ' END, COALESCE(NULLIF(c.LibelleEdition, ''), c.Libelle, x.TypeAdresse)) AS Type,
+                                  ROW_NUMBER() OVER (PARTITION BY f.Id, x.IdAdresse ORDER BY x.EstSupprime, x.Ordre) AS Rang, ISNULL(x.Ordre, 0) AS Ordre
+                           FROM f JOIN rcs.Etablissement AS x ON x.IdDossier = f.Dossier LEFT JOIN ref.TypeAdresse AS c ON c.Code = x.TypeAdresse
+                           WHERE x.IdAdresse IS NOT NULL AND x.IdAdresse <> ISNULL(f.Principale, 0) AND (@supprimes = 1 OR x.EstSupprime = 0)),
+                     b AS (SELECT DISTINCT f.Id, d.DBEND_ID_ADRBS AS Adresse FROM f JOIN v2.DEBITEUR_END AS d ON {PersonnesRcs.MemePersonne("d.DBEND_ID_RPRTR", "f.IdIdentite")}
                            JOIN rec.Inscription AS i ON i.Id = d.DBEND_ID_INSCR LEFT JOIN v2.RADIATION_TOTALE AS r ON r.RDTTL_ID_INSCR = i.Id
                            WHERE d.DBEND_ID_ADRBS IS NOT NULL AND d.DBEND_ID_ADRBS <> ISNULL(f.Principale, 0) AND (i.DatePeremption >= GETDATE() OR i.DatePeremption IS NULL)
                              AND (r.RDTTL_ID_RDTTL IS NULL OR r.RDTTL_DATE_RADIATION > GETDATE()) AND i.DateDiffusion <= GETDATE()

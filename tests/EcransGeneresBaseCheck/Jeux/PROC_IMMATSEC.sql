@@ -17,14 +17,6 @@
 
 -- ---------------------------------------------------------------- LES TABLES (types de RIG_DEV, sys.columns de la copie de dev du 04/12/2026)
 -- Les colonnes d'établissement qu'une transformation lit et ferme (le siège hors ressort HRM devient AHRM, l'établissement EC au nouveau siège AEC).
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_NUM_ORDRE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_NUM_ORDRE int NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_TYPE_ADRESSE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_TYPE_ADRESSE varchar(5) NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_CATEGORIE_ETBLS_CFE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_CATEGORIE_ETBLS_CFE varchar(5) NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_ETAT_ETBLS_CFE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_ETAT_ETBLS_CFE varchar(1) NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_CODE_GREFFE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_CODE_GREFFE varchar(4) NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_SUPPRIM_DATE_FIN') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_SUPPRIM_DATE_FIN datetime NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_ID_ACTRC') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_ID_ACTRC int NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_ID_ACTRC_FIN') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_ID_ACTRC_FIN int NULL;
 -- Le rang des mentions du dossier (MNTOB_NUM_ORDRE) : celles d'une transformation suivent ; la règle de destinataire d'une édition (NOTIF_IG).
 IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_REGLE_DESTINATAIRE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_REGLE_DESTINATAIRE varchar(20) NULL;
 -- Le type BODACC d'un évènement pour un dossier B2 : la colonne que RIG v2 lit pour un B2 (ULT_GERBODIMR.cls:505), varchar(5) comme dans RIG_DEV.
@@ -80,13 +72,11 @@ INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImma
 SET IDENTITY_INSERT rcs.Dossier OFF;
 -- (ETABLISSEMENT est à identité sur la base du banc : ses identifiants sont posés sous IDENTITY_INSERT.)
 INSERT INTO jeu.InscritMoral (IdInscrit, IdDossier, FormeJuridique) VALUES (3404001, 3401010, ''SAS'');
-IF COLUMNPROPERTY(OBJECT_ID(N''v2.ETABLISSEMENT''), ''ETBLS_ID_ETBLS'', ''IsIdentity'') = 1 SET IDENTITY_INSERT v2.ETABLISSEMENT ON;
-INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_NUM_ORDRE, ETBLS_TYPE_ADRESSE, ETBLS_CATEGORIE_ETBLS_CFE,
-    ETBLS_ETAT_ETBLS_CFE, ETBLS_CODE_GREFFE, ETBLS_SUPPRIME) VALUES
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, Ordre, TypeAdresse, Categorie,
+    Etat, CodeGreffe, EstSupprime) VALUES
     (3404101, 3403502, 3401010, 1, ''HRM'', ''S'', NULL, ''7301'', 0),
     (3404102, 3403503, 3401010, 1, ''EC'', ''ES'', ''O'', ''9201'', 0),
     (3404103, 3403504, 3401010, 2, ''EC'', ''ES'', ''O'', ''9201'', 0);
-IF COLUMNPROPERTY(OBJECT_ID(N''v2.ETABLISSEMENT''), ''ETBLS_ID_ETBLS'', ''IsIdentity'') = 1 SET IDENTITY_INSERT v2.ETABLISSEMENT OFF;
 INSERT INTO rcs.Mention (IdDossier, TypeMention, EstDiffusable, Ordre) VALUES (3401010, ''ISCRB'', 0, 1);
 
 -- Les actions d''arrivée des demandes de l''INPI (sans dossier, état 1, comme l''action 1549749 de la B2 D2608300552 avant sa validation).

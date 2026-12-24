@@ -39,7 +39,7 @@ valeur: Débiteur › Prénoms = ODETTE
 valeur: Débiteur › SIREN =
 resultat: fait
 contient: nouvelle entreprise créée
-controle: SELECT CONCAT(n.MotifNonInscrit, '|', n.Patronyme, '|', e.ETBLS_TYPE_ADRESSE, '|', e.ETBLS_ID_ADRBS) FROM v2.EDI_IM_DEBITEUR AS d JOIN rcs.NonInscrit AS n ON n.IdIdentite = d.IMDEB_ID_RPRTR JOIN v2.ETABLISSEMENT AS e ON e.ETBLS_ID_NINSC = n.Id WHERE d.IMDEB_ID_IMINS = 1101103 => TRIN|BANCAL|NQ|1101502
+controle: SELECT CONCAT(n.MotifNonInscrit, '|', n.Patronyme, '|', e.TypeAdresse, '|', e.IdAdresse) FROM v2.EDI_IM_DEBITEUR AS d JOIN rcs.NonInscrit AS n ON n.IdIdentite = d.IMDEB_ID_RPRTR JOIN rcs.Etablissement AS e ON e.IdDossier = n.IdDossier WHERE d.IMDEB_ID_IMINS = 1101103 => TRIN|BANCAL|NQ|1101502
 ---
 # 4. La derniere, rejetee : le lot est « traité ».
 geste: Agir Enregistrer la décision

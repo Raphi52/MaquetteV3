@@ -99,8 +99,8 @@ internal static class ListeSurveillancesV2
                                 ISNULL(SUM(CASE WHEN f.EstRepresentantLegal = 1 AND d.IdAdresse IS NULL THEN 1 ELSE 0 END), 0) AS SansAdresse
                          FROM rcs.Dirigeant AS d LEFT JOIN rcs.FonctionDirigeant AS f ON f.Code = d.Fonction
                          WHERE d.IdDossier = s.Id AND d.EstSupprime = 0) AS dg
-            OUTER APPLY (SELECT TOP (1) 1 AS France FROM v2.ETABLISSEMENT AS t JOIN rcs.Adresse AS a ON a.Id = t.ETBLS_ID_ADRBS AND a.Pays = 'FRA'
-                         WHERE t.ETBLS_ID_DSRCS = s.Id AND t.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND t.ETBLS_SUPPRIME = 0) AS siege
+            OUTER APPLY (SELECT TOP (1) 1 AS France FROM rcs.Etablissement AS t JOIN rcs.Adresse AS a ON a.Id = t.IdAdresse AND a.Pays = 'FRA'
+                         WHERE t.IdDossier = s.Id AND t.TypeAdresse IN ('SPM', 'HRM') AND t.EstSupprime = 0) AS siege
             OUTER APPLY (SELECT TOP (1) ISNULL(p.PRCLL_NUM_PC, 'non ouverte') AS Numero FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_DSRCS = s.Id AND p.PRCLL_DATE_CLOTURE IS NULL ORDER BY p.PRCLL_ID_PRCLL) AS pc
             {(greffe ? """
             OUTER APPLY (SELECT COUNT(*) AS Nue FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_DSRCS = s.Id AND p.PRCLL_CODE_SOLUTION IS NULL AND p.PRCLL_CODE_CLOTURE IS NULL) AS pn

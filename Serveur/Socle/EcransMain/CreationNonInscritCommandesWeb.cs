@@ -38,7 +38,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     phrase des messages de création et de reprise (Libelles.resx:581-589, ActionsNonInscritRapprochement.MessageDeCreation :182-187) -- la
 ///     seconde (« « Sélectionner le NI » le retient… ») nomme un bouton que la V3 n'a pas : son écran retient seul le non-inscrit, et dit
 ///     après une création la phrase de NéoRIG qui suit ce bouton (Rapprochement_NonInscritSelectionne, Libelles.resx:590-592).
-/// OÙ LA V3 ÉCRIT : la demande, le non-inscrit et l'établissement dans v2.DEMANDE, rcs.Dossier (Genre « NonInscrit », et rcs.DossierMorale), v2.ETABLISSEMENT ; ADRESSE_BASE et
+/// OÙ LA V3 ÉCRIT : la demande, le non-inscrit et l'établissement dans v2.DEMANDE, rcs.Dossier (Genre « NonInscrit », et rcs.DossierMorale), rcs.Etablissement ; ADRESSE_BASE et
 /// ENTREPRISE sont, dans la base V3 du greffe, les fiches partagées rcs.Adresse et rcs.Identite (Base\migrations\REC-012_fiches-partagees.sql :
 /// pas d'autre table pour elles), que la garde d'écriture du socle admet (EcrivainEcran.cs, ExigerEcritureV2).
 /// ÉCARTS ASSUMÉS (nommés) : le numéro RGNI est donné DANS la transaction du geste (DistributeurNumeros, NUM-001) -- un refus ne le consomme
@@ -205,12 +205,12 @@ public static class CreationNonInscritCommandesWeb
             ["Genre"] = "NonInscrit", ["IdIdentite"] = entreprise, ["NumeroGestion"] = numero, ["Siren"] = nouveau.Siren, ["EstPrincipal"] = true, ["ModifieLe"] = geste.Maintenant,
         }, ct);
         await PersonnesRcs.InscrireAsync(geste, "rcs.DossierMorale", nonInscrit, [], ct);
-        // Par CreationV2.InsererAsync : les DEFAULT de RIG_DEV que la base V3 a perdus sont complétés ; ceux-ci sont donnés comme NéoRIG.
-        await CreationV2.InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", new Dictionary<string, object?>
+        // Ceux-ci sont donnés comme NéoRIG ; le reste prend le défaut de la table.
+        await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
         {
-            ["ETBLS_ID_NINSC"] = nonInscrit, ["ETBLS_ID_ADRBS"] = idAdresse, ["ETBLS_TYPE_ADRESSE"] = "NQ", ["ETBLS_NUM_ORDRE"] = 1,
-            ["ETBLS_ACTIVITE_IDEM"] = false, ["ETBLS_ETAT_INFO"] = "1", ["ETBLS_COMMERCIAL"] = false, ["ETBLS_SUPPRIME"] = false,
-            ["ETBLS_1ER_OUVERT_EN_FRANCE"] = false, ["ETBLS_AMBULANT"] = false, ["ETBLS_ATTENTE_PIECE"] = false,
+            ["IdDossier"] = nonInscrit, ["IdAdresse"] = idAdresse, ["TypeAdresse"] = "NQ", ["Ordre"] = 1,
+            ["EstActiviteIdentique"] = false, ["EstCommercial"] = false, ["EstSupprime"] = false,
+            ["EstPremierEnFrance"] = false, ["EstAmbulant"] = false, ["EstEnAttentePiece"] = false,
         }, ct);
 
         var cree = new NonInscritCree(nonInscrit, numero, Repris: false, nouveau.PersonneMoraleSupposee);

@@ -67,7 +67,9 @@ CREATE TABLE rcs.DestinationEtablissement (
     LibelleEdition nvarchar(200) NULL,
     LibelleDeveloppe nvarchar(1000) NULL,
     Ordre int NULL,
-    EstActif bit NOT NULL CONSTRAINT DF_DestinationEtablissement_EstActif DEFAULT 1
+    EstActif bit NOT NULL CONSTRAINT DF_DestinationEtablissement_EstActif DEFAULT 1,
+    CodeInfogreffe nvarchar(15) NULL,
+    LibelleInfogreffe nvarchar(50) NULL
 );
 CREATE TABLE rcs.NatureActivite (
     Code nvarchar(2) NOT NULL CONSTRAINT PK_NatureActivite PRIMARY KEY,
@@ -125,7 +127,7 @@ CREATE TABLE rcs.Etablissement (
     TexteLibre nvarchar(800) NULL,
     EstActiviteIdentique bit NOT NULL CONSTRAINT DF_Etablissement_EstActiviteIdentique DEFAULT 0, -- son activite est celle de l'inscrit
     EstAdresseIdentique bit NOT NULL CONSTRAINT DF_Etablissement_EstAdresseIdentique DEFAULT 0, -- son adresse est celle du siege
-    EstCommercial bit NOT NULL CONSTRAINT DF_Etablissement_EstCommercial DEFAULT 0,
+    EstCommercial bit NOT NULL CONSTRAINT DF_Etablissement_EstCommercial DEFAULT 1,
     EstPremierEnFrance bit NOT NULL CONSTRAINT DF_Etablissement_EstPremierEnFrance DEFAULT 0,
     EstAmbulant bit NOT NULL CONSTRAINT DF_Etablissement_EstAmbulant DEFAULT 0,
     EstDejaConnu bit NULL,                      -- NULL : la formalite ne le dit pas ; de meme les reponses par oui ou par non ci-dessous

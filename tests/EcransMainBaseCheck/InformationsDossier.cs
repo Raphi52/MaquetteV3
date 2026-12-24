@@ -115,8 +115,9 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
                && Bloc("OBSERVATION_RCS")[3].Valeurs["TEXTE_MENTION"] == "Autre mention d'office" && Bloc("OFFICE_PC").Length + Bloc("OFFICE_AUTRE").Length == 0 && Bloc("MENTION_SPECIAL").Single() is { Nom: "Mention J16/1 du 01/01/2016" } ms && ms.Valeurs["DUREE_INTERDICTION"] == "18",
             $"mentions : dans leur ordre, un code sans libellé reste tel quel, chaque texte porte le nom de sa mention ({string.Join(" | ", Noms("MENTION_OBSERVATION"))})");
         exiger(Noms("EXERCICE").SequenceEqual(["Exercice clos le 30/06/2016", "Exercice clos le 30/06/2015"]), "exercices : le plus récent d'abord");
-        exiger(Noms("ACTIVITE").SequenceEqual(["Activité de l'inscrit", "Etbls principal de la PM — LE STADE", "Etbls principal de la PM — LE STADE"])
-               && Bloc("ACTIVITE").Select(a => a.Valeurs["ACTIVITE_DECLAREE"]).SequenceEqual(["Club de football", "Organisation de rencontres", "Restauration rapide"]),
+        exiger(Noms("ACTIVITE").SequenceEqual(["Activité de l'inscrit", "Etbls principal de la PM — LE STADE"])
+               && Bloc("ACTIVITE").Select(a => a.Valeurs["ACTIVITE_DECLAREE"]).SequenceEqual(["Club de football", "Organisation de rencontres"])
+               && Bloc("BRANCHE_ACTIVITE").Single() is { Nom: "Accessoire — etbls principal de la PM — LE STADE" } branche && branche.Valeurs["PARTIE_ACTIVITE"] == "Buvette",
             "activités : celle du dossier, celle d'un établissement, celle d'une branche");
         exiger(Bloc("LOI_1956").Length == 2 && Bloc("ACTIVITE_CONDITIONS_EXERCICE").Length == 2 && Bloc("MUTATION_FONDS").Single() is { Nom: "Sous seing privé — etbls principal de la PM — LE STADE" } mutation
                && mutation.Valeurs["MONTANT"] == Prix(1234.5m),

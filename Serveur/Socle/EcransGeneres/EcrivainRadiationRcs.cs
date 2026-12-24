@@ -299,7 +299,7 @@ internal sealed partial class EcrivainModificationRcs
             var types = d.TypeRcs switch { "B1" or "D1" => code == "RAFU" ? "'EPM', 'EC', 'SPM'" : "'EPM', 'EC'", "AC" => "'APA'", "B2" => "'ESM', 'EC'", _ => null };
             if (types is null) return 0;
             var ouverts = new List<(DestinataireDossierV2.Referent Ou, string Type)>();
-            await using (var r = await geste.LireAsync($"SELECT ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_TYPE_ADRESSE FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @d AND ETBLS_SUPPRIME = 0 AND ETBLS_TYPE_ADRESSE IN ({types}) ORDER BY ETBLS_NUM_ORDRE", ct,
+            await using (var r = await geste.LireAsync($"SELECT Id, IdAdresse, TypeAdresse FROM rcs.Etablissement WHERE IdDossier = @d AND EstSupprime = 0 AND TypeAdresse IN ({types}) ORDER BY Ordre", ct,
                              new SqlParameter("@d", d.Id)))
                 while (await r.ReadAsync(ct)) ouverts.Add((new DestinataireDossierV2.Referent(r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1)), r.GetString(2).Trim()));
             if (ouverts.Count == 0 || await FormaliteOfficeV2.DossierAsync(geste, d.Id, ct) is not { } fiche) return 0;
@@ -318,10 +318,10 @@ internal sealed partial class EcrivainModificationRcs
         {
             var adresse = await DestinataireDossierV2.AdresseReferentAsync(geste, idDossier, ct) ?? 0;
             // Le nom commercial publié est celui de l'établissement (940 sur 940).
-            var enseigne = await DemandeClotureeV2.ColonneAsync(geste, "v2.ETABLISSEMENT", "ETBLS_NOM_COMMERCIAL", ct) ? "ETBLS_NOM_COMMERCIAL" : "NULL";
+            var enseigne = await DemandeClotureeV2.ColonneAsync(geste, "rcs.Etablissement", "NomCommercial", ct) ? "NomCommercial" : "NULL";
             await using var r = await geste.LireAsync($"""
                 SELECT TOP (1) Patronyme AS INSPP_PATRONYME, Prenoms AS INSPP_PRENOMS_ETAT_CIVIL, NomUsage AS INSPP_NOM_USAGE,
-                       (SELECT TOP (1) {enseigne} FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @d AND ETBLS_TYPE_ADRESSE = 'EPP' AND ETBLS_SUPPRIME = 0 ORDER BY ETBLS_ID_ETBLS) AS Enseigne
+                       (SELECT TOP (1) {enseigne} FROM rcs.Etablissement WHERE IdDossier = @d AND TypeAdresse = 'EPP' AND EstSupprime = 0 ORDER BY Id) AS Enseigne
                 FROM rcs.InscritPhysique WHERE IdDossier = @d ORDER BY IdInscrit
                 """, ct, new SqlParameter("@d", idDossier));
             return await r.ReadAsync(ct) ? new BodaccV2.Commercant(FormeLigne.Texte(r, "INSPP_PATRONYME"), FormeLigne.Texte(r, "INSPP_PRENOMS_ETAT_CIVIL"), FormeLigne.Texte(r, "INSPP_NOM_USAGE"), FormeLigne.Texte(r, "Enseigne") is { Length: > 0 } nom ? nom : null, adresse) : null;

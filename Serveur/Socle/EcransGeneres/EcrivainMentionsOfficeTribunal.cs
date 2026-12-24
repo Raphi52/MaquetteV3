@@ -207,7 +207,7 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
         await geste.EcrireAsync($"UPDATE rcs.Dossier SET ModifieLe = @j, EtatInpi = 'AEnvoyer'{(radiation ? ", EtatDossier = '5', DateRadiation = @j" : "")} WHERE Id = @d", ct,
             new SqlParameter("@j", jour), new SqlParameter("@d", d.Id));
         if (radiation && await FormaliteOfficeV2.ReferentAsync(geste, d.Id, ct) is { } referent)
-            await geste.EcrireAsync("UPDATE v2.ETABLISSEMENT SET ETBLS_ID_ACTRC_FIN = @a WHERE ETBLS_ID_ETBLS = @e", ct,
+            await geste.EcrireAsync("UPDATE rcs.Etablissement SET IdActionFermeture = @a WHERE Id = @e", ct,
                 new SqlParameter("@a", f.IdAction), new SqlParameter("@e", referent.IdEtablissement));
 
         var editions = await EditionsAsync(geste, idDemande.Value, radiation, ct);

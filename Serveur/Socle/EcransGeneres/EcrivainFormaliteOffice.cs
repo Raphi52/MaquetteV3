@@ -261,18 +261,18 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
     internal static async Task<int> FermerReferentAsync(GesteEnCours geste, FormaliteOfficeV2.Dossier d, DestinataireDossierV2.Referent referent, int idAction, DateTime? finSalaries, CancellationToken ct,
         string devenir = "F")
         => await geste.EcrireAsync("""
-            UPDATE v2.ETABLISSEMENT SET ETBLS_ETAT_ETBLS_CFE = 'F', ETBLS_DESTINATION_ETBLS_CFE = @devenir, ETBLS_ID_ACTRC_FIN = @a, ETBLS_SUPPRIM_DATE_FIN = @m,
-                   ETBLS_DATE_CES_EMPLOI_SALARIE = COALESCE(@s, ETBLS_DATE_CES_EMPLOI_SALARIE), ETBLS_CATEGORIE_ETBLS_CFE = COALESCE(NULLIF(ETBLS_CATEGORIE_ETBLS_CFE, ''), @c)
-            WHERE ETBLS_ID_ETBLS = @e
+            UPDATE rcs.Etablissement SET Etat = 'F', Destination = @devenir, IdActionFermeture = @a, DateFin = @m,
+                   DateFinEmploi = COALESCE(@s, DateFinEmploi), Categorie = COALESCE(NULLIF(Categorie, ''), @c)
+            WHERE Id = @e
             """, ct, new SqlParameter("@devenir", devenir), new SqlParameter("@a", idAction), new SqlParameter("@m", geste.Maintenant), new SqlParameter("@s", (object?)finSalaries ?? DBNull.Value),
             new SqlParameter("@c", await FormaliteOfficeV2.CategorieCfeAsync(geste, d, referent, ct)), new SqlParameter("@e", referent.IdEtablissement));
 
     /// <summary>Les établissements d'exploitation d'une cessation d'office (903 AEPM et 7 AEC depuis 2025) : fermés, supprimés, leur type précédé de « A ».</summary>
     private static Task<int> FermerActivitesAsync(GesteEnCours geste, int idDossier, int idAction, DateTime? finSalaries, CancellationToken ct)
         => geste.EcrireAsync("""
-            UPDATE v2.ETABLISSEMENT SET ETBLS_TYPE_ADRESSE = 'A' + ETBLS_TYPE_ADRESSE, ETBLS_ETAT_ETBLS_CFE = 'F', ETBLS_DESTINATION_ETBLS_CFE = 'F', ETBLS_SUPPRIME = 1,
-                   ETBLS_SUPPRIM_DATE_FIN = @m, ETBLS_ID_ACTRC_FIN = @a, ETBLS_NUM_ORDRE = ISNULL(ETBLS_NUM_ORDRE, 0) + 100000, ETBLS_DATE_CES_EMPLOI_SALARIE = COALESCE(@s, ETBLS_DATE_CES_EMPLOI_SALARIE)
-            WHERE ETBLS_ID_DSRCS = @d AND ISNULL(ETBLS_SUPPRIME, 0) = 0 AND ETBLS_TYPE_ADRESSE IN ('EPM', 'ESM', 'EC')
+            UPDATE rcs.Etablissement SET TypeAdresse = 'A' + TypeAdresse, Etat = 'F', Destination = 'F', EstSupprime = 1,
+                   DateFin = @m, IdActionFermeture = @a, Ordre = ISNULL(Ordre, 0) + 100000, DateFinEmploi = COALESCE(@s, DateFinEmploi)
+            WHERE IdDossier = @d AND ISNULL(EstSupprime, 0) = 0 AND TypeAdresse IN ('EPM', 'ESM', 'EC')
             """, ct, new SqlParameter("@m", geste.Maintenant), new SqlParameter("@a", idAction), new SqlParameter("@s", (object?)finSalaries ?? DBNull.Value), new SqlParameter("@d", idDossier));
 }
 

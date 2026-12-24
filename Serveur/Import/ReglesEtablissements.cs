@@ -450,7 +450,7 @@ public static class Etablissements
                 (Aides, "COMPATIBLE_PP COMPATIBLE_AC COMPATIBLE_PM")),
         },
         new("DESTINATION_ETBLS_CFE", "DestinationEtablissement", "R_DESTINATIO_VALEUR",
-            [("R_DESTINATIO_VALEUR", "Code"), ("R_DESTINATIO_LIBELLE_ECRAN", "Libelle"), ("R_DESTINATIO_ABREGE_EDIT", "LibelleAbrege"), ("R_DESTINATIO_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_DESTINATIO_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_DESTINATIO_UTILISABLE_SAISIE", "EstActif")])
+            [("R_DESTINATIO_VALEUR", "Code"), ("R_DESTINATIO_LIBELLE_ECRAN", "Libelle"), ("R_DESTINATIO_ABREGE_EDIT", "LibelleAbrege"), ("R_DESTINATIO_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_DESTINATIO_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_DESTINATIO_UTILISABLE_SAISIE", "EstActif"), ("R_DESTINATIO_INFOGREFFE", "CodeInfogreffe"), ("R_DESTINATIO_INFOGREFFE_LIB", "LibelleInfogreffe")])
         {
             EstListe = true, HorsListe = new([Porte("ETABLISSEMENT", "ETBLS_DESTINATION_ETBLS_CFE")]),
             Ecartees = EcartsDeListe.Ecarter("R_DESTINATIO_",
@@ -460,7 +460,7 @@ public static class Etablissements
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS VALEUR_NFEAI_RECEP"),
                 (Aides, "AUTRE COMPATIBLE_FERMETURE COMPATIBLE_TRANSFERT COMPATIBLE_LG COMPATIBLE_PP COMPATIBLE_PM"),
-                (Infogreffe, "INFOGREFFE INFOGREFFE_LIB INFOGREFFE_RECEP")),
+                (Infogreffe, "INFOGREFFE_RECEP")),
         },
         new("NATURE_ACTIVITES", "NatureActivite", "R_NATUREACTI_VALEUR",
             [("R_NATUREACTI_VALEUR", "Code"), ("R_NATUREACTI_LIBELLE_ECRAN", "Libelle"), ("R_NATUREACTI_ABREGE_EDIT", "LibelleAbrege"), ("R_NATUREACTI_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_NATUREACTI_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_NATUREACTI_UTILISABLE_SAISIE", "EstActif")])
@@ -505,10 +505,19 @@ public static class Etablissements
         ("LIEN_DATES_JAL", "LienAnnonces"), ("DATE_JAL_2", "DateSecondeAnnonce"),
     ];
 
-    private const string NumeroNonInscrit = "(SELECT n.NumeroNonInscrit FROM rcs.Dossier AS n WHERE n.Id = f.IdDossier)";
+    private const string NumeroNonInscrit = "(SELECT n.NumeroNonInscrit FROM rcs.Dossier AS n WHERE n.Id = f.IdDossier)",
+        NumeroInscrit = "(SELECT ISNULL(soc.IdV2, soc.IdDossier) FROM rcs.DossierMorale AS soc WHERE soc.IdDossier = f.IdDossier)";
 
-    /// <summary>Ce que l'etablissement pointait, et qui le dit maintenant : le numero de la ligne qui est a lui.</summary>
-    private static string Pointee(string table, string condition) => $"(SELECT x.Id FROM rcs.{table} AS x WHERE x.IdEtablissement = f.Id AND {condition})";
+    /// <summary>Ce que l'etablissement <paramref name="alias"/> pointait dans RIG v2, et qui le dit maintenant : en SQL, le numero de la ligne qui est a lui (une au plus).</summary>
+    public static string ActiviteDe(string alias) => $"(SELECT sien.Id FROM rcs.Activite AS sien WHERE sien.IdEtablissement = {alias}.Id AND sien.Niveau <> N'Branche')";
+
+    /// <summary>D'ou vient son fonds : une mutation (achat, apport), une location-gerance (<see cref="ActiviteDe"/>).</summary>
+    public static string MutationDe(string alias) => $"(SELECT sien.Id FROM rcs.OrigineFonds AS sien WHERE sien.IdEtablissement = {alias}.Id AND sien.IdActivite IS NULL AND sien.Nature = N'Mutation')";
+
+    public static string LocationDe(string alias) => $"(SELECT sien.Id FROM rcs.OrigineFonds AS sien WHERE sien.IdEtablissement = {alias}.Id AND sien.IdActivite IS NULL AND sien.Nature = N'LocationGerance')";
+
+    /// <summary>Son nom de domaine ; RIG v2 n'en gardait qu'un par etablissement.</summary>
+    public static string NomDomaineDe(string alias) => $"(SELECT MIN(sien.Nom) FROM rcs.NomDomaine AS sien WHERE sien.IdEtablissement = {alias}.Id)";
 
     public static readonly Registre.Table
         Lieu = new("ETABLISSEMENT", "Etablissement", "ETBLS_ID_ETBLS", Sous("ETBLS_",
@@ -529,10 +538,7 @@ public static class Etablissements
             Rendues = new()
             {
                 ["ETBLS_ID_NINSC"] = NumeroNonInscrit,
-                ["ETBLS_ID_ACTVT"] = Pointee("Activite", "x.Niveau <> N'Branche'"),
-                ["ETBLS_ID_MTFND"] = Pointee("OrigineFonds", "x.IdActivite IS NULL AND x.Nature = N'Mutation'"),
-                ["ETBLS_ID_LOI56"] = Pointee("OrigineFonds", "x.IdActivite IS NULL AND x.Nature = N'LocationGerance'"),
-                ["ETBLS_NOM_DOMAINE"] = "(SELECT MIN(x.Nom) FROM rcs.NomDomaine AS x WHERE x.IdEtablissement = f.Id)",
+                ["ETBLS_ID_ACTVT"] = ActiviteDe("f"), ["ETBLS_ID_MTFND"] = MutationDe("f"), ["ETBLS_ID_LOI56"] = LocationDe("f"), ["ETBLS_NOM_DOMAINE"] = NomDomaineDe("f"),
             },
         },
         Activite = new("ACTIVITE", "Activite", "ACTVT_ID_ACTVT", Sous("ACTVT_",
@@ -544,6 +550,8 @@ public static class Etablissements
         ]))
         {
             Filtre = "f.Niveau <> N'Branche'",
+            // Pour une requete de la V3 jouee dans une base RIG v2 (DossierDca.Sql).
+            Complements = [new("", "Niveau", new Conversion("celle de l'inscrit si elle nomme son dossier", "CASE WHEN ACTVT_ID_DSRCS IS NULL AND ACTVT_ID_NINSC IS NULL THEN N'Etablissement' ELSE N'Inscrit' END"))],
             // RIG v2 ne disait le dossier que de l'activite de l'inscrit : la fiche les distingue ainsi.
             Rendues = new() { ["ACTVT_ID_DSRCS"] = "CASE WHEN f.Niveau = N'Inscrit' THEN f.IdDossier END", ["ACTVT_ID_NINSC"] = $"CASE WHEN f.Niveau = N'Inscrit' THEN {NumeroNonInscrit} END" },
         },
@@ -572,7 +580,7 @@ public static class Etablissements
             Rendues = new()
             {
                 ["ENTRG_ID_ETBLS"] = SaufBranche,
-                ["ENTRG_ID_INSPM"] = "CASE WHEN f.IdEtablissement IS NULL AND NOT EXISTS (SELECT 1 FROM rcs.OrigineFonds AS x WHERE x.IdEntourage = f.Id) THEN f.IdDossier END",
+                ["ENTRG_ID_INSPM"] = "CASE WHEN f.IdEtablissement IS NULL AND NOT EXISTS (SELECT 1 FROM rcs.OrigineFonds AS fonds WHERE fonds.IdEntourage = f.Id) THEN " + NumeroInscrit + " END",
             },
         },
         Mutation = new("MUTATION_FONDS", "OrigineFonds", "MTFND_ID_MTFND", Sous("MTFND_",
@@ -587,7 +595,7 @@ public static class Etablissements
             ("DISPENSE_CONDITIONS", "EstDispenseConditions"), ("TEXTE_DEROGATION", "TexteDerogation"),
         ])) { Filtre = "f.Nature = N'LocationGerance'" },
         Domaine = new("NOMDOMAINE_PM", "NomDomaine", "NODOMPM_ID_NODOMPM", Sous("NODOMPM_",
-            [("ID_NODOMPM", "Id"), ("ID_INSPM", "IdDossier"), ("ID_ACTRC", "IdAction"), ("NOMDOMAINE", "Nom"), ("ETAT", "Etat")])) { Filtre = "f.IdEtablissement IS NULL" },
+            [("ID_NODOMPM", "Id"), ("ID_INSPM", "IdDossier"), ("ID_ACTRC", "IdAction"), ("NOMDOMAINE", "Nom"), ("ETAT", "Etat")])) { Filtre = "f.IdEtablissement IS NULL", Rendues = new() { ["NODOMPM_ID_INSPM"] = NumeroInscrit } },
         Exterieure = new("HORS_RESSORT", "ImmatriculationExterieure", "HRRSS_ID_HRRSS", Sous("HRRSS_",
         [
             ("ID_HRRSS", "Id"), ("ID_DSRCS", "IdDossier"), ("NUM_ORDRE", "Ordre"), ("CODE_GREFFE", "CodeGreffe"), ("NUM_GESTION", "NumeroGestion"), ("TYPE_RCS", "TypeRcs"),

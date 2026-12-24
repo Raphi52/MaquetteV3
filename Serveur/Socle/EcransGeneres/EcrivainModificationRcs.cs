@@ -88,7 +88,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - DOMID : la ligne du dirigeant modifiée sur place (« M », la nouvelle adresse, la date d'effet, l'action : 327 « M » sur 340 lignes des
 ///     DOMID seules ; le dirigeant 365654 de l'action 1549633), sans annonce ;
 ///   - CESM : le dossier « en sommeil » (DSSRC_ETAT_DOSSIER 2, DATE_CESSATION = la date d'effet, DATE_FORMALITE_CESS = le jour) ; l'établissement
-///     principal fermé sur place (AEPM, supprimé à l'instant du geste, rang + 100000, ETBLS_ID_ACTRC_FIN = l'action, état CFE F, destination F
+///     principal fermé sur place (AEPM, supprimé à l'instant du geste, rang + 100000, fermé par l'action, état CFE F, destination F
 ///     par défaut : 852 F, 358 S, 31 V, 2 A sur 1 243 AEPM fermés par une CESM) ;
 ///   - DISS : l'inscrit PM (DATE_DISSOLUTION = la date d'effet, DATE_FORMALITE_DISSOLUTION = le jour, le lieu de liquidation et son adresse, le
 ///     journal et la date de parution ; INSPM_DISSOLUTION n'est pas touché) ; le dossier « dissolution » (état 3), sauf avec une CESM qui le
@@ -654,6 +654,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 Rouge(EtapeSiege, ChampCodePostal, $"« {codePostal} » n'est pas un code postal : cinq chiffres.");
             nic = S(EtapeSiege, ChampNic);
             if (await OrigineInconnueAsync(geste, S(EtapeSiege, ChampOrigineSiege).ToUpperInvariant(), ct) is { } origineInconnue) Rouge(EtapeSiege, ChampOrigineSiege, char.ToUpperInvariant(origineInconnue[0]) + origineInconnue[1..]);
+            if (S(EtapeSiege, ChampNatureSiege) != Retiree && await EtablissementsRcs.NatureInconnueAsync(geste, S(EtapeSiege, ChampNatureSiege), ct) is { } natureInconnue) Rouge(EtapeSiege, ChampNatureSiege, natureInconnue);
             domiciliation = LireDomiciliation(c => S(EtapeSiege, c), jour, (champ, message) => Rouge(EtapeSiege, champ, message));
             if (nic.Length > 0 && !(nic.Length == 5 && nic.All(char.IsAsciiDigit)))
                 Rouge(EtapeSiege, ChampNic, $"« {nic} » n'est pas un NIC : cinq chiffres.");
@@ -1097,7 +1098,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             {
                 ["Fonction"] = fonctionNouvelle, ["AncienneFonction"] = ancien.Fonction, ["Ordre"] = rangsAvant.TryGetValue(ancien.Id, out var sonRang) && sonRang is > 0 and < 100_000 ? sonRang : suivant,
                 ["DateEntree"] = null, ["EstSupprime"] = false, ["DateFin"] = null, ["ModificationCfe"] = interne ? "X" : "Z", ["DateEffetModification"] = effetPersonnes, ["IdAction"] = idAction,
-                ["NumeroInfogreffe"] = infogreffeZ, ["IdV2"] = null, ["CodeGreffe"] = await GreffeRecopieAsync(geste, ancien, ct), ["IdPhysiqueV2"] = null,
+                ["NumeroInfogreffe"] = infogreffeZ, ["CodeGreffe"] = await GreffeRecopieAsync(geste, ancien, ct),
                 // Les réponses de l'ancien mandat ne suivent pas la personne (246 « Z » sur 246 dont l'ancienne ligne était de direction).
                 ["EstDirection"] = false, ["EstOrganeCollegial"] = false, ["EstAssocie"] = false,
             }, ct);
@@ -1171,7 +1172,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             {
                 ["IdIdentite"] = identite, ["Fonction"] = c.Fonction, ["AncienneFonction"] = null, ["Ordre"] = suivant, ["DateEntree"] = null, ["EstSupprime"] = false, ["DateFin"] = null,
                 ["ModificationCfe"] = c.Interne ? "X" : "C", ["DateEffetModification"] = c.Effet, ["IdAction"] = idAction, ["NumeroInfogreffe"] = infogreffeC, ["CodeGreffe"] = await GreffeRecopieAsync(geste, source, ct),
-                ["EstDirection"] = false, ["EstOrganeCollegial"] = false, ["EstAssocie"] = false, ["IdV2"] = null, ["IdPhysiqueV2"] = null,
+                ["EstDirection"] = false, ["EstOrganeCollegial"] = false, ["EstAssocie"] = false,
             }, ct);
             if (c.Fonction == FonctionLiquidateur) domicileLiquidateur ??= source.IdAdresse;
             if (c.Interne) continue;
@@ -1230,25 +1231,21 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         if (tssep && siegeActuel is not null)
         {
             var activiteSiege = new Dictionary<string, object?>();
-            if (S(EtapeSiege, ChampActiviteSiege) is { Length: > 0 } activiteSaisie) activiteSiege["ACTVT_ACTIVITE_DECLAREE"] = activiteSaisie;
-            if (S(EtapeSiege, ChampNatureSiege) is { Length: > 0 } natureSaisie) activiteSiege["ACTVT_NATURE_ACTIVITES"] = natureSaisie == Retiree ? null : natureSaisie;
+            if (S(EtapeSiege, ChampActiviteSiege) is { Length: > 0 } activiteSaisie) activiteSiege["ActiviteDeclaree"] = activiteSaisie;
+            if (S(EtapeSiege, ChampNatureSiege) is { Length: > 0 } natureSaisie) activiteSiege["NatureActivite"] = natureSaisie == Retiree ? null : natureSaisie;
             nouveauSiege = await AdresseAsync(geste, S(EtapeSiege, ChampNumeroVoie), S(EtapeSiege, ChampTypeVoie), voie, S(EtapeSiege, ChampComplement), codePostal, commune, ct, avant: S(EtapeSiege, ColonneAvantVoie));
-            var colEtab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
             foreach (var ancien in new[] { siegeActuel, principalActuel }.OfType<Etablissement>())
             {
                 await FermerEtablissementAsync(geste, dossier.Id, ancien.Id, ancien.Type, idAction, "T", "F", ct);
-                int? activite = null;
-                if (ancien.Type != "SPM" && ancien.IdActivite is { } idActivite && colEtab.Contains("ETBLS_ID_ACTVT"))
-                    activite = await CopierAsync(geste, "v2.ACTIVITE", "ACTVT_ID_ACTVT", idActivite, await ActiviteRecopieeAsync(geste, idActivite, demande.Inpi, dossier.Civile, true, activiteSiege, ct), ct);
                 var remplace = new Dictionary<string, object?>(EtablissementNeuf(ancien.Type, dossier.Civile, transfere: true))
                 {
-                    ["ETBLS_ID_ADRBS"] = nouveauSiege, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_NUM_ORDRE"] = 1, ["ETBLS_TYPE_ADRESSE"] = ancien.Type,
+                    ["IdAdresse"] = nouveauSiege, ["IdActionOuverture"] = idAction, ["Ordre"] = 1, ["TypeAdresse"] = ancien.Type,
                 };
                 if (ancien.Type == "SPM") Domicilier(remplace, domiciliation);
-                else remplace["ETBLS_ORIGINE_FONDS"] = NulSiVide(S(EtapeSiege, ChampOrigineSiege).ToUpperInvariant()) ?? await OrigineFondsAsync(geste, ancien.Id, ct);
-                if (nic.Length > 0) remplace["ETBLS_NIC"] = nic;
-                if (activite is not null) remplace["ETBLS_ID_ACTVT"] = activite;
-                await CopierAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", ancien.Id, Present(colEtab, remplace), ct);
+                else remplace["OrigineFonds"] = NulSiVide(S(EtapeSiege, ChampOrigineSiege).ToUpperInvariant()) ?? await OrigineFondsAsync(geste, ancien.Id, ct);
+                if (nic.Length > 0) remplace["Nic"] = nic;
+                await CopierEtablissementAsync(geste, ancien.Id, remplace, ancien.Type == "SPM" ? null : ancien.IdActivite,
+                    await ActiviteRecopieeAsync(geste, ancien.IdActivite, demande.Inpi, dossier.Civile, true, activiteSiege, ct), ct);
             }
         }
 
@@ -1282,7 +1279,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
         if (personnes) await ReclasserDirigeantsAsync(geste, dossier.Id, [.. rangsChoisis, .. nouveauxPm.Where(p => p.Rang is not null).Select(p => (p.Fonction, p.Denomination, "", p.Rang!.Value))], ct);
 
-        // CESM : l'établissement principal fermé sur place (AEPM, supprimé à l'instant du geste, rang + 100000, ETBLS_ID_ACTRC_FIN = l'action,
+        // CESM : l'établissement principal fermé sur place (AEPM, supprimé à l'instant du geste, rang + 100000, fermé par l'action,
         // état CFE F, le devenir choisi ; établissement 483843 de l'action 1548406).
         if (cesm && principalActuel is not null)
         {
@@ -1710,7 +1707,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     private static bool Commissaire(string fonction) => fonction is "CC" or "CCT" or "CCS";
 
     private static async Task<string?> NomCommercialAsync(GesteEnCours geste, int dossier, CancellationToken ct)
-        => (await ActifsAsync(geste, dossier, ct)).FirstOrDefault(e => e.Type == "EPM") is { } principal ? NulSiVide(Lu(await ValeurEtablissementAsync(geste, principal.Id, "ETBLS_NOM_COMMERCIAL", ct))) : null;
+        => (await ActifsAsync(geste, dossier, ct)).FirstOrDefault(e => e.Type == "EPM") is { } principal ? NulSiVide(Lu(await ValeurEtablissementAsync(geste, principal.Id, "NomCommercial", ct))) : null;
 
     /// <summary>La demande reçue de numéro <paramref name="numero"/>, verrouillée pour le geste ; null et le refus sinon.</summary>
     private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct, bool radiation = false, bool notification = false)
@@ -1841,14 +1838,13 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     /// <summary>Le siège (SPM) et l'établissement principal (EPM) actifs du dossier, avec leur adresse.</summary>
     private static async Task<List<Etablissement>> EtablissementsAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
         var liste = new List<Etablissement>();
         await using var r = await geste.LireAsync($"""
-            SELECT e.ETBLS_ID_ETBLS, RTRIM(e.ETBLS_TYPE_ADRESSE), e.ETBLS_ID_ADRBS, ISNULL(RTRIM(a.NomVoie), ''), ISNULL(RTRIM(a.CodePostal), ''),
-                   ISNULL(RTRIM(a.Localite), ''), {(colonnes.Contains("ETBLS_ID_ACTVT") ? "e.ETBLS_ID_ACTVT" : "CAST(NULL AS int)")}
-            FROM v2.ETABLISSEMENT AS e LEFT JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS
-            WHERE e.ETBLS_ID_DSRCS = @d AND e.ETBLS_TYPE_ADRESSE IN ('SPM', 'EPM'){(colonnes.Contains("ETBLS_SUPPRIME") ? " AND ISNULL(e.ETBLS_SUPPRIME, 0) = 0" : "")}
-            ORDER BY e.ETBLS_ID_ETBLS
+            SELECT e.Id, RTRIM(e.TypeAdresse), e.IdAdresse, ISNULL(RTRIM(a.NomVoie), ''), ISNULL(RTRIM(a.CodePostal), ''),
+                   ISNULL(RTRIM(a.Localite), ''), {Import.Etablissements.ActiviteDe("e")}
+            FROM rcs.Etablissement AS e LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
+            WHERE e.IdDossier = @d AND e.TypeAdresse IN ('SPM', 'EPM') AND e.EstSupprime = 0
+            ORDER BY e.Id
             """, ct, new SqlParameter("@d", dossier));
         while (await r.ReadAsync(ct))
             liste.Add(new Etablissement(r.GetInt32(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetInt32(2), r.GetString(3), r.GetString(4), r.GetString(5),
@@ -2019,7 +2015,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     private static void Domicilier(Dictionary<string, object?> siege, Domiciliation? d)
     {
         if (d is null) return;
-        (siege["ETBLS_STATUT_LOCAL"], siege["ETBLS_DOMICILIATAIRE"], siege["ETBLS_SIREN_DOMICI"], siege["ETBLS_DATE_DOMICILIATION"], siege["ETBLS_CODE_GREFFE_2"]) = (d.Statut, d.Nom, d.Siren, d.Date, d.Greffe);
+        (siege["StatutLocal"], siege["Domiciliataire"], siege["SirenDomiciliataire"], siege["DateDomiciliation"], siege["GreffeDomiciliataire"]) = (d.Statut, d.Nom, d.Siren, d.Date, d.Greffe);
     }
 
     /// <summary>La mention diffusable au Kbis et à l'historique selon son code (ULT_R0MOBDIFFU.cls:43-52, CODE_MENTION) ; sans la table ou le
@@ -2064,7 +2060,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         return await r.ReadAsync(ct) ? r.GetString(0) : null;
     }
 
-    /// <summary>Une ligne de <paramref name="table"/> recopiée (toutes ses colonnes sauf son identifiant), <paramref name="remplace"/> remplaçant
+    /// <summary>Une ligne de <paramref name="table"/> recopiée (toutes ses colonnes sauf son identifiant et celui de RIG v2, qu'une ligne neuve n'a pas), <paramref name="remplace"/> remplaçant
     /// les valeurs nommées : l'établissement transféré et son activité, comme RIG v2 les recrée à la nouvelle adresse. Rend l'id de la copie.</summary>
     private static async Task<int> CopierAsync(GesteEnCours geste, string table, string colonneId, int id, IReadOnlyDictionary<string, object?> remplace,
         CancellationToken ct)
@@ -2073,7 +2069,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         await using (var r = await geste.LireAsync($"SELECT * FROM {table} WHERE {colonneId} = @id", ct, new SqlParameter("@id", id)))
             if (await r.ReadAsync(ct))
                 for (var i = 0; i < r.FieldCount; i++)
-                    if (!string.Equals(r.GetName(i), colonneId, StringComparison.OrdinalIgnoreCase)) valeurs[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
+                    if (!string.Equals(r.GetName(i), colonneId, StringComparison.OrdinalIgnoreCase) && !r.GetName(i).EndsWith("V2", StringComparison.Ordinal)) valeurs[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
         foreach (var (cle, valeur) in remplace) valeurs[cle] = valeur;
         return await geste.InsererAsync(table, colonneId, valeurs, ct);
     }

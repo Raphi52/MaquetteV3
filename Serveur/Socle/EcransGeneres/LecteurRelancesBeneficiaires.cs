@@ -91,10 +91,10 @@ internal sealed class LecteurRelancesBeneficiaires : IRechercheEcran
                     JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
                     WHERE pm.IdDossier = s.Id AND pm.EstCotee = 0 AND fj.TypeBeneficiaire <> 0
                       AND pm.DateDissolution IS NULL AND (pm.DateExpiration > @aujourdhui OR pm.DateExpiration IS NULL))
-        AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS et
-                        JOIN rcs.Adresse AS ad ON ad.Id = et.ETBLS_ID_ADRBS AND ad.Pays <> 'FRA'
+        AND NOT EXISTS (SELECT 1 FROM rcs.Etablissement AS et
+                        JOIN rcs.Adresse AS ad ON ad.Id = et.IdAdresse AND ad.Pays <> 'FRA'
                         JOIN ref.Pays AS py ON py.Code = ad.Pays AND py.EstCee = 1
-                        WHERE et.ETBLS_ID_DSRCS = s.Id AND et.ETBLS_TYPE_ADRESSE = 'SPM')
+                        WHERE et.IdDossier = s.Id AND et.TypeAdresse = 'SPM')
         AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dr WHERE dr.DMND_ID_DSRCS = s.Id
                         AND dr.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND dr.DMND_ETAT_DEMANDE = 'V')
         AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dq WHERE dq.DMND_ID_DSRCS = s.Id

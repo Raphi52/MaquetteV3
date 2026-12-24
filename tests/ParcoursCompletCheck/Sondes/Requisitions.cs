@@ -24,7 +24,7 @@ public sealed class SondeRequisitions : ISondeEcran
     // radiations, procedures collectives, codes de cloture, date de travail), creees si absentes aux types de RIG_DEV
     // (RigDatabase\dbo\Tables\DEBITEUR_END.sql, RADIATION_TOTALE.sql, PROCEDURE_COLLECTIVE.sql, CODE_CLOTURE.sql, DATE_TRAVAIL.sql) ;
     // une colonne absente d'une table deja creee par un jeu est ajoutee, vide (ses lignes n'en ont pas).
-    public string? Jeu => RigV3.Bancs.FichesRechercheRequi.Creer + """
+    public string? Jeu => """
         IF OBJECT_ID('v2.DEBITEUR_END') IS NULL
             CREATE TABLE v2.DEBITEUR_END (DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL, DBEND_ID_ADRBS int NULL,
                 DBEND_ID_DBEND int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY);

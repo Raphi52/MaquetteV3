@@ -20,7 +20,7 @@ namespace RigV3.Serveur.Socle.Editions;
 ///     premier evenement RCS de l'action du depot, « Reçu par voie électronique » si un DEMAT_DCA porte la demande, image du sceau (reglage
 ///     KBIS_WEB_SIGNATURE : SCEAU, SCEAU_SEUL ou SIGNATURE de ELEMENT_FUSION).
 /// La V3 lit les memes entites dans sa base (v2.DEMANDE, rcs.Action, rcs.Depot, rcs.ActeDepose, rcs.TypeActe, rcs.Exercice,
-/// rcs.EvenementRegistre, rcs.Dossier, rcs.InscritMoral, rcs.InscritPhysique, rcs.Identite, v2.ETABLISSEMENT, rcs.Adresse, v2.DEMAT_DCA) et fusionne la meme
+/// rcs.EvenementRegistre, rcs.Dossier, rcs.InscritMoral, rcs.InscritPhysique, rcs.Identite, rcs.Etablissement, rcs.Adresse, v2.DEMAT_DCA) et fusionne la meme
 /// maquette (<see cref="FusionDocx"/>, DataMatrix par <see cref="DataMatrix"/>). Banc : tests\EditionsCheck\DocumentsWord.cs.
 /// NON REPRIS (null, RIG v2 reste necessaire) : le bordereau « ARRIVEE » d'une demande dematerialisee (aucune demande depuis 2025 dans RIG_DEV).
 /// </summary>

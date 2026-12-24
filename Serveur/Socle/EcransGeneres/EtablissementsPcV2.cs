@@ -287,8 +287,8 @@ internal static class EtablissementsPcV2
         foreach (var (libelle, listeSaisie, nature, colonne, actuel, longueur) in new[]
         {
             (ChampNaf, ListeDeCodes.Referentiel("CODE_NAF"), "un code NAF", "ETBPC_CODE_NAF", cible?.CodeNaf, 6),
-            (ChampOrigineFonds, ListeDeCodes.V2("v2.ORIGINE_FONDS", "R_ORIGINEFON"), "une origine des fonds", "ETBPC_ORIGINE_FONDS", cible?.OrigineFonds, 5),
-            (ChampModeExploitation, ListeDeCodes.V2("v2.MODE_EXPLOITATION", "R_MODEEXPLOI"), "un mode d'exploitation", "ETBPC_MODE_EXPLOITATION", cible?.ModeExploitation, 5),
+            (ChampOrigineFonds, ListeDeCodes.Referentiel("ORIGINE_FONDS"), "une origine des fonds", "ETBPC_ORIGINE_FONDS", cible?.OrigineFonds, 5),
+            (ChampModeExploitation, ListeDeCodes.Referentiel("MODE_EXPLOITATION"), "un mode d'exploitation", "ETBPC_MODE_EXPLOITATION", cible?.ModeExploitation, 5),
             (ChampCodeGreffe, ListeDeCodes.Referentiel("CODE_GREFFE"), "un code greffe", "ETBPC_CODE_GREFFE", cible?.CodeGreffe, 4),
         })
         {

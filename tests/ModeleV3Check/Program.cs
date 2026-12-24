@@ -470,9 +470,19 @@ static class Refonte
         ["sed.Purge.DebutUtc"] = "l'instant universel du début de la purge, posé par la base (DEFAULT SYSUTCDATETIME()) à côté de l'heure locale du greffe : trace qui ordonne les purges de greffes de fuseaux différents (SED-016)",
     };
 
+    private const string ParLaFiche = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)";
+
     /// <summary>R14, par table : les colonnes que rien ne nomme et la raison qu'elles partagent (lot 26 du plan-ed72ac5b, RCS-008 et RCS-009).</summary>
     private static readonly (string Table, string Raison, string Colonnes)[] Groupes =
     [
+        // Lot 27 (RCS-010) : ce que déclare un établissement, son activité, l'origine de son fonds.
+        ("rcs.Activite", ParLaFiche, "AutreModification Importance PieceAttendue"),
+        ("rcs.Etablissement", ParLaFiche, "AutreDestination TexteLibre ResteEnActivite AvecPea SansPea NombreSalariesEntreprise NombreApprentis DateEmbauche PieceAttendue"),
+        ("rcs.ImmatriculationExterieure", ParLaFiche, "SuiteTransfert EstAncienSiege EstEtrangere NomRegistre LoiEtrangere"),
+        ("rcs.OrigineFonds", ParLaFiche, "DateJouissance EstPrixEvalue GreffeCreances DateEnregistrement Perception Volume ABodaccPrealable EstDispenseConditions"),
+        ("rcs.PatrimoineAffecte", ParLaFiche, "TypeRenoncement DateSuppression ImpositionBenefices RegimeTva OptionTva AvecVersementLiberatoire AvecImpotSocietes AvecCreancesDettes"),
+        ("rcs.Activite", "le lieu d'exercice écrit en clair quand la liste n'a pas le bon (LieuExercice) : gardé avec lui par le modèle cible (§ 4.2) ; aucun écran ne le montre encore", "AutreLieuExercice"),
+        ("rcs.PatrimoineAffecte", "l'héritier ou l'ayant droit d'un patrimoine affecté (EIRL), devenu une personne comme le veut le modèle cible (§ 4.2) ; aucun écran ne le montre encore", "IdIdentiteHeritier"),
         ("rcs.BeneficiaireEffectifVersion", "un état passé de la déclaration d'un bénéficiaire (13 589 dans RIG_DEV), gardé par le modèle cible (§ 2.4) ; aucun écran ne montre encore l'historique",
             "IdDirigeant DateDepart ModifieLe PartCapital PartVotes CapitalDirectPlein CapitalDirectNu CapitalIndivision CapitalIndivisionPlein CapitalIndivisionNu CapitalSociete CapitalSocietePlein CapitalSocieteNu " +
             "VotesDirectPlein VotesDirectNu VotesDirectUsufruit VotesIndivision VotesIndivisionPlein VotesIndivisionNu VotesIndivisionUsufruit VotesSociete VotesSocietePlein VotesSocieteNu VotesSocieteUsufruit " +

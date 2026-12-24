@@ -64,10 +64,10 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
         EXISTS (SELECT 1 FROM rcs.InscritMoral AS pm
                 JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
                 WHERE pm.IdDossier = s.Id AND pm.EstCotee = 0 AND fj.TypeBeneficiaire <> 0)
-                AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS et
-                                JOIN rcs.Adresse AS ad ON ad.Id = et.ETBLS_ID_ADRBS AND ad.Pays <> 'FRA'
+                AND NOT EXISTS (SELECT 1 FROM rcs.Etablissement AS et
+                                JOIN rcs.Adresse AS ad ON ad.Id = et.IdAdresse AND ad.Pays <> 'FRA'
                                 JOIN ref.Pays AS py ON py.Code = ad.Pays AND py.EstCee = 1
-                                WHERE et.ETBLS_ID_DSRCS = s.Id AND et.ETBLS_TYPE_ADRESSE = 'SPM')
+                                WHERE et.IdDossier = s.Id AND et.TypeAdresse = 'SPM')
                 AND NOT EXISTS (SELECT 1 FROM rcs.Action AS ab
                                 JOIN rcs.Depot AS dp ON dp.Id = ab.IdDepot
                                 JOIN rcs.ActeDepose AS ac ON ac.IdDepot = dp.Id

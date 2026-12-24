@@ -48,10 +48,10 @@ internal static partial class RejouerFormalite
         await ExecuterSqlAsync(v3, """
             -- Sa mention, et celles d'un rejeu precedent.
             DELETE FROM rcs.Mention WHERE IdAction = @a OR (IdDossier = @s AND DateMention >= CONVERT(date, GETDATE()));
-            UPDATE v2.ETABLISSEMENT SET ETBLS_ID_ACTRC_FIN = NULL, ETBLS_ETAT_ETBLS_CFE = NULLIF(ETBLS_ETAT_ETBLS_CFE, 'F'), ETBLS_DESTINATION_ETBLS_CFE = NULL, ETBLS_SUPPRIM_DATE_FIN = NULL,
-                   ETBLS_TYPE_ADRESSE = CASE WHEN ETBLS_SUPPRIME = 1 AND ETBLS_NUM_ORDRE >= 100000 THEN STUFF(ETBLS_TYPE_ADRESSE, 1, 1, '') ELSE ETBLS_TYPE_ADRESSE END,
-                   ETBLS_NUM_ORDRE = CASE WHEN ETBLS_NUM_ORDRE >= 100000 THEN ETBLS_NUM_ORDRE - 100000 ELSE ETBLS_NUM_ORDRE END, ETBLS_SUPPRIME = 0
-            WHERE ETBLS_ID_ACTRC_FIN = @a OR (ETBLS_ID_DSRCS = @s AND ETBLS_SUPPRIM_DATE_FIN >= CONVERT(date, GETDATE()));
+            UPDATE rcs.Etablissement SET IdActionFermeture = NULL, Etat = NULLIF(Etat, 'F'), Destination = NULL, DateFin = NULL,
+                   TypeAdresse = CASE WHEN EstSupprime = 1 AND Ordre >= 100000 THEN STUFF(TypeAdresse, 1, 1, '') ELSE TypeAdresse END,
+                   Ordre = CASE WHEN Ordre >= 100000 THEN Ordre - 100000 ELSE Ordre END, EstSupprime = 0
+            WHERE IdActionFermeture = @a OR (IdDossier = @s AND DateFin >= CONVERT(date, GETDATE()));
             """, ("@s", dossier), ("@a", d["DMND_ID_ACTRC"]));
         // Le rang des mentions du dossier, relu dans RIG v2 : celles d'avant gardent le leur, celles d'apres n'existaient pas encore.
         var rangs = await Q("SELECT MNTOB_ID_MNOBS AS id, MNTOB_NUM_ORDRE AS n, CASE WHEN MNTOB_ID_ACTRC > @a THEN 1 ELSE 0 END AS apres FROM dbo.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = @s");

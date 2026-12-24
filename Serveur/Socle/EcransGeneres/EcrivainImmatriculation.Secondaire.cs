@@ -221,6 +221,7 @@ internal sealed partial class EcrivainImmatriculation
             var greffePrincipal = Requis(EtapePrincipale, ChampGreffePrincipal);
             if (greffePrincipal.Length > 0 && !(greffePrincipal.Length == 4 && greffePrincipal.All(char.IsAsciiDigit)))
                 Rouge(EtapePrincipale, ChampGreffePrincipal, $"Le code greffe « {greffePrincipal} » doit compter quatre chiffres.");
+            else if (await EtablissementsRcs.GreffeInconnuAsync(geste, greffePrincipal, ct) is { } greffeInconnu) Rouge(EtapePrincipale, ChampGreffePrincipal, greffeInconnu);
             else if (greffePrincipal.Length > 0 && greffePrincipal == greffe)
                 Rouge(EtapePrincipale, ChampGreffePrincipal, $"Le greffe {greffePrincipal} est celui de la base : une société immatriculée ici à titre principal ouvre un établissement par une modification, pas par une immatriculation secondaire.");
             var siegeVoie = Requis(EtapePrincipale, ChampSiegeVoie);
@@ -256,6 +257,7 @@ internal sealed partial class EcrivainImmatriculation
             var nature = CodeDeListe(S(EtapeActivite, ChampNature), CodesNature, "une nature d'activité", out var refusNature);
             if (refusNature is not null) Rouge(EtapeActivite, ChampNature, refusNature);
             var naf = NulSiVide(S(EtapeActivite, ChampNaf).ToUpperInvariant());
+            if (await EtablissementsRcs.NafInconnuAsync(geste, naf, ct) is { } nafInconnu) Rouge(EtapeActivite, ChampNaf, nafInconnu);
             // L'annonce BODACC des évènements écrits, par la règle de RIG v2 : leur type pour un dossier B2 (ULT_GERBODIMR.cls:505). Un établissement principal : l'annonce B0003
             // « Mise en activité de la société. » (7019783, 6912436, 6877108, 6878959 et 6879022 de RIG_DEV) ; tout autre type est nommé, jamais tu.
             BodaccV2.Annonce? annonce = null;
@@ -329,13 +331,6 @@ internal sealed partial class EcrivainImmatriculation
             {
                 ["EstAssocieUnique"] = Coche(S(EtapeEntreprise, ChampAssocieUnique)), ["EstSansDuree"] = false, ["PublicationBodacc"] = 1,
             }, ct);
-            // L'activité de l'établissement (le dossier B2 n'en porte pas : aucune pour le dossier 214673).
-            var idActivite = await geste.InsererAsync("v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(await EditionsV2.ColonnesAsync(geste, "v2.ACTIVITE", ct), new Dictionary<string, object?>
-            {
-                ["ACTVT_ID_DSRCS"] = null, ["ACTVT_ACTIVITE_DECLAREE"] = activite, ["ACTVT_NATURE_ACTIVITES"] = nature, ["ACTVT_CODE_NAF"] = naf, ["ACTVT_ACTIVITE_AMBULANTE"] = false,
-                ["ACTVT_ACTIVITE_FORAINE"] = false, ["ACTVT_ACTIVITE_REGLEMENTEE"] = false, ["ACTVT_ETAT_INFO"] = "1", ["ACTVT_PERMANENTE"] = false,
-                ["ACTVT_SAISONNIERE"] = false,
-            }), ct);
 
             // L'action B2 (sans dépôt), son inscription S, ses évènements ISCRB et OETSC et leurs mentions.
             var idInscription = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.InscriptionRegistre", ct),
@@ -371,22 +366,27 @@ internal sealed partial class EcrivainImmatriculation
                 await EcrireMentionAsync(geste, idDossier, idAction, code, ordre, false, chrono, jour, jetons, null, ct);
 
             // Le siège hors ressort HRM (au greffe principal, sans action) et l'établissement secondaire EC (au greffe, créé par l'action).
-            var colEtab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
-            await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(colEtab, new Dictionary<string, object?>
+            await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
             {
-                ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = siege, ["ETBLS_NUM_ORDRE"] = 1, ["ETBLS_TYPE_ADRESSE"] = "HRM",
-                ["ETBLS_CATEGORIE_ETBLS_CFE"] = "S", ["ETBLS_CODE_GREFFE"] = greffePrincipal, ["ETBLS_SUPPRIME"] = false, ["ETBLS_ETAT_INFO"] = "1",
-                ["ETBLS_ADRESSE_IDEM"] = false, ["ETBLS_COMMERCIAL"] = true, ["ETBLS_PERMANENT"] = true,
-            }), ct);
-            await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(colEtab, new Dictionary<string, object?>
+                ["IdDossier"] = idDossier, ["IdAdresse"] = siege, ["Ordre"] = 1, ["TypeAdresse"] = "HRM",
+                ["Categorie"] = "S", ["CodeGreffe"] = greffePrincipal, ["EstSupprime"] = false,
+                ["EstAdresseIdentique"] = false, ["EstCommercial"] = true,
+            }, ct);
+            var idEtablissement = await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
             {
-                ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = adresseEtablissement, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_NUM_ORDRE"] = 1,
-                ["ETBLS_TYPE_ADRESSE"] = principal ? "ESM" : "EC", ["ETBLS_CODE_ADRESSE_BODACC"] = "SEC" /* 279 EC sur 285 */, ["ETBLS_ACTIVITE_IDEM"] = false, ["ETBLS_ETAT_INFO"] = "1", ["ETBLS_ADRESSE_IDEM"] = false,
-                ["ETBLS_COMMERCIAL"] = true, ["ETBLS_SUPPRIME"] = false, ["ETBLS_CODE_GREFFE"] = greffe, ["ETBLS_ETAT_ETBLS_CFE"] = "O",
-                ["ETBLS_CATEGORIE_ETBLS_CFE"] = principal ? "EP" : "ES", ["ETBLS_PERMANENT"] = true, ["ETBLS_ID_ACTVT"] = idActivite, ["ETBLS_DATE_DEBUT"] = debut,
-                ["ETBLS_ORIGINE_FONDS"] = codeOrigine, ["ETBLS_MODE_EXPLOITATION"] = codeOrigine == "LG" ? "LG" : "D", ["ETBLS_ENSEIGNE"] = NulSiVide(S(EtapeEtablissement, ChampEnseigne)),
-                ["ETBLS_NOM_COMMERCIAL"] = NulSiVide(S(EtapeEtablissement, ChampNomCommercial)),
-            }), ct);
+                ["IdDossier"] = idDossier, ["IdAdresse"] = adresseEtablissement, ["IdActionOuverture"] = idAction, ["Ordre"] = 1,
+                ["TypeAdresse"] = principal ? "ESM" : "EC", ["CodeAdresseBodacc"] = "SEC" /* 279 EC sur 285 */, ["EstActiviteIdentique"] = false, ["EstAdresseIdentique"] = false,
+                ["EstCommercial"] = true, ["EstSupprime"] = false, ["CodeGreffe"] = greffe, ["Etat"] = "O",
+                ["Categorie"] = principal ? "EP" : "ES", ["DateDebut"] = debut,
+                ["OrigineFonds"] = codeOrigine, ["ModeExploitation"] = codeOrigine == "LG" ? "LG" : "D", ["Enseigne"] = NulSiVide(S(EtapeEtablissement, ChampEnseigne)),
+                ["NomCommercial"] = NulSiVide(S(EtapeEtablissement, ChampNomCommercial)),
+            }, ct);
+            // L'activité de l'établissement (le dossier B2 n'en porte pas : aucune pour le dossier 214673).
+            await EtablissementsRcs.AjouterActiviteAsync(geste, idDossier, idEtablissement, new Dictionary<string, object?>
+            {
+                ["ActiviteDeclaree"] = activite, ["NatureActivite"] = nature, ["CodeNaf"] = naf, ["EstAmbulante"] = false, ["EstForaine"] = false, ["EstReglementee"] = false,
+                ["EstPermanente"] = false, ["EstSaisonniere"] = false,
+            }, ct);
 
             if (annonce is not null)
             {

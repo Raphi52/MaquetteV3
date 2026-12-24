@@ -409,13 +409,16 @@ SET IDENTITY_INSERT rcs.Dossier ON;
 INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
 VALUES (1800605, 1800605, 'B1', '2026B18605', '518006605', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NomVoie, CodePostal, Localite, Pays) VALUES (1800696, 'RUE DU SIEGE EPSILON', '38000', 'GRENOBLE', 'FRA');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 SET IDENTITY_INSERT rcs.Action ON;
 INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES (1800605, 1800605, NULL, 'SDCA', '2');
 SET IDENTITY_INSERT rcs.Action OFF;
 EXEC sp_executesql N'
 UPDATE ref.FormeJuridique SET LibelleAbrege = ''SAS'', EstMasculin = 0, AComptaC = 0 WHERE Code = ''D18A'';
 INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, DateDissolution, Denomination) VALUES (1800605, ''D18A'', NULL, ''INJ EPSILON'');
-INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME) VALUES (1800695, 1800696, 1800605, ''SPM'', 0);
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime) VALUES (1800695, 1800696, 1800605, ''SPM'', 0);
 SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES (1800665, 1800605, ''SDCA'', ''1'', ''2''); SET IDENTITY_INSERT rcs.Diligence OFF;
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
     IdInstance, EstFacturee, Auteur, Intervenant)
@@ -465,7 +468,7 @@ INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire, LibelleA
     AComptaC, SiegeEtranger) VALUES (''D18E'', NULL, ''1'', ''SA'', 0, 0, ''1'');
 INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, DateDissolution, Denomination) VALUES
     (1800606, ''D18E'', NULL, ''INJ ZETA''), (1800608, ''D18A'', NULL, ''INJ THETA'');
-INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_NUM_ORDRE) VALUES
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime, Ordre) VALUES
     (1800697, 1800697, 1800606, ''SPM'', 0, 1), (1800698, 1800698, 1800606, ''EC'', 0, 2);
 SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
     (1800666, 1800606, ''SDCA'', ''1'', ''2''), (1800667, 1800607, ''SDCA'', ''1'', ''2''), (1800668, 1800608, ''SDCA'', ''1'', ''2''); SET IDENTITY_INSERT rcs.Diligence OFF;
@@ -491,7 +494,6 @@ INSERT INTO jeu.DirigeantPhysique (Id, Civilite, Patronyme, Prenom) VALUES
 --   - 611, forme D18A (sans siege etranger), AUCUN siege, un EC 1800785 : le referent est le siege, nul (EtablissementSiege,
 --     DossierRCS.cs:885) -> AUCUNE adresse ; jumeau : 605 (bloc 8, son siege 1800696) ;
 --   - 612, forme D18F, siege SPM a PARIS ('FRA') au greffe « 9999 » (ETBLS_CODE_GREFFE) : etranger -> l'EC 1800787.
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_CODE_GREFFE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_CODE_GREFFE varchar(4) NULL;
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (1800609, 'Morale'), (1800610, 'Morale'), (1800611, 'Morale'), (1800612, 'Morale');
 SET IDENTITY_INSERT rcs.Personne OFF;
@@ -530,7 +532,7 @@ INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire, LibelleA
 INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, DateDissolution, Denomination) VALUES
     (1800609, ''D18F'', NULL, ''INJ IOTA''), (1800610, ''D18F'', NULL, ''INJ KAPPA''), (1800611, ''D18A'', NULL, ''INJ LAMBDA''),
     (1800612, ''D18F'', NULL, ''INJ MU'');
-INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_NUM_ORDRE, ETBLS_CODE_GREFFE) VALUES
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime, Ordre, CodeGreffe) VALUES
     (1800781, 1800781, 1800609, ''SPM'', 0, 1, NULL), (1800782, 1800782, 1800609, ''EC'', 0, 2, NULL),
     (1800783, 1800783, 1800610, ''SPM'', 0, 1, NULL), (1800784, 1800784, 1800610, ''EC'', 0, 2, NULL),
     (1800785, 1800785, 1800611, ''EC'', 0, 1, NULL),

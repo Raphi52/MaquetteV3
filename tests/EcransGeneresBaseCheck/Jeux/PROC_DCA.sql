@@ -288,7 +288,7 @@ SET IDENTITY_INSERT rcs.Dossier OFF;
 -- « Recu de provision », FUSION_RIG, maquette LOT2_RECU, processus EDIT_RECU, source ENCAISSEMENT, impression 1, recto verso 0,
 -- affiche avant impression 1 -- l'UPDATE qui suit l'insertion commune, qui la pose a 0).
 EXEC sp_executesql N'
-INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE) VALUES
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse) VALUES
     (2603801, 2603501, 2601001, ''SPM''), (2603807, 2603507, 2601007, ''SPM'');
 IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = ''SARL26O'')
     INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire) VALUES (''SARL26O'', NULL, ''1'');
@@ -604,7 +604,7 @@ EXEC sp_executesql N'
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE, PRMED_IMPRESSION)
 SELECT ''LRAR_RCS'', N''Lettre recommandée avec AR (RCS)'', N''Lettre recommandée avec AR'', ''RIG_LOT_UN'', ''LRAR_RCS'', 1
 WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LRAR_RCS'');
-INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE) VALUES (2603809, 2603501, 2601009, ''SPM'');';
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse) VALUES (2603809, 2603501, 2601009, ''SPM'');';
 -- Le document produit d'une edition (lot 5 du plan-0b5d53ce : EditionsV2.DocumentAsync), colonne de RIG v2 (DEMANDE_EDITION.sql).
 IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_DOCUMENT_EDITION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_DOCUMENT_EDITION varchar(40) NULL;
 

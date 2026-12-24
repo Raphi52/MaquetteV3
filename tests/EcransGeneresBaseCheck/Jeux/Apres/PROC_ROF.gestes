@@ -6,7 +6,7 @@ valeur: Formalité › Date d'effet = 2025-12-31
 valeur: Formalité › Date de cessation d'activité = 2025-12-31
 resultat: fait
 controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), '|', EtatInpi, '|', DATEDIFF(day, DateRadiation, ModifieLe), DATEDIFF(day, DateMajInfogreffe, ModifieLe)) FROM rcs.Dossier WHERE Id = 9120005 => 5|20251231|AEnvoyer|00
-controle: SELECT CONCAT(ETBLS_TYPE_ADRESSE, ETBLS_ETAT_ETBLS_CFE, ETBLS_DESTINATION_ETBLS_CFE, CONVERT(int, ETBLS_SUPPRIME), CASE WHEN ETBLS_ID_ACTRC_FIN IS NULL THEN '-' ELSE '+' END) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 9120005 => EPPFF0+
+controle: SELECT CONCAT(TypeAdresse, Etat, Destination, CONVERT(int, EstSupprime), CASE WHEN IdActionFermeture IS NULL THEN '-' ELSE '+' END) FROM rcs.Etablissement WHERE IdDossier = 9120005 => EPPFF0+
 controle: SELECT CONCAT(e.Texte, '|', CONVERT(int, e.EstObjetDepot), '|', i.TypeInscription, i.EtatEnvoiInpi, '|', p.PSSGC_TYPE_LIASSE_CFE) FROM rcs.Action AS a JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE a.IdDossier = 9120005 => Radiation d'office (Article L. 613-4 du code de la sécurité sociale) du 31/12/2025|1|RAEnvoyer|O
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ROF' AND DMND_ID_DSRCS = 9120005) => ROFRCSED_1_IMP 8, KBISXML_1_PDF 13, AINPI_1_IMP 14
 ---

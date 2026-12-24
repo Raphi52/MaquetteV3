@@ -71,7 +71,7 @@ internal static partial class FluxEditionsRcs
         var identite = pp is null ? "" : $"{Capitale(P("Civilite"))} {P("Nom")} {P("Prenoms")}" + (P("Patronyme") == P("Nom") ? "" : $" né(e) {P("Patronyme")}");
         etape.Operation("références dossier").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? registre + g.Ville : "").Ult("N° de gestion", dossier.NumeroGestion)
             .Ult("PM dénomination d'usage", dossier.Denomination).Ult("Identité d'une PP", identite).Ult("adresse ligne", await AdresseDuCertificatAsync(cn, dossier, g, ct))
-            .Ult("adresse", await AdresseEtiquetteAsync(cn, dossier.Id, "ETBLS_SUPPRIME = 0 AND ISNULL(ETBLS_TYPE_ADRESSE, '') NOT IN ('ASM', 'AHRM')", true, ct));
+            .Ult("adresse", await AdresseEtiquetteAsync(cn, dossier.Id, "EstSupprime = 0 AND ISNULL(TypeAdresse, '') NOT IN ('ASM', 'AHRM')", true, ct));
     }
 
     /// <summary>
@@ -81,29 +81,29 @@ internal static partial class FluxEditionsRcs
     /// </summary>
     private static async Task<string> AdresseDuCertificatAsync(SqlConnection cn, Dossier dossier, Greffe g, CancellationToken ct)
     {
-        async Task<string> Etablissement(string filtre, string ordre = "ETBLS_ID_ETBLS")
-            => int.TryParse(await ScalaireAsync(cn, $"SELECT TOP (1) ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @p AND ETBLS_SUPPRIME = 0 AND {filtre} ORDER BY {ordre}", dossier.Id, ct), out var id)
+        async Task<string> Etablissement(string filtre, string ordre = "Id")
+            => int.TryParse(await ScalaireAsync(cn, $"SELECT TOP (1) IdAdresse FROM rcs.Etablissement WHERE IdDossier = @p AND EstSupprime = 0 AND {filtre} ORDER BY {ordre}", dossier.Id, ct), out var id)
                 ? (await AdresseMultiLignesAsync(cn, id, ct, " ")).Replace('|', ' ') : "";
         if (dossier.TypeRcs == "AC" || dossier.TypeRcs.EndsWith('1'))
         {
             var siege = await FluxModelesHtml.LigneAsync(cn, """
                 SELECT TOP (1) f.SiegeEtranger, a.Pays FROM rcs.InscritMoral AS i LEFT JOIN ref.FormeJuridique AS f ON f.Code = i.FormeJuridique
-                LEFT JOIN v2.ETABLISSEMENT AS e ON e.ETBLS_ID_DSRCS = i.IdDossier AND e.ETBLS_TYPE_ADRESSE = 'SPM' AND e.ETBLS_SUPPRIME = 0
-                LEFT JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS WHERE i.IdDossier = @d
+                LEFT JOIN rcs.Etablissement AS e ON e.IdDossier = i.IdDossier AND e.TypeAdresse = 'SPM' AND e.EstSupprime = 0
+                LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse WHERE i.IdDossier = @d
                 """, ct, ("@d", dossier.Id));
             var (etranger, pays) = (FluxModelesHtml.Texte(siege?["SiegeEtranger"]).Trim(), FluxModelesHtml.Texte(siege?["Pays"]).Trim());
-            return await Etablissement(etranger == "1" || etranger == "2" && pays is not ("FRA" or "") ? "ETBLS_TYPE_ADRESSE = 'EPM'" : "ETBLS_TYPE_ADRESSE IN ('SPM', 'EPP', 'APA')");
+            return await Etablissement(etranger == "1" || etranger == "2" && pays is not ("FRA" or "") ? "TypeAdresse = 'EPM'" : "TypeAdresse IN ('SPM', 'EPP', 'APA')");
         }
-        var principal = await Etablissement("ETBLS_TYPE_ADRESSE IN ('HRM', 'HRP')");
-        var secondaire = await Etablissement($"ETBLS_TYPE_ADRESSE = 'ESM' AND (ETBLS_CODE_GREFFE IS NULL OR ETBLS_CODE_GREFFE = '{g.Code.Replace("'", "''", StringComparison.Ordinal)}')");
-        if (secondaire.Length == 0) secondaire = await Etablissement("ETBLS_TYPE_ADRESSE = 'EC'", "ETBLS_NUM_ORDRE");
+        var principal = await Etablissement("TypeAdresse IN ('HRM', 'HRP')");
+        var secondaire = await Etablissement($"TypeAdresse = 'ESM' AND (CodeGreffe IS NULL OR CodeGreffe = '{g.Code.Replace("'", "''", StringComparison.Ordinal)}')");
+        if (secondaire.Length == 0) secondaire = await Etablissement("TypeAdresse = 'EC'", "Ordre");
         return secondaire.Length > 0 ? principal + "|" + secondaire : principal;
     }
 
     /// <summary>ULT_ETIQUETTE, sur deux lignes : l'adresse du premier etablissement du dossier que retient <paramref name="filtre"/> ; <paramref name="pays"/> : « -FRANCE- » a la suite.</summary>
     private static async Task<string> AdresseEtiquetteAsync(SqlConnection cn, int idDossier, string filtre, bool pays, CancellationToken ct)
     {
-        if (!int.TryParse(await ScalaireAsync(cn, $"SELECT TOP (1) ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @p AND {filtre} ORDER BY ETBLS_ID_ETBLS", idDossier, ct), out var id)
+        if (!int.TryParse(await ScalaireAsync(cn, $"SELECT TOP (1) IdAdresse FROM rcs.Etablissement WHERE IdDossier = @p AND {filtre} ORDER BY Id", idDossier, ct), out var id)
             || await FluxModelesHtml.LigneAsync(cn, """
                 SELECT a.*, t.Libelle AS LibelleVoie, p.Libelle AS LibellePays FROM rcs.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie LEFT JOIN ref.Pays AS p ON p.Code = a.Pays WHERE a.Id = @i
                 """, ct, ("@i", id)) is not { } a) return "";
@@ -219,7 +219,7 @@ internal static partial class FluxEditionsRcs
         var societe = flux.Etape("la société", false);
         societe.Operation("identité PM").Ult("N° de gestion en cours", dossier.NumeroGestion).Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? registre + g.Ville : "").Ult("Libellé registre", libelle)
             .Ult("identité", pp is null ? $"{dossier.Denomination} - {dossier.FormeJuridique}" : $"{P("Patronyme")} {P("Prenoms")}" + (P("Usage").Length > 0 ? ", nom d'usage : " + P("Usage") : ""));
-        societe.Operation("adresse du siège social").Ult("adresse", await AdresseEtiquetteAsync(cn, dossier.Id, "ETBLS_SUPPRIME = 0 AND ETBLS_TYPE_ADRESSE IN ('SPM', 'EPP', 'APA', 'NQS')", true, ct));
+        societe.Operation("adresse du siège social").Ult("adresse", await AdresseEtiquetteAsync(cn, dossier.Id, "EstSupprime = 0 AND TypeAdresse IN ('SPM', 'EPP', 'APA', 'NQS')", true, ct));
 
         var actes = flux.Etape("les actes", false);
         await using (var cmd = new SqlCommand("""
