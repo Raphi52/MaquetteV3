@@ -187,7 +187,7 @@ internal static class BancRedactionBodacc
         const string Tribunal = "<numeroGreffe>3801</numeroGreffe><numeroDepartement>38</numeroDepartement><tribunal><typeTribunal>Greffe du Tribunal de Commerce</typeTribunal><nomTribunal>de Grenoble</nomTribunal></tribunal>";
         static string Rcs(string siren, string greffe, string statut, string registre = "RCS") => $"<inscriptionRCS><numeroImmatriculation><numeroIdentification>{siren}</numeroIdentification><codeRCS>{registre}</codeRCS><nomGreffeImmat>{greffe}</nomGreffeImmat><statutRCS>{statut}</statutRCS></numeroImmatriculation></inscriptionRCS>";
         const string Ni = "<inscriptionRCS><nonInscrit>N</nonInscrit></inscriptionRCS>";
-        const string Voie = "<numeroVoie>12 bis</numeroVoie><typeVoie>Rue</typeVoie><nomVoie>des Lilas</nomVoie><codePostal>38000</codePostal><ville>Grenoble cedex 9</ville>", VoieRcs = "<numeroVoie>12 bis</numeroVoie><typeVoie>Rue</typeVoie><nomVoie>Des Lilas</nomVoie><codePostal>38000</codePostal><ville>Grenoble cedex 9</ville>";
+        const string VoieRcs = "<numeroVoie>12 bis</numeroVoie><typeVoie>Rue</typeVoie><nomVoie>DES LILAS</nomVoie><codePostal>38000</codePostal><ville>Grenoble cedex 9</ville>";
         const string Sarl = "<formeJuridique>Société à responsabilité limitée</formeJuridique>", Tarif = "<montantTarif>87.50</montantTarif><devise>EUR</devise></facturation>";
         const string Facture = "<facturation><dateDepotAvis>2026-01-05</dateDepotAvis>" + Tarif;
         static string Parue(string ou) => $"<parutionAvisPrecedent><nomPublication>{ou}</nomPublication><numeroParution>20250012</numeroParution><dateParution>2025-01-17</dateParution><numeroAnnonce>345</numeroAnnonce></parutionAvisPrecedent>";
@@ -253,7 +253,8 @@ internal static class BancRedactionBodacc
         foreach (var balise in a.Concat(b).Select(x => x.Balise).Distinct())
         {
             var (x, y) = (string.Join(" + ", a.Where(l => l.Balise == balise).Select(l => l.Valeur)), string.Join(" + ", b.Where(l => l.Balise == balise).Select(l => l.Valeur)));
-            if (x != y || a.Count(l => l.Balise == balise) != b.Count(l => l.Balise == balise)) ecarts.Add(new(balise, x, y));
+            if (x != y && a.Where(l => l.Balise == balise).Select(l => l.Valeur).Order().SequenceEqual(b.Where(l => l.Balise == balise).Select(l => l.Valeur).Order())) ecarts.Add(new(balise + " (memes valeurs, autre ordre)", x, y));
+            else if (x != y || a.Count(l => l.Balise == balise) != b.Count(l => l.Balise == balise)) ecarts.Add(new(balise, x, y));
         }
         if (ecarts.Count == 0 && !XNode.DeepEquals(v2, v3)) ecarts.Add(new("(ordre)", "", ""));
         return ecarts;
@@ -262,7 +263,9 @@ internal static class BancRedactionBodacc
     private static async Task ReellesAsync(string racine, int taille, Action<bool, string> exiger)
     {
         // Les familles : les trois du lot, puis tout le reste. Une annonce est de la premiere qui la prend.
-        const string Depuis = "b.BDCCR_DATE_ENVOI >= '20250101' AND b.BDCCR_ID_BRDRC IS NOT NULL";
+        // Hors du compte : un jugement supprime depuis (son annonce n'a plus d'evenement, EvenementProcedure.Delete) ; les essais du bordereau « CBC », que la RIG v2 en cours d'ecriture ajoute.
+        const string Depuis = "b.BDCCR_DATE_ENVOI >= '20250101' AND b.BDCCR_ID_BRDRC IS NOT NULL", Hors = "(b.BDCCR_ID_EVNPR IS NULL AND b.BDCCR_TYPE_BODACC LIKE 'P%' OR b.BDCCR_TYPE_BODACC = 'C0399')";
+        Console.WriteLine($"    hors du compte : {await B.Scalaire(Dev, $"SELECT COUNT(*) FROM BODACC AS b WHERE {Depuis} AND b.BDCCR_ID_EVNPR IS NULL AND b.BDCCR_TYPE_BODACC LIKE 'P%'")} jugement(s) supprime(s) depuis, {await B.Scalaire(Dev, $"SELECT COUNT(*) FROM BODACC AS b WHERE {Depuis} AND b.BDCCR_TYPE_BODACC = 'C0399'")} annonce(s) CBC, que la V3 refuse (schema a part)");
         const string Morale = "EXISTS (SELECT 1 FROM EVENEMENT_PROCEDURE JOIN PROCEDURE_COLLECTIVE ON PRCLL_ID_PRCLL = EVNPR_ID_PRCLL JOIN INSCRIT_PM ON INSPM_ID_DSRCS = PRCLL_ID_DSRCS WHERE EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR AND PRCLL_ID_NINSC IS NULL AND PRCLL_INSCRIT_REGISTRE_METIER = 0)";
         const string Cite = "EXISTS (SELECT 1 FROM BODACC_RCS_XML JOIN BODACC_RCS_XML_DET ON BDCRCXD_ID_BDCRCX = BDCRCX_ID_BDCRCX WHERE BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC AND BDCRCXD_TYPE_DETAIL <> 'DIRI')";
         var familles = new Dictionary<string, List<int>>();
@@ -276,7 +279,7 @@ internal static class BancRedactionBodacc
             ("autres annonces du registre", "b.BDCCR_ID_EVNPR IS NULL"),
         })
         {
-            var ids = (await B.Lignes(Dev, $"SELECT b.BDCCR_ID_BDCRC FROM BODACC AS b WHERE {Depuis} AND {filtre} ORDER BY {Bdf.AuSort("b.BDCCR_ID_BDCRC")}")).Select(l => (int)l[0]!).Where(id => !prises.Contains(id)).ToList();
+            var ids = (await B.Lignes(Dev, $"SELECT b.BDCCR_ID_BDCRC FROM BODACC AS b WHERE {Depuis} AND NOT {Hors} AND {filtre} ORDER BY {Bdf.AuSort("b.BDCCR_ID_BDCRC")}")).Select(l => (int)l[0]!).Where(id => !prises.Contains(id)).ToList();
             if (taille > 0) ids = [.. ids.Take(taille)];
             familles[nom] = ids;
             prises.UnionWith(ids);
@@ -284,7 +287,7 @@ internal static class BancRedactionBodacc
 
         await using var v3 = await BaseAsync(racine, Dev, "RedactionReelle");
         // Les identifiants, tels quels ou par la date quand tout est joue : une liste de 55 000 numeros ne tient pas dans une requete.
-        var choisies = taille > 0 ? string.Join(",", prises) : $"SELECT b.BDCCR_ID_BDCRC FROM BODACC AS b WHERE {Depuis}";
+        var choisies = taille > 0 ? $"SELECT CONVERT(int, value) FROM STRING_SPLIT('{string.Join(",", prises)}', ',')" : $"SELECT b.BDCCR_ID_BDCRC FROM BODACC AS b WHERE {Depuis} AND NOT {Hors}";
         // L'annonce qu'une autre corrige a perdu son action : la nouvelle l'a prise (ULT_G0BODREC.cls). Le jour de son envoi, elle l'avait encore : on la lui rend.
         var suivantes = $"SELECT s.BDCCR_ID_BDCRC FROM BODACC AS s WHERE s.BDCCR_ID_PREC_BOD IN ({choisies})";
         var actions = $"ACTRC_ID_BDCRC IN ({choisies}) OR ACTRC_ID_BDCRC IN ({suivantes})";
@@ -319,7 +322,11 @@ internal static class BancRedactionBodacc
             foreach (var avis in XElement.Parse("<x>" + await B.Scalaire(Dev, $"SELECT BRDRC_DONNEES_XML FROM BORDEREAU WHERE BRDRC_ID_BRDRC = {bordereau.Key}") + "</x>").Descendants("identifiantClient"))
                 if (bordereau.FirstOrDefault(l => (string)l[0]! == avis.Value.Trim()) is { } l) attendus[(int)l[1]!] = avis.Parent!;
         var perdues = await B.Lignes(v3.Connexion, "SELECT b.BDCCR_ID_BDCRC, s.BDCCR_ID_BDCRC FROM v2.BODACC AS b JOIN v2.BODACC AS s ON s.BDCCR_ID_PREC_BOD = b.BDCCR_ID_BDCRC WHERE b.BDCCR_ID_EVNPR IS NULL AND NOT EXISTS (SELECT 1 FROM rcs.Action WHERE IdAnnonceBodacc = b.BDCCR_ID_BDCRC)");
-        foreach (var l in perdues) await B.Sql(v3.Connexion, "INSERT INTO rcs.Action (IdDossier, IdNonInscrit, IdInscriptionRegistre, IdDepot, IdAnnonceBodacc, DateArrivee, CodeProcessus, EtatAction) SELECT TOP (1) IdDossier, IdNonInscrit, IdInscriptionRegistre, IdDepot, @b, DateArrivee, CodeProcessus, EtatAction FROM rcs.Action WHERE IdAnnonceBodacc = @s", ("@b", l[0]), ("@s", l[1]));
+        // La derniere d'abord : l'annonce corrigee deux fois reprend l'action que sa correction vient de reprendre.
+        foreach (var l in perdues.OrderByDescending(l => (int)l[1]!)) await B.Sql(v3.Connexion, "INSERT INTO rcs.Action (IdDossier, IdNonInscrit, IdInscriptionRegistre, IdDepot, IdAnnonceBodacc, DateArrivee, CodeProcessus, EtatAction) SELECT TOP (1) IdDossier, IdNonInscrit, IdInscriptionRegistre, IdDepot, @b, DateArrivee, CodeProcessus, EtatAction FROM rcs.Action WHERE IdAnnonceBodacc = @s", ("@b", l[0]), ("@s", l[1]));
+        // Le SIREN d'un non-inscrit qui n'en a pas est celui de sa fiche ENTREPRISE, que l'import range dans son identite.
+        foreach (var l in await B.Lignes(Dev, $"SELECT NINSC_ID_NINSC, ENTRP_SIREN FROM NON_INSCRIT JOIN ENTREPRISE ON ENTRP_ID_RPRTR = NINSC_ID_RPRTR WHERE NINSC_NUM_SIREN IS NULL AND ENTRP_SIREN IS NOT NULL AND NINSC_ID_NINSC IN ({nonInscrits})"))
+            await B.Sql(v3.Connexion, "UPDATE i SET SirenDeclare = @s FROM rcs.Identite AS i JOIN rcs.Dossier AS d ON d.IdIdentite = i.Id WHERE d.NumeroNonInscrit = @i", ("@s", l[1]), ("@i", l[0]));
         await B.Sql(v3.Connexion, "CREATE INDEX IX_BancAction ON rcs.Action (IdAnnonceBodacc); CREATE INDEX IX_BancDetail ON v2.BODACC_RCS_XML_DET (BDCRCXD_ID_BDCRCX); CREATE INDEX IX_BancTexte ON v2.BODACC_RCS_XML (BDCRCX_ID_BDCRC); CREATE UNIQUE INDEX IX_BancAnnonce ON v2.BODACC (BDCCR_ID_BDCRC); CREATE INDEX IX_BancEtab ON v2.ETABLISSEMENT_PC (ETBPC_ID_PRCLL);");
         await B.Sql(v3.Connexion, "CREATE TABLE dbo.Choisies (Id int PRIMARY KEY);");
         foreach (var lot in prises.Chunk(1000)) await B.Sql(v3.Connexion, $"INSERT INTO dbo.Choisies VALUES {string.Join(",", lot.Select(i => $"({i})"))};");
@@ -332,9 +339,14 @@ internal static class BancRedactionBodacc
         var debut = DateTime.Now;
         var erreurs = await PreparerAsync(v3);
         var rediges = await AvisAsync(v3);
-        Console.WriteLine($"    {prises.Count} vraies annonces depuis 2025 preparees en {(DateTime.Now - debut).TotalSeconds:0} s, {erreurs.Count} ligne(s) au journal ; {perdues.Count} annonces corrigees depuis ont repris leur action");
+        Console.WriteLine($"    {prises.Count} vraies annonces envoyees depuis 2025 preparees en {(DateTime.Now - debut).TotalSeconds:0} s, {erreurs.Count} ligne(s) au journal ; {perdues.Count} annonces corrigees depuis ont repris leur action");
         var refus = erreurs.Select(e => (Id: Regex.Match(e, @"annonce (\d+) : ") is { Success: true } m ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : 0, Motif: e)).Where(e => e.Id > 0).ToDictionary(e => e.Id, e => e.Motif[(e.Motif.IndexOf(" : ", StringComparison.Ordinal) + 3)..]);
         var detail = Environment.GetEnvironmentVariable("RIGV3_REDACTION_DETAIL") is { Length: > 0 } ou ? new StringBuilder() : null;
+        // Quelques annonces de 2026 ont ete ecrites par la base de dev elle-meme, sous son greffe d'essai 9995 : ici le greffe est 3801, son en-tete ne se compare pas.
+        var essais = attendus.Values.Where(a => (string?)a.Element("dossier")?.Element("numeroGreffe") == "9995").ToList();
+        foreach (var a in essais.Concat(attendus.Where(a => essais.Contains(a.Value)).Select(a => rediges.GetValueOrDefault(a.Key)!)).Where(a => a is not null).ToList())
+            foreach (var balise in new[] { "numeroGreffe", "numeroDepartement", "tribunal" }) a.Element("dossier")!.Element(balise)?.Remove();
+        if (essais.Count > 0) Console.WriteLine($"    {essais.Count} annonces ecrites sous le greffe d'essai 9995 : comparees sans l'en-tete du greffe");
         foreach (var (nom, ids) in familles)
         {
             var (identiques, ecarts, refusees) = (0, new List<(int Id, List<Ecart> Ecarts)>(), new List<int>());

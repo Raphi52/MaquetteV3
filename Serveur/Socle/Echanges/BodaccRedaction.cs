@@ -47,6 +47,9 @@ internal static class BodaccRedaction
 
         /// <summary>La valeur telle quelle : RIG v2 publie l'espace que l'agent a laisse en fin de saisie (en judiciaire), ou en fait un point (Nettoyer, au registre).</summary>
         public string Brut(string cle) => valeurs[cle].ToString()!;
+
+        /// <summary>Un texte du judiciaire : les retours a la ligne n'arrivent pas dans le bordereau de RIG v2 (vu sur toutes ses annonces qui en saisissent un).</summary>
+        public string SansRetour(string cle) => Brut(cle).Replace("\r", "").Replace("\n", "");
         public bool Oui(string cle) => valeurs[cle] is true;
         public int? Cle(string cle) => valeurs[cle] as int?;
         public string? Jour(string cle) => Date(valeurs[cle]);
@@ -312,7 +315,7 @@ internal static class BodaccRedaction
     /// <summary>Le débiteur de la procédure d'abord, puis chaque débiteur à qui elle est étendue (d'un jugement d'extension : ceux de ce jour-là). Un non-inscrit l'emporte sur un dossier (LignePersonne).</summary>
     private const string Debiteurs = """
         SELECT s.IdDebiteur, s.InscritRm, s.DepartementRm, s.IdAdresse, d.Id AS IdDossier, CONVERT(bit, CASE WHEN d.Genre=N'NonInscrit' THEN 1 ELSE 0 END) AS EstNonInscrit,
-            d.TypeRcs, d.NumeroGestion, d.EstEirl, d.CodeGreffe, d.DateRadiation, gr.Ville AS VilleRcs, ISNULL(d.Siren, pe.Siren) AS Siren,
+            d.TypeRcs, d.NumeroGestion, d.EstEirl, d.CodeGreffe, d.DateRadiation, gr.Ville AS VilleRcs, COALESCE(d.Siren, pe.Siren, e.SirenDeclare) AS Siren,
             CONVERT(bit, CASE WHEN m.IdDossier IS NULL THEN 0 ELSE 1 END) AS EstMorale, i.Denomination, i.Sigle, i.Patronyme, i.Prenoms, i.NomUsage,
             fj.LibelleExhaustif AS Forme, fj.FileNumeroGestion AS File_
         FROM (
@@ -358,7 +361,7 @@ internal static class BodaccRedaction
         if (debiteurs.Count == 0 || debiteurs.Any(d => d.Cle("IdDossier") is null)) throw new InvalidDataException("Débiteur de la procédure introuvable.");
         foreach (var d in debiteurs) dossier.Add(await DebiteurAsync(geste, r, d, etablissements, f, exterieure, annule, pc is not null, ct));
 
-        var jugement = XElement.Parse(r.Texte("Jugement").Replace("  ", " "));
+        var jugement = XElement.Parse(r.SansRetour("Jugement").Trim().Replace("  ", " "));
         if (jugement.Name != (annule ? "jugementAnnule" : "jugement")) throw new InvalidDataException("Jugement manquant.");
         xml.Add(new XElement("facturation", Champ("dateDepotAvis", Date(envoi)), Champ("montantTarif", Convert.ToString(r["BDCCR_COUT_BODACC"], CultureInfo.InvariantCulture)),
             Champ("devise", r.Texte("BDCCR_MONNAIE"))), jugement, corrige ? Precedent(r, f) : null);
@@ -403,7 +406,7 @@ internal static class BodaccRedaction
         var adresse = procedure ? (lies.FirstOrDefault() ?? etablissements.FirstOrDefault(e => Convert.ToInt32(e["Ordre"], CultureInfo.InvariantCulture) == 1) ?? premier).Cle("IdAdresse") : d.Cle("IdAdresse");
         var enseigne = Mots(premier.Texte("Enseigne"));
         personne.Add(Champ("enseigne", enseigne.Length == 0 ? null : char.ToUpper(enseigne[0], CultureInfo.CurrentCulture) + enseigne[1..]),
-            ChampBrut("activite", premier.Brut("Activite").Replace('/', ',').Replace('\\', ',').ToLowerInvariant()), await AdresseJudiciaireAsync(geste, adresse, ct));
+            ChampBrut("activite", premier.SansRetour("Activite").Replace('/', ',').Replace('\\', ',').ToLowerInvariant()), await AdresseJudiciaireAsync(geste, adresse, ct));
         return personne;
     }
 
@@ -495,7 +498,7 @@ internal static class BodaccRedaction
         if (r.Texte("Pays") is not ("" or "FRA"))
             return new("adresseEtranger", Champ("adresse", string.Join(" ", new[] { numero.Length > 0 ? numero + "," : "", type, voie, suite, cp, ville }.Where(s => s.Length > 0))), Champ("pays", r.Texte("LibellePays")));
         var bp = r.Texte("BoitePostale").Replace("BP", "", StringComparison.OrdinalIgnoreCase).Trim();
-        return new(france, Champ("numeroVoie", numero), Champ("typeVoie", type), Champ("nomVoie", voie), Champ("complGeographique", suite), bp.Length > 0 ? Champ("BP", "BP " + Limite(bp, 5)) : null,
+        return new(france, ChampBrut("numeroVoie", numero), Champ("typeVoie", type), Champ("nomVoie", voie), Champ("complGeographique", suite), bp.Length > 0 ? Champ("BP", "BP " + Limite(bp, 5)) : null,
             Champ("codePostal", cp), Champ("ville", ville));
     }
 
