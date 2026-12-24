@@ -76,7 +76,9 @@ public sealed class DomaineFacturer : IDomaineEcrans
             // lieu (ContestationsCreancesV2.SaisirAudienceAsync, par creance, comme RIG v2) ; « Intégrer » lit cette audience sur la creance. Le juge,
             // le greffier et la date prevue du defaut sont communs a la selection (la transitoire n'a pas de colonne pour eux). Le fichier : l'import.
             Parametres = [Champ.Fichier("Fichier de créances"), Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement",
-                          "Lieu de l'audience", "Juge", "Greffier", Champ.Date("Date prévue")],
+                          "Lieu de l'audience", Champ.Date("Date de l'acte introductif (pour les contestations)"),
+                          Champ.Liste("Convocation du débiteur", "Le débiteur et son dirigeant", "Le débiteur seul", "Le dirigeant seul"),
+                          Champ.Liste("Convocation du créancier", "Le créancier et son mandataire", "Le créancier seul", "Le mandataire seul"), Champ.Case("Sans aucune édition"), "Juge", "Greffier", Champ.Date("Date prévue")],
             Confirmations = new Dictionary<string, string>
             {
                 ["Supprimer le fichier"] = "Les créances en attente du fichier de : {lignes} seront supprimées.",
@@ -91,7 +93,7 @@ public sealed class DomaineFacturer : IDomaineEcrans
             [
                 Marche("Import du fichier", "Un fichier de créances, venu d'un cabinet de mandataires (formats Walzack, OGMI, Billioud, Realisme, Cip). Choisissez-le dans « Fichier de créances », puis « Importer un nouveau fichier » : ses créances attendent leur intégration, ses statistiques s'affichent. « Supprimer le fichier » ignore les créances en attente du fichier des lignes cochées.", true,
                     "Fichier", "Procédure collective"),
-                Marche("Intégration", "Créance par créance : la créance PC et son créancier dans la PC. Une erreur sur une créance n'arrête pas les autres : elle est notée sur la créance. Contestation : la date et le code du cabinet, l'heure, le type de classement et le lieu (saisis à côté de la liste) ; défaut de réponse : le juge, le greffier et la date prévue. Elles créent l'instance avec ses parties, son appel, ses évènements et leurs convocations, la facture (contestation) et la décision (défaut).", true,
+                Marche("Intégration", "Créance par créance : la créance PC et son créancier dans la PC. Une erreur sur une créance n'arrête pas les autres : elle est notée sur la créance. Contestation : la date et le code du cabinet, l'heure, le type de classement et le lieu, et la date de l'acte introductif quand le fichier ne la porte pas (saisis à côté de la liste) ; défaut de réponse : le juge, le greffier et la date prévue. Elles créent l'instance avec ses parties, son appel, ses évènements et leurs convocations, la facture (contestation) et la décision (défaut).", true,
                     "Nature", "Erreur"),
             ],
             Lignes =

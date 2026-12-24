@@ -63,6 +63,9 @@ public static partial class PreparationDonneesDev
             ("VIDIGED_INDEX", $"VGIDX_ID_DCJDC IN ({decisions})"),
             ("PROCEDURE_COLLECTIVE", $"PRCLL_NUM_PC IN ({integrees})"), ("CREANCE_PC", $"CRNPC_ID_PRCLL IN (SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC IN ({integrees}))"),
             ("CREANCE_TRANSITOIRE", $"CRTRA_NUM_PC IN ({integrees})"),
+            // Les acteurs de la procedure : la demande d'un LOT ne la lie pas (sans 2P), et sans son dirigeant la V3 ne pouvait pas le convoquer (6909990, lot 37 du plan-9ec7f16d).
+            .. new[] { ("DIRIGEANT_PC", "DRGPC"), ("GERER_PC", "GRRPC"), ("ENTOURAGE_PC", "ERGPC"), ("INTERVENANT_PC", "INTRP"), ("ETRE_JUGE_COMM", "ETJCM") }
+                .Select(t => (t.Item1, $"{t.Item2}_ID_PRCLL IN (SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC IN ({integrees}))")),
             ("AUDIENCE_CABINET", $"AUDNC_ID_ADNC IN (SELECT CRTRA_ID_CAB FROM dbo.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CAB IS NOT NULL AND CRTRA_NUM_PC IN ({integrees}))"),
             ("NOTE_PROCEDURE", $"NTPRC_ID_INSTN IN ({instances})"), ("REPONSE_DEFENDEUR", $"RPNDF_ID_INSTN IN ({instances})"),
             ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({ids}))"), ("ARTICLE_UTILISE", $"ARTUT_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({ids}))"),

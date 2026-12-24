@@ -309,6 +309,7 @@ internal static class DepotsRcsV2
                 new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct) };
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @etat, DMND_EN_COURS = 0, DMND_ID_AFFRE = @affaire WHERE DMND_ID_DMND = @id", ct,
             new SqlParameter("@etat", etat), new SqlParameter("@affaire", demande.IdAffaire), new SqlParameter("@id", existante));
+        await DaterValidationAsync(geste, existante, ct);
         return (demande, null);
     }
 

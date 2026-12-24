@@ -31,13 +31,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 internal static class EditionsV2
 {
     /// <summary>Les colonnes de <paramref name="table"/> dans la base du greffe (une base de banc n'en porte qu'une partie).</summary>
-    internal static async Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, string table, CancellationToken ct)
-    {
-        var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var r = await geste.LireAsync("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@table)", ct, new SqlParameter("@table", table));
-        while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
-        return colonnes;
-    }
+    internal static Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, string table, CancellationToken ct) => geste.ColonnesAsync(table, ct);
 
     /// <summary>Le parametre d'edition <paramref name="code"/> : son libelle et ce qu'il donne a la demande d'edition ; null s'il
     /// n'existe pas (CreateDemandeEditionByParametreGeneration rend null, DemandeEdition.cs:2580-2584).</summary>
@@ -496,7 +490,7 @@ internal static class EditionsV2
 
     /// <summary>
     /// Les editions d'un geste, celles qui s'ouvrent marquees <see cref="EditionGeste.Produite"/> : un document deja produit
-    /// (DMNED_NUM_DOCUMENT_EDITION), ou un ETAT pose par la V3 (FUSION_CRYSTAL avec sa REQUETE), qu'ApercuEtatV2 affiche -- le tableau des
+    /// (DMNED_NUM_DOCUMENT_EDITION), ou un ETAT pose par la V3 (avec sa REQUETE), qu'ApercuEtatV2 affiche -- le tableau des
     /// editions (TableauEditionsGeste.tsx) n'offre « Visualiser » que sur elles. Appele une fois pour tous les ecrivains, apres la validation
     /// du geste (EcrivainEcran.JouerAsync) : chaque ecrivain d'etat bâtit son tableau a sa facon. Decision du chef pour le lot 47 du plan-0b5d53ce.
     /// </summary>
@@ -505,7 +499,7 @@ internal static class EditionsV2
         var aLire = editions.Where(e => e.IdEdition > 0 && !e.Produite).Select(e => e.IdEdition).Distinct().ToArray();
         if (aLire.Length == 0) return editions;
         var etats = await ApercuEtatV2.ColonnesAsync(baseGreffe, null, ct)
-            ? $" OR (DMNED_TYPE_GENERATION = '{ApercuEtatV2.TypeEtat}' AND DMNED_PARAMETRE_GENERATION LIKE '%REQUETE=%')" : "";
+            ? $" OR (DMNED_TYPE_GENERATION IN ('{ApercuEtatV2.TypeEtat}', '{ApercuEtatV2.TypeEtatDuPoste}') AND DMNED_PARAMETRE_GENERATION LIKE '%REQUETE=%')" : "";
         var marques = aLire.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand(
             $"SELECT DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND (DMNED_NUM_DOCUMENT_EDITION IS NOT NULL{etats})",

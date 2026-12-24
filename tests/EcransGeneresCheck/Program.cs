@@ -821,6 +821,9 @@ foreach (var operation in MenuAccueil.Moments)
     Note($"operation {operation.Titre} : {descripteurs.Count(d => MenuAccueil.VerbeDe(d.Code)?.Titre == operation.Titre)} ecran(s) generique(s)");
 
 var bilan = $"{descripteurs.Count} ecrans generiques, {codesMenu.Count(c => casAiguillage.Contains(c))} entrees portees par un ecran, {tolerees} tolerees (exceptions nommees)";
+// Lot 37 du plan-9ec7f16d (24/12/2026) : toute demande validee porte sa date (ValidationDatee.cs).
+ValidationDatee.Verifier(racine, Exiger);
+
 if (echecs.Count == 0)
 {
     Console.WriteLine("VERT : aucune entree du menu sans ecran hors exceptions, descripteurs sains. " + bilan);

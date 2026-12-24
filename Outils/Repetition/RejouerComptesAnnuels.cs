@@ -397,6 +397,8 @@ internal static partial class RejouerFormalite
                 var (p, q) = (await NormaliserAsync(v2, "dbo", c, nee[c], jour), await NormaliserAsync(v3, "v3", c, paire[c], DateTime.Today));
                 if (c is "DMNED_PARAMETRE_GENERATION" or "DMNED_LES_NUMEROS" or "DMNED_LIBELLE_SOURCE" or "DMNED_VALEUR_ID_SOURCE" or "DMNED_LIBELLE_DOCUMENT")
                     (p, q) = (Chiffres.Replace(p.Replace("JOUR", "9/9/9", StringComparison.Ordinal), "9").Replace(" />", "/>", StringComparison.Ordinal), Chiffres.Replace(q.Replace("JOUR", "9/9/9", StringComparison.Ordinal), "9").Replace(" />", "/>", StringComparison.Ordinal));
+                // Un etat Crystal porte le greffe de la base (ETCREA_Avis_3801, RigGreffe.GetRapportCrystal) ; RIG_DEV se dit 9995.
+                if (c == "DMNED_CODE_MAQUETTE") (p, q) = (GreffeDuModele.Replace(p, ""), GreffeDuModele.Replace(q, ""));
                 if (c == "DMNED_MODE_ENVOI" && p == "8") p = ""; // Une edition imprimee le recoit du service, comme RejouerAudience.cs le dit.
                 if (string.Equals(p, q, StringComparison.OrdinalIgnoreCase)) continue;
                 if (_excuserEdition is { } excuser && await excuser(c, nee, paire) is { } cause) { sortie.WriteLine($"  excuse EDITION « {Nom(nee)} ».{c} : V2 « {p} », V3 « {q} » -- {cause}"); continue; }
@@ -407,4 +409,6 @@ internal static partial class RejouerFormalite
         sortie.WriteLine($"  EDITIONS : {nees.Count} comparee(s)");
         return ecarts;
     }
+
+    private static readonly System.Text.RegularExpressions.Regex GreffeDuModele = new("(?<=^ETCREA_[A-Za-z]+)_[0-9]{4}$");
 }
