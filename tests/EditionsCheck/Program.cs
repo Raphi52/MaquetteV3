@@ -90,6 +90,7 @@ internal static partial class Programme
         await Section("courrier LRAR", () => CourrierLrarAsync(v3, v2));
         if (Environment.GetCommandLineArgs().Contains("--lrar") || SeulementImprimeLrar) return Echecs.Count == 0 ? 0 : 1;
 
+        await Section("fusion Word", () => { ZonesRepetees(); return Task.CompletedTask; });
         await Section("copie conforme", () => { CopieConforme(); return Task.CompletedTask; });
         await Section("avis d'admission", () => AvisAdmissionAsync(v3, v2, sortie));
         await Section("bordereau LRAR", () => BordereauLrarAsync(v3, v2, dev.Greffe, sortie));

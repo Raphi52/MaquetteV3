@@ -360,6 +360,9 @@ internal static class FusionMaquette
             // Le morceau d'un paragraphe qui porte autre chose que la region ne disparait pas avec une region voisine sans donnee : une course le retient, le temps de la fusion.
             if (debut.ElementsBeforeSelf().Any(Porte)) modele[0].Add(new XElement(W + "r", new XAttribute(Bord, "")));
             if (fin.ElementsAfterSelf().Any(Porte)) modele[^1].Add(new XElement(W + "r", new XAttribute(Bord, "")));
+            // Une region qui tient exactement dans ses paragraphes se repete par paragraphes entiers : rien ne se joint d'une occurrence a la suivante (deux sommes de 3801_IP_ACCTT separees par
+            // une ligne blanche, 4447829 ; deux dirigeants de 3801_LETTRE_HUIS_DIR, chacun a sa ligne, 4447185).
+            var entiers = !debut.ElementsBeforeSelf().Any(Compte) && !fin.ElementsAfterSelf().Any(Compte) && milieu.All(e => e.Name == W + "p");
             var rien = true;
             var sortie = new List<XElement>();
             // Ce qui precede et ce qui suit la region ne se copie pas, il se deplace : une marque que l'appelant tient (celle d'une region voisine) reste la meme.
@@ -376,7 +379,7 @@ internal static class FusionMaquette
                 for (var i = 0; i < blocs.Count; i++)
                 {
                     var bloc = blocs[i];
-                    if (i == 0 && bloc.Name == W + "p" && courant is not null)
+                    if (i == 0 && bloc.Name == W + "p" && courant is not null && !(entiers && occurrence > 0))
                     {
                         Joindre(courant, bloc, bloc.Elements());
                         // Entre deux occurrences, un paragraphe qui ne portait que les marques disparait ; deux tableaux qui se touchent alors n'en font qu'un (3801_EX_COURRIER, 4448049 : un
@@ -429,6 +432,8 @@ internal static class FusionMaquette
         foreach (var r in rangees) r.Remove();
         if (!tableau.Elements(W + "tr").Any()) tableau.Remove();
         return true;
+
+        static bool Compte(XElement e) => e.Name != W + "pPr" && e.Name != W + "bookmarkStart" && e.Name != W + "bookmarkEnd" && e.Name != W + "proofErr";
 
         static XElement Paragraphe(XElement p, IEnumerable<XElement> contenu)
             => new(W + "p", p.Element(W + "pPr") is { } pPr ? new XElement(pPr) : null, contenu.Where(e => e.Name != W + "pPr").Select(e => new XElement(e)));

@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using RigV3.Serveur.Socle.Editions;
 
@@ -43,6 +45,32 @@ internal static partial class Programme
     private static bool EstVersionWord(string nom, DateTime le, IReadOnlyDictionary<string, DateTime> versions)
         => Regex.IsMatch(nom, @"\.v\d+\.docx?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
            || versions.TryGetValue(Path.ChangeExtension(nom.Trim(), ".docx"), out var depuis) && le >= depuis;
+
+    /// <summary>Les zones repetees d'une maquette Word, sans base ni Word : deux regles mesurees sur les documents de RIG v2, dont une seule ligne blanche de trop ou de moins ne se verrait
+    /// que sur un dossier a deux sommes, deux dirigeants ou une partie intervenante.</summary>
+    private static void ZonesRepetees()
+    {
+        static string Champ(string code) => $"<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>MERGEFIELD {code}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>x</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        static string Fusion(string corps, params string[] sommes)
+        {
+            var flux = new XElement("DOCUMENT", new XElement("ETAPE", new XAttribute("LIBELLE", "Chefs"), sommes.Select(s => new XElement("OPERATION", new XAttribute("LIBELLE", "Chef"),
+                new XElement("ULT", new XAttribute("LIBELLE", "texte"), new XAttribute("VALEUR", s))))));
+            var partie = $"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{corps}</w:body></w:document>";
+            var fusionnee = XDocument.Parse(Encoding.UTF8.GetString(FusionMaquette.FusionnerPartie(Encoding.UTF8.GetBytes(partie), new DonneesFusion(new Dictionary<string, string>(), flux) { CommeAspose = true })).TrimStart('\uFEFF'));
+            return string.Join("|", fusionnee.Descendants(FusionMaquette.W + "p").Select(p => string.Concat(p.Descendants(FusionMaquette.W + "t").Select(t => t.Value))));
+        }
+        var zone = $"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Champ("Chefs-Chef-texte")}</w:p><w:p>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>";
+        var deux = Fusion(zone, "100 euros", "20 euros");
+        Exiger(deux == "100 euros||20 euros|", $"fusion Word : une zone qui remplit ses paragraphes se répète par paragraphes entiers, une ligne blanche entre deux sommes ({deux})");
+        var une = Fusion(zone, "100 euros");
+        Exiger(une == "100 euros|", $"fusion Word : la même zone, une seule somme ({une})");
+        // Le morceau de paragraphe qui precede la zone n'est pas a elle : les occurrences se joignent (recepisse 4448284).
+        var jointe = Fusion($"<w:p><w:r><w:t>Soit </w:t></w:r>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Champ("Chefs-Chef-texte")}</w:p><w:p>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", "100 euros");
+        Exiger(jointe == "Soit 100 euros|", $"fusion Word : une zone précédée de texte garde ce texte ({jointe})");
+        // « Chefs-Chef(tabulation)-texte » : RIG v2 lit le champ « Chefs-Chef », qui n'a pas de valeur ; sans tabulation, la valeur.
+        var coupe = Fusion($"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}<w:r><w:t>[</w:t></w:r>{Champ("Chefs-Chef</w:instrText></w:r><w:r><w:tab/></w:r><w:r><w:instrText>-texte")}<w:r><w:t>]</w:t></w:r>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", "100 euros");
+        Exiger(coupe == "[]", $"fusion Word : le nom d'un champ s'arrête à la première tabulation ({coupe})");
+    }
 
     /// <summary>La mise en page d'un document, lue par Word. Une ligne : page, hauteur du paragraphe sur la page (points), texte.</summary>
     private sealed record MiseEnPage(int Pages, string[] Tableaux, string[] Images, (int Page, double Hauteur, string Texte)[] Lignes)
