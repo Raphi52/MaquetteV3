@@ -243,6 +243,7 @@ CREATE TABLE rcs.Entourage (
     IdIdentite int NOT NULL CONSTRAINT FK_Entourage_Identite REFERENCES rcs.Identite (Id),
     IdAdresse int NULL CONSTRAINT FK_Entourage_Adresse REFERENCES rcs.Adresse (Id),
     Role nvarchar(5) NOT NULL CONSTRAINT FK_Entourage_Role REFERENCES rcs.RoleEntourage (Code),
+    TypeRole nvarchar(1) NULL CONSTRAINT CK_Entourage_TypeRole CHECK (TypeRole IN (N'A', N'B')), -- 1 241 lignes de fusion ou de scission dans RIG_DEV ; le code de RIG v2 ne dit pas ce que A et B veulent dire
     Ordre int NOT NULL,
     DateRole date NULL,
     SensDateRole nvarchar(5) NULL CONSTRAINT FK_Entourage_SensDateRole REFERENCES ref.SensDateEntourage (Code),
@@ -413,7 +414,7 @@ GO
 CREATE VIEW rcs.EntourageNomme AS
 SELECT e.Id, e.IdDossier, e.IdEtablissement, e.IdActivite, e.IdIdentite, i.IdPersonne, i.Civilite, i.Patronyme, i.Prenoms, i.NomUsage, i.Denomination, i.Sigle, i.FormeJuridique,
        i.DateNaissance, i.NaissanceNonControlee, i.LieuNaissance, i.DepartementNaissance, i.ArrondissementNaissance, i.PaysNaissance, i.Nationalite, i.SirenDeclare AS Siren,
-       e.IdAdresse, e.Role, e.Ordre, e.DateRole, e.SensDateRole, e.Texte, e.CodeGreffe, e.NumeroGestion, e.EstNonInscrit, e.EstSupprime, e.ModificationCfe, e.DateEffet,
+       e.IdAdresse, e.Role, e.TypeRole, e.Ordre, e.DateRole, e.SensDateRole, e.Texte, e.CodeGreffe, e.NumeroGestion, e.EstNonInscrit, e.EstSupprime, e.ModificationCfe, e.DateEffet,
        e.LieuEtranger, e.NumeroEtranger, e.FormeJuridiqueEtrangere, e.Euid, e.CodeRegistreEtranger, e.LibelleRegistreEtranger, e.LangueRegistreEtranger, e.DenominationEtrangere,
        e.LangueDenominationEtrangere
 FROM rcs.Entourage AS e JOIN rcs.Identite AS i ON i.Id = e.IdIdentite;

@@ -87,7 +87,7 @@ INSERT INTO jeu.Entourage (Id, IdDossier, IdEtablissement, Role, Ordre, EstSuppr
     (74, 4, NULL, 'PE', 1, 0, NULL, NULL, 'ECARTE'), (75, 1, NULL, 'PE', 4, 0, NULL, NULL, 'ECARTE');
 INSERT INTO rcs.OrigineFonds (Nature, IdEtablissement, IdActivite, IdEntourage, DateActe, EstTaciteReconduction, TexteActe, NatureActe, Montant, Monnaie) VALUES
     ('LocationGerance', 41, NULL, NULL, '20140701', 1, NULL, NULL, NULL, NULL), ('LocationGerance', 41, 50, NULL, '20150701', 0, NULL, NULL, NULL, NULL), ('LocationGerance', 44, 54, NULL, '19990101', 0, 'ECARTE', NULL, NULL, NULL),
-    ('Mutation', 41, NULL, 72, NULL, NULL, NULL, 'SSP', 1234.5, 'EUR'), ('Mutation', 41, 50, 75, NULL, NULL, NULL, NULL, -1, 'EUR');   -- un prix de -1 n'est pas une mutation (Etablissement.cs:295), ni qui elle nomme
+    ('Mutation', 41, NULL, 72, NULL, 0, NULL, 'SSP', 1234.5, 'EUR'), ('Mutation', 41, 50, 75, NULL, 0, NULL, NULL, -1, 'EUR');   -- un prix de -1 n'est pas une mutation (Etablissement.cs:295), ni qui elle nomme
 -- Cinq dirigeants : deux mandats du meme homme, une societe et son representant, un supprime date, un supprime sans date.
 INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, DateFin, Fonction, IdAdresse, DateEntree) VALUES
     (100, 1, 1, 0, NULL, 'PRPM', 2, '20151221'), (101, 1, 3, 0, NULL, 'ADCA', 1, '20151221'), (102, 1, 2, 0, NULL, 'ADCA', 2, NULL),
@@ -120,4 +120,4 @@ INSERT INTO v2.TNS_BENEFICIAIRE (TNSBE_ID_TNSBE, TNSBE_ID_TNS, TNSBE_NUM_ORDRE, 
 SET IDENTITY_INSERT rcs.Insaisissabilite ON;
 INSERT INTO rcs.Insaisissabilite (Id, IdDossier, LieuPublication) VALUES (196, 2, 'Grenoble');
 SET IDENTITY_INSERT rcs.Insaisissabilite OFF;
-INSERT INTO rcs.PatrimoineAffecte (IdDossier, Denomination, Registre, ClotureExercice, EstSupprime) VALUES (2, 'LINA LIVRE EIRL', 'RCS', '3112', 1);
+INSERT INTO rcs.PatrimoineAffecte (IdDossier, Ordre, Denomination, Registre, ClotureExercice, EstSupprime) VALUES (2, 1, 'LINA LIVRE EIRL', 'RCS', '3112', 1);

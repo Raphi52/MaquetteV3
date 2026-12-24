@@ -284,7 +284,7 @@ public sealed class ReglesEtablissements : IReglesImport
         [
             new(CleEntourage, "Id"), De("IdDossier", "le dossier de la societe, de l'etablissement, de la branche ou de l'origine du fonds", DuLieu((DossierV2, "soc.INSPM_ID_DSRCS")).Expression),
             new("ENTRG_ID_ETBLS", "IdEtablissement", new Conversion("son etablissement, ou celui de sa branche", "COALESCE({0}, bra.BRACT_ID_ETBLS)")), new("ENTRG_ID_ANACT", "IdActivite"),
-            De("IdIdentite", "son nom : l'identite de meme numero V2", CleEntourage), new("ENTRG_ID_ADRBS", "IdAdresse"), new("ENTRG_ROLE_ENTOURAGE", "Role"), new("ENTRG_NUM_ORDRE", "Ordre"),
+            De("IdIdentite", "son nom : l'identite de meme numero V2", CleEntourage), new("ENTRG_ID_ADRBS", "IdAdresse"), new("ENTRG_ROLE_ENTOURAGE", "Role"), new("ENTRG_TYPE_ROLE", "TypeRole", Conversion.VideEnNull), new("ENTRG_NUM_ORDRE", "Ordre"),
             new("ENTRG_DATE_ENTOURAGE", "DateRole"), new("ENTRG_SENS_DATE_ENTOURAGE", "SensDateRole", Conversion.VideEnNull), new("ENTRG_TEXTE_ENTOURAGE", "Texte"),
             new("ENTRG_CODE_GREFFE", "CodeGreffe", Conversion.VideEnNull), new("ENTRG_NUM_GESTION", "NumeroGestion"), new("ENTRG_NON_INSCRIT", "EstNonInscrit"), new("ENTRG_SUPPRIME", "EstSupprime", Non),
             new("ENTRG_MODIF_DIRIGEANT_CFE", "ModificationCfe", Conversion.VideEnNull), new("ENTRG_DATE_EFFET", "DateEffet"), new("ENTRG_LIEU_ETRANGER", "LieuEtranger"),
@@ -294,8 +294,7 @@ public sealed class ReglesEtablissements : IReglesImport
             Jointure = JointureEntourage, Ecartees = [SansDossier],
             ColonnesEcartees =
             [
-                .. EcartsDeListe.Ecarter("ENTRG_", (Saisie, "ETAT_INFO"), ("repris dans IdDossier", "ID_INSPM"), ("faux partout (87 127 sur 87 127)", "ENGAGE_STE_SEUL ENGAGE_STE_CONJ"),
-                    ("rang du role dans une ancienne liasse (A, B) : 1 241 lignes, qu'aucun ecran de la V3 ne lit", "TYPE_ROLE")),
+                .. EcartsDeListe.Ecarter("ENTRG_", (Saisie, "ETAT_INFO"), ("repris dans IdDossier", "ID_INSPM"), ("faux partout (87 127 sur 87 127)", "ENGAGE_STE_SEUL ENGAGE_STE_CONJ")),
                 ReglesPersonnes.SousAdresse("ENTRG_ID_SSADR_X", "ENTRG_ID_ADRBS"),
             ],
         },
@@ -568,7 +567,7 @@ public static class Etablissements
             { Rendues = new() { ["ACTCE_ID_ETBLS"] = SaufBranche } },
         LEntourage = new("ENTOURAGE", "EntourageNomme", "ENTRG_ID_ENTRG", Sous("ENTRG_",
         [
-            ("ID_ENTRG", "Id"), ("ID_INSPM", "IdDossier"), ("ID_ETBLS", "IdEtablissement"), ("ID_ANACT", "IdActivite"), ("ID_ADRBS", "IdAdresse"), ("ROLE_ENTOURAGE", "Role"), ("NUM_ORDRE", "Ordre"),
+            ("ID_ENTRG", "Id"), ("ID_INSPM", "IdDossier"), ("ID_ETBLS", "IdEtablissement"), ("ID_ANACT", "IdActivite"), ("ID_ADRBS", "IdAdresse"), ("ROLE_ENTOURAGE", "Role"), ("TYPE_ROLE", "TypeRole"), ("NUM_ORDRE", "Ordre"),
             ("CIVILITE", "Civilite"), ("PATRONYME", "Patronyme"), ("PRENOMS", "Prenoms"), ("NOM_USAGE", "NomUsage"), ("DENOMINATION", "Denomination"), ("SIGLE", "Sigle"),
             ("FORME_JURIDIQUE_UTI", "FormeJuridique"), ("NUM_SIREN", "Siren"), ("DATE_NAISSANCE", "DateNaissance"), ("DATE_NAISSANCE_NC", "NaissanceNonControlee"), ("LIEU_NAISSANCE", "LieuNaissance"),
             ("DEPARTEMENT_NAISS", "DepartementNaissance"), ("ARROND_NAISSANCE", "ArrondissementNaissance"), ("PAYS", "PaysNaissance"), ("NATIONALITE", "Nationalite"), ("CODE_GREFFE", "CodeGreffe"),
