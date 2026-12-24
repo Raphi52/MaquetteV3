@@ -19,6 +19,7 @@
     <Compile Include="InpiFormalites.cs" />
     <Compile Include="InpiLiasses.cs" />
     <Compile Include="InpiOffice.cs" />
+    <Compile Include="DivergencesPortail.cs" />
     <Compile Include="DematActes.cs" />
     <Compile Include="InpiConnecteur.cs" />
     <Compile Include="Notifications.cs" />

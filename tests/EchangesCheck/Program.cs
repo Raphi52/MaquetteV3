@@ -61,6 +61,8 @@ if (args is ["--regent", ..] or ["--regent-refus"]) { await BancDemat.RegentAsyn
 if (args is ["--inscriptions", ..]) { await BancDemat.InscriptionsAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
 // « --office » : les mentions, radiations et levées d'office envoyées à l'INPI ; toutes les vraies de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, InpiOffice.cs).
 if (args is ["--office"]) { await BancDemat.OfficeAsync(racine, Exiger); return Fin(); }
+// « --portail » : le portail des divergences lu et répondu, contre une doublure ; toutes les vraies réponses de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, DivergencesPortail.cs).
+if (args is ["--portail"]) { await BancDemat.PortailAsync(racine, Exiger); return Fin(); }
 if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
 if (args is ["--notifications"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true); return Fin(); }
 // « --divergences » : les divergences signalées au portail des bénéficiaires effectifs (lot 15, DivergencesBeneficiaires.cs).
@@ -78,6 +80,7 @@ if (!synthetique && args.Length == 0)
     await BancDemat.RegentAsync(racine, Exiger, 20, refus: false);
     await BancDemat.InscriptionsAsync(racine, Exiger, 20);
     await BancDemat.OfficeAsync(racine, Exiger);
+    await BancDemat.PortailAsync(racine, Exiger);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true);

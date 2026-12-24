@@ -61,6 +61,7 @@ internal static partial class BancDemat
             WHERE rang <= {(refus ? 100000 : parEvenement)} ORDER BY total DESC, evt, rang
             """);
         var bilan = new List<(string Evt, int Total, bool Egal, string? Motif)>();
+        var redigees = new HashSet<int>();   // de quoi jouer le passage du soir : des formalités que la V3 rédige
         await using var cnGreffe = new SqlConnection(cn);
         await cnGreffe.OpenAsync();
         foreach (var lot in tirees.Chunk(200))
@@ -84,6 +85,7 @@ internal static partial class BancDemat
                     catch (InvalidDataException e) { motif = "refusée : " + e.Message; }
                 }
                 bilan.Add((evt, (int)t["total"]!, motif is null, motif));
+                if (motif is null) redigees.Add((int)t["action_"]!);
                 if (motif is null || refus) continue;
                 Console.WriteLine($"  écart {evt} liasse {id} : {motif}");
                 if (Environment.GetEnvironmentVariable("RIGV3_REGENT_DETAIL") != "1") continue;
@@ -116,7 +118,7 @@ internal static partial class BancDemat
               AND EXISTS (SELECT 1 FROM dbo.EVENEMENT_RCS e JOIN dbo.CODE_EVENEMENT_RCS c ON c.R_CODEEVENEM_VALEUR = e.EVNRC_CODE_EVENEMENT_RCS WHERE e.EVNRC_ID_ACTRC = a.ACTRC_ID_ACTRC AND c.R_CODEEVENEM_VALEUR_NFEAI_EMIS IN ('29M', '94M', '29P', '94P'))
             ORDER BY HASHBYTES('MD5', CONCAT('{Graine}', a.ACTRC_ID_ACTRC))
             """);
-        await EnvoiRegentAsync(commune, greffe, tirees, exiger);
+        await EnvoiRegentAsync(commune, greffe, redigees.Count < 5 ? tirees : [.. tirees.Where(t => redigees.Contains((int)t["action_"]!))], exiger);
     }
 
     /// <summary>Les vrais flux et les vrais fichiers LIASSE_CFE de RIG v2 (EDI_GREFFE_2025) : le flux tiré de la liasse, sa référence, et le fichier qui réunit ceux d'un organisme.</summary>

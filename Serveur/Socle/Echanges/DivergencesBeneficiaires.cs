@@ -20,13 +20,13 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// DBEN qualifiée et l'action du dossier, puis écrit la divergence, son point contesté, ce que le contrôle automatique en dit et ses pièces, dont la synthèse.
 /// Une absence de bénéficiaire déjà signalée sur un dossier sans déclaration est acceptée d'office, comme dans RIG v2.
 ///
-/// RESTE, nommé : lire le portail et lui répondre (service web d'Infogreffe : le zip est déposé dans le dossier de réception) ; les deux contrôles qui interrogent la déclaration DIBE chez
+/// Lire le portail et lui répondre : DivergencesPortail.cs. RESTE, nommé : les deux contrôles qui interrogent la déclaration DIBE chez
 /// Infogreffe (codes 7 et 9) ; la version 1 du portail, que RIG v2 envoyait au greffe par courriel. Éteint par défaut : <see cref="CleGreffes"/>.
 /// </summary>
 public static class DivergencesBeneficiaires
 {
     public const string Code = "BE_DIVERGENCE", CleGreffes = "Echanges:DivergencesBeneficiaires:Greffes";
-    internal const string Message = "divergence_be.json", Complet = "divergence_be_json_complet.json", Technique = "XML-TECHNIQUE", Justificatif = "PJ";
+    internal const string DejaRecu = "Signalement déjà reçu.", Message = "divergence_be.json", Complet = "divergence_be_json_complet.json", Technique = "XML-TECHNIQUE", Justificatif = "PJ";
     private const string Absence = "BE_DIV_ABS", BaseGed = "BE_DIVERGENCE";
 
     public static IEnumerable<string> Attente(string dossier, string greffe)
@@ -74,7 +74,7 @@ public static class DivergencesBeneficiaires
         {
             deja.Parameters.AddWithValue("@c", Code);
             deja.Parameters.AddWithValue("@n", nom);
-            if (await deja.ExecuteScalarAsync(ct) is not null) return new(nom, null, 0, "Signalement déjà reçu.");
+            if (await deja.ExecuteScalarAsync(ct) is not null) return new(nom, null, 0, DejaRecu);
         }
         var id = await FluxEntrants.InscrireFichierAsync(commune, tx, Code, nom, "ZIP", zip, EtatsFichierEntrant.Recu, DateTime.Now, origine, null, null, ct);
         await tx.SaveAsync("flux", ct);

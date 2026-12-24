@@ -248,16 +248,7 @@ public sealed class InpiOffice(CatalogueGreffes catalogue, BaseRig commune, Jour
         var octets = Octets(corps);
         await using (var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct))
         {
-            await using var deja = new SqlCommand("""
-                SELECT COUNT(*) FROM (SELECT TOP (1) f.Flux, s.Etat FROM edi.FluxSortant f WITH (UPDLOCK, HOLDLOCK) JOIN edi.FichierSortant s ON s.Id = f.IdFichier WHERE f.CodeEdi = @edi AND f.CodeGreffe = @g AND f.RigId = @id ORDER BY f.Id DESC) x
-                WHERE x.Etat <> @erreur AND x.Flux = @x
-                """, cn, tx);
-            deja.Parameters.Add(new SqlParameter("@edi", System.Data.SqlDbType.VarChar, 20) { Value = code });
-            deja.Parameters.Add(new SqlParameter("@g", System.Data.SqlDbType.VarChar, 20) { Value = greffe });
-            deja.Parameters.AddWithValue("@id", id);
-            deja.Parameters.AddWithValue("@erreur", EtatsFichierSortant.EnvoiCftErreur);
-            deja.Parameters.Add(new SqlParameter("@x", System.Data.SqlDbType.VarBinary, -1) { Value = octets });
-            if (Convert.ToInt32(await deja.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) == 0)
+            if (!await FluxSortants.DejaPrepareAsync(cn, tx, code, greffe, id, octets, ct))
             {
                 var flux = await FluxSortants.EcrireAsync(cn, tx, code, greffe, id, EtatsFluxSortant.Extrait, octets, "TXT", FluxEntrants.Couper(reference, FluxEntrants.LongueurReference), null, le, ct);
                 var fichier = await FluxSortants.InscrireFichierAsync(cn, tx, code, "TXT", null, le, ct);
