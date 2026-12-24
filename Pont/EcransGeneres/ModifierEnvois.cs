@@ -164,18 +164,20 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
         {
             Code = "PROC_ORDOSIGN", Titre = "Ordonnances à signer", Sujet = "ordonnances à signer",
             // Les cases de la recherche de RIG v2 (OPE_RECHERCHE.Designer.cs, MetierTitre), une par groupe ; « Signer la sélection »
-            // rend les décisions cochées à la date du jour et attribue leur minute (OPE_LISTE_ORDONNANCES.cs, proc_ordosign.md Détail
+            // rend les décisions cochées à la date de leur ligne et attribue leur minute (OPE_LISTE_ORDONNANCES.cs, proc_ordosign.md Détail
             // OPE). Lecteur et geste : LecteurOrdonnancesASigner.cs, EcrivainOrdonnancesASigner.cs (lot 10) ; les éditions et courriels de
             // la signature ne sont pas produits.
             Forme = FormeEcran.File,
             Recherche = "Rechercher une instance, un numéro de rôle, une affaire…",
             Criteres = ["Type ordonnance", "N° rôle d'une ordonnance à rééditer"],
-            // La colonne LRAR de RIG v2 (OPE_LISTE_ORDONNANCES.cs:1608-1611, :2692-2696 ; lot 10 du plan-0b5d53ce) : cochée, la signature
+            // Les deux colonnes que RIG v2 laisse saisir sur chaque ligne (OrdonnanceDataGridView.cs:84-100) : la date de décision, préremplie par
+            // la date prévue (OPE_LISTE_ORDONNANCES.cs:1000-1002), et LRAR (:1608-1611, :2692-2696) : cochée, la signature
             // prend l'événement « <code>LR » du type ; elle ne vaut que pour les affaires IPCADSO, IPCAD, IPNAVSO des cases OP.
             // « Destinataires retirés » : les destinataires institutionnels (un huissier, la préfecture : leur code) que l'agent décoche au
             // tableau des éditions de RIG v2 (PROC_TABLEAU_LOT_2) après la signature ; leurs lignes ne sont pas posées, leur numéro d'ordre
             // reste un trou comme dans RIG_DEV (lot 50 du plan-0b5d53ce : D2607601113, 222-223 et 226-227 retirés).
-            Parametres = [Champ.Case("LRAR"), "Destinataires retirés"],
+            SaisiesDeLigne = ["Date de décision", Champ.Case("LRAR")],
+            Parametres = ["Destinataires retirés"],
             Valider = "Signer la sélection",
             // « Rééditer la sélection » (2e passage du lot 10) : les ordonnances signées que le critère « N° rôle d'une ordonnance à
             // rééditer » liste (_ChargerInstanceDejaSigne, OPE_LISTE_ORDONNANCES.cs:807-860), rejouées sans changer date ni minute.
@@ -189,13 +191,13 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
             [
                 Marche("Décision rendue", "Cocher la décision rendue : une décision non rendue reste dans la liste à signer. Une instance tenue par une demande en cours ne se coche pas.", true,
                     "Décision rendue"),
-                Marche("Date de la décision", "La date du jour, entre la date de saisine du greffe et aujourd'hui. Une minute déjà attribuée impose le jour qu'elle porte.", true,
+                Marche("Date de la décision", "La date prévue de chaque ordonnance, à corriger sur sa ligne une fois cochée : entre la date de saisine du greffe et aujourd'hui. Une minute déjà attribuée impose le jour qu'elle porte.", true,
                     "Date de la décision"),
                 Marche("Changement de juge commissaire", "Un seul changement en attente à la fois, traité dans RIG v2.", false,
                     "Juge sortant", "Nouveau juge"),
                 Marche("Copies", "Nombre de copies par destinataire, réglé dans le paramétrage des copies de RIG v2.", false,
                     "Destinataires des copies", "Format d'impression"),
-                Marche("Numéro de minute", "Attribué à la signature, dans la série du type de décision. Un numéro déjà attribué n'est pas recalculé.", true,
+                Marche("Numéro de minute", "Attribué à la signature, dans la série du type de décision, au jour de la date de décision. Un numéro déjà attribué n'est pas recalculé.", true,
                     "Numéro de minute"),
             ],
             Lignes =

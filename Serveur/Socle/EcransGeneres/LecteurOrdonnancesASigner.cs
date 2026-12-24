@@ -36,7 +36,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - EnAttente « Demande en cours » : une demande de RIG v2 verrouille l'instance (VerrouDemandeV2) -- RIG v2 peint la ligne en
 ///     rouge et refuse de la cocher (_DemandeEnCours, :1597-1602) ; le motif est dans les precisions ;
 ///   - AFaire « À signer » : la decision n'est pas rendue (DCJDC_DATE IS NULL) ;
-///   - Validee « Signée » : la decision a ete rendue AUJOURD'HUI (DCJDC_DATE = le jour) -- l'ecran de synthese de RIG v2 apres la
+///   - Validee « Signée » : la decision a ete signee AUJOURD'HUI -- datee du jour, ou, la date d'une ordonnance etant celle prevue, la derniere
+///     datee d'une instance qui a une demande ORDOSIGN du jour -- l'ecran de synthese de RIG v2 apres la
 ///     signature (ETP_RESUME\OPE_RESUME.cs:11-32 : role, affaire, type, date, numero de minute). RIG v2 ne relit une ordonnance
 ///     signee un autre jour que par son numero de role (« N° rôle d'une ordonnance à rééditer », _ChargerInstanceDejaSigne,
 ///     :807-885) : la recherche ci-dessous.
@@ -63,6 +64,12 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
     /// OPE_RECHERCHE.Designer.cs, une par groupe) et le role d'une ordonnance signee a rééditer.</summary>
     internal const string CritereType = "Type ordonnance", CritereReedition = "N° rôle d'une ordonnance à rééditer";
 
+    /// <summary>Les saisies de la ligne (ModifierEnvois.cs, SaisiesDeLigne), au mot pres : les colonnes « Date de décision » et « LRAR » de RIG v2
+    /// (OrdonnanceDataGridView.cs:84-100).</summary>
+    internal const string DateDecision = "Date de décision", Lrar = "LRAR";
+
+    internal const string IpEuropeenneNonSignable = "IP européenne : elle ne se signe pas dans cette liste";
+
     public IReadOnlyCollection<string> Criteres { get; } = [CritereType, CritereReedition];
 
     public string Procedure => "PROC_ORDOSIGN";
@@ -86,16 +93,29 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
         /// <summary>La decision a une piece en GED (VIDIGED_INDEX de la decision, decision.VidigedIndex) ; sans elle, RIG v2 met la ligne en
         /// rouge (OPE_LISTE_ORDONNANCES.cs:1017-1022), sans bloquer : la V3 le dit dans les precisions (« non numérisée »).</summary>
         public bool Numerisee { get; init; } = true;
+
+        /// <summary>INSTN_IP_EUROPEENNE : RIG v2 peint la ligne en violet et fige sa case « Décision rendue » (OPE_LISTE_ORDONNANCES.cs:1028-1033).</summary>
+        public bool IpEuropeenne { get; init; }
+
+        public string CodeAffaire { get; init; } = "";
+
+        /// <summary>La colonne LRAR se coche (OPE_LISTE_ORDONNANCES.cs:1608-1611) : une OP, liee ou non a une PC, de ces affaires.</summary>
+        public bool AdmetLrar => Groupe is Op or OpPc && CodeAffaire is "IPCADSO" or "IPCAD" or "IPNAVSO";
     }
 
     // Le rang de la case qui charge la decision (null : aucune), dans l'ordre de precision de l'en-tete ; le groupe s'en deduit.
     // « <> @code » laisse de cote un code affaire NULL, comme le SQL de RIG v2 (« INSTN_CODE_AFFAIRE <> 'X' »).
     private const string Liste = """
+        WITH signees AS (
+            SELECT (SELECT TOP (1) x.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS x WHERE x.DCJDC_ID_INSTN = TRY_CONVERT(int, ds.DSSDM_VALEUR_SEQUENCEUR)
+                    AND x.DCJDC_DATE IS NOT NULL ORDER BY x.DCJDC_DATE DESC, x.DCJDC_ID_DCJDC DESC) AS ID
+            FROM v2.DEMANDE AS s JOIN v2.DOSSIER_DEMANDE AS ds ON ds.DSSDM_ID_DMND = s.DMND_ID_DMND AND ds.DSSDM_CODE_SEQUENCEUR = '2J'
+            WHERE s.DMND_CODE_PROSS = 'ORDOSIGN' AND s.DMND_ETAT_DEMANDE = 'V' AND s.DMND_DATE_CREATION >= @jour AND s.DMND_DATE_CREATION < @lendemain)
         SELECT TOP (@plafond) o.*, v.DMND_NUM_DEMANDE AS Verrou, COUNT(*) OVER () AS Total
         FROM (
             SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_NUM_REPERTOIRE, d.DCJDC_TYPE_DECISION,
                    td.R_TYPEDECISI_LIBELLE_ECRAN, td.R_TYPEDECISI_NUM_REPERTOIRE,
-                   i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_SAISINE_GREFFE,
+                   i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_CODE_AFFAIRE, CONVERT(bit, ISNULL(/*ipe*/, 0)) AS IpEuropeenne,
                    CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.VIDIGED_INDEX AS gx WHERE gx.VGIDX_ID_DCJDC = d.DCJDC_ID_DCJDC) THEN 1 ELSE 0 END) AS Numerisee,
                    CASE
                      WHEN i.INSTN_TYPE_INSTANCE = 'RP' AND i.INSTN_ID_PRCLL IS NULL AND i.INSTN_ID_PREVE IS NULL AND i.INSTN_DATE_ENROLEMENT >= @dIdca
@@ -121,7 +141,7 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
             FROM v2.DECISION_JUDICIAIRE AS d
             JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
             LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
-            WHERE (d.DCJDC_DATE IS NULL OR (d.DCJDC_DATE >= @jour AND d.DCJDC_DATE < @lendemain)) /*id*/
+            WHERE (d.DCJDC_DATE IS NULL OR (d.DCJDC_DATE >= @jour AND d.DCJDC_DATE < @lendemain) OR d.DCJDC_ID_DCJDC IN (SELECT ID FROM signees)) /*id*/
         ) AS o
         OUTER APPLY (SELECT TOP (1) dm.DMND_NUM_DEMANDE FROM v2.DEMANDE AS dm
                      JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = dm.DMND_ID_DMND
@@ -184,7 +204,20 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
         return new LigneLue(o.Nom.Length > 0 ? o.Nom : o.Role, precisions, o.Groupe, etat, [])
         {
             Id = o.Id.ToString(CultureInfo.InvariantCulture),
+            Erreur = etat == "AFaire" && o.IpEuropeenne ? IpEuropeenneNonSignable : null,
+            Saisies = Saisies(o, etat),
         };
+    }
+
+    /// <summary>Ce que l'agent saisit sur la ligne : la date de la decision, pre-remplie par la date prevue (vide sans elle : le jour quand la ligne
+    /// se coche, OPE_LISTE_ORDONNANCES.cs:1000-1005, :1671-1674), et la case LRAR des seules lignes qui l'admettent. Une ordonnance signee ou tenue
+    /// par une demande ne se saisit pas (DATE_DJ en lecture seule).</summary>
+    private static Dictionary<string, string> Saisies(Ordonnance o, string etat)
+    {
+        if (etat != "AFaire" || o.IpEuropeenne) return [];
+        var saisies = new Dictionary<string, string> { [DateDecision] = o.Prevue?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "" };
+        if (o.AdmetLrar) saisies[Lrar] = "";
+        return saisies;
     }
 
     /// <summary>Les bornes et codes affaire de la recherche, lus comme RIG v2 (en tete) : <paramref name="lire"/> execute un SELECT
@@ -253,10 +286,14 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
         // Les types des parametres nuls : datetime et varchar, pour que « >= @d » et « = @c » se comparent comme les colonnes.
         foreach (var p in parametres.Where(p => p.Value is DBNull))
             p.SqlDbType = p.ParameterName.StartsWith("@d", StringComparison.Ordinal) ? System.Data.SqlDbType.DateTime : System.Data.SqlDbType.VarChar;
-        var sql = Liste;
+        bool europeenne;
+        // Une base sans la colonne (un banc) n'a pas d'IP europeenne.
+        await using (var colonne = await lire("SELECT COL_LENGTH('v2.INSTANCE', 'INSTN_IP_EUROPEENNE')", []))
+            europeenne = await colonne.ReadAsync(ct) && !colonne.IsDBNull(0);
+        var sql = Liste.Replace("/*ipe*/", europeenne ? "i.INSTN_IP_EUROPEENNE" : "NULL", StringComparison.Ordinal);
         if (signees)
         {
-            sql = sql.Replace("WHERE (d.DCJDC_DATE IS NULL OR (d.DCJDC_DATE >= @jour AND d.DCJDC_DATE < @lendemain)) /*id*/",
+            sql = sql.Replace("WHERE (d.DCJDC_DATE IS NULL OR (d.DCJDC_DATE >= @jour AND d.DCJDC_DATE < @lendemain) OR d.DCJDC_ID_DCJDC IN (SELECT ID FROM signees)) /*id*/",
                               "WHERE d.DCJDC_DATE IS NOT NULL" + (role is null ? "" : " AND i.INSTN_NUM_ROLE = @role") + " /*id*/", StringComparison.Ordinal);
             if (role is not null) parametres.Add(new SqlParameter("@role", role));
         }
@@ -277,7 +314,10 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
                 FormeLigne.DateDe(r, "DCJDC_DATE"), FormeLigne.DateDe(r, "DCJDC_DATE_PREVUE"), FormeLigne.Texte(r, "DCJDC_NUM_REPERTOIRE"),
                 FormeLigne.Texte(r, "DCJDC_TYPE_DECISION"), FormeLigne.Texte(r, "R_TYPEDECISI_LIBELLE_ECRAN"),
                 FormeLigne.Texte(r, "R_TYPEDECISI_NUM_REPERTOIRE"), FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE"),
-                r["Verrou"] is DBNull ? null : FormeLigne.Texte(r, "Verrou")) { Numerisee = r["Numerisee"] is true });
+                r["Verrou"] is DBNull ? null : FormeLigne.Texte(r, "Verrou"))
+            {
+                Numerisee = r["Numerisee"] is true, IpEuropeenne = r["IpEuropeenne"] is true, CodeAffaire = FormeLigne.Texte(r, "INSTN_CODE_AFFAIRE").Trim(),
+            });
         }
         return (lignes, total);
     }

@@ -291,6 +291,9 @@ export interface DescripteurEcranVue {
   colonnes: ChampEcranVue[]
   /** La periode d'un Etat, la date et la chambre d'une Audience. */
   parametres: ChampEcranVue[]
+  /** Une File : ce que l'agent saisit sur chaque ligne cochee, une colonne par champ (la date de decision d'une ordonnance). La ligne donne sa valeur
+   * de depart sous ce libelle (LigneEcranVue.saisies) ; sans lui, elle n'a pas ce champ. Part sous « Libelle › id ». */
+  saisiesDeLigne?: ChampEcranVue[]
   /** Les gestes nommes par la fiche RIG v2 (File, Audience, Etat, Document, Consultation ; boutons de confirmation d'une
    * Operation ; menu de ligne d'un Referentiel, en plus de Modifier et Supprimer) ; vide : le bouton « valider » seul. */
   gestes: string[]

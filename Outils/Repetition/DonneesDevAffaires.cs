@@ -40,13 +40,17 @@ public static partial class PreparationDonneesDev
     /// </summary>
     internal static CasCopie[] DemandesJudiciaires(IReadOnlyCollection<int> demandes)
     {
-        var ids = string.Join(", ", demandes.Order());
+        var nommees = string.Join(", ", demandes.Order());
+        // Une signature d'ordonnances (« Décisions rendues (n) ») vient avec les demandes de ses decisions (lot 36 du plan-9ec7f16d : une mere tiree sans ses filles ne se rejouait pas).
+        var ids = $"SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({nommees}) OR (DMND_CODE_PROSS = 'ORDOSIGN' AND DMND_ID_DMND_MERE IN ({nommees}))";
         var instances = $"SELECT TRY_CONVERT(int, d.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS d WHERE d.DSSDM_CODE_SEQUENCEUR = '2J' AND d.DSSDM_ID_DMND IN ({ids})";
         var decisions = $"SELECT j.DCJDC_ID_DCJDC FROM dbo.DECISION_JUDICIAIRE AS j WHERE j.DCJDC_ID_INSTN IN ({instances})";
         var integrees = $"SELECT DMND_NUM_INDICATIF FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_ID_DMND IN ({ids}) UNION SELECT LEFT(DMND_LES_NUMEROS, 10) FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_ID_DMND IN ({ids})";
         (string Table, string Filtre)[] tables =
         [
             ("DEMANDE_EDITION", $"DMNED_ID_DMND IN ({ids})"),
+            // L'injonction d'une surveillance : sa relance et la nature de sa diligence decident du recto verso de la facture (OPE_LISTE_ORDONNANCES.cs:2811-2815, lot 36).
+            ("DILIGENCE_RCS", $"DLGRC_ID_DLGRC IN (SELECT RLCRC_ID_DLGRC FROM dbo.RELANCE_RCS WHERE RLCRC_ID_INSTN IN ({instances}))"), ("RELANCE_RCS", $"RLCRC_ID_INSTN IN ({instances})"),
             // Les instances jointes : l'impression legale ecrit aussi a leurs parties (« PART_FJ »).
             ("INSTANCE", $"INSTN_ID_INSTN_INSTANCE_PRINCIPA IN ({instances})"),
             ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN (SELECT f.INSTN_ID_INSTN FROM dbo.INSTANCE AS f WHERE f.INSTN_ID_INSTN_INSTANCE_PRINCIPA IN ({instances}))"),

@@ -85,6 +85,16 @@ export const DESSINS_HAUT: Readonly<Record<string, ReactNode>> = {
     <Perle x={10} y={15} r={1.7} />
   </>,
 
+  // Les registres et les parutions : le tiroir a fiches, son etiquette et son intercalaire rouge.
+  'Registres et parutions': <>
+    <Pave en={[3, 1, 8, 8]} r={1.2} fond={email} />
+    <Pave en={[4, 3, 13, 8]} r={1.2} fond={ivoire} />
+    <Trait d="M7 6h7" />
+    <Pave en={[0, 8, 20, 11]} r={1.8} fond={metal} />
+    <Aplat en={[6, 11, 8, 5]} r={1} fond={blanc} />
+    <Trait d="M8 13.5h4" />
+  </>,
+
   // La surveillance : l'oeil grand ouvert.
   'Surveillances': <>
     <Forme d="M.5 10Q10-2.4 19.5 10Q10 22.4 .5 10Z" fond={fonce} />
