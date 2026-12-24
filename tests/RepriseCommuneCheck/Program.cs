@@ -445,7 +445,8 @@ await Executer(sourceEdi.Connexion, """
         ('INPI_SUPDOUBLE_ID_VERSEMENT_ACTES_DEPOSES', '7501', 34, NULL, NULL, NULL),
         ('CODE_STATUT_CONSERVE_LA_POSTE_RIG', NULL, NULL, NULL, 'LIVCFM,PODDSP', NULL),
         ('CODE_STATUT_CONSERVE_LA_POSTE_RIG', '7501', NULL, NULL, '*', NULL),
-        ('INPI_HORS_LISTE', NULL, NULL, NULL, 'champ exclu', NULL);
+        ('INPI_HORS_LISTE', NULL, NULL, NULL, 'champ exclu', NULL),
+        ('INPI_SUPDOUBLE_ID_VERSEMENT_LIASSES', NULL, 52, NULL, NULL, NULL);
     """);
 await using var ediA = await BaseJetable.CreerAsync("RepComEdiA");
 await using var ediB = await BaseJetable.CreerAsync("RepComEdiB");
@@ -468,20 +469,20 @@ foreach (var passage in new[] { 1, 2 })
     var b = await Echanges(ediB, "7501");
     var idsA = await Valeur(ediA.Connexion, "SELECT STRING_AGG(PARAM_ID, ',') WITHIN GROUP (ORDER BY PARAM_ID) FROM commun.RIG_PARAMETRE");
     var idsB = await Valeur(ediB.Connexion, "SELECT STRING_AGG(PARAM_ID, ',') WITHIN GROUP (ORDER BY PARAM_ID) FROM commun.RIG_PARAMETRE");
-    Exiger(a.Code == 0 && b.Code == 0 && idsA is "2,3,5,7" && idsB is "1,4,6,7",
+    Exiger(a.Code == 0 && b.Code == 0 && idsA is "2,3,5,7,10" && idsB is "1,4,6,7,10",
         $"REC-016 passage {passage} : greffe prioritaire, repli commun, filtre La Poste commun seul, cles V2 {idsA} / {idsB}");
     Exiger(await Valeur(ediA.Connexion, """
         SELECT COUNT(*) FROM commun.RIG_PARAMETRE WHERE PARAM_VALEUR_JSON IS NOT NULL
             OR (PARAM_ID<>7 AND PARAM_VALEUR_STRING IS NOT NULL) OR (PARAM_ID<>3 AND PARAM_VALEUR_BOOL IS NOT NULL)
-            OR (PARAM_ID NOT IN (2,5) AND PARAM_VALEUR_INT IS NOT NULL)
+            OR (PARAM_ID NOT IN (2,5,10) AND PARAM_VALEUR_INT IS NOT NULL)
         """) is 0 && await Valeur(ediA.Connexion, "SELECT COUNT(*) FROM commun.VIDIGED_BASE") is 0
         && !a.Sortie.Contains("champ exclu") && !a.Sortie.Contains("hors liste"),
         $"REC-016 passage {passage} : liste fermee, seules les colonnes utiles, aucun catalogue ni valeur parasite");
     var traces = await Lignes(ediA.Connexion, "SELECT Source, CodeGreffe, Lues, Ecrites, Issue, Detail FROM commun.Reprise");
     Exiger(traces.Count == passage && traces.All(t => Equals(t[0], RepriseCommune.NomSource(sourceEdi.Connexion))
-        && t[1] is Greffe && t[2] is 4 && t[3] is 4 && t[4] is "reprise" && t[5] is string note
+        && t[1] is Greffe && t[2] is 5 && t[3] is 5 && t[4] is "reprise" && t[5] is string note
         && note.Contains("IGNORER_STATUT_LRAR_PREMIUM") && !note.Contains("champ exclu")),
-        $"REC-016 passage {passage} : une trace par reprise, source sans chaine, greffe, noms, quatre lignes lues et ecrites");
+        $"REC-016 passage {passage} : une trace par reprise, source sans chaine, greffe, noms, cinq lignes lues et ecrites");
 }
 var autreGreffe = await Echanges(ediA, "7501");
 Exiger(autreGreffe.Code == 1 && autreGreffe.Sortie.Contains("autre greffe")
@@ -508,7 +509,7 @@ var invalide = await Echanges(ediA, Greffe);
 Exiger(invalide.Code != 0 && invalide.Sortie.Contains("CODE_STATUT_CONSERVE_LA_POSTE_RIG") && !invalide.Sortie.Contains("Server=exclu"),
     "REC-016 : une chaine d'acces a la place des codes est refusee sans etre affichee");
 await Executer(sourceEdi.Connexion, "DELETE dbo.RIG_PARAMETRE WHERE PARAM_ID=7;");
-Exiger((await Echanges(ediA, Greffe)).Code == 0 && await Valeur(ediA.Connexion, "SELECT COUNT(*) FROM commun.RIG_PARAMETRE") is 3
+Exiger((await Echanges(ediA, Greffe)).Code == 0 && await Valeur(ediA.Connexion, "SELECT COUNT(*) FROM commun.RIG_PARAMETRE") is 4
        && await Valeur(ediA.Connexion, "SELECT PARAM_VALEUR_INT FROM commun.RIG_PARAMETRE WHERE PARAM_ID=5") is 79,
     "REC-016 : repli LRAR sur greffe vide, filtre facultatif disparu et valeur INPI actualisee");
 Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", null);
@@ -523,11 +524,12 @@ await using (var cibleEdi = new SqlConnection(ediB.Connexion))
     var lireCodes = typeof(RetoursLrar).GetMethod("CodesConservesAsync", prive)!
         .CreateDelegate<Func<SqlConnection, CancellationToken, Task<string?>>>();
     var versement = typeof(DepotsInpi).GetMethod("IdentifiantVersementAsync", prive)!
-        .CreateDelegate<Func<SqlConnection, string, int, CancellationToken, Task<string>>>();
+        .CreateDelegate<Func<SqlConnection, string, string, int, CancellationToken, Task<string>>>();
     Exiger(!await BaseJetable.ExisteAsync(sourceEdi.Nom)
            && (await lrar(cibleEdi, RetoursLrar.ParametreDelai, "7501", default)).Entier == 61
            && (await lrar(cibleEdi, RetoursLrar.ParametreIgnorer, "7501", default)).Booleen == true
-           && await lireCodes(cibleEdi, default) == "LIVCFM,PODDSP" && await versement(cibleEdi, "7501", 123, default) == "34123",
+           && await lireCodes(cibleEdi, default) == "LIVCFM,PODDSP" && await versement(cibleEdi, "7501", DepotsInpi.ParametreVersement, 123, default) == "34123"
+           && await versement(cibleEdi, "7501", DepotsInpi.ParametreVersementLiasses, 123, default) == "52123",
         "REC-016 : source supprimee, les lecteurs RetoursLrar et DepotsInpi relisent delai, indicateur, codes et versement en V3");
 }
 

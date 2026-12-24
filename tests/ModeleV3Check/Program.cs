@@ -482,10 +482,8 @@ static class Refonte
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
         ("rcs.Divergence", "ce que le signalement reçu disait, et où en est sa réponse au portail : RIG v2 le traite encore (la V3 ne termine que les signalements du greffe)",
-            "SirenDemandeur CourrielDemandeur Description EstSansCourrier EtatTraitement DateTraitement EtatAvancement"),
-        ("rcs.DivergenceDetail", "le nom que le signalement donne au bénéficiaire, quand le greffe ne l'a pas reconnu", "NomSignale"),
-        ("rcs.DivergenceRapport", "ce que le contrôle automatique a dit d'un point contesté, à côté du signalement", "Id IdDivergenceDetail TypeRapport CodeRapport Description"),
-        ("rcs.MotifDivergence", "le code du motif dans la réponse au portail, que RIG v2 envoie encore", "CodeInfogreffe EstAccepte"),
+            "EstSansCourrier DateTraitement"),
+        ("rcs.MotifDivergence", "le code du motif dans la réponse au portail, que RIG v2 envoie encore", "EstAccepte"),
     ];
 
     static Refonte()
