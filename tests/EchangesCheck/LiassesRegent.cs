@@ -29,12 +29,8 @@ internal static partial class BancDemat
     // Sans RIGV3_FORMALITES_REFERENCE=RIG_DEV (le banc par défaut) : la copie de dev du poste, celle des autres sections.
     private static string sourceRegent = "";
 
-    public static async Task RegentAsync(string racine, Action<bool, string> exiger, int parEvenement, bool refus)
+    private static async Task<bool> ChoisirSourceAsync()
     {
-        await using var commune = await BaseJetable.CreerAsync("RegentEdi");
-        await using var greffe = await BaseJetable.CreerAsync("RegentGreffe");
-        var (edi, cn) = (commune.Connexion, greffe.Connexion);
-        foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
         var reelles = Environment.GetEnvironmentVariable("RIGV3_FORMALITES_REFERENCE") == "RIG_DEV";
         if (reelles) sourceRegent = RigDev;
         else
@@ -46,6 +42,16 @@ internal static partial class BancDemat
             b.InitialCatalog = (string)copie["copie"]!;
             sourceRegent = b.ConnectionString;
         }
+        return reelles;
+    }
+
+    public static async Task RegentAsync(string racine, Action<bool, string> exiger, int parEvenement, bool refus)
+    {
+        await using var commune = await BaseJetable.CreerAsync("RegentEdi");
+        await using var greffe = await BaseJetable.CreerAsync("RegentGreffe");
+        var (edi, cn) = (commune.Connexion, greffe.Connexion);
+        foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
+        var reelles = await ChoisirSourceAsync();
         await StructureRegentAsync(cn);
         // Hors des liasses recalculées dans la base d'essai (émetteur « GIMPO ») après la copie de production.
         var tirees = await Lignes(sourceRegent, $"""
@@ -271,16 +277,7 @@ internal static partial class BancDemat
     // Les tables v2 lues, telles que RIG_DEV les définit, sans contrainte ; les listes par la carte de l'import (mêmes colonnes, mêmes noms).
     private static async Task StructureRegentAsync(string cn)
     {
-        await Jouer(cn, "IF SCHEMA_ID('v2') IS NULL EXEC('CREATE SCHEMA v2')");
-        foreach (var t in TablesRegent)
-        {
-            var colonnes = await Lignes(sourceRegent, $"SELECT COLUMN_NAME n, DATA_TYPE t, CHARACTER_MAXIMUM_LENGTH l, NUMERIC_PRECISION p, NUMERIC_SCALE s FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = '{t}' AND DATA_TYPE NOT IN ('image', 'timestamp') ORDER BY ORDINAL_POSITION");
-            string Type(Dictionary<string, object?> c) => (string)c["t"]! switch
-            {
-                "varchar" or "char" or "nvarchar" => $"{c["t"]}({(c["l"] is -1 ? "max" : c["l"])})", "text" => "varchar(max)", "decimal" or "numeric" => $"decimal({c["p"]}, {c["s"]})", var autre => autre
-            };
-            await Jouer(cn, $"IF OBJECT_ID('v2.{t}') IS NULL CREATE TABLE v2.{t} ({string.Join(", ", colonnes.Select(c => $"[{c["n"]}] {Type(c)} NULL"))});");
-        }
+        await StructureV2Async(cn, TablesRegent);
         await Jouer(cn, string.Concat(new[] { "rcs.Action", "rcs.Dossier", "rcs.EvenementRegistre", "rcs.TypeEvenementRegistre", "rcs.Adresse", "rcs.Identite", "rcs.DossierMorale", "rcs.DossierPhysique", "ref.Greffe", "ref.Commune", "ref.InformationGreffe" }
             .Select(t => $"IF OBJECT_ID('{t}') IS NOT NULL ALTER TABLE {t} NOCHECK CONSTRAINT ALL;")));
         foreach (var t in new[] { "ORIGINE_FONDS", "DESTINATION_ETBLS_CFE", "JOURNAL_ANNONCES", "NATURE_ACTIVITES", "ACTIVITE_ORIGINE_CFE" }) await CopierLignes(sourceRegent, cn, "dbo." + t, "1=1", "v2." + t);
@@ -293,6 +290,20 @@ internal static partial class BancDemat
             await VerserAsync(cn, "ref." + Referentiels.DeV2(t)!.V3, $"SELECT {string.Join(", ", voulues.Select(c => $"{Referentiels.DeV2(t)!.Colonnes.Single(x => x.V3 == c).V2} AS {c}"))} FROM dbo.{t}");
         var evenement = Registre.Tables.Single(x => x.V2 == "CODE_EVENEMENT_RCS");
         await VerserAsync(cn, "rcs.TypeEvenementRegistre", $"SELECT {string.Join(", ", new[] { "Code", "Libelle", "LibelleDeveloppe", "EvenementsNfeaiEmission" }.Select(c => $"{evenement.Colonnes.Single(x => x.V3 == c).V2} AS {c}"))} FROM dbo.CODE_EVENEMENT_RCS");
+    }
+
+    private static async Task StructureV2Async(string cn, IEnumerable<string> tables)
+    {
+        await Jouer(cn, "IF SCHEMA_ID('v2') IS NULL EXEC('CREATE SCHEMA v2')");
+        foreach (var t in tables)
+        {
+            var colonnes = await Lignes(sourceRegent, $"SELECT COLUMN_NAME n, DATA_TYPE t, CHARACTER_MAXIMUM_LENGTH l, NUMERIC_PRECISION p, NUMERIC_SCALE s FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = '{t}' AND DATA_TYPE NOT IN ('image', 'timestamp') ORDER BY ORDINAL_POSITION");
+            string Type(Dictionary<string, object?> c) => (string)c["t"]! switch
+            {
+                "varchar" or "char" or "nvarchar" => $"{c["t"]}({(c["l"] is -1 ? "max" : c["l"])})", "text" => "varchar(max)", "decimal" or "numeric" => $"decimal({c["p"]}, {c["s"]})", var autre => autre
+            };
+            await Jouer(cn, $"IF OBJECT_ID('v2.{t}') IS NULL CREATE TABLE v2.{t} ({string.Join(", ", colonnes.Select(c => $"[{c["n"]}] {Type(c)} NULL"))});");
+        }
     }
 
     private static async Task VerserAsync(string cible, string table, string sql)
@@ -333,7 +344,7 @@ internal static partial class BancDemat
             SELECT INSPM_ID_DSRCS Id, INSPM_ID_DSRCS IdPersonne, INSPM_DENOMINATION_USAGE Denomination, RTRIM(INSPM_FORME_JURIDIQUE_UTI) FormeJuridique FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS IN ({dossiers})
             """);
         await VerserAsync(cn, "rcs.Identite", $"""
-            SELECT INSPP_ID_DSRCS Id, INSPP_ID_DSRCS IdPersonne, RTRIM(INSPP_CIVILITE) Civilite, INSPP_PATRONYME Patronyme, INSPP_PRENOMS_ETAT_CIVIL Prenoms, INSPP_NOM_USAGE NomUsage, INSPP_PSEUDONYME Pseudonyme, INSPP_PRENOM_PSEUDO PrenomPseudonyme,
+            SELECT INSPP_ID_DSRCS Id, INSPP_ID_DSRCS IdPersonne, RTRIM(INSPP_CIVILITE) Civilite, INSPP_PATRONYME Patronyme, INSPP_PRENOM_USAGE Prenom, INSPP_PRENOMS_ETAT_CIVIL Prenoms, INSPP_NOM_USAGE NomUsage, INSPP_PSEUDONYME Pseudonyme, INSPP_PRENOM_PSEUDO PrenomPseudonyme,
                 INSPP_DATE_NAISSANCE DateNaissance, INSPP_DATE_NAISSANCE_NC NaissanceNonControlee, INSPP_LIEU_NAISSANCE LieuNaissance, INSPP_DEPARTEMENT_NAISS DepartementNaissance, INSPP_ARROND_NAISSANCE ArrondissementNaissance, INSPP_PAYS PaysNaissance
             FROM dbo.INSCRIT_PP WHERE INSPP_ID_DSRCS IN ({dossiers})
             """);

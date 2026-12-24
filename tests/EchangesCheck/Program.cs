@@ -57,6 +57,8 @@ if (args is ["--actes", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2
 if (args is ["--reponses", ..]) { await BancDemat.ReponsesAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
 // « --regent [n] » : la liasse REGENT émise, n vraies par évènement ; « --regent-refus » : toutes depuis le 01/07/2025 (lot 15, LiassesRegent.cs).
 if (args is ["--regent", ..] or ["--regent-refus"]) { await BancDemat.RegentAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20, args[0] == "--regent-refus"); return Fin(); }
+// « --inscriptions [n] » : les inscriptions transmises à l'INPI avec le PDF de leur liasse, n vraies de chaque nature (lot 15, InpiInscriptions.cs).
+if (args is ["--inscriptions", ..]) { await BancDemat.InscriptionsAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
 if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
 if (args is ["--notifications"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true); return Fin(); }
 if (args is ["--mandataires"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true); return Fin(); }
@@ -70,6 +72,7 @@ if (!synthetique && args.Length == 0)
     await BancDemat.ConnecteurAsync(racine, Exiger);
     await BancDemat.ReponsesAsync(racine, Exiger, 20);
     await BancDemat.RegentAsync(racine, Exiger, 20, refus: false);
+    await BancDemat.InscriptionsAsync(racine, Exiger, 20);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true);
