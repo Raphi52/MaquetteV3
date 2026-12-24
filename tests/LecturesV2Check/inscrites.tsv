@@ -528,7 +528,6 @@ Serveur/Socle/Echanges/BodaccRetours.cs	INFO_DESTINATAIRE	3	plan-9ec7f16d lot 14
 Serveur/Socle/Echanges/BodaccRetours.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 14	
 Serveur/Socle/Echanges/CasierJudiciaireNational.cs	CASIER_JUDICIAIRE	5	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/InfogreffeRetours.cs	KBIS_XML	1	plan-9ec7f16d lot 16	
-Serveur/Socle/Echanges/InfogreffeRetours.cs	(dynamique)	3	plan-9ec7f16d lot 16	la table des pieces judiciaires de l'envoi (VIDIGED_INDEX, DEMAT_GEIDE_DDE_EDITION)
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	DECISION_JUDICIAIRE	4	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	DEMAT_GEIDE_DDE_EDITION	4	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	DEMAT_GEIDE_PARAMETRAGE	3	plan-9ec7f16d lot 16	
@@ -569,7 +568,6 @@ Serveur/Socle/Echanges/KbisXmlLecture.cs	ORIGINE_FONDS	1	plan-9ec7f16d lot 16
 Serveur/Socle/Echanges/KbisXmlLecture.cs	PASSAGE_CFE	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/KbisXmlLecture.cs	ROLE_ENTOURAGE	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/KbisXmlLecture.cs	TYPE_REGISTRE	1	plan-9ec7f16d lot 16	
-Serveur/Socle/Echanges/KbisXmlLecture.cs	PARTENAIRE	1	plan-9ec7f16d lot 16	liste archivee par le lot 16 faute de lecteur : a reprendre dans ref (lot 24)
 Serveur/Socle/Echanges/MessagesExtelia.cs	AFFAIRE	1	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/MessagesExtelia.cs	DEMANDE	2	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/MessagesExtelia.cs	ENCAISSEMENT	1	plan-9ec7f16d lot 17	
