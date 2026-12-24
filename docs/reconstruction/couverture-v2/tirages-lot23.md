@@ -173,7 +173,8 @@ A1_C, B1_C, D1, RB1, RY, RADAC, MOF et EDI_MOF : aucun recul sur les nombres du 
 - **EDI_MOF** : 6846655, échéance au jour anniversaire, égale en vrai ; 6961975, dates posées le même jour à 15 h 56 par une autre demande.
 - **OPE, un exemplaire au lieu de deux** : 6672158, 6766067, 6766221, 6758198, 6614010, 6567461, 6689396, 6672093 (et un double espace tapé). Choix de l'agent au tableau : les six maquettes ont les deux valeurs depuis 2024.
 - **OPE, réglage changé** : 6875263, l'article 801 a quitté la composition d'OPREQSUP depuis (encore là en 11/2025 ; 6937753, de 01/2026, a le 802 sans le 801).
-- **OPE, tirage 1** : 6582240, exemplaires ; 6615162, texte tapé.
+- **OPE, tirage 1** : 6582240 et 6615162, un exemplaire au lieu de deux.
+- **À savoir** : dix de ces excuses d'OPE tiennent au seul nombre d'exemplaires (1 dans RIG v2, 2 proposés par la V3 d'après le réglage). L'agent le change au tableau des éditions.
 
 **Correction du lot 23, RY** : l'écart excusé y portait le numéro 6905843, qui est une demande MOF. La vraie est **6696996** (ROFN, tirage 2). Preuve : les 15 ROFN depuis 2024 ont toutes un texte tapé par l'agent, aucune le texte par défaut. L'excuse vaut donc, et le taux de RY ne bouge pas.
 
