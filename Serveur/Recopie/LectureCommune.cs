@@ -51,10 +51,10 @@ public static class LectureCommune
     // repli LRAR, pas INPI. La projection a lieu dans SQL, avant que les valeurs sortent de la source.
     internal const string FiltreEchanges = $"""
         PARAM_NOM IN ('{RetoursLrar.ParametreDelai}', '{RetoursLrar.ParametreIgnorer}',
-                      '{DepotsInpi.ParametreVersement}', '{RetoursLrar.ParametreCodesConserves}')
+                      '{DepotsInpi.ParametreVersement}', '{DepotsInpi.ParametreVersementLiasses}', '{RetoursLrar.ParametreCodesConserves}')
         AND (PARAM_CODE_GREFFE IS NULL
             OR (PARAM_CODE_GREFFE = @g AND PARAM_NOM <> '{RetoursLrar.ParametreCodesConserves}')
-            OR (PARAM_CODE_GREFFE = '' AND PARAM_NOM <> '{DepotsInpi.ParametreVersement}'))
+            OR (PARAM_CODE_GREFFE = '' AND PARAM_NOM NOT IN ('{DepotsInpi.ParametreVersement}', '{DepotsInpi.ParametreVersementLiasses}')))
         """;
 
     /// <summary>Controle sur la V3 seule, y compris apres mise hors ligne des sources.</summary>
@@ -66,7 +66,7 @@ public static class LectureCommune
         ArgumentException.ThrowIfNullOrWhiteSpace(greffe);
         await using var cmd = new SqlCommand($"""
             SELECT PARAM_ID, PARAM_NOM, PARAM_CODE_GREFFE,
-                   CASE WHEN PARAM_NOM IN ('{RetoursLrar.ParametreDelai}', '{DepotsInpi.ParametreVersement}') THEN PARAM_VALEUR_INT END AS PARAM_VALEUR_INT,
+                   CASE WHEN PARAM_NOM IN ('{RetoursLrar.ParametreDelai}', '{DepotsInpi.ParametreVersement}', '{DepotsInpi.ParametreVersementLiasses}') THEN PARAM_VALEUR_INT END AS PARAM_VALEUR_INT,
                    CASE WHEN PARAM_NOM = '{RetoursLrar.ParametreIgnorer}' THEN PARAM_VALEUR_BOOL END AS PARAM_VALEUR_BOOL,
                    CASE WHEN PARAM_NOM = '{RetoursLrar.ParametreCodesConserves}' THEN PARAM_VALEUR_STRING END AS PARAM_VALEUR_STRING
             FROM (
