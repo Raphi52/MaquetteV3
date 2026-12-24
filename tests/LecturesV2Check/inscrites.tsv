@@ -577,6 +577,8 @@ Serveur/Socle/Echanges/TribunalDigital.cs	DEMANDE	2	plan-9ec7f16d lot 17
 Serveur/Socle/Echanges/TribunalDigital.cs	DEMAT_TRIBUNAL_DIGITAL_CREFO	8	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/TribunalDigital.cs	GED_RIG	1	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/TribunalDigital.cs	INSTANCE	3	plan-9ec7f16d lot 17	
+Serveur/Socle/EcransMain/AcceptationEnrolement.cs	CODE_AFFAIRE	1	plan-9ec7f16d lot 17	
+Serveur/Socle/EcransMain/AcceptationEnrolement.cs	DELIVRANCE	1	plan-9ec7f16d lot 17	
 Serveur/Socle/EcransMain/AcceptationEnrolement.cs	DEMANDE	2	plan-9ec7f16d lot 17	
 Serveur/Socle/EcransMain/AcceptationEnrolement.cs	DEMAT_RPJC_ENR	2	plan-9ec7f16d lot 17	
 Serveur/Socle/EcransMain/AcceptationEnrolement.cs	INSTANCE	1	plan-9ec7f16d lot 17	
