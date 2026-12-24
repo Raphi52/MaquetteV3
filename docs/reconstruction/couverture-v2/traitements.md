@@ -529,5 +529,5 @@ l'affaire 2025J00526 créée et ouverte, sa réponse à l'avocat construite et d
 
 **L'envoi** passe par le connecteur commun (`Serveur/Socle/Echanges/TransportFichiers.cs`, éteint par défaut) : `Echanges:Transport:Actif` = 1 et
 `Echanges:Transport:Depots:<code>` = le dossier du partenaire, pour les codes DEMAT_RPJC_ENR, DEMAT_RPJC_INS, DEMAT_RPJC_REN, DEMAT_RPJC_CNC, MAJFO_JUD,
-JAL_JUD et CASIER_JUD. Essayé contre un dossier local qui tient lieu de partenaire : octets intacts, aucun second envoi, accusé noté. Les annonces de tous
+JAL_JUD et CASIER_JUD. Essayé contre un dossier local qui tient lieu de partenaire : 129 fichiers, octets intacts, aucun second envoi, accusé noté (tous ces codes sauf CASIER_JUD, que le banc ne confie pas au transport). Les annonces de tous
 les journaux arrivent dans un seul dossier : le nom du fichier porte le code du journal, et c'est au transport de les répartir. Le FNIG est un service web, appelé directement.
