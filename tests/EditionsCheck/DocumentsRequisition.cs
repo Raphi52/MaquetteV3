@@ -20,7 +20,12 @@ internal static partial class Programme
     private static readonly Dictionary<string, DateTime> ModelesRequisition = new()
     {
         ["ACNF_1_IMP"] = new(2026, 12, 15), ["EFORMA1_3_IMP"] = new(2026, 11, 10), ["LDAS_1_IMP"] = new(2026, 12, 15), ["CDAS_1_IMP"] = new(2026, 11, 10), ["DASL_1_IMP"] = new(2026, 11, 10), ["7CNO_2_IMP"] = new(2026, 11, 10), ["7CNO_3_IMP"] = new(2026, 11, 10),
+        ["7CNO_4_IMP"] = new(2026, 11, 6), ["7CNO_5_IMP"] = new(2026, 11, 6), ["CNIRC_1_IMP"] = new(2026, 12, 1),
     };
+
+    /// <summary>Les modeles dont presque aucun document d'un poste de greffe n'est encore en GED (7CNO_4_IMP : aucun ; 7CNO_5_IMP et CNIRC_1_IMP : deux) : ceux que RIG v2 a produits pour les
+    /// postes de l'equipe se tirent aussi.</summary>
+    private static readonly HashSet<string> TousPostes = ["7CNO_4_IMP", "7CNO_5_IMP", "CNIRC_1_IMP"];
 
     /// <summary>Les modeles sous les 90 % : ce que la V3 tient deja et ne doit pas perdre, et l'ecart qui reste (editions.md les dit « partiel »).</summary>
     private static readonly Dictionary<string, (int Identiques, string Ecart)> Partiels = new()
@@ -32,6 +37,10 @@ internal static partial class Programme
     /// <summary>RIG_DEV editait sous le greffe 3801 (Grenoble) jusqu'a l'ete 2026, sous 9995 (GTC DEV) depuis : son modele, son pied de page et sa ville changent avec lui.</summary>
     private static string GreffeDeLEpoque(DateTime creation) => creation < new DateTime(2026, 9, 1) ? "3801" : "9995";
 
+    /// <summary>Une edition faite sous le modele de Grenoble pendant que RIG_DEV etait, un moment, sous le greffe d'essai sans adresse : 4430230 n'a pas d'adresse en pied de page, 4429980, une
+    /// demi-heure plus tot sur le meme poste, l'a.</summary>
+    private static readonly HashSet<int> SansAdresseDuGreffe = [4430230];
+
     private const string ModelesCommuns = @"\\ged2\PartageEdition$\Commun\Maquettes";
 
     private static async Task RequisitionsAsync(SqlConnection v3, SqlConnection v2, string sortie)
@@ -41,7 +50,7 @@ internal static partial class Programme
         var demandes = Argument("--requisitions=")?.Split('=', 2)[1].Split(',').Select(x => x.Split(':')).Select(x => (Code: x[0], Nombre: x.Length > 1 ? int.Parse(x[1], CultureInfo.InvariantCulture) : TirageCommande)).ToList()
                        ?? [.. ModelesRequisition.Keys.Select(m => (m, TirageCommande))];
         var tirage = new List<(string Code, int Id)>();
-        foreach (var (code, nombre) in demandes) tirage.AddRange((await TirerEditionsAsync(v2, code, nombre, ModelesRequisition.TryGetValue(code, out var avant) ? avant : null)).Select(id => (code, id)));
+        foreach (var (code, nombre) in demandes) tirage.AddRange((await TirerEditionsAsync(v2, code, nombre, ModelesRequisition.TryGetValue(code, out var avant) ? avant : null, TousPostes.Contains(code))).Select(id => (code, id)));
         await using var jetable = await BaseJetable.CreerAsync("DocumentsRequisition");
         await using var cn = new SqlConnection(jetable.Connexion);
         await cn.OpenAsync();
@@ -171,13 +180,15 @@ internal static partial class Programme
         }
         var demandes = await Cles($"SELECT DISTINCT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions})");
         var dossiers = await Cles($"SELECT DISTINCT ISNULL(d.DMND_ID_DSRCS, a.ACTRC_ID_DSRCS) FROM dbo.DEMANDE AS d LEFT JOIN dbo.ACTION_RCS AS a ON a.ACTRC_ID_ACTRC = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND IN ({demandes})");
+        // Le non-inscrit d'une recherche negative (CNIRC) : le numero d'entreprise que la demande porte.
+        var nonInscrits = await Cles($"SELECT n.NINSC_ID_NINSC FROM dbo.DEMANDE AS d JOIN dbo.NON_INSCRIT AS n ON n.NINSC_ID_RPRTR = d.DMND_ID_AUTRE WHERE d.DMND_ID_DMND IN ({demandes})");
         var lignes = await Cles($"SELECT DISTINCT DMNED_ID_LGEDT FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions})");
         foreach (var (table, filtre) in new[]
         {
             ("DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({editions})"), ("DEMANDE", $"DMND_ID_DMND IN ({demandes})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({demandes})"),
             ("INFO_DESTINATAIRE", $"INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_LGEDT IN ({lignes})) OR INFDS_ID_INFDS IN (SELECT DMNED_ID_INFDS FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions}))"),
             ("PSEUDO_VARIABLE", $"PSDVR_ID_DEMANDE IN ({demandes})"), ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes}))"),
-            ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})"),
+            ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers}) OR ETBLS_ID_NINSC IN ({nonInscrits})"), ("ACTIVITE", $"ACTVT_ID_NINSC IN ({nonInscrits})"), ("JOURNAL_ANNONCES", "1 = 1"),
             ("BODACC", $"BDCCR_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
             ("BODACC_RCS_XML", $"BDCRCX_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
         })
@@ -185,7 +196,7 @@ internal static partial class Programme
         var depots = $"SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers})";
         foreach (var (table, filtre) in new[]
         {
-            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})"),
+            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})"), ("NON_INSCRIT", $"NINSC_ID_NINSC IN ({nonInscrits})"),
             ("ACTION_RCS", $"ACTRC_ID_DSRCS IN ({dossiers})"), ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depots})"), ("ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})"),
             ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN (SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
             ("EXERCICE", $"EXRCC_ID_EXRCC IN (SELECT DPTRC_ID_EXRCC FROM dbo.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN ({depots}))"),
@@ -195,7 +206,7 @@ internal static partial class Programme
             var carte = ModeleNeuf.Tables.First(t => t.V2 == table);
             await RecopierAsync(v2, $"SELECT {string.Join(", ", carte.Colonnes.Select(c => $"{c.V2} AS {c.V3}"))} FROM dbo.{table} WHERE {filtre}", cn, "rcs." + carte.V3);
         }
-        await RecopierAsync(v2, AdressesV2($"SELECT ETBLS_ID_ADRBS FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers})"), cn, "rcs.Adresse");
+        await RecopierAsync(v2, AdressesV2($"SELECT ETBLS_ID_ADRBS FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers}) OR ETBLS_ID_NINSC IN ({nonInscrits})"), cn, "rcs.Adresse");
     }
 
     /// <summary>Les adresses de RIG v2 au nom des colonnes de rcs.Adresse.</summary>
@@ -212,7 +223,7 @@ internal static partial class Programme
         if (await ModelesLotUn.EditionAsync(cn, id, ct) is not { } e) return "l'édition n'a pas de demande";
         var creation = (DateTime)(await ScalaireAsync(cn, $"SELECT DMNED_DATE_CREATION FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = {id}"))!;
         var greffe = GreffeDeLEpoque(creation);
-        await SqlAsync(cn, $"UPDATE ref.InformationGreffe SET CodeGreffe = '{greffe}'");
+        await SqlAsync(cn, $"UPDATE ref.InformationGreffe SET CodeGreffe = '{(SansAdresseDuGreffe.Contains(id) ? "9995" : greffe)}'");
         if (await ModelesLotUn.LireAsync(ModelesLotUn.DossierParDefaut(greffe), ModelesCommuns, code, ct, creation) is not { } m) return $"aucun modèle {code} pour le greffe {greffe}";
         var docV2 = (await DocumentV2Async(v2, e.NumeroDocument!))!;
         // La date imprimee : le jour de la fabrication. Une reedition (DMNED_ID_DMNED_REEDITEE) ressort le document deja fait : sa date est celle de la premiere edition

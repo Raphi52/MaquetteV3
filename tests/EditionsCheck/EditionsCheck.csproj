@@ -24,6 +24,8 @@
     <Compile Include="LettresEnvoi.cs" />
     <Compile Include="CopieConforme.cs" />
     <Compile Include="ModelesHtmlProcessus.cs" />
+    <Compile Include="DocumentsWordLot2.cs" />
+    <Compile Include="Prevention.cs" />
     <Compile Include="Reclamations.cs" />
     <Compile Include="DocumentsCommande.cs" />
     <Compile Include="DocumentsRequisition.cs" />

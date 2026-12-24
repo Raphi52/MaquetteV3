@@ -282,7 +282,7 @@ internal static partial class Programme
     /// paragraphe par paragraphe, sans texte masque ni paragraphe ecrit en blanc. RIG v2 rend ses modeles HTML par Word (ServiceWord) ; la V3 rend le
     /// sien par le Word du poste (ConversionWord) : le banc lit les deux documents de la meme facon.
     /// </summary>
-    private sealed class LecteurWord : IDisposable
+    private sealed partial class LecteurWord : IDisposable
     {
         private readonly BlockingCollection<Action> _travaux = [];
         private readonly Thread _fil;

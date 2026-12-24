@@ -942,6 +942,23 @@ public static partial class PreparationDonneesDev
         return [.. tables.Select(t => new CasCopie($"reclamations et retours : {t.Table}", t.Table, t.Filtre, t.Lignes))];
     }
 
+    /// <summary>Les editions de reference des modeles de prevention, d'expertise et du juge du registre (editions.md ; lot 5 du plan-30d57fd7, 24/12/2026), et les natures de document
+    /// qu'un code barre d'expertise imprime en clair (VIDIGED_PARAMETRAGE, 3801_CODE_BARRE_MES).</summary>
+    private static CasCopie[] DerniersModelesDemandes()
+    {
+        const string editions = """
+            4432544, 4447353, 4447354, 4447359, 4447360, 4447365, 4447372, 4447374, 4447375, 4447384, 4447385, 4447403, 4447424, 4447431, 4447451,
+            4447452, 4447760, 4448025, 4448027, 4448028, 4448029, 4448030, 4448031, 4448032, 4448033, 4448034, 4448035, 4448036, 4448037, 4448038,
+            4448039, 4448040, 4448041, 4448042, 4448044, 4448045, 4448046, 4448047, 4448048, 4448054, 4448055, 4448057, 4448058, 4448059, 4448060,
+            4448061, 4448065, 4448066, 4448070, 4448076, 4448078, 4448227, 4448345, 4448349
+            """;
+        return
+        [
+            new CasCopie("derniers modeles demandes : VIDIGED_PARAMETRAGE", "VIDIGED_PARAMETRAGE", "VGPRM_TYPE = 'NATURE_DOC'", 500),
+            .. AffairesDesEditions("derniers modeles demandes", editions, 5),
+        ];
+    }
+
     /// <summary>
     /// LES AFFAIRES DES EDITIONS DES PROCESSUS EDIT_EPI, EDIT_INS, EDIT_EP, EDIT_EPRI, EDIT_PC ET ALL_INSCRIPTIONS_LOT2 du banc tests\EditionsCheck
     /// (ModelesHtmlProcessus.cs ; lot 10 du plan-e9308773, 19/12/2026) : la V3 y extrait le XML de donnees de chaque demande d'edition de la serie
@@ -998,8 +1015,14 @@ public static partial class PreparationDonneesDev
                   $"UNION SELECT e.EVNPR_ID_PRCLL FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
         var preventions = $"{Sequence("2R")} UNION SELECT i.INSTN_ID_PREVE FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}) " +
                           $"UNION SELECT e.EVNPR_ID_PREVE FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
-        var dossiers = $"SELECT p.PRCLL_ID_DSRCS FROM dbo.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL IN ({pcs}) AND p.PRCLL_ID_DSRCS IS NOT NULL "
-                       + $"UNION SELECT p.PREVE_ID_DSRCS FROM dbo.PREVENTION AS p WHERE p.PREVE_ID_PREVE IN ({preventions}) AND p.PREVE_ID_DSRCS IS NOT NULL" + $" UNION {Sequence("R")}";
+        // Le dossier du registre d'une PC, d'une prevention, ou nomme par la demande : un cas par lien (voir DePcOuPrevention). L'union des trois echouait sur INSCRIT_PM des que les
+        // editions etaient nombreuses (« the query processor ran out of internal resources », 24/12/2026) et la copie n'etait plus completee du tout.
+        string[] dossiers =
+        [
+            $"SELECT p.PRCLL_ID_DSRCS FROM dbo.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL IN ({pcs}) AND p.PRCLL_ID_DSRCS IS NOT NULL",
+            $"SELECT p.PREVE_ID_DSRCS FROM dbo.PREVENTION AS p WHERE p.PREVE_ID_PREVE IN ({preventions}) AND p.PREVE_ID_DSRCS IS NOT NULL",
+            Sequence("R"),
+        ];
         var compositions = $"SELECT a.APPAF_ID_CMAUD FROM dbo.APPEL_AFFAIRE AS a WHERE a.APPAF_ID_INSTN IN ({instances}) AND a.APPAF_ID_CMAUD IS NOT NULL";
         var mesures = $"{Sequence("2F")} UNION SELECT e.EVNPR_ID_MSINS FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements}) AND e.EVNPR_ID_MSINS IS NOT NULL";
         // Une table liee a la PC ou a la prevention : un cas par lien. Un seul filtre avec un OU a pris 139 s sur RIG_DEV (DIRIGEANT_PC ; plus de neuf minutes pour
@@ -1046,9 +1069,9 @@ public static partial class PreparationDonneesDev
             ("EVENEMENT_PROCEDURE", $"EVNPR_ID_MSINS IN ({mesures})", 1000),
             ("DEPOT_PC", $"DPTPC_ID_DPTPC IN ({Sequence("2D")})", 200),
             // La societe inscrite d'une procedure ou d'une prevention (« Inscrit PM »), son capital ; l'histoire entiere de l'instance et de la procedure ; ce qu'un courrier rare lit.
-            ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})", 300),
-            ("CAPITAL", $"CPTL_ID_INSPM IN (SELECT i.INSPM_ID_INSPM FROM dbo.INSCRIT_PM AS i WHERE i.INSPM_ID_DSRCS IN ({dossiers}))", 300),
-            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})", 300),
+            .. dossiers.Select(d => ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({d})", 300)),
+            .. dossiers.Select(d => ("CAPITAL", $"CPTL_ID_INSPM IN (SELECT i.INSPM_ID_INSPM FROM dbo.INSCRIT_PM AS i WHERE i.INSPM_ID_DSRCS IN ({d}))", 300)),
+            .. dossiers.Select(d => ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({d})", 300)),
             ("ACTIVITE", $"ACTVT_ID_DSRCS IN ({Sequence("R")})", 300),
             ("EVENEMENT_PROCEDURE", $"EVNPR_ID_INSTN IN ({instances})", 5000),
             ("EVENEMENT_PROCEDURE", $"EVNPR_ID_PRCLL IN ({pcs})", 8000),
@@ -1581,6 +1604,7 @@ public static partial class PreparationDonneesDev
             .. ModelesHtmlProcessusDeReference(),
             .. InscriptionsDeReference(),
             .. CourriersLesPlusUtilises(),
+            .. DerniersModelesDemandes(),
             .. ReclamationsDeReference(),
             .. RadiationsDeReference(),
             .. FacturesDeReference(),

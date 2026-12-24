@@ -292,7 +292,10 @@ internal static partial class FluxEditionsRcs
     }
 
     /// <summary>L'etape « adresse greffe » ; sans courriel pour un depot dematerialise.</summary>
-    private static async Task AdresseLotUnAsync(FluxXml flux, SqlConnection cn, Greffe g, bool sansCourriel, CancellationToken ct)
+    private static Task AdresseLotUnAsync(FluxXml flux, SqlConnection cn, Greffe g, bool sansCourriel, CancellationToken ct) => AdresseLotUnAsync(flux.Etape("adresse greffe", false), cn, g, sansCourriel, ct);
+
+    /// <summary>Son operation « Adresse greffe », que d'autres processus rangent dans une etape a eux (CNIRC).</summary>
+    private static async Task AdresseLotUnAsync(FluxXml.Noeud etape, SqlConnection cn, Greffe g, bool sansCourriel, CancellationToken ct)
     {
         // ADRESGR : les trois lignes de pied de page, et l'adresse de l'expediteur ; le courriel du greffe, sauf pour un depot dematerialise (NOADRMAIL).
         var gr = await FluxModelesHtml.LigneAsync(cn, "SELECT SuiteAdresse, NumeroVoie, TypeVoie, NomVoie, BoitePostale, CodePostal, LocalitePostale, Cedex, Courriel, NomGreffe, LibelleEdition FROM ref.Greffe WHERE Code = @c",
@@ -301,7 +304,7 @@ internal static partial class FluxEditionsRcs
         var typeVoie = await FluxModelesHtml.DeveloppeAsync(cn, "TYPE_VOIE", "TYPEVOIE", A("TypeVoie"), ct, "SIMPLIFIE_EDIT");
         var expediteur = $"{A("SuiteAdresse")} {A("NumeroVoie")} {typeVoie} {A("NomVoie")} {(A("BoitePostale").Length > 0 ? "BP " + A("BoitePostale") : "")}|{A("CodePostal")} {A("LocalitePostale")} "
                          + A("Cedex") switch { "" => "", "." => "Cedex", var x => "Cedex " + x };
-        flux.Etape("adresse greffe", false).Operation("Adresse greffe").Ult("Site Local", await ScalaireAsync(cn, "SELECT TOP (1) SiteLocal FROM ref.InformationGreffe WHERE CodeGreffe = @p", g.Code, ct)).Ult("adresse greffe", Regex.Replace(g.AdresseGreffe, @"\|{2,}", "|")).Ult("adresse greffe DCA", Regex.Replace(expediteur, " {2,}", " "))
+        etape.Operation("Adresse greffe").Ult("Site Local", await ScalaireAsync(cn, "SELECT TOP (1) SiteLocal FROM ref.InformationGreffe WHERE CodeGreffe = @p", g.Code, ct)).Ult("adresse greffe", Regex.Replace(g.AdresseGreffe, @"\|{2,}", "|")).Ult("adresse greffe DCA", Regex.Replace(expediteur, " {2,}", " "))
             .Ult("localité", A("LibelleEdition")).Ult("nom", A("NomGreffe")).Ult("MailRejet", sansCourriel ? "" : A("Courriel"));
     }
 
