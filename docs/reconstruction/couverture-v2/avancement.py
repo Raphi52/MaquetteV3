@@ -9,7 +9,9 @@ Il lit editions.md, ecrans.md et traitements.md de SON dossier (la copie de trav
 sans objet) et l'usage écrit « N depuis 2025 » sur chaque ligne. Il n'écrit rien et ne lit aucune base.
 
 Ce que chaque bloc compte :
-  - écrans : une ligne pèse ses demandes depuis 2025 ; « sans objet » ne compte pas ;
+  - écrans : une ligne pèse ses demandes depuis 2025 ; « sans objet » ne compte pas. La ligne « dont … sans comparaison » dit la part
+    terminée dont la seule preuve est le parcours complet (l'écran s'ouvre, un geste d'essai se relit) : ecrans.md l'accepte comme
+    « couvert », mais rien n'y est comparé à RIG v2. MB1, noté terminé, n'avait que 10 demandes égales sur 24 tirées au sort (23/12/2026) ;
   - documents : une maquette pèse ses éditions depuis 2025. Une même maquette porte jusqu'à trois lignes (maquette Crystal, fiche MAQUETTE,
     code demandé) : elle ne compte qu'une fois, à son meilleur statut. Sans ce dédoublonnage, les couverts en double faussent le total
     (52 % puis 57 % annoncés le 22/12/2026 sur le même code) ;
@@ -58,6 +60,12 @@ def ecrans(texte):
     return {c[0]: (c[r], usage(c), c[r - 1]) for _, c, r in lignes(texte)}
 
 
+def parcours_seul(texte):
+    """Les écrans « couvert » dont la preuve est le parcours complet et ne cite aucune comparaison à RIG v2 : {code: usage}."""
+    return {c[0]: usage(c) for _, c, r in lignes(texte) if c[r] == 'couvert' and c[r + 1].startswith('parcours complet du')
+            and not re.search(r'RIG_DEV|compar|rejou|identique', c[r + 1])}
+
+
 def documents(texte):
     vus = {}
     for _, c, r in lignes(texte):
@@ -103,6 +111,10 @@ def essai():
         parts(documents(texte)), (100, {'couvert': 60.0, 'partiel': 40.0, 'absent': 0.0}))
     faits['écrans : « sans objet » hors du total'] = (
         parts(ecrans('| A | l | couvert | - | 30 depuis 2025 | 9 |\n| B | l | sans objet | - | 70 depuis 2025 | 0 |'))[0], 30)
+    faits['écrans : le parcours seul, sans la ligne qui cite une comparaison'] = (parcours_seul('\n'.join((
+        '| A | l | couvert | parcours complet du 19/12 : VERT | 30 depuis 2025 | 9 |',
+        '| B | l | couvert | parcours complet du 19/12 : VERT ; 20 demandes de RIG_DEV rejouées | 20 depuis 2025 | 9 |',
+        '| C | l | partiel | parcours complet du 19/12 : ROUGE | 10 depuis 2025 | 9 |'))), {'A': 30})
     rates = [f'{quoi} : {obtenu} au lieu de {attendu}' for quoi, (obtenu, attendu) in faits.items() if obtenu != attendu]
     print('\n'.join(rates) if rates else f'Essai : {len(faits)} contrôles justes.')
     return 1 if rates else 0
@@ -115,12 +127,16 @@ def main(options):
     reste = int(options[options.index('--reste') + 1]) if '--reste' in options else 25
     depuis = options[options.index('--depuis') + 1] if '--depuis' in options else None
     for nom, fichier, lecteur in BLOCS:
-        bloc = lecteur(lire(fichier))
+        texte = lire(fichier)
+        bloc = lecteur(texte)
         total, points = parts(bloc)
         if not total:
             print(f'{fichier} : aucune ligne à statut lisible')
             return 1
         print(f"{nom:10s} terminé {points['couvert']:5.1f} %   commencé {points['partiel']:5.1f} %   pas fait {points['absent']:5.1f} %")
+        if lecteur is ecrans:
+            seuls = parcours_seul(texte)
+            print(f"{'':10s} dont  {100 * sum(seuls.values()) / total:5.1f} %   sans comparaison à RIG v2 ({len(seuls)} écrans, parcours d'essai seul)")
         if depuis:
             avant = lecteur(lire(fichier, depuis))
             _, ancien = parts(avant)

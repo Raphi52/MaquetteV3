@@ -11,7 +11,7 @@
 //
 // Remplace la barre d'actions du 20/11/2026 (boutons groupes par verbe, en pilule), dont la forme se mesurait sur une couche invisible.
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { Objet } from '../accueil/nouveau/dessins'
 import { infobulle, jouerAction } from './ActionsDossier'
 import { nomEtQualite } from './canauxEdition'
@@ -60,7 +60,7 @@ export const OBJETS_DOSSIER: Readonly<Record<string, string>> = {
 
 /** Les libelles du catalogue trop longs pour deux lignes sous une icone ; chacun reprend les mots du sien. */
 const COURTS: Readonly<Record<string, string>> = {
-  requisitions: 'Requisitions', envoyerDossier: 'Envoyer le dossier', redaction: 'Redaction',
+  requisitions: 'Réquisitions', envoyerDossier: 'Envoyer le dossier', redaction: 'Rédaction',
 }
 
 /** Un modele de courrier porte un nom de longueur libre, que son bouton peut couper : l'infobulle le dit en entier. */
@@ -187,8 +187,12 @@ function Crans({ aria, crans }: CransRuban) {
   )
 }
 
-/** Ce qu'un groupe n'a pas la place de montrer en grand, sous son nom. */
-function Autres({ nom, actions, aDroite }: { nom: string, actions: ActionRuban[], aDroite: boolean }) {
+/** Ce qui n'a pas la place de se montrer, sous un nom et son nombre : « Délivrer +3 », « Fiche +8 » (FicheRuban.tsx). `children` recoit
+ *  de quoi le refermer. */
+export function Deroulant({ nom, nombre, quoi, detail, aDroite, children }: {
+  nom: string, nombre: number, quoi: string, detail: string, aDroite: boolean, children: (fermer: () => void) => ReactNode
+}) {
+  const s = nombre > 1 ? 's' : ''
   const menu = useRef<HTMLDetailsElement>(null)
   const [ouvert, poserOuvert] = useState(false)
   // Un clic ailleurs le referme -- l'ouverture d'un autre menu comprise.
@@ -206,21 +210,30 @@ function Autres({ nom, actions, aDroite }: { nom: string, actions: ActionRuban[]
                e.stopPropagation()
                e.currentTarget.open = false
              }}>
-      <summary className="rig-ruban__nom" aria-label={`${nom} : ${actions.length} autre${actions.length > 1 ? 's' : ''} action${actions.length > 1 ? 's' : ''}`}
-               title={actions.map((a) => a.libelle).join(' · ')}>{nom} <b>+{actions.length}</b><Chevron /></summary>
-      <div className="rig-ruban__menu" role="menu" aria-label={nom}>
-        {actions.map((a) => (
-          <button key={a.code} type="button" role="menuitem" title={a.detail} aria-disabled={a.grise || undefined}
-                  onClick={() => { if (menu.current) menu.current.open = false; a.jouer() }}>
-            <Objet nom={a.objet} classe="rig-ruban__objet" />
-            <span>{a.libelle}</span>
-            {a.ecran && <VersEcran />}
-            {/* L'espace separe la lettre du libelle pour un lecteur d'ecran. */}
-            {a.touche && <>{' '}<kbd className="rig-vged__agir-touche">{a.touche}</kbd></>}
-          </button>
-        ))}
-      </div>
+      <summary className="rig-ruban__nom" aria-label={`${nom} : ${nombre} autre${s} ${quoi}${s}`} title={detail}>{nom} <b>+{nombre}</b><Chevron /></summary>
+      {children(() => { if (menu.current) menu.current.open = false })}
     </details>
+  )
+}
+
+/** Ce qu'un groupe n'a pas la place de montrer en grand, sous son nom. */
+function Autres({ nom, actions, aDroite }: { nom: string, actions: ActionRuban[], aDroite: boolean }) {
+  return (
+    <Deroulant nom={nom} nombre={actions.length} quoi="action" detail={actions.map((a) => a.libelle).join(' · ')} aDroite={aDroite}>
+      {(fermer) => (
+        <div className="rig-ruban__menu" role="menu" aria-label={nom}>
+          {actions.map((a) => (
+            <button key={a.code} type="button" role="menuitem" title={a.detail} aria-disabled={a.grise || undefined} onClick={() => { fermer(); a.jouer() }}>
+              <Objet nom={a.objet} classe="rig-ruban__objet" />
+              <span>{a.libelle}</span>
+              {a.ecran && <VersEcran />}
+              {/* L'espace separe la lettre du libelle pour un lecteur d'ecran. */}
+              {a.touche && <>{' '}<kbd className="rig-vged__agir-touche">{a.touche}</kbd></>}
+            </button>
+          ))}
+        </div>
+      )}
+    </Deroulant>
   )
 }
 
