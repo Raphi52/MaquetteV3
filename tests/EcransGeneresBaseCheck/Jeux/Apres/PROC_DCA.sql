@@ -4,7 +4,7 @@
 --   2635002 OMEGA : flux INPI du 31/12/2025 dont les COLONNES disent « public » et le XML « resultat confidentiel », paye par carte (payeur, courriel, reference) ;
 --   2635003 PHI   : flux INPI, la reclamation a plusieurs motifs et ses frais ;
 --   2635004 CHI   : flux INPI au 29/02/2024, exercice depose au 28/02/2024 ;
---   2635005 RO35  : flux INPI au 31/12/2024, reclame sur cet exercice, depose sur le 31/12/2023 ;
+--   2635005 RO35  : flux INPI au 31/12/2022, reclame sur cet exercice, depose sur le 31/12/2021 ;
 --   2635006 TAU35 : flux INPI de comptes CONSOLIDES (typeDeCompte CONSO), sans type dans la colonne.
 -- Le courriel de l'INPI : son modele et ses trois reglages ; rien ne l'envoie (le passage EnvoiDocuments est eteint hors production).
 SET IDENTITY_INSERT rcs.Adresse ON;
@@ -44,5 +44,5 @@ INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTD
     (2635202, 2635102, ''INPI_DCA'', ''2025'', ''20251231'', ''INPI'', 0, 0, 0, ''bilan-omega.pdf'', ''confi-omega.pdf'', ''resultat-omega.pdf'', ''DCA'', N''<depot><infoDepot><confidentialiteCompteResultat>true</confidentialiteCompteResultat></infoDepot></depot>'', @carte),
     (2635203, 2635103, ''INPI_DCA'', ''2025'', ''20251231'', ''INPI'', 0, 0, 0, ''bilan-phi.pdf'', NULL, NULL, ''DCA'', N''<depot><infoDepot/></depot>'', @carte),
     (2635204, 2635104, ''INPI_DCA'', ''2024'', ''20240229'', ''INPI'', 0, 0, 0, ''bilan-chi.pdf'', NULL, NULL, ''DCA'', N''<depot><infoDepot/></depot>'', @carte),
-    (2635205, 2635106, ''INPI_DCA'', ''2024'', ''20241231'', ''INPI'', 0, 0, 0, ''bilan-ro.pdf'', NULL, NULL, NULL, N''<depot><infoDepot/></depot>'', @carte),
+    (2635205, 2635106, ''INPI_DCA'', ''2022'', ''20221231'', ''INPI'', 0, 0, 0, ''bilan-ro.pdf'', NULL, NULL, NULL, N''<depot><infoDepot/></depot>'', @carte),
     (2635206, 2635107, ''INPI_DCA'', ''2024'', ''20241231'', ''INPI'', 0, 0, 0, ''bilan-tau.pdf'', NULL, NULL, NULL, N''<depot><identifiantDepot><typeDeCompte>CONSO</typeDeCompte></identifiantDepot><infoDepot/></depot>'', @carte);';

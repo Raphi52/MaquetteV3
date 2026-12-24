@@ -359,22 +359,22 @@ controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(varchar(10), e.DateClo
 geste: Creer
 valeur: Dossier RCS › Numéro de gestion = 2001B35005
 valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
-valeur: Exercices › Date de clôture = 2024-12-31
+valeur: Exercices › Date de clôture = 2022-12-31
 valeur: Exercices › Date d'arrivée = 2026-11-04
 valeur: Réclamation ou refus › Décision = Réclamer
 valeur: Réclamation ou refus › Code du motif = INPMANQ
 resultat: fait
 ---
-# 23. La reponse, deposee sur 2023 : la demande du flux est validee et sa reclamation recue. Avant : refuse, « L'exercice clos le 31/12/2023 n'est pas en réclamation ».
+# 23. La reponse, deposee sur 2021 : la demande du flux est validee et sa reclamation recue. Avant : refuse, « L'exercice clos le 31/12/2021 n'est pas en réclamation ».
 geste: Creer
 valeur: Dossier RCS › Numéro de gestion = 2001B35005
 valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
-valeur: Exercices › Date de clôture = 2023-12-31
+valeur: Exercices › Date de clôture = 2021-12-31
 valeur: Exercices › Date d'arrivée = 2026-11-04
 valeur: Exercices › Malgré les avertissements = oui
 valeur: Réclamation ou refus › Date de réception = 2026-11-10
 resultat: fait
-contient: exercice clos le 31/12/2023
+contient: exercice clos le 31/12/2021
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(varchar(10), MAX(t.EVATDT_DATE_RECEPTION), 103)) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS t ON t.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.DMND_ID_DMND = 2635106 GROUP BY d.DMND_ETAT_DEMANDE => V|10/11/2026
 ---
 # 24. DES COMPTES CONSOLIDES annonces par le XML du flux (D16 ; 45 flux « CONSO » sur 47 sont des DCACO dans RIG_DEV). Avant : un depot social, « Dépôt des comptes annuels ».
