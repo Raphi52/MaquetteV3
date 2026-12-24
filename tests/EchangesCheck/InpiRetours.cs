@@ -99,6 +99,9 @@ internal static partial class BancDemat
             foreach (var x in flux)
             {
                 juges++;
+                // Un agent a pu, ensuite, remettre l'acte « à envoyer » : RIG v2 annule alors le flux et garde le motif de l'INPI entre parenthèses. L'état d'avant était « en erreur ».
+                const string Renvoi = "Motif d'annulation : reflagué pour ré-envoi (";
+                if (Convert.ToInt32(x["e"]) == 0 && (x["err"] as string)?.TrimEnd() is { } annule && annule.StartsWith(Renvoi, StringComparison.Ordinal) && annule.EndsWith(')')) (x["e"], x["err"]) = (7, annule[Renvoi.Length..^1]);
                 var trouve = v3[Convert.ToInt32(x["id"])];
                 if (x["err"] is not null) rejetes++;
                 var motif = await Scalaire(cn, $"SELECT ITDI_MOTIF_REJET FROM v2.INPI_TRANS_DEPOT_IMR WHERE ITDI_ID_ACDPS = {x["rig"]}") as string;

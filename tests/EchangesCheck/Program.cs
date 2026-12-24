@@ -62,6 +62,15 @@ if (args is ["--inpi-retours"]) { await BancDemat.FormalitesAsync(racine, source
 if (args is ["--demat"]) { await BancDemat.JouerAsync(racine, Exiger); return Fin(); }
 if (args is ["--formalites"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (!synthetique && args.Length == 0) await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger);
+// Le reste du lot 15, avec ses seuls jeux fabriqués tant que RIGV3_FORMALITES_REFERENCE n'est pas posé : une commande chacun pour les vrais cas.
+if (!synthetique && args.Length == 0)
+{
+    await BancDemat.ConnecteurAsync(racine, Exiger);
+    await BancDemat.ReponsesAsync(racine, Exiger, 20);
+    await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true);
+    await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true);
+    await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true);
+}
 if (synthetique) Console.WriteLine("Sélection synthétique uniquement : Banque de France, migration BODACC et retours LRAR.");
 if (args is ["--bodacc-migration"]) { await BancBodacc.MigrationAsync(racine, sourcesV2, Exiger); return Fin(); }
 // « --bodacc » : la seule section BODACC (lot 6 du plan-e9308773, Bodacc.cs), pour la rejouer sans les autres.
