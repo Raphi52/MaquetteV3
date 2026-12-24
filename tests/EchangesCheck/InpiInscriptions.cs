@@ -22,7 +22,7 @@ using RigV3.Serveur.Socle.Supervision;
 //   2. toujours : la transmission de bout en bout sur des bases jetables, PDF fabriqués.
 internal static partial class BancDemat
 {
-    private static readonly string[] TablesInscriptions = ["PASSAGE_CFE", "INFO_CFE", "DEMANDE", "DEMAT_LIASSE_CFE", "CFE_LIASSE_XML"];
+    private static readonly string[] TablesInscriptions = ["DEMANDE", "DEMAT_LIASSE_CFE", "CFE_LIASSE_XML"];
 
     public static async Task InscriptionsAsync(string racine, Action<bool, string> exiger, int parNature)
     {
@@ -179,7 +179,7 @@ internal static partial class BancDemat
             return ms.ToArray();
         }
         // Trois pages chacune ; la radiation n'a pas son PDF (refus), les autres l'ont (jumeaux).
-        foreach (var g in await Lignes(cn, $"SELECT a.IdInscriptionRegistre i, p.PSSGC_VIDI_GUID_LIASSE g FROM rcs.Action a JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE a.IdInscriptionRegistre IN ({string.Join(",", toutes)}) AND a.IdInscriptionRegistre <> {radiation}"))
+        foreach (var g in await Lignes(cn, $"SELECT a.IdInscriptionRegistre i, p.GuidLiasse g FROM rcs.Action a JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe WHERE a.IdInscriptionRegistre IN ({string.Join(",", toutes)}) AND a.IdInscriptionRegistre <> {radiation}"))
             await Jouer(cn, $"INSERT INTO v2.GED_RIG VALUES ('{g["g"]}', 'FORMALITE', 'liasse.pdf', NULL, 0x{Convert.ToHexString(Pdf(3))}, GETDATE(), GETDATE());");
 
         var sortie = Directory.CreateTempSubdirectory("EchangesInscr_").FullName;

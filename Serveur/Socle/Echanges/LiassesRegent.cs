@@ -121,11 +121,11 @@ internal static class LiassesRegent
         {
             f = (await LireAsync(g, """
                 SELECT a.IdDossier dossier, a.CodeProcessus processus, d.TypeRcs typeRcs, d.Siren siren, d.NumeroGestion gestion, d.EstAutoEntrepreneur micro,
-                    p.PSSGC_NUM_LIAISON liaison, p.PSSGC_NUM_LIAISON_OLD ancienneLiaison, p.PSSGC_DATE_CFE dateCfe, p.PSSGC_TYPE_LIASSE_CFE typeLiasse, p.PSSGC_NUM_UNIQUE_ID identifiant, p.PSSGC_RM metiers, p.PSSGC_CA agriculture,
-                    i.INFCF_ID_INFCF info, i.INFCF_SIGNAL_INCOMPLET incomplet, i.INFCF_DENOMINATION_CORRESPONDANCE correspondance, i.INFCF_ID_ADRBS_CORRESPONDANCE adresseCorrespondance,
-                    i.INFCF_TEL_CORRESPONDANCE tel1, i.INFCF_TEL_CORRESPONDANCE_2 tel2, i.INFCF_FAX_CORRESPONDANCE fax, i.INFCF_MAIL_CORRESPONDANCE courriel,
-                    i.INFCF_LIEU_SIGNATURE lieu, i.INFCF_DATE_SIGNATURE dateSignature, i.INFCF_OBSERV_DECLARANT observation, i.INFCF_NON_DIFFUSION_PUBLIC nonDiffusion, i.INFCF_SIGNATAIRE signataire,
-                    i.INFCF_QUALITE_SIGNATAIRE qualite, i.INFCF_REPRSENTANT_LEGAL representant, i.INFCF_LE_DECLARANT declarant, i.INFCF_ID_ADRBS_SIGNATAIRE adresseSignataire,
+                    p.NumeroLiaison liaison, p.AncienNumeroLiaison ancienneLiaison, p.DateCfe dateCfe, p.TypeLiasse typeLiasse, p.SirenDeclare identifiant, p.EstChambreMetiers metiers, p.EstChambreAgriculture agriculture,
+                    CASE WHEN COALESCE(p.Signataire, p.Correspondant) IS NOT NULL THEN p.Id END info, p.EstIncomplet incomplet, p.Correspondant correspondance, p.IdAdresseCorrespondance adresseCorrespondance,
+                    p.Telephone tel1, p.SecondTelephone tel2, p.Telecopie fax, p.Courriel courriel,
+                    p.LieuSignature lieu, p.DateSignature dateSignature, p.Observations observation, p.EstNonDiffusable nonDiffusion, p.Signataire signataire,
+                    p.QualiteSignataire qualite, p.EstSignataireTiers tiers, p.IdAdresseSignataire adresseSignataire,
                     m.IdDossier moral, m.Denomination denomination, m.StatutLegal statutLegal, m.EstEconomieSociale economieSociale, m.EstMission mission, m.FormeJuridique formeRig, m.EstRadieeAvecSalarie avecSalarie, m.EstRadieeSansSalarie sansSalarie,
                     fj.CodePartenaire forme, h.IdDossier physique, h.Patronyme patronyme, h.Prenoms prenoms, h.NomUsage nomUsage, h.Pseudonyme pseudonyme, h.PrenomPseudonyme prenomPseudonyme,
                     h.DateNaissance naissance, h.NaissanceNonControlee naissanceNc, h.LieuNaissance lieuNaissance, h.DepartementNaissance departementNaissance, h.ArrondissementNaissance arrondissementNaissance, h.PaysNaissance paysNaissance,
@@ -134,7 +134,7 @@ internal static class LiassesRegent
                     (SELECT x.CodePartenaire FROM edi.EquivalenceCode x WHERE x.Partenaire = 'NfeaiEmission' AND x.Liste = 'ref.Greffe' AND x.CodeGreffe = @g) emetteur,
                     (SELECT COUNT(*) FROM v2.DEMANDE q JOIN v2.DEMAT_LIASSE_CFE l ON l.DMTLCF_ID_DMND = q.DMND_ID_DMND WHERE q.DMND_ID_ACTRC = a.Id AND q.DMND_CODE_PROSS = a.CodeProcessus) demat,
                     (SELECT TOP (1) t.ActiviteDeclaree FROM rcs.Activite t WHERE t.IdDossier = d.Id AND t.Niveau = 'Inscrit' ORDER BY t.Id) activite
-                FROM rcs.Action a JOIN rcs.Dossier d ON d.Id = a.IdDossier JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe LEFT JOIN v2.INFO_CFE i ON i.INFCF_ID_INFCF = p.PSSGC_ID_INFCF
+                FROM rcs.Action a JOIN rcs.Dossier d ON d.Id = a.IdDossier JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe
                 LEFT JOIN rcs.InscritMoral m ON m.IdDossier = d.Id LEFT JOIN edi.EquivalenceCode fj ON fj.Partenaire = 'NfeaiEmission' AND fj.Liste = 'ref.FormeJuridique' AND fj.CodeGreffe = m.FormeJuridique
                 LEFT JOIN rcs.InscritPhysique h ON h.IdDossier = d.Id LEFT JOIN edi.EquivalenceCode cv ON cv.Partenaire = 'NfeaiEmission' AND cv.Liste = 'ref.Civilite' AND cv.CodeGreffe = h.Civilite LEFT JOIN ref.Pays pn ON pn.Code = h.PaysNaissance
                 WHERE a.Id = @a
@@ -375,7 +375,7 @@ internal static class LiassesRegent
         private async Task<XElement?> SignatureAsync(string forme)
         {
             // Ni le représentant légal ni le déclarant : la qualité et l'adresse du signataire s'écrivent.
-            var tiers = f.B("representant") == false && f.B("declarant") == false;
+            var tiers = f.B("tiers") == true;
             var signataire = new XElement("C40", E("C40.1", Texte(f.S("signataire"), 100, true)), E("C40.2", tiers ? Texte(f.S("qualite"), 20) : null),
                 tiers && f.N("adresseSignataire") is { } id ? await AdresseAsync("C40.3", id) : null);
             var modification = evenements.Any(e => e[0] is not ('0' or '9'));

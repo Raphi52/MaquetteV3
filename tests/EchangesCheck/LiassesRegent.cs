@@ -22,7 +22,7 @@ using RigV3.Serveur.Socle.Supervision;
 //   --regent-refus      toutes celles depuis le 01/07/2025 : ce que la V3 refuse encore, compté par motif.
 internal static partial class BancDemat
 {
-    private static readonly string[] TablesRegent = ["PASSAGE_CFE", "INFO_CFE", "DEMANDE", "DEMAT_LIASSE_CFE", "JOURNAL_ANNONCES", "CFE_LIASSE_XML_FILE", "CFE_LIASSE_XML"];
+    private static readonly string[] TablesRegent = ["DEMANDE", "DEMAT_LIASSE_CFE", "JOURNAL_ANNONCES", "CFE_LIASSE_XML_FILE", "CFE_LIASSE_XML"];
     private const string EvenementsRegent = "'29M','94M','40M','94P','51M','40P','96M','29P','21P','96P','61M','52M','41P','60M'";
 
     // Sans RIGV3_FORMALITES_REFERENCE=RIG_DEV (le banc par défaut) : la copie de dev du poste, celle des autres sections.
@@ -189,8 +189,7 @@ internal static partial class BancDemat
             SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
             INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite) SELECT DISTINCT IdInscriptionRegistre, '1', 'M', '20260110' FROM rcs.Action WHERE Id IN ({string.Join(",", actions)}) AND IdInscriptionRegistre IS NOT NULL;
             SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
-            UPDATE p SET PSSGC_NUM_LIAISON = 'G' FROM v2.PASSAGE_CFE p JOIN rcs.Action a ON a.IdPassageCfe = p.PSSGC_ID_PSSCF WHERE a.Id = {actions[0]};
-            UPDATE i SET INFCF_ID_INFCF = -INFCF_ID_INFCF FROM v2.INFO_CFE i JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_INFCF = i.INFCF_ID_INFCF JOIN rcs.Action a ON a.IdPassageCfe = p.PSSGC_ID_PSSCF WHERE a.Id = {actions[0]};
+            UPDATE p SET NumeroLiaison = 'G', Signataire = NULL, Correspondant = NULL FROM rcs.PassageCfe p JOIN rcs.Action a ON a.IdPassageCfe = p.Id WHERE a.Id = {actions[0]};
             """);
         var dossier = Directory.CreateTempSubdirectory("EchangesRegent_").FullName;
         try
@@ -332,11 +331,11 @@ internal static partial class BancDemat
     {
         string Ids(string c) => string.Join(",", lot.Select(l => l[c]).OfType<int>().Distinct());
         var (dossiers, actions, passages) = (Ids("dossier"), Ids("action_"), Ids("passage"));
-        await Jouer(cn, "DELETE FROM rcs.Entourage; DELETE FROM rcs.OrigineFonds; DELETE FROM rcs.NomDomaine; DELETE FROM rcs.Activite; DELETE FROM rcs.Etablissement; DELETE FROM rcs.EvenementRegistre; DELETE FROM rcs.Action; DELETE FROM rcs.DossierMorale; DELETE FROM rcs.DossierPhysique; DELETE FROM rcs.Dossier; DELETE FROM rcs.Identite; DELETE FROM rcs.Adresse;"
-            + string.Concat(new[] { "PASSAGE_CFE", "INFO_CFE", "DEMANDE", "DEMAT_LIASSE_CFE", "CFE_LIASSE_XML" }.Select(t => $"DELETE FROM v2.{t};")));
+        await Jouer(cn, "DELETE FROM rcs.Entourage; DELETE FROM rcs.OrigineFonds; DELETE FROM rcs.NomDomaine; DELETE FROM rcs.Activite; DELETE FROM rcs.Etablissement; DELETE FROM rcs.EvenementRegistre; DELETE FROM rcs.Action; DELETE FROM rcs.PassageCfe; DELETE FROM rcs.DossierMorale; DELETE FROM rcs.DossierPhysique; DELETE FROM rcs.Dossier; DELETE FROM rcs.Identite; DELETE FROM rcs.Adresse;"
+            + string.Concat(new[] { "DEMANDE", "DEMAT_LIASSE_CFE", "CFE_LIASSE_XML" }.Select(t => $"DELETE FROM v2.{t};")));
         Task Copier(string t, string filtre) => CopierLignes(sourceRegent, cn, "dbo." + t, filtre, "v2." + t);
-        await Copier("PASSAGE_CFE", $"PSSGC_ID_PSSCF IN ({passages})");
-        await Copier("INFO_CFE", $"INFCF_ID_INFCF IN (SELECT PSSGC_ID_INFCF FROM dbo.PASSAGE_CFE WHERE PSSGC_ID_PSSCF IN ({passages}))");
+        // Le passage et son signataire, par la regle meme de l'import.
+        await VerserAsync(cn, "rcs.PassageCfe", $"SELECT * FROM ({new ReglesPassages().Tables.Single(t => t.Cible == "rcs.PassageCfe").Source}) s WHERE s.Id IN ({passages})");
         await Copier("DEMANDE", $"DMND_ID_ACTRC IN ({actions})");
         await Copier("DEMAT_LIASSE_CFE", $"DMTLCF_ID_DMND IN (SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_ID_ACTRC IN ({actions}))");
         await Copier("CFE_LIASSE_XML", $"LIAXML_ID_LIAFILE IN ({Ids("id")})");

@@ -210,7 +210,7 @@ internal static class PassageCfeV2
             if (nomCorrespondance is { Length: > 100 }) nomCorrespondance = nomCorrespondance[..100];
             signature = new()
             {
-                ["Signataire"] = signataire, ["QualiteSignataire"] = p.Qualite, ["LieuSignature"] = p.Lieu, ["DateSignature"] = maintenant,
+                ["Signataire"] = signataire, ["QualiteSignataire"] = p.Qualite, ["EstSignataireTiers"] = p.Qualite != Representant, ["LieuSignature"] = p.Lieu, ["DateSignature"] = maintenant,
                 ["IdAdresseSignataire"] = p.Qualite == AutreSignataire ? null : adresseSignataire,
                 ["Correspondant"] = nomCorrespondance, ["IdAdresseCorrespondance"] = adresseCorrespondance,
                 ["EstIncomplet"] = false, ["EstNonDiffusable"] = false,

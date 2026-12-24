@@ -30,12 +30,14 @@ public sealed class ReglesPassages : IReglesImport
     private static TableImport LesPassages => ReglesPersonnes.Regle("rcs.PassageCfe", null, new OrigineV2("PASSAGE_CFE", "PSSGC_ID_PSSCF",
         [
             new("PSSGC_ID_PSSCF", "Id"), new("PSSGC_CFE", "CentreFormalites"), new("PSSGC_TYPE_LIASSE_CFE", "TypeLiasse", Conversion.VideEnNull),
-            new("PSSGC_NUM_LIAISON", "NumeroLiaison", Conversion.VideEnNull), new("PSSGC_NUM_LIAISON_OLD", "AncienNumeroLiaison"), new("PSSGC_DATE_CFE", "DateCfe"), new("PSSGC_DATE_MAJ", "ModifieLe"),
+            new("PSSGC_NUM_LIAISON", "NumeroLiaison", Conversion.VideEnNull), new("PSSGC_NUM_LIAISON_OLD", "AncienNumeroLiaison"), new("PSSGC_NUM_UNIQUE_ID", "SirenDeclare"), new("PSSGC_DATE_CFE", "DateCfe"), new("PSSGC_DATE_MAJ", "ModifieLe"),
             new("PSSGC_DIRECT", "EstDirect"), new("PSSGC_EMISSION_EDI", "EstTransmisEdi", Non), new("PSSGC_IS_DEMAT", "EstDematerialise"),
             new("PSSGC_CCI", "EstChambreCommerce", Non), new("PSSGC_RM", "EstChambreMetiers", Non), new("PSSGC_CA", "EstChambreAgriculture", Non),
             Signe("SIGNATAIRE", "Signataire"), Signe("QUALITE_SIGNATAIRE", "QualiteSignataire"), Signe("LIEU_SIGNATURE", "LieuSignature"), Signe("DATE_SIGNATURE", "DateSignature"),
             Signe("ID_ADRBS_SIGNATAIRE", "IdAdresseSignataire"), Signe("DENOMINATION_CORRESPONDANCE", "Correspondant"), Signe("ID_ADRBS_CORRESPONDANCE", "IdAdresseCorrespondance"),
-            Signe("TEL_CORRESPONDANCE", "Telephone"), Signe("MAIL_CORRESPONDANCE", "Courriel"), Signe("OBSERV_DECLARANT", "Observations"),
+            Signe("TEL_CORRESPONDANCE", "Telephone"), Signe("TEL_CORRESPONDANCE_2", "SecondTelephone"), Signe("FAX_CORRESPONDANCE", "Telecopie"), Signe("MAIL_CORRESPONDANCE", "Courriel"), Signe("OBSERV_DECLARANT", "Observations"),
+            new("", "EstSignataireTiers", new Conversion("ni le representant legal ni le declarant, d'apres les cases de la liasse",
+                "CAST(CASE WHEN inf.INFCF_REPRSENTANT_LEGAL = 1 OR inf.INFCF_LE_DECLARANT = 1 THEN 0 WHEN inf.INFCF_REPRSENTANT_LEGAL = 0 AND inf.INFCF_LE_DECLARANT = 0 THEN 1 END AS bit)")),
             Signe("SIGNAL_INCOMPLET", "EstIncomplet", oui: true), Signe("NON_DIFFUSION_PUBLIC", "EstNonDiffusable", oui: true),
             new("PSSGC_VIDI_GUID_LIASSE", "GuidLiasse"), new("PSSGC_VIDI_NB_PAGE_LIASSE", "PagesLiasse"), new("PSSGC_VIDI_GUID_LIASSE1", "GuidFeuillet1"),
             new("PSSGC_VIDI_NB_PAGE_LIASSE1", "PagesFeuillet1"), new("PSSGC_VIDI_GUID_PJ", "GuidPieces"), new("PSSGC_VIDI_NB_PAGE_PJ", "PagesPieces"),
@@ -50,10 +52,9 @@ public sealed class ReglesPassages : IReglesImport
                     Ecartees =
                     [
                         .. EcartsDeListe.Ecarter("INFCF_",
-                            ("la qualite du signataire, que la meme ligne dit en toutes lettres (278 794 lignes sur 278 959) ; aucun ecran de la V3 ne lit ces cases", "REPRSENTANT_LEGAL MANDATAIRE AUTRE_PERSONNE LE_DECLARANT"),
+                            ("la qualite du signataire, que la meme ligne dit en toutes lettres : EstSignataireTiers garde ce que la liasse envoyee en lit", "MANDATAIRE AUTRE_PERSONNE"),
                             (Liasse, "MINORITAIRE MAJORITAIRE CJ_ASSOCIE_OUI CJ_ASSOCIE_NON STE_ASSOCIE_OUI STE_ASSOCIE_NON FISCAL_DECLARATION_CFE ASSUJETISSEMENT_IS REGIMES FISCAL_FRANCHISE_TVA_CFE " +
-                                     "FISCAL_OPTION_TVA_CFE VILLE_IMPO DATE_ENREG DATE_EXO_CPTABLE CREANCES_DETTES AUTO_MS_OUI AUTO_MS_NON AUTO_COT_TRI AUTO_COT_MEN AUTO_BNC AUTO_LIBE TIERS_NON_ASSOCIE"),
-                            ("telecopie ou second telephone du correspondant : 40 lignes sur 278 959, qu'aucun ecran de la V3 ne lit", "FAX_CORRESPONDANCE TEL_CORRESPONDANCE_2")),
+                                     "FISCAL_OPTION_TVA_CFE VILLE_IMPO DATE_ENREG DATE_EXO_CPTABLE CREANCES_DETTES AUTO_MS_OUI AUTO_MS_NON AUTO_COT_TRI AUTO_COT_MEN AUTO_BNC AUTO_LIBE TIERS_NON_ASSOCIE")),
                         ReglesPersonnes.SousAdresse("INFCF_ID_SSADR_SIGNATAIRE_X", "INFCF_ID_ADRBS_SIGNATAIRE"),
                         ReglesPersonnes.SousAdresse("INFCF_ID_SSADR_CORRESPONDANCE_X", "INFCF_ID_ADRBS_CORRESPONDANCE"),
                     ],
@@ -61,7 +62,6 @@ public sealed class ReglesPassages : IReglesImport
             ],
             ColonnesEcartees = EcartsDeListe.Ecarter("PSSGC_",
                 ("son signataire est sur la meme ligne, le numero n'a plus d'objet", "ID_INFCF"), ("« 0 » partout, non pertinent (523 103 sur 523 103)", "ETAT_CFE"),
-                ("le SIREN que la liasse portait (5 237 lignes) : le dossier de l'action le dit", "NUM_UNIQUE_ID"),
                 (Fichier, "VIDI_DATE_ARCHIVAGE VIDI_EXT_AMINUM_ID_DOC VIDI_TAILLE_LIASSE VIDI_TAILLE_PJ VIDI_TAILLE_LIASSE1"), (Envoi, "ENVOI_LIASSE1_ETAT ENVOI_LIASSE1_DATEREP")),
         },
         ("IdAdresseSignataire", "ADRESSE_BASE"), ("IdAdresseCorrespondance", "ADRESSE_BASE"));
@@ -124,14 +124,14 @@ public static class Passages
     public static readonly Registre.Table
         Passage = new("PASSAGE_CFE", "PassageCfe", "PSSGC_ID_PSSCF", Sous("PSSGC_",
         [
-            ("ID_PSSCF", "Id"), ("CFE", "CentreFormalites"), ("TYPE_LIASSE_CFE", "TypeLiasse"), ("NUM_LIAISON", "NumeroLiaison"), ("NUM_LIAISON_OLD", "AncienNumeroLiaison"), ("DATE_CFE", "DateCfe"),
+            ("ID_PSSCF", "Id"), ("CFE", "CentreFormalites"), ("TYPE_LIASSE_CFE", "TypeLiasse"), ("NUM_LIAISON", "NumeroLiaison"), ("NUM_LIAISON_OLD", "AncienNumeroLiaison"), ("NUM_UNIQUE_ID", "SirenDeclare"), ("DATE_CFE", "DateCfe"),
             ("DATE_MAJ", "ModifieLe"), ("DIRECT", "EstDirect"), ("EMISSION_EDI", "EstTransmisEdi"), ("IS_DEMAT", "EstDematerialise"), ("CCI", "EstChambreCommerce"), ("RM", "EstChambreMetiers"), ("CA", "EstChambreAgriculture"), ("VIDI_GUID_LIASSE", "GuidLiasse"), ("VIDI_NB_PAGE_LIASSE", "PagesLiasse"),
             ("VIDI_GUID_LIASSE1", "GuidFeuillet1"), ("VIDI_NB_PAGE_LIASSE1", "PagesFeuillet1"), ("VIDI_GUID_PJ", "GuidPieces"), ("VIDI_NB_PAGE_PJ", "PagesPieces"),
         ])) { Rendues = new() { ["PSSGC_ID_INFCF"] = "f.Id" } },
         Signataire = new("INFO_CFE", "PassageCfe", "INFCF_ID_INFCF", Sous("INFCF_",
         [
             ("ID_INFCF", "Id"), ("SIGNATAIRE", "Signataire"), ("QUALITE_SIGNATAIRE", "QualiteSignataire"), ("LIEU_SIGNATURE", "LieuSignature"), ("DATE_SIGNATURE", "DateSignature"), ("ID_ADRBS_SIGNATAIRE", "IdAdresseSignataire"),
-            ("DENOMINATION_CORRESPONDANCE", "Correspondant"), ("ID_ADRBS_CORRESPONDANCE", "IdAdresseCorrespondance"), ("TEL_CORRESPONDANCE", "Telephone"), ("MAIL_CORRESPONDANCE", "Courriel"),
+            ("DENOMINATION_CORRESPONDANCE", "Correspondant"), ("ID_ADRBS_CORRESPONDANCE", "IdAdresseCorrespondance"), ("TEL_CORRESPONDANCE", "Telephone"), ("TEL_CORRESPONDANCE_2", "SecondTelephone"), ("FAX_CORRESPONDANCE", "Telecopie"), ("MAIL_CORRESPONDANCE", "Courriel"),
             ("OBSERV_DECLARANT", "Observations"), ("SIGNAL_INCOMPLET", "EstIncomplet"), ("NON_DIFFUSION_PUBLIC", "EstNonDiffusable"),
         ])),
         NoteAction = new("NOTE_ACTION_RCS", "Note", "NACRC_ID_NACRC", Sous("NACRC_",

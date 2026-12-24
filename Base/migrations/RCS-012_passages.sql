@@ -14,6 +14,7 @@ CREATE TABLE rcs.PassageCfe (
     TypeLiasse nvarchar(5) NULL,                -- liste TYPE_LIASSE_CFE, jusqu'a rcs.TypeLiasse (lot 24)
     NumeroLiaison nvarchar(14) NULL,
     AncienNumeroLiaison nvarchar(14) NULL,      -- celui d'avant le numero a quatorze caracteres
+    SirenDeclare nvarchar(9) NULL,              -- celui que la liasse porte
     DateCfe datetime2(3) NULL,
     ModifieLe datetime2(3) NULL,                -- le jour d'une correction de la formalite
     EstDirect bit NOT NULL CONSTRAINT DF_PassageCfe_EstDirect DEFAULT 0,
@@ -25,12 +26,15 @@ CREATE TABLE rcs.PassageCfe (
     -- Le signataire de la liasse et l'adresse ou lui repondre.
     Signataire nvarchar(120) NULL,
     QualiteSignataire nvarchar(20) NULL,
+    EstSignataireTiers bit NULL,                -- ni le representant legal ni le declarant ; NULL : la liasse ne le dit pas
     LieuSignature nvarchar(32) NULL,
     DateSignature datetime2(3) NULL,
     IdAdresseSignataire int NULL CONSTRAINT FK_PassageCfe_AdresseSignataire REFERENCES rcs.Adresse (Id),
     Correspondant nvarchar(100) NULL,
     IdAdresseCorrespondance int NULL CONSTRAINT FK_PassageCfe_AdresseCorrespondance REFERENCES rcs.Adresse (Id),
     Telephone nvarchar(14) NULL,
+    SecondTelephone nvarchar(14) NULL,
+    Telecopie nvarchar(14) NULL,
     Courriel nvarchar(80) NULL,
     Observations nvarchar(300) NULL,
     EstIncomplet bit NOT NULL CONSTRAINT DF_PassageCfe_EstIncomplet DEFAULT 0,
