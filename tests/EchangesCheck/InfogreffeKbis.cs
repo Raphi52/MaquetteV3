@@ -14,7 +14,7 @@ internal static partial class BancInfogreffe
 {
     private const int TiragesKbis = 100;
 
-    private static async Task KbisAsync(SqlConnection rig, SqlConnection cn, Func<CancellationToken, Task<SqlConnection>> ouvrir, string schemas, string sortie)
+    private static async Task KbisAsync(SqlConnection rig)
     {
         var tous = Environment.GetEnvironmentVariable("RIGV3_KBIS_TOUS") == "1";
         await using var jetable = await BaseJetable.CreerAsync("InfogreffeKbis");
@@ -26,16 +26,19 @@ internal static partial class BancInfogreffe
             ORDER BY HASHBYTES('MD5', CONVERT(varchar(20), k.KBIS_ID_DSRCS))
             """);
         await RemplirKbisAsync(rig, bg, string.Join(',', kbis.Select(k => (int)k[1]!)));
+        // Les Kbis du 24/03/2026 sont ceux de la production (greffe 3801, transmis a Infogreffe) ; les suivants sortent d'un poste d'essai qui signe « 9995 », nomme « . » dans tous ses Kbis.
+        await Sql(bg, "UPDATE ref.Greffe SET Ville = '.' WHERE Code = '9995'");
         var listes = await ListesKbis.LireAsync(bg, default);
-        var (identiques, ecarts) = (0, new List<(int Id, string Quoi)>());
+        var (identiques, anciens, ecarts) = (0, 0, new List<(int Id, string Quoi)>());
         foreach (var k in kbis)
         {
             var id = (int)k[1]!;
-            var rendu = ComposeurKbisXml.TexteDeBase(ComposeurKbisXml.Composer((await DossierKbis.LireAsync(bg, id, default))!, listes, "9995", new ReglagesKbis()));
             var attendu = (string)k[2]!;
+            var rendu = ComposeurKbisXml.TexteDeBase(ComposeurKbisXml.Composer((await DossierKbis.LireAsync(bg, id, default))!, listes, Regex.Match(attendu, "<Greffe>([^<]+)</Greffe>").Groups[1].Value, new ReglagesKbis()));
             // L'ordre des trois espaces de noms de la racine depend de l'ordinateur qui compose, pas du dossier.
             static string Corps(string xml) => xml[(xml.IndexOf("<VersionSchema>", StringComparison.Ordinal))..].TrimEnd();
             if (Corps(attendu) == Corps(rendu)) identiques++;
+            else if (Corps(attendu) == Corps(rendu = AvantRegleDeDiffusion(attendu, rendu))) anciens++;
             else ecarts.Add((id, EcartKbis(attendu, rendu)));
             if (Environment.GetEnvironmentVariable("RIGV3_KBIS_ECARTS") is { Length: > 0 } dossier && Corps(attendu) != Corps(rendu))
             {
@@ -45,7 +48,18 @@ internal static partial class BancInfogreffe
             }
         }
         foreach (var g in ecarts.GroupBy(e => Regex.Replace(e.Quoi, " « .*", "")).OrderByDescending(g => g.Count()).Take(25)) Console.WriteLine($"INFO  : Kbis, écart sur {g.Count()} dossier(s) : {g.First().Quoi} (dossiers {string.Join(", ", g.Take(4).Select(e => e.Id))})");
-        Exiger(identiques >= kbis.Count * 0.9, $"Kbis XML complet : {identiques}/{kbis.Count} dossiers tirés au sort rendus caractère pour caractère comme RIG v2");
+        Exiger(identiques + anciens >= kbis.Count * 0.9, $"Kbis XML complet : {identiques + anciens}/{kbis.Count} dossiers tirés au sort rendus caractère pour caractère comme RIG v2, dont {anciens} composés par une version d'avant la règle des dépôts confidentiels");
+    }
+
+    /// <summary>
+    /// RIG v2 dit « non diffusable » un depot d'actes confidentiel depuis le 25/05/2026 (RigMetier, PR 472, fiche 826) ; la production du 24/03/2026 et des postes non mis a jour le disaient encore
+    /// diffusable. La V3 suit la regle d'aujourd'hui. Seul ce mot est remis comme avant, seulement pour un depot que la V3 dit confidentiel et que ce Kbis-la disait diffusable ; tout le reste se compare.
+    /// </summary>
+    private static string AvantRegleDeDiffusion(string attendu, string rendu)
+    {
+        const string depot = @"<NumeroDepot>(?<n>[^<]+)</NumeroDepot>(?<suite>\s*(?:<IdentifiantDeclarationAffectationPatrimoine>[^<]*</IdentifiantDeclarationAffectationPatrimoine>\s*)?<Diffusable>)";
+        var diffusables = Regex.Matches(attendu, depot + "true<").Select(m => m.Groups["n"].Value).ToHashSet();
+        return Regex.Replace(rendu, depot + "false<", m => diffusables.Contains(m.Groups["n"].Value) ? m.Value[..^"false<".Length] + "true<" : m.Value);
     }
 
     /// <summary>Le premier endroit ou deux Kbis different : son chemin ; jamais une valeur qui nomme quelqu'un.</summary>
@@ -68,7 +82,7 @@ internal static partial class BancInfogreffe
         foreach (var table in new[] { "PAYS", "NATIONALITE", "CIVILITE", "FORME_JURIDIQUE_UTI", "CODE_GREFFE", "TYPE_VOIE", "DEPARTEMENT", "MONNAIE", "CODE_NAF", "CODE_APE", "COMMUNE", "INFO_GREFFE", "TYPE_ADRESSE", "FONCTION_DIRIGEANT",
                      "CODE_DUREE_SOCIETE", "CODE_MENTION", "CODE_EVENEMENT_RCS", "ABREGE_PIECE", "CATEGORIE_DEPOT", "DIVERGENCE_REFERENCE" })
             await RecopierAsync(rig, ModeleNeuf.DeV2(table)!.SourceV2, bg, ModeleNeuf.DeV2(table)!.Cible);
-        foreach (var table in new[] { "ORIGINE_FONDS", "MODE_EXPLOITATION", "ROLE_ENTOURAGE", "JOURNAL_ANNONCES", "DESTINATION_ETBLS_CFE", "MODE_ARRIVEE", "TYPE_REGISTRE", "PARTENAIRE" }) await RecopierAsync(rig, $"SELECT * FROM dbo.{table}", bg, "v2." + table);
+        foreach (var table in new[] { "ORIGINE_FONDS", "MODE_EXPLOITATION", "ROLE_ENTOURAGE", "JOURNAL_ANNONCES", "DESTINATION_ETBLS_CFE", "MODE_ARRIVEE", "TYPE_REGISTRE" }) await RecopierAsync(rig, $"SELECT * FROM dbo.{table}", bg, "v2." + table);
 
         const string actions = "SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({0})", depots = "SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({0})",
             etablissements = "SELECT ETBLS_ID_ETBLS FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({0})", branches = "SELECT BRACT_ID_ANACT FROM dbo.BRANCHE_ACTIVITE WHERE BRACT_ID_ETBLS IN (" + etablissements + ")",

@@ -66,7 +66,7 @@ internal sealed class ComposeurKbisXml
 
     private static XElement X(string nom, params object?[] contenu) => new(nom, contenu.Where(c => c is not null));
     /// <summary>Un texte, meme vide ; null : pas d'element.</summary>
-    private static XElement? T(string nom, string? texte) => texte is null ? null : new XElement(nom, texte);
+    private static XElement? T(string nom, string? texte) => texte is null ? null : texte.Length == 0 ? new XElement(nom) : new XElement(nom, texte);
     private static XElement J(string nom, DateTime jour) => new(nom, jour.ToString("yyyy-MM-dd", C));
     private static XElement? J(string nom, DateTime? jour) => jour is { } j ? J(nom, j) : null;
     private static XElement B(string nom, bool valeur) => new(nom, valeur ? "true" : "false");
@@ -237,7 +237,7 @@ internal sealed class ComposeurKbisXml
         var (lieu, cloture) = (a.T("LieuRegistre"), a.T("Cloture"));
         return X("DeclarationAffectationPatrimoine", T("Identifiant", (a.N("Numero") ?? -1).ToString(C)), T("OrdreAffichage", Ordre(a.N("Ordre"))), T("Denomination", a.Plein("Denomination")), T("Objet", a.Plein("Objet")),
             T("DateCloture", JourMois(cloture)), T("TypeRegistreDepot", l["Registre", a.T("Registre")]?.Infogreffe ?? ""),
-            lieu.Length == 4 ? Code("GreffeDepot", l["Greffe", lieu]) : lieu.Length == 5 ? Code("RegistreDepot", l["Partenaire", lieu]) : null, T("NumeroDepotOld", a.T("NumeroDepot") is { Length: > 6 } n ? n.Substring(6, Math.Min(6, n.Length - 6)) : null),
+            lieu.Length == 4 ? Code("GreffeDepot", l["Greffe", lieu]) : lieu.Length == 5 ? Code("RegistreDepot", ChambresMetiers.Du(lieu)) : null, T("NumeroDepotOld", a.T("NumeroDepot") is { Length: > 6 } n ? n.Substring(6, Math.Min(6, n.Length - 6)) : null),
             T("NumeroDepot", a.Plein("NumeroDepot")), J("DateDepot", a.D("DateDepot")), a.T("Opposabilite").Length > 0 ? B("Opposabilite", a.B("Opposabilite")) : null, J("DateRenoncement", a.D("Renoncement")),
             Adresse("AdresseActivite", Lieu(a), true));
     }

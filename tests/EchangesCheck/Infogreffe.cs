@@ -38,6 +38,9 @@ internal static partial class BancInfogreffe
         await using var rig = new SqlConnection(Source("RIG_DEV"));
         await edi.OpenAsync();
         await rig.OpenAsync();
+        // Le Kbis ne lit que la base du greffe : il passe avant la base commune, longue a preparer.
+        if (partie is null or "kbis") await KbisAsync(rig);
+        if (partie == "kbis") return;
         await using var commune = await BaseJetable.CreerAsync("InfogreffeCommune");
         await using var greffe = await BaseJetable.CreerAsync("InfogreffeGreffe");
         await Migrateur.AppliquerAsync(commune.Connexion, Path.Combine(racine, "Base", "migrations"));
@@ -50,7 +53,6 @@ internal static partial class BancInfogreffe
         try
         {
             if (partie == "site") { await SiteWebAsync(edi, cn); return; }
-            if (partie == "kbis") { await KbisAsync(rig, cn, Ouvrir, schemas, sortie); return; }
             await IndexAsync(edi, rig, cn, bg, schemas);
             await DecisionsAsync(edi, schemas);
             await FichiersAsync(edi, cn, Ouvrir, schemas, sortie);
@@ -136,11 +138,12 @@ internal static partial class BancInfogreffe
             var carte = ModeleNeuf.DeV2(table)!;
             await RecopierAsync(rig, $"{carte.SourceV2} WHERE {filtre}", bg, carte.Cible);
         }
+        // rcs.NonInscrit est une vue du registre (RCS-007) : le dossier d'un non-inscrit y garde ici son numero de RIG v2, celui que porte rcs.Action.
+        await RecopierAsync(rig, $"SELECT NINSC_ID_NINSC AS Id, NINSC_ID_NINSC AS IdDossier, NINSC_NUM_NON_INSCRIT AS Numero FROM dbo.NON_INSCRIT WHERE NINSC_ID_NINSC IN (SELECT ACTRC_ID_NINSC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DPTRC IN ({depots}))", bg, "rcs.NonInscrit");
         var index = $"SELECT VGIDX_ID_{{0}} FROM dbo.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX IN ({pieces})";
         string De(string colonne) => string.Format(C, index, colonne);
         foreach (var (table, filtre) in new[]
                  {
-                     ("NON_INSCRIT", $"NINSC_ID_NINSC IN (SELECT ACTRC_ID_NINSC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DPTRC IN ({depots}))"),
                      ("VIDIGED_INDEX", $"VGIDX_ID_VGIDX IN ({pieces})"), ("VIDIGED_PARAMETRAGE", "1 = 1"), ("DEMAT_GEIDE_PARAMETRAGE", "1 = 1"), ("INSTANCE", $"INSTN_ID_INSTN IN ({De("ENTITE")})"),
                      ("PROCEDURE_COLLECTIVE", $"PRCLL_ID_PRCLL IN ({De("ENTITE")})"), ("EVENEMENT_PROCEDURE", $"EVNPR_ID_EVNPR IN ({De("EVNPR")})"), ("DEPOT_PC", $"DPTPC_ID_EVNPR IN ({De("EVNPR")})"),
                      ("DECISION_JUDICIAIRE", $"DCJDC_ID_DCJDC IN ({De("DCJDC")}) OR DCJDC_ID_INSTN IN ({De("ENTITE")})"), ("PARTIE", $"PRT_ID_INSTN IN ({De("ENTITE")})"),

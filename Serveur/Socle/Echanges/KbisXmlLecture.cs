@@ -68,7 +68,6 @@ internal sealed class ListesKbis
         ("Fermeture", "SELECT R_DESTINATIO_VALEUR AS Code, R_DESTINATIO_INFOGREFFE AS Infogreffe, R_DESTINATIO_INFOGREFFE_LIB AS Libelle FROM v2.DESTINATION_ETBLS_CFE"),
         ("Arrivee", "SELECT R_MODEARRIVE_VALEUR AS Code, R_MODEARRIVE_INFOGREFFE AS Infogreffe FROM v2.MODE_ARRIVEE"),
         ("Registre", "SELECT R_TYPEREGIST_VALEUR AS Code, R_TYPEREGIST_INFOGREFFE AS Infogreffe FROM v2.TYPE_REGISTRE"),
-        ("Partenaire", "SELECT R_PARTENAIRE_VALEUR AS Code, R_PARTENAIRE_INFOGREFFE AS Infogreffe, R_PARTENAIRE_DEVELOPPE_EDIT AS Libelle FROM v2.PARTENAIRE"),
     ];
 
     public static async Task<ListesKbis> LireAsync(SqlConnection cn, CancellationToken ct)
@@ -298,7 +297,7 @@ internal sealed class DossierKbis
             Depots = await Lire($"""
                 SELECT d.Id, a.Id AS IdAction, d.IdExercice, d.NumeroDepot, d.DateDepot, d.CategorieDepot, d.EstEnvoyeInpi, d.NumeroDepotAnnule, d.NumeroDepotRemplace, d.EstConfidentiel, d.EstResultatConfidentiel,
                        d.EstPresentationSimplifiee,
-                       (SELECT TOP (1) v.ARRV_MODE_ARRIVEE FROM v2.ARRIVEE AS v JOIN v2.DEMANDE AS m ON m.DMND_ID_ARRV = v.ARRV_ID_ARRV WHERE m.DMND_ID_ACTRC = a.Id) AS ModeArrivee
+                       (SELECT TOP (1) v.ARRV_MODE_ARRIVEE FROM v2.ARRIVEE AS v JOIN v2.DEMANDE AS m ON m.DMND_ID_ARRV = v.ARRV_ID_ARRV WHERE m.DMND_ID_ACTRC = a.Id ORDER BY m.DMND_ID_DMND) AS ModeArrivee
                 FROM rcs.Depot AS d JOIN rcs.Action AS a ON a.IdDepot = d.Id WHERE a.IdDossier = @id ORDER BY d.DateDepot, d.NumeroDepot
                 """),
             Actes = await Lire($"SELECT Id, IdDepot, Ordre, TypeActe, DateActe, EstSansDocument, NumeroInfogreffe AS Numero FROM rcs.ActeDepose WHERE IdDepot IN ({DesDepots}) ORDER BY Ordre"),
