@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DES ANNONCES LEGALES (lot 17 du plan-9ec7f16d) : la methode EdiJalJudEdiSortant._GenererXmlParution de RIG v2, sous .NET Framework 4.8.
+       Sa classe tire toute la plomberie EDI de RIG v2 : JudiciaireAnnonces.cs en extrait la methode, TELLE QUELLE, dans le fichier $(Extrait). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleJal</AssemblyName>
+    <RootNamespace>OracleJal</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Data" />
+    <Reference Include="System.Xml.Linq" />
+    <Compile Include="ProgrammeJal.cs" />
+    <Compile Include="$(Extrait)" Link="V2\_GenererXmlParution.cs" />
+  </ItemGroup>
+
+</Project>

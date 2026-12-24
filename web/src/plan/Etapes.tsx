@@ -39,9 +39,17 @@ export interface ProprietesEtapes {
   onValider?: () => void
   /** Vrai pendant la frappe du sceau (onde dorée sur le bouton). */
   enFrappe?: boolean
+  /** « Interrompre », que le ruban de l'entete joue aussi (useInterruption, Visionneuse.tsx). */
+  interruption: Interruption
+  /** L'etape que le ruban de l'entete vise ; -1, aucune. */
+  choisie?: number
+  /** Le curseur entre dans un champ de cette etape : le ruban la suit. */
+  choisir?: (index: number) => void
+  /** « Champ manquant » du ruban vient d'etre clique : le prochain defilement pose le curseur dans le premier champ a corriger. */
+  viser?: MutableRefObject<boolean>
 }
 
-export function Etapes({ etapes, pagination, defilement, defilementJoue, plan, onValider, enFrappe = false }: ProprietesEtapes) {
+export function Etapes({ etapes, pagination, defilement, defilementJoue, plan, onValider, enFrappe = false, interruption, choisie = -1, choisir, viser }: ProprietesEtapes) {
   const zone = useRef<HTMLDivElement>(null)
   const planCourant = useRef(plan)
   useEffect(() => { planCourant.current = plan }, [plan])
@@ -53,6 +61,9 @@ export function Etapes({ etapes, pagination, defilement, defilementJoue, plan, o
     if (!defilement || defilement.numero <= defilementJoue.current) return
     defilementJoue.current = defilement.numero
     allerEtape(zone.current, defilement.index, defilement.doux)
+    if (!viser?.current) return
+    viser.current = false
+    zone.current?.querySelector<HTMLElement>(`#rig-etape-${defilement.index} :is(.rig-saisie-champ--refuse, .rig-saisie-champ--manque) .rig-saisie-champ__saisie`)?.focus()
   }, [numero]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // L'observateur de defilement : branche quand la zone apparait, rebranche
@@ -71,12 +82,12 @@ export function Etapes({ etapes, pagination, defilement, defilementJoue, plan, o
           {etapes.pages.map((page, index) => {
             const pas = etapes.pas[index]
             return pas
-              ? <Etape key={index} pas={pas} page={page} index={index} plan={plan} />
+              ? <Etape key={index} pas={pas} page={page} index={index} choisie={index === choisie} choisir={choisir} plan={plan} />
               : null
           })}
         </div>
       </div>{' '}
-      <Pied etapes={etapes} plan={plan} onValider={onValider} enFrappe={enFrappe} />
+      <Pied etapes={etapes} plan={plan} onValider={onValider} enFrappe={enFrappe} interruption={interruption} />
     </div>
   )
 }
@@ -107,12 +118,16 @@ function Numeros({ etapes, plan }: { etapes: EtapesVue, plan: GestePlan }) {
 }
 
 /** Une etape de l'accordeon : sa ligne, puis ses champs quand elle est depliee. */
-function Etape({ pas, page, index, plan }: { pas: PasEtapeVue, page: PageEtapeVue, index: number, plan: GestePlan }) {
+function Etape({ pas, page, index, choisie, choisir, plan }:
+  { pas: PasEtapeVue, page: PageEtapeVue, index: number, choisie: boolean, choisir: ((index: number) => void) | undefined, plan: GestePlan }) {
   const classes = 'rig-accordeon__etape rig-accordeon__etape--' + pas.etat
     + (page.ouverte ? ' rig-accordeon__etape--ouverte' : '')
     + (pas.courant ? ' rig-accordeon__etape--courante' : '')
+    + (choisie ? ' rig-accordeon__etape--choisie' : '')
   return (
-    <section className={classes} id={'rig-etape-' + index} data-etape={index}>
+    // Saisir dans un de ses champs la choisit : le ruban la suit (sa ligne et son numero la choisissent deja, cote C#).
+    <section className={classes} id={'rig-etape-' + index} data-etape={index}
+             onFocus={choisir && ((e) => { if ((e.target as Element).closest('.rig-accordeon__corps')) choisir(index) })}>
       <button className="rig-accordeon__ligne" title={pas.titre} aria-expanded={page.ouverte}
               onClick={() => plan('basculerEtape', index)}>
         <span className="rig-accordeon__pastille">{pas.pastille}</span>{' '}
@@ -170,7 +185,8 @@ function Corps({ page, plan }: { page: PageEtapeVue, plan: GestePlan }) {
  * et le bilan se deroule sous la pastille de l'entete. L'ordre du balisage est
  * celui de la tabulation (champs, Valider, outils).
  */
-function Pied({ etapes, plan, onValider, enFrappe }: { etapes: EtapesVue, plan: GestePlan, onValider?: (() => void) | undefined, enFrappe: boolean }) {
+function Pied({ etapes, plan, onValider, enFrappe, interruption }:
+  { etapes: EtapesVue, plan: GestePlan, onValider?: (() => void) | undefined, enFrappe: boolean, interruption: Interruption }) {
   const { recap } = etapes
   const etat = recap.valide ? 'valide' : recap.nombre > 0 ? 'bloque' : 'pret'
   const n = recap.nombre
@@ -188,7 +204,7 @@ function Pied({ etapes, plan, onValider, enFrappe }: { etapes: EtapesVue, plan: 
                   disabled={n > 0}
                   onClick={() => (onValider ? onValider() : plan('valider'))}>Valider le dossier</button>}{' '}
       <div className="rig-guide__outils">
-        <Interrompre etapes={etapes} />
+        <Interrompre {...interruption} />
         {/* Oeil : rouvre le document, au centre, depuis le pied des etapes. */}
         {etapes.oeil && (
           <button className="rig-bouton rig-bouton--icone rig-bouton--plat"
@@ -222,12 +238,16 @@ export function saisieAGarder(etapes: EtapesVue): string {
   return JSON.stringify({ etapes: parEtape })
 }
 
-/** « Interrompre » : la demande saisie passe « Interrompue » cote serveur, avec son etape et sa saisie ; le compte rendu reste sous le bouton. */
-function Interrompre({ etapes }: { etapes: EtapesVue }) {
+/** « Interrompre » : le numero de la demande (null, rien a interrompre), le compte rendu du dernier essai, et le geste. */
+export interface Interruption { numero: string | null, message: { fait: boolean; texte: string } | null, interrompre: () => void }
+
+/** « Interrompre » : la demande saisie passe « Interrompue » cote serveur, avec son etape et sa saisie. Le ruban de l'entete et le pied
+ *  des etapes jouent le meme geste ; son compte rendu se lit sous le bouton du pied. */
+export function useInterruption(etapes: EtapesVue | null): Interruption {
   const [message, setMessage] = useState<{ fait: boolean; texte: string } | null>(null)
-  const numero = numeroDemandeSaisie(etapes)
+  const numero = etapes && numeroDemandeSaisie(etapes)
   async function interrompre() {
-    if (numero === null) return
+    if (etapes === null || numero === null) return
     try {
       const r = await appeler<{ fait: boolean; message: string }>('EcranDemandes.Interrompre', numero, etapes.courante, saisieAGarder(etapes))
       setMessage({ fait: r.fait, texte: r.message })
@@ -235,11 +255,15 @@ function Interrompre({ etapes }: { etapes: EtapesVue }) {
       setMessage({ fait: false, texte: "Le pont n'a pas répondu : rien n'est interrompu." })
     }
   }
+  return { numero, message, interrompre: () => { void interrompre() } }
+}
+
+function Interrompre({ numero, message, interrompre }: Interruption) {
   return (
     <span className="rig-guide__interrompre">
       <button type="button" className="rig-bouton" disabled={numero === null}
               title={numero === null ? 'Dépliez l’étape Demande : son numéro dit quelle demande interrompre' : `Interrompre la demande ${numero}`}
-              onClick={() => { void interrompre() }}>Interrompre</button>
+              onClick={interrompre}>Interrompre</button>
       {message && <span role={message.fait ? 'status' : 'alert'} className={message.fait ? undefined : 'rig-saisie-champ__refus'}>{' '}{message.texte}</span>}
     </span>
   )

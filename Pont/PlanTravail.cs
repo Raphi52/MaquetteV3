@@ -629,6 +629,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         Inserer(parent, copie);
         NoeudSelectionne = copie;
         NoeudRenomme = copie;
+        RetenirNoeud(copie);
     }
 
     private void ToutDeplier(NoeudGed n)
@@ -636,6 +637,9 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         MenuNoeud = null;
         NoeudsOuverts.Add(n);
         foreach (var d in n.Descendants()) if (!d.EstPiece) NoeudsOuverts.Add(d);
+        // Les sous-dossiers d'une carte ont leur propre repli (« Par dossier », PlanTravailSuivi.cs) : sans lui, « Tout déplier » les
+        // laissait fermes.
+        if (SousDossiersReplies.RemoveWhere(s => ReferenceEquals(s, n) || Range(n, s)) > 0) MemoriserArbre();
     }
 
     private void ToutReplier(NoeudGed n)
@@ -643,6 +647,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         MenuNoeud = null;
         foreach (var d in n.Descendants()) NoeudsOuverts.Remove(d);
         NoeudsOuverts.Remove(n);
+        // Un sous-dossier n'est pas une carte : c'est son intertitre qui se replie.
+        if (EstSousDossier(n) && SousDossiersReplies.Add(n)) MemoriserArbre();
     }
 
     /// <summary>Le dossier qui porte ce noeud, ajouts manuels compris.</summary>
@@ -687,6 +693,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         Inserer(cible, element);
         NoeudSelectionne = element;
         NoeudRenomme = element;
+        RetenirNoeud(element);
     }
 
     // ---- Les PIECES du classeur (plan « Vue du dossier = coeur des actions », lot 4, 20/11/2026) ----
@@ -718,6 +725,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         // tache compris (un ajout n'est jamais replie, AccesGed.EnfantsVisibles).
         OuvrirDepuisHistorique(piece);
         if (!GuideVisible || !ReferenceEquals(ApercuNoeud, piece)) OuvrirApercu(piece);
+        RetenirNoeud(piece);
     }
 
     /// <summary>Les pieces qu'un dossier range, sous-dossiers compris, telles que ce login les voit.</summary>
@@ -1644,6 +1652,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     {
         DossierOuvert = d;
         AffaireChargee = d;
+        // Aucun element n'y est encore choisi : le ruban s'ouvre sur « Dossier ».
+        (Choix, RubanSurElement) = (null, false);
         // L'affaire prend SON onglet dans la barre du haut, au nom du dossier
         // (Pont/PlanTravailOngletAffaire.cs, demande du 19/11/2026).
         PoserOngletAffaire(d);

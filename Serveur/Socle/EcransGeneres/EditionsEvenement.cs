@@ -127,7 +127,7 @@ internal static class EditionsEvenement
         var procedure = avecPcOuPrevention ? await NumeroProcedureAsync(geste, idInstance, ct) : "";
         var numerosEvenement = procedure.Length == 0 ? numeros : string.Join(" ", new[] { role, procedure, repertoire }.Where(n => !string.IsNullOrEmpty(n)));
         var editions = new List<string>();
-        foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions))
+        foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions).Where(e => !EditionsEvenementV2.ImprimeInutile(e)))
         {
             // Le tableau des editions les enregistre toutes groupables, quel que soit le reglage (GROUPAGE_AUTOMATIQUE="0" sur 780 des 946 reglages ; RIG_DEV, editions
             // d'origine de 2025-2026 : 1 sur les 51 des MJUDS, 76 des EPENATTENTE, 31 des OPE, 29 des MJUD).
@@ -194,7 +194,7 @@ internal static class EditionsEvenement
             if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } di) di.ParDefaut = "1";
             else e.Destinataires.Add(new EditionsEvenementV2.Destinataire { ParDefaut = "1" });
         var editions = new List<string>();
-        var decoupees = EditionsEvenementV2.Decouper(calcul.Editions);
+        var decoupees = EditionsEvenementV2.Decouper(calcul.Editions).Where(e => !EditionsEvenementV2.ImprimeInutile(e)).ToList();
         if (decoupees.Count > 0)
         {
             if (await demande() is not { } d) return Bilan.Vide;
@@ -284,7 +284,7 @@ internal static class EditionsEvenement
         var colPays = await RelancesRsurv.ColonnesAsync(geste, "ref.Pays", ct);
         string A(string c) => col.Contains(c) ? $"a.{c}" : "CAST(NULL AS nvarchar(100))";
         var typeVoie = colVoie.Contains("Libelle") && col.Contains("TypeVoie")
-            ? "(SELECT TOP (1) tv.Libelle FROM ref.TypeVoie AS tv WHERE tv.Code = a.TypeVoie)" : "CAST(NULL AS nvarchar(100))";
+            ? "ISNULL((SELECT TOP (1) tv.Libelle FROM ref.TypeVoie AS tv WHERE tv.Code = a.TypeVoie), a.TypeVoie)" : "CAST(NULL AS nvarchar(100))";
         var pays = colPays.Contains("Libelle") && col.Contains("Pays")
             ? "(SELECT TOP (1) py.Libelle FROM ref.Pays AS py WHERE py.Code = a.Pays)" : "CAST(NULL AS nvarchar(100))";
         await using var r = await geste.LireAsync($"""

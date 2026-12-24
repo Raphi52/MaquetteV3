@@ -136,7 +136,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
             FROM {{Decisions}} AS dj {{Instances}} JOIN v2.PARTIE AS p ON p.PRT_ID_INSTN = ins.IdInst AND {{PartiesRetenues}}
             JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_PLAI {{JointuresParDefaut}}
             UNION ALL
-            SELECT dj.*, 2, 'D', dv.DTDIV_ID_DTDIV, dv.DTDIV_DESIGNATION, dv.DTDIV_EDITION_JUGEMENT, dv.DTDIV_BLOC_ADRESSE, NULL, {{SansParDefaut}}
+            SELECT dj.*, 2, 'D', dv.DTDIV_ID_DTDIV, dv.DTDIV_DESIGNATION, dv.DTDIV_EDITION_JUGEMENT, dv.DTDIV_BLOC_ADRESSE, dv.DTDIV_TYPE, {{SansParDefaut}}
             FROM {{Decisions}} AS dj JOIN v2.DESTINATAIRE_DIVERS AS dv ON dv.DTDIV_ID_DCJDC = dj.DCJDC_ID_DCJDC
             /*references*/
         ) AS dest /*id*/

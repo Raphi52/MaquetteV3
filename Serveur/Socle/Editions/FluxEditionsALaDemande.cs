@@ -69,12 +69,12 @@ internal static partial class FluxEditionsRcs
         int? registre = Identifiants(p, ParamRegistre) is [var unique] ? unique : null;
         if (registre is null && Date(p, ParamDu) is null && string.IsNullOrEmpty(p.GetValueOrDefault(ParamDuNumero))) return false;
         var formalites = await LignesAsync(cn, $"""
-            SELECT i.DateFormalite, i.TypeInscription, i.NumeroChrono, u.Util, pp.INSPP_PATRONYME AS Patronyme, pp.INSPP_PRENOMS_ETAT_CIVIL AS Prenoms, pm.INSPM_DENOMINATION_USAGE AS Denomination,
+            SELECT i.DateFormalite, i.TypeInscription, i.NumeroChrono, u.Util, pp.Patronyme, pp.Prenoms, pm.Denomination,
                    fj.AbregeFrancais AS Forme, d.NumeroGestion, d.Siren, c.PSSGC_NUM_LIAISON AS Liaison, a.CodeProcessus, COALESCE(m1.B, m2.B, m3.B) AS Bodacc, COALESCE(m1.I, m2.I, m3.I) AS Inpi, COALESCE(m1.E, m2.E, m3.E) AS Emol
             FROM rcs.InscriptionRegistre AS i JOIN rcs.Action AS a ON a.IdInscriptionRegistre = i.Id JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
-            OUTER APPLY (SELECT TOP (1) x.INSPP_PATRONYME, x.INSPP_PRENOMS_ETAT_CIVIL FROM v2.INSCRIT_PP AS x WHERE x.INSPP_ID_DSRCS = d.Id) AS pp
-            OUTER APPLY (SELECT TOP (1) x.INSPM_DENOMINATION_USAGE, x.INSPM_FORME_JURIDIQUE_UTI FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = d.Id) AS pm
-            LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
+            LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = d.Id
+            LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = d.Id
+            LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
             LEFT JOIN v2.PASSAGE_CFE AS c ON c.PSSGC_ID_PSSCF = a.IdPassageCfe
             OUTER APPLY (SELECT TOP (1) LEFT(COALESCE(NULLIF(k.Initiales, ''), LEFT(k.Prenom, 1) + LEFT(k.Nom, 1)), 3) AS Util FROM v2.DEMANDE AS x JOIN soc.Compte AS k ON k.IdV2 = x.DMND_ID_UTLST
                          WHERE x.DMND_ID_ACTRC = a.Id AND x.DMND_CODE_PROSS = a.CodeProcessus ORDER BY x.DMND_ID_DMND) AS u
@@ -85,7 +85,7 @@ internal static partial class FluxEditionsRcs
                          JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE n.INSTN_ID_INSTN = a.IdInstance) AS m2
             OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
                          FROM v2.DEMANDE AS x JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_ID_AFFRE = x.DMND_ID_AFFRE
-                         WHERE x.DMND_ID_ACTRC = a.Id AND pm.INSPM_FORME_JURIDIQUE_UTI IS NOT NULL AND y.ARTUT_ID_TITRE_LIE NOT IN
+                         WHERE x.DMND_ID_ACTRC = a.Id AND pm.FormeJuridique IS NOT NULL AND y.ARTUT_ID_TITRE_LIE NOT IN
                                (SELECT z.ARTUT_ID_ARTUT FROM v2.ARTICLE_UTILISE AS z WHERE z.ARTUT_CODE_ARTICLE LIKE '%BEN%' AND z.ARTUT_ID_AFFRE = x.DMND_ID_AFFRE)) AS m3
             WHERE ISNULL(d.TypeRcs, '') NOT IN ('AC', 'I1', 'I2')
               AND {(registre is not null ? "i.IdRegistreAuthentique = @registre" : Date(p, ParamDu) is not null ? "i.DateFormalite >= @du AND i.DateFormalite < DATEADD(day, 1, @au)" : "i.NumeroChrono BETWEEN @n1 AND @n2")}
@@ -119,16 +119,16 @@ internal static partial class FluxEditionsRcs
         var parDates = Date(p, ParamDu) is not null;
         if (!parDates && string.IsNullOrEmpty(p.GetValueOrDefault(ParamDuNumero))) return false;
         var depots = await LignesAsync(cn, $"""
-            SELECT d.Id, d.DateDepot, d.NumeroDepot, a.Id AS IdAction, a.IdDossier, a.IdNonInscrit, s.NumeroGestion, s.Siren, pm.INSPM_DENOMINATION_USAGE AS Denomination, fj.LibelleDeveloppe AS Forme,
-                   pp.INSPP_PATRONYME AS Patronyme, pp.INSPP_PRENOMS_ETAT_CIVIL AS Prenoms, pp.INSPP_NOM_USAGE AS NomUsage, siege.ETBLS_ID_ADRBS AS IdAdresse,
-                   ni.NINSC_NUM_NON_INSCRIT AS NumeroNi, ni.NINSC_DENOMINATION AS DenominationNi, siegeNi.ETBLS_ID_ADRBS AS IdAdresseNi
+            SELECT d.Id, d.DateDepot, d.NumeroDepot, a.Id AS IdAction, a.IdDossier, a.IdNonInscrit, s.NumeroGestion, s.Siren, pm.Denomination, fj.LibelleDeveloppe AS Forme,
+                   pp.Patronyme, pp.Prenoms, pp.NomUsage, siege.ETBLS_ID_ADRBS AS IdAdresse,
+                   ni.Numero AS NumeroNi, ni.Denomination AS DenominationNi, siegeNi.ETBLS_ID_ADRBS AS IdAdresseNi
             FROM rcs.Depot AS d JOIN rcs.Action AS a ON a.IdDepot = d.Id LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
-            OUTER APPLY (SELECT TOP (1) x.INSPM_DENOMINATION_USAGE, x.INSPM_FORME_JURIDIQUE_UTI FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = s.Id) AS pm
-            LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
-            OUTER APPLY (SELECT TOP (1) x.INSPP_PATRONYME, x.INSPP_PRENOMS_ETAT_CIVIL, x.INSPP_NOM_USAGE FROM v2.INSCRIT_PP AS x WHERE x.INSPP_ID_DSRCS = s.Id) AS pp
+            LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
+            LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
+            LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = s.Id
             OUTER APPLY (SELECT TOP (1) x.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS x WHERE x.ETBLS_ID_DSRCS = s.Id AND x.ETBLS_TYPE_ADRESSE IN ('SPM', 'EPP', 'APA') ORDER BY x.ETBLS_ID_ETBLS) AS siege
-            LEFT JOIN v2.NON_INSCRIT AS ni ON ni.NINSC_ID_NINSC = a.IdNonInscrit
-            OUTER APPLY (SELECT TOP (1) x.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS x WHERE x.ETBLS_ID_NINSC = ni.NINSC_ID_NINSC ORDER BY x.ETBLS_ID_ETBLS) AS siegeNi
+            LEFT JOIN rcs.NonInscrit AS ni ON ni.IdDossier = a.IdNonInscrit
+            OUTER APPLY (SELECT TOP (1) x.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS x WHERE x.ETBLS_ID_NINSC = ni.Id ORDER BY x.ETBLS_ID_ETBLS) AS siegeNi
             WHERE d.CategorieDepot IN ('A', 'P', 'D', 'E', 'F') AND {(parDates ? "d.DateDepot >= @du AND d.DateDepot < DATEADD(day, 1, @au)" : "d.NumeroDepot BETWEEN @n1 AND @n2")}
             ORDER BY d.NumeroDepot, a.Id
             """, ct, ("@du", Date(p, ParamDu)), ("@au", Date(p, ParamAu)), ("@n1", p.GetValueOrDefault(ParamDuNumero)), ("@n2", p.GetValueOrDefault(ParamAuNumero)));
@@ -224,12 +224,12 @@ internal static partial class FluxEditionsRcs
     {
         foreach (var id in Identifiants(p, ParamBodacc))
             if (await FluxModelesHtml.LigneAsync(cn, """
-                    SELECT TOP (1) b.BDCCR_NUM_BORDEREAU, b.BDCCR_DATE_PUBLICITE, a.IdDossier, a.IdNonInscrit, s.NumeroGestion, n.NINSC_NUM_NON_INSCRIT
-                    FROM v2.BODACC AS b JOIN rcs.Action AS a ON a.IdAnnonceBodacc = b.BDCCR_ID_BDCRC LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier LEFT JOIN v2.NON_INSCRIT AS n ON n.NINSC_ID_NINSC = a.IdNonInscrit
+                    SELECT TOP (1) b.BDCCR_NUM_BORDEREAU, b.BDCCR_DATE_PUBLICITE, a.IdDossier, a.IdNonInscrit, s.NumeroGestion, n.Numero AS NumeroNi
+                    FROM v2.BODACC AS b JOIN rcs.Action AS a ON a.IdAnnonceBodacc = b.BDCCR_ID_BDCRC LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit
                     WHERE b.BDCCR_ID_BDCRC = @b
                     """, ct, ("@b", id)) is { } b)
                 flux.Etape("parution", false).Operation("parution").Ult("denomination", await DesignationAsync(cn, null, b["IdDossier"] as int?, b["IdNonInscrit"] as int?, ct))
-                    .Ult("num gestion", FluxModelesHtml.Texte(b["NINSC_NUM_NON_INSCRIT"]).Trim() is { Length: > 0 } ni ? ni : FluxModelesHtml.Texte(b["NumeroGestion"]).Trim())
+                    .Ult("num gestion", FluxModelesHtml.Texte(b["NumeroNi"]).Trim() is { Length: > 0 } ni ? ni : FluxModelesHtml.Texte(b["NumeroGestion"]).Trim())
                     .Ult("num bordereau", FluxModelesHtml.Texte(b["BDCCR_NUM_BORDEREAU"]).Trim()).Ult("date parution", Jour(b["BDCCR_DATE_PUBLICITE"]));
         return true;
     }
@@ -241,15 +241,15 @@ internal static partial class FluxEditionsRcs
         const string ne = "CASE WHEN c.EstSexeMasculin = 1 THEN N' né ' WHEN c.EstSexeFeminin = 1 THEN N' née ' ELSE N' né(e) ' END";
         await using var cmd = new SqlCommand(nonInscrit is not null
             ? $"""
-              SELECT TOP (1) CASE WHEN n.NINSC_PM = 1 THEN n.NINSC_DENOMINATION
-                          ELSE CONCAT(n.NINSC_CIVILITE, ' ', n.NINSC_NOM_USAGE, ' ', n.NINSC_PRENOMS, CASE WHEN ISNULL(n.NINSC_PATRONYME, '') <> ISNULL(n.NINSC_NOM_USAGE, '') THEN CONCAT({ne}, n.NINSC_PATRONYME) END) END
-              FROM v2.NON_INSCRIT AS n LEFT JOIN ref.Civilite AS c ON c.Code = n.NINSC_CIVILITE WHERE n.NINSC_ID_NINSC = @i
+              SELECT TOP (1) CASE WHEN n.EstMorale = 1 THEN n.Denomination
+                          ELSE CONCAT(n.Civilite, ' ', n.NomUsage, ' ', n.Prenoms, CASE WHEN ISNULL(n.Patronyme, '') <> ISNULL(n.NomUsage, '') THEN CONCAT({ne}, n.Patronyme) END) END
+              FROM rcs.NonInscrit AS n LEFT JOIN ref.Civilite AS c ON c.Code = n.Civilite WHERE n.IdDossier = @i
               """
             : $"""
-              SELECT TOP (1) COALESCE(NULLIF(RTRIM(CONVERT(nvarchar(max), pm.INSPM_DENOMINATION_USAGE)), ''),
-                          CONCAT(c.LibelleAbrege + ' ', COALESCE(NULLIF(pp.INSPP_NOM_USAGE, ''), pp.INSPP_PATRONYME), ' ', COALESCE(NULLIF(pp.INSPP_PRENOM_USAGE, ''), pp.INSPP_PRENOMS_ETAT_CIVIL),
-                                 CASE WHEN NULLIF(pp.INSPP_NOM_USAGE, '') <> NULLIF(pp.INSPP_PATRONYME, '') THEN CONCAT({ne}, pp.INSPP_PATRONYME) END))
-              FROM rcs.Dossier AS d LEFT JOIN v2.INSCRIT_PM AS pm ON pm.INSPM_ID_DSRCS = d.Id LEFT JOIN v2.INSCRIT_PP AS pp ON pp.INSPP_ID_DSRCS = d.Id LEFT JOIN ref.Civilite AS c ON c.Code = pp.INSPP_CIVILITE WHERE d.Id = @i
+              SELECT TOP (1) COALESCE(NULLIF(RTRIM(CONVERT(nvarchar(max), pm.Denomination)), ''),
+                          CONCAT(c.LibelleAbrege + ' ', COALESCE(NULLIF(pp.NomUsage, ''), pp.Patronyme), ' ', COALESCE(NULLIF(pp.Prenom, ''), pp.Prenoms),
+                                 CASE WHEN NULLIF(pp.NomUsage, '') <> NULLIF(pp.Patronyme, '') THEN CONCAT({ne}, pp.Patronyme) END))
+              FROM rcs.Dossier AS d LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = d.Id LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = d.Id LEFT JOIN ref.Civilite AS c ON c.Code = pp.Civilite WHERE d.Id = @i
               """, cn, tx);
         cmd.Parameters.AddWithValue("@i", (object?)(nonInscrit ?? dossier) ?? DBNull.Value);
         return FluxModelesHtml.Texte(await cmd.ExecuteScalarAsync(ct)).Trim();
@@ -272,7 +272,7 @@ internal static partial class FluxEditionsRcs
         references.Operation("nos références").Ult("N° de demande", d.Numero).Ult("separateur/Liaison", V("DMND_NUM_LIAISON").Length > 0 ? "/" : "").Ult("N° de liaison", V("DMND_NUM_LIAISON"))
             .Ult("separateur/", V("NumeroChrono").Length > 0 ? "/" : "").Ult("N° chrono", V("NumeroChrono"));
         var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, """
-            SELECT TOP (1) c.LibelleDeveloppe AS Civilite, i.INSPP_PRENOMS_ETAT_CIVIL AS Prenoms, i.INSPP_PATRONYME AS Patronyme FROM v2.INSCRIT_PP AS i LEFT JOIN ref.Civilite AS c ON c.Code = i.INSPP_CIVILITE WHERE i.INSPP_ID_DSRCS = @d
+            SELECT TOP (1) c.LibelleDeveloppe AS Civilite, i.Prenoms, i.Patronyme FROM rcs.InscritPhysique AS i LEFT JOIN ref.Civilite AS c ON c.Code = i.Civilite WHERE i.IdDossier = @d
             """, ct, ("@d", dossier.Id)) : null;
         var siren = SirenFormate(dossier.Siren);
         references.Operation("références dossier").Ult("N° de gestion", dossier.NumeroGestion).Ult("separateur/", siren.Length > 0 ? "/" : "").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? "RCS " + g.Ville : "")

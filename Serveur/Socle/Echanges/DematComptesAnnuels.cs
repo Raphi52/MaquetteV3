@@ -43,6 +43,10 @@ public static class DematComptesAnnuels
     /// <summary>Le code de l'EDI (EDI_ENTRANT.EDIENT_CODE_EDI de la V2).</summary>
     public const string CodeEdi = "INPI_DCA";
 
+    /// <summary>La regularisation d'un depot deja recu (« 3801_DCA_MAJ_2953114.zip », 117 487 flux integres par la V2 en 2025) : le depot remplace,
+    /// une ligne DEMAT_MAJFO_DCA (_CreerInpiDematMajfoDca) et le dossier des pieces refait (DeposerPiecesDcaInpi, isMaj).</summary>
+    public const string CodeMaj = "INPI_DCA_MAJ";
+
     /// <summary>Le processus de la demande creee (FluxGeneriqueDca.cs:627) et l'origine de la ligne DEMAT_DCA (:441).</summary>
     public const string Processus = "DCADEMAT", Origine = "INPI_DCA";
 
@@ -67,17 +71,21 @@ public static class DematComptesAnnuels
     /// En erreur, le fichier reste inscrit avec son erreur et aucun flux (la V2 gardait le flux commence, sans reference : jamais integre).
     /// </summary>
     public static async Task<BilanReceptionDemat> RecevoirAsync(SqlConnection commune, string nom, byte[] zip, string? origine, DateTime maintenant,
-                                                               CancellationToken ct)
+                                                               CancellationToken ct, string code = CodeEdi)
     {
-        await using (var deja = new SqlCommand("SELECT TOP (1) Id FROM edi.FichierEntrant WHERE CodeEdi = @edi AND Nom = @nom AND Etat <> 0 ORDER BY Id;", commune))
+        // Plusieurs regularisations d'un depot portent le meme nom (Inpi.CheckCreateFicent) : seule la copie a l'octet pres est ecartee.
+        await using (var deja = new SqlCommand("""
+            SELECT TOP (1) Id FROM edi.FichierEntrant WHERE CodeEdi = @edi AND Nom = @nom AND Etat <> 0 AND (@edi = 'INPI_DCA' OR Contenu = @zip) ORDER BY Id;
+            """, commune))
         {
-            deja.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = CodeEdi });
+            deja.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = code });
+            deja.Parameters.Add(new SqlParameter("@zip", SqlDbType.VarBinary, -1) { Value = zip });
             deja.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, 128) { Value = nom });
             if (await deja.ExecuteScalarAsync(ct) is int idDeja)
                 return new BilanReceptionDemat(nom, null, 0, $"Le fichier \"{nom}\" a déjà été réceptionné (fichier entrant d'id {idDeja}) : il n'est pas repris.");
         }
         await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
-        var idFichier = await FluxEntrants.InscrireFichierAsync(commune, tx, CodeEdi, nom, "ZIP", zip, EtatsFichierEntrant.Recu, maintenant, origine, null, null, ct);
+        var idFichier = await FluxEntrants.InscrireFichierAsync(commune, tx, code, nom, "ZIP", zip, EtatsFichierEntrant.Recu, maintenant, origine, null, null, ct);
         string? erreur = null;
         byte[]? xmlt = null;
         var flux = 0;
@@ -95,7 +103,7 @@ public static class DematComptesAnnuels
                     erreur = $"Erreur de chargement du fichier '{FichierDca}' dans le fichier entrant {nom}";
                 else
                 {
-                    var idFlux = await FluxEntrants.AjouterFluxAsync(commune, tx, idFichier, CodeEdi, greffe, "XML", null, null, null, maintenant, ct);
+                    var idFlux = await FluxEntrants.AjouterFluxAsync(commune, tx, idFichier, code, greffe, "XML", null, null, null, maintenant, ct);
                     flux = 1;
                     await FluxEntrants.AjouterPieceAsync(commune, tx, idFlux, FichierDca, "XML", "XML-TECHNIQUE", octetsDca, maintenant, ct);
                     xmlt = octetsDca;
@@ -172,7 +180,8 @@ public static class DematComptesAnnuels
                                                                  DistributeurNumeros numeros, Func<DateTime> horloge, CancellationToken ct)
     {
         var erreurs = new List<string>();
-        var flux = await FluxEntrants.AIntegrerAsync(commune, CodeEdi, greffe, ct);
+        // Les depots d'abord : une regularisation peut etre recue dans le meme passage que son depot.
+        List<FluxEntrantAIntegrer> flux = [.. await FluxEntrants.AIntegrerAsync(commune, CodeEdi, greffe, ct), .. await FluxEntrants.AIntegrerAsync(commune, CodeMaj, greffe, ct)];
         var traites = 0;
         foreach (var f in flux)
         {
@@ -217,8 +226,10 @@ public static class DematComptesAnnuels
             {
                 var origine = await DematParIdRequestAsync(geste, dca.Id, ct);
                 maj = origine is not null;
+                var deja = origine is not null && await DejaIntegreAsync(geste, origine.Id, f, ct);
                 if (origine is null)
                 {
+                    if (f.CodeEdi == CodeMaj) throw new InvalidOperationException("mise à jour d'un DCA jamais reçu.");
                     if (await DoublonAsync(geste, dca.T("annualAccount/numNat"), ct) is { } doublon)
                         (etat, erreur) = (EtatsFluxEntrant.ErreurIntegration, doublon);   // #395
                     else
@@ -230,21 +241,22 @@ public static class DematComptesAnnuels
                 {
                     // Mise a jour d'un DCA (regularisation, :453-479).
                     demande = origine.Demande;
-                    if (origine.Etat is "V" or "O" or "T")
+                    if (deja) maj = f.CodeEdi == CodeMaj;   // coupure entre les deux bases : le greffe l'a deja, on ne finit que le flux
+                    else if (origine.Etat is "V" or "O" or "T")
                         (etat, erreur) = (EtatsFluxEntrant.Annule,
                             "Motif d'annulation : Réception d'une mise à jour de DCA sur une demande " + (origine.Etat switch { "V" => "Validee", "O" => "Refusee", _ => "Terminee" }));
                     else if (origine.Etat == "Y")
                         throw new InvalidOperationException("La demande est en attente de dépot de pièces.\r\n\r\nVérifiez dans l'edi entrant 'INPI_PJ_DEPOT' que les pièces du DCA ont bien été déposés puis remettre ce flux en 'Extrait avec succès'.");
                     else
-                        throw new InvalidOperationException("la mise à jour d'un DCA déjà reçu (régularisation : DEMAT_MAJFO_DCA, pièces redéposées) n'est pas reprise par la V3 ; " +
-                            $"elle reste à faire dans RIG v2 (demande {origine.Demande.Numero}).");
+                        await RegulariserAsync(geste, f, dca, catalogue, origine, dossierPieces, depot, ct);
                 }
                 await tx.CommitAsync(ct);
+                depot.Valider();
             }
             catch (Exception e) when (e is SqlException or InvalidOperationException or IOException or UnauthorizedAccessException)
             {
                 await tx.RollbackAsync(CancellationToken.None);
-                if (depot.Chemin is not null && Directory.Exists(depot.Chemin)) Directory.Delete(depot.Chemin, true);
+                depot.Annuler();
                 demande = null;   // :483 : les infos de la demande ne vont pas dans la reference
                 (etat, erreur) = (EtatsFluxEntrant.ErreurIntegration, $"Erreur d'intégration du flux entrant d'id {f.Id} sur le greffe {f.CodeGreffe} : {e.Message}");
                 erreurs.Add("FluxGeneriqueDca.IntegrerRig : " + erreur);
@@ -296,18 +308,16 @@ public static class DematComptesAnnuels
     }
 
     /// <summary>Le dossier du depot : DossierRCS.GetDossierRCSLastByNumSiren(siren, greffe, false, true) (_Dossier\DossierRCS.cs:415-421).</summary>
-    private sealed record DossierDuDepot(int Id, string NumeroGestion, string Designation);
+    internal sealed record DossierDuDepot(int Id, string NumeroGestion, string Designation);
 
-    private static async Task<DossierDuDepot?> DossierAsync(GesteEnCours geste, string? siren, CancellationToken ct)
+    internal static async Task<DossierDuDepot?> DossierAsync(GesteEnCours geste, string? siren, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(siren)) return null;
-        var avecPm = await TableAsync(geste, "v2.INSCRIT_PM", ct);
-        await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) s.Id, s.NumeroGestion, {(avecPm ? "(SELECT TOP (1) p.INSPM_DENOMINATION_USAGE FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM)" : "NULL")} AS Pm,
-                   {(avecPm ? "CASE WHEN EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id) THEN 1 ELSE 0 END" : "0")} AS EstPm,
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) s.Id, s.NumeroGestion, pm.Denomination AS Pm, CASE WHEN pm.IdDossier IS NULL THEN 0 ELSE 1 END AS EstPm,
                    RTRIM(e.Patronyme) AS Patronyme, RTRIM(e.NomUsage) AS NomUsage, RTRIM(e.Prenom) AS Prenom
-            FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-            WHERE s.Siren = @siren AND s.TypeRcs <> 'AC'
+            FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
+            WHERE s.Genre = 'Rcs' AND s.Siren = @siren AND s.TypeRcs <> 'AC'
             ORDER BY CASE WHEN s.DateRadiation IS NULL THEN 1 ELSE 2 END, s.DateImmatriculation DESC, s.Id DESC
             """, ct, new SqlParameter("@siren", siren));
         if (!await r.ReadAsync(ct)) return null;
@@ -318,12 +328,6 @@ public static class DematComptesAnnuels
             : T("Patronyme").Length > 0 ? string.Join(' ', new[] { T("NomUsage").Length > 0 ? T("NomUsage") : T("Patronyme"), T("Prenom") }.Where(x => x.Length > 0))
             : "";
         return new DossierDuDepot(r.GetInt32(0), T("NumeroGestion"), designation);
-    }
-
-    private static async Task<bool> TableAsync(GesteEnCours geste, string table, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("SELECT CASE WHEN OBJECT_ID(@t, 'U') IS NULL THEN 0 ELSE 1 END", ct, new SqlParameter("@t", table));
-        return await r.ReadAsync(ct) && r.GetInt32(0) == 1;
     }
 
     /// <summary>
@@ -342,11 +346,7 @@ public static class DematComptesAnnuels
         // l'INPI pour le greffe (FDDA 17734) : greffesCarts.total, sinon la somme des paniers moins les 5,45 de l'INPI.
         var (cree, refus) = await CreationV2.CreerDemandeAsync(geste, Processus, CreationV2.EtatQualifiee, ct);
         if (cree is null) throw new InvalidOperationException(refus ?? "la demande n'a pas pu être créée");
-        decimal? montantInpi = dca.E("annualAccount/greffesCarts") is not null
-            ? Convert.ToDecimal(Entier(dca.T("annualAccount/greffesCarts/total")), CultureInfo.InvariantCulture) / 100
-            : dca.E("annualAccount/carts") is { } carts
-                ? Convert.ToDecimal(carts.Elements().Sum(x => Reel(Fils(x, "total"))) - 545, CultureInfo.InvariantCulture) / 100
-                : null;
+        var montantInpi = MontantInpi(dca);
         var agent = await AgentEdiAsync(geste, ct);
         await geste.EcrireAsync("""
             UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = LEFT(@libelle, 70), AFFRE_INPI_MONTANT_TTC = ISNULL(@inpi, AFFRE_INPI_MONTANT_TTC),
@@ -403,7 +403,13 @@ public static class DematComptesAnnuels
 
         // Les pieces (metropole : depot synchrone ; l'asynchrone des greffes delocalises, INPI_PJ_DEPOT, n'est pas repris).
         depot.Chemin = Path.Combine(dossierPieces, f.CodeGreffe, idDemat.ToString("D10", CultureInfo.InvariantCulture));
-        var noms = await DeposerPiecesAsync(geste, f, comptes, catalogue, depot.Chemin, ct);
+        await NommerPiecesAsync(geste, idDemat, await DeposerPiecesAsync(geste, f, comptes, catalogue, depot.Chemin, false, ct), ct);
+        return new DemandeDuFlux(cree.Id, cree.Numero, nom, Processus);
+    }
+
+    // « Mise à jour des noms de fichiers dans la table DEMAT_DCA » (fin de DeposerPiecesDcaInpi) : un nom vide laisse celui d'avant.
+    private static async Task NommerPiecesAsync(GesteEnCours geste, int idDemat, NomsDesPieces noms, CancellationToken ct)
+        =>
         await geste.EcrireAsync("""
             UPDATE v2.DEMAT_DCA SET DMTDCA_NOM_FICHIER = NULLIF(@bilan, ''),
                    DMTDCA_NOM_FICHIER_DECLA_CONFI = ISNULL(NULLIF(@confi, ''), DMTDCA_NOM_FICHIER_DECLA_CONFI),
@@ -415,16 +421,87 @@ public static class DematComptesAnnuels
             """, ct, new SqlParameter("@bilan", noms.Bilan), new SqlParameter("@confi", noms.Confi), new SqlParameter("@resultat", noms.Resultat),
             new SqlParameter("@simplifie", noms.BilanSimplifie), new SqlParameter("@cac", noms.Cac), new SqlParameter("@synthese", noms.Synthese),
             new SqlParameter("@id", idDemat));
-        return new DemandeDuFlux(cree.Id, cree.Numero, nom, Processus);
+
+    // Un depot rejoue apres une coupure (memes octets que la ligne DEMAT_DCA), ou une regularisation deja notee pour ce flux.
+    private static async Task<bool> DejaIntegreAsync(GesteEnCours geste, int idDemat, FluxEntrantAIntegrer f, CancellationToken ct)
+    {
+        await using var r = f.CodeEdi == CodeMaj
+            ? await geste.LireAsync("SELECT 1 FROM v2.DEMAT_MAJFO_DCA WHERE MAJFO_ID_DMTDCA = @d AND MAJFO_ID_FLUENT = @f AND MAJFO_SENS = 'E'", ct,
+                new SqlParameter("@d", idDemat), new SqlParameter("@f", f.Id))
+            : await geste.LireAsync("SELECT 1 FROM v2.DEMAT_DCA WHERE DMTDCA_ID_DMTDCA = @d AND DMTDCA_XMLT = @x", ct, new SqlParameter("@d", idDemat),
+                new SqlParameter("@x", SqlDbType.VarChar, -1) { Value = Encoding.UTF8.GetString(f.Piece(FichierDca)!.Contenu).TrimStart('\uFEFF') });
+        return await r.ReadAsync(ct);
     }
 
-    /// <summary>Le dossier des pieces d'un depot, connu des sa creation : efface si la transaction du greffe est annulee.</summary>
-    private sealed class DossierDepot { public string? Chemin; }
+    /// <summary>La regularisation d'un depot encore ouvert (:461-479) : une ligne DEMAT_MAJFO_DCA, le montant de l'affaire, et les pieces deposees de
+    /// nouveau dans un dossier refait. Le dossier d'avant est garde a cote jusqu'a la validation du greffe : annulee, elle le remet en place.</summary>
+    private static async Task RegulariserAsync(GesteEnCours geste, FluxEntrantAIntegrer f, DcaInpiRecu dca, IReadOnlyList<PieceInpi> catalogue, DematExistante origine,
+        string dossierPieces, DossierDepot depot, CancellationToken ct)
+    {
+        int ordre;
+        string? gestion;
+        await using (var r = await geste.LireAsync("""
+            SELECT (SELECT ISNULL(MAX(m.MAJFO_NUM_ORDRE), 1) + 1 FROM v2.DEMAT_MAJFO_DCA m WHERE m.MAJFO_ID_DMTDCA = d.DMTDCA_ID_DMTDCA AND m.MAJFO_SENS = 'E'), d.DMTDCA_NUM_GESTION
+            FROM v2.DEMAT_DCA d WHERE d.DMTDCA_ID_DMTDCA = @d
+            """, ct, new SqlParameter("@d", origine.Id)))
+        {
+            await r.ReadAsync(ct);
+            (ordre, gestion) = (Convert.ToInt32(r[0], CultureInfo.InvariantCulture), r.IsDBNull(1) ? null : r.GetString(1).TrimEnd());
+        }
+        await geste.InsererAsync("v2.DEMAT_MAJFO_DCA", "MAJFO_ID_MAJFO", new Dictionary<string, object?>
+        {
+            ["MAJFO_ID_DMTDCA"] = origine.Id, ["MAJFO_SENS"] = "E", ["MAJFO_DATE_CREATION"] = geste.Maintenant, ["MAJFO_NUM_ORDRE"] = ordre, ["MAJFO_ID_DMND"] = origine.Demande.Id,
+            ["MAJFO_ID_FLUENT"] = f.Id, ["MAJFO_EMETTEUR"] = "INPI", ["MAJFO_INDICE_TRANS"] = dca.T("annualAccount/id"),
+            ["MAJFO_XML_FONCTIONNEL"] = XmlFonctionnel(dca, f.CodeGreffe, gestion ?? ""), ["MAJFO_XML_PAIEMENT"] = XmlPaiement(dca),
+            ["MAJFO_XML_TECHNIQUE"] = Encoding.UTF8.GetString(f.Piece(FichierDca)!.Contenu).TrimStart('\uFEFF'),
+        }, ct);
+        if (MontantInpi(dca) is { } montant)
+            await geste.EcrireAsync("""
+                UPDATE v2.AFFAIRE SET AFFRE_INPI_MONTANT_TTC = @m WHERE AFFRE_ID_AFFRE = (SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d)
+                """, ct, new SqlParameter("@m", montant), new SqlParameter("@d", origine.Demande.Id));
+        var comptes = dca.E("annualAccount/content/comptesAnnuels") ?? throw new InvalidOperationException("annualAccount.content.comptesAnnuels absent du DCA");
+        depot.Remplacer(Path.Combine(dossierPieces, f.CodeGreffe, origine.Id.ToString("D10", CultureInfo.InvariantCulture)));
+        await geste.EcrireAsync("""
+            UPDATE v2.DEMAT_DCA SET DMTDCA_NOM_FICHIER_DECLA_CONFI = NULL, DMTDCA_NOM_FICHIER_RESULTAT_CONFI = NULL, DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE = NULL
+            WHERE DMTDCA_ID_DMTDCA = @d
+            """, ct, new SqlParameter("@d", origine.Id));
+        await NommerPiecesAsync(geste, origine.Id, await DeposerPiecesAsync(geste, f, comptes, catalogue, depot.Chemin!, true, ct), ct);
+    }
 
-    private sealed record AgentV2(int? IdV2, string Nom);
+    /// <summary>Le montant facture au deposant pour le greffe (FDDA 17734) : greffesCarts.total, sinon les paniers moins les 5,45 de l'INPI.</summary>
+    private static decimal? MontantInpi(DcaInpiRecu dca) => dca.E("annualAccount/greffesCarts") is not null
+        ? Convert.ToDecimal(Entier(dca.T("annualAccount/greffesCarts/total")), CultureInfo.InvariantCulture) / 100
+        : dca.E("annualAccount/carts") is { } carts
+            ? Convert.ToDecimal(carts.Elements().Sum(x => Reel(Fils(x, "total"))) - 545, CultureInfo.InvariantCulture) / 100
+            : null;
+
+    /// <summary>Le dossier des pieces d'un depot, connu des sa creation : efface si la transaction du greffe est annulee, celui d'avant remis.</summary>
+    private sealed class DossierDepot
+    {
+        public string? Chemin;
+        private string? avant;
+
+        public void Remplacer(string chemin)
+        {
+            Chemin = chemin;
+            if (!Directory.Exists(chemin)) return;
+            avant = chemin + ".avant-" + Guid.NewGuid().ToString("N");
+            Directory.Move(chemin, avant);
+        }
+
+        public void Annuler()
+        {
+            if (Chemin is not null && Directory.Exists(Chemin)) Directory.Delete(Chemin, true);
+            if (avant is not null) Directory.Move(avant, Chemin!);
+        }
+
+        public void Valider() { if (avant is not null) Directory.Delete(avant, true); }
+    }
+
+    internal sealed record AgentV2(int? IdV2, string Nom);
 
     /// <summary>AMISERVICE dans les comptes de la base du greffe (soc.Compte repris de UTILISATEUR) ; null s'il n'y est pas (la V2 garde alors l'agent courant).</summary>
-    private static async Task<AgentV2?> AgentEdiAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<AgentV2?> AgentEdiAsync(GesteEnCours geste, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("SELECT TOP (1) IdV2, Nom FROM soc.Compte WHERE CompteWindows = @c ORDER BY Id", ct, new SqlParameter("@c", AgentEdi));
         return await r.ReadAsync(ct) ? new AgentV2(r.IsDBNull(0) ? null : r.GetInt32(0), r.IsDBNull(1) ? AgentEdi : r.GetString(1)) : null;
@@ -444,7 +521,7 @@ public static class DematComptesAnnuels
     /// recu est depose sous « <type>-<nom> » (_DeposerAttachmentsInpi, :1250-1272). Un assemblage sans piece ne depose rien et son nom est vide.
     /// </summary>
     private static async Task<NomsDesPieces> DeposerPiecesAsync(GesteEnCours geste, FluxEntrantAIntegrer f, XElement comptes, IReadOnlyList<PieceInpi> catalogue,
-                                                               string dossier, CancellationToken ct)
+                                                               string dossier, bool maj, CancellationToken ct)
     {
         var types = new List<TypePieceCrefo>();
         await using (var r = await geste.LireAsync("""
@@ -516,12 +593,12 @@ public static class DematComptesAnnuels
                 synthese = Assembler("2-Document de synthèse.pdf", Synthese(types), true);
                 break;
         }
-        // Chaque PDF recu, sous « <type>-<nom> », prefixe de sa conformite s'il a ete remplace ou retire (un premier depot : isMaj faux).
+        // Chaque PDF recu, sous « <type>-<nom> », prefixe de sa conformite s'il a ete remplace ou retire, ou s'il est neuf dans une regularisation.
         foreach (var p in pdf)
         {
             var nom = p.Reference + "-" + p.Nom;
             if (catalogue.FirstOrDefault(a => nom.Contains(a.Id.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)) is { } a
-                && a.Conformite is "REPLACED" or "REMOVED")
+                && (a.Conformite is "REPLACED" or "REMOVED" || maj && a.Conformite == "NEW"))
                 nom = a.Conformite + "-" + nom;
             File.WriteAllBytes(Path.Combine(dossier, nom), p.Contenu);
         }
@@ -605,8 +682,15 @@ public static class DematComptesAnnuels
 
     /// <summary>DMTDCA_XML_PAIEMENT : RenseignerXmlPaiement de la V2 (:784-874) -- toujours une « carte bleue », le payeur etant le declarant.</summary>
     public static string XmlPaiement(DcaInpiRecu dca)
+        // « temporairement, en attendant GreffeCarts, on enleve manuellement le montant INPI de 5.45 ».
+        => XmlPaiement(dca.E("annualAccount/content/declarant"),
+            dca.E("annualAccount/carts") is { } carts ? (carts.Elements().Sum(c => Reel(Fils(c, "total"))) - 545) / 100 : null,
+            dca.T("annualAccount/referenceMandataire"), dca.T("annualAccount/signedDate"));
+
+    /// <summary>Le paiement d'un depot de l'INPI ; le meme code dans la V2 pour les comptes et pour les actes (FluxGeneriqueDas.RenseignerXmlPaiement),
+    /// au montant et a la date pres. Le montant s'ecrit comme double.ToString() sur un poste francais.</summary>
+    internal static string XmlPaiement(XElement? declarant, double? montant, string? reference, string? le)
     {
-        var declarant = dca.E("annualAccount/content/declarant");
         var individu = Sous(declarant, "individu");
         var carte = new TypePaiementCarteBleue { identitePayeur = new TypeIdentitePayeur() };
         static TypeAdresse Adresse(XElement a, XElement? individu) => new()
@@ -629,15 +713,13 @@ public static class DematComptesAnnuels
             }
             if (Sous(individu, "adresseDomicile") is { } a) carte.adressePayeur = Adresse(a, individu);
         }
-        if (dca.E("annualAccount/carts") is { } carts)
-            // « temporairement, en attendant GreffeCarts, on enleve manuellement le montant INPI de 5.45 » ; double.ToString() sur un poste francais.
-            carte.montantPaiement = ((carts.Elements().Sum(c => Reel(Fils(c, "total"))) - 545) / 100).ToString(Fr);
-        carte.referencePaiement = dca.T("annualAccount/referenceMandataire");
-        carte.dateHeurePaiement = Date(dca.T("annualAccount/signedDate"), avecHeure: true) ?? default;
+        if (montant is { } m) carte.montantPaiement = m.ToString(Fr);
+        carte.referencePaiement = reference;
+        carte.dateHeurePaiement = Date(le, avecHeure: true) ?? default;
         return Serialiser(new DmatPaiement { version = "V2014.01", Item = carte });
     }
 
-    private static string? Prenoms(XElement? descriptionPersonne)
+    internal static string? Prenoms(XElement? descriptionPersonne)
         => Sous(descriptionPersonne, "prenoms") is { } p ? string.Join(" ", p.Elements().Select(e => e.Value)) : null;
 
     private static string Serialiser<T>(T objet)

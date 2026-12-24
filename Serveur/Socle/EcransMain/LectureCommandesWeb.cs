@@ -85,7 +85,7 @@ public static class LectureCommandesWeb
                COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') AS Agent, OBJECT_ID('soc.Journal') AS Journal,
                CASE WHEN COL_LENGTH('v2.DEMANDE', 'DMND_ID_DSRCS') IS NOT NULL AND OBJECT_ID('rcs.Dossier') IS NOT NULL
                          AND OBJECT_ID('rcs.Identite') IS NOT NULL THEN 1 END AS Dossier,
-               OBJECT_ID('v2.NON_INSCRIT') AS NonInscrits
+               OBJECT_ID('rcs.NonInscrit') AS NonInscrits
         """;
 
     /// <summary>Le nom du dossier retenu par la demande (DMND_ID_DSRCS, posé par « Valider ») : celui de la recherche du débiteur

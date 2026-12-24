@@ -11,6 +11,7 @@ using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
+using RigV3.Serveur.Socle.Editions;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Supervision;
 
@@ -164,7 +165,7 @@ public static class CommandesInfogreffe
     // ================================================================================================= 2. INTEGRER
 
     /// <summary>Le refus d'une commande : son flux passe en erreur, avec ce texte (SetErreurIntegration).</summary>
-    private sealed class CommandeRefusee(string message) : Exception(message);
+    internal sealed class CommandeRefusee(string message) : Exception(message);
 
     /// <summary>Ce qu'une commande est devenue : sa demande, et si elle attend l'agent (deposee), une image (null) ou rien (servie).</summary>
     private sealed record Issue(int IdDemande, string Numero, bool Deposee, bool DejaRecue = false);
@@ -318,7 +319,7 @@ public static class CommandesInfogreffe
 
     private static async Task<int?> DossierAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE NumeroGestion = @n ORDER BY Id", ct, new SqlParameter("@n", numero));
+        await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE Genre = 'Rcs' AND NumeroGestion = @n ORDER BY Id", ct, new SqlParameter("@n", numero));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }
 
@@ -523,7 +524,7 @@ public static class CommandesInfogreffe
                    + (pays is not ("" or "FRA") ? "|" + libelle.ToUpper(CultureInfo.GetCultureInfo("fr-FR")) : "");
         return await geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS", new Dictionary<string, object?>
         {
-            ["INFDS_ID_TRTED"] = await LotOuvertAsync(geste, ct), ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_NOM_DESTINATAIRE"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(nom, 255)),
+            ["INFDS_ID_TRTED"] = await LotOuvertAsync(geste, await EcritureCommandesWeb.ReglageAsync(geste, "DIFFERE_PROCESSUS_CMD_WEB", ct), ct), ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_NOM_DESTINATAIRE"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(nom, 255)),
             ["INFDS_FORMAT_NON_STRUCTURE"] = false, ["INFDS_BLOC_ADRESSE"] = FluxEntrants.Couper(bloc.Replace("||", "|"), 800), ["INFDS_NOM_VOIE"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(voie, 35)),
             ["INFDS_CODE_POSTAL"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(codePostal, 9)), ["INFDS_LOCALITE_POSTALE"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(ville, 35)),
             ["INFDS_PAYS"] = AdresseCommandeInfogreffe.Vide(pays), ["INFDS_CLIENT"] = false, ["INFDS_LOT_PRET"] = false, ["INFDS_LOT_TRANSMIS"] = false, ["INFDS_TYPE_ADRESSE"] = "P",
@@ -541,23 +542,13 @@ public static class CommandesInfogreffe
     }
 
     /// <summary>FileEdition.GetFileEdition(nom) puis GetTraitementEditionOuverte : le lot ouvert de la file, cree s'il n'y en a pas.</summary>
-    private static async Task<int> LotOuvertAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<int> LotOuvertAsync(GesteEnCours geste, string? nom, CancellationToken ct)
     {
-        var nom = await EcritureCommandesWeb.ReglageAsync(geste, "DIFFERE_PROCESSUS_CMD_WEB", ct);
-        return await EditionsALaDemande.LotOuvertAsync(geste, nom, ct) ?? throw new CommandeRefusee($"la file d'édition des commandes « {nom} » (réglage DIFFERE_PROCESSUS_CMD_WEB) n'existe pas dans ce greffe");
+        return await EditionsALaDemande.LotOuvertAsync(geste, nom, ct)
+            ?? throw new CommandeRefusee($"la file d'édition « {nom} » n'existe pas dans ce greffe (pour les commandes : réglage DIFFERE_PROCESSUS_CMD_WEB)");
     }
 
     // ------------------------------------------------------------------------------------------------ jugements et ordonnances
-
-    /// <summary>La requete du bordereau (REQUETE_SQL de BORDEREAU_RIG) : les documents du meme groupe d'impression et de la meme commande.</summary>
-    private static string RequeteBordereau(string suivi, bool ordonnance)
-        => "select  dmned_libelle_document as 'TYPE',dmned_nombre_exemplaire as 'NB_EXEMPLAIRE',Case dmned_libelle_document  when 'Jugement' then ' numéro ' + dbo.GetParametreEdition (dmned_parametre_generation, 'num_role')   + ' en date du '   + dbo.GetParametreEdition (dmned_parametre_generation, 'date_jugement')"
-           + "  when 'Extrait KBIS' then   'de la société '   + dbo.GetParametreEdition (dmned_parametre_generation, 'denomination_sociale')   + ' - ('   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_gestion')   + ')'"
-           + "  when 'Bilan' then   'de la société '   + dbo.GetParametreEdition (dmned_parametre_generation, 'denomination_sociale')   + ' - ('   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_gestion')   + ') pour l''année'   + dbo.GetParametreEdition (dmned_parametre_generation, 'annee')"
-           + "  when 'Etat de faillite ou de non faillite' then   'de la société '   + dbo.GetParametreEdition (dmned_parametre_generation, 'requis')   + ' - (RCS : '   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_siren')   + ' : '   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_gestion')   + ')'"
-           + "  when 'Etat d''inscription' then   '- (RCS : '   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_siren')   + ')'"
-           + (ordonnance ? " when 'Commande ordonnance JC ou PDT en matière de procédure collective' then   '- (Affaire : '   + dbo.GetParametreEdition (dmned_parametre_generation, 'NUMERO_AFFAIRE')   + ' décision du : ' + dbo.GetParametreEdition (dmned_parametre_generation, 'DATE_DECISION')   + ')'" : "")
-           + "  else null end As PARAM from demande_edition where dmned_num_groupe = #NUMERO_GROUPE# and dbo.getparametreedition (dmned_parametre_generation, 'NUMERO_COMMANDE')='" + suivi.Replace("'", "''") + "'";
 
     /// <summary>EdiTraitementCommandeJugement et EdiTraitementCommandeOrdonnances : la demande close, le bordereau puis le rapport. Les parametres sont ceux
     /// que RIG v2 garde (CorrigeParametre retire ceux qui ont leur colonne), dans son ordre alphabetique.</summary>
@@ -584,7 +575,7 @@ public static class CommandesInfogreffe
         await EditionAsync(1, "BORDEREAU_RIG", ordonnance ? "Bordereau d'ordonnance" : "Bordereau de jugement", false, nom + " ", adresse.Replace("|", "\r\n"),
             ("Adresse", adresse.Split('|')[0]), ("ADRESSE_POSTALE_DESTINATAIRE", adresse.Split('|')[0]), ("CODE_POSTAL_DESTINATAIRE", codePostal), ("DATE_COMMANDE", jour),
             ("LIBELLE_DOCUMENT_COMMANDE", court), ("NOMBRE_LIGNE_SQL", "2"), ("NUMERO_COMMANDE", suivi), ("ORIGINE", "2"), ("REFERENCE_COMMANDE", c.identifiantCommande.referenceCommande!),
-            ("REQUETE_SQL", RequeteBordereau(suivi, ordonnance)), ("TYPE_DE_DOCUMENT", type), ("VILLE_DESTINATAIRE", ville));
+            ("REQUETE_SQL", DocumentsCommande.RequeteBordereau(suivi, ordonnance)), ("TYPE_DE_DOCUMENT", type), ("VILLE_DESTINATAIRE", ville));
         if (ordonnance)
             await EditionAsync(2, "RPT_ORDONNANCE", "Commande ordonnance JC ou PDT en matière de procédure collective", true, nom, adresse,
                 ("Adresse", adresse), ("DATE_COMMANDE", jour), ("DATE_DECISION", MessagesInfogreffe.Jour(o.dateJugement)), ("LIBELLE_DOCUMENT_COMMANDE", court), ("NOM_AFFAIRE", await AffaireAsync(geste, o.numeroAffaire, ct)),

@@ -61,9 +61,9 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
     /// partie. Les memes fragments que LecteurRelancesBeneficiaires.DossierARelancerSql (la requete RSURV les porte aussi).
     /// </summary>
     internal const string ExclusionsIsurv = """
-        EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS pm
-                JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
-                WHERE pm.INSPM_ID_DSRCS = s.Id AND pm.INSPM_SOCI_COTEE = 0 AND fj.TypeBeneficiaire <> 0)
+        EXISTS (SELECT 1 FROM rcs.InscritMoral AS pm
+                JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
+                WHERE pm.IdDossier = s.Id AND pm.EstCotee = 0 AND fj.TypeBeneficiaire <> 0)
                 AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS et
                                 JOIN rcs.Adresse AS ad ON ad.Id = et.ETBLS_ID_ADRBS AND ad.Pays <> 'FRA'
                                 JOIN ref.Pays AS py ON py.Code = ad.Pays AND py.EstCee = 1

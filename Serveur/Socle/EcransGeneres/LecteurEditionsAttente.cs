@@ -221,7 +221,7 @@ internal static class LecteurEditionsAttente
     /// <summary>Le dossier RCS de l'affaire : son numero de gestion ET son SIREN (en-tete, le rattachement) ; relu par l'ecriture des
     /// changements (EcrivainEditionsAttente.cs, lot 2).</summary>
     internal const string RequeteDossier = """
-        SELECT TOP (1) s.Id FROM rcs.Dossier AS s WHERE s.NumeroGestion = @numero AND ISNULL(s.Siren, '') = @siren ORDER BY s.Id
+        SELECT TOP (1) s.Id FROM rcs.Dossier AS s WHERE s.Genre = 'Rcs' AND s.NumeroGestion = @numero AND ISNULL(s.Siren, '') = @siren ORDER BY s.Id
         """;
 
     /// <summary>Les phases en attente, telles que les clauses des requetes les nomment (modifiables puis en cours, tableau de l'en-tete).</summary>

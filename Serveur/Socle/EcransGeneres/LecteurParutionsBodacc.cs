@@ -15,12 +15,12 @@ internal sealed class LecteurParutionsBodacc : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereGestion, CritereParution, CritereJour];
 
     private const string Requete = $"""
-        SELECT TOP (@plafond) b.BDCCR_ID_BDCRC, b.BDCCR_NUM_PARUTION, b.BDCCR_DATE_PUBLICITE, b.BDCCR_NUMERO_ANNONCE, COALESCE(NULLIF(n.NINSC_NUM_NON_INSCRIT, ''), d.NumeroGestion) AS Numero,
-               COALESCE(NULLIF(RTRIM(n.NINSC_DENOMINATION), ''), NULLIF(RTRIM(CONCAT(n.NINSC_PATRONYME, ' ', n.NINSC_PRENOMS)), ''), NULLIF(RTRIM(e.Denomination), ''), RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom))) AS Nom,
+        SELECT TOP (@plafond) b.BDCCR_ID_BDCRC, b.BDCCR_NUM_PARUTION, b.BDCCR_DATE_PUBLICITE, b.BDCCR_NUMERO_ANNONCE, COALESCE(NULLIF(n.Numero, ''), d.NumeroGestion) AS Numero,
+               COALESCE(NULLIF(RTRIM(n.Denomination), ''), NULLIF(RTRIM(CONCAT(n.Patronyme, ' ', n.Prenoms)), ''), NULLIF(RTRIM(e.Denomination), ''), RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom))) AS Nom,
                c.Dernier, COUNT(*) OVER () AS Total
         FROM v2.BODACC AS b
         CROSS APPLY (SELECT TOP (1) x.Id, x.IdDossier, x.IdNonInscrit FROM rcs.Action AS x WHERE x.IdAnnonceBodacc = b.BDCCR_ID_BDCRC ORDER BY x.Id) AS a
-        LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite LEFT JOIN v2.NON_INSCRIT AS n ON n.NINSC_ID_NINSC = a.IdNonInscrit
+        LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit
         OUTER APPLY (SELECT MAX(m.DMND_DATE_CREATION) AS Dernier FROM v2.DEMANDE AS m WHERE m.DMND_ID_ACTRC = a.Id AND m.DMND_CODE_PROSS = 'BODCP' AND m.DMND_ETAT_DEMANDE = 'V') AS c
         WHERE {EditionsALaDemande.EstAEditer} AND /*filtres*/
         ORDER BY CASE WHEN c.Dernier IS NULL THEN 0 ELSE 1 END, b.BDCCR_DATE_PUBLICITE DESC, b.BDCCR_ID_BDCRC DESC
@@ -34,9 +34,9 @@ internal sealed class LecteurParutionsBodacc : IRechercheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("d.NumeroGestion = @t OR n.NINSC_NUM_NON_INSCRIT = @t OR e.Denomination LIKE @c OR e.Patronyme LIKE @c OR n.NINSC_DENOMINATION LIKE @c OR n.NINSC_PATRONYME LIKE @c",
+            f.Ajouter("d.NumeroGestion = @t OR n.Numero = @t OR e.Denomination LIKE @c OR e.Patronyme LIKE @c OR n.Denomination LIKE @c OR n.Patronyme LIKE @c",
                 ("@t", CriteresConsultation.Numero(recherche.Texte)), ("@c", FormeLigne.Contient(recherche.Texte)));
-        if (recherche.Critere(CritereGestion) is { } g) f.Ajouter("d.NumeroGestion = @g OR n.NINSC_NUM_NON_INSCRIT = @g", ("@g", CriteresConsultation.Numero(g)));
+        if (recherche.Critere(CritereGestion) is { } g) f.Ajouter("d.NumeroGestion = @g OR n.Numero = @g", ("@g", CriteresConsultation.Numero(g)));
         if (recherche.Critere(CritereParution) is { } p) f.Ajouter("b.BDCCR_NUM_PARUTION = @p", ("@p", p.Trim()));
         if (recherche.Critere(CritereJour) is { } jour && CreationV2.Date(jour) is { } j) f.Ajouter("b.BDCCR_DATE_PUBLICITE >= @j AND b.BDCCR_DATE_PUBLICITE < DATEADD(day, 1, @j)", ("@j", j));
         return f.Vide ? LireAsync(baseGreffe, aujourdhui, plafond, ct)

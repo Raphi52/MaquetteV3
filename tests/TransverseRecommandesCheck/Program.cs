@@ -292,9 +292,6 @@ authentification.Remove("Data Source");
 // LRAR (lot 7 du plan-9ec7f16d) : ce que la lettre d'un dossier lit et ecrit -- l'inscrit PM ou PP du dossier, son etablissement, et les tables du processus LRAR de
 // RIG v2 aux types de RIG_DEV. Le siege du dossier radie est a l'etranger ; le vivant est une societe (un ancien siege supprime, le nouveau), le cesse une personne physique.
 await Sql("""
-    CREATE TABLE v2.INSCRIT_PM (INSPM_ID_INSPM int NOT NULL PRIMARY KEY, INSPM_ID_DSRCS int NULL, INSPM_DENOMINATION_USAGE varchar(255) NULL);
-    CREATE TABLE v2.INSCRIT_PP (INSPP_ID_INSPP int NOT NULL PRIMARY KEY, INSPP_ID_DSRCS int NULL, INSPP_CIVILITE varchar(7) NULL, INSPP_NOM_USAGE varchar(100) NULL,
-        INSPP_PATRONYME varchar(100) NULL, INSPP_PRENOM_USAGE varchar(100) NULL, INSPP_PRENOMS_ETAT_CIVIL varchar(100) NULL);
     CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL PRIMARY KEY, ETBLS_ID_DSRCS int NULL, ETBLS_ID_ADRBS int NULL, ETBLS_TYPE_ADRESSE varchar(5) NULL, ETBLS_NUM_ORDRE int NULL,
         ETBLS_SUPPRIME bit NULL);
     CREATE TABLE v2.COLLECTION (CLLCT_ID_CLLCT int IDENTITY(55169, 1) NOT NULL PRIMARY KEY, CLLCT_LIBELLE varchar(70) NULL, CLLCT_DATE_CREATION datetime NULL);
@@ -308,8 +305,6 @@ await Sql("""
     CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int IDENTITY(8295670, 1) NOT NULL PRIMARY KEY, LGEDT_ID_DMND int NULL, LGEDT_ID_INFDS int NULL, LGEDT_ID_UTLST int NULL,
         LGEDT_REGLE_DESTINATAIRE varchar(10) NULL, LGEDT_CODE_MODELE_DOC varchar(50) NULL, LGEDT_TRANSMISSION varchar(20) NULL, LGEDT_NUM_ORDRE smallint NULL, LGEDT_NOMBRE smallint NULL,
         LGEDT_ETAT_EDT varchar(1) NULL, LGEDT_ETAT varchar(1) NULL, LGEDT_ETAT_TRS varchar(1) NULL, LGEDT_SCEAU varchar(255) NULL, LGEDT_IMP_BAC varchar(10) NULL);
-    INSERT INTO v2.INSCRIT_PM VALUES (3980501, 3980201, 'VIVANTE BANC'), (3980502, 3980202, 'RADIEE BANC');
-    INSERT INTO v2.INSCRIT_PP VALUES (3980503, 3980203, 'MR', NULL, 'CESSE', 'Mohamed', 'Mohamed Ali');
     INSERT INTO v2.ETABLISSEMENT VALUES (3980601, 3980201, 3980401, 'EPM', 1, 0), (3980602, 3980201, 3980403, 'SPM', 2, 0), (3980603, 3980201, 3980402, 'SPM', 1, 1),
         (3980604, 3980202, 3980404, 'SPM', 1, 0), (3980605, 3980203, 3980403, 'EPP', 1, 0);
     """);
@@ -317,6 +312,8 @@ await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
     SET IDENTITY_INSERT rcs.Adresse ON;
     INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES (3980404, '1', NULL, 'Rue de la Loi', '1000', 'BRUXELLES', 'BEL');
     SET IDENTITY_INSERT rcs.Adresse OFF;
+    INSERT INTO jeu.InscritMoral (IdDossier, IdInscrit, Denomination) VALUES (3980201, 3980501, 'VIVANTE BANC'), (3980202, 3980502, 'RADIEE BANC');
+    INSERT INTO jeu.InscritPhysique (IdDossier, IdInscrit, Civilite, Patronyme, Prenom, Prenoms) VALUES (3980203, 3980503, 'MR', 'CESSE', 'Mohamed', 'Mohamed Ali');
     """));
 
 // L'horloge du serveur : celle de la machine, sauf le temps du controle SED-015 CA05 (HorlogeBanc).

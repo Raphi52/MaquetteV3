@@ -133,7 +133,7 @@ internal static class EditionsALaDemande
 
     internal const string FileBodacc = "BODCP", FileCasier = "CASIER_JUDICIAIRE";
 
-    /// <summary>Une annonce parue : son action, son dossier ou son non-inscrit, et leur nom.</summary>
+    /// <summary>Une annonce parue : son action, son dossier ou son non-inscrit (son numero de RIG v2, celui que DMND_ID_AUTRE garde), et leur nom.</summary>
     internal sealed record Annonce(int Id, int Action, int? Dossier, int? NonInscrit, string Indicatif, string Designation);
 
     /// <summary>Les annonces dont RIG v2 edite le certificat : une vente (« A0107 » ou « A000… »), parue (etat 5, ou 10 pour un confirmatif), rattachee a une action (BodaccEdiEntrant._AvisPublie).</summary>
@@ -142,18 +142,18 @@ internal static class EditionsALaDemande
     internal static async Task<Annonce?> AnnonceAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         int action;
-        int? dossier, nonInscrit;
+        int? dossier, nonInscrit, numero;
         string indicatif;
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) a.Id, a.IdDossier, a.IdNonInscrit, d.NumeroGestion, n.NINSC_NUM_NON_INSCRIT FROM v2.BODACC AS b JOIN rcs.Action AS a ON a.IdAnnonceBodacc = b.BDCCR_ID_BDCRC
-            LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier LEFT JOIN v2.NON_INSCRIT AS n ON n.NINSC_ID_NINSC = a.IdNonInscrit WHERE b.BDCCR_ID_BDCRC = @b AND {EstAEditer} ORDER BY a.Id
+            SELECT TOP (1) a.Id, a.IdDossier, a.IdNonInscrit, d.NumeroGestion, n.Numero, n.Id AS NumeroNonInscrit FROM v2.BODACC AS b JOIN rcs.Action AS a ON a.IdAnnonceBodacc = b.BDCCR_ID_BDCRC
+            LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit WHERE b.BDCCR_ID_BDCRC = @b AND {EstAEditer} ORDER BY a.Id
             """, ct, new SqlParameter("@b", id)))
         {
             if (!await r.ReadAsync(ct)) return null;
-            (action, dossier, nonInscrit) = (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : r.GetInt32(2));
-            indicatif = FormeLigne.Texte(r, nonInscrit is null ? "NumeroGestion" : "NINSC_NUM_NON_INSCRIT").Trim();
+            (action, dossier, nonInscrit, numero) = (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : r.GetInt32(2), r.IsDBNull(5) ? null : r.GetInt32(5));
+            indicatif = FormeLigne.Texte(r, nonInscrit is null ? "NumeroGestion" : "Numero").Trim();
         }
-        return new Annonce(id, action, dossier, nonInscrit, indicatif, await FluxEditionsRcs.DesignationAsync(geste.Base, geste.Transaction, dossier, nonInscrit, ct));
+        return new Annonce(id, action, dossier, numero, indicatif, await FluxEditionsRcs.DesignationAsync(geste.Base, geste.Transaction, dossier, nonInscrit, ct));
     }
 
     /// <summary>BODCP : la lettre d'envoi puis le certificat de l'annonce, a l'adresse de la formalite d'origine.</summary>

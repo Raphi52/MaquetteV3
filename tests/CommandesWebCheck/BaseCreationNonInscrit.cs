@@ -109,16 +109,10 @@ internal static class BancCreationNonInscrit
                 CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
                 CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,
                 CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
-            CREATE TABLE v2.NON_INSCRIT (NINSC_ID_NINSC int IDENTITY(3188301, 1) NOT NULL PRIMARY KEY, NINSC_ID_RPRTR int NULL,
-                NINSC_NUM_SIREN varchar(9) NULL, NINSC_CIVILITE varchar(7) NOT NULL, NINSC_PATRONYME varchar(70) NULL, NINSC_DENOMINATION varchar(max) NULL,
-                NINSC_ETAT_INFO varchar(1) NOT NULL, NINSC_DATE_MAJ datetime NULL, NINSC_NUM_NON_INSCRIT varchar(11) NULL, NINSC_PRINCIPAL bit NOT NULL,
-                NINSC_DATE_RADIATION datetime NULL, NINSC_TYPE_NON_INSCRIT varchar(5) NULL, NINSC_PM bit NOT NULL, NINSC_FORME_JURIDIQUE_UTI varchar(10) NULL,
-                NINSC_INSCRIT_REGISTRE_METIER bit NOT NULL, NINSC_NI_SECONDAIRE bit NOT NULL, NINSC_ID_ADRBS int NULL);
             CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int IDENTITY(3188401, 1) NOT NULL PRIMARY KEY, ETBLS_ID_ADRBS int NULL, ETBLS_ID_NINSC int NULL,
                 ETBLS_ID_DSRCS int NULL, ETBLS_NUM_ORDRE int NOT NULL, ETBLS_TYPE_ADRESSE varchar(10) NULL, ETBLS_ACTIVITE_IDEM bit NOT NULL,
                 ETBLS_ETAT_INFO varchar(1) NOT NULL, ETBLS_COMMERCIAL bit NOT NULL, ETBLS_SUPPRIME bit NOT NULL, ETBLS_1ER_OUVERT_EN_FRANCE bit NOT NULL,
                 ETBLS_AMBULANT bit NOT NULL, ETBLS_ATTENTE_PIECE bit NOT NULL);
-            
             INSERT INTO ref.DateTravail (Code, DateTravail, DateFraicheur, EstAutomatique, EstActif) VALUES ('WINS', '20251230', NULL, 0, 1), ('WRCS', '20240102', NULL, 0, 1);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             -- RGNI (docs\reconstruction\numerotation-series.md, NUM-012 : ALC, 4, « NI », 5) : 262 numeros deja donnes en 2025.
@@ -141,12 +135,9 @@ internal static class BancCreationNonInscrit
             INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
                 (3188503, 3188503, 'B1', '2019B18503', '{SirenDossier}', '20190312', 'C', 0, '20190312', '1', 0, 0, 0, 0, 0);
             SET IDENTITY_INSERT rcs.Dossier OFF;
-            SET IDENTITY_INSERT v2.NON_INSCRIT ON;
-            INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_ID_RPRTR, NINSC_NUM_SIREN, NINSC_CIVILITE, NINSC_DENOMINATION, NINSC_ETAT_INFO,
-                NINSC_NUM_NON_INSCRIT, NINSC_PRINCIPAL, NINSC_PM, NINSC_INSCRIT_REGISTRE_METIER, NINSC_NI_SECONDAIRE) VALUES
-                (3188201, 3188501, '{SirenRepris}', 'PM', 'DEJA NON INSCRITE (MIGRATION)', '1', '2019NI00001', 0, 1, 0, 0),
-                (3188202, 3188501, '{SirenRepris}', 'PM', 'DEJA NON INSCRITE', '1', '2020NI00002', 1, 1, 0, 0);
-            SET IDENTITY_INSERT v2.NON_INSCRIT OFF;
+            INSERT INTO jeu.NonInscrit (Id, IdIdentite, Siren, Civilite, Denomination, Numero, EstPrincipal, EstMorale) VALUES
+                (3188201, 3188501, '{SirenRepris}', 'PM', 'DEJA NON INSCRITE (MIGRATION)', '2019NI00001', 0, 1),
+                (3188202, 3188501, '{SirenRepris}', 'PM', 'DEJA NON INSCRITE', '2020NI00002', 1, 1);
             """);
         var lilas = ("12 RUE DES LILAS", "38000", "GRENOBLE");
         async Task Commande(int id, string? siren, string denomination, (string?, string?, string?)? entreprise)
@@ -185,7 +176,7 @@ internal static class BancCreationNonInscrit
         }
         // Tout ce qu'une creation ecrirait : les fiches, le non-inscrit, l'etablissement, la demande et son affaire, le compteur RGNI.
         Task<string> Ecrit() => Valeur("""
-            SELECT CONCAT((SELECT COUNT(*) FROM rcs.Adresse), '|', (SELECT COUNT(*) FROM rcs.Identite), '|', (SELECT COUNT(*) FROM v2.NON_INSCRIT), '|',
+            SELECT CONCAT((SELECT COUNT(*) FROM rcs.Adresse), '|', (SELECT COUNT(*) FROM rcs.Identite), '|', (SELECT COUNT(*) FROM rcs.NonInscrit), '|',
                           (SELECT COUNT(*) FROM v2.ETABLISSEMENT), '|', (SELECT COUNT(*) FROM v2.DEMANDE), '|', (SELECT COUNT(*) FROM v2.AFFAIRE), '|',
                           (SELECT ISNULL(MAX(Chrono), 0) FROM num.Compteur WHERE Type = 'RGNI'))
             """);
@@ -207,21 +198,20 @@ internal static class BancCreationNonInscrit
         var lu = NonInscritCree.Lire(cree.R.Ids);
         var id = lu?.Id ?? 0;
         var ligneNi = await Valeur($"""
-            SELECT CONCAT(n.NINSC_NUM_NON_INSCRIT, '|', n.NINSC_NUM_SIREN, '|', n.NINSC_CIVILITE, '|', CAST(n.NINSC_PM AS int), '|', n.NINSC_DENOMINATION, '|',
-                          n.NINSC_ETAT_INFO, '|', CAST(n.NINSC_PRINCIPAL AS int), '|', CAST(n.NINSC_INSCRIT_REGISTRE_METIER AS int), '|',
-                          CAST(n.NINSC_NI_SECONDAIRE AS int), '|', CASE WHEN n.NINSC_DATE_MAJ IS NULL THEN 'sans date' ELSE 'date' END, '|',
-                          CASE WHEN n.NINSC_TYPE_NON_INSCRIT IS NULL THEN 'sans type' ELSE n.NINSC_TYPE_NON_INSCRIT END, ' # ',
+            SELECT CONCAT(n.Numero, '|', n.Siren, '|', n.Civilite, '|', CAST(n.EstMorale AS int), '|', n.Denomination, '|',
+                          CAST(n.EstPrincipal AS int), '|', CASE WHEN n.ModifieLe IS NULL THEN 'sans date' ELSE 'date' END, '|',
+                          CASE WHEN n.MotifNonInscrit IS NULL THEN 'sans type' ELSE n.MotifNonInscrit END, ' # ',
                           e.SirenDeclare, '|', e.Civilite, '|', e.Denomination, ' # ',
                           a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', a.Pays, '|', ISNULL(a.NumeroVoie, '(null)'))
-            FROM v2.NON_INSCRIT AS n JOIN rcs.Identite AS e ON e.Id = n.NINSC_ID_RPRTR LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
-            WHERE n.NINSC_ID_NINSC = {id}
+            FROM rcs.NonInscrit AS n JOIN rcs.Identite AS e ON e.Id = n.IdIdentite LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
+            WHERE n.Id = {id}
             """);
         var etablissement = await Valeur($"""
             SELECT STRING_AGG(CONCAT(t.ETBLS_TYPE_ADRESSE, '|', t.ETBLS_NUM_ORDRE, '|', CAST(t.ETBLS_ACTIVITE_IDEM AS int), '|', t.ETBLS_ETAT_INFO, '|',
                           CAST(t.ETBLS_COMMERCIAL AS int), '|', CAST(t.ETBLS_SUPPRIME AS int), '|', CAST(t.ETBLS_1ER_OUVERT_EN_FRANCE AS int), '|',
                           CAST(t.ETBLS_AMBULANT AS int), '|', CAST(t.ETBLS_ATTENTE_PIECE AS int), '|',
                           CASE WHEN t.ETBLS_ID_ADRBS = e.IdAdresse THEN 'adresse de l''entreprise' ELSE 'autre adresse' END), ' / ')
-            FROM v2.ETABLISSEMENT AS t JOIN v2.NON_INSCRIT AS n ON n.NINSC_ID_NINSC = t.ETBLS_ID_NINSC JOIN rcs.Identite AS e ON e.Id = n.NINSC_ID_RPRTR
+            FROM v2.ETABLISSEMENT AS t JOIN rcs.NonInscrit AS n ON n.Id = t.ETBLS_ID_NINSC JOIN rcs.Identite AS e ON e.Id = n.IdIdentite
             WHERE t.ETBLS_ID_NINSC = {id}
             """);
         var demande = await Valeur("""
@@ -231,7 +221,7 @@ internal static class BancCreationNonInscrit
         var journal = await Valeur($"SELECT COUNT(*) FROM soc.Journal WHERE Verbe = 'a cree' AND Objet = 'le non-inscrit 2025NI00263' AND IdObjet = '{id}'");
         Exiger(cree.Statut == HttpStatusCode.OK && cree.R is { Fait: true, Message: "Non-inscrit créé." }
                && lu is { Numero: "2025NI00263", Repris: false, PersonneMoraleSupposee: false } && id > 0
-               && ligneNi == $"2025NI00263|{SirenNeuf}|PM|1|NOUVELLE ENTREPRISE BANC|1|1|0|0|date|sans type # "
+               && ligneNi == $"2025NI00263|{SirenNeuf}|PM|1|NOUVELLE ENTREPRISE BANC|1|date|sans type # "
                              + $"{SirenNeuf}|PM|NOUVELLE ENTREPRISE BANC # 12 RUE DES LILAS|38000|GRENOBLE|FRA|(null)"
                && etablissement == "NQ|1|0|1|0|0|0|0|0|adresse de l'entreprise"
                && demande == $"CNI|V|0|NOUVELLE ENTREPRISE BANC|{IdV2Agent}" && journal == "1",
@@ -279,7 +269,7 @@ internal static class BancCreationNonInscrit
         // --- 6. SANS SIREN : cree, personne morale supposee et dite ; SANS CODE POSTAL : refuse avant toute ecriture, le numero RGNI non consomme.
         var sansSiren = await Creer(3188607);
         var pm = NonInscritCree.Lire(sansSiren.R.Ids);
-        var sirenPm = await Valeur($"SELECT CONCAT(ISNULL(NINSC_NUM_SIREN, '(null)'), '|', CAST(NINSC_PM AS int)) FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = {pm?.Id ?? 0}");
+        var sirenPm = await Valeur($"SELECT CONCAT(ISNULL(Siren, '(null)'), '|', CAST(EstMorale AS int)) FROM rcs.NonInscrit WHERE Id = {pm?.Id ?? 0}");
         avant = await Ecrit();
         var sansCp = await Creer(3188608);
         apres = await Ecrit();
@@ -360,9 +350,9 @@ internal static class BancCreationNonInscrit
             var creee = await Geste("CreerNonInscrit");
             apres = await ecrit();
             var ligne = await valeur("""
-                SELECT CONCAT(NINSC_ID_NINSC, '|', NINSC_NUM_NON_INSCRIT, '|', NINSC_NUM_SIREN, '|', NINSC_DENOMINATION, '|', a.NomVoie, ' ', a.CodePostal, ' ', a.Localite)
-                FROM v2.NON_INSCRIT AS n JOIN rcs.Identite AS e ON e.Id = n.NINSC_ID_RPRTR JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
-                WHERE n.NINSC_NUM_SIREN = '527700009'
+                SELECT CONCAT(n.Id, '|', n.Numero, '|', n.Siren, '|', n.Denomination, '|', a.NomVoie, ' ', a.CodePostal, ' ', a.Localite)
+                FROM rcs.NonInscrit AS n JOIN rcs.Identite AS e ON e.Id = n.IdIdentite JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
+                WHERE n.Siren = '527700009'
                 """);
             var id = ligne.Split('|')[0];
             Exiger(creee.Message is { Severite: "succes", Texte: "Non-inscrit créé. Le non-inscrit créé est la cible du rattachement." }

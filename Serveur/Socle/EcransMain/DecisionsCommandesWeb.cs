@@ -124,9 +124,9 @@ public static class DecisionsCommandesWeb
             dateCommande = c.Date;
             exemplaires = Math.Max(1, c.Nombre);
             var dossier = (await Lire($"""
-                SELECT e.Id,e.SirenDeclare,{(ni ? "d.NINSC_NUM_NON_INSCRIT" : "d.NumeroGestion")},e.Denomination,{(ni ? "NULL,d.NINSC_DATE_RADIATION" : "d.TypeRcs,d.DateRadiation")}
-                FROM {(ni ? "v2.NON_INSCRIT" : "rcs.Dossier")} AS d WITH (HOLDLOCK)
-                JOIN rcs.Identite AS e WITH (HOLDLOCK) ON e.Id={(ni ? "d.NINSC_ID_RPRTR" : "d.IdIdentite")} WHERE {(ni ? "d.NINSC_ID_NINSC" : "d.Id")}=@id
+                SELECT e.Id,e.SirenDeclare,{(ni ? "d.Numero" : "d.NumeroGestion")},e.Denomination,{(ni ? "NULL,d.DateRadiation" : "d.TypeRcs,d.DateRadiation")}
+                FROM {(ni ? "rcs.NonInscrit" : "rcs.Dossier")} AS d WITH (HOLDLOCK)
+                JOIN rcs.Identite AS e WITH (HOLDLOCK) ON e.Id=d.IdIdentite WHERE d.Id=@id
                 """, r => new { Entreprise = r.GetInt32(0), Siren = Texte(r,1), Gestion = Texte(r,2), Nom = Texte(r,3),
                     Type = Texte(r,4), Radiation = Date(r,5) }, ("@id",cible))).SingleOrDefault();
             if (dossier is null) return Refuser(EcritureCommandesWeb.CibleDisparue);
@@ -224,7 +224,7 @@ public static class DecisionsCommandesWeb
                 // DossierX2PlusRecent.cs:56-75, CertificatsFailliteRepository.cs:259-305.
                 var secondaire = await Lire($"""
                     SELECT TOP (1) d.TypeRcs FROM rcs.Dossier AS d WITH (HOLDLOCK)
-                    WHERE {PersonnesRcs.MemePersonne("d.IdIdentite", "@e")} AND d.DateRadiation IS NULL AND LEN(d.TypeRcs)=2
+                    WHERE d.Genre='Rcs' AND {PersonnesRcs.MemePersonne("d.IdIdentite", "@e")} AND d.DateRadiation IS NULL AND LEN(d.TypeRcs)=2
                       AND (RIGHT(d.TypeRcs,1)='1' OR (RIGHT(d.TypeRcs,1)='2' AND d.Id<>@id))
                     ORDER BY d.DateImmatriculation DESC,d.Id DESC
                     """, r => Texte(r,0), ("@e",entreprise), ("@id",ni ? -1 : cible));
@@ -395,7 +395,7 @@ public static class DecisionsCommandesWeb
             var derniere = (await Lire("""
                 SELECT TOP (1) p.PSSGC_DATE_CFE,a.Id,a.IdPassageCfe FROM rcs.Identite AS e WITH (HOLDLOCK)
                 JOIN rcs.Identite AS ie WITH (HOLDLOCK) ON ie.IdPersonne=e.IdPersonne
-                JOIN rcs.Dossier AS d WITH (HOLDLOCK) ON d.IdIdentite=ie.Id
+                JOIN rcs.Dossier AS d WITH (HOLDLOCK) ON d.IdIdentite=ie.Id AND d.Genre='Rcs'
                 JOIN rcs.Action AS a WITH (HOLDLOCK) ON a.IdDossier=d.Id
                 JOIN v2.PASSAGE_CFE AS p WITH (HOLDLOCK) ON p.PSSGC_ID_PSSCF=a.IdPassageCfe
                 WHERE p.PSSGC_DATE_CFE IS NOT NULL AND ((@s<>'' AND e.SirenDeclare=@s) OR (@s='' AND e.Id=@e))
@@ -468,13 +468,13 @@ public static class DecisionsCommandesWeb
                     if (reporter) reserves.Add("Plusieurs projets : reportez le projet choisi avant impression.");
                 }
                 var dates = await Lire(jal ? """
-                    SELECT pm.INSPM_DISSO_JAL_DATE FROM v2.INSCRIT_PM AS pm WITH (HOLDLOCK)
-                    JOIN v2.JOURNAL_ANNONCES AS j WITH (HOLDLOCK) ON j.R_JOURNALANN_VALEUR=pm.INSPM_JOURNAL_ANNONCES
-                    WHERE pm.INSPM_ID_DSRCS=@id AND EXISTS (
+                    SELECT pm.DateAnnonceDissolution AS INSPM_DISSO_JAL_DATE FROM rcs.InscritMoral AS pm WITH (HOLDLOCK)
+                    JOIN v2.JOURNAL_ANNONCES AS j WITH (HOLDLOCK) ON j.R_JOURNALANN_VALEUR=pm.JournalAnnonces
+                    WHERE pm.IdDossier=@id AND EXISTS (
                       SELECT 1 FROM rcs.Action AS a WITH (HOLDLOCK)
                       JOIN rcs.EvenementRegistre AS e WITH (HOLDLOCK) ON e.IdAction=a.Id
                       WHERE a.IdDossier=@id AND UPPER(e.TypeEvenement)='TUPA')
-                    ORDER BY pm.INSPM_DISSO_JAL_DATE
+                    ORDER BY pm.DateAnnonceDissolution
                     """ : """
                     SELECT b.BDCCR_DATE_PUBLICITE FROM rcs.Action AS a WITH (HOLDLOCK)
                     JOIN rcs.EvenementRegistre AS e WITH (HOLDLOCK) ON e.IdAction=a.Id

@@ -29,6 +29,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     nombre et le différé sont ceux que RIG v2 a écrits depuis 2025 (mention : 1 et 1, tout différé ; radiation : extrait immédiat, 2 certificats
 ///     différés), ou ceux des réglages EDIMOFROF_* du greffe quand il les a (créés le 30/06/2026), la clé « _MOF » ou « _ROF » d'abord ;
 ///   - L'ÉVÈNEMENT DE PROCÉDURE (ULT_9GEVPROC.cls) : enregistré, son chrono ajouté à la suite des autres ; la ligne EDI_MOF générée, à la date du jour.
+/// LE PASSAGE AUTOMATIQUE de RIG v2, chaque jour à 16 h : Serveur\Socle\Echanges\MentionsOfficeAutomatiques.cs joue ce geste sur chaque ligne due.
 /// NON REPRIS : la liasse XML du centre de formalités (EMISCFE), comme les autres formalités de la V3 ; les courriels d'erreur à la hotline (le refus est à l'écran).
 /// </summary>
 internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
@@ -45,11 +46,11 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
     /// <summary>Les lignes qu'une mention d'office attend (EdiMofRofPcEdiSortant._MofRofPcAExtraire) ; l'alias est « m ».</summary>
     internal const string AInscrire = "ISNULL(m.EDIMOF_XML_GENERE, 0) = 0 AND ISNULL(m.EDIMOF_EP_SUPPRIME, 0) = 0 AND m.EDIMOF_DATE_EFFET <= @maintenant";
 
-    private sealed record Attente(int Id, string Gestion, string NumeroPc, int IdEvenement, string Code, DateTime Effet, string Type, string Texte,
+    internal sealed record Attente(int Id, string Gestion, string NumeroPc, int IdEvenement, string Code, DateTime Effet, string Type, string Texte,
         DateTime? Jugement, int? Mois);
 
     /// <summary>Une formalité à écrire : son processus, son évènement et sa mention au registre, son texte.</summary>
-    private sealed record AEcrire(string Processus, string Evenement, string Mention, string Texte)
+    internal sealed record AEcrire(string Processus, string Evenement, string Mention, string Texte)
     {
         /// <summary>L'inscription d'une radiation est de type R, même demandée pour un dossier déjà radié (EDI_MOF d'évènement ROIA : 77 sur 77 depuis 2025).</summary>
         public string Type { get; } = Processus == Radiation || Evenement.StartsWith("RO", StringComparison.Ordinal) || Evenement == "RAUTR" ? "R" : "M";
@@ -61,19 +62,7 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
         var ids = geste.Demande.Ids.Select(i => int.TryParse(i, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0).Where(n => n > 0).Distinct().ToArray();
         if (ids.Length == 0) return IssueGeste.Refuser("Cochez au moins une mention à inscrire au registre.");
 
-        var lignes = new List<Attente>();
-        await using (var r = await geste.LireAsync($"""
-            SELECT m.EDIMOF_ID_EDIMOF, m.EDIMOF_NUM_GESTION, m.EDIMOF_NUM_PC, m.EDIMOF_ID_EVEPRO, m.EDIMOF_CODE_EVE_PRO, m.EDIMOF_DATE_EFFET, m.EDIMOF_TYPE_MOF,
-                   m.EDIMOF_TEXTE_MOF, m.EDIMOF_DATE_JUGEMENT, m.EDIMOF_DUREE_MENTION
-            FROM v2.EDI_MOF AS m WITH (UPDLOCK) WHERE m.EDIMOF_ID_EDIMOF IN ({string.Join(", ", ids)}) AND {AInscrire}
-            ORDER BY m.EDIMOF_NUM_GESTION, m.EDIMOF_DATE_EFFET, m.EDIMOF_ID_EDIMOF
-            """, ct, new SqlParameter("@maintenant", geste.Maintenant)))
-            while (await r.ReadAsync(ct))
-                lignes.Add(new Attente(r.GetInt32(0), FormeLigne.Texte(r, "EDIMOF_NUM_GESTION"), FormeLigne.Texte(r, "EDIMOF_NUM_PC"), r.GetInt32(3),
-                    FormeLigne.Texte(r, "EDIMOF_CODE_EVE_PRO"), FormeLigne.DateDe(r, "EDIMOF_DATE_EFFET") ?? geste.Maintenant.Date,
-                    FormeLigne.Texte(r, "EDIMOF_TYPE_MOF"), r.GetString(7), FormeLigne.DateDe(r, "EDIMOF_DATE_JUGEMENT"),
-                    int.TryParse(FormeLigne.Texte(r, "EDIMOF_DUREE_MENTION"), NumberStyles.None, CultureInfo.InvariantCulture, out var mois) && mois > 0 ? mois : null));
-
+        var lignes = await AttentesAsync(geste, ids, ct);
         var erreurs = ids.Except(lignes.Select(l => l.Id)).Select(id => IssueGeste.Ligne(id.ToString(CultureInfo.InvariantCulture),
             "Cette mention n'attend plus : elle est déjà inscrite, son évènement est supprimé, ou sa date d'effet n'est pas arrivée.")).ToList();
         var (traces, faites, ecrites) = (new List<TraceGeste>(), new List<string>(), new List<string>());
@@ -111,11 +100,29 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
         return new IssueGeste.Fait(resume, [.. traces], [.. ecrites]) { Erreurs = [.. erreurs], Avertissement = erreurs.Count > 0 };
     }
 
+    /// <summary>Les lignes <paramref name="ids"/> qui attendent encore, dans l'ordre de RIG v2 : numéro de gestion, date d'effet, identifiant.</summary>
+    internal static async Task<List<Attente>> AttentesAsync(GesteEnCours geste, int[] ids, CancellationToken ct)
+    {
+        var lignes = new List<Attente>();
+        await using (var r = await geste.LireAsync($"""
+            SELECT m.EDIMOF_ID_EDIMOF, m.EDIMOF_NUM_GESTION, m.EDIMOF_NUM_PC, m.EDIMOF_ID_EVEPRO, m.EDIMOF_CODE_EVE_PRO, m.EDIMOF_DATE_EFFET, m.EDIMOF_TYPE_MOF,
+                   m.EDIMOF_TEXTE_MOF, m.EDIMOF_DATE_JUGEMENT, m.EDIMOF_DUREE_MENTION
+            FROM v2.EDI_MOF AS m WITH (UPDLOCK) WHERE m.EDIMOF_ID_EDIMOF IN ({string.Join(", ", ids)}) AND {AInscrire}
+            ORDER BY m.EDIMOF_NUM_GESTION, m.EDIMOF_DATE_EFFET, m.EDIMOF_ID_EDIMOF
+            """, ct, new SqlParameter("@maintenant", geste.Maintenant)))
+            while (await r.ReadAsync(ct))
+                lignes.Add(new Attente(r.GetInt32(0), FormeLigne.Texte(r, "EDIMOF_NUM_GESTION"), FormeLigne.Texte(r, "EDIMOF_NUM_PC"), r.GetInt32(3),
+                    FormeLigne.Texte(r, "EDIMOF_CODE_EVE_PRO"), FormeLigne.DateDe(r, "EDIMOF_DATE_EFFET") ?? geste.Maintenant.Date,
+                    FormeLigne.Texte(r, "EDIMOF_TYPE_MOF"), r.GetString(7), FormeLigne.DateDe(r, "EDIMOF_DATE_JUGEMENT"),
+                    int.TryParse(FormeLigne.Texte(r, "EDIMOF_DUREE_MENTION"), NumberStyles.None, CultureInfo.InvariantCulture, out var mois) && mois > 0 ? mois : null));
+        return lignes;
+    }
+
     /// <summary>Le dossier, l'évènement et la procédure de la ligne (MofRofIntegrationMetier.Integrer, 1, 2 et 2a) ; le motif du refus sinon.</summary>
     private static async Task<(FormaliteOfficeV2.Dossier? Dossier, (string Mof, string Rof)? Evenement, string? Motif)> ControlerAsync(GesteEnCours geste, Attente l, CancellationToken ct)
     {
         int? idDossier = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE NumeroGestion = @g ORDER BY Id", ct, new SqlParameter("@g", l.Gestion)))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE Genre = 'Rcs' AND NumeroGestion = @g ORDER BY Id", ct, new SqlParameter("@g", l.Gestion)))
             if (await r.ReadAsync(ct)) idDossier = r.GetInt32(0);
         if (idDossier is null || await FormaliteOfficeV2.DossierAsync(geste, idDossier.Value, ct) is not { } dossier)
             return (null, null, $"Dossier RCS introuvable pour le numéro de gestion « {l.Gestion} ».");
@@ -146,7 +153,7 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
     }
 
     /// <summary>Les formalités d'une ligne : son type, l'évènement et la mention de son code (ConstruireFichier, _CreerFichierXmlMOF).</summary>
-    private static async Task<List<AEcrire>> FormalitesAsync(GesteEnCours geste, Attente l, bool radie, CancellationToken ct)
+    internal static async Task<List<AEcrire>> FormalitesAsync(GesteEnCours geste, Attente l, bool radie, CancellationToken ct)
     {
         var (evenement, mention) = ("MOPC", "OBSPC");
         await using (var r = await geste.LireAsync("""

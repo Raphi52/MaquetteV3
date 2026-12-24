@@ -436,7 +436,7 @@ try
         var journalAvant = await Journal();
         // Les identifiants du geste portent les dates relatives au jour ({R+0:iso} des délibérés, Blocs.Dates) : le jeu est partagé avec
         // EcransGeneresBaseCheck, qui les lit de la même façon. Sans cela, le pont reçoit « {R+0:iso} » tel quel et refuse la ligne.
-        var gesteJoue = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(i => Blocs.Dates(i, jour)).ToArray() };
+        var gesteJoue = Blocs.AuJour(bloc.Geste!, jour);
         erreursServeur.Derniere = null;
         var r = await EcranGenere.GesteAsync(ClientDe(bloc.Agent), greffe, ecran, d.Titre, gesteJoue);
         // Un 500 se rend avec l'exception du serveur, comme pour les écrans faits main (lot 26 du plan-78e3a1ea : sans elle, l'erreur
@@ -500,7 +500,7 @@ try
 
         var avant = await Lignes(d.Code);
         var journalAvant = await Journal();
-        var gesteJoue = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(i => Blocs.Dates(i, jour)).ToArray() };
+        var gesteJoue = Blocs.AuJour(bloc.Geste!, jour);
         var r = await EcranGenere.GesteAsync(ClientDe(bloc.Agent), greffe, ecran, d.Titre, gesteJoue);
         var journalApres = await Journal();
         var apres = await Lignes(d.Code);
@@ -611,7 +611,7 @@ try
                 }
                 else if (!joues.Contains(j) && bloc is { Resultat: "fait", Geste: { Verifier: false } geste })
                 {
-                    var gesteJoue = geste with { Ids = geste.Ids.Select(i => Blocs.Dates(i, jour)).ToArray() };
+                    var gesteJoue = Blocs.AuJour(geste, jour);
                     var r = await EcranGenere.GesteAsync(ClientDe(bloc.Agent), greffe, ProcedureImmat, d.Titre, gesteJoue);
                     if (!r.Fait) throw new InvalidOperationException($"le bloc {j + 1} du jeu, joué sans être vérifié, est refusé : « {r.Message} »");
                 }

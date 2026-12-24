@@ -82,6 +82,9 @@ IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_EDITION_AVIS_MANDA
 
 -- Pas de colonnes R_CODEAFFAIR_QUALIF_* dans ce jeu : le schema du banc ne les porte pas (le depot ne les reference nulle part). Sans elles,
 -- ContestationsCreancesV2 prend les qualifications par defaut de RIG v2 (K/7, CJC/PS). Un INSERT qui les nomme ferait echouer tout le jeu.
+-- Lot 12 (plan-9ec7f16d, 23/12/2026) : la liste des creances contestees (ListeCreancesContestees.cs), eteinte ici ; Apres/PROC_INTEGCREANCE.gestes l'allume (bloc 15c).
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_EDITION_CONTEST_LISTE_CREANCES_DEBITEUR')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_EDITION_CONTEST_LISTE_CREANCES_DEBITEUR', 'Banc EcransGeneresBase lot 12', '0');
 -- Lot 27 (plan-0b5d53ce, 05/12/2026) : la contestation et le defaut de reponse (ContestationsCreancesV2.cs). Les reglages ETCREA_* de RIG_DEV
 -- (ParametrageCreance.cs:126-153) : KCC7 pour la contestation (nature CEC, acte QRE, evenement du debiteur 2CONCECDEB, evenements de creation
 -- du code affaire 2CONCEC) ; JCCREANR pour le defaut (acte SVP) ; decisions JCCRENRRJT (rejet total) et JCCRENRRJP (rejet partiel), « Ordo. JC
@@ -243,8 +246,8 @@ BEGIN
     VALUES (990201, 990201, NULL, NULL, 'PM', N'DEBITEUR DU BANC SAS', NULL, NULL);
     SET IDENTITY_INSERT rcs.Identite OFF;
 END
-IF NOT EXISTS (SELECT 1 FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = 990201)
-    INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_NUM_NON_INSCRIT, NINSC_ID_RPRTR) VALUES (990201, 'NI990201', 990201);
+IF NOT EXISTS (SELECT 1 FROM rcs.NonInscrit WHERE Id = 990201)
+    INSERT INTO jeu.NonInscrit (Id, Numero, IdIdentite) VALUES (990201, 'NI990201', 990201);
 IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_NINSC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_NINSC int NULL;
 IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_RPRTR') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_RPRTR int NULL;
 EXEC (N'UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_NINSC = 990201, PRCLL_ID_RPRTR = 990201 WHERE PRCLL_NUM_PC = ''L12PC0001''');
@@ -282,10 +285,19 @@ IF NOT EXISTS (SELECT 1 FROM v2.CEP_EDITION WHERE CEPED_ID_CEPED = 2270101)
         (2270103, ''2CONCEC8'', ''I'', ''CONVCRE27'', ''DI'');
 IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''CONVDEB27'')
     INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE) VALUES
-        (''CONVDEB27'', ''Convocation au débiteur (banc)'', ''<PARAMETRES CODE_ENTITE_SOURCE="EVT_PROC" IMPRESSION="1" LIBELLE_DOCUMENT="Convocation au débiteur (banc)" TYPE_GENERATION="FUSION_RIG" />''),
+        (''CONVDEB27'', ''Convocation au débiteur (banc)'', ''<PARAMETRES CODE_ENTITE_SOURCE="EVT_PROC" CODE_MAQUETTE="CONVDEB27" IMPRESSION="1" LIBELLE_DOCUMENT="Convocation au débiteur (banc)" TYPE_GENERATION="FUSION_RIG" />''),
         (''CONVCRE27'', ''Convocation au créancier (banc)'', ''<PARAMETRES CODE_ENTITE_SOURCE="EVT_PROC" IMPRESSION="1" LIBELLE_DOCUMENT="Convocation au créancier (banc)" TYPE_GENERATION="FUSION_RIG" />''),
         (''ORDJC27'', ''Ordonnance JC non-réponse (banc)'', ''<PARAMETRES CODE_ENTITE_SOURCE="DECI_JUDICIAIRE" IMPRESSION="1" LIBELLE_DOCUMENT="Ordonnance JC non-réponse (banc)" TYPE_GENERATION="FUSION_RIG" />'');
 UPDATE v2.TYPE_DECISION SET R_TYPEDECISI_PARAMETRE_EDITION = ''ORDJC27'' WHERE R_TYPEDECISI_VALEUR = ''JCCRENRRJT'';
+');
+-- Lot 12 (plan-9ec7f16d, 23/12/2026) : le parametre d'edition de la liste, comme RIG_DEV (lu le 23/12/2026) ; la convocation du debiteur se reconnait a la maquette d'un parametre
+-- dont le code porte CONV et DEB (EditionCreances.cs:1169-1206).
+IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_CODE_MAQUETTE') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_CODE_MAQUETTE varchar(64) NULL;
+EXEC (N'
+UPDATE v2.PARAMETRE_EDITION SET PRMED_CODE_MAQUETTE = ''CONVDEB27'' WHERE PRMED_CODE = ''CONVDEB27'';
+IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''CCREAN_LST_CONTEST'')
+    INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_CODE_MAQUETTE) VALUES
+        (''CCREAN_LST_CONTEST'', ''Liste des créances contestées'', ''<PARAMETRES LIBELLE_DOCUMENT="Liste des créances contestées" IMPRESSION="1" TYPE_GENERATION="FUSION_ASPOSE" CODE_MAQUETTE="LOT2_CCREAN_LST_CONT" />'', ''LOT2_CCREAN_LST_CONT'');
 ');
 
 -- LOT 27 : le MODE PAR LOT des contestations (EditionCreances.cs:1138-1157) : deux contestations de la PC L12PC0001, sans facture (KCC7), saisies

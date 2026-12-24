@@ -14,7 +14,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 //     qu'une troisieme etape (EdiSortantEnvoyerFichier) envoie par CFT.
 // La V3 : les deux tables vivent dans la base commune (edi.FluxSortant, edi.FichierSortant), ce fichier en tient les
 // ecritures communes a tous les echanges ; chaque echange (AvisRcsBanqueDeFrance.cs...) dit quoi extraire et comment
-// ecrire son fichier. La V3 n'ENVOIE rien : le fichier construit est depose dans le dossier de sortie (Echanges:DossierSortie).
+// ecrire son fichier. Le fichier construit est depose dans le dossier de sortie (Echanges:DossierSortie) ; le remettre au transport du
+// partenaire est TransportFichiers.cs, eteint par defaut.
 // ============================================================
 
 /// <summary>Les etats d'un flux sortant, ceux de la V2 (Edi\DLL\EdiTools\FluxSortant.cs:349, FluxSortantEtat).</summary>
@@ -116,7 +117,7 @@ public static class FluxSortants
         if (greffes.Count == 0) return lus;
         // Le releve est fige avant l'installation de BodaccSource. Surtout pas de jointure
         // interne sur la source : sa disparition sur un flux recent doit faire echouer le lot.
-        var bodacc = AnnoncesBodacc.Familles.Any(f => f.CodeEdi == codeEdi);
+        var bodacc = AnnoncesBodacc.EstUnEnvoi(codeEdi);
         const string controle = """
             , CASE WHEN s.IdFlux IS NOT NULL AND h.IdFlux IS NULL AND s.IdFichier IS NULL AND f.IdFichier IS NULL
                    AND s.CodeEdi = f.CodeEdi AND s.CodeGreffe = f.CodeGreffe AND s.RigId = f.RigId
@@ -197,19 +198,26 @@ public static class FluxSortants
     /// <summary>
     /// Au jour J, la numerotation des fichiers continue celle de la base EDI de la V2 (FICSOR_ID_FICSOR : 13 405 718 dans
     /// EDI_GREFFE_2025 le 19/12/2026) : le prochain fichier porte <paramref name="dernierV2"/> + 1, jamais un numero deja envoye.
-    /// Sans effet si la V3 est deja plus loin.
+    /// Sans effet si la V3 est deja plus loin. <paramref name="dernierFluxV2"/> (FLUSOR_ID_FLUSOR) : de meme pour les flux ; Infogreffe reconnait chaque envoi a ce numero
+    /// (identifiantCentralisation, 181 853 856 le 17/02/2026) et refuserait, ou confondrait, un numero deja vu (lot 26 du plan-9ec7f16d).
     /// </summary>
-    public static async Task ReprendreNumerotationAsync(SqlConnection commune, int dernierV2, CancellationToken ct)
+    public static async Task ReprendreNumerotationAsync(SqlConnection commune, int dernierV2, CancellationToken ct, int dernierFluxV2 = 0)
+    {
+        await ReprendreAsync(commune, "edi.FichierSortant", dernierV2, ct);
+        await ReprendreAsync(commune, "edi.FluxSortant", dernierFluxV2, ct);
+    }
+
+    private static async Task ReprendreAsync(SqlConnection commune, string table, int dernierV2, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(dernierV2);
         // DBCC CHECKIDENT (RESEED, n) : le prochain identifiant est n + 1, sauf sur une table ou aucune ligne n'a jamais ete
         // ecrite (last_value NULL) : c'est alors n lui-meme (learn.microsoft.com, DBCC CHECKIDENT, « Remarks »).
-        await using var cmd = new SqlCommand("""
-            DECLARE @dernier bigint = CONVERT(bigint, (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID(N'edi.FichierSortant')));
-            IF ISNULL(@dernier, 0) < @v2 AND ISNULL((SELECT MAX(Id) FROM edi.FichierSortant), 0) < @v2
+        await using var cmd = new SqlCommand($"""
+            DECLARE @dernier bigint = CONVERT(bigint, (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID(N'{table}')));
+            IF ISNULL(@dernier, 0) < @v2 AND ISNULL((SELECT MAX(Id) FROM {table}), 0) < @v2
             BEGIN
                 DECLARE @graine int = CASE WHEN @dernier IS NULL THEN @v2 + 1 ELSE @v2 END;
-                DBCC CHECKIDENT ('edi.FichierSortant', RESEED, @graine) WITH NO_INFOMSGS;
+                DBCC CHECKIDENT ('{table}', RESEED, @graine) WITH NO_INFOMSGS;
             END
             """, commune);
         cmd.Parameters.Add(new SqlParameter("@v2", SqlDbType.Int) { Value = dernierV2 });

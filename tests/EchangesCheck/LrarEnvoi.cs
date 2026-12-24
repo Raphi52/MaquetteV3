@@ -5,6 +5,7 @@ using RigV3.Base;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RigV3.Contrats.Socle;
+using RigV3.Serveur;
 using RigV3.Serveur.Socle.Echanges;
 using RigV3.Serveur.Socle.Supervision;
 
@@ -20,7 +21,7 @@ internal static class BancEnvoiLrar
             ["Echanges:LrarEnvoi:Greffe"] = greffe
         }).Build();
         var services = new ServiceCollection();
-        services.AddLogging().AddSingleton<IConfiguration>(config);
+        services.AddLogging().AddSingleton<IConfiguration>(config).AddSingleton(new BaseRig(baseTest.Connexion));
         new ModuleEchanges().Inscrire(services, config);
         await using var constructeur = services.BuildServiceProvider();
         var import = constructeur.GetRequiredService<EnvoiLrar>();
@@ -56,7 +57,7 @@ internal static class BancEnvoiLrar
         var inactif = new EnvoiLrar(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             [RetoursLrarLaPoste.CleGreffes] = greffe, [RetoursLrarLaPoste.CleBasePlieuse] = baseTest.Connexion
-        }).Build(), NullLogger<EnvoiLrar>.Instance);
+        }).Build(), new BaseRig(baseTest.Connexion), NullLogger<EnvoiLrar>.Instance);
         exiger((await inactif.ChargesDuesAsync(fiche, date, ct)).Count == 0 && (await inactif.PasserAsync(date, ct)).Recus == 0 && await Aucun(),
             "LRAR : les réglages des retours seuls n'activent jamais l'envoi");
         config[EnvoiLrar.CleBase] = new SqlConnectionStringBuilder(baseTest.Connexion) { InitialCatalog = "COMMUN_RIG" }.ConnectionString;
@@ -317,7 +318,8 @@ internal static class BancEnvoiLrar
             DMNED_DESIGNATION_DESTINATAIRE varchar(300),DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(max),
             DMNED_NUM_LRAR varchar(13),DMNED_CODE_MAQUETTE varchar(100),DMNED_NUM_DOCUMENT_EDITION varchar(40),
             DMNED_IMPRESSION bit,DMNED_NOMBRE_EXEMPLAIRE smallint,DMNED_RECTO_VERSO bit,DMNED_TYPE_PAPIER varchar(20),
-            DMNED_ID_DMNED_REEDITEE int,DMNED_CODE_ENTITE_SOURCE varchar(50),DMNED_VALEUR_ID_SOURCE varchar(100),DMNED_CODE_PROCESSUS varchar(50));
+            DMNED_ID_DMNED_REEDITEE int,DMNED_CODE_ENTITE_SOURCE varchar(50),DMNED_VALEUR_ID_SOURCE varchar(100),DMNED_CODE_PROCESSUS varchar(50),
+            DMNED_TYPE_GENERATION AS CAST('FUSION_RIG' AS varchar(50)));   -- calculee : le jeu insere sans nommer ses colonnes
         CREATE TABLE v2.MAQUETTE(MQTT_CODE_MAQUETTE varchar(100) PRIMARY KEY,MQTT_ENTETE_FORMAT_PLIEUSE bit);
         CREATE TABLE v2.GED_RIG(GDRG_NUM_DOCUMENT varchar(40) PRIMARY KEY,GDRG_FICHIER image,GDRG_FICHIER_PDF image,
             GDRG_NOM_FICHIER varchar(100),GDRG_DATE_FICHIER_PDF datetime,GDRG_DATE_ARCHIVAGE datetime);

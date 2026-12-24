@@ -83,10 +83,10 @@ describe('Raccourcis d\'une lettre sur la page du dossier', () => {
     }
   })
 
-  it('un menu de la barre ouvert joue SA lettre une seule fois, et se referme', () => {
+  it('un menu du ruban ouvert joue SA lettre une seule fois, et se referme', () => {
     const { container, gestes } = rendre()
-    const facturer = [...container.querySelectorAll<HTMLDetailsElement>('.rig-vged__agir > details')]
-      .find((d) => d.querySelector('summary')!.textContent === 'Facturer')!
+    const facturer = [...container.querySelectorAll<HTMLDetailsElement>('.rig-ruban details')]
+      .find((d) => d.querySelector('summary')!.textContent === 'Facturer +1')!
     facturer.open = true
     // Encaissements n'a plus de lettre (04/12/2026) : E, menu ouvert, ne joue rien.
     fireEvent.keyDown(facturer.querySelector('summary')!, { key: 'e' })

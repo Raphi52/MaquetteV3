@@ -143,32 +143,11 @@ internal sealed partial class ExtractionJudiciaire
 
     private static string Mid(string s, int debut, int longueur) => debut - 1 >= s.Length ? "" : s.Substring(debut - 1, Math.Min(longueur, s.Length - debut + 1));
 
-    /// <summary>L'ULT FORMATADR sur plusieurs lignes (gabarit « [PRE_ADRESSE] / [NUM_VOIE] [COMPLEMENT_NO] [TYPE_VOIE] [NOM_VOIE] / [SUITE_ADRESSE] /
-    /// [BOITE_POSTALE] / [CODE_POSTAL] [LOCALITE_POSTALE] [CEDEX] [DIVISION_TERRIT] / [PAYS] ») : les lignes non vides separees par « ;cr;;lf; ».
-    /// <paramref name="espaceApresVoie"/> : « Adresse cartouche » d'un dirigeant, dont le gabarit porte une espace apres le nom de voie.</summary>
+    /// <summary>L'ULT FORMATADR sur plusieurs lignes, separees par « ;cr;;lf; » (<see cref="FluxModelesHtml.AdresseAsync"/>). <paramref name="espaceApresVoie"/> : le gabarit
+    /// « cartouche » d'un dirigeant ou d'une partie de compte d'expertise, qui porte une espace apres le nom de voie.</summary>
     public async Task<string> AdresseLignes(object? idAdresse, bool espaceApresVoie = false)
-    {
-        if (idAdresse is not int id) return "";
-        var a = await Ligne("""
-            SELECT PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, SuiteAdresse, BoitePostale, CodePostal, Localite, Cedex,
-                   DivisionTerritoriale, Pays
-            FROM rcs.Adresse WHERE Id = @id
-            """, ("@id", id));
-        if (a is null) return "";
-        static string Joindre(params string[] p) => string.Join(" ", p.Select(x => x.Trim()).Where(x => x.Length > 0));
-        var pays = T(a, "Pays").Trim();
-        string[] lignes =
-        [
-            Joindre(T(a, "PreAdresse")),
-            Joindre(T(a, "NumeroVoie"), T(a, "ComplementNumero"), await Reference("TYPE_VOIE", "TYPEVOIE", T(a, "TypeVoie")), T(a, "NomVoie")),
-            Joindre(T(a, "SuiteAdresse")),
-            Joindre(T(a, "BoitePostale")),
-            Joindre(T(a, "CodePostal"), T(a, "Localite"), T(a, "Cedex"), T(a, "DivisionTerritoriale")),
-            pays is "" or "FRA" ? "" : await Reference("PAYS", "PAYS", pays),
-        ];
-        if (espaceApresVoie && lignes[1].Length > 0) lignes[1] += " ";
-        return string.Join(";cr;;lf;", lignes.Where(l => l.Length > 0));
-    }
+        => idAdresse is int id ? (await FluxModelesHtml.AdresseAsync(_cn, id, espaceApresVoie ? FluxModelesHtml.AdresseCartouche : FluxModelesHtml.AdresseLignes, _ct))
+            .Replace("\r\n", ";cr;;lf;", StringComparison.Ordinal) : "";
 
     /// <summary>L'ULT FORMATADR sur une ligne (« Adresse Ligne »).</summary>
     public Task<string> AdresseLigne(object? idAdresse) => idAdresse is int id ? FluxModelesHtml.AdresseLigneAsync(_cn, id, _ct) : Task.FromResult("");
@@ -244,7 +223,7 @@ internal sealed partial class ExtractionJudiciaire
     // ------------------------------------------------------------------------------------------------------------- INSTANCE
 
     /// <summary>Etape « Instance » (INS2), operation « Instance » : l'instance de la tete de branche 2J ; rien sans elle.</summary>
-    public async Task InstanceAsync(int? idInstance, bool ecriteSansInstance = false)
+    public async Task InstanceAsync(int? idInstance, bool ecriteSansInstance = false, string? dateAudience = null)
     {
         var etape = Flux.Etape("Instance");
         if (idInstance is not int id)
@@ -252,16 +231,16 @@ internal sealed partial class ExtractionJudiciaire
             // EDIT_EP, EDIT_PC, EDIT_BODAC : l'operation « Instance » (ID_INSTN, chargee par script) est ecrite sans instance ; « Date Decision » y prend alors la
             // derniere date prevue des decisions des instances de la PC (script « Date Decision », branche GetTeteDeBranche("2P")).
             if (ecriteSansInstance)
-                etape.Operation("Instance").Ult("ID_INSTN : ID instance", "").Ult("n° de rôle", "").Ult("Num role", "").Ult("nom courant du dossier", "").Ult("audience future", "")
+                etape.Operation("Instance").Ult("ID_INSTN : ID instance", "").Ult("n° de rôle", "").Ult("Num role", "").Ult("nom courant du dossier", "").Ult("audience future", "").Ult("Dev Edition Contradictoire", "").Ult("Developpe Code Acte Proc", "")
                     .Ult("Date Decision", Tete("2P") is int pc ? FluxModelesHtml.Texte(await Scalaire("""
                         SELECT MAX(d.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS d INNER JOIN v2.INSTANCE AS i ON d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN WHERE i.INSTN_ID_PRCLL = @p
-                        """, ("@p", pc))) : "").Ult("Date Audience", await DateAudienceDeLaPcAsync());
+                        """, ("@p", pc))) : "").Ult("Date Audience", dateAudience ?? await DateAudienceDeLaPcAsync());
             return;
         }
         var i = await Ligne("""
             SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_PREMIERE_AUDIENCE,
                    INSTN_CODE_AFFAIRE, INSTN_TEXTE_ACTE, INSTN_DATE_SAISINE_GREFFE, INSTN_DATE_ACTE, INSTN_DATE_ENROLEMENT, INSTN_NUM_REP_GENERAL, INSTN_ID_AFFRE,
-                   INSTN_ID_INSTN_INSTANCE_PRINCIPA
+                   INSTN_ID_INSTN_INSTANCE_PRINCIPA, INSTN_NOTE_AUDIENCE, INSTN_DATE_DEBUT_CAL
             FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id
             """, ("@id", id));
         if (i is null) return;
@@ -273,6 +252,7 @@ internal sealed partial class ExtractionJudiciaire
           .Ult("date première audience", T(i, "INSTN_PREMIERE_AUDIENCE")).Ult("date saisine tribunal", T(i, "INSTN_DATE_SAISINE_GREFFE"))
           .Ult("date acte introductif", T(i, "INSTN_DATE_ACTE")).Ult("date enrôlement", T(i, "INSTN_DATE_ENROLEMENT")).Ult("n° de répertoire", T(i, "INSTN_NUM_REP_GENERAL"));
         await InstanceCalculeeAsync(op, i);
+        await InstanceRareAsync(op, id, i);
         op.Ult("ModeEnvoi", FluxModelesHtml.Texte(await Scalaire("SELECT R_MODEENVOI_DEVELOPPE_EDIT FROM v2.MODE_ENVOI WHERE R_MODEENVOI_VALEUR = @m",
                                                                   ("@m", ModeEnvoi.Length > 0 ? ModeEnvoi : "LS"))));
 
@@ -311,7 +291,7 @@ internal sealed partial class ExtractionJudiciaire
             LEFT OUTER JOIN pcol.Chambre AS c ON a.Chambre = c.Code
             WHERE a.EstAudience = 1 AND p.IdInstance = @i ORDER BY a.DateAudience, a.Heure
             """, ("@i", id))));
-        op.Ult("Date Audience", await DateAudienceDeLaPcAsync());
+        op.Ult("Date Audience", dateAudience ?? await DateAudienceDeLaPcAsync());
         op.Ult("num PC", FluxModelesHtml.Texte(await Scalaire("""
             SELECT p.PRCLL_NUM_PC FROM v2.INSTANCE AS i INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON i.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL WHERE i.INSTN_ID_INSTN = @i
             """, ("@i", id))));
@@ -523,6 +503,7 @@ internal sealed partial class ExtractionJudiciaire
             .Ult("code eve pro exhaustif edition", await Reference("CODE_EVE_PRO", "CODEEVEPRO", code, "EXHAUSTIF_EDIT"))
             .Ult("date", T(e, "EVNPR_DATE")).Ult("texte", T(e, "EVNPR_TEXTE")).Ult("texte convoc", T(e, "EVNPR_TEXTE_CONVOC"))
             .Ult("avec pièce numérisée", avecPiece).Ult("Auteur", T(e, "EVNPR_AUTEUR")).Ult("nature doc", T(e, "EVNPR_NATURE_DOC_GED"))
+            .Ult("lib nature doc", await LibelleGedAsync("NATURE_DOC", T(e, "EVNPR_NATURE_DOC_GED"))).Ult("lib type deposant", await LibelleGedAsync("DEPOSANT", typeDeposant))
             .Ult("type deposant", typeDeposant).Ult("id deposant GED", idDeposant).Ult("nom deposant", nomDeposant)
             .Ult("code barre", avecPiece == "1" ? "*JUDJ" + T(e, "EVNPR_ID_EVNPR").PadLeft(9, '0') + "*" : "");
     }
@@ -542,7 +523,8 @@ internal sealed partial class ExtractionJudiciaire
         var op = etape.Operation("Infos EP").Ult("2V - evenement_procedure", T(e, "EVNPR_ID_EVNPR")).Ult("Code Eve Pro", T(e, "EVNPR_CODE_EVE_PRO"))
             .Ult("texte de la mention", T(e, "EVNPR_TEXTE_NARRATIF")).Ult("Texte", T(e, "EVNPR_TEXTE")).Ult("Date", T(e, "EVNPR_DATE"))
             .Ult("Date PA", T(e, "EVNPR_DATE_PACT")).Ult("Lib Dev Edition", dev).Ult("MAJ Lib Dev Edition", dev.ToUpper(FluxModelesHtml.Fr))
-            .Ult("nature doc", T(e, "EVNPR_NATURE_DOC_GED")).Ult("type deposant", T(e, "EVNPR_TYPE_DEPOSANT_GED"))
+            .Ult("nature doc", T(e, "EVNPR_NATURE_DOC_GED")).Ult("lib nature doc", await LibelleGedAsync("NATURE_DOC", T(e, "EVNPR_NATURE_DOC_GED"))).Ult("type deposant", T(e, "EVNPR_TYPE_DEPOSANT_GED"))
+            .Ult("lib type deposant", await LibelleGedAsync("DEPOSANT", T(e, "EVNPR_TYPE_DEPOSANT_GED")))
             .Ult("nom deposant", await NomDeposantAsync(T(e, "EVNPR_TYPE_DEPOSANT_GED"), T(e, "EVNPR_ID_DEPOSANT_GED"), T(e, "EVNPR_NOM_DEPOSANT_GED")))
             .Ult("code barre", T(e, "EVNPR_AVEC_PIECE_NUMERISE") == "1" ? "*JUDJ" + T(e, "EVNPR_ID_EVNPR").PadLeft(9, '0') + "*" : "");
         // « Poursuite Activite » : conditionnelle (non ecrite) sans date de poursuite d'activite.
@@ -552,13 +534,24 @@ internal sealed partial class ExtractionJudiciaire
     // ------------------------------------------------------------------------------------------------------------- DECISIONS, CHEFS, APPELS
 
     /// <summary>Etape « décision judiciaire » (DJ2) : la derniere decision de l'instance (NUM_ORDRE decroissant), chargee par script, ecrite meme
-    /// vide ; et « Premiere Decision » (DJ2_1ERDJ) : la premiere decision de l'instance (sequenceur 2J5, une operation au plus).</summary>
-    public async Task DecisionsAsync(int? idInstance)
+    /// vide ; et « Premiere Decision » (DJ2_1ERDJ) : la premiere decision de l'instance (sequenceur 2J5, une operation au plus). Celle-ci n'est une etape que d'EDIT_EPI et
+    /// d'EDIT_DJ : ecrite dans EDIT_INS, elle ajoutait une date a G38DBEexeORDASTR1000 (edition 4447961).</summary>
+    public async Task DecisionsAsync(int? idInstance, bool coutIp = false, bool premiere = false)
     {
         var decisions = idInstance is int id ? await Lignes(ColonnesDecision + " WHERE d.DCJDC_ID_INSTN = @i ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC", ("@i", id)) : [];
-        await PremiereDecisionAsync(decisions);
+        if (premiere) await PremiereDecisionAsync(decisions);
         var derniere = decisions.Count == 0 ? null : decisions[^1];
-        await DecisionAsync(Flux.Etape("décision judiciaire").Operation("décision judiciaire").Ult("EV : charger dernière DJ", T(derniere, "DCJDC_ID_DCJDC")), derniere);
+        var etape = Flux.Etape("décision judiciaire");
+        await DecisionAsync(etape.Operation("décision judiciaire").Ult("EV : charger dernière DJ", T(derniere, "DCJDC_ID_DCJDC")), derniere);
+        if (derniere is null) return;
+        if (coutIp) etape.Dernier.Ult("Cout IP", await CoutIpAsync(derniere));
+        // « voie de recours IP » : l'opposition portee devant un autre greffe (I1408), la premiere ; l'operation n'est pas ecrite sans elle.
+        if (await Ligne("""
+                SELECT TOP 1 r.VRCRS_TYPE_RECOURS, r.VRCRS_JURIDICTION_EXTERIEURE, x.R_JURIDICTIO_NOM_TRIBUNAL FROM v2.VOIE_RECOURS AS r LEFT JOIN v2.JURIDICTION_EXTERIEURE AS x ON x.R_JURIDICTIO_VALEUR = r.VRCRS_JURIDICTION_EXTERIEURE
+                WHERE r.VRCRS_ID_DCJDC = @d AND r.VRCRS_TYPE_RECOURS = 'I1408' ORDER BY r.VRCRS_NUM_ORDRE
+                """, ("@d", derniere["DCJDC_ID_DCJDC"]!)) is { } recours && T(recours, "VRCRS_JURIDICTION_EXTERIEURE").Length > 0)
+            etape.Operation("voie de recours IP").Ult("type recours", T(recours, "VRCRS_TYPE_RECOURS")).Ult("code juridiction extérieure", T(recours, "VRCRS_JURIDICTION_EXTERIEURE"))
+                .Ult("libellé juridiction extérieure", T(recours, "R_JURIDICTIO_NOM_TRIBUNAL"));
     }
 
     /// <summary>« Premiere Decision » seule (EDIT_DJ, dont « décision judiciaire » est la decision de l'edition).</summary>
@@ -608,7 +601,8 @@ internal sealed partial class ExtractionJudiciaire
                 SELECT MAX(a.DateAudience) FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id WHERE p.IdInstance = @i
                 """, ("@i", id));
         }
-        etape.Operation("Infos AA").Ult("2J9 appel_affaire", T(a, "IdAppel"));
+        var (president, greffier) = await CompositionAsync(a?.GetValueOrDefault("IdAppel"));
+        etape.Operation("Infos AA").Ult("2J9 appel_affaire", T(a, "IdAppel")).Ult("Président audience", president).Ult("Greffier audience", greffier);
         var date = a?.GetValueOrDefault("DateAudience") as DateTime?;
         etape.Operation("Infos AC").Ult("2J91 audience_cabinet", T(a, "IdAudience"))
             .Ult("libellé", a is null ? "" : T(a, "EstAudience") == "1" ? "audience" : "cabinet")
@@ -629,7 +623,7 @@ internal sealed partial class ExtractionJudiciaire
             SELECT PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_ID_ADRBS, PRCLL_DATE_OUVERTURE, PRCLL_DATE_SOLUTION, PRCLL_DATE_SAUVEGARDE,
                    PRCLL_CATEGORIE_JURIDIQUE, PRCLL_CODE_SOLUTION, PRCLL_DATE_CESS_PAIEMENT, PRCLL_TYPE_PC, PRCLL_CODE_ACTE_PROCE, PRCLL_REGIME_PC, PRCLL_ID_RPRTR,
                    PRCLL_DATE_CLOTURE, PRCLL_DATE_ACTE, PRCLL_JURIDICTION_EXTERIEURE, PRCLL_ID_PRCLL_PC_JOINTE, PRCLL_NUM_RM, PRCLL_ID_DSRCS, PRCLL_ID_NINSC,
-                   PRCLL_INSCRIT_REGISTRE_METIER, PRCLL_ID_CLIEN, PRCLL_CODE_CLOTURE, PRCLL_CODE_SOLUTION_2, PRCLL_DATE_SOLUTION_2
+                   PRCLL_INSCRIT_REGISTRE_METIER, PRCLL_ID_CLIEN, PRCLL_CODE_CLOTURE, PRCLL_CODE_SOLUTION_2, PRCLL_DATE_SOLUTION_2, PRCLL_ETAT_PC, PRCLL_DATE_RETABL_PROF
             FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id
             """, ("@id", id)) : null;
         if (pc is not null)
@@ -669,7 +663,8 @@ internal sealed partial class ExtractionJudiciaire
                 .Ult("Date Sauvegarde", sauvegarde).Ult("Date Cloture", T(pc, "PRCLL_DATE_CLOTURE")).Ult("Date Acte", T(pc, "PRCLL_DATE_ACTE"))
                 .Ult("Date Cess Paiement", T(pc, "PRCLL_DATE_CESS_PAIEMENT")).Ult("Date Cess Paiement pour FPC", T(pc, "PRCLL_DATE_CESS_PAIEMENT"))
                 .Ult("Lib Categorie Juridique", await Reference("CATEGORIE_JURIDIQUE", "CATEGORIEJ", T(pc, "PRCLL_CATEGORIE_JURIDIQUE")))
-                .Ult("Lib Liquidation Redressement", liquidation)
+                .Ult("Lib Liquidation Redressement", liquidation).Ult("Lib Liquidation RJ Sauv", LiquidationRedressementSauvegarde(sauvegarde, ouverture, codeSolution, T(pc, "PRCLL_CODE_SOLUTION_2")))
+                .Ult("Etat PC", await Reference("ETAT_PC", "ETATPC", T(pc, "PRCLL_ETAT_PC"))).Ult("Num RM", T(pc, "PRCLL_NUM_RM")).Ult("Date Rétablissement professionnel", T(pc, "PRCLL_DATE_RETABL_PROF"))
                 .Ult("Lib Type PC", await Reference("TYPE_PC", "TYPEPC", T(pc, "PRCLL_TYPE_PC")))
                 .Ult("Mode saisine", await Reference("CODE_ACTE_PROCE", "CODEACTEPR", T(pc, "PRCLL_CODE_ACTE_PROCE")))
                 .Ult("Lib Regime", await Reference("REGIME_PC", "REGIMEPC", T(pc, "PRCLL_REGIME_PC")))
@@ -685,6 +680,14 @@ internal sealed partial class ExtractionJudiciaire
         }
         var siren = await EntrepriseAsync(etape.Operation("Entreprise de la PC"), pc?.GetValueOrDefault("PRCLL_ID_RPRTR"));
         await DossierRcsAsync(etape.Operation("Infos Dossier RCS"), pc, siren);
+        await InscritPmAsync(etape, pc?.GetValueOrDefault("PRCLL_ID_DSRCS"));
+    }
+
+    /// <summary>« Lib Liquidation RJ Sauv » : la procedure en toutes lettres ; la solution d'origine compte aussi, a la difference de « Lib Liquidation Redressement ».</summary>
+    private static string LiquidationRedressementSauvegarde(string sauvegarde, string ouverture, string solution, string origine)
+    {
+        static bool Liquide(string code) => code.StartsWith("LIJI", StringComparison.Ordinal) || code.StartsWith("LJ", StringComparison.Ordinal);
+        return Liquide(solution) || Liquide(origine) ? "liquidation judiciaire" : ouverture.Length > 0 ? "redressement judiciaire" : sauvegarde.Length > 0 ? "sauvegarde" : "";
     }
 
     /// <summary>« Infos Dossier RCS » (2PD, ecrite meme vide) : le dossier RCS de la PC (rcs.Dossier, l'ancien DOSSIER_RCS) ; « RCS2 » : le
@@ -711,8 +714,8 @@ internal sealed partial class ExtractionJudiciaire
         if (rm.Length == 0)
         {
             var ni = pc?.GetValueOrDefault(prefixe + "_ID_NINSC") is int idN
-                ? await Ligne("SELECT NINSC_CIVILITE, NINSC_NUM_SIREN FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = @id", ("@id", idN)) : null;
-            var sirenNi = T(ni, "NINSC_NUM_SIREN");
+                ? await Ligne("SELECT Civilite, Siren FROM rcs.NonInscrit WHERE Id = @id", ("@id", idN)) : null;
+            var sirenNi = T(ni, "Siren");
             rm = Siren(sirenNi.Length > 0 ? sirenNi : siren);
         }
         op.Ult("ID_DSRCS : ID dossier RCS", T(dossier, "Id")).Ult("NumGestion", gestion).Ult("n° gestion", gestion.Length > 0 ? "N° de Gestion : " + gestion : "")
@@ -744,7 +747,7 @@ internal sealed partial class ExtractionJudiciaire
         foreach (var e in duRessort) await EtablissementAsync(etape.Operation("Ets suivant dans le ressort"), e);
         foreach (var e in horsRessort)
             etape.Operation("Etablissement suivant hors ressort").Ult("ID_ETBPC : ID Etablissement PC", T(e, "ETBPC_ID_ETBPC"))
-                .Ult("Adresse Ligne", await AdresseLigne(e["ETBPC_ID_ADRBS"])).Ult("Lib code greffe", T(e, "Greffe")).Ult("Num gestion HR", T(e, "ETBPC_NUM_GESTION_HORS_RESSORT"))
+                .Ult("Adresse Ligne", e["ETBPC_ID_ADRBS"] is int adresse ? await FluxModelesHtml.AdresseAsync(_cn, adresse, FluxModelesHtml.AdresseHorsRessort, _ct) : "").Ult("Lib code greffe", T(e, "Greffe")).Ult("Num gestion HR", T(e, "ETBPC_NUM_GESTION_HORS_RESSORT"))
                 .Ult("Ets HR", "RCS " + T(e, "Greffe") + " " + T(e, "ETBPC_NUM_GESTION_HORS_RESSORT"));
     }
 
@@ -761,7 +764,7 @@ internal sealed partial class ExtractionJudiciaire
 
     /// <summary>Etape « Evenements de procedure », « Fin période observation futur » (ecrite une fois) : la fin de periode d'observation non
     /// survenue et non expiree de la PC (EVNPR_CODE_EVE_PRO 1rjfinpo) ; « Bodacc » : sa premiere parution.</summary>
-    public async Task EvenementsPcAsync(int? idPc)
+    public async Task EvenementsPcAsync(int? idPc, bool tous = false)
     {
         var etape = Flux.Etape("Evenements de procedure");
         etape.Operation("Fin période observation futur").Ult("Date Eve", idPc is int id ? FluxModelesHtml.Texte(await Scalaire("""
@@ -783,6 +786,7 @@ internal sealed partial class ExtractionJudiciaire
                                    WHERE e.EVNPR_ID_PRCLL = @p) AS x
             """, ("@p", pc))) : "";
         etape.Operation("Bodacc").Ult("Date parution bodacc", parution).Ult("Date Eve", parution);
+        await EvenementsRaresAsync(etape, idPc, tous);
     }
 
     /// <summary>« Entreprise de la PC » / « Entreprise de la Prevention » : la macro « Gestion Affichage PP-PM » n'ecrit que la designation pour une
@@ -807,7 +811,9 @@ internal sealed partial class ExtractionJudiciaire
         if (idPc is not int id) return;
         await JugesAsync(etape, "juge commissaire titulaire", id, "'JCT', 'JC'", false, false);
         await JugesAsync(etape, "juge commissaire suppleant", id, "'JCS'", false, false);
-        await MandatairesPcAsync(etape, "Administrateur judiciaire", id, "'ADJ'");
+        // Le script « CacherADJsiLIQ » de « liquidateur judiciaire » : le greffe (reglage MPROCESS_EDITION_MASQUER_ADJ_SI_LIQ) tait l'administrateur des qu'un liquidateur est en mission.
+        var liquidateur = await Scalaire("SELECT TOP (1) 1 FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = @p AND GRRPC_FONCTION_PC IN ('LQJ', 'LIQ') AND ISNULL(GRRPC_FIN_MISSION, 0) = 0", ("@p", id)) is not null;
+        if (!liquidateur || await GreffeEditions.ReglageAsync(_cn, "MPROCESS_EDITION_MASQUER_ADJ_SI_LIQ", _ct) != "1") await MandatairesPcAsync(etape, "Administrateur judiciaire", id, "'ADJ'");
         await MandatairesPcAsync(etape, "commissaire a l execution du plan", id, "'CEP'");
         await MandatairesPcAsync(etape, "representant des creanciers", id, "'RDC', 'LQJ', 'MDJ', 'LIQ', 'MJ'");
         await MandatairesPcAsync(etape, "liquidateur judiciaire", id, "'LQJ', 'LIQ'");
@@ -830,7 +836,7 @@ internal sealed partial class ExtractionJudiciaire
             SELECT e.ETJCM_ID_ETJCM, j.JUG_ID_JUG, j.JUG_CIVILITE, j.JUG_NOM, j.JUG_PRENOM, j.JUG_STATUT
             FROM v2.ETRE_JUGE_COMM AS e INNER JOIN v2.JUGE AS j ON j.JUG_ID_JUG = e.ETJCM_ID_JUG
             WHERE e.{colonne} = @p AND e.ETJCM_FONCTION_PC IN ({fonctions}) AND ISNULL(e.ETJCM_FIN_MISSION, 0) = @f
-            ORDER BY e.ETJCM_NUM_ORDRE, e.ETJCM_ID_ETJCM
+            ORDER BY {(dernier ? "" : "e.ETJCM_DATE_DEBUT, ")}e.ETJCM_NUM_ORDRE, e.ETJCM_ID_ETJCM
             """, ("@p", idPc), ("@f", finMission));
         // « Dernier … remplace » : une operation au plus (cardinalite 0..1), la premiere ligne du sequenceur (NUM_ORDRE) -- PC 24602 de RIG_DEV :
         // DEYMONNAZ (NUM_ORDRE 2) et non DENU (3).
@@ -848,7 +854,7 @@ internal sealed partial class ExtractionJudiciaire
                 SELECT g.GRRPC_ID_GRRPC, g.GRRPC_FONCTION_PC, g.GRRPC_CODE_MISSION, m.MNDPC_ID_MNDPC, m.MNDPC_CIVILITE, m.MNDPC_NOM, m.MNDPC_COMPLEMENT_NOM, m.MNDPC_ID_ADRBS
                 FROM v2.GERER_PC AS g INNER JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
                 WHERE g.{colonne} = @p AND g.GRRPC_FONCTION_PC IN ({fonctions}) AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0
-                ORDER BY g.GRRPC_NUM_ORDRE, g.GRRPC_ID_GRRPC
+                ORDER BY g.GRRPC_DATE_DEBUT, g.GRRPC_NUM_ORDRE, g.GRRPC_ID_GRRPC
                 """, ("@p", idPc)))
             etape.Operation(operation).Ult("Id gérer PC", T(m, "GRRPC_ID_GRRPC")).Ult("id mandataire PC", T(m, "MNDPC_ID_MNDPC"))
                 .Ult("fonction PC", await Reference("FONCTION_PC", "FONCTIONPC", T(m, "GRRPC_FONCTION_PC")))
@@ -878,7 +884,8 @@ internal sealed partial class ExtractionJudiciaire
             op.Ult("Civilite", pm ? "" : await Reference("CIVILITE", "CIVILITE", civilite)).Ult("Nom Usage", pm ? "" : T(d, "DRGPC_NOM_USAGE"))
               .Ult("Patronyme", pm ? "" : T(d, "DRGPC_PATRONYME")).Ult("Prenoms", pm ? "" : T(d, "DRGPC_PRENOMS"));
             if (pm || civilite.Length == 0) op.Ult("Denomination", T(d, "DRGPC_DENOMINATION"));
-            op.Ult("Adresse cartouche", await AdresseLignes(d["DRGPC_ID_ADRBS"], espaceApresVoie: true));
+            // Le premier dirigeant ecrit « Adresse cartouche », les suivants « Adresse Cartouche ».
+            op.Ult(T(d, "DRGPC_NUM_ORDRE") == "1" ? "Adresse cartouche" : "Adresse Cartouche", await AdresseLignes(d["DRGPC_ID_ADRBS"], espaceApresVoie: true));
             op.Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", civilite, "ABREGE_EDIT"))
               .Ult("Fonction Dirigeant", await Reference("FONCTION_DIRIGEANT", "FONCTIONDI", T(d, "DRGPC_FONCTION_DIRIGEANT")))
               .Ult("Adresse", await AdresseLigne(d["DRGPC_ID_ADRBS"]));
@@ -895,7 +902,7 @@ internal sealed partial class ExtractionJudiciaire
         var p = idPrevention is int id ? await Ligne("""
             SELECT PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE, PREVE_TYPE_PRV, PREVE_ID_ADRBS, PREVE_ID_RPRTR, PREVE_ID_DSRCS, PREVE_ID_NINSC, PREVE_ID_CLIEN, PREVE_CODE_ACTE_PROCE,
                    PREVE_CATEGORIE_JURIDIQUE, PREVE_CODE_SOLUTION, PREVE_CODE_CLOTURE, PREVE_DATE_ACTE, PREVE_DATE_CESS_PAIEMENT, PREVE_DATE_CREATION, PREVE_DATE_OUVERTURE, PREVE_DATE_SOLUTION,
-                   PREVE_DATE_CLOTURE, PREVE_NUM_RM, PREVE_INSCRIT_REGISTRE_METIER
+                   PREVE_DATE_CLOTURE, PREVE_NUM_RM, PREVE_INSCRIT_REGISTRE_METIER, PREVE_NOMBRE_ETABLISSEMENT
             FROM v2.PREVENTION WHERE PREVE_ID_PREVE = @id
             """, ("@id", id)) : null;
         if (p is not null)
@@ -911,13 +918,14 @@ internal sealed partial class ExtractionJudiciaire
                 .Ult("Lib Code Cloture", await Reference("CODE_CLOTURE", "CODECLOTUR", T(p, "PREVE_CODE_CLOTURE")))
                 .Ult("Lib Type Prevention", await Reference("TYPE_PRV", "TYPEPRV", T(p, "PREVE_TYPE_PRV"))).Ult("Adresse", await AdresseLignes(p["PREVE_ID_ADRBS"]))
                 .Ult("Adresse Ligne", await AdresseLigne(p["PREVE_ID_ADRBS"])).Ult("Lib Code Solution", await Reference("CODE_SOLUTION", "CODESOLUTI", code)).Ult("CodeSolution", code)
-                .Ult("Num RM", T(p, "PREVE_NUM_RM"))
+                .Ult("Num RM", T(p, "PREVE_NUM_RM")).Ult("Nombre etablissements", T(p, "PREVE_NOMBRE_ETABLISSEMENT"))
                 .Ult("Dernière NP", FluxModelesHtml.Texte(await Scalaire("SELECT TOP (1) NTPRC_TEXTE_NOTE FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PREVE = @p ORDER BY NTPRC_NUM_ORDRE DESC", ("@p", p["PREVE_ID_PREVE"]!))))
                 .Ult("Lib Liquidation Redressement", code.StartsWith("LIJI", StringComparison.Ordinal) || code.StartsWith("LJ", StringComparison.Ordinal) ? "liquidation" : "redressement")
                 .Ult("AbregeClient", p["PREVE_ID_CLIEN"] is int client ? FluxModelesHtml.Texte(await Scalaire("SELECT Abrege FROM rec.Client WHERE Id = @c", ("@c", client))) : "");
         }
         var siren = await EntrepriseAsync(etape.Operation("Entreprise de la Prevention"), p?.GetValueOrDefault("PREVE_ID_RPRTR"));
         await DossierRcsAsync(etape.Operation("Infos Dossier RCS"), p, siren, "PREVE");
+        await InscritPmAsync(etape, p?.GetValueOrDefault("PREVE_ID_DSRCS"));
         var organes = Flux.Etape("Organes de la prévention");
         if (p is null) return;
         await JugesAsync(organes, "juge de la prévention", (int)p["PREVE_ID_PREVE"]!, "'JCP'", false, true, "ETJCM_ID_PREVE");

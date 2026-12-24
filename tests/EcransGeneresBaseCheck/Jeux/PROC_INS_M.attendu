@@ -1,0 +1,7 @@
+# « Inscriptions en masse » (PROC_INS_M) : les lots a traiter (A), traites (T) et valides (V), comme la liste de RIG v2 s'ouvre (ListeLots.vb : « facturé » et « émis » decoches) :
+# E9005, facture, n'y est pas ; il se trouve par la recherche (PROC_INS_M.recherches). Ordre d'EdiImChargerLot.sql : la date d'arrivee, le creancier, le numero.
+E9001 · BAILLEUR DU BANC | 02/06/2025 · Plusieurs types · 4 à traiter · 0 acceptée · 0 rejetée | Lots d'inscriptions | AFaire | []
+E9003 · BAILLEUR DU BANC | 03/06/2025 · Crédit bail · 0 à traiter · 1 acceptée · 0 rejetée | Lots d'inscriptions | EnCours | []
+E9004 · BAILLEUR DU BANC | 04/06/2025 · Crédit bail · 0 à traiter · 2 acceptées · 0 rejetée | Lots d'inscriptions | Validee | []
+E9006 · BAILLEUR DU BANC | 06/06/2025 · Crédit bail · 0 à traiter · 0 acceptée · 1 rejetée | Lots d'inscriptions | Validee | []
+E9002 · BAILLEUR DU BANC | {J+400} · Crédit bail · 1 à traiter · 0 acceptée · 0 rejetée | Lots d'inscriptions | AFaire | []

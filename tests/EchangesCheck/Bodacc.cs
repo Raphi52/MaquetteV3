@@ -182,9 +182,15 @@ internal static class BancBodacc
         {
             await g.OpenAsync();
             await cn.OpenAsync();
+            // La copie peut porter un bordereau valide, pas encore transmis (judiciaire 26BB/0314 ; modifications, vu le 24/12/2026) : celui-la doit ressortir, lui seul.
+            // Attendu lu dans la copie V2, famille par famille, avec la selection de la V2.
             foreach (var f in AnnoncesBodacc.Familles)
-                Exiger(!await AnnoncesBodacc.AExtraireAsync(g, cn, f, G1, DateTime.Today, default),
-                    $"{f.PrefixeFichier} : aucun bordereau envoyé de la copie ne ressort");
+            {
+                var types = string.Join(", ", f.TypesBordereau.Select(t => $"'{t}'"));
+                var prets = (await Lignes(copieV2, $"SELECT COUNT(*) FROM BODACC JOIN BORDEREAU ON BRDRC_ID_BRDRC = BDCCR_ID_BRDRC WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BRDRC_TYPE_BODACC IN ({types}) AND BDCCR_ID_BDCRC IN ({ids}){(f.ParBordereau ? "" : " AND BDCCR_ETAT_XML = '1'")}")).Single()[0] is > 0;
+                Exiger(await AnnoncesBodacc.AExtraireAsync(g, cn, f, G1, DateTime.Today, default) == prets,
+                    $"{f.PrefixeFichier} : aucun bordereau envoyé de la copie ne ressort{(prets ? " (seul le bordereau validé et pas encore transmis est pris)" : "")}");
+            }
         }
         foreach (var (b, schema) in new[] { (v2G1, "dbo"), (v2G2, "dbo"), (v3G1, "v2"), (v3G2, "v2") })
             await Sql(b.Connexion, $"""
@@ -465,15 +471,18 @@ internal static class BancBodacc
             xml.Schemas = schemas;
             xml.Validate((_, e) => invalide += e.Message);
             var avis = xml.DocumentElement!["listeAvis"]!.ChildNodes.Count;
+            // Un flux judiciaire porte tout un bordereau : ses avis sont ceux que le bordereau annonce (BRDRC_NOMBRE), pas un par flux.
+            var attendus = !f.ParBordereau ? flux : Convert.ToInt32(await Scalaire(v3G1.Connexion, "SELECT SUM(BRDRC_NOMBRE) FROM v2.BORDEREAU WHERE BRDRC_ID_BRDRC IN (" +
+                string.Join(",", (await Lignes(commune.Connexion, $"SELECT RigId FROM edi.FluxSortant WHERE IdFichier = {id}")).Select(x => x[0])) + ");"), CultureInfo.InvariantCulture);
             var attendu = f.PrefixeFichier + aujourdhui.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + id.ToString(CultureInfo.InvariantCulture)[^4..];
             var ok = nom == attendu + ".XML.zip" && entree.Nom == attendu + ".xml" && invalide == "" && xml.DocumentElement["numeroTransmission"]!.InnerText == id.ToString(CultureInfo.InvariantCulture)
                      && xml.DocumentElement.GetAttribute("noNamespaceSchemaLocation", "http://www.w3.org/2001/XMLSchema-instance") == f.Schema
-                     && avis == flux && avis > 0 && chemin is not null && File.Exists(chemin) && File.ReadAllBytes(chemin).SequenceEqual(contenu);
+                     && avis == attendus && avis > 0 && chemin is not null && File.Exists(chemin) && File.ReadAllBytes(chemin).SequenceEqual(contenu);
             controles.Add($"{nom} : {avis} avis, {flux} flux{(ok ? "" : " (ECHEC" + (invalide == "" ? "" : " : " + invalide) + ")")}");
             if (!ok) controles.Add("ECHEC");
         }
         Exiger(fichiersV3.Count > 0 && !controles.Contains("ECHEC") && Directory.GetFiles(dossierSortie).Length == fichiersV3.Count,
-            $"chaque fichier, sans la V2 : IT<famille><aaaammjj><4 chiffres>.XML.zip, un XML valide par le schema DILA, numero = numero du fichier, un avis par flux, depose tel quel ({string.Join(" ; ", controles)})");
+            $"chaque fichier, sans la V2 : IT<famille><aaaammjj><4 chiffres>.XML.zip, un XML valide par le schema DILA, numero = numero du fichier, un avis par flux (judiciaire : ceux du bordereau), depose tel quel ({string.Join(" ; ", controles)})");
         var familleFichiers = fichiersV3.Select(l => (string)l[1]!).ToHashSet();
         Exiger(familleFichiers.SetEquals([AnnoncesBodacc.A.CodeEdi, AnnoncesBodacc.B.CodeEdi, AnnoncesBodacc.Pcl.CodeEdi, AnnoncesBodacc.C.CodeEdi]),
             $"un fichier par famille : immatriculations, modifications et radiations, procedures collectives, depots des comptes ({string.Join(", ", familleFichiers)})");
@@ -592,7 +601,7 @@ internal static class BancBodacc
                 """))! == 4,
             "surete : quatre retours CFT rattaches au bon fichier, cinq applications uniques, aucune relecture");
         var dateRetour = retourPcl.RecuLe.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
-        var fluxPcl = (int)(await Scalaire(commune.Connexion, $"SELECT Id FROM edi.FluxSortant WHERE IdFichier = {retourPcl.IdFichier};"))!;
+        var fluxPcl = (int)(await Scalaire(commune.Connexion, $"SELECT Id FROM edi.FluxSortant WHERE IdFichier = {retourPcl.IdFichier} AND RigId = 990001;"))!;
         Exiger((int)(await Scalaire(v3G1.Connexion, $"""
             SELECT COUNT(*) FROM v2.BORDEREAU WHERE
               (BRDRC_ID_BRDRC = 990001 AND BRDRC_ETAT_XML = '3' AND BRDRC_ID_TRANSMISSION_XML = {fluxPcl} AND BRDRC_DATE_TRANSMISSION = '{dateRetour}')
@@ -1250,7 +1259,8 @@ internal static class BancBodacc
         const string pc = "SELECT EVNPR_ID_PRCLL FROM EVENEMENT_PROCEDURE JOIN BODACC ON BDCCR_ID_EVNPR=EVNPR_ID_EVNPR WHERE BDCCR_ID_BDCRC=743432";
         const string dossierPc = "SELECT PRCLL_ID_DSRCS FROM PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL IN (" + pc + ")";
         var references = new Dictionary<int, (int, string, string, string)>();
-        await CopierLignes(dev, "dbo.DOSSIER_RCS", v2, "dbo.DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})");
+        await BancBanqueDeFrance.CopierAsync(dev, v2, v3, "DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers} UNION {dossierPc})");
+        await BancBanqueDeFrance.CopierAsync(dev, v2, v3, "INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossierPc})");
         await CopierLignes(dev, "dbo.ACTION_RCS", v2, "dbo.ACTION_RCS", $"ACTRC_ID_BDCRC IN ({rcs})");
         foreach (var (table, filtre) in new Dictionary<string, string>
         {
@@ -1258,7 +1268,6 @@ internal static class BancBodacc
             ["DEPOT_RCS"] = "DPTRC_ID_DPTRC IN (SELECT ACTRC_ID_DPTRC FROM ACTION_RCS WHERE ACTRC_ID_BDCRC=743404)",
             ["EVENEMENT_PROCEDURE"] = $"EVNPR_ID_EVNPR IN (SELECT BDCCR_ID_EVNPR FROM BODACC WHERE BDCCR_ID_BDCRC={pcl})",
             ["PROCEDURE_COLLECTIVE"] = $"PRCLL_ID_PRCLL IN ({pc})",
-            ["INSCRIT_PM"] = $"INSPM_ID_DSRCS IN ({dossierPc})",
             ["ETABLISSEMENT_PC"] = $"ETBPC_ID_PRCLL IN ({pc})"
         })
         {
@@ -1274,13 +1283,6 @@ internal static class BancBodacc
             WHERE ADRBS_ID_ADRBS IN (SELECT BDCRCX_ID_ADRBS_SP FROM BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC IN ({rcs})
                 UNION SELECT ETBPC_ID_ADRBS FROM ETABLISSEMENT_PC WHERE ETBPC_ID_PRCLL IN ({pc}))
             """);
-        foreach (var d in await Lignes(dev, $"SELECT DSSRC_ID_DSRCS,DSSRC_TYPE_RCS,DSSRC_NUM_GESTION,DSSRC_SIREN FROM DOSSIER_RCS WHERE DSSRC_ID_DSRCS IN ({dossiers} UNION {dossierPc})"))
-            await Sql(v3, """
-                SET IDENTITY_INSERT rcs.Dossier ON;
-                INSERT INTO rcs.Dossier (Id, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
-                VALUES (@id,@type,@gestion,@siren,'20210301','C',0,SYSDATETIME(),'1',0,0,0,0,0);
-                SET IDENTITY_INSERT rcs.Dossier OFF;
-                """, ("@id", d[0]), ("@type", d[1]), ("@gestion", d[2]), ("@siren", d[3]));
 
         await using var cn = new SqlConnection(v3);
         await cn.OpenAsync();
@@ -1366,13 +1368,13 @@ internal static class BancBodacc
         public override DateTimeOffset GetUtcNow() => new(DateTime.SpecifyKind(Utc, DateTimeKind.Utc));
     }
 
-    private static List<(string Nom, byte[] Octets)> Entrees(byte[] zip)
+    internal static List<(string Nom, byte[] Octets)> Entrees(byte[] zip)
     {
         using var archive = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read);
         return [.. archive.Entries.Select(e => { using var s = e.Open(); using var ms = new MemoryStream(); s.CopyTo(ms); return (e.FullName, ms.ToArray()); })];
     }
 
-    private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+    internal static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
     private static async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
     {
         await using var cn = new SqlConnection(connexion);
@@ -1382,7 +1384,7 @@ internal static class BancBodacc
         await cmd.ExecuteNonQueryAsync();
     }
 
-    private static async Task<object?> Scalaire(string connexion, string sql)
+    internal static async Task<object?> Scalaire(string connexion, string sql)
     {
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
@@ -1391,7 +1393,7 @@ internal static class BancBodacc
         return v is DBNull ? null : v;
     }
 
-    private static async Task<List<object?[]>> Lignes(string connexion, string sql)
+    internal static async Task<List<object?[]>> Lignes(string connexion, string sql)
     {
         var lues = new List<object?[]>();
         await using var cn = new SqlConnection(connexion);
@@ -1409,7 +1411,7 @@ internal static class BancBodacc
 
     /// <summary>La table <paramref name="table"/> de <paramref name="source"/>, creee dans <paramref name="cible"/> sous le nom
     /// <paramref name="tableCible"/> : memes colonnes, memes types, identite comprise, sans contrainte.</summary>
-    private static async Task CopierStructure(string source, string table, string cible, string tableCible)
+    internal static async Task CopierStructure(string source, string table, string cible, string tableCible)
     {
         var colonnes = await Lignes(source, $"""
             SELECT c.name, t.name, c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity
@@ -1435,9 +1437,9 @@ internal static class BancBodacc
 
     /// <summary>Les lignes de <paramref name="table"/> qui passent <paramref name="filtre"/>, copiees telles quelles (identite comprise) dans
     /// <paramref name="tableCible"/>, sur les colonnes communes.</summary>
-    private static async Task CopierLignes(string source, string table, string cible, string tableCible, string filtre)
+    internal static async Task CopierLignes(string source, string table, string cible, string tableCible, string filtre)
     {
-        async Task<HashSet<string>> Colonnes(string cn, string t) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('{t}')")).Select(l => (string)l[0]!)];
+        async Task<HashSet<string>> Colonnes(string cn, string t) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('{t}') AND is_computed = 0")).Select(l => (string)l[0]!)];   // une colonne calculee (rcs.Dossier.NumeroNonInscrit) ne s'ecrit pas
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
         await CopierSelection(source, cible, tableCible, $"SELECT {string.Join(", ", communes.Select(c => "[" + c + "]"))} FROM {table} WHERE {filtre}");
     }
@@ -1446,7 +1448,7 @@ internal static class BancBodacc
     private static Task CopierNeuveAsync(string source, string cible, CarteTable neuve, string filtre)
         => CopierSelection(source, cible, neuve.Cible, $"SELECT {string.Join(", ", neuve.NomsV3.Select(c => $"[{c.Key}] AS [{c.Value}]"))} FROM dbo.{neuve.V2} WHERE {filtre}");
 
-    private static async Task CopierSelection(string source, string cible, string tableCible, string requete)
+    internal static async Task CopierSelection(string source, string cible, string tableCible, string requete)
     {
         await using var cnSource = new SqlConnection(source);
         await cnSource.OpenAsync();
@@ -1454,7 +1456,7 @@ internal static class BancBodacc
         await using var r = await cmd.ExecuteReaderAsync();
         await using var cnCible = new SqlConnection(cible);
         await cnCible.OpenAsync();
-        using var copie = new SqlBulkCopy(cnCible, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls, null) { DestinationTableName = tableCible, BulkCopyTimeout = 300 };
+        using var copie = new SqlBulkCopy(cnCible, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls | (tableCible.StartsWith("jeu.", StringComparison.Ordinal) ? SqlBulkCopyOptions.FireTriggers : 0), null) { DestinationTableName = tableCible, BulkCopyTimeout = 300 };
         for (var i = 0; i < r.FieldCount; i++) copie.ColumnMappings.Add(i, r.GetName(i));
         await copie.WriteToServerAsync(r);
     }
@@ -1472,9 +1474,9 @@ internal static class BancBodacc
     }
 
 
-    private static async Task<(int Code, string Sortie)> Lancer(string exe, IEnumerable<string> arguments)
+    internal static async Task<(int Code, string Sortie)> Lancer(string exe, IEnumerable<string> arguments, Encoding? encodage = null)
     {
-        var info = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        var info = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, StandardOutputEncoding = encodage };
         foreach (var a in arguments) info.ArgumentList.Add(a);
         using var p = Process.Start(info)!;
         var sortie = p.StandardOutput.ReadToEndAsync();
@@ -1484,19 +1486,19 @@ internal static class BancBodacc
     }
 
     /// <summary>Le temoin tourne sur System.Data.SqlClient (.NET Framework) : une chaine de connexion a l'ancienne.</summary>
-    private static string PourV2(string connexion)
+    internal static string PourV2(string connexion)
     {
         var b = new SqlConnectionStringBuilder(connexion);
         return $"Data Source={b.DataSource};Initial Catalog={b.InitialCatalog};"
              + (b.IntegratedSecurity ? "Integrated Security=True;" : $"User ID={b.UserID};Password={b.Password};") + "Encrypt=True;TrustServerCertificate=True";
     }
 
-    private static string Resume(string sortie)
+    internal static string Resume(string sortie)
     {
         var lignes = sortie.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return string.Join(" / ", lignes.Where(l => l.StartsWith("extraits=", StringComparison.Ordinal) || l.StartsWith("ECHEC", StringComparison.Ordinal)).Take(3));
     }
 
-    private static string Dernieres(string sortie)
+    internal static string Dernieres(string sortie)
         => string.Join(" / ", sortie.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(3));
 }

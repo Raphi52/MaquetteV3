@@ -24,8 +24,8 @@ internal static class FluxDesDossiers
     /// <summary>La longueur maximale de ce que l'ecran envoie (numero de gestion ou SIREN, blancs compris).</summary>
     internal const int LongueurMax = 30;
 
-    private const string ParNumero = "SELECT TOP (1) Id, NumeroGestion FROM rcs.Dossier WHERE NumeroGestion = @cle ORDER BY Id";
-    private const string ParSiren = "SELECT TOP (1) Id, NumeroGestion FROM rcs.Dossier WHERE REPLACE(Siren, ' ', '') = @cle ORDER BY Id DESC";
+    private const string ParNumero = "SELECT TOP (1) Id, NumeroGestion FROM rcs.Dossier WHERE Genre = 'Rcs' AND NumeroGestion = @cle ORDER BY Id";
+    private const string ParSiren = "SELECT TOP (1) Id, NumeroGestion FROM rcs.Dossier WHERE Genre = 'Rcs' AND REPLACE(Siren, ' ', '') = @cle ORDER BY Id DESC";
 
     private static readonly string RequeteFlux = $"""
         SELECT TOP ({Plafond}) m.DMTDCA_ID_DMTDCA, d.DMND_ID_DMND, d.DMND_ETAT_DEMANDE, m.DMTDCA_ORIGINE, m.DMTDCA_DATE_CLOTURE,

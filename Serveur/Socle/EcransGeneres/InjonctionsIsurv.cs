@@ -20,8 +20,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - la decision d'injonction (OPE_DECISION_JUDICIAIRE, Designer :78-117) : « Juge » et « Greffier » (abreges, utilisables en
 ///     saisie) -- a defaut ceux du cabinet, que RIG v2 recopie au choix du cabinet (APPAF_ID_ADNC_AfterChangementValeur,
 ///     ETP_CABINET_DECISION.cs:45-62, :70-86) ; « Date prevue », obligatoire, au plus tot aujourd'hui (ultDateDJ_ChangementValeur,
-///     OPE_DECISION_JUDICIAIRE.cs:36-43). La « Date limite pour deposer » n'est montree que si le reglage DelaiInjonction du groupe
-///     vaut DTLIMIT (DoInitZoneSaisie, :29-33) ; il vaut CLASSI dans RIG_DEV : non offerte.
+///     OPE_DECISION_JUDICIAIRE.cs:36-43) ; « Date limite pour déposer », obligatoire quand le reglage DelaiInjonction du groupe vaut DTLIMIT
+///     (DoInitZoneSaisie, :29-33 ; Designer :116), comme les deux groupes d'injonction de RIG_DEV (Président et Juge commis, lu le 23/12/2026) : a un
+///     mois au moins et six au plus (DoVerifier, :58-65). Un groupe d'un autre reglage ne la montre pas : saisie ici, elle est ignoree.
 ///   Un cabinet a moins d'un mois n'est qu'un avertissement (OPE_CABINET_INJONCTION.cs:24-28) : il est repris dans le message.
 ///
 /// LES REGLAGES : NATURE_DILIGENCE_PARAM de la nature, processus ISURV, sans numero, type CritereMetier (GetParametre(code,
@@ -51,8 +52,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - v2.DECISION_JUDICIAIRE (PrepaDecisionjudiciaire, :368-388 ; l'ecriture d'EcrivainMiseAuPointChambres.CreerDecisionAsync,
 ///     puis ce que l'injonction y pose) : type du reglage, sens general ACCTT / REJTT selon R_TYPEDECISI_ACCEPTE, avec piece
 ///     numerisee, GED du type, date prevue, juge, greffier, ressort / contradictoire / avant dire droit « 0 », archivage « 0 » ;
-///   - v2.EVENEMENT_PROCEDURE : l'evenement du type de decision, survenu a la date prevue, et ceux de creation du code affaire,
-///     survenus du jour (PrepaEveDeProcedureLieALaDecision / ...AuCodeAffaire, :389-404 ; EvenementsProcedureV2.SurvenuAsync, sans futur) ;
+///   - v2.EVENEMENT_PROCEDURE : ceux de creation du code affaire, survenus du jour (PrepaEveDeProcedureLieAuCodeAffaire, :426-431, _Sauve :591-596), puis la
+///     date limite pour deposer, un evenement FUTUR a cette date (AddEvenementProcedureFuturOuExpire, :421-424 ; reglage SURV_CEP_DT_LIMITE_DEPOT, INJLIMITE
+///     sinon). L'evenement du type de decision (DCAINJF) n'est PAS ecrit ici : RIG v2 le fabrique pour ses seuls articles (:419, :539) et ne le sauve pas --
+///     c'est la signature qui l'ecrit (EcrivainOrdonnancesASigner). Mesure dans RIG_DEV le 23/12/2026 : aucun DCAINJF sur les 284 injonctions de mars
+///     2026 pas encore signees, un sur chacune des 3 150 signees ; INJLIMITE sur toutes ;
 ///   - v2.DILIGENCE_RCS_PARAMETRE, v2.RELANCE_RCS, v2.DILIGENCE_RCS : la relance d'injonction sur la diligence (CreerRelanceInjonctionDCA,
 ///     Exercice.cs:350-369 ; CreerRelanceInjonctionDBE, DossierRCS.cs:1821-1838) : parametres de la diligence d'apres les reglages
 ///     (CreateDiligenceRcsParametreInjonction, DiligenceRcsParametre.cs:31-45), relance numero suivant, auteur « 4 », intervenant
@@ -111,7 +115,7 @@ internal static class InjonctionsIsurv
     // Les Parametres des descripteurs PROC_DCA_INJ et PROC_DBE_INJ (Pont/EcransGeneres/Surveiller.cs), au mot pres.
     internal const string ParametreDateCabinet = "Date du cabinet", ParametreCabinet = "Cabinet", ParametreHeure = "Heure d'appel",
                           ParametreClassement = "Type de classement", ParametreJuge = "Juge", ParametreGreffier = "Greffier",
-                          ParametreDatePrevue = "Date prévue", ParametreTypeCabinet = "Type du cabinet à créer";
+                          ParametreDatePrevue = "Date prévue", ParametreDateLimite = "Date limite pour déposer", ParametreTypeCabinet = "Type du cabinet à créer";
 
     /// <summary>« Aucun élément selectionné » : le refus de Verifier sans ligne cochee (PROC_ISURV.cs:221-223), au mot pres.</summary>
     internal const string AucunElement = "Aucun élément selectionné";
@@ -129,7 +133,7 @@ internal static class InjonctionsIsurv
     /// <summary>Ce que l'etape « Cabinet et decision » donne ; <see cref="Creation"/> : le cabinet a creer (IdCabinet 0), cree a la
     /// premiere injonction ecrite (<see cref="CabinetAsync"/>).</summary>
     internal sealed record Saisie(int IdCabinet, string LibelleCabinet, string? Heure, string TypeClassement, int IdJuge, int IdGreffier,
-                                  DateTime DatePrevue, string? Avertissement, CabinetACreer? Creation = null);
+                                  DateTime DatePrevue, DateTime? DateLimite, string? Avertissement, CabinetACreer? Creation = null);
 
     /// <summary>Le cabinet que la recherche des cabinets de RIG v2 cree (ParamCreationAudCab : la saisie de PROC_CABINET -- type, code,
     /// date, heure, juge, greffier ; EcrivainCabinets.cs).</summary>
@@ -187,7 +191,7 @@ internal static class InjonctionsIsurv
             return (null, IssueGeste.Refuser($"Réglage{(manquants.Length > 1 ? "s" : "")} des injonctions {nature} absent{(manquants.Length > 1 ? "s" : "")} de la base du greffe " +
                           $"({string.Join(", ", manquants)}, processus ISURV) : rien n'est enjoint."));
 
-        var (saisie, refusSaisie) = await SaisieAsync(geste, ct);
+        var (saisie, refusSaisie) = await SaisieAsync(geste, nature, ct);
         if (saisie is null) return (null, IssueGeste.Refuser(refusSaisie![0].Message, refusSaisie));   // un message, ses champs en rouge
 
         var code = await CreationV2.CodeAffaireAsync(geste, reglages["CodeAffaire"]!, reglages["ActeSaisine"]!, ct);
@@ -213,7 +217,7 @@ internal static class InjonctionsIsurv
 
     /// <summary>L'etape « Cabinet et decision » (en tete du fichier) : ses controles, aux messages de RIG v2 quand il en a un ; un refus
     /// met en rouge la saisie a corriger (exigence 3 du plan-0b5d53ce : FormeFile.tsx colore le Parametre nomme, IssueGeste.Champ).</summary>
-    private static async Task<(Saisie? Saisie, ChampEnErreur[]? Refus)> SaisieAsync(GesteEnCours geste, CancellationToken ct)
+    private static async Task<(Saisie? Saisie, ChampEnErreur[]? Refus)> SaisieAsync(GesteEnCours geste, string nature, CancellationToken ct)
     {
         string S(string libelle) => geste.Demande.Valeurs.TryGetValue(libelle, out var v) ? v.Trim() : "";
         static (Saisie?, ChampEnErreur[]?) Rouge(string message, params string[] champs) => (null, [.. champs.Select(c => new ChampEnErreur(c, message))]);
@@ -285,8 +289,23 @@ internal static class InjonctionsIsurv
             return Rouge($"« {ParametreDatePrevue} » : date illisible ({S(ParametreDatePrevue)}).", ParametreDatePrevue);
         if (datePrevue < jour) return Rouge("La date de décision doit être supérieur ou égale à la date du jour", ParametreDatePrevue);
 
+        // La date limite pour deposer, quand le groupe de la surveillance la demande.
+        DateTime? dateLimite = null;
+        if (await RelancesRsurv.Scalaire(geste, """
+                SELECT TOP (1) p.Valeur FROM rcs.ReglageDiligence AS p JOIN rcs.NatureDiligence AS n ON n.GroupeDiligence = p.GroupeDiligence
+                WHERE p.Niveau = 'Groupe' AND p.Nom = 'DelaiInjonction' AND n.Code = @n ORDER BY p.Id
+                """, ct, new SqlParameter("@n", nature)) is "DTLIMIT")
+        {
+            if (S(ParametreDateLimite).Length == 0) return Rouge(CreationV2.Obligatoire(ParametreDateLimite), ParametreDateLimite);
+            if (AudiencesV2.Date(S(ParametreDateLimite)) is not { } limite)
+                return Rouge($"« {ParametreDateLimite} » : date illisible ({S(ParametreDateLimite)}).", ParametreDateLimite);
+            if (limite < jour.AddMonths(1) || limite > jour.AddMonths(6))
+                return Rouge("La date limite pour déposer doit être au moins supérieur à 1 mois et inférieur à 6 mois", ParametreDateLimite);
+            dateLimite = limite;
+        }
+
         var avertissement = dateCabinet < jour.AddMonths(1) ? "Attention, vous avez choisit un cabinet à moins de 1 mois de la date du jour" : null;
-        if (idCabinet != 0) return (new Saisie(idCabinet, libelle, heure, classement, juge.Value, greffier.Value, datePrevue, avertissement), null);
+        if (idCabinet != 0) return (new Saisie(idCabinet, libelle, heure, classement, juge.Value, greffier.Value, datePrevue, dateLimite, avertissement), null);
 
         // Le cabinet a creer : les controles de la creation de PROC_CABINET (EcrivainCabinets.cs, en tete), rien n'est ecrit ici.
         bool? codeExige;
@@ -304,7 +323,7 @@ internal static class InjonctionsIsurv
         if (!System.Text.RegularExpressions.Regex.IsMatch(heure, @"^([01]\d|2[0-3]):[0-5]\d$"))
             return Rouge($"« {ParametreHeure} » : une heure HH:MM ({heure}).", ParametreHeure);
         return (new Saisie(0, $"cabinet {typeACreer} du {FormeLigne.Date(dateCabinet)} à {heure} (créé)", heure, classement, juge.Value, greffier.Value,
-                           datePrevue, avertissement, new CabinetACreer(typeACreer!, chambre, dateCabinet, heure, juge.Value, greffier.Value)), null);
+                           datePrevue, dateLimite, avertissement, new CabinetACreer(typeACreer!, chambre, dateCabinet, heure, juge.Value, greffier.Value)), null);
     }
 
     /// <summary>
@@ -362,7 +381,8 @@ internal static class InjonctionsIsurv
     /// Le dossier <paramref name="idDossier"/> en defendeur et son intervenant ; un refus si RIG v2 ne pourrait pas creer l'intervenant
     /// (PrepaParties prend le premier dirigeant par .First(), PROC_ISURV.cs:305 et :327 : sans dirigeant, il s'arrete).
     /// </summary>
-    internal static async Task<(Dossier? Dossier, string? Refus)> DossierAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+    /// <paramref name="avecIntervenant"/> faux : une surveillance du juge commis, dont l'instance n'a pas d'intervenant (PrepaParties, branche JugeCommis).
+    internal static async Task<(Dossier? Dossier, string? Refus)> DossierAsync(GesteEnCours geste, int idDossier, CancellationToken ct, bool avecIntervenant = true)
     {
         Dossier? d = null;
         await using (var r = await geste.LireAsync("""
@@ -389,52 +409,48 @@ internal static class InjonctionsIsurv
         // (inscrit PM, B1 / C1 / D1 : LecteurRelancesComptesAnnuels.ExerciceRechercheSql, LecteurRelancesBeneficiaires), PROC_DCA_INJ.gestes bloc 9.
         if (d.PersonneMorale)
         {
-            var col = await RelancesRsurv.ColonnesAsync(geste, "v2.INSCRIT_PM", ct);
-            string C(string c) => col.Contains(c) ? c : $"CAST(NULL AS varchar(10)) AS {c}";
-            if (col.Contains("INSPM_ID_DSRCS"))
-                await using (var r = await geste.LireAsync($"""
-                    SELECT TOP (1) {C("INSPM_DENOMINATION_USAGE")}, {C("INSPM_FORME_JURIDIQUE_UTI")} FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @id
-                    ORDER BY {(col.Contains("INSPM_ID_INSPM") ? "INSPM_ID_INSPM" : "INSPM_ID_DSRCS")}
-                    """, ct, new SqlParameter("@id", idDossier)))
-                    if (await r.ReadAsync(ct))
-                        d = d with
-                        {
-                            NomPartie = FormeLigne.Texte(r, "INSPM_DENOMINATION_USAGE") is { Length: > 0 } den ? den : null,
-                            FormeJuridique = FormeLigne.Texte(r, "INSPM_FORME_JURIDIQUE_UTI") is { Length: > 0 } f ? f : d.FormeJuridique,
-                        };
+            await using (var r = await geste.LireAsync("SELECT Denomination, FormeJuridique FROM rcs.InscritMoral WHERE IdDossier = @id", ct, new SqlParameter("@id", idDossier)))
+                if (await r.ReadAsync(ct))
+                    d = d with
+                    {
+                        NomPartie = FormeLigne.Texte(r, "Denomination") is { Length: > 0 } den ? den : null,
+                        FormeJuridique = FormeLigne.Texte(r, "FormeJuridique") is { Length: > 0 } f ? f : d.FormeJuridique,
+                    };
             d = d with { NomPartie = await CreationV2.NomAvecFormeJuridiqueAsync(geste, d.NomPartie ?? d.Designation, d.FormeJuridique, majuscule: false, ct) };
         }
         // L'adresse : celle de l'etablissement referent, pour tout dossier (DossierRCS.cs:874-950).
         d = d with { IdAdresse = await DestinataireDossierV2.AdresseReferentAsync(geste, idDossier, ct) };
 
+        if (!avecIntervenant) return (d, null);
         Intervenant? intervenant = null;
+        string? formeDirigeant = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) dg.DRGNT_NUM_SIREN, dg.DRGNT_ID_ADRBS, pp.DRGPP_ID_DRGPP, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PATRONYME,
-                   pp.DRGPP_PRENOM_USAGE, pp.DRGPP_PRENOMS_ETAT_CIVIL, pp.DRGPP_DATE_NAISSANCE, pp.DRGPP_LIEU_NAISSANCE, pp.DRGPP_DEPARTEMENT_NAISS,
-                   pp.DRGPP_ARROND_NAISSANCE, pp.DRGPP_PAYS, pm.DRGPM_DENOMINATION_USAGE, pm.DRGPM_DENOMINATION_STATUT
-            FROM v2.DIRIGEANT AS dg
-            JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = dg.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_REP_LEGAL = 1
-            LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dg.DRGNT_ID_DRGNT
-            LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dg.DRGNT_ID_DRGNT
-            WHERE dg.DRGNT_ID_DSRCS = @id AND dg.DRGNT_SUPPRIME = 0
-            ORDER BY dg.DRGNT_NUM_ORDRE, dg.DRGNT_ID_DRGNT
+            SELECT TOP (1) dg.EstPhysique, dg.Siren, dg.IdAdresse, dg.Civilite, dg.NomUsage, dg.Patronyme, dg.Prenom, dg.Prenoms, dg.DateNaissance, dg.LieuNaissance,
+                   dg.DepartementNaissance, dg.ArrondissementNaissance, dg.PaysNaissance, dg.Denomination, dg.DenominationStatuts, dg.FormeJuridique
+            FROM rcs.DirigeantNomme AS dg JOIN rcs.FonctionDirigeant AS f ON f.Code = dg.Fonction AND f.EstRepresentantLegal = 1
+            WHERE dg.IdDossier = @id AND dg.EstSupprime = 0
+            ORDER BY dg.Ordre, dg.Id
             """, ct, new SqlParameter("@id", idDossier)))
             if (await r.ReadAsync(ct))
             {
                 string? Opt(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } s ? s : null;
-                var pp = r["DRGPP_ID_DRGPP"] is not DBNull;
+                var pp = r["EstPhysique"] is true;
                 // PROC_ISURV._GenererNomIntervenant (RIG v2 du 02/12/2026, PROC_ISURV.cs:317, :346, :377-382 ; Metier.cs:329, :335) : nom d'usage (sinon
                 // patronyme) et TOUS les prenoms d'etat civil (sinon le prenom d'usage) d'une personne physique -- avant le 02/12, le prenom
-                // d'usage d'abord (GenererNomPartie) ; la denomination d'une personne morale (DRGPM_DENOMINATION_USAGE, sinon celle des statuts).
-                var nom = pp ? $"{Opt("DRGPP_NOM_USAGE") ?? Opt("DRGPP_PATRONYME")} {Opt("DRGPP_PRENOMS_ETAT_CIVIL") ?? Opt("DRGPP_PRENOM_USAGE")}".Trim()
-                             : Opt("DRGPM_DENOMINATION_USAGE") ?? Opt("DRGPM_DENOMINATION_STATUT") ?? "";
-                intervenant = new Intervenant(nom, pp ? Opt("DRGPP_CIVILITE") ?? "" : "PM", Opt("DRGNT_NUM_SIREN"),
-                    pp ? FormeLigne.DateDe(r, "DRGPP_DATE_NAISSANCE") : null, pp ? Opt("DRGPP_LIEU_NAISSANCE") : null,
-                    pp ? Opt("DRGPP_DEPARTEMENT_NAISS") : null, pp ? Opt("DRGPP_ARROND_NAISSANCE") : null, pp ? Opt("DRGPP_PAYS") : null,
-                    r["DRGNT_ID_ADRBS"] is DBNull ? null : Convert.ToInt32(r["DRGNT_ID_ADRBS"], CultureInfo.InvariantCulture));
+                // d'usage d'abord (GenererNomPartie) ; la denomination d'une personne morale (celle d'usage, sinon celle des statuts), sa forme juridique plus bas.
+                var nom = pp ? $"{Opt("NomUsage") ?? Opt("Patronyme")} {Opt("Prenoms") ?? Opt("Prenom")}".Trim()
+                             : Opt("Denomination") ?? Opt("DenominationStatuts") ?? "";
+                formeDirigeant = pp ? null : Opt("FormeJuridique");
+                intervenant = new Intervenant(nom, pp ? Opt("Civilite") ?? "" : "PM", Opt("Siren"),
+                    pp ? FormeLigne.DateDe(r, "DateNaissance") : null, pp ? Opt("LieuNaissance") : null,
+                    pp ? Opt("DepartementNaissance") : null, pp ? Opt("ArrondissementNaissance") : null, pp ? Opt("PaysNaissance") : null,
+                    r["IdAdresse"] is int adresse ? adresse : null);
             }
         if (intervenant is null)
             return (null, $"{d.Nom} : aucun dirigeant représentant légal en fonction ; RIG v2 ne peut pas créer l'intervenant de l'injonction (rien n'est enjoint).");
+        // Une personne morale : sa designation AVEC sa forme juridique (« la SAS ECT », Partie.GenererNomPartie(dirigeant, greffe, false)), comme la societe defenderesse. Mesure sur les injonctions tirees au sort, lot 10 du plan-9ec7f16d.
+        if (intervenant.Civilite == "PM")
+            intervenant = intervenant with { Nom = await CreationV2.NomAvecFormeJuridiqueAsync(geste, intervenant.Nom, formeDirigeant, majuscule: false, ct) };
         return (d with { Intervenant = intervenant }, null);
     }
 
@@ -488,24 +504,25 @@ internal static class InjonctionsIsurv
 
         // Les trois parties.
         static string? Couper(string? s, int n) => s is null ? null : s.Length <= n ? s : s[..n];   // Instance.TronquageAuto (PROC_ISURV.cs:579)
-        var parties = new (string Qualif, Dictionary<string, object?> Valeurs)[]
+        var parties = new List<(string Qualif, Dictionary<string, object?> Valeurs)>
         {
             ("D", new() { ["PRT_DESIGNATION"] = demandeur, ["PRT_NOM"] = demandeur, ["PRT_CIVILITE"] = Couper(reglages["CiviliteDemandeur"], 7) }),
             ("F", new()
             {
-                ["PRT_MODE_PRESENTATION"] = "A", ["PRT_DESIGNATION"] = d.Defendeur, ["PRT_NOM"] = d.Defendeur, ["PRT_SIREN"] = d.Siren,
+                ["PRT_DESIGNATION"] = d.Defendeur, ["PRT_NOM"] = d.Defendeur, ["PRT_SIREN"] = d.Siren,
                 ["PRT_CIVILITE"] = Couper(d.Civilite, 7), ["PRT_FORME_JURIDIQUE_UTI"] = d.FormeJuridique, ["PRT_DATE_NAISSANCE"] = d.DateNaissance,
                 ["PRT_ID_DSRCS"] = d.Id, ["PRT_ID_RPRTR"] = d.IdEntreprise, ["PRT_ID_ADRBS"] = d.IdAdresse,
             }),
-            ("I", new()
-            {
-                ["PRT_DESIGNATION"] = d.Intervenant!.Nom, ["PRT_NOM"] = d.Intervenant.Nom, ["PRT_CIVILITE"] = Couper(d.Intervenant.Civilite, 7),
-                ["PRT_SIREN"] = d.Intervenant.Siren, ["PRT_DATE_NAISSANCE"] = d.Intervenant.DateNaissance,
-                ["PRT_LIEU_NAISSANCE"] = Couper(d.Intervenant.Lieu, 50), ["PRT_DEPARTEMENT_NAISS"] = Couper(d.Intervenant.Departement, 3),
-                ["PRT_ARROND_NAISSANCE"] = Couper(d.Intervenant.Arrondissement, 2), ["PRT_PAYS"] = Couper(d.Intervenant.Pays, 3),
-                ["PRT_ID_ADRBS"] = d.Intervenant.IdAdresse,
-            }),
         };
+        if (d.Intervenant is { } intervenant)
+            parties.Add(("I", new()
+            {
+                ["PRT_DESIGNATION"] = intervenant.Nom, ["PRT_NOM"] = intervenant.Nom, ["PRT_CIVILITE"] = Couper(intervenant.Civilite, 7),
+                ["PRT_SIREN"] = intervenant.Siren, ["PRT_DATE_NAISSANCE"] = intervenant.DateNaissance,
+                ["PRT_LIEU_NAISSANCE"] = Couper(intervenant.Lieu, 50), ["PRT_DEPARTEMENT_NAISS"] = Couper(intervenant.Departement, 3),
+                ["PRT_ARROND_NAISSANCE"] = Couper(intervenant.Arrondissement, 2), ["PRT_PAYS"] = Couper(intervenant.Pays, 3),
+                ["PRT_ID_ADRBS"] = intervenant.IdAdresse,
+            }));
         // Le numero source de chaque partie (le constructeur Partie(codeGreffe), Partie.cs:410) : les colonnes que la table du greffe porte
         // (une base de banc n'en a qu'une partie).
         var colPartie = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
@@ -522,16 +539,27 @@ internal static class InjonctionsIsurv
             await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", valeurs.Where(v => v.Value is not null).ToDictionary(v => v.Key, v => v.Value), ct);
         }
 
+        // fix-ok: trois manques mesures en rejouant 40 vraies injonctions tirees au sort (lot 10 du plan-9ec7f16d, 23/12/2026) -- le texte de l'acte de saisine, la presentation du
+        // demandeur et de l'intervenant, le texte et la monnaie du chef de demande n'etaient pas ecrits.
+        // Le texte de l'acte de saisine (Instance.ConstruireTexteActeSaisine, Instance.cs:3862-3881 : « saisine d'office du 20/03/2026 ») et la presentation « A » de chaque partie (Partie.cs:408).
+        await EcrivainChangementJuge.CompleterInstanceAsync(geste, idInstance, reglages["ActeSaisine"]!, jour, ct);
+
         // Le chef de demande.
         if (reglages["CodeChef"] is { } codeChef)
         {
             var texte = cloture is { } dc ? FormeLigne.Date(dc)
                 : await RelancesRsurv.Scalaire(geste, "SELECT R_CODECHEF_TEXTE_DEMANDE FROM v2.CODE_CHEF WHERE R_CODECHEF_VALEUR = @c", ct,
                                                new SqlParameter("@c", codeChef)) as string;
-            await geste.InsererAsync("v2.CHEF_DEMANDE", "CHFDM_ID_CHFDM", new Dictionary<string, object?>
-            {
-                ["CHFDM_ID_INSTN"] = idInstance, ["CHFDM_NUM_ORDRE"] = (short)1, ["CHFDM_CODE_CHEF"] = codeChef, ["CHFDM_TEXTE_LIBRE"] = texte,
-            }, ct);
+            var chef = new Dictionary<string, object?> { ["CHFDM_ID_INSTN"] = idInstance, ["CHFDM_NUM_ORDRE"] = (short)1, ["CHFDM_CODE_CHEF"] = codeChef, ["CHFDM_TEXTE_LIBRE"] = texte };
+            // Le texte de la demande (ChefDemande.ConstruireTexteDemande a la sauvegarde, ChefDemande.cs:368-395) : le modele du code chef, « [Libre] » = le texte libre, les autres balises
+            // vides ; la monnaie est celle par defaut de la table V2.
+            var colChef = await RelancesRsurv.ColonnesAsync(geste, "v2.CHEF_DEMANDE", ct);
+            if (colChef.Contains("CHFDM_TEXTE_DEMANDE")
+                && await RelancesRsurv.Scalaire(geste, "SELECT R_CODECHEF_TEXTE_DEMANDE FROM v2.CODE_CHEF WHERE R_CODECHEF_VALEUR = @c", ct, new SqlParameter("@c", codeChef)) is string modele)
+                chef["CHFDM_TEXTE_DEMANDE"] = new[] { "[Somme]", "[Somme1]", "[Date1]", "[Date2]", "[TauxInteret]", "[TypeInteret]" }.Aggregate(modele, (t, balise) => t.Replace(balise, "", StringComparison.Ordinal))
+                    .Replace("[Libre]", texte, StringComparison.Ordinal);
+            if (colChef.Contains("CHFDM_MONNAIE")) chef["CHFDM_MONNAIE"] = "EUR";
+            await geste.InsererAsync("v2.CHEF_DEMANDE", "CHFDM_ID_CHFDM", chef, ct);
         }
 
         // Le cabinet (cree a la premiere injonction s'il est a creer), l'appel au cabinet, puis son heure.
@@ -555,13 +583,8 @@ internal static class InjonctionsIsurv
             new SqlParameter("@nature", (object?)c.Type.NatureDoc ?? DBNull.Value), new SqlParameter("@typeDeposant", (object?)c.Type.TypeDeposant ?? DBNull.Value),
             new SqlParameter("@nomDeposant", (object?)c.Type.NomDeposant ?? DBNull.Value), new SqlParameter("@id", idDecision));
 
-        // Les evenements : celui de la decision (date prevue), ceux de creation du code affaire (du jour) qui existent dans CODE_EVE_PRO.
+        // Les evenements : ceux de creation du code affaire (du jour) qui existent dans CODE_EVE_PRO, puis la date limite pour deposer ; celui de la decision s'ecrit a sa signature.
         var evenements = new List<string>();
-        if (c.Type.CodeEvePro is { } eveDecision)
-        {
-            await EvenementsProcedureV2.SurvenuAsync(geste, idInstance, eveDecision, c.Saisie.DatePrevue, avecFutur: false, ct);
-            evenements.Add(eveDecision);
-        }
         var evenementsCodeAffaire = new List<EditionsEvenementV2.Evenement>();
         foreach (var eve in (c.EvenementsCreation ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             if (await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct, new SqlParameter("@c", eve)) is int n && n > 0)
@@ -569,6 +592,12 @@ internal static class InjonctionsIsurv
                 evenementsCodeAffaire.Add((await EvenementsProcedureV2.SurvenuAsync(geste, idInstance, eve, jour, avecFutur: false, ct)).Evenements[0]);
                 evenements.Add(eve);
             }
+        if (c.Saisie.DateLimite is { } limiteDepot)
+        {
+            var codeLimite = await FacturationV2.ReglageAsync(geste, "SURV_CEP_DT_LIMITE_DEPOT", ct) is { Length: > 0 } cl0 ? cl0 : "INJLIMITE";
+            await EvenementsProcedureV2.FuturAsync(geste, idInstance, codeLimite, null, limiteDepot, ct);
+            evenements.Add(codeLimite);
+        }
 
         // La relance d'injonction sur la diligence, et ses parametres.
         var idParametre = await geste.InsererAsync("rcs.ParametreDiligence", "Id", new Dictionary<string, object?>

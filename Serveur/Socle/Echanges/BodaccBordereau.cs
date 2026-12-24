@@ -15,7 +15,7 @@ internal static class BodaccBordereau
     // RIG V2, VB6\Bin Ult\ULT_CPETIOT\modFctBodaccXML.bas:1548-1720 et
     // RIG\DLL\Processus\BODACC\PROC_ENV_BOD\Operations\OPE_A_ENVOYER.cs:109-152,382-420.
     // En judiciaire, la saisie contient déjà le jugement, jamais le dossier complet de l'annonce.
-    private static string Candidats(bool reserver) => $"""
+    private static string Candidats(bool reserver, string greffe) => $"""
         SELECT b.BDCCR_ID_BDCRC, CASE WHEN b.BDCCR_ID_EVNPR IS NOT NULL THEN 'A_PCL' ELSE t.R_TYPEBODACC_BORDEREAU END
         FROM v2.BODACC b {(reserver ? "WITH (UPDLOCK)" : "")} JOIN v2.TYPE_BODACC t ON t.R_TYPEBODACC_VALEUR=b.BDCCR_TYPE_BODACC
         WHERE b.BDCCR_ETAT_BODACC='1' AND b.BDCCR_TYPE_ANNONCE='C'
@@ -25,11 +25,12 @@ internal static class BodaccBordereau
                 AND t.R_TYPEBODACC_BORDEREAU IN ('AP','AU','ANU','B','BR','C'))
             OR (b.BDCCR_ID_EVNPR IS NOT NULL AND t.R_TYPEBODACC_DOMAINE='JUD' AND b.BDCCR_ETAT_XML='1'
                 AND b.BDCCR_FLUX_XML IS NOT NULL))
+          {(AnnoncesBodacc.EstPolynesie(greffe) ? "AND (b.BDCCR_ID_EVNPR IS NOT NULL OR t.R_TYPEBODACC_BORDEREAU <> 'C')" : "")}
         """;
 
-    public static async Task<bool> APreparerAsync(SqlConnection cn, DateTime jour, CancellationToken ct)
+    public static async Task<bool> APreparerAsync(SqlConnection cn, string greffe, DateTime jour, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand(Candidats(false), cn);
+        await using var cmd = new SqlCommand(Candidats(false, greffe), cn);
         cmd.Parameters.AddWithValue("@jour", jour);
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
@@ -43,12 +44,21 @@ internal static class BodaccBordereau
         var geste = new GesteEnCours(cn, tx, new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()),
             new Appelant(0, "AMISERVICE", "AMISERVICE", false, false, false), jour, new DistributeurNumeros());
         var candidats = new List<(int Id, string Type)>();
-        await using (var r = await geste.LireAsync(Candidats(true) + " ORDER BY 1", ct, new SqlParameter("@jour", jour)))
+        await using (var r = await geste.LireAsync(Candidats(true, greffe) + " ORDER BY 1", ct, new SqlParameter("@jour", jour)))
             while (await r.ReadAsync(ct)) candidats.Add((r.GetInt32(0), r.GetString(1).Trim()));
+        // Les rectificatifs et annulations saisis dans la V3 (EcrivainCorrectionFormalite.cs, EvenementsSaisisPcV2.cs) ne se preparent pas encore : le dire, chaque soir ou l'on prepare.
+        await using (var r = await geste.LireAsync("""
+            SELECT COUNT(*), MIN(BDCCR_ID_BDCRC) FROM v2.BODACC WHERE BDCCR_TYPE_ANNONCE IN ('M', 'S') AND BDCCR_ETAT_BODACC IN ('1', '8') AND BDCCR_ID_BRDRC IS NULL
+              AND BDCCR_NUM_BORDEREAU IS NULL AND (BDCCR_DATE_ENVOI IS NULL OR BDCCR_DATE_ENVOI < DATEADD(day, 1, CONVERT(date, @jour)))
+            """, ct, new SqlParameter("@jour", jour)))
+            if (await r.ReadAsync(ct) && r.GetInt32(0) is > 0 and var attente)
+                erreurs.Add($"BODACC : {attente} rectificatif(s) ou annulation(s) en attente (première annonce {r.GetInt32(1)}). La V3 ne les prépare pas : à envoyer au BODACC autrement.");
         foreach (var groupe in candidats.GroupBy(c => c.Type))
         {
-            var f = AnnoncesBodacc.Familles.Single(f => f.TypesBordereau.Contains(groupe.Key));
-            var verifier = AnnoncesBodacc.ValidateurAvis(f, schema(f), jour);
+            var f = AnnoncesBodacc.FamillesDe(greffe).Single(f => f.TypesBordereau.Contains(groupe.Key));
+            Func<XElement, string?> verifier;
+            try { verifier = AnnoncesBodacc.ValidateurAvis(f, schema(f), jour); }
+            catch (SchemaIllisibleException e) { erreurs.Add($"BODACC {groupe.Key} : {e.Message} {groupe.Count()} annonce(s) en attente de bordereau."); continue; }
             var avis = new List<Avis>();
             foreach (var (id, _) in groupe)
             {
@@ -69,7 +79,7 @@ internal static class BodaccBordereau
             var (demande, motif) = await CreationV2.CreerDemandeAsync(geste, f.ParBordereau ? "BORD_JUD" : "BORENV", "V", ct);
             if (demande is null) throw new InvalidOperationException(motif);
             // MajFluxBodacc (:1713) concatène les avis. PROC_ENV_BOD (:135,420) enregistre listeAvis.
-            var donnees = f.ParBordereau ? new XElement("listeAvis", avis.Select(a => a.Xml)).ToString()
+            var donnees = f.ParBordereau ? new XElement(f.Liste, avis.Select(a => a.Xml)).ToString()
                 : string.Concat(avis.Select(a => a.Xml.ToString(SaveOptions.DisableFormatting)));
             var bord = await geste.InsererAsync("v2.BORDEREAU", "BRDRC_ID_BRDRC", new Dictionary<string, object?>
             {
@@ -98,10 +108,10 @@ internal static class BodaccBordereau
         await tx.CommitAsync(ct);
     }
 
-    private static async Task<Dictionary<string, object>> LigneAsync(GesteEnCours geste, string sql, int id, string greffe, CancellationToken ct)
+    private static async Task<Dictionary<string, object>> LigneAsync(GesteEnCours geste, string sql, int id, string greffe, CancellationToken ct, string absente = "Dossier ou référence du greffe absent.")
     {
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@id", id), new SqlParameter("@g", greffe));
-        if (!await r.ReadAsync(ct)) throw new InvalidDataException("Dossier ou référence du greffe absent.");
+        if (!await r.ReadAsync(ct)) throw new InvalidDataException(absente);
         var ligne = Enumerable.Range(0, r.FieldCount).ToDictionary(r.GetName, r.GetValue);
         if (await r.ReadAsync(ct)) throw new InvalidDataException("Plusieurs dossiers pour une même annonce.");
         return ligne;
@@ -111,7 +121,7 @@ internal static class BodaccBordereau
         SELECT b.BDCCR_IDENTIFIANT_CLIENT, b.BDCCR_COUT_BODACC, b.BDCCR_MONNAIE,
             g.CodeGreffeBodacc AS Numero, g.Ville AS Ville,
             t.TypeTribunalBodacc AS Tribunal,
-            d.Siren, d.EstAutoEntrepreneur,
+            d.Siren, d.NumeroGestion, d.EstAutoEntrepreneur,
         """;
     private const string Greffe = """
         JOIN ref.Greffe g ON g.Code=@g
@@ -141,18 +151,27 @@ internal static class BodaccBordereau
     private const string Judiciaire = Tribunal + """
 
             b.BDCCR_DATE_ENVOI AS Envoi, b.BDCCR_FLUX_XML AS Jugement, d.TypeRcs,
-            pm.INSPM_DENOMINATION_USAGE AS Denomination, pm.INSPM_SIGLE AS Sigle, fj.LibelleExhaustif AS Forme,
+            pm.Denomination AS Denomination, pm.Sigle AS Sigle, fj.LibelleExhaustif AS Forme,
             e.ETBPC_ID_ADRBS AS Adresse, e.ETBPC_ACTIVITE AS Activite, e.ETBPC_ENSEIGNE AS Enseigne
         FROM v2.BODACC b
         JOIN v2.EVENEMENT_PROCEDURE ev ON ev.EVNPR_ID_EVNPR=b.BDCCR_ID_EVNPR
         JOIN v2.PROCEDURE_COLLECTIVE pc ON pc.PRCLL_ID_PRCLL=ev.EVNPR_ID_PRCLL
         JOIN rcs.Dossier d ON d.Id=pc.PRCLL_ID_DSRCS
-        JOIN v2.INSCRIT_PM pm ON pm.INSPM_ID_DSRCS=d.Id
-        JOIN ref.FormeJuridique fj ON fj.Code=pm.INSPM_FORME_JURIDIQUE_UTI
+        JOIN rcs.InscritMoral pm ON pm.IdDossier=d.Id
+        JOIN ref.FormeJuridique fj ON fj.Code=pm.FormeJuridique
         JOIN v2.ETABLISSEMENT_PC e ON e.ETBPC_ID_PRCLL=pc.PRCLL_ID_PRCLL AND e.ETBPC_NUM_ORDRE=1
         AND pc.PRCLL_JURIDICTION_EXTERIEURE IS NULL AND ISNULL(pc.PRCLL_INSCRIT_REGISTRE_METIER,0)=0
 
         """ + Greffe;
+
+    /// <summary>NumeroFormatePapeete (ULT_CPETIOT\modFctGenerales.bas:805) : « 2025A02449 » devient « 25 2449 A », « 2025NI0024 » « 25 24 NI » ; null hors format.</summary>
+    internal static string? NumeroPolynesie(string gestion)
+    {
+        if (gestion.Length != 10) return null;
+        gestion = gestion.Replace("NI", "F");
+        var chrono = gestion[5..].TrimStart('0');
+        return $"{gestion[2..4]} {chrono} {(gestion[4] == 'F' ? "NI" : gestion[4])}";
+    }
 
     private static XElement? Champ(string nom, string? texte) => string.IsNullOrWhiteSpace(texte) ? null : new XElement(nom, texte.Trim());
     private static string? Date(object valeur) => (valeur as DateTime?)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -163,9 +182,11 @@ internal static class BodaccBordereau
     private static async Task<Avis> ComposerAsync(GesteEnCours geste, int id, string greffe, FamilleBodacc f, CancellationToken ct)
     {
         var pcl = f.ParBordereau;
-        var a = f == AnnoncesBodacc.A;
+        var a = f.TypesBordereau == AnnoncesBodacc.A.TypesBordereau;
         var c = f == AnnoncesBodacc.C;
-        var r = await LigneAsync(geste, pcl ? Judiciaire : Registre, id, greffe, ct);
+        var r = await LigneAsync(geste, pcl ? Judiciaire : Registre, id, greffe, ct, pcl
+            ? "Le débiteur n'est pas une société immatriculée au greffe (personne physique, non-inscrit, registre des métiers ou juridiction extérieure) : la V3 ne prépare pas cet avis, à envoyer au BODACC autrement."
+            : "Dossier ou référence du greffe absent.");
         string T(string cle) => r[cle].ToString()!.Trim();
         string X(string cle) => T("BDCRCX_" + cle);
         string? Jour(string cle) => Date(r["BDCRCX_" + cle]);
@@ -173,12 +194,15 @@ internal static class BodaccBordereau
         if (identifiant.Length == 0 && !pcl) identifiant = BodaccV2.IdentifiantClient(greffe, id);
         var ville = T("Ville");
         var siren = T("Siren").Replace(" ", "");
-        if (siren.Length != 9 || !siren.All(char.IsAsciiDigit) || identifiant.Length == 0 || ville.Length == 0)
+        // BODACC_SIREN_FACULTATIF (« pour Papeete notamment ») : sans SIREN, le numero de gestion fait l'identification (NumeroFormatePapeete).
+        var numero = siren.Length == 9 && siren.All(char.IsAsciiDigit) ? $"{siren[..3]} {siren[3..6]} {siren[6..]}"
+            : siren.Length == 0 && f.EstPolynesie ? NumeroPolynesie(T("NumeroGestion")) : null;
+        if (numero is null || identifiant.Length == 0 || ville.Length == 0)
             throw new InvalidDataException("SIREN, identifiant client ou ville du greffe manquant.");
         var departement = T("Numero") switch
         {
             "2001" => "2A", "2002" or "2097" or "2098" or "2099" or "2088" => "2B",
-            _ => greffe.StartsWith("97", StringComparison.Ordinal) ? greffe[..3] : greffe[..2]
+            _ => greffe.StartsWith("97", StringComparison.Ordinal) || f.EstPolynesie ? greffe[..3] : greffe[..2]
         };
         var nom = pcl && ville.StartsWith("Le ", StringComparison.OrdinalIgnoreCase) ? "du " + ville[3..]
             : ("AEIOUY".Contains(char.ToUpperInvariant(ville[0])) ? "d'" : "de ") + ville;
@@ -191,7 +215,7 @@ internal static class BodaccBordereau
         } : X("STATUT_RCS");
         var immat = pcl || T("Immat").Length == 0 ? ville : T("Immat");
         var inscription = new XElement("inscriptionRCS", new XElement("numeroImmatriculation",
-            Champ("numeroIdentification", $"{siren[..3]} {siren[3..6]} {siren[6..]}"), Champ("codeRCS", "RCS"),
+            Champ("numeroIdentification", numero), Champ("codeRCS", "RCS"),
             Champ("nomGreffeImmat", immat), Champ("statutRCS", statut)));
         var date = (pcl ? r["Envoi"] : c ? r["Depot"] : a && r["DateArrivee"] is DateTime ? r["DateArrivee"] : r["Formalite"]) as DateTime?;
         if (date is null || r["BDCCR_COUT_BODACC"] is DBNull) throw new InvalidDataException("Date de dépôt ou tarif manquant.");
@@ -229,7 +253,7 @@ internal static class BodaccBordereau
             """, ct, new SqlParameter("@id", r["BDCRCX_ID_BDCRCX"])))
             while (await det.ReadAsync(ct))
             {
-                if (det.GetString(0).Trim() != "DIRI") throw new InvalidDataException("Entourage de la vente à compléter.");
+                if (det.GetString(0).Trim() != "DIRI") throw new InvalidDataException("L'annonce cite un vendeur, un précédent exploitant ou un second acquéreur : la V3 ne prépare pas encore cet avis, à envoyer au BODACC autrement.");
                 if (Champ("administration", det[1] as string) is { } dirigeant) administration.Add(dirigeant);
             }
         var ep = await AdresseAsync(geste, r["BDCRCX_ID_ADRBS_EP"], false, a, ct);

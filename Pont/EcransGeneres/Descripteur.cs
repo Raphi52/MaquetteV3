@@ -292,6 +292,12 @@ public sealed record DescripteurEcran
     /// (web/src/ecrans/formes/commun.tsx, gesteVaut). Plan « RIG v3 100 % fonctionnel », lot 16, decision du chef.</summary>
     public IReadOnlyDictionary<string, string[]> EtatsGestes { get; init; } = new Dictionary<string, string[]>();
 
+    /// <summary>Une <see cref="FormeEcran.File"/> dont RIG v2 ne coche d'office qu'une partie des lignes : les codes d'etat que « Tout cocher »
+    /// prend -- PROC_RSURV et PROC_ISURV : les dossiers a relancer ou a enjoindre, pas les « À vérifier » (cessation, procedure collective),
+    /// que TreeViewDossiersRCS.LoadDossierRCS laisse decoches (plan-9ec7f16d, 23/12/2026). Ils se cochent un a un. Vide : toutes les lignes
+    /// qui se cochent (web/src/ecrans/formes/FormeFile.tsx).</summary>
+    public string[] EtatsToutCocher { get; init; } = [];
+
     /// <summary>Une <see cref="FormeEcran.File"/> dont chaque geste vise un SEUL genre de ligne : par geste de <see cref="Gestes"/>, les
     /// groupes des lignes qu'il vise -- PROC_DCA_INJ et PROC_DBE_INJ : « Générer les injonctions » les relances restees sans effet,
     /// « Facturer les ordonnances » les ordonnances a facturer, que l'ecrivain refuse sinon (lot 6 du plan-2e5c5f29, 22/12/2026). Il

@@ -33,7 +33,7 @@ SET IDENTITY_INSERT rcs.Action OFF;
 -- Les saisies : une validee sur le dossier (son depot BEN est l'historique du dossier) ; une interrompue sur le non-inscrit
 -- GAMMA ; ecartee : une supprimee (X).
 EXEC sp_executesql N'
-INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_NUM_NON_INSCRIT, NINSC_TYPE_RCS, NINSC_PM, NINSC_DENOMINATION, NINSC_CIVILITE) VALUES
+INSERT INTO jeu.NonInscrit (Id, Numero, TypeRcs, EstMorale, Denomination, Civilite) VALUES
     (1510212, ''NI15212'', ''B1'', 1, ''DASBEN NI GAMMA SAS'', '''');
 SET IDENTITY_INSERT rcs.Depot ON;
 INSERT INTO rcs.Depot (Id, NumeroDepot, DateDepot, CategorieDepot) VALUES (1510241, ''2019B000001'', ''20190601'', ''N'');

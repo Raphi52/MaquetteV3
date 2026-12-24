@@ -1,0 +1,13 @@
+# L'inscription se cherche par son numéro, son débiteur, son SIREN ou son créancier (OPE_NUM_INSCRIPTION et sa recherche RECH_INS).
+critere: Numéro d'inscription = 2022C910004
+lignes:
+DEBITEUR 4 | Inscription 2022C910004 · C · du 04/03/2022 · jusqu'au 04/03/2100 · CREANCIER 4 · radiée le 01/06/2023 | Inscriptions | AFaire | []
+---
+critere: SIREN du débiteur = 511 020 201
+lignes:
+DEBITEUR 1 | Inscription 2022C910001 · C · du 01/03/2022 · jusqu'au 01/03/2100 · CREANCIER 1 | Inscriptions | AFaire | []
+---
+texte: CREANCIER 3
+critere: Débiteur = DEBITEUR 3
+lignes:
+DEBITEUR 3 | Inscription 2022C910003 · C · du 03/03/2022 · jusqu'au 03/03/2100 · CREANCIER 3 | Inscriptions | AFaire | []

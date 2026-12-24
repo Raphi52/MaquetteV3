@@ -92,7 +92,7 @@ internal sealed class ComposeurExtraitKbis
 
     /// <summary>« SAINT-MARTIN D'HERES » → « Saint-Martin d'Heres » (AmiSystem\AmiString.cs:569) : une lettre seule avant une apostrophe reste
     /// en minuscule.</summary>
-    private static string Majuscules(string texte)
+    internal static string Majuscules(string texte)
     {
         var mots = string.Concat(texte.Trim().ToLower(CultureInfo.GetCultureInfo("fr-FR")).Select(c => c is '-' or '\'' or ',' or '.' or '"' ? $" {c} " : c.ToString())).Split(' ');
         for (var i = 0; i < mots.Length; i++)
@@ -167,7 +167,7 @@ internal sealed class ComposeurExtraitKbis
         return X("PersonneRSAC", Immatriculation("ImmatriculationRSAC", null), professionnel is null ? null : V("NomCommercial", professionnel.T("NomCommercial")), professionnel is null ? null : V("Enseigne", professionnel.T("Enseigne")),
             Adresse("AdresseProfessionnelle", professionnel?.N("IdAdresse")), professionnel is null ? null : V("ActivitesPrincipalesExercees", professionnel.T("Activite")),
             Activite(professionnel?.D("Debut")),
-            morale ? X("PersonneMorale", IdentificationMorale(dossier.T("INSPM_DENOMINATION_USAGE"), dossier, dossier.B("INSPM_ASSOCIE_UNIQUE")), Capital())
+            morale ? X("PersonneMorale", IdentificationMorale(dossier.T("Denomination"), dossier, dossier.B("EstAssocieUnique")), Capital())
                    : t.Physique ? PersonnePhysique(conjoint: true) : null);
     }
 
@@ -178,25 +178,25 @@ internal sealed class ComposeurExtraitKbis
 
     private XElement? PersonneMorale()
     {
-        var cloture = dossier.T("INSPM_CLOTURE_STATUTAIRE");
+        var cloture = dossier.T("ClotureStatutaire");
         var clotureLue = type1 && cloture.Length == 4 && cloture.All(char.IsAsciiDigit);
-        var duree = dossier.D("INSPM_EXPIRATION_PM") is { } fin && !dossier.B("INSPM_ABSENCE_DUREE") ? J("DateFinSociete", fin)
-            : dossier.T("INSPM_CODE_DUREE_SOCIETE") == "IL" ? Oui("DureeIllimitee", true) : V("Complement", dossier.T("Duree"));
+        var duree = dossier.D("DateExpiration") is { } fin && !dossier.B("EstSansDuree") ? J("DateFinSociete", fin)
+            : dossier.T("DureeSociete") == "IL" ? Oui("DureeIllimitee", true) : V("Complement", dossier.T("Duree"));
         bool Societe(string colonne) => type.StartsWith('B') && dossier.B(colonne);
         return X("PersonneMorale",
-            IdentificationMorale(dossier.T("INSPM_DENOMINATION_USAGE"), dossier, dossier.B("INSPM_ASSOCIE_UNIQUE"), t.Domaines.Select(d => new XElement("SiteInternet", d.T("Nom")))),
+            IdentificationMorale(dossier.T("Denomination"), dossier, dossier.B("EstAssocieUnique"), t.Domaines.Select(d => new XElement("SiteInternet", d.T("Nom")))),
             type1 ? V("ActivitePrincipaleEntreprise", dossier.T("ACTVT_ACTIVITE_DECLAREE")) : null,
             type.StartsWith('C') && t.Premier is { } premier ? Oui(premier.B("ETBLS_COMMERCIAL") ? "ActiviteCommerciale" : "ActiviteCivile", true) : null,
             type1 ? X("Constitution", X("FinSociete", duree)) : null, Capital(),
             clotureLue ? X("DateCloture", new XElement("DateCloture", $"--{cloture[2..]}-{cloture[..2]}"), J("DateClotureExceptionnelle", t.PremiereCloture)) : null,
-            X("Indicateurs", dossier.B("INSPM_CARENCE_DIRI") ? Oui("CarenceGerance", true) : null, Societe("INSPM_ECO_SOCI_SOLI") ? Oui("EconomieSocialeSolidaire", true) : null,
-                Societe("INSPM_SOCI_A_MISSION") ? Oui("SocieteAMission", true) : null),
+            X("Indicateurs", dossier.B("EstSansDirigeant") ? Oui("CarenceGerance", true) : null, Societe("EstEconomieSociale") ? Oui("EconomieSocialeSolidaire", true) : null,
+                Societe("EstMission") ? Oui("SocieteAMission", true) : null),
             V("EUIDSiegeFR", dossier.T("Euid")));
     }
 
     private XElement? Capital()
     {
-        var (montant, minimum, variable) = (dossier.M("CPTL_MONTANT"), dossier.M("CPTL_MINIMUM_STATUTAIRE"), dossier.B("CPTL_VARIABLE"));
+        var (montant, minimum, variable) = (dossier.M("MontantCapital"), dossier.M("CapitalMinimum"), dossier.B("EstCapitalVariable"));
         static XElement? Somme(string nom, decimal? somme) => somme is { } s ? new XElement(nom, s.ToString(CultureInfo.InvariantCulture)) : null;
         return !type1 || (montant is null && !(variable && minimum is not null)) ? null
             : X("Capital", new XElement("Type", variable ? "V" : "F"), Somme("Montant", variable ? minimum ?? montant : montant), variable ? Somme("MontantActuel", montant) : null,
@@ -207,8 +207,8 @@ internal sealed class ComposeurExtraitKbis
         => X("PersonnePhysique",
             [
                 IdentificationPhysique(dossier, Adresse("AdresseDomicile", dossier.N("IdAdresse"), radie), nomSeul: !type1),
-                conjoint && t.Conjoints.FirstOrDefault(c => c.N("MTRMN_ID_INSPP") == dossier.N("INSPP_ID_INSPP")) is { } c ? Conjoint(c) : null,
-                X("Indicateurs", Oui("Forain", dossier.B("INSPP_FORAIN"))),
+                conjoint && t.Conjoints.FirstOrDefault(c => c.N("IdDossier") == dossier.N("Id")) is { } c ? Conjoint(c) : null,
+                X("Indicateurs", Oui("Forain", dossier.B("EstForain"))),
                 .. t.Patrimoines.Select(a => X("DeclarationAffectationPatrimoine", Ordre(a.N("AFFPA_NUM_ORDRE")), V("Denomination", a.T("AFFPA_DENOMINATION")), V("Objet", a.T("AFFPA_OBJET")),
                     a.T("AFFPA_DATE_CLOTURE") is { Length: 4 } jour && jour.All(char.IsAsciiDigit) ? new XElement("DateCloture", $"--{jour[2..]}-{jour[..2]}") : null,
                     J("DateRenoncement", a.D("AFFPA_DATE_RENONCEMENT")), Adresse("AdresseActivite", a.N("IdAdresse")))),
@@ -235,15 +235,15 @@ internal sealed class ComposeurExtraitKbis
 
     private XElement Representant(Rangee d)
     {
-        var societe = d.N("DRGPM_ID_DRGPM");
-        return X("Representant", Ordre(d.N("DRGNT_NUM_ORDRE")), Oui("Actif", true),
+        var physique = d.B("EstPhysique");
+        return X("Representant", Ordre(d.N("Ordre")), Oui("Actif", true),
             X("Fonction", new XElement("OrdreAffichage", 1), Oui("Actif", true),
                 new XElement("Qualite", new XElement("Code", d.T("CodeFonction") is "IMPO" ? "" : d.T("CodeFonction")), new XElement("Libelle", d.T("Fonction")))),
-            societe is null
-                ? d.N("DRGPP_ID_DRGPP") is null ? null : X("PersonnePhysique", Domiciliee(d),
-                    t.Conjoints.FirstOrDefault(c => c.N("MTRMN_ID_MTRMN") == d.N("IdConjoint")) is { } c ? Conjoint(c) : null, V("CapaciteEngagerSociete", d.T("Pouvoir")))
-                : Morale("PersonneMorale", d, d.B("AssocieUnique"), Permanents(new Queue<Rangee>(t.Representants.Where(r => r.N("RPPM_ID_DRGPM") == societe)))),
-            V("Complement", societe is null ? d.T("DRGPP_TEXTE_RPPP") : d.T("DRGPM_TEXTE_RPPM")))!;
+            physique
+                ? X("PersonnePhysique", Domiciliee(d),
+                    t.Conjoints.FirstOrDefault(c => c.N("Id") == d.N("IdConjoint")) is { } c ? Conjoint(c) : null, V("CapaciteEngagerSociete", d.T("Pouvoir")))
+                : Morale("PersonneMorale", d, d.B("AssocieUnique"), Permanents(new Queue<Rangee>(t.Representants.Where(r => r.N("IdDirigeant") == d.N("Id"))))),
+            V("Complement", d.T("TexteRepresentation")))!;
     }
 
     /// <summary>L'identification d'un dirigeant ou d'un représentant permanent, et le signe que la feuille remplace par la mention de

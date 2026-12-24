@@ -20,6 +20,7 @@ internal static class ProgrammeLrar
         try
         {
             var actifs = new List<string>();
+            var suivi = "";
             for (var i = 0; i + 1 < args.Length; i += 2)
             {
                 var valeur = args[i + 1];
@@ -35,11 +36,29 @@ internal static class ProgrammeLrar
                         var egal = valeur.IndexOf('=');
                         RigGreffe.Inscrire(valeur.Substring(0, egal), valeur.Substring(egal + 1));
                         break;
+                    case "--suivi": suivi = valeur; break;
                     case "--actifs": actifs.AddRange(valeur.Split(',').Select(g => g.Trim())); break;
                     default: throw new ArgumentException("Argument inconnu : " + args[i]);
                 }
             }
             EdiEntrant.Actifs = actifs;
+            if (suivi != "")
+            {
+                // Le suivi du centre : la requete de l'EDI (EDISOR_SQL_DATARIG_EXTRAIRE), donnee par le banc, puis ExtraireRigRig par enveloppe.
+                var n = 0;
+                foreach (var g in actifs)
+                    using (var cn = new SqlConnection(RigGreffe.Connexion(RigGreffe.CodeGreffePlieuse)))
+                    using (var cmd = new SqlCommand(suivi, cn))
+                    {
+                        cn.Open();
+                        cmd.Parameters.AddWithValue("@g", g);
+                        var ids = new List<int>();
+                        using (var r = cmd.ExecuteReader()) while (r.Read()) ids.Add(r.GetInt32(0));
+                        foreach (var id in ids) if (new EdiPlieuse.SuiviV2().Extraire(g, id)) n++;
+                    }
+                Console.WriteLine("suivies=" + n);
+                return 0;
+            }
             var entrant = new EdiPlieuse.CmdPlieuseRetourLaPosteEdiEntrant("POSTE_STATUTS");
             var integres = entrant.IntegrerRig();
             var pieces = new EdiPlieuse.ReceptionV2().IntegrerRig();
@@ -67,6 +86,7 @@ namespace EdiPlieuse
     partial class ReceptionV2 : EdiEntrant
     {
         public ReceptionV2() : base("POSTE_PREUVE_DEPOT") { }
+        // Le banc suit la voie de la GED judiciaire ; l'aiguillage vers la divergence ou l'action RCS se compare aux lignes de production (LrarReel.cs).
         private bool _IsDivergence(ImpEnveloppe e) => false;
         private bool IsActionRCS(ImpEnveloppe e) => false;
         private bool _IntegrerEnveloppeAvisReceptionRCSDivergence(FluxEntrant f, ImpEnveloppe e) => throw new NotSupportedException();

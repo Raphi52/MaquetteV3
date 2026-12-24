@@ -98,7 +98,7 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
         int? idDossier = notification?.IdDossier;
         if (gestion.Length > 0)
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE REPLACE(NumeroGestion, ' ', '') = @g ORDER BY Id", ct, new SqlParameter("@g", gestion));
+            await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE Genre = 'Rcs' AND REPLACE(NumeroGestion, ' ', '') = @g ORDER BY Id", ct, new SqlParameter("@g", gestion));
             var trouve = await r.ReadAsync(ct) ? r.GetInt32(0) : (int?)null;
             if (trouve is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDossier, ChampGestion, DepotsRcsV2.Introuvable(gestion)));
             if (idDossier is { } porte && porte != trouve)
@@ -175,8 +175,8 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
         if (radiation) sets.AddRange(["EtatDossier = '5'", "DateRadiation = @j"]);
         if (cesse) sets.AddRange(["EtatDossier = '2'", "DateCessation = @c", "DateFormaliteCessation = @m"]);
         else if (cessation is not null) sets.Add("DateCessation = @c");
-        if (motif.Code == Terme && await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_DATE_FORMALITE_DISSOLUTION", ct))
-            await geste.EcrireAsync("UPDATE v2.INSCRIT_PM SET INSPM_DATE_DISSOLUTION = @e, INSPM_DATE_FORMALITE_DISSOLUTION = @m WHERE INSPM_ID_DSRCS = @d", ct,
+        if (motif.Code == Terme)
+            await geste.EcrireAsync("UPDATE rcs.DossierMorale SET DateDissolution = @e, DateFormaliteDissolution = @m WHERE IdDossier = @d", ct,
                 new SqlParameter("@e", effet!.Value), new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", dossier.Id));
         await geste.EcrireAsync($"UPDATE rcs.Dossier SET {string.Join(", ", sets)} WHERE Id = @d", ct, new SqlParameter("@j", jour), new SqlParameter("@m", geste.Maintenant),
             new SqlParameter("@c", (object?)(cesse ? cessation ?? effet : cessation) ?? DBNull.Value), new SqlParameter("@d", dossier.Id));

@@ -130,6 +130,7 @@ static class Blocs
                 case "document:": b.Document = v; suite = "document"; break;
                 case "controle:":
                     var i = v.LastIndexOf(" => ", StringComparison.Ordinal);
+                    if (i < 0) throw new InvalidOperationException($"« controle: » sans valeur attendue (« <SQL> => <valeur> », jamais vide) : « {l} »");
                     b.Controles.Add((v[..i].Trim(), v[(i + 4)..].Trim()));
                     break;
                 case "agent:": b.Agent = v; break;
@@ -160,6 +161,10 @@ static class Blocs
     /// <summary>Une ligne au format des .attendu et des blocs « lignes: » : « Nom | Precisions | Groupe | Etat | [faites] ».</summary>
     public static string Texte(string nom, string precisions, string groupe, string etat, IEnumerable<int> faites)
         => $"{nom} | {precisions} | {groupe} | {etat} | [{string.Join(",", faites)}]";
+
+    /// <summary>Le geste au jour du banc : les dates relatives (<see cref="Dates"/>) de ses identifiants et de ses valeurs saisies, les memes ici et au parcours complet.</summary>
+    public static GesteEcran AuJour(GesteEcran geste, DateTime jour)
+        => geste with { Ids = geste.Ids.Select(i => Dates(i, jour)).ToArray(), Valeurs = geste.Valeurs.ToDictionary(v => v.Key, v => Dates(v.Value, jour)) };
 
     /// <summary>Une date relative au jour du banc dans une ligne attendue : {J-5}, {M-16}, {A+1} (jours, mois, annees), le premier
     /// ou le dernier jour d'un mois {D-1}, {F-1} (lot 9 : « le mois precedent complet » de PROC_STATCA, OPE_RECHERCHE.cs:37-58).

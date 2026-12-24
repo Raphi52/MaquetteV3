@@ -30,7 +30,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //   - CONSTRUIRE (:296-442) : par paquets de 100 flux, un zip Extelia (le XML technique, puis par flux son bordereau et son PDF, page de
 //     garde otee) ; ENVOYER (:444-455) : CFT.
 // La V3 fait les deux premieres etapes depuis la base V3 du greffe (rcs.ActeDepose, rcs.Depot, rcs.Action, rcs.Dossier,
-// v2.INSCRIT_PM, v2.INSCRIT_PP, ref.Civilite, v2.ETABLISSEMENT, rcs.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
+// rcs.InscritMoral, rcs.InscritPhysique, ref.Civilite, v2.ETABLISSEMENT, rcs.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
 // edi.NumTransmission : Base\migrations\EDI-067_inpi-depots.sql). Elle n'ENVOIE rien : le zip est depose dans Echanges:DossierSortie.
 // La V3 conserve la référence DEPOT, mais attend la construction complète avant d'inscrire la transmission.
 // NON REPRIS : les inscriptions (INPI_SUPDOUBLE_IMR), l'historique (INPI_SUPDOUBLE_HISTO), le RCSI et les retours de
@@ -411,11 +411,11 @@ public static class DepotsInpi
     private static async Task<InscritPp?> LireInscritPpAsync(SqlConnection baseGreffe, int idDossier, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT p.INSPP_NOM_USAGE, p.INSPP_PATRONYME, p.INSPP_PRENOM_USAGE, p.INSPP_PRENOMS_ETAT_CIVIL,
+            SELECT p.NomUsage AS INSPP_NOM_USAGE, p.Patronyme AS INSPP_PATRONYME, p.Prenom AS INSPP_PRENOM_USAGE, p.Prenoms AS INSPP_PRENOMS_ETAT_CIVIL,
                    c.Code, c.LibelleAbrege, c.EstSexeMasculin, c.EstSexeFeminin
-            FROM v2.INSCRIT_PP AS p
-            LEFT JOIN ref.Civilite AS c ON c.Code = NULLIF(p.INSPP_CIVILITE, '')
-            WHERE p.INSPP_ID_DSRCS = @d;
+            FROM rcs.InscritPhysique AS p
+            LEFT JOIN ref.Civilite AS c ON c.Code = NULLIF(p.Civilite, '')
+            WHERE p.IdDossier = @d;
             """, baseGreffe);
         cmd.Parameters.Add(new SqlParameter("@d", SqlDbType.Int) { Value = idDossier });
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -439,10 +439,10 @@ public static class DepotsInpi
         var fjConnue = false;
         var estPm = false;
         await using (var cmd = new SqlCommand("""
-            SELECT TOP (1) i.INSPM_DENOMINATION_USAGE, f.CodeInfogreffe, f.LibelleDeveloppe, f.SiegeEtranger,
+            SELECT TOP (1) i.Denomination AS INSPM_DENOMINATION_USAGE, f.CodeInfogreffe, f.LibelleDeveloppe, f.SiegeEtranger,
                    CASE WHEN f.Code IS NULL THEN 0 ELSE 1 END
-            FROM v2.INSCRIT_PM AS i LEFT JOIN ref.FormeJuridique AS f ON f.Code = i.INSPM_FORME_JURIDIQUE_UTI
-            WHERE i.INSPM_ID_DSRCS = @d;
+            FROM rcs.InscritMoral AS i LEFT JOIN ref.FormeJuridique AS f ON f.Code = i.FormeJuridique
+            WHERE i.IdDossier = @d;
             """, baseGreffe))
         {
             cmd.Parameters.Add(new SqlParameter("@d", SqlDbType.Int) { Value = acte.IdDossier });
@@ -803,11 +803,22 @@ public static class DepotsInpi
 
     /// <summary>RigXml.VerifierSchema (RigTools\XML\RigXml.cs:69-97) : null si valide ; un schema absent rend le document invalide. Le texte d'une
     /// erreur est celui du runtime (.NET 10 en anglais, .NET Framework en francais dans la V2) : ecart nomme dans traitements.md.</summary>
-    private static string? Valider(byte[] xml, string schema)
+    internal static string? Valider(byte[] xml, string schema)
     {
         if (string.IsNullOrEmpty(schema) || !File.Exists(schema)) return $"Le schéma {schema} est introuvable : le document ne peut pas être validé.";
+        return Valider(xml, Schemas(schema));
+    }
+
+    /// <summary>Un schema et ceux qu'il inclut, prets a controler plusieurs documents.</summary>
+    internal static XmlSchemaSet Schemas(string schema)
+    {
         var schemas = new XmlSchemaSet { XmlResolver = XmlResolver.FileSystemResolver };
         schemas.Add(null, schema);
+        return schemas;
+    }
+
+    internal static string? Valider(byte[] xml, XmlSchemaSet schemas)
+    {
         var erreurs = new StringBuilder();
         var parametres = new XmlReaderSettings { ValidationType = ValidationType.Schema, Schemas = schemas };
         parametres.ValidationEventHandler += (_, e) =>
@@ -833,7 +844,7 @@ public static class DepotsInpi
     }
 
     /// <summary>GetExteliaFichierSequence (ExteliaFichier.cs:121-123) : le meme nom, avec une sequence, un type et une extension.</summary>
-    private static string Sequence(string nom, int sequence, string type, string extension)
+    internal static string Sequence(string nom, int sequence, string type, string extension)
     {
         var m = System.Text.RegularExpressions.Regex.Match(nom, @"^C(\d{4})A(\d{4})L?(\d{6})?D(\d{8})H(\d{6})L?(\d*)?T?([a-zA-Z]{5})?S?(\d{3})?P?([a-zA-Z0-9]{3,4})?\.(.*)");
         if (!m.Success) throw new InvalidOperationException($"Le nom Extelia {nom} ne se décode pas.");

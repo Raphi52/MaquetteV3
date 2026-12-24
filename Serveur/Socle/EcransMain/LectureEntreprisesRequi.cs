@@ -42,16 +42,16 @@ public static class LectureEntreprisesRequi
     /// <summary>Un NON-INSCRIT sous les noms de colonnes d'un dossier RCS : son numero, l'entreprise de son repertoire (NINSC_ID_RPRTR), son
     /// SIREN celui de l'entreprise, sinon le sien (CibleRattachementRepository.cs:329-332 de NéoRIG lit celui de l'entreprise).</summary>
     internal const string FicheNonInscrit = """
-        (SELECT n.NINSC_ID_NINSC AS Id, COALESCE(NULLIF(LTRIM(RTRIM(r.SirenDeclare)), ''), n.NINSC_NUM_SIREN) AS Siren, n.NINSC_NUM_NON_INSCRIT AS NumeroGestion,
-                n.NINSC_DATE_RADIATION AS DateRadiation, n.NINSC_ID_RPRTR AS IdIdentite, COALESCE(n.NINSC_ID_ADRBS, r.IdAdresse) AS IdAdresse
-         FROM v2.NON_INSCRIT AS n JOIN rcs.Identite AS r ON r.Id = n.NINSC_ID_RPRTR)
+        (SELECT n.Id, COALESCE(NULLIF(LTRIM(RTRIM(r.SirenDeclare)), ''), n.Siren) AS Siren, n.Numero AS NumeroGestion,
+                n.DateRadiation, n.IdIdentite, COALESCE(n.IdAdresse, r.IdAdresse) AS IdAdresse
+         FROM rcs.NonInscrit AS n JOIN rcs.Identite AS r ON r.Id = n.IdIdentite)
         """;
 
-    private static readonly string Requete = Lire("rcs.Dossier", "e.IdAdresse"), RequeteNonInscrits = Lire(FicheNonInscrit, "s.IdAdresse");
+    private static readonly string Requete = Lire("(SELECT * FROM rcs.Dossier WHERE Genre = 'Rcs')", "e.IdAdresse"), RequeteNonInscrits = Lire(FicheNonInscrit, "s.IdAdresse");
 
     /// <summary>La base porte-t-elle des non-inscrits ? (Une base de banc peut ne pas avoir leur table.)</summary>
     internal static async Task<bool> AvecNonInscritsAsync(SqlConnection baseGreffe, CancellationToken ct)
-        => await LectureV2.ValeurAsync(baseGreffe, "SELECT CASE WHEN OBJECT_ID('v2.NON_INSCRIT') IS NULL THEN 0 ELSE 1 END", ct) is 1;
+        => await LectureV2.ValeurAsync(baseGreffe, "SELECT CASE WHEN OBJECT_ID('rcs.NonInscrit') IS NULL THEN 0 ELSE 1 END", ct) is 1;
 
     /// <summary>La lecture des <paramref name="fiches"/> (les dossiers RCS, ou <see cref="FicheNonInscrit"/>), a leur <paramref name="adresse"/>.</summary>
     private static string Lire(string fiches, string adresse) => $"""

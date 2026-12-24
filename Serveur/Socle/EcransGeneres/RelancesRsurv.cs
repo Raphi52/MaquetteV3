@@ -36,7 +36,7 @@ internal static class RelancesRsurv
     /// <paramref name="designation"/> (DesignationShortAvecCivilite) et l'adresse de son ETABLISSEMENT REFERENT (DossierRCS.EtablissementReferent,
     /// _Dossier\DossierRCS.cs:868-940 : une personne morale de type « 1 » son siege SPM ou HRM, sinon le premier etablissement du ressort --
     /// EPP, EPM, ESM, APA, puis EC, puis SPM, par numero d'ordre -- non supprime) ; une personne morale dont le premier representant legal
-    /// vivant (GetDirigeantsRepresentantLegauxVivants, :1254-1262 : fonction R_FONCTIONDI_REP_LEGAL, non supprime, par numero d'ordre) est une
+    /// vivant (GetDirigeantsRepresentantLegauxVivants, :1254-1262 : fonction EstRepresentantLegal, non supprime, par numero d'ordre) est une
     /// personne physique a la meme adresse : sa designation s'ajoute a la ligne suivante ; reglage DestinataireRelance « D » : le courrier va a
     /// ce premier dirigeant, a son adresse (DesignationShortSansCivilite). Un dossier sans etablissement referent garde un bloc vide (signale a
     /// l'ecran dans RIG v2, FT 15679, et editable). Le siege a l'etranger (IsSiegeEtranger) : le premier etablissement du ressort
@@ -45,41 +45,9 @@ internal static class RelancesRsurv
     internal static async Task<DestinataireCourrier> DestinataireAsync(GesteEnCours geste, int idDossier, string designation, string? reglage,
         CancellationToken ct)
     {
-        var (adresseReferent, pm) = await AdresseReferentAsync(geste, idDossier, ct);
-        var bloc = adresseReferent is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : "";
-
-        // Le premier representant legal vivant.
-        (int? Adresse, bool Pp, string AvecCivilite, string SansCivilite)? premier = null;
-        if (await Scalaire(geste, "SELECT OBJECT_ID(N'v2.DIRIGEANT')", ct) is not DBNull and not null
-            && await Scalaire(geste, "SELECT OBJECT_ID(N'v2.FONCTION_DIRIGEANT')", ct) is not DBNull and not null
-            && (await ColonnesAsync(geste, "v2.FONCTION_DIRIGEANT", ct)).Contains("R_FONCTIONDI_REP_LEGAL"))
-        {
-            var pp = (await ColonnesAsync(geste, "v2.DIRIGEANT_PP", ct)).Contains("DRGPP_NOM_USAGE");
-            var pmCol = (await ColonnesAsync(geste, "v2.DIRIGEANT_PM", ct)).Contains("DRGPM_DENOMINATION_STATUT");
-            await using var r = await geste.LireAsync($"""
-                SELECT TOP (1) g.DRGNT_ID_ADRBS,
-                       {(pp ? "CONVERT(bit, CASE WHEN p.DRGPP_ID_DRGNT IS NOT NULL THEN 1 ELSE 0 END)" : "CONVERT(bit, 0)")} AS Pp,
-                       {(pp ? "LTRIM(RTRIM(CONCAT(p.DRGPP_CIVILITE, ' ', p.DRGPP_NOM_USAGE, ' ', p.DRGPP_PRENOM_USAGE)))" : "''")} AS AvecCivilite,
-                       {(pp ? "LTRIM(RTRIM(CONCAT(p.DRGPP_NOM_USAGE, ' ', p.DRGPP_PRENOM_USAGE)))" : "''")} AS SansCivilitePp,
-                       {(pmCol ? "ISNULL(m.DRGPM_DENOMINATION_STATUT, '')" : "''")} AS DenominationPm
-                FROM v2.DIRIGEANT AS g JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = g.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_REP_LEGAL = 1
-                {(pp ? "LEFT JOIN v2.DIRIGEANT_PP AS p ON p.DRGPP_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
-                {(pmCol ? "LEFT JOIN v2.DIRIGEANT_PM AS m ON m.DRGPM_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
-                WHERE g.DRGNT_ID_DSRCS = @d AND ISNULL(g.DRGNT_SUPPRIME, 0) = 0
-                ORDER BY g.DRGNT_NUM_ORDRE, g.DRGNT_ID_DRGNT
-                """, ct, new SqlParameter("@d", idDossier));
-            if (await r.ReadAsync(ct))
-            {
-                var estPp = r.GetBoolean(1);
-                premier = (r.IsDBNull(0) ? null : r.GetInt32(0), estPp, estPp ? r.GetString(2) : r.GetString(4), estPp ? r.GetString(3) : r.GetString(4));
-            }
-        }
-        if (pm && premier is { Pp: true } dirigeant && adresseReferent is not null && dirigeant.Adresse is { } adresseDirigeant
-            && (adresseDirigeant == adresseReferent || await EditionsEvenement.BlocAdresseAsync(geste, adresseDirigeant, ct) == bloc))
-            designation += "\r\n" + dirigeant.AvecCivilite;
-        if (reglage == "D" && premier is { Adresse: { } adresse } choisi)
-            return new DestinataireCourrier(choisi.SansCivilite, await EditionsEvenement.BlocAdresseAsync(geste, adresse, ct));
-        return new DestinataireCourrier(designation, bloc);
+        // fix-ok: cette copie de la regle ecrivait la civilite brute (« MR ») ; une seule regle desormais (lot 10 du plan-9ec7f16d, 23/12/2026, mesure sur les relances rejouees).
+        var d = await DestinataireDossierV2.DestinataireAsync(geste, idDossier, designation, reglage == "D", ct);
+        return new DestinataireCourrier(d.Designation, d.Bloc);
     }
 
     // fix-ok: cette copie de la regle n'appliquait pas le siege etranger (InscritPM.IsSiegeEtranger) ; une seule regle desormais,
@@ -184,16 +152,17 @@ internal static class RelancesRsurv
         // Les colonnes du parametre que la table du greffe porte (une base de banc n'en a qu'une partie).
         var colonnesParametre = await ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
         string Colonne(string nom) => colonnesParametre.Contains(nom) ? nom : $"NULL AS {nom}";
-        (string Libelle, bool RectoVerso, bool Afficher, object? Cfecp, string TypeGeneration)? parametre = null;
+        (string Libelle, bool RectoVerso, bool Afficher, object? Cfecp, string TypeGeneration, string Maquette, string Processus)? parametre = null;
         await using (var r = await geste.LireAsync($"""
             SELECT PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP,
-                   {Colonne("PRMED_TYPE_GENERATION")}, {Colonne("PRMED_LISTE")}
+                   {Colonne("PRMED_TYPE_GENERATION")}, {Colonne("PRMED_LISTE")}, {Colonne("PRMED_CODE_MAQUETTE")}, {Colonne("PRMED_CODE_PROCESSUS")}
             FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code
             """, ct, new SqlParameter("@code", code)))
             if (await r.ReadAsync(ct))
                 parametre = (FormeLigne.Texte(r, "PRMED_LIBELLE"), r["PRMED_RECTO_VERSO"] is true, r["PRMED_AFFICHER_AVANT_IMPRESSION"] is true,
                              r["PRMED_CODE_CFECP"] is DBNull ? null : r["PRMED_CODE_CFECP"],
-                             TypeGeneration(FormeLigne.Texte(r, "PRMED_TYPE_GENERATION"), FormeLigne.Texte(r, "PRMED_LISTE")));
+                             TypeGeneration(FormeLigne.Texte(r, "PRMED_TYPE_GENERATION"), FormeLigne.Texte(r, "PRMED_LISTE")),
+                             FormeLigne.Texte(r, "PRMED_CODE_MAQUETTE"), FormeLigne.Texte(r, "PRMED_CODE_PROCESSUS"));
         if (parametre is not { } p) return null;
         var libelle = $"{p.Libelle}{suffixe}";
         var valeurs = ValeursEdition(geste, idDemande);
@@ -208,6 +177,21 @@ internal static class RelancesRsurv
         if (bloc is not null) valeurs["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc;
         // Le type de generation du parametre (CreateDemandeEditionByParametreGeneration, DemandeEdition.cs:2588-2589).
         valeurs["DMNED_TYPE_GENERATION"] = p.TypeGeneration;
+        // fix-ok: le courrier partait sans son modele -- cause mesuree au lot 10 du plan-9ec7f16d (23/12/2026, 117 relances rejouees contre RIG v2) : ni maquette ni
+        // processus n'etaient repris du parametre, donc ni la V3 (FluxModelesHtml les lit) ni RIG v2 ne pouvaient fabriquer la lettre. RIG v2 les tient de la liste du parametre
+        // (CreateDemandeEditionByParametreGeneration), dont il ne reste que HAS_OBSERVATION et NUM_DEMANDE (_SauveDiffereLot2).
+        if (p.Maquette.Length > 0) valeurs["DMNED_CODE_MAQUETTE"] = p.Maquette;
+        if (p.Processus.Length > 0) valeurs["DMNED_CODE_PROCESSUS"] = p.Processus;
+        if (p.Maquette.Length > 0 && await Scalaire(geste, "SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", idDemande)) is string numeroDemande)
+            valeurs["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+                { ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, code, ct), ["NUM_DEMANDE"] = numeroDemande });
+        // Le courrier au dossier : adresse libre (tableau des editions) et numero de gestion, en numeros (GenererLesNumeros) et en libelle source (PROC_RSURV.cs:709).
+        if (entite == "DOSSIER_RCS" && await Scalaire(geste, "SELECT RTRIM(NumeroGestion) FROM rcs.Dossier WHERE CONVERT(varchar(20), Id) = @s", ct, new SqlParameter("@s", idSource)) is string numeroGestion)
+        {
+            valeurs["DMNED_TYPE_DESTINATAIRE"] = "LIBRE";
+            valeurs["DMNED_LES_NUMEROS"] = numeroGestion;
+            valeurs["DMNED_LIBELLE_SOURCE"] = numeroGestion;
+        }
         // Les colonnes que la table du greffe porte (une base de banc n'en a qu'une partie) : celles de RIG v2 sinon.
         var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
         await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",

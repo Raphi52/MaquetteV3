@@ -290,6 +290,12 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
                     System.Globalization.CultureInfo.InvariantCulture);
             }
         }
+        // Un prolongement un-a-un (rcs.DossierMorale) porte la cle de sa table : l'ecrivain la donne, elle n'est pas un numero neuf (regles.md § 2).
+        if (!AncienneTable().IsMatch(table) && valeurs.GetValueOrDefault(colonneId) is int donnee)
+        {
+            await Scalaire($"INSERT INTO {table} ({string.Join(", ", valeurs.Keys)}) VALUES ({Marques(valeurs)})", valeurs, ct);
+            return donnee;
+        }
         if (!AncienneTable().IsMatch(table))
             throw new InvalidOperationException($"Geste refuse par le socle : {table}.{colonneId} n'est pas une colonne IDENTITY ; MAX + 1 redonnerait le numero d'une ligne supprimee (regles.md R13).");
         int id;
@@ -493,8 +499,8 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
 
     /// <summary>Les schemas qu'un ecrivain d'ecran ecrit : l'ancien RIG recopie (v2), les fiches reprises (rec), les bases communes V2
     /// reprises (commun), et les domaines passes au modele neuf (ref, lot 4 du plan-ed72ac5b ; rcs, lot 5 : diligences et relances ; pcol,
-    /// lot 6 : audiences et roles). Jamais soc, num, dbo.</summary>
-    public static readonly IReadOnlyList<string> SchemasEcrits = ["v2", "rec", "commun", "ref", "rcs", "pcol"];
+    /// lot 6 : audiences et roles ; doc, lot 26 : pieces). Jamais soc, num, dbo.</summary>
+    public static readonly IReadOnlyList<string> SchemasEcrits = ["v2", "rec", "commun", "ref", "rcs", "pcol", "doc"];
 
     /// <summary>Leve si <paramref name="sql"/> ecrit ailleurs que dans un schema de <see cref="SchemasEcrits"/>, ou change la structure de la base.</summary>
     // fix-ok: pas un correctif -- lot 6 du plan-a07e514f (29/11/2026) : « Imprimer », « Vider » (PROC_PAPERCUT) et « Relancer »,
@@ -512,7 +518,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
             throw new InvalidOperationException($"Geste refuse par le socle : un ecran genere n'ecrit que {string.Join(", ", SchemasEcrits.Select(s => s + ".*"))} de la base du greffe (ecrit : {string.Join(", ", interdites)}).");
     }
 
-    [GeneratedRegex(@"^(v2|rec|commun|ref|rcs|pcol)\.[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(v2|rec|commun|ref|rcs|pcol|doc)\.[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]
     private static partial Regex TableEcrite();
 
     /// <summary>La copie de la V2, sa recopie et la base commune : les tables d'avant le modele neuf.</summary>

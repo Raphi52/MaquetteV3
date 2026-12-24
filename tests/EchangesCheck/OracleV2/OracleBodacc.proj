@@ -34,17 +34,17 @@
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\BodaccBEdiSortant.cs" Link="V2\BodaccBEdiSortant.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\BodaccCEdiSortant.cs" Link="V2\BodaccCEdiSortant.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\BodaccPclEdiSortant.cs" Link="V2\BodaccPclEdiSortant.cs" />
-    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\BodaccCbcEdiSortant.cs" Link="V2\BodaccCbcEdiSortant.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\BodaccCbcEdiSortant.cs" Condition="Exists('$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\BodaccCbcEdiSortant.cs')" Link="V2\BodaccCbcEdiSortant.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\Xsd\BodaccA.cs" Link="V2\Xsd\BodaccA.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\Xsd\BodaccB.cs" Link="V2\Xsd\BodaccB.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\Xsd\BodaccC.cs" Link="V2\Xsd\BodaccC.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\Xsd\BodaccPcl.cs" Link="V2\Xsd\BodaccPcl.cs" />
-    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\Xsd\BodaccCbc.cs" Link="V2\Xsd\BodaccCbc.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\Xsd\BodaccCbc.cs" Condition="Exists('$(SourcesV2)\Edi\DLL\EdiMetier\EdiBodacc\Xsd\BodaccCbc.cs')" Link="V2\Xsd\BodaccCbc.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiClassXSD\EdiBodacc\Metropole\Bodacc_RCI_ent_v180.cs" Link="V2\Classes\Bodacc_RCI_ent_v180.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiClassXSD\EdiBodacc\Metropole\Bodacc_RCM_ent_v180.cs" Link="V2\Classes\Bodacc_RCM_ent_v180.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiClassXSD\EdiBodacc\Metropole\Bodacc_DPC_ent_v150.cs" Link="V2\Classes\Bodacc_DPC_ent_v150.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiClassXSD\EdiBodacc\Metropole\Bodacc_PCL_ent_v230.cs" Link="V2\Classes\Bodacc_PCL_ent_v230.cs" />
-    <Compile Include="$(SourcesV2)\Edi\DLL\EdiClassXSD\EdiBodacc\Metropole\Bodacc_CBC_ent_v020.cs" Link="V2\Classes\Bodacc_CBC_ent_v020.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiClassXSD\EdiBodacc\Metropole\Bodacc_CBC_ent_v020.cs" Condition="Exists('$(SourcesV2)\Edi\DLL\EdiClassXSD\EdiBodacc\Metropole\Bodacc_CBC_ent_v020.cs')" Link="V2\Classes\Bodacc_CBC_ent_v020.cs" />
     <Compile Include="$(SourcesV2)\Outils\AmiDLL\AmiSystem\AmiSerialisation.cs" Link="V2\AmiSerialisation.cs" />
     <Compile Include="$(SourcesV2)\Outils\DLL\RigTools\XML\RigXml.cs" Link="V2\RigXml.cs" />
   </ItemGroup>

@@ -116,8 +116,9 @@ internal static class FormaliteOfficeV2
     /// <summary>Le dossier <paramref name="idDossier"/> ; null s'il n'existe pas.</summary>
     internal static async Task<Dossier?> DossierAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("""
-            SELECT s.NumeroGestion, s.TypeRcs, s.DateCessation, ISNULL(RTRIM(e.Civilite), '') AS Civilite, RTRIM(e.Denomination) AS Denomination,
+        // DesignationShort (Divers\Metier.cs:355-360) : la civilite abregee et le PRENOM D'USAGE, a defaut les prenoms de l'etat civil ; mesure sur les relances SAGREM (lot 10 du plan-9ec7f16d).
+        await using var r = await geste.LireAsync($"""
+            SELECT s.NumeroGestion, s.TypeRcs, s.DateCessation, ISNULL(RTRIM({await DestinataireDossierV2.CiviliteAbregeeAsync(geste, "e.Civilite", ct)}), '') AS Civilite, (SELECT RTRIM(pp.Prenom) FROM rcs.InscritPhysique AS pp WHERE pp.IdDossier = s.Id) AS PrenomUsage, RTRIM(e.Denomination) AS Denomination,
                    RTRIM(e.Patronyme) AS Patronyme, RTRIM(e.NomUsage) AS NomUsage, RTRIM(e.Prenom) AS Prenom
             FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.Id = @d
             """, ct, new SqlParameter("@d", idDossier));
@@ -128,7 +129,7 @@ internal static class FormaliteOfficeV2
             : string.Join(' ', new[] { Texte("NomUsage") ?? Texte("Patronyme"), Texte("Prenom") }.Where(x => x is not null));
         // DossierRCS.DesignationShortAvecCivilite (_Dossier\DossierRCS.cs:628) : la designation de l'inscrit PM telle quelle (sans la
         // civilite « PM » de la fiche), la civilite devant le nom d'une personne physique seulement.
-        var avec = pm ? sans : string.Join(' ', new[] { Texte("Civilite"), sans }.Where(x => !string.IsNullOrEmpty(x)));
+        var avec = pm ? sans : string.Join(' ', new[] { Texte("Civilite"), Texte("NomUsage") ?? Texte("Patronyme"), Texte("PrenomUsage") ?? Texte("Prenom") }.Where(x => !string.IsNullOrEmpty(x)));
         return new Dossier(idDossier, FormeLigne.Texte(r, "NumeroGestion"), FormeLigne.Texte(r, "TypeRcs"), avec, sans, pm,
             FormeLigne.DateDe(r, "DateCessation"));
     }
@@ -466,7 +467,7 @@ internal static class FormaliteOfficeV2
             parties.Add("établissement référent fermé");
             // Specifique S123-124 MOTER : la dissolution de l'inscrit PM.
             await geste.EcrireAsync("""
-                UPDATE v2.INSCRIT_PM SET INSPM_DATE_DISSOLUTION = @maintenant, INSPM_DATE_FORMALITE_DISSOLUTION = @maintenant WHERE INSPM_ID_DSRCS = @d
+                UPDATE rcs.DossierMorale SET DateDissolution = @maintenant, DateFormaliteDissolution = @maintenant WHERE IdDossier = @d
                 """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@d", d.Id));
             await geste.EcrireAsync("""
                 UPDATE rcs.Dossier SET ModifieLe = @maintenant, DateMajInfogreffe = @maintenant, DateMajIntergreffe = @maintenant, EtatInpi = 'AEnvoyer'

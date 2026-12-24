@@ -1,0 +1,303 @@
+using System.Data;
+using System.Globalization;
+using System.Text;
+using System.Xml;
+using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Numerotation.Compteur;
+using RigV3.Serveur.Socle.Greffes;
+using RigV3.Serveur.Socle.Supervision;
+
+namespace RigV3.Serveur.Socle.Echanges;
+
+// LE CASIER JUDICIAIRE NATIONAL (lot 17 du plan-9ec7f16d). SOURCE (RIG v2) : Edi\DLL\EdiMetier\EdiCasierJudiciaire (EDI « CASIER_JUD »), l'extrait B2 des inscrits.
+//   DEMANDE : chaque casier a envoyer (CSRJD_ETAT_CJN = '1', hors evenement de procedure) devient une ligne a largeur fixe (403 caracteres) d'un fichier
+//   « NCJ-TF-B2_<date>_INTERGREFFE » ; RETOUR : un fichier de rejets (lignes de 413) ou de reponses (440) dit pour chaque demande : rejetee, neant, a communiquer au juge.
+// ECARTS : RIG v2 reunit tous les greffes dans un fichier du soir, la V3 en fait un par greffe (meme format, l'en-tete compte ses lignes) ; les trois listes
+// papier (reponses, rejets, agents commerciaux sans casier, processus TRCJNRET) ne sont PAS editees ; les initiales de l'agent apres le service manquent (elles
+// ne sont pas reprises dans la V3) ; une ligne de retour inconnue est dite au journal et n'arrete plus tout le fichier.
+public static class CasierJudiciaireNational
+{
+    public const string CodeEdi = "CASIER_JUD";
+    private const int LongueurDemande = 403, LongueurRejet = 413, LongueurReponse = 440, LongueurEnteteRejet = 26;
+    private const string AEnvoyer = "1", AVerifierGreffe = "2", ACommuniquerJuge = "3", EnCours = "5", Neant = "8";
+
+    /// <summary>Encoding.GetEncoding(1251) puis ASCII : « é » devient « e », un caractere sans equivalent « ? » (ModuleCasierJudiciaire.FormatData).</summary>
+    private static readonly Encoding Cyrillique = CodePagesEncodingProvider.Instance.GetEncoding(1251)!;
+
+    private static string Case(string? texte, int longueur)
+    {
+        var net = Encoding.ASCII.GetString(Cyrillique.GetBytes(texte ?? ""));
+        return net.Length > longueur ? net[..longueur] : net.PadRight(longueur);
+    }
+
+    /// <summary>LIBELLE_ERREUR de la base EDI de RIG v2, EDI « CASIER_JUD » (lue le 23/12/2026).</summary>
+    private static readonly Dictionary<string, string> Anomalies = new()
+    {
+        ["01"] = "Demandeur obligatoire", ["03"] = "Demandeur inconnu", ["08"] = "Demandeur non habilité", ["10"] = "Motif inexistant", ["11"] = "Nom patronymique obligatoire", ["12"] = "Nom patronymique alphabétique",
+        ["13"] = "Prénom obligatoire", ["14"] = "Prénoms alphabétiques", ["15"] = "Jour de naissance obligatoire", ["16"] = "Mois de naissance obligatoire", ["17"] = "Format jour de naissance", ["18"] = "Format mois de naissance",
+        ["19"] = "Format année de naissance", ["20"] = "Sexe 'M' ou 'F'", ["22"] = "Ville étrangère alphabétique", ["25"] = "Date de naissance postérieure à date du jour", ["33"] = "Nom d'usage alphabétique",
+        ["34"] = "Code INSEE naissance inconnu", ["35"] = "Code INSEE naissance interdit", ["36"] = "Code pays ou code INSEE obligatoires", ["37"] = "Code pays et code INSEE exclusifs", ["38"] = "Code pays inconnu",
+        ["40"] = "Format date de naissance", ["41"] = "Format date de naissance", ["43"] = "Code pays interdit", ["49"] = "Nom père alphabétique", ["50"] = "Prénom père alphabétique", ["51"] = "Nom mère obligatoire",
+        ["52"] = "Prénom mère alphabétique", ["60"] = "Motif non renseigné", ["63"] = "Année de naissance obligatoire", ["64"] = "Sexe obligatoire", ["91"] = "Structure fichier", ["92"] = "Enregistrement de type inconnu",
+        ["93"] = "Format enregistrement en-tête", ["94"] = "type de demande erroné", ["95"] = "Différence entre le nombre d'enregistrements annoncés et le nombre d'enregistrement réels", ["96"] = "Caractères non autorisés",
+        ["97"] = "Longueur enregistrement erroné",
+    };
+
+    private static string Libelle(string code) => Anomalies.GetValueOrDefault(code, "Code erreur inconnu");
+
+    // ================================================================================================= LA DEMANDE
+
+    public static async Task<bool> DemandesDuesAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_EVNPR IS NULL AND CSRJD_ETAT_CJN = @e", baseGreffe);
+        cmd.Parameters.AddWithValue("@e", AEnvoyer);
+        return await cmd.ExecuteScalarAsync(ct) is not null || (await FluxSortants.AReunirAsync(commune, null, CodeEdi, [greffe], ct)).Count > 0;
+    }
+
+    /// <summary>Les champs du flux, dans l'ordre de CasierJudiciaireXml.</summary>
+    private static readonly string[] Champs =
+    [
+        "IdCasierJudiciaire", "IdentifiantDemandeur", "NumGestion", "TypeRC", "NumChrono", "Service", "CodeMotifDemande", "NomPatronymique", "Prenoms", "NomUsageOuEpouse", "DateNaissance", "DateNaissanceNc",
+        "VilleEtrangere", "CodeINSEE", "CodeISOPaysNaissance", "Sexe", "NomPere", "PrenomPere", "NomMere", "PrenomMere", "CodeAnomalie", "LibelleAnomalie", "Reponse", "idFlusor",
+    ];
+
+    /// <summary>Le flux d'une demande (CasierJudiciaireXml serialise) ; null si le casier n'existe pas.</summary>
+    internal static async Task<Dictionary<string, string>?> ComposerAsync(SqlConnection baseGreffe, string greffe, int casier, int idFlux, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT c.*, d.NumeroGestion, d.TypeRcs, g.CodeCasierJudiciaire AS Demandeur, p.CodeNumerique AS Pays
+            FROM v2.CASIER_JUDICIAIRE AS c LEFT JOIN rcs.Action AS a ON a.Id = c.CSRJD_ID_ACTRC LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
+            LEFT JOIN ref.Greffe AS g ON g.Code = @g LEFT JOIN ref.Pays AS p ON p.Code = c.CSRJD_PAYS
+            WHERE c.CSRJD_ID_CSRJD = @id
+            """, baseGreffe);
+        cmd.Parameters.AddWithValue("@g", greffe);
+        cmd.Parameters.AddWithValue("@id", casier);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        if (!await r.ReadAsync(ct)) return null;
+        string T(string colonne) => r[colonne] is DBNull ? "" : Convert.ToString(r[colonne], CultureInfo.InvariantCulture)!;
+        string C(string colonne) => T("CSRJD_" + colonne);
+        var motif = C("CODE_MOTIF") is { Length: > 0 } m ? m : "IRC";
+        return new Dictionary<string, string>
+        {
+            ["IdCasierJudiciaire"] = casier.ToString(CultureInfo.InvariantCulture), ["IdentifiantDemandeur"] = T("Demandeur"), ["NumGestion"] = T("NumeroGestion"), ["TypeRC"] = T("TypeRcs"), ["NumChrono"] = C("NUM_CHRONO"),
+            ["Service"] = motif switch { "IRC" => "REGISTRE DU COMMERCE", "IRAC" => "AGENTS COMMERCIAUX", _ => "INCONNU" }, ["CodeMotifDemande"] = motif, ["NomPatronymique"] = C("PATRONYME"),
+            ["Prenoms"] = C("PRENOMS_ETAT_CIVIL"), ["NomUsageOuEpouse"] = C("NOM_USAGE"),
+            // La date nulle de RIG v2 (DBDateTime.ValeurNull).
+            ["DateNaissance"] = (r["CSRJD_DATE_NAISSANCE"] as DateTime? ?? new DateTime(1800, 1, 1)).ToString("s", CultureInfo.InvariantCulture), ["DateNaissanceNc"] = C("DATE_NAISSANCE_NC"),
+            ["VilleEtrangere"] = C("NATIONALITE") is "" or "FRA" ? "" : C("LIEU_NAISSANCE"), ["CodeINSEE"] = C("COM_INSEE"), ["CodeISOPaysNaissance"] = C("PAYS") == "FRA" ? "000" : T("Pays"), ["Sexe"] = C("SEXE"),
+            ["NomPere"] = C("NOM_PERE"), ["PrenomPere"] = C("PRENOMS_PERE"), ["NomMere"] = C("NOM_MERE"), ["PrenomMere"] = C("PRENOMS_MERE"), ["CodeAnomalie"] = "", ["LibelleAnomalie"] = "", ["Reponse"] = "",
+            ["idFlusor"] = idFlux.ToString(CultureInfo.InvariantCulture),
+        };
+    }
+
+    /// <summary>Le XmlSerializer de .NET Framework : la declaration sans encodage, xsd avant xsi, « &lt;Champ /&gt; » pour un texte vide.</summary>
+    internal static byte[] Ecrire(IReadOnlyDictionary<string, string> flux)
+    {
+        var sb = new StringBuilder("<?xml version=\"1.0\"?>\r\n<CasierJudiciaireXml xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n");
+        foreach (var champ in Champs)
+            sb.Append("  ").Append(new System.Xml.Linq.XElement(champ, flux[champ].Length == 0 ? null : flux[champ])).Append("\r\n");
+        return new UTF8Encoding(false).GetBytes(sb.Append("</CasierJudiciaireXml>").ToString());
+    }
+
+    internal static Dictionary<string, string> Lire(byte[] flux)
+    {
+        var racine = MessagesExtelia.Lire(flux).DocumentElement!;
+        return Champs.ToDictionary(c => c, c => MessagesExtelia.Valeur(racine, c));
+    }
+
+    /// <summary>La ligne d'une demande dans le fichier (ConstruireFichier) : 403 caracteres.</summary>
+    internal static string Ligne(IReadOnlyDictionary<string, string> f, string greffe)
+    {
+        var naissance = f["DateNaissanceNc"].Length > 0 ? f["DateNaissanceNc"] : DateTime.Parse(f["DateNaissance"], CultureInfo.InvariantCulture).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        return "2" + string.Concat(new (string Valeur, int Longueur)[]
+        {
+            (f["IdentifiantDemandeur"], 15), (f["NumChrono"] + (f["NumGestion"].Length > 0 ? "-" + f["NumGestion"] : ""), 24), ($"{greffe}-{f["IdCasierJudiciaire"]}-{f["idFlusor"]}", 32), (f["Service"], 32),
+            (f["CodeMotifDemande"], 5), (f["NomPatronymique"], 30), (f["Prenoms"], 62), (f["NomUsageOuEpouse"], 30), (naissance, 8), (f["VilleEtrangere"], 45), (f["CodeINSEE"], 5), (f["CodeISOPaysNaissance"], 3), (f["Sexe"], 1),
+            (f["NomPere"], 30), (f["PrenomPere"], 25), (f["NomMere"], 30), (f["PrenomMere"], 25),
+        }.Select(c => Case(c.Valeur, c.Longueur)));
+    }
+
+    private static string Reference(IReadOnlyDictionary<string, string> f)
+        => FluxEntrants.Couper($"{f["CodeMotifDemande"]} / {(f["NomPatronymique"] + " " + f["Prenoms"]).Trim()}{(f["NumGestion"].Length > 0 ? " / " + f["NumGestion"] : "")}", FluxEntrants.LongueurReference)!;
+
+    /// <summary>ExtraireRig puis ConstruireFichier : les casiers a envoyer, un fichier depose et NON ENVOYE. Rend son chemin (null : rien a demander).</summary>
+    public static async Task<(string? Chemin, int Demandes)> PreparerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, string? idfCft, string dossierSortie, Func<DateTime> maintenant, CancellationToken ct)
+    {
+        var casiers = new List<int>();
+        await using (var cmd = new SqlCommand("SELECT CSRJD_ID_CSRJD FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_EVNPR IS NULL AND CSRJD_ETAT_CJN = @e ORDER BY CSRJD_ID_CSRJD", baseGreffe))
+        {
+            cmd.Parameters.AddWithValue("@e", AEnvoyer);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct)) casiers.Add(r.GetInt32(0));
+        }
+        foreach (var casier in casiers)
+        {
+            var le = maintenant();
+            await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
+            // Le numero du flux est dans la demande : inscrit d'abord, rempli ensuite.
+            var idFlux = await FluxSortants.EcrireAsync(commune, tx, CodeEdi, greffe, casier, EtatsFluxSortant.Extrait, null, "XML", null, null, le, ct);
+            var flux = await ComposerAsync(baseGreffe, greffe, casier, idFlux, ct) ?? throw new InvalidOperationException($"Impossible de charger le casier judiciaire d'id {casier} sur le greffe {greffe}");
+            if (flux["IdentifiantDemandeur"].Length == 0) throw new InvalidOperationException($"Le greffe {greffe} n'a pas de code au casier judiciaire (ref.Greffe.CodeCasierJudiciaire) : aucune demande ne part.");
+            await FluxSortants.EcrireAsync(commune, tx, CodeEdi, greffe, casier, EtatsFluxSortant.Extrait, Ecrire(flux), "XML", Reference(flux), null, le, ct);
+            await using (var maj = new SqlCommand("UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ENVOI_CJN = @le, CSRJD_ETAT_CJN = @e WHERE CSRJD_ID_CSRJD = @id", baseGreffe))
+            {
+                maj.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = le });
+                maj.Parameters.AddWithValue("@e", EnCours);
+                maj.Parameters.AddWithValue("@id", casier);
+                await maj.ExecuteNonQueryAsync(ct);
+            }
+            await tx.CommitAsync(ct);
+        }
+
+        await using (var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct))
+        {
+            var flux = await FluxSortants.AReunirAsync(commune, tx, CodeEdi, [greffe], ct);
+            if (flux.Count == 0) return (null, 0);
+            var le = maintenant();
+            var idFichier = await FluxSortants.InscrireFichierAsync(commune, tx, CodeEdi, "TXT", idfCft, le, ct);
+            var texte = new StringBuilder("1").Append(Case($"0000-{idFichier}", 12)).Append("02").Append(flux.Count.ToString("D5", CultureInfo.InvariantCulture)).Append("\r\n");
+            foreach (var f in flux)
+                texte.Append(Ligne(Lire(f.Flux), greffe) is { Length: LongueurDemande } ligne ? ligne : throw new InvalidOperationException($"La demande {f.RigId} n'a pas {LongueurDemande} caractères")).Append("\r\n");
+            var octets = new UTF8Encoding(false).GetBytes(texte.ToString());
+            var nom = $"NCJ-TF-B2_{le.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture)}_INTERGREFFE";
+            Directory.CreateDirectory(dossierSortie);
+            var chemin = Path.Combine(dossierSortie, nom);
+            await FluxSortants.FinirFichierAsync(commune, tx, idFichier, nom, octets, chemin, [.. flux.Select(f => f.Id)], le, ct);
+            await File.WriteAllBytesAsync(chemin, octets, ct);
+            await tx.CommitAsync(ct);
+            return (chemin, flux.Count);
+        }
+    }
+
+    // ================================================================================================= LE RETOUR
+
+    /// <summary>TraiterFichier : un flux par ligne de rejet ou de reponse, rattache a sa demande ; un rejet du fichier entier met le fichier envoye en erreur.
+    /// Rend le refus (null : pris) et ce qu'il faut dire.</summary>
+    public static async Task<(string? Refus, IReadOnlyList<string> ADire)> RecevoirAsync(SqlConnection commune, string nom, byte[] contenu, string? origine, DateTime maintenant, CancellationToken ct)
+    {
+        var aDire = new List<string>();
+        await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
+        if (await MessagesExtelia.DejaRecuAsync(commune, tx, CodeEdi, contenu, ct) is not null) return (null, aDire);
+        var idFichier = await FluxEntrants.InscrireFichierAsync(commune, tx, CodeEdi, nom, "TXT", contenu, EtatsFichierEntrant.Recu, maintenant, origine, null, null, ct);
+        string? erreur = null;
+        await tx.SaveAsync("flux", ct);
+        try
+        {
+            using var lecteur = new StringReader(Encoding.UTF8.GetString(contenu).TrimStart('\uFEFF'));
+            var lignes = new List<string>();
+            while (lecteur.ReadLine() is { } l) lignes.Add(l);
+            var entete = lignes.FirstOrDefault() ?? throw new InvalidDataException("Le fichier ne contient aucune ligne.");
+            if (entete.Length is not (LongueurEnteteRejet or LongueurReponse)) throw new InvalidDataException($"Le type d'entête de fichier n'a pas pu être déterminé (taille = {entete.Length}).");
+            var rejets = entete.Length == LongueurEnteteRejet;
+            if (rejets && !entete[1..13].Contains('-')) throw new InvalidDataException("L'entête de fichier n'a pas pu être décodée car le symbole '-' est introuvable.");
+            if (lignes.Count == 1)
+            {
+                var fautes = rejets ? string.Join("\r\n", new[] { entete[20..22], entete[22..24], entete[24..26] }.Where(Anomalie).Select(c => $"{Libelle(c)} (code anomalie n°{c})")) : "";
+                var numero = rejets ? entete[1..13].Trim().Split('-', 2)[1].Trim() : "";
+                await using var cmd = new SqlCommand("UPDATE edi.FichierSortant SET Etat = @e, Erreur = @m WHERE Id = @id AND CodeEdi = @edi", commune, tx);
+                cmd.Parameters.AddWithValue("@e", EtatsFichierSortant.ErreurConstruction);
+                cmd.Parameters.AddWithValue("@m", $"Le fichier de rejet '{nom}' a signalé une erreur de structure dans ce fichier sortant : {fautes}");
+                cmd.Parameters.AddWithValue("@id", int.TryParse(numero, out var id) ? id : 0);
+                cmd.Parameters.AddWithValue("@edi", CodeEdi);
+                if (await cmd.ExecuteNonQueryAsync(ct) == 0) throw new InvalidDataException($"Rejet d'un fichier sortant non trouvé en base de données : {fautes} / {entete}");
+                aDire.Add($"Casier judiciaire : le fichier de demandes n°{numero} est rejeté en entier ({fautes.Replace("\r\n", " ; ")}).");
+            }
+            foreach (var ligne in lignes.Skip(1).Where(l => l.Length > 0))
+            {
+                var identifiant = ligne.Length == (rejets ? LongueurRejet : LongueurReponse) ? (rejets ? ligne[40..72] : ligne[52..84]).Trim() : "";
+                var (demande, greffe, rigId) = int.TryParse(identifiant.Split('-').ElementAtOrDefault(2), out var idFlux) ? await DemandeAsync(commune, tx, idFlux, ct) : default;
+                if (demande is null)
+                {
+                    aDire.Add($"Casier judiciaire, {nom} : une ligne ne correspond à aucune demande de la V3 (« {identifiant} », {ligne.Length} caractères). Une demande partie de RIG v2 se retrouve dans RIG v2.");
+                    continue;
+                }
+                if (rejets)
+                {
+                    var codes = Enumerable.Range(0, 5).Select(i => ligne.Substring(403 + 2 * i, 2)).ToList();
+                    (demande["CodeAnomalie"], demande["LibelleAnomalie"]) = (string.Concat(codes), string.Join(" - ", codes.Where(Anomalie).Select(Libelle)));
+                }
+                else demande["Reponse"] = ligne[415] is '0' or '1' ? ligne[415].ToString() : throw new InvalidDataException($"Erreur durant la lecture de la réponse associée au flux sortant d'id. {idFlux}");
+                await FluxEntrants.AjouterFluxAsync(commune, tx, idFichier, CodeEdi, greffe!, "XML", Ecrire(demande), rigId, Reference(demande), maintenant, ct);
+            }
+        }
+        catch (Exception e) when (e is InvalidDataException or XmlException)
+        {
+            await tx.RollbackAsync("flux", ct);
+            (erreur, aDire) = (e.Message, []);
+        }
+        await FluxEntrants.FinirFichierAsync(commune, tx, idFichier, erreur is null ? EtatsFichierEntrant.Traite : EtatsFichierEntrant.ErreurTraitement, erreur, maintenant, null, null, ct);
+        await tx.CommitAsync(ct);
+        return (erreur, aDire);
+    }
+
+    private static bool Anomalie(string code) => code.Trim() is { Length: > 0 } and not "00";
+
+    private static async Task<(Dictionary<string, string>? Demande, string? Greffe, int? RigId)> DemandeAsync(SqlConnection commune, SqlTransaction tx, int idFlux, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT Flux, CodeGreffe, RigId FROM edi.FluxSortant WHERE Id = @id AND CodeEdi = @edi AND Flux IS NOT NULL", commune, tx);
+        cmd.Parameters.AddWithValue("@id", idFlux);
+        cmd.Parameters.AddWithValue("@edi", CodeEdi);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        return await r.ReadAsync(ct) ? (Lire((byte[])r[0]), r.GetString(1), r[2] as int?) : default;
+    }
+
+    /// <summary>IntegrerRig : l'etat du casier apres un rejet (a verifier par le greffe) ou une reponse (neant, a communiquer au juge).</summary>
+    public static async Task<BilanRpva> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, Func<DateTime> maintenant, CancellationToken ct)
+    {
+        var (integres, aDire) = (0, new List<string>());
+        foreach (var flux in await FluxEntrants.AIntegrerAsync(commune, CodeEdi, greffe, ct))
+        {
+            ct.ThrowIfCancellationRequested();
+            var le = maintenant();
+            var f = Lire(flux.Flux ?? []);
+            var (etat, dit) = f["CodeAnomalie"].Length > 0 ? (AVerifierGreffe, "Rejet") : f["Reponse"] == "0" ? (Neant, "Néant") : (ACommuniquerJuge, "A communiquer juge");
+            await using var cmd = new SqlCommand("UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_RETOUR_CJN = @le, CSRJD_ETAT_CJN = @e, CSRJD_CODE_REJET = @c, CSRJD_DATE_RECEP_REJET = @r WHERE CSRJD_ID_CSRJD = @id", baseGreffe);
+            cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = le });
+            cmd.Parameters.AddWithValue("@e", etat);
+            cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 10) { Value = etat == AVerifierGreffe ? f["CodeAnomalie"] : DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@r", SqlDbType.DateTime) { Value = etat == AVerifierGreffe ? le : DBNull.Value });
+            cmd.Parameters.AddWithValue("@id", int.Parse(f["IdCasierJudiciaire"], CultureInfo.InvariantCulture));
+            var erreur = await cmd.ExecuteNonQueryAsync(ct) == 1 ? null : $"Erreur de récupération du casier judiciaire d'id {f["IdCasierJudiciaire"]} sur le greffe {greffe}";
+            await FluxEntrants.FinirFluxAsync(commune, flux.Id, erreur is null ? EtatsFluxEntrant.Integre : EtatsFluxEntrant.ErreurIntegration, flux.RigId, erreur is null ? $"{flux.Reference} ({dit})" : flux.Reference, erreur, le, ct);
+            if (erreur is null) integres++; else aDire.Add($"{CodeEdi}, flux entrant {flux.Id} : {erreur}");
+        }
+        return new BilanRpva(integres, aDire.Count, aDire);
+    }
+}
+
+/// <summary>LE CASIER JUDICIAIRE. ETEINT PAR DEFAUT : a remplir pour l'allumer, « Echanges:CasierJudiciaire:Greffes », DossierReception, IdfCft.</summary>
+public sealed class EchangeCasierJudiciaire(CatalogueGreffes catalogue, BaseRig commune, DistributeurNumeros numeros, JournalErreurs journal, ReglagesSupervision supervision, IConfiguration configuration,
+                                            ILogger<EchangeCasierJudiciaire> log) : EchangeJudiciaire(catalogue, commune, numeros, journal, supervision, configuration, log)
+{
+    public const string NomTraitement = "echanges-casier-judiciaire";
+
+    public override string Nom => NomTraitement;
+    protected override string Section => "CasierJudiciaire";
+
+    /// <summary>Un retour porte les demandes de tous les greffes : le premier greffe actif le prend, chacun integre les siennes.</summary>
+    protected override bool EstDuGreffe(string nomFichier, string greffe) => true;
+
+    protected override Task<bool> AIntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct) => FluxEntrants.FluxAIntegrerAsync(commune, CasierJudiciaireNational.CodeEdi, greffe, ct);
+    protected override Task<bool> APreparerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct) => CasierJudiciaireNational.DemandesDuesAsync(commune, baseGreffe, greffe, ct);
+
+    protected override async Task<string?> RecevoirAsync(SqlConnection commune, string greffe, string nom, byte[] contenu, string chemin, CancellationToken ct)
+    {
+        var (refus, aDire) = await CasierJudiciaireNational.RecevoirAsync(commune, nom, contenu, chemin, DateTime.Now, ct);
+        foreach (var texte in aDire) await DireAsync(greffe, texte);
+        return refus;
+    }
+
+    protected override async Task<IReadOnlyList<string>> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct)
+    {
+        var bilan = await CasierJudiciaireNational.IntegrerAsync(commune, baseGreffe, greffe, () => DateTime.Now, ct);
+        if (bilan.Integres > 0) Log.LogInformation("Casier judiciaire, greffe {Greffe} : {Integres} réponses et rejets intégrés", greffe, bilan.Integres);
+        return bilan.ADire;
+    }
+
+    protected override async Task<IReadOnlyList<string>> PreparerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct)
+    {
+        var (chemin, demandes) = await CasierJudiciaireNational.PreparerAsync(commune, baseGreffe, greffe, Reglage("IdfCft"), DossierSortie, () => DateTime.Now, ct);
+        if (chemin is not null) Log.LogInformation("Casier judiciaire : {Chemin} construit ({Demandes} demandes), non envoyé", chemin, demandes);
+        return [];
+    }
+}

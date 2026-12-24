@@ -313,13 +313,27 @@ internal static class TitreExecutoireV2
     {
         var code = typeInstance == "IP" ? "TYPE_SCEAU_TITRE_EXECUTOIRE_IP" : "TYPE_SCEAU_COPIE_EXECUTOIRE";
         var reference = await CreationPcV2.ParametreAsync(geste, code, ct) is { Length: > 0 } p ? p : "SCEAU_SEUL";
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.ELEMENT_FUSION", ct)).Count == 0) return (null, null);
+        return await SceauDeReferenceAsync(geste.Base, geste.Transaction, reference, ct);
+    }
+
+    /// <summary>Le sceau <paramref name="reference"/> du greffe (ELEMENT_FUSION et son image en GED) ; null sans refus s'il n'est pas declare.</summary>
+    internal static async Task<(Sceau? Sceau, string? Refus)> SceauDeReferenceAsync(SqlConnection cn, SqlTransaction? tx, string reference, CancellationToken ct)
+    {
+        SqlCommand Requete(string sql, string nomParametre, string valeur)
+        {
+            var cmd = new SqlCommand(sql, cn, tx);
+            cmd.Parameters.AddWithValue(nomParametre, valeur);
+            return cmd;
+        }
+        await using (var existe = Requete("SELECT OBJECT_ID(@t)", "@t", "v2.ELEMENT_FUSION"))
+            if (await existe.ExecuteScalarAsync(ct) is null or DBNull) return (null, null);
         string? document = null;
         int hauteur = 0, largeur = 0, rogner = 0;
-        await using (var r = await geste.LireAsync("""
+        await using (var cmd = Requete("""
             SELECT TOP (1) ELMFS_NUM_DOCUMENT, ELMFS_HAUTEUR_MAX_MM, ELMFS_LARGEUR_MAX_MM, ELMFS_ROGNER_MM FROM v2.ELEMENT_FUSION
             WHERE ELMFS_REFERENCE = @r ORDER BY ELMFS_PAR_DEFAUT DESC, ELMFS_ID_ELMFS
-            """, ct, new SqlParameter("@r", reference)))
+            """, "@r", reference))
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct))
             {
                 int E(string c) => r[c] is DBNull ? 0 : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
@@ -329,15 +343,15 @@ internal static class TitreExecutoireV2
         if (document is null) return (null, null);
         byte[]? archive = null;
         var nom = "";
-        await using (var r = await geste.LireAsync("SELECT TOP (1) GDRG_FICHIER, GDRG_NOM_FICHIER FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = @d", ct,
-                         new SqlParameter("@d", document)))
+        await using (var cmd = Requete("SELECT TOP (1) GDRG_FICHIER, GDRG_NOM_FICHIER FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = @d", "@d", document))
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct))
             {
                 archive = r["GDRG_FICHIER"] as byte[];
                 nom = FormeLigne.Texte(r, "GDRG_NOM_FICHIER");
             }
         if (archive is null)
-            return (null, $"Le sceau « {reference} » (document GED {document}) n'a pas de fichier dans la GED du greffe : le titre exécutoire ne peut pas le porter.");
+            return (null, $"Le sceau « {reference} » (document GED {document}) n'a pas de fichier dans la GED du greffe : le document ne peut pas le porter.");
         var image = FichierGed.Extraire(archive, nom, out var motif);
         return image is null ? (null, $"Le sceau « {reference} » n'a pas pu être lu dans la GED : {motif}") : (new Sceau(image, hauteur, largeur, rogner), null);
     }
@@ -345,12 +359,12 @@ internal static class TitreExecutoireV2
     // ------------------------------------------------------------------------------------------------------------- LA FORMULE ET LE SCEAU
 
     /// <summary>Aspose.Pdf.PageSize.A4.Height (MilimetreToPixel, AmiAsposePdf.Calcul.cs:9-14).</summary>
-    private const double HauteurA4 = 842;
+    internal const double HauteurA4 = 842;
 
-    private static double Mm(double mm) => mm * HauteurA4 / 297.0;
+    internal static double Mm(double mm) => mm * HauteurA4 / 297.0;
 
     /// <summary>GetPixelFromPoint (AmiAsposePdf.ItextSharp.cs:400-412).</summary>
-    private static int PixelDePoint(int point) => point switch
+    internal static int PixelDePoint(int point) => point switch
     {
         6 => 8, 7 => 9, 8 => 11, 9 => 12, 10 => 13, 11 => 15, 12 => 16, 13 => 17, 14 => 19, 15 => 21, 16 => 22, 17 => 23, 18 => 24,
         19 => 26, 20 => 26, 21 => 29, 22 => 29, 23 => 32, 24 => 32, 25 => 35, 26 => 35, 27 => 36, 28 => 37, 29 => 38, 30 => 40,
@@ -457,10 +471,63 @@ internal static class TitreExecutoireV2
         return lignes;
     }
 
+    /// <summary>
+    /// Les annotations visibles de la page <paramref name="numero"/> (signatures electroniques, champs, tampons) dessinees dans son contenu : une page
+    /// redessinee ne garde que lui. Une signature garde sa taille et monte avec la page reduite (_CopySignature, AmiAsposePdf.ItextSharp.cs:965-1010) ; le
+    /// reste se reduit avec elle (_FlattenAllFields).
+    /// </summary>
+    private static byte[] DessinerAnnotations(byte[] pdf, int numero, double ratio)
+    {
+        const int Cachee = 2, SansEcran = 32;
+        using var doc = PdfReader.Open(new MemoryStream(pdf), PdfDocumentOpenMode.Modify);
+        var page = doc.Pages[numero - 1];
+        if (page.Elements.GetArray("/Annots") is not { Elements.Count: > 0 } annotations) return pdf;
+        static PdfDictionary? Dico(PdfItem? item) => (item is PdfSharp.Pdf.Advanced.PdfReference r ? r.Value : item) as PdfDictionary;
+        var hauteur = page.Height.Point;
+        var dessins = new System.Text.StringBuilder("Q\n");
+        var formes = page.Resources.Elements.GetDictionary("/XObject");
+        if (formes is null) page.Resources.Elements["/XObject"] = formes = new PdfDictionary(doc);
+        var posees = 0;
+        foreach (var item in annotations.Elements)
+        {
+            if (Dico(item) is not { } a || (a.Elements.GetInteger("/F") & (Cachee | SansEcran)) != 0) continue;
+            var apparence = Dico(Dico(a.Elements["/AP"])?.Elements["/N"]);
+            if (apparence is { Stream: null }) apparence = Dico(apparence.Elements[a.Elements.GetName("/AS")]);       // une case : l'apparence de son etat
+            if (apparence is not { Stream: not null, Reference: { } reference }) continue;
+            var cadre = a.Elements.GetRectangle("/Rect");
+            var boite = apparence.Elements.GetRectangle("/BBox");
+            if (cadre.IsZero || boite.IsZero) continue;
+            // Le cadre de l'annotation recoit la boite de son apparence, sa matrice appliquee (PDF 32000-1, 12.5.5).
+            var m = apparence.Elements.GetMatrix("/Matrix", true);
+            var coins = new[] { new XPoint(boite.X1, boite.Y1), new XPoint(boite.X2, boite.Y1), new XPoint(boite.X1, boite.Y2), new XPoint(boite.X2, boite.Y2) }.Select(m.Transform).ToList();
+            var (x0, y0, l, h) = (coins.Min(p => p.X), coins.Min(p => p.Y), coins.Max(p => p.X) - coins.Min(p => p.X), coins.Max(p => p.Y) - coins.Min(p => p.Y));
+            if (l <= 0 || h <= 0) continue;
+            var (bas, etirement) = (cadre.Y1, 1.0);
+            if (a.Elements.GetName("/FT") == "/Sig")
+            {
+                // Placee avant la reduction pour retomber, apres elle, a sa taille et montee d'autant que le bas de la page.
+                etirement = 1 / ratio;
+                bas = hauteur - (hauteur - (cadre.Y1 + hauteur - (int)(hauteur * ratio))) / ratio;
+            }
+            var (sx, sy) = (cadre.Width / l, cadre.Height / h * etirement);
+            var nom = $"/RigAnnotation{++posees}";
+            formes.Elements[nom] = reference;
+            dessins.Append(CultureInfo.InvariantCulture, $"q {sx:0.######} 0 0 {sy:0.######} {cadre.X1 - x0 * sx:0.####} {bas - y0 * sy:0.####} cm {nom} Do Q\n");
+        }
+        if (posees == 0) return pdf;
+        page.Contents.PrependContent().CreateStream("q\n"u8.ToArray());
+        page.Contents.AppendContent().CreateStream(System.Text.Encoding.ASCII.GetBytes(dessins.ToString()));
+        page.Elements.Remove("/Annots");
+        using var flux = new MemoryStream();
+        doc.Save(flux, false);
+        return flux.ToArray();
+    }
+
     /// <summary>UnzoomY (AmiAsposePdf.ItextSharp.cs:867-960) pour une page en portrait : la page <paramref name="numero"/> redessinee a
     /// <paramref name="ratio"/> de sa hauteur, le haut fixe, sa largeur inchangee ; les autres pages telles quelles.</summary>
-    private static byte[] Reduire(byte[] pdf, int numero, double ratio)
+    internal static byte[] Reduire(byte[] pdf, int numero, double ratio)
     {
+        pdf = DessinerAnnotations(pdf, numero, ratio);
         using var source = PdfReader.Open(new MemoryStream(pdf), PdfDocumentOpenMode.Import);
         using var forme = XPdfForm.FromStream(new MemoryStream(pdf));
         using var sortie = new PdfDocument();

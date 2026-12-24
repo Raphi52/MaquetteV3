@@ -21,11 +21,16 @@
     <Compile Include="ModelesHtml.cs" />
     <Compile Include="Factures.cs" />
     <Compile Include="DocumentsWord.cs" />
+    <Compile Include="LettresEnvoi.cs" />
+    <Compile Include="CopieConforme.cs" />
     <Compile Include="ModelesHtmlProcessus.cs" />
     <Compile Include="Reclamations.cs" />
     <Compile Include="EditionsALaDemande.cs" />
+    <Compile Include="DocumentsCommande.cs" />
+    <Compile Include="DocumentsRequisition.cs" />
     <Compile Include="Inscriptions.cs" />
     <Compile Include="DonneesModeles.cs" />
+    <Compile Include="TirageModeles.cs" />
     <Compile Include="Kbis.cs" />
     <Compile Include="Minutes.cs" />
     <Compile Include="AnnexesMinuteReda.cs" />

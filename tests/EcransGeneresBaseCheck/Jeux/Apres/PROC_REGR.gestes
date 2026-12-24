@@ -1,0 +1,46 @@
+# « Registres du RCS » (EcrivainRegistresRcs, EditionsALaDemande ; donnees : Apres/PROC_REGR.sql). Ici, apres les autres jeux : le registre certifie rattache leurs formalites.
+geste: Creer
+resultat: refuse
+erreur: Registre › Registre à éditer = Choisissez le registre à éditer.
+---
+geste: Creer
+valeur: Registre › Registre à éditer = Registre chronologique
+resultat: refuse
+erreur: Étendue › Date de début = Choisissez des dates, ou des numéros.
+---
+geste: Creer
+valeur: Registre › Registre à éditer = Registre chronologique
+valeur: Étendue › Date de début = 2026-06-02
+valeur: Étendue › Date de fin = 2026-06-01
+resultat: refuse
+erreur: Étendue › Date de fin = La date de fin est avant la date de début.
+---
+# Un registre chronologique, d'un numero a l'autre.
+geste: Creer
+valeur: Registre › Registre à éditer = Registre chronologique
+valeur: Étendue › Du n° = F99/974001
+valeur: Étendue › Au n° = F99/974002
+resultat: fait
+contient: Registre chronologique du n° F99/974001 au n° F99/974002 édité, demande 
+controle: SELECT CONCAT(d.DMND_NOM, '|', l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, '|', LEFT(c.CLLCT_LIBELLE_ECRAN, 5), '|', CASE WHEN d.DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'affaire' END) FROM v2.DEMANDE AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND JOIN v2.COLLECTION AS c ON c.CLLCT_ID_CLLCT = d.DMND_ID_AUTRE WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REGR') => registre chrono|LCHRORC_1_IMP 2|REGR_|affaire
+---
+geste: Creer
+valeur: Registre › Registre à éditer = Registre des dépôts d'actes
+valeur: Étendue › Date de début = 2026-06-01
+resultat: fait
+contient: Registre des dépôts d'actes du 01/06/2026 édité, demande 
+controle: SELECT CONCAT(d.DMND_NOM, '|', l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE) FROM v2.DEMANDE AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REGR') => registre des dépôts d'actes|PDAS_1_IMP 3
+---
+# Le registre certifie jusqu'a hier : les deux formalites de la societe, ni celle de l'agent commercial, ni celle d'avant le registre precedent.
+geste: Creer
+valeur: Registre › Registre à éditer = Registre des formalités certifié
+valeur: Étendue › Date de fin = {J-1:saisie}
+resultat: fait
+contient:  certifié : 2 formalité(s), du F99/974001 au F99/974002, demande 
+controle: SELECT CONCAT(r.RGAUT_TYPE_REGISTRE, r.RGAUT_ETAT_REGISTRE, '|', r.RGAUT_MIN, '|', r.RGAUT_MAX, '|', (SELECT COUNT(*) FROM rcs.InscriptionRegistre AS i WHERE i.IdRegistreAuthentique = r.RGAUT_ID_RGAUT), '|', l.LGEDT_CODE_MODELE_DOC, '|', CASE WHEN r.RGAUT_DATE_MIN = (SELECT RGAUT_DATE_MAX FROM v2.REGISTRE_AUTHENTIQUE WHERE RGAUT_ID_RGAUT = 9740001) THEN 'a la suite' ELSE 'TROU' END) FROM v2.REGISTRE_AUTHENTIQUE AS r JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_LGEDT = r.RGAUT_ID_LGEDT WHERE l.LGEDT_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REGR') => F1|F99/974001|F99/974002|2|LCHRORC_3_IMP|a la suite
+---
+geste: Creer
+valeur: Registre › Registre à éditer = Registre des formalités certifié
+valeur: Étendue › Date de fin = {J-1:saisie}
+resultat: refuse
+erreur: Étendue › Date de fin = Aucune formalité à certifier jusqu'au {J-1} : le registre est déjà certifié jusque-là.

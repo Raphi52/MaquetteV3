@@ -34,5 +34,5 @@ erreur: ligne 1801312 = La divergence du dossier 2026 B 81302 est un signalement
 lignes:
 BE ALPHA SAS · 2027 B 14001 | Divergence du 01/11/2026 · demandeur Banque Banc | Dossiers actifs | AFaire | []
 DIVERGENCES BETA SAS · 2026 B 81302 | Divergence du {J-5} · demandeur INPI · DIV18B (Date de naissance différente) · radié le {J-30} | Dossiers radiés | AFaire | []
-controle: SELECT CONCAT(DIVER_STATUS, '|', DIVER_CODE_MOTIF, '|', DIVER_COMMENTAIRES_MOTIF, '|', CASE WHEN DIVER_DATE_MODIFICATION IS NULL THEN 'sans date' ELSE 'date' END) FROM v2.DIVERGENCE WHERE DIVER_ID_DIVER = 1801311 => 2|DPDOUBLON|Déjà signalée par le greffe|date
+controle: SELECT CONCAT(Statut, '|', MotifDivergence, '|', CommentaireMotif, '|', CASE WHEN ModifieLe IS NULL THEN 'sans date' ELSE 'date' END) FROM rcs.Divergence WHERE Id = 1801311 => 2|DPDOUBLON|Déjà signalée par le greffe|date
 controle: SELECT CONCAT(DMND_CODE_PROSS, DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', DMND_ID_DSRCS) FROM v2.DEMANDE WHERE DMND_NOM = 'Divergence sur le dossier 2026B81301 déclarer par GREFFE DE TEST' => DBENT|2026B81301|1801301

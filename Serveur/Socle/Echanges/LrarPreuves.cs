@@ -1,6 +1,5 @@
 using System.Data;
 using System.Globalization;
-using System.Text.Json;
 using Microsoft.Data.SqlClient;
 
 namespace RigV3.Serveur.Socle.Echanges;
@@ -12,7 +11,7 @@ public static partial class RetoursLrar
     public const string CodePreuves = "POSTE_PREUVE_DEPOT";
     private const string Depot = "PreuveDepot", Avis = "AvisReception";
 
-    private static void VerifierReference(FluxEntrantAIntegrer f, string greffe, int id, string nature)
+    private static PliPostal VerifierReference(FluxEntrantAIntegrer f, string greffe, int id, string nature)
     {
         var p = new ParametresV2(f.Reference);
         if (id <= 0 || p.Lire("Greffe") != greffe || p.Lire("IdEnveloppe") != id.ToString(CultureInfo.InvariantCulture)
@@ -21,20 +20,9 @@ public static partial class RetoursLrar
 
         // Le même code-barres figure dans le JSON d'origine (lignes 382-434).
         if (f.Flux is not { Length: > 0 }) throw new InvalidDataException("JSON de La Poste absent.");
-        using var json = JsonDocument.Parse(f.Flux);
-        var racine = json.RootElement;
-        if (nature == Avis)
-        {
-            racine = racine.GetProperty("ackReceipt");
-            if (racine.ValueKind == JsonValueKind.Array)
-            {
-                if (racine.GetArrayLength() != 1) throw new InvalidDataException("Avis de réception ambigu.");
-                racine = racine[0];
-            }
-        }
-        var code = racine.GetProperty("letter").GetProperty("compInfo1").GetString();
-        if (code is not ['E', ..] || !int.TryParse(code.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var lu) || lu != id)
-            throw new InvalidDataException("Le code-barres du JSON ne correspond pas au pli.");
+        var pli = LireJson(f.Flux);
+        if (NumeroEnveloppe(pli.CodeBarres) != id) throw new InvalidDataException("Le code-barres du JSON ne correspond pas au pli.");
+        return pli;
     }
 
     private static async Task<Issue> IntegrerPieceAsync(SqlConnection plieuse, SqlConnection bg, string greffe,
@@ -42,11 +30,12 @@ public static partial class RetoursLrar
     {
         var id = f.RigId ?? 0;
         var nature = new ParametresV2(f.Reference).Lire("TypeFichier") ?? "";
-        VerifierReference(f, greffe, id, nature);
+        var postal = VerifierReference(f, greffe, id, nature);
         DateTime? date;
-        string? cip;
+        string? cip, numDemande;
         await using (var cmd = new SqlCommand("""
-            SELECT IENV_CODEGREFFE, IENV_DELETED, IENV_TYPE_TIMBRE, IENV_DATE_AFFRANCHISSEMENT, IENV_DATE_DISTRIBUTION, IENV_CIP_ID_PLI
+            SELECT IENV_CODEGREFFE, IENV_DELETED, IENV_TYPE_TIMBRE, IENV_DATE_AFFRANCHISSEMENT, IENV_DATE_DISTRIBUTION, IENV_CIP_ID_PLI,
+                   IENV_NUM_DEMANDE
             FROM dbo.IMP_ENVELOPPE WHERE IENV_ID_IMP_ENVELOPPE=@id
             """, plieuse))
         {
@@ -55,8 +44,10 @@ public static partial class RetoursLrar
             if (!await r.ReadAsync(ct) || Texte(r, 0) != greffe || greffe.StartsWith("99", StringComparison.Ordinal)
                 || r[1] is not false || Texte(r, 2) != "3")
                 throw new InvalidDataException("Enveloppe recommandée du greffe introuvable, supprimée ou de développement.");
-            date = Date(r, nature == Depot ? 3 : 4);
+            // La V2 pose la remise du JSON sur l'enveloppe quand le centre ne l'a pas (TraiterFichier) ; la V3 n'y écrit pas.
+            date = nature == Depot ? Date(r, 3) : Date(r, 4) ?? (postal.RemisLe is { Year: > 2000 } remis ? remis : null);
             cip = Texte(r, 5)?.TrimEnd();
+            numDemande = Texte(r, 6)?.TrimEnd();
         }
 
         // L'absence de pièce ne termine pas le flux : la prochaine passe pourra le reprendre.
@@ -73,7 +64,7 @@ public static partial class RetoursLrar
             if (dater && (maintenant - date.Value).TotalHours < delai) return Issue.EnAttente;
         }
 
-        Plieuse.VerifierPdf(piece.Contenu);
+        var pages = Plieuse.VerifierPdf(piece.Contenu);
         // Une seule transaction dans le greffe. Si la mise à jour du flux commun
         // échoue ensuite, la relecture retrouve la pièce et ne redatera pas la lettre.
         await using var tx = (SqlTransaction)await bg.BeginTransactionAsync(ct);
@@ -99,7 +90,10 @@ public static partial class RetoursLrar
                 IF @dater=1
                     UPDATE v2.LRAR_INFOS SET LRARI_DATE_RECEPTION=@date, LRARI_TYPE_DATE=COALESCE(NULLIF(LRARI_TYPE_DATE,''),'RECEPTION'),
                         LRARI_MODE_TRAITEMENT=@mode
-                    WHERE LRARI_NUM_LRAR=@n AND LRARI_ID_ENVELOPPE=@id;
+                    WHERE LRARI_NUM_LRAR=@n AND LRARI_ID_ENVELOPPE=@id
+                      -- Une date saisie par un agent (LRARI_UTIL_MODIF) fait foi : V2 ae2c2f5fe, Entrant:1280-1284.
+                      AND (LRARI_DATE_RECEPTION IS NULL OR ISNULL(LRARI_UTIL_MODIF,'')='');
+                SELECT 1;
             END
             """, bg, tx);
         sauver.Parameters.AddWithValue("@id", id);
@@ -112,7 +106,12 @@ public static partial class RetoursLrar
         sauver.Parameters.AddWithValue("@dater", dater);
         var mode = dater && await DiligenceAsync(bg, lettre.Numero, ct, tx) != null ? "SURV" : lettre.Mode ?? "INDEFINI";
         sauver.Parameters.AddWithValue("@mode", mode);
-        await sauver.ExecuteNonQueryAsync(ct);
+        // Classer une seule fois : une pièce déjà gardée (flux rejoué, ZIP reçu deux fois) est déjà dans le dossier.
+        if (await sauver.ExecuteScalarAsync(ct) is 1 && nature == Avis)
+        {
+            await ClasserAvisAsync(bg, tx, id, lettre.Numero, cip, numDemande, date.Value, piece.Nom, piece.Contenu, pages, maintenant, ct);
+            if (piece.Nom.Contains("RR_", StringComparison.Ordinal)) await StatutLivreAsync(plieuse, bg, tx, id, lettre.Numero, date.Value, maintenant, ct);
+        }
         await tx.CommitAsync(ct);
         return Issue.Integre;
     }
@@ -137,11 +136,26 @@ public static partial class RetoursLrar
         return await cmd.ExecuteNonQueryAsync(ct) == 1;
     }
 
+    /// <summary>LrarInfo.NB_MAX_RENVOI_AUTOMATIQUE_PLI_PERDU (V2 ae2c2f5fe) : au-delà, le pli n'est plus renvoyé, le greffe est prévenu.</summary>
+    public const int RenvoisAutomatiquesMax = 3;
+
+    /// <summary>GetNumLrarEnvoisPrecedents : les lettres dont celle-ci est le renvoi, de proche en proche ; une boucle s'arrête.</summary>
+    private static async Task<int> RenvoisFaitsAsync(SqlConnection bg, SqlTransaction tx, string numero, CancellationToken ct)
+    {
+        var vus = new HashSet<string>(StringComparer.Ordinal) { numero };
+        for (var suivant = numero; ;)
+        {
+            await using var cmd = new SqlCommand("SELECT TOP (1) LRARI_NUM_LRAR FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR_RENVOYE=@n ORDER BY LRARI_NUM_LRAR", bg, tx);
+            cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 13) { Value = suivant });
+            if (await cmd.ExecuteScalarAsync(ct) is not string precedent || !vus.Add(precedent)) return vus.Count - 1;
+            suivant = precedent;
+        }
+    }
+
     // LrarInfo.RenvoyerPliPerdu:266-323, NatureDiligence.parametre.cs:392-395,423-433,
     // GroupeImpression.cs:63-70. Conserver le projet de réédition hors DEMANDE_EDITION.
     // Le numéro de remplacement n'existe qu'après émission effective, jamais simulée ici.
-    private static async Task<bool> RenvoiAsync(SqlConnection bg, SqlTransaction tx, string greffe, Lettre lettre,
-        int diligence, DateTime date, CancellationToken ct)
+    private static async Task<bool> RenvoiAutoriseAsync(SqlConnection bg, SqlTransaction tx, int diligence, CancellationToken ct)
     {
         await using var param = new SqlCommand("""
             SELECT TOP (1) p.Valeur FROM rcs.Diligence d
@@ -152,9 +166,12 @@ public static partial class RetoursLrar
         param.Parameters.AddWithValue("@d", diligence);
         var valeur = await param.ExecuteScalarAsync(ct) as string;
         // AmiString.ToBool:1310-1324.
-        if (valeur != "1" && !string.Equals(valeur, "vrai", StringComparison.OrdinalIgnoreCase)
-            && !(bool.TryParse(valeur, out var oui) && oui)) return false;
+        return valeur == "1" || string.Equals(valeur, "vrai", StringComparison.OrdinalIgnoreCase) || (bool.TryParse(valeur, out var oui) && oui);
+    }
 
+    private static async Task<bool> RenvoiAsync(SqlConnection bg, SqlTransaction tx, string greffe, Lettre lettre,
+        int diligence, DateTime date, CancellationToken ct)
+    {
         await using var cmd = new SqlCommand("""
             DECLARE @groupe varchar(40) = (
                 SELECT TOP (1) GPIMP_NUM_GROUPE FROM v2.GROUPE_IMPRESSION

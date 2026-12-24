@@ -39,6 +39,9 @@ public static class RoutesGed
     /// <summary>GET -> <see cref="ModeleCourrielGed"/>[] : les modeles de courriel du greffe que la diffusion propose (soc.ModeleMessage).</summary>
     public const string Modeles = "/socle/greffes/{greffe}/ged/modeles";
 
+    /// <summary>GET -> <see cref="CopieConformeGed"/>[] : les types de copie conforme que la diffusion propose.</summary>
+    public const string CopiesConformes = "/socle/greffes/{greffe}/ged/copies-conformes";
+
     /// <summary>GET -> <see cref="ControleGedLu"/> (le dernier controle et ses anomalies) ; POST <see cref="DemandeControleGed"/> : controler
     /// (fonction <see cref="FonctionControle"/>).</summary>
     public const string Controle = "/socle/greffes/{greffe}/ged/controle";
@@ -56,6 +59,9 @@ public static class RoutesGed
 
     /// <summary>« Envoyer par e-mail » de la GED judiciaire (PROC_GEDJUD_EDITION.Designer.cs:46).</summary>
     public const string FonctionDiffuser = "GEDJUD_EDITION";
+
+    /// <summary>La GED judiciaire, d'ou RIG v2 ouvre « Envoyer par e-mail », « Lier à une décision » et « Insérer un document » : elle suffit pour les trois.</summary>
+    public const string FonctionGedJudiciaire = "GEDJUD";
 
     /// <summary>« Contrôle des scans » (PROC_CONTROLE_VIDIGED_PROC.Designer.cs:42).</summary>
     public const string FonctionControle = "PROC_CONTROLE_VIDIGED";
@@ -144,8 +150,12 @@ public static class GroupesDestinatairesGed
 
 /// <summary>Diffuser les documents <paramref name="Documents"/> (numeros) par courriel aux <paramref name="Destinataires"/>, avec cet objet et ce
 /// texte (« Envoyer par e-mail » de RIG v2) ; <paramref name="Modele"/> : le modele de courriel (EMAIL_MODEL, soc.ModeleMessage.Type), qui donne
-/// l'expediteur, la copie, et l'objet et le texte laisses vides.</summary>
-public sealed record DiffusionGed(string[] Documents, DestinataireGed[] Destinataires, string Objet, string Texte, string? Modele = null);
+/// l'expediteur, la copie, et l'objet et le texte laisses vides ; <paramref name="CopieConforme"/> : le type de copie conforme dont le tampon
+/// revet les documents (<see cref="CopieConformeGed.Valeur"/>), null pour les envoyer tels quels.</summary>
+public sealed record DiffusionGed(string[] Documents, DestinataireGed[] Destinataires, string Objet, string Texte, string? Modele = null, string? CopieConforme = null);
+
+/// <summary>Un type de copie conforme du greffe (VIDIGED_PARAMETRAGE_COPIE_CONFORME) ; <paramref name="ParDefaut"/> : propose d'emblee.</summary>
+public sealed record CopieConformeGed(string Valeur, string Libelle, bool ParDefaut);
 
 /// <summary>Un modele de courriel que la diffusion propose : son code, son libelle, son objet et son texte (ult_cbb_modele_mail de RIG v2 :
 /// choisi, il remplit l'objet et le texte, OPE_GED_EDITION.cs:399-432).</summary>

@@ -63,7 +63,7 @@ lignes:
 DASBEN NI GAMMA SAS | Non-inscrit NI15212 · dépôt 2026B000001 du 02/11/2026 | Non-inscrit | Validee | [0,1,2,4,6]
 DASBEN NI GAMMA SAS | Non-inscrit NI15212 · interrompu | Non-inscrit | EnCours | [0]
 DASBEN ALPHA SARL | Dossier RCS 2010B15201 · dépôt 2019B000001 du 01/06/2019 | Dossier RCS | Validee | [0,1,2,4,6]
-controle: SELECT p.CategorieDepot + '|' + CONVERT(varchar(1), p.EstGratuit) + CONVERT(varchar(1), p.EstSaisieSimplifiee) + CONVERT(varchar(1), p.EstEnvoyeInpi) + '|' + a.CodeProcessus + '|' + CONVERT(varchar(10), a.IdNonInscrit) FROM rcs.Depot AS p JOIN rcs.Action AS a ON a.IdDepot = p.Id WHERE p.NumeroDepot = '2026B000001' => N|110|DASBEN|1510212
+controle: SELECT p.CategorieDepot + '|' + CONVERT(varchar(1), p.EstGratuit) + CONVERT(varchar(1), p.EstSaisieSimplifiee) + CONVERT(varchar(1), p.EstEnvoyeInpi) + '|' + a.CodeProcessus + '|' + CONVERT(varchar(10), (SELECT n.NumeroNonInscrit FROM rcs.Dossier AS n WHERE n.Id = a.IdNonInscrit)) FROM rcs.Depot AS p JOIN rcs.Action AS a ON a.IdDepot = p.Id WHERE p.NumeroDepot = '2026B000001' => N|110|DASBEN|1510212
 controle: SELECT e.TypeEvenement + '|' + e.Texte FROM rcs.EvenementRegistre AS e JOIN rcs.Action AS a ON a.Id = e.IdAction JOIN rcs.Depot AS p ON p.Id = a.IdDepot WHERE p.NumeroDepot = '2026B000001' => BEN|Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif
 controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + d.DMND_LES_NUMEROS FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN rcs.Depot AS p ON p.Id = a.IdDepot WHERE p.NumeroDepot = '2026B000001' => DASBENV|2026B000001
 # La demande dematerialisee reprise (D1515100224, posee sans affaire par le flux) : validee, et son affaire creee comme Demande._loadAffaire

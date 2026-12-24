@@ -13,13 +13,17 @@ internal static class FluxEp
     public static async Task<XmlDocument?> FluxAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_EP", maintenant, ct);
-        await x.AffichageEpAsync(x.Tete("2V"));
-        await x.AffichagePcAsync(x.Tete("2P"));
-        await x.OrganesPcAsync(x.Tete("2P"));
-        await x.EtablissementsAsync(x.Tete("2P"));
-        await x.EvenementsPcAsync(x.Tete("2P"));
-        await x.ChiffresPcAsync(x.Tete("2P"));
-        await x.DirigeantsAsync("Affichage Dirigeant PC", "DRGPC_ID_PRCLL", x.Tete("2P"));
+        // L'evenement imprime, puis sa procedure (script « TB_EDITION » d'EDIT0 : 2P = EVNPR_ID_PRCLL de 2V).
+        var evenement = await x.EvenementAsync();
+        var pc = await x.EntierAsync("SELECT EVNPR_ID_PRCLL FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id", evenement) ?? x.Tete("2P");
+        await x.AffichageEpAsync(evenement);
+        await x.AffichagePcAsync(pc);
+        await x.OrganesPcAsync(pc);
+        await x.EtablissementsAsync(pc);
+        await x.EvenementsPcAsync(pc);
+        await x.ChiffresPcAsync(pc);
+        await x.DirigeantsAsync("Affichage Dirigeant PC", "DRGPC_ID_PRCLL", pc);
+        await x.ElementsActifAsync(pc);
         await x.InstanceAsync(x.Tete("2J"), ecriteSansInstance: true);
         await x.DestinataireAsync();
         await x.InfoGeneraleAsync();

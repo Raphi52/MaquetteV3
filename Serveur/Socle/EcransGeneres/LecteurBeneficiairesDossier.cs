@@ -70,24 +70,24 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
 
     // Le dossier du beneficiaire et son type de declaration (TypeBeneficiaire = 3 : placement collectif).
     internal const string Dossier = """
-        JOIN rcs.Dossier AS s ON s.Id = b.BENEF_ID_DSRCS
+        JOIN rcs.Dossier AS s ON s.Id = b.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        OUTER APPLY (SELECT TOP (1) fj.TypeBeneficiaire FROM v2.INSCRIT_PM AS pm
-                     JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
-                     WHERE pm.INSPM_ID_DSRCS = s.Id ORDER BY pm.INSPM_ID_INSPM) AS t
+        OUTER APPLY (SELECT TOP (1) fj.TypeBeneficiaire FROM rcs.InscritMoral AS pm
+                     JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
+                     WHERE pm.IdDossier = s.Id) AS t
         """;
 
     private const string Requete = $"""
-        SELECT TOP (@plafond) b.BENEF_ID_BENEF, b.BENEF_PATRONYME, b.BENEF_PRENOM_ETAT_CIVIL, b.BENEF_DATE_NAISSANCE,
+        SELECT TOP (@plafond) b.Id, b.Patronyme, b.Prenoms, b.DateNaissance,
                s.NumeroGestion, s.Siren, e.Denomination, t.TypeBeneficiaire,
                CASE WHEN EXISTS (SELECT 1 FROM soc.Journal AS j
-                                 WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), b.BENEF_ID_BENEF))
+                                 WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), b.Id))
                     THEN 1 ELSE 0 END AS Declaree,
                COUNT(*) OVER () AS Total
-        FROM v2.BENEFICIAIRE_EFFECTIF AS b
+        FROM rcs.BeneficiaireNomme AS b
         {Dossier}
-        WHERE b.BENEF_SUPPRIME = 0 /*recherche*/
-        ORDER BY s.NumeroGestion DESC, b.BENEF_PATRONYME, b.BENEF_ID_BENEF
+        WHERE b.EstSupprime = 0 /*recherche*/
+        ORDER BY s.NumeroGestion DESC, b.Patronyme, b.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -98,7 +98,7 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
     {
         var parametres = new List<SqlParameter> { new("@plafond", plafond), new("@ecran", EcrivainBeneficiairesDossier.NomEcran) };
         var filtres = new List<string>();
-        const string Nom = "(b.BENEF_PATRONYME LIKE {0} OR b.BENEF_PRENOM_ETAT_CIVIL LIKE {0} OR b.BENEF_NOM_USAGE LIKE {0})";
+        const string Nom = "(b.Patronyme LIKE {0} OR b.Prenoms LIKE {0} OR b.NomUsage LIKE {0})";
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
             filtres.Add($"({string.Format(CultureInfo.InvariantCulture, Nom, "@texte")} OR e.Denomination LIKE @texte OR s.NumeroGestion LIKE @texteNumero OR s.Siren LIKE @texteNumero)");
@@ -147,14 +147,14 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
     private static LigneLue Ligne(SqlDataReader r)
     {
         var placement = r["TypeBeneficiaire"] is not DBNull && Convert.ToInt32(r["TypeBeneficiaire"], CultureInfo.InvariantCulture) == 3;
-        var naissance = FormeLigne.DateDe(r, "BENEF_DATE_NAISSANCE");
+        var naissance = FormeLigne.DateDe(r, "DateNaissance");
         var precisions = FormeLigne.Joindre(
             $"Dossier RCS {FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion"))}", FormeLigne.Texte(r, "Denomination"));
         var declare = Convert.ToInt32(r["Declaree"], CultureInfo.InvariantCulture) == 1;
-        return new LigneLue(Titre(FormeLigne.Texte(r, "BENEF_PATRONYME"), FormeLigne.Texte(r, "BENEF_PRENOM_ETAT_CIVIL"), naissance), precisions,
+        return new LigneLue(Titre(FormeLigne.Texte(r, "Patronyme"), FormeLigne.Texte(r, "Prenoms"), naissance), precisions,
                             placement ? PlacementCollectif : Standard, declare ? "Validee" : "AFaire", [])
         {
-            Id = FormeLigne.Texte(r, "BENEF_ID_BENEF"),
+            Id = FormeLigne.Texte(r, "Id"),
         };
     }
 
@@ -171,13 +171,13 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
     internal static async Task<BeneficiaireLu?> LireBeneficiaireAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
     {
         var sql = $"""
-            SELECT b.BENEF_CIVILITE, b.BENEF_PATRONYME, b.BENEF_PRENOM_ETAT_CIVIL, b.BENEF_NOM_USAGE, b.BENEF_DATE_NAISSANCE,
-                   b.BENEF_DEPARTEMENT_NAISS, b.BENEF_PAYS, b.BENEF_LIEU_NAISSANCE, b.BENEF_NATIONALITE, s.NumeroGestion,
+            SELECT b.Civilite, b.Patronyme, b.Prenoms, b.NomUsage, b.DateNaissance,
+                   b.DepartementNaissance, b.PaysNaissance, b.LieuNaissance, b.Nationalite, s.NumeroGestion,
                    ad.NumeroVoie, ad.ComplementNumero, ad.TypeVoie, ad.NomVoie, ad.CodePostal, ad.Localite
-            FROM v2.BENEFICIAIRE_EFFECTIF AS b {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
+            FROM rcs.BeneficiaireNomme AS b {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
             {Dossier}
-            LEFT JOIN rcs.Adresse AS ad ON ad.Id = b.BENEF_ID_ADRBS
-            WHERE b.BENEF_ID_BENEF = @id AND b.BENEF_SUPPRIME = 0
+            LEFT JOIN rcs.Adresse AS ad ON ad.Id = b.IdAdresse
+            WHERE b.Id = @id AND b.EstSupprime = 0
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
@@ -185,14 +185,14 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
         // Un pays vide s'ouvre sur la France (OPE_IDENTITE.cs:62-64).
-        var pays = FormeLigne.Texte(r, "BENEF_PAYS");
+        var pays = FormeLigne.Texte(r, "PaysNaissance");
         return new BeneficiaireLu(id, FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion")), new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            [ChampCivilite] = FormeLigne.Texte(r, "BENEF_CIVILITE"), [ChampPatronyme] = FormeLigne.Texte(r, "BENEF_PATRONYME"),
-            [ChampPrenoms] = FormeLigne.Texte(r, "BENEF_PRENOM_ETAT_CIVIL"), [ChampNomUsage] = FormeLigne.Texte(r, "BENEF_NOM_USAGE"),
-            [ChampNaissance] = FormeLigne.DateFiche(FormeLigne.DateDe(r, "BENEF_DATE_NAISSANCE")),
-            [ChampDepartement] = FormeLigne.Texte(r, "BENEF_DEPARTEMENT_NAISS"), [ChampPays] = pays.Length == 0 ? "FRA" : pays,
-            [ChampLieu] = FormeLigne.Texte(r, "BENEF_LIEU_NAISSANCE"), [ChampNationalite] = FormeLigne.Texte(r, "BENEF_NATIONALITE"),
+            [ChampCivilite] = FormeLigne.Texte(r, "Civilite"), [ChampPatronyme] = FormeLigne.Texte(r, "Patronyme"),
+            [ChampPrenoms] = FormeLigne.Texte(r, "Prenoms"), [ChampNomUsage] = FormeLigne.Texte(r, "NomUsage"),
+            [ChampNaissance] = FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateNaissance")),
+            [ChampDepartement] = FormeLigne.Texte(r, "DepartementNaissance"), [ChampPays] = pays.Length == 0 ? "FRA" : pays,
+            [ChampLieu] = FormeLigne.Texte(r, "LieuNaissance"), [ChampNationalite] = FormeLigne.Texte(r, "Nationalite"),
             [ChampAdresse] = AdresseLue(r),
         });
     }

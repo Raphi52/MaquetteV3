@@ -55,10 +55,18 @@ public static class MaquettesV3
            ?? await FusionAspose.DocumentAsync(baseGreffe, idEdition, ct)
            // Les etats des commandes sans processus, RPT_ETAT_* (EtatsCommande, lot 5 du plan-9ec7f16d).
            ?? await EtatsCommande.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
+           // Le bordereau d'envoi d'une commande et la liste des editions d'un lot (DocumentsCommande, lot 12 du plan-9ec7f16d).
+           ?? await DocumentsCommande.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
+           // La liste des depots PC crees en masse, LDEPPCM (ListeDepotsPc, meme lot).
+           ?? await ListeDepotsPc.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
+           // L'acte numerise qu'une commande delivre, ACTE_1_PDF (ActeNumerise, meme lot).
+           ?? await ActeNumerise.DocumentAsync(baseGreffe, idEdition, ct)
            // Lot 3 du meme plan : l'extrait Kbis KBISXML_1_PDF, compose depuis la base (Kbis).
            ?? await Kbis.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
            // Et les minutes REDA (JGTM) : le paquet que le Word du poste assemble (MinutesAudience, Pont\AssemblageMinuteReda.cs).
-           ?? await MinutesAudience.DocumentAsync(baseGreffe, idEdition, ct);
+           ?? await MinutesAudience.DocumentAsync(baseGreffe, idEdition, ct)
+           // La lettre d'envoi des grosses et des expeditions (JGTL), modele .docx fusionne (LettreEnvoiReda, lot 25 du plan-9ec7f16d).
+           ?? await LettreEnvoiReda.DocumentAsync(baseGreffe, idEdition, ct);
 
     /// <summary>Parmi <paramref name="ids"/>, les editions non produites dont la V3 fabrique le document : « Visualiser » s'y offre
     /// (EditionsV2.VisualisablesAsync).</summary>
@@ -69,6 +77,10 @@ public static class MaquettesV3
             .. await BordereauNumerisation.FabricablesAsync(baseGreffe, ids, ct),
             .. await FusionAspose.FabricablesAsync(baseGreffe, ids, ct),
             .. await EtatsCommande.FabricablesAsync(baseGreffe, ids, ct),
+            .. await DocumentsCommande.FabricablesAsync(baseGreffe, ids, ct),
+            .. await ListeDepotsPc.FabricablesAsync(baseGreffe, ids, ct),
+            .. await ActeNumerise.FabricablesAsync(baseGreffe, ids, ct),
+            .. await LettreEnvoiReda.FabricablesAsync(baseGreffe, ids, ct),
             .. await Kbis.FabricablesAsync(baseGreffe, ids, ct),
             .. await MinutesAudience.FabricablesAsync(baseGreffe, ids, ct)];
 

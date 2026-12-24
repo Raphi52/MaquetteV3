@@ -390,7 +390,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Date("Date d'effet").Requis()),
                 // 2RDIR_S1 « saisir un dirigeant d'une personne morale RCS » : le dirigeant qui part (DRGNT_MODIF_DIRIGEANT_CFE « P »), le nouveau (« N »),
                 // celui qui change de fonction (l'ancienne ligne « F », la nouvelle « Z » : le gérant qui devient liquidateur d'une dissolution).
-                Marche("Dirigeants", "Cochez « Modification des dirigeants (DSTE) » ou, pour une société civile, « Modification des associés (ASCI) » : un associé a la fonction ASSO ; « Modification des commissaires aux comptes (CAC) » : un titulaire a la fonction CCT, un suppléant CCS. Les prénoms ne servent qu'à départager deux personnes de même nom. Les dirigeants qui partent : une ligne de grille chacun, sa fonction (code de RIG v2 : PRPM président, DG directeur général, GERAN gérant…) et son nom, tels qu'ils sont inscrits au dossier. Un dirigeant qui change de fonction (le gérant qui devient liquidateur d'une dissolution) : sa ligne, avec sa nouvelle fonction (LIQ). Un nouveau dirigeant, personne physique : cochez « Nouveau dirigeant », puis sa fonction, son identité, sa naissance et son domicile ; moins de 18 ans ou 90 ans et plus est signalé ; il part au casier judiciaire. Un nouveau dirigeant personne morale : une ligne de la grille « Nouveaux dirigeants personnes morales », sa forme juridique en code de RIG v2 (AS pour une SAS, RL pour une SARL…), son SIREN facultatif ; son représentant permanent dans la grille « Représentants permanents », au numéro de la ligne de sa personne morale. Une date de naissance de grille s'écrit jj/mm/aaaa.", false,
+                Marche("Dirigeants", "Cochez « Modification des dirigeants (DSTE) » ou, pour une société civile, « Modification des associés (ASCI) » : un associé a la fonction ASSO ; « Modification des commissaires aux comptes (CAC) » : un titulaire a la fonction CCT, un suppléant CCS. Les prénoms ne servent qu'à départager deux personnes de même nom. Les dirigeants qui partent : une ligne de grille chacun, sa fonction (code de RIG v2 : PRPM président, DG directeur général, GERAN gérant…) et son nom, tels qu'ils sont inscrits au dossier. Un dirigeant qui garde sa fonction et en prend une de plus (l'associé nommé gérant) : « Fonctions ajoutées à un dirigeant ». Un dirigeant dont le nom ou la forme juridique change sans changer de fonction : « Dirigeants dont l'identité change », seulement ce qui change. Une société dirigeante qui change de représentant permanent : « Changements de représentant permanent », une ligne pour celui qui part (son nom suffit), une pour celui qui arrive ; une ligne sans mouvement dit seulement que la société est modifiée. « Rang » : sa place parmi les dirigeants (vide : à la suite de ceux de sa fonction). « Correction interne » : « oui » inscrit la ligne sans l'écrire dans la mention ni dans l'annonce. Un dirigeant qui change de fonction (le gérant qui devient liquidateur d'une dissolution) : sa ligne, avec sa nouvelle fonction (LIQ). Un nouveau dirigeant, personne physique : cochez « Nouveau dirigeant », puis sa fonction, son identité, sa naissance et son domicile ; moins de 18 ans ou 90 ans et plus est signalé ; il part au casier judiciaire. Un nouveau dirigeant personne morale : une ligne de la grille « Nouveaux dirigeants personnes morales », sa forme juridique en code de RIG v2 (AS pour une SAS, RL pour une SARL…), son SIREN facultatif ; son représentant permanent dans la grille « Représentants permanents », au numéro de la ligne de sa personne morale. Une date de naissance de grille s'écrit jj/mm/aaaa.", false,
                     Champ.Case("Modification des dirigeants (DSTE)"),
                     // Les associés d'une société civile (évènement ASCI, D1 seulement) : mêmes grilles, fonction ASSO ; elles servent aux deux cases, donc
                     // toujours montrées (VisibleSi ne suit qu'une case) : remplies sans aucune des deux, elles refusent.
@@ -401,7 +401,13 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Date("Date d'effet, si elle diffère"),
                     // Les grilles (lot 56, 12/12/2026) : leurs colonnes, au mot près d'EcrivainModificationRcs et de DirigeantsV2.
                     Champ.ListeEditable("Dirigeants qui partent", "Fonction", "Nom", "Prénoms"),
-                    Champ.ListeEditable("Dirigeants qui changent de fonction", "Fonction", "Nom", "Prénoms", "Nouvelle fonction"),
+                    Champ.ListeEditable("Dirigeants qui changent de fonction", "Fonction", "Nom", "Prénoms", "Nouvelle fonction", "Rang", "Correction interne (oui)"),
+                    // « C » de DRGNT_MODIF_DIRIGEANT_CFE : l'associé nommé gérant, qui reste associé (11 % des MD1).
+                    Champ.ListeEditable("Fonctions ajoutées à un dirigeant", "Fonction", "Nom", "Prénoms", "Fonction ajoutée", "Date d'effet", "Pièce d'identité", "Date de la pièce", "N° de la pièce", "Rang", "Correction interne (oui)"),
+                    Champ.ListeEditable("Dirigeants dont l'identité change", "Fonction", "Nom", "Prénoms", "Nouveau nom", "Nouveaux prénoms", "Nouveau nom d'usage", "Nouvelle forme juridique"),
+                    // REPRESENTANT_PM « P » et « N » d'une société dirigeante « M » : 28 demandes depuis 2025 (EcrivainModificationRcs.Representants.cs).
+                    Champ.ListeEditable("Changements de représentant permanent", "Fonction", "Dénomination", "Mouvement (arrive ou part)", "Civilité", "Nom", "Prénoms", "Nom d'usage", "Date de naissance", "Lieu de naissance",
+                        "Département de naissance", "Pays de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune", "Domicile — pays"),
                     Champ.Case("Nouveau dirigeant"),
                     Champ.Texte("Fonction").Requis() with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Texte("Civilité").Requis() with { VisibleSi = "Nouveau dirigeant" },
@@ -414,68 +420,84 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Texte("Pays de naissance") with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Texte("Nationalité") with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Texte("Domicile — voie").Requis() with { VisibleSi = "Nouveau dirigeant" },
-                    Champ.Texte("Domicile — code postal").Requis() with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Domicile — code postal") with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Texte("Domicile — commune").Requis() with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Domicile — pays") with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Liste("Pièce d'identité", "CNI — carte nationale d'identité", "PSP — passeport", "TSE — titre de séjour", "TIE — titre étranger", "ATN — acte de naissance") with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Date("Date de la pièce") with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Texte("N° de la pièce") with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Date("Date d'entrée") with { VisibleSi = "Nouveau dirigeant" },
                     Champ.ListeEditable("Autres nouveaux dirigeants", "Fonction", "Civilité", "Nom", "Prénoms", "Nom d'usage", "Date de naissance", "Lieu de naissance",
-                        "Département de naissance", "Pays de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune",
-                        "Pièce d'identité", "Date de la pièce", "N° de la pièce", "Date d'entrée"),
+                        "Département de naissance", "Pays de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune", "Domicile — pays",
+                        "Pièce d'identité", "Date de la pièce", "N° de la pièce", "Date d'entrée", "Rang", "Correction interne (oui)"),
                     Champ.ListeEditable("Nouveaux dirigeants personnes morales", "Fonction", "Dénomination", "Forme juridique", "SIREN", "Greffe", "Siège — voie",
-                        "Siège — code postal", "Siège — commune"),
+                        "Siège — code postal", "Siège — commune", "Siège — pays", "Rang"),
                     Champ.ListeEditable("Représentants permanents", "Dirigeant personne morale n°", "Civilité", "Nom", "Prénoms", "Date de naissance",
                         "Lieu de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune")),
                 // ETB_SIEGE et ETB_PCPEC : le nouveau siège (SPM) et l'établissement principal (EPM) à la même adresse ; l'ancien passe ASM et AEPM.
-                Marche("Nouveau siège", "Cochez « Transfert du siège (TSSEP) », puis la nouvelle adresse du siège, où s'exploite aussi l'établissement principal. La voie, le code postal (cinq chiffres en France) et la commune sont obligatoires ; le NIC est celui du nouvel établissement (vide : celui de l'ancien).", false,
+                Marche("Nouveau siège", "Cochez « Transfert du siège (TSSEP) », puis la nouvelle adresse du siège, où s'exploite aussi l'établissement principal. La voie, le code postal (cinq chiffres en France) et la commune sont obligatoires ; le NIC est celui du nouvel établissement (vide : celui de l'ancien). Un siège chez un domiciliataire : son nom, son SIREN et la date du contrat ; ceux de l'ancien siège ne sont jamais repris.", false,
                     Champ.Case("Transfert du siège (TSSEP)"),
+                    Champ.Texte("Avant la voie (lieu-dit, bâtiment)") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("N° de voie") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("Type de voie") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("Voie").Requis() with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("Complément d'adresse") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("Code postal").Requis() with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("Commune").Requis() with { VisibleSi = "Transfert du siège (TSSEP)" },
-                    Champ.Texte("NIC") with { VisibleSi = "Transfert du siège (TSSEP)" }),
-                // 2RIPM_1 « saisir identité d'une personne morale » : le capital (RCAP_1C, v2.CAPITAL modifié sur place).
+                    Champ.Texte("NIC") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    // STATUT_LOCAL et le contrat de domiciliation (ETBLS_DOMICILIATAIRE) : propres au nouveau siège, jamais repris de l'ancien.
+                    Champ.Liste("Occupation du local", "Contrat de domiciliation", "Au domicile du représentant", "Provisoirement au domicile du représentant", "Siège d'une société du même groupe", "Jouissance privative") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("Domiciliataire") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("SIREN du domiciliataire") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("Greffe du domiciliataire") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Date("Date de domiciliation") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    // L'établissement principal que le siège emmène (ETB_PCPEC) : vides, son activité et l'origine du fonds le suivent.
+                    Champ.Zone("Activité de l'établissement principal") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("Nature de l'activité") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("Origine du fonds") with { VisibleSi = "Transfert du siège (TSSEP)" }),
+                // 2RIPM_1 « saisir identité d'une personne morale » : le capital (RCAP_1C, rcs.DossierMorale modifié sur place).
                 Marche("Capital", "Cochez « Modification du capital (CAPI) », puis le nouveau capital : numérique et positif, différent du capital inscrit, sauf capital variable.", false,
                     Champ.Case("Modification du capital (CAPI)"),
                     Champ.Montant("Nouveau capital") with { VisibleSi = "Modification du capital (CAPI)" },
                     Champ.Texte("Monnaie") with { VisibleSi = "Modification du capital (CAPI)" },
                     Champ.Case("Capital variable") with { VisibleSi = "Modification du capital (CAPI)" }),
                 // 2RDIR_S1 : la nouvelle adresse personnelle d'un dirigeant inscrit (DOMID), écrite sur sa ligne (DRGNT_MODIF_DIRIGEANT_CFE « M »).
-                Marche("Adresse d'un dirigeant", "Cochez « Adresse d'un dirigeant (DOMID) », puis le dirigeant qui déménage, « fonction ; nom » tel qu'il est inscrit au dossier (PRPM ; DUPONT), et sa nouvelle adresse personnelle : la voie, le code postal (cinq chiffres) et la commune sont obligatoires, et elle doit changer. Ce changement est inscrit et mentionné ; RIG v2 ne le publie pas au BODACC. « Par décision municipale (RUEDI) » : la rue a changé de nom, la formalité est gratuite. « Adresses confidentielles (OCDOM) » : une ligne par dirigeant dont l'adresse personnelle devient confidentielle, y compris un dirigeant qui arrive dans cette modification.", false,
+                Marche("Adresse d'un dirigeant", "Cochez « Adresse d'un dirigeant (DOMID) », puis le dirigeant qui déménage, « fonction ; nom » tel qu'il est inscrit au dossier (PRPM ; DUPONT), et sa nouvelle adresse personnelle : la voie, le code postal (cinq chiffres) et la commune sont obligatoires, et elle doit changer. Ce changement est inscrit et mentionné ; RIG v2 ne le publie pas au BODACC. « Par décision municipale (RUEDI) » : la rue a changé de nom, la formalité est gratuite. À l'étranger, saisissez le pays ; le code postal est alors facultatif. Plusieurs dirigeants : la liste, une ligne chacun, suffit. « Adresses confidentielles (OCDOM) » : une ligne par dirigeant dont l'adresse personnelle devient confidentielle, y compris un dirigeant qui arrive dans cette modification.", false,
                     Champ.Case("Adresse d'un dirigeant (DOMID)"),
-                    Champ.Texte("Dirigeant").Requis() with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    Champ.Texte("Dirigeant") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    Champ.Texte("Avant la voie (lieu-dit, bâtiment)") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
                     Champ.Texte("N° de voie") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
                     Champ.Texte("Type de voie") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
-                    Champ.Texte("Voie").Requis() with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    Champ.Texte("Voie") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
                     Champ.Texte("Complément d'adresse") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
-                    Champ.Texte("Code postal").Requis() with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
-                    Champ.Texte("Commune").Requis() with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    Champ.Texte("Code postal") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    Champ.Texte("Commune") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    Champ.Texte("Pays") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
                     // Un couple d'associés, une fratrie : plusieurs dirigeants déménagent dans la même modification, une ligne chacun.
                     Champ.ListeEditable("Autres dirigeants qui déménagent", "Fonction", "Nom", "Prénoms", "N° de voie", "Type de voie", "Voie", "Complément d'adresse",
-                        "Code postal", "Commune") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                        "Code postal", "Commune", "Pays", "Avant la voie (lieu-dit, bâtiment)", "Date d'effet", "Correction interne (oui)") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
                     // RUEDI : la même adresse, changée par décision municipale (gratuite). OCDOM : l'adresse que l'extrait ne montre plus (DRGNT_ADRESSE_OCCULTEE).
                     Champ.Case("Par décision municipale (RUEDI)"),
-                    Champ.ListeEditable("Adresses confidentielles (OCDOM)", "Fonction", "Nom", "Prénoms")),
+                    Champ.ListeEditable("Adresses confidentielles (OCDOM)", "Fonction", "Nom", "Prénoms", "Représentant permanent")),
                 // CESM : la date de cessation du dossier (DSSRC_DATE_CESSATION, état « en sommeil ») et l'établissement principal fermé (AEPM).
                 Marche("Cessation d'activité", "Cochez « Cessation totale d'activité (CESM) » : la société cesse toute activité sans disparaître. La date de cessation est la date d'effet ; le dossier passe « en sommeil » et l'établissement principal est fermé. Choisissez ce qu'il devient (vide : fermé). Une société dont l'activité a déjà cessé est refusée.", false,
                     Champ.Case("Cessation totale d'activité (CESM)"),
                     Champ.Liste("Devenir de l'établissement principal", "Fermé", "Supprimé", "Vendu", "Autre") with { VisibleSi = "Cessation totale d'activité (CESM)" }),
                 // DISS : la date de dissolution, le lieu de liquidation et le journal d'annonces légales de l'inscrit PM (INSPM_*). Le liquidateur se
                 // saisit dans « Dirigeants » (le gérant qui devient liquidateur, ou un nouveau dirigeant LIQ).
-                Marche("Dissolution", "Cochez « Dissolution (DISS) » : la date de dissolution est la date d'effet. Le journal d'annonces légales (son code de RIG v2 : AF.FR, INFO…) et la date de parution de l'avis sont obligatoires. Le lieu de liquidation est le siège (vide), l'adresse du liquidateur, ou une autre adresse à saisir ici. Le liquidateur se nomme dans « Dirigeants » : le gérant qui devient liquidateur (sa ligne de « Dirigeants qui changent de fonction », nouvelle fonction LIQ), ou un nouveau dirigeant de fonction LIQ. Une société déjà dissoute est refusée. Une dissolution par transmission du patrimoine à l'associé unique (TUPA) n'a ni liquidateur ni case à cocher : saisissez l'associé unique, une personne morale, et la parution de l'avis.", false,
+                Marche("Dissolution", "Cochez « Dissolution (DISS) » : la date de dissolution est la date d'effet. Le journal d'annonces légales (son code de RIG v2 : AF.FR, INFO…) et la date de parution de l'avis sont obligatoires. Le lieu de liquidation est le siège (vide), l'adresse du liquidateur (la sienne, sauf si vous l'écrivez ici), ou une autre adresse à saisir ici. Le liquidateur se nomme dans « Dirigeants » : le gérant qui devient liquidateur (sa ligne de « Dirigeants qui changent de fonction », nouvelle fonction LIQ), ou un nouveau dirigeant de fonction LIQ. Une société déjà dissoute est refusée. Une dissolution par transmission du patrimoine à l'associé unique (TUPA) n'a ni liquidateur ni case à cocher : saisissez l'associé unique, une personne morale, et la parution de l'avis.", false,
                     Champ.Case("Dissolution (DISS)"),
                     Champ.Texte("Journal d'annonces légales").Requis() with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Date("Date de parution au JAL").Requis() with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Liste("Lieu de liquidation", "Siège", "Adresse du liquidateur", "Autre adresse") with { VisibleSi = "Dissolution (DISS)" },
+                    Champ.Texte("Avant la voie (lieu-dit, bâtiment)") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("N° de voie") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("Type de voie") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("Voie") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("Complément d'adresse") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("Code postal") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("Commune") with { VisibleSi = "Dissolution (DISS)" },
+                    Champ.Texte("Pays") with { VisibleSi = "Dissolution (DISS)" },
                     // TUPA : la dissolution sans liquidation, l'associé unique qui reçoit le patrimoine (ENTOURAGE ASU).
                     Champ.ListeEditable("Transmission à l'associé unique (TUPA)", "Dénomination", "Forme juridique", "SIREN", "Greffe", "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune", "Associé depuis le",
                         "Journal d'annonces légales", "Date de parution au JAL")),
@@ -489,18 +511,23 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     "Forme juridique", Champ.Zone("Objet social"), "Sigle", "Clôture de l'exercice", Champ.Date("Date d'expiration"), Champ.Date("Clôture du premier exercice")),
                 // ETB_PCPEC et 2RMOB_1 : un établissement se ferme et sa copie porte la modification.
                 Marche("Établissements", "Une ligne par établissement modifié, ouvert, fermé ou transféré. « Évènements » : AACT adjonction ou SACT suppression d'activité (AACT+SACT pour les deux), AACTS pour un secondaire, ENSE enseigne, NOCOM nom commercial (SNCOM le retire), MDDA date de début, RUE rue renommée par la commune, TETS transfert, TSSM transfert du siège seul, OETSC ouverture, FETS fermeture, DACR début d'activité d'une société qui n'en avait pas. « Établissement » : vide pour le principal, « siège », ou pour un secondaire son NIC ou sa voie. Ne remplissez que ce qui change ; l'activité se saisit en entier, telle qu'elle devient ; « - » retire une enseigne ou un nom commercial.", false,
-                    Champ.ListeEditable("Établissements modifiés", "Évènements", "Établissement", "Activité", "Code NAF", "Nature de l'activité", "Enseigne", "Nom commercial", "Date de début", "NIC", "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune")),
+                    Champ.ListeEditable("Établissements modifiés", "Évènements", "Établissement", "Activité", "Code NAF", "Nature de l'activité", "Enseigne", "Nom commercial", "Date de début", "NIC", "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune", "Avant la voie (lieu-dit, bâtiment)",
+                        "Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Origine du fonds", "Salariés (oui ou non)", "Même activité que la société (oui)")),
                 // BEEFFECTIF, FORMALBE : les bénéficiaires effectifs (EcrivainModificationRcs.Beneficiaires.cs).
-                Marche("Bénéficiaires effectifs", "La déclaration des bénéficiaires effectifs qui accompagne la modification, ou seule : « Modification » (vide), « Régularisation » d'une société qui n'en avait jamais déclaré, ou « Première déclaration ». Vide, la date d'effet est celle de la modification. Un nouveau bénéficiaire : s'il est dirigeant, sa fonction dans « Dirigeant » (GERAN, PRPM…), son nom et ses prénoms suffisent, son identité et son domicile sont repris ; sinon son identité et son adresse. Un bénéficiaire modifié se désigne par son nom ; ses pourcentages remplacent les anciens. Les modalités de détention (indivision, usufruit, par une personne morale) nomment le bénéficiaire, son nom puis ses prénoms. RIG v2 l'inscrit à part, dans une deuxième inscription.", false,
-                    Champ.Liste("Nature de la déclaration", "Modification", "Régularisation", "Première déclaration"), Champ.Date("Date d'effet"),
+                Marche("Bénéficiaires effectifs", "La déclaration des bénéficiaires effectifs qui accompagne la modification, ou seule : « Modification » (vide), « Modification gratuite » (une rue renommée), « Régularisation » d'une société qui n'en avait jamais déclaré, ou « Première déclaration ». Vide, la date d'effet est celle de la modification. Un nouveau bénéficiaire : s'il est dirigeant, sa fonction dans « Dirigeant » (GERAN, PRPM…), son nom et ses prénoms suffisent, son identité et son domicile sont repris ; sinon son identité et son adresse. Un bénéficiaire modifié se désigne par son nom ; ses pourcentages remplacent les anciens. Les modalités de détention (indivision, usufruit, par une personne morale) nomment le bénéficiaire, son nom puis ses prénoms. RIG v2 l'inscrit à part, dans une deuxième inscription.", false,
+                    Champ.Liste("Nature de la déclaration", "Modification", "Modification gratuite", "Régularisation", "Première déclaration"), Champ.Date("Date d'effet"),
                     Champ.ListeEditable("Nouveaux bénéficiaires", "Dirigeant", "Civilité", "Nom", "Prénoms", "Nom d'usage", "Date de naissance", "Lieu de naissance", "Département de naissance", "Pays de naissance", "Nationalité",
-                        "Voie", "Code postal", "Commune", "% du capital", "% des droits de vote", "Date d'effet"),
-                    Champ.ListeEditable("Bénéficiaires modifiés", "Nom", "Prénoms", "% du capital", "% des droits de vote", "Date d'effet", "Voie", "Code postal", "Commune"),
+                        "Voie", "Code postal", "Commune", "Pays", "% du capital", "% des droits de vote", "Date d'effet"),
+                    Champ.ListeEditable("Bénéficiaires modifiés", "Nom", "Prénoms", "% du capital", "% des droits de vote", "Date d'effet", "Voie", "Code postal", "Commune", "Pays"),
                     Champ.ListeEditable("Bénéficiaires qui partent", "Nom", "Prénoms", "Date de départ"),
-                    Champ.ListeEditable("Modalités de détention", "Bénéficiaire", "Mode", "Nature", "% du capital", "% des droits de vote")),
+                    Champ.ListeEditable("Modalités de détention", "Bénéficiaire", "Mode", "Nature", "% du capital", "% des droits de vote"),
+                    // DIVERGENCE (ULT_ADD_FACTBE.cs) : les signalements en cours du dossier passent traités et se facturent.
+                    Champ.Case("Signalements de divergence traités")),
                 // REVN : les évènements qui n'écrivent que l'évènement et sa mention (EcrivainModificationRcs.Mentions.cs, SansDonnee).
-                Marche("Autres évènements", "Les évènements qui ne changent aucune donnée du dossier, une ligne chacun : MSTA modification des statuts, CPAR cession de parts, DONA donation, DEVO dévolution successorale, PART partage, APPO apport en nature, PERT non-dissolution malgré les pertes, SUBST ou SUBRP substitution d'actes. D'autres se déduisent de leur seul code : RLUNI ou UNIRL société devenue unipersonnelle ou pluripersonnelle, MORCA ou MORAP mention d'office de cessation ou de radiation rapportée, REPAC reprise d'activité, NAGE nature de la gérance, PROR prorogation. Une ligne peut aussi donner sa date et son texte à un évènement saisi dans une autre section. La date d'effet est celle de la modification si elle est vide. Le texte de la mention est celui de RIG v2 s'il est vide ; un évènement sans mention au registre (statuts, cession, donation) n'en a pas.", false,
-                    Champ.ListeEditable("Autres évènements", "Évènement", "Date d'effet", "Texte de la mention", "Diffusée sur l'extrait (oui ou non)")),
+                Marche("Autres évènements", "Les évènements qui ne changent aucune donnée du dossier, une ligne chacun : MSTA modification des statuts, CPAR cession de parts, DONA donation, DEVO dévolution successorale, PART partage, APPO apport en nature, PERT non-dissolution malgré les pertes, SUBST ou SUBRP substitution d'actes. D'autres se déduisent de leur seul code : RLUNI ou UNIRL société devenue unipersonnelle ou pluripersonnelle, MORCA ou MORAP mention d'office de cessation ou de radiation rapportée, REPAC reprise d'activité, NAGE nature de la gérance, PROR prorogation. Une ligne peut aussi donner sa date et son texte à un évènement saisi dans une autre section. « Observations au registre » : une mention libre, sans évènement (code OBS et son texte : carence de la gérance, dévolution en cours). La date d'effet est celle de la modification si elle est vide. Le texte de la mention est celui de RIG v2 s'il est vide ; un évènement sans mention au registre (statuts, cession, donation) n'en a pas.", false,
+                    Champ.ListeEditable("Autres évènements", "Évènement", "Date d'effet", "Texte de la mention", "Diffusée sur l'extrait (oui ou non)"),
+                    // La mention libre (OBS : carence de la gérance, dévolution en cours) : une mention sans évènement (44 depuis 2025).
+                    Champ.ListeEditable("Observations au registre", "Mention", "Texte", "Diffusée sur l'extrait (oui ou non)")),
                 // 2RACT « actes déposés » (lot 56, 12/12/2026) : les pièces du dépôt d'actes (ACTE_DEPOSE), une ligne de grille chacune ; colonnes au mot
                 // près d'EcrivainModificationRcs (ColonnePiece, ColonneDateActe).
                 Marche("Actes déposés", "Les pièces déposées avec la modification, une ligne chacune : l'abrégé de la pièce dans RIG v2 (STMJ statuts mis à jour, AGE procès-verbal d'assemblée générale extraordinaire, AGO ordinaire, DASU décision de l'associé unique, DGER décision de gérance…) et, s'il est daté, la date de l'acte (jj/mm/aaaa). Elles se déposent seulement quand un évènement coché est objet d'un dépôt d'actes (pas l'adresse d'un dirigeant ni la cessation seules). Comme RIG v2, un établissement ouvert, fermé ou modifié, une société devenue unipersonnelle ou des bénéficiaires n'ont de dépôt que si vous saisissez leurs actes ; « Sans dépôt d'actes » retire celui des autres évènements.", false,
@@ -512,7 +539,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // Les éditions « lot un » d'une MB1 validée dans RIG_DEV et l'annonce BODACC (4RBOD, étape conditionnelle).
                 Marche("Éditions", "À la validation, la modification met dans la file des éditions de RIG v2 : la lettre d'envoi de la formalité, la facture, l'extrait Kbis (trois exemplaires) et, si des actes sont déposés, le certificat de dépôt des actes. L'annonce BODACC de la modification est posée pour le flux BODACC de RIG v2 (pas pour l'adresse d'un dirigeant seule). Cochez « Sans … » pour en retirer une. Comme RIG v2, la société décide elle-même de son annonce, quelle que soit la case « Sans annonce BODACC » : jamais d'annonce pour une société que le registre ne publie pas ; pour une société dispensée (associé unique dirigeant), une annonce seulement si un évènement saisi est publié pour un associé unique. « Vérifier » le dit.", false,
                     Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans Kbis"), Champ.Case("Sans certificat de dépôt"),
-                    Champ.Case("Sans annonce BODACC")),
+                    Champ.Case("Sans annonce BODACC"),
+                    // La société a un établissement au ressort d'un autre greffe : une notification et deux articles par greffe (47 et 49).
+                    Champ.Texte("Autres greffes à notifier (nombre)")),
                 // RM0 « passage CFE » (lot 56, 14/12/2026) : PASSAGE_CFE et INFO_CFE d'une demande du guichet, écrits par PassageCfeV2.cs ; champs au mot près.
                 Marche("Passage CFE", "Une demande déposée au guichet du greffe passe au centre de formalités (étape RM0 de RIG v2) ; une demande du guichet unique (INPI) arrive avec son passage : laissez l'étape vide. Centre vide : pas de passage CFE. « Greffe » : le greffe est le centre ; la liasse (M2 d'office, M3 ou M3RL pour les dirigeants) reçoit un numéro de liaison et part en EDI (cochez « Sans transmission EDI » sinon) ; le signataire est le représentant légal (le premier dirigeant), le mandataire (le client facturé) ou une autre personne dont vous saisissez le nom ; avec la transmission EDI, l'adresse de correspondance (le siège, le premier dirigeant ou le mandataire) est obligatoire. « Chambre de commerce » ou « Chambre des métiers » : ce centre transmet lui-même la liasse, sans signataire ni correspondance. La liasse XML est produite par RIG v2.", false,
                     Champ.Liste("Centre de formalités", "Greffe", "Chambre de commerce", "Chambre des métiers"),

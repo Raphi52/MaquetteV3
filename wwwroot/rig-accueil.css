@@ -907,16 +907,12 @@
      004151 sortait de la fenetre, croix de l'affaire comprise (parcours du lot 6). */
   grid-template-columns: minmax(0, 1fr);
 }
-.rig-vged__entete {
-  display: flex; align-items: center; gap: var(--rig-esp-3);
-}
 /* ---------- Identite de l'affaire et FICHE SOMMAIRE en puces ----------
    Proposition 5 du /draft du 19/11/2026 : le panneau « Fiche sommaire » de
    PROC_VDOSSIER (v2) monte dans l'entete. Le numero et l'objet en titre, les
    champs d'identite en puces dessous, qui passent a la ligne plutot que de
    pousser les boutons. Un champ vide ne s'affiche pas du tout -- son libelle
    non plus (demande du 17/09/2026). */
-.rig-vged__identite { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .rig-vged__titre {
   font-size: 14px; font-weight: 600; color: var(--rig-texte);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -5345,13 +5341,7 @@
    DEVANT le corps : chaque panneau flou (backdrop-filter) forme son propre contexte
    d'empilement, et le corps, venu apres, couvrait la liste des points a corriger et les
    menus des verbes qui se deroulent par-dessus. ---- */
-.rig-vged__entete {
-  position: relative; z-index: 5;
-  margin: 10px 12px 0; padding: 10px var(--rig-esp-4) 10px 12px; border-radius: var(--rig-vged-arrondi);
-}
-/* Retour, Document et fermer : des boutons discrets, ronds au survol. */
-.rig-vged__entete > .rig-bouton--plat { color: var(--rig-texte-2); background: transparent; border-color: transparent; border-radius: 999px; }
-.rig-vged__entete > .rig-bouton--plat:hover { color: var(--rig-texte); background: color-mix(in srgb, var(--rig-texte) 8%, transparent); }
+.rig-vged__entete { position: relative; z-index: 5; margin: 10px 12px 0; border-radius: var(--rig-vged-arrondi); }
 .rig-vged__titre { display: flex; align-items: baseline; gap: 12px; font-size: 17px; }
 .rig-vged__titre > span { font-weight: 800; letter-spacing: .06em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
 .rig-vged__numero { font: 700 17px var(--rig-font-mono); color: var(--rig-accent); flex: none; }
@@ -5376,95 +5366,7 @@
   background: color-mix(in srgb, var(--rig-accent) 14%, transparent);
 }
 
-/* ---- LA BARRE D'ACTIONS (plan « Vue du dossier = coeur des actions », 20/11/2026) :
-   en pilule de verre dans l'entete (la recherche de Commandes web, 19/12/2026), entre
-   l'identite et « Document ». Chaque verbe y est un
-   groupe de BOUTONS ; celui qui ne tient plus se replie en menu deroulant
-   (ActionsDossier.tsx mesure la place). Le menu reprend la liste des points a corriger. ---- */
-/* Les VOISINS de la barre (retour, filet, Document, points a corriger, fermer) gardent leur
-   largeur : seule l'identite cede la place. ActionsDossier.tsx (mesurer) les mesure en les
-   supposant fixes ; les boutons retour et fermer se tassaient de ~8 px chacun quand la barre se
-   depliait, la mesure changeait avec la forme de la barre, et la barre basculait d'une forme a
-   l'autre -- a 1516 px, 004151 restait tout en menus (parcours du lot 6, 20/11/2026). */
-.rig-vged__entete > :not(.rig-vged__identite) { flex-shrink: 0; }
-.rig-vged__agir {
-  position: relative; /* bloc de la couche de mesure */
-  flex: none; display: flex; align-items: center; gap: 2px; padding: 2px;
-  border-radius: 999px; border: 1px solid color-mix(in srgb, var(--rig-surface) 90%, transparent);
-  background: color-mix(in srgb, var(--rig-surface) 70%, transparent);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--rig-texte) 14%, transparent);
-}
-/* Un verbe deplie : sa legende en petites capitales, puis ses boutons. Un trait le
-   separe de ce qui le precede et de ce qui le suit. */
-.rig-vged__agir-groupe { display: flex; align-items: center; gap: 1px; padding: 0 2px 0 8px; white-space: nowrap; }
-.rig-vged__agir-groupe:not(:first-child),
-.rig-vged__agir-groupe + .rig-vged__agir-verbe,
-.rig-vged__agir-groupe + .rig-vged__agir-principale { border-left: 1px solid var(--rig-bord); }
-/* Un verbe replie sur son action PRINCIPALE (lot 6, 20/11/2026) : le bouton de l'action
-   frequente (le Kbis, les factures, le courrier), puis le chevron qui deroule le reste du
-   verbe ; ouvert, le menu porte le nom du verbe en tete. */
-.rig-vged__agir-principale { display: flex; align-items: center; white-space: nowrap; }
-.rig-vged__agir-principale > .rig-vged__agir-bouton { padding-right: 5px; }
-.rig-vged__agir-titre--chevron { padding: 3px 7px; }
-.rig-vged__agir-entete {
-  padding: 3px 10px 5px; font: 700 9.5px/1.3 var(--rig-font); letter-spacing: .09em; text-transform: uppercase;
-  color: var(--rig-texte-3);
-}
-.rig-vged__agir-legende {
-  padding-right: 5px; font: 700 9.5px/1 var(--rig-font); letter-spacing: .09em; text-transform: uppercase;
-  color: var(--rig-texte-3);
-}
-.rig-vged__agir-bouton {
-  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; white-space: nowrap; cursor: pointer;
-  border-radius: 999px; border: 1px solid transparent; background: none;
-  font: 500 var(--rig-fs-dense)/1.3 var(--rig-font); color: var(--rig-texte);
-}
-.rig-vged__agir-bouton:hover { background: color-mix(in srgb, var(--rig-texte) 7%, transparent); border-color: var(--rig-bord-faible); }
-.rig-vged__agir-bouton:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
-.rig-vged__agir-bouton svg {
-  flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; opacity: .6;
-  stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
-}
-/* La couche de mesure : les deux formes de chaque verbe, a leur largeur naturelle,
-   invisibles et sans place dans la page (la boite 0 x 0 coupe tout debordement). */
-.rig-vged__agir-mesure { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
-.rig-vged__agir-mesure > div { display: flex; align-items: center; width: max-content; }
-.rig-vged__agir-verbe { position: relative; }
-.rig-vged__agir-titre {
-  display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px 3px 11px;
-  border-radius: 999px; list-style: none; cursor: pointer; user-select: none; white-space: nowrap;
-  font: 600 var(--rig-fs-dense)/1.3 var(--rig-font); color: var(--rig-texte-2);
-}
-.rig-vged__agir-titre::-webkit-details-marker { display: none; }
-.rig-vged__agir-titre:hover,
-.rig-vged__agir-verbe[open] > .rig-vged__agir-titre { color: var(--rig-texte); background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
-.rig-vged__agir-verbe[open] > .rig-vged__agir-titre { box-shadow: inset 0 0 0 1px var(--rig-accent); }
-.rig-vged__agir-titre:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
-.rig-vged__agir-titre svg {
-  width: 12px; height: 12px; fill: none; stroke: currentColor; opacity: .7;
-  stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
-}
-.rig-vged__agir-verbe[open] .rig-vged__agir-titre svg { transform: rotate(180deg); }
-.rig-vged__agir-menu {
-  position: absolute; left: 0; top: calc(100% + 6px); z-index: 30;
-  display: flex; flex-direction: column; gap: 1px; min-width: 250px; padding: 6px;
-  border-radius: var(--rig-radius-sm); border: 1px solid var(--rig-bord);
-  background: var(--rig-surface); box-shadow: var(--rig-panneau-ombre);
-}
-/* Les deux derniers verbes deroulent vers la gauche : l'entete s'arrete au bord de la fenetre. */
-.rig-vged__agir-verbe--droite > .rig-vged__agir-menu { left: auto; right: 0; }
-.rig-vged__agir-action {
-  display: flex; align-items: center; gap: 8px; width: 100%;
-  background: none; border: none; border-radius: 6px; text-align: left; cursor: pointer;
-  padding: 5px 6px 5px 10px; color: var(--rig-texte); font: var(--rig-fs-dense)/1.4 var(--rig-font);
-}
-.rig-vged__agir-action:hover,
-.rig-vged__agir-action:focus-visible { background: var(--rig-survol-ligne); outline: none; }
-.rig-vged__agir-libelle { flex: 1 1 auto; white-space: nowrap; }
-.rig-vged__agir-action svg {
-  flex: none; width: 13px; height: 13px; fill: none; stroke: var(--rig-texte-3);
-  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-}
+/* La lettre d'une action : les menus du ruban (rig-ruban.css), l'aide des raccourcis, les correspondances. */
 .rig-vged__agir-touche {
   flex: none; min-width: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 4px; text-align: center;
   font: 600 10px/16px var(--rig-font-mono); color: var(--rig-texte-3);

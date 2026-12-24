@@ -1250,6 +1250,11 @@
   "neutralises": [
     {
       "route": "GET /socle/supervision/erreurs",
+      "champ": "[].pile",
+      "raison": "la trace technique d'une erreur porte des numéros internes de .NET (lambda_method1190) et le dossier du code joué ; le type, le message et la route de l'erreur restent comparés"
+    },
+    {
+      "route": "GET /socle/supervision/erreurs",
       "champ": "[].suivi",
       "raison": "identifiant de suivi tiré au hasard pour chaque erreur (JournalErreurs.cs) ; le type, le message et la route de l'erreur restent comparés"
     },
@@ -1277,6 +1282,41 @@
       "route": "GET /ecrans-main/{greffe}/dossiers/{numero}/informations",
       "champ": "circuit.version",
       "raison": "jeton de concurrence : empreinte des noms de tables et des lignes brutes (EcritureInformationsDossier.cs:60) ; il change dès qu'une table change de nom, sans rien changer de ce que l'agent voit, comparé champ par champ"
+    },
+    {
+      "route": "GET /socle/greffes",
+      "champ": "[].serveur",
+      "raison": "le SQL Server du poste (RIGV3_SQL) : une copie de travail peut avoir le sien, sans que la réponse change"
+    },
+    {
+      "route": "GET /socle/greffes/{code}",
+      "champ": "serveur",
+      "raison": "le SQL Server du poste (RIGV3_SQL) : une copie de travail peut avoir le sien, sans que la réponse change"
+    },
+    {
+      "route": "GET /socle/greffes/{code}/base",
+      "champ": "serveur",
+      "raison": "le SQL Server du poste (RIGV3_SQL) : une copie de travail peut avoir le sien, sans que la réponse change"
+    },
+    {
+      "route": "GET /socle/supervision/etat",
+      "champ": "greffes[].serveur",
+      "raison": "le SQL Server du poste (RIGV3_SQL) : une copie de travail peut avoir le sien, sans que la réponse change"
+    },
+    {
+      "route": "GET /socle/greffes/{greffe}/exploitation/heure",
+      "champ": "instance",
+      "raison": "le SQL Server du poste (RIGV3_SQL) : une copie de travail peut avoir le sien, sans que la réponse change"
+    },
+    {
+      "route": "GET /socle/greffes/{greffe}/exploitation/heure",
+      "champ": "ouvert",
+      "raison": "dépend de l'heure du passage : un témoin pris la nuit et un rejeu en journée diffèrent (mesuré le 23/12/2026, 3 h 12 et midi)"
+    },
+    {
+      "route": "GET /socle/greffes/{greffe}/exploitation/heure",
+      "champ": "prochainePurgeLocale",
+      "raison": "dépend de l'heure du passage : un témoin pris la nuit et un rejeu en journée diffèrent (mesuré le 23/12/2026, 3 h 12 et midi)"
     }
   ],
   "ordreLibre": []

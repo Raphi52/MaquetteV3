@@ -55,14 +55,11 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_
     -- ECARTEE de la liste : une demande MDIL (diligences RCS, autre processus) qui porte le dossier 2018B70005 -- jumeau du refus « n''est pas une reprise ».
     -- MDIL et non B1_C : PROC_IMMAT liste les creations B1_C de ce banc, et ce jeu ne doit pas s''y ajouter.
     (2300714, ''D2600704'', ''Q'', ''MDIL'', 2300705, ''20261204 09:00'', NULL, ''REPRISE EPSILON SAS'', ''2018B70005'');';
--- L'historique RBE d'une demande (v2.RBE_DATA, alimentee dans RIG v2 par le flux entrant RBE_HISTO) : RIG v2 en charge les beneficiaires a la
--- reprise (ULT_RBEHISTO.cs:41), la V3 pas encore : la demande D2600707, qui en porte une ligne, est refusee (controle 4). Colonnes de RIG_DEV
--- (types lus sur la copie de dev le 08/12/2026), celles que la V3 lit : idDmnd et idDsrcs (la vue ViewRbeData exige un dossier).
-IF OBJECT_ID('v2.RBE_DATA') IS NULL CREATE TABLE v2.RBE_DATA (ID int IDENTITY(1,1) NOT NULL PRIMARY KEY, Siren nvarchar(255) NULL,
-    NomPatronymiqueBeneficiaireEffectif nvarchar(255) NULL, DateDepot datetime NULL, CodeRetour nvarchar(255) NULL, idDsrcs int NULL,
-    numGestion varchar(10) NULL, idDmnd int NULL, numDemande varchar(11) NULL);
-EXEC sp_executesql N'INSERT INTO v2.RBE_DATA (Siren, NomPatronymiqueBeneficiaireEffectif, DateDepot, CodeRetour, idDsrcs, numGestion, idDmnd, numDemande)
-    VALUES (''523007070'', ''BENEFICIAIRE ETA'', ''20210615'', ''0'', 2300707, ''2018B70007'', 2300718, ''D2600707'');';
+-- L'historique RBE d'une demande (rcs.DeclarationRbe ; RBE_DATA, alimentee dans RIG v2 par le flux entrant RBE_HISTO) : RIG v2 en charge les beneficiaires a la
+-- reprise (ULT_RBEHISTO.cs:41), la V3 pas encore : la demande D2600707, qui en porte une ligne, est refusee (controle 4). (La vue ViewRbeData
+-- de RIG v2 exige un dossier.)
+EXEC sp_executesql N'INSERT INTO rcs.DeclarationRbe (Siren, Patronyme, DateDepot, CodeRetour, IdDossier, IdDemande, NumeroDemande)
+    VALUES (''523007070'', ''BENEFICIAIRE ETA'', ''20210615'', ''0'', 2300707, 2300718, ''D2600707'');';
 -- ================================================================ REPRIPP ET REPRIPM2 (lot 3 du plan-9ec7f16d, 22/12/2026)
 -- Un commercant (A1 : D2690300021 a valider), une societe secondaire (B2 : D2690300022), et un dossier A2 qu'aucune reprise ne prend (2018A90023).
 SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature) VALUES (9030021, 'Physique'), (9030022, 'Morale'), (9030023, 'Physique'); SET IDENTITY_INSERT rcs.Personne OFF;

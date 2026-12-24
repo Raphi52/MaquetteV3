@@ -152,7 +152,7 @@ internal static partial class RejouerFormalite
                     SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
                     INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite, IdRegistreAuthentique) VALUES (@i, @n, @t, CONVERT(datetime, @j, 121), CASE WHEN @libre = 1 THEN NULL ELSE -1 END);
                     SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
-                    INSERT INTO rcs.Action (CodeProcessus, EtatAction, IdInscriptionRegistre, IdDossier) SELECT 'REJEU', 'V', @i, MIN(Id) FROM rcs.Dossier WHERE TypeRcs = @s;
+                    INSERT INTO rcs.Action (CodeProcessus, EtatAction, IdInscriptionRegistre, IdDossier) SELECT 'REJEU', '3', @i, MIN(Id) FROM rcs.Dossier WHERE TypeRcs = @s;
                 END
                 """, ("@i", f["i"]), ("@n", f["n"]), ("@t", f["t"]), ("@j", f["j"]), ("@libre", f["libre"]), ("@s", f["rcs"]));
         sortie.WriteLine($"  {formalites.Count} formalite(s) dans la periode, registre {T(r, "RGAUT_NUM_REGISTRE")}");
@@ -173,6 +173,9 @@ internal static partial class RejouerFormalite
         {
             // Ce qui a suivi le certificat de RIG v2, lui compris, mis de cote : son adresse ne doit pas servir de source au notre ; un certificat anterieur, lui, en est une pour RIG v2 aussi.
             await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_ID_ACTRC = NULL WHERE DMND_ID_DMND >= @d AND DMND_ID_ACTRC = @a", ("@d", d["DMND_ID_DMND"]), ("@a", a["a"]));
+            // Un rejeu precedent a pu mettre de cote un certificat plus ancien de la meme annonce : il reprend son action, sinon le resultat depend de l'ordre des rejeux.
+            foreach (var avant in await LireAsync(v2, "SELECT DMND_ID_DMND AS i FROM dbo.DEMANDE WHERE DMND_ID_ACTRC = @a AND DMND_ID_DMND < @d", ("@a", a["a"]), ("@d", d["DMND_ID_DMND"])))
+                await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_ID_ACTRC = @a WHERE DMND_ID_DMND = @i AND DMND_ID_ACTRC IS NULL", ("@a", a["a"]), ("@i", avant["i"]));
             // Les demandes d'edition de la formalite et leur destinataire, que la copie du jeu n'a pas : l'adresse du certificat s'y lit.
             const string editions = "DMNED_ID_DMND IN (SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_ID_ACTRC = @a AND DMND_ID_DMND < @d)";
             await ApporterAsync(v2, v3, "INFO_DESTINATAIRE", "INFDS_ID_INFDS", $"INFDS_ID_INFDS IN (SELECT DMNED_ID_INFDS FROM dbo.DEMANDE_EDITION WHERE {editions})", ("@a", a["a"]), ("@d", d["DMND_ID_DMND"]));

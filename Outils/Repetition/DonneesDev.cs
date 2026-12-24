@@ -130,6 +130,7 @@ public static partial class PreparationDonneesDev
                     foreach (var nom in new[] { precedentes.Commune, precedentes.BaseV3 }) await BrouillonJoue.RaccorderAsync(chaine(nom), o.DossierMigrations, Noter, ct);
                 if (!o.Essai) await MettreAJourAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), chaine(precedentes.Commune), o.DossierMigrations, Noter, ct);
                 if (!o.Essai) await ReprendreModelesLotUnAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), Noter, ct);
+                if (!o.Essai) await ReprendreFichierPostalAsync(o.Source, chaine(precedentes.BaseV3), Noter, ct);
                 if (o.Echanges)
                 {
                     await using var v3 = new SqlConnection(chaine(precedentes.BaseV3));
@@ -216,6 +217,7 @@ public static partial class PreparationDonneesDev
             var courriels = await ReprendreCourrielsAsync(chaine(b.Copie), chaine(b.BaseV3), seulementSiAbsents: false, ct);
             Noter($"modeles de courriel repris de la copie : {(courriels is null ? "aucun dans la copie" : Bilan(courriels))}");
             await ReprendreModelesLotUnAsync(chaine(b.Copie), chaine(b.BaseV3), Noter, ct);
+            await ReprendreFichierPostalAsync(o.Source, chaine(b.BaseV3), Noter, ct);
             if (o.MaxLignes is not null) await CompleterCopie.NoterAsync(chaine(b.Copie), Elargissement, ct);
 
             // 6. L'import a sens unique des domaines du modele neuf, en plus du transfert. Refuse, l'ancien jeu reste ; sans ancien jeu, celui-ci est garde (24 min
@@ -274,6 +276,26 @@ public static partial class PreparationDonneesDev
         catch (Exception e) when (e is ErreurMigration or SqlException)
         {
             noter($"ATTENTION : bases NON mises a jour ({e.Message}) ; le jeu en place sert tel quel, le prochain appel recommencera");
+        }
+    }
+
+    /// <summary>Le fichier postal (REF-112, FichierPostal), lu dans la base MEDIA_POSTE du serveur de la source ; deja repris, il n'est pas relu.</summary>
+    private static async Task ReprendreFichierPostalAsync(string source, string baseV3, Action<string> noter, CancellationToken ct)
+    {
+        try
+        {
+            await using var v3 = new SqlConnection(baseV3);
+            await v3.OpenAsync(ct);
+            await using (var cmd = new SqlCommand("SELECT CASE WHEN EXISTS (SELECT 1 FROM ref.CommunePostale) THEN 1 ELSE 0 END", v3))
+                if ((int)(await cmd.ExecuteScalarAsync(ct))! == 1) return;
+            await using var postal = new SqlConnection(new SqlConnectionStringBuilder(source) { InitialCatalog = "MEDIA_POSTE" }.ConnectionString);
+            await postal.OpenAsync(ct);
+            var b = await RigV3.Serveur.Import.FichierPostal.ReprendreAsync(postal, v3, ct);
+            noter($"fichier postal repris (ref.CommunePostale, ref.VoiePostale) : {b.Communes} noms de commune, {b.Voies} voies, {b.Duree.TotalSeconds:F0} s");
+        }
+        catch (Exception e) when (e is SqlException or InvalidOperationException)
+        {
+            noter($"ATTENTION : fichier postal non repris ({e.Message}) ; les adresses se cherchent dans ref.Commune, le prochain appel recommencera");
         }
     }
 
@@ -607,6 +629,7 @@ public static partial class PreparationDonneesDev
         var dirigeantsPm = Cle("DRGPM_ID_DRGPM", "DIRIGEANT_PM", $"DRGPM_ID_DRGNT IN ({dirigeants})");
         var tns = $"TNS_ID_INSPP IN ({pp}) OR TNS_ID_DRGPP IN ({dirigeantsPp})";
         var actions = Cle("ACTRC_ID_ACTRC", "ACTION_RCS", $"ACTRC_ID_DSRCS IN ({r})");
+        var beneficiaires = Cle("BENEF_ID_BENEF", "BENEFICIAIRE_EFFECTIF", $"BENEF_ID_DSRCS IN ({r})");
         (string Table, string Filtre)[] tables =
         [
             ("NOTE_DOSSIER_RCS", $"NDSRC_ID_DSRCS IN ({r})"),
@@ -635,7 +658,10 @@ public static partial class PreparationDonneesDev
             ("DIRIGEANT_PM", $"DRGPM_ID_DRGNT IN ({dirigeants})"),
             ("REPRESENTANT_PM", $"RPPM_ID_DRGPM IN ({dirigeantsPm})"),
             ("BENEFICIAIRE_EFFECTIF", $"BENEF_ID_DSRCS IN ({r})"),
-            ("BEN_EFFEC_MODAL_CTRL", $"BENMC_ID_BENEF IN ({Cle("BENEF_ID_BENEF", "BENEFICIAIRE_EFFECTIF", $"BENEF_ID_DSRCS IN ({r})")})"),
+            ("BEN_EFFEC_MODAL_CTRL", $"BENMC_ID_BENEF IN ({beneficiaires})"),
+            ("BENEFICIAIRE_EFFECTIF_HISTO", $"BENEFHI_ID_BENEF IN ({beneficiaires})"),
+            ("BEN_EFFEC_MODAL_CTRL_HISTO", $"BENMCHI_ID_BENMC IN ({Cle("BENMC_ID_BENMC", "BEN_EFFEC_MODAL_CTRL", $"BENMC_ID_BENEF IN ({beneficiaires})")})"),
+            ("RBE_DATA", $"idDsrcs IN ({r})"),
             ("ACTION_RCS", $"ACTRC_ID_DSRCS IN ({r})"),
             ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN ({actions})"),
             ("NOTE_ACTION_RCS", $"NACRC_ID_ACTRC IN ({actions})"),
@@ -644,6 +670,10 @@ public static partial class PreparationDonneesDev
         ];
         return [.. tables.Select(t => new CasCopie($"dossier des taches : {t.Table}", t.Table, t.Filtre, 20_000))];
     }
+
+    /// <summary>Les tables d'un dossier entier, sans ses demandes d'edition, pour les dossiers que rend le SELECT <paramref name="dossiers"/> (JeuDeSurveillances.cs).</summary>
+    internal static IEnumerable<CasCopie> DossierEntierDe(string dossiers) =>
+        DossierEntier().Where(c => c.Table != "DEMANDE_EDITION").Select(c => c with { Filtre = c.Filtre.Replace(GrappeCopie.Marque, dossiers, StringComparison.Ordinal) });
 
     /// <summary>Des demandes du registre en entier, pour les rejouer (JeuDeDemandes.cs) : la demande, son dossier, ses deux actions et ce qui en depend
     /// (annonce, casiers, courriers), sa facture, ses editions demandees, ses evenements attendus. Le depot, l'inscription, l'observation et les adresses
@@ -655,6 +685,7 @@ public static partial class PreparationDonneesDev
         var numeros = $"SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({ids})";
         var actions = $"SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers})";
         var annonces = $"SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}) AND ACTRC_ID_BDCRC IS NOT NULL";
+        var mentions = $"SELECT m.EDIMOF_ID_EDIMOF FROM dbo.EDI_MOF AS m JOIN dbo.DOSSIER_RCS AS s ON s.DSSRC_NUM_GESTION = m.EDIMOF_NUM_GESTION JOIN dbo.DEMANDE AS d ON d.DMND_ID_DSRCS = s.DSSRC_ID_DSRCS WHERE d.DMND_CODE_PROSS IN ('EDI_MOF', 'EDI_ROF') AND d.DMND_ID_DMND IN ({ids})";
         (string Table, string Filtre)[] tables =
         [
             ("DEMANDE", $"DMND_ID_DMND IN ({ids})"), ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"),
@@ -662,11 +693,16 @@ public static partial class PreparationDonneesDev
             ("CASIER_JUDICIAIRE", $"CSRJD_ID_ACTRC IN ({actions})"), ("BODACC_RCS_XML", $"BDCRCX_ID_BDCRC IN ({annonces})"),
             ("BODACC_RCS_XML_DET", $"BDCRCXD_ID_BDCRCX IN (SELECT BDCRCX_ID_BDCRCX FROM dbo.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC IN ({annonces}))"),
             ("NOTIFICATION_RCS", $"NTFRC_ID_ACTRC IN ({actions})"),
+            // Les signalements de divergence des beneficiaires, leur diligence et ses relances : une declaration qui les regle les facture.
+            ("DIVERGENCE", $"DIVER_ID_DSRCS IN ({dossiers})"), ("DILIGENCE_RCS", $"DLGRC_ID_ACTRC IN (SELECT DIVER_ID_ACTRC FROM dbo.DIVERGENCE WHERE DIVER_ID_DSRCS IN ({dossiers}))"),
+            ("RELANCE_RCS", $"RLCRC_ID_DLGRC IN (SELECT DLGRC_ID_DLGRC FROM dbo.DILIGENCE_RCS WHERE DLGRC_ID_ACTRC IN (SELECT DIVER_ID_ACTRC FROM dbo.DIVERGENCE WHERE DIVER_ID_DSRCS IN ({dossiers})))"),
             ("FACTURE", $"FACTU_NUM_DEMANDE IN ({numeros})"), ("ARTICLE_UTILISE", $"ARTUT_NUM_DEMANDE IN ({numeros})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({ids})"),
             ("EVENEMENT_ATTENDU", $"EVNAT_ID_DMND IN ({ids})"),
             ("EVENEMENT_ATTENDU_DETAIL", $"EVATDT_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),
             ("MOTIF_EVENEMENT", $"MTFEV_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),
             ("DEMAT_LIASSE_CFE", $"DMTLCF_ID_DMND IN ({ids})"),
+            // Une mention d'office du tribunal (EDI_MOF, EDI_ROF) : la ligne que le robot de 16 h attend, et l'evenement de procedure qui la demande.
+            ("EDI_MOF", $"EDIMOF_ID_EDIMOF IN ({mentions})"), ("EVENEMENT_PROCEDURE", $"EVNPR_ID_EVNPR IN (SELECT EDIMOF_ID_EVEPRO FROM dbo.EDI_MOF WHERE EDIMOF_ID_EDIMOF IN ({mentions}))"),
             // Les tarifs du greffe en entier : la facture rejouee lit l'article, sa composition et sa correspondance de periode (21-44 devient 26-44).
             .. new[] { "ARTICLE", "ARTICLE_COMPOSITION", "ARTICLE_CORRESP", "ARTICLE_CORRESP_PERIODE", "ARTICLE_TVA", "ARTICLE_GROUPE" }.Select(t => (t, "1 = 1")),
             .. DossierEntier().Where(c => c.Table != "DEMANDE_EDITION").Select(c => (c.Table, c.Filtre.Replace(GrappeCopie.Marque, dossiers, StringComparison.Ordinal))),
@@ -944,21 +980,28 @@ public static partial class PreparationDonneesDev
     }
 
     /// <summary>Les editions <paramref name="editions"/> et les entites judiciaires de leurs demandes ; <paramref name="ampleur"/> multiplie les plafonds de lignes.</summary>
-    private static CasCopie[] AffairesDesEditions(string nom, string editions, int ampleur)
+    internal static CasCopie[] AffairesDesEditions(string nom, string editions, int ampleur, string? demandesNommees = null)
     {
-        var demandes = $"SELECT de.DMNED_ID_DMND FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED IN ({editions})";
+        // Des demandes nommees au lieu d'editions : une demande judiciaire n'en a pas toujours (IMPLEG par instance, lot 25 du plan-9ec7f16d).
+        var demandes = demandesNommees ?? $"SELECT de.DMNED_ID_DMND FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED IN ({editions})";
         string Sequence(string code) => $"SELECT TRY_CONVERT(int, dd.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS dd " +
                                         $"WHERE dd.DSSDM_CODE_SEQUENCEUR = '{code}' AND dd.DSSDM_ID_DMND IN ({demandes})";
         var evenements = $"{Sequence("2V")} UNION SELECT TRY_CONVERT(int, e.EVNPR_ID_EVNPR) FROM dbo.EVENEMENT_PROCEDURE AS e JOIN dbo.DEMANDE_EDITION AS de " +
                          $"ON de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' AND de.DMNED_VALEUR_ID_SOURCE = e.EVNPR_NUMERO_SOURCE WHERE de.DMNED_ID_DMNED IN ({editions})";
         // L'acte source d'une edition : un code d'entite et son NUMERO_SOURCE (la decision d'EDIT_DJ, la publicite d'EDIT_PUB, l'annonce d'EDIT_BODAC).
         string Sources(string entites) => $"SELECT de.DMNED_VALEUR_ID_SOURCE FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_CODE_ENTITE_SOURCE IN ({entites}) AND de.DMNED_ID_DMNED IN ({editions})";
-        var instances = $"{Sequence("2J")} UNION SELECT e.EVNPR_ID_INSTN FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
+        var instances = $"{Sequence("2J")} UNION SELECT e.EVNPR_ID_INSTN FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements}) "
+                        // L'affaire de LA decision imprimee : une demande qui en rend plusieurs n'en nomme qu'une (2J).
+                        + $"UNION SELECT j.DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE AS j WHERE j.DCJDC_NUMERO_SOURCE IN ({Sources("'DECI_JUDICIAIRE', 'DECISION_JUD'")})";
         var principales = $"SELECT i.INSTN_ID_INSTN_INSTANCE_PRINCIPA FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances})";
         var pcs = $"{Sequence("2P")} UNION SELECT i.INSTN_ID_PRCLL FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}) " +
                   $"UNION SELECT e.EVNPR_ID_PRCLL FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
         var preventions = $"{Sequence("2R")} UNION SELECT i.INSTN_ID_PREVE FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}) " +
                           $"UNION SELECT e.EVNPR_ID_PREVE FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
+        var dossiers = $"SELECT p.PRCLL_ID_DSRCS FROM dbo.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL IN ({pcs}) AND p.PRCLL_ID_DSRCS IS NOT NULL "
+                       + $"UNION SELECT p.PREVE_ID_DSRCS FROM dbo.PREVENTION AS p WHERE p.PREVE_ID_PREVE IN ({preventions}) AND p.PREVE_ID_DSRCS IS NOT NULL" + $" UNION {Sequence("R")}";
+        var compositions = $"SELECT a.APPAF_ID_CMAUD FROM dbo.APPEL_AFFAIRE AS a WHERE a.APPAF_ID_INSTN IN ({instances}) AND a.APPAF_ID_CMAUD IS NOT NULL";
+        var mesures = $"{Sequence("2F")} UNION SELECT e.EVNPR_ID_MSINS FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements}) AND e.EVNPR_ID_MSINS IS NOT NULL";
         // Une table liee a la PC ou a la prevention : un cas par lien. Un seul filtre avec un OU a pris 139 s sur RIG_DEV (DIRIGEANT_PC ; plus de neuf minutes pour
         // BODACC), et l'union des deux y echoue (« the query processor ran out of internal resources », ENTOURAGE_PC), le 22/12/2026.
         (string, string, int)[] DePcOuPrevention(string table, string prefixe, int lignes) =>
@@ -995,6 +1038,33 @@ public static partial class PreparationDonneesDev
             .. DePcOuPrevention("CHIFFRES_PC", "CHFPC", 200),
             .. DePcOuPrevention("NOTE_PROCEDURE", "NTPRC", 1000),
             ("ETRE_JUGE_COMM", $"ETJCM_ID_PREVE IN ({preventions})", 200),
+            // L'expertise d'un courrier EDIT_MESUR (sequenceur 2F, sinon la mesure de son evenement), ses experts, ses comptes et ses evenements ; le depot d'une prevention
+            // (2D) ; les recours d'une ordonnance (lot 13 du plan-9ec7f16d).
+            ("MESURE", $"MSINS_ID_MSINS IN ({mesures})", 100),
+            ("PARTICIPANT", $"PRTCP_ID_MSINS IN ({mesures})", 200),
+            ("COMPTE_MESURE", $"CPTME_ID_MSINS IN ({mesures})", 500),
+            ("EVENEMENT_PROCEDURE", $"EVNPR_ID_MSINS IN ({mesures})", 1000),
+            ("DEPOT_PC", $"DPTPC_ID_DPTPC IN ({Sequence("2D")})", 200),
+            // La societe inscrite d'une procedure ou d'une prevention (« Inscrit PM »), son capital ; l'histoire entiere de l'instance et de la procedure ; ce qu'un courrier rare lit.
+            ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})", 300),
+            ("CAPITAL", $"CPTL_ID_INSPM IN (SELECT i.INSPM_ID_INSPM FROM dbo.INSCRIT_PM AS i WHERE i.INSPM_ID_DSRCS IN ({dossiers}))", 300),
+            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})", 300),
+            ("ACTIVITE", $"ACTVT_ID_DSRCS IN ({Sequence("R")})", 300),
+            ("EVENEMENT_PROCEDURE", $"EVNPR_ID_INSTN IN ({instances})", 5000),
+            ("EVENEMENT_PROCEDURE", $"EVNPR_ID_PRCLL IN ({pcs})", 8000),
+            ("ELEMENT_ACTIF", $"ELMAC_ID_PRCLL IN ({pcs})", 200),
+            ("GERER_PC", $"GRRPC_ID_PRCLL IN ({pcs})", 1000),
+            ("ETRE_JUGE_COMM", $"ETJCM_ID_PRCLL IN ({pcs})", 1000),
+            // Aucune cle etrangere de GERER_PC ne tire son mandataire : un mandataire nouveau du greffe manquait a la copie.
+            ("MANDATAIRE_PC", $"MNDPC_ID_MNDPC IN (SELECT g.GRRPC_ID_MNDPC FROM dbo.GERER_PC AS g WHERE g.GRRPC_ID_PRCLL IN ({pcs}))", 300),
+            ("MANDATAIRE_PC", $"MNDPC_ID_MNDPC IN (SELECT g.GRRPC_ID_MNDPC FROM dbo.GERER_PC AS g WHERE g.GRRPC_ID_PREVE IN ({preventions}))", 300),
+            ("CASIER_JUDICIAIRE", $"CSRJD_ID_CSRJD IN ({Sequence("J")})", 50),
+            ("COMPOSITION", $"CMPST_ID_CMAUD IN ({compositions})", 500),
+            ("SIEGER", $"SGR_ID_CMAUD IN ({compositions})", 1000),
+            ("TRANSACTION_BANQUE", $"TRSCT_ID_ENCMT IN ({Sequence("5E")})", 50),
+            ("EVENEMENT_ATTENDU", $"EVNAT_ID_DMND IN ({Sequence("T")} UNION {demandes})", 200),
+            ("MOTIF_EVENEMENT", $"MTFEV_ID_EVNAT IN (SELECT a.EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU AS a WHERE a.EVNAT_ID_DMND IN ({Sequence("T")} UNION {demandes}))", 400),
+            ("VOIE_RECOURS", $"VRCRS_ID_DCJDC IN (SELECT d.DCJDC_ID_DCJDC FROM dbo.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN IN ({instances}))", 500),
         ];
         return [.. tables.Select(t => new CasCopie($"{nom} : {t.Table}", t.Table, t.Filtre, t.Lignes * ampleur))];
     }
@@ -1157,7 +1227,8 @@ public static partial class PreparationDonneesDev
 
     private static CasCopie[] KbisDeReference()
     {
-        string[] horsExtrait = ["DEMANDE_EDITION", "NOTE_DOSSIER_RCS", "NOTE_ACTION_RCS", "BENEFICIAIRE_EFFECTIF", "BEN_EFFEC_MODAL_CTRL", "TNS",
+        string[] horsExtrait = ["DEMANDE_EDITION", "NOTE_DOSSIER_RCS", "NOTE_ACTION_RCS", "BENEFICIAIRE_EFFECTIF", "BEN_EFFEC_MODAL_CTRL",
+                                "BENEFICIAIRE_EFFECTIF_HISTO", "BEN_EFFEC_MODAL_CTRL_HISTO", "RBE_DATA", "TNS",
                                 "TNS_BENEFICIAIRE", "CONTRAT_APPUI", "INSAISISSABILITE"];
         return [new("kbis de reference : DOSSIER_RCS", "DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({DossiersKbis})", 6),
             .. DossierEntier().Where(c => !horsExtrait.Contains(c.Table)).Select(c => c with

@@ -784,6 +784,13 @@ export function controlerSections(sections: MarcheEcranVue[],
   return erreurs
 }
 
+/**
+ * RECLAMER, REFUSER ou METTRE EN ATTENTE n'enregistre pas l'objet (section « Décision » d'une fiche, EcrivainMentionsEnMarge.LireDecisionAsync) : rien d'autre
+ * n'est exige avant l'envoi, l'ecrivain met en rouge ce qui manque a la decision (son motif). La meme regle que FormeSaisie, decisionPrise. Lot 11 du
+ * plan-9ec7f16d : sans elle, « Radier une inscription » demandait l'acte de radiation pour reclamer.
+ */
+export const decideSansValider = (decision: string) => ['Réclamer', 'Refuser', 'Mettre en attente'].includes(decision.trim())
+
 /** Une section (ou etape) est-elle en erreur : elle-meme (obligatoire, rien de rempli), ou l'un de ses champs ? */
 export const sectionEnErreur = (titre: string, e: Erreurs) => Object.keys(e).some((cle) => cle === titre || cle.startsWith(`${titre} › `))
 
@@ -1465,6 +1472,8 @@ export interface ProprietesTableLignes {
   cases?: {
     cochees: ReadonlySet<number>; basculer: (i: number) => void; toutes?: ((cocher: boolean) => void) | undefined
     cochable?: ((l: LigneTenue) => boolean) | undefined
+    /** Les lignes que « Tout cocher » prend, parmi les cochables (File, etatsToutCocher) ; absent, toutes. */
+    enTout?: ((l: LigneTenue) => boolean) | undefined
   } | undefined
   /** Le detail d'une ligne depliee (chevron) ; absent, pas de chevron. */
   detail?: ((l: LigneTenue) => ReactNode) | undefined
@@ -1503,7 +1512,7 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
   const avecGroupe = d.groupes.length > 1
   const nbColonnes = (cases ? 1 : 0) + (detail ? 1 : 0) + 2 + (actions ? 1 : 0)
   const cochable = cases?.cochable ?? ((l: LigneTenue) => !figee(l.etat) && !l.erreur)
-  const cochables = cases ? lignes.filter(cochable) : []
+  const cochables = cases ? lignes.filter((l) => cochable(l) && (cases.enTout?.(l) ?? true)) : []
   const toutesCochees = cases !== undefined && cochables.length > 0 && cochables.every((l) => cases.cochees.has(l.i))
   const basculerDepliee = (i: number) => poserDepliees((avant) => {
     const apres = new Set(avant)
@@ -1584,7 +1593,7 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
             {cases && (
               <th className="rig-eg-case-cellule">
                 {cases.toutes && (
-                  <CaseToutCocher toutes={toutesCochees} partielle={!toutesCochees && cochables.some((l) => cases.cochees.has(l.i))}
+                  <CaseToutCocher toutes={toutesCochees} partielle={!toutesCochees && lignes.some((l) => cases.cochees.has(l.i))}
                                   desactive={cochables.length === 0} cocher={cases.toutes} />
                 )}
               </th>
@@ -1682,11 +1691,12 @@ export interface SuiviEnvoi { partir: (lignes: readonly LigneTenue[]) => void; r
  *
  * Elles se gardent sous `cle`, par leur objet et non leur rang (plan-faba250a, lot 3). A la reouverture, elles attendent que la recherche soit
  * `etablie` ; une ligne qui n'y est plus, ou qui ne se coche plus, est decochee et DITE (`reprise`, a montrer dans l'ecran) ; une ligne partie sans
- * reponse attend que l'agent la recoche. `commence` faux : cocher ne commence pas une saisie (des lignes a ajouter ou a copier).
+ * reponse attend que l'agent la recoche. `commence` faux : cocher ne commence pas une saisie (des lignes a ajouter ou a copier). `enTout` : les
+ * lignes que « Tout cocher » prend ; les autres cochables se cochent une a une.
  */
 export function useCocheesVisibles(cle: string, { vue, lignes }: Pick<LignesTenues, 'vue' | 'lignes'>, visibles: readonly LigneTenue[], etablie: boolean,
-                                   { cochable = (l) => !figee(l.etat) && !l.erreur, commence = true }:
-                                   { cochable?: (l: LigneTenue) => boolean; commence?: boolean } = {}) {
+                                   { cochable = (l) => !figee(l.etat) && !l.erreur, enTout = () => true, commence = true }:
+                                   { cochable?: (l: LigneTenue) => boolean; enTout?: (l: LigneTenue) => boolean; commence?: boolean } = {}) {
   const [tenues, poser] = useBrouillon<ReadonlySet<string>>(cle, new Set(), { commence: () => commence })
   const envois = useEnvois(`${cle} : envoi`)
   const finir = useFinDeSaisie()
@@ -1713,7 +1723,7 @@ export function useCocheesVisibles(cle: string, { vue, lignes }: Pick<LignesTenu
     choisies,
     /** Leurs rangs, pour TableLignes. */
     cochees: new Set(choisies.map((l) => l.i)) as ReadonlySet<number>,
-    cochable, cleDe,
+    cochable, enTout, cleDe,
     /** Coche ou decoche la ligne de rang i ; `seule` : les autres se decochent. */
     basculer: (i: number, seule = false) => {
       const c = cles.get(i)
@@ -1727,7 +1737,7 @@ export function useCocheesVisibles(cle: string, { vue, lignes }: Pick<LignesTenu
       })
     },
     /** « Tout cocher » : ces lignes, ou aucune. */
-    toutes: (cocher: boolean, parmi: readonly LigneTenue[] = visibles) => changer(() => new Set(cocher ? parmi.filter(cochable).map(cleDe) : [])),
+    toutes: (cocher: boolean, parmi: readonly LigneTenue[] = visibles) => changer(() => new Set(cocher ? parmi.filter((l) => cochable(l) && enTout(l)).map(cleDe) : [])),
     vider: () => changer(() => new Set()),
     suivi: {
       partir: (l) => { poserPerdues(0); envois.partir(l.map(cleDe)) },

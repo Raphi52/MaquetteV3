@@ -63,33 +63,52 @@ internal static partial class Programme
             return 1;
         }
         Console.WriteLine($"Base V3 : {dev.Serveur} / {dev.BaseV3} (greffe {dev.Greffe}) ; documents V2 : RIG_DEV (SQL-DEV\\DEV), lecture seule.");
+        if (Argument("--tirage-commande") is not null) return await TirageCommandeAsync(v2, sortie);
+        if (Argument("--modele-commande=") is not null) return await ModelesCommandeAsync(v3, v2, sortie);
         if (SerieModelesHtml) return await SerieAsync(v3, v2, sortie);
         if (ArgumentDonnees is not null) return await DonneesDesModelesAsync(v3, v2, sortie);
+        if (ArgumentTirage is not null) return await TirageAsync(v3, v2, sortie);
         if (ArgumentFlux is not null) return await MontrerFluxAsync(v3, v2);
         if (ArgumentChamps is not null) return await ChampsMalEcritsAsync(v3, v2);
         if (SeulementCandidats) return await CandidatsPourLaCopieAsync(v2);
         if (SeulementDocumentsWord) return await SeulementDocumentsWordAsync(v3, v2, sortie);
         if (SerieProcessus) return await SerieProcessusAsync(v3, v2, sortie);
+        if (SeulementCommandes) { await CommandesAsync(v3, v2, sortie); return Bilan(); }
+        if (Argument("--liste-depots-pc") is not null) { await ListeDepotsPcAsync(v2, sortie); return Bilan(); }
+        if (Argument("--creances-contestees") is not null) { await CreancesContesteesAsync(v3, v2, sortie); return Bilan(); }
+        if (Argument("--actes-numerises") is not null) { await ActesNumerisesAsync(v2); return Bilan(); }
+        if (Argument("--siege-etranger") is not null) { await BordereauSiegeEtrangerAsync(v3, v2); return Bilan(); }
+        if (SeulementRequisitions) { await RequisitionsAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementReclamations) { await ReclamationsAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }
         if (SeulementInscriptions) { await InscriptionsAsync(v3, v2, sortie); return Bilan(); }
         if (Environment.GetCommandLineArgs().Contains("--minutes-redaction")) { await MinutesRedactionAsync(v3, v2, sortie); return Bilan(); }
         if (Argument("--a-la-demande") is not null) { await ALaDemandeAsync(v3, v2, sortie); return Bilan(); }
+        if (Environment.GetCommandLineArgs().Contains("--copie-conforme")) { CopieConforme(); return Bilan(); }
+        if (Argument("--lettres-envoi") is not null) { await LettresEnvoiAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementProduction) { await ProductionAsync(dev, v2, sortie); return Bilan(); }
         await Section("courrier LRAR", () => CourrierLrarAsync(v3, v2));
         if (Environment.GetCommandLineArgs().Contains("--lrar") || SeulementImprimeLrar) return Echecs.Count == 0 ? 0 : 1;
 
+        await Section("copie conforme", () => { CopieConforme(); return Task.CompletedTask; });
         await Section("avis d'admission", () => AvisAdmissionAsync(v3, v2, sortie));
         await Section("bordereau LRAR", () => BordereauLrarAsync(v3, v2, dev.Greffe, sortie));
         await Section("releve de compte PC", () => ReleveComptePcAsync(v3, v2, sortie));
         await Section("modeles RIG .html", () => ModelesHtmlAsync(v3, v2, sortie));
         await Section("factures", () => FacturesAsync(v3, v2, sortie));
         await Section("documents Word", () => DocumentsWordAsync(v3, v2, sortie));
+        await Section("lettres d'envoi", () => LettresEnvoiAsync(v3, v2, sortie));
         await Section("modeles par processus", () => ModelesHtmlProcessusAsync(v3, v2, sortie));
         await Section("reclamations lot 1", () => ReclamationsAsync(v3, v2, sortie));
         await Section("editions a la demande", () => ALaDemandeAsync(v3, v2, sortie));
         await Section("inscriptions et endettement", () => InscriptionsAsync(v3, v2, sortie));
         await Section("Kbis", () => KbisAsync(v3, v2, sortie));
+        await Section("documents de commande", () => CommandesAsync(v3, v2, sortie));
+        await Section("documents de requisition", () => RequisitionsAsync(v3, v2, sortie));
+        await Section("bordereau au siege etranger", () => BordereauSiegeEtrangerAsync(v3, v2));
+        await Section("actes numerises", () => ActesNumerisesAsync(v2));
+        await Section("liste des contestations de creances", () => CreancesContesteesAsync(v3, v2, sortie));
+        await Section("liste des depots PC", () => ListeDepotsPcAsync(v2, sortie));
         await Section("circuit du document", () => ProductionAsync(dev, v2, sortie));
         return Bilan();
     }

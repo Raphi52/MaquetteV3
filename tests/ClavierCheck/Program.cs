@@ -117,8 +117,8 @@ Exiger(fenetres.Count == 5 && fenetres.All(f => garde.Contains("v." + f)),
 var visionneuse = File.ReadAllText(Path.Combine(racine, "web/src/plan/Visionneuse.tsx"));
 Exiger(visionneuse.Contains("<RaccourcisDossier verbes={d.actions}") && visionneuse.Contains("actif={clavier && !d.toutesActions}"),
     "la page du dossier ecoute ses raccourcis, actifs selon l'application, et se tait sous « Toutes les actions »");
-// Une liste deroulante de la page (menu d'un verbe, points a corriger) se referme SEULE sur Echap.
-foreach (var nom in new[] { "web/src/plan/Visionneuse.tsx", "web/src/plan/ActionsDossier.tsx" })
+// Une liste deroulante de la page (groupe du ruban, points a corriger) se referme SEULE sur Echap.
+foreach (var nom in new[] { "web/src/plan/Visionneuse.tsx", "web/src/plan/Ruban.tsx" })
 {
     var t = File.ReadAllText(Path.Combine(racine, nom));
     // La balise ouvrante jusqu'a son premier enfant (<summary>) : ses attributs portent des

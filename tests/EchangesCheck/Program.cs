@@ -48,16 +48,51 @@ int Fin()
 // tests.ps1 lance sans arguments. Sur un poste sans copie autorisée, limiter explicitement
 // le passage aux sections entièrement synthétiques, sans changer les contrôles du banc complet.
 var synthetique = args.Length == 0 && Environment.GetEnvironmentVariable("RIGV3_ECHANGES_SYNTHETIQUES") == "1";
+// « --liasses [n] » : n liasses de l'INPI de chaque type, tirées au sort dans RIG_DEV (lot 15 du plan-9ec7f16d, InpiLiasses.cs).
+if (args is ["--liasses", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+// « --actes [n] » : les actes deposes a l'INPI, n tires au sort (lot 15, DematActes.cs).
+if (args is ["--actes", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, actes: args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+// « --connecteur » : l'API de l'INPI contre une doublure locale (lot 15, InpiConnecteur.cs).
+// « --reponses [n] » : validations, refus et réclamations à l'INPI, n vraies de chaque sorte (lot 15, InpiReponses.cs).
+if (args is ["--reponses", ..]) { await BancDemat.ReponsesAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
+if (args is ["--notifications"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true); return Fin(); }
+if (args is ["--mandataires"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true); return Fin(); }
+if (args is ["--inpi-retours"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true); return Fin(); }
+if (args is ["--demat"]) { await BancDemat.JouerAsync(racine, Exiger); return Fin(); }
 if (args is ["--formalites"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (!synthetique && args.Length == 0) await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger);
+// Le reste du lot 15, avec ses seuls jeux fabriqués tant que RIGV3_FORMALITES_REFERENCE n'est pas posé : une commande chacun pour les vrais cas.
+if (!synthetique && args.Length == 0)
+{
+    await BancDemat.ConnecteurAsync(racine, Exiger);
+    await BancDemat.ReponsesAsync(racine, Exiger, 20);
+    await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true);
+    await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true);
+    await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true);
+}
 if (synthetique) Console.WriteLine("Sélection synthétique uniquement : Banque de France, migration BODACC et retours LRAR.");
 if (args is ["--bodacc-migration"]) { await BancBodacc.MigrationAsync(racine, sourcesV2, Exiger); return Fin(); }
 // « --bodacc » : la seule section BODACC (lot 6 du plan-e9308773, Bodacc.cs), pour la rejouer sans les autres.
 if (args is ["--bodacc"]) { await BancBodacc.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
+// Lot 14 du plan-9ec7f16d : Banque de France hors avis RCS, transport, retours BODACC, chacun seul.
+if (args is ["--bdf"]) { await BancBanqueDeFrance.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
+if (args is ["--transport"]) { await BancTransport.JouerAsync(racine, Exiger); return Fin(); }
+if (args is ["--retours"]) { await BancRetoursBodacc.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
+if (args is ["--tirage"]) { await BancTirageBodacc.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (args is ["--plieuse"]) { await BancEnvoiLrar.JouerAsync(Exiger); return Fin(); }
+// « --lrar-reel [graine] » : de vrais plis de RIG_DEV tires au sort (LrarReel.cs, lot 3 du plan-30d57fd7).
+if (args is ["--lrar-reel", ..]) { await BancLrar.ReelAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger, args.ElementAtOrDefault(1)); return Fin(); }
+if (args is ["--lrar-circuit", ..]) return await BancLrar.CircuitAsync(args[1..]);   // le circuit dans la vraie application (LrarCircuit.cs)
+if (args is ["--gagi", ..]) { await BancLrar.GagiAsync(racine, Exiger, args.ElementAtOrDefault(1)); return Fin(); }   // vrais fichiers des greffes GAGI (LrarGagi.cs)
 if (args is ["--lrar"]) { await BancLrar.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 // « --inpi » : la seule section INPI (lot 7 du plan-e9308773, Inpi.cs), pour la rejouer sans les autres.
+if (args is ["--judiciaire", "deposer", var ou, var base3]) { await BancJudiciaire.DeposerAsync(ou, base3, Exiger); return Fin(); }
+if (args is ["--judiciaire", ..]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1)); return Fin(); }   // lot 17 du plan-9ec7f16d
 if (args is ["--inpi"]) { await BancInpi.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
+
+// « --infogreffe » : les dossiers transmis a Infogreffe et ses retours (lot 16 du plan-9ec7f16d, Infogreffe.cs).
+if (args is ["--infogreffe", ..]) { await BancInfogreffe.JouerAsync(racine, Exiger, args.ElementAtOrDefault(1)); return Fin(); }
 
 const int DernierFichierV2 = 13405718;   // MAX(FICSOR_ID_FICSOR) de EDI_GREFFE_2025 (SQL-DEV\DEV), lu le 19/12/2026
 const string G1 = "3801", G2 = "6901", Inactif = "7501";
@@ -325,11 +360,13 @@ Exiger(sansDossier is InvalidOperationException e1 && e1.Message.Contains(EnvoiA
     "reglages : actif sans dossier de sortie = refus au demarrage ; jumeaux : sans reglage, aucun greffe n'est actif (rien ne part) ; « * » les active tous");
 
 // Aucun appel reseau dans l'echange : la V3 ecrit en base et dans un dossier, la V2 temoin n'envoie rien (CFT : etape suivante).
+// Une seule porte vers l'exterieur, demandee par le lot 15 du plan-9ec7f16d : l'API de l'INPI (InpiConnecteur.cs), fermee par defaut. Sa section (ConnecteurAsync) exige zero appel
+// sans reglage. Tout autre fichier qui en ouvrirait une rougit ici.
 var reseau = new Regex(@"\b(HttpClient|WebRequest|WebClient|SmtpClient|TcpClient|Socket|FtpWebRequest|Process\.Start)\b");
 var fautifs = Directory.GetFiles(Path.Combine(racine, "Serveur", "Socle", "Echanges"), "*.cs")
     .Concat(Directory.GetFiles(dossierTemoin, "*.cs")).Append(sourceV2)
-    .Where(f => reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
-Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
+    .Where(f => Path.GetFileName(f) != "InpiConnecteur.cs" && reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
+Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges hors du connecteur de l'INPI, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
 
 if (!synthetique) await BancDemat.JouerAsync(racine, Exiger);   // lot 8 du plan-e9308773 : depots dematerialises (Demat.cs)
 
@@ -340,13 +377,25 @@ if (synthetique) await BancBodacc.MigrationAsync(racine, sourcesV2, Exiger);
 // --- 6. Les retours La Poste des LRAR Premium (lot 5 du plan-e9308773) : leur section, tests\EchangesCheck\Lrar.cs.
 await BancLrar.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
 if (synthetique) return Fin();
+await BancLrar.ReelAsync(racine, sourcesV2, dossierTemoin, Exiger, complet: false);
+await BancLrar.GagiAsync(racine, Exiger);
 await BancEnvoiLrar.JouerAsync(Exiger);
 
 // --- 7. Les annonces BODACC (lot 6 du plan-e9308773) : leur section, tests\EchangesCheck\Bodacc.cs.
 await BancBodacc.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
 
+// Lot 14 du plan-9ec7f16d : BanqueDeFrance.cs, Transport.cs, BodaccRetours.cs.
+await BancBanqueDeFrance.JouerAsync(racine, sourcesV2, Exiger);
+await BancTransport.JouerAsync(racine, Exiger);
+await BancRetoursBodacc.JouerAsync(racine, sourcesV2, Exiger);
+await BancTirageBodacc.JouerAsync(racine, sourcesV2, Exiger);
+
 // --- 8. La transmission des depots a l'INPI (lot 7 du plan-e9308773) : sa section, tests\EchangesCheck\Inpi.cs.
 await BancInpi.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
+await BancInfogreffe.JouerAsync(racine, Exiger);
+
+// --- 9. Les echanges judiciaires (lot 17 du plan-9ec7f16d) : leur section, tests\EchangesCheck\Judiciaire.cs.
+await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger);
 return Fin();
 
 // ------------------------------------------------------------------------------------------------------------------------

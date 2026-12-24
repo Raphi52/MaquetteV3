@@ -187,8 +187,9 @@ internal static partial class Programme
                             + $"ADRBS_CODE_POSTAL AS CodePostal, ADRBS_LOCALITE_POSTALE AS Localite, ADRBS_CEDEX AS Cedex, ADRBS_DIVISION_TERRIT AS DivisionTerritoriale, ADRBS_PAYS AS Pays FROM dbo.ADRESSE_BASE WHERE ADRBS_ID_ADRBS IN ({adresses}) "
                             + $"OR ADRBS_ID_ADRBS IN (SELECT BDCRCX_ID_ADRBS_EP FROM dbo.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC = {annonce})"),
             ("rcs.TypeEvenementRegistre", "SELECT R_CODEEVENEM_VALEUR AS Code, R_CODEEVENEM_DEVELOPPE_EDIT AS LibelleDeveloppe FROM dbo.CODE_EVENEMENT_RCS"),
-            ("v2.INSCRIT_PM", $"SELECT * FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS IN ({dossiers})"), ("v2.INSCRIT_PP", $"SELECT * FROM dbo.INSCRIT_PP WHERE INSPP_ID_DSRCS IN ({dossiers})"),
-            ("v2.NON_INSCRIT", $"SELECT * FROM dbo.NON_INSCRIT WHERE NINSC_ID_NINSC IN ({nonInscrits})"), ("v2.ETABLISSEMENT", $"SELECT * FROM dbo.ETABLISSEMENT WHERE {etablissements}"),
+            // Les vues de la base V3 (RCS-006, RCS-007), en tables plates : les colonnes que ces editions lisent.
+            ("rcs.InscritMoral", $"SELECT INSPM_ID_DSRCS AS IdDossier, INSPM_ID_INSPM AS IdInscrit, INSPM_DENOMINATION_USAGE AS Denomination, INSPM_FORME_JURIDIQUE_UTI AS FormeJuridique, INSPM_SIGLE AS Sigle FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS IN ({dossiers})"), ("rcs.InscritPhysique", $"SELECT INSPP_ID_DSRCS AS IdDossier, INSPP_ID_INSPP AS IdInscrit, INSPP_CIVILITE AS Civilite, INSPP_PATRONYME AS Patronyme, INSPP_PRENOMS_ETAT_CIVIL AS Prenoms, INSPP_NOM_USAGE AS NomUsage, INSPP_PRENOM_USAGE AS Prenom FROM dbo.INSCRIT_PP WHERE INSPP_ID_DSRCS IN ({dossiers})"),
+            ("rcs.NonInscrit", $"SELECT NINSC_ID_NINSC AS Id, NINSC_ID_NINSC AS IdDossier, NINSC_NUM_NON_INSCRIT AS Numero, NINSC_DENOMINATION AS Denomination, NINSC_PM AS EstMorale, NINSC_CIVILITE AS Civilite, NINSC_PATRONYME AS Patronyme, NINSC_PRENOMS AS Prenoms, NINSC_NOM_USAGE AS NomUsage FROM dbo.NON_INSCRIT WHERE NINSC_ID_NINSC IN ({nonInscrits})"), ("v2.ETABLISSEMENT", $"SELECT * FROM dbo.ETABLISSEMENT WHERE {etablissements}"),
             ("v2.PASSAGE_CFE", $"SELECT PSSGC_ID_PSSCF, PSSGC_NUM_LIAISON FROM dbo.PASSAGE_CFE WHERE PSSGC_ID_PSSCF IN ({liasses})"),
             ("v2.INSTANCE", $"SELECT INSTN_ID_INSTN, INSTN_ID_AFFRE FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({instances})"),
             ("v2.DEMANDE", $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes})"),
@@ -241,17 +242,11 @@ internal static partial class Programme
         if (evolutions > 0) Console.WriteLine($"INFO  : {titre} : {evolutions} valeur(s) changée(s) dans RIG_DEV depuis l'impression ({detail})");
         else if (detail.Length > 0) Console.WriteLine($"INFO  : {titre}{detail}");
         Exiger(evolutions == r.Evolutions, $"{titre} : les données de la V3 = celles de RIG v2, aux {r.Evolutions} évolution(s) connues près ({evolutions})");
-        // Le modele .ht2 (celui que le greffe de Grenoble a, et qui a imprime ces documents) : le greffe des essais a recu depuis des modeles Word du meme nom.
-        var modeles = Directory.CreateDirectory(Path.Combine(sortie, "modeles")).FullName;
-        foreach (var dossier in new[] { ModelesLotUn.DossierParDefaut("Commun"), ModelesLotUn.DossierParDefaut("9995") })
-            if (File.Exists(Path.Combine(dossier, r.Modele + ".ht2")))
-            {
-                File.Copy(Path.Combine(dossier, r.Modele + ".ht2"), Path.Combine(modeles, r.Modele + ".ht2"), true);
-                if (!Directory.Exists(Path.Combine(dossier, r.Modele + "_fichiers"))) continue;
-                Directory.CreateDirectory(Path.Combine(modeles, r.Modele + "_fichiers"));
-                foreach (var f in Directory.EnumerateFiles(Path.Combine(dossier, r.Modele + "_fichiers"))) File.Copy(f, Path.Combine(modeles, r.Modele + "_fichiers", Path.GetFileName(f)), true);
-            }
-        await ModelesLotUn.ReprendreAsync(cn, modeles, null, default);
+        // Les modeles par le chemin de l'application (reprise du dossier du greffe, puis du commun) : copies a la main, ils cachaient un defaut vu a l'ecran le 24/12/2026 -- le greffe des essais a
+        // recu des maquettes Word d'essai du meme nom (« --NomMaj », « réponsesduCJN-réponsesducasier-identifiant »), et la liste du casier sortait vide.
+        await ModelesLotUn.ReprendreAsync(cn, ModelesLotUn.DossierParDefaut("9995"), ModelesLotUn.DossierParDefaut("Commun"), default);
+        foreach (var code in ModelesLotUn.ALaDemande.Keys)
+            if (await ModelesLotUn.ModeleAsync(cn, code, default) is { Docx: not null }) Exiger(false, $"{titre} : le modèle repris de {code} est celui des greffes en service, pas la maquette Word d'essai");
         if (await ModelesLotUn.ModeleAsync(cn, r.Modele, default) is not { } modele) { Exiger(false, $"{titre} : le modèle {r.Modele} est repris"); return; }
         if (docV2 is null) { Console.WriteLine($"INFO  : {titre} : RIG v2 n'a garde que ses données, comparées ci-dessus ; pas de document à relire"); return; }
         if (word.Lire(docV2, ".doc") is not { } texteV2) { Exiger(false, $"{titre} : document de RIG v2 lisible"); return; }

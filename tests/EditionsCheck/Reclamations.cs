@@ -31,8 +31,8 @@ internal static partial class Programme
         Console.WriteLine();
         Console.WriteLine("=== Réclamations, retours et bordereau d'inscription « lot 1 » : données et document contre RIG v2");
         var choisies = Argument("--reclamations=")?.Split('=', 2)[1].Split(',').Select(int.Parse).ToHashSet();
-        Exiger(ModelesLotUn.Processus.Keys.Order(StringComparer.Ordinal).SequenceEqual(ReferencesLotUn.Select(r => r.Modele).Order(StringComparer.Ordinal)),
-            "chaque modèle « lot 1 » que la V3 fabrique a ses éditions de référence");
+        Exiger(ModelesLotUn.Processus.Keys.Order(StringComparer.Ordinal).SequenceEqual(ReferencesLotUn.Select(r => r.Modele).Concat(ModelesRequisition.Keys).Order(StringComparer.Ordinal)),
+            "chaque modèle « lot 1 » que la V3 fabrique a ses éditions de référence, ici ou tirées au sort (DocumentsRequisition.cs)");
         using var word = new LecteurWord();
         foreach (var (modele, editions, temoin) in ReferencesLotUn)
         {

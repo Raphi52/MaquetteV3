@@ -339,7 +339,7 @@ internal static class SuitesSuppressionPcV2
     /// le non-inscrit : sa dénomination s'il est PM, sinon sa personne), le n° de gestion du dossier, le type d'entité (M, P, F) et le SIREN du dossier ou
     /// du non-inscrit (DSSRC_SIREN, NINSC_NUM_SIREN).
     /// </summary>
-    private static async Task<(string Designation, string Gestion, string Type, string Siren)> DebiteurAsync(GesteEnCours geste, int? dossier, int? nonInscrit,
+    internal static async Task<(string Designation, string Gestion, string Type, string Siren)> DebiteurAsync(GesteEnCours geste, int? dossier, int? nonInscrit,
         CancellationToken ct)
     {
         if (dossier is { } d)
@@ -347,42 +347,32 @@ internal static class SuitesSuppressionPcV2
             string gestion = "", siren = "";
             await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(NumeroGestion), ''), ISNULL(RTRIM(Siren), '') FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", d)))
                 if (await r.ReadAsync(ct)) (gestion, siren) = (r.GetString(0), r.GetString(1));
-            if ((await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct)).Contains("INSPM_ID_DSRCS"))
-                await using (var r = await geste.LireAsync("SELECT TOP (1) INSPM_DENOMINATION_USAGE FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @d ORDER BY INSPM_ID_INSPM", ct,
-                                 new SqlParameter("@d", d)))
-                    if (await r.ReadAsync(ct)) return (FormeLigne.Texte(r, "INSPM_DENOMINATION_USAGE"), gestion, "M", siren);
-            var colPp = await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PP", ct);
-            if (colPp.Contains("INSPP_ID_DSRCS"))
-            {
-                string P(string c) => colPp.Contains(c) ? c : $"CAST(NULL AS varchar(10)) AS {c}";
-                await using var r = await geste.LireAsync($"""
-                    SELECT TOP (1) {P("INSPP_CIVILITE")}, {P("INSPP_NOM_USAGE")}, {P("INSPP_PATRONYME")}, {P("INSPP_PRENOM_USAGE")}, {P("INSPP_PRENOMS_ETAT_CIVIL")}
-                    FROM v2.INSCRIT_PP WHERE INSPP_ID_DSRCS = @d ORDER BY INSPP_ID_INSPP
-                    """, ct, new SqlParameter("@d", d));
+            await using (var r = await geste.LireAsync("SELECT Denomination FROM rcs.InscritMoral WHERE IdDossier = @d", ct, new SqlParameter("@d", d)))
+                if (await r.ReadAsync(ct)) return (FormeLigne.Texte(r, "Denomination"), gestion, "M", siren);
+            await using (var r = await geste.LireAsync("SELECT Civilite, NomUsage, Patronyme, Prenom, Prenoms FROM rcs.InscritPhysique WHERE IdDossier = @d", ct, new SqlParameter("@d", d)))
                 if (await r.ReadAsync(ct))
                 {
-                    var (civilite, usage, patronyme, prenomUsage, prenoms) = (FormeLigne.Texte(r, "INSPP_CIVILITE"), FormeLigne.Texte(r, "INSPP_NOM_USAGE"),
-                        FormeLigne.Texte(r, "INSPP_PATRONYME"), FormeLigne.Texte(r, "INSPP_PRENOM_USAGE"), FormeLigne.Texte(r, "INSPP_PRENOMS_ETAT_CIVIL"));
+                    var (civilite, usage, patronyme, prenomUsage, prenoms) = (FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "NomUsage"),
+                        FormeLigne.Texte(r, "Patronyme"), FormeLigne.Texte(r, "Prenom"), FormeLigne.Texte(r, "Prenoms"));
                     await r.DisposeAsync();
                     return (await PersonneAsync(geste, civilite, usage, patronyme, prenomUsage.Length > 0 ? prenomUsage : prenoms, ct), gestion, "P", siren);
                 }
-            }
             return ("", gestion, "", siren);
         }
         if (nonInscrit is { } n)
         {
-            var col = await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct);
+            var col = await EditionsV2.ColonnesAsync(geste, "rcs.NonInscrit", ct);
             string N(string c) => col.Contains(c) ? c : $"CAST(NULL AS varchar(10)) AS {c}";
             await using var r = await geste.LireAsync($"""
-                SELECT {N("NINSC_PM")}, {N("NINSC_DENOMINATION")}, {N("NINSC_CIVILITE")}, {N("NINSC_NOM_USAGE")}, {N("NINSC_PATRONYME")}, {N("NINSC_PRENOMS")},
-                       {N("NINSC_NUM_SIREN")}
-                FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = @n
+                SELECT {N("EstMorale")}, {N("Denomination")}, {N("Civilite")}, {N("NomUsage")}, {N("Patronyme")}, {N("Prenoms")},
+                       {N("Siren")}
+                FROM rcs.NonInscrit WHERE Id = @n
                 """, ct, new SqlParameter("@n", n));
             if (!await r.ReadAsync(ct)) return ("", "", "F", "");
-            var siren = FormeLigne.Texte(r, "NINSC_NUM_SIREN").Trim();
-            if (r["NINSC_PM"] is true) return (FormeLigne.Texte(r, "NINSC_DENOMINATION"), "", "F", siren);
-            var (civilite, usage, patronyme, prenoms) = (FormeLigne.Texte(r, "NINSC_CIVILITE"), FormeLigne.Texte(r, "NINSC_NOM_USAGE"), FormeLigne.Texte(r, "NINSC_PATRONYME"),
-                FormeLigne.Texte(r, "NINSC_PRENOMS"));
+            var siren = FormeLigne.Texte(r, "Siren").Trim();
+            if (r["EstMorale"] is true) return (FormeLigne.Texte(r, "Denomination"), "", "F", siren);
+            var (civilite, usage, patronyme, prenoms) = (FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "NomUsage"), FormeLigne.Texte(r, "Patronyme"),
+                FormeLigne.Texte(r, "Prenoms"));
             await r.DisposeAsync();
             return (await PersonneAsync(geste, civilite, usage, patronyme, prenoms, ct), "", "F", siren);
         }

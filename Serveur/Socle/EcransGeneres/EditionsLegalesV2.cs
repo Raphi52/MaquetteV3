@@ -50,7 +50,9 @@ internal static class EditionsLegalesV2
         var bilan = new Bilan(0, 0, 0);
         var minute = await Editions.MinutesAudience.DemandeMinuteAsync(geste.Base, geste.Transaction, idDecision, ct);
         if (await DecisionAsync(geste, idDecision, ct) is not { } d) return bilan;
-        if (minute.Garder)
+        // « Publicités en attente » garde aussi la minute non imprimee (3 055 depuis 2025 dans RIG_DEV) : elle decoupe ses editions par destinataire
+        // (OPE_LIST_EVE_PRO_EN_ATTENTE.cs:1296-1299), ce qui remet NE_PAS_GENERER a 0 (DemandeEdition.cs:2637).
+        if (minute.Garder || avecEvenements)
         {
             await EcrireAsync(new EditionsEvenementV2.Destinataire(), minute.Libelle, "Minute", minute.Imprimer, minute.Colonnes, null);
             bilan += new Bilan(1, minute.Imprimer ? 1 : 0, 0);
@@ -71,8 +73,12 @@ internal static class EditionsLegalesV2
             faits.Add(Cle(qui));
             foreach (var lettre in "LGCE".Where(edition.Contains)) await PoserUneAsync(qui, lettre, 1, true);
         }
+        // Un destinataire deja enregistre sur la decision (DESTINATAIRE_DIVERS : la grille y range ceux des supplements) n'est pas ajoute une seconde fois,
+        // meme sans edition (« X ») : sa cle est sa designation (DestinataireREDA.cs:798, :236-251).
+        var enregistres = await EnregistresAsync(geste, idDecision, ct);
         foreach (var qui in d.Acteurs)
         {
+            if (enregistres.Contains(qui.Libelle)) continue;
             var code = qui.Code.Replace("INST_", "", StringComparison.Ordinal);
             var edition = string.Concat(new[] { ('G', codesG), ('C', codesC), ('E', codesE) }.Where(s => s.Item2.Contains(code)).Select(s => s.Item1));
             if (edition.Length == 0 || !faits.Add(Cle(qui))) continue;
@@ -185,13 +191,22 @@ internal static class EditionsLegalesV2
             if (l.Sorte == 'I' || !l.EditionCalculee.Any("GCEL".Contains)) continue;
             EditionsEvenementV2.Destinataire? qui;
             if (l.Sorte == 'D')
-                qui = acteurs.FirstOrDefault(a => a.Libelle == l.Nom && a.Adresse == l.Adresse) ?? new() { Libelle = l.Nom, Adresse = l.Adresse };
+            {
+                // Celui de l'instance qui porte son code, le seul ou celui de son nom ; sans aucun de ce code, le premier de ce nom (DocumentREDA.cs:2203-2218).
+                var duCode = acteurs.Where(a => l.CodeInstitutionnel.Length > 0 && a.Code == l.CodeInstitutionnel).ToList();
+                var adresse = l.Adresse.ReplaceLineEndings("|").Replace(" / ", "|", StringComparison.Ordinal);
+                qui = duCode.Count == 1 ? duCode[0] : (duCode.Count == 0 ? acteurs : duCode).FirstOrDefault(a => a.Libelle == l.Nom)
+                      ?? acteurs.FirstOrDefault(a => a.Libelle == l.Nom && a.Adresse == adresse) ?? new() { Libelle = l.Nom, Adresse = adresse };
+            }
             else
             {
                 var (q, valeur) = await PersonneAsync(geste, l.IdDestinataire, l.Sorte, ct);
                 var code = l.Sorte switch { 'M' => $"PART_PO{q}", 'L' => $"PART_PL{q}", _ => $"PART_{q}" } + (l.RoleJoint is null ? "" : "J");
                 qui = acteurs.FirstOrDefault(a => a.Code == code && a.Valeur == valeur) ?? acteurs.FirstOrDefault(a => a.Valeur == valeur);
                 if (qui is null) continue;
+                // RIG v2 prend le PREMIER destinataire de la liste qui porte ce nom (DocumentREDA.cs:2204-2207) : le debiteur d'une affaire rattachee a sa procedure
+                // recoit comme « PC », avant la partie (RIG_DEV, demande 6765155 : 2025F01093).
+                qui = acteurs.First(a => a.Libelle == qui.Libelle);
             }
             var rang = l.Sorte is 'M' or 'L' ? resultat.FindIndex(r => r.Qui.Valeur == qui.Valeur && r.Qui.Code.StartsWith("PART_P", StringComparison.Ordinal)) : -1;
             if (rang < 0) resultat.Add((qui, l.EditionCalculee));
@@ -199,6 +214,10 @@ internal static class EditionsLegalesV2
         }
         return resultat;
     }
+
+    /// <summary>Les designations des destinataires divers enregistres sur la decision.</summary>
+    private static async Task<HashSet<string>> EnregistresAsync(GesteEnCours geste, int idDecision, CancellationToken ct)
+        => [.. (await LecteurDestinatairesRedaction.DeLaDecisionAsync((s, p) => geste.LireAsync(s, ct, p), idDecision, ct)).Where(l => l.Sorte == 'D').Select(l => l.Nom)];
 
     /// <summary>La lettre de la qualite d'une partie et la valeur de son destinataire dans la liste de l'instance (EditionsEvenementV2.PartiesAsync).</summary>
     private static async Task<(string Qualite, string Valeur)> PersonneAsync(GesteEnCours geste, int idPartie, char sorte, CancellationToken ct)

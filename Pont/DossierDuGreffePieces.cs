@@ -79,6 +79,7 @@ public sealed partial class SessionPlanTravail
         NoeudGed? Suivre(NoeudGed? n) => n is not null && anciens.TryGetValue(n, out var chemin) ? parChemin.GetValueOrDefault(chemin) : n;
         (NoeudSelectionne, ApercuNoeud, DocumentFerme, NoeudRenomme, MenuNoeud) = (Suivre(choisi), Suivre(ouvert), Suivre(ferme), Suivre(renomme), Suivre(menu));
         (DonneesVisible, GuideVisible, ApercuMessage) = (donnees, guide && ApercuNoeud is not null, message);
+        if (Choix?.Noeud is { } touche) Choix = Choix with { Noeud = Suivre(touche) ?? touche };
     }
 
     /// <summary>Ce que la page dit des pièces tant qu'elles ne sont pas là.</summary>

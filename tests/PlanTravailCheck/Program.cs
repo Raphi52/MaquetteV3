@@ -1339,6 +1339,7 @@ internal static partial class Programme
 
         plan.DisposeAsync().AsTask().GetAwaiter().GetResult();
         JouerActionsDossier();
+        JouerRuban();
         JouerEnCoursDossier();
         JouerIdentiteDeLAffaire();
         JouerParcoursDuDossier();
@@ -2753,21 +2754,14 @@ internal static partial class Programme
                     $"jumeau : a 1500 px, « {zone} » reste a « min-height: 0 » (lu : {ProprieteA(css, zone, "min-height", 1500) ?? "aucune"})");
             }
 
-            // --- L'ENTETE DE L'AFFAIRE : la barre d'actions mesure ses VOISINS (retour, filet,
-            // Document, points a corriger, fermer) en les supposant fixes, seule l'identite cedant la
-            // place (ActionsDossier.tsx, mesurer). Les boutons retour et fermer se tassaient de ~8 px
-            // chacun quand la barre se depliait : mesures barre depliee, les voisins laissaient 17 px de
-            // plus a l'identite, ses puces « tenaient sur une ligne », la barre se repliait ; mesures
-            // barre repliee, elle se redepliait. A 1516 px, 004151 restait tout en menus, puces sur deux
-            // lignes (releve dans la page du 20/11/2026 : voisins 292,0 px barre repliee, 274,9 depliee).
-            // Faux si : un voisin de la barre peut retrecir.
-            var voisins = ProprieteA(css, ".rig-vged__entete > :not(.rig-vged__identite)", "flex-shrink", 1516);
-            Exiger(voisins == "0",
-                $"a 1516 px, les voisins de la barre d'actions ne retrecissent pas : sa mesure ne depend plus de sa forme (lu : flex-shrink {voisins ?? "aucun"})");
-            // Jumeau : l'identite, elle, cede la place (sans quoi l'entete deborderait de la fenetre).
-            Exiger(ProprieteA(css, ".rig-vged__identite", "flex", 1516) == "1 1 auto"
-                   && ProprieteA(css, ".rig-vged__identite", "min-width", 1516) == "0",
-                "jumeau : l'identite de l'affaire reste la seule a ceder la place (flex 1 1 auto, min-width 0)");
+            // --- L'ENTETE DE L'AFFAIRE : le ruban lit SA largeur pour savoir combien de grands boutons montrer (Ruban.tsx). Faux si : elle
+            // dependait de ses boutons -- les montrer l'elargirait, donc en montrerait d'autres (la barre d'avant oscillait ainsi entre deux
+            // formes a 1516 px, releve du 20/11/2026) -- ou si les boutons fixes du bandeau se tassaient au lieu du nom et des onglets.
+            var ruban = File.ReadAllText(Path.Combine(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../")), "wwwroot/rig-ruban.css"));
+            Exiger(ProprieteA(ruban, ".rig-ruban__groupes", "flex", 1516) == "1 1 0" && ProprieteA(ruban, ".rig-ruban__groupes", "min-width", 1516) == "0",
+                "la largeur du ruban ne depend pas de ses boutons (flex 1 1 0, min-width 0)");
+            Exiger(ProprieteA(ruban, ".rig-ruban__tete > .rig-vged__titre", "flex", 1516) == "0 1 auto" && ruban.Contains(":not(.rig-vged__titre, .rig-ruban__onglets) { flex-shrink: 0; }"),
+                "dans le bandeau, seuls le nom de l'affaire et les onglets cedent la place");
         }
         finally
         {

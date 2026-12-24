@@ -8,29 +8,30 @@ using static RigV3.Serveur.Socle.EcransGeneres.EcrivainImmatriculation;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// LES BENEFICIAIRES EFFECTIFS D'UNE MODIFICATION (BEEFFECTIF, FORMALBE ; lot 1 du plan-30d57fd7, 23/12/2026) : MBE une modification, BEFH une
-/// regularisation, BEF une premiere declaration.
+/// LES BENEFICIAIRES EFFECTIFS D'UNE MODIFICATION (BEEFFECTIF, FORMALBE ; lot 1 du plan-30d57fd7, 23/12/2026) : MBE une modification, MBEG une modification
+/// gratuite (54 depuis 2025 : une rue renommee ; son seul article est le titre MBEG, sans prix), BEFH une regularisation, BEF une premiere declaration.
 ///
 /// OU VA L'EVENEMENT (RIG_DEV, MB1 et MD1 validees depuis 2025) : dans une DEUXIEME ACTION, avec son arrivee, son inscription de type B et sa mention, des
 /// que la modification inscrit autre chose (4 780 demandes) ; dans la PREMIERE, en tete, quand elle ne porte sinon que des evenements sans mention -- donation,
 /// devolution, cession, statuts, apport, partage (1 278 demandes, 0 avec une deuxieme action) : l'inscription est alors de type B, et ces evenements ne sont plus
 /// objet du depot. MBE n'a ni texte ni, dans la premiere action, date d'effet.
 /// LES LIGNES (6983882, 6980408, 6991934) : le nouveau « N » cree le jour ; le modifie « M » sur place, sa date de modification ; celui qui part « P »,
-/// supprime a sa date de depart. ARTICLES : BEEMOD et sa composition (84-2, 801) ; une regularisation, BEEHISTO (44-2, 801). EDITION : KBISXML_2_PDF.
+/// supprime a sa date de depart (une premiere declaration : BEIMM et 84-1, sans lettre). LES SIGNALEMENTS DE DIVERGENCE que la declaration regle (ULT_ADD_FACTBE.cs, _AddDivergence ; ULT_7BEDIVERG.cs) : ceux du dossier en
+/// cours (DIVERGENCE, statut 0) passent traites (1), et chacun se facture par relance de sa diligence SDIVBE47 : BEDIVLR en recommande (type A), BEDIV sinon. ARTICLES : BEEMOD et sa composition (84-2, 801) ; une regularisation, BEEHISTO (44-2, 801). EDITION : KBISXML_2_PDF.
 /// </summary>
 internal sealed partial class EcrivainModificationRcs
 {
     internal const string EtapeBeneficiaires = "Bénéficiaires effectifs", ChampNatureBe = "Nature de la déclaration", ChampEffetBe = "Date d'effet", ChampNouveauxBe = "Nouveaux bénéficiaires",
                           ChampModifiesBe = "Bénéficiaires modifiés", ChampPartantsBe = "Bénéficiaires qui partent", ChampDetentions = "Modalités de détention",
-                          ColonneEstDirigeant = "Dirigeant", ColonneDepart = "Date de départ";
+                          ColonneEstDirigeant = "Dirigeant", ColonneDepart = "Date de départ", ChampDivergences = "Signalements de divergence traités";
 
-    private static readonly (string Libelle, string Code)[] NaturesBe = [("Modification", "MBE"), ("Régularisation", "BEFH"), ("Première déclaration", "BEF")];
+    private static readonly (string Libelle, string Code)[] NaturesBe = [("Modification", "MBE"), ("Modification gratuite", "MBEG"), ("Régularisation", "BEFH"), ("Première déclaration", "BEF")];
 
     /// <summary>Les evenements sans mention qui laissent les beneficiaires dans la premiere action.</summary>
     private static readonly HashSet<string> AvecBeneficiaires = ["DONA", "DEVO", "CPAR", "MSTA", "APPO", "PART", "ATIT"];
 
     private sealed record BeneficiaireSaisi(string Nom, string Prenoms, string? Civilite, string? NomUsage, DateTime? Naissance, string? Lieu, string? Departement, string Pays, string Nationalite,
-        AdresseSaisie? Adresse, int? Dirigeant, int? AdresseDirigeant, double? Capital, double? Votes, DateTime? Effet, List<Detention> Parts);
+        AdresseSaisie? Adresse, int? Dirigeant, int? AdresseDirigeant, double? Capital, double? Votes, DateTime? Effet, List<Detention> Parts, string? FonctionArrivant = null);
 
     private sealed class Beneficiaires
     {
@@ -41,15 +42,19 @@ internal sealed partial class EcrivainModificationRcs
         public List<(int Id, string Nom, DateTime? Depart)> Partants { get; } = [];
         /// <summary>La deuxieme action, sa mention au numero de son inscription ; null : les beneficiaires sont dans la premiere.</summary>
         public string? Arrivee, Chrono;
+        /// <summary>Les signalements de divergence que la declaration regle, et leurs lettres a facturer.</summary>
+        public List<int> Divergences { get; } = [];
+        public int LettresSimples, LettresRecommandees;
     }
 
     private static bool MemeNom(string saisi, string nom, string prenoms) => string.Equals(string.Join(' ', saisi.Split(' ', StringSplitOptions.RemoveEmptyEntries)), $"{nom} {prenoms}".Trim(), StringComparison.OrdinalIgnoreCase);
 
-    private static async Task<Beneficiaires?> LireBeneficiairesAsync(GesteEnCours geste, DossierModifie dossier, DateTime jour, List<ChampEnErreur> erreurs, CancellationToken ct)
+    private static async Task<Beneficiaires?> LireBeneficiairesAsync(GesteEnCours geste, DossierModifie dossier, IReadOnlyCollection<(string Fonction, string Nom)> arrivants, DateTime jour, List<ChampEnErreur> erreurs,
+        List<string> avertissements, CancellationToken ct)
     {
         string S(string champ) => Saisi(geste, EtapeBeneficiaires, champ);
         void Rouge(string champ, string message) => erreurs.Add(IssueGeste.Champ(EtapeBeneficiaires, champ, message));
-        if (new[] { ChampNatureBe, ChampEffetBe, ChampNouveauxBe, ChampModifiesBe, ChampPartantsBe, ChampDetentions }.All(c => S(c).Length == 0)) return null;
+        if (new[] { ChampNatureBe, ChampEffetBe, ChampNouveauxBe, ChampModifiesBe, ChampPartantsBe, ChampDetentions }.All(c => S(c).Length == 0) && !Coche(S(ChampDivergences))) return null;
         var b = new Beneficiaires();
         if (S(ChampNatureBe) is { Length: > 0 } nature)
         {
@@ -70,20 +75,26 @@ internal sealed partial class EcrivainModificationRcs
         {
             void RougeLigne(string message) => Rouge(champ, $"Ligne {l.Rang} : {message}");
             DirigeantInscrit? dirigeant = null;
+            string? arrivant = null;
             if (nouveau && l[ColonneEstDirigeant].Length > 0)
             {
                 dirigeant = (await DirigeantsAsync(geste, dossier.Id, l[ColonneEstDirigeant].ToUpperInvariant(), l[ChampNom], ct)).FirstOrDefault(d => l[ChampPrenoms].Length == 0 || string.Equals(d.Prenoms, l[ChampPrenoms], StringComparison.OrdinalIgnoreCase));
-                if (dirigeant is null) { RougeLigne($"aucun dirigeant « {l[ColonneEstDirigeant].ToUpperInvariant()} » nommé « {l[ChampNom]} » n'est inscrit au dossier : saisissez sa fonction, ou videz « {ColonneEstDirigeant} » et donnez son adresse."); return null; }
+                // Le dirigeant qui arrive dans cette modification n'est pas encore inscrit (6941086) : sa ligne se retrouve a l'ecriture.
+                if (dirigeant is null && arrivants.Any(a => a.Fonction == l[ColonneEstDirigeant].ToUpperInvariant() && string.Equals(a.Nom, l[ChampNom], StringComparison.OrdinalIgnoreCase))) arrivant = l[ColonneEstDirigeant].ToUpperInvariant();
+                else if (dirigeant is null) { RougeLigne($"aucun dirigeant « {l[ColonneEstDirigeant].ToUpperInvariant()} » nommé « {l[ChampNom]} » n'est inscrit au dossier ni n'arrive dans cette modification : saisissez sa fonction, ou videz « {ColonneEstDirigeant} » et donnez son adresse."); return null; }
             }
-            var requis = !nouveau ? [ChampNom] : dirigeant is not null ? new[] { ChampNom, ChampPrenoms } : [ChampNom, ChampPrenoms, ChampVoie, ChampCodePostal, ChampCommune];
+            var (pays, refusPays) = await PaysAsync(geste, l[ColonnePaysAdresse], ct);
+            if (refusPays is not null) { RougeLigne(refusPays); return null; }
+            var requis = !nouveau ? [ChampNom] : dirigeant is not null || arrivant is not null ? new[] { ChampNom, ChampPrenoms } : pays != "FRA" ? [ChampNom, ChampPrenoms, ChampVoie, ChampCommune] : [ChampNom, ChampPrenoms, ChampVoie, ChampCodePostal, ChampCommune];
             if (requis.Where(c => l[c].Length == 0).ToList() is { Count: > 0 } manquants) { RougeLigne(Manquent(manquants)); return null; }
             if (!PourcentageValide(l[EcrivainImmatriculation.ColonneCapital], out var capital) || !PourcentageValide(l[EcrivainImmatriculation.ColonneVotes], out var votes)) { RougeLigne("un pourcentage est un nombre de 0 à 100."); return null; }
             DateTime? naissance = null, effetLigne = null;
             if (l[ChampNaissance].Length > 0 && ((naissance = ListeSaisie.Date(l[ChampNaissance])) is null || naissance >= jour)) { RougeLigne($"« {l[ChampNaissance]} » n'est pas une date de naissance (jj/mm/aaaa)."); return null; }
             if (l[ChampEffetBe].Length > 0 && ((effetLigne = ListeSaisie.Date(l[ChampEffetBe])) is null || effetLigne > jour)) { RougeLigne($"« {l[ChampEffetBe]} » n'est pas une date d'effet (jj/mm/aaaa) antérieure ou égale à la date du jour."); return null; }
-            var adresse = l[ChampVoie].Length == 0 ? null : new AdresseSaisie("", "", l[ChampVoie], "", l[ChampCodePostal], l[ChampCommune]);
+            if (nouveau && dirigeant is null && arrivant is null && await PersonnesRcs.EtatCivilInconnuAsync(geste, l[ChampCivilite].ToUpperInvariant(), l[ChampPays].ToUpperInvariant(), l[ChampNationalite].ToUpperInvariant(), ct) is { } codeInconnu) { RougeLigne(codeInconnu); return null; }
+            var adresse = l[ChampVoie].Length == 0 ? null : new AdresseSaisie("", "", l[ChampVoie], "", l[ChampCodePostal], l[ChampCommune], pays);
             return new BeneficiaireSaisi(l[ChampNom].ToUpperInvariant(), l[ChampPrenoms], NulSiVide(l[ChampCivilite].ToUpperInvariant()), NulSiVide(l[ChampNomUsage]), naissance, NulSiVide(l[ChampLieu]), NulSiVide(l[ChampDepartement]),
-                l[ChampPays] is { Length: > 0 } pays ? pays.ToUpperInvariant() : "FRA", l[ChampNationalite] is { Length: > 0 } nationalite ? nationalite.ToUpperInvariant() : "FRA", adresse, dirigeant?.Id, dirigeant?.IdAdresse, capital, votes, effetLigne, []);
+                l[ChampPays] is { Length: > 0 } naissanceA ? naissanceA.ToUpperInvariant() : "FRA", l[ChampNationalite] is { Length: > 0 } nationalite ? nationalite.ToUpperInvariant() : "FRA", adresse, dirigeant?.Id, dirigeant?.IdAdresse, capital, votes, effetLigne, [], arrivant);
         }
         foreach (var l in ListeSaisie.Lire(S(ChampNouveauxBe), EtapeBeneficiaires, ChampNouveauxBe, erreurs))
             if (await LigneAsync(l, ChampNouveauxBe, true) is { } nouveau) b.Nouveaux.Add(nouveau);
@@ -111,18 +122,41 @@ internal sealed partial class EcrivainModificationRcs
             qui[0].Parts.Add(new Detention(mode.Value, natureDetention.Value, capital, votes));
         }
         // Une declaration peut ne rien changer aux beneficiaires inscrits (MBE 7020965 : un seul des deux est touche) ; une regularisation en nomme.
-        if (b.Code != "MBE" && b.Nouveaux.Count == 0 && erreurs.Count == 0) Rouge(ChampNouveauxBe, "Une première déclaration ou une régularisation nomme au moins un bénéficiaire effectif.");
+        if (b.Code is "BEFH" or "BEF" && b.Nouveaux.Count == 0 && erreurs.Count == 0) Rouge(ChampNouveauxBe, "Une première déclaration ou une régularisation nomme au moins un bénéficiaire effectif.");
+        await LireDivergencesAsync(geste, dossier.Id, b, Coche(S(ChampDivergences)), Rouge, avertissements, ct);
         return b;
+    }
+
+    /// <summary>Les signalements de divergence en cours du dossier : regles si la case le dit, sinon signales a l'agent sans le bloquer (ULT_9BEDIVWARN.cs).</summary>
+    private static async Task LireDivergencesAsync(GesteEnCours geste, int dossier, Beneficiaires b, bool traites, Action<string, string> rouge, List<string> avertissements, CancellationToken ct)
+    {
+        var ouverts = new List<(int Id, bool Materielle, int Recommandees, int Simples, bool Diligence)>();
+        if (await DemandeClotureeV2.TableAsync(geste, "rcs.Divergence", ct))
+        {
+            await using var r = await geste.LireAsync("""
+                SELECT v.Id, v.EstErreurMaterielle, g.Id,
+                       (SELECT COUNT(*) FROM rcs.Relance AS x WHERE x.IdDiligence = g.Id AND x.TypeRelance = 'A'), (SELECT COUNT(*) FROM rcs.Relance AS x WHERE x.IdDiligence = g.Id AND ISNULL(x.TypeRelance, '') <> 'A')
+                FROM rcs.Divergence AS v OUTER APPLY (SELECT TOP (1) d.Id FROM rcs.Diligence AS d WHERE d.IdActionRcs = v.IdAction AND d.NatureDiligence IN ('SDIVBE47', 'SDIVBE47-1') ORDER BY d.Id) AS g
+                WHERE v.IdDossier = @d AND v.Statut = 0 ORDER BY v.Id
+                """, ct, new SqlParameter("@d", dossier));
+            while (await r.ReadAsync(ct)) ouverts.Add((r.GetInt32(0), r.GetBoolean(1), r.GetInt32(3), r.GetInt32(4), !r.IsDBNull(2)));
+        }
+        if (!traites)
+        {
+            if (ouverts.Count > 0) avertissements.Add($"le dossier a {ouverts.Count} signalement{(ouverts.Count > 1 ? "s" : "")} de divergence sur ses bénéficiaires effectifs, non traité{(ouverts.Count > 1 ? "s" : "")} : cochez « {ChampDivergences} » si la déclaration les règle.");
+            return;
+        }
+        if (ouverts.Count == 0) { rouge(ChampDivergences, "Le dossier n'a pas de signalement de divergence en cours : décochez cette case."); return; }
+        b.Divergences.AddRange(ouverts.Select(o => o.Id));
+        // Une erreur materielle ne se facture pas ; un signalement sans diligence compte une lettre simple.
+        foreach (var o in ouverts.Where(o => !o.Materielle)) (b.LettresRecommandees, b.LettresSimples) = (b.LettresRecommandees + o.Recommandees, b.LettresSimples + (o.Diligence ? o.Simples : 1));
     }
 
     private static async Task<List<(int Id, string Nom, string Prenoms)>> InscritsBeAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {
         var liste = new List<(int, string, string)>();
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", ct)) return liste;
-        await using var r = await geste.LireAsync("""
-            SELECT BENEF_ID_BENEF, ISNULL(RTRIM(BENEF_PATRONYME), ''), ISNULL(RTRIM(BENEF_PRENOM_ETAT_CIVIL), '') FROM v2.BENEFICIAIRE_EFFECTIF
-            WHERE BENEF_ID_DSRCS = @d AND ISNULL(BENEF_SUPPRIME, 0) = 0 ORDER BY BENEF_ID_BENEF
-            """, ct, new SqlParameter("@d", dossier));
+        await using var r = await geste.LireAsync(
+            "SELECT Id, ISNULL(RTRIM(Patronyme), ''), ISNULL(RTRIM(Prenoms), '') FROM rcs.BeneficiaireNomme WHERE IdDossier = @d AND EstSupprime = 0 ORDER BY Id", ct, new SqlParameter("@d", dossier));
         while (await r.ReadAsync(ct)) liste.Add((r.GetInt32(0), r.GetString(1), r.GetString(2)));
         return liste;
     }
@@ -135,45 +169,49 @@ internal sealed partial class EcrivainModificationRcs
         {
             var inscription = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.InscriptionRegistre", ct), new Dictionary<string, object?>
             { ["NumeroChrono"] = b.Chrono, ["TypeInscription"] = "B", ["DateFormalite"] = geste.Maintenant, ["EstEnvoyeeInpi"] = true, ["EtatInpi"] = "0" }), ct);
+            // L'etat de la premiere (109 sur 109).
+            string etat;
+            await using (var r = await geste.LireAsync("SELECT RTRIM(EtatAction) FROM rcs.Action WHERE Id = @a", ct, new SqlParameter("@a", idAction))) etat = await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : "1";
             idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
-            { ["IdDossier"] = dossier.Id, ["IdInscriptionRegistre"] = inscription, ["NumeroArrivee"] = b.Arrivee, ["DateArrivee"] = arrivee, ["CodeProcessus"] = demande.Code, ["EtatAction"] = "1" }, ct);
+            { ["IdDossier"] = dossier.Id, ["IdInscriptionRegistre"] = inscription, ["NumeroArrivee"] = b.Arrivee, ["DateArrivee"] = arrivee, ["CodeProcessus"] = demande.Code, ["EtatAction"] = etat }, ct);
             await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
             {
-                ["IdAction"] = idAction, ["Ordre"] = (short)rang, ["TypeEvenement"] = b.Code, ["DateEffet"] = b.Code == "MBE" ? effet : declaration, ["EstObjetDepot"] = true,
+                ["IdAction"] = idAction, ["Ordre"] = (short)rang, ["TypeEvenement"] = b.Code, ["DateEffet"] = declaration, ["EstObjetDepot"] = true,
                 ["Texte"] = await TexteEvenementBeAsync(geste, b, declaration, ct),
             }, ct);
             await EcrireMentionsAsync(geste, dossier.Id, idAction, b.Chrono!, jour, [(b.Code, declaration, null, null)], new Dictionary<string, string>(), ct);
         }
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", ct)) return idAction;
-        var colBe = await EditionsV2.ColonnesAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", ct);
-        var colModal = await EditionsV2.ColonnesAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct);
-        foreach (var n in b.Nouveaux)
+        foreach (var divergence in b.Divergences)
+            await geste.EcrireAsync("UPDATE rcs.Divergence SET Statut = 1, ModifieLe = @m WHERE Id = @i", ct, new SqlParameter("@m", geste.Maintenant), new SqlParameter("@i", divergence));
+        foreach (var saisi in b.Nouveaux)
         {
-            var identite = n.Dirigeant is { } g ? await IdentiteDirigeantAsync(geste, g, ct) : null;
-            var adresse = n.Adresse is { } a ? await AdresseAsync(geste, "", "", a.Voie, "", a.CodePostal, a.Commune, ct) : await AdresseDirigeantAsync(geste, n.Dirigeant, ct) ?? n.AdresseDirigeant;
-            var id = await geste.InsererAsync("v2.BENEFICIAIRE_EFFECTIF", "BENEF_ID_BENEF", Present(colBe, new Dictionary<string, object?>
+            var n = saisi.FonctionArrivant is not { } fonction ? saisi
+                : saisi with { Dirigeant = (await DirigeantsAsync(geste, dossier.Id, fonction, saisi.Nom, ct)).FirstOrDefault(d => string.Equals(d.Prenoms, saisi.Prenoms, StringComparison.OrdinalIgnoreCase))?.Id };
+            // Le dirigeant qu'il est : la meme personne, sous le meme nom. Sinon une personne a lui.
+            var identite = n.Dirigeant is { } g ? await IdentiteDirigeantAsync(geste, g, ct) : await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Physique, new Dictionary<string, object?>
             {
-                ["BENEF_ID_DSRCS"] = dossier.Id, ["BENEF_DATE_EFFET"] = n.Effet ?? declaration, ["BENEF_CIVILITE"] = identite?["Civilite"] ?? n.Civilite, ["BENEF_PATRONYME"] = n.Nom, ["BENEF_PRENOM_ETAT_CIVIL"] = n.Prenoms,
-                ["BENEF_NOM_USAGE"] = identite?["NomUsage"] ?? n.NomUsage ?? n.Nom, ["BENEF_DATE_NAISSANCE"] = identite?["Naissance"] ?? n.Naissance, ["BENEF_LIEU_NAISSANCE"] = identite?["Lieu"] ?? n.Lieu,
-                ["BENEF_DEPARTEMENT_NAISS"] = identite?["Departement"] ?? n.Departement, ["BENEF_PAYS"] = identite?["Pays"] ?? n.Pays, ["BENEF_NATIONALITE"] = identite?["Nationalite"] ?? n.Nationalite,
-                ["BENEF_ID_ADRBS"] = adresse, ["BENEF_ID_DRGNT"] = n.Dirigeant, ["BENEF_SUPPRIME"] = false, ["BENEF_CREATE_DATE"] = geste.Maintenant, ["BENEF_TYPE_MODIF_BE"] = "N",
-            }), ct);
-            if (colModal.Count > 0)
-                await geste.InsererAsync("v2.BEN_EFFEC_MODAL_CTRL", "BENMC_ID_BENMC", Present(colModal, new Dictionary<string, object?>(LigneModalites(n.Capital, n.Votes, n.Parts)) { ["BENMC_ID_BENEF"] = id }), ct);
+                ["Civilite"] = n.Civilite, ["Patronyme"] = n.Nom, ["Prenoms"] = n.Prenoms, ["NomUsage"] = n.NomUsage ?? n.Nom, ["DateNaissance"] = n.Naissance, ["LieuNaissance"] = n.Lieu,
+                ["DepartementNaissance"] = n.Departement, ["PaysNaissance"] = n.Pays, ["Nationalite"] = n.Nationalite,
+            }, ct, entreprise: false);
+            var adresse = n.Adresse is { } a ? await AdresseAsync(geste, "", "", a.Voie, "", a.CodePostal, a.Commune, ct, a.Pays) : await AdresseDirigeantAsync(geste, n.Dirigeant, ct) ?? n.AdresseDirigeant;
+            await geste.InsererAsync("rcs.BeneficiaireEffectif", "Id", new Dictionary<string, object?>(LigneModalites(n.Capital, n.Votes, n.Parts))
+            {
+                ["IdDossier"] = dossier.Id, ["IdIdentite"] = identite, ["IdAdresse"] = adresse, ["IdDirigeant"] = n.Dirigeant, ["DateEffet"] = n.Effet ?? declaration, ["TypeModification"] = "N",
+                ["CreeLe"] = geste.Maintenant,
+            }, ct);
         }
         foreach (var (id, m) in b.Modifies)
         {
-            var valeurs = new Dictionary<string, object?> { ["BENEF_TYPE_MODIF_BE"] = "M", ["BENEF_DATE_MODIFICATION"] = geste.Maintenant };
-            if (m.Effet is { } e) valeurs["BENEF_DATE_EFFET"] = e;
-            if (m.Adresse is { } a) valeurs["BENEF_ID_ADRBS"] = await AdresseAsync(geste, "", "", a.Voie, "", a.CodePostal, a.Commune, ct);
-            await MettreAJourAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", "BENEF_ID_BENEF", id, Present(colBe, valeurs), ct);
-            if (colModal.Count == 0 || (m.Capital is null && m.Votes is null && m.Parts.Count == 0)) continue;
             // Les pourcentages saisis remplacent ceux d'avant, modalites comprises : une detention qui n'est plus declaree n'est plus.
-            await MettreAJourAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", "BENMC_ID_BENEF", id, Present(colModal, LigneModalites(m.Capital, m.Votes, m.Parts)), ct);
+            var valeurs = m.Capital is null && m.Votes is null && m.Parts.Count == 0 ? [] : LigneModalites(m.Capital, m.Votes, m.Parts);
+            (valeurs["TypeModification"], valeurs["ModifieLe"]) = ("M", geste.Maintenant);
+            if (m.Effet is { } e) valeurs["DateEffet"] = e;
+            if (m.Adresse is { } a) valeurs["IdAdresse"] = await AdresseAsync(geste, "", "", a.Voie, "", a.CodePostal, a.Commune, ct, a.Pays);
+            await MettreAJourAsync(geste, "rcs.BeneficiaireEffectif", "Id", id, valeurs, ct);
         }
         foreach (var (id, _, depart) in b.Partants)
-            await MettreAJourAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", "BENEF_ID_BENEF", id, Present(colBe, new Dictionary<string, object?>
-            { ["BENEF_SUPPRIME"] = true, ["BENEF_TYPE_MODIF_BE"] = "P", ["BENEF_DEPART_DATE"] = depart ?? declaration, ["BENEF_DATE_MODIFICATION"] = geste.Maintenant }), ct);
+            await MettreAJourAsync(geste, "rcs.BeneficiaireEffectif", "Id", id, new Dictionary<string, object?>
+            { ["EstSupprime"] = true, ["TypeModification"] = "P", ["DateDepart"] = depart ?? declaration, ["ModifieLe"] = geste.Maintenant }, ct);
         return idAction;
     }
 
@@ -185,16 +223,7 @@ internal sealed partial class EcrivainModificationRcs
     private static async Task<int?> AdresseDirigeantAsync(GesteEnCours geste, int? dirigeant, CancellationToken ct)
     {
         if (dirigeant is null) return null;
-        await using var r = await geste.LireAsync("SELECT DRGNT_ID_ADRBS FROM v2.DIRIGEANT WHERE DRGNT_ID_DRGNT = @d", ct, new SqlParameter("@d", dirigeant));
+        await using var r = await geste.LireAsync("SELECT IdAdresse FROM rcs.Dirigeant WHERE Id = @d", ct, new SqlParameter("@d", dirigeant));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetInt32(0) : null;
-    }
-
-    private static async Task<Dictionary<string, object?>?> IdentiteDirigeantAsync(GesteEnCours geste, int dirigeant, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("""
-            SELECT DRGPP_CIVILITE AS Civilite, DRGPP_NOM_USAGE AS NomUsage, DRGPP_DATE_NAISSANCE AS Naissance, DRGPP_LIEU_NAISSANCE AS Lieu, DRGPP_DEPARTEMENT_NAISS AS Departement, DRGPP_PAYS AS Pays,
-                   DRGPP_NATIONALITE AS Nationalite FROM v2.DIRIGEANT_PP WHERE DRGPP_ID_DRGNT = @d
-            """, ct, new SqlParameter("@d", dirigeant));
-        return await r.ReadAsync(ct) ? Enumerable.Range(0, r.FieldCount).ToDictionary(i => r.GetName(i), i => r.IsDBNull(i) ? null : r.GetValue(i)) : null;
     }
 }
