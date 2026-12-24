@@ -378,7 +378,7 @@ internal static class FusionMaquette
                         Joindre(courant, bloc, bloc.Elements());
                         // Entre deux occurrences, un paragraphe qui ne portait que les marques disparait ; deux tableaux qui se touchent alors n'en font qu'un (3801_EX_COURRIER, 4448049 : un
                         // tableau de trois rangees pour trois defendeurs).
-                        if (occurrence > 0 && blocs.Count > 1 && courant.Elements().All(e => e.Name == W + "pPr")) courant = null;
+                        if (occurrence > 0 && blocs.Count > 1 && blocs[1].Name == W + "tbl" && courant.Elements().All(e => e.Name == W + "pPr")) courant = null;
                         continue;
                     }
                     if (courant is not null) sortie.Add(courant);
