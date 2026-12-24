@@ -113,7 +113,7 @@ internal static partial class BancInfogreffe
     // ================================================================================================= de la demande validee au zip, puis la reponse
 
     /// <summary>Le service, dans une base de greffe faite de vrais dossiers et de vrais non-inscrits : composer, garder, extraire, construire, recevoir. Une doublure locale tient lieu d'Infogreffe.</summary>
-    private static async Task CircuitKbisAsync(SqlConnection rig, SqlConnection cn, string connexionCommune, string schemas, string sortie)
+    private static async Task CircuitKbisAsync(SqlConnection edi, SqlConnection rig, SqlConnection cn, string connexionCommune, string schemas, string sortie)
     {
         await using var jetable = await BaseJetable.CreerAsync("InfogreffeKbisEnvoi");
         await using var bg = new SqlConnection(jetable.Connexion);
@@ -160,8 +160,10 @@ internal static partial class BancInfogreffe
             """);
         await InscrireGreffeAsync(cn, connexionCommune, jetable.Nom);
         // Au jour J, les numeros continuent ceux de RIG v2 : c'est a eux qu'Infogreffe reconnait un envoi.
-        const int dernierFluxV2 = 181853856;
-        await FluxSortants.ReprendreNumerotationAsync(cn, 13405779, default, dernierFluxV2);
+        // fix-ok: des numeros en dur (181853856, 13405779) etaient plus bas que les vrais envois V2 poses dans la meme base par la partie des retours : la reprise, a raison, ne redescendait pas.
+        var dernierFichierV2 = (await Entiers(edi, "SELECT MAX(FICSOR_ID_FICSOR) FROM dbo.FICHIER_SORTANT")).Single();
+        var dernierFluxV2 = (await Entiers(edi, "SELECT MAX(FLUSOR_ID_FLUSOR) FROM dbo.FLUX_SORTANT")).Single();
+        await FluxSortants.ReprendreNumerotationAsync(cn, dernierFichierV2, default, dernierFluxV2);
         var horloge = new HorlogeDuBanc(new DateTime(2026, 12, 22, 20, 10, 0));
         var fiche = (await new CatalogueGreffes(new BaseRig(connexionCommune), new ConfigurationBuilder().Build()).ListerAsync()).Single(f => f.Code == Greffe);
         async Task<string> Dues(EchangesInfogreffe s) => string.Join(", ", await s.ChargesDuesAsync(fiche, horloge.GetUtcNow().UtcDateTime, default));
@@ -197,7 +199,7 @@ internal static partial class BancInfogreffe
             $"envoi : {contenus.Count} zips déposés ({string.Join(" et ", contenus.Select(c => c.Count))} pièces) : 4 Kbis et 2 non-inscrits, chacun avec sa demande de centralisation ; plus rien n'est dû");
 
         var numeros = await Entiers(cn, "SELECT Id FROM edi.FluxSortant ORDER BY Id");
-        Exiger(numeros.SequenceEqual(Enumerable.Range(dernierFluxV2 + 1, 6)) && await Scalaire(cn, "SELECT MIN(Id) FROM edi.FichierSortant") is 13405780, $"numéros d'envoi : ils suivent ceux de RIG v2 ({numeros.FirstOrDefault()} après {dernierFluxV2})");
+        Exiger(numeros.SequenceEqual(Enumerable.Range(dernierFluxV2 + 1, 6)) && await Scalaire(cn, "SELECT MIN(Id) FROM edi.FichierSortant") is int premier && premier == dernierFichierV2 + 1, $"numéros d'envoi et de fichier : ils suivent ceux de RIG v2 ({string.Join(' ', numeros)} après {dernierFluxV2})");
 
         var marques = string.Join(" ", (await Lignes(bg, "SELECT CONVERT(int, PRCLL_TOP_CENTRA_INFOG), CONVERT(varchar(5), PRCLL_DATE_CENTRA_INFOG, 103) FROM v2.PROCEDURE_COLLECTIVE ORDER BY PRCLL_ID_NINSC DESC")).Select(l => $"{l[0]}:{l[1]}"));
         horloge.Aller(new DateTime(2026, 12, 23, 20, 10, 0));

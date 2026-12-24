@@ -59,7 +59,7 @@ internal static partial class BancInfogreffe
         try
         {
             if (partie == "site") { await SiteWebAsync(edi, cn); return; }
-            if (partie == "envoi") { await CircuitKbisAsync(rig, cn, commune.Connexion, schemas, sortie); return; }
+            if (partie == "envoi") { await CircuitKbisAsync(edi, rig, cn, commune.Connexion, schemas, sortie); return; }
             await IndexAsync(edi, rig, cn, bg, schemas);
             await DecisionsAsync(edi, schemas);
             await FichiersAsync(edi, cn, Ouvrir, schemas, sortie);
@@ -67,7 +67,7 @@ internal static partial class BancInfogreffe
             await RetoursAsync(edi, rig, cn, bg, schemas);
             await SiteWebAsync(edi, cn);
             await DoublureAsync(cn, commune.Connexion, bg, greffe.Nom, schemas, sortie);
-            await CircuitKbisAsync(rig, cn, commune.Connexion, schemas, sortie);
+            await CircuitKbisAsync(edi, rig, cn, commune.Connexion, schemas, sortie);
         }
         finally { if (Directory.Exists(sortie)) Directory.Delete(sortie, true); }
     }
