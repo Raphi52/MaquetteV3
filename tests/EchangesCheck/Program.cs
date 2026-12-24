@@ -61,6 +61,8 @@ if (args is ["--regent", ..] or ["--regent-refus"]) { await BancDemat.RegentAsyn
 if (args is ["--inscriptions", ..]) { await BancDemat.InscriptionsAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
 if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
 if (args is ["--notifications"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true); return Fin(); }
+// « --divergences » : les divergences signalées au portail des bénéficiaires effectifs (lot 15, DivergencesBeneficiaires.cs).
+if (args is ["--divergences", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, divergences: args.Length > 1 ? int.Parse(args[1]) : 40); return Fin(); }
 if (args is ["--mandataires"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true); return Fin(); }
 if (args is ["--inpi-retours"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true); return Fin(); }
 if (args is ["--demat"]) { await BancDemat.JouerAsync(racine, Exiger); return Fin(); }
@@ -76,6 +78,7 @@ if (!synthetique && args.Length == 0)
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true);
+    await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, divergences: 40);
 }
 if (synthetique) Console.WriteLine("Sélection synthétique uniquement : Banque de France, migration BODACC et retours LRAR.");
 if (args is ["--bodacc-migration"]) { await BancBodacc.MigrationAsync(racine, sourcesV2, Exiger); return Fin(); }

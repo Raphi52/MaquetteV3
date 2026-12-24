@@ -275,7 +275,7 @@ internal sealed partial class EcrivainModificationRcs
             var message = $"Radiation enregistrée dans la base du greffe : dossier {gestion} de {dossier.Denomination} radié le {jour:dd/MM/yyyy} (motif {code}, effet au {effet:dd/MM/yyyy}), demande {demande.Numero} validée, " +
                           $"arrivée {numArrivee}, inscription {chrono}, {(numDepot is null ? "sans dépôt d'actes" : $"dépôt {numDepot} ({string.Join(", ", actes.Select(a => a.Piece))})")}" +
                           $"{(ferme == 0 ? "" : $", {ferme} établissement{(ferme > 1 ? "s" : "")} fermé{(ferme > 1 ? "s" : "")}")} ; {(facture is null ? $"sans facture : {(physique ? "la radiation d'un commerçant" : "une transmission universelle du patrimoine")} est gratuite" : facture.Message())} ; éditions mises dans la file : " +
-                          $"{(editions.Count == 0 ? "aucune" : string.Join(", ", editions))} ; {(annonce is null ? "sans annonce BODACC" : BodaccV2.Message(annonce))}. Non repris par la V3 : la liasse XML du centre de formalités.";
+                          $"{(editions.Count == 0 ? "aucune" : string.Join(", ", editions))} ; {(annonce is null ? "sans annonce BODACC" : BodaccV2.Message(annonce))}. La liasse XML du centre de formalités part le soir, si le greffe l'émet depuis la V3.";
             return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
             [
                 new TraceGeste("dossier", $"la radiation du dossier {gestion}", dossier.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,

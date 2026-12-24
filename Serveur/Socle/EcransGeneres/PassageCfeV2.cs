@@ -40,7 +40,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// NON REPRIS (nomme ; le message du geste le dit) : la liasse CFE XML (CFE_LIASSE_XML, CFE_LIASSE_XML_FILE) que RIG v2 genere dans le poste a
 /// l'etape d'emission (ULT_RIG_CFE\ULT_EMISCFE, divers.bas GenererLiasse, RCS\DLL\EdiCfeGeneration\Generateur.vb GenererLesXmlDeLAction) et que
 /// son batch Outils\Exe\BatchOneShot\RegenererLiassesCfeManquantes (Program.cs:116-150 : formalite validee sans CFE_LIASSE_XML_FILE) regenere :
-/// la V3 ecrit le passage et son emission EDI, comme FormaliteOfficeV2 (lot 43).
+/// la V3 ecrit le passage et son emission EDI ; la liasse d'une mention, d'une radiation, d'une cessation ou d'une modification est redigee le soir
+/// (Socle/Echanges/LiassesRegentEnvoi.cs, lot 15 du plan-9ec7f16d), celles d'une creation ou d'un transfert ne le sont pas encore.
 /// JOUE sur la copie de dev le 14/12/2026 (base du greffe 3801) : l'immatriculation 2026 B 00913 (D2634800003, action 1552818) porte le passage
 /// « G », etat 0, liasse M0, liaison G38026017836 (aussi DMND_NUM_LIAISON), emission EDI, non direct ; son info CFE « M. DURAND Marc »,
 /// « Représentant légal », REPRSENTANT_LEGAL 1, correspondance au premier dirigeant (meme adresse), signal incomplet 0 -- la forme de D2628600015.

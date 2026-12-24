@@ -195,7 +195,7 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
         var message = $"{quoi} {motif.Code} enregistrée dans la base du greffe : dossier {lisible} de {dossier.SansCivilite}, demande {numero} validée, inscription {f.Chrono}, arrivée {f.Arrivee}, liaison {f.Liaison}, " +
                       $"effet au {effet:dd/MM/yyyy}{(radiation ? $", dossier radié le {jour:dd/MM/yyyy}" : cesse ? $", dossier en cessation d'activité au {cessation ?? effet:dd/MM/yyyy}" : "")}" +
                       $"{(fermes == 0 ? "" : $", {fermes} établissement{(fermes > 1 ? "s" : "")} fermé{(fermes > 1 ? "s" : "")}")} ; éditions mises dans la file : {(editions.Count == 0 ? "aucune" : string.Join(", ", editions))}. " +
-                      "Non repris par la V3 : la liasse XML du centre de formalités.";
+                      "La liasse XML du centre de formalités part le soir, si le greffe l'émet depuis la V3.";
         return IssueGeste.Ecrit(message, [idDemande.Value.ToString(CultureInfo.InvariantCulture)],
             new TraceGeste("dossier", $"la {quoi.ToLowerInvariant()} du dossier {lisible}", dossier.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Demande = numero, Motif = motif.Code, f.Chrono, f.Arrivee, f.Liaison, Effet = FormeLigne.Date(effet), Etablissements = fermes, Texte = texte }));
