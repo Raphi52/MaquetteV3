@@ -43,6 +43,12 @@ public sealed record TableV3(string Nom, IReadOnlyList<ColonneV3> Colonnes, IRea
     /// <summary>« [IdV2] », ou « [Code] » pour une liste de codes.</summary>
     internal string SqlReprise => SqlNom.Q(Reprise!.Nom);
 
+    /// <summary>Ce qui designe une ligne visee par <paramref name="lien"/> : sa cle de reprise ; « TABLE|cle » quand chaque ligne dit sa table V2.</summary>
+    internal string SqlVisee(LienImport lien, string alias) => lien.EstSelonLaLigne ? $"{alias}.TableV2 + N'|' + CAST({alias}.{SqlReprise} AS nvarchar(400))" : $"{alias}.{SqlReprise}";
+
+    /// <summary>La colonne de <see cref="SqlVisee"/>, pour comparer.</summary>
+    internal ColonneV3 ColonneVisee(LienImport lien) => lien.EstSelonLaLigne ? Reprise! with { Type = "nvarchar", Largeur = 400 } : Reprise!;
+
     /// <summary>Une ligne importee : « [IdV2] IS NOT NULL », et sa source (@tableV2) quand la table en reunit plusieurs. <paramref name="alias"/> : « e. ».</summary>
     internal string Importees(bool parSource, string alias = "")
         => $"{alias}{SqlReprise} IS NOT NULL" + (parSource ? $" AND {alias}TableV2 = @tableV2" : "") +

@@ -43,7 +43,7 @@ public static class Registre
         ])
         {
             EstListe = true,
-            HorsListe = new([new("DOSSIER_RCS", "DSSRC_TYPE_RCS"), new("NON_INSCRIT", "NINSC_TYPE_RCS")]),
+            HorsListe = new([new("DOSSIER_RCS", "DSSRC_TYPE_RCS"), new("NON_INSCRIT", "NINSC_TYPE_RCS"), .. Etablissements.TypesRcs]),
             Ecartees = EcartsDeListe.Ecarter("R_TYPERCS_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL"),
                 (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
@@ -143,7 +143,7 @@ public static class Registre
         ])
         {
             EstListe = true,
-            HorsListe = new([new("ACTE_DEPOSE", "ACTDP_NATURE_ACTE")]),
+            HorsListe = new([new("ACTE_DEPOSE", "ACTDP_NATURE_ACTE"), .. Etablissements.NaturesActe]),
             Ecartees = EcartsDeListe.Ecarter("R_NATUREACTE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA PARIS"),
                 (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),

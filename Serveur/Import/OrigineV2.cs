@@ -28,6 +28,10 @@ public sealed record OrigineV2(string Table, string Cle, IReadOnlyList<ColonneRe
     /// qui les porte, et les liens qui les visaient la visent.</summary>
     public IReadOnlyList<Reunion> Reunions { get; init; } = [];
 
+    /// <summary>D'autres regles choisissent parmi ces lignes (l'etablissement qui porte une activite que deux pointent) : elles preferent celle que la V3 porte deja (<see cref="EnPlace"/>).
+    /// Une regle qui a des <see cref="Reunions"/> l'est d'office.</summary>
+    public bool EstChoisie { get; init; }
+
     /// <summary>Les colonnes V2 qui ne sont pas reprises, chacune avec sa raison. Recomptees a chaque import, greffe par greffe : une colonne vide
     /// ici peut etre pleine ailleurs. Une colonne V2 qui porte une valeur et n'est ni reprise ni ecartee est un ecart.</summary>
     public IReadOnlyList<ColonneEcartee> ColonnesEcartees { get; init; } = [];
@@ -91,6 +95,11 @@ public sealed record Conversion(string Motif, string Expression)
     /// <summary>Le numero V2 d'une ligne d'une liste (<paramref name="cle"/>) devient son code : la liste neuve n'a plus de numero.</summary>
     public static Conversion CodeDe(string table, string cle, string code)
         => new($"le code de {table} a la place de son numero", $"(SELECT vise.{code} FROM dbo.{table} AS vise WHERE vise.{cle} = {{0}})") { EstCodeVise = true };
+
+    /// <summary>« L'un ou l'autre, jamais les deux » (modele-cible.md § 2.5) : la premiere de ces cles qui est remplie, precedee de sa table V2 (« NON_INSCRIT|12 »), pour un lien
+    /// <see cref="LienImport.SelonLaLigne"/>. Chaque cle : une colonne V2, ou une expression sur la jointure.</summary>
+    public static Conversion LUnOuLAutre(params (string Table, string Cle)[] vises)
+        => new($"la ligne visee, de {string.Join(" ou de ", vises.Select(v => v.Table).Distinct())}", $"CASE {string.Join(" ", vises.Select(v => $"WHEN {v.Cle} IS NOT NULL THEN CONCAT(N'{v.Table}|', {v.Cle})"))} END");
 
     /// <summary>Une valeur que la regle pose elle-meme (« Nature »), sans colonne V2.</summary>
     public static Conversion Constante(string texte) => new($"« {texte} »", $"N'{texte.Replace("'", "''")}'");

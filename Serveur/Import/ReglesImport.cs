@@ -78,8 +78,14 @@ public sealed record ControleColonne(string Colonne, string SourceV2);
 /// <param name="SourceV2">Le controle : SELECT de deux colonnes sur la V2, (IdV2 de la ligne, IdV2 de la ligne visee ou NULL).</param>
 public sealed record LienImport(string Colonne, string SourceV2)
 {
-    /// <summary>La table V2 des lignes visees, quand la table visee en reunit plusieurs (sa colonne <c>TableV2</c>).</summary>
+    /// <summary>La table V2 des lignes visees, quand la table visee en reunit plusieurs (sa colonne <c>TableV2</c>) ; <see cref="SelonLaLigne"/> : elle change d'une ligne a l'autre.</summary>
     public string? TableV2Visee { get; init; }
+
+    /// <summary>Chaque ligne dit elle-meme quelle table V2 elle vise (un etablissement est a un dossier OU a un non-inscrit, deux tables V2 reunies dans rcs.Dossier) : la source rend
+    /// « TABLE|cle » (<see cref="Conversion.LUnOuLAutre"/>), et non la cle seule.</summary>
+    public const string SelonLaLigne = "*";
+
+    internal bool EstSelonLaLigne => TableV2Visee == SelonLaLigne;
 }
 
 /// <summary>Une table neuve et le domaine qui la declare.</summary>
