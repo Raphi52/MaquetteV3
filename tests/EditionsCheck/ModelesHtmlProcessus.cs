@@ -38,7 +38,7 @@ internal static partial class Programme
         var lignes = new List<LigneProcessus>();
         foreach (var l in File.ReadLines(editions))
         {
-            var m = Regex.Match(l, @"^\| ([^|]+) \| [^|]*\(RIG \.html\) \| (couvert|partiel) \| (.*)$");
+            var m = Regex.Match(l, @"^\| ([^|]+) \| [^|]*\(RIG \.(?:html|_DIR)\) \| (couvert|partiel) \| (.*)$");
             if (!m.Success) continue;
             if (m.Groups[2].Value == "partiel" && !m.Groups[3].Value.Contains("identique mot à mot", StringComparison.Ordinal)) continue;
             // Un modele que deux processus demandent (3801_ORD_NTAXLIQ : EDIT_EPI et EDIT_INS) a une demande d'edition de reference par processus.
