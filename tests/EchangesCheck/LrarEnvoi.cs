@@ -216,6 +216,31 @@ internal static class BancEnvoiLrar
                 JOIN v2.LRAR_INFOS ON LRARI_ID_ENVELOPPE=IENV_ID_IMP_ENVELOPPE WHERE LRARI_NUM_LRAR='EDT0000000091'
                   AND IENV_BLOC_ADRESSE='91#|3801#|TEST J|RUE J' AND IFIC_FICHIER_ID=91+IFIC_NUM_ORDRE
                 """) == 2, "LRAR : le traitement planifié regroupe par affaire et dossier comme la V2");
+        // Deux ordonnances validées le même jour pour la même personne : deux plis, jamais un seul (OPE_TABLOT2.cs:718-760). Le numéro sépare
+        // les demandes et réunit les pièces d'un destinataire.
+        await Sql("""
+            INSERT v2.DEMANDE(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST) VALUES(93,'D93','TEST','20200101',93,93,NULL),(94,'D94','TEST','20200101',94,94,NULL);
+            INSERT v2.DEMANDE_EDITION VALUES
+              (931,93,'AMIJUD',NULL,'C',1,64,'TEST L','RUE L',NULL,'ENTETE',NULL,1,1,0,'NORMAL',NULL,NULL,NULL,NULL),
+              (932,93,'AMIJUD',NULL,'C',2,64,'TEST L','RUE L',NULL,NULL,NULL,1,1,0,'NORMAL',NULL,NULL,NULL,NULL),
+              (933,93,'AMIJUD',NULL,'C',3,64,'TEST M','RUE M',NULL,'ENTETE',NULL,1,1,0,'NORMAL',NULL,NULL,NULL,NULL),
+              (941,94,'AMIJUD',NULL,'C',1,64,'TEST L','RUE L',NULL,'ENTETE',NULL,1,1,0,'NORMAL',NULL,NULL,NULL,NULL),
+              (942,94,'AMIJUD',NULL,'C',2,8,'TEST L','RUE L',NULL,'ENTETE',NULL,1,1,0,'NORMAL',NULL,NULL,NULL,NULL);
+            UPDATE dbo.RIG_PARAMETRE SET PARAM_VALEUR_TEXT='BLOC_ADRESSE_DESTINATAIRE' WHERE PARAM_VALEUR_STRING='AMIJUD';
+            """);
+        await RigV3.Serveur.Socle.Editions.CourrierLrar.NumeroterAsync(cn, greffe, ct);
+        await RigV3.Serveur.Socle.Editions.CourrierLrar.NumeroterAsync(cn, greffe, ct);
+        exiger(await Nombre("""
+            SELECT COUNT(*) FROM (VALUES(931,'EDT0000000931'),(932,'EDT0000000931'),(933,'EDT0000000933'),(941,'EDT0000000941'),(942,NULL)) t(id,n)
+            JOIN v2.DEMANDE_EDITION ON DMNED_ID_DMNED=id AND ISNULL(DMNED_NUM_LRAR,'')=ISNULL(n,'')
+            """) == 5 && await Nombre("SELECT COUNT(*) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR IN ('EDT0000000931','EDT0000000933','EDT0000000941') AND LRARI_TYPE='CIPREMIUM_LRAR' AND LRARI_ID_ENVELOPPE IS NULL") == 3,
+            "LRAR : un numéro par demande et par destinataire, partagé par ses pièces, posé une fois, jamais sur une lettre simple");
+        await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT='P',DMNED_NUM_GROUPE='G',DMNED_NUM_DOCUMENT_EDITION='B' WHERE DMNED_ID_DMNED BETWEEN 931 AND 942");
+        var separes = TemoinPlieuse.Importer(cn, greffe, 2, "AMIJUD", "BLOC_ADRESSE_DESTINATAIRE");
+        exiger((await Passer()).Recus == 3 && separes.Select(p => $"{p.Numero}:{string.Join('+', p.Ids)}").Order().SequenceEqual(["EDT0000000931:931+932", "EDT0000000933:933", "EDT0000000941:941"])
+            && await Nombre("SELECT COUNT(*) FROM v2.LRAR_INFOS JOIN dbo.IMP_FICHIER ON IFIC_ID_IMP_ENVELOPPE=LRARI_ID_ENVELOPPE WHERE LRARI_NUM_LRAR='EDT0000000931' AND IFIC_FICHIER_ID IN (931,932)") == 2,
+            "LRAR : deux ordonnances du même jour pour la même personne font deux plis, comme la V2");
+        await Sql("UPDATE dbo.RIG_PARAMETRE SET PARAM_VALEUR_TEXT='AFFAIRE_DOSSIER_RCS' WHERE PARAM_VALEUR_STRING='AMIJUD'");
         // fix-ok: TOP(1) laissait 6 des 7 PDF AMIJUD de la copie enrichie sans comparaison.
         // Une pièce par recommandé, remise en P séparément des pièces historiques indisponibles.
         // Le test ne se connecte jamais à RIG_DEV.

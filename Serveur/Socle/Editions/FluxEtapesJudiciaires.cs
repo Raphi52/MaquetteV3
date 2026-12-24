@@ -164,7 +164,7 @@ internal sealed partial class ExtractionJudiciaire
     {
         var op = Flux.Etape("Info general sur la demande").Operation("Info general sur la demande");
         var demande = Edition.IdDemande is { } d ? await Ligne("""
-            SELECT d.DMND_NUM_DEMANDE, u.Nom, u.Prenom, UPPER(LEFT(u.Prenom, 1) + LEFT(u.Nom, 1)) AS Initiales FROM v2.DEMANDE AS d LEFT JOIN soc.Compte AS u ON u.IdV2 = d.DMND_ID_UTLST WHERE d.DMND_ID_DMND = @d
+            SELECT d.DMND_NUM_DEMANDE, u.Nom, u.Prenom, COALESCE(NULLIF(u.Initiales, ''), UPPER(LEFT(u.Prenom, 1) + LEFT(u.Nom, 1))) AS Initiales FROM v2.DEMANDE AS d LEFT JOIN soc.Compte AS u ON u.IdV2 = d.DMND_ID_UTLST WHERE d.DMND_ID_DMND = @d
             """, ("@d", d)) : null;
         op.Ult("Numero Demande", T(demande, "DMND_NUM_DEMANDE")).Ult("Nom Utilisateur", T(demande, "Nom")).Ult("Prenom Utilisateur", T(demande, "Prenom"))
           .Ult("Initiales Utilisateur", T(demande, "Initiales"));

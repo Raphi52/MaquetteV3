@@ -309,9 +309,20 @@ Référence RIG v2 : commit `ae2c2f5fe`, pris dans l'historique git (les fichier
   mode de la lettre posé dès le suivi, enveloppe GAGI refaite.
 - **Lettres datées autrement qu'en production** : toujours une règle que RIG v2 a changée depuis. 23/03/2026 (`fadf3e1ef`, attendre 48 h sans statut suivant) et 02/04/2026
   (`b15f67ba9`, l'accusé). Le contrôle exige zéro lettre inexpliquée ; vrai sur trois tirages (`lot3`, `autre-tirage`, `chef-3115`).
-- **Tous les modèles de lettre** (24/12/2026, `tests/EchangesCheck/LrarModeles.cs`, `--lrar-circuit modeles`, code 0) : `CourrierLrar.PreparerAsync` prend toute lettre
-  fusionnée d'une file « AMI… », quels que soient son modèle, son processus et sa file. 45 vraies lettres de 18 modèles sur 45 fabriquées et mises sous pli (EDIT_EPI, EDIT_EPRI, EDIT_INS,
-  DIVERGENCE_LOT2, SURV_DBE ; files AMIJUD, AMIDIVERGENCE, AMIRCSRBE). Ces 18 modèles font 99,6 % des 25 243 lettres envoyées depuis 2025.
+- **Quelles lettres partent** : `CourrierLrar.PreparerAsync` prend toute lettre fusionnée d'une file « AMI… », quels que soient son modèle, son processus et sa file. 19 des
+  22 modèles envoyés depuis 2025 sont repris, soit **25 141 lettres sur 25 243 (99,6 %)**. Requête (RIG_DEV) : `SELECT DMNED_CODE_MAQUETTE, COUNT(*) FROM DEMANDE_EDITION WHERE
+  DMNED_DATE_CREATION >= '20250101' AND DMNED_MODE_ENVOI = 64 AND DMNED_LOT LIKE 'AMI%' AND DMNED_IMPRESSION = 1 AND DMNED_TYPE_GENERATION = 'FUSION_RIG' GROUP BY DMNED_CODE_MAQUETTE`.
+- **32 vraies lettres tirées au hasard, avec toutes leurs pièces** (24/12/2026, `tests/EchangesCheck/LrarLettres.cs`, `--lrar-circuit lettres`, tirage `refus-chef-1`, code 0) : quatre
+  de chacun des huit premiers modèles, `ORDER BY HASHBYTES('SHA2_256', CONCAT('refus-chef-1', DMNED_ID_DMNED))`, passées ensemble. Numéro, pièces, ordre, adresse, mode, référence, feuille de garde
+  comparés à l'importeur de RIG v2 compilé et à la production : **32 sur 32 sans écart**, et les 105 autres plis des mêmes demandes aussi ; pages de production 279 sur 279.
+- **Leur texte, mot à mot** (`EditionsCheck --tirage=<modèles> --par-modele=8 --plieuse`, code 0) : **44 lettres sur 44 identiques**, neuf modèles. Tirées parmi celles dont RIG_DEV garde encore le document :
+  la plupart des vraies lettres Premium n'y ont plus le leur (archivé hors de RIG_DEV). LOT2_JC_NOTIFCC_DR, 3801_NOT_DEB_ACC, G38DBEINJFNOTIF et LOT2_JCRPGELSOM n'en ont qu'une chacun.
+- **Défauts que ces tirages ont trouvés, corrigés** :
+  - la convocation du créancier (LOT2_CCREAN_CONV_CRE, 4 296 lettres) sortait sans les montants déclaré et contesté ;
+  - deux ordonnances validées le même jour pour la même personne partaient dans une seule enveloppe. Le numéro se pose maintenant avant la mise sous pli, un par demande et par
+    destinataire (`CourrierLrar.NumeroterAsync`, `OPE_TABLOT2.cs:718-760`). En production, 181 ordonnances du 10/02/2026 au même destinataire ont fait 181 plis ;
+  - la référence du pli prend les initiales de la fiche de l'agent (« PBO »), plus celles qu'on calculait (« PB ») ;
+  - une lettre simple dans la même demande (54 demandes depuis 2025) retenait le recommandé voisin.
 - **Imprimé « JLRAR »** : il n'est plus créé quand la lettre part dans une file « AMI… » (`EditionsEvenementV2.ImprimeInutile`), comme RIG v2 (`OPE_TABLOT2.cs:422`,
   `DemandeEdition.cs:1875-1884,2979`). RIG_DEV depuis 2024 : 23 060 imprimés, aucun dans une file « AMI… ».
 - **Circuit complet depuis l'écran** (24/12/2026, `tests/EchangesCheck/LrarCircuit.cs`, mode d'emploi en tête) : ordonnance 2026JC00697 signée dans « Ordonnances à signer »,
@@ -320,8 +331,8 @@ Référence RIG v2 : commit `ae2c2f5fe`, pris dans l'historique git (les fichier
 **Ce qui reste**
 1. L'envoi réel au centre : `EnvoiLrar` n'accepte que la base jetable du poste, par construction.
 
-Quatre modèles rares (111 lettres depuis 2025, 0,4 %) ne sont pas encore refaits par le moteur d'éditions : 3801_PRMA_PRORO_DEB, 3801_PRMA_OUV_AVD, 3801_PRCON_PRORO_DEB,
-LOT2_JCRPGELSOM (voir `editions.md`). Leur lettre reste en attente et le journal du serveur nomme le modèle ; elle partira dès que le modèle sera repris.
+Trois modèles rares (102 lettres depuis 2025, 0,4 %) : 3801_PRMA_PRORO_DEB, 3801_PRMA_OUV_AVD, 3801_PRCON_PRORO_DEB, faits par le lot 5 du même plan. L'envoi ne choisit pas ses modèles dans une liste
+à lui : il lit celle du moteur d'éditions, elles partiront dès que ce lot sera réuni. D'ici là leur lettre reste en attente et le journal du serveur nomme le modèle.
 
 **Réglages** (tous vides, donc éteints, par défaut) : `Echanges:Lrar:Greffes`, `:BasePlieuse`, `:Depuis`, `:DossierPreuves` ; `Echanges:LrarEnvoi:Greffe`, `:BaseTest` ;
 `Echanges:Gagi:Greffes`, `:DossierReception`, `:DossierSortie`. Les chaînes de connexion se posent hors du dépôt.
