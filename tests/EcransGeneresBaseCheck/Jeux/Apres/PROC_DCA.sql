@@ -43,6 +43,6 @@ INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTD
     DMTDCA_CONFIDENTIALITE, DMTDCA_RESULTAT_CONFI, DMTDCA_PRESENTATION_SIMPLIFIEE, DMTDCA_NOM_FICHIER, DMTDCA_NOM_FICHIER_DECLA_CONFI, DMTDCA_NOM_FICHIER_RESULTAT_CONFI, DMTDCA_TYPE_COMPTE, DMTDCA_XML, DMTDCA_XML_PAIEMENT) VALUES
     (2635202, 2635102, ''INPI_DCA'', ''2025'', ''20251231'', ''INPI'', 0, 0, 0, ''bilan-omega.pdf'', ''confi-omega.pdf'', ''resultat-omega.pdf'', ''DCA'', N''<depot><infoDepot><confidentialiteCompteResultat>true</confidentialiteCompteResultat></infoDepot></depot>'', @carte),
     (2635203, 2635103, ''INPI_DCA'', ''2025'', ''20251231'', ''INPI'', 0, 0, 0, ''bilan-phi.pdf'', NULL, NULL, ''DCA'', N''<depot><infoDepot/></depot>'', @carte),
-    (2635204, 2635104, ''INPI_DCA'', ''2024'', ''20240229'', ''INPI'', 0, 0, 0, ''bilan-chi.pdf'', NULL, NULL, ''DCA'', N''<depot><infoDepot/></depot>'', @carte),
+    (2635204, 2635104, ''INPI_DCA'', ''2024'', ''20240229'', ''INPI'', 0, 0, 0, ''bilan-chi.pdf'', ''confi-chi.pdf'', NULL, ''DCA'', N''<depot><infoDepot><confidentialite>true</confidentialite></infoDepot></depot>'', @carte),
     (2635205, 2635106, ''INPI_DCA'', ''2022'', ''20221231'', ''INPI'', 0, 0, 0, ''bilan-ro.pdf'', NULL, NULL, NULL, N''<depot><infoDepot/></depot>'', @carte),
     (2635206, 2635107, ''INPI_DCA'', ''2024'', ''20241231'', ''INPI'', 0, 0, 0, ''bilan-tau.pdf'', NULL, NULL, NULL, N''<depot><identifiantDepot><typeDeCompte>CONSO</typeDeCompte></identifiantDepot><infoDepot/></depot>'', @carte);';

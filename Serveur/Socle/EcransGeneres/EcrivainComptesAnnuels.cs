@@ -223,7 +223,18 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 
     private static string Sans(string s) => s.Replace(" ", "", StringComparison.Ordinal);
 
+    // fix-ok: cause mesuree a l'ecran (lot 35, 24/12/2026, LUMIVERT) -- un « Vérifier » refuse perdait les propositions : la case « Bilan confidentiel » restait vide sur un depot que son
+    // flux declare confidentiel, et l'agent le croyait public.
+    /// <summary>Le geste ; un refus rend aussi les cases que le flux coche (<see cref="GesteEnCours.Proposer"/>) : la confidentialite se voit des le premier « Vérifier ».</summary>
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var issue = await JouerSaisieAsync(geste, ct);
+        if (issue is not IssueGeste.Refus { Propositions.Count: 0 } refus) return issue;
+        string[] cases = [.. new[] { ChampBilanConfidentiel, ChampResultatConfidentiel, ChampSimplifiee, ChampConsolides }.Select(c => GesteEcran.Cle(EtapeExercices, c))];
+        return refus with { Propositions = geste.Calcule.Propositions.Where(p => cases.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value) };
+    }
+
+    private async Task<IssueGeste> JouerSaisieAsync(GesteEnCours geste, CancellationToken ct)
     {
         string S(string etape, string champ) => Saisi(geste, etape, champ);
         ChampEnErreur E(string etape, string champ, string message) => IssueGeste.Champ(etape, champ, message);

@@ -344,6 +344,8 @@ valeur: Exercices › Date de clôture = 2024-02-28
 valeur: Exercices › Date d'arrivée = 2026-11-04
 resultat: refuse
 contient: L'exercice renseigné par le déposant (29/02/2024) n'est pas celui que vous déposez (28/02/2024)
+# Le refus coche quand meme la confidentialite du flux : avant, rien n'etait propose et le depot paraissait public.
+proposition: Exercices › Bilan confidentiel = oui
 ---
 # 21. Confirme : le depot est ecrit sur la demande du flux.
 geste: Creer

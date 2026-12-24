@@ -71,6 +71,9 @@ internal static partial class RejouerFormalite
             UPDATE rcs.Depot SET IdExercice = NULL WHERE Id = @p;
             UPDATE rcs.Diligence SET DateRegularisation = NULL, EtatDiligence = CASE WHEN EtatDiligence = '9' THEN '1' ELSE EtatDiligence END WHERE Id = @g;
             """, ("@e", x["DPTRC_ID_EXRCC"]), ("@p", x["DPTRC_ID_DPTRC"]), ("@g", x["EXRCC_ID_DLGRC"]));
+        // L'exercice de la premiere decision, quand le depot en a finalement pris un autre : il attendait encore son propre depot, fait depuis.
+        if (Regex.Match(T(d, "DMND_TEXTE_PARAMETRE"), @"ID_EXERCICE=(\d+)") is { Success: true } reclame && int.Parse(reclame.Groups[1].Value, CultureInfo.InvariantCulture) is var autre && autre != Convert.ToInt32(x["DPTRC_ID_EXRCC"], CultureInfo.InvariantCulture))
+            await ExecuterSqlAsync(v3, "UPDATE rcs.Exercice SET EstDepose = 0, IdDemandeReclamation = NULL WHERE Id = @e; UPDATE rcs.Depot SET IdExercice = NULL WHERE IdExercice = @e;", ("@e", autre));
         foreach (var rang in articlesV2.Select(a => T(a, "ARTUT_CODE_ARTICLE")).Where(c => c.Contains("-RCSDCA", StringComparison.Ordinal)).Select(c => c[^1..]))
             await ExecuterSqlAsync(v3, "UPDATE rcs.Relance SET EstFacturee = 0 WHERE IdDiligence = @g AND NumeroOrdre = @o", ("@g", x["EXRCC_ID_DLGRC"]), ("@o", rang));
         await ReglagesDuJourAsync(v3, demat, jour);
