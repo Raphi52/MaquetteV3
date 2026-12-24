@@ -123,7 +123,8 @@ internal static partial class Programme
         try { await section(); }
         catch (Exception e)
         {
-            var lieu = e.StackTrace?.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Contains(" in ", StringComparison.Ordinal)) ?? "";
+            var lieu = e.StackTrace?.Split('\n').Select(l => l.Trim()).Where(l => l.Contains(" in ", StringComparison.Ordinal)).Take(4) is { } pile
+                ? string.Join(" < ", pile) : "";
             Exiger(false, $"section « {nom} » interrompue : {e.GetType().Name} : {e.Message} {lieu}".Trim());
         }
     }
@@ -138,7 +139,9 @@ internal static partial class Programme
         return Echecs.Count == 0 ? 0 : 1;
     }
 
-    private const string Rigdev = "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly;Connect Timeout=20";
+    // RIG_DEV est un serveur partagé : une lecture de référence y dépasse parfois les 30 s par défaut (24/12/2026, la même lecture rend aussitôt une
+    // fois seule), et la section entière était perdue. La base V3, elle, garde 30 s : une requête de l'application qui les dépasse reste un ÉCHEC.
+    private const string Rigdev = "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly;Connect Timeout=20;Command Timeout=180";
 
     // ------------------------------------------------------------------------------------------------------------- 1. AVIS D'ADMISSION
 
