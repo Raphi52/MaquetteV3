@@ -68,11 +68,16 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
 
         var traces = new List<TraceGeste>();
         var expertises = new List<string>();
+        var numerosExpertise = new Dictionary<int, string>();
         foreach (var d in decisions)
         {
             var (numero, expertise, refusExpertise) = await RendreAvantSignatureAsync(geste, d, ct);
             if (refusExpertise is not null) return refusExpertise;
-            if (expertise is not null) expertises.Add(expertise);
+            if (expertise is not null)
+            {
+                expertises.Add(expertise);
+                numerosExpertise[d.IdInstance] = $"{numerosExpertise.GetValueOrDefault(d.IdInstance)} {numero}";
+            }
             traces.Add(new TraceGeste("affaire", $"l'impression légale de la décision du rôle {d.Role}", d.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { EtatRedaction = LecteurImpressionLegale.LibelleEtat(d.Etat, ""), Expertise = d.NumeroMesure },
                 new { EtatRedaction = LecteurImpressionLegale.LibelleEtat("4", ""), Expertise = numero }));
@@ -102,7 +107,9 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
                     if (await r.ReadAsync(ct))
                         (idAffaire, nom, role) = (r["INSTN_ID_AFFRE"] is DBNull ? null : Convert.ToInt32(r["INSTN_ID_AFFRE"], CultureInfo.InvariantCulture),
                                                   FormeLigne.Texte(r, "INSTN_NOM_COURANT"), FormeLigne.Texte(r, "INSTN_NUM_ROLE"));
-                var (_, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessus, new EditionsV2.ObjetDemande(idAffaire, nom, role, role,
+                var (_, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessus, new EditionsV2.ObjetDemande(idAffaire, nom, role,
+                    // Le numero d'expertise que l'impression vient d'attribuer s'ajoute aux numeros de la demande de l'instance (OPE_IMPLEG.cs:424-432).
+                    role + numerosExpertise.GetValueOrDefault(idInstance),
                     VerrouDemandeV2.SequenceurInstance, idInstance.ToString(CultureInfo.InvariantCulture)), ct);
                 if (refus is not null) return IssueGeste.Refuser(refus);
                 demandes.Add(numero!);

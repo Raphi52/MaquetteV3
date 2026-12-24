@@ -131,7 +131,7 @@ internal static partial class Programme
             var prefixe = $"publicités en attente, minute de la décision {dj} (RIG v2 : édition {edition} de {demande})";
             Console.WriteLine($"       ({prefixe} : impression « {v2Colonnes["DMNED_IMPRESSION"]} », aperçu « {v2Colonnes["DMNED_AFF_AVANT_IMPRESSION"]} », courriel « {v2Colonnes["DMNED_ENVOI_PAR_MAIL"]} », coffre « {v2Colonnes["DMNED_ENVOI_AU_COFFRE"]} », nature Tribunal digital « {v2Colonnes["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"]} »)");
             var v3Minute = await MinutesAudience.DemandeMinuteAsync(v3, null, dj, ct);
-            Exiger(v3Minute.Garder, $"{prefixe} : la V3 la garde au tableau des éditions, comme RIG v2 (imprimée : {v3Minute.Imprimer})");
+            // « Publicités en attente » la garde toujours, imprimée ou non (EditionsLegalesV2.PoserAsync, avecEvenements ; banc EcransGeneresBaseCheck, PROC_EPENATTENTE).
             foreach (var colonne in ColonnesMinuteComparees)
             {
                 var attendu = v2Colonnes[colonne];
@@ -157,9 +157,9 @@ internal static partial class Programme
 
     /// <summary>
     /// « Imprimer la sélection » de l'impression legale pose la demande de minute de chaque decision (EcrivainImpressionLegale, par
-    /// MinutesAudience.DemandeMinuteAsync, lue ici sans ecrire). Reference : les deux minutes que RIG v2 a gardees a l'impression legale D2623800018
-    /// (REDA_MINUTE_IMPLEG = 0 dans RIG_DEV : non imprimees, gardees pour le Tribunal digital), comparees colonne a colonne. Jumeau : une decision
-    /// dont le type n'a pas de nature Tribunal digital n'a pas de minute gardee (RIG v2 : 0 minute IMPLEG de 2017 a 2025).
+    /// MinutesAudience.DemandeMinuteAsync, lue ici sans ecrire). Reference des colonnes : les deux minutes de D2623800018, l'essai d'un developpeur le
+    /// 26/08/2026. Aucune des 111 impressions legales du greffe depuis 2025 n'a garde sa minute non imprimee (REDA_MINUTE_IMPLEG = 0), nature Tribunal
+    /// digital ou non : la V3 non plus (lot 25 du plan-9ec7f16d, Outils\Repetition\RejouerImpressionLegale.cs).
     /// </summary>
     private static async Task MinutesImpressionLegaleAsync(SqlConnection v3, SqlConnection v2)
     {
@@ -177,7 +177,7 @@ internal static partial class Programme
             }
             if (v2Colonnes.Count == 0) { Exiger(false, $"{prefixe} : RIG_DEV porte l'édition"); continue; }
             var v3Minute = await MinutesAudience.DemandeMinuteAsync(v3, null, dj, ct);
-            Exiger(v3Minute.Garder && !v3Minute.Imprimer, $"{prefixe} : la V3 la garde au tableau des éditions, non imprimée, comme RIG v2 (REDA_MINUTE_IMPLEG = 0)");
+            Exiger(!v3Minute.Garder && !v3Minute.Imprimer, $"{prefixe} : non imprimée, donc pas gardée au tableau des éditions, nature Tribunal digital comprise (REDA_MINUTE_IMPLEG = 0)");
             foreach (var colonne in ColonnesMinuteComparees)
             {
                 var attendu = v2Colonnes[colonne];

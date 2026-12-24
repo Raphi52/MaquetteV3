@@ -39,6 +39,10 @@ internal static class Rejeux
         new("rejouer-guichet", "AVOIR, LRAR, PARAPH, DCOFFRE (jeu pose par demandes-a-soi)", (id, t) => R.GuichetAsync([id], t.Serveur, t.Jeu, t.Sortie, t.Source), (ids, t) => R.GuichetAsync(ids, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-surveillances", "relances des surveillances, RSURV (jeu : surveillances, puis surveillances-reculer) ; --demandes 0 : vingt au sort par surveillance", (id, t) => R.RejouerSurveillancesAsync([id], t), R.RejouerSurveillancesAsync),
         new("rejouer-injonctions", "injonctions des surveillances, ISURV (le meme jeu) ; --demandes : des instances, 0 : vingt au sort par type", (id, t) => R.RejouerInjonctionsAsync([id], t), R.RejouerInjonctionsAsync),
+        new("rejouer-impression-legale", "impression legale d'une audience, IMPLEG (jeu : demandes-a-soi --judiciaires)", (id, t) => R.ImpressionLegaleAsync(id, t.Serveur, t.Jeu, t.Sortie)),
+        new("rejouer-diffusion-judiciaire", "envoi de documents judiciaires par courriel, GEDJUD_EDITION (jeu : demandes-a-soi --judiciaires)", (id, t) => R.DiffusionJudiciaireAsync(id, t.Serveur, t.Jeu, t.Sortie)),
+        new("rejouer-dates", "changement de la date de travail de l'endettement, GESTDATE", (id, t) => R.DatesAsync(id, t.Serveur, t.Jeu, t.Sortie)),
+        new("rejouer-juge", "creation ou modification de la fiche d'un juge, GJUGE", (id, t) => R.JugeAsync(id, t.Serveur, t.Jeu, t.Sortie)),
     ];
 
     public static Rejeu? Trouver(string nom) => Tous.FirstOrDefault(r => r.Nom == nom);

@@ -19,8 +19,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     « Vous n'êtes pas autorisé à exécuter le processus 'GESTDATE'. » (EditionsEtatsV2.NonAutorise) ;
 ///   - le code, le libelle et l'ancienne date ne se saisissent pas (titre du bloc, LinkDonnees l. 40 ; DoSauve ecrit l'ancienne) ;
 ///   - le message : le nom de la demande de RIG v2 (« Mise à jour ... : ancien => nouveau; »), suivi de l'avertissement qui laisse passer.
-/// NON REPRIS (nommes dans docs/reconstruction/transverse-reglages.md) : l'edition des commandes d'etat d'endettement que la fraicheur
-/// WINS rend diffusables -- des documents. La demande « GESTDATE » du processus est ecrite depuis le lot 21 du plan-9ec7f16d (23/12/2026).
+/// Les etats d'endettement que la fraicheur WINS libere s'editent au meme geste (EtatsEndettementLiberes.cs, lot 25 du plan-9ec7f16d), sauf si l'agent
+/// decoche la case : cochee d'emblee, comme CbEditCommande (OPE_DATE_TRAVAIL.cs:36-37). La demande « GESTDATE » du processus est ecrite depuis le lot 21 du plan-9ec7f16d (23/12/2026).
 /// TRACE : famille « reglage », « a modifie », comme la route.
 /// </summary>
 internal sealed class EcrivainDatesTravail : IEcrivainEcran
@@ -28,6 +28,9 @@ internal sealed class EcrivainDatesTravail : IEcrivainEcran
     public string Procedure => "PROC_GESTDATE";
     public string Ecran => "Dates de travail";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Modifier];
+
+    /// <summary>La date de l'endettement, la seule dont la fraicheur libere des etats (OPE_DATE_TRAVAIL.cs:480-481).</summary>
+    internal const string CodeEndettement = "WINS";
 
     /// <summary>La cellule de la grille, ou le champ de la meme section sous la ligne ouverte ; null si l'ecran ne l'envoie pas (il
     /// n'envoie que ce qui change).</summary>
@@ -63,10 +66,15 @@ internal sealed class EcrivainDatesTravail : IEcrivainEcran
 
         await geste.EcrireAsync(DatesTravail.Ecriture, ct, DatesTravail.ParametresEcriture(apres));
         // La demande du processus (RIG_DEV 7029076 : « Mise à jour Dates de travail/fraicheur domaine endettement : Date travail 23/03/2026 => 24/03/2026; … »), sans dossier.
-        var (_, _, refusDemande) = await EditionsV2.DemandeProcessusValideeAsync(geste, "GESTDATE", decision.Message.Length > 255 ? decision.Message[..255] : decision.Message, ct);
+        var (_, numeroDemande, refusDemande) = await EditionsV2.DemandeProcessusValideeAsync(geste, "GESTDATE", decision.Message.Length > 255 ? decision.Message[..255] : decision.Message, ct);
         if (refusDemande is not null) return IssueGeste.Refuser(refusDemande);
-        return IssueGeste.Ecrit(decision.Avertissement is null ? decision.Message : $"{decision.Message} {decision.Avertissement}", [avant.Code],
-            new TraceGeste("reglage", $"la date de travail {avant.Code}", avant.Code, "a modifie", Trace(avant), Trace(apres)));
+        var trace = new TraceGeste("reglage", $"la date de travail {avant.Code}", avant.Code, "a modifie", Trace(avant), Trace(apres));
+        var message = decision.Avertissement is null ? decision.Message : $"{decision.Message} {decision.Avertissement}";
+        if (avant.Code != CodeEndettement || Case(Saisi(geste, "Date de fraîcheur", EtatsEndettementLiberes.Champ)) == false) return IssueGeste.Ecrit(message, [avant.Code], trace);
+        var etats = await EtatsEndettementLiberes.EditerAsync(geste, numeroDemande!, apres.Fraicheur, ct);
+        if (etats.Refus is not null) return IssueGeste.Refuser(etats.Refus);
+        var issue = IssueGeste.Ecrit(message + etats.Message, [avant.Code], [trace, .. etats.Traces]);
+        return etats.Demandes.Count > 0 && issue is IssueGeste.Fait fait ? fait with { Editions = await EditionsV2.DuGesteAsync(geste, etats.Demandes, ct) } : issue;
     }
 
     /// <summary>Ce que le journal garde d'une date de travail, avant et apres (les memes champs que la route).</summary>

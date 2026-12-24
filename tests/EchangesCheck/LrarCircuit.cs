@@ -19,6 +19,7 @@ using RigV3.Serveur.Socle.Echanges;
 //   ... (le serveur les integre ; l'agent ouvre la piece dans le dossier)
 //   EchangesCheck.exe --lrar-circuit reposer <jeu.json> <dossier>    La Poste renvoie tout une seconde fois : memes statuts, meme ZIP
 //   EchangesCheck.exe --lrar-circuit etat <jeu.json>                 ce que le greffe et le centre portent
+//   EchangesCheck.exe --lrar-circuit modeles <jeu.json> [graine]     tous les modeles de lettres, sans ecran (LrarModeles.cs)
 //   EchangesCheck.exe --lrar-circuit retirer <jeu.json>              supprime les deux bases et le jeu
 internal static partial class BancLrar
 {
@@ -26,9 +27,9 @@ internal static partial class BancLrar
 
     public static async Task<int> CircuitAsync(string[] args)
     {
-        if (args is not [var quoi, var jeu, ..] || quoi is not ("preparer" or "centre" or "reposer" or "etat" or "retirer") || (quoi is "preparer" or "centre" or "reposer" && args.Length < 3))
+        if (args is not [var quoi, var jeu, ..] || quoi is not ("preparer" or "centre" or "reposer" or "etat" or "retirer" or "modeles") || (quoi is "preparer" or "centre" or "reposer" && args.Length < 3))
         {
-            Console.WriteLine("Usage : --lrar-circuit preparer|centre|reposer <jeu.json> <dossier des ZIP> ; etat|retirer <jeu.json>");
+            Console.WriteLine("Usage : --lrar-circuit preparer|centre|reposer <jeu.json> <dossier des ZIP> ; etat|retirer <jeu.json> ; modeles <jeu.json> [graine]");
             return 2;
         }
         if (quoi == "preparer") return await PreparerCircuitAsync(jeu, args[2]);
@@ -39,6 +40,7 @@ internal static partial class BancLrar
         var cn = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { InitialCatalog = baseV3 }.ConnectionString;
         switch (quoi)
         {
+            case "modeles": return await ModelesAsync(cn, (string)d["greffe"]!, args.ElementAtOrDefault(2) ?? "lot3");
             case "centre": await CentreAsync(cn, args[2], (string)d["greffe"]!); break;
             case "reposer":
                 foreach (var f in Directory.EnumerateFiles(Path.Combine(args[2], "Traités"), "*.zip")) File.Copy(f, Path.Combine(args[2], Path.GetFileName(f)), overwrite: true);

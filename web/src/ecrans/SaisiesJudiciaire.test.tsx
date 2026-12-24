@@ -86,7 +86,7 @@ describe('Redaction', () => {
 describe('Acteurs', () => {
   const acteur = (n: number, partiel: Record<string, unknown> = {}) => ({
     abrege: 'J' + n, civilite: 'MR', nom: 'NOM' + n, prenom: '', complementNom: '', adresse: '', tel: '010101010' + n, fax: '', mail: '', qualif: '', statut: '',
-    chambre: '', section: '', debut: '', fin: null, bureau: '', nomCoffre: '', actif: true, type: 'Juge', siren: '', utilisateur: '', cle: 'Juge-' + n, ...partiel,
+    chambre: '', section: '', debut: '', fin: null, bureau: '', nomCoffre: '', actif: true, type: 'Parquetier', siren: '', utilisateur: '', cle: 'Parquetier-' + n, ...partiel,
   })
   const reponses = (acteurs: unknown[], autres = {}) => ({ 'EcranActeurs.Acteurs': () => ({ mode: 'serveur', message: null, acteurs, total: acteurs.length }), ...autres })
   const choisir = async (n: number) => fireEvent.click((await screen.findAllByText('MR NOM' + n))[0]!)
@@ -106,7 +106,7 @@ describe('Acteurs', () => {
     expect(champ('Telephone').value).toBe('0199999999')
     cliquer('Enregistrer les coordonnees')
     await screen.findByText('Non.')
-    expect(enregistrer).toHaveBeenCalledWith('Juge-2', '0199999999', '', 'deux@exemple.fr')
+    expect(enregistrer).toHaveBeenCalledWith('Parquetier-2', '0199999999', '', 'deux@exemple.fr')
     expect(poste.garde()).toContain('deux@exemple.fr')
     enregistrer.mockReturnValue(fait)
     cliquer('Enregistrer les coordonnees')
@@ -292,7 +292,8 @@ describe('GED judiciaire', () => {
     'EcranGedJud.Documents': () => ({ mode: 'serveur', message: null, total: lignes.length, lignes }),
     'EcranGedJud.Etats': () => ({ etats: [{ code: 'V', libelle: 'Validé' }, { code: 'R', libelle: 'Rejeté' }] }),
     'EcranGedJud.Natures': () => ({ etats: [{ code: 'AS', libelle: 'Assignation' }] }),
-    'EcranGedJud.Modeles': () => ({ modeles: [] }), ...autres,
+    'EcranGedJud.Modeles': () => ({ modeles: [] }),
+    'EcranGedJud.CopiesConformes': () => ({ types: [{ valeur: 'COPIE_CONFORME', libelle: 'Copie certifiée conforme', parDefaut: false }] }), ...autres,
   })
   const ecran = () => programme(<EcranGedJud ouvrirDossier={vi.fn()} />)
   const libelleModif = () => within(screen.getByRole('group', { name: 'Modifier le document : à saisir' })).getByLabelText<HTMLInputElement>('Libellé')
@@ -336,8 +337,9 @@ describe('GED judiciaire', () => {
     fireEvent.change(choix, { target: { value: '0' } })
     fireEvent.change(choix, { target: { value: '1' } })
     expect(poste.garde()).toContain('a@b.example')
+    fireEvent.change(await screen.findByLabelText('Type de copie conforme'), { target: { value: 'COPIE_CONFORME' } })
     cliquer('Envoyer')
-    await waitFor(() => expect(envoyer).toHaveBeenCalledWith(['G1'], [{ designation: 'M. JUGE', adresse: 'juge@b.example' }, { designation: 'Liste', adresse: 'a@b.example' }], 'Piece 1', '', ''))
+    await waitFor(() => expect(envoyer).toHaveBeenCalledWith(['G1'], [{ designation: 'M. JUGE', adresse: 'juge@b.example' }, { designation: 'Liste', adresse: 'a@b.example' }], 'Piece 1', '', '', 'COPIE_CONFORME'))
   })
 
   it('les decisions cochees se reposent sur la liste relue ; une decision disparue se dit et ne part pas', async () => {
@@ -373,7 +375,7 @@ describe('GED judiciaire', () => {
     await waitFor(() => expect(champ('Adresse mail 1').value).toBe('me@exemple.fr'))
     await screen.findByText(/1 document à envoyer n’est plus dans la GED/)
     cliquer('Envoyer')
-    await waitFor(() => expect(diffuser).toHaveBeenCalledWith(['G1'], [{ designation: '', adresse: 'me@exemple.fr' }], 'Piece 1', 'Bonjour', ''))
+    await waitFor(() => expect(diffuser).toHaveBeenCalledWith(['G1'], [{ designation: '', adresse: 'me@exemple.fr' }], 'Piece 1', 'Bonjour', '', ''))
     await waitFor(() => expect(poste.garde()).toBeNull())
   })
 

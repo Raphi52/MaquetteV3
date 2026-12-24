@@ -34,6 +34,7 @@
     <Compile Include="LrarReel.cs" />
     <Compile Include="LrarGagi.cs" />
     <Compile Include="LrarCircuit.cs" />
+    <Compile Include="LrarModeles.cs" />
     <Compile Include="LrarEnvoi.cs" />
     <Compile Include="SchemaPlieuse.cs" />
     <Compile Include="Bodacc.cs" />
