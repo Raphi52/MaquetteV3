@@ -204,7 +204,7 @@ Joués dans la nuit du 23 au 24/12/2026 sur le code réuni avec `main`, sur des 
 | compiler.ps1, ModeleV3Check, ImportCheck, ReecritureCheck, SansV2Check | verts |
 | LecturesV2Check | vert : plus aucune lecture `v2.*` des tables du lot, pièces et messages des divergences compris. Plafond « dossiers RCS » : 537 → **386** |
 | TemoinsCheck | vert, 2 076 réponses comparées au `main` d'avant le lot ; écarts voulus inscrits dans `temoins.md` |
-| EcransGeneresBaseCheck, EcransMainBaseCheck | verts (14 094 et 769 contrôles) |
+| EcransGeneresBaseCheck, EcransMainBaseCheck | verts (14 328 et 769 contrôles) |
 | EditionsCheck | vert (2 171 contrôles) |
 | EchangesCheck | ses sections jouées une à une, toutes vertes. Quatre ne tournaient plus avec le registre neuf : BODACC, Banque de France, retours BODACC, transmissions Infogreffe |
 | Vraies lettres recommandées de RIG_DEV rejouées (`EchangesCheck --lrar-reel`) | 69 lettres, dont 9 d'une divergence : l'accusé rangé dans `doc.Piece` au même rang que dans RIG v2, 0 écart inexpliqué |
