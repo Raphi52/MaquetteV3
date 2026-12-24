@@ -96,6 +96,17 @@ internal static partial class RejouerFormalite
         }
         if (paires.Count == 0) { sortie.WriteLine($"ORDOSIGN {idDemande} (du {jour:dd/MM/yyyy}) : aucune decision retrouvee."); return 2; }
 
+        await using var rigDev = new SqlConnection(Source);
+        await rigDev.OpenAsync();
+        // Une ordonnance deja signee par une demande precedente : l'agent la REEDITAIT (« N° rôle d'une ordonnance à rééditer »), sa date et sa minute restent.
+        var reeditee = (await LireAsync(rigDev, $"""
+            SELECT TOP (1) 1 AS r FROM dbo.DOSSIER_DEMANDE AS s JOIN dbo.DEMANDE AS x ON x.DMND_ID_DMND = s.DSSDM_ID_DMND
+            JOIN dbo.DEMANDE AS moi ON moi.DMND_ID_DMND = {paires[0].Demande["DMND_ID_DMND"]} JOIN dbo.DECISION_JUDICIAIRE AS j ON j.DCJDC_ID_DCJDC = {paires[0].Decision}
+            WHERE s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '{paires[0].Instance}' AND x.DMND_CODE_PROSS = 'ORDOSIGN' AND x.DMND_ETAT_DEMANDE = 'V'
+              AND x.DMND_DATE_VALIDATION < moi.DMND_DATE_CREATION AND x.DMND_DATE_VALIDATION >= j.DCJDC_DATE
+            """)).Count > 0;
+        if (reeditee) sortie.WriteLine("  ordonnance deja signee par une demande precedente : c'est une reedition");
+
         // L'AVANT.
         foreach (var (_, instance, decision) in paires)
         {
@@ -150,9 +161,15 @@ internal static partial class RejouerFormalite
         // mars 2026 ont leur facture (24/12/2026) : il ne s'appliquait pas au greffe. Celui d'alors se lit dans ce que RIG v2 a ecrit.
         var avecFacture = (await LireAsync(v2, $"SELECT TOP (1) 1 AS f FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND IN ({string.Join(", ", paires.Select(p => p.Demande["DMND_ID_DMND"]))}) AND DMNED_CODE_MAQUETTE LIKE 'FACT%'")).Count > 0;
         await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = 'rejeu', DateModif = GETDATE() WHERE Code = 'SURV_NO_FACT_BY_TYPE_DEC'", ("@v", avecFacture ? "0" : "1"));
+        if (reeditee)
+            foreach (var (_, _, decision) in paires)
+            {
+                var signee = (await LireAsync(v2, "SELECT DATEDIFF(day, @jour, DCJDC_DATE) AS e, DCJDC_NUM_REPERTOIRE AS m FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j", ("@jour", jour), ("@j", decision))).Single();
+                await ExecuterSqlAsync(v3, "UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_DATE = DATEADD(day, @e, CONVERT(date, GETDATE())), DCJDC_NUM_REPERTOIRE = @m WHERE DCJDC_ID_DCJDC = @j", ("@e", signee["e"]), ("@m", signee["m"]), ("@j", decision));
+            }
         // CE QUE L'AGENT A SAISI : la date d'une ligne, si ce n'est pas la date prevue ; les destinataires institutionnels qu'il a retires.
         var saisies = new Dictionary<string, string>();
-        foreach (var (_, _, decision) in paires)
+        foreach (var (_, _, decision) in reeditee ? [] : paires)
         {
             var j = (await LireAsync(v2, "SELECT DCJDC_DATE, DCJDC_DATE_PREVUE FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j", ("@j", decision))).Single();
             var rendue = ((DateTime)j["DCJDC_DATE"]!).Date;
@@ -178,7 +195,7 @@ internal static partial class RejouerFormalite
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
         var ids = paires.Select(p => p.Decision.ToString(CultureInfo.InvariantCulture)).Distinct().ToArray();
-        Task<HttpResponseMessage> Signer() => http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_ORDOSIGN"), new GesteEcran(TypeGeste.Agir, ids, saisies) { Nom = "Signer la sélection" },
+        Task<HttpResponseMessage> Signer() => http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_ORDOSIGN"), new GesteEcran(TypeGeste.Agir, ids, saisies) { Nom = reeditee ? "Rééditer la sélection" : "Signer la sélection" },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
         var reponse = await Signer();
         var texte = System.Text.RegularExpressions.Regex.Unescape(await reponse.Content.ReadAsStringAsync());
@@ -195,8 +212,6 @@ internal static partial class RejouerFormalite
         var neuves = await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'ORDOSIGN' ORDER BY DMND_ID_DMND", ("@n", borne["d"]));
         if (!reponse.IsSuccessStatusCode || neuves.Count == 0) { sortie.WriteLine($"  ORDOSIGN {idDemande} : REFUSEE par la V3"); return 1; }
 
-        await using var rigDev = new SqlConnection(Source);
-        await rigDev.OpenAsync();
         var ecarts = 0;
         if (mere)
         {
@@ -220,7 +235,7 @@ internal static partial class RejouerFormalite
             var (minuteV2, minuteV3) = (T(avant, "DCJDC_NUM_REPERTOIRE"), T(apres, "DCJDC_NUM_REPERTOIRE"));
             // La minute porte l'annee et le quantieme de la date de decision (AAQQQ) : chacune, ceux de la sienne.
             bool DeSaDate(string minute, object? date) => minute.Length != 10 || minute[..5] == $"{(DateTime)date!:yy}{((DateTime)date).DayOfYear:000}";
-            if (DeSaDate(minuteV2, avant["DCJDC_DATE"]) != DeSaDate(minuteV3, apres["DCJDC_DATE"])) { ecarts++; sortie.WriteLine($"  ECART DECISION_JUDICIAIRE.DCJDC_NUM_REPERTOIRE : V2 « {minuteV2} » du {avant["DCJDC_DATE"]:dd/MM/yyyy}, V3 « {minuteV3} » du {apres["DCJDC_DATE"]:dd/MM/yyyy}"); }
+            if (!reeditee && DeSaDate(minuteV2, avant["DCJDC_DATE"]) != DeSaDate(minuteV3, apres["DCJDC_DATE"])) { ecarts++; sortie.WriteLine($"  ECART DECISION_JUDICIAIRE.DCJDC_NUM_REPERTOIRE : V2 « {minuteV2} » du {avant["DCJDC_DATE"]:dd/MM/yyyy}, V3 « {minuteV3} » du {apres["DCJDC_DATE"]:dd/MM/yyyy}"); }
             if (minuteV2.Length != minuteV3.Length) { ecarts++; sortie.WriteLine($"  ECART DECISION_JUDICIAIRE.DCJDC_NUM_REPERTOIRE : V2 « {minuteV2} », V3 « {minuteV3} »"); }
             // Les evenements de la signature : ceux que ses courriers citent, et ceux du jour lies a eux.
             var evenementsV2 = await LireAsync(v2, """

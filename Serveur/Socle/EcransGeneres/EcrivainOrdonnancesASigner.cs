@@ -1060,7 +1060,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     ///     notification passe au coffre, sans impression, avec son code CFECP, la piece sans impression --, la nature du Tribunal digital, puis
     ///     la piece prend le destinataire, le coffre, le lot, le courriel et l'impression de la notification, recto verso ;
     ///   - la FACTURE reeditee (_AjouterFacture) : une seule, apres la premiere notification placee, son destinataire (et, hors compte de PC,
-    ///     son lot, son coffre et son courriel), sinon au document interne, en fin.
+    ///     son lot et son courriel), sinon au document interne, en fin.
     /// </summary>
     internal sealed class Intercalage(Intercalees x, TitreExecutoireV2.Titre? copieExecutoire)
     {
@@ -1117,13 +1117,15 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             return e;
         }
 
-        /// <summary>L'exemplaire greffe que le depot RCS induit ajoute (OPE_LISTE_ORDONNANCES.cs:2896-2901 : sans designation, liste
+        /// <summary>L'exemplaire greffe que le depot RCS induit ajoute (OPE_LISTE_ORDONNANCES.cs:2896-2901 : liste
         /// « Exemplaire greffe » de type INTERNE, recto verso) ; null sans piece.</summary>
         public EditionsEvenementV2.Edition? ExemplaireGreffe()
         {
             if (Piece(null) is not { } e) return null;
             e.Parametres["RECTO_VERSO"] = "1";
-            e.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = null;
+            // Le tableau des editions rend a ce destinataire « INTERNE » sans nom sa designation (EntiteXML.DOCUMENT_INTERNE ; RIG_DEV, 06/2025 a 03/2026 : les 182).
+            e.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne;
+            e.Colonnes["DMNED_TYPE_DESTINATAIRE"] = "INTERNE";
             return e;
         }
 
@@ -1205,8 +1207,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 {
                     e.Lot = notif.Lot;
                     e.Colonnes["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = notif.Colonnes.GetValueOrDefault("DMNED_TRIBUNAL_DIGITAL_NATURE_DOC");
-                    e.Coffre = notif.Coffre;
-                    e.Colonnes["DMNED_CODE_CFECP"] = notif.Colonnes.GetValueOrDefault("DMNED_CODE_CFECP");
+                    // Jamais au coffre-fort : RIG v2 y copie le coffre de la notification (:3831-3832), mais son tableau des editions ne le garde pas sur une
+                    // facture (RIG_DEV, 09/2025 a 03/2026 : 512 des 516 factures d'un courrier depose n'y sont pas ; DEMAT_CFEC_DMNED).
                     e.Courriels = notif.Courriels;
                 }
             }
