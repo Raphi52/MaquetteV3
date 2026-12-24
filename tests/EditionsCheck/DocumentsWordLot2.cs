@@ -89,9 +89,9 @@ internal static partial class Programme
                 foreach (dynamic i in recit.InlineShapes)
                     images.Add($"{Math.Round((double)i.Width)}×{Math.Round((double)i.Height)} pt");
             foreach (dynamic forme in d.Shapes) images.Add($"flottante {Math.Round((double)forme.Width)}×{Math.Round((double)forme.Height)} pt");
-            // Une hauteur lue pendant que Word finit sa mise en page est fausse (3801_01FRAISETAT, 4448317 : trois lectures, trois valeurs) : deux lectures de suite identiques.
+            // Une hauteur lue pendant que Word finit sa mise en page est fausse (3801_01FRAISETAT, 4448317 : trois lectures, trois valeurs) : deux lectures de suite identiques, quand un ecart est a confirmer (avec le PDF).
             List<(int, double, string)> lignes = Paragraphes(d);
-            for (var essai = 0; essai < 5; essai++)
+            for (var essai = 0; pdf is not null && essai < 5; essai++)
             {
                 d.Repaginate();
                 List<(int, double, string)> encore = Paragraphes(d);
@@ -145,6 +145,8 @@ internal static partial class Programme
     /// <summary>Les ecarts de mise en page entre le document Word de RIG v2 et celui de la V3 ; les deux PDF dans <paramref name="dossier"/>, pour les regarder cote a cote.</summary>
     private static List<string> EcartsDeMiseEnPage(LecteurWord word, byte[] docV2, byte[] docV3, string dossier, string nom)
     {
+        // Une lecture simple suffit quand tout est egal ; un ecart se confirme par la lecture stable, et se garde en PDF.
+        if (word.Lire(docV2, ".doc", null) is { } a && word.Lire(docV3, ".docx", null) is { } b && a.Ecarts(b).Count == 0) return [];
         Directory.CreateDirectory(dossier);
         var (v2, v3) = (word.Lire(docV2, ".doc", Path.Combine(dossier, $"{nom}-v2.pdf")), word.Lire(docV3, ".docx", Path.Combine(dossier, $"{nom}-v3.pdf")));
         return v2 is null || v3 is null ? ["Word ne lit pas l'un des deux documents"] : v2.Ecarts(v3);
