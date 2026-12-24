@@ -48,8 +48,29 @@ int Fin()
 // tests.ps1 lance sans arguments. Sur un poste sans copie autorisée, limiter explicitement
 // le passage aux sections entièrement synthétiques, sans changer les contrôles du banc complet.
 var synthetique = args.Length == 0 && Environment.GetEnvironmentVariable("RIGV3_ECHANGES_SYNTHETIQUES") == "1";
+// « --liasses [n] » : n liasses de l'INPI de chaque type, tirées au sort dans RIG_DEV (lot 15 du plan-9ec7f16d, InpiLiasses.cs).
+if (args is ["--liasses", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+// « --actes [n] » : les actes deposes a l'INPI, n tires au sort (lot 15, DematActes.cs).
+if (args is ["--actes", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, actes: args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+// « --connecteur » : l'API de l'INPI contre une doublure locale (lot 15, InpiConnecteur.cs).
+// « --reponses [n] » : validations, refus et réclamations à l'INPI, n vraies de chaque sorte (lot 15, InpiReponses.cs).
+if (args is ["--reponses", ..]) { await BancDemat.ReponsesAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
+if (args is ["--notifications"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true); return Fin(); }
+if (args is ["--mandataires"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true); return Fin(); }
+if (args is ["--inpi-retours"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true); return Fin(); }
+if (args is ["--demat"]) { await BancDemat.JouerAsync(racine, Exiger); return Fin(); }
 if (args is ["--formalites"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (!synthetique && args.Length == 0) await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger);
+// Le reste du lot 15, avec ses seuls jeux fabriqués tant que RIGV3_FORMALITES_REFERENCE n'est pas posé : une commande chacun pour les vrais cas.
+if (!synthetique && args.Length == 0)
+{
+    await BancDemat.ConnecteurAsync(racine, Exiger);
+    await BancDemat.ReponsesAsync(racine, Exiger, 20);
+    await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true);
+    await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true);
+    await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true);
+}
 if (synthetique) Console.WriteLine("Sélection synthétique uniquement : Banque de France, migration BODACC et retours LRAR.");
 if (args is ["--bodacc-migration"]) { await BancBodacc.MigrationAsync(racine, sourcesV2, Exiger); return Fin(); }
 // « --bodacc » : la seule section BODACC (lot 6 du plan-e9308773, Bodacc.cs), pour la rejouer sans les autres.
@@ -339,11 +360,13 @@ Exiger(sansDossier is InvalidOperationException e1 && e1.Message.Contains(EnvoiA
     "reglages : actif sans dossier de sortie = refus au demarrage ; jumeaux : sans reglage, aucun greffe n'est actif (rien ne part) ; « * » les active tous");
 
 // Aucun appel reseau dans l'echange : la V3 ecrit en base et dans un dossier, la V2 temoin n'envoie rien (CFT : etape suivante).
+// Une seule porte vers l'exterieur, demandee par le lot 15 du plan-9ec7f16d : l'API de l'INPI (InpiConnecteur.cs), fermee par defaut. Sa section (ConnecteurAsync) exige zero appel
+// sans reglage. Tout autre fichier qui en ouvrirait une rougit ici.
 var reseau = new Regex(@"\b(HttpClient|WebRequest|WebClient|SmtpClient|TcpClient|Socket|FtpWebRequest|Process\.Start)\b");
 var fautifs = Directory.GetFiles(Path.Combine(racine, "Serveur", "Socle", "Echanges"), "*.cs")
     .Concat(Directory.GetFiles(dossierTemoin, "*.cs")).Append(sourceV2)
-    .Where(f => reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
-Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
+    .Where(f => Path.GetFileName(f) != "InpiConnecteur.cs" && reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
+Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges hors du connecteur de l'INPI, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
 
 if (!synthetique) await BancDemat.JouerAsync(racine, Exiger);   // lot 8 du plan-e9308773 : depots dematerialises (Demat.cs)
 

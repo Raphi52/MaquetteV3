@@ -184,7 +184,7 @@ public static partial class TransmissionsInfogreffe
                     WHERE Id = @id AND ISNULL(EtatInfogreffe, '') NOT IN ('1', '4', '9');
                     """, ct, ("@m", FluxEntrants.Couper(texte, LongueurMotif)), ("@le", date), ("@id", envoye.RigId));
             else if (judiciaire is { } t && await r.GreffeAsync($"""
-                         UPDATE v2.{t.Table} SET {t.Prefixe}_ETAT_DEMAT_GEID = '9', {t.Prefixe}_MOTIF_REJET_DEMAT_CT = @m, {t.Prefixe}_DATE_RECEPTION_DEMAT_CT = @le WHERE {t.Cle} = @id;
+                         UPDATE {t.Table} SET {t.Prefixe}_ETAT_DEMAT_GEID = '9', {t.Prefixe}_MOTIF_REJET_DEMAT_CT = @m, {t.Prefixe}_DATE_RECEPTION_DEMAT_CT = @le WHERE {t.Cle} = @id;
                          """, ct, ("@m", texte), ("@le", r.Le), ("@id", envoye.RigId)) == 0)
                 await r.CommunAsync("UPDATE edi.FluxSortant SET Etat = @e, Erreur = @m WHERE Id = @id;", ct, ("@e", EtatFluxAnnule), ("@id", flux),
                     ("@m", $"Erreur CT : impossible de trouver la pièce {envoye.RigId?.ToString(C)} ressortie en erreur ({texte})"));
@@ -194,7 +194,7 @@ public static partial class TransmissionsInfogreffe
             await r.GreffeAsync($"UPDATE rcs.ActeDepose SET EtatInfogreffe = '{EtatsGeide.ValideCompteRendu}', CompteRenduInfogreffeLe = @le WHERE Id IN ({Liste}) AND ISNULL(EtatInfogreffe, '') NOT IN ('1', '4', '9');", ct,
                 ("@ids", valides), ("@le", date));
         else if (judiciaire is { } t)
-            await r.GreffeAsync($"UPDATE v2.{t.Table} SET {t.Prefixe}_ETAT_DEMAT_GEID = '4', {t.Prefixe}_DATE_RECEPTION_DEMAT_CT = @le WHERE {t.Cle} IN ({Liste});", ct, ("@ids", valides), ("@le", r.Le));
+            await r.GreffeAsync($"UPDATE {t.Table} SET {t.Prefixe}_ETAT_DEMAT_GEID = '4', {t.Prefixe}_DATE_RECEPTION_DEMAT_CT = @le WHERE {t.Cle} IN ({Liste});", ct, ("@ids", valides), ("@le", r.Le));
         return 0;
     }
 
@@ -207,7 +207,7 @@ public static partial class TransmissionsInfogreffe
     /// <summary>Les pieces et les decisions gardent leur etat dans deux tables aux colonnes jumelles.</summary>
     private static (string Table, string Prefixe, string Cle)? Judiciaire(string edi) => edi switch
     {
-        CodeJudiciaire => ("VIDIGED_INDEX", "VGIDX", "VGIDX_ID_VGIDX"), CodeDecision => ("DEMAT_GEIDE_DDE_EDITION", "GEIDEDE", "GEIDEDE_ID_GEIDEDE"), _ => null,
+        CodeJudiciaire => ("v2.VIDIGED_INDEX", "VGIDX", "VGIDX_ID_VGIDX"), CodeDecision => ("v2.DEMAT_GEIDE_DDE_EDITION", "GEIDEDE", "GEIDEDE_ID_GEIDEDE"), _ => null,
     };
 
     // ------------------------------------------------------------------------------------------------ les reponses piece par piece
@@ -260,7 +260,7 @@ public static partial class TransmissionsInfogreffe
         if (Judiciaire(edi) is not { } t) return (code, $"L'envoi {envoye.ToString(C)} ({edi}) n'attend pas ce type de réponse");
         var accepte = code == "OK";
         var touches = await r.GreffeAsync($"""
-            UPDATE v2.{t.Table} SET {t.Prefixe}_ETAT_DEMAT_GEID_RECEN = @e, {t.Prefixe}_MOTIF_REJET_DEMAT_RECEN = @m, {t.Prefixe}_DATE_RECEPTION_DEMAT_RECEN = @le WHERE {t.Cle} = @id;
+            UPDATE {t.Table} SET {t.Prefixe}_ETAT_DEMAT_GEID_RECEN = @e, {t.Prefixe}_MOTIF_REJET_DEMAT_RECEN = @m, {t.Prefixe}_DATE_RECEPTION_DEMAT_RECEN = @le WHERE {t.Cle} = @id;
             """, ct, ("@e", accepte ? EtatsGeide.Valide : EtatsGeide.Rejete), ("@m", accepte ? null : motif), ("@le", r.Le), ("@id", ligne));
         var reference = touches > 0 ? code : $"{(accepte ? "RC OK : " : "Erreur RC : ")}Impossible de trouver la pièce {ligne.ToString(C)}, supprimée depuis son envoi.";
         if (!accepte || touches == 0)
@@ -348,7 +348,7 @@ public static partial class TransmissionsInfogreffe
             await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
             // Deux passages en meme temps : le second attend cette ligne, la trouve prise et ne fait rien.
             if (await ExecuterAsync(commune, tx, "UPDATE edi.FichierEntrant SET AccuseEnvoyeLe = @le WHERE Id = @id AND IdAccuseEnvoye IS NULL;", ct, ("@le", le), ("@id", recu.Id)) == 0) continue;
-            fichiers.Add(await DeposerAsync(commune, tx, ouvrirCommune, greffe, codes, type, "xml", octets, Valider(octets, schemas, SchemaAccuse), [], dossierSortie, le, ct,
+            fichiers.Add(await DeposerAsync(commune, tx, ouvrirCommune, greffe, codes, type, "xml", _ => (octets, Valider(octets, schemas, SchemaAccuse)), [], dossierSortie, le, ct,
                 id => ExecuterAsync(commune, tx, "UPDATE edi.FichierEntrant SET IdAccuseEnvoye = @a WHERE Id = @id;", ct, ("@a", id), ("@id", recu.Id))));
         }
         return fichiers;

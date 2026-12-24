@@ -138,9 +138,12 @@ public static class GreffeEditions
     }
 
     /// <summary>Un reglage du greffe : soc.Reglage (la reprise de PARAMETRAGE) ; null s'il n'existe pas.</summary>
-    public static async Task<string?> ReglageAsync(SqlConnection cn, string code, CancellationToken ct)
+    public static Task<string?> ReglageAsync(SqlConnection cn, string code, CancellationToken ct) => ReglageAsync(cn, code, null, ct);
+
+    /// <summary>Le meme, dans la transaction <paramref name="tx"/> d'un geste.</summary>
+    public static async Task<string?> ReglageAsync(SqlConnection cn, string code, SqlTransaction? tx, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = @c", cn);
+        await using var cmd = new SqlCommand("SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = @c", cn, tx);
         cmd.Parameters.AddWithValue("@c", code);
         return await cmd.ExecuteScalarAsync(ct) is { } v and not DBNull ? Convert.ToString(v)?.Trim() : null;
     }
