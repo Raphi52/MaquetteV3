@@ -58,7 +58,7 @@ return echecs.Count == 0 ? 0 : 1;
 
 internal static class Banc
 {
-    private const string Greffe = "9386", Agent = "banc.ged", Lecteur = "banc.ged.lecteur";
+    private const string Greffe = "9386", Agent = "banc.ged", Lecteur = "banc.ged.lecteur", Judiciaire = "banc.ged.judiciaire";
     private const int Pc = 3970101, PcJointe = 3970102, PcAutre = 3970103, Prevention = 3970401, Dossier = 3970501, Entreprise = 3970601;
     private const int Instance = 3970201, InstanceJointe = 3970202, InstanceAutre = 3970203;
     private const int Decision = 3970301, DecisionJointe = 3970302, DecisionAutre = 3970303;
@@ -136,19 +136,21 @@ internal static class Banc
         await Migrateur.AppliquerAsync(greffe.Connexion, Path.Combine(racine, "Base", "migrations"));
         await Executer(greffe.Connexion, """
             INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES (@g, 'GED', N'GED');
-            INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC_GED', 'Banc de la GED'), ('BANC_GED_LECTURE', 'Banc : sans fonction de la GED');
+            INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC_GED', 'Banc de la GED'), ('BANC_GED_LECTURE', 'Banc : sans fonction de la GED'),
+                ('BANC_GED_JUD', 'Banc : la GED judiciaire seule');
             INSERT INTO soc.Compte (CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
             SELECT v.Compte, 'BANC', v.Prenom, v.Abrege, 'M.', @g, s.Id, 0
-            FROM (VALUES (@a, 'Ged', 'BGED'), (@l, 'Lecteur', 'BGLE')) v (Compte, Prenom, Abrege) CROSS JOIN soc.Service s;
-            INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, CASE WHEN CompteWindows = @a THEN 'BANC_GED' ELSE 'BANC_GED_LECTURE' END FROM soc.Compte;
+            FROM (VALUES (@a, 'Ged', 'BGED'), (@l, 'Lecteur', 'BGLE'), (@j, 'Judiciaire', 'BGJU')) v (Compte, Prenom, Abrege) CROSS JOIN soc.Service s;
+            INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, CASE CompteWindows WHEN @a THEN 'BANC_GED' WHEN @j THEN 'BANC_GED_JUD' ELSE 'BANC_GED_LECTURE' END FROM soc.Compte;
             INSERT INTO soc.Fonction (Code, Libelle, TypeV2)
             SELECT v.Code, v.Libelle, 'DLL' FROM (VALUES ('POOL_EDIT', 'Pool d''édition lot 2'), ('GEDMOD', 'Modifier un document GED'),
                 ('GED_LIER_DJ', 'Lier un document à une décision'), ('GEDJUD_EDITION', 'Envoyer des documents GED'),
-                ('PROC_CONTROLE_VIDIGED', 'Contrôle VidiGED')) v (Code, Libelle)
+                ('PROC_CONTROLE_VIDIGED', 'Contrôle VidiGED'), ('GEDJUD', 'GED judiciaire')) v (Code, Libelle)
             WHERE NOT EXISTS (SELECT 1 FROM soc.Fonction f WHERE f.Code = v.Code);
             INSERT INTO soc.RoleFonction (Role, Fonction)
-            SELECT 'BANC_GED', v.Code FROM (VALUES ('POOL_EDIT'), ('GEDMOD'), ('GED_LIER_DJ'), ('GEDJUD_EDITION'), ('PROC_CONTROLE_VIDIGED')) v (Code);
-            """, ("@g", Greffe), ("@a", Agent), ("@l", Lecteur));
+            SELECT 'BANC_GED', v.Code FROM (VALUES ('POOL_EDIT'), ('GEDMOD'), ('GED_LIER_DJ'), ('GEDJUD_EDITION'), ('PROC_CONTROLE_VIDIGED')) v (Code)
+            UNION ALL SELECT 'BANC_GED_JUD', 'GEDJUD';
+            """, ("@g", Greffe), ("@a", Agent), ("@l", Lecteur), ("@j", Judiciaire));
         var serveurBancs = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
         await Executer(commune.Connexion,
             "INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe) " +
@@ -449,6 +451,7 @@ internal static class Banc
 
         await using var app = await ServeurAsync(b, depot, liens);
         using var http = Client(app, Agent);
+        using var judiciaire = Client(app, Judiciaire);
         using var lecteur = Client(app, Lecteur);
         var client = Pont(app, Agent);
 
@@ -560,6 +563,16 @@ internal static class Banc
             $"SED-009 CA05 : sans la fonction GEDMOD, ranger un document reçu rend 403, rien n'est écrit ({(int)sansDeposer.Statut})");
         exiger(sansLier.Statut == HttpStatusCode.Forbidden && sansDiffuser.Statut == HttpStatusCode.Forbidden && await EtatAsync(b) == etatDroits,
             $"SED-010 CA05 : sans GED_LIER_DJ ni GEDJUD_EDITION, lier et diffuser rendent 403, rien n'est écrit ({(int)sansLier.Statut}, {(int)sansDiffuser.Statut})");
+        // RIG v2 ouvre ces trois fenetres depuis la GED judiciaire sans verifier de droit (OPE_RESULTAT_TREEVIEW.cs:921, OPE_RECHERCHE_DOC.cs:691,
+        // FORM_GED_EDITION.cs:17) : GEDJUD suffit. Chaque demande est mal remplie expres : 422 = le droit est accorde, rien n'est ecrit.
+        var judDeposer = await Poster(judiciaire, RoutesGed.Deposer, new DepotDocumentGed(EntitesGed.Instance, Instance, "vide.pdf", []));
+        var judLier = await Poster(judiciaire, RoutesGed.Lier, new LiensDocumentGed(doc1, [3979999]));
+        var judDiffuser = await Poster(judiciaire, RoutesGed.Diffuser, new DiffusionGed([doc1], [], "Objet", "", "GEDJUD"));
+        var judRcs = await Poster(judiciaire, RoutesGed.Deposer, new DepotDocumentGed(EntitesGed.DossierRcs, Dossier, "vide.pdf", []));
+        exiger(judDeposer.Statut == HttpStatusCode.UnprocessableEntity && judLier.Statut == HttpStatusCode.UnprocessableEntity
+               && judDiffuser.Statut == HttpStatusCode.UnprocessableEntity && judRcs.Statut == HttpStatusCode.Forbidden && await EtatAsync(b) == etatDroits,
+            $"SED-010 CA05 : la GED judiciaire (GEDJUD) suffit pour insérer un document, lier et diffuser, pas pour un dossier RCS "
+            + $"({(int)judDeposer.Statut}, {(int)judLier.Statut}, {(int)judDiffuser.Statut}, RCS {(int)judRcs.Statut})");
         exiger(sansControler.Statut == HttpStatusCode.Forbidden && sansReprendre.Statut == HttpStatusCode.Forbidden && sansLireControle == HttpStatusCode.Forbidden
                && await EtatAsync(b) == etatDroits,
             $"SED-011 CA04 : sans PROC_CONTROLE_VIDIGED, contrôler, reprendre et lire le contrôle rendent 403 ({(int)sansControler.Statut}, {(int)sansReprendre.Statut}, {(int)sansLireControle})");

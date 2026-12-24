@@ -24,10 +24,11 @@ public sealed record ReglagesKbis(string VersionSchema = "V2024.03", string Sche
 // POURQUOI PAS ComposeurExtraitKbis (EcransMain) : lui sert l'extrait IMPRIME. Il laisse de cote ce que la feuille ne dit pas (depots, bilans, historique, beneficiaires, SIRET, NAF, dirigeants
 // supprimes) et ne lit pas une adresse occultee. Celui-ci dit tout, dans l'ordre et sous la forme exacte que le schema controle. Ils partagent les noms de communes.
 //
-// CE QUI N'EST PAS REPRIS : la recherche de l'EUID chez Infogreffe (appel exterieur) ; il est calcule, comme RIG v2 le fait quand Infogreffe ne connait pas la societe.
-// Banc : tests\EchangesCheck\Infogreffe.cs, face aux Kbis XML que RIG v2 garde dans KBIS_XML.
+// CE QUI N'EST PAS REPRIS : la recherche de l'EUID chez Infogreffe (appel exterieur, RIG v2 depuis 07/2026, DossierRCS.ObtenirEuidSiegeFR). Celui du dossier est garde ; a defaut il est calcule, comme
+// RIG v2 pour une societe neuve. Sur les 9 975 EUID gardes dans RIG_DEV (lus le 24/12/2026), 9 930 sont ceux du calcul ; les 45 autres sont ceux de societes deja connues d'un autre greffe.
+// Banc : tests\EchangesCheck\InfogreffeKbis.cs, face aux Kbis XML que RIG v2 garde dans KBIS_XML.
 // ============================================================
-internal sealed class ComposeurKbisXml
+internal sealed partial class ComposeurKbisXml
 {
     private readonly DossierKbis t;
     private readonly ListesKbis l;
@@ -56,7 +57,7 @@ internal sealed class ComposeurKbisXml
     public static string TexteDeBase(XElement dossier)
     {
         var texte = new StringBuilder();
-        using (var x = XmlWriter.Create(texte, new XmlWriterSettings { Indent = true, NewLineChars = "\r\n", OmitXmlDeclaration = true })) dossier.WriteTo(x);
+        using (var x = XmlWriter.Create(texte, new XmlWriterSettings { Indent = true, NewLineChars = "\r\n", NewLineHandling = NewLineHandling.None, OmitXmlDeclaration = true })) dossier.WriteTo(x);
         return "<?xml version=\"1.0\"?>\r\n<Dossier xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:infogreffe=\"" + Espace + "\">" + texte.ToString()["<Dossier>".Length..];
     }
 
@@ -66,7 +67,7 @@ internal sealed class ComposeurKbisXml
 
     private static XElement X(string nom, params object?[] contenu) => new(nom, contenu.Where(c => c is not null));
     /// <summary>Un texte, meme vide ; null : pas d'element.</summary>
-    private static XElement? T(string nom, string? texte) => texte is null ? null : new XElement(nom, texte);
+    private static XElement? T(string nom, string? texte) => texte is null ? null : texte.Length == 0 ? new XElement(nom) : new XElement(nom, texte);
     private static XElement J(string nom, DateTime jour) => new(nom, jour.ToString("yyyy-MM-dd", C));
     private static XElement? J(string nom, DateTime? jour) => jour is { } j ? J(nom, j) : null;
     private static XElement B(string nom, bool valeur) => new(nom, valeur ? "true" : "false");
@@ -86,10 +87,10 @@ internal sealed class ComposeurKbisXml
     private XElement? Naf(LigneKbis? activite) => activite is null || (l["Naf", activite.T("Naf")] ?? l["Ape", activite.T("Ape")]) is not { } c ? null : X("NAF", T("Code", Gauche(c.Infogreffe, 5) ?? ""), T("Libelle", Gauche(c.Libelle, 200) ?? ""));
     private static string? Siren(string siren) => siren.Length == 9 && int.TryParse(siren, out _) ? siren : null;
 
-    /// <summary>Numero.GetNumero : le millesime, la lettre et le chrono sur cinq chiffres ; null si ce n'en est pas un.</summary>
-    private static XElement? Numero(string nom, string numero)
+    /// <summary>Numero.GetNumero : le millesime, la lettre et le chrono sur cinq chiffres ; null si ce n'en est pas un, ou si c'est celui d'un non-inscrit la ou on ne l'attend pas.</summary>
+    private static XElement? Numero(string nom, string numero, bool nonInscrit = false)
     {
-        if (Regex.Match(numero.ToUpperInvariant(), "^([0-9]{2,4})([A-Z]+)([0-9]{1,5})$") is not { Success: true } m || m.Groups[2].Value == "NI") return null;
+        if (Regex.Match(numero.ToUpperInvariant(), "^([0-9]{2,4})([A-Z]+)([0-9]{1,5})$") is not { Success: true } m || (m.Groups[2].Value == "NI") != nonInscrit) return null;
         var an = m.Groups[1].Value.Length == 4 ? m.Groups[1].Value : (int.Parse(m.Groups[1].Value, C) > 50 ? "19" : "20") + m.Groups[1].Value;
         return int.Parse(an, C) < 1953 ? null : X(nom, T("Millesime", an), T("Statut", m.Groups[2].Value), T("Chrono", m.Groups[3].Value.PadLeft(5, '0')));
     }
@@ -237,7 +238,7 @@ internal sealed class ComposeurKbisXml
         var (lieu, cloture) = (a.T("LieuRegistre"), a.T("Cloture"));
         return X("DeclarationAffectationPatrimoine", T("Identifiant", (a.N("Numero") ?? -1).ToString(C)), T("OrdreAffichage", Ordre(a.N("Ordre"))), T("Denomination", a.Plein("Denomination")), T("Objet", a.Plein("Objet")),
             T("DateCloture", JourMois(cloture)), T("TypeRegistreDepot", l["Registre", a.T("Registre")]?.Infogreffe ?? ""),
-            lieu.Length == 4 ? Code("GreffeDepot", l["Greffe", lieu]) : lieu.Length == 5 ? Code("RegistreDepot", l["Partenaire", lieu]) : null, T("NumeroDepotOld", a.T("NumeroDepot") is { Length: > 6 } n ? n.Substring(6, Math.Min(6, n.Length - 6)) : null),
+            lieu.Length == 4 ? Code("GreffeDepot", l["Greffe", lieu]) : lieu.Length == 5 ? Code("RegistreDepot", ChambresMetiers.Du(lieu)) : null, T("NumeroDepotOld", a.T("NumeroDepot") is { Length: > 6 } n ? n.Substring(6, Math.Min(6, n.Length - 6)) : null),
             T("NumeroDepot", a.Plein("NumeroDepot")), J("DateDepot", a.D("DateDepot")), a.T("Opposabilite").Length > 0 ? B("Opposabilite", a.B("Opposabilite")) : null, J("DateRenoncement", a.D("Renoncement")),
             Adresse("AdresseActivite", Lieu(a), true));
     }

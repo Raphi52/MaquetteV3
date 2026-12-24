@@ -69,12 +69,26 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<EchangeCasierJudiciaire>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeCasierJudiciaire>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeCasierJudiciaire>());
+        // La recuperation des depots sur l'API de l'INPI et leur accuse (lot 15 du plan-9ec7f16d, InpiConnecteur.cs) : eteinte par defaut.
+        services.AddSingleton<RecuperationInpi>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<RecuperationInpi>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<RecuperationInpi>());
+        // Nos notifications aux autres greffes et nos reponses, preparees sans envoi (lot 15 du plan-9ec7f16d, NotificationsEmises.cs) : eteint par defaut.
+        services.AddSingleton<NotificationsEmises>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<NotificationsEmises>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<NotificationsEmises>());
+        // Les retours de l'INPI a nos depots transmis (lot 15 du plan-9ec7f16d, InpiRetours.cs) : eteint par defaut.
+        services.AddSingleton<InpiRetours>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<InpiRetours>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<InpiRetours>());
         // Lot 14 du plan-9ec7f16d : la Banque de France judiciaire et ses correctifs, les retours BODACC, les mentions d'office, le transport.
         Planifier<EnvoiAvisJudiciairesBanqueDeFrance>(services);
         Planifier<CorrectionsAvisBanqueDeFrance>(services);
         Planifier<ReceptionRetoursBodacc>(services);
         Planifier<MentionsOfficeAutomatiques>(services);
         Planifier<EnvoiParTransport>(services);
+        // Lot 15 du plan-9ec7f16d : validations, refus et réclamations à l'INPI, éteints par défaut (InpiReponses.cs).
+        Planifier<InpiReponses>(services);
         // Transport eteint : personne ne lit d'accuse, une annonce deposee attend sans etre confirmee (EnvoiAnnoncesBodacc).
         if (ReglagesTransport.Depuis(configuration).Actif) services.AddSingleton<ILecteurResultatsCft, LecteurAccusesTransport>();
     }

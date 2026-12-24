@@ -8,8 +8,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 
 /// <summary>
 /// LES ECHANGES AVEC INFOGREFFE, planifies comme les commandes web (InfogreffeCommandes.cs). Pour un greffe ACTIF : « recevoir » les retours de son dossier (ranges dans
-/// « Traités » ou « Rejetés »), « extraire » et « construire » les index a envoyer, « accuser » les fichiers recus. Les actes partent une fois par nuit, a partir de
-/// <see cref="CleHeure"/> (03:00, l'heure de RIG v2) ; les pieces judiciaires au fil de la journee.
+/// « Traités » ou « Rejetés »), « composer » les Kbis des dossiers changes, « extraire » et « construire » les index a envoyer, « accuser » les fichiers recus. Les actes partent une fois par nuit, a partir de
+/// <see cref="CleHeure"/> (03:00, l'heure de RIG v2) ; les pieces judiciaires au fil de la journee ; les Kbis le soir, a partir de <see cref="CleHeureKbis"/> (20:00).
 /// ETEINT PAR DEFAUT : <see cref="CleGreffes"/> vide, rien n'est lu ni ecrit. RIEN N'EST ENVOYE : les fichiers sont deposes dans Echanges:DossierSortie.
 /// </summary>
 public sealed class EchangesInfogreffe(CatalogueGreffes catalogue, BaseRig commune, JournalErreurs journal, ReglagesSupervision supervision, IConfiguration configuration, ILogger<EchangesInfogreffe> log,
@@ -19,7 +19,7 @@ public sealed class EchangesInfogreffe(CatalogueGreffes catalogue, BaseRig commu
 
     public const string NomTraitement = "echanges-infogreffe";
 
-    public const string ChargeRecevoir = "recevoir", ChargeAccuser = "accuser", PrefixeEnvoyer = "envoyer ";
+    public const string ChargeRecevoir = "recevoir", ChargeAccuser = "accuser", ChargeComposer = "composer kbis", PrefixeEnvoyer = "envoyer ";
 
     /// <summary>Les greffes dont la V3 echange avec Infogreffe : codes separes par des virgules, ou « * ». Vide : aucun.</summary>
     public const string CleGreffes = "Echanges:Infogreffe:TransmissionsGreffes";
@@ -29,10 +29,17 @@ public sealed class EchangesInfogreffe(CatalogueGreffes catalogue, BaseRig commu
 
     public const string CleSchemas = "Echanges:Infogreffe:Schemas", CleHeure = "Echanges:Infogreffe:HeureActes", SchemasParDefaut = @"\\ged2\Schema_RIG_XSD$";
 
+    /// <summary>Les Kbis XML : l'heure du soir, puis ce que RIG v2 garde dans PARAMETRAGE (KBISXML_VERSION_SCHEMA, KBISXML_SCHEMA_XSD). Vides : les valeurs de tous les greffes le 17/02/2026.</summary>
+    public const string CleHeureKbis = "Echanges:Infogreffe:HeureKbis", CleVersionKbis = "Echanges:Infogreffe:KbisVersionSchema", CleSchemaKbis = "Echanges:Infogreffe:KbisSchema";
+
     /// <summary>La nuit des actes finit a six heures : un serveur rallume dans la journee n'envoie pas l'index de la nuit passee en plein travail.</summary>
     private static readonly TimeSpan FinNuit = new(6, 0, 0);
 
-    private static readonly string[] Index = [TransmissionsInfogreffe.CodeRcs, TransmissionsInfogreffe.CodeJudiciaire, TransmissionsInfogreffe.CodeDecision];
+    private static readonly string[] Index = [TransmissionsInfogreffe.CodeRcs, TransmissionsInfogreffe.CodeJudiciaire, TransmissionsInfogreffe.CodeDecision,
+        TransmissionsInfogreffe.CodeKbis, TransmissionsInfogreffe.CodeNonInscrits];
+
+    /// <summary>Le jour ou les Kbis de chaque greffe ont ete composes : une fois par soir. Un serveur relance le refait, sans effet : un Kbis inchange n'en cree pas un second.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> composes = new(StringComparer.OrdinalIgnoreCase);
 
     public string Nom => NomTraitement;
 
@@ -58,12 +65,25 @@ public sealed class EchangesInfogreffe(CatalogueGreffes catalogue, BaseRig commu
         return !Directory.Exists(dossier) ? [] : [.. Directory.EnumerateFiles(dossier, $"C{codes.CodeClient}A{codes.CodeAbonne}*.xml", SearchOption.TopDirectoryOnly).Order(StringComparer.OrdinalIgnoreCase)];
     }
 
-    /// <summary>L'heure du greffe : les actes ne partent que la nuit.</summary>
-    private bool NuitDesActes(FicheGreffe greffe, DateTime maintenantUtc)
+    private static DateTime HeureDuGreffe(FicheGreffe greffe, DateTime maintenantUtc)
+        => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(maintenantUtc, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById(greffe.Fuseau ?? "Romance Standard Time"));
+
+    private bool EstPassee(string cle, int defaut, TimeSpan heure)
+        => heure >= (string.IsNullOrWhiteSpace(configuration[cle]) ? new TimeSpan(defaut, 0, 0) : TimeSpan.ParseExact(configuration[cle]!.Trim(), @"h\:mm", CultureInfo.InvariantCulture));
+
+    /// <summary>A l'heure du greffe : les actes la nuit, les Kbis le soir, les pieces judiciaires a toute heure.</summary>
+    private bool EstLHeure(string edi, TimeSpan heure) => edi switch
     {
-        var debut = string.IsNullOrWhiteSpace(configuration[CleHeure]) ? new TimeSpan(3, 0, 0) : TimeSpan.ParseExact(configuration[CleHeure]!.Trim(), @"h\:mm", CultureInfo.InvariantCulture);
-        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(maintenantUtc, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById(greffe.Fuseau ?? "Romance Standard Time")).TimeOfDay;
-        return local >= debut && local < FinNuit;
+        TransmissionsInfogreffe.CodeRcs => heure < FinNuit && EstPassee(CleHeure, 3, heure),
+        TransmissionsInfogreffe.CodeKbis or TransmissionsInfogreffe.CodeNonInscrits => EstPassee(CleHeureKbis, 20, heure),
+        _ => true,
+    };
+
+    private ReglagesKbis Kbis()
+    {
+        var defaut = new ReglagesKbis();
+        string Ou(string cle, string valeur) => string.IsNullOrWhiteSpace(configuration[cle]) ? valeur : configuration[cle]!.Trim();
+        return defaut with { VersionSchema = Ou(CleVersionKbis, defaut.VersionSchema), Schema = Ou(CleSchemaKbis, defaut.Schema) };
     }
 
     public async Task<IReadOnlyList<string>> ChargesDuesAsync(FicheGreffe greffe, DateTime maintenantUtc, CancellationToken ct)
@@ -73,9 +93,12 @@ public sealed class EchangesInfogreffe(CatalogueGreffes catalogue, BaseRig commu
         if (EnAttente(greffe.Code).Count > 0) charges.Add(ChargeRecevoir);
         await using var baseGreffe = await catalogue.OuvrirBaseV3Async(greffe.Code, ct);
         await using var cn = await commune.OuvrirAsync(ct);
+        var local = HeureDuGreffe(greffe, maintenantUtc);
+        if (EstLHeure(TransmissionsInfogreffe.CodeKbis, local.TimeOfDay) && composes.GetValueOrDefault(greffe.Code) != Maintenant().Date
+            && (await TransmissionsInfogreffe.KbisAComposerAsync(baseGreffe, Maintenant(), ct)).Count > 0) charges.Add(ChargeComposer);
         foreach (var edi in Index)
-            if ((edi != TransmissionsInfogreffe.CodeRcs || NuitDesActes(greffe, maintenantUtc))
-                && ((await TransmissionsInfogreffe.AExtraireAsync(baseGreffe, edi, Maintenant(), ct)).Count > 0 || (await FluxSortants.AReunirAsync(cn, null, edi, [greffe.Code], ct)).Count > 0))
+            if (EstLHeure(edi, local.TimeOfDay)
+                && ((await TransmissionsInfogreffe.AExtraireAsync(baseGreffe, edi, Maintenant(), ct, cn, greffe.Code)).Count > 0 || (await FluxSortants.AReunirAsync(cn, null, edi, [greffe.Code], ct)).Count > 0))
                 charges.Add(PrefixeEnvoyer + edi);
         if ((await TransmissionsInfogreffe.SansAccuseAsync(cn, Codes(greffe.Code), ct)).Count > 0) charges.Add(ChargeAccuser);
         return charges;
@@ -93,9 +116,16 @@ public sealed class EchangesInfogreffe(CatalogueGreffes catalogue, BaseRig commu
             var erreurs = new List<string>();
             if (element.Charge == ChargeRecevoir) erreurs.AddRange(await RecevoirAsync(cn, baseGreffe, greffe, codes, ct));
             else if (element.Charge == ChargeAccuser) Deposes(await TransmissionsInfogreffe.AccuserAsync(cn, commune.OuvrirAsync, greffe, codes, Schemas, sortie, Maintenant, ct));
+            else if (element.Charge == ChargeComposer)
+            {
+                var bilan = await TransmissionsInfogreffe.ComposerKbisAsync(baseGreffe, greffe, Kbis(), Schemas, Maintenant, ct);
+                composes[greffe] = Maintenant().Date;
+                log.LogInformation("Kbis, greffe {Greffe} : {Examines} dossiers examinés, {Nouveaux} Kbis nouveaux, {Inchanges} inchangés, {Invalides} refusés par le schéma", greffe, bilan.Examines, bilan.Nouveaux, bilan.Inchanges, bilan.Invalides);
+                erreurs.AddRange(bilan.Erreurs);
+            }
             else if (element.Charge is { } charge && Index.FirstOrDefault(e => charge == PrefixeEnvoyer + e) is { } edi)
             {
-                var bilan = await TransmissionsInfogreffe.ExtraireAsync(baseGreffe, cn, greffe, codes, edi, Schemas, Maintenant, ct);
+                var bilan = await TransmissionsInfogreffe.ExtraireAsync(baseGreffe, cn, greffe, codes, edi, Schemas, Maintenant, ct, Kbis());
                 log.LogInformation("Infogreffe, greffe {Greffe}, {Edi} : {Extraits} extraits sur {AExtraire}", greffe, edi, bilan.Extraits, bilan.AExtraire);
                 erreurs.AddRange(bilan.Erreurs);
                 Deposes(await TransmissionsInfogreffe.ConstruireAsync(cn, commune.OuvrirAsync, greffe, codes, edi, Schemas, sortie, Maintenant, ct));

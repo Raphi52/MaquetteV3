@@ -198,19 +198,26 @@ public static class FluxSortants
     /// <summary>
     /// Au jour J, la numerotation des fichiers continue celle de la base EDI de la V2 (FICSOR_ID_FICSOR : 13 405 718 dans
     /// EDI_GREFFE_2025 le 19/12/2026) : le prochain fichier porte <paramref name="dernierV2"/> + 1, jamais un numero deja envoye.
-    /// Sans effet si la V3 est deja plus loin.
+    /// Sans effet si la V3 est deja plus loin. <paramref name="dernierFluxV2"/> (FLUSOR_ID_FLUSOR) : de meme pour les flux ; Infogreffe reconnait chaque envoi a ce numero
+    /// (identifiantCentralisation, 181 853 856 le 17/02/2026) et refuserait, ou confondrait, un numero deja vu (lot 26 du plan-9ec7f16d).
     /// </summary>
-    public static async Task ReprendreNumerotationAsync(SqlConnection commune, int dernierV2, CancellationToken ct)
+    public static async Task ReprendreNumerotationAsync(SqlConnection commune, int dernierV2, CancellationToken ct, int dernierFluxV2 = 0)
+    {
+        await ReprendreAsync(commune, "edi.FichierSortant", dernierV2, ct);
+        await ReprendreAsync(commune, "edi.FluxSortant", dernierFluxV2, ct);
+    }
+
+    private static async Task ReprendreAsync(SqlConnection commune, string table, int dernierV2, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(dernierV2);
         // DBCC CHECKIDENT (RESEED, n) : le prochain identifiant est n + 1, sauf sur une table ou aucune ligne n'a jamais ete
         // ecrite (last_value NULL) : c'est alors n lui-meme (learn.microsoft.com, DBCC CHECKIDENT, « Remarks »).
-        await using var cmd = new SqlCommand("""
-            DECLARE @dernier bigint = CONVERT(bigint, (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID(N'edi.FichierSortant')));
-            IF ISNULL(@dernier, 0) < @v2 AND ISNULL((SELECT MAX(Id) FROM edi.FichierSortant), 0) < @v2
+        await using var cmd = new SqlCommand($"""
+            DECLARE @dernier bigint = CONVERT(bigint, (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID(N'{table}')));
+            IF ISNULL(@dernier, 0) < @v2 AND ISNULL((SELECT MAX(Id) FROM {table}), 0) < @v2
             BEGIN
                 DECLARE @graine int = CASE WHEN @dernier IS NULL THEN @v2 + 1 ELSE @v2 END;
-                DBCC CHECKIDENT ('edi.FichierSortant', RESEED, @graine) WITH NO_INFOMSGS;
+                DBCC CHECKIDENT ('{table}', RESEED, @graine) WITH NO_INFOMSGS;
             END
             """, commune);
         cmd.Parameters.Add(new SqlParameter("@v2", SqlDbType.Int) { Value = dernierV2 });

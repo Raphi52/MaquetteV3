@@ -17,6 +17,14 @@
     <Compile Include="../Communs/LiensDuJeu.cs" />
     <Compile Include="Demat.cs" />
     <Compile Include="InpiFormalites.cs" />
+    <Compile Include="InpiLiasses.cs" />
+    <Compile Include="DematActes.cs" />
+    <Compile Include="InpiConnecteur.cs" />
+    <Compile Include="Notifications.cs" />
+    <Compile Include="NotificationsEmises.cs" />
+    <Compile Include="DematMandataires.cs" />
+    <Compile Include="InpiRetours.cs" />
+    <Compile Include="InpiReponses.cs" />
     <Compile Include="OracleV2/ReceptionFormalites.cs" />
     <!-- Compiler les seuls blocs locaux du guichet unique avec le compilateur du SDK du banc. -->
     <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
@@ -26,6 +34,7 @@
     <Compile Include="LrarReel.cs" />
     <Compile Include="LrarGagi.cs" />
     <Compile Include="LrarCircuit.cs" />
+    <Compile Include="LrarModeles.cs" />
     <Compile Include="LrarEnvoi.cs" />
     <Compile Include="SchemaPlieuse.cs" />
     <Compile Include="Bodacc.cs" />
@@ -36,6 +45,7 @@
     <Compile Include="Inpi.cs" />
     <Compile Include="Infogreffe.cs" />
     <Compile Include="InfogreffeKbis.cs" />
+    <Compile Include="InfogreffeKbisEnvoi.cs" />
     <Compile Include="Judiciaire.cs" />
     <Compile Include="JudiciaireTribunal.cs" />
     <Compile Include="JudiciaireAnnonces.cs" />
