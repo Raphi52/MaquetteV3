@@ -259,6 +259,8 @@ contient: demande D2635101 du 20/10/2026 reprise
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM, '|', (SELECT COUNT(*) FROM v2.DEMANDE AS x WHERE x.DMND_ID_DSRCS = 2635001)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 2635101 => V|LOT35 SIGMA SAS (31/12/2025)|2
 controle: SELECT STRING_AGG(CONVERT(int, e.EstObjetDepot), ',') FROM rcs.EvenementRegistre AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_ACTRC = e.IdAction WHERE d.DMND_ID_DMND = 2635101 => 0
 controle: SELECT CONCAT(FACTU_LIGNE_ADRESSE_FACTURATION, '|', ISNULL(FACTU_SUITE_ADRESSE_FACTURATION, 'NULL'), '|', FACTU_LOCALITE_POSTALE_FACTURATION) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = 'D2635101' => 570A avenue des Comptes|NULL|GRENOBLE
+# Le XML de la facture en GED (D14 ; toutes les factures de RIG v2 depuis le 11/03/2026) ; avant : aucun.
+controle: SELECT CONCAT(g.GDRG_EXTENSION, '|', g.GDRG_REFERENCE) FROM v2.FACTURE AS f JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = f.FACTU_NUMERO_GED_DONNEES_XML WHERE f.FACTU_NUM_DEMANDE = 'D2635101' => xml|FACTURE.FACTU_NUMERO_GED_DONNEES_XML
 controle: SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', e.DMNED_READ_ONLY), ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = 2635101 AND e.DMNED_CODE_MAQUETTE LIKE 'FACT[_]%' => FACT_3_IMP:1
 controle: SELECT CONCAT(COUNT(*), '|', MAX(x.X_EXPRM_TYPE_ADRESSE), '|', MAX(x.X_EXPRM_CATEGORIE_CLIENT), '|', MAX(CASE WHEN x.X_EXPRM_ID_CLIEN = f.FACTU_ID_CLIEN THEN 'client de la facture' END)) FROM v2.EXPRIMER AS x JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = 'D2635101' WHERE x.X_EXPRM_ID_DMND = 2635101 => 1|P|DIVERS|client de la facture
 ---
@@ -352,3 +354,35 @@ valeur: Exercices › Date d'arrivée = 2026-11-04
 valeur: Exercices › Malgré les avertissements = oui
 resultat: fait
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(varchar(10), e.DateCloture, 103)) FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN rcs.Depot AS p ON p.Id = a.IdDepot JOIN rcs.Exercice AS e ON e.Id = p.IdExercice WHERE d.DMND_ID_DMND = 2635104 => V|28/02/2024
+---
+# 22. RECLAME SUR UN EXERCICE, DEPOSE SUR UN AUTRE (D17 ; 37 depots depuis juin 2025) : la reclamation sur l'exercice que le deposant a declare.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35005
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2024-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = INPMANQ
+resultat: fait
+---
+# 23. La reponse, deposee sur 2023 : la demande du flux est validee et sa reclamation recue. Avant : refuse, « L'exercice clos le 31/12/2023 n'est pas en réclamation ».
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35005
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2023-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Réclamation ou refus › Date de réception = 2026-11-10
+resultat: fait
+contient: exercice clos le 31/12/2023
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(varchar(10), MAX(t.EVATDT_DATE_RECEPTION), 103)) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS t ON t.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.DMND_ID_DMND = 2635106 GROUP BY d.DMND_ETAT_DEMANDE => V|10/11/2026
+---
+# 24. DES COMPTES CONSOLIDES annonces par le XML du flux (D16 ; 45 flux « CONSO » sur 47 sont des DCACO dans RIG_DEV). Avant : un depot social, « Dépôt des comptes annuels ».
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35006
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2024-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+resultat: fait
+contient: Dépôt des comptes consolidés
+controle: SELECT e.TypeEvenement FROM rcs.EvenementRegistre AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_ACTRC = e.IdAction WHERE d.DMND_ID_DMND = 2635107 => DCACO
