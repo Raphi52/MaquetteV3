@@ -1,0 +1,24 @@
+# « Corriger une inscription », accepté. Comparé à RIG v2 sur 22 vraies demandes : RigV3.Repetition rejouer-inscriptions.
+# 1. Chaque liste : un nom corrigé, un créancier ajouté, une mention ajoutée (registre et formalité), un commentaire retiré, une radiation posée. Sans facture, un récépissé.
+geste: Enregistrer
+ids: I1102003
+valeur: Inscription › Date de péremption = 2028-03-03
+valeur: Créance › Montant total = 3 333,50
+valeur: Créanciers › Créanciers = [{"id":"1102303","Civilité":"PM","Nom":"CREANCIER 3 BIS","Adresse":"1 rue du Prêteur","Code postal":"38000","Ville":"GRENOBLE"},{"Civilité":"PM","Nom":"SECOND CREANCIER","Adresse":"9 rue Neuve","Code postal":"69001","Ville":"LYON","Domicile élu":"Chez Maître Banc"}]
+valeur: Mentions et commentaires › Mentions marginales = [{"Type de mention":"ADR","Texte de la mention":"Changement d'adresse du banc"}]
+valeur: Mentions et commentaires › Commentaires = 
+valeur: Radiation › Date de la radiation = 2026-01-15
+valeur: Radiation › Texte de la radiation = Radiée à la correction
+resultat: fait
+contient: Inscription 2022C910003 corrigée
+controle: SELECT CONCAT(CONVERT(varchar(10), i.DatePeremption, 23), '|', c.MontantTotal, '|', (SELECT STRING_AGG(CONCAT(k.CREND_NUM_ORDRE, k.CREND_NOM, ISNULL(d.DMCEL_TEXTE, '')), ',') WITHIN GROUP (ORDER BY k.CREND_NUM_ORDRE) FROM v2.CREANCIER AS k LEFT JOIN v2.DOMICILE_ELU AS d ON d.DMCEL_ID_DMCEL = k.CREND_ID_DMCEL WHERE k.CREND_ID_INSCR = i.Id)) FROM rec.Inscription AS i JOIN rec.Creance AS c ON c.Id = i.IdCreance WHERE i.Id = 1102003 => 2028-03-03|3333.50|1CREANCIER 3 BIS,2SECOND CREANCIERChez Maître Banc
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.ZONE_NOTE WHERE ZNNT_ID_INSCR = 1102003), '|', m.MNMRG_TYPE_MMA, '|', CONVERT(varchar(10), m.MNMRG_DATE, 23), '|', IIF(f.FMEDT_NUM_REGISTRE = m.MNMRG_NUM_REGISTRE, 'formalité', '-')) FROM v2.MENTION_MARGINALE AS m JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_MNMRG = m.MNMRG_ID_MNMRG WHERE m.MNMRG_ID_INSCR = 1102003 => 0|ADR|2026-02-10|formalité
+controle: SELECT TOP (1) CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM, '|', d.DMND_LES_NUMEROS, '|', (SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.DMND_ID_DMND), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'XINS' AND d.DMND_ID_INSCR = 1102003 ORDER BY d.DMND_ID_DMND DESC => V|DEBITEUR 3 (511020203) (INS_CB)|22e0910003|LOT2_RECEPISSE_INS|0
+---
+# 2. La radiation retirée : sa formalité part avec elle.
+geste: Enregistrer
+ids: I1102003
+valeur: Radiation › Supprimer la radiation = oui
+resultat: fait
+contient: radiation retirée
+controle: SELECT COUNT(*) FROM v2.RADIATION_TOTALE WHERE RDTTL_ID_INSCR = 1102003 => 0

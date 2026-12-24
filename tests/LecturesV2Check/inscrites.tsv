@@ -645,6 +645,75 @@ Serveur/Socle/Editions/ListeDepotsPc.cs	DEMANDE_EDITION	1	plan-9ec7f16d lot 12
 Serveur/Socle/Editions/ListeDepotsPc.cs	DEPOT_PC	1	plan-9ec7f16d lot 12	
 Serveur/Socle/Editions/ListeDepotsPc.cs	EVENEMENT_PROCEDURE	1	plan-9ec7f16d lot 12	
 Serveur/Socle/Editions/ListeDepotsPc.cs	PROCEDURE_COLLECTIVE	1	plan-9ec7f16d lot 12	
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	ACTEUR_INSCRIPTION	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	ACTE_ENDETTEMENT	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	BIEN_CONCERNE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	CODE_ACTE_END	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	CREANCIER	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	DEBITEUR_END	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	DOMICILE_ELU	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	FORMALITE_ENDETTEMENT	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	MENTION_MARGINALE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	PARTS_NANTIES	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	TYPE_CATEGORIE_BIEN	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	TYPE_MMA	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	WARRANT	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	ZONE_NOTE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/DemandeInscriptionV2.cs	DEBITEUR_END	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/DemandeInscriptionV2.cs	DEMANDE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/DemandeInscriptionV2.cs	ETAT_DEMANDE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/DemandeInscriptionV2.cs	RADIATION_TOTALE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainCorrectionInscription.cs	ACTE_ENDETTEMENT	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainCorrectionInscription.cs	FORMALITE_ENDETTEMENT	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainCorrectionInscription.cs	RADIATION_TOTALE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	AFFAIRE	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	ARRIVEE	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	CREANCIER	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	DEBITEUR_END	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	DEMANDE	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	DOSSIER_DEMANDE	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	EDI_IM_DEBITEUR	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	EDI_IM_INSCRIPTION	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	EDI_IM_LOT	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	EDI_IM_TARIF	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	EVENEMENT_ATTENDU	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	MOTIF_EVENEMENT	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	ZONE_NOTE	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.cs	EDI_IM_DEBITEUR	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.cs	EDI_IM_INSCRIPTION	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.cs	EDI_IM_LOT	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.cs	EDI_IM_MOTIF_REJET	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.cs	ETABLISSEMENT	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/EcrivainMentionsEnMarge.cs	AFFAIRE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	ACTE_ENDETTEMENT	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	BIEN_CONCERNE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	CREANCIER	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	DEBITEUR_END	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	DOMICILE_ELU	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	EMETTRICE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	FORMALITE_ENDETTEMENT	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	MENTION_MARGINALE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	PARTS_NANTIES	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	ZONE_NOTE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	DEMANDE	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_CREANCIER	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_DEBITEUR	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_INSCRIPTION	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_LOT	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_MOTIF_REJET	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	FACTURE	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	TYPE_INSCRIPTION	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/LecteurInscriptionsExistantes.cs	CREANCIER	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/LecteurInscriptionsExistantes.cs	DEBITEUR_END	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/LecteurInscriptionsExistantes.cs	DEMANDE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/LecteurInscriptionsExistantes.cs	ETAT_DEMANDE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/LecteurInscriptionsExistantes.cs	RADIATION_TOTALE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
+Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_CREANCIER	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_DEBITEUR	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_INSCRIPTION	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_LOT	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_MOTIF_REJET	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	TYPE_INSCRIPTION	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/Echanges/LrarClassement.cs	DIVERGENCE_PJ	2	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/LrarClassement.cs	INSTANCE	2	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/LrarClassement.cs	MESURE	2	plan-30d57fd7 lot 3	

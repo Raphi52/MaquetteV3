@@ -148,7 +148,23 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     /// </summary>
     internal const string NouvelleMention = "Nouvelle mention sur l'inscription";
 
-    private sealed record Demande(int Id, string Numero, string Nom, string Etat, string LibelleEtat, int IdInscription, string NumeroInscription, bool Maritime);
+    /// <summary>La demande décidée et son inscription. Id 0 : pas encore créée (une radiation ou un renouvellement naît de l'inscription, DemandeInscriptionV2.cs).</summary>
+    internal sealed record Demande(int Id, string Numero, string Nom, string Etat, string LibelleEtat, int IdInscription, string NumeroInscription, bool Maritime)
+    {
+        public string Processus { get; init; } = CodeProcessus;
+
+        /// <summary>Ce qui se décide, au message : « de la mention en marge sur l'inscription ».</summary>
+        public string Quoi { get; init; } = "de la mention en marge sur l'inscription";
+
+        /// <summary>Vrai : les lettres ont pour source la copie pas encore enregistrée (« -1 », « Inscriptions »), pas l'inscription : un renouvellement réclamé (mesuré : D2528903723).</summary>
+        public bool SourceNeuve { get; init; }
+    }
+
+    /// <summary>La décision saisie, contrôlée (étapes 3 à 4 bis) : partagée par les demandes d'une inscription existante (MMA, RAD_INS, REN).</summary>
+    internal sealed record DecisionSaisie(string Decision, ReclamationRefusV2.MotifSaisi? Motif, bool Recommande, DateTime? Reception, int? Evenement)
+    {
+        public bool Decide => Decision is Reclamer or Refuser or Attendre;
+    }
 
     private static bool Coche(string? valeur) => valeur?.Trim() is "true" or "1" or "oui" or "Oui";
 
@@ -171,43 +187,9 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         // premier champ vide, aucun champ ne pouvait passer en rouge ; ils rendent maintenant leurs champs, tous a la fois (PROC_MMA.gestes).
         // 3. La decision : Valider, Réclamer, Refuser, Mettre en attente (lot 12 : les trois dernieres ne sont plus refusees).
         var erreurs = new List<ChampEnErreur>();
-        var decision = geste.Valeur(SectionDecision, ChampDecision)?.Trim() ?? "";
-        var decide = decision is Reclamer or Refuser or Attendre;
-        if (decision.Length == 0) erreurs.Add(IssueGeste.Champ(SectionDecision, ChampDecision, CreationV2.Obligatoire(ChampDecision)));
-        else if (decision != Valider && !decide)
-            erreurs.Add(IssueGeste.Champ(SectionDecision, ChampDecision,
-                $"« {ChampDecision} » : {decision} n'est pas une décision de l'écran ({Valider}, {Reclamer}, {Refuser}, {Attendre})."));
-        // 4. Le motif d'une reclamation, d'une attente ou d'un refus (OPE_MOTIF_EVT) ; le recommande, au refus seulement.
-        ReclamationRefusV2.MotifSaisi? motif = null;
-        if (decide)
-        {
-            var (lu, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, EcrivainInscriptionsEndettement.ColonneMotif,
-                EcrivainInscriptionsEndettement.ColonneMotif, ct, attenteAdmise: true, etape: SectionDecision);
-            erreurs.AddRange(erreursMotif);
-            motif = lu;
-        }
-        var recommande = Coche(geste.Valeur(SectionDecision, ChampRecommande));
-        if (recommande && decision != Refuser)
-            erreurs.Add(IssueGeste.Champ(SectionDecision, ChampRecommande,
-                $"Le recommandé ne part qu'avec un refus (chkLRAR d'OPE_MOTIF_EVT) : choisissez « {Refuser} » ou décochez la case."));
-        // 4 bis. La date de reception de la reponse (OPE_EVT_ATTENDU_DETAIL.cs:72-79) : la demande a-t-elle deja un detail d'evenement attendu ?
-        var evenement = await ReclamationRefusV2.EvenementAsync(geste, d.Id, EcrivainInscriptionsEndettement.TypeEvenement, ct);
-        var avecDetail = evenement is { } ev && await DetailAsync(geste, ev, ct);
-        var texteReception = geste.Valeur(SectionDecision, ReclamationRefusV2.ChampDateReception)?.Trim() ?? "";
-        DateTime? reception = null;
-        if (texteReception.Length > 0)
-        {
-            if (CreationV2.Date(texteReception) is { } lue && lue.Date <= geste.Maintenant.Date) reception = lue.Date;
-            else erreurs.Add(IssueGeste.Champ(SectionDecision, ReclamationRefusV2.ChampDateReception,
-                $"« {texteReception} » n'est pas une date de réception antérieure ou égale à la date du jour."));
-            if (!avecDetail)
-                erreurs.Add(IssueGeste.Champ(SectionDecision, ReclamationRefusV2.ChampDateReception,
-                    $"La demande {d.Numero} n'est ni réclamée ni en attente : la date de réception ne sert qu'à la réponse à une réclamation."));
-        }
-        else if (avecDetail && decision is Valider or Reclamer)
-            erreurs.Add(IssueGeste.Champ(SectionDecision, ReclamationRefusV2.ChampDateReception,
-                $"La demande {d.Numero} est {(d.Etat == "W" ? "en attente" : "réclamée")} : la date de réception de la réponse est obligatoire pour la " +
-                $"{(decision == Valider ? "valider" : "réclamer de nouveau")} (OPE_EVT_ATTENDU_DETAIL.cs:76-79)."));
+        var choix = await LireDecisionAsync(geste, d, erreurs, ct);
+        var (decision, motif, recommande, reception, evenement) = choix;
+        var decide = choix.Decide;
 
         // 5. La mention, obligatoire : type et texte ; le type est un code de TYPE_MMA ; la date saisie est une date. Tous ensemble.
         var type = geste.Valeur(SectionMention, ChampType)?.Trim() ?? "";
@@ -333,6 +315,49 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             [idTexte]));
     }
 
+    /// <summary>La décision, son motif, le recommandé et la date de réception, tous contrôlés avant toute écriture (étapes 3 à 4 bis de <see cref="JouerAsync"/>).</summary>
+    internal static async Task<DecisionSaisie> LireDecisionAsync(GesteEnCours geste, Demande d, List<ChampEnErreur> erreurs, CancellationToken ct, string valider = Valider)
+    {
+        var decision = geste.Valeur(SectionDecision, ChampDecision)?.Trim() ?? "";
+        var decide = decision is Reclamer or Refuser or Attendre;
+        if (decision.Length == 0) erreurs.Add(IssueGeste.Champ(SectionDecision, ChampDecision, CreationV2.Obligatoire(ChampDecision)));
+        else if (decision != valider && !decide)
+            erreurs.Add(IssueGeste.Champ(SectionDecision, ChampDecision,
+                $"« {ChampDecision} » : {decision} n'est pas une décision de l'écran ({valider}, {Reclamer}, {Refuser}, {Attendre})."));
+        // 4. Le motif d'une reclamation, d'une attente ou d'un refus (OPE_MOTIF_EVT) ; le recommande, au refus seulement.
+        ReclamationRefusV2.MotifSaisi? motif = null;
+        if (decide)
+        {
+            var (lu, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, EcrivainInscriptionsEndettement.ColonneMotif,
+                EcrivainInscriptionsEndettement.ColonneMotif, ct, attenteAdmise: true, etape: SectionDecision);
+            erreurs.AddRange(erreursMotif);
+            motif = lu;
+        }
+        var recommande = Coche(geste.Valeur(SectionDecision, ChampRecommande));
+        if (recommande && decision != Refuser)
+            erreurs.Add(IssueGeste.Champ(SectionDecision, ChampRecommande,
+                $"Le recommandé ne part qu'avec un refus (chkLRAR d'OPE_MOTIF_EVT) : choisissez « {Refuser} » ou décochez la case."));
+        // 4 bis. La date de reception de la reponse (OPE_EVT_ATTENDU_DETAIL.cs:72-79) : la demande a-t-elle deja un detail d'evenement attendu ?
+        var evenement = d.Id == 0 ? null : await ReclamationRefusV2.EvenementAsync(geste, d.Id, EcrivainInscriptionsEndettement.TypeEvenement, ct);
+        var avecDetail = evenement is { } ev && await DetailAsync(geste, ev, ct);
+        var texteReception = geste.Valeur(SectionDecision, ReclamationRefusV2.ChampDateReception)?.Trim() ?? "";
+        DateTime? reception = null;
+        if (texteReception.Length > 0)
+        {
+            if (CreationV2.Date(texteReception) is { } lue && lue.Date <= geste.Maintenant.Date) reception = lue.Date;
+            else erreurs.Add(IssueGeste.Champ(SectionDecision, ReclamationRefusV2.ChampDateReception,
+                $"« {texteReception} » n'est pas une date de réception antérieure ou égale à la date du jour."));
+            if (!avecDetail)
+                erreurs.Add(IssueGeste.Champ(SectionDecision, ReclamationRefusV2.ChampDateReception,
+                    $"La demande {d.Numero} n'est ni réclamée ni en attente : la date de réception ne sert qu'à la réponse à une réclamation."));
+        }
+        else if (avecDetail && (decision == valider || decision == Reclamer))
+            erreurs.Add(IssueGeste.Champ(SectionDecision, ReclamationRefusV2.ChampDateReception,
+                $"La demande {d.Numero} est {(d.Etat == "W" ? "en attente" : "réclamée")} : la date de réception de la réponse est obligatoire pour la " +
+                $"{(decision == valider ? valider.ToLowerInvariant() : "réclamer de nouveau")} (OPE_EVT_ATTENDU_DETAIL.cs:76-79)."));
+        return new DecisionSaisie(decision, motif, recommande, reception, evenement);
+    }
+
     /// <summary>
     /// L'ARTICLE DE LA MENTION (DoGetArticles, PROC_MMA.cs:363-396) : l'article de RIG_PARAMETRE (ArticlesInscriptionV2, Inscription.GetCodeArticle,
     /// Inscription.cs:1220-1252) pour le type de l'inscription, la FORMALITE du type de mention (OPE_MENTION_MARGINALE.TypeFormalite, :14-39 : MM, puis
@@ -342,6 +367,23 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     /// </summary>
     private static async Task<(ArticleMention? Article, string? Motif)> ArticleMentionAsync(GesteEnCours geste, Demande d, string typeMention, string debiteurs,
         bool avecCourrier, CancellationToken ct)
+    {
+        var (article, motif) = await ArticleInscriptionAsync(geste, d.IdInscription, typeMention, null, null, avecCourrier, ct);
+        if (article is null) return (null, motif);
+        var commentaire = $"|N° {d.NumeroInscription} : {(debiteurs.Length > TailleDebiteursFacture ? debiteurs[..TailleDebiteursFacture] : debiteurs)}";
+        List<FacturationV2.ArticleDemande> articles = [new(article.Code, 1, commentaire)];
+        var certificat = TypesAvecCertificat.Contains(article.TypeInscription);
+        if (certificat) articles.Add(new("21-98", 1));
+        return (new ArticleMention(articles, article.Explication + (certificat ? ", puis le certificat 21-98 du type" : "")), null);
+    }
+
+    /// <summary>L'article d'une inscription existante, son type d'inscription et ce que le message en dit.</summary>
+    internal sealed record ArticleInscription(string Code, string TypeInscription, string Explication);
+
+    /// <summary>L'article de RIG_PARAMETRE d'une inscription (Inscription.GetCodeArticle) : pour la formalité <paramref name="formaliteForcee"/> (« R » une radiation, « REN » un
+    /// renouvellement), sinon celle du type de mention ; <paramref name="typeForce"/> : le type de l'inscription qui la renouvelle. Null : le motif dit pourquoi.</summary>
+    internal static async Task<(ArticleInscription? Article, string? Motif)> ArticleInscriptionAsync(GesteEnCours geste, int idInscription, string? typeMention,
+        string? formaliteForcee, string? typeForce, bool avecCourrier, CancellationToken ct, decimal? montantForce = null)
     {
         // La formalite du type de mention (OPE_MENTION_MARGINALE.TypeFormalite, :14-39 : MM, puis RP, SUB, CO, REN, le dernier coche gagnant).
         const string Formalite = """
@@ -357,46 +399,45 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
               $"WHERE b.BNCNC_ID_INSCR = i.Id{condition})"
             : "1 = 0";
         var meuble = $"""
-            CASE WHEN RTRIM(i.TypeInscription) NOT IN ('G', 'NP') THEN ''
+            CASE WHEN ISNULL(@type, RTRIM(i.TypeInscription)) NOT IN ('G', 'NP') THEN ''
                  WHEN (SELECT COUNT(*) FROM v2.BIEN_CONCERNE AS b WHERE b.BNCNC_ID_INSCR = i.Id) <> 1 THEN NULL
                  WHEN {Categorie(" AND (c.R_TYPECATEGO_VALEUR = '12' OR c.R_TYPECATEGO_ABREGE_EDIT = '9')")} THEN 'Incorporel'
-                 WHEN {Categorie("")} OR RTRIM(i.TypeInscription) = 'G' THEN 'Corporel'
+                 WHEN {Categorie("")} OR ISNULL(@type, RTRIM(i.TypeInscription)) = 'G' THEN 'Corporel'
                  ELSE NULL END
             """;
         string typeInscription = "", formalite = "MM", monnaie = "";
         string? cle = null;
         decimal? montant = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT ISNULL(RTRIM(i.TypeInscription), '') AS TypeInscription, {meuble} AS Meuble,
+            SELECT ISNULL(@type, ISNULL(RTRIM(i.TypeInscription), '')) AS TypeInscription, {meuble} AS Meuble,
                    (SELECT {Formalite} FROM v2.TYPE_MMA AS t WHERE t.R_TYPEMMA_VALEUR = @mention) AS Formalite,
                    c.MontantTotal AS MontantCreance, ISNULL(RTRIM(c.Monnaie), '') AS MonnaieCreance
             FROM rec.Inscription AS i LEFT JOIN rec.Creance AS c ON c.Id = i.IdCreance WHERE i.Id = @i
-            """, ct, new SqlParameter("@i", d.IdInscription), new SqlParameter("@mention", typeMention)))
+            """, ct, new SqlParameter("@i", idInscription), new SqlParameter("@mention", (object?)typeMention ?? DBNull.Value),
+                         new SqlParameter("@type", System.Data.SqlDbType.VarChar, 5) { Value = (object?)typeForce ?? DBNull.Value }))
             if (await r.ReadAsync(ct))
             {
                 typeInscription = FormeLigne.Texte(r, "TypeInscription");
                 cle = r.IsDBNull(r.GetOrdinal("Meuble")) ? null : FormeLigne.Texte(r, "Meuble");
                 if (FormeLigne.Texte(r, "Formalite") is { Length: > 0 } f) formalite = f;
+                formalite = formaliteForcee ?? formalite;
                 if (r["MontantCreance"] is decimal montantLu) montant = montantLu;
                 monnaie = FormeLigne.Texte(r, "MonnaieCreance");
             }
         if (cle is null)
             return (null, $"RIG v2 ne rend aucun article pour une inscription {typeInscription} qui n'a pas un seul bien concerné de catégorie connue " +
                           "(Inscription.cs:1231-1246).");
+        // Le montant corrigé dans le même geste (un renouvellement) passe devant celui de la base.
+        if (montantForce is not null) montant = montantForce;
         // Le montant qui fixe le palier (Inscription.cs:1222-1230) : le montant total de la creance s'il est dans la monnaie du greffe (EUR, XPF a
         // Papeete), sinon 0 -- RIG v2 compte alors le premier palier.
         var monnaieGreffe = await FacturationV2.PapeeteAsync(geste, ct) ? "XPF" : "EUR";
         var retenu = montant is { } m && monnaie == monnaieGreffe ? m : 0m;
         var (article, motif) = await ArticlesInscriptionV2.ArticleAsync(geste, typeInscription, formalite, cle.Length > 0 ? cle : null, retenu, avecCourrier, ct);
         if (article is null) return (null, motif);
-        var commentaire = $"|N° {d.NumeroInscription} : {(debiteurs.Length > TailleDebiteursFacture ? debiteurs[..TailleDebiteursFacture] : debiteurs)}";
-        List<FacturationV2.ArticleDemande> articles = [new(article.Code, 1, commentaire)];
-        var certificat = TypesAvecCertificat.Contains(typeInscription);
-        if (certificat) articles.Add(new("21-98", 1));
         var horsMonnaie = montant is not null && monnaie != monnaieGreffe
             ? $" ; créance en {(monnaie.Length == 0 ? "monnaie inconnue" : monnaie)}, hors de la monnaie du greffe ({monnaieGreffe}) : premier palier" : "";
-        return (new ArticleMention(articles, $"{article.Explication}{(avecCourrier ? ", par courrier" : ", sans frais postaux")}{horsMonnaie}" +
-                                             (certificat ? ", puis le certificat 21-98 du type" : "")), null);
+        return (new ArticleInscription(article.Code, typeInscription, $"{article.Explication}{(avecCourrier ? ", par courrier" : ", sans frais postaux")}{horsMonnaie}"), null);
     }
 
     /// <summary>Les articles calcules de la validation (<see cref="ArticleMentionAsync"/>) et ce que le message en dit.</summary>
@@ -449,7 +490,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 
     /// <summary>Le PREMIER CREANCIER de l'inscription (numero d'ordre 1) en client divers de son nom et de son adresse (PROC_MMA.cs:90-97) ;
     /// null sans creancier ou sans adresse.</summary>
-    private static async Task<FacturationV2.ClientChoisi?> CreancierAsync(GesteEnCours geste, int idInscription, CancellationToken ct)
+    internal static async Task<FacturationV2.ClientChoisi?> CreancierAsync(GesteEnCours geste, int idInscription, CancellationToken ct)
     {
         string civilite, nom;
         int adresse;
@@ -466,7 +507,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 
     /// <summary>LA RECLAMATION, LA MISE EN ATTENTE, LE REFUS (en-tete) : les controles sont passes ; ce qui se lit encore (facture, client,
     /// parametres d'edition) se lit avant toute ecriture.</summary>
-    private static async Task<IssueGeste> DeciderAsync(GesteEnCours geste, Demande d, string decision, ReclamationRefusV2.MotifSaisi motif,
+    internal static async Task<IssueGeste> DeciderAsync(GesteEnCours geste, Demande d, string decision, ReclamationRefusV2.MotifSaisi motif,
         bool recommande, DateTime? reception, CancellationToken ct)
     {
         var refus = decision == Refuser;
@@ -478,23 +519,26 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         // Le client propose : le premier creancier (PROC_MMA.cs:90-97, ChargerDonnees, quelle que soit la decision).
         var creancier = await CreancierAsync(geste, d.IdInscription, ct);
         FacturationV2.Preparation? facturation = null;
-        FacturationV2.ClientChoisi? client = null;
+        // La lettre part au client d'expédition s'il y en a un (_AddDestinataire, PROC_INSCRIPTION_GENERIQUE.cs:527-537).
+        FacturationV2.ClientChoisi? client = null, destinataire = null;
         if (refus)
         {
             List<FacturationV2.ArticleDemande> articles = recommande ? [new("24-PNRET", 1, $"|N° {d.NumeroInscription} : {debiteurs}")] : [];
-            var (preparee, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, dateTravail, false, ct, clientPropose: creancier);
+            var (preparee, refusFacture) = await FacturationV2.PreparerAsync(geste, null, d.Processus, articles, dateTravail, false, ct, clientPropose: creancier);
             if (preparee is null) return refusFacture!;
             facturation = preparee;
+            destinataire = preparee.Expedition;
         }
         else
         {
             if (EcrivainInscriptionsEndettement.SaisiesFacture.FirstOrDefault(c => CreationV2.Saisi(geste, FacturationV2.Etape, c).Length > 0) is { } champFacture)
                 return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, champFacture,
-                    $"{(decision == Attendre ? "Une mise en attente" : "Une réclamation")} de mention en marge n'est pas facturée (RIG v2 : aucune facture sur ses " +
+                    $"{(decision == Attendre ? "Une mise en attente" : "Une réclamation")} n'est pas facturée (RIG v2 : aucune facture sur ses " +
                     "réclamations) : seul le client à facturer sert, sa lettre lui est adressée."));
-            var (lu, _, refusClient) = await FacturationV2.ClientsAsync(geste, null, CodeProcessus, ct, creancier);
+            var (lu, expedition, refusClient) = await FacturationV2.ClientsAsync(geste, null, d.Processus, ct, creancier);
             if (lu is null) return refusClient!;
             client = lu;
+            destinataire = expedition;
         }
 
         // Les editions et leurs parametres, lus avant toute ecriture.
@@ -502,12 +546,13 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             return IssueGeste.Refuser(IssueGeste.Champ(SectionDecision, ChampRecommande,
                 "La base du greffe n'a pas la table des lettres recommandées (LETTRE_RECOMMANDEE) : décochez la case pour refuser sans recommandé."));
         var initiales = await FacturationV2.ReglageAsync(geste, "INITIALES_LRAR_INSCRIPTIONS", ct) == "1";
-        var source = new EditionsRcsV2.SourceEdition("INSCRIPTION", d.IdInscription.ToString(CultureInfo.InvariantCulture));
+        var source = new EditionsRcsV2.SourceEdition("INSCRIPTION", d.SourceNeuve ? "-1" : d.IdInscription.ToString(CultureInfo.InvariantCulture));
+        var libelleSource = d.SourceNeuve ? EcrivainInscriptionsEndettement.Inscriptions : d.NumeroInscription;
         IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, EditionsRcsV2.Destinataire? destinataire)
         {
             const EditionsRcsV2.TypeEdition immediat = EditionsRcsV2.TypeEdition.Immediat;
             var lettre = refus ? "LOT2_REFUS_INS" : decision == Attendre ? "LOT2_ATTENTE_INS" : "LOT2_RECLAM_INS";
-            yield return new(EcrivainInscriptionsEndettement.SansLettreDecision, lettre, idDemande, immediat, d.NumeroInscription, destinataire) { Source = source };
+            yield return new(EcrivainInscriptionsEndettement.SansLettreDecision, lettre, idDemande, immediat, libelleSource, destinataire) { Source = source };
             if (refus && recommande)
             {
                 var deno = destinataire?.Designation is { } x ? (x.Length > 70 ? x[..70] : x) : "";
@@ -531,6 +576,13 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         if (parametres is null) return refusEdition!;
 
         // ---------------------------------------------------------------- Ecritures (aucun controle apres).
+        if (d.Id == 0)
+        {
+            var (creee, refusCreation) = await CreerAsync(geste, d, ct, etat);
+            if (creee is null) return IssueGeste.Refuser(refusCreation!);
+            d = creee;
+        }
+        else await DemandeInscriptionV2.RapportAsync(geste, d.Id, etat, ct);
         var (demande, refusDemande) = await DepotsRcsV2.ReprendreDemandeAsync(geste, d.Id, etat, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NUM_INDICATIF = LEFT(@numero, 14) WHERE DMND_ID_DMND = @id", ct,
@@ -553,16 +605,15 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             (idClient, var abregeCree) = await FacturationV2.ClientAsync(geste, client!, ct);
             if (abregeCree is not null) idClientCree = idClient;
         }
-        var editions = await EditionsRcsV2.EcrireAsync(geste, null,
-            [.. EditionsRcsV2.Retenues(geste, Prevues(d.Id, await EcrivainInscriptionsEndettement.DestinataireAsync(geste, idClient, ct)))], parametres, "", ct);
+        var editions = await DemandeInscriptionV2.EcrireEditionsAsync(geste, Prevues(d.Id, await EcrivainInscriptionsEndettement.DestinataireAsync(geste, destinataire?.Id ?? idClient, ct)), parametres, d.Numero, ct);
 
         var quoi = refus ? "Refus" : decision == Attendre ? "Mise en attente" : "Réclamation";
         var idTexte = d.Id.ToString(CultureInfo.InvariantCulture);
-        var message = $"{quoi} de la mention en marge sur l'inscription {d.NumeroInscription} {(refus ? "enregistré" : "enregistrée")}, demande {d.Numero}, " +
+        var message = $"{quoi} {d.Quoi} {d.NumeroInscription} {(refus ? "enregistré" : "enregistrée")}, demande {d.Numero}, " +
                       $"motif {motif.Code} : {motif.Texte}" + (reception is null ? "" : $" ; réponse reçue le {FormeLigne.Date(reception.Value)}") +
                       (facture is null ? " ; non facturée" : $" ; {facture.Message()}") + $" ; {EditionsRcsV2.Message(editions)}.";
         return await EcrivainInscriptionsEndettement.AvecEditionsAsync(geste, d.Id, ct, new IssueGeste.Fait(message,
-            [new TraceGeste("dossier", $"la demande MMA {d.Numero} (inscription {d.NumeroInscription})", idTexte, "a modifie",
+            [new TraceGeste("dossier", $"la demande {d.Processus} {d.Numero} (inscription {d.NumeroInscription})", idTexte, "a modifie",
                 new { Etat = d.LibelleEtat },
                 new { Etat = refus ? "Refusée" : decision == Attendre ? "En attente" : "Réclamée", Motif = $"{motif.Code} : {motif.Texte}",
                       Evenement = EcrivainInscriptionsEndettement.TypeEvenement, Detail = ecrite.IdDetail, Retourner = retourner,
@@ -585,21 +636,32 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     {
         if (d.Maritime)
             return IssueGeste.Refuser($"L'inscription {d.NumeroInscription} est maritime : sa mention suit l'état de transmission blockchain des hypothèques maritimes, que la V3 ne reprend pas.");
+        var (creee, refus) = await CreerAsync(geste, d with { Id = 0, Nom = $"MMA sur l'inscription {d.NumeroInscription}" }, ct);
+        if (creee is null) return IssueGeste.Refuser(refus!);
+        return IssueGeste.Ecrit($"Demande {creee.Numero} « MMA sur l'inscription {d.NumeroInscription} » créée dans la base du greffe : ouvrez-la pour valider, réclamer, mettre en attente ou refuser la mention.",
+            [creee.Id.ToString(CultureInfo.InvariantCulture)],
+            new TraceGeste("dossier", $"la demande de mention en marge de l'inscription {d.NumeroInscription}", creee.Id.ToString(CultureInfo.InvariantCulture), "a cree",
+                null, new { Demande = creee.Numero, Inscription = d.NumeroInscription, Processus = CodeProcessus }));
+    }
+
+    /// <summary>La demande de <paramref name="d"/>, née de son inscription comme à l'ouverture du processus de RIG v2 : son nom, son inscription, son numéro indicatif,
+    /// son arrivée ; laissée « Arrivée », la décision du même geste la reprend.</summary>
+    internal static async Task<(Demande? Demande, string? Refus)> CreerAsync(GesteEnCours geste, Demande d, CancellationToken ct, string etat = "A")
+    {
         // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la MMA creee ici posait son arrivee par un appel explicite apres sa mise a
         // jour ; CreerDemandeAvecArriveeAsync la pose a la creation, dans le meme geste (CreationV2.cs:386), a l'etat « A » comme avant.
-        var (creee, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "A", ct);
-        if (creee is null) return IssueGeste.Refuser(refus!);
+        var (creee, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, d.Processus, etat, ct);
+        if (creee is null) return (null, refus);
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
         await geste.EcrireAsync($"""
             UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_ID_INSCR = @inscription, DMND_NUM_INDICATIF = LEFT(@numero, 14), DMND_EN_COURS = 0
                    {(colonnes.Contains("DMND_ARRIVEE_SAISIE") ? ", DMND_ARRIVEE_SAISIE = 1" : "")}
             WHERE DMND_ID_DMND = @id
-            """, ct, new SqlParameter("@nom", $"MMA sur l'inscription {d.NumeroInscription}"), new SqlParameter("@inscription", d.IdInscription),
+            """, ct, new SqlParameter("@nom", d.Nom), new SqlParameter("@inscription", d.IdInscription),
             new SqlParameter("@numero", d.NumeroInscription), new SqlParameter("@id", creee.Id));
-        return IssueGeste.Ecrit($"Demande {creee.Numero} « MMA sur l'inscription {d.NumeroInscription} » créée dans la base du greffe : ouvrez-la pour valider, réclamer, mettre en attente ou refuser la mention.",
-            [creee.Id.ToString(CultureInfo.InvariantCulture)],
-            new TraceGeste("dossier", $"la demande de mention en marge de l'inscription {d.NumeroInscription}", creee.Id.ToString(CultureInfo.InvariantCulture), "a cree",
-                null, new { Demande = creee.Numero, Inscription = d.NumeroInscription, Processus = CodeProcessus }));
+        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @l WHERE AFFRE_ID_AFFRE = @a AND NULLIF(AFFRE_LIBELLE, '') IS NULL", ct,
+            new SqlParameter("@l", $"Affaire créée le {geste.Maintenant:dd-MM-yyyy}"), new SqlParameter("@a", creee.IdAffaire));
+        return (d with { Id = creee.Id, Numero = creee.Numero, Etat = etat, LibelleEtat = "Arrivée" }, null);
     }
 
     private static async Task<Demande?> LireDemandeAsync(GesteEnCours geste, int id, CancellationToken ct)
@@ -630,7 +692,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     /// <summary>DesignationDebiteursSansCivilite (Inscription.cs:571-578) et le SIREN du PREMIER debiteur, vide s'il n'en a pas
     /// (DebiteursEnd.FirstOrDefault()?.DBEND_NUM_SIREN, PROC_MMA.cs:120). La V2 lit les debiteurs sans ORDER BY (Inscription.cs:521) :
     /// l'ordre de la cle, DBEND_ID_DBEND.</summary>
-    private static async Task<(string Designation, string? Siren)> DebiteursAsync(GesteEnCours geste, int idInscription, CancellationToken ct)
+    internal static async Task<(string Designation, string? Siren)> DebiteursAsync(GesteEnCours geste, int idInscription, CancellationToken ct)
     {
         var morceaux = new List<string>();
         string? siren = null;

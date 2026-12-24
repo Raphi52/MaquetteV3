@@ -57,7 +57,8 @@ const LIGNES_ROUGES = '\u0000rouges'
 
 // Les gestes en lot vont a l'ecrivain de la procedure (type Agir, son nom), un envoi par procedure : ecrits, la file est
 // relue et les cases decochees (plan « RIG v3 100 % fonctionnel », lot 2) ; sinon « Demonstration ».
-export function FormeFile({ d }: { d: DescripteurEcranVue }) {
+// ouvrirLigne : un ecran dont une ligne s'ouvre CHEZ LUI (un lot d'inscriptions, EcranInscriptionsMasse.tsx) ; absent, le clic ouvre le dossier que la ligne nomme.
+export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLigne?: ((l: LigneTenue) => void) | undefined }) {
   const lues = useLignes(d)
   const { vue, relire } = lues
   // LA LIGNE REFUSEE QUE LA RELECTURE NE REND PLUS (lot 18 du plan-0b5d53ce, 05/12/2026) : elle reste en rouge, avec son message, jusqu'au
@@ -263,7 +264,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
         <TableauEditionsGeste editions={editions} />
 
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs} rien={rien}
-                     ouvrir={dossier?.ouvrir} ouvrable={dossier?.peut} occupee={dossier?.cherche}
+                     ouvrir={ouvrirLigne ?? dossier?.ouvrir} ouvrable={ouvrirLigne ? undefined : dossier?.peut} occupee={ouvrirLigne ? undefined : dossier?.cherche}
                      cases={coches}
                      detail={() => {
                        return (
@@ -279,7 +280,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
                      }}
                      actions={(l) => {
                        const actions: ActionLigne[] = [
-                         ...(dossier?.peut(l) ? [{ libelle: 'Ouvrir le dossier', agir: () => dossier.ouvrir(l) }] : []),
+                         ...(ouvrirLigne ? [{ libelle: 'Ouvrir', agir: () => ouvrirLigne(l) }] : dossier?.peut(l) ? [{ libelle: 'Ouvrir le dossier', agir: () => dossier.ouvrir(l) }] : []),
                          ...gestes.map((g) => ({ libelle: g, desactive: !vaut(g, l) || enCours !== null, agir: () => demander(g, [l]) })),
                        ]
                        const id = l.id
@@ -298,7 +299,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
                           return { libelle: g, fort: k === enAvant, desactive: visees.length === 0, agir: () => demander(g, visees),
                                    titre: visees.length === 0 ? pourquoiGrise(g) : undefined }
                         }), ...actionsCopieLignes(d, () => choisies)]} />
-        <PiedListe aide={dossier ? 'Un clic ouvre le dossier ; cochez des lignes, puis choisissez l’action.' : 'Cochez des lignes, puis choisissez l’action.'}>
+        <PiedListe aide={ouvrirLigne ? 'Un clic ouvre la ligne ; cochez des lignes, puis choisissez l’action.' : dossier ? 'Un clic ouvre le dossier ; cochez des lignes, puis choisissez l’action.' : 'Cochez des lignes, puis choisissez l’action.'}>
           {/* Le geste qui ajoute a la file ne vise aucune ligne cochee : il reste au pied, sans selection. */}
           {gesteAjout && <button type="button" className="rig-lm-outil" disabled={enCours !== null} onClick={() => ajouter(gesteAjout)}>{gesteAjout}</button>}
           <span><b>{visibles.length}</b> affichée{visibles.length > 1 ? 's' : ''}</span>

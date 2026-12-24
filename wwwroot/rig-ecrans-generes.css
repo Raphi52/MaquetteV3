@@ -509,3 +509,43 @@
   grid-column: 1 / -1; white-space: pre-line; font: var(--rig-fs-dense)/1.5 var(--rig-font-mono); color: var(--rig-texte);
   background: var(--rig-fond-2); border-left: 3px solid var(--rig-or); padding: var(--rig-esp-2) var(--rig-esp-3);
 }
+
+/* UN LOT D'INSCRIPTIONS OUVERT (web/src/ecrans/EcranInscriptionsMasse.tsx, lot 11 du plan-9ec7f16d, 23/12/2026) : le lot et ses inscriptions a gauche, celle qu'on
+   controle a droite, deux panneaux. Les couleurs viennent des jetons du panneau, jamais d'un fond pose ici. */
+.rig-proc__corps.rig-eg.rig-insm { display: grid; grid-template-columns: minmax(270px, 340px) minmax(0, 1fr); gap: var(--rig-esp-3); padding: var(--rig-esp-3); }
+.rig-insm .rig-zone { border-radius: 18px; }
+.rig-insm h2 { margin: 2px 0 var(--rig-esp-2); font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.rig-insm__lot { display: flex; flex-direction: column; gap: var(--rig-esp-2); align-items: flex-start; }
+.rig-insm__lot p { margin: 0; color: var(--rig-texte-2); }
+.rig-insm__recues { flex: 1 1 auto; align-self: stretch; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.rig-insm__recues button { display: grid; gap: 2px; width: 100%; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer; }
+.rig-insm__recues button:hover { background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
+.rig-insm__recues button[aria-current="true"] { box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
+.rig-insm__debiteur { font-weight: 600; }
+.rig-insm__precisions, .rig-insm__adresse, .rig-insm__pied span { color: var(--rig-texte-2); }
+.rig-insm__gestes, .rig-insm__pied, .rig-insm__recherche, .rig-insm__choix, .rig-insm__ecarts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rig-esp-2); }
+/* La fiche defile, son pied reste dessous : pose par-dessus (sticky), il se melangeait aux champs quand le panneau est transparent (23/12/2026). */
+.rig-insm__fiche, .rig-insm__recue { display: flex; flex-direction: column; min-height: 0; }
+.rig-insm__recue { flex: 1 1 auto; gap: var(--rig-esp-2); }
+.rig-insm__defile { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; gap: var(--rig-esp-3); padding-right: 6px; }
+.rig-insm__recue fieldset { display: grid; gap: var(--rig-esp-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.rig-insm__entete { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--rig-esp-3); }
+.rig-insm__recu { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--rig-esp-2) var(--rig-esp-3); margin: 0; }
+.rig-insm__recu dt { color: var(--rig-texte-2); font-size: 12px; }
+.rig-insm__recu dd { margin: 0; overflow-wrap: anywhere; }
+.rig-insm__pleine { grid-column: 1 / -1; max-height: 7.5em; overflow: auto; }
+.rig-insm__champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--rig-esp-2) var(--rig-esp-3); }
+.rig-insm__choix label { padding: 7px 16px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--rig-bord); cursor: pointer; }
+.rig-insm__entreprises { display: grid; max-height: 320px; overflow: auto; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--rig-bord); }
+.rig-insm__entreprises--erreur { box-shadow: inset 0 0 0 1.5px var(--rig-erreur); }
+.rig-insm__entreprises label { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(110px, auto) minmax(120px, auto); gap: var(--rig-esp-2) var(--rig-esp-3); align-items: start; padding: 8px 12px; cursor: pointer; }
+.rig-insm__entreprises label + label { border-top: 1px solid var(--rig-bord-faible); }
+.rig-insm__choix label.rig-insm__choisi, .rig-insm__entreprises label.rig-insm__choisi { box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
+.rig-insm__recherche input { flex: 1 1 240px; border-radius: 999px; }
+.rig-insm__alerte { color: var(--rig-erreur); font-weight: 600; }
+.rig-insm__pied { flex: none; padding-top: 10px; border-top: 1px solid var(--rig-bord-faible); }
+@media (max-width: 900px) {
+  .rig-proc__corps.rig-eg.rig-insm { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .rig-insm__recues { max-height: 180px; }
+  .rig-insm__defile { overflow: visible; }
+}
