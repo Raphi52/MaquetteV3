@@ -24,6 +24,7 @@ import { RaccourcisDossier } from './AideClavier'
 import { Apercu } from './Apercu'
 import { EditionsDossier } from './Editions'
 import { Bilan, Etapes, useInterruption } from './Etapes'
+import { FicheRuban } from './FicheRuban'
 import { AvisPieces } from './Historique'
 import { groupesDuDossier, OngletsRuban, Ruban, teinteDuRuban } from './Ruban'
 import { groupesDeLElement } from './rubanElement'
@@ -132,6 +133,8 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
   const champAViser = useRef(false)
   const etapeChoisie = element?.genre === 'etape' ? element.etape : -1
   const editionChoisie = element?.genre === 'edition' ? element.ligne : -1
+  const choisirEtape = (index: number) => { if (!surElement || index !== etapeChoisie) plan('etapeChoisir', index) }
+  const choisirEdition = (ligne: number) => { if (!surElement || ligne !== editionChoisie) plan('editionChoisir', ligne) }
   const teinte = teinteDuRuban(d.ruban, d.etapes)
   const groupes = surElement && element
     ? groupesDeLElement(element, d, plan, {
@@ -233,29 +236,11 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
           </button>
         </div>
-        {/* LE RUBAN : les grandes icones de l'onglet montre, et a droite la FICHE SOMMAIRE en puces -- les champs d'identite que RIG v2
-            affiche au-dessus du treeview (PROC_VDOSSIER) ; chaque champ VIDE disparait, libelle compris. La cle rejoue l'arrivee des
-            boutons quand l'onglet ou l'element change. */}
+        {/* LE RUBAN : les grandes icones de l'onglet montre, et a droite la FICHE SOMMAIRE en puces (FicheRuban.tsx). La cle rejoue
+            l'arrivee des boutons quand l'onglet ou l'element change. */}
         <div id="rig-ruban" className={'rig-ruban rig-ruban--' + teinte.ton} style={teinte.style} role="tabpanel" aria-label={surElement && element ? element.titre : 'Dossier'}>
           <Ruban key={surElement && element ? [element.genre, element.id, element.etape, element.ligne].join(' ') : 'dossier'} groupes={groupes} />
-          <div className="rig-vged__puces" aria-label="Fiche sommaire">
-            {s.champs.map((c, i) => {
-              const contenu = <>
-                <span className="rig-vged__puce-libelle">{c.libelle}</span>{' '}
-                <span className={'rig-vged__puce-valeur' + (c.mono ? ' rig-vged__puce-valeur--mono' : '')}>{c.valeur}</span>
-              </>
-              const ouvre = c.ouvre
-              return ouvre
-                ? <button key={i} type="button" className="rig-vged__puce rig-vged__puce--lien" title={`Ouvrir le dossier ${ouvre}`}
-                          onClick={() => plan('ouvrirNumero', ouvre)}>{contenu}</button>
-                : c.libelle === 'SIREN' && /\d/.test(c.valeur)
-                ? <button key={i} type="button" className="rig-vged__puce rig-vged__puce--copie" title="Copier le SIREN"
-                          onClick={() => copier(c.valeur, 'SIREN')}>{contenu}</button>
-                : <span key={i} className="rig-vged__puce" title={c.libelle + ' ' + c.valeur}>{contenu}</span>
-            })}
-            {s.mention.length > 0 && <span className="rig-vged__mention">{s.mention}</span>}
-            {avisCopie && <span className="rig-vged__copie" role="status">{avisCopie}</span>}
-          </div>
+          <FicheRuban sommaire={s} avisCopie={avisCopie} plan={plan} copier={copier} />
         </div>
         {d.toutesActions && <ToutesActions vue={d.toutesActions} verbes={d.actions} numero={d.numero} nom={d.objet} plan={plan} copier={copier} />}
       </div>
@@ -365,7 +350,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
               <Etapes key="etapes" etapes={d.etapes} pagination={pagination} defilement={defilement}
                       defilementJoue={defilementJoue} plan={plan}
                       onValider={scellement.declencher} enFrappe={scellement.phase === 'frappe'} interruption={interruption} viser={champAViser}
-                      choisie={etapeChoisie} choisir={(index) => { if (!surElement || index !== etapeChoisie) plan('etapeChoisir', index) }} />
+                      choisie={etapeChoisie} choisir={choisirEtape} />
             )}
           </div>
         )}
@@ -399,8 +384,8 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                        vide={d.editionsVide} avis={d.editionsAvis} suggestions={d.editionsSuggestions}
                        destinataires={d.editionsDestinataires} documents={d.editionsDocuments}
                        affaire={{ numero: d.numero, objet: d.objet }} envois={d.editionsEnvois ?? 0}
-                       reprise={d.editionsReprise} plan={plan} ajouts={ajouts}
-                       choisie={editionChoisie} choisir={(ligne) => { if (!surElement || ligne !== editionChoisie) plan('editionChoisir', ligne) }} />
+                       reprise={d.editionsReprise} ajouts={ajouts}
+                       choisie={editionChoisie} choisir={choisirEdition} plan={plan} />
       {/* LES RACCOURCIS d'une lettre et leur aide « ? » (lot 5, AideClavier.tsx). */}
       <RaccourcisDossier verbes={d.actions} numero={d.numero} plan={plan} copier={copier} actif={clavier && !d.toutesActions} toutesActions={!d.sortie} />
       {scellement.afficherSceau && (
