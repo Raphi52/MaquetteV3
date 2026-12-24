@@ -112,8 +112,22 @@ summary.rig-ruban__nom:focus-visible { outline: 2px solid var(--rig-focus); }
 .rig-ruban__crans button:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
 .rig-ruban__crans button:disabled { opacity: .5; cursor: not-allowed; }
 
-/* La fiche sommaire : trois ou quatre lignes de puces a droite, la moitie vide du ruban. */
-.rig-ruban > .rig-vged__puces { flex: 0 0 auto; max-width: min(36%, 520px); align-self: center; justify-content: flex-end; }
+/* La fiche sommaire (FicheRuban.tsx) : quatre lignes de puces au plus, a droite ; au-dela, trois, et le reste sous « Fiche +8 », a la
+   hauteur du nom des groupes. */
+.rig-ruban__fiche { flex: 0 0 auto; max-width: min(36%, 520px); align-self: center; }
+.rig-ruban__fiche > .rig-vged__puces { justify-content: flex-end; }
+.rig-vged__puces--bornees { overflow: clip; overflow-clip-margin: 3px; }
+.rig-vged__puce--rangee { visibility: hidden; }
+.rig-ruban__fiche .rig-vged__puce-libelle { flex: none; }
+.rig-ruban__fiche .rig-vged__puce-valeur { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rig-ruban__pied { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 3px; }
+.rig-ruban__menu--fiche { width: 440px; max-width: 80vw; max-height: 60vh; overflow: auto; }
+.rig-ruban__menu--fiche > .rig-vged__puce {
+  display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; flex: none; padding: 5px 8px; border: 0; border-radius: 8px;
+  background: none; box-shadow: none; font: 500 13px/1.4 var(--rig-font); text-align: left; white-space: normal;
+}
+.rig-ruban__menu--fiche > button.rig-vged__puce { cursor: pointer; }
+.rig-ruban__menu--fiche > button.rig-vged__puce:hover { background: var(--rig-survol-ligne); }
 
 /* ---- Ce que le ruban vise, montre la ou il est (la piece choisie a deja le sien, .rig-arbre__ligne--actif). ---- */
 .rig-classeur__tete--choisie .rig-int__onglet { box-shadow: 0 0 0 2px var(--rig-accent); }
@@ -125,6 +139,7 @@ summary.rig-ruban__nom:focus-visible { outline: 2px solid var(--rig-focus); }
 @media (max-width: 1000px) {
   .rig-ruban { flex-wrap: wrap; }
   .rig-ruban__groupes { flex-basis: 100%; }
-  .rig-ruban > .rig-vged__puces { max-width: 100%; justify-content: flex-start; padding-left: 8px; }
+  .rig-ruban__fiche { max-width: 100%; padding-left: 8px; }
+  .rig-ruban__fiche > .rig-vged__puces, .rig-ruban__pied { justify-content: flex-start; }
   .rig-ruban__tete .rig-ta__bouton { font-size: 0; gap: 0; padding: 7px 10px; }
 }

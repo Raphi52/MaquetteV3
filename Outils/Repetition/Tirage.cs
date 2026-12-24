@@ -12,21 +12,26 @@ internal static class Tirage
 {
     /// <summary>Les demandes validees de ces processus, <paramref name="nombre"/> par code, saisies depuis un poste dont le nom commence par <paramref name="poste"/>.
     /// RIGAPP : les serveurs du greffe. RIG_DEV porte aussi les essais des developpeurs depuis leur PC (« 1 Rue FICTIVE DE TEST », 10 des 20 premiers avoirs tires
-    /// le 23/12/2026) : ils ne disent rien de l'usage du greffe. Vide : toutes les demandes.</summary>
-    internal static async Task DemandesAsync(string source, IReadOnlyCollection<string> codes, int nombre, DateTime depuis, string poste, TextWriter sortie)
+    /// le 23/12/2026) : ils ne disent rien de l'usage du greffe. Vide : toutes les demandes. <paramref name="avant"/> : RIG_DEV est une restauration du 24/03/2026,
+    /// les demandes nees ensuite sont des essais, et reprennent des numeros deja servis. <paramref name="graine"/> change le tirage ; <paramref name="dejaCitees"/>
+    /// (les numeros lus dans l'inventaire) n'y entrent pas : une demande sur laquelle l'ecran a ete mis au point ne le prouve plus. <paramref name="sansMere"/> : celles qu'un agent a saisies,
+    /// pas celles qu'une autre demande a creees (une ordonnance nee d'une injonction en masse).</summary>
+    internal static async Task DemandesAsync(string source, IReadOnlyCollection<string> codes, int nombre, DateTime depuis, string poste, TextWriter sortie,
+                                             DateTime? avant = null, string graine = "", IReadOnlyCollection<int>? dejaCitees = null, bool sansMere = false)
     {
         await using var cn = new SqlConnection(source);
         await cn.OpenAsync();
+        var filtre = "DMND_CODE_PROSS = @c AND DMND_DATE_CREATION >= @d AND DMND_DATE_CREATION < @a AND DMND_NOM_UTILISATEUR LIKE @u" + (sansMere ? " AND ISNULL(DMND_ID_DMND_MERE, 0) = 0" : "");
         foreach (var code in codes)
         {
-            var etats = await RejouerFormalite.LireAsync(cn, "SELECT DMND_ETAT_DEMANDE AS e, COUNT(*) AS n FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = @c AND DMND_DATE_CREATION >= @d AND DMND_NOM_UTILISATEUR LIKE @u GROUP BY DMND_ETAT_DEMANDE",
-                                                             ("@c", code), ("@d", depuis), ("@u", poste + "%"));
+            (string, object?)[] p = [("@c", code), ("@d", depuis), ("@a", avant ?? new DateTime(9999, 1, 1)), ("@u", poste + "%")];
+            var etats = await RejouerFormalite.LireAsync(cn, $"SELECT DMND_ETAT_DEMANDE AS e, COUNT(*) AS n FROM dbo.DEMANDE WHERE {filtre} GROUP BY DMND_ETAT_DEMANDE", p);
             sortie.WriteLine($"{code} depuis le {depuis:dd/MM/yyyy} : {string.Join(", ", etats.Select(e => $"{e["n"]} a l'etat « {e["e"]} »"))}");
-            var tirees = await RejouerFormalite.LireAsync(cn, """
-                SELECT TOP (@n) DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_DATE_CREATION FROM dbo.DEMANDE
-                WHERE DMND_CODE_PROSS = @c AND DMND_ETAT_DEMANDE = 'V' AND DMND_DATE_CREATION >= @d AND DMND_NOM_UTILISATEUR LIKE @u
-                ORDER BY HASHBYTES('MD5', CONVERT(varchar(12), DMND_ID_DMND))
-                """, ("@n", nombre), ("@c", code), ("@d", depuis), ("@u", poste + "%"));
+            var tirees = await RejouerFormalite.LireAsync(cn, $"""
+                SELECT TOP (@n) DMND_ID_DMND FROM dbo.DEMANDE
+                WHERE {filtre} AND DMND_ETAT_DEMANDE = 'V' AND DMND_ID_DMND NOT IN ({string.Join(", ", (dejaCitees ?? []).Append(0))})
+                ORDER BY HASHBYTES('MD5', CONCAT(CONVERT(varchar(40), @graine), CONVERT(varchar(12), DMND_ID_DMND)))
+                """, [.. p, ("@n", nombre), ("@graine", graine)]);
             sortie.WriteLine($"  {string.Join(",", tirees.Select(t => t["DMND_ID_DMND"]))}");
         }
     }

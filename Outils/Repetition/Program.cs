@@ -46,8 +46,9 @@ using RigV3.Repetition;
 //   RigV3.Repetition <un rejeu> --demandes <id>[,<id>...] --serveur <http://127.0.0.1:51xx> --fichier <donnees-dev.json a soi> [--source <copie de la base V2>]
 //       de vraies demandes de RIG v2 rejouees par l'ecran de la V3 dans un jeu a soi, et comparees ligne a ligne : la liste, une ligne par rejeu, est
 //       Rejeux.cs. 0 aucun ecart, 4 des ecarts, 1 refusee par la V3, 2 non rejouee.
-//   RigV3.Repetition tirer-demandes --codes <code>[,<code>...] [--nombre 20] [--depuis 2025-01-01] [--poste RIGAPP] [--source <chaine V2>]
+//   RigV3.Repetition tirer-demandes --codes <code>[,<code>...] [--nombre 20] [--depuis 2025-01-01] [--poste RIGAPP] [--source <chaine V2>] [--avant 2026-03-25] [--graine lot23] [--exclure <fichier>[,<fichier>]] [--sans-mere]
 //       des demandes validees de RIG_DEV tirees au sort, toujours les memes (Tirage.cs) : ce que « couvert » doit rejouer. La base est lue seulement.
+//       --exclure docs/reconstruction/couverture-v2/ecrans.md : jamais une demande que l'inventaire cite deja ; --avant : jamais un essai ne apres la restauration de RIG_DEV.
 //   RigV3.Repetition lignes-demande --demandes <id>[,<id>...] [--source <chaine V2>]
 //       tout ce que RIG v2 a ecrit pour ces demandes, table par table (lettre recommandee, paraphes, coffre-fort, facture, editions).
 //   RigV3.Repetition modele-processus --codes <code>[,<code>...] [--source <chaine V2>]
@@ -204,7 +205,9 @@ switch (args.FirstOrDefault())
     {
         // Des demandes validees tirees au sort, toujours les memes, et combien il y en a par etat (Tirage.cs, lot 7 du plan-9ec7f16d).
         await Tirage.DemandesAsync(Opt("source") ?? RejouerFormalite.Source, codesTires.Split(','), int.Parse(Opt("nombre") ?? "20", CultureInfo.InvariantCulture),
-            DateTime.ParseExact(Opt("depuis") ?? "2025-01-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), Opt("poste") ?? "RIGAPP", Console.Out);
+            DateTime.ParseExact(Opt("depuis") ?? "2025-01-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), Opt("poste") ?? "RIGAPP", Console.Out,
+            Opt("avant") is { } fin ? DateTime.ParseExact(fin, "yyyy-MM-dd", CultureInfo.InvariantCulture) : null, Opt("graine") ?? "",
+            Opt("exclure") is { Length: > 0 } inventaire ? [.. System.Text.RegularExpressions.Regex.Matches(string.Concat(inventaire.Split(',').Select(File.ReadAllText)), @"\b[67]\d{6}\b").Select(m => int.Parse(m.Value, CultureInfo.InvariantCulture)).Distinct()] : null, o.ContainsKey("sans-mere"));
         return 0;
     }
     case "lignes-demande" when Opt("demandes") is { Length: > 0 } demandesLues:

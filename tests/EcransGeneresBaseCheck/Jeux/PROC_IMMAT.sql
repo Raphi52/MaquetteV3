@@ -445,7 +445,8 @@ IF OBJECT_ID(N'v2.CASIER_JUDICIAIRE') IS NOT NULL AND COL_LENGTH('v2.CASIER_JUDI
 IF OBJECT_ID(N'v2.CASIER_JUDICIAIRE') IS NOT NULL AND COL_LENGTH('v2.CASIER_JUDICIAIRE', 'CSRJD_NOM_MERE') IS NULL ALTER TABLE v2.CASIER_JUDICIAIRE ADD CSRJD_NOM_MERE varchar(50) NULL;
 IF OBJECT_ID(N'v2.CASIER_JUDICIAIRE') IS NOT NULL AND COL_LENGTH('v2.CASIER_JUDICIAIRE', 'CSRJD_PRENOMS_MERE') IS NULL ALTER TABLE v2.CASIER_JUDICIAIRE ADD CSRJD_PRENOMS_MERE varchar(50) NULL;
 EXEC(N'INSERT INTO rcs.TypeActe (Code, LibelleDeveloppe) SELECT ''STCCONF'', ''Statuts constitutifs (confidentiel)''
-WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeActe WHERE Code = ''STCCONF'');');
+WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeActe WHERE Code = ''STCCONF'');
+UPDATE rcs.TypeActe SET NatureActe = ''STC'' WHERE Code = ''STCCONF'';');
 EXEC(N'INSERT INTO rcs.TypeMention (Code, Nature, TexteParDefaut) SELECT v.c, ''O'', REPLACE(v.t, ''/'', CHAR(13) + CHAR(10)) FROM (VALUES
     (''CSACB'', ''Immatriculation principale sans activité avec dépôt des actes constitutifs d''''une personne morale :/Siège social : [ADR_SIEGE]/à compter du [DATE_EFFET]''),
     (''ICRE'', ''Immatriculation principale d''''une personne physique :/Etablissement principal : [ADR_PRI]/à compter du [DATE_EFFET]''),

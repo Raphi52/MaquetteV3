@@ -71,7 +71,7 @@ internal static class DirigeantsV2
         {
             void Rouge(string message) => erreurs.Add(IssueGeste.Champ(etape, champPm, $"Ligne {l.Rang} : {message}"));
             var (pays, refusPays) = await PaysAsync(geste, l[ColonneSiegePays], ct);
-            var manquants = ColonnesPm.Where(c => c != ColonneSiren && l[c].Length == 0 && !(c == ColonneSiegeCp && pays != "FRA")).ToList();
+            var manquants = ColonnesPm.Where(c => c is not (ColonneSiren or ColonneSiegeVoie) /* un siège sans voie existe : 6672841 */ && l[c].Length == 0 && !(c == ColonneSiegeCp && pays != "FRA")).ToList();
             if (manquants.Count > 0) { Rouge(Manquent(manquants)); continue; }
             var refusee = false;
             if (refusPays is not null) { Rouge(refusPays); refusee = true; }
