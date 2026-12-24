@@ -191,8 +191,8 @@ internal static partial class BancJudiciaire
         var fichierV2 = Encoding.UTF8.GetString((byte[])(await Lire(edi, "SELECT FICSOR_FICHIER x FROM FICHIER_SORTANT WHERE FICSOR_ID_FICSOR = @i", ("@i", envoyes[0]["s"])))[0]["x"]!).Split("\r\n");
         var casiers = string.Join(",", envoyes.Select(e => e["i"]));
         await Copier(b, $"SELECT * FROM dbo.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD IN ({casiers})", "v2.CASIER_JUDICIAIRE");
-        await Copier(b, "SELECT R_CODEGREFFE_VALEUR, R_CODEGREFFE_CODE_CJN FROM dbo.CODE_GREFFE", "v2.CODE_GREFFE");
-        await Copier(b, "SELECT R_PAYS_VALEUR, R_PAYS_CODE_PAYS_NUM FROM dbo.PAYS", "v2.PAYS");
+        await Copier(b, "SELECT R_CODEGREFFE_VALEUR Code, R_CODEGREFFE_CODE_CJN CodeCasierJudiciaire FROM dbo.CODE_GREFFE", "ref.Greffe");
+        await Copier(b, "SELECT R_PAYS_VALEUR Code, R_PAYS_CODE_PAYS_NUM CodeNumerique FROM dbo.PAYS", "ref.Pays");
         await Lire(b.Greffe, "DELETE FROM rcs.Mention; DELETE FROM rcs.Dossier; DELETE FROM rcs.Action;");
         await Copier(b, $"SELECT ACTRC_ID_ACTRC Id, ACTRC_ID_DSRCS IdDossier, 'X' CodeProcessus, '1' EtatAction FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN (SELECT CSRJD_ID_ACTRC FROM dbo.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD IN ({casiers}))", "rcs.Action");
         await Copier(b, $"SELECT DISTINCT DSSRC_ID_DSRCS Id, DSSRC_TYPE_RCS TypeRcs, DSSRC_NUM_GESTION NumeroGestion, CONVERT(date, '20000101') DateImmatriculation, 'X' MotifImmatriculation, GETDATE() ModifieLe, '1' EtatDossier FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS IN (SELECT ACTRC_ID_DSRCS FROM dbo.ACTION_RCS JOIN dbo.CASIER_JUDICIAIRE ON CSRJD_ID_ACTRC = ACTRC_ID_ACTRC WHERE CSRJD_ID_CSRJD IN ({casiers}))", "rcs.Dossier");

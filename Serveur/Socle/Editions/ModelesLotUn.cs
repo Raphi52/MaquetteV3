@@ -42,6 +42,7 @@ public static class ModelesLotUn
         ["EFORMA1_3_IMP"] = "EFORMA1",
         ["LDAS_1_IMP"] = "LDAS",
         ["CDAS_1_IMP"] = "CDAS",
+        ["DASL_1_IMP"] = "DASL",
         ["7CNO_2_IMP"] = "7CNO",
         ["7CNO_3_IMP"] = "7CNO",
         ["7CNO_4_IMP"] = "7CNO",

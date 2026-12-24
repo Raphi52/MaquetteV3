@@ -246,12 +246,13 @@ internal static partial class FluxEditionsRcs
             """, ct, ("@i", idDest)) : null;
 
     /// <summary>L'etape « références » : celles du client, les notres, celles du dossier (s'il y en a un), l'interlocuteur.</summary>
-    private static async Task ReferencesLotUnAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, Dictionary<string, object?> d, Dossier? dossier, Dictionary<string, object?>? dest, Greffe g, CancellationToken ct)
+    /// <param name="bordereau">Le bordereau des actes commandes (DASL) : la civilite de l'inscrit suit les references du dossier, et sans destinataire l'adresse reste blanche.</param>
+    private static async Task ReferencesLotUnAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, Dictionary<string, object?> d, Dossier? dossier, Dictionary<string, object?>? dest, Greffe g, CancellationToken ct, bool bordereau = false)
     {
         string V(string c) => FluxModelesHtml.Texte(d[c]).Trim();
         string D(string c) => FluxModelesHtml.Texte(dest?[c]).Trim();
         var references = dest is not null ? D("Refs") : await ScalaireAsync(cn, "SELECT TOP (1) FACTU_REFERENCES_CLIENT FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p", V("DMND_NUM_DEMANDE"), ct);
-        var bloc = (dest is not null ? D("Bloc") : e.Designation + "|" + e.BlocAdresse).Replace("\r\n", "|", StringComparison.Ordinal);
+        var bloc = (dest is not null ? D("Bloc") : bordereau ? "" : e.Designation + "|" + e.BlocAdresse).Replace("\r\n", "|", StringComparison.Ordinal);
 
         var etape = flux.Etape("références", false);
         etape.Operation("références client").Ult("'non indiquées'", references.Length == 0 ? "non indiquées" : "").Ult("références client", references).Ult("adresse destinataire", bloc);
@@ -269,6 +270,9 @@ internal static partial class FluxEditionsRcs
         etape.Operation("références dossier").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? "RCS " + g.Ville : "").Ult("N° de gestion", dossier?.NumeroGestion)
             .Ult("PM dénomination d'usage", dossier?.Denomination).Ult("PP civilité", Capitale(FluxModelesHtml.Texte(pp?["Civilite"]))).Ult("PP prénoms", FluxModelesHtml.Texte(pp?["Prenoms"]))
             .Ult("PP patronyme", FluxModelesHtml.Texte(pp?["Patronyme"])).Ult("separateur/", siren.Length > 0 ? "/" : "");
+        // 7CIVILITE : celle de la personne physique, sinon « ND » (Madame, Monsieur).
+        if (bordereau)
+            etape.Dernier.Ult("civilité", (FluxModelesHtml.Texte(pp?["Civilite"]) is { Length: > 0 } c ? Capitale(c) : Capitale(await ScalaireAsync(cn, "SELECT LibelleDeveloppe FROM ref.Civilite WHERE Code = @p", "ND", ct))) + ",");
         // 7INTERLOC : l'agent de la demande, ses initiales si le reglage le veut.
         var interlocuteur = await GreffeEditions.ReglageAsync(cn, "INITIALES_POUR_INTERLOCUTEUR", ct) == "1" ? V("Abrege")
             : (V("Prenom").Length > 0 ? PremieresMajuscules(V("Prenom")) + " " : "") + V("Nom").ToUpper(FluxModelesHtml.Fr);

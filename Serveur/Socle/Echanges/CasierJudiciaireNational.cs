@@ -65,10 +65,9 @@ public static class CasierJudiciaireNational
     internal static async Task<Dictionary<string, string>?> ComposerAsync(SqlConnection baseGreffe, string greffe, int casier, int idFlux, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT c.*, d.NumeroGestion, d.TypeRcs, g.R_CODEGREFFE_CODE_CJN AS Demandeur, p.R_PAYS_CODE_PAYS_NUM AS Pays
+            SELECT c.*, d.NumeroGestion, d.TypeRcs, g.CodeCasierJudiciaire AS Demandeur, p.CodeNumerique AS Pays
             FROM v2.CASIER_JUDICIAIRE AS c LEFT JOIN rcs.Action AS a ON a.Id = c.CSRJD_ID_ACTRC LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
-            OUTER APPLY (SELECT TOP (1) R_CODEGREFFE_CODE_CJN FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @g) AS g
-            OUTER APPLY (SELECT TOP (1) R_PAYS_CODE_PAYS_NUM FROM v2.PAYS WHERE R_PAYS_VALEUR = c.CSRJD_PAYS) AS p
+            LEFT JOIN ref.Greffe AS g ON g.Code = @g LEFT JOIN ref.Pays AS p ON p.Code = c.CSRJD_PAYS
             WHERE c.CSRJD_ID_CSRJD = @id
             """, baseGreffe);
         cmd.Parameters.AddWithValue("@g", greffe);
@@ -138,7 +137,7 @@ public static class CasierJudiciaireNational
             // Le numero du flux est dans la demande : inscrit d'abord, rempli ensuite.
             var idFlux = await FluxSortants.EcrireAsync(commune, tx, CodeEdi, greffe, casier, EtatsFluxSortant.Extrait, null, "XML", null, null, le, ct);
             var flux = await ComposerAsync(baseGreffe, greffe, casier, idFlux, ct) ?? throw new InvalidOperationException($"Impossible de charger le casier judiciaire d'id {casier} sur le greffe {greffe}");
-            if (flux["IdentifiantDemandeur"].Length == 0) throw new InvalidOperationException($"Le greffe {greffe} n'a pas de code au casier judiciaire (CODE_GREFFE.R_CODEGREFFE_CODE_CJN) : aucune demande ne part.");
+            if (flux["IdentifiantDemandeur"].Length == 0) throw new InvalidOperationException($"Le greffe {greffe} n'a pas de code au casier judiciaire (ref.Greffe.CodeCasierJudiciaire) : aucune demande ne part.");
             await FluxSortants.EcrireAsync(commune, tx, CodeEdi, greffe, casier, EtatsFluxSortant.Extrait, Ecrire(flux), "XML", Reference(flux), null, le, ct);
             await using (var maj = new SqlCommand("UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ENVOI_CJN = @le, CSRJD_ETAT_CJN = @e WHERE CSRJD_ID_CSRJD = @id", baseGreffe))
             {

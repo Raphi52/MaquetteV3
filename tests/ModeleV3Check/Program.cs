@@ -461,7 +461,6 @@ static class Refonte
         ["rcs.Dossier.NumeroArchivage"] = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)",
         ["rcs.Insaisissabilite.LieuPublication"] = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)",
         ["rcs.ActeDepose.TailleDocument"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
-        ["rcs.ActeDepose.EmpreinteMd5"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
         ["rcs.ActeDepose.AvecPageGarde"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
         ["rcs.TypeEvenementRegistre.CodeInpi"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
         ["rcs.TypeEvenementRegistre.CodeInfogreffe"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",

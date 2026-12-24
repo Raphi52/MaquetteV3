@@ -13,6 +13,7 @@ public static class LigneDeCommande
         Dictionary<string, string> options;
         try { options = Options(args); }
         catch (ArgumentException e) { sortie.WriteLine(e.Message); return 3; }
+        if (options.TryGetValue("fichier-postal", out var postal)) return await FichierPostalAsync(postal, options, sortie, ct);
         if (!options.TryGetValue("v2", out var v2) || !options.TryGetValue("v3", out var v3) || v2.Length == 0 || v3.Length == 0)
         {
             sortie.WriteLine("Usage : RigV3.Import --v2 <chaine de la base V2> --v3 <chaine de la base V3> [--domaines ref,rcs] [--controle-seul] [--refaire] " +
@@ -60,8 +61,35 @@ public static class LigneDeCommande
         return rapport.CodeSortie;
     }
 
+    /// <summary>« --fichier-postal » : MEDIA_POSTE, lue seulement, dans ref.CommunePostale et ref.VoiePostale. Seule la base ECRITE doit etre sur ce poste.</summary>
+    private static async Task<int> FichierPostalAsync(string source, Dictionary<string, string> options, TextWriter sortie, CancellationToken ct)
+    {
+        if (!options.TryGetValue("v3", out var v3) || options.Keys.Any(o => o is not ("fichier-postal" or "v3" or "exploitation")))
+        {
+            sortie.WriteLine("Usage : RigV3.Import --fichier-postal <chaine de la base MEDIA_POSTE> --v3 <chaine de la base V3> [--exploitation]");
+            return 3;
+        }
+        try
+        {
+            if (!options.ContainsKey("exploitation") && !BaseJetable.EstServeurLocal(v3))
+            {
+                sortie.WriteLine($"Refuse : {new SqlConnectionStringBuilder(v3).DataSource} n'est pas le serveur de ce poste (--exploitation chez Amitel).");
+                return 3;
+            }
+            await using var de = new SqlConnection(source);
+            await using var vers = new SqlConnection(v3);
+            await de.OpenAsync(ct);
+            await vers.OpenAsync(ct);
+            var b = await FichierPostal.ReprendreAsync(de, vers, ct);
+            sortie.WriteLine($"Fichier postal repris : {b.Communes} noms de commune, {b.Voies} voies, en {b.Duree.TotalSeconds:F0} s.");
+            return 0;
+        }
+        catch (ArgumentException e) { sortie.WriteLine($"Chaine de connexion illisible : {e.Message}"); return 3; }
+        catch (Exception e) when (e is SqlException or InvalidOperationException) { sortie.WriteLine($"Reprise annulee, l'ancien fichier reste : {e.Message}"); return 4; }
+    }
+
     private static readonly string[] Drapeaux = ["controle-seul", "refaire", "exploitation"];
-    private static readonly string[] AValeur = ["v2", "v3", "domaines", "lot"];
+    private static readonly string[] AValeur = ["v2", "v3", "domaines", "lot", "fichier-postal"];
 
     private static Dictionary<string, string> Options(string[] args)
     {

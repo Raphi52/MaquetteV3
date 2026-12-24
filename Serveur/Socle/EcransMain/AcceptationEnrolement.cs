@@ -142,10 +142,13 @@ internal static class AcceptationEnrolement
     private static async Task<string?> TraduireAsync(GesteEnCours geste, string table, string? code, string quoi, CancellationToken ct)
     {
         if (code is null) return null;
-        var nom = table.Replace("_", "", StringComparison.Ordinal);
-        var prefixe = "R_" + nom[..Math.Min(nom.Length, 10)] + "_";
-        var (source, valeur, infogreffe) = ListeDeCodes.Neuves.TryGetValue(table, out var neuve) ? (neuve, "Code", "CodeInfogreffe") : ($"v2.{table}", prefixe + "VALEUR", prefixe + "INFOGREFFE");
-        await using var r = await geste.LireAsync($"SELECT TOP (1) {valeur} FROM {source} WHERE CHARINDEX(@s + @c + @s, @s + {infogreffe} + @s) > 0 ORDER BY {valeur}", ct, new SqlParameter("@c", code), new SqlParameter("@s", Separateur));
+        var requete = table switch
+        {
+            "CODE_AFFAIRE" => "SELECT TOP (1) R_CODEAFFAIR_VALEUR FROM v2.CODE_AFFAIRE WHERE CHARINDEX(@s + @c + @s, @s + R_CODEAFFAIR_INFOGREFFE + @s) > 0 ORDER BY R_CODEAFFAIR_VALEUR",
+            "DELIVRANCE" => "SELECT TOP (1) R_DELIVRANCE_VALEUR FROM v2.DELIVRANCE WHERE CHARINDEX(@s + @c + @s, @s + R_DELIVRANCE_INFOGREFFE + @s) > 0 ORDER BY R_DELIVRANCE_VALEUR",
+            _ => $"SELECT TOP (1) Code FROM {ListeDeCodes.Referentiel(table).Table} WHERE CHARINDEX(@s + @c + @s, @s + CodeInfogreffe + @s) > 0 ORDER BY Code",
+        };
+        await using var r = await geste.LireAsync(requete, ct, new SqlParameter("@c", code), new SqlParameter("@s", Separateur));
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : throw new Refus($"Le greffe n'a pas de correspondance pour {quoi} « {code} » de la plateforme : complétez la table {table}.");
     }
 
