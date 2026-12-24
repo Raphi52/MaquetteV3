@@ -126,7 +126,7 @@ public static class FusionDocx
         return noms;
     }
 
-    private static bool EstPartieTexte(string nom)
+    internal static bool EstPartieTexte(string nom)
         => nom == "word/document.xml" || Regex.IsMatch(nom, @"^word/(header|footer)\d*\.xml$", RegexOptions.CultureInvariant);
 
     // ------------------------------------------------------------------------------------------------------------- LES CHAMPS
@@ -315,7 +315,7 @@ public static class FusionDocx
 
     // ------------------------------------------------------------------------------------------------------------- LE PAQUET (ZIP)
 
-    private static Dictionary<string, byte[]> Lire(byte[] docx)
+    internal static Dictionary<string, byte[]> Lire(byte[] docx)
     {
         using var zip = new ZipArchive(new MemoryStream(docx), ZipArchiveMode.Read);
         var parties = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -329,7 +329,7 @@ public static class FusionDocx
         return parties;
     }
 
-    private static byte[] Ecrire(XDocument xml)
+    internal static byte[] Ecrire(XDocument xml)
     {
         using var m = new MemoryStream();
         using (var w = XmlWriter.Create(m, new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = false }))
@@ -338,7 +338,7 @@ public static class FusionDocx
     }
 
     /// <summary>Les parties du .docx et ce que les images y ajoutent (fichiers de word/media, relations, type PNG).</summary>
-    private sealed class Paquet(Dictionary<string, byte[]> parties)
+    internal sealed class Paquet(Dictionary<string, byte[]> parties)
     {
         private int _image;
         private int _dessin = 1000;

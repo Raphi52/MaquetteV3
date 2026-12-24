@@ -262,8 +262,10 @@ internal static class FusionMaquette
             foreach (var e in contenu) e.Remove();
             debut.Remove();
             fin.Remove();
+            if (parent.CommeAspose && lignes.Count == 0 && meme.Name == W + "p") RetirerSiVide(meme);
             return;
         }
+        if (parent.CommeAspose && RepeterCommeAspose(debut, fin, lignes)) return;
         if (trDebut is not null && trDebut == trFin && pDebut != pFin)
         {
             debut.Remove();
@@ -296,6 +298,81 @@ internal static class FusionMaquette
         // Une region a cheval sur des conteneurs differents : ses marques tombent, son contenu se fusionne avec les donnees simples.
         debut.Remove();
         fin.Remove();
+    }
+
+    /// <summary>La region coupee EXACTEMENT a ses marques, comme Aspose (ExecuteWithRegions, UseWholeParagraphAsRegion = false : AmiAsposeWord.cs, SetAsposeForMailMerge). Une maquette
+    /// convertie de l'ancien .html ferme une region et ouvre la suivante dans le MEME paragraphe (« TableEnd:CREANCIER_PP TableStart:CREANCIER_PM ») : repeter les paragraphes
+    /// entiers emporterait la voisine. Mesure sur les recepisses d'inscription 4448284 et 4448419 de RIG_DEV (24/12/2026) : le paragraphe ou deux morceaux se rejoignent
+    /// prend la mise en forme du dernier ; une region sans donnee qui ne laisse rien de son paragraphe l'emporte. Faux : une autre disposition, que l'appelant traite.</summary>
+    private static bool RepeterCommeAspose(XElement debut, XElement fin, IReadOnlyList<Contexte> lignes)
+    {
+        var (pDebut, pFin) = (debut.Ancestors(W + "p").FirstOrDefault(), fin.Ancestors(W + "p").FirstOrDefault());
+        if (pDebut is null || pFin is null) return false;
+        if (pDebut != pFin && pDebut.Parent == pFin.Parent && debut.Parent == pDebut && fin.Parent == pFin && pDebut.IsBefore(pFin))
+        {
+            var milieu = pDebut.ElementsAfterSelf().TakeWhile(e => e != pFin).ToList();
+            var modele = new List<XElement> { Paragraphe(pDebut, debut.ElementsAfterSelf()) };
+            modele.AddRange(milieu);
+            modele.Add(Paragraphe(pFin, fin.ElementsBeforeSelf()));
+            var sortie = new List<XElement>();
+            XElement? courant = Paragraphe(pDebut, debut.ElementsBeforeSelf());
+            foreach (var ligne in lignes)
+            {
+                var copie = new XElement(W + "tmp", modele.Select(e => new XElement(e)));
+                FusionnerPortee(copie, ligne);
+                foreach (var (bloc, i) in copie.Elements().ToList().Select((b, i) => (b, i)))
+                {
+                    if (i == 0 && bloc.Name == W + "p" && courant is not null) { Joindre(courant, bloc, bloc.Elements()); continue; }
+                    if (courant is not null) sortie.Add(courant);
+                    courant = bloc.Name == W + "p" ? new XElement(bloc) : null;
+                    if (courant is null) sortie.Add(new XElement(bloc));
+                }
+            }
+            courant ??= new XElement(W + "p");
+            Joindre(courant, pFin, fin.ElementsAfterSelf());
+            sortie.Add(courant);
+            foreach (var e in milieu) e.Remove();
+            pFin.Remove();
+            pDebut.ReplaceWith(sortie);
+            // ReplaceWith copie un element deja place ; ceux-ci ne le sont pas, « courant » est donc bien celui du document.
+            if (lignes.Count == 0) RetirerSiVide(courant);
+            return true;
+        }
+        var (trDebut, trFin) = (debut.Ancestors(W + "tr").FirstOrDefault(), fin.Ancestors(W + "tr").FirstOrDefault());
+        if (trDebut is null || trFin is null || trDebut.Parent != trFin.Parent || trDebut == trFin && pDebut.Parent == pFin.Parent) return false;
+        var rangees = trDebut.ElementsAfterSelf().TakeWhile(_ => trDebut != trFin).TakeWhile(e => e != trFin).Prepend(trDebut).ToList();
+        if (trDebut != trFin) rangees.Add(trFin);
+        debut.Remove();
+        fin.Remove();
+        foreach (var ligne in lignes)
+        {
+            var copie = new XElement(W + "tmp", rangees.Select(r => new XElement(r)));
+            FusionnerPortee(copie, ligne);
+            trDebut.AddBeforeSelf(copie.Elements());
+        }
+        var tableau = trDebut.Parent!;
+        foreach (var r in rangees) r.Remove();
+        if (!tableau.Elements(W + "tr").Any()) tableau.Remove();
+        return true;
+
+        static XElement Paragraphe(XElement p, IEnumerable<XElement> contenu)
+            => new(W + "p", p.Element(W + "pPr") is { } pPr ? new XElement(pPr) : null, contenu.Where(e => e.Name != W + "pPr").Select(e => new XElement(e)));
+
+        // La marque de fin de paragraphe porte sa mise en forme : le paragraphe joint prend celle du morceau qui le termine.
+        static void Joindre(XElement courant, XElement suivant, IEnumerable<XElement> contenu)
+        {
+            courant.Element(W + "pPr")?.Remove();
+            if (suivant.Element(W + "pPr") is { } pPr) courant.AddFirst(new XElement(pPr));
+            courant.Add(contenu.Where(e => e.Name != W + "pPr").Select(e => new XElement(e)));
+        }
+    }
+
+    /// <summary>Retire un paragraphe dont une region sans donnee n'a rien laisse ; le dernier d'une cellule reste (une cellule finit par un paragraphe).</summary>
+    private static void RetirerSiVide(XElement p)
+    {
+        if (p.Parent is null || p.Elements().Any(e => e.Name != W + "pPr" && e.Name != W + "bookmarkStart" && e.Name != W + "bookmarkEnd" && e.Name != W + "proofErr")) return;
+        if (p.Parent.Name != W + "body" && p.Parent.Name != W + "tmp" && p.ElementsBeforeSelf().LastOrDefault()?.Name != W + "p" && !p.ElementsAfterSelf().Any()) return;
+        p.Remove();
     }
 
     /// <summary>Les courses d'une valeur : son texte, ses sauts de ligne (« \v ») et ses tabulations, dans la mise en forme du champ.</summary>
@@ -358,6 +435,8 @@ internal static class FusionMaquette
         private readonly DonneesFusion _donnees;
         private readonly Dictionary<string, string> _simples;
         private readonly XElement? _noeud;
+
+        internal bool CommeAspose => _donnees.CommeAspose;
 
         private Contexte(DonneesFusion donnees, Dictionary<string, string> simples, XElement? noeud)
             => (_donnees, _simples, _noeud) = (donnees, simples, noeud);
@@ -426,8 +505,9 @@ internal static class FusionMaquette
                     var dernier = champ.Replace("-", ".").Split('.').LastOrDefault() ?? "";
                     var v = UltCommencant(operation, Filtrer(dernier, sansChiffres: false));
                     if (v.Length == 0) v = UltCommencant(operation, Filtrer(dernier));
-                    if (v.Length == 0) v = UltFinissant(operation, champ);
-                    if (v.Length > 0) return v;
+                    // Vide ou absent dans CETTE operation : vide, jamais la valeur d'une autre (OperationMailMergeDataSource.GetValue rend vrai). Mesure sur le recepisse 4448292 :
+                    // l'auteur du seul troisieme acte ne s'imprime pas sur les deux premiers.
+                    return v.Length > 0 ? v : UltFinissant(operation, champ);
                 }
                 else
                 {
@@ -440,26 +520,30 @@ internal static class FusionMaquette
             {
                 var operation2 = etape.Elements("OPERATION").FirstOrDefault(o => Egal(Compact(Libelle(o)), Compact(morceaux[1].Trim())));
                 var ult = operation2?.Elements("ULT").FirstOrDefault(u => Egal(Compact(Libelle(u)), Compact(morceaux[2].Trim())));
-                if (ult is not null) return ValeurUlt(ult);
+                // L'operation trouvee sans cette ULT : vide, comme RIG v2 (EtapeMailMergeDataSource.GetValue).
+                if (operation2 is not null) return ult is null ? "" : ValeurUlt(ult);
             }
             return _simples.TryGetValue(champ, out var simple) ? simple
                  : _simples.TryGetValue(champ.Replace("_", " "), out simple) ? simple : "";
         }
 
-        /// <summary>_GetUltLibelle : l'ULT dont le libelle compacte est le nom (de preference) ou le commence.</summary>
+        /// <summary>_GetUltLibelle : l'ULT dont le libelle compacte est le nom ; sinon la derniere dont le libelle le commence, a la casse pres. Deux ULT du meme nom et de
+        /// valeurs differentes : vide.</summary>
         private static string UltCommencant(XElement operation, string nom)
         {
             var cible = Compact(nom);
-            if (cible.Length == 0) return "";
-            XElement? exact = null, debut = null;
+            string? valeur = null;
+            var complet = false;
             foreach (var ult in operation.Elements("ULT"))
             {
                 var l = Compact(Libelle(ult));
-                if (l.Length == 0 || !cible.StartsWith(l, StringComparison.OrdinalIgnoreCase)) continue;
-                if (Egal(l, cible)) { exact = ult; break; }
-                if (debut is null || l.Length > Compact(Libelle(debut)).Length) debut = ult;
+                if (!cible.StartsWith(l, StringComparison.Ordinal)) continue;
+                var exact = nom == l;
+                if (exact && complet && valeur != ValeurUlt(ult)) return "";
+                if (complet) continue;
+                (complet, valeur) = (exact, ValeurUlt(ult));
             }
-            return exact is not null ? ValeurUlt(exact) : debut is not null ? ValeurUlt(debut) : "";
+            return valeur ?? "";
         }
 
         /// <summary>_GetUltLibelleParSuffixe : le plus long libelle (lettres et chiffres seuls) qui finit le nom complet du champ.</summary>
@@ -483,4 +567,8 @@ internal static class FusionMaquette
 /// Les DONNEES d'une fusion : <paramref name="Simples"/> (le greffe, le destinataire, la date : FusionDocx.PreparerDonneesGreffe) et le
 /// <paramref name="Flux"/> (l'element DOCUMENT : ETAPE / OPERATION / ULT, le fichier de donnees de RIG v2) ; null sans flux.
 /// </summary>
-internal sealed record DonneesFusion(IReadOnlyDictionary<string, string> Simples, XElement? Flux);
+internal sealed record DonneesFusion(IReadOnlyDictionary<string, string> Simples, XElement? Flux)
+{
+    /// <summary>Les regions coupees exactement a leurs marques, comme la fusion Word des modeles « RIG .html » passes a Word (<see cref="ModelesWord"/>).</summary>
+    public bool CommeAspose { get; init; }
+}

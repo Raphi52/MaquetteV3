@@ -1,0 +1,111 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.Editions;
+
+// LES MODELES QUE RIG v2 IMPRIME AVEC LEUR VERSION WORD (MQTT_USE_DOCX ; Serveur/Socle/Editions/ModelesWord.cs, lot 5 du plan-30d57fd7, 24/12/2026). Le document de RIG v2
+// fait avec le .docx se reconnait a son nom de fichier (« maquetteOri<CODE>.v2.doc »). Pour celui-la, la V3 fabrique aussi sa version Word et le banc compare, lus par le meme Word :
+//   - le texte mot a mot et les images (comme les autres modeles) ;
+//   - la mise en page : nombre de pages, tableaux (lignes et colonnes), taille de chaque image, et chaque paragraphe du corps, meme vide, avec sa page et sa hauteur sur la page.
+internal static partial class Programme
+{
+    /// <summary>Le document de RIG v2 vient-il de la version Word du modele ?</summary>
+    private static async Task<bool> EstVersionWordAsync(SqlConnection v2, string numero)
+    {
+        await using var cmd = new SqlCommand("SELECT ISNULL(GDRG_NOM_FICHIER, '') FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT = @n", v2);
+        cmd.Parameters.AddWithValue("@n", numero);
+        return Regex.IsMatch(await cmd.ExecuteScalarAsync() as string ?? "", @"\.v\d+\.docx?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
+    /// <summary>La mise en page d'un document, lue par Word. Une ligne : page, hauteur du paragraphe sur la page (points), texte.</summary>
+    private sealed record MiseEnPage(int Pages, string[] Tableaux, string[] Images, (int Page, double Hauteur, string Texte)[] Lignes)
+    {
+        /// <summary>Un paragraphe a moins de deux points de sa place : l'arrondi du .doc (Word 97) face au .docx.</summary>
+        private const double Tolerance = 2;
+
+        /// <summary>Ce que <paramref name="v3"/> a de different ; vide : la meme mise en page.</summary>
+        public List<string> Ecarts(MiseEnPage v3)
+        {
+            var ecarts = new List<string>();
+            if (Pages != v3.Pages) ecarts.Add($"pages : {Pages} dans RIG v2, {v3.Pages} dans la V3");
+            if (!Tableaux.SequenceEqual(v3.Tableaux)) ecarts.Add($"tableaux : {string.Join(", ", Tableaux)} dans RIG v2, {string.Join(", ", v3.Tableaux)} dans la V3");
+            if (!Images.SequenceEqual(v3.Images)) ecarts.Add($"images : {string.Join(", ", Images)} dans RIG v2, {string.Join(", ", v3.Images)} dans la V3");
+            for (var i = 0; i < Math.Max(Lignes.Length, v3.Lignes.Length); i++)
+            {
+                if (i >= Lignes.Length || i >= v3.Lignes.Length) { ecarts.Add($"paragraphes : {Lignes.Length} dans RIG v2, {v3.Lignes.Length} dans la V3"); break; }
+                var (a, b) = (Lignes[i], v3.Lignes[i]);
+                if (a.Texte == b.Texte && a.Page == b.Page && Math.Abs(a.Hauteur - b.Hauteur) <= Tolerance) continue;
+                ecarts.Add($"paragraphe {i + 1} : « {Court(a.Texte)} » page {a.Page} à {a.Hauteur:0.#} pt dans RIG v2, « {Court(b.Texte)} » page {b.Page} à {b.Hauteur:0.#} pt dans la V3");
+                break;
+            }
+            return ecarts;
+        }
+    }
+
+    private sealed partial class LecteurWord
+    {
+        /// <summary>La mise en page de <paramref name="contenu"/> ; <paramref name="pdf"/> : le chemin ou l'ecrire aussi en PDF, pour la regarder.</summary>
+        public MiseEnPage? Lire(byte[] contenu, string extension, string? pdf)
+        {
+            MiseEnPage? resultat = null;
+            using var fin = new ManualResetEventSlim();
+            _travaux.Add(() =>
+            {
+                var fichier = Path.Combine(_dossier, $"{Guid.NewGuid():N}{extension}");
+                try
+                {
+                    File.WriteAllBytes(fichier, contenu);
+                    _word ??= RigV3Desktop.Pont.WordProtege.Creer(Type.GetTypeFromProgID("Word.Application") ?? throw new IOException("Word n'est pas installé sur ce poste"));
+                    dynamic d = RigV3Desktop.Pont.WordProtege.Ouvrir((object)_word, fichier, affiche: true);
+                    try { resultat = Lire(d, pdf); }
+                    finally { d.Close(0); }
+                }
+                catch (Exception e) when (e is System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or IOException)
+                {
+                    Console.WriteLine($"       (Word : {e.Message})");
+                    try { _word?.Quit(0); } catch (System.Runtime.InteropServices.COMException) { }
+                    _word = null;
+                }
+                finally
+                {
+                    try { File.Delete(fichier); } catch (IOException) { }
+                    fin.Set();
+                }
+            });
+            fin.Wait();
+            return resultat;
+        }
+
+        private static MiseEnPage Lire(dynamic d, string? pdf)
+        {
+            d.Repaginate();
+            var tableaux = new List<string>();
+            foreach (dynamic t in d.Tables) tableaux.Add($"{(int)t.Rows.Count}×{(int)t.Columns.Count}");
+            // Les images du corps, des en-tetes et des pieds que la page montre ; les codes carres flottants (Shapes) se comptent avec le texte (Images).
+            var images = new List<string>();
+            foreach (dynamic recit in d.StoryRanges)
+                foreach (dynamic i in recit.InlineShapes)
+                    images.Add($"{Math.Round((double)i.Width)}×{Math.Round((double)i.Height)} pt");
+            var lignes = new List<(int, double, string)>();
+            foreach (dynamic p in d.Paragraphs)
+            {
+                dynamic r = p.Range;
+                var texte = Regex.Replace(((string)r.Text).Replace('\v', '¶'), @"[\x00-\x1F]", "");
+                // Une image dans le texte : « / » dans un .docx, un caractere de controle dans un .doc ; ses dimensions sont comparees a part.
+                if ((int)r.InlineShapes.Count > 0) texte = texte.Replace("/", "", StringComparison.Ordinal);
+                r.Collapse(1);
+                lignes.Add(((int)r.Information(3), Math.Round(Convert.ToDouble((object)r.Information(6), CultureInfo.InvariantCulture), 1), texte));
+            }
+            if (pdf is not null) d.ExportAsFixedFormat(pdf, 17);
+            return new((int)d.ComputeStatistics(2), [.. tableaux], [.. images.Order(StringComparer.Ordinal)], [.. lignes]);
+        }
+    }
+
+    /// <summary>Les ecarts de mise en page entre le document Word de RIG v2 et celui de la V3 ; les deux PDF dans <paramref name="dossier"/>, pour les regarder cote a cote.</summary>
+    private static List<string> EcartsDeMiseEnPage(LecteurWord word, byte[] docV2, byte[] docV3, string dossier, string nom)
+    {
+        Directory.CreateDirectory(dossier);
+        var (v2, v3) = (word.Lire(docV2, ".doc", Path.Combine(dossier, $"{nom}-v2.pdf")), word.Lire(docV3, ".docx", Path.Combine(dossier, $"{nom}-v3.pdf")));
+        return v2 is null || v3 is null ? ["Word ne lit pas l'un des deux documents"] : v2.Ecarts(v3);
+    }
+}

@@ -38,10 +38,6 @@ internal static partial class Programme
         ("RPT_ETAT_NON_OPPOSIT", [4429763, 4429697, 4426398]),
     ];
 
-    /// <summary>Les récépissés que RIG v2 dev a faits avec un modèle Word (.docx, réglage MQTT_USE_DOCX depuis le 28/08/2026) : leur XML se compare, leur mise en page
-    /// n'est pas celle du modèle HTML que la V3 fusionne. Le récépissé 4434882 (31/07/2026) vient, lui, du modèle HTML.</summary>
-    private static readonly HashSet<int> DocumentsDocx = [4448419, 4448294, 4448292, 4448284];
-
     /// <summary>L'état de la base au jour où RIG v2 a fait le document, quand la copie du 01/12/2026 ne l'a plus : (avant le XML, avant le document). Joué dans une
     /// transaction annulée : la base de dev ne change pas.</summary>
     private static readonly Dictionary<int, (string AvantXml, string AvantDocument)> EtatsDuJour = new()
@@ -165,25 +161,29 @@ internal static partial class Programme
             .Concat(lu.Where(p => !attendu.ContainsKey(p.Key)).Select(p => $"{p.Key} en trop dans la V3 (« {Court(p.Value)} »)")).ToList();
         Exiger(ecarts.Count == 0, $"{cas} : XML de la V3 = XML de RIG v2, {attendu.Count} étapes, opérations et champs{(ecarts.Count == 0 ? "" : $" -- {ecarts.Count} écart(s) : " + string.Join(" ; ", ecarts.Take(8)))}");
 
-        if (DocumentsDocx.Contains(id)) return;
-
         // 2. Le document, depuis le XML de la V3 et le contexte de la base V3.
         var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None, MoteurModelesHtml.Origine);
         if (m is not null && etat) m = EtatsCommande.Remplir(m, e.Parametres);
         if (m is null || MoteurModelesHtml.NonRepris(m) is not null) { Exiger(false, $"{cas} : la V3 sait fusionner son modèle"); return; }
         await SqlAsync(v3, avantDocument);
-        var docV3 = MoteurModelesHtml.Fabriquer(m, fluxV3, await MoteurModelesHtml.ContexteAsync(v3, e, await DateDocumentV2Async(v2, numero), CancellationToken.None));
+        // Fait par RIG v2 avec la version Word du modèle (MQTT_USE_DOCX, depuis le 28/08/2026) : la V3 aussi, et la mise en page se compare (DocumentsWordLot2.cs).
+        var date = await DateDocumentV2Async(v2, numero);
+        var docx = m.Souple && await EstVersionWordAsync(v2, numero) ? await ModelesWord.DocumentAsync(v3, e, fluxV3, date, CancellationToken.None) : null;
+        var (octetsV3, extension) = docx is not null ? (docx, ".docx") : (MoteurModelesHtml.Fabriquer(m, fluxV3, await MoteurModelesHtml.ContexteAsync(v3, e, date, CancellationToken.None)).Octets, ".doc");
         await File.WriteAllBytesAsync(Path.Combine(dossier, $"{modele}-{id}-v2.doc"), docV2);
-        await File.WriteAllBytesAsync(Path.Combine(dossier, $"{modele}-{id}-v3.doc"), docV3.Octets);
+        await File.WriteAllBytesAsync(Path.Combine(dossier, $"{modele}-{id}-v3{extension}"), octetsV3);
         var texteV2 = word.Lire(docV2, ".doc");
         var images = word.Images;
-        var texteV3 = word.Lire(docV3.Octets, ".doc");
+        var texteV3 = word.Lire(octetsV3, extension);
         if (texteV2 is null || texteV3 is null) { Exiger(false, $"{cas} : Word lit les deux documents"); return; }
         var (manquent, deTrop, mots) = Ecarts(texteV2.SelectMany(Mots), texteV3.SelectMany(Mots));
         Exiger(manquent.Count == 0 && deTrop.Count == 0 && images == word.Images,
             $"{cas} : document de la V3 = document de RIG v2 mot à mot ({mots} mots, {images} images)"
             + (manquent.Count + deTrop.Count == 0 ? "" : $" -- manquent {string.Join(", ", manquent.Take(12))} ; en trop {string.Join(", ", deTrop.Take(12))}")
             + (images == word.Images ? "" : $" -- images : {images} dans RIG v2, {word.Images} dans la V3"));
+        if (docx is null) return;
+        var page = EcartsDeMiseEnPage(word, docV2, docx, dossier, $"{modele}-{id}");
+        Exiger(page.Count == 0, $"{cas} : mise en page de la version Word, pages, tableaux, images et paragraphes à leur place{(page.Count == 0 ? "" : " -- " + string.Join(" ; ", page))}");
     }
 
     /// <summary>Le XML d'une édition en « étape #j › opération #i › [ult] » → valeur ; une étape ou une opération y est aussi, même vide.</summary>
