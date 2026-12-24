@@ -27,6 +27,7 @@
     <Compile Include="DocumentsWordLot2.cs" />
     <Compile Include="Prevention.cs" />
     <Compile Include="Reclamations.cs" />
+    <Compile Include="EditionsALaDemande.cs" />
     <Compile Include="DocumentsCommande.cs" />
     <Compile Include="DocumentsRequisition.cs" />
     <Compile Include="Inscriptions.cs" />

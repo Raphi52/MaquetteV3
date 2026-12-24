@@ -249,7 +249,7 @@ internal sealed class ReglesFichesV3 : IReglesRecopie, IReglesTransfert
         // un role ouvre la V2 sans autre geste (CA01).
         new FicheV3(FicheV3.Fiche("UTILISATEUR", "soc.Compte", "REC-017", "compte d'agent", "Id",
             ("CompteWindows", "UTLST_LOGIN"), ("Nom", "UTLST_NOM"), ("Prenom", "UTLST_PRENOM"),
-            ("Abrege", "UTLST_ABREGE"), ("Civilite", "UTLST_CIVILITE"), ("CodeGreffe", "UTLST_CODE_GREFFE"),
+            ("Abrege", "UTLST_ABREGE"), ("Initiales", "UTLST_INITIALES"), ("Civilite", "UTLST_CIVILITE"), ("CodeGreffe", "UTLST_CODE_GREFFE"),
             ("IdService", "UTLST_ID_SRVC"), ("Desactive", "UTLST_DESACTIVE"), ("EstAmitel", "UTLST_ISAMITEL"),
             ("EstAdministrateur", "UTLST_ISADMIN"), ("EstAssistance", "UTLST_IS_HOTLINE"))
             .Traduite("UTLST_ID_SRVC", TraductionsFiches.ParService) with

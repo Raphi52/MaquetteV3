@@ -33,11 +33,13 @@ internal static partial class RejouerFormalite
         "COM_INSEE", "ARROND", "NUMERISE", "NBR_PAGES", "DEMAT", "EMPREINTE", "PAGE_GARDE", "COMPTABILISATION", "SIGN_", "FLUX_XML", "DATE_CREA_XML", "ETAT_XML", "BORDEREAU", "DATE_ENVOI", "DATE_PUBLICITE", "ETAT_ELECT", "BDCCR_NUM_FACTURE", "NUMERO_ANNONCE", "DATE_FACTURE", "MONTANT_FACTURE", "DEVISE_FACTURE", "INFOG_ETAT",
         "CSRJD_DATE_HEURE_CREATION", "ARRIVEE_SAISIE", "FOCUS",
         "ETAT_BODACC", "PARUTION", "NOM_UTILISATEUR", "UTLST", "NOM_FILE", "DESTINATION_PHYSIQUE", "DATE_EDT", "DATE_TRANSMISSION", "ETAT_TRS", "ETAT_EDT", "DATE_TVA", "TRANSFERER", "TRANSFERE",
-        "URL_ANNONCE", "IDENTIFIANT_CLIENT", "DESIGNATION_FACTURATION", "ADRESSE_FACTURATION", "POSTAL_FACTURATION", "POSTALE_FACTURATION", "REFERENCES_CLIENT", "NOM_DOMAINE",
+        "URL_ANNONCE", "IDENTIFIANT_CLIENT", "DESIGNATION_FACTURATION", "ADRESSE_FACTURATION", "POSTAL_FACTURATION", "POSTALE_FACTURATION", "PAYS_FACTURATION", "REFERENCES_CLIENT", "NOM_DOMAINE",
         // Le rang d'un acte est son rang de saisie : les champs dates de l'ecran V3 passent avant sa grille.
         "ACTDP_NUM_ORDRE",
         // Le client facture est un client du jeu, pas celui de la formalite : son adresse n'est pas la sienne.
         "FACTU_ID_ADRBS",
+        // RIG v2 ne le remplit jamais (0 des 1 105 dirigeants personnes morales des B1_C et D1 depuis 2025) : le SIREN est sur DIRIGEANT_PM. Le modele neuf n'a qu'une colonne pour les deux.
+        "DRGNT_NUM_SIREN",
     ];
 
     /// <summary>Une table comparee : son nom V2, le FROM ... WHERE de chaque cote (@d = la demande, @s = le dossier, @a et @b = les deux actions), l'ordre des lignes.</summary>
@@ -123,42 +125,71 @@ internal static partial class RejouerFormalite
         if (EstRadiation(code)) return await RadiationAsync(v2, v3, d, dossier, code, adresse, bases.Greffe, bases.Compte, sortie);
         if (ecran == "PROC_MB1") return await ModificationAsync(v2, v3, d, dossier, code, adresse, bases.Greffe, bases.Compte, sortie);
         var valeurs = await SaisieAsync(v2, v3, d, dossier, code);
+        valeurs[EtatAction] = T((await LireAsync(v2, "SELECT ACTRC_ETAT_ACTION FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a", ("@a", d["DMND_ID_ACTRC"]))).FirstOrDefault() ?? [], "ACTRC_ETAT_ACTION");
         var numero = await PoserDemandeAsync(v3, d, code, dossier, valeurs);
+        valeurs.Remove(EtatAction);
         valeurs["Demande reçue › N° de la demande"] = numero;
         foreach (var vide in valeurs.Where(v => v.Value.Length == 0).Select(v => v.Key).ToList()) valeurs.Remove(vide);
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", bases.Compte);
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(bases.Greffe, ecran), new GesteEcran(TypeGeste.Creer, [], valeurs), json);
+        var route = RoutesEcransGeneres.GestesPour(bases.Greffe, ecran);
+        var reprise = code.StartsWith("REPRI", StringComparison.Ordinal);
+        if (!reprise) await ReclamerAsync(http, route, json, v2, d, valeurs, sortie);
+        var suites = await SuitesAsync(v2, d);
+        var reponse = await http.PostAsJsonAsync(route, new GesteEcran(TypeGeste.Creer, [], valeurs), json);
         var texte = await reponse.Content.ReadAsStringAsync();
         sortie.WriteLine($"{code} {idDemande} -> {ecran}, demande {numero} : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + texte);
         var ecrite = (await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n", ("@n", numero))).Single();
         if (!reponse.IsSuccessStatusCode || T(ecrite, "DMND_ETAT_DEMANDE") != "V") { sortie.WriteLine("  REFUSEE par la V3 : rien a comparer."); return 1; }
 
-        var ecarts = 0;
-        foreach (var t in Tables)
+        var (ecarts, vecus) = (0, new List<string>());
+        var (jourV2, jourV3) = (Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date, Convert.ToDateTime(ecrite["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date);
+        var articles = Tables.Single(t => t.Nom == "ARTICLE_UTILISE");
+        var (articlesV2, articlesV3) = (await LignesAsync(v2, articles.V2, articles.Ordre, d), await LignesAsync(v3, articles.V3, articles.Ordre, ecrite));
+        var factures = Tables.Single(t => t.Nom == "FACTURE");
+        var (facturesV2, facturesV3) = (await LignesAsync(v2, factures.V2, factures.Ordre, d), await LignesAsync(v3, factures.V3, factures.Ordre, ecrite));
+        await AuTarifAsync(v2, articlesV2, facturesV2, jourV2, vraie: true);
+        await AuTarifAsync(v2, articlesV3, facturesV3, jourV3, vraie: false);
+        if (RetirerAffranchissement(articlesV2)) sortie.WriteLine("  NON COMPARE : l'affranchissement 801 des reclamations, que RIG v2 ne facture plus depuis juillet 2025");
+        // Un geste change le rang des mentions : AIRM et AAAAC precedent ou suivent BEF selon l'etape saisie d'abord (419 fois et 373) ; elles se comparent alors par code.
+        var parCode = !reprise && (await LireAsync(v2, "SELECT 1 AS n FROM dbo.MENTION_OBSERVATION WHERE MNTOB_ID_ACTRC = @a AND MNTOB_CODE_MENTION IN ('AIRM', 'AAAAC')", ("@a", d["DMND_ID_ACTRC"]))).Count > 0;
+        foreach (var brute in Tables)
         {
+            var t = parCode && brute.Nom is "MENTION_OBSERVATION" or "OBSERVATION_RCS" ? brute with { Ordre = "MNTOB_CODE_MENTION, MNTOB_NUM_ORDRE" } : brute;
             // Une reprise ne touche que la demande, les dates du dossier et les editions : son dossier n'est pas le meme des deux cotes.
-            if (code.StartsWith("REPRI", StringComparison.Ordinal) && t.Nom is not ("DEMANDE" or "DOSSIER_RCS" or "FACTURE" or "ARTICLE_UTILISE" or "LIGNE_EDITION")) continue;
-            var avant = await LignesAsync(v2, t.V2, t.Ordre, d);
-            var apres = await LignesAsync(v3, t.V3, t.Ordre, ecrite);
-            var (jourV2, jourV3) = (Convert.ToDateTime(d["DMND_DATE_VALIDATION"]).Date, Convert.ToDateTime(ecrite["DMND_DATE_VALIDATION"]).Date);
-            if (avant.Count != apres.Count) { ecarts++; sortie.WriteLine($"  ECART {t.Nom} : {avant.Count} ligne(s) en V2, {apres.Count} en V3"); }
+            if (reprise && t.Nom is not ("DEMANDE" or "DOSSIER_RCS" or "FACTURE" or "ARTICLE_UTILISE" or "LIGNE_EDITION")) continue;
+            var avant = t.Nom == "ARTICLE_UTILISE" ? articlesV2 : t.Nom == "FACTURE" ? facturesV2 : await LignesAsync(v2, t.V2, t.Ordre, d);
+            var apres = t.Nom == "ARTICLE_UTILISE" ? articlesV3 : t.Nom == "FACTURE" ? facturesV3 : await LignesAsync(v3, t.V3, t.Ordre, ecrite);
+            if (t.Nom == "ETABLISSEMENT") (avant, apres) = (DOrigine(avant, d, "ETBLS"), DOrigine(apres, ecrite, "ETBLS"));
+            if (t.Nom == "DIRIGEANT") avant = DOrigine(avant, d, "DRGNT");
+            if (avant.Count != apres.Count)
+            {
+                if (Vecu(t.Nom, "", suites) is { } cause) vecus.Add($"{t.Nom} : {avant.Count} et {apres.Count} ligne(s) [{cause}]");
+                else { ecarts++; sortie.WriteLine($"  ECART {t.Nom} : {avant.Count} ligne(s) en V2, {apres.Count} en V3"); }
+            }
             for (var i = 0; i < Math.Min(avant.Count, apres.Count); i++)
                 foreach (var colonne in avant[i].Keys.Where(c => apres[i].ContainsKey(c) && !Ignoree(c)
-                                                                         && !(code.StartsWith("REPRI", StringComparison.Ordinal) && t.Nom == "DOSSIER_RCS" && !c.StartsWith("DSSRC_DATE_MAJ", StringComparison.Ordinal))
-                                                                         && !(code.StartsWith("REPRI", StringComparison.Ordinal) && c is "DMND_NUM_INDICATIF" or "DMND_LES_NUMEROS")))
+                                                                         && !(parCode && c == "MNTOB_NUM_ORDRE")
+                                                                         && !(reprise && t.Nom == "DOSSIER_RCS" && !c.StartsWith("DSSRC_DATE_MAJ", StringComparison.Ordinal))
+                                                                         && !(reprise && c is "DMND_NUM_INDICATIF" or "DMND_LES_NUMEROS")))
                 {
                     var (x, y) = (await NormaliserAsync(v2, "dbo", colonne, avant[i][colonne], jourV2), await NormaliserAsync(v3, "v3", colonne, apres[i][colonne], jourV3));
+                    // Les domiciles confidentiels sont dates de l'arrivee : autant de jours avant la validation des deux cotes.
+                    if (t.Nom == "EVENEMENT_RCS" && T(avant[i], "EVNRC_CODE_EVENEMENT_RCS") is "OCDOM" or "SUBST" && avant[i]["EVNRC_DATE_EFFET"] is DateTime le && apres[i]["EVNRC_DATE_EFFET"] is DateTime la
+                        && (jourV2.Date - le.Date).Days == (jourV3.Date - la.Date).Days)
+                        (x, y) = colonne == "EVNRC_DATE_EFFET" ? ("", "") : (x.Replace(Jj(le), "ARRIVEE"), y.Replace(Jj(la), "ARRIVEE"));
                     if (string.Equals(x, y, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (Vecu(t.Nom, colonne, suites) is { } cause) { vecus.Add($"{t.Nom}[{i + 1}].{colonne} : V2 « {x} », V3 « {y} » [{cause}]"); continue; }
                     ecarts++;
                     sortie.WriteLine($"  ECART {t.Nom}[{i + 1}].{colonne} : V2 « {x} », V3 « {y} »");
                 }
             if (avant.Count > 0) sortie.WriteLine($"  {t.Nom} : {avant.Count} ligne(s) comparee(s)");
         }
-        sortie.WriteLine($"  {code} {idDemande} : {ecarts} ecart(s)");
+        foreach (var vecu in vecus) sortie.WriteLine($"  VECU {vecu}");
+        sortie.WriteLine($"  {code} {idDemande} : {ecarts} ecart(s){(vecus.Count > 0 ? $", {vecus.Count} valeur(s) changee(s) depuis par une autre demande" : "")}");
         return ecarts == 0 ? 0 : 4;
     }
 
@@ -177,7 +208,7 @@ internal static partial class RejouerFormalite
         Task<List<Dictionary<string, object?>>> Q(string sql) => LireAsync(v2, sql, ("@s", dossier), ("@a", d["DMND_ID_ACTRC"]), ("@n", d["DMND_NUM_DEMANDE"]));
         var rcs = (await Q("SELECT * FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS = @s")).Single();
         var action = (await Q("SELECT * FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a")).Single();
-        var etabs = await Q("SELECT * FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @s ORDER BY ETBLS_ID_ETBLS");
+        var etabs = DOrigine(await Q("SELECT * FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @s ORDER BY ETBLS_ID_ETBLS"), d, "ETBLS");
         Dictionary<string, object?>? Etab(params string[] types) => etabs.FirstOrDefault(e => types.Contains(T(e, "ETBLS_TYPE_ADRESSE")));
         var articles = (await Q("SELECT ARTUT_CODE_ARTICLE FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n")).Select(a => T(a, "ARTUT_CODE_ARTICLE")).ToList();
         // Arrivée autant de jours avant la validation que dans RIG v2 : la V3 valide aujourd'hui.
@@ -223,21 +254,31 @@ internal static partial class RejouerFormalite
         if (evenements.Contains("OCDOM")) s["Dirigeants › Domiciles des dirigeants confidentiels"] = "true";
         if (evenements.Contains("ACONJ")) s[(code == "IAC" ? "Agent commercial › " : "Commerçant › ") + "Conjoint commun en biens informé"] = "true";
         var principal = Etab("EPM", "EPP", "APA", "EC", "ESM", "EPAM") ?? Etab("SPM")!;
-        var activite = (await Q("SELECT a.* FROM dbo.ACTIVITE AS a JOIN dbo.ETABLISSEMENT AS e ON e.ETBLS_ID_ACTVT = a.ACTVT_ID_ACTVT WHERE e.ETBLS_ID_DSRCS = @s")).FirstOrDefault() ?? [];
+        var activite = principal["ETBLS_ID_ACTVT"] is { } idActivite ? (await LireAsync(v2, "SELECT * FROM dbo.ACTIVITE WHERE ACTVT_ID_ACTVT = @i", ("@i", idActivite))).FirstOrDefault() ?? [] : [];
         var objet = (await Q("SELECT * FROM dbo.ACTIVITE WHERE ACTVT_ID_DSRCS = @s")).FirstOrDefault() is { } o ? T(o, "ACTVT_ACTIVITE_DECLAREE") : "";
         s["Activité › Activité déclarée"] = objet.Length > 0 ? objet : T(activite, "ACTVT_ACTIVITE_DECLAREE");
-        if (objet.Length > 0 && activite.Count > 0 && objet != T(activite, "ACTVT_ACTIVITE_DECLAREE") && code is "B1_C" or "B1_T" or "D1" or "D1_T")
+        if (objet.Length > 0 && activite.Count > 0 && !Vrai(principal["ETBLS_ACTIVITE_IDEM"]) && code is "B1_C" or "B1_T" or "D1" or "D1_T" or "IAC")
             s["Activité › Activité de l'établissement, si différente"] = T(activite, "ACTVT_ACTIVITE_DECLAREE");
         s["Activité › Code NAF"] = T(activite, "ACTVT_CODE_NAF") is { Length: > 0 } naf ? naf
             : (await Q("SELECT * FROM dbo.ACTIVITE WHERE ACTVT_ID_DSRCS = @s")).FirstOrDefault() is { } ad ? T(ad, "ACTVT_CODE_NAF") : "";
         var section = code == "B2" ? "Établissement secondaire" : code is "B1_C" or "B1_T" or "D1" or "D1_T" ? "Siège et établissement" : "Établissement principal";
         var adresse = await AdresseAsync(v2, (Etab("SPM") ?? principal)["ETBLS_ID_ADRBS"]);
-        (s[section + " › N° de voie"], s[section + " › Type de voie"], s[section + " › Voie"]) = (T(adresse, "ADRBS_NUM_VOIE"), T(adresse, "ADRBS_TYPE_VOIE"), T(adresse, "ADRBS_NOM_VOIE"));
+        (s[section + " › N° de voie"], s[section + " › Type de voie"], s[section + " › Voie"]) = ($"{T(adresse, "ADRBS_NUM_VOIE")} {T(adresse, "ADRBS_COMPLEMENT_NO")}".Trim(), T(adresse, "ADRBS_TYPE_VOIE"), T(adresse, "ADRBS_NOM_VOIE"));
+        if (code != "B2") s[section + " › Mention avant la voie"] = T(adresse, "ADRBS_PRE_ADRESSE");
         s[section + " › Complément d'adresse"] = T(adresse, "ADRBS_SUITE_ADRESSE");
         s[section + " › Code postal"] = T(adresse, "ADRBS_CODE_POSTAL");
         s[section + " › Commune"] = T(adresse, "ADRBS_LOCALITE_POSTALE");
         s[section + " › Date de début d'activité"] = Jour(principal["ETBLS_DATE_DEBUT"]
             ?? (await Q("SELECT TOP (1) EVNRC_DATE_EFFET FROM dbo.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = @a ORDER BY EVNRC_NUM_ORDRE")).FirstOrDefault()?["EVNRC_DATE_EFFET"]);
+        var evenement = (await Q("SELECT TOP (1) EVNRC_DATE_EFFET FROM dbo.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = @a ORDER BY EVNRC_NUM_ORDRE")).FirstOrDefault()?["EVNRC_DATE_EFFET"];
+        if (code is not ("B2" or "I1") && !transfert && Jour(evenement) is { Length: > 0 } effet && effet != s[section + " › Date de début d'activité"]) s[section + " › Date d'effet, si différente du début d'activité"] = effet;
+        if (code != "B2" && Vrai(principal["ETBLS_PRESENCE_SALARIE_OUI"])) s[section + " › Emploie des salariés"] = "true";
+        if (code == "IAC")
+        {
+            if (T(principal, "ETBLS_ORIGINE_FONDS") == "C") s[section + " › Fonds créé par l'agent"] = "true";
+            s["Activité › Date de début de l'activité déclarée"] = Jour((await Q("SELECT ACTVT_DATE_DEBUT FROM dbo.ACTIVITE WHERE ACTVT_ID_DSRCS = @s")).FirstOrDefault()?["ACTVT_DATE_DEBUT"]);
+            (s["Activité › Date de début de cette activité"], s["Dossier RCS › Date d'effet du dossier"]) = (Jour(activite.GetValueOrDefault("ACTVT_DATE_DEBUT")), Jour(rcs["DSSRC_DATE_EFFET"]));
+        }
         s[section + " › Enseigne"] = T(principal, "ETBLS_ENSEIGNE");
         if (code != "B2")
         {
@@ -263,11 +304,14 @@ internal static partial class RejouerFormalite
         {
             if ((await LireAsync(v2, "SELECT ACTDP_DATE FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_DPTRC = @p AND ACTDP_ABREGE_PIECE = 'ACONJ'", ("@p", action["ACTRC_ID_DPTRC"]))).FirstOrDefault() is { } conjoint)
                 s[(code == "IAC" ? "Agent commercial › " : "Commerçant › ") + "Attestation d'information du conjoint, date"] = Jour(conjoint["ACTDP_DATE"]);
+            if ((await LireAsync(v2, "SELECT DPTRC_GRATUIT FROM dbo.DEPOT_RCS WHERE DPTRC_ID_DPTRC = @p", ("@p", action["ACTRC_ID_DPTRC"]))).FirstOrDefault() is { } depot && Vrai(depot["DPTRC_GRATUIT"]))
+                s[(code == "IAC" ? "Agent commercial › " : "Commerçant › ") + "Dépôt gratuit à l'INPI"] = "true";
             var pp = (await Q("SELECT * FROM dbo.INSCRIT_PP WHERE INSPP_ID_DSRCS = @s")).Single();
             var etape = code == "IAC" ? "Agent commercial › " : "Commerçant › ";
             if (code == "A1_C") s["Dossier RCS › Motif"] = T(rcs, "DSSRC_MOTIF_IMMAT") == "2" ? "Reprise après cessation" : "Nouveau commerçant";
             s["Dossier RCS › Micro-entrepreneur"] = T(rcs, "DSSRC_AUTO_ENTREPRENEUR") is "1" or "True" ? "true" : "";
             Identite(s, etape, pp, "INSPP");
+            PrenomUsage(s, etape, pp, "INSPP");
             Parents(s, etape, (await Q("SELECT * FROM dbo.CASIER_JUDICIAIRE WHERE CSRJD_ID_ACTRC = @a")).FirstOrDefault());
             if (T(pp, "INSPP_NOM_USAGE") == T(pp, "INSPP_PATRONYME")) s[etape + "Nom d'usage"] = "";
             s[etape + "Nom commercial"] = T(principal, "ETBLS_NOM_COMMERCIAL");
@@ -296,7 +340,7 @@ internal static partial class RejouerFormalite
                     "A" => "Achat", "LG" => "Location-gérance", "APAF" => "Apport partiel d'actif", "AQF" => "Fusion", "TUP" => "Transmission universelle du patrimoine", _ => "Création",
                 };
             }
-            else await SocieteAsync(v2, s, pm, principal, dossier, action);
+            else await SocieteAsync(v2, s, pm, principal, dossier, action, d);
         }
         // Un client du jeu, actif, sans compte (une demande de l'INPI ne se facture pas a un client en compte).
         s["Facturation › Client à facturer"] = T((await LireAsync(v3, """
@@ -307,7 +351,7 @@ internal static partial class RejouerFormalite
     }
 
     private static async Task SocieteAsync(SqlConnection v2, Dictionary<string, string> s, Dictionary<string, object?> pm, Dictionary<string, object?> principal, int dossier,
-                                           Dictionary<string, object?> action)
+                                           Dictionary<string, object?> action, Dictionary<string, object?> d)
     {
         Task<List<Dictionary<string, object?>>> Q(string sql) => LireAsync(v2, sql, ("@s", dossier), ("@i", pm["INSPM_ID_INSPM"]), ("@p", action["ACTRC_ID_DPTRC"]));
         s["Entreprise › Nom commercial"] = T(principal, "ETBLS_NOM_COMMERCIAL");
@@ -316,23 +360,25 @@ internal static partial class RejouerFormalite
         s["Entreprise › Durée en années"] = T(pm, "INSPM_DUREE");
         if ((await Q("SELECT * FROM dbo.CAPITAL WHERE CPTL_ID_INSPM = @i")).FirstOrDefault() is { } capital)
         {
-            s["Entreprise › Capital"] = T(capital, "CPTL_MONTANT");
+            // Le capital de l'annonce : celui du jour, quand une formalite l'a change depuis (6678300 : 350 000, puis 383 000).
+            var annonce = (await LireAsync(v2, "SELECT BDCRCX_MONTANT FROM dbo.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC = @b", ("@b", action["ACTRC_ID_BDCRC"]))).FirstOrDefault();
+            s["Entreprise › Capital"] = annonce is not null && T(annonce, "BDCRCX_MONTANT").Length > 0 && T(capital, "CPTL_MONTANT").Length > 0 ? T(annonce, "BDCRCX_MONTANT") : T(capital, "CPTL_MONTANT");
             s["Entreprise › Monnaie"] = T(capital, "CPTL_MONNAIE");
             s["Entreprise › Capital minimum statutaire"] = T(capital, "CPTL_MINIMUM_STATUTAIRE");
             s["Entreprise › Capital variable"] = Vrai(capital["CPTL_VARIABLE"]) ? "true" : "";
         }
         var autresActes = new List<Dictionary<string, string>>();
         foreach (var acte in await Q("SELECT * FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_DPTRC = @p"))
-            if (T(acte, "ACTDP_ABREGE_PIECE") switch { "STC" or "STMJ" => "Date des statuts", "BANQ" => "Date de l'attestation de dépôt des fonds",
-                    "LSOU" => "Date de la liste des souscripteurs", "LSSA" => "Date de la liste des sièges antérieurs", _ => null } is { } champ)
-                s.TryAdd("Actes déposés › " + champ, Jour(acte["ACTDP_DATE"]));
+            if (acte["ACTDP_DATE"] is DateTime && T(acte, "ACTDP_ABREGE_PIECE") switch { "STC" or "STMJ" => "Date des statuts", "BANQ" => "Date de l'attestation de dépôt des fonds",
+                    "LSOU" => "Date de la liste des souscripteurs", "LSSA" => "Date de la liste des sièges antérieurs", _ => null } is { } champ
+                    && s.TryAdd("Actes déposés › " + champ, Jour(acte["ACTDP_DATE"]))) { }
             else autresActes.Add(new() { ["Pièce"] = T(acte, "ACTDP_ABREGE_PIECE"), ["Date de l'acte"] = JourFr(acte["ACTDP_DATE"]) });
         s["Actes déposés › Type de statuts"] = T(pm, "INSPM_CHOIX_STATUTS");
         s["Actes déposés › Autres actes"] = Grille(autresActes);
         if ((await Q("SELECT * FROM dbo.EXERCICE WHERE EXRCC_ID_DSRCS = @s AND EXRCC_NUM_ORDRE = 1")).FirstOrDefault() is { } exercice)
             s["Premier exercice › Date de clôture"] = Jour(exercice["EXRCC_DATE_CLOTURE"]);
         var (autres, morales, rangs) = (new List<Dictionary<string, string>>(), new List<Dictionary<string, string>>(), new Dictionary<object, int>());
-        foreach (var dirigeant in await Q("SELECT * FROM dbo.DIRIGEANT WHERE DRGNT_ID_DSRCS = @s ORDER BY DRGNT_NUM_ORDRE"))
+        foreach (var dirigeant in DOrigine(await Q("SELECT * FROM dbo.DIRIGEANT WHERE DRGNT_ID_DSRCS = @s ORDER BY DRGNT_NUM_ORDRE"), d, "DRGNT"))
         {
             var fonction = T(dirigeant, "DRGNT_FONCTION_DIRIGEANT");
             var a = await AdresseAsync(v2, dirigeant["DRGNT_ID_ADRBS"]);
@@ -341,9 +387,12 @@ internal static partial class RejouerFormalite
                 var pp = (await LireAsync(v2, "SELECT * FROM dbo.DIRIGEANT_PP WHERE DRGPP_ID_DRGNT = @x", ("@x", dirigeant["DRGNT_ID_DRGNT"]))).Single();
                 var ligne = new Dictionary<string, string> { ["Fonction"] = fonction };
                 Identite(ligne, "", pp, "DRGPP");
+                PrenomUsage(ligne, "", pp, "DRGPP");
+                ligne["Engage la société"] = T(pp, "DRGPP_ENGAGE_STE");
+                ligne["Date d'effet du mandat"] = rangs.Count == 0 ? Jour(dirigeant["DRGNT_DATE_EFFET_MODIF"]) : JourFr(dirigeant["DRGNT_DATE_EFFET_MODIF"]);
                 Parents(ligne, "", (await LireAsync(v2, "SELECT * FROM dbo.CASIER_JUDICIAIRE WHERE CSRJD_ID_ACTRC = @a AND CSRJD_PATRONYME = @n AND CSRJD_PRENOMS_ETAT_CIVIL = @p",
                     ("@a", action["ACTRC_ID_ACTRC"]), ("@n", pp["DRGPP_PATRONYME"]), ("@p", pp["DRGPP_PRENOMS_ETAT_CIVIL"]))).FirstOrDefault());
-                (ligne["Domicile — voie"], ligne["Domicile — code postal"], ligne["Domicile — commune"]) = (Voie(a), T(a, "ADRBS_CODE_POSTAL"), T(a, "ADRBS_LOCALITE_POSTALE"));
+                (ligne["Domicile — voie"], ligne["Domicile — code postal"], ligne["Domicile — commune"], ligne["Domicile — pays"]) = (Voie(a), T(a, "ADRBS_CODE_POSTAL"), T(a, "ADRBS_LOCALITE_POSTALE"), T(a, "ADRBS_PAYS"));
                 rangs[dirigeant["DRGNT_ID_DRGNT"]!] = rangs.Count + 1;
                 if (rangs.Count == 1) foreach (var (c, v) in ligne) s["Dirigeants › " + c] = v;
                 else
@@ -371,9 +420,11 @@ internal static partial class RejouerFormalite
                 Identite(ligne, "", b, "BENEF");
                 ligne["Prénoms"] = T(b, "BENEF_PRENOM_ETAT_CIVIL");
                 ligne["Date de naissance"] = JourFr(b["BENEF_DATE_NAISSANCE"]);
-                (ligne["Voie"], ligne["Code postal"], ligne["Commune"]) = (Voie(a), T(a, "ADRBS_CODE_POSTAL"), T(a, "ADRBS_LOCALITE_POSTALE"));
+                (ligne["Voie"], ligne["Code postal"], ligne["Commune"], ligne["Pays de l'adresse"]) = (Voie(a), T(a, "ADRBS_CODE_POSTAL"), T(a, "ADRBS_LOCALITE_POSTALE"), T(a, "ADRBS_PAYS"));
             }
+            if (Jour(b["BENEF_DATE_EFFET"]) != s["Bénéficiaires effectifs › Date d'effet"]) ligne["Date d'effet"] = JourFr(b["BENEF_DATE_EFFET"]);
             (ligne["% du capital"], ligne["% des droits de vote"]) = (T(b, "BENMC_CAPITAL_PCT_TOTAL"), T(b, "BENMC_DROITVOTE_PCT_TOTAL"));
+            if (Vrai(b["BENMC_DETER_DECI_AG_SD"])) ligne["Décide en assemblée"] = "oui";
             benefs.Add(ligne);
             foreach (var (m, mode) in new[] { ("DIRECT", "directe"), ("INDIVI", "indivision"), ("PM", "personne morale") })
                 foreach (var (n, nature) in new[] { ("plein", "pleine propriété"), ("nue", "nue-propriété"), ("usu", "usufruit") })
@@ -401,10 +452,17 @@ internal static partial class RejouerFormalite
         s[etape + "N° de la pièce"] = T(r, p + "_NUM_PIECE_IDENT");
     }
 
+    /// <summary>Le prénom d'usage, s'il n'est pas le premier prénom.</summary>
+    private static void PrenomUsage(Dictionary<string, string> s, string etape, Dictionary<string, object?> r, string p)
+    {
+        if (T(r, p + "_PRENOM_USAGE") is { Length: > 0 } usage && !string.Equals(usage, T(r, p + "_PRENOMS_ETAT_CIVIL").Split(' ')[0], StringComparison.OrdinalIgnoreCase)) s[etape + "Prénom d'usage"] = usage;
+    }
+
     /// <summary>Les parents, que la demande de casier judiciaire porte pour une personne née à l'étranger.</summary>
     private static void Parents(Dictionary<string, string> s, string etape, Dictionary<string, object?>? casier)
     {
         if (casier is null) return;
+        if (!string.Equals(T(casier, "CSRJD_NOM_PERE"), T(casier, "CSRJD_PATRONYME"), StringComparison.OrdinalIgnoreCase)) s[etape + "Nom du père, s'il diffère"] = T(casier, "CSRJD_NOM_PERE") is { Length: > 0 } pere ? pere : "inconnu";
         (s[etape + "Prénoms du père"], s[etape + "Nom de la mère"], s[etape + "Prénoms de la mère"]) =
             (T(casier, "CSRJD_PRENOMS_PERE"), T(casier, "CSRJD_NOM_MERE"), T(casier, "CSRJD_PRENOMS_MERE"));
     }
@@ -414,6 +472,9 @@ internal static partial class RejouerFormalite
             new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
     // ------------------------------------------------------------------------------------------------ LA DEMANDE RECUE, dans le jeu a soi
+
+    /// <summary>L'etat de l'action de RIG v2, porte a la demande posee : pas une saisie de l'ecran.</summary>
+    private const string EtatAction = "(etat de l'action)";
 
     /// <summary>La demande telle qu'elle arrive : son code, son etat Q, sa liaison INPI et son action (un numero d'arrivee), comme avant la validation de RIG v2 ;
     /// pour une reprise, le dossier du meme type que la copie porte deja.</summary>
@@ -435,13 +496,17 @@ internal static partial class RejouerFormalite
             DECLARE @action int = NULL;
             {(reprise ? "" : """
             INSERT INTO rcs.Action (NumeroArrivee, DateArrivee, CodeProcessus, EtatAction)
-            VALUES (CONCAT(RIGHT(YEAR(@arrivee), 2), 'r', RIGHT(@numero, 6)), @arrivee, @code, '1');
+            VALUES (CONCAT(RIGHT(YEAR(@arrivee), 2), 'r', RIGHT(@numero, 6)), @arrivee, @code, @etat);
             SET @action = SCOPE_IDENTITY();
+            -- Le registre reimporte renumerote ses actions : un casier qu'un essai anterieur du jeu partage a laisse ne doit pas devenir celui de cette action.
+            DELETE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_ACTRC = @action;
             """)}
             INSERT INTO v2.DEMANDE (DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON, DMND_ID_ACTRC, DMND_ID_DSRCS,
-                DMND_EN_COURS, DMND_FOCUS, DMND_ARRIVEE_SAISIE, DMND_EDITION, DMND_INHIBEE, DMND_FACTURE)
-            VALUES (@numero, @nom, 'Q', @code, @arrivee, @liaison, @action, @cible, 0, 0, 1, 0, 0, 0)
-            """, ("@numero", numero), ("@code", code), ("@nom", d["DMND_NOM"]), ("@liaison", d["DMND_NUM_LIAISON"]), ("@cible", cible),
+                DMND_EN_COURS, DMND_FOCUS, DMND_ARRIVEE_SAISIE, DMND_EDITION, DMND_INHIBEE, DMND_FACTURE, DMND_LIBELLE, DMND_LIBELLE_ECRAN)
+            VALUES (@numero, @nom, 'Q', @code, @creation, @liaison, @action, @cible, 0, 0, 1, 0, 0, 0, @libelle, @ecran)
+            """, ("@numero", numero), ("@creation", DateTime.Today - (_jourSource - Convert.ToDateTime(d["DMND_DATE_CREATION"], CultureInfo.InvariantCulture).Date)),
+            // Une demande dont l'agent avait corrige le type avant de la valider (MDEMANDE : CorrectionDemandeV2) porte son libelle et l'etat 2 : 285 des 285 immatriculations libellees depuis 2025.
+            ("@libelle", d["DMND_LIBELLE"]), ("@ecran", d["DMND_LIBELLE_ECRAN"]), ("@etat", (d["DMND_ID_ACTRC"] is { } vraie && !reprise ? (string?)valeurs.GetValueOrDefault(EtatAction) : null) ?? "1"), ("@code", code), ("@nom", d["DMND_NOM"]), ("@liaison", d["DMND_NUM_LIAISON"]), ("@cible", cible),
             ("@arrivee", reprise ? DateTime.Now : DateTime.Parse(valeurs["Demande reçue › Date d'arrivée"], CultureInfo.InvariantCulture)));
         return numero;
     }
@@ -454,6 +519,8 @@ internal static partial class RejouerFormalite
 
     private static bool Ignoree(string c) => (c.Contains("_ID_", StringComparison.Ordinal) && !c.Contains("ID_ADRBS", StringComparison.Ordinal))
                                              || PoseesApres.Any(p => c.Contains(p, StringComparison.OrdinalIgnoreCase));
+
+    private static string Jj(DateTime date) => date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
     private static async Task<string> NormaliserAsync(SqlConnection cn, string schema, string colonne, object? valeur, DateTime jour)
     {
