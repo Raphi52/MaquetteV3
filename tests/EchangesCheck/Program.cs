@@ -95,6 +95,8 @@ if (args is ["--bdf"]) { await BancBanqueDeFrance.JouerAsync(racine, sourcesV2, 
 if (args is ["--transport"]) { await BancTransport.JouerAsync(racine, Exiger); return Fin(); }
 if (args is ["--retours"]) { await BancRetoursBodacc.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (args is ["--tirage"]) { await BancTirageBodacc.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
+// « --redaction [n] » : les avis que la V3 rédige depuis les données (lot 28 du plan-9ec7f16d, BodaccRedaction.cs) ; avec RIGV3_BODACC_REFERENCE=RIG_DEV, toutes les annonces depuis 2025, ou n par famille.
+if (args is ["--redaction", ..]) { await BancRedactionBodacc.JouerAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 0); return Fin(); }
 if (args is ["--plieuse"]) { await BancEnvoiLrar.JouerAsync(Exiger); return Fin(); }
 // « --lrar-reel [graine] » : de vrais plis de RIG_DEV tires au sort (LrarReel.cs, lot 3 du plan-30d57fd7).
 if (args is ["--lrar-reel", ..]) { await BancLrar.ReelAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger, args.ElementAtOrDefault(1)); return Fin(); }
@@ -404,6 +406,7 @@ await BancBanqueDeFrance.JouerAsync(racine, sourcesV2, Exiger);
 await BancTransport.JouerAsync(racine, Exiger);
 await BancRetoursBodacc.JouerAsync(racine, sourcesV2, Exiger);
 await BancTirageBodacc.JouerAsync(racine, sourcesV2, Exiger);
+await BancRedactionBodacc.JouerAsync(racine, Exiger);   // lot 28 du plan-9ec7f16d
 
 // --- 8. La transmission des depots a l'INPI (lot 7 du plan-e9308773) : sa section, tests\EchangesCheck\Inpi.cs.
 await BancInpi.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);

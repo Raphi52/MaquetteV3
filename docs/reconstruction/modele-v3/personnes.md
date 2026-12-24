@@ -113,7 +113,7 @@ erDiagram
 | Migration | Ce qu'elle range | Tables de RIG v2 remplacées |
 |---|---|---|
 | `RCS-006` | l'inscrit et son capital, l'insaisissabilité | `INSCRIT_PM`, `INSCRIT_PP`, `CAPITAL`, `INSAISISSABILITE`, `CODE_DUREE_SOCIETE` |
-| `RCS-007` | le non-inscrit : un dossier comme un autre, de genre `NonInscrit` ; le lien `rcs.Action.IdNonInscrit` | `NON_INSCRIT`, `TYPE_NON_INSCRIT` |
+| `RCS-007` | le non-inscrit : un dossier comme un autre, de genre `NonInscrit` ; le lien `rcs.Action.IdNonInscrit` ; `RCS-128` y ajoute le greffe où il est immatriculé (`rcs.Dossier.CodeGreffe`) | `NON_INSCRIT`, `TYPE_NON_INSCRIT` |
 | `RCS-008` | le dirigeant, le représentant d'une société dirigeante, la situation matrimoniale et le conjoint | `DIRIGEANT`, `DIRIGEANT_PP`, `DIRIGEANT_PM`, `REPRESENTANT_PM`, `SITUATION_MATRIMO`, `FONCTION_DIRIGEANT`, `TYPE_COLLEGIAL`, `CODE_REGIME_MAT`, `ENGAGE_STE` |
 | `RCS-009` | le bénéficiaire et ce qu'il détient, ses états passés, les divergences, les réponses du registre des bénéficiaires | `BENEFICIAIRE_EFFECTIF`, `BEN_EFFEC_MODAL_CTRL`, leurs `_HISTO`, `DIVERGENCE`, `DIVERGENCE_DETAIL`, `DIVERGENCE_REFERENCE`, `DIVERGENCE_TYPE_MOTIF`, `DIVERGENCE_LIGNE_RAPPORT`, `RBE_DATA` |
 | `DOC-001` | les pièces d'une divergence : première source de `doc.Piece`, la table de toutes les pièces | `DIVERGENCE_PJ` |

@@ -229,6 +229,7 @@ public static class Inscrits
             ("NINSC_NOM_USAGE", "NomUsage"), ("NINSC_PRENOMS", "Prenoms"), ("NINSC_DATE_NAISSANCE", "DateNaissance"), ("NINSC_DATE_NAISSANCE_NC", "NaissanceNonControlee"),
             ("NINSC_LIEU_NAISSANCE", "LieuNaissance"), ("NINSC_DEPARTEMENT_NAISS", "DepartementNaissance"), ("NINSC_ARROND_NAISSANCE", "ArrondissementNaissance"),
             ("NINSC_PAYS", "PaysNaissance"), ("NINSC_NATIONALITE", "Nationalite"), ("NINSC_MONTANT", "MontantCapital"), ("NINSC_MONNAIE", "MonnaieCapital"),
+            ("NINSC_CODE_GREFFE", "CodeGreffe"),
         ]);
 
     public static readonly Registre.Table[] Tables = [DureeSociete, MotifNonInscrit, Moral, Physique, Capital, Insaisissabilite, NonInscrit];

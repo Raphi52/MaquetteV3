@@ -511,6 +511,17 @@ Serveur/Socle/Echanges/AvocatsRpva.cs	DOSSIER_DEMANDE	1	plan-9ec7f16d lot 17
 Serveur/Socle/Echanges/AvocatsRpva.cs	EXPERIAN_CORRESP_EDI	1	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/AvocatsRpva.cs	INSTANCE	4	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/AvocatsRpva.cs	MANDATAIRE	2	plan-9ec7f16d lot 17	
+Serveur/Socle/Echanges/BodaccRedaction.cs	BODACC	3	plan-9ec7f16d lot 28	
+Serveur/Socle/Echanges/BodaccRedaction.cs	BODACC_CATEGORIE	1	plan-9ec7f16d lot 28	
+Serveur/Socle/Echanges/BodaccRedaction.cs	BODACC_RCS_XML	1	plan-9ec7f16d lot 28	
+Serveur/Socle/Echanges/BodaccRedaction.cs	BODACC_RCS_XML_DET	1	plan-9ec7f16d lot 28	
+Serveur/Socle/Echanges/BodaccRedaction.cs	DEBITEUR_AUTRE	1	plan-9ec7f16d lot 28	
+Serveur/Socle/Echanges/BodaccRedaction.cs	ETABLISSEMENT_PC	1	plan-9ec7f16d lot 28	
+Serveur/Socle/Echanges/BodaccRedaction.cs	EVENEMENT_PROCEDURE	1	plan-9ec7f16d lot 28	
+Serveur/Socle/Echanges/BodaccRedaction.cs	JURIDICTION_EXTERIEURE	1	plan-9ec7f16d lot 28	
+Serveur/Socle/Echanges/BodaccRedaction.cs	PREVENTION	1	plan-9ec7f16d lot 28	
+Serveur/Socle/Echanges/BodaccRedaction.cs	PROCEDURE_COLLECTIVE	2	plan-9ec7f16d lot 28	
+Serveur/Socle/Echanges/BodaccRedaction.cs	TYPE_BODACC	1	plan-9ec7f16d lot 28	
 Serveur/Socle/Echanges/BodaccRetours.cs	BODACC	3	plan-9ec7f16d lot 14	
 Serveur/Socle/Echanges/BodaccRetours.cs	DEMANDE	2	plan-9ec7f16d lot 14	
 Serveur/Socle/Echanges/BodaccRetours.cs	DEMANDE_EDITION	1	plan-9ec7f16d lot 14	
@@ -833,8 +844,10 @@ Serveur/Socle/EcransGeneres/LecteurRegistresRcs.cs	LIGNE_EDITION	1	4985556a	plan
 Serveur/Socle/EcransGeneres/LecteurRetoursCasier.cs	CASIER_JUDICIAIRE	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/LecteurRetoursCasier.cs	DEMANDE	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/LecteurRetoursCasier.cs	DEMANDE_EDITION	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/CourrierLrar.cs	LRAR_INFOS	2	plan-30d57fd7 lot 3	
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION_EMAIL	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMAT_DCA	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	EXPRIMER	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/ContestationsCreancesV2.cs	DEMANDE_EDITION	1	a0bc6de4	plan-9ec7f16d lot 37
+Serveur/Socle/EcransMain/EcritureFactures.cs	GED_RIG	1	2f502cce	plan-9ec7f16d lot 35
