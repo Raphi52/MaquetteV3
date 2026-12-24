@@ -139,7 +139,10 @@ internal static partial class Programme
             Exiger(images.Length == recues.Length && (id != LettrePremium || images.Length > 0)
                 && images.Zip(recues).All(p => p.First.BoundingBox.Equals(p.Second.BoundingBox)
                     && p.First.RawBytes.SequenceEqual(p.Second.RawBytes)),
-                $"LRAR {id} : {images.Length}/{recues.Length} images, contenu et emplacement");
+                $"LRAR {id} : {images.Length}/{recues.Length} images, contenu et emplacement" + string.Concat(images.Zip(recues)
+                    .Where(p => !p.First.BoundingBox.Equals(p.Second.BoundingBox) || !p.First.RawBytes.SequenceEqual(p.Second.RawBytes))
+                    .Select(p => $" ; {p.First.WidthInSamples}×{p.First.HeightInSamples} {p.First.RawBytes.Length} o {p.First.BoundingBox} dans RIG v2, "
+                        + $"{p.Second.WidthInSamples}×{p.Second.HeightInSamples} {p.Second.RawBytes.Length} o {p.Second.BoundingBox} dans la V3")));
             var horsPage = y.Letters.Where(l => l.Location.X < 0 || l.Location.X > y.Width
                 || l.Location.Y < 0 || l.Location.Y > y.Height).ToArray();
             // L'imprimé : police, débordements et lecture du code jugés par LectureImprimeAsync.
