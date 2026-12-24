@@ -23,8 +23,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// </summary>
 public static class LectureActeurs
 {
-    /// <summary>Le plafond par type (la V2 charge tout ; la V3 borne la reponse).</summary>
-    public const int Plafond = 500;
+    /// <summary>Le plafond par type (la V2 charge tout ; la V3 borne la reponse). RIG_DEV a 1 014 juges : a 500, la moitie des juges manquait a la liste.</summary>
+    public const int Plafond = 5000;
 
     private static string Adresse(string colonne) => $"""
         (SELECT TOP (1) CONCAT_WS(' ', NULLIF(CONCAT_WS(' ', ad.NumeroVoie, ad.TypeVoie, ad.NomVoie), ''), NULLIF(CONCAT_WS(' ', ad.CodePostal, ad.Localite), ''))

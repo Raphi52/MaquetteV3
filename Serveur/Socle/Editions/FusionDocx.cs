@@ -238,8 +238,29 @@ public static class FusionDocx
             }
             else if (!connu && !dansZone && Zone(champ) is null) champ.ReplaceWith(champ.Element("origine")!.Elements());
             else if (valeur is null || image.Success) champ.Remove();
-            else champ.ReplaceWith(RunsTexte(Casse(Convert.ToString(valeur, CultureInfo.GetCultureInfo("fr-FR")) ?? "", instr), format));
+            else EcrireTexte(champ, Casse(Convert.ToString(valeur, CultureInfo.GetCultureInfo("fr-FR")) ?? "", instr), format);
         }
+    }
+
+    /// <summary>Dans une valeur, un paragraphe de plus (« \n » n'est qu'un saut de ligne) : Aspose coupe le paragraphe du champ, chaque morceau garde sa mise en forme.
+    /// Mesure sur la lettre d'envoi 4429833 de RIG_DEV : ses deux defendeurs font deux paragraphes, suivis d'un vide.</summary>
+    public const char Paragraphe = '\u2029';
+
+    private static void EcrireTexte(XElement champ, string texte, XElement? format)
+    {
+        var morceaux = texte.Split(Paragraphe);
+        if (morceaux.Length == 1 || champ.Parent is not { } p || p.Name != W + "p") { champ.ReplaceWith(RunsTexte(texte.Replace(Paragraphe, '\n'), format)); return; }
+        var suite = champ.NodesAfterSelf().ToList();
+        foreach (var n in suite) n.Remove();
+        champ.ReplaceWith(RunsTexte(morceaux[0], format));
+        var courant = p;
+        foreach (var morceau in morceaux.Skip(1))
+        {
+            var suivant = new XElement(W + "p", p.Element(W + "pPr") is { } forme ? new XElement(forme) : null, RunsTexte(morceau, format));
+            courant.AddAfterSelf(suivant);
+            courant = suivant;
+        }
+        courant.Add(suite);
     }
 
     /// <summary>Le format de texte d'un champ (« \* Caps » : chaque mot en majuscule initiale, le reste en minuscules ; « \* FirstCap » : la

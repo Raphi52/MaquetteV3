@@ -185,7 +185,8 @@ internal static class Banc
                 DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(max) NULL, DMNED_EMAIL_SUJET varchar(200) NULL, DMNED_EMAIL_CORPS varchar(4000) NULL,
                 DMNED_ID_EMAIL_ENVOYE int NULL, DMNED_MODE_ENVOI int NULL, DMNED_NOM_COFFRE_FORT varchar(255) NULL, DMNED_CODE_CFECP varchar(20) NULL,
                 DMNED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL, DMNED_TYPE_DOCUMENT varchar(10) NULL, DMNED_NUM_LRAR varchar(50) NULL,
-                DMNED_ID_DMNED_REEDITEE int NULL, DMNED_INTERLOCUTEUR varchar(50) NULL, DMNED_ETAT_EMISSION varchar(5) NULL, DMNED_MEDIA varchar(10) NULL);
+                DMNED_TYPE_DESTINATAIRE varchar(20) NULL, DMNED_MAIL_ENVOYE_VALIDATION bit NULL, DMNED_LIBELLE_SOURCE varchar(100) NULL,
+                DMNED_PARAMETRAGE_COPIE_CONFORME varchar(50) NULL, DMNED_ID_DMNED_REEDITEE int NULL, DMNED_INTERLOCUTEUR varchar(50) NULL, DMNED_ETAT_EMISSION varchar(5) NULL, DMNED_MEDIA varchar(10) NULL);
             CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int NOT NULL PRIMARY KEY, INFDS_ID_ADRBS int NULL);
             CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int IDENTITY(3970801, 1) NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NULL,
                 DMEEE_TYPE varchar(40) NULL, DMEEE_SUJET varchar(200) NULL, DMEEE_CORPS varchar(4000) NULL, DMEEE_FROM varchar(200) NULL,
@@ -204,6 +205,12 @@ internal static class Banc
             CREATE TABLE v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC int NOT NULL PRIMARY KEY, DCJDC_ID_INSTN int NOT NULL, DCJDC_NUM_ORDRE smallint NOT NULL,
                 DCJDC_DATE_PREVUE datetime NULL, DCJDC_DATE datetime NULL, DCJDC_TYPE_DECISION varchar(10) NULL);
             -- La GED judiciaire de RIG v2 (VIDIGED_*), colonnes et nullites de RIG_DEV.
+            CREATE TABLE v2.VIDIGED_PARAMETRAGE_COPIE_CONFORME (VGPRMCC_ID_VGPRMCC int IDENTITY(1, 1) NOT NULL PRIMARY KEY, VGPRMCC_VALEUR varchar(50) NOT NULL, VGPRMCC_LIBELLE varchar(100) NULL,
+                VGPRMCC_ENTETE_TEXTE varchar(max) NULL, VGPRMCC_ENTETE_POSITION varchar(10) NULL, VGPRMCC_ENTETE_PREMIERE_PAGE bit NULL, VGPRMCC_ENTETE_POLICE varchar(50) NULL, VGPRMCC_ENTETE_TAILLE int NULL,
+                VGPRMCC_PDP_TEXTE varchar(max) NULL, VGPRMCC_PDP_POSITION varchar(10) NULL, VGPRMCC_PDP_POLICE varchar(50) NULL, VGPRMCC_PDP_TAILLE int NULL, VGPRMCC_PDP_IMAGE varchar(50) NULL,
+                VGPRMCC_PDP_EMPLACEMENT varchar(5) NULL);
+            INSERT INTO v2.VIDIGED_PARAMETRAGE_COPIE_CONFORME VALUES ('COPIE_CONFORME', 'Copie certifiée conforme', 'EXTRAIT DES MINUTES', '0', 0, 'Times New Roman', 10, 'Pour copie certifiée conforme', '2',
+                'Times New Roman', 12, '', '-6');
             CREATE TABLE v2.VIDIGED_PARAMETRAGE (VGPRM_ID_VGPRM int IDENTITY(3970901, 1) NOT NULL PRIMARY KEY, VGPRM_CODE varchar(50) NOT NULL,
                 VGPRM_LIBELLE varchar(200) NULL, VGPRM_TYPE varchar(50) NOT NULL);
             CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_VGIDX int IDENTITY(3971001, 1) NOT NULL PRIMARY KEY, VGIDX_LIBELLE varchar(200) NULL,
@@ -664,6 +671,7 @@ internal static class Banc
         var tropLong = await EcranGedJud.DiffuserAsync(client, Greffe, [doc1],
             [.. Enumerable.Range(1, 80).Select(i => new DestinataireGed($"D{i}", $"destinataire{i:00}@etude-du-banc.example"))], "Jugement", "", "GEDJUD");
         var sansModele = await EcranGedJud.DiffuserAsync(client, Greffe, [doc1], [new("Me", "me@etude.example")], "Jugement", "", "");
+        var copieInconnue = await EcranGedJud.DiffuserAsync(client, Greffe, [doc1], [new("Me", "me@etude.example")], "Jugement", "", "GEDJUD", "ZZZ");
         var modeleInconnu = await EcranGedJud.DiffuserAsync(client, Greffe, [doc1], [new("Me", "me@etude.example")], "Jugement", "", "ZZZ");
         exiger(sansDest.Message == "Un mail est requis" && sansAdresse.Message == "Ce destinataire ne dispose pas d'adresse mail : Maître Paul MANDATAIRE"
                && invalide.Message == "Le mail : 'paul@' est incorrect"
@@ -671,13 +679,17 @@ internal static class Banc
                && tropLong.Message.StartsWith("La liste des mails est trop grande.", StringComparison.Ordinal) && tropLong.Message.Contains("max autorisés : 2000", StringComparison.Ordinal)
                && sansModele.Message == "Certains champs nécessaires à l'envoi du mail ne sont pas renseignés. Choisissez un modèle de courriel : il donne l'expéditeur."
                && modeleInconnu.Message == "Le modèle d'email ZZZ n'existe pas"
-               && new[] { sansDest, sansAdresse, invalide, dansVidiged, tropLong, sansModele, modeleInconnu }.All(r => !r.Fait) && await EtatAsync(b) == etatDiffuser,
+               && copieInconnue.Message == "Le type de copie conforme « ZZZ » n'existe pas au greffe : relisez la liste."
+               && new[] { sansDest, sansAdresse, invalide, dansVidiged, tropLong, sansModele, modeleInconnu, copieInconnue }.All(r => !r.Fait) && await EtatAsync(b) == etatDiffuser,
             $"SED-010 CA04 : refusés, rien d'écrit -- aucun destinataire (« Un mail est requis »), sans adresse, adresse invalide, document resté dans VidiGED, "
             + $"liste de plus de 2 000 caractères, sans modèle de courriel (pas d'expéditeur), modèle inconnu ({sansAdresse.Message} ; {dansVidiged.Message} ; {modeleInconnu.Message})");
         var modeles = await EcranGedJud.ModelesAsync(client, Greffe);
+        var copiesConformes = await EcranGedJud.CopiesConformesAsync(client, Greffe);
+        exiger(copiesConformes.Types is [{ Valeur: "COPIE_CONFORME", Libelle: "Copie certifiée conforme", ParDefaut: false }],
+            $"SED-010 : les types de copie conforme du greffe sont proposés, sans défaut quand le greffe n'en règle pas ({copiesConformes.Types.Length})");
         var diffusion = await EcranGedJud.DiffuserAsync(client, Greffe, [doc1],
             [new("Maître Paul MANDATAIRE", "paul.mandataire@etude.example"), new("Tribunal du banc", "tribunal@banc.example")], "Jugement d'ouverture", "Veuillez trouver le jugement.",
-            "GEDJUD");
+            "GEDJUD", "COPIE_CONFORME");
         var editionsDiffusees = await Valeur(b.Greffe.Connexion, """
             SELECT STRING_AGG(CONCAT(e.DMNED_TYPE_GENERATION, '|', e.DMNED_IMPRESSION, '|', e.DMNED_ENVOI_PAR_MAIL, '|', e.DMNED_PHASE_TRAITEMENT, '|',
                                      e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', e.DMNED_EMAIL_SUJET, '|', e.DMNED_CODE_ENTITE_SOURCE, '|',
@@ -704,8 +716,8 @@ internal static class Banc
             CROSS APPLY (SELECT COUNT(*) AS Editions FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.DMND_ID_DMND) AS n
             WHERE d.DMND_CODE_PROSS = 'GEDJUD_EDITION'
             """);
-        exiger(demandeDiffusion == $"V|BANC GED|{NumeroPc}|{NumeroPc}|2P:{Pc}|2",
-            $"SED-010 : la diffusion écrit UNE demande GEDJUD_EDITION validée pour l'affaire, ses deux éditions dessous, aucune pour les refus (3884948 de RIG_DEV) ({demandeDiffusion})");
+        exiger(demandeDiffusion == $"V||||:|0 ; V|BANC GED|{NumeroPc}|{NumeroPc}|2P:{Pc}|2",
+            $"SED-010 : la diffusion écrit la demande du processus, sans nom ni affaire, puis UNE demande GEDJUD_EDITION validée pour l'affaire, ses deux éditions dessous, aucune pour les refus (3884948 de RIG_DEV) ({demandeDiffusion})");
         var passage = await app.Services.GetRequiredService<EnvoiDesDocuments>().PasserAsync(Greffe, DateTime.Now.AddMinutes(10), CancellationToken.None);
         var courriels = Directory.Exists(depot) ? Directory.GetFiles(depot, "*.eml", SearchOption.AllDirectories).Select(File.ReadAllText).ToList() : [];
         exiger(passage.Envoyes == 2 && courriels.Count >= 1 && courriels.Any(m => m.Contains("paul.mandataire@etude.example", StringComparison.Ordinal))

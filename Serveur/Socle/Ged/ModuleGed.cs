@@ -58,6 +58,13 @@ internal sealed class ModuleGed : IModuleServeur
                 return Results.Ok(await ClasseurJudiciaire.ModelesAsync(cn, ct));
             }));
 
+        groupe.MapGet(RoutesGed.CopiesConformes, (string greffe, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await droits.AppelantAsync(http, commune, cn, ct) is null) return Inconnu();
+                return Results.Ok(await ClasseurJudiciaire.CopiesConformesAsync(cn, ct));
+            }));
+
         groupe.MapGet(RoutesGed.Destinataires, (string greffe, string documents, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune,
                                                 DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
@@ -122,7 +129,10 @@ internal sealed class ModuleGed : IModuleServeur
         });
 
     private static async Task<IResult?> NonAutorise(HttpContext http, ServiceDroits droits, BaseRig commune, Appelant moi, string fonction, CancellationToken ct)
+        // GEDJUD_EDITION n'est accorde a aucun role (0 compte de RIG_DEV sur 184 qui ont GEDJUD, lu le 24/12/2026) : exige seul, il refusait l'envoi a tous. RIG v2
+        // l'ouvre depuis la GED judiciaire sans le verifier (FORM_GED_EDITION.cs:17) : le droit de cette GED suffit, comme pour EPENATTENTE (DroitsDesGestes.cs).
         => (await droits.VerifierAsync(http, commune, moi, fonction, ct)).Autorise
+           || fonction == RoutesGed.FonctionDiffuser && (await droits.VerifierAsync(http, commune, moi, RoutesGed.FonctionGedJudiciaire, ct)).Autorise
             ? null
             : Results.Json(new RefusGreffe(DroitsDesGestes.NonAutorise(fonction)), statusCode: StatusCodes.Status403Forbidden);
 

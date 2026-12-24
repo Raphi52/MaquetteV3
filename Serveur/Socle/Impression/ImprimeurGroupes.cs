@@ -136,6 +136,8 @@ internal static class ImprimeurGroupes
                 document = production.Document ?? "";
             }
             var (pdf, motif) = await PdfAsync(geste, document, ct);
+            if (pdf is not null)
+                (pdf, motif) = await TamponCopieConforme.AppliquerAsync(geste.Base, geste.Transaction, await TamponCopieConforme.TypeAsync(geste.Base, geste.Transaction, e.Id, ct), pdf, ct);
             if (pdf is null) return await EchecAsync($"« {e.Libelle} » (n° {e.Id}) ne s'imprime pas : {motif}");
             pdfs.Add((e, pdf));
         }

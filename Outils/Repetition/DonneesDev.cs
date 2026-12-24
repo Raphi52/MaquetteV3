@@ -980,9 +980,10 @@ public static partial class PreparationDonneesDev
     }
 
     /// <summary>Les editions <paramref name="editions"/> et les entites judiciaires de leurs demandes ; <paramref name="ampleur"/> multiplie les plafonds de lignes.</summary>
-    internal static CasCopie[] AffairesDesEditions(string nom, string editions, int ampleur)
+    internal static CasCopie[] AffairesDesEditions(string nom, string editions, int ampleur, string? demandesNommees = null)
     {
-        var demandes = $"SELECT de.DMNED_ID_DMND FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED IN ({editions})";
+        // Des demandes nommees au lieu d'editions : une demande judiciaire n'en a pas toujours (IMPLEG par instance, lot 25 du plan-9ec7f16d).
+        var demandes = demandesNommees ?? $"SELECT de.DMNED_ID_DMND FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED IN ({editions})";
         string Sequence(string code) => $"SELECT TRY_CONVERT(int, dd.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS dd " +
                                         $"WHERE dd.DSSDM_CODE_SEQUENCEUR = '{code}' AND dd.DSSDM_ID_DMND IN ({demandes})";
         var evenements = $"{Sequence("2V")} UNION SELECT TRY_CONVERT(int, e.EVNPR_ID_EVNPR) FROM dbo.EVENEMENT_PROCEDURE AS e JOIN dbo.DEMANDE_EDITION AS de " +
