@@ -179,6 +179,8 @@ internal static partial class RejouerFormalite
                     (x, y) = (Chiffres.Replace(x, "9").Replace(" />", "/>", StringComparison.Ordinal), Chiffres.Replace(y, "9").Replace(" />", "/>", StringComparison.Ordinal));
                 // Le numero de recommande est pose a l'impression (La Poste) : par l'envoi des recommandes dans la V3 (Echanges/LrarEnvoi.cs).
                 if (c == "DMNED_PARAMETRE_GENERATION") x = NumeroLrar.Replace(x, "");
+                // « 8 » (courrier simple) : une edition imprimee le portait tant que MODE_ENVOI_LRAR_ACTIF l'etait, plus depuis (RejouerSurveillance.cs) ; la V3 suit la regle d'aujourd'hui.
+                if (c == "DMNED_MODE_ENVOI" && x == "8") x = "";
                 if (string.Equals(x, y, StringComparison.OrdinalIgnoreCase)) continue;
                 // Une date ressaisie telle quelle (ou le texte qui la cite) est la meme des deux cotes, meme si elle etait alors « du jour ».
                 if (Convert.ToString(avant[k][c], CultureInfo.InvariantCulture) is { Length: > 0 } brute && brute == Convert.ToString(apres[k][c], CultureInfo.InvariantCulture)) continue;

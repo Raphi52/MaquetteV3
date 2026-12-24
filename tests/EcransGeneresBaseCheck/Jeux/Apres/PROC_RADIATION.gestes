@@ -12,9 +12,10 @@ controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|'
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE, CASE WHEN LGEDT_DIFFERE = 1 THEN 'd' ELSE '' END), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 9120101 => EFORMA1_1_IMP 1x1d, KBISXML_1_PDF 3x1d
 controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', RIGHT(DMND_LES_NUMEROS, 1), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = 'D2691201101')) FROM v2.DEMANDE WHERE DMND_ID_DMND = 9120101 => V|2021A91211|-|0
 ---
-# RB1, clôture de liquidation : le dépôt des actes et son certificat, l'établissement principal fermé, le siège gardé, la cessation d'avant gardée.
+# RB1, clôture de liquidation, notifiée à un autre greffe (article 49 et ANOTIF au rang 9 ; tirage au sort du lot 23) : le dépôt des actes et son certificat, l'établissement principal fermé, le siège gardé, la cessation d'avant gardée.
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2691201102
+valeur: Éditions › Notification à un autre greffe = true
 valeur: Radiation › Motif = RAPM — clôture de la liquidation
 valeur: Radiation › Date d'effet = 2025-12-31
 valeur: Actes déposés › Actes déposés = [{"Pièce": "AGE", "Date de l'acte": "30/12/2025"}, {"Pièce": "CCLO", "Date de l'acte": ""}]
@@ -25,8 +26,8 @@ controle: SELECT CONCAT(m.TypeMention, '|', REPLACE(m.Texte, CONVERT(char(10), G
 controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, ISNULL(ETBLS_ETAT_ETBLS_CFE, '-'), ISNULL(ETBLS_DESTINATION_ETBLS_CFE, '-'), CONVERT(int, ETBLS_SUPPRIME)), ' ') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 9120102 => SPM--0 EPMFF0
 controle: SELECT CONCAT(p.CategorieDepot, '|', STRING_AGG(CONCAT(c.TypeActe, ':', c.Description), ',') WITHIN GROUP (ORDER BY c.Ordre)) FROM rcs.Action AS a JOIN rcs.Depot AS p ON p.Id = a.IdDepot JOIN rcs.ActeDepose AS c ON c.IdDepot = p.Id WHERE a.Id = 9120102 GROUP BY p.CategorieDepot => A|AGE:Procès-verbal d'assemblée générale extraordinaire du 30/12/2025,CCLO:Comptes de clôture
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_STATUT_RCS, '|', ISNULL(x.BDCRCX_DENOMINATION_USAGE, x.BDCRCX_PATRONYME), '|', CONVERT(int, x.BDCRCX_RADIATION), '|', CONVERT(char(8), x.BDCRCX_DATE_CESSATION_ACTIVITE, 112), '|', ISNULL(x.BDCRCX_ID_ADRBS_SP, x.BDCRCX_ID_ADRBS_EP)) FROM rcs.Action AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.IdDossier = 9120102 => B0020|RADPM|B|RADIATION BETA|1||9120001
-controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE, CASE WHEN LGEDT_DIFFERE = 1 THEN 'd' ELSE '' END), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 9120102 => EFORMA1_1_IMP 1x1d, FACT_3_IMP 2x1d, KBISXML_1_PDF 3x3d, CDAS_1_IMP 6x1d
-controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2691201102' => 26-RCRPMx1, 26-52x1
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE, CASE WHEN LGEDT_DIFFERE = 1 THEN 'd' ELSE '' END), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 9120102 => EFORMA1_1_IMP 1x1d, FACT_3_IMP 2x1d, KBISXML_1_PDF 3x3d, CDAS_1_IMP 6x1d, ANOTIF_1_IMP 9x1
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2691201102' => 26-RCRPMx1, 26-52x1, 26-49x1
 ---
 # RB2 : l'établissement secondaire fermé, la notification facturée, aucune annonce.
 geste: Creer
@@ -63,6 +64,8 @@ controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), 
 controle: SELECT CONCAT(m.TypeMention, '|', REPLACE(m.Texte, CONVERT(char(10), GETDATE(), 103), 'JOUR'), '|', e.TypeEvenement, '|', ISNULL(e.Texte, '-'), '|', i.TypeInscription, LEFT(i.NumeroChrono, 1), a.EtatAction) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.IdDossier = 9120105 => RADI|Radiation en date du JOUR - Cessation totale d'activité à compter du 31/12/2025|RAC|-|RF2
 controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, ISNULL(ETBLS_ETAT_ETBLS_CFE, '-'), ISNULL(ETBLS_DESTINATION_ETBLS_CFE, '-'), CONVERT(int, ETBLS_SUPPRIME)), ' ') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 9120105 => APAFF0
 controle: SELECT COUNT(IdAnnonceBodacc) FROM rcs.Action WHERE IdDossier = 9120105 => 0
+# La dame sans nom d'usage : ses prénoms, puis « née » et son nom (3 RADAC sur 3 de RIG_DEV ; tirage au sort du lot 23).
+controle: SELECT TOP (1) ARTUT_COMMENTAIRE FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2691201105' AND ARTUT_COMMENTAIRE IS NOT NULL ORDER BY ARTUT_ID_ARTUT => MME Erica Rose née AGENT
 controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2691201105' => 26-61x1, 26-63x5, 803x1
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE, CASE WHEN LGEDT_DIFFERE = 1 THEN 'd' ELSE '' END), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 9120105 => EFORMA1_1_IMP 1x1d, FACT_3_IMP 2x1d, KBISXML_1_PDF 4x4d
 ---

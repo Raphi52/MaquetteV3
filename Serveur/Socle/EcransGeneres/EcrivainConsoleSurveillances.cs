@@ -44,7 +44,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   CONTROLES, sur la ligne de la nature, avant toute ecriture : une gestion relance et radiation avec radiation ; ses dossiers ne viennent
 ///   pas d'Infogreffe ; son code mention et son code evenement d'office (CodeMentionOffice, CodeEvenementOffice) existent et la formalite
 ///   peut s'ecrire (FormaliteOfficeV2.ControlerAsync) ; pas d'envoi en recommande (TypeRelance « A » : l'imprime LR, _CreerEditionLrar, PROC_ROFSURV.cs:680-698)
-///   ni au coffre-fort du procureur (EnvoiCoffreFort, :709), ni ROSS (les avis URSSAF 90P, :112-118 et :409-433), pas encore repris.
+///   ni au coffre-fort du procureur (EnvoiCoffreFort, :709), pas encore repris. ROSS (les avis URSSAF 90P) l'est depuis le lot 23 du plan-9ec7f16d.
 ///   Au plus 1 500 dossiers (DoVerifier, :75-81). Un dossier d'une mention d'office sans etablissement referent est ecarte, avec
 ///   l'avertissement de RIG v2 (« La radiation du dossier X a échoué (...) », :148-152), et les autres radies (point de sauvegarde par dossier).
 ///   CE QUI S'ECRIT (Sauvegarder, :82-250 ; GenererLesEditionsRadiation, :699-827), un lot par groupe de natures cochees :
@@ -110,7 +110,6 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
         => $"La radiation d'office de la surveillance {nature} part en recommandé (TypeRelance « A ») : l'imprimé LR de La Poste n'est pas encore repris dans RIG v3. Rien n'est écrit pour elle : décochez la ligne.";
     internal static string RadiationCoffre(string nature)
         => $"La lettre au procureur de la surveillance {nature} va au coffre-fort du procureur (EnvoiCoffreFort) : le dépôt au coffre n'est pas encore repris dans RIG v3. Rien n'est écrit pour elle : décochez la ligne.";
-    internal const string RadiationRoss = "La radiation d'office ROSS lit les avis URSSAF 90P (date d'effet, texte de la mention) : elle n'est pas encore reprise dans RIG v3. Rien n'est écrit pour elle : décochez la ligne.";
     internal static string SansCodeMention(string nature)
         => $"La surveillance {nature} n'a pas de code mention d'office (réglage CodeMentionOffice de la nature) : RIG v2 n'écrirait aucune mention (« {FormaliteOfficeV2.MentionIntrouvable("")} »). Rien n'est écrit pour elle : décochez la ligne.";
 
@@ -320,7 +319,6 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
     {
         var n = await RechercheSurveillancesV2.NatureAsync(geste, s.Nature, ct);
         if (n.IndicateursInfogreffe) return (null, RechercheSurveillancesV2.Infogreffe(s.Nature));
-        if (s.Nature == "ROSS") return (null, RadiationRoss);
         var mention = n.ParType("CodeMentionOffice", "CritereMetier")?.Trim() ?? "";
         var evenement = n.ParType("CodeEvenementOffice", "CritereMetier")?.Trim() ?? "";
         if (mention.Length == 0) return (null, SansCodeMention(s.Nature));
@@ -333,6 +331,9 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
         var relance = RechercheSurveillancesV2.CriteresParDefaut(n, RechercheSurveillancesV2.Radiation, geste.Maintenant.Date, s.NbMax).NumRelance;
         return (new RadiationNature(s, n, relance, mention, evenement, mof), null);
     }
+
+    /// <summary>La radiation de l'organisme de securite sociale (L. 613-4 : le micro-entrepreneur sans chiffre d'affaires), 80 % des radiations d'office de 2025-2026.</summary>
+    internal const string Ross = "ROSS";
 
     /// <summary>
     /// Les radiations d'office d'un groupe de natures cochees (PROC_ROFSURV, en tete) : la demande du lot du groupe, puis par dossier la demande,
@@ -380,9 +381,13 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
                     $"{(r.MentionOffice ? "Mention" : "Radiation")} d'Office {nature}- {d.SansCivilite}", d.Numero, lot.Id,
                     $"NumRelance={r.Relance};NatureDiligence={nature}", null, ct, processus);
                 if (idDemande is null) return IssueGeste.Refuser(refusDemande ?? "Numérotation DMD : aucun numéro donné. Rien n'est enregistré.");
+                var ross = nature == Ross;
+                var avis = ross ? await FormaliteOfficeV2.AvisUrssafAsync(geste, d.Id, ct) : null;
+                var effetTexte = avis?.Effet ?? jourTexte;
+                var effet = DateTime.TryParse(effetTexte, CultureInfo.GetCultureInfo("fr-FR"), DateTimeStyles.None, out var lu) ? lu : jour;
                 var (f, refusFormalite) = await FormaliteOfficeV2.CreerAsync(geste, new FormaliteOfficeV2.Parametres(idDemande.Value, r.CodeMention,
-                    new Dictionary<string, string> { ["[DATE_EFFET]"] = jourTexte, ["[DATE_DISSOLUTION]"] = jourTexte }, processus,
-                    r.MentionOffice ? "M" : "R", true, r.CodeEvenement, jour, true, FormaliteOfficeV2.Correspondance.Dossier), d, ct);
+                    new Dictionary<string, string> { ["[DATE_EFFET]"] = effetTexte, ["[DATE_DISSOLUTION]"] = jourTexte }, processus,
+                    r.MentionOffice ? "M" : "R", true, r.CodeEvenement, effet, !ross, FormaliteOfficeV2.Correspondance.Dossier) { SecondeMention = avis?.Motif }, d, ct);
                 if (f is null) return IssueGeste.Refuser(refusFormalite!);
                 var (fin, refusFin) = await FormaliteOfficeV2.FinirRadiationAsync(geste, d, f, r.MentionOffice, numeroDemande!, ct);
                 if (fin is null) return IssueGeste.Refuser(refusFin!);

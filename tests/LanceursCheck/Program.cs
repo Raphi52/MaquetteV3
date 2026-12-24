@@ -125,13 +125,14 @@ finally { Directory.Delete(poste, recursive: true); }
 // 9. Un port par copie (lot 43, 22/12/2026) : deux verifier-copie.ps1 lances ensemble prenaient tous deux le 5101 (le serveur
 // n'ecoute qu'apres la preparation), et l'application du premier parlait au serveur du second. Le VRAI script est copie dans des
 // dossiers jetables et joue en entier : faux dotnet, faux donnees-dev.ps1 qui « prepare » 4 s avant d'ecouter, faux serveur
-// /sante, faux bureau cache. Ports a partir de 5901 : jamais ceux d'une vraie verification.
+// /sante, faux bureau cache. Ports a partir de 5901 : jamais ceux d'une vraie verification. Chaque copie a SON dossier temporaire (conv-3092,
+// 24/12/2026) : les lots le deplacent sur D:, et la reserve des ports rangee dedans ne se voyait plus d'une copie a l'autre.
 var ports = Path.Combine(Path.GetTempPath(), "rigv3-banc-ports-" + Guid.NewGuid().ToString("N")[..8]);
 var copiesPorts = new List<string>();
 try
 {
-    var reserves = Path.Combine(ports, "temp", "rigv3-ports");
-    foreach (var d in new[] { "bin", "temp", "RigV3", "autowin/scripts" }) Directory.CreateDirectory(Path.Combine(ports, d));
+    var reserves = Path.Combine(ports, "Temp", "rigv3-ports");
+    foreach (var d in new[] { "bin", "RigV3", "autowin/scripts" }) Directory.CreateDirectory(Path.Combine(ports, d));
     File.WriteAllText(Path.Combine(ports, "bin", "dotnet.cmd"), "@exit /b 0\r\n");
     File.WriteAllText(Path.Combine(ports, "RigV3", "donnees-dev.json"), "{\"compte\":\"AGENT.DU.POSTE\"}");
     File.WriteAllText(Path.Combine(ports, "autowin", "scripts", "hdesk-lancer.ps1"), "$null = New-Item (Join-Path $PSScriptRoot \"lancement-$PID\"); exit 0");   // un fichier par lancement : deux copies ensemble
@@ -140,6 +141,7 @@ try
     {
         var d = Path.Combine(ports, nom);
         Directory.CreateDirectory(d);
+        Directory.CreateDirectory(Path.Combine(ports, "temp-" + nom));
         File.Copy(Path.Combine(racine, "verifier-copie.ps1"), Path.Combine(d, "verifier-copie.ps1"));
         File.WriteAllText(Path.Combine(d, "serveur.ps1"), """
             param([int]$Port, [string]$Base)
@@ -175,12 +177,12 @@ try
          "-Autowin", Path.Combine(ports, "autowin"), "-PremierPort", "5901", .. options], TimeSpan.FromSeconds(90), new()
         {
             ["PATH"] = Path.Combine(ports, "bin") + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"),
-            ["TEMP"] = Path.Combine(ports, "temp"), ["LOCALAPPDATA"] = ports, ["APPDATA"] = ports,
+            ["TEMP"] = Path.Combine(ports, "temp-" + Path.GetFileName(copie)), ["LOCALAPPDATA"] = ports, ["APPDATA"] = ports,
             ["RIGV3_DONNEES_DEV"] = "", ["BANC_BASE_SERVIE"] = baseServie,
         });
     string Note(string copie, string fichier)
     {
-        var f = Path.Combine(ports, "temp", "rigv3-verif-chat-banc-" + Path.GetFileName(copie), fichier);
+        var f = Path.Combine(ports, "temp-" + Path.GetFileName(copie), "rigv3-verif-chat-banc-" + Path.GetFileName(copie), fichier);
         return File.Exists(f) ? File.ReadAllText(f).Trim() : "";
     }
     bool Ecoute(string port) => System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => $"{e.Port}" == port);
@@ -196,7 +198,7 @@ try
         $"verifier-copie.ps1, deux copies lancees ensemble : deux ports differents (a : {portA}, b : {portB} ; codes {deux[0].Code}, {deux[1].Code} « {Debut(deux[0].Code != 0 ? deux[0].Sortie : deux[1].Sortie)} »)");
 
     // -Fermer : le processus qui ecoute n'est pas celui note au demarrage -> rien n'est arrete.
-    var noteA = Path.Combine(ports, "temp", "rigv3-verif-chat-banc-a", "serveur.txt");
+    var noteA = Path.Combine(ports, "temp-a", "rigv3-verif-chat-banc-a", "serveur.txt");
     if (File.Exists(noteA)) File.WriteAllText(noteA, Environment.ProcessId.ToString());
     var (codeF, luF) = await Verifier(a, ["-Fermer"]);
     Exiger(codeF == 0 && !File.Exists(Path.Combine(a, "arrets.txt")) && Ecoute(portA) && luF.Contains("n'est pas arrete"),

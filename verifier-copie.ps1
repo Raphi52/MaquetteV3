@@ -56,7 +56,8 @@ $noteServeur = Join-Path $temp 'serveur.txt'   # le processus qui ecoutait le po
 # LES PORTS RESERVES PAR LES COPIES DU POSTE (lot 43, 22/12/2026) : un fichier par port, lu et ecrit sous un verrou
 # exclusif ; vide = libre. « Personne n'ecoute » ne suffit pas : donnees-dev.ps1 met jusqu'a 25 min a ecouter, et deux
 # copies lancees ensemble prenaient le meme port, le second serveur remplacant le premier.
-$reservations = Join-Path $env:TEMP 'rigv3-ports'
+# Un seul dossier pour le POSTE, jamais $env:TEMP : des lots le deplacent sur D:, et deux copies aux reserves separees ont pris le 5101 (24/12/2026).
+$reservations = Join-Path $env:LOCALAPPDATA 'Temp\rigv3-ports'
 
 # Le fichier d'un port, tenu en exclusivite ($null : une autre copie le tient en ce moment).
 function Open-Reservation([int]$Port) {

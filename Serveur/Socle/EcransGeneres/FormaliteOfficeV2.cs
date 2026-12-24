@@ -84,6 +84,9 @@ internal static class FormaliteOfficeV2
         public string? TexteEvenement { get; init; }
         public bool ObjetDepot { get; init; }
 
+        /// <summary>Une seconde mention du meme code, hors de l'extrait : le motif de l'avis URSSAF d'une radiation ROSS (PROC_ROFSURV.cs:221-240).</summary>
+        public string? SecondeMention { get; init; }
+
         /// <summary>Une notification deja recue : son action du registre et son arrivee, son numero de liaison ; null, la formalite les cree.</summary>
         public (int Id, string Arrivee, DateTime Date)? Action { get; init; }
         public string? Liaison { get; init; }
@@ -183,6 +186,19 @@ internal static class FormaliteOfficeV2
         });
     }
 
+    /// <summary>L'avis URSSAF « 90P » le plus recent du dossier (Avisir.GetAvisirsByNumSirenAndCodeEvenement : AVSIR_SIREN, AVSIR_DATERECU decroissante) : sa date, celle de l'evenement et du
+    /// texte (PROC_ROFSURV.cs:85-94), et son motif, la seconde mention (:221-240). Sans avis : la date du jour, une seule mention, comme RIG v2.</summary>
+    internal static async Task<(string? Effet, string? Motif)?> AvisUrssafAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) AVSIR_DATEEVT, AVSIR_MOTIFS_EMETTEUR FROM v2.AVISIR
+            WHERE AVSIR_SIREN = (SELECT Siren FROM rcs.Dossier WHERE Id = @d) AND AVSIR_EVENEMENT LIKE '%90P%' ORDER BY AVSIR_DATERECU DESC
+            """, ct, new SqlParameter("@d", idDossier));
+        if (!await r.ReadAsync(ct)) return null;
+        return (r["AVSIR_DATEEVT"] is DateTime date ? date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : NulSiVide(FormeLigne.Texte(r, "AVSIR_DATEEVT")), NulSiVide(FormeLigne.Texte(r, "AVSIR_MOTIFS_EMETTEUR")));
+        static string? NulSiVide(string s) => s.Trim() is { Length: > 0 } t ? t : null;
+    }
+
     /// <summary>La file de numerotation des inscriptions du dossier (DossierRCS.TypeNumeroMetierRcs, :776-786).</summary>
     internal static string TypeNumeroMetier(string typeRcs) => typeRcs switch { "AC" => "RC6", "I1" or "I2" => "RC5", _ => "RC1" };
 
@@ -278,6 +294,14 @@ internal static class FormaliteOfficeV2
             ["NumeroMention"] = chrono, ["EstArticle60AEnvoyer"] = true, ["Texte"] = texte,
             ["DateJugement"] = p.Jugement?.Date, ["DureeInterdiction"] = p.Jugement?.Mois,
         }, ct), ct);
+
+        // Au rang d'apres, jamais sur l'extrait (ROSS 6552665 de RIG_DEV : mentions 2 et 3).
+        if (p.SecondeMention is { Length: > 0 } seconde)
+            await geste.InsererAsync("rcs.Mention", "Id", await PresentesAsync(geste, "rcs.Mention", new Dictionary<string, object?>
+            {
+                ["IdDossier"] = d.Id, ["IdAction"] = idAction, ["EstDiffusable"] = false, ["EstDiffusableHistorique"] = true, ["Ordre"] = (short)(rang + 2), ["DateMention"] = date,
+                ["TypeMention"] = p.CodeMention, ["NumeroMention"] = chrono, ["EstArticle60AEnvoyer"] = true, ["Texte"] = seconde,
+            }, ct), ct);
 
         // La demande porte l'action et le numero de liaison.
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_ACTRC = @a, DMND_NUM_LIAISON = @l WHERE DMND_ID_DMND = @id", ct,
