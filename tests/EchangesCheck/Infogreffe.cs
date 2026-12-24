@@ -137,7 +137,7 @@ internal static partial class BancInfogreffe
             var carte = ModeleNeuf.DeV2(table)!;
             await RecopierAsync(rig, $"{carte.SourceV2} WHERE {filtre}", bg, carte.Cible);
         }
-        // rcs.NonInscrit est une vue du registre : ici, ses deux colonnes lues. L'action recopiee telle quelle porte encore le numero V2 du non-inscrit.
+        // rcs.NonInscrit est une vue du registre (RCS-007) : ici ses deux colonnes lues, le dossier au numero que porte l'action.
         await RecopierAsync(rig, $"SELECT NINSC_ID_NINSC AS IdDossier, NINSC_NUM_NON_INSCRIT AS Numero FROM dbo.NON_INSCRIT WHERE NINSC_ID_NINSC IN (SELECT ACTRC_ID_NINSC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DPTRC IN ({depots}))", bg, "rcs.NonInscrit");
         var index = $"SELECT VGIDX_ID_{{0}} FROM dbo.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX IN ({pieces})";
         string De(string colonne) => string.Format(C, index, colonne);

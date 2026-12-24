@@ -126,8 +126,10 @@ internal static class BancRetoursBodacc
         var demandes = await Ids($"SELECT DMND_ID_DMND FROM DEMANDE WHERE DMND_ID_ACTRC IN ({actions})");
         foreach (var (table, filtre) in new[]
         {
+            // La liste d'abord : poser une personne y ajoute le code qui manque (BanqueDeFrance.cs, PoserAsync).
+            ("CIVILITE", "1 = 1"),
             ("BODACC", $"BDCCR_ID_BDCRC IN ({annonces},{attente})"), ("ACTION_RCS", $"ACTRC_ID_ACTRC IN ({actions})"), ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIPTION_RCS", $"INSRC_ID_INSRC IN (SELECT ACTRC_ID_INSRC FROM ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({actions}))"),
-            ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})"), ("NON_INSCRIT", $"NINSC_ID_NINSC IN ({nonInscrits})"), ("CIVILITE", "1 = 1"),
+            ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})"), ("NON_INSCRIT", $"NINSC_ID_NINSC IN ({nonInscrits})"),
             ("DEMANDE", $"DMND_ID_DMND IN ({demandes})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({demandes})"), ("DEMANDE_EDITION", $"DMNED_ID_DMND IN ({demandes})"),
             ("INFO_DESTINATAIRE", $"INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM LIGNE_EDITION WHERE LGEDT_ID_DMND IN ({demandes}) UNION ALL SELECT DMNED_ID_INFDS FROM DEMANDE_EDITION WHERE DMNED_ID_DMND IN ({demandes}))"),
         })

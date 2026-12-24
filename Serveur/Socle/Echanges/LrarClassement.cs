@@ -13,7 +13,7 @@ public static partial class RetoursLrar
 {
     // LE CLASSEMENT DE L'ACCUSE NUMERIQUE DANS LE DOSSIER (lot 3 du plan-30d57fd7, 23/12/2026).
     // CmdPlieuseRetourLaPostePreuveDepotEtAREntrant.cs, branche ACCUSE_RECEPTION de IntegrerRig : le meme aiguillage, dans le meme ordre --
-    //   1. une edition du pli vient d'une divergence (_IsDivergence) : la piece « ARN_LRAR » de la divergence ;
+    //   1. une edition du pli vient d'une divergence (_IsDivergence) : la piece « ARN_LRAR » de la divergence (doc.Piece) ;
     //   2. la demande du pli porte une action RCS (IsActionRCS) : une annexe de l'action, « Avis de réception numérique La poste <pli CIP> » ;
     //   3. sinon la GED judiciaire (VIDIGED_INDEX) de l'affaire de l'edition (_SetDonneesGED, EntiteMere.GetEntiteMere).
     // La PREUVE DE DEPOT n'est pas classee : la V2 l'acquitte (_IntegrerEnveloppePreuveDepot n'est appelee nulle part) ; la V3 la garde dans
@@ -73,14 +73,14 @@ public static partial class RetoursLrar
             var divergence = ids.Single();
             if (await GedGreffe.ScalaireAsync(bg, tx, "SELECT IdDossier FROM rcs.Divergence WHERE Id = @d", ct, new SqlParameter("@d", divergence)) is not int duDossier)
                 throw new InvalidDataException($"Divergence {divergence} introuvable : l'accusé ne se classe pas.");
-            var piece = await geste.InsererAsync("v2.DIVERGENCE_PJ", "DIVPJ_ID_DIVPJ", new Dictionary<string, object?>
+            var piece = await geste.InsererAsync("doc.Piece", "Id", new Dictionary<string, object?>
             {
-                ["DIVPJ_ID_DIVER"] = divergence, ["DIVPJ_NOM_FICHIER"] = nom, ["DIVPJ_DATE_CREATION"] = maintenant, ["DIVPJ_IS_DEMAT"] = false,
-                ["DIVPJ_GUID"] = guid, ["DIVPJ_NB_PAGE"] = 1, ["DIVPJ_TAILLE"] = pdf.Length, ["DIVPJ_TYPE_PJ"] = "ARN_LRAR",
-                ["DIVPJ_NUM_ORDRE"] = 1 + Convert.ToInt32(await GedGreffe.ScalaireAsync(bg, tx, "SELECT COUNT(*) FROM v2.DIVERGENCE_PJ WHERE DIVPJ_ID_DIVER = @d", ct,
-                                                                                       new SqlParameter("@d", divergence)), CultureInfo.InvariantCulture),
+                ["IdDivergence"] = divergence, ["NomFichier"] = nom, ["CreeLe"] = maintenant, ["EstDematerialisee"] = false, ["GuidDocument"] = guid, ["NombrePages"] = 1,
+                ["Taille"] = pdf.Length, ["TypePiece"] = "ARN_LRAR",
+                ["Ordre"] = 1 + Convert.ToInt32(await GedGreffe.ScalaireAsync(bg, tx, "SELECT COUNT(*) FROM doc.Piece WHERE IdDivergence = @d", ct,
+                                                                             new SqlParameter("@d", divergence)), CultureInfo.InvariantCulture),
             }, ct);
-            await RangerFichierAsync(geste, guid, nom, pdf, pages, "DIVERGENCE_PJ.DIVPJ_GUID", piece, EntitesGed.DossierRcs, duDossier, distribution, ct);
+            await RangerFichierAsync(geste, guid, nom, pdf, pages, "doc.Piece.GuidDocument", piece, EntitesGed.DossierRcs, duDossier, distribution, ct);
             return;
         }
         if (action is { } idAction)

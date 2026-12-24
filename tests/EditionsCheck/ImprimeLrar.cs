@@ -129,8 +129,8 @@ internal static partial class Programme
         await new SqlCommand($"""
             DECLARE @sql nvarchar(max) = '';
             SELECT @sql += 'CREATE SYNONYM ' + QUOTENAME(s.name) + '.' + QUOTENAME(t.name) + ' FOR {baseV3}.' + QUOTENAME(s.name) + '.' + QUOTENAME(t.name) + ';'
-            FROM {baseV3}.sys.tables t JOIN {baseV3}.sys.schemas s ON s.schema_id = t.schema_id
-            WHERE s.name IN ('v2', 'soc', 'pcol', 'ref', 'edi', 'rcs', 'rec')
+            FROM {baseV3}.sys.objects t JOIN {baseV3}.sys.schemas s ON s.schema_id = t.schema_id
+            WHERE t.type IN ('U', 'V') AND s.name IN ('v2', 'soc', 'pcol', 'ref', 'edi', 'rcs', 'rec')
               AND s.name + '.' + t.name NOT IN ({string.Join(", ", SourcesImprime.Select(x => $"'{x.Table}'"))});
             EXEC sp_executesql @sql;
             """, v3).ExecuteNonQueryAsync();
