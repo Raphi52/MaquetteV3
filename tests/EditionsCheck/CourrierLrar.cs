@@ -204,13 +204,13 @@ internal static partial class Programme
             SELECT TOP (0) * INTO commun.RIG_PARAMETRE FROM {baseV3}.commun.RIG_PARAMETRE;
             DECLARE @sql nvarchar(max)='';
             SELECT @sql += 'CREATE SYNONYM '+QUOTENAME(s.name)+'.'+QUOTENAME(t.name)+' FOR '+QUOTENAME(@db)+'.'+QUOTENAME(s.name)+'.'+QUOTENAME(t.name)+';'
-            FROM {baseV3}.sys.tables t JOIN {baseV3}.sys.schemas s ON s.schema_id=t.schema_id
-            WHERE (s.name='v2' AND t.name NOT IN ('DEMANDE_EDITION','GED_RIG','GROUPE_IMPRESSION','LRAR_INFOS'))
+            FROM {baseV3}.sys.objects t JOIN {baseV3}.sys.schemas s ON s.schema_id=t.schema_id
+            WHERE t.type IN ('U','V') AND ((s.name='v2' AND t.name NOT IN ('DEMANDE_EDITION','GED_RIG','GROUPE_IMPRESSION','LRAR_INFOS'))
                OR (s.name='ref' AND t.name <> 'InformationGreffe')
                OR s.name='pcol'
                OR (s.name='soc' AND t.name IN ('Compte','Reglage','ParametreGreffe'))
                OR (s.name='edi' AND t.name IN ('VersionModele','ModeleCourrier'))
-               OR (s.name='rec' AND t.name='Client') OR s.name='rcs';
+               OR (s.name='rec' AND t.name='Client') OR s.name='rcs');   -- ses vues aussi : rcs.InscritMoral, que l'edition lit (lot 26)
             -- L'extraction résout aussi les références par nom de table. Une seule
             -- validation pour toutes ces relations, sans recopier les documents.
             SET XACT_ABORT ON;
