@@ -73,6 +73,15 @@ public sealed class BasesDuPassage : IAsyncDisposable
             await ExecuterAsync(bases.ConnexionCommune, "UPDATE soc.Greffe SET Nom = @nom, BaseV2 = @copie, BaseV3 = @v3, Serveur = @serveur, ModifiePar = N'RigV3.Temoins', ModifieLe = @le WHERE CodeGreffe = @greffe;", ct,
                 ("@nom", jeu.NomGreffe), ("@le", ModificationFixe), ("@copie", bases.Copie), ("@v3", bases.V3), ("@serveur", new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()).DataSource), ("@greffe", jeu.Greffe));
             await ExecuterAsync(bases.ConnexionV3, "UPDATE imp.Import SET BaseV2 = @copie WHERE BaseV2 = @avant;", ct, ("@copie", bases.Copie), ("@avant", jeu.NomCopie));
+            // La base figee est une copie REDUITE : une immatriculation exterieure y cite une adresse restee sur RIG_DEV (aucune cle en V2 : le code qui l'a preparee ne
+            // la suivait pas ; RIG_DEV n'en a aucune sans adresse, mesure le 24/12/2026). Une adresse vide la remplace, pour l'ancien code comme pour le nouveau : l'import refuserait
+            // sinon la ligne entiere (rcs.ImmatriculationExterieure).
+            await ExecuterAsync(bases.ConnexionCopie, """
+                SET IDENTITY_INSERT dbo.ADRESSE_BASE ON;
+                INSERT dbo.ADRESSE_BASE (ADRBS_ID_ADRBS, ADRBS_ETAT_INFO) SELECT DISTINCT h.HRRSS_ID_ADRBS, '1' FROM dbo.HORS_RESSORT AS h
+                WHERE h.HRRSS_ID_ADRBS IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.ADRESSE_BASE AS a WHERE a.ADRBS_ID_ADRBS = h.HRRSS_ID_ADRBS);
+                SET IDENTITY_INSERT dbo.ADRESSE_BASE OFF;
+                """, ct);
             // L'agent des temoins lit TOUT : la fonction « Commandes web », nee dans la V3, n'est donnee a personne dans une base transferee, et
             // ses routes n'ouvrent qu'a un agent DU greffe (AdressesCommandesWeb.AutoriseAsync). Dans la copie du passage seulement.
             await ExecuterAsync(bases.ConnexionV3, """
