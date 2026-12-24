@@ -1472,6 +1472,8 @@ export interface ProprietesTableLignes {
   cases?: {
     cochees: ReadonlySet<number>; basculer: (i: number) => void; toutes?: ((cocher: boolean) => void) | undefined
     cochable?: ((l: LigneTenue) => boolean) | undefined
+    /** Cocher cette ligne et les suivantes qui vont avec elle (File, cocherSuivantesDeMeme) ; absent, une a la fois. */
+    avecSuivantes?: ((i: number) => void) | undefined
     /** Les lignes que « Tout cocher » prend, parmi les cochables (File, etatsToutCocher) ; absent, toutes. */
     enTout?: ((l: LigneTenue) => boolean) | undefined
   } | undefined
@@ -1560,7 +1562,8 @@ export function TableLignes({ d, vue, lignes, total, cases, saisies, detail, ouv
           <td className="rig-eg-case-cellule" onClick={(e) => e.stopPropagation()}>
             <input type="checkbox" aria-label={`Cocher ${l.nom}`} checked={cases.cochees.has(l.i)} disabled={!cochable(l)}
                    title={cochable(l) ? undefined : l.erreur ? `À corriger : ${l.erreur}` : `Ligne figée (${etat?.libelle ?? l.etat}) : aucun geste`}
-                   onChange={() => cases.basculer(l.i)} />
+                   // Ctrl enfonce, elle seule ; sinon, les suivantes que la file coche avec elle (cocherSuivantesDeMeme).
+                   onChange={(e) => ((e.nativeEvent as MouseEvent).ctrlKey || cases.cochees.has(l.i) || !cases.avecSuivantes ? cases.basculer : cases.avecSuivantes)(l.i)} />
           </td>
         )}
         {detail && <CelluleChevron ouverte={ouverteIci} basculer={() => basculerDepliee(l.i)} />}

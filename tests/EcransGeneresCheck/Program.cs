@@ -490,6 +490,9 @@ foreach (var d in descripteurs)
         defauts.Add($"etats de « Tout cocher » sur une forme {d.Forme} : seule une File les lit");
     foreach (var e in d.EtatsToutCocher.Where(e => d.Etats.All(x => x.Code != e)))
         defauts.Add($"etat « {e} » de « Tout cocher » absent des etats de l'ecran");
+    // Le champ dont la valeur commune coche les lignes suivantes (PROC_ORDOSIGN : la date de decision) est une saisie de la ligne, que seule une File montre.
+    if (d.CocherSuivantesDeMeme.Length > 0 && (d.Forme != FormeEcran.File || d.SaisiesDeLigne.All(c => c.Libelle != d.CocherSuivantesDeMeme)))
+        defauts.Add($"« {d.CocherSuivantesDeMeme} » coche les lignes suivantes sans etre une saisie de ligne d'une File");
     // Les groupes qu'un geste declare (lot 6 du plan-2e5c5f29 : « Facturer les ordonnances » ne vise que les ordonnances a facturer) : une
     // File seule les lit (FormeFile.tsx) ; chaque geste nomme est un geste de l'ecran, chaque groupe un de ses groupes -- sinon le geste
     // resterait grise sur toutes les lignes.

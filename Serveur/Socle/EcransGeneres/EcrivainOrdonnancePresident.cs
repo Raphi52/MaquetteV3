@@ -511,7 +511,11 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
                            Etapes.ChampDateNaissance, Etapes.ChampGreffePartie];
         var valeurs = ligne.Split(';', StringSplitOptions.TrimEntries);
         if (valeurs.Length < 2 || valeurs.Length > champs.Length || valeurs[0].Length == 0 || valeurs[1].Length == 0) return null;
-        return valeurs.Select((v, k) => (Champ: champs[k], Valeur: v)).Where(x => x.Valeur.Length > 0).ToDictionary(x => x.Champ, x => x.Valeur, StringComparer.Ordinal);
+        var partie = valeurs.Select((v, k) => (Champ: champs[k], Valeur: v)).Where(x => x.Valeur.Length > 0).ToDictionary(x => x.Champ, x => x.Valeur, StringComparer.Ordinal);
+        // Tapée dans une ligne de texte, la naissance s'écrit jj/mm/aaaa ; les champs de date la rendent aaaa-mm-jj.
+        if (partie.TryGetValue(Etapes.ChampDateNaissance, out var naissance) && DateTime.TryParseExact(naissance, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var le))
+            partie[Etapes.ChampDateNaissance] = le.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return partie;
     }
 
     private static Task<Etapes.Plan> PreparerPartieAsync(GesteEnCours geste, Etapes.Cible cible, PartiePrevue p, List<ChampEnErreur> erreurs, CancellationToken ct)
