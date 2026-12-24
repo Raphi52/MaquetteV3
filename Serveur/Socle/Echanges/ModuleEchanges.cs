@@ -89,6 +89,8 @@ public sealed class ModuleEchanges : IModuleServeur
         Planifier<EnvoiParTransport>(services);
         // Lot 15 du plan-9ec7f16d : validations, refus et réclamations à l'INPI, éteints par défaut (InpiReponses.cs).
         Planifier<InpiReponses>(services);
+        // Lot 15 : les liasses REGENT du greffe, un fichier par organisme le soir, éteintes par défaut (LiassesRegentEnvoi.cs).
+        Planifier<LiassesRegentEnvoi>(services);
         // Transport eteint : personne ne lit d'accuse, une annonce deposee attend sans etre confirmee (EnvoiAnnoncesBodacc).
         if (ReglagesTransport.Depuis(configuration).Actif) services.AddSingleton<ILecteurResultatsCft, LecteurAccusesTransport>();
     }

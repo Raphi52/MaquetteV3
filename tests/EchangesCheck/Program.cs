@@ -69,6 +69,7 @@ if (!synthetique && args.Length == 0)
 {
     await BancDemat.ConnecteurAsync(racine, Exiger);
     await BancDemat.ReponsesAsync(racine, Exiger, 20);
+    await BancDemat.RegentAsync(racine, Exiger, 20, refus: false);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true);

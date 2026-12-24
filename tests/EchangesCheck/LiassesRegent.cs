@@ -1,13 +1,20 @@
 using System.Globalization;
+using System.Text;
+using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur;
 using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Echanges;
+using RigV3.Serveur.Socle.Greffes;
+using RigV3.Serveur.Socle.Supervision;
 
 // La liasse REGENT que le greffe émet (lot 15 du plan-9ec7f16d, Serveur/Socle/Echanges/LiassesRegent.cs). De vraies liasses de RIG v2, tirées au sort par évènement dans RIG_DEV :
 // la V3 part des DONNÉES du dossier et son XML est comparé caractère par caractère à celui que RIG v2 a gardé (CFE_LIASSE_XML_FILE.LIAFILE_XML), organismes compris.
@@ -19,16 +26,29 @@ internal static partial class BancDemat
         "JOURNAL_ANNONCES", "NATURE_ACTIVITES", "ACTIVITE_ORIGINE_CFE", "CFE_LIASSE_XML_FILE", "CFE_LIASSE_XML"];
     private const string EvenementsRegent = "'29M','94M','40M','94P','51M','40P','96M','29P','21P','96P','61M','52M','41P','60M'";
 
+    // Sans RIGV3_FORMALITES_REFERENCE=RIG_DEV (le banc par défaut) : la copie de dev du poste, celle des autres sections.
+    private static string sourceRegent = "";
+
     public static async Task RegentAsync(string racine, Action<bool, string> exiger, int parEvenement, bool refus)
     {
         await using var commune = await BaseJetable.CreerAsync("RegentEdi");
         await using var greffe = await BaseJetable.CreerAsync("RegentGreffe");
         var (edi, cn) = (commune.Connexion, greffe.Connexion);
         foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
-        if (Environment.GetEnvironmentVariable("RIGV3_FORMALITES_REFERENCE") != "RIG_DEV") { Console.WriteLine("Liasses REGENT réelles : non jouées, RIGV3_FORMALITES_REFERENCE=RIG_DEV requis."); return; }
+        var reelles = Environment.GetEnvironmentVariable("RIGV3_FORMALITES_REFERENCE") == "RIG_DEV";
+        if (reelles) sourceRegent = RigDev;
+        else
+        {
+            var copie = JsonNode.Parse(await File.ReadAllTextAsync(Environment.GetEnvironmentVariable("RIGV3_DONNEES_DEV") is { Length: > 0 } f ? f
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json")))!;
+            var b = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
+            if (!string.Equals(b.DataSource, (string)copie["serveur"]!, StringComparison.OrdinalIgnoreCase)) b = new(BaseJetable.ServeurDeveloppement) { DataSource = (string)copie["serveur"]! };
+            b.InitialCatalog = (string)copie["copie"]!;
+            sourceRegent = b.ConnectionString;
+        }
         await StructureRegentAsync(cn);
         // Hors des liasses recalculées dans la base d'essai (émetteur « GIMPO ») après la copie de production.
-        var tirees = await Lignes(RigDev, $"""
+        var tirees = await Lignes(sourceRegent, $"""
             SELECT * FROM (SELECT f.LIAFILE_ID_LIAFILE id, f.LIAFILE_ID_ACTRC action_, f.LIAFILE_LISTE_CODE_EVT evt, f.LIAFILE_XML x, a.ACTRC_ID_DSRCS dossier, a.ACTRC_ID_PSSCF passage,
                     ROW_NUMBER() OVER (PARTITION BY f.LIAFILE_LISTE_CODE_EVT ORDER BY HASHBYTES('MD5', CONCAT('{Graine}', f.LIAFILE_ID_LIAFILE))) rang, COUNT(*) OVER (PARTITION BY f.LIAFILE_LISTE_CODE_EVT) total
                 FROM dbo.CFE_LIASSE_XML_FILE f JOIN dbo.ACTION_RCS a ON a.ACTRC_ID_ACTRC = f.LIAFILE_ID_ACTRC
@@ -80,7 +100,143 @@ internal static partial class BancDemat
         foreach (var e in bilan.GroupBy(b => b.Evt).Where(e => !refus || e.Any(b => !b.Egal))) Console.WriteLine($"  {e.Key,-6} {e.First().Total,5} liasses depuis le 01/07/2025 : {e.Count(b => b.Egal)} identiques sur {e.Count()}");
         var egales = bilan.Count(b => b.Egal);
         var usage = bilan.GroupBy(b => b.Evt).Sum(e => e.First().Total * (double)e.Count(b => b.Egal) / e.Count()) / Math.Max(1, bilan.GroupBy(b => b.Evt).Sum(e => e.First().Total));
-        exiger(bilan.Count > 0 && egales >= 0.9 * bilan.Count && usage >= 0.9, $"liasses REGENT {(refus ? "toutes" : "tirées au sort")} : {egales}/{bilan.Count} au caractère près comme RIG v2, {100 * usage:0.0} % en usage");
+        if (reelles) exiger(bilan.Count > 0 && egales >= 0.9 * bilan.Count && usage >= 0.9, $"liasses REGENT {(refus ? "toutes" : "tirées au sort")} : {egales}/{bilan.Count} au caractère près comme RIG v2, {100 * usage:0.0} % en usage");
+        if (refus) return;
+        if (reelles) await FichiersRegentAsync(exiger);
+        // La copie de dev du poste n'a pas les liasses gardées : cinq formalités transmises y suffisent au passage du soir.
+        if (tirees.Count == 0) tirees = await Lignes(sourceRegent, $"""
+            SELECT TOP (5) 0 id, a.ACTRC_ID_ACTRC action_, a.ACTRC_ID_DSRCS dossier, a.ACTRC_ID_PSSCF passage FROM dbo.ACTION_RCS a JOIN dbo.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = a.ACTRC_ID_PSSCF JOIN dbo.INSCRIPTION_RCS i ON i.INSRC_ID_INSRC = a.ACTRC_ID_INSRC
+            WHERE a.ACTRC_ETAT_ACTION = '2' AND p.PSSGC_EMISSION_EDI = 1 AND p.PSSGC_NUM_LIAISON LIKE 'G%' AND i.INSRC_DATE_FORMALITE >= '20250701'
+              AND NOT EXISTS (SELECT 1 FROM dbo.EVENEMENT_RCS e JOIN dbo.CODE_EVENEMENT_RCS c ON c.R_CODEEVENEM_VALEUR = e.EVNRC_CODE_EVENEMENT_RCS WHERE e.EVNRC_ID_ACTRC = a.ACTRC_ID_ACTRC AND ISNULL(c.R_CODEEVENEM_VALEUR_NFEAI_EMIS, '') NOT IN ('', '29M', '94M', '29P', '94P'))
+              AND EXISTS (SELECT 1 FROM dbo.EVENEMENT_RCS e JOIN dbo.CODE_EVENEMENT_RCS c ON c.R_CODEEVENEM_VALEUR = e.EVNRC_CODE_EVENEMENT_RCS WHERE e.EVNRC_ID_ACTRC = a.ACTRC_ID_ACTRC AND c.R_CODEEVENEM_VALEUR_NFEAI_EMIS IN ('29M', '94M', '29P', '94P'))
+            ORDER BY HASHBYTES('MD5', CONCAT('{Graine}', a.ACTRC_ID_ACTRC))
+            """);
+        await EnvoiRegentAsync(commune, greffe, tirees, exiger);
+    }
+
+    /// <summary>Les vrais flux et les vrais fichiers LIASSE_CFE de RIG v2 (EDI_GREFFE_2025) : le flux tiré de la liasse, sa référence, et le fichier qui réunit ceux d'un organisme.</summary>
+    private static async Task FichiersRegentAsync(Action<bool, string> exiger)
+    {
+        var fichiers = await Lignes(EdiDev, $"""
+            SELECT TOP (20) f.FICSOR_ID_FICSOR id, f.FICSOR_FICHIER x, f.FICSOR_NOM_FICHIER nom FROM dbo.FICHIER_SORTANT f WHERE f.FICSOR_CODE_EDI = 'LIASSE_CFE' AND f.FICSOR_FICHIER IS NOT NULL
+              AND EXISTS (SELECT 1 FROM dbo.FLUX_SORTANT x WHERE x.FLUSOR_ID_FICSOR = f.FICSOR_ID_FICSOR AND x.FLUSOR_CODE_GREFFE = '3801') ORDER BY HASHBYTES('MD5', CONCAT('{Graine}', f.FICSOR_ID_FICSOR))
+            """);
+        static DateTime Emission(XElement racine) => DateTime.ParseExact(racine.Element("DateHeureEmission")!.Value, "yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
+        int flux = 0, fluxEgaux = 0, references = 0, egaux = 0;
+        foreach (var f in fichiers)
+        {
+            var parts = await Lignes(EdiDev, $"SELECT FLUSOR_RIG_ID rig, FLUSOR_FLUX x, FLUSOR_REFERENCE r FROM dbo.FLUX_SORTANT WHERE FLUSOR_ID_FICSOR = {f["id"]} ORDER BY FLUSOR_DATE_CREATION, FLUSOR_ID_FLUSOR");
+            var liasses = (await Lignes(RigDev, $"""
+                SELECT x.LIAXML_ID_LIAXML id, f.LIAFILE_XML x, RTRIM(x.LIAXML_DESTINATAIRE) d, f.LIAFILE_ID_ACTRC a, RTRIM(p.PSSGC_NUM_LIAISON) n, d.DSSRC_NUM_GESTION g, f.LIAFILE_LISTE_CODE_EVT e
+                FROM dbo.CFE_LIASSE_XML x JOIN dbo.CFE_LIASSE_XML_FILE f ON f.LIAFILE_ID_LIAFILE = x.LIAXML_ID_LIAFILE JOIN dbo.ACTION_RCS a ON a.ACTRC_ID_ACTRC = f.LIAFILE_ID_ACTRC
+                JOIN dbo.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = a.ACTRC_ID_PSSCF JOIN dbo.DOSSIER_RCS d ON d.DSSRC_ID_DSRCS = a.ACTRC_ID_DSRCS WHERE x.LIAXML_ID_LIAXML IN ({string.Join(",", parts.Select(x => x["rig"]))})
+                """)).ToDictionary(l => (int)l["id"]!);
+            foreach (var x in parts)
+            {
+                flux++;
+                if (!liasses.TryGetValue(Convert.ToInt32(x["rig"]), out var l)) { Console.WriteLine($"  flux du fichier {f["id"]} : liasse {x["rig"]} absente de RIG_DEV"); continue; }
+                var attendu = Encoding.UTF8.GetString((byte[])x["x"]!);
+                var obtenu = LiassesRegent.Pour((string)l["d"]!, Emission(XDocument.Parse(attendu.TrimStart('\uFEFF')).Root!), [(string)l["x"]!]);
+                if (attendu == obtenu) fluxEgaux++;
+                else Console.WriteLine($"  écart flux, fichier {f["id"]} liasse {x["rig"]} : {EcartRegent(attendu.TrimStart('\uFEFF'), obtenu)}");
+                var r = new ParametresV2().Fixer("Destinataire", (string)l["d"]!).Fixer("IdActionRcs", $"{l["a"]}").Fixer("NumeroLiasseInitiale", (string)l["n"]!).Fixer("NumDossierRcs", (string)l["g"]!).Fixer("Evts", ((string)l["e"]!).Replace(';', '-')).ToString();
+                if (r == (string)x["r"]!) references++; else Console.WriteLine($"  écart référence, liasse {x["rig"]}");
+            }
+            var octets = (byte[])f["x"]!;
+            var racine = XDocument.Parse(Encoding.UTF8.GetString(octets).TrimStart('\uFEFF')).Root!;
+            var fichier = LiassesRegent.Pour(racine.Element("Destinataire")!.Value, Emission(racine), [.. parts.Select(x => Encoding.UTF8.GetString((byte[])x["x"]!).TrimStart('\uFEFF'))]);
+            if (Encoding.UTF8.GetBytes(fichier).AsSpan().SequenceEqual(octets)) egaux++;
+            else Console.WriteLine($"  écart fichier {f["id"]} ({octets.Length} octets, {parts.Count} liasses) : {EcartRegent(Encoding.UTF8.GetString(octets).TrimStart('\uFEFF'), fichier)}");
+        }
+        exiger(flux > 0 && fluxEgaux >= 0.9 * flux && references >= 0.9 * flux, $"liasses REGENT, vrais flux par organisme : {fluxEgaux}/{flux} identiques à l'octet, {references}/{flux} références");
+        exiger(fichiers.Count > 0 && egaux >= 0.9 * fichiers.Count, $"liasses REGENT, vrais fichiers par organisme : {egaux}/{fichiers.Count} identiques à l'octet");
+    }
+
+    /// <summary>Le passage du soir de bout en bout, sur les dossiers restés dans la base d'essai : éteint par défaut, une seule fois, une formalité refusée n'arrête pas les autres, une coupure ne double rien.</summary>
+    private static async Task EnvoiRegentAsync(BaseJetable commune, BaseJetable greffe, IReadOnlyList<Dictionary<string, object?>> tirees, Action<bool, string> exiger)
+    {
+        void Exiger(bool ok, string quoi) => exiger(ok, "liasses REGENT, passage du soir : " + quoi);
+        var (edi, cn) = (commune.Connexion, greffe.Connexion);
+        var serveur = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { InitialCatalog = "" };
+        await using (var c = new SqlConnection(edi))
+        {
+            await c.OpenAsync();
+            await using var cmd = new SqlCommand("""
+                INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, BaseV3CreeeLe, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe)
+                VALUES (@c, @c, @s, @c, @b, SYSDATETIME(), 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());
+                """, c);
+            cmd.Parameters.AddWithValue("@c", Greffe);
+            cmd.Parameters.AddWithValue("@s", serveur.DataSource);
+            cmd.Parameters.AddWithValue("@b", greffe.Nom);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        // Cinq formalités du dernier lot, sans leur liasse ; la première perd son numéro de liaison (refus), les autres se transmettent (jumeaux).
+        var actions = tirees.Chunk(200).Last().Select(t => (int)t["action_"]!).Distinct().Take(5).ToList();
+        await DossiersRegentAsync(cn, [.. tirees.Where(t => actions.Contains((int)t["action_"]!)).DistinctBy(t => (int)t["action_"]!)]);
+        await Jouer(cn, $"""
+            DROP TABLE v2.CFE_LIASSE_XML; DROP TABLE v2.CFE_LIASSE_XML_FILE;
+            CREATE TABLE v2.CFE_LIASSE_XML_FILE (LIAFILE_ID_LIAFILE int IDENTITY NOT NULL, LIAFILE_DATE_CREATION datetime NOT NULL, LIAFILE_XML varchar(max) NOT NULL, LIAFILE_ID_ACTRC int NOT NULL, LIAFILE_LISTE_CODE_EVT varchar(100) NULL, LIAFILE_ETAT char(1) NULL, LIAFILE_DATE_ENVOI datetime NULL);
+            CREATE TABLE v2.CFE_LIASSE_XML (LIAXML_ID_LIAXML int IDENTITY NOT NULL, LIAXML_ID_LIAFILE int NOT NULL, LIAXML_DATE_CREATION datetime NOT NULL, LIAXML_DESTINATAIRE varchar(20) NOT NULL, LIAXML_ETAT varchar(20) NOT NULL, LIAXML_DATE_ENVOI datetime NULL);
+            ALTER TABLE rcs.InscriptionRegistre NOCHECK CONSTRAINT ALL;
+            DELETE FROM rcs.InscriptionRegistre;
+            SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
+            INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite) SELECT DISTINCT IdInscriptionRegistre, '1', 'M', '20260110' FROM rcs.Action WHERE Id IN ({string.Join(",", actions)}) AND IdInscriptionRegistre IS NOT NULL;
+            SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
+            UPDATE p SET PSSGC_NUM_LIAISON = 'G' FROM v2.PASSAGE_CFE p JOIN rcs.Action a ON a.IdPassageCfe = p.PSSGC_ID_PSSCF WHERE a.Id = {actions[0]};
+            UPDATE i SET INFCF_ID_INFCF = -INFCF_ID_INFCF FROM v2.INFO_CFE i JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_INFCF = i.INFCF_ID_INFCF JOIN rcs.Action a ON a.IdPassageCfe = p.PSSGC_ID_PSSCF WHERE a.Id = {actions[0]};
+            """);
+        var dossier = Directory.CreateTempSubdirectory("EchangesRegent_").FullName;
+        try
+        {
+            var bases = new BaseRig(edi);
+            var horloge = new BancBanqueDeFrance.Horloge { Utc = new DateTime(2026, 1, 12, 21, 0, 0, DateTimeKind.Utc) };
+            LiassesRegentEnvoi Service(params (string, string?)[] cles)
+            {
+                var c = new ConfigurationBuilder().AddInMemoryCollection(cles.Append((CatalogueGreffes.CleAuthentification, serveur.ConnectionString)).Append((EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, dossier))
+                    .Append(($"Echanges:LiassesRegent:{Greffe}:CodeClient", "0003")).Append(($"Echanges:LiassesRegent:{Greffe}:CodeAbonne", "9761")).ToDictionary(x => x.Item1, x => x.Item2)).Build();
+                return new(new CatalogueGreffes(bases, c), bases, new JournalErreurs(bases, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), c, horloge);
+            }
+            async Task<int> Dues(LiassesRegentEnvoi s) => (await s.ChargesDuesAsync((await new CatalogueGreffes(bases, new ConfigurationBuilder().AddInMemoryCollection([new(CatalogueGreffes.CleAuthentification, serveur.ConnectionString)]).Build()).ListerAsync()).Single(), horloge.Utc, default)).Count;
+            Task Traiter(LiassesRegentEnvoi s) => s.TraiterAsync(new ElementFile(1, LiassesRegentEnvoi.NomTraitement, Greffe, LiassesRegentEnvoi.Charge, 0), default);
+            async Task<int> Compter(string base_, string sql) => Convert.ToInt32((await Lignes(base_, $"SELECT ({sql}) n"))[0]["n"], CultureInfo.InvariantCulture);
+            string[] Fichiers() => [.. Directory.GetFiles(dossier).Order()];
+
+            var eteint = Service();
+            Exiger(await Dues(eteint) == 0, "éteint par défaut, rien n'est dû");
+            await Traiter(eteint);
+            Exiger(Fichiers().Length == 0 && await Compter(cn, "SELECT COUNT(*) FROM v2.CFE_LIASSE_XML_FILE") == 0, "éteint, il n'écrit rien même si on le lui demande");
+
+            (string, string?)[] allume = [(LiassesRegentEnvoi.CleGreffes, Greffe), (LiassesRegentEnvoi.CleDepuis, "2026-01-10")];
+            Exiger(await Dues(Service((LiassesRegentEnvoi.CleGreffes, Greffe), (LiassesRegentEnvoi.CleDepuis, "2026-01-11"))) == 0, "les formalités d'avant le jour de mise en service restent à RIG v2");
+            var service = Service(allume);
+            horloge.Utc = new DateTime(2026, 1, 12, 14, 0, 0, DateTimeKind.Utc);
+            Exiger(await Dues(service) == 0, "rien l'après-midi");
+            horloge.Utc = new DateTime(2026, 1, 12, 21, 0, 0, DateTimeKind.Utc);
+            Exiger(await Dues(service) == 1, "le soir, les formalités du jour de mise en service sont dues");
+            await Traiter(service);
+            var liasses = await Compter(cn, "SELECT COUNT(*) FROM v2.CFE_LIASSE_XML_FILE WHERE LIAFILE_ETAT = 'E' AND LIAFILE_DATE_ENVOI IS NOT NULL");
+            var partis = await Compter(cn, "SELECT COUNT(*) FROM v2.CFE_LIASSE_XML WHERE LIAXML_ETAT = 'Envoye' AND LIAXML_DESTINATAIRE NOT LIKE '[MXC]%'");
+            var organismes = await Compter(cn, "SELECT COUNT(DISTINCT LIAXML_DESTINATAIRE) FROM v2.CFE_LIASSE_XML WHERE LIAXML_DESTINATAIRE NOT LIKE '[MXC]%'");
+            var refus = await Lignes(edi, "SELECT Message m FROM soc.ErreurTechnique");
+            foreach (var r in refus) Console.WriteLine("  journal : " + r["m"]);
+            Exiger(liasses == actions.Count - 1 && refus.Count == 1 && ((string)refus[0]["m"]!).Contains($"Formalité {actions[0]} "), $"{liasses} liasses rédigées et parties, la cinquième refusée et nommée au journal");
+            var fichiers = Fichiers();
+            Exiger(fichiers.Length == organismes && organismes > 0 && fichiers.Sum(x => XDocument.Load(x).Descendants("Liasse").Count()) == partis
+                && await Compter(edi, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE CodeEdi = 'LIASSE_CFE' AND Etat = 2 AND IdFichier IS NOT NULL") == partis, $"un fichier par organisme ({fichiers.Length}), {partis} liasses dedans, chaque flux rangé dans le sien");
+            Exiger(fichiers.All(x => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(x), @"^C0003A9761L\d{6}D20260112H220000TFORMAPFORM\.xml$")), "les fichiers portent le nom de RIG v2");
+            Exiger(await Compter(cn, "SELECT COUNT(*) FROM v2.CFE_LIASSE_XML WHERE LIAXML_DESTINATAIRE LIKE '[MXC]%' AND LIAXML_ETAT <> 'AEnvoyer'") == 0, "les chambres (M, X, C) ne reçoivent rien, comme dans RIG v2");
+            Exiger(await Dues(service) == 0, "tout est parti et la refusée attend demain : plus rien n'est dû");
+            await Traiter(service);
+            Exiger(Fichiers().SequenceEqual(fichiers) && refus.Count == (await Lignes(edi, "SELECT 1 x FROM soc.ErreurTechnique")).Count, "rejoué le même soir, rien ne part deux fois");
+            horloge.Utc = horloge.Utc.AddDays(1);
+            Exiger(await Dues(service) == 1, "le lendemain, la refusée est essayée à nouveau");
+
+            // Coupure entre les deux bases : la liasse est restée « AEnvoyer » alors que son flux est déjà dans un fichier.
+            await Jouer(cn, "UPDATE TOP (1) v2.CFE_LIASSE_XML SET LIAXML_ETAT = 'AEnvoyer', LIAXML_DATE_ENVOI = NULL WHERE LIAXML_ETAT = 'Envoye'");
+            await Traiter(service);
+            Exiger(Fichiers().SequenceEqual(fichiers) && await Compter(cn, "SELECT COUNT(*) FROM v2.CFE_LIASSE_XML WHERE LIAXML_ETAT = 'Envoye' AND LIAXML_DATE_ENVOI IS NOT NULL") == partis, "après une coupure entre les deux bases, la liasse est marquée sans repartir");
+        }
+        finally { Directory.Delete(dossier, true); }
     }
 
     /// <summary>
@@ -118,7 +274,7 @@ internal static partial class BancDemat
         await Jouer(cn, "IF SCHEMA_ID('v2') IS NULL EXEC('CREATE SCHEMA v2')");
         foreach (var t in TablesRegent)
         {
-            var colonnes = await Lignes(RigDev, $"SELECT COLUMN_NAME n, DATA_TYPE t, CHARACTER_MAXIMUM_LENGTH l, NUMERIC_PRECISION p, NUMERIC_SCALE s FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = '{t}' AND DATA_TYPE NOT IN ('image', 'timestamp') ORDER BY ORDINAL_POSITION");
+            var colonnes = await Lignes(sourceRegent, $"SELECT COLUMN_NAME n, DATA_TYPE t, CHARACTER_MAXIMUM_LENGTH l, NUMERIC_PRECISION p, NUMERIC_SCALE s FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = '{t}' AND DATA_TYPE NOT IN ('image', 'timestamp') ORDER BY ORDINAL_POSITION");
             string Type(Dictionary<string, object?> c) => (string)c["t"]! switch
             {
                 "varchar" or "char" or "nvarchar" => $"{c["t"]}({(c["l"] is -1 ? "max" : c["l"])})", "text" => "varchar(max)", "decimal" or "numeric" => $"decimal({c["p"]}, {c["s"]})", var autre => autre
@@ -127,7 +283,7 @@ internal static partial class BancDemat
         }
         await Jouer(cn, string.Concat(new[] { "rcs.Action", "rcs.Dossier", "rcs.EvenementRegistre", "rcs.TypeEvenementRegistre", "rcs.Adresse", "rcs.Identite", "rcs.DossierMorale", "rcs.DossierPhysique", "ref.Greffe", "ref.Commune", "ref.InformationGreffe" }
             .Select(t => $"IF OBJECT_ID('{t}') IS NOT NULL ALTER TABLE {t} NOCHECK CONSTRAINT ALL;")));
-        foreach (var t in new[] { "ORIGINE_FONDS", "DESTINATION_ETBLS_CFE", "JOURNAL_ANNONCES", "NATURE_ACTIVITES", "ACTIVITE_ORIGINE_CFE" }) await CopierLignes(RigDev, cn, "dbo." + t, "1=1", "v2." + t);
+        foreach (var t in new[] { "ORIGINE_FONDS", "DESTINATION_ETBLS_CFE", "JOURNAL_ANNONCES", "NATURE_ACTIVITES", "ACTIVITE_ORIGINE_CFE" }) await CopierLignes(sourceRegent, cn, "dbo." + t, "1=1", "v2." + t);
         foreach (var (t, voulues) in new (string, string[])[]
         {
             ("CIVILITE", ["Code", "Libelle", "CodeNfeaiEmission"]), ("TYPE_VOIE", ["Code", "Libelle", "CodeNfeaiEmission"]), ("PAYS", ["Code", "Libelle", "CodeNfeaiEmission", "CodeGeographiqueNfeai"]),
@@ -141,7 +297,7 @@ internal static partial class BancDemat
 
     private static async Task VerserAsync(string cible, string table, string sql)
     {
-        await using var source = new SqlConnection(RigDev);
+        await using var source = new SqlConnection(sourceRegent);
         await source.OpenAsync();
         await using var cmd = new SqlCommand(sql, source) { CommandTimeout = 300 };
         await using var r = await cmd.ExecuteReaderAsync();
@@ -156,7 +312,7 @@ internal static partial class BancDemat
         var (dossiers, actions, passages) = (Ids("dossier"), Ids("action_"), Ids("passage"));
         await Jouer(cn, "DELETE FROM rcs.EvenementRegistre; DELETE FROM rcs.Action; DELETE FROM rcs.DossierMorale; DELETE FROM rcs.DossierPhysique; DELETE FROM rcs.Dossier; DELETE FROM rcs.Identite; DELETE FROM rcs.Adresse;"
             + string.Concat(new[] { "ETABLISSEMENT", "ACTIVITE", "ENTOURAGE", "MUTATION_FONDS", "PASSAGE_CFE", "INFO_CFE", "DEMANDE", "DEMAT_LIASSE_CFE", "CFE_LIASSE_XML" }.Select(t => $"DELETE FROM v2.{t};")));
-        Task Copier(string t, string filtre) => CopierLignes(RigDev, cn, "dbo." + t, filtre, "v2." + t);
+        Task Copier(string t, string filtre) => CopierLignes(sourceRegent, cn, "dbo." + t, filtre, "v2." + t);
         var lieux = $"SELECT ETBLS_ID_ETBLS FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers})";
         await Copier("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})");
         await Copier("ACTIVITE", $"ACTVT_ID_DSRCS IN ({dossiers}) OR ACTVT_ID_ACTVT IN (SELECT ETBLS_ID_ACTVT FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers}))");
