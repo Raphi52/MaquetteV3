@@ -228,7 +228,7 @@ Rejoué le 24/12/2026 après la réunion avec `main` (c624061b).
 |---|---|
 | Import, copie de développement | 37 tables du registre, 756 contrôles, valeurs comprises, 0 rejet, 0 écart |
 | ImportCheck, ModeleV3Check, SansV2Check, ReecritureCheck, LecturesV2Check | verts, code 0. Plafond « dossiers RCS » : 386 → 340 |
-| EcransGeneresBaseCheck (14 343 contrôles), EcransMainBaseCheck (775) | verts, code 0 |
+| EcransGeneresBaseCheck (14 354 contrôles, lot 23 du plan-9ec7f16d réuni), EcransMainBaseCheck (775) | verts, code 0 |
 | TemoinsCheck | vert, code 0 : 2 076 réponses comparées. Seule la fiche « Informations du dossier » change : des colonnes qu'elle n'affiche pas, et le numéro de trois branches d'activité (`temoins.md`) |
 | Kbis XML d'Infogreffe, face à ceux que RIG v2 a envoyés | 96 sur 100 dossiers tirés au sort, 31 sur 32 non-inscrits, 4 824 sur 4 824 textes : les résultats de `main` |
 | Liasses de l'INPI, face à RIG v2 (`EchangesCheck --liasses 8`) | 276 sur 276, 43 types de formalité |
