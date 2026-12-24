@@ -78,6 +78,8 @@ internal static partial class Programme
 
         private static MiseEnPage Lire(dynamic d, string? pdf)
         {
+            // L'export d'abord : il finit la mise en page. Mesuree avant lui, la hauteur d'un paragraphe voisin d'un cadre change d'une lecture a l'autre (3801_01FRAISETAT, 4448317).
+            if (pdf is not null) d.ExportAsFixedFormat(pdf, 17);
             d.Repaginate();
             var tableaux = new List<string>();
             foreach (dynamic t in d.Tables) tableaux.Add($"{(int)t.Rows.Count}×{(int)t.Columns.Count}");
@@ -87,6 +89,20 @@ internal static partial class Programme
                 foreach (dynamic i in recit.InlineShapes)
                     images.Add($"{Math.Round((double)i.Width)}×{Math.Round((double)i.Height)} pt");
             foreach (dynamic forme in d.Shapes) images.Add($"flottante {Math.Round((double)forme.Width)}×{Math.Round((double)forme.Height)} pt");
+            // Une hauteur lue pendant que Word finit sa mise en page est fausse (3801_01FRAISETAT, 4448317 : trois lectures, trois valeurs) : deux lectures de suite identiques.
+            List<(int, double, string)> lignes = Paragraphes(d);
+            for (var essai = 0; essai < 5; essai++)
+            {
+                d.Repaginate();
+                List<(int, double, string)> encore = Paragraphes(d);
+                if (encore.SequenceEqual(lignes)) break;
+                lignes = encore;
+            }
+            return new((int)d.ComputeStatistics(2), [.. tableaux], [.. images.Order(StringComparer.Ordinal)], [.. lignes]);
+        }
+
+        private static List<(int, double, string)> Paragraphes(dynamic d)
+        {
             var lignes = new List<(int, double, string)>();
             foreach (dynamic p in d.Paragraphs)
             {
@@ -97,8 +113,7 @@ internal static partial class Programme
                 r.Collapse(1);
                 lignes.Add(((int)r.Information(3), Math.Round(Convert.ToDouble((object)r.Information(6), CultureInfo.InvariantCulture), 1), texte));
             }
-            if (pdf is not null) d.ExportAsFixedFormat(pdf, 17);
-            return new((int)d.ComputeStatistics(2), [.. tableaux], [.. images.Order(StringComparer.Ordinal)], [.. lignes]);
+            return lignes;
         }
     }
 
