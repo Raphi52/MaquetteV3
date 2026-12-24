@@ -397,7 +397,7 @@ public static class Etablissements
                 (Infogreffe, "INFOGREFFE_RECEP")),
         },
         new("ORIGINE_FONDS", "TypeOrigineFonds", "R_ORIGINEFON_VALEUR",
-            [("R_ORIGINEFON_VALEUR", "Code"), ("R_ORIGINEFON_LIBELLE_ECRAN", "Libelle"), ("R_ORIGINEFON_ABREGE_EDIT", "LibelleAbrege"), ("R_ORIGINEFON_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_ORIGINEFON_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_ORIGINEFON_UTILISABLE_SAISIE", "EstActif"), ("R_ORIGINEFON_INFOGREFFE", "CodeInfogreffe")])
+            [("R_ORIGINEFON_VALEUR", "Code"), ("R_ORIGINEFON_LIBELLE_ECRAN", "Libelle"), ("R_ORIGINEFON_ABREGE_EDIT", "LibelleAbrege"), ("R_ORIGINEFON_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_ORIGINEFON_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_ORIGINEFON_UTILISABLE_SAISIE", "EstActif"), ("R_ORIGINEFON_INFOGREFFE", "CodeInfogreffe"), ("R_ORIGINEFON_VALEUR_NFEAI_RECEP", "CodesInpi")])
         {
             EstListe = true, HorsListe = new([Porte("ETABLISSEMENT", "ETBLS_ORIGINE_FONDS"), Porte("BRANCHE_ACTIVITE", "BRACT_ORIGINE_FONDS")]),
             Ecartees = EcartsDeListe.Ecarter("R_ORIGINEFON_",
@@ -405,7 +405,7 @@ public static class Etablissements
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
                 (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
                 (Aides, "ORIENTATION MUTATION_OBLIGA SAISIE_MUTATION SAISIE_LOI56 PRECEDENT_PROPRI PRECEDENT_EXPLOIT JAL_1909 ROLE_ENTOURAGE"),
-                (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS CODE_INPI VALEUR_INPI INPI_GRATUIT VALEUR_NFEAI_RECEP"),
+                (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS CODE_INPI VALEUR_INPI INPI_GRATUIT"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 ("debut de la phrase de l'annonce BODACC, que la V3 ne compose pas avec lui", "BODACC_DESCRIPTIF"),
                 (Infogreffe, "INFOGREFFE_RECEP")),

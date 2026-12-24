@@ -30,7 +30,8 @@ CREATE TABLE rcs.TypeOrigineFonds (
     LibelleDeveloppe nvarchar(1000) NULL,
     Ordre int NULL,
     EstActif bit NOT NULL CONSTRAINT DF_TypeOrigineFonds_EstActif DEFAULT 1,
-    CodeInfogreffe nvarchar(15) NULL
+    CodeInfogreffe nvarchar(15) NULL,
+    CodesInpi nvarchar(64) NULL                 -- ce qu'une liasse de l'INPI en dit, separe par « ; » : un code, et pour « 9 » des mots de son libelle
 );
 CREATE TABLE rcs.RoleEntourage (
     Code nvarchar(5) NOT NULL CONSTRAINT PK_RoleEntourage PRIMARY KEY,

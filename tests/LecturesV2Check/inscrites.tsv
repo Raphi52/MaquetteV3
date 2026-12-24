@@ -697,7 +697,6 @@ Serveur/Socle/Echanges/DematComptesAnnuels.cs	DEMAT_MAJFO_DCA	1	lot 15 du plan-9
 Serveur/Socle/Echanges/DematMandataires.cs	AFFAIRE	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/DematMandataires.cs	DEMANDE	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/DematMandataires.cs	DEMAT_CFEC_AJMJ	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/InpiLiasses.cs	ETABLISSEMENT	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/InpiReponses.cs	AFFAIRE	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/InpiReponses.cs	CODE_MODELE_DOC	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/InpiReponses.cs	CODE_MOTIF	1	lot 15 du plan-9ec7f16d	
@@ -715,7 +714,6 @@ Serveur/Socle/Echanges/InpiReponses.cs	FACTURE	1	lot 15 du plan-9ec7f16d
 Serveur/Socle/Echanges/NotificationsEmises.cs	DEMANDE	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/NotificationsEmises.cs	DEMANDE_EDITION	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/NotificationsEmises.cs	DEMAT_NOTIF	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsEmises.cs	ETABLISSEMENT	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/NotificationsEmises.cs	FACTURE	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/NotificationsGreffes.cs	AFFAIRE	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/NotificationsGreffes.cs	DEMANDE	1	lot 15 du plan-9ec7f16d	
@@ -727,7 +725,6 @@ Serveur/Socle/Echanges/NotificationsReponses.cs	DEMAT_NOTIF_FICHIERS	1	lot 15 du
 Serveur/Socle/Echanges/NotificationsReponses.cs	GED_RIG	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/NotificationsReponses.cs	PROCEDURE_COLLECTIVE	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/NotificationsReponses.cs	VIDIGED_INDEX	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/InpiLiasses.cs	ORIGINE_FONDS	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/InpiReponses.cs	INFO_DESTINATAIRE	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/InpiReponses.cs	LIGNE_EDITION	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/InpiReponses.cs	MOTIF_EVENEMENT	1	lot 15 du plan-9ec7f16d	
