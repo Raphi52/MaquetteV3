@@ -38,6 +38,51 @@ un jeu neuf avant chaque passe, `--demandes <liste> --serveur <url> --fichier <j
 - **INTCREA** : 6836227, 6810500, 6540329, 6938385, 6810632, 6579035, 6801678, 6540448, 6938379, 6801707, 6801705, 6715409, 6788646, 6915091, 6678960, 6803556, 6935337, 6766899, 6580769, 6938282.
 - **MPC** : 6750477, 6687585, 6882427, 6782896, 6937304, 6984175, 6642685, 6808589, 6758150, 6984697, 6620385, 6924687, 6986905, 6809700, 6764065, 6698807, 6939217, 6817694, 6606738, 6815233.
 
+## Lot 36 : PROC_ORDOSIGN repris (plan-9ec7f16d, 24/12/2026, conv-3165)
+
+Tirage **neuf** de 20 demandes, mesuré le **24/12/2026 à 19 h 23, avant toute retouche tirée de lui** : **12 identiques, 6 entièrement excusées = 18 sur 20, 90 %**.
+
+```
+RigV3.Repetition tirer-demandes --codes ORDOSIGN --nombre 20 --avant 2026-03-25 --graine lot36 --exclure docs/reconstruction/couverture-v2/ecrans.md,docs/reconstruction/couverture-v2/tirages-lot33.md
+```
+
+- **ORDOSIGN** : 6538275, 6676596, 6587341, 6720971, 6971335, 6599176, 6890688, 6782764, 6898487, 6607580, 6919718, 6577786, 6710688, 6944099, 6884014, 6573822, 6909442, 6574009, 6990545, 6829046.
+
+| Tirage | Avant le lot | Premier passage | Après la dernière retouche |
+|---|---:|---:|---:|
+| lot 33 (20) | 0 | 16 identiques | 17 identiques + 3 excusées = 20 |
+| lot 36, neuf (20) | | **12 identiques + 6 excusées = 18 (90 %)** | 14 identiques + 6 excusées = 20 |
+
+Les excuses du tirage neuf, une par une, chacune lue dans RIG_DEV :
+
+| Demande | Ce qui diffère | Preuve |
+|---|---|---|
+| 6676596 | courriers de l'astreinte à 1 500 EUR | réédition faite après la signature (`Rééditer`) ; maquette retirée et avis à la préfecture changé en notification en octobre 2025 |
+| 6587341 | destinataires de la procédure | procédure convertie en liquidation le 01/04/2025, après la signature du 20/02/2025 : les organes d'alors ne sont plus en mission |
+| 6971335 | quatre éditions de plus en V3 | réédition d'une partie des courriers ; la signature d'origine, 6951302, a tous les destinataires |
+| 6599176 | un organe de plus, une lettre de plus | commissaire nommé par le plan du 04/08/2025, après la signature ; lettre retirée par l'agent (numéro d'ordre 142 absent) |
+| 6782764 | courrier au second dirigeant ; une adresse | courrier retiré par l'agent (numéros d'ordre 143, 144 et 146 absents) ; adresse du dirigeant changée depuis |
+| 6829046 | un imprimé de recommandé | réédition du même jour que 6828259 ; imprimé ajouté à la main (type LIBRE) |
+
+Celles du tirage du lot 33 : 6734334 (22 des 43 affaires de la demande et 2 relances n'existent plus dans RIG_DEV), 6803421 (même réglage d'octobre 2025 que 6676596, à 3 000 EUR),
+6944045 (le mandataire est à la fois mandataire et commissaire au plan : RIG v2 a préparé les deux courriers, l'agent en a retiré un, trou dans les numéros d'ordre).
+
+Les deux défauts vus au tirage neuf, corrigés ensuite : l'exemplaire du greffe sans « Document interne » (6710688), la facture marquée pour le coffre-fort (6884014).
+
+| Défaut | Suite |
+|---|---|
+| O1 | corrigé : colonne « Date de décision » par ligne, préremplie par la date prévue, modifiable ; décision, minute, mesure, coffre et arrivée du dépôt la suivent, l'évènement reste au jour comme dans RIG v2 ; la lettre imprimée la cite |
+| O2 | corrigé : lien `2V` de la demande à l'évènement |
+| O3 | corrigé dans l'écran : la facture est verrouillée (posée par `EcrivainOrdonnancesASigner.cs`, pas par `EditionsV2.cs:151`). Le recto verso marchait déjà : les relances manquaient au jeu du lot 33 |
+| O4 | corrigé : mandataires et intervenants dont le coffre était ouvert à la date de la décision ; dépôt préparé, rien n'est envoyé |
+| O5 | corrigé : numéro de la procédure sur les éditions de l'évènement |
+| de plus | IP européenne refusée, case LRAR par ligne, comme dans RIG v2 |
+
+6998922 et 6803421, **le nombre d'exemplaires** : la V3 a raison. Le réglage vaut 2 et RIG v2 le garde presque toujours (1 617 fois sur la même maquette) ; ici l'agent a mis 1 au tableau (le lot 6676578 porte 1 et 2 pour la même maquette).
+
+Reste différent de RIG v2, à l'écran : RIG v2 coche seul les lignes suivantes de même date (ici, « Tout cocher »), et ses colonnes Intervenant, Modif DJ et Modifier facture ouvrent d'autres écrans.
+**À vérifier avant la bascule** : `SURV_NO_FACT_BY_TYPE_DEC` vaut 1 dans RIG_DEV depuis le 18/04/2025, alors que les 3 691 injonctions de juin 2025 à mars 2026 ont leur facture ; avec 1, la V3 n'en met pas.
+
 ## Défauts des écrans
 
 Taille : P = petite (une ligne ou une valeur), M = moyenne, G = grosse. « Touchées » = parmi les demandes tirées ; la fréquence dans RIG_DEV est dite quand elle a été mesurée.
