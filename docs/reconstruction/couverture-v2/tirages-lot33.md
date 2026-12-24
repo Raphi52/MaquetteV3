@@ -85,7 +85,7 @@ Reste différent de RIG v2, à l'écran : RIG v2 coche seul les lignes suivantes
 
 ## Lot 35 : PROC_DCA repris (plan-9ec7f16d, 24/12/2026, conv-3164)
 
-Le taux qui fait foi est celui du **troisième tirage**, jamais regardé avant, première passe du **24/12/2026 à 20 h 50, avant toute retouche tirée de lui** :
+Le taux qui fait foi est celui du **troisième tirage**, jamais regardé avant, première passe du **24/12/2026 à 20 h 46, avant toute retouche tirée de lui** :
 **31 identiques, 5 entièrement excusées = 36 sur 40, 90 %**, juste au critère. Les quatre autres : trois défauts, corrigés ensuite, et un écart non expliqué (801 de janvier 2026).
 
 | Tirage | Avant le lot | Premier passage | Après la dernière retouche |
