@@ -52,6 +52,9 @@ internal static partial class RejouerFormalite
                 return "libellé de secours de RIG v2 (DemandeEdition.cs:3390-3395)";
             case "DMNED_NOMBRE_EXEMPLAIRE" or "DMNED_IMPRESSION" when T(nee, "DMNED_CODE_MAQUETTE").Length > 0:
                 return await Vue("d.DMND_CODE_PROSS = 'ORDOSIGN' AND e.DMNED_CODE_MAQUETTE = @m", "changé par l'agent au tableau des éditions, le réglage est celui de la V3");
+            case "DMNED_IMPRESSION" when T(nee, "DMNED_CODE_ENTITE_SOURCE") == "VIDIGED_INDEX" && T(nee, "DMNED_VALEUR_ID_DESTINATAIRE").Length == 0:
+                return await Vue("d.DMND_CODE_PROSS = 'ORDOSIGN' AND e.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND e.DMNED_VALEUR_ID_DESTINATAIRE IS NULL",
+                                 "décochée par l'agent au tableau des éditions, la signature la crée toujours imprimée (OPE_LISTE_ORDONNANCES.cs:3585, DemandeEdition.cs:2644)");
             case "DMNED_TYPE_DOCUMENT" when T(nee, "DMNED_CODE_MAQUETTE").Length > 0:
                 return await Vue("e.DMNED_CODE_MAQUETTE = @m AND e.DMNED_ID_DMNED > @i", "réglage de la maquette changé depuis");
             default: return null;
@@ -95,11 +98,15 @@ internal static partial class RejouerFormalite
 
         // L'AVANT.
         foreach (var (_, instance, decision) in paires)
+        {
+            // Depuis la date de RIG v2, pas celle du jeu : une decision rejouee avec sa mere puis seule reculait deux fois.
+            var prevue = (await LireAsync(v2, "SELECT DATEDIFF(day, @jour, DCJDC_DATE_PREVUE) AS e FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j", ("@jour", jour), ("@j", decision))).Single()["e"];
             await ExecuterSqlAsync(v3, """
-                UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_DATE = NULL, DCJDC_NUM_REPERTOIRE = NULL, DCJDC_DATE_PREVUE = DATEADD(day, DATEDIFF(day, @jour, DCJDC_DATE_PREVUE), CONVERT(date, GETDATE())) WHERE DCJDC_ID_DCJDC = @j;
+                UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_DATE = NULL, DCJDC_NUM_REPERTOIRE = NULL, DCJDC_DATE_PREVUE = DATEADD(day, @prevue, CONVERT(date, GETDATE())) WHERE DCJDC_ID_DCJDC = @j;
                 UPDATE v2.DEMANDE SET DMND_EN_COURS = 0, DMND_ETAT_DEMANDE = CASE WHEN DMND_ETAT_DEMANDE IN ('W', 'I', 'N') THEN 'V' ELSE DMND_ETAT_DEMANDE END
                 WHERE DMND_ID_DMND IN (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), @i));
-                """, ("@jour", jour), ("@j", decision), ("@i", instance));
+                """, ("@prevue", prevue), ("@j", decision), ("@i", instance));
+        }
         foreach (var (f, instance, decision) in paires)
         {
             // La minute d'une decision suivante de la meme instance (le retrait du role d'une injonction, des mois apres) n'existait pas encore.
@@ -127,6 +134,8 @@ internal static partial class RejouerFormalite
             await ExecuterSqlAsync(v3, """
                 DECLARE @pc int = (SELECT INSTN_ID_PRCLL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i);
                 DELETE FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = @pc AND GRRPC_DATE_DEBUT > @jour;
+                -- Un evenement deja survenu ce jour (la meme decision rejouee avec sa mere) ne se referait pas (_DoGenererEvenementsProcedure, :2546).
+                UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DATE = DATEADD(day, -1, EVNPR_DATE) WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 AND EVNPR_DATE >= CONVERT(date, GETDATE());
                 UPDATE v2.GERER_PC SET GRRPC_FIN_MISSION = 0, GRRPC_DATE_FIN = NULL WHERE GRRPC_ID_PRCLL = @pc AND GRRPC_DATE_FIN > @jour;
                 """, ("@i", instance), ("@jour", jour));
             // L'ordonnance numerisee est restee dans VidiGED : une page vide sous son GUID, pour que la copie executoire du premier demandeur se fasse.
@@ -137,6 +146,10 @@ internal static partial class RejouerFormalite
                 WHERE NOT EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_GUID_VIDIGED = v.VGIDX_GUID_DOCUMENT AND (g.GDRG_FICHIER IS NOT NULL OR g.GDRG_FICHIER_PDF IS NOT NULL))
                 """, ("@j", decision), ("@pdf", PageVide()));
         }
+        // Le reglage « pas de facture pour une injonction » (SURV_NO_FACT_BY_TYPE_DEC) vaut 1 dans RIG_DEV depuis le 18/04/2025, mais les 3 691 injonctions DCA signees de juin 2025 a
+        // mars 2026 ont leur facture (24/12/2026) : il ne s'appliquait pas au greffe. Celui d'alors se lit dans ce que RIG v2 a ecrit.
+        var avecFacture = (await LireAsync(v2, $"SELECT TOP (1) 1 AS f FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND IN ({string.Join(", ", paires.Select(p => p.Demande["DMND_ID_DMND"]))}) AND DMNED_CODE_MAQUETTE LIKE 'FACT%'")).Count > 0;
+        await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = 'rejeu', DateModif = GETDATE() WHERE Code = 'SURV_NO_FACT_BY_TYPE_DEC'", ("@v", avecFacture ? "0" : "1"));
         // CE QUE L'AGENT A SAISI : la date d'une ligne, si ce n'est pas la date prevue ; les destinataires institutionnels qu'il a retires.
         var saisies = new Dictionary<string, string>();
         foreach (var (_, _, decision) in paires)
