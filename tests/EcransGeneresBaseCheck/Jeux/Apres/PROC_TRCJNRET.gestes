@@ -1,0 +1,15 @@
+# « Retours du casier judiciaire » (EcrivainRetoursCasier, EditionsALaDemande ; donnees : Apres/PROC_TRCJNRET.sql). Un casier pas encore revenu ne s'edite pas.
+geste: Agir Éditer les listes
+ids: 9730005
+resultat: refuse
+erreur: ligne 9730005 = Ce casier n'est pas revenu du casier national.
+---
+# Quatre casiers : trois listes, l'agent commercial dans les reponses ET dans la sienne, le rejet dans la sienne seule.
+geste: Agir Éditer les listes
+ids: 9730001,9730002,9730003,9730004
+resultat: fait
+contient: 3 listes éditées : « Réponse du casier judiciaire aux demandes de B2 » (3, demande 
+contient: « Rejets de demandes de casier judiciaire » (1, demande 
+contient: « AC sans casier judiciaire » (1, demande 
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', d.DMND_NOM, ' ', i.INFDS_TRANSMISSION, ' ', CASE WHEN i.INFDS_ID_TRTED = f.FLEDT_ID_TRTED THEN f.FLEDT_NOM_RIG ELSE 'HORS FILE' END), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS CROSS JOIN v2.FILE_EDITION AS f WHERE d.DMND_CODE_PROSS = 'TRCJNRET' AND f.FLEDT_ID_FLEDT = 9730001 => ACJNREPONS_1_IMP Réponse du casier judiciaire aux demandes de B2 DOC CASIER_JUDICIAIRE / ACJNREJET_1_IMP Rejets de demandes de casier judiciaire DOC CASIER_JUDICIAIRE / ACSCJN_1_IMP AC sans casier judiciaire DOC CASIER_JUDICIAIRE
+controle: SELECT STRING_AGG(CAST(e.DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@CASIERS)[1]', 'varchar(200)'), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_PROCESSUS = 'TRCJNRET' => 9730001,9730002,9730003 / 9730004 / 9730003

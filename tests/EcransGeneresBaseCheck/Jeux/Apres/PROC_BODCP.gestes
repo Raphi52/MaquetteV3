@@ -1,0 +1,16 @@
+# « Parutions au BODACC » (EcrivainParutionsBodacc, EditionsALaDemande ; donnees : Apres/PROC_BODCP.sql). Le refus d'abord : une immatriculation parue n'a pas de certificat.
+geste: Agir Éditer les certificats
+ids: 9720003
+resultat: refuse
+erreur: ligne 9720003 = Cette annonce n'est pas une vente parue au BODACC : pas de certificat.
+---
+# Les deux ventes : la liste (LBODCP) puis un certificat et sa lettre d'envoi par annonce (BODCP), dans le meme lot de la file BODCP.
+geste: Agir Éditer les certificats et leur liste
+ids: 9720001,9720002
+resultat: fait
+contient: 2 certificats de parution et leurs lettres d'envoi, avec leur liste : dans la file des éditions (demandes 
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_CODE_PROSS IN ('LBODCP', 'BODCP') => LBODCP_1_IMP 1 / EFORMA1_1_IMP 1 / ABODCP_1_IMP 2 / EFORMA1_1_IMP 1 / ABODCP_1_IMP 2
+controle: SELECT STRING_AGG(CONCAT(DMND_CODE_PROSS, ' ', DMND_NOM, ' ', DMND_NUM_INDICATIF, ' ', DMND_ID_ACTRC, ' ', DMND_ETAT_DEMANDE), ' / ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS IN ('LBODCP', 'BODCP') => LBODCP Liste des certificats de parution au Bodacc   V / BODCP PARUTION ALPHA 2020B97201 9720001 V / BODCP PARUTION BETA 2020B97202 9720002 V
+# L'adresse de la formalite d'origine (la lettre EFORMA1 de l'action) ; la seconde n'en a pas.
+controle: SELECT STRING_AGG(CONCAT(i.INFDS_NOM_DESTINATAIRE, ' [', i.INFDS_BLOC_ADRESSE, ']'), ' / ') WITHIN GROUP (ORDER BY i.INFDS_ID_INFDS) FROM v2.INFO_DESTINATAIRE AS i WHERE i.INFDS_ID_INFDS IN (SELECT l.LGEDT_ID_INFDS FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_CODE_PROSS IN ('LBODCP', 'BODCP')) => Document interne [] / PARUTION ALPHA [CABINET ALPHA|1 Rue du Port|38000 GRENOBLE] / PARUTION BETA []
+controle: SELECT CONCAT(COUNT(DISTINCT i.INFDS_ID_TRTED), '|', MAX(CASE WHEN f.FLEDT_ID_TRTED = i.INFDS_ID_TRTED THEN f.FLEDT_NOM_RIG END)) FROM v2.INFO_DESTINATAIRE AS i JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_INFDS = i.INFDS_ID_INFDS JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND CROSS JOIN v2.FILE_EDITION AS f WHERE d.DMND_CODE_PROSS IN ('LBODCP', 'BODCP') AND f.FLEDT_ID_FLEDT = 9720001 => 1|BODCP

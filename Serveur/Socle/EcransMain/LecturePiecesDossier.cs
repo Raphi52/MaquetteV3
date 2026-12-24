@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.EcransGeneres;
+using RigV3.Serveur.Socle.Editions;
 using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.EcransMain;
@@ -134,6 +135,7 @@ public static class LecturePiecesDossier
         ORDER BY DeFormalite, Id
         """;
 
+    // Un document « lot 1 » que la V3 fabrique a sa ligne d'edition ET sa demande d'edition (EditionsALaDemande.PoserAsync) : une seule piece, celle qui s'ouvre (vu a l'ecran le 24/12/2026, lot 24).
     // Les demandes du dossier hors inscriptions, celles de ses formalites, celles de ses inscriptions. EnBase : le fichier est la, sans le lire
     // (une edition sans numero de document n'est pas encore produite, ou s'affiche par ApercuEtatV2 : le serveur le dit a l'ouverture).
     private static readonly string RequeteEditions = $"""
@@ -156,7 +158,9 @@ public static class LecturePiecesDossier
               FROM v2.LIGNE_EDITION AS y
               LEFT JOIN v2.CODE_MODELE_DOC AS m ON m.R_CODEMODELE_VALEUR = y.LGEDT_CODE_MODELE_DOC
               LEFT JOIN v2.INFO_DESTINATAIRE AS n ON n.INFDS_ID_INFDS = y.LGEDT_ID_INFDS
-              WHERE y.LGEDT_ID_DMND IN (SELECT DMND_ID_DMND FROM demandes)) AS e
+              WHERE y.LGEDT_ID_DMND IN (SELECT DMND_ID_DMND FROM demandes)
+                AND NOT (y.LGEDT_CODE_MODELE_DOC IN ('{string.Join("', '", ModelesLotUn.ALaDemande.Keys)}')
+                         AND EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS z WHERE z.DMNED_ID_DMND = y.LGEDT_ID_DMND AND z.DMNED_CODE_MAQUETTE = y.LGEDT_CODE_MODELE_DOC))) AS e
         JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.IdDemande
         LEFT JOIN soc.Fonction AS f ON f.Code = d.DMND_CODE_PROSS
         LEFT JOIN v2.CATEGORIE_VGED AS c ON c.CTGVG_NOM_CAT_VGED = f.CategorieGed

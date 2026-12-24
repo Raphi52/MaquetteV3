@@ -25,6 +25,8 @@ internal static partial class RejouerFormalite
         // L'imprimante et l'apercu choisis par l'agent ; le mode d'envoi et le groupe, calcules par le service (la V3 laisse le mode vide : EcrivainEditionsAttente.cs).
         "DMNED_IMPRIMANTE", "AFF_AVANT_IMPRESSION", "MODE_ENVOI", "DMNED_NUM_GROUPE",
         "DESTINATION_PHYSIQUE", "NUM_DIAGNOSTIQUE", "INFO_DIAGNOSTIQUE", "TENTATIVE", "NIVEAU_RELANCE", "SIGN_", "ARTUT_DATE_TVA", "DATE_DEMANDE_TPG",
+        // Pose quand le lot du destinataire part (LrarEnvoi.cs ; dans RIG v2 le service d'edition), jamais par le geste.
+        "LOT_TRANSMIS",
     ];
 
     /// <summary>Les dates que le geste pose sur un document recu au coffre-fort.</summary>
