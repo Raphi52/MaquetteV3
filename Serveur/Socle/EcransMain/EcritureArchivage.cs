@@ -86,12 +86,12 @@ public static class EcritureArchivage
             var actions = new List<int>();
             var formalites = new List<Formalite>();
             await using (var r = await geste.LireAsync("""
-                SELECT a.Id, i.DateFormalite AS INSRC_DATE_FORMALITE, CONVERT(bit, CASE WHEN p.PSSGC_ID_PSSCF IS NULL THEN 0 ELSE 1 END) AS AvecPassage,
-                       CONVERT(bit, CASE WHEN p.PSSGC_VIDI_GUID_LIASSE IS NULL THEN 0 ELSE 1 END) AS Numerisee,
+                SELECT a.Id, i.DateFormalite AS INSRC_DATE_FORMALITE, CONVERT(bit, CASE WHEN p.Id IS NULL THEN 0 ELSE 1 END) AS AvecPassage,
+                       CONVERT(bit, CASE WHEN p.GuidLiasse IS NULL THEN 0 ELSE 1 END) AS Numerisee,
                        CONVERT(bit, CASE WHEN i.Id IS NULL THEN 0 ELSE 1 END) AS AvecInscription
                 FROM rcs.Action AS a
                 LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
-                LEFT JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe
+                LEFT JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe
                 WHERE a.IdDossier = @d ORDER BY a.Id
                 """, ct, new SqlParameter("@d", dossier.Id)))
                 while (await r.ReadAsync(ct))

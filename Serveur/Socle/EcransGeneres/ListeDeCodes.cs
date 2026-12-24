@@ -51,6 +51,8 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         // L'etat d'une demande de casier judiciaire (RCS-011).
         ["ETAT_CJN"] = Fermee(("0", "à envoyer par la poste"), ("1", "à envoyer CJN"), ("2", "rejet casier (à corriger)"), ("3", "à communiquer juge"), ("4", "consulter parquet"),
             ("5", "régularisation en cours"), ("6", "modification en cours"), ("7", "radiation en cours"), ("8", "pas de casier"), ("9", "terminer, à archiver")),
+        // Une saisine du juge commis a la surveillance du registre (RCS-012).
+        ["ETAT_JUGE_RCS"] = Fermee(("2", "à vérifier greffe"), ("3", "à communiquer juge"), ("5", "décision rendue"), ("6", "décision notifiée"), ("7", "appel formé"), ("8", "décision définitive"), ("9", "terminé")),
         ["LIEN_DATES_JAL"] = Fermee(("au", "du ... au ..."), ("et", "et aussi le ..."), ("RE", "rectificatif du ...")),
     };
 

@@ -214,17 +214,17 @@ internal static class CorrectionDemandeV2
                 new SqlParameter("@arrivee", System.Data.SqlDbType.Date) { Value = (object?)arriveeSaisie?.Date ?? DBNull.Value });
         if (formalite && liaison.Length > 0 && idPassage is null)
         {
-            var passage = await geste.InsererAsync("v2.PASSAGE_CFE", "PSSGC_ID_PSSCF", new Dictionary<string, object?>
+            var passage = await geste.InsererAsync("rcs.PassageCfe", "Id", new Dictionary<string, object?>
             {
-                ["PSSGC_CFE"] = liaison[..1], ["PSSGC_NUM_LIAISON"] = liaison, ["PSSGC_DATE_CFE"] = geste.Maintenant.Date, ["PSSGC_ETAT_CFE"] = "0",
-                ["PSSGC_DIRECT"] = false, ["PSSGC_RM"] = false, ["PSSGC_CCI"] = false, ["PSSGC_CA"] = false, ["PSSGC_EMISSION_EDI"] = false,
-                ["PSSGC_IS_DEMAT"] = false,
+                ["CentreFormalites"] = liaison[..1], ["NumeroLiaison"] = liaison, ["DateCfe"] = geste.Maintenant.Date,
+                ["EstDirect"] = false, ["EstChambreMetiers"] = false, ["EstChambreCommerce"] = false, ["EstChambreAgriculture"] = false, ["EstTransmisEdi"] = false,
+                ["EstDematerialise"] = false,
             }, ct);
             await geste.EcrireAsync("UPDATE rcs.Action SET IdPassageCfe = @c WHERE Id = @a", ct, new SqlParameter("@c", passage), new SqlParameter("@a", idAction));
         }
         // Le passage existant recopie le centre et le numero de la demande (5RECUP).
         else if (formalite && liaison.Length > 0 && liaison != d.Liaison)
-            await geste.EcrireAsync("UPDATE v2.PASSAGE_CFE SET PSSGC_CFE = @cfe, PSSGC_NUM_LIAISON = @liaison WHERE PSSGC_ID_PSSCF = @c", ct,
+            await geste.EcrireAsync("UPDATE rcs.PassageCfe SET CentreFormalites = @cfe, NumeroLiaison = @liaison WHERE Id = @c", ct,
                 new SqlParameter("@cfe", liaison[..1]), new SqlParameter("@liaison", liaison), new SqlParameter("@c", idPassage));
         return null;
     }

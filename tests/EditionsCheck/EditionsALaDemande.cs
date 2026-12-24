@@ -198,7 +198,7 @@ internal static partial class Programme
             // Les vues de la base V3 (RCS-006, RCS-007), en tables plates : les colonnes que ces editions lisent.
             ("rcs.InscritMoral", $"SELECT INSPM_ID_DSRCS AS IdDossier, INSPM_ID_INSPM AS IdInscrit, INSPM_DENOMINATION_USAGE AS Denomination, INSPM_FORME_JURIDIQUE_UTI AS FormeJuridique, INSPM_SIGLE AS Sigle FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS IN ({dossiers})"), ("rcs.InscritPhysique", $"SELECT INSPP_ID_DSRCS AS IdDossier, INSPP_ID_INSPP AS IdInscrit, INSPP_CIVILITE AS Civilite, INSPP_PATRONYME AS Patronyme, INSPP_PRENOMS_ETAT_CIVIL AS Prenoms, INSPP_NOM_USAGE AS NomUsage, INSPP_PRENOM_USAGE AS Prenom FROM dbo.INSCRIT_PP WHERE INSPP_ID_DSRCS IN ({dossiers})"),
             ("rcs.NonInscrit", $"SELECT NINSC_ID_NINSC AS Id, NINSC_ID_NINSC AS IdDossier, NINSC_NUM_NON_INSCRIT AS Numero, NINSC_DENOMINATION AS Denomination, NINSC_PM AS EstMorale, NINSC_CIVILITE AS Civilite, NINSC_PATRONYME AS Patronyme, NINSC_PRENOMS AS Prenoms, NINSC_NOM_USAGE AS NomUsage FROM dbo.NON_INSCRIT WHERE NINSC_ID_NINSC IN ({nonInscrits})"), ("rcs.Etablissement", $"SELECT ETBLS_ID_ETBLS AS Id, ISNULL(ETBLS_ID_DSRCS, ETBLS_ID_NINSC) AS IdDossier, ETBLS_ID_ADRBS AS IdAdresse, ETBLS_TYPE_ADRESSE AS TypeAdresse, ETBLS_SUPPRIME AS EstSupprime FROM dbo.ETABLISSEMENT WHERE {etablissements}"),
-            ("v2.PASSAGE_CFE", $"SELECT PSSGC_ID_PSSCF, PSSGC_NUM_LIAISON FROM dbo.PASSAGE_CFE WHERE PSSGC_ID_PSSCF IN ({liasses})"),
+            ("rcs.PassageCfe", $"SELECT PSSGC_ID_PSSCF AS Id, PSSGC_NUM_LIAISON AS NumeroLiaison FROM dbo.PASSAGE_CFE WHERE PSSGC_ID_PSSCF IN ({liasses})"),
             ("v2.INSTANCE", $"SELECT INSTN_ID_INSTN, INSTN_ID_AFFRE FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({instances})"),
             ("v2.DEMANDE", $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes})"),
             ("v2.FACTURE", $"SELECT FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE FROM dbo.FACTURE WHERE FACTU_NUM_DEMANDE IN ({numerosDemandes})"),
@@ -212,7 +212,7 @@ internal static partial class Programme
                                       + "CSRJD_NOM_MERE AS NomMere, CSRJD_PRENOMS_MERE AS PrenomsMere, CSRJD_ETAT_CJN AS Etat, CSRJD_RETOUR_CJN AS RecueLe, CSRJD_DATE_RECEP_REJET AS RejeteeLe, CSRJD_LIBELLE_REJET AS LibelleRejet, "
                                       + $"CSRJD_ID_TRANSMISSION AS NumeroTransmission FROM dbo.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD IN ({casiers})"),
             ("v2.INFO_DESTINATAIRE", "SELECT * FROM dbo.INFO_DESTINATAIRE WHERE 1 = 0"), ("v2.LIGNE_EDITION", "SELECT TOP (0) LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_NOMBRE, LGEDT_NUM_ORDRE FROM dbo.LIGNE_EDITION"),
-            ("v2.REGISTRE_AUTHENTIQUE", "SELECT TOP (0) * FROM dbo.REGISTRE_AUTHENTIQUE"),
+            ("rcs.RegistreAuthentique", "SELECT TOP (0) RGAUT_ID_RGAUT AS Id, RGAUT_NUM_REGISTRE AS Numero, RGAUT_DATE_MIN AS Du, RGAUT_DATE_MAX AS Au FROM dbo.REGISTRE_AUTHENTIQUE"),
             ("v2.DEMANDE_EDITION", "SELECT TOP (0) DMNED_ID_DMNED, CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) AS DMNED_PARAMETRE_GENERATION FROM dbo.DEMANDE_EDITION"),
             ("soc.Compte", "SELECT UTLST_ID_UTLST AS IdV2, UTLST_ABREGE AS Abrege, UTLST_INITIALES AS Initiales, UTLST_PRENOM AS Prenom, UTLST_NOM AS Nom FROM dbo.UTILISATEUR"),
         ];
@@ -234,7 +234,7 @@ internal static partial class Programme
         // Le tribunal d'Amitel etait « de Commerce » a l'impression ; RIG_DEV en a fait un tribunal des activites economiques.
         if (date.Year < 2026) await Jouer("UPDATE ref.Greffe SET TypeGreffe = N'C'");
         if (r.Modele == "LCHRORC_3_IMP")
-            await Jouer($"INSERT INTO v2.REGISTRE_AUTHENTIQUE (RGAUT_ID_RGAUT, RGAUT_NUM_REGISTRE, RGAUT_DATE_MIN, RGAUT_DATE_MAX) VALUES ({registre}, '{ValeursMot(mot, "NumRegistre")[0]}', '{Sql(Lire(ValeursMot(mot, "DateDebut")[0]))}', '{Sql(Lire(ValeursMot(mot, "DateFin")[0]))}')");
+            await Jouer($"INSERT INTO rcs.RegistreAuthentique (Id, Numero, Du, Au) VALUES ({registre}, '{ValeursMot(mot, "NumRegistre")[0]}', '{Sql(Lire(ValeursMot(mot, "DateDebut")[0]))}', '{Sql(Lire(ValeursMot(mot, "DateFin")[0]))}')");
         var idDemande = 0;
         if (r.Modele == "EFORMA1_1_IMP")
         {

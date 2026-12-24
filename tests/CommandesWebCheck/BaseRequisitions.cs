@@ -135,8 +135,8 @@ internal static partial class BancRequisitions
 
     /// <summary>La liasse numérisée d'une formalité du dossier, le temps de la transaction.</summary>
     private static async Task<int> LiasseAsync(int dossier) => Convert.ToInt32((await LireAsync("""
-        DECLARE @cfe int = (SELECT MIN(PSSGC_ID_PSSCF) FROM v2.PASSAGE_CFE);
-        UPDATE v2.PASSAGE_CFE SET PSSGC_VIDI_GUID_LIASSE = NEWID() WHERE PSSGC_ID_PSSCF = @cfe;
+        DECLARE @cfe int = (SELECT MIN(Id) FROM rcs.PassageCfe);
+        UPDATE rcs.PassageCfe SET GuidLiasse = NEWID() WHERE Id = @cfe;
         INSERT INTO rcs.Action (IdDossier, IdInscriptionRegistre, IdPassageCfe, CodeProcessus, EtatAction) VALUES (@s, (SELECT MIN(Id) FROM rcs.InscriptionRegistre), @cfe, 'ZTAMIT001', '3');
         SELECT @cfe;
         """, ("@s", dossier)))[0][0]);

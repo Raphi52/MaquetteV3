@@ -65,7 +65,7 @@ internal static partial class RejouerFormalite
     }
 
     /// <summary>Une table que RIG v2 ecrit : la meme requete des deux cotes, « {s} » le schema ; ou, pour une fiche au modele V3, ses colonnes sous leur nom V2.</summary>
-    private static (string Nom, string V2, string V3, string Ordre) Pareil(string nom, string filtre, string ordre) => (nom, $"SELECT * FROM dbo.{nom} WHERE {filtre} ORDER BY {ordre}", $"SELECT * FROM v2.{nom} WHERE {filtre} ORDER BY {ordre}", ordre);
+    private static (string Nom, string V2, string V3, string Ordre) Pareil(string nom, string filtre, string ordre) => (nom, $"SELECT * FROM dbo.{nom} WHERE {filtre} ORDER BY {ordre}", $"SELECT * FROM {Cote(nom)} WHERE {filtre} ORDER BY {ordre}", ordre);
 
     private static readonly (string Nom, string V2, string V3, string Ordre)[] TablesDemande =
     [

@@ -627,7 +627,7 @@ internal sealed partial class FluxInscriptions
             foreach (var m in (await MentionsAsync(id)).Where(m => !aLaDate || m.Date("MNMRG_DATE").Date <= date.Date)) Mention(etape, m);
             if (await WarrantAsync(id) is { } warrant) Warrant(etape, warrant, inscription);
             foreach (var a in await LignesAsync("SELECT * FROM v2.ACTEUR_INSCRIPTION WHERE ACTINS_ID_INSCR = @p ORDER BY ACTINS_ID_ACTINS", id)) await ActeurAsync(etape, type, a);
-            foreach (var z in await LignesAsync("SELECT * FROM v2.ZONE_NOTE WHERE ZNNT_ID_INSCR = @p ORDER BY ZNNT_ID_ZNNT", id))
+            foreach (var z in await LignesAsync("SELECT Texte AS ZNNT_TEXTE, EstDiffusable AS ZNNT_PUBLIABLE FROM rcs.Note WHERE IdInscription = @p ORDER BY Id", id))
                 etape.Operation("ZONE_NOTE").Ult("ZNNT_TEXTE", z.T("ZNNT_TEXTE")).Ult("LibelleZoneNote", z.T("ZNNT_TEXTE") != "" && z.B("ZNNT_PUBLIABLE") ? z.T("ZNNT_TEXTE") + " | " : "");
         }
         if (derniere && particulier != "") etape.Operation("TexteParticulier").Ult("TexteParticulier", particulier);

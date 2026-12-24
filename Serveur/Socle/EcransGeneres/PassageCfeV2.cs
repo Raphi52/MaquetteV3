@@ -66,8 +66,6 @@ internal static class PassageCfeV2
 
     private static readonly string[] Champs = [ChampCentre, ChampLiasse, ChampDirect, ChampSansEdi, ChampSignataire, ChampNom, ChampLieu, ChampCorrespondance];
 
-    private static readonly string[] Tables = ["v2.PASSAGE_CFE", "v2.INFO_CFE"];
-
     /// <summary>Les cles des saisies de l'etape (la liste des saisies lues d'un ecrivain).</summary>
     internal static IEnumerable<string> Saisies => Champs.Select(c => GesteEcran.Cle(Etape, c));
 
@@ -120,14 +118,8 @@ internal static class PassageCfeV2
                                $"Videz l'étape « {Etape} ».");
             return null;
         }
-        foreach (var table in Tables)
-            if (!await DemandeClotureeV2.TableAsync(geste, table, ct))
-            {
-                Rouge(ChampCentre, $"La base du greffe n'a pas la table {table} : le passage CFE ne peut pas s'écrire. Videz l'étape « {Etape} ».");
-                return null;
-            }
         if (idAction is { } action && await RelancesRsurv.Scalaire(geste, """
-                SELECT ISNULL(NULLIF(RTRIM(p.PSSGC_NUM_LIAISON), ''), p.PSSGC_CFE) FROM rcs.Action AS a JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe
+                SELECT ISNULL(NULLIF(RTRIM(p.NumeroLiaison), ''), p.CentreFormalites) FROM rcs.Action AS a JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe
                 WHERE a.Id = @a
                 """, ct, new SqlParameter("@a", action)) is string existant)
         {
@@ -159,7 +151,7 @@ internal static class PassageCfeV2
             Rouge(ChampNom, $"« {AutreSignataire} » : saisissez son nom (RIG v2 ne recopie rien pour une autre personne).");
         if (nom.Length > 100) Rouge(ChampNom, $"Le nom du signataire tient en 100 caractères ({nom.Length} saisis).");
         var lieu = S(ChampLieu);
-        if (lieu.Length > 32) Rouge(ChampLieu, $"Le lieu de signature tient en 32 caractères (INFO_CFE.INFCF_LIEU_SIGNATURE, {lieu.Length} saisis).");
+        if (lieu.Length > 32) Rouge(ChampLieu, $"Le lieu de signature tient en 32 caractères ({lieu.Length} saisis).");
         var edi = !Coche(S(ChampSansEdi));
         var correspondance = S(ChampCorrespondance);
         if (correspondance.Length == 0 && edi)
@@ -185,7 +177,7 @@ internal static class PassageCfeV2
         string denomination, int idClient, CancellationToken ct)
     {
         var maintenant = geste.Maintenant;
-        int? idInfo = null;
+        Dictionary<string, object?> signature = [];
         var liaison = "";
         string? signataire = null;
         var sansAdresseClient = false;
@@ -215,22 +207,20 @@ internal static class PassageCfeV2
             // Le mandataire sans adresse : RIG v2 n'en fait qu'une alerte (ULT_COPIADRCOR.cls:218) ; le passage s'ecrit sans adresse de correspondance.
             sansAdresseClient = p.Correspondance == CorrespondanceMandataire && adresseCorrespondance is null;
             if (nomCorrespondance is { Length: > 100 }) nomCorrespondance = nomCorrespondance[..100];
-            idInfo = await geste.InsererAsync("v2.INFO_CFE", "INFCF_ID_INFCF", await PresentesAsync(geste, "v2.INFO_CFE", new Dictionary<string, object?>
+            signature = new()
             {
-                ["INFCF_SIGNATAIRE"] = signataire, ["INFCF_QUALITE_SIGNATAIRE"] = p.Qualite, ["INFCF_LIEU_SIGNATURE"] = p.Lieu, ["INFCF_DATE_SIGNATURE"] = maintenant,
-                ["INFCF_REPRSENTANT_LEGAL"] = p.Qualite == Representant, ["INFCF_MANDATAIRE"] = p.Qualite == Mandataire,
-                ["INFCF_AUTRE_PERSONNE"] = p.Qualite == AutreSignataire, ["INFCF_LE_DECLARANT"] = false,
-                ["INFCF_ID_ADRBS_SIGNATAIRE"] = p.Qualite == AutreSignataire ? null : adresseSignataire,
-                ["INFCF_DENOMINATION_CORRESPONDANCE"] = nomCorrespondance, ["INFCF_ID_ADRBS_CORRESPONDANCE"] = adresseCorrespondance,
-                ["INFCF_SIGNAL_INCOMPLET"] = false, ["INFCF_NON_DIFFUSION_PUBLIC"] = false,
-            }, ct), ct);
+                ["Signataire"] = signataire, ["QualiteSignataire"] = p.Qualite, ["LieuSignature"] = p.Lieu, ["DateSignature"] = maintenant,
+                ["IdAdresseSignataire"] = p.Qualite == AutreSignataire ? null : adresseSignataire,
+                ["Correspondant"] = nomCorrespondance, ["IdAdresseCorrespondance"] = adresseCorrespondance,
+                ["EstIncomplet"] = false, ["EstNonDiffusable"] = false,
+            };
         }
-        var idPassage = await geste.InsererAsync("v2.PASSAGE_CFE", "PSSGC_ID_PSSCF", await PresentesAsync(geste, "v2.PASSAGE_CFE", new Dictionary<string, object?>
+        var idPassage = await geste.InsererAsync("rcs.PassageCfe", "Id", new Dictionary<string, object?>(signature)
         {
-            ["PSSGC_ID_INFCF"] = idInfo, ["PSSGC_CFE"] = p.Centre, ["PSSGC_ETAT_CFE"] = "0", ["PSSGC_NUM_LIAISON"] = liaison, ["PSSGC_DATE_CFE"] = maintenant,
-            ["PSSGC_TYPE_LIASSE_CFE"] = p.Liasse, ["PSSGC_EMISSION_EDI"] = p.Edi, ["PSSGC_DIRECT"] = p.Direct, ["PSSGC_RM"] = false, ["PSSGC_CCI"] = false,
-            ["PSSGC_CA"] = false, ["PSSGC_IS_DEMAT"] = false,
-        }, ct), ct);
+            ["CentreFormalites"] = p.Centre, ["NumeroLiaison"] = liaison.Length > 0 ? liaison : null, ["DateCfe"] = maintenant,
+            ["TypeLiasse"] = p.Liasse, ["EstTransmisEdi"] = p.Edi, ["EstDirect"] = p.Direct, ["EstChambreMetiers"] = false, ["EstChambreCommerce"] = false,
+            ["EstChambreAgriculture"] = false, ["EstDematerialise"] = false,
+        }, ct);
         await geste.EcrireAsync("UPDATE rcs.Action SET IdPassageCfe = @p WHERE Id = @a", ct,
             new SqlParameter("@p", idPassage), new SqlParameter("@a", idAction));
         if (liaison.Length > 0 && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_NUM_LIAISON", ct))
@@ -280,11 +270,4 @@ internal static class PassageCfeV2
     {
         "MR" => "M.", "MME" => "Mme", "MLLE" => "Mlle", "ME" => "Me", _ => "",
     };
-
-    /// <summary>Les valeurs dont la table du greffe porte la colonne (une base de banc n'en a qu'une partie).</summary>
-    private static async Task<Dictionary<string, object?>> PresentesAsync(GesteEnCours geste, string table, Dictionary<string, object?> valeurs, CancellationToken ct)
-    {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, table, ct);
-        return valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value);
-    }
 }

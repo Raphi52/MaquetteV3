@@ -386,7 +386,6 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_SOURCE varchar(30) NULL;
             IF OBJECT_ID('v2.CODE_MODELE_DOC') IS NULL
                 CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL);
-            IF OBJECT_ID('v2.PASSAGE_CFE') IS NULL CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY, PSSGC_DATE_CFE datetime NULL);
             INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) SELECT 'SPM', 0 WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = 'SPM');
             INSERT INTO v2.CODE_MODELE_DOC SELECT v.c, v.l FROM (VALUES ('EFORMA1_3_IMP', 'lettre d''envoi REQUI'), ('ACNF_1_IMP', 'Certificat de non faillite'),
                 ('7CNO_6_IMP', 'Non opp réd. capital sans dépôt')) AS v (c, l) WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MODELE_DOC WHERE R_CODEMODELE_VALEUR = v.c);

@@ -136,9 +136,9 @@ public static class ModeleNeuf
 {
     /// <summary>Les tables neuves des domaines migres : referentiels (ref, lot 4), diligences et relances du RCS (rcs, lot 5), audiences et
     /// roles (pcol, lot 6), registre (rcs, lot 18), inscrits et
-    /// dirigeants, beneficiaires et divergences (rcs, lot 26 : des VUES, <see cref="Inscrits"/>, <see cref="Dirigeants"/>, <see cref="Beneficiaires"/>), etablissements et casier (rcs, lot 27).</summary>
+    /// dirigeants, beneficiaires et divergences (rcs, lot 26 : des VUES, <see cref="Inscrits"/>, <see cref="Dirigeants"/>, <see cref="Beneficiaires"/>), etablissements, casier et passages au CFE (rcs, lot 27).</summary>
     public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables, .. Registre.Tables, .. Inscrits.Tables, .. Dirigeants.Tables, .. Beneficiaires.Tables,
-        .. Etablissements.Tables, .. Casiers.Tables];
+        .. Etablissements.Tables, .. Casiers.Tables, .. Passages.Tables];
 
     /// <summary>La table neuve d'une table V2 (casse ignoree) ; null si elle n'est pas encore au modele neuf.</summary>
     public static CarteTable? DeV2(string tableV2) => Tables.FirstOrDefault(t => string.Equals(t.V2, tableV2, StringComparison.OrdinalIgnoreCase));

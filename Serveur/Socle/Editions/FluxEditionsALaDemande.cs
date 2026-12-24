@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// d'envoi et sa liste (BODCP, LBODCP), les listes de retour du casier judiciaire (TRCJNRET). Modeles « lot 1 » du greffe (<see cref="ModelesLotUn"/>).
 /// Les champs de RIG v2 : la definition des processus VB6 (LCHRORC, PDAS, ABODCP, EFORMA1 ; `RigV3.Repetition modele-processus`) et leurs ULT (VB6\Bin Ult), ou le greffon C# qui ecrit le
 /// fichier « .mot » (EdiMetier\EdiBodacc\BodaccEdiEntrant.cs, EdiCasierJudiciaire\CasierJudiciaireEdiEntrant.cs). Ne sont ecrits que les champs que les modeles impriment.
-/// CE QUE L'EDITION COUVRE est dans ses parametres (DMNED_PARAMETRE_GENERATION), pas dans SELECTION et ELEMENT_ID, que la V3 ne reprend pas : REGISTRE (REGISTRE_AUTHENTIQUE), DU et AU
+/// CE QUE L'EDITION COUVRE est dans ses parametres (DMNED_PARAMETRE_GENERATION), pas dans SELECTION et ELEMENT_ID, que la V3 ne reprend pas : REGISTRE (rcs.RegistreAuthentique), DU et AU
 /// (jours inclus) ou DU_NUMERO et AU_NUMERO, BODACC, CASIERS.
 /// </summary>
 internal static partial class FluxEditionsRcs
@@ -71,12 +71,12 @@ internal static partial class FluxEditionsRcs
         if (registre is null && Date(p, ParamDu) is null && string.IsNullOrEmpty(p.GetValueOrDefault(ParamDuNumero))) return false;
         var formalites = await LignesAsync(cn, $"""
             SELECT i.DateFormalite, i.TypeInscription, i.NumeroChrono, u.Util, pp.Patronyme, pp.Prenoms, pm.Denomination,
-                   fj.AbregeFrancais AS Forme, d.NumeroGestion, d.Siren, c.PSSGC_NUM_LIAISON AS Liaison, a.CodeProcessus, COALESCE(m1.B, m2.B, m3.B) AS Bodacc, COALESCE(m1.I, m2.I, m3.I) AS Inpi, COALESCE(m1.E, m2.E, m3.E) AS Emol
+                   fj.AbregeFrancais AS Forme, d.NumeroGestion, d.Siren, c.NumeroLiaison AS Liaison, a.CodeProcessus, COALESCE(m1.B, m2.B, m3.B) AS Bodacc, COALESCE(m1.I, m2.I, m3.I) AS Inpi, COALESCE(m1.E, m2.E, m3.E) AS Emol
             FROM rcs.InscriptionRegistre AS i JOIN rcs.Action AS a ON a.IdInscriptionRegistre = i.Id JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
             LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = d.Id
             LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = d.Id
             LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
-            LEFT JOIN v2.PASSAGE_CFE AS c ON c.PSSGC_ID_PSSCF = a.IdPassageCfe
+            LEFT JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
             OUTER APPLY (SELECT TOP (1) LEFT(COALESCE(NULLIF(k.Initiales, ''), LEFT(k.Prenom, 1) + LEFT(k.Nom, 1)), 3) AS Util FROM v2.DEMANDE AS x JOIN soc.Compte AS k ON k.IdV2 = x.DMND_ID_UTLST
                          WHERE x.DMND_ID_ACTRC = a.Id AND x.DMND_CODE_PROSS = a.CodeProcessus ORDER BY x.DMND_ID_DMND) AS u
             OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
@@ -98,10 +98,10 @@ internal static partial class FluxEditionsRcs
         etape.Operation("titres").Ult("Mt total BODACC", Total("Bodacc")).Ult("Mt Total INPI", Total("Inpi")).Ult("Mt Total Emol", Total("Emol"));
         if (registre is { } id)
         {
-            var r = await FluxModelesHtml.LigneAsync(cn, "SELECT RGAUT_NUM_REGISTRE, RGAUT_DATE_MIN, RGAUT_DATE_MAX FROM v2.REGISTRE_AUTHENTIQUE WHERE RGAUT_ID_RGAUT = @i", ct, ("@i", id));
+            var r = await FluxModelesHtml.LigneAsync(cn, "SELECT Numero, Du, Au FROM rcs.RegistreAuthentique WHERE Id = @i", ct, ("@i", id));
             if (r is null) return false;
             string Instant(string c) => r[c] is DateTime d ? d.ToString("dd/MM/yyyy HH:mm:ss", FluxModelesHtml.Fr) : "";
-            etape.Operation("Certireg").Ult("NumRegistre", FluxModelesHtml.Texte(r["RGAUT_NUM_REGISTRE"]).Trim()).Ult("DateDebut", Instant("RGAUT_DATE_MIN")).Ult("DateFin", Instant("RGAUT_DATE_MAX"));
+            etape.Operation("Certireg").Ult("NumRegistre", FluxModelesHtml.Texte(r["Numero"]).Trim()).Ult("DateDebut", Instant("Du")).Ult("DateFin", Instant("Au"));
         }
         foreach (var f in formalites)
         {

@@ -27,7 +27,6 @@ Serveur/Socle/Chronologique/LettresAFacturer.cs	DEMANDE	1	c6eb09d9
 Serveur/Socle/Chronologique/LettresAFacturer.cs	RECLAMATION_REFUS_A_FACTURER	1	c6eb09d9	
 Serveur/Socle/Chronologique/RegistreChronologique.cs	GED_RIG	1	c6eb09d9	
 Serveur/Socle/Chronologique/RegistreChronologique.cs	MAQUETTE	1	c6eb09d9	
-Serveur/Socle/Chronologique/RegistreChronologique.cs	REGISTRE_AUTHENTIQUE	1	c6eb09d9	
 Serveur/Socle/Comptes/PostesAgents.cs	DEMANDE	1	0188c0fe	
 Serveur/Socle/Comptes/PostesAgents.cs	SCANNER	1	0188c0fe	
 Serveur/Socle/Comptes/ScannersGreffe.cs	SCANNER	1	0188c0fe	
@@ -194,7 +193,6 @@ Serveur/Socle/Exploitation/PurgeDemandes.cs	LIGNE_RAPP_GENE	1	e67579a7	lot 41 (p
 Serveur/Socle/Exploitation/PurgeDemandes.cs	MAQUETTE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	PARAPHE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	PRECISER_SELECTION	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
-Serveur/Socle/Exploitation/PurgeDemandes.cs	REGISTRE_AUTHENTIQUE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	SIREN_EN_LIGNE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	VENTILATION	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	VIDIGED_INDEX_TMP_OCR	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
@@ -288,7 +286,6 @@ Serveur/Socle/Demandes/CorrectionDemandeV2.cs	FACTURE	1	plan-9ec7f16d lot 4	corr
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_LIASSE_CFE	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_DAS	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_DCA	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
-Serveur/Socle/Demandes/CorrectionDemandeV2.cs	PASSAGE_CFE	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
 Serveur/Socle/EcransGeneres/EcrivainModificationRcs.Mentions.cs	JOURNAL_ANNONCES	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
 Serveur/Socle/Editions/FluxInscriptions.cs	ACTEUR_INSCRIPTION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	ACTE_ENDETTEMENT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
@@ -325,7 +322,6 @@ Serveur/Socle/Editions/FluxInscriptions.cs	RADIATION_TOTALE	1	c87420cf	plan-9ec7
 Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_CATEGORIE_BIEN	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	TYPE_INSCRIPTION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	WARRANT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	ZONE_NOTE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxReclamations.cs	AFFAIRE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	BIEN_CONCERNE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	CFE_LOT_ACTION	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
@@ -340,7 +336,6 @@ Serveur/Socle/Editions/FluxReclamations.cs	INFO_DESTINATAIRE	1	81db3314	plan-9ec
 Serveur/Socle/Editions/FluxReclamations.cs	LIGNE_RAPP_GENE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	MENTION_MARGINALE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	MOTIF_EVENEMENT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
-Serveur/Socle/Editions/FluxReclamations.cs	PASSAGE_CFE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	RADIATION_TOTALE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	TYPE_EVENEMENT	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	TYPE_INSCRIPTION	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
@@ -391,7 +386,6 @@ Serveur/Socle/EcransMain/PiecesRequi.cs	ABREGE_PIECE	1	2383d6a9
 Serveur/Socle/EcransMain/PiecesRequi.cs	CODE_DOCUMENT	1	2383d6a9	
 Serveur/Socle/EcransMain/PiecesRequi.cs	DECISION_JUDICIAIRE	1	2383d6a9	
 Serveur/Socle/EcransMain/PiecesRequi.cs	INSTANCE	1	2383d6a9	
-Serveur/Socle/EcransMain/PiecesRequi.cs	PASSAGE_CFE	1	2383d6a9	
 Serveur/Socle/EcransMain/PiecesRequi.cs	TYPE_DECISION	1	2383d6a9	
 Serveur/Socle/EcransMain/PiecesRequi.cs	TYPE_LIASSE_CFE	1	2383d6a9	
 Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	DEBITEUR_END	1	2383d6a9	
@@ -430,10 +424,7 @@ Serveur/Socle/EcransGeneres/LecteurCorrectionFormalite.cs	DEMANDE	1	plan-30d57fd
 Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	(dynamique)	1	plan-30d57fd7 lot 2	une valeur saisie se cherche dans la liste de codes de son champ
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	SYNONYME_AVISIR	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/Demandes/EvenementsAttendusV2.cs	TYPE_EVENEMENT	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
-Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.Suppression.cs	PROCEDURE_JUGE_RCS	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
-Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	PASSAGE_CFE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	TYPE_BODACC	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
-Serveur/Socle/EcransGeneres/FormaliteCorrigeeV2.cs	PASSAGE_CFE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/EcransGeneres/LecteurCorrectionFormalite.cs	ETAT_BODACC	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/EcransGeneres/AvoirV2.cs	DEMANDE	1	plan-9ec7f16d lot 7	l’avoir reprend l’en-tête, le client et l’édition de sa facture
 Serveur/Socle/EcransGeneres/AvoirV2.cs	EXPRIMER	1	plan-9ec7f16d lot 7	l’avoir reprend l’en-tête, le client et l’édition de sa facture
@@ -531,7 +522,6 @@ Serveur/Socle/Echanges/KbisXmlLecture.cs	ARRIVEE	1	plan-9ec7f16d lot 16
 Serveur/Socle/Echanges/KbisXmlLecture.cs	DEMANDE	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/KbisXmlLecture.cs	JOURNAL_ANNONCES	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/KbisXmlLecture.cs	MODE_ARRIVEE	1	plan-9ec7f16d lot 16	
-Serveur/Socle/Echanges/KbisXmlLecture.cs	PASSAGE_CFE	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/KbisXmlLecture.cs	TYPE_REGISTRE	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/MessagesExtelia.cs	AFFAIRE	1	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/MessagesExtelia.cs	DEMANDE	2	plan-9ec7f16d lot 17	
@@ -620,7 +610,6 @@ Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	PARTS_NANTIES	1	plan-9ec7f16
 Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	TYPE_CATEGORIE_BIEN	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
 Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	TYPE_MMA	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
 Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	WARRANT	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
-Serveur/Socle/EcransGeneres/ContenuInscriptionV2.cs	ZONE_NOTE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
 Serveur/Socle/EcransGeneres/DemandeInscriptionV2.cs	DEBITEUR_END	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
 Serveur/Socle/EcransGeneres/DemandeInscriptionV2.cs	DEMANDE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
 Serveur/Socle/EcransGeneres/DemandeInscriptionV2.cs	ETAT_DEMANDE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
@@ -640,7 +629,6 @@ Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	EDI_IM_LOT	1	plan-9
 Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	EDI_IM_TARIF	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	EVENEMENT_ATTENDU	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	MOTIF_EVENEMENT	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	ZONE_NOTE	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.cs	EDI_IM_DEBITEUR	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.cs	EDI_IM_INSCRIPTION	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.cs	EDI_IM_LOT	1	plan-9ec7f16d lot 11	les inscriptions en masse
@@ -655,7 +643,6 @@ Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	EMETTRICE	1	pla
 Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	FORMALITE_ENDETTEMENT	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
 Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	MENTION_MARGINALE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
 Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	PARTS_NANTIES	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
-Serveur/Socle/EcransGeneres/EcrivainRenouvellementInscription.cs	ZONE_NOTE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
 Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	DEMANDE	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_CREANCIER	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_DEBITEUR	1	plan-9ec7f16d lot 11	les inscriptions en masse
@@ -777,8 +764,6 @@ Serveur/Socle/Editions/FluxEditionsALaDemande.cs	FACTURE	1	4985556a	plan-9ec7f16
 Serveur/Socle/Editions/FluxEditionsALaDemande.cs	INFO_DESTINATAIRE	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/Editions/FluxEditionsALaDemande.cs	INSTANCE	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/Editions/FluxEditionsALaDemande.cs	LIGNE_EDITION	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/Editions/FluxEditionsALaDemande.cs	PASSAGE_CFE	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/Editions/FluxEditionsALaDemande.cs	REGISTRE_AUTHENTIQUE	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	AFFAIRE	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	BODACC	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	COLLECTION	1	4985556a	plan-9ec7f16d lot 24
@@ -788,9 +773,7 @@ Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	FILE_EDITION	1	4985556a	plan-9
 Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	INFO_DESTINATAIRE	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	LIGNE_EDITION	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	PARAM_EDITIONS	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	REGISTRE_AUTHENTIQUE	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	TRAITEMENT_EDITION	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/EcransGeneres/EcrivainRegistresRcs.cs	REGISTRE_AUTHENTIQUE	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/LecteurParutionsBodacc.cs	BODACC	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/LecteurParutionsBodacc.cs	DEMANDE	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/LecteurRegistresRcs.cs	DEMANDE	1	4985556a	plan-9ec7f16d lot 24

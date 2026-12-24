@@ -18,7 +18,7 @@ internal sealed partial class EcrivainCorrectionFormalite
     private static readonly (string Table, string Colonne)[] Dependances =
     [
         ("rcs.EvenementRegistre", "IdAction"), ("rcs.Mention", "IdAction"), ("rcs.DemandeCasier", "IdAction"), ("v2.JUSTIFICATIF_RCS", "PCRCS_ID_ACTRC"),
-        ("v2.PROCEDURE_JUGE_RCS", "PRJRC_ID_ACTRC"), ("v2.CFE_LIASSE_XML_FILE", "LIAFILE_ID_ACTRC"),
+        ("rcs.SaisineJuge", "IdAction"), ("rcs.Note", "IdAction"), ("v2.CFE_LIASSE_XML_FILE", "LIAFILE_ID_ACTRC"),
     ];
 
     private static async Task<bool> ExisteAsync(GesteEnCours geste, string table, string colonne, string condition, object? cle, CancellationToken ct)
@@ -76,7 +76,7 @@ internal sealed partial class EcrivainCorrectionFormalite
                 await Effacer(TTexte, "BDCRCX_ID_BDCRC = @id", annonce);
                 await Effacer(TBodacc, "BDCCR_ID_BDCRC = @id", annonce);
             }
-            if (f.Cle(TPassage) is { } passage) { await Delier("IdPassageCfe"); await Effacer(TPassage, "PSSGC_ID_PSSCF = @id", passage); }
+            if (f.Cle(TPassage) is { } passage) { await Delier("IdPassageCfe"); await Effacer(TPassage, "Id = @id", passage); }
             nom += $" - Suppression formalité {chrono} {(libererFormalite ? "avec" : "sans")} libération du numéro.";
             // Un numero envoye a l'INPI dans un lot ne se rend pas (ULT_SUPPINSC.cls) ; la V3 n'a plus ces lots, clos en 2023.
             if (libererFormalite && chrono.Length > 0) await Rendre(f.Texte(TDemande, "DMND_NUM_INDICATIF") is var g && g.Contains("AC", StringComparison.Ordinal) ? "RC6" : g.Contains('I') ? "RC5" : "RC1", chrono, date);

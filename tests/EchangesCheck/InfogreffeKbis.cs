@@ -116,6 +116,7 @@ internal static partial class BancInfogreffe
                      ("INSCRIPTION_RCS", "INSRC_ID_INSRC IN (SELECT ACTRC_ID_INSRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({0}))"), ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN ({actions})"), ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depots})"),
                      ("ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})"), ("EXERCICE", "EXRCC_ID_DSRCS IN ({0})"), ("DIVERGENCE", "DIVER_ID_DSRCS IN ({0})"), ("DIVERGENCE_DETAIL", "DIVDET_ID_DIVER IN (SELECT DIVER_ID_DIVER FROM dbo.DIVERGENCE WHERE DIVER_ID_DSRCS IN ({0}))"),
                      ("ETABLISSEMENT", "ETBLS_ID_DSRCS IN ({0})"), ("HORS_RESSORT", "HRRSS_ID_DSRCS IN ({0})"), ("AFFECTATION_PATRIMOINE", "AFFPA_ID_DSRCS IN ({0})"),
+                     ("PASSAGE_CFE", "PSSGC_ID_PSSCF IN (SELECT ACTRC_ID_PSSCF FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({0}))"),
                  })
             await RecopierAsync(rig, $"{ModeleNeuf.DeV2(table)!.SourceV2} WHERE {De(filtre)}", bg, ModeleNeuf.DeV2(table)!.Cible);
         await RecopierAsync(rig, De("SELECT INSPM_ID_DSRCS AS IdDossier, INSPM_DATE_AGREMENT AS DateAgrement FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS IN ({0})"), bg, "rcs.DossierMorale");
@@ -153,7 +154,6 @@ internal static partial class BancInfogreffe
             $"WHERE ACTCE_ID_ETBLS IN ({etablissements}) OR b.Branche IS NOT NULL"), bg, "rcs.ConditionExercice");
         await RecopierAsync(rig, De($"SELECT NODOMPM_NOMDOMAINE AS Nom, NODOMPM_ETAT AS Etat, INSPM_ID_DSRCS AS IdDossier, CAST(NULL AS int) AS IdEtablissement FROM dbo.NOMDOMAINE_PM JOIN dbo.INSCRIT_PM ON INSPM_ID_INSPM = NODOMPM_ID_INSPM WHERE NODOMPM_NOMDOMAINE <> '' AND INSPM_ID_DSRCS IN ({{0}}) " +
             "UNION ALL SELECT ETBLS_NOM_DOMAINE, NULL, ETBLS_ID_DSRCS, ETBLS_ID_ETBLS FROM dbo.ETABLISSEMENT WHERE ETBLS_NOM_DOMAINE <> '' AND ETBLS_ID_DSRCS IN ({0})"), bg, "rcs.NomDomaine");
-        await RecopierAsync(rig, De("SELECT * FROM dbo.PASSAGE_CFE WHERE PSSGC_ID_PSSCF IN (SELECT ACTRC_ID_PSSCF FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({0}))"), bg, "v2.PASSAGE_CFE");
         string Ids(List<int> lus) => string.Join(',', lus.Distinct().Prepend(-1));
         var entourage = Colonnes("ENTOURAGE").Replace("ENTRG_ID_INSPM AS IdDossier", "COALESCE(e.IdDossier, b.IdDossier, m.INSPM_ID_DSRCS, f.IdDossier) AS IdDossier", StringComparison.Ordinal)
             .Replace("ENTRG_ID_ETBLS AS IdEtablissement", "COALESCE(e.IdEtablissement, b.IdEtablissement) AS IdEtablissement", StringComparison.Ordinal);

@@ -37,7 +37,7 @@ valeur: Registre › Registre à éditer = Registre des formalités certifié
 valeur: Étendue › Date de fin = {J-1:saisie}
 resultat: fait
 contient:  certifié : 2 formalité(s), du F99/974001 au F99/974002, demande 
-controle: SELECT CONCAT(r.RGAUT_TYPE_REGISTRE, r.RGAUT_ETAT_REGISTRE, '|', r.RGAUT_MIN, '|', r.RGAUT_MAX, '|', (SELECT COUNT(*) FROM rcs.InscriptionRegistre AS i WHERE i.IdRegistreAuthentique = r.RGAUT_ID_RGAUT), '|', l.LGEDT_CODE_MODELE_DOC, '|', CASE WHEN r.RGAUT_DATE_MIN = (SELECT RGAUT_DATE_MAX FROM v2.REGISTRE_AUTHENTIQUE WHERE RGAUT_ID_RGAUT = 9740001) THEN 'a la suite' ELSE 'TROU' END) FROM v2.REGISTRE_AUTHENTIQUE AS r JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_LGEDT = r.RGAUT_ID_LGEDT WHERE l.LGEDT_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REGR') => F1|F99/974001|F99/974002|2|LCHRORC_3_IMP|a la suite
+controle: SELECT CONCAT(r.Premier, '|', r.Dernier, '|', (SELECT COUNT(*) FROM rcs.InscriptionRegistre AS i WHERE i.IdRegistreAuthentique = r.Id), '|', l.LGEDT_CODE_MODELE_DOC, '|', CASE WHEN r.Du = (SELECT Au FROM rcs.RegistreAuthentique WHERE Id = 9740001) THEN 'a la suite' ELSE 'TROU' END) FROM rcs.RegistreAuthentique AS r JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_LGEDT = r.IdLigneEdition WHERE l.LGEDT_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REGR') => F99/974001|F99/974002|2|LCHRORC_3_IMP|a la suite
 ---
 geste: Creer
 valeur: Registre › Registre à éditer = Registre des formalités certifié
