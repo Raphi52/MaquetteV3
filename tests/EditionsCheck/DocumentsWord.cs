@@ -271,7 +271,10 @@ internal static partial class Programme
     /// les images (le document enregistre en .docx par Word, ses images PNG decodees en noir et blanc).</summary>
     private sealed record DocumentLu(IReadOnlyList<string> Corps, IReadOnlyList<string> Marges, IReadOnlyList<ImageLue> Images);
 
-    private static DocumentLu? LireWord(string fichier, bool avecImages)
+    /// <summary>Un Word charge refuse parfois un appel (RPC_E_CALL_REJECTED, 0x80010001, rendu en COMException ou en MissingMemberException) : la lecture entiere se refait une fois, dans un Word neuf.</summary>
+    private static DocumentLu? LireWord(string fichier, bool avecImages) => LireWordUneFois(fichier, avecImages) ?? LireWordUneFois(fichier, avecImages);
+
+    private static DocumentLu? LireWordUneFois(string fichier, bool avecImages)
     {
         DocumentLu? resultat = null;
         var fil = new Thread(() =>
@@ -320,7 +323,7 @@ internal static partial class Programme
                 }
                 resultat = new DocumentLu(corps, marges, images);
             }
-            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or MissingMemberException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
             {
                 Console.WriteLine($"       (Word : {e.Message})");
             }

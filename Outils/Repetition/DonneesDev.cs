@@ -949,6 +949,23 @@ public static partial class PreparationDonneesDev
         return [.. tables.Select(t => new CasCopie($"reclamations et retours : {t.Table}", t.Table, t.Filtre, t.Lignes))];
     }
 
+    /// <summary>Les editions de reference des modeles de prevention, d'expertise et du juge du registre (editions.md ; lot 5 du plan-30d57fd7, 24/12/2026), et les natures de document
+    /// qu'un code barre d'expertise imprime en clair (VIDIGED_PARAMETRAGE, 3801_CODE_BARRE_MES).</summary>
+    private static CasCopie[] DerniersModelesDemandes()
+    {
+        const string editions = """
+            4432544, 4447353, 4447354, 4447359, 4447360, 4447365, 4447372, 4447374, 4447375, 4447384, 4447385, 4447403, 4447424, 4447431, 4447451,
+            4447452, 4447760, 4448025, 4448027, 4448028, 4448029, 4448030, 4448031, 4448032, 4448033, 4448034, 4448035, 4448036, 4448037, 4448038,
+            4448039, 4448040, 4448041, 4448042, 4448044, 4448045, 4448046, 4448047, 4448048, 4448054, 4448055, 4448057, 4448058, 4448059, 4448060,
+            4448061, 4448065, 4448066, 4448070, 4448076, 4448078, 4448227, 4448345, 4448349
+            """;
+        return
+        [
+            new CasCopie("derniers modeles demandes : VIDIGED_PARAMETRAGE", "VIDIGED_PARAMETRAGE", "VGPRM_TYPE = 'NATURE_DOC'", 500),
+            .. AffairesDesEditions("derniers modeles demandes", editions, 5),
+        ];
+    }
+
     /// <summary>
     /// LES AFFAIRES DES EDITIONS DES PROCESSUS EDIT_EPI, EDIT_INS, EDIT_EP, EDIT_EPRI, EDIT_PC ET ALL_INSCRIPTIONS_LOT2 du banc tests\EditionsCheck
     /// (ModelesHtmlProcessus.cs ; lot 10 du plan-e9308773, 19/12/2026) : la V3 y extrait le XML de donnees de chaque demande d'edition de la serie
@@ -1596,6 +1613,7 @@ public static partial class PreparationDonneesDev
             .. ModelesHtmlProcessusDeReference(),
             .. InscriptionsDeReference(),
             .. CourriersLesPlusUtilises(),
+            .. DerniersModelesDemandes(),
             .. ReclamationsDeReference(),
             .. RadiationsDeReference(),
             .. FacturesDeReference(),
