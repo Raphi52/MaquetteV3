@@ -1442,7 +1442,7 @@ internal static class BancBodacc
     /// <paramref name="tableCible"/>, sur les colonnes communes.</summary>
     internal static async Task CopierLignes(string source, string table, string cible, string tableCible, string filtre)
     {
-        async Task<HashSet<string>> Colonnes(string cn, string t) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE is_computed = 0 AND object_id = OBJECT_ID('{t}')")).Select(l => (string)l[0]!)];
+        async Task<HashSet<string>> Colonnes(string cn, string t) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('{t}') AND is_computed = 0")).Select(l => (string)l[0]!)];   // une colonne calculee (rcs.Dossier.NumeroNonInscrit) ne s'ecrit pas
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
         await CopierSelection(source, cible, tableCible, $"SELECT {string.Join(", ", communes.Select(c => "[" + c + "]"))} FROM {table} WHERE {filtre}");
     }

@@ -68,7 +68,7 @@ internal sealed partial class EcrivainModificationRcs
         public DateTime? Expiration, PremierExercice;
         public List<LigneEtablissement> Etablissements { get; } = [];
         public AssocieUnique? Tupa;
-        public List<(string Fonction, string Nom, string Prenoms)> Occultes { get; } = [];
+        public List<(string Fonction, string Nom, string Prenoms, string Representant)> Occultes { get; } = [];
         public Dictionary<string, Dictionary<string, string>> Jetons { get; } = new(StringComparer.Ordinal);
         public int? NouveauSiege;
         public (string? Activite, DateTime? Debut, string? NomCommercial) Publie;
@@ -174,7 +174,7 @@ internal sealed partial class EcrivainModificationRcs
             var (fonction, nom) = (l[ChampFonction].ToUpperInvariant(), l[ChampNom]);
             if (!nouveaux.Any(n => n.Fonction == fonction && string.Equals(n.Nom, nom, StringComparison.OrdinalIgnoreCase)) && (await DirigeantsAsync(geste, dossier.Id, fonction, nom, ct)).Count == 0)
             { Rouge(EtapeDomicile, ChampOccultes, $"Ligne {l.Rang} : aucun dirigeant « {fonction} » nommé « {nom} » n'est inscrit au dossier ni n'arrive dans cette modification."); continue; }
-            s.Occultes.Add((fonction, nom, l[ChampPrenoms]));
+            s.Occultes.Add((fonction, nom, l[ChampPrenoms], l[ColonneRepresentantOcculte]));
             await AjouterAsync("OCDOM", EtapeDomicile, ChampOccultes);
         }
         return s;
@@ -557,7 +557,8 @@ internal sealed partial class EcrivainModificationRcs
             var nouvelles = new HashSet<int>();
             await using (var r = await geste.LireAsync("SELECT Id FROM rcs.Dirigeant WHERE IdDossier = @d AND IdAction = @a AND ModificationCfe = 'Z'", ct, new SqlParameter("@d", dossier.Id), new SqlParameter("@a", idAction)))
                 while (await r.ReadAsync(ct)) nouvelles.Add(r.GetInt32(0));
-            foreach (var (fonction, nom, prenoms) in s.Occultes)
+            foreach (var o in s.Occultes.Where(o => o.Representant.Length > 0)) texte += await OcculterRepresentantAsync(geste, dossier.Id, idAction, o.Fonction, o.Nom, o.Representant, ct);
+            foreach (var (fonction, nom, prenoms, _) in s.Occultes.Where(o => o.Representant.Length == 0))
                 foreach (var d in (await DirigeantsAsync(geste, dossier.Id, fonction, nom, ct)).Where(d => prenoms.Length == 0 || string.Equals(d.Prenoms, prenoms, StringComparison.OrdinalIgnoreCase)))
                 {
                     await geste.EcrireAsync("""

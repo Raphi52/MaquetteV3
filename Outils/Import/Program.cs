@@ -11,6 +11,8 @@ using RigV3.Import;
 //       par transaction, ecrit par paquets, puis CONTROLE (lignes, sommes des montants, numeros legaux, liens, CHAQUE VALEUR de chaque colonne
 //       reprise, compteurs, lignes et colonnes V2 laissees de cote : docs/reconstruction/modele-v3/regles.md § 14) ; un ecart = le domaine
 //       est annule, l'import refuse. Imprime le suivi, puis le rapport : tables, ecarts, rejets. Journal : imp.Import de la base V3.
+//   RigV3.Import --fichier-postal <chaine de la base MEDIA_POSTE> --v3 <chaine de la base V3> [--exploitation]
+//       remplace le fichier postal du greffe (ref.CommunePostale, ref.VoiePostale : REF-112) par celui de RIG v2, en une transaction ; rien d'autre n'est importe.
 //   --controle-seul   n'ecrit rien : compare la V2 et les lignes deja importees de la V3, liste les ecarts.
 //   --refaire         DEMANDE EXPLICITE : un domaine deja importe dans cette base V3 l'est de nouveau (sans elle : refuse, code 2). Les
 //                     domaines lies se refont ensemble ; un domaine que vise un autre, non demande, est refuse.

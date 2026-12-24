@@ -199,10 +199,12 @@ internal static class BancBanqueDeFrance
         var (v2, v3) = (m.V2G1.Connexion, m.V3G1.Connexion);
         foreach (var (table, filtre) in new[]
         {
+            // Les listes d'abord : poser une personne (jeu.InscritPhysique) ajoute a sa liste le code qui y manque, et la recopie de la liste entiere le doublait.
+            ("PAYS", "1 = 1"), ("TYPE_VOIE", "1 = 1"), ("COMMUNE", "1 = 1"), ("CIVILITE", "1 = 1"), ("CODE_EVE_PRO", "1 = 1"), ("CODE_EVENEMENT_RCS", "1 = 1"),
             ("EDI_BDF", $"EDIBDF_ID_EDIBDF IN ({bdf})"), ("EDI_MOF", $"EDIMOF_ID_EDIMOF IN ({mof})"), ("EDI_BDF_RCS", $"DBDRC_ID_DBDRC IN ({rcs})"),
             ("PROCEDURE_COLLECTIVE", $"PRCLL_ID_PRCLL IN ({pcs})"), ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", inscrits),
-            ("NON_INSCRIT", $"NINSC_ID_NINSC IN ({nonInscrits})"), ("ETABLISSEMENT", etablissements), ("PAYS", "1 = 1"), ("TYPE_VOIE", "1 = 1"), ("COMMUNE", "1 = 1"), ("CIVILITE", "1 = 1"),
-            ("CODE_EVE_PRO", "1 = 1"), ("CODE_EVENEMENT_RCS", "1 = 1"), ("ACTION_RCS", $"ACTRC_ID_ACTRC IN ({actions})"), ("INSCRIPTION_RCS", $"INSRC_ID_INSRC IN ({inscriptions})"),
+            ("NON_INSCRIT", $"NINSC_ID_NINSC IN ({nonInscrits})"), ("ETABLISSEMENT", etablissements),
+            ("ACTION_RCS", $"ACTRC_ID_ACTRC IN ({actions})"), ("INSCRIPTION_RCS", $"INSRC_ID_INSRC IN ({inscriptions})"),
         })
             await CopierAsync(source, v2, v3, table, filtre);
         await B.CopierStructure(source, "dbo.ADRESSE_BASE", v2, "dbo.ADRESSE_BASE");

@@ -98,6 +98,38 @@ internal static partial class BancJudiciaire
         if (seul is null or "annonces") await AnnoncesLegalesAsync(b, racine, sourcesV2, exiger);
         if (seul is null or "interdits") await InterditsAsync(b, racine, sourcesV2, exiger);
         if (seul is null or "acceptation") await AcceptationAsync(b, exiger);
+        await TransportAsync(b, exiger);
+    }
+
+    /// <summary>LA PORTE D'ENVOI : le connecteur commun (TransportFichiers.cs, lot 14) confie a un dossier local, doublure du partenaire, chaque fichier que les
+    /// sections ont construit, une seule fois, puis son accuse le note envoye. Eteint, rien ne bouge. Le FNIG n'y passe pas : c'est un service web.</summary>
+    private static async Task TransportAsync(Banc b, Action<bool, string> exiger)
+    {
+        const string construits = "SELECT CodeEdi e, Nom n, Contenu c FROM edi.FichierSortant WHERE Etat = 1 AND Nom IS NOT NULL AND Contenu IS NOT NULL ORDER BY Id";
+        var attendus = await Lire(b.Commune, construits);
+        if (attendus.Count == 0) return;
+        var (racine, accuses) = (Path.Combine(b.Dossier, "transport"), Path.Combine(b.Dossier, "transport-accuses"));
+        Directory.CreateDirectory(accuses);
+        var cles = new List<(string, string?)> { (ReglagesTransport.CleAccuses, accuses), (ReglagesTransport.CleMiseEnService, "2020-01-01") };
+        foreach (var edi in attendus.Select(f => (string)f["e"]!).Distinct())
+        {
+            Directory.CreateDirectory(Path.Combine(racine, edi));
+            cles.Add(($"{ReglagesTransport.CleDepots}:{edi}", Path.Combine(racine, edi)));
+        }
+        var eteint = ReglagesTransport.Depuis(Configuration([.. cles]));
+        exiger(!eteint.Actif && !await TransportFichiers.ADeposerAsync(b.Commune, eteint, default), "transport : éteint par défaut, même avec ses dossiers réglés");
+        var reglages = ReglagesTransport.Depuis(Configuration([.. cles, (ReglagesTransport.CleActif, "1")]));
+        var (deposes, erreurs) = await TransportFichiers.DeposerAsync(b.Commune, reglages, () => DateTime.Now, default);
+        var justes = attendus.Count(f => Path.Combine(racine, (string)f["e"]!, (string)f["n"]!) is var chemin && File.Exists(chemin) && File.ReadAllBytes(chemin).AsSpan().SequenceEqual((byte[])f["c"]!));
+        exiger(deposes.Count == attendus.Count && justes == attendus.Count && erreurs.Count == 0,
+            $"transport : {justes}/{attendus.Count} fichiers remis à la doublure locale, octets intacts ({string.Join(", ", attendus.GroupBy(f => f["e"]).Select(g => $"{g.Count()} {g.Key}"))}){(erreurs.Count == 0 ? "" : " ; " + erreurs[0])}");
+        foreach (var f in Directory.GetFiles(racine, "*", SearchOption.AllDirectories)) File.Delete(f);
+        var (encore, _) = await TransportFichiers.DeposerAsync(b.Commune, reglages, () => DateTime.Now, default);
+        exiger(encore.Count == 0, $"transport : un second passage ne remet rien ({encore.Count})");
+        await File.WriteAllTextAsync(Path.Combine(accuses, "a.txt"), $"NomFichier={attendus[0]["n"]};CodeEdi={attendus[0]["e"]};Infos=IDF;Id=IDT;Resultat=1");
+        var refus = await TransportFichiers.LireAccusesAsync(b.Commune, reglages, () => DateTime.Now, default);
+        var etat = (await Lire(b.Commune, "SELECT Etat e FROM edi.FichierSortant WHERE Nom = @n AND CodeEdi = @e", ("@n", attendus[0]["n"]), ("@e", attendus[0]["e"])))[0]["e"];
+        exiger(refus.Count == 0 && etat is 3, $"transport : l'accusé du partenaire passe le fichier à « envoyé » (état {etat}{(refus.Count == 0 ? "" : ", " + refus[0])})");
     }
 
     /// <summary>La numerotation, l'agent de l'EDI et le catalogue ; les cles etrangeres du modele neuf ne gardent pas ce jeu partiel.</summary>

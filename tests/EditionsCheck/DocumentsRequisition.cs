@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Xml;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
@@ -18,7 +19,7 @@ internal static partial class Programme
     /// documents d'apres (dont « Evaluation Only. Created with Aspose.Words », 4452613) ne sont pas ceux des greffes et ne se tirent pas.</summary>
     private static readonly Dictionary<string, DateTime> ModelesRequisition = new()
     {
-        ["ACNF_1_IMP"] = new(2026, 12, 15), ["EFORMA1_3_IMP"] = new(2026, 11, 10), ["LDAS_1_IMP"] = new(2026, 12, 15), ["CDAS_1_IMP"] = new(2026, 11, 10), ["7CNO_2_IMP"] = new(2026, 11, 10), ["7CNO_3_IMP"] = new(2026, 11, 10),
+        ["ACNF_1_IMP"] = new(2026, 12, 15), ["EFORMA1_3_IMP"] = new(2026, 11, 10), ["LDAS_1_IMP"] = new(2026, 12, 15), ["CDAS_1_IMP"] = new(2026, 11, 10), ["DASL_1_IMP"] = new(2026, 11, 10), ["7CNO_2_IMP"] = new(2026, 11, 10), ["7CNO_3_IMP"] = new(2026, 11, 10),
     };
 
     /// <summary>Les modeles sous les 90 % : ce que la V3 tient deja et ne doit pas perdre, et l'ecart qui reste (editions.md les dit « partiel »).</summary>
@@ -60,6 +61,32 @@ internal static partial class Programme
             if (Partiels.TryGetValue(par.Key, out var partiel) && Argument("--requisitions=") is null)
                 Exiger(identiques >= partiel.Identiques, $"{par.Key}, repris en partie : {identiques}/{par.Count()} éditions identiques, {partiel.Identiques} attendues ({partiel.Ecart})");
             else Exiger(identiques >= par.Count() * 0.9, $"{par.Key} : {identiques}/{par.Count()} éditions tirées au sort identiques à RIG v2");
+        }
+    }
+
+    /// <summary>Les bordereaux de depot d'une societe au siege etranger (4427185 et 4427186, dossier 162772) : RIG v2 y imprime son etablissement en France
+    /// (DossierRCS.EtablissementReferent), pas son siege. La copie de dev n'a pas ses etablissements : une base jetable les porte.</summary>
+    private static async Task BordereauSiegeEtrangerAsync(SqlConnection v3, SqlConnection v2)
+    {
+        Console.WriteLine();
+        Console.WriteLine($"=== {BordereauNumerisation.Maquette} : le bordereau d'une société au siège étranger");
+        await using var jetable = await BaseJetable.CreerAsync("BordereauEtranger");
+        await using var cn = new SqlConnection(jetable.Connexion);
+        await cn.OpenAsync();
+        await RemplirRequisitionsAsync(v3, v2, cn, "4427185, 4427186");
+        // La personne vient de l'inscrit (rcs.InscritMoral) ; la fiche d'identite ne sert qu'a dire que ce n'est pas une personne physique.
+        await SqlAsync(cn, "CREATE TABLE rcs.Identite (Id int NULL, Patronyme nvarchar(255) NULL, Prenom nvarchar(255) NULL)");
+        await RecopierAsync(v2, "SELECT TOP (0) * FROM dbo.DEMAT_DCA", cn, "v2.DEMAT_DCA");
+        using var word = new LecteurWord();
+        foreach (var (id, type) in new[] { (4427185, "DEPOT-ACTE"), (4427186, "DEPOT-MAND") })
+        {
+            var demande = (int)(await ScalaireAsync(v2, $"SELECT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED = {id}"))!;
+            var numero = (string)(await ScalaireAsync(v2, $"SELECT CONVERT(varchar(64), DMNED_NUM_DOCUMENT_EDITION) FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED = {id}"))!;
+            var texte = string.Join('\n', word.Lire((await DocumentV2Async(v2, numero))!, ".doc") ?? []);
+            var champs = (await BordereauNumerisation.BordereauxAsync(cn, demande, type, CancellationToken.None))?[0].Champs;
+            static string Net(string? s) => Regex.Replace(s ?? "", @"\s+", " ").Trim();
+            foreach (var c in new[] { "Adresse", "DenominationPersonne", "FormeJuridique" })
+                Exiger(Net(champs?.GetValueOrDefault(c)) is { Length: > 0 } v && Net(texte).Contains(v, StringComparison.Ordinal), $"{BordereauNumerisation.Maquette} {id} ({type}) : {c} « {Net(champs?.GetValueOrDefault(c))} » est dans le document de RIG v2");
         }
     }
 
@@ -161,6 +188,7 @@ internal static partial class Programme
             ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})"),
             ("ACTION_RCS", $"ACTRC_ID_DSRCS IN ({dossiers})"), ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depots})"), ("ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})"),
             ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN (SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
+            ("EXERCICE", $"EXRCC_ID_EXRCC IN (SELECT DPTRC_ID_EXRCC FROM dbo.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN ({depots}))"),
             ("INSCRIPTION_RCS", $"INSRC_ID_INSRC IN (SELECT ACTRC_ID_INSRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
         })
         {
