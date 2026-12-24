@@ -395,6 +395,7 @@ Serveur/Socle/EcransMain/PiecesRequi.cs	PASSAGE_CFE	1	2383d6a9
 Serveur/Socle/EcransMain/PiecesRequi.cs	TYPE_DECISION	1	2383d6a9	
 Serveur/Socle/EcransMain/PiecesRequi.cs	TYPE_LIASSE_CFE	1	2383d6a9	
 Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	DEBITEUR_END	1	2383d6a9	
+Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	PROCEDURE_COLLECTIVE	1	plan-9ec7f16d	nom de la procedure, cherche comme dans RIG v2
 Serveur/Socle/EcransMain/RechercheEntreprisesRequi.cs	RADIATION_TOTALE	1	2383d6a9	
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	ARRIVEE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	BRIS_NOTIF	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
