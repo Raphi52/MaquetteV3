@@ -176,7 +176,7 @@ public static class OutilsJarvitelEcrans
                      + ". Les lignes : ecran-chercher (« base » si l'écran a un lecteur, sinon ses exemples, « demonstration »).";
         return new EcranGenereJarvitel(
             d.Code, d.Titre, d.Forme.ToString(), d.Sujet, d.Groupes, [.. d.Etats.Select(e => new EtatEcranGenereJarvitel(e.Code, e.Libelle))],
-            d.Criteres, [.. d.Colonnes.Select(c => Champ(c, c.Libelle))], [.. d.Parametres.Select(c => Champ(c, c.Libelle))],
+            d.Criteres, [.. d.Colonnes.Select(c => Champ(c, c.Libelle))], [.. d.Parametres.Select(c => Champ(c, c.Libelle)), .. d.SaisiesDeLigne.Select(c => Champ(c, GesteEcran.Cle(c.Libelle, "<id de la ligne>")))],
             [.. d.Parties.Select(Partie)], [.. d.Resultat.Select(Partie)],
             [.. gestes.Select(g => new GesteEcranGenereJarvitel(g.Libelle, g.Type.ToString(), g.Nom, Vise(g.Cible), g.Etats, g.Question, g.ParLot))],
             resume);
@@ -430,7 +430,7 @@ public static class OutilsJarvitelEcrans
     {
         if (valeurs is not { Count: > 0 }) return new(StringComparer.Ordinal);
         var cles = Cles(d);
-        var inconnues = valeurs.Keys.Where(k => !cles.Contains(k)).ToArray();
+        var inconnues = valeurs.Keys.Where(k => !cles.Contains(k) && !d.SaisiesDeLigne.Any(c => k.StartsWith(GesteEcran.Cle(c.Libelle, ""), StringComparison.Ordinal))).ToArray();
         if (inconnues.Length > 0)
             throw new ArgumentException($"{d.Titre} : clé(s) inconnue(s) {Liste(inconnues)} — les clés sont les « cle » des champs d'ecran-decrire "
                                         + $"(« Section › Libellé » pour un champ de partie, le libellé pour une colonne ou un paramètre).");

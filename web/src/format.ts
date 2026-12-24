@@ -44,3 +44,9 @@ export function euros(centimesEntiers: number): string {
 export function normaliser(texte: string): string {
   return texte.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 }
+
+/** Le jour d'aujourd'hui, aaaa-mm-jj, a l'heure du poste. */
+export function aujourdhui(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}

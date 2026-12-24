@@ -157,6 +157,7 @@ export const ICONE_OPERATION: Readonly<Record<string, NomIcone>> = {
   'DCA': 'histogramme',
   'DBE': 'organigramme',
   'DAS': 'feuilles',
+  'Registres et parutions': 'livre-ouvert',
   'Surveillances': 'oeil',
   'Affaires': 'balance',
   'Audiences': 'calendrier',
