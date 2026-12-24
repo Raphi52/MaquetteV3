@@ -553,11 +553,15 @@ export type ResultatsParGroupe = readonly { groupe: string; resultat: ResultatGe
 /** La cle d'une ligne pour ses erreurs : son groupe et son id (deux registres peuvent porter le meme id). */
 export const cleLigne = (l: { groupe: string; id?: string | null | undefined }) => `${l.groupe}\u0000${l.id ?? ''}`
 
-/** Les lignes qu'un refus met en rouge (ResultatGesteVue.erreurs avec un id), par cleLigne. */
+/** Les lignes qu'un refus met en rouge (ResultatGesteVue.erreurs avec un id), par cleLigne. Plusieurs erreurs sur une ligne se lisent toutes, comme sur
+ *  un champ (erreursDeChamps) : la derniere effacait les autres, « 8 points a completer » pour 4 visibles (« Integrer des creances », 24/12/2026). */
 export function erreursDeLignes(resultats: ResultatsParGroupe): Erreurs {
   const erreurs: Record<string, string> = {}
   for (const { groupe, resultat } of resultats)
-    for (const e of resultat.erreurs ?? []) if (e.id) erreurs[cleLigne({ groupe, id: e.id })] = e.message
+    for (const e of resultat.erreurs ?? []) if (e.id) {
+      const cle = cleLigne({ groupe, id: e.id })
+      erreurs[cle] = erreurs[cle] ? `${erreurs[cle]} ${e.message}` : e.message
+    }
   return erreurs
 }
 

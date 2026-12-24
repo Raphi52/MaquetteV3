@@ -378,7 +378,7 @@
   &[data-flux] { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 10px 22px; }
   &[data-flux] > :not([data-colonne], .rig-criteres__actions, .rig-kicker) { flex: 0 0 auto; }
   &[data-flux] [data-colonne] { padding-bottom: 4px; }
-  & .rig-criteres__bloc[data-colonne] > .rig-saisie-champ { width: 215px; }
+  & .rig-criteres__bloc[data-colonne] > .rig-saisie-champ { width: 215px; min-width: 0; }
 
   /* Une valeur : un mot, son point de couleur, son compte a droite. Posee, elle est pleine, comme son jeton. */
   & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule) {
@@ -405,9 +405,11 @@
   & :is(.rig-filtre-valeur[aria-pressed="true"], [data-valeurs] > .rig-bascule--actif)[data-compte]::after { color: inherit; opacity: .8; }
   & :is(.rig-filtre-valeur[aria-pressed="true"], [data-valeurs] > .rig-bascule--actif)::before { box-shadow: 0 0 0 2px var(--rig-surface); }
 
-  /* Un filtre qui s'ecrit : son nom et sa saisie sur la meme ligne, soulignes ; rempli, le trait prend l'accent. */
+  /* Un filtre qui s'ecrit : son nom et sa saisie sur la meme ligne, soulignes ; rempli, le trait prend l'accent. Il s'elargit a son nom quand 270 px ne
+     suffisent pas. fix-ok: « Date de l'acte introductif (pour les contestations) », le libelle de RIG v2, fait 258 px : sa date debordait sur la colonne
+     voisine et, en erreur, passait a la ligne, le message rouge ecrit sur le champ du dessous (reception du lot 37 du plan-9ec7f16d, 24/12/2026). */
   & .rig-saisie-champ:not([data-colonne]) {
-    display: flex; flex-direction: row; align-items: center; gap: 9px; width: 270px; min-width: 0; height: 25px; box-sizing: border-box;
+    display: flex; flex-direction: row; align-items: center; gap: 9px; width: max-content; min-width: 270px; max-width: 420px; height: 25px; box-sizing: border-box;
     margin: 0; border-bottom: 1px solid var(--rig-bord); white-space: nowrap;
   }
   & .rig-saisie-champ:not([data-colonne]):hover { border-color: var(--rig-texte-3); }
@@ -432,7 +434,8 @@
     grid-row: span 2; flex-wrap: wrap; align-content: flex-start; row-gap: 0; height: calc(var(--rig-rangee) * 2 - 2px);
     &, &:hover, &:is(:focus-within, :has(> input:not([data-vide], [type="number"]))) { border-color: transparent; box-shadow: none; }
     & > .rig-saisie-champ__erreur {
-      flex: 1 0 100%; box-sizing: border-box; margin: 0; padding: 1px 0 0; border-top: 1px solid var(--rig-erreur); font-size: 11.5px; line-height: 12.5px;
+      flex: 0 0 auto; width: 0; min-width: 100%; /* toute la ligne, sans elargir le champ a la longueur du message */
+      box-sizing: border-box; margin: 0; padding: 1px 0 0; border-top: 1px solid var(--rig-erreur); font-size: 11.5px; line-height: 12.5px;
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
     }
   }
@@ -440,7 +443,7 @@
   /* Une zone de texte ou un tableau a remplir prend plusieurs rangees (data-haut). */
   & .rig-saisie-champ[data-haut]:not([data-colonne]) { grid-row: span var(--rig-haut); height: calc(var(--rig-rangee) * var(--rig-haut) - 2px); align-items: flex-start; }
   & [data-haut="2"] { --rig-haut: 2; }
-  & .rig-saisie-champ[data-haut="4"]:not([data-colonne]) { --rig-haut: 4; width: 470px; overflow: auto; }
+  & .rig-saisie-champ[data-haut="4"]:not([data-colonne]) { --rig-haut: 4; width: 470px; max-width: none; overflow: auto; }
   & [data-haut] > .rig-saisie-champ__libelle { line-height: 24px; }
   & .rig-saisie-champ[data-haut]:not([data-colonne]) textarea.rig-saisie-champ__saisie { height: 100%; resize: none; line-height: 23px; }
   & .rig-bouton { height: 24px; padding: 0 10px; font-size: 12px; line-height: 1; }
