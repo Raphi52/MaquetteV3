@@ -2,8 +2,8 @@
 
 Lot 18 du plan-ed72ac5b, 22/12/2026. Migration `RCS-005`, import `Serveur/Import/ReglesRegistre.cs`.
 
-**Le lot n'est pas fini.** Le dossier, tout ce qu'un passage au registre porte, et les établissements (§ 8, lot 27) sont au nouveau modèle. Les sûretés, les
-demandes de casier et les passages au CFE n'y sont pas encore. Le détail est au § 7.
+**Il reste les sûretés** (lot 28). Le dossier et tout ce qu'un passage au registre porte sont au nouveau modèle, comme les établissements (§ 8), les demandes de casier
+(§ 9), les passages au centre de formalités, les notes et les registres scellés (§ 10), livrés par le lot 27. Le détail de ce qui reste est au § 7.
 
 ## 1. Ce qui change, en clair
 
@@ -160,11 +160,11 @@ D'après `modele-cible.tsv` :
 | Sujet | Tables V2 | Lectures |
 |---|---|---:|
 | Sûretés | `INSCRIPTION`, `DEBITEUR_END`, `CREANCIER`, `ACTEUR_INSCRIPTION`, `DOMICILE_ELU`, `EMETTRICE`, `BIEN_CONCERNE`, `TYPE_CATEGORIE_BIEN`, `PARTS_NANTIES`, `WARRANT`, `ACTE_ENDETTEMENT`, `FORMALITE_ENDETTEMENT`, `MENTION_MARGINALE`, `RADIATION_TOTALE`, `COMMANDE_ETAT_ENDETTEMENT`, `INSCRIPTION_PARAMETRE`, `TYPE_INSCRIPTION`, `TYPE_MMA`, `CODE_ACTE_END`, `COMPATIBILITE_TYPEINS_ACTEEND` | 47 |
-| Passages au CFE, notes, petites listes | `PASSAGE_CFE`, `INFO_CFE`, `NOTE_ACTION_RCS`, `NOTE_DOSSIER_RCS`, `ZONE_NOTE`, `PROCEDURE_JUGE_RCS`, `ABREGE_PIECE_DEFAUT`, `REGISTRE_AUTHENTIQUE` | 25 |
 
 Les sûretés ne dépendent de rien d'autre et peuvent partir tout de suite.
 
-**Dans aucun lot** : `CONTRAT_APPUI` (8 lignes, `rcs.ContratAppui` dans `modele-cible.tsv`). La fiche « Informations du dossier » le lit encore dans `v2`.
+**Dans aucun lot** : `CONTRAT_APPUI` (8 lignes, `rcs.ContratAppui` dans `modele-cible.tsv`), que la fiche « Informations du dossier » lit encore dans `v2` ; `PASSAGE_CFE_COR` (5 454 lignes,
+`rcs.CorrectionCfe`), les corrections de liasse que RIG v2 a renvoyées : aucun écran de la V3 ne les lit.
 
 Hors du lot 18, le domaine « dossiers RCS » garde aussi le guichet (lot 19). Les inscrits, dirigeants, bénéficiaires et non-inscrits sont finis (lot 26).
 
@@ -282,3 +282,35 @@ même personne : l'ancien état civil reste lisible.
 
 **À connaître.** Un évènement de procédure dont la demande de casier a servi à déclarer un interdit de gérer ne se supprime pas : l'écran le dit en rouge. La base de RIG v2 le refusait déjà, par
 une clé.
+
+## 10. Les passages au centre de formalités, les notes et les registres scellés
+
+Lot 27 du plan-ed72ac5b, 24/12/2026. Migration `RCS-012`, import `Serveur/Import/ReglesPassages.cs`.
+
+| Table | Une ligne = | Remplace | Lignes dans RIG_DEV |
+|---|---|---|---:|
+| `rcs.PassageCfe` | une liasse reçue, avec son signataire et l'adresse où lui répondre | `PASSAGE_CFE`, `INFO_CFE` | 523 103 |
+| `rcs.Note` | une note du greffe sur un dossier, une action **ou** une inscription de sûretés | `NOTE_DOSSIER_RCS`, `NOTE_ACTION_RCS`, `ZONE_NOTE` | 230 549 |
+| `rcs.RegistreAuthentique` | un registre chronologique scellé | `REGISTRE_AUTHENTIQUE` | 3 194 |
+| `rcs.PieceParDefaut` | une pièce déposée d'office avec un événement | `ABREGE_PIECE_DEFAUT` | 254 |
+| `rcs.SaisineJuge` | une saisine du juge commis à la surveillance du registre | `PROCEDURE_JUGE_RCS` | 42 |
+
+Une action et une inscription visaient déjà leur passage et leur registre par leur numéro de RIG v2, qui ne change pas : ce sont maintenant des clés, que la base vérifie.
+`ETAT_JUGE_RCS` est une liste fermée (`ListeDeCodes.Fermees`, un CHECK).
+
+### Ce que la mesure de RIG_DEV entier a décidé
+
+| Mesuré (lecture seule, 24/12/2026) | Décidé |
+|---|---|
+| 251 906 passages n'ont pas de signataire ; 7 762 signataires n'ont pas de passage | Le signataire est facultatif ; les seconds restent en archive : leur liasse n'existe plus |
+| L'état d'un passage vaut « 0 » partout ; un registre a toujours le même type et le même état | Non repris |
+| La qualité du signataire est écrite en toutes lettres, et redite par quatre cases | Le texte seul ; 165 lignes n'ont que la case, qu'aucun écran ne lit |
+| 2 pièces par défaut sur 254 visent un événement que la liste n'a pas | Écartées : RIG v2 ne les propose jamais |
+| 230 549 notes, toutes rattachées | Une note a un seul objet au plus, la base le garantit |
+
+### À connaître
+
+- **Un registre scellé garde ses formalités.** La purge des demandes abandonnées retire l'édition d'un registre, plus le registre lui-même s'il a certifié une formalité. RIG v2 l'effaçait : ses
+  formalités auraient été à certifier une seconde fois.
+- **La copie de développement** suit maintenant le registre de chaque inscription (`Outils/Repetition/DonneesDev.cs`) : elle n'en avait que 200 sur les 1 081 que ses inscriptions citent.
+- **Le centre de formalités et le type de liasse** restent des codes en texte jusqu'au lot 24 ; l'inscription de sûretés d'une note, un numéro jusqu'au lot 28.

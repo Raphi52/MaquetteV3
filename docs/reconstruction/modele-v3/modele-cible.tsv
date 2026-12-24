@@ -1,6 +1,6 @@
 TableV2	Sort	TablesV3	Lot	Motif
 ABREGE_PIECE	codes	rcs.TypeActe	18	Liste de 743 codes, portée par 1 925 583 lignes (ACTE_DEPOSE, ACTE_DEPOSE_HISTO, COMPATIBILITE_FJUR_PIECE, JUSTIFICATIF_RCS) ; 11 lecteurs ; forme unique (§ 2.3). Nomenclature des pièces : garde ses équivalences (Infogreffe, INPI) dans edi.EquivalenceCode. [52 col., 3 vides, 42 sans lecteur]
-ABREGE_PIECE_DEFAUT	reprise	rcs.PieceParDefaut	18	Une ligne = une pièce proposée d'office pour un écran et une forme juridique ; un lecteur. [15 col., 2 vides, 9 sans lecteur]
+ABREGE_PIECE_DEFAUT	reprise	rcs.PieceParDefaut	18	Une ligne = une pièce déposée d'office avec un événement du registre, pour toutes les formes juridiques ou une famille ; un lecteur. [15 col., 2 vides, 9 sans lecteur]
 ACCRE_SITUATION_DEMANDEUR	archive	-	17	Aide à la création d'entreprise des anciennes liasses CFE (91 lignes), aucun lecteur. [5 col., 1 vides, 4 sans lecteur]
 ACTEUR_INSCRIPTION	fusion	rcs.PartieSurete;rcs.Identite	18	Autre acteur d'une sûreté (tiers constituant), même forme. [15 col., 5 vides]
 ACTEUR_SUPP	archive	-	20	Trace de 3 remplacements d'acteurs, avec la requête V2 qui les a faits. [9 col., 2 vides, 7 sans lecteur]
@@ -653,7 +653,7 @@ PARTENAIRE	archive	-	16	240 partenaires d'un ancien échange : aucun des codes p
 PARTICIPANT	découpage	pcol.ParticipantMesure;rcs.Personne;rcs.Identite	22	Une ligne = un expert ou sachant désigné dans une mesure ; 526 viennent de la liste des experts. [24 col., 8 vides, 7 sans lecteur]
 PARTIE	découpage	pcol.Partie;pcol.Representation;rcs.Personne;rcs.Identite;rcs.Adresse	21	1 047 801 parties pour 443 572 couples nom-SIREN-adresse distincts : la personne et son nom sortent, la place au procès reste. Les deux avocats (postulant, plaidant) passent dans Representation. [62 col., 15 vides, 4 sans lecteur]
 PARTS_NANTIES	reprise	rcs.PartsNanties	18	Une ligne = un lot de parts nanties d'un bien. [13 col., 1 vides]
-PASSAGE_CFE	fusion	rcs.PassageCfe;doc.Document	18	Une ligne = une liasse reçue ; réunie avec INFO_CFE (271 197 pour 271 197). Ses trois fichiers vont dans doc. [29 col., 9 sans lecteur]
+PASSAGE_CFE	fusion	rcs.PassageCfe;doc.Document	18	Une ligne = une liasse reçue ; réunie avec INFO_CFE (271 197 pour 271 197). Le numéro de ses trois fichiers dans la GED reste sur la ligne jusqu'à doc.Document (lot 9). [29 col., 9 sans lecteur]
 PASSAGE_CFE_COR	reprise	rcs.CorrectionCfe	18	Une ligne = une correction renvoyée d'une liasse (5 454). [10 col., 10 sans lecteur]
 PASSAGE_CFE_GED_ANNEXES	fusion	doc.Piece;doc.Document	9	Annexe d'un passage CFE, avec ACTION_RCS_GED_ANNEXES. [16 col., 2 vides, 8 sans lecteur]
 PAYEUR	découpage	fac.Payeur;rcs.Identite;rcs.Adresse	23	Une ligne = celui qui paie pour un client ; nom et adresse à leur place. [13 col.]

@@ -599,8 +599,10 @@ erDiagram
     }
     PassageCfe {
         int Id PK
-        nvarchar NumeroLiaison UK
-        date DateCfe UK
+        nvarchar NumeroLiaison
+        date DateCfe
+        int IdAdresseSignataire FK
+        int IdAdresseCorrespondance FK
     }
     CorrectionCfe {
         int Id PK
@@ -610,13 +612,13 @@ erDiagram
     }
     RegistreAuthentique {
         int Id PK
-        nvarchar TypeRegistre UK
         nvarchar Numero UK
+        int IdCompte FK
     }
     SaisineJuge {
         int Id PK
-        int IdAction FK, UK
-        int Ordre UK
+        int IdAction FK
+        int Ordre
     }
     MiseEnDemeure {
         int Id PK
@@ -630,14 +632,14 @@ erDiagram
 | `rcs.InscriptionRegistre` | une inscription numérotée au registre | `NumeroChrono`, `DateFormalite` | IdRegistreAuthentique → `rcs.RegistreAuthentique`? | TypeInscriptionRegistre | DateFormalite, DateEffet |
 | `rcs.EvenementRegistre` | un événement codé d'une action (création, modification, radiation…) | `IdAction`, `Ordre` | IdAction → `rcs.Action`, IdActeDepose → `rcs.ActeDepose`? | TypeEvenementRegistre | DateEffet |
 | `rcs.Mention` | une mention portée au dossier, avec son texte | `IdDossier`, `Ordre` | IdDossier → `rcs.Dossier`, IdAction → `rcs.Action`? | TypeMention ; EstDiffusable | DateMention, DateJugement ; DureeInterdiction |
-| `rcs.Note` | une note du greffe sur un dossier, une action ou une sûreté (une seule des trois) | `IdV2`, `TableV2` | IdDossier → `rcs.Dossier`?, IdAction → `rcs.Action`?, IdSurete → `rcs.Surete`? | EstDiffusable ; Origine | EcriteLe |
+| `rcs.Note` | une note du greffe sur un dossier, une action ou une sûreté (une seule des trois) | `IdV2`, `TableV2` | IdDossier → `rcs.Dossier`?, IdAction → `rcs.Action`?, IdInscription → `rcs.Surete`? (lot 28) | EstDiffusable, EstDiffusablePremierExtrait ; Origine | EcriteLe |
 | `rcs.Depot` | un dépôt numéroté au registre | `NumeroDepot`, `DateDepot` | IdExercice → `rcs.Exercice`?, IdDepotDemat → `edi.DepotDemat`?, IdBordereauMandataire → `doc.Document`? | CategorieDepot ; EstConfidentiel, EstGratuit, EstSimplifie, DispenseAnnexe | DateDepot |
 | `rcs.ActeDepose` | une pièce d'un dépôt | `IdDepot`, `Ordre` | IdDepot → `rcs.Depot`, IdDocument → `doc.Document`? | TypeActe, FormePiece, NatureActe ; EstCommandable ; état de saisie du bilan | DateActe |
 | `rcs.Exercice` | un exercice social, sa date de clôture et ses chiffres clés | `IdDossier`, `DateCloture` | IdDossier → `rcs.Dossier`, IdDiligence → `rcs.Diligence`? | TypeExercice ; EtatRelance1, EtatRelance2 (les deux chiffres de l'état V2) ; EstDepose | DateCloture, DateLimiteAssemblee, DateLimiteDepot, DateRelance ; montants decimal(19,4) |
-| `rcs.PassageCfe` | une liasse de formalité reçue d'un centre de formalités, avec son signataire | `NumeroLiaison`, `DateCfe` | IdAdresseSignataire → `rcs.Adresse`?, IdAdresseCorrespondance → `rcs.Adresse`?, IdLiasse → `doc.Document`?, IdPieces → `doc.Document`? | CentreFormalites, TypeLiasse, Etat ; qualité du signataire | DateCfe, DateSignature |
+| `rcs.PassageCfe` | une liasse de formalité reçue d'un centre de formalités, avec son signataire | — (deux passages sont sans numéro de liaison, seize sans date) | IdAdresseSignataire → `rcs.Adresse`?, IdAdresseCorrespondance → `rcs.Adresse`? ; ses trois fichiers par leur numéro de GED, jusqu'à `doc.Document` (lot 9) | CentreFormalites, TypeLiasse (lot 24) ; QualiteSignataire en texte | DateCfe, DateSignature, ModifieLe |
 | `rcs.CorrectionCfe` | une correction renvoyée d'une liasse | `IdPassageCfe`, `Ordre` | IdPassageCfe → `rcs.PassageCfe`, IdLiasseEnvoyee → `edi.LiasseEnvoyee`? | TypeLiasse, EtatEnvoi | DateCfe, EnvoyeeLe |
-| `rcs.RegistreAuthentique` | un registre scellé : bornes de numéros et de dates, certificat | `TypeRegistre`, `Numero` | IdCompte → `soc.Compte`? | Etat borné | DateCertificat, DateMin, DateMax |
-| `rcs.SaisineJuge` | une saisine du juge commis à la surveillance du registre | `IdAction`, `Ordre` | IdAction → `rcs.Action` | Etat, TypeDecision, SensDecision | DateSaisine, DateDecision |
+| `rcs.RegistreAuthentique` | un registre scellé : bornes de numéros et de dates, certificat | `Numero` | IdCompte → `soc.Compte`? | — (un seul type et un seul état dans RIG_DEV) | CertifieLe, Du, Au |
+| `rcs.SaisineJuge` | une saisine du juge commis à la surveillance du registre | — | IdAction → `rcs.Action` | Etat borné ; TypeDecision, SensDecision (lot 21) | DateJuge, DateParquet, DateDecision |
 | `rcs.MiseEnDemeure` | une mise en demeure reliée à une instance | `IdInstance` | IdInstance → `pcol.Instance` | TypeEvenementRegistre, CentreFormalites | — |
 
 **Réunions et découpages** (fichiers : annexe B)
@@ -650,7 +652,7 @@ erDiagram
 | `rcs.Depot` | `DEPOT_RCS` | Table saine (une ligne = un dépôt numéroté), 30 lecteurs ; ses états d'envoi et ses références de fichier vont à leur place. | 30 |
 | `rcs.ActeDepose` | `ACTE_DEPOSE` | Un acte porte ici aussi son fichier (12 colonnes) et ses envois à Infogreffe et à l'INPI (10 colonnes) : trois choses, trois tables. | 23 |
 | `rcs.Exercice` | `EXERCICE`, `CHIFFRES_SEUILS` | Une ligne = un exercice social. Réunie avec ses chiffres. | 28 |
-| `rcs.PassageCfe` | `PASSAGE_CFE`, `INFO_CFE` | Une ligne = une liasse reçue ; réunie avec INFO_CFE (271 197 pour 271 197). Ses trois fichiers vont dans doc. | 8 |
+| `rcs.PassageCfe` | `PASSAGE_CFE`, `INFO_CFE` | Une ligne = une liasse reçue ; réunie avec INFO_CFE (271 197 pour 271 197). Le numéro de ses trois fichiers dans la GED, jusqu'à doc (lot 9). | 8 |
 
 ### 4.4 Dossiers RCS : diligences, casier, paraphes
 
@@ -723,9 +725,10 @@ erDiagram
     }
     PieceParDefaut {
         int Id PK
-        nvarchar Fonction UK
-        nvarchar FormeJuridique UK
-        nvarchar TypeActe UK
+        nvarchar TypeEvenement FK
+        nvarchar TypeActe FK
+        nvarchar FamilleForme
+        nvarchar CodeProcessus
     }
     Paraphe {
         int Id PK
@@ -745,7 +748,7 @@ erDiagram
 | `rcs.DiligenceExclue` | un dossier ou un exercice écarté des relances | `IdDossier`, `IdExercice` | IdDossier → `rcs.Dossier`, IdExercice → `rcs.Exercice`?, IdCompte → `soc.Compte`? | — | ExclueLe |
 | `rcs.ReglageDiligence` | un réglage d'une nature, d'un groupe ou d'une gestion de diligences | `Niveau`, `Code`, `Nom` | — | Niveau : Gestion, Groupe, Nature ; NatureDiligence, GroupeDiligence, GestionDiligence | — |
 | `rcs.IndicateurNatureDiligence` | un compteur affiché pour une nature de diligence | `NatureDiligence`, `Nom` | — | NatureDiligence | — |
-| `rcs.PieceParDefaut` | une pièce proposée d'office par un écran pour une forme juridique | `Fonction`, `FormeJuridique`, `TypeActe` | — | TypeActe, FormeJuridique | — |
+| `rcs.PieceParDefaut` | une pièce déposée d'office avec un événement du registre | — | — | TypeEvenement, TypeActe ; FamilleForme (la famille de formes juridiques, `ref.FormeJuridique.CompatibilitePiece`) ; CodeProcessus | — |
 | `rcs.Paraphe` | une suite de pages paraphées d'un livre, numérotée | `NumeroParaphe` | IdDemande → `rcs.Demande`?, IdAdresse → `rcs.Adresse`? | Etat, EtatCertificat, Nature bornés | DateParaphe, DateRetrait |
 
 **Réunions et découpages** (fichiers : annexe B)
@@ -3028,7 +3031,6 @@ erDiagram
 | `rcs.Insaisissabilite` | `CODE_INSAISISSABILITE` |
 | `rcs.Navire` | `TYPE_DOMAINE_COMMERCE_NAVIRE` |
 | `rcs.Paraphe` | `CODE_PARAPHE`, `ETAT_CERTIFICAT`, `ETAT_PARAPHE` |
-| `rcs.PassageCfe` | `ETAT_CFE` |
 | `rcs.Reclamation` | `ETAT_ATTENDU` |
 | `rcs.SaisineJuge` | `ETAT_JUGE_RCS` |
 | `ref.FormeJuridique` | `DCA_OBLIGATOIRE` |
