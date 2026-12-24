@@ -80,6 +80,8 @@ internal static class ModelesWord
         "LOT2_OP_REP_AG", "LOT2_OP_RET_FON", "LOT2_OP_SAIS_CONS", "LOT2_OP_TAXE", "LOT2_OP_TAXE_NOTIF", "LOT2_OP_VTEA", "LOT2_PJAL_GEN", "LOT2_RECEPISSE_INS",
         "LOT2_RECU", "SURV_INJDCA_ORDO", "SURV_INJ_COUR_CIT", "SURV_INJ_PV_NON", "SURV_INJ_RETROLE", "SURV_INJ_RETROLE_NPA", "SURV_INJ_RROLE", "SURV_INJ_RROLE_PROC",
         "SURV_OPN_RETDBE", "SURV_OPN_RETNPAI", "SURV_OP_INJDBE", "XXXX_BILANS_LETTRORD",
+        // Les bordereaux d'inscription en masse : huit editions sur huit (tests/EditionsCheck/Inscriptions.cs).
+        "IM_BORD_INS_ACC", "IM_BORD_INS_ATT", "IM_BORD_INS_REJ",
     };
 
     /// <summary>Le document Word de l'edition <paramref name="e"/>, fait avec <paramref name="flux"/> ; null si le modele n'a pas de version Word dans la base V3.</summary>
