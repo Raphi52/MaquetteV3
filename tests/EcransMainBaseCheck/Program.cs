@@ -1110,6 +1110,9 @@ Exiger((await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesRequisitions.Entr
 // Le moteur de recherche de RIG v2 (RechercheEntreprisesRequi.cs, lot 22 du plan-9ec7f16d) sur trois fiches -- un dirigeant personne physique, une societe dirigeante, un etablissement secondaire et son activite. Compare a RIG v2 sur la
 // copie de RIG_DEV : tests/CommandesWebCheck/BaseRechercheRequi.cs.
 await Sql("""
+    -- Le moteur cherche aussi par le nom de la procedure collective et son representant (e65845ab) : les colonnes que la table du banc n'a pas.
+    IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NOM_AFFAIRE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NOM_AFFAIRE varchar(250) NULL;
+    IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_RPRTR') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_RPRTR int NULL;
     INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, Fonction, Patronyme, Prenoms) VALUES (1643201, 1643001, 1, 'GERAN', 'DUPONT', N'Hélène'), (1643202, 1643002, 1, 'GERAN', NULL, NULL);
     INSERT INTO jeu.DirigeantMoral (Id, Denomination) VALUES (1643202, 'HOLDING DU BANC');
     INSERT INTO jeu.Etablissement (Id, IdDossier, IdAdresse, TypeAdresse, Ordre, Enseigne) VALUES

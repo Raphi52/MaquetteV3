@@ -47,6 +47,7 @@
     <Compile Include="Transport.cs" />
     <Compile Include="BodaccRetours.cs" />
     <Compile Include="BodaccTirage.cs" />
+    <Compile Include="BodaccRedaction.cs" />
     <Compile Include="Inpi.cs" />
     <Compile Include="Infogreffe.cs" />
     <Compile Include="InfogreffeKbis.cs" />

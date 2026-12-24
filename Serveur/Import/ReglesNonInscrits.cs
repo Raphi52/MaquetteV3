@@ -43,6 +43,7 @@ public sealed class ReglesNonInscrits : IReglesImport
             new("NINSC_TYPE_NON_INSCRIT", "MotifNonInscrit", Conversion.VideEnNull), new("NINSC_PRINCIPAL", "EstPrincipal"),
             new("NINSC_NUM_GESTION_VAX", "NumeroAnterieur", Conversion.VideEnNull), new("NINSC_DATE_RADIATION", "DateRadiation"), new("NINSC_DATE_MAJ", "ModifieLe"),
             new("NINSC_DATE_MAJ_INFOG", "DateMajInfogreffe"), new("NINSC_DATE_MAJ_INTERG", "DateMajIntergreffe"),
+            new("NINSC_CODE_GREFFE", "CodeGreffe", Conversion.VideEnNull),
         ])
         {
             ColonnesEcartees = EcartsDeListe.Ecarter("NINSC_",
@@ -53,9 +54,9 @@ public sealed class ReglesNonInscrits : IReglesImport
                 ("texte libre : 11 lignes sur 36 425, qu'aucun ecran de la V3 ne lit", "TEXTE"),
                 ("situation (marie, veuf...) : 59 lignes, qu'aucun ecran de la V3 ne lit", "CODE_SITUATION"),
                 ("oui/non du registre des metiers, faux partout, qu'aucun ecran de la V3 ne lit", "INSCRIT_REGISTRE_METIER"),
-                ("etablissement secondaire d'un non-inscrit et greffe du principal : ecrits par RIG v2, lus par aucun ecran de la V3", "NI_SECONDAIRE CODE_GREFFE")),
+                ("etablissement secondaire d'un non-inscrit : ecrit par RIG v2, lu par aucun ecran de la V3", "NI_SECONDAIRE")),
         },
-        ("IdIdentite", "ENTREPRISE"), ("TypeRcs", null), ("MotifNonInscrit", null))
+        ("IdIdentite", "ENTREPRISE"), ("TypeRcs", null), ("MotifNonInscrit", null), ("CodeGreffe", null))
         with { Numeros = [new("NumeroGestion", $"SELECT NINSC_NUM_NON_INSCRIT FROM dbo.{V2}"), new("Siren", $"SELECT NULLIF(NINSC_NUM_SIREN, '') FROM dbo.{V2}")] };
 
     private static TableImport Morales => ReglesPersonnes.Regle("rcs.DossierMorale", V2, new OrigineV2(V2, Cle,

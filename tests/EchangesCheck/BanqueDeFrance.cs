@@ -111,10 +111,14 @@ internal static class BancBanqueDeFrance
     }
 
     /// <summary>Les lignes d'une table V2, dans le monde V2 (dbo) et le monde V3 : sa table neuve par la carte de l'import, sinon v2.*.</summary>
-    internal static async Task CopierAsync(string source, string v2, string v3, string table, string filtre)
+    /// <summary><paramref name="v2"/> null : le monde V3 seul.</summary>
+    internal static async Task CopierAsync(string source, string? v2, string v3, string table, string filtre)
     {
-        await B.CopierStructure(source, "dbo." + table, v2, "dbo." + table);
-        await B.CopierLignes(source, "dbo." + table, v2, "dbo." + table, filtre);
+        if (v2 is not null)
+        {
+            await B.CopierStructure(source, "dbo." + table, v2, "dbo." + table);
+            await B.CopierLignes(source, "dbo." + table, v2, "dbo." + table, filtre);
+        }
         var neuve = ModeleNeuf.DeV2(table);
         if (neuve is null)
         {

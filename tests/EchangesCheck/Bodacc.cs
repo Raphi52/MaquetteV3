@@ -644,7 +644,7 @@ internal static class BancBodacc
         envoi = sansTransport;
         var baseNeuve = v3G1.Connexion;
         foreach (var t in new[] { "AFFAIRE", "DEMANDE", "BODACC_RCS_XML", "BODACC_RCS_XML_DET", "DEPOT_RCS", "BODACC_CATEGORIE",
-                                  "EVENEMENT_PROCEDURE", "PROCEDURE_COLLECTIVE", "INSCRIT_PM", "ETABLISSEMENT_PC" })
+                                  "EVENEMENT_PROCEDURE", "PROCEDURE_COLLECTIVE", "INSCRIT_PM", "ETABLISSEMENT_PC", "PREVENTION", "DEBITEUR_AUTRE", "JURIDICTION_EXTERIEURE" })
             await CopierStructure(copieV3, "v2." + t, baseNeuve, "v2." + t);
         await CopierLignes(copieV3, "v2.BODACC_CATEGORIE", baseNeuve, "v2.BODACC_CATEGORIE", "1 = 1");
         // Les referentiels du modele neuf (REF-001, que les migrations ont crees), dans l'ordre de leurs cles etrangeres.
