@@ -47,7 +47,7 @@ internal static partial class FluxEditionsRcs
                 await NonOppositionAsync(flux, cn, e, dossier, dest, maintenant, ct);
                 break;
             case "CNIRC":
-                if (!await RechercheNegativeAsync(flux, cn, e, maintenant, ct)) return false;
+                if (!await RechercheNegativeAsync(flux, cn, e, g, maintenant, ct)) return false;
                 break;
             default: return false;
         }
@@ -59,8 +59,8 @@ internal static partial class FluxEditionsRcs
     private static async Task IdentiteDuDossierAsync(FluxXml.Noeud etape, SqlConnection cn, Dossier dossier, Greffe g, CancellationToken ct)
     {
         var siren = SirenFormate(dossier.Siren) is { Length: > 0 } sf ? sf : dossier.Siren;
-        // ULT_7GRF2S : le registre du dossier, puis la ville du greffe.
-        var registre = dossier.TypeRcs switch { "I1" or "I2" => "RSEIRL ", "AC" => "RSAC ", _ => "RCS " };
+        // ULT_7GRF2S : « RCS » et la ville du greffe. Elle ecrirait RSAC ou RSEIRL si l'operation portait le type du dossier ; celles d'ACNF et de 7CNO ne l'ont pas (M_ULT), et RIG v2 imprime
+        // « RCS » pour un agent commercial aussi (7CNO_5_IMP 4441899, dossier 1994AC0061).
         var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, """
             SELECT TOP (1) c.LibelleDeveloppe AS Civilite, i.NomUsage AS Nom, i.Prenoms, i.Patronyme
             FROM rcs.InscritPhysique AS i LEFT JOIN ref.Civilite AS c ON c.Code = i.Civilite WHERE i.IdDossier = @d
@@ -68,7 +68,7 @@ internal static partial class FluxEditionsRcs
         string P(string c) => FluxModelesHtml.Texte(pp?[c]).Trim();
         // ULT_7IDENTPP : le nom d'usage, puis « né(e) » et le patronyme quand ils different.
         var identite = pp is null ? "" : $"{Capitale(P("Civilite"))} {P("Nom")} {P("Prenoms")}" + (P("Patronyme") == P("Nom") ? "" : $" né(e) {P("Patronyme")}");
-        etape.Operation("références dossier").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? registre + g.Ville : "").Ult("N° de gestion", dossier.NumeroGestion)
+        etape.Operation("références dossier").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? "RCS " + g.Ville : "").Ult("N° de gestion", dossier.NumeroGestion)
             .Ult("PM dénomination d'usage", dossier.Denomination).Ult("Identité d'une PP", identite).Ult("adresse ligne", await AdresseDuCertificatAsync(cn, dossier, g, ct))
             .Ult("adresse", await AdresseEtiquetteAsync(cn, dossier.Id, "ETBLS_SUPPRIME = 0 AND ISNULL(ETBLS_TYPE_ADRESSE, '') NOT IN ('ASM', 'AHRM')", true, ct));
     }
@@ -125,7 +125,7 @@ internal static partial class FluxEditionsRcs
     /// remplie (0SINN) ; la date est celle de la commande (DATE_CERTIFICAT), a defaut celle du jour (edition 4425075). Faux : le non-inscrit porte un capital, une nationalite ou une activite
     /// (aucun des 77 demandes depuis 2025 n'en a, RIG_DEV, 24/12/2026) : leur mise en forme n'est pas prouvee, le document n'est pas fabrique.
     /// </summary>
-    private static async Task<bool> RechercheNegativeAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, DateTime maintenant, CancellationToken ct)
+    private static async Task<bool> RechercheNegativeAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, Greffe g, DateTime maintenant, CancellationToken ct)
     {
         if (await FluxModelesHtml.LigneAsync(cn, """
                 SELECT TOP (1) n.*, c.LibelleDeveloppe AS CiviliteClaire, f.LibelleDeveloppe AS FormeClaire
@@ -134,7 +134,8 @@ internal static partial class FluxEditionsRcs
                 """, ct, ("@d", e.IdDemande)) is not { } n) return false;
         string V(string c) => FluxModelesHtml.Texte(n[c]);
         if (n["MontantCapital"] is not null || V("Nationalite").Trim().Length > 0 || await ScalaireAsync(cn, "SELECT TOP (1) ACTVT_ID_ACTVT FROM v2.ACTIVITE WHERE ACTVT_ID_NINSC = @p", (int)n["Id"]!, ct) is { Length: > 0 }) return false;
-        var o = flux.Etape("éditer caractéristiques non inscrit", false).Operation("éditer le non inscrit");
+        var caracteristiques = flux.Etape("éditer caractéristiques non inscrit", false);
+        var o = caracteristiques.Operation("éditer le non inscrit");
         void Ligne(string libelle, string intitule, string nom, string valeur)
         {
             if (valeur.Trim().Length > 0) o.Ult($"'{libelle}'", intitule).Ult(nom, valeur);
@@ -148,6 +149,7 @@ internal static partial class FluxEditionsRcs
         Ligne("SIREN", "|N° SIREN :", "N° Siren", SirenFormate(V("Siren")) is { Length: > 0 } sf ? sf : V("Siren"));
         var date = await VariableDeLaDemandeAsync(cn, e.IdDemande, "DATE_CERTIFICAT", ct);
         o.Ult("date certificat", date.Length > 0 ? date : FluxModelesHtml.Texte(maintenant));
+        await AdresseLotUnAsync(caracteristiques, cn, g, false, ct);
 
         // ULT_ETBSELECT : les seuls etablissements que la commande nomme, si elle en nomme.
         var choisis = await VariableDeLaDemandeAsync(cn, e.IdDemande, "ETBLS_PARUTION", ct);

@@ -22,6 +22,10 @@ internal static partial class Programme
         ["7CNO_4_IMP"] = new(2026, 11, 6), ["7CNO_5_IMP"] = new(2026, 11, 6), ["CNIRC_1_IMP"] = new(2026, 12, 1),
     };
 
+    /// <summary>Les modeles dont presque aucun document d'un poste de greffe n'est encore en GED (7CNO_4_IMP : aucun ; 7CNO_5_IMP et CNIRC_1_IMP : deux) : ceux que RIG v2 a produits pour les
+    /// postes de l'equipe se tirent aussi.</summary>
+    private static readonly HashSet<string> TousPostes = ["7CNO_4_IMP", "7CNO_5_IMP", "CNIRC_1_IMP"];
+
     /// <summary>Les modeles sous les 90 % : ce que la V3 tient deja et ne doit pas perdre, et l'ecart qui reste (editions.md les dit « partiel »).</summary>
     private static readonly Dictionary<string, (int Identiques, string Ecart)> Partiels = new()
     {
@@ -32,6 +36,10 @@ internal static partial class Programme
     /// <summary>RIG_DEV editait sous le greffe 3801 (Grenoble) jusqu'a l'ete 2026, sous 9995 (GTC DEV) depuis : son modele, son pied de page et sa ville changent avec lui.</summary>
     private static string GreffeDeLEpoque(DateTime creation) => creation < new DateTime(2026, 9, 1) ? "3801" : "9995";
 
+    /// <summary>Une edition faite sous le modele de Grenoble pendant que RIG_DEV etait, un moment, sous le greffe d'essai sans adresse : 4430230 n'a pas d'adresse en pied de page, 4429980, une
+    /// demi-heure plus tot sur le meme poste, l'a.</summary>
+    private static readonly HashSet<int> SansAdresseDuGreffe = [4430230];
+
     private const string ModelesCommuns = @"\\ged2\PartageEdition$\Commun\Maquettes";
 
     private static async Task RequisitionsAsync(SqlConnection v3, SqlConnection v2, string sortie)
@@ -41,7 +49,7 @@ internal static partial class Programme
         var demandes = Argument("--requisitions=")?.Split('=', 2)[1].Split(',').Select(x => x.Split(':')).Select(x => (Code: x[0], Nombre: x.Length > 1 ? int.Parse(x[1], CultureInfo.InvariantCulture) : TirageCommande)).ToList()
                        ?? [.. ModelesRequisition.Keys.Select(m => (m, TirageCommande))];
         var tirage = new List<(string Code, int Id)>();
-        foreach (var (code, nombre) in demandes) tirage.AddRange((await TirerEditionsAsync(v2, code, nombre, ModelesRequisition.TryGetValue(code, out var avant) ? avant : null)).Select(id => (code, id)));
+        foreach (var (code, nombre) in demandes) tirage.AddRange((await TirerEditionsAsync(v2, code, nombre, ModelesRequisition.TryGetValue(code, out var avant) ? avant : null, TousPostes.Contains(code))).Select(id => (code, id)));
         await using var jetable = await BaseJetable.CreerAsync("DocumentsRequisition");
         await using var cn = new SqlConnection(jetable.Connexion);
         await cn.OpenAsync();
@@ -187,7 +195,7 @@ internal static partial class Programme
         if (await ModelesLotUn.EditionAsync(cn, id, ct) is not { } e) return "l'édition n'a pas de demande";
         var creation = (DateTime)(await ScalaireAsync(cn, $"SELECT DMNED_DATE_CREATION FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = {id}"))!;
         var greffe = GreffeDeLEpoque(creation);
-        await SqlAsync(cn, $"UPDATE ref.InformationGreffe SET CodeGreffe = '{greffe}'");
+        await SqlAsync(cn, $"UPDATE ref.InformationGreffe SET CodeGreffe = '{(SansAdresseDuGreffe.Contains(id) ? "9995" : greffe)}'");
         if (await ModelesLotUn.LireAsync(ModelesLotUn.DossierParDefaut(greffe), ModelesCommuns, code, ct, creation) is not { } m) return $"aucun modèle {code} pour le greffe {greffe}";
         var docV2 = (await DocumentV2Async(v2, e.NumeroDocument!))!;
         // La date imprimee : le jour de la fabrication. Une reedition (DMNED_ID_DMNED_REEDITEE) ressort le document deja fait : sa date est celle de la premiere edition
