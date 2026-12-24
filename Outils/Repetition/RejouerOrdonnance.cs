@@ -48,7 +48,7 @@ internal static partial class RejouerFormalite
               AND (EVNPR_NUMERO_SOURCE IN (SELECT DMNED_VALEUR_ID_SOURCE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')
                    OR (EVNPR_CODE_EVE_PRO IN ('NOP', 'OPPIECES') AND CAST(EVNPR_DATE AS date) = @j)) ORDER BY EVNPR_ID_EVNPR
             """, ("@i", i["INSTN_ID_INSTN"]), ("@d", idDemande), ("@j", jour));
-        var articles = await LireAsync(v2, "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT, ARTUT_NUMERO_FACTURE FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE",
+        var articles = await LireAsync(v2, "SELECT ARTUT_ID_ARTUT, ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT, ARTUT_NUMERO_FACTURE FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE",
             ("@n", d["DMND_NUM_DEMANDE"]));
 
         var valeurs = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -92,6 +92,11 @@ internal static partial class RejouerFormalite
         if (piece is not null) Saisir("Événements", "Déposant de la pièce", piece.TryGetValue("EVNPR_NOM_DEPOSANT_GED", out var nd) ? (nd as string ?? "").Trim() : "");
         Saisir("Facturation", "Mode de facturation", articles.Count == 0 ? "Ne pas facturer" : T(articles[0], "ARTUT_NUMERO_FACTURE").Length > 0 ? "Facturer" : "Tarifer");
 
+        // Le client que l'agent a choisi : un compte (son abrege) ; son adresse electronique suit sur la facture, et l'affranchissement en depend.
+        if ((await LireAsync(v2, "SELECT TOP (1) RTRIM(c.CLIEN_ABREGE) AS a FROM dbo.FACTURE AS f JOIN dbo.CLIENT AS c ON c.CLIEN_ID_CLIEN = f.FACTU_ID_CLIEN WHERE f.FACTU_NUM_DEMANDE = @n", ("@n", d["DMND_NUM_DEMANDE"]))).SingleOrDefault() is { } client
+            && !T(client, "a").StartsWith("DI0", StringComparison.Ordinal))
+            Saisir("Facturation", "Client à facturer", T(client, "a"));
+        await RemettreReglagesAsync(v2, v3, d, i, decisions, sortie);
         var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM v2.DEMANDE) AS d")).Single()["d"];
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", J("compte"));
@@ -119,8 +124,10 @@ internal static partial class RejouerFormalite
         await Comparer("PARTIE", parties, await LireAsync(v3, "SELECT * FROM v2.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", id)));
         await Comparer("DECISION_JUDICIAIRE", decisions, await LireAsync(v3, "SELECT * FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_NUM_ORDRE", ("@i", id)));
         await Comparer("EVENEMENT_PROCEDURE", evenements, await LireAsync(v3, "SELECT * FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i ORDER BY EVNPR_ID_EVNPR", ("@i", id)));
-        await Comparer("ARTICLE_UTILISE", articles, await LireAsync(v3, "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE",
-            ("@n", neuve["DMND_NUM_DEMANDE"])));
+        var factures = await LireAsync(v3, "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE", ("@n", neuve["DMND_NUM_DEMANDE"]));
+        // L'affranchissement 802 a change de prix (1,97 en 2025, 2,16 en 2026) : chacun au sien.
+        foreach (var a in articles.Concat(factures).Where(a => T(a, "ARTUT_CODE_ARTICLE") == "802" && Convert.ToDecimal(a["ARTUT_PRIX_UHT"], CultureInfo.InvariantCulture) is 1.97m or 2.16m)) a["ARTUT_PRIX_UHT"] = "AU TARIF";
+        await Comparer("ARTICLE_UTILISE", articles, factures);
         const string ordre = "ORDER BY DMNED_LIBELLE_DOCUMENT, DMNED_CODE_ENTITE_DESTINATAIRE";
         var nees = await LireAsync(v2, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_DATE_CREATION < DATEADD(minute, 30, @j) {ordre}", ("@d", idDemande), ("@j", d["DMND_DATE_VALIDATION"]));
         // Une edition non imprimee perd sa source quand l'agent l'a decochee au tableau des editions (meme regle que RejouerAudience.cs) : comparee sur le reste.
@@ -128,9 +135,31 @@ internal static partial class RejouerFormalite
         foreach (var n in nees) foreach (var c in n.Keys.Where(c => PoseesApresAudience.Any(p => c.Contains("DMNED_" + p, StringComparison.Ordinal))).ToList()) n.Remove(c);
         // Le destinataire de la facture est le client que l'agent a choisi (son compte, ou la partie) : l'ecran le propose, l'agent le change.
         foreach (var n in nees.Where(n => T(n, "DMNED_LIBELLE_DOCUMENT") == "Facture")) foreach (var c in new[] { "DMNED_CODE_ENTITE_DESTINATAIRE", "DMNED_VALEUR_ID_DESTINATAIRE", "DMNED_DESIGNATION_DESTINATAIRE", "DMNED_BLOC_ADRESSE_DESTINATAIRE" }) n.Remove(c);
+        // L'ordonnance s'imprimait a la validation jusqu'a l'automne 2025 (22 sur 22 au tirage du lot 23, 7 LOT2_OP_REP_AG sur 7) ; le juge la signe depuis a l'ecran, elle ne s'imprime plus (5 sur 5 en mars 2026).
+        if (jour < new DateTime(2025, 11, 1))
+            foreach (var n in nees.Where(n => T(n, "DMNED_CODE_ENTITE_SOURCE") == "DECI_JUDICIAIRE" && Vrai(n["DMNED_IMPRESSION"]))) { n.Remove("DMNED_IMPRESSION"); sortie.WriteLine("  DEMANDE_EDITION : ordonnance imprimee avant la signature a l'ecran, impression non comparee"); }
         if (nees.Count == 0) sortie.WriteLine("  DEMANDE_EDITION : aucune edition d'origine dans la copie : non comparee");
         else await Comparer("DEMANDE_EDITION", nees, await LireAsync(v3, $"SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d {ordre}", ("@d", neuve["DMND_ID_DMND"])));
         sortie.WriteLine($"  OPE {idDemande} : {ecarts} ecart(s)");
         return ecarts == 0 ? 0 : 4;
+    }
+
+    /// <summary>
+    /// Ce que le greffe a change depuis la demande, rendu au jeu (le sien, jamais la copie) : le juge parti (JUG_ACTIF), le code affaire retire de la saisie (IPCADSO, le 18/03/2026, lendemain de sa derniere
+    /// demande), les evenements que le code affaire cree (OPRAG, OPINJFEP, OPNMA : regles les 20/10 et 24/12/2025 ; avant, RIG v2 n'en ecrivait pas tous). La V3 lit ces reglages : elle suit ceux du jour.
+    /// </summary>
+    private static async Task RemettreReglagesAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, Dictionary<string, object?> i, List<Dictionary<string, object?>> decisions, TextWriter sortie)
+    {
+        foreach (var juge in decisions.Select(x => T(x, "JUG_ABREGE")).Where(x => x.Length > 0).Distinct())
+            await ExecuterSqlAsync(v3, "UPDATE v2.JUGE SET JUG_ACTIF = 1 WHERE JUG_ABREGE = @j", ("@j", juge));
+        var code = (await LireAsync(v2, "SELECT R_CODEAFFAIR_DATE_MODIF AS le, R_CODEAFFAIR_CODE_EVE_PRO_CREA AS ev FROM dbo.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c", ("@c", i["INSTN_CODE_AFFAIRE"]))).Single();
+        var evenements = T(code, "ev");
+        if (code["le"] is DateTime le && le > Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture))
+        {
+            var ecrits = (await LireAsync(v2, "SELECT RTRIM(EVNPR_CODE_EVE_PRO) AS c FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO IN ('NOP', 'OPPIECES') ORDER BY EVNPR_ID_EVNPR", ("@i", i["INSTN_ID_INSTN"]))).Select(e => T(e, "c"));
+            evenements = string.Join(';', ecrits.Distinct());
+            sortie.WriteLine($"  CODE_AFFAIRE {T(i, "INSTN_CODE_AFFAIRE")} : regle le {le:dd/MM/yyyy}, apres la demande ; evenements d'alors « {evenements} »");
+        }
+        await ExecuterSqlAsync(v3, "UPDATE v2.CODE_AFFAIRE SET R_CODEAFFAIR_UTILISABLE_SAISIE = 1, R_CODEAFFAIR_CODE_EVE_PRO_CREA = @e WHERE R_CODEAFFAIR_VALEUR = @c", ("@e", evenements.Length > 0 ? evenements : null), ("@c", i["INSTN_CODE_AFFAIRE"]));
     }
 }

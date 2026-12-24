@@ -353,11 +353,9 @@ Serveur/Socle/Editions/ModelesLotUn.cs	DEMANDE_EDITION	1	81db3314	plan-9ec7f16d,
 Serveur/Socle/Echanges/InfogreffeCommandes.cs	COMMANDE_WEB	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/Echanges/InfogreffeCommandes.cs	DEMANDE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/Echanges/InfogreffeCommandes.cs	DEMANDE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
-Serveur/Socle/Echanges/InfogreffeCommandes.cs	FILE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/Echanges/InfogreffeCommandes.cs	INFO_DESTINATAIRE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/Echanges/InfogreffeCommandes.cs	INSTANCE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/Echanges/InfogreffeCommandes.cs	LIGNE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
-Serveur/Socle/Echanges/InfogreffeCommandes.cs	TRAITEMENT_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/Echanges/InfogreffePlis.cs	DEMANDE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/Echanges/InfogreffePlis.cs	INFO_DESTINATAIRE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
 Serveur/Socle/Echanges/InfogreffePlis.cs	LIGNE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
@@ -803,6 +801,7 @@ Serveur/Socle/EcransMain/FichesJuge.cs	MESURE	1	8247b9dd	lot 25 (plan-9ec7f16d)
 Serveur/Socle/Editions/LettreEnvoiReda.cs	PARAM_EDITIONS	1	18c16842	lot 25 (plan-9ec7f16d)
 Serveur/Socle/Editions/LettreEnvoiReda.cs	PARTIE	1	18c16842	lot 25 (plan-9ec7f16d)
 Serveur/Socle/EcransGeneres/EtatsEndettementLiberes.cs	PSEUDO_VARIABLE	1	6bf28d3a	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransGeneres/FormaliteOfficeV2.cs	AVISIR	1	654f4a1e	lot 23 (plan-9ec7f16d)
 Serveur/Socle/EcransMain/FichesJuge.cs	SIEGER	1	8247b9dd	lot 25 (plan-9ec7f16d)
 Serveur/Socle/Editions/LettreEnvoiReda.cs	TYPE_DECISION	1	18c16842	lot 25 (plan-9ec7f16d)
 Serveur/Socle/EcransMain/FichesJuge.cs	VIDIGED_INDEX	1	8247b9dd	lot 25 (plan-9ec7f16d)
@@ -829,3 +828,40 @@ Serveur/Socle/Echanges/InpiInscriptions.cs	PASSAGE_CFE	1	lot 15 du plan-9ec7f16d
 Serveur/Socle/Echanges/DivergencesBeneficiaires.cs	AFFAIRE	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/DivergencesBeneficiaires.cs	DEMANDE	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/DivergencesBeneficiaires.cs	DIVERGENCE_DEMAT	1	lot 15 du plan-9ec7f16d	
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	ABREGE_PIECE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	ACTE_DEPOSE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	ARTICLE_UTILISE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	BODACC	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	BODACC_RCS_XML	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	BODACC_RCS_XML_DET	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	CASIER_JUDICIAIRE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	DEMANDE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	DEMANDE_EDITION	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	ETABLISSEMENT	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	EVENEMENT_RCS	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	FACTURE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	INFO_DESTINATAIRE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	INSTANCE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	LIGNE_EDITION	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	PASSAGE_CFE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/Editions/FluxEditionsALaDemande.cs	REGISTRE_AUTHENTIQUE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	AFFAIRE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	BODACC	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	COLLECTION	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	DEMANDE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	DEMANDE_EDITION	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	FILE_EDITION	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	INFO_DESTINATAIRE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	LIGNE_EDITION	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	PARAM_EDITIONS	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	REGISTRE_AUTHENTIQUE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	TRAITEMENT_EDITION	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EcrivainRegistresRcs.cs	REGISTRE_AUTHENTIQUE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/EcrivainRetoursCasier.cs	CASIER_JUDICIAIRE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/LecteurParutionsBodacc.cs	BODACC	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/LecteurParutionsBodacc.cs	DEMANDE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/LecteurRegistresRcs.cs	DEMANDE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/LecteurRegistresRcs.cs	LIGNE_EDITION	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/LecteurRetoursCasier.cs	CASIER_JUDICIAIRE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/LecteurRetoursCasier.cs	DEMANDE	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/LecteurRetoursCasier.cs	DEMANDE_EDITION	1	4985556a	plan-9ec7f16d lot 24
