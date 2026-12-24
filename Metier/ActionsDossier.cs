@@ -94,20 +94,20 @@ public static class ActionsDossier
             "Affiche le Kbis à jour et ouvre le choix de l'imprimante"),
         new(ImprimerArborescence, Delivrer, "Imprimer l'arborescence", 'P', null, Tous,
             "Imprime la liste des dossiers et des pièces de l'affaire"),
-        new("requisitions", Delivrer, "Requisitions - commande de documents", 'R', "PROC_REQUI", Rcs,
+        new("requisitions", Delivrer, "Réquisitions - commande de documents", 'R', "PROC_REQUI", Rcs,
             "Commander des documents pour ce dossier (nouvel onglet)"),
         new("commandesWeb", Delivrer, "Commandes web", 'W', "PROC_COMMANDES_WEB", Rcs,
             "Traiter les commandes web reçues pour ce dossier (nouvel onglet)"),
 
         // ---- Enregistrer : ce qui entre au registre ou au role ----
         new("demandes", Enregistrer, "Demandes", 'D', "PROC_DEMANDE", Rcs,
-            "Les demandes et formalites de ce dossier (nouvel onglet)"),
-        new("depotsJudiciaires", Enregistrer, "Depots judiciaires", 'D', "PROC_DEPOTJUD", Jud,
-            "Enregistrer un depot au tribunal pour cette affaire (nouvel onglet)"),
+            "Les demandes et formalités de ce dossier (nouvel onglet)"),
+        new("depotsJudiciaires", Enregistrer, "Dépôts judiciaires", 'D', "PROC_DEPOTJUD", Jud,
+            "Enregistrer un dépôt au tribunal pour cette affaire (nouvel onglet)"),
         new("bodacc", Enregistrer, "BODACC", 'B', "BODACC", Tous,
             "Les annonces BODACC de ce dossier (nouvel onglet)"),
-        new("cloture", Enregistrer, "Cloture", 'O', "PROC_CLOT", Rcs,
-            "Fermer une affaire terminee (nouvel onglet)"),
+        new("cloture", Enregistrer, "Clôture", 'O', "PROC_CLOT", Rcs,
+            "Fermer une affaire terminée (nouvel onglet)"),
         new("archivage", Enregistrer, "Archivage / radiation", 'A', "PROC_ARCHIRAD", Rcs,
             "Archiver ou radier ce dossier (nouvel onglet)"),
 
@@ -115,32 +115,32 @@ public static class ActionsDossier
         new("factures", Facturer, "Factures", 'F', "PROC_FACTURE", Tous,
             "Les factures de ce dossier (nouvel onglet)", Frequente: true),
         new("encaissements", Facturer, "Encaissements", null, "PROC_ENCAISS", Tous,
-            "Les reglements de ce dossier (nouvel onglet)"),
+            "Les règlements de ce dossier (nouvel onglet)"),
 
         // ---- Ecrire ----
         // Un dossier RCS a aussi le sien : le courrier divers de PROC_COURRIER (COURRIER_DIV), que le serveur propose (lot 23 du
         // plan-78e3a1ea). La demonstration n'a aucun modele RCS : ses dossiers RCS n'en montrent toujours aucun.
         new(Courriers, Ecrire, "Courriers divers", 'C', null, Tous,
             "Les courriers types qui valent pour la nature de l'affaire", Frequente: true),
-        new("redaction", Ecrire, "Redaction d'une decision", 'R', "PROC_REDA", Jud,
+        new("redaction", Ecrire, "Rédaction d'une décision", 'R', "PROC_REDA", Jud,
             "Rédiger une décision pour cette affaire (nouvel onglet)"),
         new(EnvoyerDossier, Ecrire, "Envoyer le dossier par mail", 'M', null, Tous,
             "Envoie le dossier entier, toutes ses pièces, par courriel"),
 
         // ---- Suivre ----
         new(CopierNumero, Suivre, "Copier le n°", 'N', null, Tous,
-            "Copie le numero de l'affaire dans le presse-papiers"),
+            "Copie le numéro de l'affaire dans le presse-papiers"),
         new(CopierSiren, Suivre, "Copier le SIREN", 'S', null, Tous,
             "Copie le SIREN dans le presse-papiers"),
         new("consultationJudiciaire", Suivre, "Consultation judiciaire", 'J', "PROC_CJUD", Jud,
-            "Consulter l'affaire au role (nouvel onglet)"),
+            "Consulter l'affaire au rôle (nouvel onglet)"),
         new("audiences", Suivre, "Audiences", 'U', "PROC_AUDIENCE", Jud,
             "Les audiences de cette affaire (nouvel onglet)"),
         new("gedJudiciaire", Suivre, "GED judiciaire", 'G', "PROC_GEDJUD", Jud,
             "Les documents judiciaires de cette affaire (nouvel onglet)"),
-        new("verrous", Suivre, "Dossiers verrouilles", 'V', "PROC_VERROUS", Tous,
-            "Qui tient ce dossier verrouille (nouvel onglet)"),
-        new("teletransmissions", Suivre, "Teletransmissions (EDI)", 'T', "PROC_TELETRANS", Rcs,
+        new("verrous", Suivre, "Dossiers verrouillés", 'V', "PROC_VERROUS", Tous,
+            "Qui tient ce dossier verrouillé (nouvel onglet)"),
+        new("teletransmissions", Suivre, "Télétransmissions (EDI)", 'T', "PROC_TELETRANS", Rcs,
             "Les envois EDI de ce dossier (nouvel onglet)"),
     ];
 
