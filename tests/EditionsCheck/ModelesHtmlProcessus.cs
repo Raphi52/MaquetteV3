@@ -127,7 +127,17 @@ internal static partial class Programme
         if (m is null) return new(false, false, 0, 0, "modèle absent de la base V3");
 
         // 1. Le XML, a la minute ou RIG v2 a range le sien.
-        var fluxV3 = await FluxModelesHtml.FluxProcessusAsync(v3, e, CancellationToken.None, await DateFluxV2Async(v2, l.Edition));
+        // LOT2_OJRCS nomme le tribunal : son edition de reference date d'avant le nouveau type du greffe d'essai (GreffeDuJourAsync), et celles d'apres n'ont aucune donnee. Le type
+        // d'alors ne tient que le temps de l'extraction, dans une transaction annulee ; le tirage le pose lui-meme.
+        var dateFlux = await DateFluxV2Async(v2, l.Edition);
+        var typeDAlors = ArgumentTirage is null && l.Modele == "LOT2_OJRCS";
+        XmlDocument? fluxV3;
+        try
+        {
+            if (typeDAlors) await GreffeDuJourAsync(v3, dateFlux);
+            fluxV3 = await FluxModelesHtml.FluxProcessusAsync(v3, e, CancellationToken.None, dateFlux);
+        }
+        finally { if (typeDAlors) await ExecuterV3Async(v3, "IF @@TRANCOUNT > 0 ROLLBACK"); }
         if (fluxV3 is null) return new(false, false, 0, 0, $"pas d'extracteur V3 pour le processus {e.Processus}");
         var champsV2 = Champs(m, fluxV2);
         var champsV3 = Champs(m, fluxV3);
