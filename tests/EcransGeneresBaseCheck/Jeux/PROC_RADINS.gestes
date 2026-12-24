@@ -1,0 +1,51 @@
+# Les refus de « Radier une inscription » (EcrivainRadiationInscription, OPE_NUM_INSCRIPTION.cs:149-186). Leurs jumeaux acceptés : Apres/PROC_RADINS.gestes. Données : PROC_RADINS.sql.
+# 1. Rien de saisi : la décision et l'acte en rouge, ensemble.
+geste: Enregistrer
+ids: I1102001
+resultat: refuse
+erreur: Décision › Décision = « Décision » est obligatoire.
+erreur: Radiation › Code de l'acte = « Code de l'acte » est obligatoire.
+---
+# 2. Un acte qui inscrit, mais ne radie pas.
+geste: Enregistrer
+ids: I1102001
+valeur: Décision › Décision = Radier
+valeur: Radiation › Code de l'acte = SSP
+resultat: refuse
+erreur: Radiation › Code de l'acte = « Code de l'acte » : SSP n'est pas un acte d'endettement compatible avec le type C (CODE_ACTE_END, COMPATIBILITE_TYPEINS_ACTEEND).
+---
+# 3. Déjà radiée.
+geste: Enregistrer
+ids: I1102004
+valeur: Décision › Décision = Radier
+resultat: refuse
+message: Inscription radiée le 01/06/2023.
+---
+# 4. Une demande close.
+geste: Enregistrer
+ids: D1102601
+valeur: Décision › Décision = Radier
+resultat: refuse
+contient: est close
+---
+# 5. Un bateau.
+geste: Enregistrer
+ids: I1102008
+valeur: Décision › Décision = Radier
+resultat: refuse
+contient: porte sur un bateau
+---
+# 6. Une réclamation sans motif.
+geste: Enregistrer
+ids: I1102001
+valeur: Décision › Décision = Réclamer
+resultat: refuse
+erreur: Décision › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+---
+# 7. La réponse à une réclamation veut sa date de réception.
+geste: Enregistrer
+ids: D1102602
+valeur: Décision › Décision = Radier
+valeur: Radiation › Code de l'acte = BR
+resultat: refuse
+contient: date de réception

@@ -1,0 +1,21 @@
+# « Renouveler une inscription », accepté. Comparé à RIG v2 sur 21 vraies demandes : RigV3.Repetition rejouer-inscriptions.
+# La copie corrigée (le nom du créancier, le montant), l'ancienne radiée par caducité, les deux mentions, le commentaire interne laissé sur l'ancienne.
+geste: Enregistrer
+ids: I1102002
+valeur: Décision › Décision = Renouveler
+valeur: Créance › Montant total = 4500
+valeur: Créanciers › Créanciers = [{"id":"1102302","Civilité":"PM","Nom":"CREANCIER CORRIGE","Adresse":"1 rue du Prêteur","Code postal":"38000","Ville":"GRENOBLE"}]
+valeur: Facturation › Sans frais postaux = oui
+resultat: fait
+contient: Inscription 2022C910002 renouvelée par
+controle: SELECT CONCAT(n.TypeInscription, '|', CONVERT(varchar(10), n.DateInscription, 23), '|', CONVERT(varchar(10), n.DatePeremption, 23), '|', CAST(n.Renouvelable AS int), '|', CAST(c.MontantTotal AS int), '|', k.CREND_NOM, '|', b.DBEND_DENOMINATION, '|', x.BNCNC_DESCRIPTION) FROM rec.Inscription AS n JOIN rec.Creance AS c ON c.Id = n.IdCreance JOIN v2.CREANCIER AS k ON k.CREND_ID_INSCR = n.Id JOIN v2.DEBITEUR_END AS b ON b.DBEND_ID_INSCR = n.Id JOIN v2.BIEN_CONCERNE AS x ON x.BNCNC_ID_INSCR = n.Id WHERE n.IdInscriptionPrecedente = 1102002 => C|2026-02-10|2031-02-10|1|4500|CREANCIER CORRIGE|DEBITEUR 2|Une presse
+controle: SELECT CONCAT(CAST(i.Renouvelable AS int), '|', CAST(c.MontantTotal AS int), '|', k.CREND_NOM, '|', r.RDTTL_TEXTE_RADIATION) FROM rec.Inscription AS i JOIN rec.Creance AS c ON c.Id = i.IdCreance JOIN v2.CREANCIER AS k ON k.CREND_ID_INSCR = i.Id JOIN v2.RADIATION_TOTALE AS r ON r.RDTTL_ID_INSCR = i.Id WHERE i.Id = 1102002 => 0|2000|CREANCIER 2|Inscription radiée par caducité à la suite de son renouvellement
+controle: SELECT STRING_AGG(z.ZNNT_TEXTE, ',') FROM v2.ZONE_NOTE AS z JOIN rec.Inscription AS n ON n.Id = z.ZNNT_ID_INSCR WHERE n.IdInscriptionPrecedente = 1102002 => Note publiable
+controle: SELECT STRING_AGG(CONCAT(m.MNMRG_TYPE_MMA, '|', IIF(m.MNMRG_TEXTE_MENTION LIKE '%2022C910002' OR m.MNMRG_TEXTE_MENTION LIKE '%' + n.NumeroInscription, 'cite', '-')), ',') WITHIN GROUP (ORDER BY m.MNMRG_TYPE_MMA) FROM v2.MENTION_MARGINALE AS m CROSS JOIN (SELECT * FROM rec.Inscription WHERE IdInscriptionPrecedente = 1102002) AS n WHERE m.MNMRG_ID_INSCR IN (1102002, n.Id) => REN1|cite,REN2|cite
+---
+# Une seconde fois : l'ancienne est radiée.
+geste: Enregistrer
+ids: I1102002
+valeur: Décision › Décision = Renouveler
+resultat: refuse
+message: Inscription radiée le 10/02/2026.

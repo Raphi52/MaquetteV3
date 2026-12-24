@@ -14,8 +14,17 @@ namespace RigV3.Repetition;
 /// </summary>
 public static partial class JeuDeCopie
 {
-    public static async Task<DonneesDev> DemandesAsync(DonneesDev partage, IReadOnlyCollection<int> demandes, string source, string? accord, string fichier, string dossierMigrations, TextWriter sortie,
-        CancellationToken ct, bool affaires = false, IReadOnlyCollection<int>? editions = null)
+    public static Task<DonneesDev> DemandesAsync(DonneesDev partage, IReadOnlyCollection<int> demandes, string source, string? accord, string fichier, string dossierMigrations, TextWriter sortie, CancellationToken ct, bool affaires = false, IReadOnlyCollection<int>? editions = null) =>
+        CasAsync(partage,
+        [
+            .. demandes.Count > 0 ? PreparationDonneesDev.DemandesEntieres(demandes) : [], .. affaires && demandes.Count > 0 ? PreparationDonneesDev.AffairesEntieres(demandes) : [],
+            .. demandes.Count > 0 ? RejouerFormalite.InscriptionsEntieres(demandes) : [],
+            // Des courriers judiciaires tires au sort, avec leur affaire (lot 13 du plan-9ec7f16d) : ce que « EditionsCheck --donnees » exige.
+            .. (editions ?? []).Chunk(150).SelectMany(lot => PreparationDonneesDev.AffairesDesEditions($"editions tirees au sort {lot[0]}", string.Join(", ", lot), 4)),
+        ], source, accord, fichier, dossierMigrations, sortie, ct, editions is { Count: > 0 });
+
+    /// <summary>Le meme jeu, complete de <paramref name="cas"/> (les lots recus d'INS_M : RejouerInscriptionsMasse.cs) ; <paramref name="audiences"/> : les audiences se reimportent aussi.</summary>
+    internal static async Task<DonneesDev> CasAsync(DonneesDev partage, CasCopie[] cas, string source, string? accord, string fichier, string dossierMigrations, TextWriter sortie, CancellationToken ct, bool audiences = false)
     {
         void Noter(string ligne) => sortie.WriteLine($"{DateTime.Now:HH:mm:ss} {ligne}");
         var jeu = PreparationDonneesDev.Lire(fichier) ?? await RestaurerAsync(partage, "Jeu a part pour rejouer des demandes", fichier, Noter, ct);
@@ -24,12 +33,7 @@ public static partial class JeuDeCopie
             throw new InvalidOperationException($"le jeu de {fichier} est sur {jeu.Serveur}, RIGV3_SQL vise {vise} : rien n'est ecrit.");
         // Les migrations de CE depot : sans elles, l'import du registre etait refuse dans une copie de travail en avance sur le jeu partage (23/12/2026, « table absente de la base V3 »).
         await PreparationDonneesDev.MettreAJourAsync(Chaine(jeu.Copie), Chaine(jeu.BaseV3), Chaine(jeu.Commune), dossierMigrations, Noter, ct);
-        var elargissement = PreparationDonneesDev.Elargissement with { ReferencesEntieres = false, Grappes = [], Cas =
-        [
-            .. demandes.Count > 0 ? PreparationDonneesDev.DemandesEntieres(demandes) : [], .. affaires && demandes.Count > 0 ? PreparationDonneesDev.AffairesEntieres(demandes) : [],
-            // Des courriers judiciaires tires au sort, avec leur affaire (lot 13 du plan-9ec7f16d) : ce que « EditionsCheck --donnees » exige.
-            .. (editions ?? []).Chunk(150).SelectMany(lot => PreparationDonneesDev.AffairesDesEditions($"editions tirees au sort {lot[0]}", string.Join(", ", lot), 4)),
-        ] };
+        var elargissement = PreparationDonneesDev.Elargissement with { ReferencesEntieres = false, Cas = cas, Grappes = [] };
         var bilan = await CompleterCopie.CompleterAsync(new OptionsCompleter
         {
             Source = source, Accord = accord, Copie = Chaine(jeu.Copie), BaseV3 = Chaine(jeu.BaseV3), Elargir = elargissement, Sortie = sortie,
@@ -37,9 +41,9 @@ public static partial class JeuDeCopie
         Noter(bilan is null ? "ces demandes y sont deja" : $"{bilan.Copie} lignes ajoutees a la copie, {bilan.V3} a la base V3, {bilan.Refusees} rejetees");
         foreach (var n in bilan?.Notes ?? []) Noter("  note : " + n);
         // Rien de neuf au registre (des tarifs seuls) : rien a reimporter. Un jeu ou l'on a deja rejoue porte des lignes de la V3 : de nouvelles demandes se prennent dans un jeu neuf.
-        if (bilan?.Tables.Any(t => t.Copie > 0 && (Registre.Tables.Any(r => r.V2 == t.Table) || t.Table is "DILIGENCE_RCS" or "RELANCE_RCS")) != true && editions is not { Count: > 0 } && await DejaImporteAsync(jeu, ct)) return jeu;
+        if (bilan?.Tables.Any(t => t.Copie > 0 && (Registre.Tables.Any(r => r.V2 == t.Table) || t.Table is "DILIGENCE_RCS" or "RELANCE_RCS")) != true && !audiences && await DejaImporteAsync(jeu, ct)) return jeu;
         // Les tables du modele neuf (rcs.*) ne se completent pas ligne a ligne : leur domaine se reimporte de la copie.
-        var import = await MoteurImport.ImporterAsync(new OptionsImport(Chaine(jeu.Copie), Chaine(jeu.BaseV3)) { Refaire = true, Domaines = editions is { Count: > 0 } ? [Registre.Schema, Audiences.Schema] : [Registre.Schema], Suivre = m => Noter("  import : " + m) }, ct);
+        var import = await MoteurImport.ImporterAsync(new OptionsImport(Chaine(jeu.Copie), Chaine(jeu.BaseV3)) { Refaire = true, Domaines = audiences ? [Registre.Schema, Audiences.Schema] : [Registre.Schema], Suivre = m => Noter("  import : " + m) }, ct);
         foreach (var e in import.Ecarts.Take(20)) Noter("  ecart : " + e.Texte);
         if (import.Etat != "Fini") throw new InvalidOperationException($"registre non reimporte ({import.Etat}) : {import.Motif}");
         return jeu;

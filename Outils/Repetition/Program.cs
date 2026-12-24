@@ -1,8 +1,7 @@
 using System.Globalization;
 using RigV3.Repetition;
 
-// ============================================================
-// LA REPETITION DU TRANSFERT SUR DES COPIES DES BASES (REC-008 ; lot 8 du plan, 2026-11-21).
+// =====================================================// LA REPETITION DU TRANSFERT SUR DES COPIES DES BASES (REC-008 ; lot 8 du plan, 2026-11-21).
 // Mode d'emploi complet : docs/reconstruction/recopie.md, « Repeter le transfert ».
 //
 //   RigV3.Repetition repeter (--source <chaine V2> | --sources <fichier> | --copie <chaine copie>)
@@ -52,14 +51,16 @@ using RigV3.Repetition;
 //       tout ce que RIG v2 a ecrit pour ces demandes, table par table (lettre recommandee, paraphes, coffre-fort, facture, editions).
 //   RigV3.Repetition modele-processus --codes <code>[,<code>...] [--source <chaine V2>]
 //       les etapes, operations, zones et editions d'un processus du moteur VB6, qui ne sont que dans la base (M_ETAPE, M_OPERATION, M_ULT).
+//   RigV3.Repetition lots-a-soi --fichier <json> [--factures 20] [--graine lot11] ; puis rejouer-lots --serveur <http://127.0.0.1:51xx> --fichier <json> [--factures N]
+//       de vrais lots d'INS_M (Inscriptions en masse) tires au sort par facturation, copies dans un jeu a soi, decides, valides et factures par la V3, compares ligne a ligne
+//       a RIG v2 (RejouerInscriptionsMasse.cs) ; 0 aucun ecart, 4 des ecarts, 1 un refus.
 //   RigV3.Repetition gabarits-reda --greffe <code> [--dossier <C:\RIG\Reda\<greffe>\Editions>] [--base <chaine V3> | --fichier <json>]
 //       les gabarits d'en-tete et de fin des documents REDA repris dans la base V3 (soc.GabaritReda) ; 0 au moins un lu, 1 aucun.
 //       Pour une base deja transferee ; un transfert les reprend lui-meme avec --gabarits-reda.
 //   (donnees-dev reprend aussi les modeles « lot 1 » du greffe de la copie, edi.ModeleLotUn, EDI-106 ; un transfert : RigV3.Transfert --modeles-lot-un)
 // Code de sortie : repeter 0 toutes les bases au bout, 1 sinon ; feu 0 vert, 4 rouge ; retour 0 vert, 1 rouge ; donnees-dev 0 pretes, 3 import refuse, 1 sinon ;
 // 2 commande mal formee.
-// ============================================================
-
+// =====================================================
 var o = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 for (var i = 1; i < args.Length; i++)
 {
@@ -243,6 +244,25 @@ switch (args.FirstOrDefault())
         return 0;
     case "surveillances-listes" when Opt("fichier") is { Length: > 0 } jeuDesListes:
         return await RejouerFormalite.ComparerListesAsync(jeuDesListes, Console.Out);
+    case "lots-a-soi" when Opt("fichier") is { Length: > 0 } fichierLots:
+    {
+        // De vrais lots d'INS_M dans un jeu de dev a soi : --factures N facturations tirees au sort (--graine), leurs lots entiers (RejouerInscriptionsMasse.cs).
+        if (Path.GetFullPath(fichierLots).Equals(Path.GetFullPath(PreparationDonneesDev.FichierParDefaut), StringComparison.OrdinalIgnoreCase)
+            || (PreparationDonneesDev.Lire(fichierLots) ?? PreparationDonneesDev.Lire(PreparationDonneesDev.FichierParDefaut)) is not { } depart)
+        {
+            Console.Error.WriteLine($"Refuse : --fichier nomme un jeu A SOI, pas celui de tous ({PreparationDonneesDev.FichierParDefaut}).");
+            return 2;
+        }
+        var jeuLots = await JeuDeCopie.CasAsync(depart, RejouerFormalite.LotsAcopier(Opt("factures") is { } nf ? int.Parse(nf, CultureInfo.InvariantCulture) : 20, Opt("graine") ?? "lot11"),
+            Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
+            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierLots, Opt("migrations") ?? Dossier("Base", "migrations"), Console.Out, CancellationToken.None);
+        // Les adresses et les entreprises des lots vivent au modele neuf (rcs.*) : celles que la copie vient de recevoir y entrent, sans toucher aux autres.
+        await PreparationDonneesDev.ImporterAsync(ChaineLocale(jeuLots.Copie), ChaineLocale(jeuLots.BaseV3), Console.WriteLine, CancellationToken.None);
+        Console.WriteLine($"Pret : base V3 {jeuLots.BaseV3}, copie V2 {jeuLots.Copie}.");
+        return 0;
+    }
+    case "rejouer-lots" when Opt("serveur") is { Length: > 0 } serveurLots && Opt("fichier") is { Length: > 0 } jeuDesLots:
+        return await RejouerFormalite.LotsAsync(serveurLots, jeuDesLots, Opt("factures") is { } nl ? int.Parse(nl, CultureInfo.InvariantCulture) : 100, Opt("graine") ?? "lot11", Console.Out);
     case "supprimer-demandes" when Opt("fichier") is { Length: > 0 } fichierFini:
     {
         // Les trois bases et le fichier d'un jeu fait par demandes-a-soi, une fois lu : jamais le jeu de tous, seulement les bases de ce poste a son prefixe.
@@ -288,6 +308,8 @@ switch (args.FirstOrDefault())
 }
 
 // Un dossier du depot (Base\migrations, Base\v2) : en remontant depuis l'outil.
+static string ChaineLocale(string nom) => new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(RigV3.Base.BaseJetable.ServeurDesBancs()) { InitialCatalog = nom }.ConnectionString;
+
 static string Dossier(params string[] chemin)
 {
     for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
