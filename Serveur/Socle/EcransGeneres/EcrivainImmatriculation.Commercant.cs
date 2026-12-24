@@ -499,7 +499,8 @@ internal sealed partial class EcrivainImmatriculation
                 ["EstPermanente"] = false, ["EstSaisonniere"] = false,
             };
             // Un transfert et une EIRL n'ont que l'activité de l'établissement (70 A1_T sur 70) ; celle d'un agent commercial porte son texte (429 sur 429).
-            if (!transfert && !eirl) await EtablissementsRcs.AjouterActiviteAsync(geste, idDossier, null, Activite(deLInscrit: true), ct);
+            // L'activité du dossier d'un commerçant ne porte que son code NAF : sans lui, RIG v2 ne l'écrit pas (3 191 A1_C avec un NAF, toutes l'ont ; 339 des 341 sans NAF ne l'ont pas ; 2025-2026, lot 34).
+            if (!transfert && !eirl && (AgentCommercial || !string.IsNullOrEmpty(naf))) await EtablissementsRcs.AjouterActiviteAsync(geste, idDossier, null, Activite(deLInscrit: true), ct);
 
             // L'action A1_C (sans dépôt), son inscription I, son évènement et sa mention.
             var idInscription = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.InscriptionRegistre", ct),
