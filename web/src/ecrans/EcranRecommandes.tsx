@@ -20,6 +20,7 @@ import {
   CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, normaliser, useSelectionListe,
 } from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
+import { aujourdhui } from '../format'
 import { Annonce, type CompteRendu, type EditionGesteVue, type ResultatGesteVue } from './formes/commun'
 import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 import { avecChamp } from './guichet/saisie'
@@ -83,12 +84,6 @@ export const ACTIONS_NPAI: Record<string, string> = { Enreg: 'Enregistrement du 
 /** « 2C03473993350 » comme le bordereau l'imprime : « 2C 034 739 9335 0 ». */
 export function numeroLisible(n: string): string {
   return n.length === 13 ? `${n.slice(0, 2)} ${n.slice(2, 5)} ${n.slice(5, 8)} ${n.slice(8, 12)} ${n.slice(12)}` : n
-}
-
-/** Le jour d'aujourd'hui, aaaa-mm-jj, a l'heure du poste. */
-function aujourdhui(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 interface DestinataireSaisi { designation: string; adresse: string; exemplaires: string }

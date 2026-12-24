@@ -28,17 +28,20 @@
 // libelle (Signature electronique : A_CORRIGER, le juge demande une correction) n'a qu'UNE tuile, qui compte et montre les deux ; sinon la
 // tuile s'ajoute en tete, tant qu'il reste une ligne rouge. fix-ok: mesure sur le bureau cache le 04/12/2026 (PROC_SIGNJUD, copie de dev
 // 3801) -- l'en-tete disait « À corriger : 51 » et la tuile « À corriger » « 0 sur 67 » : elle ne comptait que l'etat A_CORRIGER.
+// LES SAISIES DE LA LIGNE (saisiesDeLigne, lot 36 du plan-9ec7f16d) : la date de decision et LRAR d'une ordonnance se saisissent sur SA ligne, une fois
+// cochee, comme dans la grille de RIG v2 (OPE_LISTE_ORDONNANCES.cs:1671-1688) ; decochee, elle retrouve sa valeur de depart (:1713-1722).
 // LE PROGRAMME ROUVERT (plan-faba250a, lot 3, 22/12/2026) : les lignes cochees (useCocheesVisibles, par leur identifiant), les saisies de l'action,
 // l'action qui attendait son « Oui », la recherche, les criteres et la tuile reviennent. Un geste sur deux groupes dont un seul est ecrit ne garde
 // cochees que les lignes de l'autre.
 
 import { useMemo, useState } from 'react'
 import { useBrouillon, useRepere } from '../../brouillons'
+import { aujourdhui } from '../../format'
 import {
   BarreSelection, CartesChiffrees, EnteteListe, ListeModerne, PiedListe, normaliser, rouvrirCriteres, type ActionLigne, type CarteChiffree,
   type Teinte,
 } from '../../composants/ListeModerne'
-import type { DescripteurEcranVue } from '../../plan/types'
+import type { ChampEcranVue, DescripteurEcranVue } from '../../plan/types'
 import {
   SAISIES_QUI_RESTENT,
   Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
@@ -74,6 +77,9 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
   const [piece, consulter] = useState<PieceLrar>()
   const [saisies, poserSaisies] = useBrouillon<Saisies>('saisies de l’action', {}, { ...SAISIES_QUI_RESTENT, jamaisGarde: sansFichiersParmi(d.parametres) })
   useSaisiesAVue(saisies)
+  // Ce que l'agent a change sur les lignes, par « Libelle › id » ; la derniere date saisie sert aux lignes sans date de depart, le jour sinon.
+  const [parLigne, poserParLigne] = useBrouillon<Saisies>('saisies des lignes', {}, SAISIES_QUI_RESTENT)
+  const [derniereDate, poserDerniereDate] = useState(aujourdhui)
   const [criteres, poserCriteres] = useRepere<Saisies>('critères', {})
   // L'action qui attend « Oui », et les lignes qu'elle vise, par leur cle : sa question se pose sur celles qui sont encore la.
   const [attente, poserAttente] = useRepere<{ geste: string; visees: string[] } | null>('action à confirmer', null)
@@ -123,6 +129,36 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
     cochable: (l) => gestes.some((g) => vaut(g, l)), enTout: (l) => !d.etatsToutCocher?.length || d.etatsToutCocher.includes(l.etat),
   })
   const { choisies } = coches
+  const deLigne = d.saisiesDeLigne ?? []
+  const cleSaisie = (l: LigneTenue, c: ChampEcranVue) => `${c.libelle} › ${l.id ?? ''}`
+  const valeurDeLigne = (l: LigneTenue, c: ChampEcranVue): string | null => {
+    const depart = l.saisies?.[c.libelle]
+    if (depart === undefined) return null
+    if (!choisies.includes(l)) return depart
+    return parLigne[cleSaisie(l, c)] ?? (depart === '' && c.type === 'Date' ? derniereDate : depart)
+  }
+  // Decochee, une ligne oublie ce qu'on y avait saisi.
+  const oublier = (lignes: readonly LigneTenue[]) => {
+    const cles = lignes.flatMap((l) => deLigne.map((c) => cleSaisie(l, c)))
+    if (cles.some((c) => c in parLigne)) poserParLigne((avant) => Object.fromEntries(Object.entries(avant).filter(([c]) => !cles.includes(c))))
+  }
+  const cases = {
+    ...coches,
+    basculer: (i: number) => { oublier(choisies.filter((l) => l.i === i)); coches.basculer(i) },
+    toutes: (cocher: boolean) => { if (!cocher) oublier(choisies); coches.toutes(cocher) },
+  }
+  const saisiesLignes = deLigne.length === 0 ? undefined : {
+    champs: deLigne, valeur: valeurDeLigne,
+    changer: (l: LigneTenue, c: ChampEcranVue, v: string) => {
+      if (c.type === 'Date' && v !== '') poserDerniereDate(v)
+      poserParLigne((avant) => ({ ...avant, [cleSaisie(l, c)]: v }))
+      rouges.retirer(cleLigne(l))
+    },
+  }
+  const saisiesDes = (visees: readonly LigneTenue[]): Saisies => Object.fromEntries(visees.flatMap((l) => deLigne.flatMap((c) => {
+    const v = valeurDeLigne(l, c)
+    return v === null || v === '' ? [] : [[cleSaisie(l, c), v]]
+  })))
   const portee = (geste: string) => choisies.filter((l) => vaut(geste, l))
   // Pourquoi une action de la barre de selection est grisee : les lignes cochees sont dans un etat, ou un groupe, qu'elle ne vise pas.
   const pourquoiGrise = (geste: string) => {
@@ -149,8 +185,9 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
   const [enCours, poserEnCours] = useState<string | null>(null)
   // Refuse : chaque ligne et chaque saisie que l'ecrivain refuse passe en rouge ; ecrit, plus rien ne l'est.
   const jouer = (geste: string, visees: LigneTenue[]) => {
-    if (partAuServeur(d, vue, 'Agir', geste, visees, saisies)) poserEnCours(geste)
-    void enLot('Agir', geste, visees, saisies,
+    const envoyees = { ...saisies, ...saisiesDes(visees) }
+    if (partAuServeur(d, vue, 'Agir', geste, visees, envoyees)) poserEnCours(geste)
+    void enLot('Agir', geste, visees, envoyees,
       (n) => refus(geste, `sur ${n} ligne${n > 1 ? 's' : ''} : aucune n’est modifiée dans la base`),
       relire, coches.suivi)
       .then((resultats) => {
@@ -265,7 +302,7 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
 
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs} rien={rien}
                      ouvrir={ouvrirLigne ?? dossier?.ouvrir} ouvrable={ouvrirLigne ? undefined : dossier?.peut} occupee={ouvrirLigne ? undefined : dossier?.cherche}
-                     cases={coches}
+                     cases={cases} saisies={saisiesLignes}
                      detail={() => {
                        return (
                          <div className="rig-eg-regles">
@@ -292,7 +329,7 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
         {/* Les gestes en lot, dans la barre noire de selection sous la liste (decision du 09/12/2026 avec le chef du plan-0b5d53ce,
             conv-2427 : elle remplace la barre d'actions en haut) : sur les lignes cochees -- une ligne qu'aucun geste ne vise ne se coche
             pas. La question d'un geste que RIG v2 fait confirmer y prend leur place jusqu'a la reponse, meme posee par le menu d'une ligne. */}
-        <BarreSelection nombre={choisies.length} vider={coches.vider} enCours={enCours}
+        <BarreSelection nombre={choisies.length} vider={() => { oublier(choisies); coches.vider() }} enCours={enCours}
                         question={aConfirmer && { geste: aConfirmer.geste, texte: aConfirmer.question, oui: confirmer, non: () => poserAttente(null) }}
                         actions={[...gestes.map((g, k): ActionLigne => {
                           const visees = portee(g)
