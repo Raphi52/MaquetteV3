@@ -285,7 +285,7 @@ internal sealed class DossierKbis
                 """, [morale.N("IdInscrit")]),
             Mentions = await Lire("""
                 SELECT Id, IdAction, Ordre, NumeroInfogreffe AS Numero, TypeMention, EstDiffusable, EstDiffusableHistorique, NumeroMention, DateMention, Texte
-                FROM rcs.Mention WHERE IdDossier = @id AND NOT (EstDiffusable = 0 AND EstDiffusableHistorique = 0) ORDER BY Ordre
+                FROM rcs.Mention WHERE IdDossier = @id AND NOT (EstDiffusable = 0 AND EstDiffusableHistorique = 0) ORDER BY Ordre, Id
                 """),
             Actions = await Lire("""
                 SELECT a.Id, a.IdDepot, a.IdInscriptionRegistre, i.NumeroChrono, i.DateFormalite, i.EstEnvoyeeInpi, i.Id AS IdInscription, p.PSSGC_ID_PSSCF AS IdPassage, p.PSSGC_NUM_LIAISON AS Liasse,

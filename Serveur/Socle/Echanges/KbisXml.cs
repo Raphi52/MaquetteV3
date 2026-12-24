@@ -56,7 +56,7 @@ internal sealed class ComposeurKbisXml
     public static string TexteDeBase(XElement dossier)
     {
         var texte = new StringBuilder();
-        using (var x = XmlWriter.Create(texte, new XmlWriterSettings { Indent = true, NewLineChars = "\r\n", OmitXmlDeclaration = true })) dossier.WriteTo(x);
+        using (var x = XmlWriter.Create(texte, new XmlWriterSettings { Indent = true, NewLineChars = "\r\n", NewLineHandling = NewLineHandling.None, OmitXmlDeclaration = true })) dossier.WriteTo(x);
         return "<?xml version=\"1.0\"?>\r\n<Dossier xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:infogreffe=\"" + Espace + "\">" + texte.ToString()["<Dossier>".Length..];
     }
 
