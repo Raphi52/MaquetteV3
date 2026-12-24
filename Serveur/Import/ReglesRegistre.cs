@@ -67,7 +67,8 @@ public static class Registre
             ("R_ABREGEPIEC_VALEUR", "Code"), ("R_ABREGEPIEC_LIBELLE_ECRAN", "Libelle"), ("R_ABREGEPIEC_ABREGE_EDIT", "LibelleAbrege"),
             ("R_ABREGEPIEC_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_ABREGEPIEC_DEVELOPPE_EDIT", "LibelleDeveloppe"),
             ("R_ABREGEPIEC_UTILISABLE_SAISIE", "EstActif"), ("R_ABREGEPIEC_SYNONYME", "Synonyme"), ("R_ABREGEPIEC_NOM_PIECE", "NomPiece"),
-            ("R_ABREGEPIEC_INFOGREFFE", "CodeInfogreffe"), ("R_ABREGEPIEC_NUM_ORDRE", "Ordre"), ("R_ABREGEPIEC_CONFIDENTIEL_RNE", "EstConfidentielRne")
+            ("R_ABREGEPIEC_INFOGREFFE", "CodeInfogreffe"), ("R_ABREGEPIEC_NUM_ORDRE", "Ordre"), ("R_ABREGEPIEC_CONFIDENTIEL_RNE", "EstConfidentielRne"),
+            ("R_ABREGEPIEC_FORME_PIECE", "FormePiece"), ("R_ABREGEPIEC_NATURE_ACTE", "NatureActe")
         ])
         {
             EstListe = true,
@@ -75,7 +76,7 @@ public static class Registre
             Ecartees = EcartsDeListe.Ecarter("R_ABREGEPIEC_",
                 (EcartsDeListe.AncienCode, "ISO AMITEL AGORA GAGI PARIS"),
                 (EcartsDeListe.AideSaisie, "REC_AUTH REC_STOP REC_NIV EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES TEXTES_LEGAUX DATE_PIECE_OBLIG AUTEUR_PIECE_OBLI"),
-                ("reglage de saisie ou de publication de RIG v2, qu'aucun ecran de la V3 ne lit", "FORME_PIECE NATURE_ACTE OBJET_ACTE CATEGORIE_DEPOT DCA DPR DAS COMMANDABLE_DCA COMMANDABLE_DPR COMMANDABLE_DAS"),
+                ("reglage de saisie ou de publication de RIG v2, qu'aucun ecran de la V3 ne lit", "OBJET_ACTE CATEGORIE_DEPOT DCA DPR DAS COMMANDABLE_DCA COMMANDABLE_DPR COMMANDABLE_DAS"),
                 (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
                 (EcartsDeListe.Partenaire, "CODE_NFEAI VALEUR_NFEAI CODE_INPI VALEUR_INPI INFOGREFFE_RECEP"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF ETAT")),
