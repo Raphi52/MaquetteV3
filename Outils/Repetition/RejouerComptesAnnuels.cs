@@ -296,7 +296,7 @@ internal static partial class RejouerFormalite
             }
             if (retouche) valeurs[GesteEcran.Cle("Éditions", "Tableau des éditions")] = JsonSerializer.Serialize(lignes);
         }
-        // L'injonction deposee (« 24-DCAINJF_DEPO ») : aucun code de RIG v2 ne l'ajoute, l'agent la tape -- jamais au guichet (1 fois sur 363), 11 depots de l'INPI sur 55 en septembre 2025, 74 sur 86 en janvier 2026.
+        // L'injonction deposee (« 24-DCAINJF_DEPO ») : aucun code de RIG v2 ne l'ajoute, l'agent la tape -- 1 fois au guichet en sept mois ; depots de l'INPI : 11 sur 58 en septembre 2025, 69 sur 72 en janvier 2026, 45 sur 92 en fevrier.
         if (articlesV2.Any(a => T(a, "ARTUT_CODE_ARTICLE").EndsWith("-DCAINJF_DEPO", StringComparison.Ordinal)) && !Propose("Articles").Contains("-DCAINJF_DEPO", StringComparison.Ordinal))
         {
             valeurs[GesteEcran.Cle("Facturation", "Articles")] = $"{Propose("Articles").TrimEnd()}\n{DateTime.Today:yy}-DCAINJF_DEPO";
