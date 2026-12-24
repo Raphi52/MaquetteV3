@@ -9,6 +9,7 @@ using RigV3.Serveur.Socle.Editions;
 // hasard quant au contenu, les memes a chaque appel ; les documents que l'agent a repris dans Word ne passent qu'apres les autres. Chacune est jugee deux fois, ses donnees champ par champ et son document mot a mot.
 //   « --tirage »                les modeles judiciaires demandes depuis 2025 que editions.md ne dit pas « couvert » ; « --tirage=EDIT_MESUR,LOT2_OJRCS… » : ces processus ou ces modeles, couverts compris
 //   « --tirage --word »         ceux que RIG v2 imprime avec leur version Word (ModelesWord.cs, DocumentsWordLot2.cs), couverts compris
+//   « --tirage[=…] --par=2 »    deux editions par modele au lieu de cinq
 //   « --tirage[=…] --liste »    le tirage seul, a donner a la copie : RigV3.Repetition demandes-a-soi --editions <ids> --fichier <jeu a soi>
 //   « --tirage[=…] --sans-document »   les donnees seules, sans Word, le XML de RIG v2 garde d'un passage a l'autre : pour travailler, pas pour prouver
 //   detail : %TEMP%\EditionsCheck\<passage>\tirage-modeles.tsv ; les documents qui different, dans serie-processus\
@@ -23,7 +24,7 @@ internal static partial class Programme
 
     /// <summary>Un processus d'edition du judiciaire : les siens propres (EDIT_…, moins les inscriptions et la saisie), et les surveillances.</summary>
     private static bool EstJudiciaire(string processus)
-        => processus is not ("EDIT_INSCR" or "EDIT_LRAR") && processus.StartsWith("ED", StringComparison.Ordinal) || processus is "SURV_DCA" or "SURV_DBE" or "MODI";
+        => Argument("--word") is not null && processus is ("CDAS_LOT2" or "ALL_INSCRIPTIONS_LOT2" or "ARECLAREJ_LOT2" or "ARECLARET_LOT2" or "DIVERGENCE_LOT2" or "SURVEILLANCES") || processus is not ("EDIT_INSCR" or "EDIT_LRAR") && processus.StartsWith("ED", StringComparison.Ordinal) || processus is "SURV_DCA" or "SURV_DBE" or "MODI";
 
     /// <summary>Les editions tirees de chaque modele (code et processus), en une lecture : une requete par modele prenait plus de huit minutes sur RIG_DEV.</summary>
     private static async Task<ILookup<(string Code, string Processus), int>> TirerEditionsAsync(SqlConnection v2)
@@ -31,7 +32,7 @@ internal static partial class Programme
         await using var cmd = new SqlCommand("""
             SELECT x.Code, x.Processus, x.Id, CONVERT(bit, CASE WHEN g.GDRG_NOM_FICHIER LIKE '%.v[0-9]%.doc%' THEN 1 ELSE 0 END), ISNULL((SELECT TOP (1) m.MQTT_USE_DOCX FROM dbo.MAQUETTE AS m WHERE m.MQTT_CODE_MAQUETTE = x.Code), 0) FROM (SELECT d.DMNED_ID_DMNED AS Id, d.DMNED_CODE_MAQUETTE AS Code, d.DMNED_CODE_PROCESSUS AS Processus, d.DMNED_NUM_DOCUMENT_FLUX AS Flux, d.DMNED_NUM_DOCUMENT_EDITION AS Document,
                     ROW_NUMBER() OVER (PARTITION BY d.DMNED_CODE_MAQUETTE, d.DMNED_CODE_PROCESSUS ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), d.DMNED_ID_DMNED))) AS Rang
-                FROM dbo.DEMANDE_EDITION AS d WHERE d.DMNED_DATE_CREATION >= '20250101' AND d.DMNED_ID_DMNED <= @x AND (d.DMNED_CODE_PROCESSUS LIKE 'ED%' OR d.DMNED_CODE_PROCESSUS IN ('SURV_DCA', 'SURV_DBE', 'MODI'))
+                FROM dbo.DEMANDE_EDITION AS d WHERE d.DMNED_DATE_CREATION >= '20250101' AND d.DMNED_ID_DMNED <= @x AND (d.DMNED_CODE_PROCESSUS LIKE 'ED%' OR d.DMNED_CODE_PROCESSUS IN ('SURV_DCA', 'SURV_DBE', 'MODI', 'CDAS_LOT2', 'ALL_INSCRIPTIONS_LOT2', 'ARECLAREJ_LOT2', 'ARECLARET_LOT2', 'DIVERGENCE_LOT2', 'SURVEILLANCES'))
                 AND d.DMNED_NUM_DOCUMENT_FLUX IS NOT NULL AND d.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL) AS x
             INNER LOOP JOIN dbo.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = x.Flux INNER LOOP JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = x.Document
             WHERE x.Rang <= 400 AND f.GDRG_FICHIER IS NOT NULL AND g.GDRG_FICHIER IS NOT NULL
@@ -44,7 +45,7 @@ internal static partial class Programme
         await using var r = await cmd.ExecuteReaderAsync();
         while (await r.ReadAsync()) tirees.Add(((r.GetString(0).Trim().ToUpperInvariant(), r.GetString(1).Trim()), r.GetInt32(2), r.GetBoolean(3) == r.GetBoolean(4)));
         // Un modele a deux versions, .html et Word : seuls comptent les documents de celle que RIG v2 imprime aujourd'hui (MQTT_USE_DOCX), s'il en a deja fait.
-        return tirees.GroupBy(t => t.Modele).SelectMany(g => g.Any(t => t.DuJour) ? g.Where(t => t.DuJour) : g).ToLookup(t => t.Modele, t => t.Id);
+        return tirees.GroupBy(t => t.Modele).SelectMany(g => Argument("--word") is not null || g.Any(t => t.DuJour) ? g.Where(t => t.DuJour) : g).ToLookup(t => t.Modele, t => t.Id);
     }
 
     private static async Task<int> TirageAsync(SqlConnection v3, SqlConnection v2, string sortie)
@@ -72,7 +73,7 @@ internal static partial class Programme
         }
         var tirage = new List<(ModeleDemande Modele, List<int> Editions)>();
         var editionsDe = await TirerEditionsAsync(v2);
-        foreach (var m in modeles) tirage.Add((m, [.. editionsDe[(m.Code.ToUpperInvariant(), m.Processus)].Take(TirageParModele)]));
+        foreach (var m in modeles) tirage.Add((m, [.. editionsDe[(m.Code.ToUpperInvariant(), m.Processus)].Take(int.TryParse(Argument("--par=")?.Split('=', 2)[1], out var par) ? par : TirageParModele)]));
         if (Argument("--liste") is not null)
         {
             Console.WriteLine($"TIRAGE : {tirage.Count} modèles, {tirage.Sum(t => t.Editions.Count)} éditions");
