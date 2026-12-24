@@ -102,6 +102,31 @@ internal static partial class Programme
         }
     }
 
+    /// <summary>La fusion Word seule : la maquette de la base V3 et le XML que RIG v2 a range pour la meme edition, contre son document. Les donnees d'un modele « couvert » sont deja prouvees : il
+    /// ne lui faut que ceci pour passer a sa version Word, et aucun dossier a recopier.</summary>
+    private static async Task<ResultatProcessus> FusionWordSeuleAsync(SqlConnection v3, SqlConnection v2, LecteurWord word, string modele, int id, string sortie)
+    {
+        if (await MoteurModelesHtml.EditionAsync(v2, id, CancellationToken.None, "dbo") is not { NumeroDocument: { } numero } e || await FluxV2Async(v2, id) is not { } flux || await DocumentV2Async(v2, numero) is not { } docV2)
+            return new(false, false, 0, 0, "XML ou document de RIG v2 illisible dans RIG_DEV");
+        if (await ModelesWord.DocumentAsync(v3, e, flux, await DateDocumentV2Async(v2, numero), CancellationToken.None) is not { } docx) return new(true, false, 0, 0, "pas de version Word dans la base V3");
+        var texteV2 = word.Lire(docV2, ".doc");
+        var images = word.Images;
+        var texteV3 = word.Lire(docx, ".docx");
+        if (texteV2 is null || texteV3 is null) return new(true, false, 0, 0, "Word ne lit pas l'un des deux documents");
+        var (manquent, deTrop, mots) = Ecarts(texteV2.Select(SansTypographie).SelectMany(Mots), texteV3.Select(SansTypographie).SelectMany(Mots));
+        var ecarts = new List<string>();
+        if (manquent.Count + deTrop.Count > 0) ecarts.Add($"manquent à la V3 {string.Join(", ", manquent.Take(8))} ; en trop {string.Join(", ", deTrop.Take(8))}");
+        if (images != word.Images) ecarts.Add($"images {images} V2, {word.Images} V3");
+        var dossier = Path.Combine(sortie, "word");
+        ecarts.AddRange(EcartsDeMiseEnPage(word, docV2, docx, dossier, $"{NomSur(modele)}-{id}"));
+        if (ecarts.Count > 0)
+        {
+            await File.WriteAllBytesAsync(Path.Combine(dossier, $"{NomSur(modele)}-{id}-v2.doc"), docV2);
+            await File.WriteAllBytesAsync(Path.Combine(dossier, $"{NomSur(modele)}-{id}-v3.docx"), docx);
+        }
+        return new(true, ecarts.Count == 0, 0, mots, string.Join(" ; ", ecarts));
+    }
+
     /// <summary>Les ecarts de mise en page entre le document Word de RIG v2 et celui de la V3 ; les deux PDF dans <paramref name="dossier"/>, pour les regarder cote a cote.</summary>
     private static List<string> EcartsDeMiseEnPage(LecteurWord word, byte[] docV2, byte[] docV3, string dossier, string nom)
     {

@@ -49,6 +49,9 @@ internal static class FusionMaquette
     /// <summary>La course apres laquelle un paragraphe se coupe : un retour chariot dans une valeur en est un pour Aspose.</summary>
     private static readonly XName Coupure = Rig + "coupure";
 
+    /// <summary>La course qui retient le bord d'une region dont le paragraphe porte autre chose (<see cref="RepeterCommeAspose"/>).</summary>
+    private static readonly XName Bord = Rig + "bord";
+
     /// <summary>Les marques des champs que la mise en page calcule : le numero de la page et leur nombre.</summary>
     internal const string ChampPage = "#PAGE", ChampPages = "#NUMPAGES";
 
@@ -351,6 +354,10 @@ internal static class FusionMaquette
             var modele = new List<XElement> { Paragraphe(pDebut, debut.ElementsAfterSelf()) };
             modele.AddRange(milieu);
             modele.Add(Paragraphe(pFin, fin.ElementsBeforeSelf()));
+            // Le morceau d'un paragraphe qui porte autre chose que la region ne disparait pas avec une region voisine sans donnee : une course le retient, le temps de la fusion.
+            if (debut.ElementsBeforeSelf().Any(Porte)) modele[0].Add(new XElement(W + "r", new XAttribute(Bord, "")));
+            if (fin.ElementsAfterSelf().Any(Porte)) modele[^1].Add(new XElement(W + "r", new XAttribute(Bord, "")));
+            var rien = true;
             var sortie = new List<XElement>();
             // Ce qui precede et ce qui suit la region ne se copie pas, il se deplace : une marque que l'appelant tient (celle d'une region voisine) reste la meme.
             var apres = Detacher(fin.ElementsAfterSelf());
@@ -360,7 +367,9 @@ internal static class FusionMaquette
             {
                 var copie = new XElement(W + "tmp", modele.Select(e => new XElement(e)));
                 FusionnerPortee(copie, ligne);
+                foreach (var bord in copie.Descendants(W + "r").Where(r => r.Attribute(Bord) is not null).ToList()) bord.Remove();
                 var blocs = copie.Elements().ToList();
+                rien &= blocs.Count == 0;
                 for (var i = 0; i < blocs.Count; i++)
                 {
                     var bloc = blocs[i];
@@ -387,7 +396,7 @@ internal static class FusionMaquette
             pFin.Remove();
             pDebut.ReplaceWith(sortie);
             // ReplaceWith copie un element deja place ; ceux-ci ne le sont pas, « courant » est donc bien celui du document.
-            if (lignes.Count == 0) RetirerSiVide(courant);
+            if (rien) RetirerSiVide(courant);
             return true;
         }
         var (trDebut, trFin) = (debut.Ancestors(W + "tr").FirstOrDefault(), fin.Ancestors(W + "tr").FirstOrDefault());
@@ -437,10 +446,16 @@ internal static class FusionMaquette
         }
     }
 
-    /// <summary>Retire un paragraphe dont une region sans donnee n'a rien laisse ; le dernier d'une cellule reste (une cellule finit par un paragraphe).</summary>
+    /// <summary>Vrai pour ce qui fait qu'un paragraphe n'est pas vide : tout sauf sa mise en forme, les signets et une course qui n'a que des blancs. Une course sans rien (une valeur vide)
+    /// compte : le champ a recu sa donnee.</summary>
+    private static bool Porte(XElement e)
+        => e.Name != W + "pPr" && e.Name != W + "bookmarkStart" && e.Name != W + "bookmarkEnd" && e.Name != W + "proofErr"
+           && !(e.Name == W + "r" && e.Attribute(Champ) is null && e.Elements(W + "t").Any() && e.Elements().All(x => x.Name == W + "rPr" || x.Name == W + "t" && string.IsNullOrWhiteSpace(x.Value)));
+
+    /// <summary>Retire un paragraphe dont une region sans donnee n'a rien laisse que des blancs (3801_DEPOT_INS, 4447018) ; le dernier d'une cellule reste (une cellule finit par un paragraphe).</summary>
     private static void RetirerSiVide(XElement p)
     {
-        if (p.Parent is null || p.Elements().Any(e => e.Name != W + "pPr" && e.Name != W + "bookmarkStart" && e.Name != W + "bookmarkEnd" && e.Name != W + "proofErr")) return;
+        if (p.Parent is null || p.Elements().Any(Porte)) return;
         if (p.Parent.Name != W + "body" && p.Parent.Name != W + "tmp" && p.ElementsBeforeSelf().LastOrDefault()?.Name != W + "p" && !p.ElementsAfterSelf().Any()) return;
         p.Remove();
     }

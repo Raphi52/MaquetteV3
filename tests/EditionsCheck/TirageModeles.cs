@@ -8,7 +8,7 @@ using RigV3.Serveur.Socle.Editions;
 // dernieres : une edition choisie. Ici cinq editions par modele (moins s'il en existe moins), dans l'ordre de l'empreinte SHA-256 de leur identifiant : au
 // hasard quant au contenu, les memes a chaque appel ; les documents que l'agent a repris dans Word ne passent qu'apres les autres. Chacune est jugee deux fois, ses donnees champ par champ et son document mot a mot.
 //   « --tirage »                les modeles judiciaires demandes depuis 2025 que editions.md ne dit pas « couvert » ; « --tirage=EDIT_MESUR,LOT2_OJRCS… » : ces processus ou ces modeles, couverts compris
-//   « --tirage --word »         ceux que RIG v2 imprime avec leur version Word (ModelesWord.cs, DocumentsWordLot2.cs), couverts compris
+//   « --tirage --word »         ceux que RIG v2 imprime avec leur version Word (ModelesWord.cs), couverts compris : la fusion seule, sur le XML de RIG v2 (DocumentsWordLot2.cs) ; aucune copie
 //   « --tirage[=…] --par=2 »    deux editions par modele au lieu de cinq
 //   « --tirage[=…] --liste »    le tirage seul, a donner a la copie : RigV3.Repetition demandes-a-soi --editions <ids> --fichier <jeu a soi>
 //   « --tirage[=…] --sans-document »   les donnees seules, sans Word, le XML de RIG v2 garde d'un passage a l'autre : pour travailler, pas pour prouver
@@ -32,7 +32,7 @@ internal static partial class Programme
         await using var cmd = new SqlCommand("""
             SELECT x.Code, x.Processus, x.Id, CONVERT(bit, CASE WHEN g.GDRG_NOM_FICHIER LIKE '%.v[0-9]%.doc%' THEN 1 ELSE 0 END), ISNULL((SELECT TOP (1) m.MQTT_USE_DOCX FROM dbo.MAQUETTE AS m WHERE m.MQTT_CODE_MAQUETTE = x.Code), 0) FROM (SELECT d.DMNED_ID_DMNED AS Id, d.DMNED_CODE_MAQUETTE AS Code, d.DMNED_CODE_PROCESSUS AS Processus, d.DMNED_NUM_DOCUMENT_FLUX AS Flux, d.DMNED_NUM_DOCUMENT_EDITION AS Document,
                     ROW_NUMBER() OVER (PARTITION BY d.DMNED_CODE_MAQUETTE, d.DMNED_CODE_PROCESSUS ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), d.DMNED_ID_DMNED))) AS Rang
-                FROM dbo.DEMANDE_EDITION AS d WHERE d.DMNED_DATE_CREATION >= '20250101' AND d.DMNED_ID_DMNED <= @x AND (d.DMNED_CODE_PROCESSUS LIKE 'ED%' OR d.DMNED_CODE_PROCESSUS IN ('SURV_DCA', 'SURV_DBE', 'MODI', 'CDAS_LOT2', 'ALL_INSCRIPTIONS_LOT2', 'ARECLAREJ_LOT2', 'ARECLARET_LOT2', 'DIVERGENCE_LOT2', 'SURVEILLANCES'))
+                FROM dbo.DEMANDE_EDITION AS d WHERE d.DMNED_DATE_CREATION >= @depuis AND d.DMNED_ID_DMNED <= @x AND (d.DMNED_CODE_PROCESSUS LIKE 'ED%' OR d.DMNED_CODE_PROCESSUS IN ('SURV_DCA', 'SURV_DBE', 'MODI', 'CDAS_LOT2', 'ALL_INSCRIPTIONS_LOT2', 'ARECLAREJ_LOT2', 'ARECLARET_LOT2', 'DIVERGENCE_LOT2', 'SURVEILLANCES'))
                 AND d.DMNED_NUM_DOCUMENT_FLUX IS NOT NULL AND d.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL) AS x
             INNER LOOP JOIN dbo.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = x.Flux INNER LOOP JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = x.Document
             WHERE x.Rang <= 400 AND f.GDRG_FICHIER IS NOT NULL AND g.GDRG_FICHIER IS NOT NULL
@@ -41,6 +41,8 @@ internal static partial class Programme
             ORDER BY CASE WHEN g.GDRG_APPLICATION_ARCHIVAGE <> 'RigAffichageDoc' AND ABS(DATEDIFF(minute, f.GDRG_DATE_ARCHIVAGE, g.GDRG_DATE_ARCHIVAGE)) < 60 THEN 0 ELSE 1 END, x.Rang
             """, v2) { CommandTimeout = 600 };
         cmd.Parameters.AddWithValue("@x", DerniereEditionSure);
+        // RIG v2 imprime ses versions Word depuis le 28/08/2026 : sans ce jour, un modele tres demande n'en aurait aucune parmi ses 400 premieres.
+        cmd.Parameters.AddWithValue("@depuis", Argument("--word") is not null ? new DateTime(2026, 8, 28) : new DateTime(2025, 1, 1));
         var tirees = new List<((string, string) Modele, int Id, bool DuJour)>();
         await using var r = await cmd.ExecuteReaderAsync();
         while (await r.ReadAsync()) tirees.Add(((r.GetString(0).Trim().ToUpperInvariant(), r.GetString(1).Trim()), r.GetInt32(2), r.GetBoolean(3) == r.GetBoolean(4)));
@@ -99,7 +101,7 @@ internal static partial class Programme
                 try
                 {
                     await GreffeDuJourAsync(v3, await DateFluxGardeeAsync(v2, id));
-                    r = sansDocument ? await DonneesSeulesAsync(v3, v2, m, id) : await UnModeleProcessusAsync(v3, v2, word, new(m.Code, m.Processus, id, ""), sortie);
+                    r = Argument("--word") is not null ? await FusionWordSeuleAsync(v3, v2, word, m.Code, id, sortie) : sansDocument ? await DonneesSeulesAsync(v3, v2, m, id) : await UnModeleProcessusAsync(v3, v2, word, new(m.Code, m.Processus, id, ""), sortie);
                 }
                 catch (Exception ex) when (ex is SqlException or IOException or XmlException or InvalidOperationException or InvalidCastException)
                 { r = new(false, false, 0, 0, "erreur : " + ex.Message.Replace('\n', ' ').Replace('\r', ' ')); }

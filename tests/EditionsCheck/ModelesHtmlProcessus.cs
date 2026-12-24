@@ -106,7 +106,10 @@ internal static partial class Programme
 
     /// <summary>Un modele sur sa demande d'edition de reference : le XML de la V3 (base V3) contre celui de RIG v2, champ par champ, puis le document
     /// fabrique depuis ce XML contre celui de RIG v2, mot a mot.</summary>
-    private static async Task<ResultatProcessus> UnModeleProcessusAsync(SqlConnection v3, SqlConnection v2, LecteurWord word, LigneProcessus l, string sortie)
+    private static Task<ResultatProcessus> UnModeleProcessusAsync(SqlConnection v3, SqlConnection v2, LecteurWord word, LigneProcessus l, string sortie)
+        => AvecLignesDeRigDevAsync(v3, v2, l.Edition, () => UnModeleAsync(v3, v2, word, l, sortie));
+
+    private static async Task<ResultatProcessus> UnModeleAsync(SqlConnection v3, SqlConnection v2, LecteurWord word, LigneProcessus l, string sortie)
     {
         var e = await MoteurModelesHtml.EditionAsync(v3, l.Edition, CancellationToken.None);
         if (e is null) return new(false, false, 0, 0, "demande d'édition absente de la base V3 (copie de dev : .\\donnees-dev.ps1 -Completer)");

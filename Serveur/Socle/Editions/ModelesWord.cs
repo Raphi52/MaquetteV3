@@ -112,14 +112,14 @@ internal static class ModelesWord
     /// <summary>
     /// « 40, JUDO123 » : le code carre de RIG v2 (DatamatrixReplacingCallback) ; null si la balise n'a pas de code (RIG v2 la laisse, la V3 l'efface). La taille demandee ne sert pas : l'image
     /// a celle d'AmiAsposeBarCode.GetDataMatrix(code, marge, 96) -- deux pixels par module, douze de marge a gauche et en haut, onze a droite et en bas (51 pour 14 modules, edition 4448070) --
-    /// et elle flotte a droite de sa colonne, sans deplacer le texte.
+    /// et elle flotte a droite de sa colonne, sans deplacer le texte. Le code se prend avec ses blancs (« {# 35, 2022O01234 #} ») : RIG v2 les encode, et le symbole en grandit d'un cran (4447724).
     /// </summary>
     private static XElement? CodeCarre(string balise, string partie, FusionDocx.Paquet paquet)
     {
         if (balise.Split(',', 2) is not [var demandee, var code] || !int.TryParse(demandee.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out _) || code.Trim().Length == 0) return null;
         const int pixelsParModule = 2, marge = 12;
-        var taille = DataMatrix.Grille(code.Trim()).GetLength(0) * pixelsParModule + 2 * marge - 1;
-        var course = paquet.RunImage(partie, new FusionDocx.Image(DataMatrix.Png(code.Trim(), taille, marge, pixelsParModule), "png", taille, taille), taille, taille, null);
+        var taille = DataMatrix.Grille(code).GetLength(0) * pixelsParModule + 2 * marge - 1;
+        var course = paquet.RunImage(partie, new FusionDocx.Image(DataMatrix.Png(code, taille, marge, pixelsParModule), "png", taille, taille), taille, taille, null);
         XNamespace wp = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
         var enLigne = course.Descendants(wp + "inline").Single();
         enLigne.ReplaceWith(new XElement(wp + "anchor", new XAttribute("distT", 0), new XAttribute("distB", 0), new XAttribute("distL", 0), new XAttribute("distR", 0), new XAttribute("simplePos", 0),

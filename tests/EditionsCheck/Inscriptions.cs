@@ -184,6 +184,12 @@ internal static partial class Programme
         if (docx is null) return;
         var page = EcartsDeMiseEnPage(word, docV2, docx, dossier, $"{modele}-{id}");
         Exiger(page.Count == 0, $"{cas} : mise en page de la version Word, pages, tableaux, images et paragraphes à leur place{(page.Count == 0 ? "" : " -- " + string.Join(" ; ", page))}");
+        // « Visualiser » rend cette version ; si le greffe a changé le texte du modèle dans « Modèles de courriers », c'est son texte qui sort, pas la version Word.
+        async Task<string> NomRendu() => (await MoteurModelesHtml.DocumentAsync(v3, e, date, CancellationToken.None))?.Nom ?? "rien";
+        var rendu = await NomRendu();
+        await SqlAsync(v3, $"INSERT INTO edi.VersionModele (CodeMaquette, Numero, Corps, Resume, IdCompte) SELECT '{modele}', 2 + ISNULL(MAX(v.Numero), 1), N'<html><body>Texte du greffe</body></html>', N'banc', (SELECT MIN(Id) FROM soc.Compte) FROM edi.VersionModele AS v WHERE v.CodeMaquette = '{modele}'");
+        var change = await NomRendu();
+        Exiger(rendu.EndsWith(".docx", StringComparison.Ordinal) && change.EndsWith(".doc", StringComparison.Ordinal), $"{cas} : « Visualiser » rend la version Word ({rendu}), et le texte du greffe une fois changé ({change})");
     }
 
     /// <summary>Le XML d'une édition en « étape #j › opération #i › [ult] » → valeur ; une étape ou une opération y est aussi, même vide.</summary>
