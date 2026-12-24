@@ -275,7 +275,7 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
         // L'utilisateur courant de RIG v2 (Utilisateur.GetUtilisateurCourant, l. 237) : le compte de l'agent, repris de UTILISATEUR
         // (Serveur/Recopie/FichesV3.cs:250 : CompteWindows = UTLST_LOGIN, Nom = UTLST_NOM, Prenom = UTLST_PRENOM ; IdV2 = UTLST_ID_UTLST).
         if (await UtilisateurFnigAsync(geste, "CompteWindows", geste.Agent.CompteWindows, ct) is not var (idCompte, utilisateurFnig))
-            return IssueGeste.Refuser("Votre compte n'a pas d'utilisateur RIG v2 : la désactivation ne peut pas porter son auteur (Utilisateur).");
+            return IssueGeste.Refuser("Votre compte n'a pas d'utilisateur RIG v2 : la désactivation ne peut pas porter son auteur (CFNIG_UTILISATEUR).");
         var raison = geste.Demande.Valeurs.TryGetValue(RaisonAnnulation, out var saisie) ? saisie.Trim() : "";
 
         var traces = new List<TraceGeste>();

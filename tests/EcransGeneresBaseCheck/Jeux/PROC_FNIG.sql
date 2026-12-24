@@ -39,7 +39,7 @@ INSERT INTO jeu.InterdictionGerer (Id, DateJugement, DateFin, Patronyme, Prenoms
 --            (OPE_EDITION_JUGEMENT.cs:211-212 ; jumeau accepte : 2600309).
 INSERT INTO jeu.DemandeCasier (Id, Ordre, Sexe, Patronyme, Prenoms) VALUES (300391, 1, 'F', 'FNIGBANC', 'Alice'), (300392, 1, 'M', 'FNIGBANC', 'Bruno'),
     (300393, 1, 'F', 'FNIGBANC', 'Chloé'), (300397, 1, 'M', 'FNIGBANC', 'Gilles'), (300398, 1, 'M', 'FNIGBANC', 'Hugo');
-INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, Desactive) VALUES (2000909, 'banc.origine', 'ORIGINE', 'Agent', 'ORIG', 'M.', 0);
+INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, Desactive) VALUES (2000909, 'banc.origine', 'ORIGINE', 'Agent', 'ORIG', 'M.', 1);
 UPDATE rcs.InterdictionGerer SET IdDemandeCasier = 300391, CreeLe = DATEADD(DAY, -30, @aujourdhui),
     DateDebut = DATEADD(DAY, -30, @aujourdhui), NumeroFnig = 'FNIG0300301',
     Utilisateur = 'banc.origine : ORIGINE Agent', IdCompte = (SELECT Id FROM soc.Compte WHERE CompteWindows = 'banc.origine'), Sanction = 'Interdiction de gerer'
