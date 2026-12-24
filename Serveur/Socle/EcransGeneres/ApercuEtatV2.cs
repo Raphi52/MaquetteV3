@@ -34,6 +34,10 @@ internal static class ApercuEtatV2
     /// <summary>Le type de génération d'un état (DemandeEdition.eTypeGeneration.FUSION_CRYSTAL, posé par EditionsEtatsV2.PoserAsync).</summary>
     internal const string TypeEtat = "FUSION_CRYSTAL";
 
+    /// <summary>Le type des etats que RIG v2 fabrique sur le poste puis enregistre comme un document deja fait (les avis d'admission, CreancesPcV2.AvisAsync) :
+    /// la V3 les pose sous ce type avec leur REQUETE, et les fabrique a l'ouverture.</summary>
+    internal const string TypeEtatDuPoste = "EMISSION_SIMPLE";
+
     /// <summary>Les lignes montrées au plus ; au-delà, le pied de page le dit.</summary>
     internal const int LignesMax = 5000;
 
@@ -47,10 +51,10 @@ internal static class ApercuEtatV2
     internal sealed record Parametres(string Titre, string Requete, int? Lignes, IReadOnlyList<(string Cle, string Valeur)> Totaux);
 
     /// <summary>Les paramètres de l'état d'une demande d'édition, lus de sa liste de paramètres (ListeParametre.GetXmlParametre :
-    /// &lt;PARAMETRES cle="valeur" ... /&gt;) ; null si ce n'est pas un état FUSION_CRYSTAL portant une REQUETE.</summary>
+    /// &lt;PARAMETRES cle="valeur" ... /&gt;) ; null si ce n'est pas un état (l'un des deux types) portant une REQUETE.</summary>
     internal static Parametres? Lire(string? typeGeneration, string? liste)
     {
-        if (!string.Equals(typeGeneration?.Trim(), TypeEtat, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(liste)) return null;
+        if (typeGeneration?.Trim() is not (TypeEtat or TypeEtatDuPoste) || string.IsNullOrWhiteSpace(liste)) return null;
         XElement racine;
         try { racine = XElement.Parse(liste); }
         catch (XmlException) { return null; }

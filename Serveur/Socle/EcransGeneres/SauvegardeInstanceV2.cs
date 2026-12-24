@@ -242,9 +242,7 @@ internal static class SauvegardeInstanceV2
     internal static async Task<string?> ValiderAsync(GesteEnCours geste, int idDemande, string codeProcessus, CancellationToken ct, string etat = "V")
     {
         var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        if (etat == "V" && colonnes.Contains("DMND_DATE_VALIDATION"))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @d AND DMND_DATE_VALIDATION IS NULL", ct,
-                new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", idDemande));
+        if (etat == "V") await CreationV2.DaterValidationAsync(geste, idDemande, ct);
         // L'agent de la demande : Demande.Sauve pose l'utilisateur courant (DMND_ID_UTLST = UTLST_ID_UTLST, Demande\Demande.cs:605-607) ;
         // dans la V3, son identifiant RIG v2 (soc.Compte.IdV2, la lecture de CreationV2.IdV2Async). Sans identifiant RIG v2, rien.
         if (colonnes.Contains("DMND_ID_UTLST"))

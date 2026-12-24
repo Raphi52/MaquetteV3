@@ -378,14 +378,7 @@ internal static class RelancesRsurv
     }
 
     /// <summary>Les colonnes de <paramref name="table"/> dans la base du greffe.</summary>
-    internal static async Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, string table, CancellationToken ct)
-    {
-        var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var r = await geste.LireAsync("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@table)", ct,
-                                                  new SqlParameter("@table", table));
-        while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
-        return colonnes;
-    }
+    internal static Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, string table, CancellationToken ct) => geste.ColonnesAsync(table, ct);
 
     /// <summary>La premiere valeur d'un SELECT dans la transaction du geste ; null sans ligne.</summary>
     internal static async Task<object?> Scalaire(GesteEnCours geste, string sql, CancellationToken ct, params SqlParameter[] p)

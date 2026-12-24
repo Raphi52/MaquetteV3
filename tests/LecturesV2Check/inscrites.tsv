@@ -59,6 +59,11 @@ Serveur/Socle/Demandes/LectureDemande.cs	ETAT_DEMANDE	1	cfbaa5d3
 Serveur/Socle/Demandes/LectureDemande.cs	LIGNE_RAPP_GENE	1	cfbaa5d3	
 Serveur/Socle/Demandes/LectureDemande.cs	VENTILATION	1	cfbaa5d3	
 Serveur/Socle/EcransGeneres/CreationV2.cs	CHEF_DEMANDE	1	e67b938f	
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancesASigner.cs	FONCTION_PC	1	a16e5739	plan-9ec7f16d lot 36
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancesASigner.cs	GERER_PC	1	a16e5739	plan-9ec7f16d lot 36
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancesASigner.cs	INTERVENANT_PC	1	a16e5739	plan-9ec7f16d lot 36
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancesASigner.cs	INTERVENANT_PC_REPER	1	a16e5739	plan-9ec7f16d lot 36
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancesASigner.cs	MANDATAIRE_PC	1	a16e5739	plan-9ec7f16d lot 36
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs	DECISION_JUDICIAIRE	1	e67b938f	
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs	INSTANCE	1	e67b938f	
 Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs	DOSSIER_DEMANDE	1	e67b938f	
@@ -798,3 +803,4 @@ Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION	1	74c17712	plan-9e
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION_EMAIL	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMAT_DCA	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	EXPRIMER	1	74c17712	plan-9ec7f16d lot 35
+Serveur/Socle/EcransGeneres/ContestationsCreancesV2.cs	DEMANDE_EDITION	1	a0bc6de4	plan-9ec7f16d lot 37

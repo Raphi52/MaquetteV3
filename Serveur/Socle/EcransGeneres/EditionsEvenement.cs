@@ -57,8 +57,9 @@ internal static class EditionsEvenement
     /// <paramref name="idDemande"/> (son numero <paramref name="numeroDemande"/> va dans les parametres de generation) ;
     /// <paramref name="remplacants"/> : les destinataires que le geste substitue a ceux de leur code ; <paramref name="codeBarre"/> :
     /// le code-barre de sa piece numerisee (GenerateCodeBarre).</summary>
+    /// <remarks><paramref name="retenu"/> : les destinataires que l'agent garde, par leur code (PART_AVF, DIR...) ; null : tous, comme le tableau des editions de RIG v2 les propose.</remarks>
     internal static async Task<Bilan> CreerAsync(GesteEnCours geste, int idDemande, string? numeroDemande, int idEvenement, CancellationToken ct,
-                                                 IReadOnlyList<Remplacant>? remplacants = null, bool codeBarre = false)
+                                                 IReadOnlyList<Remplacant>? remplacants = null, bool codeBarre = false, Func<string?, bool>? retenu = null)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
             || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null
@@ -127,7 +128,7 @@ internal static class EditionsEvenement
         var procedure = avecPcOuPrevention ? await NumeroProcedureAsync(geste, idInstance, ct) : "";
         var numerosEvenement = procedure.Length == 0 ? numeros : string.Join(" ", new[] { role, procedure, repertoire }.Where(n => !string.IsNullOrEmpty(n)));
         var editions = new List<string>();
-        foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions).Where(e => !EditionsEvenementV2.ImprimeInutile(e)))
+        foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions).Where(e => !EditionsEvenementV2.ImprimeInutile(e) && (retenu is null || retenu(e.Cible?.Code))))
         {
             // Le tableau des editions les enregistre toutes groupables, quel que soit le reglage (GROUPAGE_AUTOMATIQUE="0" sur 780 des 946 reglages ; RIG_DEV, editions
             // d'origine de 2025-2026 : 1 sur les 51 des MJUDS, 76 des EPENATTENTE, 31 des OPE, 29 des MJUD).
@@ -263,7 +264,8 @@ internal static class EditionsEvenement
     /// FRA. Vide si la base n'a pas la fiche, ou si l'adresse est introuvable.
     /// </summary>
     internal static async Task<string> BlocAdresseAsync(GesteEnCours geste, int idAdresse, CancellationToken ct)
-        => await LignesAdresseAsync(geste, idAdresse, ct) is { } lignes ? Compacte(string.Join("|", lignes)) : "";
+        => geste.AdressesEnBloc.TryGetValue(idAdresse, out var connue) ? connue
+         : geste.AdressesEnBloc[idAdresse] = await LignesAdresseAsync(geste, idAdresse, ct) is { } lignes ? Compacte(string.Join("|", lignes)) : "";
 
     // fix-ok: pas un correctif -- lot 18 (plan-0b5d53ce, 05/12/2026) : AJOUT. Cause mesurée : la liste préparatoire écrit AdresseComplete de RIG v2
     // (ADRESSE\AdresseBase.cs:918-925 = ReturnAdresseCompleteMinouMaj(1, false), séparateur espace, :948-950) ; le socle n'avait que le bloc multi-lignes.

@@ -280,6 +280,7 @@ public static class GuichetCommandesWeb
                                   DMND_EN_COURS = 0
             WHERE DMND_ID_DMND = @d AND DMND_EN_COURS = 1
             """, ct, new SqlParameter("@etat", etat), new SqlParameter("@d", demande));
+        await CreationV2.DaterValidationAsync(geste, demande, ct);
         var rapport = await EditionsV2.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct);
         if (closes > 0 && rapport.Contains("LRPGN_HEURE_FIN") && rapport.Contains("LRPGN_ETAT_DEMANDE_SORTIE"))
             await geste.EcrireAsync("""

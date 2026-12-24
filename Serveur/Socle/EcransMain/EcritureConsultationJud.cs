@@ -81,6 +81,7 @@ internal static class EcritureConsultationJud
             new SqlParameter("@id", id));
         var demandeValidee = idDemande is { } dmnd && await geste.EcrireAsync(
             "UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0 WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", dmnd)) > 0;
+        if (demandeValidee) await CreationV2.DaterValidationAsync(geste, idDemande!.Value, ct);
 
         var objet = reference.Length > 0 ? $"l'enrôlement RPVA {reference}" : $"l'enrôlement n° {id}";
         return IssueGeste.Ecrit($"Enrôlement refusé ({TypesRejet[type]}){(demandeValidee ? " : sa demande est validée" : "")}.",
