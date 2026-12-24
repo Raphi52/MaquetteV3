@@ -348,7 +348,7 @@ public static partial class TransmissionsInfogreffe
             await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
             // Deux passages en meme temps : le second attend cette ligne, la trouve prise et ne fait rien.
             if (await ExecuterAsync(commune, tx, "UPDATE edi.FichierEntrant SET AccuseEnvoyeLe = @le WHERE Id = @id AND IdAccuseEnvoye IS NULL;", ct, ("@le", le), ("@id", recu.Id)) == 0) continue;
-            fichiers.Add(await DeposerAsync(commune, tx, ouvrirCommune, greffe, codes, type, "xml", octets, Valider(octets, schemas, SchemaAccuse), [], dossierSortie, le, ct,
+            fichiers.Add(await DeposerAsync(commune, tx, ouvrirCommune, greffe, codes, type, "xml", _ => (octets, Valider(octets, schemas, SchemaAccuse)), [], dossierSortie, le, ct,
                 id => ExecuterAsync(commune, tx, "UPDATE edi.FichierEntrant SET IdAccuseEnvoye = @a WHERE Id = @id;", ct, ("@a", id), ("@id", recu.Id))));
         }
         return fichiers;

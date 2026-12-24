@@ -40,6 +40,11 @@ internal static partial class BancInfogreffe
         await rig.OpenAsync();
         // Le Kbis ne lit que la base du greffe : il passe avant la base commune, longue a preparer.
         if (partie is null or "kbis") await KbisAsync(rig);
+        if (partie is null or "kbis" or "envoi")
+        {
+            await ZipsKbisAsync(edi, schemas);
+            await NonInscritsAsync(edi, rig, schemas);
+        }
         if (partie == "kbis") return;
         await using var commune = await BaseJetable.CreerAsync("InfogreffeCommune");
         await using var greffe = await BaseJetable.CreerAsync("InfogreffeGreffe");
@@ -53,6 +58,7 @@ internal static partial class BancInfogreffe
         try
         {
             if (partie == "site") { await SiteWebAsync(edi, cn); return; }
+            if (partie == "envoi") { await CircuitKbisAsync(rig, cn, commune.Connexion, schemas, sortie); return; }
             await IndexAsync(edi, rig, cn, bg, schemas);
             await DecisionsAsync(edi, schemas);
             await FichiersAsync(edi, cn, Ouvrir, schemas, sortie);
@@ -60,6 +66,7 @@ internal static partial class BancInfogreffe
             await RetoursAsync(edi, rig, cn, bg, schemas);
             await SiteWebAsync(edi, cn);
             await DoublureAsync(cn, commune.Connexion, bg, greffe.Nom, schemas, sortie);
+            await CircuitKbisAsync(rig, cn, commune.Connexion, schemas, sortie);
         }
         finally { if (Directory.Exists(sortie)) Directory.Delete(sortie, true); }
     }
@@ -98,7 +105,7 @@ internal static partial class BancInfogreffe
             var presents = (await Entiers(bg, code == TransmissionsInfogreffe.CodeRcs ? "SELECT Id FROM rcs.ActeDepose" : "SELECT VGIDX_ID_VGIDX FROM v2.VIDIGED_INDEX")).ToHashSet();
             var bilan = await TransmissionsInfogreffe.ExtraireAsync(bg, cn, Greffe, Codes, code, schemas, () => new DateTime(2026, 2, 18, 3, 0, 0), default);
             var produits = (await Lignes(cn, $"SELECT RigId, Reference, Flux, Etat, Erreur FROM edi.FluxSortant WHERE CodeEdi = '{code}'")).ToDictionary(l => (int)l[0]!);
-            var (identiques, ecarts, absents) = (0, new List<string>(), 0);
+            var (identiques, ecarts, absents, autrePartie) = (0, new List<string>(), 0, 0);
             // Une piece envoyee deux fois : le dernier envoi est celui de la ligne d'aujourd'hui.
             foreach (var reel in reels.GroupBy(r => (int)r[1]!).Select(g => g.Last()))
             {
@@ -108,18 +115,31 @@ internal static partial class BancInfogreffe
                 var (attendu, rendu) = (Feuilles((byte[])reel[3]!), Feuilles((byte[]?)produit[2]));
                 var difference = Difference(attendu, rendu) ?? ((string?)reel[2] == (string?)produit[1] ? null : "référence");
                 if (difference is null) identiques++;
-                else ecarts.Add($"{id} : {difference}{(produit[4] is string e ? " ; " + e : "")}");
+                else
+                {
+                    var clients = attendu.FirstOrDefault(f => f.Chemin.EndsWith("/sirenPartie", StringComparison.Ordinal)).Valeur is { } siren ? await ClientsDeMemeQualiteAsync(id, siren) : 0;
+                    if (clients > 1) autrePartie++;
+                    ecarts.Add($"{id} : {difference}{(produit[4] is string e ? " ; " + e : "")}{(clients > 1 ? $" ; l'avocat y représente {clients} parties de même qualité, RIG v2 en nomme une autre" : "")}");
+                }
             }
             foreach (var e in ecarts.Take(12)) Console.WriteLine($"INFO  : écart {code} {e}");
             var compares = identiques + ecarts.Count;
             Exiger(compares > 0 && identiques >= compares * seuil, $"{quoi} : {identiques}/{compares} index identiques à ceux envoyés par RIG v2 (tous les nœuds sauf le numéro et l'heure, et la référence du flux)"
                 + $" ; {absents} supprimés de RIG_DEV depuis ; extraits {bilan.Extraits}/{bilan.AExtraire}");
+            if (code == TransmissionsInfogreffe.CodeJudiciaire)
+                Exiger(autrePartie == ecarts.Count, $"{quoi} : les {ecarts.Count} écarts sont tous une autre partie du même avocat, dans la même affaire (RIG v2 : TOP 1 trié sur la seule qualité, donc au hasard entre elles ; la V3 : la première inscrite)");
             // L'ecriture elle-meme : les octets d'un index, au numero et a l'heure pres.
             var paire = reels.Select(r => ((byte[])r[3]!, produits.GetValueOrDefault((int)r[1]!)?[2] as byte[])).First(p => p.Item2 is not null && Difference(Feuilles(p.Item1), Feuilles(p.Item2)) is null);
             static string Neutre(byte[] o) => Regex.Replace(Encoding.UTF8.GetString(o), "(?<=<(identifiantCentralisation|dateHeureDemande)>)[^<]*", "");
             Exiger(Neutre(paire.Item1) == Neutre(paire.Item2!), $"{quoi} : le texte même de l'index (balises, retraits, accents) est celui de RIG v2");
             Exiger((await TransmissionsInfogreffe.AExtraireAsync(bg, code, new DateTime(2026, 2, 18, 3, 0, 0), default)).Count == 0, $"{quoi} : un second passage n'a plus rien à extraire");
         }
+
+        // Combien de parties cet avocat represente dans l'affaire, de la qualite de celle que RIG v2 a nommee ; 0 si elle n'est pas des siennes.
+        async Task<int> ClientsDeMemeQualiteAsync(int piece, string siren) => Convert.ToInt32(await Scalaire(bg, $"""
+            SELECT COUNT(DISTINCT t.PRT_ID_PRT) FROM v2.VIDIGED_INDEX AS x JOIN v2.PARTIE AS n ON n.PRT_ID_INSTN = x.VGIDX_ID_ENTITE AND n.PRT_SIREN = '{siren}' AND x.VGIDX_ID_DEPOSANT IN (n.PRT_ID_MNDTR_POS, n.PRT_ID_MNDTR_PLAI)
+            JOIN v2.PARTIE AS t ON t.PRT_ID_INSTN = n.PRT_ID_INSTN AND t.PRT_QUALIF_PARTIE = n.PRT_QUALIF_PARTIE AND x.VGIDX_ID_DEPOSANT IN (t.PRT_ID_MNDTR_POS, t.PRT_ID_MNDTR_PLAI) WHERE x.VGIDX_ID_VGIDX = {piece}
+            """), C);
     }
 
     /// <summary>Les lignes de RIG_DEV dont ces actes et ces pieces ont besoin, sous les noms de la V3 (cartes de l'import) ou de RIG v2.</summary>
@@ -520,25 +540,11 @@ internal static partial class BancInfogreffe
             CREATE TABLE v2.DEMAT_GEIDE_DDE_EDITION (GEIDEDE_ID_GEIDEDE int, GEIDEDE_ID_ENTITE int, GEIDEDE_ID_DCJDC int, GEIDEDE_ETAT_DEMAT_GEID varchar(2));
             CREATE TABLE v2.DOCUMENT_DOSSIER (DCMDS_VALEUR_ID_METIER int, DCMDS_PIECES_JOINTES bit); CREATE TABLE v2.VIDIGED_DJ (VGDDJ_ID_DCJDC int);
             """);
-        var serveur = new SqlConnectionStringBuilder(connexionCommune);
-        await Sql(cn, """
-            INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, BaseV3CreeeLe, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe) VALUES (@g, 'Greffe du banc', @s, 'AUCUNE', @b, SYSDATETIME(), 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());
-            """, ("@g", Greffe), ("@s", serveur.DataSource), ("@b", nomBase));
-        serveur.Remove("Data Source");
-        serveur.Remove("Initial Catalog");
+        await InscrireGreffeAsync(cn, connexionCommune, nomBase);
         var (depose, retours) = (Path.Combine(sortie, "doublure-sortie"), Path.Combine(sortie, "doublure-retours"));
         Directory.CreateDirectory(retours);
         var commune = new BaseRig(connexionCommune);
-        EchangesInfogreffe Service(string? greffes, string dossier)
-        {
-            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                [CatalogueGreffes.CleAuthentification] = serveur.ConnectionString, [EchangesInfogreffe.CleGreffes] = greffes, [EchangesInfogreffe.CleDossierRetours] = retours, [EchangesInfogreffe.CleSchemas] = schemas,
-                [EnvoiAvisRcsBanqueDeFrance.CleDossierSortie] = dossier, [$"Echanges:Infogreffe:{Greffe}:CodeClient"] = Codes.CodeClient, [$"Echanges:Infogreffe:{Greffe}:CodeAbonne"] = Codes.CodeAbonne,
-                [$"Echanges:Infogreffe:{Greffe}:CodeGreffeExtelia"] = Codes.CodeGreffeExtelia,
-            }).Build();
-            return new EchangesInfogreffe(new CatalogueGreffes(commune, configuration), commune, new JournalErreurs(commune, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), configuration, NullLogger<EchangesInfogreffe>.Instance);
-        }
+        EchangesInfogreffe Service(string? greffes, string dossier) => ServiceInfogreffe(connexionCommune, schemas, retours, greffes, dossier);
         var fiche = (await new CatalogueGreffes(commune, new ConfigurationBuilder().Build()).ListerAsync()).Single(f => f.Code == Greffe);
         var paris = TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time");
         DateTime Utc(int h) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(new DateTime(2026, 12, 22, h, 10, 0), DateTimeKind.Unspecified), paris);

@@ -27,7 +27,7 @@ public sealed record ReglagesKbis(string VersionSchema = "V2024.03", string Sche
 // CE QUI N'EST PAS REPRIS : la recherche de l'EUID chez Infogreffe (appel exterieur) ; il est calcule, comme RIG v2 le fait quand Infogreffe ne connait pas la societe.
 // Banc : tests\EchangesCheck\Infogreffe.cs, face aux Kbis XML que RIG v2 garde dans KBIS_XML.
 // ============================================================
-internal sealed class ComposeurKbisXml
+internal sealed partial class ComposeurKbisXml
 {
     private readonly DossierKbis t;
     private readonly ListesKbis l;
@@ -86,10 +86,10 @@ internal sealed class ComposeurKbisXml
     private XElement? Naf(LigneKbis? activite) => activite is null || (l["Naf", activite.T("Naf")] ?? l["Ape", activite.T("Ape")]) is not { } c ? null : X("NAF", T("Code", Gauche(c.Infogreffe, 5) ?? ""), T("Libelle", Gauche(c.Libelle, 200) ?? ""));
     private static string? Siren(string siren) => siren.Length == 9 && int.TryParse(siren, out _) ? siren : null;
 
-    /// <summary>Numero.GetNumero : le millesime, la lettre et le chrono sur cinq chiffres ; null si ce n'en est pas un.</summary>
-    private static XElement? Numero(string nom, string numero)
+    /// <summary>Numero.GetNumero : le millesime, la lettre et le chrono sur cinq chiffres ; null si ce n'en est pas un, ou si c'est celui d'un non-inscrit la ou on ne l'attend pas.</summary>
+    private static XElement? Numero(string nom, string numero, bool nonInscrit = false)
     {
-        if (Regex.Match(numero.ToUpperInvariant(), "^([0-9]{2,4})([A-Z]+)([0-9]{1,5})$") is not { Success: true } m || m.Groups[2].Value == "NI") return null;
+        if (Regex.Match(numero.ToUpperInvariant(), "^([0-9]{2,4})([A-Z]+)([0-9]{1,5})$") is not { Success: true } m || (m.Groups[2].Value == "NI") != nonInscrit) return null;
         var an = m.Groups[1].Value.Length == 4 ? m.Groups[1].Value : (int.Parse(m.Groups[1].Value, C) > 50 ? "19" : "20") + m.Groups[1].Value;
         return int.Parse(an, C) < 1953 ? null : X(nom, T("Millesime", an), T("Statut", m.Groups[2].Value), T("Chrono", m.Groups[3].Value.PadLeft(5, '0')));
     }

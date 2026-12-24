@@ -48,7 +48,7 @@ internal sealed class ListesKbis
         ("Nationalite", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleMajuscule AS Libelle FROM ref.Nationalite"),
         ("Civilite", "SELECT Code, CodeInfogreffe AS Infogreffe, EstToujoursPersonnePhysique, EstToujoursPersonneMorale, EstSexeMasculin, EstSexeFeminin FROM ref.Civilite"),
         ("Forme", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleDeveloppe AS Libelle, TypeBeneficiaire, SiegeEtranger FROM ref.FormeJuridique"),
-        ("Greffe", "SELECT Code, CodeInfogreffe AS Infogreffe, Ville AS Libelle FROM ref.Greffe"),
+        ("Greffe", "SELECT g.Code, g.CodeInfogreffe AS Infogreffe, g.Ville AS Libelle, t.NomTribunalMinuscule AS Tribunal FROM ref.Greffe AS g LEFT JOIN ref.TypeGreffe AS t ON t.Code = g.TypeGreffe"),
         ("Voie", "SELECT Code, Libelle FROM ref.TypeVoie"),
         ("Departement", "SELECT Code, Code AS Infogreffe FROM ref.Departement"),
         ("Monnaie", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleMajuscule AS Libelle FROM ref.Monnaie"),
@@ -85,6 +85,9 @@ internal sealed class ListesKbis
         lues.Ressort = (await LigneKbis.LireAsync(cn, null, "SELECT TOP (1) CodeGreffePourAdresse FROM ref.InformationGreffe", ct)).FirstOrDefault()?.T("CodeGreffePourAdresse") ?? "";
         return lues;
     }
+
+    /// <summary>TYPE_GREFFE.GetTypeGreffeByCodeGreffe : « Tribunal de Commerce », sauf la ou la justice a un autre nom.</summary>
+    public string Tribunal(string greffe) => this["Greffe", greffe]?.Plus.Plein("Tribunal") ?? "Tribunal de Commerce";
 
     public LigneKbis? CommuneParInsee(string insee) => communesParInsee.GetValueOrDefault(insee);
 
@@ -127,7 +130,7 @@ internal sealed class ListesKbis
 }
 
 /// <summary>Les lignes d'un dossier dont son Kbis XML complet est fait (KbisXml.cs), chaque collection avec le filtre et l'ordre de RIG v2 (DossierRCS.cs:1000-1420).</summary>
-internal sealed class DossierKbis
+internal sealed partial class DossierKbis
 {
     public required LigneKbis Dossier { get; init; }
     public LigneKbis? Morale { get; init; }
@@ -160,6 +163,8 @@ internal sealed class DossierKbis
     private const string Dans = "(SELECT CONVERT(int, NULLIF(x.value, '')) FROM STRING_SPLIT(@ids, ',') AS x)", DuDossier = "SELECT e.ETBLS_ID_ETBLS FROM v2.ETABLISSEMENT AS e WHERE e.ETBLS_ID_DSRCS = @id",
         DesBranches = "SELECT b.BRACT_ID_ANACT FROM v2.BRANCHE_ACTIVITE AS b JOIN v2.ETABLISSEMENT AS e ON e.ETBLS_ID_ETBLS = b.BRACT_ID_ETBLS WHERE e.ETBLS_ID_DSRCS = @id",
         DesActions = "SELECT a.Id FROM rcs.Action AS a WHERE a.IdDossier = @id", DesDepots = "SELECT a.IdDepot FROM rcs.Action AS a WHERE a.IdDossier = @id AND a.IdDepot IS NOT NULL";
+
+    private const string ColonnesAdresse = "Id, PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, BoitePostale, SuiteAdresse, CodePostal, Localite, Cedex, Pays, CodeInsee";
 
     /// <summary>Les colonnes d'une mutation de fonds et d'une location-gerance, aux memes noms.</summary>
     private static string Fonds(string prefixe, string cle, string plus) => $"""
@@ -310,7 +315,7 @@ internal sealed class DossierKbis
                 WHERE v.IdAction IN ({DesActions}) AND v.Statut = 0 ORDER BY v.Id, d.Id
                 """),
             Adresses = (await Lire($"""
-                SELECT Id, PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, BoitePostale, SuiteAdresse, CodePostal, Localite, Cedex, Pays, CodeInsee FROM rcs.Adresse WHERE Id IN {Dans}
+                SELECT {ColonnesAdresse} FROM rcs.Adresse WHERE Id IN {Dans}
                 """, new[] { physique }.OfType<LigneKbis>().Concat(etablissements).Concat(entourages).Concat(horsRessort).Concat(dirigeants).Concat(representants).Concat(situations).Concat(beneficiaires).Concat(patrimoines)
                 .SelectMany(l => new[] { l.N("IdAdresse"), l.N("IdAdresseGestion") }))).ToDictionary(a => a.N("Id")!.Value),
         };

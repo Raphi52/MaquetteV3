@@ -14,17 +14,16 @@ internal static partial class BancInfogreffe
 {
     private const int TiragesKbis = 100;
 
+    private const string ColonnesAdresseV2 = "SELECT ADRBS_ID_ADRBS AS Id, ADRBS_PRE_ADRESSE AS PreAdresse, ADRBS_NUM_VOIE AS NumeroVoie, ADRBS_COMPLEMENT_NO AS ComplementNumero, ADRBS_TYPE_VOIE AS TypeVoie, ADRBS_NOM_VOIE AS NomVoie, " +
+        "ADRBS_BOITE_POSTALE AS BoitePostale, ADRBS_SUITE_ADRESSE AS SuiteAdresse, ADRBS_CODE_POSTAL AS CodePostal, ADRBS_LOCALITE_POSTALE AS Localite, ADRBS_CEDEX AS Cedex, ADRBS_PAYS AS Pays, ADRBS_CODE_INSEE AS CodeInsee FROM dbo.ADRESSE_BASE";
+
     private static async Task KbisAsync(SqlConnection rig)
     {
         var tous = Environment.GetEnvironmentVariable("RIGV3_KBIS_TOUS") == "1";
         await using var jetable = await BaseJetable.CreerAsync("InfogreffeKbis");
         await using var bg = new SqlConnection(jetable.Connexion);
         await bg.OpenAsync();
-        var kbis = await Lignes(rig, $"""
-            SELECT TOP ({(tous ? 100000 : TiragesKbis)}) k.KBIS_ID_KBIS, k.KBIS_ID_DSRCS, k.KBIS_XML FROM dbo.KBIS_XML AS k JOIN dbo.DOSSIER_RCS AS d ON d.DSSRC_ID_DSRCS = k.KBIS_ID_DSRCS
-            WHERE k.KBIS_IS_LAST = 1 AND k.KBIS_XML IS NOT NULL AND (d.DSSRC_DATE_MAJ IS NULL OR d.DSSRC_DATE_MAJ <= DATEADD(minute, 2, k.KBIS_DATE_GENERATION))
-            ORDER BY HASHBYTES('MD5', CONVERT(varchar(20), k.KBIS_ID_DSRCS))
-            """);
+        var kbis = await KbisTiresAsync(rig, tous ? 100000 : TiragesKbis);
         await RemplirKbisAsync(rig, bg, string.Join(',', kbis.Select(k => (int)k[1]!)));
         // Les Kbis du 24/03/2026 sont ceux de la production (greffe 3801, transmis a Infogreffe) ; les suivants sortent d'un poste d'essai qui signe « 9995 », nomme « . » dans tous ses Kbis.
         await Sql(bg, "UPDATE ref.Greffe SET Ville = '.' WHERE Code = '9995'");
@@ -51,6 +50,13 @@ internal static partial class BancInfogreffe
         Exiger(identiques + anciens >= kbis.Count * 0.9, $"Kbis XML complet : {identiques + anciens}/{kbis.Count} dossiers tirés au sort rendus caractère pour caractère comme RIG v2, dont {anciens} composés par une version d'avant la règle des dépôts confidentiels");
     }
 
+    /// <summary>Les derniers Kbis des dossiers non modifies depuis, au sort.</summary>
+    private static Task<List<object?[]>> KbisTiresAsync(SqlConnection rig, int combien) => Lignes(rig, $"""
+        SELECT TOP ({combien}) k.KBIS_ID_KBIS, k.KBIS_ID_DSRCS, k.KBIS_XML FROM dbo.KBIS_XML AS k JOIN dbo.DOSSIER_RCS AS d ON d.DSSRC_ID_DSRCS = k.KBIS_ID_DSRCS
+        WHERE k.KBIS_IS_LAST = 1 AND k.KBIS_XML IS NOT NULL AND (d.DSSRC_DATE_MAJ IS NULL OR d.DSSRC_DATE_MAJ <= DATEADD(minute, 2, k.KBIS_DATE_GENERATION))
+        ORDER BY HASHBYTES('MD5', CONVERT(varchar(20), k.KBIS_ID_DSRCS))
+        """);
+
     /// <summary>
     /// RIG v2 dit « non diffusable » un depot d'actes confidentiel depuis le 25/05/2026 (RigMetier, PR 472, fiche 826) ; la production du 24/03/2026 et des postes non mis a jour le disaient encore
     /// diffusable. La V3 suit la regle d'aujourd'hui. Seul ce mot est remis comme avant, seulement pour un depot que la V3 dit confidentiel et que ce Kbis-la disait diffusable ; tout le reste se compare.
@@ -75,14 +81,20 @@ internal static partial class BancInfogreffe
         return "mise en forme du texte";
     }
 
-    /// <summary>Les lignes de RIG_DEV de ces dossiers, sous les noms de la V3 : les cartes de l'import pour les tables et les vues, la table V2 pour celles qui y sont encore.</summary>
-    private static async Task RemplirKbisAsync(SqlConnection rig, SqlConnection bg, string dossiers)
+    /// <summary>Les listes de codes des Kbis, dans une base neuve.</summary>
+    private static async Task RemplirListesKbisAsync(SqlConnection rig, SqlConnection bg)
     {
         foreach (var schema in new[] { "ref", "rcs", "v2" }) await Sql(bg, $"CREATE SCHEMA {schema}");
-        foreach (var table in new[] { "PAYS", "NATIONALITE", "CIVILITE", "FORME_JURIDIQUE_UTI", "CODE_GREFFE", "TYPE_VOIE", "DEPARTEMENT", "MONNAIE", "CODE_NAF", "CODE_APE", "COMMUNE", "INFO_GREFFE", "TYPE_ADRESSE", "FONCTION_DIRIGEANT",
+        foreach (var table in new[] { "PAYS", "NATIONALITE", "CIVILITE", "FORME_JURIDIQUE_UTI", "CODE_GREFFE", "TYPE_GREFFE", "TYPE_VOIE", "DEPARTEMENT", "MONNAIE", "CODE_NAF", "CODE_APE", "COMMUNE", "INFO_GREFFE", "TYPE_ADRESSE", "FONCTION_DIRIGEANT",
                      "CODE_DUREE_SOCIETE", "CODE_MENTION", "CODE_EVENEMENT_RCS", "ABREGE_PIECE", "CATEGORIE_DEPOT", "DIVERGENCE_REFERENCE" })
             await RecopierAsync(rig, ModeleNeuf.DeV2(table)!.SourceV2, bg, ModeleNeuf.DeV2(table)!.Cible);
         foreach (var table in new[] { "ORIGINE_FONDS", "MODE_EXPLOITATION", "ROLE_ENTOURAGE", "JOURNAL_ANNONCES", "DESTINATION_ETBLS_CFE", "MODE_ARRIVEE", "TYPE_REGISTRE" }) await RecopierAsync(rig, $"SELECT * FROM dbo.{table}", bg, "v2." + table);
+    }
+
+    /// <summary>Les lignes de RIG_DEV de ces dossiers, sous les noms de la V3 : les cartes de l'import pour les tables et les vues, la table V2 pour celles qui y sont encore.</summary>
+    private static async Task RemplirKbisAsync(SqlConnection rig, SqlConnection bg, string dossiers)
+    {
+        await RemplirListesKbisAsync(rig, bg);
 
         const string actions = "SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({0})", depots = "SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({0})",
             etablissements = "SELECT ETBLS_ID_ETBLS FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({0})", branches = "SELECT BRACT_ID_ANACT FROM dbo.BRANCHE_ACTIVITE WHERE BRACT_ID_ETBLS IN (" + etablissements + ")",
@@ -128,11 +140,10 @@ internal static partial class BancInfogreffe
         string Ids(List<int> lus) => string.Join(',', lus.Distinct().Prepend(-1));
         var nommes = Ids(await Entiers(bg, "SELECT MTFND_ID_ENTRG FROM v2.MUTATION_FONDS WHERE MTFND_ID_ENTRG IS NOT NULL UNION SELECT LOI56_ID_ENTRG FROM v2.LOI_1956 WHERE LOI56_ID_ENTRG IS NOT NULL"));
         await RecopierAsync(rig, $"SELECT * FROM dbo.ENTOURAGE WHERE ENTRG_ID_ENTRG IN ({nommes}) OR ENTRG_ID_ETBLS IN ({De(etablissements)}) OR ENTRG_ID_ANACT IN ({De(branches)}) OR ENTRG_ID_INSPM IN ({De(morales)})", bg, "v2.ENTOURAGE");
-        await RecopierAsync(rig, De($"SELECT DMND_ID_DMND, DMND_ID_ACTRC, DMND_ID_ARRV FROM dbo.DEMANDE WHERE DMND_ID_ACTRC IN ({actions})"), bg, "v2.DEMANDE");
+        await RecopierAsync(rig, De($"SELECT DMND_ID_DMND, DMND_ID_ACTRC, DMND_ID_ARRV, DMND_ID_DSRCS, DMND_ETAT_DEMANDE, DMND_DATE_VALIDATION FROM dbo.DEMANDE WHERE DMND_ID_ACTRC IN ({actions})"), bg, "v2.DEMANDE");
         await RecopierAsync(rig, $"SELECT ARRV_ID_ARRV, ARRV_MODE_ARRIVEE FROM dbo.ARRIVEE WHERE ARRV_ID_ARRV IN ({Ids(await Entiers(bg, "SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_ARRV IS NOT NULL"))})", bg, "v2.ARRIVEE");
         var adresses = Ids(await Entiers(bg, "SELECT IdAdresseDomicile FROM rcs.InscritPhysique UNION SELECT IdAdresse FROM rcs.DirigeantNomme UNION SELECT IdAdresse FROM rcs.RepresentantNomme UNION SELECT IdAdresse FROM rcs.SituationNommee UNION SELECT IdAdresse FROM rcs.BeneficiaireNomme UNION " +
             "SELECT IdAdresseGestion FROM rcs.BeneficiaireNomme UNION SELECT ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT UNION SELECT ENTRG_ID_ADRBS FROM v2.ENTOURAGE UNION SELECT HRRSS_ID_ADRBS FROM v2.HORS_RESSORT UNION SELECT AFFPA_ID_ADRBS FROM v2.AFFECTATION_PATRIMOINE"));
-        await RecopierAsync(rig, "SELECT ADRBS_ID_ADRBS AS Id, ADRBS_PRE_ADRESSE AS PreAdresse, ADRBS_NUM_VOIE AS NumeroVoie, ADRBS_COMPLEMENT_NO AS ComplementNumero, ADRBS_TYPE_VOIE AS TypeVoie, ADRBS_NOM_VOIE AS NomVoie, ADRBS_BOITE_POSTALE AS BoitePostale, " +
-            $"ADRBS_SUITE_ADRESSE AS SuiteAdresse, ADRBS_CODE_POSTAL AS CodePostal, ADRBS_LOCALITE_POSTALE AS Localite, ADRBS_CEDEX AS Cedex, ADRBS_PAYS AS Pays, ADRBS_CODE_INSEE AS CodeInsee FROM dbo.ADRESSE_BASE WHERE ADRBS_ID_ADRBS IN ({adresses})", bg, "rcs.Adresse");
+        await RecopierAsync(rig, $"{ColonnesAdresseV2} WHERE ADRBS_ID_ADRBS IN ({adresses})", bg, "rcs.Adresse");
     }
 }
