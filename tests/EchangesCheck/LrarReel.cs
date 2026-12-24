@@ -250,14 +250,17 @@ internal static partial class BancLrar
         var justes = new HashSet<string>();
         // La production date d'avant le 24/03/2026 ; RIG v2 a change depuis, et la V3 suit le code d'aujourd'hui (partie B) :
         //   - 02/04/2026 (b15f67ba9) : l'accuse ne date plus la lettre quand un statut date vient apres lui ; avant, sa date l'emportait toujours ;
+        //   - 23/03/2026 (fadf3e1ef) : un statut date n'est retenu qu'apres 48 h sans statut posterieur ; avant, il datait la lettre des son arrivee ;
         //   - un statut deja la (meme code, meme jour de depot) ne se double plus.
-        List<string> regle = [], doublons = [];
+        List<string> regle = [], immediates = [], doublons = [];
         foreach (var l in lettres)
         {
             var avant = ecarts.Values.Sum(v => v.Count);
             var siens = statuts.Where(s => s.Numero == l.Numero).ToList();
             if (production[l.Numero][1] is DateTime datee && datee == l.Accuse && T(v3Lettres[l.Numero][1]) != T(datee)
                 && siens.Any(s => types.ContainsKey(s.Code) && s.Change > datee && T(s.Change) == T(v3Lettres[l.Numero][1]) && types[s.Code] == v3Lettres[l.Numero][2] as string)) { regle.Add(l.Numero); continue; }
+            if (production[l.Numero][1] is DateTime immediate && T(v3Lettres[l.Numero][1]) != T(immediate) && siens.Any(s => s.Change == immediate && s.Integre < new DateTime(2026, 3, 23)
+                    && types.GetValueOrDefault(s.Code) == production[l.Numero][2] as string) && siens.Any(s => s.Change > immediate)) { immediates.Add(l.Numero); continue; }
             if (siens.Select(s => (s.Code, s.Depot)).Distinct().Count() is var uniques && uniques < siens.Count && Val(dematV3, l.Numero).Count == uniques) { doublons.Add(l.Numero); continue; }
             string[] champs = ["", "date de réception", "type", "timbre", "pli CIP", "mode"];
             for (var i = 1; i < champs.Length; i++)
@@ -269,8 +272,8 @@ internal static partial class BancLrar
             if (ecarts.Values.Sum(v => v.Count) == avant) justes.Add(l.Numero);
         }
         foreach (var (quoi, liste) in ecarts) { Console.WriteLine($"      écart « {quoi} » : {liste.Count}"); foreach (var e in liste.Take(8)) Console.WriteLine("        " + e); }
-        Exiger(justes.Count + regle.Count + doublons.Count >= lettres.Count * 9 / 10 && justes.Count >= lettres.Count * 7 / 10, $"histoire rejouée : sur {lettres.Count} lettres, {regle.Count} datées autrement par la règle que RIG v2 a changée "
-            + $"le 02/04/2026, {doublons.Count} avec un statut doublé que RIG v2 n'écrit plus, {lettres.Count - justes.Count - regle.Count - doublons.Count} inexpliquée(s), {justes.Count} identiques à ce que RIG v2 a écrit en production (date et type de réception, timbre, pli, mode, "
+        Exiger(justes.Count + regle.Count + immediates.Count + doublons.Count == lettres.Count && justes.Count >= lettres.Count * 7 / 10, $"histoire rejouée : sur {lettres.Count} lettres, {regle.Count} datées autrement par la règle que RIG v2 a changée "
+            + $"le 02/04/2026, {immediates.Count} par celle du 23/03/2026 (un statut datait la lettre sans attendre les suivants), {doublons.Count} avec un statut doublé que RIG v2 n'écrit plus, {lettres.Count - justes.Count - regle.Count - immediates.Count - doublons.Count} inexpliquée(s), {justes.Count} identiques à ce que RIG v2 a écrit en production (date et type de réception, timbre, pli, mode, "
             + $"{dematProd.Values.Sum(v => v.Count)} statuts, {indexProd.Values.Count} classements en GED, libellé et affaire compris, {lettres.Count(l => l.Voie == "divergence")} en divergence)");
         var doubles = await Lignes(v3G.Connexion, "SELECT Numero, Nature, COUNT(*) FROM edi.PieceLrar GROUP BY Numero, Nature HAVING COUNT(*) > 1");
         var avantRelance = (await Lignes(v3G.Connexion, "SELECT (SELECT COUNT(*) FROM v2.LRAR_DEMAT), (SELECT COUNT(*) FROM v2.VIDIGED_INDEX), (SELECT COUNT(*) FROM doc.Piece), (SELECT COUNT(*) FROM edi.PieceLrar), (SELECT COUNT(*) FROM v2.GED_RIG)"))[0];

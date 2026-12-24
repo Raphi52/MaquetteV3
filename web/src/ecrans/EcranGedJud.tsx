@@ -112,7 +112,7 @@ type Volet = { genre: 'liaison' } | { genre: 'diffusion'; numeros: string[] } | 
 interface Modification { etat: string; motif: string; commentaire: string; nature: string }
 /** Les cases touchees : la liste des decisions liees, elle, est relue. */
 interface Liens { coches: number[]; decoches: number[] }
-interface Diffusion { destinataires: DestinataireSaisi[]; objet: string; texte: string; modele: string }
+interface Diffusion { destinataires: DestinataireSaisi[]; objet: string; texte: string; modele: string; copieConforme: string | null }
 interface Depot { nom: string; contenu: string; libelle: string; nature: string }
 const DepotVide: Depot = { nom: '', contenu: '', libelle: '', nature: '' }
 
@@ -310,6 +310,16 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
       .catch(() => { if (!perime) setModeles([]) })
     return () => { perime = true }
   }, [envoiOuvert])
+  // Les types de copie conforme du greffe (ult_cbb_copie_conforme) : le tampon revet les documents envoyes ; sans choix, celui que le greffe propose.
+  const [copies, setCopies] = useState<{ valeur: string; libelle: string; parDefaut: boolean }[]>([])
+  useEffect(() => {
+    if (!envoiOuvert) return
+    let perime = false
+    void appeler<{ types: { valeur: string; libelle: string; parDefaut: boolean }[] }>('EcranGedJud.CopiesConformes')
+      .then((v) => { if (!perime) setCopies(v.types ?? []) })
+      .catch(() => { if (!perime) setCopies([]) })
+    return () => { perime = true }
+  }, [envoiOuvert])
   // Les destinataires que RIG v2 propose (OPE_GED_EDITION) : ceux des affaires des documents, les listes de diffusion, les mandataires et juges du greffe.
   const [proposes, setProposes] = useState<{ groupe: string; designation: string; adresse: string }[]>([])
   const cleEnvoi = volet?.genre === 'diffusion' ? volet.numeros.join(';') : ''
@@ -493,8 +503,9 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                                                             decoches: !coche && liee ? [...autresDecochees, id] : autresDecochees })
   })
 
-  const envoiDeDepart: Diffusion = { destinataires: [{ designation: '', adresse: '' }], objet: s?.decision ?? '', texte: '', modele: '' }
+  const envoiDeDepart: Diffusion = { destinataires: [{ designation: '', adresse: '' }], objet: s?.decision ?? '', texte: '', modele: '', copieConforme: null }
   const courriel: Diffusion = { ...envoiDeDepart, ...diffusion }
+  const copieConforme = courriel.copieConforme ?? copies.find((c) => c.parDefaut)?.valeur ?? ''
   const changerCourriel = (champs: Partial<Diffusion>) => setDiffusion((avant) => changesDe(envoiDeDepart, { ...avant, ...champs }))
   const numerosVoulus = volet?.genre === 'diffusion' ? volet.numeros : []
   const numeros = numerosVoulus.filter((n) => docs.some((d) => d.document === n))
@@ -781,6 +792,15 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                       {modeles.map((m) => <option key={m.type} value={m.type}>{m.libelle}</option>)}
                     </select>
                   </label>
+                  {copies.length > 0 && (
+                    <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                      <span className="rig-saisie-champ__libelle">Type de copie conforme</span>
+                      <select className="rig-saisie-champ__saisie" value={copieConforme} onChange={(e) => changerCourriel({ copieConforme: e.target.value })}>
+                        <option value="">Aucune : le document tel quel</option>
+                        {copies.map((c) => <option key={c.valeur} value={c.valeur}>{c.libelle || c.valeur}</option>)}
+                      </select>
+                    </label>
+                  )}
                   {proposes.length > 0 && (
                     <label className="rig-saisie-champ rig-saisie-champ--pleine">
                       <span className="rig-saisie-champ__libelle">Ajouter un destinataire connu</span>
@@ -830,7 +850,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                           onClick={() => changerCourriel({ destinataires: [...courriel.destinataires, { designation: '', adresse: '' }] })}>Ajouter un destinataire</button>{' '}
                   <button className="rig-bouton rig-bouton--fort" disabled={envoi}
                           onClick={() => void jouer('EcranGedJud.Diffuser', numeros, courriel.destinataires.filter((d) => d.designation.trim() !== '' || d.adresse.trim() !== ''),
-                                                    courriel.objet, courriel.texte, courriel.modele).then((fait) => { if (fait) { setDiffusion({}); montrerVolet(s, null) } })}>Envoyer</button>{' '}
+                                                    courriel.objet, courriel.texte, courriel.modele, copieConforme).then((fait) => { if (fait) { setDiffusion({}); montrerVolet(s, null) } })}>Envoyer</button>{' '}
                   <button className="rig-bouton rig-bouton--plat" onClick={() => { setDiffusion({}); montrerVolet(s, null) }}>Annuler</button>
                 </div>
               </div>

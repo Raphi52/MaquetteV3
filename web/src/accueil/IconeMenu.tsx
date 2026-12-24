@@ -232,7 +232,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_DCOFFRE: 'coffre',
   // Surveillances
   PROC_SURV: 'jauge',
-  PROC_RSURV: 'cloche',
+  PROC_RSURV: 'reveil',
   PROC_ISURV: 'marteau',
   PROC_RNSURVDEMAT: 'enveloppe-cochee',
   PROC_CJRECT: 'bouclier-barre',

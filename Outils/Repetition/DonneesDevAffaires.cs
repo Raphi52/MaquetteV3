@@ -33,4 +33,29 @@ public static partial class PreparationDonneesDev
         ];
         return [.. tables.Select(t => new CasCopie($"affaires a rejouer : {t.Table}", t.Table, t.Filtre, 100_000))];
     }
+
+    /// <summary>
+    /// DES DEMANDES JUDICIAIRES A REJOUER (lot 25 du plan-9ec7f16d, 24/12/2026) : les demandes nommees, leurs editions et les entites de leurs sequenceurs
+    /// (instance 2J, procedure 2P, prevention 2R, mesure 2F...), avec le document REDA de chaque decision et ses destinataires divers, que rien n'y relie par une cle.
+    /// </summary>
+    internal static CasCopie[] DemandesJudiciaires(IReadOnlyCollection<int> demandes)
+    {
+        var ids = string.Join(", ", demandes.Order());
+        var instances = $"SELECT TRY_CONVERT(int, d.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS d WHERE d.DSSDM_CODE_SEQUENCEUR = '2J' AND d.DSSDM_ID_DMND IN ({ids})";
+        var decisions = $"SELECT j.DCJDC_ID_DCJDC FROM dbo.DECISION_JUDICIAIRE AS j WHERE j.DCJDC_ID_INSTN IN ({instances})";
+        (string Table, string Filtre)[] tables =
+        [
+            ("DEMANDE_EDITION", $"DMNED_ID_DMND IN ({ids})"),
+            // Les instances jointes : l'impression legale ecrit aussi a leurs parties (« PART_FJ »).
+            ("INSTANCE", $"INSTN_ID_INSTN_INSTANCE_PRINCIPA IN ({instances})"),
+            ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN (SELECT f.INSTN_ID_INSTN FROM dbo.INSTANCE AS f WHERE f.INSTN_ID_INSTN_INSTANCE_PRINCIPA IN ({instances}))"),
+            ("DOCUMENT_DOSSIER", $"DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER IN ({decisions})"),
+            ("DESTINATAIRE_DIVERS", $"DTDIV_ID_DCJDC IN ({decisions})"),
+            ("MESURE", $"MSINS_ID_DCJDC IN ({decisions})"),
+            // GEDJUD_EDITION : le document diffuse (son libelle est celui de l'edition), les natures de document et les tampons « copie conforme » du greffe.
+            ("VIDIGED_INDEX", $"VGIDX_LIBELLE IN (SELECT DMNED_LIBELLE_DOCUMENT FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND IN (SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'GEDJUD_EDITION' AND DMND_ID_DMND IN ({ids})))"),
+            ("VIDIGED_PARAMETRAGE", "1 = 1"), ("VIDIGED_PARAMETRAGE_COPIE_CONFORME", "1 = 1"), ("JUGE", "1 = 1"),
+        ];
+        return [.. AffairesDesEditions("demandes judiciaires a rejouer", "0", 20, $"SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({ids})"), .. tables.Select(t => new CasCopie($"demandes judiciaires a rejouer : {t.Table}", t.Table, t.Filtre, 100_000))];
+    }
 }

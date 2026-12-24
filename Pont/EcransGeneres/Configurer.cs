@@ -123,8 +123,8 @@ public sealed class DomaineConfigurer : IDomaineEcrans
             [
                 new MarcheEcran("Date de travail", "Il faut la fonction « GESTDATE » pour modifier. Pour le RCS et l'endettement (WINS, DATW), une date postérieure à aujourd'hui est une erreur bloquante. Si la date change, l'ancienne est archivée. « Automatique » : la date prend la date du jour et ne se saisit plus.", true,
                     ["Code", "Libellé", Champ.Date("Date de travail"), Champ.Case("Date de travail automatique"), Champ.Date("Ancienne date de travail")]),
-                new MarcheEcran("Date de fraîcheur", "Pour le RCS et l'endettement, une date postérieure à aujourd'hui donne un avertissement (« très dangereux ») : l'enregistrement reste possible. « Automatique » : elle suit la date de travail et ne se saisit plus ; la cocher avertit d'un risque (un néant délivré à la date de travail).", true,
-                    [Champ.Date("Date de fraîcheur"), Champ.Case("Date de fraîcheur automatique")]),
+                new MarcheEcran("Date de fraîcheur", "Pour le RCS et l'endettement, une date postérieure à aujourd'hui donne un avertissement (« très dangereux ») : l'enregistrement reste possible. « Automatique » : elle suit la date de travail et ne se saisit plus ; la cocher avertit d'un risque (un néant délivré à la date de travail). Pour les inscriptions (WINS), les états d'endettement commandés qu'elle rend diffusables s'éditent à l'enregistrement, sauf si la case est décochée.", true,
+                    [Champ.Date("Date de fraîcheur"), Champ.Case("Date de fraîcheur automatique"), Champ.Case("Éditer les états d'endettement en attente")]),
             ],
             Lignes =
             [
