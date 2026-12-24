@@ -207,9 +207,23 @@ internal static partial class RejouerFormalite
         var casiers = (await LireAsync(v2, $"SELECT CSRJD_ID_CSRJD AS i, CSRJD_CODE_MOTIF AS m FROM dbo.CASIER_JUDICIAIRE WHERE {revenus} ORDER BY CSRJD_ID_CSRJD", ("@j", d["DMND_DATE_CREATION"])))
             .Where(c => modele != "ACSCJN_1_IMP" || T(c, "m") == "IRAC").Take(modele == "ACJNREJET_1_IMP" ? 1 : int.MaxValue).ToList();
         if (casiers.Count == 0) { sortie.WriteLine("  aucun casier revenu retrouve"); return null; }
-        await ApporterAsync(v2, v3, "CASIER_JUDICIAIRE", "CSRJD_ID_CSRJD", revenus, ("@j", d["DMND_DATE_CREATION"]));
+        // Ceux que la copie du jeu n'a pas : la demande et le nom qu'elle a envoye. Son action seulement si la copie l'a.
+        foreach (var c in await LireAsync(v2, $"SELECT * FROM dbo.CASIER_JUDICIAIRE WHERE {revenus}", ("@j", d["DMND_DATE_CREATION"])))
+            await ExecuterSqlAsync(v3, """
+                IF NOT EXISTS (SELECT 1 FROM rcs.DemandeCasier WHERE Id = @i)
+                BEGIN
+                    INSERT INTO rcs.Personne (Nature, EstEntreprise) VALUES (N'Physique', 0);
+                    INSERT INTO rcs.Identite (IdPersonne, EstCourante, Patronyme, Prenoms) VALUES (SCOPE_IDENTITY(), 1, @nom, @prenoms);
+                    DECLARE @identite int = SCOPE_IDENTITY();
+                    SET IDENTITY_INSERT rcs.DemandeCasier ON;
+                    INSERT INTO rcs.DemandeCasier (Id, IdAction, IdIdentite, Numero, Registre, Etat, RecueLe, RejeteeLe, CodesRejet, LibelleRejet)
+                    VALUES (@i, (SELECT Id FROM rcs.Action WHERE Id = @a), @identite, @n, NULLIF(@m, ''), NULLIF(@e, ''), @le, @rejet, @codes, @libelle);
+                    SET IDENTITY_INSERT rcs.DemandeCasier OFF;
+                END
+                """, ("@i", c["CSRJD_ID_CSRJD"]), ("@a", c["CSRJD_ID_ACTRC"]), ("@nom", c["CSRJD_PATRONYME"]), ("@prenoms", c["CSRJD_PRENOMS_ETAT_CIVIL"]), ("@n", c["CSRJD_NUM_CHRONO"]), ("@m", c["CSRJD_CODE_MOTIF"]),
+                ("@e", c["CSRJD_ETAT_CJN"]), ("@le", c["CSRJD_RETOUR_CJN"]), ("@rejet", c["CSRJD_DATE_RECEP_REJET"]), ("@codes", c["CSRJD_CODE_REJET"]), ("@libelle", c["CSRJD_LIBELLE_REJET"]));
         var ids = casiers.Select(c => T(c, "i")).ToArray();
-        await ExecuterSqlAsync(v3, $"UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ETAT_CJN = @e WHERE CSRJD_ID_CSRJD IN ({string.Join(", ", ids)}) AND (@e = '2' OR CSRJD_ETAT_CJN NOT IN ('3', '8'))", ("@e", modele == "ACJNREJET_1_IMP" ? "2" : "8"));
+        await ExecuterSqlAsync(v3, $"UPDATE rcs.DemandeCasier SET Etat = @e WHERE Id IN ({string.Join(", ", ids)}) AND (@e = '2' OR Etat NOT IN ('3', '8'))", ("@e", modele == "ACJNREJET_1_IMP" ? "2" : "8"));
         sortie.WriteLine($"  {ids.Length} casier(s)");
         return new GesteEcran(TypeGeste.Agir, ids, new Dictionary<string, string>()) { Nom = "Éditer les listes" };
     }

@@ -49,14 +49,14 @@ public sealed class ReglesCasier : IReglesImport
             new("CSRJD_SEXE", "Sexe", new Conversion("ni M ni F : inconnu", "CASE WHEN {0} IN ('M', 'F') THEN UPPER({0}) END") { Vides = "{0} NOT IN ('M', 'F')" }),
             new("CSRJD_COM_INSEE", "CommuneNaissance"), new("CSRJD_NOM_PERE", "NomPere"), new("CSRJD_PRENOMS_PERE", "PrenomsPere"), new("CSRJD_NOM_MERE", "NomMere"),
             new("CSRJD_PRENOMS_MERE", "PrenomsMere"), new("CSRJD_DATE_HEURE_CREATION", "CreeLe"), new("CSRJD_ENVOI_CJN", "EnvoyeeLe"), new("CSRJD_RETOUR_CJN", "RecueLe"),
-            new("CSRJD_DATE_RECEP_REJET", "RejeteeLe"), new("CSRJD_CODE_REJET", "CodesRejet"), new("CSRJD_ETAT_FNIG", "EtatFnig", Conversion.VideEnNull), new("CSRJD_ID_FNIG", "NumeroFnig"),
+            new("CSRJD_DATE_RECEP_REJET", "RejeteeLe"), new("CSRJD_CODE_REJET", "CodesRejet"), new("CSRJD_LIBELLE_REJET", "LibelleRejet"),
+            new("CSRJD_ID_TRANSMISSION", "NumeroTransmission"), new("CSRJD_ETAT_FNIG", "EtatFnig", Conversion.VideEnNull), new("CSRJD_ID_FNIG", "NumeroFnig"),
             new("CSRJD_NUMERO_SOURCE", "NumeroSource"),
         ])
         {
             ColonnesEcartees = EcartsDeListe.Ecarter("CSRJD_", (Saisie, "ETAT_INFO"), ("faux partout (173 812 sur 173 812)", "DATE_NAISS_FORCEE"),
-                ("numero de lot d'un envoi de RIG v2, ou de sa reponse : la V3 garde ses envois dans edi.FluxSortant", "ID_TRANSMISSION GUID_REPONSE_B2"),
+                ("numero de lot d'une reponse de RIG v2 : la V3 garde ses envois dans edi.FluxSortant", "GUID_REPONSE_B2"),
                 ("date de la communication au juge ou au parquet (570 demandes), qu'aucun ecran de la V3 ne lit", "DATE_JUGE DATE_PARQUET"),
-                ("libelle d'un rejet, que ses codes disent deja (60 demandes)", "LIBELLE_REJET"),
                 ("evenement et annulation que RIG v2 n'a jamais remplis", "ID_EVNPC DECISION RAISON_ANNULATION_FNIG")),
         },
         ("IdAction", null), ("IdIdentite", Demande), ("IdAdresse", "ADRESSE_BASE"), ("IdCompte", null))
@@ -148,7 +148,7 @@ public static class Casiers
             ("PRENOMS_ETAT_CIVIL", "Prenoms"), ("NOM_USAGE", "NomUsage"), ("DATE_NAISSANCE", "DateNaissance"), ("DATE_NAISSANCE_NC", "NaissanceNonControlee"), ("LIEU_NAISSANCE", "LieuNaissance"),
             ("DEPARTEMENT_NAISS", "DepartementNaissance"), ("ARROND_NAISSANCE", "ArrondissementNaissance"), ("PAYS", "PaysNaissance"), ("NATIONALITE", "Nationalite"), ("COM_INSEE", "CommuneNaissance"),
             ("NOM_PERE", "NomPere"), ("PRENOMS_PERE", "PrenomsPere"), ("NOM_MERE", "NomMere"), ("PRENOMS_MERE", "PrenomsMere"), ("ENVOI_CJN", "EnvoyeeLe"), ("RETOUR_CJN", "RecueLe"),
-            ("DATE_RECEP_REJET", "RejeteeLe"), ("CODE_REJET", "CodesRejet"), ("ETAT_CJN", "Etat"), ("NUMERO_SOURCE", "NumeroSource"), ("NUM_CHRONO", "Numero"), ("DATE_HEURE_CREATION", "CreeLe"),
+            ("DATE_RECEP_REJET", "RejeteeLe"), ("CODE_REJET", "CodesRejet"), ("LIBELLE_REJET", "LibelleRejet"), ("ID_TRANSMISSION", "NumeroTransmission"), ("ETAT_CJN", "Etat"), ("NUMERO_SOURCE", "NumeroSource"), ("NUM_CHRONO", "Numero"), ("DATE_HEURE_CREATION", "CreeLe"),
             ("CODE_MOTIF", "Registre"), ("ID_FNIG", "NumeroFnig"), ("ETAT_FNIG", "EtatFnig"),
         ])) { Rendues = new() { ["CSRJD_ID_UTLST"] = "(SELECT cpt.IdV2 FROM soc.Compte AS cpt WHERE cpt.Id = f.IdCompte)" } },
         Interdiction = new("CASIER_JUDICIAIRE_FNIG", "InterdictionGererNommee", "CFNIG_ID_CFNIG", Sous("CFNIG_",

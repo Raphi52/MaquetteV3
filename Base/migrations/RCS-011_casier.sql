@@ -39,6 +39,8 @@ CREATE TABLE rcs.DemandeCasier (
     RecueLe datetime2(3) NULL,
     RejeteeLe datetime2(3) NULL,
     CodesRejet nvarchar(10) NULL,               -- les codes de rcs.MotifRejetCasier que le casier national rend, colles deux a deux : « 3622000000 »
+    LibelleRejet nvarchar(500) NULL,            -- ce que RIG v2 ecrivait du rejet ; la liste des demandes rejetees l'imprime
+    NumeroTransmission int NULL,                -- le fichier qui l'a envoyee dans RIG v2, dans la reference qu'imprime la liste des agents commerciaux
     EtatFnig nvarchar(32) NULL CONSTRAINT CK_DemandeCasier_EtatFnig CHECK (EtatFnig IN (N'AEnvoyer', N'Envoye', N'Erreur', N'ADesactiver')),
     NumeroFnig nvarchar(16) NULL,
     NumeroSource nvarchar(36) NULL,             -- ce que cite une edition
@@ -107,7 +109,7 @@ GO
 CREATE VIEW rcs.DemandeCasierNommee AS
 SELECT d.Id, d.IdAction, d.IdEvenement, d.IdIdentite, i.IdPersonne, i.Patronyme, i.Prenoms, i.NomUsage, i.DateNaissance, i.NaissanceNonControlee, i.LieuNaissance, i.DepartementNaissance,
        i.ArrondissementNaissance, i.PaysNaissance, i.Nationalite, d.IdAdresse, d.IdCompte, d.Ordre, d.Numero, d.Registre, d.Etat, d.Sexe, d.CommuneNaissance, d.NomPere, d.PrenomsPere,
-       d.NomMere, d.PrenomsMere, d.CreeLe, d.EnvoyeeLe, d.RecueLe, d.RejeteeLe, d.CodesRejet, d.EtatFnig, d.NumeroFnig, d.NumeroSource
+       d.NomMere, d.PrenomsMere, d.CreeLe, d.EnvoyeeLe, d.RecueLe, d.RejeteeLe, d.CodesRejet, d.LibelleRejet, d.NumeroTransmission, d.EtatFnig, d.NumeroFnig, d.NumeroSource
 FROM rcs.DemandeCasier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite;
 GO
 CREATE VIEW rcs.InterdictionGererNommee AS
