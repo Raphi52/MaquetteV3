@@ -123,6 +123,7 @@ internal static partial class BancInfogreffe
                     ecarts.Add($"{id} : {difference}{(produit[4] is string e ? " ; " + e : "")}{(clients > 1 ? $" ; l'avocat y représente {clients} parties de même qualité, RIG v2 en nomme une autre" : "")}");
                 }
             }
+            foreach (var e in bilan.Erreurs.Distinct().Take(3)) Console.WriteLine($"INFO  : {code} : {e}");
             foreach (var e in ecarts.Take(12)) Console.WriteLine($"INFO  : écart {code} {e}");
             var compares = identiques + ecarts.Count;
             Exiger(compares > 0 && identiques >= compares * seuil, $"{quoi} : {identiques}/{compares} index identiques à ceux envoyés par RIG v2 (tous les nœuds sauf le numéro et l'heure, et la référence du flux)"

@@ -446,7 +446,6 @@ static class Refonte
     {
         ["edi.BodaccAnterieur.ReleveLe"] = "date du relevé, posée par la base (DEFAULT) : trace d'une reprise faite une fois",
         ["edi.ModeleLotUn.ReprisLe"] = "date de reprise du modèle, posée par la base (DEFAULT) : trace de l'import",
-        ["num.Compteur.CreeLe"] = "date de création du compteur, posée par la base (DEFAULT) : trace d'un compteur légal",
         ["num.NumeroRendu.RenduLe"] = "date où le numéro a été rendu, posée par la base (DEFAULT) : trace d'un numéro légal",
         ["soc.ArchiveFiscale.ProduiteLe"] = "date de production de l'archive, posée par la base (DEFAULT) : trace exigée d'une archive fiscale",
         ["soc.GabaritReda.ReprisLe"] = "date de reprise du gabarit, posée par la base (DEFAULT) : trace de l'import",
@@ -463,7 +462,6 @@ static class Refonte
         ["rcs.ActeDepose.TailleDocument"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
         ["rcs.ActeDepose.AvecPageGarde"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
         ["rcs.TypeEvenementRegistre.CodeInpi"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
-        ["rcs.TypeEvenementRegistre.CodeInfogreffe"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
         ["rcs.TypeEvenementRegistre.EstNotifieAuPrincipal"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
         ["rcs.TypeEvenementRegistre.EstNotifieAuSecondaire"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
         ["rcs.TypeEvenementRegistre.RubriqueBodaccB1"] = "la rubrique BODACC d'une société commerciale, à côté des trois autres rubriques de l'événement que l'annonce lit déjà",
@@ -484,10 +482,9 @@ static class Refonte
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
         ("rcs.Divergence", "ce que le signalement reçu disait, et où en est sa réponse au portail : RIG v2 le traite encore (la V3 ne termine que les signalements du greffe)",
-            "SirenDemandeur CourrielDemandeur Description EstErreurMaterielle EstSansCourrier EtatTraitement DateTraitement EtatAvancement"),
+            "SirenDemandeur CourrielDemandeur Description EstSansCourrier EtatTraitement DateTraitement EtatAvancement"),
         ("rcs.DivergenceDetail", "le nom que le signalement donne au bénéficiaire, quand le greffe ne l'a pas reconnu", "NomSignale"),
         ("rcs.DivergenceRapport", "ce que le contrôle automatique a dit d'un point contesté, à côté du signalement", "Id IdDivergenceDetail TypeRapport CodeRapport Description"),
-        ("rcs.TypeDivergence", "le code du point contesté dans la réponse au portail, que RIG v2 envoie encore", "CodeInfogreffe"),
         ("rcs.MotifDivergence", "le code du motif dans la réponse au portail, que RIG v2 envoie encore", "CodeInfogreffe EstAccepte"),
     ];
 

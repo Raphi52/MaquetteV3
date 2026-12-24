@@ -34,8 +34,7 @@ INSERT INTO rcs.DivergenceDetail (Id, IdDivergence, TypeDivergence) VALUES
 SET IDENTITY_INSERT rcs.DivergenceDetail OFF;
 
 -- Lot 7 du plan-0b5d53ce : « Terminer le signalement » (EcrivainDivergencesBen.cs) ecrit DIVER_DATE_MODIFICATION, DIVER_CODE_MOTIF,
--- DIVER_COMMENTAIRES_MOTIF (types de RIG_DEV) ; 1801312 (INPI) est un signalement DEMATERIALISE (une ligne DIVERGENCE_DEMAT,
--- Divergence.IsDemat) : RIG v2 ne le termine pas (_AllowTerminer, OPE_SIGNALEMENTS.cs:769-775).
-IF OBJECT_ID(N'v2.DIVERGENCE_DEMAT') IS NULL
-    CREATE TABLE v2.DIVERGENCE_DEMAT (DIVDMT_ID_DIVDMT int NOT NULL PRIMARY KEY, DIVDMT_ID_DIVER int NOT NULL);
-EXEC sp_executesql N'INSERT INTO v2.DIVERGENCE_DEMAT (DIVDMT_ID_DIVDMT, DIVDMT_ID_DIVER) VALUES (1801351, 1801312);';
+-- DIVER_COMMENTAIRES_MOTIF (types de RIG_DEV) ; 1801312 (INPI) est un signalement DEMATERIALISE (origine « Signalement », que seule la
+-- reception du message du portail ecrit : EcrivainDivergencesBen.cs, point 3) : RIG v2 ne le termine pas (_AllowTerminer, OPE_SIGNALEMENTS.cs:769-775).
+-- Jumeau : 1801311, saisi au greffe, sans origine.
+UPDATE rcs.Divergence SET Origine = N'Signalement', Emetteur = N'Infogreffe' WHERE Id = 1801312;
