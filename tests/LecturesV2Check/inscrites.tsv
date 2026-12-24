@@ -826,3 +826,7 @@ Serveur/Socle/EcransGeneres/LecteurRegistresRcs.cs	LIGNE_EDITION	1	4985556a	plan
 Serveur/Socle/EcransGeneres/LecteurRetoursCasier.cs	CASIER_JUDICIAIRE	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/LecteurRetoursCasier.cs	DEMANDE	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/LecteurRetoursCasier.cs	DEMANDE_EDITION	1	4985556a	plan-9ec7f16d lot 24
+Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION	1	74c17712	plan-9ec7f16d lot 35
+Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION_EMAIL	1	74c17712	plan-9ec7f16d lot 35
+Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMAT_DCA	1	74c17712	plan-9ec7f16d lot 35
+Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	EXPRIMER	1	74c17712	plan-9ec7f16d lot 35
