@@ -382,9 +382,7 @@ internal static class Banc
                 (3950302, 3950302, 3950402, '418900010', NULL, 'BANC SIEGE', 'SAS');
             SET IDENTITY_INSERT rcs.Identite OFF;
             -- Un siege transfere (lot 18) : la fiche entreprise garde l'ancienne adresse, l'etablissement siege (SPM) porte la nouvelle.
-            CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL PRIMARY KEY, ETBLS_ID_DSRCS int NOT NULL, ETBLS_TYPE_ADRESSE varchar(10) NULL,
-                ETBLS_SUPPRIME bit NOT NULL, ETBLS_ID_ADRBS int NULL, ETBLS_NUM_ORDRE int NULL);
-            INSERT INTO v2.ETABLISSEMENT VALUES (3951001, 3950202, 'SPM', 0, 3950403, 1), (3951002, 3950202, 'SPM', 1, 3950402, 0);
+            INSERT INTO rcs.Etablissement (IdDossier, TypeAdresse, EstSupprime, IdAdresse, Ordre) VALUES (3950202, 'SPM', 0, 3950403, 1), (3950202, 'SPM', 1, 3950402, 0);
             SET IDENTITY_INSERT rcs.Dossier ON;
             INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
                 (3950201, 3950301, 'B1', '2020B09002', '418900002', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0),
@@ -786,6 +784,32 @@ internal static class Banc
         var doc8 = suivi?.Documents.FirstOrDefault(d => d.IdEdition == e8);
         exiger(historique == "1" && doc8 is { MotifNonSupprimable: null } && doc8.Demande == numero8,
                $"TRA-013 CA08 : le courrier est dans les éditions des demandes du dossier (l'« Historique des pièces ») et « Documents produits » le dit supprimable, sous sa demande ({historique} ; {doc8?.Demande} ; « {doc8?.MotifNonSupprimable} »)");
+
+        // CA11 (lot 24 du plan-9ec7f16d, 24/12/2026) : le COURRIER VIDE de RIG v2 (processus COURRIER, ECOURRIER_1), propose en tete quand le greffe a son modele -- la demande et sa ligne d'edition, un
+        // destinataire sans adresse, et le document demande a la V3. Le modele est retire a la fin : les controles qui suivent n'en ont pas.
+        await Valeur(b.Greffe.Connexion, """
+            IF OBJECT_ID(N'v2.INFO_DESTINATAIRE') IS NULL CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int NOT NULL PRIMARY KEY, INFDS_TRANSMISSION varchar(3) NULL, INFDS_NOM_DESTINATAIRE varchar(255) NULL, INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CLIENT bit NULL);
+            IF OBJECT_ID(N'v2.LIGNE_EDITION') IS NULL CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int NOT NULL PRIMARY KEY, LGEDT_ID_DMND int NULL, LGEDT_ID_INFDS int NULL, LGEDT_CODE_MODELE_DOC varchar(20) NULL, LGEDT_NUM_ORDRE smallint NULL, LGEDT_NOMBRE smallint NULL, LGEDT_SCEAU varchar(32) NULL, LGEDT_TRANSMISSION varchar(3) NULL,
+                LGEDT_ETAT_EDT varchar(1) NULL, LGEDT_ETAT varchar(1) NULL, LGEDT_ETAT_TRS varchar(1) NULL, LGEDT_IMP_BAC varchar(20) NULL);
+            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_INFDS') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_INFDS int NULL;
+            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_RECTO_VERSO') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_RECTO_VERSO bit NULL;
+            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_PARAMETRE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_PARAMETRE_GENERATION varchar(max) NULL;
+            IF OBJECT_ID(N'v2.AFFAIRE') IS NULL CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(3955001, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL);
+            INSERT INTO edi.ModeleLotUn (Code, Version, Fichier, Contenu, Empreinte, Origine) VALUES ('ECOURRIER_1_IMP', 1, 'ECOURRIER_1_IMP.docx', 0x00, CONVERT(binary(32), 0), 'banc');
+            SELECT 1
+            """);
+        var avecVide = await ModelesAsync(http, "DOSSIER_RCS", DossierRcs);
+        var (s11, c11) = await EcrireAsync(http, new DemandeCourrier("DOSSIER_RCS", "3950201", RoutesCourriers.CodeCourrierVide));
+        var r11 = Resultat(c11);
+        var lu11 = await Valeur(b.Greffe.Connexion, """
+            SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_ID_DSRCS, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_NOM, '|', l.LGEDT_CODE_MODELE_DOC, '|', i.INFDS_CLIENT, '|', i.INFDS_BLOC_ADRESSE, '|', e.DMNED_CODE_MAQUETTE)
+            FROM v2.DEMANDE AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND
+            WHERE d.DMND_ID_DMND = @d
+            """, ("@d", r11?.Ids.FirstOrDefault() ?? "0"));
+        exiger(avecVide?.Modeles.Select(m => m.Code).SequenceEqual([RoutesCourriers.CodeCourrierVide, "COURRIER_DIV"]) == true && s11 == HttpStatusCode.OK
+               && lu11 == "COURRIER|V|3950201|2020B09002|BANC RCS|ECOURRIER_1_IMP|1||ECOURRIER_1_IMP",
+               $"TRA-013 CA11 : le courrier vide est proposé en tête et s'écrit sans destinataire : demande COURRIER du dossier, ligne ECOURRIER_1 et son document ({lu11} ; « {r11?.Message ?? c11} »{(s11 == HttpStatusCode.OK ? "" : " ; " + await Valeur(b.Commune.Connexion, "SELECT TOP (1) Message FROM soc.ErreurTechnique ORDER BY Id DESC"))})");
+        await Valeur(b.Greffe.Connexion, "DELETE FROM edi.ModeleLotUn WHERE Origine = 'banc'; SELECT 1");
 
         // CA09 : le CANAL. Les modeles de courriel du greffe sont proposes (sans ceux d'Amitel pour un autre agent) ; par courriel, les regles du
         // tableau des editions de RIG v2 (OPE_TAB_LOT3._VerifierLot2, :644-660) refusent champ par champ, rien n'est ecrit.

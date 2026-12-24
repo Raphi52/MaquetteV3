@@ -103,7 +103,14 @@ internal static partial class BancInfogreffe
         var procedures = string.Join(',', (await Entiers(bg, "SELECT PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE")).Prepend(-1));
         await RecopierAsync(rig, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL IN ({procedures})", bg, "v2.EVENEMENT_PROCEDURE");
         await RecopierAsync(rig, "SELECT * FROM dbo.CODE_CLOTURE", bg, "v2.CODE_CLOTURE");
-        if (await Scalaire(bg, "SELECT OBJECT_ID('v2.ACTIVITE')") is null) await RecopierAsync(rig, $"SELECT * FROM dbo.ACTIVITE WHERE ACTVT_ID_NINSC IN ({ids})", bg, "v2.ACTIVITE");
+        // L'activite d'un non-inscrit est celle de son dossier (rcs.Dossier.NumeroNonInscrit) : un numero de dossier hors de ceux de RIG v2.
+        if (await Scalaire(bg, "SELECT OBJECT_ID('rcs.Dossier')") is null) await Sql(bg, "CREATE TABLE rcs.Dossier (Id int, Genre nvarchar(10)); CREATE TABLE rcs.Activite (IdDossier int, Niveau nvarchar(13), CodeNaf nvarchar(6), CodeApe nvarchar(4));");
+        await Sql(bg, "ALTER TABLE rcs.Dossier ADD NumeroNonInscrit int NULL;");
+        await RecopierAsync(rig, $"SELECT NINSC_ID_NINSC AS Numero, ACTVT_CODE_NAF AS Naf, ACTVT_CODE_APE AS Ape FROM dbo.NON_INSCRIT LEFT JOIN dbo.ACTIVITE ON ACTVT_ID_NINSC = NINSC_ID_NINSC WHERE NINSC_ID_NINSC IN ({ids})", bg, "dbo.ActivitesDesNonInscrits");
+        await Sql(bg, """
+            INSERT rcs.Dossier (Id, Genre, NumeroNonInscrit) SELECT DISTINCT 900000000 + Numero, N'NonInscrit', Numero FROM dbo.ActivitesDesNonInscrits;
+            INSERT rcs.Activite (IdDossier, Niveau, CodeNaf, CodeApe) SELECT 900000000 + Numero, N'Inscrit', Naf, Ape FROM dbo.ActivitesDesNonInscrits WHERE Naf IS NOT NULL OR Ape IS NOT NULL;
+            """);
         var adresses = $"{ColonnesAdresseV2} WHERE ADRBS_ID_ADRBS IN ({string.Join(',', (await Entiers(bg, "SELECT PRCLL_ID_ADRBS FROM v2.PROCEDURE_COLLECTIVE")).Prepend(-1))})";
         if (await Scalaire(bg, "SELECT OBJECT_ID('rcs.Adresse')") is null) { await RecopierAsync(rig, adresses, bg, "rcs.Adresse"); return; }
         await RecopierAsync(rig, adresses, bg, "dbo.AdressesDesProcedures");

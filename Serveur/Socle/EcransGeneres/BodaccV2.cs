@@ -24,7 +24,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   AS, siege 864223, « . », DCA, 31/12/2025, code greffe 9995.
 /// LECTURE V3 : l'inscrit PM est rcs.InscritMoral ; un dossier qui n'en a pas (RIG v2 s'arreterait sur InscritPM nul) prend la denomination, la
 /// forme et le sigle de son entreprise (rcs.Identite, la fiche ENTREPRISE de RIG v2). L'etablissement referent d'une personne morale :
-/// le premier siege (type SPM ou HRM) non supprime de v2.ETABLISSEMENT, comme InjonctionsIsurv.DossierAsync ; le code du greffe : celui de
+/// le premier siege (type SPM ou HRM) non supprime de rcs.Etablissement, comme InjonctionsIsurv.DossierAsync ; le code du greffe : celui de
 /// la base, INFO_GREFFE.CODE_GREFFE (le _codeGreffe de RIG v2, InfoGreffe), a defaut celui de sa reprise V3 (commun.Reprise) -- CodeGreffeAsync,
 /// seule lecture du code greffe des ecrans (decision du lot 47 du plan-0b5d53ce). Le descriptif d'un DCA : DescriptifDca.
 /// L'ADRESSE DU SIEGE : le premier siege (SPM, HRM) ; le DCA la remplace par celle de l'etablissement referent (ActionRcs.cs:343 : le seul
@@ -100,11 +100,11 @@ internal static class BodaccV2
         if (entite.EstDossier)
         {
             // L'ADRESSE_BASE de RIG v2 est rcs.Adresse dans la base V3 (ADRBS_LOCALITE_POSTALE : Localite ; DestinataireDossierV2.cs).
-            var etab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
-            var siege = etab.Contains("ETBLS_ID_DSRCS") && etab.Contains("ETBLS_TYPE_ADRESSE") && await DemandeClotureeV2.ColonneAsync(geste, "rcs.Adresse", "Localite", ct)
+            var etab = await EditionsV2.ColonnesAsync(geste, "rcs.Etablissement", ct);
+            var siege = etab.Contains("IdDossier") && etab.Contains("TypeAdresse") && await DemandeClotureeV2.ColonneAsync(geste, "rcs.Adresse", "Localite", ct)
                 ? $"""
-                  (SELECT TOP (1) a.Localite FROM v2.ETABLISSEMENT AS et JOIN rcs.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
-                   WHERE et.ETBLS_ID_DSRCS = d.Id AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM'){(etab.Contains("ETBLS_SUPPRIME") ? " AND et.ETBLS_SUPPRIME = 0" : "")} ORDER BY et.ETBLS_ID_ETBLS)
+                  (SELECT TOP (1) a.Localite FROM rcs.Etablissement AS et JOIN rcs.Adresse AS a ON a.Id = et.IdAdresse
+                   WHERE et.IdDossier = d.Id AND et.TypeAdresse IN ('SPM', 'HRM'){(etab.Contains("EstSupprime") ? " AND et.EstSupprime = 0" : "")} ORDER BY et.Id)
                   """
                 : "NULL";
             await using var r = await geste.LireAsync($"SELECT d.Siren, {siege} AS Ville FROM rcs.Dossier AS d WHERE d.Id = @d", ct, new SqlParameter("@d", entite.Id));
@@ -283,10 +283,10 @@ internal static class BodaccV2
         CancellationToken ct)
     {
         // Le dossier : SIREN, inscrit PM (sinon l'entreprise), siege, lettre du type RCS (B1..D2 -> B, TYPE_RCS.Lettre).
-        var etab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
+        var etab = await EditionsV2.ColonnesAsync(geste, "rcs.Etablissement", ct);
         var codeGreffe = await CodeGreffeAsync(geste, ct);
-        var siege = etab.Contains("ETBLS_ID_DSRCS") && etab.Contains("ETBLS_TYPE_ADRESSE")
-            ? $"(SELECT TOP (1) et.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS et WHERE et.ETBLS_ID_DSRCS = d.Id AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM'){(etab.Contains("ETBLS_SUPPRIME") ? " AND et.ETBLS_SUPPRIME = 0" : "")} ORDER BY et.ETBLS_ID_ETBLS)"
+        var siege = etab.Contains("IdDossier") && etab.Contains("TypeAdresse")
+            ? $"(SELECT TOP (1) et.IdAdresse FROM rcs.Etablissement AS et WHERE et.IdDossier = d.Id AND et.TypeAdresse IN ('SPM', 'HRM'){(etab.Contains("EstSupprime") ? " AND et.EstSupprime = 0" : "")} ORDER BY et.Id)"
             : "NULL";
         await using (var r = await geste.LireAsync($"""
             SELECT CONVERT(bit, CASE WHEN NULLIF(LTRIM(RTRIM(d.Siren)), '') IS NULL THEN 0 ELSE 1 END) AS AvecSiren,

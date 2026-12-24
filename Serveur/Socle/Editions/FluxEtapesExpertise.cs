@@ -330,6 +330,6 @@ internal sealed partial class ExtractionJudiciaire
         if (d["IdMoral"] is not null)
             etape.Operation("info Inscrit PM").Ult("ID_INSPM", T(d, "IdMoral")).Ult("dénomination d'usage", T(d, "Denomination")).Ult("forme juridique", T(d, "FormeJuridique"))
                 .Ult("Date de dissolution", T(d, "DateDissolution"));
-        etape.Operation("Info Activité").Ult("activité déclarée", FluxModelesHtml.Texte(await Scalaire("SELECT TOP (1) ACTVT_ACTIVITE_DECLAREE FROM v2.ACTIVITE WHERE ACTVT_ID_DSRCS = @d ORDER BY ACTVT_ID_ACTVT", ("@d", id))));
+        etape.Operation("Info Activité").Ult("activité déclarée", FluxModelesHtml.Texte(await Scalaire("SELECT TOP (1) ActiviteDeclaree FROM rcs.Activite WHERE IdDossier = @d AND Niveau = N'Inscrit' ORDER BY Id", ("@d", id))));
     }
 }

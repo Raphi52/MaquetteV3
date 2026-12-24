@@ -15,10 +15,8 @@ internal static partial class BancAutomate
     internal const string SchemaCertificats = """
         ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_DSRCS int, PRCLL_DATE_OUVERTURE datetime,
             PRCLL_NUMERO_SOURCE varchar(40), PRCLL_NUM_PC varchar(20);
-        CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int PRIMARY KEY, ETBLS_ID_DSRCS int, ETBLS_ID_NINSC int,
-            ETBLS_TYPE_ADRESSE varchar(5), ETBLS_SUPPRIME bit, ETBLS_ID_ADRBS int);
-        
-        INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) VALUES ('SPM',0),('NQS',0),('EPM',0),('ASM',1);
+        INSERT INTO ref.TypeAdresse (Code) SELECT v.c FROM (VALUES ('SPM'),('NQS'),('EPM'),('ASM'),('APE')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = v.c);
+        UPDATE ref.TypeAdresse SET EstAncienEtablissement = 1 WHERE Code = 'ASM';
         
         
         """;
@@ -254,8 +252,8 @@ internal static partial class BancAutomate
         // Le destinataire et la fiche entreprise restent à PARADOU. Seul l'établissement de la cible change.
         // Un même code postal dessert ici deux greffes. La commune du siège prime sur le code postal.
         await Sql("""
-            UPDATE v2.ETABLISSEMENT SET ETBLS_SUPPRIME=1 WHERE ETBLS_ID_ETBLS=10;
-            INSERT INTO v2.ETABLISSEMENT VALUES (11,3190003,NULL,'SPM',0,3190801);
+            UPDATE rcs.Etablissement SET EstSupprime=1 WHERE Id=10;
+            INSERT INTO jeu.Etablissement (Id, IdDossier, IdNonInscrit, TypeAdresse, EstSupprime, IdAdresse) VALUES (11,3190003,NULL,'SPM',0,3190801);
             """);
         await VerifierReserveAdresse(3190516, "introuvable");
         await Sql("""
@@ -265,7 +263,7 @@ internal static partial class BancAutomate
             VALUES (3190806, 'DU SIEGE', '13520', 'AILLEURS', 'FRA');
             SET IDENTITY_INSERT rcs.Adresse OFF;
             INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('13002','AILLEURS','AILLEURS','13520','9312',0);
-            INSERT INTO v2.ETABLISSEMENT VALUES (3,3190001,NULL,'EPM',0,3190801),(12,3190001,NULL,'SPM',0,3190806);
+            INSERT INTO jeu.Etablissement (Id, IdDossier, IdNonInscrit, TypeAdresse, EstSupprime, IdAdresse) VALUES (3,3190001,NULL,'EPM',0,3190801),(12,3190001,NULL,'SPM',0,3190806);
             """);
         await VerifierReserveAdresse(3190517, "hors ressort", demenagement:true);
         // Une seule procédure non diffusable est fusionnable mais ne prouve pas une faillite.
@@ -296,8 +294,8 @@ internal static partial class BancAutomate
             "choix de la faillite hors ressort : confirmation liée à la substitution, une lettre et un certificat");
         await Sql("""
             DELETE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL=3191203;
-            UPDATE v2.ETABLISSEMENT SET ETBLS_SUPPRIME=1 WHERE ETBLS_ID_ETBLS IN (3,12);
-            UPDATE v2.ETABLISSEMENT SET ETBLS_SUPPRIME=0 WHERE ETBLS_ID_ETBLS=10;
+            UPDATE rcs.Etablissement SET EstSupprime=1 WHERE Id IN (3,12);
+            UPDATE rcs.Etablissement SET EstSupprime=0 WHERE Id=10;
             """);
 
         async Task VerifierReserveAdresse(int id, string motif, bool demenagement = false)
@@ -591,8 +589,8 @@ internal static partial class BancAutomate
         await Ajouter(3190512,"CNF",siren:"419000001");
         await Sql("""
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('CETBNQ_1_IMP','Non-inscription établissement');
-            UPDATE v2.ETABLISSEMENT SET ETBLS_SUPPRIME=1 WHERE ETBLS_ID_ETBLS=10;
-            INSERT INTO v2.ETABLISSEMENT VALUES (1,3190001,NULL,'APA',0,NULL),(2,3190001,NULL,'APA',0,NULL);
+            UPDATE rcs.Etablissement SET EstSupprime=1 WHERE Id=10;
+            INSERT INTO jeu.Etablissement (Id, IdDossier, IdNonInscrit, TypeAdresse, EstSupprime, IdAdresse) VALUES (1,3190001,NULL,'APA',0,NULL),(2,3190001,NULL,'APA',0,NULL);
             """);
         Dictionary<string,string> rcs = new() { ["Dossier"]="3190001", ["Certificats"]="NonFaillite=0;NonRcs=2", ["CertificatDeFaillite"]="0" };
         var ferme = await Lire(3190512, new(rcs) { [ChampsDecisionCommandeWeb.Etablissement]="2" });
@@ -602,7 +600,7 @@ internal static partial class BancAutomate
         exiger((await Lire(3190512,rcs)).Refus is not null, "aucun établissement imposé entre deux possibles");
         rcs[ChampsDecisionCommandeWeb.Etablissement] = "2";
         rcs[ChampsDecisionCommandeWeb.Version] = (await Lire(3190512,rcs)).Version;
-        await Sql("UPDATE v2.ETABLISSEMENT SET ETBLS_TYPE_ADRESSE='APE' WHERE ETBLS_ID_ETBLS=2");
+        await Sql("UPDATE rcs.Etablissement SET TypeAdresse='APE' WHERE Id=2");
         exiger(!await Valider(3190512,rcs) && await Pieces(3190512)=="A|:", "établissement modifié après lecture, refus intégral");
         rcs[ChampsDecisionCommandeWeb.Version] = (await Lire(3190512,rcs)).Version;
         exiger(await Valider(3190512,rcs) && await Pieces(3190512)=="V|EFORMA1_3_IMP:1,CETBNQ_1_IMP:2"
@@ -632,7 +630,7 @@ internal static partial class BancAutomate
             $"non-RCS seul après radiation : sans accord ({apresRadiation.Reserve ?? "aucune réserve"}, {piecesRcs})");
 
         // Adresse dans le ressort pour isoler la seule réserve de radiation.
-        await Sql("UPDATE v2.ETABLISSEMENT SET ETBLS_ID_ADRBS=3190801 WHERE ETBLS_ID_ETBLS=2");
+        await Sql("UPDATE rcs.Etablissement SET IdAdresse=3190801 WHERE Id=2");
         await Ajouter(3190521,"CNF",siren:"419000001");
         var mixte = new Dictionary<string,string>(rcs) { ["Certificats"]="NonFaillite=1;NonRcs=2" };
         var controleMixte = await Lire(3190521,mixte);
@@ -663,7 +661,7 @@ internal static partial class BancAutomate
         var inscritRsac = await Lire(3190522,rsac);
         exiger(inscritRsac.Refus?.Contains("RSAC")==true && inscritRsac.Pieces.Length==0,
             "non-RSAC seul après radiation : les adresses APA et APE restent bloquantes");
-        await Sql("UPDATE v2.ETABLISSEMENT SET ETBLS_SUPPRIME=1 WHERE ETBLS_ID_ETBLS IN (1,2)");
+        await Sql("UPDATE rcs.Etablissement SET EstSupprime=1 WHERE Id IN (1,2)");
         var libreRsac = await Lire(3190522,rsac);
         compte = await Comptes();
         exiger(!await Valider(3190522,rsac,verifier:true) && !await Valider(3190522,rsac)

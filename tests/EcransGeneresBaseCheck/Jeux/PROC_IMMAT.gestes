@@ -70,6 +70,37 @@ resultat: refuse
 message: « Demande reçue › Date d'arrivée » est obligatoire.
 erreur: Demande reçue › Date d'arrivée = « Demande reçue › Date d'arrivée » est obligatoire.
 ---
+# 1 ter. Un code NAF hors de la liste : la base le refuse (rcs.Activite), l'écran le dit. Jumeau : la demande du guichet plus bas, 7022Z.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 NOUVELLE
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Activité › Code NAF = 9999Z
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « 9999Z » n'est pas un code NAF de la liste (4711B pour une supérette).
+erreur: Activité › Code NAF = « 9999Z » n'est pas un code NAF de la liste (4711B pour une supérette).
+---
 # 2. Une demande d'une autre formalité (A1_C, commerçant) : elle se valide à l'écran « Immatriculation d'un commerçant » (PROC_IMMATPP, lot 29),
 #    que le refus nomme. Jumeau : le bloc 4 de PROC_IMMATPP.gestes (une B1_C saisie à l'écran du commerçant, refusée de même).
 geste: Creer
@@ -532,8 +563,8 @@ controle: SELECT STRING_AGG(CONCAT(ev.TypeEvenement, '|', ev.Ordre, '|', CONVERT
 controle: SELECT STRING_AGG(CONCAT(ad.Ordre, ':', ad.TypeActe, ':', ad.Description, ':', CONVERT(int, ad.EstCommandable)), ',') WITHIN GROUP (ORDER BY ad.Ordre) FROM rcs.ActeDepose AS ad JOIN rcs.Action AS ac ON ac.IdDepot = ad.IdDepot JOIN rcs.Dossier AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001004' => 1:STC:Statuts constitutifs du 23/11/2026:1,2:BANQ:Attestation de dépôt des fonds du 16/11/2026:1,3:LSOU:Liste des souscripteurs du 23/11/2026:1
 # L'inscrit PM (durée 99, expiration à 99 ans, clôture statutaire 3009) et son capital ; le siège SPM et l'établissement principal EPM.
 controle: SELECT CONCAT(pm.Denomination, '|', pm.FormeJuridique, '|', pm.Duree, '|', DATEDIFF(year, d.DateImmatriculation, pm.DateExpiration), '|', pm.ClotureStatutaire, '|', pm.PublicationBodacc, '|', c.MonnaieCapital, '|', CAST(c.MontantCapital AS decimal(9,2)), '|', CONVERT(int, c.EstCapitalVariable)) FROM rcs.InscritMoral AS pm JOIN rcs.Dossier AS d ON d.Id = pm.IdDossier JOIN rcs.InscritMoral AS c ON c.IdInscrit = pm.IdInscrit WHERE d.Siren = '111001004' => IMMAT11 ALPHA CONSEIL|SAS|99|99|3009|1|EUR|5000.00|0
-controle: SELECT STRING_AGG(CONCAT(et.ETBLS_TYPE_ADRESSE, ':', et.ETBLS_NIC, ':', et.ETBLS_CATEGORIE_ETBLS_CFE, ':', ISNULL(et.ETBLS_ORIGINE_FONDS, '-'), ':', ISNULL(et.ETBLS_MODE_EXPLOITATION, '-'), ':', ISNULL(CONVERT(varchar(10), et.ETBLS_DATE_DEBUT, 23), '-'), ':', ISNULL(et.ETBLS_ENSEIGNE, '-'), ':', CASE WHEN et.ETBLS_ID_ADRBS = e.IdAdresse THEN 'siege' ELSE '?' END, ':', CASE WHEN et.ETBLS_ID_ACTVT IS NULL THEN '-' ELSE 'activite' END), ',') WITHIN GROUP (ORDER BY et.ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT AS et JOIN rcs.Dossier AS d ON d.Id = et.ETBLS_ID_DSRCS JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Siren = '111001004' => SPM:00014:SEP:-:-:-:-:siege:-,EPM:00014:SEP:C:D:2026-11-23:ALPHA CONSEIL:siege:activite
-controle: SELECT STRING_AGG(CONCAT(CASE WHEN x.ACTVT_ID_DSRCS IS NULL THEN 'etablissement' ELSE 'dossier' END, ':', x.ACTVT_CODE_NAF, ':', x.ACTVT_ACTIVITE_DECLAREE), ',') WITHIN GROUP (ORDER BY x.ACTVT_ID_ACTVT) FROM v2.ACTIVITE AS x WHERE x.ACTVT_ID_DSRCS = (SELECT Id FROM rcs.Dossier WHERE Siren = '111001004') OR x.ACTVT_ID_ACTVT = (SELECT et.ETBLS_ID_ACTVT FROM v2.ETABLISSEMENT AS et JOIN rcs.Dossier AS d ON d.Id = et.ETBLS_ID_DSRCS WHERE d.Siren = '111001004' AND et.ETBLS_TYPE_ADRESSE = 'EPM') => dossier:7022Z:Conseil en organisation des entreprises.,etablissement:7022Z:Conseil en organisation des entreprises.
+controle: SELECT STRING_AGG(CONCAT(et.TypeAdresse, ':', et.Nic, ':', et.Categorie, ':', ISNULL(et.OrigineFonds, '-'), ':', ISNULL(et.ModeExploitation, '-'), ':', ISNULL(CONVERT(varchar(10), et.DateDebut, 23), '-'), ':', ISNULL(et.Enseigne, '-'), ':', CASE WHEN et.IdAdresse = e.IdAdresse THEN 'siege' ELSE '?' END, ':', CASE WHEN x.Id IS NULL THEN '-' ELSE 'activite' END), ',') WITHIN GROUP (ORDER BY et.Id) FROM rcs.Etablissement AS et LEFT JOIN rcs.Activite AS x ON x.IdEtablissement = et.Id JOIN rcs.Dossier AS d ON d.Id = et.IdDossier JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Siren = '111001004' => SPM:00014:SEP:-:-:-:-:siege:-,EPM:00014:SEP:C:D:2026-11-23:ALPHA CONSEIL:siege:activite
+controle: SELECT STRING_AGG(CONCAT(CASE x.Niveau WHEN 'Etablissement' THEN 'etablissement' ELSE 'dossier' END, ':', x.CodeNaf, ':', x.ActiviteDeclaree), ',') WITHIN GROUP (ORDER BY x.Id) FROM rcs.Activite AS x WHERE x.IdDossier = (SELECT Id FROM rcs.Dossier WHERE Siren = '111001004') => dossier:7022Z:Conseil en organisation des entreprises.,etablissement:7022Z:Conseil en organisation des entreprises.
 # Le premier exercice (RIG_DEV : clos le 30/09/2027, AGO au 31/03/2028, dépôt au 31/05/2028, type 1, non déposé, état DCA 00).
 controle: SELECT CONCAT(CONVERT(char(10), x.DateCloture, 23), '|', CONVERT(char(10), x.DateLimiteAssemblee, 23), '|', CONVERT(char(10), x.DateLimiteDepot, 23), '|', x.TypeExercice, '|', CONVERT(int, x.EstDepose), '|', x.EtatDca) FROM rcs.Exercice AS x JOIN rcs.Dossier AS d ON d.Id = x.IdDossier WHERE d.Siren = '111001004' => 2027-09-30|2028-03-31|2028-05-31|1|0|00
 # Les dirigeants (PRPM puis DG, nouveaux « N », domicilés) et leur casier judiciaire à envoyer (état 1, motif IRC).

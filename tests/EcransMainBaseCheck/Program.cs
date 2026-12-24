@@ -1107,16 +1107,14 @@ Exiger((await (await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesRequisitio
         .Content.ReadFromJsonAsync<EntreprisesLues>(json)) is { Total: 1 }, "route des requisitions : les lignes de la lecture");
 Exiger((await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesRequisitions.Entreprises, GreffeAbsent), Requi(raison: "X"), json)).StatusCode == HttpStatusCode.NotFound,
     "route des requisitions : greffe absent -> 404, sans repli");
-// Le moteur de recherche de RIG v2 (RechercheEntreprisesRequi.cs, lot 22 du plan-9ec7f16d) lit les fiches de RIG v2 : le temps de cette section, leurs
-// tables et trois fiches -- un dirigeant personne physique, une societe dirigeante, un etablissement secondaire et son activite. Compare a RIG v2 sur la
+// Le moteur de recherche de RIG v2 (RechercheEntreprisesRequi.cs, lot 22 du plan-9ec7f16d) sur trois fiches -- un dirigeant personne physique, une societe dirigeante, un etablissement secondaire et son activite. Compare a RIG v2 sur la
 // copie de RIG_DEV : tests/CommandesWebCheck/BaseRechercheRequi.cs.
-await Sql(RigV3.Bancs.FichesRechercheRequi.Creer);
 await Sql("""
     INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, Fonction, Patronyme, Prenoms) VALUES (1643201, 1643001, 1, 'GERAN', 'DUPONT', N'Hélène'), (1643202, 1643002, 1, 'GERAN', NULL, NULL);
     INSERT INTO jeu.DirigeantMoral (Id, Denomination) VALUES (1643202, 'HOLDING DU BANC');
-    INSERT INTO v2.ACTIVITE VALUES (1643201, 'Réparation de cycles');
-    INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_DSRCS, ETBLS_ID_ADRBS, ETBLS_ID_ACTVT, ETBLS_TYPE_ADRESSE, ETBLS_NUM_ORDRE, ETBLS_SUPPRIME, ETBLS_ENSEIGNE) VALUES
-        (1643201, 1643001, 1643001, NULL, 'SIEGE', 1, 0, NULL), (1643202, 1643001, 1643002, 1643201, 'SEC', 2, 0, 'AU VELO DORE');
+    INSERT INTO jeu.Etablissement (Id, IdDossier, IdAdresse, TypeAdresse, Ordre, Enseigne) VALUES
+        (1643201, 1643001, 1643001, 'SIEGE', 1, NULL), (1643202, 1643001, 1643002, 'SEC', 2, 'AU VELO DORE');
+    INSERT INTO jeu.Activite (Id, IdEtablissement, ActiviteDeclaree) VALUES (1643201, 1643202, 'Réparation de cycles');
     """);
 await using (var cn = new SqlConnection(greffe.Connexion))
 {
@@ -1171,7 +1169,6 @@ await GesteRequi(null, null, "Critere", new { champ = "CritRaisonSociale", valeu
 await GesteRequi(null, null, "Rechercher");
 Exiger(rq is { ModeResultats: "demo", Trouvees.Length: > 0 }, "pont Requisitions sans serveur : la demonstration");
 EcranRequisitions.Fermer(rq.Session);
-await Sql(RigV3.Bancs.FichesRechercheRequi.Oter);
 
 // ============================================================ 10. DOSSIERS VERROUILLES (LectureVerrous.cs, lot 9)
 // « Dossiers verrouillés » (PROC_VERROUS), branche au lot 9 du plan : les demandes qui verrouillent leurs objets, la regle de

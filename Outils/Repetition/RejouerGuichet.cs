@@ -25,6 +25,8 @@ internal static partial class RejouerFormalite
         // L'imprimante et l'apercu choisis par l'agent ; le mode d'envoi et le groupe, calcules par le service (la V3 laisse le mode vide : EcrivainEditionsAttente.cs).
         "DMNED_IMPRIMANTE", "AFF_AVANT_IMPRESSION", "MODE_ENVOI", "DMNED_NUM_GROUPE",
         "DESTINATION_PHYSIQUE", "NUM_DIAGNOSTIQUE", "INFO_DIAGNOSTIQUE", "TENTATIVE", "NIVEAU_RELANCE", "SIGN_", "ARTUT_DATE_TVA", "DATE_DEMANDE_TPG",
+        // Pose quand le lot du destinataire part (LrarEnvoi.cs ; dans RIG v2 le service d'edition), jamais par le geste.
+        "LOT_TRANSMIS",
     ];
 
     /// <summary>Les dates que le geste pose sur un document recu au coffre-fort.</summary>
@@ -238,7 +240,7 @@ internal static partial class RejouerFormalite
         if (livres.Count == 0) { sortie.WriteLine($"PARAPH {id} : aucun livre"); return null; }
         var designation = T(livres[0], "PRPH_DESIGNATION");
         var s = new Dictionary<string, string> { ["Entreprise › Désignation"] = designation };
-        var dossier = (await LireAsync(v3, "SELECT TOP (1) s.NumeroGestion AS n FROM v2.ETABLISSEMENT AS e JOIN rcs.Dossier AS s ON s.Id = e.ETBLS_ID_DSRCS WHERE e.ETBLS_ID_ADRBS = @a AND e.ETBLS_TYPE_ADRESSE = 'SPM' AND s.DateRadiation IS NULL", ("@a", livres[0]["PRPH_ID_ADRBS"]))).FirstOrDefault();
+        var dossier = (await LireAsync(v3, "SELECT TOP (1) s.NumeroGestion AS n FROM rcs.Etablissement AS e JOIN rcs.Dossier AS s ON s.Id = e.IdDossier WHERE e.IdAdresse = @a AND e.TypeAdresse = 'SPM' AND s.DateRadiation IS NULL", ("@a", livres[0]["PRPH_ID_ADRBS"]))).FirstOrDefault();
         if (dossier is not null) s["Entreprise › Dossier RCS"] = T(dossier, "n");
         else
         {

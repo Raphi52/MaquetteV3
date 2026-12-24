@@ -739,7 +739,7 @@ internal static partial class BancAutomate
             INSERT INTO ref.InformationGreffe (CodeGreffe, CodeGreffePourAdresse) VALUES ('9311', '9311');
             INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('13001','PARADOU','PARADOU','13520','9311',0);
             UPDATE rcs.Adresse SET Pays='FRA' WHERE Id=3190801;
-            INSERT INTO v2.ETABLISSEMENT VALUES (10,3190001,NULL,'SPM',0,3190801);
+            INSERT INTO jeu.Etablissement (Id, IdDossier, TypeAdresse, IdAdresse) VALUES (10, 3190001, 'SPM', 3190801);
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('ACNF_1_IMP', 'Certificat de non faillite');
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SCEAU_ET_SIGNATURE', 'Sceau et signature', 'SceauSignature');
             """);

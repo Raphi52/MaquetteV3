@@ -34,8 +34,8 @@ internal static class LignesEnPlace
             await PrefererAsync(v2, r, await ClesAsync(Commande(v3, null, "SELECT IdV2 FROM imp.Correspondance WHERE TableV3 = @cible AND TableV2 = @source AND Sort = N'Reprise';", r), ct), ct);
     }
 
-    /// <summary>La regle garde une ligne V2 parmi plusieurs.</summary>
-    private static bool Choisit(RegleImport r) => r.Table.Origine is { Reunions.Count: > 0 };
+    /// <summary>La regle garde une ligne V2 parmi plusieurs, ou une autre choisit parmi les siennes.</summary>
+    private static bool Choisit(RegleImport r) => r.Table.Origine is { Reunions.Count: > 0 } or { EstChoisie: true };
 
     /// <summary>Ces lignes-la sont dans la V3 : la regle, si elle choisit, les prefere (une ligne qu'un --refaire a gardee en est aussi).</summary>
     public static async Task PrefererAsync(SqlConnection v2, RegleImport r, IReadOnlyCollection<string> cles, CancellationToken ct)
@@ -91,7 +91,9 @@ internal static class LignesEnPlace
     public static async Task<HashSet<string>> SupprimeesAsync(SqlConnection v3, SqlTransaction tx, TableV3 visee, string? tableV2, CancellationToken ct)
     {
         if (!visee.CleEntiere) return new(StringComparer.OrdinalIgnoreCase);
-        var cmd = new SqlCommand($"SELECT c.IdV2 FROM imp.Correspondance AS c WHERE c.TableV3 = @cible{(tableV2 is null ? "" : " AND c.TableV2 = @source")} AND (c.Raison = @suit " +
+        var selon = tableV2 == LienImport.SelonLaLigne;
+        if (selon) tableV2 = null;
+        var cmd = new SqlCommand($"SELECT {(selon ? "CONCAT(c.TableV2, N'|', c.IdV2)" : "c.IdV2")} FROM imp.Correspondance AS c WHERE c.TableV3 = @cible{(tableV2 is null ? "" : " AND c.TableV2 = @source")} AND (c.Raison = @suit " +
                                  $"OR (c.Sort <> N'Ecartee' AND NOT EXISTS (SELECT 1 FROM {visee.NomSql} AS e WHERE e.{SqlNom.Q(visee.ClePrimaire!)} = c.IdV3)));", v3, tx) { CommandTimeout = 0 };
         cmd.Parameters.Add(new SqlParameter("@cible", SqlDbType.NVarChar, 128) { Value = visee.Nom });
         cmd.Parameters.Add(new SqlParameter("@suit", SqlDbType.NVarChar, 400) { Value = Suit });

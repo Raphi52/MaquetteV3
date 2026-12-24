@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 /// <summary>
 /// CE QUE DIT LA BASE pour UN flux DEMAT_DCA, assemble en LECTURE SEULE : la ligne v2.DEMAT_DCA (ce que le flux declare, ses fichiers,
 /// son JSON INPI DMTDCA_XMLT), sa demande (v2.DEMANDE), le dossier RCS (rcs.Dossier, rcs.Identite, rcs.InscritMoral et son capital,
-/// v2.ACTIVITE), ses dirigeants (rcs.DirigeantNomme) et ses exercices (rcs.Exercice et le dernier depot de chacun, rcs.Depot).
+/// rcs.Activite), ses dirigeants (rcs.DirigeantNomme) et ses exercices (rcs.Exercice et le dernier depot de chacun, rcs.Depot).
 ///
 /// Les requetes reprennent celles qui lisent deja ces tables, sans en inventer :
 ///   - le flux et sa demande : la jointure de EcrivainComptesAnnuels.DematAsync (EcrivainComptesAnnuels.cs:1055-1070 : v2.DEMANDE JOIN
@@ -124,20 +124,20 @@ public sealed record DossierDca
                COALESCE(NULLIF(pm.FormeJuridique, ''), e.FormeJuridique) AS CodeForme, fj.Libelle AS Forme,
                pm.Denomination, pm.DenominationStatuts, pm.DateExpiration, pm.EstSansDuree, pm.ClotureStatutaire, pm.EstAssocieUnique, pm.AncienneDenomination, pm.Sigle,
                pm.NomCommercial, pm.MontantCapital, pm.EstCapitalVariable, mo.LibelleMajuscule AS Monnaie,
-               ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_CODE_NAF, sg.SiegeType, sg.SiegeGreffe, sg.SiegeVille, sg.SiegeDebut, pr.PrincipalType, pr.PrincipalGreffe
+               ac.ActiviteDeclaree, ac.CodeNaf, sg.SiegeType, sg.SiegeGreffe, sg.SiegeVille, sg.SiegeDebut, pr.PrincipalType, pr.PrincipalGreffe
         FROM rcs.Dossier AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
-        OUTER APPLY (SELECT TOP (1) t.* FROM v2.ACTIVITE AS t WHERE t.ACTVT_ID_DSRCS = s.Id ORDER BY t.ACTVT_ID_ACTVT) AS ac
-        OUTER APPLY (SELECT TOP (1) et.ETBLS_TYPE_ADRESSE AS SiegeType, et.ETBLS_CODE_GREFFE AS SiegeGreffe, gs.Ville AS SiegeVille,
-                            et.ETBLS_DATE_DEBUT AS SiegeDebut
-                     FROM v2.ETABLISSEMENT AS et LEFT JOIN ref.Greffe AS gs ON gs.Code = et.ETBLS_CODE_GREFFE
-                     WHERE et.ETBLS_ID_DSRCS = s.Id AND ISNULL(et.ETBLS_SUPPRIME, 0) = 0 AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM')
-                     ORDER BY et.ETBLS_ID_ETBLS) AS sg
-        OUTER APPLY (SELECT TOP (1) ep.ETBLS_TYPE_ADRESSE AS PrincipalType, ep.ETBLS_CODE_GREFFE AS PrincipalGreffe
-                     FROM v2.ETABLISSEMENT AS ep
-                     WHERE ep.ETBLS_ID_DSRCS = s.Id AND ISNULL(ep.ETBLS_SUPPRIME, 0) = 0 AND ep.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC')
-                     ORDER BY CASE ep.ETBLS_TYPE_ADRESSE WHEN 'EC' THEN 2 ELSE 1 END, ep.ETBLS_NUM_ORDRE, ep.ETBLS_ID_ETBLS) AS pr
+        OUTER APPLY (SELECT TOP (1) t.* FROM rcs.Activite AS t WHERE t.IdDossier = s.Id AND t.Niveau = N'Inscrit' ORDER BY t.Id) AS ac
+        OUTER APPLY (SELECT TOP (1) et.TypeAdresse AS SiegeType, et.CodeGreffe AS SiegeGreffe, gs.Ville AS SiegeVille,
+                            et.DateDebut AS SiegeDebut
+                     FROM rcs.Etablissement AS et LEFT JOIN ref.Greffe AS gs ON gs.Code = et.CodeGreffe
+                     WHERE et.IdDossier = s.Id AND ISNULL(et.EstSupprime, 0) = 0 AND et.TypeAdresse IN ('SPM', 'HRM')
+                     ORDER BY et.Id) AS sg
+        OUTER APPLY (SELECT TOP (1) ep.TypeAdresse AS PrincipalType, ep.CodeGreffe AS PrincipalGreffe
+                     FROM rcs.Etablissement AS ep
+                     WHERE ep.IdDossier = s.Id AND ISNULL(ep.EstSupprime, 0) = 0 AND ep.TypeAdresse IN ('EPP', 'EPM', 'ESM', 'APA', 'EC')
+                     ORDER BY CASE ep.TypeAdresse WHEN 'EC' THEN 2 ELSE 1 END, ep.Ordre, ep.Id) AS pr
         LEFT JOIN ref.Monnaie AS mo ON mo.Code = pm.MonnaieCapital
         LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.FormeJuridique, ''), e.FormeJuridique)
         WHERE /*critere*/
@@ -600,8 +600,8 @@ public sealed record DossierRcsDca
         SansDuree = d.B("EstSansDuree"), ClotureStatutaire = d.T("ClotureStatutaire"), AssocieUnique = d.B("EstAssocieUnique"),
         DenominationAncienne = d.T("AncienneDenomination"), Sigle = d.T("Sigle"), NomCommercial = d.T("NomCommercial"),
         Capital = d.M("MontantCapital"),
-        CapitalVariable = d.B("EstCapitalVariable"), Monnaie = d.T("Monnaie"), Activite = d.T("ACTVT_ACTIVITE_DECLAREE"),
-        CodeNaf = d.T("ACTVT_CODE_NAF") is { Length: > 0 } naf ? naf : d.T("NafEntreprise"),
+        CapitalVariable = d.B("EstCapitalVariable"), Monnaie = d.T("Monnaie"), Activite = d.T("ActiviteDeclaree"),
+        CodeNaf = d.T("CodeNaf") is { Length: > 0 } naf ? naf : d.T("NafEntreprise"),
         SiegeType = d.T("SiegeType"), SiegeGreffe = d.T("SiegeGreffe"), SiegeVille = d.T("SiegeVille"), SiegeDebut = d.D("SiegeDebut")?.Date,
         PrincipalType = d.T("PrincipalType"), PrincipalGreffe = d.T("PrincipalGreffe"),
     };

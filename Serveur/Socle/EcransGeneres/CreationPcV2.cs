@@ -229,13 +229,13 @@ internal static class CreationPcV2
     /// </summary>
     internal static async Task<int?> AdressePreventionAsync(GesteEnCours geste, Debiteur d, CancellationToken ct)
     {
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct)).Count == 0
+        if ((await EditionsV2.ColonnesAsync(geste, "rcs.Etablissement", ct)).Count == 0
             || !(await EditionsV2.ColonnesAsync(geste, "ref.TypeAdresse", ct)).Contains("EstAncienEtablissement")) return null;
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) e.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS e
-            JOIN ref.TypeAdresse AS t ON t.Code = e.ETBLS_TYPE_ADRESSE AND ISNULL(t.EstAncienEtablissement, 0) = 0
-            WHERE e.ETBLS_ID_{(d.EstDossier ? "DSRCS" : "NINSC")} = @d AND ISNULL(e.ETBLS_SUPPRIME, 0) = 0 AND e.ETBLS_TYPE_ADRESSE <> 'XPP'
-            ORDER BY e.ETBLS_TYPE_ADRESSE DESC, e.ETBLS_ID_ETBLS
+            SELECT TOP (1) e.IdAdresse FROM rcs.Etablissement AS e
+            JOIN ref.TypeAdresse AS t ON t.Code = e.TypeAdresse AND ISNULL(t.EstAncienEtablissement, 0) = 0
+            WHERE e.IdDossier = {EtablissementsRcs.Dossier(!d.EstDossier, "@d")} AND e.EstSupprime = 0 AND e.TypeAdresse <> 'XPP'
+            ORDER BY e.TypeAdresse DESC, e.Id
             """, ct, new SqlParameter("@d", d.Id));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : null;
     }
@@ -404,7 +404,7 @@ internal static class CreationPcV2
         // LES ETABLISSEMENTS.
         var etablissements = 0;
         var colEtab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct);
-        var colSource = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
+        var colSource = await EditionsV2.ColonnesAsync(geste, "rcs.Etablissement", ct);
         if (colEtab.Count > 0 && colSource.Count > 0 && (await EditionsV2.ColonnesAsync(geste, "ref.TypeAdresse", ct)).Contains("EstAncienEtablissement"))
         {
             string? sigle = null;
@@ -412,23 +412,24 @@ internal static class CreationPcV2
                 if (await r.ReadAsync(ct)) sigle = Val(r, "Sigle") as string;
             // L'activite du dossier (ou du non-inscrit) : celle d'un siege.
             (object? Activite, object? Naf) activiteDossier = (null, null);
-            var activites = (await EditionsV2.ColonnesAsync(geste, "v2.ACTIVITE", ct)).Count > 0;
+            var dossier = EtablissementsRcs.Dossier(!d.EstDossier, "@d");
+            var activites = (await EditionsV2.ColonnesAsync(geste, "rcs.Activite", ct)).Count > 0;
             if (activites)
                 await using (var r = await geste.LireAsync($"""
-                    SELECT TOP (1) ACTVT_ACTIVITE_DECLAREE, ACTVT_CODE_NAF FROM v2.ACTIVITE WHERE ACTVT_ID_{lien} = @d AND ACTVT_SUPPRIM_DATE_FIN IS NULL
-                    ORDER BY ACTVT_ID_ACTVT
+                    SELECT TOP (1) ActiviteDeclaree, CodeNaf FROM rcs.Activite WHERE IdDossier = {dossier} AND Niveau = N'Inscrit' AND DateFin IS NULL
+                    ORDER BY Id
                     """, ct, new SqlParameter("@d", d.Id)))
-                    if (await r.ReadAsync(ct)) activiteDossier = (Val(r, "ACTVT_ACTIVITE_DECLAREE"), Val(r, "ACTVT_CODE_NAF"));
+                    if (await r.ReadAsync(ct)) activiteDossier = (Val(r, "ActiviteDeclaree"), Val(r, "CodeNaf"));
             var sources = new List<Dictionary<string, object?>>();
             await using (var r = await geste.LireAsync($"""
-                SELECT e.ETBLS_TYPE_ADRESSE, e.ETBLS_ETAT_INFO, e.ETBLS_COMMERCIAL, e.ETBLS_DATE_DEBUT, e.ETBLS_SUPPRIM_DATE_FIN, e.ETBLS_NB_SALARIES,
-                       e.ETBLS_NIC, e.ETBLS_ID_ADRBS, e.ETBLS_CODE_GREFFE, e.ETBLS_ENSEIGNE, e.ETBLS_NOM_COMMERCIAL, e.ETBLS_NUM_GESTION,
-                       {(activites ? "a.ACTVT_ACTIVITE_DECLAREE, a.ACTVT_CODE_NAF" : "CAST(NULL AS varchar(1)) AS ACTVT_ACTIVITE_DECLAREE, NULL AS ACTVT_CODE_NAF")}
-                FROM v2.ETABLISSEMENT AS e
-                JOIN ref.TypeAdresse AS t ON t.Code = e.ETBLS_TYPE_ADRESSE AND ISNULL(t.EstAncienEtablissement, 0) = 0
-                {(activites ? "LEFT JOIN v2.ACTIVITE AS a ON a.ACTVT_ID_ACTVT = e.ETBLS_ID_ACTVT" : "")}
-                WHERE e.ETBLS_ID_{lien} = @d AND ISNULL(e.ETBLS_SUPPRIME, 0) = 0 AND e.ETBLS_TYPE_ADRESSE <> 'XPP'
-                ORDER BY e.ETBLS_TYPE_ADRESSE DESC, e.ETBLS_ID_ETBLS
+                SELECT e.TypeAdresse, e.EstCommercial, e.DateDebut, e.DateFin, e.NombreSalaries,
+                       e.Nic, e.IdAdresse, e.CodeGreffe, e.Enseigne, e.NomCommercial, e.NumeroGestion,
+                       {(activites ? "a.ActiviteDeclaree, a.CodeNaf" : "CAST(NULL AS varchar(1)) AS ActiviteDeclaree, NULL AS CodeNaf")}
+                FROM rcs.Etablissement AS e
+                JOIN ref.TypeAdresse AS t ON t.Code = e.TypeAdresse AND ISNULL(t.EstAncienEtablissement, 0) = 0
+                {(activites ? "LEFT JOIN rcs.Activite AS a ON " + EtablissementsRcs.DeLEtablissement("a", "e") : "")}
+                WHERE e.IdDossier = {dossier} AND e.EstSupprime = 0 AND e.TypeAdresse <> 'XPP'
+                ORDER BY e.TypeAdresse DESC, e.Id
                 """, ct, new SqlParameter("@d", d.Id)))
                 while (await r.ReadAsync(ct))
                 {
@@ -436,31 +437,31 @@ internal static class CreationPcV2
                     for (var i = 0; i < r.FieldCount; i++) ligne[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
                     sources.Add(ligne);
                 }
-            var siege = sources.FirstOrDefault(e => (e["ETBLS_TYPE_ADRESSE"] as string)?.Trim() is "SPM" or "EPP")?["ETBLS_ID_ADRBS"];
+            var siege = sources.FirstOrDefault(e => (e["TypeAdresse"] as string)?.Trim() is "SPM" or "EPP")?["IdAdresse"];
             var siegeVu = false;
             var lignes = new List<Dictionary<string, object?>>();
             foreach (var e in sources)
             {
-                var type = (e["ETBLS_TYPE_ADRESSE"] as string ?? "").Trim();
+                var type = (e["TypeAdresse"] as string ?? "").Trim();
                 if (type is "SPM" or "EPP") siegeVu = true;
-                else if (type == "EPM" && siegeVu && Equals(e["ETBLS_ID_ADRBS"], siege) && d.EstDossier)
+                else if (type == "EPM" && siegeVu && Equals(e["IdAdresse"], siege) && d.EstDossier)
                 {
                     if (lignes.FirstOrDefault() is { } premier)
                     {
-                        premier["ETBPC_ENSEIGNE"] = e["ETBLS_ENSEIGNE"]; premier["ETBPC_NOM_COMMERCIAL"] = e["ETBLS_NOM_COMMERCIAL"]; premier["ETBPC_SIGLE"] = sigle;
+                        premier["ETBPC_ENSEIGNE"] = e["Enseigne"]; premier["ETBPC_NOM_COMMERCIAL"] = e["NomCommercial"]; premier["ETBPC_SIGLE"] = sigle;
                     }
                     continue;
                 }
-                var horsGreffe = (e["ETBLS_CODE_GREFFE"] as string ?? "").Trim() is { Length: > 0 } cg && codeGreffe is not null && cg != codeGreffe;
+                var horsGreffe = (e["CodeGreffe"] as string ?? "").Trim() is { Length: > 0 } cg && codeGreffe is not null && cg != codeGreffe;
                 var ligne = new Dictionary<string, object?>
                 {
-                    ["ETBPC_TYPE_ADRESSE"] = e["ETBLS_TYPE_ADRESSE"], ["ETBPC_ETAT_INFO"] = e["ETBLS_ETAT_INFO"] ?? "1",
-                    ["ETBPC_COMMERCIAL"] = e["ETBLS_COMMERCIAL"], ["ETBPC_DATE_DEBUT"] = e["ETBLS_DATE_DEBUT"], ["ETBPC_DATE_FIN"] = e["ETBLS_SUPPRIM_DATE_FIN"],
-                    ["ETBPC_NB_SALARIES"] = e["ETBLS_NB_SALARIES"], ["ETBPC_NIC"] = e["ETBLS_NIC"], ["ETBPC_ID_ADRBS"] = e["ETBLS_ID_ADRBS"],
-                    ["ETBPC_CODE_GREFFE"] = horsGreffe ? e["ETBLS_CODE_GREFFE"] : null,
-                    ["ETBPC_ACTIVITE"] = e["ACTVT_ACTIVITE_DECLAREE"], ["ETBPC_CODE_NAF"] = e["ACTVT_CODE_NAF"],
-                    ["ETBPC_ENSEIGNE"] = e["ETBLS_ENSEIGNE"], ["ETBPC_SIGLE"] = sigle, ["ETBPC_NOM_COMMERCIAL"] = e["ETBLS_NOM_COMMERCIAL"],
-                    ["ETBPC_NUM_GESTION_HORS_RESSORT"] = horsGreffe ? e["ETBLS_NUM_GESTION"] : "",
+                    ["ETBPC_TYPE_ADRESSE"] = e["TypeAdresse"], ["ETBPC_ETAT_INFO"] = "1",
+                    ["ETBPC_COMMERCIAL"] = e["EstCommercial"], ["ETBPC_DATE_DEBUT"] = e["DateDebut"], ["ETBPC_DATE_FIN"] = e["DateFin"],
+                    ["ETBPC_NB_SALARIES"] = e["NombreSalaries"], ["ETBPC_NIC"] = e["Nic"], ["ETBPC_ID_ADRBS"] = e["IdAdresse"],
+                    ["ETBPC_CODE_GREFFE"] = horsGreffe ? e["CodeGreffe"] : null,
+                    ["ETBPC_ACTIVITE"] = e["ActiviteDeclaree"], ["ETBPC_CODE_NAF"] = e["CodeNaf"],
+                    ["ETBPC_ENSEIGNE"] = e["Enseigne"], ["ETBPC_SIGLE"] = sigle, ["ETBPC_NOM_COMMERCIAL"] = e["NomCommercial"],
+                    ["ETBPC_NUM_GESTION_HORS_RESSORT"] = horsGreffe ? e["NumeroGestion"] : "",
                 };
                 if (type.StartsWith('S'))
                 {
@@ -469,16 +470,16 @@ internal static class CreationPcV2
                 }
                 lignes.Add(ligne);
             }
-            if ((await EditionsV2.ColonnesAsync(geste, "v2.HORS_RESSORT", ct)).Count > 0)
+            if ((await EditionsV2.ColonnesAsync(geste, "rcs.ImmatriculationExterieure", ct)).Count > 0)
                 await using (var r = await geste.LireAsync($"""
-                    SELECT HRRSS_ETAT_INFO, HRRSS_NUM_GESTION, HRRSS_CODE_GREFFE FROM v2.HORS_RESSORT
-                    WHERE HRRSS_ID_{lien} = @d AND ISNULL(HRRSS_SUPPRIME, 0) = 0 ORDER BY HRRSS_NUM_ORDRE, HRRSS_ID_HRRSS
+                    SELECT NumeroGestion, CodeGreffe FROM rcs.ImmatriculationExterieure
+                    WHERE IdDossier = {dossier} AND EstSupprimee = 0 ORDER BY Ordre, Id
                     """, ct, new SqlParameter("@d", d.Id)))
                     while (await r.ReadAsync(ct))
                         lignes.Add(new Dictionary<string, object?>
                         {
-                            ["ETBPC_TYPE_ADRESSE"] = d.EstDossier ? "HPC" : null, ["ETBPC_ETAT_INFO"] = d.EstDossier ? Val(r, "HRRSS_ETAT_INFO") ?? "1" : "1",
-                            ["ETBPC_NUM_GESTION_HORS_RESSORT"] = Val(r, "HRRSS_NUM_GESTION"), ["ETBPC_CODE_GREFFE"] = Val(r, "HRRSS_CODE_GREFFE"),
+                            ["ETBPC_TYPE_ADRESSE"] = d.EstDossier ? "HPC" : null, ["ETBPC_ETAT_INFO"] = "1",
+                            ["ETBPC_NUM_GESTION_HORS_RESSORT"] = Val(r, "NumeroGestion"), ["ETBPC_CODE_GREFFE"] = Val(r, "CodeGreffe"),
                         });
             foreach (var ligne in lignes)
             {

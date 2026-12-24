@@ -290,8 +290,8 @@ public static class DecisionsCommandesWeb
             // DelivranceCertificatsRcs.cs:82-119, CodeModeleDocCertificat.cs:44-78,
             // EditionCertificatsRequi.cs:175-182,422-429. Pas de premier établissement choisi au hasard.
             var sites = await Lire($"""
-                SELECT ETBLS_ID_ETBLS,ETBLS_TYPE_ADRESSE FROM v2.ETABLISSEMENT WITH (HOLDLOCK)
-                WHERE {(ni ? "ETBLS_ID_NINSC" : "ETBLS_ID_DSRCS")}=@id AND ETBLS_SUPPRIME=0 ORDER BY ETBLS_ID_ETBLS
+                SELECT Id,TypeAdresse FROM rcs.Etablissement WITH (HOLDLOCK)
+                WHERE IdDossier={EtablissementsRcs.Dossier(ni, "@id")} AND EstSupprime=0 ORDER BY Id
                 """, r => new EtablissementCertificatLu(r.GetInt32(0), Texte(r,1).ToUpperInvariant()), ("@id",cible));
             if (rcs > 0)
             {
@@ -322,16 +322,16 @@ public static class DecisionsCommandesWeb
         private async Task ControlerRessortAsync()
         {
             var adresse = (await Lire($"""
-                SELECT TOP (1) e.ETBLS_ID_ETBLS,e.ETBLS_TYPE_ADRESSE,t.EstAncienEtablissement,
+                SELECT TOP (1) e.Id,e.TypeAdresse,t.EstAncienEtablissement,
                        a.Id,a.CodePostal,a.Localite,a.Pays,a.EstInconnue,
                        a.NumeroVoie,a.ComplementNumero,a.TypeVoie,a.NomVoie,a.PreAdresse,a.SuiteAdresse,
                        a.BoitePostale,a.Cedex,a.CodeInsee,a.DivisionTerritoriale,a.TypeSpecial,a.ValeurSpecial
-                FROM v2.ETABLISSEMENT AS e WITH (HOLDLOCK)
-                JOIN rcs.Adresse AS a WITH (HOLDLOCK) ON a.Id=e.ETBLS_ID_ADRBS
-                LEFT JOIN ref.TypeAdresse AS t WITH (HOLDLOCK) ON t.Code=e.ETBLS_TYPE_ADRESSE
-                WHERE e.{(ni ? "ETBLS_ID_NINSC" : "ETBLS_ID_DSRCS")}=@id AND e.ETBLS_SUPPRIME=0
+                FROM rcs.Etablissement AS e WITH (HOLDLOCK)
+                JOIN rcs.Adresse AS a WITH (HOLDLOCK) ON a.Id=e.IdAdresse
+                LEFT JOIN ref.TypeAdresse AS t WITH (HOLDLOCK) ON t.Code=e.TypeAdresse
+                WHERE e.IdDossier={EtablissementsRcs.Dossier(ni, "@id")} AND e.EstSupprime=0
                 ORDER BY CASE WHEN t.EstAncienEtablissement=1 THEN 2
-                              WHEN t.Code IN ('HRM','SPM','NQS') THEN 0 ELSE 1 END,e.ETBLS_ID_ETBLS
+                              WHEN t.Code IN ('HRM','SPM','NQS') THEN 0 ELSE 1 END,e.Id
                 """, r => new { Site=r.GetInt32(0), Type=Texte(r,1), Ancien=r[2] as bool?, Id=r.GetInt32(3),
                     Postal=Texte(r,4), Localite=Texte(r,5), Pays=Texte(r,6), Inconnue=r.GetBoolean(7),
                     Details=Enumerable.Range(8,r.FieldCount-8).Select(i => Texte(r,i)).ToArray() }, ("@id",cible))).SingleOrDefault();

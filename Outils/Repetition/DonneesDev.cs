@@ -1018,8 +1018,8 @@ public static partial class PreparationDonneesDev
                   $"UNION SELECT e.EVNPR_ID_PRCLL FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
         var preventions = $"{Sequence("2R")} UNION SELECT i.INSTN_ID_PREVE FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}) " +
                           $"UNION SELECT e.EVNPR_ID_PREVE FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
-        // Le dossier du registre d'une PC, d'une prevention, ou nomme par la demande : un cas par lien (voir DePcOuPrevention). L'union des trois echouait sur INSCRIT_PM des que les
-        // editions etaient nombreuses (« the query processor ran out of internal resources », 24/12/2026) et la copie n'etait plus completee du tout.
+        // Le dossier d'une PC, d'une prevention, ou nomme par la demande : un cas par source. Reunies en un seul filtre, leurs 470 editions repetees a chaque niveau depassent ce que
+        // SQL Server sait compiler (erreur 8623 sur INSCRIT_PM, deux fois sur deux le 24/12/2026) : le complement entier s'annulait.
         string[] dossiers =
         [
             $"SELECT p.PRCLL_ID_DSRCS FROM dbo.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL IN ({pcs}) AND p.PRCLL_ID_DSRCS IS NOT NULL",
@@ -1497,6 +1497,8 @@ public static partial class PreparationDonneesDev
             // L'adresse de base d'une adresse de client (CLIAD_ID_ADRBS, sans cle dans CLIENT_ADRESSE.sql) : avec l'enfant CLIENT_ADRESSE
             // ci-dessous.
             new("CLIENT_ADRESSE", ["CLIAD_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
+            // L'adresse d'une immatriculation a l'etranger, sans cle elle aussi : l'import refuse la ligne dont l'adresse manque (rcs.ImmatriculationExterieure, lot 27 du plan-ed72ac5b).
+            new("HORS_RESSORT", ["HRRSS_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
         ],
         Enfants =
         [

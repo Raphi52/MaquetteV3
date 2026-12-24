@@ -70,9 +70,9 @@ contient: demande D2632001002 validée, arrivée 2026003202
 contient: évènement TSSEP (nouveau siège 12 AV du Nouveau Siège, 38100 GRENOBLE)
 contient: annonce BODACC B0003 à envoyer.
 controle: SELECT CONCAT(TypeEvenement, '|', Texte) FROM rcs.EvenementRegistre WHERE IdAction = 3201002 => TSSEP|Transfert siège social et établissement principal du 20/11/2026
-controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, '|', ETBLS_SUPPRIME, '|', ETBLS_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_ETBLS IN (3201001, 3201002) => ASM|1|100001,AEPM|1|100001
-controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, '|', e.ETBLS_NIC, '|', e.ETBLS_NUM_ORDRE, '|', a.NomVoie), ',') WITHIN GROUP (ORDER BY e.ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT AS e JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS WHERE e.ETBLS_ID_ACTRC = 3201002 => SPM|00025|1|du Nouveau Siège,EPM|00025|1|du Nouveau Siège
-controle: SELECT COUNT(*) FROM v2.ETABLISSEMENT AS e JOIN v2.ACTIVITE AS t ON t.ACTVT_ID_ACTVT = e.ETBLS_ID_ACTVT WHERE e.ETBLS_ID_ACTRC = 3201002 AND e.ETBLS_ID_ACTVT <> 3201001 AND t.ACTVT_ACTIVITE_DECLAREE = 'Commerce de gros de fournitures' => 1
+controle: SELECT STRING_AGG(CONCAT(TypeAdresse, '|', EstSupprime, '|', Ordre), ',') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE Id IN (3201001, 3201002) => ASM|1|100001,AEPM|1|100001
+controle: SELECT STRING_AGG(CONCAT(e.TypeAdresse, '|', e.Nic, '|', e.Ordre, '|', a.NomVoie), ',') WITHIN GROUP (ORDER BY e.Id) FROM rcs.Etablissement AS e JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse WHERE e.IdActionOuverture = 3201002 => SPM|00025|1|du Nouveau Siège,EPM|00025|1|du Nouveau Siège
+controle: SELECT COUNT(*) FROM rcs.Etablissement AS e JOIN rcs.Activite AS t ON t.IdEtablissement = e.Id WHERE e.IdActionOuverture = 3201002 AND t.Id <> 3201001 AND t.ActiviteDeclaree = 'Commerce de gros de fournitures' => 1
 controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001002' => 26-RCMPM,26-44,833,26-52
 controle: SELECT CONCAT(x.BDCRCX_DESCRIPTIF, '|', d.NomVoie) FROM rcs.Action AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN rcs.Adresse AS d ON d.Id = x.BDCRCX_ID_ADRBS_SP WHERE a.Id = 3201002 => Nouveau siège.|du Nouveau Siège
 ---
@@ -239,7 +239,7 @@ controle: SELECT STRING_AGG(CONCAT(Ordre, ':', TypeEvenement, ':', CAST(EstObjet
 controle: SELECT STRING_AGG(Texte, ' / ') WITHIN GROUP (ORDER BY Ordre) FROM rcs.EvenementRegistre WHERE IdAction = 3200901 => Cessation totale d'activité sans disparition de la personne morale du 30/11/2026 / Dissolution de la personne morale du 30/11/2026 / Modification relative aux dirigeants d'une société du 30/11/2026
 controle: SELECT STRING_AGG(CONCAT(TypeMention, ':', CAST(EstDiffusable AS int), ':', CAST(EstDiffusableHistorique AS int)), ',') WITHIN GROUP (ORDER BY Ordre) FROM rcs.Mention WHERE IdAction = 3200901 => CESM:1:1,DISS:1:1,DSTE:0:1
 controle: SELECT CONCAT(EtatDossier, '|', CONVERT(varchar(10), DateCessation, 103), '|', CASE WHEN CAST(DateFormaliteCessation AS date) = CAST(GETDATE() AS date) THEN 'formalité du jour' ELSE CONVERT(varchar(10), DateFormaliteCessation, 103) END) FROM rcs.Dossier WHERE Id = 3200901 => 2|30/11/2026|formalité du jour
-controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, '|', CAST(ETBLS_SUPPRIME AS int), '|', ETBLS_NUM_ORDRE, '|', ETBLS_ETAT_ETBLS_CFE, '|', ETBLS_DESTINATION_ETBLS_CFE, '|', ETBLS_ID_ACTRC_FIN), ',') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 3200901 => SPM|0|1|||,AEPM|1|100001|F|F|3200901
+controle: SELECT STRING_AGG(CONCAT(TypeAdresse, '|', CAST(EstSupprime AS int), '|', Ordre, '|', Etat, '|', Destination, '|', IdActionFermeture), ',') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE IdDossier = 3200901 => SPM|0|1|||,AEPM|1|100001|F|F|3200901
 controle: SELECT CONCAT(CONVERT(varchar(10), DateDissolution, 103), '|', CASE WHEN CAST(DateFormaliteDissolution AS date) = CAST(GETDATE() AS date) THEN 'formalité du jour' ELSE 'autre jour' END, '|', LieuLiquidation, '|', IdAdresseLiquidation, '|', JournalAnnonces, '|', CONVERT(varchar(10), DateAnnonceDissolution, 103)) FROM rcs.InscritMoral WHERE IdDossier = 3200901 => 30/11/2026|formalité du jour|S|3201503|AF.FR|02/12/2026
 controle: SELECT CONCAT(ModificationCfe, '|', CAST(EstSupprime AS int), '|', Ordre, '|', CONVERT(varchar(10), DateFin, 103), '|', IdAction) FROM rcs.DirigeantNomme WHERE Id = 3200901 => F|1|100001|30/11/2026|3200901
 controle: SELECT CONCAT(g.Fonction, '|', g.AncienneFonction, '|', g.Ordre, '|', g.NumeroInfogreffe, '|', CAST(g.EstSupprime AS int), '|', CONVERT(varchar(10), g.DateEffetModification, 103), '|', g.IdAdresse, '|', g.Patronyme) FROM rcs.DirigeantNomme AS g WHERE g.IdAction = 3200901 AND g.ModificationCfe = 'Z' => LIQ|GERAN|1|2|0|30/11/2026|3201504|LEROY
@@ -335,8 +335,8 @@ contient: évènements MACTM, EXER, NOCOM, RLUNI
 contient: bénéficiaires effectifs (MBE) : 1 nouveau(x)
 controle: SELECT STRING_AGG(CONCAT(e.Ordre, e.TypeEvenement, CONVERT(char(10), e.DateEffet, 103)), ',') WITHIN GROUP (ORDER BY e.Ordre) FROM v2.DEMANDE AS d JOIN rcs.EvenementRegistre AS e ON e.IdAction = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200915 => 1MACTM01/12/2026,2EXER01/12/2026,3NOCOM01/12/2026,4RLUNI02/12/2026
 controle: SELECT STRING_AGG(CONCAT(m.TypeMention, CAST(m.EstDiffusable AS int), ':', m.Texte), ' / ') WITHIN GROUP (ORDER BY m.Ordre) FROM v2.DEMANDE AS d JOIN rcs.Mention AS m ON m.IdAction = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200915 => MACTM0:Ancienne : Vente de lampes ; nouvelle : Vente et pose de lampes au 01/12/2026 / EXER0:Ancienne date : 31 décembre ; nouvelle date : 30 juin / NOCOM0:Ancien nom : EPSI ; nouveau nom : EPSILUX / RLUNI1:Société devenue unipersonnelle à compter du 02/12/2026
-controle: SELECT CONCAT(ClotureStatutaire, '|', CAST(EstAssocieUnique AS int), '|', (SELECT ACTVT_ACTIVITE_DECLAREE FROM v2.ACTIVITE WHERE ACTVT_ID_ACTVT = 3200921)) FROM rcs.DossierMorale WHERE IdDossier = 3200921 => 3006|1|Vente et pose de lampes
-controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, '|', CAST(ETBLS_SUPPRIME AS int), '|', ETBLS_NUM_ORDRE, '|', ETBLS_NOM_COMMERCIAL), ',') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 3200921 => SPM|0|1|,AEPM|1|100001|EPSI,EPM|0|1|EPSILUX
+controle: SELECT CONCAT(ClotureStatutaire, '|', CAST(EstAssocieUnique AS int), '|', (SELECT ActiviteDeclaree FROM rcs.Activite WHERE Id = 3200921)) FROM rcs.DossierMorale WHERE IdDossier = 3200921 => 3006|1|Vente et pose de lampes
+controle: SELECT STRING_AGG(CONCAT(TypeAdresse, '|', CAST(EstSupprime AS int), '|', Ordre, '|', NomCommercial), ',') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE IdDossier = 3200921 => SPM|0|1|,AEPM|1|100001|EPSI,EPM|0|1|EPSILUX
 controle: SELECT CONCAT(i1.TypeInscription, i2.TypeInscription, '|', CASE WHEN a1.NumeroArrivee <> a2.NumeroArrivee THEN 'deux arrivées' ELSE 'une seule' END, '|', e.TypeEvenement, e.Ordre, '|', ISNULL(e.Texte, 'sans texte')) FROM v2.DEMANDE AS d JOIN rcs.Action AS a1 ON a1.Id = d.DMND_ID_ACTRC JOIN rcs.InscriptionRegistre AS i1 ON i1.Id = a1.IdInscriptionRegistre JOIN rcs.Action AS a2 ON a2.IdDossier = a1.IdDossier AND a2.Id > a1.Id JOIN rcs.InscriptionRegistre AS i2 ON i2.Id = a2.IdInscriptionRegistre JOIN rcs.EvenementRegistre AS e ON e.IdAction = a2.Id WHERE d.DMND_ID_DMND = 3200915 => MB|deux arrivées|MBE5|sans texte
 controle: SELECT CONCAT(b.Patronyme, '|', b.Prenoms, '|', CAST(b.EstSupprime AS int), '|', a.Localite) FROM rcs.BeneficiaireNomme AS b JOIN rcs.Adresse AS a ON a.Id = b.IdAdresse WHERE b.IdDossier = 3200921 => PETIT|Lea|0|GRENOBLE
 controle: SELECT STRING_AGG(LGEDT_CODE_MODELE_DOC, ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE, LGEDT_CODE_MODELE_DOC DESC) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200915 => EFORMA1_1_IMP,FACT_3_IMP,KBISXML_2_PDF,KBISXML_1_PDF,CDAS_1_IMP
@@ -368,7 +368,7 @@ valeur: Nouveau siège › Code postal = 38000
 valeur: Nouveau siège › Commune = Grenoble
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-controle: SELECT STRING_AGG(CONCAT(RTRIM(ETBLS_TYPE_ADRESSE), '|', ETBLS_STATUT_LOCAL, '|', ETBLS_DOMICILIATAIRE, '|', ETBLS_SIREN_DOMICI), ',') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 3200921 AND ETBLS_TYPE_ADRESSE IN ('SPM', 'ASM') => ASM|D|ANCIEN DOMICILIATAIRE|320094105,SPM|||
+controle: SELECT STRING_AGG(CONCAT(RTRIM(TypeAdresse), '|', StatutLocal, '|', Domiciliataire, '|', SirenDomiciliataire), ',') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE IdDossier = 3200921 AND TypeAdresse IN ('SPM', 'ASM') => ASM|D|ANCIEN DOMICILIATAIRE|320094105,SPM|||
 ---
 # Puis un nouveau siège chez un domiciliataire : son nom, son SIREN et la date du contrat, statut « D » déduit.
 geste: Creer
@@ -383,7 +383,7 @@ valeur: Nouveau siège › SIREN du domiciliataire = 320 094 105
 valeur: Nouveau siège › Date de domiciliation = 2026-12-01
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-controle: SELECT CONCAT(ETBLS_STATUT_LOCAL, '|', ETBLS_DOMICILIATAIRE, '|', ETBLS_SIREN_DOMICI, '|', CONVERT(char(10), ETBLS_DATE_DOMICILIATION, 103)) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 3200921 AND ETBLS_TYPE_ADRESSE = 'SPM' => D|BUREAUX DELTA|320094105|01/12/2026
+controle: SELECT CONCAT(StatutLocal, '|', Domiciliataire, '|', SirenDomiciliataire, '|', CONVERT(char(10), DateDomiciliation, 103)) FROM rcs.Etablissement WHERE IdDossier = 3200921 AND TypeAdresse = 'SPM' => D|BUREAUX DELTA|320094105|01/12/2026
 ---
 # LA MODIFICATION GRATUITE DES BÉNÉFICIAIRES (MBEG) : seul son titre sans prix, ni inscription ni taxe ; le signalement de divergence du dossier est réglé avec elle.
 geste: Creer

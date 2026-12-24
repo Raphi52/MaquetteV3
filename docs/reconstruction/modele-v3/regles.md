@@ -400,6 +400,7 @@ emploi de la valeur (342 s mesurées au lot 17). La source se lit alors sur `ori
 | Des lignes V2 non reprises | `Ecartees`, avec la raison | comptées, inscrites à `imp.Correspondance` |
 | Deux lignes V2, une ligne V3 | `Reunions` : la requête (ligne réunie, ligne gardée) et la raison | la ligne gardée existe ; les liens vers la ligne réunie la suivent |
 | Une colonne V2 non reprise | rien si elle est vide ; `ColonnesEcartees`, avec la raison, si elle porte des valeurs | recompté **dans chaque greffe** : une colonne vide ici peut être pleine ailleurs |
+| Un lien qui vise une table V2 **ou une autre** selon la ligne (l'établissement d'un dossier, ou d'un non-inscrit) | `Conversion.LUnOuLAutre(("DOSSIER_RCS", "ETBLS_ID_DSRCS"), ("NON_INSCRIT", "ETBLS_ID_NINSC"))`, et `TableV2Visee = LienImport.SelonLaLigne` | la ligne visée, table et clé comprises |
 
 Une réunion de personnes ne se fait que par un lien écrit dans la V2, ou par un SIREN valide **et** une identité qui ne le
 contredit pas (`modele-cible.md` § 2.1). Jamais sur une ressemblance.
@@ -428,7 +429,7 @@ transaction et avant les tables nouvelles qui les visent. Aucune ligne en place 
 | une ligne écartée hier (une adresse que rien ne visait) est visée par une ligne ajoutée | elle entre |
 
 **Une règle qui choisit une ligne parmi plusieurs doit préférer celle que la V3 porte déjà** (`EnPlace.Rang`, `OrigineV2.cs`) : la fiche qui donne
-sa personne à un SIREN, l'adresse inconnue gardée. Sinon une fiche ajoutée plus ancienne prendrait le SIREN d'une personne en place, et l'import
+sa personne à un SIREN, l'adresse inconnue gardée. La règle dont les lignes sont ainsi choisies par une autre, sans rien réunir elle-même, le dit : `OrigineV2.EstChoisie` (`ReglesEtablissements.cs`). Sinon une fiche ajoutée plus ancienne prendrait le SIREN d'une personne en place, et l'import
 serait refusé sur la clé unique. Exemples : `ReglesPersonnes.cs`, `ImportCheck` section Q.
 
 Une table qu'`imp.Correspondance` ne suit pas (une liste de codes, une table importée avant `IMP-002`) ne distingue pas une ligne neuve d'une ligne

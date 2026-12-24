@@ -41,6 +41,7 @@ using RigV3.Serveur.Socle.EcransGeneres;
 //   J. Les fusions : une table V2 repartie entre deux tables neuves, deux tables V2 reunies dans une, une ligne V2 reunie a une autre (les liens
 //      la suivent), une source de plus dans une table deja remplie, une ligne et une colonne ecartees avec leur raison. Contre-epreuves : ligne
 //      perdue dans la fusion, ligne perdue ou comptee deux fois dans la repartition, ligne reunie ecrite quand meme, colonne laissee de cote.
+//      Un lien qui vise une table V2 ou une autre selon la ligne (lot 27).
 //   K. Une liste de codes (cle Code, sans Id ni IdV2), et les gardes de la carte (sans origine, colonne inconnue, source hors carte).
 //   L. Les codes hors liste (CodesHorsListe) : un code porte et absent de sa liste y entre avec sa raison ; contre-epreuves : non declare, puis retire
 //      de la V3. Le compteur d'une table deja importee, releve par le passage suivant.
@@ -601,6 +602,32 @@ if (code != 2) Console.WriteLine(sortie);
 (code, sortie) = await Essai([new Domaine("fus", TouteFusion(contact: Contacts() with { Source = "SELECT CTC_ID AS Id, CTC_ID AS IdV2, CTC_NOM AS Nom, CTC_PRENOM AS Prenom FROM dbo.CONTACT WHERE CTC_ID_PRS IS NULL",
     Origine = contacts with { Colonnes = [new("CTC_ID", "Id"), .. contacts.Colonnes] } }))], "--refaire");
 Exiger(code == 2 && sortie.Contains("fus.Personne : PERSONNE et CONTACT y reprennent toutes deux leur identifiant V2"), $"J. deux sources qui gardent leur identifiant V2 dans la meme table : refusees (code {code})");
+
+// Un lien qui vise la personne OU le contact selon la ligne (LienImport.SelonLaLigne, Conversion.LUnOuLAutre) : deux tables V2, une seule table neuve. L'envoi 3 vise le
+// contact reuni a la personne 1. Contre-epreuve : une ligne visee qui n'existe pas est nommee avec sa table.
+await Executer(v2.Connexion, "CREATE TABLE dbo.ENVOI (ENV_ID int NOT NULL PRIMARY KEY, ENV_PERSONNE int NULL, ENV_CONTACT int NULL); INSERT INTO dbo.ENVOI VALUES (1, 3, NULL), (2, NULL, 2), (3, NULL, 1);");
+await Executer(v3.Connexion, """
+    CREATE TABLE fus.Envoi (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Envoi PRIMARY KEY, IdV2 int NULL, IdPersonne int NOT NULL CONSTRAINT FK_Envoi_Personne REFERENCES fus.Personne (Id));
+    CREATE UNIQUE INDEX UX_Envoi_IdV2 ON fus.Envoi (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE INDEX IX_Envoi_IdPersonne ON fus.Envoi (IdPersonne);
+    """);
+var quiRecoit = Conversion.LUnOuLAutre(("PERSONNE", "ENV_PERSONNE"), ("CONTACT", "ENV_CONTACT"));
+var envois = new TableImport("fus.Envoi", $"SELECT ENV_ID AS IdV2, {quiRecoit.Sql("ENV_PERSONNE")} AS IdPersonne FROM dbo.ENVOI", "SELECT COUNT(*) FROM dbo.ENVOI")
+{
+    Origine = new OrigineV2("ENVOI", "ENV_ID", [new("ENV_PERSONNE", "IdPersonne", quiRecoit)]) { ColonnesEcartees = [new("ENV_CONTACT", "reprise dans IdPersonne", ColonneEcartee.Toutes)] },
+    Liens = [new LienImport("IdPersonne", $"SELECT ENV_ID, {quiRecoit.Sql("ENV_PERSONNE")} FROM dbo.ENVOI") { TableV2Visee = LienImport.SelonLaLigne }],
+};
+var selon = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new Domaine("fus", [.. TouteFusion(), envois])] });
+(code, sortie) = await Essai([new Domaine("fus", [.. TouteFusion(), envois])], "--controle-seul");
+var recus = await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(e.IdV2, '>', p.Nom), ',') WITHIN GROUP (ORDER BY e.IdV2) FROM fus.Envoi AS e JOIN fus.Personne AS p ON p.Id = e.IdPersonne;");
+Exiger(selon.Etat == "Fini" && code == 0 && recus == "1>Durand,2>Petit,3>Martin", $"J. un lien dont la table V2 change d'une ligne a l'autre : chaque ligne vise la sienne ({recus} ; {selon.Etat}, {selon.Motif} ; controle : code {code})");
+if (code != 0) Console.WriteLine(sortie);
+await Executer(v2.Connexion, "INSERT INTO dbo.ENVOI VALUES (4, 9, NULL);");
+(code, sortie) = await Essai([new Domaine("fus", [.. TouteFusion(), envois])], "--refaire");
+Exiger(code == 1 && sortie.Contains("aucune ligne de fus.Personne n'a l'IdV2 PERSONNE|9"), $"J. contre-epreuve « une personne visee qui n'existe pas » : ROUGE (code {code}), nommee avec sa table");
+if (code != 1) Console.WriteLine(sortie);
+await Executer(v3.Connexion, "DROP TABLE fus.Envoi; DELETE FROM imp.Correspondance WHERE TableV3 = N'fus.Envoi';");
+await Executer(v2.Connexion, "DROP TABLE dbo.ENVOI;");
 
 // --- K. Une liste de codes, et les gardes de la carte -------------------------------------------------------------------------------------------
 Exiger(await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(Code, '=', Libelle), ',') WITHIN GROUP (ORDER BY Code) FROM fus.Couleur;") == "R=Rouge,V=Vert"

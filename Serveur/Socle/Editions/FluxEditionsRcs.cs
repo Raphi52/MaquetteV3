@@ -355,8 +355,8 @@ internal static partial class FluxEditionsRcs
             """, dossier.IdInscritPm.Value, ct);
         if (etranger == "1") return null;
         var id = await ScalaireAsync(cn, """
-            SELECT TOP (1) ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT
-            WHERE ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND ETBLS_SUPPRIME = 0 AND ETBLS_ID_DSRCS = @p
+            SELECT TOP (1) IdAdresse AS IdAdresse FROM rcs.Etablissement
+            WHERE TypeAdresse IN ('SPM', 'HRM') AND EstSupprime = 0 AND IdDossier = @p
             """, dossier.Id, ct);
         return int.TryParse(id, out var i) ? i : null;
     }

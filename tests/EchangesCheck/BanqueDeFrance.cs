@@ -127,7 +127,13 @@ internal static class BancBanqueDeFrance
         var select = neuve.SourceV2 + " WHERE " + filtre;
         var noms = Regex.Matches(select[..select.LastIndexOf(" FROM dbo." + table, StringComparison.Ordinal)], @" AS (\w+)(?=, |$)").Select(m => m.Groups[1].Value).Where(colonnes.Contains).Distinct().ToList();
         if (!neuve.EstListe && colonnes.Contains("Id") && !noms.Contains("Id")) select = $"SELECT s.IdV2 AS Id, {string.Join(", ", noms.Select(n => "s." + n))} FROM ({select}) AS s";
-        if (await B.Scalaire(v3, $"SELECT OBJECT_ID('{neuve.Cible}', 'V')") is null) await B.CopierSelection(source, v3, neuve.Cible, select);
+        if (table == "ETABLISSEMENT")
+        {
+            // Un etablissement dit son dossier, et celui d'un non-inscrit a ici un numero neuf : jeu.Etablissement le trouve par le numero de RIG v2.
+            await LiensDuJeu.SuspendreAsync(v3);
+            await B.CopierSelection(source, v3, "jeu.Etablissement", $"SELECT s.*, e.ETBLS_ID_NINSC AS IdNonInscrit FROM (SELECT {string.Join(", ", noms.Select(n => "s." + n))} FROM ({select}) AS s) AS s JOIN dbo.ETABLISSEMENT AS e ON e.ETBLS_ID_ETBLS = s.Id");
+        }
+        else if (await B.Scalaire(v3, $"SELECT OBJECT_ID('{neuve.Cible}', 'V')") is null) await B.CopierSelection(source, v3, neuve.Cible, select);
         else
         {
             // Une vue (rcs.InscritMoral, rcs.NonInscrit...) ne s'ecrit pas : jeu.* du meme nom repartit la ligne (Communs/LiensDuJeu.cs). L'entreprise d'un dossier copie sans elle est posee vide.

@@ -83,6 +83,7 @@ internal static partial class Programme
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }
         if (SeulementInscriptions) { await InscriptionsAsync(v3, v2, sortie); return Bilan(); }
         if (Environment.GetCommandLineArgs().Contains("--minutes-redaction")) { await MinutesRedactionAsync(v3, v2, sortie); return Bilan(); }
+        if (Argument("--a-la-demande") is not null) { await ALaDemandeAsync(v3, v2, sortie); return Bilan(); }
         if (Environment.GetCommandLineArgs().Contains("--copie-conforme")) { CopieConforme(); return Bilan(); }
         if (Argument("--lettres-envoi") is not null) { await LettresEnvoiAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementProduction) { await ProductionAsync(dev, v2, sortie); return Bilan(); }
@@ -99,6 +100,7 @@ internal static partial class Programme
         await Section("lettres d'envoi", () => LettresEnvoiAsync(v3, v2, sortie));
         await Section("modeles par processus", () => ModelesHtmlProcessusAsync(v3, v2, sortie));
         await Section("reclamations lot 1", () => ReclamationsAsync(v3, v2, sortie));
+        await Section("editions a la demande", () => ALaDemandeAsync(v3, v2, sortie));
         await Section("inscriptions et endettement", () => InscriptionsAsync(v3, v2, sortie));
         await Section("Kbis", () => KbisAsync(v3, v2, sortie));
         await Section("documents de commande", () => CommandesAsync(v3, v2, sortie));

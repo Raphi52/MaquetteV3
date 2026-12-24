@@ -275,15 +275,15 @@ public sealed class NotificationsEmises(CatalogueGreffes catalogue, BaseRig comm
         if ((await LireAsync(greffe, "SELECT TOP (1) p.*, f.CodeInfogreffe FROM rcs.InscritMoral p LEFT JOIN ref.FormeJuridique f ON f.Code = p.FormeJuridique WHERE p.IdDossier = @id", dossier, ct)).FirstOrDefault() is { } pm)
             xml.Add(new XElement("personneMorale", new XElement("denomination", pm["Denomination"] ?? ""), string.IsNullOrWhiteSpace(pm["Sigle"] as string) ? null : new XElement("sigle", pm["Sigle"]),
                 new XElement("formeJuridique", pm["CodeInfogreffe"] ?? ""),
-                await Adresse("adresseSiege", "SELECT TOP (1) ETBLS_ID_ADRBS AS Adresse FROM v2.ETABLISSEMENT WHERE ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND ETBLS_SUPPRIME = 0 AND ETBLS_ID_DSRCS = @id")));
+                await Adresse("adresseSiege", "SELECT TOP (1) IdAdresse AS Adresse FROM rcs.Etablissement WHERE TypeAdresse IN ('SPM', 'HRM') AND EstSupprime = 0 AND IdDossier = @id")));
         else if ((await LireAsync(greffe, "SELECT TOP (1) * FROM rcs.InscritPhysique WHERE IdDossier = @id", dossier, ct)).FirstOrDefault() is { } pp)
             xml.Add(new XElement("personnePhysique", new XElement("nom", pp["Patronyme"] ?? ""), new XElement("prenoms", pp["Prenoms"] ?? ""), Si("nomUsage", pp["NomUsage"] as string),
                 Si("pseudonyme", pp["Pseudonyme"] as string),
                 // EtablissementPremierEtblsRessort : le referent d'une personne physique.
                 await Adresse("adresseEtablissement", """
-                    SELECT TOP (1) ETBLS_ID_ADRBS AS Adresse FROM v2.ETABLISSEMENT WHERE ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM') AND ETBLS_SUPPRIME = 0
-                    AND (ETBLS_CODE_GREFFE IS NULL OR ETBLS_CODE_GREFFE = (SELECT CodeGreffePourAdresse FROM ref.InformationGreffe)) AND ETBLS_ID_DSRCS = @id
-                    ORDER BY CASE WHEN ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN ETBLS_TYPE_ADRESSE = 'EC' THEN 2 ELSE 3 END, ETBLS_NUM_ORDRE
+                    SELECT TOP (1) IdAdresse AS Adresse FROM rcs.Etablissement WHERE TypeAdresse IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM') AND EstSupprime = 0
+                    AND (CodeGreffe IS NULL OR CodeGreffe = (SELECT CodeGreffePourAdresse FROM ref.InformationGreffe)) AND IdDossier = @id
+                    ORDER BY CASE WHEN TypeAdresse IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN TypeAdresse = 'EC' THEN 2 ELSE 3 END, Ordre
                     """)));
         else throw new InvalidDataException($"le dossier {gestion} n'a pas d'inscrit.");
         return xml;

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.EcransMain;
@@ -83,7 +84,7 @@ internal sealed class TablesExtrait
     /// supprimé ; le siège, puis le principal, puis les autres dans leur ordre.</summary>
     public IEnumerable<Rangee> Transmis => Dossier.T("TypeRcs").StartsWith('I') ? [] : Etablissements
         .Where(e => e.T("TypeAdresse") is not ("SPP" or "ASP" or "APA" or "AAPA") && !e.T("TypeAdresse").StartsWith('X') && !e.T("TypeAdresse").Contains("NQ", StringComparison.Ordinal))
-        .GroupBy(e => e.N("ETBLS_NUM_INFOGREFFE") is { } n and not 0 ? n : -e.N("Id"))
+        .GroupBy(e => e.N("NumeroInfogreffe") is { } n and not 0 ? n : -e.N("Id"))
         .Select(g => g.OrderBy(e => (e.B("Supprime") ? 2 : 0) + (e.T("TypeAdresse") is "SPM" or "ASM" ? 1 : 2)).ThenByDescending(e => e.N("Id")).First())
         .OrderBy(e => (e.B("Supprime") ? 100000 : 0) + e.T("TypeAdresse") switch
         {
@@ -116,11 +117,11 @@ internal sealed class TablesExtrait
 ///
 /// INDEX : chaque colonne jointe hors clé primaire a le sien (Serveur/Recopie/IndexDesLectures.cs). PLUSIEURS LISTES : une ligne nommée par
 /// l'une OU l'autre (« x IN liste1 OR y IN liste2 ») ne se cherche pas ainsi ; SQL Server parcourt alors toute la table et redécoupe chaque
-/// liste pour chacune de ses lignes : 1,5 à 3,9 s à froid pour v2.ENTOURAGE (87 127 lignes), 0,6 à 0,8 s pour v2.MUTATION_FONDS, au
+/// liste pour chacune de ses lignes : 1,5 à 3,9 s à froid pour rcs.Entourage (87 127 lignes), 0,6 à 0,8 s pour rcs.OrigineFonds, au
 /// volume de RIG_DEV (plan-000b8029, lot 10, 18/12/2026). Chaque liste y cherche donc par son index, et UNION réunit les identifiants :
 /// les mêmes lignes, une fois chacune. « IS NOT NULL » devant une liste n'écarte rien (IN ne retient jamais NULL), mais il le dit à SQL
-/// Server : sans lui, une colonne presque toujours vide (ENTRG_ID_ANACT, MTFND_ID_ANACT) lui faisait compter 12 000 lignes par branche,
-/// et il parcourait toute la table au lieu d'y chercher (2 592 pages lues contre 80). v2.LOI_1956 et v2.ACTIVITE_CONDITIONS_EXERCICE
+/// Server : sans lui, une colonne presque toujours vide (la branche d'un entourage ou d'une mutation) lui faisait compter 12 000 lignes par branche,
+/// et il parcourait toute la table au lieu d'y chercher (2 592 pages lues contre 80). rcs.OrigineFonds et rcs.ConditionExercice
 /// (moins de 6 000 lignes, sans index) gardent le OR, comme rcs.SituationMatrimoniale, dont la seconde condition (= @commercant) se cherche.
 /// </summary>
 internal static class LectureExtraitKbis
@@ -208,98 +209,98 @@ internal static class LectureExtraitKbis
 
     // Ce qu'un etablissement et une branche d'activite ont en commun, aux memes noms.
     private static string Exploitation(string t, string origine, string exploitation) => $"""
-        LEFT JOIN v2.ORIGINE_FONDS AS ofd ON ofd.R_ORIGINEFON_VALEUR = {t}.{origine}
-        LEFT JOIN v2.MODE_EXPLOITATION AS mex ON mex.R_MODEEXPLOI_VALEUR = {t}.{exploitation}
+        LEFT JOIN rcs.TypeOrigineFonds AS ofd ON ofd.Code = {t}.{origine}
+        LEFT JOIN rcs.ModeExploitation AS mex ON mex.Code = {t}.{exploitation}
         """;
 
     private const string ColonnesExploitation = """
-        ofd.R_ORIGINEFON_INFOGREFFE AS CodeOrigine, ofd.R_ORIGINEFON_DEVELOPPE_EDIT AS Origine,
-               mex.R_MODEEXPLOI_INFOGREFFE AS CodeExploitation, mex.R_MODEEXPLOI_DEVELOPPE_EDIT AS Exploitation
+        ofd.CodeInfogreffe AS CodeOrigine, ofd.LibelleDeveloppe AS Origine,
+               mex.CodeInfogreffe AS CodeExploitation, mex.LibelleDeveloppe AS Exploitation
         """;
 
     private static readonly string RequeteEtablissements = $"""
-        SELECT et.ETBLS_ID_ETBLS AS Id, et.ETBLS_TYPE_ADRESSE AS TypeAdresse, et.ETBLS_NUM_ORDRE AS Ordre, et.ETBLS_SUPPRIME AS Supprime, et.ETBLS_NUM_INFOGREFFE,
-               et.ETBLS_ID_ADRBS AS IdAdresse, et.ETBLS_DATE_DEBUT AS Debut, et.ETBLS_NOM_COMMERCIAL AS NomCommercial, et.ETBLS_ENSEIGNE AS Enseigne,
-               et.ETBLS_STATUT_LOCAL, et.ETBLS_DOMICILIATAIRE, et.ETBLS_SIREN_DOMICI, gd.CodeInfogreffe AS CodeGreffeDomiciliation, gd.Ville AS VilleDomiciliation,
-               et.ETBLS_TEXTE_ORIGINE AS TexteOrigine, et.ETBLS_TEXTE_EXPLOITATION AS TexteExploitation, et.ETBLS_ID_MTFND AS IdMutation, et.ETBLS_ID_LOI56 AS IdLocation,
-               et.ETBLS_ATTENTE_PIECE AS AttentePiece, et.ETBLS_NOM_DOMAINE, et.ETBLS_COMMERCIAL, et.ETBLS_CATEGORIE_ETBLS_CFE, et.ETBLS_ID_ACTRC_FIN, et.ETBLS_AMBULANT,
-               et.ETBLS_NUM_ETRANGER, et.ETBLS_LIEU_ETRANGER, et.ETBLS_CODE_REGISTRE_BRIS,
-               et.ETBLS_CODE_GREFFE AS Greffe, gr.CodeInfogreffe AS CodeGreffe, gr.Ville AS VilleGreffe,
-               ac.ACTVT_ID_ACTVT AS IdActivite, ac.ACTVT_ACTIVITE_DECLAREE AS Activite, ac.ACTVT_ACTIVITE_AMBULANTE AS Ambulante, ac.ACTVT_SAISONNIERE AS Saisonniere,
+        SELECT et.Id AS Id, et.TypeAdresse AS TypeAdresse, et.Ordre AS Ordre, et.EstSupprime AS Supprime, et.NumeroInfogreffe,
+               et.IdAdresse AS IdAdresse, et.DateDebut AS Debut, et.NomCommercial AS NomCommercial, et.Enseigne AS Enseigne,
+               et.StatutLocal, et.Domiciliataire, et.SirenDomiciliataire, gd.CodeInfogreffe AS CodeGreffeDomiciliation, gd.Ville AS VilleDomiciliation,
+               et.TexteOrigine AS TexteOrigine, et.TexteExploitation AS TexteExploitation, {Import.Etablissements.MutationDe("et")} AS IdMutation, {Import.Etablissements.LocationDe("et")} AS IdLocation,
+               et.EstEnAttentePiece AS AttentePiece, {Import.Etablissements.NomDomaineDe("et")} AS NomDomaine, et.EstCommercial, et.Categorie, et.IdActionFermeture, et.EstAmbulant,
+               et.NumeroEtranger, et.LieuEtranger, et.CodeRegistreEtranger,
+               et.CodeGreffe AS Greffe, gr.CodeInfogreffe AS CodeGreffe, gr.Ville AS VilleGreffe,
+               ac.Id AS IdActivite, ac.ActiviteDeclaree AS Activite, ac.EstAmbulante AS Ambulante, ac.EstSaisonniere AS Saisonniere,
                {ColonnesExploitation}
-        FROM v2.ETABLISSEMENT AS et
-        LEFT JOIN v2.ACTIVITE AS ac ON ac.ACTVT_ID_ACTVT = et.ETBLS_ID_ACTVT
-        LEFT JOIN ref.Greffe AS gr ON gr.Code = et.ETBLS_CODE_GREFFE
-        LEFT JOIN ref.Greffe AS gd ON gd.Code = et.ETBLS_CODE_GREFFE_2
-        {Exploitation("et", "ETBLS_ORIGINE_FONDS", "ETBLS_MODE_EXPLOITATION")}
-        WHERE et.ETBLS_ID_DSRCS = @id
-        ORDER BY et.ETBLS_ID_ETBLS
+        FROM rcs.Etablissement AS et
+        LEFT JOIN rcs.Activite AS ac ON {EtablissementsRcs.DeLEtablissement("ac", "et")}
+        LEFT JOIN ref.Greffe AS gr ON gr.Code = et.CodeGreffe
+        LEFT JOIN ref.Greffe AS gd ON gd.Code = et.GreffeDomiciliataire
+        {Exploitation("et", "OrigineFonds", "ModeExploitation")}
+        WHERE et.IdDossier = @id
+        ORDER BY et.Id
         """;
 
     private static readonly string RequeteBranches = $"""
-        SELECT b.BRACT_ID_ANACT AS Id, b.BRACT_ID_ETBLS AS IdEtablissement, b.BRACT_ENSEIGNE AS Enseigne, b.BRACT_PARTIE_ACTIVITE AS Activite,
-               b.BRACT_ACTIVITE_AMBULANTE AS Ambulante, b.BRACT_SAISONNIERE AS Saisonniere, b.BRACT_DATE_DEBUT AS Debut, b.BRACT_ATTENTE_PIECE AS AttentePiece,
+        SELECT b.Id AS Id, b.IdEtablissement AS IdEtablissement, b.Enseigne AS Enseigne, b.ActiviteDeclaree AS Activite,
+               b.EstAmbulante AS Ambulante, b.EstSaisonniere AS Saisonniere, b.DateDebut AS Debut, b.EstEnAttentePiece AS AttentePiece,
                {ColonnesExploitation}
-        FROM v2.ETABLISSEMENT AS et
-        INNER JOIN v2.BRANCHE_ACTIVITE AS b ON b.BRACT_ID_ETBLS = et.ETBLS_ID_ETBLS
-        {Exploitation("b", "BRACT_ORIGINE_FONDS", "BRACT_MODE_EXPLOITATION")}
-        WHERE et.ETBLS_ID_DSRCS = @id AND b.BRACT_SUPPRIME = 0 AND ISNULL(b.BRACT_TYPE_ADRESSE, '') <> 'NQ'
-        ORDER BY b.BRACT_NUM_ORDRE, b.BRACT_ID_ANACT
+        FROM rcs.Etablissement AS et
+        INNER JOIN rcs.Activite AS b ON b.IdEtablissement = et.Id AND b.Niveau = N'Branche'
+        {Exploitation("b", "OrigineFonds", "ModeExploitation")}
+        WHERE et.IdDossier = @id AND b.EstSupprimee = 0 AND ISNULL(b.TypeAdresse, '') <> 'NQ'
+        ORDER BY b.Ordre, b.Id
         """;
 
     // La parution d'une mutation de fonds et celle d'une location-gerance, aux memes noms. Les mutations nommees par un etablissement
     // ou par une branche : chaque liste cherche par son index, puis UNION (voir PLUSIEURS LISTES, en tete).
     private static readonly string RequeteMutations = $"""
-        SELECT m.MTFND_ID_MTFND AS Id, m.MTFND_ID_ANACT AS IdBranche, m.MTFND_ID_ENTRG AS IdEntourage, m.MTFND_TEXTE_ACTE AS TexteActe, j.R_JOURNALANN_DEVELOPPE_EDIT AS Journal,
-               m.MTFND_DATE_JAL_1 AS Parution, m.MTFND_LIEN_DATES_JAL AS LienParution, m.MTFND_DATE_JAL_2 AS Parution2
+        SELECT m.Id AS Id, m.IdActivite AS IdBranche, m.IdEntourage AS IdEntourage, m.TexteActe AS TexteActe, j.R_JOURNALANN_DEVELOPPE_EDIT AS Journal,
+               m.DateAnnonce AS Parution, m.LienAnnonces AS LienParution, m.DateSecondeAnnonce AS Parution2
         FROM (SELECT i.Id FROM {Dans("@ids")} AS i (Id)
-              UNION SELECT b.MTFND_ID_MTFND FROM v2.MUTATION_FONDS AS b WHERE b.MTFND_ID_ANACT IS NOT NULL AND b.MTFND_ID_ANACT IN {Dans("@branches")}) AS k
-        INNER JOIN v2.MUTATION_FONDS AS m ON m.MTFND_ID_MTFND = k.Id
-        LEFT JOIN v2.JOURNAL_ANNONCES AS j ON j.R_JOURNALANN_VALEUR = m.MTFND_JOURNAL_ANNONCES
-        WHERE m.MTFND_MONTANT <> -1
-        ORDER BY m.MTFND_ID_MTFND
+              UNION SELECT b.Id FROM rcs.OrigineFonds AS b WHERE b.Nature = N'Mutation' AND b.IdActivite IN {Dans("@branches")}) AS k
+        INNER JOIN rcs.OrigineFonds AS m ON m.Id = k.Id
+        LEFT JOIN v2.JOURNAL_ANNONCES AS j ON j.R_JOURNALANN_VALEUR = m.JournalAnnonces
+        WHERE m.Montant <> -1
+        ORDER BY m.Id
         """;
 
     private static readonly string RequeteLocations = $"""
-        SELECT l.LOI56_ID_LOI56 AS Id, l.LOI56_ID_ANACT AS IdBranche, l.LOI56_ID_ENTRG AS IdEntourage, l.LOI56_TEXTE_ACTE AS TexteActe, j.R_JOURNALANN_DEVELOPPE_EDIT AS Journal,
-               l.LOI56_DATE_JAL_1 AS Parution, l.LOI56_LIEN_DATES_JAL AS LienParution, l.LOI56_DATE_JAL_2 AS Parution2,
-               l.LOI56_DATE_EFFET AS Effet, l.LOI56_DATE_EXPIRATION AS Expiration, l.LOI56_TACITE_RECONDUC AS Tacite, l.LOI56_TEXTE_DEROGATION AS Derogation
-        FROM v2.LOI_1956 AS l
-        LEFT JOIN v2.JOURNAL_ANNONCES AS j ON j.R_JOURNALANN_VALEUR = l.LOI56_JOURNAL_ANNONCES
-        WHERE l.LOI56_ID_LOI56 IN {Dans("@ids")}
-              OR l.LOI56_ID_ANACT IN {Dans("@branches")}
-        ORDER BY l.LOI56_ID_LOI56
+        SELECT l.Id AS Id, l.IdActivite AS IdBranche, l.IdEntourage AS IdEntourage, l.TexteActe AS TexteActe, j.R_JOURNALANN_DEVELOPPE_EDIT AS Journal,
+               l.DateAnnonce AS Parution, l.LienAnnonces AS LienParution, l.DateSecondeAnnonce AS Parution2,
+               l.DateEffet AS Effet, l.DateExpiration AS Expiration, l.EstTaciteReconduction AS Tacite, l.TexteDerogation AS Derogation
+        FROM rcs.OrigineFonds AS l
+        LEFT JOIN v2.JOURNAL_ANNONCES AS j ON j.R_JOURNALANN_VALEUR = l.JournalAnnonces
+        WHERE l.Id IN {Dans("@ids")}
+              OR l.Nature = N'LocationGerance' AND l.IdActivite IN {Dans("@branches")}
+        ORDER BY l.Id
         """;
 
     // Propre : l'entourage est celui d'un etablissement ou d'une branche (vivant, et nomme) ; sinon celui que nomme une mutation ou une location.
-    // Les trois listes cherchent chacune par son index (IX_ENTOURAGE_ENTRG_ID_ETBLS, _ID_ANACT, la cle), puis UNION (voir PLUSIEURS LISTES, en tete).
+    // Les trois listes cherchent chacune par son index (IX_Entourage_Etablissement, IX_Entourage_Activite, la cle), puis UNION (voir PLUSIEURS LISTES, en tete).
     private static readonly string RequeteEntourages = $"""
-        SELECT e.ENTRG_ID_ENTRG AS Id, e.ENTRG_ID_ETBLS AS IdEtablissement, e.ENTRG_ID_ANACT AS IdBranche, e.ENTRG_ROLE_ENTOURAGE AS Role,
-               ro.R_ROLEENTOUR_INFOGREFFE AS CodeRole, ro.R_ROLEENTOUR_DEVELOPPE_EDIT AS LibelleRole, e.ENTRG_TEXTE_ENTOURAGE AS Complement,
+        SELECT e.Id, CASE WHEN e.IdActivite IS NULL THEN e.IdEtablissement END AS IdEtablissement, e.IdActivite AS IdBranche, e.Role AS Role,
+               ro.CodeInfogreffe AS CodeRole, ro.LibelleDeveloppe AS LibelleRole, e.Texte AS Complement,
                ISNULL(cv.EstToujoursPersonnePhysique, 0) AS EstPhysique,
-               CASE WHEN e.ENTRG_SUPPRIME = 0 AND (ISNULL(CONVERT(varchar(30), e.ENTRG_DENOMINATION), '') <> '' OR ISNULL(e.ENTRG_PATRONYME, '') <> '' OR ISNULL(e.ENTRG_NOM_USAGE, '') <> '')
+               CASE WHEN e.EstSupprime = 0 AND (ISNULL(CONVERT(varchar(30), e.Denomination), '') <> '' OR ISNULL(e.Patronyme, '') <> '' OR ISNULL(e.NomUsage, '') <> '')
                     THEN CONVERT(bit, 1) ELSE CONVERT(bit, 0) END AS Propre,
-               {Personne("e", "ENTRG_PATRONYME", "ENTRG_PRENOMS", "ENTRG_NOM_USAGE", "NULL", "ENTRG_DATE_NAISSANCE", "NULL", "ENTRG_LIEU_NAISSANCE",
-                         "ENTRG_ARROND_NAISSANCE", "e.ENTRG_ID_ADRBS")},
-               e.ENTRG_DENOMINATION AS Denomination, e.ENTRG_SIGLE AS Sigle, e.ENTRG_NUM_SIREN AS Siren, e.ENTRG_NUM_ETRANGER AS NumeroEtranger,
-               e.ENTRG_LIEU_ETRANGER AS LieuEtranger, e.ENTRG_CODE_REGISTRE_BRIS AS RegistreEtranger, {Morale}
-        FROM (SELECT x.ENTRG_ID_ENTRG AS Id FROM v2.ENTOURAGE AS x WHERE x.ENTRG_ID_ETBLS IS NOT NULL AND x.ENTRG_ID_ETBLS IN {Dans("@etablissements")}
-              UNION SELECT x.ENTRG_ID_ENTRG FROM v2.ENTOURAGE AS x WHERE x.ENTRG_ID_ANACT IS NOT NULL AND x.ENTRG_ID_ANACT IN {Dans("@branches")}
+               {Personne("e", "Patronyme", "Prenoms", "NomUsage", "NULL", "DateNaissance", "NULL", "LieuNaissance",
+                         "ArrondissementNaissance", "e.IdAdresse")},
+               e.Denomination AS Denomination, e.Sigle AS Sigle, e.Siren AS Siren, e.NumeroEtranger AS NumeroEtranger,
+               e.LieuEtranger AS LieuEtranger, e.CodeRegistreEtranger AS RegistreEtranger, {Morale}
+        FROM (SELECT x.Id AS Id FROM rcs.EntourageNomme AS x WHERE x.IdActivite IS NULL AND x.IdEtablissement IN {Dans("@etablissements")}
+              UNION SELECT x.Id FROM rcs.EntourageNomme AS x WHERE x.IdActivite IS NOT NULL AND x.IdActivite IN {Dans("@branches")}
               UNION SELECT i.Id FROM {Dans("@ids")} AS i (Id)) AS k
-        INNER JOIN v2.ENTOURAGE AS e ON e.ENTRG_ID_ENTRG = k.Id
-        LEFT JOIN v2.ROLE_ENTOURAGE AS ro ON ro.R_ROLEENTOUR_VALEUR = e.ENTRG_ROLE_ENTOURAGE
-        LEFT JOIN ref.Civilite AS cv ON cv.Code = e.ENTRG_CIVILITE
-        {JointuresPersonne("e", "ENTRG_DEPARTEMENT_NAISS", "ENTRG_PAYS", "ENTRG_NATIONALITE")}
-        {JointuresMorale("e", "ENTRG_FORME_JURIDIQUE_UTI", "ENTRG_CODE_GREFFE")}
-        ORDER BY e.ENTRG_NUM_ORDRE, e.ENTRG_ID_ENTRG
+        INNER JOIN rcs.EntourageNomme AS e ON e.Id = k.Id
+        LEFT JOIN rcs.RoleEntourage AS ro ON ro.Code = e.Role
+        LEFT JOIN ref.Civilite AS cv ON cv.Code = e.Civilite
+        {JointuresPersonne("e", "DepartementNaissance", "PaysNaissance", "Nationalite")}
+        {JointuresMorale("e", "FormeJuridique", "CodeGreffe")}
+        ORDER BY e.Ordre, e.Id
         """;
 
     private static readonly string RequeteConditions = $"""
-        SELECT c.ACTCE_ID_ETBLS AS IdEtablissement, c.ACTCE_ID_ANACT AS IdBranche, c.ACTCE_AUTORITE, c.ACTCE_DATE_DELIVRANCE, c.ACTCE_DATE_ECHEANCE
-        FROM v2.ACTIVITE_CONDITIONS_EXERCICE AS c
-        WHERE c.ACTCE_ID_ETBLS IN {Dans("@etablissements")}
-              OR c.ACTCE_ID_ANACT IN {Dans("@branches")}
-        ORDER BY c.ACTCE_ID_ACTCE
+        SELECT CASE WHEN c.IdActivite IS NULL THEN c.IdEtablissement END AS IdEtablissement, c.IdActivite AS IdBranche, c.Autorite, c.DateDelivrance, c.DateEcheance
+        FROM rcs.ConditionExercice AS c
+        WHERE c.IdActivite IS NULL AND c.IdEtablissement IN {Dans("@etablissements")}
+              OR c.IdActivite IN {Dans("@branches")}
+        ORDER BY c.Id
         """;
 
     private static readonly string RequeteTransferts = $"""
@@ -309,14 +310,14 @@ internal static class LectureExtraitKbis
         """;
 
     private const string RequeteHorsRessort = """
-        SELECT h.HRRSS_TYPE_RCS, h.HRRSS_SUPPRIME AS Supprime, h.HRRSS_ID_ADRBS AS IdAdresse, h.HRRSS_ACTIVITE, h.HRRSS_NUM_ETRANGER, h.HRRSS_LIEU_REGISTRE, h.HRRSS_CODE_REGISTRE_BRIS,
-               h.HRRSS_CODE_GREFFE AS Greffe, g.CodeInfogreffe AS CodeGreffe, g.Ville AS VilleGreffe,
+        SELECT h.TypeRcs AS TypeRcs, h.EstSupprimee AS Supprime, h.IdAdresse AS IdAdresse, h.Activite AS Activite, h.NumeroEtranger AS NumeroEtranger, h.LieuRegistre AS LieuRegistre, h.CodeRegistreEtranger AS CodeRegistreEtranger,
+               h.CodeGreffe AS Greffe, g.CodeInfogreffe AS CodeGreffe, g.Ville AS VilleGreffe,
                p.CodeInfogreffe AS CodePays, p.LibelleDeveloppe AS Pays, ISNULL(p.EstCee, 0) AS Europe
-        FROM v2.HORS_RESSORT AS h
-        LEFT JOIN ref.Greffe AS g ON g.Code = h.HRRSS_CODE_GREFFE
-        LEFT JOIN ref.Pays AS p ON p.Code = h.HRRSS_PAYS
-        WHERE h.HRRSS_ID_DSRCS = @id
-        ORDER BY h.HRRSS_NUM_ORDRE, h.HRRSS_ID_HRRSS
+        FROM rcs.ImmatriculationExterieure AS h
+        LEFT JOIN ref.Greffe AS g ON g.Code = h.CodeGreffe
+        LEFT JOIN ref.Pays AS p ON p.Code = h.Pays
+        WHERE h.IdDossier = @id
+        ORDER BY h.Ordre, h.Id
         """;
 
     private const string RequeteMentions = """
@@ -329,14 +330,14 @@ internal static class LectureExtraitKbis
         """;
 
     private const string RequeteDomaines = """
-        SELECT n.NODOMPM_NOMDOMAINE AS Nom FROM v2.NOMDOMAINE_PM AS n
-        WHERE n.NODOMPM_ID_INSPM = @inscrit AND ISNULL(n.NODOMPM_NOMDOMAINE, '') <> '' AND ISNULL(n.NODOMPM_ETAT, '') <> 'Supprime'
-        ORDER BY n.NODOMPM_NOMDOMAINE
+        SELECT n.Nom FROM rcs.NomDomaine AS n
+        WHERE n.IdDossier = @id AND n.IdEtablissement IS NULL AND ISNULL(n.Etat, '') <> 'Supprime'
+        ORDER BY n.Nom
         """;
 
     private const string RequetePatrimoines = """
-        SELECT a.AFFPA_NUM_ORDRE, a.AFFPA_DENOMINATION, a.AFFPA_OBJET, a.AFFPA_DATE_CLOTURE, a.AFFPA_DATE_RENONCEMENT, a.AFFPA_ID_ADRBS AS IdAdresse
-        FROM v2.AFFECTATION_PATRIMOINE AS a WHERE a.AFFPA_ID_DSRCS = @id ORDER BY a.AFFPA_DATE_DEPOT_INITIAL, a.AFFPA_ID_AFFPA
+        SELECT a.Ordre AS Ordre, a.Denomination AS Denomination, a.Objet AS Objet, a.ClotureExercice AS ClotureExercice, a.DateRenoncement AS DateRenoncement, a.IdAdresse AS IdAdresse
+        FROM rcs.PatrimoineAffecte AS a WHERE a.IdDossier = @id ORDER BY a.DateDepotInitial, a.Id
         """;
 
     private const string RequeteCloture = """
@@ -388,7 +389,7 @@ internal static class LectureExtraitKbis
         var entourages = etablissements.Count > 0
             ? await Lire(RequeteEntourages, DesEtablissements(), DesBranches(), Liste("@ids", mutations.Concat(locations).Select(m => m.N("IdEntourage")))) : [];
         var conditions = etablissements.Count > 0 ? await Lire(RequeteConditions, DesEtablissements(), DesBranches()) : [];
-        var fins = etablissements.Select(e => e.N("ETBLS_ID_ACTRC_FIN")).Where(f => f is not null).ToList();
+        var fins = etablissements.Select(e => e.N("IdActionFermeture")).Where(f => f is not null).ToList();
 
         var horsRessort = await DuDossier(RequeteHorsRessort);
         var patrimoines = inscritPhysique is null ? [] : await DuDossier(RequetePatrimoines);
@@ -406,7 +407,7 @@ internal static class LectureExtraitKbis
             Etablissements = etablissements, Dirigeants = dirigeants, Representants = representants, Conjoints = conjoints, Branches = branches, Mutations = mutations,
             Locations = locations, Entourages = entourages, Conditions = conditions, HorsRessort = horsRessort, Patrimoines = patrimoines, Adresses = adresses,
             Transferts = fins.Count > 0 ? await Lire(RequeteTransferts, Liste("@ids", fins)) : [], Mentions = await DuDossier(RequeteMentions),
-            Domaines = inscritMoral is null ? [] : await Lire(RequeteDomaines, new SqlParameter("@inscrit", inscritMoral)),
+            Domaines = inscritMoral is null ? [] : await DuDossier(RequeteDomaines),
             PremiereCloture = inscritMoral is null || !type1 ? null : (await DuDossier(RequeteCloture))[0].D("Cloture"),
             Communes = (await Lire(RequeteCommunes, new SqlParameter("@noms", string.Join('|', noms)))).ToLookup(c => c.T("Nom"), StringComparer.OrdinalIgnoreCase),
         };

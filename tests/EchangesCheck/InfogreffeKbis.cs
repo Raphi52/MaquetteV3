@@ -86,9 +86,9 @@ internal static partial class BancInfogreffe
     {
         foreach (var schema in new[] { "ref", "rcs", "v2" }) await Sql(bg, $"CREATE SCHEMA {schema}");
         foreach (var table in new[] { "PAYS", "NATIONALITE", "CIVILITE", "FORME_JURIDIQUE_UTI", "CODE_GREFFE", "TYPE_GREFFE", "TYPE_VOIE", "DEPARTEMENT", "MONNAIE", "CODE_NAF", "CODE_APE", "COMMUNE", "INFO_GREFFE", "TYPE_ADRESSE", "FONCTION_DIRIGEANT",
-                     "CODE_DUREE_SOCIETE", "CODE_MENTION", "CODE_EVENEMENT_RCS", "ABREGE_PIECE", "CATEGORIE_DEPOT", "DIVERGENCE_REFERENCE" })
+                     "CODE_DUREE_SOCIETE", "CODE_MENTION", "CODE_EVENEMENT_RCS", "ABREGE_PIECE", "CATEGORIE_DEPOT", "DIVERGENCE_REFERENCE", "ORIGINE_FONDS", "MODE_EXPLOITATION", "ROLE_ENTOURAGE", "DESTINATION_ETBLS_CFE" })
             await RecopierAsync(rig, ModeleNeuf.DeV2(table)!.SourceV2, bg, ModeleNeuf.DeV2(table)!.Cible);
-        foreach (var table in new[] { "ORIGINE_FONDS", "MODE_EXPLOITATION", "ROLE_ENTOURAGE", "JOURNAL_ANNONCES", "DESTINATION_ETBLS_CFE", "MODE_ARRIVEE", "TYPE_REGISTRE" }) await RecopierAsync(rig, $"SELECT * FROM dbo.{table}", bg, "v2." + table);
+        foreach (var table in new[] { "JOURNAL_ANNONCES", "MODE_ARRIVEE", "TYPE_REGISTRE" }) await RecopierAsync(rig, $"SELECT * FROM dbo.{table}", bg, "v2." + table);
     }
 
     /// <summary>Les lignes de RIG_DEV de ces dossiers, sous les noms de la V3 : les cartes de l'import pour les tables et les vues, la table V2 pour celles qui y sont encore.</summary>
@@ -97,14 +97,25 @@ internal static partial class BancInfogreffe
         await RemplirListesKbisAsync(rig, bg);
 
         const string actions = "SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({0})", depots = "SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({0})",
-            etablissements = "SELECT ETBLS_ID_ETBLS FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({0})", branches = "SELECT BRACT_ID_ANACT FROM dbo.BRANCHE_ACTIVITE WHERE BRACT_ID_ETBLS IN (" + etablissements + ")",
-            morales = "SELECT INSPM_ID_INSPM FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS IN ({0})", dirigeants = "SELECT DRGNT_ID_DRGNT FROM dbo.DIRIGEANT WHERE DRGNT_ID_DSRCS IN ({0})";
+            etablissements = "SELECT ETBLS_ID_ETBLS FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({0})", dirigeants = "SELECT DRGNT_ID_DRGNT FROM dbo.DIRIGEANT WHERE DRGNT_ID_DSRCS IN ({0})";
         string De(string sql) => string.Format(C, sql, dossiers);
+        // Une table neuve qui reunit deux tables de RIG v2 : les deux lots, chacun sous ses colonnes.
+        async Task UnirAsync(string cible, string premier, string second)
+        {
+            await RecopierAsync(rig, premier, bg, cible);
+            await RecopierAsync(rig, second, bg, cible + "2");
+            async Task<List<string>> NomsAsync(string table) => [.. (await Lignes(bg, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('{table}')")).Select(l => (string)l[0]!)];
+            var noms = await NomsAsync(cible + "2");
+            foreach (var absente in noms.Except(await NomsAsync(cible), StringComparer.OrdinalIgnoreCase))
+                await Sql(bg, $"DECLARE @s nvarchar(300) = (SELECT CONCAT('ALTER TABLE {cible} ADD {absente} ', TYPE_NAME(user_type_id), CASE WHEN TYPE_NAME(user_type_id) = 'nvarchar' THEN '(max)' WHEN TYPE_NAME(user_type_id) = 'decimal' THEN '(18, 4)' END, ' NULL') FROM sys.columns WHERE object_id = OBJECT_ID('{cible}2') AND name = '{absente}'); EXEC (@s);");
+            await Sql(bg, $"INSERT INTO {cible} ({string.Join(", ", noms)}) SELECT {string.Join(", ", noms)} FROM {cible}2; DROP TABLE {cible}2;");
+        }
         foreach (var (table, filtre) in new[]
                  {
                      ("DOSSIER_RCS", "DSSRC_ID_DSRCS IN ({0})"), ("INSCRIT_PM", "INSPM_ID_DSRCS IN ({0})"), ("INSCRIT_PP", "INSPP_ID_DSRCS IN ({0})"), ("MENTION_OBSERVATION", "MNTOB_ID_DSRCS IN ({0})"), ("ACTION_RCS", "ACTRC_ID_DSRCS IN ({0})"),
                      ("INSCRIPTION_RCS", "INSRC_ID_INSRC IN (SELECT ACTRC_ID_INSRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({0}))"), ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN ({actions})"), ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depots})"),
                      ("ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})"), ("EXERCICE", "EXRCC_ID_DSRCS IN ({0})"), ("DIVERGENCE", "DIVER_ID_DSRCS IN ({0})"), ("DIVERGENCE_DETAIL", "DIVDET_ID_DIVER IN (SELECT DIVER_ID_DIVER FROM dbo.DIVERGENCE WHERE DIVER_ID_DSRCS IN ({0}))"),
+                     ("ETABLISSEMENT", "ETBLS_ID_DSRCS IN ({0})"), ("HORS_RESSORT", "HRRSS_ID_DSRCS IN ({0})"), ("AFFECTATION_PATRIMOINE", "AFFPA_ID_DSRCS IN ({0})"),
                  })
             await RecopierAsync(rig, $"{ModeleNeuf.DeV2(table)!.SourceV2} WHERE {De(filtre)}", bg, ModeleNeuf.DeV2(table)!.Cible);
         await RecopierAsync(rig, De("SELECT INSPM_ID_DSRCS AS IdDossier, INSPM_DATE_AGREMENT AS DateAgrement FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS IN ({0})"), bg, "rcs.DossierMorale");
@@ -128,22 +139,32 @@ internal static partial class BancInfogreffe
         await RecopierAsync(rig, $"{ModeleNeuf.DeV2("BENEFICIAIRE_EFFECTIF")!.SourceV2.Replace(" FROM ", $", {string.Join(", ", parts)}, BENMC_CODE_GREFFE AS CodeGreffe, BENMC_PLACOLL_DELEG AS EstGestionDeleguee, BENMC_DENOMINATION AS DenominationGestion, " +
             "BENMC_NUM_SIREN AS SirenGestion, BENMC_ID_ADRBS AS IdAdresseGestion FROM ", StringComparison.Ordinal)} LEFT JOIN dbo.BEN_EFFEC_MODAL_CTRL ON BENMC_ID_BENEF = BENEF_ID_BENEF WHERE BENEF_ID_DSRCS IN ({dossiers})", bg, "rcs.BeneficiaireNomme");
 
-        foreach (var (table, filtre) in new[]
-                 {
-                     ("ETABLISSEMENT", "ETBLS_ID_DSRCS IN ({0})"), ("ACTIVITE", "ACTVT_ID_DSRCS IN ({0}) OR ACTVT_ID_ACTVT IN (SELECT ETBLS_ID_ACTVT FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({0}))"), ("BRANCHE_ACTIVITE", $"BRACT_ID_ETBLS IN ({etablissements})"),
-                     ("MUTATION_FONDS", $"MTFND_ID_MTFND IN (SELECT ETBLS_ID_MTFND FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({{0}})) OR MTFND_ID_ANACT IN ({branches})"),
-                     ("LOI_1956", $"LOI56_ID_LOI56 IN (SELECT ETBLS_ID_LOI56 FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({{0}})) OR LOI56_ID_ANACT IN ({branches})"),
-                     ("ACTIVITE_CONDITIONS_EXERCICE", $"ACTCE_ID_ETBLS IN ({etablissements}) OR ACTCE_ID_ANACT IN ({branches})"), ("HORS_RESSORT", "HRRSS_ID_DSRCS IN ({0})"), ("NOMDOMAINE_PM", $"NODOMPM_ID_INSPM IN ({morales})"),
-                     ("AFFECTATION_PATRIMOINE", "AFFPA_ID_DSRCS IN ({0})"), ("PASSAGE_CFE", "PSSGC_ID_PSSCF IN (SELECT ACTRC_ID_PSSCF FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({0}))"),
-                 })
-            await RecopierAsync(rig, $"SELECT * FROM dbo.{table} WHERE {De(filtre)}", bg, "v2." + table);
+        // Ce que RIG v2 pointait depuis l'etablissement (son activite, l'origine de son fonds, leur entourage) dit au modele neuf son dossier et son etablissement (registre.md § 8).
+        const string lieux = "(SELECT ETBLS_ID_ETBLS AS IdEtablissement, ETBLS_ID_DSRCS AS IdDossier, ETBLS_ID_ACTVT AS Activite, ETBLS_ID_MTFND AS Mutation, ETBLS_ID_LOI56 AS Location FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({0})) AS l";
+        static string Colonnes(string table) => ModeleNeuf.DeV2(table)!.SourceV2.Split(" FROM ")[0]["SELECT ".Length..];
+        const string branche = "SELECT BRACT_ID_ANACT AS Branche, l.IdEtablissement, l.IdDossier FROM dbo.BRANCHE_ACTIVITE JOIN " + lieux + " ON l.IdEtablissement = BRACT_ID_ETBLS";
+        string DuFonds(string table, string prefixe, string cle) => $"(SELECT v.*, COALESCE(l.IdEtablissement, b.IdEtablissement) AS IdEtablissement, COALESCE(l.IdDossier, b.IdDossier) AS IdDossier FROM dbo.{table} AS v LEFT JOIN {lieux} ON l.{cle} = v.{prefixe} " +
+            $"LEFT JOIN ({branche}) AS b ON b.Branche = v.{prefixe.Split('_')[0]}_ID_ANACT WHERE COALESCE(l.IdDossier, b.IdDossier) IS NOT NULL) AS o";
+        string mutations = DuFonds("MUTATION_FONDS", "MTFND_ID_MTFND", "Mutation"), locations = DuFonds("LOI_1956", "LOI56_ID_LOI56", "Location");
+        await UnirAsync("rcs.Activite", De($"SELECT {Colonnes("ACTIVITE").Replace("ACTVT_ID_DSRCS AS IdDossier", "COALESCE(l.IdDossier, ACTVT_ID_DSRCS) AS IdDossier", StringComparison.Ordinal)}, l.IdEtablissement FROM dbo.ACTIVITE LEFT JOIN {lieux} ON l.Activite = ACTVT_ID_ACTVT WHERE ACTVT_ID_DSRCS IN ({{0}}) OR l.IdDossier IS NOT NULL"),
+            De($"SELECT {Colonnes("BRANCHE_ACTIVITE")}, l.IdDossier, N'Branche' AS Niveau FROM dbo.BRANCHE_ACTIVITE JOIN {lieux} ON l.IdEtablissement = BRACT_ID_ETBLS"));
+        await UnirAsync("rcs.OrigineFonds", De($"SELECT {Colonnes("MUTATION_FONDS")}, IdEtablissement, N'Mutation' AS Nature FROM {mutations}"), De($"SELECT {Colonnes("LOI_1956")}, IdEtablissement, N'LocationGerance' AS Nature FROM {locations}"));
+        await RecopierAsync(rig, De($"SELECT {Colonnes("ACTIVITE_CONDITIONS_EXERCICE").Replace("ACTCE_ID_ETBLS AS IdEtablissement", "COALESCE(ACTCE_ID_ETBLS, b.IdEtablissement) AS IdEtablissement", StringComparison.Ordinal)} FROM dbo.ACTIVITE_CONDITIONS_EXERCICE LEFT JOIN ({branche}) AS b ON b.Branche = ACTCE_ID_ANACT " +
+            $"WHERE ACTCE_ID_ETBLS IN ({etablissements}) OR b.Branche IS NOT NULL"), bg, "rcs.ConditionExercice");
+        await RecopierAsync(rig, De($"SELECT NODOMPM_NOMDOMAINE AS Nom, NODOMPM_ETAT AS Etat, INSPM_ID_DSRCS AS IdDossier, CAST(NULL AS int) AS IdEtablissement FROM dbo.NOMDOMAINE_PM JOIN dbo.INSCRIT_PM ON INSPM_ID_INSPM = NODOMPM_ID_INSPM WHERE NODOMPM_NOMDOMAINE <> '' AND INSPM_ID_DSRCS IN ({{0}}) " +
+            "UNION ALL SELECT ETBLS_NOM_DOMAINE, NULL, ETBLS_ID_DSRCS, ETBLS_ID_ETBLS FROM dbo.ETABLISSEMENT WHERE ETBLS_NOM_DOMAINE <> '' AND ETBLS_ID_DSRCS IN ({0})"), bg, "rcs.NomDomaine");
+        await RecopierAsync(rig, De("SELECT * FROM dbo.PASSAGE_CFE WHERE PSSGC_ID_PSSCF IN (SELECT ACTRC_ID_PSSCF FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({0}))"), bg, "v2.PASSAGE_CFE");
         string Ids(List<int> lus) => string.Join(',', lus.Distinct().Prepend(-1));
-        var nommes = Ids(await Entiers(bg, "SELECT MTFND_ID_ENTRG FROM v2.MUTATION_FONDS WHERE MTFND_ID_ENTRG IS NOT NULL UNION SELECT LOI56_ID_ENTRG FROM v2.LOI_1956 WHERE LOI56_ID_ENTRG IS NOT NULL"));
-        await RecopierAsync(rig, $"SELECT * FROM dbo.ENTOURAGE WHERE ENTRG_ID_ENTRG IN ({nommes}) OR ENTRG_ID_ETBLS IN ({De(etablissements)}) OR ENTRG_ID_ANACT IN ({De(branches)}) OR ENTRG_ID_INSPM IN ({De(morales)})", bg, "v2.ENTOURAGE");
+        var entourage = Colonnes("ENTOURAGE").Replace("ENTRG_ID_INSPM AS IdDossier", "COALESCE(e.IdDossier, b.IdDossier, m.INSPM_ID_DSRCS, f.IdDossier) AS IdDossier", StringComparison.Ordinal)
+            .Replace("ENTRG_ID_ETBLS AS IdEtablissement", "COALESCE(e.IdEtablissement, b.IdEtablissement) AS IdEtablissement", StringComparison.Ordinal);
+        await RecopierAsync(rig, De($"SELECT {entourage} FROM dbo.ENTOURAGE LEFT JOIN {lieux.Replace(" AS l", " AS e", StringComparison.Ordinal)} ON e.IdEtablissement = ENTRG_ID_ETBLS LEFT JOIN ({branche}) AS b ON b.Branche = ENTRG_ID_ANACT " +
+            "LEFT JOIN dbo.INSCRIT_PM AS m ON m.INSPM_ID_INSPM = ENTRG_ID_INSPM AND m.INSPM_ID_DSRCS IN ({0}) " +
+            $"OUTER APPLY (SELECT TOP (1) x.IdDossier FROM (SELECT MTFND_ID_ENTRG AS Qui, IdDossier FROM {mutations} UNION ALL SELECT LOI56_ID_ENTRG, IdDossier FROM {locations}) AS x WHERE x.Qui = ENTRG_ID_ENTRG) AS f " +
+            "WHERE COALESCE(e.IdDossier, b.IdDossier, m.INSPM_ID_DSRCS, f.IdDossier) IS NOT NULL"), bg, "rcs.EntourageNomme");
         await RecopierAsync(rig, De($"SELECT DMND_ID_DMND, DMND_ID_ACTRC, DMND_ID_ARRV, DMND_ID_DSRCS, DMND_ETAT_DEMANDE, DMND_DATE_VALIDATION, DMND_CODE_PROSS FROM dbo.DEMANDE WHERE DMND_ID_ACTRC IN ({actions})"), bg, "v2.DEMANDE");
         await RecopierAsync(rig, $"SELECT ARRV_ID_ARRV, ARRV_MODE_ARRIVEE FROM dbo.ARRIVEE WHERE ARRV_ID_ARRV IN ({Ids(await Entiers(bg, "SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_ARRV IS NOT NULL"))})", bg, "v2.ARRIVEE");
         var adresses = Ids(await Entiers(bg, "SELECT IdAdresseDomicile FROM rcs.InscritPhysique UNION SELECT IdAdresse FROM rcs.DirigeantNomme UNION SELECT IdAdresse FROM rcs.RepresentantNomme UNION SELECT IdAdresse FROM rcs.SituationNommee UNION SELECT IdAdresse FROM rcs.BeneficiaireNomme UNION " +
-            "SELECT IdAdresseGestion FROM rcs.BeneficiaireNomme UNION SELECT ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT UNION SELECT ENTRG_ID_ADRBS FROM v2.ENTOURAGE UNION SELECT HRRSS_ID_ADRBS FROM v2.HORS_RESSORT UNION SELECT AFFPA_ID_ADRBS FROM v2.AFFECTATION_PATRIMOINE"));
+            "SELECT IdAdresseGestion FROM rcs.BeneficiaireNomme UNION SELECT IdAdresse FROM rcs.Etablissement UNION SELECT IdAdresse FROM rcs.EntourageNomme UNION SELECT IdAdresse FROM rcs.ImmatriculationExterieure UNION SELECT IdAdresse FROM rcs.PatrimoineAffecte"));
         await RecopierAsync(rig, $"{ColonnesAdresseV2} WHERE ADRBS_ID_ADRBS IN ({adresses})", bg, "rcs.Adresse");
     }
 }

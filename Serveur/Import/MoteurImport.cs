@@ -724,7 +724,7 @@ public static class MoteurImport
             foreach (var l in r.Table.Liens.Where(l => l.TableV2Visee is not null))
             {
                 if (c.Catalogue[r.Table.Cible].Cles.FirstOrDefault(k => string.Equals(k.Colonne, l.Colonne, StringComparison.OrdinalIgnoreCase)) is not { } cle
-                    || !arrivees.Contains((cle.Visee, l.TableV2Visee))) continue;
+                    || !(l.EstSelonLaLigne ? arrivees.Any(a => a.Cible == cle.Visee) : arrivees.Contains((cle.Visee, l.TableV2Visee)))) continue;
                 LectureV2.ExigerLecture(l.SourceV2);
                 var paires = new List<(object, string)>();
                 await using var cmd = new SqlCommand(l.SourceV2, c.Lecture) { CommandTimeout = 0 };
@@ -772,7 +772,7 @@ public static class MoteurImport
     }
 
     private static string LienAbsent(LienImport l, CleV3 cle, string visee)
-        => $"lien {l.Colonne} : aucune ligne de {cle.Visee}{(l.TableV2Visee is null ? "" : $" ({l.TableV2Visee})")} n'a l'IdV2 {visee}";
+        => $"lien {l.Colonne} : aucune ligne de {cle.Visee}{(l.TableV2Visee is null || l.EstSelonLaLigne ? "" : $" ({l.TableV2Visee})")} n'a l'IdV2 {visee}";
 
     /// <summary>
     /// Une table neuve : la source lue dans l'instantane, les liens traduits, les lignes ecrites par paquets (SqlBulkCopy, contraintes
@@ -971,12 +971,15 @@ public static class MoteurImport
         {
             var cle = $"{visee.Nom}|{colonneVisee}|{tableV2}";
             if (Cartes.TryGetValue(cle, out var carte)) return carte;
+            var selon = tableV2 == LienImport.SelonLaLigne;
+            if (selon) tableV2 = null;
+            string Cle(string alias, string idV2) => selon ? $"CONCAT({alias}.TableV2, N'|', {alias}.{idV2})" : $"{alias}.{idV2}";
             // Les codes ajoutes a une liste (CodesHorsListe) en sont : ils sont la pour qu'un lien les trouve.
             carte = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
             var reunies = !visee.CleEntiere ? "" :
-                $" UNION ALL SELECT c.IdV2, e.{SqlNom.Q(colonneVisee)} FROM imp.Correspondance AS c JOIN {visee.NomSql} AS e ON e.{SqlNom.Q(visee.ClePrimaire!)} = c.IdV3 " +
+                $" UNION ALL SELECT {Cle("c", "IdV2")}, e.{SqlNom.Q(colonneVisee)} FROM imp.Correspondance AS c JOIN {visee.NomSql} AS e ON e.{SqlNom.Q(visee.ClePrimaire!)} = c.IdV3 " +
                 $"WHERE c.TableV3 = @cible AND c.Sort = N'Reunie'{(tableV2 is null ? "" : " AND c.TableV2 = @tableV2")}";
-            await using var cmd = new SqlCommand($"SELECT CAST(v.{visee.SqlReprise} AS nvarchar(400)), v.{SqlNom.Q(colonneVisee)} FROM {visee.NomSql} AS v WHERE {(visee with { CodesAjoutes = [] }).Importees(tableV2 is not null, "v.")}{reunies};",
+            await using var cmd = new SqlCommand($"SELECT CAST({Cle("v", visee.SqlReprise)} AS nvarchar(400)), v.{SqlNom.Q(colonneVisee)} FROM {visee.NomSql} AS v WHERE {(visee with { CodesAjoutes = [] }).Importees(tableV2 is not null, "v.")}{reunies};",
                                                  cn, tx) { CommandTimeout = 0 };
             cmd.Parameters.Add(new SqlParameter("@cible", SqlDbType.NVarChar, 128) { Value = visee.Nom });
             if (tableV2 is not null) cmd.Parameters.Add(new SqlParameter("@tableV2", SqlDbType.NVarChar, 128) { Value = tableV2 });

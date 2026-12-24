@@ -175,7 +175,7 @@ internal static class BancInpi
         await using var v3 = await BaseJetable.CreerAsync("InpiV3G" + Greffe);
         var migrations = Path.Combine(racine, "Base", "migrations");
         foreach (var b in new[] { commune, v3 }) await Migrateur.AppliquerAsync(b.Connexion, migrations);
-        foreach (var t in new[] { "ETABLISSEMENT", "INPI_TRANS_DEPOT_IMR", "GED_RIG" })
+        foreach (var t in new[] { "INPI_TRANS_DEPOT_IMR", "GED_RIG" })
             await CopierStructure(copieV3, "v2." + t, v3.Connexion, "v2." + t);
         var depots = $"SELECT IdDepot FROM rcs.ActeDepose WHERE Id IN ({aCopier})";
         var dossiers = $"SELECT IdDossier FROM rcs.Action WHERE IdDepot IN ({depots})";
@@ -188,8 +188,8 @@ internal static class BancInpi
         await CopierLignes(copieV3, "rcs.Personne", v3.Connexion, "rcs.Personne", $"Id IN (SELECT IdPersonne FROM rcs.Identite WHERE Id IN ({identitesReprises}))");
         await CopierLignes(copieV3, "rcs.Identite", v3.Connexion, "rcs.Identite", $"Id IN ({identitesReprises})");
         await CopierLignes(copieV3, "rcs.DossierMorale", v3.Connexion, "rcs.DossierMorale", societes);
-        await CopierLignes(copieV3, "v2.ETABLISSEMENT", v3.Connexion, "v2.ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})");
-        await CopierLignes(copieV3, "rcs.Adresse", v3.Connexion, "rcs.Adresse", $"Id IN (SELECT ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers}))");
+        await CopierLignes(copieV3, "rcs.Etablissement", v3.Connexion, "rcs.Etablissement", $"IdDossier IN ({dossiers})");
+        await CopierLignes(copieV3, "rcs.Adresse", v3.Connexion, "rcs.Adresse", $"Id IN (SELECT IdAdresse FROM rcs.Etablissement WHERE IdDossier IN ({dossiers}))");
         await CopierLignes(copieV3, "rcs.Exercice", v3.Connexion, "rcs.Exercice", $"Id IN (SELECT IdExercice FROM rcs.Depot WHERE Id IN ({depots}))");
         await CopierLignes(copieV3, "rcs.EvenementRegistre", v3.Connexion, "rcs.EvenementRegistre", $"IdAction IN (SELECT Id FROM rcs.Action WHERE IdDepot IN ({depots}))");
         await CopierLignes(copieV3, "rcs.TypeActe", v3.Connexion, "rcs.TypeActe", "1 = 1");

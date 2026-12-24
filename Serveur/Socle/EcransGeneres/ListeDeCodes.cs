@@ -28,6 +28,9 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["ABREGE_PIECE"] = "rcs.TypeActe", ["CODE_DUREE_SOCIETE"] = "rcs.DureeSociete", ["CATEGORIE_DEPOT"] = "rcs.CategorieDepot", ["CODE_EVENEMENT_RCS"] = "rcs.TypeEvenementRegistre", ["CODE_MENTION"] = "rcs.TypeMention",
         ["DIVERGENCE_REFERENCE"] = "rcs.TypeDivergence", ["DIVERGENCE_TYPE_MOTIF"] = "rcs.MotifDivergence",
         ["CODE_REGIME_MAT"] = "rcs.RegimeMatrimonial", ["FONCTION_DIRIGEANT"] = "rcs.FonctionDirigeant", ["FORME_PIECE"] = "rcs.FormePiece", ["MOTIF_IMMAT"] = "rcs.MotifImmatriculation", ["NATURE_ACTE"] = "rcs.NatureActe", ["TYPE_COLLEGIAL"] = "rcs.OrganeCollegial", ["TYPE_EXERCICE"] = "rcs.TypeExercice",
+        ["CATEGORIE_ETBLS_CFE"] = "rcs.CategorieEtablissement", ["DESTINATION_ETBLS_CFE"] = "rcs.DestinationEtablissement", ["ETAT_ETBLS_CFE"] = "rcs.EtatEtablissement",
+        ["LIEU_EXERCICE_CFE"] = "rcs.LieuExercice", ["MODE_EXPLOITATION"] = "rcs.ModeExploitation", ["NATURE_ACTIVITES"] = "rcs.NatureActivite", ["ORIGINE_FONDS"] = "rcs.TypeOrigineFonds",
+        ["ROLE_ENTOURAGE"] = "rcs.RoleEntourage",
         ["TYPE_INS_RCS"] = "rcs.TypeInscriptionRegistre", ["TYPE_NON_INSCRIT"] = "rcs.MotifNonInscrit", ["TYPE_RCS"] = "rcs.TypeRcs",
         ["CHAMBRE"] = "pcol.Chambre", ["CODE_CABINET"] = "pcol.Cabinet", ["SECTION"] = "pcol.Section", ["TYPE_AUD_CAB"] = "pcol.TypeAudience",
     };
@@ -36,7 +39,20 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
     public static readonly IReadOnlyDictionary<string, string> Fermees = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["ENGAGE_STE"] = "(SELECT v.Code, v.Libelle FROM (VALUES (N'S', N'peut engager seul la société'), (N'C', N'peut engager conjointement la ste'), (N'N', N'Ne peut engager la société'), (N'X', N'Information Inconnue')) AS v (Code, Libelle))",
+        // Un etablissement et ce qui s'y exerce (RCS-010) : les cases de la liasse, telles que RIG v2 les nomme.
+        ["ETAT_HR"] = Fermee(("0", "sans précision"), ("1", "ancien siège supprimé"), ("2", "secondaire actif ancien siège"), ("3", "ancien secondaire supprimé"), ("4", "secondaire actif")),
+        ["MAINTENU_SUPPRIME"] = Fermee(("0", "inapplicable"), ("1", "RCS hors ressort maintenu (EC)"), ("2", "RCS hors ressort supprimé"), ("3", "inconnu"), ("4", "hors ressort maintenu (étab. ppal)")),
+        ["PRINCIPALE"] = Fermee(("1", "principale"), ("2", "accessoire"), ("3", "inconnu ou incertain")),
+        ["ACTIVITE_ORIGINE_CFE"] = Fermee(("A", "Adjonction d'activité"), ("AD", "Adjonction + Disparition"), ("AR", "Adjonction + Reprise"), ("AU", "Adjonction + Autre"), ("AV", "Adjonction + Vente"), ("C", "Sortie de champ rcs, sup. partielle d'act."), ("D", "Disparition, sup. partielle d'act."), ("L", "Mise en LG, sup. partielle d'act."), ("M", "Sortie de champ rm, sup. partielle d'act."), ("R", "Reprise, sup. partielle d'act."), ("U", "Autre"), ("V", "Vente, sup. partielle d'act."), ("X", "Correction interne")),
+        ["MODIF_DIRIGEANT_CFE"] = Fermee(("M", "Modification de la situation personnelle sans changement de fonction"), ("F", "Modification de fonction et si nécessaire, changement de la situation personnelle"), ("C", "Nvelle fonction (après cumule fct)"), ("P", "Partant"), ("T", "Nouveau pour Greffe (Cas du tsfert)"), ("N", "Nouveau"), ("X", "Correction interne"), ("Z", "Nvelle fonction (aprés chg fction)")),
+        ["FISCAL_DECLARATION_CFE"] = Fermee(("BNC", "Régime spécial BNC"), ("DCON", "Déclaration controlée BNC"), ("MIC", "Micro Bic"), ("RF", "Revenu foncier"), ("RNBIC", "Réel normal BIC"), ("RNIS", "Réel normal  IS"), ("RSBIC", "Réel simplifié BIC"), ("RSIS", "Réel simpifié IS")),
+        ["FISCAL_FRANCHISE_TVA_CFE"] = Fermee(("FRAN", "Franchise en base"), ("MR", "Mini Réel"), ("RN", "Réel normal"), ("RS", "Réel simplifié")),
+        ["FISCAL_OPTION_TVA_CFE"] = Fermee(("AOIO", "Assujetissement à la TVA en cas d'opérations imposables sur option"), ("AOIO2", "Assujetissement TVA opérations imposables + Option déclaration annuelle"), ("DANN", "Option déclaration annuelle"), ("DTRI", "Option déclaration trimestrielle"), ("DTTV", "Option déclaration trimestrielle si TVA < 4000 €/an"), ("DTTV2", "Option déclaration trimestrielle TVA < 4000 €/an + Assujetissement TVA opérations imposables")),
+        ["LIEN_DATES_JAL"] = Fermee(("au", "du ... au ..."), ("et", "et aussi le ..."), ("RE", "rectificatif du ...")),
     };
+
+    private static string Fermee(params (string Code, string Libelle)[] valeurs)
+        => $"(SELECT v.Code, v.Libelle FROM (VALUES {string.Join(", ", valeurs.Select(v => $"(N'{v.Code}', N'{v.Libelle.Replace("'", "''")}')"))}) AS v (Code, Libelle))";
 
     /// <summary>Une liste encore en v2.* : R_&lt;PREFIXE&gt;_VALEUR et R_&lt;PREFIXE&gt;_UTILISABLE_SAISIE.</summary>
     public static ListeDeCodes V2(string table, string prefixe) => new(table, $"{prefixe}_VALEUR", $"{prefixe}_UTILISABLE_SAISIE", table[3..]);

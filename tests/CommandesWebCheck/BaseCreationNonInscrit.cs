@@ -109,10 +109,6 @@ internal static class BancCreationNonInscrit
                 CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
                 CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,
                 CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
-            CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int IDENTITY(3188401, 1) NOT NULL PRIMARY KEY, ETBLS_ID_ADRBS int NULL, ETBLS_ID_NINSC int NULL,
-                ETBLS_ID_DSRCS int NULL, ETBLS_NUM_ORDRE int NOT NULL, ETBLS_TYPE_ADRESSE varchar(10) NULL, ETBLS_ACTIVITE_IDEM bit NOT NULL,
-                ETBLS_ETAT_INFO varchar(1) NOT NULL, ETBLS_COMMERCIAL bit NOT NULL, ETBLS_SUPPRIME bit NOT NULL, ETBLS_1ER_OUVERT_EN_FRANCE bit NOT NULL,
-                ETBLS_AMBULANT bit NOT NULL, ETBLS_ATTENTE_PIECE bit NOT NULL);
             INSERT INTO ref.DateTravail (Code, DateTravail, DateFraicheur, EstAutomatique, EstActif) VALUES ('WINS', '20251230', NULL, 0, 1), ('WRCS', '20240102', NULL, 0, 1);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             -- RGNI (docs\reconstruction\numerotation-series.md, NUM-012 : ALC, 4, « NI », 5) : 262 numeros deja donnes en 2025.
@@ -177,7 +173,7 @@ internal static class BancCreationNonInscrit
         // Tout ce qu'une creation ecrirait : les fiches, le non-inscrit, l'etablissement, la demande et son affaire, le compteur RGNI.
         Task<string> Ecrit() => Valeur("""
             SELECT CONCAT((SELECT COUNT(*) FROM rcs.Adresse), '|', (SELECT COUNT(*) FROM rcs.Identite), '|', (SELECT COUNT(*) FROM rcs.NonInscrit), '|',
-                          (SELECT COUNT(*) FROM v2.ETABLISSEMENT), '|', (SELECT COUNT(*) FROM v2.DEMANDE), '|', (SELECT COUNT(*) FROM v2.AFFAIRE), '|',
+                          (SELECT COUNT(*) FROM rcs.Etablissement), '|', (SELECT COUNT(*) FROM v2.DEMANDE), '|', (SELECT COUNT(*) FROM v2.AFFAIRE), '|',
                           (SELECT ISNULL(MAX(Chrono), 0) FROM num.Compteur WHERE Type = 'RGNI'))
             """);
         static string Dit((HttpStatusCode Statut, ResultatGeste R) x) => $"{(int)x.Statut} « {x.R.Message} » [{string.Join(", ", x.R.Ids)}]";
@@ -207,12 +203,12 @@ internal static class BancCreationNonInscrit
             WHERE n.Id = {id}
             """);
         var etablissement = await Valeur($"""
-            SELECT STRING_AGG(CONCAT(t.ETBLS_TYPE_ADRESSE, '|', t.ETBLS_NUM_ORDRE, '|', CAST(t.ETBLS_ACTIVITE_IDEM AS int), '|', t.ETBLS_ETAT_INFO, '|',
-                          CAST(t.ETBLS_COMMERCIAL AS int), '|', CAST(t.ETBLS_SUPPRIME AS int), '|', CAST(t.ETBLS_1ER_OUVERT_EN_FRANCE AS int), '|',
-                          CAST(t.ETBLS_AMBULANT AS int), '|', CAST(t.ETBLS_ATTENTE_PIECE AS int), '|',
-                          CASE WHEN t.ETBLS_ID_ADRBS = e.IdAdresse THEN 'adresse de l''entreprise' ELSE 'autre adresse' END), ' / ')
-            FROM v2.ETABLISSEMENT AS t JOIN rcs.NonInscrit AS n ON n.Id = t.ETBLS_ID_NINSC JOIN rcs.Identite AS e ON e.Id = n.IdIdentite
-            WHERE t.ETBLS_ID_NINSC = {id}
+            SELECT STRING_AGG(CONCAT(t.TypeAdresse, '|', t.Ordre, '|', CAST(t.EstActiviteIdentique AS int), '|',
+                          CAST(t.EstCommercial AS int), '|', CAST(t.EstSupprime AS int), '|', CAST(t.EstPremierEnFrance AS int), '|',
+                          CAST(t.EstAmbulant AS int), '|', CAST(t.EstEnAttentePiece AS int), '|',
+                          CASE WHEN t.IdAdresse = e.IdAdresse THEN 'adresse de l''entreprise' ELSE 'autre adresse' END), ' / ')
+            FROM rcs.Etablissement AS t JOIN rcs.NonInscrit AS n ON n.IdDossier = t.IdDossier JOIN rcs.Identite AS e ON e.Id = n.IdIdentite
+            WHERE t.IdDossier = {id}
             """);
         var demande = await Valeur("""
             SELECT STRING_AGG(CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', CAST(DMND_EN_COURS AS int), '|', DMND_NOM, '|', DMND_ID_UTLST), ' / ')
@@ -223,7 +219,7 @@ internal static class BancCreationNonInscrit
                && lu is { Numero: "2025NI00263", Repris: false, PersonneMoraleSupposee: false } && id > 0
                && ligneNi == $"2025NI00263|{SirenNeuf}|PM|1|NOUVELLE ENTREPRISE BANC|1|date|sans type # "
                              + $"{SirenNeuf}|PM|NOUVELLE ENTREPRISE BANC # 12 RUE DES LILAS|38000|GRENOBLE|FRA|(null)"
-               && etablissement == "NQ|1|0|1|0|0|0|0|0|adresse de l'entreprise"
+               && etablissement == "NQ|1|0|0|0|0|0|0|adresse de l'entreprise"
                && demande == $"CNI|V|0|NOUVELLE ENTREPRISE BANC|{IdV2Agent}" && journal == "1",
             $"cree comme NéoRIG : {Dit(cree)} ; non-inscrit, entreprise, adresse : {ligneNi} ; etablissement : {etablissement} ; demande : {demande} ; "
             + $"journal : {journal} (avant {avant}, apres {await Ecrit()})");
