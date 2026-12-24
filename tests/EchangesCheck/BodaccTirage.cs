@@ -87,14 +87,32 @@ internal static class BancTirageBodacc
             var horloge = new Bdf.Horloge();
             var configuration = new ConfigurationBuilder().AddInMemoryCollection([new(CatalogueGreffes.CleAuthentification, serveur.ConnectionString), new(EnvoiAnnoncesBodacc.CleGreffes, Greffe),
                                                                                   new(EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, Path.Combine(tmp, "sortie"))]).Build();
-            var envoi = new EnvoiAnnoncesBodacc(new CatalogueGreffes(bases, configuration), bases, new JournalErreurs(bases, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), configuration,
-                                                NullLogger<EnvoiAnnoncesBodacc>.Instance, horloge);
+            EnvoiAnnoncesBodacc Envoi(IConfiguration c) => new(new CatalogueGreffes(bases, c), bases, new JournalErreurs(bases, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), c,
+                                                               NullLogger<EnvoiAnnoncesBodacc>.Instance, horloge);
+            var envoi = Envoi(configuration);
             var (code, sortie) = await B.Lancer(exe, ["--edi", B.PourV2(v2Edi.Connexion), "--greffe", $"{Greffe}={B.PourV2(v2.Connexion)}", "--actifs", Greffe, "--tmp", Directory.CreateDirectory(Path.Combine(tmp, "v2")).FullName,
                 .. AnnoncesBodacc.Familles.SelectMany(f => new[] { "--param", $"{f.CodeEdi}:SchemaValidateur={envoi.Schema(f).Validateur}", "--param", $"{f.CodeEdi}:SchemaLocation={envoi.Schema(f).Localisation}" })]);
             Exiger(code == 0 && sortie.Contains("fichiers=4", StringComparison.Ordinal), $"le code V2 extrait et construit ses quatre fichiers ({B.Resume(sortie)})");
+            // Le partage des schemas coupe (dossier absent), puis a moitie la (le schema sans ceux qu'il inclut) : une erreur par famille, aucune annonce refusee, tout reste du.
+            // Mesure le 23/12/2026 : une coupure de \\ged2 refusait les 150 annonces de chaque famille. Le passage suivant, schemas revenus, est le jumeau accepte.
+            var seuls = Directory.CreateDirectory(Path.Combine(tmp, "schemas-seuls")).FullName;
+            foreach (var f in AnnoncesBodacc.Familles) File.Copy(envoi.Schema(f).Validateur, Path.Combine(seuls, f.Schema));
+            var fiche = (await new CatalogueGreffes(bases, configuration).ListerAsync()).Single(g => g.Code == Greffe);
             foreach (var (h, mn, charge) in new[] { (21, 1, EnvoiAnnoncesBodacc.ChargeExtraire), (21, 6, EnvoiAnnoncesBodacc.ChargeConstruire) })
             {
                 horloge.Utc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(DateTime.Today.AddHours(h).AddMinutes(mn), DateTimeKind.Unspecified), TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time"));
+                const string Ecrits = "SELECT COUNT(*), (SELECT COUNT(*) FROM edi.FichierSortant), (SELECT COUNT(*) FROM soc.ErreurTechnique), (SELECT COUNT(*) FROM soc.ErreurTechnique WHERE Message LIKE '%ne se lit pas%') FROM edi.FluxSortant WHERE Etat <> 6";
+                foreach (var (dossier, quoi) in new[] { (Path.Combine(tmp, "coupe"), "absents"), (seuls, "sans ceux qu'ils incluent") })
+                {
+                    var avant = (await B.Lignes(commune.Connexion, Ecrits))[0];
+                    await Envoi(new ConfigurationBuilder().AddConfiguration(configuration).AddInMemoryCollection([new(EnvoiAnnoncesBodacc.CleSchemas, dossier)]).Build())
+                        .TraiterAsync(new ElementFile(1, EnvoiAnnoncesBodacc.NomTraitement, Greffe, charge, 0), default);
+                    var apres = (await B.Lignes(commune.Connexion, Ecrits))[0];
+                    var du = await envoi.ChargesDuesAsync(fiche, horloge.Utc, default);
+                    Exiger((int)apres[0]! == (int)avant[0]! && (int)apres[1]! == (int)avant[1]! && (int)apres[2]! == (int)avant[2]! + 4 && (int)apres[3]! == (int)avant[3]! + 4 && du.Contains(charge)
+                           && await B.Scalaire(commune.Connexion, "SELECT TOP (1) 1 FROM edi.FluxSortant WHERE Etat = 6 AND Erreur LIKE '%ne se lit pas%'") is null,
+                        $"« {charge} », schemas {quoi} : une erreur par famille, aucune annonce refusee, aucun fichier inscrit, tout reste du");
+                }
                 await envoi.TraiterAsync(new ElementFile(1, EnvoiAnnoncesBodacc.NomTraitement, Greffe, charge, 0), default);
             }
 

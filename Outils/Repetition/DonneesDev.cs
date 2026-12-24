@@ -685,6 +685,7 @@ public static partial class PreparationDonneesDev
         var numeros = $"SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({ids})";
         var actions = $"SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers})";
         var annonces = $"SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}) AND ACTRC_ID_BDCRC IS NOT NULL";
+        var mentions = $"SELECT m.EDIMOF_ID_EDIMOF FROM dbo.EDI_MOF AS m JOIN dbo.DOSSIER_RCS AS s ON s.DSSRC_NUM_GESTION = m.EDIMOF_NUM_GESTION JOIN dbo.DEMANDE AS d ON d.DMND_ID_DSRCS = s.DSSRC_ID_DSRCS WHERE d.DMND_CODE_PROSS IN ('EDI_MOF', 'EDI_ROF') AND d.DMND_ID_DMND IN ({ids})";
         (string Table, string Filtre)[] tables =
         [
             ("DEMANDE", $"DMND_ID_DMND IN ({ids})"), ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"),
@@ -700,6 +701,8 @@ public static partial class PreparationDonneesDev
             ("EVENEMENT_ATTENDU_DETAIL", $"EVATDT_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),
             ("MOTIF_EVENEMENT", $"MTFEV_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),
             ("DEMAT_LIASSE_CFE", $"DMTLCF_ID_DMND IN ({ids})"),
+            // Une mention d'office du tribunal (EDI_MOF, EDI_ROF) : la ligne que le robot de 16 h attend, et l'evenement de procedure qui la demande.
+            ("EDI_MOF", $"EDIMOF_ID_EDIMOF IN ({mentions})"), ("EVENEMENT_PROCEDURE", $"EVNPR_ID_EVNPR IN (SELECT EDIMOF_ID_EVEPRO FROM dbo.EDI_MOF WHERE EDIMOF_ID_EDIMOF IN ({mentions}))"),
             // Les tarifs du greffe en entier : la facture rejouee lit l'article, sa composition et sa correspondance de periode (21-44 devient 26-44).
             .. new[] { "ARTICLE", "ARTICLE_COMPOSITION", "ARTICLE_CORRESP", "ARTICLE_CORRESP_PERIODE", "ARTICLE_TVA", "ARTICLE_GROUPE" }.Select(t => (t, "1 = 1")),
             .. DossierEntier().Where(c => c.Table != "DEMANDE_EDITION").Select(c => (c.Table, c.Filtre.Replace(GrappeCopie.Marque, dossiers, StringComparison.Ordinal))),

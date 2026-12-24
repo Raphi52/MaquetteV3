@@ -15,7 +15,8 @@ internal static partial class BancAutomate
     internal const string SchemaCertificats = """
         ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_DSRCS int, PRCLL_DATE_OUVERTURE datetime,
             PRCLL_NUMERO_SOURCE varchar(40), PRCLL_NUM_PC varchar(20);
-        INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) VALUES ('SPM',0),('NQS',0),('EPM',0),('ASM',1);
+        INSERT INTO ref.TypeAdresse (Code) SELECT v.c FROM (VALUES ('SPM'),('NQS'),('EPM'),('ASM')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = v.c);
+        UPDATE ref.TypeAdresse SET EstAncienEtablissement = 1 WHERE Code = 'ASM';
         
         
         """;

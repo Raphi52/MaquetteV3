@@ -68,9 +68,7 @@ public static class RetoursBodacc
             var erreurs = new List<string>();
             if (!string.IsNullOrWhiteSpace(schema))
             {
-                var schemas = new XmlSchemaSet { XmlResolver = XmlResolver.FileSystemResolver };
-                schemas.Add(null, schema);
-                (reglages.ValidationType, reglages.Schemas) = (ValidationType.Schema, schemas);
+                (reglages.ValidationType, reglages.Schemas) = (ValidationType.Schema, AnnoncesBodacc.ChargerSchema(schema));
                 reglages.ValidationEventHandler += (_, e) => { if (e.Severity == XmlSeverityType.Error) erreurs.Add($"{e.Message} (ligne {e.Exception.LineNumber})"); };
             }
             var doc = new XmlDocument { XmlResolver = null };
@@ -358,7 +356,10 @@ public sealed class ReceptionRetoursBodacc(CatalogueGreffes catalogue, BaseRig c
                     try { contenu = await File.ReadAllBytesAsync(fichier, ct); }
                     catch (IOException) { continue; }   // encore en cours d'écriture : au passage suivant
                     var schema = code == RetoursBodacc.CodeDila ? Configuration[CleSchemaDila] : Configuration[CleSchemaPolynesie] ?? SchemaPolynesieParDefaut;
-                    var erreur = await RetoursBodacc.RecevoirAsync(cn, code, Path.GetFileName(fichier), contenu, fichier, schema, Maintenant(), ct);
+                    string? erreur;
+                    try { erreur = await RetoursBodacc.RecevoirAsync(cn, code, Path.GetFileName(fichier), contenu, fichier, schema, Maintenant(), ct); }
+                    // Sa transaction est annulee et le fichier reste en attente : il n'est pas range parmi les rejetes.
+                    catch (SchemaIllisibleException e) { erreurs.Add($"{code}, fichier {Path.GetFileName(fichier)} : {e.Message}"); break; }
                     if (erreur is not null) erreurs.Add(erreur);
                     var rangement = Path.Combine(Path.GetDirectoryName(fichier)!, erreur is null ? TransportFichiers.DossierTraites : TransportFichiers.DossierRejetes);
                     Directory.CreateDirectory(rangement);

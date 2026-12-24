@@ -493,7 +493,7 @@ INSERT INTO jeu.DirigeantPhysique (Id, Civilite, Patronyme, Prenom) VALUES
 --   - 610, forme D18F, siege SPM a PARIS ('FRA') : pas etranger -> son siege 1800783 (jumeau de 609 et 612) ;
 --   - 611, forme D18A (sans siege etranger), AUCUN siege, un EC 1800785 : le referent est le siege, nul (EtablissementSiege,
 --     DossierRCS.cs:885) -> AUCUNE adresse ; jumeau : 605 (bloc 8, son siege 1800696) ;
---   - 612, forme D18F, siege SPM a PARIS ('FRA') au greffe « 9999 » (ETBLS_CODE_GREFFE) : etranger -> l'EC 1800787.
+--   - 612, forme D18F, siege SPM a PARIS ('FRA') au greffe « 9999 » : etranger -> l'EC 1800787.
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (1800609, 'Morale'), (1800610, 'Morale'), (1800611, 'Morale'), (1800612, 'Morale');
 SET IDENTITY_INSERT rcs.Personne OFF;

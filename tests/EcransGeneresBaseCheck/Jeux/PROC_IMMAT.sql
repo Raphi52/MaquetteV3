@@ -26,7 +26,7 @@ IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD 
 -- L'inscrit PM (cree par Program.cs, section 0) et son capital (a la forme de PROC_XEX.sql).
 -- Les codes que les gestes d'immatriculation et de modification saisissent (rcs.Activite, rcs.Etablissement), dans leur liste.
 INSERT INTO ref.CodeNaf (Code) SELECT v.value FROM STRING_SPLIT('1610A 4673A 4690Z 5320Z 6420Z 6820A 6820B 6831Z 7010Z 7022Z 7911Z 8121Z 8130Z', ' ') AS v WHERE NOT EXISTS (SELECT 1 FROM ref.CodeNaf WHERE Code = v.value);
-INSERT INTO ref.Greffe (Code) SELECT v.value FROM STRING_SPLIT('1704 2601 5952 6901 7301', ' ') AS v WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = v.value);
+INSERT INTO ref.Greffe (Code) SELECT v.value FROM STRING_SPLIT('1303 1704 2601 2602 5952 6901 7301', ' ') AS v WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = v.value);
 INSERT INTO ref.StatutLocal (Code) SELECT v.value FROM STRING_SPLIT('D E G J P R', ' ') AS v WHERE NOT EXISTS (SELECT 1 FROM ref.StatutLocal WHERE Code = v.value);
 -- Les dirigeants (crees par PROC_DBE_INJ.sql), le casier judiciaire.
 IF OBJECT_ID(N'v2.CASIER_JUDICIAIRE') IS NULL
