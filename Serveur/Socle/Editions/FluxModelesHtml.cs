@@ -120,10 +120,10 @@ public static class FluxModelesHtml
         // Les processus les moins demandes (FluxActesRares.cs, lot 13 du plan-9ec7f16d) : meme regle d'entree, sur des editions tirees au sort (tests/EditionsCheck/TirageModeles.cs).
         ["EDIT_MESUR"] = (FluxActesRares.ExpertiseAsync,
         [
-            "3801_EX_AVIS_CC", "3801_EX_AVIS_CI", "3801_EX_AVIS_MISSION", "3801_EX_COURRIER", "3801_EX_DCC", "3801_EX_DCI", "3801_EX_NOTIF_CADU",
-            "3801_EX_NOTIF_MISSIO", "3801_EX_NOTIF_PRORO", "3801_EX_NOTIF_TAXE_E", "3801_EX_NOTIF_TAXE_P", "3801_EX_NOTIF_VA_EXP", "3801_EX_ORDO_CADU",
-            "3801_EX_ORDO_CC", "3801_EX_ORDO_EXT_MIS", "3801_EX_ORDO_JUGE", "3801_EX_ORDO_REMP", "3801_EX_ORDO_TAXE", "3801_EX_ORDO_VA", "3801_EX_REQUISI_TAXE",
-            "3801_EX_RLC_CI", "3801_EX_RLC_DPT_RAPP", "3801_EX_SAISINE", "3801_EX_SAISINE_REMP",
+            "3801_CODE_BARRE_MES", "3801_EX_AVIS_CC", "3801_EX_AVIS_CI", "3801_EX_AVIS_MISSION", "3801_EX_COURRIER", "3801_EX_DCC", "3801_EX_DCI",
+            "3801_EX_NOTIF_CADU", "3801_EX_NOTIF_MISSIO", "3801_EX_NOTIF_PRORO", "3801_EX_NOTIF_TAXE_E", "3801_EX_NOTIF_TAXE_P", "3801_EX_NOTIF_VA_EXP",
+            "3801_EX_ORDO_CADU", "3801_EX_ORDO_CC", "3801_EX_ORDO_EXT_MIS", "3801_EX_ORDO_JUGE", "3801_EX_ORDO_REMP", "3801_EX_ORDO_TAXE", "3801_EX_ORDO_VA",
+            "3801_EX_REQUISI_TAXE", "3801_EX_RLC_CI", "3801_EX_RLC_DPT_RAPP", "3801_EX_SAISINE", "3801_EX_SAISINE_REMP",
         ]),
         ["EDIT_DPTPR"] = (FluxActesRares.DepotDePreventionAsync,
         [
