@@ -22,7 +22,7 @@ internal static partial class AdresseCommandeInfogreffe
 {
     /// <summary>L'adresse decoupee, aux colonnes de rcs.Adresse.</summary>
     internal sealed record Adresse(string Numero, string Complement, string TypeVoie, string NomVoie, string CodePostal, string Localite, string Pays,
-                                   string PreAdresse, string SuiteAdresse, string CodeInsee);
+                                   string PreAdresse, string SuiteAdresse, string CodeInsee, string Cedex = "");
 
     /// <summary>Le referentiel des types de voie. Un mot en designe un par son code (GetTYPE_VOIE) ou, a defaut, par le DEBUT d'un libelle, le premier de l'ordre
     /// alphabetique (GetTypeVoieByLibelleEcran, TYPE_VOIE.cs:99-116 : LIKE 'mot%') ; « le » n'en designe aucun.</summary>
@@ -269,10 +269,10 @@ internal static partial class AdresseCommandeInfogreffe
         {
             ["NumeroVoie"] = Vide(a.Numero), ["ComplementNumero"] = Vide(a.Complement), ["TypeVoie"] = Vide(a.TypeVoie), ["NomVoie"] = Vide(a.NomVoie),
             ["CodePostal"] = Vide(a.CodePostal), ["Localite"] = Vide(a.Localite), ["Pays"] = Vide(a.Pays), ["PreAdresse"] = Vide(a.PreAdresse),
-            ["SuiteAdresse"] = Vide(a.SuiteAdresse),
+            ["SuiteAdresse"] = Vide(a.SuiteAdresse), ["Cedex"] = Vide(a.Cedex),
         };
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) Id FROM rcs.Adresse WHERE EstInconnue = 0 AND TypeSpecial IS NULL AND ValeurSpecial IS NULL AND BoitePostale IS NULL AND Cedex IS NULL
+            SELECT TOP (1) Id FROM rcs.Adresse WHERE EstInconnue = 0 AND TypeSpecial IS NULL AND ValeurSpecial IS NULL AND BoitePostale IS NULL
               AND CodePostal = @CodePostal AND {string.Join(" AND ", valeurs.Keys.Where(c => c != "CodePostal").Select(c => $"ISNULL({c}, '') = ISNULL(@{c}, '')"))} ORDER BY Id
             """, ct, [.. valeurs.Select(v => new SqlParameter("@" + v.Key, SqlDbType.NVarChar, 255) { Value = v.Value ?? DBNull.Value })]))
             if (await r.ReadAsync(ct)) return r.GetInt32(0);

@@ -97,6 +97,8 @@ public sealed class ModuleEchanges : IModuleServeur
         Planifier<DivergencesPortail>(services);
         // Lot 15 : les inscriptions et le PDF de leur liasse pour l'INPI, éteintes par défaut (InpiInscriptions.cs).
         Planifier<EnvoiInscriptionsInpi>(services);
+        // Lot 6 du plan-30d57fd7 : inscriptions en masse et surveillances reçues par fichier, réponse préparée, éteintes par défaut (InscriptionsRecues.cs).
+        Planifier<EchangeInscriptions>(services);
         // Transport eteint : personne ne lit d'accuse, une annonce deposee attend sans etre confirmee (EnvoiAnnoncesBodacc).
         if (ReglagesTransport.Depuis(configuration).Actif) services.AddSingleton<ILecteurResultatsCft, LecteurAccusesTransport>();
     }

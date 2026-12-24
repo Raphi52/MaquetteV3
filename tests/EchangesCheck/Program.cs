@@ -60,6 +60,7 @@ if (args is ["--regent", ..] or ["--regent-refus"]) { await BancDemat.RegentAsyn
 // « --inscriptions [n] » : les inscriptions transmises à l'INPI avec le PDF de leur liasse, n vraies de chaque nature (lot 15, InpiInscriptions.cs).
 if (args is ["--inscriptions", ..]) { await BancDemat.InscriptionsAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
 // « --office » : les mentions, radiations et levées d'office envoyées à l'INPI ; toutes les vraies de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, InpiOffice.cs).
+if (args is ["--inscriptions-recues"]) { await BancDemat.InscriptionsRecuesAsync(racine, Exiger); return Fin(); }
 if (args is ["--office"]) { await BancDemat.OfficeAsync(racine, Exiger); return Fin(); }
 // « --portail » : le portail des divergences lu et répondu, contre une doublure ; toutes les vraies réponses de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, DivergencesPortail.cs).
 if (args is ["--portail"]) { await BancDemat.PortailAsync(racine, Exiger); return Fin(); }
