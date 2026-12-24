@@ -246,8 +246,9 @@ internal static class FusionMaquette
         if (saut.Parent is { } p && p.Name == W + "p")
         {
             var suite = saut.ElementsAfterSelf().ToList();
-            p.AddAfterSelf(new XElement(W + "p", p.Element(W + "pPr") is { } pPr ? new XElement(pPr) : null, suite.Select(e => new XElement(e))));
+            // Deplaces, pas copies : la coupure suivante du meme paragraphe est parmi eux (deux retours dans une adresse, 3801_CONVOC_JC_LRAR, 4447464).
             foreach (var e in suite) e.Remove();
+            p.AddAfterSelf(new XElement(W + "p", p.Element(W + "pPr") is { } pPr ? new XElement(pPr) : null, suite));
         }
         saut.Remove();
     }
