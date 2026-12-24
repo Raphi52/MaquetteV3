@@ -213,7 +213,8 @@ internal static class EditionsV2
     /// d'edition de RIG v2 relit ce flux pour fusionner la maquette. Le XML est en ISO-8859-1, comme son en-tete le declare.
     /// Lot 18 du plan-0b5d53ce (04/12/2026) : extrait de RelancesRsurv.ListeDossiersAsync, qui le faisait seul pour les listes SDCA.
     /// </summary>
-    internal static async Task<string> FluxAsync(GesteEnCours geste, string xml, CancellationToken ct)
+    internal static async Task<string> FluxAsync(GesteEnCours geste, string xml, CancellationToken ct, string reference = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX",
+        System.Text.Encoding? encodage = null)
     {
         var numeroFlux = Guid.NewGuid().ToString().ToUpperInvariant();
         var nomFichier = $"{Guid.NewGuid().ToString().ToUpperInvariant()}.xml";
@@ -222,13 +223,13 @@ internal static class EditionsV2
         {
             using (var zip = new System.IO.Compression.ZipArchive(memoire, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
             using (var flux = zip.CreateEntry(nomFichier).Open())
-                flux.Write(System.Text.Encoding.Latin1.GetBytes(xml));
+                flux.Write((encodage ?? System.Text.Encoding.Latin1).GetBytes(xml));
             archive = memoire.ToArray();
         }
         await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
         {
             ["GDRG_NUM_DOCUMENT"] = numeroFlux, ["GDRG_EXTENSION"] = "xml", ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier,
-            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX",
+            ["GDRG_REFERENCE"] = reference,
             ["GDRG_LOGIN_NT_ARCHIVAGE"] = geste.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
         }, ct);
         return numeroFlux;

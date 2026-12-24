@@ -39,6 +39,11 @@ internal static class FluxDepotDcaV2
     internal static Confidentialite Declaree(string? xml, bool bilan, bool resultat, bool simplifiee)
         => LireConfidentialite(xml) is { Lu: true } flux ? flux : new(false, bilan, resultat, simplifiee);
 
+    // fix-ok: cause mesuree (lot 35, demande 6720088) -- la V3 ne lisait que DMTDCA_TYPE_COMPTE, que RIG v2 laisse vide : un depot consolide passait en comptes sociaux et annulait le depot
+    // social de l'exercice. RIG_DEV depuis juin 2025 : 45 des 47 flux « CONSO » sont des DCACO, 1 seul sur 15 190 sans.
+    /// <summary>Le flux annonce-t-il des comptes consolides (identifiantDepot/typeDeCompte « CONSO », FluxGeneriqueDca.cs:203) ?</summary>
+    internal static bool Consolides(string? xml) => Racine(xml)?.Descendants().FirstOrDefault(e => e.Name.LocalName == "typeDeCompte")?.Value.Trim() == "CONSO";
+
     private static XElement? Racine(string? xml)
     {
         if (string.IsNullOrWhiteSpace(xml)) return null;

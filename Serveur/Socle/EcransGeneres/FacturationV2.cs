@@ -1339,7 +1339,7 @@ internal static class FacturationV2
                 new SqlParameter("@c", idClient), new SqlParameter("@id", tarife));
 
         // La facture (PROC_FACTURE par le moteur : les règles de Facture.Sauve).
-        var (facture, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct, payeurFacture);
+        var (facture, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct, payeurFacture, rangerFlux: false);
         if (facture is null) return (null, null, refus);
 
         // Les réclamations non facturées de la demande et les refus non facturés du dossier (RRAFA_NUMERO_FACTURE), cases cochées ou non
@@ -1348,6 +1348,7 @@ internal static class FacturationV2
             await geste.EcrireAsync("UPDATE v2.RECLAMATION_REFUS_A_FACTURER SET RRAFA_NUMERO_FACTURE = @f WHERE RRAFA_ID_RRAFA = @id", ct,
                 new SqlParameter("@f", facture.Numero), new SqlParameter("@id", ligne));
         await EcrireInterlocuteurAsync(geste, p.Interlocuteur, facture.Numero, idClient, ct);
+        await EcritureFactures.RangerFluxAsync(geste, facture.Numero, ct);
 
         var (reactive, encaissement, montant) = await ClientEtEncaissementAsync(geste, p, d, idClient, facture.Client, facture.Ttc, ct);
         return (new Facturation(facture, ecrits, encaissement, montant, p.Encaissement?.Mode, clientCree,

@@ -223,7 +223,18 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 
     private static string Sans(string s) => s.Replace(" ", "", StringComparison.Ordinal);
 
+    // fix-ok: cause mesuree a l'ecran (lot 35, 24/12/2026, LUMIVERT) -- un « Vérifier » refuse perdait les propositions : la case « Bilan confidentiel » restait vide sur un depot que son
+    // flux declare confidentiel, et l'agent le croyait public.
+    /// <summary>Le geste ; un refus rend aussi les cases que le flux coche (<see cref="GesteEnCours.Proposer"/>) : la confidentialite se voit des le premier « Vérifier ».</summary>
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var issue = await JouerSaisieAsync(geste, ct);
+        if (issue is not IssueGeste.Refus { Propositions.Count: 0 } refus) return issue;
+        string[] cases = [.. new[] { ChampBilanConfidentiel, ChampResultatConfidentiel, ChampSimplifiee, ChampConsolides }.Select(c => GesteEcran.Cle(EtapeExercices, c))];
+        return refus with { Propositions = geste.Calcule.Propositions.Where(p => cases.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value) };
+    }
+
+    private async Task<IssueGeste> JouerSaisieAsync(GesteEnCours geste, CancellationToken ct)
     {
         string S(string etape, string champ) => Saisi(geste, etape, champ);
         ChampEnErreur E(string etape, string champ, string message) => IssueGeste.Champ(etape, champ, message);
@@ -318,7 +329,10 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             while (await r.ReadAsync(ct))
                 exercices.Add(new ExerciceLu(r.GetInt32(0), r.GetDateTime(1).Date, r["Depose"] is true, Entier(r["EXRCC_ID_DLGRC"]), Entier(r["EXRCC_ID_DMND_RECLA"])));
         var cible = exercices.FirstOrDefault(e => !e.Depose && e.Cloture == dateCloture);
-        var reclamee = cible?.IdReclamation is { } idReclamee ? await ReclameeAsync(geste, idReclamee, ct) : null;
+        // fix-ok: cause mesuree au troisieme tirage du lot 35 (demande 6654468) -- reclamee sur l'exercice que le deposant avait declare, puis deposee sur un autre : la V3 la cherchait sur
+        // l'exercice depose et refusait la reponse. RIG v2 garde la demande du flux, quel que soit l'exercice (37 depots depuis juin 2025).
+        var reclamee = (cible?.IdReclamation is { } idReclamee ? await ReclameeAsync(geste, idReclamee, ct) : null)
+                       ?? (flux is not null ? await ReclameeAsync(geste, flux.IdDemande, ct) : null);
         var (ouverte, refusOuverte) = await DemandeOuverteAsync(geste, dossier.Id, flux is null && reclamee is null, ct);
         if (refusOuverte is not null) return IssueGeste.Refuser(E(EtapeDossier, ChampDemande, refusOuverte));
 
@@ -1277,7 +1291,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             var texte = r.IsDBNull(14) ? null : r.GetString(14);
             var declare = FluxDepotDcaV2.Declaree(texte, r.GetBoolean(4), r.GetBoolean(5), r.GetBoolean(6));
             seul = new DematLu(r.GetInt32(0), r.GetInt32(1), r.GetString(2).Trim(), r.GetString(3).Trim() == "INPI", declare.Bilan, declare.Resultat,
-                               declare.Simplifiee, r.GetBoolean(7), r.GetBoolean(8), r.GetBoolean(9), r.GetBoolean(10), r.GetString(11).Trim() == "DCACO",
+                               declare.Simplifiee, r.GetBoolean(7), r.GetBoolean(8), r.GetBoolean(9), r.GetBoolean(10), r.GetString(11).Trim() == "DCACO" || FluxDepotDcaV2.Consolides(texte),
                                Illisible: !string.IsNullOrWhiteSpace(texte) && !declare.Lu) { AutreCloture = cloture is null ? duFlux : null };
             if (cloture is not null) return seul;
         }
