@@ -63,6 +63,10 @@ public sealed record FamilleBodacc(string Nom, string CodeEdi, string Libelle, I
     internal Type Avis(string nom) => Champ(nom).FieldType.GetElementType()!;
 }
 
+/// <summary>Un schema de validation absent ou illisible (partage coupe) : ni l'annonce ni le fichier recu n'y sont pour rien, rien n'est refuse.</summary>
+public sealed class SchemaIllisibleException(string chemin, Exception? cause)
+    : InvalidOperationException($"Le schéma {chemin} ne se lit pas ({(cause is null ? "fichier absent ou partage inaccessible" : cause.Message)}). Rien n'est refusé : nouvel essai au passage suivant.", cause);
+
 /// <summary>Les parametres EDI d'une famille (EDI_SORTANT_PARAMETRE de la V2 : SchemaValidateur, SchemaLocation, VersionSchema).</summary>
 public sealed record SchemaBodacc(string Validateur, string Localisation, string Version);
 
@@ -163,7 +167,10 @@ public static class AnnoncesBodacc
     {
         var erreurs = new List<string>();
         var ids = await IdentifiantsAExtraireAsync(baseGreffe, commune, f, greffe, null, ct);
-        var schemas = ids.Count == 0 ? null : ChargerSchema(schema.Validateur);
+        XmlSchemaSet? schemas = null;
+        try { if (ids.Count > 0 && !string.IsNullOrEmpty(schema.Validateur)) schemas = ChargerSchema(schema.Validateur); }
+        // Un partage coupe n'est pas un refus : rien n'est ecrit sur les annonces, elles repartent au passage suivant.
+        catch (SchemaIllisibleException e) { return new BilanExtraction(greffe, ids.Count, 0, [$"{Classe(f)}.ExtraireRig : {e.Message} {ids.Count} {(f.ParBordereau ? "bordereau(x)" : "annonce(s)")} du greffe {greffe} en attente."]); }
         var extraits = 0;
         foreach (var id in ids)
         {
@@ -230,7 +237,7 @@ public static class AnnoncesBodacc
                 else
                 {
                     flux = Serialiser(document);
-                    var validation = Valider(flux, schemas, schema.Validateur);
+                    var validation = Valider(flux, schemas!);
                     if (validation is not null) erreur = _ => Formater(validation);   // SetErreurExtraction(..., messError) sans argument (:79)
                 }
             }
@@ -478,13 +485,14 @@ public static class AnnoncesBodacc
         return ms.ToArray();
     }
 
-    /// <summary>Les schemas d'une famille, lus du fichier (le schema et ceux qu'il inclut) ; null s'il manque ou ne se lit pas (la V2 rend
-    /// alors chaque document invalide : RigXml.cs:75, ou l'exception de XmlReader.Create attrapee par SaveXml).</summary>
-    private static XmlSchemaSet? ChargerSchema(string chemin)
+    /// <summary>Les schemas d'une famille, lus du fichier (le schema et ceux qu'il inclut). ECART VOULU : quand il manque ou ne se lit pas, la V2 rend
+    /// chaque document invalide (RigXml.cs:75, ou l'exception de XmlReader.Create attrapee par SaveXml) -- une coupure du partage refusait toutes les
+    /// annonces du soir (mesure le 23/12/2026 : 150 sur 150). La V3 leve <see cref="SchemaIllisibleException"/> : une seule erreur, aucune annonce touchee.</summary>
+    internal static XmlSchemaSet ChargerSchema(string chemin)
     {
-        if (string.IsNullOrEmpty(chemin) || !File.Exists(chemin)) return null;
+        if (!File.Exists(chemin)) throw new SchemaIllisibleException(chemin, null);
         try { return Compiler(chemin); }
-        catch (Exception e) when (e is XmlSchemaException or XmlException or IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception e) when (e is XmlSchemaException or XmlException or IOException or UnauthorizedAccessException) { throw new SchemaIllisibleException(chemin, e); }
     }
 
     // Vérifier l'avis brut avant de consommer un numéro. Le sérialiseur ignorerait les balises inconnues.
@@ -495,7 +503,7 @@ public static class AnnoncesBodacc
         return avis =>
         {
             enveloppe.Element(f.Liste)!.ReplaceNodes(avis);
-            return Valider(Encoding.UTF8.GetBytes(enveloppe.ToString()), schemas, schema.Validateur);
+            return Valider(Encoding.UTF8.GetBytes(enveloppe.ToString()), schemas);
         };
     }
 
@@ -504,6 +512,8 @@ public static class AnnoncesBodacc
         // Les schemas DILA s'incluent (DilaGestion_v002.xsd, DilaType_v003.xsd...) : .NET 10 ne resout un xs:include qu'avec un resolveur
         // donne (.NET Framework en avait un par defaut, RigXml.cs:77). Celui des fichiers seulement : aucun acces reseau autre que le partage.
         var schemas = new XmlSchemaSet { XmlResolver = XmlResolver.FileSystemResolver };
+        // Un schema inclus introuvable n'est qu'un avertissement, que .NET tait : la validation manquerait de ses types.
+        schemas.ValidationEventHandler += (_, e) => throw e.Exception;
         schemas.Add(null, chemin);
         schemas.Compile();
         return schemas;
@@ -511,13 +521,11 @@ public static class AnnoncesBodacc
 
     /// <summary>
     /// RigXml.VerifierSchema de la V2 (RigTools\XML\RigXml.cs:69-96) : les erreurs de validation (pas les avertissements), chacune avec sa
-    /// ligne ; null si le document est valide. Un schema introuvable rend le document invalide, comme la V2 (RigXml.cs:75) -- la V2 n'ecrit
-    /// alors aucun message, la V3 dit lequel manque. Le texte de chaque erreur est celui du runtime : .NET Framework en francais dans la
+    /// ligne ; null si le document est valide. Le texte de chaque erreur est celui du runtime : .NET Framework en francais dans la
     /// V2, .NET 10 en anglais ici (l'ecart est nomme dans traitements.md).
     /// </summary>
-    private static string? Valider(byte[] xml, XmlSchemaSet? schemas, string chemin)
+    private static string? Valider(byte[] xml, XmlSchemaSet schemas)
     {
-        if (schemas is null) return $"Le schéma {chemin} est introuvable ou illisible : le flux ne peut pas être validé.";
         var erreurs = new StringBuilder();
         var parametres = new XmlReaderSettings { ValidationType = ValidationType.Schema, Schemas = schemas };
         parametres.ValidationEventHandler += (_, e) =>
@@ -557,6 +565,7 @@ public static class AnnoncesBodacc
         var dateTraitement = maintenant();
         if (string.IsNullOrEmpty(schema.Validateur) || string.IsNullOrEmpty(schema.Localisation))
             throw new InvalidOperationException($"Le schéma validateur (SchemaValidateur) ou la localisation du schéma (SchemaLocation) du {f.Nom} est absent(e).");
+        var schemas = ChargerSchema(schema.Validateur);   // avant d'inscrire le fichier : illisible, il ne reste rien a reprendre
 
         // Le fichier est inscrit d'abord « en erreur de construction », comme FichierSortant.CreateFichierSortant puis Sauve(null) de la V2
         // (FichierSortant.cs:58-64 ; BodaccAEdiSortant.cs:163-165) : son numero fait le numero de transmission et le nom.
@@ -576,7 +585,7 @@ public static class AnnoncesBodacc
         var nomBase = f.NomFichier(dateTraitement, id);
         var nom = nomBase + (f.EstPolynesie ? ".xml" : ".XML.zip");
         var xml = Fichier(document, schema.Localisation);
-        var validation = Valider(xml, ChargerSchema(schema.Validateur), schema.Validateur);
+        var validation = Valider(xml, schemas);
         if (validation is not null || integres.Count == 0)
         {
             // Document invalide : la V2 ne fait pas le zip, l'enregistrement du fichier leve et annule SA transaction (:187-234) -- il ne

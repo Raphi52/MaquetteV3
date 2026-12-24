@@ -127,7 +127,19 @@ internal static class BancBanqueDeFrance
         var select = neuve.SourceV2 + " WHERE " + filtre;
         var noms = Regex.Matches(select[..select.LastIndexOf(" FROM dbo." + table, StringComparison.Ordinal)], @" AS (\w+)(?=, |$)").Select(m => m.Groups[1].Value).Where(colonnes.Contains).Distinct().ToList();
         if (!neuve.EstListe && colonnes.Contains("Id") && !noms.Contains("Id")) select = $"SELECT s.IdV2 AS Id, {string.Join(", ", noms.Select(n => "s." + n))} FROM ({select}) AS s";
-        if (await B.Scalaire(v3, $"SELECT OBJECT_ID('{neuve.Cible}', 'V')") is null) await B.CopierSelection(source, v3, neuve.Cible, select);
+        if (await B.Scalaire(v3, $"SELECT OBJECT_ID('{neuve.Cible}', 'V')") is null)
+        {
+            // Une liste que les migrations ont garnie (civilites, pays) prend les lignes de la copie de dev : les deux mondes lisent les memes.
+            if (neuve.EstListe)
+                await B.Sql(v3, $"""
+                    DECLARE @s nvarchar(max) = N'';
+                    SELECT @s += N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(parent_object_id)) + N' NOCHECK CONSTRAINT ' + QUOTENAME(name) + N';'
+                    FROM sys.foreign_keys WHERE referenced_object_id = OBJECT_ID('{neuve.Cible}');
+                    EXEC (@s);
+                    DELETE FROM {neuve.Cible};
+                    """);
+            await B.CopierSelection(source, v3, neuve.Cible, select);
+        }
         else
         {
             // Une vue (rcs.InscritMoral, rcs.NonInscrit...) ne s'ecrit pas : jeu.* du meme nom repartit la ligne (Communs/LiensDuJeu.cs). L'entreprise d'un dossier copie sans elle est posee vide.

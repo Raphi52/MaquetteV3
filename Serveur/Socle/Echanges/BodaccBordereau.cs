@@ -49,7 +49,9 @@ internal static class BodaccBordereau
         foreach (var groupe in candidats.GroupBy(c => c.Type))
         {
             var f = AnnoncesBodacc.FamillesDe(greffe).Single(f => f.TypesBordereau.Contains(groupe.Key));
-            var verifier = AnnoncesBodacc.ValidateurAvis(f, schema(f), jour);
+            Func<XElement, string?> verifier;
+            try { verifier = AnnoncesBodacc.ValidateurAvis(f, schema(f), jour); }
+            catch (SchemaIllisibleException e) { erreurs.Add($"BODACC {groupe.Key} : {e.Message} {groupe.Count()} annonce(s) en attente de bordereau."); continue; }
             var avis = new List<Avis>();
             foreach (var (id, _) in groupe)
             {

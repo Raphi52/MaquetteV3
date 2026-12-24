@@ -315,6 +315,11 @@ internal static class BancRetoursBodacc
         }
         var (code, sortie) = await m.Temoin("retours-polynesie", "BOPF_RETOUR:SchemaValidateur=" + Schema);
         var service = Reception(m, dossier);
+        // Le schema du retour ne se lit pas (partage coupe) : le fichier attend, il n'est ni inscrit ni range parmi les rejetes ; jumeau : le passage suivant.
+        await Traiter(Reception(m, dossier, (ReceptionRetoursBodacc.CleSchemaPolynesie, Path.Combine(tmp, "coupe", "retour.xsd"))), Greffe, "recevoir");
+        exiger(Directory.GetFiles(Path.Combine(dossier, RetoursBodacc.CodePolynesie)).Length == 2 && await B.Scalaire(m.Commune.Connexion, "SELECT TOP (1) 1 FROM edi.FichierEntrant WHERE CodeEdi = 'BOPF_RETOUR'") is null
+               && await B.Scalaire(m.Commune.Connexion, "SELECT COUNT(*) FROM soc.ErreurTechnique WHERE Message LIKE 'BOPF_RETOUR, fichier%ne se lit pas%'") is 1,
+            "Polynesie : schema du retour illisible, les fichiers restent en attente, une seule erreur");
         await Traiter(service, Greffe, "recevoir");
         await Traiter(service, Papeete, "integrer");
         var ecarts = Ecarts(await B.Lignes(m.V2Pf.Connexion, $"SELECT {Colonnes} FROM dbo.BODACC ORDER BY 1"), await B.Lignes(m.V3Pf.Connexion, $"SELECT {Colonnes} FROM v2.BODACC ORDER BY 1"));
