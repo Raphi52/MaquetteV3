@@ -254,8 +254,14 @@ internal static partial class BancDemat
             DECLARE @rang int = (SELECT ISNULL(IdInscriptionRegistre, 2147483647) FROM rcs.Action WHERE Id = @a);
             -- Un lieu corrigé sur place n'a pas gardé son état d'avant : rien à remonter.
             IF NOT EXISTS (SELECT 1 FROM rcs.Etablissement e LEFT JOIN rcs.Action a ON a.Id = e.IdActionOuverture WHERE e.IdDossier = @d AND (a.Id IS NULL OR a.Id = @a OR ISNULL(a.IdInscriptionRegistre, 2147483647) <= @rang)) RETURN;
-            DELETE x FROM rcs.Activite x JOIN rcs.Etablissement e ON e.Id = x.IdEtablissement JOIN rcs.Action a ON a.Id = e.IdActionOuverture WHERE x.Niveau <> 'Inscrit' AND e.IdDossier = @d AND a.Id <> @a AND ISNULL(a.IdInscriptionRegistre, 2147483647) > @rang;
-            DELETE e FROM rcs.Etablissement e JOIN rcs.Action a ON a.Id = e.IdActionOuverture WHERE e.IdDossier = @d AND a.Id <> @a AND ISNULL(a.IdInscriptionRegistre, 2147483647) > @rang;
+            DECLARE @neufs TABLE (Id int PRIMARY KEY);
+            INSERT INTO @neufs SELECT e.Id FROM rcs.Etablissement e JOIN rcs.Action a ON a.Id = e.IdActionOuverture WHERE e.IdDossier = @d AND a.Id <> @a AND ISNULL(a.IdInscriptionRegistre, 2147483647) > @rang;
+            DELETE FROM rcs.Entourage WHERE IdEtablissement IN (SELECT Id FROM @neufs);
+            DELETE FROM rcs.OrigineFonds WHERE IdEtablissement IN (SELECT Id FROM @neufs);
+            DELETE FROM rcs.NomDomaine WHERE IdEtablissement IN (SELECT Id FROM @neufs);
+            UPDATE rcs.Activite SET IdEtablissement = NULL WHERE Niveau = 'Inscrit' AND IdEtablissement IN (SELECT Id FROM @neufs);
+            DELETE FROM rcs.Activite WHERE IdEtablissement IN (SELECT Id FROM @neufs);
+            DELETE FROM rcs.Etablissement WHERE Id IN (SELECT Id FROM @neufs);
             UPDATE e SET IdActionFermeture = NULL, EstSupprime = 0, DateFinEmploi = NULL, Etat = CASE WHEN e.IdActionOuverture IS NULL THEN NULL ELSE 'O' END,
                 TypeAdresse = CASE WHEN e.TypeAdresse IN ('ASM', 'AEPM', 'AEPP', 'AEC', 'AESM', 'AHRM') THEN REPLACE(STUFF(e.TypeAdresse, 1, 1, ''), 'SM', CASE WHEN e.TypeAdresse = 'ASM' THEN 'SPM' ELSE 'SM' END) ELSE e.TypeAdresse END
             FROM rcs.Etablissement e JOIN rcs.Action a ON a.Id = e.IdActionFermeture WHERE e.IdDossier = @d AND a.Id <> @a AND ISNULL(a.IdInscriptionRegistre, 2147483647) > @rang;

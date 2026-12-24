@@ -91,6 +91,8 @@ public sealed class ModuleEchanges : IModuleServeur
         Planifier<InpiReponses>(services);
         // Lot 15 : les liasses REGENT du greffe, un fichier par organisme le soir, éteintes par défaut (LiassesRegentEnvoi.cs).
         Planifier<LiassesRegentEnvoi>(services);
+        // Lot 15 : mentions, radiations et levées d'office envoyées à l'INPI, éteintes par défaut (InpiOffice.cs).
+        Planifier<InpiOffice>(services);
         // Lot 15 : les inscriptions et le PDF de leur liasse pour l'INPI, éteintes par défaut (InpiInscriptions.cs).
         Planifier<EnvoiInscriptionsInpi>(services);
         // Transport eteint : personne ne lit d'accuse, une annonce deposee attend sans etre confirmee (EnvoiAnnoncesBodacc).
