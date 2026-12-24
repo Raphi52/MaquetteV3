@@ -55,8 +55,18 @@ if (args is ["--actes", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2
 // « --connecteur » : l'API de l'INPI contre une doublure locale (lot 15, InpiConnecteur.cs).
 // « --reponses [n] » : validations, refus et réclamations à l'INPI, n vraies de chaque sorte (lot 15, InpiReponses.cs).
 if (args is ["--reponses", ..]) { await BancDemat.ReponsesAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+// « --regent [n] » : la liasse REGENT émise, n vraies par évènement ; « --regent-refus » : toutes depuis le 01/07/2025 (lot 15, LiassesRegent.cs).
+if (args is ["--regent", ..] or ["--regent-refus"]) { await BancDemat.RegentAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20, args[0] == "--regent-refus"); return Fin(); }
+// « --inscriptions [n] » : les inscriptions transmises à l'INPI avec le PDF de leur liasse, n vraies de chaque nature (lot 15, InpiInscriptions.cs).
+if (args is ["--inscriptions", ..]) { await BancDemat.InscriptionsAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+// « --office » : les mentions, radiations et levées d'office envoyées à l'INPI ; toutes les vraies de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, InpiOffice.cs).
+if (args is ["--office"]) { await BancDemat.OfficeAsync(racine, Exiger); return Fin(); }
+// « --portail » : le portail des divergences lu et répondu, contre une doublure ; toutes les vraies réponses de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, DivergencesPortail.cs).
+if (args is ["--portail"]) { await BancDemat.PortailAsync(racine, Exiger); return Fin(); }
 if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
 if (args is ["--notifications"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true); return Fin(); }
+// « --divergences » : les divergences signalées au portail des bénéficiaires effectifs (lot 15, DivergencesBeneficiaires.cs).
+if (args is ["--divergences", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, divergences: args.Length > 1 ? int.Parse(args[1]) : 40); return Fin(); }
 if (args is ["--mandataires"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true); return Fin(); }
 if (args is ["--inpi-retours"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true); return Fin(); }
 if (args is ["--demat"]) { await BancDemat.JouerAsync(racine, Exiger); return Fin(); }
@@ -67,9 +77,14 @@ if (!synthetique && args.Length == 0)
 {
     await BancDemat.ConnecteurAsync(racine, Exiger);
     await BancDemat.ReponsesAsync(racine, Exiger, 20);
+    await BancDemat.RegentAsync(racine, Exiger, 20, refus: false);
+    await BancDemat.InscriptionsAsync(racine, Exiger, 20);
+    await BancDemat.OfficeAsync(racine, Exiger);
+    await BancDemat.PortailAsync(racine, Exiger);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true);
+    await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, divergences: 40);
 }
 if (synthetique) Console.WriteLine("Sélection synthétique uniquement : Banque de France, migration BODACC et retours LRAR.");
 if (args is ["--bodacc-migration"]) { await BancBodacc.MigrationAsync(racine, sourcesV2, Exiger); return Fin(); }

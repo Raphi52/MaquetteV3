@@ -48,9 +48,11 @@ internal sealed record FluxInpi(string Code, string Statut, string Racine, strin
 /// l'accusé. RIG v2 : Outils\DLL\RigServiceWeb\InpiForma.ApiRest.cs, InpiDas.ApiRest.cs, InpiDca.ApiRest.cs. Aucune adresse ni aucun
 /// identifiant dans le code du dépôt : tout vient de la configuration, et sans greffe actif rien n'est appelé.
 /// </summary>
-internal sealed class InpiApi(HttpClient http, string adresse, string cheminConnexion, string identifiant, string motDePasse, int parPage, int essais, TimeSpan attente)
+internal sealed class InpiApi(HttpClient http, string adresse, string cheminConnexion, string identifiant, string motDePasse, int parPage, int essais, TimeSpan attente,
+    string partenaire = "L'INPI", (string Entete, string Jeton)? fixe = null)
 {
-    private string? jeton;
+    // « fixe » : un partenaire sans connexion, qui lit le jeton dans son propre en-tête (portail des divergences, DivergencesPortail.cs).
+    private string? jeton = fixe?.Jeton;
 
     /// <summary>Toutes les pages : la V2 s'arrête à la première page vide (InpiForma.GetFormalites). Une page déjà vue arrête aussi.</summary>
     public async Task<List<JsonElement>> ListerAsync(FluxInpi flux, string greffe, CancellationToken ct)
@@ -70,6 +72,10 @@ internal sealed class InpiApi(HttpClient http, string adresse, string cheminConn
     public Task<string> TexteAsync(string chemin, CancellationToken ct) => EnvoyerAsync(HttpMethod.Get, chemin, null, async r => await r.Content.ReadAsStringAsync(ct), ct);
 
     public Task<byte[]> OctetsAsync(string chemin, CancellationToken ct) => EnvoyerAsync(HttpMethod.Get, chemin, null, async r => await r.Content.ReadAsByteArrayAsync(ct), ct);
+
+    /// <summary>Un document et le nom que le partenaire lui donne (Content-Disposition).</summary>
+    public Task<(string? Nom, byte[] Octets)> DocumentAsync(string chemin, CancellationToken ct) => EnvoyerAsync(HttpMethod.Get, chemin, null, async r => ((r.Content.Headers.ContentDisposition?.FileNameStar
+        ?? r.Content.Headers.ContentDisposition?.FileName)?.Trim('"'), await r.Content.ReadAsByteArrayAsync(ct)), ct);
 
     /// <summary>L'accusé d'UN dépôt. Un seul envoi : une réponse perdue ne se rejoue pas ici, l'appelant demande d'abord à l'INPI s'il l'a reçu.</summary>
     public async Task AccuserAsync(FluxInpi flux, string chemin, int id, string statut, string cause, CancellationToken ct)
@@ -93,8 +99,8 @@ internal sealed class InpiApi(HttpClient http, string adresse, string cheminConn
     }
 
     /// <summary>Une validation, un refus (PUT) ou une réclamation (POST). Un seul envoi, comme l'accusé.</summary>
-    public Task RepondreAsync(HttpMethod methode, string chemin, string json, CancellationToken ct)
-        => EnvoyerAsync(methode, chemin, json, async r => await r.Content.ReadAsStringAsync(ct), ct, unSeulEnvoi: true);
+    public Task RepondreAsync(HttpMethod methode, string chemin, string json, CancellationToken ct, string type = "application/json")
+        => EnvoyerAsync(methode, chemin, json, async r => await r.Content.ReadAsStringAsync(ct), ct, unSeulEnvoi: true, type);
 
     private async Task<string> JetonAsync(CancellationToken ct)
     {
@@ -105,7 +111,7 @@ internal sealed class InpiApi(HttpClient http, string adresse, string cheminConn
     }
 
     // Une panne passagère (réseau, 429, 5xx) se réessaie en espaçant ; un jeton refusé se redemande une fois ; tout autre refus s'arrête là.
-    private async Task<T> EnvoyerAsync<T>(HttpMethod methode, string chemin, string? corps, Func<HttpResponseMessage, Task<T>> lire, CancellationToken ct, bool unSeulEnvoi = false)
+    private async Task<T> EnvoyerAsync<T>(HttpMethod methode, string chemin, string? corps, Func<HttpResponseMessage, Task<T>> lire, CancellationToken ct, bool unSeulEnvoi = false, string type = "application/json")
     {
         var jetonRenouvele = false;
         for (var essai = 1; ; essai++)
@@ -117,20 +123,21 @@ internal sealed class InpiApi(HttpClient http, string adresse, string cheminConn
             {
                 jeton ??= await JetonAsync(ct);
                 using var demande = new HttpRequestMessage(methode, adresse + chemin);
-                demande.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jeton);
+                if (fixe is { } f) demande.Headers.Add(f.Entete, f.Jeton);
+                else demande.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jeton);
                 demande.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-                if (corps is not null) demande.Content = new StringContent(corps, Encoding.UTF8, "application/json");
+                if (corps is not null) demande.Content = new StringContent(corps, Encoding.UTF8, type);
                 using var r = await http.SendAsync(demande, ct);
                 if (r.IsSuccessStatusCode) return await lire(r);
                 code = r.StatusCode;
-                if (code == HttpStatusCode.Unauthorized && !jetonRenouvele) { (jeton, jetonRenouvele) = (null, true); essai--; continue; }
+                if (code == HttpStatusCode.Unauthorized && !jetonRenouvele && fixe is null) { (jeton, jetonRenouvele) = (null, true); essai--; continue; }
                 reponse = FluxEntrants.Couper(await r.Content.ReadAsStringAsync(ct), 2000);
             }
             catch (Exception e) when (e is HttpRequestException or IOException || e is TaskCanceledException && !ct.IsCancellationRequested) { cause = e; }
             catch (InpiInjoignable e) when (e.Code is null or >= HttpStatusCode.InternalServerError) { (cause, code) = (e, e.Code); }
             var passagere = cause is not null || code == HttpStatusCode.TooManyRequests || code >= HttpStatusCode.InternalServerError;
             if (!passagere || unSeulEnvoi || essai >= essais)
-                throw new InpiInjoignable($"L'INPI ne répond pas à {methode} {chemin.Split('?')[0]} ({(code is { } c ? ((int)c).ToString(CultureInfo.InvariantCulture) : cause?.GetType().Name)}).", code, cause, reponse);
+                throw new InpiInjoignable($"{partenaire} ne répond pas à {methode} {chemin.Split('?')[0]} ({(code is { } c ? ((int)c).ToString(CultureInfo.InvariantCulture) : cause?.GetType().Name)}).", code, cause, reponse);
             await Task.Delay(attente * essai, ct);
         }
     }
@@ -185,14 +192,21 @@ public sealed class RecuperationInpi : ITraitementDeFond, ITachePlanifiee
         api = Connexion(configuration, transport);
     }
 
+    /// <summary>Un partenaire à jeton fixe (DivergencesPortail.cs) : mêmes règles, sans connexion.</summary>
+    internal static InpiApi AJeton(string partenaire, string cleAdresse, string? adresse, string entete, string jeton, TimeSpan attente)
+        => new(Client(null), Adresse(cleAdresse, adresse ?? ""), "", "", "", 0, 3, attente, partenaire, (entete, jeton));
+
+    // Un secret et des données personnelles : jamais en clair, sauf vers ce poste (doublure des essais).
+    private static string Adresse(string cle, string adresse) => Uri.TryCreate(adresse = adresse.Trim().TrimEnd('/'), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.IsLoopback) ? adresse
+        : throw new InvalidOperationException($"{cle} doit être une adresse https.");
+
+    private static HttpClient Client(HttpMessageHandler? transport) => new(transport ?? new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromMinutes(2) };
+
     /// <summary>La connexion à l'INPI, la même pour lire les dépôts et pour y répondre (InpiReponses.cs).</summary>
     internal static InpiApi Connexion(IConfiguration configuration, HttpMessageHandler? transport)
     {
         string Exiger(string cle) => configuration[cle] is { } v && !string.IsNullOrWhiteSpace(v) ? v.Trim() : throw new InvalidOperationException($"{cle} doit être renseigné pour appeler l'INPI.");
-        var adresse = Exiger(CleAdresse).TrimEnd('/');
-        // Un mot de passe et des données personnelles : jamais en clair, sauf vers ce poste (doublure des essais).
-        if (!Uri.TryCreate(adresse, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps && !uri.IsLoopback) throw new InvalidOperationException($"{CleAdresse} doit être une adresse https.");
-        return new InpiApi(new HttpClient(transport ?? new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromMinutes(2) }, adresse, Exiger(CleConnexion),
+        return new InpiApi(Client(transport), Adresse(CleAdresse, Exiger(CleAdresse)), Exiger(CleConnexion),
             Exiger(CleIdentifiant), Exiger(CleMotDePasse), Nombre(configuration, CleParPage, 30), Nombre(configuration, CleEssais, 3), TimeSpan.FromSeconds(Nombre(configuration, CleAttente, 5)));
     }
 

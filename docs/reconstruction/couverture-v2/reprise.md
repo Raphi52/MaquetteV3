@@ -226,6 +226,7 @@ La ligne du greffe prime sur la ligne commune (`NULL`, ou code vide pour LRAR), 
 - `DELAI_VALIDATION_48_H_LRAR_PREMIUM` — `PARAM_VALEUR_INT` obligatoire, zéro accepté.
 - `IGNORER_STATUT_LRAR_PREMIUM` — `PARAM_VALEUR_BOOL` obligatoire, faux accepté.
 - `INPI_SUPDOUBLE_ID_VERSEMENT_ACTES_DEPOSES` — `PARAM_VALEUR_INT` obligatoire, préfixe fonctionnel du versement.
+- `INPI_SUPDOUBLE_ID_VERSEMENT_LIASSES` — `PARAM_VALEUR_INT` facultative, le même préfixe pour les inscriptions (lot 15 du plan-9ec7f16d).
 - `CODE_STATUT_CONSERVE_LA_POSTE_RIG` — `PARAM_VALEUR_STRING` facultative, ligne commune seule.
   Absence, valeur vide et filtre explicite conservent leurs effets distincts. Seuls les codes de statut et `*` sont admis.
 
