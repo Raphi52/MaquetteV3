@@ -145,8 +145,15 @@ internal static partial class Programme
     /// <summary>Les ecarts de mise en page entre le document Word de RIG v2 et celui de la V3 ; les deux PDF dans <paramref name="dossier"/>, pour les regarder cote a cote.</summary>
     private static List<string> EcartsDeMiseEnPage(LecteurWord word, byte[] docV2, byte[] docV3, string dossier, string nom)
     {
-        // Une lecture simple suffit quand tout est egal ; un ecart se confirme par la lecture stable, et se garde en PDF.
-        if (word.Lire(docV2, ".doc", null) is { } a && word.Lire(docV3, ".docx", null) is { } b && a.Ecarts(b).Count == 0) return [];
+        // Word place un cadre (framePr) a des hauteurs differentes d'une ouverture a l'autre, document de RIG v2 compris (3801_01FRAISETAT, 4448317) : egal si, en trois ouvertures, une mise en
+        // page de l'un est aussi une mise en page de l'autre. Un vrai ecart (texte, page, tableau, paragraphe deplace) n'est jamais d'accord.
+        var (vusV2, vusV3) = (new List<MiseEnPage>(), new List<MiseEnPage>());
+        for (var essai = 0; essai < 3; essai++)
+        {
+            if (word.Lire(docV2, ".doc", null) is { } a) vusV2.Add(a);
+            if (word.Lire(docV3, ".docx", null) is { } b) vusV3.Add(b);
+            if (vusV2.Any(x => vusV3.Any(y => x.Ecarts(y).Count == 0))) return [];
+        }
         Directory.CreateDirectory(dossier);
         var (v2, v3) = (word.Lire(docV2, ".doc", Path.Combine(dossier, $"{nom}-v2.pdf")), word.Lire(docV3, ".docx", Path.Combine(dossier, $"{nom}-v3.pdf")));
         return v2 is null || v3 is null ? ["Word ne lit pas l'un des deux documents"] : v2.Ecarts(v3);
