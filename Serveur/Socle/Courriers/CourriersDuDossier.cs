@@ -121,6 +121,9 @@ internal static class CourriersDuDossier
         foreach (var (code, libelle, parametre, avecDestinataire) in lus)
             modeles.Add(new ModeleCourrierLu(code, libelle, parametre, avecDestinataire, code == RoutesCourriers.CodeLibre,
                                              await NonProduitAsync(cn, tx, libelle, parametre, d.Entite, ct)));
+        // Le courrier le plus ecrit depuis un dossier RCS : 438 depuis 2025, contre aucun COURRIER_DIV (lot 24 du plan-9ec7f16d). Le greffe doit avoir son modele (ModelesLotUn).
+        if (d.Entite == RoutesCourriers.EntiteDossierRcs && await ModelesLotUn.ModeleAsync(cn, RoutesCourriers.CodeCourrierVide, ct, tx) is not null)
+            modeles.Insert(0, new ModeleCourrierLu(RoutesCourriers.CodeCourrierVide, "Courrier vide", "", false, false, null));
         modeles.AddRange((await CourriersNeufs.ListerAsync(cn, tx, d.Entite, ct)).Select(n => new ModeleCourrierLu(n.Code, n.Libelle, "", true, false, null, Neuf: true)));
         return [.. modeles];
     }
@@ -198,6 +201,7 @@ internal static class CourriersDuDossier
     internal static async Task<IssueGeste> EcrireAsync(GesteEnCours geste, string codeGreffe, Dossier d, ModeleCourrierLu modele, DemandeCourrier demande,
                                                        CancellationToken ct)
     {
+        if (modele.Code == RoutesCourriers.CodeCourrierVide) return await EcrireVideAsync(geste, d, ct);
         var designation = demande.Destinataire?.Trim() ?? "";
         var lignes = (demande.Adresse ?? "").Replace("\r", "", StringComparison.Ordinal).Split('\n')
                                              .Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
@@ -284,6 +288,26 @@ internal static class CourriersDuDossier
         {
             Editions = [edition],
         };
+    }
+
+    /// <summary>
+    /// LE COURRIER VIDE d'un dossier RCS (processus VB6 COURRIER, lot 24 du plan-9ec7f16d, 24/12/2026) : la demande, son affaire et sa ligne d'edition ECOURRIER_1, a un destinataire sans adresse
+    /// (RIG v2 calcule celle du dossier dans le document) ; le document s'ouvre dans Word (FluxEditionsALaDemande.CourrierVideAsync). Une personne : RIG v2 nomme la demande « MR DUPONT  né ».
+    /// </summary>
+    private static async Task<IssueGeste> EcrireVideAsync(GesteEnCours geste, Dossier d, CancellationToken ct)
+    {
+        var id = int.Parse(d.Id, CultureInfo.InvariantCulture);
+        var nom = d.Nom;
+        await using (var r = await geste.LireAsync("""
+            SELECT p.Civilite, COALESCE(NULLIF(p.NomUsage, ''), p.Patronyme) AS Nom, c.EstSexeFeminin FROM rcs.InscritPhysique AS p LEFT JOIN ref.Civilite AS c ON c.Code = p.Civilite WHERE p.IdDossier = @d
+            """, ct, new SqlParameter("@d", id)))
+            if (await r.ReadAsync(ct)) nom = $"{FormeLigne.Texte(r, "Civilite").Trim()} {FormeLigne.Texte(r, "Nom").Trim()}  {(r["EstSexeFeminin"] is true ? "née" : "né")}".Trim();
+        var destinataire = await EditionsALaDemande.DestinataireAsync(geste, new Dictionary<string, object?> { ["INFDS_FORMAT_NON_STRUCTURE"] = true, ["INFDS_CLIENT"] = true }, ct);
+        var (posee, refus) = await EditionsALaDemande.PoserAsync(geste, new EditionsALaDemande.Demande(RoutesCourriers.ProcessusCourrier, nom.Length > 0 ? nom : d.Numero, Affaire: true, ModeArrivee: "PTT")
+            { Indicatif = EditionsALaDemande.Couper(d.Numero, 14), Dossier = id }, destinataire, [new(RoutesCourriers.CodeCourrierVide, 1, "sceau-et-signature", [])], ct);
+        if (posee is null) return IssueGeste.Refuser(refus!);
+        return await EditionsALaDemande.EcritAsync(geste, $"Courrier vide de {d.Libelle} : demande {posee.Numero}. Son texte s'écrit dans Word.", [posee],
+            [EditionsALaDemande.Trace($"le courrier vide de {d.Libelle}", posee, new { Dossier = d.Numero })], ct);
     }
 
     /// <summary>L'envoi par courriel choisi : les adresses nettoyees (« ; ») et le type de modele de v2.EMAIL_MODEL.</summary>

@@ -50,7 +50,7 @@ internal sealed class ModuleCourriers : IModuleServeur
                        return Refuse(new ResultatGeste(false,
                            $"Le courrier « {demande.Modele} » n'est pas proposé pour {dossier.Libelle} (modèle inconnu, inactif ou d'un autre type d'entité)."));
                    if (modele.NonProduit is { } motif) return Refuse(new ResultatGeste(false, motif));
-                   var fonction = modele.Libre ? RoutesCourriers.FonctionLibre : RoutesCourriers.FonctionType;
+                   var fonction = modele.Libre || modele.Code == RoutesCourriers.CodeCourrierVide ? RoutesCourriers.FonctionLibre : RoutesCourriers.FonctionType;
                    if (await droits.VerifierAsync(http, commune, moi, fonction, ct) is not { Autorise: true })
                        return Results.Json(new { motif = EditionsEtatsV2.NonAutorise(fonction) }, statusCode: StatusCodes.Status403Forbidden);
                    // Le courrier est date du jour du greffe (SED-015 CA05), pas de celui du serveur.

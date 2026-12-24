@@ -41,6 +41,6 @@ controle: SELECT CONCAT(r.RGAUT_TYPE_REGISTRE, r.RGAUT_ETAT_REGISTRE, '|', r.RGA
 ---
 geste: Creer
 valeur: Registre › Registre à éditer = Registre des formalités certifié
-valeur: Étendue › Date de fin = {J-1:saisie}
+valeur: Étendue › Date de fin = 2000-01-01
 resultat: refuse
-erreur: Étendue › Date de fin = Aucune formalité à certifier jusqu'au {J-1} : le registre est déjà certifié jusque-là.
+erreur: Étendue › Date de fin = Aucune formalité à certifier jusqu'au 01/01/2000 : le registre est déjà certifié jusque-là.

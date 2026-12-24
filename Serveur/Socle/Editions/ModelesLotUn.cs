@@ -60,6 +60,7 @@ public static class ModelesLotUn
         ["ACJNREPONS_1_IMP"] = "Réponses du casier judiciaire",
         ["ACJNREJET_1_IMP"] = "Demandes de casier rejetées",
         ["ACSCJN_1_IMP"] = "Agents commerciaux sans casier judiciaire",
+        ["ECOURRIER_1_IMP"] = "Courrier vide",
     };
 
     /// <summary>Un registre a une ligne par formalite, 269 dans celui du 14/10 au 31/12/2020 : la fusion « lot 1 » de RIG v2 (ProcEtapOcc.fusion) les ecrit toutes, celle des modeles RIG .html s'arrete a 100.</summary>
@@ -171,9 +172,9 @@ public static class ModelesLotUn
     /// <summary>La derniere version reprise d'un modele : le .docx, ou le modele HTML ; null s'il n'est pas dans la base.</summary>
     public sealed record Modele(string Code, byte[]? Docx, MoteurModelesHtml.Modele? Html);
 
-    public static async Task<Modele?> ModeleAsync(SqlConnection cn, string code, CancellationToken ct)
+    public static async Task<Modele?> ModeleAsync(SqlConnection cn, string code, CancellationToken ct, SqlTransaction? tx = null)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) Fichier, Contenu FROM edi.ModeleLotUn WHERE Code = @c ORDER BY Version DESC", cn);
+        await using var cmd = new SqlCommand("SELECT TOP (1) Fichier, Contenu FROM edi.ModeleLotUn WHERE Code = @c ORDER BY Version DESC", cn, tx);
         cmd.Parameters.Add("@c", SqlDbType.NVarChar, 40).Value = code;
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
@@ -272,6 +273,8 @@ public static class ModelesLotUn
         var greffe = await MoteurModelesHtml.GreffeAsync(cn, ct);
         var images = await MoteurModelesHtml.ElementsAsync(cn, ct);
         var sceau = await SceauAsync(cn, e, ct) is { } nom && images.TryGetValue(nom, out var s) ? s : null;
+        // Le sceau dans une valeur (ECOURRIER_1 : l'agent le choisit), et non dans le modele.
+        foreach (var u in flux.SelectNodes("//ULT[@VALEUR='(Sceau)']")!.OfType<XmlElement>()) u.SetAttribute("VALEUR", sceau is null || modele.Docx is not null ? "" : "%%SCEAU_LOT_UN%%");
         if (modele.Docx is { } docx) return (FusionDocx.Fusionner(docx, Donnees(flux, greffe, e, sceau, date)), ".docx");
         var m = modele.Html!;
         // Les balises propres au lot 1 : l'observation de l'edition ; le logo du greffe, que l'en-tete va chercher dans son dossier (« ../../../logo/Logo.png »).

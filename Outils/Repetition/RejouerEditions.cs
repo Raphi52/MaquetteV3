@@ -60,6 +60,8 @@ internal static partial class RejouerFormalite
     private static Dictionary<string, (string Ecran, string Droit, Table[] Tables)> Editions => new()
     {
         ["REGR"] = ("PROC_REGR", "REGR", TablesRegistre), ["BODCP"] = ("PROC_BODCP", "BODCP", TablesEdition), ["LBODCP"] = ("PROC_BODCP", "BODCP", TablesEdition), ["TRCJNRET"] = ("PROC_TRCJNRET", "TRCJNRET", TablesEdition),
+        // Le courrier vide passe par la route des courriers d'un dossier, pas par un ecran genere.
+        ["COURRIER"] = ("", "COURRIER", TablesEdition),
     };
 
     /// <summary>Rend 0 sans ecart, 4 avec, 1 si la V3 refuse, 2 pour une demande ou un jeu inutilisable.</summary>
@@ -99,6 +101,20 @@ internal static partial class RejouerFormalite
             http.DefaultRequestHeaders.Add("X-RigV3-Compte", T(agent, "n"));
             var modeles = (await LireAsync(v2, "SELECT LGEDT_CODE_MODELE_DOC AS m FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d ORDER BY LGEDT_NUM_ORDRE", ("@d", id))).Select(x => T(x, "m")).ToList();
             sortie.WriteLine($"{code} {id} du {d["DMND_DATE_CREATION"]:dd/MM/yyyy HH:mm}, « {T(d, "DMND_NOM")} », {string.Join(" ", modeles)}");
+            if (code == "COURRIER")
+            {
+                var ecrit = await http.PostAsJsonAsync(RigV3.Contrats.Socle.RoutesCourriers.EcrirePour(J("greffe")),
+                    new RigV3.Contrats.Socle.DemandeCourrier(RigV3.Contrats.Socle.RoutesCourriers.EntiteDossierRcs, T(d, "DMND_ID_DSRCS"), RigV3.Contrats.Socle.RoutesCourriers.CodeCourrierVide, null, null), json);
+                var lu = await ecrit.Content.ReadAsStringAsync();
+                if (!ecrit.IsSuccessStatusCode || JsonSerializer.Deserialize<ResultatGeste>(lu, json) is not { Fait: true } fait) { sortie.WriteLine($"  REFUSE par la V3 ({(int)ecrit.StatusCode}) : {Regex.Unescape(lu)}"); refusees++; pire = Math.Max(pire, 1); continue; }
+                sortie.WriteLine("  " + fait.Message);
+                var posee = (await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND = @i", ("@i", int.Parse(fait.Ids[0], CultureInfo.InvariantCulture)))).Single();
+                var (b, t) = await ComparerGuichetAsync(v2, v3, d, posee, e.Tables, sortie);
+                sortie.WriteLine($"  {b} ligne(s) identique(s) sur {t}");
+                (identiques, comparees) = (identiques + b, comparees + t);
+                if (b == t) sansEcart++; else pire = Math.Max(pire, 4);
+                continue;
+            }
             var geste = code switch
             {
                 "REGR" => await GesteRegistreAsync(v2, v3, d, modeles, sortie),

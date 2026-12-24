@@ -31,6 +31,7 @@ internal static partial class FluxEditionsRcs
             "PDAS_1_IMP" => await DepotsActesAsync(flux, cn, p, ct),
             "ABODCP_1_IMP" => await CertificatParutionAsync(flux, cn, p, ct),
             "EFORMA1_1_IMP" => await LettreDEnvoiAsync(flux, cn, e, ct),
+            "ECOURRIER_1_IMP" => await CourrierVideAsync(flux, cn, e, ct),
             "LBODCP_1_IMP" => await ListeParutionsAsync(flux, cn, p, ct),
             "ACJNREPONS_1_IMP" or "ACJNREJET_1_IMP" or "ACSCJN_1_IMP" => await RetourCasierAsync(flux, cn, e.Maquette, p, ct),
             _ => false,
@@ -295,6 +296,43 @@ internal static partial class FluxEditionsRcs
         EtapePiedGreffe(flux, g);
         return true;
     }
+
+    // ------------------------------------------------------------------------------------------------------------- LE COURRIER VIDE (COURRIER)
+
+    /// <summary>ECOURRIER_1 : le courrier d'un dossier RCS dont l'agent ecrit le corps dans Word. RIG v2 propose de decocher la ville et la date, le greffier, la formule et le sceau (toutes cochees au
+    /// depart, RCOURRIE) ; la V3 les met toutes, l'agent retire dans Word celle qu'il ne veut pas. L'adresse est celle du dossier (RCHDS1, §PHRASE).</summary>
+    private static async Task<bool> CourrierVideAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, CancellationToken ct)
+    {
+        var q = await FluxModelesHtml.LigneAsync(cn, """
+            SELECT d.DMND_ID_DSRCS AS IdDossier, k.Prenom, k.Nom, k.Abrege, x.INFDS_REFERENCES_CLIENT FROM v2.DEMANDE AS d LEFT JOIN soc.Compte AS k ON k.IdV2 = d.DMND_ID_UTLST
+            LEFT JOIN v2.INFO_DESTINATAIRE AS x ON x.INFDS_ID_INFDS = @x WHERE d.DMND_ID_DMND = @d
+            """, ct, ("@d", e.IdDemande), ("@x", e.IdDestinataire ?? 0));
+        if (q is null || await DossierAsync(cn, q["IdDossier"] as int?, ct) is not { } dossier) return false;
+        string V(string c) => FluxModelesHtml.Texte(q[c]).Trim();
+        var g = await GreffeAsync(cn, ct);
+        var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, """
+            SELECT TOP (1) i.Civilite AS Code, c.LibelleDeveloppe AS Civilite, i.Prenoms, i.Patronyme, i.NomUsage, i.Prenom FROM rcs.InscritPhysique AS i LEFT JOIN ref.Civilite AS c ON c.Code = i.Civilite WHERE i.IdDossier = @d
+            """, ct, ("@d", dossier.Id)) : null;
+        string P(string c) => FluxModelesHtml.Texte(pp?[c]).Trim();
+        var siren = SirenFormate(dossier.Siren);
+        var references = flux.Etape("références", false);
+        references.Operation("références client").Ult("références client", V("INFDS_REFERENCES_CLIENT")).Ult("'non indiquées'", V("INFDS_REFERENCES_CLIENT").Length == 0 ? "non indiquées" : "");
+        references.Operation("références dossier").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? "RCS " + g.Ville : "").Ult("N° de gestion", dossier.NumeroGestion)
+            .Ult("PM dénomination d'usage", dossier.Denomination).Ult("PP civilité", Capitale(P("Civilite"))).Ult("PP prénoms", P("Prenoms")).Ult("PP patronyme", P("Patronyme"));
+        var interlocuteur = await GreffeEditions.ReglageAsync(cn, "INITIALES_POUR_INTERLOCUTEUR", ct) == "1" ? V("Abrege")
+            : (V("Prenom").Length > 0 ? PremieresMajuscules(V("Prenom")) + " " : "") + V("Nom").ToUpper(FluxModelesHtml.Fr);
+        references.Operation("interlocuteur").Ult("'Votre interlocuteur :'", "Interlocuteur :").Ult("interlocuteur", interlocuteur);
+        var nom = dossier.Pp ? Phrase(P("Code"), P("NomUsage"), P("Prenom")) : dossier.Denomination;
+        var adresse = await AdresseEtiquetteAsync(cn, dossier.Id, "ETBLS_SUPPRIME = 0 AND ETBLS_TYPE_ADRESSE IN ('EPP', 'SPM', 'HRP', 'HRM', 'APA')", false, ct);
+        var politesse = await ScalaireTexteAsync(cn, "SELECT TOP (1) PolitesseSimple FROM ref.Civilite WHERE Code = @c", ct, ("@c", dossier.Pp && P("Code").Length > 0 ? P("Code") : "PM"));
+        flux.Etape("Courrier vide", false).Operation("Courrier vide").Ult("adresse destinataire", nom + "|" + adresse).Ult("Ville, le date", "(VilleMin), le (Date)")
+            .Ult("Le Greffier du Tribunal...", "Le Greffier du Tribunal de Commerce (De NomMin)").Ult("Politesse simplifiée", politesse).Ult("Sceau", "(Sceau)");
+        flux.Etape("Adresse du greffe en cours", false).Operation("Adresse greffe").Ult("adresse greffe", Regex.Replace(g.AdresseGreffe, @"\|{2,}", "|"));
+        return true;
+    }
+
+    private static async Task<string> ScalaireTexteAsync(SqlConnection cn, string sql, CancellationToken ct, params (string Nom, object? Valeur)[] p)
+        => FluxModelesHtml.Texte((await FluxModelesHtml.LigneAsync(cn, sql, ct, p))?.Values.FirstOrDefault()).Trim();
 
     // ------------------------------------------------------------------------------------------------------------- LE RETOUR DU CASIER JUDICIAIRE (TRCJNRET)
 

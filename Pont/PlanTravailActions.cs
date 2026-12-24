@@ -408,7 +408,7 @@ public sealed partial class SessionPlanTravail
                                         SaisieCourrier? saisie = null)
     {
         var cle = $"courrier-{++CourriersEcrits}";
-        var extension = modele.Neuf ? "doc" : "pdf";
+        var extension = modele.Neuf || modele.Code == RoutesCourriers.CodeCourrierVide ? "doc" : "pdf";
         CourrierRedige = AccesGed.NouveauSelonNature("courrier", Jour(DateTime.Today)) with
         {
             Libelle = $"{modele.Libelle} - {reel.Affaire.Numero}", Origine = CourriersDivers.Origine, Extension = extension.ToUpperInvariant(), Pages = 0, Cle = cle,

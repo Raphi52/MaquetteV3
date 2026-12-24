@@ -30,6 +30,8 @@ internal static partial class Programme
         // Ses lignes et son modele sont ceux du registre certifie, compare ci-dessus ; la demande REGR reste « partiel ».
         new(@"D20259\D2025900060\6476241_PDAS_1_IMP", "PDAS_1_IMP", 10),
         new(@"D20281\D2028101082\6502293_ABODCP_1_IMP", "ABODCP_1_IMP"), new(@"D20286\D2028600454\6506673_ABODCP_1_IMP", "ABODCP_1_IMP", 1), new(@"D20286\D2028600454\6506672_EFORMA1_1_IMP", "EFORMA1_1_IMP", DuModele: "d'Amitel dev"),
+        // Les courriers vides : l'agent en ecrit le corps dans Word ; dans les deux derniers, il avait decoche la ville, le greffier et la formule (choix de l'agent, que RIG v2 ne garde pas ailleurs).
+        new(@"D20288\D2028800327\6509869_ECOURRIER_1_IMP", "ECOURRIER_1_IMP"), new(@"D10116\D1011600427\2372225_ECOURRIER_1_IMP", "ECOURRIER_1_IMP"), new(@"D19024\D1902400091\6512458_ECOURRIER_1_IMP", "ECOURRIER_1_IMP"),
         new(@"D20282\D2028201181\6504432_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP"), new(@"D20286\D2028601374\6507718_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP"), new(@"D20288\D2028800717\6510400_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP"),
         new(@"D26201\D2620100155\8687478_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP", 15), new(@"D26201\D2620100058\8687450_ACSCJN_1_IMP", "ACSCJN_1_IMP", 1),
     ];
@@ -140,6 +142,12 @@ internal static partial class Programme
             (actions, annonce) = (lu.GetInt32(0).ToString(CultureInfo.InvariantCulture), lu.GetInt32(1));
             parametres = $"BODACC=\"{annonce}\"";
         }
+        else if (r.Modele == "ECOURRIER_1_IMP")
+        {
+            // Le courrier d'un dossier, sans formalite : une action de ce dossier sert a amener ses donnees.
+            actions = $"SELECT TOP (1) ACTRC_ID_ACTRC FROM dbo.ACTION_RCS JOIN dbo.DOSSIER_RCS ON DSSRC_ID_DSRCS = ACTRC_ID_DSRCS WHERE DSSRC_NUM_GESTION = '{ValeursMot(mot, "N° de gestion")[0]}' ORDER BY ACTRC_ID_ACTRC DESC";
+            parametres = "";
+        }
         else
         {
             var numeros = ValeursMot(mot, r.Modele == "ACSCJN_1_IMP" ? "Identifiant AC" : "num chrono");
@@ -232,12 +240,29 @@ internal static partial class Programme
                                                 + "INSERT INTO v2.LIGNE_EDITION (LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_NOMBRE, LGEDT_NUM_ORDRE) VALUES (1, 1, 'EFORMA1_1_IMP', 1, 1), (2, 1, 'ABODCP_1_IMP', 1, 2)", cn))
                 await cmd.ExecuteNonQueryAsync();
         }
+        if (r.Modele == "ECOURRIER_1_IMP")
+        {
+            idDemande = 1;
+            await using var cmd = new SqlCommand("INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_CODE_PROSS, DMND_ID_UTLST, DMND_ID_CTGR, DMND_ID_DSRCS) SELECT 1, @n, 'COURRIER', "
+                                                 + "(SELECT TOP (1) IdV2 FROM soc.Compte WHERE Prenom + ' ' + Nom = @i), 880, (SELECT TOP (1) Id FROM rcs.Dossier)", cn);
+            cmd.Parameters.AddWithValue("@n", numeroDemande);
+            cmd.Parameters.AddWithValue("@i", ValeursMot(mot, "interlocuteur").FirstOrDefault() ?? "");
+            await cmd.ExecuteNonQueryAsync();
+        }
         await Jouer($"INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_PARAMETRE_GENERATION) VALUES (1, N'<PARAMETRES {parametres} />')");
         await Jouer("CREATE SCHEMA edi");
         await Jouer("CREATE TABLE edi.ModeleLotUn (Id int IDENTITY, Code nvarchar(40), Version int, Fichier nvarchar(260), Contenu varbinary(max), Empreinte binary(32), ReprisLe datetime2 DEFAULT SYSDATETIME(), Origine nvarchar(260) NULL)");
 
         var e = new ModelesLotUn.Edition(1, idDemande, r.Modele, r.Modele, "", "", null, "", null);
         if (await ModelesLotUn.FluxAsync(cn, e, date, default) is not { } flux) { Exiger(false, $"{titre} : la V3 extrait ses données"); return; }
+        // Les lignes du courrier vide que l'agent avait decochees : absentes des donnees de RIG v2.
+        if (r.Modele == "ECOURRIER_1_IMP")
+            foreach (var u in flux.SelectNodes("//ULT")!.Cast<System.Xml.XmlElement>().Where(u => u.GetAttribute("LIBELLE") is "Ville, le date" or "Le Greffier du Tribunal..." or "Politesse simplifiée" or "Sceau"
+                         && ValeursMot(mot, u.GetAttribute("LIBELLE")).Length == 0).ToList())
+            {
+                Console.WriteLine($"INFO  : {titre} : « {u.GetAttribute("LIBELLE")} » decoche par l'agent dans RIG v2");
+                u.ParentNode!.RemoveChild(u);
+            }
         var (evolutions, detail) = ReprendreEvolutions(flux, mot);
         if (evolutions > 0) Console.WriteLine($"INFO  : {titre} : {evolutions} valeur(s) changée(s) dans RIG_DEV depuis l'impression ({detail})");
         else if (detail.Length > 0) Console.WriteLine($"INFO  : {titre}{detail}");
@@ -268,7 +293,7 @@ internal static partial class Programme
         Exiger(ecart.Length == 0, $"{titre} : document de la V3 = document de RIG v2 mot à mot ({mots} mots){(ecart.Length == 0 ? "" : " -- " + ecart[..Math.Min(900, ecart.Length)])}");
         // La contre-epreuve : une donnee changee se voit.
         var faux = (System.Xml.XmlDocument)flux.CloneNode(true);
-        var champ = faux.SelectNodes("//ULT")!.Cast<System.Xml.XmlElement>().Last(u => u.GetAttribute("LIBELLE") is "N° de gestion en cours" or "Date de parution" or "N° de demande" or "num chrono" or "Identifiant AC");
+        var champ = faux.SelectNodes("//ULT")!.Cast<System.Xml.XmlElement>().Last(u => u.GetAttribute("LIBELLE") is "N° de gestion en cours" or "Date de parution" or "N° de demande" or "num chrono" or "Identifiant AC" or "N° de gestion");
         champ.SetAttribute("VALEUR", "99Z99");
         Exiger((await Comparer(faux, false)).Ecart.Contains("99Z99", StringComparison.Ordinal), $"{titre} : contre-épreuve, le champ [{champ.GetAttribute("LIBELLE")}] changé se voit");
     }
