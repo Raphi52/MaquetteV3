@@ -9,3 +9,64 @@ valeur: Destinataires retirés = H_ROM; H_MEZ
 resultat: fait
 contient: ; 7 éditions dans la file des éditions ; 4 retirées (H_MEZ, H_ROM).
 controle: SELECT STRING_AGG(RTRIM(CONVERT(varchar(3), e.DMNED_NUM_ORDRE_GROUPE) + ' ' + ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, 'interne') + ' ' + ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '')), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_NUM_ORDRE_GROUPE) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000144' WHERE d.DMND_CODE_PROSS = 'ORDOSIGN') => 1 PART_F 8C576FCA-45D5-46CB-B80A-D5E90E846F02 ; 2 INST_PREFB20 ZH ; 3 INST_PREFB20 ZH ; 4 INST_PREFB20 ZH ; 5 interne ; 8 INST_HB20 H_LAPORTE ; 9 INST_HB20 H_LAPORTE
+---
+# LA DATE DE CHAQUE ORDONNANCE (lot 36 du plan-9ec7f16d, 24/12/2026 ; donnees : Jeux/Apres/PROC_ORDOSIGN.sql). RIG v2 : la cellule DATE_DJ
+# de la ligne, pre-remplie de la date prevue et modifiable (OPE_LISTE_ORDONNANCES.cs:1000-1002, :1671-1674). Avant le lot 36, la V3 datait
+# toute decision du jour. Refus : une date a venir ; la ligne en rouge. Jumeau accepte : le bloc des deux dates, plus bas.
+geste: Agir Signer la sélection
+ids: 2000171
+valeur: Date de décision › 2000171 = {J+1}
+resultat: refuse
+contient: la date du jour
+---
+# Refus : avant la saisine du greffe (il y a 20 jours). Meme jumeau.
+geste: Agir Signer la sélection
+ids: 2000171
+valeur: Date de décision › 2000171 = {J-21}
+resultat: refuse
+contient: La date de la décision judiciaire doit être comprise entre la date de saisine du greffe
+---
+# Refus : une date illisible. Meme jumeau.
+geste: Agir Signer la sélection
+ids: 2000171
+valeur: Date de décision › 2000171 = 31/02/2026
+resultat: refuse
+contient: Attention format de date incorrect
+---
+# Refus : une IP europeenne, que RIG v2 ne laisse pas cocher. Jumeau accepte : le bloc suivant (2000173, sans date prevue : le jour).
+geste: Agir Signer la sélection
+ids: 2000172
+resultat: refuse
+contient: IP européenne
+---
+geste: Agir Signer la sélection
+ids: 2000173
+resultat: fait
+controle: SELECT CONVERT(varchar(10), DATEDIFF(day, DCJDC_DATE, GETDATE())) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000173 => 0
+---
+# Deux ordonnances, deux dates, un seul geste : 2000170 garde sa date prevue (il y a 3 jours, rien de saisi), 2000171 prend celle que l'agent
+# saisit (il y a 5 jours). La decision et la minute (AAQQQ de CETTE date, :3324-3327) la suivent, l'expertise de 2000171 aussi ; l'evenement
+# de procedure reste au jour de la signature (:2540). La lettre au liquidateur et sa piece vont a son coffre-fort (ouvert avant la decision),
+# sans impression ; celles du controleur, dont le coffre a ouvert APRES la date de la decision, restent au papier (DecisionJudiciaire.ADeposerCoffre,
+# DecisionJudiciaire.cs:1840-1876). La demande porte le lien « 2V » de son evenement (DemandeEdition.cs), les editions de l'evenement le
+# numero de la procedure (:1536-1545). La facture reeditee ne se modifie pas (:1296-1298) et ne va jamais au coffre-fort.
+geste: Agir Signer la sélection
+ids: 2000170, 2000171
+valeur: Date de décision › 2000171 = {J-5}
+resultat: fait
+contient: {J-5}
+controle: SELECT STRING_AGG(CONVERT(varchar(10), DATEDIFF(day, DCJDC_DATE, GETDATE())) + ' ' + CASE WHEN LEFT(DCJDC_NUM_REPERTOIRE, 5) = RIGHT(CONVERT(varchar(4), YEAR(DCJDC_DATE)), 2) + RIGHT('00' + CONVERT(varchar(3), DATEPART(dayofyear, DCJDC_DATE)), 3) AND LEFT(DCJDC_NUM_REPERTOIRE, 5) <> RIGHT(CONVERT(varchar(4), YEAR(GETDATE())), 2) + RIGHT('00' + CONVERT(varchar(3), DATEPART(dayofyear, GETDATE())), 3) THEN 'minute de sa date' ELSE 'autre minute' END, ' ; ') WITHIN GROUP (ORDER BY DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN (2000170, 2000171) => 3 minute de sa date ; 5 minute de sa date
+controle: SELECT STRING_AGG(EVNPR_CODE_EVE_PRO + ' ' + CONVERT(varchar(10), DATEDIFF(day, EVNPR_DATE, GETDATE())), ' ; ') WITHIN GROUP (ORDER BY EVNPR_CODE_EVE_PRO) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN IN (2000170, 2000171) OR EVNPR_ID_PRCLL = 2000602 => OSEM36 0 ; OSEMX36 0 ; OSEVE20 0
+controle: SELECT CONVERT(varchar(10), DATEDIFF(day, MSINS_DATE_OUVERTURE, GETDATE())) FROM v2.MESURE WHERE MSINS_ID_DCJDC = 2000171 => 5
+controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT + ' -> ' + ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, 'interne') + ' imp ' + CONVERT(varchar(1), e.DMNED_IMPRESSION) + ' coffre ' + CONVERT(varchar(1), e.DMNED_ENVOI_AU_COFFRE) + ' ' + ISNULL(e.DMNED_CODE_CFECP, '-'), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_NUM_ORDRE_GROUPE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = e.DMNED_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000170' => Lettre au liquidateur du banc 36 -> LIQ imp 0 coffre 1 ORDONNANCE_OP_TC ; Ordonnance du Président Hors PC numérisée -> LIQ imp 0 coffre 1 ORDONNANCE_OP_TC ; Facture -> LIQ imp 1 coffre 0 - ; Lettre au controleur du banc 36 -> CTRL imp 1 coffre 0 - ; Ordonnance du Président Hors PC numérisée -> CTRL imp 1 coffre 0 - ; Avis de la procedure du banc 36 -> LIQ imp 1 coffre 0 -
+controle: SELECT STRING_AGG(ISNULL(e.DMNED_LES_NUMEROS, '-'), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_NUM_ORDRE_GROUPE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = e.DMNED_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000170' => 2026OS20170 2026OS0602 ; 2026OS20170 ; 2026OS20170 ; 2026OS20170 2026OS0602 ; 2026OS20170 ; 2026OS0602
+controle: SELECT STRING_AGG(v.EVNPR_CODE_EVE_PRO, ' ; ') WITHIN GROUP (ORDER BY v.EVNPR_CODE_EVE_PRO) FROM v2.DOSSIER_DEMANDE AS l JOIN v2.EVENEMENT_PROCEDURE AS v ON CONVERT(varchar(20), v.EVNPR_ID_EVNPR) = l.DSSDM_VALEUR_SEQUENCEUR JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = l.DSSDM_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR IN ('2000170', '2000171') WHERE l.DSSDM_CODE_SEQUENCEUR = '2V' => OSEM36 ; OSEVE20
+controle: SELECT STRING_AGG(CONVERT(varchar(1), e.DMNED_READ_ONLY) + ' coffre ' + CONVERT(varchar(1), e.DMNED_ENVOI_AU_COFFRE), ' ; ') FROM v2.DEMANDE_EDITION AS e JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = e.DMNED_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000170' WHERE e.DMNED_LIBELLE_DOCUMENT = 'Facture' => 1 coffre 0
+---
+# L'exemplaire du greffe d'une ordonnance numerisee qui induit un depot RCS (OPE_LISTE_ORDONNANCES.cs:2896-2901) : « Document interne », de type
+# INTERNE (RIG_DEV, 06/2025 a 03/2026 : les 182). Le depot induit arrive a la date de la decision (la date prevue, il y a 3 jours).
+geste: Agir Signer la sélection
+ids: 2000174
+resultat: fait
+controle: SELECT STRING_AGG(ISNULL(e.DMNED_DESIGNATION_DESTINATAIRE, '-') + ' ' + ISNULL(e.DMNED_TYPE_DESTINATAIRE, '-'), ' ; ') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND e.DMNED_VALEUR_ID_SOURCE = '2000174' => Document interne INTERNE
+controle: SELECT CONVERT(varchar(10), DATEDIFF(day, a.DateArrivee, GETDATE())) FROM rcs.Action AS a WHERE a.IdInstance = 2000174 => 3
