@@ -178,7 +178,8 @@ internal static class BancBanqueDeFrance
             var source = Source();
             string[] Arguments(string faire) => ["--edi", B.PourV2(m.V2Edi.Connexion), "--greffe", $"{G1}={B.PourV2(m.V2G1.Connexion)}", "--greffe", $"{G2}={B.PourV2(m.V2G2.Connexion)}",
                 "--actifs", $"{G1},{G2}", "--idf", AvisRcsBanqueDeFrance.IdfCftParDefaut, "--tmp", tmp, "--faire", faire];
-            await PoserAsync(m, source);
+            var aCorriger = await PoserAsync(m, source);
+            await AvisRcsAsync(m, racine, sourcesV2, Arguments("rcs"), tmp, aCorriger, Exiger);
             await JudiciairesAsync(m, exe, Arguments("jud"), tmp, source, Exiger);
             await MentionsAsync(m, exe, Arguments("mof"), Exiger);
             await CorrectifsAsync(m, exe, Arguments("correctifs"), Exiger);
@@ -186,7 +187,8 @@ internal static class BancBanqueDeFrance
         finally { try { Directory.Delete(tmp, true); } catch (IOException) { } }
     }
 
-    private static async Task PoserAsync(Mondes m, string source)
+    /// <summary>Pose les lignes ; rend les avis RCS qui servent aux correctifs (les autres ne servent qu'a <see cref="AvisRcsAsync"/>).</summary>
+    private static async Task<string> PoserAsync(Mondes m, string source)
     {
         // Les avis judiciaires et les mentions a jouer, puis tout ce qu'ils designent.
         static async Task<string> IdsDe(string cn, string sql) => string.Join(",", (await B.Lignes(cn, sql)).Select(l => l[0]).Append(0));
@@ -194,11 +196,12 @@ internal static class BancBanqueDeFrance
         var bdf = await Ids($"SELECT TOP ({Tirage}) EDIBDF_ID_EDIBDF FROM EDI_BDF WHERE EDIBDF_DATE_EFFET_JGT <= GETDATE() AND EXISTS (SELECT 1 FROM PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = EDIBDF_NUM_PC) ORDER BY {AuSort("EDIBDF_ID_EDIBDF")}");
         var mof = await Ids($"SELECT TOP (120) EDIMOF_ID_EDIMOF FROM EDI_MOF ORDER BY {AuSort("EDIMOF_ID_EDIMOF")}");
         var rcs = await Ids($"SELECT TOP (60) DBDRC_ID_DBDRC FROM EDI_BDF_RCS WHERE DBDRC_AVIS LIKE '10%' AND CHARINDEX(CHAR(13) + CHAR(10) + '27', DBDRC_AVIS) > 127 AND EXISTS (SELECT 1 FROM DOSSIER_RCS WHERE DSSRC_NUM_GESTION = DBDRC_NUM_GESTION) ORDER BY {AuSort("DBDRC_ID_DBDRC")}");
+        var aEnvoyer = rcs + "," + await Ids($"SELECT TOP ({Tirage}) DBDRC_ID_DBDRC FROM EDI_BDF_RCS WHERE DBDRC_AVIS IS NOT NULL AND EXISTS (SELECT 1 FROM DOSSIER_RCS WHERE DSSRC_NUM_GESTION = DBDRC_NUM_GESTION) ORDER BY {AuSort("DBDRC_ID_DBDRC")}");
         var pcs = await Ids($"SELECT PRCLL_ID_PRCLL FROM PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC IN (SELECT EDIBDF_NUM_PC FROM EDI_BDF WHERE EDIBDF_ID_EDIBDF IN ({bdf}))");
         var dossiers = await Ids($"""
             SELECT DSSRC_ID_DSRCS FROM DOSSIER_RCS WHERE DSSRC_ID_DSRCS IN (SELECT PRCLL_ID_DSRCS FROM PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL IN ({pcs}))
               OR DSSRC_NUM_GESTION IN (SELECT EDIMOF_NUM_GESTION FROM EDI_MOF WHERE EDIMOF_ID_EDIMOF IN ({mof}))
-              OR DSSRC_NUM_GESTION IN (SELECT DBDRC_NUM_GESTION FROM EDI_BDF_RCS WHERE DBDRC_ID_DBDRC IN ({rcs}))
+              OR DSSRC_NUM_GESTION IN (SELECT DBDRC_NUM_GESTION FROM EDI_BDF_RCS WHERE DBDRC_ID_DBDRC IN ({aEnvoyer}))
             """);
         var nonInscrits = await Ids($"SELECT DISTINCT PRCLL_ID_NINSC FROM PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL IN ({pcs}) AND PRCLL_ID_NINSC IS NOT NULL");
         var inscrits = $"INSPP_ID_DSRCS IN ({dossiers})";
@@ -211,7 +214,7 @@ internal static class BancBanqueDeFrance
         var (v2, v3) = (m.V2G1.Connexion, m.V3G1.Connexion);
         foreach (var (table, filtre) in new[]
         {
-            ("EDI_BDF", $"EDIBDF_ID_EDIBDF IN ({bdf})"), ("EDI_MOF", $"EDIMOF_ID_EDIMOF IN ({mof})"), ("EDI_BDF_RCS", $"DBDRC_ID_DBDRC IN ({rcs})"),
+            ("EDI_BDF", $"EDIBDF_ID_EDIBDF IN ({bdf})"), ("EDI_MOF", $"EDIMOF_ID_EDIMOF IN ({mof})"), ("EDI_BDF_RCS", $"DBDRC_ID_DBDRC IN ({aEnvoyer})"),
             ("PROCEDURE_COLLECTIVE", $"PRCLL_ID_PRCLL IN ({pcs})"), ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", inscrits),
             ("NON_INSCRIT", $"NINSC_ID_NINSC IN ({nonInscrits})"), ("ETABLISSEMENT", etablissements), ("PAYS", "1 = 1"), ("TYPE_VOIE", "1 = 1"), ("COMMUNE", "1 = 1"), ("CIVILITE", "1 = 1"),
             ("CODE_EVE_PRO", "1 = 1"), ("CODE_EVENEMENT_RCS", "1 = 1"), ("ACTION_RCS", $"ACTRC_ID_ACTRC IN ({actions})"), ("INSCRIPTION_RCS", $"INSRC_ID_INSRC IN ({inscriptions})"),
@@ -238,7 +241,8 @@ internal static class BancBanqueDeFrance
             await B.CopierStructure(source, "dbo." + t, m.V2G2.Connexion, "dbo." + t);
             if (ModeleNeuf.DeV2(t) is null) await B.CopierStructure(source, "dbo." + t, m.V3G2.Connexion, "v2." + t);
         }
-        Console.WriteLine($"    lignes : {bdf.Count(c => c == ',')} avis judiciaires, {mof.Count(c => c == ',')} mentions d'office, {rcs.Count(c => c == ',')} avis RCS a corriger");
+        Console.WriteLine($"    lignes : {bdf.Count(c => c == ',')} avis judiciaires, {mof.Count(c => c == ',')} mentions d'office, {aEnvoyer.Split(',').Distinct().Count() - 1} avis RCS, dont {rcs.Count(c => c == ',')} a corriger");
+        return rcs;
     }
 
     /// <summary>Les lignes des vrais envois : dans une base source a elles, puis copiees comme les autres. Une colonne obligatoire non donnee recoit la valeur neutre de son type.</summary>
@@ -265,6 +269,40 @@ internal static class BancBanqueDeFrance
             await B.CopierLignes(reels.Connexion, "dbo." + table, v2, "dbo." + table, "1 = 1");
             await AdressesAsync(reels.Connexion, v3, "1 = 1");
         }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------ les avis RCS
+
+    /// <summary>De vrais avis RCS tires au sort : Program.cs compare des avis ecrits pour le banc, ici ce sont ceux du greffe. Seuls restent ensuite ceux des correctifs.</summary>
+    private static async Task AvisRcsAsync(Mondes m, string racine, string sourcesV2, string[] arguments, string tmp, string aGarder, Action<bool, string> exiger)
+    {
+        var exe = await TemoinAsync(racine, sourcesV2, "OracleV2", exiger);
+        if (exe == "") return;
+        (string, string)[] mondes = [(m.V2G1.Connexion, "dbo"), (m.V3G1.Connexion, "v2")];
+        // La copie de dev n'a que quelques avis RCS : avec RIGV3_BODACC_REFERENCE=RIG_DEV (lecture seule), trois cents de plus, tires au sort dans la base entiere, et leurs dossiers.
+        if (Environment.GetEnvironmentVariable("RIGV3_BODACC_REFERENCE") == "RIG_DEV")
+        {
+            const string dev = @"Server=SQL-DEV\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly";
+            async Task<string> Ids(string cn, string sql) => string.Join(",", (await B.Lignes(cn, sql)).Select(l => l[0]).Append(0));
+            var tires = await Ids(dev, $"SELECT TOP ({Tirage}) DBDRC_ID_DBDRC FROM EDI_BDF_RCS WHERE DBDRC_ID_DBDRC NOT IN ({await Ids(m.V2G1.Connexion, "SELECT DBDRC_ID_DBDRC FROM EDI_BDF_RCS")}) ORDER BY {AuSort("DBDRC_ID_DBDRC")}");
+            await CopierAsync(dev, m.V2G1.Connexion, m.V3G1.Connexion, "EDI_BDF_RCS", $"DBDRC_ID_DBDRC IN ({tires})");
+            await CopierAsync(dev, m.V2G1.Connexion, m.V3G1.Connexion, "DOSSIER_RCS", $"DSSRC_NUM_GESTION IN (SELECT DBDRC_NUM_GESTION FROM EDI_BDF_RCS WHERE DBDRC_ID_DBDRC IN ({tires})) AND DSSRC_ID_DSRCS NOT IN ({await Ids(m.V2G1.Connexion, "SELECT DSSRC_ID_DSRCS FROM DOSSIER_RCS")})");
+        }
+        foreach (var (cn, s) in mondes) await B.Sql(cn, $"UPDATE {s}.EDI_BDF_RCS SET DBDRC_ETAT = '2', DBDRC_ID_TRANSMISSION = NULL, DBDRC_DATE_ENVOI = NULL");
+        var total = Convert.ToInt32(await B.Scalaire(m.V2G1.Connexion, "SELECT COUNT(*) FROM EDI_BDF_RCS"), CultureInfo.InvariantCulture);
+        var (code, sortie) = await B.Lancer(exe, arguments.TakeWhile(a => a != "--faire"));
+        exiger(code == 0, $"avis RCS : le code V2 extrait et construit ({B.Resume(sortie)})");
+        var envoi = new EnvoiAvisRcsBanqueDeFrance(m.Catalogue, m.Base, m.Journal, new ReglagesSupervision(), m.Config((EnvoiAvisRcsBanqueDeFrance.CleGreffes, $"{G1},{G2}"), (EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, Path.Combine(tmp, "sortie-rcs"))),
+            NullLogger<EnvoiAvisRcsBanqueDeFrance>.Instance);
+        foreach (var charge in new[] { EnvoiAvisRcsBanqueDeFrance.ChargeExtraire, EnvoiAvisRcsBanqueDeFrance.ChargeConstruire })
+            await envoi.TraiterAsync(new ElementFile(1, EnvoiAvisRcsBanqueDeFrance.NomTraitement, G1, charge, 0), default);
+        // La V2 ne demande aucun ordre a sa requete : dans les vrais fichiers du greffe, 15 602 avis sur 26 932 seulement suivent leur numero (EDI_GREFFE_2025). La V3 les range par numero.
+        await ComparerAsync(m, "BDF_RCS", $"avis RCS : {total} VRAIS avis tires au sort, a l'ordre des avis pres", "", exiger, sansOrdre: true);
+        const string Etats = "SELECT DBDRC_ID_DBDRC, DBDRC_ETAT, DBDRC_ID_TRANSMISSION, CASE WHEN DBDRC_DATE_ENVOI IS NULL THEN 0 ELSE 1 END FROM {0}.EDI_BDF_RCS ORDER BY 1";
+        var (a, b) = (await B.Lignes(m.V2G1.Connexion, string.Format(CultureInfo.InvariantCulture, Etats, "dbo")), await B.Lignes(m.V3G1.Connexion, string.Format(CultureInfo.InvariantCulture, Etats, "v2")));
+        var differents = a.Zip(b).Count(p => !p.First.SequenceEqual(p.Second));
+        exiger(a.Count == b.Count && differents == 0 && a.Count(l => (string)l[1]! == "3") >= 20, $"avis RCS : {a.Count} avis dans le meme etat des deux cotes ({a.Count(l => (string)l[1]! == "3")} envoyes, {a.Count(l => (string)l[1]! != "3")} retenus faute de SIREN definitif), {differents} differents");
+        foreach (var (cn, s) in mondes) await B.Sql(cn, $"DELETE FROM {s}.EDI_BDF_RCS WHERE DBDRC_ID_DBDRC NOT IN ({aGarder})");
     }
 
     // ------------------------------------------------------------------------------------------------------------------ les avis judiciaires
@@ -323,7 +361,7 @@ internal static class BancBanqueDeFrance
     }
 
     /// <summary>Fichiers et flux d'un EDI, des deux mondes : octets, noms, etats, references. Un ecart dit ou, jamais quoi.</summary>
-    private static async Task ComparerAsync(Mondes m, string edi, string quoi, string note, Action<bool, string> exiger)
+    private static async Task ComparerAsync(Mondes m, string edi, string quoi, string note, Action<bool, string> exiger, bool sansOrdre = false)
     {
         var v2 = await B.Lignes(m.V2Edi.Connexion, $"SELECT 'fichier', FICSOR_ID_FICSOR, FICSOR_ETAT, FICSOR_NOM_FICHIER, FICSOR_FICHIER_TYPE, FICSOR_IDF_CFT, FICSOR_ERREUR, FICSOR_FICHIER FROM FICHIER_SORTANT WHERE FICSOR_CODE_EDI = '{edi}' ORDER BY 2");
         var v3 = await B.Lignes(m.Commune.Connexion, $"SELECT 'fichier', Id, Etat, Nom, Type, IdfCft, Erreur, Contenu FROM edi.FichierSortant WHERE CodeEdi = '{edi}' ORDER BY 2");
@@ -337,7 +375,20 @@ internal static class BancBanqueDeFrance
                 for (var i = 0; i < x.Length; i++)
                 {
                     static string T(object? v) => v switch { null => "", byte[] o => FluxSortants.Ansi.GetString(o), _ => Convert.ToString(v, CultureInfo.InvariantCulture)! };
-                    if (T(x[i]) != T(y[i])) ecarts.Add($"{x[0]} {x[1]}, colonne {i}, caractere {T(x[i]).Zip(T(y[i])).TakeWhile(p => p.First == p.Second).Count() + 1} sur {T(x[i]).Length} / {T(y[i]).Length}");
+                    if (sansOrdre && x[i] is byte[] && y[i] is byte[] && (string)x[0]! == "fichier")
+                    {
+                        // Chaque avis est entier dans les deux fichiers ; ce qui reste, une fois tous les avis otes, est l'entete et le pied.
+                        var (cadre2, cadre3, entiers) = (T(x[i]), T(y[i]), true);
+                        foreach (var avis in f2.Where(f => f[4] is not null).Select(f => T(f[7])).OrderByDescending(a => a.Length))
+                        {
+                            var (k2, k3) = (cadre2.IndexOf(avis, StringComparison.Ordinal), cadre3.IndexOf(avis, StringComparison.Ordinal));
+                            if (k2 < 0 || k3 < 0) { entiers = false; break; }
+                            (cadre2, cadre3) = (cadre2.Remove(k2, avis.Length), cadre3.Remove(k3, avis.Length));
+                        }
+                        static string SansVides(string t) => Regex.Replace(t, "(\r\n)+", "\r\n");
+                        if (!entiers || SansVides(cadre2) != SansVides(cadre3) || cadre2.Length > 3000) ecarts.Add($"{x[0]} {x[1]} : un avis manque, ou l'entete ou le pied differe");
+                    }
+                    else if (T(x[i]) != T(y[i])) ecarts.Add($"{x[0]} {x[1]}, colonne {i}, caractere {T(x[i]).Zip(T(y[i])).TakeWhile(p => p.First == p.Second).Count() + 1} sur {T(x[i]).Length} / {T(y[i]).Length}");
                 }
         }
         exiger(v2.Count > 0 && f2.Count > 0 && ecarts.Count == 0,
