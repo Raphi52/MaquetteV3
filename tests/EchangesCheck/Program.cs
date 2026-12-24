@@ -360,11 +360,13 @@ Exiger(sansDossier is InvalidOperationException e1 && e1.Message.Contains(EnvoiA
     "reglages : actif sans dossier de sortie = refus au demarrage ; jumeaux : sans reglage, aucun greffe n'est actif (rien ne part) ; « * » les active tous");
 
 // Aucun appel reseau dans l'echange : la V3 ecrit en base et dans un dossier, la V2 temoin n'envoie rien (CFT : etape suivante).
+// Une seule porte vers l'exterieur, demandee par le lot 15 du plan-9ec7f16d : l'API de l'INPI (InpiConnecteur.cs), fermee par defaut. Sa section (ConnecteurAsync) exige zero appel
+// sans reglage. Tout autre fichier qui en ouvrirait une rougit ici.
 var reseau = new Regex(@"\b(HttpClient|WebRequest|WebClient|SmtpClient|TcpClient|Socket|FtpWebRequest|Process\.Start)\b");
 var fautifs = Directory.GetFiles(Path.Combine(racine, "Serveur", "Socle", "Echanges"), "*.cs")
     .Concat(Directory.GetFiles(dossierTemoin, "*.cs")).Append(sourceV2)
-    .Where(f => reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
-Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
+    .Where(f => Path.GetFileName(f) != "InpiConnecteur.cs" && reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
+Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges hors du connecteur de l'INPI, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
 
 if (!synthetique) await BancDemat.JouerAsync(racine, Exiger);   // lot 8 du plan-e9308773 : depots dematerialises (Demat.cs)
 

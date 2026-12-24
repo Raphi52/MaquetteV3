@@ -7,6 +7,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using RigV3.Bancs;
 using RigV3.Base;
+using RigV3.Serveur;
 using RigV3.Serveur.Socle.Echanges;
 
 // Nos réponses de fond à l'INPI (lot 15 du plan-9ec7f16d, Serveur/Socle/Echanges/InpiReponses.cs) : validations, refus et réclamations des formalités, des comptes et des actes.
@@ -138,6 +139,12 @@ internal static partial class BancDemat
         exiger((await PreparerReponsesAsync(greffe, commune)).Count == 0 && await N(cn, "v2.DEMAT_MAJFO WHERE MAJFO_EMETTEUR = 'INPI_DAS_FIN'") == 1, "occultation d'adresse validée (« B ») : sans numéro de dépôt, comme RIG v2");
         await Jouer(cn, "DELETE FROM v2.DEMAT_MAJFO; UPDATE v2.DEMAT_DAS SET DMTDAS_NUMERO_NATIONAL_INPI = 'A1'");
         exiger((await PreparerReponsesAsync(greffe, commune)).Single().Contains("numéro de dépôt"), "jumeau : un acte « A » validé sans dépôt est dit");
+
+        // Les deux interrupteurs. Le premier seul prépare sans rien envoyer ; le second exige l'adresse et le compte de l'INPI.
+        InpiReponses Ouvrir(params (string Cle, string Valeur)[] r) => new(null!, new BaseRig(edi), null!, new(), new ConfigurationBuilder().AddInMemoryCollection(r.ToDictionary(x => x.Cle, x => (string?)x.Valeur)).Build());
+        static bool Refuse(Action a) { try { a(); return false; } catch (InvalidOperationException) { return true; } }
+        exiger(!Ouvrir().EstActif(Greffe) && !Ouvrir((InpiReponses.CleEnvoyer, "oui")).EstActif(Greffe) && Ouvrir((InpiReponses.CleGreffes, Greffe)).EstActif(Greffe)
+            && Refuse(() => Ouvrir((InpiReponses.CleGreffes, Greffe), (InpiReponses.CleEnvoyer, "oui"))), "réponses : éteintes par défaut ; préparer ne demande aucune adresse, envoyer sans adresse est refusé au démarrage");
 
         // L'ENVOI, contre la doublure locale.
         using var inpi = new DoublureInpi();

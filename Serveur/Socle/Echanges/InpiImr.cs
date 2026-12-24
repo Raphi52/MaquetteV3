@@ -806,8 +806,19 @@ public static class DepotsInpi
     internal static string? Valider(byte[] xml, string schema)
     {
         if (string.IsNullOrEmpty(schema) || !File.Exists(schema)) return $"Le schéma {schema} est introuvable : le document ne peut pas être validé.";
+        return Valider(xml, Schemas(schema));
+    }
+
+    /// <summary>Un schema et ceux qu'il inclut, prets a controler plusieurs documents.</summary>
+    internal static XmlSchemaSet Schemas(string schema)
+    {
         var schemas = new XmlSchemaSet { XmlResolver = XmlResolver.FileSystemResolver };
         schemas.Add(null, schema);
+        return schemas;
+    }
+
+    internal static string? Valider(byte[] xml, XmlSchemaSet schemas)
+    {
         var erreurs = new StringBuilder();
         var parametres = new XmlReaderSettings { ValidationType = ValidationType.Schema, Schemas = schemas };
         parametres.ValidationEventHandler += (_, e) =>
@@ -833,7 +844,7 @@ public static class DepotsInpi
     }
 
     /// <summary>GetExteliaFichierSequence (ExteliaFichier.cs:121-123) : le meme nom, avec une sequence, un type et une extension.</summary>
-    private static string Sequence(string nom, int sequence, string type, string extension)
+    internal static string Sequence(string nom, int sequence, string type, string extension)
     {
         var m = System.Text.RegularExpressions.Regex.Match(nom, @"^C(\d{4})A(\d{4})L?(\d{6})?D(\d{8})H(\d{6})L?(\d*)?T?([a-zA-Z]{5})?S?(\d{3})?P?([a-zA-Z0-9]{3,4})?\.(.*)");
         if (!m.Success) throw new InvalidOperationException($"Le nom Extelia {nom} ne se décode pas.");
