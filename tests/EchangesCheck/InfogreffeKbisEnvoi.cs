@@ -138,13 +138,15 @@ internal static partial class BancInfogreffe
         foreach (var d in dossiers)
             await Sql(bg, "INSERT INTO v2.KBIS_XML (KBIS_XML, KBIS_ID_DSRCS, KBIS_IS_LAST, KBIS_DATE_GENERATION, KBIS_DATE_TRANSMISSION, KBIS_IS_VALID, KBIS_HORS_REGISTRE) VALUES (@x, @d, 1, '20261221 10:00', '20261221 20:03', 1, 0);", ("@d", d),
                 ("@x", ComposeurKbisXml.TexteDeBase(ComposeurKbisXml.Composer((await DossierKbis.LireAsync(bg, d, default))!, listes, Greffe, new ReglagesKbis()))));
-        // Le 22/12 : dix demandes validees. Quatre dossiers changent, un cinquieme n'a plus de numero de gestion (le schema le refuse), cinq sont inchanges ; une demande non validee ne compte pas.
+        // Le 22/12 : dix demandes validees. Quatre dossiers changent, un cinquieme n'a plus de numero de gestion (le schema le refuse), cinq sont inchanges ; une demande non validee ou
+        // une commande de documents ne refait pas le Kbis de son dossier, meme change.
         var (changes, casse) = (dossiers.Take(4).ToList(), dossiers[4]);
         await Sql(bg, $"""
             UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_DATE_VALIDATION = '20260101';
             INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_ETAT_DEMANDE, DMND_DATE_VALIDATION) SELECT 700000 + d.Id, d.Id, 'V', '20261222 15:00' FROM rcs.Dossier AS d WHERE d.Id IN ({string.Join(',', dossiers.Take(10))});
             INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_ETAT_DEMANDE, DMND_DATE_VALIDATION) VALUES (1, {dossiers[10]}, 'Q', '20261222 15:00');
-            UPDATE rcs.Dossier SET DateImmatriculation = '20200102' WHERE Id IN ({string.Join(',', changes)});
+            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_ETAT_DEMANDE, DMND_DATE_VALIDATION, DMND_CODE_PROSS) VALUES (2, {dossiers[11]}, 'V', '20261222 15:00', 'CMD_WEB');
+            UPDATE rcs.Dossier SET DateImmatriculation = '20200102' WHERE Id IN ({string.Join(',', changes.Append(dossiers[10]).Append(dossiers[11]))});
             UPDATE rcs.Dossier SET NumeroGestion = '' WHERE Id = {casse};
             UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_TOP_CENTRA_INFOG = 1, PRCLL_DATE_CENTRA_INFOG = '20261221', PRCLL_DATE_MAJ = '20261220';
             UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_TOP_CENTRA_INFOG = 0 WHERE PRCLL_ID_NINSC = {nonInscrits[0]};
@@ -157,6 +159,9 @@ internal static partial class BancInfogreffe
             UPDATE edi.FichierSortant SET IdFichierAccuse = NULL, IdFichierCompteRendu = NULL; DELETE FROM edi.FichierEntrant; DELETE FROM edi.FichierSortant; DELETE FROM soc.ErreurTechnique;
             """);
         await InscrireGreffeAsync(cn, connexionCommune, jetable.Nom);
+        // Au jour J, les numeros continuent ceux de RIG v2 : c'est a eux qu'Infogreffe reconnait un envoi.
+        const int dernierFluxV2 = 181853856;
+        await FluxSortants.ReprendreNumerotationAsync(cn, 13405779, default, dernierFluxV2);
         var horloge = new HorlogeDuBanc(new DateTime(2026, 12, 22, 20, 10, 0));
         var fiche = (await new CatalogueGreffes(new BaseRig(connexionCommune), new ConfigurationBuilder().Build()).ListerAsync()).Single(f => f.Code == Greffe);
         async Task<string> Dues(EchangesInfogreffe s) => string.Join(", ", await s.ChargesDuesAsync(fiche, horloge.GetUtcNow().UtcDateTime, default));
@@ -182,7 +187,7 @@ internal static partial class BancInfogreffe
         var gardes = nouveaux.Where(n => n[1] is true).ToList();
         Exiger(nouveaux.Count == 5 && gardes.Select(n => (int)n[0]!).Order().SequenceEqual(changes.Order()) && gardes.All(n => n[3] is DateTime && (int)n[4]! == 700000 + (int)n[0]!)
             && await Scalaire(bg, "SELECT COUNT(*) FROM v2.KBIS_XML WHERE KBIS_IS_LAST = 1") is 12 && await Scalaire(bg, "SELECT COUNT(DISTINCT KBIS_ID_DSRCS) FROM v2.KBIS_XML WHERE KBIS_IS_LAST = 1") is 12,
-            $"Kbis gardés en base : {gardes.Count} nouveaux pour 4 dossiers changés, avec leur demande et leur date de transmission ; 5 inchangés n'en créent pas ; un seul dernier Kbis par dossier");
+            $"Kbis gardés en base : {gardes.Count} nouveaux pour 4 dossiers changés, avec leur demande et leur date de transmission ; 5 inchangés, 1 demande non validée et 1 commande de documents n'en créent pas ; un seul dernier Kbis par dossier");
         var refuse = nouveaux.FirstOrDefault(n => n[1] is false);
         Exiger(refuse is not null && (int)refuse[0]! == casse && (string?)refuse[2] == "B" && refuse[3] is null && await Scalaire(cn, "SELECT COUNT(*) FROM soc.ErreurTechnique") is 1,
             "Kbis refusé par le schéma d'Infogreffe : gardé, marqué bloquant, dit au journal, jamais transmis");
@@ -190,6 +195,9 @@ internal static partial class BancInfogreffe
         dues = await Dues(service);
         Exiger(contenus.Count == 2 && contenus[0].Count == 5 && contenus[1].Count == 3 && contenus.All(e => e.Count(n => n.Contains("TXMLTCS001PCDGF.xml")) == 1) && dues == "",
             $"envoi : {contenus.Count} zips déposés ({string.Join(" et ", contenus.Select(c => c.Count))} pièces) : 4 Kbis et 2 non-inscrits, chacun avec sa demande de centralisation ; plus rien n'est dû");
+
+        var numeros = await Entiers(cn, "SELECT Id FROM edi.FluxSortant ORDER BY Id");
+        Exiger(numeros.SequenceEqual(Enumerable.Range(dernierFluxV2 + 1, 6)) && await Scalaire(cn, "SELECT MIN(Id) FROM edi.FichierSortant") is 13405780, $"numéros d'envoi : ils suivent ceux de RIG v2 ({numeros.FirstOrDefault()} après {dernierFluxV2})");
 
         var marques = string.Join(" ", (await Lignes(bg, "SELECT CONVERT(int, PRCLL_TOP_CENTRA_INFOG), CONVERT(varchar(5), PRCLL_DATE_CENTRA_INFOG, 103) FROM v2.PROCEDURE_COLLECTIVE ORDER BY PRCLL_ID_NINSC DESC")).Select(l => $"{l[0]}:{l[1]}"));
         horloge.Aller(new DateTime(2026, 12, 23, 20, 10, 0));
@@ -212,6 +220,38 @@ internal static partial class BancInfogreffe
         Exiger(envoyes.Count == 4 && reponses == "B A - -" && Directory.GetFiles(depose, "*TARFICPCDGF*").Length == 1 && Directory.GetFiles(retours).Length == 0 && dues == "",
             $"réponse de la doublure : chaque Kbis porte la sienne ({reponses} : bloquant, avertissement, acceptés), le fichier est accusé une fois, plus rien n'est dû");
         foreach (var e in await Lignes(cn, "SELECT Message FROM soc.ErreurTechnique")) Console.WriteLine($"INFO  : journal : {Convert.ToString(e[0], C)!.Split('\n')[0].Trim()}");
+    }
+
+    /// <summary>
+    /// « --infogreffe base » : les memes requetes dans une vraie base V3 (la base de dev, RIGV3_KBIS_BASE = sa chaine), sur sa structure reelle : vues du registre, tables encore en V2. Lecture seule,
+    /// la numerotation est jouee puis annulee. Les dossiers copies a moitie par le jeu de dev peuvent etre refuses par le schema : seul un plantage est un echec.
+    /// </summary>
+    private static async Task BaseV3Async(string schemas)
+    {
+        await using var bg = new SqlConnection(Environment.GetEnvironmentVariable("RIGV3_KBIS_BASE") ?? throw new InvalidOperationException("RIGV3_KBIS_BASE est vide."));
+        await bg.OpenAsync();
+        var (listes, schema) = (await ListesKbis.LireAsync(bg, default), TransmissionsInfogreffe.SchemaKbis(new ReglagesKbis(), schemas));
+        var (dossiers, nonInscrits) = (await Entiers(bg, "SELECT TOP (300) Id FROM rcs.Dossier WHERE Genre = N'Rcs' ORDER BY HASHBYTES('MD5', CONVERT(varchar(20), Id))"),
+            await Entiers(bg, "SELECT DISTINCT TOP (100) n.Id FROM rcs.NonInscrit AS n JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_NINSC = n.Id ORDER BY n.Id DESC"));
+        var refus = new List<string>();
+        foreach (var d in dossiers)
+        {
+            await using (var tx = (SqlTransaction)await bg.BeginTransactionAsync()) await DossierKbis.NumeroterAsync(bg, tx, d, default);
+            var texte = TransmissionsInfogreffe.PourInfogreffe(ComposeurKbisXml.TexteDeBase(ComposeurKbisXml.Composer((await DossierKbis.LireAsync(bg, d, default))!, listes, Greffe, new ReglagesKbis())));
+            if (DepotsInpi.Valider(Encoding.UTF8.GetBytes(texte), schema) is { } r) refus.Add($"{d} : {r.Split('\n').ElementAtOrDefault(1)?.Trim()}");
+        }
+        var refusNi = 0;
+        foreach (var n in nonInscrits)
+            if (DepotsInpi.Valider(TransmissionsInfogreffe.FluxDuNonInscrit(ComposeurKbisXml.ComposerNonInscrit((await DossierKbis.LireNonInscritAsync(bg, n, default))!, listes, Greffe, new ReglagesKbis(), DateTime.Now).Extrait), schema) is { } r)
+            {
+                refusNi++;
+                refus.Add($"non-inscrit {n} : {r.Split('\n').ElementAtOrDefault(1)?.Trim()}");
+            }
+        foreach (var r in refus.GroupBy(r => Regex.Replace(r[(r.IndexOf(':') + 1)..], "'[^']*'|\\d+", "…")).OrderByDescending(g => g.Count()).Take(8)) Console.WriteLine($"INFO  : refus du schéma x{r.Count()} : {r.First()}");
+        var aComposer = await TransmissionsInfogreffe.KbisAComposerAsync(bg, DateTime.Now, default);
+        var kbis = await TransmissionsInfogreffe.AExtraireAsync(bg, TransmissionsInfogreffe.CodeKbis, DateTime.Now, default);
+        var ni = await TransmissionsInfogreffe.AExtraireAsync(bg, TransmissionsInfogreffe.CodeNonInscrits, DateTime.Now, default);
+        Exiger(dossiers.Count > 0 && nonInscrits.Count > 0, $"vraie base V3 : {dossiers.Count} dossiers et {nonInscrits.Count} non-inscrits composés sans erreur ({dossiers.Count - (refus.Count - refusNi)} et {nonInscrits.Count - refusNi} acceptés par le schéma) ; à composer {aComposer.Count}, à envoyer {kbis.Count} Kbis et {ni.Count} non-inscrits");
     }
 
     /// <summary>L'heure que le banc donne au service.</summary>

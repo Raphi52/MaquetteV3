@@ -34,6 +34,7 @@ internal static partial class BancInfogreffe
         Exiger = (ok, quoi) => exiger(ok, "Infogreffe : " + quoi);
         Console.WriteLine("\n--- INFOGREFFE (lot 16 du plan-9ec7f16d) : dossiers transmis et retours, face à ce que RIG v2 a envoyé");
         var schemas = EchangesInfogreffe.SchemasParDefaut;
+        if (partie == "base") { await BaseV3Async(schemas); return; }
         await using var edi = new SqlConnection(Source("EDI_GREFFE_2025"));
         await using var rig = new SqlConnection(Source("RIG_DEV"));
         await edi.OpenAsync();

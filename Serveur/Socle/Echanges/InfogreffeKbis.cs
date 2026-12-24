@@ -42,12 +42,14 @@ public static partial class TransmissionsInfogreffe
 
     // ================================================================================================= 1. COMPOSER
 
-    /// <summary>Les dossiers a refaire : une demande validee depuis le dernier Kbis du greffe (un jour de marge, une panne ne perd rien), et pas de Kbis plus recent qu'elle.</summary>
+    /// <summary>Les dossiers a refaire : une demande validee depuis le dernier Kbis du greffe (un jour de marge, une panne ne perd rien), et pas de Kbis plus recent qu'elle.
+    /// Les demandes qui ne touchent pas au registre sont laissees : 38 833 validees de ces dix types dans RIG_DEV du 01/01/2025 au 23/03/2026, aucun Kbis (lu le 24/12/2026).</summary>
     private const string DossiersARefaire = """
         SELECT v.Dossier, MAX(v.Demande) FROM (
             SELECT ISNULL(a.IdDossier, m.DMND_ID_DSRCS) AS Dossier, m.DMND_ID_DMND AS Demande, m.DMND_DATE_VALIDATION AS Le
             FROM v2.DEMANDE AS m LEFT JOIN rcs.Action AS a ON a.Id = m.DMND_ID_ACTRC
-            WHERE m.DMND_ETAT_DEMANDE = 'V' AND m.DMND_DATE_VALIDATION >= ISNULL((SELECT DATEADD(day, -1, MAX(k.KBIS_DATE_GENERATION)) FROM v2.KBIS_XML AS k), DATEADD(day, -1, @le))) AS v
+            WHERE m.DMND_ETAT_DEMANDE = 'V' AND ISNULL(m.DMND_CODE_PROSS, '') NOT IN ('CMD_WEB', 'REQUI', 'RSURV', 'OPE', 'LRAR', 'RETOURLRAR', 'COURRIER', 'BODCP', 'BOAP', 'S123-130')
+              AND m.DMND_DATE_VALIDATION >= ISNULL((SELECT DATEADD(day, -1, MAX(k.KBIS_DATE_GENERATION)) FROM v2.KBIS_XML AS k), DATEADD(day, -1, @le))) AS v
         JOIN rcs.Dossier AS d ON d.Id = v.Dossier AND d.Genre = N'Rcs'
         WHERE NOT EXISTS (SELECT 1 FROM v2.KBIS_XML AS k WHERE k.KBIS_ID_DSRCS = v.Dossier AND k.KBIS_IS_LAST = 1 AND k.KBIS_DATE_GENERATION >= v.Le)
         GROUP BY v.Dossier ORDER BY v.Dossier

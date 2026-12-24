@@ -721,3 +721,14 @@ Serveur/Socle/Echanges/LrarClassement.cs	INSTANCE	2	plan-30d57fd7 lot 3
 Serveur/Socle/Echanges/LrarClassement.cs	MESURE	2	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/LrarClassement.cs	PREVENTION	2	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/LrarClassement.cs	PROCEDURE_COLLECTIVE	2	plan-30d57fd7 lot 3	
+Serveur/Socle/Echanges/InfogreffeKbis.cs	DEBITEUR_AUTRE	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
+Serveur/Socle/Echanges/InfogreffeKbis.cs	DEMANDE	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
+Serveur/Socle/Echanges/InfogreffeKbis.cs	KBIS_XML	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
+Serveur/Socle/Echanges/InfogreffeKbis.cs	PROCEDURE_COLLECTIVE	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
+Serveur/Socle/Echanges/InfogreffeRetours.cs	DEMAT_GEIDE_DDE_EDITION	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
+Serveur/Socle/Echanges/InfogreffeRetours.cs	VIDIGED_INDEX	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
+Serveur/Socle/Echanges/KbisNonInscrit.cs	ACTIVITE	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
+Serveur/Socle/Echanges/KbisNonInscrit.cs	CODE_CLOTURE	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
+Serveur/Socle/Echanges/KbisNonInscrit.cs	DEBITEUR_AUTRE	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
+Serveur/Socle/Echanges/KbisNonInscrit.cs	EVENEMENT_PROCEDURE	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
+Serveur/Socle/Echanges/KbisNonInscrit.cs	PROCEDURE_COLLECTIVE	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe

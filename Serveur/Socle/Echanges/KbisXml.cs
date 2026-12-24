@@ -24,8 +24,9 @@ public sealed record ReglagesKbis(string VersionSchema = "V2024.03", string Sche
 // POURQUOI PAS ComposeurExtraitKbis (EcransMain) : lui sert l'extrait IMPRIME. Il laisse de cote ce que la feuille ne dit pas (depots, bilans, historique, beneficiaires, SIRET, NAF, dirigeants
 // supprimes) et ne lit pas une adresse occultee. Celui-ci dit tout, dans l'ordre et sous la forme exacte que le schema controle. Ils partagent les noms de communes.
 //
-// CE QUI N'EST PAS REPRIS : la recherche de l'EUID chez Infogreffe (appel exterieur) ; il est calcule, comme RIG v2 le fait quand Infogreffe ne connait pas la societe.
-// Banc : tests\EchangesCheck\Infogreffe.cs, face aux Kbis XML que RIG v2 garde dans KBIS_XML.
+// CE QUI N'EST PAS REPRIS : la recherche de l'EUID chez Infogreffe (appel exterieur, RIG v2 depuis 07/2026, DossierRCS.ObtenirEuidSiegeFR). Celui du dossier est garde ; a defaut il est calcule, comme
+// RIG v2 pour une societe neuve. Sur les 9 975 EUID gardes dans RIG_DEV (lus le 24/12/2026), 9 930 sont ceux du calcul ; les 45 autres sont ceux de societes deja connues d'un autre greffe.
+// Banc : tests\EchangesCheck\InfogreffeKbis.cs, face aux Kbis XML que RIG v2 garde dans KBIS_XML.
 // ============================================================
 internal sealed partial class ComposeurKbisXml
 {
