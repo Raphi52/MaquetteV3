@@ -64,7 +64,9 @@ public static class MaquettesV3
            // Lot 3 du meme plan : l'extrait Kbis KBISXML_1_PDF, compose depuis la base (Kbis).
            ?? await Kbis.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
            // Et les minutes REDA (JGTM) : le paquet que le Word du poste assemble (MinutesAudience, Pont\AssemblageMinuteReda.cs).
-           ?? await MinutesAudience.DocumentAsync(baseGreffe, idEdition, ct);
+           ?? await MinutesAudience.DocumentAsync(baseGreffe, idEdition, ct)
+           // La lettre d'envoi des grosses et des expeditions (JGTL), modele .docx fusionne (LettreEnvoiReda, lot 25 du plan-9ec7f16d).
+           ?? await LettreEnvoiReda.DocumentAsync(baseGreffe, idEdition, ct);
 
     /// <summary>Parmi <paramref name="ids"/>, les editions non produites dont la V3 fabrique le document : « Visualiser » s'y offre
     /// (EditionsV2.VisualisablesAsync).</summary>
@@ -78,6 +80,7 @@ public static class MaquettesV3
             .. await DocumentsCommande.FabricablesAsync(baseGreffe, ids, ct),
             .. await ListeDepotsPc.FabricablesAsync(baseGreffe, ids, ct),
             .. await ActeNumerise.FabricablesAsync(baseGreffe, ids, ct),
+            .. await LettreEnvoiReda.FabricablesAsync(baseGreffe, ids, ct),
             .. await Kbis.FabricablesAsync(baseGreffe, ids, ct),
             .. await MinutesAudience.FabricablesAsync(baseGreffe, ids, ct)];
 

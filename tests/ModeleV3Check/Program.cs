@@ -481,7 +481,6 @@ static class Refonte
         ("rcs.ImmatriculationExterieure", ParLaFiche, "SuiteTransfert EstAncienSiege EstEtrangere NomRegistre LoiEtrangere"),
         ("rcs.OrigineFonds", ParLaFiche, "DateJouissance EstPrixEvalue GreffeCreances DateEnregistrement Perception Volume ABodaccPrealable EstDispenseConditions"),
         ("rcs.PatrimoineAffecte", ParLaFiche, "TypeRenoncement DateSuppression ImpositionBenefices RegimeTva OptionTva AvecVersementLiberatoire AvecImpotSocietes AvecCreancesDettes"),
-        ("rcs.Entourage", ParLaFiche, "TypeRole"),
         ("rcs.Activite", "le lieu d'exercice écrit en clair quand la liste n'a pas le bon (LieuExercice) : gardé avec lui par le modèle cible (§ 4.2) ; aucun écran ne le montre encore", "AutreLieuExercice"),
         ("rcs.PatrimoineAffecte", "l'héritier ou l'ayant droit d'un patrimoine affecté (EIRL), devenu une personne comme le veut le modèle cible (§ 4.2) ; aucun écran ne le montre encore", "IdIdentiteHeritier"),
         ("rcs.BeneficiaireEffectifVersion", "un état passé de la déclaration d'un bénéficiaire (13 589 dans RIG_DEV), gardé par le modèle cible (§ 2.4) ; aucun écran ne montre encore l'historique",

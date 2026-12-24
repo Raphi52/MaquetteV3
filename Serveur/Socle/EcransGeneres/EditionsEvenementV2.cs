@@ -701,6 +701,24 @@ internal static class EditionsEvenementV2
         return parDestinataire;
     }
 
+    /// <summary>Une file de la mise sous pli Amitel (DemandeEdition.IsFileAMI, DemandeEdition.cs:2979).</summary>
+    internal static bool FileAmitel(string? lot) => lot?.StartsWith("AMI", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>
+    /// L'imprime de La Poste (LRAR ou LR) d'une lettre que la mise sous pli envoie elle-meme : le tableau des editions de RIG v2 ne l'enregistre
+    /// pas (OPE_TABLOT2.cs:422 ; IsImprimeLRAR et IsImprimeLR, DemandeEdition.cs:1875-1884). RIG_DEV depuis 2024 : 23 060 imprimes, aucun dans une
+    /// file « AMI ». Enregistre, il resterait non pret et bloquerait le pli de la lettre (LrarEnvoi : toutes les editions de la file attendues).
+    /// </summary>
+    internal static bool ImprimeInutile(Edition e)
+    {
+        var maquette = e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "");
+        return FileAmitel(e.Lot) && ImprimePoste(maquette);
+    }
+
+    internal static bool ImprimePoste(string maquette)
+        => maquette.EndsWith("_JLRAR", StringComparison.OrdinalIgnoreCase) || maquette.StartsWith("LRAR_RCS", StringComparison.OrdinalIgnoreCase)
+           || maquette.EndsWith("_JLR", StringComparison.OrdinalIgnoreCase) || maquette.StartsWith("LR_RCS", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// DecouperDemandeEditionParDestinataire (Edition\DemandeEdition.cs:2725-2800) : une edition par destinataire COCHE de sa liste
     /// (le document interne compris, « Document interne »), ses autres valeurs copiees ; sa liste devient celle de tous les destinataires
@@ -1407,11 +1425,12 @@ internal static class EditionsEvenementV2
 
     /// <summary>Les acteurs de l'instance (RecupDestEditLot2FROMInstance, DestinatairesEditionsLot2.cs:1268-1400) : la partie (PART_q,
     /// si elle a un numero source), son postulant (PART_POq), son plaidant (PART_PLq), le postulant sinon la partie (PART_AVq) ;
-    /// q = la 1re lettre de sa qualite. Leur adresse : le bloc de rcs.Adresse (EditionsEvenement.BlocAdresseAsync), boite interne si
-    /// elle a un type special (:1286) ; le courriel de la partie (PRT_ADRESSE_MAIL, :1288) ou du mandataire (MNDTR_ADRESSE_MAIL).</summary>
+    /// q = la 1re lettre de sa qualite ; demandeurs, defendeurs, intervenants, chacun dans son ordre (Partie.cs:797). Leur adresse : le bloc de rcs.Adresse (EditionsEvenement.BlocAdresseAsync), boite interne si
+    /// elle a un type special (:1286) ; le courriel de la partie (PRT_ADRESSE_MAIL, :1287) ou du mandataire (MNDTR_ADRESSE_MAIL) ; la reference de
+    /// la partie (PRT_REFERENCES : « 24585 CG/257 »), la meme pour elle et ses mandataires (:1288, :1318, :1346, :1374, :1399).</summary>
     private static async Task<List<Destinataire>> PartiesAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var liste = new List<(string Code, string Valeur, string Nom, string Email, int? Adresse)>();
+        var liste = new List<(string Code, string Valeur, string Nom, string Email, int? Adresse, string Reference)>();
         var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
         if (colPrt.Count == 0) return [];
         var avecMandataires = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.MANDATAIRE')", ct) is not (null or DBNull);
@@ -1429,7 +1448,7 @@ internal static class EditionsEvenementV2
         string MI(string alias, string col, bool present) => present && colMnd.Contains(col) ? $"{alias}.{col}" : "CAST(NULL AS int)";
         await using (var r = await geste.LireAsync($"""
             SELECT p.PRT_QUALIF_PARTIE, {Col("PRT_NUMERO_SOURCE")} AS Source, p.PRT_CIVILITE, p.PRT_DESIGNATION, {Abrege("p.PRT_CIVILITE")} AS AbregeP,
-                   {Col("PRT_ID_ADRBS", "int")} AS AdrP, {Col("PRT_ADRESSE_MAIL")} AS MailP,
+                   {Col("PRT_ID_ADRBS", "int")} AS AdrP, {Col("PRT_ADRESSE_MAIL")} AS MailP, {Col("PRT_REFERENCES")} AS Reference,
                    {M("mpo", "MNDTR_ID_MNDTR", pos.Length > 0)} AS IdPo, {M("mpo", "MNDTR_CIVILITE", pos.Length > 0)} AS CivPo, {M("mpo", "MNDTR_NOM", pos.Length > 0)} AS NomPo,
                    {(pos.Length > 0 ? Abrege("mpo.MNDTR_CIVILITE") : "CAST(NULL AS varchar(5))")} AS AbregePo, {MI("mpo", "MNDTR_ID_ADRBS", pos.Length > 0)} AS AdrPo,
                    {M("mpo", "MNDTR_ADRESSE_MAIL", pos.Length > 0)} AS MailPo,
@@ -1437,7 +1456,7 @@ internal static class EditionsEvenementV2
                    {(pla.Length > 0 ? Abrege("mpl.MNDTR_CIVILITE") : "CAST(NULL AS varchar(5))")} AS AbregePl, {MI("mpl", "MNDTR_ID_ADRBS", pla.Length > 0)} AS AdrPl,
                    {M("mpl", "MNDTR_ADRESSE_MAIL", pla.Length > 0)} AS MailPl
             FROM v2.PARTIE AS p {pos} {pla}
-            WHERE p.PRT_ID_INSTN = @i ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT
+            WHERE p.PRT_ID_INSTN = @i ORDER BY SUBSTRING(p.PRT_QUALIF_PARTIE, 1, 1), p.PRT_NUM_ORDRE, p.PRT_ID_PRT
             """, ct, new SqlParameter("@i", idInstance)))
         while (await r.ReadAsync(ct))
         {
@@ -1445,6 +1464,7 @@ internal static class EditionsEvenementV2
             string T(string c) => FormeLigne.Texte(r, c);
             var q = T("PRT_QUALIF_PARTIE") is { Length: > 0 } qualif ? qualif[..1] : "";
             var sourcePartie = T("Source");
+            var reference = T("Reference").Trim();
             // Partie.NomComplet (Partie.cs:329-336) : l'abrege d'edition de la civilite, sauf « », PM et ND.
             var civilite = T("PRT_CIVILITE").Trim();
             var nomPartie = (civilite is not ("" or "PM" or "ND") && T("AbregeP").Length > 0 ? $"{T("AbregeP")} {T("PRT_DESIGNATION")}" : T("PRT_DESIGNATION")).Trim();
@@ -1452,17 +1472,17 @@ internal static class EditionsEvenementV2
             static string NomMandataire(string civ, string abr, string nom) => (civ.Trim() is "PM" or "ND" ? nom : $"{abr} {nom}").Trim();
             var (idPo, idPl) = (T("IdPo"), T("IdPl"));
             var nomPo = NomMandataire(T("CivPo"), T("AbregePo"), T("NomPo"));
-            if (sourcePartie.Length > 0) liste.Add(($"PART_{q}", sourcePartie, nomPartie, T("MailP"), Adr("AdrP")));
-            if (idPo.Length > 0) liste.Add(($"PART_PO{q}", idPo, nomPo, T("MailPo"), Adr("AdrPo")));
-            if (idPl.Length > 0) liste.Add(($"PART_PL{q}", idPl, NomMandataire(T("CivPl"), T("AbregePl"), T("NomPl")), T("MailPl"), Adr("AdrPl")));
-            if (idPo.Length > 0) liste.Add(($"PART_AV{q}", idPo, nomPo, T("MailPo"), Adr("AdrPo")));
-            else if (sourcePartie.Length > 0) liste.Add(($"PART_AV{q}", sourcePartie, nomPartie, T("MailP"), Adr("AdrP")));
+            if (sourcePartie.Length > 0) liste.Add(($"PART_{q}", sourcePartie, nomPartie, T("MailP"), Adr("AdrP"), reference));
+            if (idPo.Length > 0) liste.Add(($"PART_PO{q}", idPo, nomPo, T("MailPo"), Adr("AdrPo"), reference));
+            if (idPl.Length > 0) liste.Add(($"PART_PL{q}", idPl, NomMandataire(T("CivPl"), T("AbregePl"), T("NomPl")), T("MailPl"), Adr("AdrPl"), reference));
+            if (idPo.Length > 0) liste.Add(($"PART_AV{q}", idPo, nomPo, T("MailPo"), Adr("AdrPo"), reference));
+            else if (sourcePartie.Length > 0) liste.Add(($"PART_AV{q}", sourcePartie, nomPartie, T("MailP"), Adr("AdrP"), reference));
         }
         var resultat = new List<Destinataire>();
-        foreach (var (code, valeur, nom, email, adresse) in liste)
+        foreach (var (code, valeur, nom, email, adresse, reference) in liste)
             resultat.Add(new Destinataire
             {
-                Code = code, Valeur = valeur, Libelle = nom, Email = email, Cle = valeur,
+                Code = code, Valeur = valeur, Libelle = nom, Email = email, Cle = valeur, Reference = reference.Length > 0 ? reference : null,
                 Adresse = adresse is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : "",
                 BoiteInterne = adresse is { } b && await BoiteInterneAsync(geste, b, ct),
             });
@@ -1560,6 +1580,7 @@ internal static class EditionsEvenementV2
             valeurs["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = Vide(cible.Adresse);
             valeurs["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = Vide(cible.Email);
             valeurs["DMNED_NOM_COFFRE_FORT"] = Vide(cible.NomCoffre);
+            valeurs["DMNED_REFERENCE_DESTINATAIRE"] = cible.Reference;                          // DemandeEdition.cs:3300
         }
         valeurs["DMNED_MODE_ENVOI"] = await ModeEnvoiAsync(geste, e.Impression, p.GetValueOrDefault("MODE_ENVOI"), e.Coffre, e.Courriels, ct);
         if (e.LibelleSource is { } source) valeurs["DMNED_LIBELLE_SOURCE"] = source;
@@ -1659,6 +1680,7 @@ internal static class EditionsEvenementV2
         ligne["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = Nul(d.Adresse);
         ligne["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = Nul(d.Email);
         ligne["DMNED_NOM_COFFRE_FORT"] = Nul(d.NomCoffre);
+        ligne["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference;                                      // DemandeEdition.cs:3300
         ligne["DMNED_ENVOI_AU_COFFRE"] = e.Coffre;
         ligne["DMNED_ENVOI_PAR_MAIL"] = e.Courriels;
         ligne["DMNED_LOT"] = e.Lot;

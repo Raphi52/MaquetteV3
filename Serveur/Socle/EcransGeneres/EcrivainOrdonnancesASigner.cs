@@ -156,9 +156,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     }
 
     private static bool NotificationLrar(EditionsEvenementV2.Edition e) =>
-        e.Parametres.GetValueOrDefault("CODE_MAQUETTE") == Editions.CourrierLrar.Maquette
-        && e.Parametres.GetValueOrDefault("CODE_PROCESSUS") == "EDIT_EPI"
-        && e.Lot == "AMIJUD" && e.Parametres.GetValueOrDefault("MODE_ENVOI") == "LRAR";
+        e.Parametres.GetValueOrDefault("CODE_MAQUETTE") is { Length: > 0 } && EditionsEvenementV2.FileAmitel(e.Lot) && e.Parametres.GetValueOrDefault("MODE_ENVOI") == "LRAR";
 
     internal static async Task ReglerLrarAsync(GesteEnCours geste, IEnumerable<EditionsEvenementV2.Edition> editions, CancellationToken ct)
     {
@@ -175,8 +173,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         var actif = await reglage.ReadAsync(ct) && reglage[0] is true;
         foreach (var e in lettres)
         {
-            // RIG_DEV, 15 rééditions liées de cette maquette : aucune n'a
-            // de lot ni de numéro postal. Une copie dans AMIJUD empêcherait
+            // OPE_TABLOT2._CreerNumGroupe : une réédition ne part jamais à la mise sous pli.
+            // RIG_DEV, 21 rééditions de lettres Premium : aucune n'a de lot ni de numéro postal. Une copie dans AMIJUD empêcherait
             // la plieuse de trouver toutes les pièces prêtes de l'original.
             var reedition = geste.Demande.Nom == Reediter || e.Colonnes.GetValueOrDefault("DMNED_ID_DMNED_REEDITEE") is not null;
             if (reedition) e.Lot = null;
@@ -441,6 +439,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 // Le tri de l'agent au tableau des editions (PROC_TABLEAU_LOT_2) : les lignes d'un destinataire retire -- sa notification et
                 // sa piece numerisee -- ne sont pas posees ; leurs numeros, deja donnes par Ordonner comme par RIG v2 en memoire, restent des
                 // trous (RIG_DEV, D2607601113 : 217-221, 224, 225).
+                aDeposer.RemoveAll(EditionsEvenementV2.ImprimeInutile);
                 foreach (var retiree in aDeposer.Where(e => e.Cible is { } d && d.Code.StartsWith("INST_", StringComparison.Ordinal) && retires.Contains(d.Valeur)).ToList())
                 {
                     retiresVus.Add(retiree.Cible!.Valeur);

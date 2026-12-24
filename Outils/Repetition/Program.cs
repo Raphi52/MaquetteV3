@@ -35,6 +35,7 @@ using RigV3.Repetition;
 //       a change, les lignes qu'il demande en plus y sont AJOUTEES (CompleterCopie.cs) ; --completer : les chercher dans tous les cas ;
 //       --essai : de meme, puis tout annuler.
 //   RigV3.Repetition demandes-a-soi --demandes <id>[,<id>...] --fichier <donnees-dev.json a soi> [--affaires : et leur affaire entiere] [--source <chaine V2> --accord <BASE>]
+//       --judiciaires : des demandes d'une affaire ou d'une audience (2J, 2P...), leurs editions, l'instance entiere, ses decisions et leurs documents (DonneesDevAffaires.cs).
 //   RigV3.Repetition demandes-a-soi --editions <id>[,<id>...] --fichier <donnees-dev.json a soi>   (des editions judiciaires et leur affaire : « EditionsCheck --tirage --liste » les donne)
 //       un jeu de dev a soi (les bases du jeu partage dupliquees) ou ces demandes de RIG_DEV entrent avec tout leur dossier, facture, editions et
 //       annonce (JeuDeDemandes.cs) ; rappele, il y ajoute les suivantes. A supprimer ensuite (RigV3.Repetition supprimer).
@@ -227,7 +228,7 @@ switch (args.FirstOrDefault())
         }
         var aSoi = await JeuDeCopie.DemandesAsync(partage, Entiers("demandes"),
             Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
-            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierASoi, Opt("migrations") ?? Dossier("Base", "migrations"), Console.Out, CancellationToken.None, o.ContainsKey("affaires"), Entiers("editions"));
+            Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierASoi, Opt("migrations") ?? Dossier("Base", "migrations"), Console.Out, CancellationToken.None, o.ContainsKey("affaires"), Entiers("editions"), o.ContainsKey("judiciaires"));
         int[] Entiers(string option) => [.. (Opt(option) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.Parse(x, CultureInfo.InvariantCulture))];
         Console.WriteLine($"Pret : base V3 {aSoi.BaseV3}, copie V2 {aSoi.Copie}, base commune {aSoi.Commune}.");
         return 0;

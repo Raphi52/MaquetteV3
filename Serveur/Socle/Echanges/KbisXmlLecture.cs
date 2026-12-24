@@ -48,7 +48,7 @@ internal sealed class ListesKbis
         ("Nationalite", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleMajuscule AS Libelle FROM ref.Nationalite"),
         ("Civilite", "SELECT Code, CodeInfogreffe AS Infogreffe, EstToujoursPersonnePhysique, EstToujoursPersonneMorale, EstSexeMasculin, EstSexeFeminin FROM ref.Civilite"),
         ("Forme", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleDeveloppe AS Libelle, TypeBeneficiaire, SiegeEtranger FROM ref.FormeJuridique"),
-        ("Greffe", "SELECT Code, CodeInfogreffe AS Infogreffe, Ville AS Libelle FROM ref.Greffe"),
+        ("Greffe", "SELECT g.Code, g.CodeInfogreffe AS Infogreffe, g.Ville AS Libelle, t.NomTribunalMinuscule AS Tribunal FROM ref.Greffe AS g LEFT JOIN ref.TypeGreffe AS t ON t.Code = g.TypeGreffe"),
         ("Voie", "SELECT Code, Libelle FROM ref.TypeVoie"),
         ("Departement", "SELECT Code, Code AS Infogreffe FROM ref.Departement"),
         ("Monnaie", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleMajuscule AS Libelle FROM ref.Monnaie"),
@@ -68,7 +68,6 @@ internal sealed class ListesKbis
         ("Fermeture", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleInfogreffe AS Libelle FROM rcs.DestinationEtablissement"),
         ("Arrivee", "SELECT R_MODEARRIVE_VALEUR AS Code, R_MODEARRIVE_INFOGREFFE AS Infogreffe FROM v2.MODE_ARRIVEE"),
         ("Registre", "SELECT R_TYPEREGIST_VALEUR AS Code, R_TYPEREGIST_INFOGREFFE AS Infogreffe FROM v2.TYPE_REGISTRE"),
-        ("Partenaire", "SELECT R_PARTENAIRE_VALEUR AS Code, R_PARTENAIRE_INFOGREFFE AS Infogreffe, R_PARTENAIRE_DEVELOPPE_EDIT AS Libelle FROM v2.PARTENAIRE"),
     ];
 
     public static async Task<ListesKbis> LireAsync(SqlConnection cn, CancellationToken ct)
@@ -86,6 +85,9 @@ internal sealed class ListesKbis
         lues.Ressort = (await LigneKbis.LireAsync(cn, null, "SELECT TOP (1) CodeGreffePourAdresse FROM ref.InformationGreffe", ct)).FirstOrDefault()?.T("CodeGreffePourAdresse") ?? "";
         return lues;
     }
+
+    /// <summary>TYPE_GREFFE.GetTypeGreffeByCodeGreffe : « Tribunal de Commerce », sauf la ou la justice a un autre nom.</summary>
+    public string Tribunal(string greffe) => this["Greffe", greffe]?.Plus.Plein("Tribunal") ?? "Tribunal de Commerce";
 
     public LigneKbis? CommuneParInsee(string insee) => communesParInsee.GetValueOrDefault(insee);
 
@@ -128,7 +130,7 @@ internal sealed class ListesKbis
 }
 
 /// <summary>Les lignes d'un dossier dont son Kbis XML complet est fait (KbisXml.cs), chaque collection avec le filtre et l'ordre de RIG v2 (DossierRCS.cs:1000-1420).</summary>
-internal sealed class DossierKbis
+internal sealed partial class DossierKbis
 {
     public required LigneKbis Dossier { get; init; }
     public LigneKbis? Morale { get; init; }
@@ -160,6 +162,8 @@ internal sealed class DossierKbis
 
     private const string Dans = "(SELECT CONVERT(int, NULLIF(x.value, '')) FROM STRING_SPLIT(@ids, ',') AS x)", DuDossier = "SELECT e.Id FROM rcs.Etablissement AS e WHERE e.IdDossier = @id",
         DesActions = "SELECT a.Id FROM rcs.Action AS a WHERE a.IdDossier = @id", DesDepots = "SELECT a.IdDepot FROM rcs.Action AS a WHERE a.IdDossier = @id AND a.IdDepot IS NOT NULL";
+
+    private const string ColonnesAdresse = "Id, PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, BoitePostale, SuiteAdresse, CodePostal, Localite, Cedex, Pays, CodeInsee";
 
     /// <summary>D'ou vient le fonds de chaque etablissement et de chaque branche du dossier : une mutation ou une location-gerance, aux memes noms.</summary>
     private static string Fonds(string nature, string plus, string condition = "") => $"""
@@ -269,7 +273,7 @@ internal sealed class DossierKbis
             Domaines = morale is null ? [] : await Lire("SELECT Nom FROM rcs.NomDomaine WHERE IdDossier = @id AND IdEtablissement IS NULL AND ISNULL(Etat, '') <> 'Supprime' ORDER BY Nom"),
             Mentions = await Lire("""
                 SELECT Id, IdAction, Ordre, NumeroInfogreffe AS Numero, TypeMention, EstDiffusable, EstDiffusableHistorique, NumeroMention, DateMention, Texte
-                FROM rcs.Mention WHERE IdDossier = @id AND NOT (EstDiffusable = 0 AND EstDiffusableHistorique = 0) ORDER BY Ordre
+                FROM rcs.Mention WHERE IdDossier = @id AND NOT (EstDiffusable = 0 AND EstDiffusableHistorique = 0) ORDER BY Ordre, Id
                 """),
             Actions = await Lire("""
                 SELECT a.Id, a.IdDepot, a.IdInscriptionRegistre, i.NumeroChrono, i.DateFormalite, i.EstEnvoyeeInpi, i.Id AS IdInscription, p.PSSGC_ID_PSSCF AS IdPassage, p.PSSGC_NUM_LIAISON AS Liasse,
@@ -281,7 +285,7 @@ internal sealed class DossierKbis
             Depots = await Lire($"""
                 SELECT d.Id, a.Id AS IdAction, d.IdExercice, d.NumeroDepot, d.DateDepot, d.CategorieDepot, d.EstEnvoyeInpi, d.NumeroDepotAnnule, d.NumeroDepotRemplace, d.EstConfidentiel, d.EstResultatConfidentiel,
                        d.EstPresentationSimplifiee,
-                       (SELECT TOP (1) v.ARRV_MODE_ARRIVEE FROM v2.ARRIVEE AS v JOIN v2.DEMANDE AS m ON m.DMND_ID_ARRV = v.ARRV_ID_ARRV WHERE m.DMND_ID_ACTRC = a.Id) AS ModeArrivee
+                       (SELECT TOP (1) v.ARRV_MODE_ARRIVEE FROM v2.ARRIVEE AS v JOIN v2.DEMANDE AS m ON m.DMND_ID_ARRV = v.ARRV_ID_ARRV WHERE m.DMND_ID_ACTRC = a.Id ORDER BY m.DMND_ID_DMND) AS ModeArrivee
                 FROM rcs.Depot AS d JOIN rcs.Action AS a ON a.IdDepot = d.Id WHERE a.IdDossier = @id ORDER BY d.DateDepot, d.NumeroDepot
                 """),
             Actes = await Lire($"SELECT Id, IdDepot, Ordre, TypeActe, DateActe, EstSansDocument, NumeroInfogreffe AS Numero FROM rcs.ActeDepose WHERE IdDepot IN ({DesDepots}) ORDER BY Ordre"),
@@ -294,7 +298,7 @@ internal sealed class DossierKbis
                 WHERE v.IdAction IN ({DesActions}) AND v.Statut = 0 ORDER BY v.Id, d.Id
                 """),
             Adresses = (await Lire($"""
-                SELECT Id, PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, BoitePostale, SuiteAdresse, CodePostal, Localite, Cedex, Pays, CodeInsee FROM rcs.Adresse WHERE Id IN {Dans}
+                SELECT {ColonnesAdresse} FROM rcs.Adresse WHERE Id IN {Dans}
                 """, new[] { physique }.OfType<LigneKbis>().Concat(etablissements).Concat(entourages).Concat(horsRessort).Concat(dirigeants).Concat(representants).Concat(situations).Concat(beneficiaires).Concat(patrimoines)
                 .SelectMany(l => new[] { l.N("IdAdresse"), l.N("IdAdresseGestion") }))).ToDictionary(a => a.N("Id")!.Value),
         };

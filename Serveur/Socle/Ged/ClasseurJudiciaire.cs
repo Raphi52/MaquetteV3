@@ -185,8 +185,7 @@ internal static class ClasseurJudiciaire
     /// </summary>
     private static async Task<(SauvegardeInstanceV2.DemandeValidee? Demande, string? Refus)> DemandeDeLAffaireAsync(GesteEnCours geste, string type, int id, CancellationToken ct)
     {
-        if (type == EntitesGed.Instance)
-            return await SauvegardeInstanceV2.DemandeInstanceAsync(geste, CodeDiffusion, id, numerosAvecProcedure: true, SauvegardeInstanceV2.NomDemande.NomCourant, ct);
+        if (type == EntitesGed.Instance) return await DemandeInstanceAsync(geste, id, ct);
         async Task<(string A, string B, string C, string D)> LireAsync(string table, string colId, params string[] voulues)
         {
             var colonnes = await EditionsV2.ColonnesAsync(geste, table, ct);
@@ -304,6 +303,49 @@ internal static class ClasseurJudiciaire
         return [.. modeles];
     }
 
+    /// <summary>Les types de copie conforme que la diffusion propose, celui par defaut marque.</summary>
+    internal static async Task<CopieConformeGed[]> CopiesConformesAsync(SqlConnection cn, CancellationToken ct)
+    {
+        var (types, defaut) = await TamponCopieConforme.TypesAsync(cn, null, ct);
+        return [.. types.Select(t => new CopieConformeGed(t.Valeur, t.Libelle, string.Equals(t.Valeur, defaut, StringComparison.OrdinalIgnoreCase)))];
+    }
+
+    /// <summary>
+    /// La demande d'une instance (Instance.CreateDemande, Instance.cs:4697-4716) : son role, puis le numero de sa PC, de chacune de ses mesures et de sa
+    /// prevention -- sans le repertoire general ; un seul sequenceur, 2J, celui de l'instance.
+    /// </summary>
+    private static async Task<(SauvegardeInstanceV2.DemandeValidee? Demande, string? Refus)> DemandeInstanceAsync(GesteEnCours geste, int id, CancellationToken ct)
+    {
+        string? role = null, nom = null, pc = null, prevention = null;
+        int? affaire = null;
+        await using (var r = await geste.LireAsync("""
+            SELECT i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_ID_AFFRE, p.PRCLL_NUM_PC, v.PREVE_NUM_PRV
+            FROM v2.INSTANCE AS i LEFT JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL LEFT JOIN v2.PREVENTION AS v ON v.PREVE_ID_PREVE = i.INSTN_ID_PREVE
+            WHERE i.INSTN_ID_INSTN = @i
+            """, ct, new SqlParameter("@i", id)))
+            if (await r.ReadAsync(ct))
+            {
+                string? T(int i) => r.IsDBNull(i) ? null : r.GetString(i).Trim();
+                (role, nom, affaire, pc, prevention) = (T(0) ?? "", T(1), r.IsDBNull(2) ? null : r.GetInt32(2), T(3), T(4));
+            }
+        if (role is null) return (null, $"L'instance {id} du document n'existe plus.");
+        var numeros = new List<string?> { role, pc };
+        await using (var r = await geste.LireAsync("SELECT MSINS_NUM_MESURE FROM v2.MESURE WHERE MSINS_ID_INSTN = @i ORDER BY MSINS_ID_MSINS", ct, new SqlParameter("@i", id)))
+            while (await r.ReadAsync(ct)) numeros.Add(r.IsDBNull(0) ? null : r.GetString(0).Trim());
+        numeros.Add(prevention);
+        return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, affaire, nom, role, string.Join(" ", numeros.Where(n => !string.IsNullOrEmpty(n))), [("2J", id)], ct);
+    }
+
+    /// <summary>Le libelle de l'entite source d'une edition (DMNED_LIBELLE_SOURCE), tel que RIG v2 l'ecrit.</summary>
+    private static string? LibelleSource(string type) => type switch
+    {
+        EntitesGed.Instance => "Instance",
+        EntitesGed.ProcedureCollective => "Procédure Collective",
+        EntitesGed.Prevention => "Prévention",
+        EntitesGed.Mesure => "Mesure",
+        _ => null,
+    };
+
     /// <summary>
     /// SED-010 : diffuser les documents <paramref name="d"/>.Documents par courriel. Par document, une copie de son fichier dans GED_RIG ; par
     /// destinataire, une edition d'emission simple (sans impression, envoyee par courriel, designation et adresse, objet et texte, entite
@@ -349,11 +391,18 @@ internal static class ClasseurJudiciaire
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(MessagesEnvoiDocuments.ModeleInconnu(code));
             (sujetModele, corpsModele, copieModele, html) = (r.GetString(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2), r.GetBoolean(3));
         }
+        // Le type de copie conforme (ult_cbb_copie_conforme, facultatif) : le tampon se pose a la lecture de chaque edition (TamponCopieConforme).
+        var tampon = (d.CopieConforme ?? "").Trim();
+        if (tampon.Length > 0 && !(await TamponCopieConforme.TypesAsync(cn, tx, ct)).Types.Exists(t => string.Equals(t.Valeur, tampon, StringComparison.OrdinalIgnoreCase)))
+            return IssueGeste.Refuser($"Le type de copie conforme « {tampon} » n'existe pas au greffe : relisez la liste.");
         var objet = (d.Objet ?? "").Trim() is { Length: > 0 } o ? o : sujetModele;
         var texte = (d.Texte ?? "") is { Length: > 0 } t ? t : corpsModele;
         var login = geste.Agent.CompteWindows;
         var formatOrigine = (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_EMAIL", ct)).Contains("DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE");
         var editions = new List<int>();
+        // La demande du processus, sans nom ni dossier, ouverte avant celles des affaires et validee avec elles (Processus.demande : les 19 envois
+        // de RIG_DEV rejoues par RigV3.Repetition rejouer-diffusion-judiciaire).
+        if ((await EditionsV2.DemandeProcessusValideeAsync(geste, CodeDiffusion, null, ct)).Refus is { } refusProcessus) return IssueGeste.Refuser(refusProcessus);
         // Une demande GEDJUD_EDITION validee par affaire, dans l'ordre des documents (OPE_GED_EDITION.cs:488-507, cloturee :477-481).
         var demandes = new Dictionary<(string, int), int>();
         foreach (var (doc, archive, nomFichier) in documents)
@@ -381,11 +430,13 @@ internal static class ClasseurJudiciaire
                     EntiteSource(doc.TypeEntite!), doc.IdEntite!.Value.ToString(CultureInfo.InvariantCulture), null, null, ct,
                     new Dictionary<string, object?>
                     {
+                        // Un courriel (512) a une adresse libre, marque « envoye a la validation » (DemandeEdition.cs:3919) : les 71 editions rejouees de RIG_DEV.
+                        ["DMNED_MODE_ENVOI"] = 512, ["DMNED_TYPE_DESTINATAIRE"] = "LIBRE", ["DMNED_MAIL_ENVOYE_VALIDATION"] = true, ["DMNED_LIBELLE_SOURCE"] = LibelleSource(doc.TypeEntite!),
                         ["DMNED_IMPRESSION"] = false, ["DMNED_ENVOI_PAR_MAIL"] = true, ["DMNED_DESIGNATION_DESTINATAIRE"] = GedGreffe.Borne(designation, 255),
                         ["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = GedGreffe.Borne(adresse, 500), ["DMNED_PHASE_TRAITEMENT"] = "E",
                         ["DMNED_NUM_DOCUMENT_EDITION"] = copie, ["DMNED_CODE_PROCESSUS"] = null,
                         ["DMNED_EMAIL_SUJET"] = objet.Length > 0 ? objet : null, ["DMNED_EMAIL_CORPS"] = texte.Length > 0 ? texte : null,
-                        ["DMNED_EMAIL_TYPE"] = code,
+                        ["DMNED_EMAIL_TYPE"] = code, ["DMNED_PARAMETRAGE_COPIE_CONFORME"] = tampon.Length > 0 ? tampon : null,
                     });
                 // CreateDemandeEditionEmail (:242-269) : l'objet et le texte de l'edition, le type, la copie et le format du modele ; l'expediteur
                 // laisse vide est celui du modele au moment de l'envoi (EnvoiDesDocuments.EnvoyerGroupeAsync).

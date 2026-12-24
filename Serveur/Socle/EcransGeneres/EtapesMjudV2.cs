@@ -480,9 +480,10 @@ internal static class EtapesMjudV2
             new Dictionary<string, string>(StringComparer.Ordinal) { ["Edition"] = r.Lettre.Code, ["Destinataire"] = r.Destinataire.Libelle, ["Demande"] = numeroDemande }));
 
         // L'imprime JLRAR (:398-439) : source l'instance, libelle « LIBELLE_DOCUMENT de la lettre - Imprimé LR La Poste », lot LOT_ILRAR sinon le sien.
-        if (r.Recommande && r.Jlrar is { } jlrar)
+        // Pas d'imprime dans une file Amitel (EditionsEvenementV2.ImprimeInutile).
+        if (r.Recommande && r.Jlrar is { } jlrar && await LotAsync(geste, await LotImprimeAsync(geste, r.Lettre.Code, jlrar.Code, ct), ct) is var lotJ
+            && !EditionsEvenementV2.FileAmitel(lotJ))
         {
-            var lotJ = await ParametreTexteAsync(geste, r.Lettre.Code, "PRMED_LOT_ILRAR", ct) ?? await ParametreTexteAsync(geste, jlrar.Code, "PRMED_LOT", ct);
             var libelleJ = (await ParametreTexteAsync(geste, r.Lettre.Code, "PRMED_LIBELLE_DOCUMENT", ct) ?? "") + " - Imprimé LR La Poste";
             var colJ = Destinataire(r.Destinataire);
             colJ["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
@@ -491,13 +492,17 @@ internal static class EtapesMjudV2
                 ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, jlrar.Code, ct),
             });
             colJ["DMNED_LIBELLE_SOURCE"] = nom;
-            var idJ = await EditionsV2.DemandeEditionAsync(geste, idDemande, jlrar, libelleJ, "INSTANCE", i.NumeroSource, await LotAsync(geste, lotJ, ct), null, ct, colJ);
+            var idJ = await EditionsV2.DemandeEditionAsync(geste, idDemande, jlrar, libelleJ, "INSTANCE", i.NumeroSource, lotJ, null, ct, colJ);
             precisions.Add($"imprimé {jlrar.Code} dans la liste des éditions");
             traces.Add(new("demande", $"l'imprimé {jlrar.Code}", idJ.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new Dictionary<string, string>(StringComparer.Ordinal) { ["Edition"] = jlrar.Code, ["Demande"] = numeroDemande }));
         }
         return (precisions, traces);
     }
+
+    /// <summary>La file de l'imprime : LOT_ILRAR de la lettre, sinon celle de son propre parametre.</summary>
+    private static async Task<string?> LotImprimeAsync(GesteEnCours geste, string lettre, string imprime, CancellationToken ct)
+        => await ParametreTexteAsync(geste, lettre, "PRMED_LOT_ILRAR", ct) ?? await ParametreTexteAsync(geste, imprime, "PRMED_LOT", ct);
 
     /// <summary>Les colonnes du destinataire d'une edition (l'ENTITE de la liste : code, valeur, nom, adresse, courriel).</summary>
     private static Dictionary<string, object?> Destinataire(EditionsEvenementV2.Destinataire d) => new()

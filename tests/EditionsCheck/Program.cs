@@ -83,16 +83,20 @@ internal static partial class Programme
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }
         if (SeulementInscriptions) { await InscriptionsAsync(v3, v2, sortie); return Bilan(); }
         if (Environment.GetCommandLineArgs().Contains("--minutes-redaction")) { await MinutesRedactionAsync(v3, v2, sortie); return Bilan(); }
+        if (Environment.GetCommandLineArgs().Contains("--copie-conforme")) { CopieConforme(); return Bilan(); }
+        if (Argument("--lettres-envoi") is not null) { await LettresEnvoiAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementProduction) { await ProductionAsync(dev, v2, sortie); return Bilan(); }
         await Section("courrier LRAR", () => CourrierLrarAsync(v3, v2));
         if (Environment.GetCommandLineArgs().Contains("--lrar") || SeulementImprimeLrar) return Echecs.Count == 0 ? 0 : 1;
 
+        await Section("copie conforme", () => { CopieConforme(); return Task.CompletedTask; });
         await Section("avis d'admission", () => AvisAdmissionAsync(v3, v2, sortie));
         await Section("bordereau LRAR", () => BordereauLrarAsync(v3, v2, dev.Greffe, sortie));
         await Section("releve de compte PC", () => ReleveComptePcAsync(v3, v2, sortie));
         await Section("modeles RIG .html", () => ModelesHtmlAsync(v3, v2, sortie));
         await Section("factures", () => FacturesAsync(v3, v2, sortie));
         await Section("documents Word", () => DocumentsWordAsync(v3, v2, sortie));
+        await Section("lettres d'envoi", () => LettresEnvoiAsync(v3, v2, sortie));
         await Section("modeles par processus", () => ModelesHtmlProcessusAsync(v3, v2, sortie));
         await Section("reclamations lot 1", () => ReclamationsAsync(v3, v2, sortie));
         await Section("inscriptions et endettement", () => InscriptionsAsync(v3, v2, sortie));

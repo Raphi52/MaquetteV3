@@ -127,7 +127,7 @@ internal static class EditionsEvenement
         var procedure = avecPcOuPrevention ? await NumeroProcedureAsync(geste, idInstance, ct) : "";
         var numerosEvenement = procedure.Length == 0 ? numeros : string.Join(" ", new[] { role, procedure, repertoire }.Where(n => !string.IsNullOrEmpty(n)));
         var editions = new List<string>();
-        foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions))
+        foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions).Where(e => !EditionsEvenementV2.ImprimeInutile(e)))
         {
             // Le tableau des editions les enregistre toutes groupables, quel que soit le reglage (GROUPAGE_AUTOMATIQUE="0" sur 780 des 946 reglages ; RIG_DEV, editions
             // d'origine de 2025-2026 : 1 sur les 51 des MJUDS, 76 des EPENATTENTE, 31 des OPE, 29 des MJUD).
@@ -194,7 +194,7 @@ internal static class EditionsEvenement
             if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } di) di.ParDefaut = "1";
             else e.Destinataires.Add(new EditionsEvenementV2.Destinataire { ParDefaut = "1" });
         var editions = new List<string>();
-        var decoupees = EditionsEvenementV2.Decouper(calcul.Editions);
+        var decoupees = EditionsEvenementV2.Decouper(calcul.Editions).Where(e => !EditionsEvenementV2.ImprimeInutile(e)).ToList();
         if (decoupees.Count > 0)
         {
             if (await demande() is not { } d) return Bilan.Vide;

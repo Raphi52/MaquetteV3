@@ -675,7 +675,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
             {
                 // L'edition d'une decision s'enregistre comme celle d'un evenement : une ligne par destinataire, le document interne sans autre coche.
                 if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } interne && !e.Destinataires.Any(d => d.ParDefaut == "1")) interne.ParDefaut = "1";
-                foreach (var une in EditionsEvenementV2.Decouper([e]))
+                foreach (var une in EditionsEvenementV2.Decouper([e]).Where(une => !EditionsEvenementV2.ImprimeInutile(une)))
                 {
                     var ecrite = await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, demandes.Values.First(d => d.Id == idDemande).Numero, role, une, ct);
                     if (!deposees.TryGetValue(idDemande, out var ecrites)) deposees[idDemande] = ecrites = [];

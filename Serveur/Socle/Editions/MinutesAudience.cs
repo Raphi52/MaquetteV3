@@ -38,43 +38,58 @@ public static class GabaritsReda
     {
         if (!Directory.Exists(dossier)) return new Bilan(0, 0, 0, $"Le dossier « {dossier} » n'existe pas : aucun gabarit REDA repris.");
         int lus = 0, ajoutes = 0, inchanges = 0;
-        foreach (var type in Types)
-            foreach (var partie in Parties)
-            {
-                var nom = NomFichier(partie, type);
-                var chemin = Path.Combine(dossier, nom);
-                if (!File.Exists(chemin)) continue;
-                var octets = await File.ReadAllBytesAsync(chemin, ct);
-                lus++;
-                var empreinte = Convert.ToHexString(MD5.HashData(octets)).ToLowerInvariant();
-                await using var tx = (SqlTransaction)await baseV3.BeginTransactionAsync(ct);
-                await using var lire = new SqlCommand("""
-                    SELECT TOP (1) Version, Empreinte FROM soc.GabaritReda WITH (UPDLOCK, HOLDLOCK)
-                    WHERE TypeEdition = @t AND Partie = @p ORDER BY Version DESC
-                    """, baseV3, tx);
-                lire.Parameters.AddWithValue("@t", type);
-                lire.Parameters.AddWithValue("@p", partie);
-                int version = 0;
-                string? derniere = null;
-                await using (var r = await lire.ExecuteReaderAsync(ct))
-                    if (await r.ReadAsync(ct)) { version = r.GetInt32(0); derniere = r.GetString(1); }
-                if (derniere == empreinte) { inchanges++; await tx.CommitAsync(ct); continue; }
-                await using var ecrire = new SqlCommand("""
-                    INSERT INTO soc.GabaritReda (TypeEdition, Partie, Version, NomFichier, Fichier, Empreinte, Origine)
-                    VALUES (@t, @p, @v, @n, @f, @e, @o)
-                    """, baseV3, tx);
-                ecrire.Parameters.AddWithValue("@t", type);
-                ecrire.Parameters.AddWithValue("@p", partie);
-                ecrire.Parameters.AddWithValue("@v", version + 1);
-                ecrire.Parameters.AddWithValue("@n", nom);
-                ecrire.Parameters.Add("@f", System.Data.SqlDbType.VarBinary, -1).Value = octets;
-                ecrire.Parameters.AddWithValue("@e", empreinte);
-                ecrire.Parameters.AddWithValue("@o", chemin);
-                await ecrire.ExecuteNonQueryAsync(ct);
-                await tx.CommitAsync(ct);
-                ajoutes++;
-            }
+        var fichiers = Types.SelectMany(t => Parties.Select(p => (Type: t, Partie: p, Chemin: Path.Combine(dossier, NomFichier(p, t))))).ToList();
+        if (ModeleLettreEnvoi(dossier) is { } lettre) fichiers.Add((LettreEnvoiReda.TypeGabarit, LettreEnvoiReda.Partie, lettre));
+        foreach (var (type, partie, chemin) in fichiers)
+        {
+            var nom = Path.GetFileName(chemin);
+            if (!File.Exists(chemin)) continue;
+            var octets = await File.ReadAllBytesAsync(chemin, ct);
+            lus++;
+            var empreinte = Convert.ToHexString(MD5.HashData(octets)).ToLowerInvariant();
+            await using var tx = (SqlTransaction)await baseV3.BeginTransactionAsync(ct);
+            await using var lire = new SqlCommand("""
+                SELECT TOP (1) Version, Empreinte FROM soc.GabaritReda WITH (UPDLOCK, HOLDLOCK)
+                WHERE TypeEdition = @t AND Partie = @p ORDER BY Version DESC
+                """, baseV3, tx);
+            lire.Parameters.AddWithValue("@t", type);
+            lire.Parameters.AddWithValue("@p", partie);
+            int version = 0;
+            string? derniere = null;
+            await using (var r = await lire.ExecuteReaderAsync(ct))
+                if (await r.ReadAsync(ct)) { version = r.GetInt32(0); derniere = r.GetString(1); }
+            if (derniere == empreinte) { inchanges++; await tx.CommitAsync(ct); continue; }
+            await using var ecrire = new SqlCommand("""
+                INSERT INTO soc.GabaritReda (TypeEdition, Partie, Version, NomFichier, Fichier, Empreinte, Origine)
+                VALUES (@t, @p, @v, @n, @f, @e, @o)
+                """, baseV3, tx);
+            ecrire.Parameters.AddWithValue("@t", type);
+            ecrire.Parameters.AddWithValue("@p", partie);
+            ecrire.Parameters.AddWithValue("@v", version + 1);
+            ecrire.Parameters.AddWithValue("@n", nom);
+            ecrire.Parameters.Add("@f", System.Data.SqlDbType.VarBinary, -1).Value = octets;
+            ecrire.Parameters.AddWithValue("@e", empreinte);
+            ecrire.Parameters.AddWithValue("@o", chemin);
+            await ecrire.ExecuteNonQueryAsync(ct);
+            await tx.CommitAsync(ct);
+            ajoutes++;
+        }
         return new Bilan(lus, ajoutes, inchanges, lus == 0 ? $"Le dossier « {dossier} » n'a aucun gabarit REDA ($edi_Entete_<Type>.doc, $edi_Fin_<Type>.doc)." : null);
+    }
+
+    /// <summary>Le modele de la lettre d'envoi, a cote des gabarits du greffe (LettreAccompagnementREDA._Init, :23-44) : <c>&lt;REDA&gt;\Modeles\LettreEnvoiAspose_&lt;greffe&gt;.docx</c>,
+    /// sinon le commun ; <paramref name="dossier"/> est <c>&lt;REDA&gt;\&lt;greffe&gt;\Editions</c>. Null sans modele.</summary>
+    private static string? ModeleLettreEnvoi(string dossier)
+    {
+        if (Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(dossier))) is not { Parent: { } reda } greffe) return null;
+        return new[] { $"LettreEnvoiAspose_{greffe.Name}.docx", "LettreEnvoiAspose.docx" }.Select(n => Path.Combine(reda.FullName, "Modeles", n)).FirstOrDefault(File.Exists);
+    }
+
+    /// <summary>La derniere version reprise d'un gabarit d'un seul document (la lettre d'envoi) ; null si elle n'est pas reprise.</summary>
+    internal static async Task<byte[]?> DocumentEntierAsync(SqlConnection cn, string type, string partie, CancellationToken ct)
+    {
+        try { return (await RepriseAsync(cn, type, partie, ct))?.Fichier; }
+        catch (SqlException e) when (e.Number == 208) { return null; }
     }
 
     /// <summary>Le nom du fichier dans RIG v2 : « $edi_Entete_Minute.doc ».</summary>
@@ -531,10 +546,10 @@ public static class MinutesAudience
     ///     _LEGALE valent 1 ; puis la signature dematerialisee du juge du document REDA (_PeuxImprimerSelonSignatureDematerialisee, :2267-2285 :
     ///     JUG_SIGNATURE_DEMAT_TYPE_INSTANCES contient le type de l'instance = ne pas imprimer).
     ///   - GARDER : une minute non imprimee part « a ne pas generer » (nePasGenerer, :1907), et le tableau des editions ne l'enregistre pas sauf
-    ///     depot au Tribunal digital, courriel, coffre ou affichage (TableauEditionLot2Parametre.cs:363-367). Mesure dans RIG_DEV (REDA_MINUTE_IMPLEG
-    ///     = 0) : 0 minute IMPLEG gardee de 2017 a 2025, puis les 2 de D2623800018 (26/08/2026, editions 4435282 et 4435283), non imprimees et de
-    ///     nature Tribunal digital « JUGEMENT ». La V3 n'a pas le depot au Tribunal digital (un echange) : elle garde une minute non imprimee quand
-    ///     le type de decision porte une nature Tribunal digital, celle que RIG v2 depose.
+    ///     depot au Tribunal digital, courriel, coffre ou affichage (TableauEditionLot2Parametre.cs:363-367) ; son destinataire est un document interne,
+    ///     qui n'a rien de cela (DemandeEdition.cs:500). Mesure dans RIG_DEV (REDA_MINUTE_IMPLEG = 0) : 0 minute gardee sur les 111 impressions
+    ///     legales du greffe de 2025 et 2026, types de nature Tribunal digital « JUGEMENT » compris (lot 25 du plan-9ec7f16d, 24/12/2026). Les deux de D2623800018 (26/08/2026)
+    ///     sont l'essai d'un developpeur sur une version posterieure : la V3 s'y etait calee a tort.
     ///   - LES COLONNES : type JGTM, libelle « role MINUTE », lecture seule, numeros « role repertoire », papier REDA_TYPE_PAPIER_MINUTE (SECURISE =
     ///     recto verso), recto verso REDA_MINUTE_RECTO_VERSO, agrafage REDA_AGRAFAGE, imprimante REDA_IMPRIMANTE_IMPLEG, source DECISION_JUD, code
     ///     CFE-CP et nature Tribunal digital du type de decision. Sans document (la V3 ne fabrique pas la minute sur le serveur) : phase C et type de
@@ -619,6 +634,6 @@ public static class MinutesAudience
             ["DMNED_CODE_ENTITE_SOURCE"] = "DECISION_JUD", ["DMNED_VALEUR_ID_SOURCE"] = idDecision.ToString(CultureInfo.InvariantCulture),
             ["DMNED_CODE_CFECP"] = coffre, ["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = natureTd, ["DMNED_GROUPAGE_AUTOMATIQUE"] = true,
         };
-        return new DemandeMinute(libelle, imprimerMinute, imprimer || natureTd is not null, imprimante, valeurs);
+        return new DemandeMinute(libelle, imprimerMinute, imprimer, imprimante, valeurs);
     }
 }

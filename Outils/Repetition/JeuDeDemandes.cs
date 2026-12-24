@@ -14,14 +14,15 @@ namespace RigV3.Repetition;
 /// </summary>
 public static partial class JeuDeCopie
 {
-    public static Task<DonneesDev> DemandesAsync(DonneesDev partage, IReadOnlyCollection<int> demandes, string source, string? accord, string fichier, string dossierMigrations, TextWriter sortie, CancellationToken ct, bool affaires = false, IReadOnlyCollection<int>? editions = null) =>
+    public static Task<DonneesDev> DemandesAsync(DonneesDev partage, IReadOnlyCollection<int> demandes, string source, string? accord, string fichier, string dossierMigrations, TextWriter sortie, CancellationToken ct, bool affaires = false, IReadOnlyCollection<int>? editions = null, bool judiciaires = false) =>
         CasAsync(partage,
         [
-            .. demandes.Count > 0 ? PreparationDonneesDev.DemandesEntieres(demandes) : [], .. affaires && demandes.Count > 0 ? PreparationDonneesDev.AffairesEntieres(demandes) : [],
-            .. demandes.Count > 0 ? RejouerFormalite.InscriptionsEntieres(demandes) : [],
+            .. demandes.Count > 0 && !judiciaires ? PreparationDonneesDev.DemandesEntieres(demandes) : [], .. affaires && demandes.Count > 0 ? PreparationDonneesDev.AffairesEntieres(demandes) : [],
+            .. demandes.Count > 0 && !judiciaires ? RejouerFormalite.InscriptionsEntieres(demandes) : [],
+            .. judiciaires && demandes.Count > 0 ? PreparationDonneesDev.DemandesJudiciaires(demandes) : [],
             // Des courriers judiciaires tires au sort, avec leur affaire (lot 13 du plan-9ec7f16d) : ce que « EditionsCheck --donnees » exige.
             .. (editions ?? []).Chunk(150).SelectMany(lot => PreparationDonneesDev.AffairesDesEditions($"editions tirees au sort {lot[0]}", string.Join(", ", lot), 4)),
-        ], source, accord, fichier, dossierMigrations, sortie, ct, editions is { Count: > 0 });
+        ], source, accord, fichier, dossierMigrations, sortie, ct, judiciaires || editions is { Count: > 0 });
 
     /// <summary>Le meme jeu, complete de <paramref name="cas"/> (les lots recus d'INS_M : RejouerInscriptionsMasse.cs) ; <paramref name="audiences"/> : les audiences se reimportent aussi.</summary>
     internal static async Task<DonneesDev> CasAsync(DonneesDev partage, CasCopie[] cas, string source, string? accord, string fichier, string dossierMigrations, TextWriter sortie, CancellationToken ct, bool audiences = false)

@@ -153,11 +153,11 @@ describe('EcranActeurs', () => {
       const tel = args[1] as string
       if (tel === '12') return { fait: false, message: '« Téléphone » : Numéro de téléphone invalide.', sansEcrivain: false, ids: [] }
       fait = true
-      return { fait: true, message: 'Coordonnées du juge J14ANOM enregistrées.', sansEcrivain: false, ids: ['Juge-1'] }
+      return { fait: true, message: 'Coordonnées du juge J14ANOM enregistrées.', sansEcrivain: false, ids: ['Parquetier-1'] }
     })
     const pont = installerFauxPont({
       'EcranActeurs.Acteurs': () => ({ mode: 'serveur', message: null, total: 1,
-        acteurs: [{ ...lu('J14A', 'Juge', 'Juge-1'), tel: fait ? '0123456789' : '' }] }),
+        acteurs: [{ ...lu('J14A', 'Parquetier', 'Parquetier-1'), tel: fait ? '0123456789' : '' }] }),
       'EcranActeurs.EnregistrerCoordonnees': enregistrer,
     })
     render(<EcranActeurs />)
@@ -176,7 +176,7 @@ describe('EcranActeurs', () => {
     fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'juge@exemple.fr' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les coordonnees' }))
     expect((await screen.findByRole('status')).textContent).toBe('Coordonnées du juge J14ANOM enregistrées.')
-    expect(enregistrer).toHaveBeenLastCalledWith('Juge-1', '0123456789', '', 'juge@exemple.fr')
+    expect(enregistrer).toHaveBeenLastCalledWith('Parquetier-1', '0123456789', '', 'juge@exemple.fr')
     expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranActeurs.Acteurs')).toHaveLength(2)
     await vi.waitFor(() => expect(valeur('Telephone')).toBe('0123456789'))
     cleanup()
@@ -197,3 +197,46 @@ async function ouvrirPanne() {
   await vi.waitFor(() => expect(screen.getByText(/ne répond pas/)).toBeTruthy())
   expect(compte(container)).toBe('0 acteur')
 }
+
+describe('La fiche d’un juge', () => {
+  const champ = (titre: string, valeur = '', plus = {}) => ({ titre, section: 'Identité', nature: 'texte', taille: 35, obligatoire: false, valeur, choix: [], ...plus })
+  const Roles = [{ code: '0', libelle: '0 - Non' }, { code: '1', libelle: '1 - Oui' }, { code: '9', libelle: '9 - Indéterminé' }]
+  const ficheDe = (id: number, nom: string) => ({ mode: 'serveur', message: null, fiche: { id, champs: [champ('Nom', nom, { obligatoire: true }), champ('Abrégé', nom), champ('Actif', 'oui', { nature: 'case' }),
+    champ('Juge rapporteur', '9', { section: 'Rôles', nature: 'choix', obligatoire: true, choix: Roles })] } })
+  const vue: VueActeurs = { mode: 'serveur', message: null, total: 1, acteurs: [lu('J14A', 'Juge', 'Juge-7')] }
+
+  it('montre ses champs, n’envoie que ceux qui changent, met le refus en rouge sur le sien ; « Supprimer » se confirme', async () => {
+    let refus = true
+    const enregistrer = vi.fn((..._: unknown[]) => refus
+      ? { fait: false, message: "L'abrégé d'un juge doit être unique.", sansEcrivain: false, ids: [], erreurs: [{ champ: 'Identité › Abrégé', message: "L'abrégé d'un juge doit être unique.", id: null }] }
+      : { fait: true, message: 'Juge X enregistré.', sansEcrivain: false, ids: ['7'] })
+    const supprimer = vi.fn((..._: unknown[]) => ({ fait: true, message: 'Juge X supprimé.', sansEcrivain: false, ids: ['7'] }))
+    installerFauxPont({ 'EcranActeurs.Acteurs': () => vue, 'FicheJuge.Lire': () => ficheDe(7, 'J14A'), 'FicheJuge.Enregistrer': enregistrer, 'FicheJuge.Supprimer': supprimer })
+    render(<EcranActeurs />)
+    fireEvent.click(await screen.findByText('MR J14ANOM', { selector: '.rig-lm-identite__nom' }))
+    fireEvent.change(await screen.findByLabelText(/^Abrégé/), { target: { value: 'X' } })
+    fireEvent.change(screen.getByLabelText(/^Juge rapporteur/), { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Actif' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await vi.waitFor(() => expect(enregistrer).toHaveBeenCalledWith(7, { 'Abrégé': 'X', 'Juge rapporteur': '1', Actif: '' }))
+    await vi.waitFor(() => expect(screen.getByLabelText('Abrégé').getAttribute('aria-invalid')).toBe('true'))
+    refus = false
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Abandonner la saisie' })).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }))
+    expect(supprimer).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Oui, supprimer ce juge' }))
+    await vi.waitFor(() => expect(supprimer).toHaveBeenCalledWith(7))
+  })
+
+  it('« Nouveau juge » ouvre une fiche vierge et la crée', async () => {
+    const creer = vi.fn((..._: unknown[]) => ({ fait: true, message: 'Juge NEUF créé.', sansEcrivain: false, ids: ['8'] }))
+    installerFauxPont({ 'EcranActeurs.Acteurs': () => vue, 'FicheJuge.Lire': (id) => ficheDe(Number(id), ''), 'FicheJuge.Enregistrer': creer })
+    render(<EcranActeurs />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouveau juge' }))
+    fireEvent.change(await screen.findByLabelText(/^Nom/), { target: { value: 'NEUF' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Créer le juge' }))
+    await vi.waitFor(() => expect(creer).toHaveBeenCalledWith(0, { Nom: 'NEUF', Actif: 'oui', 'Juge rapporteur': '9' }))
+    expect(await screen.findByText('Juge NEUF créé.')).toBeTruthy()
+  })
+})

@@ -37,6 +37,8 @@
 // controles de RIG v2 de la fiche du type (Serveur/Socle/EcransMain/EcritureActeurs.cs) ; fait, l'ecran relit la base ; refuse, le motif.
 // LES COORDONNEES COMMENCEES REVIENNENT APRES FERMETURE (22/12/2026, plan-faba250a, lot 5) : par acteur, les champs CHANGES seulement,
 // poses sur sa fiche relue. Un acteur disparu se dit ; un champ qu'un collegue a corrige aussi se choisit avant d'enregistrer (lot 11).
+//
+// LES JUGES ONT LEUR FICHE ENTIERE (lot 25 du plan-9ec7f16d, 24/12/2026 ; FicheJuge.tsx) : tous les champs de RIG v2, la creation et la suppression.
 // check: branchement neuf (lot 14), pas un correctif -- plusieurs remplacements cibles, prouves par EcranActeurs.test.tsx (vitest).
 
 import { useEffect, useState } from 'react'
@@ -49,6 +51,7 @@ import { appeler } from '../pont'
 import { AvisCroises, ChampTenu, enErreurs } from './formes/entreTemps'
 import { choixDe, useFicheModifiee } from './ficheModifiee'
 import { Annonce, RepliLireEcran, TuileLue, ZoneLire, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { FicheJuge } from './FicheJuge'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 
@@ -180,12 +183,20 @@ function Acteurs() {
   const a = trouves[rang] ?? (enSaisie ? choisi : null)
   const rouges = useErreurs()
   useEffect(() => { rouges.racine.current?.querySelector('tr[aria-current]')?.scrollIntoView?.({ block: 'nearest' }) }, [cleChoisie])
-  const montrer = (x: Acteur | undefined) => { if (x) { setCleChoisie(cleDe(x)); setAnnonce(null) } }
+  const montrer = (x: Acteur | undefined) => { if (x) { setCleChoisie(cleDe(x)); setAnnonce(null); setNeuf(false) } }
   const parcourir = (sens: 1 | -1) => montrer(trouves[a ? Math.min(trouves.length - 1, Math.max(0, rang + sens)) : 0])
 
   const disparu = enBase && enSaisie && choisi === null
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
+  // « Nouveau juge » : sa fiche vierge a la place de celle de l'acteur choisi.
+  const [neuf, setNeuf] = useRepere('nouveau juge', false)
+  async function jugeEcrit(id: number | null, message: string) {
+    setVue(await appeler<VueActeurs>('EcranActeurs.Acteurs'))
+    if (id === null) setCleChoisie(null)
+    else if (neuf) { setNeuf(false); setCleChoisie(`Juge-${id}`) }
+    setAnnonce(id === null || neuf ? message : null)
+  }
   const choix = choixDe(tenue, { libelles: LIBELLES, choisi: () => setAnnonce(null) })
   const enRouge = enErreurs(choix)
 
@@ -248,7 +259,9 @@ function Acteurs() {
         <EnteteListe titre="Acteurs judiciaires" synthese={<><b>{trouves.length}</b>{trouves.length > 1 ? ' acteurs' : ' acteur'}</>}
                      filtre={{ valeur: recherche, changer: setRecherche, indication: 'Rechercher un nom, un abrégé…', parcourir,
                                valider: () => { if (!a) montrer(trouves[0]) } }}
-                     facettes={types} />
+                     facettes={types}
+                     mode={enBase ? <button type="button" className="rig-lm-outil" onClick={() => { setCleChoisie(null); setAnnonce(null); setNeuf(true) }}>Nouveau juge</button> : undefined} />
+        {annonce && (neuf || !a || a.type === 'Juge') && <Annonce texte={annonce} />}
         <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Acteurs" />
         {disparu && <p className="rig-eg-note" role="note">L’acteur que vous corrigiez n’est plus dans la liste. Votre saisie n’est reportée sur aucun autre : « Repartir à vide » l’efface.</p>}
         <div className="rig-table-cadre">
@@ -274,7 +287,12 @@ function Acteurs() {
             </tbody>
           </table>
         </div>
-        {a && (
+        {enBase && neuf && <FicheJuge id={0} nom="Nouveau juge" precisions="à créer" fermer={() => setNeuf(false)} ecrit={jugeEcrit} />}
+        {a && !neuf && enBase && a.type === 'Juge' && (
+          <FicheJuge key={cleDe(a)} id={Number(cleDe(a).slice('Juge-'.length))} nom={qui(a)} precisions={[a.abrege, a.actif ? 'actif' : 'inactif'].filter((t) => t !== '').join(' · ')}
+                     fermer={() => setCleChoisie(null)} ecrit={jugeEcrit} />
+        )}
+        {a && !neuf && !(enBase && a.type === 'Juge') && (
           <FicheLaterale nom={qui(a)} precisions={[a.abrege, a.qualif].filter((t) => t !== '').join(' · ')} fermer={() => setCleChoisie(null)}
                          actions={enBase ? [{ libelle: 'Enregistrer les coordonnees', fort: true, desactive: envoi, agir: () => void enregistrer() },
                            ...(enSaisie ? [{ libelle: 'Abandonner la saisie', desactive: envoi, agir: () => { oublier(); setAnnonce(null) } }] : [])] : []}>

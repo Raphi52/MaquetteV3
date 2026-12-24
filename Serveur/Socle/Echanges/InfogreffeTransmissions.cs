@@ -128,18 +128,19 @@ public static partial class TransmissionsInfogreffe
         """;
 
     /// <summary>Ce qui reste a extraire pour un EDI : les lignes du greffe a l'etat « a envoyer », chacune une fois.</summary>
-    public static async Task<IReadOnlyList<int>> AExtraireAsync(SqlConnection baseGreffe, string codeEdi, DateTime maintenant, CancellationToken ct)
+    public static async Task<IReadOnlyList<int>> AExtraireAsync(SqlConnection baseGreffe, string codeEdi, DateTime maintenant, CancellationToken ct, SqlConnection? commune = null, string greffe = "")
     {
         await using var cmd = new SqlCommand(codeEdi switch
         {
-            CodeRcs => ActesAEnvoyer, CodeJudiciaire => PiecesAEnvoyer, CodeDecision => DecisionsAEnvoyer,
+            CodeRcs => ActesAEnvoyer, CodeJudiciaire => PiecesAEnvoyer, CodeDecision => DecisionsAEnvoyer, CodeKbis => KbisAEnvoyer, CodeNonInscrits => NonInscritsAEnvoyer,
             _ => throw new ArgumentOutOfRangeException(nameof(codeEdi), codeEdi, "Cet échange n'extrait rien."),
         }, baseGreffe) { CommandTimeout = 300 };
         cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = maintenant });
+        var ecartes = codeEdi == CodeNonInscrits && commune is not null ? await NonInscritsDuJourAsync(commune, greffe, maintenant, ct) : [];
         // Une affaire a plusieurs depots ou documents rend la meme piece plusieurs fois : RIG v2 la reprenait alors en boucle sur le meme flux.
         var ids = new List<int>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct)) if (r.GetInt32(0) is var id && !ids.Contains(id)) ids.Add(id);
+        while (await r.ReadAsync(ct)) if (r.GetInt32(0) is var id && !ids.Contains(id) && !ecartes.Contains(id)) ids.Add(id);
         return ids;
     }
 
@@ -154,16 +155,18 @@ public static partial class TransmissionsInfogreffe
     /// « 8 » cote greffe) et n'arrete pas les autres ; une panne ne marque rien, la ligne est reprise au passage suivant.
     /// </summary>
     public static async Task<BilanExtractionInfogreffe> ExtraireAsync(SqlConnection baseGreffe, SqlConnection commune, string greffe, GreffeInfogreffe codes, string codeEdi,
-                                                                      string schemas, Func<DateTime> horloge, CancellationToken ct)
+                                                                      string schemas, Func<DateTime> horloge, CancellationToken ct, ReglagesKbis? kbis = null)
     {
-        var ids = await AExtraireAsync(baseGreffe, codeEdi, horloge(), ct);
+        var ids = await AExtraireAsync(baseGreffe, codeEdi, horloge(), ct, commune, greffe);
         var (extraits, erreurs) = (0, new List<string>());
+        var listes = codeEdi == CodeNonInscrits && ids.Count > 0 ? await ListesKbis.LireAsync(baseGreffe, ct) : null;
         foreach (var id in ids)
         {
             ct.ThrowIfCancellationRequested();
             try
             {
-                if (await ExtraireUneAsync(baseGreffe, commune, greffe, codes, codeEdi, id, schemas, horloge(), ct) is { } erreur) erreurs.Add($"{codeEdi} {id.ToString(C)} : {erreur}");
+                if (await (EstUnKbis(codeEdi) ? ExtraireKbisAsync(baseGreffe, commune, greffe, codeEdi, id, kbis ?? new ReglagesKbis(), listes, horloge(), ct)
+                        : ExtraireUneAsync(baseGreffe, commune, greffe, codes, codeEdi, id, schemas, horloge(), ct)) is { } erreur) erreurs.Add($"{codeEdi} {id.ToString(C)} : {erreur}");
                 else extraits++;
             }
             catch (Exception e) when (e is SqlException or InvalidOperationException or FormatException or ArgumentException)
@@ -414,19 +417,25 @@ public static partial class TransmissionsInfogreffe
             var flux = (await FluxSortants.AReunirAsync(commune, tx, codeEdi, [greffe], ct)).Take(Paquet(codeEdi)).ToList();
             if (flux.Count == 0) return fichiers;
             var le = horloge();
+            if (EstUnKbis(codeEdi))
+            {
+                fichiers.Add(await DeposerAsync(commune, tx, ouvrirCommune, greffe, codes, type, "zip", nom => ZipDesKbis(nom, codes, le, flux, schemas), flux, dossierSortie, le, ct));
+                continue;
+            }
             var octets = Enveloppe(type, codes, le, flux.Select(f => Lire(f.Flux)));
             var erreur = Valider(octets, schemas, SchemaIndex(codeEdi));
-            fichiers.Add(await DeposerAsync(commune, tx, ouvrirCommune, greffe, codes, type, "xml", octets, erreur is null ? null : "Erreur de parsing du xml : " + erreur, flux, dossierSortie, le, ct));
+            fichiers.Add(await DeposerAsync(commune, tx, ouvrirCommune, greffe, codes, type, "xml", _ => (octets, erreur is null ? null : "Erreur de parsing du xml : " + erreur), flux, dossierSortie, le, ct));
         }
     }
 
     /// <summary>Inscrit un fichier construit sous son nom Extelia et le depose ; l'ecriture est provisoire tant que la base n'a pas tout inscrit.</summary>
     internal static async Task<FichierInfogreffeConstruit> DeposerAsync(SqlConnection commune, SqlTransaction tx, Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, string greffe, GreffeInfogreffe codes,
-                                                                        TypeFichierInfogreffe type, string extension, byte[] octets, string? erreur, IReadOnlyList<FluxAReunir> flux, string dossierSortie, DateTime le, CancellationToken ct,
+                                                                        TypeFichierInfogreffe type, string extension, Func<string, (byte[] Octets, string? Erreur)> contenu, IReadOnlyList<FluxAReunir> flux, string dossierSortie, DateTime le, CancellationToken ct,
                                                                         Func<int, Task>? avantFin = null)
     {
         var numero = await DepotsInpi.GenererNumeroTransmissionAsync(ouvrirCommune, type.CodeNumTransmission, greffe, ct);
         var nom = DepotsInpi.NomExtelia(codes.CodeClient, codes.CodeAbonne, numero, le, type.TypeFichier, -1, type.Plateforme, extension);
+        var (octets, erreur) = contenu(nom);
         var id = await FluxSortants.InscrireFichierAsync(commune, tx, type.CodeEdi, extension.ToUpperInvariant(), IdfCft, le, ct);
         var chemin = Path.Combine(dossierSortie, nom);
         await FluxSortants.FinirFichierAsync(commune, tx, id, nom, octets, erreur is null ? chemin : null, [.. flux.Select(f => f.Id)], le, ct);
