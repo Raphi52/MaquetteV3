@@ -59,6 +59,13 @@ public static class Facture
 
     // ======================================================================================================== 1. LE FLUX (GenererFluxXML)
 
+    /// <summary>La base lue : seule (« Visualiser »), ou dans la transaction du geste qui vient d'ecrire la facture (EcritureFactures.RangerFluxAsync).</summary>
+    public readonly record struct Lecture(SqlConnection Base, SqlTransaction? Transaction = null)
+    {
+        public static implicit operator Lecture(SqlConnection cn) => new(cn);
+        internal SqlCommand Commande(string sql) => new(sql, Base, Transaction);
+    }
+
     private sealed record LigneFacture(string Numero, string NumDemande, DateTime Creation, DateTime? Comptabilisation, decimal Ttc, string Designation,
         string LigneAdresse, string SuiteAdresse, string CodePostal, string Localite, string Pays, string References, string Alattention, int IdClient,
         int? IdAdresse, int? IdAuteur);
@@ -84,13 +91,13 @@ public static class Facture
     /// <paramref name="editeeLe"/> : la date de l'edition a refaire, quand ce n'est pas maintenant -- RIG v2 decide « Duplicata » au moment ou
     /// il fabrique (comptabilisee a cette date) ; null, maintenant (« Visualiser » d'une edition que RIG v2 n'a pas produite).
     /// </summary>
-    public static async Task<Flux> FluxAsync(SqlConnection cn, string numero, DateTime? editeeLe, DateTime maintenant, CancellationToken ct)
+    public static async Task<Flux> FluxAsync(Lecture cn, string numero, DateTime? editeeLe, DateTime maintenant, CancellationToken ct)
     {
         if (await FactureAsync(cn, numero, ct) is not { } f) return new Flux(null, $"La facture {numero} n'est pas dans la base du greffe.");
         var duplicata = f.Comptabilisation is { } compta && (editeeLe is null || compta <= editeeLe);
 
         // Le greffe des editions (INFO_GREFFE.CODE_GREFFE) : sa monnaie et son adresse.
-        var codeGreffe = await GreffeEditions.CodeGreffeAsync(cn, ct);
+        var codeGreffe = await GreffeEditions.CodeGreffeAsync(cn.Base, ct, cn.Transaction);
         var greffe = await CodeGreffeAsync(cn, codeGreffe, ct);
         var symbole = greffe.Symbole;
         var franc = symbole == "F";
@@ -285,7 +292,7 @@ public static class Facture
         return new Flux(document, null);
     }
 
-    private static async Task<List<Mouvement>> SyntheseAsync(SqlConnection cn, LigneFacture f, List<Article> articles, int idAffaire, string symbole, bool franc,
+    private static async Task<List<Mouvement>> SyntheseAsync(Lecture cn, LigneFacture f, List<Article> articles, int idAffaire, string symbole, bool franc,
                                                              DateTime maintenant, CancellationToken ct)
     {
         var formatLigne = franc ? "{0:# ### ##0 " + symbole + "}" : "{0:# ### ##0.00 " + symbole + "}";
@@ -299,12 +306,12 @@ public static class Facture
         }
         debit += montant;
         // Les autres factures de l'affaire pour le meme client (Affaire.Factures : FACTURE jointe a DEMANDE par son numero, DMND_ID_AFFRE).
-        await using (var cmd = new SqlCommand("""
+        await using (var cmd = cn.Commande("""
             SELECT f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, ISNULL(f.FACTU_MONTANT_TTC, 0)
             FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
             WHERE d.DMND_ID_AFFRE = @a AND f.FACTU_ID_CLIEN = @c AND f.FACTU_NUMERO_FACTURE <> @n
             ORDER BY f.FACTU_NUMERO_FACTURE
-            """, cn))
+            """))
         {
             cmd.Parameters.AddWithValue("@a", idAffaire);
             cmd.Parameters.AddWithValue("@c", f.IdClient);
@@ -319,13 +326,13 @@ public static class Facture
         }
         // Les encaissements de l'affaire, et de chacun ses ventilations sur l'affaire pour le client de la facture.
         var encaissements = new List<(int Id, decimal Montant, string Titre, string Source, string IdExterne, string Payeur, string Mode)>();
-        await using (var cmd = new SqlCommand("""
+        await using (var cmd = cn.Commande("""
             SELECT e.ENCMT_ID_ENCMT, ISNULL(e.ENCMT_MONTANT, 0), ISNULL(e.ENCMT_NUMERO_TITRE, ''), ISNULL(e.ENCMT_EXT_SOURCE, ''), ISNULL(e.ENCMT_EXT_ID, ''),
                    ISNULL(e.ENCMT_DESIGNATION_PAYEUR, ''), ISNULL(mp.R_MODEPAIEME_LIBELLE_ECRAN, '')
             FROM v2.ENCAISSEMENT AS e LEFT JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
             WHERE e.ENCMT_ID_ENCMT IN (SELECT v.VENTI_ID_ENCMT FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = @a)
             ORDER BY e.ENCMT_ID_ENCMT
-            """, cn))
+            """))
         {
             cmd.Parameters.AddWithValue("@a", idAffaire);
             await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -335,10 +342,10 @@ public static class Facture
         foreach (var e in encaissements)
         {
             var ventilations = new List<(int Affaire, int Client, decimal Montant, DateTime Date)>();
-            await using (var cmd = new SqlCommand("""
+            await using (var cmd = cn.Commande("""
                 SELECT ISNULL(VENTI_ID_AFFRE, 0), ISNULL(VENTI_ID_CLIEN, 0), ISNULL(VENTI_MONTANT, 0), VENTI_DATE_VENTILATION
                 FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = @e ORDER BY VENTI_ID_VENTI
-                """, cn))
+                """))
             {
                 cmd.Parameters.AddWithValue("@e", e.Id);
                 await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -392,7 +399,7 @@ public static class Facture
         }
     }
 
-    private static async Task ComplementAsync(SqlConnection cn, XElement racine, LigneFacture f, (string Type, string Abrege, string NumeroCompte) client,
+    private static async Task ComplementAsync(Lecture cn, XElement racine, LigneFacture f, (string Type, string Abrege, string NumeroCompte) client,
         string auteur, List<Article> articles, int idAffaire, int idDemande, double solde, string symbole, bool franc, CancellationToken ct)
     {
         var format = (franc ? "{0:N0} " : "{0:N} ") + symbole;
@@ -401,7 +408,7 @@ public static class Facture
         if (client.Type.ToLowerInvariant() != "c")
         {
             decimal? walli = null, inpi = null;
-            await using (var cmd = new SqlCommand("SELECT AFFRE_WALLI_MONTANT_TTC, AFFRE_INPI_MONTANT_TTC FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", cn))
+            await using (var cmd = cn.Commande("SELECT AFFRE_WALLI_MONTANT_TTC, AFFRE_INPI_MONTANT_TTC FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a"))
             {
                 cmd.Parameters.AddWithValue("@a", idAffaire);
                 await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -431,7 +438,7 @@ public static class Facture
                     texte += "Facture à régler, montant restant dû : ";
                     Poser(racine, "FACTURE/MILIEU/MONTANT", txtMontant);
                     Poser(racine, "FACTURE/BAS/MONTANT", txtMontant);
-                    if (await GreffeEditions.ReglageAsync(cn, "PAIEMENT_EN_LIGNE", ct) is { Length: > 0 } url)
+                    if (await GreffeEditions.ReglageAsync(cn.Base, "PAIEMENT_EN_LIGNE", cn.Transaction, ct) is { Length: > 0 } url)
                         Poser(racine, "FACTURE/MILIEU/INFO_PAIEMENT", Environment.NewLine + "Règlement complémentaire de " + txtMontant + " sur " + url
                             + " rubrique « Payer en ligne », ou par chèque adressé au greffe" + Environment.NewLine);
                 }
@@ -439,9 +446,9 @@ public static class Facture
                 {
                     var demandesFacture = articles.Select(a => a.NumDemande).Distinct().ToHashSet(StringComparer.Ordinal);
                     var demandesAffaire = new List<(string Numero, string Etat)>();
-                    await using (var cmd = new SqlCommand("""
+                    await using (var cmd = cn.Commande("""
                         SELECT ISNULL(DMND_NUM_DEMANDE, ''), ISNULL(DMND_ETAT_DEMANDE, '') FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @a ORDER BY DMND_ID_DMND
-                        """, cn))
+                        """))
                     {
                         cmd.Parameters.AddWithValue("@a", idAffaire);
                         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -501,7 +508,7 @@ public static class Facture
         var adresseGreffe = await ParametreAsync(cn, "GRPAR_GREFFE_ADR_COMPLETE", ct);
         var tvaIntra = await ParametreAsync(cn, "GRPAR_NUM_TVA_INTRACOMM", ct);
         Poser(racine, "FACTURE/BAS/DESIGNATION_COMPLETE", adresseGreffe + (string.IsNullOrEmpty(tvaIntra) ? "" : "|N° TVA intracommunautaire : " + tvaIntra));
-        if (await GreffeEditions.ReglageAsync(cn, "FACTU_EPAIEMENT", ct) == "1")
+        if (await GreffeEditions.ReglageAsync(cn.Base, "FACTU_EPAIEMENT", cn.Transaction, ct) == "1")
         {
             // Le n° ePaiement : les 6 derniers chiffres hexadecimaux du SHA-1 de l'identifiant de la demande (Facture.cs:1821-1831).
             var sha1 = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(idDemande.ToString(CultureInfo.InvariantCulture))));
@@ -532,15 +539,15 @@ public static class Facture
 
     // ---------------------------------------------------------------------------------------------------------- lectures de la base V3
 
-    private static async Task<LigneFacture?> FactureAsync(SqlConnection cn, string numero, CancellationToken ct)
+    private static async Task<LigneFacture?> FactureAsync(Lecture cn, string numero, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("""
+        await using var cmd = cn.Commande("""
             SELECT FACTU_NUMERO_FACTURE, ISNULL(FACTU_NUM_DEMANDE, ''), FACTU_DATE_CREATION, FACTU_DATE_COMPTABILISATION, ISNULL(FACTU_MONTANT_TTC, 0),
                    ISNULL(FACTU_DESIGNATION_FACTURATION, ''), ISNULL(FACTU_LIGNE_ADRESSE_FACTURATION, ''), ISNULL(FACTU_SUITE_ADRESSE_FACTURATION, ''),
                    ISNULL(FACTU_CODE_POSTAL_FACTURATION, ''), ISNULL(FACTU_LOCALITE_POSTALE_FACTURATION, ''), ISNULL(FACTU_PAYS_FACTURATION, ''),
                    ISNULL(FACTU_REFERENCES_CLIENT, ''), ISNULL(FACTU_ALATTENTION, ''), ISNULL(FACTU_ID_CLIEN, 0), FACTU_ID_ADRBS, FACTU_ID_UTLST
             FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = @n
-            """, cn);
+            """);
         cmd.Parameters.AddWithValue("@n", numero);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
@@ -554,15 +561,15 @@ public static class Facture
 
     /// <summary>L'adresse de base de la facture (ADRESSE_BASE de RIG v2, reprise en rcs.Adresse sous le meme identifiant) ; le type de voie en
     /// clair (TYPE_VOIE.Libelle, rogne ; vide s'il n'existe pas).</summary>
-    private static async Task<AdresseBase?> AdresseAsync(SqlConnection cn, int id, CancellationToken ct)
+    private static async Task<AdresseBase?> AdresseAsync(Lecture cn, int id, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("""
+        await using var cmd = cn.Commande("""
             SELECT ISNULL(a.TypeSpecial, ''), ISNULL(a.ValeurSpecial, ''), ISNULL(a.PreAdresse, ''), ISNULL(a.NumeroVoie, ''), ISNULL(a.ComplementNumero, ''),
                    ISNULL(LTRIM(RTRIM(t.Libelle)), ''), ISNULL(a.NomVoie, ''), ISNULL(a.BoitePostale, ''), ISNULL(a.SuiteAdresse, ''),
                    ISNULL(a.CodePostal, ''), ISNULL(a.Localite, ''), ISNULL(a.Cedex, '')
             FROM rcs.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie
             WHERE a.Id = @id
-            """, cn);
+            """);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
@@ -570,9 +577,9 @@ public static class Facture
             r.GetString(7), r.GetString(8), r.GetString(9), r.GetString(10), r.GetString(11));
     }
 
-    private static async Task<(string Type, string Abrege, string NumeroCompte)?> ClientAsync(SqlConnection cn, int id, CancellationToken ct)
+    private static async Task<(string Type, string Abrege, string NumeroCompte)?> ClientAsync(Lecture cn, int id, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT ISNULL(Type, ''), ISNULL(Abrege, ''), ISNULL(NumeroCompte, '') FROM rec.Client WHERE Id = @id", cn);
+        await using var cmd = cn.Commande("SELECT ISNULL(Type, ''), ISNULL(Abrege, ''), ISNULL(NumeroCompte, '') FROM rec.Client WHERE Id = @id");
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? (r.GetString(0), r.GetString(1), r.GetString(2)) : null;
@@ -581,10 +588,10 @@ public static class Facture
     /// <summary>Le correspondant du coupon : l'auteur de la facture (UTILISATEUR de RIG v2, repris en soc.Compte par son IdV2), « civilite nom »
     /// (Utilisateur.CiviliteNom, rogne) ; ses initiales si le reglage INITIALES_POUR_INTERLOCUTEUR vaut 1 -- la V3 ne les a pas reprises : elle
     /// rend alors son abrege (ecart nomme ; le reglage vaut 0 sur RIG_DEV).</summary>
-    private static async Task<string?> AuteurAsync(SqlConnection cn, int idV2, CancellationToken ct)
+    private static async Task<string?> AuteurAsync(Lecture cn, int idV2, CancellationToken ct)
     {
-        var initiales = await GreffeEditions.ReglageAsync(cn, "INITIALES_POUR_INTERLOCUTEUR", ct) == "1";
-        await using var cmd = new SqlCommand("SELECT TOP (1) ISNULL(Civilite, ''), ISNULL(Nom, ''), ISNULL(Abrege, '') FROM soc.Compte WHERE IdV2 = @id ORDER BY Id", cn);
+        var initiales = await GreffeEditions.ReglageAsync(cn.Base, "INITIALES_POUR_INTERLOCUTEUR", cn.Transaction, ct) == "1";
+        await using var cmd = cn.Commande("SELECT TOP (1) ISNULL(Civilite, ''), ISNULL(Nom, ''), ISNULL(Abrege, '') FROM soc.Compte WHERE IdV2 = @id ORDER BY Id");
         cmd.Parameters.AddWithValue("@id", idV2);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
@@ -592,23 +599,23 @@ public static class Facture
     }
 
     /// <summary>La demande de la facture (par son numero ; la plus ancienne si la base en porte deux) : son identifiant et son affaire.</summary>
-    private static async Task<(int Id, int? IdAffaire)?> DemandeAsync(SqlConnection cn, string numero, CancellationToken ct)
+    private static async Task<(int Id, int? IdAffaire)?> DemandeAsync(Lecture cn, string numero, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) DMND_ID_DMND, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n ORDER BY DMND_ID_DMND", cn);
+        await using var cmd = cn.Commande("SELECT TOP (1) DMND_ID_DMND, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n ORDER BY DMND_ID_DMND");
         cmd.Parameters.AddWithValue("@n", numero);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1)) : null;
     }
 
-    private static async Task<List<Article>> ArticlesAsync(SqlConnection cn, string numero, CancellationToken ct)
+    private static async Task<List<Article>> ArticlesAsync(Lecture cn, string numero, CancellationToken ct)
     {
         var liste = new List<Article>();
-        await using var cmd = new SqlCommand("""
+        await using var cmd = cn.Commande("""
             SELECT ARTUT_ID_ARTUT, ISNULL(ARTUT_CODE_ARTICLE, ''), ISNULL(ARTUT_LIBELLE, ''), ISNULL(ARTUT_COMMENTAIRE, ''), ISNULL(ARTUT_PRIX_UHT, 0),
                    ISNULL(ARTUT_QUANTITE, 0), ISNULL(ARTUT_TAUX_TVA, 0), ISNULL(ARTUT_MONTANT_INPI, 0), ISNULL(ARTUT_MONTANT_BODACC, 0),
                    ISNULL(ARTUT_MONTANT_AUTRE, 0), ARTUT_DATE_CREATION, ISNULL(ARTUT_NUM_DEMANDE, '')
             FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = @n ORDER BY ARTUT_ID_ARTUT
-            """, cn);
+            """);
         cmd.Parameters.AddWithValue("@n", numero);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
@@ -618,13 +625,13 @@ public static class Facture
         return liste;
     }
 
-    private static async Task<Origine?> OrigineAsync(SqlConnection cn, Article a, CancellationToken ct)
+    private static async Task<Origine?> OrigineAsync(Lecture cn, Article a, CancellationToken ct)
     {
         var code = a.Code.Length > 6 && a.Code.StartsWith("LIBRE#", StringComparison.Ordinal) ? "LIBRE" : a.Code;
-        await using var cmd = new SqlCommand("""
+        await using var cmd = cn.Commande("""
             SELECT TOP (1) ISNULL(LTRIM(RTRIM(ARTCL_TYPE_ARTICLE)), ''), ISNULL(ARTCL_REGROUPE_FACTURE, 0) FROM v2.ARTICLE
             WHERE ARTCL_CODE_ARTICLE_RIG = @c AND ARTCL_DATE_APPLICATION <= @d AND ARTCL_STATUT = 'A' ORDER BY ARTCL_DATE_APPLICATION DESC
-            """, cn);
+            """);
         cmd.Parameters.AddWithValue("@c", code);
         cmd.Parameters.AddWithValue("@d", a.Creation);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -632,27 +639,27 @@ public static class Facture
     }
 
     /// <summary>Le code imprime d'un article : la nomenclature de l'article du tarif en vigueur aujourd'hui (Article.GetArticleNomencalutre), sinon son code.</summary>
-    private static async Task<string> NomenclatureAsync(SqlConnection cn, string code, CancellationToken ct)
+    private static async Task<string> NomenclatureAsync(Lecture cn, string code, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("""
+        await using var cmd = cn.Commande("""
             SELECT TOP (1) ARTCL_NOMENCLATURE FROM v2.ARTICLE
             WHERE ARTCL_CODE_ARTICLE_RIG = @c AND ARTCL_DATE_APPLICATION <= GETDATE() AND ARTCL_STATUT = 'A' ORDER BY ARTCL_DATE_APPLICATION DESC
-            """, cn);
+            """);
         cmd.Parameters.AddWithValue("@c", code);
         return await cmd.ExecuteScalarAsync(ct) is string n && n.Length > 0 ? n : code;
     }
 
-    private static async Task<string?> PaysAsync(SqlConnection cn, string code, CancellationToken ct)
+    private static async Task<string?> PaysAsync(Lecture cn, string code, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) Libelle FROM ref.Pays WHERE Code = @c", cn);
+        await using var cmd = cn.Commande("SELECT TOP (1) Libelle FROM ref.Pays WHERE Code = @c");
         cmd.Parameters.AddWithValue("@c", code);
         return await cmd.ExecuteScalarAsync(ct) as string;
     }
 
     /// <summary>Le symbole de la monnaie du greffe et son adresse (CODE_GREFFE.GetAdresseComplete(« | »), CODE_GREFFE.cs:293-356).</summary>
-    private static async Task<(string Symbole, string AdresseComplete)> CodeGreffeAsync(SqlConnection cn, string code, CancellationToken ct)
+    private static async Task<(string Symbole, string AdresseComplete)> CodeGreffeAsync(Lecture cn, string code, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("""
+        await using var cmd = cn.Commande("""
             SELECT ISNULL(m.Symbole, ''), ISNULL(g.NumeroVoie, ''), ISNULL(g.ComplementNumero, ''),
                    ISNULL(t.Libelle, ''), ISNULL(g.NomVoie, ''), ISNULL(g.BoitePostale, ''),
                    ISNULL(g.SuiteAdresse, ''), ISNULL(g.CodePostal, ''), ISNULL(g.LocalitePostale, ''),
@@ -662,7 +669,7 @@ public static class Facture
             LEFT JOIN ref.TypeVoie AS t ON t.Code = g.TypeVoie
             LEFT JOIN ref.Pays AS p ON p.Code = g.Pays
             WHERE g.Code = @c
-            """, cn);
+            """);
         cmd.Parameters.AddWithValue("@c", code);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return ("", "");
@@ -679,16 +686,16 @@ public static class Facture
     }
 
     /// <summary>Un parametre du greffe (GREFFE_PARAMETRE de RIG v2, repris en soc.ParametreGreffe, SOC-003) ; vide s'il n'existe pas.</summary>
-    private static async Task<string> ParametreAsync(SqlConnection cn, string colonne, CancellationToken ct)
+    private static async Task<string> ParametreAsync(Lecture cn, string colonne, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) CONVERT(nvarchar(4000), Valeur) FROM soc.ParametreGreffe WHERE Colonne = @c", cn);
+        await using var cmd = cn.Commande("SELECT TOP (1) CONVERT(nvarchar(4000), Valeur) FROM soc.ParametreGreffe WHERE Colonne = @c");
         cmd.Parameters.AddWithValue("@c", colonne);
         return await cmd.ExecuteScalarAsync(ct) as string ?? "";
     }
 
-    private static async Task<int> CompterAsync(SqlConnection cn, string requete, int idAffaire, CancellationToken ct)
+    private static async Task<int> CompterAsync(Lecture cn, string requete, int idAffaire, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand(requete, cn);
+        await using var cmd = cn.Commande(requete);
         cmd.Parameters.AddWithValue("@a", idAffaire);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
     }
