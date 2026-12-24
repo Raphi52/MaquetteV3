@@ -1486,6 +1486,8 @@ public static partial class PreparationDonneesDev
             new("CLIENT_ADRESSE", ["CLIAD_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
             // L'adresse d'une immatriculation a l'etranger, sans cle elle aussi : l'import refuse la ligne dont l'adresse manque (rcs.ImmatriculationExterieure, lot 27 du plan-ed72ac5b).
             new("HORS_RESSORT", ["HRRSS_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
+            // Le registre scelle d'une inscription, sans cle lui aussi : la V3 en a une (rcs.InscriptionRegistre.IdRegistreAuthentique, meme lot).
+            new("INSCRIPTION_RCS", ["INSRC_ID_RGAUT"], "REGISTRE_AUTHENTIQUE", ["RGAUT_ID_RGAUT"]),
         ],
         Enfants =
         [
