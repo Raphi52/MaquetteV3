@@ -430,3 +430,14 @@ valeur: Dirigeants › Changements de représentant permanent = [{"Fonction": "P
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 erreur: Dirigeants › Changements de représentant permanent = Ligne 1 : « Lemaire » n'est pas un représentant permanent inscrit de MB1 HOLDING.
+---
+# L'ADRESSE CONFIDENTIELLE D'UN REPRÉSENTANT (TexteOccultation, ULT_CMPMNTOBS.cls:1882 ; MB1 7007480, 6840901) : la sienne, pas celle de sa société ; les deux lignes sont « M »,
+# et la société garde sa date d'effet d'avant (D2632000921). ROUGE avant : la V3 ne
+# savait désigner qu'un dirigeant.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000923
+valeur: Évènements › Date d'effet = 2026-12-14
+valeur: Adresse d'un dirigeant › Adresses confidentielles (OCDOM) = [{"Fonction": "PRPM", "Nom": "MB1 HOLDING", "Représentant permanent": "Brun"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(CONVERT(int, r.EstAdresseOccultee), r.ModificationCfe, '|', CONVERT(int, g.EstAdresseOccultee), g.ModificationCfe, '|', CONVERT(char(10), g.DateEffetModification, 103), '|', RIGHT(m.Texte, 56)) FROM v2.DEMANDE AS d JOIN rcs.Dirigeant AS g ON g.IdAction = d.DMND_ID_ACTRC JOIN rcs.RepresentantNomme AS r ON r.IdDirigeant = g.Id AND r.EstSupprime = 0 JOIN rcs.Mention AS m ON m.IdAction = d.DMND_ID_ACTRC AND m.TypeMention = 'OCDOM' WHERE d.DMND_ID_DMND = 3200923 => 1M|0M|13/12/2026|Occultation de l'adresse du représentant Odile Rose VERT

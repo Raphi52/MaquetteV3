@@ -18,6 +18,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 internal sealed partial class EcrivainModificationRcs
 {
     internal const string ChampChangementsRepresentant = "Changements de représentant permanent", ColonneMouvement = "Mouvement (arrive ou part)";
+    internal const string ColonneRepresentantOcculte = "Représentant permanent";
     private const string Arrive = "arrive", Part = "part";
 
     /// <summary>Ce qu'une société dirigeante du dossier change à ses représentants : ceux qui partent (leur ligne), ceux qui arrivent. Aucun des deux : la société est seulement marquée modifiée.</summary>
@@ -90,6 +91,25 @@ internal sealed partial class EcrivainModificationRcs
             liste.Add((r.GetInt32(0), new Representant(r.GetString(1), r.GetString(2), r.GetString(3), default, "", "", "", "", "", r.IsDBNull(4) ? null : r.GetString(4))));
         return liste;
     }
+
+    /// <summary>L'adresse d'un représentant devient confidentielle (OCDOM ; TexteOccultation, ULT_CMPMNTOBS.cls:1882) : la sienne, jamais celle de sa société ; tous deux sont « M » si rien d'autre ne les
+    /// change (7007480, 6840901), et la société garde sa date d'effet (4 demandes sur 4). Rend sa ligne de mention ; vide si la société n'a pas ce représentant, ce que la lecture a déjà refusé.</summary>
+    private static async Task<string> OcculterRepresentantAsync(GesteEnCours geste, int idDossier, int idAction, string fonction, string societe, string representant, CancellationToken ct)
+    {
+        var texte = "";
+        foreach (var d in await DirigeantsAsync(geste, idDossier, fonction, societe, ct))
+            foreach (var (id, qui) in (await RepresentantsInscritsAsync(geste, d.Id, ct)).Where(r => EstNomme(r.Qui, representant)))
+            {
+                await geste.EcrireAsync("UPDATE rcs.RepresentantPermanent SET EstAdresseOccultee = 1, ModificationCfe = CASE WHEN ModificationCfe = N'N' AND IdDirigeant IN (SELECT Id FROM rcs.Dirigeant WHERE IdAction = @a) THEN N'N' ELSE N'M' END WHERE Id = @i",
+                    ct, new SqlParameter("@a", idAction), new SqlParameter("@i", id));
+                await geste.EcrireAsync("UPDATE rcs.Dirigeant SET ModificationCfe = CASE WHEN IdAction = @a THEN ModificationCfe ELSE N'M' END, IdAction = @a WHERE Id = @i", ct, new SqlParameter("@a", idAction), new SqlParameter("@i", d.Id));
+                texte += $"\r\nOccultation de l'adresse du représentant {qui.Prenoms} {qui.NomUsage ?? qui.Nom}";
+            }
+        return texte;
+    }
+
+    /// <summary>« LEMAIRE » ou « LEMAIRE Paul » désigne ce représentant.</summary>
+    private static bool EstNomme(Representant q, string saisi) => string.Equals(q.Nom, saisi, StringComparison.OrdinalIgnoreCase) || string.Equals($"{q.Nom} {q.Prenoms}", saisi, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>« \r\nDépart du représentant : X\r\nAjout du représentant : Y » (TexteRepresentantPM) ; vide sans changement.</summary>
     private static async Task<string> TexteRepresentantsAsync(GesteEnCours geste, IEnumerable<Representant> partants, IEnumerable<Representant> nouveaux, CancellationToken ct)
