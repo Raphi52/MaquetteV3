@@ -15,7 +15,7 @@ valeur: Formalité › Motif = CES40 — cessation d'office d'activité (R. 123-
 valeur: Formalité › Date d'effet = 2026-01-15
 resultat: fait
 controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), '|', EtatInpi, '|', CASE WHEN DateFormaliteCessation IS NULL THEN '-' ELSE '+' END) FROM rcs.Dossier WHERE Id = 9120004 => 2|20260115|AEnvoyer|+
-controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, ' ', ETBLS_NUM_ORDRE, ' ', CONVERT(int, ETBLS_SUPPRIME), ISNULL(ETBLS_ETAT_ETBLS_CFE, '-')), ', ') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 9120004 => SPM 1 0-, AEPM 100001 1F
+controle: SELECT STRING_AGG(CONCAT(TypeAdresse, ' ', Ordre, ' ', CONVERT(int, EstSupprime), ISNULL(Etat, '-')), ', ') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE IdDossier = 9120004 => SPM 1 0-, AEPM 100001 1F
 controle: SELECT m.Texte FROM rcs.Mention AS m WHERE m.IdDossier = 9120004 AND m.TypeMention = 'CES40' => Mention d'office de cessation d'activité en application de l'article R 123-125 du code de commerce à compter du 15/01/2026
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MOF' AND DMND_ID_DSRCS = 9120004) => MOFRCSED_1_IMP 1, KBISXML_1_PDF 3, AINPI_1_IMP 4
 ---

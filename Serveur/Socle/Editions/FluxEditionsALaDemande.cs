@@ -121,15 +121,15 @@ internal static partial class FluxEditionsRcs
         if (!parDates && string.IsNullOrEmpty(p.GetValueOrDefault(ParamDuNumero))) return false;
         var depots = await LignesAsync(cn, $"""
             SELECT d.Id, d.DateDepot, d.NumeroDepot, a.Id AS IdAction, a.IdDossier, a.IdNonInscrit, s.NumeroGestion, s.Siren, pm.Denomination, fj.LibelleDeveloppe AS Forme,
-                   pp.Patronyme, pp.Prenoms, pp.NomUsage, siege.ETBLS_ID_ADRBS AS IdAdresse,
-                   ni.Numero AS NumeroNi, ni.Denomination AS DenominationNi, siegeNi.ETBLS_ID_ADRBS AS IdAdresseNi
+                   pp.Patronyme, pp.Prenoms, pp.NomUsage, siege.IdAdresse,
+                   ni.Numero AS NumeroNi, ni.Denomination AS DenominationNi, siegeNi.IdAdresse AS IdAdresseNi
             FROM rcs.Depot AS d JOIN rcs.Action AS a ON a.IdDepot = d.Id LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
             LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
             LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
             LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = s.Id
-            OUTER APPLY (SELECT TOP (1) x.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS x WHERE x.ETBLS_ID_DSRCS = s.Id AND x.ETBLS_TYPE_ADRESSE IN ('SPM', 'EPP', 'APA') ORDER BY x.ETBLS_ID_ETBLS) AS siege
+            OUTER APPLY (SELECT TOP (1) x.IdAdresse FROM rcs.Etablissement AS x WHERE x.IdDossier = s.Id AND x.TypeAdresse IN ('SPM', 'EPP', 'APA') ORDER BY x.Id) AS siege
             LEFT JOIN rcs.NonInscrit AS ni ON ni.IdDossier = a.IdNonInscrit
-            OUTER APPLY (SELECT TOP (1) x.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS x WHERE x.ETBLS_ID_NINSC = ni.Id ORDER BY x.ETBLS_ID_ETBLS) AS siegeNi
+            OUTER APPLY (SELECT TOP (1) x.IdAdresse FROM rcs.Etablissement AS x WHERE x.IdDossier = ni.IdDossier ORDER BY x.Id) AS siegeNi
             WHERE d.CategorieDepot IN ('A', 'P', 'D', 'E', 'F') AND {(parDates ? "d.DateDepot >= @du AND d.DateDepot < DATEADD(day, 1, @au)" : "d.NumeroDepot BETWEEN @n1 AND @n2")}
             ORDER BY d.NumeroDepot, a.Id
             """, ct, ("@du", Date(p, ParamDu)), ("@au", Date(p, ParamAu)), ("@n1", p.GetValueOrDefault(ParamDuNumero)), ("@n2", p.GetValueOrDefault(ParamAuNumero)));
@@ -323,7 +323,7 @@ internal static partial class FluxEditionsRcs
             : (V("Prenom").Length > 0 ? PremieresMajuscules(V("Prenom")) + " " : "") + V("Nom").ToUpper(FluxModelesHtml.Fr);
         references.Operation("interlocuteur").Ult("'Votre interlocuteur :'", "Interlocuteur :").Ult("interlocuteur", interlocuteur);
         var nom = dossier.Pp ? Phrase(P("Code"), P("NomUsage"), P("Prenom")) : dossier.Denomination;
-        var adresse = await AdresseEtiquetteAsync(cn, dossier.Id, "ETBLS_SUPPRIME = 0 AND ETBLS_TYPE_ADRESSE IN ('EPP', 'SPM', 'HRP', 'HRM', 'APA')", false, ct);
+        var adresse = await AdresseEtiquetteAsync(cn, dossier.Id, "EstSupprime = 0 AND TypeAdresse IN ('EPP', 'SPM', 'HRP', 'HRM', 'APA')", false, ct);
         var politesse = await ScalaireTexteAsync(cn, "SELECT TOP (1) PolitesseSimple FROM ref.Civilite WHERE Code = @c", ct, ("@c", dossier.Pp && P("Code").Length > 0 ? P("Code") : "PM"));
         flux.Etape("Courrier vide", false).Operation("Courrier vide").Ult("adresse destinataire", nom + "|" + adresse).Ult("Ville, le date", "(VilleMin), le (Date)")
             .Ult("Le Greffier du Tribunal...", "Le Greffier du Tribunal de Commerce (De NomMin)").Ult("Politesse simplifiée", politesse).Ult("Sceau", "(Sceau)");

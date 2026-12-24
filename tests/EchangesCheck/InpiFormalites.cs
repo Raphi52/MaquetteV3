@@ -133,9 +133,7 @@ internal static partial class BancDemat
             await CopierStructure(copie, cn, "v2." + t);
         foreach (var t in new[] { "TYPE_PJ_CREFO", "ABREGE_PIECE", "ETAT_DEMANDE" })
             await CopierLignes(copie, cn, "v2." + t, "1=1");
-        foreach (var t in new[] { "ORIGINE_FONDS", "ETABLISSEMENT" }) await CopierStructure(copie, cn, "v2." + t);
-        await CopierLignes(copie, cn, "v2.ORIGINE_FONDS", "1=1");
-        await CopierLignes(copie, cn, "rcs.TypeActe", "1=1");
+        foreach (var t in new[] { "TypeOrigineFonds", "TypeActe" }) await CopierLignes(copie, cn, "rcs." + t, "1=1");
         foreach (var t in new[] { "Pays", "FormeJuridique", "Commune", "TypeAdresse", "InformationGreffe" })   // creees par les migrations REF
             await CopierLignes(copie, cn, "ref." + t, "1=1");
         await CopierLignes(copie, cn, "soc.Compte", "CompteWindows='AMISERVICE'");
@@ -151,7 +149,7 @@ internal static partial class BancDemat
         if (notifications)
         {
             foreach (var t in new[] { "DEMAT_NOTIF", "DEMAT_NOTIF_FICHIERS", "DEMAT_NOTIF_CT", "DEMAT_NOTIF_CT_FICHIERS", "NOTIFICATION_RCS_XML", "NOTIFICATION_RCS_XML_DETAIL", "NOTIFICATION_RCS_XML_MANDATAIRE",
-                "TYPE_NOTIFICATION_RCS_XML", "NOTIFICATION_JUD_XML", "PROCEDURE_COLLECTIVE", "GED_RIG", "VIDIGED_INDEX", "DEMANDE_EDITION", "FACTURE", "ETABLISSEMENT" }) await CopierStructure(copie, cn, "v2." + t);
+                "TYPE_NOTIFICATION_RCS_XML", "NOTIFICATION_JUD_XML", "PROCEDURE_COLLECTIVE", "GED_RIG", "VIDIGED_INDEX", "DEMANDE_EDITION", "FACTURE" }) await CopierStructure(copie, cn, "v2." + t);
             await NotificationsAsync(cn, edi, communeSql, baseSql, pieces, exiger);
             return;
         }

@@ -139,10 +139,10 @@ internal static class InpiLiasses
     private static async Task<int> EtablissementsVivantsAsync(GesteEnCours g, int dossier, string codeGreffe, CancellationToken ct)
     {
         await using var r = await g.LireAsync("""
-            SELECT COUNT(*) FROM v2.ETABLISSEMENT e JOIN ref.TypeAdresse t ON t.Code = e.ETBLS_TYPE_ADRESSE
-            WHERE e.ETBLS_ID_DSRCS = @d AND e.ETBLS_SUPPRIME = 0 AND t.EstAncienEtablissement = 0
-              AND e.ETBLS_TYPE_ADRESSE NOT IN ('HRM', 'SPM', 'NQS', 'HRP', 'XPP')
-              AND (e.ETBLS_CODE_GREFFE IS NULL OR RTRIM(e.ETBLS_CODE_GREFFE) =
+            SELECT COUNT(*) FROM rcs.Etablissement e JOIN ref.TypeAdresse t ON t.Code = e.TypeAdresse
+            WHERE e.IdDossier = @d AND e.EstSupprime = 0 AND t.EstAncienEtablissement = 0
+              AND e.TypeAdresse NOT IN ('HRM', 'SPM', 'NQS', 'HRP', 'XPP')
+              AND (e.CodeGreffe IS NULL OR RTRIM(e.CodeGreffe) =
                    ISNULL((SELECT TOP (1) RTRIM(i.CodeGreffePourAdresse) FROM ref.InformationGreffe i ORDER BY i.Id), @g))
             """, ct, new SqlParameter("@d", dossier), new SqlParameter("@g", codeGreffe));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
@@ -195,8 +195,8 @@ internal static class InpiLiasses
         }
         var libelle = Valeur(etablissement, "ORE", "E21", "E21.2").ToLower(CultureInfo.CurrentCulture);
         await using var r = await g.LireAsync("""
-            SELECT RTRIM(R_ORIGINEFON_VALEUR), R_ORIGINEFON_VALEUR_NFEAI_RECEP FROM v2.ORIGINE_FONDS
-            WHERE CHARINDEX(@separateur + @o + @separateur, @separateur + R_ORIGINEFON_VALEUR_NFEAI_RECEP + @separateur) > 0 ORDER BY R_ORIGINEFON_VALEUR
+            SELECT Code, CodesInpi FROM rcs.TypeOrigineFonds
+            WHERE CHARINDEX(@separateur + @o + @separateur, @separateur + CodesInpi + @separateur) > 0 ORDER BY Code
             """, ct, new SqlParameter("@separateur", ";"), new SqlParameter("@o", origine));
         while (await r.ReadAsync(ct))
             if (origine != "9" || libelle != "" && r.GetString(1).Split(';', StringSplitOptions.RemoveEmptyEntries)

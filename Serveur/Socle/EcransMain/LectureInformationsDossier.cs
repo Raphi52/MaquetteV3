@@ -128,8 +128,10 @@ public static partial class LectureInformationsDossier
         var locations = await Lire("LOI_1956", "LOI56", "ID_LOI56", ("ID_LOI56", Cles(etablissements, "ID_LOI56")), ("ID_ANACT", Ids(branches)));
         var mutations = (await Lire("MUTATION_FONDS", "MTFND", "ID_MTFND", ("ID_MTFND", Cles(etablissements, "ID_MTFND")), ("ID_ANACT", Ids(branches))))
             .Where(m => m.Colonnes.GetValueOrDefault("MONTANT") is not -1m).ToList();
-        var entourage = ParOrdre(await Lire("ENTOURAGE", "ENTRG", "ID_ENTRG", ("ID_INSPM", Ids(morales)), ("ID_ETBLS", Ids(etablissements)), ("ID_ANACT", Ids(branches)),
-            ("ID_ENTRG", Cles(locations, "ID_ENTRG").Concat(Cles(mutations, "ID_ENTRG")))));
+        // Celui de la societe, d'un etablissement ou d'une branche ; sinon, celui que nomme l'origine d'un fonds de la fiche.
+        var duFonds = Cles(locations, "ID_ENTRG").Concat(Cles(mutations, "ID_ENTRG")).ToHashSet();
+        var entourage = ParOrdre(await Lire("ENTOURAGE", "ENTRG", "ID_ENTRG", ("ID_INSPM", duDossier)))
+            .Where(e => e.Cle("ID_INSPM") is not null || e.Cle("ID_ETBLS") is not null || e.Cle("ID_ANACT") is not null || duFonds.Contains(e.Id)).ToList();
         var situations = await Lire("SITUATION_MATRIMO", "MTRMN", "ID_MTRMN", ("ID_INSPP", duDossier), ("ID_MTRMN", Cles(dirigeantsPp, "ID_MTRMN")));
         var tns = await Lire("TNS", "TNS", "ID_TNS", ("ID_INSPP", Ids(physiques)), ("ID_DRGPP", Cles(dirigeantsPp, "ID_LIGNE_V2")));
 

@@ -238,19 +238,19 @@ public static class AvisJudiciairesBanqueDeFrance
             LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = d.Id
             LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = d.Id
             LEFT JOIN rcs.NonInscrit AS n ON n.Id = p.PRCLL_ID_NINSC
-            LEFT JOIN v2.ETABLISSEMENT AS et ON et.ETBLS_ID_NINSC = n.Id
+            LEFT JOIN rcs.Etablissement AS et ON et.IdDossier = n.IdDossier
             OUTER APPLY (SELECT pp.Patronyme, pp.Prenoms, pp.NomUsage, pp.Civilite, pp.DateNaissance AS NeLe, pp.NaissanceNonControlee AS NeVers, pp.PaysNaissance AS Pays,
                                 pp.LieuNaissance AS Lieu, pp.DepartementNaissance AS Departement, pp.ArrondissementNaissance AS Arrondissement, pp.IdAdresseDomicile AS IdAdresse
                          WHERE pp.IdDossier IS NOT NULL
                          UNION ALL
                          SELECT n.Patronyme, n.Prenoms, n.NomUsage, n.Civilite, n.DateNaissance, n.NaissanceNonControlee, n.PaysNaissance, n.LieuNaissance,
-                                n.DepartementNaissance, n.ArrondissementNaissance, et.ETBLS_ID_ADRBS
+                                n.DepartementNaissance, n.ArrondissementNaissance, et.IdAdresse
                          WHERE pp.IdDossier IS NULL) AS x
             LEFT JOIN rcs.Adresse AS a ON a.Id = x.IdAdresse
             LEFT JOIN ref.TypeVoie AS v ON v.Code = a.TypeVoie
             LEFT JOIN ref.Pays AS pn ON pn.Code = x.Pays
             LEFT JOIN ref.Pays AS pa ON pa.Code = a.Pays
-            WHERE p.PRCLL_NUM_PC = @pc ORDER BY p.PRCLL_ID_PRCLL, et.ETBLS_ID_ETBLS;
+            WHERE p.PRCLL_NUM_PC = @pc ORDER BY p.PRCLL_ID_PRCLL, et.Id;
             """, ct, ("@pc", pc));
         if (l is null) return new Personne();
         if (l["Morale"] is not null) return new Personne(Denomination: l.T("DenominationMorale"), EstMorale: true);

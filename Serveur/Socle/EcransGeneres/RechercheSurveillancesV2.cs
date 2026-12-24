@@ -267,12 +267,12 @@ internal static partial class RechercheSurveillancesV2
                 case Intervalle.MentionDeuxMois: w.Append(Borne($"DATEADD(M, {d}, DATEADD(MM, 2, DSSRC_DATE_FORMALITE_CESS))", c.DateDu, c.DateAu)); break;
                 case Intervalle.ImmatCinqAns:
                     requete = requete.Replace("{0}", Borne($"DATEADD(M, {d}, DATEADD(MM, 57, DSSRC_DATE_IMMAT))", c.DateDu, c.DateAu))
-                                     .Replace("{1}", Borne($"DATEADD(M, {d}, DATEADD(MM, 57, ETBLS_DATE_DEBUT))", c.DateDu, c.DateAu));
+                                     .Replace("{1}", Borne($"DATEADD(M, {d}, DATEADD(MM, 57, DateDebut))", c.DateDu, c.DateAu));
                     break;
                 case Intervalle.SansActiviteDeuxAns: w.Append(Borne($"DATEADD(M, {d}, DATEADD(YYYY, 2, DSSRC_DATE_IMMAT))", c.DateDu, c.DateAu)); break;
                 case Intervalle.DateCloture: requete = requete.Replace("{0}", DateHeure(c.DateDu ?? DateTime.MinValue)); break;
             }
-            if (c.ExclureNotification) w.Append(" AND NOT EXISTS ( SELECT 1 FROM HORS_RESSORT WHERE HRRSS_ID_DSRCS = dssrc_id_dsrcs) ").Append(nl);
+            if (c.ExclureNotification) w.Append(" AND NOT EXISTS ( SELECT 1 FROM HORS_RESSORT WHERE IdDossier = dssrc_id_dsrcs) ").Append(nl);
             // Relance N > 1 : la relance precedente, echue (:1027-1063).
             if (c.NumRelance != 1)
             {

@@ -95,7 +95,7 @@ internal static class ControleEcarts
                     await LirePairesAsync(v2, $"SELECT reu.IdReunie, reu.IdGardee FROM ({reunions}) AS reu (IdReunie, IdGardee)", gardees, ct);
                 var l2 = await ListeV2Async(v2, l.SourceV2, 2, ct, v => ValeurImport.Cle(v) is { } k ? gardees.GetValueOrDefault(k, k) : null);
                 var l3 = await ListeV3Async(v3, tx,
-                    $"SELECT e.{t.SqlReprise}, p.{visee.SqlReprise} FROM {t.NomSql} e LEFT JOIN {visee.NomSql} p ON p.{SqlNom.Q(cle.ColonneVisee)} = e.{SqlNom.Q(cle.Colonne)} " +
+                    $"SELECT e.{t.SqlReprise}, {visee.SqlVisee(l, "p")} FROM {t.NomSql} e LEFT JOIN {visee.NomSql} p ON p.{SqlNom.Q(cle.ColonneVisee)} = e.{SqlNom.Q(cle.Colonne)} " +
                     $"WHERE {t.Importees(tableV2 is not null, "e.")};", tableV2, 2, ct);
                 if (Difference(l2, l3, StringComparer.OrdinalIgnoreCase) is { } d)
                     Ecart($"liens {l.Colonne}", $"{l2.Count} lien(s)", $"{l3.Count} lien(s)", d + $" (paire : IdV2 de la ligne -> IdV2 de la ligne visee dans {visee.Nom})");

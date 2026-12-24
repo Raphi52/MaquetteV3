@@ -66,7 +66,10 @@ internal static partial class BancDemat
             SET IDENTITY_INSERT rcs.Action OFF;
             """, ("@action", action), ("@dossier", a["dossier"]), ("@inscription", a["inscription"]), ("@passage", a["passage"]), ("@chrono", a["chrono"]?.ToString()?.Trim()), ("@le", a["le"]),
             ("@gestion", a["gestion"]!.ToString()!.Trim()), ("@siren", a["siren"]?.ToString()?.Trim()), ("@type", a["type"]), ("@patronyme", pp?["INSPP_PATRONYME"]?.ToString()?.Trim()));
-        await ImporterAsync(cn, "ETABLISSEMENT", $"ETBLS_ID_DSRCS = {a["dossier"]}");
+        await Sql(cn, $"ALTER TABLE rcs.Etablissement NOCHECK CONSTRAINT ALL; DELETE FROM rcs.Etablissement WHERE IdDossier = {a["dossier"]}");
+        foreach (var e in await Lignes(RigDev, $"SELECT ETBLS_NUM_ORDRE ordre, RTRIM(ETBLS_TYPE_ADRESSE) type, ETBLS_ID_ADRBS adresse, ETBLS_SUPPRIME supprime, RTRIM(ETBLS_CODE_GREFFE) greffe FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = {a["dossier"]} ORDER BY ETBLS_ID_ETBLS"))
+            await Sql(cn, "INSERT INTO rcs.Etablissement (IdDossier, Ordre, TypeAdresse, IdAdresse, EstSupprime, CodeGreffe) VALUES (@d, @o, @t, @a, @s, @g)",
+                ("@d", a["dossier"]), ("@o", e["ordre"]), ("@t", e["type"]), ("@a", e["adresse"]), ("@s", e["supprime"]), ("@g", e["greffe"]));
         var pm = (await Lignes(RigDev, $"SELECT * FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS = {a["dossier"]}")).FirstOrDefault();
         await PoserInscritAsync(cn, a["dossier"]!, pm?["INSPM_DENOMINATION_USAGE"], pm?["INSPM_SIGLE"], pm?["INSPM_FORME_JURIDIQUE_UTI"], pp?["INSPP_PATRONYME"], pp?["INSPP_PRENOMS_ETAT_CIVIL"],
             pp?["INSPP_PRENOM_USAGE"], pp?["INSPP_NOM_USAGE"], pp?["INSPP_PSEUDONYME"]);
@@ -106,7 +109,7 @@ internal static partial class BancDemat
         await Sql(cn, """
             DECLARE @sql nvarchar(max) = N'';
             SELECT @sql += N'ALTER TABLE ' + OBJECT_SCHEMA_NAME(c.object_id) + N'.' + OBJECT_NAME(c.object_id) + N' ADD DEFAULT 0 FOR [' + c.name + N'];' FROM sys.columns c
-            WHERE c.object_id IN (OBJECT_ID('v2.ETABLISSEMENT'), OBJECT_ID('v2.DEMANDE_EDITION'), OBJECT_ID('v2.NOTIFICATION_RCS_XML'), OBJECT_ID('v2.GED_RIG')) AND c.is_nullable = 0 AND c.is_identity = 0 AND c.default_object_id = 0 AND TYPE_NAME(c.system_type_id) IN ('bit', 'int', 'smallint', 'tinyint');
+            WHERE c.object_id IN (OBJECT_ID('v2.DEMANDE_EDITION'), OBJECT_ID('v2.NOTIFICATION_RCS_XML'), OBJECT_ID('v2.GED_RIG')) AND c.is_nullable = 0 AND c.is_identity = 0 AND c.default_object_id = 0 AND TYPE_NAME(c.system_type_id) IN ('bit', 'int', 'smallint', 'tinyint');
             EXEC (@sql);
             """);
         await PoserInscritAsync(cn, (await Scalaire(cn, "SELECT TOP (1) Id FROM rcs.Dossier WHERE Siren = '123456789'"))!, "ESSAI");
@@ -114,7 +117,7 @@ internal static partial class BancDemat
             ALTER TABLE rcs.Action NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.InscriptionRegistre NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Adresse NOCHECK CONSTRAINT ALL;
             DECLARE @d int = (SELECT TOP (1) Id FROM rcs.Dossier WHERE Siren = '123456789'), @dmnd int = (SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RY');
             SET IDENTITY_INSERT rcs.Adresse ON; INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, NomVoie, Localite, CodePostal, CodeInsee) VALUES (990001, '4', 'bis', 'DU TEST', 'GRENOBLE', '38000', '38185'); SET IDENTITY_INSERT rcs.Adresse OFF;
-            INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_ID_ADRBS, ETBLS_NUM_ORDRE, ETBLS_ETAT_INFO) VALUES (@d, 'SPM', 0, 990001, 1, '1');
+            ALTER TABLE rcs.Etablissement NOCHECK CONSTRAINT ALL; INSERT INTO rcs.Etablissement (IdDossier, TypeAdresse, IdAdresse, Ordre) VALUES (@d, 'SPM', 990001, 1);
             SET IDENTITY_INSERT rcs.InscriptionRegistre ON; INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite) VALUES (990001, '4242', 'MODIF', '20260209'); SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
             SET IDENTITY_INSERT rcs.Action ON; INSERT INTO rcs.Action (Id, IdDossier, IdInscriptionRegistre, IdPassageCfe, CodeProcessus, EtatAction) VALUES (990001, @d, 990001, 77, 'MB1B1', '1'); SET IDENTITY_INSERT rcs.Action OFF;
             UPDATE v2.DEMANDE SET DMND_ID_ACTRC = 990001 WHERE DMND_ID_DMND = @dmnd;

@@ -2,12 +2,8 @@
 -- siege, jamais recopie (D2632000917), et celui du nouveau (D2632000918), sur le dossier 3200921 ; la modification
 -- gratuite de beneficiaires et le signalement de divergence regle (D2632000919) ; le representant permanent de MB1 HOLDING, dossier 3201001 (D2632000920 a 923). L'ordre des fonctions : rcs.FonctionDirigeant.Ordre, comme dans RIG_DEV (gerant 1, associe 50).
 UPDATE rcs.FonctionDirigeant SET Ordre = CASE Code WHEN 'GERAN' THEN 1 ELSE 50 END WHERE Code IN ('GERAN', 'ASSO');
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_STATUT_LOCAL') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_STATUT_LOCAL varchar(1) NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_DOMICILIATAIRE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_DOMICILIATAIRE varchar(255) NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_SIREN_DOMICI') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_SIREN_DOMICI varchar(9) NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_DATE_DOMICILIATION') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_DATE_DOMICILIATION datetime NULL;
 EXEC sp_executesql N'
-UPDATE v2.ETABLISSEMENT SET ETBLS_STATUT_LOCAL = ''D'', ETBLS_DOMICILIATAIRE = ''ANCIEN DOMICILIATAIRE'', ETBLS_SIREN_DOMICI = ''320094105'' WHERE ETBLS_ID_ETBLS = 3200921;
+UPDATE rcs.Etablissement SET StatutLocal = ''D'', Domiciliataire = ''ANCIEN DOMICILIATAIRE'', SirenDomiciliataire = ''320094105'' WHERE Id = 3200921;
 INSERT INTO ref.Pays (Code, Libelle, EstCee) SELECT ''ITA'', N''Italie'', 1 WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = ''ITA'');
 UPDATE ref.Pays SET Libelle = N''Italie'' WHERE Code = ''ITA'';
 INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique, LibelleEdition, LibelleDeveloppe, AgregatInfogreffe) SELECT ''OBS'', ''O'', 1, 1, ''1'', ''1'', ''1'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = ''OBS'')';

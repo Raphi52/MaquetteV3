@@ -183,7 +183,6 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         EcranRequisitions.Fermer(demo.Session);
         Exiger(enBase is { ZoneCommandesWeb: false, CommandesWeb.Length: 0, NbATraiter: 0 } && demo is { ZoneCommandesWeb: true, CommandesWeb.Length: > 0 },
             $"pont Requisitions : branche a la base, pas de zone des commandes web ({enBase.CommandesWeb.Length} ligne(s)) ; sans serveur, la demonstration la garde ({demo.CommandesWeb.Length})");
-        await Sql(RigV3.Bancs.FichesRechercheRequi.Creer);
         var vue = EcranRequisitions.Ouvrir(Client, Greffe);
         try
         {
@@ -385,9 +384,6 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOMBRE_EXEMPLAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOMBRE_EXEMPLAIRE smallint NULL;
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_GENERATION varchar(30) NULL;
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_SOURCE varchar(30) NULL;
-            IF OBJECT_ID('v2.ETABLISSEMENT') IS NULL
-                CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL PRIMARY KEY, ETBLS_ID_DSRCS int NULL, ETBLS_ID_NINSC int NULL,
-                    ETBLS_TYPE_ADRESSE varchar(5) NULL, ETBLS_SUPPRIME bit NULL, ETBLS_ID_ADRBS int NULL);
             IF OBJECT_ID('v2.CODE_MODELE_DOC') IS NULL
                 CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL);
             IF OBJECT_ID('v2.PASSAGE_CFE') IS NULL CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY, PSSGC_DATE_CFE datetime NULL);
@@ -432,8 +428,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
             VALUES (3700501, 3700501, 'B1', '2020B37050', '437000501', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0);
             SET IDENTITY_INSERT rcs.Dossier OFF;
-            INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_DSRCS, ETBLS_ID_NINSC, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_ID_ADRBS)
-            VALUES (3700501, 3700501, NULL, 'SPM', 0, 3700501);
+            INSERT INTO jeu.Etablissement (Id, IdDossier, TypeAdresse, IdAdresse) VALUES (3700501, 3700501, 'SPM', 3700501);
             INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe,
                 EstPerime) VALUES ('13068', 'PARADOU', 'PARADOU', '13520', @g, 0);
             """);

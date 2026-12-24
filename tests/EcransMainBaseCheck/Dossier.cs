@@ -42,38 +42,7 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
     // Les tables de RIG v2 que la lecture touche, aux types de RIG_DEV, réduites à ses colonnes. Un libellé du Kbis (R_xxx_DEVELOPPE_EDIT, R_xxx_LIBELLE_1MAJ)
     // n'est pas celui de l'écran (R_xxx_LIBELLE_ECRAN) : les deux y sont, différents.
     private const string Tables = """
-        CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL PRIMARY KEY, ETBLS_ID_DSRCS int NULL, ETBLS_TYPE_ADRESSE varchar(10) NULL, ETBLS_NUM_ORDRE int NOT NULL,
-            ETBLS_SUPPRIME bit NOT NULL, ETBLS_CODE_GREFFE varchar(4) NULL, ETBLS_ID_ADRBS int NULL, ETBLS_ID_ACTVT int NULL, ETBLS_DATE_DEBUT datetime NULL,
-            ETBLS_NOM_COMMERCIAL varchar(2048) NULL, ETBLS_ENSEIGNE varchar(512) NULL, ETBLS_ORIGINE_FONDS varchar(5) NULL, ETBLS_MODE_EXPLOITATION varchar(5) NULL,
-            ETBLS_NUM_INFOGREFFE smallint NULL, ETBLS_NIC varchar(5) NULL, ETBLS_STATUT_LOCAL varchar(1) NULL, ETBLS_DOMICILIATAIRE varchar(128) NULL, ETBLS_SIREN_DOMICI varchar(9) NULL,
-            ETBLS_CODE_GREFFE_2 varchar(4) NULL, ETBLS_TEXTE_ORIGINE varchar(max) NULL, ETBLS_TEXTE_EXPLOITATION varchar(max) NULL, ETBLS_ID_MTFND int NULL, ETBLS_ID_LOI56 int NULL,
-            ETBLS_ATTENTE_PIECE bit NULL, ETBLS_NOM_DOMAINE varchar(120) NULL, ETBLS_COMMERCIAL bit NULL, ETBLS_CATEGORIE_ETBLS_CFE varchar(5) NULL, ETBLS_ID_ACTRC_FIN int NULL,
-            ETBLS_AMBULANT bit NULL, ETBLS_NUM_ETRANGER varchar(50) NULL, ETBLS_LIEU_ETRANGER varchar(256) NULL, ETBLS_CODE_REGISTRE_BRIS varchar(256) NULL);
-        CREATE TABLE v2.ACTIVITE (ACTVT_ID_ACTVT int NOT NULL PRIMARY KEY, ACTVT_ID_DSRCS int NULL, ACTVT_ACTIVITE_DECLAREE varchar(max) NULL, ACTVT_DATE_DEBUT datetime NULL,
-            ACTVT_CODE_NAF varchar(6) NULL, ACTVT_SUPPRIM_DATE_FIN datetime NULL, ACTVT_CODE_APE varchar(4) NULL, ACTVT_ACTIVITE_AMBULANTE bit NULL, ACTVT_SAISONNIERE bit NULL);
-        CREATE TABLE v2.BRANCHE_ACTIVITE (BRACT_ID_ANACT int NOT NULL PRIMARY KEY, BRACT_ID_ETBLS int NULL, BRACT_NUM_ORDRE int NULL, BRACT_PARTIE_ACTIVITE varchar(1024) NULL, BRACT_ENSEIGNE varchar(128) NULL,
-            BRACT_ACTIVITE_AMBULANTE bit NULL, BRACT_SAISONNIERE bit NULL, BRACT_DATE_DEBUT datetime NULL, BRACT_ATTENTE_PIECE bit NULL, BRACT_ORIGINE_FONDS varchar(5) NULL,
-            BRACT_MODE_EXPLOITATION varchar(5) NULL, BRACT_SUPPRIME bit NOT NULL, BRACT_TYPE_ADRESSE varchar(10) NULL);
-        CREATE TABLE v2.MUTATION_FONDS (MTFND_ID_MTFND int NOT NULL PRIMARY KEY, MTFND_ID_ANACT int NULL, MTFND_ID_ENTRG int NULL, MTFND_TEXTE_ACTE varchar(200) NULL, MTFND_JOURNAL_ANNONCES varchar(5) NULL,
-            MTFND_DATE_JAL_1 datetime NULL, MTFND_LIEN_DATES_JAL varchar(2) NULL, MTFND_DATE_JAL_2 datetime NULL, MTFND_MONTANT money NULL);
-        CREATE TABLE v2.LOI_1956 (LOI56_ID_LOI56 int NOT NULL PRIMARY KEY, LOI56_ID_ANACT int NULL, LOI56_ID_ENTRG int NULL, LOI56_TEXTE_ACTE varchar(200) NULL, LOI56_JOURNAL_ANNONCES varchar(5) NULL,
-            LOI56_DATE_JAL_1 datetime NULL, LOI56_LIEN_DATES_JAL varchar(2) NULL, LOI56_DATE_JAL_2 datetime NULL, LOI56_DATE_EFFET datetime NULL, LOI56_DATE_EXPIRATION datetime NULL,
-            LOI56_TACITE_RECONDUC bit NULL, LOI56_TEXTE_DEROGATION varchar(156) NULL);
-        CREATE TABLE v2.ENTOURAGE (ENTRG_ID_ENTRG int NOT NULL PRIMARY KEY, ENTRG_ID_INSPM int NULL, ENTRG_ID_ETBLS int NULL, ENTRG_ID_ANACT int NULL, ENTRG_ROLE_ENTOURAGE varchar(5) NULL, ENTRG_NUM_ORDRE int NULL, ENTRG_CIVILITE varchar(7) NULL,
-            ENTRG_PATRONYME varchar(70) NULL, ENTRG_PRENOMS varchar(70) NULL, ENTRG_NOM_USAGE varchar(70) NULL, ENTRG_DENOMINATION varchar(max) NULL, ENTRG_SIGLE varchar(35) NULL, ENTRG_CODE_GREFFE varchar(4) NULL,
-            ENTRG_NUM_SIREN varchar(9) NULL, ENTRG_TEXTE_ENTOURAGE varchar(max) NULL, ENTRG_FORME_JURIDIQUE_UTI varchar(10) NULL, ENTRG_DATE_NAISSANCE datetime NULL, ENTRG_LIEU_NAISSANCE varchar(50) NULL,
-            ENTRG_DEPARTEMENT_NAISS varchar(3) NULL, ENTRG_ARROND_NAISSANCE varchar(2) NULL, ENTRG_PAYS varchar(3) NULL, ENTRG_NATIONALITE varchar(15) NULL, ENTRG_SUPPRIME bit NOT NULL, ENTRG_ID_ADRBS int NULL,
-            ENTRG_NUM_ETRANGER varchar(256) NULL, ENTRG_LIEU_ETRANGER varchar(256) NULL, ENTRG_CODE_REGISTRE_BRIS varchar(256) NULL);
-        CREATE TABLE v2.ACTIVITE_CONDITIONS_EXERCICE (ACTCE_ID_ACTCE int NOT NULL PRIMARY KEY, ACTCE_ID_ETBLS int NULL, ACTCE_ID_ANACT int NULL, ACTCE_AUTORITE varchar(500) NULL, ACTCE_DATE_DELIVRANCE datetime NULL, ACTCE_DATE_ECHEANCE datetime NULL);
-        CREATE TABLE v2.HORS_RESSORT (HRRSS_ID_HRRSS int NOT NULL PRIMARY KEY, HRRSS_ID_DSRCS int NULL, HRRSS_NUM_ORDRE int NULL, HRRSS_CODE_GREFFE varchar(4) NULL, HRRSS_TYPE_RCS varchar(3) NULL, HRRSS_SUPPRIME bit NULL,
-            HRRSS_ID_ADRBS int NULL, HRRSS_ACTIVITE varchar(255) NULL, HRRSS_NUM_ETRANGER varchar(50) NULL, HRRSS_LIEU_REGISTRE varchar(max) NULL, HRRSS_CODE_REGISTRE_BRIS varchar(256) NULL, HRRSS_PAYS varchar(3) NULL);
-        CREATE TABLE v2.NOMDOMAINE_PM (NODOMPM_ID_NODOMPM int NOT NULL PRIMARY KEY, NODOMPM_ID_INSPM int NULL, NODOMPM_NOMDOMAINE varchar(120) NULL, NODOMPM_ETAT varchar(8) NULL);
-        CREATE TABLE v2.AFFECTATION_PATRIMOINE (AFFPA_ID_AFFPA int NOT NULL PRIMARY KEY, AFFPA_ID_DSRCS int NULL, AFFPA_NUM_ORDRE int NULL, AFFPA_DENOMINATION varchar(max) NULL, AFFPA_OBJET varchar(max) NULL,
-            AFFPA_DATE_CLOTURE varchar(4) NULL, AFFPA_DATE_RENONCEMENT datetime NULL, AFFPA_DATE_DEPOT_INITIAL datetime NULL, AFFPA_ID_ADRBS int NULL);
         CREATE TABLE v2.JOURNAL_ANNONCES (R_JOURNALANN_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_JOURNALANN_DEVELOPPE_EDIT varchar(70) NULL);
-        CREATE TABLE v2.ROLE_ENTOURAGE (R_ROLEENTOUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ROLEENTOUR_INFOGREFFE varchar(25) NULL, R_ROLEENTOUR_DEVELOPPE_EDIT varchar(255) NULL);
-        CREATE TABLE v2.ORIGINE_FONDS (R_ORIGINEFON_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ORIGINEFON_INFOGREFFE varchar(15) NULL, R_ORIGINEFON_DEVELOPPE_EDIT varchar(256) NULL);
-        CREATE TABLE v2.MODE_EXPLOITATION (R_MODEEXPLOI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_MODEEXPLOI_INFOGREFFE varchar(15) NULL, R_MODEEXPLOI_DEVELOPPE_EDIT varchar(70) NULL);
         """;
 
     // Les dossiers (même identifiant que leur entreprise) : 1 société au siège ici ; 2 personne physique ; 3 immatriculation secondaire, siège à
@@ -95,12 +64,12 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         INSERT INTO ref.Monnaie (Code, CodeInfogreffe, LibelleMajuscule) VALUES ('EUR', 'EUR', 'Euros');
         INSERT INTO rcs.DureeSociete (Code, LibelleDeveloppe) VALUES ('IL', 'Durée illimitée'), ('ND', 'durée non déclarée');
         INSERT INTO v2.JOURNAL_ANNONCES VALUES ('AFF', 'Les Affiches du Banc');
-        INSERT INTO v2.ROLE_ENTOURAGE VALUES ('PE', 'PRECEDENT_EXPLOIT', 'précédent exploitant'), ('LF', 'LOUEUR', 'loueur du fonds'), ('PPRO', 'PRECEDENT_PROPRIO', 'précédent propriétaire'),
+        INSERT INTO rcs.RoleEntourage (Code, CodeInfogreffe, LibelleDeveloppe) VALUES ('PE', 'PRECEDENT_EXPLOIT', 'précédent exploitant'), ('LF', 'LOUEUR', 'loueur du fonds'), ('PPRO', 'PRECEDENT_PROPRIO', 'précédent propriétaire'),
             ('XX', 'IMPO', 'ne se transmet pas');
         INSERT INTO ref.FormeJuridique (Code, Libelle, SiegeEtranger, CodeInfogreffe, LibelleDeveloppe) VALUES ('AS', 'Sté par actions simplifiée', '0', 'SASh', 'Société par actions simplifiée'), ('DE', 'Sté de droit étranger', '1', 'SDEh', 'Société de droit étranger'),
             ('PP', 'Personne Physique', '0', NULL, NULL), ('SA', 'Sté anonyme', '0', 'SAh', 'Société anonyme'), ('RL', 'Sarl', '0', 'SARLh', 'Société à responsabilité limitée');
-        INSERT INTO v2.ORIGINE_FONDS VALUES ('C', 'CRE', 'Création'), ('A', 'ACH', 'Achat');
-        INSERT INTO v2.MODE_EXPLOITATION VALUES ('D', 'EXPL_DIR', 'Exploitation directe'), ('L', 'LOC_GER', 'Location-gérance');
+        INSERT INTO rcs.TypeOrigineFonds (Code, CodeInfogreffe, LibelleDeveloppe) VALUES ('C', 'CRE', 'Création'), ('A', 'ACH', 'Achat');
+        INSERT INTO rcs.ModeExploitation (Code, CodeInfogreffe, LibelleDeveloppe) VALUES ('D', 'EXPL_DIR', 'Exploitation directe'), ('L', 'LOC_GER', 'Location-gérance');
         INSERT INTO rcs.FonctionDirigeant (Code, CodeInfogreffe, LibelleDeveloppe) VALUES ('PRPM', 'PREh', 'président'), ('ADM', 'ADMh', 'administrateur'), ('DG', 'DIRGENh', 'directeur général'), ('CCT', 'CACTITh', 'commissaire aux comptes titulaire');
         INSERT INTO rcs.TypeMention (Code, AgregatInfogreffe) VALUES ('CAP', 'CAPITAL'), ('RJ', 'JUDICIAIRE'), ('DIV', NULL);
         INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('IMP'), ('PL'), ('R')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
@@ -142,33 +111,32 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
             (20, 2, 5, 'MME', 'BENALI', 'Lina Sarah', 'HADDAD', 'Lina', 'Chez Lina', '19900412', 'ORAN', NULL, 'DZA', 'DZA'),
             (25, 5, 2, 'MR', 'AGENT', 'Paul', NULL, NULL, NULL, NULL, 'GRENOBLE', '38', 'FRA', NULL),
             (21, 1, 5, 'MR', 'FANTOME', 'Dossier', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);   -- écarté : la personne morale du dossier 1 prime
-        INSERT INTO v2.ACTIVITE (ACTVT_ID_ACTVT, ACTVT_ID_DSRCS, ACTVT_ACTIVITE_DECLAREE, ACTVT_CODE_NAF, ACTVT_SAISONNIERE) VALUES
-            (30, 1, 'pâtisserie et salon de thé', '1071D', 0), (31, NULL, 'Pâtisserie', '1071D', 1), (32, NULL, 'Livraison de repas', '5320Z', 0), (33, 2, NULL, '5320Z', 0);
-        INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_NUM_ORDRE, ETBLS_SUPPRIME, ETBLS_CODE_GREFFE, ETBLS_ID_ADRBS, ETBLS_ID_ACTVT,
-            ETBLS_DATE_DEBUT, ETBLS_NOM_COMMERCIAL, ETBLS_ENSEIGNE, ETBLS_ORIGINE_FONDS, ETBLS_MODE_EXPLOITATION, ETBLS_NUM_INFOGREFFE) VALUES
-            (40, 1, 'SPM', 1, 1, '9214', 5, NULL, NULL, NULL, NULL, NULL, NULL, 1),           -- écarté : siège supprimé, remplacé sous le même numéro Infogreffe
-            (41, 1, 'SPM', 1, 0, '9214', 1, NULL, NULL, NULL, NULL, NULL, NULL, 1),
-            (42, 1, 'EC', 1, 0, '9214', 7, NULL, '20240101', NULL, 'ZEIT GARE', 'A', 'D', 3),   -- complémentaire, après le principal
-            (43, 1, 'EPM', 2, 0, NULL, 1, 31, '20220103', 'Zeit pâtisserie', 'ZEIT', 'C', 'D', 2),
-            (44, 1, 'EPM', 1, 0, '6901', 5, NULL, NULL, 'Ailleurs', NULL, NULL, NULL, 4),     -- dans le ressort d'un autre greffe : une immatriculation, pas une adresse
-            (39, 1, 'ASM', 1, 1, '6901', 3, NULL, NULL, NULL, NULL, NULL, NULL, 5),          -- l'ancien siège, à Lyon : le transfert
-            (45, 2, 'EPP', 1, 0, '9214', 2, 32, '20260720', NULL, NULL, 'C', 'D', 1),
-            (46, 3, 'HRM', 1, 0, '6901', 3, NULL, NULL, NULL, NULL, NULL, NULL, 1), (47, 3, 'ESM', 1, 0, '9214', 2, NULL, '20100101', NULL, NULL, NULL, NULL, 2),
-            (48, 5, 'APA', 1, 0, '9214', 2, NULL, NULL, NULL, NULL, NULL, NULL, 1), (49, 6, 'SPM', 1, 0, '9999', 4, NULL, NULL, NULL, NULL, NULL, NULL, 1),
-            (50, 6, 'EPM', 1, 0, '9214', 2, NULL, NULL, NULL, NULL, NULL, NULL, 2);
-        UPDATE v2.ETABLISSEMENT SET ETBLS_ID_ACTRC_FIN = 900 WHERE ETBLS_ID_ETBLS = 39;
-        UPDATE v2.ETABLISSEMENT SET ETBLS_ID_MTFND = 80 WHERE ETBLS_ID_ETBLS = 42;
+        INSERT INTO jeu.Activite (Id, IdDossier, IdEtablissement, ActiviteDeclaree, CodeNaf, EstSaisonniere) VALUES
+            (30, 1, NULL, 'pâtisserie et salon de thé', '1071D', 0), (31, 1, 43, 'Pâtisserie', '1071D', 1), (32, 2, 45, 'Livraison de repas', '5320Z', 0), (33, 2, NULL, NULL, '5320Z', 0);
+        INSERT INTO jeu.Etablissement (Id, IdDossier, TypeAdresse, Ordre, EstSupprime, CodeGreffe, IdAdresse,
+            DateDebut, NomCommercial, Enseigne, OrigineFonds, ModeExploitation, NumeroInfogreffe) VALUES
+            (40, 1, 'SPM', 1, 1, '9214', 5, NULL, NULL, NULL, NULL, NULL, 1),           -- écarté : siège supprimé, remplacé sous le même numéro Infogreffe
+            (41, 1, 'SPM', 1, 0, '9214', 1, NULL, NULL, NULL, NULL, NULL, 1),
+            (42, 1, 'EC', 1, 0, '9214', 7, '20240101', NULL, 'ZEIT GARE', 'A', 'D', 3),   -- complémentaire, après le principal
+            (43, 1, 'EPM', 2, 0, NULL, 1, '20220103', 'Zeit pâtisserie', 'ZEIT', 'C', 'D', 2),
+            (44, 1, 'EPM', 1, 0, '6901', 5, NULL, 'Ailleurs', NULL, NULL, NULL, 4),     -- dans le ressort d'un autre greffe : une immatriculation, pas une adresse
+            (39, 1, 'ASM', 1, 1, '6901', 3, NULL, NULL, NULL, NULL, NULL, 5),          -- l'ancien siège, à Lyon : le transfert
+            (45, 2, 'EPP', 1, 0, '9214', 2, '20260720', NULL, NULL, 'C', 'D', 1),
+            (46, 3, 'HRM', 1, 0, '6901', 3, NULL, NULL, NULL, NULL, NULL, 1), (47, 3, 'ESM', 1, 0, '9214', 2, '20100101', NULL, NULL, NULL, NULL, 2),
+            (48, 5, 'APA', 1, 0, '9214', 2, NULL, NULL, NULL, NULL, NULL, 1), (49, 6, 'SPM', 1, 0, '9999', 4, NULL, NULL, NULL, NULL, NULL, 1),
+            (50, 6, 'EPM', 1, 0, '9214', 2, NULL, NULL, NULL, NULL, NULL, 2);
+        UPDATE rcs.Etablissement SET IdActionFermeture = 900 WHERE Id = 39;
         SET IDENTITY_INSERT rcs.Action ON;
         INSERT INTO rcs.Action (Id, IdDossier, CodeProcessus, EtatAction) VALUES (900, 1, 'BANCACT', 'V');
         SET IDENTITY_INSERT rcs.Action OFF;
         SET IDENTITY_INSERT rcs.EvenementRegistre ON;
         INSERT INTO rcs.EvenementRegistre (Id, IdAction, DateEffet, Texte, Ordre, TypeEvenement) VALUES (901, 900, '20210101', 'Autre chose', 1, 'M01'), (902, 900, '20211215', 'Transfert du siège', 1, 'M01');
         SET IDENTITY_INSERT rcs.EvenementRegistre OFF;
-        INSERT INTO v2.MUTATION_FONDS (MTFND_ID_MTFND, MTFND_TEXTE_ACTE, MTFND_JOURNAL_ANNONCES, MTFND_DATE_JAL_1, MTFND_LIEN_DATES_JAL, MTFND_DATE_JAL_2, MTFND_MONTANT) VALUES
-            (80, NULL, 'AFF', '20231201', 'RE', '20231208', 50000), (81, 'mutation sans montant', 'AFF', '20231201', NULL, NULL, -1);
-        INSERT INTO v2.ENTOURAGE (ENTRG_ID_ENTRG, ENTRG_ID_ETBLS, ENTRG_ROLE_ENTOURAGE, ENTRG_NUM_ORDRE, ENTRG_CIVILITE, ENTRG_DENOMINATION, ENTRG_NUM_SIREN, ENTRG_FORME_JURIDIQUE_UTI, ENTRG_SUPPRIME) VALUES
-            (90, 42, 'PE', 1, 'PM', 'ANCIEN BOULANGER', '111222333', 'RL', 0), (91, 42, 'PE', 2, 'PM', 'PARTI', NULL, NULL, 1),   -- écarté : supprimé
-            (92, 42, 'PPRO', 3, 'PM', 'PROPRIETAIRE', NULL, NULL, 0), (93, 42, 'XX', 4, 'PM', 'NE SE TRANSMET PAS', NULL, NULL, 0);
+        INSERT INTO rcs.OrigineFonds (Nature, IdEtablissement, TexteActe, JournalAnnonces, DateAnnonce, LienAnnonces, DateSecondeAnnonce, Montant) VALUES
+            ('Mutation', 42, NULL, 'AFF', '20231201', 'RE', '20231208', 50000), ('Mutation', 43, 'mutation sans montant', 'AFF', '20231201', NULL, NULL, -1);
+        INSERT INTO jeu.Entourage (Id, IdDossier, IdEtablissement, Role, Ordre, Civilite, Denomination, Siren, FormeJuridique, EstSupprime) VALUES
+            (90, 1, 42, 'PE', 1, 'PM', 'ANCIEN BOULANGER', '111222333', 'RL', 0), (91, 1, 42, 'PE', 2, 'PM', 'PARTI', NULL, NULL, 1),   -- écarté : supprimé
+            (92, 1, 42, 'PPRO', 3, 'PM', 'PROPRIETAIRE', NULL, NULL, 0), (93, 1, 42, 'XX', 4, 'PM', 'NE SE TRANSMET PAS', NULL, NULL, 0);
         INSERT INTO jeu.Capital (IdInscrit, MonnaieCapital, MontantCapital, EstCapitalVariable) VALUES (11, 'EUR', 1000, 0);
         SET IDENTITY_INSERT rcs.Exercice ON;
         INSERT INTO rcs.Exercice (Id, IdDossier, TypeExercice, DateCloture, Ordre, EtatDca) VALUES (61, 1, '1', '20230630', 1, '00'), (62, 1, '2', '20240630', 1, '00');
@@ -186,7 +154,7 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
             (710, 72, 6, 'MME', 'CACHEE', 'Rose', NULL, 'FRA', 1, 0, 1), (711, 72, 5, 'MR', 'SUPPRIME', 'Jean', NULL, NULL, 2, 1, 0);
         -- Le conjoint du dirigeant occulté, au même domicile, sans être marqué lui-même.
         INSERT INTO jeu.Situation (Id, IdAdresse, Patronyme, Prenoms, EstAdresseOccultee) VALUES (63, 6, 'EPOUSE', 'Nora', 0);
-        INSERT INTO v2.HORS_RESSORT (HRRSS_ID_HRRSS, HRRSS_ID_DSRCS, HRRSS_NUM_ORDRE, HRRSS_CODE_GREFFE, HRRSS_TYPE_RCS, HRRSS_SUPPRIME) VALUES (95, 1, 1, '6901', 'B2', 0), (96, 1, 2, '6901', 'B2', 1), (97, 1, 3, '6901', NULL, 0);
+        INSERT INTO rcs.ImmatriculationExterieure (IdDossier, Ordre, CodeGreffe, TypeRcs, EstSupprimee) VALUES (1, 1, '6901', 'B2', 0), (1, 2, '6901', 'B2', 1), (1, 3, '6901', NULL, 0);
         SET IDENTITY_INSERT rcs.Mention ON;
         INSERT INTO rcs.Mention (Id, IdDossier, Ordre, EstDiffusable, EstDiffusableHistorique, DateMention, TypeMention, NumeroMention) VALUES (1, 1, 1, 0, 1, '20220103', 'DIV', 'F22/000094'), (2, 1, 2, 1, 1, '20230405', 'DIV', 'F23/000012'),
             (3, 1, 3, 1, 1, '20240506', 'CAP', 'F24/000001'), (4, 1, 4, 0, 0, '20240506', 'DIV', 'F24/000002'), (5, 1, 5, 1, 0, '20250607', 'RJ', NULL);

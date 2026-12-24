@@ -15,6 +15,8 @@ namespace RigV3.Bancs;
 /// tables. Les lignes ainsi posees ont un numero NEGATIF : aucune n'occupe celui qu'un jeu ou qu'un geste attend.
 /// UN DIRIGEANT, un representant permanent, une situation matrimoniale ou un beneficiaire de meme : jeu.Dirigeant, jeu.Representant, jeu.Situation, jeu.Beneficiaire, aux colonnes de leur vue, sous
 /// le numero du jeu ; leur personne a un numero negatif. Un jeu qui pose la fonction d'abord dit ensuite QUI l'exerce : jeu.DirigeantPhysique ou jeu.DirigeantMoral, au meme Id.
+/// UN ETABLISSEMENT ou une activite (lot 27, 24/12/2026) : jeu.Etablissement, jeu.Activite ; ce que le jeu ne dit pas prend le defaut de la table, et une activite dit seule si elle est celle d'un
+/// etablissement (IdEtablissement) ou de l'inscrit. IdNonInscrit : le numero V2 d'un non-inscrit, a la place de son dossier. Qui est de l'entourage : jeu.Entourage, comme un dirigeant.
 /// </summary>
 internal static class LiensDuJeu
 {
@@ -94,7 +96,7 @@ internal static class LiensDuJeu
         DECLARE @y nvarchar(max), @c sysname, @j sysname;
         DECLARE roles CURSOR LOCAL FAST_FORWARD FOR SELECT v, j, t, n, c FROM (VALUES (N'DirigeantNomme', N'Dirigeant', N'Dirigeant', N'DIRIGEANT', N'IdIdentite'),
             (N'RepresentantNomme', N'Representant', N'RepresentantPermanent', N'REPRESENTANT_PM', N'IdIdentite'), (N'SituationNommee', N'Situation', N'SituationMatrimoniale', N'SITUATION_MATRIMO', N'IdIdentiteConjoint'),
-            (N'BeneficiaireNomme', N'Beneficiaire', N'BeneficiaireEffectif', N'BENEFICIAIRE_EFFECTIF', N'IdIdentite')) AS l (v, j, t, n, c);
+            (N'BeneficiaireNomme', N'Beneficiaire', N'BeneficiaireEffectif', N'BENEFICIAIRE_EFFECTIF', N'IdIdentite'), (N'EntourageNomme', N'Entourage', N'Entourage', N'ENTOURAGE', N'IdIdentite')) AS l (v, j, t, n, c);
         OPEN roles;
         FETCH NEXT FROM roles INTO @v, @j, @t, @n, @c;
         WHILE @@FETCH_STATUS = 0
@@ -144,6 +146,29 @@ internal static class LiensDuJeu
             EXEC (@s);
             FETCH NEXT FROM natures INTO @j, @n;
         END;
+        DECLARE lieux CURSOR LOCAL FAST_FORWARD FOR SELECT t FROM (VALUES (N'Etablissement'), (N'Activite')) AS l (t);
+        OPEN lieux;
+        FETCH NEXT FROM lieux INTO @t;
+        WHILE @@FETCH_STATUS = 0
+        BEGIN
+            -- UNION ALL : la copie ne reprend pas la numerotation automatique de la table.
+            SET @s = N'SELECT TOP (0) v.*, CAST(NULL AS int) AS IdNonInscrit FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.' + @t + N' AS v ON 1 = 0';
+            SET @s = N'SELECT * INTO jeu.' + @t + N' FROM (' + @s + N' UNION ALL ' + @s + N') AS t;';
+            EXEC (@s);
+            SELECT @d = STRING_AGG(CAST(c.name AS nvarchar(max)), N', '), @y = STRING_AGG(CAST(CASE
+                WHEN c.name = N'IdDossier' THEN N'COALESCE(l.IdDossier, (SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = l.IdNonInscrit)' + CASE @t WHEN N'Activite' THEN N', (SELECT e.IdDossier FROM rcs.Etablissement AS e WHERE e.Id = l.IdEtablissement)' ELSE N'' END + N')'
+                WHEN c.name = N'Niveau' THEN N'COALESCE(l.Niveau, CASE WHEN l.IdEtablissement IS NULL THEN N''Inscrit'' ELSE N''Etablissement'' END)'
+                WHEN c.is_nullable = 1 OR c.name = N'Id' THEN N'l.' + c.name ELSE N'ISNULL(l.' + c.name + N', ' + ISNULL(k.definition, N'1') + N')' END AS nvarchar(max)), N', ')
+            FROM sys.columns AS c LEFT JOIN sys.default_constraints AS k ON k.object_id = c.default_object_id WHERE c.object_id = OBJECT_ID(N'rcs.' + @t);
+            SET @s = N'CREATE TRIGGER jeu.Poser' + @t + N' ON jeu.' + @t + N' AFTER INSERT AS
+                SET NOCOUNT ON;
+                IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+                SET IDENTITY_INSERT rcs.' + @t + N' ON;
+                INSERT INTO rcs.' + @t + N' (' + @d + N') SELECT ' + @y + N' FROM inserted AS l;
+                SET IDENTITY_INSERT rcs.' + @t + N' OFF;';
+            EXEC (@s);
+            FETCH NEXT FROM lieux INTO @t;
+        END;
         """;
 
     private const string Codes = """
@@ -157,14 +182,16 @@ internal static class LiensDuJeu
               WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) = N'rcs' AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
         EXEC (@s);
         SET @s = N'';
-        SELECT @s += N'INSERT INTO rcs.' + l.Liste + N' (Code' + CASE WHEN COL_LENGTH(N'rcs.' + l.Liste, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT x.value' +
-                     CASE WHEN COL_LENGTH(N'rcs.' + l.Liste, N'EstActif') IS NULL THEN N'' ELSE N', 0' END + N' FROM STRING_SPLIT(N''' + l.Lus + N''', N'' '') AS x ' +
-                     N'WHERE NOT EXISTS (SELECT 1 FROM rcs.' + l.Liste + N' AS c WHERE c.Code = x.value);'
+        SELECT @s += N'INSERT INTO ' + n.Liste + N' (Code' + CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT x.value' +
+                     CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', 0' END + N' FROM STRING_SPLIT(N''' + l.Lus + N''', N'' '') AS x ' +
+                     N'WHERE NOT EXISTS (SELECT 1 FROM ' + n.Liste + N' AS c WHERE c.Code = x.value);'
         FROM (VALUES
+            (N'ref.TypeAdresse', N'SPM EPM EC EPP ESM APA APS HRM HRP NQ NQS ASM AEPM AEC AEPP AESM AAPA AAPS AHRM AHRP'), (N'EtatEtablissement', N'C F L M O R S T X Y'),
+            (N'CategorieEtablissement', N'EP ES PEF S SEP'), (N'DestinationEtablissement', N'A F S SI V'), (N'TypeOrigineFonds', N'A AFA AP C LG'), (N'ModeExploitation', N'D LG'), (N'RoleEntourage', N'ASU'),
             (N'TypeInscriptionRegistre', N'B C I M N R S'), (N'TypeExercice', N'1 2 3 4 5'), (N'MotifImmatriculation', N'1 2 3 4 5 6 C E F L N T'), (N'CategorieDepot', N'A B P'),
             (N'TypeActe', N'BILA BILAS CONFI RESUL SIMPL AVIS BANQ BEN DAP DAPCPT DCEIRLAG DCEIRLRM DIV EXP LSOU PV RIMPO STC STE STMJ ACTE AGE AGO BILA1 CONC DASU FICHE ORD ORDP'),
             (N'TypeEvenementRegistre', N'9999 APAF ASSO BEF BEN BENH BENM CAC CAPI CCREB CES CES40 CESM CLOT DAP DBEN DCA DCACO DECES DENO DISS DIV DOMID DSTE EXER ICRE INSAI IRCRE ISCRB ITRCB MBE MOF NACO NANT NANTD OETSC PEEXE PEXE PFUS PFUTR PSCIS PTRAT RADIA RCAP RIMPO ROSS SEPR TEPMH TEPPM TSSEP TUPA AACT CONS CPAR DELAI DURE IEPCB ISACB ISLGB MACTM OETSA OETSL ORDRE PERT RLUNI UNIRL'),
-            (N'TypeMention', N'AAAAC ADM AIRM APAF ASCS ASCS2 ASNC ASSO BEF CAC CAPI CCREB CES40 CESM COP DAP DECES DENO DISS DIV DOMID DSTE DUREE EXER ICRE INSAI IRCRE ISCRB ITRCB JAL MBE OETSC PEEXE RAD ROSS SEPR TEPPM TSSEP TUPA AACT CONS DURE IEPCB ISACB ISLGB MACTM OETSA OETSL PERT RLUNI UNIRL')) AS l (Liste, Lus);
+            (N'TypeMention', N'AAAAC ADM AIRM APAF ASCS ASCS2 ASNC ASSO BEF CAC CAPI CCREB CES40 CESM COP DAP DECES DENO DISS DIV DOMID DSTE DUREE EXER ICRE INSAI IRCRE ISCRB ITRCB JAL MBE OETSC PEEXE RAD ROSS SEPR TEPPM TSSEP TUPA AACT CONS DURE IEPCB ISACB ISLGB MACTM OETSA OETSL PERT RLUNI UNIRL')) AS l (Nom, Lus) CROSS APPLY (SELECT CASE WHEN l.Nom LIKE N'ref.%' THEN l.Nom ELSE N'rcs.' + l.Nom END) AS n (Liste);
         EXEC (@s);
 
         """;

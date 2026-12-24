@@ -569,21 +569,21 @@ internal sealed partial class FluxInscriptions
         if (dossier is not null && entreprise.T("SirenDeclare") is { Length: > 0 } siren) dossier = await UneAsync($"{dossierDe} WHERE d.Genre = 'Rcs' AND d.Siren = @p{dernier}", siren) ?? dossier;
         if (dossier is null)
             return (await UneAsync("""
-                SELECT TOP (1) e.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS e
-                WHERE e.ETBLS_ID_NINSC = (SELECT MAX(n.Id) FROM rcs.NonInscrit AS n WHERE n.IdIdentite = @p) ORDER BY e.ETBLS_NUM_ORDRE, e.ETBLS_ID_ETBLS
-                """, id))?["ETBLS_ID_ADRBS"] as int?;
+                SELECT TOP (1) e.IdAdresse FROM rcs.Etablissement AS e
+                WHERE e.IdDossier = (SELECT TOP (1) n.IdDossier FROM rcs.NonInscrit AS n WHERE n.IdIdentite = @p ORDER BY n.Id DESC) ORDER BY e.Ordre, e.Id
+                """, id))?["IdAdresse"] as int?;
 
-        async Task<int?> Etablissement(string condition, string ordre = "ETBLS_NUM_ORDRE, ETBLS_TYPE_ADRESSE DESC") => (await UneAsync(
-            $"SELECT TOP (1) ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @p AND ETBLS_SUPPRIME = 0 AND {condition} ORDER BY {ordre}", dossier.N("Id")))?["ETBLS_ID_ADRBS"] as int?;
-        if (!dossier.Vide("EstPp") && (await Etablissement("(ETBLS_TYPE_ADRESSE LIKE 'EP%' OR ETBLS_TYPE_ADRESSE = 'APA')") ?? await Etablissement("ETBLS_TYPE_ADRESSE = 'HRP'")) is { } principal) return principal;
+        async Task<int?> Etablissement(string condition, string ordre = "Ordre, TypeAdresse DESC") => (await UneAsync(
+            $"SELECT TOP (1) IdAdresse FROM rcs.Etablissement WHERE IdDossier = @p AND EstSupprime = 0 AND {condition} ORDER BY {ordre}", dossier.N("Id")))?["IdAdresse"] as int?;
+        if (!dossier.Vide("EstPp") && (await Etablissement("(TypeAdresse LIKE 'EP%' OR TypeAdresse = 'APA')") ?? await Etablissement("TypeAdresse = 'HRP'")) is { } principal) return principal;
         var societe = !dossier.Vide("IdInscritMoral");
-        if (societe && await Etablissement("ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM')", "ETBLS_ID_ETBLS") is { } siege) return siege;
+        if (societe && await Etablissement("TypeAdresse IN ('SPM', 'HRM')", "Id") is { } siege) return siege;
         // DossierRCS.EtablissementReferent : une société de type 1 au siège français n'a pas d'autre référent que son siège.
         if (societe && dossier.T("TypeRcs") is var type && type != "AC" && type.Length > 1 && type[1] == '1' && dossier.T("SiegeEtranger") != "1") return null;
         return await Etablissement("""
-            ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM')
-            AND (ETBLS_CODE_GREFFE IS NULL OR ETBLS_CODE_GREFFE = (SELECT TOP (1) CodeGreffePourAdresse FROM ref.InformationGreffe))
-            """, "CASE WHEN ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN ETBLS_TYPE_ADRESSE = 'EC' THEN 2 ELSE 3 END, ETBLS_NUM_ORDRE");
+            TypeAdresse IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM')
+            AND (CodeGreffe IS NULL OR CodeGreffe = (SELECT TOP (1) CodeGreffePourAdresse FROM ref.InformationGreffe))
+            """, "CASE WHEN TypeAdresse IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN TypeAdresse = 'EC' THEN 2 ELSE 3 END, Ordre");
     }
 
     /// <summary>DestinataireEdition.GetDestinataireEditionClient : le client de la première facture de l'affaire.</summary>

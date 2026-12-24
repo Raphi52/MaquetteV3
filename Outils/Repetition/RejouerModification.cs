@@ -57,37 +57,22 @@ internal static partial class RejouerFormalite
         AvecEtape = ["DSTE", "ASCI", "CAC", "DOMID", "RUEDI", "CAPI", "DENO", "TSSEP", "CESM", "DISS", "FORM", "MACTM", "SIGL", "EXER", "DURE", "PEXE", "TUPA", "OCDOM", "AACT", "SACT", "AACTS", "ENSE", "NOCOM", "SNCOM",
                      "MDDA", "RUE", "TETS", "TSSM", "OETSC", "FETS", "DACR", "MBE", "MBEG", "BEFH", "BEF"];
 
-    /// <summary>Les tables d'un dossier que l'ecran modifie et qui sont encore celles de RIG v2 : leur cle, et les lignes du dossier (@s ; {0} : ses inscrits).</summary>
-    private static readonly (string Table, string Cle, string Filtre)[] LignesDuDossier =
-    [
-        ("ETABLISSEMENT", "ETBLS_ID_ETBLS", "ETBLS_ID_DSRCS = @s"), ("ACTIVITE", "ACTVT_ID_ACTVT", "ACTVT_ID_DSRCS = @s"), ("ENTOURAGE", "ENTRG_ID_ENTRG", "ENTRG_ID_INSPM IN ({0})"),
-    ];
-    private const string InscritsV2 = "SELECT INSPM_ID_INSPM FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS = @s", InscritsV3 = "SELECT IdInscrit FROM rcs.InscritMoral WHERE IdDossier = @s";
-
-    /// <summary>Celles du modele neuf, une table visee avant celle qui la vise. Une ligne de RIG v2 s'y decoupe (qui il est, ce qu'il fait) : elles ne se relisent pas dans la
+    /// <summary>Les tables d'un dossier que l'ecran modifie, une table visee avant celle qui la vise. Une ligne de RIG v2 s'y decoupe (qui il est, ce qu'il fait) : elles ne se relisent pas dans la
     /// copie V2, mais dans la photo prise au premier rejeu du dossier (schema « rejeu » de SA copie V3).</summary>
     private static readonly (string Table, string Cle, string Filtre)[] LignesNeuves =
     [
         ("Identite", "Id", "IdPersonne IN (SELECT i.IdPersonne FROM rcs.Identite AS i WHERE i.Id IN (SELECT IdIdentite FROM rcs.Dossier WHERE Id = @s UNION SELECT IdIdentite FROM rcs.DossierMorale WHERE IdDossier = @s UNION SELECT IdIdentite FROM rcs.Dirigeant WHERE IdDossier = @s))"), ("Dossier", "Id", "Id = @s"),
         ("DossierMorale", "IdDossier", "IdDossier = @s"), ("Dirigeant", "Id", "IdDossier = @s"), ("RepresentantPermanent", "Id", "IdDirigeant IN (SELECT Id FROM rcs.Dirigeant WHERE IdDossier = @s)"),
         ("BeneficiaireEffectif", "Id", "IdDossier = @s"), ("BeneficiaireEffectifVersion", "Id", "IdBeneficiaireEffectif IN (SELECT Id FROM rcs.BeneficiaireEffectif WHERE IdDossier = @s)"),
+        ("Etablissement", "Id", "IdDossier = @s"), ("Activite", "Id", "IdDossier = @s"), ("ConditionExercice", "Id", LeursLieux), ("Entourage", "Id", "IdDossier = @s"), ("NomDomaine", "Id", "IdDossier = @s"),
+        ("OrigineFonds", "Id", LeursLieux),
     ];
+
+    private const string LeursLieux = "IdEtablissement IN (SELECT Id FROM rcs.Etablissement WHERE IdDossier = @s)";
 
     /// <summary>Le dossier de SA copie V3 redevient celui d'avant le premier rejeu : les lignes qu'un rejeu precedent a creees partent, celles qu'il a retirees reviennent, les autres reprennent leurs valeurs.</summary>
     private static async Task RemettreAsync(SqlConnection v2, SqlConnection v3, int dossier)
     {
-        foreach (var (table, cle, filtre) in LignesDuDossier.Reverse())
-        {
-            var source = await LireAsync(v2, $"SELECT * FROM dbo.{table} WHERE {string.Format(CultureInfo.InvariantCulture, filtre, InscritsV2)}", ("@s", dossier));
-            var ids = source.Count == 0 ? "0" : string.Join(", ", source.Select(l => T(l, cle)));
-            await ExecuterSqlAsync(v3, $"DELETE FROM v2.{table} WHERE {string.Format(CultureInfo.InvariantCulture, filtre, InscritsV3)} AND {cle} NOT IN ({ids})", ("@s", dossier));
-            var colonnes = (await LireAsync(v3, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@t) AND is_identity = 0 AND is_computed = 0", ("@t", "v2." + table))).Select(c => T(c, "name")).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var l in source)
-            {
-                var valeurs = l.Where(c => colonnes.Contains(c.Key) && !c.Key.Equals(cle, StringComparison.OrdinalIgnoreCase)).ToList();
-                await ExecuterSqlAsync(v3, $"UPDATE v2.{table} SET {string.Join(", ", valeurs.Select((c, i) => $"{c.Key} = @v{i}"))} WHERE {cle} = @id", [.. valeurs.Select((c, i) => ($"@v{i}", c.Value)), ("@id", l[cle])]);
-            }
-        }
         await ExecuterSqlAsync(v3, "IF SCHEMA_ID('rejeu') IS NULL EXEC ('CREATE SCHEMA rejeu')");
         foreach (var (table, _, _) in LignesNeuves)
             // fix-ok: la photo heritait du compteur automatique de Id (SELECT INTO le recopie), et l'INSERT qui la remplit etait refuse ; un UNION ALL ne le recopie pas.
@@ -100,9 +85,10 @@ internal static partial class RejouerFormalite
         }
         else
         {
-            await ExecuterSqlAsync(v3, """
+            await ExecuterSqlAsync(v3, $"""
                 UPDATE rcs.BeneficiaireEffectif SET IdDirigeant = NULL WHERE IdDossier = @s;
                 UPDATE v SET IdDirigeant = NULL FROM rcs.BeneficiaireEffectifVersion AS v JOIN rcs.BeneficiaireEffectif AS b ON b.Id = v.IdBeneficiaireEffectif WHERE b.IdDossier = @s;
+                {string.Concat(LignesNeuves.SkipWhile(l => l.Table != "Etablissement").Reverse().Select(l => $"DELETE FROM rcs.{l.Table} WHERE {l.Filtre} AND Id NOT IN (SELECT Id FROM rejeu.{l.Table} WHERE DossierRejoue = @s);\n"))}
                 DELETE FROM rcs.BeneficiaireEffectif WHERE IdDossier = @s AND Id NOT IN (SELECT Id FROM rejeu.BeneficiaireEffectif WHERE DossierRejoue = @s);
                 DELETE FROM rcs.RepresentantPermanent WHERE IdDirigeant IN (SELECT Id FROM rcs.Dirigeant WHERE IdDossier = @s) AND Id NOT IN (SELECT Id FROM rejeu.RepresentantPermanent WHERE DossierRejoue = @s);
                 DELETE FROM rcs.Dirigeant WHERE IdDossier = @s AND Id NOT IN (SELECT Id FROM rejeu.Dirigeant WHERE DossierRejoue = @s);
@@ -143,10 +129,10 @@ internal static partial class RejouerFormalite
                 if (T(g, "DRGNT_MODIF_DIRIGEANT_CFE") is "N" or "Z" or "C") await RetirerAsync(v3, Convert.ToInt32(g["DRGNT_ID_DRGNT"], CultureInfo.InvariantCulture));
                 else if (T(g, "DRGNT_MODIF_DIRIGEANT_CFE") is "P" or "F") await RouvrirAsync(v3, Convert.ToInt32(g["DRGNT_ID_DRGNT"], CultureInfo.InvariantCulture));
             await ExecuterSqlAsync(v3, $"""
-                DELETE FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @s AND ETBLS_ID_ACTRC IN ({ids});
-                UPDATE v2.ETABLISSEMENT SET ETBLS_TYPE_ADRESSE = CASE RTRIM(ETBLS_TYPE_ADRESSE) WHEN 'ASM' THEN 'SPM' WHEN 'AEPM' THEN 'EPM' WHEN 'AEC' THEN 'EC' ELSE ETBLS_TYPE_ADRESSE END, ETBLS_SUPPRIME = 0, ETBLS_SUPPRIM_DATE_FIN = NULL,
-                       ETBLS_ID_ACTRC_FIN = NULL, ETBLS_ETAT_ETBLS_CFE = NULL, ETBLS_DESTINATION_ETBLS_CFE = NULL, ETBLS_NUM_ORDRE = CASE WHEN ETBLS_TYPE_ADRESSE = 'AEC' THEN 2 ELSE 1 END
-                WHERE ETBLS_ID_DSRCS = @s AND ETBLS_ID_ACTRC_FIN IN ({ids})
+                {RetirerEtablissements($"IdDossier = @s AND IdActionOuverture IN ({ids})")}
+                UPDATE rcs.Etablissement SET TypeAdresse = CASE RTRIM(TypeAdresse) WHEN 'ASM' THEN 'SPM' WHEN 'AEPM' THEN 'EPM' WHEN 'AEC' THEN 'EC' ELSE TypeAdresse END, EstSupprime = 0, DateFin = NULL,
+                       IdActionFermeture = NULL, Etat = NULL, Destination = NULL, Ordre = CASE WHEN TypeAdresse = 'AEC' THEN 2 ELSE 1 END
+                WHERE IdDossier = @s AND IdActionFermeture IN ({ids})
                 """, ("@s", dossier));
         }
         await ExecuterSqlAsync(v3, """
@@ -710,7 +696,7 @@ internal static partial class RejouerFormalite
         if (coches.Contains("MACTM"))
         {
             s["Société › Objet social"] = T((await q("SELECT TOP (1) * FROM dbo.ACTIVITE WHERE ACTVT_ID_DSRCS = @s ORDER BY ACTVT_ID_ACTVT DESC")).First(), "ACTVT_ACTIVITE_DECLAREE");
-            await ExecuterSqlAsync(v3, "UPDATE v2.ACTIVITE SET ACTVT_ACTIVITE_DECLAREE = @v WHERE ACTVT_ID_DSRCS = @s", ("@v", entre("MACTM", @"Ancienne\(s\) activité\(s\) :(.*?)\r?\nNouvelle\(s\)")), ("@s", dossier));
+            await ExecuterSqlAsync(v3, "UPDATE rcs.Activite SET ActiviteDeclaree = @v WHERE IdDossier = @s AND Niveau = N'Inscrit'", ("@v", entre("MACTM", @"Ancienne\(s\) activité\(s\) :(.*?)\r?\nNouvelle\(s\)")), ("@s", dossier));
         }
         if (coches.Contains("CESM"))
         {
@@ -741,7 +727,7 @@ internal static partial class RejouerFormalite
                     ["N° de voie"] = NumeroVoie(associe), ["Type de voie"] = T(associe, "ADRBS_TYPE_VOIE"), ["Voie"] = T(associe, "ADRBS_NOM_VOIE"), ["Complément d'adresse"] = Complement(associe), ["Associé depuis le"] = JourFr(associe["ENTRG_DATE_ENTOURAGE"]), ["Code postal"] = T(associe, "ADRBS_CODE_POSTAL"), ["Commune"] = CommuneDe(associe),
                     ["Journal d'annonces légales"] = T(pm, "INSPM_JOURNAL_ANNONCES"), ["Date de parution au JAL"] = JourFr(pm["INSPM_DISSO_JAL_DATE"]),
                 }]);
-                await ExecuterSqlAsync(v3, "DELETE FROM v2.ENTOURAGE WHERE ENTRG_ID_ENTRG = @i", ("@i", associe["ENTRG_ID_ENTRG"]));
+                await ExecuterSqlAsync(v3, "DELETE FROM rcs.Entourage WHERE Id = @i", ("@i", associe["ENTRG_ID_ENTRG"]));
             }
             await ExecuterSqlAsync(v3, """
                 UPDATE rcs.DossierMorale SET DateDissolution = NULL, DateFormaliteDissolution = NULL, LieuLiquidation = NULL, IdAdresseLiquidation = NULL, JournalAnnonces = NULL, DateAnnonceDissolution = NULL
@@ -760,14 +746,14 @@ internal static partial class RejouerFormalite
     {
         var nouveaux = DEpoque(await q("SELECT * FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @s AND ETBLS_ID_ACTRC = @a ORDER BY ETBLS_ID_ETBLS"));
         var anciens = await q("SELECT * FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @s AND ETBLS_ID_ACTRC_FIN = @a ORDER BY ETBLS_ID_ETBLS");
-        foreach (var n in nouveaux) await ExecuterSqlAsync(v3, "DELETE FROM v2.ETABLISSEMENT WHERE ETBLS_ID_ETBLS = @i", ("@i", n["ETBLS_ID_ETBLS"]));
+        foreach (var n in nouveaux) await ExecuterSqlAsync(v3, RetirerEtablissements("Id = @i"), ("@i", n["ETBLS_ID_ETBLS"]));
         string Ouvert(Dictionary<string, object?> e) => T(e, "ETBLS_TYPE_ADRESSE") switch { "ASM" => "SPM", "AEPM" => "EPM", "AEC" => "EC", var t => t };
         foreach (var a in anciens)
         {
             var remplacant = nouveaux.FirstOrDefault(n => T(n, "ETBLS_TYPE_ADRESSE") == Ouvert(a));
             await ExecuterSqlAsync(v3, """
-                UPDATE v2.ETABLISSEMENT SET ETBLS_TYPE_ADRESSE = @t, ETBLS_SUPPRIME = 0, ETBLS_SUPPRIM_DATE_FIN = NULL, ETBLS_ID_ACTRC_FIN = NULL, ETBLS_ETAT_ETBLS_CFE = NULL, ETBLS_DESTINATION_ETBLS_CFE = NULL, ETBLS_NUM_ORDRE = @o
-                WHERE ETBLS_ID_ETBLS = @i
+                UPDATE rcs.Etablissement SET TypeAdresse = @t, EstSupprime = 0, DateFin = NULL, IdActionFermeture = NULL, Etat = NULL, Destination = NULL, Ordre = @o
+                WHERE Id = @i
                 """, ("@t", Ouvert(a)), ("@o", Ouvert(a) == "EC" ? remplacant?["ETBLS_NUM_ORDRE"] ?? 2 : 1), ("@i", a["ETBLS_ID_ETBLS"]));
         }
         var lignes = new List<Dictionary<string, string>>();
@@ -833,10 +819,14 @@ internal static partial class RejouerFormalite
         if (coches.Contains("FETS")) lignes.Add(await LigneAsync("FETS", null, T(anciens.First(a => Ouvert(a) == "EC"), "ETBLS_NIC"), false, false));
         s["Établissements › Établissements modifiés"] = Grille(lignes);
         if (coches.Contains("DACR")) await ExecuterSqlAsync(v3, "UPDATE rcs.Dossier SET EstSansActivite = 1 WHERE Id = @s", ("@s", dossier));
-        if (coches.Contains("MDDA")) await ExecuterSqlAsync(v3, "UPDATE v2.ETABLISSEMENT SET ETBLS_DATE_DEBUT = @d WHERE ETBLS_ID_DSRCS = @s AND ETBLS_TYPE_ADRESSE = 'EPM'",
+        if (coches.Contains("MDDA")) await ExecuterSqlAsync(v3, "UPDATE rcs.Etablissement SET DateDebut = @d WHERE IdDossier = @s AND TypeAdresse = 'EPM'",
             ("@d", DateTime.ParseExact(entre("MDDA", @"Ancienne date : (\S+)"), "dd/MM/yyyy", CultureInfo.InvariantCulture)), ("@s", dossier));
         _ = sortie;
     }
+
+    /// <summary>Le SQL qui retire de la base V3 les etablissements <paramref name="lesquels"/>, et ce qui n'est qu'a eux.</summary>
+    private static string RetirerEtablissements(string lesquels) => string.Concat(new[] { "OrigineFonds", "NomDomaine", "ConditionExercice", "Entourage", "Activite" }
+        .Select(t => $"DELETE FROM rcs.{t} WHERE IdEtablissement IN (SELECT Id FROM rcs.Etablissement WHERE {lesquels});\n")) + $"DELETE FROM rcs.Etablissement WHERE {lesquels};";
 
     // ------------------------------------------------------------------------------------------------ LES BENEFICIAIRES EFFECTIFS
 

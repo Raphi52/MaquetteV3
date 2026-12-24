@@ -55,7 +55,7 @@ internal static class BancNonInscrits
                 (3186001, 3186001, '527600017', 'M', '', 'GAMBIER', 'Clément', NULL), (3186002, 3186002, '', 'M', '', 'GAMBIER', 'Zoé', NULL);
             SET IDENTITY_INSERT rcs.Identite OFF;
             INSERT INTO jeu.NonInscrit (Id, IdIdentite, Numero, IdAdresse) VALUES (3180001, 3186001, '2026NI00186', 3186001), (3186002, 3186002, '2026NI00187', NULL);
-            INSERT INTO v2.ETABLISSEMENT VALUES (1,NULL,3180001,'NQS',0,3186001);
+            INSERT INTO jeu.Etablissement (Id, IdNonInscrit, TypeAdresse, IdAdresse) VALUES (1, 3180001, 'NQS', 3186001);
             SET IDENTITY_INSERT rec.Inscription ON;
             INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion)
                 VALUES (3186901, '2022N00186', 'N', 0, '20220101', NULL, 0, 'C', '20220101');
@@ -180,7 +180,6 @@ internal static class BancNonInscrits
             Exiger(neuve.Statistiques?.Ratees == 6 && raisons == "4 Aucun débiteur trouvé | 2 Autre greffe", $"les statistiques comptent a part les commandes d'un autre greffe ({raisons})");
             // --- G. AU PANIER DE « RÉQUISITIONS », PUIS LE PROGRAMME FERME ET ROUVERT : le non-inscrit est relu parmi les non-inscrits (jamais « introuvable »),
             // avec les certificats de non-opposition a une fusion ou a une TUP (lot 1 du plan-9ec7f16d, reunion avec le plan-faba250a).
-            await sql(RigV3.Bancs.FichesRechercheRequi.Creer, []);
             var requi = EcranRequisitions.Ouvrir(client, greffe);
             async Task<VueRequisitions> Requi(string geste, object? v) => requi = await EcranRequisitions.AgirAsync(client, greffe, requi.Session, geste, V(v));
             await Requi("Critere", new { champ = "CritRaisonSociale", valeur = "GAMBIER" });

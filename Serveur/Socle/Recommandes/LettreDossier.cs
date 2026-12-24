@@ -52,10 +52,10 @@ internal static class LettreDossier
             FROM rcs.Dossier AS s
             LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
             LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = s.Id AND pm.IdDossier IS NULL
-            OUTER APPLY (SELECT TOP (1) e.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS e
-                         WHERE e.ETBLS_ID_DSRCS = s.Id AND e.ETBLS_TYPE_ADRESSE IN ('SPM', 'EPP', 'HRM', 'HRP', 'APA') AND ISNULL(e.ETBLS_SUPPRIME, 0) = 0
-                         ORDER BY CASE e.ETBLS_TYPE_ADRESSE WHEN 'SPM' THEN 0 WHEN 'EPP' THEN 1 WHEN 'HRM' THEN 2 WHEN 'HRP' THEN 3 ELSE 4 END, e.ETBLS_NUM_ORDRE) AS et
-            LEFT JOIN rcs.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
+            OUTER APPLY (SELECT TOP (1) e.IdAdresse FROM rcs.Etablissement AS e
+                         WHERE e.IdDossier = s.Id AND e.TypeAdresse IN ('SPM', 'EPP', 'HRM', 'HRP', 'APA') AND ISNULL(e.EstSupprime, 0) = 0
+                         ORDER BY CASE e.TypeAdresse WHEN 'SPM' THEN 0 WHEN 'EPP' THEN 1 WHEN 'HRM' THEN 2 WHEN 'HRP' THEN 3 ELSE 4 END, e.Ordre) AS et
+            LEFT JOIN rcs.Adresse AS a ON a.Id = et.IdAdresse
             WHERE s.Genre = 'Rcs' AND (s.NumeroGestion = @n OR s.Siren = @n)
             ORDER BY CASE WHEN s.NumeroGestion = @n THEN 0 ELSE 1 END, CASE WHEN s.DateRadiation IS NULL THEN 0 ELSE 1 END, s.Id DESC
             """, ct, new SqlParameter("@n", cle));

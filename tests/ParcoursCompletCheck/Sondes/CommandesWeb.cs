@@ -234,7 +234,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
 
     /// <summary>
     /// Le CONTRÔLE DE DÉLIVRANCE d'un certificat (DecisionsCommandesWeb.ControlerRessortAsync, commit 6ac61261, 20/12/2026 ; NéoRIG
-    /// CertificatsFailliteRepository.cs:121-183) lit le siège du dossier visé (v2.ETABLISSEMENT actif, son adresse rcs.Adresse depuis RCS-003,
+    /// CertificatsFailliteRepository.cs:121-183) lit le siège du dossier visé (rcs.Etablissement actif, son adresse rcs.Adresse depuis RCS-003,
     /// d3fe8fcf ; rec.Adresse avant -- la sonde y posait encore le siège, la réunion du lot 37 l'avait gardé : lot 38) et le
     /// ressort de sa commune (ref.Commune, ref.InformationGreffe.CodeGreffePourAdresse, ref.TypeAdresse : REF-001 d'origin, que main a rejoint
     /// au lot 29 ; v2.COMMUNE, v2.INFO_GREFFE et v2.TYPE_ADRESSE avant). Le dossier que la sonde vise (pris en base par son SIREN)
@@ -244,8 +244,6 @@ public sealed class SondeCommandesWeb : ISondeEcran
     /// (PROC_CINS.sql), le siège y serait « hors ressort ». Un dossier qui a déjà un siège connu n'est pas touché.
     /// </summary>
     public static string Ressort(string greffe) => $"""
-        IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_ID_NINSC') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_ID_NINSC int NULL;
-        """ + "\nGO\n" + $"""
         INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) SELECT 'SPM', 0 WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = 'SPM');
         IF NOT EXISTS (SELECT 1 FROM ref.Commune WHERE Nom = 'PARADOU' AND CodePostal = '13520')
             INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('13068', 'PARADOU', 'PARADOU', '13520', '{greffe}', 0);
@@ -254,16 +252,15 @@ public sealed class SondeCommandesWeb : ISondeEcran
         DECLARE sieges CURSOR LOCAL FAST_FORWARD FOR
             SELECT DISTINCT s.Id FROM v2.COMMANDE_WEB AS w JOIN rcs.Dossier AS s ON s.Siren = w.CMDWB_SIREN
             WHERE w.CMDWB_FAMILLE = 5 AND w.CMDWB_CODE_GREFFE = '{greffe}'
-              AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS e JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS
-                              WHERE e.ETBLS_ID_DSRCS = s.Id AND e.ETBLS_SUPPRIME = 0 AND a.EstInconnue = 0);
+              AND NOT EXISTS (SELECT 1 FROM rcs.Etablissement AS e JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
+                              WHERE e.IdDossier = s.Id AND e.EstSupprime = 0 AND a.EstInconnue = 0);
         OPEN sieges;
         FETCH NEXT FROM sieges INTO @dossier;
         WHILE @@FETCH_STATUS = 0
         BEGIN
             INSERT INTO rcs.Adresse (NumeroVoie, NomVoie, CodePostal, Localite) VALUES ('3', 'PLACE DE LA SONDE', '13520', 'PARADOU');
             SET @adresse = CAST(SCOPE_IDENTITY() AS int);
-            EXEC sp_executesql N'INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_ID_NINSC, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME)
-                SELECT ISNULL(MAX(ETBLS_ID_ETBLS), 0) + 1, @a, @d, NULL, ''SPM'', 0 FROM v2.ETABLISSEMENT', N'@a int, @d int', @adresse, @dossier;
+            INSERT INTO rcs.Etablissement (IdDossier, IdAdresse, TypeAdresse, Ordre) VALUES (@dossier, @adresse, 'SPM', 1);
             FETCH NEXT FROM sieges INTO @dossier;
         END
         CLOSE sieges;

@@ -32,7 +32,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// statutaire, forme juridique UTI, la plus recente ; la designation et la forme de la fiche rcs.Identite a defaut), CAPITAL de cette inscription (le
 /// plus recent par date d'effet), l'ETABLISSEMENT siege (SPM ou HRM, non supprime, le premier : DossierRCS.cs:874-892, comme
 /// InjonctionsIsurv.cs:253) et son adresse (rcs.Adresse), le premier DIRIGEANT non supprime (DRGNT_NUM_ORDRE), la premiere ACTIVITE
-/// non supprimee (ACTVT_SUPPRIM_DATE_FIN vide) ; codes par le libelle de leur table (FORME_JURIDIQUE_UTI, FONCTION_DIRIGEANT,
+/// non supprimee (sans date de fin) ; codes par le libelle de leur table (FORME_JURIDIQUE_UTI, FONCTION_DIRIGEANT,
 /// ORIGINE_FONDS, MODE_EXPLOITATION), le code s'il n'en a pas. L'apercu V3 n'a qu'UNE ligne de dirigeant et d'activite : le premier,
 /// a defaut des autres. La page d'un dossier, elle, montre l'extrait entier de RIG v2 (EcransMain/LectureExtraitKbis.cs).
 /// UNE PERSONNE PHYSIQUE (INSCRIT_PP sans INSCRIT_PM, DossierRCS.cs:686-747) le dit : son extrait n'est pas celui d'une societe.
@@ -62,27 +62,27 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
         SELECT s.Siren, s.DateImmatriculation, COALESCE(NULLIF(LTRIM(RTRIM(pm.DenominationStatuts)), ''), {Designation}) AS Denomination,
                COALESCE(fj.Libelle, NULLIF(pm.FormeJuridique, ''), e.FormeJuridique) AS Forme,
                pm.MontantCapital AS CPTL_MONTANT, pm.EstCapitalVariable AS CPTL_VARIABLE, pm.MonnaieCapital AS CPTL_MONNAIE,
-               et.ETBLS_CODE_GREFFE, et.ETBLS_DATE_DEBUT, {LecteurDossierRcs.Adresse} AS Adresse,
-               COALESCE(ofd.R_ORIGINEFON_LIBELLE_ECRAN, et.ETBLS_ORIGINE_FONDS) AS Origine,
-               COALESCE(me.R_MODEEXPLOI_LIBELLE_ECRAN, et.ETBLS_MODE_EXPLOITATION) AS Exploitation,
+               et.CodeGreffe, et.DateDebut AS DebutSiege, {LecteurDossierRcs.Adresse} AS Adresse,
+               COALESCE(ofd.Libelle, et.OrigineFonds) AS Origine,
+               COALESCE(me.Libelle, et.ModeExploitation) AS Exploitation,
                COALESCE(fd.Libelle, dg.Fonction) AS Qualite, dg.DateEntree, dg.Siren AS SirenDirigeant,
-               ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_DATE_DEBUT, ac.ACTVT_CODE_NAF,
+               ac.ActiviteDeclaree, ac.DateDebut AS DebutActivite, ac.CodeNaf,
                CASE WHEN pm.IdDossier IS NULL AND EXISTS (SELECT 1 FROM rcs.InscritPhysique AS ip WHERE ip.IdDossier = s.Id) THEN 1 ELSE 0 END AS Physique
         FROM rcs.Dossier AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
         LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.FormeJuridique, ''), e.FormeJuridique)
-        OUTER APPLY (SELECT TOP (1) x.ETBLS_CODE_GREFFE, x.ETBLS_DATE_DEBUT, x.ETBLS_ID_ADRBS, x.ETBLS_ORIGINE_FONDS, x.ETBLS_MODE_EXPLOITATION
-                     FROM v2.ETABLISSEMENT AS x WHERE x.ETBLS_ID_DSRCS = s.Id AND x.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND x.ETBLS_SUPPRIME = 0
-                     ORDER BY x.ETBLS_ID_ETBLS) AS et
-        LEFT JOIN rcs.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
-        LEFT JOIN v2.ORIGINE_FONDS AS ofd ON ofd.R_ORIGINEFON_VALEUR = et.ETBLS_ORIGINE_FONDS
-        LEFT JOIN v2.MODE_EXPLOITATION AS me ON me.R_MODEEXPLOI_VALEUR = et.ETBLS_MODE_EXPLOITATION
+        OUTER APPLY (SELECT TOP (1) x.CodeGreffe, x.DateDebut, x.IdAdresse, x.OrigineFonds, x.ModeExploitation
+                     FROM rcs.Etablissement AS x WHERE x.IdDossier = s.Id AND x.TypeAdresse IN ('SPM', 'HRM') AND x.EstSupprime = 0
+                     ORDER BY x.Id) AS et
+        LEFT JOIN rcs.Adresse AS a ON a.Id = et.IdAdresse
+        LEFT JOIN rcs.TypeOrigineFonds AS ofd ON ofd.Code = et.OrigineFonds
+        LEFT JOIN rcs.ModeExploitation AS me ON me.Code = et.ModeExploitation
         OUTER APPLY (SELECT TOP (1) d.Fonction, d.DateEntree, d.Siren FROM rcs.DirigeantNomme AS d
                      WHERE d.IdDossier = s.Id AND d.EstSupprime = 0 ORDER BY d.Ordre, d.Id) AS dg
         LEFT JOIN rcs.FonctionDirigeant AS fd ON fd.Code = dg.Fonction
-        OUTER APPLY (SELECT TOP (1) t.ACTVT_ACTIVITE_DECLAREE, t.ACTVT_DATE_DEBUT, t.ACTVT_CODE_NAF FROM v2.ACTIVITE AS t
-                     WHERE t.ACTVT_ID_DSRCS = s.Id AND t.ACTVT_SUPPRIM_DATE_FIN IS NULL ORDER BY t.ACTVT_ID_ACTVT) AS ac
+        OUTER APPLY (SELECT TOP (1) t.ActiviteDeclaree, t.DateDebut, t.CodeNaf FROM rcs.Activite AS t
+                     WHERE t.IdDossier = s.Id AND t.Niveau = N'Inscrit' AND t.DateFin IS NULL ORDER BY t.Id) AS ac
         WHERE s.Id = @id
         """;
 
@@ -155,13 +155,13 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
         var capital = r["CPTL_MONTANT"] is DBNull ? "" : Convert.ToDecimal(r["CPTL_MONTANT"], CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture);
         return new SectionFiche(SectionKbis,
         [
-            new(KbisSiren, FormeLigne.Siren(T("Siren"))), new(KbisCodeGreffe, T("ETBLS_CODE_GREFFE")), new(KbisImmatriculation, D("DateImmatriculation")),
+            new(KbisSiren, FormeLigne.Siren(T("Siren"))), new(KbisCodeGreffe, T("CodeGreffe")), new(KbisImmatriculation, D("DateImmatriculation")),
             new(KbisDenomination, T("Denomination")), new(KbisForme, T("Forme")), new(KbisCapital, capital),
             new(KbisCapitalVariable, FormeLigne.Case(r["CPTL_VARIABLE"] is bool v && v)), new(KbisMonnaie, T("CPTL_MONNAIE")),
-            new(KbisAdresse, T("Adresse")), new(KbisDebutSiege, D("ETBLS_DATE_DEBUT")), new(KbisOrigine, T("Origine")),
+            new(KbisAdresse, T("Adresse")), new(KbisDebutSiege, D("DebutSiege")), new(KbisOrigine, T("Origine")),
             new(KbisExploitation, T("Exploitation")), new(KbisQualite, T("Qualite")), new(KbisEntree, D("DateEntree")),
-            new(KbisSirenDirigeant, T("SirenDirigeant")), new(KbisActivite, T("ACTVT_ACTIVITE_DECLAREE")),
-            new(KbisDebutActivite, D("ACTVT_DATE_DEBUT")), new(KbisNaf, T("ACTVT_CODE_NAF")), new(KbisPhysique, FormeLigne.Case(Convert.ToInt32(r["Physique"], CultureInfo.InvariantCulture) == 1)),
+            new(KbisSirenDirigeant, T("SirenDirigeant")), new(KbisActivite, T("ActiviteDeclaree")),
+            new(KbisDebutActivite, D("DebutActivite")), new(KbisNaf, T("CodeNaf")), new(KbisPhysique, FormeLigne.Case(Convert.ToInt32(r["Physique"], CultureInfo.InvariantCulture) == 1)),
         ]);
     }
 }

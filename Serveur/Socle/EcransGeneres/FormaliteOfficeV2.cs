@@ -111,7 +111,7 @@ internal static class FormaliteOfficeV2
 
     private static readonly string[] Tables =
         ["rcs.InscriptionRegistre", "rcs.EvenementRegistre", "rcs.Mention", "v2.PASSAGE_CFE", "v2.INFO_CFE", "rcs.TypeMention",
-         "ref.Greffe", "v2.ETABLISSEMENT"];
+         "ref.Greffe", "rcs.Etablissement"];
 
     /// <summary>« Code mention 'X' introuvable. » (PROC_ROFSURV.cs:394-397).</summary>
     internal static string MentionIntrouvable(string code) => $"Code mention '{code}' introuvable.";
@@ -375,9 +375,9 @@ internal static class FormaliteOfficeV2
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@jour", jour), new SqlParameter("@d", d.Id));
         // Les etablissements fermes (FDNC 17436 : ni SPM, ni EPP, ni HRM).
         var fermes = await geste.EcrireAsync("""
-            UPDATE v2.ETABLISSEMENT SET ETBLS_TYPE_ADRESSE = 'A' + ETBLS_TYPE_ADRESSE, ETBLS_DESTINATION_ETBLS_CFE = 'F', ETBLS_SUPPRIME = 1,
-                   ETBLS_ID_ACTRC_FIN = @action, ETBLS_NUM_ORDRE = ISNULL(ETBLS_NUM_ORDRE, 0) + 100000
-            WHERE ETBLS_ID_DSRCS = @d AND ISNULL(ETBLS_SUPPRIME, 0) = 0 AND ISNULL(ETBLS_TYPE_ADRESSE, '') NOT IN ('SPM', 'EPP', 'HRM')
+            UPDATE rcs.Etablissement SET TypeAdresse = 'A' + TypeAdresse, Destination = 'F', EstSupprime = 1,
+                   IdActionFermeture = @action, Ordre = ISNULL(Ordre, 0) + 100000
+            WHERE IdDossier = @d AND ISNULL(EstSupprime, 0) = 0 AND ISNULL(TypeAdresse, '') NOT IN ('SPM', 'EPP', 'HRM')
             """, ct, new SqlParameter("@action", f.IdAction), new SqlParameter("@d", d.Id));
 
         var parties = new List<string>
@@ -484,9 +484,9 @@ internal static class FormaliteOfficeV2
             if (await DestinataireDossierV2.ReferentAsync(geste, d.Id, ct) is not { } referent) return (null, SansEtablissementReferent);
             var categorie = await CategorieCfeAsync(geste, d, referent, ct);
             await geste.EcrireAsync("""
-                UPDATE v2.ETABLISSEMENT SET ETBLS_ETAT_ETBLS_CFE = 'F', ETBLS_DESTINATION_ETBLS_CFE = 'F', ETBLS_ID_ACTRC_FIN = @action,
-                       ETBLS_CATEGORIE_ETBLS_CFE = CASE WHEN ISNULL(ETBLS_CATEGORIE_ETBLS_CFE, '') = '' THEN @categorie ELSE ETBLS_CATEGORIE_ETBLS_CFE END
-                WHERE ETBLS_ID_ETBLS = @id
+                UPDATE rcs.Etablissement SET Etat = 'F', Destination = 'F', IdActionFermeture = @action,
+                       Categorie = CASE WHEN ISNULL(Categorie, '') = '' THEN @categorie ELSE Categorie END
+                WHERE Id = @id
                 """, ct, new SqlParameter("@action", f.IdAction), new SqlParameter("@categorie", categorie), new SqlParameter("@id", referent.IdEtablissement));
             parties.Add("établissement référent fermé");
             // Specifique S123-124 MOTER : la dissolution de l'inscrit PM.
@@ -522,12 +522,12 @@ internal static class FormaliteOfficeV2
     internal static async Task<string> CategorieCfeAsync(GesteEnCours geste, Dossier d, DestinataireDossierV2.Referent referent, CancellationToken ct)
     {
         if (referent.SiegeEtranger) return "PEF";
-        var type = await RelancesRsurv.Scalaire(geste, "SELECT ETBLS_TYPE_ADRESSE FROM v2.ETABLISSEMENT WHERE ETBLS_ID_ETBLS = @id", ct,
+        var type = await RelancesRsurv.Scalaire(geste, "SELECT TypeAdresse AS TypeAdresse FROM rcs.Etablissement WHERE Id = @id", ct,
             new SqlParameter("@id", referent.IdEtablissement)) as string ?? "";
         if (!d.TypeRcs.EndsWith('1')) return type.Trim() == "ESM" ? "EP" : "ES";
         var principal = await RelancesRsurv.Scalaire(geste, """
-            SELECT TOP (1) ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @d AND ETBLS_SUPPRIME = 0 AND ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA')
-            ORDER BY ETBLS_NUM_ORDRE
+            SELECT TOP (1) IdAdresse AS IdAdresse FROM rcs.Etablissement WHERE IdDossier = @d AND EstSupprime = 0 AND TypeAdresse IN ('EPP', 'EPM', 'ESM', 'APA')
+            ORDER BY Ordre
             """, ct, new SqlParameter("@d", d.Id));
         return principal is int adresse && adresse == referent.IdAdresse ? "SEP" : "S";
     }

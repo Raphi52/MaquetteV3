@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.Echanges;
 
@@ -42,7 +43,7 @@ internal sealed partial class DossierKbis
         return new DossierKbis
         {
             Dossier = personne, Procedures = procedures,
-            Activite = (await Lire("SELECT ACTVT_CODE_NAF AS Naf, ACTVT_CODE_APE AS Ape FROM v2.ACTIVITE WHERE ACTVT_ID_NINSC = @id")).FirstOrDefault(),
+            Activite = (await Lire($"SELECT a.CodeNaf AS Naf, a.CodeApe AS Ape FROM rcs.Activite AS a WHERE {EtablissementsRcs.DeLInscrit("a", EtablissementsRcs.Dossier(true, "@id"))}")).FirstOrDefault(),
             Adresses = (await Lire($"SELECT {ColonnesAdresse} FROM rcs.Adresse WHERE Id IN {Dans}", procedures.Select(p => p.N("IdAdresse")))).ToDictionary(a => a.N("Id")!.Value),
         };
     }

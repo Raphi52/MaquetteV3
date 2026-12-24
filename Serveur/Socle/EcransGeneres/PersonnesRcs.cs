@@ -194,6 +194,7 @@ internal static class PersonnesRcs
         ["rcs.DirigeantNomme"] = new("rcs.Dirigeant", "Id", "IdIdentite"),
         ["rcs.RepresentantNomme"] = new("rcs.RepresentantPermanent", "Id", "IdIdentite"),
         ["rcs.BeneficiaireNomme"] = new("rcs.BeneficiaireEffectif", "Id", "IdIdentite"),
+        ["rcs.EntourageNomme"] = new("rcs.Entourage", "Id", "IdIdentite"),
         ["rcs.SituationNommee"] = new("rcs.SituationMatrimoniale", "Id", "IdIdentiteConjoint"),
     };
 

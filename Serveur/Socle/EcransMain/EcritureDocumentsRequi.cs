@@ -99,9 +99,9 @@ internal static class EcritureDocumentsRequi
     internal static async Task<bool> EstSonAdresseAsync(GesteEnCours geste, Cible c, int adresse, CancellationToken ct)
     {
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) 1 FROM rcs.Adresse AS a WHERE a.Id = @a AND (EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS t WHERE t.ETBLS_ID_ADRBS = a.Id AND (t.ETBLS_ID_DSRCS = @d OR t.ETBLS_ID_NINSC = @n))
+            SELECT TOP (1) 1 FROM rcs.Adresse AS a WHERE a.Id = @a AND (EXISTS (SELECT 1 FROM rcs.Etablissement AS t WHERE t.IdAdresse = a.Id AND t.IdDossier = {EtablissementsRcs.Dossier(c.NonInscrit is not null, "@d")})
                 OR EXISTS (SELECT 1 FROM v2.DEBITEUR_END AS b WHERE b.DBEND_ID_ADRBS = a.Id AND {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "@e")}))
-            """, ct, new SqlParameter("@a", adresse), new SqlParameter("@d", c.Dossier ?? 0), new SqlParameter("@n", c.NonInscrit ?? 0), new SqlParameter("@e", c.Entreprise ?? 0));
+            """, ct, new SqlParameter("@a", adresse), new SqlParameter("@d", c.Dossier ?? c.NonInscrit ?? 0), new SqlParameter("@e", c.Entreprise ?? 0));
         return await r.ReadAsync(ct);
     }
 
@@ -295,8 +295,8 @@ internal static class EcritureDocumentsRequi
     /// <summary>L'établissement du dossier à l'adresse commandée (:1078-1081), que le certificat CETBNQ nomme ; aucun : RIG v2 n'édite rien.</summary>
     internal static async Task<int?> EtablissementAsync(GesteEnCours geste, Cible c, CancellationToken ct)
     {
-        if (c.Adresse is not { } adresse || (await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct)).Count == 0) return null;
-        await using var r = await geste.LireAsync("SELECT TOP (1) ETBLS_ID_ETBLS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @d AND ETBLS_ID_ADRBS = @a ORDER BY ETBLS_ID_ETBLS",
+        if (c.Adresse is not { } adresse || (await EditionsV2.ColonnesAsync(geste, "rcs.Etablissement", ct)).Count == 0) return null;
+        await using var r = await geste.LireAsync("SELECT TOP (1) Id AS Id FROM rcs.Etablissement WHERE IdDossier = @d AND IdAdresse = @a ORDER BY Id",
             ct, new SqlParameter("@d", c.Dossier!.Value), new SqlParameter("@a", adresse));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }

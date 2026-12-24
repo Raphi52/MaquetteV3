@@ -28,7 +28,7 @@ INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, Co
     (1800788, '13', NULL, 'RUE', 'DU SIEGE NU', '80000', 'AMIENS', 'FRA', NULL, NULL);
 SET IDENTITY_INSERT rcs.Adresse OFF;
 INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, DateDissolution, Denomination) VALUES (1800613, 'D18A', NULL, 'INJ NU');
-INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME) VALUES (1800788, 1800788, 1800613, 'SPM', 0);
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime) VALUES (1800788, 1800788, 1800613, 'SPM', 0);
 SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES (1800713, 1800613, 'SDCA', '1', '2'); SET IDENTITY_INSERT rcs.Diligence OFF;
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
     IdInstance, EstFacturee, Auteur, Intervenant)

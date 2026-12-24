@@ -35,21 +35,6 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_
 -- Les tables de RIG v2 que l'extrait lit, aux types de RIG_DEV (lus le 27/11/2026), creees ou completees si un autre jeu ne l'a pas fait ;
 -- les lignes passent par sp_executesql (colonnes ajoutees dans ce meme lot). 2300602 n'a rien : sa designation, le reste vide (jumeau).
 -- L'inscrit personne physique : la definition de PROC_IMMATPP.sql, qui joue avant celui-ci ou apres.
-IF OBJECT_ID(N'v2.ETABLISSEMENT') IS NULL
-    CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL PRIMARY KEY, ETBLS_ID_ADRBS int NULL, ETBLS_ID_DSRCS int NULL,
-        ETBLS_TYPE_ADRESSE varchar(10) NULL);
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_SUPPRIME') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_SUPPRIME bit NOT NULL DEFAULT (0);
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_CODE_GREFFE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_CODE_GREFFE varchar(4) NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_DATE_DEBUT') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_DATE_DEBUT datetime NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_ORIGINE_FONDS') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_ORIGINE_FONDS varchar(5) NULL;
-IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_MODE_EXPLOITATION') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_MODE_EXPLOITATION varchar(5) NULL;
-IF OBJECT_ID(N'v2.ORIGINE_FONDS') IS NULL
-    CREATE TABLE v2.ORIGINE_FONDS (R_ORIGINEFON_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ORIGINEFON_LIBELLE_ECRAN varchar(35) NULL);
-IF OBJECT_ID(N'v2.MODE_EXPLOITATION') IS NULL
-    CREATE TABLE v2.MODE_EXPLOITATION (R_MODEEXPLOI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_MODEEXPLOI_LIBELLE_ECRAN varchar(35) NULL);
-IF OBJECT_ID(N'v2.ACTIVITE') IS NULL
-    CREATE TABLE v2.ACTIVITE (ACTVT_ID_ACTVT int NULL, ACTVT_ID_DSRCS int NULL, ACTVT_ACTIVITE_DECLAREE varchar(max) NULL, ACTVT_CODE_NAF varchar(6) NULL,
-        ACTVT_DATE_DEBUT datetime NULL, ACTVT_SUPPRIM_DATE_FIN datetime NULL);
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
     (2300641, '12', NULL, 'RUE', 'DU BANC KBIS', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
@@ -57,8 +42,8 @@ INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, Co
 SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
 INSERT INTO ref.FormeJuridique (Code, Libelle) VALUES (''L13SARL'', N''Société à responsabilité limitée'');
-INSERT INTO v2.ORIGINE_FONDS (R_ORIGINEFON_VALEUR, R_ORIGINEFON_LIBELLE_ECRAN) VALUES (''L13C'', N''Création'');
-INSERT INTO v2.MODE_EXPLOITATION (R_MODEEXPLOI_VALEUR, R_MODEEXPLOI_LIBELLE_ECRAN) VALUES (''L13E'', N''Exploitation directe'');
+INSERT INTO rcs.TypeOrigineFonds (Code, Libelle) VALUES (''L13C'', N''Création'');
+INSERT INTO rcs.ModeExploitation (Code, Libelle) VALUES (''L13E'', N''Exploitation directe'');
 INSERT INTO rcs.FonctionDirigeant (Code, Libelle, EstRepresentantLegal) VALUES
     (''L13P'', N''Président'', 1), (''L13G'', N''Gérant'', 1);
 -- 2300603, personne physique ; 2300601 en a une aussi, que sa personne morale efface (jumeau)
@@ -70,8 +55,8 @@ INSERT INTO jeu.InscritMoral (IdInscrit, IdDossier, DenominationStatuts, FormeJu
 INSERT INTO jeu.Capital (IdInscrit, MonnaieCapital, MontantCapital, EstCapitalVariable, DateEffetCapital) VALUES
     (2300621, ''EUR'', 15000.50, 1, ''20140101'');
 -- le siege (SPM, non supprime : 2300651) -- jumeaux ecartes 2300649 (SPM supprime) et 2300650 (secondaire), d''identifiant plus petit
-INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_CODE_GREFFE,
-    ETBLS_DATE_DEBUT, ETBLS_ORIGINE_FONDS, ETBLS_MODE_EXPLOITATION) VALUES
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime, CodeGreffe,
+    DateDebut, OrigineFonds, ModeExploitation) VALUES
     (2300649, 2300642, 2300601, ''SPM'', 1, ''9999'', ''20000101'', NULL, NULL),
     (2300650, 2300642, 2300601, ''SEC'', 0, ''9999'', ''20000101'', NULL, NULL),
     (2300651, 2300641, 2300601, ''SPM'', 0, ''3801'', ''20130102'', ''L13C'', ''L13E'');
@@ -80,7 +65,7 @@ INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, Fonction, Siren, D
     (2300660, 2300601, 0, 1, ''L13G'', NULL, ''20000101''), (2300661, 2300601, 2, 0, ''L13G'', NULL, ''20130101''),
     (2300662, 2300601, 1, 0, ''L13P'', ''123456789'', ''20130101'');
 -- la premiere activite non supprimee (2300671) -- jumeau ecarte 2300670, supprimee
-INSERT INTO v2.ACTIVITE (ACTVT_ID_ACTVT, ACTVT_ID_DSRCS, ACTVT_ACTIVITE_DECLAREE, ACTVT_CODE_NAF, ACTVT_DATE_DEBUT, ACTVT_SUPPRIM_DATE_FIN) VALUES
+INSERT INTO jeu.Activite (Id, IdDossier, ActiviteDeclaree, CodeNaf, DateDebut, DateFin) VALUES
     (2300670, 2300601, ''Activite arretee'', ''0000Z'', ''20000101'', ''20120101''),
     (2300671, 2300601, N''Édition de logiciels'', ''5829C'', ''20130102'', NULL);';
 -- L'extrait pose pour le service Kbis (lot 12 du plan-0b5d53ce, 04/12/2026) : le parametrage des editions du processus XEX, aux colonnes et

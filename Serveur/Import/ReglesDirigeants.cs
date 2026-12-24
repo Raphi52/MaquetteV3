@@ -64,10 +64,10 @@ public sealed class ReglesDirigeants : IReglesImport
 
     private const string SirenDuPm = "dpm.DRGPM_NUM_SIREN";
 
-    private static string MemeNom(string a, string b) => $"UPPER(LTRIM(RTRIM({a}))) = UPPER(LTRIM(RTRIM({b})))";
+    internal static string MemeNom(string a, string b) => $"UPPER(LTRIM(RTRIM({a}))) = UPPER(LTRIM(RTRIM({b})))";
 
     /// <summary>(Siren, Id) : la premiere ligne de societe dirigeante qui porte chaque SIREN valide qu'aucune fiche ENTREPRISE ne porte ; une ligne deja en place d'abord.</summary>
-    private static readonly string Premieres =
+    internal static readonly string Premieres =
         "SELECT s.Siren, MIN(s.Poids) % 1000000000 AS Id FROM (SELECT pmx.DRGPM_NUM_SIREN AS Siren, CAST(pmx.DRGPM_ID_DRGNT AS bigint) + " +
         $"{EnPlace.Rang("rcs.Personne", Dirigeant, "pmx.DRGPM_ID_DRGNT", 1_000_000_000)} AS Poids FROM dbo.DIRIGEANT_PM AS pmx WHERE {ReglesPersonnes.Valide("pmx.DRGPM_NUM_SIREN")} " +
         "AND NOT EXISTS (SELECT 1 FROM dbo.ENTREPRISE AS enx WHERE enx.ENTRP_SIREN = pmx.DRGPM_NUM_SIREN)) AS s GROUP BY s.Siren";

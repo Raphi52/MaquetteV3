@@ -410,7 +410,7 @@ public static partial class ReglesDca
         {
             var ou = dossier.SiegeGreffe.Length == 0 ? "sans greffe" : $"au greffe {dossier.SiegeGreffe}{(dossier.SiegeVille.Length > 0 ? $" ({dossier.SiegeVille})" : "")}";
             var preuve = new Preuve($"siège {dossier.SiegeType} {ou}, dossier {dossier.NumeroGestion} de type {Texte(dossier.TypeRcs)}",
-                                    Source.DeChamp(d.ChampDossier($"v2.ETABLISSEMENT.ETBLS_CODE_GREFFE (siège {dossier.SiegeType}), rcs.Dossier.TypeRcs")), $"siège dans le ressort du {ici}", srcIci);
+                                    Source.DeChamp(d.ChampDossier($"rcs.Etablissement.CodeGreffe (siège {dossier.SiegeType}), rcs.Dossier.TypeRcs")), $"siège dans le ressort du {ici}", srcIci);
             if (DansLeRessort(dossier.SiegeGreffe)) return Ok(preuve, "le siège de la société est dans le ressort du greffe qui reçoit le dépôt");
             if (dossier.SiegeGreffe == "9999") return Ok(preuve, "siège à l'étranger : la société dépose ses comptes au greffe de son établissement en France");
             if (dossier.SiegeDebut is { } debut && d.Flux.DateCreation is { } arrivee && debut > arrivee)
@@ -420,7 +420,7 @@ public static partial class ReglesDca
         if (dossier.PrincipalType.Length > 0)
         {
             var preuve = new Preuve($"établissement principal {dossier.PrincipalType} au greffe {Texte(dossier.PrincipalGreffe)}, dossier {dossier.NumeroGestion} de type {Texte(dossier.TypeRcs)} (aucun siège inscrit)",
-                                    Source.DeChamp(d.ChampDossier($"v2.ETABLISSEMENT.ETBLS_CODE_GREFFE ({dossier.PrincipalType})")), $"établissement principal dans le ressort du {ici}", srcIci);
+                                    Source.DeChamp(d.ChampDossier($"rcs.Etablissement.CodeGreffe ({dossier.PrincipalType})")), $"établissement principal dans le ressort du {ici}", srcIci);
             return DansLeRessort(dossier.PrincipalGreffe)
                 ? Ok(preuve, "sans siège inscrit, l'établissement principal est dans le ressort du greffe qui reçoit le dépôt")
                 : NeSaitPas($"sans siège inscrit, l'établissement principal est au greffe {dossier.PrincipalGreffe} : à trancher par le greffier", preuve);
@@ -756,7 +756,7 @@ public static partial class ReglesDca
         var naf = Regex.Replace(dossier.CodeNaf, "[^0-9A-Za-z]", "").ToUpperInvariant();
         var activite = SansAccents(dossier.Activite).ToLowerInvariant();
         var trouve = $"activité « {Texte(dossier.Activite)} », NAF {Texte(dossier.CodeNaf)}";
-        var src = Source.DeChamp(d.ChampDossier("v2.ACTIVITE.ACTVT_ACTIVITE_DECLAREE / ACTVT_CODE_NAF"));
+        var src = Source.DeChamp(d.ChampDossier("rcs.Activite.ActiviteDeclaree / CodeNaf"));
         var preuve = new Preuve(trouve, src, $"société non holding ({LibelleNiveau(niveau)} demandé)", srcNiveau);
         if (naf == "6420Z" || HoldingMot().IsMatch(activite))
             return Non(preuve, "holding (NAF 64.20Z ou activité « holding ») et confidentialité demandée",

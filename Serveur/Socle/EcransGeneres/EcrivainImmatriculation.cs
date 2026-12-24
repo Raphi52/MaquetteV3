@@ -48,8 +48,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     civilite « PM », designation, forme, NAF, etat 3, sans fiche sommaire) ; le DOSSIER (rcs.Dossier = DOSSIER_RCS : type B1, numero de
 ///     gestion, SIREN, immatriculation et premiere immatriculation, motif C, etat 1, etat info 1, etat VAX 0101, mises a jour du jour) ;
 ///   - l'inscrit PM (rcs.DossierMorale et son identite : denomination, sigle, nom commercial, forme, associe unique, duree, expiration, cloture statutaire jjmm,
-///     BODACC a publier) et son capital (rcs.DossierMorale) ; l'activite du dossier et celle de l'etablissement (v2.ACTIVITE) ;
-///   - le siege SPM et l'etablissement principal EPM (v2.ETABLISSEMENT : NIC 00011, categorie SEP, etat CFE O, greffe, origine C, exploitation
+///     BODACC a publier) et son capital (rcs.DossierMorale) ; l'activite du dossier et celle de l'etablissement (rcs.Activite) ;
+///   - le siege SPM et l'etablissement principal EPM (rcs.Etablissement : NIC 00011, categorie SEP, etat CFE O, greffe, origine C, exploitation
 ///     D, debut, enseigne, permanent) ;
 ///   - l'action du registre (rcs.Action = ACTION_RCS : arrivee, B1_C, etat 1, etat info 1), son inscription (rcs.InscriptionRegistre : type
 ///     I, date de formalite, envoi INPI), son evenement CCREB (rcs.EvenementRegistre « Constitution d'une société commerciale par création du
@@ -162,7 +162,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// etablissement principal (AEPM), supprimes, au greffe d'origine et clotures par l'action (ordre 100001) ; aucune immatriculation hors ressort
 /// (HORS_RESSORT : 255 des 263 B1_T validees depuis 2025 n'en ont pas, les 8 autres une B2 d'un etablissement secondaire ; releve du 09/12/2026) ;
 /// la date de premiere immatriculation du dossier = celle du greffe d'origine (237 des 263, les 26 autres vides) ; le siege et l'etablissement
-/// principal neufs sans etat CFE (494 des 520, ETBLS_ETAT_ETBLS_CFE vide ; « O » est celui d'une creation B1_C) ; les dirigeants transferes au code
+/// principal neufs sans etat CFE (494 des 520, état CFE vide ; « O » est celui d'une creation B1_C) ; les dirigeants transferes au code
 /// CFE « T » (ULT_TRDIR.cs:12-21 n'impose « N » qu'aux immatriculations hors transfert ; 267 des 406 dirigeants des B1_T, les autres portant une
 /// modification simultanee) ; les evenements ITRCB puis TEPMH, les mentions ITRCB puis TEPPM ; la facture 26-RCIPM, 26-40 (le 202 de RIG v2), 26-52 et la taxe
 /// BODACC 834 du tarif de l'annonce ITRCB (ULT_ADD_BOD1.cs) ; l'annonce BODACC A0024 (« suite au transfert du siege hors ressort ») ; les editions
@@ -446,7 +446,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     /// transfert du … » (RIG_DEV, D1 7029469 et D1_T 7023603) -- et sa propre série de numéros de gestion (RGD : 2026D00324). C'est la forme juridique qui
     /// la distingue (FORME_JURIDIQUE_UTI.R_FORMEJURID_FILE_NUM_GESTION : D pour une SCI, un GAEC, une SELARL ; B pour une SAS, une SARL).
     /// Ses écarts avec une B1, mesurés sur les 1 511 D1 et 120 D1_T validées depuis 2025 : l'établissement principal n'est pas commercial
-    /// (ETBLS_COMMERCIAL 0, 1 457 sur 1 457) ; la création se facture 21-40 et non le « bis » 21-42 (ULT_ADD_CREA.cs:18-20 : « le code bis n'est
+    /// (EstCommercial 0, 1 457 sur 1 457) ; la création se facture 21-40 et non le « bis » 21-42 (ULT_ADD_CREA.cs:18-20 : « le code bis n'est
     /// appliqué que pour les types RCS A1 et B1 ») ; le premier exercice n'est dû que si la forme dépose ses comptes (DCA_OBLIGATOIRE : 85 sur 85
     /// avec, 1 414 sur 1 426 sans) ; un associé (ASSO) n'est pas interrogé au casier (R_FONCTIONDI_SAISIE_CASIER 0 : 3 037 sur 3 072).</summary>
     internal const string EvenementCreationCivile = "CCRED", EvenementTransfertCivil = "ITRCD";
@@ -828,7 +828,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             foreach (var (etape, champ) in new[] { (EtapeSiege, ChampEnseigne), (EtapeSiege, ChampSalaries), (EtapeActivite, ChampActiviteEtablissement), (EtapeActivite, ChampNature) })
                 if (S(etape, champ).Length > 0) Rouge(etape, champ, "Une société sans activité n'a pas d'établissement principal : videz ce champ.");
         // Une adresse tenue d'un contrat de domiciliation (statut D) nomme son domiciliataire et son SIREN (168 des 168 sièges « D » des B1_C de RIG_DEV
-        // depuis 2025, 26 sur 26 pour les A1_C), et le greffe du domiciliataire (ETBLS_CODE_GREFFE_2 : le nôtre, 167 sur 168).
+        // depuis 2025, 26 sur 26 pour les A1_C), et le greffe du domiciliataire (le nôtre, 167 sur 168).
         var (domiciliataire, sirenDomiciliataire) = LireDomiciliataire(statutLocal, S(EtapeSiege, ChampDomiciliataire), S(EtapeSiege, ChampSirenDomiciliataire), out var refusDomiciliataire);
         if (refusDomiciliataire is { } rd) Rouge(EtapeSiege, rd.Champ, rd.Message);
         var domiciliation = LireDate(EtapeSiege, ChampDateDomiciliation, false);
@@ -852,6 +852,8 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         if (refusTypeStatuts is not null) Rouge(EtapeActes, ChampTypeStatuts, refusTypeStatuts);
         var natureActivite = CodeDeListe(S(EtapeActivite, ChampNature), CodesNature, "une nature d'activité", out var refusNature);
         if (refusNature is not null) Rouge(EtapeActivite, ChampNature, refusNature);
+        var naf = NulSiVide(S(EtapeActivite, ChampNaf).ToUpperInvariant());
+        if (await EtablissementsRcs.NafInconnuAsync(geste, naf, ct) is { } nafInconnu) Rouge(EtapeActivite, ChampNaf, nafInconnu);
 
         // 4 bis. Le transfert (B1_T) : son immatriculation d'origine (HORS_RESSORT : greffe, numéro, date), son ancien siège (ASM), son ancien
         //        établissement principal (AEPM) et sa date d'effet (ITRCB, TEPMH). Sans case cochée, aucun de ces champs n'est lu : une saisie refuse, en rouge.
@@ -861,6 +863,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             var greffeOrigine = Requis(EtapeTransfert, ChampGreffeOrigine);
             if (greffeOrigine.Length > 0 && !(greffeOrigine.Length == 4 && greffeOrigine.All(char.IsAsciiDigit)))
                 Rouge(EtapeTransfert, ChampGreffeOrigine, $"Le code greffe « {greffeOrigine} » doit compter quatre chiffres.");
+            else if (await EtablissementsRcs.GreffeInconnuAsync(geste, greffeOrigine, ct) is { } greffeInconnu) Rouge(EtapeTransfert, ChampGreffeOrigine, greffeInconnu);
             var gestionOrigine = Requis(EtapeTransfert, ChampGestionOrigine);
             if (gestionOrigine.Length > 10)
                 Rouge(EtapeTransfert, ChampGestionOrigine, "Le numéro de gestion hors ressort compte au plus dix caractères.");
@@ -876,7 +879,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                 Rouge(EtapeTransfert, ChampAncienCp, $"Le code postal « {cpAncien} » doit compter cinq chiffres.");
             var communeAncien = Requis(EtapeTransfert, ChampAncienCommune);
             var ancien = new AdresseTransfert(voieAncien, cpAncien, communeAncien);
-            // L'ancien établissement principal est à l'adresse de l'ancien siège, sauf « une autre adresse » (AEPM, ETBLS_ID_ADRBS).
+            // L'ancien établissement principal est à l'adresse de l'ancien siège, sauf « une autre adresse » (AEPM).
             var principal = ancien;
             if (Coche(S(EtapeTransfert, ChampAutreAdresse)))
             {
@@ -1306,7 +1309,6 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
         var siege = await AdresseAsync(geste, S(EtapeSiege, ChampNumeroVoie), S(EtapeSiege, ChampTypeVoie), voie, S(EtapeSiege, ChampComplement), codePostal, commune, ct, avant: S(EtapeSiege, ChampAvantVoie));
         var adresseEpm = etabAilleurs is null ? siege : await AdresseAsync(geste, "", "", etabAilleurs.Voie, "", etabAilleurs.CodePostal, etabAilleurs.Commune, ct);
-        var naf = NulSiVide(S(EtapeActivite, ChampNaf).ToUpperInvariant());
         // Une transformation : l'entreprise et le dossier du B2 sont repris -- le dossier passe B1, au siège neuf (dossier 178622 de RIG_DEV après la
         // MB2B1 : type B1, même numéro de gestion, même motif et même date d'immatriculation, mis à jour le jour de la validation).
         int idDossier;
@@ -1363,21 +1365,18 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         else await PersonnesRcs.InscrireAsync(geste, "rcs.DossierMorale", idDossier, inscritPm, ct);
 
         // Les activites : celle du dossier (RPAC_1C) et celle de l'etablissement principal (RAEE_1C). Ni l'une ni l'autre n'est « permanente »
-        // (ACTVT_PERMANENTE 0 pour les 4 500 activités d'EPM des B1_C, B1_T, D1 et D1_T de RIG_DEV depuis 2025) : c'est l'établissement qui l'est.
+        // (0 pour les 4 500 activités d'EPM des B1_C, B1_T, D1 et D1_T de RIG_DEV depuis 2025) : c'est l'établissement qui l'est.
         // Celle de l'établissement peut différer de l'objet de la société (2 868 des 4 500 EPM : ACTIVITE_IDEM 0) ; l'annonce publie celle de l'établissement.
         // « Identique » (ACTIVITE_IDEM) dit ce que l'agent a fait, pas ce que valent les textes : 1 037 des 2 667 EPM au même texte que l'objet le portent à 0,
         // l'activité ayant été saisie (ou envoyée par le guichet unique) des deux côtés (B1_C et D1 validées depuis 2025).
         var activiteIdentique = S(EtapeActivite, ChampActiviteEtablissement).Length == 0;
         var activiteEtab = NulSiVide(S(EtapeActivite, ChampActiviteEtablissement)) ?? activite;
-        var colActivite = await EditionsV2.ColonnesAsync(geste, "v2.ACTIVITE", ct);
-        Dictionary<string, object?> Activite(int? dossier) => new()
+        Dictionary<string, object?> Activite(bool deLInscrit) => new()
         {
-            ["ACTVT_ID_DSRCS"] = dossier, ["ACTVT_ACTIVITE_DECLAREE"] = dossier is null ? activiteEtab : activite, ["ACTVT_NATURE_ACTIVITES"] = dossier is null ? natureActivite : null, ["ACTVT_CODE_NAF"] = naf, ["ACTVT_ACTIVITE_AMBULANTE"] = dossier is null && Coche(S(EtapeActivite, ChampAmbulante)),
-            ["ACTVT_ACTIVITE_FORAINE"] = false, ["ACTVT_ACTIVITE_REGLEMENTEE"] = false, ["ACTVT_ETAT_INFO"] = "1", ["ACTVT_PERMANENTE"] = false,
-            ["ACTVT_SAISONNIERE"] = false,
+            ["ActiviteDeclaree"] = deLInscrit ? activite : activiteEtab, ["NatureActivite"] = deLInscrit ? null : natureActivite, ["CodeNaf"] = naf, ["EstAmbulante"] = !deLInscrit && Coche(S(EtapeActivite, ChampAmbulante)),
+            ["EstForaine"] = false, ["EstReglementee"] = false, ["EstPermanente"] = false, ["EstSaisonniere"] = false,
         };
-        await geste.InsererAsync("v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(colActivite, Activite(idDossier)), ct);
-        int? idActiviteEtab = sansActivite ? null : await geste.InsererAsync("v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(colActivite, Activite(null)), ct);
+        await EtablissementsRcs.AjouterActiviteAsync(geste, idDossier, null, Activite(deLInscrit: true), ct);
 
         // L'action du registre, son inscription, son evenement, son depot et ses actes.
         var idInscription = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.InscriptionRegistre", ct),
@@ -1505,34 +1504,35 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
         // Le siege et l'etablissement principal (ETB_SIEGE, ETB_PCPEC), a l'adresse du siege.
         var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
-        var colEtab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
         foreach (var principal in sansActivite ? new[] { false } : [false, true])
-            await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(colEtab, new Dictionary<string, object?>
+        {
+            var idEtablissement = await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
             {
-                ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = principal ? adresseEpm : siege, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_NUM_ORDRE"] = 1,
+                ["IdDossier"] = idDossier, ["IdAdresse"] = principal ? adresseEpm : siege, ["IdActionOuverture"] = idAction, ["Ordre"] = 1,
                 // Le NIC : saisi ou repris ; à défaut, celui du premier établissement pour une création, aucun sinon (SPM 522243 et EPM 522245, sans NIC).
                 // fix-ok: cause mesurée (lot 3 du plan-9ec7f16d, 22/12/2026) -- « 00011 » était écrit en dur : le dernier chiffre est la clé du SIRET, 586
                 // seulement des 6 030 établissements des B1_C de RIG_DEV portent 00011 ; un transfert ne le porte jamais (478 sur 478).
-                ["ETBLS_TYPE_ADRESSE"] = principal ? "EPM" : "SPM", ["ETBLS_ACTIVITE_IDEM"] = principal && activiteIdentique, ["ETBLS_PRESENCE_SALARIE_OUI"] = principal && Coche(S(EtapeSiege, ChampSalaries)), ["ETBLS_NIC"] = (principal ? NulSiVide(S(EtapeSiege, ChampEtabNic)) : null) ?? nic ?? (transfert ? null : PremierNic(siren)),
-                ["ETBLS_ETAT_INFO"] = "1",
-                ["ETBLS_ADRESSE_IDEM"] = false, ["ETBLS_COMMERCIAL"] = !(principal && civile), ["ETBLS_SUPPRIME"] = false, ["ETBLS_CODE_GREFFE"] = greffe,
+                ["TypeAdresse"] = principal ? "EPM" : "SPM", ["EstActiviteIdentique"] = principal && activiteIdentique, ["AvecSalarie"] = principal && Coche(S(EtapeSiege, ChampSalaries)), ["Nic"] = (principal ? NulSiVide(S(EtapeSiege, ChampEtabNic)) : null) ?? nic ?? (transfert ? null : PremierNic(siren)),
+                ["EstAdresseIdentique"] = false, ["EstCommercial"] = !(principal && civile), ["EstSupprime"] = false, ["CodeGreffe"] = greffe,
                 // L'état CFE : « O » (ouverture) pour une création (6 253 des 6 586 SPM et EPM des B1_C de RIG_DEV depuis 2025), vide pour un
                 // transfert, dont l'établissement vient d'un autre greffe (494 des 520 des B1_T).
-                ["ETBLS_ETAT_ETBLS_CFE"] = transfert ? null : "O", ["ETBLS_CATEGORIE_ETBLS_CFE"] = etabAilleurs is not null ? principal ? "EP" : "S" : sansActivite ? "S" : "SEP", ["ETBLS_PERMANENT"] = true,
-                ["ETBLS_NUM_INFOGREFFE"] = principal ? 2 : 1,
-                ["ETBLS_ID_ACTVT"] = principal ? idActiviteEtab : null, ["ETBLS_DATE_DEBUT"] = principal ? debut : null,
-                ["ETBLS_ORIGINE_FONDS"] = principal ? "C" : null, ["ETBLS_MODE_EXPLOITATION"] = principal ? "D" : null,
-                ["ETBLS_STATUT_LOCAL"] = principal ? null : statutLocal, ["ETBLS_DOMICILIATAIRE"] = principal ? null : domiciliataire,
-                ["ETBLS_SIREN_DOMICI"] = principal ? null : sirenDomiciliataire, ["ETBLS_CODE_GREFFE_2"] = principal || domiciliataire is null ? null : greffe,
-                ["ETBLS_DATE_DOMICILIATION"] = principal ? null : domiciliation,
-                ["ETBLS_ENSEIGNE"] = principal ? NulSiVide(S(EtapeSiege, ChampEnseigne)) : null,
-                ["ETBLS_NOM_COMMERCIAL"] = principal ? NulSiVide(S(EtapeEntreprise, ChampNomCommercial)) : null,
-            }), ct);
+                ["Etat"] = transfert ? null : "O", ["Categorie"] = etabAilleurs is not null ? principal ? "EP" : "S" : sansActivite ? "S" : "SEP",
+                ["NumeroInfogreffe"] = principal ? 2 : 1,
+                ["DateDebut"] = principal ? debut : null,
+                ["OrigineFonds"] = principal ? "C" : null, ["ModeExploitation"] = principal ? "D" : null,
+                ["StatutLocal"] = principal ? null : statutLocal, ["Domiciliataire"] = principal ? null : domiciliataire,
+                ["SirenDomiciliataire"] = principal ? null : sirenDomiciliataire, ["GreffeDomiciliataire"] = principal || domiciliataire is null ? null : greffe,
+                ["DateDomiciliation"] = principal ? null : domiciliation,
+                ["Enseigne"] = principal ? NulSiVide(S(EtapeSiege, ChampEnseigne)) : null,
+                ["NomCommercial"] = principal ? NulSiVide(S(EtapeEntreprise, ChampNomCommercial)) : null,
+            }, ct);
+            if (principal) await EtablissementsRcs.AjouterActiviteAsync(geste, idDossier, idEtablissement, Activite(deLInscrit: false), ct);
+        }
 
         // Le transfert (B1_T) : l'ancien siège (ASM) et l'ancien établissement principal (AEPM), établissements du greffe d'origine supprimés par le
         // transfert (ordre 100001, clôturés par l'action d'arrivée). Aucune immatriculation hors ressort : RIG v2 n'en écrit pas pour le siège
         // transféré (255 des 263 B1_T de RIG_DEV depuis 2025, les 8 autres une B2 d'établissement secondaire ; relevé du 09/12/2026).
-        // RIG_DEV, demande D2608300013 : ASM et AEPM à la même adresse (ETBLS_ID_ADRBS), le greffe d'origine en ETBLS_CODE_GREFFE.
+        // RIG_DEV, demande D2608300013 : ASM et AEPM à la même adresse, au greffe d'origine.
         if (donneesTransfert is { } tr)
         {
             var adresseAncien = await AdresseAsync(geste, "", "", tr.AncienSiege.Voie, "", tr.AncienSiege.CodePostal, tr.AncienSiege.Commune, ct);
@@ -1541,34 +1541,34 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             // Une transformation n'écrit pas d'ancien siège : celui du B2 (HRM, le siège hors ressort) devient l'ancien siège AHRM, supprimé et clos
             // par l'action (441965 de RIG_DEV : AHRM 100003, état CFE T) ; l'établissement secondaire du dossier à l'adresse du nouveau siège devient
             // l'ancien établissement AEC, supprimé (451390 : AEC 100004, état CFE S), l'établissement principal EPM le remplace.
-            // fix-ok: cause mesurée au banc EcransGeneresBaseCheck (lot 34, 10/12/2026, banc1.log) -- « UPDATE e ... FROM v2.ETABLISSEMENT AS e » était
+            // fix-ok: cause mesurée au banc EcransGeneresBaseCheck (lot 34, 10/12/2026, banc1.log) -- « UPDATE e ... FROM rcs.Etablissement AS e » était
             // refusé par le socle (« un écran généré n'écrit que v2.*, rec.* et commun.* (écrit : e) ») : la table visée est nommée, la jointure passe en IN.
             if (transformation)
                 await geste.EcrireAsync("""
-                    DECLARE @suivant int = (SELECT ISNULL(MAX(ETBLS_NUM_ORDRE), 100000) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @dossier AND ETBLS_NUM_ORDRE > 100000);
-                    UPDATE v2.ETABLISSEMENT SET ETBLS_TYPE_ADRESSE = 'AHRM', ETBLS_SUPPRIME = 1, ETBLS_SUPPRIM_DATE_FIN = @maintenant, ETBLS_ID_ACTRC_FIN = @action,
-                           ETBLS_ETAT_ETBLS_CFE = 'T', ETBLS_NUM_ORDRE = @suivant + 1
-                    WHERE ETBLS_ID_DSRCS = @dossier AND ETBLS_TYPE_ADRESSE = 'HRM' AND ETBLS_SUPPRIME = 0;
-                    SET @suivant = (SELECT ISNULL(MAX(ETBLS_NUM_ORDRE), 100000) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @dossier AND ETBLS_NUM_ORDRE > 100000);
-                    UPDATE v2.ETABLISSEMENT SET ETBLS_TYPE_ADRESSE = 'AEC', ETBLS_SUPPRIME = 1, ETBLS_SUPPRIM_DATE_FIN = @maintenant, ETBLS_ID_ACTRC_FIN = @action,
-                           ETBLS_ETAT_ETBLS_CFE = 'S', ETBLS_NUM_ORDRE = @suivant + 1
-                    WHERE ETBLS_ID_DSRCS = @dossier AND ETBLS_TYPE_ADRESSE = 'EC' AND ETBLS_SUPPRIME = 0
-                          AND ETBLS_ID_ADRBS IN (SELECT a.Id FROM rcs.Adresse AS a JOIN rcs.Adresse AS n ON n.Id = @siege
+                    DECLARE @suivant int = (SELECT ISNULL(MAX(Ordre), 100000) FROM rcs.Etablissement WHERE IdDossier = @dossier AND Ordre > 100000);
+                    UPDATE rcs.Etablissement SET TypeAdresse = 'AHRM', EstSupprime = 1, DateFin = @maintenant, IdActionFermeture = @action,
+                           Etat = 'T', Ordre = @suivant + 1
+                    WHERE IdDossier = @dossier AND TypeAdresse = 'HRM' AND EstSupprime = 0;
+                    SET @suivant = (SELECT ISNULL(MAX(Ordre), 100000) FROM rcs.Etablissement WHERE IdDossier = @dossier AND Ordre > 100000);
+                    UPDATE rcs.Etablissement SET TypeAdresse = 'AEC', EstSupprime = 1, DateFin = @maintenant, IdActionFermeture = @action,
+                           Etat = 'S', Ordre = @suivant + 1
+                    WHERE IdDossier = @dossier AND TypeAdresse = 'EC' AND EstSupprime = 0
+                          AND IdAdresse IN (SELECT a.Id FROM rcs.Adresse AS a JOIN rcs.Adresse AS n ON n.Id = @siege
                                                  WHERE RTRIM(a.CodePostal) = RTRIM(n.CodePostal) AND RTRIM(a.NomVoie) = RTRIM(n.NomVoie)
                                                        AND ISNULL(RTRIM(a.NumeroVoie), '') = ISNULL(RTRIM(n.NumeroVoie), ''));
                     """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@action", idAction),
                     new SqlParameter("@siege", siege));
             foreach (var (typeAdresse, adresseEtab) in transformation ? new[] { ("AEPM", adressePrincipal) } : new[] { ("ASM", adresseAncien), ("AEPM", adressePrincipal) })
-                await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(colEtab, new Dictionary<string, object?>
+                await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
                 {
-                    ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = adresseEtab, ["ETBLS_ID_ACTRC_FIN"] = idAction, ["ETBLS_NUM_ORDRE"] = 100001,
-                    ["ETBLS_TYPE_ADRESSE"] = typeAdresse, ["ETBLS_CODE_GREFFE"] = tr.Greffe, ["ETBLS_ETAT_ETBLS_CFE"] = "T",
-                    ["ETBLS_CATEGORIE_ETBLS_CFE"] = "SEP", ["ETBLS_SUPPRIME"] = true, ["ETBLS_ETAT_INFO"] = "1", ["ETBLS_ADRESSE_IDEM"] = false,
+                    ["IdDossier"] = idDossier, ["IdAdresse"] = adresseEtab, ["IdActionFermeture"] = idAction, ["Ordre"] = 100001,
+                    ["TypeAdresse"] = typeAdresse, ["CodeGreffe"] = tr.Greffe, ["Etat"] = "T",
+                    ["Categorie"] = "SEP", ["EstSupprime"] = true, ["EstAdresseIdentique"] = false,
                     // Clos le jour de la validation, activité fermée là-bas (DESTINATION « F » : 473 des 508 ASM et AEPM des B1_T, 218 des 223 des D1_T).
-                    ["ETBLS_COMMERCIAL"] = true, ["ETBLS_PERMANENT"] = true, ["ETBLS_SUPPRIM_DATE_FIN"] = geste.Maintenant, ["ETBLS_DESTINATION_ETBLS_CFE"] = "F",
+                    ["EstCommercial"] = true, ["DateFin"] = geste.Maintenant, ["Destination"] = "F",
                     // L'ancien établissement principal ne garde pas d'activité là-bas (351 des 359 AEPM ; 19 des 383 ASM le disent).
-                    ["ETBLS_NIC"] = tr.AncienNic, ["ETBLS_GREFFE_HR_RESTE_ACT_NON"] = typeAdresse == "AEPM",
-                }), ct);
+                    ["Nic"] = tr.AncienNic, ["CesseActivite"] = typeAdresse == "AEPM",
+                }, ct);
         }
 
         // Le premier exercice (REXE_PM) : limites d'AGO et de depot a cloture + 6 et + 8 mois, au dernier jour du mois si la cloture l'est
@@ -2726,13 +2726,13 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     private static async Task RepriseSecondaireAsync(GesteEnCours geste, int idDemande, Dictionary<string, string> reprises, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT d.Siren, e.Denomination, e.FormeJuridique, e.Sigle, h.ETBLS_CODE_GREFFE, a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite
+            SELECT d.Siren, e.Denomination, e.FormeJuridique, e.Sigle, h.CodeGreffe AS CodeGreffe, a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite
             FROM v2.DEMANDE AS m
             JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS
             JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
-            OUTER APPLY (SELECT TOP (1) x.ETBLS_CODE_GREFFE, x.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS x
-                         WHERE x.ETBLS_ID_DSRCS = d.Id AND x.ETBLS_TYPE_ADRESSE = 'HRM' AND x.ETBLS_SUPPRIME = 0 ORDER BY x.ETBLS_ID_ETBLS DESC) AS h
-            LEFT JOIN rcs.Adresse AS a ON a.Id = h.ETBLS_ID_ADRBS
+            OUTER APPLY (SELECT TOP (1) x.CodeGreffe, x.IdAdresse FROM rcs.Etablissement AS x
+                         WHERE x.IdDossier = d.Id AND x.TypeAdresse = 'HRM' AND x.EstSupprime = 0 ORDER BY x.Id DESC) AS h
+            LEFT JOIN rcs.Adresse AS a ON a.Id = h.IdAdresse
             WHERE m.DMND_ID_DMND = @id AND d.TypeRcs = 'B2'
             """, ct, new SqlParameter("@id", idDemande));
         if (!await r.ReadAsync(ct)) return;
@@ -2741,7 +2741,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         Poser(EtapeEntreprise, ChampDenomination, FormeLigne.Texte(r, "Denomination"));
         Poser(EtapeEntreprise, ChampForme, FormeLigne.Texte(r, "FormeJuridique"));
         Poser(EtapeEntreprise, ChampSigle, FormeLigne.Texte(r, "Sigle"));
-        Poser(EtapeTransfert, ChampGreffeOrigine, FormeLigne.Texte(r, "ETBLS_CODE_GREFFE"));
+        Poser(EtapeTransfert, ChampGreffeOrigine, FormeLigne.Texte(r, "CodeGreffe"));
         Poser(EtapeTransfert, ChampAncienVoie, string.Join(" ", new[] { FormeLigne.Texte(r, "NumeroVoie"), FormeLigne.Texte(r, "TypeVoie"), FormeLigne.Texte(r, "NomVoie") }
             .Where(p => p.Trim().Length > 0).Select(p => p.Trim())));
         Poser(EtapeTransfert, ChampAncienCp, FormeLigne.Texte(r, "CodePostal"));

@@ -63,7 +63,7 @@ internal static partial class BancRequisitions
             var textes = await LireAsync($"""
                 SELECT CONCAT(e.Denomination, ' ', e.Patronyme, ' ', e.Prenom, ' ', e.NomUsage, ' ', e.Sigle, ' ', e.ComplementDenomination) FROM {(fiche[0] == 'D' ? "rcs.Dossier" : "rcs.NonInscrit")} AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.Id = @i
                 UNION ALL SELECT CONCAT(Denomination, ' ', DenominationAbregee, ' ', Sigle, ' ', Enseigne, ' ', NomCommercial) FROM rcs.InscritMoral WHERE 'ID_DSRCS' = '{c}' AND IdDossier = @i
-                UNION ALL SELECT CONCAT(ETBLS_ENSEIGNE, ' ', ETBLS_NOM_COMMERCIAL) FROM v2.ETABLISSEMENT WHERE ETBLS_{c} = @i
+                UNION ALL SELECT CONCAT(t.Enseigne, ' ', t.NomCommercial) FROM rcs.Etablissement AS t JOIN rcs.Dossier AS o ON o.Id = t.IdDossier WHERE {(fiche[0] == 'D' ? "o.Id" : "o.NumeroNonInscrit")} = @i
                 UNION ALL SELECT CONCAT(g.Patronyme, ' ', g.Prenoms, ' ', g.NomUsage, ' ', g.Pseudonyme, ' ', g.Denomination, ' ', g.Sigle) FROM rcs.DirigeantNomme AS g JOIN rcs.Dossier AS o ON o.Id = g.IdDossier
                           WHERE {(fiche[0] == 'D' ? "o.Id" : "o.NumeroNonInscrit")} = @i
                 """, ("@i", int.Parse(fiche[1..])));

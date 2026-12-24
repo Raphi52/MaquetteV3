@@ -43,7 +43,7 @@ INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImma
 SET IDENTITY_INSERT rcs.Dossier OFF;
 INSERT INTO jeu.InscritPhysique (IdInscrit, IdDossier, Civilite, Patronyme, NomUsage, Prenoms, EstConjointCollaborateur, EstSousTutelle, EstSousCuratelle, EstConjointSalarie, EstForain) VALUES
     (9120101, 9120101, ''MR'', ''RADIE'', ''RADIE'', ''Alain Marc'', 0, 0, 0, 0, 0), (9120105, 9120105, ''MME'', ''AGENT'', NULL, ''Erica Rose'', 0, 0, 0, 0, 0), (9120106, 9120106, ''MME'', ''RECLAME'', ''RECLAME'', ''Fanny'', 0, 0, 0, 0, 0);
-INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_NUM_ORDRE) VALUES
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime, Ordre) VALUES
     (9120111, 9120001, 9120101, ''EPP'', 0, 1), (9120121, 9120001, 9120102, ''SPM'', 0, 1), (9120122, 9120001, 9120102, ''EPM'', 0, 1), (9120131, 9120001, 9120103, ''SPM'', 0, 1), (9120132, 9120001, 9120103, ''ESM'', 0, 1),
     (9120141, 9120001, 9120104, ''SPM'', 0, 1), (9120142, 9120001, 9120104, ''EPM'', 0, 1), (9120151, 9120001, 9120105, ''APA'', 0, 1), (9120161, 9120001, 9120106, ''EPP'', 0, 1), (9120171, 9120001, 9120107, ''SPM'', 0, 1),
     (9120191, 9120001, 9120109, ''SPM'', 0, 1), (9120192, 9120001, 9120109, ''EPM'', 0, 1), (9120193, 9120001, 9120109, ''EC'', 0, 2), (9120201, 9120001, 9120110, ''EPP'', 0, 1);

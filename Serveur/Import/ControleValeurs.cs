@@ -63,8 +63,8 @@ internal static class ControleValeurs
                 var cle = t.Cles.First(k => string.Equals(k.Colonne, c.V3, StringComparison.OrdinalIgnoreCase));
                 var p = $"p{jointures.Count}";
                 jointures.Add($" LEFT JOIN {catalogue[cle.Visee].NomSql} AS {p} ON {p}.{SqlNom.Q(cle.ColonneVisee)} = {valeurV3}");
-                valeurV3 = $"{p}.{catalogue[cle.Visee].SqlReprise}";
-                typeV3 = catalogue[cle.Visee].Reprise!;
+                valeurV3 = catalogue[cle.Visee].SqlVisee(lien, p);
+                typeV3 = catalogue[cle.Visee].ColonneVisee(lien);
             }
             else if (cible.Identite && t.AIdV2 && o.Cles.Count == 1 && string.Equals(c.V2, o.Cles[0], StringComparison.OrdinalIgnoreCase))
                 // Le numero V2 qu'une ligne creee dans la V3 a pris : la ligne importee en a recu un neuf (MoteurImport), sa cle V2 reste dans IdV2. Pas un ecart.
@@ -185,8 +185,10 @@ internal static class ControleValeurs
     internal static string? LiensReunis(LienImport lien, TableV3 t, IReadOnlyList<RegleImport> toutes)
     {
         var visee = t.Cles.First(k => string.Equals(k.Colonne, lien.Colonne, StringComparison.OrdinalIgnoreCase)).Visee;
-        var sources = toutes.Where(r => string.Equals(r.Table.Cible, visee, StringComparison.OrdinalIgnoreCase) && r.Table.TableV2 == lien.TableV2Visee
-                                        && r.Table.Origine is { Reunions.Count: > 0 }).Select(r => r.Table.Origine!.SourceReunions).ToList();
+        var regles = toutes.Where(r => string.Equals(r.Table.Cible, visee, StringComparison.OrdinalIgnoreCase) && r.Table.Origine is { Reunions.Count: > 0 }).Select(r => r.Table);
+        var sources = (lien.EstSelonLaLigne
+            ? regles.SelectMany(r => r.Origine!.Reunions.Select(u => $"SELECT CONCAT(N'{r.TableV2}|', d.IdReunie), CONCAT(N'{u.TableV2Gardee ?? r.TableV2}|', d.IdGardee) FROM ({u.SourceV2}) AS d (IdReunie, IdGardee)"))
+            : regles.Where(r => r.TableV2 == lien.TableV2Visee).Select(r => r.Origine!.SourceReunions)).ToList();
         return sources.Count == 0 ? null : string.Join(" UNION ALL ", sources);
     }
 

@@ -181,13 +181,13 @@ internal static partial class RejouerFormalite
             -- Sa mention, et celles d'un rejeu precedent.
             DELETE FROM rcs.Mention WHERE IdAction = @a OR (IdDossier = @s AND DateMention >= CONVERT(date, GETDATE()));
             -- Une EDI_ROF ne ferme pas l'etablissement (663 sur 664) : ferme, il l'etait deja par une radiation anterieure (6742140, ROF de 2023), et il le reste.
-            UPDATE v2.ETABLISSEMENT SET ETBLS_ID_ACTRC_FIN = NULL, ETBLS_ETAT_ETBLS_CFE = CASE WHEN @ouvre = 1 THEN NULLIF(ETBLS_ETAT_ETBLS_CFE, 'F') ELSE ETBLS_ETAT_ETBLS_CFE END,
-                   ETBLS_DESTINATION_ETBLS_CFE = CASE WHEN @ouvre = 1 THEN NULL ELSE ETBLS_DESTINATION_ETBLS_CFE END, ETBLS_SUPPRIM_DATE_FIN = NULL,
-                   ETBLS_TYPE_ADRESSE = CASE WHEN ETBLS_SUPPRIME = 1 AND ETBLS_NUM_ORDRE >= 100000 THEN CASE ETBLS_TYPE_ADRESSE WHEN 'ASM' THEN 'SPM' ELSE STUFF(ETBLS_TYPE_ADRESSE, 1, 1, '') END ELSE ETBLS_TYPE_ADRESSE END,
-                   ETBLS_NUM_ORDRE = CASE WHEN ETBLS_NUM_ORDRE >= 100000 THEN ETBLS_NUM_ORDRE - 100000 ELSE ETBLS_NUM_ORDRE END, ETBLS_SUPPRIME = 0
-            WHERE ETBLS_ID_ACTRC_FIN = @a OR (@ouvre = 1 AND ETBLS_ID_DSRCS = @s AND ETBLS_ID_ACTRC_FIN > @a AND ISNULL(ETBLS_ID_ACTRC, 0) <= @a) OR (ETBLS_ID_DSRCS = @s AND ETBLS_SUPPRIM_DATE_FIN >= CONVERT(date, GETDATE()));
+            UPDATE rcs.Etablissement SET IdActionFermeture = NULL, Etat = CASE WHEN @ouvre = 1 THEN NULLIF(Etat, 'F') ELSE Etat END,
+                   Destination = CASE WHEN @ouvre = 1 THEN NULL ELSE Destination END, DateFin = NULL,
+                   TypeAdresse = CASE WHEN EstSupprime = 1 AND Ordre >= 100000 THEN CASE TypeAdresse WHEN 'ASM' THEN 'SPM' ELSE STUFF(TypeAdresse, 1, 1, '') END ELSE TypeAdresse END,
+                   Ordre = CASE WHEN Ordre >= 100000 THEN Ordre - 100000 ELSE Ordre END, EstSupprime = 0
+            WHERE IdActionFermeture = @a OR (@ouvre = 1 AND IdDossier = @s AND IdActionFermeture > @a AND ISNULL(IdActionOuverture, 0) <= @a) OR (IdDossier = @s AND DateFin >= CONVERT(date, GETDATE()));
             -- Un etablissement ne depuis (la reprise d'activite apres une cessation d'office) n'existait pas.
-            IF @ouvre = 1 UPDATE v2.ETABLISSEMENT SET ETBLS_SUPPRIME = 1 WHERE ETBLS_ID_DSRCS = @s AND ETBLS_ID_ACTRC > @a;
+            IF @ouvre = 1 UPDATE rcs.Etablissement SET EstSupprime = 1 WHERE IdDossier = @s AND IdActionOuverture > @a;
             """, ("@s", dossier), ("@a", d["DMND_ID_ACTRC"]), ("@ouvre", code is "EDI_MOF" or "EDI_ROF" ? 0 : 1));
         // Le rang des mentions du dossier, relu dans RIG v2 : celles d'avant gardent le leur, celles d'apres n'existaient pas encore.
         var rangs = await Q("SELECT MNTOB_ID_MNOBS AS id, MNTOB_NUM_ORDRE AS n, CASE WHEN MNTOB_ID_MNOBS >= (SELECT MIN(x.MNTOB_ID_MNOBS) FROM dbo.MENTION_OBSERVATION AS x WHERE x.MNTOB_ID_ACTRC = @a) THEN 1 ELSE 0 END AS apres FROM dbo.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = @s");

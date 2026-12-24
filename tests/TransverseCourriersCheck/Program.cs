@@ -382,9 +382,7 @@ internal static class Banc
                 (3950302, 3950302, 3950402, '418900010', NULL, 'BANC SIEGE', 'SAS');
             SET IDENTITY_INSERT rcs.Identite OFF;
             -- Un siege transfere (lot 18) : la fiche entreprise garde l'ancienne adresse, l'etablissement siege (SPM) porte la nouvelle.
-            CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL PRIMARY KEY, ETBLS_ID_DSRCS int NOT NULL, ETBLS_TYPE_ADRESSE varchar(10) NULL,
-                ETBLS_SUPPRIME bit NOT NULL, ETBLS_ID_ADRBS int NULL, ETBLS_NUM_ORDRE int NULL);
-            INSERT INTO v2.ETABLISSEMENT VALUES (3951001, 3950202, 'SPM', 0, 3950403, 1), (3951002, 3950202, 'SPM', 1, 3950402, 0);
+            INSERT INTO rcs.Etablissement (IdDossier, TypeAdresse, EstSupprime, IdAdresse, Ordre) VALUES (3950202, 'SPM', 0, 3950403, 1), (3950202, 'SPM', 1, 3950402, 0);
             SET IDENTITY_INSERT rcs.Dossier ON;
             INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
                 (3950201, 3950301, 'B1', '2020B09002', '418900002', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0),

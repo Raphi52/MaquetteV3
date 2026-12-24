@@ -275,8 +275,8 @@ internal static class CourriersNeufs
                 "SELECT TOP (1) PRT_DESIGNATION AS Nom, PRT_ID_ADRBS AS Adresse FROM v2.PARTIE WHERE PRT_ID_INSTN = @id AND PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT",
             RoutesCourriers.EntiteProcedureCollective => "SELECT PRCLL_NOM_AFFAIRE AS Nom, PRCLL_ID_ADRBS AS Adresse FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id",
             _ => """
-                SELECT e.Denomination AS Nom, (SELECT TOP (1) ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = d.Id AND ISNULL(ETBLS_SUPPRIME, 0) = 0
-                    ORDER BY CASE WHEN ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') THEN 0 ELSE 1 END, ETBLS_ID_ETBLS) AS Adresse
+                SELECT e.Denomination AS Nom, (SELECT TOP (1) IdAdresse FROM rcs.Etablissement WHERE IdDossier = d.Id AND ISNULL(EstSupprime, 0) = 0
+                    ORDER BY CASE WHEN TypeAdresse IN ('SPM', 'HRM') THEN 0 ELSE 1 END, Id) AS Adresse
                 FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @id
                 """,
         }, ct, ("@id", id));

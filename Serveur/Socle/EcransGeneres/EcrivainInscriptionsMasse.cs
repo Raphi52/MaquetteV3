@@ -208,10 +208,10 @@ internal sealed partial class EcrivainInscriptionsMasse : IEcrivainEcran
             ["Genre"] = "NonInscrit", ["IdIdentite"] = entreprise, ["NumeroGestion"] = numero, ["Siren"] = Vide(siren), ["MotifNonInscrit"] = "TRIN", ["EstPrincipal"] = true, ["ModifieLe"] = geste.Maintenant,
         }, ct);
         await PersonnesRcs.InscrireAsync(geste, pm ? "rcs.DossierMorale" : "rcs.DossierPhysique", nonInscrit, [], ct);
-        await CreationV2.InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", new Dictionary<string, object?>
+        await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
         {
-            ["ETBLS_ID_ADRBS"] = adresse, ["ETBLS_ID_NINSC"] = nonInscrit, ["ETBLS_NUM_ORDRE"] = 1, ["ETBLS_TYPE_ADRESSE"] = "NQ", ["ETBLS_ACTIVITE_IDEM"] = false, ["ETBLS_ETAT_INFO"] = "1",
-            ["ETBLS_COMMERCIAL"] = false, ["ETBLS_SUPPRIME"] = false, ["ETBLS_1ER_OUVERT_EN_FRANCE"] = false,
+            ["IdAdresse"] = adresse, ["IdDossier"] = nonInscrit, ["Ordre"] = 1, ["TypeAdresse"] = "NQ", ["EstActiviteIdentique"] = false,
+            ["EstCommercial"] = false, ["EstSupprime"] = false, ["EstPremierEnFrance"] = false,
         }, ct);
         return (entreprise, null);
     }

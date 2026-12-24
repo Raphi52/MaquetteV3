@@ -152,7 +152,7 @@ internal static partial class ComparaisonExtraitKbis
     private static async Task<bool> EntierAsync(SqlConnection v3, int id, string dossier, string numero)
     {
         await using var cmd = new SqlCommand("""
-            SELECT (SELECT COUNT(*) FROM rcs.DirigeantNomme WHERE IdDossier = @id), (SELECT COUNT(*) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @id), (SELECT COUNT(*) FROM rcs.Mention WHERE IdDossier = @id)
+            SELECT (SELECT COUNT(*) FROM rcs.DirigeantNomme WHERE IdDossier = @id), (SELECT COUNT(*) FROM rcs.Etablissement WHERE IdDossier = @id), (SELECT COUNT(*) FROM rcs.Mention WHERE IdDossier = @id)
             """, v3);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync();

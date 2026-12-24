@@ -240,7 +240,7 @@ internal static partial class RejouerFormalite
         if (livres.Count == 0) { sortie.WriteLine($"PARAPH {id} : aucun livre"); return null; }
         var designation = T(livres[0], "PRPH_DESIGNATION");
         var s = new Dictionary<string, string> { ["Entreprise › Désignation"] = designation };
-        var dossier = (await LireAsync(v3, "SELECT TOP (1) s.NumeroGestion AS n FROM v2.ETABLISSEMENT AS e JOIN rcs.Dossier AS s ON s.Id = e.ETBLS_ID_DSRCS WHERE e.ETBLS_ID_ADRBS = @a AND e.ETBLS_TYPE_ADRESSE = 'SPM' AND s.DateRadiation IS NULL", ("@a", livres[0]["PRPH_ID_ADRBS"]))).FirstOrDefault();
+        var dossier = (await LireAsync(v3, "SELECT TOP (1) s.NumeroGestion AS n FROM rcs.Etablissement AS e JOIN rcs.Dossier AS s ON s.Id = e.IdDossier WHERE e.IdAdresse = @a AND e.TypeAdresse = 'SPM' AND s.DateRadiation IS NULL", ("@a", livres[0]["PRPH_ID_ADRBS"]))).FirstOrDefault();
         if (dossier is not null) s["Entreprise › Dossier RCS"] = T(dossier, "n");
         else
         {

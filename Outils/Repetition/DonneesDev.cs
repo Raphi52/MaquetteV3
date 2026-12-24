@@ -1001,8 +1001,14 @@ public static partial class PreparationDonneesDev
                   $"UNION SELECT e.EVNPR_ID_PRCLL FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
         var preventions = $"{Sequence("2R")} UNION SELECT i.INSTN_ID_PREVE FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}) " +
                           $"UNION SELECT e.EVNPR_ID_PREVE FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
-        var dossiers = $"SELECT p.PRCLL_ID_DSRCS FROM dbo.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL IN ({pcs}) AND p.PRCLL_ID_DSRCS IS NOT NULL "
-                       + $"UNION SELECT p.PREVE_ID_DSRCS FROM dbo.PREVENTION AS p WHERE p.PREVE_ID_PREVE IN ({preventions}) AND p.PREVE_ID_DSRCS IS NOT NULL" + $" UNION {Sequence("R")}";
+        // Le dossier d'une PC, d'une prevention, ou nomme par la demande : un cas par source. Reunies en un seul filtre, leurs 470 editions repetees a chaque niveau depassent ce que
+        // SQL Server sait compiler (erreur 8623 sur INSCRIT_PM, deux fois sur deux le 24/12/2026) : le complement entier s'annulait.
+        string[] dossiers =
+        [
+            $"SELECT p.PRCLL_ID_DSRCS FROM dbo.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL IN ({pcs}) AND p.PRCLL_ID_DSRCS IS NOT NULL",
+            $"SELECT p.PREVE_ID_DSRCS FROM dbo.PREVENTION AS p WHERE p.PREVE_ID_PREVE IN ({preventions}) AND p.PREVE_ID_DSRCS IS NOT NULL",
+            Sequence("R"),
+        ];
         var compositions = $"SELECT a.APPAF_ID_CMAUD FROM dbo.APPEL_AFFAIRE AS a WHERE a.APPAF_ID_INSTN IN ({instances}) AND a.APPAF_ID_CMAUD IS NOT NULL";
         var mesures = $"{Sequence("2F")} UNION SELECT e.EVNPR_ID_MSINS FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements}) AND e.EVNPR_ID_MSINS IS NOT NULL";
         // Une table liee a la PC ou a la prevention : un cas par lien. Un seul filtre avec un OU a pris 139 s sur RIG_DEV (DIRIGEANT_PC ; plus de neuf minutes pour
@@ -1049,9 +1055,9 @@ public static partial class PreparationDonneesDev
             ("EVENEMENT_PROCEDURE", $"EVNPR_ID_MSINS IN ({mesures})", 1000),
             ("DEPOT_PC", $"DPTPC_ID_DPTPC IN ({Sequence("2D")})", 200),
             // La societe inscrite d'une procedure ou d'une prevention (« Inscrit PM »), son capital ; l'histoire entiere de l'instance et de la procedure ; ce qu'un courrier rare lit.
-            ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})", 300),
-            ("CAPITAL", $"CPTL_ID_INSPM IN (SELECT i.INSPM_ID_INSPM FROM dbo.INSCRIT_PM AS i WHERE i.INSPM_ID_DSRCS IN ({dossiers}))", 300),
-            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})", 300),
+            .. dossiers.Select(d => ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({d})", 300)),
+            .. dossiers.Select(d => ("CAPITAL", $"CPTL_ID_INSPM IN (SELECT i.INSPM_ID_INSPM FROM dbo.INSCRIT_PM AS i WHERE i.INSPM_ID_DSRCS IN ({d}))", 300)),
+            .. dossiers.Select(d => ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({d})", 300)),
             ("ACTIVITE", $"ACTVT_ID_DSRCS IN ({Sequence("R")})", 300),
             ("EVENEMENT_PROCEDURE", $"EVNPR_ID_INSTN IN ({instances})", 5000),
             ("EVENEMENT_PROCEDURE", $"EVNPR_ID_PRCLL IN ({pcs})", 8000),
@@ -1474,6 +1480,8 @@ public static partial class PreparationDonneesDev
             // L'adresse de base d'une adresse de client (CLIAD_ID_ADRBS, sans cle dans CLIENT_ADRESSE.sql) : avec l'enfant CLIENT_ADRESSE
             // ci-dessous.
             new("CLIENT_ADRESSE", ["CLIAD_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
+            // L'adresse d'une immatriculation a l'etranger, sans cle elle aussi : l'import refuse la ligne dont l'adresse manque (rcs.ImmatriculationExterieure, lot 27 du plan-ed72ac5b).
+            new("HORS_RESSORT", ["HRRSS_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
         ],
         Enfants =
         [

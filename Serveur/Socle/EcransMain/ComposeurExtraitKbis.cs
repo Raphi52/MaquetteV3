@@ -185,8 +185,8 @@ internal sealed class ComposeurExtraitKbis
         bool Societe(string colonne) => type.StartsWith('B') && dossier.B(colonne);
         return X("PersonneMorale",
             IdentificationMorale(dossier.T("Denomination"), dossier, dossier.B("EstAssocieUnique"), t.Domaines.Select(d => new XElement("SiteInternet", d.T("Nom")))),
-            type1 ? V("ActivitePrincipaleEntreprise", dossier.T("ACTVT_ACTIVITE_DECLAREE")) : null,
-            type.StartsWith('C') && t.Premier is { } premier ? Oui(premier.B("ETBLS_COMMERCIAL") ? "ActiviteCommerciale" : "ActiviteCivile", true) : null,
+            type1 ? V("ActivitePrincipaleEntreprise", dossier.T("ActiviteDeclaree")) : null,
+            type.StartsWith('C') && t.Premier is { } premier ? Oui(premier.B("EstCommercial") ? "ActiviteCommerciale" : "ActiviteCivile", true) : null,
             type1 ? X("Constitution", X("FinSociete", duree)) : null, Capital(),
             clotureLue ? X("DateCloture", new XElement("DateCloture", $"--{cloture[2..]}-{cloture[..2]}"), J("DateClotureExceptionnelle", t.PremiereCloture)) : null,
             X("Indicateurs", dossier.B("EstSansDirigeant") ? Oui("CarenceGerance", true) : null, Societe("EstEconomieSociale") ? Oui("EconomieSocialeSolidaire", true) : null,
@@ -209,9 +209,9 @@ internal sealed class ComposeurExtraitKbis
                 IdentificationPhysique(dossier, Adresse("AdresseDomicile", dossier.N("IdAdresse"), radie), nomSeul: !type1),
                 conjoint && t.Conjoints.FirstOrDefault(c => c.N("IdDossier") == dossier.N("Id")) is { } c ? Conjoint(c) : null,
                 X("Indicateurs", Oui("Forain", dossier.B("EstForain"))),
-                .. t.Patrimoines.Select(a => X("DeclarationAffectationPatrimoine", Ordre(a.N("AFFPA_NUM_ORDRE")), V("Denomination", a.T("AFFPA_DENOMINATION")), V("Objet", a.T("AFFPA_OBJET")),
-                    a.T("AFFPA_DATE_CLOTURE") is { Length: 4 } jour && jour.All(char.IsAsciiDigit) ? new XElement("DateCloture", $"--{jour[2..]}-{jour[..2]}") : null,
-                    J("DateRenoncement", a.D("AFFPA_DATE_RENONCEMENT")), Adresse("AdresseActivite", a.N("IdAdresse")))),
+                .. t.Patrimoines.Select(a => X("DeclarationAffectationPatrimoine", Ordre(a.N("Ordre")), V("Denomination", a.T("Denomination")), V("Objet", a.T("Objet")),
+                    a.T("ClotureExercice") is { Length: 4 } jour && jour.All(char.IsAsciiDigit) ? new XElement("DateCloture", $"--{jour[2..]}-{jour[..2]}") : null,
+                    J("DateRenoncement", a.D("DateRenoncement")), Adresse("AdresseActivite", a.N("IdAdresse")))),
             ]);
 
     private XElement? Conjoint(Rangee c) => X("ConjointCollaborateur", IdentificationPhysique(c, Adresse("AdresseDomicile", c.N("IdAdresse"), radie)));
@@ -226,9 +226,9 @@ internal sealed class ComposeurExtraitKbis
         var ailleurs = t.Etablissements.Where(t.HorsDuRessort).ToList();
         var ancien = ailleurs.LastOrDefault(e => e.T("TypeAdresse") is "ASM" or "AHRM" or "ASP" or "AHRP" or "AEPP"
                          || (e.B("Supprime") && e.T("TypeAdresse") is "SPM" or "HRM" or "HRP" or "EPP"))
-                     ?? ailleurs.LastOrDefault(e => e.T("TypeAdresse") == "AEPM" && e.T("ETBLS_CATEGORIE_ETBLS_CFE") == "PEF");
+                     ?? ailleurs.LastOrDefault(e => e.T("TypeAdresse") == "AEPM" && e.T("Categorie") == "PEF");
         return ancien is null ? null : X("Transfert", X("TransfertArrivee", Greffe("AncienGreffe", ancien),
-            J("DateTransfert", t.Transferts.FirstOrDefault(v => v.N("EVNRC_ID_ACTRC") == ancien.N("ETBLS_ID_ACTRC_FIN"))?.D("EVNRC_DATE_EFFET"))));
+            J("DateTransfert", t.Transferts.FirstOrDefault(v => v.N("EVNRC_ID_ACTRC") == ancien.N("IdActionFermeture"))?.D("EVNRC_DATE_EFFET"))));
     }
 
     // ================= Les dirigeants =================
@@ -282,17 +282,17 @@ internal sealed class ComposeurExtraitKbis
             else if (!supprime && genre is "SPM" or "HRM" or "HRP" && Adresse("Adresse", e.N("IdAdresse"), radie) is { } siege)
                 yield return X("Etablissement", X("SiegeOuEtablissementPrincipalPPHorsRessort", siege, t.Adresses[e.N("IdAdresse")!.Value].T("Pays") == "FRA"
                     ? new XElement("SiegeFrance", Greffe("Greffe", e))
-                    : new XElement("SiegeEtranger", X("Immatriculation", V("RegistreImmatriculation", e.T("ETBLS_CODE_REGISTRE_BRIS")), V("LieuRegistre", e.T("ETBLS_LIEU_ETRANGER")),
-                                                                         V("NumeroRegistre", e.T("ETBLS_NUM_ETRANGER"))))));
+                    : new XElement("SiegeEtranger", X("Immatriculation", V("RegistreImmatriculation", e.T("CodeRegistreEtranger")), V("LieuRegistre", e.T("LieuEtranger")),
+                                                                         V("NumeroRegistre", e.T("NumeroEtranger"))))));
         }
-        foreach (var h in type1 ? t.HorsRessort.Where(h => h.T("HRRSS_TYPE_RCS") is "A2" or "I2" or "B2" or "C2" or "D2" or "AC") : [])
+        foreach (var h in type1 ? t.HorsRessort.Where(h => h.T("TypeRcs") is "A2" or "I2" or "B2" or "C2" or "D2" or "AC") : [])
         {
             if (h.T("CodeGreffe").Length > 0 && h.T("Greffe") != "9999")
                 yield return X("Etablissement", X("InscriptionHorsRessortFrance", Greffe("GreffeInscription", h), Oui("EtablissementPrincipal", false), Oui("Supprime", h.B("Supprime"))));
             else if (h.B("Europe"))
                 yield return X("Etablissement", X("InscriptionHorsRessortUE", Adresse("Adresse", h.N("IdAdresse")) ?? X("Adresse", Code("Pays", h.T("CodePays"), h.T("Pays"))),
-                    X("Immatriculation", V("RegistreImmatriculation", h.T("HRRSS_CODE_REGISTRE_BRIS")), V("LieuRegistre", $"{h.T("HRRSS_LIEU_REGISTRE")} {h.T("Pays")}".Trim()),
-                        V("NumeroRegistre", h.T("HRRSS_NUM_ETRANGER"))), V("Activite", h.T("HRRSS_ACTIVITE")), Oui("Supprime", h.B("Supprime"))));
+                    X("Immatriculation", V("RegistreImmatriculation", h.T("CodeRegistreEtranger")), V("LieuRegistre", $"{h.T("LieuRegistre")} {h.T("Pays")}".Trim()),
+                        V("NumeroRegistre", h.T("NumeroEtranger"))), V("Activite", h.T("Activite")), Oui("Supprime", h.B("Supprime"))));
         }
     }
 
@@ -309,9 +309,9 @@ internal sealed class ComposeurExtraitKbis
         [
             new XElement("OrdreAffichage", ordre), new XElement("Type", genre),
             Adresse("Adresse", e.N("IdAdresse"), radie || e.B("Supprime")) ?? X("Adresse", Code("Pays", "FR", "France")),
-            e.T("ETBLS_STATUT_LOCAL") switch
+            e.T("StatutLocal") switch
             {
-                "D" => X("Domiciliataire", V("Denomination", e.T("ETBLS_DOMICILIATAIRE")), Siren(e.T("ETBLS_SIREN_DOMICI")), e.T("CodeGreffeDomiciliation").Length == 0 ? null
+                "D" => X("Domiciliataire", V("Denomination", e.T("Domiciliataire")), Siren(e.T("SirenDomiciliataire")), e.T("CodeGreffeDomiciliation").Length == 0 ? null
                     : new XElement("GreffeImmatriculation", new XElement("Code", e.T("CodeGreffeDomiciliation")), new XElement("Libelle", e.T("VilleDomiciliation")))),
                 "P" => X("Domiciliataire", Oui("ProvisoireAuDomicileDuRepresentantLegal", true)),
                 _ => null,
@@ -341,7 +341,7 @@ internal sealed class ComposeurExtraitKbis
         var sansOrigine = type.StartsWith('D') && f.T("CodeOrigine").Length == 0 && complement is null && origines.Count == 0 && parution is null && bail is null;
         var exploitation = V("ComplementInformation", f.T("TexteExploitation"));
         // Ambulante : d'une societe ; non sedentaire : d'une personne physique.
-        var ambulante = morale ? f.B("Ambulante") : branche && etablissement.B("ETBLS_AMBULANT");
+        var ambulante = morale ? f.B("Ambulante") : branche && etablissement.B("EstAmbulant");
         return X("ActiviteFonds",
         [
             new XElement("OrdreAffichage", ordre), V("NomCommercial", f.T("NomCommercial")), V("Enseigne", f.T("Enseigne")), V("Activite", f.T("Activite")),
@@ -351,14 +351,14 @@ internal sealed class ComposeurExtraitKbis
             sansOrigine ? null : X("OrigineFondsActivite", [CodeOuDivers(f.T("CodeOrigine"), f.T("Origine")), complement, .. origines.Select(Intervenant), parution, bail]),
             f.T("CodeExploitation").Length == 0 && exploitation is null && exploitants.Count == 0 ? null
                 : X("ModeExploitation", [CodeOuDivers(f.T("CodeExploitation"), f.T("Exploitation")), exploitation, .. exploitants.Select(Intervenant)]),
-            V("SiteInternet", f.T("ETBLS_NOM_DOMAINE")),
+            V("SiteInternet", f.T("NomDomaine")),
         ]);
     }
 
     private IEnumerable<XElement?> ConditionsExercice(Rangee f, string cle)
         => f.B("AttentePiece") ? [X("ConditionsExercice", Oui("AttentePiece", true))]
-            : t.Conditions.Where(c => c.N(cle) == f.N("Id")).Select(c => X("ConditionsExercice", new XElement("Autorite", c.T("ACTCE_AUTORITE")),
-                J("DateDelivrance", c.D("ACTCE_DATE_DELIVRANCE")), J("DateEcheance", c.D("ACTCE_DATE_ECHEANCE"))));
+            : t.Conditions.Where(c => c.N(cle) == f.N("Id")).Select(c => X("ConditionsExercice", new XElement("Autorite", c.T("Autorite")),
+                J("DateDelivrance", c.D("DateDelivrance")), J("DateEcheance", c.D("DateEcheance"))));
 
     /// <summary>Le journal d'annonces légales et ses dates (MutationFonds.cs:94-137) : « au », « rectificatif du », « et aussi le ».</summary>
     private static XElement? Parution(Rangee? acte)
