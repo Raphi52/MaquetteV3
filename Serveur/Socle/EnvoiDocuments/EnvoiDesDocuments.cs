@@ -278,14 +278,17 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
         {
             var numero = editions.GetValueOrDefault(l.IdEdition)?.Document;
             if (numero is null) return IssueEnvoi.Echec(MessagesEnvoiDocuments.FichierIntrouvable(l.IdEdition));
-            if (!parNumero.TryGetValue(numero, out var lien))
+            // Le tampon « copie conforme » fait un autre document du meme fichier.
+            var tampon = await TamponCopieConforme.TypeAsync(cn, tx, l.IdEdition, ct);
+            if (!parNumero.TryGetValue($"{numero}|{tampon}", out var lien))
             {
                 var (pdf, refus) = await PdfAsync(cn, tx, numero, l.IdEdition, ct);
+                if (pdf is not null) (pdf, refus) = await TamponCopieConforme.AppliquerAsync(cn, tx, tampon, pdf, ct);
                 if (pdf is null) return IssueEnvoi.Echec(refus!);
                 var (document, erreur) = await PublicationDocuments.PublierAsync(cn, tx, greffe, optionsCourriels.Production, options.Liens, pdf, maintenant, ct);
                 if (document is null) return IssueEnvoi.Echec(erreur!);
                 documents.Add(document);
-                parNumero[numero] = lien = document.Url;
+                parNumero[$"{numero}|{tampon}"] = lien = document.Url;
             }
             liens[l.IdEdition] = lien;
         }

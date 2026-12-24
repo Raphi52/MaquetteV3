@@ -1250,6 +1250,11 @@
   "neutralises": [
     {
       "route": "GET /socle/supervision/erreurs",
+      "champ": "[].pile",
+      "raison": "la trace technique d'une erreur porte des numéros internes de .NET (lambda_method1190) et le dossier du code joué ; le type, le message et la route de l'erreur restent comparés"
+    },
+    {
+      "route": "GET /socle/supervision/erreurs",
       "champ": "[].suivi",
       "raison": "identifiant de suivi tiré au hasard pour chaque erreur (JournalErreurs.cs) ; le type, le message et la route de l'erreur restent comparés"
     },

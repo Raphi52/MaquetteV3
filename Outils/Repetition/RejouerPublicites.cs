@@ -71,10 +71,19 @@ internal static partial class RejouerFormalite
             ecarts += await ComparerLignesAsync(v2, v3, jour, "EVENEMENT_PROCEDURE", await LireAsync(v2, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN ({string.Join(",", evenements)}) ORDER BY EVNPR_ID_EVNPR", retirer: ApresIntegration),
                 await LireAsync(v3, $"SELECT * FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN ({string.Join(",", faits)}) ORDER BY EVNPR_ID_EVNPR"), sortie);
 
-        // Les editions, une a une : la meme designation des deux cotes (type, libelle, destinataire).
-        static string Cle(Dictionary<string, object?> e) => $"{T(e, "DMNED_LIBELLE_DOCUMENT")}|{T(e, "DMNED_CODE_ENTITE_DESTINATAIRE")}|{T(e, "DMNED_DESIGNATION_DESTINATAIRE")}";
         var nees = await LireAsync(v2, "SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_DATE_CREATION < DATEADD(day, 1, @j) ORDER BY DMNED_ID_DMNED", ("@d", idDemande), ("@j", d["DMND_DATE_VALIDATION"]));
         var produites = await LireAsync(v3, "SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED", ("@d", neuve["DMND_ID_DMND"]));
+        ecarts += await ComparerEditionsLegalesAsync(v2, v3, jour, nees, produites, sortie);
+        sortie.WriteLine($"  EPENATTENTE {idDemande} : {ecarts} ecart(s), {produites.Count} edition(s) de plus en V3");
+        return ecarts == 0 ? 0 : 4;
+    }
+
+    /// <summary>Les editions d'une impression legale (EPENATTENTE, IMPLEG), une a une ; retire de <paramref name="produites"/> celles qui ont leur paire, rend le nombre d'ecarts.</summary>
+    private static async Task<int> ComparerEditionsLegalesAsync(SqlConnection v2, SqlConnection v3, DateTime jour, List<Dictionary<string, object?>> nees, List<Dictionary<string, object?>> produites, TextWriter sortie)
+    {
+        var ecarts = 0;
+        // Les editions, une a une : la meme designation des deux cotes (type, libelle, destinataire).
+        static string Cle(Dictionary<string, object?> e) => $"{T(e, "DMNED_LIBELLE_DOCUMENT")}|{T(e, "DMNED_CODE_ENTITE_DESTINATAIRE")}|{T(e, "DMNED_DESIGNATION_DESTINATAIRE")}";
         foreach (var nee in nees)
         {
             var paire = produites.FirstOrDefault(p => Cle(p).Equals(Cle(nee), StringComparison.OrdinalIgnoreCase));
@@ -102,8 +111,7 @@ internal static partial class RejouerFormalite
         }
         foreach (var p in produites) sortie.WriteLine($"  DEMANDE_EDITION : « {Cle(p)} » en V3 seulement (retirée par l'agent de RIG v2 ?)");
         sortie.WriteLine($"  DEMANDE_EDITION : {nees.Count} edition(s) d'origine comparee(s)");
-        sortie.WriteLine($"  EPENATTENTE {idDemande} : {ecarts} ecart(s), {produites.Count} edition(s) de plus en V3");
-        return ecarts == 0 ? 0 : 4;
+        return ecarts;
     }
 
     /// <summary>Ce que l'integration des mentions pose APRES le geste (Edi\DLL\EdiMetier\EdiMofRofPc\MofRofIntegrationMetier.cs) : le numero de la mention d'office.</summary>

@@ -116,6 +116,7 @@ erDiagram
 | `RCS-007` | le non-inscrit : un dossier comme un autre, de genre `NonInscrit` ; le lien `rcs.Action.IdNonInscrit` | `NON_INSCRIT`, `TYPE_NON_INSCRIT` |
 | `RCS-008` | le dirigeant, le représentant d'une société dirigeante, la situation matrimoniale et le conjoint | `DIRIGEANT`, `DIRIGEANT_PP`, `DIRIGEANT_PM`, `REPRESENTANT_PM`, `SITUATION_MATRIMO`, `FONCTION_DIRIGEANT`, `TYPE_COLLEGIAL`, `CODE_REGIME_MAT`, `ENGAGE_STE` |
 | `RCS-009` | le bénéficiaire et ce qu'il détient, ses états passés, les divergences, les réponses du registre des bénéficiaires | `BENEFICIAIRE_EFFECTIF`, `BEN_EFFEC_MODAL_CTRL`, leurs `_HISTO`, `DIVERGENCE`, `DIVERGENCE_DETAIL`, `DIVERGENCE_REFERENCE`, `DIVERGENCE_TYPE_MOTIF`, `DIVERGENCE_LIGNE_RAPPORT`, `RBE_DATA` |
+| `DOC-001` | les pièces d'une divergence : première source de `doc.Piece`, la table de toutes les pièces | `DIVERGENCE_PJ` |
 
 **Qui est la même personne ?** Toujours la règle du § 3, jamais une ressemblance :
 
@@ -158,6 +159,10 @@ Le même dossier (neuf dirigeants, dont trois sociétés, et trois bénéficiair
 **Une saisie faite dans la base de développement ne suit pas.** L'import part de RIG v2 : la divergence n° 8, terminée à la main dans la V3 le 03/12/2026,
 est de nouveau à traiter ; les quatre dossiers créés à la main (§ 8) perdent leurs cinq dirigeants et leurs quatre bénéficiaires.
 
+**Un signalement dématérialisé se reconnaît à son origine**, `Signalement`. RIG v2 cherchait son message dans `DIVERGENCE_DEMAT` ; or il n'écrit cette origine qu'en
+recevant ce message (`BeDivergenceEdiEntrant.cs:741` et 1056 ; 288 pour 288 dans RIG_DEV). La V3 ne lit donc plus cette table. Le message lui-même va dans
+`edi.DepotDemat`, avec les autres dépôts reçus (lot 24).
+
 **Un point non éprouvé sur des données réelles.** RIG v2 gardait à part des compléments d'adresse (bâtiment, boîte postale) : 1 611 dans RIG_DEV
 (`modele-cible.md` § 3.3). L'import les remet dans l'adresse ; s'il y en a plusieurs différents, il s'arrête et le dit. La copie n'a aucun de ces cas.
 
@@ -180,28 +185,34 @@ est de nouveau à traiter ; les quatre dossiers créés à la main (§ 8) perden
 - **Un lien vers une table qui arrive plus tard** se pose tout seul au passage suivant de l'import, sans toucher ce qu'un agent a déjà mis.
 - **Un jeu d'essai pose une personne et son rôle d'un coup** dans `jeu.InscritMoral`, `jeu.Dirigeant`, `jeu.Beneficiaire`… (`tests/Communs/LiensDuJeu.cs`).
 - **Une liste fermée** (`ENGAGE_STE`) n'a pas de table : ses libellés sont dans `ListeDeCodes.Fermees`, ses codes dans un `CHECK`.
+- **`doc.Piece` existe** (`DOC-001`, `Serveur/Import/ReglesPieces.cs`), avec une seule source : les pièces d'une divergence. Le lot 9 y ajoute les siennes : une colonne de lien par
+  objet, une règle d'import par table de RIG v2, et les deux `CHECK` élargis.
+- **Un banc qui copie des lignes de RIG v2 copie ses listes de codes d'abord** : poser une personne ajoute à sa liste le code qui y manque, et la recopie de la liste entière le
+  doublerait. S'il crée des raccourcis (synonymes) vers la base V3, il y met aussi les vues ; une colonne calculée (`rcs.Dossier.NumeroNonInscrit`) ne se recopie pas.
 - **Pas sur la base de développement partagée** avant que ce code soit dans `main` : l'ancien serveur continue de remplir `rec.*`.
 
 ## 8. Bancs
 
 ### Inscrits, dirigeants, bénéficiaires (lot 26)
 
-Joués le 23/12/2026 sur le code livré (dernier `main` compris), sur des bases jetables.
+Joués dans la nuit du 23 au 24/12/2026 sur le code réuni avec `main`, sur des bases jetables.
 
 | Banc | Résultat |
 |---|---|
-| Import de la copie de RIG_DEV | fini : 37 tables, 706 contrôles, **0 écart**, valeurs comprises ; 321 bénéficiaires sur 321 sont la même personne que leur dirigeant |
-| compiler.ps1, ImportCheck, ReecritureCheck, SansV2Check | verts |
-| LecturesV2Check | vert : plus aucune lecture `v2.*` des tables du lot. Plafond « dossiers RCS » : 537 → **388** |
-| TemoinsCheck | vert, 2 051 réponses comparées ; écarts voulus inscrits dans `temoins.md` |
-| EcransGeneresBaseCheck, EcransMainBaseCheck, CommandesWebCheck | verts (13 723, 754 et 801 contrôles) |
-| CompleterCopieCheck, EditionsMoteurCheck, EditionsChronologiqueCheck, EditionsGedCheck, RecopieFichesCheck, RechercheNationaleCheck, ServeurCheck | verts |
-| AnalyseDcaCheck, AnalyseDcaStockageCheck, ModelesCourriersCheck, et les bancs Transverse (accueil, affaires, arrivées, courriers, demandes, entreprises, exports, références) | verts |
-| SocleSupervisionCheck | 34 contrôles verts, 1 rouge : un `catch` de `Serveur/Import/MoteurImport.cs`. **Même rouge sur `main` avant le lot** |
-| EditionsCheck | 1 873 contrôles verts ; la section des lettres recommandées, coupée par un délai de conversion Word (poste chargé), rejouée seule (`--lrar`) : verte, 79 contrôles |
+| Import de la copie de RIG_DEV | refait en entier (référentiels, registre, audiences, pièces) : 108 tables, 195 404 lignes, 1 647 contrôles, **0 écart**, valeurs comprises |
+| Mise à jour d'une base de développement déjà importée (`donnees-dev`) | seule `doc.Piece` y est ajoutée : 200 pièces, 0 écart |
+| compiler.ps1, ModeleV3Check, ImportCheck, ReecritureCheck, SansV2Check | verts |
+| LecturesV2Check | vert : plus aucune lecture `v2.*` des tables du lot, pièces et messages des divergences compris. Plafond « dossiers RCS » : 537 → **386** |
+| TemoinsCheck | vert, 2 076 réponses comparées au `main` d'avant le lot ; écarts voulus inscrits dans `temoins.md` |
+| EcransGeneresBaseCheck, EcransMainBaseCheck | verts (14 328 et 769 contrôles) |
+| EditionsCheck | vert (2 171 contrôles) |
+| EchangesCheck | ses sections jouées une à une, toutes vertes. Quatre ne tournaient plus avec le registre neuf : BODACC, Banque de France, retours BODACC, transmissions Infogreffe |
+| Vraies lettres recommandées de RIG_DEV rejouées (`EchangesCheck --lrar-reel`) | 69 lettres, dont 9 d'une divergence : l'accusé rangé dans `doc.Piece` au même rang que dans RIG v2, 0 écart inexpliqué |
 | Dix-sept vraies formalités de RIG v2 rejouées (`Outils/Repetition/RejouerFormalite.cs` : B1_C, D1, A1_C, MD1, reprises) | personnes, capital, dirigeants, bénéficiaires et modalités : mêmes lignes que RIG v2, hors le SIREN d'une société dirigeante (§ 6). Le code d'avant le lot rend les mêmes autres écarts, de facture et de casier : ils viennent de la copie d'essai |
-| EchangesCheck | 195 contrôles verts, 2 rouges : la lettre EDT0000000014 et le témoin BODACC de RIG v2. **Mêmes rouges sur `main` avant le lot** |
-| ModeleV3Check | 34 contrôles verts, 1 rouge : `edi.ModeleCourrier.EntiteSource` en `varchar` (EDI-076). **Même rouge sur `main` avant le lot** |
+
+Joués le 23/12/2026, avant la dernière réunion : CommandesWebCheck, CompleterCopieCheck, EditionsMoteurCheck, EditionsChronologiqueCheck, EditionsGedCheck, RecopieFichesCheck,
+RechercheNationaleCheck, ServeurCheck, AnalyseDcaCheck, AnalyseDcaStockageCheck, ModelesCourriersCheck et les bancs Transverse, tous verts. SocleSupervisionCheck a un rouge qui était
+déjà sur `main` avant le lot : un `catch` de `Serveur/Import/MoteurImport.cs`.
 
 ### Personnes, noms, adresses (lot 17)
 

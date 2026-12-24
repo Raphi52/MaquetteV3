@@ -68,12 +68,16 @@ internal static class CourrierLrar
         }
     }
 
+    // Toute lettre fusionnée d'une file Amitel, quel que soit son modèle, son processus ou sa file. RIG_DEV depuis 2025 :
+    // 25 243 lettres, 22 modèles, files AMIJUD, AMIDIVERGENCE, AMIRCSRBE et AMIFACT. Une relance de
+    // surveillance porte déjà son numéro « EDT » (RelancesSurveillancesV2.RecommandeDePlieuseAsync).
     private const string Eligible = """
-        e.DMNED_CODE_MAQUETTE=@modele AND e.DMNED_CODE_PROCESSUS='EDIT_EPI'
-        AND e.DMNED_PHASE_TRAITEMENT='C' AND e.DMNED_LOT='AMIJUD'
+        e.DMNED_TYPE_GENERATION='FUSION_RIG'
+        AND e.DMNED_PHASE_TRAITEMENT='C' AND e.DMNED_LOT LIKE 'AMI%'
         AND e.DMNED_IMPRESSION=1 AND e.DMNED_MODE_ENVOI & 64=64
         AND e.DMNED_ID_DMNED_REEDITEE IS NULL AND e.DMNED_NUM_DOCUMENT_EDITION IS NULL
-        AND e.DMNED_NUM_LRAR IS NULL AND d.DMND_CODE_PROSS='ORDOSIGN' AND d.DMND_DATE_VALIDATION IS NOT NULL
+        AND (e.DMNED_NUM_LRAR IS NULL OR e.DMNED_NUM_LRAR='EDT'+RIGHT('0000000000'+CONVERT(varchar(10),e.DMNED_ID_DMNED),10))
+        AND d.DMND_DATE_VALIDATION IS NOT NULL
         """;
 
     /// <summary>Prepare les courriers LRAR en attente du greffe a l'instant <paramref name="date"/> recu de l'appelant (l'heure du greffe,
@@ -93,7 +97,6 @@ internal static class CourrierLrar
               AND ISNULL({Plieuse.Reglage("CI_PREMIUM_DESACTIVATION", "PARAM_VALEUR_BOOL")},0)=0
             ORDER BY e.DMNED_ID_DMNED
             """, cn);
-        cmd.Parameters.AddWithValue("@modele", Maquette);
         cmd.Parameters.AddWithValue("@g", greffe);
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
@@ -189,14 +192,18 @@ internal static class CourrierLrar
     {
         var e = await MoteurModelesHtml.EditionAsync(cn, id, ct)
             ?? throw new InvalidDataException("Demande de fusion indisponible.");
-        if (string.IsNullOrWhiteSpace(e.Designation) || string.IsNullOrWhiteSpace(e.BlocAdresse)
-            || e.Parametres.GetValueOrDefault("MODE_ENVOI") != "LRAR")
-            throw new InvalidDataException("Destinataire ou mode LRAR incomplet.");
+        if (string.IsNullOrWhiteSpace(e.Designation) || string.IsNullOrWhiteSpace(e.BlocAdresse))
+            throw new InvalidDataException("Destinataire incomplet.");
+        if (!FluxModelesHtml.SaitExtraire(e.Processus, e.Maquette))
+            throw new InvalidDataException($"Le modèle {e.Maquette} ({e.Processus}) n'est pas encore refait.");
         var annexes = await AnnexesAsync(cn, null, id, ct);
         var facture = annexes.SingleOrDefault(a => a.Lien == null);
         var facturePdf = facture == null ? null : await FactureAsync(cn, id, facture, date, ct);
         var document = (await MoteurModelesHtml.DocumentAsync(cn, e, date, ct))?.Contenu
             ?? throw new InvalidDataException("Maquette ou données de l'édition incomplètes.");
+        // L'archive d'un recommandé est un DOC, comme celle de RIG v2 (PlugIn_G_FUSION_RIG.cs:110-135).
+        if (document.AsSpan().StartsWith("PK"u8)) document = await DocxEnDocAsync(document, ct);
+        else if (!document.AsSpan().StartsWith(new byte[] { 0xD0, 0xCF })) document = await ConvertirDocAsync(document, ct);
         var creation = maintenant();
         var pdf = await PdfAsync(document, ct);
 
@@ -205,18 +212,18 @@ internal static class CourrierLrar
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         await using var verrou = new SqlCommand($"""
             SELECT e.DMNED_UTILISATEUR, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE,
-                   e.DMNED_VALEUR_ID_SOURCE, CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION), e.DMNED_AFF_AVANT_IMPRESSION
+                   e.DMNED_VALEUR_ID_SOURCE, CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION), e.DMNED_AFF_AVANT_IMPRESSION, e.DMNED_LOT
             FROM v2.DEMANDE_EDITION e WITH (UPDLOCK,HOLDLOCK) JOIN v2.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
             WHERE e.DMNED_ID_DMNED=@id AND {Eligible}
             """, cn, tx);
         verrou.Parameters.AddWithValue("@id", id);
-        verrou.Parameters.AddWithValue("@modele", Maquette);
-        string login;
+        string login, lot;
         await using (var r = await verrou.ExecuteReaderAsync(ct))
         {
             if (!await r.ReadAsync(ct)) return;
             if (r[5] is true) throw new InvalidDataException("Validation avant impression requise.");
             login = r[0].ToString()!;
+            lot = r[6].ToString()!.TrimEnd();
             if (r[1].ToString() != e.Designation || r[2].ToString() != e.BlocAdresse
                 || r[3].ToString()!.Trim() != e.IdSource || r[4].ToString() != e.Liste)
                 throw new InvalidDataException("Demande modifiée pendant la préparation.");
@@ -244,11 +251,11 @@ internal static class CourrierLrar
             WHERE GDRG_NUM_DOCUMENT=@num AND GDRG_DATE_ARCHIVAGE < @fin;
             IF @@ROWCOUNT<>1 THROW 51002,'PDF non archivé',1;
             DECLARE @g varchar(40)=(SELECT TOP (1) GPIMP_NUM_GROUPE FROM v2.GROUPE_IMPRESSION WITH (UPDLOCK,HOLDLOCK)
-                WHERE GPIMP_NOM_LOT='AMIJUD' AND GPIMP_PHASE_TRAITEMENT='I' AND GPIMP_DATE_FIN IS NULL ORDER BY GPIMP_DATE_DEBUT DESC);
+                WHERE GPIMP_NOM_LOT=@lot AND GPIMP_PHASE_TRAITEMENT='I' AND GPIMP_DATE_FIN IS NULL ORDER BY GPIMP_DATE_DEBUT DESC);
             IF @g IS NULL BEGIN
                 SET @g=CONVERT(varchar(40),NEWID());
                 INSERT v2.GROUPE_IMPRESSION(GPIMP_NUM_GROUPE,GPIMP_NOM_LOT,GPIMP_PHASE_TRAITEMENT,GPIMP_DATE_DEBUT)
-                    VALUES(@g,'AMIJUD','I',@fin);
+                    VALUES(@g,@lot,'I',@fin);
             END;
             UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION=@num, DMNED_NUM_GROUPE=@g,
                 DMNED_DATE_PRE_GENERATION=@date, DMNED_PHASE_TRAITEMENT='P' WHERE DMNED_ID_DMNED=@id AND DMNED_PHASE_TRAITEMENT='C';
@@ -258,7 +265,7 @@ internal static class CourrierLrar
               AND DMNED_PHASE_TRAITEMENT='C' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL;
             IF @@ROWCOUNT<>@attendues THROW 51003,'Pli incomplet',1;
             """, ct, new("@pdf", pdf), new("@fin", maintenant()), new("@num", numero), new("@date", date), new("@id", id),
-            new("@pages", Plieuse.VerifierPdf(pdf)), new("@attendues", annexes.Count));
+            new("@pages", Plieuse.VerifierPdf(pdf)), new("@lot", lot), new("@attendues", annexes.Count));
         await tx.CommitAsync(ct);
     }
 }

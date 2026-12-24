@@ -21,6 +21,8 @@
     <Compile Include="ModelesHtml.cs" />
     <Compile Include="Factures.cs" />
     <Compile Include="DocumentsWord.cs" />
+    <Compile Include="LettresEnvoi.cs" />
+    <Compile Include="CopieConforme.cs" />
     <Compile Include="ModelesHtmlProcessus.cs" />
     <Compile Include="DocumentsWordLot2.cs" />
     <Compile Include="Prevention.cs" />

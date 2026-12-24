@@ -101,6 +101,7 @@ internal sealed class LecteurDatesTravail : IRechercheEcran, IFicheEcran
         static ChampFiche M(string libelle, string valeur) => new(libelle, valeur) { Modifiable = true };
         var code = FormeLigne.Texte(r, "Code");
         var libelle = FormeLigne.Texte(r, "Libelle");
+        // « Voulez-vous activer l'édition des commandes d'état d'endettement ? » : cochee d'emblee (CbEditCommande, OPE_DATE_TRAVAIL.cs:36-37).
         return new FicheEcran(Procedure, id, $"{code} - {libelle}",
         [
             new("Date de travail", [new ChampFiche(ColCode, code), new ChampFiche(ColLibelle, libelle),
@@ -108,7 +109,8 @@ internal sealed class LecteurDatesTravail : IRechercheEcran, IFicheEcran
                                     M(ColAuto, FormeLigne.Case(Convert.ToBoolean(r["EstAutomatique"], CultureInfo.InvariantCulture))),
                                     new ChampFiche(ColAncienne, FormeLigne.DateFiche(FormeLigne.DateDe(r, "AncienneDateTravail")))]),
             new("Date de fraîcheur", [M(ColFraicheur, FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateFraicheur"))),
-                                      M(ColAutoFraicheur, FormeLigne.Case(Convert.ToBoolean(r["EstAutomatiqueFraicheur"], CultureInfo.InvariantCulture)))]),
+                                      M(ColAutoFraicheur, FormeLigne.Case(Convert.ToBoolean(r["EstAutomatiqueFraicheur"], CultureInfo.InvariantCulture))),
+                                      M(EtatsEndettementLiberes.Champ, FormeLigne.Case(code == EcrivainDatesTravail.CodeEndettement))]),
         ]);
     }
 }

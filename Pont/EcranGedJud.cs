@@ -19,6 +19,9 @@ public sealed record DocumentGedVue(string Id, string Decision, string Minute, s
 /// <summary>Les destinataires proposes par la diffusion (lot 21 du plan-9ec7f16d), d'ou ils viennent et le motif d'une panne.</summary>
 public sealed record VueDestinatairesGed(DestinataireProposeGed[] Destinataires, string Mode, string? Message);
 
+/// <summary>Les types de copie conforme de la diffusion, d'ou ils viennent et le motif d'une panne.</summary>
+public sealed record VueCopiesConformesGed(CopieConformeGed[] Types, string Mode, string? Message);
+
 /// <summary>Les modeles de courriel de la diffusion (lot 15, SED-010), d'ou ils viennent et le motif d'une panne.</summary>
 public sealed record VueModelesGed(ModeleCourrielGed[] Modeles, string Mode, string? Message);
 
@@ -152,12 +155,12 @@ public static class EcranGedJud
 
     /// <summary>« Envoyer par e-mail » : diffuser les documents <paramref name="documents"/> aux destinataires, avec cet objet, ce texte et ce modele.</summary>
     [JSInvokable("EcranGedJud.Diffuser")]
-    public static Task<ResultatGeste> Diffuser(string[] documents, DestinataireGed[] destinataires, string objet, string texte, string modele)
-        => DiffuserAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, documents, destinataires, objet, texte, modele);
+    public static Task<ResultatGeste> Diffuser(string[] documents, DestinataireGed[] destinataires, string objet, string texte, string modele, string copieConforme)
+        => DiffuserAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, documents, destinataires, objet, texte, modele, copieConforme);
 
     public static Task<ResultatGeste> DiffuserAsync(ClientServeur? serveur, string? greffe, string[] documents, DestinataireGed[] destinataires, string objet,
-                                                    string texte, string? modele)
-        => GesteGedAsync(serveur, greffe, RoutesGed.Diffuser, new DiffusionGed(documents, destinataires, objet, texte, modele));
+                                                    string texte, string? modele, string? copieConforme = null)
+        => GesteGedAsync(serveur, greffe, RoutesGed.Diffuser, new DiffusionGed(documents, destinataires, objet, texte, modele, copieConforme));
 
     /// <summary>Les destinataires que la diffusion propose pour ces documents (RoutesGed.Destinataires). Sans serveur ou refuses : aucun, avec le motif.</summary>
     [JSInvokable("EcranGedJud.Destinataires")]
@@ -178,6 +181,16 @@ public static class EcranGedJud
     {
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les modèles de courriel", (s, g) => s.LireAsync<ModeleCourrielGed[]>(RoutesGed.Pour(RoutesGed.Modeles, g)));
         return new VueModelesGed(lu.Valeur ?? [], lu.Mode, lu.Message);
+    }
+
+    /// <summary>Les types de copie conforme que la diffusion propose (RoutesGed.CopiesConformes). Sans serveur : aucun.</summary>
+    [JSInvokable("EcranGedJud.CopiesConformes")]
+    public static Task<VueCopiesConformesGed> CopiesConformes() => CopiesConformesAsync(ClientServeur.Actif, SessionAgent.CodeGreffe);
+
+    public static async Task<VueCopiesConformesGed> CopiesConformesAsync(ClientServeur? serveur, string? greffe)
+    {
+        var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les types de copie conforme", (s, g) => s.LireAsync<CopieConformeGed[]>(RoutesGed.Pour(RoutesGed.CopiesConformes, g)));
+        return new VueCopiesConformesGed(lu.Valeur ?? [], lu.Mode, lu.Message);
     }
 
     /// <summary>« Insérer un document » : ranger le fichier <paramref name="nom"/> (son contenu en base64) dans la GED de l'affaire.</summary>

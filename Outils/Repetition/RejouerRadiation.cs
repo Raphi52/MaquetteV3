@@ -14,6 +14,7 @@ namespace RigV3.Repetition;
 /// LA SAISIE rejouee est celle de RIG v2 : motif, date d'effet, cessation, fin d'emploi, actes, et ses « Sans ... » (une edition ou une annonce que l'agent n'a pas gardee).
 /// Le texte de la mention est d'abord laisse vide -- la V3 doit ecrire celui de RIG v2 -- ; seul un texte que la V3 rend a completer est resaisi. Une radiation reclamee
 /// est d'abord reclamee. Une ROF ou une MOF de la « Console des surveillances » (editions aux rangs 1, 2, 3) est dite telle : le registre est compare, pas ses editions.
+/// « --serveur automatique » (lot 14 du plan-9ec7f16d) : une EDI_MOF ou EDI_ROF passe par le robot de 16 h (MentionsOfficeAutomatiques.cs) au lieu de l'ecran ; memes comparaisons.
 /// </summary>
 internal static partial class RejouerFormalite
 {
@@ -48,11 +49,13 @@ internal static partial class RejouerFormalite
         await ExecuterSqlAsync(v3, """
             -- Sa mention, et celles d'un rejeu precedent.
             DELETE FROM rcs.Mention WHERE IdAction = @a OR (IdDossier = @s AND DateMention >= CONVERT(date, GETDATE()));
-            UPDATE v2.ETABLISSEMENT SET ETBLS_ID_ACTRC_FIN = NULL, ETBLS_ETAT_ETBLS_CFE = NULLIF(ETBLS_ETAT_ETBLS_CFE, 'F'), ETBLS_DESTINATION_ETBLS_CFE = NULL, ETBLS_SUPPRIM_DATE_FIN = NULL,
+            -- Une EDI_ROF ne ferme pas l'etablissement (663 sur 664) : ferme, il l'etait deja par une radiation anterieure (6742140, ROF de 2023), et il le reste.
+            UPDATE v2.ETABLISSEMENT SET ETBLS_ID_ACTRC_FIN = NULL, ETBLS_ETAT_ETBLS_CFE = CASE WHEN @ouvre = 1 THEN NULLIF(ETBLS_ETAT_ETBLS_CFE, 'F') ELSE ETBLS_ETAT_ETBLS_CFE END,
+                   ETBLS_DESTINATION_ETBLS_CFE = CASE WHEN @ouvre = 1 THEN NULL ELSE ETBLS_DESTINATION_ETBLS_CFE END, ETBLS_SUPPRIM_DATE_FIN = NULL,
                    ETBLS_TYPE_ADRESSE = CASE WHEN ETBLS_SUPPRIME = 1 AND ETBLS_NUM_ORDRE >= 100000 THEN STUFF(ETBLS_TYPE_ADRESSE, 1, 1, '') ELSE ETBLS_TYPE_ADRESSE END,
                    ETBLS_NUM_ORDRE = CASE WHEN ETBLS_NUM_ORDRE >= 100000 THEN ETBLS_NUM_ORDRE - 100000 ELSE ETBLS_NUM_ORDRE END, ETBLS_SUPPRIME = 0
             WHERE ETBLS_ID_ACTRC_FIN = @a OR (ETBLS_ID_DSRCS = @s AND ETBLS_SUPPRIM_DATE_FIN >= CONVERT(date, GETDATE()));
-            """, ("@s", dossier), ("@a", d["DMND_ID_ACTRC"]));
+            """, ("@s", dossier), ("@a", d["DMND_ID_ACTRC"]), ("@ouvre", code is "EDI_MOF" or "EDI_ROF" ? 0 : 1));
         // Le rang des mentions du dossier, relu dans RIG v2 : celles d'avant gardent le leur, celles d'apres n'existaient pas encore.
         var rangs = await Q("SELECT MNTOB_ID_MNOBS AS id, MNTOB_NUM_ORDRE AS n, CASE WHEN MNTOB_ID_ACTRC > @a THEN 1 ELSE 0 END AS apres FROM dbo.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = @s");
         foreach (var m in rangs) await ExecuterSqlAsync(v3, "UPDATE rcs.Mention SET Ordre = @n WHERE Id = @i", ("@n", T(m, "apres") == "1" ? 0 : m["n"]), ("@i", m["id"]));
@@ -79,6 +82,8 @@ internal static partial class RejouerFormalite
                        EDIMOF_TEXTE_MOF = REPLACE(EDIMOF_TEXTE_MOF, CONVERT(char(10), @v, 103), CONVERT(char(10), GETDATE(), 103)) WHERE EDIMOF_ID_EDIMOF = @m;
                 UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_NUM_CHRONO_MOF = NULL, EVNPR_NUM_CHRONO_ROF = NULL WHERE EVNPR_ID_EVNPR = @e;
                 DELETE FROM soc.Reglage WHERE Code LIKE 'EDIMOFROF[_]%' AND DateCreation > @v;
+                -- La mention du code 4CMANDMOP etait JCHL du 15/07 au 04/08/2025 (438 formalites sur 438, RIG_DEV) ; elle est vide aujourd'hui, soit OBSPC.
+                UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_CODE_MENTION = CASE WHEN @v >= '20250715' AND @v < '20250805' THEN 'JCHL' END WHERE R_CODEEVEPRO_VALEUR = '4CMANDMOP';
                 """, ("@m", ligne["EDIMOF_ID_EDIMOF"]), ("@e", ligne["EDIMOF_ID_EVEPRO"]), ("@v", d["DMND_DATE_VALIDATION"]));
             geste = geste with { Ids = [T(ligne, "EDIMOF_ID_EDIMOF")], Nom = "Inscrire au registre" };
         }
@@ -144,10 +149,12 @@ internal static partial class RejouerFormalite
             geste = new GesteEcran(TypeGeste.Creer, [], saisie.Where(v => v.Value.Length > 0).ToDictionary(v => v.Key, v => v.Value));
         }
 
-        using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
+        var automatique = adresse == Automatique;
+        if (automatique && ecran != "PROC_EDI_MOF") { sortie.WriteLine($"Refuse : le robot de 16 h ne passe que les EDI_MOF et EDI_ROF, pas une {code}."); return 2; }
+        using var http = new HttpClient { BaseAddress = new Uri(automatique ? "http://127.0.0.1" : adresse), Timeout = TimeSpan.FromMinutes(3) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", compte);
         var debut = Convert.ToInt32((await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS n FROM v2.DEMANDE")).Single()["n"], CultureInfo.InvariantCulture);
-        Task<HttpResponseMessage> Jouer(GesteEcran g) => http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(greffe, ecran), g, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Task<HttpResponseMessage> Jouer(GesteEcran g) => automatique ? PasserAsync(v3, greffe, g.Ids[0]) : http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(greffe, ecran), g, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         for (var n = 0; n < reclamations; n++)
         {
             var client = geste.Valeurs["Facturation › Client à facturer"];
@@ -170,6 +177,15 @@ internal static partial class RejouerFormalite
         if (!reponse.IsSuccessStatusCode || ecrite is null || T(ecrite, "DMND_ETAT_DEMANDE") != "V") { sortie.WriteLine("  REFUSEE par la V3 : rien a comparer."); return 1; }
 
         var (ecarts, nonComparees) = (0, new List<string>());
+        // Ce que la date de la formalite empeche de comparer, compte sur toutes les EDI_MOF et EDI_ROF de RIG_DEV depuis 2025 : RIG v2 ne pose l'etat d'envoi a l'INPI que
+        // depuis le 21/10/2025 (aucune avant) ; sur l'inscription d'une mention, il l'a pose jusqu'au 03/02/2026, puis plus que pour MORAP, MORCE, MORDI, MORBE, MORBD
+        // (ULT_INPI_MODOF, « fiche 371 »), la regle que la V3 reprend. Une radiation l'a toujours depuis le 21/10/2025.
+        var valide = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture);
+        var office = code is "EDI_MOF" or "EDI_ROF";
+        var sansInpi = office && valide < new DateTime(2025, 10, 21);
+        var ancienneRegleInpi = code == "EDI_MOF" && valide < new DateTime(2026, 2, 4);
+        // Un agent a corrige la formalite ensuite (une autre demande sur la meme action) : la mention de RIG v2 n'est plus celle du robot. Le texte attendu est celui de la ligne qu'il a lue.
+        var corrigee = office ? (await Q("SELECT TOP (1) DMND_ID_DMND, DMND_CODE_PROSS FROM dbo.DEMANDE WHERE DMND_ID_ACTRC = @a AND DMND_DATE_VALIDATION > @v ORDER BY DMND_ID_DMND")).FirstOrDefault() : null;
         foreach (var t in TablesRadiation)
         {
             if (t.Nom is "DOSSIER_RCS" or "INSCRIT_PM" && suites.Count > 0) { nonComparees.Add($"{t.Nom} (le dossier a vecu depuis : {string.Join(", ", suites)})"); continue; }
@@ -179,9 +195,17 @@ internal static partial class RejouerFormalite
             var (avant, apres) = (await LignesAsync(v2, t.V2, t.Ordre, d), await LignesAsync(v3, t.V3, t.Ordre, ecrite));
             if (avant.Count != apres.Count) { ecarts++; sortie.WriteLine($"  ECART {t.Nom} : {avant.Count} ligne(s) en V2, {apres.Count} en V3"); }
             for (var i = 0; i < Math.Min(avant.Count, apres.Count); i++)
+            {
+                if (corrigee is not null && t.Nom == "OBSERVATION_RCS")
+                {
+                    var lu = T((await LireAsync(v2, "SELECT EDIMOF_TEXTE_MOF AS t FROM dbo.EDI_MOF WHERE EDIMOF_ID_EDIMOF = @m", ("@m", geste.Ids[0]))).Single(), "t");
+                    avant[i]["OBSRC_TEXTE_MENTION"] = (code == "EDI_ROF" ? "Radiation suite au " : "") + lu.ReplaceLineEndings("\r\n");
+                    nonComparees.Add($"la mention de RIG v2, corrigee par la demande {T(corrigee, "DMND_ID_DMND")} ({T(corrigee, "DMND_CODE_PROSS")}) : le texte est compare a celui que le robot a lu");
+                }
                 foreach (var colonne in avant[i].Keys.Where(c => apres[i].ContainsKey(c) && !Ignoree(c) && !(EstDemandee(code) && c.StartsWith("DMND_LIBELLE", StringComparison.Ordinal)) && !SignatureDuGreffe(c, apres[i])))
                 {
                     var (x, y) = (await NormaliserAsync(v2, "dbo", colonne, avant[i][colonne], _jourSource), await NormaliserAsync(v3, "v3", colonne, apres[i][colonne], DateTime.Today));
+                    if (colonne == "DSSRC_INPI_IO_ETAT" && sansInpi || colonne == "INSRC_INPI_IO_ETAT" && (sansInpi || ancienneRegleInpi)) { nonComparees.Add($"{colonne} (V2 « {x} », V3 « {y} » : regle de RIG v2 posterieure)"); continue; }
                     // Un numero de liaison se compare a la forme ; un envoi a l'INPI, a son depart (le service de RIG v2 l'a envoye depuis).
                     if (colonne.EndsWith("NUM_LIAISON", StringComparison.Ordinal)) (x, y) = (Forme(x), Forme(y));
                     if (colonne.EndsWith("INPI_IO_ETAT", StringComparison.Ordinal) && x == "Envoye") x = "AEnvoyer";
@@ -192,11 +216,24 @@ internal static partial class RejouerFormalite
                     ecarts++;
                     sortie.WriteLine($"  ECART {t.Nom}[{i + 1}].{colonne} : V2 « {x} », V3 « {y} »");
                 }
+            }
             if (avant.Count > 0) sortie.WriteLine($"  {t.Nom} : {avant.Count} ligne(s) comparee(s)");
         }
         if (nonComparees.Count > 0) sortie.WriteLine($"  NON COMPARE : {string.Join(", ", nonComparees)}");
         sortie.WriteLine($"  {code} {d["DMND_ID_DMND"]} : {ecarts} ecart(s)");
         return ecarts == 0 ? 0 : 4;
+    }
+
+    internal const string Automatique = "automatique";
+
+    /// <summary>Le robot de 16 h, a 16 h 05 aujourd'hui, sur le jeu : son planificateur doit la dire due, il la passe, puis plus rien n'est du. Les autres lignes en attente du jeu sont closes d'abord.</summary>
+    private static async Task<HttpResponseMessage> PasserAsync(SqlConnection v3, string greffe, string ligne)
+    {
+        await ExecuterSqlAsync(v3, "UPDATE v2.EDI_MOF SET EDIMOF_XML_GENERE = 1 WHERE EDIMOF_ID_EDIMOF <> @m AND ISNULL(EDIMOF_XML_GENERE, 0) = 0", ("@m", int.Parse(ligne, CultureInfo.InvariantCulture)));
+        await using var bases = await RobotDesMentions.OuvrirAsync(v3.Database, greffe);
+        var (due, erreurs, encore) = await bases.PasserAsync();
+        var texte = $"robot de 16 h : {(due ? "due" : "PAS due")} a 16 h 05 ; {(erreurs.Count == 0 ? "inscrite" : string.Join(" ; ", erreurs))} ; {(encore ? "ENCORE due" : "plus rien n'est du")}";
+        return new HttpResponseMessage(due && erreurs.Count == 0 && !encore ? System.Net.HttpStatusCode.OK : System.Net.HttpStatusCode.UnprocessableEntity) { Content = new StringContent(texte) };
     }
 
     private static string Blancs(string texte) => System.Text.RegularExpressions.Regex.Replace(texte, " {2,}", " ");

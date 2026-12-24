@@ -462,7 +462,7 @@ internal static class EditionsV2
         if (aLaGed && archive is null && versionPdf is null && numerisee is { } guid)
         {
             var piece = await PiecesNumerisees.LireAsync(baseGreffe, null, guid, ct);
-            if (piece.Fichier is { } octets) return new DocumentEdition(nomFichier, FichierGed.Type(octets), octets);
+            if (piece.Fichier is { } octets) return await TamponneAsync(octets);
             return new DocumentEdition(nomFichier, null, null, piece.Motif
                 ?? $"La pièce numérisée {guid:D} du document {numero} n'est pas dans la GED de RIG V3 : elle n'a pas été reprise (RigV3.Transfert pieces).");
         }
@@ -471,8 +471,15 @@ internal static class EditionsV2
         string? motif = null;
         var fichier = archive is not null ? FichierGed.Extraire(archive, nom, out motif) : versionPdf;
         if (fichier is null && versionPdf is not null) fichier = versionPdf;
-        return fichier is null ? new DocumentEdition(nomFichier, null, null, motif ?? "Le fichier du document est illisible.")
-                               : new DocumentEdition(nomFichier, FichierGed.Type(fichier), fichier);
+        return fichier is null ? new DocumentEdition(nomFichier, null, null, motif ?? "Le fichier du document est illisible.") : await TamponneAsync(fichier);
+
+        // Le tampon « copie conforme » de l'edition se pose a la lecture : la GED garde le document sans lui (TamponCopieConforme).
+        async Task<DocumentEdition> TamponneAsync(byte[] lu)
+        {
+            var type = await TamponCopieConforme.TypeAsync(baseGreffe, null, idEdition, ct);
+            var (pdf, refus) = await TamponCopieConforme.AppliquerAsync(baseGreffe, null, type, lu, ct);
+            return pdf is null ? new DocumentEdition(nomFichier, null, null, $"La copie conforme ne se fait pas : {refus}") : new DocumentEdition(nomFichier, FichierGed.Type(pdf), pdf);
+        }
     }
 
     /// <summary>

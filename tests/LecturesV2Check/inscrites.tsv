@@ -528,6 +528,7 @@ Serveur/Socle/Echanges/BodaccRetours.cs	INFO_DESTINATAIRE	3	plan-9ec7f16d lot 14
 Serveur/Socle/Echanges/BodaccRetours.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 14	
 Serveur/Socle/Echanges/CasierJudiciaireNational.cs	CASIER_JUDICIAIRE	5	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/InfogreffeRetours.cs	KBIS_XML	1	plan-9ec7f16d lot 16	
+Serveur/Socle/Echanges/InfogreffeRetours.cs	(dynamique)	3	plan-9ec7f16d lot 16	la table des pieces judiciaires de l'envoi (VIDIGED_INDEX, DEMAT_GEIDE_DDE_EDITION)
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	DECISION_JUDICIAIRE	4	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	DEMAT_GEIDE_DDE_EDITION	4	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	DEMAT_GEIDE_PARAMETRAGE	3	plan-9ec7f16d lot 16	
@@ -568,6 +569,7 @@ Serveur/Socle/Echanges/KbisXmlLecture.cs	ORIGINE_FONDS	1	plan-9ec7f16d lot 16
 Serveur/Socle/Echanges/KbisXmlLecture.cs	PASSAGE_CFE	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/KbisXmlLecture.cs	ROLE_ENTOURAGE	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/KbisXmlLecture.cs	TYPE_REGISTRE	1	plan-9ec7f16d lot 16	
+Serveur/Socle/Echanges/KbisXmlLecture.cs	PARTENAIRE	1	plan-9ec7f16d lot 16	liste archivee par le lot 16 faute de lecteur : a reprendre dans ref (lot 24)
 Serveur/Socle/Echanges/MessagesExtelia.cs	AFFAIRE	1	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/MessagesExtelia.cs	DEMANDE	2	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/MessagesExtelia.cs	ENCAISSEMENT	1	plan-9ec7f16d lot 17	
@@ -716,8 +718,34 @@ Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_INSCRIPTION	1	pla
 Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_LOT	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_MOTIF_REJET	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	TYPE_INSCRIPTION	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/Echanges/LrarClassement.cs	DIVERGENCE_PJ	2	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/LrarClassement.cs	INSTANCE	2	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/LrarClassement.cs	MESURE	2	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/LrarClassement.cs	PREVENTION	2	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/LrarClassement.cs	PROCEDURE_COLLECTIVE	2	plan-30d57fd7 lot 3	
+Serveur/Socle/EcransMain/FichesJuge.cs	ACTEUR_SUPP	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransMain/FichesJuge.cs	AUDIENCE_CABINET	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransGeneres/EtatsEndettementLiberes.cs	COMMANDE_ETAT_ENDETTEMENT	1	6bf28d3a	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransGeneres/EtatsEndettementLiberes.cs	DEBITEUR_END	1	6bf28d3a	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransMain/FichesJuge.cs	DECISION_JUDICIAIRE	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/Editions/LettreEnvoiReda.cs	DECISION_JUDICIAIRE	1	18c16842	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransGeneres/EtatsEndettementLiberes.cs	DEMANDE	1	6bf28d3a	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransGeneres/TamponCopieConforme.cs	DEMANDE_EDITION	1	d8b361ae	lot 25 (plan-9ec7f16d)
+Serveur/Socle/Editions/LettreEnvoiReda.cs	DEMANDE_EDITION	1	18c16842	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransMain/FichesJuge.cs	DEMAT_CFEC_AJMJ_VIDIGED	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransMain/FichesJuge.cs	DOCUMENT_DOSSIER	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransMain/FichesJuge.cs	ETRE_JUGE_COMM	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransMain/FichesJuge.cs	EVENEMENT_PROCEDURE	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransGeneres/EtatsEndettementLiberes.cs	FACTURE	1	6bf28d3a	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransMain/FichesJuge.cs	INSTANCE	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/Editions/LettreEnvoiReda.cs	INSTANCE	1	18c16842	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransMain/FichesJuge.cs	INSTANCE_JUGE	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransMain/FichesJuge.cs	JUGE	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransMain/FichesJuge.cs	MESURE	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/Editions/LettreEnvoiReda.cs	PARAM_EDITIONS	1	18c16842	lot 25 (plan-9ec7f16d)
+Serveur/Socle/Editions/LettreEnvoiReda.cs	PARTIE	1	18c16842	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransGeneres/EtatsEndettementLiberes.cs	PSEUDO_VARIABLE	1	6bf28d3a	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransMain/FichesJuge.cs	SIEGER	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/Editions/LettreEnvoiReda.cs	TYPE_DECISION	1	18c16842	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransMain/FichesJuge.cs	VIDIGED_INDEX	1	8247b9dd	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransGeneres/TamponCopieConforme.cs	VIDIGED_PARAMETRAGE	1	d8b361ae	lot 25 (plan-9ec7f16d)
+Serveur/Socle/EcransGeneres/TamponCopieConforme.cs	VIDIGED_PARAMETRAGE_COPIE_CONFORME	1	d8b361ae	lot 25 (plan-9ec7f16d)

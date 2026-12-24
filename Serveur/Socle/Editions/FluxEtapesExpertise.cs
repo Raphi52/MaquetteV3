@@ -239,20 +239,19 @@ internal sealed partial class ExtractionJudiciaire
     private async Task InscritPmAsync(FluxXml.Noeud etape, object? idDossier)
     {
         if (idDossier is not int id || await Ligne("""
-                SELECT TOP (1) p.INSPM_ID_INSPM, p.INSPM_FORME_JURIDIQUE_UTI, p.INSPM_NOM_COMMERCIAL, p.INSPM_SIGLE, c.CPTL_MONTANT, c.CPTL_VARIABLE, c.CPTL_MINIMUM_STATUTAIRE, c.CPTL_MAXIMUM_STATUTAIRE, c.CPTL_MONNAIE
-                FROM v2.INSCRIT_PM AS p LEFT JOIN v2.CAPITAL AS c ON c.CPTL_ID_INSPM = p.INSPM_ID_INSPM WHERE p.INSPM_ID_DSRCS = @d
+                SELECT IdInscrit, FormeJuridique, NomCommercial, Sigle, MontantCapital, EstCapitalVariable, CapitalMinimum, CapitalMaximum, MonnaieCapital FROM rcs.InscritMoral WHERE IdDossier = @d
                 """, ("@d", id)) is not { } p) return;
-        var (type, montant) = ("au capital fixe de", Montant(p, "CPTL_MONTANT"));
-        if (T(p, "CPTL_VARIABLE") == "1")
+        var (type, montant) = ("au capital fixe de", Montant(p, "MontantCapital"));
+        if (T(p, "EstCapitalVariable") == "1")
         {
             (type, montant) = ("", "");
-            if (p["CPTL_MINIMUM_STATUTAIRE"] is not null) (type, montant) = ("au capital variable minimum de", Montant(p, "CPTL_MINIMUM_STATUTAIRE"));
-            if (p["CPTL_MAXIMUM_STATUTAIRE"] is not null) (type, montant) = ("au capital variable maximum de", Montant(p, "CPTL_MAXIMUM_STATUTAIRE"));
+            if (p["CapitalMinimum"] is not null) (type, montant) = ("au capital variable minimum de", Montant(p, "CapitalMinimum"));
+            if (p["CapitalMaximum"] is not null) (type, montant) = ("au capital variable maximum de", Montant(p, "CapitalMaximum"));
         }
-        var forme = T(p, "INSPM_FORME_JURIDIQUE_UTI");
-        etape.Operation("Inscrit PM").Ult("ID_INSPM : ID inscrit personne morale", T(p, "INSPM_ID_INSPM")).Ult("Forme juridique", await Reference("FORME_JURIDIQUE_UTI", "FORMEJURID", forme))
-            .Ult("Forme juridique Abrégée", await Reference("FORME_JURIDIQUE_UTI", "FORMEJURID", forme, "ABREGE_EDIT")).Ult("Nom commercial", T(p, "INSPM_NOM_COMMERCIAL")).Ult("Sigle", T(p, "INSPM_SIGLE"))
-            .Ult("Type", type).Ult("Montant", montant).Ult("monnaie", await Reference("MONNAIE", "MONNAIE", T(p, "CPTL_MONNAIE")));
+        var forme = T(p, "FormeJuridique");
+        etape.Operation("Inscrit PM").Ult("ID_INSPM : ID inscrit personne morale", T(p, "IdInscrit")).Ult("Forme juridique", await Reference("FORME_JURIDIQUE_UTI", "FORMEJURID", forme))
+            .Ult("Forme juridique Abrégée", await Reference("FORME_JURIDIQUE_UTI", "FORMEJURID", forme, "ABREGE_EDIT")).Ult("Nom commercial", T(p, "NomCommercial")).Ult("Sigle", T(p, "Sigle"))
+            .Ult("Type", type).Ult("Montant", montant).Ult("monnaie", await Reference("MONNAIE", "MONNAIE", T(p, "MonnaieCapital")));
     }
 
     /// <summary>Les operations rares d'« Evenements de procedure » : l'examen futur de la cloture (4CLO attendu), et ce que l'evenement supprime par l'agent a laisse dans les parametres de
@@ -310,28 +309,27 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Info sur le Dossier RCS");
         if (idDossier is not int id || await Ligne("""
-                SELECT d.NumeroGestion, d.Siren, d.TypeRcs, i.IdAdresse, m.INSPM_ID_INSPM, m.INSPM_DENOMINATION_USAGE, m.INSPM_FORME_JURIDIQUE_UTI, m.INSPM_DATE_DISSOLUTION,
-                       p.INSPP_ID_INSPP, p.INSPP_CIVILITE, p.INSPP_PRENOM_USAGE, p.INSPP_NOM_USAGE, p.INSPP_PATRONYME, p.INSPP_DATE_NAISSANCE, p.INSPP_LIEU_NAISSANCE
-                FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS i ON i.Id = d.IdIdentite
-                OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = d.Id) AS m OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PP AS y WHERE y.INSPP_ID_DSRCS = d.Id) AS p
+                SELECT d.NumeroGestion, d.Siren, d.TypeRcs, i.IdAdresse, m.IdInscrit AS IdMoral, m.Denomination, m.FormeJuridique, m.DateDissolution,
+                       p.IdInscrit AS IdPhysique, p.Civilite, p.Prenom, p.NomUsage, p.Patronyme, p.DateNaissance, p.LieuNaissance
+                FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS i ON i.Id = d.IdIdentite LEFT JOIN rcs.InscritMoral AS m ON m.IdDossier = d.Id LEFT JOIN rcs.InscritPhysique AS p ON p.IdDossier = d.Id
                 WHERE d.Id = @d
                 """, ("@d", id)) is not { } d) return;
         // GetAdresseComplete ecrit l'adresse en majuscules.
         var adresse = (await AdresseLignes(d["IdAdresse"])).Replace(";cr;;lf;", "\n", StringComparison.Ordinal).ToUpperInvariant();
         // Une somme SQL : vide des qu'un des trois manque.
-        var personne = d["INSPP_CIVILITE"] is null || d["INSPP_PRENOM_USAGE"] is null || d["INSPP_NOM_USAGE"] is null ? "" : $"{T(d, "INSPP_CIVILITE")} {T(d, "INSPP_PRENOM_USAGE")} {T(d, "INSPP_NOM_USAGE")}";
+        var personne = d["Civilite"] is null || d["Prenom"] is null || d["NomUsage"] is null ? "" : $"{T(d, "Civilite")} {T(d, "Prenom")} {T(d, "NomUsage")}";
         var ville = FluxModelesHtml.Texte(await Scalaire("SELECT Ville FROM ref.Greffe WHERE Code = @c", ("@c", await CodeGreffeAsync())));
         etape.Operation("Info sur le Dossier RCS").Ult("ID_DSRCS : ID dossier RCS", id.ToString(System.Globalization.CultureInfo.InvariantCulture)).Ult("Num gestion", T(d, "NumeroGestion")).Ult("SIREN - N° SIREN", T(d, "Siren"))
             .Ult("type de dossier RCS", T(d, "TypeRcs")).Ult("RCS Ville", (T(d, "TypeRcs") == "AC" ? "RCSAC " : "RCS ") + ville)
             .Ult("Adresse", adresse).Ult("Adresse avec sauts de ligne", adresse.Replace("\n", ";cr;;lf;", StringComparison.Ordinal))
-            .Ult("Denomination", d["INSPM_DENOMINATION_USAGE"] is null ? personne : T(d, "INSPM_DENOMINATION_USAGE")).Ult("civ Nom prénom PP", personne)
-            .Ult("Date de Naissance", T(d, "INSPP_DATE_NAISSANCE")).Ult("Lieu de Naissance", T(d, "INSPP_LIEU_NAISSANCE"));
-        if (d["INSPP_ID_INSPP"] is not null)
-            etape.Operation("info Inscrit PP").Ult("ID_INSPP", T(d, "INSPP_ID_INSPP")).Ult("civilité", T(d, "INSPP_CIVILITE")).Ult("patronyme", T(d, "INSPP_PATRONYME")).Ult("nom d'usage", T(d, "INSPP_NOM_USAGE"))
-                .Ult("prénom d'usage", T(d, "INSPP_PRENOM_USAGE")).Ult("date naissance", T(d, "INSPP_DATE_NAISSANCE")).Ult("lieu de naissance", T(d, "INSPP_LIEU_NAISSANCE"));
-        if (d["INSPM_ID_INSPM"] is not null)
-            etape.Operation("info Inscrit PM").Ult("ID_INSPM", T(d, "INSPM_ID_INSPM")).Ult("dénomination d'usage", T(d, "INSPM_DENOMINATION_USAGE")).Ult("forme juridique", T(d, "INSPM_FORME_JURIDIQUE_UTI"))
-                .Ult("Date de dissolution", T(d, "INSPM_DATE_DISSOLUTION"));
+            .Ult("Denomination", d["Denomination"] is null ? personne : T(d, "Denomination")).Ult("civ Nom prénom PP", personne)
+            .Ult("Date de Naissance", T(d, "DateNaissance")).Ult("Lieu de Naissance", T(d, "LieuNaissance"));
+        if (d["IdPhysique"] is not null)
+            etape.Operation("info Inscrit PP").Ult("ID_INSPP", T(d, "IdPhysique")).Ult("civilité", T(d, "Civilite")).Ult("patronyme", T(d, "Patronyme")).Ult("nom d'usage", T(d, "NomUsage"))
+                .Ult("prénom d'usage", T(d, "Prenom")).Ult("date naissance", T(d, "DateNaissance")).Ult("lieu de naissance", T(d, "LieuNaissance"));
+        if (d["IdMoral"] is not null)
+            etape.Operation("info Inscrit PM").Ult("ID_INSPM", T(d, "IdMoral")).Ult("dénomination d'usage", T(d, "Denomination")).Ult("forme juridique", T(d, "FormeJuridique"))
+                .Ult("Date de dissolution", T(d, "DateDissolution"));
         etape.Operation("Info Activité").Ult("activité déclarée", FluxModelesHtml.Texte(await Scalaire("SELECT TOP (1) ACTVT_ACTIVITE_DECLAREE FROM v2.ACTIVITE WHERE ACTVT_ID_DSRCS = @d ORDER BY ACTVT_ID_ACTVT", ("@d", id))));
     }
 }

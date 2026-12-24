@@ -124,7 +124,7 @@ Exiger(!vue.Contains("Nb pages")
 // visionneuse monte le panneau, une affaire a la fois : il ne recopie plus la liste de ses proprietes, qui le cassait a chaque ajout
 // (lots 1 et 4 du plan-b3b4f134) ; les tests de l'ecran (web/src/plan/Editions.test.tsx) tiennent ce que fait chacune.
 Exiger(editions.Contains("export function EditionsDossier(")
-       && Regex.IsMatch(balisage, @"<EditionsDossier key=\{d\.numero\} editions=\{d\.editions\}[^>]*\splan=\{plan\} />")
+       && Regex.IsMatch(balisage, @"<EditionsDossier key=\{d\.numero\} editions=\{d\.editions\}[^>]*\splan=\{plan\}\s")
        && !File.Exists(Path.Combine(racine, "web/src/ecrans/EcranTableauEditions.tsx"))
        && !File.Exists(Path.Combine(racine, "Pont/EcranTableauEditions.cs")),
     "le tableau des editions est le panneau de la vue du dossier (plus d'ecran a part, que rien n'ouvrait)");
