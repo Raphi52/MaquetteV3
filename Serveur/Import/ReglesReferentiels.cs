@@ -47,7 +47,7 @@ public static class Referentiels
             ("R_CIVILITE_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_CIVILITE_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_CIVILITE_UTILISABLE_SAISIE", "EstActif"),
             ("R_CIVILITE_TOUJOURS_PP", "EstToujoursPersonnePhysique"), ("R_CIVILITE_TOUJOURS_PM", "EstToujoursPersonneMorale"),
             ("R_CIVILITE_SEXE_MASCULIN", "EstSexeMasculin"), ("R_CIVILITE_SEXE_FEMININ", "EstSexeFeminin"), ("R_CIVILITE_POLITESSE_SIMPLE", "PolitesseSimple"),
-            ("R_CIVILITE_INFOGREFFE", "CodeInfogreffe")
+            ("R_CIVILITE_INFOGREFFE", "CodeInfogreffe"), ("R_CIVILITE_VALEUR_NFEAI_EMIS", "CodeNfeaiEmission")
         ])
         {
             EstListe = true,
@@ -55,7 +55,6 @@ public static class Referentiels
                 new("DIRIGEANT_PP", "DRGPP_CIVILITE"), new("REPRESENTANT_PM", "RPPM_CIVILITE"), new("SITUATION_MATRIMO", "MTRMN_CIVILITE")]),
             Ecartees = EcartsDeListe.Ecarter("R_CIVILITE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS NIGD DEDAL"),
-                (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES ORIENTATION"),
                 (EcartsDeListe.FormeEdition, "TITRE_CIVILITE EXHAUSTIF_EDIT POLITESSE_EVOLUEE GENRE NOMBRE POLITESSE_DISTINGUEE")),
@@ -78,14 +77,14 @@ public static class Referentiels
         [
             ("R_TYPEVOIE_VALEUR", "Code"), ("R_TYPEVOIE_LIBELLE_ECRAN", "Libelle"), ("R_TYPEVOIE_ABREGE_EDIT", "LibelleAbrege"),
             ("R_TYPEVOIE_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_TYPEVOIE_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_TYPEVOIE_UTILISABLE_SAISIE", "EstActif"),
-            ("R_TYPEVOIE_INFOGREFFE", "CodeInfogreffe")
+            ("R_TYPEVOIE_INFOGREFFE", "CodeInfogreffe"), ("R_TYPEVOIE_VALEUR_NFEAI_EMIS", "CodeNfeaiEmission")
         ])
         {
             EstListe = true,
             HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_TYPE_VOIE"), new("ADRESSE_BASE", "ADRBS_TYPE_VOIE")]),
             Ecartees = EcartsDeListe.Ecarter("R_TYPEVOIE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS INS_M_INS_S"),
-                (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS VALEUR_NFEAI_RECEP"),
+                (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES ORIENTATION"),
                 (EcartsDeListe.FormeEdition, "GENRE NOMBRE")),
@@ -95,7 +94,7 @@ public static class Referentiels
             ("R_PAYS_VALEUR", "Code"), ("R_PAYS_LIBELLE_ECRAN", "Libelle"), ("R_PAYS_SIMPLIFIE_EDIT", "LibelleEdition"),
             ("R_PAYS_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_PAYS_UTILISABLE_SAISIE", "EstActif"), ("R_PAYS_CODE_PAYS_2C", "CodeDeuxLettres"),
             ("R_PAYS_CEE", "EstCee"), ("R_PAYS_MAJUSCULE_SANS_ACCENT", "MajusculeSansAccent"), ("R_PAYS_VALEUR_NFEAI_EMIS", "CodeNfeaiEmission"),
-            ("R_PAYS_INFOGREFFE", "CodeInfogreffe"), ("R_PAYS_CODE_PAYS_NUM", "CodeNumerique")
+            ("R_PAYS_INFOGREFFE", "CodeInfogreffe"), ("R_PAYS_CODE_PAYS_NUM", "CodeNumerique"), ("R_PAYS_CODE_NFEAI_EMIS", "CodeGeographiqueNfeai")
         ])
         {
             EstListe = true,
@@ -103,7 +102,7 @@ public static class Referentiels
                 new("DIRIGEANT_PP", "DRGPP_PAYS"), new("REPRESENTANT_PM", "RPPM_PAYS"), new("SITUATION_MATRIMO", "MTRMN_PAYS"), new("SITUATION_MATRIMO", "MTRMN_PAYS_2"), new("SITUATION_MATRIMO", "MTRMN_PAYS_3")]),
             Ecartees = EcartsDeListe.Ecarter("R_PAYS_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS BRIS"),
-                (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP CODE_NFEAI_EMIS"),
+                (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
                 (EcartsDeListe.FormeEdition, "GENRE_NOM_COURANT NOMBRE_NOM_COURANT OFFICIEL_FRANCAIS NOM_ANGLAIS")),
         },
@@ -132,7 +131,8 @@ public static class Referentiels
             ("R_CODEGREFFE_PAYS", "Pays"), ("R_CODEGREFFE_MONNAIE", "Monnaie"), ("R_CODEGREFFE_TAUX_TVA", "TauxTva"),
             ("R_CODEGREFFE_LIGNE1_PIED_PAGE_DENOMINATION", "PiedPageLigne1"), ("R_CODEGREFFE_LIGNE2_PIED_PAGE_NOM_RCS_NUM_SIREN", "PiedPageLigne2"),
             ("R_CODEGREFFE_LIGNE3_PIED_PAGE_TELEPHONE_SITE_INFOGREFFE", "PiedPageLigne3"), ("R_CODEGREFFE_EDI_NOTIF_PC", "ANotificationEdiPc"),
-            ("R_CODEGREFFE_INFOGREFFE", "CodeInfogreffe"), ("R_CODEGREFFE_CODE_GREFFE_BODACC", "CodeGreffeBodacc"), ("R_CODEGREFFE_ETAT", "Etat"), ("R_CODEGREFFE_EMAIL", "Courriel"), ("R_CODEGREFFE_CODE_CJN", "CodeCasierJudiciaire")
+            ("R_CODEGREFFE_INFOGREFFE", "CodeInfogreffe"), ("R_CODEGREFFE_CODE_GREFFE_BODACC", "CodeGreffeBodacc"), ("R_CODEGREFFE_ETAT", "Etat"), ("R_CODEGREFFE_EMAIL", "Courriel"), ("R_CODEGREFFE_CODE_CJN", "CodeCasierJudiciaire"),
+            ("R_CODEGREFFE_VALEUR_NFEAI_EMIS", "CodeNfeaiEmission")
         ])
         {
             EstListe = true,
@@ -140,7 +140,7 @@ public static class Referentiels
             Conversions = new() { ["R_CODEGREFFE_TAUX_TVA"] = Conversion.EnType("decimal(9,4)") },
             Ecartees = EcartsDeListe.Ecarter("R_CODEGREFFE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
-                (EcartsDeListe.Partenaire, "CODE_STATISTIQUE VALEUR_NFEAI_EMIS VALEUR_NFEAI_RECEP EDI_NOTIF CODE_GREFFE_JAL"),
+                (EcartsDeListe.Partenaire, "CODE_STATISTIQUE VALEUR_NFEAI_RECEP EDI_NOTIF CODE_GREFFE_JAL"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATIO"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
                 ("reglage de la compensation entre greffes, que la V3 ne fait pas", "DISTRI_GENE_AUTO EN_COMPTE UNITAIRE_CHEQUE UNITAIRE_VIREMENT MENSUEL_COMPENSA"),
@@ -166,7 +166,7 @@ public static class Referentiels
             ("R_FORMEJURID_COMPTA_C", "AComptaC"), ("R_FORMEJURID_VERIF_CAPITAL", "AVerificationCapital"), ("R_FORMEJURID_DCA_OBLIGATOIRE", "DcaObligatoire"),
             ("R_FORMEJURID_DELAI_TENUE_AGO_VARIABLE", "ADelaiTenueAgoVariable"), ("R_FORMEJURID_COMPA_PIECE", "CompatibilitePiece"),
             ("R_FORMEJURID_TYPE_BEN", "TypeBeneficiaire"), ("R_FORMEJURID_SIEGE_ETRANGER", "SiegeEtranger"),
-            ("R_FORMEJURID_VALEUR_NFEAI_RECEP", "CodeNfeaiReception"), ("R_FORMEJURID_INFOGREFFE", "CodeInfogreffe")
+            ("R_FORMEJURID_VALEUR_NFEAI_RECEP", "CodeNfeaiReception"), ("R_FORMEJURID_INFOGREFFE", "CodeInfogreffe"), ("R_FORMEJURID_VALEUR_NFEAI_EMIS", "CodeNfeaiEmission")
         ])
         {
             EstListe = true,
@@ -174,7 +174,7 @@ public static class Referentiels
                 new("DIRIGEANT_PM", "DRGPM_FORME_JURIDIQUE_UTI"), new("REPRESENTANT_PM", "RPPM_FORME_JURIDIQUE_UTI")]),
             Ecartees = EcartsDeListe.Ecarter("R_FORMEJURID_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS DEDAL"),
-                (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS EXPERIAN TOP_EXPERIAN TNS_OUI DATE_EXPERIAN EMISSION_EDI_URSSAF TRANS_RSI INFOGREFFE_RECEP"),
+                (EcartsDeListe.Partenaire, "EXPERIAN TOP_EXPERIAN TNS_OUI DATE_EXPERIAN EMISSION_EDI_URSSAF TRANS_RSI INFOGREFFE_RECEP"),
                 (EcartsDeListe.Suivi, "ETAT DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
                 (EcartsDeListe.FormeEdition, "NOM_FRANCAIS NOMBRE"),
@@ -408,7 +408,10 @@ public static class Referentiels
             ("R_COMMUNE_ID_COMMN", "Id"), ("R_COMMUNE_COMMUNE", "Nom"), ("R_COMMUNE_COMMUNE_MAJ", "NomMajuscule"), ("R_COMMUNE_COMMUNE_MIN", "NomMinuscule"),
             ("R_COMMUNE_CODE_POSTAL", "CodePostal"), ("R_COMMUNE_CODE_INSEE", "CodeInsee"), ("R_COMMUNE_CODE_GREFFE", "CodeGreffe"),
             ("R_COMMUNE_DEPARTEMENT", "Departement"), ("R_COMMUNE_ARRONDISSEMENT", "Arrondissement"), ("R_COMMUNE_LOCALITE_POSTALE", "LocalitePostale"),
-            ("R_COMMUNE_CODE_PERIME", "EstPerime"), ("R_COMMUNE_CJN_COURRIER", "ACourrierCjn")
+            ("R_COMMUNE_CODE_PERIME", "EstPerime"), ("R_COMMUNE_CJN_COURRIER", "ACourrierCjn"),
+            // Les destinataires d'une liasse REGENT, que RIG v2 emet encore (LiassesRegent.cs, REF-115).
+            ("R_COMMUNE_CFE_M", "DestinataireMetiers"), ("R_COMMUNE_CFE_U", "DestinataireUrssaf"), ("R_COMMUNE_CFE_D", "DestinataireInsee"),
+            ("R_COMMUNE_CFE_X", "DestinataireAgriculture"), ("R_COMMUNE_CFE_F", "DestinataireRsi")
         ])
         {
             Liens = ["Departement"],
@@ -416,7 +419,7 @@ public static class Referentiels
                 (EcartsDeListe.AncienCode, "SYNONYME"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
-                ("centres de formalites des entreprises, remplaces par le guichet unique de l'INPI", "CFE_COMMERCE CFE_METIERS CFE_M CFE_C CFE_G CFE_U CFE_I CFE_A CFE_B CFE_Q CFE_D CFE_X CFE_F"),
+                ("centres de formalites des entreprises, remplaces par le guichet unique de l'INPI", "CFE_COMMERCE CFE_METIERS CFE_C CFE_G CFE_I CFE_A CFE_B CFE_Q"),
                 ("decoupage administratif, juridictions et population de la commune, qu'aucun ecran ne lit : ils se rechargent du fichier public de l'INSEE", "LETTRE_CODE_GREFFE CODE_COMMUNE CODE_CANTON CODE_TGI CODE_PRUDHOMME CODE_TI CHOIX_GEO CODE_ROUTAGE POPULATION")),
         },
         new("INFO_GREFFE", "InformationGreffe", "CODE_GREFFE",

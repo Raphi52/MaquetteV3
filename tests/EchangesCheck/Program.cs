@@ -55,6 +55,8 @@ if (args is ["--actes", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2
 // « --connecteur » : l'API de l'INPI contre une doublure locale (lot 15, InpiConnecteur.cs).
 // « --reponses [n] » : validations, refus et réclamations à l'INPI, n vraies de chaque sorte (lot 15, InpiReponses.cs).
 if (args is ["--reponses", ..]) { await BancDemat.ReponsesAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+// « --regent [n] » : la liasse REGENT émise, n vraies par évènement ; « --regent-refus » : toutes depuis le 01/07/2025 (lot 15, LiassesRegent.cs).
+if (args is ["--regent", ..] or ["--regent-refus"]) { await BancDemat.RegentAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20, args[0] == "--regent-refus"); return Fin(); }
 if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
 if (args is ["--notifications"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true); return Fin(); }
 if (args is ["--mandataires"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true); return Fin(); }
