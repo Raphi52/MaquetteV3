@@ -12,6 +12,8 @@ using RigV3.Serveur.Socle.Editions;
 //   2. le document : la V3 fusionne son modele (base V3) avec SON XML et le contexte lu dans SA base ; le banc compare le texte visible, lu par le
 //      meme Word du poste, au document de RIG v2 de la meme demande, mot a mot.
 // Sans argument : chaque modele que FluxModelesHtml reprend pour ces processus (ligne « couvert » de editions.md) doit passer les deux.
+// Les modeles rares (editions.md : « lot 27 du plan-9ec7f16d », presque tous moins de 50 demandes depuis 2025) : le passage ordinaire rejoue leurs donnees, champ par champ ; leur document,
+// douze secondes de Word chacun, se rejoue par « --tirage=<modele> » (TirageModeles.cs). Le moteur de fusion, commun a tous, reste eprouve par les autres modeles.
 // « --processus » (ou « --processus=EDIT_EPI,LOT2_IP_PV_OPPO ») : toute la serie de editions.md de ces processus ; resultat par modele dans
 // %TEMP%\EditionsCheck\serie-processus.tsv (« couvert » : les deux egaux ; sinon l'ecart nomme).
 internal static partial class Programme
@@ -26,7 +28,7 @@ internal static partial class Programme
 
     private static bool SerieProcessus => ArgumentProcessus is not null;
 
-    private sealed record LigneProcessus(string Modele, string Processus, int Edition, string Statut);
+    private sealed record LigneProcessus(string Modele, string Processus, int Edition, string Statut, bool DonneesSeules = false);
 
     /// <summary>Les lignes « RIG .html » de editions.md dont les donnees sont celles d'un processus judiciaire et dont la fusion est identique
     /// au document de RIG v2 (lot 1) ou deja couverte : modele, processus, demande d'edition de reference, statut.</summary>
@@ -42,7 +44,8 @@ internal static partial class Programme
             // Un modele que deux processus demandent (3801_ORD_NTAXLIQ : EDIT_EPI et EDIT_INS) a une demande d'edition de reference par processus.
             foreach (Match r in Regex.Matches(m.Groups[3].Value, @"processus ([A-Z]+(?:_[A-Z0-9]+)*)\b.*?demande d'édition (\d+) de RIG_DEV"))
                 if (ProcessusJudiciaires.Contains(r.Groups[1].Value))
-                    lignes.Add(new(m.Groups[1].Value.Trim(), r.Groups[1].Value, int.Parse(r.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture), m.Groups[2].Value));
+                    lignes.Add(new(m.Groups[1].Value.Trim(), r.Groups[1].Value, int.Parse(r.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture), m.Groups[2].Value,
+                                   m.Groups[2].Value == "couvert" && m.Groups[3].Value.Contains("lot 27 du plan-9ec7f16d", StringComparison.Ordinal)));
         }
         return lignes;
     }
@@ -67,9 +70,9 @@ internal static partial class Programme
         {
             var ligne = lignes.FirstOrDefault(l => l.Modele == modele && l.Processus == processus);
             if (ligne is null) { Exiger(false, $"{modele} ({processus}) : editions.md nomme sa demande d'édition de référence"); continue; }
-            var r = await UnModeleProcessusAsync(v3, v2, word, ligne, sortie);
+            var r = ligne.DonneesSeules ? await DonneesSeulesAsync(v3, v2, new(modele, processus, 0), ligne.Edition) : await UnModeleProcessusAsync(v3, v2, word, ligne, sortie);
             Exiger(r.XmlEgal, $"{modele} ({processus}, demande d'édition {ligne.Edition}) : XML de la V3 = XML de RIG v2, {r.Champs} champs lus par le modèle{(r.XmlEgal ? "" : " -- " + r.Ecart)}");
-            Exiger(r.DocumentEgal, $"{modele} ({processus}, demande d'édition {ligne.Edition}) : document de la V3 = document de RIG v2 mot à mot ({r.Mots} mots){(r.DocumentEgal ? "" : " -- " + r.Ecart)}");
+            if (!ligne.DonneesSeules) Exiger(r.DocumentEgal, $"{modele} ({processus}, demande d'édition {ligne.Edition}) : document de la V3 = document de RIG v2 mot à mot ({r.Mots} mots){(r.DocumentEgal ? "" : " -- " + r.Ecart)}");
         }
     }
 
