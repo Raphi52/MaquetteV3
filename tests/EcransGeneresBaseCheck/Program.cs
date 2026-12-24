@@ -817,8 +817,12 @@ if (string.IsNullOrEmpty(gardeAvant) && Environment.GetEnvironmentVariable("RIGV
 // fix-ok: mesure au banc du 04/12/2026 -- 23 echecs de numeros dans IMMAT, INTEGCREANCE, IPE, IPSUIVI et MESIN quand la citation facturee
 // etait jouee dans Jeux/PROC_GCONV.gestes ; la meme, jouee ici apres les autres, ne decale rien.
 var dossierApres = Path.Combine(dossierJeux, "Apres");
+// MISE AU POINT (lot 11 du plan-9ec7f16d) : RIGV3_BANC_SEUL=PROC_A,PROC_B ne joue que les gestes de ces ecrans, puis s'arrete en code 3 : jamais
+// un vert du banc (les numeros des autres jeux ne sont pas controles), mais quelques minutes au lieu de la suite entiere.
+var seuls = (Environment.GetEnvironmentVariable("RIGV3_BANC_SEUL") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(StringComparer.Ordinal)
-             .Concat(Directory.Exists(dossierApres) ? Directory.GetFiles(dossierApres, "*.gestes").Order(StringComparer.Ordinal) : []))
+             .Concat(Directory.Exists(dossierApres) ? Directory.GetFiles(dossierApres, "*.gestes").Order(StringComparer.Ordinal) : [])
+             .Where(f => seuls.Length == 0 || seuls.Contains(Path.GetFileNameWithoutExtension(f))))
 {
     var code = Path.GetFileNameWithoutExtension(fichier);
     // RIGV3_BANC_GARDER_AVANT (lot 29, 07/12/2026) : les gestes de ce jeu ne sont PAS joues ; la base est gardee ici, comme plus haut. Une
@@ -1017,6 +1021,11 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             Exiger(lue == attendue, $"{quoi} : controle « {sql} » = {attendue} (lu : {lue})");
         }
     }
+}
+if (seuls.Length > 0)
+{
+    Console.WriteLine($"MISE AU POINT : seuls les gestes de {string.Join(", ", seuls)} sont joues, {echecs.Count} echec(s) -- pas un vert du banc.");
+    return 3;
 }
 
 // fix-ok: extension, pas un correctif (lot 18 du plan-0b5d53ce, 04/12/2026) -- cause mesuree : aucun banc ne prouvait l'acheminement vers COMMUN_RIG ;
@@ -1258,6 +1267,8 @@ var demandeAlpha = int.Parse(await Valeur("SELECT TOP (1) DMND_ID_DMND FROM v2.D
 var factureAlpha = int.Parse(await Valeur($"SELECT TOP (1) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demandeAlpha} AND DMNED_LIBELLE_DOCUMENT = 'Facture'"));
 var envoiAlpha = int.Parse(await Valeur($"SELECT TOP (1) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demandeAlpha} AND DMNED_LIBELLE_DOCUMENT <> 'Facture' ORDER BY DMNED_ID_DMNED"));
 await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = 'L6-PDF-01' WHERE DMNED_ID_DMNED = {factureAlpha}");
+// Le lien vers la ligne d'edition et le parametre de celle-ci, que lit un document produit (ModelesLotUn.EditionAsync, ActeNumerise.ActesAsync) : les tables reduites des jeux ne les ont pas, RIG v2 si.
+await Sql("IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_LGEDT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_LGEDT int NULL; IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_TEXTE_PARAMETRE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_TEXTE_PARAMETRE varchar(max) NULL;");
 var editionsAlpha = await http.GetFromJsonAsync<EditionGeste[]>(RoutesEcransGeneres.EditionsDemandePour(Greffe, demandeAlpha), json) ?? [];
 var docFacture = await http.GetFromJsonAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(Greffe, factureAlpha), json);
 var docEnvoi = await http.GetFromJsonAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(Greffe, envoiAlpha), json);

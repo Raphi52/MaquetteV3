@@ -784,6 +784,13 @@ export function controlerSections(sections: MarcheEcranVue[],
   return erreurs
 }
 
+/**
+ * RECLAMER, REFUSER ou METTRE EN ATTENTE n'enregistre pas l'objet (section « Décision » d'une fiche, EcrivainMentionsEnMarge.LireDecisionAsync) : rien d'autre
+ * n'est exige avant l'envoi, l'ecrivain met en rouge ce qui manque a la decision (son motif). La meme regle que FormeSaisie, decisionPrise. Lot 11 du
+ * plan-9ec7f16d : sans elle, « Radier une inscription » demandait l'acte de radiation pour reclamer.
+ */
+export const decideSansValider = (decision: string) => ['Réclamer', 'Refuser', 'Mettre en attente'].includes(decision.trim())
+
 /** Une section (ou etape) est-elle en erreur : elle-meme (obligatoire, rien de rempli), ou l'un de ses champs ? */
 export const sectionEnErreur = (titre: string, e: Erreurs) => Object.keys(e).some((cle) => cle === titre || cle.startsWith(`${titre} › `))
 
