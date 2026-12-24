@@ -109,10 +109,25 @@ internal static class ModelesWord
         return nom.Contains("logo", StringComparison.Ordinal) ? (i.LargeurPx * 33 / 100, i.HauteurPx * 33 / 100) : (i.LargeurPx, i.HauteurPx);
     }
 
-    /// <summary>« 40, JUDO123 » : le code carre de RIG v2 (DatamatrixReplacingCallback) ; null si la balise n'a pas de code (RIG v2 la laisse, la V3 l'efface).</summary>
+    /// <summary>
+    /// « 40, JUDO123 » : le code carre de RIG v2 (DatamatrixReplacingCallback) ; null si la balise n'a pas de code (RIG v2 la laisse, la V3 l'efface). La taille demandee ne sert pas : l'image
+    /// a celle d'AmiAsposeBarCode.GetDataMatrix(code, marge, 96) -- deux pixels par module, douze de marge a gauche et en haut, onze a droite et en bas (51 pour 14 modules, edition 4448070) --
+    /// et elle flotte a droite de sa colonne, sans deplacer le texte.
+    /// </summary>
     private static XElement? CodeCarre(string balise, string partie, FusionDocx.Paquet paquet)
     {
-        if (balise.Split(',', 2) is not [var taille, var code] || !int.TryParse(taille.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var cote) || code.Trim().Length == 0) return null;
-        return paquet.RunImage(partie, new FusionDocx.Image(DataMatrix.Png(code.Trim()), "png", cote, cote), cote, cote, null);
+        if (balise.Split(',', 2) is not [var demandee, var code] || !int.TryParse(demandee.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out _) || code.Trim().Length == 0) return null;
+        const int pixelsParModule = 2, marge = 12;
+        var taille = DataMatrix.Grille(code.Trim()).GetLength(0) * pixelsParModule + 2 * marge - 1;
+        var course = paquet.RunImage(partie, new FusionDocx.Image(DataMatrix.Png(code.Trim(), taille, marge, pixelsParModule), "png", taille, taille), taille, taille, null);
+        XNamespace wp = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+        var enLigne = course.Descendants(wp + "inline").Single();
+        enLigne.ReplaceWith(new XElement(wp + "anchor", new XAttribute("distT", 0), new XAttribute("distB", 0), new XAttribute("distL", 0), new XAttribute("distR", 0), new XAttribute("simplePos", 0),
+            new XAttribute("relativeHeight", 251657216), new XAttribute("behindDoc", 0), new XAttribute("locked", 0), new XAttribute("layoutInCell", 1), new XAttribute("allowOverlap", 1),
+            new XElement(wp + "simplePos", new XAttribute("x", 0), new XAttribute("y", 0)),
+            new XElement(wp + "positionH", new XAttribute("relativeFrom", "column"), new XElement(wp + "align", "right")),
+            new XElement(wp + "positionV", new XAttribute("relativeFrom", "paragraph"), new XElement(wp + "posOffset", 0)),
+            enLigne.Element(wp + "extent"), new XElement(wp + "wrapNone"), enLigne.Element(wp + "docPr"), new XElement(wp + "cNvGraphicFramePr"), enLigne.Elements().Last()));
+        return course;
     }
 }

@@ -44,6 +44,9 @@ public static class ModelesLotUn
         ["CDAS_1_IMP"] = "CDAS",
         ["7CNO_2_IMP"] = "7CNO",
         ["7CNO_3_IMP"] = "7CNO",
+        ["7CNO_4_IMP"] = "7CNO",
+        ["7CNO_5_IMP"] = "7CNO",
+        ["CNIRC_1_IMP"] = "CNIRC",
     };
 
     // ------------------------------------------------------------------------------------------------------------- LA REPRISE DES MODELES

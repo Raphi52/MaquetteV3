@@ -81,11 +81,12 @@ internal static partial class Programme
             d.Repaginate();
             var tableaux = new List<string>();
             foreach (dynamic t in d.Tables) tableaux.Add($"{(int)t.Rows.Count}×{(int)t.Columns.Count}");
-            // Les images du corps, des en-tetes et des pieds que la page montre ; les codes carres flottants (Shapes) se comptent avec le texte (Images).
+            // Les images du corps, des en-tetes et des pieds que la page montre ; celles qui flottent (codes carres).
             var images = new List<string>();
             foreach (dynamic recit in d.StoryRanges)
                 foreach (dynamic i in recit.InlineShapes)
                     images.Add($"{Math.Round((double)i.Width)}×{Math.Round((double)i.Height)} pt");
+            foreach (dynamic forme in d.Shapes) images.Add($"flottante {Math.Round((double)forme.Width)}×{Math.Round((double)forme.Height)} pt");
             var lignes = new List<(int, double, string)>();
             foreach (dynamic p in d.Paragraphs)
             {

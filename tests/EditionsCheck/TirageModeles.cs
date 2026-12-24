@@ -8,6 +8,7 @@ using RigV3.Serveur.Socle.Editions;
 // dernieres : une edition choisie. Ici cinq editions par modele (moins s'il en existe moins), dans l'ordre de l'empreinte SHA-256 de leur identifiant : au
 // hasard quant au contenu, les memes a chaque appel ; les documents que l'agent a repris dans Word ne passent qu'apres les autres. Chacune est jugee deux fois, ses donnees champ par champ et son document mot a mot.
 //   « --tirage »                les modeles judiciaires demandes depuis 2025 que editions.md ne dit pas « couvert » ; « --tirage=EDIT_MESUR,LOT2_OJRCS… » : ces processus ou ces modeles, couverts compris
+//   « --tirage --word »         ceux que RIG v2 imprime avec leur version Word (ModelesWord.cs, DocumentsWordLot2.cs), couverts compris
 //   « --tirage[=…] --liste »    le tirage seul, a donner a la copie : RigV3.Repetition demandes-a-soi --editions <ids> --fichier <jeu a soi>
 //   « --tirage[=…] --sans-document »   les donnees seules, sans Word, le XML de RIG v2 garde d'un passage a l'autre : pour travailler, pas pour prouver
 //   detail : %TEMP%\EditionsCheck\<passage>\tirage-modeles.tsv ; les documents qui different, dans serie-processus\
@@ -28,7 +29,7 @@ internal static partial class Programme
     private static async Task<ILookup<(string Code, string Processus), int>> TirerEditionsAsync(SqlConnection v2)
     {
         await using var cmd = new SqlCommand("""
-            SELECT x.Code, x.Processus, x.Id FROM (SELECT d.DMNED_ID_DMNED AS Id, d.DMNED_CODE_MAQUETTE AS Code, d.DMNED_CODE_PROCESSUS AS Processus, d.DMNED_NUM_DOCUMENT_FLUX AS Flux, d.DMNED_NUM_DOCUMENT_EDITION AS Document,
+            SELECT x.Code, x.Processus, x.Id, CONVERT(bit, CASE WHEN g.GDRG_NOM_FICHIER LIKE '%.v[0-9]%.doc%' THEN 1 ELSE 0 END), ISNULL((SELECT TOP (1) m.MQTT_USE_DOCX FROM dbo.MAQUETTE AS m WHERE m.MQTT_CODE_MAQUETTE = x.Code), 0) FROM (SELECT d.DMNED_ID_DMNED AS Id, d.DMNED_CODE_MAQUETTE AS Code, d.DMNED_CODE_PROCESSUS AS Processus, d.DMNED_NUM_DOCUMENT_FLUX AS Flux, d.DMNED_NUM_DOCUMENT_EDITION AS Document,
                     ROW_NUMBER() OVER (PARTITION BY d.DMNED_CODE_MAQUETTE, d.DMNED_CODE_PROCESSUS ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), d.DMNED_ID_DMNED))) AS Rang
                 FROM dbo.DEMANDE_EDITION AS d WHERE d.DMNED_DATE_CREATION >= '20250101' AND d.DMNED_ID_DMNED <= @x AND (d.DMNED_CODE_PROCESSUS LIKE 'ED%' OR d.DMNED_CODE_PROCESSUS IN ('SURV_DCA', 'SURV_DBE', 'MODI'))
                 AND d.DMNED_NUM_DOCUMENT_FLUX IS NOT NULL AND d.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL) AS x
@@ -39,10 +40,11 @@ internal static partial class Programme
             ORDER BY CASE WHEN g.GDRG_APPLICATION_ARCHIVAGE <> 'RigAffichageDoc' AND ABS(DATEDIFF(minute, f.GDRG_DATE_ARCHIVAGE, g.GDRG_DATE_ARCHIVAGE)) < 60 THEN 0 ELSE 1 END, x.Rang
             """, v2) { CommandTimeout = 600 };
         cmd.Parameters.AddWithValue("@x", DerniereEditionSure);
-        var tirees = new List<((string, string) Modele, int Id)>();
+        var tirees = new List<((string, string) Modele, int Id, bool DuJour)>();
         await using var r = await cmd.ExecuteReaderAsync();
-        while (await r.ReadAsync()) tirees.Add(((r.GetString(0).Trim().ToUpperInvariant(), r.GetString(1).Trim()), r.GetInt32(2)));
-        return tirees.ToLookup(t => t.Modele, t => t.Id);
+        while (await r.ReadAsync()) tirees.Add(((r.GetString(0).Trim().ToUpperInvariant(), r.GetString(1).Trim()), r.GetInt32(2), r.GetBoolean(3) == r.GetBoolean(4)));
+        // Un modele a deux versions, .html et Word : seuls comptent les documents de celle que RIG v2 imprime aujourd'hui (MQTT_USE_DOCX), s'il en a deja fait.
+        return tirees.GroupBy(t => t.Modele).SelectMany(g => g.Any(t => t.DuJour) ? g.Where(t => t.DuJour) : g).ToLookup(t => t.Modele, t => t.Id);
     }
 
     private static async Task<int> TirageAsync(SqlConnection v3, SqlConnection v2, string sortie)
@@ -52,6 +54,15 @@ internal static partial class Programme
         {
             var f = filtre.Split(',').ToHashSet(StringComparer.OrdinalIgnoreCase);
             modeles = [.. modeles.Where(m => f.Contains(m.Code) || f.Contains(m.Processus))];
+        }
+        else if (Argument("--word") is not null)
+        {
+            // « --tirage --word » : tous les modeles que RIG v2 imprime avec leur version Word, couverts compris (ModelesWord.cs).
+            await using var cmd = new SqlCommand("SELECT MQTT_CODE_MAQUETTE FROM dbo.MAQUETTE WHERE MQTT_USE_DOCX = 1", v2);
+            var versionsWord = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync()) versionsWord.Add(r.GetString(0).Trim());
+            modeles = [.. modeles.Where(m => versionsWord.Contains(m.Code))];
         }
         else
         {

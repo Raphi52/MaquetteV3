@@ -19,6 +19,7 @@ internal static partial class Programme
     private static readonly Dictionary<string, DateTime> ModelesRequisition = new()
     {
         ["ACNF_1_IMP"] = new(2026, 12, 15), ["EFORMA1_3_IMP"] = new(2026, 11, 10), ["LDAS_1_IMP"] = new(2026, 12, 15), ["CDAS_1_IMP"] = new(2026, 11, 10), ["7CNO_2_IMP"] = new(2026, 11, 10), ["7CNO_3_IMP"] = new(2026, 11, 10),
+        ["7CNO_4_IMP"] = new(2026, 11, 6), ["7CNO_5_IMP"] = new(2026, 11, 6), ["CNIRC_1_IMP"] = new(2026, 12, 1),
     };
 
     /// <summary>Les modeles sous les 90 % : ce que la V3 tient deja et ne doit pas perdre, et l'ecart qui reste (editions.md les dit « partiel »).</summary>
@@ -144,13 +145,15 @@ internal static partial class Programme
         }
         var demandes = await Cles($"SELECT DISTINCT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions})");
         var dossiers = await Cles($"SELECT DISTINCT ISNULL(d.DMND_ID_DSRCS, a.ACTRC_ID_DSRCS) FROM dbo.DEMANDE AS d LEFT JOIN dbo.ACTION_RCS AS a ON a.ACTRC_ID_ACTRC = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND IN ({demandes})");
+        // Le non-inscrit d'une recherche negative (CNIRC) : le numero d'entreprise que la demande porte.
+        var nonInscrits = await Cles($"SELECT n.NINSC_ID_NINSC FROM dbo.DEMANDE AS d JOIN dbo.NON_INSCRIT AS n ON n.NINSC_ID_RPRTR = d.DMND_ID_AUTRE WHERE d.DMND_ID_DMND IN ({demandes})");
         var lignes = await Cles($"SELECT DISTINCT DMNED_ID_LGEDT FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions})");
         foreach (var (table, filtre) in new[]
         {
             ("DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({editions})"), ("DEMANDE", $"DMND_ID_DMND IN ({demandes})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({demandes})"),
             ("INFO_DESTINATAIRE", $"INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_LGEDT IN ({lignes})) OR INFDS_ID_INFDS IN (SELECT DMNED_ID_INFDS FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions}))"),
             ("PSEUDO_VARIABLE", $"PSDVR_ID_DEMANDE IN ({demandes})"), ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes}))"),
-            ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})"),
+            ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers}) OR ETBLS_ID_NINSC IN ({nonInscrits})"), ("ACTIVITE", $"ACTVT_ID_NINSC IN ({nonInscrits})"), ("JOURNAL_ANNONCES", "1 = 1"),
             ("BODACC", $"BDCCR_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
             ("BODACC_RCS_XML", $"BDCRCX_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
         })
@@ -158,7 +161,7 @@ internal static partial class Programme
         var depots = $"SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers})";
         foreach (var (table, filtre) in new[]
         {
-            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})"),
+            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})"), ("NON_INSCRIT", $"NINSC_ID_NINSC IN ({nonInscrits})"),
             ("ACTION_RCS", $"ACTRC_ID_DSRCS IN ({dossiers})"), ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depots})"), ("ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})"),
             ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN (SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
             ("INSCRIPTION_RCS", $"INSRC_ID_INSRC IN (SELECT ACTRC_ID_INSRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
@@ -167,7 +170,7 @@ internal static partial class Programme
             var carte = ModeleNeuf.Tables.First(t => t.V2 == table);
             await RecopierAsync(v2, $"SELECT {string.Join(", ", carte.Colonnes.Select(c => $"{c.V2} AS {c.V3}"))} FROM dbo.{table} WHERE {filtre}", cn, "rcs." + carte.V3);
         }
-        await RecopierAsync(v2, AdressesV2($"SELECT ETBLS_ID_ADRBS FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers})"), cn, "rcs.Adresse");
+        await RecopierAsync(v2, AdressesV2($"SELECT ETBLS_ID_ADRBS FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers}) OR ETBLS_ID_NINSC IN ({nonInscrits})"), cn, "rcs.Adresse");
     }
 
     /// <summary>Les adresses de RIG v2 au nom des colonnes de rcs.Adresse.</summary>
