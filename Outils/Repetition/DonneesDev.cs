@@ -696,6 +696,10 @@ public static partial class PreparationDonneesDev
             // Les signalements de divergence des beneficiaires, leur diligence et ses relances : une declaration qui les regle les facture.
             ("DIVERGENCE", $"DIVER_ID_DSRCS IN ({dossiers})"), ("DILIGENCE_RCS", $"DLGRC_ID_ACTRC IN (SELECT DIVER_ID_ACTRC FROM dbo.DIVERGENCE WHERE DIVER_ID_DSRCS IN ({dossiers}))"),
             ("RELANCE_RCS", $"RLCRC_ID_DLGRC IN (SELECT DLGRC_ID_DLGRC FROM dbo.DILIGENCE_RCS WHERE DLGRC_ID_ACTRC IN (SELECT DIVER_ID_ACTRC FROM dbo.DIVERGENCE WHERE DIVER_ID_DSRCS IN ({dossiers})))"),
+            // Un depot de comptes (DCA, DCADEMAT) facture les relances de la surveillance de son exercice (lot 33 du plan-9ec7f16d).
+            ("DILIGENCE_RCS", $"DLGRC_ID_DLGRC IN (SELECT EXRCC_ID_DLGRC FROM dbo.EXERCICE WHERE EXRCC_ID_DLGRC IS NOT NULL AND EXRCC_ID_DSRCS IN ({dossiers}))"),
+            ("RELANCE_RCS", $"RLCRC_ID_DLGRC IN (SELECT EXRCC_ID_DLGRC FROM dbo.EXERCICE WHERE EXRCC_ID_DLGRC IS NOT NULL AND EXRCC_ID_DSRCS IN ({dossiers}))"),
+            ("RECLAMATION_REFUS_A_FACTURER", $"RRAFA_ID_DSRCS IN ({dossiers})"),
             ("FACTURE", $"FACTU_NUM_DEMANDE IN ({numeros})"), ("ARTICLE_UTILISE", $"ARTUT_NUM_DEMANDE IN ({numeros})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({ids})"),
             ("EVENEMENT_ATTENDU", $"EVNAT_ID_DMND IN ({ids})"),
             ("EVENEMENT_ATTENDU_DETAIL", $"EVATDT_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({ids}))"),

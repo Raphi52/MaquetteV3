@@ -45,6 +45,11 @@ internal static class Rejeux
         new("rejouer-diffusion-judiciaire", "envoi de documents judiciaires par courriel, GEDJUD_EDITION (jeu : demandes-a-soi --judiciaires)", (id, t) => R.DiffusionJudiciaireAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-dates", "changement de la date de travail de l'endettement, GESTDATE", (id, t) => R.DatesAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-juge", "creation ou modification de la fiche d'un juge, GJUGE", (id, t) => R.JugeAsync(id, t.Serveur, t.Jeu, t.Sortie)),
+        new("rejouer-comptes-annuels", "depot de comptes annuels, DCA et DCADEMAT", (id, t) => R.ComptesAnnuelsAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-signature", "signature des ordonnances en masse, ORDOSIGN (jeu : demandes-a-soi --judiciaires)", (id, t) => R.SignatureAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-creances", "integration des creances recues, INTCREA (jeu : demandes-a-soi --judiciaires)", (id, t) => R.CreanceAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-affaire", "modification d'une affaire, MJUD (jeu : demandes-a-soi --judiciaires)", (id, t) => R.AffaireAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-procedure", "modification d'une procedure collective, MPC (jeu : demandes-a-soi --judiciaires)", (id, t) => R.ProcedureCollectiveAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
     ];
 
     public static Rejeu? Trouver(string nom) => Tous.FirstOrDefault(r => r.Nom == nom);
