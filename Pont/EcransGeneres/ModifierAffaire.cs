@@ -53,7 +53,9 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     // Exiges : Date de l'acte et Saisine tribunal (MetierObligatoire, OPE_INSTANCE.Designer.cs:168, :180), en rouge avant l'envoi
                     // quand la fiche les laisse modifier (lot 16 du plan-0b5d53ce).
                     Champ.Texte("Acte de saisine"), Champ.Date("Date de l'acte").Requis(), Champ.Date("Saisine tribunal").Requis(), Champ.Date("Enrôlement"),
-                    Champ.Texte("Délivrance de l'acte de saisine"), Champ.Case("IP Européenne"), Champ.Zone("Note sur l'affaire")),
+                    Champ.Texte("Délivrance de l'acte de saisine"), Champ.Case("IP Européenne"), Champ.Zone("Note sur l'affaire"),
+                    // Remplie quand la fiche s'ouvre depuis PROC_MPC : la demande sera celle de la procedure (lot 38 du plan-9ec7f16d).
+                    Champ.Texte("Ouverte depuis la procédure")),
                 // L'etape « Tribunal digital » de MJUD (ETP_TRIBUNAL_DIGITAL, mode MJUD_TRIDIG, PROC_MJUD.cs:55-60, :92-102 ; titres
                 // d'OPE_TRIBUNAL_DIGITAL.Designer.cs:107-273) : lue et ecrite par Serveur/Socle/EcransGeneres/EtapesMjudV2.cs, partie 3 (lot 60 du
                 // plan-0b5d53ce, 15/12/2026). fix-ok: ajout, pas un correctif a l'aveugle -- cause : le Tribunal digital etait NON REPRIS (lot 42).
@@ -74,9 +76,10 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 Marche("Appels d'affaire", "Dernier appel passé, prochain appel et liste complète. Un prochain appel se prend à une audience existante : date, chambre, type de classement (l'heure si la chambre a plusieurs audiences ce jour-là). Un appel futur sans résultat se supprime par son n°.", false,
                     Champ.Date("Dernier appel"), Champ.Date("Prochain appel"), Champ.Tableau("Liste des appels"), "N° de l'appel", Champ.Date("Date d'audience"),
                     "Chambre", "Heure", "Type de classement", "Heure d'appel", Champ.Zone("Commentaire pour l'audience"), Champ.Case("Supprimer l'appel")),
-                Marche("Décision judiciaire", "Une décision à la fois : son type (de la liste du code affaire), sa date prévue, son sens général. Une décision neuve reçoit les valeurs de son type, sa mesure liée et son édition ; si son type porte une pièce numérisée, « Pièce numérisée » prend le n° d'un document numérisé de la base (PDF), qui part à l'archivage différé et remplace l'édition. Juge et greffier par leur abrégé ; une voie de recours s'ajoute à une décision existante par son n° (contrôles du type de recours, événement qu'il crée).", false,
+                Marche("Décision judiciaire", "Une décision à la fois : son type (de la liste du code affaire), sa date prévue, son sens général. Une décision neuve reçoit les valeurs de son type, sa mesure liée et son édition ; si son type porte une pièce numérisée, « Pièce numérisée » prend le n° d'un document numérisé de la base (PDF), qui part à l'archivage différé et remplace l'édition ; « Code barre » n'édite que le code barre à coller sur l'ordonnance fournie (d'office pour un type sans ordonnance). Ressort vide : celui du type. Juge et greffier par leur abrégé ; une voie de recours s'ajoute à une décision existante par son n° (contrôles du type de recours, événement qu'il crée).", false,
                     Champ.Tableau("Décisions judiciaires"), Champ.Tableau("Voies de recours"), "N° de la décision", "Type de décision",
-                    Champ.Date("Date prévue"), "Sens général", "Juge", "Greffier", Champ.Case("Relancer les éditions"), "Pièce numérisée", "Type de recours",
+                    Champ.Date("Date prévue"), "Sens général", "Juge", "Greffier", "Ressort", Champ.Case("Relancer les éditions"),
+                    Champ.Liste("Édition de la décision", "Ordonnance", "Code barre", "Aucune"), "Pièce numérisée", "Type de recours",
                     "Juridiction extérieure", "Qualifiant juridiction", "Code de l'acte du recours", Champ.Date("Date de l'acte du recours"),
                     "Auteur de l'acte", "Texte sur l'acte", Champ.Date("Réception du recours"), Champ.Date("Envoi du recours"),
                     Champ.Date("Décision du recours"), "Sens général du recours", Champ.Zone("Texte sur le recours"), Champ.Case("Supprimer la décision")),
@@ -91,16 +94,18 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 // Apres\PROC_MJUD.gestes blocs 4 a 14 rouges avant (« ne se modifie pas sur l'instance »).
                 Marche("Réponse du défendeur", "Une réponse à la fois : n° vide pour en ajouter une, son n° pour la modifier ou la supprimer. Le code choisi donne ses arguments, que vous pouvez remplacer ; les arguments sont obligatoires.", false,
                     Champ.Tableau("Réponses"), "N° de la réponse", "Code réponse", Champ.Zone("Arguments"), Champ.Case("Supprimer la réponse")),
-                Marche("Événements", "Un événement à la fois : code et date pour un événement survenu (son futur lié et ses éditions suivent) ; « Pour le », « Au plus tôt le » ou « Au plus tard le » pour un futur ; le n° d'un futur et une date pour le dire survenu ; le n° et la case pour supprimer.", false,
+                Marche("Événements", "Un événement (les autres du même jour, une ligne chacun dans « Autres événements survenus » : « 2CONCECDEB 25/12/2026 ; DIR » ; ceux de sa procédure dans « Événements de la procédure », de même, quand la fiche est ouverte depuis elle, avec leur mention d'office et leur publicité si leur texte calculé ne suffit pas) : code et date pour un événement survenu (son futur lié et ses éditions suivent) ; « Pour le », « Au plus tôt le » ou « Au plus tard le » pour un futur ; le n° d'un futur et une date pour le dire survenu ; le n° et la case pour supprimer. Un code « avec dépôt » crée le dépôt et son certificat, au document interne ou aux destinataires choisis (un par ligne : « MDJ », « PART_POD », « CODE/valeur » ; « Aucun » : pas de certificat). « Destinataires des éditions » choisit qui reçoit les courriers de l'événement (vide : ceux du réglage ; « Aucun » : personne ; « DIR sans imprimé » ou « DIR imprimé seul » pour un recommandé ; « Code barre » : le seul code barre de la pièce). « Pièce numérisée » joint le n° d'un document numérisé, envoyé aux destinataires choisis.", false,
                     Champ.Tableau("Événements survenus"), Champ.Tableau("Événements futurs"), "N° de l'événement", "Code évènement de procédure", Champ.Date("Date"),
                     Champ.Date("Pour le"), Champ.Date("Au plus tôt le"), Champ.Date("Au plus tard le"), "Auteur", Champ.Zone("Texte"),
-                    Champ.Case("Supprimer l'événement")),
+                    Champ.Zone("Destinataires des éditions"), Champ.Texte("Catégorie de dépôt"), Champ.Case("Sans certificat de dépôt"), Champ.Zone("Destinataires du certificat"), Champ.Texte("Pièce numérisée"), Champ.Zone("Destinataires de la pièce"),
+                    Champ.Zone("Autres événements survenus"), Champ.Zone("Événements de la procédure"),
+                    Champ.Zone("Texte de la mention d'office"), Champ.Texte("Journal d'annonces légales"), Champ.Zone("Texte de la publicité JAL"), Champ.Case("Supprimer l'événement")),
                 // L'etape Facturation de MJUD (PROC_MJUD.cs:265, mode « Facturer » impose quand MJUD est lance avec Facturer=1 depuis une
                 // surveillance ou un DCA, :66-85) : saisissable, ecrite par EcrivainInstanceJudiciaire.cs (lot 16 du plan-0b5d53ce) ; les
                 // champs de LecteurInstanceJudiciaire.ChampsFacturation.
-                Marche("Facturation", "Rien n'est facturé si l'étape reste vide (RIG v2 ne l'ouvre que depuis une surveillance ou un dépôt de comptes « à facturer »). Pour facturer, saisissez les articles, un par ligne (« code » ou « code x quantité »), tarifés à la saisine de l'instance. Client à facturer : son abrégé ; vide, une partie de l'instance (son avocat d'abord). Encaissement : mode, montant (vide : le total), titre, banque, payeur. La facture porte le n° de rôle en références.", false,
+                Marche("Facturation", "Rien n'est facturé si l'étape reste vide (RIG v2 ne l'ouvre que depuis une surveillance ou un dépôt de comptes « à facturer »). Pour facturer, saisissez les articles, un par ligne (« code » ou « code x quantité »), tarifés à la saisine de l'instance. Client à facturer : son abrégé ; vide, une partie de l'instance (son avocat d'abord). Encaissement : mode, montant (vide : le total), titre, banque, payeur. La facture porte le n° de rôle en références. « Tarifer » note les articles sans facture : la facture finale de l'affaire les reprendra. Sous un titre, « = code x quantité » corrige sa composition (« = 902 x 4 » ; 0 retire) ; « code · débours : 45,20 » pose le montant libre d'un débours.", false,
                     "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
-                    "N° de titre", "Banque", "Payeur"),
+                    "N° de titre", "Banque", "Payeur", Champ.Liste("Mode de facturation", "Facturer", "Tarifer", "Rien à facturer"), Champ.Liste("Impression de la facture", "Imprimer", "Ne pas imprimer")),
                 // Le coffre-fort de l'instance (ETP_COFFRE_FORT, PROC_MJUD.cs:267-274) : la grille en lecture d'OPE_COFFRE_FORT, lue par
                 // EtapesInstanceV2.CoffreFortAsync (lot 42 du plan-0b5d53ce) ; RIG v2 n'y ecrit rien.
                 Marche("Coffre-fort", "Les dépôts de l'instance au coffre-fort électronique, en lecture comme dans RIG v2 (la preuve de dépôt se télécharge par le service Infogreffe).", false,
@@ -110,9 +115,11 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 Marche("Courrier", "Un courrier à la fois : son code dans le tableau des courriers proposés (ceux de l'instance, de sa PC ou de sa prévention), puis son " +
                     "destinataire — « DI » (document interne, d'office pour un courrier sans destinataire), un destinataire de la liste de l'instance (« PART_POD », " +
                     "« PART_D », « CODE/valeur ») ou « AUTRE » (sa désignation et son adresse, une ligne par ligne d'adresse ; son courriel s'il doit aussi le recevoir " +
-                    "par courriel). Le courrier part dans la liste des éditions de la demande.", false,
+                    "par courriel). D'autres courriers : une ligne chacun, « CODE » ou « CODE ; destinataire ». Ils partent dans la liste des éditions de la demande. " +
+                    "« Pièces à envoyer » joint des pièces déjà numérisées de l'affaire : une ligne par pièce, son n° puis ses destinataires (« 253177 ; MDJ ; INST_PROC »).", false,
                     Champ.Tableau("Courriers proposés"), Champ.Texte("Courrier judiciaire"), Champ.Texte("Destinataire du courrier"),
-                    Champ.Texte("Désignation du destinataire"), Champ.Zone("Adresse du destinataire"), Champ.Texte("Courriel du destinataire")),
+                    Champ.Texte("Désignation du destinataire"), Champ.Zone("Adresse du destinataire"), Champ.Texte("Courriel du destinataire"), Champ.Zone("Autres courriers"),
+                    Champ.Tableau("Pièces numérisées de l'affaire"), Champ.Zone("Pièces à envoyer")),
                 Marche("Réclamation ou refus", "« Réclamer » avec un motif : la demande passe en réclamation et la lettre part au postulant du demandeur (en recommandé si " +
                     "la case est cochée) ; rien d'autre n'est enregistré. « Refuser » n'existe pas sur une instance existante. La demande en réclamation verrouille " +
                     "l'instance comme dans RIG v2 ; elle se reprend ici seulement : la date de réception de la réponse la valide.", false,
@@ -195,7 +202,8 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 // Les instances liées (lot 48 du 10/12/2026) : la ligne cochée ouvre la fiche « Instance judiciaire » (PROC_MJUD) de l'instance, où se modifient
                 // ses parties, appels, décision, chef de demande et réponse du défendeur, comme RIG v2 les montre dans MPC ouvert sur une instance.
                 Marche("Instances liées", "Les instances de la PC ou de la prévention. Cochez-en une et validez : sa fiche « Instance judiciaire » s'ouvre, où se " +
-                    "modifient ses parties, appels d'affaire, décision judiciaire, chef de demande, réponse du défendeur, évènements, note et coffre-fort.", false,
+                    "modifient ses parties, appels d'affaire, décision judiciaire, chef de demande, réponse du défendeur, évènements, note et coffre-fort ; la modification " +
+                    "s'enregistre au nom de la procédure. Cochée avec d'autres saisies, elle devient l'instance de travail de cette modification.", false,
                     Champ.Tableau("Instances de la procédure"), Champ.Texte("Instance à ouvrir")),
                 // Les evenements de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : un evenement SURVENU (code, date) s'ajoute avec
                 // son annonce BODACC quand son code en porte une (OPE_EVENEMENT.cs:579-589), et des evenements A VENIR s'ajoutent une ligne par
@@ -203,13 +211,16 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 Marche("Événements", "Événements de la PC ou de la prévention (ceux d'une instance liée se modifient dans sa fiche « Instance judiciaire », " +
                     "que la section « Instances liées » ouvre). Pour ajouter un évènement survenu, saisissez son code et sa date " +
                     "(un code « avec BODACC » ajoute son annonce ; un code « avec dépôt PC » ajoute son dépôt et son certificat : la catégorie si le code n'en impose pas, " +
-                    "le déposant de la pièce numérisée s'il y en a une). Les évènements à venir : une ligne par évènement, « code jj/mm/aaaa ». Pour un évènement " +
+                    "le déposant de la pièce numérisée s'il y en a une, ou les destinataires choisis, un par ligne, ou « Aucun » ; un code « avec annonce légale » pose sa publicité au journal, sans l'envoyer). " +
+                    "Auteur et texte : vides, le texte du code ; « Texte de la mention d'office » : vide, le texte calculé (un code à mention pose sa mention au RCS et son envoi Banque de France en attente). « Destinataires des éditions » choisit qui reçoit ses courriers (vide : ceux du réglage ; « Aucun » : personne ; « DIR sans imprimé » ou « DIR imprimé seul » pour un recommandé ; « Code barre » : le seul code barre de la pièce). « Pièce numérisée » joint le n° d'un document numérisé, envoyé à ses destinataires. « Autres évènements survenus » : ceux du même enregistrement, une ligne chacun, « EXTGRF 25/12/2026 DIV ; DI » (la catégorie du dépôt suit la date si le code n'en impose pas ; « certificat MDJ » ou « certificat aucun » choisit qui reçoit le certificat). Les évènements à venir : une ligne par évènement, « code jj/mm/aaaa ». Pour un évènement " +
                     "déjà saisi : cochez sa ligne dans le tableau, puis sa nouvelle date (cochez « Recalculer les évènements à venir liés » pour un survenu), ou " +
                     "« Supprimer l'évènement » (avec « Supprimer aussi les évènements liés » pour ceux qu'il a créés ; une annonce déjà envoyée reçoit son annonce de suppression, SUPBOD ou SUPJAL) ; la date de son dépôt : « Nouvelle date du dépôt » ; sa catégorie, quand son code ne l'impose pas : « Nouvelle catégorie du dépôt ». " +
                     "Un évènement à venir passe survenu par « Survenu le », ou expiré par « Délai expiré » ; « Rééditer les éditions de l'évènement » relance les éditions d'un survenu (et son certificat de dépôt).", false,
                     Champ.Tableau("Événements de la procédure"),
-                    Champ.Texte("Code de l'évènement survenu"), Champ.Date("Date de l'évènement survenu"), Champ.Zone("Évènements à venir"),
-                    Champ.Texte("Catégorie de dépôt"), Champ.Case("Sans certificat de dépôt"), Champ.Texte("Déposant de la pièce numérisée"),
+                    Champ.Texte("Code de l'évènement survenu"), Champ.Date("Date de l'évènement survenu"), Champ.Texte("Auteur de l'évènement survenu"),
+                    Champ.Zone("Texte de l'évènement survenu"), Champ.Zone("Texte de la mention d'office"), Champ.Zone("Destinataires des éditions"), Champ.Zone("Autres évènements survenus"), Champ.Zone("Évènements à venir"),
+                    Champ.Texte("Catégorie de dépôt"), Champ.Case("Sans certificat de dépôt"), Champ.Texte("Déposant de la pièce numérisée"), Champ.Zone("Destinataires du certificat"),
+                    Champ.Texte("Pièce numérisée"), Champ.Zone("Destinataires de la pièce"), Champ.Texte("Journal d'annonces légales"), Champ.Zone("Texte de la publicité JAL"),
                     "N° de l'évènement à modifier ou supprimer", Champ.Date("Nouvelle date de l'évènement"), Champ.Case("Recalculer les évènements à venir liés"),
                     Champ.Case("Supprimer l'évènement"), Champ.Case("Supprimer aussi les évènements liés"), Champ.Date("Nouvelle date du dépôt"),
                     Champ.Texte("Nouvelle catégorie du dépôt"), Champ.Date("Survenu le"), Champ.Case("Délai expiré"),
@@ -233,9 +244,11 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 Marche("Courrier", "Un courrier à la fois : son code dans le tableau des courriers proposés, puis son destinataire — « DI » (document interne, " +
                     "d'office pour un courrier sans destinataire), un destinataire de la liste de la procédure (« LIQ », « DIR », « CODE/valeur ») ou « AUTRE » " +
                     "(sa désignation et son adresse, une ligne par ligne d'adresse ; son courriel s'il doit aussi le recevoir par courriel). " +
-                    "Le courrier part dans la liste des éditions.", false,
+                    "D'autres courriers : une ligne chacun, « CODE » ou « CODE ; destinataire ». Ils partent dans la liste des éditions. " +
+                    "« Pièces à envoyer » joint des pièces déjà numérisées de l'affaire : une ligne par pièce, son n° puis ses destinataires (« 253177 ; MDJ ; INST_PROC »).", false,
                     Champ.Tableau("Courriers proposés"), Champ.Texte("Courrier judiciaire"), Champ.Texte("Destinataire du courrier"),
-                    Champ.Texte("Désignation du destinataire"), Champ.Zone("Adresse du destinataire"), Champ.Texte("Courriel du destinataire")),
+                    Champ.Texte("Désignation du destinataire"), Champ.Zone("Adresse du destinataire"), Champ.Texte("Courriel du destinataire"), Champ.Zone("Autres courriers"),
+                    Champ.Tableau("Pièces numérisées de l'affaire"), Champ.Zone("Pièces à envoyer")),
                 // Les établissements de la PC ou de la prévention (lot 30 du 08/12/2026 ; lot 48 du 10/12/2026 : tout l'étape ETP_ETABLISSEMENT_PC, l'ajout,
                 // l'adresse de l'annuaire recopiée à la PC, l'effacement d'une valeur ; EtablissementsPcV2.cs). La ligne cochée désigne l'établissement à modifier.
                 Marche("Établissements de la PC", "Établissements de la procédure. Pour en modifier un, cochez sa ligne dans le tableau, puis saisissez ce qui change ; " +
@@ -297,9 +310,10 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 // La modification FACTUREE d'une PC hors forfait (RIG v2 : ETP_FACTU_GESTCOM, PROC_MPC.cs:382-386) : son client est le compte
                 // de la PC, ses articles se saisissent ici (EcrivainProceduresCollectives.cs). Au forfait, ou au reglage « N », rien n'est facturé.
                 Marche("Facturation", "Une PC hors forfait au réglage « F » ou « T » passe au compte de la PC : au réglage « F » elle est facturée, au réglage « T » " +
-                    "elle est tarifée (ses articles restent sur le compte, sans facture). Saisissez ses articles, un par ligne. Au forfait, ou au réglage « N », rien n'est facturé. " +
+                    "elle est tarifée (ses articles restent sur le compte, sans facture). Saisissez ses articles, un par ligne. Au forfait, ou au réglage « N », rien n'est facturé ; " +
+                    "sinon, sans article, cochez « Rien à facturer ». Sous un titre, « = code x quantité » corrige sa composition ; « code · débours : 45,20 » pose le montant libre d'un débours. " +
                     "Le tiers payeur de la facture se choisit par son abrégé ; vide, c'est celui de la PC.", false,
-                    "Facturation de la modification", Champ.Liste("Mode de facturation", "Facturer", "Tarifer"), "Client à facturer", "Client d'expédition", "Tiers-payeur de la facture",
+                    "Facturation de la modification", Champ.Case("Rien à facturer"), Champ.Liste("Mode de facturation", "Facturer", "Tarifer"), Champ.Liste("Impression de la facture", "Imprimer", "Ne pas imprimer"), "Client à facturer", "Client d'expédition", "Tiers-payeur de la facture",
                     Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"), "Banque", "Payeur", Champ.Case("Éditer un reçu")),
             ],
             Lignes =

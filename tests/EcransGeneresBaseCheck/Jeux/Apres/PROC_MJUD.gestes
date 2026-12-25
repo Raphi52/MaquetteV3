@@ -775,3 +775,166 @@ ids: 1200001
 valeur: Tribunal digital › Demande Tribunal digital = D2626000031
 resultat: refuse
 erreur: Tribunal digital › Demande Tribunal digital = Aucune opposition reçue du tribunal digital en attente ne porte le numéro de demande « D2626000031 » (demande MJUD_TRIDIG et sa formalité non traitée).
+---
+# 38-1. LOT 38 DU PLAN-9ec7f16d, P1 : l'affaire ouverte DEPUIS SA PROCEDURE (« @MPC ») : la demande est une MPC, au role de l'affaire, avec le numero de la procedure (en double, comme RIG_DEV) et ses liens ; avant, une MJUD au
+#       seul role. P2 : l'evenement « avec depot » d'une affaire pose son depot et son certificat ; avant, ni l'un ni l'autre.
+geste: Enregistrer
+ids: 1338101@MPC
+valeur: Événements › Code évènement de procédure = L38DEP
+valeur: Événements › Date = 2026-05-04
+resultat: fait
+contient: son dépôt n° DC15
+controle: SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', DMND_LES_NUMEROS, '|', (SELECT STRING_AGG(DSSDM_CODE_SEQUENCEUR, '+') WITHIN GROUP (ORDER BY DSSDM_CODE_SEQUENCEUR) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE))) FROM v2.DEMANDE WHERE DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => MPC|V|2027J38101|2027J38101 2027P38001 2027P38001|2D+2J+2P
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => |DEPOT_PC|-|Document interne|2027J38101 2027P38001
+controle: SELECT CONCAT(DPTPC_CATEGORIE_DEPOT, '|', LEFT(DPTPC_NUM_DEPOT, 4), '|', EVNPR_ID_INSTN) FROM v2.DEPOT_PC JOIN v2.EVENEMENT_PROCEDURE ON EVNPR_ID_EVNPR = DPTPC_ID_EVNPR WHERE EVNPR_ID_INSTN = 1338101 => S5C|DC15|1338101
+---
+# 38-2. Le certificat a la partie choisie. Jumeau : 38-3 (« Aucun »).
+geste: Enregistrer
+ids: 1338101@MPC
+valeur: Événements › Code évènement de procédure = L38DEP
+valeur: Événements › Date = 2026-05-04
+valeur: Événements › Destinataires du certificat = PART_F
+resultat: fait
+contient: certificat du dépôt
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => |DEPOT_PC|PART_F|BETA LOT 38|2027J38101 2027P38001
+---
+# 38-3. « Aucun » : le depot se fait, sans certificat ni lien 2D (RIG_DEV : 100 des 131 depots de CONVOC_LJ, CONVPLAN et CONV_SANCT).
+geste: Enregistrer
+ids: 1338101@MPC
+valeur: Événements › Code évènement de procédure = L38DEP
+valeur: Événements › Date = 2026-05-04
+valeur: Événements › Destinataires du certificat = Aucun
+resultat: fait
+contient: son dépôt n° DC15
+controle: SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', DMND_LES_NUMEROS, '|', (SELECT STRING_AGG(DSSDM_CODE_SEQUENCEUR, '+') WITHIN GROUP (ORDER BY DSSDM_CODE_SEQUENCEUR) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE))) FROM v2.DEMANDE WHERE DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => MPC|V|2027J38101|2027J38101 2027P38001 2027P38001|2J+2P
+controle: SELECT COUNT(*) FROM v2.DEPOT_PC JOIN v2.EVENEMENT_PROCEDURE ON EVNPR_ID_EVNPR = DPTPC_ID_EVNPR WHERE EVNPR_ID_INSTN = 1338101 => 3
+---
+# 38-4. LES DESTINATAIRES DES EDITIONS : sans choix, ceux du reglage. Jumeaux : 38-5 (un seul garde), 38-6 (le seul code barre).
+geste: Enregistrer
+ids: 1338101@MPC
+valeur: Événements › Code évènement de procédure = L38LET
+valeur: Événements › Date = 2026-05-04
+resultat: fait
+contient: 2 éditions en file
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => 3801_L38LTR|EVT_PROC|PART_D|ALPHA LOT 38|2027J38101 2027P38001 / 3801_L38LTR|EVT_PROC|PART_F|BETA LOT 38|2027J38101 2027P38001
+---
+# 38-5. L'agent n'en garde qu'un ; avant, le champ n'existait pas et les deux partaient.
+geste: Enregistrer
+ids: 1338101@MPC
+valeur: Événements › Code évènement de procédure = L38LET
+valeur: Événements › Date = 2026-05-04
+valeur: Événements › Destinataires des éditions = PART_F
+resultat: fait
+contient: 1 édition en file
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => 3801_L38LTR|EVT_PROC|PART_F|BETA LOT 38|2027J38101 2027P38001
+---
+# 38-6. « Code barre » : le seul code barre a coller sur la piece, pour un code qui n'en porte pas d'office (RIG_DEV : CONVARA, VCONFP, NGFRJ, PVAUDPC).
+geste: Enregistrer
+ids: 1338101@MPC
+valeur: Événements › Code évènement de procédure = L38LET
+valeur: Événements › Date = 2026-05-04
+valeur: Événements › Destinataires des éditions = Code barre
+resultat: fait
+contient: 1 édition en file
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => 3801_CODE_BARRE|EVT_PROC|-|Document interne|2027J38101 2027P38001
+---
+# 38-7. Refus : un destinataire hors de la liste de l'affaire ; rien n'est ecrit.
+geste: Enregistrer
+ids: 1338101@MPC
+valeur: Événements › Code évènement de procédure = L38LET
+valeur: Événements › Date = 2026-05-04
+valeur: Événements › Destinataires des éditions = ZZZ
+resultat: refuse
+---
+# 38-8. PLUSIEURS EVENEMENTS dans la meme demande : un autre de l'affaire, un de la PROCEDURE (l'appel de provision, RIG_DEV : 496 demandes) ; un seul lien 2V.
+geste: Enregistrer
+ids: 1338101@MPC
+valeur: Événements › Code évènement de procédure = L38LET
+valeur: Événements › Date = 2026-05-04
+valeur: Événements › Destinataires des éditions = PART_D
+valeur: Événements › Autres événements survenus = L38LET 05/05/2026 ; PART_F
+valeur: Événements › Événements de la procédure = L38PRO 04/05/2026
+resultat: fait
+contient: l'évènement L38PRO du 04/05/2026 de 2027P38001
+controle: SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', DMND_LES_NUMEROS, '|', (SELECT STRING_AGG(DSSDM_CODE_SEQUENCEUR, '+') WITHIN GROUP (ORDER BY DSSDM_CODE_SEQUENCEUR) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE))) FROM v2.DEMANDE WHERE DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => MPC|V|2027J38101|2027J38101 2027P38001 2027P38001|2J+2P+2V
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => 3801_L38LTR|EVT_PROC|PART_D|ALPHA LOT 38|2027J38101 2027P38001 / 3801_L38LTR|EVT_PROC|PART_F|BETA LOT 38|2027J38101 2027P38001 / 3801_L38PRV|PROC_COLL|PC|PROCEDURE DU LOT 38|2027P38001
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1338001 AND EVNPR_CODE_EVE_PRO = 'L38PRO' AND EVNPR_SURVENU = 1 => 1
+---
+# 38-9. Refus : un evenement de la procedure sur la meme affaire ouverte SEULE (sans « @MPC »).
+geste: Enregistrer
+ids: 1338101
+valeur: Événements › Événements de la procédure = L38PRO 04/05/2026
+resultat: refuse
+erreur: Événements › Événements de la procédure = ouvrez l'instance depuis sa procédure.
+---
+# 38-10. UNE PIECE DEJA NUMERISEE de l'affaire, envoyee avec la modification (RIG_DEV : 16 % des MPC ; avant, impossible) : l'edition porte la piece, recto verso, au role de l'affaire ; celle de la procedure n'a pas de numeros.
+geste: Enregistrer
+ids: 1338101@MPC
+valeur: Courrier › Pièces à envoyer = 1338901 ; PART_D ; PART_F
+valeur: Courrier › Pièces à envoyer = 1338902 ; DI
+resultat: fait
+contient: 2 pièces numérisées de l'affaire dans la liste des éditions (3 destinataires)
+controle: SELECT STRING_AGG(CONCAT(DMNED_LIBELLE_DOCUMENT, '|', DMNED_VALEUR_ID_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_TYPE_DESTINATAIRE, '|', CAST(DMNED_IMPRESSION AS int), '|', CAST(DMNED_RECTO_VERSO AS int), '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => 2027J38101-REQUETE|1338901|PART_D|LIBRE|1|1|2027J38101 / 2027J38101-REQUETE|1338901|PART_F|LIBRE|1|1|2027J38101 / 2027P38001-DCP|1338902|-|LIBRE|1|1|-
+---
+# 38-11. Refus : la piece d'une AUTRE affaire.
+geste: Enregistrer
+ids: 1338101@MPC
+valeur: Courrier › Pièces à envoyer = 1338903 ; PART_D
+resultat: refuse
+erreur: Courrier › Pièces à envoyer = « Pièces à envoyer » : la pièce n° 1338903 n'est pas une pièce numérisée de l'instance 2027J38101.
+---
+# 38-12. J2 : LES ARTICLES TARIFES, sans facture : la facture finale les reprendra. Jumeau : 38-13 (facturee).
+geste: Enregistrer
+ids: 1338101
+valeur: Facturation › Client à facturer = L38DIV
+valeur: Facturation › Articles = 26-23
+valeur: Facturation › Mode de facturation = Tarifer
+resultat: fait
+contient: frais tarifés
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ' x', ARTUT_QUANTITE, ' ', CASE WHEN ISNULL(ARTUT_NUMERO_FACTURE, '') = '' THEN 'sans facture' ELSE 'facture' END), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE)) => 26-23 x1 sans facture
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE)) => 0
+---
+# 38-13. LE DEBOURS au montant libre (HUISCIT, PCJAL : un article a 0, colonne « Autre » du tableau, OPE_FACTURE_ARTICLES.cs:204-206), et l'edition de la facture : non imprimee, au courriel du client.
+geste: Enregistrer
+ids: 1338101
+valeur: Facturation › Client à facturer = L38DIV
+valeur: Facturation › Articles = 834 · débours : 45,20
+valeur: Facturation › Impression de la facture = Ne pas imprimer
+resultat: fait
+contient: 45,20 € TTC
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ' x', ARTUT_QUANTITE, ' ', CASE WHEN ISNULL(ARTUT_NUMERO_FACTURE, '') = '' THEN 'sans facture' ELSE 'facture' END), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE)) => 834 x1 facture
+controle: SELECT CONCAT(DMNED_CODE_MAQUETTE, '|', CAST(DMNED_IMPRESSION AS int), '|', DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-')) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => FACT_3_IMP|0|compta@banc.example|-
+---
+# 38-14. En MPC, le client divers d'une partie : l'edition va a la partie (OPE_FACTU_JUD.cs:466-477).
+geste: Enregistrer
+ids: 1338101@MPC
+valeur: Facturation › Client à facturer = L38DIV
+valeur: Facturation › Articles = 834 · débours : 45,20
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => FACT_3_IMP|INSTANCE|PART_D|ALPHA LOT 38|2027J38101
+---
+# 38-15. Refus : un debours illisible.
+geste: Enregistrer
+ids: 1338101
+valeur: Facturation › Client à facturer = L38DIV
+valeur: Facturation › Articles = 834 · débours : beaucoup
+resultat: refuse
+---
+# 38-16. L'ARTICLE D'UN EVENEMENT compte par demandeur (« D ») : facture. Avant : erreur technique (la requete du compte n'avait pas de nom de colonne ; vu sur la demande 6773472).
+geste: Enregistrer
+ids: 1338101
+valeur: Événements › Code évènement de procédure = L38ART
+valeur: Événements › Date = 2026-05-04
+valeur: Facturation › Client à facturer = L38DIV
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ' x', ARTUT_QUANTITE, ' ', CASE WHEN ISNULL(ARTUT_NUMERO_FACTURE, '') = '' THEN 'sans facture' ELSE 'facture' END), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE)) => 26-23 x1 facture
+---
+# 38-17. « Rien à facturer » : le meme evenement, sans son article. Avant, il etait toujours facture.
+geste: Enregistrer
+ids: 1338101
+valeur: Événements › Code évènement de procédure = L38ART
+valeur: Événements › Date = 2026-05-04
+valeur: Facturation › Mode de facturation = Rien à facturer
+resultat: fait
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE)) => 0
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1338101 AND EVNPR_CODE_EVE_PRO = 'L38ART' => 2

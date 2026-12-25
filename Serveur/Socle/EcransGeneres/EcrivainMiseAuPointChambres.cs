@@ -411,10 +411,13 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
     /// L'edition de la decision du type <paramref name="type"/> (DecisionJudiciaire.CreateDemandeEdition sans code-barre,
     /// DecisionJudiciaire.cs:1656-1678 ; en tete : L'EDITION DE LA DECISION) ; null si le type n'a pas de reglage d'edition ou si ce
     /// reglage n'est pas dans la base (CreateDemandeEditionByParametreGeneration rend null), comme RIG v2 sans maquette choisie.
+    /// <paramref name="impose"/> : un autre reglage et son libelle, a la place de celui du type (le code-barre CODE_BARRE_DJ, DecisionJudiciaire.cs:1639-1655).
     /// </summary>
-    internal static async Task<EditionsEvenementV2.Edition?> EditionDecisionAsync(GesteEnCours geste, string type, string numeroSource, CancellationToken ct)
+    internal static async Task<EditionsEvenementV2.Edition?> EditionDecisionAsync(GesteEnCours geste, string type, string numeroSource, CancellationToken ct,
+        (string Parametre, string Libelle)? impose = null)
     {
-        string code;
+        var code = impose?.Parametre ?? "";
+        if (impose is null)
         await using (var r = await geste.LireAsync("SELECT R_TYPEDECISI_PARAMETRE_EDITION FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
                          new SqlParameter("@t", type)))
             code = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "R_TYPEDECISI_PARAMETRE_EDITION") : "";
@@ -429,7 +432,7 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
         {
             Parametres = parametres, Destinataires = destinataires, Impression = true, TypeGeneration = parametre.TypeGeneration,
             // ParametreEdition.LibelleDocument : LIBELLE_DOCUMENT du reglage, sinon PRMED_LIBELLE.
-            LibelleImpose = parametres.TryGetValue("LIBELLE_DOCUMENT", out var libelle) && libelle.Length > 0 ? libelle : parametre.Libelle,
+            LibelleImpose = impose is { } i ? i.Libelle : parametres.TryGetValue("LIBELLE_DOCUMENT", out var libelle) && libelle.Length > 0 ? libelle : parametre.Libelle,
             LibelleSource = type,                                                                // DMNED_LIBELLE_SOURCE (:1666)
             Courriel = destinataires.First(x => x.ParDefaut == "1").Email,                       // :1672-1676
         };

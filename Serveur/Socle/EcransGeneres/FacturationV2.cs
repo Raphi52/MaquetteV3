@@ -67,6 +67,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// facture CE champ, qui remplace alors tous les articles calculés, frais des refus compris : de chaque ligne sont lus le code et la
 /// quantité (avant le premier « · » ; le « x » de la quantité est entouré de blancs, un X du code n'en est pas un) et le commentaire
 /// (après « · commentaire : ») ; seules les fins de ligne séparent les articles ; les lignes « ↳ » sont refaites d'après leur titre.
+/// Une ligne « = code x quantité » sous un titre corrige sa composition (lot 38 du plan-9ec7f16d : ArticleDemande.Composition).
 /// Vide, ce sont les articles calculés. Le message du geste les nomme.
 /// LE CLIENT PROPOSÉ est le premier de la liste de RIG v2 (RefreshListeClient, OPE_FACTU_RCS.cs:128-154) : le client du dernier dépôt
 /// facturé (DernierClientAsync, avec son client d'expédition -- celui de la demande, sinon le destinataire de sa première édition,
@@ -111,7 +112,14 @@ internal static class FacturationV2
 
     /// <summary>Le mode du tableau de facturation (ULTGroupRadioModeFactu, OPE_FACTU_GESTCOM.Designer.cs:157 : « Facturer », « Tarifer » ;
     /// titre de son erreur « Mode de Facturation », OPE_FACTU_GESTCOM.cs:950), pour un écran qui l'offre (PROC_MESIN, lot 16).</summary>
-    internal const string ChampModeFacturation = "Mode de facturation", ModeFacturer = "Facturer", ModeTarifer = "Tarifer";
+    internal const string ChampModeFacturation = "Mode de facturation", ModeFacturer = "Facturer", ModeTarifer = "Tarifer", ModeRien = "Rien à facturer";
+
+    /// <summary>L'impression de la facture, que l'agent coche ou decoche au tableau des editions de RIG v2 (RIG_DEV, factures MJUD des ordonnances depuis 2025 : 896 non imprimees, 762 imprimees).
+    /// Vide : la regle de RIG v2 (OPE_FACTU_JUD.cs:478-499).</summary>
+    internal const string ChampImpressionFacture = "Impression de la facture", ImprimerFacture = "Imprimer", NePasImprimerFacture = "Ne pas imprimer";
+
+    /// <summary>« Rien à facturer » : la modification d'une procedure hors forfait sans aucun article (1 675 des 2 481 demandes MPC de RIG_DEV depuis 2025).</summary>
+    internal const string ChampRienAFacturer = "Rien à facturer";
 
     /// <summary>Le paramètre d'édition du reçu de l'encaissement et son libellé (PROC_FACTURE.cs:313, CreateDemandeEditionByParametreGeneration
     /// (…, "recu_prov", "Reçu de provision", "ENCAISSEMENT", ENCMT_GUID)).</summary>
@@ -136,6 +144,14 @@ internal static class FacturationV2
         /// composition, quantite x quantite de composition, sans commentaire) -- le DASBEN : 18-BENMOD = 18-84-2 + 801 (lot 7 du plan-0b5d53ce).
         /// Les articles saisis le gardent vrai : leurs lignes « ↳ » ne sont pas relues, la composition est refaite d'apres le titre (en-tete).</summary>
         public bool TraiterCodeTitre { get; init; } = true;
+
+        /// <summary>La composition du titre corrigee par l'agent (« = code x quantité » sous le titre) : la quantite de chaque article compose, 0 pour le retirer, un code de plus pour l'ajouter.
+        /// RIG v2 laisse modifier ces lignes au tableau de facturation : le nombre de notifications d'une ordonnance (902) y est mis a la main. Lot 38 du plan-9ec7f16d.</summary>
+        public IReadOnlyList<(string Code, int Quantite)> Composition { get; init; } = [];
+
+        /// <summary>Le montant libre d'un debours, que l'agent tape au tableau (colonne « Autre », OPE_FACTURE_ARTICLES.cs:204-206) : l'huissier (HUISCIT), l'annonce au journal (PCJAL), dont l'article
+        /// vaut 0. Pour toute la ligne, quantite comprise. Null : la charge de l'article. Lot 38 du plan-9ec7f16d.</summary>
+        public decimal? Debours { get; init; }
 
         /// <summary>Vrai : une TAXE que le moteur VB6 de RIG v2 facture sans prix HT, ses seules charges au TTC -- la taxe BODACC 833 d'une
         /// modification RCS (lot 32 du plan-0b5d53ce) : 33 948 lignes 833 sur 33 948 de RIG_DEV depuis 2020 à 0 HT (116 TTC, sa charge B630),
@@ -185,6 +201,9 @@ internal static class FacturationV2
     {
         /// <summary>Un article de la composition du titre qui le précède (ArticleData.TraiterCodeTitre).</summary>
         public bool Composant { get; init; }
+
+        /// <summary>Le debours a ete tape par l'agent (<see cref="ArticleDemande.Debours"/>) : la ligne proposee le rend.</summary>
+        public bool DeboursLibre { get; init; }
     }
 
     /// <summary>Ce que les contrôles ont retenu, AVANT toute écriture : le client, le client d'expédition, les articles tarifés (et ceux
@@ -555,6 +574,11 @@ internal static class FacturationV2
     /// <summary>Le code et la quantité d'une ligne de « Articles » (ce qui précède son premier « · ») : « code », « code x quantité » (le « x »
     /// entre deux blancs) ou « code×quantité ». Un X DANS le code n'est pas un séparateur : RIG_DEV a 61 codes actifs qui en portent un
     /// (26-REFX, 26-OPTAXE, 26-GREFEX...).</summary>
+    internal const char Corrige = '=';
+
+    /// <summary>Le montant libre d'un debours sur une ligne d'« Articles » : « HUISCIT · débours : 45,20 ».</summary>
+    private static readonly Regex MontantDebours = new(@" · débours : (?<montant>\d+(?:[.,]\d{1,2})?)(?= · |\s*€|\s*$)", RegexOptions.CultureInvariant);
+
     private static readonly Regex CodeQuantite = new(@"^(?<code>[^\s×·]+)(?:(?:\s+[xX]\s+|\s*×\s*)(?<quantite>[+-]?\d+))?$", RegexOptions.CultureInvariant);
 
     /// <summary>Les articles tapés dans un champ « Articles » (le tableau de facturation tel que l'agent le voit) : une ligne par article,
@@ -568,14 +592,26 @@ internal static class FacturationV2
         foreach (var ligne in texte.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (ligne.StartsWith(Compose, StringComparison.Ordinal)) continue;
-            var m = CodeQuantite.Match(ligne.Split(" · ", 2)[0].Trim());
+            var corrige = ligne[0] == Corrige;
+            if (corrige && saisis.Count == 0) return (null, $"la ligne « {ligne} » corrige la composition d'un titre : écrivez d'abord le titre, au-dessus.");
+            var m = CodeQuantite.Match(ligne.TrimStart(Corrige).Split(" · ", 2)[0].Trim());
             var quantite = 1;
             if (!m.Success || (m.Groups["quantite"].Success
                                && !int.TryParse(m.Groups["quantite"].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out quantite)))
                 return (null, $"la ligne « {ligne} » est illisible : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »).");
+            if (corrige)
+            {
+                saisis[^1] = saisis[^1] with { Composition = [.. saisis[^1].Composition, (m.Groups["code"].Value, quantite)] };
+                continue;
+            }
             var i = ligne.IndexOf(SeparateurCommentaire, StringComparison.Ordinal);
             var commentaire = i < 0 ? "" : ligne[(i + SeparateurCommentaire.Length)..].Trim();
-            saisis.Add(new ArticleDemande(m.Groups["code"].Value, quantite, commentaire.Length > 0 ? commentaire : null));
+            var libre = MontantDebours.Match(i < 0 ? ligne : ligne[..i]);
+            if (!libre.Success && ligne.Contains(" · débours :", StringComparison.Ordinal)) return (null, $"la ligne « {ligne} » : le montant du débours est illisible (« code · débours : 45,20 »).");
+            saisis.Add(new ArticleDemande(m.Groups["code"].Value, quantite, commentaire.Length > 0 ? commentaire : null)
+            {
+                Debours = libre.Success ? decimal.Parse(libre.Groups["montant"].Value.Replace(',', '.'), CultureInfo.InvariantCulture) : null,
+            });
         }
         return (saisis, null);
     }
@@ -587,7 +623,7 @@ internal static class FacturationV2
         var libelle = l.Libelle.Length > 60 ? l.Libelle[..59].TrimEnd() + "…" : l.Libelle;
         return $"{(l.Composant ? Compose + " " : "")}{l.Code}{(l.Quantite == 1 ? "" : $" x {l.Quantite}")} · {libelle} · {CriteresConsultation.Euros(l.PrixUht)} HT · " +
                $"TVA {l.Taux.ToString("0.##", CultureInfo.GetCultureInfo("fr-FR"))} % · {CriteresConsultation.Euros(l.Ttc)} TTC" +
-               (l.Commentaire is { Length: > 0 } commentaire ? SeparateurCommentaire + commentaire : "");
+               (l.DeboursLibre ? $" · débours : {l.Autre.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR"))}" : "") + (l.Commentaire is { Length: > 0 } commentaire ? SeparateurCommentaire + commentaire : "");
     }
 
     /// <summary>Facture.GererFraisPostaux (:1835-1849) : un frais postal (80x), sauf 806 à 809, qu'une boîte au greffe ne paie pas.</summary>
@@ -626,10 +662,22 @@ internal static class FacturationV2
             // ArticleData.TraiterCodeTitre (vrai par défaut) : le titre est suivi de sa composition, chaque composant à sa version en
             // vigueur, en quantité × celle du titre (Facture.cs:721-731 ; Article.LitComposition, Article.cs:136-149).
             if (article.Type == "TI" && a.TraiterCodeTitre)
-                foreach (var (codeComposant, quantite) in await CompositionAsync(geste, article.Id, ct))
+            {
+                // Les corrections de l'agent, au code de la periode : elles remplacent la quantite calculee (0 : retire), puis s'ajoutent.
+                var corriges = new List<(string Code, int Quantite)>();
+                foreach (var (c, q) in a.Composition) corriges.Add((await CorrespondanceAsync(geste, c, dateReference, ct) ?? c, q));
+                var composition = (await CompositionAsync(geste, article.Id, ct)).Select(c => (Code: c.Item1, Quantite: a.Quantite * c.Item2)).ToList();
+                var finale = new List<(string Code, int Quantite)>();
+                foreach (var c in composition)
+                    if (corriges.FindIndex(x => x.Code == c.Code) is >= 0 and var k) { finale.Add(corriges[k]); corriges.RemoveAt(k); } else finale.Add(c);
+                // Le reste s'ajoute : un article hors de la composition, ou le meme une seconde fois (RIG_DEV, facture de la demande 6674752 : deux notifications sous un titre).
+                finale.AddRange(corriges);
+                finale.RemoveAll(c => c.Quantite == 0);
+                foreach (var (codeComposant, quantite) in finale)
                     if (await ArticlesTarifaires.ArticleAsync(geste, codeComposant, ct) is { } composant && !(boiteAuGreffe && FraisPostal(codeComposant)))
-                        lignes.Add(await TarifierAsync(geste, new ArticleDemande(codeComposant, a.Quantite * quantite, null, a.NumDemande), codeComposant,
+                        lignes.Add(await TarifierAsync(geste, new ArticleDemande(codeComposant, quantite, null, a.NumDemande), codeComposant,
                                                        composant, ct) with { Composant = true });
+            }
         }
         return (lignes, ignores, null);
     }
@@ -1545,10 +1593,10 @@ internal static class FacturationV2
         var taux = prix == 0 && !a.TauxGarde ? 0 : await ArticlesTarifaires.TauxTvaAsync(geste, article.Id, ct);
         var bodacc = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "BO", ct) * a.Quantite;
         var inpi = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "IN", ct) * a.Quantite;
-        var autre = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "DE", ct) * a.Quantite;
+        var autre = a.Debours ?? (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "DE", ct) * a.Quantite;
         var ttc = decimal.Round(prix * a.Quantite * (decimal)(1 + taux / 100), 2, MidpointRounding.ToEven) + bodacc + inpi + autre;
         return new LigneTarifee(code, a.Quantite, a.Commentaire, a.NumDemande, article.Type, await LibelleAsync(geste, article.Id, ct),
-                                prix, taux, bodacc, inpi, autre, ttc);
+                                prix, taux, bodacc, inpi, autre, ttc) { DeboursLibre = a.Debours is not null };
     }
 
     /// <summary>AdresseBase.Toque (AdresseBase.cs:885-908) de l'adresse par défaut du client : une boîte au greffe, une case, une toque ou
@@ -1904,35 +1952,45 @@ internal static class FacturationV2
     /// reglage). <paramref name="nomSource"/> : le nom courant de l'instance, quand la demande porte un autre nom (l'enrolement recu d'un avocat, lot 29 du plan-9ec7f16d).
     /// </summary>
     internal static async Task<string> EditionFactureInstanceAsync(GesteEnCours geste, int idInstance, int idDemande, string numeroDemande,
-        string numeroFacture, int? idClient, ClientChoisi client, CancellationToken ct, string? nomSource = null)
+        string numeroFacture, int? idClient, ClientChoisi client, CancellationToken ct, string? nomSource = null, bool imprimer = true, bool aUnePartie = false)
     {
         if (await EditionsEvenementV2.ReglageEditionAsync(geste, ReglageFactureDemande, ct) is not { } reglage || idClient is not { } id)
             return $"sans édition de la facture (réglage {ReglageFactureDemande} absent de la base du greffe, comme RIG v2 qui n'en crée pas)";
-        string nomDemande = "", numeros = "";
+        // « role repertoire », meme quand la demande porte en plus le numero de la procedure (MPC ; RIG_DEV, demandes 6817694 et 6815233).
+        string nomDemande = "", numeros = await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) is string role
+            ? await EditionsEvenement.RoleEtRepertoireAsync(geste, idInstance, role.Trim(), ct) : "";
         string? numeroSource = null;
         await using (var r = await geste.LireAsync("""
-            SELECT d.DMND_NOM, d.DMND_LES_NUMEROS, (SELECT i.INSTN_NUMERO_SOURCE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i) AS NumeroSource
+            SELECT d.DMND_NOM, (SELECT i.INSTN_NUMERO_SOURCE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i) AS NumeroSource
             FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = @d
             """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@i", idInstance)))
             if (await r.ReadAsync(ct))
-                (nomDemande, numeros, numeroSource) = (FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "DMND_LES_NUMEROS"),
-                                                       FormeLigne.Texte(r, "NumeroSource") is { Length: > 0 } s ? s : null);
+                (nomDemande, numeroSource) = (FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "NumeroSource") is { Length: > 0 } s ? s : null);
         var designation = string.Join(" ", new[] { client.Nom, client.Prenom ?? "" }.Select(x => x.Trim()).Where(x => x.Length > 0));
         var adresse = await AdresseClientAsync(geste, id, ct);
+        // Le client divers d'une partie : l'edition va a la PARTIE de la liste de l'instance, son code et son numero (OPE_FACTU_JUD.cs:466-477, « Vérifier si une entite identique n'est pas déjà
+        // présente ») -- en MPC, ou l'agent choisit la partie : 126 factures sur 160 dans RIG_DEV depuis 2025 ; en MJUD il choisit son client, 1 586 sur 1 588.
+        var partie = aUnePartie && client.Type != "C"
+            ? (await EditionsEvenementV2.ListeAsync(geste, new EditionsEvenementV2.Instance(idInstance, "", null, null, null, null), new EditionsEvenementV2.Acteurs(true), ct))
+                .FirstOrDefault(d => d.Code.StartsWith("PART_", StringComparison.Ordinal) && d.Libelle.Trim().Equals(designation, StringComparison.OrdinalIgnoreCase)) : null;
+        // Son courriel : celui de la partie, sinon celui du client (ClientAFacturer.EMAIL, OPE_FACTU_JUD.cs:426-441 ; RIG_DEV : 240 factures d'instance).
+        var courriel = partie is not null ? partie.Email : (await EditionsV2.ColonnesAsync(geste, "rec.Client", ct)).Contains("Email")
+            ? await RelancesRsurv.Scalaire(geste, "SELECT RTRIM(Email) FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", id)) as string : null;
         var e = new EditionsEvenementV2.Edition
         {
             Parametres = new SortedDictionary<string, string>(reglage.Parametres, StringComparer.Ordinal), TypeGeneration = "RIG_LOT_UN",
-            LibelleImpose = "Facture", Impression = true, SansListeDestinataires = true, LibelleSource = nomSource ?? nomDemande,
+            LibelleImpose = "Facture", Impression = imprimer, SansListeDestinataires = true, LibelleSource = nomSource ?? nomDemande,
         };
         e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
         e.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "INSTANCE";
         e.Colonnes["DMNED_VALEUR_ID_SOURCE"] = numeroSource;
-        e.Colonnes["DMNED_IMPRESSION"] = true;
+        e.Colonnes["DMNED_IMPRESSION"] = imprimer;
         e.Colonnes["DMNED_TYPE_DESTINATAIRE"] = "ENTITE";
-        e.Colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = null;
-        e.Colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = id.ToString(CultureInfo.InvariantCulture);
+        e.Colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = partie?.Code;
+        e.Colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = partie?.Valeur ?? id.ToString(CultureInfo.InvariantCulture);
         e.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = designation;
         e.Colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = adresse?.Bloc is { Length: > 0 } bloc ? bloc : null;
+        e.Colonnes["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = courriel is { Length: > 0 } ? courriel : null;
         e.Colonnes["DMNED_LES_NUMEROS"] = numeros.Length > 0 ? numeros : null;
         e.Colonnes["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
         {
