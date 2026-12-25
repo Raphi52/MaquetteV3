@@ -53,8 +53,8 @@ void Exiger(bool ok, string quoi)
     if (!ok) echecs.Add(quoi);
 }
 void Reste(string quoi) => Console.WriteLine("RESTE : " + quoi);
-// « --nuit [facturation|journees|editions|exercices] » : les seuls traitements de nuit (TraitementsDeNuit.cs), pour les mettre au point.
-if (args is ["--nuit", ..]) { await BancDeNuit.JouerAsync(racine, Exiger, args.Length > 1 ? args[1] : null); return echecs.Count == 0 ? 0 : 1; }
+// « --nuit [facturation|journees|editions|exercices|pv [aaaammjj]] » : les seuls traitements de nuit (TraitementsDeNuit.cs), pour les mettre au point.
+if (args is ["--nuit", ..]) { await BancDeNuit.JouerAsync(racine, Exiger, args.Length > 1 ? args[1] : null, args.Length > 2 ? DateTime.ParseExact(args[2], "yyyyMMdd", null) : null); return echecs.Count == 0 ? 0 : 1; }
 async Task<T> Attendre<T>(Func<Task<T>> lire, Func<T, bool> fini, double secondes = 15)
 {
     var chrono = Stopwatch.StartNew();

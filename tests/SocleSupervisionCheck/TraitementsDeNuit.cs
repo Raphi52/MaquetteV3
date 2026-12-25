@@ -162,26 +162,33 @@ internal static class BancDeNuit
         return (n, n == 0 ? "" : $" ; RIG v2 seul : {string.Join(" / ", seulV2.Take(3))} ; V3 seule : {string.Join(" / ", seulV3.Take(3))}");
     }
 
-    public static async Task JouerAsync(string racine, Action<bool, string> exiger, string? seul = null)
+    /// <summary>Les matins de proces-verbaux rejoues : des comptes annuels, puis des beneficiaires effectifs (le chef a trouve ces derniers jamais compares, 25/12/2026).</summary>
+    private static readonly DateTime[] MatinsDePv = [new(2026, 3, 12), new(2025, 11, 20)];
+
+    public static async Task JouerAsync(string racine, Action<bool, string> exiger, string? seul = null, DateTime? jour = null)
     {
         Console.WriteLine("--- Traitements de nuit (lot 7 du plan-30d57fd7), rejoues sur de vrais jours de RIG_DEV");
         await using var rig = new SqlConnection(RigDev);
         try { await rig.OpenAsync(); }
         catch (SqlException e) { exiger(false, "traitements de nuit : RIG_DEV injoignable, rien n'est compare (" + e.Message.Split('\n')[0].Trim() + ")"); return; }
         var migrations = Path.Combine(racine, "Base", "migrations");
-        if (seul is null or "facturation") await FacturationAsync(rig, migrations, (ok, quoi) => exiger(ok, "facturation de nuit : " + quoi));
+        if (seul is null or "facturation") await FacturationAsync(rig, migrations, jour ?? new DateTime(2026, 3, 19), (ok, quoi) => exiger(ok, "facturation de nuit : " + quoi));
         if (seul is null or "journees") await JourneesVb6Async(rig, migrations, (ok, quoi) => exiger(ok, "facturation de nuit : " + quoi));
         if (seul is null or "editions") await EditionsAsync(rig, migrations, (ok, quoi) => exiger(ok, "éditions en lot : " + quoi));
-        if (seul is null or "pv") await PvAsync(rig, migrations, (ok, quoi) => exiger(ok, "PV de non-dépôt : " + quoi));
+        if (seul is null or "pv")
+            foreach (var matin in jour is { } j ? [j] : MatinsDePv)
+                await PvAsync(rig, migrations, matin, (ok, quoi) => exiger(ok, $"PV de non-dépôt du {matin:dd/MM/yyyy} : {quoi}"));
         if (seul == "indicateurs") await IndicateursAsync(rig, (ok, quoi) => exiger(ok, "indicateurs des surveillances : " + quoi));
         if (seul is null or "exercices") await ExercicesAsync(rig, migrations, (ok, quoi) => exiger(ok, "exercices manquants : " + quoi));
     }
 
-    /// <summary>Le matin du 12/03/2026 : RIG v2 dresse 50 proces-verbaux de non-depot entre 07:15:32 et 07:15:45. Les memes injonctions, sans leur proces-verbal, repassent par la V3.</summary>
-    private static async Task PvAsync(SqlConnection rig, string migrations, Action<bool, string> exiger)
+    /// <summary>Un vrai matin : les injonctions dont RIG v2 a dresse le proces-verbal de non-depot ce jour-la, sans leur proces-verbal, repassent par la V3 (12/03/2026 : 50, comptes annuels ;
+    /// 20/11/2025 : 76, beneficiaires effectifs). Un autre jour : « --nuit pv 20260226 ».</summary>
+    private static async Task PvAsync(SqlConnection rig, string migrations, DateTime jour, Action<bool, string> exiger)
     {
-        const string Demandes = "SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'PV_NON_DEPOT' AND DMND_DATE_CREATION >= '20260312' AND DMND_DATE_CREATION < '20260313'";
-        const string Instances = "SELECT i.INSTN_ID_INSTN FROM dbo.INSTANCE i JOIN dbo.DEMANDE d ON d.DMND_LES_NUMEROS = i.INSTN_NUM_ROLE WHERE d.DMND_ID_DMND IN (" + Demandes + ")";
+        string d8 = jour.ToString("yyyyMMdd", CultureInfo.InvariantCulture), lendemain = jour.AddDays(1).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        var Demandes = $"SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'PV_NON_DEPOT' AND DMND_DATE_CREATION >= '{d8}' AND DMND_DATE_CREATION < '{lendemain}'";
+        var Instances = "SELECT i.INSTN_ID_INSTN FROM dbo.INSTANCE i JOIN dbo.DEMANDE d ON d.DMND_LES_NUMEROS = i.INSTN_NUM_ROLE WHERE d.DMND_ID_DMND IN (" + Demandes + ")";
         // Les voisines : toute injonction a date limite depuis 2025, avec ou sans proces-verbal ; elles ne doivent sortir que si RIG v2 les sort.
         const string Voisines = "SELECT EVNPR_ID_INSTN FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'INJLIMITE' AND EVNPR_DATE_MAXI >= '20250101'";
         var ids = (await LireSur(rig, Instances)).Select(l => (int)l[0]!).Distinct().Order().ToList();
@@ -191,7 +198,7 @@ internal static class BancDeNuit
             if (ModeleNeuf.DeV2(t) is null) await m.Copier("v2." + t, $"SELECT * FROM dbo.{t}");
         foreach (var t in new[] { "DEMANDE", "DEMANDE_EDITION", "ARRIVEE", "DOSSIER_DEMANDE", "LIGNE_RAPP_GENE", "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS", "ARTICLE_UTILISE", "FACTURE" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
         await m.Copier("v2.INSTANCE", $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({Voisines}) OR INSTN_ID_INSTN {filtre}");
-        await m.Copier("v2.EVENEMENT_PROCEDURE", $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE (EVNPR_ID_INSTN IN ({Voisines}) OR EVNPR_ID_INSTN {filtre}) AND NOT (EVNPR_ID_INSTN {filtre} AND (EVNPR_CODE_EVE_PRO = 'PVNON' OR ISNULL(EVNPR_DATE, 0) = '20260312'))");
+        await m.Copier("v2.EVENEMENT_PROCEDURE", $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE (EVNPR_ID_INSTN IN ({Voisines}) OR EVNPR_ID_INSTN {filtre}) AND NOT (EVNPR_ID_INSTN {filtre} AND (EVNPR_CODE_EVE_PRO = 'PVNON' OR ISNULL(EVNPR_DATE, 0) = '{d8}'))");
         await m.Copier("v2.PARTIE", $"SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN {filtre}");
         const string Toutes = "RLCRC_ID_INSTN IN (" + Voisines + ")";
         await m.CopierNeuf("RELANCE_RCS", Toutes);
@@ -210,32 +217,32 @@ internal static class BancDeNuit
         {
             var source = await File.ReadAllTextAsync(Path.Combine(sources, fichier));
             var debut = source.IndexOf("string sql = @\"", StringComparison.Ordinal) + 15;
-            var requete = source[debut..source.IndexOf("\";", debut, StringComparison.Ordinal)].Replace("{0}", "'INJLIMITE'", StringComparison.Ordinal).Replace("{1}", "'PVNON'", StringComparison.Ordinal).Replace("GETDATE()", "'20260312 07:15'", StringComparison.Ordinal);
+            var requete = source[debut..source.IndexOf("\";", debut, StringComparison.Ordinal)].Replace("{0}", "'INJLIMITE'", StringComparison.Ordinal).Replace("{1}", "'PVNON'", StringComparison.Ordinal).Replace("GETDATE()", $"'{d8} 07:15'", StringComparison.Ordinal);
             foreach (var l in await LireSur(rig, $"SELECT DISTINCT q.INSTN_ID_INSTN FROM ({requete}\n) AS q WHERE q.INSTN_ID_INSTN IN ({Voisines})")) aussi.Add((int)l[0]!);
         }
 
-        await m.Sql(m.Base, "INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES ('DMD', 2026, 'LAQC', 2, 'D', '', 5, 1), ('ARRD', 2026, 'LAQC', 2, 'A', '', 5, 1)");
+        await m.Sql(m.Base, $"INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES ('DMD', {jour.Year}, 'LAQC', 2, 'D', '', 5, 1), ('ARRD', {jour.Year}, 'LAQC', 2, 'A', '', 5, 1)");
 
-        // --- La veille : les 50 injonctions n'ont ni proces-verbal, ni note, ni depot arrive depuis ; la moitie des gestes est coupee, puis reprise.
+        // --- La veille : ces injonctions n'ont ni proces-verbal, ni note, ni depot arrive depuis ; la moitie des gestes est coupee, puis reprise.
         await m.Sql(m.Base, $"UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = NULL WHERE INSTN_ID_INSTN {filtre}; UPDATE rcs.Exercice SET EstDepose = 0 WHERE IdDiligence IN (SELECT IdDiligence FROM rcs.Relance WHERE IdInstance {filtre}); UPDATE rcs.Diligence SET EtatDiligence = 1 WHERE Id IN (SELECT IdDiligence FROM rcs.Relance WHERE IdInstance {filtre})");
         var enCours = await m.Compte("SELECT COUNT(*) FROM v2.DEMANDE");
-        exiger((await m.Passer(traitement, socle, new DateTime(2026, 3, 12, 7, 0, 0))).Count == 0, "avant 07:15, heure du greffe, rien n'est dû");
+        exiger((await m.Passer(traitement, socle, jour.AddMinutes(420))).Count == 0, "avant 07:15, heure du greffe, rien n'est dû");
         await m.Sql(m.Base, "CREATE TRIGGER v2.CoupureDuBanc ON v2.DEMANDE_EDITION AFTER INSERT AS IF (SELECT COUNT(*) FROM v2.DEMANDE_EDITION) > 20 THROW 51000, 'coupure du banc', 1;");
-        await m.Passer(traitement, socle, new DateTime(2026, 3, 12, 7, 15, 0));
-        var coupes = await m.Compte("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'PVNON' AND EVNPR_DATE = '20260312'");
+        await m.Passer(traitement, socle, jour.AddMinutes(435));
+        var coupes = await m.Compte("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'PVNON' AND EVNPR_DATE = '" + d8 + "'");
         exiger(!(await m.Passage(traitement.Nom)).Fini && coupes == 20 && await m.Compte("SELECT COUNT(*) FROM v2.DEMANDE") == enCours + 20, $"coupé à la 21e édition : le passage reste à finir, {coupes} procès-verbaux entiers restent, le 21e n'a rien laissé");
         await m.Sql(m.Base, "DROP TRIGGER v2.CoupureDuBanc");
-        await m.Passer(traitement, socle, new DateTime(2026, 3, 12, 7, 45, 0));
+        await m.Passer(traitement, socle, jour.AddMinutes(465));
         var fini = await m.Passage(traitement.Nom);
         exiger(fini is { Fini: true, Erreurs: 0 }, $"repris une demi-heure après : fini, sans erreur{(fini.Erreurs == 0 ? "" : " (" + await m.Journal() + ")")}");
 
-        // --- La recherche : les 50 de RIG v2, plus ce que sa propre requete sort encore aujourd'hui a cette heure ; rien d'autre.
-        var dresses = (await m.Lire(m.Base, "SELECT EVNPR_ID_INSTN FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'PVNON' AND EVNPR_DATE = '20260312'")).Select(l => (int)l[0]!).ToHashSet();
+        // --- La recherche : ceux de RIG v2, plus ce que sa propre requete sort encore aujourd'hui a cette heure ; rien d'autre.
+        var dresses = (await m.Lire(m.Base, "SELECT EVNPR_ID_INSTN FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'PVNON' AND EVNPR_DATE = '" + d8 + "'")).Select(l => (int)l[0]!).ToHashSet();
         var injonctions = await m.Compte("SELECT COUNT(DISTINCT EVNPR_ID_INSTN) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'INJLIMITE'");
         exiger(dresses.SetEquals(ids.Concat(aussi)), $"parmi {injonctions} injonctions, {dresses.Count} procès-verbaux : les {ids.Count} de RIG v2 ce matin-là, et {aussi.Count} que sa requête rejouée sort aussi");
         await m.Sql(m.Base, $"DELETE FROM v2.EVENEMENT_PROCEDURE WHERE NOT EVNPR_ID_INSTN {filtre}; DELETE FROM v2.INSTANCE WHERE NOT INSTN_ID_INSTN {filtre}");
         // --- Comparaison, instance par instance.
-        const string Evenements = "SELECT i.INSTN_NUM_ROLE, e.EVNPR_NUM_ORDRE, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE, e.EVNPR_DATE_MAXI, e.EVNPR_TEXTE, e.EVNPR_TYPE_EVE_PRO, e.EVNPR_SURVENU, e.EVNPR_AVEC_PIECE_NUMERISE, e.EVNPR_TEXTE_CONVOC FROM {0}EVENEMENT_PROCEDURE e JOIN {0}INSTANCE i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE {1} e.EVNPR_CODE_EVE_PRO = 'PVNON' AND e.EVNPR_DATE = '20260312'";
+        var Evenements = "SELECT i.INSTN_NUM_ROLE, e.EVNPR_NUM_ORDRE, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE, e.EVNPR_DATE_MAXI, e.EVNPR_TEXTE, e.EVNPR_TYPE_EVE_PRO, e.EVNPR_SURVENU, e.EVNPR_AVEC_PIECE_NUMERISE, e.EVNPR_TEXTE_CONVOC FROM {0}EVENEMENT_PROCEDURE e JOIN {0}INSTANCE i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE {1} e.EVNPR_CODE_EVE_PRO = 'PVNON' AND e.EVNPR_DATE = '" + d8 + "'";
         async Task Comparer(string quoi, string requete, int mini)
         {
             var v2 = (await LireSur(rig, string.Format(CultureInfo.InvariantCulture, requete, "dbo.", $"INSTN_ID_INSTN {filtre} AND"))).Select(Cle).ToList();
@@ -243,13 +250,17 @@ internal static class BancDeNuit
             var (n, dit) = Ecarts(v2, v3);
             exiger(v2.Count >= mini && n == 0, $"{quoi} : {v2.Count} de RIG v2, {v3.Count} de la V3, {n} écart{(dit.Length > 1500 ? dit[..1500] : dit)}");
         }
-        await Comparer("l'évènement (rang, code, date, texte, type, survenu)", Evenements, 50);
-        await Comparer("la note d'audience", "SELECT INSTN_NUM_ROLE, INSTN_NOTE_AUDIENCE FROM {0}INSTANCE i WHERE {1} EXISTS (SELECT 1 FROM {0}EVENEMENT_PROCEDURE e WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND e.EVNPR_CODE_EVE_PRO = 'PVNON' AND e.EVNPR_DATE = '20260312')", 50);
+        await Comparer("l'évènement (rang, code, date, texte, type, survenu)", Evenements, ids.Count);
+        // Ce qui arrive ensuite au dossier ajoute sa ligne a la note (« Dépôt des comptes du 13/02/2026 », « Déclaration des bénéficiaires du 30/01/2026 ») : 7 notes sur 76 le 20/11/2025, 13 sur 72 le
+        // 11/12/2025. La note se compare telle qu'elle etait ce matin-la, sa premiere ligne ; celle de la V3 n'en a qu'une.
+        const string NoteDuMatin = "LEFT(INSTN_NOTE_AUDIENCE, ISNULL(NULLIF(CHARINDEX(CHAR(13) + CHAR(10), INSTN_NOTE_AUDIENCE), 0) - 1, 8000))";
+        exiger(await m.Compte("SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_NOTE_AUDIENCE LIKE '%' + CHAR(10) + '%'") == 0, "la note de la V3 n'a que la phrase du procès-verbal");
+        await Comparer("la note d'audience", "SELECT INSTN_NUM_ROLE, " + NoteDuMatin + " FROM {0}INSTANCE i WHERE {1} EXISTS (SELECT 1 FROM {0}EVENEMENT_PROCEDURE e WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND e.EVNPR_CODE_EVE_PRO = 'PVNON' AND e.EVNPR_DATE = '" + d8 + "')", ids.Count);
         const string SurLesDemandes = " FROM {0}DEMANDE d JOIN {0}INSTANCE i ON i.INSTN_NUM_ROLE = d.DMND_LES_NUMEROS";
-        await Comparer("la demande (processus, état, nom, numéros, affaire)", "SELECT DMND_CODE_PROSS, DMND_ETAT_DEMANDE, DMND_NOM, DMND_NUM_INDICATIF, DMND_LES_NUMEROS, DMND_ID_AFFRE, DMND_EN_COURS" + SurLesDemandes + " WHERE {1} DMND_CODE_PROSS = 'PV_NON_DEPOT'", 50);
-        await Comparer("les éditions (document, modèle, file, papier, exemplaires, source ; sauf 2026OP00227, retouchée par un développeur le 22/11/2026)", "SELECT i.INSTN_NUM_ROLE, DMNED_CODE_MAQUETTE, DMNED_LIBELLE_DOCUMENT, DMNED_LOT, DMNED_CODE_PROCESSUS, DMNED_TYPE_GENERATION, DMNED_TYPE_PAPIER, DMNED_NOMBRE_EXEMPLAIRE, DMNED_CODE_ENTITE_SOURCE, DMNED_MEDIA, DMNED_IMPRESSION" + SurLesDemandes + " JOIN {0}DEMANDE_EDITION x ON x.DMNED_ID_DMND = d.DMND_ID_DMND WHERE {1} DMND_CODE_PROSS = 'PV_NON_DEPOT' AND x.DMNED_DATE_CREATION < '20260313' AND d.DMND_NUM_INDICATIF <> '2026OP00227'", 49);
+        await Comparer("la demande (processus, état, nom, numéros, affaire)", "SELECT DMND_CODE_PROSS, DMND_ETAT_DEMANDE, DMND_NOM, DMND_NUM_INDICATIF, DMND_LES_NUMEROS, DMND_ID_AFFRE, DMND_EN_COURS" + SurLesDemandes + " WHERE {1} DMND_CODE_PROSS = 'PV_NON_DEPOT'", ids.Count);
+        await Comparer("les éditions (document, modèle, file, papier, exemplaires, source ; sauf 2026OP00227, retouchée par un développeur le 22/11/2026)", "SELECT i.INSTN_NUM_ROLE, DMNED_CODE_MAQUETTE, DMNED_LIBELLE_DOCUMENT, DMNED_LOT, DMNED_CODE_PROCESSUS, DMNED_TYPE_GENERATION, DMNED_TYPE_PAPIER, DMNED_NOMBRE_EXEMPLAIRE, DMNED_CODE_ENTITE_SOURCE, DMNED_MEDIA, DMNED_IMPRESSION" + SurLesDemandes + " JOIN {0}DEMANDE_EDITION x ON x.DMNED_ID_DMND = d.DMND_ID_DMND WHERE {1} DMND_CODE_PROSS = 'PV_NON_DEPOT' AND x.DMNED_DATE_CREATION < '" + lendemain + "' AND d.DMND_NUM_INDICATIF <> '2026OP00227'", ids.Count - 1);
         exiger(await m.Compte("SELECT COUNT(*) FROM v2.FACTURE") == 0 && await m.Compte("SELECT COUNT(*) FROM v2.ARTICLE_UTILISE") == 0, "aucune facture, comme les 4 063 procès-verbaux de RIG_DEV");
-        exiger((await m.Passer(traitement, socle, new DateTime(2026, 3, 12, 9, 0, 0))).Count == 0, "le passage fini n'est plus dû du jour");
+        exiger((await m.Passer(traitement, socle, jour.AddMinutes(540))).Count == 0, "le passage fini n'est plus dû du jour");
     }
 
     /// <summary>Les comptes de RIG v2 du 24/03/2026 a 12:35 (NATURE_DILIGENCE_INDICATEURS) : la requete de comptage que la V3 construit pour chaque nature, jouee a la meme heure sur RIG_DEV entier.</summary>
@@ -290,17 +301,20 @@ internal static class BancDeNuit
 
     private const string LignesEcrites = "SELECT CLECR_CODE_JOURNAL, CLECR_CODE_EXERCICE, CLECR_NUMERO_COMPTE, CONVERT(decimal(19, 2), CLECR_DEBIT), CONVERT(decimal(19, 2), CLECR_CREDIT), CLECR_MODIFIABLE, {0} FROM {1}COMPTA_LIGNE_ECRITURE WHERE {2}";
 
-    private static async Task FacturationAsync(SqlConnection rig, string migrations, Action<bool, string> exiger)
+    private static async Task FacturationAsync(SqlConnection rig, string migrations, DateTime passage, Action<bool, string> exiger)
     {
-        const string Jour = "20260318", Lendemain = "20260319", Passe = ">= '20260319' AND {0} < '20260320'";
+        // Le jour ou RIG v2 a passe la veille en comptabilite ; ses comptes exacts ne sont figes que pour le 19/03/2026, un autre jour (« --nuit facturation 20260226 ») se compare seulement.
+        static string J(DateTime d) => d.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        var fige = passage == new DateTime(2026, 3, 19);
+        string Jour = J(passage.AddDays(-1)), Lendemain = J(passage), Surlendemain = J(passage.AddDays(1)), Passe = $">= '{Lendemain}' AND {{0}} < '{Surlendemain}'";
         string Du19(string colonne) => colonne + " " + string.Format(CultureInfo.InvariantCulture, Passe, colonne);
         await using var m = await Monde.CreerAsync(rig, migrations, "Fact");
         await ComptabiliteAsync(m);
         await m.ParametresAsync(("GRPAR_MODE_COMPTABILISATION", "DECALE1"), ("GRPAR_COMPTA_TRESO_USED", true), ("GRPAR_COMPTA_TYPE_COMPTA", "SELARL"));
         // Les factures du 11 au 19 : celles du 18 a passer, celles du 19 pas encore dues, les autres deja passees.
-        await m.Copier("v2.FACTURE", "SELECT * FROM dbo.FACTURE WHERE FACTU_DATE_CREATION >= '20260311' AND FACTU_DATE_CREATION < '20260320'");
-        await m.Copier("v2.ARTICLE_UTILISE", "SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE IN (SELECT FACTU_NUMERO_FACTURE FROM dbo.FACTURE WHERE FACTU_DATE_CREATION >= '20260311' AND FACTU_DATE_CREATION < '20260320')");
-        await m.Copier("v2.ENCAISSEMENT", $"SELECT * FROM dbo.ENCAISSEMENT WHERE {Du19("ENCMT_DATE_COMPTABILISATION")} OR (ENCMT_DATE_ENCAISSEMENT >= '20260319' AND ENCMT_DATE_ENCAISSEMENT < '20260320')");
+        await m.Copier("v2.FACTURE", "SELECT * FROM dbo.FACTURE WHERE FACTU_DATE_CREATION >= '" + J(passage.AddDays(-8)) + "' AND FACTU_DATE_CREATION < '" + Surlendemain + "'");
+        await m.Copier("v2.ARTICLE_UTILISE", "SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE IN (SELECT FACTU_NUMERO_FACTURE FROM dbo.FACTURE WHERE FACTU_DATE_CREATION >= '" + J(passage.AddDays(-8)) + "' AND FACTU_DATE_CREATION < '" + Surlendemain + "')");
+        await m.Copier("v2.ENCAISSEMENT", $"SELECT * FROM dbo.ENCAISSEMENT WHERE {Du19("ENCMT_DATE_COMPTABILISATION")} OR (ENCMT_DATE_ENCAISSEMENT >= '{Lendemain}' AND ENCMT_DATE_ENCAISSEMENT < '{Surlendemain}')");
         await m.Copier("v2.VENTILATION", $"SELECT * FROM dbo.VENTILATION WHERE VENTI_ID_ENCMT IN (SELECT ENCMT_ID_ENCMT FROM dbo.ENCAISSEMENT WHERE {Du19("ENCMT_DATE_COMPTABILISATION")})");
         await m.Sql(m.Base, "IF OBJECT_ID('rec.Client') IS NOT NULL ALTER TABLE rec.Client NOCHECK CONSTRAINT ALL");
         await m.Copier("rec.Client", $"""
@@ -313,7 +327,7 @@ internal static class BancDeNuit
             UPDATE v2.ENCAISSEMENT SET ENCMT_DATE_COMPTABILISATION = NULL WHERE ENCMT_DATE_COMPTABILISATION >= '{Lendemain}';
             UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = 149;
             """);
-        var nuit = new DateTime(2026, 3, 19, 1, 0, 0);
+        var nuit = passage.AddHours(1);
 
         // --- Eteint par defaut ; allume, rien avant l'heure.
         var eteint = m.Socle();
@@ -334,24 +348,25 @@ internal static class BancDeNuit
         await m.Sql(m.Base, "DROP TRIGGER v2.CoupureDuBanc");
         // Reprise au matin, greffe ouvert.
         await m.Sql(m.Base, "UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = 149 WHERE AFFRE_ID_AFFRE = (SELECT MIN(AFFRE_ID_AFFRE) FROM v2.AFFAIRE)");
-        await m.Passer(traitement, socle, new DateTime(2026, 3, 19, 9, 30, 0));
+        await m.Passer(traitement, socle, passage.AddMinutes(570));
         var reprise = await m.Passage(traitement.Nom);
         exiger(reprise is { Fini: true, Essais: 2, Erreurs: 0 }, $"reprise au matin : le passage se finit au 2e essai, sans erreur ({reprise.Bilan})");
         exiger(await m.Compte("SELECT COUNT(*) FROM v2.AFFAIRE WHERE AFFRE_ID_UTLST_EN_COURS IS NOT NULL") == 1, "les affaires ouvertes sont libérées la nuit ; celle qu'un agent ouvre au matin ne l'est pas par le rattrapage");
 
         // --- La comparaison : factures et encaissements passes, pieces ligne a ligne.
         var factures = (await LireSur(rig, $"SELECT FACTU_NUMERO_FACTURE FROM dbo.FACTURE WHERE {Du19("FACTU_DATE_COMPTABILISATION")} AND FACTU_DATE_CREATION >= '{Jour}' AND FACTU_DATE_CREATION < '{Lendemain}'")).Select(Cle).ToList();
-        var (nf, df) = Ecarts(factures, (await m.Lire(m.Base, "SELECT FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE CONVERT(date, FACTU_DATE_COMPTABILISATION) = '2026-03-19'")).Select(Cle));
-        exiger(factures.Count >= 266 && nf == 0, $"les {factures.Count} factures du 18/03/2026 passées par RIG v2 le sont par la V3, aucune autre (celles du 19 attendent){df}");
+        var (nf, df) = Ecarts(factures, (await m.Lire(m.Base, "SELECT FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE CONVERT(date, FACTU_DATE_COMPTABILISATION) = '" + Lendemain + "'")).Select(Cle));
+        exiger(factures.Count >= (fige ? 266 : 1) && nf == 0, $"les {factures.Count} factures du {passage.AddDays(-1):dd/MM/yyyy} passées par RIG v2 le sont par la V3, aucune autre (celles du lendemain attendent){df}");
         var encaissements = (await LireSur(rig, $"SELECT ENCMT_ID_ENCMT, ENCMT_REMIS FROM dbo.ENCAISSEMENT WHERE {Du19("ENCMT_DATE_COMPTABILISATION")}")).Select(Cle).ToList();
-        var (ne, de) = Ecarts(encaissements, (await m.Lire(m.Base, "SELECT ENCMT_ID_ENCMT, ENCMT_REMIS FROM v2.ENCAISSEMENT WHERE CONVERT(date, ENCMT_DATE_COMPTABILISATION) = '2026-03-19'")).Select(Cle));
-        exiger(encaissements.Count >= 90 && ne == 0, $"les {encaissements.Count} encaissements passés par RIG v2 le sont par la V3, aucun autre{de}");
+        var (ne, de) = Ecarts(encaissements, (await m.Lire(m.Base, "SELECT ENCMT_ID_ENCMT, ENCMT_REMIS FROM v2.ENCAISSEMENT WHERE CONVERT(date, ENCMT_DATE_COMPTABILISATION) = '" + Lendemain + "'")).Select(Cle));
+        exiger(encaissements.Count >= (fige ? 90 : 1) && ne == 0, $"les {encaissements.Count} encaissements passés par RIG v2 le sont par la V3, aucun autre{de}");
         // RIG v2 a passe ce jour-la par l'ecran (Comptabilisation.cs) : son libelle de facture perd un blanc, et sa piece porte la date de la remise ; le programme de nuit date de la nuit.
         const string Texte = "REPLACE(CLECR_LIBELLE, 'Transfert auto. factures', 'Transfert auto.factures'), CASE WHEN LTRIM(CLECR_REFERENCE) LIKE 'Emoluments factur%' THEN 'Emoluments' ELSE CLECR_REFERENCE END";
         var v2 = (await LireSur(rig, string.Format(CultureInfo.InvariantCulture, LignesEcrites, Texte, "dbo.", Du19("CLECR_DATE_CREATION") + " AND CLECR_LIBELLE LIKE 'Transfert auto%'"))).Select(Cle).ToList();
         var v3 = (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, LignesEcrites, Texte, "v2.", "1 = 1"))).Select(Cle).ToList();
         var (nl, dl) = Ecarts(v2, v3);
-        exiger(v2.Count == 56 && nl == 0, $"{v2.Count} lignes de comptabilité de RIG v2, {v3.Count} de la V3 : journal, exercice, compte, débit, crédit, libellé, référence, {nl} écart{dl}");
+        exiger((fige ? v2.Count == 56 : v2.Count > 0) && nl == 0, $"{v2.Count} lignes de comptabilité de RIG v2, {v3.Count} de la V3 : journal, exercice, compte, débit, crédit, libellé, référence, {nl} écart{dl}");
+        if (!fige) return;   // la suite (nuits manquees, mode, modele, supervision) ne depend pas du jour : le 19/03/2026 la joue
         var piecesV3 = await m.Compte("SELECT COUNT(DISTINCT CONCAT(CLECR_CODE_JOURNAL, '/', CLECR_NUMERO_PIECE)) FROM v2.COMPTA_LIGNE_ECRITURE");
         exiger(piecesV3 == 10 && await m.Compte("SELECT COUNT(*) FROM (SELECT CLECR_CODE_JOURNAL AS J, CLECR_NUMERO_PIECE AS P FROM v2.COMPTA_LIGNE_ECRITURE GROUP BY CLECR_CODE_JOURNAL, CLECR_NUMERO_PIECE HAVING SUM(CLECR_DEBIT) <> SUM(CLECR_CREDIT)) AS x") == 0,
             $"dix pièces, comme RIG v2 (les factures, neuf remises), toutes équilibrées, malgré la coupure ({piecesV3})");

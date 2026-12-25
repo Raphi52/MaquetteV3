@@ -1,0 +1,4 @@
+# « Surveillances reçues » (PROC_INS_S) : les lots a traiter (A) et traites (T), comme la liste de RIG v2 s'ouvre (frmLots.vb) ; 90000003 (valide) et 90000004 (emis) n'y sont pas,
+# ils se trouvent par la recherche (PROC_INS_S.recherches). Ordre : la date d'arrivee, l'organisme, le numero.
+90000001 · ORGANISME DU BANC | 02/06/2025 · 4 à traiter · 0 acceptée · 0 rejetée | Lots de surveillances | AFaire | []
+90000002 · ORGANISME DU BANC | 03/06/2025 · 0 à traiter · 1 acceptée · 0 rejetée | Lots de surveillances | EnCours | []

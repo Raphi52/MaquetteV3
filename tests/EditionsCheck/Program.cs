@@ -26,7 +26,7 @@ using UglyToad.PdfPig;
 internal static partial class Programme
 {
     private static readonly List<string> Echecs = [];
-    private static int _controles;
+    private static int _controles, _sectionsJouees;
 
     /// <summary>Les deux connexions que toutes les sections partagent (base V3, RIG_DEV).</summary>
     private static SqlConnection[] Connexions = [];
@@ -96,6 +96,7 @@ internal static partial class Programme
         await Section("courrier LRAR", () => CourrierLrarAsync(v3, v2));
         if (Environment.GetCommandLineArgs().Contains("--lrar") || SeulementImprimeLrar) return Echecs.Count == 0 ? 0 : 1;
 
+        await Section("fusion Word", () => { ZonesRepetees(); return Task.CompletedTask; });
         await Section("copie conforme", () => { CopieConforme(); return Task.CompletedTask; });
         await Section("avis d'admission", () => AvisAdmissionAsync(v3, v2, sortie));
         await Section("bordereau LRAR", () => BordereauLrarAsync(v3, v2, dev.Greffe, sortie));
@@ -116,6 +117,7 @@ internal static partial class Programme
         await Section("liste des contestations de creances", () => CreancesContesteesAsync(v3, v2, sortie));
         await Section("liste des depots PC", () => ListeDepotsPcAsync(v2, sortie));
         await Section("circuit du document", () => ProductionAsync(dev, v2, sortie));
+        if (_sectionsJouees == 0) Exiger(false, "« --section » ne nomme aucune section du banc");
         return Bilan();
     }
 
@@ -123,9 +125,12 @@ internal static partial class Programme
     /// Une section qui lève (une donnée de la copie de dev absente : « LRAR 4435276 : extraction impossible ») est un ÉCHEC nommé, et les
     /// suivantes se jouent. Avant (lot 26 du plan-78e3a1ea, 21/12/2026), l'exception arrêtait le banc dès la première section (code
     /// -532462766, aucune ligne ECHEC) et cachait les autres. Le banc reste rouge : rien n'est desserré.
+    /// « --section=factures,Kbis » : ces seules sections. Le passage entier dépasse deux heures ; par sections, chacune laisse sa trace et son code.
     /// </summary>
     private static async Task Section(string nom, Func<Task> section)
     {
+        if (Argument("--section=")?.Split('=', 2)[1].Split(',') is { } choisies && !choisies.Contains(nom, StringComparer.OrdinalIgnoreCase)) return;
+        _sectionsJouees++;
         try
         {
             // Une connexion que le serveur a coupée pendant la section d'avant se rouvre : sa coupure reste un ÉCHEC, les suivantes se jouent

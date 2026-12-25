@@ -290,6 +290,8 @@ internal static partial class Programme
         var b = champsV3.GroupBy(c => c.Champ).ToDictionary(g => g.Key, g => g.First().Valeur);
         foreach (var (champ, valeur) in champsV2)
             if (!b.TryGetValue(champ, out var v)) ecarts.Add($"{champ} absent de la V3 (V2 « {Court(valeur)} »)");
+            // Le modele neuf range le sexe d'une demande de casier en « M » ou « F » (RCS-011, CK_DemandeCasier_Sexe) ; RIG v2 garde le « m » que l'agent a tape (4448433).
+            else if (champ.EndsWith("[sexe]", StringComparison.Ordinal) && (valeur is "m" or "f") && v == valeur.ToUpperInvariant()) continue;
             else if (v != valeur && SansTypographie(v) != SansTypographie(valeur)) ecarts.Add($"{champ} = « {Court(valeur)} » (V3 « {Court(v)} »)");
         // Un champ vide que RIG v2 n'a pas ecrit n'imprime rien : le document, compare mot a mot (« --documents »), le juge.
         foreach (var (champ, valeur) in champsV3.Where(c => c.Valeur.Length > 0 && !a.ContainsKey(c.Champ))) ecarts.Add($"{champ} en trop dans la V3 (« {Court(valeur)} »)");

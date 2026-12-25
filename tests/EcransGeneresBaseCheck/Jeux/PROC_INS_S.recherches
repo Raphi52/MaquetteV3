@@ -1,0 +1,25 @@
+# Les criteres de RIG v2 (EdiIsChargerLot.sql). Une recherche trouve aussi un lot valide ou emis ; « État du lot » la restreint.
+critere: N° lot = 90000004 ; 90000001
+lignes:
+90000001 · ORGANISME DU BANC | 02/06/2025 · 4 à traiter · 0 acceptée · 0 rejetée | Lots de surveillances | AFaire | []
+90000004 · ORGANISME DU BANC | 05/06/2025 · 0 à traiter · 0 acceptée · 1 rejetée | Lots de surveillances | Emis | []
+---
+# Le meme SIREN dans trois lots, un seul est valide.
+critere: SIREN = 511 010 301
+critere: État du lot = Validé
+lignes:
+90000003 · ORGANISME DU BANC | 04/06/2025 · 0 à traiter · 1 acceptée · 0 rejetée | Lots de surveillances | Validee | []
+---
+critere: Date d'arrivée à partir du = 2025-06-03
+critere: Date d'arrivée jusqu'au = 2025-06-04
+lignes:
+90000002 · ORGANISME DU BANC | 03/06/2025 · 0 à traiter · 1 acceptée · 0 rejetée | Lots de surveillances | EnCours | []
+90000003 · ORGANISME DU BANC | 04/06/2025 · 0 à traiter · 1 acceptée · 0 rejetée | Lots de surveillances | Validee | []
+---
+# Une entreprise nommee dans le lot, puis un texte que rien ne porte (son jumeau).
+texte: REJETEE DU BANC
+lignes:
+90000004 · ORGANISME DU BANC | 05/06/2025 · 0 à traiter · 0 acceptée · 1 rejetée | Lots de surveillances | Emis | []
+---
+texte: AUCUN LOT DU BANC
+lignes:
