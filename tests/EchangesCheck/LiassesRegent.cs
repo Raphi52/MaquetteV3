@@ -86,8 +86,8 @@ internal static partial class BancDemat
                 }
                 bilan.Add((evt, (int)t["total"]!, motif is null, motif));
                 if (motif is null) redigees.Add((int)t["action_"]!);
-                if (motif is null || refus) continue;
-                Console.WriteLine($"  écart {evt} liasse {id} : {motif}");
+                if (motif is null || refus && Environment.GetEnvironmentVariable("RIGV3_REGENT_DETAIL") is not ("1" or "2")) continue;
+                Console.WriteLine($"  écart {evt} liasse {id} action {t["action_"]} : {motif}");
                 if (Environment.GetEnvironmentVariable("RIGV3_REGENT_DETAIL") != "1") continue;
                 // De quoi trancher un écart : l'état d'aujourd'hui des lieux et des évènements (numéros et codes seuls, aucune donnée personnelle).
                 foreach (var l in await Lignes(cn, $"SELECT Id i, TypeAdresse t, Etat e, IdActionOuverture d, IdActionFermeture f, EstSupprime s, Categorie c, IdAdresse a FROM rcs.Etablissement WHERE IdDossier = {t["dossier"]}"))
@@ -256,7 +256,8 @@ internal static partial class BancDemat
             -- Un lieu corrigé sur place n'a pas gardé son état d'avant : rien à remonter.
             IF NOT EXISTS (SELECT 1 FROM rcs.Etablissement e LEFT JOIN rcs.Action a ON a.Id = e.IdActionOuverture WHERE e.IdDossier = @d AND (a.Id IS NULL OR a.Id = @a OR ISNULL(a.IdInscriptionRegistre, 2147483647) <= @rang)) RETURN;
             DECLARE @neufs TABLE (Id int PRIMARY KEY);
-            INSERT INTO @neufs SELECT e.Id FROM rcs.Etablissement e JOIN rcs.Action a ON a.Id = e.IdActionOuverture WHERE e.IdDossier = @d AND a.Id <> @a AND ISNULL(a.IdInscriptionRegistre, 2147483647) > @rang;
+            -- Une action sans inscription (une migration, une correction) se range par son numéro.
+            INSERT INTO @neufs SELECT e.Id FROM rcs.Etablissement e JOIN rcs.Action a ON a.Id = e.IdActionOuverture WHERE e.IdDossier = @d AND a.Id <> @a AND ISNULL(a.IdInscriptionRegistre, CASE WHEN a.Id < @a THEN 0 ELSE 2147483647 END) > @rang;
             DELETE FROM rcs.Entourage WHERE IdEtablissement IN (SELECT Id FROM @neufs);
             DELETE FROM rcs.OrigineFonds WHERE IdEtablissement IN (SELECT Id FROM @neufs);
             DELETE FROM rcs.NomDomaine WHERE IdEtablissement IN (SELECT Id FROM @neufs);
@@ -349,7 +350,7 @@ internal static partial class BancDemat
             SELECT ETBLS_ID_ETBLS Id, ETBLS_ID_DSRCS IdDossier, ISNULL(ETBLS_NUM_ORDRE, 0) Ordre, RTRIM(ETBLS_TYPE_ADRESSE) TypeAdresse, ETBLS_ID_ADRBS IdAdresse, ETBLS_ID_ACTRC IdActionOuverture, ETBLS_ID_ACTRC_FIN IdActionFermeture,
                 ISNULL(ETBLS_SUPPRIME, 0) EstSupprime, NULLIF(RTRIM(ETBLS_ETAT_ETBLS_CFE), '') Etat, NULLIF(RTRIM(ETBLS_CATEGORIE_ETBLS_CFE), '') Categorie, NULLIF(RTRIM(ETBLS_DESTINATION_ETBLS_CFE), '') Destination,
                 ETBLS_DESTINATION_AUTRE AutreDestination, NULLIF(RTRIM(ETBLS_ORIGINE_FONDS), '') OrigineFonds, NULLIF(RTRIM(ETBLS_STATUT_LOCAL), '') StatutLocal, ETBLS_ENSEIGNE Enseigne, ETBLS_NOM_COMMERCIAL NomCommercial,
-                ETBLS_NIC Nic, NULLIF(RTRIM(ETBLS_CODE_GREFFE), '') CodeGreffe, ETBLS_AMBULANT EstAmbulant, ETBLS_DEJA_CONNU_TRANSFERT EstDejaConnu, ETBLS_PRESENCE_SALARIE_OUI AvecSalarie, ETBLS_PRESENCE_SALARIE_NON SansSalarie,
+                ETBLS_NIC Nic, NULLIF(RTRIM(ETBLS_CODE_GREFFE), '') CodeGreffe, ETBLS_AMBULANT EstAmbulant, ISNULL(ETBLS_COMMERCIAL, 0) EstCommercial, ETBLS_DEJA_CONNU_TRANSFERT EstDejaConnu, ETBLS_PRESENCE_SALARIE_OUI AvecSalarie, ETBLS_PRESENCE_SALARIE_NON SansSalarie,
                 ETBLS_NB_SALARIES NombreSalaries, ETBLS_NB_SALARIES_ENTREPRISE NombreSalariesEntreprise, ETBLS_DATE_CES_EMPLOI_SALARIE DateFinEmploi, ETBLS_LIEU_ETRANGER LieuEtranger, ETBLS_NUM_ETRANGER NumeroEtranger
             FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers})
             """);
