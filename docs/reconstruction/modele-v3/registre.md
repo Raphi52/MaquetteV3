@@ -392,6 +392,18 @@ Lot 28 du plan-ed72ac5b, 25/12/2026. Migration `RCS-013`, import `Serveur/Import
 L'état ne disait plus « Renouvelle l'inscription n° … ». **Refaire un import effaçait les liens d'une table vers elle-même** : chaque domaine refait vidait ceux que le précédent venait de poser, après
 son contrôle, donc sans un écart au rapport. Corrigé dans `MoteurImport.Ordonner`, tenu par `ImportCheck` (partie I). Un premier import, sans `--refaire`, n'a jamais été touché.
 
+### Trois défauts des bases complétées après coup
+
+Une base de développement reçoit des lignes de RIG v2 après son premier import. L'ordre d'arrivée changeait alors le résultat. Un import neuf n'a jamais été touché.
+
+| Ce qui arrivait après | Avant | Maintenant |
+|---|---|---|
+| La fiche d'une société déjà connue comme dirigeante | Import refusé : deux personnes pour un SIREN. Les données ajoutées par le lot 27 du plan-9ec7f16d auraient bloqué tous les postes au démarrage suivant (corrigé sur `main` le jour même) | La personne en place devient celle de la fiche, sous le même numéro ; d'un autre nom, elle lui rend le SIREN |
+| La formalité d'une mention ou d'une radiation | Deux lignes pour une | La ligne en place prend sa formalité (18 fois sur le dossier 1977B00240) |
+| Le capital d'une société | Ignoré, sans un mot : le Kbis n'avait plus sa ligne « Capital social » | La ligne en place est complétée ; une valeur posée par un agent reste |
+
+`LignesEnPlace.AdopterAsync`, `LignesEnPlace.EnAttenteAsync` et `SocietesArrivees` ; `ImportCheck`, parties S et T, rouge sans chacun d'eux.
+
 ### Des demandes réelles rejouées contre RIG v2
 
 `RigV3.Repetition rejouer-inscriptions`, tirage au sort depuis 2025, comparaison ligne à ligne de tout ce que RIG v2 avait écrit.
@@ -402,7 +414,15 @@ son contrôle, donc sans un écart au rapport. Corrigé dans `MoteurImport.Ordon
 | Renouvellements | 21 | 1 : le greffe du débiteur, choisi par l'agent de RIG v2 et que l'écran de la V3 ne demande pas (déjà vrai avant ce lot) |
 | Corrections | 27 | aucun ; 2 hors sûretés : une édition cochée par l'agent, les prénoms du créancier dans l'adresse d'un courrier (déjà vrais avant ce lot) |
 
-@@LOTS@@
+Les lots d'inscriptions reçus des partenaires (`INS_M`), mêmes règles, `RigV3.Repetition rejouer-lots`, sur un jeu neuf :
+
+| | Rejoués | Identiques |
+|---|---:|---:|
+| Inscriptions | 125 | 125 |
+| Validations | 45 | 45 |
+| Facturations | 6 | 6 |
+
+2 lots n'ont pas été comparés : un agent les a repris dans RIG v2 depuis. L'entreprise que l'agent avait choisie est dans la liste proposée 122 fois sur 122.
 
 Les articles des factures ont été saisis d'après RIG v2 : la copie de développement n'a pas les paramètres communs qui les calculent (`commun.RIG_PARAMETRE`, REC-016). Leur calcul n'est donc pas prouvé
 ici ; `EcransGeneresBaseCheck` le couvre.

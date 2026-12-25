@@ -146,6 +146,8 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | GET /ecrans-generes/{greffe}/PROC_ORDOSIGN/lignes | * | `lignes[].saisies.Date de décision` | 64 | chaque ordonnance à signer propose sa date de décision, comme RIG v2 (a16e5739, lot 36 du plan-9ec7f16d) ; le reste de la ligne est le même | lot 27 |
 | GET /ecrans-generes/{greffe}/PROC_MJUD/fiches/{id} | * | `sections[].champs[]` | 12 | « Greffe d'immatriculation » : un champ de plus, vide, dans la saisie d'une partie, comme RIG v2 (968fbcd5, lot 34 du plan-9ec7f16d) ; le reste de la fiche est le même | lot 27 |
 | GET /ecrans-generes/{greffe}/PROC_XAFF/fiches/{id} | * | `sections[].champs[]` | 12 | « Greffe d'immatriculation » : un champ de plus, vide, dans la saisie d'une partie, comme RIG v2 (968fbcd5, lot 34 du plan-9ec7f16d) ; le reste de la fiche est le même | lot 27 |
+| GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.evenements[].cle` | 11 | une mention sur une inscription est maintenant une formalité de la sûreté (rcs.FormaliteSurete), sous son numéro neuf ; c'est une clé interne, jamais montrée : mêmes événements, mêmes dates, même ordre | lot 28 |
+| GET /socle/supervision/etat | * | `planifies` | 1 | la supervision dit les traitements de nuit et leur heure (2c666c06, lot 7 du plan-30d57fd7) ; le reste de la réponse est le même | lot 28 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

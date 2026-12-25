@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - FORMALITÉS (_RechercherFormalites) : INSCRIPTION_RCS du dossier, par date décroissante ; la liasse du passage CFE (sauf EDI_MOF, EDI_ROF et
 ///     les demandes ROFSURV, MOFSURV, FDDA 15259), son feuillet 1, sa pièce non diffusable, ses annexes, l'annonce du BODACC quand elle a une
 ///     adresse, les éditions VB6 d'un modèle R_CODEMODELE_VDAS.
-///   - INSCRIPTIONS (FolderInscriptions.FindInscriptions, .FindDocuments) : celles dont l'entreprise du dossier est débitrice (DEBITEUR_END),
+///   - INSCRIPTIONS (FolderInscriptions.FindInscriptions, .FindDocuments) : celles dont la personne du dossier est débitrice (rcs.PartieSurete),
 ///     par date décroissante ; la formalité d'endettement de l'inscription, de chaque mention en marge et de la radiation, et leurs annexes.
 ///   - PIÈCES JOINTES (_RechercherPJ) : ACTION_RCS_GED_ANNEXES sans type, la plus récemment ajoutée d'abord.
 ///   - ÉDITIONS (_GetIEditionsVGED, _Algo2RechercheIEditionVGED, _AutresEditions) : DEMANDE_EDITION et LIGNE_EDITION des demandes du dossier (hors
@@ -40,9 +40,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///
 /// INDEX : les clés primaires exceptées, sont cherchées ou jointes rcs.Dossier.NumeroGestion (comme LectureDossier), rcs.Action.IdDossier
 /// et, dans v2 : ACTE_DEPOSE.ACTDP_ID_DPTRC, ACTION_RCS_GED_ANNEXES.ACRGA_ID_ACTRC, PASSAGE_CFE_GED_ANNEXES.PSSDT_ID_PSSCF, DEMANDE.DMND_ID_ACTRC,
-/// .DMND_ID_DSRCS et .DMND_ID_INSCR, DEMANDE_EDITION.DMNED_ID_DMND, LIGNE_EDITION.LGEDT_ID_DMND, DEBITEUR_END.DBEND_ID_RPRTR,
-/// FORMALITE_ENDETTEMENT.FMEDT_ID_INSCR, .FMEDT_ID_MNMRG et .FMEDT_ID_RDTTL, MENTION_MARGINALE.MNMRG_ID_INSCR, RADIATION_TOTALE.RDTTL_ID_INSCR,
-/// INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR, FORMALITE_ENDETTEMENT_GED_ANNEXES.FMEGA_ID_FMEDT.
+/// .DMND_ID_DSRCS et .DMND_ID_INSCR, DEMANDE_EDITION.DMNED_ID_DMND, LIGNE_EDITION.LGEDT_ID_DMND, INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR,
+/// FORMALITE_ENDETTEMENT_GED_ANNEXES.FMEGA_ID_FMEDT ; rcs.PartieSurete (IdIdentite, Qualite) et rcs.FormaliteSurete.IdSurete.
 /// </summary>
 public static class LecturePiecesDossier
 {
