@@ -427,6 +427,9 @@ public sealed record LigneEcran(string Nom, string Precisions, string Groupe, st
     /// d'exemple.</summary>
     public IReadOnlyDictionary<string, string> Saisies { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>Les valeurs qu'une saisie de la ligne offre sur cette ligne (LigneLue.Choix) ; vide : celles du descripteur.</summary>
+    public IReadOnlyDictionary<string, string[]> Choix { get; init; } = new Dictionary<string, string[]>();
+
     /// <summary>Ce que la ligne donne aux filtres de l'ecran, par colonne (LigneLue.Filtres, lot 5 du plan-2e5c5f29) ; vide pour une ligne
     /// d'exemple.</summary>
     public IReadOnlyDictionary<string, string> Filtres { get; init; } = new Dictionary<string, string>();

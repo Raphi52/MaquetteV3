@@ -30,6 +30,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   3. une divergence DEMATERIALISEE ne se termine pas ici : RIG v2 ne le permet pas (_AllowTerminer) -- elle se clot par sa reponse au
 ///      portail. RIG v2 la reconnait a son message recu (Divergence.IsDemat, Divergence.cs:198-201), la V3 a son origine « Signalement » :
 ///      seule la reception du message l'ecrit, dans la meme transaction (BeDivergenceEdiEntrant.cs:741 et 1056 ; 288 pour 288 dans RIG_DEV).
+/// Les signalements RECUS DU PORTAIL s'acceptent, se refusent, se rattachent a un beneficiaire et se remettent en vigueur : DecisionsSignalementV2.cs (lot 32 du plan-9ec7f16d, 25/12/2026).
 /// Traces : famille « dossier », « a modifie », le statut avant et apres ; la demande, famille « demande ».
 /// </summary>
 internal sealed class EcrivainDivergencesBen : IEcrivainEcran
@@ -51,6 +52,7 @@ internal sealed class EcrivainDivergencesBen : IEcrivainEcran
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
+        if (DecisionsSignalementV2.Gestes.Contains(geste.Demande.Nom)) return await DecisionsSignalementV2.JouerAsync(geste, ct);
         if (geste.Demande.Nom != Terminer) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {geste.Demande.Nom}.");
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
         if (ids.Length == 0) return IssueGeste.Refuser("Aucune divergence n'est selectionnée.");

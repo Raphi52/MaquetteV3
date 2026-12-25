@@ -56,6 +56,7 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
     private readonly string[] divergences = (configuration[DivergencesBeneficiaires.CleGreffes] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     private bool RecoitDivergences(string code) => EstActif(code) && (divergences.Contains("*") || divergences.Contains(code));
     private bool RecoitFormalites(string code) => EstActif(code) && (formalites.Contains("*") || formalites.Contains(code));
+    private readonly DeclarationsDibe? declarations = DeclarationsDibe.Ouvrir(configuration);
     private readonly string? dossierReception = Dossier(configuration, CleDossierReception);
     private readonly string? dossierPieces = Dossier(configuration, CleDossierPieces);
 
@@ -123,7 +124,7 @@ public sealed class DematReception(CatalogueGreffes catalogue, BaseRig commune, 
                 if (RecoitNotifications(greffe)) erreurs.AddRange(await NotificationsGreffes.IntegrerAsync(cn, baseGreffe, greffe, dossierPieces!, numeros, ct));
                 if (RecoitActes(greffe)) erreurs.AddRange(await DematActes.IntegrerAsync(cn, baseGreffe, greffe, dossierPieces!, numeros, ct));
                 if (RecoitMandataires(greffe)) erreurs.AddRange(await DematMandataires.IntegrerAsync(cn, baseGreffe, greffe, numeros, ct));
-                if (RecoitDivergences(greffe)) erreurs.AddRange(await DivergencesBeneficiaires.IntegrerAsync(cn, baseGreffe, greffe, numeros, ct));
+                if (RecoitDivergences(greffe)) erreurs.AddRange(await DivergencesBeneficiaires.IntegrerAsync(cn, baseGreffe, greffe, numeros, ct, declarations: declarations));
                 var controles = await DematControlePieces.IntegrerAsync(cn, baseGreffe, greffe, () => DateTime.Now, ct);
                 log.LogInformation("Dépôts dématérialisés, greffe {Greffe} : {Dca} comptes annuels et {Controles} contrôles de pièces intégrés",
                     greffe, dca.Traites, controles.Traites);

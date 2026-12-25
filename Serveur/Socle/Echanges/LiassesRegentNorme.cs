@@ -14,14 +14,23 @@ internal static class NormeRegent
     private static readonly string[] Creation = ["ICE", "NDE", "ORE", "PEE", "LGE", "ACE", "CAE", "SAE", "IDE"];
     private static readonly string[] MentionEtablissement = ["CPU", "ICE", "IAE", "ORE", "PEE", "DEE", "LGE", "ACE", "CAE", "SAE"];
 
+    // Un transfert d'établissement (56) ferme l'ancien ; une ouverture (54), non.
+    private static readonly string[] Transfert = ["ICE", "NDE", "IAE", "ORE", "PEE", "DEE", "LGE", "ACE", "CAE", "SAE", "IDE"];
+
     private static (string[] Modules, string[] Obligatoires) M(string[] modules, string[] autres, string[] obligatoires) => ([.. modules, .. autres], obligatoires);
 
     private static readonly Dictionary<string, (string[] Modules, string[] Obligatoires)> Evenements = new()
     {
+        ["11M"] = M(["ICM", "FJM", "IPU", "SIU", "CPU", "ICE", "IAE", "DEE"], [], ["ICM", "FJM", "IPU", "SIU", "ICE", "IAE", "DEE"]),
+        ["12M"] = M(["ICM", "FJM", "IPU", "SIU", "CPU"], [], ["ICM", "FJM", "IPU", "SIU", "CPU"]),
+        ["16P"] = M(["ICP", "IPU"], [], ["ICP", "IPU"]),
         ["21P"] = M(["ICP", "IPU", "SIU", "CPU", "ISU", "ICE"], [], ["ICP", "IPU", "ICE"]),
+        ["27P"] = M(["ICP", "GCS", "IPU", "SIU", "CPU", "ICE", "ACE", "CAE"], [], ["ICP", "GCS", "IPU", "SIU", "CPU", "ICE", "ACE"]),
         ["29P"] = M(["ICP", "IPU", "SIU"], MentionEtablissement, ["ICP", "IPU"]),
         ["40P"] = M(["ICP", "IPU", "CPU", "GFE"], [], ["ICP", "IPU"]),
         ["41P"] = M(["ICP", "CAP", "IPU", "CPU", "GFE"], [], ["ICP", "IPU"]),
+        ["54P"] = M(["ICP", "IPU", "SIU", "CPU"], Creation, ["IPU", "ICE", "ORE", "ACE", "SAE"]),
+        ["56P"] = M(["ICP", "IPU", "SIU", "CPU"], Transfert, ["ICP", "IPU", "ICE", "IAE", "DEE", "ACE", "SAE"]),
         ["80P"] = M(["ICP", "IPU", "SIU", "IAE", "DEE"], [], ["ICP", "IPU", "IAE", "DEE"]),
         ["94P"] = M(["ICP", "IPU", "SIU", "ICE"], [], ["ICP", "IPU", "ICE"]),
         ["96P"] = M(["ICP", "IPU", "SIU"], [], ["ICP", "IPU", "SIU"]),
@@ -29,6 +38,8 @@ internal static class NormeRegent
         ["40M"] = M(["ICM", "FJM", "IPU", "SIU", "CPU", "GFE"], [], ["ICM", "FJM", "IPU", "SIU"]),
         ["51M"] = M(["ICM", "FJM", "IPU", "SIU", "CPU"], Creation, ["ICM", "FJM", "IPU", "SIU", "ICE", "ORE", "ACE", "SAE"]),
         ["52M"] = M(["ICM", "FJM", "IPU", "SIU", "CPU"], Creation, ["ICM", "FJM", "IPU", "SIU", "ICE", "ORE", "ACE", "SAE"]),
+        ["54M"] = M(["ICM", "FJM", "IPU", "SIU", "CPU"], Creation, ["ICM", "FJM", "IPU", "ICE", "ORE", "ACE", "SAE"]),
+        ["56M"] = M(["ICM", "FJM", "IPU", "SIU", "CPU"], Transfert, ["ICM", "FJM", "IPU", "ICE", "IAE", "DEE", "ACE", "SAE"]),
         ["60M"] = M(["ICM", "FJM", "IPU", "SIU", "ICE", "IAE"], [], ["ICM", "FJM", "IPU", "ICE"]),
         ["61M"] = M(["ICM", "FJM", "IPU", "SIU", "CPU", "ICE", "ORE", "PEE", "LGE", "ACE", "CAE", "SAE"], [], ["ICM", "FJM", "IPU", "ICE", "ORE", "ACE"]),
         ["80M"] = M(["ICM", "FJM", "IPU", "SIU", "IAE", "DEE"], [], ["ICM", "FJM", "IPU", "IAE", "DEE"]),
