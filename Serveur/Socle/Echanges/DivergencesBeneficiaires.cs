@@ -20,14 +20,15 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// DBEN qualifiée et l'action du dossier, puis écrit la divergence, son point contesté, ce que le contrôle automatique en dit et ses pièces, dont la synthèse.
 /// Une absence de bénéficiaire déjà signalée sur un dossier sans déclaration est acceptée d'office, comme dans RIG v2.
 ///
-/// Lire le portail et lui répondre : DivergencesPortail.cs. RESTE, nommé : les deux contrôles qui interrogent la déclaration DIBE chez
-/// Infogreffe (codes 7 et 9) ; la version 1 du portail, que RIG v2 envoyait au greffe par courriel. Éteint par défaut : <see cref="CleGreffes"/>.
+/// Lire le portail et lui répondre : DivergencesPortail.cs. Décider d'un signalement (accepter, refuser) : EcransGeneres/DecisionsSignalementV2.cs. La déclaration DIBE d'Infogreffe
+/// (codes 7 et 9 du rapport) : DeclarationsDibe.cs. RESTE, nommé : la version 1 du portail, que RIG v2 envoyait au greffe par courriel. Éteint par défaut : <see cref="CleGreffes"/>.
 /// </summary>
 public static class DivergencesBeneficiaires
 {
     public const string Code = "BE_DIVERGENCE", CleGreffes = "Echanges:DivergencesBeneficiaires:Greffes";
     internal const string DejaRecu = "Signalement déjà reçu.", Message = "divergence_be.json", Complet = "divergence_be_json_complet.json", Technique = "XML-TECHNIQUE", Justificatif = "PJ";
-    private const string Absence = "BE_DIV_ABS", BaseGed = "BE_DIVERGENCE";
+    internal const string Absence = "BE_DIV_ABS";
+    private const string BaseGed = "BE_DIVERGENCE";
 
     public static IEnumerable<string> Attente(string dossier, string greffe)
         => Directory.Exists(Path.Combine(dossier, Code)) ? Directory.EnumerateFiles(Path.Combine(dossier, Code), $"BEDIV_{greffe}_*.zip").Order(StringComparer.OrdinalIgnoreCase) : [];
@@ -113,7 +114,8 @@ public static class DivergencesBeneficiaires
 
     // ------------------------------------------------------------------------------------------------ INTÉGRER
 
-    public static async Task<IReadOnlyList<string>> IntegrerAsync(SqlConnection commune, SqlConnection greffe, string codeGreffe, DistributeurNumeros numeros, CancellationToken ct, Func<DateTime>? maintenant = null)
+    public static async Task<IReadOnlyList<string>> IntegrerAsync(SqlConnection commune, SqlConnection greffe, string codeGreffe, DistributeurNumeros numeros, CancellationToken ct, Func<DateTime>? maintenant = null,
+        DeclarationsDibe? declarations = null)
     {
         var erreurs = new List<string>();
         foreach (var flux in await FluxEntrants.AIntegrerAsync(commune, Code, codeGreffe, ct))
@@ -131,7 +133,7 @@ public static class DivergencesBeneficiaires
                     cmd.Parameters.AddWithValue("@f", flux.Id);
                     recuLe = (DateTime)(await cmd.ExecuteScalarAsync(ct))!;
                 }
-                (id, reference) = await CreerAsync(g, flux, recuLe, ct);
+                (id, reference) = await CreerAsync(g, flux, recuLe, declarations, m => erreurs.Add($"Divergence d'un bénéficiaire effectif, flux {flux.Id} : {m}"), ct);
                 await tx.CommitAsync(ct);
             }
             catch (Exception e) when (e is SqlException or InvalidDataException or InvalidOperationException or JsonException)
@@ -145,10 +147,11 @@ public static class DivergencesBeneficiaires
         return erreurs;
     }
 
-    private sealed record Dossier(int Id, string TypeRcs, string NumeroGestion, string Societe, bool AvecDeclaration);
+    /// <summary><paramref name="AvecDeclaration"/> : HasDeclarationBe ; <paramref name="EstDibe"/> : IsDibe, une déclaration est déposée mais le greffe n'en a aucun bénéficiaire.</summary>
+    internal sealed record Dossier(int Id, string TypeRcs, string NumeroGestion, string Societe, bool AvecDeclaration, bool EstDibe, string Siren);
 
     /// <summary>_IntegrerRigDivergenceBeV2.</summary>
-    private static async Task<(int Id, string? Reference)> CreerAsync(GesteEnCours g, FluxEntrantAIntegrer flux, DateTime recuLe, CancellationToken ct)
+    private static async Task<(int Id, string? Reference)> CreerAsync(GesteEnCours g, FluxEntrantAIntegrer flux, DateTime recuLe, DeclarationsDibe? declarations, Action<string> dire, CancellationToken ct)
     {
         var s = Lire(flux.Flux!);
         if (s.Version != "2.0") throw new InvalidDataException(s.Version == "1.0" ? "Signalement à l'ancienne version du portail (1.0) : à traiter à la main, RIG v2 l'envoyait au greffe par courriel."
@@ -180,7 +183,7 @@ public static class DivergencesBeneficiaires
             ["IdDossier"] = d.Id, ["IdAction"] = action, ["IdDemande"] = demande.Id, ["Demandeur"] = FluxEntrants.Couper(s.Emetteur, 50), ["SirenDemandeur"] = s.SirenEmetteur, ["CourrielDemandeur"] = s.CourrielEmetteur,
             ["Description"] = s.Description, ["Statut"] = -1, ["Origine"] = "Signalement", ["Emetteur"] = "Infogreffe", ["EtatAvancement"] = "Enregistre", ["CreeLe"] = g.Maintenant, ["ModifieLe"] = g.Maintenant,
         }, ct);
-        var beneficiaire = string.IsNullOrWhiteSpace(s.Nom) || string.IsNullOrWhiteSpace(s.Prenoms) ? null : await BeneficiaireAsync(g, d, s, ct);
+        var beneficiaire = string.IsNullOrWhiteSpace(s.Nom) || string.IsNullOrWhiteSpace(s.Prenoms) ? null : await BeneficiaireAsync(g, d, s.Nom, s.Prenoms, ct);
         var signale = new ParametresV2().Fixer("Nom", s.Nom).Fixer("Prenoms", s.Prenoms).Fixer("IsTrouve", beneficiaire is null ? "0" : "1").Fixer("IsTous", s.SansBeneficiaire ? "1" : "0").ToString();
         var rattache = type == Absence ? null : beneficiaire;
         var detail = await g.InsererAsync("rcs.DivergenceDetail", "Id", new Dictionary<string, object?>
@@ -188,7 +191,12 @@ public static class DivergencesBeneficiaires
         await g.InsererAsync("v2.DIVERGENCE_DEMAT", "DIVDMT_ID_DIVDMT", new Dictionary<string, object?>
             { ["DIVDMT_ID_DIVER"] = divergence, ["DIVDMT_NUM_DIV"] = s.Id, ["DIVDMT_JSON"] = complet, ["DIVDMT_DATE_CREATION"] = g.Maintenant, ["DIVDMT_DATE_RECEP"] = recuLe }, ct);
 
-        var rapport = await RapportAsync(g, d, s, divergence, type, synonyme, beneficiaire, rattache, ct);
+        // Une déclaration DIBE injoignable ne retient pas le signalement, comme dans RIG v2, qui n'en dit rien ; la V3 le dit au journal.
+        var declare = false;
+        if (declarations is not null && d.EstDibe && beneficiaire is null && !string.IsNullOrWhiteSpace(s.Nom) && !string.IsNullOrWhiteSpace(s.Prenoms))
+            try { declare = await declarations.DeclareAsync(d.Siren, s.Nom, s.Prenoms, ct); }
+            catch (InpiInjoignable e) { dire($"signalement {s.Id} reçu sans le contrôle de la déclaration DIBE. {e.Message}"); }
+        var rapport = await RapportAsync(g, d, s, divergence, type, synonyme, beneficiaire, rattache, declare, ct);
         foreach (var (genre, code, texte) in rapport)
             await g.InsererAsync("rcs.DivergenceRapport", "Id", new Dictionary<string, object?>
                 { ["IdDivergenceDetail"] = detail, ["TypeRapport"] = genre, ["CodeRapport"] = code, ["Description"] = texte.Length >= 4096 ? texte[..4090] + "\r\n..." : texte }, ct);
@@ -196,7 +204,7 @@ public static class DivergencesBeneficiaires
         if (acceptee)
             await g.EcrireAsync("UPDATE rcs.Divergence SET EtatAvancement = 'Accepte', Statut = 2, MotifDivergence = 'DPABSBE', EtatTraitement = 'AEnvoyer' WHERE Id = @d", ct, new SqlParameter("@d", divergence));
 
-        var nom = $"{d.Societe} - Signalement n° {s.Id} ({s.Emetteur}{(string.IsNullOrWhiteSpace(s.SirenEmetteur) ? "" : " " + s.SirenEmetteur)})";
+        var nom = NomDemande(d.Societe, s.Id, s.Emetteur, s.SirenEmetteur);
         await g.EcrireAsync("""
             DECLARE @idAgent int = (SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id);
             UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = 'Signalement de divergence BE Demat', AFFRE_ID_UTLST_CREATION = @idAgent WHERE AFFRE_ID_AFFRE = @affaire;
@@ -223,18 +231,73 @@ public static class DivergencesBeneficiaires
         return (divergence, FluxEntrants.Couper(new ParametresV2(flux.Reference).Fixer("Demande", demande.Numero).Fixer("Dossier", d.NumeroGestion).Fixer("Deno", d.Societe).ToString(), FluxEntrants.LongueurReference));
     }
 
-    /// <summary>GetDossierRCSLastByNumSiren : le dossier vivant d'abord, puis le plus récent ; et si une déclaration de bénéficiaires y est (HasDeclarationBe : un bénéficiaire présent, ou un acte « BEN » déposé).</summary>
-    private static async Task<Dossier?> DossierAsync(GesteEnCours g, string siren, CancellationToken ct)
+    /// <summary>Divergence.BuildNomDemande.</summary>
+    internal static string NomDemande(string societe, string numero, string demandeur, string siren) => $"{societe} - Signalement n° {numero} ({demandeur}{(string.IsNullOrWhiteSpace(siren) ? "" : " " + siren)})";
+
+    /// <summary>Le point qu'un signalement reçu conteste, contrôlé aujourd'hui. <paramref name="Retrouve"/> : le bénéficiaire qu'il nomme, déclaré au dossier depuis ; <paramref name="Erreur"/> : ce qui empêche de l'accepter.</summary>
+    internal sealed record PointConteste(int Detail, bool Absence, int? Rattache, int? Retrouve, string? Erreur, bool AvecDeclaration);
+
+    /// <summary>
+    /// Divergence.CheckDetail rejoué au moment de la décision : le dossier a pu changer depuis la réception. L'avis d'Infogreffe (code 7) est celui de la réception : le redemander à chaque lecture ferait dépendre
+    /// l'écran d'un service extérieur. Null : la divergence n'a pas de point contesté.
+    /// </summary>
+    internal static async Task<PointConteste?> ControlerAsync(GesteEnCours g, int divergence, CancellationToken ct)
     {
-        await using var r = await g.LireAsync("""
+        int detail, dossier;
+        int? rattache;
+        string type, synonyme;
+        ParametresV2 signale;
+        string? dibe;
+        await using (var r = await g.LireAsync("""
+            SELECT TOP (1) t.Id, v.IdDossier, t.IdBeneficiaireEffectif, t.TypeDivergence, ISNULL(n.LibelleAbrege, ''), ISNULL(t.NomSignale, ''), (SELECT TOP (1) x.Description FROM rcs.DivergenceRapport x WHERE x.IdDivergenceDetail = t.Id AND x.CodeRapport = 7)
+            FROM rcs.Divergence v JOIN rcs.DivergenceDetail t ON t.IdDivergence = v.Id LEFT JOIN rcs.TypeDivergence n ON n.Code = t.TypeDivergence WHERE v.Id = @d ORDER BY t.Id
+            """, ct, new SqlParameter("@d", divergence)))
+        {
+            if (!await r.ReadAsync(ct)) return null;
+            (detail, dossier, rattache, type, synonyme, signale, dibe) = (r.GetInt32(0), r.GetInt32(1), r.IsDBNull(2) ? null : r.GetInt32(2), r.GetString(3).Trim(), r.GetString(4), new ParametresV2(r.GetString(5)), r.IsDBNull(6) ? null : r.GetString(6));
+        }
+        if (await DossierAsync(g, "d.Id = @v", dossier, ct) is not { } d) return null;
+        var s = new Signalement("", "", "", "", d.Siren, "", "", "", "", "", signale.Lire("Nom") ?? "", signale.Lire("Prenoms") ?? "", "2.0", 0, 0, 0);
+        var nomme = string.IsNullOrWhiteSpace(s.Nom) || string.IsNullOrWhiteSpace(s.Prenoms) ? null : await BeneficiaireAsync(g, d, s.Nom, s.Prenoms, ct);
+        var absence = type == Absence;
+        var retrouve = absence || rattache is not null ? null : nomme;
+        var erreur = Erreurs(d, s, type, synonyme, nomme, rattache ?? retrouve, false).Where(l => l.Genre == "Erreur").Select(l => l.Texte).FirstOrDefault();
+        return new(detail, absence, rattache, retrouve, retrouve is not null ? null : erreur ?? (absence && nomme is null ? dibe : null), d.AvecDeclaration);
+    }
+
+    /// <summary>Les bénéficiaires présents de ces dossiers, comme l'écran de décision les nomme ; deux homonymes nés le même jour se distinguent par leur numéro.</summary>
+    internal static async Task<List<(int Dossier, int Id, string Libelle)>> PresentsAsync(SqlConnection cn, SqlTransaction? tx, IReadOnlyCollection<int> dossiers, CancellationToken ct)
+    {
+        var lus = new List<(int Dossier, int Id, string Libelle)>();
+        if (dossiers.Count == 0) return lus;
+        await using (var cmd = new SqlCommand("""
+            SELECT b.IdDossier, b.Id, ISNULL(RTRIM(b.Patronyme), ''), ISNULL(RTRIM(b.Prenoms), ''), b.DateNaissance FROM rcs.BeneficiaireNomme b JOIN OPENJSON(@ids) j ON CONVERT(int, j.value) = b.IdDossier
+            WHERE b.EstSupprime = 0 ORDER BY b.IdDossier, b.Patronyme, b.Prenoms, b.Id
+            """, cn, tx))
+        {
+            cmd.Parameters.AddWithValue("@ids", JsonSerializer.Serialize(dossiers.Distinct()));
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct)) lus.Add((r.GetInt32(0), r.GetInt32(1), DecisionsSignalementV2.Nommer(r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetDateTime(4))));
+        }
+        var doubles = lus.GroupBy(b => (b.Dossier, b.Libelle)).Where(x => x.Count() > 1).Select(x => x.Key).ToHashSet();
+        return [.. lus.Select(b => doubles.Contains((b.Dossier, b.Libelle)) ? (b.Dossier, b.Id, $"{b.Libelle}, n° {N(b.Id)}") : b)];
+    }
+
+    /// <summary>GetDossierRCSLastByNumSiren : le dossier vivant d'abord, puis le plus récent ; et si une déclaration de bénéficiaires y est (HasDeclarationBe : un bénéficiaire présent, ou un acte « BEN » déposé).</summary>
+    private static Task<Dossier?> DossierAsync(GesteEnCours g, string siren, CancellationToken ct) => DossierAsync(g, "d.Siren = @v AND d.TypeRcs <> 'AC'", siren, ct);
+
+    private static async Task<Dossier?> DossierAsync(GesteEnCours g, string lequel, object valeur, CancellationToken ct)
+    {
+        const string present = "EXISTS (SELECT 1 FROM rcs.BeneficiaireEffectif b WHERE b.IdDossier = d.Id AND b.EstSupprime = 0)",
+            depose = "EXISTS (SELECT 1 FROM rcs.Action a JOIN rcs.Depot x ON x.Id = a.IdDepot JOIN rcs.ActeDepose y ON y.IdDepot = x.Id WHERE a.IdDossier = d.Id AND x.CategorieDepot NOT IN ('B', 'K') AND (x.CategorieDepot = 'N' OR y.TypeActe = 'BEN'))";
+        await using var r = await g.LireAsync($"""
             SELECT TOP (1) d.Id, d.TypeRcs, d.NumeroGestion, COALESCE(m.Denomination, CONCAT(COALESCE(NULLIF(p.NomUsage, ''), p.Patronyme), ' ', COALESCE(NULLIF(p.Prenom, ''), p.Prenoms)), ''),
-                CASE WHEN (d.TypeRcs = 'AC' OR SUBSTRING(d.TypeRcs, 2, 1) = '1') AND EXISTS (SELECT 1 FROM rcs.BeneficiaireEffectif b WHERE b.IdDossier = d.Id AND b.EstSupprime = 0)
-                       OR EXISTS (SELECT 1 FROM rcs.Action a JOIN rcs.Depot x ON x.Id = a.IdDepot JOIN rcs.ActeDepose y ON y.IdDepot = x.Id WHERE a.IdDossier = d.Id AND x.CategorieDepot NOT IN ('B', 'K') AND (x.CategorieDepot = 'N' OR y.TypeActe = 'BEN'))
-                     THEN 1 ELSE 0 END
+                CASE WHEN (d.TypeRcs = 'AC' OR SUBSTRING(d.TypeRcs, 2, 1) = '1') AND {present} OR {depose} THEN 1 ELSE 0 END,
+                CASE WHEN {depose} AND NOT ((d.TypeRcs = 'AC' OR SUBSTRING(d.TypeRcs, 2, 1) = '1') AND {present}) THEN 1 ELSE 0 END, ISNULL(d.Siren, '')
             FROM rcs.Dossier d LEFT JOIN rcs.InscritMoral m ON m.IdDossier = d.Id LEFT JOIN rcs.InscritPhysique p ON p.IdDossier = d.Id
-            WHERE d.Siren = @s AND d.TypeRcs <> 'AC' ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 1 ELSE 2 END, d.DateImmatriculation DESC
-            """, ct, new SqlParameter("@s", siren));
-        return await r.ReadAsync(ct) ? new(r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetString(3).Trim(), r.GetInt32(4) == 1) : null;
+            WHERE {lequel} ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 1 ELSE 2 END, d.DateImmatriculation DESC
+            """, ct, new SqlParameter("@v", valeur));
+        return await r.ReadAsync(ct) ? new(r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetString(3).Trim(), r.GetInt32(4) == 1, r.GetInt32(5) == 1, r.GetString(6).Trim()) : null;
     }
 
     private static async Task<(string Type, string Synonyme)> NatureAsync(GesteEnCours g, Signalement s, CancellationToken ct)
@@ -249,18 +312,22 @@ public static class DivergencesBeneficiaires
     }
 
     /// <summary>_IsSameBe : les noms comparés sans accents ni ponctuation (AmiString.NoAccentPourCompareSql), le nom signalé contre le nom de naissance ou d'usage.</summary>
-    private static async Task<int?> BeneficiaireAsync(GesteEnCours g, Dossier d, Signalement s, CancellationToken ct)
+    private static async Task<int?> BeneficiaireAsync(GesteEnCours g, Dossier d, string nomSignale, string prenomsSignales, CancellationToken ct)
     {
         if (d.TypeRcs != "AC" && (d.TypeRcs.Length < 2 || d.TypeRcs[1] != '1')) return null;
         await using var r = await g.LireAsync("SELECT Id, Patronyme, NomUsage, Prenoms FROM rcs.BeneficiaireNomme WHERE IdDossier = @d AND EstSupprime = 0 ORDER BY Id", ct, new SqlParameter("@d", d.Id));
-        var (nom, prenoms) = (Comparable(s.Nom), Comparable(s.Prenoms));
+        var (nom, prenoms) = (Comparable(nomSignale), Comparable(prenomsSignales));
         while (await r.ReadAsync(ct))
         {
-            string C(int i) => Comparable(r.IsDBNull(i) ? "" : r.GetString(i));
-            if (!string.IsNullOrWhiteSpace(prenoms) && prenoms == C(3) && !string.IsNullOrWhiteSpace(nom) && (nom == C(1) || nom == C(2))) return r.GetInt32(0);
+            string C(int i) => r.IsDBNull(i) ? "" : r.GetString(i);
+            if (MemePersonne(C(1), C(2), C(3), nom, prenoms)) return r.GetInt32(0);
         }
         return null;
     }
+
+    /// <summary>_IsSameBe : la personne déclarée (nom de naissance, nom d'usage, prénoms) est celle du signalement ; <paramref name="nom"/> et <paramref name="prenoms"/> déjà comparables.</summary>
+    internal static bool MemePersonne(string patronyme, string nomUsage, string prenomsDeclares, string nom, string prenoms)
+        => !string.IsNullOrWhiteSpace(prenoms) && prenoms == Comparable(prenomsDeclares) && !string.IsNullOrWhiteSpace(nom) && (nom == Comparable(patronyme) || nom == Comparable(nomUsage));
 
     internal static string Comparable(string texte)
     {
@@ -276,10 +343,24 @@ public static class DivergencesBeneficiaires
 
     private sealed record Autre(int Id, DateTime CreeLe, string Texte, bool Attend);
 
-    /// <summary>DetailDivergence.CheckDetail et GetMessageFromCodeLigneRapport : ce que le contrôle automatique dit du signalement. Les codes 7 et 9 (déclaration DIBE chez Infogreffe) ne sont pas joués.</summary>
-    private static async Task<List<(string Genre, int Code, string Texte)>> RapportAsync(GesteEnCours g, Dossier d, Signalement s, int divergence, string type, string synonyme, int? beneficiaire, int? rattache, CancellationToken ct)
+    /// <summary>DetailDivergence.CheckDetail et GetMessageFromCodeLigneRapport : ce que le contrôle automatique dit du signalement. <paramref name="declare"/> : la déclaration DIBE d'Infogreffe nomme ce bénéficiaire (codes 7 et 9).</summary>
+    private static async Task<List<(string Genre, int Code, string Texte)>> RapportAsync(GesteEnCours g, Dossier d, Signalement s, int divergence, string type, string synonyme, int? beneficiaire, int? rattache, bool declare, CancellationToken ct)
     {
-        var lignes = new List<(string, int, string)>();
+        var lignes = Erreurs(d, s, type, synonyme, beneficiaire, rattache, declare);
+        var identiques = await IdentiquesAsync(g, d.Id, divergence, type, rattache, s, ct);
+        if (identiques.Count == 0) return lignes;
+        var (pluriel, ont) = (identiques.Count > 1 ? "s" : "", identiques.Count > 1 ? "ont" : "a");
+        lignes.Add(("Avertissement", 5, $"{N(identiques.Count)} divergence{pluriel} portant sur \"{synonyme}\"{(type == Absence ? "" : $" pour le bénéficiaire effectif \"{s.Beneficiaire}\"")} {ont} déjà été signalée{pluriel} pour ce dossier :"
+            + string.Concat(identiques.OrderByDescending(a => a.CreeLe).ThenByDescending(a => a.Id).Select(a => "\r\n- " + a.Texte))));
+        if (type == Absence && !d.AvecDeclaration && identiques.Any(a => a.Attend))
+            lignes.Add(("Information", 6, $"Le signalement a été automatiquement accepté car il indique une divergence portant sur \"{synonyme}\" pour un dossier pour lequel :\r\n- il n'y a pas de déclaration de bénéficiaire effectif\r\n- cette divergence a déjà été signalée et est en attente de la société."));
+        return lignes;
+    }
+
+    /// <summary>Le contrôle du point contesté lui-même, sans les signalements identiques.</summary>
+    private static List<(string Genre, int Code, string Texte)> Erreurs(Dossier d, Signalement s, string type, string synonyme, int? beneficiaire, int? rattache, bool declare)
+    {
+        var lignes = new List<(string Genre, int Code, string Texte)>();
         void Erreur(int code, string texte) => lignes.Add(("Erreur", code, texte.Replace("\n", "\r\n")));
         var partiel = string.IsNullOrWhiteSpace(s.Nom) || string.IsNullOrWhiteSpace(s.Prenoms);
         if (type == Absence)
@@ -290,22 +371,21 @@ public static class DivergencesBeneficiaires
             }
             else if (beneficiaire is not null)
                 Erreur(4, $"Le signalement indique une divergence portant sur \"{synonyme}\" pour le bénéficiaire effectif \"{s.Beneficiaire}\".\nCependant un bénéficiaire portant la même identification a été trouvé sur le dossier.");
+            else if (declare)
+                Erreur(7, $"Le signalement indique une divergence portant sur \"{synonyme}\" pour le bénéficiaire effectif \"{s.Beneficiaire}\".\nCependant ce bénéficiaire a été trouvé dans les données DIBE d'Infogreffe.");
         }
         else if (rattache is null)
         {
             if (s.SansBeneficiaire) Erreur(1, $"Le signalement n'indique pas l'identification du bénéficiaire effectif.\nCependant il indique une divergence propre à un bénéficiaire et portant sur \"{synonyme}\"");
             else if (partiel)
                 Erreur(2, $"Le signalement indique une identification partielle du bénéficiaire effectif \"{s.Beneficiaire}\" ({(string.IsNullOrWhiteSpace(s.Prenoms) ? "prénoms manquants" : "nom manquant")}).\nCependant il indique une divergence portant sur \"{synonyme}\"");
-            else Erreur(3, $"Le signalement indique une divergence portant sur \"{synonyme}\" pour le bénéficiaire effectif \"{s.Beneficiaire}\".\nCependant ce bénéficiaire n'a pas pu être trouvé sur le dossier.");
+            else
+            {
+                Erreur(3, $"Le signalement indique une divergence portant sur \"{synonyme}\" pour le bénéficiaire effectif \"{s.Beneficiaire}\".\nCependant ce bénéficiaire n'a pas pu être trouvé sur le dossier.");
+                if (declare) lignes.Add(("Avertissement", 9, $"Le bénéficiaire effectif \"{s.Beneficiaire}\" n'a pas pu être trouvé sur le dossier .\r\nCependant ce bénéficiaire a été trouvé dans les données DIBE d'Infogreffe."));
+            }
         }
 
-        var identiques = await IdentiquesAsync(g, d.Id, divergence, type, rattache, s, ct);
-        if (identiques.Count == 0) return lignes;
-        var (pluriel, ont) = (identiques.Count > 1 ? "s" : "", identiques.Count > 1 ? "ont" : "a");
-        lignes.Add(("Avertissement", 5, $"{N(identiques.Count)} divergence{pluriel} portant sur \"{synonyme}\"{(type == Absence ? "" : $" pour le bénéficiaire effectif \"{s.Beneficiaire}\"")} {ont} déjà été signalée{pluriel} pour ce dossier :"
-            + string.Concat(identiques.OrderByDescending(a => a.CreeLe).ThenByDescending(a => a.Id).Select(a => "\r\n- " + a.Texte))));
-        if (type == Absence && !d.AvecDeclaration && identiques.Any(a => a.Attend))
-            lignes.Add(("Information", 6, $"Le signalement a été automatiquement accepté car il indique une divergence portant sur \"{synonyme}\" pour un dossier pour lequel :\r\n- il n'y a pas de déclaration de bénéficiaire effectif\r\n- cette divergence a déjà été signalée et est en attente de la société."));
         return lignes;
     }
 

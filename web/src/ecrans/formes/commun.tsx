@@ -1579,7 +1579,7 @@ export function TableLignes({ d, vue, lignes, total, cases, saisies, detail, ouv
           const cochee = cases?.cochees.has(l.i) ?? false
           return (
             <td key={c.libelle} className="rig-eg-ajuste rig-eg-saisie-ligne" onClick={(e) => e.stopPropagation()} title={valeur === null || cochee ? undefined : 'Cochez la ligne pour la modifier'}>
-              {valeur !== null && <ChampSaisie champ={c} valeur={valeur} lecture={!cochee} compact changer={(v) => saisies.changer(l, c, v)} />}
+              {valeur !== null && <ChampSaisie champ={l.choix?.[c.libelle] ? { ...c, options: l.choix[c.libelle]! } : c} valeur={valeur} lecture={!cochee} compact changer={(v) => saisies.changer(l, c, v)} />}
             </td>
           )
         })}

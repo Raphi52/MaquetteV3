@@ -494,7 +494,6 @@ static class Refonte
             "TypeDeclaration CodeRetour DateActe CodeGreffe CodeFormeJuridique FormeJuridique AdresseSiege CodePostalSiege CommuneSiege PaysSiege CommuneInseeSiege NombreBeneficiaires Civilite Patronyme " +
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
-        ("rcs.MotifDivergence", "le code du motif dans la réponse au portail, que RIG v2 envoie encore", "EstAccepte"),
     ];
 
     static Refonte()

@@ -1,8 +1,10 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Echanges;
 
@@ -89,8 +91,87 @@ internal static partial class BancDemat
             "l'absence déjà portée est acceptée d'office et sa demande validée");
         Exiger(DivergencesBeneficiaires.Comparable("D'Évrard-Noël œ_1") == "d evrard noel  _1", "noms comparés comme RIG v2");
 
+        await DibeAsync(cn, commune, greffe, (id, siren, nature, nom, prenoms, n, version) => Message(id, siren, nature, nom, prenoms, n, version), Exiger);
         if (Environment.GetEnvironmentVariable("RIGV3_FORMALITES_REFERENCE") != "RIG_DEV") { Console.WriteLine("Divergences réelles : non jouées, RIGV3_FORMALITES_REFERENCE=RIG_DEV requis."); return; }
         await DivergencesReellesAsync(cn, edi, commune, greffe, nombre, exiger);
+    }
+
+    /// <summary>La déclaration DIBE d'Infogreffe, contre une doublure locale qui exige l'authentification Digest : <see cref="Declares"/> dit qui est déclaré, par SIREN.</summary>
+    private sealed class DoublureDibe : IDisposable
+    {
+        private readonly HttpListener ecoute = new();
+        public readonly Dictionary<string, (string Nom, string Usage, string Prenoms)[]> Declares = [];
+        public bool EnPanne;
+        public int Demandes, EnClair;
+        public string Adresse { get; }
+
+        public DoublureDibe()
+        {
+            for (var port = 21900; ; port++)
+            {
+                try { ecoute.Prefixes.Clear(); ecoute.Prefixes.Add($"http://127.0.0.1:{port}/"); ecoute.Start(); Adresse = $"http://127.0.0.1:{port}/racine/rbe"; break; }
+                catch (HttpListenerException) when (port < 22000) { }
+            }
+            _ = Task.Run(async () => { while (ecoute.IsListening) { try { Repondre(await ecoute.GetContextAsync()); } catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or IOException) { } } });
+        }
+
+        private void Repondre(HttpListenerContext c)
+        {
+            void Rendre(int code, string corps) { c.Response.StatusCode = code; c.Response.OutputStream.Write(Encoding.UTF8.GetBytes(corps)); c.Response.Close(); }
+            static string Md5(string t) => Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(Encoding.UTF8.GetBytes(t)));
+            if (c.Request.Headers["Authorization"] is not { } donne || !donne.StartsWith("Digest ", StringComparison.Ordinal))
+            {
+                if (c.Request.Headers["Authorization"] is not null) EnClair++;
+                c.Response.AddHeader("WWW-Authenticate", "Digest realm=\"essai\", nonce=\"abc\", qop=\"auth\"");
+                Rendre(401, "{}");
+                return;
+            }
+            var champs = Regex.Matches(donne, "(\\w+)=\"?([^\",]*)\"?").ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+            if (champs["response"] != Md5($"{Md5("compte:essai:secret")}:abc:{champs["nc"]}:{champs["cnonce"]}:auth:{Md5("GET:" + champs["uri"])}")) { Rendre(403, "{}"); return; }
+            Demandes++;
+            if (EnPanne) { Rendre(503, "{}"); return; }
+            if (!Declares.TryGetValue(c.Request.QueryString["siren"]!, out var personnes)) { Rendre(404, "{}"); return; }
+            Rendre(200, JsonSerializer.Serialize(new { siren = c.Request.QueryString["siren"], beneficiaires = personnes.Select(p => new { nom_patronymique = p.Nom, nom_marital = p.Usage, prenoms = p.Prenoms }) }));
+        }
+
+        public DeclarationsDibe Ouvrir() => DeclarationsDibe.Ouvrir(Reglages((DeclarationsDibe.CleAdresse, Adresse), (DeclarationsDibe.CleIdentifiant, "compte"), (DeclarationsDibe.CleMotDePasse, "secret")))!;
+        public static IConfiguration Reglages(params (string Cle, string Valeur)[] r) => new ConfigurationBuilder().AddInMemoryCollection(r.ToDictionary(x => x.Cle, x => (string?)x.Valeur)).Build();
+        public void Dispose() => ecoute.Close();
+    }
+
+    private static async Task DibeAsync(string cn, SqlConnection commune, SqlConnection greffe, Func<int, string, string, string?, string?, int, string?, object> message, Action<bool, string> exiger)
+    {
+        static bool Refuse(params (string, string)[] r) { try { DeclarationsDibe.Ouvrir(DoublureDibe.Reglages(r)); return false; } catch (InvalidOperationException) { return true; } }
+        exiger(DeclarationsDibe.Ouvrir(DoublureDibe.Reglages()) is null && Refuse((DeclarationsDibe.CleAdresse, "https://example.org/rbe")) && Refuse((DeclarationsDibe.CleAdresse, "http://example.org/rbe"), (DeclarationsDibe.CleIdentifiant, "a"), (DeclarationsDibe.CleMotDePasse, "b")),
+            "déclaration DIBE : éteinte par défaut ; une adresse sans compte, ou en clair, est refusée au démarrage");
+        await Jouer(cn, """
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ModifieLe, EtatDossier) VALUES (4, 3, 'B1', '2018B00004', '444444444', '20180101', 'X', GETDATE(), '1');
+            SET IDENTITY_INSERT rcs.Dossier OFF;
+            INSERT INTO rcs.DossierMorale (IdDossier, IdIdentite) VALUES (4, 3);
+            SET IDENTITY_INSERT rcs.Depot ON; INSERT INTO rcs.Depot (Id, NumeroDepot, DateDepot, CategorieDepot) VALUES (904, '2018N00004', '20181217', 'N'); SET IDENTITY_INSERT rcs.Depot OFF;
+            INSERT INTO rcs.ActeDepose (IdDepot, Ordre, TypeActe, Description) VALUES (904, 1, 'BEN', '');
+            INSERT INTO rcs.Action (IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES (4, 904, 'DAS', '2');
+            """);
+        using var doublure = new DoublureDibe();
+        doublure.Declares["444444444"] = [("ROUX", "ROSSI", "Clémence")];
+        using var declarations = doublure.Ouvrir();
+        async Task<(string Erreurs, string Codes)> Recevoir(int id, string siren, string nature, string? nom, string? prenoms)
+        {
+            await DivergencesBeneficiaires.RecevoirAsync(commune, Greffe, $"BEDIV_3801_{id}.zip", ZipDivergence(Json(message(id, siren, nature, nom, prenoms, 0, "2.0"))), null, default);
+            var erreurs = await DivergencesBeneficiaires.IntegrerAsync(commune, greffe, Greffe, new DistributeurNumeros(), default, declarations: declarations);
+            var codes = await Lignes(cn, $"SELECT r.CodeRapport c FROM rcs.DivergenceRapport r JOIN rcs.DivergenceDetail t ON t.Id = r.IdDivergenceDetail JOIN v2.DIVERGENCE_DEMAT m ON m.DIVDMT_ID_DIVER = t.IdDivergence WHERE m.DIVDMT_NUM_DIV = '{id}' AND r.CodeRapport <> 5 ORDER BY r.Id");
+            return (string.Join(" ", erreurs), string.Join(",", codes.Select(l => l["c"])));
+        }
+        var absent = await Recevoir(40, "444444444", "1", "Rossi", "clemence");
+        var trouve = await Recevoir(41, "444444444", "2", "ROSSI", "Clemence");
+        var inconnu = await Recevoir(42, "444444444", "2", "AUTRE", "Paul");
+        exiger(absent == ("", "7") && trouve == ("", "3,9") && inconnu == ("", "3") && doublure is { Demandes: 3, EnClair: 0 }, $"déclaration DIBE : la personne signalée absente y est (7), introuvable au dossier mais déclarée là-bas (3 et 9), inconnue des deux (3) : {absent} {trouve} {inconnu}");
+        var sans = await Recevoir(43, "333333333", "2", "ROSSI", "Clemence");
+        exiger(sans == ("", "3") && doublure.Demandes == 3, "jumeau : un dossier sans déclaration déposée n'appelle pas Infogreffe");
+        doublure.EnPanne = true;
+        var panne = await Recevoir(44, "444444444", "2", "ROSSI", "Clemence");
+        exiger(panne.Codes == "3" && panne.Erreurs.Contains("sans le contrôle") && !panne.Erreurs.Contains("ROSSI"), "déclaration DIBE injoignable : le signalement est reçu quand même, et le journal le dit " + panne.Erreurs);
     }
 
     private static async Task DivergencesReellesAsync(string cn, string edi, SqlConnection commune, SqlConnection greffe, int nombre, Action<bool, string> exiger)
@@ -107,17 +188,28 @@ internal static partial class BancDemat
             """);
         var flux = (await Lignes(EdiDev, "SELECT FLUENT_RIG_ID i, FLUENT_REFERENCE r FROM dbo.FLUX_ENTRANT WHERE FLUENT_CODE_EDI = 'BE_DIVERGENCE' AND FLUENT_CODE_GREFFE = '3801' AND FLUENT_ETAT = 2 AND FLUENT_RIG_ID IS NOT NULL")).GroupBy(l => Convert.ToInt32(l["i"])).ToDictionary(g => g.Key, g => (string)g.Last()["r"]!);
         var (egales, references) = (0, 0);
+        // Ce qu'Infogreffe a répondu ce jour-là ne se redemande pas : la doublure déclare les personnes que le rapport de RIG v2 dit y avoir trouvées (codes 7 et 9).
+        using var infogreffe = new DoublureDibe();
+        using var declarations = infogreffe.Ouvrir();
+        var dibe = 0;
         foreach (var m in messages)
         {
             var (divergence, dossier, numero, le) = ((int)m["DIVER_ID_DIVER"]!, (int)m["DIVER_ID_DSRCS"]!, m["numero"]!.ToString()!, (DateTime)m["DIVER_DATE_CREATION"]!);
             var rapportV2 = await Lignes(RigDev, $"SELECT RTRIM(DIVLRA_TYPE) t, DIVLRA_CODE c, DIVLRA_DESCRIPTION d FROM dbo.DIVERGENCE_LIGNE_RAPPORT WHERE DIVLRA_ID_DIVER = {divergence} ORDER BY DIVLRA_ID_DIVLRA");
             foreach (var l in rapportV2) l["d"] = Tournure((string)l["d"]!);
             await ChargerDivergenceAsync(cn, dossier, divergence, le, rapportV2.Where(l => l["c"] is 5).Select(l => (string)l["d"]!).FirstOrDefault() ?? "");
+            infogreffe.Declares.Clear();
+            if (rapportV2.Any(l => l["c"] is 7 or 9))
+            {
+                using var json = JsonDocument.Parse((string)m["x"]!);
+                infogreffe.Declares[json.RootElement.GetProperty("siren").GetString()!] = [(json.RootElement.GetProperty("beneficiaryName").GetString()!, "", json.RootElement.GetProperty("beneficiaryFirstname").GetString()!)];
+                dibe++;
+            }
             await Jouer(edi, "DELETE FROM edi.PieceJointeEntrant; DELETE FROM edi.FluxEntrant; DELETE FROM edi.FichierEntrant;");
             var pieces = await Lignes(RigDev, $"SELECT RTRIM(DIVPJ_TYPE_PJ) t, DIVPJ_NOM_FICHIER n FROM dbo.DIVERGENCE_PJ WHERE DIVPJ_ID_DIVER = {divergence} AND DIVPJ_IS_DEMAT = 1 AND DIVPJ_TYPE_PJ IN ('Synthese', 'Justif') ORDER BY DIVPJ_NUM_ORDRE");
             var zip = ZipDivergence(Encoding.UTF8.GetBytes((string)m["x"]!), [.. pieces.Where(p => (string)p["t"]! == "Justif").Select(p => ((string)p["n"]!, Pdf("j")))]);
             var recu = await DivergencesBeneficiaires.RecevoirAsync(commune, Greffe, $"BEDIV_{Greffe}_{numero}.zip", zip, null, default);
-            var erreurs = recu.Erreur is { } e ? [e] : await DivergencesBeneficiaires.IntegrerAsync(commune, greffe, Greffe, new DistributeurNumeros(), default, () => le);
+            var erreurs = recu.Erreur is { } e ? [e] : await DivergencesBeneficiaires.IntegrerAsync(commune, greffe, Greffe, new DistributeurNumeros(), default, () => le, declarations);
             var ecarts = new List<string>();
             if (erreurs.Count > 0) ecarts.Add("refusée : " + erreurs[0]);
             else
@@ -143,7 +235,7 @@ internal static partial class BancDemat
             if (ecarts.Count == 0) egales++;
             else Console.WriteLine($"  écart signalement {numero} du {le:dd/MM/yyyy} : {string.Join(" ; ", ecarts)}");
         }
-        exiger(messages.Count > 0 && egales >= 0.9 * messages.Count, $"divergences des bénéficiaires, tous les signalements gardés par RIG v2 : {egales}/{messages.Count} identiques (divergence, point contesté, rapport, demande, pièces) ; {references} références de flux identiques sur {flux.Count(f => messages.Any(m => (int)m["DIVER_ID_DIVER"]! == f.Key))}");
+        exiger(messages.Count > 0 && egales >= 0.9 * messages.Count, $"divergences des bénéficiaires, tous les signalements gardés par RIG v2 : {egales}/{messages.Count} identiques (divergence, point contesté, rapport, demande, pièces) ; {references} références de flux identiques sur {flux.Count(f => messages.Any(m => (int)m["DIVER_ID_DIVER"]! == f.Key))} ; {dibe} contrôles à la déclaration DIBE");
     }
 
     // La base de RIG v2 est en page 1252 : une puce de Word y est devenue « ? » ; la V3 la garde.

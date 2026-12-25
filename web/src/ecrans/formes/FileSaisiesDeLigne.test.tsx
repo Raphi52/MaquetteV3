@@ -67,6 +67,22 @@ describe('File : la date se saisit sur la ligne', () => {
   })
 })
 
+// Le bénéficiaire que vise un signalement de divergence se choisit parmi ceux de SON dossier (lot 32 du plan-9ec7f16d, DecisionsSignalementV2.cs).
+describe('File : une liste dont chaque ligne a ses valeurs', () => {
+  it('la ligne offre les siennes ; sans elles, celles du descripteur', async () => {
+    const BE = 'Bénéficiaire concerné'
+    const { rangee, cocher, pont, container } = await ouvrir({ ...fileTest, saisiesDeLigne: [{ libelle: BE, type: 'Liste', options: ['Commun'] }] },
+      { ...vueTest, lignes: [{ ...ligne('1', { [BE]: '' }), choix: { [BE]: ['DUPRÉ Paul', 'MARTIN Zoé'] } }, ligne('2', { [BE]: '' })] })
+    const liste = (id: string) => rangee(id).querySelector<HTMLSelectElement>(`select[aria-label="${BE}"]`)!
+    const valeurs = (id: string) => [...liste(id).options].map((o) => o.value)
+    expect([valeurs('1'), valeurs('2')]).toEqual([['', 'DUPRÉ Paul', 'MARTIN Zoé'], ['', 'Commun']])
+    cocher('1')
+    fireEvent.change(liste('1'), { target: { value: 'MARTIN Zoé' } })
+    fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Signer')!)
+    await waitFor(() => expect(JSON.stringify(pont.appels.mock.calls)).toContain(`"${BE} › 1":"MARTIN Zoé"`))
+  })
+})
+
 // La grille de RIG v2 (OPE_LISTE_ORDONNANCES.cs:1532-1546, :1699-1713 ; lot 34 du plan-9ec7f16d) : signer toutes les ordonnances d'un jour se fait d'un clic.
 describe('File : cocher une ligne coche les suivantes de même date', () => {
   const file = { ...fileTest, cocherSuivantesDeMeme: DATE }

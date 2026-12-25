@@ -69,6 +69,8 @@ if (args is ["--archivage-depots"]) { await BancDemat.ArchivageDepotsAsync(racin
 if (args is ["--chiffres-cles"]) { await BancDemat.ChiffresClesAsync(racine, Exiger); return Fin(); }
 // « --portail » : le portail des divergences lu et répondu, contre une doublure ; toutes les vraies réponses de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, DivergencesPortail.cs).
 if (args is ["--portail"]) { await BancDemat.PortailAsync(racine, Exiger); return Fin(); }
+// « --decisions » : accepter ou refuser un signalement du portail, toutes les vraies décisions de 3801 (lot 32, DivergencesDecisions.cs).
+if (args is ["--decisions"]) { await BancDemat.DecisionsAsync(racine, Exiger); return Fin(); }
 if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
 // « --demandes-controle [n] » : la demande de contrôle d'une pièce au lecteur d'Amitel, n vraies comparées à ce que RIG v2 a demandé (lot 31, DemandesControle.cs).
 if (args is ["--demandes-controle", ..]) { await BancDemat.DemandesControleAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
@@ -394,12 +396,13 @@ Exiger(sansDossier is InvalidOperationException e1 && e1.Message.Contains(EnvoiA
 // Une seule porte vers l'exterieur, demandee par le lot 15 du plan-9ec7f16d : l'API de l'INPI (InpiConnecteur.cs), fermee par defaut. Sa section (ConnecteurAsync) exige zero appel
 // sans reglage. Le lot 31 en ajoute une seconde, le coffre-fort des mandataires (CoffreMandataires.cs), fermee par defaut elle aussi ; CoffreAsync exige le meme zero appel.
 // Le lot 6 du plan-30d57fd7 en ajoute une troisieme, en lecture seule : le registre public des gels des avoirs (GelAvoirsRecu.cs), fermee par defaut ; EteintsAsync exige qu'eteint il ne fasse rien.
+// Le lot 32 du plan-9ec7f16d en ajoute une quatrieme, en lecture seule : la declaration des beneficiaires chez Infogreffe (DeclarationsDibe.cs), fermee par defaut ; DibeAsync exige le meme zero appel.
 // Tout autre fichier qui en ouvrirait une rougit ici.
 var reseau = new Regex(@"\b(HttpClient|WebRequest|WebClient|SmtpClient|TcpClient|Socket|FtpWebRequest|Process\.Start)\b");
 var fautifs = Directory.GetFiles(Path.Combine(racine, "Serveur", "Socle", "Echanges"), "*.cs")
     .Concat(Directory.GetFiles(dossierTemoin, "*.cs")).Append(sourceV2)
-    .Where(f => Path.GetFileName(f) is not ("InpiConnecteur.cs" or "CoffreMandataires.cs" or "GelAvoirsRecu.cs") && reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
-Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges hors du connecteur de l'INPI, du coffre-fort des mandataires et du registre des gels, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
+    .Where(f => Path.GetFileName(f) is not ("InpiConnecteur.cs" or "CoffreMandataires.cs" or "GelAvoirsRecu.cs" or "DeclarationsDibe.cs") && reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
+Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges hors du connecteur de l'INPI, du coffre-fort des mandataires, du registre des gels et de la declaration d'Infogreffe, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
 
 if (!synthetique) await BancDemat.JouerAsync(racine, Exiger);   // lot 8 du plan-e9308773 : depots dematerialises (Demat.cs)
 

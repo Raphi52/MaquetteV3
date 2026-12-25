@@ -160,6 +160,10 @@ public sealed record LigneLue(string Nom, string Precisions, string Groupe, stri
     /// DCA ne montre que le SIREN, cocher ses dossiers n'apportait pas leur numero de gestion.</summary>
     public IReadOnlyDictionary<string, string> Saisies { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>Les valeurs qu'une saisie de la ligne (DescripteurEcran.SaisiesDeLigne, de type Liste) offre sur CETTE ligne, par libelle : les beneficiaires du dossier d'un signalement de
+    /// divergence. Vide : les valeurs du descripteur. Lot 32 du plan-9ec7f16d (25/12/2026).</summary>
+    public IReadOnlyDictionary<string, string[]> Choix { get; init; } = new Dictionary<string, string[]>();
+
     /// <summary>Ce que la ligne donne aux filtres de l'ecran, par colonne (web/src/ecrans/formes/facettes.ts) : sa valeur pour un critere du
     /// descripteur, au libelle pres (sa colonne la montre sous le champ du critere), ou sa <see cref="NatureFiltre"/>. Vide : l'ecran lit ses
     /// natures dans les precisions (les morceaux sans chiffre). Lot 5 du plan-2e5c5f29 (22/12/2026) : la PC et le juge-commissaire d'une

@@ -145,11 +145,11 @@ internal static class LiassesRegent
             (processus, type, codeAdresse) = (f.S("processus") ?? "", f.S("typeRcs") ?? "", f.S("greffeAdresse")!);
             lieux = await LireAsync(g, """
                 SELECT e.Id id, e.IdActionOuverture debut, e.IdActionFermeture fin, e.TypeAdresse genre, e.Etat etat, et.CodePartenaire etatNorme, e.EstSupprime supprime, e.Ordre ordre,
-                    e.IdAdresse adresse, e.CodeGreffe greffe, ca.CodePartenaire categorie, e.EstDejaConnu dejaConnu, e.Nic nic, e.Enseigne enseigne, e.NomCommercial commercial,
+                    e.IdAdresse adresse, e.CodeGreffe greffe, e.Categorie categorieRig, e.EstCommercial commerciale, ca.CodePartenaire categorie, e.EstDejaConnu dejaConnu, e.Nic nic, e.Enseigne enseigne, e.NomCommercial commercial,
                     e.StatutLocal statutLocal, e.NumeroEtranger numeroEtranger, e.LieuEtranger lieuEtranger, e.OrigineFonds origineRig, og.CodePartenaire origine, o.LibelleDeveloppe origineLibelle,
                     de.CodePartenaire destination, e.AutreDestination destinationAutre, e.DateFinEmploi finEmploi, e.AvecSalarie salarieOui, e.SansSalarie salarieNon,
                     e.NombreSalaries salaries, e.NombreSalariesEntreprise salariesEntreprise, e.EstAmbulant ambulant,
-                    CASE WHEN EXISTS (SELECT 1 FROM rcs.NomDomaine nd WHERE nd.IdEtablissement = e.Id AND nd.Etat IS NOT NULL) THEN 1 ELSE 0 END domaine,
+                    (SELECT TOP (1) nd.Nom FROM rcs.NomDomaine nd WHERE nd.IdEtablissement = e.Id ORDER BY nd.Id) domaine, (SELECT TOP (1) nd.Etat FROM rcs.NomDomaine nd WHERE nd.IdEtablissement = e.Id ORDER BY nd.Id) etatDomaine,
                     j.R_JOURNALANN_DEVELOPPE_EDIT journal, mf.DateAnnonce dateJournal, a.Id activite, a.ActiviteDeclaree declaree, a.Resume resume, a.EstPermanente permanente, a.EstSaisonniere saisonniere,
                     a.EstAmbulante activiteAmbulante, na.CodePartenaire nature, a.AutreNature autreNature, a.Surface surface, a.Modification origineActivite, a.AutreModification origineActiviteAutre
                 FROM rcs.Etablissement e LEFT JOIN rcs.Activite a ON a.IdEtablissement = e.Id AND a.Niveau <> 'Branche' LEFT JOIN rcs.TypeOrigineFonds o ON o.Code = e.OrigineFonds
@@ -165,7 +165,7 @@ internal static class LiassesRegent
 
         // -------------------------------------------------------------------------------------------- LES ÉVÈNEMENTS
 
-        private List<string> codesRegistre = [];
+        private List<string> codesRegistre = [], normesRegistre = [];
 
         /// <summary>LiasseCfe.GetSqlC10 : les évènements de la norme que déclenchent ceux du registre, chacun une fois, avec sa date et, pour une mention d'office, son libellé.</summary>
         private async Task<List<XElement>> EvenementsAsync()
@@ -177,7 +177,7 @@ internal static class LiassesRegent
                 LEFT JOIN edi.EquivalenceCode n ON n.Partenaire = 'NfeaiEmission' AND n.Liste = 'rcs.TypeEvenementRegistre' AND n.CodeGreffe = e.TypeEvenement
                 WHERE e.IdAction = @a ORDER BY e.Ordre, e.Id
                 """, ct, new SqlParameter("@a", action));
-            codesRegistre = [.. lus.Select(l => l.S("code") ?? "")];
+            (codesRegistre, normesRegistre) = ([.. lus.Select(l => l.S("code") ?? "")], [.. lus.Select(l => l.S("norme") ?? "")]);
             var trouves = lus.SelectMany(l => Norme(l.S("norme") ?? "").Where(c => c.Length == 3 && c[2] == lettre && char.IsAsciiDigit(c[0]) && char.IsAsciiDigit(c[1])).Select(c => (Code: c, Libelle: l.S("libelle"), Effet: l.D("effet"))))
                 .GroupBy(x => (x.Code, x.Libelle)).Select(x => (x.Key.Code, x.Key.Libelle, Effet: x.Max(y => y.Effet)))
                 .OrderBy(x => x.Code, StringComparer.Ordinal).ThenBy(x => x.Effet?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), StringComparer.Ordinal).ThenBy(x => x.Libelle, StringComparer.CurrentCulture)
@@ -191,10 +191,44 @@ internal static class LiassesRegent
         {
             var liasse = (f.S("typeLiasse") ?? "").ToUpperInvariant();
             if (codes == "RAC") codes = liasse is "P2PL" or "AC2" or "M2" ? "29P;29M" : "41P;42M";
-            // Une personne physique qui sort du registre sans cesser toute activité : 27P et 80P, que la V3 ne rédige pas.
+            // Une personne physique qui sort du registre sans cesser toute activité.
             if (codes.Contains("41P") && !liasse.Contains('4')) codes = codes.Replace("41P", "27P;80P");
             if (codes.Contains("51M") && !lieux.Any(s => s.S("genre") == "SPM" && s.N("adresse") is { } a && lieux.Any(p => p.S("genre") == "EPM" && p.N("adresse") == a))) codes = codes.Replace("51M", "52M");
-            return codes.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return (codes.Contains("56P") || codes.Contains("56M") ? Transfert(codes) : codes.Contains("11M") || codes.Contains("11P") ? TransfertDeSiege(codes) : codes)
+                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        }
+
+        /// <summary>Les évènements <paramref name="numeros"/> à la place de <paramref name="ancien"/>, avec la lettre de la personne (« 56P;56M » → « 54P;80P;54M;80M »).</summary>
+        private static string Remplacer(string codes, string ancien, params string[] numeros)
+            => codes.Replace(ancien + "P", string.Join(";", numeros.Select(n => n + "P"))).Replace(ancien + "M", string.Join(";", numeros.Select(n => n + "M")));
+
+        /// <summary>CFE_Jointure_Ex, « si transfert d'établissement » : ce que devient le lieu de départ et ce qu'était le lieu d'arrivée disent si le transfert (56) en est un, ou une ouverture (54), une fermeture (80), une modification (60).</summary>
+        private string Transfert(string codes)
+        {
+            var neuf = lieux.Where(l => l.N("debut") == action && l.S("etat") is null).OrderBy(l => l.S("genre") != "SPM" ? 1 : 2).FirstOrDefault();
+            var ancien = lieux.Where(l => l.N("fin") == action && l.S("etat") == "T").OrderBy(l => l.S("genre") != "ASM" ? 1 : 2).FirstOrDefault();
+            if (neuf is null || ancien is null) return codes;
+            var (connu, achete, avecSiege) = (neuf.B("dejaConnu"), Origine(neuf, "36"), normesRegistre.Any(n => n.Contains("11")));
+            string[]? deviennent = Imposer(ancien.S("destination"), 1) switch
+            {
+                "3" => connu switch { false => ["54", "80"], true => ["60", "80"], _ => null },
+                "7" or "A" => connu switch { false => ["54", "60"], true => ["60"], _ => null },
+                "9" => connu switch { false => ["54"], true => ["60"], _ => null },
+                "B" or "C" => connu == true ? ["60", "80"] : achete || connu == false && avecSiege ? ["54", "80"] : null,
+                _ => null
+            };
+            return deviennent is null ? codes : Remplacer(codes, "56", deviennent);
+        }
+
+        /// <summary>CFE_Jointure_Ex, transfert du siège seul : s'il n'est pas venu à l'adresse du principal, le nouveau siège est un établissement qui s'ouvre, et l'ancien se modifie ou se ferme.</summary>
+        private string TransfertDeSiege(string codes)
+        {
+            var siege = lieux.Where(l => l.N("debut") == action).OrderBy(l => l.S("genre") == "SPM" ? 1 : 2).FirstOrDefault();
+            var ancien = lieux.Where(l => l.N("fin") == action).OrderBy(l => l.S("genre") == "ASM" ? 1 : 2).FirstOrDefault();
+            if (!normesRegistre.Any(n => n.Contains("51M")) && siege?.S("categorieRig") is null or "SEP") return codes;
+            var ouvre = siege?.N("adresse") is not { } a || !lieux.Any(l => l.S("genre") == "EC" && l.N("adresse") == a);
+            var suite = ancien?.S("categorieRig") == "SEP" ? "60" : Imposer(ancien?.S("destination"), 1) is "B" or "C" ? "80" : null;
+            return Remplacer(codes, "11", [.. new[] { "11", ouvre ? "54" : null, suite }.OfType<string>()]);
         }
 
         private string TypeLiasse()
@@ -229,6 +263,9 @@ internal static class LiassesRegent
                 }
                 if (e is "51M" or "52M" or "61M")
                     return cible is null ? Ecarter() : Ecarter(("PEE", !precedent || !Origine(cible, e == "61M" ? "346789ABCDE" : "346D9")), ("LGE", !Origine(cible, "6F")), ("CAE", c05 == "A"));
+                if (e[..2] is "54" or "56")
+                    return cible is null ? Ecarter() : Ecarter(("PEE", !precedent || !Origine(cible, "346789ABCDE")), ("LGE", !Origine(cible, "6F")), ("CAE", c05 == "A"));
+                if (e is "27P") return Ecarter(("CAE", c05 == "A"));
                 return Ecarter(("IAE", e == "60M" && !codesRegistre.Any(ModificationsRue.Contains)));
             };
         }
@@ -406,10 +443,21 @@ internal static class LiassesRegent
                 new XElement("P01", E("P01.1", Imposer(f.S("civilite"), 1) is "0" or "1" or "2" ? f.S("civilite") : null), E("P01.2", nom), Prenoms(f.S("prenoms")).Select(p => E("P01.3", p))),
                 Bloc("P02", false, E("P02.1", NomUsage(f.S("nomUsage"), nom)), E("P02.2", f.S("pseudonyme") is { } p ? Nom((p + (f.S("prenomPseudonyme") is { } q ? " " + q : "")) is var s && s.Length > 100 ? s[..100] : s, 100) : null)),
                 new XElement("P03", E("P03.1", f.D("naissance") is { } le ? Date(le) : annee ?? "."), E("P03.2", CodeInsee(insee)), france ? null : E("P03.3", Texte(Imposer(f.S("nomPays"), 38), 38)), E("P03.4", Texte(lieu, 32))),
+                Un("16P") ? await AdresseAsync("P04", f.N("domicile")) : null,
                 E("P06", f.B("forain") == true ? "F" : null),
                 c05 != "I" && !Un("41P") ? E("P07", f.B("micro") == true ? "O" : "N") : null);
             var cessation = A("CAP") && Un("41P") ? Bloc("CAP", false, E("P51", f.B("deces") == true ? "1" : null), f.D("finEmploi") is { } fin ? E("P63", Date(fin)) : null) : null;
-            return new XElement("PersonnePhysique", icp, cessation);
+            return new XElement("PersonnePhysique", icp, cessation, A("GCS") ? Social() : null);
+        }
+
+        /// <summary>
+        /// GroupeModuleGCS : le numéro de sécurité sociale déclaré avec la formalité, et le régime micro-social. Le modèle neuf ne garde ni ce numéro (table TNS de RIG v2 : aucun depuis 2025, jamais sur une
+        /// radiation), ni la périodicité des cotisations (aucune sur 36 244 passages depuis 2025) : les deux valent « absent », comme RIG v2 les écrit alors.
+        /// </summary>
+        private XElement Social()
+        {
+            var micro = f.B("micro") == true;
+            return new XElement("GCS", new XElement("ISS", new XElement("A10", E("A10.1", new string('0', 13)), E("A10.2", "00"))), new XElement("MSS", new XElement("A31", E("A31.1", micro ? "O" : "N"), micro ? E("A31.2", ".") : null)));
         }
 
         // -------------------------------------------------------------------------------------------- L'ENTREPRISE
@@ -432,26 +480,34 @@ internal static class LiassesRegent
             var cible = Cible();
             var groupement = A("FJM") && forme is "6210" or "6220";
             var salarie = Un("41P") && lieux.Any(l => l.N("fin") == action && l.D("finEmploi") is not null) ? "O" : null;
-            if (groupement) throw Refus("groupement d'intérêt économique : la V3 ne rédige pas encore son objet et sa nature (U24, U26).");
-            return Bloc("CPU", false, E("U22", Texte(cible?.S("salariesEntreprise"), 6)), c05 == "A" ? null : E("U27", salarie));
+            return Bloc("CPU", false, Un("12M") ? E("U21", Texte(forme == "6210" ? null : f.S("activite"), 840, true)) : null, E("U22", Texte(cible?.S("salariesEntreprise"), 6)),
+                groupement ? E("U24", Texte(f.S("activite"), 280, true)) : null, groupement ? E("U26", cible?.B("commerciale") == true ? "COMMERCIAL" : "CIVIL") : null, c05 == "A" ? null : E("U27", salarie));
         }
 
         private async Task<XElement?> EtablissementAsync()
         {
             var cible = Cible();
-            if ((A("NDE") && lieux.Any(l => l.N("debut") == action && l.S("genre") is not ("AHRM" or "ANDS" or "ASM" or "ASP" or "HRM" or "NDS" or "SPM" or "SPP" or "XPP" or "XDS") && l.N("domaine") == 1)))
-                throw Refus("un nom de domaine est déclaré : la V3 ne rédige pas encore ce module (NDE).");
             if (A("LGE") && cible is not null && Origine(cible, "6F")) throw Refus("le fonds est en location-gérance : la V3 ne rédige pas encore ce module (LGE).");
             if (A("IDE") && await PouvoirsAsync()) throw Refus("une personne a le pouvoir d'engager l'établissement : la V3 ne rédige pas encore ce module (IDE).");
-            var presents = new[] { "ICE", "IAE", "ORE", "PEE", "DEE", "LGE", "ACE", "CAE", "SAE" }.Where(A).ToList();
+            var presents = new[] { "ICE", "NDE", "IAE", "ORE", "PEE", "DEE", "LGE", "ACE", "CAE", "SAE" }.Where(A).ToList();
             if (presents.Count == 0) return null;
             var clos = lieux.Where(l => l.N("fin") == action && l.S("etat") != "S").ToList();
             var ferme = clos.OrderBy(l => !Sieges.Contains(l.S("genre")) && l.S("greffe") == codeAdresse ? 1 : Sieges.Contains(l.S("genre")) ? 2 : 3).FirstOrDefault();
             var destination = clos.OrderBy(l => Sieges.Contains(l.S("genre")) ? 2 : 1).FirstOrDefault();
             return Bloc("Etablissement", presents.Any(Doit),
-                A("ICE") ? await LieuAsync() : null, A("IAE") ? await AncienAsync(ferme) : null, A("ORE") ? OrigineDuFonds(cible) : null,
+                A("ICE") ? await LieuAsync() : null, A("NDE") ? Domaine() : null, A("IAE") ? await AncienAsync(ferme) : null, A("ORE") ? OrigineDuFonds(cible) : null,
                 A("PEE") && cible is not null ? await PrecedentAsync(cible) : null, A("DEE") ? Destination(destination, cible, Doit("DEE")) : null,
                 A("ACE") ? Activite(cible) : null, A("CAE") ? Exercice(cible) : null, A("SAE") ? Salaries(cible) : null);
+        }
+
+        /// <summary>ModuleNDE : le nom de domaine de l'établissement ouvert, à défaut celui de l'établissement fermé.</summary>
+        private XElement? Domaine()
+        {
+            static bool Etablissement(Ligne l) => l.S("genre") is not ("AHRM" or "ANDS" or "ASM" or "ASP" or "HRM" or "NDS" or "SPM" or "SPP" or "XPP" or "XDS");
+            if (lieux.FirstOrDefault(l => l.N("debut") == action && Etablissement(l)) is not { } neuf) return null;
+            var porteur = neuf.S("domaine") is null ? lieux.FirstOrDefault(l => l.N("fin") == action && Etablissement(l)) : neuf;
+            var etat = porteur?.S("etatDomaine") switch { "Nouveau" => "1", "Remplace" => "2", "Supprime" => "3", _ => null };
+            return porteur?.S("domaine") is { } nom && etat is not null ? new XElement("NDE", new XElement("E06", E("E06.1", Texte(nom, 120, true)), E("E06.2", etat))) : null;
         }
 
         private async Task<XElement?> LieuAsync()
@@ -461,9 +517,10 @@ internal static class LiassesRegent
                 return Doit("ICE") ? new XElement("ICE", E("E01", "."), await AdresseAsync("E02", null), E("E04", ".")) : null;
             var ancien = lieux.FirstOrDefault(x => x.N("fin") == action && x.S("etat") != "S");
             var situation = l.S("etat") is not null ? Imposer(l.S("etatNorme"), 1) : ancien?.S("etat") is { } avant && avant != "T" ? Imposer(ancien.S("etatNorme"), 1) : l.B("dejaConnu") == true ? "3" : "1";
-            var nomme = Un("51M", "52M", "60M");
+            var nomme = Un("51M", "52M", "54M", "54P", "56M", "56P", "60M");
+            // E08 (établissement secondaire permanent) : dit par 3 839 lieux sur 509 184, le dernier le 23/05/2025 ; le modèle neuf ne le garde pas, et RIG v2 n'écrit rien quand il n'est pas dit.
             return Bloc("ICE", Doit("ICE"), E("E01", Chiffre(situation, "1-4")), await AdresseAsync("E02", l.N("adresse")),
-                Un("52M") ? null : new XElement("E03", E("E03.1", Numero(f.S("siren"), 9)), E("E03.2", Numero(l.S("nic"), 5))),
+                Un("52M", "54M", "54P", "56M", "56P") ? null : new XElement("E03", E("E03.1", Numero(f.S("siren"), 9)), E("E03.2", Numero(l.S("nic"), 5))),
                 E("E04", Chiffre(Imposer(l.S("categorie"), 1), "1-6")),
                 nomme ? E("E05", Texte(l.S("enseigne"), 50)) : null, nomme ? E("E09", Texte(l.S("commercial"), 100)) : null);
         }

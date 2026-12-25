@@ -52,6 +52,9 @@ public sealed record TableImport(string Cible, string Source, string Lignes)
     /// <summary>La source rend l'identifiant de la cible : il est celui de la V2. Une seule source par cible peut le faire.</summary>
     internal bool ReprendIdentifiant => Origine?.Colonnes.Any(c => string.Equals(c.V3, "Id", StringComparison.OrdinalIgnoreCase)) == true;
 
+    /// <summary>Cette source de rcs.Personne donne des SIREN : ajoutee a une base deja importee, elle peut trouver le sien porte par une personne en place (<see cref="SocietesArrivees"/>).</summary>
+    public bool ApporteDesSocietes { get; init; }
+
     /// <summary>Le nom de l'origine a imp.Correspondance.</summary>
     internal string Etiquette => TableV2 ?? Origine?.Table ?? Cible;
 
