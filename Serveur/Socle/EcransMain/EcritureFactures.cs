@@ -26,8 +26,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - le NUMÉRO : RIG v2 tire la série FACTU (Numerotation.Generer, :763) ; la V3 tient SA série de factures, FACV3, au préfixe propre
 ///     (NUM-020 CA02, Base\migrations\NUM-005_reprise.sql:559-560 et :856-858) -- num.Attribuer dans la transaction : un refus ne consomme
 ///     aucun numéro.
-/// NON REPRIS (nommés, compte rendu du lot 12) : le flux XML de la facture rangé dans la GED (GenererFluxXML / SetFluxXML, :790-795,
-/// FACTU_NUMERO_GED_DONNEES_XML) et la demande d'édition LOT2_FACTURE (DoGenererLesDemandesEditions, PROC_FACTURE.cs:240-329) : l'édition
+/// LE FLUX XML de la facture, rangé dans la GED (GenererFluxXML / SetFluxXML, :790-800, FACTU_NUMERO_GED_DONNEES_XML) : RangerFluxAsync, lot 35 du plan-9ec7f16d.
+/// NON REPRIS (nommés, compte rendu du lot 12) : la demande d'édition LOT2_FACTURE (DoGenererLesDemandesEditions, PROC_FACTURE.cs:240-329) : l'édition
 /// de la facture ; la ligne d'adresse recomposée d'AdresseBase (type de voie en libellé, BP, CEDEX) -- la V3 recopie les colonnes de
 /// l'adresse par défaut du client (rec.ClientAdresse) ; les
 /// encaissements saisis sur la facture (OPE_FACTU_ENCAISS : l'écran Encaissements).
@@ -89,7 +89,7 @@ public static class EcritureFactures
     // la nouvelle facture d'une affaire, la refacturation) : le moteur n'y passe pas Demande.SetFacture, DMND_FACTURE reste 0 (RIG_DEV : D2632700090,
     // D2632600005, la refacturation D2004100795).
     internal static async Task<(FactureEcrite? Facture, string? Refus)> FacturerDemandeAsync(GesteEnCours geste, string numeroDemande, CancellationToken ct,
-        int? payeurChoisi = null, bool seulementLaDemande = false, bool marquerFacturee = true)
+        int? payeurChoisi = null, bool seulementLaDemande = false, bool marquerFacturee = true, bool rangerFlux = true)
     {
         int idDemande;
         int? affaire;
@@ -156,10 +156,17 @@ public static class EcritureFactures
         }
         (string? Ligne, string? Suite, string? CodePostal, string? Localite, string? Pays, int? IdAdresse) adresse = (null, null, null, null, null, null);
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) LigneAdresse, SuiteAdresse, CodePostal, Localite, Pays, IdAdresse FROM rec.ClientAdresse WHERE IdClient = @client ORDER BY ParDefaut DESC, Id
+            SELECT TOP (1) CASE WHEN a.ComplementNumero > '' AND a.NumeroVoie > '' AND ca.LigneAdresse LIKE a.NumeroVoie + ' ' + a.ComplementNumero + '%'
+                                THEN STUFF(ca.LigneAdresse, LEN(a.NumeroVoie) + 1, 1, '')
+                                WHEN ca.LigneAdresse = '.' AND a.Id IS NOT NULL AND ISNULL(a.NomVoie, '') = '' THEN '' ELSE ca.LigneAdresse END,
+                   ca.SuiteAdresse, ca.CodePostal, ca.Localite, ca.Pays, ca.IdAdresse
+            FROM rec.ClientAdresse AS ca LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse WHERE ca.IdClient = @client ORDER BY ca.ParDefaut DESC, ca.Id
             """, ct, new SqlParameter("@client", client)))
+            // Facture._setAdresseFacture (Facture.cs:833-857) : le complement se colle au numero (« 570A », :842 : (" " + complement).Trim()) ; la ligne finit toujours par « " " + nom de voie » (:847), donc une voie saisie dans le complement
+            // laisse un blanc, jamais le « . » de :849 qu'elle n'atteint pas ; un client sans adresse (:836) laisse l'adresse de la facture vide.
+            // fix-ok: cause mesuree (lot 33 du plan-9ec7f16d) -- la V3 ecrivait ce « . », imprime sur 18 factures de 40.
             if (await r.ReadAsync(ct))
-                adresse = (Texte(r, 0, 255), Texte(r, 1, 255), Texte(r, 2, 10), Texte(r, 3, 255), Texte(r, 4, 3), r.IsDBNull(5) ? null : r.GetInt32(5));
+                adresse = (Texte(r, 0, 255) is { Length: > 0 } l ? l : " ", Texte(r, 1, 255), Texte(r, 2, 10), Texte(r, 3, 255), Texte(r, 4, 3), r.IsDBNull(5) ? null : r.GetInt32(5));
 
         var (tva, ttc) = Montants(articles.Select(a => (a.PrixUht, a.Taux, a.Quantite, a.Bodacc, a.Inpi, a.Autre)));
 
@@ -182,7 +189,7 @@ public static class EcritureFactures
             new SqlParameter("@demande", numeroDemande), new SqlParameter("@client", client),
             new SqlParameter("@utilisateur", (object?)await DemandeClotureeV2.UtilisateurV2Async(geste, ct) ?? DBNull.Value),
             new SqlParameter("@designation", designation.Length > 255 ? designation[..255] : designation),
-            new SqlParameter("@ligne", (object?)(adresse.Ligne is { Length: > 0 } l ? l : ".") ?? DBNull.Value),
+            new SqlParameter("@ligne", (object?)adresse.Ligne ?? DBNull.Value),
             new SqlParameter("@suite", (object?)adresse.Suite ?? DBNull.Value), new SqlParameter("@cp", (object?)adresse.CodePostal ?? DBNull.Value),
             new SqlParameter("@localite", (object?)adresse.Localite ?? DBNull.Value), new SqlParameter("@pays", (object?)adresse.Pays ?? DBNull.Value),
             new SqlParameter("@tva", tva));
@@ -201,8 +208,25 @@ public static class EcritureFactures
         // NF525 : la facture et ses articles écrits, elle entre dans la file de trg_AfterInsertFacture (Facture.cs:1115, SignatureNf525V2.cs).
         await SignatureNf525V2.NouvelleFactureAsync(geste, numero, articles.Count, ct);
         if (marquerFacturee) await MarquerFactureeAsync(geste, idDemande, ct);
+        if (rangerFlux) await RangerFluxAsync(geste, numero, ct);
 
         return (new FactureEcrite(numero, numeroDemande, client, abrege, ttc, tva, [.. articles.Select(a => a.Id)], payeur), null);
+    }
+
+    // fix-ok: cause mesuree (lot 35 du plan-9ec7f16d, 24/12/2026, demandes 7010131 et 6997003) -- la V3 laissait FACTU_NUMERO_GED_DONNEES_XML vide ; RIG_DEV la porte sur toutes les
+    // factures depuis le 11/03/2026 (3 192 sur 3 278 depuis le 10/03), aucune avant le 09/03.
+    /// <summary>
+    /// Range le flux XML de la facture dans la GED et pose son numéro sur elle (Facture.SetFluxXML, Facture.cs:790-800 et 822-828) : le même flux que l'édition
+    /// (<see cref="Editions.Facture.FluxAsync"/>), relu dans la transaction, références et « à l'attention de » comprises -- à appeler quand la facture est complète. Une facture
+    /// que RIG v2 ne saurait pas fusionner (client sans adresse, demande sans affaire) reste sans flux : « Visualiser » en dit la raison.
+    /// </summary>
+    internal static async Task RangerFluxAsync(GesteEnCours geste, string numeroFacture, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_NUMERO_GED_DONNEES_XML", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.GED_RIG", ct)) return;
+        var flux = await Editions.Facture.FluxAsync(new Editions.Facture.Lecture(geste.Base, geste.Transaction), numeroFacture, null, geste.Maintenant, ct);
+        if (flux.Document is null) return;
+        var document = await EditionsV2.FluxAsync(geste, flux.Document.ToString(), ct, "FACTURE.FACTU_NUMERO_GED_DONNEES_XML", new System.Text.UTF8Encoding(false));
+        await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_NUMERO_GED_DONNEES_XML = @d WHERE FACTU_NUMERO_FACTURE = @f", ct, new SqlParameter("@d", document), new SqlParameter("@f", numeroFacture));
     }
 
     /// <summary>

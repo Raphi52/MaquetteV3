@@ -167,7 +167,13 @@ internal static class FacturationV2
     }
 
     /// <summary>Une adresse saisie, pas encore en base (rcs.Adresse : sa voie, son code postal, sa localité en majuscules, son pays).</summary>
-    internal sealed record AdresseSaisie(string NomVoie, string CodePostal, string Localite, string Pays = "FRA", string? Suite = null);
+    internal sealed record AdresseSaisie(string NomVoie, string CodePostal, string Localite, string Pays = "FRA", string? Suite = null)
+    {
+        /// <summary>Le numéro, son complément et le type de la voie quand la source les sépare (le payeur d'un dépôt dématérialisé : FluxDepotDcaV2) ; null sinon.</summary>
+        public string? NumeroVoie { get; init; }
+        public string? ComplementNumero { get; init; }
+        public string? TypeVoie { get; init; }
+    }
 
     /// <summary>L'encaissement saisi (OPE_FACTU_ENCAISS) ; montant null : le TTC de la facture.</summary>
     internal sealed record EncaissementSaisi(string Mode, decimal? Montant, string? Titre, string? Banque, string? Payeur);
@@ -594,6 +600,15 @@ internal static class FacturationV2
     /// (« Tentative d'ajout d'un article non PR ou TI », rendu en refus) ; pas de frais postaux pour une boite au greffe
     /// (Facture.GererFraisPostaux) ; un titre calcule emporte sa composition (Facture.cs:718-728).
     /// </summary>
+    /// <summary>Le TTC d'une liste d'articles, comme ArticleDataExtend.MontantTTC (RigMetier Facture\ArticleData.cs:131-180) : les HT se somment par taux de TVA, la TVA s'arrondit
+    /// sur la somme -- 1,08 + 1,18 à 20 % font 2,71, pas 2,72 -- et les charges s'ajoutent.</summary>
+    internal static async Task<decimal> MontantTtcAsync(GesteEnCours geste, IReadOnlyList<ArticleDemande> articles, DateTime dateReference, CancellationToken ct)
+    {
+        var lignes = (await TarifierLignesAsync(geste, articles, dateReference, false, ct)).Lignes;
+        var tva = lignes.GroupBy(l => l.Taux).Sum(g => g.Sum(l => l.PrixUht * l.Quantite) * (decimal)g.Key / 100);
+        return lignes.Sum(l => l.PrixUht * l.Quantite + l.Bodacc + l.Inpi + l.Autre) + Math.Round(tva, 2, MidpointRounding.AwayFromZero);
+    }
+
     private static async Task<(List<LigneTarifee> Lignes, List<string> Ignores, string? NonPrTi)> TarifierLignesAsync(GesteEnCours geste,
         IEnumerable<ArticleDemande> articles, DateTime dateReference, bool boiteAuGreffe, CancellationToken ct)
     {
@@ -661,8 +676,9 @@ internal static class FacturationV2
         {
             // La liste de RIG v2 (RefreshListeClient, OPE_FACTU_RCS.cs:128-154) : le client du dernier dépôt, le siège, le premier dirigeant ;
             // le premier de la liste est proposé.
-            var (dernier, expeDernier) = await DernierClientAsync(geste, entite, codeProcessus, demat, ct);
-            client = dernier ?? await SiegeAsync(geste, entite, ct) ?? await PremierDirigeantAsync(geste, entite, ct);
+            // Un dépôt dématérialisé propose d'abord son PAYEUR (OPE_FACTU_RCS.cs:140-147 : _CreateClientFromInfosDemat, sans client d'expédition, FT 15336).
+            var (dernier, expeDernier) = clientPropose is not null ? (null, null) : await DernierClientAsync(geste, entite, codeProcessus, demat, ct);
+            client = clientPropose ?? dernier ?? await SiegeAsync(geste, entite, ct) ?? await PremierDirigeantAsync(geste, entite, ct);
             expedition = expeDernier;
             if (client is null)
                 return (null, null, Erreur(ChampClient, "Le mode de facturation doit être sélectionné dans l'étape 'Facturation -> Gestion Commerciale' ou la facturation " +
@@ -708,8 +724,9 @@ internal static class FacturationV2
     internal static Task<int> InsererAdresseAsync(GesteEnCours geste, AdresseSaisie a, CancellationToken ct)
         => geste.InsererAsync("rcs.Adresse", "Id", new Dictionary<string, object?>
         {
+            ["NumeroVoie"] = a.NumeroVoie, ["ComplementNumero"] = a.ComplementNumero, ["TypeVoie"] = a.TypeVoie,
             ["NomVoie"] = a.NomVoie, ["CodePostal"] = a.CodePostal, ["Localite"] = a.Localite.ToUpperInvariant(), ["Pays"] = a.Pays, ["SuiteAdresse"] = a.Suite,
-        }, ct);
+        }.Where(v => v.Value is not null || v.Key is "NomVoie" or "CodePostal" or "Localite" or "Pays" or "SuiteAdresse").ToDictionary(v => v.Key, v => v.Value), ct);
 
     /// <summary>Article.LitComposition (Article.cs:136-149) : les articles qui composent le titre <paramref name="idTitre"/> (leur code) et
     /// leur quantité, dans l'ordre de classement.</summary>
@@ -1320,7 +1337,7 @@ internal static class FacturationV2
                 new SqlParameter("@c", idClient), new SqlParameter("@id", tarife));
 
         // La facture (PROC_FACTURE par le moteur : les règles de Facture.Sauve).
-        var (facture, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct, payeurFacture);
+        var (facture, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct, payeurFacture, rangerFlux: false);
         if (facture is null) return (null, null, refus);
 
         // Les réclamations non facturées de la demande et les refus non facturés du dossier (RRAFA_NUMERO_FACTURE), cases cochées ou non
@@ -1329,6 +1346,7 @@ internal static class FacturationV2
             await geste.EcrireAsync("UPDATE v2.RECLAMATION_REFUS_A_FACTURER SET RRAFA_NUMERO_FACTURE = @f WHERE RRAFA_ID_RRAFA = @id", ct,
                 new SqlParameter("@f", facture.Numero), new SqlParameter("@id", ligne));
         await EcrireInterlocuteurAsync(geste, p.Interlocuteur, facture.Numero, idClient, ct);
+        await EcritureFactures.RangerFluxAsync(geste, facture.Numero, ct);
 
         var (reactive, encaissement, montant) = await ClientEtEncaissementAsync(geste, p, d, idClient, facture.Client, facture.Ttc, ct);
         return (new Facturation(facture, ecrits, encaissement, montant, p.Encaissement?.Mode, clientCree,
@@ -1552,13 +1570,7 @@ internal static class FacturationV2
     }
 
     /// <summary>Les colonnes facultatives d'ARTICLE_UTILISE que la base porte (toutes dans RIG_DEV ; les tables des bancs en ont moins).</summary>
-    private static async Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, CancellationToken ct)
-    {
-        var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var r = await geste.LireAsync("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'v2.ARTICLE_UTILISE')", ct);
-        while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
-        return colonnes;
-    }
+    private static Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, CancellationToken ct) => geste.ColonnesAsync("v2.ARTICLE_UTILISE", ct);
 
     // ------------------------------------------------------------ 4. LA FACTURE D'UNE INSTANCE (plan-0b5d53ce, lot 5, 03/12/2026)
     // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la facture d'une injonction et celle du depot qui la

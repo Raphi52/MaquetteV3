@@ -54,4 +54,20 @@ describe('File : une ligne refusée que la relecture ne rend plus reste en rouge
     // Le compte des lignes en rouge le dit : une ligne a corriger.
     expect(container.textContent).toContain('À corriger')
   })
+
+  // Lot 37 du plan-9ec7f16d (24/12/2026), « Intégrer des créances » : le serveur rend 8 erreurs pour trois creances, l'ecran annonce « 8 points a completer »
+  // et n'en montrait que 4 -- la derniere erreur d'une ligne effacait les precedentes (erreursDeLignes, commun.tsx).
+  it('une ligne refusée pour deux raisons les montre toutes les deux', async () => {
+    const adresse = 'SLDI : l’adresse du créancier est manquante.', audience = 'SLDI : son audience n’est pas saisie.'
+    installerFauxPont({
+      'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [refusee], exemples: [] }),
+      'EcranGenere.Geste': () => ({ fait: false, message: 'Intégration impossible : 2 points à compléter, en rouge.', sansEcrivain: false, ids: [],
+                                    erreurs: [{ champ: '', message: adresse, id: 'dossier:2' }, { champ: '', message: audience, id: 'dossier:2' }] }),
+    })
+    const { container } = render(<EcranGenere descripteur={relances} />)
+    await waitFor(() => expect(container.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(1))
+    fireEvent.click(container.querySelector<HTMLInputElement>('tbody input[type="checkbox"]')!)
+    fireEvent.click(bouton(container, 'Générer les courriers de relance'))
+    await waitFor(() => expect(container.querySelector('.rig-eg-ligne__erreur')?.textContent).toBe(`${adresse} ${audience}`))
+  })
 })

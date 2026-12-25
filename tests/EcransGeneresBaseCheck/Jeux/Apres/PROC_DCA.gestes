@@ -223,3 +223,168 @@ valeur: Facturation › Mode de facturation = Tarifer
 resultat: refuse
 message: Le greffe ne facture pas les refus de dépôt de comptes (réglage DCA_GENERE_FACTURE_REFUS) : leurs frais sont facturés avec le dépôt suivant (« Ajout frais refus »).
 erreur: Facturation › Mode de facturation = Le greffe ne facture pas les refus de dépôt de comptes (réglage DCA_GENERE_FACTURE_REFUS) : leurs frais sont facturés avec le dépôt suivant (« Ajout frais refus »).
+---
+# Lot 35 du plan-9ec7f16d (24/12/2026), les ecarts d'un depot avec RIG v2 (tirages-lot33.md). Avant ce lot, chaque controle des blocs 13 a 21 marque « avant : » rendait l'autre valeur.
+# 13. LA DEMANDE DU GUICHET (D8) : l'arrivee a pose D2635101 ; « Vérifier » la montre, et pas la demande vide D2635105. Avant : aucune proposition, une seconde demande.
+geste: Creer
+verifier: oui
+valeur: Dossier RCS › Numéro de gestion = 2001B35001
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+resultat: verifie
+proposition: Dossier RCS › Demande en attente = D2635101
+proposition: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : LOT35 SIGMA SAS - 31/12/2025
+proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
+proposition: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
+proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des ann… · 4,03 € HT · TVA 20 % · 4,84 € TTC
+proposition: Facturation › Articles = 821 · TAXES INPI (Depôt Comptes Annuels) · 0,00 € HT · TVA 0 % · 5,45 € TTC
+proposition: Facturation › Articles = 835 · TAXES BODACC (Dépôt des Comptes Annuels) · 0,00 € HT · TVA 0 % · 25,00 € TTC
+proposition: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC
+proposition: Éditions › Tableau des éditions = [
+proposition: Éditions › Tableau des éditions = {"id":"LOT2_ENVOI_FORMA_RCS","code":"LOT2_ENVOI_FORMA_RCS","Document":"lettre d'envoi formalité RCS","Destinataire":"LOT35 SIGMA SAS","propose":"LOT35 SIGMA SAS","Envoi":"file AMIDCA","Imprimer":"oui"},
+proposition: Éditions › Tableau des éditions = {"id":"DCA_FACTURE_DCA","code":"DCA_FACTURE_DCA","Document":"Facture","Destinataire":"LOT35 SIGMA SAS","propose":"LOT35 SIGMA SAS","Envoi":"file AMIDCA","Imprimer":"oui"},
+proposition: Éditions › Tableau des éditions = {"id":"LOT2_CDCA_CERTIF_DEP","code":"LOT2_CDCA_CERTIF_DEP","Document":"Certificat de dépôt des comptes","Destinataire":"LOT35 SIGMA SAS","propose":"LOT35 SIGMA SAS","Envoi":"file AMIDCA","Imprimer":"oui"},
+proposition: Éditions › Tableau des éditions = {"id":"LOT1_CDCA_2_IMP","code":"LOT1_CDCA_2_IMP","Document":"Bordereau de numérisation","Destinataire":"Document interne","propose":"Document interne","Envoi":"immédiate","Imprimer":"oui"},
+proposition: Éditions › Tableau des éditions = {"id":"BDX_MANDA_DCA","code":"BDX_MANDA_DCA","Document":"Bordereau du mandataire","Destinataire":"Document interne","propose":"Document interne","Envoi":"immédiate","Imprimer":"oui"}
+proposition: Éditions › Tableau des éditions = ]
+---
+# 14. Elle est REPRISE (ETP_EXERCICES.cs:107-112), le nom de la demande porte la cloture (D3 ; avant : la designation seule), le depot n'est pas « objet du depot » (D1 ; avant : 1),
+#    la facture a l'adresse « 570A avenue des Comptes » et aucune suite « . » (D6), son edition est verrouillee, et le client de la demande est ecrit dans EXPRIMER (D12 ; avant : aucun).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35001
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+resultat: fait
+contient: demande D2635101 du 20/10/2026 reprise
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM, '|', (SELECT COUNT(*) FROM v2.DEMANDE AS x WHERE x.DMND_ID_DSRCS = 2635001)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 2635101 => V|LOT35 SIGMA SAS (31/12/2025)|2
+controle: SELECT STRING_AGG(CONVERT(int, e.EstObjetDepot), ',') FROM rcs.EvenementRegistre AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_ACTRC = e.IdAction WHERE d.DMND_ID_DMND = 2635101 => 0
+controle: SELECT CONCAT(FACTU_LIGNE_ADRESSE_FACTURATION, '|', ISNULL(FACTU_SUITE_ADRESSE_FACTURATION, 'NULL'), '|', FACTU_LOCALITE_POSTALE_FACTURATION) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = 'D2635101' => 570A avenue des Comptes|NULL|GRENOBLE
+# Le XML de la facture en GED (D14 ; toutes les factures de RIG v2 depuis le 11/03/2026) ; avant : aucun.
+controle: SELECT CONCAT(g.GDRG_EXTENSION, '|', g.GDRG_REFERENCE) FROM v2.FACTURE AS f JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = f.FACTU_NUMERO_GED_DONNEES_XML WHERE f.FACTU_NUM_DEMANDE = 'D2635101' => xml|FACTURE.FACTU_NUMERO_GED_DONNEES_XML
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', e.DMNED_READ_ONLY), ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = 2635101 AND e.DMNED_CODE_MAQUETTE LIKE 'FACT[_]%' => FACT_3_IMP:1
+controle: SELECT CONCAT(COUNT(*), '|', MAX(x.X_EXPRM_TYPE_ADRESSE), '|', MAX(x.X_EXPRM_CATEGORIE_CLIENT), '|', MAX(CASE WHEN x.X_EXPRM_ID_CLIEN = f.FACTU_ID_CLIEN THEN 'client de la facture' END)) FROM v2.EXPRIMER AS x JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = 'D2635101' WHERE x.X_EXPRM_ID_DMND = 2635101 => 1|P|DIVERS|client de la facture
+---
+# 15. LA CONFIDENTIALITE DU FLUX (C) : les colonnes d'OMEGA sont a 0, comme RIG v2 les laisse, son XML dit « résultat confidentiel ». « Vérifier » coche la case et propose le payeur, ses
+#    references et son courriel (D7, D9). Avant : rien de propose, le depot paraissait public.
+geste: Creer
+verifier: oui
+valeur: Dossier RCS › Numéro de gestion = 2001B35002
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+resultat: verifie
+proposition: Exercices › Résultat confidentiel = oui
+proposition: Facturation › Articles = 26-51 · Dépôt des comptes annuels assortis d'une déclaration de con… · 5,05 € HT · TVA 20 % · 6,06 € TTC
+proposition: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
+proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des ann… · 4,03 € HT · TVA 20 % · 4,84 € TTC
+proposition: Facturation › Articles = 835 · TAXES BODACC (Dépôt des Comptes Annuels) · 0,00 € HT · TVA 0 % · 25,00 € TTC
+proposition: Facturation › Références client = REFLOT35
+proposition: Facturation › Courriel du client = depot.lot35@exemple.fr
+proposition: Éditions › Tableau des éditions = [
+proposition: Éditions › Tableau des éditions = {"id":"LOT2_ENVOI_FORMA_RCS_DEMAT","code":"LOT2_ENVOI_FORMA_RCS_DEMAT","Document":"lettre d'envoi formalité RCS","Destinataire":"CABINET PAYEUR LOT35","propose":"CABINET PAYEUR LOT35","Envoi":"file AMIDCA","Imprimer":"non"},
+proposition: Éditions › Tableau des éditions = {"id":"DCA_FACTURE_DCA_DEMAT","code":"DCA_FACTURE_DCA_DEMAT","Document":"Facture","Destinataire":"CABINET PAYEUR LOT35","propose":"CABINET PAYEUR LOT35","Envoi":"file AMIDCA","Imprimer":"non"},
+proposition: Éditions › Tableau des éditions = {"id":"LOT2_CDCA_CERTIF_DEP_DEMAT","code":"LOT2_CDCA_CERTIF_DEP_DEMAT","Document":"Certificat de dépôt des comptes","Destinataire":"CABINET PAYEUR LOT35","propose":"CABINET PAYEUR LOT35","Envoi":"file AMIDCA","Imprimer":"oui"}
+proposition: Éditions › Tableau des éditions = ]
+---
+# 16. Le meme depot, une autre case cochee a la place de celle du flux : le resultat serait publie, il faut le confirmer. Rien n'est ecrit.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35002
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Exercices › Comptes consolidés = oui
+resultat: refuse
+contient: Le flux déclare un compte de résultat confidentiel et la case « Résultat confidentiel » n'est pas cochée
+---
+# 17. Le depot : confidentiel dans rcs.Depot, « déjà à l'INPI » (D5 ; avant : 0), facture au payeur du flux, sa reference et son courriel ; le courriel de l'INPI est PREPARE et range
+#     (D4 ; avant : aucun), jamais envoye (DMEEE_DATE_ENVOI vide).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35002
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+resultat: fait
+contient: courriel préparé pour depot.lot35@exemple.fr, non envoyé
+controle: SELECT CONCAT(CONVERT(int, p.EstResultatConfidentiel), CONVERT(int, p.EstConfidentiel), '|', CONVERT(int, p.EstEnvoyeInpi)) FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN rcs.Depot AS p ON p.Id = a.IdDepot WHERE d.DMND_ID_DMND = 2635102 => 10|1
+controle: SELECT CONCAT(c.Nom, '|', c.Email, '|', x.X_EXPRM_REFERENCES, '|', f.FACTU_LIGNE_ADRESSE_FACTURATION) FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = 2635102 AND x.X_EXPRM_ID_CLIEN = c.Id WHERE f.FACTU_NUM_DEMANDE = 'D2635102' => CABINET PAYEUR LOT35|depot.lot35@exemple.fr|REFLOT35|4 rue du Payeur
+controle: SELECT CONCAT(MIN(m.DMEEE_TYPE), '|', MIN(m.DMEEE_TO), '|', COUNT(m.DMEEE_DATE_ENVOI), ' envoyé') FROM v2.DEMANDE_EDITION_EMAIL AS m JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = m.DMEEE_ID_DMNED WHERE e.DMNED_ID_DMND = 2635102 => LOT35DEPOT|depot.lot35@exemple.fr|0 envoyé
+---
+# 18. PLUSIEURS MOTIFS (D15 ; 2 299 des 8 983 DCA reclames ou refuses depuis 2025 ; avant : saisie non lue) et LES FRAIS d'une demande de l'INPI (D10 ; avant : vides).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35003
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = INPMANQ
+valeur: Réclamation ou refus › Autres motifs = 9LIB : Le rapport de gestion manque.
+valeur: Réclamation ou refus › Frais de réclamation = 24,00
+resultat: fait
+contient: motif INPMANQ : Une pièce est manquante, non valide ou illisible., 9LIB : Le rapport de gestion manque.
+controle: SELECT STRING_AGG(CONCAT(m.MTFEV_NUM_ORDRE, ':', m.MTFEV_CODE_MOTIF), ',') WITHIN GROUP (ORDER BY m.MTFEV_NUM_ORDRE) FROM v2.MOTIF_EVENEMENT AS m JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = m.MTFEV_ID_EVNAT WHERE e.EVNAT_ID_DMND = 2635103 => 1:INPMANQ,2:9LIB
+controle: SELECT CAST(MAX(t.EVATDT_FRAIS_RECLAMATION) AS decimal(9,2)) FROM v2.EVENEMENT_ATTENDU_DETAIL AS t JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = t.EVATDT_ID_EVNAT WHERE e.EVNAT_ID_DMND = 2635103 => 24.00
+---
+# 19. Un autre motif inconnu : nomme, rien n'est ecrit.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35003
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = INPMANQ
+valeur: Réclamation ou refus › Autres motifs = ZZZ : inconnu
+resultat: refuse
+erreur: Réclamation ou refus › Autres motifs = Aucun motif « ZZZ » dans les motifs du greffe (CODE_MOTIF).
+---
+# 20. LE DEPOSANT S'EST TROMPE D'EXERCICE (D13 ; 180 depots sur 15 107 depuis juin 2025) : le flux de CHI est au 29/02/2024, le depot au 28/02/2024. Avant : refuse, « aucun dépôt dématérialisé ».
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35004
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2024-02-28
+valeur: Exercices › Date d'arrivée = 2026-11-04
+resultat: refuse
+contient: L'exercice renseigné par le déposant (29/02/2024) n'est pas celui que vous déposez (28/02/2024)
+# Le refus coche quand meme la confidentialite du flux : avant, rien n'etait propose et le depot paraissait public.
+proposition: Exercices › Bilan confidentiel = oui
+---
+# 21. Confirme : le depot est ecrit sur la demande du flux.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35004
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2024-02-28
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Exercices › Malgré les avertissements = oui
+resultat: fait
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(varchar(10), e.DateCloture, 103)) FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN rcs.Depot AS p ON p.Id = a.IdDepot JOIN rcs.Exercice AS e ON e.Id = p.IdExercice WHERE d.DMND_ID_DMND = 2635104 => V|28/02/2024
+---
+# 22. RECLAME SUR UN EXERCICE, DEPOSE SUR UN AUTRE (D17 ; 37 depots depuis juin 2025) : la reclamation sur l'exercice que le deposant a declare.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35005
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2022-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = INPMANQ
+resultat: fait
+---
+# 23. La reponse, deposee sur 2021 : la demande du flux est validee et sa reclamation recue. Avant : refuse, « L'exercice clos le 31/12/2021 n'est pas en réclamation ».
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35005
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2021-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Réclamation ou refus › Date de réception = 2026-11-10
+resultat: fait
+contient: exercice clos le 31/12/2021
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(varchar(10), MAX(t.EVATDT_DATE_RECEPTION), 103)) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS t ON t.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.DMND_ID_DMND = 2635106 GROUP BY d.DMND_ETAT_DEMANDE => V|10/11/2026
+---
+# 24. DES COMPTES CONSOLIDES annonces par le XML du flux (D16 ; 45 flux « CONSO » sur 47 sont des DCACO dans RIG_DEV). Avant : un depot social, « Dépôt des comptes annuels ».
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35006
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2024-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+resultat: fait
+contient: Dépôt des comptes consolidés
+controle: SELECT e.TypeEvenement FROM rcs.EvenementRegistre AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_ACTRC = e.IdAction WHERE d.DMND_ID_DMND = 2635107 => DCACO

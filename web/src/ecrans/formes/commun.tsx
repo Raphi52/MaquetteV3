@@ -553,11 +553,15 @@ export type ResultatsParGroupe = readonly { groupe: string; resultat: ResultatGe
 /** La cle d'une ligne pour ses erreurs : son groupe et son id (deux registres peuvent porter le meme id). */
 export const cleLigne = (l: { groupe: string; id?: string | null | undefined }) => `${l.groupe}\u0000${l.id ?? ''}`
 
-/** Les lignes qu'un refus met en rouge (ResultatGesteVue.erreurs avec un id), par cleLigne. */
+/** Les lignes qu'un refus met en rouge (ResultatGesteVue.erreurs avec un id), par cleLigne. Plusieurs erreurs sur une ligne se lisent toutes, comme sur
+ *  un champ (erreursDeChamps) : la derniere effacait les autres, « 8 points a completer » pour 4 visibles (« Integrer des creances », 24/12/2026). */
 export function erreursDeLignes(resultats: ResultatsParGroupe): Erreurs {
   const erreurs: Record<string, string> = {}
   for (const { groupe, resultat } of resultats)
-    for (const e of resultat.erreurs ?? []) if (e.id) erreurs[cleLigne({ groupe, id: e.id })] = e.message
+    for (const e of resultat.erreurs ?? []) if (e.id) {
+      const cle = cleLigne({ groupe, id: e.id })
+      erreurs[cle] = erreurs[cle] ? `${erreurs[cle]} ${e.message}` : e.message
+    }
   return erreurs
 }
 
@@ -1475,6 +1479,11 @@ export interface ProprietesTableLignes {
     /** Les lignes que « Tout cocher » prend, parmi les cochables (File, etatsToutCocher) ; absent, toutes. */
     enTout?: ((l: LigneTenue) => boolean) | undefined
   } | undefined
+  /** Ce qui se saisit sur la ligne meme (File, saisiesDeLigne) : une colonne par champ. `valeur` : null, la ligne n'a pas ce champ. */
+  saisies?: {
+    champs: ChampEcranVue[]; valeur: (l: LigneTenue, champ: ChampEcranVue) => string | null
+    changer: (l: LigneTenue, champ: ChampEcranVue, valeur: string) => void
+  } | undefined
   /** Le detail d'une ligne depliee (chevron) ; absent, pas de chevron. */
   detail?: ((l: LigneTenue) => ReactNode) | undefined
   /** Clic sur la ligne : montrer sa fiche (Fiche, Consultation), rouvrir son document (Saisie). Absent : le clic deplie son detail, sinon
@@ -1507,10 +1516,10 @@ const erreurDeLigne = (l: LigneTenue, erreurs: Erreurs) => erreurs[cleLigne(l)] 
  * elle ne se coche pas (CanSignature de RIG v2). L'etat a la largeur de son contenu (rig-eg-ajuste), l'identite prend le reste
  * (rig-eg-lignes, wwwroot/rig-ecrans-generes.css). Deux colonnes se lisent sans titre : l'en-tete n'est montre que s'il porte « Tout cocher ».
  */
-export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvrable, occupee, ouvrirEntiere, clavier, ouverte, actions, erreurs = {}, rien }: ProprietesTableLignes) {
+export function TableLignes({ d, vue, lignes, total, cases, saisies, detail, ouvrir, ouvrable, occupee, ouvrirEntiere, clavier, ouverte, actions, erreurs = {}, rien }: ProprietesTableLignes) {
   const [depliees, poserDepliees] = useState<ReadonlySet<number>>(() => new Set())
   const avecGroupe = d.groupes.length > 1
-  const nbColonnes = (cases ? 1 : 0) + (detail ? 1 : 0) + 2 + (actions ? 1 : 0)
+  const nbColonnes = (cases ? 1 : 0) + (detail ? 1 : 0) + 2 + (saisies?.champs.length ?? 0) + (actions ? 1 : 0)
   const cochable = cases?.cochable ?? ((l: LigneTenue) => !figee(l.etat) && !l.erreur)
   const cochables = cases ? lignes.filter((l) => cochable(l) && (cases.enTout?.(l) ?? true)) : []
   const toutesCochees = cases !== undefined && cochables.length > 0 && cochables.every((l) => cases.cochees.has(l.i))
@@ -1562,6 +1571,15 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
         <CelluleIdentite nom={nom} objet={[...numeros, l.precisions, avecGroupe ? l.groupe : ''].filter((t) => t !== '').join(' · ')}
                          apres={<>{avecGroupe && enExemple(vue, l) && <Exemple />}{attend && <EnCours>Ouverture du dossier…</EnCours>}</>}
                          titre={`${l.nom} — ${l.precisions}`} />
+        {saisies?.champs.map((c) => {
+          const valeur = saisies.valeur(l, c)
+          const cochee = cases?.cochees.has(l.i) ?? false
+          return (
+            <td key={c.libelle} className="rig-eg-ajuste rig-eg-saisie-ligne" onClick={(e) => e.stopPropagation()} title={valeur === null || cochee ? undefined : 'Cochez la ligne pour la modifier'}>
+              {valeur !== null && <ChampSaisie champ={c} valeur={valeur} lecture={!cochee} compact changer={(v) => saisies.changer(l, c, v)} />}
+            </td>
+          )
+        })}
         <td className="rig-eg-ajuste"><PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? l.etat}</PointEtat></td>
         {actions && <td className="rig-lm-cellule-menu"><MenuLigne actions={actions(l)} libelle={`Actions — ${l.nom}`} /></td>}
       </tr>,
@@ -1585,6 +1603,7 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
           {cases && <col style={{ width: '34px' }} />}
           {detail && <col style={{ width: '30px' }} />}
           <col />
+          {saisies?.champs.map((c) => <col key={c.libelle} />)}
           <col />
           {actions && <col style={{ width: '40px' }} />}
         </colgroup>
@@ -1600,6 +1619,7 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
             )}
             {detail && <th aria-label="Déplier" />}
             <th>{d.sujet.charAt(0).toUpperCase() + d.sujet.slice(1)}</th>
+            {saisies?.champs.map((c) => <th key={c.libelle} className="rig-eg-ajuste">{c.libelle}</th>)}
             <th className="rig-eg-ajuste">État</th>
             {actions && <th aria-label="Actions" />}
           </tr>

@@ -263,6 +263,7 @@ public static class EcritureRequisitions
         await geste.EcrireAsync("""
             UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_NOM = CASE WHEN @nom IS NULL THEN DMND_NOM ELSE NULLIF(@nom, '') END WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@nom", (object?)nom ?? DBNull.Value), new SqlParameter("@id", demande));
+        await CreationV2.DaterValidationAsync(geste, demande, ct);
         await CreationV2.CloreSessionAsync(geste, demande, "V", ct);
     }
 

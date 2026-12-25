@@ -61,8 +61,10 @@ public static class ListeCreancesContestees
         "DMNED_DESIGNATION_DESTINATAIRE", "DMNED_BLOC_ADRESSE_DESTINATAIRE", "DMNED_ADRESSE_MAIL_DESTINATAIRE", "DMNED_LES_NUMEROS",
     ];
 
-    /// <summary>Pose une liste par convocation du debiteur trouvee sur <paramref name="demandes"/> ; rend le nombre de listes, ou pourquoi il n'y en a pas (null : rien a dire).</summary>
-    internal static async Task<(int Listes, string? Motif)> PoserAsync(GesteEnCours geste, IReadOnlyList<int> demandes, IReadOnlyList<int> instances, CancellationToken ct)
+    /// <summary>Pose une liste par convocation du debiteur trouvee sur <paramref name="demandes"/> ; rend le nombre de listes, ou pourquoi il n'y en a pas (null : rien a dire).
+    /// <paramref name="demandeDuLot"/> : la demande qui porte les listes, celle du lot (EditionCreances.cs:1298, _demandeProcessus) ; null : celle de la convocation.</summary>
+    internal static async Task<(int Listes, string? Motif)> PoserAsync(GesteEnCours geste, IReadOnlyList<int> demandes, IReadOnlyList<int> instances, CancellationToken ct,
+        int? demandeDuLot = null)
     {
         if ((await CreationPcV2.ParametreAsync(geste, Reglage, ct))?.Trim() != "1") return (0, null);
         var marques = demandes.Select((_, i) => $"@d{i}").ToArray();
@@ -83,7 +85,7 @@ public static class ListeCreancesContestees
         foreach (var (demande, valeurs) in convocations)
         {
             valeurs["DMNED_LIBELLE_SOURCE"] = numeroPc;
-            if (await EditionsV2.DemandeEditionWordAsync(geste, demande, Parametre, ct, valeurs, flux) is { Refus: { } refus }) return (0, refus);
+            if (await EditionsV2.DemandeEditionWordAsync(geste, demandeDuLot ?? demande, Parametre, ct, valeurs, flux) is { Refus: { } refus }) return (0, refus);
         }
         return (convocations.Count, null);
     }

@@ -31,13 +31,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 internal static class EditionsV2
 {
     /// <summary>Les colonnes de <paramref name="table"/> dans la base du greffe (une base de banc n'en porte qu'une partie).</summary>
-    internal static async Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, string table, CancellationToken ct)
-    {
-        var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var r = await geste.LireAsync("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@table)", ct, new SqlParameter("@table", table));
-        while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
-        return colonnes;
-    }
+    internal static Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, string table, CancellationToken ct) => geste.ColonnesAsync(table, ct);
 
     /// <summary>Le parametre d'edition <paramref name="code"/> : son libelle et ce qu'il donne a la demande d'edition ; null s'il
     /// n'existe pas (CreateDemandeEditionByParametreGeneration rend null, DemandeEdition.cs:2580-2584).</summary>
@@ -162,9 +156,21 @@ internal static class EditionsV2
             ["DMNED_ENVOI_AU_COFFRE"] = false, ["DMNED_MAIL_ENVOYE_VALIDATION"] = false,
         };
         foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
+        VerrouillerFacture(valeurs);
         var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
         return await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
             valeurs.Where(v => presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+    }
+
+    // fix-ok: cause mesuree (lots 33 et 35 du plan-9ec7f16d, 24/12/2026) -- l'edition d'une facture restait modifiable (DMNED_READ_ONLY 0) : RIG v2 la
+    // verrouille a l'enregistrement, pour tout processus (RIG_DEV, 2026 : 12 281 editions FACT_3_IMP sur 12 281).
+    /// <summary>« Facture non modifiable » (DemandeEdition.Sauve, DemandeEdition.cs:1296-1298 ; isFacture, :2008 : la maquette « FACT_[0-9]*_IMP ») : l'edition
+    /// d'une facture passe en lecture seule, quel que soit l'ecran. Appelee juste avant chaque ecriture d'une demande d'edition.</summary>
+    internal static void VerrouillerFacture(IDictionary<string, object?> edition)
+    {
+        if (edition.TryGetValue("DMNED_CODE_MAQUETTE", out var maquette) && maquette is string code
+            && System.Text.RegularExpressions.Regex.IsMatch(code, "FACT_[0-9]*_IMP"))
+            edition["DMNED_READ_ONLY"] = true;
     }
 
     /// <summary>
@@ -207,7 +213,8 @@ internal static class EditionsV2
     /// d'edition de RIG v2 relit ce flux pour fusionner la maquette. Le XML est en ISO-8859-1, comme son en-tete le declare.
     /// Lot 18 du plan-0b5d53ce (04/12/2026) : extrait de RelancesRsurv.ListeDossiersAsync, qui le faisait seul pour les listes SDCA.
     /// </summary>
-    internal static async Task<string> FluxAsync(GesteEnCours geste, string xml, CancellationToken ct)
+    internal static async Task<string> FluxAsync(GesteEnCours geste, string xml, CancellationToken ct, string reference = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX",
+        System.Text.Encoding? encodage = null)
     {
         var numeroFlux = Guid.NewGuid().ToString().ToUpperInvariant();
         var nomFichier = $"{Guid.NewGuid().ToString().ToUpperInvariant()}.xml";
@@ -216,13 +223,13 @@ internal static class EditionsV2
         {
             using (var zip = new System.IO.Compression.ZipArchive(memoire, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
             using (var flux = zip.CreateEntry(nomFichier).Open())
-                flux.Write(System.Text.Encoding.Latin1.GetBytes(xml));
+                flux.Write((encodage ?? System.Text.Encoding.Latin1).GetBytes(xml));
             archive = memoire.ToArray();
         }
         await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
         {
             ["GDRG_NUM_DOCUMENT"] = numeroFlux, ["GDRG_EXTENSION"] = "xml", ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier,
-            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX",
+            ["GDRG_REFERENCE"] = reference,
             ["GDRG_LOGIN_NT_ARCHIVAGE"] = geste.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
         }, ct);
         return numeroFlux;
@@ -484,7 +491,7 @@ internal static class EditionsV2
 
     /// <summary>
     /// Les editions d'un geste, celles qui s'ouvrent marquees <see cref="EditionGeste.Produite"/> : un document deja produit
-    /// (DMNED_NUM_DOCUMENT_EDITION), ou un ETAT pose par la V3 (FUSION_CRYSTAL avec sa REQUETE), qu'ApercuEtatV2 affiche -- le tableau des
+    /// (DMNED_NUM_DOCUMENT_EDITION), ou un ETAT pose par la V3 (avec sa REQUETE), qu'ApercuEtatV2 affiche -- le tableau des
     /// editions (TableauEditionsGeste.tsx) n'offre « Visualiser » que sur elles. Appele une fois pour tous les ecrivains, apres la validation
     /// du geste (EcrivainEcran.JouerAsync) : chaque ecrivain d'etat bâtit son tableau a sa facon. Decision du chef pour le lot 47 du plan-0b5d53ce.
     /// </summary>
@@ -493,7 +500,7 @@ internal static class EditionsV2
         var aLire = editions.Where(e => e.IdEdition > 0 && !e.Produite).Select(e => e.IdEdition).Distinct().ToArray();
         if (aLire.Length == 0) return editions;
         var etats = await ApercuEtatV2.ColonnesAsync(baseGreffe, null, ct)
-            ? $" OR (DMNED_TYPE_GENERATION = '{ApercuEtatV2.TypeEtat}' AND DMNED_PARAMETRE_GENERATION LIKE '%REQUETE=%')" : "";
+            ? $" OR (DMNED_TYPE_GENERATION IN ('{ApercuEtatV2.TypeEtat}', '{ApercuEtatV2.TypeEtatDuPoste}') AND DMNED_PARAMETRE_GENERATION LIKE '%REQUETE=%')" : "";
         var marques = aLire.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand(
             $"SELECT DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND (DMNED_NUM_DOCUMENT_EDITION IS NOT NULL{etats})",

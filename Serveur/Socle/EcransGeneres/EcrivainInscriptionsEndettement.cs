@@ -1039,6 +1039,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         {
             demande = new CreationV2.DemandeCreee(reclamee.Id, reclamee.Numero, reclamee.IdAffaire);
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", demande.Id));
+            await CreationV2.DaterValidationAsync(geste, demande.Id, ct);
             if (await ReclamationRefusV2.EvenementAsync(geste, demande.Id, TypeEvenement, ct) is { } evenementReclame)
                 await ReclamationRefusV2.ReceptionAsync(geste, evenementReclame, reception!.Value, survenus: true, ct);
         }

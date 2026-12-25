@@ -78,6 +78,8 @@ internal static partial class Programme
         if (Argument("--creances-contestees") is not null) { await CreancesContesteesAsync(v3, v2, sortie); return Bilan(); }
         if (Argument("--actes-numerises") is not null) { await ActesNumerisesAsync(v2); return Bilan(); }
         if (Argument("--siege-etranger") is not null) { await BordereauSiegeEtrangerAsync(v3, v2); return Bilan(); }
+        // Les factures seules (lot 35 du plan-9ec7f16d) : le banc entier dure plus de quarante minutes.
+        if (Argument("--factures") is not null) { await FacturesAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementRequisitions) { await RequisitionsAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementReclamations) { await ReclamationsAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }

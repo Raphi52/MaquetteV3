@@ -194,6 +194,7 @@ internal static class RelancesRsurv
             valeurs["DMNED_LES_NUMEROS"] = numeroGestion;
             valeurs["DMNED_LIBELLE_SOURCE"] = numeroGestion;
         }
+        EditionsV2.VerrouillerFacture(valeurs);
         // Les colonnes que la table du greffe porte (une base de banc n'en a qu'une partie) : celles de RIG v2 sinon.
         var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
         await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
@@ -377,14 +378,7 @@ internal static class RelancesRsurv
     }
 
     /// <summary>Les colonnes de <paramref name="table"/> dans la base du greffe.</summary>
-    internal static async Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, string table, CancellationToken ct)
-    {
-        var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var r = await geste.LireAsync("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@table)", ct,
-                                                  new SqlParameter("@table", table));
-        while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
-        return colonnes;
-    }
+    internal static Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, string table, CancellationToken ct) => geste.ColonnesAsync(table, ct);
 
     /// <summary>La premiere valeur d'un SELECT dans la transaction du geste ; null sans ligne.</summary>
     internal static async Task<object?> Scalaire(GesteEnCours geste, string sql, CancellationToken ct, params SqlParameter[] p)

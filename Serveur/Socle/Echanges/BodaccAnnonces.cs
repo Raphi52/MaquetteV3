@@ -81,7 +81,15 @@ public static class AnnoncesBodacc
     public static readonly FamilleBodacc C = new("BODACC_C", "BODACC_C", "dépôts des comptes", ["C"], "ITDPC",
         "Bodacc_DPC_ent_v150.xsd", typeof(BodaccXsd.Dpc.DPC_Bilan), false);
 
-    /// <summary>Les quatre familles, dans l'ordre ou la V3 construit leurs fichiers.</summary>
+    /// <summary>
+    /// Le rapport relatif a l'impot sur les benefices (WI 1156 ; BodaccCbcEdiSortant.cs, ajoute a RIG v2 le 13/11/2026) : redige comme un depot de comptes, mais seul dans son bordereau « CBC »,
+    /// avec son schema et son fichier. Son type d'annonce (<see cref="TypeCbc"/>) est un « C » dans TYPE_BODACC : c'est lui qui le separe (SelectionBodaccRcs.cs:44-54).
+    /// </summary>
+    public static readonly FamilleBodacc Cbc = new("BODACC_CBC", "BODACC_CBC", "rapports sur l'impôt sur les bénéfices", ["CBC"], "ITCBC",
+        "Bodacc_CBC_ent_v020.xsd", typeof(BodaccXsd.Cbc.CBC_Rapport), false);
+    public const string TypeCbc = "C0399";
+
+    /// <summary>Les quatre familles d'origine, dans l'ordre ou la V3 construit leurs fichiers.</summary>
     public static IReadOnlyList<FamilleBodacc> Familles { get; } = [A, B, Pcl, C];
 
     /// <summary>
@@ -96,14 +104,17 @@ public static class AnnoncesBodacc
         new("BOPF_Procedure", "BOPF_PROCEDURE", "procédures collectives de Polynésie", Pcl.TypesBordereau, "ITProcedure", "BOPF_Procedure_v01.xsd", typeof(BopfXsd.Procedure.SchemaProcedure_Type), true) { Liste = "AnnoncesBOPF" },
     ];
 
+    /// <summary>Tout ce qu'un greffe envoie a la DILA : les quatre familles, puis les rapports sur l'impot.</summary>
+    public static IReadOnlyList<FamilleBodacc> FamillesDila { get; } = [.. Familles, Cbc];
+
     /// <summary>Un greffe de Polynesie (9871 Papeete, 9879).</summary>
     public static bool EstPolynesie(string greffe) => greffe.StartsWith("987", StringComparison.Ordinal);
 
     /// <summary>Les familles des annonces d'un greffe : celles de la DILA, ou celles de la Polynesie.</summary>
-    public static IReadOnlyList<FamilleBodacc> FamillesDe(string greffe) => EstPolynesie(greffe) ? FamillesPolynesie : Familles;
+    public static IReadOnlyList<FamilleBodacc> FamillesDe(string greffe) => EstPolynesie(greffe) ? FamillesPolynesie : FamillesDila;
 
     /// <summary>Cet EDI est-il un envoi d'annonces, DILA ou Polynesie ?</summary>
-    public static bool EstUnEnvoi(string codeEdi) => Familles.Concat(FamillesPolynesie).Any(f => f.CodeEdi == codeEdi);
+    public static bool EstUnEnvoi(string codeEdi) => FamillesDila.Concat(FamillesPolynesie).Any(f => f.CodeEdi == codeEdi);
 
     /// <summary>Les schemas du journal officiel de Polynesie, a cote de ceux de la DILA (EDI_SORTANT_PARAMETRE, « SchemaValidateur »).</summary>
     public const string DossierSchemasPolynesieParDefaut = @"\\ged2\Schema_RIG_XSD$\BOPF";
@@ -118,8 +129,8 @@ public static class AnnoncesBodacc
     /// Exclure les transmissions dès la sélection, sans réécrire les lignes historiques.
     /// </summary>
     private static string SqlAExtraire(FamilleBodacc f) => f.ParBordereau
-        ? $"SELECT BRDRC_ID_BRDRC FROM v2.BORDEREAU WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BRDRC_TYPE_BODACC IN {Types(f)}"
-        : $"SELECT BDCCR_ID_BDCRC FROM v2.BODACC INNER JOIN v2.BORDEREAU ON BDCCR_ID_BRDRC = BRDRC_ID_BRDRC WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BDCCR_ETAT_XML = '1' AND BRDRC_TYPE_BODACC IN {Types(f)}";
+        ? $"SELECT BRDRC_ID_BRDRC, BRDRC_ID_BRDRC FROM v2.BORDEREAU WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BRDRC_TYPE_BODACC IN {Types(f)}"
+        : $"SELECT BDCCR_ID_BDCRC, BRDRC_ID_BRDRC FROM v2.BODACC INNER JOIN v2.BORDEREAU ON BDCCR_ID_BRDRC = BRDRC_ID_BRDRC WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BDCCR_ETAT_XML = '1' AND BRDRC_TYPE_BODACC IN {Types(f)}";
 
     /// <summary>
     /// Y a-t-il, pour cette famille dans ce greffe, une annonce a extraire qui n'a pas eu de flux depuis <paramref name="debutSoiree"/> ?
@@ -130,27 +141,41 @@ public static class AnnoncesBodacc
                                                   CancellationToken ct)
         => (await IdentifiantsAExtraireAsync(baseGreffe, commune, f, greffe, debutSoiree, ct)).Count != 0;
 
+    /// <summary>
+    /// Une annonce que le partenaire a rejetee et que l'agent renvoie repart dans un AUTRE bordereau : son envoi precedent, confirme et applique, ne la retient plus (lot 28 du
+    /// plan-9ec7f16d). Dans le meme bordereau, ou tant que l'ancien fichier attend sa confirmation, elle ne part jamais deux fois. @b ou b.Bordereau : le bordereau d'aujourd'hui.
+    /// </summary>
+    private static string RenvoyeeAilleurs(string flux, string bordereau) => $"""
+        EXISTS (SELECT 1 FROM edi.BodaccSource s JOIN edi.BodaccTransmission t ON t.IdFichier = s.IdFichier AND t.Applique = 1 WHERE s.IdFlux = {flux} AND s.IdBordereau <> {bordereau})
+        """;
+
     // Une ligne en attente de confirmation est encore « a envoyer » dans le greffe.
     // L'ecarter avant de charger le schema et de serialiser de nouveau son XML.
     private static async Task<List<int>> IdentifiantsAExtraireAsync(SqlConnection baseGreffe, SqlConnection commune, FamilleBodacc f, string greffe,
                                                         DateTime? debutSoiree, CancellationToken ct)
     {
         var ids = new List<int>();
+        var bordereaux = new List<string>();
         await using (var cmd = new SqlCommand(SqlAExtraire(f) + " ORDER BY 1;", baseGreffe))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
-            while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
+            while (await r.ReadAsync(ct))
+            {
+                ids.Add(r.GetInt32(0));
+                bordereaux.Add($"{r.GetInt32(0)}:{r.GetInt32(1)}");
+            }
         if (ids.Count == 0) return ids;
-        await using var deja = new SqlCommand("""
+        await using var deja = new SqlCommand($"""
             SELECT f.RigId FROM edi.FluxSortant f
+            JOIN (SELECT CONVERT(int, LEFT(value, CHARINDEX(':', value) - 1)) AS RigId, CONVERT(int, STUFF(value, 1, CHARINDEX(':', value), '')) AS Bordereau FROM STRING_SPLIT(@ids, ',')) b ON b.RigId = f.RigId
             WHERE f.CodeEdi = @edi AND f.CodeGreffe = @g AND (f.CreeLe >= @debut OR f.Etat IN (1, 2) OR f.IdFichier IS NOT NULL)
-              AND f.RigId IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','))
+              AND NOT {RenvoyeeAilleurs("f.Id", "b.Bordereau")}
               AND NOT EXISTS (SELECT 1 FROM edi.BodaccEnAttenteDeReprise h
                               WHERE h.IdFlux = f.Id AND h.JustificatifNonEnvoi IS NOT NULL);
             """, commune);
         deja.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = f.CodeEdi });
         deja.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = greffe });
         deja.Parameters.Add(new SqlParameter("@debut", SqlDbType.DateTime2) { Value = (object?)debutSoiree ?? DBNull.Value });
-        deja.Parameters.Add(new SqlParameter("@ids", SqlDbType.NVarChar, -1) { Value = string.Join(',', ids) });
+        deja.Parameters.Add(new SqlParameter("@ids", SqlDbType.NVarChar, -1) { Value = string.Join(',', bordereaux) });
         var traites = new HashSet<int>();
         await using (var r = await deja.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) traites.Add(r.GetInt32(0));
@@ -182,7 +207,7 @@ public static class AnnoncesBodacc
         return new BilanExtraction(greffe, ids.Count, extraits, erreurs);
     }
 
-    private static string Classe(FamilleBodacc f) => f == A ? "BodaccAEdiSortant" : f == B ? "BodaccBEdiSortant" : f == C ? "BodaccCEdiSortant"
+    private static string Classe(FamilleBodacc f) => f == A ? "BodaccAEdiSortant" : f == B ? "BodaccBEdiSortant" : f == C ? "BodaccCEdiSortant" : f == Cbc ? "BodaccCbcEdiSortant"
         : f == Pcl ? "BodaccPclEdiSortant" : f.CodeEdi == "BOPF_IMMAT" ? "BodaccPFImmatEdiSortant" : f.CodeEdi == "BOPF_MODIF_RAD" ? "BodaccPFModifRadEdiSortant" : "BodaccPFProcedureEdiSortant";
 
     // Meme verrou pour l'extraction, l'affectation a un fichier et la reprise, y compris entre serveurs.
@@ -253,10 +278,11 @@ public static class AnnoncesBodacc
             {
                 await VerrouillerAsync(commune, tx, f, ct);
                 // La selection des annonces precede la transaction. Un autre passage a pu terminer entre-temps.
-                await using var deja = new SqlCommand("""
-                    SELECT 1 FROM edi.FluxSortant WHERE CodeEdi = @edi AND CodeGreffe = @g AND RigId = @id
-                      AND (Etat IN (1, 2) OR IdFichier IS NOT NULL);
+                await using var deja = new SqlCommand($"""
+                    SELECT 1 FROM edi.FluxSortant f WHERE CodeEdi = @edi AND CodeGreffe = @g AND RigId = @id
+                      AND (Etat IN (1, 2) OR IdFichier IS NOT NULL) AND NOT {RenvoyeeAilleurs("f.Id", "@b")};
                     """, commune, tx);
+                deja.Parameters.AddWithValue("@b", f.ParBordereau ? id : ligne["Bordereau"]!);
                 deja.Parameters.AddWithValue("@edi", f.CodeEdi);
                 deja.Parameters.AddWithValue("@g", greffe);
                 deja.Parameters.AddWithValue("@id", id);

@@ -22,7 +22,7 @@ internal static partial class Programme
             var facture = new Edition { Impression = true, TypeGeneration = "RIG_LOT_UN" };
             facture.Colonnes["DMNED_CODE_MAQUETTE"] = Facture.Maquette;
             var x = new Intercalage(new(new(1, Guid.NewGuid(), "pdf", "Test", ""), null, "NORMAL", "NORMAL", null,
-                true, false, new("TEST", false, facture), null, null, new Dictionary<string, DateTime>(), DateTime.Today, true), null);
+                true, false, new("TEST", false, facture), null, null, new Dictionary<(string Genre, string Valeur), DateTime>(), DateTime.Today, true), null);
             var ordre = Ordonner([lettre], [new('D', "D", "", "", true)], new(), x);
             Exiger(ordre.Count == 3 && ordre[0] == lettre && x.Ged.ContainsKey(ordre[1]) && ordre[2] == facture
                 && ordre.All(e => Equals(e.Colonnes.GetValueOrDefault("DMNED_MODE_ENVOI"), mode))
@@ -155,7 +155,7 @@ internal static partial class Programme
             facture.Colonnes["DMNED_CODE_MAQUETTE"] = Facture.Maquette;
             facture.Colonnes["DMNED_CODE_PROCESSUS"] = "FACT";
             var x = new Intercalage(new(piece, "COPIE_CONFORME", "NORMAL", "NORMAL", null, true, false,
-                new(origine, false, facture), null, null, new Dictionary<string, DateTime>(), e.Creation, true), null);
+                new(origine, false, facture), null, null, new Dictionary<(string Genre, string Valeur), DateTime>(), e.Creation, true), null);
             var lettre = modele.Copie();
             var ordre = await ComposerAsync(geste, [lettre], [new('D', lettre.Cible!.Valeur, "", "", true)], new(), x, default);
             var ids = await DeposerEditionsAsync(geste, e.IdDemande.Value, demande, numeros, ordre, x, default);
@@ -186,7 +186,7 @@ internal static partial class Programme
             Exiger(b.Recus == 0 && b.Attente.Any(a => a.Contains(motif, StringComparison.OrdinalIgnoreCase))
                 && await Nombre("""
                     SELECT (SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE)+(SELECT COUNT(*) FROM dbo.IMP_FICHIER)
-                         +(SELECT COUNT(*) FROM v2.LRAR_INFOS)+(SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='E')
+                         +(SELECT COUNT(*) FROM v2.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE IS NOT NULL)+(SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='E')
                     """) == 0, $"Pli synthétique refusé ({motif}), aucun fichier remis");
         }
         await Refus("scan judiciaire absent");
@@ -243,10 +243,11 @@ internal static partial class Programme
         var panne = false;
         try { await envoi.PasserAsync(passage, default); }
         catch (SqlException ex) when (ex.Number == 51005) { panne = true; }
-        Exiger(panne && await Nombre("""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='P' AND DMNED_NUM_LRAR IS NULL
+        // Le numéro du pli, celui de sa lettre, est posé avant la mise sous pli (OPE_TABLOT2.cs:740-760) ; seule la remise lui donne son enveloppe.
+        Exiger(panne && await Nombre($"""
+            SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='P' AND DMNED_NUM_LRAR='EDT{ids[0]:D10}'
              AND NOT EXISTS (SELECT 1 FROM dbo.IMP_ENVELOPPE) AND NOT EXISTS (SELECT 1 FROM dbo.IMP_FICHIER)
-             AND NOT EXISTS (SELECT 1 FROM v2.LRAR_INFOS)
+             AND NOT EXISTS (SELECT 1 FROM v2.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE IS NOT NULL)
             """) == 3, "Pli synthétique : panne au dernier fichier, trois éditions prêtes, aucune remise");
         await Sql("DROP TRIGGER v2.RefusRemise");
         var avant = await Deposer(Reediter);

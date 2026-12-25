@@ -9,7 +9,8 @@ namespace RigV3.Repetition;
 /// <summary>
 /// REJOUER UNE VRAIE INTEGRATION DE CREANCE (INTCREA) DANS LA V3 et comparer (lot 33 du plan-9ec7f16d, 24/12/2026).
 /// L'AVANT : la creance recue du mandataire (CREANCE_TRANSITOIRE) redevient a integrer ; celle de la demande est celle du meme creancier integree au meme instant.
-/// LE GESTE : « Integrer les creances selectionnees » par la route de l'ecran ; un lot de contestations se rejoue avec toutes les creances du lot.
+/// LE GESTE : « Integrer les creances selectionnees » par la route de l'ecran. Une contestation se rejoue AVEC SON LOT, comme l'agent l'a integree : RIG v2 ne convoque le debiteur qu'une fois
+/// par lot (lot 37 du plan-9ec7f16d). Une contestation arrivee sans la date de son acte la recoit dans le champ de l'ecran, celle du jour, que RIG v2 lui ecrit.
 /// COMPARES : la demande et ses dossiers ; pour une admission, la creance, son creancier et la transitoire ; pour une contestation, l'instance, ses parties, ses evenements et ses editions.
 /// </summary>
 internal static partial class RejouerFormalite
@@ -23,15 +24,24 @@ internal static partial class RejouerFormalite
         var d = (await LireAsync(v2, "SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND = @d AND DMND_CODE_PROSS = 'INTCREA' AND DMND_ETAT_DEMANDE = 'V'", ("@d", idDemande))).SingleOrDefault();
         if (d is null) { sortie.WriteLine($"Refuse : {idDemande} n'est pas une integration validee de la copie."); return 2; }
         var jour = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date;
-        var (nom, lot) = (T(d, "DMND_NOM"), T(d, "DMND_NOM").StartsWith("Contestations de", StringComparison.Ordinal));
+        var nom = T(d, "DMND_NOM");
+        var lot = nom.StartsWith("Contestations de", StringComparison.Ordinal) || nom.StartsWith("Admissions de", StringComparison.Ordinal);
+        var contestation = nom.StartsWith("Contestation", StringComparison.Ordinal);
+        // La demande du lot : elle encadre celles de ses creances (creee avant la premiere, validee juste apres la derniere). Lue dans la base entiere : la copie du jeu n'a que les demandes tirees.
+        await using var entiere = new SqlConnection(source ?? Source);
+        await entiere.OpenAsync();
+        var duLot = lot ? d : !contestation ? null : (await LireAsync(entiere, "SELECT TOP (1) * FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NOM LIKE 'Contestations de%' " +
+            "AND DMND_NUM_INDICATIF = LEFT(@p, 10) AND DMND_DATE_CREATION <= @c AND DMND_DATE_VALIDATION >= @v ORDER BY DMND_DATE_VALIDATION", ("@p", d["DMND_LES_NUMEROS"]), ("@c", d["DMND_DATE_CREATION"]), ("@v", d["DMND_DATE_VALIDATION"]))).SingleOrDefault();
         var creancier = nom[(nom.IndexOf("créance", StringComparison.Ordinal) + 7)..].Trim();
-        var transitoires = await LireAsync(v2, $"""
-            SELECT * FROM dbo.CREANCE_TRANSITOIRE WHERE CRTRA_NUM_PC = LEFT(@p, 10) AND CRTRA_DATE_INSERTION_RIG IS NOT NULL
-              AND {(lot ? "CRTRA_DATE_INSERTION_RIG BETWEEN DATEADD(minute, -10, @v) AND @v AND CRTRA_CREANCE_IS_CONTESTE = 1" : "@n LIKE LEFT(LTRIM(CRTRA_NOM_CR), 200) + '%' AND ABS(DATEDIFF(second, CRTRA_DATE_INSERTION_RIG, @c)) < 60")}
-            ORDER BY ABS(DATEDIFF(millisecond, CRTRA_DATE_INSERTION_RIG, @c))
-            """, ("@p", d["DMND_LES_NUMEROS"]), ("@c", d["DMND_DATE_CREATION"]), ("@v", d["DMND_DATE_VALIDATION"]), ("@n", creancier));
+        var transitoires = duLot is not null
+            ? await LireAsync(v2, "SELECT * FROM dbo.CREANCE_TRANSITOIRE WHERE CRTRA_NUM_PC = @p AND ISNULL(CRTRA_CREANCE_IS_CONTESTE, 0) = @k AND CRTRA_NATURE_ERREUR IS NULL AND CRTRA_DATE_INSERTION_RIG BETWEEN @c AND DATEADD(second, 10, @v) ORDER BY CRTRA_ID_CRTRA",
+                ("@p", duLot["DMND_NUM_INDICATIF"]), ("@k", contestation), ("@c", duLot["DMND_DATE_CREATION"]), ("@v", duLot["DMND_DATE_VALIDATION"]))
+            : [.. (await LireAsync(v2, "SELECT TOP (1) * FROM dbo.CREANCE_TRANSITOIRE WHERE CRTRA_NUM_PC = LEFT(@p, 10) AND CRTRA_DATE_INSERTION_RIG IS NOT NULL AND @n LIKE LEFT(LTRIM(CRTRA_NOM_CR), 200) + '%' " +
+                "AND ABS(DATEDIFF(second, CRTRA_DATE_INSERTION_RIG, @c)) < 60 ORDER BY ABS(DATEDIFF(millisecond, CRTRA_DATE_INSERTION_RIG, @c))", ("@p", d["DMND_LES_NUMEROS"]), ("@c", d["DMND_DATE_CREATION"]), ("@n", creancier)))];
         if (transitoires.Count == 0) { sortie.WriteLine($"INTCREA {idDemande} ({nom}) : sa creance recue n'est plus dans RIG_DEV."); return 2; }
-        if (!lot) transitoires = [transitoires[0]];
+        // Le rang de la demande parmi celles du meme creancier dans le lot : un creancier y a parfois plusieurs creances.
+        var rang = duLot is null || lot ? 0 : (await LireAsync(entiere, "SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_NOM = @n AND DMND_DATE_CREATION BETWEEN @c AND @v AND LEFT(DMND_LES_NUMEROS, 10) = @p ORDER BY DMND_ID_DMND",
+            ("@n", nom), ("@c", duLot["DMND_DATE_CREATION"]), ("@v", duLot["DMND_DATE_VALIDATION"]), ("@p", duLot["DMND_NUM_INDICATIF"]))).FindIndex(x => Convert.ToInt32(x["DMND_ID_DMND"], CultureInfo.InvariantCulture) == idDemande);
         var t = transitoires[0];
         var contestee = Vrai(t["CRTRA_CREANCE_IS_CONTESTE"]);
         var ids = transitoires.Select(x => T(x, "CRTRA_ID_CRTRA")).ToArray();
@@ -40,41 +50,52 @@ internal static partial class RejouerFormalite
         await ExecuterSqlAsync(v3, $"UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_INSERTION_RIG = NULL, CRTRA_NATURE_ERREUR = NULL WHERE CRTRA_ID_CRTRA IN ({string.Join(",", ids)}); UPDATE v2.INSTANCE SET INSTN_ID_CRTRA = NULL WHERE INSTN_ID_CRTRA IN ({string.Join(",", ids)})");
         var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM v2.DEMANDE) AS d, (SELECT ISNULL(MAX(CRNPC_ID_CRNPC), 0) FROM v2.CREANCE_PC) AS c, (SELECT ISNULL(MAX(INSTN_ID_INSTN), 0) FROM v2.INSTANCE) AS i")).Single();
 
-        using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
+        using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(20) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
         var ecarts = 0;
-        sortie.WriteLine($"INTCREA {idDemande} ({(lot ? "lot de contestations" : contestee ? "contestation" : "admission")}, validee le {jour:dd/MM/yyyy}, {ids.Length} creance(s))");
-        Task<HttpResponseMessage> Integrer() => http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_INTEGCREANCE"), new GesteEcran(TypeGeste.Agir, ids, new Dictionary<string, string>()) { Nom = "Intégrer les créances sélectionnées" },
+        sortie.WriteLine($"INTCREA {idDemande} ({(lot ? contestation ? "lot de contestations" : "lot d'admissions" : contestee ? "contestation" : "admission")}, validee le {jour:dd/MM/yyyy}, {ids.Length} creance(s))");
+        // L'agent saisit la date de l'acte quand une creance du lot ne l'a pas ; saisie, elle vaut pour le lot (RIG v2 : _ReplaceDateActe). Un lot ou les deux se melent se date creance par creance.
+        var saisies = new Dictionary<string, string>();
+        var sansDate = transitoires.Where(x => x["CRTRA_DATE_ACTE"] is null or DBNull).Select(x => T(x, "CRTRA_ID_CRTRA")).ToArray();
+        if (contestee && sansDate.Length == ids.Length) saisies["Date de l'acte introductif (pour les contestations)"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        else if (contestee && sansDate.Length > 0)
+            await ExecuterSqlAsync(v3, $"UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_ACTE = CONVERT(date, GETDATE()) WHERE CRTRA_ID_CRTRA IN ({string.Join(",", sansDate)})");
+        // Ce que l'agent a laisse coche dans le tableau des editions, relu sur les demandes du lot : le debiteur, son dirigeant, ou aucun courrier.
+        if (contestee && duLot is not null)
+        {
+            var destinataires = (await LireAsync(entiere, "SELECT DISTINCT ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, '') AS c FROM dbo.DEMANDE_EDITION AS e JOIN dbo.DEMANDE AS x ON x.DMND_ID_DMND = e.DMNED_ID_DMND WHERE x.DMND_CODE_PROSS = 'INTCREA' " +
+                "AND x.DMND_NOM LIKE 'Contestation créance%' AND LEFT(x.DMND_LES_NUMEROS, 10) = @p AND x.DMND_DATE_CREATION BETWEEN @c AND @v", ("@p", duLot["DMND_NUM_INDICATIF"]), ("@c", duLot["DMND_DATE_CREATION"]), ("@v", duLot["DMND_DATE_VALIDATION"]))).Select(x => T(x, "c")).ToHashSet();
+            if (destinataires.Count == 0) saisies["Sans aucune édition"] = "oui";
+            else if (destinataires.Contains("DIR") != destinataires.Contains("PART_AVF")) saisies["Convocation du débiteur"] = destinataires.Contains("DIR") ? "Le dirigeant seul" : "Le débiteur seul";
+            var siens = lot ? [] : (await LireAsync(v2, "SELECT DISTINCT DMNED_CODE_ENTITE_DESTINATAIRE AS c FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ("@d", idDemande))).Select(x => T(x, "c")).ToHashSet();
+            if (siens.Contains("PART_D") != siens.Contains("PART_POD")) saisies["Convocation du créancier"] = siens.Contains("PART_POD") ? "Le mandataire seul" : "Le créancier seul";
+            sortie.WriteLine($"  saisi : {string.Join(" ; ", saisies.Select(x => $"{x.Key} = {x.Value}"))}");
+        }
+        Task<HttpResponseMessage> Integrer() => http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_INTEGCREANCE"), new GesteEcran(TypeGeste.Agir, ids, saisies) { Nom = "Intégrer les créances sélectionnées" },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
         var reponse = await Integrer();
-        if ((await reponse.Content.ReadAsStringAsync()).Contains("acte introductif", StringComparison.Ordinal))
-        {
-            // Le fichier du mandataire ne porte pas la date : RIG v2 la fait saisir sur cet ecran (OPE_INFOS_PC_CREANCES.cs:163), celui de la V3 n'a pas le champ. L'ecart est compte, puis la date de
-            // l'instance de RIG v2 est posee sur la creance recue pour comparer le reste.
-            ecarts++;
-            sortie.WriteLine($"  ECART SAISIE.DateActeIntroductif : V2 « saisie sur l'écran », V3 « refus, aucun champ pour la saisir »");
-            await ExecuterSqlAsync(v3, $"UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_ACTE = CONVERT(date, GETDATE()) WHERE CRTRA_DATE_ACTE IS NULL AND CRTRA_ID_CRTRA IN ({string.Join(",", ids)})");
-            reponse = await Integrer();
-        }
         var texte = System.Text.RegularExpressions.Regex.Unescape(await reponse.Content.ReadAsStringAsync());
         sortie.WriteLine($"  reponse {(int)reponse.StatusCode}");
-        sortie.WriteLine("  " + (texte.Length > 900 ? texte[..900] + "…" : texte));
+        sortie.WriteLine("  " + (texte.Length > 4000 ? texte[..4000] + "…" : texte));
         var neuves = await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n ORDER BY DMND_ID_DMND", ("@n", borne["d"]));
         if (!reponse.IsSuccessStatusCode || neuves.Count == 0) { sortie.WriteLine($"  INTCREA {idDemande} : REFUSEE par la V3"); return 1; }
-        foreach (var n in neuves) sortie.WriteLine($"  demande de la V3 : {T(n, "DMND_CODE_PROSS")} « {T(n, "DMND_NOM")} » ({T(n, "DMND_NUM_INDICATIF")})");
-        var debut = lot ? "Contestations de" : nom[..nom.IndexOf(" créance", StringComparison.Ordinal)];
-        var neuve = neuves.FirstOrDefault(n => T(n, "DMND_CODE_PROSS") == "INTCREA" && T(n, "DMND_NOM").Equals(nom, StringComparison.OrdinalIgnoreCase))
-                    ?? neuves.FirstOrDefault(n => T(n, "DMND_CODE_PROSS") == "INTCREA" && T(n, "DMND_NOM").StartsWith(debut + (lot ? "" : " "), StringComparison.Ordinal));
+        foreach (var n in neuves.Where(n => lot || T(n, "DMND_NOM").Equals(nom, StringComparison.OrdinalIgnoreCase) || T(n, "DMND_NOM").StartsWith("Contestations de", StringComparison.Ordinal) || T(n, "DMND_NOM").StartsWith("Admissions de", StringComparison.Ordinal))) sortie.WriteLine($"  demande de la V3 : {T(n, "DMND_CODE_PROSS")} « {T(n, "DMND_NOM")} » ({T(n, "DMND_NUM_INDICATIF")})");
+        var debut = lot ? nom[..nom.IndexOf(" de ", StringComparison.Ordinal)] + " de" : nom[..nom.IndexOf(" créance", StringComparison.Ordinal)] + " ";
+        var memeNom = neuves.Where(n => T(n, "DMND_CODE_PROSS") == "INTCREA" && T(n, "DMND_NOM").Equals(nom, StringComparison.OrdinalIgnoreCase)).ToList();
+        var neuve = memeNom.ElementAtOrDefault(Math.Max(rang, 0)) ?? neuves.FirstOrDefault(n => T(n, "DMND_CODE_PROSS") == "INTCREA" && T(n, "DMND_NOM").StartsWith(debut, StringComparison.Ordinal));
         if (neuve is null) { sortie.WriteLine($"  ECART DEMANDE : aucune demande INTCREA « {debut}… » en V3"); sortie.WriteLine($"  INTCREA {idDemande} : {ecarts + 1} ecart(s)"); return 4; }
 
+        // Les dossiers de la demande ; celui de l'evenement (2V) : une des deux convocations de la contestation. Laquelle ne se compare pas : RIG v2 le pose en fabriquant les courriers, et a editions
+        // egales il a retenu l'une (6531368) ou l'autre (6531379) ; sur 433 premieres de lot depuis 2025, 289 fois celle du debiteur, 144 fois celle du creancier.
+        static string Lien(string schema) => $"DSSDM_CODE_SEQUENCEUR, CASE WHEN DSSDM_CODE_SEQUENCEUR = '2V' THEN (SELECT LEFT(EVNPR_CODE_EVE_PRO, 7) FROM {schema}.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = TRY_CONVERT(int, DSSDM_VALEUR_SEQUENCEUR)) END AS EVENEMENT_LIE FROM {schema}.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d";
         string[] rangs = ["CRNPC_NUM_ORDRE"]; // Le rang d'une creance est le nombre de creances de la procedure : celles arrivees depuis comptent.
         ecarts += await ComparerTablesAsync(v2, v3, d, neuve,
         [
             Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
-            Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d" },
+            Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = Lien("dbo"), V3 = Lien("v2") },
             Meme("FACTURE", "FACTU_NUM_DEMANDE = @n", "FACTU_NUMERO_FACTURE"), Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "ARTUT_CODE_ARTICLE"),
         ], jour, sortie);
-        if (!contestee)
+        if (!contestee && !lot)
         {
             static string Montants(string p) => string.Join(" AND ", new[] { "ADMIS_PRIVI_ECHU", "ADMIS_PRIVI_NONECHU", "ADMIS_CHIRO_ECHU", "ADMIS_CHIRO_NONECHU" }.Select(m => $"ISNULL({p}{m}, 0) = ISNULL(t.CRTRA_{m}, 0)"));
             var avant = (await LireAsync(v2, $"""
@@ -92,10 +113,10 @@ internal static partial class RejouerFormalite
             var apresT = (await LireAsync(v3, "SELECT * FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = @t", ("@t", ids[0]))).Single();
             ecarts += await ComparerLignesAsync(v2, v3, jour, "CREANCE_TRANSITOIRE", [t], [apresT], sortie);
         }
-        else if (!lot)
+        else if (contestee && !lot)
         {
             var i2 = (await LireAsync(v2, "SELECT * FROM dbo.INSTANCE WHERE INSTN_NUM_ROLE = @r", ("@r", d["DMND_NUM_INDICATIF"]))).FirstOrDefault();
-            var i3 = (await LireAsync(v3, "SELECT * FROM v2.INSTANCE WHERE INSTN_ID_INSTN > @i ORDER BY INSTN_ID_INSTN", ("@i", borne["i"]))).FirstOrDefault();
+            var i3 = (await LireAsync(v3, "SELECT * FROM v2.INSTANCE WHERE INSTN_ID_INSTN > @i AND INSTN_NUM_ROLE = @r ORDER BY INSTN_ID_INSTN", ("@i", borne["i"]), ("@r", neuve["DMND_NUM_INDICATIF"]))).FirstOrDefault();
             if (i2 is null) sortie.WriteLine("  INSTANCE : supprimee depuis de RIG_DEV, non comparee");
             else if (i3 is null) { ecarts++; sortie.WriteLine("  ECART INSTANCE : 1 ligne(s) en V2, 0 en V3"); }
             else

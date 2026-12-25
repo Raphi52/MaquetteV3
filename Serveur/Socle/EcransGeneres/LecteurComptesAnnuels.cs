@@ -44,7 +44,7 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
         SELECT TOP (@plafond)
                d.DMND_ID_DMND, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_NUM_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
                s.NumeroGestion, s.Siren, e.Denomination, x.DateCloture AS EXRCC_DATE_CLOTURE,
-               m.DMTDCA_ORIGINE, m.DMTDCA_EXERCICE_MILLESIME, m.DMTDCA_DATE_CLOTURE,
+               m.DMTDCA_ORIGINE, m.DMTDCA_EXERCICE_MILLESIME, m.DMTDCA_DATE_CLOTURE, m.DMTDCA_CONFIDENTIALITE, m.DMTDCA_RESULTAT_CONFI, m.DMTDCA_PRESENTATION_SIMPLIFIEE, m.DMTDCA_XML,
                COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
         LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
@@ -52,7 +52,8 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
         LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
         LEFT JOIN rcs.Depot AS p ON p.Id = a.IdDepot
         LEFT JOIN rcs.Exercice AS x ON x.Id = p.IdExercice
-        OUTER APPLY (SELECT TOP (1) dm.DMTDCA_ORIGINE, dm.DMTDCA_EXERCICE_MILLESIME, dm.DMTDCA_DATE_CLOTURE
+        OUTER APPLY (SELECT TOP (1) dm.DMTDCA_ORIGINE, dm.DMTDCA_EXERCICE_MILLESIME, dm.DMTDCA_DATE_CLOTURE, dm.DMTDCA_CONFIDENTIALITE, dm.DMTDCA_RESULTAT_CONFI,
+                            dm.DMTDCA_PRESENTATION_SIMPLIFIEE, CONVERT(nvarchar(max), dm.DMTDCA_XML) AS DMTDCA_XML
                      FROM v2.DEMAT_DCA AS dm WHERE dm.DMTDCA_ID_DMND = d.DMND_ID_DMND
                      ORDER BY dm.DMTDCA_ID_DMTDCA DESC) AS m
         WHERE d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND d.DMND_ETAT_DEMANDE <> 'X'
@@ -92,7 +93,7 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
         };
         var inconnu = etatV2 is "A" or "Q" or "R" or "I" or "W" or "N" or "V" or "T" or "O" ? "" : $"état « {etatV2} » de l'ancien RIG";
 
-        return new LigneLue(Nom(r), FormeLigne.Joindre(demat ? Origine(FormeLigne.Texte(r, "DMTDCA_ORIGINE")) : null, exercice, quand, inconnu),
+        return new LigneLue(Nom(r), FormeLigne.Joindre(demat ? Origine(FormeLigne.Texte(r, "DMTDCA_ORIGINE")) : null, demat ? Publicite(r) : null, exercice, quand, inconnu),
                             demat ? Dematerialise : Guichet, etat, faites)
         {
             // La demande : la ligne rouvre le tableau de ses editions (RoutesEcransGeneres.EditionsDemande, lot 5 du plan-0b5d53ce).
@@ -114,6 +115,8 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
         {
             [GesteEcran.Cle(etape, EcrivainComptesAnnuels.ChampOrigine)] = demat ? EcrivainComptesAnnuels.OrigineDemat : EcrivainComptesAnnuels.OrigineGuichet,
         };
+        // La demande que l'arrivee a posee : la reprendre depuis la liste la nomme, meme si son dossier n'est pas encore connu.
+        if (!demat && FormeLigne.Texte(r, "DMND_ETAT_DEMANDE") is "Q" or "I") saisies[GesteEcran.Cle(etape, EcrivainComptesAnnuels.ChampDemande)] = FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim();
         if (gestion.Length > 0) saisies[GesteEcran.Cle(etape, EcrivainComptesAnnuels.ChampNumero)] = gestion;
         else if (siren.Length > 0) saisies[GesteEcran.Cle(etape, EcrivainComptesAnnuels.ChampSiren)] = siren;
         return saisies;
@@ -137,6 +140,13 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
         var nom = FormeLigne.Joindre(FormeLigne.Texte(r, "Denomination"),
                                      siren.Length > 0 ? $"SIREN {siren}" : gestion);
         return nom.Length > 0 ? nom : $"Demande n° {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}";
+    }
+
+    /// <summary>Ce que le deposant a demande de ne pas publier (FluxDepotDcaV2.Declaree) ; null : tout est public.</summary>
+    private static string? Publicite(SqlDataReader r)
+    {
+        var flux = FluxDepotDcaV2.Declaree(r["DMTDCA_XML"] as string, r["DMTDCA_CONFIDENTIALITE"] is true, r["DMTDCA_RESULTAT_CONFI"] is true, r["DMTDCA_PRESENTATION_SIMPLIFIEE"] is true);
+        return flux.Bilan ? "comptes confidentiels" : flux.Resultat ? "résultat confidentiel" : flux.Simplifiee ? "présentation simplifiée" : null;
     }
 
     /// <summary>L'origine d'un depot dematerialise (DMTDCA_ORIGINE : INPI_DCA, CREFO_DCA, CREFO, CREFO_REFU, DEMAT_DCA...).</summary>
