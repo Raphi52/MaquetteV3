@@ -28,6 +28,9 @@ internal static partial class Programme
     private static readonly List<string> Echecs = [];
     private static int _controles, _sectionsJouees;
 
+    /// <summary>Les deux connexions que toutes les sections partagent (base V3, RIG_DEV).</summary>
+    private static SqlConnection[] Connexions = [];
+
     private static void Exiger(bool ok, string quoi)
     {
         _controles++;
@@ -56,6 +59,7 @@ internal static partial class Programme
         {
             await v3.OpenAsync();
             await v2.OpenAsync();
+            Connexions = [v3, v2];
         }
         catch (SqlException e)
         {
@@ -127,10 +131,21 @@ internal static partial class Programme
     {
         if (Argument("--section=")?.Split('=', 2)[1].Split(',') is { } choisies && !choisies.Contains(nom, StringComparer.OrdinalIgnoreCase)) return;
         _sectionsJouees++;
-        try { await section(); }
+        try
+        {
+            // Une connexion que le serveur a coupée pendant la section d'avant se rouvre : sa coupure reste un ÉCHEC, les suivantes se jouent
+            // (25/12/2026 : une seule lecture au-delà du délai, huit sections rouges sur « connexion fermée »).
+            foreach (var cn in Connexions.Where(c => c.State != System.Data.ConnectionState.Open))
+            {
+                await cn.CloseAsync();
+                await cn.OpenAsync();
+            }
+            await section();
+        }
         catch (Exception e)
         {
-            var lieu = e.StackTrace?.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Contains(" in ", StringComparison.Ordinal)) ?? "";
+            var lieu = e.StackTrace?.Split('\n').Select(l => l.Trim()).Where(l => l.Contains(" in ", StringComparison.Ordinal)).Take(4) is { } pile
+                ? string.Join(" < ", pile) : "";
             Exiger(false, $"section « {nom} » interrompue : {e.GetType().Name} : {e.Message} {lieu}".Trim());
         }
     }
@@ -145,7 +160,9 @@ internal static partial class Programme
         return Echecs.Count == 0 ? 0 : 1;
     }
 
-    private const string Rigdev = "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly;Connect Timeout=20";
+    // RIG_DEV est un serveur partagé : une lecture de référence y dépasse parfois les 30 s par défaut (24/12/2026, la même lecture rend aussitôt une
+    // fois seule), et la section entière était perdue. La base V3, elle, garde 30 s : une requête de l'application qui les dépasse reste un ÉCHEC.
+    private const string Rigdev = "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly;Connect Timeout=20;Command Timeout=180";
 
     // ------------------------------------------------------------------------------------------------------------- 1. AVIS D'ADMISSION
 
