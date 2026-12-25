@@ -13,7 +13,7 @@
 // numerote d'abord et replie les autres sous « Autres étapes ». Rien n'est retire : un clic sur le pli les montre, Ctrl+chiffre suit la meme
 // numerotation, et le pli s'ouvre de lui-meme quand la section montree ou un champ en rouge y est. Sans cette liste, rien ne change.
 
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ListeModerne } from '../../composants/ListeModerne'
 import { EcranVisible } from '../../plan/visibilite'
 import type { MarcheEcranVue } from '../../plan/types'
@@ -94,7 +94,9 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
   // fix-ok: relecture du 11/12/2026 (run judge-1-corrige-defaut-majeur-fiche-mxj8gqig, meme cause que le repli) -- Ctrl+3 changeait aussi la
   // section des fiches cachees (FicheSommaire.test.tsx, « Ctrl+chiffre change la section de la fiche montree », rouge sans ce filtre).
   const visible = useContext(EcranVisible)
-  useEffect(() => {
+  // useLayoutEffect : la touche suit la numerotation dans le meme rendu qu'elle. Avec useEffect, poste charge, Ctrl+2 ouvrait la section qui portait le 2 AVANT que la fiche lue
+  // range les sections utiles en tete (1 essai sur 24 sous charge, « une section utile n'est jamais dans le pli », 25/12/2026, conv-3115).
+  useLayoutEffect(() => {
     if (!visible) return
     const touche = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !/^[1-9]$/.test(e.key)) return
