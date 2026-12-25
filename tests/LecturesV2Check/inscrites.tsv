@@ -857,3 +857,6 @@ Serveur/Socle/EcransGeneres/EcrivainProceduresCollectives.cs	FACTURE	2	lot 38	pl
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	DEMANDE_EDITION	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	DEMANDE_EDITION_TRIBUNAL_DIGITAL	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	TRIBUNAL_DIGITAL_NATURE_DOC	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	MANDATAIRE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	PARTIE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	PROCEDURE_COLLECTIVE	1	lot 29	plan-9ec7f16d lot 29
