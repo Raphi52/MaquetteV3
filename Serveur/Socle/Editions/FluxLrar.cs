@@ -14,7 +14,7 @@ internal static class FluxLrar
         // NUMLRAR est attribué à la création. Une visualisation ne doit jamais en tirer un second.
         var ligne = await FluxModelesHtml.LigneAsync(cn, """
             SELECT de.DMNED_NUM_LRAR, ev.EVNPR_CODE_EVE_PRO,
-                   UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1)) AS Initiales,
+                   COALESCE(NULLIF(u.Initiales,''),UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1))) AS Initiales,
                    i.INSTN_NUM_ROLE, a.Audience,
                    CASE WHEN ev.EVNPR_ID_INSTN IS NOT NULL THEN COALESCE(NULLIF(pc.PRCLL_NUM_PC,''),pr.PREVE_NUM_PRV)
                         WHEN ev.EVNPR_ID_PRCLL IS NOT NULL THEN pc.PRCLL_NUM_PC

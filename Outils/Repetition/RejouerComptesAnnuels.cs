@@ -71,11 +71,14 @@ internal static partial class RejouerFormalite
             UPDATE rcs.Depot SET IdExercice = NULL WHERE Id = @p;
             UPDATE rcs.Diligence SET DateRegularisation = NULL, EtatDiligence = CASE WHEN EtatDiligence = '9' THEN '1' ELSE EtatDiligence END WHERE Id = @g;
             """, ("@e", x["DPTRC_ID_EXRCC"]), ("@p", x["DPTRC_ID_DPTRC"]), ("@g", x["EXRCC_ID_DLGRC"]));
+        // L'exercice de la premiere decision, quand le depot en a finalement pris un autre : il attendait encore son propre depot, fait depuis.
+        if (Regex.Match(T(d, "DMND_TEXTE_PARAMETRE"), @"ID_EXERCICE=(\d+)") is { Success: true } reclame && int.Parse(reclame.Groups[1].Value, CultureInfo.InvariantCulture) is var autre && autre != Convert.ToInt32(x["DPTRC_ID_EXRCC"], CultureInfo.InvariantCulture))
+            await ExecuterSqlAsync(v3, "UPDATE rcs.Exercice SET EstDepose = 0, IdDemandeReclamation = NULL WHERE Id = @e; UPDATE rcs.Depot SET IdExercice = NULL WHERE IdExercice = @e;", ("@e", autre));
         foreach (var rang in articlesV2.Select(a => T(a, "ARTUT_CODE_ARTICLE")).Where(c => c.Contains("-RCSDCA", StringComparison.Ordinal)).Select(c => c[^1..]))
             await ExecuterSqlAsync(v3, "UPDATE rcs.Relance SET EstFacturee = 0 WHERE IdDiligence = @g AND NumeroOrdre = @o", ("@g", x["EXRCC_ID_DLGRC"]), ("@o", rang));
         await ReglagesDuJourAsync(v3, demat, jour);
         var motifs = await LireAsync(v2, "SELECT MTFEV_CODE_MOTIF, MTFEV_TEXTE_MOTIF, MTFEV_MONTANT_MANQUANT FROM dbo.MOTIF_EVENEMENT JOIN dbo.EVENEMENT_ATTENDU ON EVNAT_ID_EVNAT = MTFEV_ID_EVNAT WHERE EVNAT_ID_DMND = @d ORDER BY MTFEV_NUM_ORDRE", ("@d", idDemande));
-        var details = await LireAsync(v2, "SELECT EVATDT_DATE_RECEPTION, EVATDT_FRAIS_RECLAMATION FROM dbo.EVENEMENT_ATTENDU_DETAIL JOIN dbo.EVENEMENT_ATTENDU ON EVNAT_ID_EVNAT = EVATDT_ID_EVNAT WHERE EVNAT_ID_DMND = @d AND EVATDT_ETAT_DEMANDE = 'N' ORDER BY EVATDT_ID_EVATDT", ("@d", idDemande));
+        var details = await LireAsync(v2, "SELECT EVATDT_DATE_RECEPTION, EVATDT_FRAIS_RECLAMATION, EVATDT_DATE_TRAITEMENT FROM dbo.EVENEMENT_ATTENDU_DETAIL JOIN dbo.EVENEMENT_ATTENDU ON EVNAT_ID_EVNAT = EVATDT_ID_EVNAT WHERE EVNAT_ID_DMND = @d AND EVATDT_ETAT_DEMANDE = 'N' ORDER BY EVATDT_ID_EVATDT", ("@d", idDemande));
         // Au guichet, la demande attendait deja quand l'arrivee l'avait posee (« Q »), ou qu'un agent l'avait interrompue la veille (« I ») : elle redevient cette demande ouverte.
         var arrivee1 = !demat && Vrai(d.GetValueOrDefault("DMND_ARRIVEE_SAISIE"));
         var ouverte = arrivee1 || (!demat && details.Count == 0 && Convert.ToDateTime(d["DMND_DATE_CREATION"], CultureInfo.InvariantCulture).Date < jour);
@@ -138,8 +141,12 @@ internal static partial class RejouerFormalite
 
         // LES RECLAMATIONS D'ABORD, avec leur motif.
         string Reception(int i) => details[i]["EVATDT_DATE_RECEPTION"] is DateTime r ? (DateTime.Today - (jour - r.Date)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
+        // La demande garde l'exercice de sa premiere decision (DMND_TEXTE_PARAMETRE) : le deposant s'etait trompe, l'agent a depose sur un autre (42 depots depuis juin 2025).
+        var clotureReclamee = Regex.Match(T(d, "DMND_TEXTE_PARAMETRE"), @"^DateCloture=(\d\d/\d\d/\d{4})") is { Success: true } declaree
+            ? DateTime.ParseExact(declaree.Groups[1].Value, "dd/MM/yyyy", CultureInfo.InvariantCulture).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
         for (var i = 0; i < details.Count; i++)
         {
+            if (details[i]["EVATDT_DATE_TRAITEMENT"] is DateTime decidee) await ReglagesDuJourAsync(v3, demat, decidee.Date);
             var decision = valeurs.Where(v => v.Key != "Facturation › Ajout frais réclamation" && !v.Key.StartsWith("Facturation › Réf", StringComparison.Ordinal) && !v.Key.StartsWith("Facturation › À", StringComparison.Ordinal)).ToDictionary(v => v.Key, v => v.Value);
             var m = motifs.ElementAtOrDefault(Math.Min(i, motifs.Count - 1)) ?? [];
             // Les motifs de trop (RIG v2 n'ecrit pas lesquels allaient avec quelle reclamation) : ceux de la derniere, dans « Autres motifs ».
@@ -147,6 +154,7 @@ internal static partial class RejouerFormalite
                 decision["Réclamation ou refus › Autres motifs"] = string.Join('\n', motifs.Skip(details.Count).Select(a =>
                     T(a, "MTFEV_CODE_MOTIF") + (a["MTFEV_MONTANT_MANQUANT"] is { } montant ? " " + Convert.ToDecimal(montant, CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture) : "") + " : " + T(a, "MTFEV_TEXTE_MOTIF").ReplaceLineEndings(" ")));
             decision["Réclamation ou refus › Décision"] = "Réclamer";
+            if (clotureReclamee.Length > 0) decision["Exercices › Date de clôture"] = clotureReclamee;
             decision["Réclamation ou refus › Code du motif"] = T(m, "MTFEV_CODE_MOTIF");
             decision["Réclamation ou refus › Motif"] = T(m, "MTFEV_TEXTE_MOTIF");
             if (m.GetValueOrDefault("MTFEV_MONTANT_MANQUANT") is { } manque) decision["Réclamation ou refus › Montant manquant"] = Convert.ToDecimal(manque, CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture);
@@ -155,7 +163,7 @@ internal static partial class RejouerFormalite
             using var r = await http.PostAsJsonAsync(route, new GesteEcran(TypeGeste.Creer, [], decision), json);
             sortie.WriteLine($"  réclamation d'abord : {(int)r.StatusCode} {(r.IsSuccessStatusCode ? "" : await r.Content.ReadAsStringAsync())}");
         }
-        if (details.Count > 0) Saisir("Réclamation ou refus", "Date de réception", Reception(details.Count - 1));
+        if (details.Count > 0) { Saisir("Réclamation ou refus", "Date de réception", Reception(details.Count - 1)); await ReglagesDuJourAsync(v3, demat, jour); }
         // La reclamation est jouee le jour meme : la demande qu'elle a creee vieillit d'autant de jours que dans RIG v2.
         if (details.Count > 0 && !demat && !ouverte)
             await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_DATE_CREATION = @c WHERE DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DCA' AND DMND_ETAT_DEMANDE = 'N' AND DMND_ID_DSRCS = @s)",
@@ -179,7 +187,10 @@ internal static partial class RejouerFormalite
             SELECT TOP (1) s.DSSRC_NUM_GESTION AS Numero, pm.INSPM_FORME_JURIDIQUE_UTI AS Forme FROM dbo.DOSSIER_RCS AS s LEFT JOIN dbo.INSCRIT_PM AS pm ON pm.INSPM_ID_DSRCS = s.DSSRC_ID_DSRCS
             WHERE s.DSSRC_ID_DSRCS = @s ORDER BY pm.INSPM_ID_INSPM DESC
             """, ("@s", d["DMND_ID_DSRCS"]))).FirstOrDefault() ?? [];
-        (_excuse, _excusesComptes) = (new(demat, jour, clientModifie, Renumerote: T(dossierV2, "Numero") != T(d, "DMND_NUM_INDICATIF"), FormeActuelle: T(dossierV2, "Forme")), 0);
+        (_excuse, _excusesComptes) = (new(demat, jour, clientModifie, Renumerote: T(dossierV2, "Numero") != T(d, "DMND_NUM_INDICATIF"), FormeActuelle: T(dossierV2, "Forme"),
+            NomActuel: await NomDepuisAsync(d, jour),
+            FactureRefaite: (await LireAsync(v2, "SELECT 1 AS n FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_MAQUETTE LIKE 'FACT[_]%' AND DMNED_DATE_CREATION > DATEADD(minute, 30, @v)", ("@d", idDemande), ("@v", d["DMND_DATE_VALIDATION"]))).Count > 0,
+            CourrielAuDepot: (await LireAsync(v2, "SELECT 1 AS n FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_PROCESSUS = 'FACT' AND DMNED_ADRESSE_MAIL_DESTINATAIRE > ''", ("@d", idDemande))).Count > 0), 0);
         var ecarts = await ComparerTablesAsync(v2, v3, d, ecrite, TablesComptes, jour, sortie);
         ecarts += await ComparerEditionsAsync(v2, v3, d, ecrite, jour, sortie);
         sortie.WriteLine($"  {code} {idDemande} : {ecarts} ecart(s), {_excusesComptes} excuse(s)");
@@ -192,7 +203,7 @@ internal static partial class RejouerFormalite
     ///   - la composition des titres (ARTICLE_COMPOSITION) : une relance 1 a 3 = l'acte de greffe et la lettre 801, une reclamation = l'acte, une injonction deposee = 23 et 801. 100 % des titres
     ///     factures de 2025 a juillet 2026, y compris par des essais sur RIG_DEV ; RIG_RECETTE garde encore le 801 ;
     ///   - les editions d'un depot de l'INPI s'imprimaient jusqu'au 28/07/2025 (187 factures sur 187 ce jour-la, 11 sur 184 le lendemain) ; la lettre de reclamation du guichet, en deux exemplaires ;
-    ///   - la lettre de reclamation d'un depot de l'INPI etait facturee (DEMAT_EDITER_COURRIER_RECLAMATION) jusqu'au 24/07/2025, et partait sans courriel jusqu'au 23/07/2025 (INPI_MODELE_EMAIL_DCA_RECLA : 646 lettres sans, puis 204 avec).
+    ///   - la lettre de reclamation d'un depot de l'INPI etait facturee (DEMAT_EDITER_COURRIER_RECLAMATION) jusqu'au 29/07/2025 (31 titres sur 58 ce jour-la, tous la veille, aucun a partir du 01/08), et partait sans courriel jusqu'au 23/07/2025 (INPI_MODELE_EMAIL_DCA_RECLA : 646 lettres sans, puis 204 avec).
     /// </summary>
     private static async Task ReglagesDuJourAsync(SqlConnection v3, bool demat, DateTime jour)
     {
@@ -206,18 +217,18 @@ internal static partial class RejouerFormalite
         await ExecuterSqlAsync(v3, "UPDATE v2.PARAMETRE_EDITION SET PRMED_IMPRESSION = @i WHERE PRMED_CODE IN ('LOT2_ENVOI_FORMA_RCS_DEMAT', 'DCA_FACTURE_DCA_DEMAT', 'LOT2_CDCA_CERTIF_DEP_DEMAT', 'LOT1_AMCLOT2_DEMAT')", ("@i", jour < new DateTime(2025, 7, 29)));
         await ExecuterSqlAsync(v3, "UPDATE v2.PARAMETRE_EDITION SET PRMED_IMPRESSION = 1, PRMED_NOMBRE_EXEMPLAIRES = 2 WHERE PRMED_CODE = 'LOT1_ARECLAREJ_6_IMP'");
         await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = N'rejeu', DateModif = SYSDATETIME() WHERE Code = 'INPI_MODELE_EMAIL_DCA_RECLA'", ("@v", jour < new DateTime(2025, 7, 24) ? "" : "INPI_DCA_RECLA"));
-        if (demat) await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = N'rejeu', DateModif = SYSDATETIME() WHERE Code = 'DEMAT_EDITER_COURRIER_RECLAMATION'", ("@v", jour < new DateTime(2025, 7, 25) ? "1" : "0"));
+        if (demat) await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = N'rejeu', DateModif = SYSDATETIME() WHERE Code = 'DEMAT_EDITER_COURRIER_RECLAMATION'", ("@v", jour < new DateTime(2025, 7, 30) ? "1" : "0"));
     }
 
     /// <summary>Ce qui explique les ecarts d'un depot de comptes sans venir de l'ecran : son origine, son jour, un client modifie depuis. Null pour les autres rejeux : rien n'y est excuse.</summary>
-    private sealed record ExcuseComptes(bool Demat, DateTime Jour, bool ClientModifie, bool Renumerote, string FormeActuelle)
+    private sealed record ExcuseComptes(bool Demat, DateTime Jour, bool ClientModifie, bool Renumerote, string FormeActuelle, string NomActuel, bool FactureRefaite, bool CourrielAuDepot)
     {
         /// <summary>La raison de l'ecart de la colonne <paramref name="c"/> (<paramref name="p"/> en V2, <paramref name="q"/> en V3) sur la ligne <paramref name="ligne"/> de RIG v2 ; null : un vrai ecart.</summary>
         public string? Raison(string c, string p, string q, Dictionary<string, object?> ligne) => c switch
         {
             // DossierRCS.AddDCA la cree non commandable (RESUL, false) ; les 11 depots faits sur RIG_DEV sans numerisation l'ont a 0, 2 770 depots du greffe sur 2 776 a 1.
             "ACTDP_COMMANDABLE" when p == "1" && T(ligne, "ACTDP_ABREGE_PIECE") == "RESUL" => "la numerisation du resultat l'a rendu commandable apres le depot",
-            "DMNED_AGRAFAGE" => "agrafage de l'imprimante de l'agent",
+            "DMNED_AGRAFAGE" => "reglage PRMED_AGRAFAGE passe a 0 dans RIG_DEV depuis ; RIG v2 agrafait tous les bordereaux du guichet (production a verifier)",
             "DMNED_IMPRESSION" => "case « Imprimer » du tableau des editions, changee par l'agent",
             "DMNED_NOMBRE_EXEMPLAIRE" => "nombre d'exemplaires du tableau des editions, change par l'agent",
             "DMNED_MODE_ENVOI" when Math.Abs((int.TryParse(p, out var a) ? a : 0) - (int.TryParse(q, out var b) ? b : 0)) == 8 => "suit la case « Imprimer »",
@@ -231,11 +242,28 @@ internal static partial class RejouerFormalite
             "DMEEE_CORPS_HTML" => "modele de courriel passe en HTML depuis",
             "DMNED_EMAIL_SUJET" or "DMNED_EMAIL_CORPS" or "DMEEE_SUJET" or "DMEEE_CORPS" when (T(ligne, "DMNED_EMAIL_TYPE") + T(ligne, "DMEEE_TYPE")).EndsWith("_RECLA", StringComparison.Ordinal) => "modele INPI_DCA_RECLA reecrit depuis",
             "DMND_NOM" when Jour < new DateTime(2025, 7, 28) && q.StartsWith(p + " (", StringComparison.OrdinalIgnoreCase) => "RIG v2 ne mettait pas encore la cloture dans le nom",
+            "DMND_NOM" or "BDCRCX_DENOMINATION_USAGE" or "ARTUT_COMMENTAIRE" when NomActuel.Length > 0 && q.StartsWith(NomActuel, StringComparison.OrdinalIgnoreCase) && !p.StartsWith(NomActuel, StringComparison.OrdinalIgnoreCase)
+                => "societe renommee depuis",
+            "DMND_FACTURE" when FactureRefaite && p.Length == 0 => "facture refaite apres coup par un agent (126 des 150 depots factures sans la marque depuis juin 2025)",
+            "DMNED_ADRESSE_MAIL_DESTINATAIRE" when CourrielAuDepot && p.Length == 0 && T(ligne, "DMNED_CODE_PROCESSUS") == "ARECLAREJ" => "courriel du client saisi entre la reclamation et le depot",
+            "FACTU_NUMERO_GED_DONNEES_XML" when p.Length == 0 && Jour < new DateTime(2026, 3, 17) => "RIG v2 ne range le XML de ses factures que depuis mars 2026",
             _ when ClientModifie && c is "FACTU_DESIGNATION_FACTURATION" or "FACTU_LIGNE_ADRESSE_FACTURATION" or "FACTU_SUITE_ADRESSE_FACTURATION" or "FACTU_CODE_POSTAL_FACTURATION" or "FACTU_LOCALITE_POSTALE_FACTURATION"
                 or "DMNED_DESIGNATION_DESTINATAIRE" or "DMNED_BLOC_ADRESSE_DESTINATAIRE" => "fiche du client modifiee depuis",
             "DMNED_ADRESSE_MAIL_DESTINATAIRE" when ClientModifie && !Demat => "fiche du client modifiee depuis",
             _ => null,
         };
+    }
+
+    /// <summary>Le nom que le dossier a pris APRES le depot : celui d'une demande plus recente de RIG_DEV, si ce n'est plus celui du depot ; vide sinon.</summary>
+    private static async Task<string> NomDepuisAsync(Dictionary<string, object?> d, DateTime jour)
+    {
+        await using var source = new SqlConnection(Source);
+        await source.OpenAsync();
+        var pm = (await LireAsync(source, "SELECT TOP (1) INSPM_DENOMINATION_USAGE AS Usage, INSPM_DENOMINATION_STATUT AS Statut FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS = @s ORDER BY INSPM_ID_INSPM DESC", ("@s", d["DMND_ID_DSRCS"]))).FirstOrDefault() ?? [];
+        var actuel = T(pm, "Statut");
+        if (T(pm, "Usage").Length > 0) actuel = T(pm, "Usage");
+        if (actuel.Length == 0 || T(d, "DMND_NOM").StartsWith(actuel, StringComparison.OrdinalIgnoreCase)) return "";
+        return (await LireAsync(source, "SELECT TOP (1) 1 AS n FROM dbo.DEMANDE WHERE DMND_ID_DSRCS = @s AND DMND_DATE_CREATION > @j AND DMND_NOM LIKE @n + '%'", ("@s", d["DMND_ID_DSRCS"]), ("@j", jour), ("@n", actuel))).Count > 0 ? actuel : "";
     }
 
     /// <summary>« Vérifier », puis les retouches de l'agent que RIG v2 a gardees : une edition retiree ou sa case « Imprimer », une ligne de reclamation retiree. Rien a retoucher : la
@@ -268,9 +296,15 @@ internal static partial class RejouerFormalite
             }
             if (retouche) valeurs[GesteEcran.Cle("Éditions", "Tableau des éditions")] = JsonSerializer.Serialize(lignes);
         }
+        // L'injonction deposee (« 24-DCAINJF_DEPO ») : aucun code de RIG v2 ne l'ajoute, l'agent la tape -- 1 fois au guichet en sept mois ; depots de l'INPI : 11 sur 58 en septembre 2025, 69 sur 72 en janvier 2026, 45 sur 92 en fevrier.
+        if (articlesV2.Any(a => T(a, "ARTUT_CODE_ARTICLE").EndsWith("-DCAINJF_DEPO", StringComparison.Ordinal)) && !Propose("Articles").Contains("-DCAINJF_DEPO", StringComparison.Ordinal))
+        {
+            valeurs[GesteEcran.Cle("Facturation", "Articles")] = $"{Propose("Articles").TrimEnd()}\n{DateTime.Today:yy}-DCAINJF_DEPO";
+            sortie.WriteLine("  l'agent a ajoute l'article de l'injonction deposee");
+        }
         // Les reclamations facturees : RIG v2 en propose une par ligne a facturer, l'agent en retire (13 depots du guichet sur 62 a deux reclamations n'en facturent qu'une).
         var facturees = articlesV2.Count(a => T(a, "ARTUT_CODE_ARTICLE").EndsWith("-RCDCAREC", StringComparison.Ordinal));
-        var articles = Propose("Articles").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        var articles = (valeurs.GetValueOrDefault(GesteEcran.Cle("Facturation", "Articles")) ?? Propose("Articles")).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
         int Titre(int depuis) => articles.FindIndex(depuis, a => Regex.IsMatch(a, @"^\d\d-RCDCAREC\b"));
         var proposees = articles.Count(a => Regex.IsMatch(a, @"^\d\d-RCDCAREC\b"));
         if (proposees <= facturees) return;
@@ -358,6 +392,8 @@ internal static partial class RejouerFormalite
                     if (avant[i][c] is string ta && apres[i][c] is string tb && ta.Trim().Equals(tb.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
                     // Une date saisie telle quelle (la cloture) est la meme des deux cotes ; une date comptee du geste, autant de jours avant lui.
                     if (avant[i][c] is DateTime da && apres[i][c] is DateTime db && (da.Date == db.Date || (jour - da.Date).Days == (DateTime.Today - db.Date).Days)) continue;
+                    // Le numero du XML range en GED : un identifiant neuf a chaque facture, il est la des deux cotes ou d'un seul.
+                    if (c == "FACTU_NUMERO_GED_DONNEES_XML" && p.Length > 0 && q.Length > 0) continue;
                     ecarts += Compter(sortie, $"{t.Nom}[{i + 1}]", c, p, q, avant[i]);
                 }
             if (avant.Count > 0) sortie.WriteLine($"  {t.Nom} : {avant.Count} ligne(s) comparee(s)");

@@ -71,13 +71,55 @@ internal static class CourrierLrar
     // Toute lettre fusionnée d'une file Amitel, quel que soit son modèle, son processus ou sa file. RIG_DEV depuis 2025 :
     // 25 243 lettres, 22 modèles, files AMIJUD, AMIDIVERGENCE, AMIRCSRBE et AMIFACT. Une relance de
     // surveillance porte déjà son numéro « EDT » (RelancesSurveillancesV2.RecommandeDePlieuseAsync).
+    // Une lettre simple de la même demande et de la même file se fabrique aussi : la plieuse attend toutes les pièces de la
+    // demande avant d'en prendre une (EnveloppeAImprimer._FiltrerEditionNonGenerees). RIG_DEV depuis 2025 : 54 demandes.
     private const string Eligible = """
         e.DMNED_TYPE_GENERATION='FUSION_RIG'
         AND e.DMNED_PHASE_TRAITEMENT='C' AND e.DMNED_LOT LIKE 'AMI%'
-        AND e.DMNED_IMPRESSION=1 AND e.DMNED_MODE_ENVOI & 64=64
+        AND e.DMNED_IMPRESSION=1 AND (e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_NUM_LRAR LIKE 'EDT%'
+            OR e.DMNED_MODE_ENVOI & 64=0 AND e.DMNED_NUM_LRAR IS NULL AND EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION r
+                WHERE r.DMNED_ID_DMND=e.DMNED_ID_DMND AND r.DMNED_LOT=e.DMNED_LOT AND r.DMNED_MODE_ENVOI & 64=64
+                  AND r.DMNED_IMPRESSION=1 AND r.DMNED_ID_DMNED_REEDITEE IS NULL))
         AND e.DMNED_ID_DMNED_REEDITEE IS NULL AND e.DMNED_NUM_DOCUMENT_EDITION IS NULL
-        AND (e.DMNED_NUM_LRAR IS NULL OR e.DMNED_NUM_LRAR='EDT'+RIGHT('0000000000'+CONVERT(varchar(10),e.DMNED_ID_DMNED),10))
         AND d.DMND_DATE_VALIDATION IS NOT NULL
+        """;
+
+    /// <summary>LE NUMERO DU PLI, un par demande et par destinataire, le meme pour toutes ses pieces : « EDT » et la premiere edition
+    /// (OPE_TABLOT2.cs:718-760, _CreerLRARRig, a la validation de la demande). La plieuse regroupe par adresse ET par numero : sans
+    /// numero, deux ordonnances validees le meme jour pour la meme personne partaient dans une seule enveloppe. RIG_DEV : aucun des
+    /// 25 177 plis depuis 2025 ne reunit deux demandes, et 181 ordonnances du 10/02/2026 au meme destinataire ont fait 181 plis.</summary>
+    internal static async Task NumeroterAsync(SqlConnection cn, string greffe, CancellationToken ct)
+    {
+        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
+        await using var cmd = new SqlCommand($"""
+            DECLARE @r int;
+            EXEC @r=sys.sp_getapplock @Resource='NUMEROTATION_LRAR', @LockMode='Exclusive', @LockOwner='Transaction';
+            IF @r<0 THROW 51004,'Numérotation des recommandés non verrouillée',1;
+            DECLARE @p TABLE(Id int PRIMARY KEY, Numero varchar(13));
+            INSERT @p SELECT Id, COALESCE(Existant,'EDT'+RIGHT('0000000000'+CONVERT(varchar(10),Premiere),10)) FROM (
+                SELECT e.DMNED_ID_DMNED Id, e.DMNED_NUM_LRAR Numero, e.DMNED_PHASE_TRAITEMENT Phase,
+                       MIN(e.DMNED_ID_DMNED) OVER(PARTITION BY e.DMNED_ID_DMND,e.DMNED_LOT,e.DMNED_DESIGNATION_DESTINATAIRE,e.DMNED_BLOC_ADRESSE_DESTINATAIRE) Premiere,
+                       MIN(IIF(e.DMNED_NUM_LRAR LIKE 'EDT%',e.DMNED_NUM_LRAR,NULL)) OVER(PARTITION BY e.DMNED_ID_DMND,e.DMNED_LOT,e.DMNED_DESIGNATION_DESTINATAIRE,e.DMNED_BLOC_ADRESSE_DESTINATAIRE) Existant
+                FROM v2.DEMANDE_EDITION e JOIN v2.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
+                WHERE d.DMND_DATE_VALIDATION IS NOT NULL AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_IMPRESSION=1
+                  AND e.DMNED_ID_DMNED_REEDITEE IS NULL AND {FileDuCentre}
+                  AND e.DMNED_ID_DMND IN (SELECT c.DMNED_ID_DMND FROM v2.DEMANDE_EDITION c WHERE c.DMNED_PHASE_TRAITEMENT='C'
+                      AND c.DMNED_NUM_LRAR IS NULL AND c.DMNED_LOT LIKE 'AMI%' AND c.DMNED_MODE_ENVOI & 64=64)
+            ) x WHERE Numero IS NULL AND Phase='C';
+            INSERT v2.LRAR_INFOS(LRARI_NUM_LRAR,LRARI_TYPE,LRARI_SLN_CITATION)
+                SELECT DISTINCT Numero,'CIPREMIUM_LRAR',0 FROM @p p WHERE NOT EXISTS (SELECT 1 FROM v2.LRAR_INFOS l WHERE l.LRARI_NUM_LRAR=p.Numero);
+            UPDATE e SET DMNED_NUM_LRAR=p.Numero FROM v2.DEMANDE_EDITION e JOIN @p p ON p.Id=e.DMNED_ID_DMNED;
+            """, cn, tx);
+        cmd.Parameters.AddWithValue("@g", greffe);
+        await cmd.ExecuteNonQueryAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
+    /// <summary>L'edition <c>e</c> est dans une file du centre d'impression, et l'envoi electronique du greffe @g n'est pas coupe.</summary>
+    private static readonly string FileDuCentre = $"""
+        EXISTS (SELECT 1 FROM commun.RIG_PARAMETRE WHERE PARAM_CODE_GREFFE=@g AND PARAM_NOM='MISE_SOUS_PLI2'
+                          AND PARAM_VALEUR_STRING=e.DMNED_LOT AND PARAM_VALEUR_INT=2)
+              AND ISNULL({Plieuse.Reglage("CI_PREMIUM_DESACTIVATION", "PARAM_VALEUR_BOOL")},0)=0
         """;
 
     /// <summary>Prepare les courriers LRAR en attente du greffe a l'instant <paramref name="date"/> recu de l'appelant (l'heure du greffe,
@@ -88,13 +130,11 @@ internal static class CourrierLrar
         var depart = Stopwatch.StartNew();
         DateTime Maintenant() => date + depart.Elapsed;
         var attentes = new List<string>();
+        await NumeroterAsync(cn, greffe, ct);
         var ids = new List<int>();
         await using var cmd = new SqlCommand($"""
             SELECT e.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION e JOIN v2.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
-            WHERE {Eligible}
-              AND EXISTS (SELECT 1 FROM commun.RIG_PARAMETRE WHERE PARAM_CODE_GREFFE=@g AND PARAM_NOM='MISE_SOUS_PLI2'
-                          AND PARAM_VALEUR_STRING=e.DMNED_LOT AND PARAM_VALEUR_INT=2)
-              AND ISNULL({Plieuse.Reglage("CI_PREMIUM_DESACTIVATION", "PARAM_VALEUR_BOOL")},0)=0
+            WHERE {Eligible} AND {FileDuCentre}
             ORDER BY e.DMNED_ID_DMNED
             """, cn);
         cmd.Parameters.AddWithValue("@g", greffe);
@@ -125,7 +165,7 @@ internal static class CourrierLrar
                 AND e.DMNED_BLOC_ADRESSE_DESTINATAIRE=l.DMNED_BLOC_ADRESSE_DESTINATAIRE
                 AND e.DMNED_LOT=l.DMNED_LOT AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_IMPRESSION=1
                 AND e.DMNED_PHASE_TRAITEMENT='C' AND e.DMNED_ID_DMNED_REEDITEE IS NULL
-                AND e.DMNED_NUM_LRAR IS NULL AND ISNULL(e.DMNED_AFF_AVANT_IMPRESSION,0)=0
+                AND e.DMNED_NUM_LRAR=l.DMNED_NUM_LRAR AND ISNULL(e.DMNED_AFF_AVANT_IMPRESSION,0)=0
             WHERE a.IdNotification=@id ORDER BY a.IdEdition
             """, cn, tx);
         cmd.Parameters.AddWithValue("@id", id);

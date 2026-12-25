@@ -136,7 +136,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new(Etablissements.Greffes),
+            HorsListe = new([.. Etablissements.Greffes, new("NON_INSCRIT", "NINSC_CODE_GREFFE")]),
             Liens = ["TypeGreffe", "TypeVoie", "Pays", "Monnaie"],
             Conversions = new() { ["R_CODEGREFFE_TAUX_TVA"] = Conversion.EnType("decimal(9,4)") },
             Ecartees = EcartsDeListe.Ecarter("R_CODEGREFFE_",

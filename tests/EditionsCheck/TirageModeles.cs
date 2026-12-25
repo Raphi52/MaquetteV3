@@ -10,10 +10,12 @@ using RigV3.Serveur.Socle.Editions;
 //   « --tirage »                les modeles judiciaires demandes depuis 2025 que editions.md ne dit pas « couvert » ; « --tirage=EDIT_MESUR,LOT2_OJRCS… » : ces processus ou ces modeles, couverts compris
 //   « --tirage[=…] --liste »    le tirage seul, a donner a la copie : RigV3.Repetition demandes-a-soi --editions <ids> --fichier <jeu a soi>
 //   « --tirage[=…] --sans-document »   les donnees seules, sans Word, le XML de RIG v2 garde d'un passage a l'autre : pour travailler, pas pour prouver
+//   « --par-modele=8 »         huit editions par modele au lieu de cinq
+//   « --plieuse »              aucune reedition (elle ne va jamais au centre d'impression : CourrierLrar.cs), et d'abord les lettres de ses files « AMI… »
 //   detail : %TEMP%\EditionsCheck\<passage>\tirage-modeles.tsv ; les documents qui different, dans serie-processus\
 internal static partial class Programme
 {
-    private const int TirageParModele = 5;
+    private static int TirageParModele => Argument("--par-modele")?.Split('=', 2) is [_, var n] ? int.Parse(n, CultureInfo.InvariantCulture) : 5;
 
     /// <summary>Les editions de RIG_DEV au-dela ont resservi a d'autres demandes que celles de la copie de dev (RIG_DEV remise a une date anterieure).</summary>
     private const int DerniereEditionSure = 4450607;
@@ -25,20 +27,25 @@ internal static partial class Programme
         => processus is not ("EDIT_INSCR" or "EDIT_LRAR") && processus.StartsWith("ED", StringComparison.Ordinal) || processus is "SURV_DCA" or "SURV_DBE" or "MODI";
 
     /// <summary>Les editions tirees de chaque modele (code et processus), en une lecture : une requete par modele prenait plus de huit minutes sur RIG_DEV.</summary>
-    private static async Task<ILookup<(string Code, string Processus), int>> TirerEditionsAsync(SqlConnection v2)
+    private static async Task<ILookup<(string Code, string Processus), int>> TirerEditionsAsync(SqlConnection v2, IReadOnlyCollection<string>? nommes = null)
     {
         await using var cmd = new SqlCommand("""
-            SELECT x.Code, x.Processus, x.Id FROM (SELECT d.DMNED_ID_DMNED AS Id, d.DMNED_CODE_MAQUETTE AS Code, d.DMNED_CODE_PROCESSUS AS Processus, d.DMNED_NUM_DOCUMENT_FLUX AS Flux, d.DMNED_NUM_DOCUMENT_EDITION AS Document,
+            SELECT x.Code, x.Processus, x.Id FROM (SELECT d.DMNED_ID_DMNED AS Id, d.DMNED_CODE_MAQUETTE AS Code, d.DMNED_CODE_PROCESSUS AS Processus, CASE WHEN d.DMNED_LOT LIKE 'AMI%' THEN 0 ELSE 1 END AS HorsCentre, d.DMNED_NUM_DOCUMENT_FLUX AS Flux, d.DMNED_NUM_DOCUMENT_EDITION AS Document,
                     ROW_NUMBER() OVER (PARTITION BY d.DMNED_CODE_MAQUETTE, d.DMNED_CODE_PROCESSUS ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), d.DMNED_ID_DMNED))) AS Rang
                 FROM dbo.DEMANDE_EDITION AS d WHERE d.DMNED_DATE_CREATION >= '20250101' AND d.DMNED_ID_DMNED <= @x AND (d.DMNED_CODE_PROCESSUS LIKE 'ED%' OR d.DMNED_CODE_PROCESSUS IN ('SURV_DCA', 'SURV_DBE', 'MODI'))
-                AND d.DMNED_NUM_DOCUMENT_FLUX IS NOT NULL AND d.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL) AS x
+                AND d.DMNED_NUM_DOCUMENT_FLUX IS NOT NULL AND d.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL
+                AND (@plieuse = 0 OR d.DMNED_ID_DMNED_REEDITEE IS NULL)
+                AND (@codes = '' OR d.DMNED_CODE_MAQUETTE IN (SELECT value FROM STRING_SPLIT(@codes, ',')))) AS x
             INNER LOOP JOIN dbo.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = x.Flux INNER LOOP JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = x.Document
-            WHERE x.Rang <= 400 AND f.GDRG_FICHIER IS NOT NULL AND g.GDRG_FICHIER IS NOT NULL
+            WHERE (x.Rang <= 400 OR @codes <> '') AND f.GDRG_FICHIER IS NOT NULL AND g.GDRG_FICHIER IS NOT NULL
             -- D'abord les documents que RIG v2 a laisses tels qu'il les a produits, avec le XML du meme passage : un document que l'agent a rouvert dans Word (« RigAffichageDoc ») porte
             -- son texte a lui, et le XML d'un essai de maquette (« testMaquette ») n'est pas celui du document.
-            ORDER BY CASE WHEN g.GDRG_APPLICATION_ARCHIVAGE <> 'RigAffichageDoc' AND ABS(DATEDIFF(minute, f.GDRG_DATE_ARCHIVAGE, g.GDRG_DATE_ARCHIVAGE)) < 60 THEN 0 ELSE 1 END, x.Rang
+            ORDER BY CASE WHEN @plieuse = 1 THEN x.HorsCentre ELSE 0 END, CASE WHEN g.GDRG_APPLICATION_ARCHIVAGE <> 'RigAffichageDoc' AND ABS(DATEDIFF(minute, f.GDRG_DATE_ARCHIVAGE, g.GDRG_DATE_ARCHIVAGE)) < 60 THEN 0 ELSE 1 END, x.Rang
             """, v2) { CommandTimeout = 600 };
         cmd.Parameters.AddWithValue("@x", DerniereEditionSure);
+        cmd.Parameters.AddWithValue("@plieuse", Argument("--plieuse") is null ? 0 : 1);
+        // Des modeles nommes se cherchent dans TOUTES leurs editions : RIG_DEV n'a garde qu'un document des 7 337 de LOT2_JC_NOTIFCC_DR, hors des 400 premieres.
+        cmd.Parameters.AddWithValue("@codes", string.Join(',', nommes ?? []));
         var tirees = new List<((string, string) Modele, int Id)>();
         await using var r = await cmd.ExecuteReaderAsync();
         while (await r.ReadAsync()) tirees.Add(((r.GetString(0).Trim().ToUpperInvariant(), r.GetString(1).Trim()), r.GetInt32(2)));
@@ -47,11 +54,13 @@ internal static partial class Programme
 
     private static async Task<int> TirageAsync(SqlConnection v3, SqlConnection v2, string sortie)
     {
+        string[] nommes = [];
         var modeles = (await ModelesDemandesAsync(v2)).Where(m => EstJudiciaire(m.Processus)).ToList();
         if (ArgumentTirage!.Split('=', 2) is [_, var filtre])
         {
             var f = filtre.Split(',').ToHashSet(StringComparer.OrdinalIgnoreCase);
             modeles = [.. modeles.Where(m => f.Contains(m.Code) || f.Contains(m.Processus))];
+            if (modeles.All(m => f.Contains(m.Code))) nommes = [.. modeles.Select(m => m.Code)];
         }
         else
         {
@@ -60,7 +69,7 @@ internal static partial class Programme
             modeles = [.. modeles.Where(m => !couverts.Contains(m.Code))];
         }
         var tirage = new List<(ModeleDemande Modele, List<int> Editions)>();
-        var editionsDe = await TirerEditionsAsync(v2);
+        var editionsDe = await TirerEditionsAsync(v2, nommes);
         foreach (var m in modeles) tirage.Add((m, [.. editionsDe[(m.Code.ToUpperInvariant(), m.Processus)].Take(TirageParModele)]));
         if (Argument("--liste") is not null)
         {

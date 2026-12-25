@@ -206,7 +206,7 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
         LEFT JOIN soc.Compte u ON u.IdV2=d.DMND_ID_UTLST
         LEFT JOIN rcs.Dossier s ON s.Id=d.DMND_ID_DSRCS
         -- EntiteMere.cs:217-221,301-305. L'événement se recherche par numéro source.
-        -- soc.Compte ne reprend pas UTLST_INITIALES. Même convention que les courriers V3.
+        -- Les initiales de l'agent sont celles de sa fiche (UTLST_INITIALES, « PBO ») ; calculées seulement si la reprise ne les a pas (SOC-124).
         OUTER APPLY (
             SELECT TOP (1) inst.INSTN_NUM_ROLE FROM v2.INSTANCE inst
             WHERE (e.DMNED_CODE_ENTITE_SOURCE='INSTANCE' AND
@@ -224,7 +224,7 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
         -- rognée, jamais le « / » ni les initiales. Avant ce correctif (lot 26 du plan-78e3a1ea), la V3 suivait la V2 d'avant le 04/11 :
         -- sans rôle, ni « / » ni référence.
         CROSS APPLY (
-            SELECT ISNULL(UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1)),'') Initiales,
+            SELECT COALESCE(NULLIF(u.Initiales,''),UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1)),'') Initiales,
                    LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(i.INSTN_NUM_ROLE)),''),NULLIF(LTRIM(RTRIM(d.DMND_NUM_INDICATIF)),''),
                                         NULLIF(LTRIM(RTRIM(s.NumeroGestion)),''),d.DMND_NUM_DEMANDE,''))) Valeur
         ) ref

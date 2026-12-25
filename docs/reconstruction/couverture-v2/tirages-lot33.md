@@ -83,6 +83,81 @@ Les deux défauts vus au tirage neuf, corrigés ensuite : l'exemplaire du greffe
 Reste différent de RIG v2, à l'écran : RIG v2 coche seul les lignes suivantes de même date (ici, « Tout cocher »), et ses colonnes Intervenant, Modif DJ et Modifier facture ouvrent d'autres écrans.
 **À vérifier avant la bascule** : `SURV_NO_FACT_BY_TYPE_DEC` vaut 1 dans RIG_DEV depuis le 18/04/2025, alors que les 3 691 injonctions de juin 2025 à mars 2026 ont leur facture ; avec 1, la V3 n'en met pas.
 
+## Lot 35 : PROC_DCA repris (plan-9ec7f16d, 24/12/2026, conv-3164)
+
+Le taux qui fait foi est celui du **troisième tirage**, jamais regardé avant, première passe du **24/12/2026 à 20 h 46, avant toute retouche tirée de lui** :
+**31 identiques, 5 entièrement excusées = 36 sur 40, 90 %**, juste au critère. Les quatre autres : trois défauts, corrigés ensuite, et un écart non expliqué (801 de janvier 2026).
+
+| Tirage | Avant le lot | Premier passage | Après la dernière retouche |
+|---|---:|---:|---:|
+| lot 33 (40) | 0 | (a servi aux corrections) | 38 identiques + 2 excusées = 40 |
+| deuxième (40, graine `lot35`) | | 32 (80 %), une refusée | 39 |
+| **troisième (40, graine `lot35b`)** | | **31 identiques + 5 excusées = 36 (90 %)** | 39 |
+
+**À la réception (25/12/2026)** : « identiques » veut dire « aucun écart hors des excuses générales de l'outil ». **Aucune des 40 n'est strictement identique** : toutes ont l'agrafage (guichet), ou le texte HTML et la copie du courriel (dématérialisé).
+Les deux tirages et les cinq excuses ont été refaits dans RIG_DEV : confirmés. Le taux tient tout juste : une excuse de moins, et il passe à 87,5 %.
+
+« Après retouche », l'outil retape aussi ce que l'agent avait choisi et remet les réglages du jour ; ses excuses automatiques sont dans `ExcuseComptes` (`Outils/Repetition/RejouerComptesAnnuels.cs`). Ces colonnes ne servent pas de taux.
+
+```
+RigV3.Repetition tirer-demandes --codes DCA,DCADEMAT --nombre 20 --avant 2026-03-25 --graine lot35  --exclure docs/reconstruction/couverture-v2/ecrans.md,docs/reconstruction/couverture-v2/tirages-lot33.md
+RigV3.Repetition tirer-demandes --codes DCA,DCADEMAT --nombre 20 --avant 2026-03-25 --graine lot35b --exclure (les mêmes, et la liste du deuxième tirage)
+```
+
+Deuxième tirage :
+
+- **DCA** : 7003425, 6768106, 6895065, 6773839, 6784541, 6911804, 6668089, 6816773, 6905139, 6718357, 6841921, 6768963, 6721347, 7010131, 6747401, 6999803, 6915745, 6798447, 6621076, 6610615.
+- **DCADEMAT** : 6595396, 6676074, 6758645, 6665714, 6618999, 6720338, 6748510, 6563567, 6705666, 6827809, 6558763, 6909088, 6983599, 6740239, 6626851, 6783915, 6688522, 6920418, 6973741, 6784549.
+
+Troisième tirage :
+
+- **DCA** : 6753619, 6757987, 6697784, 6828781, 6718480, 6896720, 6816689, 6989262, 6668093, 6997003, 6610131, 6725592, 6784123, 6757751, 6814859, 6639793, 6808889, 6712737, 7004932, 6660154.
+- **DCADEMAT** : 6532363, 6704294, 6773066, 6643665, 6654468, 6746834, 6633726, 6730605, 6910797, 6759494, 6858520, 6943813, 6720088, 6902280, 6588272, 6788459, 6566093, 6571373, 6701551, 6762323.
+
+Les cinq excusées du troisième tirage, chacune lue dans RIG_DEV :
+
+| Demande | Ce qui diffère | Preuve |
+|---|---|---|
+| 6668093 | nom de la société | renommée depuis : ses demandes portent l'ancien nom jusqu'en mai 2025, le nouveau à partir du 24/07/2025 |
+| 6639793 | adresse mail de la lettre de réclamation | la lettre du 09/04/2025 n'en a pas, les éditions du dépôt du 22/04/2025 au même client l'ont : saisie entre les deux |
+| 7004932 | demande non marquée « facturée » | facture refaite 1 h 30 après par un agent ; 126 des 150 dépôts facturés sans la marque depuis juin 2025 ont une facture refaite |
+| 6746834 | lettre de réclamation sans courriel, son affranchissement facturé | réglages d'alors : courriel de réclamation à partir du 24/07/2025 (réclamée le 23), affranchissement facturé jusqu'au 29/07/2025 (déposée le 29) |
+| 6858520 | article de l'injonction déposée (`24-DCAINJF_DEPO`) | tapé par l'agent : aucun code de RIG v2 ne l'ajoute, 1 fois au guichet contre 281 en dématérialisé, 11 dépôts sur 58 en septembre 2025, 69 sur 72 en janvier 2026, 45 sur 92 en février : un usage, pas une règle ; l'écran le permet (« Articles ») |
+
+Celles du tirage du lot 33 : 6672962 (arrondi du TTC d'un tarif changé depuis), 6717745 (siège déménagé depuis).
+
+| Défaut | Suite | Demandes touchées |
+|---|---|---|
+| D1 évènement « objet du dépôt » | corrigé | 40/40 (lot 33) |
+| D2 facture modifiable | corrigé pour tout écran (`EditionsV2.VerrouillerFacture`) : DCA, DCADEMAT, ORDOSIGN, MPC, MJUD | 40/40 |
+| D3 date de clôture dans le nom | corrigé | 26/40 |
+| D4 courriel du déposant INPI | corrigé : modèle, objet, texte et ligne dans la file, **jamais envoyé** (passage `EnvoiDocuments`, éteint hors `Courriels:Production`) ; les pièces jointes restent à la file d'envoi | 20 DCADEMAT |
+| D5 déjà à l'INPI | corrigé | 20 DCADEMAT |
+| D6 « . » dans l'adresse | corrigé, et « 570A » collé | ~18/40 |
+| D7 références du client | corrigé : celles du paiement du flux, proposées à l'écran | 12/40 |
+| D8 demande du guichet doublée | corrigé : champ « Demande en attente », montré par « Vérifier » ; « neuve » pour en ouvrir une autre | 48 % des DCA |
+| D9 adresse mail du dépôt | corrigé | 6/20 |
+| D10 frais de réclamation | corrigé : champ « Frais de réclamation », proposé d'après `DCA_INPI_CODE_ARTICLE_RECLAM` | 4/4 |
+| D11 réclamation facturée deux fois | **pas un défaut** : RIG v2 propose les deux, l'agent en retire (13 dépôts du guichet sur 62) ; la V3 le permet dans « Articles » | 1/40 |
+| D12 destinataire de la demande (`EXPRIMER`) non écrit, vu par ce lot | corrigé ; 30 128 dépôts sur 30 139 | tous |
+| D13 exercice différent de celui du flux : refusé | corrigé, avec avertissement à confirmer | 180 sur 15 107 depuis juin 2025 |
+| D14 XML de la facture non rangé en GED | corrigé pour toute facture (`EcritureFactures.RangerFluxAsync`) ; RIG v2 le range depuis le 09/03/2026 | toutes les factures d'aujourd'hui |
+| D15 un seul motif par réclamation | corrigé : champ « Autres motifs » | 2 299 décisions sur 8 983 |
+| D16 comptes consolidés annoncés par le seul XML pris pour des comptes sociaux | corrigé | 47 depuis juin 2025 |
+| D17 réclamée sur un exercice, déposée sur un autre : refusée | corrigé | 37 depuis juin 2025 |
+| Confidentialité perdue (RIG v2 laisse les colonnes à 0) | corrigé : relue dans le XML ; montrée dans la liste, cochée par « Vérifier » même quand il refuse, à confirmer si l'agent la retire | ~11 300 dépôts de juin 2025 à mars 2026 |
+
+**Affranchissement 801.** Il vient de la composition du titre (table `ARTICLE_COMPOSITION`, `Facture.cs:680-738`). RIG_DEV l'avait encore en juillet 2026 ; elle a été vidée depuis, RIG_RECETTE la garde. La V3 suit la composition
+importée : avant la bascule, vérifier que celle de production a bien le 801. **Reste inexpliqué** : du 5 au 22 janvier 2026, une relance d'un dépôt de l'INPI est facturée sans 801 plus d'une fois sur deux (123 titres sur 190 du 5 au 25), le guichet jamais ; 6909088 et 6943813 en sont, comptées en écart.
+
+**Agrafage.** Ce n'est pas un choix de l'agent ni de son imprimante : du 25/02 au 24/03/2026, les 512 bordereaux de numérisation du guichet sont tous agrafés, les réclamations du guichet presque toutes (509 sur 539 en février et mars), celles du dématérialisé jamais, sur les mêmes imprimantes.
+Le réglage `PRMED_AGRAFAGE` (`LOT1_CDCA_2_IMP`, `BDX_MANDA_DCA`, `LOT1_ARECLAREJ_6_IMP`) vaut 0 dans RIG_DEV aujourd'hui, et la V3 le suit : avant la bascule, vérifier qu'il vaut 1 en production, sinon plus rien n'est agrafé.
+
+**Écran.** Lu sur capture le 24/12/2026, sur un vrai dépôt dont RIG v2 a laissé les colonnes à 0 : la liste dit « Flux INPI · comptes confidentiels », « Vérifier » coche « Bilan confidentiel ». L'agent peut saisir comme dans RIG v2 : demande en attente, frais,
+plusieurs motifs, références, courriel. Manquent encore les deux libellés d'OPE_ACTES « holding » et « rapport du commissaire aux comptes » (affichage seul).
+
+**Jeux.** `tests/EcransGeneresBaseCheck/Jeux/Apres/PROC_DCA` blocs 13 à 24, plus un contrôle de facture verrouillée dans `Apres/PROC_MJUD`, `Apres/PROC_MPC` et `PROC_ORDOSIGN`. Blocs 13 à 21 joués sur le code d'avant (a0bc6de4) : 28 échecs ; verts sur le nouveau.
+
 ## Défauts des écrans
 
 Taille : P = petite (une ligne ou une valeur), M = moyenne, G = grosse. « Touchées » = parmi les demandes tirées ; la fréquence dans RIG_DEV est dite quand elle a été mesurée.
@@ -152,7 +227,7 @@ Un dépôt reçu par RIG v2 et traité dans la V3 paraîtrait **non confidentiel
 
 - **MJUD 6814768** : l'agent a coché l'impression de l'ordonnance (case de l'édition). **MJUD 6869945** (et une ligne de 6947302) : « ressort » choisi par l'agent ; pour ce type RIG_DEV en compte 375 à « 0 » et 396 à « 2 », aucune règle ; l'étape Décision de la V3 a la valeur, l'outil ne la ressaisit pas.
 - **Affranchissement 801 manquant** (relances DCA, MJUD 6970777 et 6947302, MPC 6817694) : la composition de ces titres dans RIG_DEV n'a pas le 801, alors que les demandes l'ont (858 sur 866 pour 24-DCAINJF_DEPO). La V3 suit la composition ; **la source du 801 n'a pas été trouvée**, l'écart ne compte pour aucune demande devenue identique.
-- **DCA** : agrafage (réglage de l'imprimante, à 0 aujourd'hui) ; impression des éditions INPI de 7 demandes (réglage passé à 0 fin juillet 2025) ; lettre de réclamation, exemplaires et impression (réglage changé) ; pièce de résultat « commandable » sur 5 (`DepotRcs.cs:105` la crée non commandable) ; bordereau du mandataire décoché par l'agent (3) ; lettre d'avertissement de 6577375 (case de l'agent) ; adresse, client ou dossier changés depuis : 6569755, 6762681, 6731457, 6717745.
+- **DCA** : agrafage (réglage `PRMED_AGRAFAGE`, à 0 dans RIG_DEV aujourd'hui ; voir « Agrafage », lot 35) ; impression des éditions INPI de 7 demandes (réglage passé à 0 fin juillet 2025) ; lettre de réclamation, exemplaires et impression (réglage changé) ; pièce de résultat « commandable » sur 5 (`DepotRcs.cs:105` la crée non commandable) ; bordereau du mandataire décoché par l'agent (3) ; lettre d'avertissement de 6577375 (case de l'agent) ; adresse, client ou dossier changés depuis : 6569755, 6762681, 6731457, 6717745.
 - **ORDOSIGN** : titre exécutoire des 3 injonctions de payer (le PDF n'est pas dans le jeu) et sa nature au Tribunal digital ; mandataires ou procureur renommés, adresses mail complétées depuis ; 6734334 (43 décisions, 21 présentes dans le jeu) ; 6734376 (rejouée après sa demande mère). À confirmer : 2 exemplaires au lieu d'un sur 6998922 et 6803421.
 - **INTCREA** : convocations du débiteur et liste des contestations en plus : les contestations tirées appartiennent à un lot dont RIG v2 ne convoque le débiteur qu'une fois ; rejouée seule, chacune est la première. Adresse mail d'un mandataire complétée depuis (6803556). L'audience est celle notée sur la créance.
 - **MPC** : indicateur et date EXPERIAN (un service les pose après) ; adresses mail de mandataires complétées ; pièces numérisées jointes par l'agent (6882427, 6782896, 6984175) ; montant libre des débours de 6606738 et 6815233 (tapé par l'agent, non ressaisi par l'outil).

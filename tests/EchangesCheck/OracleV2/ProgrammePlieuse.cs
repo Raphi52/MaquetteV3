@@ -40,7 +40,7 @@ public static class TemoinPlieuse
         Demandes.Clear();
         foreach (var r in Lire("SELECT d.*, u.UTLST_INITIALES FROM v2.DEMANDE d LEFT JOIN v2.UTILISATEUR u ON u.UTLST_ID_UTLST=d.DMND_ID_UTLST"))
             Demandes.Add((int)r["DMND_ID_DMND"], new Demande(r));
-        foreach (var r in Lire("SELECT * FROM v2.DEMANDE_EDITION"))
+        foreach (var r in Lire("SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND IS NOT NULL"))
         {
             var ed = new DemandeEdition(r);
             ed.Demande.DemandesEdition.Add(ed);
