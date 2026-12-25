@@ -15,7 +15,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //
 // SOURCE (RIG v2 2026.6.5) : Outils\DLL\RigIDNUM\WSIdNum.cs (GetTribunalDigitalCnbf, _IsAvocatConnuDuTribunalDigital, _IsAvocatDuDestinataire), Outils\DLL\RigApiInfogreffe (le jeton OAuth, la
 //   recherche, les adresses), RigParametreCnbf.cs (WS_CNBF_URL, WS_CNBF_AUTH, WS_CNBF_TOKEN_AUTH de RIG_PARAMETRE, base commune) ; l'ordre des deux annuaires : TreeViewDestinataire.CallIDENUM.
-//   Memes requetes, memes reponses : tests\EchangesCheck\JudiciaireAnnuaire.cs, contre ce code compile tel quel.
+//   Memes requetes, memes reponses : tests\EchangesCheck\JudiciaireCnbf.cs, contre ce code compile tel quel.
 // ETEINT PAR DEFAUT : sans Echanges:TribunalDigital:AnnuaireAvocats:Url, Identifiant et Secret, rien n'est appele. Le secret reste dans la configuration du serveur, jamais dans Git ni au journal.
 // ECART : pas de cache d'un jour en base (IDNUM_SIREN.IDNSIREN_CNBF) : la question n'est posee qu'a l'envoi d'une case cochee.
 // ============================================================
