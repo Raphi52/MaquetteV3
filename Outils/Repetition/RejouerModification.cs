@@ -224,7 +224,8 @@ internal static partial class RejouerFormalite
         // La date d'effet commune ; un evenement qui en a une autre, ou dont l'agent a change le texte, la porte dans « Autres évènements ».
         var effets = evenements.Where(e => e["EVNRC_DATE_EFFET"] is not null).ToList();
         var effet = effets.Count == 0 ? _jourSource : (DateTime)(effets.FirstOrDefault(e => Code(e) is not ("DSTE" or "ASCI" or "ASSO" or "CAC")) ?? effets[0])["EVNRC_DATE_EFFET"]!;
-        s["Évènements › Date d'effet"] = effets.Count == 0 && evenements.Any(e => Code(e) is "MBE" or "MBEG" or "BEFH" or "BEF") ? "" : Jour(effet);
+        var sansDate = effets.Count == 0 && evenements.Any(e => Code(e) is "MBE" or "MBEG" or "BEFH" or "BEF");
+        (s["Évènements › Date d'effet"], s["Évènements › Sans date d'effet"]) = (sansDate ? "" : Jour(effet), sansDate ? "true" : "");
         // La date d'entree ou de sortie des personnes, qui peut n'etre pas celle de l'evenement (6960743 : 28/07/2025, evenement du 19/01/2026).
         var personne = (await Q("SELECT * FROM dbo.DIRIGEANT WHERE DRGNT_ID_ACTRC = @a ORDER BY CASE WHEN DRGNT_MODIF_DIRIGEANT_CFE = 'M' THEN 1 ELSE 0 END, DRGNT_ID_DRGNT")).Select(g => g["DRGNT_SUPPRIM_DATE_FIN"] ?? g["DRGNT_DATE_EFFET_MODIF"]).FirstOrDefault(x => x is not null);
         var effetPersonnes = coches.Overlaps(["DSTE", "ASCI", "ASSO", "CAC"]) ? personne as DateTime? ?? (DateTime?)evenements.First(e => Code(e) is "DSTE" or "ASCI" or "ASSO" or "CAC")["EVNRC_DATE_EFFET"] : null;

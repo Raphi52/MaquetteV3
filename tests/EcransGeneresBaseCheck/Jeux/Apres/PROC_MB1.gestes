@@ -15,18 +15,7 @@ valeur: Demande reçue › N° de la demande = D2632001001
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Évènements › Date d'effet = 2026-11-15
 valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "DG", "Nom": "durand"}]
-valeur: Dirigeants › Nouveau dirigeant = true
-valeur: Dirigeants › Fonction = DG
-valeur: Dirigeants › Civilité = MR
-valeur: Dirigeants › Nom = Nouveau
-valeur: Dirigeants › Prénoms = Jean Marc
-valeur: Dirigeants › Date de naissance = 1975-05-20
-valeur: Dirigeants › Lieu de naissance = GRENOBLE
-valeur: Dirigeants › Département de naissance = 38
-valeur: Dirigeants › Nationalité = FRA
-valeur: Dirigeants › Domicile — voie = 5 rue Neuve
-valeur: Dirigeants › Domicile — code postal = 38000
-valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Dirigeants › Nouveaux dirigeants = [{"Fonction": "DG", "Civilité": "MR", "Nom": "Nouveau", "Prénoms": "Jean Marc", "Date de naissance": "20/05/1975", "Lieu de naissance": "GRENOBLE", "Département de naissance": "38", "Nationalité": "FRA", "Domicile — voie": "5 rue Neuve", "Domicile — code postal": "38000", "Domicile — commune": "Grenoble"}]
 valeur: Dirigeants › Nouveaux dirigeants personnes morales = [{"Fonction": "PRPM", "Dénomination": "MB1 HOLDING", "Forme juridique": "AS", "Siège — voie": "3 rue du Holding", "Siège — code postal": "38000", "Siège — commune": "Grenoble"}]
 valeur: Dirigeants › Représentants permanents = [{"Dirigeant personne morale n°": "1", "Civilité": "MR", "Nom": "Lemaire", "Prénoms": "Paul", "Date de naissance": "01/02/1970", "Lieu de naissance": "PARIS", "Domicile — voie": "12 avenue Verte", "Domicile — code postal": "69003", "Domicile — commune": "Lyon"}]
 valeur: Facturation › Client à facturer = L11DEPOT
@@ -161,16 +150,11 @@ valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
 valeur: Passage CFE › Centre de formalités = Chambre de commerce
 valeur: Passage CFE › Type de liasse = M3 — modification des dirigeants
 valeur: Évènements › Date d'effet = 2026-11-28
-valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; Martin
-valeur: Adresse d'un dirigeant › N° de voie = 14
-valeur: Adresse d'un dirigeant › Type de voie = ZZZ
-valeur: Adresse d'un dirigeant › Voie = des Déménagés
-valeur: Adresse d'un dirigeant › Code postal = 38000
-valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Adresse d'un dirigeant › Dirigeants qui déménagent = [{"Fonction": "PRPM", "Nom": "Martin", "N° de voie": "14", "Type de voie": "ZZZ", "Voie": "des Déménagés", "Code postal": "38000", "Commune": "Grenoble"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-message: « ZZZ » n'est pas un type de voie de la liste (R pour rue, AV pour avenue, BD pour boulevard).
-erreur: Adresse d'un dirigeant › Type de voie = « ZZZ » n'est pas un type de voie de la liste (R pour rue, AV pour avenue, BD pour boulevard).
+message: Ligne 1 : « ZZZ » n'est pas un type de voie de la liste (R pour rue, AV pour avenue, BD pour boulevard).
+erreur: Adresse d'un dirigeant › Dirigeants qui déménagent = Ligne 1 : « ZZZ » n'est pas un type de voie de la liste (R pour rue, AV pour avenue, BD pour boulevard).
 ---
 # LOT 44 -- DOMID (D2632000911, guichet, sans action) : MARTIN Paul André (PRPM) déménage au 14 boulevard des Déménagés 38000 GRENOBLE. Comme
 # la DOMID D2608201517 de RIG_DEV (action 1549633) : un évènement DOMID (pas objet du dépôt), sa mention (Kbis 0, historique 1), la ligne du
@@ -186,12 +170,7 @@ valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
 valeur: Passage CFE › Centre de formalités = Chambre de commerce
 valeur: Passage CFE › Type de liasse = M3 — modification des dirigeants
 valeur: Évènements › Date d'effet = 2026-11-28
-valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; Martin
-valeur: Adresse d'un dirigeant › N° de voie = 14
-valeur: Adresse d'un dirigeant › Type de voie = BD
-valeur: Adresse d'un dirigeant › Voie = des Déménagés
-valeur: Adresse d'un dirigeant › Code postal = 38000
-valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Adresse d'un dirigeant › Dirigeants qui déménagent = [{"Fonction": "PRPM", "Nom": "Martin", "N° de voie": "14", "Type de voie": "BD", "Voie": "des Déménagés", "Code postal": "38000", "Commune": "Grenoble"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: demande D2632000911 validée, arrivée
@@ -441,3 +420,51 @@ valeur: Adresse d'un dirigeant › Adresses confidentielles (OCDOM) = [{"Fonctio
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT CONCAT(CONVERT(int, r.EstAdresseOccultee), r.ModificationCfe, '|', CONVERT(int, g.EstAdresseOccultee), g.ModificationCfe, '|', CONVERT(char(10), g.DateEffetModification, 103), '|', RIGHT(m.Texte, 56)) FROM v2.DEMANDE AS d JOIN rcs.Dirigeant AS g ON g.IdAction = d.DMND_ID_ACTRC JOIN rcs.RepresentantNomme AS r ON r.IdDirigeant = g.Id AND r.EstSupprime = 0 JOIN rcs.Mention AS m ON m.IdAction = d.DMND_ID_ACTRC AND m.TypeMention = 'OCDOM' WHERE d.DMND_ID_DMND = 3200923 => 1M|0M|13/12/2026|Occultation de l'adresse du représentant Odile Rose VERT
+---
+# LOT 16 du plan-30d57fd7 (25/12/2026) -- L'ANCIEN SIÈGE RESTE UN ÉTABLISSEMENT SECONDAIRE (« SEC », 21 transferts sur 874 depuis le 01/09/2025, comme les MB1 6986503 et 6983492) : l'ancien principal se ferme
+# et un secondaire « C » « ES » garde son adresse ; « Emploie des salariés » et « Même activité » sont les réponses de l'agent. ROUGE avant : la V3 écrivait toujours « F » et ne gardait rien.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000924
+valeur: Évènements › Date d'effet = 2026-12-15
+valeur: Nouveau siège › Transfert du siège (TSSEP) = true
+valeur: Nouveau siège › N° de voie = 3
+valeur: Nouveau siège › Voie = rue du Depart
+valeur: Nouveau siège › Code postal = 38000
+valeur: Nouveau siège › Commune = Grenoble
+valeur: Nouveau siège › NIC = 00055
+valeur: Nouveau siège › Devenir de l'ancien établissement = Devient un établissement secondaire
+valeur: Nouveau siège › NIC de l'ancien établissement = 00044
+valeur: Nouveau siège › Emploie des salariés = Oui
+valeur: Nouveau siège › Même activité que la société = Non
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(RTRIM(e.TypeAdresse), '|', e.Nic, '|', RTRIM(e.Categorie), '|', RTRIM(e.Etat), '|', a.NomVoie), ',') WITHIN GROUP (ORDER BY e.Id) FROM v2.DEMANDE AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.DMND_ID_ACTRC JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse WHERE d.DMND_ID_DMND = 3200924 => SPM|00055|||rue du Depart,EPM|00055|||rue du Depart,EC|00044|ES|C|cours des Essais
+controle: SELECT STRING_AGG(CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Destination)), ',') WITHIN GROUP (ORDER BY e.Id) FROM v2.DEMANDE AS d JOIN rcs.Etablissement AS e ON e.IdActionFermeture = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200924 => ASM|SEC,AEPM|SEC
+controle: SELECT CONCAT(CAST(e.AvecSalarie AS int), CAST(e.SansSalarie AS int), CAST(e.EstActiviteIdentique AS int)) FROM v2.DEMANDE AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.DMND_ID_ACTRC AND e.TypeAdresse = 'EPM' WHERE d.DMND_ID_DMND = 3200924 => 100
+---
+# Puis LE SIÈGE TRANSFÉRÉ LÀ OÙ LA SOCIÉTÉ A CE SECONDAIRE (son NIC) : il prend sa place, déjà connu, et le secondaire est supprimé (« S »), comme la MB1 6764130 (25 transferts sur 874). ROUGE avant : le secondaire restait.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000925
+valeur: Évènements › Date d'effet = 2026-12-16
+valeur: Nouveau siège › Transfert du siège (TSSEP) = true
+valeur: Nouveau siège › Voie = cours des Essais
+valeur: Nouveau siège › Code postal = 38000
+valeur: Nouveau siège › Commune = Grenoble
+valeur: Nouveau siège › NIC = 00044
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Etat)), ',') WITHIN GROUP (ORDER BY e.TypeAdresse) FROM v2.DEMANDE AS d JOIN rcs.Etablissement AS e ON e.IdActionFermeture = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200925 => AEC|S,AEPM|T,ASM|T
+controle: SELECT CONCAT(e.Nic, '|', CAST(e.EstDejaConnu AS int), '|', (SELECT COUNT(*) FROM rcs.Etablissement AS x WHERE x.IdDossier = e.IdDossier AND x.EstSupprime = 0)) FROM v2.DEMANDE AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.DMND_ID_ACTRC AND e.TypeAdresse = 'EPM' WHERE d.DMND_ID_DMND = 3200925 => 00044|1|2
+---
+# Les choix de l'agent : la mention de l'objet social retirée (« - », 26 des 340 MACTM ; MB1 6809296), un nouveau dirigeant sans date d'entrée et à sa propre date d'effet (45 arrivées sur 1 221).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000926
+valeur: Évènements › Date d'effet = 2026-12-17
+valeur: Société › Objet social = Vente, pose et entretien de lampes
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Dirigeants › Nouveaux dirigeants = [{"Fonction": "DG", "Civilité": "MR", "Nom": "Essai", "Prénoms": "Luc", "Date de naissance": "03/03/1980", "Lieu de naissance": "Lyon", "Domicile — voie": "2 rue des Lilas", "Domicile — code postal": "38000", "Domicile — commune": "Grenoble", "Date d'entrée": "-", "Date d'effet": "05/12/2026"}]
+valeur: Autres évènements › Autres évènements = [{"Évènement": "MACTM", "Texte de la mention": "-"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT STRING_AGG(m.TypeMention, ',') FROM v2.DEMANDE AS d JOIN rcs.Mention AS m ON m.IdAction = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200926 => DSTE
+controle: SELECT CONCAT(ISNULL(CONVERT(char(10), g.DateEntree, 103), 'non dite'), '|', CONVERT(char(10), g.DateEffetModification, 103)) FROM v2.DEMANDE AS d JOIN rcs.Dirigeant AS g ON g.IdAction = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200926 => non dite|05/12/2026

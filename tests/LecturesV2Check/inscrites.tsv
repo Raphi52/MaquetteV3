@@ -600,6 +600,8 @@ Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_INSCRIPTION	1	plan-9ec
 Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_LOT	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_MOTIF_REJET	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	FACTURE	1	plan-9ec7f16d lot 11	les inscriptions en masse
+Serveur/Socle/EcransGeneres/InscritsDuDossier.cs	DEMANDE	1	plan-30d57fd7 lot 16	le dossier de la demande, pour montrer ses inscrits
+Serveur/Socle/EcransGeneres/InscritsDuDossier.cs	JOURNAL_ANNONCES	1	plan-30d57fd7 lot 16	la liste des journaux de la dissolution
 Serveur/Socle/EcransGeneres/LecteurInscriptionsExistantes.cs	DEMANDE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
 Serveur/Socle/EcransGeneres/LecteurInscriptionsExistantes.cs	ETAT_DEMANDE	1	plan-9ec7f16d lot 11	radiation, correction et renouvellement des inscriptions
 Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_CREANCIER	1	plan-9ec7f16d lot 11	les inscriptions en masse

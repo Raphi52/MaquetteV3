@@ -390,8 +390,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // sa section (Dirigeants, Nouveau siège, Capital, Adresse d'un dirigeant, Cessation d'activité, Dissolution, Dénomination), qui montre
                 // alors ses champs.
                 Marche("Évènements", "La date de la décision. Dites ensuite ce qui change, étape par étape. Seule une déclaration de bénéficiaires s'en passe. L'achat d'un fonds, la location-gérance et les fusions ne se valident pas encore dans la V3.", true,
-                    // Obligatoire, sauf pour une déclaration de bénéficiaires (EcrivainModificationRcs) : le refus la nomme.
-                    Champ.Date("Date d'effet")),
+                    Champ.Date("Date d'effet").Requis() with { BloqueSi = "Sans date d'effet" },
+                    // 29 déclarations de bénéficiaires accompagnées d'une cession sur 139 n'en ont pas (6959390).
+                    Champ.Case("Sans date d'effet")),
                 // 2RDIR_S1 « saisir un dirigeant d'une personne morale RCS » : le dirigeant qui part (DRGNT_MODIF_DIRIGEANT_CFE « P »), le nouveau (« N »),
                 // celui qui change de fonction (l'ancienne ligne « F », la nouvelle « Z » : le gérant qui devient liquidateur d'une dissolution).
                 Marche("Dirigeants", "Dites ce qui arrive à chaque personne inscrite, puis ajoutez celles qui arrivent.", false,
