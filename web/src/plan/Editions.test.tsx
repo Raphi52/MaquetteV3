@@ -558,6 +558,23 @@ describe('Panneau des editions : deplie', () => {
     expect(container.querySelector('.rig-editions__tableau .rig-suivi__vide')!.textContent).toBe('Aucune édition en attente')
   })
 
+  // Lot 29 du plan-9ec7f16d : l'annuaire branche, la case se coche et la nature se choisit ; son SIREN ne se tape pas.
+  it("le Tribunal digital coché : la nature du document se choisit parmi celles du greffe", () => {
+    const natures = [{ valeur: 'ORDO_JC', detail: 'Ordonnance Juge Commissaire' }, { valeur: 'JUGEMENT', detail: 'Jugement' }]
+    const coche = editions.map((e, i) => (i === 2 ? { ...e, tribunalDigital: true } : e))
+    const figees = [{ ligne: 2, canal: 'trib', cibleSeule: true, motif: "Vient de l'annuaire." }]
+    const { container, gestes } = rendre(coche, false, 360, { figees, suggestions: { imp: [], cof: [], mel: [], trib: [], catalogue: { imp: [], cof: [] }, natures } })
+    const trib = champs(rangs(container)[0]!)[3]!
+    const choix = trib.querySelector('select') as HTMLSelectElement
+    expect([choix.getAttribute('aria-label')!.startsWith('Nature au Tribunal digital pour '), choix.disabled, choix.value]).toEqual([true, false, ''])
+    expect([...choix.options].map((o) => o.textContent)).toEqual(['nature…', 'ORDO_JC — Ordonnance Juge Commissaire', 'JUGEMENT — Jugement'])
+    expect([(trib.querySelector('[role="switch"]') as HTMLButtonElement).disabled, (trib.querySelector('.rig-editions__saisie') as HTMLInputElement).readOnly]).toEqual([false, true])
+    fireEvent.change(choix, { target: { value: 'ORDO_JC' } })
+    expect(gestes()).toEqual([['editionModifier', { ligne: 2, canal: 'trib', modele: 'ORDO_JC' }]])
+    // Jumeau : sans annuaire (aucune nature), pas de liste.
+    expect(rendre(coche, false, 360, {}).container.querySelector('select[aria-label^="Nature"]')).toBeNull()
+  })
+
   it("une case figée : interrupteur et champs inertes, le motif en infobulle ; une cible seule figée garde son interrupteur", () => {
     const figees = [
       { ligne: 2, canal: 'trib', cibleSeule: false, motif: 'Le Tribunal digital ne se coche pas sur une édition déjà en file.' },

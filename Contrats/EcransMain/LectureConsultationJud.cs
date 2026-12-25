@@ -59,6 +59,10 @@ public static class TraitementEnrolement
     // « Vérifier » (GesteEcran.Verifier) rend ces valeurs en propositions.
     public const string CodeAffaire = "Code affaire";
     public const string Nature = "Nature affaire";
+    /// <summary>La date de l'acte (aaaa-mm-jj) ; vide, la premiere date d'assignation transmise.</summary>
+    public const string DateActe = "Date de l'acte";
+    /// <summary>L'abrege de l'avocat qui depose l'assignation ; vide, celui qui a fait la demande.</summary>
+    public const string Deposant = "Déposant de l'assignation";
     public const string Client = "Client à facturer";
     public const string Mode = "Mode de facturation";
     public const string Articles = "Articles";

@@ -3,6 +3,7 @@ using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
+using RigV3.Serveur.Socle.Echanges;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
@@ -22,6 +23,7 @@ internal sealed class ModuleEditionsAttente : IModuleServeur
 {
     public void Brancher(IEndpointRouteBuilder routes)
     {
+        var reglages = ReglagesAnnuaireIdenum.Depuis(routes.ServiceProvider.GetRequiredService<IConfiguration>());
         // Un agent d'Amitel se voit proposer les imprimantes reservees a Amitel ; aux autres, elles sont montrees en rouge
         // (LecteurEditionsAttente.ImprimantesAsync). Un agent inconnu de la base du greffe lit comme un agent du greffe.
         routes.MapGet(RoutesEditionsAttente.Editions, (string greffe, string? numero, string? siren, HttpContext http, CatalogueGreffes c,
@@ -29,7 +31,7 @@ internal sealed class ModuleEditionsAttente : IModuleServeur
                => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
                {
                    var amitel = await droits.AppelantAsync(http, commune, cn, ct) is { EstAmitel: true };
-                   return Results.Ok(await LecteurEditionsAttente.LireAsync(cn, numero, siren, ct, estAmitel: amitel));
+                   return Results.Ok(await LecteurEditionsAttente.LireAsync(cn, numero, siren, ct, estAmitel: amitel, avecTribunal: reglages is not null));
                }))
            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
@@ -44,7 +46,8 @@ internal sealed class ModuleEditionsAttente : IModuleServeur
                                               [.. (changements.Changements ?? []).Select(x => x.Id.ToString(CultureInfo.InvariantCulture))],
                                               new Dictionary<string, string>()) { Nom = "Valider" };
                    var resultat = await EcrivainsEcrans.JouerAsync(EcrivainEditionsAttente.Ecran, nameof(EcrivainEditionsAttente),
-                       (g, jeton) => EcrivainEditionsAttente.JouerAsync(g, changements, jeton), cn, geste, moi, DateTime.Now, numeros, ct);
+                       (g, jeton) => EcrivainEditionsAttente.JouerAsync(g, changements, jeton, reglages is null ? null
+                           : (destinataire, j) => new AnnuaireIdenum().ChercherAsync(reglages, greffe, destinataire, j)), cn, geste, moi, DateTime.Now, numeros, ct);
                    return resultat.Fait ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
                }))
            .RequireAuthorization(PolitiquesSocle.AgentAdmis);

@@ -968,6 +968,22 @@ public static partial class PreparationDonneesDev
         return [.. tables.Select(t => new CasCopie($"reclamations et retours : {t.Table}", t.Table, t.Filtre, t.Lignes))];
     }
 
+    /// <summary>Les signalements du portail des beneficiaires effectifs qui attendent la decision du greffe (39 dans RIG_DEV ; lot 32 du plan-9ec7f16d, 25/12/2026) : leur numero, ce qu'ils
+    /// visent, l'avis du controle automatique, leurs pieces, et les beneficiaires declares au dossier, que « Divergences BEN » propose. La copie en avait 3, sans numero : l'ecran n'en montrait aucun.</summary>
+    private static CasCopie[] SignalementsRecus()
+    {
+        const string recus = "SELECT v.DIVER_ID_DIVER FROM dbo.DIVERGENCE AS v WHERE v.DIVER_STATUS = -1";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("DIVERGENCE_DEMAT", $"DIVDMT_ID_DIVER IN ({recus})", 100),
+            ("DIVERGENCE_DETAIL", $"DIVDET_ID_DIVER IN ({recus})", 200),
+            ("DIVERGENCE_LIGNE_RAPPORT", $"DIVLRA_ID_DIVER IN ({recus})", 200),
+            ("DIVERGENCE_PJ", $"DIVPJ_ID_DIVER IN ({recus})", 200),
+            ("BENEFICIAIRE_EFFECTIF", "BENEF_ID_DSRCS IN (SELECT v.DIVER_ID_DSRCS FROM dbo.DIVERGENCE AS v WHERE v.DIVER_STATUS = -1)", 200),
+        ];
+        return [.. tables.Select(t => new CasCopie($"signalements recus du portail : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
     /// <summary>Les editions de reference des modeles de prevention, d'expertise et du juge du registre (editions.md ; lot 5 du plan-30d57fd7, 24/12/2026), et les natures de document
     /// qu'un code barre d'expertise imprime en clair (VIDIGED_PARAMETRAGE, 3801_CODE_BARRE_MES).</summary>
     private static CasCopie[] DerniersModelesDemandes()
@@ -1638,6 +1654,7 @@ public static partial class PreparationDonneesDev
             .. InscriptionsDeReference(),
             .. CourriersLesPlusUtilises(),
             .. DerniersModelesDemandes(),
+            .. SignalementsRecus(),
             .. ModelesRares(),
             .. ReclamationsDeReference(),
             .. RadiationsDeReference(),
