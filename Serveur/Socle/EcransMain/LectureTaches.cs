@@ -45,7 +45,7 @@ public static class LectureTaches
                           THEN ISNULL(d.ModifieeLe, d.CreeLe) ELSE d.CreeLe END AS Depuis
               FROM rcs.Demande AS d
               LEFT JOIN soc.Fonction AS f ON f.Code = d.CodeFonction
-              WHERE (d.IdCompte = (SELECT u.IdV2 FROM soc.Compte AS u WHERE u.Id = @agent) AND d.CreeLe >= @depuis
+              WHERE (d.IdCompte = @agent AND d.CreeLe >= @depuis
                      AND (d.EstEnCours = 1 OR d.Etat IN ('A', 'Q', 'I', 'N')))
                  OR (d.IdCompte IS NULL AND d.CreeLe >= @sansAgent AND d.EstEnCours = 0
                      AND d.Etat IN ('A', 'Q') AND ISNULL(d.CodeFonction, '') <> 'CMD_WEB')) AS t
@@ -54,7 +54,7 @@ public static class LectureTaches
         """;
 
     // Une proposition n’est pas encore une formalité. Elle rejoint les tâches de son destinataire
-    // avec le numéro de dossier que le widget ouvre, sans fabriquer de demande dans v2.DEMANDE.
+    // avec le numéro de dossier que le widget ouvre, sans fabriquer de demande.
     private const string Corrections = $"""
         SELECT TOP (@plafond) m.Id, m.Numero, m.Processus, m.DeposeeLe, COUNT(*) OVER () AS Total
         FROM soc.ModificationDossier m

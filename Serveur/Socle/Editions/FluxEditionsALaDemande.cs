@@ -77,7 +77,7 @@ internal static partial class FluxEditionsRcs
             LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = d.Id
             LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
             LEFT JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
-            OUTER APPLY (SELECT TOP (1) LEFT(COALESCE(NULLIF(k.Initiales, ''), LEFT(k.Prenom, 1) + LEFT(k.Nom, 1)), 3) AS Util FROM rcs.DemandeLiee AS x JOIN soc.Compte AS k ON k.IdV2 = x.IdCompte
+            OUTER APPLY (SELECT TOP (1) LEFT(COALESCE(NULLIF(k.Initiales, ''), LEFT(k.Prenom, 1) + LEFT(k.Nom, 1)), 3) AS Util FROM rcs.DemandeLiee AS x JOIN soc.Compte AS k ON k.Id = x.IdCompte
                          WHERE x.IdAction = a.Id AND x.CodeFonction = a.CodeProcessus ORDER BY x.Id) AS u
             OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
                          FROM rcs.DemandeLiee AS x JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_NUM_DEMANDE = x.NumeroDemande WHERE x.IdAction = a.Id) AS m1
@@ -261,7 +261,7 @@ internal static partial class FluxEditionsRcs
         var g = await GreffeAsync(cn, ct);
         var q = await FluxModelesHtml.LigneAsync(cn, """
             SELECT d.NumeroLiaison AS DMND_NUM_LIAISON, i.NumeroChrono, k.Prenom, k.Nom, k.Abrege, s.EstSirenProvisoire, x.INFDS_REFERENCES_CLIENT, x.INFDS_CIVILITE, x.INFDS_ALATTENTION, x.INFDS_BLOC_ADRESSE
-            FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre LEFT JOIN soc.Compte AS k ON k.IdV2 = d.IdCompte
+            FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre LEFT JOIN soc.Compte AS k ON k.Id = d.IdCompte
             LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier LEFT JOIN v2.INFO_DESTINATAIRE AS x ON x.INFDS_ID_INFDS = @x WHERE d.Id = @d
             """, ct, ("@d", e.IdDemande), ("@x", e.IdDestinataire ?? 0));
         string V(string c) => FluxModelesHtml.Texte(q?[c]).Trim();
@@ -302,7 +302,7 @@ internal static partial class FluxEditionsRcs
     private static async Task<bool> CourrierVideAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, CancellationToken ct)
     {
         var q = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT d.IdDossier AS IdDossier, k.Prenom, k.Nom, k.Abrege, x.INFDS_REFERENCES_CLIENT FROM rcs.DemandeLiee AS d LEFT JOIN soc.Compte AS k ON k.IdV2 = d.IdCompte
+            SELECT d.IdDossier AS IdDossier, k.Prenom, k.Nom, k.Abrege, x.INFDS_REFERENCES_CLIENT FROM rcs.DemandeLiee AS d LEFT JOIN soc.Compte AS k ON k.Id = d.IdCompte
             LEFT JOIN v2.INFO_DESTINATAIRE AS x ON x.INFDS_ID_INFDS = @x WHERE d.Id = @d
             """, ct, ("@d", e.IdDemande), ("@x", e.IdDestinataire ?? 0));
         if (q is null || await DossierAsync(cn, q["IdDossier"] as int?, ct) is not { } dossier) return false;

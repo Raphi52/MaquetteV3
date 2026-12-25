@@ -1,3 +1,4 @@
+using RigV3.Serveur.Socle.EcransGeneres;
 using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -9,7 +10,7 @@ namespace RigV3.Serveur.Socle.Demandes;
 
 /// <summary>
 /// Une demande lue dans la base V3 du greffe (v2.DEMANDE, copie telle quelle de RIG v2), avec ce que ses ecrans montrent : le libelle
-/// de son etat (v2.ETAT_DEMANDE), de son traitement (soc.Fonction) et son agent (soc.Compte par IdV2 = DMND_ID_UTLST).
+/// de son etat (DemandesRcs.Etats), de son traitement (soc.Fonction) et son agent (soc.Compte).
 /// </summary>
 internal sealed record DemandeLue(int Id, string Numero, string Nom, string Libelle, string LibelleEcran, string Dossier, string Liaison,
                                   string Processus, string ProcessusLibelle, string Etat, string EtatLibelle, bool EnCours, int? IdAgent,
@@ -87,14 +88,14 @@ internal static class LectureDemande
         await using var cmd = new SqlCommand($"""
             SELECT d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Libelle AS DMND_LIBELLE, d.LibelleEcran AS DMND_LIBELLE_ECRAN, d.NumeroIndicatif AS DMND_NUM_INDICATIF, d.NumeroLiaison AS DMND_NUM_LIAISON,
                    d.CodeFonction AS DMND_CODE_PROSS, f.Libelle AS ProcessusLibelle, d.Etat AS DMND_ETAT_DEMANDE, e.Libelle AS EtatLibelle,
-                   d.EstEnCours AS DMND_EN_COURS, d.IdCompte AS DMND_ID_UTLST, u.Nom AS AgentNom, u.Prenom AS AgentPrenom, d.IdAffaire AS DMND_ID_AFFRE, d.EstBloquee AS DMND_INHIBEE,
+                   d.EstEnCours AS DMND_EN_COURS, d.IdCompte, u.Nom AS AgentNom, u.Prenom AS AgentPrenom, d.IdAffaire AS DMND_ID_AFFRE, d.EstBloquee AS DMND_INHIBEE,
                    d.CreeLe AS DMND_DATE_CREATION, d.ValideeLe AS DMND_DATE_VALIDATION, d.ModifieeLe AS DMND_DATE_MODIFICATION, d.Numeros AS DMND_LES_NUMEROS, d.NomAgent AS DMND_NOM_UTILISATEUR,
                    d.EstArriveeSaisie AS DMND_ARRIVEE_SAISIE, d.EstEditee AS DMND_EDITION, d.MotifBlocage AS DMND_TEXTE_INHIBITEUR, a.Id AS IdAction, a.DateArrivee
             FROM rcs.DemandeLiee AS d {(verrou ? "WITH (UPDLOCK, ROWLOCK)" : "")}
             LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction
             LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
             LEFT JOIN soc.Fonction AS f ON f.Code = d.CodeFonction
-            OUTER APPLY (SELECT TOP (1) c.Nom, c.Prenom FROM soc.Compte AS c WHERE c.IdV2 = d.IdCompte ORDER BY c.Id) AS u
+            LEFT JOIN soc.Compte AS u ON u.Id = d.IdCompte
             WHERE d.NumeroDemande = @numero
             """, cn, tx);
         cmd.Parameters.Add(new SqlParameter("@numero", SqlDbType.NVarChar, 11) { Value = numero.Trim() });
@@ -114,7 +115,7 @@ internal static class LectureDemande
             Texte(r, "DMND_LIBELLE"), Texte(r, "DMND_LIBELLE_ECRAN"), Texte(r, "DMND_NUM_INDICATIF"), Texte(r, "DMND_NUM_LIAISON"),
             code, Texte(r, "ProcessusLibelle") is { Length: > 0 } libelle ? libelle : code,
             etat, Texte(r, "EtatLibelle") is { Length: > 0 } etatLibelle ? etatLibelle : etat,
-            r["DMND_EN_COURS"] is true, r["DMND_ID_UTLST"] as int?, Agent(Texte(r, "AgentNom"), Texte(r, "AgentPrenom")),
+            r["DMND_EN_COURS"] is true, r["IdCompte"] as int?, Agent(Texte(r, "AgentNom"), Texte(r, "AgentPrenom")),
             r["DMND_ID_AFFRE"] as int?, r["DMND_INHIBEE"] is true,
             r["DMND_DATE_CREATION"] as DateTime?, r["DMND_DATE_VALIDATION"] as DateTime?, r["DMND_DATE_MODIFICATION"] as DateTime?)
         {

@@ -116,13 +116,12 @@ internal static class MoteurEditions
     /// <summary>L'edition <paramref name="id"/> ; null si elle n'existe pas.</summary>
     internal static async Task<LigneEdition?> LireAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
     {
-        var demande = await DonneesEdition.TableAsync(cn, tx, "rcs.DemandeLiee", ct);
-        await using var cmd = new SqlCommand($"""
+        await using var cmd = new SqlCommand("""
             SELECT e.DMNED_ID_DMNED, ISNULL(e.DMNED_PHASE_TRAITEMENT, ''), ISNULL(e.DMNED_LIBELLE_DOCUMENT, ''), ISNULL(e.DMNED_CODE_MAQUETTE, ''),
                    ISNULL(e.DMNED_TYPE_GENERATION, ''), ISNULL(e.DMNED_NUM_DOCUMENT_EDITION, ''), ISNULL(e.DMNED_NUM_DOCUMENT_FLUX, ''),
                    ISNULL(e.DMNED_CODE_ENTITE_SOURCE, ''), ISNULL(e.DMNED_VALEUR_ID_SOURCE, ''), ISNULL(e.DMNED_DESIGNATION_DESTINATAIRE, ''),
                    ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, ''), ISNULL(e.DMNED_REFERENCE_DESTINATAIRE, ''),
-                   {(demande ? "(SELECT d.NumeroDemande FROM rcs.Demande AS d WHERE d.Id = e.DMNED_ID_DMND)" : "NULL")},
+                   (SELECT d.NumeroDemande FROM rcs.Demande AS d WHERE d.Id = e.DMNED_ID_DMND),
                    ISNULL(e.DMNED_IMPRESSION, 0), ISNULL(e.DMNED_AFF_AVANT_IMPRESSION, 0), ISNULL(e.DMNED_LOT, ''), ISNULL(e.DMNED_CODE_PROCESSUS, '')
             FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMNED = @id
             """, cn, tx);

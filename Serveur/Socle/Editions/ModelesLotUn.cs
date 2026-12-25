@@ -226,7 +226,7 @@ public static class ModelesLotUn
         // La demande : DMNED_ID_DMND, a defaut celle du parametre NUM_DEMANDE (PlugIn_G_RIG_LOT_UN.Generer).
         var demande = e["DMNED_ID_DMND"] as int?;
         if (demande is null && MoteurModelesHtml.ListeParametres(V("Parametres")).GetValueOrDefault("NUM_DEMANDE") is { Length: > 0 } numero)
-            demande = (await FluxModelesHtml.LigneAsync(cn, $"SELECT DMND_ID_DMND FROM {schema}.DEMANDE WHERE DMND_NUM_DEMANDE = @n", ct, ("@n", numero)))?["DMND_ID_DMND"] as int?;
+            demande = (await FluxModelesHtml.LigneAsync(cn, schema == "dbo" ? "SELECT DMND_ID_DMND AS Id FROM dbo.DEMANDE WHERE DMND_NUM_DEMANDE = @n" : "SELECT Id FROM rcs.Demande WHERE NumeroDemande = @n", ct, ("@n", numero)))?["Id"] as int?;
         return demande is not { } d ? null
             : new Edition(id, d, V("DMNED_CODE_MAQUETTE"), V("DMNED_LIBELLE_DOCUMENT"), V("DMNED_DESIGNATION_DESTINATAIRE"), V("Bloc"), e["Destinataire"] as int?,
                           V("Observation"), V("Document") is { Length: > 0 } n ? n : null);

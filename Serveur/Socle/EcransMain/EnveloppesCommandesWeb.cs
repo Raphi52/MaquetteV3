@@ -275,10 +275,7 @@ public static partial class EcritureCommandesWeb
         // TraiterCommandeWebService.cs:676-699. La demande mère reprend le nom de la première commande prête.
         var (mere, erreur) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, Processus, "V", ct);
         if (mere is null) return IssueGeste.Refuser(erreur!);
-        await geste.EcrireAsync("""
-            UPDATE rcs.Demande SET Nom=LEFT(@nom,255), IdCompte=@agent WHERE Id=@mere
-            """, ct, new("@nom", NomDemande(cle.Origine, cle.Reference, pretes[0].Date)),
-            new("@agent", (object?)operateur ?? DBNull.Value), new("@mere", mere.Id));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 255) WHERE Id = @mere", ct, new("@nom", NomDemande(cle.Origine, cle.Reference, pretes[0].Date)), new("@mere", mere.Id));
 
         // EcritureCommandesWeb.cs:388-482 et EnvoisCommandesWeb.cs:219-258,284-340.
         // On réutilise la même file, les modèles et les courriels par pièce. L'appelant ne choisit rien à ce stade.

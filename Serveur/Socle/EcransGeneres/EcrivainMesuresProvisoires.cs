@@ -247,7 +247,7 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
         // L'ecriture commune d'une demande validee (SauvegardeInstanceV2 : date de validation, arrivee, categorie, ligne du rapport general).
         var idAffaire = instance?.IdAffaire ?? await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
             new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
-        var dossiers = new List<(string DemandesRcs.Mesure, int Valeur)> { (DemandesRcs.Mesure, n) };
+        var dossiers = new List<(string Nature, int Valeur)> { (DemandesRcs.Mesure, n) };
         if (idInstance is { } instanceDossier) dossiers.Add((DemandesRcs.Instance, instanceDossier));
         var (demande, refusDemande) = await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeProcessus, idAffaire,
             m.NomInstance.Length > 0 ? m.NomInstance : null, m.Numero,

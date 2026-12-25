@@ -114,7 +114,7 @@ public static class LectureCommandesWeb
                c.CMDWB_ID_DMND, {(b.Flux ? "c.CMDWB_FLUX" : "CAST(NULL AS varbinary(max)) AS CMDWB_FLUX")},
                {(b.Correction ? "adr.Id AS Correction, adr.NumeroVoie, adr.ComplementNumero, adr.TypeVoie, adr.NomVoie, adr.PreAdresse, adr.SuiteAdresse, adr.BoitePostale, adr.CodePostal, adr.Localite, adr.Pays" : "NULL AS Correction")},
                CASE WHEN {EnAttenteEnvoi} THEN 1 ELSE 0 END AS EnAttenteEnvoi,
-               {(b.Agent ? "d.DMND_NOM_UTILISATEUR" : "CAST(NULL AS varchar(255))")} AS ValideePar,
+               {(b.Agent ? "d.NomAgent" : "CAST(NULL AS varchar(255))")} AS ValideePar,
                {(b.Dossier ? LectureEntreprisesRequi.Nom : "CAST(NULL AS varchar(255))")} AS NomDossier,
                {(b.Dossier && b.NonInscrits ? "ni.Nom" : "CAST(NULL AS varchar(255))")} AS NomNonInscrit, COUNT(*) OVER () AS Total
         FROM v2.COMMANDE_WEB AS c

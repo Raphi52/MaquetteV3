@@ -70,7 +70,6 @@ internal static class CourriersRevenus
     {
         var code = (saisi ?? "").Replace(" ", "", StringComparison.Ordinal).Trim();
         if (code.Length == 0) return null;
-        var actionRcs = await ColonneAsync(cn, tx, "rcs.DemandeLiee", "IdAction");
         int? idDemande = null;
         await using (var cmd = new SqlCommand("""
             SELECT TOP (1) d.Id AS DMND_ID_DMND FROM rcs.Demande AS d WHERE d.NumeroDemande = @c
@@ -82,9 +81,9 @@ internal static class CourriersRevenus
             if (await cmd.ExecuteScalarAsync(ct) is int id) idDemande = id;
         }
         if (idDemande is null) return null;
-        await using var lecture = new SqlCommand($"""
+        await using var lecture = new SqlCommand("""
             SELECT d.Id AS DMND_ID_DMND, ISNULL(d.NumeroDemande, ''), ISNULL(d.Nom, ''), ISNULL(d.CodeFonction, ''), d.ValideeLe AS DMND_DATE_VALIDATION,
-                   ISNULL(d.Parametre, ''), {(actionRcs ? "d.IdAction AS DMND_ID_ACTRC" : "CONVERT(int, NULL)")},
+                   ISNULL(d.Parametre, ''), d.IdAction,
                    ISNULL((SELECT TOP (1) m.MDPRC_LIBELLE FROM v2.MODELE_PROCESSUS AS m WHERE m.MDPRC_CODE_PROSS = d.CodeFonction ORDER BY m.MDPRC_ID_MDPRC), ''),
                    s.Id, s.NumeroGestion, e.Civilite, e.Denomination, e.Prenom, s.DateRadiation, s.DateCessation,
                    a.NumeroVoie, a.ComplementNumero, a.TypeVoie, a.NomVoie, a.SuiteAdresse, a.CodePostal, a.Localite
@@ -195,7 +194,7 @@ internal static class CourriersRevenus
         var traces = new List<TraceGeste>
         {
             new("demande", $"la demande NPAI {npai.Numero} ({Actions[action]}) du dossier {d.NumeroGestion}", npai.Id.ToString(CultureInfo.InvariantCulture),
-                "a cree", null, new { Action = action, Courrier = c.Numero, Dossier = d.NumeroGestion, ActionRcs = actionRcs ? c.IdActionRcs : null }),
+                "a cree", null, new { Action = action, Courrier = c.Numero, Dossier = d.NumeroGestion, ActionRcs = c.IdActionRcs }),
             new("demande", $"la demande {c.Numero} (courrier revenu NPAI)", c.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { Parametres = c.TexteParametre }, new { Parametres = Ecrire(notes) }),
         };

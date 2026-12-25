@@ -199,9 +199,9 @@ internal sealed class EcrivainSurveillancesRecues : IEcrivainEcran
             await geste.EcrireAsync("""
                 UPDATE rcs.Demande SET Nom = @nom, Numeros = @lot, Libelle = @libelle, LibelleEcran = @libelle, EstArriveeSaisie = 0, EstEditee = 0, EstBloquee = 0, EstFacturee = 0, ValideeLe = @le WHERE Id = @id;
                 """, ct, P());
-            await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = (SELECT IdCompte FROM rcs.Demande WHERE Id = @id) WHERE AFFRE_ID_AFFRE = @affaire", ct, P());
+            await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = (SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @id) WHERE AFFRE_ID_AFFRE = @affaire", ct, P());
             await geste.EcrireAsync("UPDATE v2.ARRIVEE SET ARRV_NOM = @libelle WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @id)", ct, P());
-            await geste.EcrireAsync("UPDATE v2.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'V', ISLOT_ID_DMND = @id, ISLOT_ID_UTLST = (SELECT IdCompte FROM rcs.Demande WHERE Id = @id) WHERE ISLOT_ID_ISLOT = @islot", ct, P());
+            await geste.EcrireAsync("UPDATE v2.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'V', ISLOT_ID_DMND = @id, ISLOT_ID_UTLST = (SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @id) WHERE ISLOT_ID_ISLOT = @islot", ct, P());
             traces.Add(new TraceGeste("demande", $"le lot de surveillances {lot.Numero}", lot.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Etat = SurveillancesRecuesV2.LibelleEtat(lot.Etat) },
                 new { Etat = SurveillancesRecuesV2.LibelleEtat("V"), Demande = demande.Numero }));
         }

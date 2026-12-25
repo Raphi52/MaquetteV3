@@ -197,9 +197,9 @@ internal static partial class FluxEditionsRcs
     {
         if (!ModelesLotUn.Processus.TryGetValue(e.Maquette, out var processus)) return null;
         if (await FluxModelesHtml.LigneAsync(cn, """
-                SELECT d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.IdCompte AS DMND_ID_UTLST, d.IdAction AS DMND_ID_ACTRC, ISNULL(d.IdDossier, a.IdDossier) AS IdDossier, d.IdSurete AS DMND_ID_INSCR, d.IdFormaliteSurete AS DMND_ID_FMEDT, d.IdAffaire AS DMND_ID_AFFRE,
+                SELECT d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.IdAction AS DMND_ID_ACTRC, ISNULL(d.IdDossier, a.IdDossier) AS IdDossier, d.IdSurete AS DMND_ID_INSCR, d.IdFormaliteSurete AS DMND_ID_FMEDT, d.IdAffaire AS DMND_ID_AFFRE,
                        d.IdClientExpedition AS DMND_ID_CLIENT_EXPEDITION, d.NumeroLiaison AS DMND_NUM_LIAISON, d.Etat AS DMND_ETAT_DEMANDE, a.DateArrivee, a.IdPassageCfe, u.Prenom, u.Nom, u.Abrege
-                FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction LEFT JOIN soc.Compte AS u ON u.IdV2 = d.IdCompte
+                FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction LEFT JOIN soc.Compte AS u ON u.Id = d.IdCompte
                 WHERE d.Id = @d
                 """, ct, ("@d", e.IdDemande)) is not { } d) return null;
         var flux = new FluxXml(e.Maquette);

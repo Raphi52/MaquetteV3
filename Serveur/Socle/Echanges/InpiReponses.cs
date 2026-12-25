@@ -164,7 +164,7 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
                 OUTER APPLY (SELECT TOP (1) v.EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU v WHERE v.EVNAT_ID_DMND = d.Id AND v.EVNAT_TYPE_EVENEMENT <> 'RETOURNER' ORDER BY v.EVNAT_ID_EVNAT) e
                 OUTER APPLY (SELECT TOP (1) t.EVATDT_ID_EVATDT FROM v2.EVENEMENT_ATTENDU_DETAIL t WHERE t.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT
                     {(g.EstFormalite ? $"AND (d.Etat <> 'N' OR NOT EXISTS (SELECT 1 FROM {g.Suivi} q WHERE q.MAJFO_ID_EVATDT = t.EVATDT_ID_EVATDT))" : "")}
-                    ORDER BY {(g.EstFormalite ? "CASE WHEN d.DMND_ETAT_DEMANDE = 'N' THEN t.EVATDT_DATE_TRAITEMENT END, " : "")}t.EVATDT_ID_EVATDT DESC) s
+                    ORDER BY {(g.EstFormalite ? "CASE WHEN d.Etat = 'N' THEN t.EVATDT_DATE_TRAITEMENT END, " : "")}t.EVATDT_ID_EVATDT DESC) s
                 WHERE d.Etat IN ('V', 'O', 'N') AND d.ModifieeLe < DATEADD(hour, -@delai, @maintenant) AND {g.Filtre}
                   AND (d.Etat = 'V' OR s.EVATDT_ID_EVATDT IS NOT NULL {(g.EstFormalite ? "OR d.Etat = 'O'" : "")})
                   AND NOT EXISTS (SELECT 1 FROM {g.Suivi} m WHERE m.{g.Lien} = x.{g.Id} AND (d.Etat = 'V' AND (m.{g.Objet} = {(g.EstFormalite ? "a.IdInscriptionRegistre" : "a.IdDepot")}

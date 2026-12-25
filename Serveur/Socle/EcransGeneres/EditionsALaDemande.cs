@@ -160,7 +160,7 @@ internal static class EditionsALaDemande
     {
         if (await LotOuvertAsync(geste, FileBodacc, ct) is not { } lot) return (null, SansFile(FileBodacc));
         var destinataire = await DestinataireAsync(geste, new Dictionary<string, object?> { ["INFDS_ID_TRTED"] = lot, ["INFDS_NOM_DESTINATAIRE"] = Couper(a.Designation, 255), ["INFDS_BLOC_ADRESSE"] = await AdresseDOrigineAsync(geste, a.Action, ct) }, ct);
-        return await PoserAsync(geste, new Demande("BODCP", a.Designation) { Indicatif = Couper(a.Indicatif, 14), Action = a.Action, Dossier = a.NonInscrit is null ? a.Dossier : null, Autre = a.NonInscrit }, destinataire,
+        return await PoserAsync(geste, new Demande("BODCP", a.Designation) { Indicatif = Couper(a.Indicatif, 14), Action = a.Action, Dossier = a.NonInscrit is null ? a.Dossier : null, NonInscrit = a.NonInscrit }, destinataire,
         [
             new("EFORMA1_1_IMP", 1, "signature", [], Differe: true),
             new("ABODCP_1_IMP", 2, "sceau-et-signature", [(FluxEditionsRcs.ParamBodacc, a.Id.ToString(Inv))], Differe: true, RectoVerso: true),

@@ -194,7 +194,7 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
         if (!Coche(SectionEditions, SansKbis))
         {
             int? agent = null;
-            await using (var r = await geste.LireAsync("SELECT IdCompte AS DMND_ID_UTLST FROM rcs.Demande WHERE Id = @id", ct, new SqlParameter("@id", idTrace)))
+            await using (var r = await geste.LireAsync("SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @id", ct, new SqlParameter("@id", idTrace)))
                 if (await r.ReadAsync(ct) && !r.IsDBNull(0)) agent = Convert.ToInt32(r[0], CultureInfo.InvariantCulture);
             await LignesEditionV2.AjouterAsync(geste, idTrace, "KBISXML_1_PDF", 1, null, "sceau-et-signature", ct, 1, "SB", rectoVerso: true, idUtilisateur: agent, imprimer: false);
             suites.Add("extrait Kbis dans la file des éditions");

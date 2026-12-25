@@ -203,7 +203,7 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
                LEFT(CONCAT(LEFT(ref.Valeur,IIF(34-LEN(ref.Initiales)<0,0,34-LEN(ref.Initiales))),'/',ref.Initiales),35),
                e.DMNED_CODE_PROCESSUS
         FROM pretes e JOIN rcs.DemandeLiee d ON d.Id=e.DMNED_ID_DMND
-        LEFT JOIN soc.Compte u ON u.IdV2=d.IdCompte
+        LEFT JOIN soc.Compte u ON u.Id=d.IdCompte
         LEFT JOIN rcs.Dossier s ON s.Id=d.IdDossier
         -- EntiteMere.cs:217-221,301-305. L'événement se recherche par numéro source.
         -- Les initiales de l'agent sont celles de sa fiche (UTLST_INITIALES, « PBO ») ; calculées seulement si la reprise ne les a pas (SOC-124).

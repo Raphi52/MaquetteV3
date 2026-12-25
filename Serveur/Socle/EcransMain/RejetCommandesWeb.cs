@@ -166,7 +166,7 @@ public static class RejetCommandesWeb
         if (ecrites == 0) return IssueGeste.Refuser(EcritureCommandesWeb.DejaTraitee);
 
         var nomDemande = reference.Length == 0 ? null : EcritureCommandesWeb.NomDemande(origine, reference, dateCommande);
-        var (refus, demande) = await CloturerDemandeAsync(geste, idDemande, nomDemande, operateur, ct);
+        var (refus, demande) = await CloturerDemandeAsync(geste, idDemande, nomDemande, ct);
         if (refus is not null) return IssueGeste.Refuser(refus);
 
         var nom = reference.Length > 0 ? reference : id.ToString(CultureInfo.InvariantCulture);
@@ -181,7 +181,7 @@ public static class RejetCommandesWeb
     /// ce que la trace garde de la demande.
     /// </summary>
     private static async Task<(string? Refus, string? Demande)> CloturerDemandeAsync(GesteEnCours geste, int? idDemande, string? nom,
-                                                                                     int? operateur, CancellationToken ct)
+                                                                                     CancellationToken ct)
     {
         if (idDemande is not { } id) return (DemandeIntrouvable, null);
         string etat, processus, numero;
@@ -206,11 +206,11 @@ public static class RejetCommandesWeb
         // TracerDemandeAsync : l'auteur, le nom de la fiche (s'il est connu), l'opérateur (s'il est connu), sur la demande en cours.
         var tracees = await geste.EcrireAsync("""
             UPDATE rcs.Demande
-            SET NomAgent = LEFT(@auteur, 255), Nom = ISNULL(LEFT(@nom, 255), Nom), IdCompte = ISNULL(@operateur, IdCompte)
+            SET NomAgent = LEFT(@auteur, 255), Nom = ISNULL(LEFT(@nom, 255), Nom), IdCompte = ISNULL(@compte, IdCompte)
             WHERE Id = @d AND EstEnCours = 1
             """, ct, new SqlParameter("@auteur", geste.Agent.NomAffiche),
             new SqlParameter("@nom", SqlDbType.VarChar, 255) { Value = (object?)nom ?? DBNull.Value },
-            new SqlParameter("@operateur", SqlDbType.Int) { Value = (object?)operateur ?? DBNull.Value }, new SqlParameter("@d", id));
+            new SqlParameter("@compte", SqlDbType.Int) { Value = (object?)await DemandesRcs.CompteAsync(geste, ct) ?? DBNull.Value }, new SqlParameter("@d", id));
         if (tracees == 0) return (DemandeSansEffet(id), null);
         var closes = await geste.EcrireAsync("""
             UPDATE rcs.Demande SET Etat = @refusee, EstEnCours = 0 WHERE Id = @d AND EstEnCours = 1

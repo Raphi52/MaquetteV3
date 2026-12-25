@@ -44,15 +44,15 @@ internal sealed partial class EcrivainInscriptionsMasse
             """, ct, new SqlParameter("@nom", nom), new SqlParameter("@numeros", (object?)numeros ?? DBNull.Value), new SqlParameter("@indicatif", (object?)indicatif ?? DBNull.Value),
             new SqlParameter("@inscription", (object?)idInscription ?? DBNull.Value), new SqlParameter("@formalite", (object?)idFormalite ?? DBNull.Value), new SqlParameter("@libelle", Libelle),
             new SqlParameter("@facture", facture), new SqlParameter("@validation", etat == "V" ? geste.Maintenant : DBNull.Value), new SqlParameter("@id", demande.Id));
-        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = (SELECT IdCompte FROM rcs.Demande WHERE Id = @id) WHERE AFFRE_ID_AFFRE = @affaire", ct,
+        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = (SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @id) WHERE AFFRE_ID_AFFRE = @affaire", ct,
             new SqlParameter("@libelle", Libelle), new SqlParameter("@id", demande.Id), new SqlParameter("@affaire", demande.IdAffaire));
         await geste.EcrireAsync("UPDATE v2.ARRIVEE SET ARRV_NOM = @libelle WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @id)", ct,
             new SqlParameter("@libelle", Libelle), new SqlParameter("@id", demande.Id));
         return (demande, null);
     }
 
-    /// <summary>Le dossier de la demande : l'inscription recue, au sequenceur 3E (CreerDossierDemande).</summary>
-    private static Task<int> LierAsync(GesteEnCours geste, int idDemande, Recue i, CancellationToken ct)
+    /// <summary>Ce que la demande concerne : l'inscription recue (CreerDossierDemande).</summary>
+    private static Task LierAsync(GesteEnCours geste, int idDemande, Recue i, CancellationToken ct)
         => DemandesRcs.AjouterObjetAsync(geste, idDemande, DemandesRcs.InscriptionRecue, i.Id, ct);
 
     /// <summary>« lot n° E1 », « lots n° E1, E2 » : le nom des demandes et des references (LotsInscription.cls).</summary>
@@ -122,7 +122,7 @@ internal sealed partial class EcrivainInscriptionsMasse
                 creees.Add(new { Recue = i.Numero, Decision = LibelleDecision(i.Etat), Inscription = numero });
             }
             await geste.EcrireAsync("""
-                UPDATE v2.EDI_IM_LOT SET IMLOT_ETAT_TRAITEMENT = 'V', IMLOT_ID_UTLST = (SELECT IdCompte FROM rcs.Demande WHERE Id = @demande) WHERE IMLOT_ID_IMLOT = @lot
+                UPDATE v2.EDI_IM_LOT SET IMLOT_ETAT_TRAITEMENT = 'V', IMLOT_ID_UTLST = (SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @demande) WHERE IMLOT_ID_IMLOT = @lot
                 """, ct, new SqlParameter("@demande", globale.Id), new SqlParameter("@lot", lot.Id));
             traces.Add(new TraceGeste("demande", $"le lot d'inscriptions {lot.Numero}", Texte(lot.Id), "a modifie", new { Etat = LibelleEtat(lot.Etat) },
                 new { Etat = LibelleEtat("V"), Demande = globale.Numero, Inscriptions = creees }));

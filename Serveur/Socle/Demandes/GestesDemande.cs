@@ -198,10 +198,10 @@ internal static class GestesDemande
     /// <summary>Le champ corrige : null = inchange, sinon la saisie sans blancs autour.</summary>
     private static string Valeur(string? saisi, string actuel) => saisi is null ? actuel : saisi.Trim();
 
-    private static async Task<bool> AgentConnuAsync(SqlConnection cn, SqlTransaction tx, int idV2, CancellationToken ct)
+    private static async Task<bool> AgentConnuAsync(SqlConnection cn, SqlTransaction tx, int compte, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM soc.Compte WHERE IdV2 = @u", cn, tx);
-        cmd.Parameters.AddWithValue("@u", idV2);
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM soc.Compte WHERE Id = @u", cn, tx);
+        cmd.Parameters.AddWithValue("@u", compte);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) > 0;
     }
 
@@ -256,8 +256,7 @@ internal static class GestesDemande
         if (await LectureDemande.LireAsync(cn, tx, numero, verrou: true, ct) is not { } d)
             return IssueDemande.Refus($"Demande introuvable dans la base du greffe ({numero}).");
         if (!d.EnCours) return IssueDemande.Refus($"La demande {d.Numero} n'est pas en cours : il n'y a rien à interrompre.");
-        var moi = await IdV2Async(cn, tx, agent, ct);
-        if (d.IdAgent is { } chez && moi is { } idMoi && chez != idMoi)
+        if (d.IdAgent is { } chez && chez != agent.Id)
             return IssueDemande.Refus($"La demande {d.Numero} est en cours{d.EnCoursPar} : seul cet agent peut l'interrompre.");
         if (i.Etape < 0) return IssueDemande.Refus("L'étape de la saisie est illisible : rien n'est interrompu.");
         var saisie = i.Saisie ?? "";
@@ -324,12 +323,12 @@ internal static class GestesDemande
 
         await using (var cmd = new SqlCommand("""
             UPDATE rcs.Demande
-            SET EstEnCours = 1, IdCompte = ISNULL(@moi, IdCompte), NomAgent = @poste,
+            SET EstEnCours = 1, IdCompte = ISNULL((SELECT Id FROM soc.Compte WHERE Id = @compte), IdCompte), NomAgent = @poste,
                 ModifieeLe = CASE WHEN Etat = 'Q' THEN @maintenant ELSE ModifieeLe END
             WHERE Id = @id;
             """, cn, tx))
         {
-            cmd.Parameters.Add(new SqlParameter("@moi", SqlDbType.Int) { Value = (object?)moi ?? DBNull.Value });
+            cmd.Parameters.AddWithValue("@compte", agent.Id);
             cmd.Parameters.Add(new SqlParameter("@poste", SqlDbType.NVarChar, 255) { Value = agent.AuteurV2 });
             cmd.Parameters.Add(new SqlParameter("@maintenant", SqlDbType.DateTime) { Value = maintenant });
             cmd.Parameters.AddWithValue("@id", d.Id);

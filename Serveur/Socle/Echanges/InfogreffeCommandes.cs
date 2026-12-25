@@ -487,7 +487,7 @@ public static class CommandesInfogreffe
 
     private static async Task<int?> UtilisateurAsync(GesteEnCours geste, int demande, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT IdCompte AS DMND_ID_UTLST FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", demande));
+        await using var r = await geste.LireAsync("SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @d", ct, new SqlParameter("@d", demande));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetInt32(0) : null;
     }
 

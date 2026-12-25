@@ -158,8 +158,7 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
-        // La mention de la demande close : sa formalite (DMND_ID_FMEDT) ; une base sans cette colonne (un banc) n'en a pas.
-        var avecFormalite = await LectureV2.ValeurAsync(baseGreffe, "SELECT COL_LENGTH('rcs.DemandeLiee', 'IdFormaliteSurete')", ct) is not null;
+        // La mention de la demande close : sa formalite.
         string nom, etat;
         int inscription;
         int? bateau;
@@ -171,7 +170,7 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
             FROM rcs.DemandeLiee AS d
             JOIN rcs.Surete AS i ON i.Id = d.IdSurete
             OUTER APPLY (SELECT TOP (1) mm.Texte, mm.DateEffet FROM rcs.FormaliteSurete AS mm WHERE mm.IdSurete = i.Id AND mm.Nature = N'Mention' ORDER BY mm.DateEffet DESC, mm.Ordre DESC) AS m
-            LEFT JOIN rcs.FormaliteSurete AS md ON md.Id = {(avecFormalite ? "d.IdFormaliteSurete" : "NULL")} AND md.Nature = N'Mention'
+            LEFT JOIN rcs.FormaliteSurete AS md ON md.Id = d.IdFormaliteSurete AND md.Nature = N'Mention'
             WHERE d.Id = @id AND d.CodeFonction = 'MMA'
             """, ct, new SqlParameter("@id", n)))
         {
