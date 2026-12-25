@@ -529,7 +529,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                               {!repliees.includes(c) && (
                                 <ChampCanal edition={e} ligne={ligne} pour={mots.ligne(e)} canal={c} plan={plan} suggestions={suggestions[c.code]}
                                             catalogue={c.code === 'imp' || c.code === 'cof' ? suggestions.catalogue[c.code] : []}
-                                            modeles={c.code === 'mel' ? suggestions.modeles ?? [] : []} modes={!integre}
+                                            modeles={(c.code === 'mel' ? suggestions.modeles : c.code === 'trib' ? suggestions.natures : undefined) ?? []} modes={!integre}
                                             modeFige={figees.find((x) => x.ligne === ligne && x.canal === 'mode')?.motif}
                                             erreur={e.retiree ? undefined : erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message}
                                             figee={e.retiree
@@ -829,8 +829,8 @@ function ChampCanal({ edition: e, ligne, pour, canal: c, plan, suggestions, cata
                     catalogue={menu}
                     aria-label={`${c.nom} : cible pour ${pour}`} readOnly={figee !== undefined}
                     changer={(v) => plan('editionModifier', { ligne, canal: c.code, valeur: v })} />
-      {c.code === 'mel' && (coche || (e.detail?.modeleCourriel ?? '') !== '') && (
-        <ModeleCourriel edition={e} ligne={ligne} pour={pour} plan={plan} modeles={modeles} fige={figee !== undefined} />
+      {(c.code === 'mel' || (c.code === 'trib' && modeles.length > 0)) && (coche || choixDuCanal(e, c.code) !== '') && (
+        <ChoixDuCanal edition={e} ligne={ligne} pour={pour} plan={plan} canal={c.code} choix={modeles} fige={toutFige || (c.code === 'mel' && figee !== undefined)} />
       )}
       {modes && c.code === 'imp' && coche && <ModesEnvoi edition={e} ligne={ligne} pour={pour} plan={plan} inerte={toutFige} motif={modeFige} />}
     </div>
@@ -860,24 +860,32 @@ function ModesEnvoi({ edition: e, ligne, pour, plan, inerte, motif }:
   )
 }
 
+/** Ce que la petite liste d'un canal fait choisir : le modele du courriel, la nature du document au Tribunal digital (lot 29 du plan-9ec7f16d). */
+const CHOIX = {
+  mel: { nom: 'Modèle du courriel', choisir: 'Choisir le modèle du courriel', vide: 'modèle…' },
+  trib: { nom: 'Nature au Tribunal digital', choisir: 'Choisir la nature du document', vide: 'nature…' },
+} as const
+const choixDuCanal = (e: LigneEdition, canal: string) => (canal === 'mel' ? e.detail?.modeleCourriel : canal === 'trib' ? e.detail?.natureTribunalDigital : '') ?? ''
+
 /** LE MODELE DU COURRIEL (demande du 10/12/2026 : un courriel coche sans modele etait refuse, et rien ne permettait d'en choisir
  *  un). Apres l'adresse, dans le meme champ, une liste courte : les modeles du greffe (colonne « modele » du tableau de RIG v2,
  *  TreeviewEditions._GetMails), le type affiche, son libelle a cote dans la liste ; « modèle… » quand il n'y en a pas. Le modele
  *  de l'edition reste propose meme s'il n'est plus dans la liste du greffe. Choisir part au C# (geste « editionModifier », champ
- *  `modele`) sans toucher a l'interrupteur. Montree quand le courriel part ou qu'un modele est pose. */
-function ModeleCourriel({ edition: e, ligne, pour, plan, modeles, fige }:
-  { edition: LigneEdition, ligne: number, pour: string, plan: GestePlan, modeles: readonly EntreeCatalogue[], fige: boolean }) {
-  const modele = e.detail?.modeleCourriel ?? ''
-  const options = modele === '' || modeles.some((m) => m.valeur === modele) ? modeles : [...modeles, { valeur: modele, detail: '' }]
+ *  `modele`) sans toucher a l'interrupteur. Montree quand le courriel part ou qu'un modele est pose. Le Tribunal digital a la meme pour la nature du document. */
+function ChoixDuCanal({ edition: e, ligne, pour, plan, canal, choix, fige }:
+  { edition: LigneEdition, ligne: number, pour: string, plan: GestePlan, canal: 'mel' | 'trib', choix: readonly EntreeCatalogue[], fige: boolean }) {
+  const modele = choixDuCanal(e, canal)
+  const mots = CHOIX[canal]
+  const options = modele === '' || choix.some((m) => m.valeur === modele) ? choix : [...choix, { valeur: modele, detail: '' }]
   const libelle = options.find((m) => m.valeur === modele)?.detail ?? ''
   return (
     <>
       <span className="rig-editions__sep" aria-hidden="true">·</span>
       <select className={'rig-editions__modele' + (modele === '' ? ' rig-editions__modele--vide' : '')} value={modele} disabled={fige}
-              aria-label={`Modèle du courriel pour ${pour}`}
-              title={modele === '' ? 'Choisir le modèle du courriel' : `Modèle du courriel : ${libelle && libelle !== modele ? libelle : modele}`}
-              onChange={(ev) => plan('editionModifier', { ligne, canal: 'mel', modele: ev.target.value })}>
-        <option value="">modèle…</option>
+              aria-label={`${mots.nom} pour ${pour}`}
+              title={modele === '' ? mots.choisir : `${mots.nom} : ${libelle && libelle !== modele ? libelle : modele}`}
+              onChange={(ev) => plan('editionModifier', { ligne, canal, modele: ev.target.value })}>
+        <option value="">{mots.vide}</option>
         {options.map((m) => (
           <option key={m.valeur} value={m.valeur}>{m.detail && m.detail !== m.valeur ? `${m.valeur} — ${m.detail}` : m.valeur}</option>
         ))}

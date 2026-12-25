@@ -140,11 +140,11 @@ const NbColonnes = 8
 /** Ce qui nomme une affaire : son enrolement en base (son role change quand elle est acceptee), sinon son numero. */
 const cleDe = (d: DossierJud) => d.id ?? d.affaire
 
-interface Traitement { etat: string; type: string; motif: string; code: string; nature: string; client: string; mode: string; articles: string; provision: string }
-const TraitementDeDepart: Traitement = { etat: 'R', type: 'MQPIECE', motif: '', code: '', nature: '', client: '', mode: '', articles: '', provision: '' }
+interface Traitement { etat: string; type: string; motif: string; code: string; nature: string; client: string; mode: string; articles: string; provision: string; dateActe: string; deposant: string }
+const TraitementDeDepart: Traitement = { etat: 'R', type: 'MQPIECE', motif: '', code: '', nature: '', client: '', mode: '', articles: '', provision: '', dateActe: '', deposant: '' }
 
 /** Ce que l'agent peut changer avant d'accepter (lot 29 du plan-9ec7f16d) : le champ de la saisie et son libelle au serveur (TraitementEnrolement). */
-const ChampsAcceptation = { code: 'Code affaire', nature: 'Nature affaire', client: 'Client à facturer', mode: 'Mode de facturation', articles: 'Articles' } as const
+const ChampsAcceptation = { code: 'Code affaire', nature: 'Nature affaire', client: 'Client à facturer', mode: 'Mode de facturation', articles: 'Articles', dateActe: "Date de l'acte", deposant: "Déposant de l'assignation" } as const
 type ChampAcceptation = keyof typeof ChampsAcceptation
 const ModesFacturation = ['Facturer', 'Tarifer', 'Ne pas facturer']
 
@@ -188,6 +188,14 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
       return valeur === TraitementDeDepart[champ] ? reste : { ...reste, [champ]: valeur }
     })
   }
+  /** Une autre affaire : ce que l'agent a change pour accepter la precedente (client, articles, date de l'acte...) ne vaut pas pour elle. */
+  const choisir = (cle: string) => {
+    if (cle !== choisie) setSaisie((avant) => {
+      const propres = Object.keys(avant).filter((c) => c in ChampsAcceptation || c === 'provision')
+      return propres.length === 0 ? avant : ecrit ? {} : Object.fromEntries(Object.entries(avant).filter(([c]) => !propres.includes(c)))
+    })
+    setChoisie(cle)
+  }
   // Un refus puis le meme geste fait, sans rien changer : brouillons.tsx attend une frappe pour oublier le refus. L'ecran le dit lui-meme.
   const finirSaisie = useFinDeSaisie()
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
@@ -208,7 +216,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
   /** Accepter une affaire de la base : ce que l'agent a change ; un champ laisse tel quel garde la proposition du serveur. */
   const accepter = (id: string, verifier: boolean) => appeler<ResultatGesteVue>('EcranConsultationJud.Accepter', id, {
     code: traitement.code, nature: traitement.nature, client: traitement.client, mode: traitement.mode,
-    articles: traitement.articles, provision: traitement.provision !== '',
+    articles: traitement.articles, provision: traitement.provision !== '', dateActe: traitement.dateActe, deposant: traitement.deposant,
   }, verifier)
 
   async function traiter(dos: DossierJud) {
@@ -287,7 +295,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
 
   /** « Visualiser le XML » d'une ligne : la choisit et montre son XML dans le detail. */
   function voirXml(dos: DossierJud) {
-    setChoisie(cleDe(dos))
+    choisir(cleDe(dos))
     setXmlOuvert(true)
   }
 
@@ -323,14 +331,14 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         if (perime) return
         const lue = (champ: ChampAcceptation) => r.propositions?.[`Saisie de la demande › ${ChampsAcceptation[champ]}`]
         setProposition((avant) => ({
-          valeurs: r.controlesPasses ? { code: lue('code'), nature: lue('nature'), client: lue('client'), mode: lue('mode'), articles: lue('articles') } : avant?.valeurs ?? {},
+          valeurs: r.controlesPasses ? { code: lue('code'), nature: lue('nature'), client: lue('client'), mode: lue('mode'), articles: lue('articles'), dateActe: lue('dateActe'), deposant: lue('deposant') } : avant?.valeurs ?? {},
           message: r.message, refus: !r.controlesPasses,
         }))
       }).catch(() => { if (!perime) setProposition({ valeurs: {}, message: "Le pont n'a pas répondu : la facturation n'est pas vérifiée.", refus: true }) })
     }, 400)
     return () => { perime = true; clearTimeout(attente) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aProposer, code, nature, client, mode, articles, provision])
+  }, [aProposer, code, nature, client, mode, articles, provision, traitement.dateActe, traitement.deposant])
   const valeurAcceptation = (champ: ChampAcceptation) => traitement[champ] || proposition?.valeurs[champ] || ''
   const xmlDe = (d: DossierJud) => d.xml ?? (d.id && lus[d.id] ? lus[d.id]!.xml ?? lus[d.id]!.message ?? '' : 'Lecture du XML…')
 
@@ -382,7 +390,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                      synthese={<>{trouves.length}{trouves.length > 1 ? ' affaires · ' : ' affaire · '}<b>{enAttente}</b>
                        {' en attente · '}<b>{rejets}</b>{rejets > 1 ? ' rejets' : ' rejet'}</>}
                      filtre={{ valeur: critTexte, changer: setCritTexte, indication: 'Aller a une affaire…',
-                               valider: () => { if (trouves.length === 1) setChoisie(cleDe(trouves[0]!)) } }} />
+                               valider: () => { if (trouves.length === 1) choisir(cleDe(trouves[0]!)) } }} />
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Enrôlements" />}
 
@@ -439,7 +447,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                   .filter(Boolean).join(' ')
                 return (
                   <Fragment key={dos.affaire}>
-                  <tr className={classes || undefined} onClick={() => setChoisie(cleDe(dos))}>
+                  <tr className={classes || undefined} onClick={() => choisir(cleDe(dos))}>
                     <CelluleCase cochee={selectionLot.estCochee(dos.affaire)} basculer={(plage) => selectionLot.basculer(dos.affaire, plage)}
                                  libelle={`Cocher l'affaire ${dos.affaire}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : dos.affaire)} />
@@ -513,10 +521,10 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                   )}
                   {traitement.etat === 'A' && s.id && (
                     <>
-                      {(['code', 'nature', 'client'] as const).map((champ) => (
+                      {(['code', 'nature', 'dateActe', 'deposant', 'client'] as const).map((champ) => (
                         <label key={champ} className="rig-saisie-champ">
                           <span className="rig-saisie-champ__libelle">{ChampsAcceptation[champ]}</span>
-                          <input className="rig-saisie-champ__saisie" value={valeurAcceptation(champ)}
+                          <input className="rig-saisie-champ__saisie" type={champ === 'dateActe' ? 'date' : 'text'} value={valeurAcceptation(champ)}
                                  onChange={(e) => changer(champ, e.target.value)} />
                         </label>
                       ))}

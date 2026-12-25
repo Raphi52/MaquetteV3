@@ -307,14 +307,27 @@ public static class DocumentsTribunalDigital
         var (role, nom, sirenPartie) = await AffaireAsync(geste, code, valeur, ct);
         if (siren is null && idenum is null) throw new InvalidOperationException("Le SIREN ou l'identité numérique du destinataire est obligatoire");
         if (nature is null) throw new InvalidOperationException("La nature du document est obligatoire");
-        byte[] pdf;
+        byte[]? archive, versionPdf;
+        string nomFichier;
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) GDRG_FICHIER, GDRG_NOM_FICHIER, GDRG_FICHIER_PDF, CASE WHEN GDRG_DATE_FICHIER_PDF > GDRG_DATE_ARCHIVAGE THEN 1 ELSE 0 END FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = @d
             """, ct, new SqlParameter("@d", document)))
-            pdf = await r.ReadAsync(ct) ? Plieuse.Ouvrir(r[0] as byte[], r[1].ToString()!, r[2] as byte[], r.GetInt32(3) == 1).Pdf
-                : throw new InvalidOperationException($"Le document {document} n'est pas dans la GED du greffe");
+        {
+            if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Le document {document} n'est pas dans la GED du greffe");
+            (archive, nomFichier, versionPdf) = (r[0] as byte[], r[1].ToString()!, r.GetInt32(3) == 1 ? r[2] as byte[] : null);
+        }
+        var pdf = await PdfDuDocumentAsync(archive, nomFichier, versionPdf, ct);
         var (revetu, motif) = await TamponCopieConforme.AppliquerAsync(baseGreffe, tx, tampon, pdf, ct);
         return (new DocumentTransmis(role, nom, nature.Trim(), coffre, libelle, siren?.Trim(), idenum?.Trim(), sirenPartie), revetu ?? throw new InvalidOperationException(motif));
+    }
+
+    /// <summary>Le PDF d'un document de la GED : sa version a jour, lui-meme, ou celui que le convertisseur du serveur (Aspose, le moteur de RIG v2) tire d'un document Word. Les courriers que
+    /// RIG v2 destine au portail sont tous des .doc sans version PDF (les 8 de RIG_DEV).</summary>
+    internal static async Task<byte[]> PdfDuDocumentAsync(byte[]? archive, string nom, byte[]? versionPdf, CancellationToken ct)
+    {
+        if (versionPdf is null && archive is not null && FichierGed.Extraire(archive, nom, out _) is { } fichier && fichier.AsSpan().StartsWith<byte>([0xD0, 0xCF, 0x11, 0xE0]))
+            return await Editions.CourrierLrar.PdfAsync(fichier, ct);
+        return Plieuse.Ouvrir(archive, nom, versionPdf, versionPdf is not null).Pdf;
     }
 
     // ================================================================================================= 4. LE COMPTE RENDU DU PORTAIL

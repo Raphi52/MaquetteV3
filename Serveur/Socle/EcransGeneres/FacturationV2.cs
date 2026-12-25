@@ -1868,6 +1868,21 @@ internal static class FacturationV2
         return (await ClientDiversAsync(geste, civilite, nom, null, a, ct), true);
     }
 
+    /// <summary>L'avocat au nom de qui la facture de son client est editee.</summary>
+    internal sealed record AvocatFacture(string Nom, string? NumeroSource, int? IdAdresse, string? Courriel);
+
+    /// <summary>Le mandataire <paramref name="id"/> si <paramref name="client"/> est le sien (son compte, ou le client divers a son nom) ; null sinon : l'agent a choisi un autre
+    /// client, et l'edition va a ce client (OPE_FACTU_GESTCOM.cs:1448-1500 ; mesure RIG_DEV sur les 105 factures d'enrolement depuis 2025 : 100 a l'avocat, 5 au client).</summary>
+    internal static async Task<AvocatFacture?> AvocatFactureAsync(GesteEnCours geste, int id, ClientChoisi client, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT ISNULL(MNDTR_NOM, '') AS Nom, MNDTR_NUMERO_SOURCE, MNDTR_ID_ADRBS, MNDTR_ID_CLIEN, RTRIM(MNDTR_ADRESSE_MAIL) AS Courriel FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @id", ct, new SqlParameter("@id", id));
+        if (!await r.ReadAsync(ct)) return null;
+        int? Entier(int i) => r.IsDBNull(i) ? null : Convert.ToInt32(r.GetValue(i), CultureInfo.InvariantCulture);
+        var nom = FormeLigne.Texte(r, "Nom").Trim();
+        var leSien = client.Id is { } c && Entier(3) == c || client.Type != "C" && nom.Equals(client.Nom.Trim(), StringComparison.OrdinalIgnoreCase);
+        return leSien ? new AvocatFacture(nom, r.IsDBNull(1) || FormeLigne.Texte(r, "MNDTR_NUMERO_SOURCE").Length == 0 ? null : FormeLigne.Texte(r, "MNDTR_NUMERO_SOURCE"), Entier(2), FormeLigne.Texte(r, "Courriel")) : null;
+    }
+
     /// <summary>La civilite et la designation sans civilite du dossier, du non-inscrit ou de l'entreprise d'une partie (DossierRCS.
     /// DesignationSansCivilite, NonInscrit, Entreprise.NomEntreprise) : la denomination d'une personne morale, le nom d'usage (sinon le
     /// patronyme) et le prenom d'une personne physique ; null sans aucun des trois.</summary>
@@ -1949,10 +1964,12 @@ internal static class FacturationV2
     /// hors JROP (JRREF 11, JRPC 7, JRCT 3, JRJC 2, JRIP 1), sur 650 des 681 JROP depuis 12/2025 (OrdonnancesPresidentV2, constat (b)). Sert au
     /// geste par lot des ordonnances (OrdonnancesPresidentV2) et a la fiche « Modifier une instance » (EcrivainInstanceJudiciaire). Rend son
     /// compte rendu ; sans le reglage dans la base du greffe, aucune edition, comme RIG v2. Toujours groupable (2 251 editions sur 2 251 depuis 2025, quel que soit le
-    /// reglage). <paramref name="nomSource"/> : le nom courant de l'instance, quand la demande porte un autre nom (l'enrolement recu d'un avocat, lot 29 du plan-9ec7f16d).
+    /// reglage). <paramref name="nomSource"/> : le nom courant de l'instance, quand la demande porte un autre nom (l'enrolement recu d'un avocat, lot 29 du plan-9ec7f16d) ;
+    /// <paramref name="avocat"/> : l'avocat de qui le client est facture, a qui l'edition est alors adressee (meme lot).
     /// </summary>
     internal static async Task<string> EditionFactureInstanceAsync(GesteEnCours geste, int idInstance, int idDemande, string numeroDemande,
-        string numeroFacture, int? idClient, ClientChoisi client, CancellationToken ct, string? nomSource = null, bool imprimer = true, bool aUnePartie = false)
+        string numeroFacture, int? idClient, ClientChoisi client, CancellationToken ct, string? nomSource = null, bool imprimer = true, bool aUnePartie = false,
+        AvocatFacture? avocat = null)
     {
         if (await EditionsEvenementV2.ReglageEditionAsync(geste, ReglageFactureDemande, ct) is not { } reglage || idClient is not { } id)
             return $"sans édition de la facture (réglage {ReglageFactureDemande} absent de la base du greffe, comme RIG v2 qui n'en crée pas)";
@@ -1966,15 +1983,15 @@ internal static class FacturationV2
             """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@i", idInstance)))
             if (await r.ReadAsync(ct))
                 (nomDemande, numeroSource) = (FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "NumeroSource") is { Length: > 0 } s ? s : null);
-        var designation = string.Join(" ", new[] { client.Nom, client.Prenom ?? "" }.Select(x => x.Trim()).Where(x => x.Length > 0));
-        var adresse = await AdresseClientAsync(geste, id, ct);
+        var designation = avocat?.Nom ?? string.Join(" ", new[] { client.Nom, client.Prenom ?? "" }.Select(x => x.Trim()).Where(x => x.Length > 0));
+        var adresse = avocat is null ? (await AdresseClientAsync(geste, id, ct))?.Bloc : avocat.IdAdresse is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : null;
         // Le client divers d'une partie : l'edition va a la PARTIE de la liste de l'instance, son code et son numero (OPE_FACTU_JUD.cs:466-477, « Vérifier si une entite identique n'est pas déjà
         // présente ») -- en MPC, ou l'agent choisit la partie : 126 factures sur 160 dans RIG_DEV depuis 2025 ; en MJUD il choisit son client, 1 586 sur 1 588.
         var partie = aUnePartie && client.Type != "C"
             ? (await EditionsEvenementV2.ListeAsync(geste, new EditionsEvenementV2.Instance(idInstance, "", null, null, null, null), new EditionsEvenementV2.Acteurs(true), ct))
                 .FirstOrDefault(d => d.Code.StartsWith("PART_", StringComparison.Ordinal) && d.Libelle.Trim().Equals(designation, StringComparison.OrdinalIgnoreCase)) : null;
-        // Son courriel : celui de la partie, sinon celui du client (ClientAFacturer.EMAIL, OPE_FACTU_JUD.cs:426-441 ; RIG_DEV : 240 factures d'instance).
-        var courriel = partie is not null ? partie.Email : (await EditionsV2.ColonnesAsync(geste, "rec.Client", ct)).Contains("Email")
+        // Son courriel : celui de l'avocat (OPE_FACTU_GESTCOM.cs, MNDTR_ADRESSE_MAIL), de la partie, sinon celui du client (ClientAFacturer.EMAIL, OPE_FACTU_JUD.cs:426-441 ; RIG_DEV : 240 factures d'instance).
+        var courriel = avocat is not null ? avocat.Courriel : partie is not null ? partie.Email : (await EditionsV2.ColonnesAsync(geste, "rec.Client", ct)).Contains("Email")
             ? await RelancesRsurv.Scalaire(geste, "SELECT RTRIM(Email) FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", id)) as string : null;
         var e = new EditionsEvenementV2.Edition
         {
@@ -1987,9 +2004,9 @@ internal static class FacturationV2
         e.Colonnes["DMNED_IMPRESSION"] = imprimer;
         e.Colonnes["DMNED_TYPE_DESTINATAIRE"] = "ENTITE";
         e.Colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = partie?.Code;
-        e.Colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = partie?.Valeur ?? id.ToString(CultureInfo.InvariantCulture);
+        e.Colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = avocat is not null ? avocat.NumeroSource : partie?.Valeur ?? id.ToString(CultureInfo.InvariantCulture);
         e.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = designation;
-        e.Colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = adresse?.Bloc is { Length: > 0 } bloc ? bloc : null;
+        e.Colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = adresse is { Length: > 0 } bloc ? bloc : null;
         e.Colonnes["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = courriel is { Length: > 0 } ? courriel : null;
         e.Colonnes["DMNED_LES_NUMEROS"] = numeros.Length > 0 ? numeros : null;
         e.Colonnes["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>

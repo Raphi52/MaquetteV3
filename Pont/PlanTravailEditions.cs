@@ -153,6 +153,9 @@ public sealed partial class SessionPlanTravail
     /// « modele » de la colonne Courriel.</summary>
     private ModeleCourrielEdition[] ModelesDuGreffe = [];
 
+    /// <summary>Les natures de document du Tribunal digital (EditionsAttenteLues.NaturesTribunal) ; null : l'annuaire n'est pas branche, sa case est figee.</summary>
+    private NatureTribunalDigital[]? NaturesDuGreffe;
+
     /// <summary>Les lignes de l'affaire ouverte viennent de la file de la base (et non de la demonstration).</summary>
     private bool EditionsDeLaBase;
 
@@ -233,6 +236,7 @@ public sealed partial class SessionPlanTravail
             ImprimantesEcarteesDuGreffe = file.ImprimantesEcartees ?? [];
             CoffresDuGreffe = file.CoffresForts ?? [];
             ModelesDuGreffe = file.ModelesCourriel ?? [];
+            NaturesDuGreffe = file.NaturesTribunal;
             LecturePosteLancee = false;
             lignes = [.. file.Lignes.Select(LigneDeLaFile)];
             vide = VideAttente;
@@ -350,7 +354,8 @@ public sealed partial class SessionPlanTravail
             new CatalogueEditions(
                 CatalogueImprimantes(Valeurs(imprimantes), ecartees),
                 [.. coffres.Where(c => c.Nom.Trim().Length > 0).Select(c => new EntreeCatalogue(c.Nom.Trim(), string.Join(" · ", c.Titulaires)))]),
-            [.. modeles.Where(m => m.Type.Trim().Length > 0).Select(m => new EntreeCatalogue(m.Type, m.Libelle.Trim()))]);
+            [.. modeles.Where(m => m.Type.Trim().Length > 0).Select(m => new EntreeCatalogue(m.Type, m.Libelle.Trim()))],
+            EditionsDeLaBase ? [.. (NaturesDuGreffe ?? []).Select(n => new EntreeCatalogue(n.Valeur, n.Libelle))] : []);
     }
 
     /// <summary>Le titre des imprimantes du greffe dans le menu « Ajouter une imprimante ».</summary>
@@ -417,7 +422,7 @@ public sealed partial class SessionPlanTravail
 
     /// <summary>Ce que la chaine d'edition de RIG v2 ne laisse plus changer sur l'edition de la ligne <paramref name="ligne"/>
     /// (tableau phases x canaux de Serveur/Socle/EcransGeneres/LecteurEditionsAttente.cs, refus de EcrivainEditionsAttente.cs).</summary>
-    private static IEnumerable<EditionFigee> Figees(EditionAttenteLue e, int ligne)
+    private IEnumerable<EditionFigee> Figees(EditionAttenteLue e, int ligne)
     {
         if (MotifPhase(e) is { } motif)
         {
@@ -432,13 +437,14 @@ public sealed partial class SessionPlanTravail
         var phase = $"Non modifiable dans la phase « {e.LibellePhase} ».";
         if (!e.CoffreFort.Modifiable) yield return new(ligne, "cof", false, phase);
         if (!e.Courriel.Modifiable) yield return new(ligne, "mel", false, phase);
-        // Lot 2 : le Tribunal digital ne change jamais sur une edition deja en file (RIG v2 le pose a sa creation).
-        yield return new(ligne, "trib", false,
-            $"Le Tribunal digital ne se {(e.TribunalDigital.Coche ? "décoche" : "coche")} pas sur une édition déjà en file : RIG v2 le pose à la création de l'édition.");
+        // Lot 29 du plan-9ec7f16d : la case se coche si l'annuaire des comptes est branche ; son SIREN ou son identifiant vient de lui, il ne se tape pas.
+        if (NaturesDuGreffe is null) yield return new(ligne, "trib", false, TribunalDigitalEdition.SansAnnuaire);
+        else if (!e.TribunalDigital.Modifiable) yield return new(ligne, "trib", false, phase);
+        else yield return new(ligne, "trib", true, CompteDuPortail);
     }
 
     /// <summary>Ce qui a change sur chaque edition lue depuis sa lecture : une entree par edition changee, null pour ce
-    /// qui n'a pas bouge (ChangementEditionAttente). Le Tribunal digital et le lot ne se changent pas ici ; une edition
+    /// qui n'a pas bouge (ChangementEditionAttente). Le lot ne se change pas ici ; une edition
     /// retiree part dans les retraits, sans ses changements (l'ecriture refuse une edition changee et retiree).</summary>
     private ChangementEditionAttente[] ChangementsEditions(EditionAttenteLue[] lues)
     {
@@ -465,7 +471,9 @@ public sealed partial class SessionPlanTravail
             NomCoffreFort: Cible(lue.CoffreFort.Cible, e.Detail?.CoffreFort),
             Courriel: Coche(lue.Courriel.Coche, e.EnvoiParMail),
             AdresseCourriel: Adresses(lue.Courriel.Cible, e.Detail?.Courriel),
-            ModeleCourriel: Cible(lue.Courriel.Nature, e.Detail?.ModeleCourriel));
+            ModeleCourriel: Cible(lue.Courriel.Nature, e.Detail?.ModeleCourriel),
+            TribunalDigital: Coche(lue.TribunalDigital.Coche, e.TribunalDigital),
+            NatureTribunal: Cible(lue.TribunalDigital.Nature, e.Detail?.NatureTribunalDigital));
         return c == new ChangementEditionAttente(lue.Id) ? null : c;
     }
 
@@ -499,6 +507,8 @@ public sealed partial class SessionPlanTravail
         new("courriel", "envoi par courriel", "mel", false, l => Case(l.Courriel.Coche), c => Case(c.Courriel), (e, v) => e with { EnvoiParMail = v == Allume }),
         new("adresse", "courriel", "mel", true, l => AdresseCourriel.Nettoyer(l.Courriel.Cible), c => c.AdresseCourriel, (e, v) => AvecDetail(e, d => d with { Courriel = v })),
         new("modele", "modèle du courriel", "mel", true, l => l.Courriel.Nature.Trim(), c => c.ModeleCourriel, (e, v) => AvecDetail(e, d => d with { ModeleCourriel = v })),
+        new("tribunal", "Tribunal digital", "trib", false, l => Case(l.TribunalDigital.Coche), c => Case(c.TribunalDigital), (e, v) => e with { TribunalDigital = v == Allume }),
+        new("natureTribunal", "nature au Tribunal digital", "trib", false, l => l.TribunalDigital.Nature.Trim(), c => c.NatureTribunal, (e, v) => AvecDetail(e, d => d with { NatureTribunalDigital = v })),
     ];
 
     /// <summary>Ce que le panneau dit d'une saisie revenue, avec « Repartir à vide » (DossierVue.EditionsReprise) ; null : rien.</summary>
@@ -711,6 +721,12 @@ public sealed partial class SessionPlanTravail
     /// <summary>Un courriel coche sans modele (OPE_TAB_LOT3.cs:657-658, sa premiere phrase) : la liste « modele » de la case le corrige.</summary>
     internal const string SansModeleCourriel = "L'envoi par courriel nécessite le type de message à envoyer : choisissez son modèle.";
 
+    /// <summary>Une case Tribunal digital cochee sans nature de document (OPE_TAB_LOT3.cs:709-710).</summary>
+    internal const string SansNatureTribunal = "L'envoi au Tribunal digital nécessite la nature du document : choisissez-la.";
+
+    /// <summary>Pourquoi l'adresse au Tribunal digital ne se tape pas.</summary>
+    internal const string CompteDuPortail = "Le compte du destinataire (SIREN ou identifiant) vient de l'annuaire du Tribunal digital, à l'envoi.";
+
     /// <summary>
     /// Les erreurs qui bloquent Envoyer, edition par edition, reprises d'OPE_TAB_LOT3._VerifierLot2 (RIG v2) :
     /// un courriel coche sans adresse, avec une adresse incorrecte (:645-663 ; la regle du serveur, AdresseCourriel de
@@ -746,6 +762,9 @@ public sealed partial class SessionPlanTravail
                 erreurs.Add(new(i, "imp", "Imprimante incorrecte : ni imprimante ni file différée."));
             if (e.TribunalDigital && d is { ErreurTribunalDigital: { Length: > 0 } erreurTd })
                 erreurs.Add(new(i, "trib", erreurTd));
+            // RIG v2 (OPE_TAB_LOT3.cs:709-710) : le serveur refuserait de meme.
+            else if (e.TribunalDigital && i < lues.Length && NaturesDuGreffe is not null && string.IsNullOrWhiteSpace(d?.NatureTribunalDigital))
+                erreurs.Add(new(i, "trib", SansNatureTribunal));
         }
         return [.. erreurs];
     }
@@ -787,7 +806,7 @@ public sealed partial class SessionPlanTravail
     /// l'interrupteur (<paramref name="Coche"/>), la valeur saisie (<paramref name="Valeur"/> : imprimante,
     /// coffre-fort, courriel ou tribunal), pour l'impression le nombre d'exemplaires ou le mode d'envoi
     /// (<paramref name="Mode"/>, un des <see cref="ModesEnvoi"/>, plan-b3a40c25), pour le courriel le
-    /// modele choisi (<paramref name="Modele"/>, un type de la liste ; vide : aucun), qui ne touchent pas a la case.</summary>
+    /// modele choisi (<paramref name="Modele"/>, un type de la liste ; vide : aucun), pour le Tribunal digital la nature du document (meme champ), qui ne touchent pas a la case.</summary>
     private sealed record GesteEdition(int Ligne, string Canal, bool? Coche = null, string? Valeur = null, int? Exemplaires = null,
                                        string? Modele = null, string? Mode = null);
 
@@ -826,7 +845,12 @@ public sealed partial class SessionPlanTravail
                 Detail = g.Valeur is null && g.Modele is null ? e.Detail
                     : detail with { Courriel = g.Valeur ?? detail.Courriel, ModeleCourriel = g.Modele?.Trim() ?? detail.ModeleCourriel },
             },
-            "trib" => e with { TribunalDigital = coche ?? e.TribunalDigital, Detail = g.Valeur is null ? e.Detail : detail with { TribunalDigital = g.Valeur } },
+            "trib" => e with
+            {
+                TribunalDigital = coche ?? e.TribunalDigital,
+                Detail = g.Valeur is null && g.Modele is null ? e.Detail
+                    : detail with { TribunalDigital = g.Valeur ?? detail.TribunalDigital, NatureTribunalDigital = g.Modele?.Trim() ?? detail.NatureTribunalDigital },
+            },
             _ => e,
         };
         RemplacerLigne(g.Ligne, e);
@@ -995,9 +1019,9 @@ public sealed record EditionFigee(int Ligne, string Canal, bool CibleSeule, stri
 /// <summary>Ce que les champs du tableau des editions suggerent pendant la saisie, une liste par canal (« imp », « cof », « mel »,
 /// « trib ») : la liste du champ (web/src/plan/Editions.tsx), filtree par ce qu'on y tape ; le <paramref name="Catalogue"/> que son
 /// bouton « Ajouter » ouvre ; et les <paramref name="Modeles"/> de courriel du greffe (la valeur : le type ; le detail : son libelle),
-/// la liste « modele » de la case Courriel.</summary>
+/// la liste « modele » de la case Courriel ; les <paramref name="Natures"/> de document du Tribunal digital, la liste « nature » de la sienne.</summary>
 public sealed record SuggestionsEditions(string[] Imp, string[] Cof, string[] Mel, string[] Trib, CatalogueEditions Catalogue,
-                                         EntreeCatalogue[] Modeles);
+                                         EntreeCatalogue[] Modeles, EntreeCatalogue[]? Natures = null);
 
 /// <summary>Ce que le greffe connait, dans le menu du bouton « Ajouter » en bas de la liste d'un champ : ses imprimantes et ses
 /// coffres-forts. Un canal sans catalogue (courriel, Tribunal digital) n'a pas de bouton.</summary>

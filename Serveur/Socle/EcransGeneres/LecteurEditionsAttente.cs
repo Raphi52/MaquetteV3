@@ -279,9 +279,9 @@ internal static class LecteurEditionsAttente
     /// <summary>Les editions en attente de l'affaire <paramref name="numero"/> au SIREN <paramref name="siren"/>, ce qui s'en retire, et ce
     /// qu'on peut lui ajouter ; non rattachee (aucune ligne, le motif) si la base n'a pas ce dossier RCS. <paramref name="estAmitel"/> :
     /// l'agent qui lit est un agent d'Amitel (les imprimantes et les modeles de courriel reserves a Amitel lui sont proposes,
-    /// ImprimantesAsync, ModelesCourrielAsync).</summary>
+    /// ImprimantesAsync, ModelesCourrielAsync). <paramref name="avecTribunal"/> : l'annuaire du Tribunal digital est branche, sa case se coche.</summary>
     internal static async Task<EditionsAttenteLues> LireAsync(BaseLue baseGreffe, string? numero, string? siren, CancellationToken ct,
-                                                             int plafond = Plafond, bool estAmitel = false)
+                                                             int plafond = Plafond, bool estAmitel = false, bool avecTribunal = false)
     {
         var n = (numero ?? "").Trim();
         var s = Siren(siren);
@@ -316,7 +316,8 @@ internal static class LecteurEditionsAttente
                                        imprimantes, await CoffresFortsAsync(baseGreffe, ct),
                                        await DestinatairesProposablesAsync(baseGreffe, editions, colonnes, ct),
                                        await DocumentsProposablesAsync(baseGreffe, editions, colonnes, ct), ecartees,
-                                       await ModelesCourrielAsync(baseGreffe, estAmitel, ct));
+                                       await ModelesCourrielAsync(baseGreffe, estAmitel, ct),
+                                       avecTribunal ? await EditionTribunalDigital.NaturesAsync(baseGreffe, ct) : null);
     }
 
     /// <summary>

@@ -2888,8 +2888,8 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
                  "L'édition « Publicité Trésor » est déjà dans le groupe d'impression BANC-EA-G1 : elle s'imprime sur l'imprimante et dans le lot du groupe, qui ne se changent plus.", Ch(4100102) with { Imprimante = "IMP-AUTRE-02" });
     await Refuse("canal non modifiable (edition en cours, GT)", Numero, SirenAffaire, 4100103, "", "L'édition « Lettre de relance » est en cours de traitement par la chaîne d'édition de RIG v2 (phase « 3 - Génération en cours... ») : rien n'y est modifiable.",
                  Ch(4100103) with { Exemplaires = 2 });
-    await Refuse("canal non modifiable (Tribunal digital a cocher)", Numero, SirenAffaire, 4100104, ColonnesEditionAttente.TribunalDigital,
-                 "Le Tribunal digital de l'édition « Injonction » ne se coche pas sur une édition déjà en file : RIG v2 le pose à la création de l'édition.", Ch(4100104) with { TribunalDigital = true });
+    await Refuse("Tribunal digital a cocher, annuaire eteint", Numero, SirenAffaire, 4100104, ColonnesEditionAttente.TribunalDigital,
+                 TribunalDigitalEdition.SansAnnuaire, Ch(4100104) with { TribunalDigital = true });
     await Refuse("courriel coche sans adresse", Numero, SirenAffaire, 4100104, ColonnesEditionAttente.Courriel, "L'envoi par courriel nécessite un courriel valide et le type de message à envoyer. Le courriel  n'est pas correct.",
                  Ch(4100104) with { Courriel = true });
     await Refuse("courriel sans modele", Numero, SirenAffaire, 4100104, ColonnesEditionAttente.Courriel, "L'envoi par courriel nécessite le type de message à envoyer. Le modèle de courriel  n'est pas correct.",
