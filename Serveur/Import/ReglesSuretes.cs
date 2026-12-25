@@ -627,7 +627,7 @@ public static class Suretes
             Filtre = "f.DateFormalite IS NOT NULL",
             Rendues = new()
             {
-                ["FMEDT_ID_INSCR"] = "CASE WHEN f.Nature = N'Inscription' THEN f.IdSurete END", ["FMEDT_ID_MNMRG"] = "CASE WHEN f.Nature = N'Mention' THEN f.Id END",
+                ["FMEDT_ID_INSCR"] = $"CASE WHEN {Socle.EcransGeneres.SuretesRcs.PasseInscription("f")} THEN f.IdSurete END", ["FMEDT_ID_MNMRG"] = "CASE WHEN f.Nature = N'Mention' THEN f.Id END",
                 ["FMEDT_ID_RDTTL"] = "CASE WHEN f.Nature = N'Radiation' THEN f.Id END",
             },
         },

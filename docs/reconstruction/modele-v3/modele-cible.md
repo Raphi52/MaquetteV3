@@ -632,7 +632,7 @@ erDiagram
 | `rcs.InscriptionRegistre` | une inscription numérotée au registre | `NumeroChrono`, `DateFormalite` | IdRegistreAuthentique → `rcs.RegistreAuthentique`? | TypeInscriptionRegistre | DateFormalite, DateEffet |
 | `rcs.EvenementRegistre` | un événement codé d'une action (création, modification, radiation…) | `IdAction`, `Ordre` | IdAction → `rcs.Action`, IdActeDepose → `rcs.ActeDepose`? | TypeEvenementRegistre | DateEffet |
 | `rcs.Mention` | une mention portée au dossier, avec son texte | `IdDossier`, `Ordre` | IdDossier → `rcs.Dossier`, IdAction → `rcs.Action`? | TypeMention ; EstDiffusable | DateMention, DateJugement ; DureeInterdiction |
-| `rcs.Note` | une note du greffe sur un dossier, une action ou une sûreté (une seule des trois) | `IdV2`, `TableV2` | IdDossier → `rcs.Dossier`?, IdAction → `rcs.Action`?, IdInscription → `rcs.Surete`? (lot 28) | EstDiffusable, EstDiffusablePremierExtrait ; Origine | EcriteLe |
+| `rcs.Note` | une note du greffe sur un dossier, une action ou une sûreté (une seule des trois) | `IdV2`, `TableV2` | IdDossier → `rcs.Dossier`?, IdAction → `rcs.Action`?, IdSurete → `rcs.Surete`? | EstDiffusable, EstDiffusablePremierExtrait ; Origine | EcriteLe |
 | `rcs.Depot` | un dépôt numéroté au registre | `NumeroDepot`, `DateDepot` | IdExercice → `rcs.Exercice`?, IdDepotDemat → `edi.DepotDemat`?, IdBordereauMandataire → `doc.Document`? | CategorieDepot ; EstConfidentiel, EstGratuit, EstSimplifie, DispenseAnnexe | DateDepot |
 | `rcs.ActeDepose` | une pièce d'un dépôt | `IdDepot`, `Ordre` | IdDepot → `rcs.Depot`, IdDocument → `doc.Document`? | TypeActe, FormePiece, NatureActe ; EstCommandable ; état de saisie du bilan | DateActe |
 | `rcs.Exercice` | un exercice social, sa date de clôture et ses chiffres clés | `IdDossier`, `DateCloture` | IdDossier → `rcs.Dossier`, IdDiligence → `rcs.Diligence`? | TypeExercice ; EtatRelance1, EtatRelance2 (les deux chiffres de l'état V2) ; EstDepose | DateCloture, DateLimiteAssemblee, DateLimiteDepot, DateRelance ; montants decimal(19,4) |
@@ -761,6 +761,9 @@ erDiagram
 | `rcs.Paraphe` | `PARAPHE`, `LISTE_PARAPHES` | Nombre de livres paraphés dans une demande : se compte sur rcs.Paraphe, sa demande y est déjà. | 0 |
 
 ### 4.5 Sûretés
+
+**Fait** (lot 28, `RCS-013`, [`registre.md` § 11](registre.md)). Trois précisions par rapport au dessin : le warrant est sur la ligne de `rcs.Surete`, comme la créance ; une commande d'état vise
+l'identité commandée (`IdIdentite`), sa facture reste un numéro jusqu'au lot des factures ; une formalité garde l'état d'archivage du bordereau reçu.
 
 ```mermaid
 erDiagram
