@@ -86,6 +86,7 @@ internal static partial class Programme
         if (Argument("--factures") is not null) { await FacturesAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementRequisitions) { await RequisitionsAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementReclamations) { await ReclamationsAsync(v3, v2, sortie); return Bilan(); }
+        if (Argument("--kbis-de=")?.Split('=', 2)[1].Split(';') is [var numero, var fichier, var greffe]) { await KbisDeAsync(v3, numero, fichier, greffe, sortie); return Bilan(); }
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }
         if (SeulementInscriptions) { await InscriptionsAsync(v3, v2, sortie); return Bilan(); }
         if (Environment.GetCommandLineArgs().Contains("--minutes-redaction")) { await MinutesRedactionAsync(v3, v2, sortie); return Bilan(); }
