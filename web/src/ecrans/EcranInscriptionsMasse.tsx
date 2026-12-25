@@ -210,7 +210,7 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
         {mot === 'inscription' && <button type="button" className="rig-lm-outil" disabled={occupe} onClick={imprimer}>Imprimer son bordereau</button>}
       </header>
       <dl className="rig-insm__recu">
-        {['Montant', "Date d'expiration", 'Référence du contrat', 'SIREN reçu', 'Demandée le', 'Référence du client', 'Adresse reçue', 'Forme juridique reçue', 'Description du bien'].filter((l) => lu(RECUE, l) !== '').map((l) => (
+        {['Montant', "Date d'expiration", 'Référence du contrat', 'SIREN reçu', 'Date de la demande', 'Référence du client', 'Adresse reçue', 'Forme juridique reçue', 'Description du bien'].filter((l) => lu(RECUE, l) !== '').map((l) => (
           <div key={l} className={l === 'Description du bien' ? 'rig-insm__pleine' : undefined}><dt>{l}</dt><dd>{l === 'Montant' ? montantRecu(lu(RECUE, l), lu(RECUE, 'Monnaie')) : enClair(champ(RECUE, l), lu(RECUE, l))}</dd></div>
         ))}
       </dl>

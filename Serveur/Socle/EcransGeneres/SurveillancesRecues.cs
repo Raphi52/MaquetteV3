@@ -305,7 +305,7 @@ internal sealed class LecteurSurveillancesRecues : IRechercheEcran, IFicheEcran
         [
             new SectionFiche(LecteurInscriptionsMasse.SectionRecue,
             [
-                new("N° reçu", s.Numero), new("Type", SurveillancesRecuesV2.LibellePrivilege(s.Privilege)), new("SIREN reçu", s.Siren), new("Demandée le", FormeLigne.DateFiche(s.Demandee)),
+                new("N° reçu", s.Numero), new("Type", SurveillancesRecuesV2.LibellePrivilege(s.Privilege)), new("SIREN reçu", s.Siren), new("Date de la demande", FormeLigne.DateFiche(s.Demandee)),
                 new("Référence du client", s.Reference), new("Adresse reçue", await LecteurInscriptionsMasse.AdresseAsync(cn, s.IdAdresse, ct)),
             ]),
             new SectionFiche(EcrivainInscriptionsMasse.SectionDebiteur,

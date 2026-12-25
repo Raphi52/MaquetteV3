@@ -27,7 +27,7 @@ public sealed class DomaineSurveillancesRecues : IDomaineEcrans
                 new("Lot", "Un lot vient d'un seul organisme. Toutes ses surveillances acceptées ou rejetées, il se valide dans RIG ; validé, il ne se modifie plus.", false,
                     ["N° lot", "Créancier", "Date d'arrivée", Champ.Texte("État")]),
                 new("Inscriptions du lot", "Les surveillances demandées et la décision prise sur chacune.", false, [Champ.Tableau("Inscriptions")]),
-                new("Inscription reçue", "Ce que l'organisme a demandé.", false, ["N° reçu", "Type", "SIREN reçu", "Demandée le", "Référence du client", "Adresse reçue"]),
+                new("Inscription reçue", "Ce que l'organisme a demandé.", false, ["N° reçu", "Type", "SIREN reçu", "Date de la demande", "Référence du client", "Adresse reçue"]),
                 new("Débiteur", "L'entreprise du greffe à surveiller, ou une nouvelle entreprise.", false,
                     ["SIREN", Champ.Texte("Civilité"), "Dénomination", "Désignation", "Patronyme", "Prénoms", "Entreprise retenue", Champ.Case("Nouvelle entreprise"), "Adresse retenue"]),
                 new("Entreprises trouvées", "Les entreprises du greffe qui ressemblent à celle demandée : son SIREN d'abord, puis son nom.", false, [Champ.Tableau("Entreprises")]),
