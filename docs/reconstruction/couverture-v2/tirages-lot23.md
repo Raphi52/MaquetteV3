@@ -3,7 +3,7 @@
 La preuve de ces codes reposait sur des demandes **choisies**. Elles sont ici **tirées au sort** dans RIG_DEV (la copie du greffe au 24/03/2026), rejouées
 dans la V3, et comparées table par table : demande, dossier, action, évènements, mentions, établissements, personnes, casier, dépôt, annonce, facture, éditions.
 
-Les deux tirages ont servi à trouver des défauts : le second a encore fait corriger D1 (12 sur 20 à son premier passage), RB1, RADAC et ROF. Les taux ci-dessous sont donc ceux d'APRÈS correction, sur des demandes connues ; un troisième tirage, non fait, dirait ce que vaut l'écran sur des demandes neuves.
+Les deux tirages ont servi à trouver des défauts : le second a encore fait corriger D1 (12 sur 20 à son premier passage), RB1, RADAC et ROF. Les taux de ces deux tirages sont donc ceux d'APRÈS correction, sur des demandes connues. Le troisième, fait par le lot 34, donne la mesure sur des demandes neuves : voir « Troisième tirage » à la fin.
 
 ## Rejouer le tirage
 
@@ -76,7 +76,7 @@ Puis, sur un jeu à soi (`demandes-a-soi`, `RIGV3_SQL` et `soc.Greffe.Serveur` v
 - **RB1** — 6771570 : point final tapé.
 - **RD1** — 6690913 : point final tapé ; 6767779 : texte tapé.
 - **ROF** — 6891528, 6954855 : réglage changé.
-- **RY** — 6905843 : texte tapé.
+- **RY** — 6696996 : texte tapé (le lot 23 avait écrit 6905843, une demande MOF ; rectifié par le lot 34).
 - **MOF** — 12 CES40 : ancien texte par défaut ; 6582976 : date tapée.
 
 Les preuves :
@@ -99,7 +99,7 @@ RIG v2 a changé ces règles depuis les demandes tirées ; la V3 suit celles d'a
 - Greffe signataire : « GTC DEV » dans RIG_DEV.
 - Dates de mise à jour et états qu'une demande suivante a changés : dits, avec la demande.
 
-## PROC_OPE : partiel
+## PROC_OPE : partiel au lot 23, fermé par le lot 34
 
 Sur les 20 tirées, 4 (IPCADSO : 6665571, 6591005, 6698110, 7020668) naissent de la surveillance des injonctions, un autre écran. Des 16 saisies à la main, 5 sont identiques et une excusée. Restent :
 
@@ -114,3 +114,75 @@ Sur les 20 tirées, 4 (IPCADSO : 6665571, 6591005, 6698110, 7020668) naissent de
 - **Radiations et mentions d'office** : ROSS prononcée sur l'avis de l'URSSAF (seconde mention), notification à un autre greffe, établissement principal fermé avec le siège, personne nommée en entier à la facture et à la demande, date de modification des demandes validées.
 
 Garde : `tests/EcransGeneresBaseCheck/Jeux/Apres` (PROC_IMMAT, PROC_IMMATPP, PROC_IMMATAC, PROC_RADIATION, PROC_ROF) : 51 contrôles rouges sur le code d'avant (`15f11bd1`), verts après.
+
+## Troisième tirage, sur des demandes neuves (lot 34 du plan-9ec7f16d, 24/12/2026)
+
+Graine `lot23c`, `--exclure` reçoit `ecrans.md` et ce fichier. Mêmes commandes que plus haut ; pour OPE, `--sans-mere --hors-affaire IPCADSO` (les IPCADSO naissent de la surveillance des injonctions).
+
+- **A1_C** : 6812752, 7014118, 6557964, 6807532, 6701601, 6780598, 6735993, 6868281, 6668759, 6849570, 6692702, 6629780, 6938354, 6724599, 6938038, 6784534, 6983804, 6955365, 6811679, 6717187.
+- **B1_C** : 6909603, 6854703, 6608233, 6808386, 6814406, 6601713, 6625264, 6858798, 7002896, 6978739, 6989920, 6850478, 6969103, 6571826, 7002795, 6730626, 6873584, 6930878, 6692664, 6703030.
+- **D1** : 6846020, 6835688, 6736233, 7016647, 6566958, 6764977, 6591266, 6746986, 6812132, 6866914, 6785354, 6801262, 6966040, 6702079, 6564251, 6680340, 6746370, 6975829, 6911490, 6763618.
+- **RADAC** : 6568042, 6759189, 6801881, 6792123, 6870112, 6560333, 6556868, 6613437, 6551542, 6775393.
+- **RB1** : 6906286, 6540713, 6800045, 6603701, 6702083, 6764484, 6544241, 6695505, 6873755, 6579216, 6976151, 6780785, 6984852, 6840177, 6902575, 6940613, 6709215, 7004102, 6612760, 6787707.
+- **RY** : 6768782, 6778410, 6652748, 6863401, 6988475, 6832248, 6678415, 6659716, 6599491, 6811391, 6960626, 6914281, 6761121, 6773648, 6680367, 7008813, 6854481, 6668685, 6561066, 6988486.
+- **MOF** : 6542944, 6861218, 6876711, 6947751, 6769118, 6896596, 6705126, 6982099, 6880921, 6904697, 6542883, 6672738, 6735829, 6589914, 6880758, 6738330, 6767663, 6981974, 6657964, 6920233.
+- **EDI_MOF** : 6764805, 6835509, 6764676, 6760870, 6931777, 6764491, 6961975, 6764490, 6779428, 6846655, 6525390, 6651009, 6591343, 6895220, 6689521, 6764723, 6611587, 6764598, 6693828, 6947871.
+- **OPE** : 6572140, 6747020, 6672158, 6766067, 6723697, 6848436, 6575429, 6721930, 6575540, 6766221, 6598845, 6825212, 6672093, 6615709, 6758198, 6614010, 6737346, 6689396, 6875263, 6567461.
+
+### Premier passage, 24/12/2026 vers 22 h, AVANT toute correction. Ce tableau ne se remplace pas
+
+| Code | Tirées | Identiques | Excusées | **Premier taux** |
+|---|---:|---:|---:|---:|
+| A1_C | 20 | 15 | 3 | **90 %** |
+| B1_C | 20 | 16 | 4 | **100 %** |
+| D1 | 20 | 19 | 1 | **100 %** |
+| RADAC | 10 | 7 | 1 | **80 %** |
+| RB1 | 20 | 17 | 2 | **95 %** |
+| RY | 20 | 19 | 0 | **95 %** |
+| MOF | 20 | 12 | 7 | **95 %** |
+| EDI_MOF | 20 | 17 | 2 | **95 %** |
+| OPE | 20 | 6 | 1 | **35 %** |
+
+### Après correction, mêmes demandes
+
+Ces taux-ci sont mesurés sur des demandes connues : ils disent que les défauts trouvés sont fermés, pas ce que vaut l'écran sur des demandes neuves.
+
+| Code | Identiques | Excusées | Taux | Statut | Ce qui reste |
+|---|---:|---:|---:|---|---|
+| A1_C | 17 | 2 | 95 % | couvert | 6983804 : ordre des évènements NODET et ICRE |
+| B1_C | 16 | 4 | 100 % | couvert | aucun |
+| D1 | 19 | 1 | 100 % | couvert | aucun |
+| RADAC | 9 | 1 | 100 % | couvert | aucun |
+| RB1 | 17 | 2 | 95 % | couvert | 6984852 : cessation que RIG v2 n'a pas écrite |
+| RY | 19 | 0 | 95 % | couvert | 6768782 : établissement fermé en trop (1 RAFU de dossier B2 sur environ 41) |
+| MOF | 13 | 6 | 95 % | couvert | 6705126 (MOREC) |
+| EDI_MOF | 17 | 2 | 95 % | couvert | 6591343 (MOPC) : « redressement » au lieu de « sauvegarde » dans l'observation du passage CFE |
+| OPE | 10 | 9 | 95 % | couvert | 6737346 : date de jonction d'une OPR (2 OPR sur 10) |
+
+Tirages 1 et 2 rejoués sur la version corrigée : OPE **94 %** (13 identiques et 2 excusées sur 16 ; reste 6686135, indicateur « facturé », 20 OPE sur 332) ;
+A1_C, B1_C, D1, RB1, RY, RADAC, MOF et EDI_MOF : aucun recul sur les nombres du tableau du lot 23. 6525279 (RADAC) n'a plus qu'un point final ; 6817613 (ambulant) n'a plus qu'une adresse changée depuis.
+
+### Excuses, une par une
+
+- **A1_C** : 6938354, la date du jour du rejeu dans un nom de domaine (l'outil, corrigé) ; 6938038, naissance changée depuis sur la fiche de l'inscrit ; 6868281, article 24-1 mis à zéro par l'agent (16 cas sur environ 1 253).
+- **B1_C** : 6808386, nom changé depuis ; 6608233, publication changée par une modification ultérieure (17 cas sur 17) ; 6692664, dirigeant remplacé depuis ; 6703030, rang renuméroté par la demande 6757908.
+- **D1** : 6966040, dirigeante modifiée depuis par l'action 1542439.
+- **RADAC** : 6775393, point final tapé.
+- **RB1** : 6695505, point final tapé ; 6709215, date tapée la veille.
+- **MOF** : 6542944, 6769118, 6896596, 6542883, 6767663, 6657964, point final tapé (même agent, mêmes matinées, les deux formes) ; 6880921, cessation posée depuis au 31/12/2025.
+- **EDI_MOF** : 6846655, échéance au jour anniversaire, égale en vrai ; 6961975, dates posées le même jour à 15 h 56 par une autre demande.
+- **OPE, un exemplaire au lieu de deux** : 6672158, 6766067, 6766221, 6758198, 6614010, 6567461, 6689396, 6672093 (et un double espace tapé). Choix de l'agent au tableau : les six maquettes ont les deux valeurs depuis 2024.
+- **OPE, réglage changé** : 6875263, l'article 801 a quitté la composition d'OPREQSUP depuis (encore là en 11/2025 ; 6937753, de 01/2026, a le 802 sans le 801).
+- **OPE, tirage 1** : 6582240 et 6615162, un exemplaire au lieu de deux.
+- **À savoir** : dix de ces excuses d'OPE tiennent au seul nombre d'exemplaires (1 dans RIG v2, 2 proposés par la V3 d'après le réglage). L'agent le change au tableau des éditions.
+
+**Correction du lot 23, RY** : l'écart excusé y portait le numéro 6905843, qui est une demande MOF. La vraie est **6696996** (ROFN, tirage 2). Preuve : les 15 ROFN depuis 2024 ont toutes un texte tapé par l'agent, aucune le texte par défaut. L'excuse vaut donc, et le taux de RY ne bouge pas.
+
+### Défauts corrigés, chacun avec son jeu rouge puis vert
+
+Jeux de `tests/EcransGeneresBaseCheck/Jeux/Apres`, 34 contrôles en échec sur le code d'avant (`6ad15121`), 0 sur le nouveau. La règle du code NAF et l'étape « Décision » (gardée par `EcransGeneresCheck`) ont été jouées à part : un échec chacune sans le correctif, 0 avec.
+
+- **PROC_OPE** : un avocat sans abrégé se désigne par son nom exact ou « n° » et sa fiche ; des homonymes sont refusés et listés ; courriel du client sur l'édition de la facture ; « Sans frais postaux » ; greffe d'une partie hors du ressort ; copies pour les intervenants ; autres parties et leur naissance ; pièce numérisée de la requête seulement ; lien à l'évènement qui porte la pièce ; étape « Décision » facultative, comme sa consigne le dit. Le greffe d'une partie se saisit aussi sur « Instance judiciaire » et « Modifier une affaire » (jeu PROC_MJUD).
+- **L'affranchissement 802** n'était pas une règle : RIG v2 le facture aussi quand la facture part par courriel, et l'agent l'efface (même client, même jour : 6721892 sans, 6722474 avec). Il manquait le moyen de le retirer.
+- **PROC_IMMATPP** : case « Commerçant ambulant » ; sans code NAF, pas d'activité au niveau du dossier (339 des 341 immatriculations sans NAF ; les 3 191 avec NAF l'ont).
+- **PROC_RADIATION** : une radiation d'agent commercial réclamée garde l'action à l'état 1.

@@ -44,13 +44,13 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                 // Les sous-listes que SetPhase charge (PROC_XAFF.cs:69-162), saisissables une a la fois (lot 42 du plan-0b5d53ce, 09/12/2026 :
                 // Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs, les memes champs que PROC_MJUD) ; pas d'intervenant pour une IP (:97-103) ;
                 // XAFF n'ajoute pas de partie (OPE_PARTIE.cs:460-466) ni le premier prochain appel, la premiere decision ou le calendrier.
-                Marche("Parties", "Une partie à la fois, par sa liste et son n° : la modifier ou la supprimer. XAFF n'en ajoute pas (« Veuillez aller en MJUD »). Le nom courant suit les premières parties. Une partie répertoriée remplit ses zones ; l'avocat se choisit par son abrégé quand la représentation en prend un ; l'adresse se saisit voie, code postal et ville ensemble.", false,
+                Marche("Parties", "Une partie à la fois, par sa liste et son n° : la modifier ou la supprimer. XAFF n'en ajoute pas (« Veuillez aller en MJUD »). Le nom courant suit les premières parties. Une partie répertoriée remplit ses zones ; l'avocat se choisit par son abrégé, son nom exact ou « n° » et sa fiche, quand la représentation en prend un ; l'adresse se saisit voie, code postal et ville ensemble.", false,
                     Champ.Tableau("Demandeurs"), Champ.Tableau("Défendeurs"), Champ.Tableau("Intervenants"),
                     Champ.Liste("Partie", "Demandeur", "Défendeur", "Intervenant"), "N° de la partie", "Partie répertoriée", "Qualifiant partie", "Civilité",
                     "Désignation", "N° de Siren", "Représentation", Champ.Date("Date acte"), "Délivrance acte de saisine", "Références", "Courriel",
                     "Téléphone/SMS", "Adresse", "Code postal", "Ville", Champ.Date("Date de naissance"), "Lieu de naissance", "Département de naissance",
                     "Arrondissement de naissance", "Pays de naissance", Champ.Liste("Aide juridictionnelle", "Aucune", "Totale", "Partielle"), "Numéro AJ",
-                    Champ.Zone("Assistants sans pouvoir représenter"), "Avocat postulant", "Avocat plaidant", "Références de l'avocat",
+                    Champ.Zone("Assistants sans pouvoir représenter"), "Avocat postulant", "Avocat plaidant", "Références de l'avocat", "Greffe d'immatriculation",
                     Champ.Case("Copie décision"), "Répertorier sous l'abrégé", Champ.Case("Répertorier avec son avocat"), Champ.Case("Supprimer la partie")),
                 Marche("Appels d'affaire", "Dernier appel, prochain appel et liste. Un autre prochain appel se prend à une audience existante (date, chambre, type de classement, l'heure s'il le faut) quand l'instance en a déjà un ; un appel futur sans résultat se supprime par son n°.", false,
                     Champ.Date("Dernier appel"), Champ.Date("Prochain appel"), Champ.Tableau("Liste des appels"), "N° de l'appel", Champ.Date("Date d'audience"),

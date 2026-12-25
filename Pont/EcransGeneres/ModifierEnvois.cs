@@ -177,6 +177,7 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
             // tableau des éditions de RIG v2 (PROC_TABLEAU_LOT_2) après la signature ; leurs lignes ne sont pas posées, leur numéro d'ordre
             // reste un trou comme dans RIG_DEV (lot 50 du plan-0b5d53ce : D2607601113, 222-223 et 226-227 retirés).
             SaisiesDeLigne = ["Date de décision", Champ.Case("LRAR")],
+            CocherSuivantesDeMeme = "Date de décision",
             Parametres = ["Destinataires retirés"],
             Valider = "Signer la sélection",
             // « Rééditer la sélection » (2e passage du lot 10) : les ordonnances signées que le critère « N° rôle d'une ordonnance à
@@ -189,7 +190,7 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
             Groupes = ["OP", "OP (liée à une PC)", "OP (changement de juge)", "Prévention", "IP", "JC", "Juge RCS", "Injonction DCA", "Injonction RBE", "Injonctions juge commis"],
             Sections =
             [
-                Marche("Décision rendue", "Cocher la décision rendue : une décision non rendue reste dans la liste à signer. Une instance tenue par une demande en cours ne se coche pas.", true,
+                Marche("Décision rendue", "Cocher la décision rendue : une décision non rendue reste dans la liste à signer. Cocher une ligne coche aussi les suivantes de même date ; avec Ctrl, elle seule. Une instance tenue par une demande en cours ne se coche pas.", true,
                     "Décision rendue"),
                 Marche("Date de la décision", "La date prévue de chaque ordonnance, à corriger sur sa ligne une fois cochée : entre la date de saisine du greffe et aujourd'hui. Une minute déjà attribuée impose le jour qu'elle porte.", true,
                     "Date de la décision"),

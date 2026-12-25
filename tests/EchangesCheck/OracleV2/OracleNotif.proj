@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DES NOTIFICATIONS JUDICIAIRES EMISES ET DE NOS REPONSES (lot 31 du plan-9ec7f16d) : NotificationXmlSES.cs et NotificationXmlSESReponse.cs de
+       RIG v2 compiles TELS QUELS. SocleNotif.cs remplace la seule plomberie. Construit et joue par EchangesCheck (NotificationsJudiciairesEmises.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleNotif</AssemblyName>
+    <RootNamespace>OracleNotif</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0612;CS0168;CS0219;CS0162;CS0414;CS0649;CS0169</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="ProgrammeNotif.cs" />
+    <Compile Include="SocleNotif.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiNotification\NotificationXmlSES.cs" Link="V2\NotificationXmlSES.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiNotification\NotificationXmlSESReponse.cs" Link="V2\NotificationXmlSESReponse.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiNotification\nigd*.cs" Link="V2\%(Filename).cs" />
+    <Compile Include="$(SourcesV2)\Outils\AmiDLL\AmiSystem\AmiSerialisation.cs" Link="V2\AmiSerialisation.cs" />
+    <Compile Include="$(SourcesV2)\Outils\AmiDLL\AmiSystem\AmiStream.cs" Link="V2\AmiStream.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigTools\XML\RigXml.cs" Link="V2\RigXml.cs" />
+  </ItemGroup>
+
+</Project>

@@ -122,6 +122,8 @@ internal sealed partial class EcrivainModificationRcs
                 else actes.Add((piece, dateActe, dateActe is { } da ? $"{type.Libelle} du {da:dd/MM/yyyy}" : type.Libelle, type));
             }
             var reclamee = demande.Etat == "N" && enAttente is not null;
+            // Un agent commercial radié après une réclamation garde son action à l'état 1 : 40 sur 41 depuis 2024, contre 7 des 399 radiés sans réclamation (RIG_DEV, lot 34 du plan-9ec7f16d).
+            var etatAction = demande.Code == "RADAC" && reclamee ? "1" : regle.EtatAction;
             // La notification au greffe où la société garde un établissement (ANOTIF_1_IMP, l'article 49) : 4 des 40 RB1 tirées au sort (lot 23) ; elle fait facturer une transmission universelle (6785001).
             var notifie = Coche(S(EditionsRcsV2.Etape, ChampNotifie));
             if (notifie && demande.Code is not ("RB1" or "RD1")) Rouge(EditionsRcsV2.Etape, ChampNotifie, "Seule la radiation d'une société se notifie à un autre greffe par cette case ; celle d'un établissement secondaire l'est d'office.");
@@ -220,13 +222,13 @@ internal sealed partial class EcrivainModificationRcs
             {
                 idAction = existante;
                 await geste.EcrireAsync("UPDATE rcs.Action SET IdDossier = @dossier, IdDepot = @depot, IdInscriptionRegistre = @inscription, EtatAction = @etat WHERE Id = @id", ct, new SqlParameter("@dossier", dossier.Id),
-                    new SqlParameter("@depot", (object?)idDepot ?? DBNull.Value), new SqlParameter("@inscription", idInscription), new SqlParameter("@etat", regle.EtatAction), new SqlParameter("@id", idAction));
+                    new SqlParameter("@depot", (object?)idDepot ?? DBNull.Value), new SqlParameter("@inscription", idInscription), new SqlParameter("@etat", etatAction), new SqlParameter("@id", idAction));
             }
             else
                 idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
                 {
                     ["IdDossier"] = dossier.Id, ["IdDepot"] = idDepot, ["IdInscriptionRegistre"] = idInscription, ["NumeroArrivee"] = numArrivee, ["DateArrivee"] = arrivee, ["CodeProcessus"] = demande.Code,
-                    ["EtatAction"] = regle.EtatAction,
+                    ["EtatAction"] = etatAction,
                 }, ct);
             await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
             {

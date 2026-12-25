@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// « DOC COFFRE » et sa demande DCOFFRE qualifiee, que l'ecran « Dépôts au coffre-fort » traite, la fiche DEMAT_CFEC_AJMJ, et range le document dans
 /// la GED. Un document en zip porte une fiche de depot (type, numero du deposant) ; son SIREN doit etre celui du coffre.
 /// Un depot Word ou image attend en erreur : RIG v2 le convertit avec Word sur le poste, le serveur V3 n'a pas de convertisseur.
-/// La lecture du coffre (service web Infogreffe : AJMJ_WSINFOG_NONLU, _VERIF) n'est pas ici : le zip est depose dans le dossier de reception.
+/// La lecture du coffre (service web Infogreffe : AJMJ_WSINFOG_NONLU, _VERIF) est dans <see cref="CoffreMandataires"/> ; un zip depose dans le dossier de reception est pris aussi.
 /// Eteint par defaut : <see cref="CleGreffes"/>.
 /// </summary>
 public static class DematMandataires
