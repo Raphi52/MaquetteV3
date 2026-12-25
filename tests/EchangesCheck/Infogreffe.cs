@@ -44,6 +44,7 @@ internal static partial class BancInfogreffe
         if (partie is null or "kbis" or "envoi")
         {
             await ZipsKbisAsync(edi, schemas);
+            await ComptesClientsAsync(edi, rig, schemas);
             await NonInscritsAsync(edi, rig, schemas);
         }
         if (partie == "kbis") return;
@@ -550,6 +551,7 @@ internal static partial class BancInfogreffe
         var fiche = (await new CatalogueGreffes(commune, new ConfigurationBuilder().Build()).ListerAsync()).Single(f => f.Code == Greffe);
         var paris = TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time");
         DateTime Utc(int h) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(new DateTime(2026, 12, 22, h, 10, 0), DateTimeKind.Unspecified), paris);
+        await ClientsAsync(bg);
         async Task<string> Dues(EchangesInfogreffe s, int h) => string.Join(", ", await s.ChargesDuesAsync(fiche, Utc(h), default));
         async Task Jouer(EchangesInfogreffe s, params string[] charges) { foreach (var c in charges) await s.TraiterAsync(new ElementFile(1, EchangesInfogreffe.NomTraitement, Greffe, c, 0), default); }
         Task<object?> Erreurs() => Scalaire(cn, $"SELECT COUNT(*) FROM soc.ErreurTechnique WHERE Programme = 'traitement {EchangesInfogreffe.NomTraitement}'");

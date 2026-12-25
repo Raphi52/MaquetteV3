@@ -213,13 +213,18 @@ public static partial class TransmissionsInfogreffe
     /// <summary>EdiKbisXmlNiEdiSortant.ConstruireFichier : les Kbis, un fichier chacun, puis la demande qui les nomme. Rend aussi le refus du schema d'Infogreffe, s'il y en a un.</summary>
     internal static (byte[] Zip, string? Erreur) ZipDesKbis(string nom, GreffeInfogreffe codes, DateTime le, IReadOnlyList<FluxAReunir> flux, string schemas)
     {
+        return ZipDeDemande(nom, codes, le, [.. flux.Select((f, i) => (DepotsInpi.Sequence(nom, i + 1, TypePieceKbis, "xml"), f.Flux, f.Id))], "DOSS_RCS", schemas);
+    }
+
+    /// <summary>Les pieces d'un envoi et la demande de centralisation qui les nomme, dans un zip.</summary>
+    private static (byte[] Zip, string? Erreur) ZipDeDemande(string nom, GreffeInfogreffe codes, DateTime le, IReadOnlyList<(string Nom, byte[] Flux, int Id)> pieces, string typePiece, string schemas)
+    {
         var (emetteur, date) = (codes.CodeClient + codes.CodeAbonne, le.ToString("s", C));
-        var pieces = flux.Select((f, i) => (Nom: DepotsInpi.Sequence(nom, i + 1, TypePieceKbis, "xml"), f.Flux, f.Id)).ToList();
         var demande = new XElement(RacineKbis, new XAttribute(XNamespace.Xmlns + "xsd", "http://www.w3.org/2001/XMLSchema"), new XAttribute(XNamespace.Xmlns + "xsi", "http://www.w3.org/2001/XMLSchema-instance"),
             new XElement("version", "V2011.01"), new XElement("emetteur", emetteur), new XElement("destinataire", DestinataireKbis), new XElement("dateHeureGenerationXml", date), new XElement("commentaire"),
             new XElement("codeGreffeEdiEmetteur", "G" + codes.CodeGreffeExtelia),
             pieces.Select(p => new XElement("demandeCentralisation", new XElement("referenceCentralisation", new XElement("emetteurCentralisation", emetteur), new XElement(NoeudNumero, p.Id.ToString(C))),
-                new XElement("dateHeureDemande", date), new XElement("pieceJointeXml", new XElement("codeTypePieceJointeXml", "DOSS_RCS"), new XElement("fichierPieceJointeXml", p.Nom)), new XElement("commentaire"))));
+                new XElement("dateHeureDemande", date), new XElement("pieceJointeXml", new XElement("codeTypePieceJointeXml", typePiece), new XElement("fichierPieceJointeXml", p.Nom)), new XElement("commentaire"))));
         byte[] octets = [.. "<?xml version=\"1.0\"?>\r\n"u8, .. Octets(demande)];
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))

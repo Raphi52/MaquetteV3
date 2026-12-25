@@ -36,7 +36,7 @@ public sealed class EchangesInfogreffe(CatalogueGreffes catalogue, BaseRig commu
     private static readonly TimeSpan FinNuit = new(6, 0, 0);
 
     private static readonly string[] Index = [TransmissionsInfogreffe.CodeRcs, TransmissionsInfogreffe.CodeJudiciaire, TransmissionsInfogreffe.CodeDecision,
-        TransmissionsInfogreffe.CodeKbis, TransmissionsInfogreffe.CodeNonInscrits];
+        TransmissionsInfogreffe.CodeKbis, TransmissionsInfogreffe.CodeNonInscrits, TransmissionsInfogreffe.CodeComptesClients];
 
     /// <summary>Le jour ou les Kbis de chaque greffe ont ete composes : une fois par soir. Un serveur relance le refait, sans effet : un Kbis inchange n'en cree pas un second.</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> composes = new(StringComparer.OrdinalIgnoreCase);
@@ -75,7 +75,7 @@ public sealed class EchangesInfogreffe(CatalogueGreffes catalogue, BaseRig commu
     private bool EstLHeure(string edi, TimeSpan heure) => edi switch
     {
         TransmissionsInfogreffe.CodeRcs => heure < FinNuit && EstPassee(CleHeure, 3, heure),
-        TransmissionsInfogreffe.CodeKbis or TransmissionsInfogreffe.CodeNonInscrits => EstPassee(CleHeureKbis, 20, heure),
+        TransmissionsInfogreffe.CodeKbis or TransmissionsInfogreffe.CodeNonInscrits or TransmissionsInfogreffe.CodeComptesClients => EstPassee(CleHeureKbis, 20, heure),
         _ => true,
     };
 
