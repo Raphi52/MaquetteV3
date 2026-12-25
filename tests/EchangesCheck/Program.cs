@@ -63,6 +63,8 @@ if (args is ["--inscriptions", ..]) { await BancDemat.InscriptionsAsync(racine, 
 if (args is ["--office"]) { await BancDemat.OfficeAsync(racine, Exiger); return Fin(); }
 // « --portail » : le portail des divergences lu et répondu, contre une doublure ; toutes les vraies réponses de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, DivergencesPortail.cs).
 if (args is ["--portail"]) { await BancDemat.PortailAsync(racine, Exiger); return Fin(); }
+// « --decisions » : accepter ou refuser un signalement du portail, toutes les vraies décisions de 3801 (lot 32, DivergencesDecisions.cs).
+if (args is ["--decisions"]) { await BancDemat.DecisionsAsync(racine, Exiger); return Fin(); }
 if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
 // « --demandes-controle [n] » : la demande de contrôle d'une pièce au lecteur d'Amitel, n vraies comparées à ce que RIG v2 a demandé (lot 31, DemandesControle.cs).
 if (args is ["--demandes-controle", ..]) { await BancDemat.DemandesControleAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
