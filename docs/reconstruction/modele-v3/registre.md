@@ -429,4 +429,19 @@ ici ; `EcransGeneresBaseCheck` le couvre.
 
 ### Le contrôle
 
-@@CONTROLE@@
+25/12/2026, sur le code réuni avec `main`.
+
+| Contrôle | Résultat |
+|---|---|
+| `compiler.ps1` | code 0, l'application, le serveur et les écrans |
+| Import d'un jeu neuf, et d'un jeu complété après coup | code 0, 0 rejet, 0 écart |
+| LecturesV2Check | vert ; « dossiers RCS » : 259 lectures (322 avant), 20 tables, toutes du guichet (lots 19 et 29) |
+| ModeleV3Check, SansV2Check, ImportCheck | verts |
+| EcransGeneresBaseCheck, EcransMainBaseCheck, CommandesWebCheck | verts |
+| EditionsCheck, en entier | vert, 2 643 contrôles : l'état d'endettement est identique à celui de RIG v2, champ par champ et mot à mot |
+| Réponses témoins | vert : 2 214 réponses, 12 valeurs changées exprès (le numéro interne d'une mention) |
+| EchangesCheck | 756 contrôles sans un échec, puis les parties réelles une par une : reçus, dépôts, inscriptions, notifications, mandataires, divergences, coffre, connecteur, Infogreffe, judiciaire (112) |
+| TransverseAccueilCheck, TransverseEntreprisesAgentsCheck | verts |
+
+**Non terminé** : les retours réels de l'INPI, dans EchangesCheck. Le banc y lit la base d'échanges de RIG v2 sur SQL-DEV, plusieurs millions de lignes ; coupé après 40 minutes sans un échec. Cette partie ne lit
+aucune table de ce lot.

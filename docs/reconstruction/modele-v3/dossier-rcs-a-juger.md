@@ -119,7 +119,7 @@ L'état 4448435, demandé pour HYDROKARST. À gauche celui que RIG v2 a rangé, 
 
 ## À trancher
 
-Aucun de ces points ne vient du chantier : la V3 d'avant répondait déjà ainsi (`temoins.md`, réponses comparées avant et après). Ils se voient en mettant les deux programmes côte à côte.
+Aucun de ces points ne vient du chantier : la V3 d'avant répondait déjà ainsi (réponses comparées avant et après, plus bas). Ils se voient en mettant les deux programmes côte à côte.
 
 | N° | Ce que RIG v2 montre et pas la V3 | Ce que je propose |
 |---|---|---|
@@ -133,7 +133,7 @@ Aucun de ces points ne vient du chantier : la V3 d'avant répondait déjà ainsi
 |---|---|
 | Kbis : `EditionsCheck --kbis-de=1977B00240;<PDF de RIG v2>;3801` | 4 pages des deux côtés ; tous les mots sont les mêmes, sauf le nom et l'adresse du greffe |
 | État d'endettement : `EditionsCheck --inscriptions=LOT2_ETAT_END_RSM` | Code 0 : 1 900 champs et 5 868 mots identiques |
-| Écrans avant et après le chantier : `.\tests.ps1 Temoins` | 2 076 réponses comparées ; le tableau des écarts voulus est dans `temoins.md` |
+| Écrans avant et après le chantier : `.\tests.ps1 Temoins` | 2 214 réponses comparées ; 12 valeurs changent, le numéro interne d'une mention, jamais montré |
 
 La V3 est photographiée sur une copie de développement à part, avec l'import de ce lot. RIG v2 garde une ligne par Kbis demandé : deux lignes sont donc nées dans `RIG_DEV` (`KBIS_XML` 1339213 et 1339214), sans
 autre écriture.

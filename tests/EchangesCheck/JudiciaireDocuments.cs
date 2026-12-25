@@ -92,7 +92,7 @@ internal static partial class BancJudiciaire
         Exiger(fichiers.Count >= 20 && ecarts.Count == 0, $"{justes}/{fichiers.Count} fichiers réunis, aux octets et aux noms de RIG v2{(ecarts.Count == 0 ? "" : " ; écarts : " + string.Join(" ; ", ecarts.Take(5)))}");
 
         // --- B. L'affaire de chaque origine d'edition.
-        foreach (var t in new[] { "INSTANCE", "TRIBUNAL_DIGITAL_ENVOI", "DEMANDE_EDITION_TRIBUNAL_DIGITAL", "DEMANDE_EDITION", "GED_RIG", "PARTIE", "VIDIGED_INDEX", "EVENEMENT_PROCEDURE", "DECISION_JUDICIAIRE", "DEPOT_PC", "PROCEDURE_COLLECTIVE", "PREVENTION", "MESURE", "BODACC", "PUBLICITE", "CASIER_JUDICIAIRE" })
+        foreach (var t in new[] { "INSTANCE", "TRIBUNAL_DIGITAL_ENVOI", "DEMANDE_EDITION_TRIBUNAL_DIGITAL", "DEMANDE_EDITION", "GED_RIG", "PARTIE", "VIDIGED_INDEX", "EVENEMENT_PROCEDURE", "DECISION_JUDICIAIRE", "DEPOT_PC", "PROCEDURE_COLLECTIVE", "PREVENTION", "MESURE", "BODACC", "PUBLICITE" })
             await Lire(b.Greffe, $"DROP TABLE IF EXISTS v2.{t}");
         var tirees = new List<Dictionary<string, object?>>();
         foreach (var source in new[] { "INSTANCE", "EVT_PROC", "DEPOT_PC", "DECISION_JUD", "DECI_JUDICIAIRE", "VIDIGED_INDEX" })
