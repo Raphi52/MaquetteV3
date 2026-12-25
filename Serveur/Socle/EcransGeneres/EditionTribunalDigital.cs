@@ -13,8 +13,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// SOURCE (RIG v2) : DemandeEdition.IEditionSetDestinataire (DemandeEdition.cs:4267-4345) puis SauveIEdition (:3974-3977) ; les deux refus d'OPE_TAB_LOT3._VerifierLot2 (:706-710) ;
 /// l'identite du destinataire : DestinatairesEditionsLot2.cs:1270-1412 (une partie : son SIREN, sinon son nom ; un avocat : le SIREN de son cabinet ; un intervenant : jamais) et
 /// :1533-1566 (le debiteur d'une procedure collective) ; le bit Tribunal (256) du mode d'envoi : _MAJModeEnvoi (:1281-1287). Les huit lignes de RIG_DEV : siren, edition, mode 256.
-/// ECART NOMME : depuis novembre 2026, RIG v2 demande D'ABORD a un second annuaire (l'API avocats d'Infogreffe, par CNBF, colonnes DETD_CNBF et DETD_IS_TD_CNBF) ; la version de reference
-/// (31/08/2026) ne le fait pas : un avocat joignable par son seul CNBF n'est pas trouve ici.
+/// DEUX ANNUAIRES depuis RIG v2 2026.6.5 (lot 40 du plan-9ec7f16d) : les avocats par leur numero CNBF d'abord (Echanges\AnnuaireCnbf.cs), puis IDENUM. DETD_CNBF et DETD_IS_TD_CNBF disent ce que le
+/// premier a repondu (DemandeEdition._RenseigneCnbf) ; un avocat sans SIREN ni IDENUM reste refuse, meme joignable par son CNBF, comme dans RIG v2 (OPE_TAB_LOT3.cs:706).
 /// </summary>
 internal static class EditionTribunalDigital
 {
@@ -61,7 +61,13 @@ internal static class EditionTribunalDigital
     {
         if (!p.Coche) await geste.EcrireAsync("DELETE FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL WHERE DETD_ID_DMNED = @id AND DETD_ID_TDE IS NULL", ct, new SqlParameter("@id", id));
         else if (p.Compte is { } compte)
-            await geste.InsererAsync("v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL", "DETD_ID_DETD", new Dictionary<string, object?> { ["DETD_SIREN"] = compte.Siren, ["DETD_IDENUM_ID"] = compte.Idenum, ["DETD_ID_DMNED"] = id }, ct);
+        {
+            var ligne = new Dictionary<string, object?> { ["DETD_SIREN"] = compte.Siren, ["DETD_IDENUM_ID"] = compte.Idenum, ["DETD_ID_DMNED"] = id };
+            // Une base reprise d'un RIG v2 d'avant la 2026.6.5 n'a pas ces deux colonnes.
+            if (compte.Cnbf is not null && (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL", ct)).IsSupersetOf(["DETD_CNBF", "DETD_IS_TD_CNBF"]))
+                (ligne["DETD_CNBF"], ligne["DETD_IS_TD_CNBF"]) = (compte.Cnbf, compte.ParCnbf);
+            await geste.InsererAsync("v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL", "DETD_ID_DETD", ligne, ct);
+        }
         if (p.Nature is { } nature)
             await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = @n WHERE DMNED_ID_DMNED = @id", ct, new SqlParameter("@n", nature.Length == 0 ? DBNull.Value : nature), new SqlParameter("@id", id));
         if (colonnesEdition.Contains("DMNED_MODE_ENVOI") && (!p.Coche || p.Compte is not null))
@@ -74,12 +80,12 @@ internal static class EditionTribunalDigital
     /// son nom, sinon un document confidentiel partirait chez un autre. Null : ni SIREN ni nom.</summary>
     internal static async Task<DestinataireAnnuaire?> DestinataireAsync(GesteEnCours geste, string code, string valeur, string designation, CancellationToken ct)
     {
-        const string Partie = "SELECT 1 AS Rang, PRT_SIREN AS Siren, PRT_DESIGNATION AS Nom, PRT_DATE_NAISSANCE AS Naissance, PRT_TELEPHONE AS Telephone, PRT_ADRESSE_MAIL AS Courriel FROM v2.PARTIE WHERE PRT_NUMERO_SOURCE = @v AND PRT_QUALIF_PARTIE NOT LIKE 'I%'",
+        const string Partie = "SELECT 1 AS Rang, PRT_SIREN AS Siren, PRT_DESIGNATION AS Nom, PRT_DATE_NAISSANCE AS Naissance, PRT_TELEPHONE AS Telephone, PRT_ADRESSE_MAIL AS Courriel, '' AS Cnbf FROM v2.PARTIE WHERE PRT_NUMERO_SOURCE = @v AND PRT_QUALIF_PARTIE NOT LIKE 'I%'",
             Procedure = """
-                SELECT 2 AS Rang, ISNULL(d.Siren, n.Siren) AS Siren, '' AS Nom, CONVERT(datetime, NULL) AS Naissance, '' AS Telephone, '' AS Courriel
+                SELECT 2 AS Rang, ISNULL(d.Siren, n.Siren) AS Siren, '' AS Nom, CONVERT(datetime, NULL) AS Naissance, '' AS Telephone, '' AS Courriel, '' AS Cnbf
                 FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS LEFT JOIN rcs.NonInscrit AS n ON n.Id = p.PRCLL_ID_NINSC WHERE p.PRCLL_NUMERO_SOURCE = @v
                 """;
-        string Avocat(string cle) => $"SELECT 3 AS Rang, MNDTR_SIREN AS Siren, '' AS Nom, CONVERT(datetime, NULL) AS Naissance, MNDTR_TELEPHONE AS Telephone, MNDTR_ADRESSE_MAIL AS Courriel FROM v2.MANDATAIRE WHERE {cle} = @v";
+        string Avocat(string cle) => $"SELECT 3 AS Rang, MNDTR_SIREN AS Siren, '' AS Nom, CONVERT(datetime, NULL) AS Naissance, MNDTR_TELEPHONE AS Telephone, MNDTR_ADRESSE_MAIL AS Courriel, MNDTR_NUMERO_CNBF AS Cnbf FROM v2.MANDATAIRE WHERE {cle} = @v";
         var deLaPartie = code.StartsWith("PART_", StringComparison.Ordinal);
         if (valeur.Length == 0 || deLaPartie && code.EndsWith('I')) return null;
         var numero = int.TryParse(valeur, NumberStyles.None, CultureInfo.InvariantCulture, out _);
@@ -90,7 +96,7 @@ internal static class EditionTribunalDigital
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@v", valeur), new SqlParameter("@d", designation));
         if (!await r.ReadAsync(ct)) return null;
         string T(int i) => r.IsDBNull(i) ? "" : Convert.ToString(r.GetValue(i), CultureInfo.InvariantCulture)!.Trim();
-        var lu = new DestinataireAnnuaire(T(1), T(1).Length > 0 ? "" : T(2), "", r.IsDBNull(3) ? null : r.GetDateTime(3), T(4), T(5));
+        var lu = new DestinataireAnnuaire(T(1), T(1).Length > 0 ? "" : T(2), "", r.IsDBNull(3) ? null : r.GetDateTime(3), T(4), T(5)) { Cnbf = T(6), Designation = designation };
         return lu.Siren.Length + lu.Nom.Length == 0 ? null : lu;
     }
 

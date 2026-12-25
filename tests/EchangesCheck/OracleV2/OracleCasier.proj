@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DU RETOUR DU CASIER JUDICIAIRE (lot 40 du plan-9ec7f16d) : CasierJudiciaireEdiEntrant, son module et son flux, de RIG v2 2026.6.5, et ListeParametre, compiles TELS QUELS sous
+       .NET Framework 4.8. ProgrammeCasier.cs ne remplace que la plomberie : lecture et ecriture des bases (transactions comprises), Word, Aspose, VidiGED. Construit et joue par CasierDossierNumerique.cs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>OracleCasier</AssemblyName>
+    <RootNamespace>OracleCasier</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\Temp\rig-v2-2026.6.5\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0169;CS0649;CS0414;CS0108</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Web" />
+    <Compile Include="ProgrammeCasier.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiCasierJudiciaire\CasierJudiciaireEdiEntrant.cs;$(SourcesV2)\Edi\DLL\EdiMetier\EdiCasierJudiciaire\CasierJudiciaireXml.cs;$(SourcesV2)\Edi\DLL\EdiMetier\EdiCasierJudiciaire\ModuleCasierJudiciaire.cs" LinkBase="V2" />
+    <Compile Include="$(SourcesV2)\Outils\AmiDLL\AmiSystem\ListeParametre.cs" LinkBase="V2" />
+  </ItemGroup>
+
+</Project>

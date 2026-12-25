@@ -122,7 +122,7 @@ if (args is ["--gagi", ..]) { await BancLrar.GagiAsync(racine, Exiger, args.Elem
 if (args is ["--lrar"]) { await BancLrar.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 // « --inpi » : la seule section INPI (lot 7 du plan-e9308773, Inpi.cs), pour la rejouer sans les autres.
 if (args is ["--judiciaire", "deposer", var ou, var base3]) { await BancJudiciaire.DeposerAsync(ou, base3, Exiger); return Fin(); }
-if (args is ["--judiciaire", ..]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1), int.Parse(args.ElementAtOrDefault(2) ?? "20")); return Fin(); }   // lot 17 du plan-9ec7f16d
+if (args is ["--judiciaire", ..]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1), int.Parse(args.ElementAtOrDefault(2) ?? (args.ElementAtOrDefault(1) == "casier" ? "300" : "20"))); return Fin(); }   // lot 17 du plan-9ec7f16d
 if (args is ["--inpi"]) { await BancInpi.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 
 // « --infogreffe » : les dossiers transmis a Infogreffe et ses retours (lot 16 du plan-9ec7f16d, Infogreffe.cs).
@@ -400,12 +400,13 @@ Exiger(sansDossier is InvalidOperationException e1 && e1.Message.Contains(EnvoiA
 // Le lot 32 du plan-9ec7f16d en ajoute une quatrieme, en lecture seule : la declaration des beneficiaires chez Infogreffe (DeclarationsDibe.cs), fermee par defaut ; DibeAsync exige le meme zero appel.
 // Le lot 29 du plan-9ec7f16d en ajoute une cinquieme, en lecture seule : l'annuaire des comptes du Tribunal digital (AnnuaireIdenum.cs), fermee par defaut ; JudiciaireAnnuaire.cs exige zero appel sans reglage.
 // Le lot 30 du plan-9ec7f16d en ajoute une sixieme, en lecture seule : l'EUID demande a Infogreffe (InfogreffeEuid.cs), fermee par defaut ; EuidAsync (« --infogreffe euid ») exige qu'eteinte elle n'existe pas.
+// Le lot 40 du plan-9ec7f16d en ajoute une septieme, en lecture seule : l'annuaire des avocats par CNBF, chez Infogreffe (AnnuaireCnbf.cs), fermee par defaut ; JudiciaireAnnuaire.cs exige zero appel sans reglage.
 // Tout autre fichier qui en ouvrirait une rougit ici.
 var reseau = new Regex(@"\b(HttpClient|WebRequest|WebClient|SmtpClient|TcpClient|Socket|FtpWebRequest|Process\.Start)\b");
 var fautifs = Directory.GetFiles(Path.Combine(racine, "Serveur", "Socle", "Echanges"), "*.cs")
     .Concat(Directory.GetFiles(dossierTemoin, "*.cs")).Append(sourceV2)
-    .Where(f => Path.GetFileName(f) is not ("InpiConnecteur.cs" or "CoffreMandataires.cs" or "GelAvoirsRecu.cs" or "DeclarationsDibe.cs" or "AnnuaireIdenum.cs" or "InfogreffeEuid.cs") && reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
-Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges hors du connecteur de l'INPI, du coffre-fort des mandataires, du registre des gels, de la declaration et de l'EUID d'Infogreffe et de l'annuaire du Tribunal digital, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
+    .Where(f => Path.GetFileName(f) is not ("InpiConnecteur.cs" or "CoffreMandataires.cs" or "GelAvoirsRecu.cs" or "DeclarationsDibe.cs" or "AnnuaireIdenum.cs" or "AnnuaireCnbf.cs" or "InfogreffeEuid.cs") && reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
+Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges hors du connecteur de l'INPI, du coffre-fort des mandataires, du registre des gels, de la declaration et de l'EUID d'Infogreffe et des deux annuaires du Tribunal digital, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
 
 if (!synthetique) await BancDemat.JouerAsync(racine, Exiger);   // lot 8 du plan-e9308773 : depots dematerialises (Demat.cs)
 
