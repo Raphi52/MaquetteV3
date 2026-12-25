@@ -89,6 +89,18 @@ internal static class EditionsEvenementV2
         /// <summary>CODE_DEPOT_COFFRE : le code de depot d'un envoi « CFEC(code) » (DEMAT_CFEC_PARAMETRAGE.CFECP_CODE, :3372-3385) ; il donne
         /// DMNED_CODE_CFECP a l'edition au coffre (:3446-3448). Null : absent de la liste.</summary>
         public string? CodeDepotCoffre { get; set; }
+        /// <summary>Le coffre-fort est actif sans que la maquette le demande : un destinataire SANS mode d'envoi (« MDJ;LIQ ») qui a un coffre y recoit aussi l'edition, imprimee
+        /// (ENTITE.ICoffreFortIsActif, DestinatairesEditionsLot2.cs:489-496) ; « MDJ,LS » l'exclut. RIG_DEV : 3801_JC_CONV_GAL et 3801_DEMANDAVISMJ (sans mode) au coffre
+        /// a chaque fois (736 sur 736), 3801_CCREAN_CONV_MDJ (« LS ») jamais (416 sur 416). Lot 38 du plan-9ec7f16d.</summary>
+        public bool CoffreOuvert { get; set; }
+
+        /// <summary>Pour un courrier recommande, ce que l'agent garde a ce destinataire : <see cref="SansImprime"/> (la lettre sans l'imprime de La Poste), <see cref="ImprimeSeul"/>, ou les deux (vide).
+        /// RIG v2 les coche separement (lot 38 du plan-9ec7f16d).</summary>
+        public string Volet { get; set; } = "";
+        internal const string SansImprime = "sans imprimé", ImprimeSeul = "imprimé seul";
+
+        /// <summary>« Code barre » au document interne : le seul code barre a coller sur la piece, que l'agent coche meme pour un code qui n'en porte pas (RIG_DEV : CONVARA, VCONFP, NGFRJ, PVAUDPC...).</summary>
+        internal const string CodeBarre = "code barre";
 
         /// <summary>Le document interne (CreateEntiteXMLDestinataireDocumentInterne, DestinatairesEditionsLot2.cs:136-153).</summary>
         public bool EstDocumentInterne => Code.Length == 0 && Valeur.Length == 0 && Libelle.Length == 0 && Adresse.Length == 0;
@@ -99,7 +111,7 @@ internal static class EditionsEvenementV2
         public Destinataire AvecCode(string code) => new()
         {
             ParDefaut = ParDefaut, Code = code, Valeur = Valeur, Libelle = Libelle, Adresse = Adresse, Email = Email, NomCoffre = NomCoffre, Cle = Cle,
-            Pays = Pays, EtrangerParAmitel = EtrangerParAmitel, Reference = Reference, BoiteInterne = BoiteInterne, Libentite = Libentite, ModeleMail = ModeleMail, CodeDepotCoffre = CodeDepotCoffre,
+            Pays = Pays, EtrangerParAmitel = EtrangerParAmitel, Reference = Reference, BoiteInterne = BoiteInterne, Libentite = Libentite, ModeleMail = ModeleMail, CodeDepotCoffre = CodeDepotCoffre, CoffreOuvert = CoffreOuvert,
         };
     }
 
@@ -325,8 +337,9 @@ internal static class EditionsEvenementV2
             FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = @c AND CEPED_TYPE_EP = @t ORDER BY CEPED_ID_CEPED
             """, ct, new SqlParameter("@c", x.Eve.Code), new SqlParameter("@t", typeEp)))
             while (await r.ReadAsync(ct))
-                maquettes.Add((FormeLigne.Texte(r, "CEPED_CODE_EDITION").Trim(), FormeLigne.Texte(r, "CEPED_DESTI_MODE_ENVOI"),
-                               FormeLigne.Texte(r, "CEPED_CONDITION"), FormeLigne.Texte(r, "CEPED_AUTRE_PARAMETRE")));
+                // Le meme reglage saisi deux fois (2ETAT, « Duplicata BODACC » : lignes 660 et 890 de RIG_DEV) ne fait qu'une edition : aucune demande de RIG_DEV n'en a deux (lot 38 du plan-9ec7f16d).
+                if ((FormeLigne.Texte(r, "CEPED_CODE_EDITION").Trim(), FormeLigne.Texte(r, "CEPED_DESTI_MODE_ENVOI"), FormeLigne.Texte(r, "CEPED_CONDITION"), FormeLigne.Texte(r, "CEPED_AUTRE_PARAMETRE")) is var reglage
+                    && !maquettes.Contains(reglage)) maquettes.Add(reglage);
         var cle = new Compteur();
         foreach (var m in maquettes)
         {
@@ -392,6 +405,7 @@ internal static class EditionsEvenementV2
             }
             if (Specifiques(x, type) is not { } specifiques)
                 return new($"Le destinataire « {type} » de l'édition {codeEdition}", $"le destinataire « {ligne.Trim()} » de l'édition {codeEdition}");
+            if (morceaux.Length == 1) foreach (var e in specifiques) e.CoffreOuvert = e.NomCoffre.Length > 0;
             foreach (var envoi in mode.Split('-'))
             {
                 switch (envoi)
@@ -774,6 +788,18 @@ internal static class EditionsEvenementV2
         var liste = new List<Destinataire>(mode) { new() { ParDefaut = "0" } };
         liste.AddRange(parents.Select(e => e.Copie()));
         return liste;
+    }
+
+    /// <summary>La nature du depot au coffre quand ni la maquette ni le reglage n'en donnent (« COURRIER » : OPE_DESTINATAIRE.cs:274 ; RIG_DEV, tous les courriers d'evenement au coffre).</summary>
+    internal const string NatureCoffreParDefaut = "COURRIER";
+
+    /// <summary>L'edition decoupee va-t-elle au coffre de son destinataire : par sa maquette (« CFEC »), ou d'office (<see cref="Destinataire.CoffreOuvert"/>). Pose alors sa nature si elle manque.
+    /// Rien ne part : c'est l'edition, comme le tableau des editions de RIG v2 l'enregistre.</summary>
+    internal static void OuvrirCoffre(Edition e)
+    {
+        if (e.Cible is not { NomCoffre.Length: > 0 } cible || !(e.Coffre || cible.CoffreOuvert)) return;
+        e.Coffre = true;
+        if (e.Colonnes.GetValueOrDefault("DMNED_CODE_CFECP") is not string { Length: > 0 }) e.Colonnes["DMNED_CODE_CFECP"] = NatureCoffreParDefaut;
     }
 
     private static void Ajouter(List<Destinataire> dans, IEnumerable<Destinataire> quoi)
@@ -1727,6 +1753,10 @@ internal static class EditionsEvenementV2
         ligne["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference;                                      // DemandeEdition.cs:3300
         ligne["DMNED_ENVOI_AU_COFFRE"] = e.Coffre;
         ligne["DMNED_ENVOI_PAR_MAIL"] = e.Courriels;
+        // Le sujet et le corps du modele du greffe, comme le tableau des editions les pose (TreeviewDestinataire.ModeleEmail) ; rien ne part ici. Lot 38 du plan-9ec7f16d.
+        if (e.Courriels && e.Colonnes.GetValueOrDefault("DMNED_EMAIL_TYPE") is string { Length: > 0 } typeModele && (await EditionsV2.ColonnesAsync(geste, "v2.EMAIL_MODEL", ct)) is var modeles && modeles.Contains("EMAILMOD_SUJET") && modeles.Contains("EMAILMOD_CORPS"))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) EMAILMOD_SUJET, CONVERT(varchar(max), EMAILMOD_CORPS) AS Corps FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = @t", ct, new SqlParameter("@t", typeModele)))
+                if (await r.ReadAsync(ct)) (ligne["DMNED_EMAIL_SUJET"], ligne["DMNED_EMAIL_CORPS"]) = (Nul(FormeLigne.Texte(r, "EMAILMOD_SUJET")), Nul(FormeLigne.Texte(r, "Corps")));
         ligne["DMNED_LOT"] = e.Lot;
         ligne["DMNED_TYPE_PAPIER"] = L("TYPE_PAPIER") is { Length: > 0 } tp ? tp : "NORMAL";
         ligne["DMNED_TYPE_GENERATION"] = e.TypeGeneration ?? RelancesRsurv.TypeGeneration(L("TYPE_GENERATION"), "");

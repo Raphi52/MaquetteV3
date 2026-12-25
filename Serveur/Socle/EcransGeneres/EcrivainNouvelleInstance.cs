@@ -106,7 +106,7 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
         var etapes = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         foreach (var (cle, valeur) in geste.Demande.Valeurs)
         {
-            if (EtapesInstanceV2.Reconnaitre(cle) is { } etape)
+            if (EtapesInstanceV2.Reconnaitre(cle) is { } etape && !EtapesInstanceV2.TextesProcedure.Contains(etape.Champ))
             {
                 if (!etapes.TryGetValue(etape.Section, out var champsEtape)) etapes[etape.Section] = champsEtape = new(StringComparer.Ordinal);
                 champsEtape[etape.Champ] = valeur.Trim();

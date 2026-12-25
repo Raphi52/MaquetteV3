@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DE L'ANNUAIRE DU TRIBUNAL DIGITAL (lot 29 du plan-9ec7f16d) : WSIdNum et le client « MonIdenum » de RIG v2, compiles TELS QUELS sous .NET Framework 4.8.
+       ProgrammeIdenum.cs ne remplace que le reglage du greffe, le journal et le cache en base. Construit et joue par JudiciaireAnnuaire.cs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>OracleIdenum</AssemblyName>
+    <RootNamespace>OracleIdenum</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0169;CS0649;CS0414</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Web" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Compile Include="ProgrammeIdenum.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigIDNUM\WSIdNum*.cs;$(SourcesV2)\Outils\DLL\RigMetierInterface\RigIDNUM\IIdNum*.cs;$(SourcesV2)\Judiciaire\DLL\InfogreffeWebService\MonIdenum\*.cs;$(SourcesV2)\Outils\DLL\RigTools\TOOLS\RegEx.cs" LinkBase="V2" />
+  </ItemGroup>
+
+</Project>

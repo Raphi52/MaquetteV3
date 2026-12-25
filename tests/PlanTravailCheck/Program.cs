@@ -1683,6 +1683,22 @@ internal static partial class Programme
         Agir("editionModifier", new { ligne = 1, canal = "mel", valeur = "serrano@mandataire.fr;greffe@justice.fr" });
         Exiger(D().EditionsErreurs.Length == 0, "cas 5 : l'adresse remise telle que lue, plus rien a juger");
 
+        // --- F bis. Le Tribunal digital (lot 29 du plan-9ec7f16d) : l'annuaire branche, la case se change ; cochee sans nature, Envoyer est bloque ; la case et la nature partent seules.
+        Exiger(D().EditionsFigees.Single(f => f.Ligne == 1 && f.Canal == "trib") is { CibleSeule: false, Motif: TribunalDigitalEdition.SansAnnuaire }, "annuaire éteint : la case Tribunal digital est figée et dit pourquoi");
+        serveur.Natures = [new("ORDO_JC", "Ordonnance Juge Commissaire")];
+        Agir("editionModifier", new { ligne = 1, canal = "imp", exemplaires = 4 });
+        Agir("editionsValider");
+        Attendre();
+        Exiger(D().EditionsFigees.Single(f => f.Ligne == 1 && f.Canal == "trib").CibleSeule, "annuaire branché : la case est libre, seul le compte du destinataire ne se tape pas");
+        Agir("editionModifier", new { ligne = 1, canal = "trib", modele = "" });
+        Exiger(D().Editions[1].TribunalDigital && D().EditionsErreurs is [{ Ligne: 1, Canal: "trib" }], "cochée sans nature : Envoyer est bloqué");
+        Agir("editionModifier", new { ligne = 1, canal = "trib", modele = "ORDO_JC" });
+        Agir("editionModifier", new { ligne = 1, canal = "trib", coche = false });
+        Agir("editionsValider");
+        Attendre();
+        Exiger(serveur.Envois[^1] is { Changements: [var td] } && td == new ChangementEditionAttente(103, TribunalDigital: false, NatureTribunal: "ORDO_JC"),
+            $"la case et la nature partent au serveur, rien d'autre ({JsonSerializer.Serialize(serveur.Envois[^1])})");
+
         // --- G. Une affaire de la base SANS edition en attente, une non rattachee, une base muette.
         AffairesOuvertes.OuvrirDeLaBase(GreffeFile, "1994B00167", "347841520", "CRYOPLANTES");
         Agir("ouvrirNumero", "1994B00167");
@@ -1730,6 +1746,8 @@ internal static partial class Programme
         /// d'avant ce lot, qui ne la connait pas (404). <see cref="Produites"/> : les editions qu'on lui a demande de produire.</summary>
         public bool Production { get; set; }
         public List<int> Produites { get; } = [];
+        /// <summary>L'annuaire du Tribunal digital branche : les natures que la lecture rend (null : eteint).</summary>
+        public NatureTribunalDigital[]? Natures { get; set; }
 
         public const string MotifNonRattachee = "Aucun dossier RCS de la base du greffe ne porte le numéro de gestion « 2026B09999 » avec le "
                                                 + "SIREN « 111111111 » : l'affaire n'est rattachée à aucune demande d'édition.";
@@ -1865,7 +1883,7 @@ internal static partial class Programme
                                                                                          [@"\\srv-print\IMP1", "IMP-GREFFE-02"],
                                                                                          [new("3801_MANDATAIRE", ["Me SERRANO"]), new("3801_PARQUET", ["Parquet", "Procureur"])],
                                                                                          Proposables, Documents, [new("IMP-COULOIR", MotifDesactivee)],
-                                                                                         [new("Info JC ouverture PC", "Info JC ouverture PC"), new("Jugement", "Jugement")])),
+                                                                                         [new("Info JC ouverture PC", "Info JC ouverture PC"), new("Jugement", "Jugement")], Natures)),
                 "?numero=1994B00167&siren=347841520" => Reponse(new EditionsAttenteLues("1994B00167", true, [], 0, null)),
                 "?numero=2026B09999&siren=111111111" => Reponse(new EditionsAttenteLues("2026B09999", false, [], 0, MotifNonRattachee)),
                 "?numero=2001B00251&siren=222222222" => Reponse(new { motif = "La base du greffe 3801 ne répond pas." }, 503),

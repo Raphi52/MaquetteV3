@@ -27,16 +27,23 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// ceux a etudier (statut -1, « Signalements reçus »), puis les decisions pas encore envoyees (« Décisions à envoyer », etat EnCours), qui se remettent en vigueur. La ligne dit qui est vise, ce que le controle
 /// automatique en a dit (rcs.DivergenceRapport) et ce que le demandeur ecrit ; elle offre les beneficiaires de SON dossier (LigneLue.Choix). Les pieces du signalement se lisent dans le dossier, qu'un clic ouvre.
 ///
+/// CHERCHER (reception du lot 32 du plan-9ec7f16d, 25/12/2026) : les cinq criteres de la V2 (RefreshResultats, l. 66-81), dans la base. Elle liste TOUTES les divergences ouvertes (6 491 dans RIG_DEV) ;
+/// l'ecran, qui n'en montre que les 200 premieres, ne retrouvait pas les autres. « Demandeur » : contient, la V2 le veut exact. Le texte : le dossier, la societe, le demandeur ou le numero du signalement.
+///
 /// GESTE (lot 7 du plan-0b5d53ce, 03/12/2026) : « Visualiser le signalement » de la V2 (Resultat\OPE_DIVERGENCES.cs:49-59, 115-117,
 /// 132) OUVRE la divergence dans PROC_DBEN, qui la traite ; la V3 joue ce traitement sur les lignes cochees -- « Terminer le
 /// signalement », EcrivainDivergencesBen.cs (Id = DIVER_ID_DIVER).
 /// </summary>
-internal sealed class LecteurDivergencesBen : ILecteurEcran
+internal sealed class LecteurDivergencesBen : IRechercheEcran
 {
     public string Procedure => "PROC_DBEN_ALERT";
 
     /// <summary>Les groupes du descripteur, au mot pres.</summary>
     internal const string Actifs = "Dossiers actifs", Radies = "Dossiers radiés", Recus = "Signalements reçus", AEnvoyer = "Décisions à envoyer";
+
+    private const string Dossier = "Numéro de dossier", Demandeur = "Demandeur", Debut = "Date de début", Fin = "Date de fin", SansRadies = "Exclure les dossiers radiés";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [Dossier, Demandeur, Debut, Fin, SansRadies];
 
     private const string Requete = """
         SELECT TOP (@plafond) dv.Id, dv.CreeLe, dv.Demandeur, s.NumeroGestion, s.DateRadiation,
@@ -55,14 +62,33 @@ internal sealed class LecteurDivergencesBen : ILecteurEcran
         CROSS APPLY (SELECT CASE WHEN m.Numero IS NOT NULL AND dv.Statut = -1 THEN 0
                                  WHEN m.Numero IS NOT NULL AND dv.EtatAvancement IN ('Accepte', 'Refuse') AND dv.EtatTraitement = 'AEnvoyer' AND dv.DateTraitement IS NULL THEN 1
                                  WHEN dv.Statut = 0 THEN 2 END AS Rang) AS k
-        WHERE k.Rang IS NOT NULL
+        WHERE k.Rang IS NOT NULL /*recherche*/
         ORDER BY k.Rang, dv.CreeLe, dv.Id
         """;
 
-    public async Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => LireAsync(baseGreffe, "", [], plafond, ct);
+
+    public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var (filtres, valeurs) = (new List<string>(), new List<SqlParameter>());
+        void Ajouter(string filtre, string nom, object valeur) { filtres.Add(filtre); valeurs.Add(new SqlParameter(nom, valeur)); }
+        if (recherche.Critere(Dossier) is { } dossier) Ajouter("s.NumeroGestion = @dossier", "@dossier", CriteresConsultation.Numero(dossier));
+        if (recherche.Critere(Demandeur) is { } demandeur) Ajouter("dv.Demandeur LIKE @demandeur", "@demandeur", FormeLigne.Contient(demandeur));
+        if (CriteresConsultation.Date(recherche.Critere(Debut)) is { } debut) Ajouter("dv.CreeLe >= @debut", "@debut", debut.Date);
+        if (CriteresConsultation.Date(recherche.Critere(Fin)) is { } fin) Ajouter("dv.CreeLe < @finExclue", "@finExclue", fin.Date.AddDays(1));
+        if (CriteresConsultation.OuiNon(recherche.Critere(SansRadies)) == true) filtres.Add("s.DateRadiation IS NULL");
+        if (recherche.Texte is { } texte && !string.IsNullOrWhiteSpace(texte))
+        {
+            Ajouter("(e.Denomination LIKE @texte OR dv.Demandeur LIKE @texte OR m.Numero LIKE @texte OR s.NumeroGestion LIKE @numero)", "@texte", FormeLigne.Contient(texte));
+            valeurs.Add(new SqlParameter("@numero", FormeLigne.Contient(CriteresConsultation.Numero(texte))));
+        }
+        return LireAsync(baseGreffe, string.Concat(filtres.Select(f => " AND " + f)), [.. valeurs], plafond, ct);
+    }
+
+    private static async Task<LignesLues> LireAsync(SqlConnection baseGreffe, string filtres, SqlParameter[] valeurs, int plafond, CancellationToken ct)
     {
         var dossiers = new Dictionary<string, (int Dossier, int? Rattache)>();
-        var lues = await LectureEcran.LireAsync(baseGreffe, Requete, r => Ligne(r, dossiers), ct, new SqlParameter("@plafond", plafond));
+        var lues = await LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*recherche*/", filtres, StringComparison.Ordinal), r => Ligne(r, dossiers), ct, [new SqlParameter("@plafond", plafond), .. valeurs]);
         if (dossiers.Count == 0) return lues;
         var presents = (await DivergencesBeneficiaires.PresentsAsync(baseGreffe, null, [.. dossiers.Values.Select(d => d.Dossier)], ct)).ToLookup(b => b.Dossier);
         return lues with

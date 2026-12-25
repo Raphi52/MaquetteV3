@@ -73,7 +73,8 @@ public static partial class EcranConsultationJud
 
     public static Task<ResultatGeste> AccepterAsync(ClientServeur? serveur, string? greffe, string? id, AcceptationSaisie saisie, bool verifier)
         => EnvoyerAsync(serveur, greffe, id, verifier, [(TraitementEnrolement.Etat, "A"), (TraitementEnrolement.CodeAffaire, saisie.Code), (TraitementEnrolement.Nature, saisie.Nature),
-            (TraitementEnrolement.Client, saisie.Client), (TraitementEnrolement.Mode, saisie.Mode), (TraitementEnrolement.Articles, saisie.Articles), (TraitementEnrolement.Provision, saisie.Provision ? "1" : "")]);
+            (TraitementEnrolement.Client, saisie.Client), (TraitementEnrolement.Mode, saisie.Mode), (TraitementEnrolement.Articles, saisie.Articles), (TraitementEnrolement.Provision, saisie.Provision ? "1" : ""),
+            (TraitementEnrolement.DateActe, saisie.DateActe), (TraitementEnrolement.Deposant, saisie.Deposant)]);
 
     private static async Task<ResultatGeste> EnvoyerAsync(ClientServeur? serveur, string? greffe, string? id, bool verifier, IEnumerable<(string Champ, string? Valeur)> champs)
     {
@@ -87,7 +88,7 @@ public static partial class EcranConsultationJud
     }
 
     /// <summary>Ce que l'agent a change avant d'accepter ; vide : la proposition du serveur.</summary>
-    public sealed record AcceptationSaisie(string? Code, string? Nature, string? Client, string? Mode, string? Articles, bool Provision);
+    public sealed record AcceptationSaisie(string? Code, string? Nature, string? Client, string? Mode, string? Articles, bool Provision, string? DateActe = null, string? Deposant = null);
 
     private static string Jour(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
 

@@ -1,0 +1,22 @@
+# La base cherche parmi TOUTES les divergences ouvertes (LecteurDivergencesBen.ChercherAsync, criteres de PROC_DBEN_ALERT.cs:66-81) ; l'ecran n'en charge que 200.
+# Le numero du dossier, comme l'agent l'ecrit : la premiere seule.
+critere: Numéro de dossier = 2026 B 81301
+lignes:
+DIVERGENCES ALPHA SARL · 2026 B 81301 | Divergence du {J-10} · demandeur GREFFE DE TEST · DIV18A (Bénéficiaire absent), DIV18B (Date de naissance différente) | Dossiers actifs | AFaire | []
+---
+# Le demandeur, et les bornes de dates incluses : la seconde, recue le jour demande.
+critere: Demandeur = inpi
+critere: Date de début = {J-5}
+critere: Date de fin = {J-5}
+lignes:
+DIVERGENCES BETA SAS · 2026 B 81302 | Divergence du {J-5} · demandeur INPI · DIV18B (Date de naissance différente) · radié le {J-30} | Dossiers radiés | AFaire | []
+---
+# Le jumeau : la meme, sans les dossiers radies.
+critere: Demandeur = inpi
+critere: Exclure les dossiers radiés = oui
+lignes:
+---
+# Le texte du champ de recherche : la societe.
+texte: divergences alpha
+lignes:
+DIVERGENCES ALPHA SARL · 2026 B 81301 | Divergence du {J-10} · demandeur GREFFE DE TEST · DIV18A (Bénéficiaire absent), DIV18B (Date de naissance différente) | Dossiers actifs | AFaire | []

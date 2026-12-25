@@ -57,9 +57,10 @@ internal static class EditionsEvenement
     /// <paramref name="idDemande"/> (son numero <paramref name="numeroDemande"/> va dans les parametres de generation) ;
     /// <paramref name="remplacants"/> : les destinataires que le geste substitue a ceux de leur code ; <paramref name="codeBarre"/> :
     /// le code-barre de sa piece numerisee (GenerateCodeBarre).</summary>
-    /// <remarks><paramref name="retenu"/> : les destinataires que l'agent garde, par leur code (PART_AVF, DIR...) ; null : tous, comme le tableau des editions de RIG v2 les propose.</remarks>
+    /// <remarks><paramref name="retenu"/> : les destinataires que l'agent garde, par leur code (PART_AVF, DIR...), ou un a un (<paramref name="choisis"/>, <see cref="Choisir"/>) ; null : tous, comme le tableau des editions de RIG v2 les propose.</remarks>
     internal static async Task<Bilan> CreerAsync(GesteEnCours geste, int idDemande, string? numeroDemande, int idEvenement, CancellationToken ct,
-                                                 IReadOnlyList<Remplacant>? remplacants = null, bool codeBarre = false, Func<string?, bool>? retenu = null)
+                                                 IReadOnlyList<Remplacant>? remplacants = null, bool codeBarre = false, Func<string?, bool>? retenu = null,
+                                                 IReadOnlyList<EditionsEvenementV2.Destinataire>? choisis = null)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
             || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null
@@ -116,30 +117,32 @@ internal static class EditionsEvenement
         };
         var evenement = new EditionsEvenementV2.Evenement(code, source ?? "", date, ordre, AvecPieceNumerisee: false) { Id = idEvenement };
         var calcul = await EditionsEvenementV2.CalculerAsync(geste, instance, evenement, "", ct,
-            new EditionsEvenementV2.Acteurs(Parties: true, remplacants, codeBarre), toutOuRien: false);
+            new EditionsEvenementV2.Acteurs(Parties: true, remplacants, codeBarre || choisis?.Any(c => c.Volet == EditionsEvenementV2.Destinataire.CodeBarre) == true), toutOuRien: false);
         // Le tableau des editions met au document interne une edition sans destinataire coche (le code-barre ; RIG_DEV, en tete).
         foreach (var e in calcul.Editions.Where(e => e.Cible is null && !e.Destinataires.Any(d => d.ParDefaut == "1")))
             if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } di) di.ParDefaut = "1";
             else e.Destinataires.Add(new EditionsEvenementV2.Destinataire { ParDefaut = "1" });
 
+        var (choisies, sansEdition) = Choisir(calcul.Editions, choisis);
         // GenererLesNumeros (DemandeEdition.cs:1494-1530) : « role repertoire » pour une source INSTANCE ; pour l'evenement, le numero de sa PC et de sa prevention entre les
         // deux (RIG_DEV : « 2025F01629 2025RJ0280 2025013051 » sur les MJUDS, EPENATTENTE et ORDOSIGN d'une instance de procedure).
         var numeros = repertoire is null ? role : $"{role} {repertoire}";
         var procedure = avecPcOuPrevention ? await NumeroProcedureAsync(geste, idInstance, ct) : "";
         var numerosEvenement = procedure.Length == 0 ? numeros : string.Join(" ", new[] { role, procedure, repertoire }.Where(n => !string.IsNullOrEmpty(n)));
         var editions = new List<string>();
-        foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions).Where(e => !EditionsEvenementV2.ImprimeInutile(e) && (retenu is null || retenu(e.Cible?.Code))))
+        foreach (var e in EditionsEvenementV2.Decouper(choisies).Where(e => e.Cible?.Code != Ecarte && !EditionsEvenementV2.ImprimeInutile(e) && (retenu is null || retenu(e.Cible?.Code))))
         {
             // Le tableau des editions les enregistre toutes groupables, quel que soit le reglage (GROUPAGE_AUTOMATIQUE="0" sur 780 des 946 reglages ; RIG_DEV, editions
             // d'origine de 2025-2026 : 1 sur les 51 des MJUDS, 76 des EPENATTENTE, 31 des OPE, 29 des MJUD).
             e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
+            EditionsEvenementV2.OuvrirCoffre(e);
             await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande,
                 e.Parametres.GetValueOrDefault("CODE_ENTITE_SOURCE") == "INSTANCE" ? numeros : numerosEvenement, e, ct);
             editions.Add($"« {e.Libelle} » → {(e.Cible!.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : e.Cible.Libelle)}");
         }
         var notification = calcul.Editions.LastOrDefault(e => e.TypeDocument == "NOTIF")?.Destinataires.FirstOrDefault(d => d.ParDefaut == "1");
-        return editions.Count == 0 && calcul.Manques.Count == 0 && notification is null ? Bilan.Vide
-            : new Bilan(editions, [.. calcul.Manques.Select(m => m.Bilan)]) { Notification = notification };
+        return editions.Count == 0 && calcul.Manques.Count == 0 && sansEdition.Count == 0 && notification is null ? Bilan.Vide
+            : new Bilan(editions, [.. calcul.Manques.Select(m => m.Bilan), .. sansEdition]) { Notification = notification };
     }
 
     /// <summary>
@@ -162,7 +165,7 @@ internal static class EditionsEvenement
     /// la demande est refusee : rien n'est ecrit, le bilan est vide et l'appelant rend le refus.
     /// </summary>
     internal static async Task<Bilan> CreerPcAsync(GesteEnCours geste, Func<Task<(int Id, string? Numero)?>> demande, int porteur, bool prevention,
-        DepotsPcV2.ContextePc contexte, int idEvenement, CancellationToken ct)
+        DepotsPcV2.ContextePc contexte, int idEvenement, CancellationToken ct, IReadOnlyList<EditionsEvenementV2.Destinataire>? choisis = null)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
             || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null)
@@ -194,20 +197,64 @@ internal static class EditionsEvenement
         foreach (var e in calcul.Editions.Where(e => e.Cible is null && !e.Destinataires.Any(d => d.ParDefaut == "1")))
             if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } di) di.ParDefaut = "1";
             else e.Destinataires.Add(new EditionsEvenementV2.Destinataire { ParDefaut = "1" });
+        var (choisies, sansEdition) = Choisir(calcul.Editions, choisis);
         var editions = new List<string>();
-        var decoupees = EditionsEvenementV2.Decouper(calcul.Editions).Where(e => !EditionsEvenementV2.ImprimeInutile(e)).ToList();
+        var decoupees = EditionsEvenementV2.Decouper(choisies).Where(e => e.Cible?.Code != Ecarte && !EditionsEvenementV2.ImprimeInutile(e)).ToList();
         if (decoupees.Count > 0)
         {
             if (await demande() is not { } d) return Bilan.Vide;
             foreach (var e in decoupees)
             {
                 e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;                                    // comme CreerAsync : le tableau des editions les groupe toutes
+                EditionsEvenementV2.OuvrirCoffre(e);
                 await EditionsEvenementV2.EcrireParDestinataireAsync(geste, d.Id, d.Numero, role, e, ct);
                 editions.Add($"« {e.Libelle} » → {(e.Cible!.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : e.Cible.Libelle)}");
             }
         }
-        return editions.Count == 0 && calcul.Manques.Count == 0 ? Bilan.Vide : new Bilan(editions, [.. calcul.Manques.Select(m => m.Bilan)]);
+        return editions.Count == 0 && calcul.Manques.Count == 0 && sansEdition.Count == 0 ? Bilan.Vide : new Bilan(editions, [.. calcul.Manques.Select(m => m.Bilan), .. sansEdition]);
     }
+
+    /// <summary>
+    /// CE QUE L'AGENT COCHE AU TABLEAU DES EDITIONS (lot 38 du plan-9ec7f16d) : chaque edition ne garde que ses destinataires choisis ; un destinataire choisi que le reglage ne cochait nulle part l'est sur
+    /// le seul courrier que l'evenement adresse a quelqu'un : la demande de provision (PROVPC, reglee au debiteur) part ainsi a son avocat ou au liquidateur, 170 fois
+    /// dans RIG_DEV depuis 2025. A plusieurs editions, laquelle ne se devine pas : le destinataire est nomme dans le message. Null : le reglage tel quel.
+    /// </summary>
+    private static (IReadOnlyList<EditionsEvenementV2.Edition> Editions, List<string> SansEdition) Choisir(IReadOnlyList<EditionsEvenementV2.Edition> calculees, IReadOnlyList<EditionsEvenementV2.Destinataire>? choisis)
+    {
+        if (choisis is null) return (calculees, []);
+        // La lettre et son imprime de La Poste partagent la meme liste : chacun la sienne.
+        var editions = calculees.Select(e => e.Copie()).ToList();
+        static bool Meme(EditionsEvenementV2.Destinataire a, EditionsEvenementV2.Destinataire b) => a.EstDocumentInterne ? b.EstDocumentInterne : a.Code == b.Code && a.Valeur == b.Valeur;
+        bool Coche(EditionsEvenementV2.Destinataire c) => editions.Any(e => e.Cible is { } cible ? Meme(cible, c) : e.Destinataires.Any(d => d.ParDefaut == "1" && Meme(d, c)));
+        var ajoutes = choisis.Where(c => !Coche(c)).ToList();
+        var adressees = editions.Select(e => e.Cible is { EstDocumentInterne: false } || e.Destinataires.Any(d => d.ParDefaut == "1" && !d.EstDocumentInterne)).ToList();
+        foreach (var e in editions)
+        {
+            var ecarte = EditionsEvenementV2.ImprimePoste(e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "")) ? EditionsEvenementV2.Destinataire.SansImprime : EditionsEvenementV2.Destinataire.ImprimeSeul;
+            var estCodeBarre = e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "").EndsWith("CODE_BARRE", StringComparison.OrdinalIgnoreCase);
+            bool Garde(EditionsEvenementV2.Destinataire d) => choisis.Any(c => Meme(d, c) && c.Volet != ecarte && (estCodeBarre || c.Volet != EditionsEvenementV2.Destinataire.CodeBarre));
+            foreach (var d in e.Destinataires.Where(d => d.ParDefaut == "1" && !Garde(d))) d.ParDefaut = "0";
+            if (e.Cible is { } cible && !Garde(cible)) e.Cible = new() { ParDefaut = "0", Code = Ecarte };
+        }
+        if (ajoutes.Count == 0) return (editions, []);
+        // Ou l'ajouter : le seul courrier que le reglage adresse a quelqu'un (la convocation, pas le placet au document interne), a defaut la seule edition ordinaire.
+        static string Maquette(EditionsEvenementV2.Edition e) => e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "");
+        static bool Annexe(EditionsEvenementV2.Edition e) => EditionsEvenementV2.ImprimePoste(Maquette(e)) || Maquette(e).EndsWith("CODE_BARRE", StringComparison.OrdinalIgnoreCase);
+        var ordinaires = editions.Where((e, k) => adressees[k] && !Annexe(e)).ToList();
+        if (ordinaires.DistinctBy(Maquette).Count() != 1) ordinaires = ordinaires.Where(e => e.Cible is null && !e.Coffre && !e.Courriels && e.Parametres.GetValueOrDefault("MODE_ENVOI", "") is "" or "LS").ToList();
+        if (ordinaires.Count == 0) ordinaires = editions.Where((e, k) => !adressees[k] && !Annexe(e) && e.Cible is null && !e.Coffre && !e.Courriels).ToList();
+        if (ordinaires.DistinctBy(Maquette).Count() != 1 && ajoutes.Count > 0) return (editions, [.. ajoutes.Select(a => $"le destinataire « {(a.EstDocumentInterne ? "DI" : a.Code)} », qu'aucune édition de l'événement ne propose")]);
+        var courrier = ordinaires.Find(e => !e.Coffre && !e.Courriels) ?? ordinaires[0];
+        var imprime = courrier.Parametres.GetValueOrDefault("MODE_ENVOI", "") is "LRAR" or "LR" ? editions.Find(e => EditionsEvenementV2.ImprimePoste(Maquette(e))) : null;
+        foreach (var a in ajoutes)
+            foreach (var e in new[] { a.Volet == EditionsEvenementV2.Destinataire.ImprimeSeul ? null : courrier, a.Volet == EditionsEvenementV2.Destinataire.SansImprime ? null : imprime }.OfType<EditionsEvenementV2.Edition>())
+                if (e.Destinataires.FirstOrDefault(d => Meme(d, a)) is { } present) (present.ParDefaut, present.CoffreOuvert) = ("1", a.NomCoffre.Length > 0 && e.Parametres.GetValueOrDefault("MODE_ENVOI", "") is not ("LRAR" or "LR"));
+                else { var copie = a.Copie(); (copie.ParDefaut, copie.CoffreOuvert) = ("1", a.NomCoffre.Length > 0 && e.Parametres.GetValueOrDefault("MODE_ENVOI", "") is not ("LRAR" or "LR")); e.Destinataires.Insert(0, copie); }
+        return (editions, []);
+    }
+
+    /// <summary>Le code d'une edition deja adressee que l'agent a retiree : jamais ecrite.</summary>
+    private const string Ecarte = "\u0000";
 
     /// <summary>Le message du geste : « N éditions en file : … » et ce que la V3 n'a pas repris ; vide sans maquette.</summary>
     internal static string Message(IReadOnlyCollection<Bilan> bilans)
@@ -223,7 +270,20 @@ internal static class EditionsEvenement
     }
 
     /// <summary>Le numero de la procedure collective puis de la prevention de l'instance, « » sans elles (ou dans une base de banc qui n'a pas leurs numeros).</summary>
-    private static async Task<string> NumeroProcedureAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+    /// <summary>Les numeros d'une edition nee d'un evenement de l'instance : « role procedure repertoire » (voir CreerAsync).</summary>
+    internal static async Task<string> NumerosAsync(GesteEnCours geste, int idInstance, string role, CancellationToken ct)
+    {
+        var repertoire = (await RoleEtRepertoireAsync(geste, idInstance, role, ct))[role.Length..].Trim();
+        return string.Join(" ", new[] { role, await NumeroProcedureAsync(geste, idInstance, ct), repertoire }.Where(n => n.Length > 0));
+    }
+
+    /// <summary>« role repertoire » : les numeros d'une edition de l'instance elle-meme (sa facture, une de ses pieces).</summary>
+    internal static async Task<string> RoleEtRepertoireAsync(GesteEnCours geste, int idInstance, string role, CancellationToken ct)
+        => (await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_NUM_REP_GENERAL")
+           && await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUM_REP_GENERAL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) is string { Length: > 0 } repertoire
+            ? $"{role} {repertoire.Trim()}" : role;
+
+    internal static async Task<string> NumeroProcedureAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         var numeros = new List<string>();
         foreach (var (lien, table, cle, numero) in new[] { ("INSTN_ID_PRCLL", "v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_NUM_PC"), ("INSTN_ID_PREVE", "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV") })

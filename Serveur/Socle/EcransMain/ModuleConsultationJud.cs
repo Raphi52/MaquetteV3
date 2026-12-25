@@ -12,11 +12,12 @@ internal sealed class ModuleConsultationJud : IModuleServeur
     public void Brancher(IEndpointRouteBuilder routes)
     {
         var commune = routes.ServiceProvider.GetRequiredService<BaseRig>();
+        var journal = routes.ServiceProvider.GetRequiredService<ILogger<ModuleConsultationJud>>();
         GesteFaitMain.PublierPourGreffe(routes, RoutesConsultationJud.Traiter, EcritureConsultationJud.Ecran, nameof(EcritureConsultationJud), EcritureConsultationJud.Gestes,
             (geste, greffe, ct) => EcritureConsultationJud.JouerAsync(geste, async (id, jeton) =>
             {
                 await using var cn = await commune.OuvrirAsync(jeton);
-                return await AvocatsAcceptation.AssignationRecueAsync(cn, greffe, id, jeton);
-            }, ct));
+                return await AvocatsAcceptation.PiecesRecuesAsync(cn, greffe, id, jeton);
+            }, journal, ct));
     }
 }
