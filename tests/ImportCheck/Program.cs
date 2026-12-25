@@ -55,6 +55,8 @@ using RigV3.Serveur.Socle.EcransGeneres;
 //   R. --refaire alors que des lignes creees en dev visent des lignes importees (un pays, une personne) : elles sont gardees et reecrites sur place.
 //   S. Une table fondue dans une autre (TableFondue, lot 26) : ses colonnes et ses lignes comptent comme les siennes. Contre-epreuves : une ligne qui ne rejoint
 //      personne, une colonne laissee de cote. Un lien pose apres coup : une table importee hier vise une table qui arrive aujourd'hui ; ce qu'un agent a pose reste.
+//   T. Une societe deja connue comme dirigeante, dont la fiche arrive ensuite (rcs.Personne, lot 28) : sa personne devient celle de la fiche ; sous un autre nom, elle rend le SIREN.
+//      Contre-epreuve : la source ne le dit pas (ApporteDesSocietes), le SIREN est refuse deux fois, l'import aussi.
 //   P. CONTRE-EPREUVE des textes longs : 5 000 caracteres coupes a 4 000, la largeur ou le controle cesse de borner les textes (ControleValeurs.Texte).
 // Il lui faut le SQL Server de developpement : docker compose up -d (racine du depot).
 // ============================================================
@@ -989,6 +991,58 @@ var apresCoup = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion,
 var guidees = await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(v.IdV2, ':', g.Nom), ',') WITHIN GROUP (ORDER BY v.IdV2) FROM fon.Visite AS v LEFT JOIN fon.Guide AS g ON g.Id = v.IdGuide;");
 Exiger(apresCoup.Etat == "Fini" && guidees == "1:Anne,2:Zoe,3:",
        $"S. les guides arrives apres les visites : la visite 1 retrouve le sien, la visite 2 garde celui que l'agent lui a donne ({apresCoup.Etat}, {apresCoup.Motif} : {guidees})");
+
+// ------------------------------------------------------------------------------------------------ T. Une societe dirigeante, puis sa fiche
+await Executer(v2.Connexion, """
+    CREATE TABLE dbo.FICHEE (FE_ID int NOT NULL PRIMARY KEY, FE_SIREN varchar(9) NULL, FE_NOM varchar(40) NOT NULL);
+    CREATE TABLE dbo.DIRIGE (DE_ID int NOT NULL PRIMARY KEY, DE_SIREN varchar(9) NULL, DE_NOM varchar(40) NOT NULL);
+    INSERT INTO dbo.FICHEE VALUES (1, '552100554', 'Alpha');
+    INSERT INTO dbo.DIRIGE VALUES (10, '732829320', 'Beta'), (11, '542065479', 'Gamma'), (12, '552100554', 'Alpha');
+    """);
+const string dirigeeConnue = "SELECT DE_ID AS IdReunie, FE_ID AS IdGardee FROM dbo.DIRIGE JOIN dbo.FICHEE ON FE_SIREN = DE_SIREN AND FE_NOM = DE_NOM";
+var societe = new ColonneReprise("", "Nature", Conversion.Constante("Morale"));
+TableImport Lue(string cible, OrigineV2 o, string ou) => new(cible, $"SELECT {o.ExpressionCle} AS IdV2, {Lues(o)} FROM {o.De} WHERE {ou}", $"SELECT COUNT(*) FROM {o.De} WHERE {ou}") { Origine = o, TableV2 = o.Table };
+TableImport Fiches(bool dite = true) => Lue("rcs.Personne", new OrigineV2("FICHEE", "FE_ID", [societe, new("FE_SIREN", "Siren")]) { ColonnesEcartees = [new("FE_NOM", "dans rcs.Identite", ColonneEcartee.Toutes)] }, "1 = 1")
+    with { ApporteDesSocietes = dite };
+var dirigees = Lue("rcs.Personne", new OrigineV2("DIRIGE", "DE_ID",
+    [
+        societe, new("", "EstEntreprise", new Conversion("connue par sa seule fonction", "CAST(0 AS bit)")),
+        new("DE_SIREN", "Siren", new Conversion("le SIREN, si aucune fiche ne le porte", "CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.FICHEE WHERE FE_SIREN = DE_SIREN) THEN {0} END") { Vides = "EXISTS (SELECT 1 FROM dbo.FICHEE WHERE FE_SIREN = DE_SIREN)" }),
+    ]) { Reunions = [new(dirigeeConnue, "le SIREN et le nom d'une fiche") { TableV2Gardee = "FICHEE" }], ColonnesEcartees = [new("DE_NOM", "dans rcs.Identite", ColonneEcartee.Toutes)] },
+    "NOT EXISTS (SELECT 1 FROM dbo.FICHEE WHERE FE_SIREN = DE_SIREN AND FE_NOM = DE_NOM)") with { ApporteDesSocietes = true };
+var nomsFiches = Lue("rcs.Identite", new OrigineV2("FICHEE", "FE_ID", [new("FE_ID", "IdPersonne"), new("FE_NOM", "Denomination")]) { EstComplement = true }, "1 = 1")
+    with { Liens = [new LienImport("IdPersonne", "SELECT FE_ID, FE_ID FROM dbo.FICHEE") { TableV2Visee = "FICHEE" }] };
+var nomsDirigees = Lue("rcs.Identite", new OrigineV2("DIRIGE", "DE_ID",
+    [
+        new("DE_ID", "IdPersonne"), new("DE_NOM", "Denomination"),
+        new("", "EstCourante", new Conversion("le nom de sa personne, sauf si une fiche le donne", "CAST(CASE WHEN reu.IdReunie IS NULL THEN 1 ELSE 0 END AS bit)")),
+    ]) { EstComplement = true, Jointure = $"LEFT JOIN ({dirigeeConnue}) AS reu ON reu.IdReunie = DE_ID" }, "1 = 1")
+    with { Liens = [new LienImport("IdPersonne", "SELECT DE_ID, DE_ID FROM dbo.DIRIGE") { TableV2Visee = "DIRIGE" }] };
+Domaine Societes(bool dite = true) => new("rcs", Fiches(dite), dirigees, nomsFiches, nomsDirigees);
+// La personne, son SIREN, si elle est a la recherche des entreprises ; et sous chaque nom : la personne qui le porte, s'il est courant.
+const string EtatSocietes = """
+    SELECT CONCAT((SELECT STRING_AGG(CONCAT(TableV2, IdV2, ':', ISNULL(Siren, '-'), ':', EstEntreprise), ', ') WITHIN GROUP (ORDER BY TableV2 DESC, IdV2) FROM rcs.Personne WHERE TableV2 IN (N'FICHEE', N'DIRIGE')), ' / ',
+                  (SELECT STRING_AGG(CONCAT(i.TableV2, i.IdV2, '=', p.TableV2, p.IdV2, ':', i.EstCourante), ', ') WITHIN GROUP (ORDER BY i.TableV2 DESC, i.IdV2) FROM rcs.Identite AS i JOIN rcs.Personne AS p ON p.Id = i.IdPersonne WHERE i.TableV2 IN (N'FICHEE', N'DIRIGE')), ' / ',
+                  (SELECT STRING_AGG(CONCAT(TableV2, IdV2, ' ', Sort), ', ') WITHIN GROUP (ORDER BY TableV2 DESC, IdV2) FROM imp.Correspondance WHERE TableV3 = N'rcs.Personne' AND TableV2 IN (N'FICHEE', N'DIRIGE')))
+    """;
+(code, sortie) = await Essai([Societes()]);
+var beta = await Valeur(v3.Connexion, "SELECT Id FROM rcs.Personne WHERE TableV2 = N'DIRIGE' AND IdV2 = 10;");
+var avantFiches = await Texte(v3.Connexion, EtatSocietes);
+Exiger(code == 0 && avantFiches == "FICHEE1:552100554:1, DIRIGE10:732829320:0, DIRIGE11:542065479:0 / FICHEE1=FICHEE1:1, DIRIGE10=DIRIGE10:1, DIRIGE11=DIRIGE11:1, DIRIGE12=FICHEE1:0 / FICHEE1 Reprise, DIRIGE10 Reprise, DIRIGE11 Reprise, DIRIGE12 Reunie",
+       $"T. premier import : code {code} ; {avantFiches}");
+if (code != 0) Console.WriteLine(sortie);
+await Executer(v2.Connexion, "INSERT INTO dbo.FICHEE VALUES (2, '732829320', 'Beta'), (3, '542065479', 'Delta');");
+var sansReprise = await Nouveaux(Societes(dite: false));
+Exiger(sansReprise.Etat == "Ecart" && await Texte(v3.Connexion, EtatSocietes) == avantFiches, $"T. contre-epreuve « la source ne dit pas qu'elle apporte des societes » : ROUGE ({sansReprise.Etat}), rien ne change");
+rouges.Add("SIREN porte par une personne en place");
+var fichesArrivees = await Nouveaux(Societes());
+var apresFiches = await Texte(v3.Connexion, EtatSocietes);
+Exiger(fichesArrivees.Etat == "Fini" && apresFiches == "FICHEE1:552100554:1, FICHEE2:732829320:1, FICHEE3:542065479:1, DIRIGE11:-:0 / FICHEE1=FICHEE1:1, FICHEE2=FICHEE2:1, FICHEE3=FICHEE3:1, DIRIGE10=FICHEE2:0, DIRIGE11=DIRIGE11:1, DIRIGE12=FICHEE1:0 / "
+           + "FICHEE1 Reprise, FICHEE2 Reprise, FICHEE3 Reprise, DIRIGE10 Reunie, DIRIGE11 Reprise, DIRIGE12 Reunie"
+       && Equals(beta, await Valeur(v3.Connexion, "SELECT Id FROM rcs.Personne WHERE TableV2 = N'FICHEE' AND IdV2 = 2;")),
+       $"T. la dirigeante Beta garde son numero et devient la societe de sa fiche ; Gamma, d'un autre nom que la fiche, rend le SIREN ({fichesArrivees.Etat}, {fichesArrivees.Motif}) : {apresFiches}");
+var rienDeNeuf = await Nouveaux(Societes());
+Exiger(rienDeNeuf.Etat == "Fini" && await Texte(v3.Connexion, EtatSocietes) == apresFiches, $"T. le passage suivant ne change rien ({rienDeNeuf.Etat})");
 
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,

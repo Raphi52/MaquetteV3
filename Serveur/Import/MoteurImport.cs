@@ -544,6 +544,7 @@ public static class MoteurImport
                 // Une ligne ecartee hier peut entrer aujourd'hui (une fiche ajoutee vise son adresse) : ses lignes ecartees se reinscrivent toutes, a la fin.
                 if (c.ACompleter.Contains(r)) await Correspondances.OublierAsync(cn, tx, r, ct, ecarteesSeules: true);
                 var t = c.Catalogue[r.Table.Cible];
+                if (r.Table.ApporteDesSocietes && c.ACompleter.Contains(r) && await SocietesArrivees.ReprendreAsync(c.Lecture, cn, tx, r, c.Toutes, t, ct) is { } reprises) c.Journal.Dire("societes", reprises);
                 var (table, rejets, differes) = await EcrireTableAsync(c, g, cn, tx, r, liens, ct);
                 enAttente.AddRange(differes);
                 if (t.Identite is not null) await RecalerAsync(c, cn, tx, r, t, ct);

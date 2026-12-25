@@ -263,7 +263,7 @@ public sealed class ReglesEtablissements : IReglesImport
         [
             De("Nature", "societe si RIG v2 le dit (civilite PM), ou si elle n'a qu'une denomination", $"CASE WHEN {EstMorale} THEN N'Morale' ELSE N'Physique' END"), new("", "EstEntreprise", SansFiche),
             De("Siren", "le SIREN valide, a la premiere ligne qui le porte", $"CASE WHEN pre.Id IS NOT NULL THEN {SirenEntourage} END"),
-        ]) { EstComplement = true, Jointure = $"{JointureEntourage} LEFT JOIN ({Premieres}) AS pre ON pre.Id = {CleEntourage}", Ecartees = [SansDossier], Reunions = DejaConnues });
+        ]) { EstComplement = true, Jointure = $"{JointureEntourage} LEFT JOIN ({Premieres}) AS pre ON pre.Id = {CleEntourage}", Ecartees = [SansDossier], Reunions = DejaConnues }) with { ApporteDesSocietes = true };
 
     private static TableImport IdentitesEntourage => ReglesPersonnes.Regle("rcs.Identite", Entourage, new OrigineV2(Entourage, CleEntourage,
         [

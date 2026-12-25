@@ -86,7 +86,7 @@ public sealed class ReglesDirigeants : IReglesImport
         [
             De("Nature", "CASE WHEN dpm.DRGPM_ID_DRGPM IS NULL THEN N'Physique' ELSE N'Morale' END", "societe si elle a une ligne DIRIGEANT_PM"),
             new("", "EstEntreprise", SansFiche), De("Siren", "CASE WHEN pre.Id IS NOT NULL THEN dpm.DRGPM_NUM_SIREN END", "le SIREN valide, a la premiere ligne qui le porte"),
-        ]) { EstComplement = true, Jointure = $"{SaLigne} LEFT JOIN ({Premieres}) AS pre ON pre.Id = DRGNT_ID_DRGNT", Reunions = [MemeEntreprise, MemeSociete] });
+        ]) { EstComplement = true, Jointure = $"{SaLigne} LEFT JOIN ({Premieres}) AS pre ON pre.Id = DRGNT_ID_DRGNT", Reunions = [MemeEntreprise, MemeSociete] }) with { ApporteDesSocietes = true };
 
     private static TableImport IdentitesDirigeantes => ReglesPersonnes.Regle("rcs.Identite", Dirigeant, new OrigineV2(Dirigeant, CleDirigeant,
         [
