@@ -459,8 +459,6 @@ static class Refonte
         ["rcs.Dossier.FinalGestion"] = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)",
         ["rcs.Dossier.NumeroArchivage"] = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)",
         ["rcs.Insaisissabilite.LieuPublication"] = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)",
-        ["rcs.ActeDepose.TailleDocument"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
-        ["rcs.ActeDepose.AvecPageGarde"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
         ["rcs.TypeEvenementRegistre.CodeInpi"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
         ["rcs.TypeEvenementRegistre.EstNotifieAuPrincipal"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
         ["rcs.TypeEvenementRegistre.EstNotifieAuSecondaire"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
@@ -496,7 +494,6 @@ static class Refonte
             "TypeDeclaration CodeRetour DateActe CodeGreffe CodeFormeJuridique FormeJuridique AdresseSiege CodePostalSiege CommuneSiege PaysSiege CommuneInseeSiege NombreBeneficiaires Civilite Patronyme " +
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
-        ("rcs.MotifDivergence", "le code du motif dans la réponse au portail, que RIG v2 envoie encore", "EstAccepte"),
     ];
 
     static Refonte()
