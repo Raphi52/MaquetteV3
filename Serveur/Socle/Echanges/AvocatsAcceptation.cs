@@ -200,7 +200,7 @@ internal static class AvocatsAcceptation
 
     /// <summary>Ecrit l'evenement et ses editions, la provision demandee, la facture et son edition, puis classe l'assignation. Rend ce que l'agent lit et les lignes du journal.</summary>
     internal static async Task<(string Message, IReadOnlyList<TraceGeste> Traces)> EcrireAsync(GesteEnCours geste, Prevu p, CreationV2.InstanceCreee instance, CreationV2.DemandeCreee demande,
-        DateTime saisine, DateTime recueLe, IReadOnlyList<Assignation> pieces, CancellationToken ct)
+        DateTime saisine, DateTime recueLe, IReadOnlyList<Assignation> pieces, ILogger journal, CancellationToken ct)
     {
         var (dits, traces) = (new List<string>(), new List<TraceGeste>());
         var bilans = new List<EditionsEvenement.Bilan>();
@@ -243,7 +243,8 @@ internal static class AvocatsAcceptation
             var aClasser = Reunir(pieces);
             foreach (var piece in aClasser)
             {
-                var id = await ClasserAsync(geste, p, instance.Id, idPorteur!.Value, libelle, recueLe, piece, ct);
+                var (id, lisible) = await ClasserAsync(geste, p, instance.Id, idPorteur!.Value, libelle, recueLe, piece, journal, ct);
+                if (!lisible) dits.Add($"« {piece.Nom} » ne se lit pas comme un PDF : classé tel que reçu, à vérifier");
                 traces.Add(new TraceGeste(GedGreffe.Famille, $"l'assignation {libelle}", id.ToString(CultureInfo.InvariantCulture), "a cree", null, new { Affaire = instance.NumRole, Fichier = piece.Nom, piece.Contenu.Length, Pieces = pieces.Count }));
             }
             dits.Add(pieces.Count == 1 ? "assignation classée au dossier numérique"
@@ -255,12 +256,12 @@ internal static class AvocatsAcceptation
     }
 
     /// <summary>GedJud et DocumentOcerise : l'archive, l'index de la GED judiciaire lie a l'evenement, l'historique.</summary>
-    private static async Task<int> ClasserAsync(GesteEnCours geste, Prevu p, int idInstance, int idEvenement, string libelle, DateTime recueLe, Assignation a, CancellationToken ct)
+    private static async Task<(int Id, bool Lisible)> ClasserAsync(GesteEnCours geste, Prevu p, int idInstance, int idEvenement, string libelle, DateTime recueLe, Assignation a, ILogger journal, CancellationToken ct)
     {
         var guid = Guid.NewGuid();
         var numero = guid.ToString("D").ToUpperInvariant();
         var extension = Path.GetExtension(a.Nom).TrimStart('.').ToLowerInvariant() is { Length: > 0 } x ? x : "pdf";
-        var (pages, debut, fin) = Mesurer(a.Contenu, extension);
+        var (pages, debut, fin) = Mesurer(a.Contenu, extension, journal);
         await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
         {
             ["GDRG_NUM_DOCUMENT"] = numero, ["GDRG_EXTENSION"] = extension, ["GDRG_FICHIER"] = GedGreffe.Archive($"{numero}.{extension}", a.Contenu), ["GDRG_NOM_FICHIER"] = $"{numero}.{extension}",
@@ -275,11 +276,11 @@ internal static class AvocatsAcceptation
             new SqlParameter("@debut", (object?)debut ?? DBNull.Value), new SqlParameter("@fin", (object?)fin ?? DBNull.Value), new SqlParameter("@i", id));
         if (await GedGreffe.RangerAsync(geste, numero, libelle, pages, OriginesGed.Recu, GedGreffe.ReferenceIndex, id, EntitesGed.Instance, idInstance, recueLe, ct) is null)
             throw new InvalidOperationException("L'assignation n'est pas rangée dans la GED du greffe.");
-        return id;
+        return (id, extension != "pdf" || pages is not null);
     }
 
-    /// <summary>Le nombre de pages et la hauteur (<see cref="HauteurPdf"/>) ; un PDF que la bibliotheque ne lit pas est classe quand meme, sans ces mesures.</summary>
-    internal static (int? Pages, int? Debut, int? Fin) Mesurer(byte[] contenu, string extension)
+    /// <summary>Le nombre de pages et la hauteur (<see cref="HauteurPdf"/>) ; un PDF que la bibliotheque ne lit pas est classe quand meme, sans ces mesures : ecrit au journal, et dit a l'agent.</summary>
+    internal static (int? Pages, int? Debut, int? Fin) Mesurer(byte[] contenu, string extension, ILogger journal)
     {
         if (extension != "pdf") return (null, null, null);
         try
@@ -288,6 +289,10 @@ internal static class AvocatsAcceptation
             return (pdf.PageCount, HauteurPdf, HauteurPdf);
         }
         // PDFsharp leve une Exception nue sur un PDF tronque (« StartXRef ») : la piece de l'avocat est classee telle qu'elle est, l'affaire est creee.
-        catch (Exception e) when (e is not OutOfMemoryException) { return (null, null, null); }
+        catch (Exception e) when (e is not OutOfMemoryException) 
+        {
+            journal.LogWarning(e, "Assignation d'un avocat : PDF illisible ({Taille} octets), classé sans son nombre de pages", contenu.Length);
+            return (null, null, null);
+        }
     }
 }

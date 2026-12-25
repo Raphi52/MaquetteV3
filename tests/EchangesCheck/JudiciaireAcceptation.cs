@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
@@ -24,7 +26,7 @@ internal static partial class BancJudiciaire
         async Task<(bool Fait, string Message)> Accepter(object? id)
         {
             await using var tx = (SqlTransaction)await b.Greffe.BeginTransactionAsync();
-            var issue = await AcceptationEnrolement.AccepterAsync(MessagesExtelia.Geste(b.Greffe, tx, DateTime.Now, new DistributeurNumeros()), (int)id!, (_, _) => Task.FromResult<IReadOnlyList<AvocatsAcceptation.Assignation>>([]), default);
+            var issue = await AcceptationEnrolement.AccepterAsync(MessagesExtelia.Geste(b.Greffe, tx, DateTime.Now, new DistributeurNumeros()), (int)id!, (_, _) => Task.FromResult<IReadOnlyList<AvocatsAcceptation.Assignation>>([]), NullLogger.Instance, default);
             if (issue is IssueGeste.Fait fait) { await tx.CommitAsync(); return (true, fait.Message); }
             await tx.RollbackAsync();
             return (false, ((IssueGeste.Refus)issue).Motif);

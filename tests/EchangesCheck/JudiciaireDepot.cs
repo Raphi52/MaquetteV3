@@ -18,11 +18,11 @@ internal static partial class BancJudiciaire
         var (rpva, td, sortie) = (Path.Combine(dossier, "rpva"), Path.Combine(dossier, "td"), Path.Combine(dossier, "sortie"));
         foreach (var d in new[] { rpva, td, sortie }) Directory.CreateDirectory(d);
 
-        // Un enrolement dont l'audience et l'avocat sont dans la base, qu'elle n'a pas encore recu.
+        // Un enrolement dont l'audience et l'avocat sont dans la base, qu'elle n'a pas encore recu ; a plusieurs pieces s'il y en a un.
         var enrolement = "";
         foreach (var e in await Lire(rig, $"""
             SELECT RPJCE_NOM_FICHIER_ORIGINE n, RPJCE_REFERENCE_DEMANDE r, RPJCE_FLUX f, RPJCE_CNBF_DEMANDE c, APPAF_ID_ADNC a FROM DEMAT_RPJC_ENR JOIN APPEL_AFFAIRE ON APPAF_ID_INSTN = RPJCE_ID_INSTN AND APPAF_NUM_ORDRE = 1
-            WHERE RPJCE_DATE_CREATION >= '{Depuis}' AND RPJCE_ETAT_TRAITEMENT_RIG = 'A' AND RPJCE_FLUX IS NOT NULL ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), RPJCE_ID_RPJCE))
+            WHERE RPJCE_DATE_CREATION >= '{Depuis}' AND RPJCE_ETAT_TRAITEMENT_RIG = 'A' AND RPJCE_FLUX IS NOT NULL ORDER BY CASE WHEN CONVERT(varchar(max), RPJCE_FLUX) LIKE '%</pieceJointe>%<pieceJointe>%' THEN 0 ELSE 1 END, HASHBYTES('SHA2_256', CONVERT(varchar(12), RPJCE_ID_RPJCE))
             """))
         {
             if ((int)(await Lire(cible, """

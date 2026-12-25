@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
 using RigV3.Contrats.Socle;
@@ -69,15 +71,25 @@ internal static partial class BancJudiciaire
         return ms.ToArray();
     }
 
+    private sealed class JournalTenu : ILogger
+    {
+        internal int Lignes;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel niveau) => true;
+        public void Log<TState>(LogLevel niveau, EventId id, TState etat, Exception? e, Func<TState, Exception?, string> texte) { if (niveau >= LogLevel.Warning && e is not null) Lignes++; }
+    }
+
     private static async Task SuitesAsync(Banc b, Action<bool, string> exigerBrut, int nombre)
     {
         void Exiger(bool ok, string quoi) => exigerBrut(ok, "Suites de l'acceptation : " + quoi);
         // Jumeau : trois pieces font un document de trois pages, dans l'ordre ; une piece illisible, et elles restent trois.
         AvocatsAcceptation.Assignation Une(string nom, byte[] octets) => new(nom, octets);
         var reunies = AvocatsAcceptation.Reunir([Une("a.pdf", PdfFabrique), Une("b.pdf", PdfFabrique), Une("c.pdf", PdfFabrique)]);
-        Exiger(reunies.Count == 1 && AvocatsAcceptation.Mesurer(reunies[0].Contenu, "pdf").Pages == 3, "trois PDF reçus n'en font qu'un, de trois pages");
+        Exiger(reunies.Count == 1 && AvocatsAcceptation.Mesurer(reunies[0].Contenu, "pdf", NullLogger.Instance).Pages == 3, "trois PDF reçus n'en font qu'un, de trois pages");
         Exiger(AvocatsAcceptation.Reunir([Une("a.pdf", PdfFabrique), Une("b.pdf", "%PDF-1.4 tronque"u8.ToArray())]).Count == 2, "un PDF abîmé parmi deux : les deux pièces sont gardées, séparées");
-        Exiger(AvocatsAcceptation.Mesurer(System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 tronque"), "pdf") == (null, null, null) && AvocatsAcceptation.Mesurer(PdfFabrique, "pdf").Pages == 1, "une assignation dont le PDF est tronqué se classe sans ses mesures, au lieu d'arrêter l'acceptation");
+        var journal = new JournalTenu();
+        Exiger(AvocatsAcceptation.Mesurer(System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 tronque"), "pdf", journal) == (null, null, null) && AvocatsAcceptation.Mesurer(PdfFabrique, "pdf", NullLogger.Instance).Pages == 1, "une assignation dont le PDF est tronqué se classe sans ses mesures, au lieu d'arrêter l'acceptation");
+        Exiger(journal.Lignes == 1, "ce PDF illisible est écrit au journal des erreurs");
         static string V(object? v) => v switch { null or DBNull => "", DateTime d => d.ToString("s", CultureInfo.InvariantCulture), decimal or double or float => Convert.ToDecimal(v, CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture), bool x => x ? "1" : "0", _ => Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim() };
         static string Net(string v) => Regex.Replace(System.Net.WebUtility.HtmlDecode(v), @"\s+", " ").Trim();
         var haut = nombre == 0 ? "" : $"TOP ({nombre})";
@@ -115,7 +127,7 @@ internal static partial class BancJudiciaire
             var geste = new GesteEnCours(b.Greffe, tx, new GesteEcran(TypeGeste.Enregistrer, [], valeurs) { Verifier = verifier }, new Appelant(0, "amiservice", "amiservice", false, false, false), le, new DistributeurNumeros());
             try
             {
-                var issue = await AcceptationEnrolement.AccepterAsync(geste, id, (i, _) => Task.FromResult(Pieces(i)), default);
+                var issue = await AcceptationEnrolement.AccepterAsync(geste, id, (i, _) => Task.FromResult(Pieces(i)), NullLogger.Instance, default);
                 if (issue is IssueGeste.Fait) await tx.CommitAsync(); else await tx.RollbackAsync();
                 return (issue, geste.Calcule.Propositions);
             }
@@ -230,7 +242,7 @@ internal static partial class BancJudiciaire
             {
                 plusieurs++;
                 var classee = await Lire(b.Greffe, "SELECT VGIDX_NB_PAGES p FROM v2.VIDIGED_INDEX JOIN v2.EVENEMENT_PROCEDURE ON EVNPR_ID_EVNPR = VGIDX_ID_EVNPR WHERE EVNPR_ID_INSTN = @n AND EVNPR_NUM_ORDRE = 1", ("@n", n["i"]));
-                if (classee.Count == 1 && V(classee[0]["p"]) == V(Pieces(id).Sum(p => AvocatsAcceptation.Mesurer(p.Contenu, "pdf").Pages))) reunis++;
+                if (classee.Count == 1 && V(classee[0]["p"]) == V(Pieces(id).Sum(p => AvocatsAcceptation.Mesurer(p.Contenu, "pdf", NullLogger.Instance).Pages))) reunis++;
                 else { ecart = true; details.Add($"{id} : {nombres[id]} pièces reçues, {classee.Count} document(s) classé(s)"); }
             }
             if (!ecart) sansEcart++;

@@ -42,15 +42,15 @@ internal static class AcceptationEnrolement
 
     /// <summary>Accepte l'enrolement <paramref name="id"/> ; leve rien : un refus est rendu, la transaction du geste est alors annulee. <paramref name="lirePieces"/> : les pieces
     /// de l'avocat, dans la base commune (vide : la V3 ne les a pas recues).</summary>
-    internal static async Task<IssueGeste> AccepterAsync(GesteEnCours geste, int id, Func<int, CancellationToken, Task<IReadOnlyList<AvocatsAcceptation.Assignation>>> lirePieces, CancellationToken ct)
+    internal static async Task<IssueGeste> AccepterAsync(GesteEnCours geste, int id, Func<int, CancellationToken, Task<IReadOnlyList<AvocatsAcceptation.Assignation>>> lirePieces, ILogger journal, CancellationToken ct)
     {
-        try { return await EcrireAsync(geste, id, lirePieces, ct); }
+        try { return await EcrireAsync(geste, id, lirePieces, journal, ct); }
         catch (AvocatsAcceptation.Impossible e) { return IssueGeste.Refuser(e.Message + " Rien n'est enregistré."); }
         catch (Refus e) { return IssueGeste.Refuser(e.Message + " Rien n'est enregistré."); }
         catch (Exception e) when (e is XmlException or FormatException) { return IssueGeste.Refuser($"Le flux de cet enrôlement ne se lit pas ({e.Message}). Rien n'est enregistré."); }
     }
 
-    private static async Task<IssueGeste> EcrireAsync(GesteEnCours geste, int id, Func<int, CancellationToken, Task<IReadOnlyList<AvocatsAcceptation.Assignation>>> lirePieces, CancellationToken ct)
+    private static async Task<IssueGeste> EcrireAsync(GesteEnCours geste, int id, Func<int, CancellationToken, Task<IReadOnlyList<AvocatsAcceptation.Assignation>>> lirePieces, ILogger journal, CancellationToken ct)
     {
         byte[] flux;
         int idDemande, idAffaire;
@@ -152,7 +152,7 @@ internal static class AcceptationEnrolement
             ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = VerrouDemandeV2.SequenceurInstance, ["DSSDM_VALEUR_SEQUENCEUR"] = instance.Id.ToString(CultureInfo.InvariantCulture),
         }, ct);
         await EcrireLigneRapportAsync(geste, idDemande, await IdV2Async(geste, ct), 1, "V", ct);
-        var (suite, traces) = await AvocatsAcceptation.EcrireAsync(geste, prevu, instance, new DemandeCreee(idDemande, numeroDemande, idAffaire), demandeLe.Date, demandeLe, pieces, ct);
+        var (suite, traces) = await AvocatsAcceptation.EcrireAsync(geste, prevu, instance, new DemandeCreee(idDemande, numeroDemande, idAffaire), demandeLe.Date, demandeLe, pieces, journal, ct);
         return IssueGeste.Ecrit($"Enrôlement accepté : affaire {instance.NumRole}, « {instance.NomCourant} », audience du {audience.Date.ToString("dd/MM/yyyy", Francais)}. {suite}",
             [id.ToString(CultureInfo.InvariantCulture)],
             [new TraceGeste("affaire", $"l'affaire {instance.NumRole} depuis l'enrôlement RPVA {reference}", instance.Id.ToString(CultureInfo.InvariantCulture), "a cree",
