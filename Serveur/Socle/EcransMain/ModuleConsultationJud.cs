@@ -18,6 +18,6 @@ internal sealed class ModuleConsultationJud : IModuleServeur
             {
                 await using var cn = await commune.OuvrirAsync(jeton);
                 return await AvocatsAcceptation.PiecesRecuesAsync(cn, greffe, id, jeton);
-            }, journal, ct));
+            }, journal, ct), EnrolementsSiteWeb.ConfirmerAsync);
     }
 }

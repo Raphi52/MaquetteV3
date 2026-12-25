@@ -464,10 +464,10 @@ internal static partial class EtapesInstanceV2
     }
 
     /// <summary>Une partie repertoriee (REPERTORIE, la liste « Partie répertoriée », OPE_PARTIE.Designer.cs:277) par son abrege, active.</summary>
-    private sealed record RepertorieLu(int Id, string Abrege, string Civilite, string Designation, string Nom, string Siren, string Courriel,
+    internal sealed record RepertorieLu(int Id, string Abrege, string Civilite, string Designation, string Nom, string Siren, string Courriel,
                                        string Telephone, int? IdAdresse, DateTime? Naissance, string Mode, int? Postulant);
 
-    private static async Task<RepertorieLu?> RepertorieAsync(GesteEnCours geste, string abrege, CancellationToken ct)
+    internal static async Task<RepertorieLu?> RepertorieAsync(GesteEnCours geste, string abrege, CancellationToken ct)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.REPERTORIE')", ct) is null or DBNull) return null;
         var col = await RelancesRsurv.ColonnesAsync(geste, "v2.REPERTORIE", ct);

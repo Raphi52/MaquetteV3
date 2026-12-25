@@ -78,7 +78,7 @@ internal static partial class BancJudiciaire
     /// <summary><paramref name="seul"/> : une seule section (« avocats », « tribunal », « annonces », « interdits », « acceptation »).</summary>
     public static async Task JouerAsync(string racine, string sourcesV2, Action<bool, string> exiger, string? seul = null, int nombre = Tirage)
     {
-        if (seul is not (null or "avocats" or "tribunal" or "annonces" or "interdits" or "acceptation" or "suites" or "documents" or "annuaire" or "insee")) { exiger(false, $"section « {seul} » inconnue"); return; }
+        if (seul is not (null or "avocats" or "tribunal" or "annonces" or "interdits" or "acceptation" or "suites" or "documents" or "annuaire" or "insee" or "site")) { exiger(false, $"section « {seul} » inconnue"); return; }
         Console.WriteLine();
         Console.WriteLine("--- Échanges judiciaires (lot 17 du plan-9ec7f16d)");
         await using var rig = new SqlConnection(Serveur + "RIG_DEV");
@@ -104,10 +104,12 @@ internal static partial class BancJudiciaire
         if (seul is null or "documents") await DocumentsAsync(b, exiger);
         if (seul is null or "annuaire") await AnnuaireAsync(b, racine, sourcesV2, exiger);
         if (seul is null or "insee") await InseeAsync(b, exiger);
+        if (seul is "site") await EnrolementsSiteAsync(b, exiger);
         if (seul is "suites") await SuitesAsync(b, exiger, nombre);
         await TransportAsync(b, exiger);
         // Les memes tables que « acceptation », remplies autrement : des bases a elle.
         if (seul is null) await JouerAsync(racine, sourcesV2, exiger, "suites", nombre);
+        if (seul is null) await JouerAsync(racine, sourcesV2, exiger, "site", nombre);
     }
 
     /// <summary>LA PORTE D'ENVOI : le connecteur commun (TransportFichiers.cs, lot 14) confie a un dossier local, doublure du partenaire, chaque fichier que les

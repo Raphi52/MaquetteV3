@@ -17,6 +17,7 @@
     <Compile Include="../Communs/LiensDuJeu.cs" />
     <Compile Include="Demat.cs" />
     <Compile Include="Insee.cs" />
+    <Compile Include="SiteWebEnrolements.cs" />
     <Compile Include="InpiFormalites.cs" />
     <Compile Include="InpiLiasses.cs" />
     <Compile Include="InpiOffice.cs" />
