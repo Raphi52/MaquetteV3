@@ -24,8 +24,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //   3. REPONDRE (MAJFOJudEdiSortant.cs) : chaque saisine traitee (etat « 2 ») donne sa mise a jour, validation ou refus du greffe ; les reponses d'un
 //      greffe partent par zips de cent ;
 //   4. LES RETOURS du portail (_IntegrationMAJFO) : acceptee, transmise, recue par le tribunal digital (etat 4), rejetee (etat 9, son motif).
-// ECART NOMME : EdiFluxTRID (documents du greffe vers le tribunal digital, table TRIBUNAL_DIGITAL_ENVOI) n'est pas repris : le greffe de la copie n'en a
-// envoye aucun. Les courriels d'information ne partent pas, leur contenu utile va au journal technique.
+// Les documents du greffe vers le portail (EdiFluxTRID) sont dans TribunalDigitalDocuments.cs. Les courriels d'information : CourrielsEchanges.cs.
 // ============================================================
 
 /// <summary>Les reglages de l'echange : le code de la plateforme, le partenaire CFT, le dossier des schemas, le nom du greffe, les codes Extelia.</summary>
@@ -64,8 +63,14 @@ public static class SaisinesTribunalDigital
     public static async Task<string?> RecevoirAsync(SqlConnection commune, ReglagesTribunalDigital reglages, string nom, byte[] contenu, string? origine, DateTime maintenant, CancellationToken ct)
     {
         var decode = MessagesExtelia.Decoder(nom);
-        var codeEdi = decode?.Type switch { "CREFO" => CodeRecu, "MAJFO" => CodeReponse, _ => null };
-        if (decode is null || codeEdi is null) return "ce nom n'est pas celui d'un fichier du tribunal digital (types CREFO et MAJFO attendus)";
+        var codeEdi = (decode?.Type, decode?.Plateforme) switch
+        {
+            ("CREFO", _) => CodeRecu, ("MAJFO", _) => CodeReponse, ("CRENV", DocumentsTribunalDigital.Plateforme) => DocumentsTribunalDigital.CodeRetour,
+            ("ARGEN" or "CTGEN", DocumentsTribunalDigital.Plateforme or ReglagesTribunalDigital.Plateforme) => (decode!.Plateforme == ReglagesTribunalDigital.Plateforme ? CodeReponse : DocumentsTribunalDigital.CodeEnvoi)
+                + (decode.Type == "ARGEN" ? SuffixeAccuse : SuffixeCompteRendu), _ => null,
+        };
+        if (decode is null || codeEdi is null) return "ce nom n'est pas celui d'un fichier du tribunal digital (types CREFO, MAJFO, CRENV, ARGEN et CTGEN attendus)";
+        if (codeEdi is not (CodeRecu or CodeReponse)) return await RecevoirXmlAsync(commune, reglages, codeEdi, decode, nom, contenu, origine, maintenant, ct);
         await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
         if (await MessagesExtelia.DejaRecuAsync(commune, tx, codeEdi, contenu, ct) is not null) return null;
         var idFichier = await FluxEntrants.InscrireFichierAsync(commune, tx, codeEdi, nom, "ZIP", contenu, EtatsFichierEntrant.Recu, maintenant, origine, null, null, ct);
@@ -124,9 +129,74 @@ public static class SaisinesTribunalDigital
         return erreur;
     }
 
+    /// <summary>L'accuse de reception et le compte rendu de traitement d'un fichier envoye, et le compte rendu des documents : un XML seul, sans archive.</summary>
+    private static async Task<string?> RecevoirXmlAsync(SqlConnection commune, ReglagesTribunalDigital reglages, string codeEdi, MessagesExtelia.NomDecode decode, string nom, byte[] contenu, string? origine,
+                                                        DateTime maintenant, CancellationToken ct)
+    {
+        await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
+        if (await MessagesExtelia.DejaRecuAsync(commune, tx, codeEdi, contenu, ct) is not null) return null;
+        var idFichier = await FluxEntrants.InscrireFichierAsync(commune, tx, codeEdi, nom, "XML", contenu, EtatsFichierEntrant.Recu, maintenant, origine, null, null, ct);
+        string? erreur = null;
+        await tx.SaveAsync("flux", ct);
+        try
+        {
+            var greffe = MessagesExtelia.Greffe(decode, reglages.Greffes) ?? throw new InvalidDataException("Impossible de récupérer le code greffe dans le nom fichier entrant");
+            var schema = codeEdi == DocumentsTribunalDigital.CodeRetour ? Path.Combine("EdiTRID", "trid_crenv.xsd") : Path.Combine("EdiFluxGenerique", codeEdi.EndsWith(SuffixeAccuse, StringComparison.Ordinal) ? "argen.xsd" : "ctgen.xsd");
+            if (MessagesExtelia.Valider(contenu, Path.Combine(reglages.DossierSchemas, schema)) is { } invalide) throw new InvalidDataException("Erreur lors de la vérification du Xsd, " + invalide);
+            if (codeEdi == DocumentsTribunalDigital.CodeRetour) await DocumentsTribunalDigital.RecevoirRetourAsync(commune, tx, idFichier, greffe, contenu, maintenant, ct);
+            else await FluxEntrants.AjouterFluxAsync(commune, tx, idFichier, codeEdi, greffe, "XML", contenu, null, MessagesExtelia.Valeur(MessagesExtelia.Lire(contenu).DocumentElement, "nomFichierRecu"), maintenant, ct);
+        }
+        catch (Exception e) when (e is InvalidDataException or XmlException)
+        {
+            await tx.RollbackAsync("flux", ct);
+            erreur = e.Message;
+        }
+        await FluxEntrants.FinirFichierAsync(commune, tx, idFichier, erreur is null ? EtatsFichierEntrant.Traite : EtatsFichierEntrant.ErreurTraitement, erreur, maintenant, null, null, ct);
+        await tx.CommitAsync(ct);
+        return erreur;
+    }
+
     // ================================================================================================= 2 et 4. INTEGRER
 
-    private static readonly string[] CodesAIntegrer = [.. Types.Values.Select(t => t.Edi), CodeReponse];
+    /// <summary>« MAJFO_JUD_AR », « FLUX_TRID_CT »... : ce que la plateforme dit d'un fichier envoye.</summary>
+    private const string SuffixeAccuse = "_AR", SuffixeCompteRendu = "_CT";
+
+    private static readonly string[] CodesAIntegrer = [.. Types.Values.Select(t => t.Edi), CodeReponse, DocumentsTribunalDigital.CodeRetour,
+        .. new[] { CodeReponse, DocumentsTribunalDigital.CodeEnvoi }.SelectMany(c => new[] { c + SuffixeAccuse, c + SuffixeCompteRendu })];
+
+    /// <summary>DocapostAREdiEntrant, DocapostCTEdiEntrant : le fichier envoye est accuse, puis traite (TC), rejete en partie (RP) ou en entier (RT) ; un rejet passe
+    /// le fichier en erreur avec ses motifs et se dit au journal.</summary>
+    private static async Task<string> AccuseAsync(SqlConnection commune, GesteEnCours geste, FluxEntrantAIntegrer flux, List<string> aDire, CancellationToken ct)
+    {
+        var doc = MessagesExtelia.Lire(flux.Flux ?? []).DocumentElement;
+        var (nom, accuse) = (MessagesExtelia.Valeur(doc, "nomFichierRecu"), flux.CodeEdi.EndsWith(SuffixeAccuse, StringComparison.Ordinal));
+        (int Id, bool Deja)? fichier = null;
+        await using (var cmd = new SqlCommand("SELECT TOP (1) Id, AccuseRecuLe FROM edi.FichierSortant WHERE Nom = @n AND CodeEdi = @c ORDER BY Id DESC", commune))
+        {
+            cmd.Parameters.AddWithValue("@n", nom);
+            cmd.Parameters.AddWithValue("@c", flux.CodeEdi[..^SuffixeAccuse.Length]);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            if (await r.ReadAsync(ct)) fichier = (r.GetInt32(0), !r.IsDBNull(1));
+        }
+        if (fichier is not { } f) throw new InvalidOperationException($"Impossible de trouver le fichier envoyé correspondant au fichier {nom}");
+        if (accuse && f.Deja) throw new InvalidOperationException($"On a déjà accusé réception du fichier {nom}");
+        var le = MessagesExtelia.Date(doc, "dateHeureFichierRecu") ?? throw new InvalidOperationException($"L'accusé du fichier {nom} n'a pas de date");
+        var traitement = doc?.SelectSingleNode("traitementFichier");
+        var etat = accuse ? null : traitement?.SelectSingleNode("accepte") is not null ? "TC" : traitement?.SelectSingleNode("rejetFormalite") is not null ? "RP" : "RT";
+        var motifs = etat is null or "TC" ? null : string.Join("\r\n", traitement!.SelectNodes(".//*[codeErreur]")!.Cast<XmlNode>().Select(e => $"{MessagesExtelia.Valeur(e, "codeErreur")} - {MessagesExtelia.Valeur(e, "libelleErreur")}"));
+        await using (var cmd = new SqlCommand((accuse ? "UPDATE edi.FichierSortant SET AccuseRecuLe = @le, IdFichierAccuse = (SELECT IdFichier FROM edi.FluxEntrant WHERE Id = @f) WHERE Id = @id"
+            : "UPDATE edi.FichierSortant SET CompteRenduLe = @le, EtatCompteRendu = @e, IdFichierCompteRendu = (SELECT IdFichier FROM edi.FluxEntrant WHERE Id = @f), Erreur = ISNULL(@m, Erreur), Etat = CASE WHEN @m IS NULL THEN Etat ELSE 7 END WHERE Id = @id"), commune))
+        {
+            cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = le });
+            cmd.Parameters.AddWithValue("@f", flux.Id);
+            cmd.Parameters.AddWithValue("@id", f.Id);
+            if (!accuse) { cmd.Parameters.AddWithValue("@e", etat); cmd.Parameters.Add(new SqlParameter("@m", SqlDbType.NVarChar, -1) { Value = (object?)motifs ?? DBNull.Value }); }
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+        if (accuse && flux.CodeEdi.StartsWith(DocumentsTribunalDigital.CodeEnvoi, StringComparison.Ordinal)) await DocumentsTribunalDigital.AccuseAsync(commune, geste, f.Id, le, ct);
+        if (motifs is not null) aDire.Add($"Tribunal digital : le portail a rejeté {(etat == "RP" ? "une partie du" : "le")} fichier {nom} : {motifs}");
+        return "";
+    }
 
     public static async Task<bool> FluxAIntegrerAsync(SqlConnection commune, string greffe, CancellationToken ct)
     {
@@ -137,19 +207,26 @@ public static class SaisinesTribunalDigital
 
     public static async Task<BilanRpva> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, DistributeurNumeros numeros, Func<DateTime> maintenant, CancellationToken ct)
     {
-        var (integres, erreurs, aDire) = (0, 0, new List<string>());
+        var (integres, erreurs, aDire, courriels) = (0, 0, new List<string>(), new List<CourrielEchange>());
         foreach (var code in CodesAIntegrer)
             foreach (var flux in await FluxEntrants.AIntegrerAsync(commune, code, greffe, ct))
             {
                 ct.ThrowIfCancellationRequested();
                 var le = maintenant();
                 (int? ligne, string? erreur, var reference) = (null, null, flux.Reference ?? "");
+                var aEcrire = new List<CourrielEchange>();
                 await using (var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct))
                 {
                     try
                     {
                         var geste = MessagesExtelia.Geste(baseGreffe, tx, le, numeros);
-                        (ligne, var suite) = code == CodeReponse ? await RetourAsync(commune, geste, flux, ct) : await SaisineAsync(geste, flux, aDire, ct);
+                        string suite;
+                        if (code.EndsWith(SuffixeAccuse, StringComparison.Ordinal) || code.EndsWith(SuffixeCompteRendu, StringComparison.Ordinal)) suite = await AccuseAsync(commune, geste, flux, aDire, ct);
+                        else (ligne, suite) = code switch
+                        {
+                            CodeReponse => await RetourAsync(commune, geste, flux, ct), DocumentsTribunalDigital.CodeRetour => await DocumentsTribunalDigital.RetourAsync(commune, geste, flux, ct),
+                            _ => await SaisineAsync(geste, flux, aDire, aEcrire, ct),
+                        };
                         reference += suite;
                         await tx.CommitAsync(ct);
                     }
@@ -160,17 +237,17 @@ public static class SaisinesTribunalDigital
                     }
                 }
                 await FluxEntrants.FinirFluxAsync(commune, flux.Id, erreur is null ? EtatsFluxEntrant.Integre : EtatsFluxEntrant.ErreurIntegration, ligne, reference, erreur, le, ct);
-                if (erreur is null) integres++;
+                if (erreur is null) { integres++; courriels.AddRange(aEcrire); }
                 else { erreurs++; aDire.Add($"{code}, flux entrant {flux.Id} : {erreur}"); }
             }
-        return new BilanRpva(integres, erreurs, aDire);
+        return new BilanRpva(integres, erreurs, aDire) { Courriels = courriels };
     }
 
     private static XmlNode Formalite(byte[]? technique)
         => MessagesExtelia.Lire(technique ?? []).DocumentElement?.SelectSingleNode("formalite") ?? throw new InvalidOperationException("Erreur lors de la désérialisation du xmlt : aucune formalité");
 
     /// <summary>_IntegrationCREFO : la saisine, sa demande, son paiement et son dossier. Une saisine deja integree est refusee (cle type + emetteur + numero).</summary>
-    private static async Task<(int Ligne, string Suite)> SaisineAsync(GesteEnCours geste, FluxEntrantAIntegrer flux, List<string> aDire, CancellationToken ct)
+    private static async Task<(int Ligne, string Suite)> SaisineAsync(GesteEnCours geste, FluxEntrantAIntegrer flux, List<string> aDire, List<CourrielEchange> courriels, CancellationToken ct)
     {
         var dossier = flux.Pieces.FirstOrDefault() ?? throw new InvalidOperationException("Erreur lors de la récupération de la pièce jointe 'Dossier pour la formalité'");
         using var zip = new ZipArchive(new MemoryStream(dossier.Contenu), ZipArchiveMode.Read);
@@ -207,6 +284,8 @@ public static class SaisinesTribunalDigital
             ["DTDCREFO_CODE_EMETTEUR"] = emetteur, ["DTDCREFO_NUM_CREFO"] = numero, ["DTDCREFO_ID_DMND"] = demande.Id, ["DTDCREFO_NUM_AFFAIRE"] = affaire.Length > 0 ? affaire : null,
             ["DTDCREFO_GUID_VIDIGED"] = guid, ["DTDCREFO_ID_INSTN"] = affaire.Length > 0 && !introuvable ? instances[0] : null, ["DTDCREFO_INDICE_TRANSMISSION"] = 0,
         }, ct);
+        if (introuvable) courriels.Add(CourrielsEchanges.SaisineSansAffaire(flux.CodeGreffe, geste.Base.Database, type, demande.Numero, numero, affaire, id, geste.Maintenant));
+        courriels.Add(CourrielsEchanges.Saisine(flux.CodeGreffe, geste.Base.Database, type, demande.Numero, geste.Maintenant));
         if (introuvable)
             aDire.Add($"Tribunal digital, formalité {numero} (demande {demande.Numero}) : le numéro d'affaire {affaire} est introuvable au greffe. Corrigez-le (une transmission de document porte parfois le numéro de la procédure), ou refusez la demande.");
         return (id, (role.Length > 0 && !introuvable ? " / " + role : "") + " / " + demande.Numero);
@@ -450,15 +529,29 @@ public static class SaisinesTribunalDigital
 /// <summary>
 /// LES SAISINES DU TRIBUNAL DIGITAL AU FIL DE LA JOURNEE. ETEINT PAR DEFAUT (« Echanges:TribunalDigital:Greffes » vide). A remplir pour l'allumer, depuis la
 /// base EDI de RIG v2 : Greffes, DossierReception, DossierSchemas (le dossier qui contient EdiFluxGenerique\dmat_*.xsd), Destinataire, IdfCft, et par
-/// greffe « 3801:CodeClient », « 3801:CodeAbonne », « 3801:CodeGreffeExtelia », « 3801:Nom ».
+/// greffe « 3801:CodeClient », « 3801:CodeAbonne », « 3801:CodeGreffeExtelia », « 3801:Nom ». Les documents du greffe vers le portail ne partent que si
+/// DestinataireDocuments est rempli (le code de la plateforme TRID ; schemas EdiTRID\trid_*.xsd).
 /// </summary>
 public sealed class EchangeTribunalDigital(CatalogueGreffes catalogue, BaseRig commune, DistributeurNumeros numeros, JournalErreurs journal, ReglagesSupervision supervision, IConfiguration configuration,
-                                           ILogger<EchangeTribunalDigital> log) : EchangeJudiciaire(catalogue, commune, numeros, journal, supervision, configuration, log)
+                                           ILogger<EchangeTribunalDigital> log, Courriels.ServiceCourriels? courriels = null)
+    : EchangeJudiciaire(catalogue, commune, numeros, journal, supervision, configuration, log, courriels)
 {
     public const string NomTraitement = "echanges-tribunal-digital";
 
     public override string Nom => NomTraitement;
     protected override string Section => "TribunalDigital";
+
+    private string? DestinataireDocuments => Reglage("DestinataireDocuments");
+
+    protected override IReadOnlyDictionary<string, TypeFichierInfogreffe> Accuses
+    {
+        get
+        {
+            var types = new[] { SaisinesTribunalDigital.CodeRecu, SaisinesTribunalDigital.CodeReponse }.ToDictionary(c => c, c => new TypeFichierInfogreffe(c + "_AR", "ARGEN", "JUDI", "ARGENJUDI", Exige("Destinataire")));
+            if (DestinataireDocuments is { } d) types[DocumentsTribunalDigital.CodeRetour] = new TypeFichierInfogreffe("FLUX_TRID_AR", "ARGEN", "TRID", "ARGENTRID", d);
+            return types;
+        }
+    }
 
     private ReglagesTribunalDigital Reglages(string greffe) => new(Exige("Destinataire"), Reglage("IdfCft"), Exige("DossierSchemas"), Exige($"{greffe}:Nom"), CodesGreffes());
 
@@ -466,7 +559,12 @@ public sealed class EchangeTribunalDigital(CatalogueGreffes catalogue, BaseRig c
         => MessagesExtelia.Decoder(nomFichier) is not { } n || (MessagesExtelia.Greffe(n, CodesGreffes()) is not { } g || string.Equals(g, greffe, StringComparison.OrdinalIgnoreCase));
 
     protected override Task<bool> AIntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct) => SaisinesTribunalDigital.FluxAIntegrerAsync(commune, greffe, ct);
-    protected override Task<bool> APreparerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct) => SaisinesTribunalDigital.ReponsesDuesAsync(commune, baseGreffe, greffe, ct);
+    protected override Task<bool> APreparerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct)
+        => ReponsesOuDocumentsAsync(commune, baseGreffe, greffe, ct);
+
+    private async Task<bool> ReponsesOuDocumentsAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct)
+        => await SaisinesTribunalDigital.ReponsesDuesAsync(commune, baseGreffe, greffe, ct)
+           || DestinataireDocuments is not null && await DocumentsTribunalDigital.DusAsync(commune, baseGreffe, greffe, DateTime.Now, ct);
 
     protected override Task<string?> RecevoirAsync(SqlConnection commune, string greffe, string nom, byte[] contenu, string chemin, CancellationToken ct)
         => SaisinesTribunalDigital.RecevoirAsync(commune, Reglages(greffe), nom, contenu, chemin, DateTime.Now, ct);
@@ -475,13 +573,15 @@ public sealed class EchangeTribunalDigital(CatalogueGreffes catalogue, BaseRig c
     {
         var bilan = await SaisinesTribunalDigital.IntegrerAsync(commune, baseGreffe, greffe, Numeros, () => DateTime.Now, ct);
         if (bilan.Integres > 0) Log.LogInformation("Tribunal digital, greffe {Greffe} : {Integres} saisines et retours intégrés", greffe, bilan.Integres);
-        return bilan.ADire;
+        return [.. bilan.ADire, .. await EcrireAuxGreffesAsync(greffe, bilan.Courriels, ct)];
     }
 
     protected override async Task<IReadOnlyList<string>> PreparerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct)
     {
         var fichiers = await SaisinesTribunalDigital.RepondreAsync(commune, Commune.OuvrirAsync, baseGreffe, greffe, Reglages(greffe), DossierSortie, () => DateTime.Now, ct);
-        foreach (var f in fichiers.Where(f => f.Chemin is not null)) Log.LogInformation("Tribunal digital : {Nom} construit ({Reponses} réponses), déposé dans {Chemin}, non envoyé", f.Nom, f.Saisines.Count, f.Chemin);
+        if (DestinataireDocuments is { } destinataire)
+            fichiers = [.. fichiers, .. await DocumentsTribunalDigital.EnvoyerAsync(commune, Commune.OuvrirAsync, baseGreffe, greffe, Reglages(greffe), destinataire, Numeros, DossierSortie, () => DateTime.Now, ct)];
+        foreach (var f in fichiers.Where(f => f.Chemin is not null)) Log.LogInformation("Tribunal digital : {Nom} construit ({Reponses} réponses ou documents), déposé dans {Chemin}, non envoyé", f.Nom, f.Saisines.Count, f.Chemin);
         return [.. fichiers.Where(f => f.Erreur is not null).Select(f => f.Erreur!)];
     }
 }

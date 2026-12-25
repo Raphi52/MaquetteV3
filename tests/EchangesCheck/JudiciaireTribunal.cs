@@ -41,11 +41,11 @@ internal static partial class BancJudiciaire
             + $" WHERE c.DTDCREFO_DATE_CREATION >= '{Depuis}' AND c.DTDCREFO_TYPE_FORMALITE <> 'TD_RENVOI' ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), c.DTDCREFO_ID_DTDCREFO))");
         var (reception, sortie) = (Path.Combine(b.Dossier, "td-recus"), Path.Combine(b.Dossier, "td-sortie"));
         Directory.CreateDirectory(reception);
-        var configuration = Configuration(("Echanges:TribunalDigital:Greffes", Greffe), ("Echanges:TribunalDigital:DossierReception", reception), ("Echanges:TribunalDigital:DossierSchemas", Schemas),
+        var configuration = Configuration([.. AdressesDuBanc("TribunalDigital"), ("Echanges:TribunalDigital:Greffes", Greffe), ("Echanges:TribunalDigital:DossierReception", reception), ("Echanges:TribunalDigital:DossierSchemas", Schemas),
             ("Echanges:TribunalDigital:Destinataire", "10200001"), ($"Echanges:TribunalDigital:{Greffe}:CodeClient", client), ($"Echanges:TribunalDigital:{Greffe}:CodeAbonne", abonne),
-            ($"Echanges:TribunalDigital:{Greffe}:CodeGreffeExtelia", extelia), ($"Echanges:TribunalDigital:{Greffe}:Nom", "Grenoble"), (EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, sortie));
+            ($"Echanges:TribunalDigital:{Greffe}:CodeGreffeExtelia", extelia), ($"Echanges:TribunalDigital:{Greffe}:Nom", "Grenoble"), (EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, sortie)]);
         var commune = new BaseRig(b.ChaineCommune);
-        EchangeTribunalDigital Echange(IConfiguration c) => new(new CatalogueGreffes(commune, c), commune, new DistributeurNumeros(), new JournalErreurs(commune, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), c, NullLogger<EchangeTribunalDigital>.Instance);
+        EchangeTribunalDigital Echange(IConfiguration c) => new(new CatalogueGreffes(commune, c), commune, new DistributeurNumeros(), new JournalErreurs(commune, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), c, NullLogger<EchangeTribunalDigital>.Instance, Boite(b));
         var (echange, catalogue) = (Echange(configuration), new CatalogueGreffes(commune, configuration));
         string Nom(int n, string type) => $"C{client}A{abonne}L{n:D6}D20261223H090000T{type}PJUDI.zip";
 

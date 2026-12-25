@@ -463,15 +463,16 @@ public static partial class TransmissionsInfogreffe
             new("dateHeureGenerationXml", le.ToString("s", C)), .. index]);
 
     /// <summary>ExteliaXmlDocument : l'en-tete, le schema annonce puis l'espace de noms, dans l'ordre et l'indentation de RIG v2 (UTF-8 sans marque).</summary>
-    private static byte[] Document(string racine, string schema, IEnumerable<XElement> contenu)
+    private static byte[] Document(string racine, string? schema, IEnumerable<XElement> contenu)
     {
         const string xsi = "http://www.w3.org/2001/XMLSchema-instance";
         using var ms = new MemoryStream();
-        ms.Write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n"u8);
+        // Sans schema annonce : le message vient d'un autre ecrivain de RIG v2 (AmiSerialisation), qui dit « utf-8 » en minuscules.
+        ms.Write(schema is null ? "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"u8 : "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n"u8);
         using (var x = XmlWriter.Create(ms, Forme))
         {
             x.WriteStartElement(racine);
-            x.WriteAttributeString("xsi", "noNamespaceSchemaLocation", xsi, schema);
+            if (schema is not null) x.WriteAttributeString("xsi", "noNamespaceSchemaLocation", xsi, schema);
             foreach (var e in contenu) e.WriteTo(x);
             x.WriteEndElement();
         }

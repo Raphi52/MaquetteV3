@@ -210,7 +210,7 @@ public static class MessagesExtelia
 /// sont deposes dans le dossier de sortie commun (Echanges:DossierSortie). Tant que RIG v2 d'un greffe fait cet echange, la V3 ne doit pas le faire aussi.
 /// </summary>
 public abstract class EchangeJudiciaire(CatalogueGreffes catalogue, BaseRig commune, DistributeurNumeros numeros, JournalErreurs journal, ReglagesSupervision supervision,
-                                        IConfiguration configuration, ILogger log) : ITraitementDeFond, ITachePlanifiee
+                                        IConfiguration configuration, ILogger log, Courriels.ServiceCourriels? courriels = null) : ITraitementDeFond, ITachePlanifiee
 {
     public const string ChargeRecevoir = "recevoir", ChargeIntegrer = "integrer", ChargeEnvoyer = "preparer";
 
@@ -266,8 +266,29 @@ public abstract class EchangeJudiciaire(CatalogueGreffes catalogue, BaseRig comm
         await using var cn = await commune.OuvrirAsync(ct);
         await using var g = await catalogue.OuvrirBaseV3Async(greffe.Code, ct);
         if (charges.Count > 0 || await AIntegrerAsync(cn, g, greffe.Code, ct)) charges.Add(ChargeIntegrer);
-        if (await APreparerAsync(cn, g, greffe.Code, ct)) charges.Add(ChargeEnvoyer);
+        if (await APreparerAsync(cn, g, greffe.Code, ct) || await AccusesDusAsync(cn, greffe.Code, ct)) charges.Add(ChargeEnvoyer);
         return charges;
+    }
+
+    /// <summary>Les adresses des courriels d'information (« Echanges:&lt;Section&gt;: »). Sans CourrielExpediteur, rien ne part.</summary>
+    protected AdressesEchange Adresses(string greffe)
+        => new(Reglage("CourrielExpediteur"), Reglage($"{greffe}:CourrielInfo"), Reglage("CourrielAssistance"), Reglage($"{greffe}:CourrielPrestataire"), Reglage("CourrielJournauxForces"));
+
+    /// <summary>Remet les courriels d'un passage deja ecrit ; rend ceux qui ne sont pas partis.</summary>
+    protected Task<IReadOnlyList<string>> EcrireAuxGreffesAsync(string greffe, IEnumerable<CourrielEchange> aEnvoyer, CancellationToken ct)
+        => CourrielsEchanges.EnvoyerAsync(courriels, greffe, Section, Adresses(greffe), aEnvoyer, ct);
+
+    /// <summary>Les accuses que le greffe doit a la plateforme pour ce qu'il a recu, par EDI recu (ExteliaAREdiSortant, DocapostAREdiSortant) ; vide : aucun.</summary>
+    protected virtual IReadOnlyDictionary<string, TypeFichierInfogreffe> Accuses => new Dictionary<string, TypeFichierInfogreffe>();
+
+    private async Task<bool> AccusesDusAsync(SqlConnection commune, string greffe, CancellationToken ct)
+        => Accuses.Count > 0 && CodesGreffes().TryGetValue(greffe, out var codes) && (await TransmissionsInfogreffe.SansAccuseAsync(commune, codes, ct, Accuses)).Count > 0;
+
+    private async Task<IEnumerable<string>> AccuserAsync(SqlConnection commune, string greffe, CancellationToken ct)
+    {
+        if (Accuses.Count == 0 || !CodesGreffes().TryGetValue(greffe, out var codes)) return [];
+        var deposes = await TransmissionsInfogreffe.AccuserAsync(commune, Commune.OuvrirAsync, greffe, codes, Exige("DossierSchemas"), DossierSortie, () => DateTime.Now, ct, Accuses);
+        return deposes.Where(d => d.Erreur is not null).Select(d => $"{d.Nom} : {d.Erreur}");
     }
 
     /// <summary>Le refus du fichier (null : pris, ou deja recu).</summary>
@@ -288,6 +309,7 @@ public abstract class EchangeJudiciaire(CatalogueGreffes catalogue, BaseRig comm
             {
                 await using var g = await catalogue.OuvrirBaseV3Async(greffe, ct);
                 aDire.AddRange(element.Charge == ChargeIntegrer ? await IntegrerAsync(cn, g, greffe, ct) : await PreparerAsync(cn, g, greffe, ct));
+                if (element.Charge == ChargeEnvoyer) aDire.AddRange(await AccuserAsync(cn, greffe, ct));
             }
             else throw new InvalidOperationException($"Charge inconnue pour {Nom} : « {element.Charge} ».");
             foreach (var texte in aDire) await DireAsync(greffe, texte);

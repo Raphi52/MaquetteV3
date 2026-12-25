@@ -836,6 +836,31 @@ Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_LIASSE_CFE	1	lot 31	plan-
 Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_MAJFO	1	lot 31	plan-9ec7f16d lot 31
 Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_PJ_CONTROLE	1	lot 31	plan-9ec7f16d lot 31
 Serveur/Socle/Echanges/CoffreMandataires.cs	DEMAT_CFEC_AJMJ	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/AvocatsAcceptation.cs	CODE_AFFAIRE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/AvocatsAcceptation.cs	CODE_EVE_PRO	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/AvocatsAcceptation.cs	EVENEMENT_PROCEDURE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/AvocatsAcceptation.cs	GED_RIG	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/AvocatsAcceptation.cs	MANDATAIRE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/AvocatsAcceptation.cs	VIDIGED_INDEX	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/AvocatsAcceptation.cs	VIDIGED_PARAMETRAGE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	BODACC	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	CASIER_JUDICIAIRE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	DECISION_JUDICIAIRE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	DEMANDE_EDITION	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	DEMANDE_EDITION_TRIBUNAL_DIGITAL	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	DEPOT_PC	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	EVENEMENT_PROCEDURE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	GED_RIG	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	INSTANCE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	MESURE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	PARTIE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	PREVENTION	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	PROCEDURE_COLLECTIVE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	PUBLICITE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	TRIBUNAL_DIGITAL_ENVOI	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	TRIBUNAL_DIGITAL_NATURE_DOC	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	VIDIGED_INDEX	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/EcransMain/AcceptationEnrolement.cs	DOSSIER_DEMANDE	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	AFFAIRE	1	plan-30d57fd7 lot 6	écran des surveillances reçues
 Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	ARRIVEE	1	plan-30d57fd7 lot 6	écran des surveillances reçues
 Serveur/Socle/Echanges/InscriptionsRecues.cs	BIEN_CONCERNE	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
