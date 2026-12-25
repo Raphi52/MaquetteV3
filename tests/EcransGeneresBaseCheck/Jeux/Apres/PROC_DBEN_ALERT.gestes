@@ -7,3 +7,97 @@ valeur: Motif = Terminé
 resultat: fait
 message: Signalement de divergence terminé (Terminé) : il quitte la liste des divergences ouvertes.
 controle: SELECT CONCAT(Statut, '|', COALESCE(MotifDivergence, 'aucun motif'), '|', COALESCE(CommentaireMotif, 'aucun commentaire')) FROM rcs.Divergence WHERE Id = 1600131 => 2|aucun motif|aucun commentaire
+---
+# LES SIGNALEMENTS DU PORTAIL (lot 32 du plan-9ec7f16d) : DecisionsSignalementV2.cs, d'apres PROC_SIGNALEMENT de RIG v2.
+# 5. Accepter 9001 sans dire quel beneficiaire il vise : « Impossible car le signalement comporte encore des erreurs » (OPE_SIGNALEMENTS._AccepterSignalement). Jumeau : bloc 9.
+geste: Agir Accepter le signalement
+ids: 1801321
+resultat: refuse
+erreur: ligne 1801321 = Impossible car le signalement comporte encore des erreurs qui n'ont pas été corrigées. Le signalement indique une divergence portant sur "" pour le bénéficiaire effectif "DUPRE Paul". Cependant ce bénéficiaire n'a pas pu être trouvé sur le dossier.
+---
+# 6. Accepter 9002 : l'absence de toute declaration, alors que le dossier en a une. Aucune correction possible ; il se refuse (bloc 11). 9006 : sa demande est ouverte ailleurs.
+geste: Agir Accepter le signalement
+ids: 1801322,1801326
+resultat: refuse
+erreur: ligne 1801322 = Impossible car le signalement comporte encore des erreurs qui n'ont pas été corrigées. Le signalement indique une divergence portant sur "Absence" de tous les bénéficiaires effectifs. Cependant une déclaration de bénéficiaire effectif a été trouvé pour ce dossier.
+erreur: ligne 1801326 = Vous ne pouvez pas traiter une demande qui est déjà en cours d'exécution par DUPONT.
+---
+# 7. Un beneficiaire parti, ou d'un autre dossier, ne se rattache pas. Jumeau : bloc 8.
+geste: Agir Rattacher au bénéficiaire
+ids: 1801321
+valeur: Bénéficiaire concerné › 1801321 = PARTI Jean
+resultat: refuse
+erreur: ligne 1801321 = « PARTI Jean » n'est plus un bénéficiaire effectif de ce dossier : relisez la liste.
+---
+# 7 bis. Sans choix sur la ligne. Jumeau : bloc 8.
+geste: Agir Rattacher au bénéficiaire
+ids: 1801321,1801323
+resultat: refuse
+erreur: ligne 1801321 = Choisissez sur la ligne le bénéficiaire que vise le signalement n° 9001.
+erreur: ligne 1801323 = Le signalement n° 9003 du dossier 2026 B 81301 n'a aucun bénéficiaire à corriger.
+---
+# 8. Rattache a M. DUPRE : la demande reste qualifiee et reprend son nom (Divergence.BuildNomDemande).
+geste: Agir Rattacher au bénéficiaire
+ids: 1801321
+valeur: Bénéficiaire concerné › 1801321 = DUPRÉ Paul Henri (02/01/1970)
+resultat: fait
+message: Signalement rattaché au bénéficiaire du dossier.
+lignes:
+DIVERGENCES ALPHA SARL · 2026 B 81301 | Signalement n° 9001 du {J-9} · demandeur BANQUE UN · DIV18B (Date de naissance différente) · vise DUPRE Paul · déjà signalé · « Date de naissance à revoir » | Signalements reçus | AFaire | []
+DIVERGENCES ALPHA SARL · 2026 B 81301 | Signalement n° 9002 du {J-8} · demandeur BANQUE DEUX · BE_DIV_ABS (Absence d'enregistrement) · le dossier a une déclaration de bénéficiaires | Signalements reçus | AFaire | []
+DIVERGENCES ALPHA SARL · 2026 B 81301 | Signalement n° 9003 du {J-7} · demandeur BANQUE TROIS · DIV18B (Date de naissance différente) · vise Martin ZOE | Signalements reçus | AFaire | []
+DIVERGENCES ALPHA SARL · 2026 B 81301 | Signalement n° 9006 du {J-4} · demandeur BANQUE SIX · DIV18B (Date de naissance différente) · vise Martin ZOE | Signalements reçus | AFaire | []
+DIVERGENCES ALPHA SARL · 2026 B 81301 | Signalement n° 9004 du {J-6} · demandeur BANQUE QUATRE · DIV18B (Date de naissance différente) · vise Martin ZOE · refusé | Décisions à envoyer | EnCours | [0]
+DIVERGENCES BETA SAS · 2026 B 81302 | Divergence du {J-5} · demandeur INPI · DIV18B (Date de naissance différente) · radié le {J-30} | Dossiers radiés | AFaire | []
+controle: SELECT CONCAT(t.IdBeneficiaireEffectif, '|', v.Statut, '|', q.DMND_ETAT_DEMANDE, '|', q.DMND_NOM) FROM rcs.Divergence v JOIN rcs.DivergenceDetail t ON t.IdDivergence = v.Id JOIN v2.DEMANDE q ON q.DMND_ID_DMND = v.IdDemande WHERE v.Id = 1801321 => 1801341|-1|Q|DIVERGENCES ALPHA SARL - Signalement n° 9001 (BANQUE UN 999999991)
+---
+# 9. Accepte : en attente de la societe, a envoyer au portail, demande validee. La ligne passe aux decisions a envoyer.
+geste: Agir Accepter le signalement
+ids: 1801321
+valeur: Commentaire = Vu
+resultat: fait
+message: Signalement accepté : la réponse part au portail au prochain passage, la lettre à la société est dans la file des éditions.
+controle: SELECT CONCAT(v.Statut, '|', v.EtatAvancement, '|', v.EtatTraitement, '|', v.EstSansCourrier, '|', v.CommentaireMotif, '|', q.DMND_ETAT_DEMANDE, '|', CASE WHEN q.DMND_DATE_VALIDATION IS NULL THEN 'sans date' ELSE 'date' END) FROM rcs.Divergence v JOIN v2.DEMANDE q ON q.DMND_ID_DMND = v.IdDemande WHERE v.Id = 1801321 => 0|Accepte|AEnvoyer|0|Vu|V|date
+---
+# 10. Refuser sans motif (obligatoire, OPE_REFUSER.Designer.cs:75), ou avec un motif que le portail ne connait pas. Jumeau : bloc 11.
+geste: Agir Refuser le signalement
+ids: 1801322
+resultat: refuse
+erreur: Motif de refus = « Motif de refus » est obligatoire.
+---
+geste: Agir Refuser le signalement
+ids: 1801322
+valeur: Motif de refus = Autres
+resultat: refuse
+erreur: Motif de refus = « Autres » n'est pas un motif de refus de ce greffe.
+---
+# 11. Refuse : termine, demande refusee et datee (ETP_REFUSER).
+geste: Agir Refuser le signalement
+ids: 1801322
+valeur: Motif de refus = Non fondée
+resultat: fait
+message: Signalement refusé : la réponse part au portail au prochain passage.
+controle: SELECT CONCAT(v.Statut, '|', v.EtatAvancement, '|', v.EtatTraitement, '|', v.MotifDivergence, '|', q.DMND_ETAT_DEMANDE) FROM rcs.Divergence v JOIN v2.DEMANDE q ON q.DMND_ID_DMND = v.IdDemande WHERE v.Id = 1801322 => 2|Refuse|AEnvoyer|NF|O
+---
+# 12. Accepte et termine (« Statut Rig » d'OPE_STATUS, « Doublon ») : ni lettre, ni attente de la societe.
+geste: Agir Accepter le signalement
+ids: 1801323
+valeur: Motif = Doublon
+resultat: fait
+message: Signalement accepté et terminé : la réponse part au portail au prochain passage.
+controle: SELECT CONCAT(Statut, '|', EtatAvancement, '|', MotifDivergence, '|', EstSansCourrier) FROM rcs.Divergence WHERE Id = 1801323 => 2|Accepte|DPDOUBLON|1
+---
+# 13. Deja decide : ne se decide pas deux fois. Jumeau : bloc 12.
+geste: Agir Refuser le signalement
+ids: 1801323
+valeur: Motif de refus = Non fondée
+resultat: refuse
+erreur: ligne 1801323 = Le signalement n° 9003 du dossier 2026 B 81301 a déjà été étudié : il est accepté.
+---
+# 14. Remettre en vigueur (_RemettreEnVigueurSignalement) : 9004 pas encore envoye redevient a etudier ; 9005, envoye, en rouge.
+geste: Agir Remettre en vigueur
+ids: 1801324,1801325
+resultat: fait
+message: Signalement remis en vigueur : à étudier de nouveau. 1 ligne refusée en rouge : rien n'est écrit pour elle.
+erreur: ligne 1801325 = Le signalement n° 9005 du dossier 2026 B 81301 : impossible, la décision est déjà envoyée au portail.
+controle: SELECT CONCAT(v.Statut, '|', v.EtatAvancement, '|', COALESCE(v.MotifDivergence, 'aucun motif'), '|', COALESCE(v.EtatTraitement, 'rien à envoyer'), '|', q.DMND_ETAT_DEMANDE, '|', CASE WHEN q.DMND_DATE_VALIDATION IS NULL THEN 'sans date' ELSE 'date' END) FROM rcs.Divergence v JOIN v2.DEMANDE q ON q.DMND_ID_DMND = v.IdDemande WHERE v.Id = 1801324 => -1|Enregistre|aucun motif|rien à envoyer|Q|sans date
