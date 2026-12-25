@@ -411,7 +411,7 @@ internal static partial class RejouerFormalite
     {
         // Les lignes du texte par defaut aussi se composent : « Ancien capital : [CAPITAL_ANC] ».
         var formes = Composees.Where(c => defaut.Contains(c.Key, StringComparison.Ordinal)).SelectMany(c => c.Value)
-            .Concat(defaut.ReplaceLineEndings("\n").Split('\n').Select(l => l.Trim()).Where(l => l.IndexOf('[', StringComparison.Ordinal) >= 6 && !l.Contains("[*]", StringComparison.Ordinal)).Select(l => "^" + Regex.Escape(l[..l.IndexOf('[', StringComparison.Ordinal)].Trim())));
+            .Concat(defaut.ReplaceLineEndings("\n").Split('\n').Select(l => l.Trim()).Where(l => l.IndexOf('[', StringComparison.Ordinal) >= 6 && !l.Contains("[*]", StringComparison.Ordinal) && !Composees.Keys.Any(l.Contains)).Select(l => "^" + Regex.Escape(l[..l.IndexOf('[', StringComparison.Ordinal)].Trim())));
         foreach (var forme in formes)
         {
             List<string> De(string texte) => [.. texte.Split(" / ").Where(l => Regex.IsMatch(l.Trim(), forme, RegexOptions.IgnoreCase) && (!Composees["[TEXTE_DIRIGEANT]"].Contains(forme) || touches.Any(n => l.Contains(n, StringComparison.OrdinalIgnoreCase))))];
@@ -841,6 +841,8 @@ internal static partial class RejouerFormalite
                 s[e + "Origine du fonds"] = T(principal, "ETBLS_ORIGINE_FONDS");
                 var (avant, apres) = (await ActiviteDeAsync(emmene), await ActiviteDeAsync(principal));
                 if (!surPlace.Any(x => x is "AACT" or "SACT") && T(apres, "ACTVT_ACTIVITE_DECLAREE") != T(avant, "ACTVT_ACTIVITE_DECLAREE")) s[e + "Activité de l'établissement principal"] = T(apres, "ACTVT_ACTIVITE_DECLAREE");
+                // Le code NAF que l'agent a corrige en transferant (11 transferts sur 874 depuis le 01/09/2025 : 6801578).
+                if (T(apres, "ACTVT_CODE_NAF") is var naf && naf != T(avant, "ACTVT_CODE_NAF")) s[e + "Code NAF"] = naf.Length > 0 ? naf : "-";
                 if (T(apres, "ACTVT_NATURE_ACTIVITES") is var nature && (nature.Length > 0 || T(avant, "ACTVT_NATURE_ACTIVITES").Length > 0)) s[e + "Nature de l'activité"] = nature.Length > 0 ? nature : "-";
             }
         }
@@ -851,7 +853,13 @@ internal static partial class RejouerFormalite
         if (coches.Contains("AACTS")) lignes.Add(await LigneAsync("AACTS", secondaire, T(anciens.First(a => Ouvert(a) == "EC"), "ETBLS_NIC"), false, false));
         if (coches.Contains("TSSM")) lignes.Add(await LigneAsync("TSSM", siege, "siège", true, false));
         if (coches.Contains("OETSC")) lignes.Add(await LigneAsync("OETSC", secondaire, "", true, true));
-        if (coches.Contains("DACR")) lignes.Add(await LigneAsync("DACR", principal, "", false, true));
+        if (coches.Contains("DACR"))
+        {
+            var debut = await LigneAsync("DACR", principal, "", false, true);
+            // L'agent de RIG v2 a vide le NIC que l'ecran proposait (celui du siege).
+            if (debut.GetValueOrDefault("NIC", "").Length == 0 && !coches.Contains("TSSM")) debut["NIC"] = "-";
+            lignes.Add(debut);
+        }
         if (coches.Contains("FETS")) lignes.Add(await LigneAsync("FETS", null, T(anciens.First(a => Ouvert(a) == "EC"), "ETBLS_NIC"), false, false));
         s["Établissements › Établissements modifiés"] = Grille(lignes);
         if (coches.Contains("DACR")) await ExecuterSqlAsync(v3, "UPDATE rcs.Dossier SET EstSansActivite = 1 WHERE Id = @s", ("@s", dossier));

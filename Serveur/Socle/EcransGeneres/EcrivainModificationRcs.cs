@@ -198,7 +198,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     // fix-ok: cause mesurée (6980710) -- la copie de l'ancien siège portait son domiciliataire à la nouvelle adresse : une donnée fausse au registre.
     internal const string ChampStatutLocal = "Occupation du local", ChampDomiciliataire = "Domiciliataire", ChampSirenDomiciliataire = "SIREN du domiciliataire", ChampDateDomiciliation = "Date de domiciliation", ChampGreffeDomiciliataire = "Greffe du domiciliataire";
     /// <summary>Ce que le transfert du siège change aussi à l'établissement principal qu'il emmène (ETB_PCPEC).</summary>
-    internal const string ChampActiviteSiege = "Activité de l'établissement principal", ChampNatureSiege = "Nature de l'activité", ChampOrigineSiege = "Origine du fonds";
+    internal const string ChampActiviteSiege = "Activité de l'établissement principal", ChampNatureSiege = "Nature de l'activité", ChampOrigineSiege = "Origine du fonds", ChampNafSiege = "Code NAF";
     /// <summary>Les autres greffes à prévenir, où la société a un établissement (47 et 49 par greffe, ANOTIF_1_IMP : 20 demandes de 2026, au choix de l'agent).</summary>
     internal const string ChampNotifies = "Autres greffes à notifier (nombre)";
     /// <summary>« Modification de la désignation d'un dirigeant » (« M ») : il garde sa fonction, son nom ou sa forme change (174 mentions depuis 2025).</summary>
@@ -229,7 +229,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         [ChampFonction, ChampCivilite, ChampNom, ChampPrenoms, ChampNomUsage, ChampNaissance, ChampLieu, ChampDepartement, ChampPays, ChampNationalite,
          ChampDomVoie, ChampDomCp, ChampDomCommune, ChampDomPays, ChampPiece, ChampPieceDate, ChampPieceNumero, ChampEntree];
 
-    private static readonly string[] ChampsSiege = [ColonneAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampNic, .. ChampsDomiciliation, ChampActiviteSiege, ChampNatureSiege, ChampOrigineSiege];
+    private static readonly string[] ChampsSiege = [ColonneAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampNic, .. ChampsDomiciliation, ChampActiviteSiege, ChampNafSiege, ChampNatureSiege, ChampOrigineSiege];
     private static readonly string[] ChampsCapital = [ChampCapital, ChampMonnaie, ChampVariable];
     /// <summary>Une adresse saisie : la nouvelle adresse d'un dirigeant (DOMID), l'autre adresse de liquidation (DISS).</summary>
     private static readonly string[] ChampsAdresse = [ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ColonnePaysAdresse, ColonneAvantVoie];
@@ -663,6 +663,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             nic = S(EtapeSiege, ChampNic);
             if (await OrigineInconnueAsync(geste, S(EtapeSiege, ChampOrigineSiege).ToUpperInvariant(), ct) is { } origineInconnue) Rouge(EtapeSiege, ChampOrigineSiege, char.ToUpperInvariant(origineInconnue[0]) + origineInconnue[1..]);
             if (S(EtapeSiege, ChampNatureSiege) != Retiree && await EtablissementsRcs.NatureInconnueAsync(geste, S(EtapeSiege, ChampNatureSiege), ct) is { } natureInconnue) Rouge(EtapeSiege, ChampNatureSiege, natureInconnue);
+            if (S(EtapeSiege, ChampNafSiege) != Retiree && await EtablissementsRcs.NafInconnuAsync(geste, S(EtapeSiege, ChampNafSiege).ToUpperInvariant(), ct) is { } nafInconnu) Rouge(EtapeSiege, ChampNafSiege, nafInconnu);
             domiciliation = LireDomiciliation(c => S(EtapeSiege, c), jour, (champ, message) => Rouge(EtapeSiege, champ, message));
             if (nic.Length > 0 && !(nic.Length == 5 && nic.All(char.IsAsciiDigit)))
                 Rouge(EtapeSiege, ChampNic, $"« {nic} » n'est pas un NIC : cinq chiffres.");
@@ -1243,6 +1244,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             var activiteSiege = new Dictionary<string, object?>();
             if (S(EtapeSiege, ChampActiviteSiege) is { Length: > 0 } activiteSaisie) activiteSiege["ActiviteDeclaree"] = activiteSaisie;
             if (S(EtapeSiege, ChampNatureSiege) is { Length: > 0 } natureSaisie) activiteSiege["NatureActivite"] = natureSaisie == Retiree ? null : natureSaisie;
+            if (S(EtapeSiege, ChampNafSiege) is { Length: > 0 } nafSaisi) activiteSiege["CodeNaf"] = nafSaisi == Retiree ? null : nafSaisi.ToUpperInvariant();
             nouveauSiege = await AdresseAsync(geste, S(EtapeSiege, ChampNumeroVoie), S(EtapeSiege, ChampTypeVoie), voie, S(EtapeSiege, ChampComplement), codePostal, commune, ct, avant: S(EtapeSiege, ColonneAvantVoie));
             foreach (var ancien in new[] { siegeActuel, principalActuel }.OfType<Etablissement>())
             {

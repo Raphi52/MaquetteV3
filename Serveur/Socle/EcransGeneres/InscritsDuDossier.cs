@@ -34,9 +34,9 @@ internal static class InscritsDuDossier
     /// <summary>Les dirigeants actifs, au libelle de leur fonction. <paramref name="caseDe"/> : la case de l'ecran que coche une modification de cette fonction (dirigeant, associe, commissaire).</summary>
     internal static Task<InscritAuDossier[]> DirigeantsAsync(SqlConnection cn, int dossier, Func<string, string> caseDe, CancellationToken ct) => LireAsync(cn, """
         SELECT d.Fonction, COALESCE(NULLIF(RTRIM(f.LibelleDeveloppe), ''), NULLIF(RTRIM(f.Libelle), ''), d.Fonction) AS Qualite, d.EstPhysique, ISNULL(RTRIM(CASE WHEN d.EstPhysique = 1 THEN d.Patronyme ELSE d.Denomination END), '') AS Nom,
-               ISNULL(RTRIM(d.Prenoms), '') AS Prenoms, ISNULL(RTRIM(d.NomUsage), '') AS Usage, d.DateNaissance, ISNULL(RTRIM(j.LibelleEdition), '') AS Forme, a.*
+               ISNULL(RTRIM(d.Prenoms), '') AS Prenoms, ISNULL(RTRIM(d.NomUsage), '') AS Usage, d.DateNaissance, ISNULL(RTRIM(j.LibelleEdition), '') AS Forme, a.*, COALESCE(NULLIF(RTRIM(tv.LibelleDeveloppe), ''), a.TypeVoie) AS TypeVoieClair
         FROM rcs.DirigeantNomme AS d LEFT JOIN rcs.FonctionDirigeant AS f ON f.Code = d.Fonction LEFT JOIN ref.FormeJuridique AS j ON j.Code = d.FormeJuridique
-        LEFT JOIN rcs.Adresse AS a ON a.Id = d.IdAdresse
+        LEFT JOIN rcs.Adresse AS a ON a.Id = d.IdAdresse LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
         WHERE d.IdDossier = @d AND d.EstSupprime = 0 ORDER BY d.Ordre, d.Id
         """, dossier, r =>
         {
@@ -58,8 +58,8 @@ internal static class InscritsDuDossier
     /// <summary>Le siege, le principal et les secondaires ouverts, designes comme l'ecrivain les attend : vide, « siège », le NIC d'un secondaire, sinon sa voie.</summary>
     internal static Task<InscritAuDossier[]> EtablissementsAsync(SqlConnection cn, int dossier, CancellationToken ct) => LireAsync(cn, """
         SELECT RTRIM(e.TypeAdresse) AS Type, ISNULL(RTRIM(e.Nic), '') AS Nic, ISNULL(RTRIM(e.Enseigne), '') AS Enseigne, ISNULL(RTRIM(e.NomCommercial), '') AS NomCommercial,
-               ISNULL((SELECT TOP (1) CONVERT(nvarchar(90), v.ActiviteDeclaree) FROM rcs.Activite AS v WHERE v.IdEtablissement = e.Id ORDER BY v.Id DESC), '') AS Activite, a.*
-        FROM rcs.Etablissement AS e LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
+               ISNULL((SELECT TOP (1) CONVERT(nvarchar(90), v.ActiviteDeclaree) FROM rcs.Activite AS v WHERE v.IdEtablissement = e.Id ORDER BY v.Id DESC), '') AS Activite, a.*, COALESCE(NULLIF(RTRIM(tv.LibelleDeveloppe), ''), a.TypeVoie) AS TypeVoieClair
+        FROM rcs.Etablissement AS e LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
         WHERE e.IdDossier = @d AND e.TypeAdresse IN ('SPM', 'EPM', 'EC', 'EPAM') AND e.EstSupprime = 0
         ORDER BY CASE RTRIM(e.TypeAdresse) WHEN 'SPM' THEN 0 WHEN 'EPM' THEN 1 ELSE 2 END, e.Ordre, e.Id
         """, dossier, r =>
@@ -128,5 +128,5 @@ internal static class InscritsDuDossier
     private static string T(SqlDataReader r, string colonne) => r[colonne] is string s ? s.Trim() : "";
     private static string Majuscule(string texte) => texte.Length == 0 ? texte : char.ToUpper(texte[0], CultureInfo.GetCultureInfo("fr-FR")) + texte[1..];
     private static string Pourcentage(SqlDataReader r, string colonne) => r[colonne] is DBNull ? "" : Convert.ToDecimal(r[colonne], CultureInfo.InvariantCulture).ToString("0.##", CultureInfo.InvariantCulture);
-    private static string Adresse(SqlDataReader r) => string.Join(' ', new[] { "NumeroVoie", "ComplementNumero", "TypeVoie", "NomVoie", "CodePostal", "Localite" }.Select(c => T(r, c)).Where(x => x.Length > 0));
+    private static string Adresse(SqlDataReader r) => string.Join(' ', new[] { "NumeroVoie", "ComplementNumero", "TypeVoieClair", "NomVoie", "CodePostal", "Localite" }.Select(c => T(r, c)).Where(x => x.Length > 0));
 }

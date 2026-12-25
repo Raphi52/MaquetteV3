@@ -167,7 +167,7 @@ function Fiche({ champ, choix, ligne, rang, seule, lecture, changer, retirer }: 
         {colonnes.filter(montree).map((c) => <Cellule key={c} champ={champ} choix={choix} colonne={c} ligne={ligne} rang={rang} lecture={lecture} changer={changer} />)}
       </div>
       {(repliees.length > 0 || toutes) && !lecture && (
-        <button type="button" className="rig-inscrits__aller" aria-expanded={toutes} onClick={() => poserToutes(!toutes)}>{toutes ? 'Moins de champs' : `Plus de champs (${repliees.length})`}</button>
+        <button type="button" className="rig-inscrits__aller" aria-expanded={toutes} onClick={() => poserToutes(!toutes)}>{toutes ? 'Moins de champs' : `Plus de champs : ${repliees.length > 3 ? repliees.length : repliees.map(titreDe).join(', ')}`}</button>
       )}
     </div>
   )
@@ -201,7 +201,7 @@ function Cellule({ champ, choix, colonne, ligne, rang, lecture, changer }: {
         <select {...commun} value={valeur.toLowerCase()} onChange={(e) => changer({ [colonne]: e.target.value })}>
           <option value="">—</option><option value="oui">Oui</option><option value="non">Non</option>
         </select>
-      ) : codes.length > 0 ? <ChampCode {...commun} codes={codes} valeur={valeur} changer={(v) => changer({ [colonne]: v })} />
+      ) : codes.length > 0 ? <ChampCode {...commun} codes={codes} valeur={valeur} {...(/pays|nationalité/i.test(colonne) ? { placeholder: 'France' } : {})} changer={(v) => changer({ [colonne]: v })} />
         : /^(Date|Associé depuis)\b/.test(colonne) ? <input {...commun} type="date" value={jour ? `${jour[3]}-${jour[2]}-${jour[1]}` : valeur} onChange={(e) => changer({ [colonne]: e.target.value })} />
           : /^(Activité|Texte de la mention|Texte)$/.test(colonne) ? <textarea {...commun} rows={Math.min(8, Math.max(2, valeur.split('\n').length))} value={valeur} onChange={(e) => changer({ [colonne]: e.target.value })} />
             : <input {...commun} type="text" value={valeur} onChange={(e) => changer({ [colonne]: e.target.value })} />}

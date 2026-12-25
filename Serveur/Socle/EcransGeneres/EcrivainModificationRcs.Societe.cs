@@ -132,7 +132,7 @@ internal sealed partial class EcrivainModificationRcs
             // La même activité que la société : elle ne se ressaisit pas (6873917, un début d'activité).
             if (codes.SelectMany(c => EvenementsEtablissement[c]).Distinct().Where(c => l[c].Length == 0 && !(c == ColonneActivite && codes[0] == "DACR" && Coche(l[ColonneMemeActivite].ToLowerInvariant()))).ToList() is { Count: > 0 } manquants) { RougeLigne(Manquent(manquants)); continue; }
             if (l[ChampCodePostal].Length > 0 && !(l[ChampCodePostal].Length == 5 && l[ChampCodePostal].All(char.IsAsciiDigit))) { RougeLigne($"« {l[ChampCodePostal]} » n'est pas un code postal : cinq chiffres."); continue; }
-            if (l[ChampNic].Length > 0 && !(l[ChampNic].Length == 5 && l[ChampNic].All(char.IsAsciiDigit))) { RougeLigne($"« {l[ChampNic]} » n'est pas un NIC : cinq chiffres."); continue; }
+            if (l[ChampNic].Length > 0 && !(l[ChampNic] == Retiree && codes[0] == "DACR") && !(l[ChampNic].Length == 5 && l[ChampNic].All(char.IsAsciiDigit))) { RougeLigne($"« {l[ChampNic]} » n'est pas un NIC : cinq chiffres."); continue; }
             if (await PersonnesRcs.TypeVoieInconnuAsync(geste, l[ChampTypeVoie], ct) is { } voieInconnue) { RougeLigne(voieInconnue); continue; }
             DateTime? debut = null;
             if (l[ColonneDebut].Length > 0 && (debut = ListeSaisie.Date(l[ColonneDebut])) is null) { RougeLigne($"« {l[ColonneDebut]} » n'est pas une date (jj/mm/aaaa)."); continue; }
@@ -355,14 +355,16 @@ internal sealed partial class EcrivainModificationRcs
                 var principal = l.Codes[0] == "DACR";
                 var siege = actifs.First(e => e.Type == "SPM");
                 adresse ??= siege.IdAdresse;
+                // Le NIC du siège, sauf s'il vient d'être transféré (4 débuts d'activité sur 4 depuis le 01/04/2025) ou si l'agent le retire (« - ») ; sans NIC, l'établissement n'est pas « déjà connu » (15 sur 15).
+                var sonNic = l.Nic == Retiree ? null : NulSiVide(l.Nic) ?? (principal && !s.Etablissements.Any(e => e.Codes.Contains("TSSM")) ? NulSiVide(siege.Nic) : null);
                 var ouvert = await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
                 {
                     ["IdDossier"] = dossier.Id, ["IdAdresse"] = adresse, ["IdActionOuverture"] = idAction, ["TypeAdresse"] = principal ? "EPM" : "EC",
-                    ["Ordre"] = principal ? 1 : await RangOuvertAsync(geste, dossier.Id, ct), ["DateDebut"] = l.Debut ?? effet, ["Nic"] = l.Nic.Length > 0 ? l.Nic : principal ? NulSiVide(siege.Nic) : null,
+                    ["Ordre"] = principal ? 1 : await RangOuvertAsync(geste, dossier.Id, ct), ["DateDebut"] = l.Debut ?? effet, ["Nic"] = sonNic,
                     ["Enseigne"] = NulSiVide(l.Enseigne), ["NomCommercial"] = NulSiVide(l.NomCommercial), ["OrigineFonds"] = NulSiVide(l.Origine) ?? "C",
                     ["AvecSalarie"] = l.Salaries == true, ["SansSalarie"] = l.Salaries == false, ["ModeExploitation"] = "D",
                     ["Etat"] = "O", ["Categorie"] = principal ? "SEP" : "ES", ["EstSupprime"] = false,
-                    ["EstDejaConnu"] = principal, ["EstActiviteIdentique"] = l.MemeActivite, ["EstAdresseIdentique"] = false,
+                    ["EstDejaConnu"] = principal && sonNic is not null, ["EstActiviteIdentique"] = l.MemeActivite, ["EstAdresseIdentique"] = false,
                     // Aucun etablissement ouvert par une societe civile n'est commercial (31 sur 31).
                     ["EstCommercial"] = !dossier.Civile, ["CodeGreffe"] = await BodaccV2.CodeGreffeAsync(geste, ct),
                     ["CodeAdresseBodacc"] = principal ? null : "CPL", ["EstPremierEnFrance"] = false,
@@ -430,8 +432,9 @@ internal sealed partial class EcrivainModificationRcs
             var transfere = l.Codes.Any(c => c is "TETS" or "TSSM");
             // Le siege et le principal reunis se separent : le principal devient « EP », le siege « S » (7004193, 6980765, 6982274). Un siege transfere a l'adresse du principal,
             // ou l'inverse, les reunit : « SEP » (6988425 ; 62 TSSM sur 64 a l'adresse du principal, 52 sur 57 ailleurs « S »).
+            // Un siège transféré là où commence l'activité (6873917) : le principal qui s'ouvre y est aussi, « SEP ».
             if (transfere && vise.Type is "SPM" or "EPM")
-                remplace["Categorie"] = l.Adresse is { } visee && actifs.FirstOrDefault(e => e.Type == (vise.Type == "SPM" ? "EPM" : "SPM")) is { } autre && await MemeAdresseAsync(geste, autre.IdAdresse, visee, ct) ? "SEP"
+                remplace["Categorie"] = vise.Type == "SPM" && s.Etablissements.Any(e => e.Codes[0] == "DACR" && e.Adresse is null) ? "SEP" : l.Adresse is { } visee && actifs.FirstOrDefault(e => e.Type == (vise.Type == "SPM" ? "EPM" : "SPM")) is { } autre && await MemeAdresseAsync(geste, autre.IdAdresse, visee, ct) ? "SEP"
                     : vise.Type == "SPM" ? "S" : "EP";
             if (l.Domiciliation is not null) Domicilier(remplace, l.Domiciliation);
             // L'adjonction d'activite d'un secondaire d'une societe civile le dit deja connu (6661751, 6841849) ; d'une commerciale, non (12 sur 13).

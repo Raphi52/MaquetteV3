@@ -514,6 +514,7 @@
 .rig-inscrits__aller { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .rig-inscrits__choix { width: auto; min-width: 150px; max-width: 260px; }
 .rig-fiche-ligne { border: 1px solid var(--rig-bord); border-radius: var(--rig-radius-sm); padding: var(--rig-esp-3) var(--rig-esp-4); margin-bottom: var(--rig-esp-3); }
+.rig-fiche-ligne .rig-champs.rig-eg-champs { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); max-width: none; }
 .rig-fiche-ligne__tete { display: flex; align-items: center; justify-content: space-between; gap: var(--rig-esp-3); margin-bottom: var(--rig-esp-2); }
 .rig-fiche-ligne > .rig-inscrits__aller { margin-top: var(--rig-esp-3); font-size: var(--rig-fs-dense); }
 

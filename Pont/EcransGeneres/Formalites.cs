@@ -442,6 +442,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Date("Date de domiciliation") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     // L'établissement principal que le siège emmène (ETB_PCPEC) : vides, son activité et l'origine du fonds le suivent.
                     Champ.Zone("Activité de l'établissement principal") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("Code NAF") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("Nature de l'activité") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("Origine du fonds") with { VisibleSi = "Transfert du siège (TSSEP)" }),
                 // 2RIPM_1 « saisir identité d'une personne morale » : le capital (RCAP_1C, rcs.DossierMorale modifié sur place).
