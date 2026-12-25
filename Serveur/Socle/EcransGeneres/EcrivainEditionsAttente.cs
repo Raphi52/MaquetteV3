@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// lues ([DIF], OPE_LISTE_LOT.cs:53-87) : UPDATE v2.DEMANDE_EDITION des SEULES colonnes changees. Le plan-8b84ee34 excluait toute
 /// nouvelle edition (le tableau d'editions PROC_TABLEAU_LOT3, [TAB], en cree une) ; la demande du 05/12/2026 (« faut pouvoir ajouter et
 /// supprimer un destinataire aussi ») LEVE cette exclusion pour l'ajout et le retrait d'un destinataire, et pour eux seuls : un
-/// changement ne cree toujours ni edition, ni ligne Tribunal digital, ni groupe.
+/// changement ne cree toujours ni edition, ni groupe.
 ///
 /// CONTROLES, tous joues avant la premiere ecriture, chaque faute rendue sur sa ligne (ChampEnErreur, Id = l'edition, Champ = la colonne
 /// du panneau, ColonnesEditionAttente) :
@@ -29,7 +29,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   3. l'edition existe et APPARTIENT a l'affaire : sa demande porte ce dossier (DMND_ID_DSRCS, GetIEDITION_VGEDByDossierRCS) ;
 ///   4. elle est ENCORE EN ATTENTE : phase de PhasesModifiables ou PhasesEnCours ; E, EZ et toute autre = emise, rien n'y change ;
 ///   5. le CANAL est encore modifiable dans cette phase (tableau du lot 1) : en cours (CT, IT, GT, PT) rien ; imprimante et lot figes des
-///      que l'edition est dans un groupe d'impression ([GRP]) ; Tribunal digital : la case ne change pas ici (ci-dessous) ;
+///      que l'edition est dans un groupe d'impression ([GRP]) ; Tribunal digital : EditionTribunalDigital.cs (ci-dessous) ;
 ///   6. les regles de RIG v2, OPE_TAB_LOT3._VerifierLot2 (RIG\DLL\Processus\PROC_TABLEAU_LOT3\Processus\OPE_TAB_LOT3.cs), au mot pres, sur
 ///      l'etat qu'aurait l'edition apres le changement, pour le canal change :
 ///        - courriel coche : chaque adresse (separees par « ; »), une fois nettoyee de ses espaces et des « ; » en trop, suit RegEx.Email
@@ -107,10 +107,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///         « a supprime ». Le recommande (:4512-4526) : RIG v2 ne supprime que celui que GetLrarInfoNonEnvoye trouve (LrarInfo.cs:60-68,
 ///         type de retour pose) -- celui que la regle SCANNE refuse ; sur une edition qui se retire, rien.
 ///
+/// ============================================================ LE TRIBUNAL DIGITAL (lot 29 du plan-9ec7f16d, 25/12/2026)
+/// La case refusee par le lot 2 s'ecrit : cochee, la ligne v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL nait si le destinataire a un compte au portail (l'annuaire, eteint par
+/// defaut : refusee sans lui) ; decochee, elle s'en va tant que le document n'est pas parti. Sources et controles : EditionTribunalDigital.cs.
+///
 /// NON REPRIS (nomme) :
-///   - la case Tribunal digital : cochee, il faudrait AJOUTER la ligne v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (RIG v2 la pose a la creation de
-///     l'edition, DemandeEdition.cs:3310-3319) ; decochee, la RETIRER -- le flux Tribunal digital prend toute ligne d'une edition emise
-///     ([TRD], TRIDEdiSortantDETD.cs:115-118) : ni l'un ni l'autre n'est une mise a jour. Refuse, avec son motif ;
 ///   - le CHOIX du mode d'envoi postal (Simple, LR, LRAR) : refuse, ci-dessous (MODE D'ENVOI) ;
 ///   - le RECALCUL de DMNED_MODE_ENVOI que RIG v2 fait a chaque enregistrement d'une edition (Sauve, DemandeEdition.cs:1308 ->
 ///     _MAJModeEnvoi :1235-1288) quand le parametre MODE_ENVOI_LRAR_ACTIF du greffe est actif : Impression decochee, le bit postal
@@ -119,7 +120,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     courriel change ou que le Tribunal digital est actif (RIG\EXE\Accueil\PROC_TABLEAU_LOT_2\OPE_TABLOT2.cs:1320-1328), appelle
 ///     MiseAJourModeEnvoiSaisi (DemandeEditionPourServices.cs:383-402) : il ne retire jamais le bit postal ; il pose Simple 8 sur une colonne
 ///     vide (NULL), puis fait suivre les bits Courriel, Coffre et Tribunal (retires seulement si la colonne n'est pas negative).
-///     Ici, changer Impression, Coffre-fort ou Courriel laisse le masque tel quel : le bit postal lu reste ;
+///     Ici, changer Impression, Coffre-fort ou Courriel laisse le masque tel quel : le bit postal lu reste ; seul le bit Tribunal suit sa case ;
 ///   - le sujet et le corps du courriel (le batch prend ceux du modele quand ils sont vides, EditionLot2EnvoieMail.cs:113-114) ;
 ///   - les controles de RIG v2 sur ce que le panneau ne montre pas : existence de l'imprimante et du type de papier (_IsImprimanteExists,
 ///     _IsTypePapierExists), document interne, avertissement non bloquant au-dela de 20 exemplaires (:692-693) ; le coffre-fort d'un
@@ -197,10 +198,6 @@ internal static class EcrivainEditionsAttente
         => $"L'édition « {document} » est déjà dans le groupe d'impression {groupe} : elle s'imprime sur l'imprimante et dans le lot du groupe, "
            + "qui ne se changent plus.";
 
-    internal static string TribunalFige(string document, bool coche)
-        => $"Le Tribunal digital de l'édition « {document} » ne se {(coche ? "coche" : "décoche")} pas sur une édition déjà en file : "
-           + "RIG v2 le pose à la création de l'édition.";
-
     internal static string SansLotOuvert(string document, string lot)
         => $"Aucun lot « {lot} » ouvert dans les éditions différées : l'édition « {document} » ne peut pas y être rangée (rien n'est créé ici).";
 
@@ -252,8 +249,10 @@ internal static class EcrivainEditionsAttente
     private sealed record Creation(int? Demande, EditionsV2.ParametreEdition? Parametre, Dictionary<string, object?> Valeurs, string Document,
                                    string Destinataire);
 
-    /// <summary>Joue <paramref name="demande"/> : les controles (en-tete), puis l'ecriture des changements, des ajouts et des retraits.</summary>
-    internal static async Task<IssueGeste> JouerAsync(GesteEnCours geste, ChangementsEditionsAttente demande, CancellationToken ct)
+    /// <summary>Joue <paramref name="demande"/> : les controles (en-tete), puis l'ecriture des changements, des ajouts et des retraits.
+    /// <paramref name="annuaire"/> : les comptes du Tribunal digital (null : pas branche, sa case ne se coche pas).</summary>
+    internal static async Task<IssueGeste> JouerAsync(GesteEnCours geste, ChangementsEditionsAttente demande, CancellationToken ct,
+                                                       EditionTribunalDigital.Chercher? annuaire = null)
     {
         var changements = demande.Changements ?? [];
         var ajouts = demande.Ajouts ?? [];
@@ -275,7 +274,7 @@ internal static class EcrivainEditionsAttente
         if (dossier is null) return IssueGeste.Refuser(MotifNonRattachee(numero, siren));
 
         var erreurs = new List<ChampEnErreur>();
-        var ecritures = new List<(Edition Edition, List<Colonne> Colonnes)>();
+        var ecritures = new List<(Edition Edition, List<Colonne> Colonnes, EditionTribunalDigital.Prevu? Tribunal)>();
         var colonnesEdition = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
         foreach (var c in changements)
         {
@@ -371,10 +370,15 @@ internal static class EcrivainEditionsAttente
                 else if (modele.Length == 0) Faute(ColonnesEditionAttente.Courriel, SansModeleCourriel(modele));
             }
 
-            // TRIBUNAL DIGITAL : la case ne change pas ici (en-tete, NON REPRIS).
-            if (c.TribunalDigital is { } td && td != e.Tribunal) Faute(ColonnesEditionAttente.TribunalDigital, TribunalFige(e.Document, td));
+            // TRIBUNAL DIGITAL (en-tete) : l'annuaire n'est interroge qu'une fois les autres controles de la ligne passes.
+            EditionTribunalDigital.Prevu? tribunal = null;
+            if ((c.TribunalDigital is { } td && td != e.Tribunal || c.NatureTribunal is not null) && erreurs.All(x => x.Id != id))
+            {
+                (tribunal, var refus) = await EditionTribunalDigital.ControlerAsync(geste, e.Id, e.Document, e.Tribunal, c.TribunalDigital, c.NatureTribunal, annuaire, ct);
+                if (refus is not null) Faute(ColonnesEditionAttente.TribunalDigital, refus);
+            }
 
-            ecritures.Add((e, colonnes));
+            ecritures.Add((e, colonnes, tribunal));
         }
 
         // RETRAITS ([RET]) : l'edition verrouillee, de l'affaire et en attente ; le verdict de la lecture vient apres (une seule relecture).
@@ -494,17 +498,24 @@ internal static class EcrivainEditionsAttente
         }
 
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
-        var changees = ecritures.Where(x => x.Colonnes.Count > 0).ToList();
+        var changees = ecritures.Where(x => x.Colonnes.Count > 0 || x.Tribunal is not null).ToList();
         if (changees.Count + creations.Count + retraits.Count == 0) return IssueGeste.Refuser(AucunChangement);
 
         var traces = new List<TraceGeste>();
         var ids = new List<string>();
-        foreach (var (e, colonnes) in changees)
+        foreach (var (e, colonnes, tribunal) in changees)
         {
             var parametres = colonnes.Select((col, i) => new SqlParameter("@v" + i.ToString(CultureInfo.InvariantCulture), col.Valeur ?? DBNull.Value))
                                      .Append(new SqlParameter("@id", e.Id)).ToArray();
             var ensemble = string.Join(", ", colonnes.Select((col, i) => $"{col.Nom} = @v{i.ToString(CultureInfo.InvariantCulture)}"));
-            await geste.EcrireAsync($"UPDATE v2.DEMANDE_EDITION SET {ensemble} WHERE DMNED_ID_DMNED = @id", ct, parametres);
+            if (colonnes.Count > 0) await geste.EcrireAsync($"UPDATE v2.DEMANDE_EDITION SET {ensemble} WHERE DMNED_ID_DMNED = @id", ct, parametres);
+            if (tribunal is not null)
+            {
+                await EditionTribunalDigital.EcrireAsync(geste, e.Id, tribunal, colonnesEdition, ct);
+                if (tribunal.Coche != e.Tribunal)
+                    colonnes.Add(new("", null, "Tribunal digital", e.Tribunal ? "oui" : "non", tribunal.Coche ? $"oui ({tribunal.Compte?.Siren ?? tribunal.Compte?.Idenum})" : "non"));
+                if (tribunal.Nature is { } nature) colonnes.Add(new("", null, "Nature au Tribunal digital", "", nature));
+            }
             traces.Add(new TraceGeste("demande", $"l'édition « {e.Document} » pour {e.Destinataire}", Texte(e.Id), "a modifie",
                 colonnes.ToDictionary(col => col.Libelle, col => col.Avant), colonnes.ToDictionary(col => col.Libelle, col => col.Apres)));
             ids.Add(Texte(e.Id));

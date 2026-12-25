@@ -537,6 +537,8 @@ export interface SuggestionsEditions {
   catalogue: CatalogueEditions
   /** Les modeles de courriel du greffe : `valeur` le type, `detail` son libelle (liste « modele » de la case Courriel). */
   modeles?: EntreeCatalogue[]
+  /** Les natures de document du Tribunal digital, meme forme (liste « nature » de sa case) ; vide : l'annuaire n'est pas branche. */
+  natures?: EntreeCatalogue[]
 }
 /** Ce que le greffe connait (CatalogueEditions du C#) : ses imprimantes et ses coffres-forts, chacun avec ce qui aide a le
  *  reconnaitre (les titulaires d'un coffre), le titre de son groupe, et pourquoi il ne se choisit pas (ecart, montre en rouge). */

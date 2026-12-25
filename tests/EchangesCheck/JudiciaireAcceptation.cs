@@ -24,7 +24,7 @@ internal static partial class BancJudiciaire
         async Task<(bool Fait, string Message)> Accepter(object? id)
         {
             await using var tx = (SqlTransaction)await b.Greffe.BeginTransactionAsync();
-            var issue = await AcceptationEnrolement.AccepterAsync(MessagesExtelia.Geste(b.Greffe, tx, DateTime.Now, new DistributeurNumeros()), (int)id!, (_, _) => Task.FromResult<AvocatsAcceptation.Assignation?>(null), default);
+            var issue = await AcceptationEnrolement.AccepterAsync(MessagesExtelia.Geste(b.Greffe, tx, DateTime.Now, new DistributeurNumeros()), (int)id!, (_, _) => Task.FromResult<IReadOnlyList<AvocatsAcceptation.Assignation>>([]), default);
             if (issue is IssueGeste.Fait fait) { await tx.CommitAsync(); return (true, fait.Message); }
             await tx.RollbackAsync();
             return (false, ((IssueGeste.Refus)issue).Motif);
@@ -116,6 +116,7 @@ internal static partial class BancJudiciaire
         async Task<object?> Avocat(XElement? a) => a is null ? null
             : (await Lire(b.Rig, "SELECT MAX(MNDTR_ID_MNDTR) v FROM MANDATAIRE WHERE MNDTR_ABREGE IS NOT NULL AND MNDTR_ACTIF = 1 AND MNDTR_NUMERO_CNBF = @c", ("@c", a.Descendants("numeroCnbf").First().Value)))[0]["v"];
         bool Plaidant(XElement a) => avocats.Count > 1 && a.Element("qualiteAvocat")!.Value == "1";
+        bool SansPostulant() => avocats.Count > 1 && avocats.All(Plaidant);
         return colonne switch
         {
             "PRT_DESIGNATION" => personne.Element("denomination")?.Value ?? $"{personne.Element("nom")!.Value} {personne.Element("prenom")!.Value}",
@@ -124,8 +125,9 @@ internal static partial class BancJudiciaire
             "INSTN_CODE_AFFAIRE" => await Affaire("R_CODEAFFAIR_VALEUR"),
             "INSTN_TYPE_INSTANCE" => await Affaire("R_CODEAFFAIR_TYPE_INSTANCE"),
             "INSTN_NATURE_AFFAIRE" => await Ref("R_NATUREAFFA_VALEUR", "NATURE_AFFAIRE", "R_NATUREAFFA_ISO", flux.Element("assignation")!.Element("codeNatureContentieux")!.Value, "R_NATUREAFFA_UTILISABLE_SAISIE DESC, R_NATUREAFFA_VALEUR"),
-            "PRT_ID_MNDTR_PLAI" => await Avocat(avocats.LastOrDefault(Plaidant)),
-            "PRT_ID_MNDTR_POS" => await Avocat(avocats.LastOrDefault(a => !Plaidant(a))),
+            // Deux plaidants sans postulant (anomalie de RIG v2, que l'agent leve) : le dernier est le postulant, l'autre reste plaidant s'il est quelqu'un d'autre.
+            "PRT_ID_MNDTR_PLAI" => SansPostulant() ? await Avocat(avocats[0]) is var p && Equals(p, await Avocat(avocats[^1])) ? null : p : await Avocat(avocats.LastOrDefault(Plaidant)),
+            "PRT_ID_MNDTR_POS" => await Avocat(SansPostulant() ? avocats[^1] : avocats.LastOrDefault(a => !Plaidant(a))),
             // Une adresse etrangere n'est pas reprise (« Adresse non recuperee » dans RIG v2) : l'agent la saisit.
             "Adresse" => partie.Element(adresse)?.Element("codePays")?.Value is null or "FRA" or "FR" ? 1 : 0,
             _ => "colonne imprévue : " + colonne,

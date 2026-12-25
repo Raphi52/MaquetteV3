@@ -18,8 +18,10 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// (ChargerCodeEveProCrea) ; Rig_Etape_Facture\OPE_FACTU_GESTCOM.cs:618-790 (PositionnerCombo : l'avocat du premier demandeur) et :880-905 (le mode, d'apres le client) ;
 /// DocumentOcerise.OCRDiffere (Divers\DocumentOcerise.cs:319-368) puis VIDIGED_INDEX.
 /// MESURE sur les 509 enrolements acceptes depuis 2025 (RIG_DEV, 25/12/2026) :
-///   - l'evenement de creation du code affaire (NGFWEB, NGRWEB, NGFRJ...), survenu le jour meme, porte l'assignation : 509 sur 509, nature ASS, deposant l'avocat qui a
-///     fait la demande (503) ; RIG v2 refuse de valider sans lui ;
+///   - l'evenement de creation du code affaire (NGFWEB, NGRWEB, NGFRJ...), survenu le jour meme, porte l'assignation : 509 sur 509, nature ASS ; RIG v2 refuse de valider sans lui.
+///     Deposant : RIG v2 propose le postulant (OPE_GESTION_DOC_GED.cs:446-477), l'agent choisit l'avocat qui a fait la demande (504 sur 509) : la V3 le propose, l'agent le change ;
+///   - 88 enrolements sur 509 ont plusieurs PDF (jusqu'a 17) : RIG v2 les reunit en un seul, dans l'ordre de reception (OPE_CJUDINFOG.UltButtonVisuPiece_ButtonClick) ;
+///   - l'edition de la facture va a l'AVOCAT (son nom, son numero source, son adresse), meme quand le client facture est son cabinet (OPE_FACTU_GESTCOM.cs:1477-1500) ;
 ///   - un placet par affaire (509) ; aucune audience ni aucun code inconnu du greffe ;
 ///   - le code affaire est change par l'agent dans 30 cas : la plateforme ne transmet que « fond » ou « refere », jamais l'assignation en redressement ou en liquidation ;
 ///   - le client facture : le compte que l'avocat a donne pour payer (199 fois sur 232 paiements par compte), sinon son avocat ;
@@ -27,7 +29,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 ///     JGTX, REFX) : c'est ce que la V3 propose, l'agent le change ;
 ///   - une « Demande de provision » demandee en meme temps dans 136 cas.
 /// ECARTS NOMMES : l'assignation est rangee telle que l'avocat l'a transmise, sans la reconnaissance de texte que RIG v2 lui applique la nuit ; elle va dans la GED du greffe
-/// (v2.GED_RIG, retrouvee par son GUID) et non dans VidiGED. L'assignation d'un enrolement que RIG v2 a recu avant la bascule est restee dans sa base EDI : l'agent le lit.
+/// (v2.GED_RIG, retrouvee par son GUID) et non dans VidiGED. Des PDF que la bibliotheque ne sait pas reunir sont classes un par un : aucun n'est perdu. L'assignation d'un enrolement que RIG v2 a recu avant la bascule est restee dans sa base EDI : l'agent le lit.
 /// </summary>
 internal static class AvocatsAcceptation
 {
@@ -46,29 +48,43 @@ internal static class AvocatsAcceptation
     /// <summary>La piece jointe de l'avocat, telle que la V3 l'a recue.</summary>
     internal sealed record Assignation(string Nom, byte[] Contenu);
 
-    /// <summary>L'avocat a l'origine de la demande : le deposant de la piece.</summary>
+    /// <summary>AmiAsposePdf.Height rend la page par defaut d'Aspose, pas celle du document : 842 sur les 491 assignations classees par RIG v2 depuis 2025.</summary>
+    private const int HauteurPdf = 842;
+
+    /// <summary>Le deposant de la piece ; son abrege tel qu'au greffe (RIG v2 en garde les espaces de fin dans le libelle).</summary>
     internal sealed record Deposant(int Id, string Abrege);
 
     /// <summary>Ce qui sera ecrit apres l'affaire, controle et propose AVANT toute ecriture. <paramref name="Client"/> null : aucun avocat ni compte, le client se tire des parties.</summary>
     internal sealed record Prevu(IReadOnlyList<string> Evenements, string Porteur, string Nature, Deposant Avocat, FacturationV2.ClientChoisi? Client, string Mode,
-                                 IReadOnlyList<FacturationV2.ArticleDemande> Articles, bool Provision);
+                                 IReadOnlyList<FacturationV2.ArticleDemande> Articles, bool Provision, FacturationV2.AvocatFacture? AvocatFacture);
 
     internal sealed class Impossible(string motif) : Exception(motif);
 
-    /// <summary>L'assignation de l'enrolement <paramref name="id"/> dans la base commune (edi.PieceJointeEntrant, type AS) ; null si la V3 ne l'a pas recue.</summary>
-    internal static async Task<Assignation?> AssignationRecueAsync(SqlConnection commune, string greffe, int id, CancellationToken ct)
+    /// <summary>Les pieces de l'enrolement <paramref name="id"/> dans la base commune, dans l'ordre de reception (FluxEntrant._LoadPiecesJointesEntrants) ; vide si la V3 ne l'a pas recu.</summary>
+    internal static async Task<IReadOnlyList<Assignation>> PiecesRecuesAsync(SqlConnection commune, string greffe, int id, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT TOP (1) p.Nom, p.Contenu FROM edi.FluxEntrant AS x JOIN edi.PieceJointeEntrant AS p ON p.IdFlux = x.Id
-            WHERE x.CodeEdi = @edi AND x.CodeGreffe = @g AND x.RigId = @r AND x.Etat = @integre AND p.Reference = @as AND p.Contenu IS NOT NULL ORDER BY x.Id DESC, p.Id
+            SELECT p.Nom, p.Contenu FROM edi.PieceJointeEntrant AS p WHERE p.Contenu IS NOT NULL
+               AND p.IdFlux = (SELECT TOP (1) x.Id FROM edi.FluxEntrant AS x WHERE x.CodeEdi = @edi AND x.CodeGreffe = @g AND x.RigId = @r AND x.Etat = @integre ORDER BY x.Id DESC)
+            ORDER BY p.Id
             """, commune);
         cmd.Parameters.AddWithValue("@edi", FamilleRpva.Enrolement.CodeEdi);
         cmd.Parameters.AddWithValue("@g", greffe);
         cmd.Parameters.AddWithValue("@r", id);
         cmd.Parameters.AddWithValue("@integre", EtatsFluxEntrant.Integre);
-        cmd.Parameters.AddWithValue("@as", AssignationInfogreffe);
+        var pieces = new List<Assignation>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
-        return await r.ReadAsync(ct) ? new Assignation(r.IsDBNull(0) ? "assignation.pdf" : r.GetString(0), (byte[])r[1]) : null;
+        while (await r.ReadAsync(ct)) pieces.Add(new Assignation(r.IsDBNull(0) ? "assignation.pdf" : r.GetString(0), (byte[])r[1]));
+        return pieces;
+    }
+
+    /// <summary>AmiAsposePdf.MergeFiles : plusieurs PDF n'en font qu'un, dans leur ordre. Une piece qui n'est pas un PDF lisible : toutes restent separees, aucune ne se perd.</summary>
+    internal static IReadOnlyList<Assignation> Reunir(IReadOnlyList<Assignation> pieces)
+    {
+        if (pieces.Count < 2) return pieces;
+        try { return [new Assignation(pieces[0].Nom, DematComptesAnnuels.AssemblerPdf([.. pieces.Select(p => p.Contenu)]))]; }
+        // PDFsharp leve une Exception nue sur un PDF abime ou protege.
+        catch (Exception e) when (e is not OutOfMemoryException) { return pieces; }
     }
 
     // ================================================================================================= AVANT D'ECRIRE
@@ -88,7 +104,11 @@ internal static class AvocatsAcceptation
             if (await TexteAsync(geste, "SELECT R_CODEEVEPRO_NATURE_DOC_GED FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", e, ct) == natureGed) { porteur = e; break; }
         if (porteur is null)
             throw new Impossible($"Pour classer l'assignation au dossier numérique, le code affaire {code.Valeur} doit créer un événement dont la pièce est une assignation (nature {natureGed}).");
-        var avocat = await DeposantAsync(geste, cnbf, avocats, ct) ?? throw new Impossible("L'avocat de la demande n'est pas un mandataire actif du greffe : l'assignation n'a pas de déposant.");
+        var avocat = Saisi(TraitementEnrolement.Deposant) is { Length: > 0 } deposant
+            ? await DeposantLuAsync(geste, "MNDTR_ACTIF = 1 AND MNDTR_ABREGE = @v", deposant, ct) ?? throw new Impossible($"« {deposant} » n'est pas l'abrégé d'un mandataire actif du greffe : l'assignation n'a pas de déposant.")
+            : await DeposantLuAsync(geste, "MNDTR_ABREGE IS NOT NULL AND MNDTR_ACTIF = 1 AND MNDTR_NUMERO_CNBF = @v", cnbf, ct)
+              ?? (avocats.Count == 0 ? null : await DeposantLuAsync(geste, "MNDTR_ID_MNDTR = @v", avocats[0], ct))
+              ?? throw new Impossible("L'avocat de la demande n'est pas un mandataire actif du greffe : l'assignation n'a pas de déposant.");
 
         FacturationV2.ClientChoisi? client = null;
         if (Saisi(TraitementEnrolement.Client) is { Length: > 0 } abrege)
@@ -98,6 +118,8 @@ internal static class AvocatsAcceptation
         }
         if (client is null && !string.IsNullOrWhiteSpace(compte) && (await FacturationV2.ClientSaisiAsync(geste, FacturationV2.ChampClient, compte.Trim(), ct)).Client is { Type: "C" } duCompte) client = duCompte;
         for (var i = 0; client is null && i < avocats.Count; i++) client = (await FacturationV2.MandataireAsync(geste, avocats[i], ct))?.Client;
+        FacturationV2.AvocatFacture? avocatFacture = null;
+        for (var i = 0; client is not null && avocatFacture is null && i < avocats.Count; i++) avocatFacture = await FacturationV2.AvocatFactureAsync(geste, avocats[i], client, ct);
 
         var mode = Saisi(TraitementEnrolement.Mode);
         if (mode.Length == 0) mode = await ModeAsync(geste, code, client, ct);
@@ -119,6 +141,7 @@ internal static class AvocatsAcceptation
         // « Vérifier » : ce qui sera ecrit, que l'agent relit et change avant de valider.
         geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.CodeAffaire, code.Valeur);
         geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.Mode, mode);
+        geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.Deposant, avocat.Abrege.Trim());
         geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.Client, client is { Id: not null } ? client.Abrege : "");
         var qui = client is null ? "les parties" : client.Id is not null ? $"{client.Nom} ({client.Abrege})" : $"{client.Nom} (nouveau client divers)";
         if (articles.Count > 0 && client is not null)
@@ -129,7 +152,7 @@ internal static class AvocatsAcceptation
             geste.Calculer($"{(mode == FacturationV2.ModeFacturer ? "Facture" : "Frais tarifés")} de {CriteresConsultation.Euros(lignes.Sum(l => l.Ttc))} TTC pour {qui}.");
         }
         else geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.Articles, string.Join("\n", articles.Select(a => a.Quantite == 1 ? a.Code : $"{a.Code} x {a.Quantite}")));
-        return new Prevu(evenements, porteur, natureGed, avocat, client, mode, articles, provision);
+        return new Prevu(evenements, porteur, natureGed, avocat, client, mode, articles, provision, avocatFacture);
     }
 
     /// <summary>OPE_FACTU_GESTCOM (:880-905) : le mode du reglage de l'enrolement, d'apres le client (en compte ou divers) ; une assignation en procedure collective a le sien.</summary>
@@ -161,14 +184,10 @@ internal static class AvocatsAcceptation
         return articles;
     }
 
-    private static async Task<Deposant?> DeposantAsync(GesteEnCours geste, string cnbf, IReadOnlyList<int> avocats, CancellationToken ct)
+    private static async Task<Deposant?> DeposantLuAsync(GesteEnCours geste, string condition, object valeur, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT TOP (1) MNDTR_ID_MNDTR, MNDTR_ABREGE FROM v2.MANDATAIRE WHERE MNDTR_ABREGE IS NOT NULL AND MNDTR_ACTIF = 1 AND MNDTR_NUMERO_CNBF = @c ORDER BY MNDTR_ID_MNDTR DESC",
-                         ct, new SqlParameter("@c", cnbf)))
-            if (await r.ReadAsync(ct)) return new Deposant(r.GetInt32(0), r.GetString(1).Trim());
-        if (avocats.Count == 0) return null;
-        await using var a = await geste.LireAsync("SELECT MNDTR_ID_MNDTR, ISNULL(MNDTR_ABREGE, '') FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @i", ct, new SqlParameter("@i", avocats[0]));
-        return await a.ReadAsync(ct) ? new Deposant(a.GetInt32(0), a.GetString(1).Trim()) : null;
+        await using var r = await geste.LireAsync($"SELECT TOP (1) MNDTR_ID_MNDTR, ISNULL(MNDTR_ABREGE, '') FROM v2.MANDATAIRE WHERE {condition} ORDER BY MNDTR_ID_MNDTR DESC", ct, new SqlParameter("@v", valeur));
+        return await r.ReadAsync(ct) ? new Deposant(r.GetInt32(0), r.GetString(1)) : null;
     }
 
     private static async Task<string?> TexteAsync(GesteEnCours geste, string sql, string cle, CancellationToken ct)
@@ -181,7 +200,7 @@ internal static class AvocatsAcceptation
 
     /// <summary>Ecrit l'evenement et ses editions, la provision demandee, la facture et son edition, puis classe l'assignation. Rend ce que l'agent lit et les lignes du journal.</summary>
     internal static async Task<(string Message, IReadOnlyList<TraceGeste> Traces)> EcrireAsync(GesteEnCours geste, Prevu p, CreationV2.InstanceCreee instance, CreationV2.DemandeCreee demande,
-        DateTime saisine, DateTime recueLe, Assignation? assignation, CancellationToken ct)
+        DateTime saisine, DateTime recueLe, IReadOnlyList<Assignation> pieces, CancellationToken ct)
     {
         var (dits, traces) = (new List<string>(), new List<TraceGeste>());
         var bilans = new List<EditionsEvenement.Bilan>();
@@ -213,17 +232,23 @@ internal static class AvocatsAcceptation
                 if (facture is null) throw new Impossible($"Facturation : {motif ?? "rien n'est facturé"}.");
                 dits.Add(facture.Message());
                 traces.AddRange(facture.Traces(cree, demande.Numero));
-                if (facture.Facture is { } f) await FacturationV2.EditionFactureInstanceAsync(geste, instance.Id, demande.Id, demande.Numero, f.Numero, cree ?? client.Id, client, ct, instance.NomCourant);
+                if (facture.Facture is { } f) await FacturationV2.EditionFactureInstanceAsync(geste, instance.Id, demande.Id, demande.Numero, f.Numero, cree ?? client.Id, client, ct, instance.NomCourant, p.AvocatFacture);
             }
         }
 
-        if (assignation is null) dits.Add("l'assignation n'est pas dans la base de la V3 (enrôlement reçu par RIG v2) : elle reste à classer au dossier numérique");
+        if (pieces.Count == 0) dits.Add("l'assignation n'est pas dans la base de la V3 (enrôlement reçu par RIG v2) : elle reste à classer au dossier numérique");
         else
         {
             var libelle = $"{instance.NumRole}-{p.Nature}-{p.Avocat.Abrege}-{recueLe.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)}";
-            var id = await ClasserAsync(geste, p, instance.Id, idPorteur!.Value, libelle, recueLe, assignation, ct);
-            dits.Add("assignation classée au dossier numérique");
-            traces.Add(new TraceGeste(GedGreffe.Famille, $"l'assignation {libelle}", id.ToString(CultureInfo.InvariantCulture), "a cree", null, new { Affaire = instance.NumRole, Fichier = assignation.Nom, assignation.Contenu.Length }));
+            var aClasser = Reunir(pieces);
+            foreach (var piece in aClasser)
+            {
+                var id = await ClasserAsync(geste, p, instance.Id, idPorteur!.Value, libelle, recueLe, piece, ct);
+                traces.Add(new TraceGeste(GedGreffe.Famille, $"l'assignation {libelle}", id.ToString(CultureInfo.InvariantCulture), "a cree", null, new { Affaire = instance.NumRole, Fichier = piece.Nom, piece.Contenu.Length, Pieces = pieces.Count }));
+            }
+            dits.Add(pieces.Count == 1 ? "assignation classée au dossier numérique"
+                : aClasser.Count == 1 ? $"assignation classée au dossier numérique ({pieces.Count} pièces reçues, réunies en une)"
+                : $"{pieces.Count} pièces reçues, classées une par une au dossier numérique (un fichier illisible empêche de les réunir)");
         }
         var texte = string.Join(" ; ", dits.Where(d => d.Length > 0));
         return (texte.Length == 0 ? "" : char.ToUpper(texte[0], Francais) + texte[1..] + ".", traces);
@@ -246,22 +271,21 @@ internal static class AvocatsAcceptation
         await geste.EcrireAsync("""
             UPDATE v2.VIDIGED_INDEX SET VGIDX_DATE_RECEPTION = @le, VGIDX_TYPE_DEPOSANT = 'MANDATAIRE', VGIDX_ID_DEPOSANT = @a, VGIDX_NOM_DEPOSANT = @nom, VGIDX_ID_EVNPR = @e,
                    VGIDX_HAUTEUR_DOCUMENT_DEBUT = @debut, VGIDX_HAUTEUR_DOCUMENT = @fin WHERE VGIDX_ID_VGIDX = @i
-            """, ct, new SqlParameter("@le", recueLe), new SqlParameter("@a", p.Avocat.Id), new SqlParameter("@nom", p.Avocat.Abrege), new SqlParameter("@e", idEvenement),
+            """, ct, new SqlParameter("@le", recueLe), new SqlParameter("@a", p.Avocat.Id), new SqlParameter("@nom", p.Avocat.Abrege.Trim()), new SqlParameter("@e", idEvenement),
             new SqlParameter("@debut", (object?)debut ?? DBNull.Value), new SqlParameter("@fin", (object?)fin ?? DBNull.Value), new SqlParameter("@i", id));
         if (await GedGreffe.RangerAsync(geste, numero, libelle, pages, OriginesGed.Recu, GedGreffe.ReferenceIndex, id, EntitesGed.Instance, idInstance, recueLe, ct) is null)
             throw new InvalidOperationException("L'assignation n'est pas rangée dans la GED du greffe.");
         return id;
     }
 
-    /// <summary>Le nombre de pages et la hauteur de la premiere page (AmiAsposePdf.Height) ; un PDF que la bibliotheque ne lit pas est classe quand meme, sans ces mesures.</summary>
+    /// <summary>Le nombre de pages et la hauteur (<see cref="HauteurPdf"/>) ; un PDF que la bibliotheque ne lit pas est classe quand meme, sans ces mesures.</summary>
     internal static (int? Pages, int? Debut, int? Fin) Mesurer(byte[] contenu, string extension)
     {
         if (extension != "pdf") return (null, null, null);
         try
         {
             using var pdf = PdfReader.Open(new MemoryStream(contenu), PdfDocumentOpenMode.Import);
-            var hauteur = pdf.PageCount == 0 ? (int?)null : (int)Math.Round(pdf.Pages[0].Height.Point);
-            return (pdf.PageCount, hauteur, hauteur);
+            return (pdf.PageCount, HauteurPdf, HauteurPdf);
         }
         // PDFsharp leve une Exception nue sur un PDF tronque (« StartXRef ») : la piece de l'avocat est classee telle qu'elle est, l'affaire est creee.
         catch (Exception e) when (e is not OutOfMemoryException) { return (null, null, null); }

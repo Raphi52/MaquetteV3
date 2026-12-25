@@ -16,7 +16,7 @@ internal sealed class ModuleConsultationJud : IModuleServeur
             (geste, greffe, ct) => EcritureConsultationJud.JouerAsync(geste, async (id, jeton) =>
             {
                 await using var cn = await commune.OuvrirAsync(jeton);
-                return await AvocatsAcceptation.AssignationRecueAsync(cn, greffe, id, jeton);
+                return await AvocatsAcceptation.PiecesRecuesAsync(cn, greffe, id, jeton);
             }, ct));
     }
 }

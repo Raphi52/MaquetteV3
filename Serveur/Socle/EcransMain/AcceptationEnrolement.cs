@@ -25,7 +25,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - v2.NOTE_PROCEDURE : le paiement (note 1) et les tarifs (note 2), au texte de RIG v2 ;
 ///   - v2.DEMAT_RPJC_ENR : accepte, a renvoyer a la plateforme ; la demande validee, au role de l'affaire.
 /// Un code que la V3 ne sait pas traduire, une audience introuvable, une partie sans nom : REFUSE, rien d'ecrit ; RIG v2 ouvre sa saisie pour que
-/// l'agent complete ; la V3 n'en offre que le code affaire et la nature : depuis 2025, 509 audiences sur 509 et tous les codes transmis etaient connus du greffe.
+/// l'agent complete ; la V3 offre le code affaire, la nature et la date de l'acte : depuis 2025, 509 audiences sur 509 et tous les codes transmis etaient connus du greffe.
 /// PUIS (lot 29 du plan-9ec7f16d, 25/12/2026) : l'evenement d'enrolement et son placet, la facture, l'assignation classee au dossier numerique (Echanges/AvocatsAcceptation.cs).
 /// « Vérifier » rend, sans rien ecrire, le code affaire, le client, le mode et les articles que l'agent relit avant de valider.
 /// </summary>
@@ -40,17 +40,17 @@ internal static class AcceptationEnrolement
 
     private sealed record Partie(string Qualifiant, string Civilite, string Designation, string Siren, Dictionary<string, object?> Reste, XmlNode? Adresse);
 
-    /// <summary>Accepte l'enrolement <paramref name="id"/> ; leve rien : un refus est rendu, la transaction du geste est alors annulee. <paramref name="lireAssignation"/> : la piece
-    /// de l'avocat, dans la base commune (null : la V3 ne l'a pas recue).</summary>
-    internal static async Task<IssueGeste> AccepterAsync(GesteEnCours geste, int id, Func<int, CancellationToken, Task<AvocatsAcceptation.Assignation?>> lireAssignation, CancellationToken ct)
+    /// <summary>Accepte l'enrolement <paramref name="id"/> ; leve rien : un refus est rendu, la transaction du geste est alors annulee. <paramref name="lirePieces"/> : les pieces
+    /// de l'avocat, dans la base commune (vide : la V3 ne les a pas recues).</summary>
+    internal static async Task<IssueGeste> AccepterAsync(GesteEnCours geste, int id, Func<int, CancellationToken, Task<IReadOnlyList<AvocatsAcceptation.Assignation>>> lirePieces, CancellationToken ct)
     {
-        try { return await EcrireAsync(geste, id, lireAssignation, ct); }
+        try { return await EcrireAsync(geste, id, lirePieces, ct); }
         catch (AvocatsAcceptation.Impossible e) { return IssueGeste.Refuser(e.Message + " Rien n'est enregistré."); }
         catch (Refus e) { return IssueGeste.Refuser(e.Message + " Rien n'est enregistré."); }
         catch (Exception e) when (e is XmlException or FormatException) { return IssueGeste.Refuser($"Le flux de cet enrôlement ne se lit pas ({e.Message}). Rien n'est enregistré."); }
     }
 
-    private static async Task<IssueGeste> EcrireAsync(GesteEnCours geste, int id, Func<int, CancellationToken, Task<AvocatsAcceptation.Assignation?>> lireAssignation, CancellationToken ct)
+    private static async Task<IssueGeste> EcrireAsync(GesteEnCours geste, int id, Func<int, CancellationToken, Task<IReadOnlyList<AvocatsAcceptation.Assignation>>> lirePieces, CancellationToken ct)
     {
         byte[] flux;
         int idDemande, idAffaire;
@@ -95,9 +95,13 @@ internal static class AcceptationEnrolement
         var prevu = await AvocatsAcceptation.PrevoirAsync(geste, code, nature, Assignation, [.. demandeurs.Concat(defendeurs).Select(p => (p.Qualifiant, p.Designation))], avocats,
             Texte(racine, "paiement/paiementCompteGreffe/identifiantCompteClient"), cnbf, demandeLe.Date, ct);
         geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.Nature, nature);
-        var piece = geste.Demande.Verifier ? null : await lireAssignation(id, ct);
+        // La date de l'acte transmise peut suivre la saisine (enrolement 2935 : l'avocat s'est trompe) : RIG v2 la refuse aussi, et l'agent la corrige.
+        var acte = Saisi(TraitementEnrolement.DateActe) is not { Length: > 0 } jour ? defendeurs.Select(d => d.Reste["PRT_DATE_ACTE"] as DateTime?).Min()
+            : DateTime.TryParse(jour, Francais, DateTimeStyles.None, out var lue) ? lue.Date : throw new Refus($"« {jour} » n'est pas une date.");
+        geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.DateActe, acte?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "");
+        var pieces = geste.Demande.Verifier ? [] : await lirePieces(id, ct);
 
-        var saisie = new InstanceSaisie(codeAffaire, nature, "", Assignation, defendeurs.Select(d => d.Reste["PRT_DATE_ACTE"] as DateTime?).Min(), demandeLe.Date, geste.Maintenant.Date, null);
+        var saisie = new InstanceSaisie(codeAffaire, nature, "", Assignation, acte, demandeLe.Date, geste.Maintenant.Date, null);
         if (VerifierDates(saisie) is { } dates) throw new Refus(dates);
         // La premiere ecriture : les controles sont passes, « Vérifier » s'arrete la.
         foreach (var p in defendeurs.Concat(demandeurs)) p.Reste["PRT_ID_ADRBS"] = p.Adresse is null ? null : await AdresseAsync(geste, p.Adresse, p.Qualifiant == "D" ? "Demandeur" : "Defendeur", p.Designation, ct);
@@ -148,7 +152,7 @@ internal static class AcceptationEnrolement
             ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = VerrouDemandeV2.SequenceurInstance, ["DSSDM_VALEUR_SEQUENCEUR"] = instance.Id.ToString(CultureInfo.InvariantCulture),
         }, ct);
         await EcrireLigneRapportAsync(geste, idDemande, await IdV2Async(geste, ct), 1, "V", ct);
-        var (suite, traces) = await AvocatsAcceptation.EcrireAsync(geste, prevu, instance, new DemandeCreee(idDemande, numeroDemande, idAffaire), demandeLe.Date, demandeLe, piece, ct);
+        var (suite, traces) = await AvocatsAcceptation.EcrireAsync(geste, prevu, instance, new DemandeCreee(idDemande, numeroDemande, idAffaire), demandeLe.Date, demandeLe, pieces, ct);
         return IssueGeste.Ecrit($"Enrôlement accepté : affaire {instance.NumRole}, « {instance.NomCourant} », audience du {audience.Date.ToString("dd/MM/yyyy", Francais)}. {suite}",
             [id.ToString(CultureInfo.InvariantCulture)],
             [new TraceGeste("affaire", $"l'affaire {instance.NumRole} depuis l'enrôlement RPVA {reference}", instance.Id.ToString(CultureInfo.InvariantCulture), "a cree",
@@ -218,10 +222,13 @@ internal static class AcceptationEnrolement
 
     private static DateTime? Jour(XmlNode noeud, string champ) => Texte(noeud, champ) is { } t ? DateTime.Parse(t, Francais) : null;
 
-    /// <summary>Partie.Avocat : le mandataire du numero CNBF (le dernier saisi) ; seul, il est postulant ; a deux, le plaidant est celui de qualite « 1 ». Un avocat inconnu du greffe
+    /// <summary>Partie.Avocat : le mandataire du numero CNBF (le dernier saisi) ; seul, il est postulant ; a deux, le plaidant est celui de qualite « 1 ».
+    /// Deux plaidants sans postulant (6 fois depuis 2025, souvent le meme avocat transmis deux fois) : RIG v2 laisse le postulant vide et le dit en anomalie, l'agent y porte le dernier ;
+    /// la V3 le fait, sinon la demande de provision irait a la partie. Un avocat inconnu du greffe
     /// est une anomalie, que l'ecran montre avant l'acceptation : la partie reste sans mandataire.</summary>
     private static async Task AvocatsAsync(GesteEnCours geste, XmlNodeList avocats, Dictionary<string, object?> reste, CancellationToken ct)
     {
+        var plaidants = new List<int>();
         foreach (XmlNode avocat in avocats)
         {
             var personne = avocat.SelectSingleNode("avocatPersonneMorale") ?? avocat.SelectSingleNode("avocatPersonnePhysique");
@@ -230,7 +237,11 @@ internal static class AcceptationEnrolement
             if (!await r.ReadAsync(ct)) continue;
             reste[avocats.Count > 1 && qualite == "1" ? "PRT_ID_MNDTR_PLAI" : "PRT_ID_MNDTR_POS"] = r.GetInt32(0);
             reste["PRT_MODE_PRESENTATION"] = "RA";
+            if (avocats.Count > 1 && qualite == "1") plaidants.Add(r.GetInt32(0));
         }
+        if (plaidants.Count < 2 || reste.ContainsKey("PRT_ID_MNDTR_POS")) return;
+        reste["PRT_ID_MNDTR_POS"] = plaidants[^1];
+        if (plaidants[^2] == plaidants[^1]) reste.Remove("PRT_ID_MNDTR_PLAI"); else reste["PRT_ID_MNDTR_PLAI"] = plaidants[^2];
     }
 
     /// <summary>GetouCreateAdresseFromXMLRPJC : l'adresse, reprise ou creee ; incomplete ou hors de France, elle reste vide (« Adresse non récupérée », en anomalie a l'ecran).</summary>

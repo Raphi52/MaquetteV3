@@ -65,6 +65,7 @@
     <Compile Include="JudiciaireTribunal.cs" />
     <Compile Include="JudiciaireAnnonces.cs" />
     <Compile Include="JudiciaireInterdits.cs" />
+    <Compile Include="JudiciaireAnnuaire.cs" />
     <Compile Include="JudiciaireAcceptation.cs" />
     <Compile Include="AvocatsAcceptation.cs" />
     <Compile Include="JudiciaireDocuments.cs" />
