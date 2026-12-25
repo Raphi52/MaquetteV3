@@ -689,8 +689,8 @@ L'INPI n'a aucun moyen de dire s'il a reçu une inscription d'office. Une demand
 ### Divergences signalées au portail des bénéficiaires effectifs
 
 `Serveur/Socle/Echanges/DivergencesBeneficiaires.cs`, commande `--divergences 1000` : les 288 signalements que RIG v2 a gardés, refaits depuis leur message, sur le dossier remis dans son état du jour.
-275 sont identiques (divergence, point contesté, rapport de contrôle, demande, noms des pièces), 216 références de flux sur 217. Les 13 écarts : une demande renommée depuis par un agent (« (DAS)… »), ou un dossier,
-un bénéficiaire ou un signalement antérieur modifié depuis.
+275 sont identiques (divergence, point contesté, rapport de contrôle, demande, noms des pièces), 216 références de flux sur 217. Les 13 écarts : 5 demandes renommées depuis par un
+agent (« (DAS)… ») ; 8 où le dossier, le bénéficiaire ou un signalement antérieur a changé depuis.
 
 **La déclaration d'Infogreffe** (`Serveur/Socle/Echanges/DeclarationsDibe.cs`, codes 7 et 9 du rapport) : éteinte par défaut, elle est demandée en https avec authentification Digest seulement. RIG v2 n'a pas gardé les réponses :
 le banc les rejoue avec une doublure qui rend ce que son rapport dit avoir trouvé. **Réglages** : `Echanges:Dibe:Adresse`, `:Identifiant`, `:MotDePasse` (**secrets** : coffre de configuration).
