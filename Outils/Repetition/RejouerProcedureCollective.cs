@@ -26,11 +26,13 @@ internal static partial class RejouerFormalite
         var jour = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date;
         async Task<int?> Lie(string sequenceur) => (await LireAsync(v2, "SELECT TRY_CONVERT(int, DSSDM_VALEUR_SEQUENCEUR) AS i FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d AND DSSDM_CODE_SEQUENCEUR = @c", ("@d", idDemande), ("@c", sequenceur))).FirstOrDefault()?["i"] as int?;
         var depot = await Lie("2D") is { } idDepot ? (await LireAsync(v2, "SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_ID_DPTPC = @p", ("@p", idDepot))).SingleOrDefault() : null;
-        var evenement = (await Lie("2V") ?? depot?["DPTPC_ID_EVNPR"] as int?) is { } idEvenement ? (await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ("@e", idEvenement))).SingleOrDefault() : null;
+        var evenements = await EvenementsAsync(d, await Lie("2P"));
+        var evenement = Principal(evenements, await Lie("2V") ?? depot?["DPTPC_ID_EVNPR"] as int?, deLInstance: false);
+        if (depot is not null && !Equals(depot["DPTPC_ID_EVNPR"], evenement?["EVNPR_ID_EVNPR"])) depot = null;
         // Le depot sans certificat : la demande n'en porte aucun lien (100 des 131 depots de CONVOC_LJ, CONVPLAN et CONV_SANCT), son evenement si.
         if (depot is null && evenement is not null) depot = await DepotDeAsync(evenement["EVNPR_ID_EVNPR"]);
         // Le geste porte sur l'instance quand elle est nommee et que l'evenement, s'il y en a un, n'est pas celui de la procedure.
-        if (await Lie("2J") is not null && (evenement is null || evenement["EVNPR_ID_INSTN"] is not null)) return await ModifierInstanceAsync(jeu, d, adresse, sortie);
+        if (await Lie("2J") is not null && (evenement is null || evenements.Any(e => e["EVNPR_ID_INSTN"] is not null))) return await ModifierInstanceAsync(jeu, d, adresse, sortie);
         if (await Lie("2P") is not { } pc) { sortie.WriteLine($"MPC {idDemande} : ni instance ni procedure."); return 2; }
         var p = (await LireAsync(v2, "SELECT * FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @p", ("@p", pc))).Single();
 
@@ -40,7 +42,9 @@ internal static partial class RejouerFormalite
         var pieces = await PiecesAsync(v2, d);
         if (evenement is not null)
         {
-            await ExecuterSqlAsync(v3, "UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_ID_PRCLL = (SELECT TOP (1) PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL <> @p ORDER BY PRCLL_ID_PRCLL) WHERE EVNPR_ID_EVNPR = @e", ("@p", pc), ("@e", evenement["EVNPR_ID_EVNPR"]));
+            await MettreDeCoteAsync(v3, evenement);
+            var autres = await AutresEvenementsAsync(v3, d, evenements.Where(e => e != evenement), deLInstance: false, jour);
+            valeurs[GesteEcran.Cle("Événements", "Autres évènements survenus")] = autres;
             valeurs[GesteEcran.Cle("Événements", "Code de l'évènement survenu")] = T(evenement, "EVNPR_CODE_EVE_PRO");
             valeurs[GesteEcran.Cle("Événements", "Date de l'évènement survenu")] = Decalee(evenement["EVNPR_DATE"], jour);
             valeurs[GesteEcran.Cle("Événements", "Auteur de l'évènement survenu")] = T(evenement, "EVNPR_AUTEUR");
@@ -56,7 +60,7 @@ internal static partial class RejouerFormalite
                 valeurs[GesteEcran.Cle("Instances liées", "Instance à ouvrir")] = T(deTravail, "r");
             if (await Lie("2U") is { } idJal && (await LireAsync(v2, "SELECT PBLCT_TEXTE_JAL AS t, PBLCT_DESTINATAIRE AS j FROM dbo.PUBLICITE WHERE PBLCT_ID_PBLCT = @u", ("@u", idJal))).SingleOrDefault() is { } jal)
                 (valeurs[GesteEcran.Cle("Événements", "Journal d'annonces légales")], valeurs[GesteEcran.Cle("Événements", "Texte de la publicité JAL")]) = (T(jal, "j"), T(jal, "t"));
-            quoi = $"evenement {T(evenement, "EVNPR_CODE_EVE_PRO")}{(depot is null ? "" : $" et son depot {T(depot, "DPTPC_CATEGORIE_DEPOT")}")}";
+            quoi = $"{(autres.Length > 0 ? $"{autres.Split('\n').Length} autre(s) evenement(s) + " : "")}evenement {T(evenement, "EVNPR_CODE_EVE_PRO")}{(depot is null ? "" : $" et son depot {T(depot, "DPTPC_CATEGORIE_DEPOT")}")}";
         }
         else if (await CourriersAsync(v2, d, "PROC_COLL") is { Length: > 0 } courriers)
         {
@@ -114,7 +118,7 @@ internal static partial class RejouerFormalite
             ], jour, sortie);
             ecarts += await ComparerEditionsAsync(v2, v3, d, neuve, jour, sortie, ApresLaSignature);
         }
-        if (evenement is not null) ecarts += await ComparerEvenementAsync(v2, v3, evenement, depot, borne, jour, sortie);
+        if (evenement is not null) ecarts += await ComparerEvenementAsync(v2, v3, evenement, depot, borne, jour, sortie, evenements.Count > 1);
         sortie.WriteLine($"  MPC {idDemande} : {ecarts} ecart(s)");
         return ecarts == 0 ? 0 : 4;
     }

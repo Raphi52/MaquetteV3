@@ -274,7 +274,24 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         var (pieces, refusPieces) = await PiecesAffaireV2.PreparerAsync(geste, await PiecesAffaireV2.DeLInstanceAsync(geste.Base, geste.Transaction, n, ct),
             () => EditionsEvenementV2.ListeAsync(geste, new EditionsEvenementV2.Instance(n, i.Role, null, null, null, null), new EditionsEvenementV2.Acteurs(true), ct), $"de l'instance {i.Role}", ct);
         if (pieces is null) return refusPieces!;
-        if (changes.Count == 0 && !facturer && notePrevue is null && reponsePrevue is null && planEtapes.Vide && courriers.Count == 0 && pieces.Count == 0 && reprise is null
+        // Les evenements de la PROCEDURE, dans la meme demande (AutresEvenementsPcV2) : seulement quand l'instance est ouverte depuis elle.
+        var saisieProcedure = (geste.Valeur(EtapesInstanceV2.SectionEvenements, AutresEvenementsPcV2.ChampDeLInstance) ?? "").Trim();
+        if (saisieProcedure.Length > 0 && procedure is null)
+            return IssueGeste.Refuser($"« {AutresEvenementsPcV2.ChampDeLInstance} » : ouvrez l'instance depuis sa procédure (« Instances liées ») pour y ajouter un évènement de la procédure.",
+                [IssueGeste.Champ(EtapesInstanceV2.SectionEvenements, AutresEvenementsPcV2.ChampDeLInstance, "ouvrez l'instance depuis sa procédure.")]);
+        var pcDeTravail = procedure is null ? null : new DepotsPcV2.Pc(procedure.Id, procedure.Numero, procedure.Nom, procedure.AuForfait, procedure.IdClient);
+        List<AutresEvenementsPcV2.Prevu> evenementsProcedure = [];
+        if (pcDeTravail is not null && saisieProcedure.Length > 0)
+        {
+            // La liste de la procedure et celle de l'instance de travail (DestinatairesEditionsLot2.cs:1912-1925).
+            var (prevus, refusEvenements) = await AutresEvenementsPcV2.PreparerAsync(geste, EtapesInstanceV2.SectionEvenements, AutresEvenementsPcV2.ChampDeLInstance, pcDeTravail, !procedure!.Pc, saisieProcedure,
+                async () => [.. procedure.Pc ? await EditionsEvenementV2.ListePcAsync(geste, procedure.Id, ct) : await EditionsEvenementV2.ListePreventionAsync(geste, procedure.Id, ct),
+                             .. (await EditionsEvenementV2.ListeAsync(geste, new EditionsEvenementV2.Instance(n, i.Role, null, null, null, null), new EditionsEvenementV2.Acteurs(true), ct)).Where(d => d.Code.StartsWith("PART_", StringComparison.Ordinal))],
+                $"de {procedure.EnMots}", ct);
+            if (prevus is null) return refusEvenements!;
+            evenementsProcedure = prevus;
+        }
+        if (changes.Count == 0 && !facturer && evenementsProcedure.Count == 0 && notePrevue is null && reponsePrevue is null && planEtapes.Vide && courriers.Count == 0 && pieces.Count == 0 && reprise is null
             && tribunal is null)
             return IssueGeste.Refuser($"Aucun champ n'est modifié : l'instance {i.Role} garde ses valeurs.");
 
@@ -373,8 +390,16 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         // Le courrier divers, edite sur la demande (lot 42).
         var courriersEcrits = new List<(string Precision, TraceGeste Trace)>();
         var numerosInstance = courriers.Count + pieces.Count == 0 ? "" : await EditionsEvenement.RoleEtRepertoireAsync(geste, n, i.Role, ct);
-        foreach (var courrier in courriers) courriersEcrits.Add(await EtapesMjudV2.EcrireCourrierAsync(geste, courrier, demande.Id, demande.Numero, ct, numerosInstance));
+        foreach (var courrier in courriers) courriersEcrits.Add(await EtapesMjudV2.EcrireCourrierAsync(geste, courrier, demande.Id, demande.Numero, ct,
+            courrier.CodeSource == "INSTANCE" ? numerosInstance : await EditionsEvenement.NumeroProcedureAsync(geste, n, ct)));
         traces.AddRange(courriersEcrits.Select(c => c.Trace));
+        List<string> messagesProcedure = [];
+        if (evenementsProcedure.Count > 0)
+        {
+            (messagesProcedure, var tracesProcedure) = await AutresEvenementsPcV2.EcrireAsync(geste, evenementsProcedure, pcDeTravail!, !procedure!.Pc, demande.Id, demande.Numero, ct);
+            traces.AddRange(tracesProcedure);
+            await DepotsInstanceV2.LierAuxSourcesAsync(geste, demande.Id, ct);
+        }
         var precisionPieces = pieces.Count == 0 ? null : await PiecesAffaireV2.EcrireAsync(geste, demande.Id, numerosInstance, pieces, ct);
 
         // La facture de la demande (le mode « Facturer » impose, PROC_MJUD.cs:82-85), dans l'affaire de l'instance.
@@ -411,7 +436,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
             var imprimer = impressionSaisie.Length > 0 ? impressionSaisie == FacturationV2.ImprimerFacture
                 : commentee.Client.Type != "C" || await ProcedureDeLInstanceAsync(geste, n, ct) is null || await EcrivainProceduresCollectives.ImprimerAuCompteAsync(geste, ct);
             var edition = await FacturationV2.EditionFactureInstanceAsync(geste, n, demande.Id, demande.Numero, ecrite.Facture.Numero,
-                idClientCree ?? commentee.Client.Id, commentee.Client, ct, imprimer);
+                idClientCree ?? commentee.Client.Id, commentee.Client, ct, imprimer, aUnePartie: parProcedure);
             facture = $"{ecrite.Message()} ; {edition}";
             traces.AddRange(ecrite.Traces(idClientCree));
             }
@@ -429,6 +454,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         precisions.AddRange(editions);
         precisions.AddRange(courriersEcrits.Select(c => c.Precision));
         if (precisionPieces is not null) precisions.Add(precisionPieces);
+        precisions.AddRange(messagesProcedure);
         if (facture is not null) precisions.Add(facture);
         return IssueGeste.Ecrit($"Instance {i.Role} enregistrée dans la base du greffe : {string.Join(" ; ", precisions)}. {NonRepris}", [idFiche], [.. traces]);
     }

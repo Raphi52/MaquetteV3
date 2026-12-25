@@ -29,12 +29,11 @@ internal static partial class RejouerFormalite
         return (await LireAsync(rigDev, "SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_ID_EVNPR = @e", ("@e", evenement))).FirstOrDefault();
     }
 
-    /// <summary>Le certificat du depot : ses destinataires, ou la case « Sans certificat de dépôt » quand l'agent l'avait decoche.</summary>
+    /// <summary>Le certificat du depot : ses destinataires, ou « Aucun » quand la demande n'en a pas.</summary>
     private static async Task CertificatAsync(SqlConnection v2, Dictionary<string, object?> d, Dictionary<string, object?> depot, Action<string, string> saisir)
     {
         var destinataires = await DestinatairesAsync(v2, d, "DEPOT_PC", depot["DPTPC_NUMERO_SOURCE"]);
-        saisir("Destinataires du certificat", destinataires);
-        if (destinataires.Length == 0) saisir("Sans certificat de dépôt", "true");
+        saisir("Destinataires du certificat", destinataires.Length == 0 ? "Aucun" : destinataires);
     }
 
     /// <summary>Les destinataires que l'agent a gardes au tableau des editions pour l'evenement (« Aucun » quand il les a tous retires). RIGV3_REJEU_SANS_CHOIX=1 : ce choix n'est pas ressaisi, pour
@@ -43,35 +42,76 @@ internal static partial class RejouerFormalite
     {
         if (Environment.GetEnvironmentVariable("RIGV3_REJEU_SANS_CHOIX") == "1") return "";
         var gardes = (await DestinatairesAsync(v2, d, "EVT_PROC", evenement["EVNPR_NUMERO_SOURCE"])).Split('\n').ToList();
-        foreach (var source in new[] { "BODACC", "PUBLICITE", "CASIER" }) gardes.AddRange((await DestinatairesAsync(v2, d, source)).Split('\n'));
+        if (T(evenement, "EVNPR_CODE_EVE_PRO") == "PROVPC") gardes.AddRange(await ProvisionAsync(v2, d));
+        if (evenement["EVNPR_ID_INSTN"] is null) foreach (var source in new[] { "BODACC", "PUBLICITE", "CASIER" }) gardes.AddRange((await DestinatairesAsync(v2, d, source)).Split('\n'));
         return gardes.Where(g => g.Length > 0).Distinct().ToList() is { Count: > 0 } tous ? string.Join("\n", tous) : "Aucun";
     }
 
-    /// <summary>Les autres evenements de la MEME instance que la demande a enregistres (ses editions les nomment ; DOSSIER_DEMANDE n'en garde qu'un), une ligne « code date ; destinataires » chacun. Lus
-    /// dans RIG_DEV : la copie du jeu n'a que l'evenement lie.</summary>
-    private static async Task<string> AutresEvenementsAsync(SqlConnection v3, Dictionary<string, object?> d, Dictionary<string, object?> evenement, int instance, DateTime jour)
+    /// <summary>Les evenements que la demande a enregistres, dans l'ordre ou ils sont nes : ceux que nomment ses liens (2V, 2D, 2C, 2U) et ses editions ; et la demande de provision (PROVPC), dont l'edition ne
+    /// nomme que la procedure. Lus dans RIG_DEV : la copie du jeu n'a que ceux des liens.</summary>
+    private static async Task<List<Dictionary<string, object?>>> EvenementsAsync(Dictionary<string, object?> d, int? pc)
+    {
+        await using var rigDev = new SqlConnection(Source);
+        await rigDev.OpenAsync();
+        return await LireAsync(rigDev, """
+            SET NOCOUNT ON;
+            SELECT DMNED_CODE_ENTITE_SOURCE AS s, DMNED_VALEUR_ID_SOURCE AS v, DMNED_CODE_MAQUETTE AS m INTO #e FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d;
+            SELECT DSSDM_CODE_SEQUENCEUR AS q, TRY_CONVERT(int, DSSDM_VALEUR_SEQUENCEUR) AS v INTO #l FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d;
+            SELECT EVNPR_ID_EVNPR AS i INTO #n FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE IN (SELECT v FROM #e WHERE s = 'EVT_PROC')
+            UNION SELECT v FROM #l WHERE q = '2V'
+            UNION SELECT DPTPC_ID_EVNPR FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN (SELECT v FROM #e WHERE s = 'DEPOT_PC') OR DPTPC_ID_DPTPC IN (SELECT v FROM #l WHERE q = '2D')
+            UNION SELECT BDCCR_ID_EVNPR FROM dbo.BODACC WHERE BDCCR_NUMERO_SOURCE IN (SELECT v FROM #e WHERE s = 'BODACC') OR BDCCR_ID_BDCRC IN (SELECT v FROM #l WHERE q = '2C')
+            UNION SELECT PBLCT_ID_EVNPR FROM dbo.PUBLICITE WHERE PBLCT_NUMERO_SOURCE IN (SELECT v FROM #e WHERE s = 'PUBLICITE') OR PBLCT_ID_PBLCT IN (SELECT v FROM #l WHERE q = '2U')
+            UNION SELECT MAX(EVNPR_ID_EVNPR) FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = @p AND EVNPR_CODE_EVE_PRO = 'PROVPC' AND EVNPR_SURVENU = 1 AND ABS(DATEDIFF(day, EVNPR_DATE, @j)) <= 3
+                  AND EXISTS (SELECT 1 FROM #e WHERE m = '3801_DEM_PROVISIONPC');
+            SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN (SELECT i FROM #n) ORDER BY EVNPR_ID_EVNPR;
+            """, ("@d", d["DMND_ID_DMND"]), ("@p", pc ?? 0), ("@j", d["DMND_DATE_VALIDATION"]));
+    }
+
+    /// <summary>L'evenement principal du geste : celui que la demande nomme (2V, ou son depot 2D) s'il est de la fiche ouverte, sinon le premier de cette fiche.</summary>
+    private static Dictionary<string, object?>? Principal(IReadOnlyList<Dictionary<string, object?>> evenements, int? nomme, bool deLInstance)
+        => evenements.Where(e => (e["EVNPR_ID_INSTN"] is not null) == deLInstance).OrderBy(e => Equals(e["EVNPR_ID_EVNPR"], nomme) ? 0 : 1).FirstOrDefault();
+
+    /// <summary>Une ligne « code date ; destinataires » par autre evenement de l'instance (<paramref name="deLInstance"/>) ou de la procedure ; chacun est d'abord mis de cote dans la V3.</summary>
+    private static async Task<string> AutresEvenementsAsync(SqlConnection v3, Dictionary<string, object?> d, IEnumerable<Dictionary<string, object?>> evenements, bool deLInstance, DateTime jour)
     {
         await using var rigDev = new SqlConnection(Source);
         await rigDev.OpenAsync();
         var lignes = new List<string>();
-        foreach (var e in await LireAsync(rigDev, """
-            SELECT v.EVNPR_ID_EVNPR, v.EVNPR_CODE_EVE_PRO, v.EVNPR_DATE, v.EVNPR_NUMERO_SOURCE FROM dbo.EVENEMENT_PROCEDURE AS v WHERE v.EVNPR_ID_INSTN = @i AND v.EVNPR_ID_EVNPR <> @e AND v.EVNPR_SURVENU = 1
-              AND EXISTS (SELECT 1 FROM dbo.DEMANDE_EDITION AS x LEFT JOIN dbo.DEPOT_PC AS p ON x.DMNED_CODE_ENTITE_SOURCE = 'DEPOT_PC' AND p.DPTPC_NUMERO_SOURCE = x.DMNED_VALEUR_ID_SOURCE
-                          WHERE x.DMNED_ID_DMND = @d AND (x.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' AND x.DMNED_VALEUR_ID_SOURCE = v.EVNPR_NUMERO_SOURCE OR p.DPTPC_ID_EVNPR = v.EVNPR_ID_EVNPR))
-            ORDER BY v.EVNPR_ID_EVNPR
-            """, ("@i", instance), ("@e", evenement["EVNPR_ID_EVNPR"]), ("@d", d["DMND_ID_DMND"])))
+        foreach (var e in evenements.Where(e => (e["EVNPR_ID_INSTN"] is not null) == deLInstance))
         {
-            await ExecuterSqlAsync(v3, "UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_ID_INSTN = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_INSTN <> @i ORDER BY INSTN_ID_INSTN) WHERE EVNPR_ID_EVNPR = @e", ("@i", instance), ("@e", e["EVNPR_ID_EVNPR"]));
-            var gardes = await DestinatairesAsync(rigDev, d, "EVT_PROC", e["EVNPR_NUMERO_SOURCE"]);
+            await MettreDeCoteAsync(v3, e);
+            var gardes = (await DestinatairesAsync(rigDev, d, "EVT_PROC", e["EVNPR_NUMERO_SOURCE"])).Split('\n').ToList();
+            if (!deLInstance)
+                foreach (var (table, cle, numero, source) in new[] { ("BODACC", "BDCCR_ID_EVNPR", "BDCCR_NUMERO_SOURCE", "BODACC"), ("PUBLICITE", "PBLCT_ID_EVNPR", "PBLCT_NUMERO_SOURCE", "PUBLICITE") })
+                    foreach (var a in await LireAsync(rigDev, $"SELECT {numero} AS n FROM dbo.{table} WHERE {cle} = @e", ("@e", e["EVNPR_ID_EVNPR"]))) gardes.AddRange((await DestinatairesAsync(rigDev, d, source, a["n"])).Split('\n'));
+            if (T(e, "EVNPR_CODE_EVE_PRO") == "PROVPC") gardes.AddRange(await ProvisionAsync(rigDev, d));
+            gardes = [.. gardes.Where(g => g.Length > 0).Distinct()];
             var date = DateTime.Today + (Convert.ToDateTime(e["EVNPR_DATE"], CultureInfo.InvariantCulture).Date - jour);
-            lignes.Add($"{T(e, "EVNPR_CODE_EVE_PRO")} {date:dd/MM/yyyy} ; {(gardes.Length == 0 ? "Aucun" : gardes.Replace("\n", " ; ", StringComparison.Ordinal))}");
+            // La categorie, quand le code n'en impose pas.
+            var categorie = await DepotDeAsync(e["EVNPR_ID_EVNPR"]) is { } depot && !(await LireAsync(rigDev, $"SELECT {(deLInstance ? "R_CODEEVEPRO_CATEGORIE_DEPOT_INS" : "R_CODEEVEPRO_CATEGORIE_DEPOT")} AS c FROM dbo.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ("@c", e["EVNPR_CODE_EVE_PRO"]))).Any(c => T(c, "c").Length > 0)
+                ? " " + T(depot, "DPTPC_CATEGORIE_DEPOT") : "";
+            lignes.Add($"{T(e, "EVNPR_CODE_EVE_PRO")} {date:dd/MM/yyyy}{categorie} ; {(gardes.Count == 0 ? "Aucun" : string.Join(" ; ", gardes))}");
         }
         return string.Join("\n", lignes);
     }
 
+    private static async Task<IEnumerable<string>> ProvisionAsync(SqlConnection v2, Dictionary<string, object?> d)
+        => (await LireAsync(v2, "SELECT ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '') AS c, ISNULL(DMNED_VALEUR_ID_DESTINATAIRE, '') AS v FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_MAQUETTE = '3801_DEM_PROVISIONPC' ORDER BY DMNED_ID_DMNED",
+            ("@d", d["DMND_ID_DMND"]))).Select(Destinataire);
+
+    /// <summary>L'evenement de RIG v2 quitte son affaire dans la V3 (rattache a une autre) : la V3 va l'ecrire a son tour.</summary>
+    private static Task MettreDeCoteAsync(SqlConnection v3, Dictionary<string, object?> e)
+    {
+        var (colonne, table, cle) = e["EVNPR_ID_INSTN"] is not null ? ("EVNPR_ID_INSTN", "INSTANCE", "INSTN_ID_INSTN") : e["EVNPR_ID_PRCLL"] is not null ? ("EVNPR_ID_PRCLL", "PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL")
+            : ("EVNPR_ID_PREVE", "PREVENTION", "PREVE_ID_PREVE");
+        return ExecuterSqlAsync(v3, $"UPDATE v2.EVENEMENT_PROCEDURE SET {colonne} = (SELECT TOP (1) {cle} FROM v2.{table} WHERE {cle} <> @i ORDER BY {cle}) WHERE EVNPR_ID_EVNPR = @e", ("@i", e[colonne]), ("@e", e["EVNPR_ID_EVNPR"]));
+    }
+
     /// <summary>
-    /// L'AVANT de deux reglages et d'une fonction que RIG_DEV a perdus depuis, dit a chaque fois :
+    /// L'AVANT de deux reglages et des mandataires que RIG_DEV a perdus depuis, dit a chaque fois :
     ///   - OPNPAIDCA et OPRETDCA, types de decision de POP5 jusqu'au 13/01/2026 et au 22/05/2025 (derniere decision de RIG_DEV), sortis de CODE_AFFAIRE depuis ;
+    ///   - un mandataire dont la mission a pris fin apres la demande ;
     ///   - le mandataire judiciaire (MDJ) devenu liquidateur quand la procedure a ete convertie : la demande ecrit encore au « MDJ ».
     /// </summary>
     private static async Task RemettreAvantAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, string typeDecision, object? pc, TextWriter sortie)
@@ -82,6 +122,13 @@ internal static partial class RejouerFormalite
             sortie.WriteLine($"  avant : {typeDecision} remis parmi les types de decision de POP5");
         }
         if (pc is null) return;
+        foreach (var m in await LireAsync(v2, "SELECT DISTINCT DMNED_CODE_ENTITE_DESTINATAIRE AS c, TRY_CONVERT(int, DMNED_VALEUR_ID_DESTINATAIRE) AS m FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND TRY_CONVERT(int, DMNED_VALEUR_ID_DESTINATAIRE) IS NOT NULL AND DMNED_CODE_ENTITE_DESTINATAIRE IS NOT NULL", ("@d", d["DMND_ID_DMND"])))
+            if ((await LireAsync(v3, "SELECT 1 AS n FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = @p AND GRRPC_ID_MNDPC = @m AND GRRPC_FONCTION_PC = @c AND GRRPC_FIN_MISSION = 1 AND (GRRPC_DATE_FIN IS NULL OR GRRPC_DATE_FIN > @j)",
+                    ("@p", pc), ("@m", m["m"]), ("@c", m["c"]), ("@j", Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date))).Count > 0)
+            {
+                await ExecuterSqlAsync(v3, "UPDATE v2.GERER_PC SET GRRPC_FIN_MISSION = 0, GRRPC_DATE_FIN = NULL WHERE GRRPC_ID_PRCLL = @p AND GRRPC_ID_MNDPC = @m AND GRRPC_FONCTION_PC = @c", ("@p", pc), ("@m", m["m"]), ("@c", m["c"]));
+                sortie.WriteLine($"  avant : le mandataire {m["m"]} est encore {T(m, "c")}, sa mission a pris fin depuis");
+            }
         foreach (var m in await LireAsync(v2, "SELECT DISTINCT TRY_CONVERT(int, DMNED_VALEUR_ID_DESTINATAIRE) AS m FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_DESTINATAIRE = 'MDJ' AND TRY_CONVERT(int, DMNED_VALEUR_ID_DESTINATAIRE) IS NOT NULL", ("@d", d["DMND_ID_DMND"])))
             if ((await LireAsync(v3, """
                     SELECT 1 AS n FROM v2.GERER_PC AS g WHERE g.GRRPC_ID_PRCLL = @p AND g.GRRPC_ID_MNDPC = @m AND g.GRRPC_FONCTION_PC = 'LIQ'
@@ -135,13 +182,13 @@ internal static partial class RejouerFormalite
             ? f["i"] is true ? "Imprimer" : "Ne pas imprimer" : "";
 
     /// <summary>Les courriers divers de la demande (editions de <paramref name="source"/> hors facture), une ligne « CODE ; destinataire » chacun, par leur maquette.</summary>
-    private static async Task<string> CourriersAsync(SqlConnection v2, Dictionary<string, object?> d, string source)
+    private static async Task<string> CourriersAsync(SqlConnection v2, Dictionary<string, object?> d, string source, string autre = "")
         => string.Join("\n", (await LireAsync(v2, """
             SELECT m.COUJU_CODE AS k, CASE WHEN m.COUJU_WITH_DEST = 0 THEN '' WHEN e.DMNED_CODE_ENTITE_DESTINATAIRE IS NULL THEN 'DI' ELSE CONCAT(e.DMNED_CODE_ENTITE_DESTINATAIRE, '/', e.DMNED_VALEUR_ID_DESTINATAIRE) END AS q
             FROM dbo.DEMANDE_EDITION AS e CROSS APPLY (SELECT TOP (1) c.COUJU_CODE, c.COUJU_WITH_DEST FROM dbo.COURRIER_JUDICIAIRE AS c JOIN dbo.PARAMETRE_EDITION AS p ON p.PRMED_CODE = c.COUJU_CODE_PRMED
                 WHERE c.COUJU_ACTIF = 1 AND CONVERT(varchar(max), p.PRMED_LISTE) LIKE '%CODE_MAQUETTE="' + e.DMNED_CODE_MAQUETTE + '"%' ORDER BY c.COUJU_ID_COUJU) AS m
-            WHERE e.DMNED_ID_DMND = @d AND e.DMNED_CODE_ENTITE_SOURCE = @s AND e.DMNED_CODE_MAQUETTE NOT LIKE 'FACT[_]%' ORDER BY e.DMNED_ID_DMNED
-            """, ("@d", d["DMND_ID_DMND"]), ("@s", source))).Select(x => T(x, "q").Length == 0 ? T(x, "k") : $"{T(x, "k")} ; {T(x, "q")}").Distinct());
+            WHERE e.DMNED_ID_DMND = @d AND e.DMNED_CODE_ENTITE_SOURCE IN (@s, @a) AND e.DMNED_CODE_MAQUETTE NOT LIKE 'FACT[_]%' AND e.DMNED_CODE_MAQUETTE <> '3801_DEM_PROVISIONPC' ORDER BY e.DMNED_ID_DMNED
+            """, ("@d", d["DMND_ID_DMND"]), ("@s", source), ("@a", autre))).Select(x => T(x, "q").Length == 0 ? T(x, "k") : $"{T(x, "k")} ; {T(x, "q")}").Distinct());
 
     /// <summary>La facture du geste. Celle que RIG v2 a faite un AUTRE jour, sans aucun article de la demande, regroupe des articles d'autres demandes de l'affaire et prend le numero de la derniere : hors
     /// du geste (RIG_DEV, MJUD : 6635810 validee le 07/04/2025, facturee le 15/04).</summary>
@@ -156,6 +203,7 @@ internal static partial class RejouerFormalite
     /// <summary>
     /// LES EXCUSES CALCULEES, les memes pour toutes les demandes :
     ///   - le XML de la facture en GED : RIG v2 ne le range que depuis le 09/03/2026 (lot 35, D14) ;
+    ///   - le libelle de la source d'un certificat, selon le cache de l'agent ;
     ///   - la facture faite un autre jour, sans article de la demande (FactureDuGeste) ;
     ///   - la date de la demande de taxe (TPG), posee apres la validation ; la facture d'un article tarife, faite par une AUTRE demande ;
     ///   - le nom de l'affaire : celui de la V3 est ecrit par une demande plus recente de RIG_DEV sur la meme instance (une partie changee depuis) ;
@@ -178,6 +226,9 @@ internal static partial class RejouerFormalite
         {
             await using var rigDev = new SqlConnection(Source);
             await rigDev.OpenAsync();
+            // GetLibelleSource (DemandeEdition.cs:3370-3395) : le n° du depot s'il est deja dans le cache de l'agent, sinon le libelle de l'entite, « Dépôt PC » (RIG_DEV : 5 484 certificats sur 5 531).
+            if (colonne == "DMNED_LIBELLE_SOURCE" && T(nee, "DMNED_CODE_ENTITE_SOURCE") == "DEPOT_PC" && T(nee, "DMNED_LIBELLE_DOCUMENT").EndsWith(" - " + T(nee, colonne), StringComparison.Ordinal) && T(ecrite, colonne) == "Dépôt PC")
+                return "le libelle dependait du cache de l'agent (DemandeEdition.cs:3387-3390)";
             if (colonne == "DMNED_LES_NUMEROS" && SansPc(Chiffres.Replace(T(nee, colonne), "9"), Chiffres.Replace(T(ecrite, colonne), "9"))) return "procedure ouverte apres la demande";
             if (colonne == "DMNED_LIBELLE_DOCUMENT" && T(nee, "DMNED_CODE_ENTITE_SOURCE") == "DECI_JUDICIAIRE"
                 && (await LireAsync(rigDev, "SELECT DCJDC_TYPE_DECISION AS t FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE = @s", ("@s", nee["DMNED_VALEUR_ID_SOURCE"]))).FirstOrDefault() is { } actuelle

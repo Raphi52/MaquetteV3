@@ -61,13 +61,17 @@ internal static partial class RejouerFormalite
         }
         // L'evenement ajoute, celui de la demande ou celui de son depot.
         var depot = await Lie("2D") is { } idDepot ? (await LireAsync(v2, "SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_ID_DPTPC = @p", ("@p", idDepot))).SingleOrDefault() : null;
-        var evenement = (await Lie("2V") ?? depot?["DPTPC_ID_EVNPR"] as int?) is { } idEvenement ? (await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ("@e", idEvenement))).SingleOrDefault() : null;
+        var evenements = await EvenementsAsync(d, i["INSTN_ID_PRCLL"] as int?);
+        var evenement = Principal(evenements, await Lie("2V") ?? depot?["DPTPC_ID_EVNPR"] as int?, deLInstance: true);
+        if (depot is not null && !Equals(depot["DPTPC_ID_EVNPR"], evenement?["EVNPR_ID_EVNPR"])) depot = null;
+        var deLaProcedure = await AutresEvenementsAsync(v3, d, evenements, deLInstance: false, jour);
+        if (deLaProcedure.Length > 0) { Saisir("Événements", "Événements de la procédure", deLaProcedure); gestes.Add($"evenement(s) de la procedure : {string.Join(", ", deLaProcedure.Split('\n').Select(l => l.Split(' ')[0]))}"); }
         // Le depot sans certificat : la demande n'en porte aucun lien (100 des 131 depots de CONVOC_LJ, CONVPLAN et CONV_SANCT), son evenement si.
         if (depot is null && evenement is not null) depot = await DepotDeAsync(evenement["EVNPR_ID_EVNPR"]);
         await RemettreAvantAsync(v2, v3, d, decision is null ? "" : T(decision, "DCJDC_TYPE_DECISION"), i["INSTN_ID_PRCLL"], sortie);
         if (evenement is not null)
         {
-            await ExecuterSqlAsync(v3, "UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_ID_INSTN = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_INSTN <> @i ORDER BY INSTN_ID_INSTN) WHERE EVNPR_ID_EVNPR = @e", ("@i", instance), ("@e", evenement["EVNPR_ID_EVNPR"]));
+            await MettreDeCoteAsync(v3, evenement);
             Saisir("Événements", "Code évènement de procédure", T(evenement, "EVNPR_CODE_EVE_PRO"));
             Saisir("Événements", "Date", Decalee(evenement["EVNPR_DATE"], jour));
             Saisir("Événements", "Auteur", T(evenement, "EVNPR_AUTEUR"));
@@ -78,7 +82,7 @@ internal static partial class RejouerFormalite
                 await CertificatAsync(v2, d, depot, (champ, valeur) => Saisir("Événements", champ, valeur));
             }
             Saisir("Événements", "Destinataires des éditions", await GardesAsync(v2, d, evenement));
-            autres = await AutresEvenementsAsync(v3, d, evenement, instance!.Value, jour);
+            autres = await AutresEvenementsAsync(v3, d, evenements.Where(e => e != evenement && Equals(e["EVNPR_ID_INSTN"], instance)), deLInstance: true, jour);
             Saisir("Événements", "Autres événements survenus", autres);
             if (autres.Length > 0) gestes.Add($"{autres.Split('\n').Length} autre(s) evenement(s)");
             gestes.Add($"evenement {T(evenement, "EVNPR_CODE_EVE_PRO")}{(depot is null ? "" : $" et son depot {T(depot, "DPTPC_CATEGORIE_DEPOT")}")}");
@@ -94,7 +98,7 @@ internal static partial class RejouerFormalite
             Saisir("Facturation", "Impression de la facture", await ImpressionAsync(v2, d));
             gestes.Add($"{(facture is null ? "articles tarifes, sans facture :" : "facture de")} {articles.Count} article(s)");
         }
-        if (await CourriersAsync(v2, d, "INSTANCE") is { Length: > 0 } courriers) { Saisir("Courrier", "Autres courriers", courriers); gestes.Add("courrier(s)"); }
+        if (await CourriersAsync(v2, d, "INSTANCE", "PROC_COLL") is { Length: > 0 } courriers) { Saisir("Courrier", "Autres courriers", courriers); gestes.Add("courrier(s)"); }
         if (await PiecesAsync(v2, d) is { Length: > 0 } pieces) { Saisir("Courrier", "Pièces à envoyer", pieces); gestes.Add("piece(s) de la GED"); }
         if (gestes.Count == 0)
         {

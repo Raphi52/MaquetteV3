@@ -239,6 +239,15 @@ internal static partial class DepotsPcV2
         return new SurvenuEcrit(evenement, numeroSource, futur?.Id, futur?.Code);
     }
 
+    /// <summary>LE TEXTE DE LA CONVOCATION d'un evenement de procedure SAISI a l'ecran (OPE_EVENEMENT.ULTTBTexteConvocEvePro_VisibleChanged, :1443-1451) : celui du code, qu'il porte la convocation ou non --
+    /// RIG_DEV : 4COL et 8TAX saisis en MPC l'ont, les 1 093 8TAX nes d'un traitement ne l'ont pas. Lot 38 du plan-9ec7f16d.</summary>
+    internal static async Task PoserConvocationAsync(GesteEnCours geste, int idEvenement, string code, CancellationToken ct)
+    {
+        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct)).Contains("R_CODEEVEPRO_TEXTE_CONVOC") || !(await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_TEXTE_CONVOC")) return;
+        if (await RelancesRsurv.Scalaire(geste, "SELECT CONVERT(varchar(max), R_CODEEVEPRO_TEXTE_CONVOC) FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct, new SqlParameter("@c", code)) is string { Length: > 0 } texte)
+            await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TEXTE_CONVOC = @t WHERE EVNPR_ID_EVNPR = @e", ct, new SqlParameter("@t", texte), new SqlParameter("@e", idEvenement));
+    }
+
     /// <summary>LE DEPOT PC de l'evenement <paramref name="idEvenement"/> : numero <paramref name="numero"/>, date du jour, categorie du code.
     /// Rend son id et son numero source (l'entite source du certificat).</summary>
     internal static async Task<(int Id, string NumeroSource)> EcrireDepotPcAsync(GesteEnCours geste, int idEvenement, string numero, string categorie,

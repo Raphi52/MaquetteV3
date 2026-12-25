@@ -409,6 +409,9 @@ internal static partial class RejouerFormalite
         // Un depot de comptes : les editions qu'un agent a refaites une demi-heure ou plus apres la validation (« Reprise d'édition ») ne sont pas celles du geste.
         if (_excuse is not null && nees.RemoveAll(e => e["DMNED_DATE_CREATION"] is DateTime cree && cree > Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).AddMinutes(30)) is > 0 and var refaites)
             sortie.WriteLine($"  {refaites} edition(s) refaite(s) apres coup par un agent, hors du geste");
+        // La facture reeditee depuis le tableau des factures (source FACTURE), apres la validation d'une modification d'affaire.
+        if (_excuserAffaire is not null && nees.RemoveAll(e => T(e, "DMNED_CODE_ENTITE_SOURCE") == "FACTURE" && e["DMNED_DATE_CREATION"] is DateTime le && le > Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture)) is > 0 and var reeditees)
+            sortie.WriteLine($"  {reeditees} facture(s) reeditee(s) apres la validation, hors du geste");
         var neuves = await LignesAsync(v3, "* FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ordre, ecrite);
         var ecarts = 0;
         static string Nom(Dictionary<string, object?> e) => $"{T(e, "DMNED_CODE_PROCESSUS")} {T(e, "DMNED_LIBELLE_DOCUMENT")}";

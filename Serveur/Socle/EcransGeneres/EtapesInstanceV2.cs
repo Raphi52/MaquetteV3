@@ -172,7 +172,7 @@ internal static partial class EtapesInstanceV2
                          ChampTexteLibre, ChampTexteDemande, ChampSupprimerChef],
         [SectionCalendrier] = [ChampCalendrier, ChampPointDepart, ChampSupprimerCalendrier],
         [SectionEvenements] = [ChampNumEvenement, ChampCodeEvenement, ChampDateEvenement, ChampPourLe, ChampAuPlusTot, ChampAuPlusTard,
-                               ChampAuteurEvenement, ChampTexteEvenement, .. SuitesEvenement, ChampAutresEvenements, ChampSupprimerEvenement],
+                               ChampAuteurEvenement, ChampTexteEvenement, .. SuitesEvenement, ChampAutresEvenements, AutresEvenementsPcV2.ChampDeLInstance, ChampSupprimerEvenement],
     };
 
     private static readonly HashSet<string> Cases = [ChampCopieDecision, ChampRepertorierAvocat, ChampRelancerEditions, ChampSupprimerPartie, ChampSupprimerAppel, ChampSupprimerDecision, ChampSupprimerChef,
@@ -240,8 +240,8 @@ internal static partial class EtapesInstanceV2
         /// <summary>Les evenements survenus qui ont une piece a numeriser et aucun document joint : leur code-barre s'edite (EvenementProcedure._GetEditionsCodeBarre, :3172-3215).</summary>
         internal readonly HashSet<int> ANumeriser = [];
 
-        /// <summary>Les destinataires que l'agent garde pour les editions d'un evenement (« Destinataires des éditions », DepotsInstanceV2.GarderAsync).</summary>
-        internal readonly Dictionary<int, Func<EditionsEvenementV2.Destinataire?, bool>> Gardes = [];
+        /// <summary>Les destinataires que l'agent garde pour les editions d'un evenement (« Destinataires des éditions », DepotsInstanceV2.ChoisisAsync).</summary>
+        internal readonly Dictionary<int, IReadOnlyList<EditionsEvenementV2.Destinataire>> Choisis = [];
     }
 
     /// <summary>
@@ -259,17 +259,15 @@ internal static partial class EtapesInstanceV2
         if (saisies.TryGetValue(SectionCalendrier, out var k)) await CalendrierAsync(geste, i, k, plan, erreurs, ct);
         if (saisies.TryGetValue(SectionEvenements, out var e))
         {
-            await EvenementAsync(geste, i, e.Where(x => x.Key != ChampAutresEvenements).ToDictionary(x => x.Key, x => x.Value), plan, erreurs, ct);
+            await EvenementAsync(geste, i, e.Where(x => x.Key is not (ChampAutresEvenements or AutresEvenementsPcV2.ChampDeLInstance)).ToDictionary(x => x.Key, x => x.Value), plan, erreurs, ct);
             // Les autres evenements survenus du meme enregistrement (OPE_EVENEMENT en accepte autant que l'agent veut ; RIG_DEV : 2CONCEC et 2CONCECDEB ensemble, 4 % des MPC), une ligne chacun :
             // « code date ; destinataire ; destinataire » (sans destinataire : ceux du reglage). Lot 38 du plan-9ec7f16d.
-            foreach (var ligne in e.GetValueOrDefault(ChampAutresEvenements, "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (var ligne in AutresEvenementsPcV2.Lignes(e.GetValueOrDefault(ChampAutresEvenements, "")))
             {
-                var morceaux = ligne.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                var tete = morceaux.Length == 0 ? [] : morceaux[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 var fautes = new List<ChampEnErreur>();
-                if (tete.Length != 2 || !DateTime.TryParseExact(tete[1], "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var le)) fautes.Add(Erreur(SectionEvenements, ChampAutresEvenements, "attendu : le code, la date, puis les destinataires (« 2CONCECDEB 25/12/2026 ; DIR »)."));
+                if (AutresEvenementsPcV2.Ligne(ligne) is not { } l) fautes.Add(Erreur(SectionEvenements, ChampAutresEvenements, AutresEvenementsPcV2.FormeAttendue));
                 else await EvenementAsync(geste, i, new Dictionary<string, string>(StringComparer.Ordinal)
-                    { [ChampCodeEvenement] = tete[0], [ChampDateEvenement] = le.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), [DepotsInstanceV2.ChampDestinatairesEditions] = string.Join('\n', morceaux.Skip(1)) }, plan, fautes, ct);
+                    { [ChampCodeEvenement] = l.Code, [ChampDateEvenement] = l.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), [DepotsPcV2.ChampCategorie] = l.Categorie, [DepotsInstanceV2.ChampDestinatairesEditions] = l.Destinataires }, plan, fautes, ct);
                 erreurs.AddRange(fautes.Select(f => Erreur(SectionEvenements, ChampAutresEvenements, $"« {ChampAutresEvenements} », ligne « {ligne} » : {f.Message}")));
             }
         }
@@ -327,7 +325,7 @@ internal static partial class EtapesInstanceV2
         foreach (var (role, source, doc) in ecrits.PiecesDecisions) precisions.Add(await PieceDecisionAsync(geste, idDemande, role, source, doc, ct));
         var bilans = new List<EditionsEvenement.Bilan>();
         foreach (var id in ecrits.EvenementsSurvenus)
-            bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numeroDemande, id, ct, codeBarre: ecrits.ANumeriser.Contains(id), garder: ecrits.Gardes.GetValueOrDefault(id)));
+            bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numeroDemande, id, ct, codeBarre: ecrits.ANumeriser.Contains(id), choisis: ecrits.Choisis.GetValueOrDefault(id)));
         if (bilans.Any(b => b.Editions.Count > 0 || b.NonRepris.Count > 0)) precisions.Add(EditionsEvenement.Message(bilans).TrimEnd('.'));
         foreach (var suite in ecrits.SuitesEvenements) await suite(geste, idDemande, numeroDemande, precisions, ct);
         await DepotsInstanceV2.LierAuxSourcesAsync(geste, idDemande, ct);
@@ -2134,7 +2132,8 @@ internal static partial class EtapesInstanceV2
                 demande: V(DepotsInstanceV2.ChampDestinatairesCertificat).Length > 0);
             if (refusCertificat is IssueGeste.Refus { Erreurs: var fautifs }) { erreurs.AddRange(fautifs); return null; }
             certificat = parametre;
-            if (V(DepotsInstanceV2.ChampDestinatairesCertificat) is { Length: > 0 } saisis)
+            if (V(DepotsInstanceV2.ChampDestinatairesCertificat).Equals(DepotsInstanceV2.AucunDestinataire, StringComparison.OrdinalIgnoreCase)) certificat = null;
+            else if (V(DepotsInstanceV2.ChampDestinatairesCertificat) is { Length: > 0 } saisis)
             {
                 if (certificat is null) { Faute(DepotsInstanceV2.ChampDestinatairesCertificat, $"Sans certificat de dépôt, personne ne le reçoit : videz ce champ, ou décochez « {DepotsPcV2.ChampSansCertificat} »."); return null; }
                 var (retenus, refus) = DepotsInstanceV2.Retenir(await Liste(), saisis, $"de l'instance {i.Role}");
@@ -2144,13 +2143,13 @@ internal static partial class EtapesInstanceV2
         }
         var (piece, champPiece, refusPiece) = await DepotsInstanceV2.PieceAsync(geste, V(DepotsInstanceV2.ChampPiece), V(DepotsInstanceV2.ChampDestinatairesPiece), Liste, $"de l'instance {i.Role}", ct);
         if (refusPiece is not null) { Faute(champPiece!, refusPiece); return null; }
-        var (garder, refusGarder) = await DepotsInstanceV2.GarderAsync(V(DepotsInstanceV2.ChampDestinatairesEditions), Liste, $"de l'instance {i.Role}");
-        if (refusGarder is not null) { Faute(DepotsInstanceV2.ChampDestinatairesEditions, refusGarder); return null; }
+        var (choisis, refusChoix) = await DepotsInstanceV2.ChoisisAsync(V(DepotsInstanceV2.ChampDestinatairesEditions), Liste, $"de l'instance {i.Role}");
+        if (refusChoix is not null) { Faute(DepotsInstanceV2.ChampDestinatairesEditions, refusChoix); return null; }
         var role = i.Role;
         var idInstance = i.Id;
         return async (g, e, idEvenement, jour, c) =>
         {
-            if (garder is not null) e.Gardes[idEvenement] = garder;
+            if (choisis is not null) e.Choisis[idEvenement] = choisis;
             var numeros = await EditionsEvenement.NumerosAsync(g, idInstance, role, c);
             if (depot is not null)
             {

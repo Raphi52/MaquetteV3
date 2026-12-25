@@ -66,14 +66,14 @@ internal static class DepotsInstanceV2
     /// <summary>Les destinataires que l'agent garde pour les editions de l'evenement, coches au tableau des editions de RIG v2 ; vide : ceux du reglage de chaque edition.</summary>
     internal const string ChampDestinatairesEditions = "Destinataires des éditions", AucunDestinataire = "Aucun";
 
-    /// <summary>Le choix de « Destinataires des éditions » : null sans saisie (tous ceux du reglage), sinon ce qui se garde ; « Aucun » : pas une edition. Un destinataire hors de la liste de l'affaire est
-    /// refuse. Mesure : sur 333 convocations 2CONCEC de RIG_DEV, les agents n'en gardent souvent qu'un ; la proposition d'AVISMJJC « PC » n'est jamais gardee.</summary>
-    internal static async Task<(Func<EditionsEvenementV2.Destinataire?, bool>? Garder, string? Refus)> GarderAsync(string saisie, Func<Task<List<EditionsEvenementV2.Destinataire>>> liste, string deQuoi)
+    /// <summary>Le choix de « Destinataires des éditions » : null sans saisie (ceux du reglage), vide pour « Aucun », sinon les destinataires choisis ; un destinataire hors de la liste de l'affaire est
+    /// refuse. EditionsEvenement.Choisir les coche. Mesure : la proposition d'AVISMJJC au « PC » n'est jamais gardee, une 2CONCEC garde souvent un seul destinataire.</summary>
+    internal static async Task<(IReadOnlyList<EditionsEvenementV2.Destinataire>? Choisis, string? Refus)> ChoisisAsync(string saisie, Func<Task<List<EditionsEvenementV2.Destinataire>>> liste, string deQuoi)
     {
         if (saisie.Length == 0) return (null, null);
-        if (saisie.Equals(AucunDestinataire, StringComparison.OrdinalIgnoreCase)) return (_ => false, null);
+        if (saisie.Equals(AucunDestinataire, StringComparison.OrdinalIgnoreCase)) return ([], null);
         var (retenus, refus) = Retenir(await liste(), saisie, deQuoi);
-        return retenus is null ? (null, refus) : (d => retenus.Any(r => d is null or { EstDocumentInterne: true } ? r.EstDocumentInterne : r.Code == d.Code && r.Valeur == d.Valeur), null);
+        return (retenus, refus);
     }
 
     /// <summary>La piece numerisee d'un evenement neuf, controlee avant toute ecriture : le document et ses destinataires.</summary>

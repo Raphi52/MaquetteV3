@@ -215,7 +215,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     /// <summary>Ce qui accompagne l'evenement survenu du geste : son auteur, son texte, les destinataires de son certificat, sa piece et sa publicite. Sans survenu, ces saisies passent en rouge.</summary>
     private static readonly string[] SuitesSurvenu =
     [
-        ClefAuteur, ClefTexte, ClefDestinatairesCertificat, GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampDestinatairesEditions), GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampPiece), GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampDestinatairesPiece),
+        ClefAuteur, ClefTexte, ClefDestinatairesCertificat, GesteEcran.Cle(SectionEvenements, AutresEvenementsPcV2.Champ), GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampDestinatairesEditions), GesteEcran.Cle(SectionEvenements, MentionsOfficeV2.ChampTexte), GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampPiece), GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampDestinatairesPiece),
         GesteEcran.Cle(SectionEvenements, DepotsPcV2.ChampJournal), GesteEcran.Cle(SectionEvenements, DepotsPcV2.ChampTexteJal),
     ];
 
@@ -698,7 +698,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         CasierEvenementPcV2.CasierPrevu? casierSurvenu = null;
         DepotsPcV2.PubliciteJal? publiciteSurvenu = null;
         DepotsInstanceV2.PiecePrevue? pieceSurvenu = null;
-        Func<EditionsEvenementV2.Destinataire?, bool>? garderSurvenu = null;
+        IReadOnlyList<EditionsEvenementV2.Destinataire>? choisisSurvenu = null;
+        MentionsOfficeV2.PcMof? pcMof = null;
+        MentionsOfficeV2.Prevue? mentionSurvenu = null;
         string auteurSurvenu = "", texteSurvenu = "";
 
         // 4 bis bis. Un évènement DÉJÀ SAISI (lot 30 du 08/12/2026, EvenementsSaisisPcV2.cs ; RIG v2 : OPE_EVENEMENT, ETP_EVENEMENT) : sa nouvelle date
@@ -760,9 +762,24 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 (geste.Valeur(SectionEvenements, DepotsInstanceV2.ChampDestinatairesPiece) ?? "").Trim(), () => ListeDestinatairesAsync(geste, p, ct), $"de {p.EnMots}", ct);
             if (refusPiece is not null) return Rouge(GesteEcran.Cle(SectionEvenements, champPiece!), refusPiece);
             pieceSurvenu = pieceLue;
-            var (garder, refusGarder) = await DepotsInstanceV2.GarderAsync((geste.Valeur(SectionEvenements, DepotsInstanceV2.ChampDestinatairesEditions) ?? "").Trim(), () => ListeDestinatairesAsync(geste, p, ct), $"de {p.EnMots}");
-            if (refusGarder is not null) return Rouge(GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampDestinatairesEditions), refusGarder);
-            garderSurvenu = garder;
+            var (choisis, refusChoix) = await DepotsInstanceV2.ChoisisAsync((geste.Valeur(SectionEvenements, DepotsInstanceV2.ChampDestinatairesEditions) ?? "").Trim(), () => ListeDestinatairesAsync(geste, p, ct), $"de {p.EnMots}");
+            if (refusChoix is not null) return Rouge(GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampDestinatairesEditions), refusChoix);
+            choisisSurvenu = choisis;
+            // LE TEXTE NARRATIF, LA MENTION D'OFFICE ET L'ENVOI BANQUE DE FRANCE de l'evenement (OPE_EVENEMENT.cs:1803-1816, :1871-1955), comme le depot d'un evenement PC : poses en attente,
+            // rien ne part. Mesure : 370 des 14 328 demandes MPC de RIG_DEV depuis 2025 (7CIA, 1LJ, 4PPO, 1RJSUPPRCS...). Lot 38 du plan-9ec7f16d.
+            var texteMention = (geste.Valeur(SectionEvenements, MentionsOfficeV2.ChampTexte) ?? "").Trim();
+            if (p.Pc)
+            {
+                pcMof = await MentionsOfficeV2.PcAsync(geste, p.Id, ct);
+                if (pcMof is not null)
+                {
+                    var (mention, refusMention) = await MentionsOfficeV2.PreparerAsync(geste, pcMof, codeLu.Code, dateDuSujet, texteMention, SectionEvenements, ct);
+                    if (refusMention is not null) return refusMention;
+                    mentionSurvenu = mention;
+                }
+            }
+            else if (texteMention.Length > 0)
+                return Rouge(GesteEcran.Cle(SectionEvenements, MentionsOfficeV2.ChampTexte), $"Une prévention n'a pas de mention d'office : videz « {MentionsOfficeV2.ChampTexte} ».");
             if (await AvecCasierAsync(geste, p, codeLu.Code, ct))
             {
                 var (casier, refusCasier) = await CasierEvenementPcV2.PreparerAsync(geste, p, codeLu.Code, ct);
@@ -786,6 +803,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 var (certificat, refusCertificat) = await DepotsPcV2.CertificatPrevuAsync(geste, SectionEvenements, codeDepot, ct,
                     p.Pc ? DepotsPcV2.ParametreCertificat : DepotsPcV2.ParametreCertificatPrevention, demande: saisies.Contains(ClefDestinatairesCertificat));
                 if (refusCertificat is not null) return refusCertificat;
+                // « Aucun » : l'agent retire le certificat du tableau des editions, meme celui qu'une piece numerisee impose (RIG_DEV : 75 des 106 CONVOC_LJ).
+                var sansDestinataire = (geste.Valeur(SectionEvenements, DepotsInstanceV2.ChampDestinatairesCertificat) ?? "").Trim().Equals(DepotsInstanceV2.AucunDestinataire, StringComparison.OrdinalIgnoreCase);
+                if (sansDestinataire) certificat = null;
                 DepotsPcV2.Deposant? deposant = null;
                 if ((geste.Valeur(SectionEvenements, DepotsPcV2.ChampDeposant) ?? "").Trim() is { Length: > 0 } saisieDeposant)
                 {
@@ -798,7 +818,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     deposant = d;
                 }
                 IReadOnlyList<EditionsEvenementV2.Destinataire> destinataires = [];
-                if ((geste.Valeur(SectionEvenements, DepotsInstanceV2.ChampDestinatairesCertificat) ?? "").Trim() is { Length: > 0 } saisieDestinataires)
+                if ((geste.Valeur(SectionEvenements, DepotsInstanceV2.ChampDestinatairesCertificat) ?? "").Trim() is { Length: > 0 } saisieDestinataires && !sansDestinataire)
                 {
                     if (certificat is null || deposant is not null)
                         return Rouge(ClefDestinatairesCertificat, certificat is null ? "Sans certificat de dépôt, personne ne le reçoit : videz ce champ."
@@ -852,6 +872,12 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             if (refusCourrier is not null) return refusCourrier;
             if (courrierPrevu is not null) courriersPrevus.Add(courrierPrevu);
         }
+
+        // Les autres evenements survenus du meme enregistrement (AutresEvenementsPcV2, lot 38 du plan-9ec7f16d).
+        var pcDesAutres = new DepotsPcV2.Pc(p.Id, p.Numero, p.Nom, p.AuForfait, p.IdClient);
+        var (autresEvenements, refusAutresEvenements) = await AutresEvenementsPcV2.PreparerAsync(geste, SectionEvenements, AutresEvenementsPcV2.Champ, pcDesAutres, !p.Pc,
+            geste.Valeur(SectionEvenements, AutresEvenementsPcV2.Champ), () => ListeDestinatairesAsync(geste, p, ct), $"de {p.EnMots}", ct);
+        if (autresEvenements is null) return refusAutresEvenements!;
 
         // 4 bis quater. Les pieces deja archivees de la procedure et de ses instances, a envoyer avec la modification (PiecesAffaireV2.cs, lot 38 du plan-9ec7f16d).
         var (pieces, refusPieces) = await PiecesAffaireV2.PreparerAsync(geste, new(null, p.Pc ? p.Id : null, p.Pc ? null : p.Id), () => ListeDestinatairesAsync(geste, p, ct), $"de {p.EnMots}", ct);
@@ -941,7 +967,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && notePrevue is null && chiffresPrevus is null
             && elementPrevu is null && organesPrevus is null && modification is null && diffusion is null && intervenantsPrevus is null && etablissementPrevu is null
             && !ouvertureChange && !forfaitChange && autresDatesChangees.Count == 0 && champsPc is null && suitePrevue is null && histoPrevu is null
-            && evenementPrevu is null && courriersPrevus.Count == 0 && pieces.Count == 0 && autreChiffrePrevu is null && dirigeantsPrevus is null && notifAcceptee is null)
+            && evenementPrevu is null && courriersPrevus.Count == 0 && pieces.Count == 0 && autresEvenements.Count == 0 && autreChiffrePrevu is null && dirigeantsPrevus is null && notifAcceptee is null)
             // fix-ok: la condition « aucun champ » ne comptait ni l'ouverture ni le forfait recalcule (banc : 1316107, « Aucun champ » sur un forfait decoche).
             return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
 
@@ -1248,6 +1274,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                                  $"l'évènement {codeSurvenu.Code} du {dateEvenement:dd/MM/yyyy}";
             }
             idSurvenuEcrit = survenu.Id;
+            await DepotsPcV2.PoserConvocationAsync(geste, survenu.Id, codeSurvenu.Code, ct);
             // L'auteur et le texte de l'agent remplacent le texte du code (OPE_EVENEMENT.cs:245-250). Lot 38 du plan-9ec7f16d.
             var colonnesEvenement = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
             foreach (var (colonne, valeur) in new[] { ("EVNPR_AUTEUR", auteurSurvenu), ("EVNPR_TEXTE", texteSurvenu) })
@@ -1298,6 +1325,14 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     new { Type = publiciteSurvenu.TypePublicite, publiciteSurvenu.TypeJal, publiciteSurvenu.Journal, publiciteSurvenu.Texte }));
                 libelleSurvenu += $", sa publicité au journal d'annonces légales ({publiciteSurvenu.Journal ?? "journal non précisé"}, à envoyer)";
             }
+            if (mentionSurvenu is not null)
+            {
+                var (demandeMention, refusDemandeMention) = await DemandeAsync();
+                if (demandeMention is null) return IssueGeste.Refuser(refusDemandeMention!);
+                var mof = await MentionsOfficeV2.EcrireAsync(geste, mentionSurvenu, pcMof!, p.Id, p.Numero, survenu.Id, survenu.NumeroSource, dateEvenement, demandeMention.Id, ct);
+                tracesAjouts.AddRange(MentionsOfficeV2.Traces(mof, p.Numero, codeSurvenu.Code));
+                if (mof.Message() is { Length: > 0 } posees) libelleSurvenu += $", {posees}";
+            }
             // Son casier judiciaire (lot 30b, CasierEvenementPcV2.cs), avant ses éditions : leurs maquettes « C » le lisent (EditionsEvenementV2).
             if (casierSurvenu is not null)
             {
@@ -1319,7 +1354,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         // le calcul unique EditionsEvenement.CreerPcAsync, comme le dépôt d'un évènement PC), après l'écriture de son dépôt, de son annonce et des à venir que
         // ses conditions lisent ; sur la demande de la modification. Lot 30 du 09/12/2026.
         // Les éditions d'un évènement (le calcul unique du lot 20) sur la demande de la modification ; rend le refus de la demande, null sinon.
-        async Task<string?> EditionsDeAsync(int idEvenement, Func<EditionsEvenementV2.Destinataire?, bool>? garder = null)
+        async Task<string?> EditionsDeAsync(int idEvenement, IReadOnlyList<EditionsEvenementV2.Destinataire>? choisis = null)
         {
             var pcEditions = new DepotsPcV2.Pc(p.Id, p.Numero, p.Nom, p.AuForfait, p.IdClient);
             var contexteEditions = p.Pc ? await DepotsPcV2.ContexteAsync(geste, pcEditions, ct) : await DepotsPcV2.ContextePreventionAsync(geste, pcEditions, ct);
@@ -1329,12 +1364,12 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 var (demandeEditions, refus) = await DemandeAsync();
                 refusDemandeEditions = refus;
                 return demandeEditions is null ? null : (demandeEditions.Id, demandeEditions.Numero);
-            }, p.Id, !p.Pc, contexteEditions, idEvenement, ct, garder);
+            }, p.Id, !p.Pc, contexteEditions, idEvenement, ct, choisis);
             if (refusDemandeEditions is not null) return refusDemandeEditions;
             if (EditionsEvenement.Message([bilanEditions]) is { Length: > 0 } texteEditions) messagesAjouts.Add(texteEditions.Trim().TrimEnd('.'));
             return null;
         }
-        if (idSurvenuEcrit is { } idSurvenu && await EditionsDeAsync(idSurvenu, garderSurvenu) is { } refusEditionsSurvenu) return IssueGeste.Refuser(refusEditionsSurvenu);
+        if (idSurvenuEcrit is { } idSurvenu && await EditionsDeAsync(idSurvenu, choisisSurvenu) is { } refusEditionsSurvenu) return IssueGeste.Refuser(refusEditionsSurvenu);
         if (idSurvenuEcrit is { } idAvecPiece && pieceSurvenu is not null)
         {
             var (demandePiece, refusDemandePiece) = await DemandeAsync();
@@ -1545,6 +1580,14 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             messagesAjouts.Add($"le courrier « {courrierPrevu.Modele.Libelle} » dans la liste des éditions");
         }
 
+        if (autresEvenements.Count > 0)
+        {
+            var (demandeAutres, refusDemandeAutres) = await DemandeAsync();
+            if (demandeAutres is null) return IssueGeste.Refuser(refusDemandeAutres!);
+            var (messagesAutres, tracesAutres) = await AutresEvenementsPcV2.EcrireAsync(geste, autresEvenements, pcDesAutres, !p.Pc, demandeAutres.Id, demandeAutres.Numero, ct);
+            messagesAjouts.AddRange(messagesAutres);
+            tracesAjouts.AddRange(tracesAutres);
+        }
         if (pieces.Count > 0)
         {
             var (demandePieces, refusDemandePieces) = await DemandeAsync();

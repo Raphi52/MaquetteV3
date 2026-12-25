@@ -566,6 +566,8 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(ChampDateEvenement, "") { Modifiable = motif is null },
                 new(ChampAuteurSurvenu, "") { Modifiable = motif is null },
                 new(ChampTexteSurvenu, "") { Modifiable = motif is null },
+                new(AutresEvenementsPcV2.Champ, "") { Modifiable = motif is null },
+                new(MentionsOfficeV2.ChampTexte, "") { Modifiable = motif is null },
                 new(DepotsInstanceV2.ChampDestinatairesEditions, "") { Modifiable = motif is null },
                 new(DepotsInstanceV2.ChampPiece, "") { Modifiable = motif is null },
                 new(DepotsInstanceV2.ChampDestinatairesPiece, "") { Modifiable = motif is null },
