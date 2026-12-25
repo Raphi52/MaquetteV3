@@ -2,18 +2,8 @@
 -- Identifiants 1 317 xxx. Tables aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 26/11/2026), creees si
 -- absentes, completees sinon ; lignes par sp_executesql (voir PROC_MJUD.sql). Les gestes : PROC_MMA.gestes (EcrivainMentionsEnMarge,
 -- lot 6 du plan « RIG v3 complet », 28/11/2026 ; ses tables en fin de fichier, identifiants 3 600 xxx). L'inscription et ce qu'elle porte sont dans rcs.* (RCS-013).
-IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_INSCR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_INSCR int NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NULL;
-IF OBJECT_ID(N'v2.ETAT_DEMANDE') IS NULL
-    CREATE TABLE v2.ETAT_DEMANDE (R_ETATDEMAND_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ETATDEMAND_LIBELLE_ECRAN varchar(35) NOT NULL);
 
--- Les etats de demande lus, aux libelles de RIG_DEV (ETAT_DEMANDE lue le 26/11/2026), poses s'ils manquent.
 EXEC sp_executesql N'
-INSERT INTO v2.ETAT_DEMANDE (R_ETATDEMAND_VALEUR, R_ETATDEMAND_LIBELLE_ECRAN)
-SELECT v.Valeur, v.Libelle FROM (VALUES (''A'', ''Arrivée''), (''Q'', ''Qualifiée''), (''V'', ''Validée''), (''N'', ''Réclamation''),
-                                       (''O'', ''Refus''), (''W'', ''En attente''), (''T'', ''Terminée'')) AS v (Valeur, Libelle)
-WHERE NOT EXISTS (SELECT 1 FROM v2.ETAT_DEMANDE AS e WHERE e.R_ETATDEMAND_VALEUR = v.Valeur);
 
 -- Les creances (lot 12 du plan-0b5d53ce, 04/12/2026) : le montant qui fixe le palier de l''article d''une mention (Inscription.cs:1209-1218), lu par la fiche et dit par la proposition
 -- d''articles -- 2026-13701 en euros, 2026-13703 en dollars (hors de la monnaie du greffe, premier palier) ; les autres inscriptions n''en ont pas.
@@ -29,7 +19,7 @@ UPDATE rcs.Surete SET EstLiquide = 1, Monnaie = ''EUR'', MontantTotal = 72512.78
 -- Les demandes. MMA validee (V), refusee (O), en reclamation (N), arrivee (A), en cours de saisie (Q, en cours). Ecartees :
 -- 1317106 (processus MJUD, meme inscription) -- jumeau retenu 1317101 ; 1317107 (MMA sans inscription) -- jumeau retenu 1317101.
 -- 1317104 n''a pas de nom de demande : la ligne prend celui que PROC_MMA lui donne (PROC_MMA.cs:56).
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_INSCR, DMND_NOM, DMND_DATE_CREATION) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, IdSurete, Nom, CreeLe) VALUES
     (1317101, ''26017000001'', ''V'', ''MMA'', 0, 1317001, ''MMA sur l''''inscription 2026-13701 - Validée'', ''20260310''),
     (1317102, ''26017000002'', ''O'', ''MMA'', 0, 1317002, ''MMA sur l''''inscription 2026-13702'', ''20260309''),
     (1317103, ''26017000003'', ''N'', ''MMA'', 0, 1317001, ''MMA sur l''''inscription 2026-13701'', ''20260308''),
@@ -59,9 +49,6 @@ SET IDENTITY_INSERT rcs.FormaliteSurete OFF;';
 -- Les biens concernes de l'inscription (BIEN_CONCERNE, RigDatabase\dbo\Tables\BIEN_CONCERNE.sql), lus par la fiche (lot 17).
 -- fix-ok: ajouts de donnees de test, pas un correctif -- mesure le 28/11/2026 (EcransGeneresBaseCheck) : les fiches PROC_MMA 1317103 /
 -- 1317104 et PROC_CHM 1400102 / 1400107 rendaient « absent » pour Bateau, Débiteurs et biens, Paramètres, Nouveau juge et Décision.
-IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_FMEDT') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_FMEDT int NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_LES_NUMEROS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_LES_NUMEROS varchar(128) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_DATE_VALIDATION') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_DATE_VALIDATION datetime NULL;
 
 EXEC sp_executesql N'
 -- Deux types de mention de RIG_DEV (TYPE_MMA lue le 28/11/2026).
@@ -191,7 +178,7 @@ INSERT INTO jeu.PartieSurete (Id, IdSurete, IdAdresse, Ordre, EstSubroge, Civili
 
 UPDATE rcs.FormaliteSurete SET TypeMention = ''ADR'' WHERE Id = 3600201;
 UPDATE rcs.FormaliteSurete SET DateFormalite = ''20260310'', NumeroRegistre = ''26e0000901'' WHERE Id = 3600201;
-UPDATE v2.DEMANDE SET DMND_ID_FMEDT = 3600201, DMND_DATE_VALIDATION = ''20260310'' WHERE DMND_ID_DMND = 1317101;
+UPDATE jeu.Demande SET IdFormaliteSurete = 3600201, ValideeLe = ''20260310'' WHERE Id = 1317101;
 INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_MONTANT_TTC, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE, ARTUT_DATE_CREATION,
     ARTUT_NUM_DEMANDE, ARTUT_NUMERO_FACTURE, ARTUT_ID_TITRE_LIE) VALUES
     (3600401, 0, ''24-PNVFMMC'', 0, 1, ''20260310'', ''26017000001'', ''26-990001'', NULL),
@@ -256,7 +243,7 @@ INSERT INTO rcs.BienGreve (Id, IdSurete, Ordre, TypeBien, CategorieBien, Descrip
     (3600162, 1317005, 1, ''ANI'', ''1'', ''Cheptel du banc'', ''12'', 9000);
 SET IDENTITY_INSERT rcs.BienGreve OFF;
 
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_INSCR, DMND_NOM, DMND_DATE_CREATION) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, IdSurete, Nom, CreeLe) VALUES
     (1317111, ''26017000011'', ''V'', ''MMA'', 0, 1317003, ''MMA sur l''''inscription 2026-13703'', ''20260210''),
     (1317112, ''26017000012'', ''A'', ''MMA'', 0, 1317003, ''MMA sur l''''inscription 2026-13703'', ''20260211''),
     (1317113, ''26017000013'', ''A'', ''MMA'', 0, 1317004, ''MMA sur l''''inscription 2026-13704'', ''20260211''),
@@ -268,8 +255,8 @@ INSERT INTO rcs.FormaliteSurete (Id, IdSurete, DateEffet, Texte, TypeMention, Na
     (3600214, 1317005, ''20260210'', ''Mention du banc G'', ''ADR'', ''Mention'', 1);
 SET IDENTITY_INSERT rcs.FormaliteSurete OFF;
 UPDATE rcs.FormaliteSurete SET DateFormalite = ''20260210'', NumeroRegistre = CASE Id WHEN 3600211 THEN ''26e0000911'' ELSE ''26e0000914'' END WHERE Id IN (3600211, 3600214);
-UPDATE v2.DEMANDE SET DMND_ID_FMEDT = 3600211, DMND_DATE_VALIDATION = ''20260210'' WHERE DMND_ID_DMND = 1317111;
-UPDATE v2.DEMANDE SET DMND_ID_FMEDT = 3600214, DMND_DATE_VALIDATION = ''20260210'' WHERE DMND_ID_DMND = 1317114;
+UPDATE jeu.Demande SET IdFormaliteSurete = 3600211, ValideeLe = ''20260210'' WHERE Id = 1317111;
+UPDATE jeu.Demande SET IdFormaliteSurete = 3600214, ValideeLe = ''20260210'' WHERE Id = 1317114;
 INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_MONTANT_TTC, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE, ARTUT_DATE_CREATION,
     ARTUT_NUM_DEMANDE, ARTUT_NUMERO_FACTURE, ARTUT_ID_TITRE_LIE) VALUES
     (3600411, 3.83, ''24-98'', 3.19, 1, ''20260210'', ''26017000011'', ''26-990011'', NULL),
@@ -328,7 +315,7 @@ INSERT INTO jeu.PartieSurete (Id, IdSurete, Ordre, Designation, Denomination, Si
 INSERT INTO jeu.PartieSurete (Id, IdSurete, IdAdresse, Ordre, EstSubroge, Civilite, Denomination, AvecResolution, Qualite) VALUES
     (3600306, 1317006, 3600311, 1, 0, ''PM'', ''BANQUE DU BANC MMA'', 0, ''Creancier''),
     (3600307, 1317007, 3600311, 1, 0, ''PM'', ''BANQUE DU BANC MMA'', 0, ''Creancier'');
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_INSCR, DMND_NOM, DMND_DATE_CREATION) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, IdSurete, Nom, CreeLe) VALUES
     (1317116, ''26017000016'', ''A'', ''MMA'', 0, 1317006, ''MMA sur l''''inscription 2026-13706'', ''20260202''),
     (1317117, ''26017000017'', ''A'', ''MMA'', 0, 1317007, ''MMA sur l''''inscription 2026-13707'', ''20260201'');
 SET IDENTITY_INSERT rcs.FormaliteSurete ON;
@@ -338,12 +325,11 @@ SET IDENTITY_INSERT rcs.FormaliteSurete OFF;';
 -- ============================================================ LOT 39 : CE QUE LES GESTES DE PROC_CINS LISENT EN PLUS (joues apres tous les .sql)
 -- Ici et non dans PROC_CINS.sql : ARTICLE_CORRESP et ses periodes sont posees par PROC_DCA.sql, joue apres PROC_CINS.sql. Valeurs de la copie de RIG_DEV
 -- (rigv3_rep_RIGDEV_v3_20261204_110028, lue le 09/12/2026) : les parametres d'edition des editions sur demande (PROC_INSCRIPTION_GENERIQUE.cs:929-940),
--- le choix des editions de la demande (DMND_TEXTE_PARAMETRE varchar(max)), le titre 26-REQUI du certificat de non-faillite d'une commande d'etat
+-- le choix des editions de la demande (Parametre varchar(max)), le titre 26-REQUI du certificat de non-faillite d'une commande d'etat
 -- (CommandeEtatEndettement.cs:368-374 ; TI a 0, sans composition, comme dans RIG_DEV -- 26-1 est deja au banc, 26-2 y passe en 24-2, absent des
 -- tarifs du banc comme PROC_DCA.gestes bloc 13 l'attend : sans correspondance R-REQUI ici, pour ne rien changer aux autres jeux), le 16-98 du
 -- certificat de depot (regroupement R-327 : 16-98 -> 18-98 -> 21-98 -> 24-98 en 2025), la serie EFA 2025 du nantissement N (valeur de banc, lettre A,
 -- comme EWA dans PROC_CINS.sql) et le certificat de transfert de warrant (LOT2_CERTI_TRANSF_WA).
-IF COL_LENGTH('v2.DEMANDE', 'DMND_TEXTE_PARAMETRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_TEXTE_PARAMETRE varchar(max) NULL;
 EXEC sp_executesql N'
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
     PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_ENTITE_SOURCE)

@@ -134,11 +134,6 @@ internal static partial class BancAutomate
         // qui valide pose REQUI_EDITION = 0 (emission immediate, sur l'imprimante du greffe).
         await Sql("""
             CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(3190001, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL);
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(3190101, 1) NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL,
-                DMND_NOM varchar(255) NULL, DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_ID_UTLST int NULL, DMND_NUM_INDICATIF varchar(14) NULL,
-                DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL, DMND_CODE_PROSS varchar(40) NULL, DMND_ID_AFFRE int NULL,
-                DMND_DATE_CREATION datetime NULL, DMND_ID_DSRCS int NULL, DMND_ID_AUTRE int NULL);
-            ALTER TABLE v2.DEMANDE ADD DMND_ID_DMND_MERE int NULL;
             
             INSERT INTO ref.Pays (Code, CodeDeuxLettres, Libelle, EstActif, EstCee) VALUES ('FRA','FR','France',1,1),('CHE','CH','Suisse',1,0);
             
@@ -291,7 +286,7 @@ internal static partial class BancAutomate
         // Le journal SANS les gestes de « Reglages du greffe » (famille « reglage ») : allumer ou eteindre, c'est l'administrateur qui
         // ecrit, pas l'automate.
         Task<string> Ecrit() => Valeur("""
-            SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|',
+            SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|',
                           (SELECT COUNT(*) FROM soc.Journal WHERE Famille <> 'reglage'),
                           '|', (SELECT COUNT(*) FROM soc.Compte WHERE CompteWindows = 'rigv3.automate-commandes-web'))
             """);
@@ -423,15 +418,15 @@ internal static partial class BancAutomate
 
         // C2. La demande et les editions de 3190401 : celles du Valider de l'agent (3190409), au nom de l'automate.
         Task<string> Demande(int id) => Valeur($"""
-            SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', CAST(d.DMND_EN_COURS AS int), '|', d.DMND_ID_DSRCS, '|', d.DMND_NUM_INDICATIF,
+            SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', CAST(d.EstEnCours AS int), '|', d.IdDossier, '|', d.NumeroIndicatif,
                           -- Le nom porte la reference sans son prefixe d'origine (« Infogreffe - N° 61203-AUTO1 du … ») : ses cinq derniers
                           -- caracteres (AUTO1, AUTO9) sont ce qui distingue les deux commandes.
-                          '|', REPLACE(d.DMND_NOM, RIGHT(w.CMDWB_REFERENCE_COMMANDE, 5), '<ref>'))
-            FROM v2.DEMANDE AS d JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = d.DMND_ID_DMND WHERE w.CMDWB_ID_CMDWB = {id}
+                          '|', REPLACE(d.Nom, RIGHT(w.CMDWB_REFERENCE_COMMANDE, 5), '<ref>'))
+            FROM rcs.DemandeLiee AS d JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = d.Id WHERE w.CMDWB_ID_CMDWB = {id}
             """);
         Task<string> Auteur(int id) => Valeur($"""
-            SELECT CONCAT(d.DMND_NOM_UTILISATEUR, '|', ISNULL(CAST(d.DMND_ID_UTLST AS varchar(10)), '-'))
-            FROM v2.DEMANDE AS d JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = d.DMND_ID_DMND WHERE w.CMDWB_ID_CMDWB = {id}
+            SELECT CONCAT(d.NomAgent, '|', ISNULL(CAST(d.IdCompte AS varchar(10)), '-'))
+            FROM rcs.DemandeLiee AS d JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = d.Id WHERE w.CMDWB_ID_CMDWB = {id}
             """);
         Task<List<string>> Editions(int id) => Lignes($"""
             SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_TYPE_PAPIER, '|', e.DMNED_NOMBRE_EXEMPLAIRE, '|',
@@ -923,9 +918,9 @@ internal static partial class BancAutomate
             """);
         var passePli = await Lancer();
         Exiger(passePli.Statut == HttpStatusCode.OK && await Valeur("""
-            SELECT COUNT(*) FROM v2.COMMANDE_WEB c JOIN v2.DEMANDE d ON d.DMND_ID_DMND=c.CMDWB_ID_DMND
-            JOIN v2.DEMANDE_EDITION lettre ON lettre.DMNED_ID_DMND=d.DMND_ID_DMND_MERE
-            JOIN v2.DEMANDE_EDITION piece ON piece.DMNED_ID_DMND=d.DMND_ID_DMND
+            SELECT COUNT(*) FROM v2.COMMANDE_WEB c JOIN rcs.DemandeLiee d ON d.Id=c.CMDWB_ID_DMND
+            JOIN v2.DEMANDE_EDITION lettre ON lettre.DMNED_ID_DMND=d.IdDemandeMere
+            JOIN v2.DEMANDE_EDITION piece ON piece.DMNED_ID_DMND=d.Id
             WHERE c.CMDWB_ID_CMDWB IN (3190621,3190622) AND c.CMDWB_ETAT='V'
               AND lettre.DMNED_BLOC_ADRESSE_DESTINATAIRE='ETUDE AUTOMATE BANC|12 bis Rue DE LA LIBERTÉ|38000 GRENOBLE'
               AND piece.DMNED_BLOC_ADRESSE_DESTINATAIRE=CASE WHEN c.CMDWB_ID_CMDWB=3190621 THEN lettre.DMNED_BLOC_ADRESSE_DESTINATAIRE
@@ -982,13 +977,13 @@ internal static partial class BancAutomate
             Exiger(envoi.Message?.Texte.Contains("mise en file pour 1") == true && bis.Message?.Severite == "avertissement"
                 && envoi.Panneau?.Enveloppe is { EnvoiEnAttente:false }
                 && await Valeur("""
-                    SELECT COUNT(*) FROM v2.COMMANDE_WEB c JOIN v2.DEMANDE d ON d.DMND_ID_DMND=c.CMDWB_ID_DMND
-                    JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND IN (d.DMND_ID_DMND,d.DMND_ID_DMND_MERE)
+                    SELECT COUNT(*) FROM v2.COMMANDE_WEB c JOIN rcs.DemandeLiee d ON d.Id=c.CMDWB_ID_DMND
+                    JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND IN (d.Id,d.IdDemandeMere)
                     LEFT JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_LGEDT=e.DMNED_ID_LGEDT
                     LEFT JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_INFDS=l.LGEDT_ID_INFDS
                     WHERE c.CMDWB_ID_CMDWB=3190601 AND e.DMNED_BLOC_ADRESSE_DESTINATAIRE='ETUDE AUTOMATE BANC|60 AV DE LA VALLEE|13520 PARADOU'
-                      AND ((e.DMNED_ID_DMND=d.DMND_ID_DMND AND e.DMNED_CODE_MAQUETTE='LOT2_ETAT_END_RSM')
-                        OR (e.DMNED_ID_DMND=d.DMND_ID_DMND_MERE AND e.DMNED_CODE_MAQUETTE='EFORMA1_3_IMP'
+                      AND ((e.DMNED_ID_DMND=d.Id AND e.DMNED_CODE_MAQUETTE='LOT2_ETAT_END_RSM')
+                        OR (e.DMNED_ID_DMND=d.IdDemandeMere AND e.DMNED_CODE_MAQUETTE='EFORMA1_3_IMP'
                             AND i.INFDS_BLOC_ADRESSE=e.DMNED_BLOC_ADRESSE_DESTINATAIRE))
                     """) == "2", $"deux demandes, un seul pli à l'adresse rétablie ({envoi.Message?.Texte})");
             var fin = await ValiderPli(3190602);

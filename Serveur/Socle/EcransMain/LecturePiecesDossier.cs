@@ -324,7 +324,7 @@ public static class LecturePiecesDossier
                     var liaison = T(r, "DMND_NUM_LIAISON");
                     var f = (lesFormalites.Values.FirstOrDefault(x => x.IdAction == action) ?? lesFormalites.Values.FirstOrDefault(x => x.Liaisons.Contains(liaison)))?.Chemise;
                     rangement = f is not null && Entier(r, "Vdas") == 1 ? f
-                        : f is null && categorie == "CORRECTIONS" ? formalites.Sous($"corrections-{Entier(r, "DMND_ID_DMND")}", $"Corrections du {FormeLigne.Date(du)}", du)
+                        : f is null && categorie == "CORRECTIONS" ? formalites.Sous($"corrections-{Entier(r, "Id")}", $"Corrections du {FormeLigne.Date(du)}", du)
                         : Pres(f, formalites);
                     break;
                 case "INSCRIPTION": rangement = Pres(lesInscriptions.GetValueOrDefault(CriteresConsultation.EntierDe(r, "DMND_ID_INSCR") ?? 0), inscriptions); break;
@@ -336,7 +336,7 @@ public static class LecturePiecesDossier
             }
             var destinataire = T(r, "Destinataire");
             rangement.Ranger((Entier(r, "Ligne") == 1 ? "ligne-" : "edition-") + Entier(r, "IdEdition"), T(r, "Libelle"), du, DocumentDeLEdition(r),
-                             $"Édition{(destinataire.Length > 0 ? " pour " + destinataire : "")}, demande {T(r, "DMND_NUM_DEMANDE")}");
+                             $"Édition{(destinataire.Length > 0 ? " pour " + destinataire : "")}, demande {T(r, "NumeroDemande")}");
         });
 
         // Une piece numerisee par RIG v2 s'ouvre si la GED de la base V3 en a le fichier (lot 1 du plan-e7d4ca9f, PiecesNumerisees).

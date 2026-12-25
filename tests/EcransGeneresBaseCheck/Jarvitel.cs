@@ -222,7 +222,7 @@ internal sealed record BancJarvitelEcrans(Action<bool, string> Verifier, string 
         // ------------------------------------------------------------ F. ecran-lot, SUR « COMPTES ANNUELS » (une saisie par lot)
         const string Dca = "PROC_DCA";
         Task<string> DepotsDca() => Valeur("""
-            SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DCA'), '|',
+            SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'DCA'), '|',
                           (SELECT COUNT(*) FROM rcs.Exercice WHERE DateCloture = '20221231' AND EstDepose = 1), '|', (SELECT COUNT(*) FROM soc.Journal))
             """);
         static string Lot(params string[] numeros)

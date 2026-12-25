@@ -198,8 +198,8 @@ internal static class SauvegardeInstanceV2
         var numeros = string.Join(" ", role, rep).Trim();
         if (numerosAvecProcedure && procedure.Length > 0) numeros += " " + procedure;
         var dossiers = new List<(string, int)> { (DemandesRcs.Instance, idInstance) };
-        if (pc is { } idPc) dossiers.Add(("2P", idPc));
-        else if (prevention is { } idPrevention) dossiers.Add(("2R", idPrevention));
+        if (pc is { } idPc) dossiers.Add((DemandesRcs.Procedure, idPc));
+        else if (prevention is { } idPrevention) dossiers.Add((DemandesRcs.Prevention, idPrevention));
         var nomDemande = nom == NomDemande.Parties ? await NomDesPartiesAsync(geste, idInstance, ct) ?? nomCourant : nomCourant;
         return await EcrireDemandeAsync(geste, codeProcessus, affaire, nomDemande.Length > 0 ? nomDemande : null, role, numeros, dossiers, ct, etat);
     }

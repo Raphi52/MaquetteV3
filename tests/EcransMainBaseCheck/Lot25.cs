@@ -84,14 +84,14 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
 
     /// <summary>Les écritures de la liste préparatoire : les demandes « Liste préparatoire », les éditions de sa maquette, et TOUS les évènements.</summary>
     private async Task<string> EcritsListe() => await Lire(
-        "SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_NOM LIKE N'Liste préparatoire%')) + '|' + "
+        "SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Nom LIKE N'Liste préparatoire%')) + '|' + "
         + "CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ')) + '|' + "
         + "CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE))");
 
     /// <summary>Les écritures du geste : les évènements de convocation et les demandes « Impr. Convocs » du banc.</summary>
     private async Task<string> Ecrits() => await Lire(
         "SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = @c)) + '|' + "
-        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_NOM LIKE N'Impr. Convocs%'))",
+        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Nom LIKE N'Impr. Convocs%'))",
         ("@c", CodeConvocation));
 
     public async Task JouerAsync()
@@ -128,21 +128,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF COL_LENGTH('v2.CODE_ACTE_PROCE', 'R_CODEACTEPR_LIBELLE_ECRAN') IS NULL ALTER TABLE v2.CODE_ACTE_PROCE ADD R_CODEACTEPR_LIBELLE_ECRAN varchar(100) NULL;
             -- La demande, ses liens (2J instance, 2P PC, 2V évènement) et les éditions d'un évènement : les colonnes qu'ecrivent CreationV2 / EditionsV2 /
             -- EvenementsProcedureV2 / EditionsEvenement (celles du parcours de clôture, Sondes/Cloture.cs).
-            IF OBJECT_ID(N'v2.DOSSIER_DEMANDE') IS NULL CREATE TABLE v2.DOSSIER_DEMANDE (DSSDM_ID_DSSDM int NOT NULL PRIMARY KEY);
-            IF COL_LENGTH('v2.DOSSIER_DEMANDE', 'DSSDM_ID_DMND') IS NULL ALTER TABLE v2.DOSSIER_DEMANDE ADD DSSDM_ID_DMND int NULL;
-            IF COL_LENGTH('v2.DOSSIER_DEMANDE', 'DSSDM_CODE_SEQUENCEUR') IS NULL ALTER TABLE v2.DOSSIER_DEMANDE ADD DSSDM_CODE_SEQUENCEUR varchar(2) NULL;
-            IF COL_LENGTH('v2.DOSSIER_DEMANDE', 'DSSDM_VALEUR_SEQUENCEUR') IS NULL ALTER TABLE v2.DOSSIER_DEMANDE ADD DSSDM_VALEUR_SEQUENCEUR varchar(40) NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_DEMANDE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_DEMANDE varchar(20) NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_ETAT_DEMANDE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ETAT_DEMANDE varchar(1) NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_CODE_PROSS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_CODE_PROSS varchar(10) NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AFFRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AFFRE int NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_LES_NUMEROS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_LES_NUMEROS varchar(128) NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_DATE_CREATION') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_DATE_CREATION datetime NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_DATE_VALIDATION') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_DATE_VALIDATION datetime NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(100) NULL;
             IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_ID_PRCLL') IS NULL ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_ID_PRCLL int NULL;
             IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_ID_INSTN') IS NULL ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_ID_INSTN int NULL;
             IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_DATE') IS NULL ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_DATE datetime NULL;
@@ -391,22 +376,22 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         Exiger(evenement == $"{enrolement:yyyyMMdd}|1",
             $"Convocations : l'évènement CLOTCONV3 est SURVENU à la date d'enrôlement, porté par l'instance ({evenement})");
         var demande = await Lire("""
-            SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_NOM, '|', d.DMND_ETAT_DEMANDE, '|', CONVERT(varchar(10), d.DMND_ID_AFFRE))
-            FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
-            WHERE dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '3500201' AND d.DMND_NOM LIKE N'Impr. Convocs%'
+            SELECT CONCAT(d.CodeFonction, '|', d.Nom, '|', d.Etat, '|', CONVERT(varchar(10), d.IdAffaire))
+            FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id
+            WHERE dd.Nature = 'Instance' AND dd.Valeur = '3500201' AND d.Nom LIKE N'Impr. Convocs%'
             """);
         Exiger(demande == "CLOT|Impr. Convocs : REQUETE UN|V|3500201",
             $"Convocations : la demande « Impr. Convocs : REQUETE UN » (processus CLOT, validée, sur l'affaire) est liée à l'instance par 2J ({demande})");
         var liens = await Lire("""
-            SELECT CONCAT(SUM(CASE WHEN dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '3500101' THEN 1 ELSE 0 END), '|',
-                          SUM(CASE WHEN dd.DSSDM_CODE_SEQUENCEUR = '2V' THEN 1 ELSE 0 END))
-            FROM v2.DOSSIER_DEMANDE AS dd JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = dd.DSSDM_ID_DMND
-            WHERE d.DMND_NOM LIKE N'Impr. Convocs : REQUETE UN'
+            SELECT CONCAT(SUM(CASE WHEN dd.Nature = 'Procedure' AND dd.Valeur = '3500101' THEN 1 ELSE 0 END), '|',
+                          SUM(CASE WHEN dd.Nature = 'Evenement' THEN 1 ELSE 0 END))
+            FROM jeu.DemandeObjet AS dd JOIN rcs.DemandeLiee AS d ON d.Id = dd.IdDemande
+            WHERE d.Nom LIKE N'Impr. Convocs : REQUETE UN'
             """);
         Exiger(liens == "1|1", $"Convocations : la demande porte son lien 2P (la PC) et son lien 2V (l'évènement de convocation) ({liens})");
         var editions = await Lire("""
-            SELECT CONVERT(varchar(10), COUNT(*)) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
-            WHERE d.DMND_NOM LIKE N'Impr. Convocs : REQUETE UN' AND (de.DMNED_CODE_ENTITE_SOURCE IS NULL OR de.DMNED_CODE_ENTITE_SOURCE <> 'VIDIGED_INDEX')
+            SELECT CONVERT(varchar(10), COUNT(*)) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
+            WHERE d.Nom LIKE N'Impr. Convocs : REQUETE UN' AND (de.DMNED_CODE_ENTITE_SOURCE IS NULL OR de.DMNED_CODE_ENTITE_SOURCE <> 'VIDIGED_INDEX')
             """);
         Exiger(editions == "1", $"Convocations : la convocation est dans la file des éditions de la demande, une fois ; la requête numérisée (3 bis) n'est pas comptée ({editions})");
 
@@ -427,8 +412,8 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
                                          AND ISNULL(c.DMNED_DESIGNATION_DESTINATAIRE, '') = ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, '')) THEN 1 ELSE 0 END AS Copie,
                        CASE WHEN EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_GUID_VIDIGED = @guid AND g.GDRG_NUM_DOCUMENT = de.DMNED_NUM_DOCUMENT_EDITION)
                             THEN 1 ELSE 0 END AS Ged
-                FROM v2.DEMANDE AS d JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMND = d.DMND_ID_DMND
-                WHERE d.DMND_NOM LIKE N'Impr. Convocs : REQUETE UN' AND de.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX'
+                FROM rcs.DemandeLiee AS d JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMND = d.Id
+                WHERE d.Nom LIKE N'Impr. Convocs : REQUETE UN' AND de.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX'
             ) AS x
             """, ("@guid", GuidRequete));
         // Empreinte comparée à RIG_DEV (SELECT lu le 04/12/2026 : 41 éditions VIDIGED à l'impression, EMISSION_SIMPLE|1|0|E|1|IMPR|NORMAL|NULL).
@@ -445,10 +430,10 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             $"Convocations : le débiteur (acte PC) est convoqué (statut {(int)statutDebiteur}, « {okDebiteur?.Message} »)");
         var pieceDebiteur = await Lire("""
             SELECT CONCAT((SELECT COUNT(*) FROM v2.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX = 3500602), '|',
-                          (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
-                           WHERE d.DMND_NOM LIKE N'Impr. Convocs : DEBITEUR DE SA REQUETE' AND de.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX'), '|',
-                          (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
-                           WHERE d.DMND_NOM LIKE N'Impr. Convocs : DEBITEUR DE SA REQUETE'))
+                          (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
+                           WHERE d.Nom LIKE N'Impr. Convocs : DEBITEUR DE SA REQUETE' AND de.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX'), '|',
+                          (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
+                           WHERE d.Nom LIKE N'Impr. Convocs : DEBITEUR DE SA REQUETE'))
             """);
         Exiger(pieceDebiteur == "1|0|1",
             $"Convocations, débiteur (acte PC) : sa pièce existe, sa requête n'est PAS éditée, sa convocation l'est (pièce|requête|éditions = {pieceDebiteur})");
@@ -650,7 +635,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
     /// <summary>Les écritures d'une requête : instances, parties, demandes CLOT, évènements, factures (comptées avant et après un refus).</summary>
     private async Task<string> EcritsRequete() => await Lire(
         "SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.INSTANCE)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.PARTIE)) + '|' + "
-        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CLOT')) + '|' + "
+        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'CLOT')) + '|' + "
         + "CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.FACTURE))");
 
     /// <summary>Un refus d'une requête : 422, les champs rouges attendus (leurs clés), et RIEN d'écrit.</summary>
@@ -790,9 +775,9 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
                && parties.EndsWith("|F:1:PM:2700001:2700001:412700001:A:REQUETE BANC", StringComparison.Ordinal),
             $"Requête QAD36 : le demandeur D lié au dossier 2700001 (entreprise, SIREN), la PC en défendeur F (son dossier, son entreprise) ({parties})");
         var demande = await Lire("""
-            SELECT d.DMND_ETAT_DEMANDE + '|' + CASE WHEN d.DMND_NOM = i.INSTN_NOM_COURANT THEN 'nom' ELSE 'NON' END + '|' + d.DMND_NUM_INDICATIF + '|' +
-                   (SELECT STRING_AGG(DSSDM_CODE_SEQUENCEUR + '=' + DSSDM_VALEUR_SEQUENCEUR, ',') WITHIN GROUP (ORDER BY DSSDM_CODE_SEQUENCEUR) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = d.DMND_ID_DMND)
-            FROM v2.INSTANCE AS i JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE AND d.DMND_CODE_PROSS = 'CLOT' WHERE i.INSTN_ID_INSTN = @i
+            SELECT d.Etat + '|' + CASE WHEN d.Nom = i.INSTN_NOM_COURANT THEN 'nom' ELSE 'NON' END + '|' + d.NumeroIndicatif + '|' +
+                   (SELECT STRING_AGG(Nature + '=' + Valeur, ',') WITHIN GROUP (ORDER BY Nature) FROM jeu.DemandeObjet WHERE IdDemande = d.Id)
+            FROM v2.INSTANCE AS i JOIN rcs.DemandeLiee AS d ON d.IdAffaire = i.INSTN_ID_AFFRE AND d.CodeFonction = 'CLOT' WHERE i.INSTN_ID_INSTN = @i
             """, ("@i", instB));
         var role = await Lire("SELECT INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ("@i", instB));
         Exiger(demande == $"V|nom|{role}|2J={instB},2P=3600101",
@@ -818,8 +803,8 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         var instC = rC?.Ids.FirstOrDefault() ?? "0";
         var partiesC = await Lire("SELECT STRING_AGG(PRT_QUALIF_PARTIE + ':' + PRT_DESIGNATION, '|') FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ("@i", instC));
         var convocationC = await Lire("""
-            SELECT CONVERT(varchar(10), e.EVNPR_DATE, 23) + '|' + CASE WHEN EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS dd WHERE dd.DSSDM_CODE_SEQUENCEUR = '2V'
-                   AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(10), e.EVNPR_ID_EVNPR)) THEN '2V' ELSE 'sans lien' END
+            SELECT CONVERT(varchar(10), e.EVNPR_DATE, 23) + '|' + CASE WHEN EXISTS (SELECT 1 FROM jeu.DemandeObjet AS dd WHERE dd.Nature = 'Evenement'
+                   AND dd.Valeur = CONVERT(varchar(10), e.EVNPR_ID_EVNPR)) THEN '2V' ELSE 'sans lien' END
             FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = @i AND e.EVNPR_CODE_EVE_PRO = 'CLOTCONV3'
             """, ("@i", instC));
         Exiger(statutC == HttpStatusCode.OK && rC is { Fait: true } && partiesC == "D:REQUETE DEBITEUR" && convocationC == $"{J(0)}|2V",

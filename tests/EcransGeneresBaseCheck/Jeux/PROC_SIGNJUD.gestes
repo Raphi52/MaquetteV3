@@ -43,7 +43,7 @@ geste: Agir Envoyer au juge
 ids: 2000301,2000303
 resultat: fait
 # Le message porte le numero de la demande (D<annee><quantieme du jour>...) : la demande se controle en base (lot 10 du plan-0b5d53ce).
-controle: SELECT DMND_NOM + ' / ' + DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'SIGNJUD' AND DMND_NOM LIKE 'Signature : % par le juge %' => Signature : 2 décisions à signer par le juge Paul JUGESIGN (JSIGN), ont étés envoyées. / V
+controle: SELECT Nom + ' / ' + Etat FROM rcs.DemandeLiee WHERE CodeFonction = 'SIGNJUD' AND Nom LIKE 'Signature : % par le juge %' => Signature : 2 décisions à signer par le juge Paul JUGESIGN (JSIGN), ont étés envoyées. / V
 controle: SELECT COUNT(*) FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC IN (2000301, 2000303) AND OODDS_ETAT = 'EN_ATTENTE' AND OODDS_ABREGE_JUGE = 'JSIGN' => 2
 controle: SELECT OODDS_ETAT + ' / ' + CASE WHEN OODDS_ID_DCJDC IS NULL THEN 'détachée' ELSE 'liée' END FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS = 2000303 => A_CORRIGER / détachée
 ---
@@ -57,7 +57,7 @@ ids: 2000306
 resultat: fait
 contient: préparé pour la décision : la signature du greffier (CertSign) et la mise en GED du document signé se font dans RIG v2
 controle: SELECT OODDS_ETAT FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS = 2000306 => SIGNE_JUGE
-controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'SIGNJUD' AND DMND_NOM LIKE 'Signature : % par le greffier %' => 0
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'SIGNJUD' AND Nom LIKE 'Signature : % par le greffier %' => 0
 controle: SELECT CASE WHEN INSTN_DATE_MAJ_INFOG IS NOT NULL THEN 'centralisée' ELSE 'non' END FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 2000306 => non
 # 8e passage du lot 10 : avant CertSign, RIG v2 ecrit le dossier CertSign du greffier et le texte de sa signature (MetierSignJud.cs:1039-1053) ;
 # 2000306 a un document REDA « pour le greffier » (PROC_SIGNJUD.sql) : le texte du remplacant, pas le statut. Jumeau : bloc 16 (statut).
@@ -154,7 +154,7 @@ contient: Dans l'affaire 2026SJ20318 la décision contient déjà un document en
 controle: SELECT COUNT(DISTINCT OODDS_GUID_DOSSIER_OO_JUGE) FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC IN (2000317, 2000318, 2000319) AND OODDS_ETAT = 'EN_ATTENTE' => 2
 controle: SELECT CASE WHEN a.OODDS_GUID_DOSSIER_OO_JUGE = b.OODDS_GUID_DOSSIER_OO_JUGE AND a.OODDS_GUID_DOSSIER_OO_JUGE <> c.OODDS_GUID_DOSSIER_OO_JUGE THEN '17 et 18 ensemble, 19 seule' ELSE 'autre découpage' END FROM v2.OODRIVE_DOCUMENT_SIGNE AS a, v2.OODRIVE_DOCUMENT_SIGNE AS b, v2.OODRIVE_DOCUMENT_SIGNE AS c WHERE a.OODDS_ID_DCJDC = 2000317 AND b.OODDS_ID_DCJDC = 2000318 AND c.OODDS_ID_DCJDC = 2000319 => 17 et 18 ensemble, 19 seule
 controle: SELECT CONCAT(OODDS_X_JUGE, ' ', OODDS_JUGE_Y, ' ', OODDS_X_GREFFIER, ' ', OODDS_GREFFIER_Y, ' / ', OODDS_TEXT_SIGNATURE_JUGE) FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC = 2000319 => 20 40 20 10 / Signé électroniquement par Paul JUGESIGN
-controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'SIGNJUD' AND DMND_NOM IN ('Signature : 2 décisions à signer par le juge Paul JUGESIGN (JSIGN), ont étés envoyées.', 'Signature : 1 décision à signer par le juge Paul JUGESIGN (JSIGN), a été envoyée.') AND DMND_ETAT_DEMANDE = 'V' => 3
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'SIGNJUD' AND Nom IN ('Signature : 2 décisions à signer par le juge Paul JUGESIGN (JSIGN), ont étés envoyées.', 'Signature : 1 décision à signer par le juge Paul JUGESIGN (JSIGN), a été envoyée.') AND Etat = 'V' => 3
 ---
 # Refus : 2000322, signee par le juge, sans greffier et sans edition hors REDA : RIG v2 ne lui donne pas le greffier de l'agent
 # (MetierSignJud.cs:845 : IsEditionHorsREDA) -> « Pas de greffier » (7e passage du lot 10). Jumeau accepte : bloc suivant, 2000321.
@@ -176,4 +176,4 @@ controle: SELECT OODDS_ETAT + ' / ' + ISNULL(OODDS_ABREGE_GREFFIER, 'sans abrég
 # dossier CertSign neuf : un par traitement, distinct de celui du bloc 7 (:1024).
 controle: SELECT ISNULL(OODDS_TEXT_SIGNATURE_GREFFIER, 'sans texte') FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS = 2000321 => Signé électroniquement par Marc GREFFSIGN, Greffier associé du banc de signature
 controle: SELECT COUNT(DISTINCT OODDS_GUID_DOSSIER_OO_GREFFIER) FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS IN (2000306, 2000321) => 2
-controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'SIGNJUD' AND DMND_NOM LIKE 'Signature : % par le greffier %' => 0
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'SIGNJUD' AND Nom LIKE 'Signature : % par le greffier %' => 0

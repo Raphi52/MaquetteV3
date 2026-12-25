@@ -173,8 +173,6 @@ internal static class Banc
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
                 R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(100) NULL);
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_CODE_PROSS varchar(20) NULL,
-                DMND_ID_DSRCS int NULL, DMND_NUM_INDICATIF varchar(14) NULL, DMND_NOM_UTILISATEUR varchar(255) NULL);
             CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3970701, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
                 DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,
                 DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
@@ -260,10 +258,7 @@ internal static class Banc
         // Ce que la demande d'une diffusion et ses destinataires proposes lisent (lot 21 du plan-9ec7f16d) : la serie DMD, la suite de la demande, un juge et une liste.
         await Executer(greffe.Connexion, """
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
-            ALTER TABLE v2.DEMANDE ADD DMND_ETAT_DEMANDE varchar(1) NULL, DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL, DMND_EN_COURS bit NULL,
-                DMND_NOM varchar(255) NULL, DMND_LES_NUMEROS varchar(128) NULL, DMND_ID_AFFRE int NULL;
-            CREATE TABLE v2.DOSSIER_DEMANDE (DSSDM_ID_DSSDM int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DSSDM_ID_DMND int NOT NULL, DSSDM_CODE_SEQUENCEUR varchar(4) NOT NULL,
-                DSSDM_VALEUR_SEQUENCEUR varchar(40) NULL);
+                Nom varchar(255) NULL, Numeros varchar(128) NULL, IdAffaire int NULL;
             ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NOM_AFFAIRE varchar(255) NULL;
             CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL, DTINS_BLOC_ADRESSE varchar(150) NULL,
                 DTINS_TYPE varchar(10) NOT NULL, DTINS_CIVILITE_DEVELOPPEE varchar(500) NULL, DTINS_FORMULE_POLITESSE varchar(1000) NULL, DTINS_ADRESSE_MAIL varchar(1000) NULL,
@@ -724,10 +719,10 @@ internal static class Banc
             + $"destinataire (sans impression, par courriel, émise, entité source de l'affaire, modèle) et son courriel préparé (objet et texte saisis, "
             + $"type et copie du modèle) ({diffusion.Message} ; {editionsDiffusees})");
         var demandeDiffusion = await Valeur(b.Greffe.Connexion, """
-            SELECT STRING_AGG(CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_LES_NUMEROS, '|', s.DSSDM_CODE_SEQUENCEUR, ':', s.DSSDM_VALEUR_SEQUENCEUR, '|',
-                n.Editions), ' ; ') FROM v2.DEMANDE AS d LEFT JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND
-            CROSS APPLY (SELECT COUNT(*) AS Editions FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.DMND_ID_DMND) AS n
-            WHERE d.DMND_CODE_PROSS = 'GEDJUD_EDITION'
+            SELECT STRING_AGG(CONCAT(d.Etat, '|', d.Nom, '|', d.NumeroIndicatif, '|', d.Numeros, '|', s.Nature, ':', s.Valeur, '|',
+                n.Editions), ' ; ') FROM rcs.DemandeLiee AS d LEFT JOIN jeu.DemandeObjet AS s ON s.IdDemande = d.Id
+            CROSS APPLY (SELECT COUNT(*) AS Editions FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id) AS n
+            WHERE d.CodeFonction = 'GEDJUD_EDITION'
             """);
         exiger(demandeDiffusion == $"V||||:|0 ; V|BANC GED|{NumeroPc}|{NumeroPc}|2P:{Pc}|2",
             $"SED-010 : la diffusion écrit la demande du processus, sans nom ni affaire, puis UNE demande GEDJUD_EDITION validée pour l'affaire, ses deux éditions dessous, aucune pour les refus (3884948 de RIG_DEV) ({demandeDiffusion})");

@@ -148,7 +148,6 @@ await LiensDuJeu.PoserAsync(b.Connexion, () => Sql(b.Connexion, """
     CREATE TABLE v2.SCANNER (SCANR_ID_SCANR int NOT NULL PRIMARY KEY, SCANR_LIBELLE varchar(100) NULL, SCANR_NOM varchar(200) NULL, SCANR_ENABLED bit NOT NULL);
     INSERT INTO v2.SCANNER VALUES (1, 'Accueil', 'DR-S150 ACCUEIL', 1), (2, 'Greffe', 'FI-7160 GREFFE', 1), (3, NULL, 'TWAIN INCONNU', 0),
                                   (4, 'Archives', 'DR-C240 ARCHIVES', 1);
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_UTLST int NULL, DMND_DATE_CREATION datetime NULL);
     INSERT INTO v2.DEMANDE VALUES (1, 101, '20261201 09:00'), (2, 101, '20261215 10:30'), (3, 106, '20261110 08:00');
     """));
 

@@ -49,7 +49,7 @@ proposition: Casier judiciaire › Registre = Inscrit au RCS
 proposition: Casier judiciaire › État du casier = rejet casier (à corriger)
 ---
 # Le casier 2026CJ01401 corrige : le patronyme et l'etat saisis, le reste tel que « Verifier » l'a pose (bloc 4). Ecrit (ULT 4ECS) :
-# le casier, son code INSEE recalcule (0GCOMINSEE : TULLE, 19 -> 19272) ; la demande CJRECT validee, DMND_ID_AUTRE = le casier, son
+# le casier, son code INSEE recalcule (0GCOMINSEE : TULLE, 19 -> 19272) ; la demande CJRECT validee, IdDemandeCasier = le casier, son
 # numero en indicatif, son nom « PATRONYME Prenoms » (sans nom d'usage). Le casier sort du rejet : « Corrige », en fin de liste.
 geste: Creer
 ids:
@@ -69,9 +69,9 @@ controle: SELECT Patronyme FROM rcs.DemandeCasierNommee WHERE Id = 1400101 => DU
 controle: SELECT CommuneNaissance FROM rcs.DemandeCasierNommee WHERE Id = 1400101 => 19272
 controle: SELECT Etat FROM rcs.DemandeCasierNommee WHERE Id = 1400101 => 1
 controle: SELECT NomPere + ' ' + PrenomsMere FROM rcs.DemandeCasierNommee WHERE Id = 1400101 => DUPONT Anne
-controle: SELECT MAX(DMND_NOM) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CJRECT' AND DMND_ID_AUTRE = 1400101 AND DMND_ETAT_DEMANDE = 'V' => DUPONT Jean
-controle: SELECT MAX(DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CJRECT' AND DMND_ID_AUTRE = 1400101 => 2026CJ01401
-controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CJRECT' AND DMND_ID_AUTRE = 1400101 AND DMND_ID_AFFRE IS NOT NULL => 1
+controle: SELECT MAX(Nom) FROM rcs.DemandeLiee WHERE CodeFonction = 'CJRECT' AND IdDemandeCasier = 1400101 AND Etat = 'V' => DUPONT Jean
+controle: SELECT MAX(NumeroIndicatif) FROM rcs.DemandeLiee WHERE CodeFonction = 'CJRECT' AND IdDemandeCasier = 1400101 => 2026CJ01401
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'CJRECT' AND IdDemandeCasier = 1400101 AND IdAffaire IS NOT NULL => 1
 lignes:
 LEROY Marie Claire | Casier 2026CJ01402 · rejet du {J-3} : code insee naissance inconnu | Agent Commercial | AFaire | []
 KARIMI Ahmad | Casier 2026CJ01403 · rejet du {J-4} : ville étrangère alphabétique | Registre à saisir | AFaire | []

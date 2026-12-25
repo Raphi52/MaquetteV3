@@ -111,8 +111,8 @@ internal static class BancNonInscrits
             var retenue = (await Agir("Retenir", Cle)).Panneau?.Rapprochement?.Retenue;
             var validee = await Agir("Decider", "Valider");
             Task<string> Demande(int id) => valeur($"""
-                SELECT CONCAT(ISNULL(CAST(d.DMND_ID_DSRCS AS varchar(12)), '(null)'), '|', d.DMND_NUM_INDICATIF, '|', d.DMND_ETAT_DEMANDE) FROM v2.DEMANDE AS d
-                JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = d.DMND_ID_DMND WHERE w.CMDWB_ID_CMDWB = {id} AND w.CMDWB_ETAT = 'V'
+                SELECT CONCAT(ISNULL(CAST(d.IdDossier AS varchar(12)), '(null)'), '|', d.NumeroIndicatif, '|', d.Etat) FROM rcs.DemandeLiee AS d
+                JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = d.Id WHERE w.CMDWB_ID_CMDWB = {id} AND w.CMDWB_ETAT = 'V'
                 """);
             Task<string> Editions(int id) => valeur($"""
                 SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), ':', ISNULL(e.DMNED_LES_NUMEROS, '-')), ' / ')

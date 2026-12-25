@@ -17,12 +17,6 @@
 --   1101009 D2611001009  A  guichet (le lot de PROC_IMMAT.gestes) « À saisir »
 
 -- ---------------------------------------------------------------- LES TABLES (types de RIG_DEV)
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_LIAISON') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_LIAISON varchar(30) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AFFRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AFFRE int NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_ACTRC') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_ACTRC int NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_LES_NUMEROS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_LES_NUMEROS varchar(128) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NULL;
 -- L'inscrit PM (cree par Program.cs, section 0) et son capital (a la forme de PROC_XEX.sql).
 -- Les codes que les gestes d'immatriculation et de modification saisissent (rcs.Activite, rcs.Etablissement), dans leur liste.
 INSERT INTO ref.CodeNaf (Code) SELECT v.value FROM STRING_SPLIT('1610A 4673A 4690Z 5320Z 6420Z 6820A 6820B 6831Z 7010Z 7022Z 7911Z 8121Z 8130Z', ' ') AS v WHERE NOT EXISTS (SELECT 1 FROM ref.CodeNaf WHERE Code = v.value);
@@ -156,8 +150,8 @@ SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- fix-ok: cause mesuree : EcrivainImmatriculation.cs:1315-1316 (lu) rendait le meme refus generique (B1_C) pour B1_T et A1_C ; le jeu ne contenait aucune demande B1_T, donc ce refus n etait pas prouve. Demande 1101014 ajoutee ci-dessous.
 -- Les demandes B1_C (et une A1_C, une B1_T : refusees par leur nom, pas listees), creees il y a 1 a 9 jours : l''ordre de l''ecran est connu.
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_DATE_VALIDATION,
-    DMND_NUM_LIAISON, DMND_ID_DSRCS, DMND_NUM_INDICATIF, DMND_EN_COURS) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, ValideeLe,
+    NumeroLiaison, IdDossier, NumeroIndicatif, EstEnCours) VALUES
     (1101001, ''D2611001001'', NULL, ''A'', ''B1_C'', DATEADD(day, -1, @aujourdhui), NULL, NULL, NULL, NULL, 0),
     (1101002, ''D2611001002'', ''IMMAT11 DELTA VOYAGES J00261100002'', ''Q'', ''B1_C'', DATEADD(day, -2, @aujourdhui), NULL, ''J00261100002'', NULL, NULL, 0),
     (1101003, ''D2611001003'', ''IMMAT11 GAMMA BATIMENT'', ''V'', ''B1_C'', DATEADD(day, -31, @aujourdhui), DATEADD(day, -30, @aujourdhui), NULL, 1101003, ''2026B01100'', 0),
@@ -182,7 +176,6 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMA
 -- motifs (R_CODEMOTIF_RCS_RECL, _RCS_REF) et le client d'expedition de la demande sont aux types de RIG_DEV.
 IF COL_LENGTH('v2.CODE_MOTIF', 'R_CODEMOTIF_RCS_RECL') IS NULL ALTER TABLE v2.CODE_MOTIF ADD R_CODEMOTIF_RCS_RECL bit NULL;
 IF COL_LENGTH('v2.CODE_MOTIF', 'R_CODEMOTIF_RCS_REF') IS NULL ALTER TABLE v2.CODE_MOTIF ADD R_CODEMOTIF_RCS_REF bit NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_CLIENT_EXPEDITION') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_CLIENT_EXPEDITION int NULL;
 EXEC sp_executesql N'
 -- Les motifs RCS de RIG_DEV (9LIB et ADECEC ouverts aux reclamations et aux refus) ; L11NOREF, un motif de reclamation que le refus n''admet pas.
 INSERT INTO v2.CODE_MOTIF (R_CODEMOTIF_VALEUR, R_CODEMOTIF_LIBELLE_ECRAN, R_CODEMOTIF_DEVELOPPE_EDIT, R_CODEMOTIF_UTILISABLE_SAISIE)
@@ -229,8 +222,8 @@ INSERT INTO rcs.Action (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatActio
     (1101010, ''2026000910'', DATEADD(day, -4, CAST(@aujourdhui AS date)), ''B1_C'', ''1''),
     (1101011, ''2026000911'', DATEADD(day, -5, CAST(@aujourdhui AS date)), ''B1_C'', ''1'');
 SET IDENTITY_INSERT rcs.Action OFF;
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON,
-    DMND_ID_ACTRC, DMND_EN_COURS) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, NumeroLiaison,
+    IdAction, EstEnCours) VALUES
     (1101010, ''D2611001010'', ''IMMAT11 THETA LOGISTIQUE J00261100010'', ''Q'', ''B1_C'', DATEADD(day, -4, @aujourdhui), ''J00261100010'', 1101010, 0),
     (1101011, ''D2611001011'', ''IMMAT11 IOTA TRANSPORTS J00261100011'', ''Q'', ''B1_C'', DATEADD(day, -5, @aujourdhui), ''J00261100011'', 1101011, 0),
     (1101012, ''D2611001012'', ''IMMAT11 KAPPA RESTAURATION'', ''A'', ''B1_C'', DATEADD(day, -10, @aujourdhui), NULL, NULL, 0);', N'@aujourdhui datetime', @aujourdhui;
@@ -343,8 +336,7 @@ INSERT INTO v2.OPERATION (OPRTN_ID_OPRTN, OPRTN_ID_ETP, OPRTN_CODE, OPRTN_NUM_OR
 INSERT INTO v2.ULT (ULT_ID_ULT, ULT_ID_OPRTN, ULT_CODE, ULT_NUM_ORDRE, ULT_TABLE, ULT_ATTRIBUT, ULT_VALEUR) VALUES (1107053, 1106014, ''3MAJKBIS'', 1, NULL, NULL, NULL);';
 
 -- ---------------------------------------------------------------- PAR LOT, LES DEMANDES DE L'INPI ET LA LIGNE DU RAPPORT (lot 11, 3e reprise)
--- Le lien de la demande validee a l'action des beneficiaires (DMND_ID_ACTION_2, aux types de RIG_DEV : int NULL ; ULT_7FORMALBE.cs:413).
-IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_ACTION_2') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_ACTION_2 int NULL;
+-- Le lien de la demande validee a l'action des beneficiaires (IdActionSecondaire, aux types de RIG_DEV : int NULL ; ULT_7FORMALBE.cs:413).
 -- 1101013 D2611001013  Q  guichet unique J00261100013, action d'arrivee 1101013 (2026000913) -- validee sur son SEUL numero et le client,
 -- ce qu'une ligne du lot envoie (SaisieParLot.tsx, RepriseParLigne). Sa saisie est celle que le flux INPI a posee pour D2611001002, pour une
 -- autre societe (IMMAT11 LAMBDA NAVIGATION, SIREN 111001061, presidee par M. LAMBDA Marc ; siege lu dans ses lignes, pas dans rcs.Adresse).
@@ -355,8 +347,8 @@ SET IDENTITY_INSERT rcs.Action ON;
 INSERT INTO rcs.Action (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES
     (1101013, ''2026000913'', DATEADD(day, -6, CAST(@aujourdhui AS date)), ''B1_C'', ''1'');
 SET IDENTITY_INSERT rcs.Action OFF;
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON,
-    DMND_ID_ACTRC, DMND_EN_COURS) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, NumeroLiaison,
+    IdAction, EstEnCours) VALUES
     (1101013, ''D2611001013'', ''IMMAT11 LAMBDA NAVIGATION J00261100013'', ''Q'', ''B1_C'', DATEADD(day, -6, @aujourdhui), ''J00261100013'', 1101013, 0);
 INSERT INTO v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND, LRPGN_ID_UTLST, LRPGN_DATE_EFFECTIVE, LRPGN_NUM_LIGNE, LRPGN_HEURE_DEBUT_SAISIE, LRPGN_HEURE_FIN,
     LRPGN_ETAT_DEMANDE_SORTIE, LRPGN_SERVEUR_APPLI)
@@ -400,7 +392,7 @@ SET IDENTITY_INSERT rcs.Action ON;
 INSERT INTO rcs.Action (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES
     (9030002, ''2026009302'', DATEADD(day, -12, CAST(@aujourdhui AS date)), ''D1_T'', ''1'');
 SET IDENTITY_INSERT rcs.Action OFF;
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON, DMND_ID_ACTRC, DMND_EN_COURS) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, NumeroLiaison, IdAction, EstEnCours) VALUES
     (9030001, ''D2690300001'', ''SCI DU BANC'', ''A'', ''D1'', DATEADD(day, -11, @aujourdhui), NULL, NULL, 0),
     (9030002, ''D2690300002'', ''SCI VENUE D AILLEURS J00269030002'', ''Q'', ''D1_T'', DATEADD(day, -12, @aujourdhui), ''J00269030002'', 9030002, 0);
 INSERT INTO v2.ETAPE (ETP_ID_ETP, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, ETP_IDDMD) VALUES

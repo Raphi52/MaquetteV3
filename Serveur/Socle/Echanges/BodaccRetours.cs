@@ -131,7 +131,7 @@ public static class RetoursBodacc
     private sealed class AnnonceInconnue(string message) : Exception(message);
 
     /// <summary>Une annonce publiée, et qui elle concerne : son dossier, ou le numéro RIG v2 de son non-inscrit ; Gestion : le numéro de gestion de l'un ou de l'autre.</summary>
-    private sealed record Publiee(int IdAnnonce, int IdAction, int? Dossier, int? NonInscrit, string Gestion);
+    private sealed record Publiee(int IdAnnonce, int IdAction, int? Dossier, int? NonInscrit, int? DossierNonInscrit, string Gestion);
 
     /// <summary>IntegrerRig(greffe) : tous les avis reçus du greffe, puis leurs certificats, dans une transaction du greffe ; ensuite les flux sont notés.</summary>
     public static async Task<IReadOnlyList<string>> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string codeEdi, string greffe, DistributeurNumeros numeros,
@@ -219,12 +219,12 @@ public static class RetoursBodacc
         Publiee? publiee = null;
         var sansSiren = false;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) a.Id, a.IdDossier, n.Id AS NonInscrit, ISNULL(n.Numero, d.NumeroGestion) AS NumeroGestion, CASE WHEN d.Siren IS NULL OR d.EstSirenProvisoire = 1 THEN 1 ELSE 0 END AS SansSiren
+            SELECT TOP (1) a.Id, a.IdDossier, n.Id AS NonInscrit, ISNULL(n.Numero, d.NumeroGestion) AS NumeroGestion, CASE WHEN d.Siren IS NULL OR d.EstSirenProvisoire = 1 THEN 1 ELSE 0 END AS SansSiren, a.IdNonInscrit
             FROM rcs.Action AS a LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit WHERE a.IdAnnonceBodacc = @id ORDER BY a.Id
             """, ct, new SqlParameter("@id", id)))
             if (await r.ReadAsync(ct))
             {
-                publiee = new Publiee(id, r.GetInt32(0), r["IdDossier"] as int?, r["NonInscrit"] as int?, FormeLigne.Texte(r, "NumeroGestion"));
+                publiee = new Publiee(id, r.GetInt32(0), r["IdDossier"] as int?, r["NonInscrit"] as int?, r["IdNonInscrit"] as int?, FormeLigne.Texte(r, "NumeroGestion"));
                 sansSiren = r.GetInt32(4) == 1;
             }
         if (publiee?.Dossier is not null)
@@ -257,7 +257,7 @@ public static class RetoursBodacc
             var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, processus, "V", new Dictionary<string, object?>
             {
                 ["NumeroDemande"] = numero, ["Etat"] = "V", ["CodeFonction"] = processus, ["Nom"] = FluxEntrants.Couper(nom, 255), ["NumeroIndicatif"] = Vide(indicatif),
-                ["IdDossier"] = p?.NonInscrit is null ? p?.Dossier : null, ["IdNonInscrit"] = p?.NonInscrit, ["IdAction"] = p?.IdAction, ["EstArriveeSaisie"] = true,
+                ["IdDossier"] = p?.NonInscrit is null ? p?.Dossier : null, ["IdNonInscrit"] = p?.DossierNonInscrit, ["IdAction"] = p?.IdAction, ["EstArriveeSaisie"] = true,
                 ["EstEnCours"] = false, ["CreeLe"] = geste.Maintenant, ["ValideeLe"] = geste.Maintenant,
                 ["IdCompte"] = agent?.Id, ["NomAgent"] = agent?.Nom ?? DematComptesAnnuels.AgentEdi,
             }, ct);

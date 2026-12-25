@@ -1,10 +1,6 @@
 -- Jeu de LecteurRappelsRbe (« Rappels RBE », PROC_SRBE_RAPPEL), lot 1 du plan « brancher sur la base les procedures
 -- encore en exemple des 5 ecrans » (plan-f7ba4de2). Identifiants 11005xx. Ce qui est retenu ou ecarte, et pourquoi :
 -- PROC_SRBE_RAPPEL.attendu. v2.DEMANDE existe deja dans le banc avec les colonnes lues (types de RIG_DEV).
-IF OBJECT_ID(N'v2.DEMANDE') IS NULL
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int NULL, DMND_ID_ACTRC int NULL,
-        DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
-        DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
 
 -- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant), autour du 01/08/2017 (PROC_SRBE_RAPPEL.cs:20).
 SET IDENTITY_INSERT rcs.Identite ON;
@@ -27,8 +23,8 @@ SELECT v.Id, v.Id, 'B1', '2018B' + RIGHT(CAST(v.Id AS varchar(7)), 5), '511000' 
              (1100505, '20200101'), (1100506, '20160101'), (1100507, '20160101')) AS v (Id, Immat);
 SET IDENTITY_INSERT rcs.Dossier OFF;
 
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION,
-    DMND_DATE_VALIDATION) VALUES
+INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeLe,
+    ValideeLe) VALUES
     -- immatricule avant le 01/08/2017 : rappel genere
     (1100511, 1100501, '2601100511', 'V', 'SRBE', DATEADD(DAY, -400, @aujourdhui), DATEADD(DAY, -400, @aujourdhui)),
     -- immatricule LE 01/08/2017 : relance 1 (« avant » exclut la date) -- jumeau 1100513 (la veille : rappel)

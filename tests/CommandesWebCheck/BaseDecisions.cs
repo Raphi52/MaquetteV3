@@ -137,7 +137,7 @@ internal static partial class BancAutomate
         Task<DecisionCommandeWebLue> Lire(int id, Dictionary<string,string> choix)
             => DecisionsCommandesWeb.LireAsync(cn, agent, Greffe, id, choix, DateTime.Now, CancellationToken.None);
         async Task<string> Comptes() => await valeur("""
-            SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE),'/',(SELECT COUNT(*) FROM v2.DEMANDE_EDITION),'/',
+            SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee),'/',(SELECT COUNT(*) FROM v2.DEMANDE_EDITION),'/',
                 (SELECT COUNT(*) FROM v2.LIGNE_EDITION),'/',(SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE),'/',
                 (SELECT COUNT(*) FROM soc.Journal))
             """);

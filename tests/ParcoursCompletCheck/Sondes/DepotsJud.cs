@@ -133,9 +133,9 @@ public sealed class SondeDepotsJud : ISondeEcran
             WHERE e.EVNPR_ID_INSTN = 3800501 AND e.EVNPR_CODE_EVE_PRO = 'DJ38' AND d.DPTPC_CATEGORIE_DEPOT = 'S38'
             """);
         var certificat = await c.Valeur($"""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = de.DMNED_ID_DMND
+            SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS dm ON dm.Id = de.DMNED_ID_DMND
             JOIN v2.DEPOT_PC AS d ON d.DPTPC_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
-            WHERE de.DMNED_LIBELLE_DOCUMENT = N'Certificat de dépôt - {depot.Replace("'", "''", StringComparison.Ordinal)}' AND dm.DMND_CODE_PROSS = 'DEPOTJUD'
+            WHERE de.DMNED_LIBELLE_DOCUMENT = N'Certificat de dépôt - {depot.Replace("'", "''", StringComparison.Ordinal)}' AND dm.CodeFonction = 'DEPOTJUD'
               AND de.DMNED_CODE_ENTITE_SOURCE = 'DEPOT_PC' AND de.DMNED_ENVOI_AU_COFFRE = 1 AND de.DMNED_PHASE_TRAITEMENT = 'C'
               AND d.DPTPC_NUM_DEPOT = N'{depot.Replace("'", "''", StringComparison.Ordinal)}'
               AND CAST(de.DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@CODE_MAQUETTE)[1]', 'varchar(40)') = '3801_DEPOT_INS'

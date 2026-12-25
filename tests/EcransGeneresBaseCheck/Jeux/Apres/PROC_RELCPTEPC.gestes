@@ -57,7 +57,7 @@ valeur: Payeur = CORDAGE BANC
 resultat: fait
 contient: Provision ajoutée avec succès : encaissement n°
 contient: de 30,00 € (L15CH) ventilé sur le compte 26RJ7403.
-controle: SELECT CONCAT(a.AFFRE_LIBELLE, '|', d.DMND_NOM, '|', CAST(v.VENTI_MONTANT AS decimal(19,2)), '|', v.VENTI_ID_PYEUR, '|', e.ENCMT_DESIGNATION_PAYEUR) FROM v2.VENTILATION AS v JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE WHERE a.AFFRE_LIBELLE = 'VENTILATION du compte client : 26RJ7403' => VENTILATION du compte client : 26RJ7403|VENTILATION du Cmpt 26RJ7403|30.00|2400206|CORDAGE BANC
+controle: SELECT CONCAT(a.AFFRE_LIBELLE, '|', d.Nom, '|', CAST(v.VENTI_MONTANT AS decimal(19,2)), '|', v.VENTI_ID_PYEUR, '|', e.ENCMT_DESIGNATION_PAYEUR) FROM v2.VENTILATION AS v JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.AFFRE_ID_AFFRE WHERE a.AFFRE_LIBELLE = 'VENTILATION du compte client : 26RJ7403' => VENTILATION du compte client : 26RJ7403|VENTILATION du Cmpt 26RJ7403|30.00|2400206|CORDAGE BANC
 ---
 # 7. « Porter une facture » sur 26RJ7404 (m_NouvelleFactTotal) : la facture de la saisie rapide (article principal L13PR01), au payeur de sa PC.
 geste: Agir Porter une facture

@@ -8,7 +8,7 @@ INSERT INTO ref.Pays (Code, Libelle, EstCee) SELECT ''ITA'', N''Italie'', 1 WHER
 UPDATE ref.Pays SET Libelle = N''Italie'' WHERE Code = ''ITA'';
 INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique, LibelleEdition, LibelleDeveloppe, AgregatInfogreffe) SELECT ''OBS'', ''O'', 1, 1, ''1'', ''1'', ''1'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = ''OBS'')';
 UPDATE rcs.TypeMention SET TexteParDefaut = N'Adresse personnelle confidentielle :[TEXTE_OCCULTATION]' WHERE Code = 'OCDOM' AND TexteParDefaut IS NULL;
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_DSRCS, DMND_EN_COURS) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, IdDossier, EstEnCours) VALUES
     (3200916, 'D2632000916', NULL, 'A', 'MD1', DATEADD(day, -1, @aujourdhui), 3200941, 0), (3200917, 'D2632000917', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0),
     (3200918, 'D2632000918', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0), (3200919, 'D2632000919', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0),
     (3200920, 'D2632000920', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3201001, 0), (3200921, 'D2632000921', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3201001, 0),

@@ -49,7 +49,7 @@ DIVERGENCES ALPHA SARL · 2026 B 81301 | Signalement n° 9003 du {J-7} · demand
 DIVERGENCES ALPHA SARL · 2026 B 81301 | Signalement n° 9006 du {J-4} · demandeur BANQUE SIX · DIV18B (Date de naissance différente) · vise Martin ZOE | Signalements reçus | AFaire | []
 DIVERGENCES ALPHA SARL · 2026 B 81301 | Signalement n° 9004 du {J-6} · demandeur BANQUE QUATRE · DIV18B (Date de naissance différente) · vise Martin ZOE · refusé | Décisions à envoyer | EnCours | [0]
 DIVERGENCES BETA SAS · 2026 B 81302 | Divergence du {J-5} · demandeur INPI · DIV18B (Date de naissance différente) · radié le {J-30} | Dossiers radiés | AFaire | []
-controle: SELECT CONCAT(t.IdBeneficiaireEffectif, '|', v.Statut, '|', q.DMND_ETAT_DEMANDE, '|', q.DMND_NOM) FROM rcs.Divergence v JOIN rcs.DivergenceDetail t ON t.IdDivergence = v.Id JOIN v2.DEMANDE q ON q.DMND_ID_DMND = v.IdDemande WHERE v.Id = 1801321 => 1801341|-1|Q|DIVERGENCES ALPHA SARL - Signalement n° 9001 (BANQUE UN 999999991)
+controle: SELECT CONCAT(t.IdBeneficiaireEffectif, '|', v.Statut, '|', q.Etat, '|', q.Nom) FROM rcs.Divergence v JOIN rcs.DivergenceDetail t ON t.IdDivergence = v.Id JOIN rcs.DemandeLiee q ON q.Id = v.IdDemande WHERE v.Id = 1801321 => 1801341|-1|Q|DIVERGENCES ALPHA SARL - Signalement n° 9001 (BANQUE UN 999999991)
 ---
 # 9. Accepte : en attente de la societe, a envoyer au portail, demande validee. La ligne passe aux decisions a envoyer.
 geste: Agir Accepter le signalement
@@ -57,7 +57,7 @@ ids: 1801321
 valeur: Commentaire = Vu
 resultat: fait
 message: Signalement accepté : la réponse part au portail au prochain passage, la lettre à la société est dans la file des éditions.
-controle: SELECT CONCAT(v.Statut, '|', v.EtatAvancement, '|', v.EtatTraitement, '|', v.EstSansCourrier, '|', v.CommentaireMotif, '|', q.DMND_ETAT_DEMANDE, '|', CASE WHEN q.DMND_DATE_VALIDATION IS NULL THEN 'sans date' ELSE 'date' END) FROM rcs.Divergence v JOIN v2.DEMANDE q ON q.DMND_ID_DMND = v.IdDemande WHERE v.Id = 1801321 => 0|Accepte|AEnvoyer|0|Vu|V|date
+controle: SELECT CONCAT(v.Statut, '|', v.EtatAvancement, '|', v.EtatTraitement, '|', v.EstSansCourrier, '|', v.CommentaireMotif, '|', q.Etat, '|', CASE WHEN q.ValideeLe IS NULL THEN 'sans date' ELSE 'date' END) FROM rcs.Divergence v JOIN rcs.DemandeLiee q ON q.Id = v.IdDemande WHERE v.Id = 1801321 => 0|Accepte|AEnvoyer|0|Vu|V|date
 ---
 # 10. Refuser sans motif (obligatoire, OPE_REFUSER.Designer.cs:75), ou avec un motif que le portail ne connait pas. Jumeau : bloc 11.
 geste: Agir Refuser le signalement
@@ -77,7 +77,7 @@ ids: 1801322
 valeur: Motif de refus = Non fondée
 resultat: fait
 message: Signalement refusé : la réponse part au portail au prochain passage.
-controle: SELECT CONCAT(v.Statut, '|', v.EtatAvancement, '|', v.EtatTraitement, '|', v.MotifDivergence, '|', q.DMND_ETAT_DEMANDE) FROM rcs.Divergence v JOIN v2.DEMANDE q ON q.DMND_ID_DMND = v.IdDemande WHERE v.Id = 1801322 => 2|Refuse|AEnvoyer|NF|O
+controle: SELECT CONCAT(v.Statut, '|', v.EtatAvancement, '|', v.EtatTraitement, '|', v.MotifDivergence, '|', q.Etat) FROM rcs.Divergence v JOIN rcs.DemandeLiee q ON q.Id = v.IdDemande WHERE v.Id = 1801322 => 2|Refuse|AEnvoyer|NF|O
 ---
 # 12. Accepte et termine (« Statut Rig » d'OPE_STATUS, « Doublon ») : ni lettre, ni attente de la societe.
 geste: Agir Accepter le signalement
@@ -100,4 +100,4 @@ ids: 1801324,1801325
 resultat: fait
 message: Signalement remis en vigueur : à étudier de nouveau. 1 ligne refusée en rouge : rien n'est écrit pour elle.
 erreur: ligne 1801325 = Le signalement n° 9005 du dossier 2026 B 81301 : impossible, la décision est déjà envoyée au portail.
-controle: SELECT CONCAT(v.Statut, '|', v.EtatAvancement, '|', COALESCE(v.MotifDivergence, 'aucun motif'), '|', COALESCE(v.EtatTraitement, 'rien à envoyer'), '|', q.DMND_ETAT_DEMANDE, '|', CASE WHEN q.DMND_DATE_VALIDATION IS NULL THEN 'sans date' ELSE 'date' END) FROM rcs.Divergence v JOIN v2.DEMANDE q ON q.DMND_ID_DMND = v.IdDemande WHERE v.Id = 1801324 => -1|Enregistre|aucun motif|rien à envoyer|Q|sans date
+controle: SELECT CONCAT(v.Statut, '|', v.EtatAvancement, '|', COALESCE(v.MotifDivergence, 'aucun motif'), '|', COALESCE(v.EtatTraitement, 'rien à envoyer'), '|', q.Etat, '|', CASE WHEN q.ValideeLe IS NULL THEN 'sans date' ELSE 'date' END) FROM rcs.Divergence v JOIN rcs.DemandeLiee q ON q.Id = v.IdDemande WHERE v.Id = 1801324 => -1|Enregistre|aucun motif|rien à envoyer|Q|sans date

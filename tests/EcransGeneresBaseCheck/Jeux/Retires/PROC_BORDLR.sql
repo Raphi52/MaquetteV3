@@ -4,18 +4,13 @@
 -- AUCUNE ligne dans v2.DEMANDE_EDITION : elle entrerait dans PROC_POOLEDITION (PROC_POOLEDITION.sql l. 5-6). Ce jeu ne
 -- couvre donc que les demandes sans edition ; le lecteur lit l'edition par une jointure, et v2.DEMANDE_EDITION est creee
 -- par PROC_POOLEDITION.sql (joue avant toute lecture) : ce jeu ne la cree pas, pour ne pas lui imposer ses colonnes.
--- v2.DEMANDE existe deja dans le banc, sans DMND_NOM_UTILISATEUR : elle lui est ajoutee, au type de RIG_DEV
+-- v2.DEMANDE existe deja dans le banc, sans NomAgent : elle lui est ajoutee, au type de RIG_DEV
 -- (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026). Les lignes passent par sp_executesql : une colonne
 -- ajoutee dans ce meme lot d'instructions n'existe pas encore quand SQL Server le compile.
-IF OBJECT_ID(N'v2.DEMANDE') IS NULL
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int NULL, DMND_ID_ACTRC int NULL,
-        DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
-        DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
 
 EXEC sp_executesql N'
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION,
-                        DMND_DATE_VALIDATION, DMND_NOM_UTILISATEUR) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe,
+                        ValideeLe, NomAgent) VALUES
     -- validee sans edition : en cours, la periode ; utilisateur ecrit « poste/utilisateur » comme la V2
     (1200301, ''26001200301'', ''V'', ''BORDLR'', DATEADD(DAY, -3, @aujourdhui), DATEADD(DAY, -3, @aujourdhui), ''RIGAPP19/GESA''),
     -- qualifiee (Q), pas encore validee : a preparer ; « poste/utilisateur/MOTEUR » comme la V2 sous le moteur

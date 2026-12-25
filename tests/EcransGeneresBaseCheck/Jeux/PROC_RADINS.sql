@@ -36,7 +36,7 @@ INSERT INTO rcs.BienGreve (Id, IdSurete, Ordre, Description) VALUES
 SET IDENTITY_INSERT rcs.BienGreve OFF;
 INSERT INTO rcs.Note (IdSurete, EcriteLe, Texte, EstDiffusable) VALUES (1102002, ''20220302'', ''Note publiable'', 1), (1102002, ''20220302'', ''Note interne'', 0), (1102003, ''20220303'', ''Note à retirer'', 0);
 INSERT INTO rcs.FormaliteSurete (IdSurete, DateEffet, Texte, NumeroRegistre, Nature, Ordre) VALUES (1102004, ''20230601'', ''Radiée du banc'', ''22e0910004'', ''Radiation'', 1);
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_INSCR, DMND_NOM, DMND_DATE_CREATION) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, IdSurete, Nom, CreeLe) VALUES
     (1102601, ''26911020601'', ''V'', ''RAD_INS'', 0, 1102004, ''Radiation de l''''inscription 2022C910004'', ''20230601''), (1102602, ''26911020602'', ''N'', ''RAD_INS'', 0, 1102009, ''Radiation de l''''inscription 2022C910009'', ''20230501''),
     (1102603, ''26911020603'', ''O'', ''REN'', 0, 1102005, ''Renouvellement de l''''inscription 2015C910005'', ''20200401''), (1102604, ''26911020604'', ''V'', ''XINS'', 0, 1102003, ''DEBITEUR 3 (INS_CB)'', ''20220401'');
 INSERT INTO v2.EVENEMENT_ATTENDU (EVNAT_ID_DMND, EVNAT_TYPE_EVENEMENT, EVNAT_ETAT) VALUES (1102602, ''EIMQPIE'', 1);

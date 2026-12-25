@@ -1,6 +1,6 @@
 # « Dépôts d'actes RCS » (PROC_DAS) : les demandes DAS, la plus recente d'abord. Ecartees : 1510124 supprimee (X) et 1510125
 # terminee (T) -- jumeau retenu : 1510121 validee, meme dossier ; 1510126 une demande DASNI -- jumeau retenu : 1510122 (DAS),
-# meme non-inscrit. Groupes : le non-inscrit (DMND_ID_AUTRE) → « Non-inscrit », sinon « Dossier RCS ». Etats : V → Validee (les
+# meme non-inscrit. Groupes : le non-inscrit (IdNonInscrit) → « Non-inscrit », sinon « Dossier RCS ». Etats : V → Validee (les
 # cinq marches obligatoires : dossier 0, depot 1, evenement 2, actes 3, facturation 5) ; O → Rejetee, marches lues (le
 # non-inscrit : 0) ; I sans dossier ni depot → AFaire.
 # Les demandes a reprendre (lot 6 du plan-0b5d53ce, PROC_DAS.sql « LA DEMANDE REPRISE ») : 1517104 et 1517103 en reclamation (N), 1517102 et

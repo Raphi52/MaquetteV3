@@ -76,6 +76,5 @@ INSERT INTO rec.TypeDemande (Id, Reference, Niveau, LibelleEcran, CreationDossie
     PrioriteGroupe, RegistreArrivee)
 SELECT 2500901, 'GPAIEMENT', 3, 'Modes de paiement banc lot 15', 0, 0, 0, 0, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM rec.TypeDemande WHERE Reference = 'GPAIEMENT');
 SET IDENTITY_INSERT rec.TypeDemande OFF;
--- L'utilisateur RIG v2 d'une demande (DMND_ID_UTLST int NULL de RIG_DEV, que Demande.MajUtilisateur pose, Demande.cs:594-609) : la table des
+-- L'utilisateur RIG v2 d'une demande (IdCompte int NULL de RIG_DEV, que Demande.MajUtilisateur pose, Demande.cs:594-609) : la table des
 -- demandes du banc ne l'a pas ; ajoutee ici (nullable : les autres jeux inserent sans elle).
-IF OBJECT_ID(N'v2.DEMANDE') IS NOT NULL AND COL_LENGTH('v2.DEMANDE', 'DMND_ID_UTLST') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_UTLST int NULL;

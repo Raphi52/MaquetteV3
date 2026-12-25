@@ -128,10 +128,6 @@ internal static class BancJarvitel
         // Les tables V2 que la validation et son edition lisent et ecrivent : celles de BaseAutomate.cs (aux types de RIG_DEV).
         await Sql("""
             CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(3195001, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL);
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(3195101, 1) NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL,
-                DMND_NOM varchar(255) NULL, DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_ID_UTLST int NULL, DMND_NUM_INDICATIF varchar(14) NULL,
-                DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL, DMND_CODE_PROSS varchar(40) NULL, DMND_ID_AFFRE int NULL,
-                DMND_DATE_CREATION datetime NULL, DMND_ID_DSRCS int NULL, DMND_ID_AUTRE int NULL);
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
                 CMDWB_CODE_GREFFE varchar(4) NOT NULL DEFAULT '9325',
                 CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
@@ -240,7 +236,7 @@ internal static class BancJarvitel
         await Commande(3195408, "IG", "IG-61218-J8", "A", "419500005", "EPSILON JARVITEL SA", aujourdhui: false);
         // Sa demande de reception (deja close par la reception de RIG v2) : le rejet la lit (RejetCommandesWeb.cs), sans elle il refuse.
         await Sql("""
-            INSERT INTO v2.DEMANDE (DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS) VALUES ('DMD3195408', 'EDI reception 8', 'Q', 0, 'CMD_WEB');
+            INSERT INTO jeu.Demande (NumeroDemande, Nom, Etat, EstEnCours, CodeFonction) VALUES ('DMD3195408', 'EDI reception 8', 'Q', 0, 'CMD_WEB');
             UPDATE v2.COMMANDE_WEB SET CMDWB_ID_DMND = SCOPE_IDENTITY() WHERE CMDWB_ID_CMDWB = 3195408;
             """);
 
@@ -349,7 +345,7 @@ internal static class BancJarvitel
                    WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB) FROM v2.COMMANDE_WEB
             """);
         Task<string> Ecrit() => Valeur("""
-            SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|', (SELECT COUNT(*) FROM soc.Journal),
+            SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|', (SELECT COUNT(*) FROM soc.Journal),
                           '|', (SELECT COUNT(*) FROM soc.Compte WHERE CompteWindows = 'rigv3.automate-commandes-web'))
             """);
 
@@ -466,8 +462,8 @@ internal static class BancJarvitel
             $"l'ecran Commandes web ouvert se relit apres l'ecriture de Jarvitel, onglet, pilule et commande ouverte gardes "
             + $"(avant : {Vu(ecranAvant)} ; relu : {Vu(ecranRelu)})");
         var auteurs = await Lignes("""
-            SELECT CONCAT(w.CMDWB_ID_CMDWB, '|', d.DMND_NOM_UTILISATEUR, '|', ISNULL(CAST(d.DMND_ID_UTLST AS varchar(10)), '-'), '|', d.DMND_ID_DSRCS)
-            FROM v2.COMMANDE_WEB AS w JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = w.CMDWB_ID_DMND WHERE w.CMDWB_ETAT = 'V' ORDER BY w.CMDWB_ID_CMDWB
+            SELECT CONCAT(w.CMDWB_ID_CMDWB, '|', d.NomAgent, '|', ISNULL(CAST(d.IdCompte AS varchar(10)), '-'), '|', d.IdDossier)
+            FROM v2.COMMANDE_WEB AS w JOIN rcs.DemandeLiee AS d ON d.Id = w.CMDWB_ID_DMND WHERE w.CMDWB_ETAT = 'V' ORDER BY w.CMDWB_ID_CMDWB
             """);
         Exiger(auteurs.SequenceEqual([$"3195401|{SessionAgent.NomAgent}|{IdV2Agent}|3195001", $"3195402|{SessionAgent.NomAgent}|{IdV2Agent}|3195002"]),
             $"les demandes de validation portent le nom de l'agent, pas celui de l'automate ([{string.Join(" ; ", auteurs)}])");
@@ -499,7 +495,7 @@ internal static class BancJarvitel
         PorteJarvitel.Decider(Texte(rattachee.Corps, "id"), true);
         var finChoix = await Fin(Texte(rattachee.Corps, "id"));
         Exiger(Texte(finChoix, "statut") == "execute"
-               && await Valeur("SELECT CONCAT(w.CMDWB_ETAT, '|', d.DMND_ID_DSRCS) FROM v2.COMMANDE_WEB AS w JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = w.CMDWB_ID_DMND WHERE w.CMDWB_ID_CMDWB = 3195404") == "V|3195005",
+               && await Valeur("SELECT CONCAT(w.CMDWB_ETAT, '|', d.IdDossier) FROM v2.COMMANDE_WEB AS w JOIN rcs.DemandeLiee AS d ON d.Id = w.CMDWB_ID_DMND WHERE w.CMDWB_ID_CMDWB = 3195404") == "V|3195005",
             $"rattachement choisi : 3195404 validee sur EPSILON ({Texte(finChoix, "statut")})");
         var mauvaiseCle = await Agir("commandes-web-traiter", """{"commandes":[3195403],"rattachements":[{"commande":3195403,"dossier":"3195003"}]}""");
         Exiger(mauvaiseCle.Code == 500 && Texte(mauvaiseCle.Corps, "erreur").Contains("« D… »", StringComparison.Ordinal),

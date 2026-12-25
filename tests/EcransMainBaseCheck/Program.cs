@@ -107,15 +107,10 @@ foreach (var (code, nomBase) in new[] { (Greffe, greffe.Nom), (GreffeMuet, $"{Ba
 // 26/11/2026). DOSSIER_RCS, ENTREPRISE, CLIENT, UTILISATEUR et PROCESSUS_ET_FONCTIONALITE sont les fiches des migrations
 // (rec.DossierRcs, rcs.Identite, rec.Client, soc.Compte, soc.Fonction : Serveur/Recopie/FichesV3.cs, ReprisesPhase1.cs).
 await Sql("""
-    CREATE TABLE v2.ETAT_DEMANDE (R_ETATDEMAND_VALEUR varchar(1) NOT NULL PRIMARY KEY, R_ETATDEMAND_LIBELLE_ECRAN varchar(35) NOT NULL);
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int NULL, DMND_ID_UTLST int NULL, DMND_ID_ARRV int NULL,
-        DMND_ID_DMND_MERE int NULL, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_NOM varchar(255) NULL, DMND_NUM_INDICATIF varchar(14) NULL,
-        DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL, DMND_CODE_PROSS varchar(40) NULL, DMND_LIBELLE_ECRAN varchar(35) NULL,
-        DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
     CREATE TABLE v2.EDI_DOSSIER (EDIDO_ID_EDIDO int NOT NULL PRIMARY KEY, EDIDO_ID_DMND int NULL);
     CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NULL, FACTU_ID_CLIEN int NULL,
         FACTU_DATE_CREATION datetime NULL);
-    CREATE TABLE v2.MODE_ARRIVEE (R_MODEARRIVE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_MODEARRIVE_LIBELLE_ECRAN varchar(35) NOT NULL);
+    CREATE TABLE rcs.ModeArrivee (Code varchar(5) NOT NULL PRIMARY KEY, Libelle varchar(35) NOT NULL);
     CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NULL,
         ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NULL,
         ARRV_CASE_COURRIER varchar(10) NULL);
@@ -194,7 +189,7 @@ string Numeros(IEnumerable<DemandeLue> l) => string.Join(",", l.Select(d => d.Nu
 
 var toutes = await Demandes();
 Exiger(Numeros(toutes.Lignes) == "2700014,2700012,2700011,2700010" && toutes.Total == 4,
-    $"demandes : la plus recente en tete (DMND_ID_DMND decroissant), « En attente pieces » (Y) jamais montree ({Numeros(toutes.Lignes)}, total {toutes.Total})");
+    $"demandes : la plus recente en tete (Id decroissant), « En attente pieces » (Y) jamais montree ({Numeros(toutes.Lignes)}, total {toutes.Total})");
 var d10 = toutes.Lignes.Single(d => d.Numero == "2700010");
 Exiger(d10 is { Siren: "412700001", Dossier: "2019B27001", Etat: "Validée", TraitementLibelle: "Depot des comptes annuels", Utilisateur: "DUPONT Marie",
                 Client: "BETA CONSEIL (BCONS)", EnCours: false } && d10.Creation == jour.AddDays(-10).AddHours(9) && d10.Validation == jour.AddDays(-2),
@@ -211,12 +206,12 @@ Exiger(toutes.Traitements.SequenceEqual(["ANCIEN", "DCA", "IMMAT"]) && toutes.Li
     $"traitements proposes : procedures DLL / EXE / PROCVB6, pas les fonctions FONC / FONCVB6 ni les fonctions neuves V3 ({string.Join(", ", toutes.Traitements)})");
 
 Exiger(Numeros((await Demandes(processus: "DCA")).Lignes) == "2700014,2700010" && Numeros((await Demandes(processus: "IMMAT")).Lignes) == "2700012,2700011",
-    "processus : DMND_CODE_PROSS egal (refus : l'autre code ; jumeau : le sien)");
+    "processus : CodeFonction egal (refus : l'autre code ; jumeau : le sien)");
 Exiger(Numeros((await Demandes(etats: ["Validée"])).Lignes) == "2700010" && Numeros((await Demandes(etats: ["Qualifiée", "Réclamation"])).Lignes) == "2700014,2700011",
-    "etats : les libelles coches, traduits en DMND_ETAT_DEMANDE IN (...)");
+    "etats : les libelles coches, traduits en Etat IN (...)");
 Exiger(Numeros((await Demandes(etats: [LectureDemandes.EtatTraitementEdi])).Lignes) == "2700011", "« Traitement EDI » : la demande qui a une ligne EDI_DOSSIER");
 Exiger((await Demandes(etats: ["Inconnu"])).Lignes.Length == 0, "un libelle d'etat inconnu ne rend rien (jamais ignore en silence)");
-Exiger(Numeros((await Demandes(enCours: true)).Lignes) == "2700011", "en cours uniquement : DMND_EN_COURS = 1");
+Exiger(Numeros((await Demandes(enCours: true)).Lignes) == "2700011", "en cours uniquement : EstEnCours = 1");
 Exiger(Numeros((await Demandes(du: jour.AddDays(-3))).Lignes) == "2700012",
     "« Du » seul = CE jour-la (MetierProcDemande.cs:671-679) : la demande de J-3 a 14 h, pas celle de J-1");
 Exiger(Numeros((await Demandes(du: jour.AddDays(-3), au: jour.AddDays(-1))).Lignes) == "2700012,2700011",
@@ -239,7 +234,7 @@ Exiger(Numeros(deux.Lignes) == "2700014,2700012" && deux.Total == 4, $"plafond :
 // ============================================================ 1b. ARRIVEES (LectureArrivees.cs)
 
 await Sql("""
-    INSERT INTO v2.MODE_ARRIVEE VALUES ('PTT', 'Poste'), ('EDI', 'Edi'), ('ACC', 'Accueil');
+    INSERT INTO rcs.ModeArrivee VALUES ('PTT', 'Poste'), ('EDI', 'Edi'), ('ACC', 'Accueil');
     INSERT INTO v2.ARRIVEE VALUES (2700101, 'A27000101', 'PTT', @j1, 'CABINET ALPHA', 'REF-ALPHA', 1, 'A'),
                                   (2700102, 'A27000102', 'EDI', @j2, 'INFOGREFFE', 'LIASSE-27', 0, ''),
                                   (2700103, 'A27000103', 'ACC', @j5, 'GUICHET BETA', NULL, 0, 'B');
@@ -530,10 +525,7 @@ Exiger(ouvPanne is { Bloquant: true, Ouverts.Length: 0 } && ouvPanne.Message != 
 // la demande qui tient l'instance (2J, en cours ou W/I/N). Joue en dernier : ses demandes n'entrent dans aucun controle
 // precedent. Identifiants 1 530 0xx (lot 5 : 1 500 000 a 1 599 999).
 await Sql("""
-    ALTER TABLE v2.DEMANDE ADD DMND_ID_AFFRE int NULL;
     ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_ID_INSTN int NULL, EVNPR_SURVENU bit NULL;
-    CREATE TABLE v2.DOSSIER_DEMANDE (DSSDM_ID_DSSDM int NOT NULL PRIMARY KEY, DSSDM_ID_DMND int NOT NULL,
-        DSSDM_CODE_SEQUENCEUR varchar(20) NOT NULL, DSSDM_VALEUR_SEQUENCEUR varchar(100) NULL);
     CREATE TABLE v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODEAFFAIR_TYPE_NUM_ROLE varchar(5) NULL);
     CREATE TABLE v2.NATURE_AFFAIRE (R_NATUREAFFA_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_NATUREAFFA_LIBELLE_ECRAN varchar(75) NULL);
     CREATE TABLE v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODEEVEPRO_LIBELLE_ECRAN varchar(70) NULL);
@@ -553,7 +545,7 @@ await Sql("""
         (1530003, '2026J53003', 'DEPOT HORS SERIE', 'CT53', 'N53', '20260205', 1530101);
     INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU) VALUES
         (1530011, 1530001, 'ASS53', '20260201', 1), (1530012, 1530001, 'JUG53', '20260205', 1), (1530013, 1530001, 'ASS53', '20260301', 0);
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS, DMND_ID_AFFRE) VALUES
+    INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction, IdAffaire) VALUES
         (1530201, 'D1530201', 'V', 0, 'MJUD', 1530101), (1530202, 'D1530202', 'V', 0, 'MJUD', 1530102),
         (1530203, 'D1530203', 'Q', 1, 'MJUD', NULL);
     INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN) VALUES ('F1530201', 'D1530201', 2700001), ('F1530202', 'D1530202', NULL);
@@ -691,7 +683,7 @@ await Sql("""
         RPJCE_ETAT_TRAITEMENT_RIG varchar(2) NULL, RPJCE_DATE_TRAITEMENT_RIG datetime NULL, RPJCE_TYPE_REJET_RIG varchar(100) NULL,
         RPJCE_MOTIF_REJET_RIG varchar(max) NULL, RPJCE_REFERENCE_DEMANDE varchar(10) NULL, RPJCE_ID_DMND int NULL, RPJCE_ID_INSTN int NULL);
     INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES (1640101, '2026J64001', 'ENROLE ALPHA');
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS) VALUES (1640201, 'D1640201', 'V', 0, 'CJUD');
+    INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction) VALUES (1640201, 'D1640201', 'V', 0, 'CJUD');
     -- 1640001 : accepte, valide par Docapost (4), instance et demande ; 1640002 : integre (1), pas encore traite (jumeau de
     -- 1640001 : ni instance ni demande, sa reference RPVA) ; 1640003 : refuse, rejete (9), le plus ancien ; 1640004 : un etat
     -- hors de eDematEtat (77), montre tel quel.
@@ -837,7 +829,6 @@ Exiger((await EcranConsultationJud.VueAsync(client, GreffeAbsent)) is { Mode: "e
 // pas encore dans la GED (ACTDP_GUID_VIDIGED vide), OPE_RESULTAT.cs:393-431 ; criteres de ChargerDonnees (:450-541). Chaque
 // refus a son jumeau retenu (1641031). Identifiants 1 641 0xx.
 await Sql("""
-    ALTER TABLE v2.DEMANDE ADD DMND_ID_ACTRC int NULL;
     CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL);
     INSERT INTO rcs.CategorieDepot (Code, Libelle, EstComptesAnnuels) VALUES ('A64', 'Depots actes banc', 0), ('B64', 'Comptes banc', 1), ('C64', 'Ordonnances banc', NULL);
     INSERT INTO rcs.TypeActe (Code, Synonyme, LibelleDeveloppe) VALUES ('PV64', 'PVAG', 'Proces-verbal du banc'), ('ST64', 'STAT', 'Statuts du banc');
@@ -874,7 +865,7 @@ await Sql("""
         (1641035, 1641024, 'PV64', 1, NULL, @hier, 0, NULL),
         (1641036, 1641025, 'ST64', 1, NULL, '20201230', 1, NULL);
     SET IDENTITY_INSERT rcs.ActeDepose OFF;
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS, DMND_ID_ACTRC) VALUES
+    INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction, IdAction) VALUES
         (1641041, 'D1641041', 'V', 0, 'DAS', 1641011);
     INSERT INTO v2.DEMAT_DAS (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND) VALUES (1641051, 1641041);
     """, ("@hier", jour.AddDays(-1)));
@@ -969,7 +960,7 @@ await Sql("""
         (1642003, 'Autre - AFF GAMMA', '20260115');
     -- 1642001 : une demande sur le dossier RCS 1641001 (section 7), facturee ; ventile 100,00, articles 142,50 -> solde -42,50.
     -- 1642002 : une instance (role 2026J64201), une demande sans facture ; solde 0. 1642003 : rien.
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS, DMND_ID_AFFRE, DMND_ID_DSRCS) VALUES
+    INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction, IdAffaire, IdDossier) VALUES
         (1642101, 'D1642101', 'V', 0, 'IMMAT', 1642001, 1641001), (1642102, 'D1642102', 'V', 0, 'CJUD', 1642002, NULL);
     INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE) VALUES ('F1642101', 'D1642101');
     INSERT INTO v2.VENTILATION VALUES (1642301, 1642001, 60.00), (1642302, 1642001, 40.00);
@@ -1186,13 +1177,12 @@ EcranRequisitions.Fermer(rq.Session);
 // RIG v2 (Demande.GetOldLock, Demande.cs:1290-1316 : en cours, ou etat W, I, N, ET un objet lie par DOSSIER_DEMANDE). La demande
 // 1530203 du jeu des depots (en cours, liee) en fait partie : les controles portent sur les demandes 19095xx. Identifiants du
 // lot 9 : 1 900 000 a 1 999 999.
-await Sql("ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;");
 // 1909501 en cours, liee ; 1909502 interrompue (I), liee ; 1909503 en reclamation (N), liee, tenue par « banc.moi » ; 1909506 en
 // attente (W, sans libelle dans ETAT_DEMANDE), liee, « Agent.Tiers ». Jumeaux refuses : 1909504 en cours SANS objet lie (de
 // 1909501), 1909505 validee, liee (de 1909502).
 await Sql("""
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_NUM_INDICATIF, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS,
-        DMND_DATE_CREATION, DMND_NOM_UTILISATEUR) VALUES
+    INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, CodeFonction,
+        CreeLe, NomAgent) VALUES
         (1909501, 'D1909501', 'Instance - VERROU ALPHA', 'B9V01', 'Q', 1, 'MJUD', '20261101', 'agent.tiers'),
         (1909502, 'D1909502', 'Instance - VERROU BETA', 'B9V02', 'I', 0, 'MPC', '20261102', 'agent.tiers'),
         (1909503, 'D1909503', 'Instance - VERROU GAMMA', 'B9V03', 'N', 0, 'MJUD', '20261103', 'banc.moi'),
@@ -1211,7 +1201,7 @@ await using (var cn = new SqlConnection(greffe.Connexion))
         $"verrous : en cours ou W/I/N ET un objet lie, du plus ancien au plus recent ; 1909504 (sans objet) et 1909505 (validee) ecartees ({string.Join(",", miens.Select(v => v.Demande))})");
     Exiger(miens[0] is { Dossier: "B9V01", Etat: "En cours", Utilisateur: "agent.tiers", Traitement: "MJUD" } && miens[0].Creation == new DateTime(2026, 11, 1)
            && miens[1].Etat == "Interrompue" && miens[2].Etat == "Réclamation" && miens[3] is { Etat: "W", Dossier: "" },
-        "verrous : « En cours » si DMND_EN_COURS, sinon le libelle de ETAT_DEMANDE (le code s'il n'en a pas) ; qui la tient : DMND_NOM_UTILISATEUR");
+        "verrous : « En cours » si EstEnCours, sinon le libelle de ETAT_DEMANDE (le code s'il n'en a pas) ; qui la tient : NomAgent");
     var un = await LectureVerrous.LireAsync(cn, CancellationToken.None, plafond: 1);
     Exiger(un.Lignes.Length == 1 && un.Total == verrous.Total, $"verrous : plafond 1 -> une ligne, total {verrous.Total} ({un.Total})");
 }
@@ -1239,7 +1229,7 @@ Exiger((await EcranVerrous.VerrouillesAsync(client, GreffeAbsent, "R. VILAIN", f
 // ses demandes. RIG v2 inscrit « POSTE/login[/MOTEUR] » (Demande.MajUtilisateur, Demande.cs:608-619) : le pont reconnait l'agent a son
 // login, quel que soit le poste, sans casse ; la V3 inscrit aussi « Prenom Nom » (EcritureRequisitions.cs:212), reconnu pour l'agent
 // de la session. 1909503 prend le format de RIG v2 le temps du controle.
-await Sql("UPDATE v2.DEMANDE SET DMND_NOM_UTILISATEUR = 'RIGAPP19/banc.moi/MOTEUR' WHERE DMND_ID_DMND = 1909503;");
+await Sql("UPDATE jeu.Demande SET NomAgent = 'RIGAPP19/banc.moi/MOTEUR' WHERE Id = 1909503;");
 string[] DossiersVerrou(VueVerrous v) => [.. v.Lignes.Where(l => l.Nom.Contains("VERROU", StringComparison.Ordinal)).Select(l => l.Dossier)];
 var sansMoi = await EcranVerrous.VerrouillesAsync(client, Greffe, "BANC.MOI", false, jourVerrous);
 var avecMoi = await EcranVerrous.VerrouillesAsync(client, Greffe, "BANC.MOI", true, jourVerrous);
@@ -1248,7 +1238,7 @@ Exiger(DossiersVerrou(sansMoi).SequenceEqual(["B9V01", "B9V02", "D1909506"]) && 
        && vuParUnTiers.Lignes.Where(l => l.Nom.Contains("VERROU", StringComparison.Ordinal)).ToArray() is [{ Dossier: "B9V03", Utilisateur: "RIGAPP19/banc.moi/MOTEUR" }],
     $"TRA-007 CA06 (pont) : la demande inscrite « RIGAPP19/banc.moi/MOTEUR » est a « BANC.MOI » : ecartee ({string.Join(",", DossiersVerrou(sansMoi))}), " +
     "rendue par « Inclure mes propres dossiers », montree a un autre agent");
-await Sql("UPDATE v2.DEMANDE SET DMND_NOM_UTILISATEUR = 'banc.moi' WHERE DMND_ID_DMND = 1909503;");
+await Sql("UPDATE jeu.Demande SET NomAgent = 'banc.moi' WHERE Id = 1909503;");
 
 var sessionVerrous = new IdentiteAgent(StatutsIdentite.Admis, "banc.moi",
     new AgentReconnu("Banc.Moi", "MARTIN", "Paul", "PMA", "M.", "Greffe", EstAmitel: false, EstAdministrateur: false, EstAssistance: false), null, null);
@@ -1264,16 +1254,15 @@ Exiger(EcranVerrous.EstAMoi("RIGAPP19/banc.moi", "banc.moi", null) && EcranVerro
     "autre login, pas le nom affiche d'une session absente ou d'un autre nom tape, et un « Mon login » vide n'est personne");
 
 // ============================================================ 10 bis. LES TACHES D'UN AGENT (LectureTaches.cs, conv-2689)
-// Le widget « Mes tâches du jour » de l'accueil : les demandes de l'agent de la session (DMND_ID_UTLST) qui attendent un geste. Les dates
+// Le widget « Mes tâches du jour » de l'accueil : les demandes de l'agent de la session (IdCompte) qui attendent un geste. Les dates
 // suivent le jour : la route compte depuis aujourd'hui. Identifiants : 1 910 000 a 1 910 099.
-await Sql("ALTER TABLE v2.DEMANDE ADD DMND_DATE_MODIFICATION datetime NULL;");
 // Siennes (2700001) : 01 qualifiee, 02 arrivee, 03 en cours, 04 interrompue, 05 reclamation modifiee il y a 20 jours, 06 reclamation sans
 // modification, creee il y a 16 jours. Jumeaux ecartes : 07 reclamation creee il y a 40 jours mais MODIFIEE hier, 08 validee, 09 refusee,
 // 10 en attente, 11 qualifiee d'il y a deux ans, 12 qualifiee d'un AUTRE agent. Sans agent : 13 et 14 ; ecartees : 15 commande web, 16 vieille.
 await Sql("""
     DECLARE @j datetime = CONVERT(date, SYSDATETIME());
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_NUM_INDICATIF, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS, DMND_ID_UTLST,
-        DMND_DATE_CREATION, DMND_DATE_MODIFICATION) VALUES
+    INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, CodeFonction, IdCompte,
+        CreeLe, ModifieeLe) VALUES
         (1910001, 'D1910001', 'TACHE QUALIFIEE', 'T01', 'Q', 0, 'DCA', 2700001, DATEADD(day, -3, @j), DATEADD(day, -1, @j)),
         (1910002, 'D1910002', 'TACHE ARRIVEE', NULL, 'A', 0, 'INCONNU', 2700001, DATEADD(day, -2, @j), NULL),
         (1910003, 'D1910003', 'TACHE EN COURS', 'T03', 'V', 1, 'IMMAT', 2700001, DATEADD(day, -1, @j), NULL),
@@ -1297,7 +1286,7 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     await cn.OpenAsync();
     async Task<int> Compte(string sql) => Convert.ToInt32(await new SqlCommand(sql, cn).ExecuteScalarAsync());
     // Les jeux des autres controles ont leurs propres demandes sans agent : on ne juge que l'ajout.
-    sansAgentAvant = await Compte("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_UTLST IS NULL AND DMND_EN_COURS = 0 AND DMND_ETAT_DEMANDE IN ('A','Q') AND DMND_DATE_CREATION >= DATEADD(day, -90, CONVERT(date, SYSDATETIME())) AND ISNULL(DMND_CODE_PROSS, '') <> 'CMD_WEB' AND DMND_ID_DMND NOT BETWEEN 1910000 AND 1910099");
+    sansAgentAvant = await Compte("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE IdCompte IS NULL AND EstEnCours = 0 AND Etat IN ('A','Q') AND CreeLe >= DATEADD(day, -90, CONVERT(date, SYSDATETIME())) AND ISNULL(CodeFonction, '') <> 'CMD_WEB' AND Id NOT BETWEEN 1910000 AND 1910099");
     var moi = await Compte("SELECT Id FROM soc.Compte WHERE IdV2 = 2700001");
     var taches = await LectureTaches.LireAsync(cn, moi, DateTime.Today, CancellationToken.None);
     var miennes = taches.Lignes.Where(l => l.Geste != GestesTache.Prendre && l.Demande.StartsWith("D19100", StringComparison.Ordinal)).ToArray();
@@ -1603,7 +1592,7 @@ Exiger((await EcranGedJud.DocumentsAsync(client, GreffeAbsent)) is { Mode: "erre
 // (ordre 1, supprimee : lue) et 2151001 (ordre 2) de 2150901 ; 2151003 d'un type absent de TYPE_PJ_CREFO (le code) ; 2151004
 // du DAS. Aucune piece avant cette section : les liasses des sections precedentes n'en ont pas.
 await Sql("""
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_NUM_INDICATIF, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS) VALUES
+    INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, CodeFonction) VALUES
         (2150801, 'D2150801', 'Demat - BANC ALPHA', 'B11D01', 'V', 0, 'DOC_DEMAT'), (2150802, 'D2150802', 'Demat - BANC BETA', NULL, 'V', 0, 'DOC_DEMAT');
     INSERT INTO v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF, DMTLCF_ID_DMND, DMTLCF_DATE_CREATION) VALUES (2150901, 2150801, '20040601'), (2150902, 2150802, '20040501');
     INSERT INTO v2.DEMAT_DAS (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND, DMTDAS_DATE_CREATION) VALUES (2150951, NULL, '20040701');
@@ -1674,7 +1663,7 @@ await Sql("""
     -- 2313001 en cours (tenue par un agent) ; 2313002 non.
     INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_LIBELLE, AFFRE_ID_UTLST_EN_COURS) VALUES
         (2313001, 'Compta - AFF ALPHA', 5), (2313002, 'Compta - AFF BETA', NULL);
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS, DMND_ID_AFFRE) VALUES
+    INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction, IdAffaire) VALUES
         (2313101, 'D2313101', 'V', 0, 'IMMAT', 2313001), (2313102, 'D2313102', 'V', 0, 'IMMAT', 2313002),
         (2313103, 'D2313103', 'V', 0, 'IMMAT', NULL);
     -- 01/03/1971 : deux factures (100,10 + 50,05 TTC, une affaire en cours) ; jumeau ecarte F2313203 deja comptabilisee.
@@ -1778,7 +1767,7 @@ await Sql("""
     INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut) VALUES
         (2201301, '9 rue Secondaire', '80100', 'ABBEVILLE', 0), (2201301, '1 rue Enc', '80000', 'AMIENS', 1);
     INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_LIBELLE, AFFRE_DATE_CREATION) VALUES (2201101, 'Affaire enc A', '20260101'), (2201102, 'Affaire enc B', '20260101');
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_NOM, DMND_NUM_INDICATIF, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_ID_AFFRE) VALUES
+    INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, IdAffaire) VALUES
         (2201001, 2201201, 'D12E001', 'Encaissement - ALPHA', NULL, 'V', 0, 2201101),
         (2201002, NULL, 'D12E002', 'Encaissement - BETA', 'L12DOS02', 'V', 0, 2201102);
     INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_DATE_CREATION, FACTU_MONTANT_TTC) VALUES
@@ -1806,7 +1795,7 @@ await Sql("""
     -- la meme affaire, meme client, non facturee) en est aussi ; 2201407 (autre client) et 2201408 (deja facture) n'en sont pas.
     -- L12DOS04 : demande D12E004 sans affaire, ni facture ni tarification.
     INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_LIBELLE, AFFRE_DATE_CREATION) VALUES (2201103, 'Affaire tarifee', '20260101');
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_NOM, DMND_NUM_INDICATIF, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_ID_AFFRE) VALUES
+    INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, IdAffaire) VALUES
         (2201003, NULL, 'D12E003', 'Tarification - GAMMA', 'L12DOS03', 'V', 0, 2201103),
         (2201004, NULL, 'D12E004', 'Sans facture - DELTA', 'L12DOS04', 'V', 0, NULL);
     INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TTC, ARTUT_NUMERO_FACTURE, ARTUT_NUM_DEMANDE, ARTUT_ID_CLIEN,
@@ -1830,7 +1819,7 @@ await Sql("""
         (2201305, 'L12AUT', '411L12AUT', 'CLIENT AUTRE', '', 'C', '', 0, 0);
     SET IDENTITY_INSERT rec.Client OFF;
     INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_LIBELLE, AFFRE_DATE_CREATION) VALUES (2201104, 'Affaire synthese', '20260101'), (2201105, 'Affaire voisine', '20260101');
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_NOM, DMND_NUM_INDICATIF, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_ID_AFFRE) VALUES
+    INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, IdAffaire) VALUES
         (2201005, NULL, 'D12E005', 'Synthese - EPSILON', 'L12DOS05', 'V', 0, 2201104),
         (2201006, NULL, 'D12E006', 'Synthese - seconde facture', NULL, 'V', 0, 2201104),
         (2201007, NULL, 'D12E007', 'Synthese - autre client', NULL, 'V', 0, 2201104);

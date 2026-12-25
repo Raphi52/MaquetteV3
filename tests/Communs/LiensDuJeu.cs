@@ -19,6 +19,8 @@ namespace RigV3.Bancs;
 /// etablissement (IdEtablissement) ou de l'inscrit. IdNonInscrit : le numero V2 d'un non-inscrit, a la place de son dossier. Qui est de l'entourage : jeu.Entourage, comme un dirigeant.
 /// LES PARTIES d'une surete (lot 28, 25/12/2026) : jeu.PartieSurete (sa Qualite : Debiteur, Creancier, SocieteEmettrice, Autre) et jeu.PartsNanties, aux colonnes de leur vue. IdEntreprise, sur chaque
 /// role : l'identite d'une entreprise deja posee, dont la partie est la personne (DBEND_ID_RPRTR de RIG v2) ; sans elle, une personne a part.
+/// UNE DEMANDE (lot 19, 25/12/2026) : jeu.Demande, aux colonnes de rcs.DemandeLiee, s'ecrit et se corrige (UPDATE) d'un coup ; ce qu'elle concerne va dans rcs.DemandeObjet, sa mere et celle qui la
+/// bloque dans rcs.LienDemande. IdNonInscrit : le numero V2 du non-inscrit, ou son dossier. jeu.DemandeObjet (IdDemande, Nature, Valeur) : une ligne par objet, a poser ou a relire.
 /// </summary>
 internal static class LiensDuJeu
 {
@@ -178,6 +180,52 @@ internal static class LiensDuJeu
         END;
         """;
 
+    /// <summary>Une demande, ses objets et ses liens : deux vues a ecrire (declencheurs INSTEAD OF), pour les jeux seuls. Le code du serveur, lui, ecrit les trois tables (DemandesRcs).</summary>
+    private const string Demandes = """
+        IF OBJECT_ID(N'rcs.DemandeLiee') IS NULL OR OBJECT_ID(N'jeu.Demande') IS NOT NULL RETURN;
+        IF SCHEMA_ID(N'jeu') IS NULL EXEC (N'CREATE SCHEMA jeu');
+        DECLARE @o nvarchar(max), @v nvarchar(max), @d nvarchar(max), @x nvarchar(max), @u nvarchar(max), @s nvarchar(max);
+        -- Une ligne par sorte d'objet : sa nature, son role, sa colonne dans la vue ; IdNonInscrit accepte le numero V2 du non-inscrit.
+        SELECT @o = STRING_AGG(CAST(N'SELECT l.Id AS IdDemande, N''' + o.Nature + N''' AS Nature, N''' + o.Role + N''' AS Role, ' + o.Valeur + N' AS Valeur FROM inserted AS l' AS nvarchar(max)), N' UNION ALL ')
+        FROM (VALUES (N'Dossier', N'Principal', N'l.IdDossier'), (N'NonInscrit', N'Principal', N'ISNULL((SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = l.IdNonInscrit), l.IdNonInscrit)'),
+            (N'Action', N'Principal', N'l.IdAction'), (N'Action', N'Secondaire', N'l.IdActionSecondaire'), (N'Surete', N'Principal', N'l.IdSurete'), (N'FormaliteSurete', N'Principal', N'l.IdFormaliteSurete'),
+            (N'DemandeCasier', N'Principal', N'l.IdDemandeCasier'), (N'Entreprise', N'Principal', N'l.IdEntreprise'), (N'Demande', N'Principal', N'l.IdDemandeVisee')) AS o (Nature, Role, Valeur);
+        -- La colonne de chaque nature, pour ecrire une valeur ou la relire.
+        SELECT @d = STRING_AGG(CAST(c.name AS nvarchar(max)), N', '), @v = STRING_AGG(CAST(N'o.' + c.name AS nvarchar(max)), N', '),
+               @x = STRING_AGG(CAST(N'CASE WHEN v.Nature IN (' + CASE c.name WHEN N'IdDossier' THEN N'N''Dossier'', N''NonInscrit''' WHEN N'IdIdentite' THEN N'N''Entreprise''' WHEN N'IdDemandeVisee' THEN N'N''Demande'''
+                                          ELSE N'N''' + STUFF(c.name, 1, 2, N'') + N'''' END + N') THEN v.Valeur END' AS nvarchar(max)), N', ')
+        FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'rcs.DemandeObjet') AND c.name LIKE N'Id%' AND c.name NOT IN (N'Id', N'IdDemande', N'IdV2');
+        SET @s = N'CREATE VIEW jeu.DemandeObjet AS SELECT o.Id AS IdObjet, o.IdDemande, o.Nature, o.Role, CAST(COALESCE(' + @v + N') AS varchar(12)) AS Valeur FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.DemandeObjet AS o ON 1 = 1 WHERE o.Id IS NOT NULL;';
+        EXEC (@s);
+        SET @s = N'CREATE TRIGGER jeu.PoserDemandeObjet ON jeu.DemandeObjet INSTEAD OF INSERT AS
+            SET NOCOUNT ON;
+            INSERT INTO rcs.DemandeObjet (IdDemande, Nature, Role, ' + @d + N') SELECT v.IdDemande, v.Nature, ISNULL(v.Role, N''Principal''), ' + @x + N' FROM inserted AS v;';
+        EXEC (@s);
+        EXEC (N'CREATE VIEW jeu.Demande AS SELECT v.* FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.DemandeLiee AS v ON 1 = 1 WHERE v.Id IS NOT NULL;');
+        SELECT @d = STRING_AGG(CAST(c.name AS nvarchar(max)), N', '), @x = STRING_AGG(CAST(CASE WHEN c.is_nullable = 1 OR c.name = N'Id' THEN N'l.' + c.name ELSE N'ISNULL(l.' + c.name + N', ' + CASE WHEN TYPE_NAME(c.system_type_id) LIKE N'date%' THEN N'''20260101''' ELSE N'0' END + N')' END AS nvarchar(max)), N', '),
+               @u = STRING_AGG(CAST(CASE WHEN c.name <> N'Id' THEN c.name + N' = l.' + c.name END AS nvarchar(max)), N', ')
+        FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'rcs.Demande') AND COL_LENGTH(N'rcs.DemandeLiee', c.name) IS NOT NULL;
+        SET @o = N'
+            DECLARE @o TABLE (IdDemande int, Nature nvarchar(16), Role nvarchar(10), Valeur int);
+            INSERT INTO @o ' + @o + N';
+            DELETE o FROM rcs.DemandeObjet AS o JOIN @o AS v ON v.IdDemande = o.IdDemande AND v.Nature = o.Nature AND v.Role = o.Role;
+            INSERT INTO jeu.DemandeObjet (IdDemande, Nature, Role, Valeur) SELECT IdDemande, Nature, Role, Valeur FROM @o WHERE Valeur IS NOT NULL;
+            DELETE k FROM rcs.LienDemande AS k JOIN inserted AS l ON l.Id = k.IdDemande;
+            INSERT INTO rcs.LienDemande (IdDemande, IdDemandeOrigine, Nature) SELECT l.Id, l.IdDemandeMere, N''Fille'' FROM inserted AS l WHERE l.IdDemandeMere IS NOT NULL
+            UNION ALL SELECT l.Id, l.IdDemandeBloquante, N''Bloquante'' FROM inserted AS l WHERE l.IdDemandeBloquante IS NOT NULL;';
+        SET @s = N'CREATE TRIGGER jeu.PoserDemande ON jeu.Demande INSTEAD OF INSERT AS
+            SET NOCOUNT ON;
+            IF EXISTS (SELECT 1 FROM inserted WHERE Id IS NULL) THROW 51000, N''jeu.Demande : une demande se pose sous son numero (Id)'', 1;
+            SET IDENTITY_INSERT rcs.Demande ON;
+            INSERT INTO rcs.Demande (' + @d + N') SELECT ' + @x + N' FROM inserted AS l;
+            SET IDENTITY_INSERT rcs.Demande OFF;' + @o;
+        EXEC (@s);
+        SET @s = N'CREATE TRIGGER jeu.CorrigerDemande ON jeu.Demande INSTEAD OF UPDATE AS
+            SET NOCOUNT ON;
+            UPDATE d SET ' + @u + N' FROM rcs.Demande AS d JOIN inserted AS l ON l.Id = d.Id;' + @o;
+        EXEC (@s);
+        """;
+
     private const string Codes = """
         DECLARE @s nvarchar(max) = N'';
         SELECT @s += N'INSERT INTO ' + v.Visee + N' (Code' + CASE WHEN COL_LENGTH(v.Visee, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT DISTINCT x.' + v.Colonne +
@@ -236,6 +284,7 @@ internal static class LiensDuJeu
     {
         await ExecuterAsync(connexion, Suspendre);
         await ExecuterAsync(connexion, Inscrits);
+        await ExecuterAsync(connexion, Demandes);
     }
 
     /// <summary>Les codes manquants ajoutes a leur liste, les cles remises et chaque ligne relue : une SqlException nomme la cle qu'une ligne contredit.</summary>

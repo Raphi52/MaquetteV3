@@ -406,8 +406,8 @@ public sealed class SondeCloture : ISondeEcran
         // 3. L'enrôlement des deux PC : la première à l'audience du jour + 14 (09:30, appel 09:45), la seconde à celle du jour + 21 (14:00, appel
         //    14:15) avec l'huissier choisi dans la grille ; classement par défaut (CLOT_SO_TYPECLA = PC).
         string Recapitulatifs() => $"""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
-            WHERE d.DMND_CODE_PROSS = 'CLOT' AND d.DMND_ETAT_DEMANDE = 'V' AND de.DMNED_CODE_MAQUETTE = 'LOT2_CLOT_RECAP'
+            SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
+            WHERE d.CodeFonction = 'CLOT' AND d.Etat = 'V' AND de.DMNED_CODE_MAQUETTE = 'LOT2_CLOT_RECAP'
               AND de.DMNED_LIBELLE_DOCUMENT LIKE 'CLOT : R%capitulatif'
             """;
         var recapAvant = await c.Valeur(Recapitulatifs());
@@ -450,12 +450,12 @@ public sealed class SondeCloture : ISondeEcran
         // clôture par huissier » de la seconde adressée (« HUI ») à l'huissier choisi ; UN récapitulatif de plus dans la file, sur une demande
         // CLOT validée.
         async Task<string> Demande(LigneEnrolementCloture x, int pc, string defendeur) => await c.Valeur($"""
-            SELECT COUNT(*) FROM v2.DEMANDE AS d
-            WHERE d.DMND_CODE_PROSS = 'EF' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_NUM_INDICATIF = '{x.Role}' AND d.DMND_LES_NUMEROS = '{x.Role} {x.Repertoire}'
-              AND d.DMND_NOM = 'Saisine d''office # {defendeur}'
-              AND EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '{x.IdInstance}')
-              AND EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '{pc}')
-              AND EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2V')
+            SELECT COUNT(*) FROM rcs.DemandeLiee AS d
+            WHERE d.CodeFonction = 'EF' AND d.Etat = 'V' AND d.NumeroIndicatif = '{x.Role}' AND d.Numeros = '{x.Role} {x.Repertoire}'
+              AND d.Nom = 'Saisine d''office # {defendeur}'
+              AND EXISTS (SELECT 1 FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id AND x.Nature = 'Instance' AND x.Valeur = '{x.IdInstance}')
+              AND EXISTS (SELECT 1 FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id AND x.Nature = 'Procedure' AND x.Valeur = '{pc}')
+              AND EXISTS (SELECT 1 FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id AND x.Nature = 'Evenement')
             """);
         async Task<string> Editions(LigneEnrolementCloture x, string condition = "") => await c.Valeur($"""
             SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE

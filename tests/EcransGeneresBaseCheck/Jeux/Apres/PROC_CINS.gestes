@@ -43,9 +43,9 @@ valeur: Commande d'état › Types d'inscriptions de l'état = L,T
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: certificat d'endettement commandé
-controle: SELECT CONCAT(c.TypesSurete, '|', CONVERT(int, c.AvecKbis), '|', CONVERT(int, c.AvecCertificatNonFaillite), '|', c.Etat, '|', c.Objet, '|', CASE WHEN LEN(c.NumeroFacture) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM rcs.CommandeEtatSurete AS c WHERE c.IdDemande = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => L,T|1|0|1|Entreprise|facturee
-controle: SELECT COUNT(*) FROM (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS d JOIN rcs.CommandeEtatSurete AS c ON c.IdPartieSurete = d.Id WHERE c.IdDemande = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS') AND c.IdIdentite = d.IdEntreprise => 1
-controle: SELECT CONCAT(p.PSDVR_NOM_VARIABLE, '|', p.PSDVR_VALEUR_VARIABLE) FROM v2.PSEUDO_VARIABLE AS p WHERE p.PSDVR_ID_DEMANDE = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => DATE_CERTIFICAT|12/06/2025
+controle: SELECT CONCAT(c.TypesSurete, '|', CONVERT(int, c.AvecKbis), '|', CONVERT(int, c.AvecCertificatNonFaillite), '|', c.Etat, '|', c.Objet, '|', CASE WHEN LEN(c.NumeroFacture) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM rcs.CommandeEtatSurete AS c WHERE c.IdDemande = (SELECT MAX(d.Id) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS') => L,T|1|0|1|Entreprise|facturee
+controle: SELECT COUNT(*) FROM (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS d JOIN rcs.CommandeEtatSurete AS c ON c.IdPartieSurete = d.Id WHERE c.IdDemande = (SELECT MAX(x.Id) FROM rcs.DemandeLiee AS x WHERE x.CodeFonction = 'CINS') AND c.IdIdentite = d.IdEntreprise => 1
+controle: SELECT CONCAT(p.PSDVR_NOM_VARIABLE, '|', p.PSDVR_VALEUR_VARIABLE) FROM v2.PSEUDO_VARIABLE AS p WHERE p.PSDVR_ID_DEMANDE = (SELECT MAX(d.Id) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS') => DATE_CERTIFICAT|12/06/2025
 ---
 # 3. Une location avec DEUX créanciers : PEAC (FRANCE) (ordre 1) et BANQUE DU SECOND RANG, avec son SIREN et son adresse (ordre 2 ; lot 52 : l'adresse
 #    que le greffe exige de chaque créancier, OPE_CREANCIER.cs:333-334) : deux lignes CREANCIER sur l'inscription. Jumeau refusé : bloc 21 (PROC_CINS.gestes, SIREN du second sans nom). Ecrit une demande : joue ici.
@@ -78,10 +78,10 @@ valeur: Réclamation ou refus › Motif = Demande de pièces au client
 resultat: fait
 contient: Mise en attente de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistrée, demande
 contient: motif 9LIB : Demande de pièces au client ; non facturée
-controle: SELECT STRING_AGG(CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_EN_COURS), '|', ISNULL(CONVERT(varchar(20), d.DMND_ID_INSCR), 'sans inscription'), '|', d.DMND_NUM_INDICATIF), ' / ') FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => W|0|sans inscription|513133010
-controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', dt.EVATDT_ETAT_DEMANDE, ':', m.MTFEV_CODE_MOTIF, ':', CONVERT(int, m.MTFEV_ETAT_SURVENU)), ' / ') FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => EIMQPIE:W:9LIB:0
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => 0
-controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-')), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => Lettre de mise en attente - inscriptions|INSCRIPTION|-1
+controle: SELECT STRING_AGG(CONCAT(d.Etat, '|', CONVERT(int, d.EstEnCours), '|', ISNULL(CONVERT(varchar(20), d.IdSurete), 'sans inscription'), '|', d.NumeroIndicatif), ' / ') FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS' AND d.Etat = 'W' => W|0|sans inscription|513133010
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', dt.EVATDT_ETAT_DEMANDE, ':', m.MTFEV_CODE_MOTIF, ':', CONVERT(int, m.MTFEV_ETAT_SURVENU)), ' / ') FROM rcs.DemandeLiee AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.Id JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.CodeFonction = 'CINS' AND d.Etat = 'W' => EIMQPIE:W:9LIB:0
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'CINS' AND d.Etat = 'W' => 0
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-')), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.CodeFonction = 'CINS' AND d.Etat = 'W' => Lettre de mise en attente - inscriptions|INSCRIPTION|-1
 ---
 # 5. La REPONSE a la mise en attente du bloc 4 : sa date de reception, sans decision, valide la demande du debiteur (RIG v2 : une demande en attente
 #    se repond comme une reclamation, EcrivainImmatriculation.cs:67) : la demande passe validee (V), l'inscription est enregistree sur elle, et la date
@@ -98,9 +98,9 @@ valeur: Facturation › Client à facturer = L3CPT
 valeur: Réclamation ou refus › Date de réception = 2025-06-20
 resultat: fait
 contient: réponse à la réclamation reçue le 20/06/2025
-controle: SELECT COUNT(*) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => 0
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS dt JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = dt.EVATDT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.EVNAT_ID_DMND WHERE d.DMND_CODE_PROSS = 'CINS' AND e.EVNAT_TYPE_EVENEMENT = 'EIMQPIE' AND m.MTFEV_TEXTE_MOTIF = 'Demande de pièces au client' AND CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112) = '20250620' => 1
-controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CASE WHEN d.DMND_ID_INSCR IS NULL THEN 'sans inscription' ELSE 'avec inscription' END) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.DMND_CODE_PROSS = 'CINS' AND e.EVNAT_TYPE_EVENEMENT = 'EIMQPIE' AND m.MTFEV_TEXTE_MOTIF = 'Demande de pièces au client' AND CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112) = '20250620' => V|avec inscription
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS' AND d.Etat = 'W' => 0
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS dt JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = dt.EVATDT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN rcs.DemandeLiee AS d ON d.Id = e.EVNAT_ID_DMND WHERE d.CodeFonction = 'CINS' AND e.EVNAT_TYPE_EVENEMENT = 'EIMQPIE' AND m.MTFEV_TEXTE_MOTIF = 'Demande de pièces au client' AND CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112) = '20250620' => 1
+controle: SELECT CONCAT(d.Etat, '|', CASE WHEN d.IdSurete IS NULL THEN 'sans inscription' ELSE 'avec inscription' END) FROM rcs.DemandeLiee AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.Id JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.CodeFonction = 'CINS' AND e.EVNAT_TYPE_EVENEMENT = 'EIMQPIE' AND m.MTFEV_TEXTE_MOTIF = 'Demande de pièces au client' AND CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112) = '20250620' => V|avec inscription
 
 ---
 # 6. Un WARRANT saisi avec son inscription (type W, étape visible par le paramètre EtatWarrant du banc) : un locataire AVEC avis au propriétaire (avis
@@ -211,7 +211,7 @@ valeur: Acte d'endettement › Date de l'acte = 2025-07-01
 valeur: Acte d'endettement › Auteur de l'acte = Maître DUPONT
 resultat: fait
 controle: SELECT COUNT(*) FROM rcs.ActeSurete AS a JOIN rcs.Surete AS i ON i.Id = a.IdSurete WHERE i.TypeSurete = 'L' AND a.TypeActe = 'NOT' AND a.Auteur = 'Maître DUPONT' AND CONVERT(varchar(8), a.DateActe, 112) = '20250701' => 1
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.DMND_CODE_PROSS = 'CINS' AND c.Nom = 'PEAC (FRANCE)' => 1
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.CodeFonction = 'CINS' AND c.Nom = 'PEAC (FRANCE)' => 1
 ---
 # Lot 28 (B2). Jumeau accepte de (B1) : un DEUXIEME debiteur, un autre dossier RCS (2013B60001, SIREN 523006010), ecrit a la validation en DEBITEUR_END d'ordre 2
 #   (Inscription.cs:1792-1827), avec le premier d'ordre 1 (2013B13301).
@@ -315,7 +315,7 @@ controle: SELECT STRING_AGG(CONCAT(d.Ordre, '|', d.Siren), ' / ') WITHIN GROUP (
 # Lot 52 : le 3e créancier à son adresse (ADRESSE_BASE) ; le nom de la demande porte LES DEUX débiteurs (Inscription.NomDemandeValidee, DesignationDebiteursSansCivilite,
 #   Inscription.cs:76-80, :585-591 : « / » entre eux).
 controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite) FROM (SELECT * FROM rcs.PartieSureteNommee WHERE Qualite = 'Creancier') AS c JOIN rcs.Adresse AS a ON a.Id = c.IdAdresse WHERE c.Ordre = 3 AND c.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 3 rue du Gage|38000|GRENOBLE
-controle: SELECT d.DMND_NOM FROM v2.DEMANDE AS d WHERE d.DMND_ID_INSCR = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => LOCATAIRE DU BANC (513133010) / KBIS INTERNE ALPHA SARL (523006010) (INS_GD)
+controle: SELECT d.Nom FROM rcs.DemandeLiee AS d WHERE d.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => LOCATAIRE DU BANC (513133010) / KBIS INTERNE ALPHA SARL (523006010) (INS_GD)
 controle: SELECT STRING_AGG(CONCAT(d.Ordre, '|', CONVERT(int, c.AvecKbis), '|', c.TypesSurete, '|', c.Etat), ' / ') FROM rcs.CommandeEtatSurete AS c JOIN (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS d ON d.Id = c.IdPartieSurete WHERE c.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 2|1|G|1
 controle: SELECT STRING_AGG(CONCAT(b.Ordre, '|', b.CategorieBien, '|', b.Description, '|', p.Siren, '|', p.Denomination, '|', p.FormeJuridique, '|', p.CodeGreffe, '|', p.Nombre, '|', FORMAT(p.ValeurNominale, '0.00', 'en-US'), '|', p.Monnaie, '|', p.Numeros, '|', CONVERT(int, p.EstCreancierAgree), '|', p.IdAdresse), ' / ') FROM rcs.BienGreve AS b JOIN rcs.PartsNantiesNommees AS p ON p.IdBienGreve = b.Id WHERE b.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 1|12|Parts sociales de la SELARL PARTS DU BANC|513133100|PARTS DU BANC|RL_EL|3801|250|15.24|EUR|1 à 250|1|1313510
 controle: SELECT STRING_AGG(CONCAT(a.TypeActe, '|', CONVERT(varchar(8), a.DateActe, 112), '|', ISNULL(a.Auteur, '-'), '|', ISNULL(CONVERT(varchar(12), a.IdPieceDemat), 'saisi')), ' / ') WITHIN GROUP (ORDER BY a.Id) FROM rcs.ActeSurete AS a WHERE a.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => NOT|20250701|Maître GAGE|saisi / SSP|20250702|-|saisi / NOT|20250703|Maître SUIVANT|saisi
@@ -355,9 +355,9 @@ valeur: Réclamation ou refus › Code du motif = RSMPIECE
 valeur: Réclamation ou refus › Motif = Le contrat de location manque
 resultat: fait
 contient: formalité RSM D2601313204 : sa réclamation posée pour Infogreffe (DEMAT_MAJFO
-controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NUM_INDICATIF) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 1313204 => N|513133010
+controle: SELECT CONCAT(d.Etat, '|', d.NumeroIndicatif) FROM rcs.DemandeLiee AS d WHERE d.Id = 1313204 => N|513133010
 # Lot 52 : le nom de la demande reprise GARDE son nom et reçoit « à l'encontre de <débiteur> <SIREN> » (PROC_CINS.cs:259-265 ; D2632400080 de la copie de RIG_DEV).
-controle: SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = 1313204 => Formalité RSM de LOCATAIRE DU BANC à l'encontre de LOCATAIRE DU BANC 513133010
+controle: SELECT Nom FROM rcs.DemandeLiee WHERE Id = 1313204 => Formalité RSM de LOCATAIRE DU BANC à l'encontre de LOCATAIRE DU BANC 513133010
 controle: SELECT STRING_AGG(CONCAT(m.MAJFO_SENS, '|', m.MAJFO_NUM_ORDRE, '|', m.MAJFO_INDICE_TRANS, '|', m.MAJFO_ID_DMND, '|', CASE WHEN m.MAJFO_ID_EVATDT = dt.EVATDT_ID_EVATDT THEN 'detail de la reclamation' ELSE 'autre' END, '|', m.MAJFO_EMETTEUR, '|', CONVERT(int, m.MAJFO_CLOTUREE), '|', ISNULL(CONVERT(varchar(12), m.MAJFO_ID_FLUSOR), 'a emettre')), ' / ') FROM v2.DEMAT_MAJFO AS m LEFT JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVATDT = m.MAJFO_ID_EVATDT WHERE m.MAJFO_ID_DMTRSM = 1313930 => S|1|1|1313204|detail de la reclamation|IFG_RSM_RECLAM|0|a emettre
 controle: SELECT STRING_AGG(CONCAT(l.DMTLOG_TYPE_MOUVEMENT, '|', l.DMTLOG_SENS, '|', l.DMTLOG_GRAVITE, '|', CONVERT(int, l.DMTLOG_VISIBLE_GREFFE), '|', l.DMTLOG_ETAT_TRAITEMENT, '|', l.DMTLOG_LIBELLE, '|', l.DMTLOG_ETAT_DEMANDE, '|', l.DMTLOG_UUID_FORMALITE, '|', CASE WHEN l.DMTLOG_ID_MAJFO = m.MAJFO_ID_MAJFO THEN 'sa ligne' ELSE 'autre' END), ' / ') FROM v2.DEMAT_RSM_LOG AS l LEFT JOIN v2.DEMAT_MAJFO AS m ON m.MAJFO_ID_DMTRSM = l.DMTLOG_ID_DMTRSM WHERE l.DMTLOG_ID_DMTRSM = 1313930 => Reclamation|I|3|1|Traitee|Le greffier reclame une piece ou une precision au declarant.|N|00000000-0000-0000-0000-000001313930|sa ligne
 ---
@@ -375,15 +375,15 @@ valeur: Créancier › Code postal = 75002
 valeur: Créancier › Ville = Paris
 resultat: fait
 contient: demande D2601313204 validée, formalité RSM reprise (1 acte de ses pièces), en attente d'archivage
-controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_EN_COURS), '|', CASE WHEN d.DMND_ID_INSCR IS NULL THEN 'sans inscription' ELSE 'avec inscription' END) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 1313204 => V|0|avec inscription
-controle: SELECT STRING_AGG(CONCAT(a.TypeActe, '|', CONVERT(varchar(8), a.DateActe, 112), '|', a.IdPieceDemat), ' / ') FROM rcs.ActeSurete AS a JOIN v2.DEMANDE AS d ON d.DMND_ID_INSCR = a.IdSurete WHERE d.DMND_ID_DMND = 1313204 => SSP|20250520|1313931
+controle: SELECT CONCAT(d.Etat, '|', CONVERT(int, d.EstEnCours), '|', CASE WHEN d.IdSurete IS NULL THEN 'sans inscription' ELSE 'avec inscription' END) FROM rcs.DemandeLiee AS d WHERE d.Id = 1313204 => V|0|avec inscription
+controle: SELECT STRING_AGG(CONCAT(a.TypeActe, '|', CONVERT(varchar(8), a.DateActe, 112), '|', a.IdPieceDemat), ' / ') FROM rcs.ActeSurete AS a JOIN rcs.DemandeLiee AS d ON d.IdSurete = a.IdSurete WHERE d.Id = 1313204 => SSP|20250520|1313931
 controle: SELECT DMTRSM_ARCHIVAGE_ETAT FROM v2.DEMAT_RSM WHERE DMTRSM_ID_DMTRSM = 1313930 => 1
 # Lot 52 : la VALIDATION part à Infogreffe -- la réclamation (S1) encore à émettre est abandonnée (AnnulerMessagesEnAttente, DematRsm.cs:241-252), la fin
 #   d'échange IFG_RSM_FIN posée, close, sur le dernier détail de la demande (EnregistrerValidationRefus, :293-320) ; le mouvement « Validation » au journal,
 #   état V, sur sa ligne (comme 298747, 298775 et 298780 de la copie de RIG_DEV).
 controle: SELECT STRING_AGG(CONCAT(m.MAJFO_NUM_ORDRE, '|', m.MAJFO_INDICE_TRANS, '|', m.MAJFO_EMETTEUR, '|', CONVERT(int, m.MAJFO_CLOTUREE), '|', CASE WHEN m.MAJFO_ID_EVATDT IS NULL THEN 'sans detail' ELSE 'detail' END), ' / ') FROM v2.DEMAT_MAJFO AS m WHERE m.MAJFO_ID_DMTRSM = 1313930 => 1|1|IFG_RSM_FIN|1|detail
 controle: SELECT STRING_AGG(CONCAT(l.DMTLOG_TYPE_MOUVEMENT, '|', l.DMTLOG_ETAT_DEMANDE, '|', CASE WHEN l.DMTLOG_ID_MAJFO IS NULL THEN 'sans ligne' ELSE 'ligne' END), ' / ') WITHIN GROUP (ORDER BY l.DMTLOG_ID_DMTLOG) FROM v2.DEMAT_RSM_LOG AS l WHERE l.DMTLOG_ID_DMTRSM = 1313930 => Reclamation|N|ligne / Validation|V|ligne
-controle: SELECT c.Abrege FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = 1313204 => L3CPT
+controle: SELECT c.Abrege FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.Id = 1313204 => L3CPT
 ---
 # Lot 38 (D). Une RÉCLAMATION sans « Client à facturer » : le créancier saisi est proposé en client divers, comme à la validation (ETP_FACTU_INS : l'étape de
 #   facturation est traitée pour une réclamation, :197-203, et propose le créancier, :174-182) ; il est créé avec son adresse, que la lettre de réclamation suit.
@@ -406,7 +406,7 @@ controle: SELECT CONCAT(c.Type, '|', ad.NomVoie, '|', ad.CodePostal, '|', ad.Loc
 #     :891-952) : le certificat INPI, le certificat de dépôt annexé au bordereau, la demande de provision et la réquisition de mention en marge, cochés --
 #     mis dans la file des éditions dans l'ordre du dictionnaire de RIG v2 (INPI, dépôt, récépissé, provision, réquisition), entre la lettre d'envoi et la
 #     facture ; facturés : le 16-98 du dépôt à sa version de 2025 (24-98) et le 801 « Demande de provision |N° » (PROC_CINS.cs:910-965 ; frais postaux
-#     décochés : sinon l'envoi 801 le remplacerait, FT 13429). Le CHOIX DES ÉDITIONS gardé dans la demande (DMND_TEXTE_PARAMETRE, SauveEditionsInscription,
+#     décochés : sinon l'envoi 801 le remplacerait, FT 13429). Le CHOIX DES ÉDITIONS gardé dans la demande (Parametre, SauveEditionsInscription,
 #     :844-857), sérialisé comme RIG v2 : les libellés cochés, et la forme de D2632300111 de RIG_DEV (CRLF ; 74 fins de ligne pour 3 éditions cochées et
 #     un débiteur, deux de plus par édition cochée : 82 ici, 7 cochées). Jumeau des refus « Lot 39 (R3) » et « (R4) » (PROC_CINS.gestes). Écrit une demande : joué ici.
 geste: Creer
@@ -424,10 +424,10 @@ valeur: Éditions › Réquisition de mention en marge = true
 valeur: Facturation › Facturer les frais postaux = false
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
-controle: SELECT STRING_AGG(RTRIM(e.DMNED_LIBELLE_DOCUMENT), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => lettre d'envoi des endettements / Certificat d'inscription / certificat de dépôt annexé au bordereau / Récépissé d'inscription / lettre de réclamation sans rejet / réquisition de mention en marge / Facture / Bordereau de numérisation
-controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + RTRIM(ISNULL(a.ARTUT_COMMENTAIRE, '')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = (SELECT d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS')) => 24-PNLM:| : LOCATAIRE DU BANC (513133010) / 24-121-1: / 24-98: / 801:Demande de provision |N°
-controle: SELECT STRING_AGG(x.s.value('.', 'varchar(100)'), ' / ') FROM (SELECT CAST(REPLACE(d.DMND_TEXTE_PARAMETRE, 'encoding="utf-8"', '') AS xml) AS c FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(y.DMND_ID_DMND) FROM v2.DEMANDE AS y WHERE y.DMND_CODE_PROSS = 'CINS')) AS t CROSS APPLY t.c.nodes('/EDITIONS_INSCRIPTION/EditionsChecked/string') AS x(s) => Certificat Inpi / Certificat de dépôt annexé au bordereau / Récépissé d'inscription / Lettre d'envoi / Demande de provision / Réquisition de mention en marge / Bordereau de numérisation
-controle: SELECT LEN(d.DMND_TEXTE_PARAMETRE) - LEN(REPLACE(d.DMND_TEXTE_PARAMETRE, CHAR(10), '')) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(y.DMND_ID_DMND) FROM v2.DEMANDE AS y WHERE y.DMND_CODE_PROSS = 'CINS') => 82
+controle: SELECT STRING_AGG(RTRIM(e.DMNED_LIBELLE_DOCUMENT), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(d.Id) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS') => lettre d'envoi des endettements / Certificat d'inscription / certificat de dépôt annexé au bordereau / Récépissé d'inscription / lettre de réclamation sans rejet / réquisition de mention en marge / Facture / Bordereau de numérisation
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + RTRIM(ISNULL(a.ARTUT_COMMENTAIRE, '')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = (SELECT d.NumeroDemande FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(x.Id) FROM rcs.DemandeLiee AS x WHERE x.CodeFonction = 'CINS')) => 24-PNLM:| : LOCATAIRE DU BANC (513133010) / 24-121-1: / 24-98: / 801:Demande de provision |N°
+controle: SELECT STRING_AGG(x.s.value('.', 'varchar(100)'), ' / ') FROM (SELECT CAST(REPLACE(d.Parametre, 'encoding="utf-8"', '') AS xml) AS c FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(y.Id) FROM rcs.DemandeLiee AS y WHERE y.CodeFonction = 'CINS')) AS t CROSS APPLY t.c.nodes('/EDITIONS_INSCRIPTION/EditionsChecked/string') AS x(s) => Certificat Inpi / Certificat de dépôt annexé au bordereau / Récépissé d'inscription / Lettre d'envoi / Demande de provision / Réquisition de mention en marge / Bordereau de numérisation
+controle: SELECT LEN(d.Parametre) - LEN(REPLACE(d.Parametre, CHAR(10), '')) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(y.Id) FROM rcs.DemandeLiee AS y WHERE y.CodeFonction = 'CINS') => 82
 ---
 # Lot 39 (N1). LE NANTISSEMENT JUDICIAIRE d'un N (OPEG_INSCRIPTION.cs:486-494) : la case « Nantissement judiciaire » cochée, sans mention saisie -- la
 #     mention NJP posée d'office, à son texte par défaut de TYPE_MMA (OPE_MENTION_MARGINALE.cs:164-167), avec son numéro de registre EAR (de l'année de sa
@@ -449,7 +449,7 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: Péremption non calculée : la durée de validité provisoire d'un nantissement judiciaire
 controle: SELECT m.TypeMention + '|' + m.Texte + '|' + CASE WHEN m.NumeroRegistre LIKE '__e%' THEN 'registre EAR' ELSE ISNULL(m.NumeroRegistre, '-') END + '|' + CASE WHEN i.DatePeremption IS NULL THEN 'sans peremption' ELSE CONVERT(varchar(8), i.DatePeremption, 112) END FROM (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Mention') AS m JOIN rcs.Surete AS i ON i.Id = m.IdSurete WHERE i.Id = (SELECT MAX(x.Id) FROM rcs.Surete AS x) => NJP|Inscription de nantissement judiciaire provisoire|registre EAR|sans peremption
-controle: SELECT STRING_AGG(RTRIM(e.DMNED_LIBELLE_DOCUMENT), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => lettre d'envoi des endettements / certificat de mention en marge / Récépissé d'inscription / lettre de réclamation sans rejet / Facture / Bordereau de numérisation
+controle: SELECT STRING_AGG(RTRIM(e.DMNED_LIBELLE_DOCUMENT), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(d.Id) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS') => lettre d'envoi des endettements / certificat de mention en marge / Récépissé d'inscription / lettre de réclamation sans rejet / Facture / Bordereau de numérisation
 ---
 # Lot 39 (C1). LA FACTURE D'UNE COMMANDE D'ÉTAT avec le CERTIFICAT DE NON-FAILLITE (CommandeEtatEndettement.GetArticlesByCommande, :368-374, ajoutée par
 #     PROC_CINS.DoGetArticles, PROC_CINS.cs:1025-1028) : 26-REQUI (commenté du nom du dossier du premier débiteur), 26-1 et 26-2, à leur version du 12/06/2025
@@ -469,8 +469,8 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: certificat d'endettement commandé
 contient: articles 24-PNLM, 24-121-1, 26-REQUI ; non facturés (absents ou en sommeil dans les tarifs du greffe) : 24-1, 24-2, 21-PNLR
-controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + RTRIM(ISNULL(a.ARTUT_COMMENTAIRE, '')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = (SELECT d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS')) => 24-PNLM:| : LOCATAIRE DU BANC (513133010) / 24-121-1: / 26-REQUI:LOCATAIRE DU BANC
-controle: SELECT CONCAT(c.TypesSurete, '|', CONVERT(int, c.AvecCertificatNonFaillite), '|', CASE WHEN LEN(c.NumeroFacture) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM rcs.CommandeEtatSurete AS c WHERE c.IdDemande = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => L|1|facturee
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + RTRIM(ISNULL(a.ARTUT_COMMENTAIRE, '')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = (SELECT d.NumeroDemande FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(x.Id) FROM rcs.DemandeLiee AS x WHERE x.CodeFonction = 'CINS')) => 24-PNLM:| : LOCATAIRE DU BANC (513133010) / 24-121-1: / 26-REQUI:LOCATAIRE DU BANC
+controle: SELECT CONCAT(c.TypesSurete, '|', CONVERT(int, c.AvecCertificatNonFaillite), '|', CASE WHEN LEN(c.NumeroFacture) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM rcs.CommandeEtatSurete AS c WHERE c.IdDemande = (SELECT MAX(d.Id) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS') => L|1|facturee
 ---
 # Lot 39 (P1). LE CERTIFICAT DE NON-FAILLITE BLOQUÉ PAR UNE PROCÉDURE COLLECTIVE (OPE_COMMANDE_ETAT.TesterNonFaillite, :172-200 ;
 #     CommandeEtatEndettement.BlocageCNF) : le débiteur 1990B16101 porte les procédures collectives que les gestes de PROC_NPC viennent d'ouvrir (joués avant
@@ -507,5 +507,5 @@ valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
 resultat: fait
 contient: Réclamation de l'inscription de type L (Location) sur HORS RCS DU BANC LOT52 (513152001) enregistrée
-controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', ISNULL(CONVERT(varchar(20), d.DMND_ID_INSCR), 'sans inscription'), '|', d.DMND_NOM) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_NUM_INDICATIF = '513152001' => N|sans inscription|Inscription de type L (INS_LM) en date du 13/06/2025 à l'encontre de HORS RCS DU BANC LOT52 513152001
+controle: SELECT CONCAT(d.Etat, '|', ISNULL(CONVERT(varchar(20), d.IdSurete), 'sans inscription'), '|', d.Nom) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS' AND d.NumeroIndicatif = '513152001' => N|sans inscription|Inscription de type L (INS_LM) en date du 13/06/2025 à l'encontre de HORS RCS DU BANC LOT52 513152001
 controle: SELECT COUNT(*) FROM rcs.Identite WHERE SirenDeclare = '513152001' => 0

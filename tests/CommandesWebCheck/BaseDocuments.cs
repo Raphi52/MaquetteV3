@@ -122,10 +122,6 @@ internal static class BancDocuments
         // Les tables V2 que la validation et son edition lisent et ecrivent, aux types de RIG_DEV (EF de NéoRIG, RigDbContext.Customizations.cs).
         await Sql("""
             CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(3180001, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL);
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(3180101, 1) NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL,
-                DMND_NOM varchar(255) NULL, DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_ID_UTLST int NULL, DMND_NUM_INDICATIF varchar(14) NULL,
-                DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL, DMND_CODE_PROSS varchar(40) NULL, DMND_ID_AFFRE int NULL,
-                DMND_DATE_CREATION datetime NULL, DMND_ID_DSRCS int NULL, DMND_ID_AUTRE int NULL);
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
                 CMDWB_CODE_GREFFE varchar(4) NOT NULL DEFAULT '9318',
                 CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
@@ -284,7 +280,7 @@ internal static class BancDocuments
         EnvoiDocument Etat(string modele, string adresse = "") => new(EcritureCommandesWeb.MaquetteEtatEndettement, "État d'endettement", modele, adresse);
         EnvoiDocument Lettre(string modele, string adresse = "") => new(EcritureCommandesWeb.MaquetteLettre, "Lettre d'accompagnement", modele, adresse);
         Task<string> Etat_(int id) => Valeur($"SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {id}");
-        Task<string> Ecrit() => Valeur("SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|', " +
+        Task<string> Ecrit() => Valeur("SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|', " +
                                        "(SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL), '|', (SELECT COUNT(*) FROM soc.Journal))");
         Task<List<string>> Editions(int id) => Lignes($"""
             SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', ISNULL(e.DMNED_EMAIL_TYPE, '(null)'), '|', ISNULL(e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '(null)'), '|',

@@ -23,10 +23,10 @@ using RigV3.Serveur.Socle.EcransMain;
 ///     nombre de copies de la table visee) : celle qu'il visait au premier tour, une autre aux tours suivants (Ecart). Tout lien tient, et les
 ///     enfants se repartissent sur toutes les lignes visees au nombre moyen de RIG_DEV (5 082 237 demandes pour 210 873 dossiers : 24 par
 ///     dossier), au lieu de s'entasser sur celles qui en ont dans la copie de dev. Un lien est une colonne XXX_ID_<code> dont le code est celui
-///     de la cle d'une table copiee (DMND_ID_DSRCS -> DSSRC_ID_DSRCS, rec.DossierRcs), ou une colonne d'une fiche reprise (Fiches, ci-dessous) ;
+///     de la cle d'une table copiee (IdDossier -> DSSRC_ID_DSRCS, rec.DossierRcs), ou une colonne d'une fiche reprise (Fiches, ci-dessous) ;
 ///     VGIDX_ID_ENTITE suit VGIDX_TYPE_ENTITE ;
 ///   - le SIREN, joint par valeur (alerte 231), change dans chaque copie (« Z<k> » en tete) : sinon un avis viserait chaque copie du dossier ;
-///     l'agent d'une demande (DMND_ID_UTLST) devient un agent fictif de la copie : les agents temoins gardent leur nombre de demandes ;
+///     l'agent d'une demande (IdCompte) devient un agent fictif de la copie : les agents temoins gardent leur nombre de demandes ;
 ///   - les grandes valeurs (max, texte, image, xml) que les lectures ne citent pas restent vides dans les copies : leur taille ne change pas ce
 ///     que parcourt une lecture, et la base tient sur le poste ;
 ///   - les declencheurs et les cles etrangeres des tables copiees sont coupes, leurs index uniques autres que la cle retires (la seule adresse
@@ -384,7 +384,7 @@ internal static class BancVolume
                     expressions.Add($"CASE WHEN s.[{c.Nom}] IS NULL OR LEN(s.[{c.Nom}]) < 4 OR {copie} = 0 OR {copie} > 99 THEN s.[{c.Nom}] " +
                                     $"ELSE 'Z' + RIGHT('0' + CONVERT(varchar(3), {copie}), 2) + SUBSTRING(s.[{c.Nom}], 4, 100) END");
                 }
-                else if (t.Nom == "v2.DEMANDE" && c.Nom == "DMND_ID_UTLST")
+                else if (t.Nom == "v2.DEMANDE" && c.Nom == "IdCompte")
                     // Les comptes ne sont pas copies : la demande d'un agent va, dans la copie k, a un agent fictif (-k). Sinon chacun aurait
                     // 525 fois ses demandes de la copie de dev (RIG_DEV : 847 pour arthur.lepley, 1 420 pour BENIER, 18/12/2026).
                     expressions.Add($"CASE WHEN s.[{c.Nom}] IS NULL THEN NULL ELSE -k.n END");

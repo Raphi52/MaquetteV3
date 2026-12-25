@@ -2,7 +2,7 @@
 -- « RIG v3 100 % fonctionnel » (plan-676a4b19). Identifiants 1 200 0xx (lot 2 : 1 200 000 a 1 299 999), roles 2026x120xx :
 -- rien ne croise les instances des jeux RPJC (roles 2026F13xxx et 2026F3000x, sans code affaire, donc hors de MJUD).
 -- Les tables V2 lues, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 26/11/2026), seulement les
--- colonnes lues ou ecrites. v2.INSTANCE et v2.DEMANDE existent peut-etre deja (jeux joues avant, Program.cs) : elles
+-- colonnes lues ou ecrites. v2.INSTANCE existe peut-etre deja (jeux joues avant, Program.cs) : elles
 -- recoivent les colonnes qui leur manquent (nullables : elles ont deja des lignes), et leurs lignes passent par
 -- sp_executesql -- une colonne ajoutee dans ce meme lot d'instructions n'existe pas encore quand SQL Server le compile.
 -- Ce qui est retenu ou ecarte, et pourquoi : PROC_MJUD.attendu ; les gestes : PROC_MJUD.gestes ; les recherches :
@@ -22,8 +22,6 @@ IF COL_LENGTH('v2.INSTANCE', 'INSTN_TYPE_INSTANCE') IS NULL ALTER TABLE v2.INSTA
 IF COL_LENGTH('v2.INSTANCE', 'INSTN_TOP_EXPERIAN') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_TOP_EXPERIAN bit NULL;
 IF COL_LENGTH('v2.INSTANCE', 'INSTN_DATE_MAJ_INFOG') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_DATE_MAJ_INFOG datetime NULL;
 IF COL_LENGTH('v2.INSTANCE', 'INSTN_NUMERO_SOURCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NUMERO_SOURCE varchar(36) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
 IF OBJECT_ID(N'v2.CODE_AFFAIRE') IS NULL
     CREATE TABLE v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODEAFFAIR_LIBELLE_ECRAN varchar(100) NOT NULL,
         R_CODEAFFAIR_TYPE_NUM_ROLE varchar(5) NULL, R_CODEAFFAIR_TYPE_INSTANCE varchar(2) NOT NULL);
@@ -34,11 +32,6 @@ IF OBJECT_ID(N'v2.CODE_ACTE_PROCE') IS NULL
         R_CODEACTEPR_ISO varchar(20) NOT NULL);
 IF OBJECT_ID(N'v2.DELIVRANCE') IS NULL
     CREATE TABLE v2.DELIVRANCE (R_DELIVRANCE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_DELIVRANCE_LIBELLE_ECRAN varchar(35) NOT NULL);
-IF OBJECT_ID(N'v2.DOSSIER_DEMANDE') IS NULL
-    CREATE TABLE v2.DOSSIER_DEMANDE (DSSDM_ID_DSSDM int NOT NULL PRIMARY KEY, DSSDM_ID_DMND int NOT NULL,
-        DSSDM_CODE_SEQUENCEUR varchar(20) NOT NULL, DSSDM_VALEUR_SEQUENCEUR varchar(100) NULL);
-IF OBJECT_ID(N'v2.ETAT_DEMANDE') IS NULL
-    CREATE TABLE v2.ETAT_DEMANDE (R_ETATDEMAND_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ETATDEMAND_LIBELLE_ECRAN varchar(35) NOT NULL);
 IF OBJECT_ID(N'v2.PARTIE') IS NULL
     CREATE TABLE v2.PARTIE (PRT_ID_PRT int NOT NULL PRIMARY KEY, PRT_ID_INSTN int NOT NULL, PRT_NUM_ORDRE smallint NOT NULL,
         PRT_CIVILITE varchar(7) NOT NULL, PRT_DESIGNATION varchar(512) NULL, PRT_NOM varchar(512) NULL, PRT_SIREN varchar(10) NULL,
@@ -65,13 +58,11 @@ INSERT INTO v2.NATURE_AFFAIRE (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN) 
 INSERT INTO v2.CODE_ACTE_PROCE (R_CODEACTEPR_VALEUR, R_CODEACTEPR_LIBELLE_ECRAN, R_CODEACTEPR_ISO) VALUES
     (''A12'', ''Assignation du banc'', ''01''), (''R12'', ''Requête du banc'', ''02'');
 INSERT INTO v2.DELIVRANCE (R_DELIVRANCE_VALEUR, R_DELIVRANCE_LIBELLE_ECRAN) VALUES (''D12'', ''Délivrance du banc'');
-IF NOT EXISTS (SELECT 1 FROM v2.ETAT_DEMANDE WHERE R_ETATDEMAND_VALEUR = ''N'')
-    INSERT INTO v2.ETAT_DEMANDE (R_ETATDEMAND_VALEUR, R_ETATDEMAND_LIBELLE_ECRAN) VALUES
-        (''I'', ''Interrompue''), (''N'', ''Réclamation''), (''V'', ''Validée''), (''W'', ''En attente''), (''X'', ''Supprimé'');';
+';
 
 -- Les instances. 1200001 au fond, requete (date de l'acte saisie) : celle que les gestes enregistrent. 1200002 en refere,
 -- verrouillee par une demande EN COURS. 1200003 deja modifiee par une demande MJUD validee. 1200004 prevention (JRPR) :
--- ecartee. 1200005 une demande en attente (W) mais sur un AUTRE sequenceur (2PC) : libre. 1200006 une demande supprimee
+-- ecartee. 1200005 une demande en attente (W) mais sur un AUTRE objet (une procedure du meme numero) : libre. 1200006 une demande supprimee
 -- (X, pas en cours) sur 2J : libre. 1200007 injonction de payer, assignation (date de l'acte des defendeurs : 01/02/2026).
 -- 1200008 une demande en reclamation (N, pas en cours) sur 2J : verrouillee. Dates d'enrolement : 15/01/2026, sauf
 -- 1200007 (10/02/2026).
@@ -87,15 +78,15 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
     (1200006, ''2026J12006'', ''ZETA BANC'', ''CT12'', ''N12'', ''R12'', ''20260105'', ''20260110'', ''20260115'', NULL, 0, NULL, ''07'', 0, NULL, NULL),
     (1200007, ''2026I12007'', ''IOTA BANC c/ KAPPA BANC'', ''IP12'', ''N12'', ''A12'', NULL, ''20260205'', ''20260210'', NULL, 0, NULL, ''IP'', 0, NULL, ''SOURCE-1200007''),
     (1200008, ''2026J12008'', ''THETA BANC'', ''CT12'', ''N12'', ''R12'', ''20260105'', ''20260110'', ''20260115'', NULL, 0, NULL, ''07'', 0, NULL, NULL);
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_NOM_UTILISATEUR) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, NomAgent) VALUES
     (1200102, ''26012000002'', ''Q'', ''MJUD'', 1, ''M. AUTRE BANC''),
     (1200103, ''26012000003'', ''V'', ''MJUD'', 0, ''M. AUTRE BANC''),
     (1200105, ''26012000005'', ''W'', ''MPC'', 0, ''M. AUTRE BANC''),
     (1200106, ''26012000006'', ''X'', ''MJUD'', 0, ''M. AUTRE BANC''),
     (1200108, ''26012000008'', ''N'', ''MJUD'', 0, ''M. AUTRE BANC'');';
-INSERT INTO v2.DOSSIER_DEMANDE (DSSDM_ID_DSSDM, DSSDM_ID_DMND, DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR) VALUES
-    (1200202, 1200102, '2J', '1200002'), (1200203, 1200103, '2J', '1200003'), (1200205, 1200105, '2PC', '1200005'),
-    (1200206, 1200106, '2J', '1200006'), (1200208, 1200108, '2J', '1200008');
+INSERT INTO jeu.DemandeObjet (IdObjet, IdDemande, Nature, Valeur) VALUES
+    (1200202, 1200102, 'Instance', '1200002'), (1200203, 1200103, 'Instance', '1200003'), (1200205, 1200105, 'Procedure', '1200005'),
+    (1200206, 1200106, 'Instance', '1200006'), (1200208, 1200108, 'Instance', '1200008');
 
 -- La fiche de 1200001 : un demandeur personne morale (civilite PM, non ecrite), un defendeur ; un appel passe (2020) et un
 -- futur (2099) ; une decision ; un evenement survenu, un futur et un expire (montres avec les futurs). 1200007 : son
@@ -125,8 +116,7 @@ INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_OR
 EXEC(N'UPDATE pcol.Audience SET EstDiffusee = 1 WHERE Id IN (1200401, 1200402);
 UPDATE v2.INSTANCE SET INSTN_TOP_EXPERIAN = 1 WHERE INSTN_ID_INSTN = 1200001;
 UPDATE v2.INSTANCE SET INSTN_DATE_MAJ_INFOG = DATEADD(hour, -1, GETDATE()) WHERE INSTN_ID_INSTN = 1200006;');
--- L'agent de la demande (DMND_ID_UTLST de RIG_DEV, int NULL) : Demande.Sauve y pose l'utilisateur courant (Demande.cs:605-607).
-IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_UTLST') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_UTLST int NULL;
+-- L'agent de la demande (IdCompte de RIG_DEV, int NULL) : Demande.Sauve y pose l'utilisateur courant (Demande.cs:605-607).
 -- Lot 16 du plan-0b5d53ce (04/12/2026, objection du juge : les etapes de MJUD) : la note sur l'instance (ETP_NOTE_INSTANCE, NOTE_PROCEDURE)
 -- et la reponse du defendeur (ETP_REPONSE_DEFENDEUR, REPONSE_DEFENDEUR, ses codes CODE_REPONSE), aux types de RIG_DEV (INFORMATION_SCHEMA
 -- de SQL-DEV\DEV, lu le 04/12/2026) ; colonnes nullables, comme PROC_NPC.sql qui cree aussi v2.NOTE_PROCEDURE. 1200001 a une note (ordre 1)

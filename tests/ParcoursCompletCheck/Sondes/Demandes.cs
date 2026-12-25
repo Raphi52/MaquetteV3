@@ -9,7 +9,7 @@ namespace ParcoursCompletCheck;
 /// ne change pas. Lot 7 du plan « RIG v3 complet, mesuré par le banc du parcours complet » (28/11/2026).
 ///
 /// LE JEU : les colonnes que la lecture (LectureDemandes.cs) et le geste lisent, ajoutées à v2.DEMANDE si un jeu ne les a pas
-/// (DMND_ID_UTLST manquait : 500 au 28/11), ETAT_DEMANDE, FACTURE, EDI_DOSSIER et LIGNE_RAPP_GENE créées si absentes, aux types de
+/// (IdCompte manquait : 500 au 28/11), ETAT_DEMANDE, FACTURE, EDI_DOSSIER et LIGNE_RAPP_GENE créées si absentes, aux types de
 /// RIG_DEV (RigDatabase\dbo\Tables\DEMANDE.sql, ETAT_DEMANDE.sql, LIGNE_RAPP_GENE.sql) ; la demande 3700001, en cours, état Q.
 /// </summary>
 public sealed class SondeDemandes : ISondeEcran
@@ -19,19 +19,6 @@ public sealed class SondeDemandes : ISondeEcran
     public string Code => "PROC_DEMANDE";
 
     public string? Jeu => """
-        IF OBJECT_ID('v2.DEMANDE') IS NULL
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL);
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_DSRCS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_DSRCS int NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_UTLST') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_UTLST int NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AFFRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AFFRE int NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NOT NULL DEFAULT (0);
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_CODE_PROSS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_CODE_PROSS varchar(40) NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_DATE_CREATION') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_DATE_CREATION datetime NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_DATE_VALIDATION') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_DATE_VALIDATION datetime NULL;
-        IF OBJECT_ID('v2.ETAT_DEMANDE') IS NULL
-            CREATE TABLE v2.ETAT_DEMANDE (R_ETATDEMAND_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ETATDEMAND_LIBELLE_ECRAN varchar(35) NOT NULL);
         IF OBJECT_ID('v2.FACTURE') IS NULL CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY);
         IF COL_LENGTH('v2.FACTURE', 'FACTU_NUM_DEMANDE') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_NUM_DEMANDE varchar(32) NULL;
         IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_CLIEN') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_CLIEN int NULL;
@@ -45,7 +32,7 @@ public sealed class SondeDemandes : ISondeEcran
         EXEC sp_executesql N'
         IF NOT EXISTS (SELECT 1 FROM v2.ETAT_DEMANDE WHERE R_ETATDEMAND_VALEUR = ''Q'')
             INSERT INTO v2.ETAT_DEMANDE (R_ETATDEMAND_VALEUR, R_ETATDEMAND_LIBELLE_ECRAN) VALUES (''Q'', ''Qualifiée'');
-        INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS, DMND_DATE_CREATION)
+        INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, EstEnCours, CodeFonction, CreeLe)
         VALUES (3700001, ''D3700001'', ''SONDE LOT 7 - demande en cours'', ''Q'', 1, ''DCA'', @aujourdhui);',
             N'@aujourdhui datetime', @aujourdhui;
         """;

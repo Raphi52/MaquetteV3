@@ -42,7 +42,7 @@ INSERT INTO v2.DOCUMENT_OCERISE_TAGS (DOCOT_ID_DOCOT, DOCOT_ID_DOCOC, DOCOT_DONN
 --    L'état de traitement est posé NULL : PROC_IPE.sql lui donne « A » par défaut. 1200001 attend l'opposition IOIP (futur, non survenu),
 --    que l'acceptation fait survenir à l'arrivée de la formalité (ETP_TRIBUNAL_DIGITAL.cs:89-117).
 EXEC sp_executesql N'
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_AFFRE, DMND_DATE_CREATION, DMND_NOM) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, IdAffaire, CreeLe, Nom) VALUES
     (1260031, ''D2626000031'', ''Q'', ''MJUD_TRIDIG'', 0, 1260051, ''20261210'', ''TD Opposition en injonction de payer : 900031 - BANC''),
     (1260032, ''D2626000032'', ''Q'', ''MJUD_TRIDIG'', 0, 1260052, ''20261210'', ''TD Opposition en injonction de payer : 900032 - BANC''),
     (1260033, ''D2626000033'', ''Q'', ''MJUD_TRIDIG'', 0, 1260053, ''20261210'', ''TD Opposition en injonction de payer : 900033 - BANC'');

@@ -20,11 +20,6 @@ IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_ATTENTE_PIECE') IS NULL ALTER TABLE v2.
 -- CIVILITE : la definition de PROC_MANDATAIRE.sql (joue apres), plus la discriminante PP/PM, le sexe et le libelle (CIVILITE.sql).
 IF OBJECT_ID(N'v2.TYPE_NON_INSCRIT') IS NULL
     CREATE TABLE v2.TYPE_NON_INSCRIT (R_TYPENONINS_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPENONINS_LIBELLE_ECRAN varchar(35) NOT NULL);
-IF OBJECT_ID(N'v2.DEMANDE') IS NULL
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int NULL, DMND_ID_ACTRC int NULL,
-        DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
-        DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
 
 EXEC sp_executesql N'
 -- Les civilites de RIG_DEV (celles de PROC_MANDATAIRE.sql), leur nature et leur sexe : MR et MME toujours PP, PM jamais.
@@ -39,7 +34,7 @@ UPDATE ref.Civilite SET EstToujoursPersonnePhysique = CASE WHEN Code IN (''MR'',
 INSERT INTO v2.TYPE_NON_INSCRIT (R_TYPENONINS_VALEUR, R_TYPENONINS_LIBELLE_ECRAN) VALUES
     (''JUD'', ''Judiciaire''), (''PCOL'', ''Procédure collective''), (''AUT'', ''Autre'');
 -- Les demandes CNI : validee PP (« M. BANCPP Jean »), validee PM, et une saisie interrompue (aucune ecriture de la V2).
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NOM) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, Nom) VALUES
     (2400961, ''26D24961'', ''V'', ''CNI'', DATEADD(day, -3, @aujourdhui), ''M. BANCPP Jean ''),
     (2400962, ''26D24962'', ''V'', ''CNI'', DATEADD(day, -2, @aujourdhui), ''BANC CNI MORALE''),
     (2400963, ''26D24963'', ''E'', ''CNI'', DATEADD(day, -1, @aujourdhui), NULL);

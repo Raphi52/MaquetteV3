@@ -27,7 +27,7 @@ controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 13
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'P-1316106' AND Famille = 'affaire' AND Verbe = 'a modifie' => 1
 controle: SELECT CONVERT(varchar(5), PRCLL_NOMBRE_ETABLISSEMENT) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106 => 2
 controle: SELECT MDPCI_MOTS + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_OUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL2, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_CLOT, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SAUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_RETABL_PROF, 112), '-') FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1316106 => NP2027p16106 SE412000001 DEalpha DEbanc DEsarl NAmpc NAzeta NAmpczeta JUjuge JUbanc|20260303|-|-|-|-|-
-controle: SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'sans date' ELSE 'datee' END, '|', CASE WHEN d.DMND_ID_ARRV IS NULL THEN 'sans arrivee' ELSE 'arrivee' END, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_LES_NUMEROS, '|', (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(d2.DMND_ID_DMND) FROM v2.DEMANDE AS d2) => MPC|V|datee|arrivee|2027P16106|2027P16106|0
+controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', CASE WHEN d.ValideeLe IS NULL THEN 'sans date' ELSE 'datee' END, '|', CASE WHEN d.IdArrivee IS NULL THEN 'sans arrivee' ELSE 'arrivee' END, '|', d.NumeroIndicatif, '|', d.Numeros, '|', (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(d2.Id) FROM rcs.DemandeLiee AS d2) => MPC|V|datee|arrivee|2027P16106|2027P16106|0
 ---
 # 11. PC hors forfait mais NON facturee (client en compte, reglage « N ») : ecrite. Comme DoPreparerSauvegarde puis Sauve :
 #     registre des metiers et juridiction exterieure vides (cases decochees), etat 9 -> 1 et type 0 -> 1 (recalcules), etat
@@ -101,19 +101,19 @@ Facturation › Facturation de la modification = Facturée au compte de la PC (M
 # fix-ok: cause mesuree au banc du 05/12/2026 -- le controle de ce bloc portait « CONVERT(int, … IS NOT NULL) » : SQL invalide (« Incorrect syntax
 #     near the keyword 'IS' », exception non geree, le banc s'arrete avant les jeux suivants) ; corrige en CASE WHEN. Les articles 26-MPC1/26-MPC2
 #     (ARTICLE ajoutes par PROC_MPC.sql) sont remplaces par 26-42/26-52 de PROC_IMMAT.sql (ajouter un ARTICLE casse PROC_ARTICLE.attendu).
-controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2)), '|', f.FACTU_ID_CLIEN, '|', CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 0 ELSE 1 END) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MPC' AND f.FACTU_ID_CLIEN = 1316601 => 60.40|10.07|1316601|1
-controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MPC' AND d.DMND_NUM_INDICATIF = '2027P16102' => 26-42 x2 22.14, 26-52 x1 6.05
-controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS dd JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = dd.DSSDM_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' => 2
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2)), '|', f.FACTU_ID_CLIEN, '|', CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 0 ELSE 1 END) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'MPC' AND f.FACTU_ID_CLIEN = 1316601 => 60.40|10.07|1316601|1
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'MPC' AND d.NumeroIndicatif = '2027P16102' => 26-42 x2 22.14, 26-52 x1 6.05
+controle: SELECT COUNT(*) FROM jeu.DemandeObjet AS dd JOIN rcs.DemandeLiee AS d ON d.Id = dd.IdDemande WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Etat = 'V' => 2
 controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260120
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'P-1316102' AND Famille = 'affaire' AND Verbe = 'a modifie' => 1
 # Son EDITION Facture (LOT2_FACTURE, generee maintenant en mode Facturer : OPE_FACTU_GESTCOM.cs:1441, GenererEditionFacture :1555-1575) : une
 # seule, au client facture, imprimee d'office (client divers : OPE_FACTU_GESTCOM.cs:1546-1548), libelle du document = celui du parametre.
-controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(e.DMNED_IMPRESSION AS int)), '|', MAX(e.DMNED_LIBELLE_DOCUMENT)) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' => 1|1|Facture
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(e.DMNED_IMPRESSION AS int)), '|', MAX(e.DMNED_LIBELLE_DOCUMENT)) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Etat = 'V' => 1|1|Facture
 # Sa SOURCE (GenererEditionFacture, OPE_FACTU_GESTCOM.cs:1555-1575) : entite PROC_COLL (ProcedureCollective.cs:228), numero source
 # PRCLL_NUMERO_SOURCE (:230) et libelle PRCLL_NOM_AFFAIRE (NomDemande, :539-544) de la PC 1316102 : l'edition les porte, comme RIG v2.
-controle: SELECT CASE WHEN COUNT(*) = 1 AND MAX(CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'PROC_COLL' AND ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(pc.PRCLL_NUMERO_SOURCE, '') AND ISNULL(e.DMNED_LIBELLE_SOURCE, '') = ISNULL(pc.PRCLL_NOM_AFFAIRE, '') THEN 1 ELSE 0 END) = 1 THEN 'source-PC' ELSE 'source-ecart' END FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = 1316102 WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' => source-PC
+controle: SELECT CASE WHEN COUNT(*) = 1 AND MAX(CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'PROC_COLL' AND ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(pc.PRCLL_NUMERO_SOURCE, '') AND ISNULL(e.DMNED_LIBELLE_SOURCE, '') = ISNULL(pc.PRCLL_NOM_AFFAIRE, '') THEN 1 ELSE 0 END) = 1 THEN 'source-PC' ELSE 'source-ecart' END FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = 1316102 WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Etat = 'V' => source-PC
 # Lot 35 du plan-9ec7f16d : l'edition d'une facture est verrouillee (« Facture non modifiable », DemandeEdition.cs:1296-1298) ; avant, DMNED_READ_ONLY a 0 : « MPC|0 ».
-controle: SELECT TOP (1) CONCAT(d.DMND_CODE_PROSS, '|', e.DMNED_READ_ONLY) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE e.DMNED_CODE_MAQUETTE LIKE 'FACT[_]%[_]IMP' ORDER BY e.DMNED_ID_DMNED DESC => MPC|1
+controle: SELECT TOP (1) CONCAT(d.CodeFonction, '|', e.DMNED_READ_ONLY) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE e.DMNED_CODE_MAQUETTE LIKE 'FACT[_]%[_]IMP' ORDER BY e.DMNED_ID_DMNED DESC => MPC|1
 ---
 # 17. « Vérifier » la modification facturee (une autre date, un article) : ses controles passent, rien n'est ecrit (ni facture, ni demande, ni date).
 geste: Enregistrer
@@ -141,8 +141,8 @@ fiche: P-1316102
 Procédure › Date de cessation des paiements = 2026-02-07
 Facturation › Facturation de la modification = Tarifée au compte de la PC (MPC_TYPE_FACTURATION_CLIENT_DIVERS = « T ») : ses articles restent sur le compte, sans facture.
 controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601 => 1
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' => 1
-controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', ISNULL(a.ARTUT_NUMERO_FACTURE, '-'), ' ', a.ARTUT_ID_CLIEN), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = a.ARTUT_ID_AFFRE WHERE d.DMND_ID_DMND = (SELECT MAX(d2.DMND_ID_DMND) FROM v2.DEMANDE AS d2 JOIN v2.DOSSIER_DEMANDE AS dd2 ON dd2.DSSDM_ID_DMND = d2.DMND_ID_DMND WHERE dd2.DSSDM_CODE_SEQUENCEUR = '2P' AND dd2.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d2.DMND_CODE_PROSS = 'MPC') => 26-42 x2 - 1316601
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' => 1
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', ISNULL(a.ARTUT_NUMERO_FACTURE, '-'), ' ', a.ARTUT_ID_CLIEN), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.ARTUT_ID_AFFRE WHERE d.Id = (SELECT MAX(d2.Id) FROM rcs.DemandeLiee AS d2 JOIN jeu.DemandeObjet AS dd2 ON dd2.IdDemande = d2.Id WHERE dd2.Nature = 'Procedure' AND dd2.Valeur = '1316102' AND d2.CodeFonction = 'MPC') => 26-42 x2 - 1316601
 controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260207
 ---
 # 4. Jumeau du bloc 3 : la meme PC tarifee, SANS article. RIG v2 refuse « Aucun article facturé » (OPE_FACTURE_ARTICLES.cs:110) pour la tarification
@@ -199,7 +199,7 @@ controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', CONVERT(varchar(10), d.DPT
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEPOT_PC AS d ON de.DMNED_VALEUR_ID_SOURCE = d.DPTPC_NUMERO_SOURCE JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 => 0
 controle: SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', e.EVNPR_SURVENU, '|', CONVERT(varchar(10), e.EVNPR_DATE, 23)) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => D15BOD|1|2026-02-20
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', b.BDCCR_MONNAIE) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => PB015|C|1|1|EUR
-controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316103' AND d.DMND_CODE_PROSS = 'MPC' => 2
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Valeur = '1316103' AND d.CodeFonction = 'MPC' => 2
 #     La FICHE relue liste l'evenement ajoute et rend ses saisies (vides) : sans la section « Événements », l'ecran ne les proposait pas a l'agent.
 fiche: P-1316103
 Événements › Événements de la procédure › 1 = 1 | D15BOD | Survenu | 20/02/2026
@@ -229,7 +229,7 @@ resultat: fait
 contient: PC 2027P16103 enregistrée dans la base du greffe ; dépôt DB15
 contient: de l'évènement n° 1 (D15BOD) au 21/02/2026.
 controle: SELECT CONCAT(CONVERT(varchar(10), d.DPTPC_DATE, 23), '|', CONVERT(varchar(10), e.EVNPR_DATE, 23)) FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => 2026-02-21|2026-02-20
-controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316103' AND d.DMND_CODE_PROSS = 'MPC' => 3
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Valeur = '1316103' AND d.CodeFonction = 'MPC' => 3
 ---
 # 18 quater. Refus : l'evenement n° 1 de P-1316108 (MPCSV du 10/03/2026, jeu PROC_MPC.sql) n'a pas de depot : RIG v2 ne montre pas de depot (MetierDepotVisible,
 #     OPE_EVENEMENT.cs:575) ; « Nouvelle date du dépôt » passe en rouge, rien n'est ecrit.
@@ -274,7 +274,7 @@ valeur: Événements › Nouvelle catégorie du dépôt = S5N
 resultat: fait
 contient: dépôt 2026MD00003 de l'évènement n° 2 (MPCSV) en catégorie S5N.
 controle: SELECT CONCAT(DPTPC_CATEGORIE_DEPOT, '|', DPTPC_NUM_DEPOT, '|', CONVERT(varchar(10), DPTPC_DATE, 23)) FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = 1316896 => S5N|2026MD00003|2026-03-12
-controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316108' AND d.DMND_CODE_PROSS = 'MPC' => 1
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Valeur = '1316108' AND d.CodeFonction = 'MPC' => 1
 ---
 # 18 octies. Le meme depot revient en categorie MPD (celle du jeu) : les blocs suivants (suppression, numero rendu a la serie MPCDP) la retrouvent.
 geste: Enregistrer
@@ -436,7 +436,7 @@ contient: Prévention 2027V16201 enregistrée dans la base du greffe ; l'évène
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PREVE = 1316201 AND EVNPR_CODE_EVE_PRO = 'D15FAC' AND EVNPR_SURVENU = 1 => 1
 controle: SELECT COUNT(*) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => 0
 controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', LEFT(d.DPTPC_NUM_DEPOT, 4), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_VALEUR_ID_SOURCE = d.DPTPC_NUMERO_SOURCE)) FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => S5C|DC15|0
-controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316201' AND d.DMND_CODE_PROSS = 'MODPR' AND d.DMND_ETAT_DEMANDE = 'V' => 6
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Valeur = '1316201' AND d.CodeFonction = 'MODPR' AND d.Etat = 'V' => 6
 ---
 # 29 ter. Refus (lot 30, 09/12/2026) : « Déposant de la pièce numérisée » saisi pour D15FAC, code SANS piece numerisee : RIG v2 n'adresse le certificat a un
 #     deposant que pour une piece numerisee (OPE_DEPOT.cs:268-276, DepotsPcV2.DeposantAsync) ; le champ passe en rouge, rien n'est ecrit. Jumeau : bloc 29 quater.
@@ -464,9 +464,9 @@ resultat: fait
 contient: PC 2027P16106 enregistrée dans la base du greffe ; l'évènement D15FAC du 11/03/2026, son dépôt n° DC15
 contient: et son certificat de dépôt.
 controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', CONVERT(varchar(10), d.DPTPC_DATE, 23), '|', LEFT(d.DPTPC_NUM_DEPOT, 4)) FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => S5C|2026-03-11|DC15
-controle: SELECT CONCAT(m.DMND_CODE_PROSS, '|', m.DMND_ETAT_DEMANDE, '|', dd.DSSDM_CODE_SEQUENCEUR) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316106' AND m.DMND_CODE_PROSS = 'MPC' => MPC|V|2P
-controle: SELECT CONCAT(REPLACE(de.DMNED_LIBELLE_DOCUMENT, d.DPTPC_NUM_DEPOT, 'N-DU-DEPOT'), '|', de.DMNED_CODE_ENTITE_SOURCE, '|', de.DMNED_DESIGNATION_DESTINATAIRE, '|', CONVERT(varchar(1), de.DMNED_ENVOI_AU_COFFRE), '|', m.DMND_CODE_PROSS) FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_VALEUR_ID_SOURCE = d.DPTPC_NUMERO_SOURCE JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = de.DMNED_ID_DMND WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => Certificat de dépôt PC - N-DU-DEPOT|DEPOT_PC|Document interne|0|MPC
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS m ON m.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316106' AND m.DMND_CODE_PROSS = 'MPC' => 0
+controle: SELECT CONCAT(m.CodeFonction, '|', m.Etat, '|', dd.Nature) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id WHERE dd.Valeur = '1316106' AND m.CodeFonction = 'MPC' => MPC|V|Procedure
+controle: SELECT CONCAT(REPLACE(de.DMNED_LIBELLE_DOCUMENT, d.DPTPC_NUM_DEPOT, 'N-DU-DEPOT'), '|', de.DMNED_CODE_ENTITE_SOURCE, '|', de.DMNED_DESIGNATION_DESTINATAIRE, '|', CONVERT(varchar(1), de.DMNED_ENVOI_AU_COFFRE), '|', m.CodeFonction) FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_VALEUR_ID_SOURCE = d.DPTPC_NUMERO_SOURCE JOIN rcs.DemandeLiee AS m ON m.Id = de.DMNED_ID_DMND WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => Certificat de dépôt PC - N-DU-DEPOT|DEPOT_PC|Document interne|0|MPC
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS m ON m.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id WHERE dd.Valeur = '1316106' AND m.CodeFonction = 'MPC' => 0
 ---
 # 29 quinquies. LE COURRIER JUDICIAIRE (lot 30, 09/12/2026 ; CourrierJudiciairePcV2.cs, RIG v2 : ETP_COURRIER_RECLAMATION). Refus : MPCINACT est un modele
 #     INACTIF (COUJU_ACTIF = 0) : la liste de RIG v2 ne le propose pas (SetFiltreEntite). Le champ passe en rouge avec les courriers proposes pour la PC
@@ -514,7 +514,7 @@ ids: P-1316106
 valeur: Courrier › Courrier judiciaire = FICHE_PC
 resultat: fait
 contient: PC 2027P16106 enregistrée dans la base du greffe ; le courrier « Fiche PC » dans la liste des éditions.
-controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(p.PRCLL_NUMERO_SOURCE, '') AND ISNULL(e.DMNED_LIBELLE_SOURCE, '') = ISNULL(p.PRCLL_NOM_AFFAIRE, '') THEN 'source de la PC' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, 'sans source') END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', CONVERT(varchar(1), e.DMNED_IMPRESSION), '|', CONVERT(varchar(1), e.DMNED_ENVOI_AU_COFFRE), '|', e.DMNED_TYPE_GENERATION, '|', m.DMND_CODE_PROSS, '|', m.DMND_ETAT_DEMANDE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = CONVERT(int, dd.DSSDM_VALEUR_SEQUENCEUR) WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316106' AND e.DMNED_LIBELLE_DOCUMENT = 'Fiche PC' => Fiche PC|PROC_COLL|source de la PC|Document interne|1|0|FUSION_RIG|MPC|V
+controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(p.PRCLL_NUMERO_SOURCE, '') AND ISNULL(e.DMNED_LIBELLE_SOURCE, '') = ISNULL(p.PRCLL_NOM_AFFAIRE, '') THEN 'source de la PC' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, 'sans source') END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', CONVERT(varchar(1), e.DMNED_IMPRESSION), '|', CONVERT(varchar(1), e.DMNED_ENVOI_AU_COFFRE), '|', e.DMNED_TYPE_GENERATION, '|', m.CodeFonction, '|', m.Etat) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS m ON m.Id = e.DMNED_ID_DMND JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = CONVERT(int, dd.Valeur) WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316106' AND e.DMNED_LIBELLE_DOCUMENT = 'Fiche PC' => Fiche PC|PROC_COLL|source de la PC|Document interne|1|0|FUSION_RIG|MPC|V
 ---
 # 29 decies. Le courrier CDF (« Certif_FAillite », parametre CERT_FAILLI, avec destinataire) a la PC elle-meme (« PC » : l'entite PC de la liste des editions
 #     de la PC, EditionsEvenementV2.ListePcAsync -- code PC, valeur = son numero source) : son edition est adressee a cette entite (:389-405).
@@ -524,7 +524,7 @@ valeur: Courrier › Courrier judiciaire = CDF
 valeur: Courrier › Destinataire du courrier = PC
 resultat: fait
 contient: le courrier « Certif_FAillite » dans la liste des éditions.
-controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', CASE WHEN ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '') = ISNULL(p.PRCLL_NUMERO_SOURCE, '') THEN 'la PC' ELSE e.DMNED_VALEUR_ID_DESTINATAIRE END, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CONVERT(varchar(1), e.DMNED_IMPRESSION)) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = CONVERT(int, dd.DSSDM_VALEUR_SEQUENCEUR) WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316106' AND e.DMNED_LIBELLE_DOCUMENT = 'Certif_FAillite' => PC|la PC|PROC_COLL|1
+controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', CASE WHEN ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '') = ISNULL(p.PRCLL_NUMERO_SOURCE, '') THEN 'la PC' ELSE e.DMNED_VALEUR_ID_DESTINATAIRE END, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CONVERT(varchar(1), e.DMNED_IMPRESSION)) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS m ON m.Id = e.DMNED_ID_DMND JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = CONVERT(int, dd.Valeur) WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316106' AND e.DMNED_LIBELLE_DOCUMENT = 'Certif_FAillite' => PC|la PC|PROC_COLL|1
 ---
 # 29 undecies. Le courrier d'une PREVENTION (FICHE_PRV, type PREVENTION) sur R-1316201 : source PREVENTION (:304-317), demande MODPR (le mode de PROC_MPC pour
 #     une prevention), validee, rattachee a la prevention (sequenceur 2R).
@@ -533,7 +533,7 @@ ids: R-1316201
 valeur: Courrier › Courrier judiciaire = FICHE_PRV
 resultat: fait
 contient: Prévention 2027V16201 enregistrée dans la base du greffe ; le courrier « Fiche Prévention » dans la liste des éditions.
-controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', m.DMND_CODE_PROSS, '|', m.DMND_ETAT_DEMANDE, '|', dd.DSSDM_CODE_SEQUENCEUR) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316201' AND e.DMNED_LIBELLE_DOCUMENT = 'Fiche Prévention' => Fiche Prévention|PREVENTION|Document interne|MODPR|V|2R
+controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', m.CodeFonction, '|', m.Etat, '|', dd.Nature) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS m ON m.Id = e.DMNED_ID_DMND JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id WHERE dd.Valeur = '1316201' AND e.DMNED_LIBELLE_DOCUMENT = 'Fiche Prévention' => Fiche Prévention|PREVENTION|Document interne|MODPR|V|Prevention
 ---
 # 30. LOT 30 (MPC) : l'edition Facture d'une modification FACTUREE dont le client facture est un CLIENT EN COMPTE (CLIEN_TYPE « C », MPCCPT 1316602,
 #     choisi a « Client à facturer ») n'est PAS imprimee d'office : son impression suit le parametre du greffe GRPAR_EDIT_FACT_COMPTE_PC, absent du
@@ -547,8 +547,8 @@ valeur: Facturation › Articles = 21-42
 resultat: fait
 contient: PC 2027P16102 enregistrée dans la base du greffe : « Date de cessation des paiements » ; facture n°
 contient: pour le client MPCCPT
-controle: SELECT CONCAT(CAST(f.FACTU_ID_CLIEN AS varchar(12)), '|', COUNT(*)) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') GROUP BY f.FACTU_ID_CLIEN => 1316602|1
-controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(e.DMNED_IMPRESSION AS int)), '|', MAX(e.DMNED_LIBELLE_DOCUMENT)) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 1|0|Facture
+controle: SELECT CONCAT(CAST(f.FACTU_ID_CLIEN AS varchar(12)), '|', COUNT(*)) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND m.CodeFonction = 'MPC') GROUP BY f.FACTU_ID_CLIEN => 1316602|1
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(e.DMNED_IMPRESSION AS int)), '|', MAX(e.DMNED_LIBELLE_DOCUMENT)) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND m.CodeFonction = 'MPC') => 1|0|Facture
 ---
 # 31. LOT 30 (MPC) : la note n° 2 de P-1316103 se MODIFIE par son n° (une note a la fois, comme l'instance) : seul le texte saisi change ;
 #     la date et l'origine restent, et la note n° 1 n'est pas touchee (OPE_NOTE.cs : seules les valeurs saisies s'ecrivent).
@@ -727,7 +727,7 @@ contient: facture n°
 fiche: P-1316102
 Facturation › Client à facturer =
 Facturation › Tiers-payeur de la facture =
-controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 2400206
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS x ON x.IdDemande = m.Id WHERE x.Nature = 'Procedure' AND x.Valeur = '1316102' AND m.CodeFonction = 'MPC') => 2400206
 controle: SELECT CAST(ISNULL(PRCLL_ID_PYEUR, 0) AS varchar(12)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 2400201
 controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
 ---
@@ -741,7 +741,7 @@ valeur: Facturation › Tiers-payeur de la facture = L14E
 resultat: refuse
 erreur: Facturation › Tiers-payeur de la facture = « L14E » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
 message: « L14E » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
-controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 2400206
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS x ON x.IdDemande = m.Id WHERE x.Nature = 'Procedure' AND x.Valeur = '1316102' AND m.CodeFonction = 'MPC') => 2400206
 controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
 ---
 # 52. Jumeau refuse : « INCONNU » n'existe pas parmi les payeurs du greffe : refus au meme champ, meme message ; rien n'est ecrit (bloc 50 inchange).
@@ -753,7 +753,7 @@ valeur: Facturation › Tiers-payeur de la facture = INCONNU
 resultat: refuse
 erreur: Facturation › Tiers-payeur de la facture = « INCONNU » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
 message: « INCONNU » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
-controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 2400206
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS x ON x.IdDemande = m.Id WHERE x.Nature = 'Procedure' AND x.Valeur = '1316102' AND m.CodeFonction = 'MPC') => 2400206
 controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
 ---
 # 53. « DEBITEUR » (le « * DEBITEUR * » de RIG v2, valeur 0 du combo) : la facture n'a pas de tiers payeur (NULL : RIG_DEV n'a jamais FACTU_ID_PYEUR = 0) ;
@@ -765,7 +765,7 @@ valeur: Facturation › Articles = 21-42
 valeur: Facturation › Tiers-payeur de la facture = DEBITEUR
 resultat: fait
 contient: PC 2027P16102 enregistrée dans la base du greffe
-controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => NULL
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS x ON x.IdDemande = m.Id WHERE x.Nature = 'Procedure' AND x.Valeur = '1316102' AND m.CodeFonction = 'MPC') => NULL
 controle: SELECT CAST(ISNULL(PRCLL_ID_PYEUR, 0) AS varchar(12)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 2400201
 ---
 # 54. Établissement n° 1 de la PC 2027P16106 (ETBPC 1316601) : sa date de fin passe au 31/12/2026, son nombre de salariés de 12 à 15, son NIC de 00011 à 00012.
@@ -1453,7 +1453,7 @@ valeur: Événements › Date de l'évènement survenu = 2026-03-04
 resultat: fait
 contient: l'évènement MPCED du 04/03/2026
 contient: 1 édition en file : « Avis de banc MPC »
-controle: SELECT TOP 1 CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', dd.DSSDM_CODE_SEQUENCEUR, '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS x WHERE x.DMNED_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316106' ORDER BY d.DMND_ID_DMND DESC => MPC|V|2P|1
+controle: SELECT TOP 1 CONCAT(d.CodeFonction, '|', d.Etat, '|', dd.Nature, '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS x WHERE x.DMNED_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Valeur = '1316106' ORDER BY d.Id DESC => MPC|V|Procedure|1
 controle: SELECT TOP 1 CONCAT(de.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN de.DMNED_VALEUR_ID_SOURCE = e.EVNPR_NUMERO_SOURCE THEN 'source evenement' ELSE de.DMNED_VALEUR_ID_SOURCE END) FROM v2.DEMANDE_EDITION AS de JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'MPCED' ORDER BY de.DMNED_ID_DMNED DESC => EVT_PROC|source evenement
 ---
 # 131. LE CASIER JUDICIAIRE (lot 30b, 09/12/2026 ; CasierEvenementPcV2.cs). Refus : un champ du casier saisi sans evenement qui en cree un (OPE_CASIER_JUDICIAIRE
@@ -1936,8 +1936,8 @@ valeur: Notification › Motif du rejet = doublon lot 48
 resultat: fait
 contient: Notification n° 1316991 refusée : demande D
 contient: la PC 2027P16107 n'est pas modifiée.
-controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + n.DMTNTF_MOTIF_REJET + '|' + d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + CASE WHEN d.DMND_NOM = pc.PRCLL_NOM_AFFAIRE + ' - Notification PCL pour le siren 316991000 rejeté (Référence formalitée : 2026JUD048991)' THEN 'nom de la PC - notification rejetée' ELSE d.DMND_NOM END + '|' + CASE WHEN n.DMTNTF_DATE_TRAITEMENT_RIG IS NULL THEN 'sans date' ELSE 'date' END FROM v2.DEMAT_NOTIF AS n JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = n.DMTNTF_ID_DMND JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = 1316107 WHERE n.DMTNTF_ID_DMTNTF = 1316991 => 2|doublon lot 48|MPCO|nom de la PC - notification rejetée|date
-controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS dd JOIN v2.DEMAT_NOTIF AS n ON n.DMTNTF_ID_DMND = dd.DSSDM_ID_DMND WHERE n.DMTNTF_ID_DMTNTF = 1316991 AND dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316107' => 1
+controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + n.DMTNTF_MOTIF_REJET + '|' + d.CodeFonction + d.Etat + '|' + CASE WHEN d.Nom = pc.PRCLL_NOM_AFFAIRE + ' - Notification PCL pour le siren 316991000 rejeté (Référence formalitée : 2026JUD048991)' THEN 'nom de la PC - notification rejetée' ELSE d.Nom END + '|' + CASE WHEN n.DMTNTF_DATE_TRAITEMENT_RIG IS NULL THEN 'sans date' ELSE 'date' END FROM v2.DEMAT_NOTIF AS n JOIN rcs.DemandeLiee AS d ON d.Id = n.DMTNTF_ID_DMND JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = 1316107 WHERE n.DMTNTF_ID_DMTNTF = 1316991 => 2|doublon lot 48|MPCO|nom de la PC - notification rejetée|date
+controle: SELECT COUNT(*) FROM jeu.DemandeObjet AS dd JOIN v2.DEMAT_NOTIF AS n ON n.DMTNTF_ID_DMND = dd.IdDemande WHERE n.DMTNTF_ID_DMTNTF = 1316991 AND dd.Nature = 'Procedure' AND dd.Valeur = '1316107' => 1
 ---
 # 178. La notification 1316992 ACCEPTEE seule : la demande MPC validee (V) de la modification, creee pour elle, et la notification traitee (etat 2) sur elle.
 geste: Enregistrer
@@ -1946,7 +1946,7 @@ valeur: Notification › N° de la notification reçue = 1316992
 valeur: Notification › Notification = Accepter
 resultat: fait
 contient: notification n° 1316992 (PCL, siren 316992000) acceptée et traitée par le greffe
-controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + dd.DSSDM_VALEUR_SEQUENCEUR + '|' + CASE WHEN n.DMTNTF_MOTIF_REJET IS NULL THEN 'sans motif' ELSE n.DMTNTF_MOTIF_REJET END FROM v2.DEMAT_NOTIF AS n JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = n.DMTNTF_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2P' WHERE n.DMTNTF_ID_DMTNTF = 1316992 => 2|MPCV|1316107|sans motif
+controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + d.CodeFonction + d.Etat + '|' + dd.Valeur + '|' + CASE WHEN n.DMTNTF_MOTIF_REJET IS NULL THEN 'sans motif' ELSE n.DMTNTF_MOTIF_REJET END FROM v2.DEMAT_NOTIF AS n JOIN rcs.DemandeLiee AS d ON d.Id = n.DMTNTF_ID_DMND JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id AND dd.Nature = 'Procedure' WHERE n.DMTNTF_ID_DMTNTF = 1316992 => 2|MPCV|1316107|sans motif
 ---
 # 179. Refus : la notification 1316992, deja traitee au bloc 178, n'attend plus le greffe.
 geste: Enregistrer
@@ -1990,7 +1990,7 @@ ids: P-1316102
 valeur: Procédure › Date de cessation des paiements = 2026-02-09
 valeur: Facturation › Rien à facturer = oui
 resultat: fait
-controle: SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = DMND_NUM_DEMANDE)) FROM v2.DEMANDE WHERE DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => MPC|V|0
+controle: SELECT CONCAT(CodeFonction, '|', Etat, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = NumeroDemande)) FROM rcs.DemandeLiee WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee) => MPC|V|0
 ---
 # 184. P3 : l'auteur et le texte que l'agent donne a l'evenement ; le certificat a deux destinataires.
 geste: Enregistrer
@@ -2004,7 +2004,7 @@ valeur: Événements › Destinataires du certificat = PC
 resultat: fait
 contient: son certificat de dépôt
 controle: SELECT CONCAT(EVNPR_AUTEUR, '|', EVNPR_TEXTE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1338001 AND EVNPR_CODE_EVE_PRO = 'D15FAC' => Me BANC|Dépôt du rapport par Me BANC
-controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => |DEPOT_PC|-|Document interne|2027P38001 / |DEPOT_PC|PC|PROCEDURE DU LOT 38|2027P38001
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => |DEPOT_PC|-|Document interne|2027P38001 / |DEPOT_PC|PC|PROCEDURE DU LOT 38|2027P38001
 ---
 # 185. PLUSIEURS EVENEMENTS et LA MENTION D'OFFICE : D15MOF pose son texte narratif, sa mention RCS et son envoi Banque de France en attente (OPE_EVENEMENT.cs:1871-1955 ; RIG_DEV : 370 MPC), a cote de L38PRO. Avant : ni texte, ni
 #      mention, et un seul evenement par enregistrement. Rien ne part.
@@ -2016,7 +2016,7 @@ valeur: Événements › Autres évènements survenus = D15MOF 04/05/2026 ; cert
 resultat: fait
 contient: l'évènement D15MOF du 04/05/2026 de 2027P38001
 controle: SELECT CASE WHEN EVNPR_TEXTE_NARRATIF LIKE 'Jugement du %' THEN 'texte narratif' ELSE ISNULL(EVNPR_TEXTE_NARRATIF, 'vide') END FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1338001 AND EVNPR_CODE_EVE_PRO = 'D15MOF' => texte narratif
-controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => 3801_L38PRV|PROC_COLL|PC|PROCEDURE DU LOT 38|2027P38001
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => 3801_L38PRV|PROC_COLL|PC|PROCEDURE DU LOT 38|2027P38001
 ---
 # 186. Refus : la ligne d'un autre evenement illisible.
 geste: Enregistrer
@@ -2032,4 +2032,4 @@ ids: P-1338001
 valeur: Courrier › Pièces à envoyer = 1338902 ; PC
 resultat: fait
 contient: 1 pièce numérisée de l'affaire
-controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) => |VIDIGED_INDEX|PC|PROCEDURE DU LOT 38|-
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => |VIDIGED_INDEX|PC|PROCEDURE DU LOT 38|-

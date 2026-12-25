@@ -37,11 +37,10 @@ IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_CR_CIVILITE_CREANC
 IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_LIEU_CONTEST')
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_LIEU_CONTEST', 'Banc EcransGeneresBase lot 8', 'la salle d’audience du banc');
 -- ============================================================ LOT 8 (suite, 03/12/2026) : CE QUE L'INTEGRATION ECRIT AVEC LA CREANCE
--- La demande : sa categorie (Metier.CategorieId(« INTCREA ») : rec.TypeDemande de reference INTCREA, DMND_ID_CTGR) et sa ligne du rapport
+-- La demande : sa categorie (Metier.CategorieId(« INTCREA ») : rec.TypeDemande de reference INTCREA, IdTypeDemande) et sa ligne du rapport
 -- general, ouverte (LIGNE_RAPP_GENE, colonnes de RIG_DEV ; Demande.CreateLigneRappGene). Le creancier : la reference du mandataire
 -- (CREPC_REFERENCES_MAND). La transitoire 2202110 n'a que les LIGNES de son mandataire et de l'adresse du creancier (ni CRTRA_ID_MNDTR ni
 -- CRTRA_ID_ADRBS_CR) : l'integration cree leurs fiches (IntegrationCreances.cs:146-150, ChargerAdresseCreancier).
-IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_CTGR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_CTGR int NULL;
 IF COL_LENGTH('v2.CREANCIER_PC', 'CREPC_REFERENCES_MAND') IS NULL ALTER TABLE v2.CREANCIER_PC ADD CREPC_REFERENCES_MAND varchar(32) NULL;
 IF COL_LENGTH('v2.CREANCE_TRANSITOIRE', 'CRTRA_LIGNE_ADRESSE_CR') IS NULL ALTER TABLE v2.CREANCE_TRANSITOIRE ADD CRTRA_LIGNE_ADRESSE_CR varchar(255) NULL;
 IF COL_LENGTH('v2.CREANCE_TRANSITOIRE', 'CRTRA_CP_CR') IS NULL ALTER TABLE v2.CREANCE_TRANSITOIRE ADD CRTRA_CP_CR varchar(32) NULL;

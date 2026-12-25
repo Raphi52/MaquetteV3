@@ -394,13 +394,13 @@ internal static partial class BancJudiciaire
     private static async Task<List<string>> EcartsDemandeAsync(Banc b, int v2, int v3, int demat)
     {
         static string Sql(string s) => $"""
-            SELECT d.DMND_CODE_PROSS, d.DMND_NOM, CONVERT(int, d.DMND_ARRIVEE_SAISIE) saisie, CONVERT(int, d.DMND_EN_COURS) cours, a.AFFRE_LIBELLE, a.AFFRE_ID_UTLST_CREATION, r.ARRV_MODE_ARRIVEE, CONVERT(int, r.ARRV_PAIEMENT_JOINT) joint, IIF(r.ARRV_NUM_ARRIVEE LIKE 'A%', 1, 0) arrivee,
+            SELECT d.CodeFonction, d.Nom, CONVERT(int, d.EstArriveeSaisie) saisie, CONVERT(int, d.EstEnCours) cours, a.AFFRE_LIBELLE, a.AFFRE_ID_UTLST_CREATION, r.ARRV_MODE_ARRIVEE, CONVERT(int, r.ARRV_PAIEMENT_JOINT) joint, IIF(r.ARRV_NUM_ARRIVEE LIKE 'A%', 1, 0) arrivee,
                    (SELECT CONCAT(COUNT(*), '|', MAX(CONVERT(decimal(19, 2), ENCMT_MONTANT)), '|', MAX(ENCMT_DESIGNATION_PAYEUR), '|', MAX(ENCMT_MODE_PAIEMENT), '|', MAX(ENCMT_COMMENTAIRE), '|', MAX(ENCMT_EXT_SOURCE), '|', MAX(ENCMT_EXT_ID), '|', CONVERT(varchar(19), MAX(ENCMT_EXT_DATE), 126))
-                    FROM {s}ENCAISSEMENT WHERE ENCMT_ID_ARRV = d.DMND_ID_ARRV AND ENCMT_EXT_SOURCE = 'RPVA') encaissement,
-                   (SELECT CONCAT(COUNT(*), '|', SUM(CONVERT(decimal(19, 2), VENTI_MONTANT))) FROM {s}VENTILATION WHERE VENTI_ID_ENCMT IN (SELECT ENCMT_ID_ENCMT FROM {s}ENCAISSEMENT WHERE ENCMT_ID_ARRV = d.DMND_ID_ARRV AND ENCMT_EXT_SOURCE = 'RPVA')) ventilation,
-                   (SELECT TOP (1) CONCAT(LRPGN_ID_UTLST, '|', LRPGN_ETAT_DEMANDE_SORTIE) FROM {s}LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = d.DMND_ID_DMND AND LRPGN_NUM_LIGNE = 1) rapport,
-                   (SELECT TOP (1) DSSDM_VALEUR_SEQUENCEUR FROM {s}DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = d.DMND_ID_DMND AND DSSDM_CODE_SEQUENCEUR = '2I') enrolement
-            FROM {s}DEMANDE d JOIN {s}AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE LEFT JOIN {s}ARRIVEE r ON r.ARRV_ID_ARRV = d.DMND_ID_ARRV WHERE d.DMND_ID_DMND = @d
+                    FROM {s}ENCAISSEMENT WHERE ENCMT_ID_ARRV = d.IdArrivee AND ENCMT_EXT_SOURCE = 'RPVA') encaissement,
+                   (SELECT CONCAT(COUNT(*), '|', SUM(CONVERT(decimal(19, 2), VENTI_MONTANT))) FROM {s}VENTILATION WHERE VENTI_ID_ENCMT IN (SELECT ENCMT_ID_ENCMT FROM {s}ENCAISSEMENT WHERE ENCMT_ID_ARRV = d.IdArrivee AND ENCMT_EXT_SOURCE = 'RPVA')) ventilation,
+                   (SELECT TOP (1) CONCAT(LRPGN_ID_UTLST, '|', LRPGN_ETAT_DEMANDE_SORTIE) FROM {s}LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = d.Id AND LRPGN_NUM_LIGNE = 1) rapport,
+                   (SELECT TOP (1) Valeur FROM {s}DOSSIER_DEMANDE WHERE IdDemande = d.Id AND Nature = 'Enrolement') enrolement
+            FROM {s}DEMANDE d JOIN {s}AFFAIRE a ON a.AFFRE_ID_AFFRE = d.IdAffaire LEFT JOIN {s}ARRIVEE r ON r.ARRV_ID_ARRV = d.IdArrivee WHERE d.Id = @d
             """;
         var (a, o) = ((await Lire(b.Rig, Sql("dbo."), ("@d", v2))).SingleOrDefault(), (await Lire(b.Greffe, Sql("v2."), ("@d", v3))).SingleOrDefault());
         if (a is null || o is null) return [a is null ? "demande effacée de RIG_DEV" : "demande absente"];
@@ -440,10 +440,10 @@ internal static partial class BancJudiciaire
         var texte = Encoding.UTF8.GetString((byte[])modele["f"]!);
         async Task<(int Demandes, string Journal)> Deposer(int n, byte[] contenu)
         {
-            var (avant, deja) = ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.DEMANDE"))[0]["n"]!, (await JournalAsync(b)).Count);
+            var (avant, deja) = ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM rcs.DemandeLiee"))[0]["n"]!, (await JournalAsync(b)).Count);
             await File.WriteAllBytesAsync(Path.Combine(reception, Nom(n, "DEENR", "zip")), contenu);
             await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeRecevoir, EchangeJudiciaire.ChargeIntegrer);
-            return ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.DEMANDE"))[0]["n"]! - avant, string.Join(" ", (await JournalAsync(b)).Skip(deja)));
+            return ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM rcs.DemandeLiee"))[0]["n"]! - avant, string.Join(" ", (await JournalAsync(b)).Skip(deja)));
         }
         var bon = Fichier(FamilleRpva.Enrolement, Encoding.UTF8.GetBytes(texte), greffe);
         await Lire(b.Greffe, "INSERT INTO v2.MANDATAIRE (MNDTR_ID_MNDTR, MNDTR_ABREGE, MNDTR_ACTIF, MNDTR_NUMERO_CNBF, MNDTR_NOM) SELECT 99999999, 'BANC', 1, @c, 'BANC'", ("@c", modele["c"]));

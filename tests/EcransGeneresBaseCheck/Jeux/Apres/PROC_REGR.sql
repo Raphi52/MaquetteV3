@@ -1,6 +1,5 @@
 -- « Registres du RCS » (PROC_REGR de RIG v2, lot 24 du plan-9ec7f16d, 24/12/2026). Identifiants 974xxxx. Le registre precedent finit avant-hier a 17 h ; hier, deux formalites a certifier et une d'un
 -- agent commercial (hors du registre, RCHRO_C1) ; une d'avant le registre precedent, jamais certifiee : comptee, hors du registre, comme dans RIG v2.
-IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AUTRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AUTRE int NULL;
 IF OBJECT_ID(N'v2.COLLECTION') IS NULL CREATE TABLE v2.COLLECTION (CLLCT_ID_CLLCT int NOT NULL PRIMARY KEY, CLLCT_LIBELLE varchar(50) NULL, CLLCT_LIBELLE_ECRAN varchar(255) NULL, CLLCT_DATE_CREATION datetime NULL, CLLCT_PROPRIETAIRE varchar(32) NULL);
 EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RGCH'')

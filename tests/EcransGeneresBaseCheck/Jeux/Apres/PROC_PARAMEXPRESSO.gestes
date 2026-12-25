@@ -9,7 +9,7 @@ valeur: Banque du mode › Banque = L15CIC
 resultat: fait
 message: Mode L15CH associé à la banque L15CIC.
 controle: SELECT MODBQ_ID_BANQU FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15CH' => 2500102
-controle: SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', CAST(DMND_EN_COURS AS int), '|', DMND_NOM_UTILISATEUR) FROM v2.DEMANDE WHERE DMND_NOM = 'Modification de liaison à la banque pour mode de paiement L15CH' => PARAMEXPRESSO|V|0|RIG v3/banc.ecrans
+controle: SELECT CONCAT(CodeFonction, '|', Etat, '|', CAST(EstEnCours AS int), '|', NomAgent) FROM rcs.DemandeLiee WHERE Nom = 'Modification de liaison à la banque pour mode de paiement L15CH' => PARAMEXPRESSO|V|0|RIG v3/banc.ecrans
 ---
 # 3c. « Aucune » : la banque nulle de la V2 (MetierBanques.cs:40-41) -- le lien supprime, « Suppression de liaison … » (:88-92).
 geste: Enregistrer
@@ -26,7 +26,7 @@ valeur: Banque du mode › Banque = L15LCL
 resultat: fait
 message: Mode L15CH associé à la banque L15LCL.
 controle: SELECT MODBQ_ID_BANQU FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15CH' => 2500101
-controle: SELECT STRING_AGG(DMND_NOM, ' / ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAMEXPRESSO' => Modification de liaison à la banque pour mode de paiement L15CH / Suppression de liaison à la banque pour mode de paiement L15CH / Ajout d'une liaison à la banque pour mode de paiement L15CH
+controle: SELECT STRING_AGG(Nom, ' / ') WITHIN GROUP (ORDER BY Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'PARAMEXPRESSO' => Modification de liaison à la banque pour mode de paiement L15CH / Suppression de liaison à la banque pour mode de paiement L15CH / Ajout d'une liaison à la banque pour mode de paiement L15CH
 ---
 # 3e. La meme banque : rien ne change, rien n'est ecrit (ni lien, ni demande). Jumeau : bloc 3d.
 geste: Enregistrer
@@ -47,11 +47,11 @@ Paramètre › Valeur = 20,50
 Paramètre › Source = réglage
 controle: SELECT Valeur FROM soc.Reglage WHERE Code = 'EXPRESSO_RELANCE' => 20,50
 controle: SELECT CASE WHEN AuteurModif IS NOT NULL AND DateModif IS NOT NULL THEN 'auteur et date' ELSE 'manque' END FROM soc.Reglage WHERE Code = 'EXPRESSO_RELANCE' => auteur et date
-controle: SELECT CONCAT(COUNT(*), '|', MIN(DMND_ETAT_DEMANDE), '|', MAX(CAST(DMND_EN_COURS AS int))) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAMEXPRESSO' AND DMND_NOM = 'Modification du paramétrage en base' => 1|V|0
+controle: SELECT CONCAT(COUNT(*), '|', MIN(Etat), '|', MAX(CAST(EstEnCours AS int))) FROM rcs.DemandeLiee WHERE CodeFonction = 'PARAMEXPRESSO' AND Nom = 'Modification du paramétrage en base' => 1|V|0
 # Son arrivee AUT et sa ligne 1 du rapport general close a V (Demande.CreateDemande puis Cloturer) ; aucune categorie : PARAMEXPRESSO n'a pas
 # de type de demande dans ce banc (jumeau de GPAIEMENT, Jeux/Apres/PROC_GESTMODEPAIEMENT.gestes).
-controle: SELECT CONCAT(a.ARRV_MODE_ARRIVEE, '|', ISNULL(CONVERT(varchar(20), d.DMND_ID_CTGR), 'sans categorie'), '|', l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END) FROM v2.DEMANDE AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'PARAMEXPRESSO' AND d.DMND_NOM = 'Modification du paramétrage en base' => AUT|sans categorie|1V|close
-controle: SELECT CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'sans date de validation' WHEN DMND_DATE_VALIDATION = DMND_DATE_CREATION THEN 'validee a la creation' ELSE 'autre date' END FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAMEXPRESSO' AND DMND_NOM = 'Modification du paramétrage en base' => validee a la creation
+controle: SELECT CONCAT(a.ARRV_MODE_ARRIVEE, '|', ISNULL(CONVERT(varchar(20), d.IdTypeDemande), 'sans categorie'), '|', l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END) FROM rcs.DemandeLiee AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.IdArrivee JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id WHERE d.CodeFonction = 'PARAMEXPRESSO' AND d.Nom = 'Modification du paramétrage en base' => AUT|sans categorie|1V|close
+controle: SELECT CASE WHEN ValideeLe IS NULL THEN 'sans date de validation' WHEN ValideeLe = CreeLe THEN 'validee a la creation' ELSE 'autre date' END FROM rcs.DemandeLiee WHERE CodeFonction = 'PARAMEXPRESSO' AND Nom = 'Modification du paramétrage en base' => validee a la creation
 ---
 # 5. La meme valeur, saisie autrement : rien ne change, rien n'est ecrit. Jumeau : bloc 4 (une autre valeur).
 geste: Enregistrer
@@ -98,4 +98,4 @@ valeur: Paramètre › Valeur =
 resultat: fait
 controle: SELECT LEN(Valeur) FROM soc.Reglage WHERE Code = 'EXPRESSO_RELEVE_MAIL_COPIE' => 0
 # Une demande close par valeur changee (blocs 4, 6, 9, 10, 13, 14) ; aucune pour un refus ni pour « rien à enregistrer ».
-controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAMEXPRESSO' AND DMND_NOM = 'Modification du paramétrage en base' => 6
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'PARAMEXPRESSO' AND Nom = 'Modification du paramétrage en base' => 6

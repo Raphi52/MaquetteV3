@@ -1,5 +1,5 @@
 # Les demandes MB1 de PROC_MB1.sql, dans l'ordre de LecteurModificationRcs.cs : a saisir (A, Q) d'abord, la plus recente en tete ; puis
-# en cours (I), en reclamation (N), enfin closes (O, V). La supprimee (3201007, X) n'est pas une ligne : le filtre DMND_ETAT_DEMANDE <> 'X'
+# en cours (I), en reclamation (N), enfin closes (O, V). La supprimee (3201007, X) n'est pas une ligne : le filtre Etat <> 'X'
 # (son jumeau accepte : toutes les autres). Une demande sans dossier (3201008) est « En cours » sur sa seule marche 0 ; son jumeau avec dossier
 # n'existe pas en I (une MB1 porte son dossier des l'arrivee). Le nom est la denomination du dossier, sinon le nom de la demande.
 MB1 ALPHA DISTRIBUTION | Demande D2632001010 · dossier 2020 B 03201 · SIREN 320 100 106 · reçue le {J-1} | Guichet | AFaire | []

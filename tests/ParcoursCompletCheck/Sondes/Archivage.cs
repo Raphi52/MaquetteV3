@@ -70,8 +70,8 @@ public sealed class SondeArchivage : ISondeEcran
 
         var apres = await EcranArchivage.DossiersAsync(c.Client, c.Greffe, Recherche);
         var bordereau = await c.Valeur($"""
-            SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND
-            WHERE d.DMND_ID_DSRCS = {AEditer} AND d.DMND_CODE_PROSS = 'ARCHIRAD' AND d.DMND_ETAT_DEMANDE = 'V' AND l.LGEDT_CODE_MODELE_DOC = 'BGEDANNEX_1_IMP'
+            SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND
+            WHERE d.IdDossier = {AEditer} AND d.CodeFonction = 'ARCHIRAD' AND d.Etat = 'V' AND l.LGEDT_CODE_MODELE_DOC = 'BGEDANNEX_1_IMP'
             """);
         return !apres.Lignes.Any(l => l.Dossier == "1989B41201") && apres.Lignes.Any(l => l.Dossier == "1989B41202") && bordereau == "1"
             ? new(true, true, $"Préparer le bordereau fait (« {r.Message} »), relu par le pont : 1989B41201 sort de la liste (annexe « Historique des " +

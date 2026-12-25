@@ -93,7 +93,6 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
     // Les tables d'edition qu'ecrivent Terminer (D) et la validation d'un certificat (C, qui joue avant D), aux types de RIG_DEV : la
     // premiere section jouee les cree, une seule definition pour les deux.
     private const string TablesEdition = """
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AUTRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AUTRE int NULL;
         IF OBJECT_ID('v2.PSEUDO_VARIABLE') IS NULL
             CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
                 PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(8000) NOT NULL);
@@ -114,8 +113,6 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         await Sql(TablesEdition);
         await Sql("""
             IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_ID_UTLST_CREATION') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_ID_UTLST_CREATION int NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AFFRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AFFRE int NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
             IF OBJECT_ID('v2.COMMANDE') IS NULL
                 CREATE TABLE v2.COMMANDE (CMMDE_ID_CMMDE int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, CMMDE_DATE datetime NOT NULL,
                     CMMDE_TYPE varchar(10) NULL, CMMDE_QTE smallint NULL, CMMDE_ID_DMND int NULL, CMMDE_ID_DSRCS int NULL, CMMDE_ID_NINSC int NULL,
@@ -148,18 +145,18 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         Exiger(await Valeur($"""
                 SELECT STRING_AGG(CONCAT(c.CMMDE_TYPE, ' x', c.CMMDE_QTE, ' ', c.CMMDE_ID_DSRCS, ' ', c.CMMDE_PROVENANCE, ' ', CONVERT(int, c.CMMDE_GUICHET)), ', ')
                     WITHIN GROUP (ORDER BY c.CMMDE_ID_CMMDE)
-                FROM v2.COMMANDE AS c JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMMDE_ID_DMND WHERE d.DMND_NUM_DEMANDE = '{numero}'
+                FROM v2.COMMANDE AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.CMMDE_ID_DMND WHERE d.NumeroDemande = '{numero}'
                 """) == "KBIS x2 2700001 REQUI 1, CNF x1 2700001 REQUI 1",
             "Terminer : les lignes de COMMANDE de RIG v2 (InsererCommande, frmREQUI.cs:2528-2543) sur la demande REQUI");
         Exiger(await Valeur($"""
                 SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_TRANSMISSION, ' ', l.LGEDT_NUM_ORDRE, ' x', l.LGEDT_NOMBRE, ' ', l.LGEDT_IMP_BAC), ', ')
                     WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE)
-                FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND
-                WHERE d.DMND_CODE_PROSS = 'LPLURI' AND d.DMND_NOM LIKE 'REQUI de la {numero} - %'
+                FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND
+                WHERE d.CodeFonction = 'LPLURI' AND d.Nom LIKE 'REQUI de la {numero} - %'
                 """) == "KBISXML_1_PDF PDF 1 x2 SECURISE, ACNF_1_IMP IMP 2 x1 SECURISE"
                && await Valeur($"""
-                SELECT p.PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE AS p JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = p.PSDVR_ID_DEMANDE
-                WHERE p.PSDVR_NOM_VARIABLE = 'DATE_CERTIFICAT' AND d.DMND_NOM LIKE 'REQUI de la {numero} - %'
+                SELECT p.PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE AS p JOIN rcs.DemandeLiee AS d ON d.Id = p.PSDVR_ID_DEMANDE
+                WHERE p.PSDVR_NOM_VARIABLE = 'DATE_CERTIFICAT' AND d.Nom LIKE 'REQUI de la {numero} - %'
                 """) == "02/11/2026",
             "Terminer : les editions de la demande LPLURI (KBISXML_1_PDF puis ACNF_1_IMP, transmission tiree du code) et la date du certificat");
 
@@ -226,11 +223,11 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
     private async Task ArriveeAsync()
     {
         await Sql("""
-            IF COL_LENGTH('v2.MODE_ARRIVEE', 'R_MODEARRIVE_UTILISABLE_SAISIE') IS NULL
-                ALTER TABLE v2.MODE_ARRIVEE ADD R_MODEARRIVE_UTILISABLE_SAISIE bit NOT NULL DEFAULT (1);
+            IF COL_LENGTH('rcs.ModeArrivee', 'R_MODEARRIVE_UTILISABLE_SAISIE') IS NULL
+                ALTER TABLE rcs.ModeArrivee ADD R_MODEARRIVE_UTILISABLE_SAISIE bit NOT NULL DEFAULT (1);
             """);
         await Sql("""
-            INSERT INTO v2.MODE_ARRIVEE (R_MODEARRIVE_VALEUR, R_MODEARRIVE_LIBELLE_ECRAN, R_MODEARRIVE_UTILISABLE_SAISIE) VALUES ('L7N', 'Hors saisie', 0);
+            INSERT INTO rcs.ModeArrivee (Code, Libelle, R_MODEARRIVE_UTILISABLE_SAISIE) VALUES ('L7N', 'Hors saisie', 0);
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD')
                 INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
                 VALUES ('ARRD', YEAR(@aujourdhui), DATEPART(dayofyear, @aujourdhui), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
@@ -288,7 +285,6 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
     private async Task DemandesAsync()
     {
         await Sql("""
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AFFRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AFFRE int NULL;
             IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_ID_UTLST_EN_COURS') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_ID_UTLST_EN_COURS int NULL;
             IF OBJECT_ID('v2.LIGNE_RAPP_GENE') IS NULL
                 CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL, LRPGN_DATE_EFFECTIVE datetime NOT NULL,
@@ -298,12 +294,12 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             """);
         await Sql("""
             INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_LIBELLE, AFFRE_DATE_CREATION, AFFRE_ID_UTLST_EN_COURS) VALUES (3700001, 'L7 affaire verrouillee', @aujourdhui, 2700002);
-            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_AFFRE)
+            INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, EstEnCours, CodeFonction, CreeLe, IdAffaire)
             VALUES (3700011, '3700011', 'L7 demande en cours', 'Q', 1, 'IMMAT', @aujourdhui, 3700001),
                    (3700012, '3700012', 'L7 demande pas en cours', 'Q', 0, 'IMMAT', @aujourdhui, NULL),
                    (3700013, '3700013', 'L7 demande en cours, Amitel', 'Q', 1, 'IMMAT', @aujourdhui, NULL);
             """);
-        Task<string> Etat(int id) => Valeur($"SELECT CONCAT(DMND_ETAT_DEMANDE, '|', CAST(DMND_EN_COURS AS int)) FROM v2.DEMANDE WHERE DMND_ID_DMND = {id}");
+        Task<string> Etat(int id) => Valeur($"SELECT CONCAT(Etat, '|', CAST(EstEnCours AS int)) FROM rcs.DemandeLiee WHERE Id = {id}");
         Task<string> Rapport(int id) => Valeur($"SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {id}");
 
         async Task Refus(string quoi, string numero, string message)
@@ -362,8 +358,6 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_DATE_MODIFICATION') IS NULL
                 ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_DATE_MODIFICATION datetime NOT NULL DEFAULT (getdate());
             IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_ID_DMND') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_ID_DMND int NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AFFRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AFFRE int NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
                 INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(@aujourdhui), 'LAQC', 2, 'D', 5, 1);
             """);
@@ -503,11 +497,11 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             Exiger(validee.Message is { Severite: "succes", Texte: var texteValide } && texteValide.StartsWith("Commande IG-L7CW7 validée et rattachée au dossier 2020B37050", StringComparison.Ordinal)
                    && texteValide.Contains("2 document(s) dans la file des éditions : lettre d'envoi REQUI, Certificat de non faillite.", StringComparison.Ordinal)
                    && await Valeur("""
-                       SELECT CONCAT(c.CMDWB_ETAT, '|', d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', CAST(d.DMND_EN_COURS AS int), '|', d.DMND_ID_DSRCS, '|',
-                                     d.DMND_NUM_INDICATIF, '|', d.DMND_NOM, '|',
+                       SELECT CONCAT(c.CMDWB_ETAT, '|', d.CodeFonction, '|', d.Etat, '|', CAST(d.EstEnCours AS int), '|', d.IdDossier, '|',
+                                     d.NumeroIndicatif, '|', d.Nom, '|',
                                      (SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', e.DMNED_NOMBRE_EXEMPLAIRE), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED)
-                                      FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.DMND_ID_DMND))
-                       FROM v2.COMMANDE_WEB AS c JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMDWB_ID_DMND WHERE c.CMDWB_ID_CMDWB = 3700407
+                                      FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id))
+                       FROM v2.COMMANDE_WEB AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.CMDWB_ID_DMND WHERE c.CMDWB_ID_CMDWB = 3700407
                        """) == $"V|CMD_WEB|V|0|3700501|2020B37050|Infogreffe - N° L7CW7 du {Jour:dd/MM/yyyy}|EFORMA1_3_IMP:1,ACNF_1_IMP:1"
                    && validee.Lignes.All(l => l.Id != 3700407),
                 $"pont Commandes web, Valider : ecrit par le serveur sur le dossier retenu (demande CMD_WEB validee, dossier 3700501, nom sans le prefixe IG-, "
@@ -519,7 +513,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         // (plus haut), Valider l'accepte (TransitionsCommandeWeb.EstAutorisee). L'ENTREE QUI REND CETTE PARTIE ROUGE si Valider etait
         // faux : la commande 3700402 sans dossier (CibleNonRetenue) -- sans la regle VerifierCible, elle serait validee sur rien.
         await Sql("""
-            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS) VALUES (3700402, 'L7RECEP', 'Q', 1, 'CMD_WEB');
+            INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction) VALUES (3700402, 'L7RECEP', 'Q', 1, 'CMD_WEB');
             UPDATE v2.COMMANDE_WEB SET CMDWB_ID_DMND = 3700402 WHERE CMDWB_ID_CMDWB = 3700402;
             INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT,
                 CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_MOTIF, CMDWB_DATE_TRAITEMENT, CMDWB_CODE_GREFFE)
@@ -532,16 +526,16 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             dossier is null ? new Dictionary<string, string>() : new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampDossier] = dossier }) { Nom = "Valider" };
         Task<string> Validation3700402() => Valeur("""
             SELECT CONCAT(c.CMDWB_ETAT, '|', ISNULL(CAST(c.CMDWB_ID_UTLST AS varchar(10)), '(null)'), '|', CASE WHEN c.CMDWB_DATE_TRAITEMENT IS NULL THEN 'sans date' ELSE 'date' END,
-                          '|', ISNULL(c.CMDWB_MOTIF, '(null)'), '|', (SELECT CONCAT(r.DMND_ETAT_DEMANDE, CAST(r.DMND_EN_COURS AS int)) FROM v2.DEMANDE AS r WHERE r.DMND_ID_DMND = 3700402),
-                          '|', d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', CAST(d.DMND_EN_COURS AS int), '|', d.DMND_ID_DSRCS, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_NOM)
-            FROM v2.COMMANDE_WEB AS c LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMDWB_ID_DMND WHERE c.CMDWB_ID_CMDWB = 3700402
+                          '|', ISNULL(c.CMDWB_MOTIF, '(null)'), '|', (SELECT CONCAT(r.Etat, CAST(r.EstEnCours AS int)) FROM rcs.DemandeLiee AS r WHERE r.Id = 3700402),
+                          '|', d.CodeFonction, '|', d.Etat, '|', CAST(d.EstEnCours AS int), '|', d.IdDossier, '|', d.NumeroIndicatif, '|', d.Nom)
+            FROM v2.COMMANDE_WEB AS c LEFT JOIN rcs.DemandeLiee AS d ON d.Id = c.CMDWB_ID_DMND WHERE c.CMDWB_ID_CMDWB = 3700402
             """);
         async Task RefusValider(string quoi, int id, string? dossier, string message)
         {
-            var (avant, journal, demandes) = (await Commande(id), await Journal(), await Valeur("SELECT COUNT(*) FROM v2.DEMANDE"));
+            var (avant, journal, demandes) = (await Commande(id), await Journal(), await Valeur("SELECT COUNT(*) FROM rcs.DemandeLiee"));
             var (s, r) = await Route(RoutesTraitementCommandesWeb.Valider, Validation(id, dossier));
             Exiger(s == HttpStatusCode.UnprocessableEntity && r is { Fait: false } && r.Message == message && await Commande(id) == avant
-                   && await Journal() == journal && await Valeur("SELECT COUNT(*) FROM v2.DEMANDE") == demandes,
+                   && await Journal() == journal && await Valeur("SELECT COUNT(*) FROM rcs.DemandeLiee") == demandes,
                 $"Valider, {quoi} : refuse (422) au message de NeoRIG, rien d'ecrit ({(int)s} « {r?.Message} »)");
         }
         await RefusValider("commande 3700402 sans dossier retenu", 3700402, null, EcritureCommandesWeb.CibleNonRetenue);

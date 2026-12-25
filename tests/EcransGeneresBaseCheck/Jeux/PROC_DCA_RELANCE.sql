@@ -10,10 +10,6 @@
 -- de depot EST une demande DCA ; PROC_DCA n'a pas de .attendu, le banc ne controle ses lignes qu'avant les jeux.
 -- fix-ok: 1100414 ajoute apres mesure sur la copie de dev (route PROC_DCA_RELANCE, 25/11/2026) : des diligences closes
 -- sans ligne RELANCE_RCS (table tronquee a 200 lignes) sortaient « aucune relance envoyee » ; l'etat relance fait foi.
-IF OBJECT_ID(N'v2.DEMANDE') IS NULL
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int NULL, DMND_ID_ACTRC int NULL,
-        DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
-        DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
 
 -- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant) et l'action de chaque diligence.
 SET IDENTITY_INSERT rcs.Personne ON;
@@ -96,11 +92,13 @@ WHERE x.Id BETWEEN 1100441 AND 1100454;
 -- recu apres la relance IDCA SANS instance de 412 : il n''entre PAS a l''ecran « Injonctions comptes annuels »
 -- (jumeau des depots de PROC_DCA_INJ.sql, dont l''injonction porte une instance) ; un depot qualifie (Q) ne change pas
 -- la relance de 412.
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION,
-    DMND_DATE_VALIDATION) VALUES
+INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeLe,
+    ValideeLe) VALUES
     (1100456, 1100406, ''2601100456'', ''O'', ''DCA'', DATEADD(DAY, -5, @aujourdhui), DATEADD(DAY, -5, @aujourdhui)),
     (1100457, 1100407, ''2601100457'', ''O'', ''DCA'', DATEADD(DAY, -90, @aujourdhui), DATEADD(DAY, -90, @aujourdhui)),
-    (1100458, 1100412, ''2601100458'', ''Q'', ''DCA'', DATEADD(DAY, -1, @aujourdhui), NULL);',
+    (1100458, 1100412, ''2601100458'', ''Q'', ''DCA'', DATEADD(DAY, -1, @aujourdhui), NULL),
+    -- celle que l''exercice 1100445 dit reclamee ; son traitement ne la montre dans aucun autre ecran.
+    (1100455, NULL, ''2601100455'', ''N'', ''BANC'', DATEADD(DAY, -40, @aujourdhui), NULL);',
     N'@aujourdhui datetime', @aujourdhui;
 
 -- ---------------------------------------------------------------- LA RELANCE DUE ET SON GESTE (plan « RIG v3 100 %
@@ -109,13 +107,6 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT
 -- geste (EcrivainRelancesComptesAnnuels, PROC_DCA_RELANCE.gestes) ecrit aussi l'etat EDI de la diligence, l'auteur et
 -- l'intervenant de la relance, la demande RSURV et son courrier. Types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de
 -- SQL-DEV\DEV, lu le 26/11/2026), ajoutes NULL ici parce que les tables ont deja des lignes d'autres jeux.
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_LES_NUMEROS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_LES_NUMEROS varchar(128) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_TEXTE_PARAMETRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_TEXTE_PARAMETRE varchar(max) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_DMND_MERE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_DMND_MERE int NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NULL;
 -- Les reglages de relance (NATURE_DILIGENCE_PARAM) et les parametres d'edition (PARAMETRE_EDITION, cle PRMED_CODE) : les
 -- colonnes lues, aux types de RIG_DEV.
 -- fix-ok: mesure le 26/11/2026 (banc reuni avec le lot 6 de main) -- ce jeu passe AVANT PROC_REGJUD.sql (ordre des noms) et creait
@@ -226,7 +217,7 @@ INSERT INTO rcs.Exercice (Id, DateCloture, IdDiligence, IdDemandeReclamation, Es
     (1800444, ''20241231'', 1800404, NULL, 0, 0, DATEADD(DAY, -200, @aujourdhui), ''22'', 1, 1, ''2''),
     (1800445, ''20241231'', 1800405, NULL, 0, 0, DATEADD(DAY, -200, @aujourdhui), ''22'', 1, 1, ''2'');
 SET IDENTITY_INSERT rcs.Exercice OFF;
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES
+INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeLe) VALUES
     (1800456, 1800401, ''2601800456'', ''W'', ''DCA'', DATEADD(DAY, -2, @aujourdhui));
 
 -- Les reglages de RIG_DEV pour les relances 2 et 3 des SDCA (NATURE_DILIGENCE_PARAM, ids 5, 7, 13, 9, 10, 14, lus le
@@ -320,7 +311,7 @@ INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, IdDiligence, IdDemandeRecl
     (1800553, ''20231231'', 1800511, NULL, NULL, 0, 0, DATEADD(DAY, -560, @aujourdhui), ''00'', 1, ''2''),
     (1800554, ''20241231'', 1800512, NULL, NULL, 0, 0, DATEADD(DAY, -200, @aujourdhui), ''00'', 1, ''2'');
 SET IDENTITY_INSERT rcs.Exercice OFF;
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES
+INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeLe) VALUES
     (1800559, 1800509, ''2601800559'', ''W'', ''DCA'', DATEADD(DAY, -2, @aujourdhui));
 SET IDENTITY_INSERT rcs.DiligenceExclue ON; INSERT INTO rcs.DiligenceExclue (Id, IdDossier, NatureDiligence, IdExercice, ExclueLe) VALUES
     (1800561, 1800511, ''SDCA'', 1800551, @aujourdhui); SET IDENTITY_INSERT rcs.DiligenceExclue OFF;

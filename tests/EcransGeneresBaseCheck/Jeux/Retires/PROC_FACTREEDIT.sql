@@ -19,7 +19,7 @@ EXEC sp_executesql N'
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES (2208201, ''L12FACT'', ''411L12FACT'', ''CLI REFACTURATION'', ''C'', 0, 0);
 SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe) VALUES
     (2208401, ''D12FACT001'', ''V'', ''IMM'', DATEADD(DAY, -10, @aujourdhui)), (2208402, ''D12FACT002'', ''V'', ''IMM'', DATEADD(DAY, -5, @aujourdhui)),
     (2208403, ''D12FACT003'', ''V'', ''IMM'', DATEADD(DAY, -3, @aujourdhui)), (2208404, ''D12FACT004'', ''V'', ''IMM'', DATEADD(DAY, -2, @aujourdhui)),
     (2208405, ''D12FACT005'', ''V'', ''IMM'', DATEADD(DAY, 1, @aujourdhui));

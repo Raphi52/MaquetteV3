@@ -192,7 +192,7 @@ internal sealed class LecteurRegenerationLigne : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDemande];
 
     private const string Requete = """
-        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande, f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, c.Nom,
+        SELECT TOP (@plafond) d.Id, d.NumeroDemande, f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, c.Nom,
                CASE WHEN EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP') THEN 1 ELSE 0 END AS Ligne,
                COUNT(*) OVER () AS Total
         FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE LEFT JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
@@ -216,11 +216,11 @@ internal sealed class LecteurRegenerationLigne : IRechercheEcran
     private static LigneLue Ligne(SqlDataReader r)
     {
         var avec = Convert.ToInt32(r["Ligne"], CultureInfo.InvariantCulture) == 1;
-        return new LigneLue($"Demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}",
+        return new LigneLue($"Demande {FormeLigne.Texte(r, "NumeroDemande")}",
             FormeLigne.Joindre($"facture {FormeLigne.Texte(r, "FACTU_NUMERO_FACTURE")}", $"du {FormeLigne.Date(FormeLigne.DateDe(r, "FACTU_DATE_CREATION"))}", FormeLigne.Texte(r, "Nom"),
                 avec ? "ligne d'édition présente" : "sans ligne d'édition"),
             "Factures", avec ? "Validee" : "AFaire", avec ? [0] : [])
-        { Id = FormeLigne.Texte(r, "DMND_ID_DMND") };
+        { Id = FormeLigne.Texte(r, "Id") };
     }
 }
 

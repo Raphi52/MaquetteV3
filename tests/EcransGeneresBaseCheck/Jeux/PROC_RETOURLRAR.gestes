@@ -132,6 +132,6 @@ valeur: Retour › Date de réception = 2001-03-23
 resultat: fait
 message: Pli 1A2110122 : date réception mise à jour (Reçu le 23/03/2001). Impossible de mettre à jour l'évènement procédure futur lié IAROIP de l'instance 1967RA00701. Les recommandés liés à cette instance n'ont pas tous été réceptionnés.
 controle: SELECT CAST(EVNPR_SURVENU AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 2110712 => 0
-controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' => 0
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'RETOURLRAR' => 0
 # La suite (le futur lie qui passe en survenu, les dates d'un AR d'opposition) : Jeux/Apres/PROC_RETOURLRAR.gestes -- le passage du
 # futur valide la demande RETOURLRAR de l'instance (lot 55 du plan-0b5d53ce), une demande de plus qui decalerait les numeros de PROC_XAFF.

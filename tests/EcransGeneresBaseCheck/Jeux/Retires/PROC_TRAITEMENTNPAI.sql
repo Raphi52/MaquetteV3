@@ -3,12 +3,6 @@
 -- v2.DEMANDE existe deja dans le banc, sans les deux colonnes lues ici : elles lui sont ajoutees, aux types de RIG_DEV
 -- (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026). Les lignes passent par sp_executesql : une colonne
 -- ajoutee dans ce meme lot d'instructions n'existe pas encore quand SQL Server le compile.
-IF OBJECT_ID(N'v2.DEMANDE') IS NULL
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int NULL, DMND_ID_ACTRC int NULL,
-        DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
-        DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
-IF COL_LENGTH('v2.DEMANDE', 'DMND_TEXTE_PARAMETRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_TEXTE_PARAMETRE varchar(max) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
 -- Le libelle du processus du courrier d'origine (MODELE_PROCESSUS de RIG_DEV : cle MDPRC_ID_MDPRC, libelles tels quels).
 IF OBJECT_ID(N'v2.MODELE_PROCESSUS') IS NULL
     CREATE TABLE v2.MODELE_PROCESSUS (MDPRC_ID_MDPRC int NOT NULL PRIMARY KEY, MDPRC_TYPE_MODELE varchar(3) NOT NULL,
@@ -43,8 +37,8 @@ SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- Les demandes : celles du processus NPAI (une par courrier revenu traite) et leurs jumelles ecartees.
 EXEC sp_executesql N'
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION,
-    DMND_DATE_VALIDATION, DMND_TEXTE_PARAMETRE, DMND_NOM) VALUES
+INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeLe,
+    ValideeLe, Parametre, Nom) VALUES
     -- traitee : LRAR au siege (une action qui imprime) ; formalite
     (200311, 200301, ''26000200311'', ''V'', ''NPAI'', DATEADD(HOUR, -231, @aujourdhui), DATEADD(HOUR, -231, @aujourdhui),
         ''typeNPAI=SiegeLR'', ''NPAI - LRAR - NPAI ALPHA SARL''),

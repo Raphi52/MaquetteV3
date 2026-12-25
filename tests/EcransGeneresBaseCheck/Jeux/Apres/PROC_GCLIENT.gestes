@@ -25,11 +25,11 @@ controle: SELECT CONCAT(Nom, '/', Prenom, '/', Groupe, '/', Statut, '/', Siren, 
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI06') => 1
 # Lot 54 : le premier solde est date du solde le plus recent de la table (Client.cs:586-596, CLIENT.cls:472-485), le 1er du mois si elle est vide.
 controle: SELECT CASE WHEN s.CLISO_DATE_SOLDE = ISNULL((SELECT MAX(x.CLISO_DATE_SOLDE) FROM v2.CLIENT_SOLDE AS x WHERE x.CLISO_ID_CLIEN <> s.CLISO_ID_CLIEN), DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)) THEN 'dernier solde' ELSE CONVERT(varchar(10), s.CLISO_DATE_SOLDE, 120) END FROM v2.CLIENT_SOLDE AS s WHERE s.CLISO_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI06') => dernier solde
-controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Création de client BCLI06' => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rcs.DemandeLiee WHERE CodeFonction = 'GCLIENT' AND Nom = 'Création de client BCLI06' => 1
 # Lot 54 : la demande GCLIENT finit QUALIFIEE comme dans RIG v2 -- Demande.CreateDemande la cree a Q (Demande.cs:499), le moteur la
 # cloture dans son etat (Processus.moteur.cs:470, :1217 ; Demande.Cloturer, Demande.cs:749-775 : plus en cours, ligne du rapport close a Q) ;
 # RIG_DEV : 9 demandes GCLIENT sur 9 a Q (requete R1 du lot 54 jouee par le chef, 12/12/2026). Rouge avant : la V3 l'ecrivait V et validee.
-controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CAST(d.DMND_EN_COURS AS int), '|', CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'sans validation' ELSE 'validee' END, '|', l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END) FROM v2.DEMANDE AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'GCLIENT' AND d.DMND_NOM = 'Création de client BCLI06' => Q|0|sans validation|Q|close
+controle: SELECT CONCAT(d.Etat, '|', CAST(d.EstEnCours AS int), '|', CASE WHEN d.ValideeLe IS NULL THEN 'sans validation' ELSE 'validee' END, '|', l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id WHERE d.CodeFonction = 'GCLIENT' AND d.Nom = 'Création de client BCLI06' => Q|0|sans validation|Q|close
 controle: SELECT CAST(AssujettiTva AS varchar(1)) FROM rec.Client WHERE Abrege = 'BCLI06' => 1
 ---
 # Jumeau accepte de la provision : un montant avec point (« 1500.50 ») est lu aussi, et sans mode de paiement la fiche prend CH (EcritureClients :
@@ -62,8 +62,8 @@ valeur: Nom = ALPHA SERVICES SARL
 resultat: fait
 contient: Client BCLI01 modifié
 controle: SELECT Nom FROM rec.Client WHERE Id = 2208101 => ALPHA SERVICES SARL
-controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Modification du client BCLI01' => 1
-controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CAST(d.DMND_EN_COURS AS int), '|', CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'sans validation' ELSE 'validee' END, '|', l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END) FROM v2.DEMANDE AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'GCLIENT' AND d.DMND_NOM = 'Modification du client BCLI01' => Q|0|sans validation|Q|close
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rcs.DemandeLiee WHERE CodeFonction = 'GCLIENT' AND Nom = 'Modification du client BCLI01' => 1
+controle: SELECT CONCAT(d.Etat, '|', CAST(d.EstEnCours AS int), '|', CASE WHEN d.ValideeLe IS NULL THEN 'sans validation' ELSE 'validee' END, '|', l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id WHERE d.CodeFonction = 'GCLIENT' AND d.Nom = 'Modification du client BCLI01' => Q|0|sans validation|Q|close
 ---
 # Jumeau accepte : BCLI05 transmis a Infogreffe, seul son NOM change (son abrege ne bouge pas).
 geste: Modifier
@@ -93,7 +93,7 @@ contient: Client 90P19501 créé
 controle: SELECT CAST(EstComptePc AS varchar(1)) FROM rec.Client WHERE Abrege = '90P19501' => 1
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = '90P19501') => 0
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = '1990P19501' AND PRCLL_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = '90P19501') => 1
-controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Création de client 90P19501' => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rcs.DemandeLiee WHERE CodeFonction = 'GCLIENT' AND Nom = 'Création de client 90P19501' => 1
 ---
 # La procedure 1990P19501 est reliee au compte 90P19501 : un autre client ne la prend pas (frmClient.frm:2996-2998). Son abrege est deja porte.
 geste: Ajouter
@@ -119,7 +119,7 @@ resultat: fait
 contient: Client 90P19502 modifié
 controle: SELECT CAST(EstComptePc AS varchar(1)) FROM rec.Client WHERE Id = 2208104 => 1
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = '1990P19502' AND PRCLL_ID_CLIEN = 2208104 => 1
-controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Modification du client 90P19502' => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rcs.DemandeLiee WHERE CodeFonction = 'GCLIENT' AND Nom = 'Modification du client 90P19502' => 1
 ---
 # Un compte PC relie a sa procedure ne repasse pas en compte standard (frmClient.frm:1620-1626 : « Vous ne pouvez changer un compte PC vers un
 # compte standard »). Le client 2208104 est celui du bloc precedent.
@@ -264,7 +264,7 @@ contient: Client BCLI15 créé
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientContact WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI15') => 3
 controle: SELECT CONCAT(Nom, '|', Fonction, '|', Telephone, '|', Email) FROM rec.ClientContact WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI15') AND Prenom = 'Jean' => Dupont|Gérant|0102030405|jean@exemple.test
 controle: SELECT CAST(LEN(Fonction) AS varchar(5)) FROM rec.ClientContact WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI15') AND Prenom = 'Léon' => 50
-controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Création de client BCLI15' => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rcs.DemandeLiee WHERE CodeFonction = 'GCLIENT' AND Nom = 'Création de client BCLI15' => 1
 ---
 # Modification des contacts de BCLI01 (lot 21, 07/12/2026) : le contact 930001 est corrigé (fonction, service), un contact neuf s'ajoute. Rien d'autre ne
 # change : la liste seule doit suffire à enregistrer (sans cela, « Aucune modification » refuserait). Le refus de l'identifiant 999999 est dans PROC_GCLIENT.gestes.

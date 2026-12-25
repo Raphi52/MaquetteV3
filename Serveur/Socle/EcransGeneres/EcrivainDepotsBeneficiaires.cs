@@ -176,7 +176,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         var numero = S(EtapeEntreprise, ChampEntreprise).Replace(" ", "", StringComparison.Ordinal);
         if (await DepotsRcsV2.TrouverAsync(geste, numero, ct) is not { } entite)
             return Rouge(EtapeEntreprise, ChampEntreprise, DepotsRcsV2.Introuvable(numero));
-        if (demat is not null && (demat.IdDossier is { } d && (!entite.EstDossier || entite.Id != d) || demat.IdNonInscrit is { } n && (entite.EstDossier || entite.Id != n)))
+        if (demat is not null && (demat.IdDossier is { } d && (!entite.EstDossier || entite.Id != d) || demat.IdNonInscrit is { } n && (entite.EstDossier || entite.IdDossier != n)))
             return Rouge(EtapeEntreprise, ChampEntreprise, $"La demande dématérialisée {S(EtapePieces, ChampDemat)} porte sur une autre entreprise : en dépôt dématérialisé, seule l'entreprise du flux se traite.");
         // 3. Le code evenement et l'acte.
         var code = S(EtapeActes, ChampCode);
@@ -288,7 +288,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         var numero = S(EtapeEntreprise, ChampEntreprise).Replace(" ", "", StringComparison.Ordinal);
         if (numero.Length == 0) return Rouge(EtapeEntreprise, ChampEntreprise, Obligatoire($"{EtapeEntreprise} › {ChampEntreprise}"));
         if (await DepotsRcsV2.TrouverAsync(geste, numero, ct) is not { } entite) return Rouge(EtapeEntreprise, ChampEntreprise, DepotsRcsV2.Introuvable(numero));
-        if (demat is not null && (demat.IdDossier is { } d && (!entite.EstDossier || entite.Id != d) || demat.IdNonInscrit is { } n && (entite.EstDossier || entite.Id != n)))
+        if (demat is not null && (demat.IdDossier is { } d && (!entite.EstDossier || entite.Id != d) || demat.IdNonInscrit is { } n && (entite.EstDossier || entite.IdDossier != n)))
             return Rouge(EtapeEntreprise, ChampEntreprise, $"La demande dématérialisée {S(EtapePieces, ChampDemat)} porte sur une autre entreprise : en dépôt dématérialisé, seule l'entreprise du flux se traite.");
         var jour = geste.Maintenant.Date;
         var arrivee = demat?.Arrivee ?? jour;

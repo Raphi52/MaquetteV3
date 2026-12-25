@@ -172,7 +172,7 @@ internal static partial class BancJudiciaire
         foreach (var a in uniques)
         {
             if (!flux.TryGetValue((int)a["i"]!, out var v3)) { ecarts.Add($"{a["i"]} (absente)"); continue; }
-            const string sql = "SELECT DMND_NOM, DMND_CODE_PROSS, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_ARRIVEE_SAISIE, DMND_ID_DSRCS, ARRV_MODE_ARRIVEE, LGEDT_CODE_MODELE_DOC, LGEDT_TRANSMISSION, LGEDT_ETAT_EDT, LGEDT_ETAT_TRS, LGEDT_SCEAU, LGEDT_IMP_BAC, LGEDT_DESTINATION_PHYSIQUE, LGEDT_EST_PDF, LGEDT_RECTO_VERSO, LGEDT_NOMBRE FROM {0}DEMANDE LEFT JOIN {0}ARRIVEE ON ARRV_ID_ARRV = DMND_ID_ARRV LEFT JOIN {0}LIGNE_EDITION ON LGEDT_ID_DMND = DMND_ID_DMND AND LGEDT_CODE_MODELE_DOC = 'KBISXML_1_PDF' WHERE DMND_NUM_DEMANDE = @n";
+            const string sql = "SELECT Nom, CodeFonction, Etat, EstEnCours, EstArriveeSaisie, IdDossier, ARRV_MODE_ARRIVEE, LGEDT_CODE_MODELE_DOC, LGEDT_TRANSMISSION, LGEDT_ETAT_EDT, LGEDT_ETAT_TRS, LGEDT_SCEAU, LGEDT_IMP_BAC, LGEDT_DESTINATION_PHYSIQUE, LGEDT_EST_PDF, LGEDT_RECTO_VERSO, LGEDT_NOMBRE FROM {0}DEMANDE LEFT JOIN {0}ARRIVEE ON ARRV_ID_ARRV = IdArrivee LEFT JOIN {0}LIGNE_EDITION ON LGEDT_ID_DMND = Id AND LGEDT_CODE_MODELE_DOC = 'KBISXML_1_PDF' WHERE NumeroDemande = @n";
             static string Numero(object? r) => r is string s && s.Contains('(') ? s[(s.LastIndexOf('(') + 1)..^1] : "";
             var (dv2, dv3) = ((await Lire(b.Rig, sql.Replace("{0}", "dbo."), ("@n", Numero(a["r"])))).FirstOrDefault(), (await Lire(b.Greffe, sql.Replace("{0}", "v2."), ("@n", Numero(v3["r"])))).FirstOrDefault());
             var differents = SansDemande(a["r"]) == SansDemande(v3["r"]) ? new List<string>() : ["référence"];

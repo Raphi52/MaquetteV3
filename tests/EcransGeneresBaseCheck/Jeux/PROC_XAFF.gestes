@@ -119,7 +119,7 @@ controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200005 AND IN
 # courant, date de validation, arrivee et ligne du rapport general) : une par correction faite, trois sur 1200005.
 # Le nom reste le nom courant, a la difference de MJUD (SauvegardeInstanceV2.NomDemande) : 1200005 n'a pas de partie, le nom des
 # parties serait « <Aucune partie saisie - Nom inconnu> » (lu ici quand XAFF prend le nom des parties, 04/12/2026).
-controle: SELECT CONCAT(COUNT(*), '|', MIN(d.DMND_NUM_INDICATIF), '|', MIN(d.DMND_NOM), '|', SUM(IIF(d.DMND_DATE_VALIDATION IS NULL, 0, 1)), '|', SUM(IIF(d.DMND_ID_ARRV IS NULL, 0, 1))) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'XAFF' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_ID_DMND IN (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1200005') => 3|2026J12005|ETA BANC|3|3
+controle: SELECT CONCAT(COUNT(*), '|', MIN(d.NumeroIndicatif), '|', MIN(d.Nom), '|', SUM(IIF(d.ValideeLe IS NULL, 0, 1)), '|', SUM(IIF(d.IdArrivee IS NULL, 0, 1))) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'XAFF' AND d.Etat = 'V' AND d.Id IN (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1200005') => 3|2026J12005|ETA BANC|3|3
 ---
 # 6. Le nom courant vide (lot 16 du plan-0b5d53ce) : Instance.Sauve le refait des parties (MAJNomInstance, Instance.cs:849-861 ;
 #    GetNomCourantInstance et _GetNomInstance, :864-878 et :931-962 : le 1er demandeur # le 1er defendeur, « <Inconnu> » sans
@@ -130,7 +130,7 @@ valeur: Corriger l'instance › Nom courant =
 resultat: fait
 message: Instance 2026I12007 corrigée dans la base du greffe : « Nom courant » ; nom courant refait des parties : « <Inconnu> # KAPPA BANC SAS » ; demande D{QUANTIEME}00259 validée.
 controle: SELECT INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200007 => <Inconnu> # KAPPA BANC SAS
-controle: SELECT CONCAT(d.DMND_NOM, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_LES_NUMEROS, '|', (SELECT STRING_AGG(CONCAT(x.DSSDM_CODE_SEQUENCEUR, ':', x.DSSDM_VALEUR_SEQUENCEUR), ',') FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'XAFF' AND d.DMND_ID_DMND IN (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1200007') => <Inconnu> # KAPPA BANC SAS|2026I12007|2026I12007|2J:1200007
+controle: SELECT CONCAT(d.Nom, '|', d.NumeroIndicatif, '|', d.Numeros, '|', (SELECT STRING_AGG(CONCAT(x.Nature, ':', x.Valeur), ',') FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'XAFF' AND d.Id IN (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1200007') => <Inconnu> # KAPPA BANC SAS|2026I12007|2026I12007|Instance:1200007
 ---
 # 7. Lot 42 du plan-0b5d53ce (09/12/2026) : XAFF n'ajoute pas de partie -- le message de RIG v2 (OPE_PARTIE.CanDuplicate, OPE_PARTIE.cs:
 #    460-466) au champ du n°, rien n'est ecrit. Jumeau : Apres/PROC_XAFF.gestes, bloc 1 (une partie existante modifiee).

@@ -21,5 +21,5 @@ INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprim
 SET IDENTITY_INSERT rcs.Action ON;
 INSERT INTO rcs.Action (Id, IdDossier, NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES (9120190, 9120190, ''26r091290'', ''20261130'', ''RADAC'', ''1'');
 SET IDENTITY_INSERT rcs.Action OFF;
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_EN_COURS, DMND_ID_DSRCS, DMND_ID_ACTRC, DMND_NUM_LIAISON) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, EstEnCours, IdDossier, IdAction, NumeroLiaison) VALUES
     (9120190, ''D2691201190'', ''AGENTRECLAME Leo'', ''Q'', ''RADAC'', ''20261130'', 0, 9120190, 9120190, ''J00269120190'');';

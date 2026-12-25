@@ -154,9 +154,6 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
 
         // Même structure que la table de Program.cs pour les verrous et les tâches de l'accueil.
         await ExecuterAsync(cn, """
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int, DMND_ID_UTLST int,
-                DMND_NUM_DEMANDE varchar(11), DMND_NOM varchar(255), DMND_NUM_INDICATIF varchar(14), DMND_ETAT_DEMANDE varchar(1),
-                DMND_EN_COURS bit, DMND_CODE_PROSS varchar(40), DMND_DATE_CREATION datetime, DMND_DATE_MODIFICATION datetime);
             """);
 
         // ---- La route, au nom d'un agent admis.
@@ -246,10 +243,10 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         await ExecuterAsync(cn, """
             INSERT INTO soc.CompteFonction (IdCompte,Fonction,Origine)
             SELECT Id,'XBCORRI','ancien' FROM soc.Compte WHERE IdV2=2;
-            INSERT INTO v2.DEMANDE (DMND_ID_DMND,DMND_ID_DSRCS,DMND_EN_COURS,DMND_ETAT_DEMANDE) VALUES (10,1,0,'W');
+            INSERT INTO jeu.Demande (Id,IdDossier,EstEnCours,Etat) VALUES (10,1,0,'W');
             """);
         await Refus(agent, proposition, 409, "verrou KBIS");
-        await ExecuterAsync(cn, "UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE='V' WHERE DMND_ID_DMND=10");
+        await ExecuterAsync(cn, "UPDATE jeu.Demande SET Etat='V' WHERE Id=10");
         await Refus(agent, proposition with { Corrections = [] }, 422, "envoi vide");
         await Refus(agent, proposition with { Corrections = [changement, changement] }, 422, "doublon");
         await Refus(agent, proposition with { Corrections = [changement with { Cle = "DIRIGEANT[109].DATE_ENTREE" }] }, 422, "ligne d’un autre dossier");
@@ -294,9 +291,9 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         await ExecuterAsync(cn, "DELETE FROM soc.CompteFonction WHERE IdCompte=(SELECT Id FROM soc.Compte WHERE IdV2=3)");
         await Refus(agent, proposition, 409, "deuxième dépôt concurrent");
         await Refus(chef, accord with { Corrections = [changement] }, 422, "substitution des valeurs à la décision");
-        await ExecuterAsync(cn, "UPDATE v2.DEMANDE SET DMND_EN_COURS=1 WHERE DMND_ID_DMND=10");
+        await ExecuterAsync(cn, "UPDATE jeu.Demande SET EstEnCours=1 WHERE Id=10");
         await Refus(chef, accord, 409, "verrou KBIS apparu après dépôt");
-        await ExecuterAsync(cn, "UPDATE v2.DEMANDE SET DMND_EN_COURS=0 WHERE DMND_ID_DMND=10");
+        await ExecuterAsync(cn, "UPDATE jeu.Demande SET EstEnCours=0 WHERE Id=10");
         await ExecuterAsync(cn, "UPDATE soc.CompteFonction SET Fonction='XACORRI' WHERE Fonction='XBCORRI'");
         await Refus(chef, accord, 403, "habilitation retirée pour ce type de dossier");
         exiger(!await DansLaFile(chef) && Intact(await Relire()), "droit retiré : tâche masquée et dossier intact");

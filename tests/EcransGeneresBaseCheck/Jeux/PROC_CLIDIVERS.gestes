@@ -85,7 +85,7 @@ controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2545204 => 0
 controle: SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = 2545204 => 0
 controle: SELECT FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '20-CD45-001' => 2545201
 controle: SELECT VENTI_ID_CLIEN FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 2545101 => 2545201
-controle: SELECT DMND_ID_CLIENT_EXPEDITION FROM v2.DEMANDE WHERE DMND_ID_DMND = 2545401 => 2545201
+controle: SELECT IdClientExpedition FROM rcs.DemandeLiee WHERE Id = 2545401 => 2545201
 ---
 # 9. La fusion de DI45G, la case « Fusionner malgré des noms très différents » cochée (la réponse « Oui » de RIG v2, :1636-1640).
 geste: Modifier

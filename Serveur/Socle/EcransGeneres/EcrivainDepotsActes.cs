@@ -213,7 +213,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         public bool Inpi => Emetteur == EmetteurInpi;
         public bool EnReclamation => Etat == "N";
         public bool Concerne(DepotsRcsV2.EntiteRcs e)
-            => !(IdDossier is { } d && (!e.EstDossier || e.Id != d)) && !(IdNonInscrit is { } n && (e.EstDossier || e.Id != n));
+            => !(IdDossier is { } d && (!e.EstDossier || e.Id != d)) && !(IdNonInscrit is { } n && (e.EstDossier || e.IdDossier != n));
     }
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)

@@ -101,7 +101,7 @@ internal static partial class BancLrar
         {
             await CompleterAsync(cn, "DEMANDE_EDITION", "DMNED_ID_DMNED", $"DMNED_ID_DMND IN ({demandes}) AND {pieces}");
             await CompleterAsync(cn, "VIDIGED_INDEX", "VGIDX_ID_VGIDX", $"VGIDX_ID_VGIDX IN ({annexes})");
-            await CompleterAsync(cn, "DEMANDE", "DMND_ID_DMND", $"DMND_NUM_DEMANDE IN ({facturees})");
+            await CompleterAsync(cn, "DEMANDE", "Id", $"NumeroDemande IN ({facturees})");
             await CompleterAsync(cn, "FACTURE", "FACTU_NUMERO_FACTURE", $"FACTU_NUM_DEMANDE IN ({facturees})");
             await CompleterAsync(cn, "ARTICLE_UTILISE", "ARTUT_ID_ARTUT", $"ARTUT_NUMERO_FACTURE IN ({factures})");
             await CompleterAsync(cn, "CLIENT", "CLIEN_ID_CLIEN", $"CLIEN_ID_CLIEN IN ({clients})");

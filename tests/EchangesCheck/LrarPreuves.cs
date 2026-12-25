@@ -89,7 +89,6 @@ internal static partial class BancLrar
         // Le classement de l'accusé dans l'affaire de son édition (LrarClassement.cs) : 1004, 1010 et 1011 viennent de l'instance 50.
         await Sql(v3.BaseG1, """
             ALTER TABLE v2.INSTANCE ADD INSTN_NUM_ROLE varchar(20), INSTN_NUMERO_SOURCE varchar(40);
-            ALTER TABLE v2.DEMANDE ADD DMND_NUM_DEMANDE varchar(20);
             ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DESIGNATION_DESTINATAIRE varchar(255);
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50), GDRG_EXTENSION varchar(10), GDRG_FICHIER varbinary(max), GDRG_FICHIER_PDF varbinary(max),
                 GDRG_NOM_FICHIER varchar(100), GDRG_REFERENCE varchar(100), GDRG_LOGIN_NT_ARCHIVAGE varchar(35), GDRG_DATE_ARCHIVAGE datetime, GDRG_DATE_FICHIER_PDF datetime, GDRG_GUID_VIDIGED uniqueidentifier);

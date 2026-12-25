@@ -227,12 +227,4 @@ internal static class CourriersRevenus
 
     /// <summary>Les parametres ecrits comme RIG v2 les ecrit (« IDDemandeSDCA=4807861;IDUtilisateur=173;SiegeLR=4838663 », RIG_DEV).</summary>
     private static string Ecrire(IEnumerable<(string Cle, string Valeur)> parametres) => string.Join(";", parametres.Select(p => $"{p.Cle}={p.Valeur}"));
-
-    private static async Task<bool> ColonneAsync(SqlConnection cn, SqlTransaction? tx, string table, string colonne)
-    {
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(@t) AND name = @c", cn, tx);
-        cmd.Parameters.AddWithValue("@t", table);
-        cmd.Parameters.AddWithValue("@c", colonne);
-        return Convert.ToInt32(await cmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture) == 1;
-    }
 }

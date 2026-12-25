@@ -71,7 +71,7 @@ internal static partial class Programme
         // La copie de dev est partielle (copie bornee, donnees-dev.json « maxLignes ») : une edition (ou sa demande) qu'elle n'a pas y est recopiee de
         // RIG_DEV, telle quelle, comme Outils\Repetition\CompleterCopie.cs le ferait.
         if (!await ImporterAsync(cn, v2, "DEMANDE_EDITION", "DMNED_ID_DMNED", edition, prefixe)) return;
-        if (ligneV2["DMNED_ID_DMND"] is int demande && !await ImporterAsync(cn, v2, "DEMANDE", "DMND_ID_DMND", demande, prefixe)) return;
+        if (ligneV2["DMNED_ID_DMND"] is int demande && !await ImporterAsync(cn, v2, "DEMANDE", "Id", demande, prefixe)) return;
         // La copie : l'edition remise « a generer », comme le service d'edition de RIG v2 l'a prise.
         await Ecrire(cn, "UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL, DMNED_PHASE_TRAITEMENT = 'C' WHERE DMNED_ID_DMNED = @e", edition);
         var avant = await LigneAsync(cn, "v2.DEMANDE_EDITION", "DMNED_ID_DMNED", edition);

@@ -81,7 +81,7 @@ internal static partial class BancLrar
         CREATE TABLE {0}.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY);
         CREATE TABLE {0}.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40), GPIMP_NOM_LOT varchar(50), GPIMP_PHASE_TRAITEMENT char(1),
             GPIMP_DATE_DEBUT datetime, GPIMP_DATE_FIN datetime);
-        CREATE TABLE {0}.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_ACTRC int NULL, DMND_ID_DSRCS int NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL);
+        CREATE TABLE {0}.DEMANDE (Id int NOT NULL PRIMARY KEY, IdAction int NULL, IdDossier int NULL, Parametre varchar(max) NULL);
         """;
 
     private sealed record Monde(string Nom, string Commun, string Edi, string BaseG1, string BaseG2, string Schema)

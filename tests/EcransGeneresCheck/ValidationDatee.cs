@@ -18,7 +18,7 @@ internal static partial class ValidationDatee
         ["InpiFormalites.cs"] = "flux recu, qualifie (Q)",
     };
 
-    [GeneratedRegex("UPDATE\\s+(v2\\.DEMANDE|d)\\s+SET\\b(?<corps>(?:(?!\\bWHERE\\b)[^\"])*?DMND_ETAT_DEMANDE\\s*=\\s*(?<etat>'V'|@etat|CASE)[^\"]*)\"", RegexOptions.Singleline)]
+    [GeneratedRegex("UPDATE\\s+(v2\\.DEMANDE|d)\\s+SET\\b(?<corps>(?:(?!\\bWHERE\\b)[^\"])*?Etat\\s*=\\s*(?<etat>'V'|@etat|CASE)[^\"]*)\"", RegexOptions.Singleline)]
     private static partial Regex Changement();
 
     [GeneratedRegex("geste\\.InsererAsync\\(\\s*\"v2\\.DEMANDE\"|INSERT\\s+(INTO\\s+)?v2\\.DEMANDE\\b(?!_)", RegexOptions.Singleline)]
@@ -32,7 +32,7 @@ internal static partial class ValidationDatee
         foreach (Match m in Changement().Matches(texte))
         {
             var corps = m.Groups["corps"].Value;
-            if (corps.Contains("DMND_DATE_VALIDATION", StringComparison.Ordinal)) continue;
+            if (corps.Contains("ValideeLe", StringComparison.Ordinal)) continue;
             if (m.Groups["etat"].Value != "'V'" && JamaisValidees.ContainsKey(nom)) continue;
             // « CASE » qui ne rend jamais V (l'abandon d'une demande qualifiee).
             if (m.Groups["etat"].Value == "CASE" && !corps.Contains("@etat", StringComparison.Ordinal) && !corps.Contains("'V'", StringComparison.Ordinal)) continue;
@@ -52,10 +52,10 @@ internal static partial class ValidationDatee
         exiger(fichiers.Count > 100 && fautes.Count == 0,
             $"aucune demande validee sans sa date dans Serveur/Socle ({fichiers.Count} fichiers lus){(fautes.Count > 0 ? " : " + string.Join(" ; ", fautes) : "")}");
         // Le banc voit bien les trois fautes qu'il cherche, et laisse passer l'ecriture datee.
-        exiger(Fautives("X.cs", "\"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id\"").Count == 1
-               && Fautives("X.cs", "\"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @etat WHERE DMND_ID_DMND = @id\"").Count == 1
-               && Fautives("X.cs", "geste.InsererAsync(\"v2.DEMANDE\", \"DMND_ID_DMND\"").Count == 1
-               && Fautives("X.cs", "\"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @id\"").Count == 0,
+        exiger(Fautives("X.cs", "\"UPDATE jeu.Demande SET Etat = 'V' WHERE Id = @id\"").Count == 1
+               && Fautives("X.cs", "\"UPDATE jeu.Demande SET Etat = @etat WHERE Id = @id\"").Count == 1
+               && Fautives("X.cs", "geste.InsererAsync(\"v2.DEMANDE\", \"Id\"").Count == 1
+               && Fautives("X.cs", "\"UPDATE jeu.Demande SET Etat = 'V', ValideeLe = @m WHERE Id = @id\"").Count == 0,
             "contre-epreuve : une validation sans date et une creation directe sont vues, une validation datee passe");
     }
 }

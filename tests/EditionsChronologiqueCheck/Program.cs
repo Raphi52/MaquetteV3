@@ -199,10 +199,6 @@ internal static class Banc
             SET IDENTITY_INSERT rcs.RegistreAuthentique OFF;
 
             -- Les demandes que la purge lit (types de RIG_DEV, comme le banc du lot 17) et les lettres a facturer (toutes leurs colonnes).
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(3980501, 1) NOT NULL PRIMARY KEY, DMND_ID_AFFRE int NULL, DMND_ID_DMND_INHIBITRICE int NULL,
-                DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_NOM varchar(255) NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL DEFAULT (0),
-                DMND_CODE_PROSS varchar(40) NULL, DMND_INHIBEE bit NOT NULL DEFAULT (0), DMND_TEXTE_INHIBITEUR varchar(255) NULL,
-                DMND_DATE_CREATION datetime NULL DEFAULT (getdate()), DMND_DATE_MODIFICATION datetime NULL);
             CREATE TABLE v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_ID_RRAFA int IDENTITY(3980601, 1) NOT NULL PRIMARY KEY, RRAFA_DATE_CREATION datetime NOT NULL,
                 RRAFA_ID_DSRCS int NULL, RRAFA_ID_DMND int NOT NULL, RRAFA_ID_EXRCC int NULL, RRAFA_CODE_PROSS varchar(40) NULL, RRAFA_CODE_ETAT varchar(1) NULL,
                 RRAFA_NUMERO_FACTURE varchar(25) NULL, RRAFA_ID_NINSC int NULL, RRAFA_MODE_ENVOI varchar(4) NOT NULL);
@@ -523,16 +519,16 @@ internal static class Banc
 
         // ============================================== SED-017 : les lettres a facturer, gardees jusqu'a leur facture
         await Executer(b.Greffe.Connexion, $"""
-            INSERT INTO v2.DEMANDE (DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS) VALUES
+            INSERT INTO jeu.Demande (NumeroDemande, Nom, Etat, CodeFonction) VALUES
                 ('D2635000001', 'DCA refusé, lettre à facturer', 'X', 'DCA'), ('D2635000002', 'DCA refusé, lettre facturée', 'X', 'DCA'),
                 ('D2635000003', 'DAS réclamé, facture au numéro vide', 'X', 'DAS'), ('D2635000004', 'abandonnée sans rien', 'X', 'DCA'),
                 ('D2635000005', 'DCA en cours', 'A', 'DCA');
             INSERT INTO v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_DATE_CREATION, RRAFA_ID_DSRCS, RRAFA_ID_DMND, RRAFA_CODE_PROSS, RRAFA_CODE_ETAT, RRAFA_NUMERO_FACTURE, RRAFA_MODE_ENVOI)
-            SELECT v.Le, {DossierB}, d.DMND_ID_DMND, v.Pross, v.Etat, v.Facture, v.Mode
+            SELECT v.Le, {DossierB}, d.Id, v.Pross, v.Etat, v.Facture, v.Mode
             FROM (VALUES ('D2635000001', '20261201 10:00', 'DCA', 'O', NULL, 'LS'), ('D2635000002', '20261202 10:00', 'DCA', 'O', 'V3-26-000021', 'LRAR'),
                          ('D2635000003', '20261203 10:00', 'DAS', 'N', '', 'D'), ('D2635000005', '20261204 10:00', 'DCA', 'N', NULL, 'LS'))
                  v (Num, Le, Pross, Etat, Facture, Mode)
-            JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = v.Num;
+            JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = v.Num;
             """);
         var lettres = await Lire<LettreAFacturer[]>(agent, RoutesLettresAFacturer.Pour(RoutesLettresAFacturer.Liste, Greffe));
         var toutes = await Lire<LettreAFacturer[]>(agent, RoutesLettresAFacturer.Pour(RoutesLettresAFacturer.Liste, Greffe) + "?toutes=true&dossier=2026B09801");
@@ -558,16 +554,16 @@ internal static class Banc
         const string Garde = "lettre de réclamation ou de refus à facturer";
 
         var (codeSimu, simu, brutSimu) = await Purger(simuler: true);
-        var etatsSimu = await Valeur(b.Greffe.Connexion, "SELECT STRING_AGG(DMND_ETAT_DEMANDE, '') WITHIN GROUP (ORDER BY DMND_NUM_DEMANDE) FROM v2.DEMANDE");
+        var etatsSimu = await Valeur(b.Greffe.Connexion, "SELECT STRING_AGG(Etat, '') WITHIN GROUP (ORDER BY NumeroDemande) FROM rcs.DemandeLiee");
         Exiger(codeSimu == HttpStatusCode.OK && simu is { Simulee: true }
                && Decisions(simu) == $"D2635000001:gardee:{Garde}, D2635000002:purgee, D2635000003:gardee:{Garde}, D2635000004:purgee" && etatsSimu == "XXXXA",
             $"SED-017 CA01 : « Simuler » montre la garde -- les demandes abandonnees qui portent une lettre encore a facturer sont gardees, avec " +
             $"leur motif -- sans rien ecrire ({Decisions(simu)} ; etats {etatsSimu} ; {(int)codeSimu} {(simu is null ? brutSimu : "")})");
         var (codePurge, purge, brutPurge) = await Purger(simuler: false);
         var apresPurge = await Valeur(b.Greffe.Connexion, """
-            SELECT CONCAT((SELECT STRING_AGG(CONCAT(DMND_NUM_DEMANDE, '=', DMND_ETAT_DEMANDE), ',') WITHIN GROUP (ORDER BY DMND_NUM_DEMANDE) FROM v2.DEMANDE), '|',
-                          (SELECT STRING_AGG(CONCAT(d.DMND_NUM_DEMANDE, ':', ISNULL(x.RRAFA_NUMERO_FACTURE, 'a facturer')), ',') WITHIN GROUP (ORDER BY d.DMND_NUM_DEMANDE)
-                           FROM v2.RECLAMATION_REFUS_A_FACTURER AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.RRAFA_ID_DMND))
+            SELECT CONCAT((SELECT STRING_AGG(CONCAT(NumeroDemande, '=', Etat), ',') WITHIN GROUP (ORDER BY NumeroDemande) FROM rcs.DemandeLiee), '|',
+                          (SELECT STRING_AGG(CONCAT(d.NumeroDemande, ':', ISNULL(x.RRAFA_NUMERO_FACTURE, 'a facturer')), ',') WITHIN GROUP (ORDER BY d.NumeroDemande)
+                           FROM v2.RECLAMATION_REFUS_A_FACTURER AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.RRAFA_ID_DMND))
             """);
         Exiger(codePurge == HttpStatusCode.OK && purge is { Fait: true, Purgees: 2, Gardees: 2 }
                && apresPurge == "D2635000001=T,D2635000003=T,D2635000005=A|D2635000001:a facturer,D2635000003:,D2635000005:a facturer",
@@ -581,14 +577,14 @@ internal static class Banc
 
         // La facture arrive (le depot suivant numerote la lettre : FacturationV2) ; la demande, de nouveau abandonnee, part a la purge suivante.
         await Executer(b.Greffe.Connexion, """
-            UPDATE x SET RRAFA_NUMERO_FACTURE = 'V3-26-000030' FROM v2.RECLAMATION_REFUS_A_FACTURER AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.RRAFA_ID_DMND
-            WHERE d.DMND_NUM_DEMANDE = 'D2635000001';
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'X' WHERE DMND_NUM_DEMANDE = 'D2635000001';
+            UPDATE x SET RRAFA_NUMERO_FACTURE = 'V3-26-000030' FROM v2.RECLAMATION_REFUS_A_FACTURER AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.RRAFA_ID_DMND
+            WHERE d.NumeroDemande = 'D2635000001';
+            UPDATE jeu.Demande SET Etat = 'X' WHERE NumeroDemande = 'D2635000001';
             """);
         var avantFacture = await Lire<LettreAFacturer[]>(agent, RoutesLettresAFacturer.Pour(RoutesLettresAFacturer.Liste, Greffe));
         var (_, purge2, brut2) = await Purger(simuler: false);
         var apresFacture = await Valeur(b.Greffe.Connexion,
-            "SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2635000001'), '|', (SELECT COUNT(*) FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_NUMERO_FACTURE = 'V3-26-000030'))");
+            "SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2635000001'), '|', (SELECT COUNT(*) FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_NUMERO_FACTURE = 'V3-26-000030'))");
         Exiger(avantFacture is { Length: 2 } && avantFacture.All(l => l.Demande != "D2635000001") && Decisions(purge2) == "D2635000001:purgee" && apresFacture == "0|0",
             $"SED-017 CA02 : jusqu'a leur facture seulement -- facturee (V3-26-000030), la lettre sort de la liste des lettres a facturer et sa " +
             $"demande abandonnee part a la purge suivante, avec elle ({Decisions(purge2)} ; {apresFacture} ; {(purge2 is null ? brut2 : "")})");

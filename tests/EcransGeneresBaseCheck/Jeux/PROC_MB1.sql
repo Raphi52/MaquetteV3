@@ -214,8 +214,8 @@ INSERT INTO rcs.Action (Id, IdDossier, NumeroArrivee, DateArrivee, CodeProcessus
 SET IDENTITY_INSERT rcs.Action OFF;
 
 -- Les demandes MB1, creees il y a 1 a 12 jours : l''ordre de l''ecran est connu.
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_DATE_VALIDATION,
-    DMND_NUM_LIAISON, DMND_ID_DSRCS, DMND_NUM_INDICATIF, DMND_EN_COURS, DMND_ID_ACTRC) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, ValideeLe,
+    NumeroLiaison, IdDossier, NumeroIndicatif, EstEnCours, IdAction) VALUES
     (3201001, ''D2632001001'', ''MB1 ALPHA DISTRIBUTION J00263200001'', ''Q'', ''MB1'', DATEADD(day, -3, @aujourdhui), NULL, ''J00263200001'', 3201001, NULL, 0, 3201001),
     (3201002, ''D2632001002'', ''MB1 ALPHA DISTRIBUTION J00263200002'', ''Q'', ''MB1'', DATEADD(day, -4, @aujourdhui), NULL, ''J00263200002'', 3201001, NULL, 0, 3201002),
     (3201003, ''D2632001003'', NULL, ''A'', ''MB1'', DATEADD(day, -5, @aujourdhui), NULL, NULL, 3201001, NULL, 0, NULL),
@@ -273,7 +273,7 @@ INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, Fonction, IdAdress
 INSERT INTO jeu.DirigeantPhysique (Id, Civilite, Patronyme, Prenoms, NomUsage) VALUES
     (3200941, ''MR'', ''ROUX'', ''Pierre'', ''ROUX''), (3200942, ''MR'', ''ROUX'', ''Pierre'', ''ROUX''), (3200943, ''MME'', ''ROUX'', ''Anne'', ''ROUX'');
 INSERT INTO jeu.DirigeantMoral (Id, Denomination, FormeJuridique) VALUES (3200944, ''HOLDING IOTA'', ''SAS'');');
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_DSRCS, DMND_EN_COURS)
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, IdDossier, EstEnCours)
 VALUES (3200914, 'D2632000914', NULL, 'A', 'MD1', DATEADD(day, -1, @aujourdhui), 3200941, 0);
 
 -- LOT 1 du plan-30d57fd7 (23/12/2026) : l'objet social, l'exercice, l'associe unique, l'etablissement modifie et la seconde action des beneficiaires. La demande D2632000915 (guichet) du
@@ -293,5 +293,5 @@ SELECT v.c, ''O'', 0, 1, ''1'', ''1'', ''1'' FROM (VALUES (''MACTM''), (''EXER''
 UPDATE rcs.TypeMention SET TexteParDefaut = CASE Code WHEN ''MACTM'' THEN N''Ancienne : [ACT_PRI_ANC] ; nouvelle : [ACT_PRI] au [DATE_EFFET]'' WHEN ''EXER'' THEN N''Ancienne date : [DATE_EXER_ANC] ; nouvelle date : [DATE_EXER]''
     WHEN ''RLUNI'' THEN N''Société devenue unipersonnelle à compter du [DATE_EFFET]'' WHEN ''NOCOM'' THEN N''Ancien nom : [NOM_COMM_ANC] ; nouveau nom : [NOM_COMM]'' ELSE N''Ancienne forme : [FORM_JURI_ANC] ; nouvelle : [FORM_JURI]'' END
 WHERE Code IN (''MACTM'', ''EXER'', ''RLUNI'', ''NOCOM'', ''FORM'')';
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_DSRCS, DMND_EN_COURS)
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, IdDossier, EstEnCours)
 VALUES (3200915, 'D2632000915', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0);

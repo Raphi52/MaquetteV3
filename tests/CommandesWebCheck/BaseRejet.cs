@@ -109,9 +109,6 @@ internal static class BancRejet
 
         // Les tables V2 que le rejet lit et ecrit, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de la copie de dev, 03/12/2026).
         await Sql("""
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_NOM varchar(255) NULL,
-                DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_ID_UTLST int NULL, DMND_NUM_INDICATIF varchar(14) NULL,
-                DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL, DMND_CODE_PROSS varchar(40) NULL);
             CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_HEURE_FIN datetime NULL,
                 LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NULL);
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NOT NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
@@ -119,7 +116,7 @@ internal static class BancRejet
                 CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
                 CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,
                 CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
-            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS) VALUES
+            INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, EstEnCours, CodeFonction) VALUES
                 (3170101, 'DMD3170101', 'EDI reception 1', 'Q', 0, 'CMD_WEB'),
                 (3170102, 'DMD3170102', 'EDI reception 2', 'Q', 1, 'CMD_WEB'),
                 (3170106, 'DMD3170106', 'Autre', 'Q', 1, 'REQUI'),
@@ -185,9 +182,9 @@ internal static class BancRejet
             FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {id}
             """);
         Task<string> Demande(int id) => Valeur($"""
-            SELECT CONCAT(DMND_ETAT_DEMANDE, '|', CAST(DMND_EN_COURS AS int), '|', ISNULL(DMND_NOM, '(null)'), '|', ISNULL(DMND_NOM_UTILISATEUR, '(null)'),
-                          '|', ISNULL(CAST(DMND_ID_UTLST AS varchar(10)), '(null)'))
-            FROM v2.DEMANDE WHERE DMND_ID_DMND = {id}
+            SELECT CONCAT(Etat, '|', CAST(EstEnCours AS int), '|', ISNULL(Nom, '(null)'), '|', ISNULL(NomAgent, '(null)'),
+                          '|', ISNULL(CAST(IdCompte AS varchar(10)), '(null)'))
+            FROM rcs.DemandeLiee WHERE Id = {id}
             """);
         Task<string> Journal() => Valeur("SELECT COUNT(*) FROM soc.Journal");
         string[] Eml() => Directory.GetFiles(depot, "*.eml");

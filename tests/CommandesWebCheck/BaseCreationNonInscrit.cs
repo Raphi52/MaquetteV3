@@ -100,10 +100,6 @@ internal static class BancCreationNonInscrit
         // ETABLISSEMENT.sql, DATE_TRAVAIL.sql), SANS leurs DEFAULT -- comme la base V3 de dev (CreationV2.DefautsRigDev).
         await Sql("""
             CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(3188001, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL);
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(3188101, 1) NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL,
-                DMND_NOM varchar(255) NULL, DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_ID_UTLST int NULL, DMND_NUM_INDICATIF varchar(14) NULL,
-                DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL, DMND_CODE_PROSS varchar(40) NULL, DMND_ID_AFFRE int NULL,
-                DMND_DATE_CREATION datetime NULL, DMND_ID_DSRCS int NULL, DMND_ID_AUTRE int NULL);
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
                 CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
                 CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
@@ -173,7 +169,7 @@ internal static class BancCreationNonInscrit
         // Tout ce qu'une creation ecrirait : les fiches, le non-inscrit, l'etablissement, la demande et son affaire, le compteur RGNI.
         Task<string> Ecrit() => Valeur("""
             SELECT CONCAT((SELECT COUNT(*) FROM rcs.Adresse), '|', (SELECT COUNT(*) FROM rcs.Identite), '|', (SELECT COUNT(*) FROM rcs.NonInscrit), '|',
-                          (SELECT COUNT(*) FROM rcs.Etablissement), '|', (SELECT COUNT(*) FROM v2.DEMANDE), '|', (SELECT COUNT(*) FROM v2.AFFAIRE), '|',
+                          (SELECT COUNT(*) FROM rcs.Etablissement), '|', (SELECT COUNT(*) FROM rcs.DemandeLiee), '|', (SELECT COUNT(*) FROM v2.AFFAIRE), '|',
                           (SELECT ISNULL(MAX(Chrono), 0) FROM num.Compteur WHERE Type = 'RGNI'))
             """);
         static string Dit((HttpStatusCode Statut, ResultatGeste R) x) => $"{(int)x.Statut} « {x.R.Message} » [{string.Join(", ", x.R.Ids)}]";
@@ -211,8 +207,8 @@ internal static class BancCreationNonInscrit
             WHERE t.IdDossier = {id}
             """);
         var demande = await Valeur("""
-            SELECT STRING_AGG(CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', CAST(DMND_EN_COURS AS int), '|', DMND_NOM, '|', DMND_ID_UTLST), ' / ')
-            FROM v2.DEMANDE
+            SELECT STRING_AGG(CONCAT(CodeFonction, '|', Etat, '|', CAST(EstEnCours AS int), '|', Nom, '|', IdCompte), ' / ')
+            FROM rcs.DemandeLiee
             """);
         var journal = await Valeur($"SELECT COUNT(*) FROM soc.Journal WHERE Verbe = 'a cree' AND Objet = 'le non-inscrit 2025NI00263' AND IdObjet = '{id}'");
         Exiger(cree.Statut == HttpStatusCode.OK && cree.R is { Fait: true, Message: "Non-inscrit créé." }
