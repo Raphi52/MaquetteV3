@@ -116,8 +116,8 @@ internal static class ContenuInscriptionV2
         new("Date de la mention", "MNMRG_DATE", Nature.Date), new("Ne pas éditer dans le certificat", "MNMRG_ETAT_EDIT_C", Nature.Case),
     ]) { Defauts = [("MNMRG_ETAT_EDIT_C", false)] };
 
-    internal static readonly Liste Commentaires = new("Mentions et commentaires", "Commentaires", "v2.ZONE_NOTE", "ZNNT_ID_ZNNT", "ZNNT_ID_INSCR",
-        [new("Commentaire", "ZNNT_TEXTE") { Requise = true }, new("Publiable", "ZNNT_PUBLIABLE", Nature.Case)]) { Defauts = [("ZNNT_PUBLIABLE", false)] };
+    internal static readonly Liste Commentaires = new("Mentions et commentaires", "Commentaires", "rcs.Note", "Id", "IdInscription",
+        [new("Commentaire", "Texte") { Requise = true }, new("Publiable", "EstDiffusable", Nature.Case)]) { Defauts = [("EstDiffusable", false)] };
 
     internal static readonly Liste Acteurs = new("Acteurs et warrant", "Acteurs", "v2.ACTEUR_INSCRIPTION", "ACTINS_ID_ACTINS", "ACTINS_ID_INSCR",
     [
@@ -439,7 +439,7 @@ internal static class ContenuInscriptionV2
         if (liste == Commentaires)
         {
             await using var r = await geste.LireAsync("SELECT DateInscription FROM rec.Inscription WHERE Id = @i", ct, new SqlParameter("@i", idInscription));
-            valeurs["ZNNT_DATE"] = await r.ReadAsync(ct) ? r.GetDateTime(0) : travail;
+            valeurs["EcriteLe"] = await r.ReadAsync(ct) ? r.GetDateTime(0) : travail;
         }
         await geste.InsererAsync(liste.Table, liste.Cle, valeurs, ct);
         return null;

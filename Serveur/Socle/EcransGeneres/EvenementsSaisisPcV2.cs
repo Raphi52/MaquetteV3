@@ -421,6 +421,9 @@ internal static class EvenementsSaisisPcV2
             if (await CompterAsync(geste, "v2.DEMAT_CFEC_AJMJ_VIDIGED", ["CFECAJV_ID_EVNPR"], "CFECAJV_ID_EVNPR = @id", ct, new SqlParameter("@id", e.Id)) > 0)
                 return (null, Rouge(ChampSupprimer, $"Vous ne pouvez pas supprimer {quoi} car il a été créé dans le processus DCOFFRE suite à un dépôt AJMJ par " +
                                                     "le coffre-fort. Si vous souhaitez quand même supprimer l'évènement veuillez contacter Amitel."));
+            // La base de RIG v2 le refuse aussi (la cle CFNIG_ID_CSRJD) : le jugement declare garde la demande de casier dont il vient.
+            if (await CompterAsync(geste, "rcs.InterdictionGerer", ["IdDemandeCasier"], "IdDemandeCasier IN (SELECT c.Id FROM rcs.DemandeCasier AS c WHERE c.IdEvenement = @id)", ct, new SqlParameter("@id", e.Id)) > 0)
+                return (null, Rouge(ChampSupprimer, $"Vous ne pouvez pas supprimer {quoi} car son casier judiciaire a servi à une déclaration au fichier national des interdits de gérer (FNIG)."));
             var colonnesPub = await EditionsV2.ColonnesAsync(geste, "v2.PUBLICITE", ct);
             if (colonnesPub.Contains("PBLCT_ID_EVNPR"))
             {
@@ -886,7 +889,7 @@ internal static class EvenementsSaisisPcV2
         // Une annonce ou une publicité ENVOYÉE (bordereau) reste en base, détachée de l'évènement (BodaccJud.Delete, :296-304 ; Publicite.Delete, :463-473) ;
         // les autres, et les casiers, se suppriment.
         foreach (var (table, colonne, bordereau) in new[] { ("v2.BODACC", "BDCCR_ID_EVNPR", "BDCCR_NUM_BORDEREAU"), ("v2.PUBLICITE", "PBLCT_ID_EVNPR", "PBLCT_NUM_BORDEREAU"),
-                                                             ("v2.CASIER_JUDICIAIRE", "CSRJD_ID_EVNPR", null) })
+                                                             ("rcs.DemandeCasier", "IdEvenement", null) })
         {
             var colonnesTable = await EditionsV2.ColonnesAsync(geste, table, ct);
             if (!colonnesTable.Contains(colonne)) continue;

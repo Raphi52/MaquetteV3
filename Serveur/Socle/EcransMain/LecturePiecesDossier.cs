@@ -79,14 +79,14 @@ public static class LecturePiecesDossier
 
     // Nom, Mere : la premiere demande au traitement de l'action, et le traitement de sa demande mere ; Liaison : la premiere demande qui en a un.
     private const string RequeteFormalites = """
-        SELECT i.Id AS INSRC_ID_INSRC, a.Id AS IdAction, a.CodeProcessus, i.NumeroChrono AS INSRC_NUM_CHRONO, i.DateFormalite AS INSRC_DATE_FORMALITE, c.PSSGC_ID_PSSCF, c.PSSGC_NUM_LIAISON, c.PSSGC_NUM_LIAISON_OLD,
-               c.PSSGC_DATE_CFE, c.PSSGC_VIDI_GUID_LIASSE, c.PSSGC_VIDI_NB_PAGE_LIASSE, c.PSSGC_VIDI_GUID_LIASSE1, c.PSSGC_VIDI_NB_PAGE_LIASSE1, c.PSSGC_VIDI_GUID_PJ,
-               c.PSSGC_VIDI_NB_PAGE_PJ, t.R_TYPELIASSE_LIBELLE_ECRAN, b.BDCCR_ID_BDCRC, b.BDCCR_URL_ANNONCE, b.BDCCR_DATE_PUBLICITE, d.Nom, d.Mere,
+        SELECT i.Id AS INSRC_ID_INSRC, a.Id AS IdAction, a.CodeProcessus, i.NumeroChrono AS INSRC_NUM_CHRONO, i.DateFormalite AS INSRC_DATE_FORMALITE, c.Id AS IdPassage, c.NumeroLiaison, c.AncienNumeroLiaison,
+               c.DateCfe, c.GuidLiasse, c.PagesLiasse, c.GuidFeuillet1, c.PagesFeuillet1, c.GuidPieces,
+               c.PagesPieces, t.R_TYPELIASSE_LIBELLE_ECRAN, b.BDCCR_ID_BDCRC, b.BDCCR_URL_ANNONCE, b.BDCCR_DATE_PUBLICITE, d.Nom, d.Mere,
                (SELECT TOP (1) l.DMND_NUM_LIAISON FROM v2.DEMANDE AS l WHERE l.DMND_ID_ACTRC = a.Id AND l.DMND_NUM_LIAISON IS NOT NULL ORDER BY l.DMND_ID_DMND) AS Liaison
         FROM rcs.Action AS a
         JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
-        LEFT JOIN v2.PASSAGE_CFE AS c ON c.PSSGC_ID_PSSCF = a.IdPassageCfe
-        LEFT JOIN v2.TYPE_LIASSE_CFE AS t ON t.R_TYPELIASSE_VALEUR = c.PSSGC_TYPE_LIASSE_CFE
+        LEFT JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
+        LEFT JOIN v2.TYPE_LIASSE_CFE AS t ON t.R_TYPELIASSE_VALEUR = c.TypeLiasse
         LEFT JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc
         OUTER APPLY (SELECT TOP (1) m.DMND_NOM AS Nom, mere.DMND_CODE_PROSS AS Mere FROM v2.DEMANDE AS m LEFT JOIN v2.DEMANDE AS mere ON mere.DMND_ID_DMND = m.DMND_ID_DMND_MERE
                      WHERE m.DMND_ID_ACTRC = a.Id AND m.DMND_CODE_PROSS = a.CodeProcessus ORDER BY m.DMND_ID_DMND) AS d
@@ -265,20 +265,20 @@ public static class LecturePiecesDossier
         {
             var idFormalite = Entier(r, "INSRC_ID_INSRC");
             if (lesFormalites.ContainsKey(idFormalite)) return;
-            var (chrono, du, passage) = (T(r, "INSRC_NUM_CHRONO"), FormeLigne.DateDe(r, "INSRC_DATE_FORMALITE"), CriteresConsultation.EntierDe(r, "PSSGC_ID_PSSCF"));
+            var (chrono, du, passage) = (T(r, "INSRC_NUM_CHRONO"), FormeLigne.DateDe(r, "INSRC_DATE_FORMALITE"), CriteresConsultation.EntierDe(r, "IdPassage"));
             // SubfolderFormalite._GetNumLiaison : celui du passage CFE, sinon celui d'une demande de l'action.
-            var liaison = T(r, passage is null ? "Liaison" : "PSSGC_NUM_LIAISON");
+            var liaison = T(r, passage is null ? "Liaison" : "NumeroLiaison");
             var f = formalites.Ranger(new Chemise($"formalite-{idFormalite}", $"Formalité n°{chrono}" + (liaison.Length > 0 ? $" (n° liaison : {liaison})" : ""), du,
                                                   $"Formalité n°{chrono} du {FormeLigne.Date(du)}"));
-            lesFormalites[idFormalite] = new Formalite(f, Entier(r, "IdAction"), [.. new[] { T(r, "PSSGC_NUM_LIAISON"), T(r, "PSSGC_NUM_LIAISON_OLD") }.Where(l => l.Length > 0)]);
+            lesFormalites[idFormalite] = new Formalite(f, Entier(r, "IdAction"), [.. new[] { T(r, "NumeroLiaison"), T(r, "AncienNumeroLiaison") }.Where(l => l.Length > 0)]);
             if (passage is { } p)
             {
-                var dateCfe = FormeLigne.DateDe(r, "PSSGC_DATE_CFE");
+                var dateCfe = FormeLigne.DateDe(r, "DateCfe");
                 if (LiasseMontree(T(r, "CodeProcessus"), T(r, "Nom"), T(r, "Mere")))
                     f.Ranger($"liasse-{p}", T(r, "R_TYPELIASSE_LIBELLE_ECRAN") is { Length: > 0 } type ? type : "Type de liasse inconnu", dateCfe,
-                             Numerise(r, "PSSGC_VIDI_GUID_LIASSE", "PSSGC_VIDI_NB_PAGE_LIASSE"));
-                if (r["PSSGC_VIDI_GUID_LIASSE1"] is Guid) f.Ranger($"liasse-{p}-feuillet1", "Feuillet n°1 de la liasse", dateCfe, Numerise(r, "PSSGC_VIDI_GUID_LIASSE1", "PSSGC_VIDI_NB_PAGE_LIASSE1"));
-                if (r["PSSGC_VIDI_GUID_PJ"] is Guid) f.Ranger($"liasse-{p}-justificatif", JustificatifNonDiffusable, dateCfe, Numerise(r, "PSSGC_VIDI_GUID_PJ", "PSSGC_VIDI_NB_PAGE_PJ"));
+                             Numerise(r, "GuidLiasse", "PagesLiasse"));
+                if (r["GuidFeuillet1"] is Guid) f.Ranger($"liasse-{p}-feuillet1", "Feuillet n°1 de la liasse", dateCfe, Numerise(r, "GuidFeuillet1", "PagesFeuillet1"));
+                if (r["GuidPieces"] is Guid) f.Ranger($"liasse-{p}-justificatif", JustificatifNonDiffusable, dateCfe, Numerise(r, "GuidPieces", "PagesPieces"));
                 parPassage.TryAdd(p, f);
             }
             if (T(r, "BDCCR_URL_ANNONCE") is { Length: > 0 } adresse) annonces.Add((f, Entier(r, "BDCCR_ID_BDCRC"), FormeLigne.DateDe(r, "BDCCR_DATE_PUBLICITE"), adresse));

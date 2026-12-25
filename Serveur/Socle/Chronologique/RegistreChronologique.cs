@@ -200,11 +200,11 @@ internal static class RegistreChronologique
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct))
                 return new Precedent(r.GetInt32(0), r.GetInt32(1), r.GetString(2), r.GetDateTime(3), r.IsDBNull(4) ? null : r.GetString(4), r.GetString(5));
-        if (!await LecteurArticles.TableAsync(cn, tx, "v2.REGISTRE_AUTHENTIQUE", ct)) return null;
+        if (!await LecteurArticles.TableAsync(cn, tx, "rcs.RegistreAuthentique", ct)) return null;
         // RIG v2 prend MAX(RGAUT_DATE_MAX) de tous ses registres (ULT_R9CREG.cls) : le dernier par sa fin.
         await using (var cmd = new SqlCommand("""
-            SELECT TOP (1) RTRIM(RGAUT_NUM_REGISTRE), RGAUT_DATE_MAX, RTRIM(RGAUT_MAX)
-            FROM v2.REGISTRE_AUTHENTIQUE WHERE RGAUT_DATE_MAX IS NOT NULL ORDER BY RGAUT_DATE_MAX DESC, RGAUT_ID_RGAUT DESC
+            SELECT TOP (1) RTRIM(Numero), Au, RTRIM(Dernier)
+            FROM rcs.RegistreAuthentique WHERE Au IS NOT NULL ORDER BY Au DESC, Id DESC
             """, cn, tx))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct))

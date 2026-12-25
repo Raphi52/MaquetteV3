@@ -65,10 +65,10 @@ valeur: Casier judiciaire › Registre = Inscrit au RCS
 valeur: Casier judiciaire › État du casier = à envoyer CJN
 resultat: fait
 message: Casier 2026CJ01401 corrigé (demande D{QUANTIEME}00013) : état « à envoyer CJN » ; 3 valeurs changées.
-controle: SELECT CSRJD_PATRONYME FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => DUPONT
-controle: SELECT CSRJD_COM_INSEE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => 19272
-controle: SELECT CSRJD_ETAT_CJN FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => 1
-controle: SELECT CSRJD_NOM_PERE + ' ' + CSRJD_PRENOMS_MERE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => DUPONT Anne
+controle: SELECT Patronyme FROM rcs.DemandeCasierNommee WHERE Id = 1400101 => DUPONT
+controle: SELECT CommuneNaissance FROM rcs.DemandeCasierNommee WHERE Id = 1400101 => 19272
+controle: SELECT Etat FROM rcs.DemandeCasierNommee WHERE Id = 1400101 => 1
+controle: SELECT NomPere + ' ' + PrenomsMere FROM rcs.DemandeCasierNommee WHERE Id = 1400101 => DUPONT Anne
 controle: SELECT MAX(DMND_NOM) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CJRECT' AND DMND_ID_AUTRE = 1400101 AND DMND_ETAT_DEMANDE = 'V' => DUPONT Jean
 controle: SELECT MAX(DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CJRECT' AND DMND_ID_AUTRE = 1400101 => 2026CJ01401
 controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CJRECT' AND DMND_ID_AUTRE = 1400101 AND DMND_ID_AFFRE IS NOT NULL => 1
@@ -134,5 +134,5 @@ valeur: Casier judiciaire › Registre = Inscrit au RCS
 valeur: Casier judiciaire › État du casier = à envoyer CJN
 resultat: fait
 message: Casier 2026CJ01406 corrigé (demande D{QUANTIEME}00014) : état « à envoyer par la poste », la commune de naissance étant traitée par courrier par le casier national ; 2 valeurs changées.
-controle: SELECT CSRJD_ETAT_CJN FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400106 => 0
-controle: SELECT CSRJD_COM_INSEE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400106 => 97209
+controle: SELECT Etat FROM rcs.DemandeCasierNommee WHERE Id = 1400106 => 0
+controle: SELECT CommuneNaissance FROM rcs.DemandeCasierNommee WHERE Id = 1400106 => 97209

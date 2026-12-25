@@ -1624,21 +1624,21 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
 
         // Les pieces : ABREGE_PIECE_DEFAUT de l'evenement RCS, generiques ou de la forme juridique de l'inscrit (ABREGE_PIECE_DEFAUT.cs:58-63).
         var pieces = new List<string>();
-        if (await TableAsync(geste, "v2.ABREGE_PIECE_DEFAUT", ct))
+        if (await TableAsync(geste, "rcs.PieceParDefaut", ct))
         {
             var avecForme = await TableAsync(geste, "ref.FormeJuridique", ct)
                             && (await EditionsV2.ColonnesAsync(geste, "ref.FormeJuridique", ct)).Contains("CompatibilitePiece");
             await using var r = await geste.LireAsync($"""
-                SELECT a.R_ABREGEPIEC_CODE_ABREGE_PIECE FROM v2.ABREGE_PIECE_DEFAUT AS a
-                WHERE a.R_ABREGEPIEC_VALEUR = @e AND (ISNULL(a.R_ABREGEPIEC_FORME_JURIDIQUE, '') = ''
+                SELECT a.TypeActe FROM rcs.PieceParDefaut AS a
+                WHERE a.TypeEvenement = @e AND (a.FamilleForme IS NULL
                       {(avecForme ? """
-                      OR a.R_ABREGEPIEC_FORME_JURIDIQUE = (SELECT TOP (1) f.CompatibilitePiece FROM rcs.Dossier AS d
+                      OR a.FamilleForme = (SELECT TOP (1) f.CompatibilitePiece FROM rcs.Dossier AS d
                                                            JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
                                                            JOIN ref.FormeJuridique AS f ON f.Code = e.FormeJuridique WHERE d.Id = @d)
                       """ : "")})
-                ORDER BY a.R_ABREGEPIEC_NO_ORDRE, a.R_ABREGEPIEC_CODE_ABREGE_PIECE
+                ORDER BY a.Ordre, a.TypeActe
                 """, ct, new SqlParameter("@e", evenement), new SqlParameter("@d", idDossier));
-            while (await r.ReadAsync(ct)) pieces.Add(FormeLigne.Texte(r, "R_ABREGEPIEC_CODE_ABREGE_PIECE"));
+            while (await r.ReadAsync(ct)) pieces.Add(FormeLigne.Texte(r, "TypeActe"));
         }
 
         // La prorogation d'un DPR : les deux dates du chef PROAG (:5085-5089) ; sans elles, le depot n'est rattache a aucun exercice.

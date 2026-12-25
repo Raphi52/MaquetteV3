@@ -110,7 +110,7 @@ internal static class FormaliteOfficeV2
         string Liaison, string Texte);
 
     private static readonly string[] Tables =
-        ["rcs.InscriptionRegistre", "rcs.EvenementRegistre", "rcs.Mention", "v2.PASSAGE_CFE", "v2.INFO_CFE", "rcs.TypeMention",
+        ["rcs.InscriptionRegistre", "rcs.EvenementRegistre", "rcs.Mention", "rcs.PassageCfe", "rcs.TypeMention",
          "ref.Greffe", "rcs.Etablissement"];
 
     /// <summary>« Code mention 'X' introuvable. » (PROC_ROFSURV.cs:394-397).</summary>
@@ -250,19 +250,21 @@ internal static class FormaliteOfficeV2
             correspondance = d.AvecCivilite.Length > 100 ? d.AvecCivilite[..100] : d.AvecCivilite;
             adresseCorrespondance = await DestinataireDossierV2.AdresseReferentAsync(geste, d.Id, ct);
         }
-        int? idInfo = p.SurNotification || p.SansInfoCfe ? null : await geste.InsererAsync("v2.INFO_CFE", "INFCF_ID_INFCF", await PresentesAsync(geste, "v2.INFO_CFE", new Dictionary<string, object?>
+        var passage = new Dictionary<string, object?>
         {
-            ["INFCF_SIGNATAIRE"] = signataire.Length > 120 ? signataire[..120] : signataire, ["INFCF_DATE_SIGNATURE"] = date,
-            ["INFCF_OBSERV_DECLARANT"] = !p.TexteAuCfe ? null : texte.Length > 300 ? texte[..300] : texte,
-            ["INFCF_ID_ADRBS_SIGNATAIRE"] = adresseGreffe, ["INFCF_DENOMINATION_CORRESPONDANCE"] = correspondance,
-            ["INFCF_ID_ADRBS_CORRESPONDANCE"] = adresseCorrespondance, ["INFCF_SIGNAL_INCOMPLET"] = true, ["INFCF_NON_DIFFUSION_PUBLIC"] = false,
-        }, ct), ct);
-        var idPassage = await geste.InsererAsync("v2.PASSAGE_CFE", "PSSGC_ID_PSSCF", await PresentesAsync(geste, "v2.PASSAGE_CFE", new Dictionary<string, object?>
-        {
-            ["PSSGC_ID_INFCF"] = idInfo, ["PSSGC_CFE"] = "G", ["PSSGC_ETAT_CFE"] = "0", ["PSSGC_NUM_LIAISON"] = numeroLiaison, ["PSSGC_DATE_CFE"] = p.Action?.Date ?? date,
-            ["PSSGC_TYPE_LIASSE_CFE"] = p.SurNotification ? "N" : "O", ["PSSGC_DATE_MAJ"] = p.MajDuCfe ? date : null, ["PSSGC_EMISSION_EDI"] = p.EmissionEdi, ["PSSGC_DIRECT"] = false, ["PSSGC_RM"] = false, ["PSSGC_CCI"] = false,
-            ["PSSGC_CA"] = false, ["PSSGC_IS_DEMAT"] = p.SurNotification && p.Action is not null,
-        }, ct), ct);
+            ["CentreFormalites"] = "G", ["NumeroLiaison"] = string.IsNullOrEmpty(numeroLiaison) ? null : numeroLiaison, ["DateCfe"] = p.Action?.Date ?? date,
+            ["TypeLiasse"] = p.SurNotification ? "N" : "O", ["ModifieLe"] = p.MajDuCfe ? date : null, ["EstTransmisEdi"] = p.EmissionEdi, ["EstDirect"] = false, ["EstChambreMetiers"] = false, ["EstChambreCommerce"] = false,
+            ["EstChambreAgriculture"] = false, ["EstDematerialise"] = p.SurNotification && p.Action is not null,
+        };
+        if (!p.SurNotification && !p.SansInfoCfe)
+            foreach (var (colonne, valeur) in new Dictionary<string, object?>
+            {
+                ["Signataire"] = signataire.Length > 120 ? signataire[..120] : signataire, ["DateSignature"] = date,
+                ["Observations"] = !p.TexteAuCfe ? null : texte.Length > 300 ? texte[..300] : texte,
+                ["IdAdresseSignataire"] = adresseGreffe, ["Correspondant"] = correspondance,
+                ["IdAdresseCorrespondance"] = adresseCorrespondance, ["EstIncomplet"] = true, ["EstNonDiffusable"] = false,
+            }) passage[colonne] = valeur;
+        var idPassage = await geste.InsererAsync("rcs.PassageCfe", "Id", passage, ct);
 
         int idAction;
         if (p.Action is { } existante)

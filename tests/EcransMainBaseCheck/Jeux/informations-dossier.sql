@@ -5,8 +5,6 @@
 --   3. les lignes. « ECARTE » : la jumelle d'un autre dossier ; aucune ne doit paraitre.
 
 -- ============================================================ 1. LES TABLES DE LA FICHE
-CREATE TABLE v2.NOTE_DOSSIER_RCS (NDSRC_ID_DSRCS int, NDSRC_NUM_ORDRE smallint, NDSRC_TEXTE_NOTE varchar(max), NDSRC_ETAT_INFO varchar(1), NDSRC_ID_NDSRC_ int NOT NULL PRIMARY KEY,
-    NDSRC_ID_NINSC int);
 CREATE TABLE v2.CONTRAT_APPUI (COAPP_ID_COAPP int NOT NULL PRIMARY KEY, COAPP_ID_DSRCS int, COAPP_RESILIATION bit, COAPP_DATE_FIN_CONTRAT datetime, COAPP_SIREN_RESP varchar(9),
     COAPP_DENOMINATION varchar(120), COAPP_ID_ADRBS int, COAPP_ID_SSADR_X int);
 CREATE TABLE v2.TNS (TNS_ID_DRGPP int, TNS_ID_INSPP int, TNS_NO_SS varchar(13), TNS_CLEF_NO_SS varchar(2), TNS_CJ_COUVERT_OUI bit, TNS_CJ_COUVERT_NON bit, TNS_TITRE_SEJOUR varchar(10),
@@ -109,7 +107,9 @@ SET IDENTITY_INSERT rcs.Exercice ON;
 INSERT INTO rcs.Exercice (Id, IdDossier, Ordre, DateCloture, EstDepose, TypeExercice, EtatDca) VALUES (160, 1, 1, '20150630', 1, '2', '00'), (161, 1, 2, '20160630', 0, '2', '00'), (164, 4, 1, '19990630', 0, '2', '00');
 SET IDENTITY_INSERT rcs.Exercice OFF;
 INSERT INTO jeu.Beneficiaire (Id, IdDossier, Patronyme, Prenoms, DateEffet, IdAdresse, PartCapital, CapitalDirectPlein) VALUES (170, 1, 'ROSNOBLET', 'Stéphane', '20180401', 2, 33.3333, 50), (174, 4, 'ECARTE', 'X', NULL, NULL, 9, 9);
-INSERT INTO v2.NOTE_DOSSIER_RCS (NDSRC_ID_NDSRC_, NDSRC_ID_DSRCS, NDSRC_NUM_ORDRE, NDSRC_TEXTE_NOTE) VALUES (180, 1, 1, 'Rappeler le greffe de Lyon'), (184, 4, 1, 'ECARTE');
+SET IDENTITY_INSERT rcs.Note ON;
+INSERT INTO rcs.Note (Id, IdDossier, Ordre, Texte) VALUES (180, 1, 1, 'Rappeler le greffe de Lyon'), (184, 4, 1, 'ECARTE');
+SET IDENTITY_INSERT rcs.Note OFF;
 INSERT INTO rcs.ImmatriculationExterieure (IdDossier, Ordre, CodeGreffe, NumeroGestion) VALUES (1, 1, '6901', '2018B04521');
 INSERT INTO v2.CONTRAT_APPUI (COAPP_ID_COAPP, COAPP_ID_DSRCS, COAPP_DENOMINATION, COAPP_RESILIATION) VALUES (186, 1, 'COUVEUSE DU BANC', 0);
 -- La personne physique : son conjoint, son regime, son ayant droit, sa declaration, son patrimoine affecte.

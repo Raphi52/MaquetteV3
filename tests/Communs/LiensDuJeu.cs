@@ -96,7 +96,9 @@ internal static class LiensDuJeu
         DECLARE @y nvarchar(max), @c sysname, @j sysname;
         DECLARE roles CURSOR LOCAL FAST_FORWARD FOR SELECT v, j, t, n, c FROM (VALUES (N'DirigeantNomme', N'Dirigeant', N'Dirigeant', N'DIRIGEANT', N'IdIdentite'),
             (N'RepresentantNomme', N'Representant', N'RepresentantPermanent', N'REPRESENTANT_PM', N'IdIdentite'), (N'SituationNommee', N'Situation', N'SituationMatrimoniale', N'SITUATION_MATRIMO', N'IdIdentiteConjoint'),
-            (N'BeneficiaireNomme', N'Beneficiaire', N'BeneficiaireEffectif', N'BENEFICIAIRE_EFFECTIF', N'IdIdentite'), (N'EntourageNomme', N'Entourage', N'Entourage', N'ENTOURAGE', N'IdIdentite')) AS l (v, j, t, n, c);
+            (N'BeneficiaireNomme', N'Beneficiaire', N'BeneficiaireEffectif', N'BENEFICIAIRE_EFFECTIF', N'IdIdentite'), (N'EntourageNomme', N'Entourage', N'Entourage', N'ENTOURAGE', N'IdIdentite'),
+            (N'DemandeCasierNommee', N'DemandeCasier', N'DemandeCasier', N'CASIER_JUDICIAIRE', N'IdIdentite'), (N'InterdictionGererNommee', N'InterdictionGerer', N'InterdictionGerer', N'CASIER_JUDICIAIRE_FNIG', N'IdIdentite'),
+            (N'InterdictionEntrepriseNommee', N'InterdictionEntreprise', N'InterdictionEntreprise', N'CASIER_JUDICIAIRE_FNIG_ENTREPRISE', N'IdIdentite')) AS l (v, j, t, n, c);
         OPEN roles;
         FETCH NEXT FROM roles INTO @v, @j, @t, @n, @c;
         WHILE @@FETCH_STATUS = 0

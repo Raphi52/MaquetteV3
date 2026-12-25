@@ -393,13 +393,13 @@ public static class DecisionsCommandesWeb
             int seuil = int.TryParse(await Parametre("CERTIF_NON_OPPOSITION_DELAI_NB_JOURS"), NumberStyles.Integer,
                 CultureInfo.InvariantCulture, out var n) && n >= 0 ? n : EscalierCommande.SeuilNonOppositionJours;
             var derniere = (await Lire("""
-                SELECT TOP (1) p.PSSGC_DATE_CFE,a.Id,a.IdPassageCfe FROM rcs.Identite AS e WITH (HOLDLOCK)
+                SELECT TOP (1) p.DateCfe,a.Id,a.IdPassageCfe FROM rcs.Identite AS e WITH (HOLDLOCK)
                 JOIN rcs.Identite AS ie WITH (HOLDLOCK) ON ie.IdPersonne=e.IdPersonne
                 JOIN rcs.Dossier AS d WITH (HOLDLOCK) ON d.IdIdentite=ie.Id AND d.Genre='Rcs'
                 JOIN rcs.Action AS a WITH (HOLDLOCK) ON a.IdDossier=d.Id
-                JOIN v2.PASSAGE_CFE AS p WITH (HOLDLOCK) ON p.PSSGC_ID_PSSCF=a.IdPassageCfe
-                WHERE p.PSSGC_DATE_CFE IS NOT NULL AND ((@s<>'' AND e.SirenDeclare=@s) OR (@s='' AND e.Id=@e))
-                ORDER BY p.PSSGC_DATE_CFE DESC,a.Id DESC
+                JOIN rcs.PassageCfe AS p WITH (HOLDLOCK) ON p.Id=a.IdPassageCfe
+                WHERE p.DateCfe IS NOT NULL AND ((@s<>'' AND e.SirenDeclare=@s) OR (@s='' AND e.Id=@e))
+                ORDER BY p.DateCfe DESC,a.Id DESC
                 """, r => new { DateCfe = r.GetDateTime(0), Action = r.GetInt32(1), Passage = r.GetInt32(2) },
                 ("@s",siren), ("@e",entreprise))).SingleOrDefault();
             DateOnly? dateCfe = derniere is null ? null : DateOnly.FromDateTime(derniere.DateCfe);

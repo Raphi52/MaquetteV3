@@ -431,10 +431,11 @@ internal static partial class BancAutomate
             && await Pieces(3190504)=="A|:", "maquette absente : commande, demandes, journal, événement et éditions inchangés");
 
         await Sql("""
-            CREATE TABLE v2.PASSAGE_CFE(PSSGC_ID_PSSCF int PRIMARY KEY,PSSGC_DATE_CFE datetime);
             CREATE TABLE v2.BODACC(BDCCR_ID_BDCRC int,BDCCR_DATE_PUBLICITE datetime);
             CREATE TABLE v2.BODACC_RCS_XML(BDCRCX_ID_BDCRC int);
-            INSERT INTO v2.PASSAGE_CFE VALUES (1,DATEADD(day,-8,GETDATE())),(2,GETDATE()),(3,DATEADD(day,-30,GETDATE()));
+            SET IDENTITY_INSERT rcs.PassageCfe ON;
+            INSERT INTO rcs.PassageCfe (Id, CentreFormalites, DateCfe) VALUES (1,'G',DATEADD(day,-8,GETDATE())),(2,'G',GETDATE()),(3,'G',DATEADD(day,-30,GETDATE()));
+            SET IDENTITY_INSERT rcs.PassageCfe OFF;
             SET IDENTITY_INSERT rcs.Depot ON;
             INSERT INTO rcs.Depot (Id, NumeroDepot, DateDepot, CategorieDepot) VALUES (1,'DEP1',GETDATE(), 'A');
             SET IDENTITY_INSERT rcs.Depot OFF;
@@ -479,7 +480,7 @@ internal static partial class BancAutomate
         var travail = await DecisionsCommandesWeb.LireAsync(cn,agent,Greffe,3190505,cno,tot.DateTravail.AddDays(1).ToDateTime(TimeOnly.MinValue),CancellationToken.None);
         exiger(travail is { Jours:9, Seuil:9, ConfirmationRequise:false, Refus:null } && travail.Version!=tot.Version,
             "le délai et la version suivent la date locale fournie au contrôle");
-        await Sql("UPDATE v2.PASSAGE_CFE SET PSSGC_DATE_CFE=DATEADD(day,-9,GETDATE()) WHERE PSSGC_ID_PSSCF=1");
+        await Sql("UPDATE rcs.PassageCfe SET DateCfe=DATEADD(day,-9,GETDATE()) WHERE Id=1");
         cno[ChampsDecisionCommandeWeb.Confirmation] = "1";
         exiger(!await Valider(3190505,cno), "la confirmation d'un délai périmé est refusée");
         cno.Remove(ChampsDecisionCommandeWeb.Confirmation);
@@ -488,7 +489,7 @@ internal static partial class BancAutomate
         exiger(seuil is { Jours:9, ConfirmationRequise:false, Refus:null } && await Valider(3190505,cno)
             && await Pieces(3190505)=="V|EFORMA1_3_IMP:1,CNO_RC_TEST:2", $"au seuil, modèle et quantités du CNO ({seuil.Refus})");
         await Ajouter(3190506,"CNO-RC",13,"419000001");
-        await Sql("UPDATE v2.PASSAGE_CFE SET PSSGC_DATE_CFE=DATEADD(day,-10,GETDATE()) WHERE PSSGC_ID_PSSCF=1");
+        await Sql("UPDATE rcs.PassageCfe SET DateCfe=DATEADD(day,-10,GETDATE()) WHERE Id=1");
         var apres = await Preparer(3190506);
         exiger(apres.Decision is { Jours:10, ConfirmationRequise:false } && apres.Valeurs?["Quantite"]=="2",
             $"J+1, contrôle rejoué à blanc ({apres.Manque})");

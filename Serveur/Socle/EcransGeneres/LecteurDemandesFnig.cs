@@ -37,19 +37,19 @@ internal sealed class LecteurDemandesFnig : ILecteurEcran
     internal const string Ajout = "Ajout", Modification = "Modification", Desactivation = "Désactivation";
 
     private const string Requete = """
-        SELECT TOP (@plafond) f.CFNIG_ID_CFNIG, f.CFNIG_NOM, f.CFNIG_PRENOM, f.CFNIG_DATE_JUGEMENT, f.CFNIG_DATE_FIN_INTERDICTION,
-               f.CFNIG_DATE_ENVOI, f.CFNIG_ETAT_FNIG, f.CFNIG_TYPE_DEMANDE_FNIG, LEFT(f.CFNIG_ERREUR_ENVOI_FNIG, 160) AS Erreur,
-               e.Entreprises, p.CFNET_DENOMINATION, p.CFNET_SIREN, COUNT(*) OVER () AS Total
-        FROM v2.CASIER_JUDICIAIRE_FNIG AS f
-        OUTER APPLY (SELECT COUNT(*) AS Entreprises FROM v2.CASIER_JUDICIAIRE_FNIG_ENTREPRISE AS x
-                     WHERE x.CFNET_ID_CFNIG = f.CFNIG_ID_CFNIG
-                       AND (ISNULL(x.CFNET_DENOMINATION, '') <> '' OR ISNULL(x.CFNET_SIREN, '') <> '')) AS e
-        OUTER APPLY (SELECT TOP (1) x.CFNET_DENOMINATION, x.CFNET_SIREN
-                     FROM v2.CASIER_JUDICIAIRE_FNIG_ENTREPRISE AS x
-                     WHERE x.CFNET_ID_CFNIG = f.CFNIG_ID_CFNIG
-                       AND (ISNULL(x.CFNET_DENOMINATION, '') <> '' OR ISNULL(x.CFNET_SIREN, '') <> '')
-                     ORDER BY x.CFNET_ID_CFNET) AS p
-        ORDER BY f.CFNIG_ID_CFNIG DESC
+        SELECT TOP (@plafond) f.Id, f.Patronyme, f.Prenoms, f.DateJugement, f.DateFin,
+               f.EnvoyeeLe, f.Etat, f.TypeDemande, LEFT(f.ErreurEnvoi, 160) AS Erreur,
+               e.Entreprises, p.Denomination, p.Siren, COUNT(*) OVER () AS Total
+        FROM rcs.InterdictionGererNommee AS f
+        OUTER APPLY (SELECT COUNT(*) AS Entreprises FROM rcs.InterdictionEntrepriseNommee AS x
+                     WHERE x.IdInterdictionGerer = f.Id
+                       AND (ISNULL(x.Denomination, '') <> '' OR ISNULL(x.Siren, '') <> '')) AS e
+        OUTER APPLY (SELECT TOP (1) x.Denomination, x.Siren
+                     FROM rcs.InterdictionEntrepriseNommee AS x
+                     WHERE x.IdInterdictionGerer = f.Id
+                       AND (ISNULL(x.Denomination, '') <> '' OR ISNULL(x.Siren, '') <> '')
+                     ORDER BY x.Id) AS p
+        ORDER BY f.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -60,11 +60,11 @@ internal sealed class LecteurDemandesFnig : ILecteurEcran
         var entreprises = Convert.ToInt32(r["Entreprises"]);
         // Les marches franchies d'une demande validee, plus les entreprises (2) s'il en reste une renseignee, dans l'ordre.
         int[] Marches(params int[] marches) => entreprises > 0 ? [.. marches.Append(2).Order()] : marches;
-        var envoyee = FormeLigne.Date(FormeLigne.DateDe(r, "CFNIG_DATE_ENVOI"));
+        var envoyee = FormeLigne.Date(FormeLigne.DateDe(r, "EnvoyeeLe"));
         var erreur = FormeLigne.Texte(r, "Erreur");
 
         // La regle d'etat (en tete du fichier).
-        (string Etat, int[] Faites, string Statut) regle = FormeLigne.Texte(r, "CFNIG_ETAT_FNIG") switch
+        (string Etat, int[] Faites, string Statut) regle = FormeLigne.Texte(r, "Etat") switch
         {
             "Envoye" => ("Validee", Marches(0, 1, 3), envoyee.Length > 0 ? $"envoyée le {envoyee}" : "envoyée"),
             "Erreur" => ("Rejetee", Marches(0, 1, 3), erreur.Length > 0 ? $"envoi refusé : {erreur}" : "envoi refusé"),
@@ -72,30 +72,30 @@ internal sealed class LecteurDemandesFnig : ILecteurEcran
             "AEnvoyer" => ("EnCours", Marches(0, 1), "à envoyer au FNIG"),
             _ => ("AFaire", [], "à valider"),
         };
-        var groupe = FormeLigne.Texte(r, "CFNIG_TYPE_DEMANDE_FNIG") switch
+        var groupe = FormeLigne.Texte(r, "TypeDemande") switch
         {
             "Modification" => Modification,
             "Desactivation" => Desactivation,
             _ => Ajout,
         };
 
-        var nom = $"{FormeLigne.Texte(r, "CFNIG_NOM")} {FormeLigne.Texte(r, "CFNIG_PRENOM")}".Trim();
-        if (nom.Length == 0) nom = $"Demande n° {FormeLigne.Texte(r, "CFNIG_ID_CFNIG")}";
-        var jugement = FormeLigne.Date(FormeLigne.DateDe(r, "CFNIG_DATE_JUGEMENT"));
-        var fin = FormeLigne.Date(FormeLigne.DateDe(r, "CFNIG_DATE_FIN_INTERDICTION"));
+        var nom = $"{FormeLigne.Texte(r, "Patronyme")} {FormeLigne.Texte(r, "Prenoms")}".Trim();
+        if (nom.Length == 0) nom = $"Demande n° {FormeLigne.Texte(r, "Id")}";
+        var jugement = FormeLigne.Date(FormeLigne.DateDe(r, "DateJugement"));
+        var fin = FormeLigne.Date(FormeLigne.DateDe(r, "DateFin"));
         // La premiere entreprise renseignee : sa denomination, sinon son SIREN.
-        var entreprise = FormeLigne.Texte(r, "CFNET_DENOMINATION") is { Length: > 0 } denomination ? denomination
-            : FormeLigne.Texte(r, "CFNET_SIREN") is { Length: > 0 } siren ? $"SIREN {FormeLigne.Siren(siren)}" : null;
+        var entreprise = FormeLigne.Texte(r, "Denomination") is { Length: > 0 } denomination ? denomination
+            : FormeLigne.Texte(r, "Siren") is { Length: > 0 } siren ? $"SIREN {FormeLigne.Siren(siren)}" : null;
         var precisions = FormeLigne.Joindre(
             jugement.Length > 0 ? $"jugement du {jugement}" : null,
             fin.Length > 0 ? $"interdiction jusqu'au {fin}" : null,
             entreprises > 1 ? $"{entreprise} et {entreprises - 1} autre(s)" : entreprise,
             regle.Statut);
-        // L'id : la demande (CFNIG_ID_CFNIG), que « Désactiver » et « Renvoyer la demande à l'identique » visent
+        // L'id : la demande (Id), que « Désactiver » et « Renvoyer la demande à l'identique » visent
         // (EcrivainDemandesFnig.cs, lot 16 du plan « RIG v3 100 % fonctionnel »).
         return new LigneLue(nom, precisions, groupe, regle.Etat, regle.Faites)
         {
-            Id = Convert.ToInt32(r["CFNIG_ID_CFNIG"]).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Id = Convert.ToInt32(r["Id"]).ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
     }
 }

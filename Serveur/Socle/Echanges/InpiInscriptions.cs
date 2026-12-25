@@ -18,7 +18,7 @@ public static partial class DepotsInpi
 
     private static readonly GenreInpi Inscriptions = new(CodeEdiInscriptions, "FORMALITE", "ITDI_ID_INSRC", """
         UPDATE i SET EtatInpi = '2' FROM rcs.InscriptionRegistre i
-        WHERE i.Id = @a AND i.EtatInpi = '1' AND EXISTS (SELECT 1 FROM rcs.Action a JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE a.IdInscriptionRegistre = i.Id AND p.PSSGC_VIDI_GUID_LIASSE = @guid);
+        WHERE i.Id = @a AND i.EtatInpi = '1' AND EXISTS (SELECT 1 FROM rcs.Action a JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe WHERE a.IdInscriptionRegistre = i.Id AND p.GuidLiasse = @guid);
         IF @@ROWCOUNT <> 1 THROW 50001, 'Inscription modifiée depuis son extraction.', 1;
         """, async (baseGreffe, id, guid, demande, ct) =>
         {
@@ -40,13 +40,13 @@ public static partial class DepotsInpi
         await using var cmd = new SqlCommand("""
             WITH prete AS (
                 SELECT a.Id IdAction, a.IdDossier, a.CodeProcessus, i.Id, i.TypeInscription
-                FROM rcs.Action a JOIN rcs.InscriptionRegistre i ON i.Id = a.IdInscriptionRegistre JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe JOIN rcs.Dossier d ON d.Id = a.IdDossier
-                WHERE i.EtatInpi = '1' AND i.EstEnvoyeeInpi = 0 AND p.PSSGC_VIDI_GUID_LIASSE IS NOT NULL AND d.EstSirenProvisoire = 0 AND d.Siren IS NOT NULL AND d.Siren NOT IN ('', '000000000')
+                FROM rcs.Action a JOIN rcs.InscriptionRegistre i ON i.Id = a.IdInscriptionRegistre JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe JOIN rcs.Dossier d ON d.Id = a.IdDossier
+                WHERE i.EtatInpi = '1' AND i.EstEnvoyeeInpi = 0 AND p.GuidLiasse IS NOT NULL AND d.EstSirenProvisoire = 0 AND d.Siren IS NOT NULL AND d.Siren NOT IN ('', '000000000')
                   AND (i.TypeInscription IN ('I', 'S', 'C', 'M', 'R') AND i.DateFormalite >= '20180607' AND d.TypeRcs NOT IN ('AC', 'I1', 'I2')
                        OR i.TypeInscription = 'B' AND i.DateFormalite >= '20200214' AND EXISTS (SELECT 1 FROM rcs.InscritMoral m WHERE m.IdDossier = d.Id)))
             SELECT f.Id FROM prete f JOIN v2.DEMANDE q ON q.DMND_ID_ACTRC = f.IdAction AND q.DMND_CODE_PROSS = f.CodeProcessus
-            WHERE f.TypeInscription <> 'B' AND (q.DMND_ID_ACTION_2 IS NULL OR EXISTS (SELECT 1 FROM rcs.Action b JOIN rcs.InscriptionRegistre i ON i.Id = b.IdInscriptionRegistre JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = b.IdPassageCfe
-                WHERE b.Id = q.DMND_ID_ACTION_2 AND i.TypeInscription = 'B' AND i.EtatInpi = '1' AND i.EstEnvoyeeInpi = 0 AND i.DateFormalite >= '20200214' AND p.PSSGC_VIDI_GUID_LIASSE IS NOT NULL))
+            WHERE f.TypeInscription <> 'B' AND (q.DMND_ID_ACTION_2 IS NULL OR EXISTS (SELECT 1 FROM rcs.Action b JOIN rcs.InscriptionRegistre i ON i.Id = b.IdInscriptionRegistre JOIN rcs.PassageCfe p ON p.Id = b.IdPassageCfe
+                WHERE b.Id = q.DMND_ID_ACTION_2 AND i.TypeInscription = 'B' AND i.EtatInpi = '1' AND i.EstEnvoyeeInpi = 0 AND i.DateFormalite >= '20200214' AND p.GuidLiasse IS NOT NULL))
             UNION SELECT b.Id FROM prete b JOIN v2.DEMANDE q ON q.DMND_ID_ACTION_2 = b.IdAction JOIN prete f ON f.IdAction = q.DMND_ID_ACTRC WHERE b.TypeInscription = 'B' AND f.TypeInscription <> 'B'
             UNION SELECT b.Id FROM prete b JOIN v2.DEMANDE q ON q.DMND_ID_ACTRC = b.IdAction AND q.DMND_CODE_PROSS = b.CodeProcessus WHERE b.TypeInscription = 'B'
             ORDER BY 1;
@@ -99,13 +99,13 @@ public static partial class DepotsInpi
     internal static async Task<Inscription?> LireInscriptionAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT TOP (1) i.TypeInscription, i.DateFormalite, i.NumeroChrono, CONVERT(nvarchar(36), p.PSSGC_VIDI_GUID_LIASSE), RTRIM(p.PSSGC_TYPE_LIASSE_CFE), RTRIM(COALESCE(NULLIF(p.PSSGC_NUM_LIAISON, ''), p.PSSGC_NUM_LIAISON_OLD)),
+            SELECT TOP (1) i.TypeInscription, i.DateFormalite, i.NumeroChrono, CONVERT(nvarchar(36), p.GuidLiasse), RTRIM(p.TypeLiasse), RTRIM(COALESCE(NULLIF(p.NumeroLiaison, ''), p.AncienNumeroLiaison)),
                 d.Id, d.TypeRcs, d.NumeroGestion, d.Siren, CASE WHEN EXISTS (SELECT 1 FROM rcs.InscritPhysique h WHERE h.IdDossier = d.Id) THEN 1 ELSE 0 END, x.DateDepot, x.NumeroDepot,
                 declaration.action_, declaration.liasse, formalite.action_, formalite.liasse
-            FROM rcs.InscriptionRegistre i JOIN rcs.Action a ON a.IdInscriptionRegistre = i.Id JOIN rcs.Dossier d ON d.Id = a.IdDossier JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe LEFT JOIN rcs.Depot x ON x.Id = a.IdDepot
-            OUTER APPLY (SELECT TOP (1) q.DMND_ID_ACTION_2 action_, RTRIM(w.PSSGC_NUM_LIAISON) liasse FROM v2.DEMANDE q JOIN rcs.Action b ON b.Id = q.DMND_ID_ACTION_2 LEFT JOIN v2.PASSAGE_CFE w ON w.PSSGC_ID_PSSCF = b.IdPassageCfe
+            FROM rcs.InscriptionRegistre i JOIN rcs.Action a ON a.IdInscriptionRegistre = i.Id JOIN rcs.Dossier d ON d.Id = a.IdDossier JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe LEFT JOIN rcs.Depot x ON x.Id = a.IdDepot
+            OUTER APPLY (SELECT TOP (1) q.DMND_ID_ACTION_2 action_, RTRIM(w.NumeroLiaison) liasse FROM v2.DEMANDE q JOIN rcs.Action b ON b.Id = q.DMND_ID_ACTION_2 LEFT JOIN rcs.PassageCfe w ON w.Id = b.IdPassageCfe
                 WHERE q.DMND_ID_ACTRC = a.Id AND q.DMND_CODE_PROSS = a.CodeProcessus ORDER BY q.DMND_ID_DMND) declaration
-            OUTER APPLY (SELECT TOP (1) q.DMND_ID_ACTRC action_, RTRIM(w.PSSGC_NUM_LIAISON) liasse FROM v2.DEMANDE q JOIN rcs.Action b ON b.Id = q.DMND_ID_ACTRC LEFT JOIN v2.PASSAGE_CFE w ON w.PSSGC_ID_PSSCF = b.IdPassageCfe
+            OUTER APPLY (SELECT TOP (1) q.DMND_ID_ACTRC action_, RTRIM(w.NumeroLiaison) liasse FROM v2.DEMANDE q JOIN rcs.Action b ON b.Id = q.DMND_ID_ACTRC LEFT JOIN rcs.PassageCfe w ON w.Id = b.IdPassageCfe
                 WHERE q.DMND_ID_ACTION_2 = a.Id ORDER BY q.DMND_ID_DMND) formalite
             WHERE i.Id = @i ORDER BY a.Id;
             """, baseGreffe);

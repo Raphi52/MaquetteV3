@@ -81,10 +81,10 @@ public static class PiecesRequi
 
     /// <summary>Les formalités d'un dossier passées par un CFE, et la liasse numérisée de chacune.</summary>
     private const string Formalites = """
-        SELECT c.PSSGC_ID_PSSCF AS Id, i.NumeroChrono, i.DateFormalite, COALESCE(NULLIF(c.PSSGC_NUM_LIAISON, ''), c.PSSGC_NUM_LIAISON_OLD) AS Liaison, c.PSSGC_VIDI_GUID_LIASSE AS Guid,
+        SELECT c.Id, i.NumeroChrono, i.DateFormalite, COALESCE(NULLIF(c.NumeroLiaison, ''), c.AncienNumeroLiaison) AS Liaison, c.GuidLiasse AS Guid,
                COALESCE(NULLIF(LTRIM(RTRIM(t.R_TYPELIASSE_LIBELLE_ECRAN)), ''), 'Formalité') AS Libelle
-        FROM rcs.Action AS a JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN v2.PASSAGE_CFE AS c ON c.PSSGC_ID_PSSCF = a.IdPassageCfe
-        LEFT JOIN v2.TYPE_LIASSE_CFE AS t ON t.R_TYPELIASSE_VALEUR = c.PSSGC_TYPE_LIASSE_CFE WHERE a.IdDossier = @id
+        FROM rcs.Action AS a JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
+        LEFT JOIN v2.TYPE_LIASSE_CFE AS t ON t.R_TYPELIASSE_VALEUR = c.TypeLiasse WHERE a.IdDossier = @id
         """;
 
     public static async Task<DecisionsRequiLues> LireDecisionsAsync(SqlConnection cn, DecisionsRequiDemandees d, CancellationToken ct)
@@ -164,7 +164,7 @@ public static class PiecesRequi
             if (c.Type == "FORM")
             {
                 if (cible.Dossier is null) return ([], "un non-inscrit n'a pas de formalité");
-                await using var r = await geste.LireAsync(Formalites + " AND c.PSSGC_ID_PSSCF = @p", ct, new SqlParameter("@id", cible.Dossier), new SqlParameter("@p", c.Acte));
+                await using var r = await geste.LireAsync(Formalites + " AND c.Id = @p", ct, new SqlParameter("@id", cible.Dossier), new SqlParameter("@p", c.Acte));
                 if (!await r.ReadAsync(ct) || r["Guid"] is not Guid liasse) return ([], $"la formalité {c.Acte} n'a pas de liasse numérisée dans ce dossier");
                 pieces.Add(new("FORM", c.Quantite, c.Acte, true, "DAS", "", "332", FormeLigne.Texte(r, "Libelle"), "", "", liasse));
                 continue;

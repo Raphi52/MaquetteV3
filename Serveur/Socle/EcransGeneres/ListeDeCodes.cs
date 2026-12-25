@@ -27,7 +27,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["NATURE_DILIGENCE_GROUPE"] = "rcs.GroupeDiligence", ["TYPE_RELANCE"] = "rcs.TypeRelance",
         ["ABREGE_PIECE"] = "rcs.TypeActe", ["CODE_DUREE_SOCIETE"] = "rcs.DureeSociete", ["CATEGORIE_DEPOT"] = "rcs.CategorieDepot", ["CODE_EVENEMENT_RCS"] = "rcs.TypeEvenementRegistre", ["CODE_MENTION"] = "rcs.TypeMention",
         ["DIVERGENCE_REFERENCE"] = "rcs.TypeDivergence", ["DIVERGENCE_TYPE_MOTIF"] = "rcs.MotifDivergence",
-        ["CODE_REGIME_MAT"] = "rcs.RegimeMatrimonial", ["FONCTION_DIRIGEANT"] = "rcs.FonctionDirigeant", ["FORME_PIECE"] = "rcs.FormePiece", ["MOTIF_IMMAT"] = "rcs.MotifImmatriculation", ["NATURE_ACTE"] = "rcs.NatureActe", ["TYPE_COLLEGIAL"] = "rcs.OrganeCollegial", ["TYPE_EXERCICE"] = "rcs.TypeExercice",
+        ["CODE_REGIME_MAT"] = "rcs.RegimeMatrimonial", ["CODE_REJET"] = "rcs.MotifRejetCasier", ["FONCTION_DIRIGEANT"] = "rcs.FonctionDirigeant", ["FORME_PIECE"] = "rcs.FormePiece", ["MOTIF_IMMAT"] = "rcs.MotifImmatriculation", ["NATURE_ACTE"] = "rcs.NatureActe", ["TYPE_COLLEGIAL"] = "rcs.OrganeCollegial", ["TYPE_EXERCICE"] = "rcs.TypeExercice",
         ["CATEGORIE_ETBLS_CFE"] = "rcs.CategorieEtablissement", ["DESTINATION_ETBLS_CFE"] = "rcs.DestinationEtablissement", ["ETAT_ETBLS_CFE"] = "rcs.EtatEtablissement",
         ["LIEU_EXERCICE_CFE"] = "rcs.LieuExercice", ["MODE_EXPLOITATION"] = "rcs.ModeExploitation", ["NATURE_ACTIVITES"] = "rcs.NatureActivite", ["ORIGINE_FONDS"] = "rcs.TypeOrigineFonds",
         ["ROLE_ENTOURAGE"] = "rcs.RoleEntourage",
@@ -48,6 +48,11 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["FISCAL_DECLARATION_CFE"] = Fermee(("BNC", "Régime spécial BNC"), ("DCON", "Déclaration controlée BNC"), ("MIC", "Micro Bic"), ("RF", "Revenu foncier"), ("RNBIC", "Réel normal BIC"), ("RNIS", "Réel normal  IS"), ("RSBIC", "Réel simplifié BIC"), ("RSIS", "Réel simpifié IS")),
         ["FISCAL_FRANCHISE_TVA_CFE"] = Fermee(("FRAN", "Franchise en base"), ("MR", "Mini Réel"), ("RN", "Réel normal"), ("RS", "Réel simplifié")),
         ["FISCAL_OPTION_TVA_CFE"] = Fermee(("AOIO", "Assujetissement à la TVA en cas d'opérations imposables sur option"), ("AOIO2", "Assujetissement TVA opérations imposables + Option déclaration annuelle"), ("DANN", "Option déclaration annuelle"), ("DTRI", "Option déclaration trimestrielle"), ("DTTV", "Option déclaration trimestrielle si TVA < 4000 €/an"), ("DTTV2", "Option déclaration trimestrielle TVA < 4000 €/an + Assujetissement TVA opérations imposables")),
+        // L'etat d'une demande de casier judiciaire (RCS-011).
+        ["ETAT_CJN"] = Fermee(("0", "à envoyer par la poste"), ("1", "à envoyer CJN"), ("2", "rejet casier (à corriger)"), ("3", "à communiquer juge"), ("4", "consulter parquet"),
+            ("5", "régularisation en cours"), ("6", "modification en cours"), ("7", "radiation en cours"), ("8", "pas de casier"), ("9", "terminer, à archiver")),
+        // Une saisine du juge commis a la surveillance du registre (RCS-012).
+        ["ETAT_JUGE_RCS"] = Fermee(("2", "à vérifier greffe"), ("3", "à communiquer juge"), ("5", "décision rendue"), ("6", "décision notifiée"), ("7", "appel formé"), ("8", "décision définitive"), ("9", "terminé")),
         ["LIEN_DATES_JAL"] = Fermee(("au", "du ... au ..."), ("et", "et aussi le ..."), ("RE", "rectificatif du ...")),
     };
 

@@ -118,7 +118,7 @@ internal static class NotificationsLcV2
         SELECT l.* FROM (
             SELECT n.NTFXML_ID_NTFXML AS Id, n.NTFXML_TYPE_NOTIFICATION AS TypeNotif, n.NTFXML_CODE_GREFFE AS CodeGreffe, d.DMND_ID_AFFRE AS Affaire,
                    d.DMND_NUM_DEMANDE AS NumDemande, f.FACTU_NUMERO_FACTURE AS Facture, i.NumeroChrono AS Chrono, n.NTFXML_DATE_GENERATION AS Generation,
-                   s.NumeroGestion, s.Siren, t.R_TYPENOTIFI_CODE_TARIF AS CodeTarif, a.DateArrivee, p.PSSGC_DATE_CFE AS DateCfe, cn.Abrege AS AbregeClient,
+                   s.NumeroGestion, s.Siren, t.R_TYPENOTIFI_CODE_TARIF AS CodeTarif, a.DateArrivee, p.DateCfe, cn.Abrege AS AbregeClient,
                    cg.Libelle AS Greffe, cg.NomGreffe AS NomGreffe, cg.TauxTva AS TauxTva,
                    d.DMND_NOM AS NomDemande, e.Denomination, e.Civilite, n.NTFXML_ID_ENCMT AS Encaissement,
                    CASE WHEN EXISTS (SELECT 1 FROM rec.Client AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut = 'A') THEN 1 ELSE 0 END AS Edi,
@@ -136,7 +136,7 @@ internal static class NotificationsLcV2
             INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE
             INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
             LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-            LEFT JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe
+            LEFT JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe
             LEFT JOIN v2.AFFAIRE AS af ON af.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE
             LEFT JOIN soc.Compte AS u ON u.IdV2 = af.AFFRE_ID_UTLST_CREATION
             WHERE /*filtres*/

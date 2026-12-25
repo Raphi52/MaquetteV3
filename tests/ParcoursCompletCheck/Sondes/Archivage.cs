@@ -31,9 +31,6 @@ public sealed class SondeArchivage : ISondeEcran
         IF COL_LENGTH('v2.ACTION_RCS_GED_ANNEXES', 'ACRGA_DATE_CREATION') IS NULL ALTER TABLE v2.ACTION_RCS_GED_ANNEXES ADD ACRGA_DATE_CREATION datetime NULL;
         IF COL_LENGTH('v2.ACTION_RCS_GED_ANNEXES', 'ACRGA_NOM_UTILISATEUR_CREATION') IS NULL
             ALTER TABLE v2.ACTION_RCS_GED_ANNEXES ADD ACRGA_NOM_UTILISATEUR_CREATION varchar(50) NULL;
-        IF OBJECT_ID(N'v2.PASSAGE_CFE') IS NULL
-            CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY, PSSGC_VIDI_GUID_LIASSE uniqueidentifier NULL);
-        IF COL_LENGTH('v2.PASSAGE_CFE', 'PSSGC_VIDI_GUID_LIASSE') IS NULL ALTER TABLE v2.PASSAGE_CFE ADD PSSGC_VIDI_GUID_LIASSE uniqueidentifier NULL;
         """, $"""
         SET IDENTITY_INSERT rcs.Personne ON;
         INSERT INTO rcs.Personne (Id, Nature) VALUES ({AEditer}, 'Morale'), ({Numerise}, 'Morale');
@@ -50,7 +47,9 @@ public sealed class SondeArchivage : ISondeEcran
         SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
         INSERT INTO rcs.InscriptionRegistre (Id, DateFormalite, NumeroChrono, TypeInscription) VALUES (4100221, '19850301', '0', 'M'), (4100222, '19850301', '0', 'M');
         SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
-        INSERT INTO v2.PASSAGE_CFE (PSSGC_ID_PSSCF, PSSGC_VIDI_GUID_LIASSE) VALUES (4100231, NULL), (4100232, NEWID());
+        SET IDENTITY_INSERT rcs.PassageCfe ON;
+        INSERT INTO rcs.PassageCfe (Id, CentreFormalites, GuidLiasse) VALUES (4100231, 'G', NULL), (4100232, 'G', NEWID());
+        SET IDENTITY_INSERT rcs.PassageCfe OFF;
         SET IDENTITY_INSERT rcs.Action ON;
         INSERT INTO rcs.Action (Id, IdDossier, IdInscriptionRegistre, IdPassageCfe, CodeProcessus, EtatAction) VALUES
             (4100211, {AEditer}, 4100221, 4100231, 'MODIF', '2'), (4100212, {Numerise}, 4100222, 4100232, 'MODIF', '2');
