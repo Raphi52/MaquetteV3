@@ -8,6 +8,8 @@ using RigV3.Serveur.Socle.Editions;
 // dernieres : une edition choisie. Ici cinq editions par modele (moins s'il en existe moins), dans l'ordre de l'empreinte SHA-256 de leur identifiant : au
 // hasard quant au contenu, les memes a chaque appel ; les documents que l'agent a repris dans Word ne passent qu'apres les autres. Chacune est jugee deux fois, ses donnees champ par champ et son document mot a mot.
 //   « --tirage »                les modeles judiciaires demandes depuis 2025 que editions.md ne dit pas « couvert » ; « --tirage=EDIT_MESUR,LOT2_OJRCS… » : ces processus ou ces modeles, couverts compris
+//   « --tirage --word »         ceux que RIG v2 imprime avec leur version Word (ModelesWord.cs), couverts compris : la fusion seule, sur le XML de RIG v2 (DocumentsWordLot2.cs) ; aucune copie
+//   « --tirage[=…] --par=2 »    deux editions par modele au lieu de cinq
 //   « --tirage[=…] --liste »    le tirage seul, a donner a la copie : RigV3.Repetition demandes-a-soi --editions <ids> --fichier <jeu a soi>
 //   « --tirage[=…] --sans-document »   les donnees seules, sans Word, le XML de RIG v2 garde d'un passage a l'autre : pour travailler, pas pour prouver
 //   « --par-modele=8 »         huit editions par modele au lieu de cinq
@@ -24,15 +26,15 @@ internal static partial class Programme
 
     /// <summary>Un processus d'edition du judiciaire : les siens propres (EDIT_…, moins les inscriptions et la saisie), et les surveillances.</summary>
     private static bool EstJudiciaire(string processus)
-        => processus is not ("EDIT_INSCR" or "EDIT_LRAR") && processus.StartsWith("ED", StringComparison.Ordinal) || processus is "SURV_DCA" or "SURV_DBE" or "MODI";
+        => Argument("--word") is not null && processus is ("CDAS_LOT2" or "ALL_INSCRIPTIONS_LOT2" or "ARECLAREJ_LOT2" or "ARECLARET_LOT2" or "DIVERGENCE_LOT2" or "SURVEILLANCES") || processus is not ("EDIT_INSCR" or "EDIT_LRAR") && processus.StartsWith("ED", StringComparison.Ordinal) || processus is "SURV_DCA" or "SURV_DBE" or "MODI";
 
     /// <summary>Les editions tirees de chaque modele (code et processus), en une lecture : une requete par modele prenait plus de huit minutes sur RIG_DEV.</summary>
     private static async Task<ILookup<(string Code, string Processus), int>> TirerEditionsAsync(SqlConnection v2, IReadOnlyCollection<string>? nommes = null)
     {
         await using var cmd = new SqlCommand("""
-            SELECT x.Code, x.Processus, x.Id FROM (SELECT d.DMNED_ID_DMNED AS Id, d.DMNED_CODE_MAQUETTE AS Code, d.DMNED_CODE_PROCESSUS AS Processus, CASE WHEN d.DMNED_LOT LIKE 'AMI%' THEN 0 ELSE 1 END AS HorsCentre, d.DMNED_NUM_DOCUMENT_FLUX AS Flux, d.DMNED_NUM_DOCUMENT_EDITION AS Document,
+            SELECT x.Code, x.Processus, x.Id, CONVERT(bit, CASE WHEN g.GDRG_NOM_FICHIER LIKE '%.v[0-9]%.doc%' THEN 1 ELSE 0 END), ISNULL((SELECT TOP (1) m.MQTT_USE_DOCX FROM dbo.MAQUETTE AS m WHERE m.MQTT_CODE_MAQUETTE = x.Code), 0) FROM (SELECT d.DMNED_ID_DMNED AS Id, d.DMNED_CODE_MAQUETTE AS Code, d.DMNED_CODE_PROCESSUS AS Processus, CASE WHEN d.DMNED_LOT LIKE 'AMI%' THEN 0 ELSE 1 END AS HorsCentre, d.DMNED_NUM_DOCUMENT_FLUX AS Flux, d.DMNED_NUM_DOCUMENT_EDITION AS Document,
                     ROW_NUMBER() OVER (PARTITION BY d.DMNED_CODE_MAQUETTE, d.DMNED_CODE_PROCESSUS ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), d.DMNED_ID_DMNED))) AS Rang
-                FROM dbo.DEMANDE_EDITION AS d WHERE d.DMNED_DATE_CREATION >= '20250101' AND d.DMNED_ID_DMNED <= @x AND (d.DMNED_CODE_PROCESSUS LIKE 'ED%' OR d.DMNED_CODE_PROCESSUS IN ('SURV_DCA', 'SURV_DBE', 'MODI'))
+                FROM dbo.DEMANDE_EDITION AS d WHERE d.DMNED_DATE_CREATION >= @depuis AND d.DMNED_ID_DMNED <= @x AND (d.DMNED_CODE_PROCESSUS LIKE 'ED%' OR d.DMNED_CODE_PROCESSUS IN ('SURV_DCA', 'SURV_DBE', 'MODI', 'CDAS_LOT2', 'ALL_INSCRIPTIONS_LOT2', 'ARECLAREJ_LOT2', 'ARECLARET_LOT2', 'DIVERGENCE_LOT2', 'SURVEILLANCES'))
                 AND d.DMNED_NUM_DOCUMENT_FLUX IS NOT NULL AND d.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL
                 AND (@plieuse = 0 OR d.DMNED_ID_DMNED_REEDITEE IS NULL)
                 AND (@codes = '' OR d.DMNED_CODE_MAQUETTE IN (SELECT value FROM STRING_SPLIT(@codes, ',')))) AS x
@@ -43,13 +45,16 @@ internal static partial class Programme
             ORDER BY CASE WHEN @plieuse = 1 THEN x.HorsCentre ELSE 0 END, CASE WHEN g.GDRG_APPLICATION_ARCHIVAGE <> 'RigAffichageDoc' AND ABS(DATEDIFF(minute, f.GDRG_DATE_ARCHIVAGE, g.GDRG_DATE_ARCHIVAGE)) < 60 THEN 0 ELSE 1 END, x.Rang
             """, v2) { CommandTimeout = 600 };
         cmd.Parameters.AddWithValue("@x", DerniereEditionSure);
+        // RIG v2 imprime ses versions Word depuis le 28/08/2026 : sans ce jour, un modele tres demande n'en aurait aucune parmi ses 400 premieres.
+        cmd.Parameters.AddWithValue("@depuis", Argument("--word") is not null ? new DateTime(2026, 8, 28) : new DateTime(2025, 1, 1));
         cmd.Parameters.AddWithValue("@plieuse", Argument("--plieuse") is null ? 0 : 1);
         // Des modeles nommes se cherchent dans TOUTES leurs editions : RIG_DEV n'a garde qu'un document des 7 337 de LOT2_JC_NOTIFCC_DR, hors des 400 premieres.
         cmd.Parameters.AddWithValue("@codes", string.Join(',', nommes ?? []));
-        var tirees = new List<((string, string) Modele, int Id)>();
+        var tirees = new List<((string, string) Modele, int Id, bool DuJour)>();
         await using var r = await cmd.ExecuteReaderAsync();
-        while (await r.ReadAsync()) tirees.Add(((r.GetString(0).Trim().ToUpperInvariant(), r.GetString(1).Trim()), r.GetInt32(2)));
-        return tirees.ToLookup(t => t.Modele, t => t.Id);
+        while (await r.ReadAsync()) tirees.Add(((r.GetString(0).Trim().ToUpperInvariant(), r.GetString(1).Trim()), r.GetInt32(2), r.GetBoolean(3) == r.GetBoolean(4)));
+        // Un modele a deux versions, .html et Word : seuls comptent les documents de celle que RIG v2 imprime aujourd'hui (MQTT_USE_DOCX), s'il en a deja fait.
+        return tirees.GroupBy(t => t.Modele).SelectMany(g => Argument("--word") is not null || g.Any(t => t.DuJour) ? g.Where(t => t.DuJour) : g).ToLookup(t => t.Modele, t => t.Id);
     }
 
     private static async Task<int> TirageAsync(SqlConnection v3, SqlConnection v2, string sortie)
@@ -62,6 +67,15 @@ internal static partial class Programme
             modeles = [.. modeles.Where(m => f.Contains(m.Code) || f.Contains(m.Processus))];
             if (modeles.All(m => f.Contains(m.Code))) nommes = [.. modeles.Select(m => m.Code)];
         }
+        else if (Argument("--word") is not null)
+        {
+            // « --tirage --word » : tous les modeles que RIG v2 imprime avec leur version Word, couverts compris (ModelesWord.cs).
+            await using var cmd = new SqlCommand("SELECT MQTT_CODE_MAQUETTE FROM dbo.MAQUETTE WHERE MQTT_USE_DOCX = 1", v2);
+            var versionsWord = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync()) versionsWord.Add(r.GetString(0).Trim());
+            modeles = [.. modeles.Where(m => versionsWord.Contains(m.Code))];
+        }
         else
         {
             var editions = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../docs/reconstruction/couverture-v2/editions.md"));
@@ -70,7 +84,7 @@ internal static partial class Programme
         }
         var tirage = new List<(ModeleDemande Modele, List<int> Editions)>();
         var editionsDe = await TirerEditionsAsync(v2, nommes);
-        foreach (var m in modeles) tirage.Add((m, [.. editionsDe[(m.Code.ToUpperInvariant(), m.Processus)].Take(TirageParModele)]));
+        foreach (var m in modeles) tirage.Add((m, [.. editionsDe[(m.Code.ToUpperInvariant(), m.Processus)].Take(int.TryParse(Argument("--par=")?.Split('=', 2)[1], out var par) ? par : TirageParModele)]));
         if (Argument("--liste") is not null)
         {
             Console.WriteLine($"TIRAGE : {tirage.Count} modèles, {tirage.Sum(t => t.Editions.Count)} éditions");
@@ -96,7 +110,7 @@ internal static partial class Programme
                 try
                 {
                     await GreffeDuJourAsync(v3, await DateFluxGardeeAsync(v2, id));
-                    r = sansDocument ? await DonneesSeulesAsync(v3, v2, m, id) : await UnModeleProcessusAsync(v3, v2, word, new(m.Code, m.Processus, id, ""), sortie);
+                    r = Argument("--word") is not null ? await FusionWordSeuleAsync(v3, v2, word, m.Code, id, sortie) : sansDocument ? await DonneesSeulesAsync(v3, v2, m, id) : await UnModeleProcessusAsync(v3, v2, word, new(m.Code, m.Processus, id, ""), sortie);
                 }
                 catch (Exception ex) when (ex is SqlException or IOException or XmlException or InvalidOperationException or InvalidCastException)
                 { r = new(false, false, 0, 0, "erreur : " + ex.Message.Replace('\n', ' ').Replace('\r', ' ')); }

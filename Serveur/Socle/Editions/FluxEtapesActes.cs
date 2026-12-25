@@ -274,6 +274,8 @@ internal sealed partial class ExtractionJudiciaire
     public async Task ChiffresPcAsync(int? idEntite, string etape = "Chiffres PC", string colonne = "CHFPC_ID_PRCLL")
     {
         var c = idEntite is int id ? await Ligne($"SELECT TOP (1) * FROM v2.CHIFFRES_PC WHERE {colonne} = @p ORDER BY CHFPC_ID_CHFFP", ("@p", id)) : null;
+        // Une prevention sans chiffres : l'etape seule, sans operation (fiche 4448347 de RIG_DEV).
+        if (c is null && colonne == "CHFPC_ID_PREVE") { Flux.Etape(etape); return; }
         Flux.Etape(etape).Operation(etape).Ult("ID_CHFFP : ID Chiffre PC", T(c, "CHFPC_ID_CHFFP")).Ult("Chiffre affaire", Montant(c, "CHFPC_CHIFFRE_AFFAIRE"))
             .Ult("Salaries ouverture", T(c, "CHFPC_SALARIES_OUVERTURE")).Ult("Salarie plan", T(c, "CHFPC_SALARIES_PLAN")).Ult("Age entreprise", T(c, "CHFPC_AGE_ENTREPRISE"))
             .Ult("Total Actif Declare", Montant(c, "CHFPC_ACTIF_DECLARE")).Ult("Total Passif Declare", Montant(c, "CHFPC_DECLARE_TOTAL"))

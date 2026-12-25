@@ -421,7 +421,29 @@ public sealed class Surveillant(BaseRig commune, CatalogueGreffes catalogue, Mot
         var alertes = new List<AlerteExploitation>(await LireAlertesAsync("WHERE FermeeLe IS NULL", ct));
         alertes.AddRange(await LireAlertesAsync("WHERE FermeeLe IS NOT NULL", ct, 50));
         var dernier = greffes.Max(g => g.VerifieLe);
-        return new EtatSupervision(dernier, [.. greffes], [.. traitements], [.. alertes]);
+        return new EtatSupervision(dernier, [.. greffes], [.. traitements], [.. alertes]) { Planifies = [.. await PlanifiesAsync(cn, [.. greffes.Select(g => g.Code)], ct)] };
+    }
+
+    /// <summary>Chaque traitement de ce serveur, son horaire, ses greffes et son dernier passage dans chacun : ce qu'EdiAdmin et le planificateur Windows montraient, plus le bilan.</summary>
+    private async Task<List<TraitementPlanifie>> PlanifiesAsync(SqlConnection cn, string[] codes, CancellationToken ct)
+    {
+        var passages = new Dictionary<string, List<PassageTraitement>>(StringComparer.OrdinalIgnoreCase);
+        await using (var cmd = new SqlCommand("""
+            SELECT Traitement, CodeGreffe, Periode, DebutLe, FinLe, Essais, NombreErreurs, Bilan FROM (
+                SELECT *, ROW_NUMBER() OVER (PARTITION BY Traitement, CodeGreffe ORDER BY DebutLe DESC, Id DESC) AS Rang FROM soc.PassageTraitement) AS p WHERE Rang = 1
+            UNION ALL
+            SELECT Traitement, CodeGreffe, LEFT(Charge, 100), DeposeLe, TraiteLe, Essais, 0, NULL FROM (
+                SELECT *, ROW_NUMBER() OVER (PARTITION BY Traitement, CodeGreffe ORDER BY Id DESC) AS Rang FROM soc.FileTraitement WHERE Etat = 'fait' AND CodeGreffe IS NOT NULL) AS f
+            WHERE Rang = 1 AND NOT EXISTS (SELECT 1 FROM soc.PassageTraitement AS p WHERE p.Traitement = f.Traitement)
+            ORDER BY Traitement, CodeGreffe;
+            """, cn))
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
+            while (await r.ReadAsync(ct))
+            {
+                if (!passages.TryGetValue(r.GetString(0), out var liste)) passages[r.GetString(0)] = liste = [];
+                liste.Add(new PassageTraitement(r.GetString(1), r.GetString(2), Instant(r, 3)!.Value, Instant(r, 4), r.GetInt32(5), r.GetInt32(6), Texte(r, 7)));
+            }
+        return [.. moteur.Planifies.Select(p => new TraitementPlanifie(p.Nom, p.Horaire?.Horaire, p.Horaire is null ? [] : [.. codes.Where(p.Horaire.EstActif)], [.. passages.GetValueOrDefault(p.Nom) ?? []]))];
     }
 
     private async Task<IReadOnlyList<AlerteExploitation>> LireAlertesAsync(string condition, CancellationToken ct, int auPlus = 1000)
