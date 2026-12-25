@@ -26,22 +26,23 @@ internal static partial class Programme
 
     private static Dictionary<string, DateTime>? _versionsWord;
 
-    /// <summary>Le nom de chaque version Word en service dans RIG v2, et le jour ou elle y est entree.</summary>
+    /// <summary>Le nom de chaque version Word en service dans RIG v2, et le jour ou la premiere de ce nom y est entree.</summary>
     private static async Task<IReadOnlyDictionary<string, DateTime>> VersionsWordAsync(SqlConnection v2)
     {
         if (_versionsWord is not null) return _versionsWord;
         var versions = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         await using var cmd = new SqlCommand("""
-            SELECT g.GDRG_NOM_FICHIER, g.GDRG_DATE_ARCHIVAGE FROM dbo.MAQUETTE AS m INNER LOOP JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT_DOCX
+            SELECT g.GDRG_NOM_FICHIER, CASE WHEN g.GDRG_NOM_FICHIER LIKE '%.v[0-9]%.docx' THEN g.GDRG_DATE_ARCHIVAGE ELSE (SELECT MIN(p.GDRG_DATE_ARCHIVAGE) FROM dbo.GED_RIG AS p
+                WHERE p.GDRG_NOM_FICHIER = g.GDRG_NOM_FICHIER AND p.GDRG_APPLICATION_ARCHIVAGE IN ('testMaquette', 'MajMaquette', g.GDRG_APPLICATION_ARCHIVAGE)) END FROM dbo.MAQUETTE AS m INNER LOOP JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT_DOCX
             WHERE m.MQTT_USE_DOCX = 1 AND g.GDRG_NOM_FICHIER IS NOT NULL AND g.GDRG_DATE_ARCHIVAGE IS NOT NULL
-            """, v2);
+            """, v2) { CommandTimeout = 600 };
         await using var r = await cmd.ExecuteReaderAsync();
         while (await r.ReadAsync()) versions[r.GetString(0).Trim()] = r.GetDateTime(1);
         return _versionsWord = versions;
     }
 
     /// <summary>Le document porte le nom de sa maquette Word : « maquetteOri(CODE).v2.doc », ou, d'une maquette reprise a la main, « LOT2_CERT_OPP.doc » pour « LOT2_CERT_OPP.docx » ; de celle-ci,
-    /// seuls comptent les documents faits depuis sa mise en service, les autres viennent d'une version que RIG_DEV n'a plus.</summary>
+    /// seuls comptent les documents faits depuis la premiere version que RIG_DEV a gardee ; chacun se rejoue avec celle de son jour (<see cref="MaquetteDuJourAsync"/>).</summary>
     private static bool EstVersionWord(string nom, DateTime le, IReadOnlyDictionary<string, DateTime> versions)
         => Regex.IsMatch(nom, @"\.v\d+\.docx?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
            || versions.TryGetValue(Path.ChangeExtension(nom.Trim(), ".docx"), out var depuis) && le >= depuis;
@@ -74,6 +75,29 @@ internal static partial class Programme
         // « Chefs-Chef(tabulation)-texte » : RIG v2 lit le champ « Chefs-Chef », qui n'a pas de valeur ; sans tabulation, la valeur.
         var coupe = Fusion($"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}<w:r><w:t>[</w:t></w:r>{Champ("Chefs-Chef</w:instrText></w:r><w:r><w:tab/></w:r><w:r><w:instrText>-texte")}<w:r><w:t>]</w:t></w:r>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros"]);
         Exiger(coupe == "[]", $"fusion Word : le nom d'un champ s'arrête à la première tabulation ({coupe})");
+        // La zone contenue se ferme avant ses donnees (3801_HEVEPC) : RIG v2 la referme apres, et chaque occurrence sort.
+        var refermee = Fusion($"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Champ("TableEnd:Chef")}{Champ("Chefs-Chef-texte")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros", "20 euros"]);
+        Exiger(refermee == "100 euros20 euros", $"fusion Word : une zone fermée avant ses données sort toutes ses occurrences ({refermee})");
+        // Un champ « IF » dont les champs de fusion ont recu leur valeur (LOT2_CERT_FAILLITE) ; le guillemet d'une valeur n'en ferme pas le texte.
+        static string Si(string comparateur) => "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> IF \"</w:instrText></w:r>" + Champ("Chefs-Chef-texte")
+            + $"<w:r><w:instrText xml:space=\"preserve\">\" {comparateur} \"\" \"Soit </w:instrText></w:r>" + Champ("Chefs-Chef-texte")
+            + "<w:r><w:instrText xml:space=\"preserve\">\" Néant. </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        string Condition(string comparateur, string valeur) => Fusion($"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Si(comparateur)}{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", [valeur]);
+        var conditions = string.Join(" / ", Condition("&lt;&gt;", "20 \"euros\""), Condition("&lt;&gt;", ""), Condition("=", ""));
+        Exiger(conditions == "Soit 20 \"euros\" / Néant. / Soit ", $"fusion Word : un champ IF rend la branche que ses valeurs choisissent ({conditions})");
+    }
+
+    /// <summary>La maquette Word qu'avait RIG v2 quand il a fait ce document, si le modele a change depuis (LOT2_CERT_FAILLITE, remplace le 17/12/2026) ; null : celle d'aujourd'hui convient. Un document
+    /// « CODE.doc » vient d'une maquette « CODE.docx », rangee dans la GED a chaque version.</summary>
+    private static async Task<byte[]?> MaquetteDuJourAsync(SqlConnection v2, string modele, string numero)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT TOP (1) m.GDRG_NUM_DOCUMENT FROM dbo.GED_RIG AS d INNER JOIN dbo.GED_RIG AS m ON m.GDRG_NOM_FICHIER = @modele + '.docx' AND m.GDRG_DATE_ARCHIVAGE <= d.GDRG_DATE_ARCHIVAGE
+            WHERE d.GDRG_NUM_DOCUMENT = @n AND d.GDRG_NOM_FICHIER = @modele + '.doc' AND m.GDRG_APPLICATION_ARCHIVAGE IN ('testMaquette', 'MajMaquette') ORDER BY m.GDRG_DATE_ARCHIVAGE DESC
+            """, v2) { CommandTimeout = 600 };
+        cmd.Parameters.AddWithValue("@modele", modele.Trim());
+        cmd.Parameters.AddWithValue("@n", numero);
+        return await cmd.ExecuteScalarAsync() is string maquette ? await DocumentV2Async(v2, maquette) : null;
     }
 
     /// <summary>La mise en page d'un document, lue par Word. Une ligne : page, hauteur du paragraphe sur la page (points), texte.</summary>
@@ -183,7 +207,7 @@ internal static partial class Programme
     {
         if (await MoteurModelesHtml.EditionAsync(v2, id, CancellationToken.None, "dbo") is not { NumeroDocument: { } numero } e || await FluxV2Async(v2, id) is not { } flux || await DocumentV2Async(v2, numero) is not { } docV2)
             return new(false, false, 0, 0, "XML ou document de RIG v2 illisible dans RIG_DEV");
-        if (await ModelesWord.DocumentAsync(v3, e, flux, await DateDocumentV2Async(v2, numero), CancellationToken.None) is not { } docx) return new(true, false, 0, 0, "pas de version Word dans la base V3");
+        if (await ModelesWord.DocumentAsync(v3, e, flux, await DateDocumentV2Async(v2, numero), CancellationToken.None, await MaquetteDuJourAsync(v2, modele, numero)) is not { } docx) return new(true, false, 0, 0, "pas de version Word dans la base V3");
         var texteV2 = word.Lire(docV2, ".doc");
         var images = word.Images;
         var texteV3 = word.Lire(docx, ".docx");

@@ -15,6 +15,8 @@ Ce que chaque bloc compte :
   - documents : une maquette pèse ses éditions depuis 2025. Une même maquette porte jusqu'à trois lignes (maquette Crystal, fiche MAQUETTE,
     code demandé) : elle ne compte qu'une fois, à son meilleur statut. Sans ce dédoublonnage, les couverts en double faussent le total
     (52 % puis 57 % annoncés le 22/12/2026 sur le même code) ;
+    La ligne « dont … une seule édition » dit la part prouvée par UNE édition, la première égale trouvée. 3801_DEPOT_INS, noté terminé ainsi,
+    n'avait ni déposant ni adresse sur aucun des 14 vrais dépôts tirés au sort (25/12/2026) ;
   - échanges : un partenaire = une part égale, son volume n'étant pas comparable d'un partenaire à l'autre.
 tests/CouvertureV2Check compte, lui, chaque ligne à égalité et contrôle les preuves : il décide si une ligne a le droit d'être « couvert ».
 
@@ -78,6 +80,16 @@ def documents(texte):
     return vus
 
 
+def une_seule_edition(texte):
+    """Les documents « couvert » dont la seule preuve est UNE demande d'édition, celle qui était égale, jamais un tirage au sort : {maquette: usage}."""
+    choisis, tires = set(), set()
+    for _, c, r in lignes(texte):
+        if c[r] == 'couvert':
+            preuve = ' '.join(c[r + 1:-2])
+            (tires if re.search(r'tirage|au sort|au hasard', preuve) else choisis if re.search(r"demande d'édition \d+", preuve) else set()).add(cle_document(c[0]))
+    return {cle: n for cle, (statut, n, _) in documents(texte).items() if statut == 'couvert' and cle in choisis - tires}
+
+
 def echanges(texte):
     return {c[0]: (c[r], 1, c[1]) for s, c, r in lignes(texte) if s.startswith('2.')}
 
@@ -115,6 +127,10 @@ def essai():
         '| A | l | couvert | parcours complet du 19/12 : VERT | 30 depuis 2025 | 9 |',
         '| B | l | couvert | parcours complet du 19/12 : VERT ; 20 demandes de RIG_DEV rejouées | 20 depuis 2025 | 9 |',
         '| C | l | partiel | parcours complet du 19/12 : ROUGE | 10 depuis 2025 | 9 |'))), {'A': 30})
+    faits['documents : une seule édition choisie, sans la maquette tirée au sort'] = (une_seule_edition('\n'.join((
+        "| A | m | couvert | demande d'édition 12 de RIG_DEV, égale | 30 depuis 2025 | — |",
+        "| B | m | couvert | demande d'édition 13 de RIG_DEV, égale ; tirage au sort : 4 sur 4 | 20 depuis 2025 | — |",
+        "| C | m | partiel | demande d'édition 14 de RIG_DEV | 10 depuis 2025 | 9 |"))), {'A': 30})
     rates = [f'{quoi} : {obtenu} au lieu de {attendu}' for quoi, (obtenu, attendu) in faits.items() if obtenu != attendu]
     print('\n'.join(rates) if rates else f'Essai : {len(faits)} contrôles justes.')
     return 1 if rates else 0
@@ -137,6 +153,9 @@ def main(options):
         if lecteur is ecrans:
             seuls = parcours_seul(texte)
             print(f"{'':10s} dont  {100 * sum(seuls.values()) / total:5.1f} %   sans comparaison à RIG v2 ({len(seuls)} écrans, parcours d'essai seul)")
+        if lecteur is documents:
+            seules = une_seule_edition(texte)
+            print(f"{'':10s} dont  {100 * sum(seules.values()) / total:5.1f} %   prouvés sur une seule édition, choisie parce qu'elle était égale ({len(seules)} modèles)")
         if depuis:
             avant = lecteur(lire(fichier, depuis))
             _, ancien = parts(avant)

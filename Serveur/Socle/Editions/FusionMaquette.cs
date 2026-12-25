@@ -90,7 +90,9 @@ internal static class FusionMaquette
         var doc = XDocument.Load(new MemoryStream(xml), LoadOptions.PreserveWhitespace);
         var racine = doc.Root ?? throw new InvalidDataException("Partie Word vide.");
         Marquer(racine, donnees.CommeAspose);
+        if (donnees.CommeAspose) RefermerApresLesDonnees(racine);
         FusionnerPortee(racine, Contexte.Racine(donnees));
+        if (donnees.CommeAspose) CalculerConditions(racine);
         foreach (var saut in racine.Descendants(W + "r").Where(r => r.Attribute(Coupure) is not null).ToList()) Couper(saut);
         if (donnees.CommeAspose) racine.Descendants(W + "r").Where(r => r.Elements().All(e => e.Name == W + "rPr")).ToList().ForEach(r => r.Remove());
         // Une marque de region sans partenaire (TableStart sans TableEnd) disparait, comme Aspose la retire.
@@ -148,7 +150,9 @@ internal static class FusionMaquette
                     foreach (var r in champ.Siennes.Append(course)) aRetirer.Remove(r);
                     continue;
                 }
-                var rPr = (champ.Resultat.FirstOrDefault() ?? champ.Debut).Element(W + "rPr");
+                // Un champ sans resultat, dont la marque d'ouverture n'a pas de mise en forme (LOT2_CERT_FAILLITE, dans ses « IF ») : celle de son code, comme Word.
+                var rPr = (champ.Resultat.FirstOrDefault() ?? champ.Debut).Element(W + "rPr")
+                          ?? (champ.Resultat.Count > 0 ? null : champ.Siennes.FirstOrDefault(r => r.Elements(W + "instrText").Any(t => !string.IsNullOrWhiteSpace(t.Value)))?.Element(W + "rPr"));
                 var marque = MarqueDe(champ.Code.ToString(), rPr, champ.Formulaire);
                 if (marque is not null)
                 {
@@ -225,6 +229,26 @@ internal static class FusionMaquette
 
     // ================================================================ 2. LES REGIONS, PUIS LES CHAMPS
 
+    /// <summary>La fin d'une region interne posee AVANT ses donnees passe apres elles, comme RIG v2 (FusionDocx._NormaliserRegionsMailMergeDupliquees, commit ae2c2f5fe) : l'ancien .html a ete converti
+    /// en « TableStart:EXT TableStart:INT TableEnd:INT donnees TableEnd:EXT », et les donnees ne sortaient que pour la premiere occurrence (3801_HEVEPC : une ligne d'un historique de 79).</summary>
+    private static void RefermerApresLesDonnees(XElement racine)
+    {
+        var champs = racine.Descendants(W + "r").Where(r => r.Attribute(Champ) is { } a && !a.Value.StartsWith('#')).ToList();
+        string? Region(int i, string prefixe) => (string)champs[i].Attribute(Champ)! is var v && v.StartsWith(prefixe, StringComparison.OrdinalIgnoreCase) ? v[prefixe.Length..] : null;
+        var aDeplacer = new List<(XElement Interne, XElement Externe)>();
+        for (var i = 0; i < champs.Count - 2; i++)
+        {
+            if (Region(i, Debut) is not { } externe || Region(i + 1, Debut) is not { } interne || Region(i + 2, Fin) is not { } ferme || !Pareil(interne, ferme)) continue;
+            if (FinDe([racine], champs[i], externe) is not { } fin) continue;
+            if (champs.Skip(i + 3).TakeWhile(c => c != fin).Any(c => !EstRegion((string)c.Attribute(Champ)!))) aDeplacer.Add((champs[i + 2], fin));
+        }
+        foreach (var (interne, externe) in aDeplacer)
+        {
+            interne.Remove();
+            externe.AddBeforeSelf(interne);
+        }
+    }
+
     /// <summary>Fusionne les regions de <paramref name="portee"/> (la plus externe d'abord, son contenu ensuite pour chaque ligne), puis ses
     /// champs avec <paramref name="contexte"/>.</summary>
     private static void FusionnerPortee(XElement portee, Contexte contexte)
@@ -240,6 +264,65 @@ internal static class FusionMaquette
         }
         foreach (var marque in portee.DescendantsAndSelf(W + "r").Where(r => r.Attribute(Champ) is { } a && !EstRegion(a.Value) && !a.Value.StartsWith('#')).ToList())
             marque.ReplaceWith(Courses(contexte.Valeur((string)marque.Attribute(Champ)!), marque.Element(W + "rPr"), contexte.CommeAspose));
+    }
+
+    /// <summary>Les champs « IF "a" &lt;&gt; "b" "si oui" "si non" » dont les champs de fusion viennent de recevoir leur valeur (LOT2_CERT_FAILLITE) : la branche retenue remplace le champ, comme le fait
+    /// Aspose pendant la fusion. Un champ d'une autre forme reste un champ, que Word calcule.</summary>
+    private static void CalculerConditions(XElement racine)
+    {
+        foreach (var debut in racine.Descendants(W + "r").Where(r => TypeDeChamp(r) == "begin").Reverse().ToList())
+        {
+            // Les plus internes d'abord (de la fin vers le debut) : un « IF » dans un « IF » est deja son resultat.
+            if (debut.ElementsAfterSelf().FirstOrDefault(e => TypeDeChamp(e) is not null and not "separate") is not { } fin || TypeDeChamp(fin) != "end") continue;
+            var champ = debut.ElementsAfterSelf().TakeWhile(e => e != fin).ToList();
+            if (Branche(champ.TakeWhile(e => TypeDeChamp(e) != "separate")) is not { } branche) continue;
+            debut.AddBeforeSelf(branche);
+            foreach (var e in champ.Append(debut).Append(fin)) e.Remove();
+        }
+    }
+
+    private static string? TypeDeChamp(XElement r) => (string?)r.Element(W + "fldChar")?.Attribute(W + "fldCharType");
+
+    /// <summary>Les courses de la branche retenue d'un champ « IF » ; null si son code n'est pas de cette forme. Un guillemet ne compte que dans le code du champ : celui d'une valeur fusionnee est du texte.</summary>
+    private static List<XElement>? Branche(IEnumerable<XElement> code)
+    {
+        var arguments = new List<(string Texte, List<XElement> Courses)>();
+        bool cite = false, ouvert = false;
+        void Ajouter(string texte, XElement course)
+        {
+            if (!ouvert) arguments.Add(("", []));
+            ouvert = true;
+            arguments[^1] = (arguments[^1].Texte + texte, arguments[^1].Courses);
+            arguments[^1].Courses.Add(course);
+        }
+        foreach (var course in code)
+        {
+            var rPr = course.Element(W + "rPr");
+            if (!course.Elements(W + "instrText").Any())
+            {
+                if (course.Name == W + "r" && course.Elements().Any(e => e.Name != W + "rPr") || course.Attribute(Coupure) is not null) Ajouter(string.Concat(course.Elements(W + "t").Select(t => t.Value)), new XElement(course));
+                continue;
+            }
+            foreach (var morceau in Regex.Split(string.Concat(course.Elements(W + "instrText").Select(t => t.Value)), "(\"|\\s+)"))
+            {
+                if (morceau.Length == 0) continue;
+                if (morceau == "\"")
+                {
+                    if (!cite && !ouvert) arguments.Add(("", []));
+                    (cite, ouvert) = (!cite, !cite);
+                }
+                else if (cite || !string.IsNullOrWhiteSpace(morceau)) Ajouter(morceau, Course(morceau, rPr));
+                else ouvert = false;
+            }
+        }
+        if (arguments.Count is not (5 or 6) || !arguments[0].Texte.Equals("IF", StringComparison.OrdinalIgnoreCase)) return null;
+        var egaux = arguments[1].Texte == arguments[3].Texte;
+        return arguments[2].Texte switch
+        {
+            "=" => egaux ? arguments[4].Courses : arguments.ElementAtOrDefault(5).Courses ?? [],
+            "<>" => egaux ? arguments.ElementAtOrDefault(5).Courses ?? [] : arguments[4].Courses,
+            _ => null,
+        };
     }
 
     /// <summary>Coupe le paragraphe de <paramref name="saut"/> : ce qui le suit passe dans un paragraphe neuf, de meme mise en forme.</summary>

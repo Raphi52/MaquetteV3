@@ -42,7 +42,7 @@ internal static class ModelesWord
         "3801_DEPOT_INS", "3801_DEPOT_INSPR", "3801_DEPOT_MESURE", "3801_DEPOT_PC", "3801_DEPOT_PRV", "3801_EX_AVIS_MISSION", "3801_EX_COURRIER", "3801_EX_DCI",
         "3801_EX_NOTIF_CADU", "3801_EX_NOTIF_MISSIO", "3801_EX_NOTIF_PRORO", "3801_EX_NOTIF_TAXE_E", "3801_EX_NOTIF_TAXE_P", "3801_EX_NOTIF_VA_EXP",
         "3801_EX_ORDO_CADU", "3801_EX_ORDO_CC", "3801_EX_ORDO_EXT_MIS", "3801_EX_ORDO_JUGE", "3801_EX_ORDO_REMP", "3801_EX_ORDO_TAXE", "3801_EX_ORDO_VA",
-        "3801_EX_RLC_DPT_RAPP", "3801_FICHEINFOPC", "3801_FICHE_CON/MAH", "3801_FICHE_PC", "3801_FICHE_PRESIDENT", "3801_FICHE_PRV", "3801_INJ-DEP_DOS_DEF",
+        "3801_EX_RLC_DPT_RAPP", "3801_FICHEINFOPC", "3801_FICHE_CON/MAH", "3801_FICHE_PC", "3801_FICHE_PRESIDENT", "3801_FICHE_PRV", "3801_HEVEPC", "3801_INJ-DEP_DOS_DEF",
         "3801_INJ-DEP_DOS_DEM", "3801_INJ_DEP_DOS_DEF", "3801_INVIT_MDJ_SIGNI", "3801_IPE_REJET", "3801_IP_ACCTT", "3801_IP_DOSSIER", "3801_IP_ORDO_EXECU", "3801_IP_ORDO_REJTT",
         "3801_IP_REJET", "3801_IP_REJET_PC", "3801_JC_COM_INCOMP", "3801_JC_NOTIF_INCOMP", "3801_JGT_REMPLADM", "3801_LDEC_LETTRE", "3801_LETTRE_DIR_CS",
         "3801_LETTRE_HUIS_AC", "3801_LETTRE_HUIS_CS", "3801_LETTRE_HUIS_DIR", "3801_LETTRE_HUIS_SAN", "3801_LETTRE_HUIS_STE", "3801_MDFEDIT", "3801_MDFSMD",
@@ -67,9 +67,9 @@ internal static class ModelesWord
         "3801_PTPG_LJ", "3801_PTPG_OUV", "3801_PVAUDINT", "3801_PVAUDPC", "3801_PVAUDPROC", "3801_PVAUD_GEN", "3801_PVAUD_JC", "3801_PVCONCI", "3801_PV_CARENCE",
         "3801_RC_NOTIF", "3801_RELFRAIS", "3801_REOUVDEB", "3801_SOLDE_CREDITEUR", "3801_bodacc_crea_40", "5601_JC_NOTIFCC_DEM", "AVISPROCEMO", "G38DBEINJFNOTIF",
         "G38DBEINJNOTIFPROC", "G38DBEINJREQUETE", "G38DBELETTREHUISS", "G38DBELIQASNOTIFPROC", "G38DBENOTIFASTREINT", "G38DBEORDASTR1000", "G38DBEORDASTR3000", "G38DBEORDRET",
-        "G38DBEORDRETDEP", "G38DBEPVNONDEP", "G38DBERENVOI", "G38DBERETROLEPROC", "G38DCAINJFORD", "G38DCANOTIFRETDIV", "G38DCANOTIFRETROLE", "G38DCAORDASTR1000",
+        "G38DBEORDRETDEP", "G38DBEPVNONDEP", "G38DBERENVOI", "G38DBERETROLEPROC", "G38DBEexeORDASTR1000", "G38DBEexeORDASTR3000", "G38DCAINJFORD", "G38DCANOTIFRETDIV", "G38DCANOTIFRETROLE", "G38DCAORDASTR1000",
         "G38DCAORDASTR1500", "G38DCAORDASTR3000", "G38DCAORDASTR500", "G38DCAORDASTR750", "G38DCAORDRET", "G38DCAORDRETDEP", "G38DCAORDRETNPAI", "G38DCAPVNONDEP",
-        "G38DCARENVOI", "G38DCARETROLE", "G38DCARETROLEPROC", "LOT2_CCREA_PLACET_A4", "LOT2_CERT_OPP", "LOT2_CORDJRCS_RECL", "LOT2_CORDJRCS_REFU", "LOT2_COURRIER_LIBRE",
+        "G38DCARENVOI", "G38DCARETROLE", "G38DCARETROLEPROC", "LOT2_CCREA_PLACET_A4", "LOT2_CERT_FAILLITE", "LOT2_CERT_OPP", "LOT2_CORDJRCS_RECL", "LOT2_CORDJRCS_REFU", "LOT2_COURRIER_LIBRE",
         "LOT2_DMDE_PROVISION", "LOT2_IP_2ND_EXECUT", "LOT2_IP_ACCTT", "LOT2_IP_CERT_LTR_NOP", "LOT2_IP_CERT_NON_OPP", "LOT2_IP_ENVOI_EXECUT", "LOT2_IP_NOTIF_ACCEP", "LOT2_IP_OPPO",
         "LOT2_IP_OPPO_POD", "LOT2_IP_OPPO_RENV_EX", "LOT2_IP_PV_OPPO", "LOT2_IP_RECL", "LOT2_IP_REFU", "LOT2_IP_REJET", "LOT2_IP_REJET_PC", "LOT2_IP_RETOUR_SIGNI", "LOT2_JCRPGELSOM", "LOT2_JC_AVIS_PROC",
         "LOT2_JC_COMATP_LSE", "LOT2_JC_COMCC_DR", "LOT2_JC_COMCC_PR", "LOT2_JC_COMGAL_L85", "LOT2_JC_COMGAL_LSE", "LOT2_JC_COMPART_LSE", "LOT2_JC_COM_CADUCITE",
@@ -86,9 +86,10 @@ internal static class ModelesWord
     };
 
     /// <summary>Le document Word de l'edition <paramref name="e"/>, fait avec <paramref name="flux"/> ; null si le modele n'a pas de version Word dans la base V3.</summary>
-    internal static async Task<byte[]?> DocumentAsync(SqlConnection cn, MoteurModelesHtml.Edition e, XmlDocument flux, DateTime date, CancellationToken ct)
+    /// <param name="maquette">La maquette a prendre au lieu de celle de la base : le banc rejoue une edition avec le modele du jour ou RIG v2 l'a faite.</param>
+    internal static async Task<byte[]?> DocumentAsync(SqlConnection cn, MoteurModelesHtml.Edition e, XmlDocument flux, DateTime date, CancellationToken ct, byte[]? maquette = null)
     {
-        var (maquette, _) = await DonneesEdition.MaquetteAsync(cn, null, e.Maquette, ct);
+        maquette ??= (await DonneesEdition.MaquetteAsync(cn, null, e.Maquette, ct)).Docx;
         if (maquette is null) return null;
         var simples = await DonneesEdition.GreffeAsync(cn, null, await GreffeEditions.CodeGreffeAsync(cn, ct), date, e.Designation, e.BlocAdresse, e.Reference, ct);
         return Fabriquer(maquette, simples, flux, await MoteurModelesHtml.ElementsAsync(cn, ct));
@@ -175,13 +176,14 @@ internal static class ModelesWord
     }
 
     /// <summary>
-    /// « 40, JUDO123 » : le code carre de RIG v2 (DatamatrixReplacingCallback) ; null si la balise n'a pas de code (RIG v2 la laisse, la V3 l'efface). La taille demandee ne sert pas : l'image
+    /// « 40, JUDO123 » : le code carre de RIG v2 (DatamatrixReplacingCallback) ; null si la balise n'a pas de code (RIG v2 la laisse, la V3 l'efface). Un code fait d'un seul blanc en est un pour RIG v2
+    /// (« {# 40, #} », la donnee manque : G38DBEexeORDASTR1000, 4447961) : il dessine le plus petit symbole. La taille demandee ne sert pas : l'image
     /// a celle d'AmiAsposeBarCode.GetDataMatrix(code, marge, 96) -- deux pixels par module, douze de marge a gauche et en haut, onze a droite et en bas (51 pour 14 modules, edition 4448070) --
     /// et elle flotte a droite de sa colonne, sans deplacer le texte. Le code se prend avec ses blancs (« {# 35, 2022O01234 #} ») : RIG v2 les encode, et le symbole en grandit d'un cran (4447724).
     /// </summary>
     private static XElement? CodeCarre(string balise, string partie, FusionDocx.Paquet paquet)
     {
-        if (balise.Split(',', 2) is not [var demandee, var code] || !int.TryParse(demandee.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out _) || code.Trim().Length == 0) return null;
+        if (balise.Split(',', 2) is not [var demandee, var code] || !int.TryParse(demandee.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out _) || code.Length == 0) return null;
         const int pixelsParModule = 2, marge = 12;
         var taille = DataMatrix.Grille(code).GetLength(0) * pixelsParModule + 2 * marge - 1;
         var course = paquet.RunImage(partie, new FusionDocx.Image(DataMatrix.Png(code, taille, marge, pixelsParModule), "png", taille, taille), taille, taille, null);
