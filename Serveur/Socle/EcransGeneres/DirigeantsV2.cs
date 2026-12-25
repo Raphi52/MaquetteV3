@@ -23,7 +23,11 @@ internal static class DirigeantsV2
     /// <summary>Un dirigeant personne morale saisi : sa fonction (code de RIG v2), sa denomination, sa forme (code), son SIREN, son siege ; son
     /// representant permanent, facultatif.</summary>
     internal sealed record DirigeantPm(string Fonction, string Denomination, string Forme, string? Siren, string Voie, string CodePostal, string Commune,
-                                       Representant? Representant, int? Rang = null, string? Greffe = null, string Pays = "FRA");
+                                       Representant? Representant, int? Rang = null, string? Greffe = null, string Pays = "FRA",
+                                       DateTime? Entree = null);
+
+    /// <summary>La date d'entrée, facultative, d'un dirigeant personne morale (rcs.Dirigeant.DateEntree) ; vide : la date d'effet commune.</summary>
+    internal const string ColonneEntree = "Date d'entrée";
 
     /// <summary>Le rang, facultatif, d'un dirigeant personne morale parmi tous les dirigeants (rcs.Dirigeant.Ordre) ; vide : après les personnes physiques.</summary>
     internal const string ColonneRang = "Rang";
@@ -102,10 +106,12 @@ internal static class DirigeantsV2
                 if (int.TryParse(l[ColonneRang], out var saisi) && saisi > 0) rang = saisi;
                 else { Rouge($"le rang « {l[ColonneRang]} » doit être un nombre (1 pour le premier dirigeant)."); refusee = true; }
             }
+            DateTime? entree = null;
+            if (l[ColonneEntree].Length > 0 && (entree = ListeSaisie.Date(l[ColonneEntree])) is null) { Rouge($"« {l[ColonneEntree]} » n'est pas une date d'entrée (jj/mm/aaaa)."); refusee = true; }
             if (refusee) continue;
             rangs[l.Rang] = lus.Count;
             lus.Add(new DirigeantPm(l[ColonneFonction].ToUpperInvariant(), l[ColonneDenomination], l[ColonneForme].ToUpperInvariant(), siren.Length > 0 ? siren : null,
-                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang, l[ColonneGreffePm] is { Length: > 0 } greffe ? greffe : null, pays));
+                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang, l[ColonneGreffePm] is { Length: > 0 } greffe ? greffe : null, pays, entree));
         }
         foreach (var l in ListeSaisie.Lire(texteRepresentants, etape, champRepresentants, erreurs))
         {
@@ -164,7 +170,7 @@ internal static class DirigeantsV2
         }, new Dictionary<string, object?>
         {
             ["IdAdresse"] = await AdresseAsync(geste, "", "", pm.Voie, "", pm.CodePostal, pm.Commune, ct, pm.Pays), ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Ordre"] = ordre,
-            ["Fonction"] = pm.Fonction, ["ModificationCfe"] = modifCfe, ["NumeroInfogreffe"] = infogreffe, ["DateEntree"] = effet, ["DateEffetModification"] = effet,
+            ["Fonction"] = pm.Fonction, ["ModificationCfe"] = modifCfe, ["NumeroInfogreffe"] = infogreffe, ["DateEntree"] = pm.Entree ?? effet, ["DateEffetModification"] = pm.Entree ?? effet,
             ["EstAdresseOccultee"] = occultee, ["CodeGreffe"] = pm.Greffe,
         }, ct);
         if (pm.Representant is { } rp) await EcrireRepresentantAsync(geste, idDirigeant, rp, null, ct);

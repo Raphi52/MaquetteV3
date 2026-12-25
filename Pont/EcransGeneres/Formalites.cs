@@ -420,7 +420,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                         "Département de naissance", "Pays de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune", "Domicile — pays",
                         "Pièce d'identité", "Date de la pièce", "N° de la pièce", "Date d'entrée", "Rang", "Correction interne (oui)") with { CocheSelon = "Fonction", Ajouter = "Ajouter un dirigeant", ColonnesEnPlus = ["Pièce d'identité", "Date de la pièce", "N° de la pièce", "Date d'entrée", "Rang", "Correction interne (oui)"] },
                     Champ.ListeEditable("Nouveaux dirigeants personnes morales", "Fonction", "Dénomination", "Forme juridique", "SIREN", "Greffe", "Siège — voie",
-                        "Siège — code postal", "Siège — commune", "Siège — pays", "Rang") with { CocheSelon = "Fonction", Ajouter = "Ajouter une société dirigeante", ColonnesEnPlus = ["Rang"] },
+                        "Siège — code postal", "Siège — commune", "Siège — pays", "Date d'entrée", "Rang") with { CocheSelon = "Fonction", Ajouter = "Ajouter une société dirigeante", ColonnesEnPlus = ["Date d'entrée", "Rang"] },
                     Champ.ListeEditable("Représentants permanents", "Dirigeant personne morale n°", "Civilité", "Nom", "Prénoms", "Date de naissance",
                         "Lieu de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune") with { Ajouter = "Ajouter le représentant d'une société dirigeante" }),
                 // ETB_SIEGE et ETB_PCPEC : le nouveau siège (SPM) et l'établissement principal (EPM) à la même adresse ; l'ancien passe ASM et AEPM.

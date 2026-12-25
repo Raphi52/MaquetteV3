@@ -119,6 +119,9 @@ internal static partial class RejouerFormalite
 
     /// <summary>Le nom que la societe portait a la validation, quand une demande suivante l'a renommee (6801906) ; null : celui d'aujourd'hui.</summary>
     private static string? _nomDAlors;
+    /// <summary>L'activite corrigee dans RIG v2 apres la validation : celle de la base aujourd'hui, et celle que l'agent avait saisie.</summary>
+    private static (string Corrigee, string Saisie)? _activiteDAlors;
+    private static string ActiviteDAlors(string activite) => _activiteDAlors is { } a && a.Corrigee == activite ? a.Saisie : activite;
 
     /// <summary>Defait dans SA copie V3 ce que ces actions ont fait des dirigeants, des etablissements et des beneficiaires : ceux qu'elles ont crees partent, ceux
     /// qu'elles ont fermes reviennent. Une ligne qu'elles ont seulement modifiee garde ses valeurs d'aujourd'hui.</summary>
@@ -141,6 +144,7 @@ internal static partial class RejouerFormalite
                 WHERE IdDossier = @s AND IdActionFermeture IN ({ids})
                 """, ("@s", dossier));
         }
+        _activiteDAlors = null;
         _nomDAlors = suivantes.Count == 0 ? null : (await LireAsync(v2, $"""
             SELECT TOP (1) OBSRC_TEXTE_MENTION AS t FROM dbo.MENTION_OBSERVATION JOIN dbo.OBSERVATION_RCS ON OBSRC_ID_OBSRC = MNTOB_ID_OBSRC
             WHERE MNTOB_CODE_MENTION = 'DENO' AND MNTOB_ID_ACTRC IN ({string.Join(", ", suivantes)}) ORDER BY MNTOB_ID_ACTRC
@@ -191,13 +195,13 @@ internal static partial class RejouerFormalite
         var action = (await Q("SELECT * FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a")).Single();
         // Ceux dont l'action a touche la ligne : RIG v2 ne compose de phrase que sur eux. Une phrase qui n'en nomme aucun est de la main de l'agent (6859763 : « régularisation formalité F25/026771 », aucune ligne).
         var touches = (await Q("""
-            SELECT DRGPP_PATRONYME AS n FROM dbo.DIRIGEANT JOIN dbo.DIRIGEANT_PP ON DRGPP_ID_DRGNT = DRGNT_ID_DRGNT WHERE DRGNT_ID_ACTRC = @a
-            UNION SELECT DRGPM_DENOMINATION_USAGE FROM dbo.DIRIGEANT JOIN dbo.DIRIGEANT_PM ON DRGPM_ID_DRGNT = DRGNT_ID_DRGNT WHERE DRGNT_ID_ACTRC = @a
-            UNION SELECT RPPM_PATRONYME FROM dbo.DIRIGEANT JOIN dbo.DIRIGEANT_PM ON DRGPM_ID_DRGNT = DRGNT_ID_DRGNT JOIN dbo.REPRESENTANT_PM ON RPPM_ID_DRGPM = DRGPM_ID_DRGPM WHERE DRGNT_ID_ACTRC = @a
+            SELECT 'PP|' + DRGPP_PATRONYME AS n FROM dbo.DIRIGEANT JOIN dbo.DIRIGEANT_PP ON DRGPP_ID_DRGNT = DRGNT_ID_DRGNT WHERE DRGNT_ID_ACTRC = @a
+            UNION SELECT 'PM|' + DRGPM_DENOMINATION_USAGE FROM dbo.DIRIGEANT JOIN dbo.DIRIGEANT_PM ON DRGPM_ID_DRGNT = DRGNT_ID_DRGNT WHERE DRGNT_ID_ACTRC = @a
+            UNION SELECT 'PM|' + RPPM_PATRONYME FROM dbo.DIRIGEANT JOIN dbo.DIRIGEANT_PM ON DRGPM_ID_DRGNT = DRGNT_ID_DRGNT JOIN dbo.REPRESENTANT_PM ON RPPM_ID_DRGPM = DRGPM_ID_DRGPM WHERE DRGNT_ID_ACTRC = @a
             """)).Select(x => T(x, "n")).Where(n => n.Length > 0).ToList();
         // Reprise depuis par une demande suivante, sa ligne ne porte plus cette action : la phrase, elle, est restee telle que RIG v2 la compose (« Forme NOM devient Fonction », sans « : » ni point).
         if (_suivantes.Count > 0) touches.AddRange((await Q($"""
-            SELECT COALESCE(DRGPP_PATRONYME, DRGPM_DENOMINATION_USAGE) AS n FROM dbo.DIRIGEANT LEFT JOIN dbo.DIRIGEANT_PP ON DRGPP_ID_DRGNT = DRGNT_ID_DRGNT LEFT JOIN dbo.DIRIGEANT_PM ON DRGPM_ID_DRGNT = DRGNT_ID_DRGNT
+            SELECT COALESCE('PP|' + DRGPP_PATRONYME, 'PM|' + DRGPM_DENOMINATION_USAGE) AS n FROM dbo.DIRIGEANT LEFT JOIN dbo.DIRIGEANT_PP ON DRGPP_ID_DRGNT = DRGNT_ID_DRGNT LEFT JOIN dbo.DIRIGEANT_PM ON DRGPM_ID_DRGNT = DRGNT_ID_DRGNT
             WHERE DRGNT_ID_ACTRC IN ({string.Join(", ", _suivantes)})
             """)).Select(x => T(x, "n")).Where(n => n.Length > 0));
         var s = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -386,6 +390,7 @@ internal static partial class RejouerFormalite
         // La fonction et la personne ne font qu'une dans le modele neuf : la ligne de la personne fait foi (ReglesDirigeants.cs), et elle est comparee.
         "DRGNT_NUM_SIREN" or "DRGNT_CODE_GREFFE" or "DRGNT_NUM_GESTION" when T(ligneV2, colonne).Length == 0 => "RIG v2 l'ecrit deux fois : compare sur la ligne de la personne (DIRIGEANT_PM, DIRIGEANT_PP)",
         "INSPM_DENOMINATION_USAGE" or "INSPM_DENOMINATION_USAGE_ANC" when _nomDAlors is not null => "la societe a ete renommee par une demande suivante",
+        "ACTVT_ACTIVITE_DECLAREE" or "ETBLS_ACTIVITE_IDEM" when _activiteDAlors is not null => "l'activite a ete corrigee dans RIG v2 apres la validation : l'annonce et la mention gardent celle d'alors",
         "INSRC_INPI_IO_ETAT" => "l'etat de l'envoi a l'INPI, pose apres coup par le service d'envoi",
         "ETBLS_NB_SALARIES_ENTREPRISE" or "ETBLS_NB_SALARIES" or "ETBLS_NB_APPRENTIS" or "DRGPM_ASSOCIE_UNIQUE" or "DRGPP_ENGAGE_STE" => "reponse de la liasse du guichet unique que l'ecran ne saisit pas",
         "EVNRC_TEXTE_EVENEMENT" when T(ligneV2, "EVNRC_CODE_EVENEMENT_RCS") is "MORCA" or "MORAP" && v3.StartsWith("Suppression", StringComparison.Ordinal) => "le libelle de l'evenement a change dans RIG v2 depuis la demande",
@@ -414,10 +419,19 @@ internal static partial class RejouerFormalite
             .Concat(defaut.ReplaceLineEndings("\n").Split('\n').Select(l => l.Trim()).Where(l => l.IndexOf('[', StringComparison.Ordinal) >= 6 && !l.Contains("[*]", StringComparison.Ordinal) && !Composees.Keys.Any(l.Contains)).Select(l => "^" + Regex.Escape(l[..l.IndexOf('[', StringComparison.Ordinal)].Trim())));
         foreach (var forme in formes)
         {
-            List<string> De(string texte) => [.. texte.Split(" / ").Where(l => Regex.IsMatch(l.Trim(), forme, RegexOptions.IgnoreCase) && (!Composees["[TEXTE_DIRIGEANT]"].Contains(forme) || touches.Any(n => l.Contains(n, StringComparison.OrdinalIgnoreCase))))];
+            List<string> De(string texte) => [.. texte.Split(" / ").Where(l => Regex.IsMatch(l.Trim(), forme, RegexOptions.IgnoreCase) && (!Composees["[TEXTE_DIRIGEANT]"].Contains(forme) || touches.Any(n => Nomme(l, n))))];
             if (De(v2) is { Count: > 0 } ecrites && De(v3) is var siennes && ecrites.Count > siennes.Count) return ecrites.FirstOrDefault(l => !siennes.Contains(l, StringComparer.OrdinalIgnoreCase)) ?? ecrites[0];
         }
         return null;
+    }
+
+    /// <summary>La phrase nomme cette personne comme RIG v2 le fait : le patronyme en tete, ou la denomination juste avant le verbe. « Prenom NOM n'est plus associe » est de la main de l'agent (6809959).
+    /// <paramref name="nom"/> : « PP|NOM » ou « PM|DENOMINATION ».</summary>
+    private static bool Nomme(string ligne, string nom)
+    {
+        var qui = nom[3..].Trim();
+        if (!ligne.Contains(qui, StringComparison.OrdinalIgnoreCase)) return false;
+        return !Regex.IsMatch(ligne, @"\S (devient (?!:)|n'est plus )") || nom.StartsWith("PM", StringComparison.Ordinal) || ligne.TrimStart().StartsWith(qui, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string EnLigne(string texte) => texte.ReplaceLineEndings(" / ");
@@ -557,7 +571,7 @@ internal static partial class RejouerFormalite
                     break;
                 case "N":
                     morales.Add(new() { ["Fonction"] = fonction, ["Dénomination"] = nom, ["Forme juridique"] = T(pm!, "DRGPM_FORME_JURIDIQUE_UTI"), ["SIREN"] = T(pm!, "DRGPM_NUM_SIREN"), ["Greffe"] = T(pm!, "DRGPM_CODE_GREFFE"),
-                        ["Siège — voie"] = Voie(a), ["Siège — code postal"] = T(a, "ADRBS_CODE_POSTAL"), ["Siège — commune"] = CommuneDe(a), ["Siège — pays"] = Pays(a) });
+                        ["Siège — voie"] = Voie(a), ["Siège — code postal"] = T(a, "ADRBS_CODE_POSTAL"), ["Siège — commune"] = CommuneDe(a), ["Siège — pays"] = Pays(a), ["Date d'entrée"] = JourFr(g["DRGNT_DATE_ENTREE"]) });
                     if ((await LireAsync(v2, "SELECT * FROM dbo.REPRESENTANT_PM WHERE RPPM_ID_DRGPM = @x AND ISNULL(RPPM_SUPPRIME, 0) = 0 ORDER BY RPPM_NUM_ORDRE", ("@x", pm!["DRGPM_ID_DRGPM"]))).FirstOrDefault() is { } rep)
                     {
                         var ra = await AdresseAsync(v2, rep["RPPM_ID_ADRBS"]);
@@ -731,7 +745,13 @@ internal static partial class RejouerFormalite
         }
         if (coches.Contains("MACTM"))
         {
-            s["Société › Objet social"] = T((await q("SELECT TOP (1) * FROM dbo.ACTIVITE WHERE ACTVT_ID_DSRCS = @s ORDER BY ACTVT_ID_ACTVT DESC")).First(), "ACTVT_ACTIVITE_DECLAREE");
+            var objet = T((await q("SELECT TOP (1) * FROM dbo.ACTIVITE WHERE ACTVT_ID_DSRCS = @s ORDER BY ACTVT_ID_ACTVT DESC")).First(), "ACTVT_ACTIVITE_DECLAREE");
+            // L'activite corrigee dans RIG v2 apres la validation (« parle PLU » devenu « par le PLU », 6809959) : l'annonce et la mention disent toutes deux celle que l'agent a saisie.
+            var annoncee = T((await q("SELECT * FROM dbo.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC = (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a)")).FirstOrDefault() ?? [], "BDCRCX_ACTIVITE_DECLAREE");
+            string Serre(string x) => Regex.Replace(x, @"\s+", "").Trim('.');
+            if (annoncee.Length > 0 && Serre(annoncee) != Serre(objet) && Math.Abs(Serre(annoncee).Length - Serre(objet).Length) <= 5 && Serre(entre("MACTM", @"(Nouvelle\(s\) activité\(s\).*)")).Contains(Serre(annoncee), StringComparison.Ordinal))
+                (_activiteDAlors, objet) = ((objet, annoncee), annoncee);
+            s["Société › Objet social"] = objet;
             await ExecuterSqlAsync(v3, "UPDATE rcs.Activite SET ActiviteDeclaree = @v WHERE IdDossier = @s AND Niveau = N'Inscrit'", ("@v", entre("MACTM", @"Ancienne\(s\) activité\(s\) :(.*?)\r?\nNouvelle\(s\)")), ("@s", dossier));
         }
         if (coches.Contains("CESM"))
@@ -801,7 +821,7 @@ internal static partial class RejouerFormalite
             if (liste.Any(c => c is "AACT" or "SACT" or "AACTS") || entier)
             {
                 var activite = (await LireAsync(v2, "SELECT * FROM dbo.ACTIVITE WHERE ACTVT_ID_ACTVT = @i", ("@i", n["ETBLS_ID_ACTVT"]))).FirstOrDefault() ?? [];
-                (l["Activité"], l["Code NAF"], l["Nature de l'activité"]) = (T(activite, "ACTVT_ACTIVITE_DECLAREE"), T(activite, "ACTVT_CODE_NAF"), T(activite, "ACTVT_NATURE_ACTIVITES"));
+                (l["Activité"], l["Code NAF"], l["Nature de l'activité"]) = (ActiviteDAlors(T(activite, "ACTVT_ACTIVITE_DECLAREE")), T(activite, "ACTVT_CODE_NAF"), T(activite, "ACTVT_NATURE_ACTIVITES"));
             }
             var ancien = anciens.FirstOrDefault(a => Ouvert(a) == T(n, "ETBLS_TYPE_ADRESSE"));
             if (T(n, "ETBLS_TYPE_ADRESSE") != "SPM")
@@ -840,7 +860,7 @@ internal static partial class RejouerFormalite
             {
                 s[e + "Origine du fonds"] = T(principal, "ETBLS_ORIGINE_FONDS");
                 var (avant, apres) = (await ActiviteDeAsync(emmene), await ActiviteDeAsync(principal));
-                if (!surPlace.Any(x => x is "AACT" or "SACT") && T(apres, "ACTVT_ACTIVITE_DECLAREE") != T(avant, "ACTVT_ACTIVITE_DECLAREE")) s[e + "Activité de l'établissement principal"] = T(apres, "ACTVT_ACTIVITE_DECLAREE");
+                if (!surPlace.Any(x => x is "AACT" or "SACT") && T(apres, "ACTVT_ACTIVITE_DECLAREE") != T(avant, "ACTVT_ACTIVITE_DECLAREE")) s[e + "Activité de l'établissement principal"] = ActiviteDAlors(T(apres, "ACTVT_ACTIVITE_DECLAREE"));
                 // Le code NAF que l'agent a corrige en transferant (11 transferts sur 874 depuis le 01/09/2025 : 6801578).
                 if (T(apres, "ACTVT_CODE_NAF") is var naf && naf != T(avant, "ACTVT_CODE_NAF")) s[e + "Code NAF"] = naf.Length > 0 ? naf : "-";
                 if (T(apres, "ACTVT_NATURE_ACTIVITES") is var nature && (nature.Length > 0 || T(avant, "ACTVT_NATURE_ACTIVITES").Length > 0)) s[e + "Nature de l'activité"] = nature.Length > 0 ? nature : "-";
