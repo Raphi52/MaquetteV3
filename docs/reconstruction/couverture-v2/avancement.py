@@ -4,6 +4,10 @@
     python -I docs\\reconstruction\\couverture-v2\\avancement.py --reste 0            sans la liste (--reste 500 : tout ce qui a servi)
     python -I docs\\reconstruction\\couverture-v2\\avancement.py --depuis <commit>    les points gagnés depuis ce commit, ligne par ligne
     python -I docs\\reconstruction\\couverture-v2\\avancement.py --essai              l'essai du calcul lui-même
+    python -I docs\\reconstruction\\couverture-v2\\avancement.py --usage <fichier>    le même calcul, pesé par l'usage d'un greffe et non par RIG_DEV
+
+Le fichier de --usage est écrit par usage_greffe.py (son en-tête est le mode d'emploi). Il ne change que les poids, jamais les statuts ; les
+échanges gardent une part égale par partenaire. Ce que ce greffe utilise sans ligne à l'inventaire est imprimé à part, hors du pourcentage.
 
 Il lit editions.md, ecrans.md et traitements.md de SON dossier (la copie de travail où il se trouve) : le statut (couvert, partiel, absent,
 sans objet) et l'usage écrit « N depuis 2025 » sur chaque ligne. Il n'écrit rien et ne lit aucune base.
@@ -58,20 +62,38 @@ def cle_document(nom):
     return re.sub(r'\.rpt$', '', nom.split('/')[-1] if nom.lower().endswith('.rpt') else nom, flags=re.I).upper()
 
 
-def ecrans(texte):
-    return {c[0]: (c[r], usage(c), c[r - 1]) for _, c, r in lignes(texte)}
+def poids_du_greffe(texte):
+    """Le relevé d'usage_greffe.py : le poids d'une ligne d'inventaire, à la place de usage(), et ce qui est servi hors inventaire."""
+    comptes = {}
+    for ligne in texte.splitlines():
+        if ligne and not ligne.startswith('#'):
+            fichier, cle, n = ligne.split('\t')
+            comptes.setdefault(fichier, {})[cle] = int(n)
+    connus = {cle: n for fichier, lignes_ in comptes.items() if not fichier.startswith('hors ') for cle, n in lignes_.items()}
+
+    def poids(cellules):
+        if cellules[0] not in connus:
+            raise SystemExit(f'« {cellules[0]} » est à l’inventaire mais pas dans le relevé : relance usage_greffe.py sur les mêmes exports.')
+        return connus[cellules[0]]
+    return poids, comptes
 
 
-def parcours_seul(texte):
+def ecrans(texte, poids=usage):
+    return {c[0]: (c[r], poids(c), c[r - 1]) for s, c, r in lignes(texte) if s != 'Bilan'}
+
+
+def parcours_seul(texte, poids=usage):
     """Les écrans « couvert » dont la preuve est le parcours complet et ne cite aucune comparaison à RIG v2 : {code: usage}."""
-    return {c[0]: usage(c) for _, c, r in lignes(texte) if c[r] == 'couvert' and c[r + 1].startswith('parcours complet du')
+    return {c[0]: poids(c) for _, c, r in lignes(texte) if c[r] == 'couvert' and c[r + 1].startswith('parcours complet du')
             and not re.search(r'RIG_DEV|compar|rejou|identique', c[r + 1])}
 
 
-def documents(texte):
+def documents(texte, poids=usage):
     vus = {}
-    for _, c, r in lignes(texte):
-        cle, ligne = cle_document(c[0]), (c[r], usage(c), c[r - 1])
+    for s, c, r in lignes(texte):
+        if s == 'Bilan':
+            continue
+        cle, ligne = cle_document(c[0]), (c[r], poids(c), c[r - 1])
         deja = vus.get(cle)
         if deja:
             meilleur = ligne if RANG[ligne[0]] > RANG[deja[0]] else deja
@@ -80,17 +102,17 @@ def documents(texte):
     return vus
 
 
-def une_seule_edition(texte):
+def une_seule_edition(texte, poids=usage):
     """Les documents « couvert » dont la seule preuve est UNE demande d'édition, celle qui était égale, jamais un tirage au sort : {maquette: usage}."""
     choisis, tires = set(), set()
     for _, c, r in lignes(texte):
         if c[r] == 'couvert':
             preuve = ' '.join(c[r + 1:-2])
             (tires if re.search(r'tirage|au sort|au hasard', preuve) else choisis if re.search(r"demande d'édition \d+", preuve) else set()).add(cle_document(c[0]))
-    return {cle: n for cle, (statut, n, _) in documents(texte).items() if statut == 'couvert' and cle in choisis - tires}
+    return {cle: n for cle, (statut, n, _) in documents(texte, poids).items() if statut == 'couvert' and cle in choisis - tires}
 
 
-def echanges(texte):
+def echanges(texte, poids=usage):
     return {c[0]: (c[r], 1, c[1]) for s, c, r in lignes(texte) if s.startswith('2.')}
 
 
@@ -131,6 +153,10 @@ def essai():
         "| A | m | couvert | demande d'édition 12 de RIG_DEV, égale | 30 depuis 2025 | — |",
         "| B | m | couvert | demande d'édition 13 de RIG_DEV, égale ; tirage au sort : 4 sur 4 | 20 depuis 2025 | — |",
         "| C | m | partiel | demande d'édition 14 de RIG_DEV | 10 depuis 2025 | 9 |"))), {'A': 30})
+    poids, comptes = poids_du_greffe('# greffe\t9999\tRIG_X\necrans.md\tA\t10\necrans.md\tB\t30\nhors ecrans.md\tC\t5\n')
+    deux = '| A | l | couvert | - | 30 depuis 2025 | 9 |\n| B | l | absent | - | 10 depuis 2025 | 9 |'
+    faits['usage d’un greffe : ses poids, pas ceux de l’inventaire'] = (
+        [parts(ecrans(deux, p))[1]['couvert'] for p in (usage, poids)] + [comptes['hors ecrans.md']], [75.0, 25.0, {'C': 5}])
     rates = [f'{quoi} : {obtenu} au lieu de {attendu}' for quoi, (obtenu, attendu) in faits.items() if obtenu != attendu]
     print('\n'.join(rates) if rates else f'Essai : {len(faits)} contrôles justes.')
     return 1 if rates else 0
@@ -142,22 +168,35 @@ def main(options):
         return essai()
     reste = int(options[options.index('--reste') + 1]) if '--reste' in options else 25
     depuis = options[options.index('--depuis') + 1] if '--depuis' in options else None
+    poids, comptes = usage, {}
+    if '--usage' in options:
+        with open(options[options.index('--usage') + 1], encoding='utf-8') as f:
+            releve = f.read()
+        poids, comptes = poids_du_greffe(releve)
+        print('Pesé par le greffe ' + ' '.join(releve.splitlines()[0].split('\t')[1:]))
     for nom, fichier, lecteur in BLOCS:
         texte = lire(fichier)
-        bloc = lecteur(texte)
+        bloc = lecteur(texte, poids)
         total, points = parts(bloc)
         if not total:
             print(f'{fichier} : aucune ligne à statut lisible')
             return 1
         print(f"{nom:10s} terminé {points['couvert']:5.1f} %   commencé {points['partiel']:5.1f} %   pas fait {points['absent']:5.1f} %")
         if lecteur is ecrans:
-            seuls = parcours_seul(texte)
+            seuls = parcours_seul(texte, poids)
             print(f"{'':10s} dont  {100 * sum(seuls.values()) / total:5.1f} %   sans comparaison à RIG v2 ({len(seuls)} écrans, parcours d'essai seul)")
         if lecteur is documents:
-            seules = une_seule_edition(texte)
+            seules = une_seule_edition(texte, poids)
             print(f"{'':10s} dont  {100 * sum(seules.values()) / total:5.1f} %   prouvés sur une seule édition, choisie parce qu'elle était égale ({len(seules)} modèles)")
+        hors = sorted(comptes.get(f'hors {fichier}', {}).items(), key=lambda p: -p[1])
+        if hors:
+            servi = sum(n for _, n in hors)
+            print(f"{'':10s} plus  {100 * servi / (total + servi):5.1f} %   de l'usage hors inventaire, non compté : {len(hors)} codes, "
+                  + ', '.join(f'{c} {n}' for c, n in hors[:8]) + (' …' if len(hors) > 8 else ''))
+        if comptes and lecteur is echanges:
+            print(f"{'':10s} sans aucun flux dans ce greffe : {', '.join(c for c in bloc if not comptes[fichier][c]) or 'aucun partenaire'}")
         if depuis:
-            avant = lecteur(lire(fichier, depuis))
+            avant = lecteur(lire(fichier, depuis), poids)
             _, ancien = parts(avant)
             print(f"{'':10s} depuis {depuis} : {points['couvert'] - ancien['couvert']:+.1f} point(s) terminé(s)")
             for cle, (statut, n, _) in sorted(bloc.items(), key=lambda p: -p[1][1]):
