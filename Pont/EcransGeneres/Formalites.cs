@@ -447,7 +447,11 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Zone("Activité de l'établissement principal") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("Code NAF") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("Nature de l'activité") with { VisibleSi = "Transfert du siège (TSSEP)" },
-                    Champ.Texte("Origine du fonds") with { VisibleSi = "Transfert du siège (TSSEP)" }),
+                    Champ.Texte("Origine du fonds") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Liste("Même activité que la société", "Oui", "Non") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    // ETBLS_DESTINATION_ETBLS_CFE de l'ancien : vide, il est fermé.
+                    Champ.Liste("Devenir de l'ancien établissement", "Fermé", "Supprimé", "Vendu", "Devient un établissement secondaire", "Autre") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("NIC de l'ancien établissement") with { VisibleSi = "Transfert du siège (TSSEP)" }),
                 // 2RIPM_1 « saisir identité d'une personne morale » : le capital (RCAP_1C, rcs.DossierMorale modifié sur place).
                 Marche("Capital", "Le nouveau capital de la société.", false,
                     Champ.Case("Modification du capital (CAPI)"),

@@ -479,7 +479,7 @@ internal sealed partial class EcrivainModificationRcs
                 if (absorbe is not null) await FermerEtablissementAsync(geste, dossier.Id, absorbe.Id, absorbe.Type, idAction, "S", null, ct);
                 var rang = Present(colonnes, new Dictionary<string, object?> { ["TypeAdresse"] = e.Type, ["Ordre"] = garde });
                 foreach (var (cle, valeur) in remplace) if (e.Id == vise.Id || cle is "IdAdresse" or "IdActionOuverture") rang[cle] = valeur;
-                await RecreerEtablissementAsync(geste, e.Id, e.IdActivite, inpi, dossier.Civile, e.Id == vise.Id ? changeActivite : [], rang, ct, transfere);
+                await RecreerEtablissementAsync(geste, absorbe?.Id ?? e.Id, absorbe?.IdActivite ?? e.IdActivite, inpi, dossier.Civile, e.Id == vise.Id ? changeActivite : [], rang, ct, transfere);
             }
         }
     }

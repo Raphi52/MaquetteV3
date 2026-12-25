@@ -198,7 +198,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     // fix-ok: cause mesurée (6980710) -- la copie de l'ancien siège portait son domiciliataire à la nouvelle adresse : une donnée fausse au registre.
     internal const string ChampStatutLocal = "Occupation du local", ChampDomiciliataire = "Domiciliataire", ChampSirenDomiciliataire = "SIREN du domiciliataire", ChampDateDomiciliation = "Date de domiciliation", ChampGreffeDomiciliataire = "Greffe du domiciliataire";
     /// <summary>Ce que le transfert du siège change aussi à l'établissement principal qu'il emmène (ETB_PCPEC).</summary>
-    internal const string ChampActiviteSiege = "Activité de l'établissement principal", ChampNatureSiege = "Nature de l'activité", ChampOrigineSiege = "Origine du fonds", ChampNafSiege = "Code NAF";
+    internal const string ChampActiviteSiege = "Activité de l'établissement principal", ChampNatureSiege = "Nature de l'activité", ChampOrigineSiege = "Origine du fonds", ChampNafSiege = "Code NAF",
+                          ChampDevenirSiege = "Devenir de l'ancien établissement", ChampNicAncien = "NIC de l'ancien établissement", ChampMemeActiviteSiege = "Même activité que la société";
     /// <summary>Les autres greffes à prévenir, où la société a un établissement (47 et 49 par greffe, ANOTIF_1_IMP : 20 demandes de 2026, au choix de l'agent).</summary>
     internal const string ChampNotifies = "Autres greffes à notifier (nombre)";
     /// <summary>« Modification de la désignation d'un dirigeant » (« M ») : il garde sa fonction, son nom ou sa forme change (174 mentions depuis 2025).</summary>
@@ -218,6 +219,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     /// <summary>Le devenir de l'établissement principal qu'une cessation ferme (DESTINATION_ETBLS_CFE de RIG v2 ; vide : fermé, 852 sur 1 243).</summary>
     private static readonly (string Libelle, string Code)[] Devenirs = [("Fermé", "F"), ("Supprimé", "S"), ("Vendu", "V"), ("Autre", "A")];
 
+    /// <summary>Ce que devient l'ancien siège transféré : les mêmes, ou il reste un établissement secondaire de la société (« SEC », 21 transferts sur 874 depuis le 01/09/2025 ; fermé 811, vendu 23, autre 12).</summary>
+    private static readonly (string Libelle, string Code)[] DevenirsSiege = [.. Devenirs, ("Devient un établissement secondaire", "SEC")];
+
     /// <summary>La fonction du liquidateur (FONCTION_DIRIGEANT « LIQ », celle des 1 175 « Z » et 47 « N » des dissolutions de RIG_DEV).</summary>
     private const string FonctionLiquidateur = "LIQ";
 
@@ -229,7 +233,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         [ChampFonction, ChampCivilite, ChampNom, ChampPrenoms, ChampNomUsage, ChampNaissance, ChampLieu, ChampDepartement, ChampPays, ChampNationalite,
          ChampDomVoie, ChampDomCp, ChampDomCommune, ChampDomPays, ChampPiece, ChampPieceDate, ChampPieceNumero, ChampEntree];
 
-    private static readonly string[] ChampsSiege = [ColonneAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampNic, .. ChampsDomiciliation, ChampActiviteSiege, ChampNafSiege, ChampNatureSiege, ChampOrigineSiege];
+    private static readonly string[] ChampsSiege = [ColonneAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampNic, .. ChampsDomiciliation, ChampActiviteSiege, ChampNafSiege, ChampNatureSiege, ChampOrigineSiege, ChampDevenirSiege, ChampNicAncien, ChampMemeActiviteSiege];
     private static readonly string[] ChampsCapital = [ChampCapital, ChampMonnaie, ChampVariable];
     /// <summary>Une adresse saisie : la nouvelle adresse d'un dirigeant (DOMID), l'autre adresse de liquidation (DISS).</summary>
     private static readonly string[] ChampsAdresse = [ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ColonnePaysAdresse, ColonneAvantVoie];
@@ -658,7 +662,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // dissolution (DISS, liquidation au siège).
         var etablissementsActifs = tssep || cesm || diss ? await EtablissementsAsync(geste, dossier.Id, ct) : [];
         Etablissement? siegeActuel = etablissementsActifs.FirstOrDefault(e => e.Type == "SPM"), principalActuel = etablissementsActifs.FirstOrDefault(e => e.Type == "EPM");
-        string voie = "", codePostal = "", commune = "", nic = "";
+        string voie = "", codePostal = "", commune = "", nic = "", devenirSiege = "F";
         Domiciliation? domiciliation = null;
         if (tssep)
         {
@@ -668,11 +672,21 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             if (codePostal.Length > 0 && !(codePostal.Length == 5 && codePostal.All(char.IsAsciiDigit)))
                 Rouge(EtapeSiege, ChampCodePostal, $"« {codePostal} » n'est pas un code postal : cinq chiffres.");
             nic = S(EtapeSiege, ChampNic);
-            if (await OrigineInconnueAsync(geste, S(EtapeSiege, ChampOrigineSiege).ToUpperInvariant(), ct) is { } origineInconnue) Rouge(EtapeSiege, ChampOrigineSiege, char.ToUpperInvariant(origineInconnue[0]) + origineInconnue[1..]);
+            if (S(EtapeSiege, ChampOrigineSiege) != Retiree && await OrigineInconnueAsync(geste, S(EtapeSiege, ChampOrigineSiege).ToUpperInvariant(), ct) is { } origineInconnue) Rouge(EtapeSiege, ChampOrigineSiege, char.ToUpperInvariant(origineInconnue[0]) + origineInconnue[1..]);
             if (S(EtapeSiege, ChampNatureSiege) != Retiree && await EtablissementsRcs.NatureInconnueAsync(geste, S(EtapeSiege, ChampNatureSiege), ct) is { } natureInconnue) Rouge(EtapeSiege, ChampNatureSiege, natureInconnue);
             if (S(EtapeSiege, ChampNafSiege) != Retiree && await EtablissementsRcs.NafInconnuAsync(geste, S(EtapeSiege, ChampNafSiege).ToUpperInvariant(), ct) is { } nafInconnu) Rouge(EtapeSiege, ChampNafSiege, nafInconnu);
             domiciliation = LireDomiciliation(c => S(EtapeSiege, c), jour, (champ, message) => Rouge(EtapeSiege, champ, message));
-            if (nic.Length > 0 && !(nic.Length == 5 && nic.All(char.IsAsciiDigit)))
+            if (S(EtapeSiege, ChampDevenirSiege) is { Length: > 0 } texteDevenirSiege)
+            {
+                if (DevenirsSiege.FirstOrDefault(x => string.Equals(x.Libelle, texteDevenirSiege, StringComparison.OrdinalIgnoreCase)) is { Code: { } sien }) devenirSiege = sien;
+                else Rouge(EtapeSiege, ChampDevenirSiege, $"« {texteDevenirSiege} » n'est pas un devenir de l'ancien établissement : {string.Join(", ", DevenirsSiege.Select(x => $"« {x.Libelle} »"))}.");
+            }
+            if (S(EtapeSiege, ChampNicAncien) is { Length: > 0 } nicAncien)
+            {
+                if (devenirSiege != "SEC") Rouge(EtapeSiege, ChampNicAncien, "L'ancien établissement ne reprend un NIC que s'il devient un établissement secondaire.");
+                else if (!(nicAncien.Length == 5 && nicAncien.All(char.IsAsciiDigit))) Rouge(EtapeSiege, ChampNicAncien, $"« {nicAncien} » n'est pas un NIC : cinq chiffres.");
+            }
+            if (nic.Length > 0 && nic != Retiree && !(nic.Length == 5 && nic.All(char.IsAsciiDigit)))
                 Rouge(EtapeSiege, ChampNic, $"« {nic} » n'est pas un NIC : cinq chiffres.");
             if (siegeActuel is null)
                 Rouge(EtapeSiege, ChampVoie, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} n'a pas de siège inscrit (SPM) : son transfert ne peut pas être enregistré.");
@@ -753,7 +767,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 if (refusPays is not null) { RougeLigne(refusPays); continue; }
                 DateTime? sonEffet = null;
                 if (l[ChampEffet].Length > 0 && ((sonEffet = ListeSaisie.Date(l[ChampEffet])) is null || sonEffet > jour)) { RougeLigne($"« {l[ChampEffet]} » n'est pas une date d'effet (jj/mm/aaaa) antérieure ou égale à la date du jour."); continue; }
-                if (new[] { ChampFonction, ChampNom, ChampVoie, ChampCodePostal, ChampCommune }.Where(c => l[c].Length == 0 && !(c == ChampCodePostal && pays != "FRA")).ToList() is { Count: > 0 } manquants)
+                if (new[] { ChampFonction, ChampNom, ChampVoie, ChampCodePostal, ChampCommune }.Where(c => l[c].Length == 0 && !(c == ChampCodePostal && pays != "FRA") && !(c == ChampVoie && l[ChampComplement].Length > 0) /* l'adresse tenue dans son complément : 6928246 */).ToList() is { Count: > 0 } manquants)
                 { RougeLigne(Manquent(manquants)); continue; }
                 if (pays == "FRA" && !(l[ChampCodePostal].Length == 5 && l[ChampCodePostal].All(char.IsAsciiDigit))) { RougeLigne($"« {l[ChampCodePostal]} » n'est pas un code postal : cinq chiffres."); continue; }
                 if (await PersonnesRcs.TypeVoieInconnuAsync(geste, l[ChampTypeVoie], ct) is { } typeVoieInconnu) { RougeLigne(typeVoieInconnu); continue; }
@@ -1119,6 +1133,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 ["NumeroInfogreffe"] = infogreffeZ, ["CodeGreffe"] = await GreffeRecopieAsync(geste, ancien, ct),
                 // Les réponses de l'ancien mandat ne suivent pas la personne (246 « Z » sur 246 dont l'ancienne ligne était de direction).
                 ["EstDirection"] = false, ["EstOrganeCollegial"] = false, ["EstAssocie"] = false,
+                // Ni sa situation (marié, célibataire) : vide 1 429 fois sur 1 429 depuis le 01/09/2025 (6944397).
+                ["CodeSituation"] = null,
             }, ct);
             copies[ancien.Id] = idCopie;
             if (fonctionNouvelle == FonctionLiquidateur) domicileLiquidateur ??= ancien.IdAdresse;
@@ -1192,6 +1208,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 ["IdIdentite"] = identite, ["Fonction"] = c.Fonction, ["AncienneFonction"] = null, ["Ordre"] = suivant, ["DateEntree"] = null, ["EstSupprime"] = false, ["DateFin"] = null,
                 ["ModificationCfe"] = c.Interne ? "X" : "C", ["DateEffetModification"] = c.Effet, ["IdAction"] = idAction, ["NumeroInfogreffe"] = infogreffeC, ["CodeGreffe"] = await GreffeRecopieAsync(geste, source, ct),
                 ["EstDirection"] = false, ["EstOrganeCollegial"] = false, ["EstAssocie"] = false,
+                // Ni sa situation (marié, célibataire) : vide 1 429 fois sur 1 429 depuis le 01/09/2025 (6944397).
+                ["CodeSituation"] = null,
             }, ct);
             ajoutees.Add((source.Id, ligneAjoutee));
             if (c.Fonction == FonctionLiquidateur) domicileLiquidateur ??= source.IdAdresse;
@@ -1258,24 +1276,41 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             var absorbe = nic.Length > 0 ? (await ActifsAsync(geste, dossier.Id, ct)).FirstOrDefault(e => e.Type is not ("SPM" or "EPM") && e.Nic == nic) : null;
             foreach (var ancien in new[] { siegeActuel, principalActuel }.OfType<Etablissement>())
             {
-                await FermerEtablissementAsync(geste, dossier.Id, ancien.Id, ancien.Type, idAction, "T", "F", ct);
+                await FermerEtablissementAsync(geste, dossier.Id, ancien.Id, ancien.Type, idAction, "T", devenirSiege, ct);
                 var remplace = new Dictionary<string, object?>(EtablissementNeuf(ancien.Type, dossier.Civile, transfere: true))
                 {
                     ["IdAdresse"] = nouveauSiege, ["IdActionOuverture"] = idAction, ["Ordre"] = 1, ["TypeAdresse"] = ancien.Type,
                 };
                 if (ancien.Type == "SPM") Domicilier(remplace, domiciliation);
-                else remplace["OrigineFonds"] = NulSiVide(S(EtapeSiege, ChampOrigineSiege).ToUpperInvariant()) ?? await OrigineFondsAsync(geste, ancien.Id, ct);
-                if (nic.Length > 0) remplace["Nic"] = nic;
-                // Le siège transféré là où la société a déjà un secondaire (son NIC) prend sa place : ce secondaire est supprimé, sa date de début et son activité restent (6764130).
-                if (absorbe is not null && ancien.Type != "SPM")
+                else remplace["OrigineFonds"] = S(EtapeSiege, ChampOrigineSiege) == Retiree ? null : NulSiVide(S(EtapeSiege, ChampOrigineSiege).ToUpperInvariant()) ?? await OrigineFondsAsync(geste, ancien.Id, ct);
+                // « - » : le nouveau siège n'a pas encore de NIC (38 transferts sur 874 depuis le 01/09/2025).
+                if (nic.Length > 0) remplace["Nic"] = nic == Retiree ? null : nic;
+                if (ancien.Type != "SPM" && S(EtapeSiege, ChampMemeActiviteSiege) is { Length: > 0 } memeActivite) remplace["EstActiviteIdentique"] = Coche(memeActivite);
+                // Le siège transféré là où la société a déjà un secondaire (son NIC) prend sa place : ce secondaire est supprimé (6764130).
+                // Le principal est alors ce secondaire : son activité, son enseigne, son début, ses salariés, son origine (25 transferts depuis le 01/09/2025, l'activité 22 fois).
+                var repris = ancien.Type == "SPM" ? null : absorbe;
+                if (repris is not null)
                 {
-                    foreach (var sienne in new[] { "DateDebut", "AvecSalarie", "SansSalarie" }) remplace[sienne] = await ValeurEtablissementAsync(geste, absorbe.Id, sienne, ct);
                     remplace["EstDejaConnu"] = true;
+                    if (S(EtapeSiege, ChampOrigineSiege).Length == 0) remplace["OrigineFonds"] = await OrigineFondsAsync(geste, repris.Id, ct);
+                    if (S(EtapeSiege, ChampMemeActiviteSiege).Length == 0) remplace["EstActiviteIdentique"] = await ValeurEtablissementAsync(geste, repris.Id, "EstActiviteIdentique", ct);
+                    remplace.TryAdd("Categorie", "SEP");
                 }
-                await CopierEtablissementAsync(geste, ancien.Id, remplace, ancien.Type == "SPM" ? null : ancien.IdActivite,
-                    await ActiviteRecopieeAsync(geste, ancien.IdActivite, demande.Inpi, dossier.Civile, true, activiteSiege, ct), ct);
+                var modele = repris?.IdActivite ?? ancien.IdActivite;
+                await CopierEtablissementAsync(geste, repris?.Id ?? ancien.Id, remplace, ancien.Type == "SPM" ? null : modele,
+                    await ActiviteRecopieeAsync(geste, modele, demande.Inpi, dossier.Civile, true, activiteSiege, ct), ct);
             }
             if (absorbe is not null) await FermerEtablissementAsync(geste, dossier.Id, absorbe.Id, absorbe.Type, idAction, "S", null, ct);
+            // L'ancien principal reste, établissement secondaire à son adresse (« C », « ES ») : son activité, son début et son NIC, sauf si l'agent en donne un autre (6986503, 6983492).
+            if (devenirSiege == "SEC" && principalActuel is not null)
+            {
+                var reste = new Dictionary<string, object?>
+                {
+                    ["TypeAdresse"] = "EC", ["IdActionOuverture"] = idAction, ["Ordre"] = await RangOuvertAsync(geste, dossier.Id, ct), ["Etat"] = "C", ["Categorie"] = "ES", ["EstCommercial"] = !dossier.Civile,
+                };
+                if (S(EtapeSiege, ChampNicAncien) is { Length: > 0 } nicReste) reste["Nic"] = nicReste;
+                await RecreerEtablissementAsync(geste, principalActuel.Id, principalActuel.IdActivite, demande.Inpi, dossier.Civile, [], reste, ct);
+            }
         }
 
         // CAPI : le capital de la société, modifié sur place (ou posé, si elle n'en avait pas déclaré).
@@ -1372,7 +1407,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // Le dossier : sa date de mise à jour (le jour de la validation, DSSRC_DATE_MAJ de chaque MB1 relevée) ; « en sommeil » avec sa date de
         // cessation après une CESM (état 2, même avec une dissolution : D2607200294), « dissolution » après une DISS seule (état 3 : D2606100800).
         await geste.EcrireAsync($"""
-            UPDATE rcs.Dossier SET ModifieLe = @jour, DateMajInfogreffe = @jour, DateMajIntergreffe = @jour{(cesm ? ", DateCessation = @effet, DateFormaliteCessation = @jour, EtatDossier = '2'" : diss ? ", EtatDossier = '3'" : "")}
+            UPDATE rcs.Dossier SET ModifieLe = @jour, DateMajInfogreffe = @jour, DateMajIntergreffe = @jour{(cesm ? ", DateCessation = @effet, DateFormaliteCessation = @jour, EtatDossier = '2'" : diss ? ", EtatDossier = CASE WHEN EtatDossier = '2' THEN '2' ELSE '3' END" : "")}
             WHERE Id = @id
             """, ct, new SqlParameter("@jour", jour), new SqlParameter("@effet", effet!.Value), new SqlParameter("@id", dossier.Id));
 
@@ -1699,7 +1734,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     ];
 
     /// <summary>Les articles de la modification elle-même (RCSMOPMP22 ; RIG_DEV, demandes d'un seul évènement depuis 2025) : aucun pour des bénéficiaires seuls, sauf le dépôt ; le titre RCMPM ;
-    /// l'inscription modificative 44, ou 40 pour un établissement ouvert (246 sur 246), aucune pour une rue renommée (74 sur 76, gratuite) ; 45 pour une forme changée ; la taxe
+    /// l'inscription modificative 44, ou 40 pour un établissement ouvert (246 sur 246), aucune pour une rue renommée (74 sur 76, gratuite) ni pour des actes substitués seuls (4 sur 4, 6968652) ; 45 pour une forme changée ; la taxe
     /// BODACC ; le dépôt 52 ; pour une mention d'office rapportée, 44 deux fois, 806, 1 et 822 (307 des 309 MORCA).</summary>
     private static IEnumerable<FacturationV2.ArticleDemande> ArticlesModification(string[] codes, bool beneficiairesSeuls, string? taxe, bool depot, bool inpi, string denomination)
     {
@@ -1709,7 +1744,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             var rapportee = codes.Any(c => c is "MORCA" or "MORAP");
             if (codes.All(c => c == "OETSC")) yield return new("21-40", 1);
             else if (rapportee) { yield return new("21-44", 2); yield return new("806", 1); yield return new("21-1", 1); if (!inpi) yield return new("822", 1) { TauxGarde = true }; }
-            else if (!codes.All(c => c is "RUE" or "RUEDI")) yield return new("21-44", 1);
+            else if (!codes.All(c => c is "RUE" or "RUEDI" or "SUBRP")) yield return new("21-44", 1);
             if (codes.Contains("FORM")) yield return new("21-45", 1);
             if (taxe is not null) yield return new(taxe, 1) { SansPrix = true, TauxGarde = true };
         }
@@ -2116,7 +2151,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             if (await r.ReadAsync(ct))
                 for (var i = 0; i < r.FieldCount; i++)
                     if (!string.Equals(r.GetName(i), colonneId, StringComparison.OrdinalIgnoreCase) && !r.GetName(i).EndsWith("V2", StringComparison.Ordinal)) valeurs[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
-        foreach (var (cle, valeur) in remplace) valeurs[cle] = valeur;
+        // Une colonne que la table n'a pas, à vider : rien à faire.
+        foreach (var (cle, valeur) in remplace) if (valeur is not null || valeurs.ContainsKey(cle)) valeurs[cle] = valeur;
         return await geste.InsererAsync(table, colonneId, valeurs, ct);
     }
 
