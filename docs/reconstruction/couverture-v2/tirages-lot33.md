@@ -80,7 +80,11 @@ Les deux défauts vus au tirage neuf, corrigés ensuite : l'exemplaire du greffe
 
 6998922 et 6803421, **le nombre d'exemplaires** : la V3 a raison. Le réglage vaut 2 et RIG v2 le garde presque toujours (1 617 fois sur la même maquette) ; ici l'agent a mis 1 au tableau (le lot 6676578 porte 1 et 2 pour la même maquette).
 
-Reste différent de RIG v2, à l'écran : RIG v2 coche seul les lignes suivantes de même date (ici, « Tout cocher »), et ses colonnes Intervenant, Modif DJ et Modifier facture ouvrent d'autres écrans.
+Fait par le lot 34 : cocher une ligne coche aussi les suivantes de même date, comme RIG v2 (Ctrl : elle seule) ; vu à l'écran, un clic sur 2026OP01525 a coché 1527, 1529 et 1531.
+
+**Secondes signatures sans facture depuis mai 2025 (247)** : 228 sont des astreintes (128 DCAASTR15, 100 OPDCAASTRE) signées du 16/05 au 12/09/2025. RIG v2 ne les facturait pas alors ; toutes le sont depuis le 02/10/2025, et la V3 suit cette règle. Restent 18 retraits du rôle épars sur environ 1 300 (RETROLNPAI 13, RETROLELIQ 5) et une seule OPDCAINJF (6750364). `SURV_NO_FACT_BY_TYPE_DEC` ne vise qu'OPDCAINJF : l'outil de rejeu ne cache donc rien pour les astreintes.
+
+Reste différent de RIG v2, à l'écran : ses colonnes Intervenant, Modif DJ et Modifier facture ouvrent d'autres écrans.
 **À vérifier avant la bascule** : `SURV_NO_FACT_BY_TYPE_DEC` vaut 1 dans RIG_DEV depuis le 18/04/2025, alors que les 3 691 injonctions de juin 2025 à mars 2026 ont leur facture ; avec 1, la V3 n'en met pas.
 
 ## Lot 35 : PROC_DCA repris (plan-9ec7f16d, 24/12/2026, conv-3164)

@@ -248,7 +248,7 @@ internal static partial class RejouerFormalite
         s["Activité › Observations au registre"] = Grille((await Q("""
             SELECT m.MNTOB_CODE_MENTION, m.MNTOB_DIFFUSABLE, o.OBSRC_TEXTE_MENTION FROM dbo.MENTION_OBSERVATION AS m JOIN dbo.OBSERVATION_RCS AS o ON o.OBSRC_ID_OBSRC = m.MNTOB_ID_OBSRC
             WHERE m.MNTOB_ID_ACTRC = @a AND m.MNTOB_CODE_MENTION IN ('AIRM', 'AAAAC', 'NODET', 'NODOM') ORDER BY m.MNTOB_NUM_ORDRE
-            """)).Select(m => new Dictionary<string, string> { ["Mention"] = T(m, "MNTOB_CODE_MENTION"), ["Texte"] = T(m, "OBSRC_TEXTE_MENTION"),
+            """)).Select(m => new Dictionary<string, string> { ["Mention"] = T(m, "MNTOB_CODE_MENTION"), ["Texte"] = T(m, "OBSRC_TEXTE_MENTION").Replace(_jourSource.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), DateTime.Today.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), StringComparison.Ordinal),
                 ["Diffusée sur l'extrait (oui ou non)"] = Vrai(m["MNTOB_DIFFUSABLE"]) ? "oui" : "non" }).ToList());
         if (evenements.Overlaps(["CSACB", "CSACD"])) s["Siège et établissement › Société sans activité"] = "true";
         if (evenements.Contains("OCDOM")) s["Dirigeants › Domiciles des dirigeants confidentiels"] = "true";
@@ -279,6 +279,7 @@ internal static partial class RejouerFormalite
             s["Activité › Date de début de l'activité déclarée"] = Jour((await Q("SELECT ACTVT_DATE_DEBUT FROM dbo.ACTIVITE WHERE ACTVT_ID_DSRCS = @s")).FirstOrDefault()?["ACTVT_DATE_DEBUT"]);
             (s["Activité › Date de début de cette activité"], s["Dossier RCS › Date d'effet du dossier"]) = (Jour(activite.GetValueOrDefault("ACTVT_DATE_DEBUT")), Jour(rcs["DSSRC_DATE_EFFET"]));
         }
+        if (code == "A1_C" && Vrai(principal["ETBLS_AMBULANT"])) s[section + " › Commerçant ambulant"] = "true";
         s[section + " › Enseigne"] = T(principal, "ETBLS_ENSEIGNE");
         if (code != "B2")
         {

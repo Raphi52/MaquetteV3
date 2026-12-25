@@ -37,7 +37,8 @@ internal static partial class RejouerFormalite
         var jour = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date;
         var i = (await LireAsync(v2, "SELECT * FROM dbo.INSTANCE WHERE INSTN_NUM_ROLE = @r", ("@r", T(d, "DMND_NUM_INDICATIF")))).Single();
         var parties = await LireAsync(v2, """
-            SELECT p.*, m.MNDTR_ABREGE FROM dbo.PARTIE AS p LEFT JOIN dbo.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS WHERE p.PRT_ID_INSTN = @i ORDER BY p.PRT_QUALIF_PARTIE, p.PRT_NUM_ORDRE
+            -- Un avocat sans abrege se designe par le numero de sa fiche, comme a l'ecran.
+            SELECT p.*, ISNULL(NULLIF(RTRIM(m.MNDTR_ABREGE), ''), 'n° ' + CONVERT(varchar(12), m.MNDTR_ID_MNDTR)) AS MNDTR_ABREGE FROM dbo.PARTIE AS p LEFT JOIN dbo.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS WHERE p.PRT_ID_INSTN = @i ORDER BY p.PRT_QUALIF_PARTIE, p.PRT_NUM_ORDRE
             """, ("@i", i["INSTN_ID_INSTN"]));
         var decisions = await LireAsync(v2, """
             SELECT dj.*, j.JUG_ABREGE FROM dbo.DECISION_JUDICIAIRE AS dj LEFT JOIN dbo.JUGE AS j ON j.JUG_ID_JUG = dj.DCJDC_ID_JUG WHERE dj.DCJDC_ID_INSTN = @i ORDER BY dj.DCJDC_NUM_ORDRE
@@ -50,6 +51,12 @@ internal static partial class RejouerFormalite
             """, ("@i", i["INSTN_ID_INSTN"]), ("@d", idDemande), ("@j", jour));
         var articles = await LireAsync(v2, "SELECT ARTUT_ID_ARTUT, ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT, ARTUT_NUMERO_FACTURE FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE",
             ("@n", d["DMND_NUM_DEMANDE"]));
+        // Facturee un autre jour (6689396 : validee le 30/05/2025, facturee le 03/06) : l'agent n'a pas facture a la saisie.
+        if ((await LireAsync(v2, "SELECT MIN(FACTU_DATE_CREATION) AS le FROM dbo.FACTURE WHERE FACTU_NUM_DEMANDE = @n", ("@n", d["DMND_NUM_DEMANDE"]))).Single()["le"] is DateTime facturee && facturee.Date > jour)
+        {
+            sortie.WriteLine($"  ARTICLE_UTILISE : facturee le {facturee:dd/MM/yyyy}, apres la validation : non comparee");
+            (articles, d["DMND_FACTURE"]) = ([], false);
+        }
 
         var valeurs = new Dictionary<string, string>(StringComparer.Ordinal);
         void Saisir(string etape, string champ, string valeur) { if (valeur.Length > 0) valeurs[GesteEcran.Cle(etape, champ)] = valeur; }
@@ -77,8 +84,15 @@ internal static partial class RejouerFormalite
             else if (T(p, "MNDTR_ABREGE").Length == 0) sortie.WriteLine($"  PARTIE : l'avocat de « {etape} » est absent de la copie.");
             Saisir(etape, "Qualifiant partie", T(p, "PRT_QUALIF_PARTIE"));
             Saisir(etape, "Date de naissance", Jour(p["PRT_DATE_NAISSANCE"]));
-            Saisir(etape, "Autres parties", string.Join('\n', parties.Where(a => a != p && T(a, "PRT_QUALIF_PARTIE")[..1] == T(p, "PRT_QUALIF_PARTIE")[..1])
-                .Select(a => $"{T(a, "PRT_CIVILITE")} ; {T(a, "PRT_DESIGNATION")} ; {T(a, "PRT_SIREN")} ; ; ; ; {T(a, "MNDTR_ABREGE")} ; {(Vrai(a["PRT_COPIE_DECISION"]) ? "oui" : "non")}")));
+            Saisir(etape, "Greffe d'immatriculation", T(p, "PRT_CODE_GREFFE"));
+            if (p["PRT_ID_DSRCS"] is null && p["PRT_ID_NINSC"] is null && p["PRT_ID_ADRBS"] is { } laSienne) (valeurs[GesteEcran.Cle(etape, "Adresse")], valeurs[GesteEcran.Cle(etape, "Code postal")], valeurs[GesteEcran.Cle(etape, "Ville")]) = await AdresseSaisieAsync(v2, laSienne);
+            var autres = new List<string>();
+            foreach (var a in parties.Where(a => a != p && T(a, "PRT_QUALIF_PARTIE")[..1] == T(p, "PRT_QUALIF_PARTIE")[..1]))
+            {
+                var (voie, cp, ville) = a["PRT_ID_DSRCS"] is null && a["PRT_ID_NINSC"] is null && a["PRT_ID_ADRBS"] is { } sienne ? await AdresseSaisieAsync(v2, sienne) : ("", "", "");
+                autres.Add($"{T(a, "PRT_CIVILITE")} ; {T(a, "PRT_DESIGNATION")} ; {T(a, "PRT_SIREN")} ; {voie} ; {cp} ; {ville} ; {T(a, "MNDTR_ABREGE")} ; {(Vrai(a["PRT_COPIE_DECISION"]) ? "oui" : "non")} ; {Jour(a["PRT_DATE_NAISSANCE"])} ; {T(a, "PRT_CODE_GREFFE")}");
+            }
+            Saisir(etape, "Autres parties", string.Join('\n', autres));
         }
         if (decisions.FirstOrDefault() is { } dj)
         {
@@ -86,16 +100,22 @@ internal static partial class RejouerFormalite
             Saisir("Décision", "Juge", T(dj, "JUG_ABREGE"));
             Saisir("Décision", "Date prévue", Jour(dj["DCJDC_DATE_PREVUE"]));
             Saisir("Décision", "Copie exécutoire au demandeur", Vrai(dj["DCJDC_COPIE_EXECUTOIRE_DEMANDEUR"]) ? "Oui" : "");
+            Saisir("Décision", "Copies facturées aux intervenants", T(dj, "DCJDC_NB_COPIE_FACT_INTERV") is "0" or "-1" ? "" : T(dj, "DCJDC_NB_COPIE_FACT_INTERV"));
         }
         var piece = evenements.FirstOrDefault(e => Vrai(e["EVNPR_AVEC_PIECE_NUMERISE"]));
-        Saisir("Événements", "Pièce numérisée", piece is null ? "Non" : "Oui");
+        Saisir("Événements", "Pièce numérisée", piece is null ? "Non" : evenements.Any(e => T(e, "EVNPR_CODE_EVE_PRO") == "NOP" && !Vrai(e["EVNPR_AVEC_PIECE_NUMERISE"])) ? "Celle de la requête seulement" : "Oui");
         if (piece is not null) Saisir("Événements", "Déposant de la pièce", piece.TryGetValue("EVNPR_NOM_DEPOSANT_GED", out var nd) ? (nd as string ?? "").Trim() : "");
         Saisir("Facturation", "Mode de facturation", articles.Count == 0 ? "Ne pas facturer" : T(articles[0], "ARTUT_NUMERO_FACTURE").Length > 0 ? "Facturer" : "Tarifer");
 
-        // Le client que l'agent a choisi : un compte (son abrege) ; son adresse electronique suit sur la facture, et l'affranchissement en depend.
-        if ((await LireAsync(v2, "SELECT TOP (1) RTRIM(c.CLIEN_ABREGE) AS a FROM dbo.FACTURE AS f JOIN dbo.CLIENT AS c ON c.CLIEN_ID_CLIEN = f.FACTU_ID_CLIEN WHERE f.FACTU_NUM_DEMANDE = @n", ("@n", d["DMND_NUM_DEMANDE"]))).SingleOrDefault() is { } client
-            && !T(client, "a").StartsWith("DI0", StringComparison.Ordinal))
+        // Le client que l'agent a choisi : l'edition de la facture porte alors le numero de ce client ; proposee d'apres la partie ou son avocat, elle porte leur identifiant (ou rien).
+        if ((await LireAsync(v2, """
+            SELECT TOP (1) RTRIM(c.CLIEN_ABREGE) AS a, CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CONVERT(varchar(12), c.CLIEN_ID_CLIEN) THEN 1 ELSE 0 END AS choisi FROM dbo.FACTURE AS f
+            JOIN dbo.CLIENT AS c ON c.CLIEN_ID_CLIEN = f.FACTU_ID_CLIEN LEFT JOIN dbo.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = @d AND e.DMNED_LIBELLE_DOCUMENT = 'Facture'
+            WHERE f.FACTU_NUM_DEMANDE = @n ORDER BY f.FACTU_NUMERO_FACTURE, e.DMNED_ID_DMNED
+            """, ("@n", d["DMND_NUM_DEMANDE"]), ("@d", idDemande))).SingleOrDefault() is { } client && T(client, "choisi") == "1")
             Saisir("Facturation", "Client à facturer", T(client, "a"));
+        // L'affranchissement (80x) que l'agent a retire du tableau de facturation : absent de la facture d'un titre qui le compose, il se dit a l'ecran par « Sans frais postaux ».
+        if (articles.Count > 0 && !articles.Any(a => T(a, "ARTUT_CODE_ARTICLE").StartsWith("80", StringComparison.Ordinal))) Saisir("Facturation", "Sans frais postaux", "true");
         await RemettreReglagesAsync(v2, v3, d, i, decisions, sortie);
         var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM v2.DEMANDE) AS d")).Single()["d"];
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
@@ -142,6 +162,13 @@ internal static partial class RejouerFormalite
         else await Comparer("DEMANDE_EDITION", nees, await LireAsync(v3, $"SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d {ordre}", ("@d", neuve["DMND_ID_DMND"])));
         sortie.WriteLine($"  OPE {idDemande} : {ecarts} ecart(s)");
         return ecarts == 0 ? 0 : 4;
+    }
+
+    /// <summary>La voie, le code postal et la ville d'une partie, tels que l'agent les saisit.</summary>
+    private static async Task<(string Voie, string CodePostal, string Ville)> AdresseSaisieAsync(SqlConnection v2, object id)
+    {
+        var a = await AdresseAsync(v2, id);
+        return Voie(a).Length > 0 && T(a, "ADRBS_CODE_POSTAL").Length == 5 && T(a, "ADRBS_LOCALITE_POSTALE").Length > 0 ? (Voie(a), T(a, "ADRBS_CODE_POSTAL"), T(a, "ADRBS_LOCALITE_POSTALE")) : ("", "", "");
     }
 
     /// <summary>

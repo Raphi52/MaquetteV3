@@ -113,3 +113,22 @@ resultat: fait
 contient: Refus de la radiation
 controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2691201110' => 26-RCRETx1, 26-1x1, 806x1
 controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', d.EtatDossier) FROM v2.DEMANDE AS m JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS WHERE m.DMND_ID_DMND = 9120110 => O|1
+---
+# RADAC réclamée (lot 34) : à la validation, son action reste à l'état 1 (40 sur 41 depuis 2024), au lieu de 2 sans réclamation (jumeau : 9120105, « RF2 »).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201190
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Date de cessation à préciser.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: en réclamation
+---
+# Sa réponse.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2691201190
+valeur: Radiation › Date d'effet = 2025-12-31
+valeur: Réclamation ou refus › Date de réception = 2026-12-20
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(a.EtatAction, '|', d.EtatDossier) FROM rcs.Action AS a JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE a.Id = 9120190 => 1|5

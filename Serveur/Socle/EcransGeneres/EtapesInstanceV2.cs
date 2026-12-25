@@ -94,7 +94,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 // fix-ok: fichier neuf (lot 42 du plan-0b5d53ce, 09/12/2026), pas un correctif a l'aveugle -- cause mesuree : EcrivainInstanceJudiciaire.cs:52-67
 // et EcrivainNouvelleInstance.cs:51-67 nommaient ces six etapes NON REPRIS ; les deux ecrans les partagent, d'ou un seul fichier.
-internal static class EtapesInstanceV2
+internal static partial class EtapesInstanceV2
 {
     // ------------------------------------------------------------------ SECTIONS ET CHAMPS (au mot pres des descripteurs)
 
@@ -113,7 +113,7 @@ internal static class EtapesInstanceV2
                           ChampDepartementNaissance = "Département de naissance", ChampArrondissement = "Arrondissement de naissance",
                           ChampPaysNaissance = "Pays de naissance", ChampAide = "Aide juridictionnelle", ChampNumeroAj = "Numéro AJ",
                           ChampAssistants = "Assistants sans pouvoir représenter", ChampPostulant = "Avocat postulant", ChampPlaidant = "Avocat plaidant",
-                          ChampReferencesAvocat = "Références de l'avocat";
+                          ChampReferencesAvocat = "Références de l'avocat", ChampGreffePartie = "Greffe d'immatriculation";
     internal const string AideAucune = "Aucune", AideTotale = "Totale", AidePartielle = "Partielle";
     internal const string Demandeur = "Demandeur", Defendeur = "Défendeur", Intervenant = "Intervenant";
 
@@ -151,7 +151,7 @@ internal static class EtapesInstanceV2
                             ChampRepresentation, ChampDateActePartie, ChampDelivrancePartie, ChampReferences, ChampCourriel, ChampTelephone,
                             ChampAdresse, ChampCodePostal, ChampVille, ChampDateNaissance, ChampLieuNaissance, ChampDepartementNaissance,
                             ChampArrondissement, ChampPaysNaissance, ChampAide, ChampNumeroAj, ChampAssistants, ChampPostulant, ChampPlaidant,
-                            ChampReferencesAvocat, ChampCopieDecision, ChampRepertorier, ChampRepertorierAvocat, ChampSupprimerPartie],
+                            ChampReferencesAvocat, ChampGreffePartie, ChampCopieDecision, ChampRepertorier, ChampRepertorierAvocat, ChampSupprimerPartie],
         [SectionAppels] = [ChampNumAppel, ChampDateAudience, ChampChambre, ChampHeure, ChampTypeClassement, ChampHeureAppel, ChampCommentaireAudience,
                            ChampSupprimerAppel],
         [SectionDecision] = [ChampNumDecision, ChampTypeDecision, ChampDatePrevue, ChampSensGeneral, ChampJuge, ChampGreffier, ChampRelancerEditions, ChampPieceDecision,
@@ -450,7 +450,41 @@ internal static class EtapesInstanceV2
 
     /// <summary>Un avocat repertorie (la liste « Mandataire répertorié » d'OPE_MANDATAIRE.designer.cs:211 : MANDATAIRE avec un abrege, actif)
     /// par son abrege ; null s'il n'y en a pas.</summary>
-    internal static async Task<(int Id, string Abrege)?> MandataireAsync(GesteEnCours geste, string abrege, CancellationToken ct)
+    /// <summary>Le mandataire actif que la saisie designe : son abrege, sinon « n° » et son numero de fiche, sinon son nom exact s'il est le seul a le porter
+    /// (35 de 200 ordonnances facturees de RIG_DEV sont celles d'un avocat sans abrege, que RIG v2 choisit dans sa liste : lot 34 du plan-9ec7f16d). Rien d'ambigu n'est
+    /// choisi : <see cref="MotifMandataireAsync"/> nomme alors les fiches.</summary>
+    internal static async Task<(int Id, string Abrege)?> MandataireAsync(GesteEnCours geste, string saisie, CancellationToken ct)
+    {
+        if (await MandataireParAbregeAsync(geste, saisie, ct) is { } parAbrege) return parAbrege;
+        return await FichesMandataireAsync(geste, saisie, ct) is [var seule] ? (seule.Id, saisie) : null;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^n°\s*(\d{1,9})$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex NumeroDeFiche();
+
+    /// <summary>Les fiches actives que designe « n° 84250 », ou un nom exact.</summary>
+    private static async Task<List<(int Id, string Texte)>> FichesMandataireAsync(GesteEnCours geste, string saisie, CancellationToken ct)
+    {
+        var fiches = new List<(int, string)>();
+        if (saisie.Length == 0 || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.MANDATAIRE')", ct) is null or DBNull) return fiches;
+        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.MANDATAIRE", ct);
+        if (!col.Contains("MNDTR_NOM") || !col.Contains("MNDTR_ID_ADRBS")) return fiches;
+        var numero = NumeroDeFiche().Match(saisie);
+        await using var r = await geste.LireAsync($"""
+            SELECT TOP (11) m.MNDTR_ID_MNDTR, CONCAT(RTRIM(m.MNDTR_NOM), ' ', a.CodePostal, ' ', a.Localite) FROM v2.MANDATAIRE AS m LEFT JOIN rcs.Adresse AS a ON a.Id = m.MNDTR_ID_ADRBS
+            WHERE {(numero.Success ? "m.MNDTR_ID_MNDTR = @i" : "LTRIM(RTRIM(m.MNDTR_NOM)) = @n")}{(col.Contains("MNDTR_ACTIF") ? " AND m.MNDTR_ACTIF = 1" : "")} ORDER BY m.MNDTR_ID_MNDTR
+            """, ct, numero.Success ? new SqlParameter("@i", int.Parse(numero.Groups[1].Value, CultureInfo.InvariantCulture)) : new SqlParameter("@n", saisie));
+        while (await r.ReadAsync(ct)) fiches.Add((r.GetInt32(0), r.GetString(1).Trim()));
+        return fiches;
+    }
+
+    /// <summary>Pourquoi la saisie ne designe aucun mandataire : aucun, ou plusieurs du meme nom, chacun avec son numero de fiche.</summary>
+    private static async Task<string> MotifMandataireAsync(GesteEnCours geste, string champ, string saisie, CancellationToken ct)
+        => await FichesMandataireAsync(geste, saisie, ct) is { Count: > 1 } fiches
+            ? $"« {champ} » : {(fiches.Count > 10 ? "plus de dix" : fiches.Count)} avocats s'appellent « {saisie} » ; saisissez le numéro de sa fiche : {string.Join(" ; ", fiches.Take(10).Select(f => $"n° {f.Id} ({f.Texte})"))}."
+            : $"« {champ} » : « {saisie} » n'est pas un mandataire répertorié actif (table MANDATAIRE) : son abrégé, son nom exact, ou « n° » et le numéro de sa fiche.";
+
+    private static async Task<(int Id, string Abrege)?> MandataireParAbregeAsync(GesteEnCours geste, string abrege, CancellationToken ct)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.MANDATAIRE')", ct) is null or DBNull) return null;
         var col = await RelancesRsurv.ColonnesAsync(geste, "v2.MANDATAIRE", ct);
@@ -579,6 +613,16 @@ internal static class EtapesInstanceV2
             erreurs.Add(Erreur(S, ChampSiren, $"« {ChampSiren} » : 9 chiffres ({siren})."));
         if (designation.Length > 512) erreurs.Add(Erreur(S, ChampDesignation, $"« {ChampDesignation} » : 512 caractères au plus ({designation.Length} saisis)."));
 
+        // Le greffe ou la partie est immatriculee, hors du ressort (cboCodeGreffe, OPE_PARTIE.cs:369, que RIG v2 recoit avec la recherche nationale du SIREN, :1944) : l'agent le saisit ;
+        // une partie liee a un dossier du greffe n'en a pas (489 sur 489, RIG_DEV).
+        string? greffePartie = null;
+        if (s.TryGetValue(ChampGreffePartie, out var greffeSaisi))
+        {
+            greffePartie = Code(greffeSaisi);
+            if (greffePartie.Length > 0 && !await ExisteAsync(geste, "ref.Greffe", "Code", greffePartie, ct))
+                erreurs.Add(Erreur(S, ChampGreffePartie, $"« {ChampGreffePartie} » : « {greffePartie} » n'est pas un code de greffe (6901 pour Lyon)."));
+        }
+
         // La delivrance de l'acte de saisine (ultCBDelivrance, OPE_PARTIE.Designer.cs:379 ; table DELIVRANCE).
         if (delivrance.Length > 0 && s.ContainsKey(ChampDelivrancePartie) && !await ExisteAsync(geste, "v2.DELIVRANCE", "R_DELIVRANCE_VALEUR", delivrance, ct))
             erreurs.Add(Erreur(S, ChampDelivrancePartie, $"« {ChampDelivrancePartie} » : « {delivrance} » n'est pas une délivrance de la table DELIVRANCE."));
@@ -629,7 +673,7 @@ internal static class EtapesInstanceV2
                 if (!avecAvocat)
                     erreurs.Add(Erreur(S, champ, $"« {champ} » : la représentation « {representation} » ne prend pas d'avocat (MODE_PRESENTATION, saisie du représentant)."));
                 else if (await MandataireAsync(geste, Code(saisi), ct) is { } m) id = m.Id;
-                else erreurs.Add(Erreur(S, champ, $"« {champ} » : « {Code(saisi)} » n'est pas un mandataire répertorié actif (table MANDATAIRE)."));
+                else erreurs.Add(Erreur(S, champ, await MotifMandataireAsync(geste, champ, Code(saisi), ct)));
             }
             if (plaide) plaidant = id; else postulant = id;
         }
@@ -692,7 +736,7 @@ internal static class EtapesInstanceV2
         var zonesChangees = autres.Where(x => !Equals(x.Value, avantZones.GetValueOrDefault(x.Key))).Select(x => x.Key).ToList();
         if (cible is not null && qualifiant == cible.Qualifiant && civilite == cible.Civilite && designation == cible.Designation && siren == cible.Siren
             && representation == cible.Representation && dateActe == cible.DateActe && references == cible.References && courriel == cible.Courriel
-            && telephone == cible.Telephone && zonesChangees.Count == 0 && adresse is null && abregeNeuf.Length == 0) return;
+            && telephone == cible.Telephone && zonesChangees.Count == 0 && adresse is null && abregeNeuf.Length == 0 && greffePartie is null) return;
 
         plan.PartiesChangees = true;
         var valeurs = new Dictionary<string, object?>
@@ -704,6 +748,7 @@ internal static class EtapesInstanceV2
         // Une partie existante : seules ses zones changees (une colonne lue NULL n'est pas reecrite a 0) ; une partie neuve : toutes.
         foreach (var (colonne, valeur) in autres)
             if (cible is null || zonesChangees.Contains(colonne)) valeurs[colonne] = valeur;
+        if (greffePartie is not null) valeurs["PRT_CODE_GREFFE"] = Nul(greffePartie);
         var avecAvocatRepertorie = Coche(s, ChampRepertorierAvocat);
         var avocat = !zonesChangees.Contains("PRT_ID_MNDTR_POS") || postulant is null ? null
             : s.TryGetValue(ChampPostulant, out var ps) && ps.Length > 0 ? Code(ps) : "du répertorié";

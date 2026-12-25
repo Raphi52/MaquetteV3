@@ -250,8 +250,29 @@ internal static class BancEnvoiLrar
         var dev = description.RootElement;
         var source = new SqlCommandBuilder().QuoteIdentifier(dev.GetProperty("baseV3").GetString()!);
         var copie = new SqlCommandBuilder().QuoteIdentifier(dev.GetProperty("copie").GetString()!);
+        BaseJetable? proche = null;
         if (!string.Equals(dev.GetProperty("serveur").GetString(), cn.DataSource, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Les données LRAR doivent être sur le même serveur local que le banc.");
+        {
+            // Le banc tourne sur un autre serveur que la copie de dev (un conteneur à soi) : les seules lignes utiles y sont recopiées, la copie est lue sans y écrire.
+            proche = await BaseJetable.CreerAsync("LrarSource");
+            string Vers(string champ) => new SqlConnectionStringBuilder(BaseJetable.ServeurDeveloppement) { DataSource = dev.GetProperty("serveur").GetString(), InitialCatalog = dev.GetProperty(champ).GetString() }.ConnectionString;
+            foreach (var schema in new[] { "v2", "soc" })
+                await BancBodacc.Sql(proche.Connexion, $"CREATE SCHEMA {schema}");
+            const string reels = "DMNED_LOT='AMIJUD' AND DMNED_MODE_ENVOI&64=64 AND DMNED_IMPRESSION=1 AND DMNED_NUM_LRAR IS NOT NULL AND DMNED_CODE_ENTITE_SOURCE='INSTANCE'";
+            string De(string colonne) => $"IN (SELECT {colonne} FROM v2.DEMANDE_EDITION WHERE {reels})";
+            foreach (var (champ, table, filtre) in new[]
+            {
+                ("baseV3", "v2.DEMANDE_EDITION", reels), ("baseV3", "v2.GED_RIG", "GDRG_NUM_DOCUMENT " + De("DMNED_NUM_DOCUMENT_EDITION")), ("baseV3", "v2.DEMANDE", "DMND_ID_DMND " + De("DMNED_ID_DMND")),
+                ("baseV3", "v2.MAQUETTE", "MQTT_CODE_MAQUETTE " + De("DMNED_CODE_MAQUETTE")), ("baseV3", "v2.INSTANCE", "INSTN_NUMERO_SOURCE " + De("DMNED_VALEUR_ID_SOURCE")),
+                ("baseV3", "soc.Compte", "1=1"), ("copie", "dbo.UTILISATEUR", "1=1")
+            })
+            {
+                await BancBodacc.CopierStructure(Vers(champ), table, proche.Connexion, table);
+                await BancBodacc.CopierLignes(Vers(champ), table, proche.Connexion, table, filtre);
+            }
+            source = copie = new SqlCommandBuilder().QuoteIdentifier(proche.Nom);
+        }
+        await using var aSupprimer = proche;
         await Sql($"""
             SELECT MIN(d.DMNED_ID_DMNED) id INTO #reference
             FROM {source}.v2.DEMANDE_EDITION d JOIN {source}.v2.GED_RIG g ON g.GDRG_NUM_DOCUMENT=d.DMNED_NUM_DOCUMENT_EDITION

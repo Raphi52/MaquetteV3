@@ -816,4 +816,23 @@ Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION_EMAIL	1	74c17712	p
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMAT_DCA	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	EXPRIMER	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/ContestationsCreancesV2.cs	DEMANDE_EDITION	1	a0bc6de4	plan-9ec7f16d lot 37
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	MANDATAIRE	1	968fbcd5	plan-9ec7f16d lot 34
 Serveur/Socle/EcransMain/EcritureFactures.cs	GED_RIG	1	2f502cce	plan-9ec7f16d lot 35
+Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	CODE_EVE_PRO	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	DEBITEUR_AUTRE	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	DEMANDE	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	DEMANDE_EDITION	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	DEMAT_NOTIF	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	DOSSIER_DEMANDE	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	EDI_MOF	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	ETABLISSEMENT_PC	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	EVENEMENT_PROCEDURE	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	FACTURE	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	NOTIFICATION_JUD_XML	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	PROCEDURE_COLLECTIVE	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMANDE	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_CREFO_PJ	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_LIASSE_CFE	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_MAJFO	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_PJ_CONTROLE	1	lot 31	plan-9ec7f16d lot 31
+Serveur/Socle/Echanges/CoffreMandataires.cs	DEMAT_CFEC_AJMJ	1	lot 31	plan-9ec7f16d lot 31
