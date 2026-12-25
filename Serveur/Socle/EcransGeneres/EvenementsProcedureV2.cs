@@ -269,6 +269,21 @@ internal static class EvenementsProcedureV2
             Nombre("R_CODEEVEPRO_MOIS_DATE_MINI"), Nombre("R_CODEEVEPRO_JOURS_DATE_MINI"), Nombre("R_CODEEVEPRO_SEMAINES_DATE_MINI"));
     }
 
+    /// <summary>La numerotation que RIG v2 refait a chaque lecture de la liste et garde en enregistrant l'instance (Instance.ListeEvenementsProcedures, Instance.cs:484-506) : les evenements
+    /// dates par date puis par rang, ceux a venir ensuite, par leur date maxi, mini ou fixe.</summary>
+    internal static async Task RenumeroterAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+    {
+        var rangs = new List<(int Id, int Ancien)>();
+        await using (var r = await geste.LireAsync("""
+            SELECT EVNPR_ID_EVNPR, CONVERT(int, ISNULL(EVNPR_NUM_ORDRE, 0)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i
+            ORDER BY CASE WHEN EVNPR_DATE IS NULL THEN 1 ELSE 0 END, EVNPR_DATE, COALESCE(EVNPR_DATE_MAXI, EVNPR_DATE_MINI, EVNPR_DATE_FIXE), EVNPR_NUM_ORDRE, EVNPR_ID_EVNPR
+            """, ct, new SqlParameter("@i", idInstance)))
+            while (await r.ReadAsync(ct)) rangs.Add((r.GetInt32(0), r.GetInt32(1)));
+        for (var n = 0; n < rangs.Count; n++)
+            if (rangs[n].Ancien != n + 1)
+                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_NUM_ORDRE = @n WHERE EVNPR_ID_EVNPR = @e", ct, new SqlParameter("@n", (short)(n + 1)), new SqlParameter("@e", rangs[n].Id));
+    }
+
     /// <summary>Ajoute l'evenement a l'instance : non expire, numero d'ordre suivant, type et piece numerisee du code
     /// (CreateEvenementProcedure), plus <paramref name="valeurs"/> ; rend son id, son rang et sa piece numerisee.</summary>
     private static async Task<(int Id, short Rang, bool Piece)> InsererAsync(GesteEnCours geste, int idInstance, string codeEve, Code? code, Dictionary<string, object?> valeurs,

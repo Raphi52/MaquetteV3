@@ -36,6 +36,18 @@ public interface ITraitementDeFond
     Task TraiterAsync(ElementFile element, CancellationToken ct);
 }
 
+/// <summary>Un traitement planifie qui sait dire son horaire et ses greffes : la supervision les publie, l'exploitation les lisait dans EdiAdmin et le planificateur Windows.</summary>
+public interface ITraitementHoraire
+{
+    string Nom { get; }
+
+    /// <summary>« chaque jour à 01:00, heure du greffe ».</summary>
+    string Horaire { get; }
+
+    /// <summary>Le traitement est-il allume pour ce greffe ?</summary>
+    bool EstActif(string code);
+}
+
 /// <summary>Un element de la file d'un traitement.</summary>
 /// <param name="Essais">Combien de fois il a deja ete pris (et a echoue).</param>
 public sealed record ElementFile(long Id, string Traitement, string? CodeGreffe, string Charge, int Essais);
@@ -65,6 +77,9 @@ public sealed class MoteurTraitements(IEnumerable<ITraitementDeFond> inscrits, B
 
     /// <summary>Les traitements de ce serveur, par nom.</summary>
     public IReadOnlyCollection<string> Noms => traitements.Keys;
+
+    /// <summary>Les traitements de ce serveur et, pour ceux qui savent le dire, leur horaire et leurs greffes.</summary>
+    internal IReadOnlyList<(string Nom, ITraitementHoraire? Horaire)> Planifies => [.. traitements.Values.OrderBy(t => t.Nom, StringComparer.OrdinalIgnoreCase).Select(t => (t.Nom, t as ITraitementHoraire))];
 
     /// <summary>Le traitement existe-t-il sur ce serveur ?</summary>
     public bool Connait(string nom) => traitements.ContainsKey(nom);
