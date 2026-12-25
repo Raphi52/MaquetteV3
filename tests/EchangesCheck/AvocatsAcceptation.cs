@@ -53,7 +53,7 @@ internal static partial class BancJudiciaire
             await Copier(b, $"SELECT {cle} AS Id, {string.Join(", ", regle.Correspondance!.Where(c => c.V3 != "IdCompteRattachement").Select(c => $"{c.V2} AS [{c.V3}]"))}{(table == "CLIENT" ? ", CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM dbo.CLIENT x WHERE x.CLIEN_ABREGE = CLIENT.CLIEN_ABREGE AND x.CLIEN_ID_CLIEN < CLIENT.CLIEN_ID_CLIEN) THEN 1 ELSE 0 END) DoublonHerite" : "")} FROM dbo.{table} WHERE {ou}", cible);
         }
         await Copier(b, $"""
-            SELECT ADRBS_ID_ADRBS Id, ADRBS_NUM_VOIE NumeroVoie, ADRBS_COMPLEMENT_NO ComplementNumero, ADRBS_TYPE_VOIE TypeVoie, ADRBS_NOM_VOIE NomVoie, ADRBS_CODE_POSTAL CodePostal, ADRBS_LOCALITE_POSTALE Localite,
+            SELECT ADRBS_ID_ADRBS Id, ADRBS_NUM_VOIE NumeroVoie, ADRBS_COMPLEMENT_NO ComplementNumero, ADRBS_TYPE_VOIE TypeVoie, ADRBS_NOM_VOIE NomVoie, ADRBS_CODE_POSTAL CodePostal, ADRBS_LOCALITE_POSTALE Localite, ADRBS_CEDEX Cedex, ADRBS_BOITE_POSTALE BoitePostale,
                    ADRBS_PAYS Pays, ADRBS_PRE_ADRESSE PreAdresse, ADRBS_SUITE_ADRESSE SuiteAdresse, ADRBS_TYPE_SPECIAL TypeSpecial, ADRBS_VALEUR_SPECIAL ValeurSpecial, CONVERT(bit, 0) EstInconnue
             FROM dbo.ADRESSE_BASE WHERE ADRBS_ID_ADRBS IN (SELECT CLIAD_ID_ADRBS FROM dbo.CLIENT_ADRESSE WHERE CLIAD_ID_CLIEN IN ({clients})) OR ADRBS_ID_ADRBS IN (SELECT MNDTR_ID_ADRBS FROM dbo.MANDATAIRE)
             """, "rcs.Adresse");
@@ -122,7 +122,7 @@ internal static partial class BancJudiciaire
             catch (ControlesPasses) { await tx.RollbackAsync(); return (null, geste.Calcule.Propositions); }
         }
 
-        var (faits, sansEcart, lignes, egales, articlesProposes, clientsProposes, reelles, reclassees, corriges, tauxNuls, deposants, actes, renommes, plusieurs, reunis) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        var (faits, sansEcart, lignes, egales, articlesProposes, clientsProposes, reelles, reclassees, corriges, tauxNuls, deposants, actes, renommes, plusieurs, reunis, reecrites) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         var (refus, ecarts, details) = (new List<string>(), new SortedDictionary<string, int>(), new List<string>());
         foreach (var t in tires)
         {
@@ -211,6 +211,8 @@ internal static partial class BancJudiciaire
                     if (facturePlusTard) differentes.Remove("DMND_FACTURE");
                     // Un article sans prix saisi a la main (ER00001 « DIVERS ») : 0 euro des deux cotes, RIG v2 garde le taux de 20 %, la V3 ecrit 0 comme pour 35 575 articles nuls sur 36 073.
                     if (quoi == "article" && V(attendues[k]["ARTUT_PRIX_UHT"]) == "0.00" && differentes.Remove("ARTUT_TAUX_TVA")) tauxNuls++;
+                    // RIG v2 reecrit le fichier (Aspose reunit les pieces, la reconnaissance de texte passe la nuit) : ses octets ne se comparent qu'aux memes pages ; les pages, si.
+                    if (quoi == "pièce classée" && !differentes.Contains("VGIDX_NB_PAGES") && differentes.Remove("VGIDX_TAILLE")) reecrites++;
                     if (reclassee && quoi == "pièce classée") differentes.RemoveAll(c => c is "VGIDX_LIBELLE" or "VGIDX_DATE_RECEPTION" or "VGIDX_NOM_DEPOSANT" or "VGIDX_ORIGINE" || c.StartsWith("VGIDX_NB", StringComparison.Ordinal) || c.StartsWith("VGIDX_TAILLE", StringComparison.Ordinal) || c.StartsWith("VGIDX_HAUTEUR", StringComparison.Ordinal));
                     if (differentes.Count > 0 && await RenommeeAsync(b, quoi, attendues[k], ecrites[k], differentes, V) is > 0 and var n0) renommes += n0;
                     // Le nom de l'affaire au moment de l'acceptation est celui du premier article ; il a pu etre corrige depuis sur l'instance.
@@ -237,7 +239,7 @@ internal static partial class BancJudiciaire
         foreach (var r in refus) Console.WriteLine("       REFUS " + r);
         Console.WriteLine("       écarts : " + (ecarts.Count == 0 ? "aucun" : string.Join(", ", ecarts.Select(e => $"{e.Key} ×{e.Value}"))));
         Exiger(faits == tires.Count, $"{faits}/{tires.Count} enrôlements acceptés{(refus.Count == 0 ? "" : $" ; refusés : {refus.Count}")}");
-        Exiger(sansEcart >= tires.Count * 0.9, $"{sansEcart}/{tires.Count} acceptations sans aucun écart ; {egales}/{lignes} lignes égales (articles, facture, événements, éditions, pièce classée, demande) ; {reelles} pièce(s) réelle(s) mesurée(s), {reclassees} reclassée(s) depuis par RIG v2, {corriges} nom(s) corrigé(s) par l'agent sur la facture, {tauxNuls} taux de TVA d'un article à 0 €, {renommes} fiche(s) renommée(s) depuis (même identifiant)");
+        Exiger(sansEcart >= tires.Count * 0.9, $"{sansEcart}/{tires.Count} acceptations sans aucun écart ; {egales}/{lignes} lignes égales (articles, facture, événements, éditions, pièce classée, demande) ; {reelles} pièce(s) réelle(s) mesurée(s), {reclassees} reclassée(s) depuis par RIG v2, {corriges} nom(s) corrigé(s) par l'agent sur la facture, {tauxNuls} taux de TVA d'un article à 0 €, {renommes} fiche(s) renommée(s) depuis (même identifiant), {reecrites} fichier(s) réécrit(s) par RIG v2 (mêmes pages, autre taille)");
         Exiger(plusieurs == reunis, $"{reunis}/{plusieurs} enrôlements à plusieurs pièces : toutes leurs pages dans un seul document");
         Console.WriteLine($"       corrigé par l'agent, saisi de même dans la V3 : déposant ×{deposants}, date de l'acte ×{actes}");
         Exiger(articlesProposes >= tires.Count * 0.8, $"articles proposés par la V3 = ceux que l'agent a facturés : {articlesProposes}/{tires.Count} ; client proposé = le sien : {clientsProposes}/{tires.Count}");
@@ -257,7 +259,9 @@ internal static partial class BancJudiciaire
             if (id.Length == 0 && texte(v2["DMNED_DESIGNATION_DESTINATAIRE"]) != texte(v3["DMNED_DESIGNATION_DESTINATAIRE"])) return avant - differentes.Count;
             var avocats = await Lire(b.Rig, $"SELECT MNDTR_NOM nom, ADRBS_NOM_VOIE voie FROM MANDATAIRE LEFT JOIN ADRESSE_BASE ON ADRBS_ID_ADRBS = MNDTR_ID_ADRBS WHERE {(id.Length > 0 ? "CONVERT(varchar(50), MNDTR_ID_MNDTR) = @i OR MNDTR_NUMERO_SOURCE = @i" : "MNDTR_ACTIF = 1 AND RTRIM(MNDTR_NOM) = @i")}", ("@i", id.Length > 0 ? id : texte(v3["DMNED_DESIGNATION_DESTINATAIRE"])));
             foreach (var (colonne, cle) in new[] { ("DMNED_DESIGNATION_DESTINATAIRE", "nom"), ("DMNED_BLOC_ADRESSE_DESTINATAIRE", "voie") })
-                if (avocats.Exists(a => texte(a[cle]) is { Length: > 0 } f && texte(v3[colonne]).Contains(f, StringComparison.Ordinal) && !texte(v2[colonne]).Contains(f, StringComparison.Ordinal))) differentes.Remove(colonne);
+                // Une adresse dont seule la casse a change, ou le nom d'un avocat reconnu a son numero : le texte d'aujourd'hui suffit.
+                if (avocats.Exists(a => texte(a[cle]) is { Length: > 0 } f && texte(v3[colonne]).Contains(f, StringComparison.Ordinal)
+                    && (!texte(v2[colonne]).Contains(f, StringComparison.Ordinal) || (cle == "nom" ? id.Length > 0 : texte(v2[colonne]).Equals(texte(v3[colonne]), StringComparison.OrdinalIgnoreCase))))) differentes.Remove(colonne);
             return avant - differentes.Count;
         }
         static string Evenement(string s) => $"SELECT EVNPR_CODE_EVE_PRO, EVNPR_NUM_ORDRE, EVNPR_DATE, EVNPR_TYPE_EVE_PRO, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_AVEC_PIECE_NUMERISE, EVNPR_NATURE_DOC_GED, EVNPR_TYPE_DEPOSANT_GED, EVNPR_ID_DEPOSANT_GED, EVNPR_NOM_DEPOSANT_GED, EVNPR_TEXTE FROM {s}EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @n AND EVNPR_NUM_ORDRE <= (SELECT 1 + COUNT(DISTINCT DMNED_CODE_MAQUETTE) FROM {s}DEMANDE_EDITION WHERE DMNED_ID_DMND = @dm AND DMNED_CODE_MAQUETTE LIKE '%DEM_PROVISION') ORDER BY EVNPR_NUM_ORDRE";

@@ -239,9 +239,9 @@ internal static class AcceptationEnrolement
             reste["PRT_MODE_PRESENTATION"] = "RA";
             if (avocats.Count > 1 && qualite == "1") plaidants.Add(r.GetInt32(0));
         }
-        if (plaidants.Count < 2 || reste.ContainsKey("PRT_ID_MNDTR_POS")) return;
+        if (plaidants.Count == 0 || reste.ContainsKey("PRT_ID_MNDTR_POS") || avocats.Cast<XmlNode>().Any(a => Texte(a, "qualiteAvocat") != "1")) return;
         reste["PRT_ID_MNDTR_POS"] = plaidants[^1];
-        if (plaidants[^2] == plaidants[^1]) reste.Remove("PRT_ID_MNDTR_PLAI"); else reste["PRT_ID_MNDTR_PLAI"] = plaidants[^2];
+        if (plaidants.FindLast(p => p != plaidants[^1]) is var autre and > 0) reste["PRT_ID_MNDTR_PLAI"] = autre; else reste.Remove("PRT_ID_MNDTR_PLAI");
     }
 
     /// <summary>GetouCreateAdresseFromXMLRPJC : l'adresse, reprise ou creee ; incomplete ou hors de France, elle reste vide (« Adresse non récupérée », en anomalie a l'ecran).</summary>

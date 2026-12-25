@@ -117,6 +117,7 @@ internal static partial class BancJudiciaire
             : (await Lire(b.Rig, "SELECT MAX(MNDTR_ID_MNDTR) v FROM MANDATAIRE WHERE MNDTR_ABREGE IS NOT NULL AND MNDTR_ACTIF = 1 AND MNDTR_NUMERO_CNBF = @c", ("@c", a.Descendants("numeroCnbf").First().Value)))[0]["v"];
         bool Plaidant(XElement a) => avocats.Count > 1 && a.Element("qualiteAvocat")!.Value == "1";
         bool SansPostulant() => avocats.Count > 1 && avocats.All(Plaidant);
+        async Task<List<object>> Connus() { var connus = new List<object>(); foreach (var a in avocats) if (await Avocat(a) is { } m) connus.Add(m); return connus; }
         return colonne switch
         {
             "PRT_DESIGNATION" => personne.Element("denomination")?.Value ?? $"{personne.Element("nom")!.Value} {personne.Element("prenom")!.Value}",
@@ -126,8 +127,8 @@ internal static partial class BancJudiciaire
             "INSTN_TYPE_INSTANCE" => await Affaire("R_CODEAFFAIR_TYPE_INSTANCE"),
             "INSTN_NATURE_AFFAIRE" => await Ref("R_NATUREAFFA_VALEUR", "NATURE_AFFAIRE", "R_NATUREAFFA_ISO", flux.Element("assignation")!.Element("codeNatureContentieux")!.Value, "R_NATUREAFFA_UTILISABLE_SAISIE DESC, R_NATUREAFFA_VALEUR"),
             // Deux plaidants sans postulant (anomalie de RIG v2, que l'agent leve) : le dernier est le postulant, l'autre reste plaidant s'il est quelqu'un d'autre.
-            "PRT_ID_MNDTR_PLAI" => SansPostulant() ? await Avocat(avocats[0]) is var p && Equals(p, await Avocat(avocats[^1])) ? null : p : await Avocat(avocats.LastOrDefault(Plaidant)),
-            "PRT_ID_MNDTR_POS" => await Avocat(SansPostulant() ? avocats[^1] : avocats.LastOrDefault(a => !Plaidant(a))),
+            "PRT_ID_MNDTR_PLAI" => SansPostulant() ? (await Connus()).Distinct().SkipLast(1).LastOrDefault() : await Avocat(avocats.LastOrDefault(Plaidant)),
+            "PRT_ID_MNDTR_POS" => SansPostulant() ? (await Connus()).LastOrDefault() : await Avocat(avocats.LastOrDefault(a => !Plaidant(a))),
             // Une adresse etrangere n'est pas reprise (« Adresse non recuperee » dans RIG v2) : l'agent la saisit.
             "Adresse" => partie.Element(adresse)?.Element("codePays")?.Value is null or "FRA" or "FR" ? 1 : 0,
             _ => "colonne imprévue : " + colonne,

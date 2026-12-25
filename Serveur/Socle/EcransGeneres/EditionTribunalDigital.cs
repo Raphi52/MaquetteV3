@@ -34,12 +34,12 @@ internal static class EditionTribunalDigital
     internal static async Task<(Prevu? Prevu, string? Refus)> ControlerAsync(GesteEnCours geste, int id, string document, bool avant, bool? voulu, string? nature, Chercher? annuaire, CancellationToken ct)
     {
         var coche = voulu ?? avant;
-        string ancienne, code, valeur;
-        await using (var r = await geste.LireAsync("SELECT DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, DMNED_CODE_ENTITE_DESTINATAIRE, DMNED_VALEUR_ID_DESTINATAIRE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", ct, new SqlParameter("@id", id)))
+        string ancienne, code, valeur, designation;
+        await using (var r = await geste.LireAsync("SELECT DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, DMNED_CODE_ENTITE_DESTINATAIRE, DMNED_VALEUR_ID_DESTINATAIRE, DMNED_DESIGNATION_DESTINATAIRE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return (null, null);
             string T(int i) => r.IsDBNull(i) ? "" : r.GetString(i).Trim();
-            (ancienne, code, valeur) = (T(0), T(1), T(2));
+            (ancienne, code, valeur, designation) = (T(0), T(1), T(2), T(3));
         }
         var retenue = nature?.Trim() ?? ancienne;
         if (coche == avant && retenue == ancienne) return (null, null);
@@ -52,7 +52,7 @@ internal static class EditionTribunalDigital
         if (retenue.Length == 0) return (null, SansNature);
         if (retenue != ancienne && !await UnAsync(geste, "SELECT COUNT(*) FROM v2.TRIBUNAL_DIGITAL_NATURE_DOC WHERE TRDNC_VALEUR = @v", retenue, ct)) return (null, $"« {retenue} » n'est pas une nature de document du Tribunal digital.");
         if (avant) return (new Prevu(true, null, retenue), null);
-        if (await DestinataireAsync(geste, code, valeur, ct) is not { } destinataire) return (null, SansIdentite);
+        if (await DestinataireAsync(geste, code, valeur, designation, ct) is not { } destinataire) return (null, SansIdentite);
         var compte = await annuaire!(destinataire, ct);
         return compte.Motif is { } motif ? (null, motif) : (new Prevu(true, compte, retenue == ancienne ? null : retenue), null);
     }
@@ -69,25 +69,28 @@ internal static class EditionTribunalDigital
                 ct, new SqlParameter("@id", id));
     }
 
-    /// <summary>Le destinataire « PART_D », « PART_POD », « PART_AVF », « PC »... d'une edition, tel que RIG v2 le presente a l'annuaire ; null : ni SIREN ni nom.</summary>
-    internal static async Task<DestinataireAnnuaire?> DestinataireAsync(GesteEnCours geste, string code, string valeur, CancellationToken ct)
+    /// <summary>Le destinataire d'une edition, tel que RIG v2 le presente a l'annuaire : une partie, un avocat ou le debiteur d'une procedure, par son code (« PART_D », « PART_AVF », « PC ») ;
+    /// sans code (la plupart des courriers judiciaires), par son numero source. Un numero nu sans code peut etre celui d'un client : il n'est pris pour un avocat que si l'edition porte
+    /// son nom, sinon un document confidentiel partirait chez un autre. Null : ni SIREN ni nom.</summary>
+    internal static async Task<DestinataireAnnuaire?> DestinataireAsync(GesteEnCours geste, string code, string valeur, string designation, CancellationToken ct)
     {
-        if (valeur.Length == 0 || code.StartsWith("PART_", StringComparison.Ordinal) && code.EndsWith('I')) return null;
-        string? sql = code switch
-        {
-            "PC" => """
-                SELECT TOP (1) ISNULL(d.Siren, n.Siren), '', NULL, '', '' FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS LEFT JOIN rcs.NonInscrit AS n ON n.Id = p.PRCLL_ID_NINSC
-                WHERE p.PRCLL_NUMERO_SOURCE = @v
-                """,
-            _ when !code.StartsWith("PART_", StringComparison.Ordinal) => null,
-            _ when int.TryParse(valeur, NumberStyles.None, CultureInfo.InvariantCulture, out _) => "SELECT MNDTR_SIREN, '', NULL, MNDTR_TELEPHONE, MNDTR_ADRESSE_MAIL FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @v",
-            _ => "SELECT TOP (1) PRT_SIREN, PRT_DESIGNATION, PRT_DATE_NAISSANCE, PRT_TELEPHONE, PRT_ADRESSE_MAIL FROM v2.PARTIE WHERE PRT_NUMERO_SOURCE = @v ORDER BY PRT_ID_PRT",
-        };
+        const string Partie = "SELECT 1 AS Rang, PRT_SIREN AS Siren, PRT_DESIGNATION AS Nom, PRT_DATE_NAISSANCE AS Naissance, PRT_TELEPHONE AS Telephone, PRT_ADRESSE_MAIL AS Courriel FROM v2.PARTIE WHERE PRT_NUMERO_SOURCE = @v AND PRT_QUALIF_PARTIE NOT LIKE 'I%'",
+            Procedure = """
+                SELECT 2 AS Rang, ISNULL(d.Siren, n.Siren) AS Siren, '' AS Nom, CONVERT(datetime, NULL) AS Naissance, '' AS Telephone, '' AS Courriel
+                FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS LEFT JOIN rcs.NonInscrit AS n ON n.Id = p.PRCLL_ID_NINSC WHERE p.PRCLL_NUMERO_SOURCE = @v
+                """;
+        string Avocat(string cle) => $"SELECT 3 AS Rang, MNDTR_SIREN AS Siren, '' AS Nom, CONVERT(datetime, NULL) AS Naissance, MNDTR_TELEPHONE AS Telephone, MNDTR_ADRESSE_MAIL AS Courriel FROM v2.MANDATAIRE WHERE {cle} = @v";
+        var deLaPartie = code.StartsWith("PART_", StringComparison.Ordinal);
+        if (valeur.Length == 0 || deLaPartie && code.EndsWith('I')) return null;
+        var numero = int.TryParse(valeur, NumberStyles.None, CultureInfo.InvariantCulture, out _);
+        var sql = numero && deLaPartie ? Avocat("MNDTR_ID_MNDTR")
+            : numero && code.Length == 0 ? Avocat("MNDTR_ID_MNDTR") + " AND MNDTR_NOM <> '' AND CHARINDEX(RTRIM(MNDTR_NOM), @d) > 0"
+            : numero ? null : deLaPartie ? Partie : code == "PC" ? Procedure : code.Length == 0 ? $"{Partie} UNION ALL {Procedure} UNION ALL {Avocat("MNDTR_NUMERO_SOURCE")} ORDER BY Rang" : null;
         if (sql is null) return null;
-        await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@v", valeur));
+        await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@v", valeur), new SqlParameter("@d", designation));
         if (!await r.ReadAsync(ct)) return null;
         string T(int i) => r.IsDBNull(i) ? "" : Convert.ToString(r.GetValue(i), CultureInfo.InvariantCulture)!.Trim();
-        var lu = new DestinataireAnnuaire(T(0), T(0).Length > 0 ? "" : T(1), "", r.IsDBNull(2) ? null : r.GetDateTime(2), T(3), T(4));
+        var lu = new DestinataireAnnuaire(T(1), T(1).Length > 0 ? "" : T(2), "", r.IsDBNull(3) ? null : r.GetDateTime(3), T(4), T(5));
         return lu.Siren.Length + lu.Nom.Length == 0 ? null : lu;
     }
 

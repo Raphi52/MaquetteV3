@@ -80,7 +80,8 @@ internal static partial class BancJudiciaire
         await Neuve("DEMANDE_EDITION_TRIBUNAL_DIGITAL", "SELECT TOP (0) * FROM dbo.DEMANDE_EDITION_TRIBUNAL_DIGITAL");
         await Neuve("TRIBUNAL_DIGITAL_NATURE_DOC", "SELECT * FROM dbo.TRIBUNAL_DIGITAL_NATURE_DOC");
         await Neuve("MANDATAIRE", "SELECT * FROM dbo.MANDATAIRE");
-        await Neuve("PARTIE", "SELECT TOP (0) * FROM dbo.PARTIE");
+        await Neuve("PARTIE", "SELECT TOP (40) * FROM dbo.PARTIE WHERE PRT_SIREN <> '' AND PRT_NUMERO_SOURCE <> '' AND PRT_QUALIF_PARTIE IN ('D', 'I') ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), PRT_ID_PRT))");
+        await Neuve("PROCEDURE_COLLECTIVE", "SELECT TOP (0) * FROM dbo.PROCEDURE_COLLECTIVE");
         await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL, DMNED_MODE_ENVOI = NULL");
         faux.Repondre = _ => (200, "{\"acquitement\":{\"statut\":\"1000\"},\"reponse\":{\"sirens\":" + JsonSerializer.Serialize(v2.Select(l => new { siren = l["s"], has_user_account = true }).Distinct()) + ",\"personnes\":[]}}");
         var colonnes = new HashSet<string>(["DMNED_MODE_ENVOI"], StringComparer.OrdinalIgnoreCase);
@@ -117,6 +118,16 @@ internal static partial class BancJudiciaire
         Exiger(await Changer(premier, false, true, "JUGEMENT") == "L'annuaire du Tribunal digital ne répond pas." && await Etat(premier) == etat, "l'annuaire ne répond pas : refusé, et aucun refus n'a rien écrit");
         await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION SET DMNED_CODE_ENTITE_DESTINATAIRE = 'PART_POI' WHERE DMNED_ID_DMNED = @i", ("@i", premier));
         Exiger(await Changer(premier, false, true, "JUGEMENT") == EditionTribunalDigital.SansIdentite, "l'avocat d'un intervenant n'est jamais destinataire du portail, comme dans RIG v2");
+        // Le destinataire sans code : par son numero source ; un numero nu n'est un avocat que si l'edition porte son nom.
+        var partie = (await Lire(b.Greffe, "SELECT TOP (1) PRT_NUMERO_SOURCE v, PRT_SIREN s FROM v2.PARTIE WHERE PRT_QUALIF_PARTIE = 'D'"))[0];
+        var avocat = (await Lire(b.Greffe, "SELECT TOP (1) CONVERT(varchar(12), MNDTR_ID_MNDTR) v, MNDTR_NOM n, MNDTR_SIREN s FROM v2.MANDATAIRE WHERE MNDTR_SIREN <> '' AND MNDTR_NOM <> ''"))[0];
+        async Task<string?> Siren(string code, object? valeur, string designation)
+        {
+            await using var tx = (SqlTransaction)await b.Greffe.BeginTransactionAsync();
+            return (await EditionTribunalDigital.DestinataireAsync(MessagesExtelia.Geste(b.Greffe, tx, DateTime.Now, new DistributeurNumeros()), code, T(valeur), designation, default))?.Siren;
+        }
+        Exiger(await Siren("", partie["v"], "") == T(partie["s"]) && await Siren("PART_D", partie["v"], "") == T(partie["s"]) && await Siren("", avocat["v"], "Me " + T(avocat["n"])) == T(avocat["s"]) && await Siren("", avocat["v"], "Une autre société") is null
+            && await Siren("INST_H", avocat["v"], T(avocat["n"])) is null, "une partie se trouve par son numéro source, un avocat par son numéro et son nom ; un numéro qui est celui d'un client ne désigne jamais un avocat");
         await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL SET DETD_ID_TDE = 1 WHERE DETD_ID_DMNED = @i", ("@i", v2[1]["i"]));
         Exiger((await Changer((int)v2[1]["i"]!, true, false, null))!.Contains("déjà partie", StringComparison.Ordinal), "une édition déjà partie ne se décoche plus");
     }
