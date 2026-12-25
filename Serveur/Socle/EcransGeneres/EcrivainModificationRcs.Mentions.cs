@@ -43,7 +43,13 @@ internal sealed partial class EcrivainModificationRcs
             var code = l[ColonneEvenement].ToUpperInvariant();
             if (code.Length == 0) { Rouge(Manquent([ColonneEvenement])); continue; }
             var precise = saisis.Contains(code);
-            if (autres.Any(a => a.Code == code) && precise) { Rouge($"« {code} » est déjà précisé sur une autre ligne."); continue; }
+            // Des dirigeants qui changent à deux dates font deux évènements (73 modifications de dirigeants sur 2 590 depuis le 01/09/2025 ; 6805490) : une ligne chacun, la deuxième avec sa seule date.
+            if (autres.Any(a => a.Code == code) && precise && code is "DSTE" or "ASCI" or "ASSO" or "CAC" && ListeSaisie.Date(l[ColonneDateEffet]) is { } seconde && seconde <= jour && l[ColonneTexteMention].Length == 0)
+            {
+                autres.Add(new AutreEvenement(code, seconde, null));
+                continue;
+            }
+            if (autres.Any(a => a.Code == code) && precise) { Rouge($"« {code} » est déjà précisé sur une autre ligne : une deuxième ne donne qu'une autre date d'effet, à des dirigeants."); continue; }
             if (!precise && Evenements.FirstOrDefault(e => e.Code == code) is { Champ: { } champ, Etape: { } etape }) { Rouge($"« {code} » se saisit dans « {etape} » (« {champ} »)."); continue; }
             if (!precise && Etape(code) is { } sienne) { Rouge($"« {code} » se saisit dans « {sienne} »."); continue; }
             if (!precise && !SansDonnee.Contains(code) && !Automatiques.Contains(code))

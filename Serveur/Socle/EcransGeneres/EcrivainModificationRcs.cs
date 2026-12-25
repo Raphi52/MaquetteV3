@@ -874,7 +874,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         var evenements = codes.Select(e => (e.Code, e.Etape, e.Champ, Effet: (e.Code is "DSTE" or "ASCI" or "ASSO" or "CAC" ? effetPersonnes : effet)!.Value, Mention: (string?)null))
             .Concat(societe.Evenements.Select(e => (e.Code, e.Etape, e.Champ, Effet: effet!.Value, Mention: (string?)null)))
             .Concat(autres.Where(a => !a.Precise).Select(a => (a.Code, Etape: EtapeAutres, Champ: ChampAutres, Effet: a.Effet ?? effet!.Value, Mention: a.Texte)))
-            .Select(e => precisions.TryGetValue(e.Code, out var p) ? e with { Effet = p.Effet ?? e.Effet, Mention = p.Texte } : e).ToList();
+            .Select((e, i) => precisions.TryGetValue(e.Code, out var p) && e.Etape != EtapeAutres ? e with { Effet = p.Effet ?? e.Effet, Mention = p.Texte } : e).ToList();
+        // Le deuxième évènement d'un même code suit le premier.
+        evenements = [.. evenements.OrderBy(e => evenements.FindIndex(x => x.Code == e.Code))];
         // Les bénéficiaires en tête de la seule action, quand le reste n'a pas de mention (EcrivainModificationRcs.Beneficiaires.cs) : ces évènements ne sont alors plus objet du dépôt.
         var enTete = beneficiaires is not null && evenements.All(e => AvecBeneficiaires.Contains(e.Code));
         if (enTete) evenements.Insert(0, (beneficiaires!.Code, EtapeBeneficiaires, ChampNouveauxBe, beneficiaires.Effet ?? effet!.Value, null));
@@ -1353,7 +1355,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         societe.Jeton("CAC", "[TEXTE_DIRIGEANT]", TexteDirigeants("CAC"));
 
         Task<string> UneLigneAsync(int? adresse) => adresse is { } a ? EcrivainImmatriculation.AdresseSurUneLigneAsync(geste, a, ct) : Task.FromResult("");
-        await EcrireMentionsAsync(geste, dossier.Id, idAction, chrono, jour, textes.Select(t => (t.Code, t.Effet, t.Mention, diffusions.GetValueOrDefault(t.Code)))
+        await EcrireMentionsAsync(geste, dossier.Id, idAction, chrono, jour, textes.DistinctBy(t => t.Code).Select(t => (t.Code, t.Effet, t.Mention, diffusions.GetValueOrDefault(t.Code)))
             .Concat(observations.Select(o => (o.Code, Effet: effet!.Value, (string?)o.Texte, (bool?)o.Diffusee))), new Dictionary<string, string>
         {
             // L'associé est introduit par « : », sans retour (« Modification relative aux associés de société civile : ») ; un dirigeant a déjà le sien.

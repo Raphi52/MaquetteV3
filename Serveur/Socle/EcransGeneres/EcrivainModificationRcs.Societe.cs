@@ -24,7 +24,7 @@ internal sealed partial class EcrivainModificationRcs
     internal const string EtapeSociete = "Société", ChampForme = "Forme juridique", ChampObjet = "Objet social", ChampSigle = "Sigle", ChampCloture = "Clôture de l'exercice",
                           ChampExpiration = "Date d'expiration", ChampPremierExercice = "Clôture du premier exercice",
                           EtapeEtablissements = "Établissements", ChampEtablissements = "Établissements modifiés", ColonneEvenements = "Évènements", ColonneEtablissement = "Établissement",
-                          ColonneActivite = "Activité", ColonneNaf = "Code NAF", ColonneNatureActivite = "Nature de l'activité", ColonneEnseigne = "Enseigne", ColonneNomCommercial = "Nom commercial", ColonneDebut = "Date de début", ColonneOrigine = "Origine du fonds", ColonneSalaries = "Salariés (oui ou non)", ColonneDevenir = "Devenir s'il ferme", ColonneMemeActivite = "Même activité que la société (oui ou non)",
+                          ColonneActivite = "Activité", ColonneNaf = "Code NAF", ColonneNatureActivite = "Nature de l'activité", ColonneEnseigne = "Enseigne", ColonneNomCommercial = "Nom commercial", ColonneDebut = "Date de début", ColonneOrigine = "Origine du fonds", ColonneSalaries = "Salariés (oui ou non)", ColonneDevenir = "Devenir s'il ferme", ColonneGestionAssocie = "N° de gestion", ColonneMemeActivite = "Même activité que la société (oui ou non)",
                           ChampTupa = "Transmission à l'associé unique (TUPA)", ColonneDenomination = "Dénomination", ColonneForme = "Forme juridique", ColonneSiren = "SIREN",
                           ColonneGreffe = "Greffe", ColonneDepuis = "Associé depuis le", ChampOccultes = "Adresses confidentielles (OCDOM)", ChampRuedi = "Par décision municipale (RUEDI)",
                           ChampCac = "Modification des commissaires aux comptes (CAC)", ChampSansDepot = "Sans dépôt d'actes";
@@ -61,7 +61,7 @@ internal sealed partial class EcrivainModificationRcs
         public string Devenir { get; init; } = "F";
     }
 
-    private sealed record AssocieUnique(string Denomination, string? Forme, string? Siren, string? Greffe, AdresseSaisie Adresse, string Journal, DateTime Parution, DateTime? Depuis);
+    private sealed record AssocieUnique(string Denomination, string? Forme, string? Siren, string? Greffe, AdresseSaisie Adresse, string Journal, DateTime Parution, DateTime? Depuis, string? Gestion);
 
     /// <summary>Un etablissement actif du dossier.</summary>
     private sealed record EtablissementActif(int Id, string Type, string Nic, string Voie, int? IdAdresse, int? IdActivite, int? IdAction);
@@ -178,7 +178,7 @@ internal sealed partial class EcrivainModificationRcs
             if (await EtablissementsRcs.GreffeInconnuAsync(geste, l[ColonneGreffe], ct) is { } greffeInconnu) { RougeLigne(greffeInconnu); continue; }
             if (l[ColonneForme].Length > 0 && !await ExisteAsync(geste, "ref.FormeJuridique", l[ColonneForme].ToUpperInvariant(), ct)) { RougeLigne($"« {l[ColonneForme]} » n'est pas une forme juridique de la liste."); continue; }
             s.Tupa = new AssocieUnique(l[ColonneDenomination], NulSiVide(l[ColonneForme].ToUpperInvariant()), NulSiVide(l[ColonneSiren].Replace(" ", "", StringComparison.Ordinal)), NulSiVide(l[ColonneGreffe]),
-                new AdresseSaisie(l[ChampNumeroVoie], l[ChampTypeVoie], l[ChampVoie], l[ChampComplement], l[ChampCodePostal], l[ChampCommune]), l[ChampJal].ToUpperInvariant(), parution, ListeSaisie.Date(l[ColonneDepuis]));
+                new AdresseSaisie(l[ChampNumeroVoie], l[ChampTypeVoie], l[ChampVoie], l[ChampComplement], l[ChampCodePostal], l[ChampCommune]), l[ChampJal].ToUpperInvariant(), parution, ListeSaisie.Date(l[ColonneDepuis]), NulSiVide(l[ColonneGestionAssocie].Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant()));
             await AjouterAsync("TUPA", EtapeDissolution, ChampTupa);
         }
 
@@ -551,7 +551,7 @@ internal sealed partial class EcrivainModificationRcs
             await geste.InsererAsync("rcs.Entourage", "Id", new Dictionary<string, object?>
             {
                 ["IdDossier"] = dossier.Id, ["IdIdentite"] = associe, ["IdAdresse"] = adresse, ["Role"] = "ASU", ["Ordre"] = 1, ["DateRole"] = t.Depuis ?? effet, ["SensDateRole"] = "R",
-                ["CodeGreffe"] = t.Greffe, ["EstNonInscrit"] = false, ["ModificationCfe"] = "N", ["EstSupprime"] = false,
+                ["CodeGreffe"] = t.Greffe, ["NumeroGestion"] = t.Gestion, ["EstNonInscrit"] = false, ["ModificationCfe"] = "N", ["EstSupprime"] = false,
             }, ct);
             var siren = t.Siren is { Length: 9 } n ? $", {n[..3]} {n[3..6]} {n[6..]}" : "";
             var greffe = "";

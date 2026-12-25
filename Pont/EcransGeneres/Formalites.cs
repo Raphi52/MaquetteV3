@@ -493,7 +493,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Texte("Commune") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("Pays") with { VisibleSi = "Dissolution (DISS)" },
                     // TUPA : la dissolution sans liquidation, l'associé unique qui reçoit le patrimoine (ENTOURAGE ASU).
-                    Champ.ListeEditable("Transmission à l'associé unique (TUPA)", "Dénomination", "Forme juridique", "SIREN", "Greffe", "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune", "Associé depuis le",
+                    Champ.ListeEditable("Transmission à l'associé unique (TUPA)", "Dénomination", "Forme juridique", "SIREN", "Greffe", "N° de gestion", "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune", "Associé depuis le",
                         "Journal d'annonces légales", "Date de parution au JAL")),
                 // 2RIPM_1 « saisir identité d'une personne morale » : la dénomination de l'inscrit PM (INSPM_DENOMINATION_USAGE ; l'ancienne gardée
                 // dans INSPM_DENOMINATION_USAGE_ANC, ULT_CTR_ANCIEN.cls:75-80) et celle de la fiche entreprise (ENTRP_DESIGNATION).

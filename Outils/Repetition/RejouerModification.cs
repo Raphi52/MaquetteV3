@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
@@ -33,7 +34,7 @@ internal static partial class RejouerFormalite
         // L'ordre des evenements et des mentions est celui de la saisie de l'agent : ils se comparent par leur code.
         .. Tables.Select(t => t.Nom switch
         {
-            "EVENEMENT_RCS" => t with { Ordre = "EVNRC_CODE_EVENEMENT_RCS" }, "MENTION_OBSERVATION" or "OBSERVATION_RCS" => t with { Ordre = "MNTOB_CODE_MENTION" }, "ARTICLE_UTILISE" => t with { Ordre = "CASE WHEN CHARINDEX('-', ARTUT_CODE_ARTICLE) = 3 THEN SUBSTRING(ARTUT_CODE_ARTICLE, 4, 20) ELSE ARTUT_CODE_ARTICLE END, ARTUT_QUANTITE" }, _ => t,
+            "EVENEMENT_RCS" => t with { Ordre = "EVNRC_CODE_EVENEMENT_RCS, EVNRC_DATE_EFFET" }, "MENTION_OBSERVATION" or "OBSERVATION_RCS" => t with { Ordre = "MNTOB_CODE_MENTION" }, "ARTICLE_UTILISE" => t with { Ordre = "CASE WHEN CHARINDEX('-', ARTUT_CODE_ARTICLE) = 3 THEN SUBSTRING(ARTUT_CODE_ARTICLE, 4, 20) ELSE ARTUT_CODE_ARTICLE END, ARTUT_QUANTITE" }, _ => t,
         }).Where(t => t.Nom is "DEMANDE" or "ACTION_RCS" or "EVENEMENT_RCS" or "INSCRIPTION_RCS" or "DEPOT_RCS" or "ACTE_DEPOSE" or "MENTION_OBSERVATION" or "INSCRIT_PM"
             or "OBSERVATION_RCS" or "CAPITAL" or "BODACC" or "FACTURE" or "ARTICLE_UTILISE" or "LIGNE_EDITION"),
         Meme("DOSSIER_RCS", "DSSRC_ID_DSRCS = @s", "DSSRC_NUM_GESTION"),
@@ -121,6 +122,8 @@ internal static partial class RejouerFormalite
     private static string? _nomDAlors;
     /// <summary>Les rangs que portent aujourd'hui les etablissements fermes du dossier.</summary>
     private static HashSet<int> _rangsFermes = [], _rangsPartis = [];
+    /// <summary>La demande n'inscrit que des adresses confidentielles (et ses actes substitués) ; une demande suivante a fait entrer ou partir un dirigeant.</summary>
+    private static bool _occultationSeule, _rangsMelanges;
     /// <summary>L'activite corrigee dans RIG v2 apres la validation : celle de la base aujourd'hui, et celle que l'agent avait saisie.</summary>
     private static (string Corrigee, string Saisie)? _activiteDAlors;
     private static string ActiviteDAlors(string activite) => _activiteDAlors is { } a && a.Corrigee == activite ? a.Saisie : activite;
@@ -150,6 +153,8 @@ internal static partial class RejouerFormalite
                 """, ("@s", dossier));
         }
         _activiteDAlors = null;
+        _occultationSeule = (await LireAsync(v2, "SELECT EVNRC_CODE_EVENEMENT_RCS AS c FROM dbo.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = @a", ("@a", d["DMND_ID_ACTRC"]))).Select(x => T(x, "c")).ToList() is var siens && siens.Contains("OCDOM") && siens.All(c => c is "OCDOM" or "SUBST" or "SUBRP");
+        _rangsMelanges = suivantes.Count > 0 && (await LireAsync(v2, $"SELECT TOP (1) 1 AS n FROM dbo.DIRIGEANT WHERE DRGNT_ID_DSRCS = @s AND DRGNT_ID_ACTRC IN ({string.Join(", ", suivantes)}) AND DRGNT_MODIF_DIRIGEANT_CFE IN ('N', 'Z', 'C', 'P', 'F')", ("@s", d["DMND_ID_DSRCS"]))).Count > 0;
         _rangsFermes = [.. (await LireAsync(v2, "SELECT ETBLS_NUM_ORDRE AS n FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @s AND ETBLS_NUM_ORDRE > 100000", ("@s", d["DMND_ID_DSRCS"]))).Select(x => Convert.ToInt32(x["n"], CultureInfo.InvariantCulture))];
         _rangsPartis = [.. (await LireAsync(v2, "SELECT DRGNT_NUM_ORDRE AS n FROM dbo.DIRIGEANT WHERE DRGNT_ID_DSRCS = @s AND DRGNT_NUM_ORDRE > 100000", ("@s", d["DMND_ID_DSRCS"]))).Select(x => Convert.ToInt32(x["n"], CultureInfo.InvariantCulture))];
         _nomDAlors = suivantes.Count == 0 ? null : (await LireAsync(v2, $"""
@@ -252,9 +257,10 @@ internal static partial class RejouerFormalite
         s["Autres évènements › Autres évènements"] = Grille(evenements.Where(e => Code(e) is not ("MBE" or "MBEG" or "BEFH" or "BEF"))
             .Select(e => (e, Libre: textesSaisis.Contains(Code(e)) || Defaut(Code(e)).Contains("[*]", StringComparison.Ordinal) ? textes.GetValueOrDefault(Code(e)) : !mentions.ContainsKey(Code(e)) && AvecEtape.Contains(Code(e)) && Defaut(Code(e)).Length > 0 ? "-" : null, Diffusion: Diffusee(Code(e)), Historique: DansHistorique(Code(e)),
                 AutreDate: e["EVNRC_DATE_EFFET"] is DateTime sienne && (Code(e) is "DSTE" or "ASCI" or "ASSO" or "CAC" ? sienne != effetPersonnes : sienne != effet)))
-            .Where(x => SansDonnee.Contains(Code(x.e)) || x.Libre is not null || x.AutreDate || x.Diffusion.Length > 0 || x.Historique.Length > 0)
+            .Where(x => SansDonnee.Contains(Code(x.e)) || evenements.Count(y => Code(y) == Code(x.e)) > 1 || x.Libre is not null || x.AutreDate || x.Diffusion.Length > 0 || x.Historique.Length > 0)
             .Select(x => new Dictionary<string, string> { ["Évènement"] = Code(x.e), ["Date d'effet"] = JourFr(x.e["EVNRC_DATE_EFFET"]), ["Texte de la mention"] = x.Libre ?? "", ["Diffusée sur l'extrait (oui ou non)"] = x.Diffusion, ["Diffusée dans l'historique (oui ou non)"] = x.Historique })
-            .DistinctBy(l => l["Évènement"]).ToList());
+            .DistinctBy(l => l["Évènement"] is "DSTE" or "ASCI" or "ASSO" or "CAC" ? (l["Évènement"], l["Date d'effet"]) : (l["Évènement"], ""))
+            .GroupBy(l => l["Évènement"]).SelectMany(g => g.Select((l, i) => { if (i > 0) l["Texte de la mention"] = ""; return l; })).ToList());
         // Une mention sans evenement est une observation que l'agent a ecrite (OBS).
         s["Autres évènements › Observations au registre"] = Grille((await Q("SELECT MNTOB_CODE_MENTION, OBSRC_TEXTE_MENTION, MNTOB_DIFFUSABLE FROM dbo.MENTION_OBSERVATION JOIN dbo.OBSERVATION_RCS ON OBSRC_ID_OBSRC = MNTOB_ID_OBSRC WHERE MNTOB_ID_ACTRC = @a ORDER BY MNTOB_NUM_ORDRE"))
             .Where(m => !coches.Contains(T(m, "MNTOB_CODE_MENTION"))).Select(m => new Dictionary<string, string> { ["Mention"] = T(m, "MNTOB_CODE_MENTION"), ["Texte"] = T(m, "OBSRC_TEXTE_MENTION"), ["Diffusée sur l'extrait (oui ou non)"] = Vrai(m["MNTOB_DIFFUSABLE"]) ? "oui" : "non" }).ToList());
@@ -292,7 +298,7 @@ internal static partial class RejouerFormalite
         async Task<string> TarifAsync(SqlConnection cn, string schema, object? n) => string.Join(";", (await LireAsync(cn, $"SELECT * FROM {schema}.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n", ("@n", n)))
             .Select(a => $"{T(a, "ARTUT_CODE_ARTICLE").Split('-', 2)[^1]} {T(a, "ARTUT_PRIX_UHT")} {(Convert.ToDecimal(a["ARTUT_MONTANT_BODACC"] ?? 0m, CultureInfo.InvariantCulture)):0.00}").Distinct().Order());
         // La reclamation que RIG v2 a facturee avec la validation (RCREJ et son acte 1) : la demande reposee n'en a pas eu, la facture se compare sans elle.
-        var reclamation = (await Q("SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n")).Any(a => T(a, "ARTUT_CODE_ARTICLE").EndsWith("-RCREJ", StringComparison.Ordinal));
+        var reclamation = (await Q("SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n")).Any(a => T(a, "ARTUT_CODE_ARTICLE").EndsWith("-RCREJ", StringComparison.Ordinal) || T(a, "ARTUT_CODE_ARTICLE").EndsWith("-RCSBEN", StringComparison.Ordinal));
         // Une demande arrivee avant le 02/03/2026 se facture au tarif d'avant (24-) : les memes articles, les memes quantites, d'autres prix.
         var autreTarif = (await Q("SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n")).Any(a => T(a, "ARTUT_CODE_ARTICLE").StartsWith("24-", StringComparison.Ordinal));
         if (!autreTarif)
@@ -304,10 +310,22 @@ internal static partial class RejouerFormalite
         if (autreTarif) notes.Add("le tarif a change depuis la demande : articles, quantites et taux compares, pas les prix");
         var (retouches, intitules) = (new HashSet<string>(StringComparer.Ordinal), 0);
         var declareBe = (await Q("SELECT * FROM dbo.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC IN (@a, @b) AND EVNRC_CODE_EVENEMENT_RCS IN ('MBE', 'MBEG', 'BEFH', 'BEF')")).Count > 0;
+        var (beneficiairesV2, beneficiairesV3) = (new Dictionary<string, int>(), new Dictionary<string, int>());
+        static string NomTrie(Dictionary<string, object?> x) => new([.. $"{T(x, "BENEF_PATRONYME")}|{T(x, "BENEF_PRENOM_ETAT_CIVIL")}".ToUpperInvariant().Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)]);
+        static Dictionary<string, int> RangsDe(List<Dictionary<string, object?>> lignes) => lignes.Select((x, i) => (Id: T(x, "BENEF_ID_BENEF"), i)).DistinctBy(x => x.Id).ToDictionary(x => x.Id, x => x.i);
         foreach (var t in TablesModification)
         {
             var (avant, apres) = (await LignesAsync(v2, t.V2, t.Ordre, d, _jourSource), await LignesAsync(v3, t.V3, t.Ordre, ecrite, DateTime.Today));
             if (t.Nom == "ETABLISSEMENT") avant = [.. DEpoque(avant).OrderBy(e => T(e, "ETBLS_TYPE_ADRESSE"), StringComparer.Ordinal).ThenBy(e => Convert.ToInt32(e["ETBLS_ID_ETBLS"], CultureInfo.InvariantCulture))];
+            // Les beneficiaires, puis leurs parts, dans l'ordre de leurs noms : les deux bases ne numerotent ni ne trient (accents) pareil (6794546).
+            if (t.Nom == "BENEFICIAIRE_EFFECTIF")
+                foreach (var l in new[] { avant, apres }) l.Sort((x, y) => string.CompareOrdinal(NomTrie(x), NomTrie(y)));
+            if (t.Nom == "BENEFICIAIRE_EFFECTIF") (beneficiairesV2, beneficiairesV3) = (RangsDe(avant), RangsDe(apres));
+            if (t.Nom == "BEN_EFFEC_MODAL_CTRL")
+            {
+                avant = [.. avant.OrderBy(x => beneficiairesV2.GetValueOrDefault(T(x, "BENMC_ID_BENEF"), int.MaxValue))];
+                apres = [.. apres.OrderBy(x => beneficiairesV3.GetValueOrDefault(T(x, "BENMC_ID_BENEF"), int.MaxValue))];
+            }
             // L'activite corrigee depuis se compare a la meme ligne : le texte d'alors, dans le meme ordre.
             if (t.Nom == "ACTIVITE" && _activiteDAlors is not null)
             {
@@ -337,17 +355,11 @@ internal static partial class RejouerFormalite
                 notes.Add($"{t.Nom} : {string.Join(", ", reprises.Select(q => q.Replace('|', ' ')))} appartient aujourd'hui a une demande suivante, non compare");
             }
             if (t.Nom is "BENEFICIAIRE_EFFECTIF" or "BEN_EFFEC_MODAL_CTRL" && !declareBe) avant.Clear();
-            if (t.Nom == "ARTICLE_UTILISE" && reclamation)
+            // Les frais de relance facturés avec la validation : la réclamation (RCREJ) et la relance des bénéficiaires (RCSBEN), chacune avec les articles liés à son titre (ARTUT_ID_TITRE_LIE).
+            if (t.Nom == "ARTICLE_UTILISE")
             {
-                var frais = avant.Where(a => T(a, "ARTUT_CODE_ARTICLE").EndsWith("-RCREJ", StringComparison.Ordinal)).ToList();
-                avant.RemoveAll(frais.Contains);
-                if (avant.FirstOrDefault(a => T(a, "ARTUT_CODE_ARTICLE").EndsWith("-1", StringComparison.Ordinal) && T(a, "ARTUT_QUANTITE") == T(frais[0], "ARTUT_QUANTITE")) is { } acte) avant.Remove(acte);
-                // La relance des beneficiaires (RCSBEN « Relance pour les bénéficiaires effectifs », son acte 1 et sa lettre 801) : des frais d'avant la validation, comme la reclamation.
-                if (avant.FirstOrDefault(a => T(a, "ARTUT_CODE_ARTICLE").EndsWith("-RCSBEN", StringComparison.Ordinal)) is { } relance)
-                {
-                    avant.Remove(relance);
-                    foreach (var fin in new[] { "-1", "801" }) if (avant.LastOrDefault(a => T(a, "ARTUT_CODE_ARTICLE").EndsWith(fin, StringComparison.Ordinal)) is { } l) avant.Remove(l);
-                }
+                var relances = avant.Where(a => T(a, "ARTUT_CODE_ARTICLE") is var c && (c.EndsWith("-RCREJ", StringComparison.Ordinal) || c.EndsWith("-RCSBEN", StringComparison.Ordinal))).ToList();
+                avant.RemoveAll(a => relances.Contains(a) || relances.Any(x => Equals(a.GetValueOrDefault("ARTUT_ID_TITRE_LIE"), x["ARTUT_ID_ARTUT"])) && T(a, "ARTUT_CODE_ARTICLE") is var c && (c is "801" or "806" or "822" || c.EndsWith("-1", StringComparison.Ordinal)));
             }
             if (t.Nom == "LIGNE_EDITION") avant.RemoveAll(l => T(l, "LGEDT_CODE_MODELE_DOC") is "NUMLIASSE1_1_IMP" or "KBISEDIT_1_PDF");
             if (occulteRepris && (t.Nom is "DIRIGEANT" or "DIRIGEANT_PP") && avant.Count == 0) { nonComparees.Add($"{t.Nom} ({apres.Count} en V3)"); continue; }
@@ -422,6 +434,9 @@ internal static partial class RejouerFormalite
         "ETBLS_NUM_ORDRE" or "ETBLS_ETAT_ETBLS_CFE" or "ETBLS_DATE_CES_EMPLOI_SALARIE" when ligneV2.ContainsKey("#ferme depuis") => "l'etablissement a ete ferme par une demande suivante",
         "DMND_DATE_MODIFICATION" when ligneV2[colonne] is DateTime retouche && retouche.Date > _jourSource => "la demande a ete modifiee apres sa validation (Modifier une demande)",
         "INSPM_ASSOCIE_UNIQUE" or "INSPM_BODACC_PUBLIER" when _suivantes.Count > 0 => "l'associe unique a ete declare, ou quitte, par une demande suivante",
+        // Une occultation seule ne partait pas a l'INPI ; elle part toujours depuis le 10/02/2026 (54 « 0 » avant, aucun apres ; 6902610, 6941462).
+        "INSRC_ENVOI_INPI" when _occultationSeule && _jourSource < new DateTime(2026, 2, 10) => "RIG v2 n'envoyait pas encore toutes les occultations a l'INPI",
+        "DRGNT_NUM_ORDRE" when _rangsMelanges => "le rang d'alors depend de dirigeants entres ou partis par une demande suivante, que RIG v2 a renumerotes",
         "INSRC_INPI_IO_ETAT" => "l'etat de l'envoi a l'INPI, pose apres coup par le service d'envoi",
         "ETBLS_NB_SALARIES_ENTREPRISE" or "ETBLS_NB_SALARIES" or "ETBLS_NB_APPRENTIS" or "DRGPM_ASSOCIE_UNIQUE" or "DRGPP_ENGAGE_STE" => "reponse de la liasse du guichet unique que l'ecran ne saisit pas",
         "EVNRC_TEXTE_EVENEMENT" when T(ligneV2, "EVNRC_CODE_EVENEMENT_RCS") is "MORCA" or "MORAP" && v3.StartsWith("Suppression", StringComparison.Ordinal) => "le libelle de l'evenement a change dans RIG v2 depuis la demande",
@@ -780,7 +795,7 @@ internal static partial class RejouerFormalite
             var ancien = entre("CAPI", @"Ancien capital : ([\d.]+) ");
             (s["Capital › Modification du capital (CAPI)"], s["Capital › Nouveau capital"], s["Capital › Monnaie"]) = ("true", Convert.ToDecimal(capital["CPTL_MONTANT"], CultureInfo.InvariantCulture).ToString("0.##", CultureInfo.InvariantCulture), T(capital, "CPTL_MONNAIE"));
             s["Capital › Capital variable"] = Vrai(capital["CPTL_VARIABLE"]) ? "true" : "";
-            await Inscrit("MontantCapital", decimal.Parse(ancien, CultureInfo.InvariantCulture));
+            await Inscrit("MontantCapital", decimal.TryParse(ancien, NumberStyles.Number, CultureInfo.InvariantCulture, out var montantAncien) ? montantAncien : null);
         }
         if (coches.Contains("DENO"))
         {
@@ -838,7 +853,7 @@ internal static partial class RejouerFormalite
                 var associe = (await q("SELECT * FROM dbo.ENTOURAGE JOIN dbo.INSCRIT_PM ON INSPM_ID_INSPM = ENTRG_ID_INSPM LEFT JOIN dbo.ADRESSE_BASE ON ADRBS_ID_ADRBS = ENTRG_ID_ADRBS WHERE INSPM_ID_DSRCS = @s AND ENTRG_ROLE_ENTOURAGE = 'ASU' ORDER BY ENTRG_ID_ENTRG DESC")).FirstOrDefault() ?? throw new InvalidOperationException("TUPA : RIG v2 n'a pas de ligne d'associe unique (ENTOURAGE) pour ce dossier, son texte a ete ecrit a la main");
                 s["Dissolution › Transmission à l'associé unique (TUPA)"] = Grille([new()
                 {
-                    ["Dénomination"] = T(associe, "ENTRG_DENOMINATION"), ["Forme juridique"] = T(associe, "ENTRG_FORME_JURIDIQUE_UTI"), ["SIREN"] = T(associe, "ENTRG_NUM_SIREN"), ["Greffe"] = T(associe, "ENTRG_CODE_GREFFE"),
+                    ["Dénomination"] = T(associe, "ENTRG_DENOMINATION"), ["Forme juridique"] = T(associe, "ENTRG_FORME_JURIDIQUE_UTI"), ["SIREN"] = T(associe, "ENTRG_NUM_SIREN"), ["Greffe"] = T(associe, "ENTRG_CODE_GREFFE"), ["N° de gestion"] = T(associe, "ENTRG_NUM_GESTION"),
                     ["N° de voie"] = NumeroVoie(associe), ["Type de voie"] = T(associe, "ADRBS_TYPE_VOIE"), ["Voie"] = T(associe, "ADRBS_NOM_VOIE"), ["Complément d'adresse"] = Complement(associe), ["Associé depuis le"] = JourFr(associe["ENTRG_DATE_ENTOURAGE"]), ["Code postal"] = T(associe, "ADRBS_CODE_POSTAL"), ["Commune"] = CommuneDe(associe),
                     ["Journal d'annonces légales"] = T(pm, "INSPM_JOURNAL_ANNONCES"), ["Date de parution au JAL"] = JourFr(pm["INSPM_DISSO_JAL_DATE"]),
                 }]);
