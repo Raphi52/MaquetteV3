@@ -7,7 +7,7 @@ valeur: Date de fraîcheur › Date de fraîcheur = 2026-10-30
 valeur: Date de fraîcheur › Éditer les états d'endettement en attente = non
 resultat: fait
 message: Mise à jour Inscriptions : Date fraicheur 01/01/2099 => 30/10/2026;
-controle: SELECT CASE WHEN COUNT(*) > 0 THEN 'attendent' ELSE 'aucune' END FROM v2.COMMANDE_ETAT_ENDETTEMENT WHERE CMDEND_ETAT_TRAITEMENT = '1' => attendent
+controle: SELECT CASE WHEN COUNT(*) > 0 THEN 'attendent' ELSE 'aucune' END FROM rcs.CommandeEtatSurete WHERE Etat = '1' => attendent
 ---
 # Cochee d'emblee : chaque commande liberee a sa demande LPLURI validee, fille de celle de l'inscription, et passe « valide » (2) ; plus aucune n'attend.
 geste: Modifier
@@ -15,6 +15,6 @@ ids: WINS
 valeur: Date de fraîcheur = 2026-10-31
 resultat: fait
 contient: d'endettement en attente édité
-controle: SELECT COUNT(*) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c JOIN rec.Inscription AS i ON i.Id = c.CMDEND_ID_INEDT WHERE c.CMDEND_ETAT_TRAITEMENT = '1' AND i.DateDiffusion <= '20261031' => 0
-controle: SELECT CASE WHEN COUNT(*) > 0 AND COUNT(*) = SUM(CASE WHEN d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_ID_DMND_MERE IS NOT NULL AND d.DMND_ID_INSCR IS NOT NULL THEN 1 ELSE 0 END) AND COUNT(*) = (SELECT COUNT(*) FROM v2.COMMANDE_ETAT_ENDETTEMENT WHERE CMDEND_ETAT_TRAITEMENT = '2') THEN 'oui' ELSE 'non' END FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'LPLURI' AND d.DMND_NOM LIKE 'GESTDATE de la D%' => oui
-controle: SELECT CASE WHEN COUNT(*) = (SELECT COUNT(*) FROM v2.COMMANDE_ETAT_ENDETTEMENT WHERE CMDEND_ETAT_TRAITEMENT = '2') THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_ENTITE_SOURCE = 'CMD_ETAT_END' AND e.DMNED_LIBELLE_DOCUMENT LIKE 'Editer un état d''inscriptions - %' => oui
+controle: SELECT COUNT(*) FROM rcs.CommandeEtatSurete AS c JOIN rcs.Surete AS i ON i.Id = c.IdSurete WHERE c.Etat = '1' AND i.DateDiffusion <= '20261031' => 0
+controle: SELECT CASE WHEN COUNT(*) > 0 AND COUNT(*) = SUM(CASE WHEN d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_ID_DMND_MERE IS NOT NULL AND d.DMND_ID_INSCR IS NOT NULL THEN 1 ELSE 0 END) AND COUNT(*) = (SELECT COUNT(*) FROM rcs.CommandeEtatSurete WHERE Etat = '2') THEN 'oui' ELSE 'non' END FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'LPLURI' AND d.DMND_NOM LIKE 'GESTDATE de la D%' => oui
+controle: SELECT CASE WHEN COUNT(*) = (SELECT COUNT(*) FROM rcs.CommandeEtatSurete WHERE Etat = '2') THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_ENTITE_SOURCE = 'CMD_ETAT_END' AND e.DMNED_LIBELLE_DOCUMENT LIKE 'Editer un état d''inscriptions - %' => oui

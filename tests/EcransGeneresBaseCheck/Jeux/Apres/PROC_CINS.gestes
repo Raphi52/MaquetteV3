@@ -22,9 +22,9 @@ valeur: Créancier › Ville = Paris
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: BÊTA FRIPERIE SARL HORS RCS
-controle: SELECT COUNT(*) FROM rcs.Identite AS e WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS r WHERE r.IdIdentite = e.Id) => 1
+controle: SELECT COUNT(DISTINCT e.IdPersonne) FROM rcs.Identite AS e WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS r WHERE r.IdIdentite = e.Id) => 1
 controle: SELECT CONCAT(e.FormeJuridique, '|', a.CodePostal, '|', a.Localite) FROM rcs.Identite AS e JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' => SARL|75011|PARIS
-controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN rcs.Identite AS e ON e.Id = d.DBEND_ID_RPRTR WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND d.DBEND_DENOMINATION = 'BÊTA FRIPERIE SARL HORS RCS' => 1
+controle: SELECT COUNT(*) FROM (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND d.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' => 1
 ---
 # 2. La commande d'etat d'endettement (« Commander un certificat d'endettement ») sur le debiteur du banc, avec son Kbis et ses types L et T : une
 #    ligne COMMANDE_ETAT_ENDETTEMENT EN ATTENTE (1), origine ENTREPRISE, liee a son debiteur, son entreprise et sa facture ; la pseudo-variable
@@ -43,8 +43,8 @@ valeur: Commande d'état › Types d'inscriptions de l'état = L,T
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: certificat d'endettement commandé
-controle: SELECT CONCAT(c.CMDEND_TYPE_INS_CMND, '|', CONVERT(int, c.CMDEND_KBIS), '|', CONVERT(int, c.CMDEND_CERTIF_NON_FAILLITE), '|', c.CMDEND_ETAT_TRAITEMENT, '|', c.CMDEND_ORIGINE, '|', CASE WHEN LEN(c.CMDEND_NUMERO_FACTURE) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => L,T|1|0|1|ENTREPRISE|facturee
-controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN v2.COMMANDE_ETAT_ENDETTEMENT AS c ON c.CMDEND_ID_DBEND = d.DBEND_ID_DBEND WHERE c.CMDEND_ID_DMND = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS') AND c.CMDEND_ID_ENTRP = d.DBEND_ID_RPRTR => 1
+controle: SELECT CONCAT(c.TypesSurete, '|', CONVERT(int, c.AvecKbis), '|', CONVERT(int, c.AvecCertificatNonFaillite), '|', c.Etat, '|', c.Objet, '|', CASE WHEN LEN(c.NumeroFacture) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM rcs.CommandeEtatSurete AS c WHERE c.IdDemande = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => L,T|1|0|1|Entreprise|facturee
+controle: SELECT COUNT(*) FROM (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS d JOIN rcs.CommandeEtatSurete AS c ON c.IdPartieSurete = d.Id WHERE c.IdDemande = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS') AND c.IdIdentite = d.IdEntreprise => 1
 controle: SELECT CONCAT(p.PSDVR_NOM_VARIABLE, '|', p.PSDVR_VALEUR_VARIABLE) FROM v2.PSEUDO_VARIABLE AS p WHERE p.PSDVR_ID_DEMANDE = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => DATE_CERTIFICAT|12/06/2025
 ---
 # 3. Une location avec DEUX créanciers : PEAC (FRANCE) (ordre 1) et BANQUE DU SECOND RANG, avec son SIREN et son adresse (ordre 2 ; lot 52 : l'adresse
@@ -61,7 +61,7 @@ valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQ
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: au profit de PEAC (FRANCE)
-controle: SELECT STRING_AGG(CONCAT(c.CREND_NUM_ORDRE, '|', c.CREND_NOM), ' / ') WITHIN GROUP (ORDER BY c.CREND_NUM_ORDRE) FROM v2.CREANCIER AS c WHERE c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1|PEAC (FRANCE) / 2|BANQUE DU SECOND RANG
+controle: SELECT STRING_AGG(CONCAT(c.Ordre, '|', c.Denomination), ' / ') WITHIN GROUP (ORDER BY c.Ordre) FROM (SELECT * FROM rcs.PartieSureteNommee WHERE Qualite = 'Creancier') AS c WHERE c.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i) => 1|PEAC (FRANCE) / 2|BANQUE DU SECOND RANG
 
 ---
 # 4. Une MISE EN ATTENTE d'une location (RIG v2 : PROC_CINS.cs:835-841) : la demande CINS passe EN ATTENTE (W), sans inscription ni facture ; son
@@ -144,10 +144,10 @@ resultat: fait
 contient: (Warrant) du 16/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de PEAC (FRANCE)
 # Lot 52 : le PROPRIÉTAIRE AVISÉ du locataire avec avis (OPEGS_ACTEUR_INSCRIPTION, visible par EtatActIns du banc) -- une ligne ACTEUR_INSCRIPTION de
 #   l'inscription, personne morale (sa raison sociale en ACTINS_DENOMINATION, sans civilité, comme les acteurs PM de la copie de RIG_DEV), son adresse.
-controle: SELECT CONCAT(ISNULL(a.ACTINS_CIVILITE, '-'), '|', ISNULL(a.ACTINS_PATRONYME, '-'), '|', a.ACTINS_DENOMINATION, '|', a.ACTINS_FORME_JURIDIQUE_UTI, '|', a.ACTINS_NUM_SIREN, '|', a.ACTINS_RCS_VILLE, '|', a.ACTINS_NUM_DEPOT, '|', CONVERT(varchar(8), a.ACTINS_DATE_DEPOT, 112), '|', ad.NomVoie, '|', ad.Localite) FROM v2.ACTEUR_INSCRIPTION AS a JOIN rcs.Adresse AS ad ON ad.Id = a.ACTINS_ID_ADRBS WHERE a.ACTINS_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => -|-|PROPRIETAIRE DU BANC|SCI|513133200|3801|2025-00042|20250611|5 rue du Propriétaire|GRENOBLE
-controle: SELECT CONCAT(w.WARRAN_QUALITE_DEBITEUR, '|', CONVERT(int, w.WARRAN_IS_AVIS), '|', CONVERT(int, w.WARRAN_DISPENSE_A_ESCOMPTE), '|', CONVERT(int, w.WARRAN_NUM_ORDRE_ATTRIB), '|', CONVERT(int, w.WARRAN_ACCEPTATION_GARDE), '|', CONVERT(int, w.WARRAN_INTERDICTION_ALIENER)) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => LOCAT_AVEC_AVIS|1|1|1|1|1
-controle: SELECT CONCAT(CONVERT(varchar(8), w.WARRAN_DATE_ENVOI_LRAR, 112), '|', CONVERT(varchar(8), w.WARRAN_DATE_OPPOSITION, 112), '|', CONVERT(int, w.WARRAN_IS_TRANSFERT), '|', w.WARRAN_NUM_INITIAL, '|', CONVERT(varchar(8), w.WARRAN_DATE_INITIAL, 112), '|', w.WARRAN_LIEU_INITIAL) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 20250610|20250612|1|2024W000123|20240305|Lyon
-controle: SELECT COUNT(*) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
+controle: SELECT CONCAT(ISNULL(a.Civilite, '-'), '|', ISNULL(a.Patronyme, '-'), '|', a.Denomination, '|', a.FormeJuridique, '|', a.Siren, '|', a.CodeGreffe, '|', a.NumeroDepot, '|', CONVERT(varchar(8), a.DateDepot, 112), '|', ad.NomVoie, '|', ad.Localite) FROM (SELECT * FROM rcs.PartieSureteNommee WHERE Qualite = 'Autre') AS a JOIN rcs.Adresse AS ad ON ad.Id = a.IdAdresse WHERE a.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i) => -|-|PROPRIETAIRE DU BANC|SCI|513133200|3801|2025-00042|20250611|5 rue du Propriétaire|GRENOBLE
+controle: SELECT CONCAT(w.QualiteDebiteur, '|', CONVERT(int, w.EstProprietaireAvise), '|', CONVERT(int, w.EstDispenseEscompteur), '|', CONVERT(int, w.AvecNumeroOrdre), '|', CONVERT(int, w.EstGardeAcceptee), '|', CONVERT(int, w.EstAlienationInterdite)) FROM (SELECT * FROM rcs.Surete WHERE EstProprietaireAvise IS NOT NULL) AS w WHERE w.Id = (SELECT MAX(i.Id) FROM rcs.Surete AS i) => LOCAT_AVEC_AVIS|1|1|1|1|1
+controle: SELECT CONCAT(CONVERT(varchar(8), w.DateEnvoiRecommande, 112), '|', CONVERT(varchar(8), w.DateOpposition, 112), '|', CONVERT(int, w.EstWarrantTransfere), '|', w.NumeroInitial, '|', CONVERT(varchar(8), w.DateInitiale, 112), '|', w.LieuInitial) FROM (SELECT * FROM rcs.Surete WHERE EstProprietaireAvise IS NOT NULL) AS w WHERE w.Id = (SELECT MAX(i.Id) FROM rcs.Surete AS i) => 20250610|20250612|1|2024W000123|20240305|Lyon
+controle: SELECT COUNT(*) FROM (SELECT * FROM rcs.Surete WHERE EstProprietaireAvise IS NOT NULL) AS w WHERE w.Id = (SELECT MAX(i.Id) FROM rcs.Surete AS i) => 1
 ---
 # fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : Inscription.cs:1844 (MENTION_MARGINALE et sa FORMALITE_ENDETTEMENT, OPEGS_MENTION_MARGINALE.cs:150-168) et
 # Inscription.cs:1883 (ZONE_NOTE) : le banc n'avait aucun cas qui écrit une mention ou un commentaire avec une inscription. Blocs 7 et 8 : ils écrivent une inscription, joués ici.
@@ -170,10 +170,10 @@ valeur: Mention et commentaire › Texte du commentaire = Commentaire de test lo
 valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Articles = 24-PNLM
 resultat: fait
-controle: SELECT CONCAT(m.MNMRG_TYPE_MMA, '|', m.MNMRG_TEXTE_MENTION, '|', CONVERT(varchar(8), m.MNMRG_DATE, 112), '|', CASE WHEN m.MNMRG_NUM_REGISTRE IS NULL THEN 'sans' ELSE 'avec' END, '|', CONVERT(int, m.MNMRG_ETAT_EDIT_C)) FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => ADR|Mention de test lot 28|20250620|avec|0
-controle: SELECT COUNT(*) FROM v2.FORMALITE_ENDETTEMENT AS f JOIN v2.MENTION_MARGINALE AS m ON m.MNMRG_ID_MNMRG = f.FMEDT_ID_MNMRG WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
-controle: SELECT CONCAT(z.Texte, '|', CONVERT(int, z.EstDiffusable)) FROM rcs.Note AS z WHERE z.IdInscription = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => Commentaire de test lot 28|0
-controle: SELECT COUNT(*) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
+controle: SELECT CONCAT(m.TypeMention, '|', m.Texte, '|', CONVERT(varchar(8), m.DateEffet, 112), '|', CASE WHEN m.NumeroRegistre IS NULL THEN 'sans' ELSE 'avec' END, '|', CONVERT(int, m.EstEditee)) FROM (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Mention') AS m WHERE m.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i) => ADR|Mention de test lot 28|20250620|avec|0
+controle: SELECT COUNT(*) FROM (SELECT * FROM rcs.FormaliteSurete WHERE DateFormalite IS NOT NULL) AS f JOIN (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Mention') AS m ON m.Id = f.Id WHERE m.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i) => 1
+controle: SELECT CONCAT(z.Texte, '|', CONVERT(int, z.EstDiffusable)) FROM rcs.Note AS z WHERE z.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i) => Commentaire de test lot 28|0
+controle: SELECT COUNT(*) FROM (SELECT * FROM rcs.Surete WHERE EstProprietaireAvise IS NOT NULL) AS w WHERE w.Id = (SELECT MAX(i.Id) FROM rcs.Surete AS i) => 1
 ---
 # 8. Une LOCATION avec un COMMENTAIRE seul (sans mention), PUBLIABLE (lot 52 : la case « Publiable » d'OPE_COMMENTAIRE.cs:30, ZNNT_PUBLIABLE) : une ligne
 #    ZONE_NOTE à la date de l'inscription, publiable, et AUCUNE mention marginale (le bloc 7 écrit un commentaire non publiable). Jumeaux refusés : blocs 29 et
@@ -191,8 +191,8 @@ valeur: Mention et commentaire › Texte du commentaire = Commentaire seul lot 2
 valeur: Mention et commentaire › Commentaire publiable = true
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
-controle: SELECT COUNT(*) FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 0
-controle: SELECT CONCAT(z.Texte, '|', CONVERT(varchar(8), z.EcriteLe, 112), '|', CONVERT(int, z.EstDiffusable)) FROM rcs.Note AS z WHERE z.IdInscription = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => Commentaire seul lot 28|20250616|1
+controle: SELECT COUNT(*) FROM (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Mention') AS m WHERE m.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i) => 0
+controle: SELECT CONCAT(z.Texte, '|', CONVERT(varchar(8), z.EcriteLe, 112), '|', CONVERT(int, z.EstDiffusable)) FROM rcs.Note AS z WHERE z.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i) => Commentaire seul lot 28|20250616|1
 ---
 # Lot 28 (A2). Jumeau accepte de (A1) : le meme acte NOT AVEC son auteur, SANS « Client à facturer » : l'acte est ecrit avec l'inscription (ACTE_ENDETTEMENT),
 #   et la facture va au CREANCIER PROPOSE EN CLIENT DIVERS (PEAC (FRANCE), ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:105-120 et :174).
@@ -210,7 +210,7 @@ valeur: Acte d'endettement › Code de l'acte = NOT
 valeur: Acte d'endettement › Date de l'acte = 2025-07-01
 valeur: Acte d'endettement › Auteur de l'acte = Maître DUPONT
 resultat: fait
-controle: SELECT COUNT(*) FROM v2.ACTE_ENDETTEMENT AS a JOIN rec.Inscription AS i ON i.Id = a.ACEND_ID_INSCR WHERE i.TypeInscription = 'L' AND a.ACEND_CODE_ACTE_END = 'NOT' AND a.ACEND_AUTEUR = 'Maître DUPONT' AND CONVERT(varchar(8), a.ACEND_DATE_ACTE, 112) = '20250701' => 1
+controle: SELECT COUNT(*) FROM rcs.ActeSurete AS a JOIN rcs.Surete AS i ON i.Id = a.IdSurete WHERE i.TypeSurete = 'L' AND a.TypeActe = 'NOT' AND a.Auteur = 'Maître DUPONT' AND CONVERT(varchar(8), a.DateActe, 112) = '20250701' => 1
 controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.DMND_CODE_PROSS = 'CINS' AND c.Nom = 'PEAC (FRANCE)' => 1
 ---
 # Lot 28 (B2). Jumeau accepte de (B1) : un DEUXIEME debiteur, un autre dossier RCS (2013B60001, SIREN 523006010), ecrit a la validation en DEBITEUR_END d'ordre 2
@@ -226,8 +226,8 @@ valeur: Créancier › Code postal = 75008
 valeur: Créancier › Ville = Paris
 valeur: Créance › Montant total = 1000
 resultat: fait
-controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN rec.Inscription AS i ON i.Id = d.DBEND_ID_INSCR WHERE i.TypeInscription = 'L' AND d.DBEND_NUM_ORDRE = 2 AND d.DBEND_NUM_SIREN = '523006010' => 1
-controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN rec.Inscription AS i ON i.Id = d.DBEND_ID_INSCR WHERE i.TypeInscription = 'L' AND d.DBEND_NUM_ORDRE = 1 AND d.DBEND_NUM_SIREN = '513133010' AND i.Id IN (SELECT dd.DBEND_ID_INSCR FROM v2.DEBITEUR_END AS dd WHERE dd.DBEND_NUM_ORDRE = 2 AND dd.DBEND_NUM_SIREN = '523006010') => 1
+controle: SELECT COUNT(*) FROM (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS d JOIN rcs.Surete AS i ON i.Id = d.IdSurete WHERE i.TypeSurete = 'L' AND d.Ordre = 2 AND d.Siren = '523006010' => 1
+controle: SELECT COUNT(*) FROM (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS d JOIN rcs.Surete AS i ON i.Id = d.IdSurete WHERE i.TypeSurete = 'L' AND d.Ordre = 1 AND d.Siren = '513133010' AND i.Id IN (SELECT dd.IdSurete FROM (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS dd WHERE dd.Ordre = 2 AND dd.Siren = '523006010') => 1
 ---
 # Lot 28 (C2). Jumeau accepte de (C1) : un privilège du Trésor (T) SANS acte, SANS article saisi, « Facturer les frais postaux » coché : la facture prend le courrier
 #   AU POIDS (801 : deux feuilles de 5 g et une enveloppe DL de 5 g = 15 g, PROC_CINS.cs:984-1007, Article.cs:350-362) au créancier proposé en client divers.
@@ -261,7 +261,7 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 # Lot 52 : son adresse (GRENOBLE, 38000) est d'une commune du greffe 3801, hors du ressort du banc (9201) : RIG v2 l'affiche sans bloquer (BlocageCNF, :537-540).
 contient: Commande du certificat de non-faillite de LOCATAIRE DU BANC (513133010) (Adresse hors-ressort - délivré à la date de travail).
-controle: SELECT COUNT(*) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_CERTIF_NON_FAILLITE = 1 AND c.CMDEND_ID_ENTRP = 1313301 => 1
+controle: SELECT COUNT(*) FROM rcs.CommandeEtatSurete AS c WHERE c.AvecCertificatNonFaillite = 1 AND c.IdIdentite = 1313301 => 1
 ---
 # CNF-A2. Le certificat de non-faillite du dossier X2 le PLUS RÉCENT (2014B13304, X2 DU BANC, sans mention) : accepté (le dossier courant n'est pas
 #     « un autre » X2, et aucune mention ne le bloque). Jumeau des refus CNF-3 et CNF-5 (PROC_CINS.gestes). Écrit une demande : joué ici.
@@ -279,7 +279,7 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 # Lot 52 : un dossier secondaire (X2) -- RIG v2 dit « CNF bloqué pour les dossiers secondaires » et délivre (BlocageCNF rend vrai, :529-531).
 contient: (CNF bloqué pour les dossiers secondaires - délivré à la date de travail).
-controle: SELECT COUNT(*) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_CERTIF_NON_FAILLITE = 1 AND c.CMDEND_ID_ENTRP = 1313303 => 1
+controle: SELECT COUNT(*) FROM rcs.CommandeEtatSurete AS c WHERE c.AvecCertificatNonFaillite = 1 AND c.IdIdentite = 1313303 => 1
 ---
 # LOT 38 (09/12/2026). Les jumeaux acceptés des refus « Lot 38 (R1) » à « (R9) » de Jeux/PROC_CINS.gestes : ils écrivent une inscription et sa demande, joués ici.
 # Lot 38 (A). Le CRITÈRE DU LOT : un GAGE (G, EtatActeEnd 3 comme RIG_DEV) à TROIS CRÉANCIERS (le premier, puis deux lignes : l'une à adresse et domicile élu,
@@ -309,17 +309,17 @@ contient: enregistrée sur LOCATAIRE DU BANC (513133010),
 contient: au profit de BANQUE PREMIERE LOT38, BANQUE SECONDE LOT38, BANQUE TROISIEME LOT38 (registre
 contient: ; 3 actes d'endettement ; parts nanties de PARTS DU BANC ;
 contient: certificat d'endettement commandé, en attente de traitement
-controle: SELECT STRING_AGG(CONCAT(c.CREND_NUM_ORDRE, '|', c.CREND_NOM, '|', CASE WHEN c.CREND_ID_ADRBS IS NULL THEN 'sans adresse' ELSE 'adresse' END, '|', ISNULL(c.CREND_NUM_SIREN, '-'), '|', ISNULL(c.CREND_RCS_VILLE, '-')), ' / ') WITHIN GROUP (ORDER BY c.CREND_NUM_ORDRE) FROM v2.CREANCIER AS c WHERE c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1|BANQUE PREMIERE LOT38|adresse|-|- / 2|BANQUE SECONDE LOT38|adresse|512345679|- / 3|BANQUE TROISIEME LOT38|adresse|-|3801
-controle: SELECT CONCAT(d.DMCEL_TEXTE, '|', d.DMCEL_LIGNE_ADRESSE_1, '|', d.DMCEL_CODE_POSTAL, '|', d.DMCEL_LOCALITE_POSTALE, '|', CASE WHEN d.DMCEL_ID_ADRBS = c.CREND_ID_ADRBS THEN 'adresse du créancier' ELSE 'autre' END) FROM v2.CREANCIER AS c JOIN v2.DOMICILE_ELU AS d ON d.DMCEL_ID_DMCEL = c.CREND_ID_DMCEL WHERE c.CREND_NUM_ORDRE = 2 AND c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => En son agence|2 rue du Gage|38000|GRENOBLE|adresse du créancier
-controle: SELECT STRING_AGG(CONCAT(d.DBEND_NUM_ORDRE, '|', d.DBEND_NUM_SIREN), ' / ') WITHIN GROUP (ORDER BY d.DBEND_NUM_ORDRE) FROM v2.DEBITEUR_END AS d WHERE d.DBEND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1|513133010 / 2|523006010
+controle: SELECT STRING_AGG(CONCAT(c.Ordre, '|', c.Denomination, '|', CASE WHEN c.IdAdresse IS NULL THEN 'sans adresse' ELSE 'adresse' END, '|', ISNULL(c.Siren, '-'), '|', ISNULL(c.CodeGreffe, '-')), ' / ') WITHIN GROUP (ORDER BY c.Ordre) FROM (SELECT * FROM rcs.PartieSureteNommee WHERE Qualite = 'Creancier') AS c WHERE c.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 1|BANQUE PREMIERE LOT38|adresse|-|- / 2|BANQUE SECONDE LOT38|adresse|512345679|- / 3|BANQUE TROISIEME LOT38|adresse|-|3801
+controle: SELECT CONCAT(d.DomicileElu, '|', ad.NomVoie, '|', ad.CodePostal, '|', ad.Localite, '|', CASE WHEN d.IdAdresseDomicileElu = c.IdAdresse THEN 'adresse du créancier' ELSE 'autre' END) FROM (SELECT * FROM rcs.PartieSureteNommee WHERE Qualite = 'Creancier') AS c JOIN rcs.PartieSurete AS d ON d.Id = c.Id JOIN rcs.Adresse AS ad ON ad.Id = d.IdAdresseDomicileElu WHERE c.Ordre = 2 AND c.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => En son agence|2 rue du Gage|38000|GRENOBLE|adresse du créancier
+controle: SELECT STRING_AGG(CONCAT(d.Ordre, '|', d.Siren), ' / ') WITHIN GROUP (ORDER BY d.Ordre) FROM (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS d WHERE d.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 1|513133010 / 2|523006010
 # Lot 52 : le 3e créancier à son adresse (ADRESSE_BASE) ; le nom de la demande porte LES DEUX débiteurs (Inscription.NomDemandeValidee, DesignationDebiteursSansCivilite,
 #   Inscription.cs:76-80, :585-591 : « / » entre eux).
-controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite) FROM v2.CREANCIER AS c JOIN rcs.Adresse AS a ON a.Id = c.CREND_ID_ADRBS WHERE c.CREND_NUM_ORDRE = 3 AND c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 3 rue du Gage|38000|GRENOBLE
-controle: SELECT d.DMND_NOM FROM v2.DEMANDE AS d WHERE d.DMND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => LOCATAIRE DU BANC (513133010) / KBIS INTERNE ALPHA SARL (523006010) (INS_GD)
-controle: SELECT STRING_AGG(CONCAT(d.DBEND_NUM_ORDRE, '|', CONVERT(int, c.CMDEND_KBIS), '|', c.CMDEND_TYPE_INS_CMND, '|', c.CMDEND_ETAT_TRAITEMENT), ' / ') FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c JOIN v2.DEBITEUR_END AS d ON d.DBEND_ID_DBEND = c.CMDEND_ID_DBEND WHERE c.CMDEND_ID_INEDT = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 2|1|G|1
-controle: SELECT STRING_AGG(CONCAT(b.BNCNC_NUM_ORDRE, '|', b.BNCNC_TYPE_CATEGORIE_BIEN, '|', b.BNCNC_DESCRIPTION, '|', p.PRTNA_SIREN, '|', p.PRTNA_DENOMINATION, '|', p.PRTNA_FORME_JURIDIQUE_UTI, '|', p.PRTNA_CODE_GREFFE, '|', p.PRTNA_NOMBRE, '|', CONVERT(varchar(20), p.PRTNA_VALEUR_NOMINALE), '|', p.PRTNA_MONNAIE, '|', p.PRTNA_NUM_PARTS, '|', CONVERT(int, p.PRTNA_CREANCIER_AGREE), '|', p.PRTNA_ID_ADRBS), ' / ') FROM v2.BIEN_CONCERNE AS b JOIN v2.PARTS_NANTIES AS p ON p.PRTNA_ID_BNCNC = b.BNCNC_ID_BNCNC WHERE b.BNCNC_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1|12|Parts sociales de la SELARL PARTS DU BANC|513133100|PARTS DU BANC|RL_EL|3801|250|15.24|EUR|1 à 250|1|1313510
-controle: SELECT STRING_AGG(CONCAT(a.ACEND_CODE_ACTE_END, '|', CONVERT(varchar(8), a.ACEND_DATE_ACTE, 112), '|', ISNULL(a.ACEND_AUTEUR, '-'), '|', ISNULL(CONVERT(varchar(12), a.ACEND_ID_DMCOPJ), 'saisi')), ' / ') WITHIN GROUP (ORDER BY a.ACEND_ID_ACEND) FROM v2.ACTE_ENDETTEMENT AS a WHERE a.ACEND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => NOT|20250701|Maître GAGE|saisi / SSP|20250702|-|saisi / NOT|20250703|Maître SUIVANT|saisi
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id JOIN v2.CREANCIER AS cr ON cr.CREND_ID_ADRBS = ca.IdAdresse WHERE c.Nom = 'BANQUE PREMIERE LOT38' AND c.Type = 'D' AND cr.CREND_NUM_ORDRE = 1 AND cr.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1
+controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite) FROM (SELECT * FROM rcs.PartieSureteNommee WHERE Qualite = 'Creancier') AS c JOIN rcs.Adresse AS a ON a.Id = c.IdAdresse WHERE c.Ordre = 3 AND c.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 3 rue du Gage|38000|GRENOBLE
+controle: SELECT d.DMND_NOM FROM v2.DEMANDE AS d WHERE d.DMND_ID_INSCR = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => LOCATAIRE DU BANC (513133010) / KBIS INTERNE ALPHA SARL (523006010) (INS_GD)
+controle: SELECT STRING_AGG(CONCAT(d.Ordre, '|', CONVERT(int, c.AvecKbis), '|', c.TypesSurete, '|', c.Etat), ' / ') FROM rcs.CommandeEtatSurete AS c JOIN (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS d ON d.Id = c.IdPartieSurete WHERE c.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 2|1|G|1
+controle: SELECT STRING_AGG(CONCAT(b.Ordre, '|', b.CategorieBien, '|', b.Description, '|', p.Siren, '|', p.Denomination, '|', p.FormeJuridique, '|', p.CodeGreffe, '|', p.Nombre, '|', FORMAT(p.ValeurNominale, '0.00', 'en-US'), '|', p.Monnaie, '|', p.Numeros, '|', CONVERT(int, p.EstCreancierAgree), '|', p.IdAdresse), ' / ') FROM rcs.BienGreve AS b JOIN rcs.PartsNantiesNommees AS p ON p.IdBienGreve = b.Id WHERE b.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 1|12|Parts sociales de la SELARL PARTS DU BANC|513133100|PARTS DU BANC|RL_EL|3801|250|15.24|EUR|1 à 250|1|1313510
+controle: SELECT STRING_AGG(CONCAT(a.TypeActe, '|', CONVERT(varchar(8), a.DateActe, 112), '|', ISNULL(a.Auteur, '-'), '|', ISNULL(CONVERT(varchar(12), a.IdPieceDemat), 'saisi')), ' / ') WITHIN GROUP (ORDER BY a.Id) FROM rcs.ActeSurete AS a WHERE a.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => NOT|20250701|Maître GAGE|saisi / SSP|20250702|-|saisi / NOT|20250703|Maître SUIVANT|saisi
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id JOIN (SELECT * FROM rcs.PartieSureteNommee WHERE Qualite = 'Creancier') AS cr ON cr.IdAdresse = ca.IdAdresse WHERE c.Nom = 'BANQUE PREMIERE LOT38' AND c.Type = 'D' AND cr.Ordre = 1 AND cr.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 1
 ---
 # Lot 38 (B). Un NANTISSEMENT DE PARTS (NP) : ses parts (PARTS DU BANC), et sur son débiteur la société ÉMETTRICE -- le SIREN, la dénomination et le dossier
 #   RCS des premières parts (FT 17851, Inscription.cs:1815-1833) ; son numéro de la série ENPS (« 2025NP00001 »). Jumeau du refus (R4).
@@ -337,8 +337,8 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: Inscription 2025NP00001 (Nantissements de parts de sociétés) du 11/07/2025
 contient: ; parts nanties de PARTS DU BANC, émettrice de chaque débiteur ;
-controle: SELECT CONCAT(e.EMTTC_SIREN, '|', e.EMTTC_TEXTE_EMETTRICE, '|', e.EMTTC_ID_DSRCS) FROM v2.DEBITEUR_END AS d JOIN v2.EMETTRICE AS e ON e.EMTTC_ID_EMTTR = d.DBEND_ID_EMTTR WHERE d.DBEND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'NP') => 513133100|PARTS DU BANC|1313310
-controle: SELECT CONCAT(b.BNCNC_TYPE_CATEGORIE_BIEN, '|', b.BNCNC_DESCRIPTION, '|', p.PRTNA_NOMBRE, '|', p.PRTNA_MONNAIE, '|', CONVERT(int, p.PRTNA_CREANCIER_AGREE)) FROM v2.BIEN_CONCERNE AS b JOIN v2.PARTS_NANTIES AS p ON p.PRTNA_ID_BNCNC = b.BNCNC_ID_BNCNC WHERE b.BNCNC_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'NP') => 12|Parts sociales de la SELARL PARTS DU BANC|100|EUR|0
+controle: SELECT CONCAT(e.Siren, '|', e.Denomination, '|', e.IdDossier) FROM rcs.PartieSureteNommee AS e WHERE e.Qualite = 'SocieteEmettrice' AND e.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'NP') => 513133100|PARTS DU BANC|1313310
+controle: SELECT CONCAT(b.CategorieBien, '|', b.Description, '|', p.Nombre, '|', p.Monnaie, '|', CONVERT(int, p.EstCreancierAgree)) FROM rcs.BienGreve AS b JOIN rcs.PartsNantiesNommees AS p ON p.IdBienGreve = b.Id WHERE b.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'NP') => 12|Parts sociales de la SELARL PARTS DU BANC|100|EUR|0
 ---
 # Lot 52 (S1). La RÉCLAMATION de la formalité RSM D2601313204, au motif RSMPIECE (code Infogreffe) : la demande posée par le flux est REPRISE réclamée (N), son
 #   événement attendu EIMQPIE et son détail, et la RÉPONSE À INFOGREFFE comme RIG v2 la pose (PROC_INSCRIPTION_GENERIQUE._PorterLaDecisionVersLEdi, :531-600 ;
@@ -376,7 +376,7 @@ valeur: Créancier › Ville = Paris
 resultat: fait
 contient: demande D2601313204 validée, formalité RSM reprise (1 acte de ses pièces), en attente d'archivage
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_EN_COURS), '|', CASE WHEN d.DMND_ID_INSCR IS NULL THEN 'sans inscription' ELSE 'avec inscription' END) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 1313204 => V|0|avec inscription
-controle: SELECT STRING_AGG(CONCAT(a.ACEND_CODE_ACTE_END, '|', CONVERT(varchar(8), a.ACEND_DATE_ACTE, 112), '|', a.ACEND_ID_DMCOPJ), ' / ') FROM v2.ACTE_ENDETTEMENT AS a JOIN v2.DEMANDE AS d ON d.DMND_ID_INSCR = a.ACEND_ID_INSCR WHERE d.DMND_ID_DMND = 1313204 => SSP|20250520|1313931
+controle: SELECT STRING_AGG(CONCAT(a.TypeActe, '|', CONVERT(varchar(8), a.DateActe, 112), '|', a.IdPieceDemat), ' / ') FROM rcs.ActeSurete AS a JOIN v2.DEMANDE AS d ON d.DMND_ID_INSCR = a.IdSurete WHERE d.DMND_ID_DMND = 1313204 => SSP|20250520|1313931
 controle: SELECT DMTRSM_ARCHIVAGE_ETAT FROM v2.DEMAT_RSM WHERE DMTRSM_ID_DMTRSM = 1313930 => 1
 # Lot 52 : la VALIDATION part à Infogreffe -- la réclamation (S1) encore à émettre est abandonnée (AnnulerMessagesEnAttente, DematRsm.cs:241-252), la fin
 #   d'échange IFG_RSM_FIN posée, close, sur le dernier détail de la demande (EnregistrerValidationRefus, :293-320) ; le mouvement « Validation » au journal,
@@ -448,7 +448,7 @@ valeur: Mention et commentaire › Nantissement judiciaire = true
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: Péremption non calculée : la durée de validité provisoire d'un nantissement judiciaire
-controle: SELECT m.MNMRG_TYPE_MMA + '|' + m.MNMRG_TEXTE_MENTION + '|' + CASE WHEN m.MNMRG_NUM_REGISTRE LIKE '__e%' THEN 'registre EAR' ELSE ISNULL(m.MNMRG_NUM_REGISTRE, '-') END + '|' + CASE WHEN i.DatePeremption IS NULL THEN 'sans peremption' ELSE CONVERT(varchar(8), i.DatePeremption, 112) END FROM v2.MENTION_MARGINALE AS m JOIN rec.Inscription AS i ON i.Id = m.MNMRG_ID_INSCR WHERE i.Id = (SELECT MAX(x.Id) FROM rec.Inscription AS x) => NJP|Inscription de nantissement judiciaire provisoire|registre EAR|sans peremption
+controle: SELECT m.TypeMention + '|' + m.Texte + '|' + CASE WHEN m.NumeroRegistre LIKE '__e%' THEN 'registre EAR' ELSE ISNULL(m.NumeroRegistre, '-') END + '|' + CASE WHEN i.DatePeremption IS NULL THEN 'sans peremption' ELSE CONVERT(varchar(8), i.DatePeremption, 112) END FROM (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Mention') AS m JOIN rcs.Surete AS i ON i.Id = m.IdSurete WHERE i.Id = (SELECT MAX(x.Id) FROM rcs.Surete AS x) => NJP|Inscription de nantissement judiciaire provisoire|registre EAR|sans peremption
 controle: SELECT STRING_AGG(RTRIM(e.DMNED_LIBELLE_DOCUMENT), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => lettre d'envoi des endettements / certificat de mention en marge / Récépissé d'inscription / lettre de réclamation sans rejet / Facture / Bordereau de numérisation
 ---
 # Lot 39 (C1). LA FACTURE D'UNE COMMANDE D'ÉTAT avec le CERTIFICAT DE NON-FAILLITE (CommandeEtatEndettement.GetArticlesByCommande, :368-374, ajoutée par
@@ -470,7 +470,7 @@ resultat: fait
 contient: certificat d'endettement commandé
 contient: articles 24-PNLM, 24-121-1, 26-REQUI ; non facturés (absents ou en sommeil dans les tarifs du greffe) : 24-1, 24-2, 21-PNLR
 controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + RTRIM(ISNULL(a.ARTUT_COMMENTAIRE, '')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = (SELECT d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS')) => 24-PNLM:| : LOCATAIRE DU BANC (513133010) / 24-121-1: / 26-REQUI:LOCATAIRE DU BANC
-controle: SELECT CONCAT(c.CMDEND_TYPE_INS_CMND, '|', CONVERT(int, c.CMDEND_CERTIF_NON_FAILLITE), '|', CASE WHEN LEN(c.CMDEND_NUMERO_FACTURE) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => L|1|facturee
+controle: SELECT CONCAT(c.TypesSurete, '|', CONVERT(int, c.AvecCertificatNonFaillite), '|', CASE WHEN LEN(c.NumeroFacture) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM rcs.CommandeEtatSurete AS c WHERE c.IdDemande = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => L|1|facturee
 ---
 # Lot 39 (P1). LE CERTIFICAT DE NON-FAILLITE BLOQUÉ PAR UNE PROCÉDURE COLLECTIVE (OPE_COMMANDE_ETAT.TesterNonFaillite, :172-200 ;
 #     CommandeEtatEndettement.BlocageCNF) : le débiteur 1990B16101 porte les procédures collectives que les gestes de PROC_NPC viennent d'ouvrir (joués avant

@@ -66,7 +66,7 @@ Mention en marge › Mention marginale = Transfert du siège au 3 rue du Banc
 Mention en marge › Date de la mention = 2026-03-12
 Mention en marge › Dernière mention de l'inscription = 12/03/2026 · Transfert du siège au 3 rue du Banc
 Décision › Décision = Valider
-controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_FMEDT = d.DMND_ID_FMEDT JOIN v2.MENTION_MARGINALE AS m ON m.MNMRG_ID_MNMRG = f.FMEDT_ID_MNMRG WHERE d.DMND_ID_DMND = 1317103 AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_EN_COURS = 0 AND m.MNMRG_ID_INSCR = 1317001 AND m.MNMRG_TYPE_MMA = 'ADR' AND m.MNMRG_NUM_REGISTRE = '26e0000001' AND f.FMEDT_NUM_REGISTRE = '26e0000001' AND m.MNMRG_DATE = '20260312' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN (SELECT * FROM rcs.FormaliteSurete WHERE DateFormalite IS NOT NULL) AS f ON f.Id = d.DMND_ID_FMEDT JOIN (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Mention') AS m ON m.Id = f.Id WHERE d.DMND_ID_DMND = 1317103 AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_EN_COURS = 0 AND m.IdSurete = 1317001 AND m.TypeMention = 'ADR' AND m.NumeroRegistre = '26e0000001' AND f.NumeroRegistre = '26e0000001' AND m.DateEffet = '20260312' => 1
 controle: SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317103 => MMA sur l'inscription 2026-13701 - Alpha Banc SARL (123456789) / Paul MARTIN
 controle: SELECT DMND_LES_NUMEROS FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317103 => 123456789
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Mentions en marge' AND IdObjet = '1317103' AND Famille = 'dossier' AND Verbe = 'a modifie' => 1
@@ -429,7 +429,7 @@ valeur: Mention en marge › Mention marginale = Nantissement judiciaire proviso
 valeur: Décision › Décision = Valider
 resultat: fait
 contient: ; péremption de l'inscription portée au 10/02/2031 (nantissement judiciaire définitif, date de travail du 10/02/2026 plus 5 ans) ;
-controle: SELECT CONVERT(varchar(8), DatePeremption, 112) + '|' + CASE WHEN DateMaj = CONVERT(date, GETDATE()) THEN 'maj du jour' ELSE CONVERT(varchar(8), DateMaj, 112) END FROM rec.Inscription WHERE Id = 1317006 => 20310210|maj du jour
+controle: SELECT CONVERT(varchar(8), DatePeremption, 112) + '|' + CASE WHEN ModifieeLe = CONVERT(date, GETDATE()) THEN 'maj du jour' ELSE CONVERT(varchar(8), ModifieeLe, 112) END FROM rcs.Surete WHERE Id = 1317006 => 20310210|maj du jour
 controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000016' AND a.ARTUT_NUMERO_FACTURE IS NOT NULL => 24-PNFCMMC:titre / 24-101:lie / 802:lie / 24-98:lie
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Mentions en marge' AND IdObjet = '1317006' AND Famille = 'dossier' AND Verbe = 'a modifie' => 1
 ---
@@ -441,5 +441,5 @@ valeur: Mention en marge › Type de mention = NJD
 valeur: Mention en marge › Mention marginale = Inscription de nantissement judiciaire définitif complémentaire
 valeur: Décision › Décision = Valider
 resultat: fait
-controle: SELECT CONVERT(varchar(8), DatePeremption, 112) FROM rec.Inscription WHERE Id = 1317007 => 20300101
-controle: SELECT COUNT(*) FROM v2.MENTION_MARGINALE WHERE MNMRG_ID_INSCR = 1317007 AND MNMRG_TYPE_MMA = 'NJD' => 2
+controle: SELECT CONVERT(varchar(8), DatePeremption, 112) FROM rcs.Surete WHERE Id = 1317007 => 20300101
+controle: SELECT COUNT(*) FROM (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Mention') AS x WHERE IdSurete = 1317007 AND TypeMention = 'NJD' => 2

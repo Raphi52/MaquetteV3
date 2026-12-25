@@ -17,6 +17,8 @@ namespace RigV3.Bancs;
 /// le numero du jeu ; leur personne a un numero negatif. Un jeu qui pose la fonction d'abord dit ensuite QUI l'exerce : jeu.DirigeantPhysique ou jeu.DirigeantMoral, au meme Id.
 /// UN ETABLISSEMENT ou une activite (lot 27, 24/12/2026) : jeu.Etablissement, jeu.Activite ; ce que le jeu ne dit pas prend le defaut de la table, et une activite dit seule si elle est celle d'un
 /// etablissement (IdEtablissement) ou de l'inscrit. IdNonInscrit : le numero V2 d'un non-inscrit, a la place de son dossier. Qui est de l'entourage : jeu.Entourage, comme un dirigeant.
+/// LES PARTIES d'une surete (lot 28, 25/12/2026) : jeu.PartieSurete (sa Qualite : Debiteur, Creancier, SocieteEmettrice, Autre) et jeu.PartsNanties, aux colonnes de leur vue. IdEntreprise, sur chaque
+/// role : l'identite d'une entreprise deja posee, dont la partie est la personne (DBEND_ID_RPRTR de RIG v2) ; sans elle, une personne a part.
 /// </summary>
 internal static class LiensDuJeu
 {
@@ -98,12 +100,14 @@ internal static class LiensDuJeu
             (N'RepresentantNomme', N'Representant', N'RepresentantPermanent', N'REPRESENTANT_PM', N'IdIdentite'), (N'SituationNommee', N'Situation', N'SituationMatrimoniale', N'SITUATION_MATRIMO', N'IdIdentiteConjoint'),
             (N'BeneficiaireNomme', N'Beneficiaire', N'BeneficiaireEffectif', N'BENEFICIAIRE_EFFECTIF', N'IdIdentite'), (N'EntourageNomme', N'Entourage', N'Entourage', N'ENTOURAGE', N'IdIdentite'),
             (N'DemandeCasierNommee', N'DemandeCasier', N'DemandeCasier', N'CASIER_JUDICIAIRE', N'IdIdentite'), (N'InterdictionGererNommee', N'InterdictionGerer', N'InterdictionGerer', N'CASIER_JUDICIAIRE_FNIG', N'IdIdentite'),
-            (N'InterdictionEntrepriseNommee', N'InterdictionEntreprise', N'InterdictionEntreprise', N'CASIER_JUDICIAIRE_FNIG_ENTREPRISE', N'IdIdentite')) AS l (v, j, t, n, c);
+            (N'InterdictionEntrepriseNommee', N'InterdictionEntreprise', N'InterdictionEntreprise', N'CASIER_JUDICIAIRE_FNIG_ENTREPRISE', N'IdIdentite'),
+            (N'PartieSureteNommee', N'PartieSurete', N'PartieSurete', N'PARTIE_SURETE', N'IdIdentite'), (N'PartsNantiesNommees', N'PartsNanties', N'PartsNanties', N'PARTS_NANTIES', N'IdIdentite'),
+            (N'ContratAppuiNomme', N'ContratAppui', N'ContratAppui', N'CONTRAT_APPUI', N'IdIdentiteResponsable')) AS l (v, j, t, n, c);
         OPEN roles;
         FETCH NEXT FROM roles INTO @v, @j, @t, @n, @c;
         WHILE @@FETCH_STATUS = 0
         BEGIN
-            SET @s = N'SELECT TOP (0) v.* INTO jeu.' + @j + N' FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.' + @v + N' AS v ON 1 = 0;';
+            SET @s = N'SELECT TOP (0) v.*, CAST(NULL AS int) AS IdEntreprise INTO jeu.' + @j + N' FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.' + @v + N' AS v ON 1 = 0;';
             EXEC (@s);
             -- Les colonnes de l'identite (le SIREN de la vue est celui qu'elle declare), et celles du role.
             SELECT @i = STRING_AGG(CAST(c.name AS nvarchar(max)), N', '), @x = STRING_AGG(CAST(N'l.' + CASE c.name WHEN N'SirenDeclare' THEN N'Siren' ELSE c.name END AS nvarchar(max)), N', ')
@@ -113,13 +117,14 @@ internal static class LiensDuJeu
             SET @s = N'CREATE TRIGGER jeu.Poser' + @j + N' ON jeu.' + @j + N' AFTER INSERT AS
                 SET NOCOUNT ON;
                 IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
-                DECLARE @p TABLE (Id int, Numero int);
-                INSERT INTO @p SELECT Id, NEXT VALUE FOR jeu.Numero FROM inserted;
+                IF EXISTS (SELECT 1 FROM inserted AS l WHERE l.IdEntreprise IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Identite AS e WHERE e.Id = l.IdEntreprise)) THROW 51000, N''jeu.' + @j + N' : son entreprise se pose avant elle'', 1;
+                DECLARE @p TABLE (Id int, Numero int, Personne int);
+                INSERT INTO @p SELECT l.Id, NEXT VALUE FOR jeu.Numero, e.IdPersonne FROM inserted AS l LEFT JOIN rcs.Identite AS e ON e.Id = l.IdEntreprise;
                 SET IDENTITY_INSERT rcs.Personne ON;
-                INSERT INTO rcs.Personne (Id, Nature, EstEntreprise) SELECT Numero, N''Physique'', 0 FROM @p;
+                INSERT INTO rcs.Personne (Id, Nature, EstEntreprise) SELECT Numero, N''Physique'', 0 FROM @p WHERE Personne IS NULL;
                 SET IDENTITY_INSERT rcs.Personne OFF;
                 SET IDENTITY_INSERT rcs.Identite ON;
-                INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, TableV2, IdV2, ' + @i + N') SELECT p.Numero, p.Numero, 1, N''' + @n + N''', l.Id, ' + @x + N' FROM inserted AS l JOIN @p AS p ON p.Id = l.Id;
+                INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, TableV2, IdV2, ' + @i + N') SELECT p.Numero, ISNULL(p.Personne, p.Numero), CASE WHEN p.Personne IS NULL THEN 1 ELSE 0 END, N''' + @n + N''', l.Id, ' + @x + N' FROM inserted AS l JOIN @p AS p ON p.Id = l.Id;
                 SET IDENTITY_INSERT rcs.Identite OFF;
                 SET IDENTITY_INSERT rcs.' + @t + N' ON;
                 INSERT INTO rcs.' + @t + N' (' + @c + N', ' + @d + N') SELECT p.Numero, ' + @y + N' FROM inserted AS l JOIN @p AS p ON p.Id = l.Id;

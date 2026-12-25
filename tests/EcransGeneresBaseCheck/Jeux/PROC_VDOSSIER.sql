@@ -5,8 +5,6 @@
 -- d'expiration de personne morale : aucune surveillance (LecteurRadiationsOffice) ne les retient.
 -- Tables : rec.* des migrations ; DEPOT_RCS, EXERCICE, ACTE_DEPOSE, NON_INSCRIT, INSCRIT_PM, DEMANDE du banc et des jeux
 -- precedents, leurs colonnes lues ajoutees si besoin ; DEBITEUR_END creee ici (SSDT, RigDatabase\dbo\Tables\DEBITEUR_END.sql).
-IF OBJECT_ID(N'v2.DEBITEUR_END') IS NULL
-    CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL);
 
 -- Les dossiers. 1601001-1601003 mis a jour le jour du banc, 1601004 la veille a 23 h, 1601005 le lendemain a 0 h : aucun a l'ouverture.
 SET IDENTITY_INSERT rcs.Adresse ON;
@@ -45,11 +43,10 @@ INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction, Numer
     (1601011, 1601001, 1601021, 'BANCVD', '2', 'A1601011', '20250310'),
     (1601012, 1601001, 1601022, 'BANCVD', '2', 'A1601012', '20250412');
 SET IDENTITY_INSERT rcs.Action OFF;
-SET IDENTITY_INSERT rec.Inscription ON;
-INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion) VALUES
-    (1601041, '2025N01041', 'NAN', 0, '20250501', 0, 'C', '20250501');
-SET IDENTITY_INSERT rec.Inscription OFF;
-INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_RPRTR, DBEND_ID_INSCR) VALUES (1601051, 1601009, 1601041);
+SET IDENTITY_INSERT rcs.Surete ON;
+INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, EstRenouvelable, DateDiffusion) VALUES (1601041, '2025N01041', 'NAN', 0, '20250501', 0, '20250501');
+SET IDENTITY_INSERT rcs.Surete OFF;
+INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, Qualite, Ordre) VALUES (1601051, 1601009, 1601041, 'Debiteur', 1);
 INSERT INTO jeu.InscritMoral (IdDossier) VALUES (1601001);
 -- Une demande sur le dossier 1601001 (recherche par numero de demande : groupe « Demande »).
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_ID_ACTRC, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS) VALUES

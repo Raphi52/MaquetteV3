@@ -7,7 +7,7 @@ valeur: Radiation › Code de l'acte = BR
 valeur: Radiation › Date de l'acte = 2026-02-01
 resultat: fait
 contient: Inscription 2022C910001 radiée le 10/02/2026
-controle: SELECT CONCAT(CONVERT(varchar(10), r.RDTTL_DATE_RADIATION, 23), '|', r.RDTTL_TEXTE_RADIATION, '|', r.RDTTL_NUM_REGISTRE, '|', a.ACEND_CODE_ACTE_END, '|', f.FMEDT_NUM_REGISTRE) FROM v2.RADIATION_TOTALE AS r JOIN v2.ACTE_ENDETTEMENT AS a ON a.ACEND_ID_RDTTL = r.RDTTL_ID_RDTTL AND a.ACEND_ID_INSCR = r.RDTTL_ID_INSCR JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_RDTTL = r.RDTTL_ID_RDTTL WHERE r.RDTTL_ID_INSCR = 1102001 => 2026-02-10|Radiation entière et définitive suivant bordereau de radiation en date du 01/02/2026|22e0910001|BR|22e0910001
+controle: SELECT CONCAT(CONVERT(varchar(10), r.DateEffet, 23), '|', r.Texte, '|', r.NumeroRegistre, '|', a.TypeActe, '|', f.NumeroRegistre) FROM (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Radiation') AS r JOIN rcs.ActeSurete AS a ON a.IdFormalite = r.Id AND a.IdSurete = r.IdSurete JOIN (SELECT * FROM rcs.FormaliteSurete WHERE DateFormalite IS NOT NULL) AS f ON f.Id = r.Id WHERE r.IdSurete = 1102001 => 2026-02-10|Radiation entière et définitive suivant bordereau de radiation en date du 01/02/2026|22e0910001|BR|22e0910001
 controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_NOM, '|', DMND_NUM_INDICATIF, '|', DMND_LES_NUMEROS) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RAD_INS' AND DMND_ID_INSCR = 1102001 => V|Radiation de l'inscription 2022C910001 prise à l'encontre de DEBITEUR 1|2022C910001|22e0910001
 controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'RAD_INS' AND d.DMND_ID_INSCR = 1102001 => LETTRE_ENVOI_ENDETTE,FACT_3_IMP,LOT2_CRADINS_1_IMP,BORDACTE_1_IMP
 controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'RAD_INS' AND d.DMND_ID_INSCR = 1102001 => 1
@@ -29,4 +29,4 @@ valeur: Radiation › Texte de la radiation = Texte de l'agent
 valeur: Facturation › Ne pas facturer = oui
 resultat: fait
 contient: non facturée
-controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', r.RDTTL_TEXTE_RADIATION, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS d JOIN v2.RADIATION_TOTALE AS r ON r.RDTTL_ID_INSCR = d.DMND_ID_INSCR WHERE d.DMND_ID_DMND = 1102602 => V|Texte de l'agent|0
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', r.Texte, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS d JOIN (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Radiation') AS r ON r.IdSurete = d.DMND_ID_INSCR WHERE d.DMND_ID_DMND = 1102602 => V|Texte de l'agent|0

@@ -11,8 +11,8 @@ valeur: Radiation › Date de la radiation = 2026-01-15
 valeur: Radiation › Texte de la radiation = Radiée à la correction
 resultat: fait
 contient: Inscription 2022C910003 corrigée
-controle: SELECT CONCAT(CONVERT(varchar(10), i.DatePeremption, 23), '|', c.MontantTotal, '|', (SELECT STRING_AGG(CONCAT(k.CREND_NUM_ORDRE, k.CREND_NOM, ISNULL(d.DMCEL_TEXTE, '')), ',') WITHIN GROUP (ORDER BY k.CREND_NUM_ORDRE) FROM v2.CREANCIER AS k LEFT JOIN v2.DOMICILE_ELU AS d ON d.DMCEL_ID_DMCEL = k.CREND_ID_DMCEL WHERE k.CREND_ID_INSCR = i.Id)) FROM rec.Inscription AS i JOIN rec.Creance AS c ON c.Id = i.IdCreance WHERE i.Id = 1102003 => 2028-03-03|3333.50|1CREANCIER 3 BIS,2SECOND CREANCIERChez Maître Banc
-controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Note WHERE IdInscription = 1102003), '|', m.MNMRG_TYPE_MMA, '|', CONVERT(varchar(10), m.MNMRG_DATE, 23), '|', IIF(f.FMEDT_NUM_REGISTRE = m.MNMRG_NUM_REGISTRE, 'formalité', '-')) FROM v2.MENTION_MARGINALE AS m JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_MNMRG = m.MNMRG_ID_MNMRG WHERE m.MNMRG_ID_INSCR = 1102003 => 0|ADR|2026-02-10|formalité
+controle: SELECT CONCAT(CONVERT(varchar(10), i.DatePeremption, 23), '|', FORMAT(c.MontantTotal, '0.00', 'en-US'), '|', (SELECT STRING_AGG(CONCAT(k.Ordre, k.Denomination, ISNULL(d.DomicileElu, '')), ',') WITHIN GROUP (ORDER BY k.Ordre) FROM (SELECT * FROM rcs.PartieSureteNommee WHERE Qualite = 'Creancier') AS k LEFT JOIN rcs.PartieSurete AS d ON d.Id = k.Id WHERE k.IdSurete = i.Id)) FROM rcs.Surete AS i JOIN (SELECT * FROM rcs.Surete WHERE EstLiquide IS NOT NULL) AS c ON c.Id = i.Id WHERE i.Id = 1102003 => 2028-03-03|3333.50|1CREANCIER 3 BIS,2SECOND CREANCIERChez Maître Banc
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Note WHERE IdSurete = 1102003), '|', m.TypeMention, '|', CONVERT(varchar(10), m.DateEffet, 23), '|', IIF(f.NumeroRegistre = m.NumeroRegistre, 'formalité', '-')) FROM (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Mention') AS m JOIN (SELECT * FROM rcs.FormaliteSurete WHERE DateFormalite IS NOT NULL) AS f ON f.Id = m.Id WHERE m.IdSurete = 1102003 => 0|ADR|2026-02-10|formalité
 controle: SELECT TOP (1) CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM, '|', d.DMND_LES_NUMEROS, '|', (SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.DMND_ID_DMND), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'XINS' AND d.DMND_ID_INSCR = 1102003 ORDER BY d.DMND_ID_DMND DESC => V|DEBITEUR 3 (511020203) (INS_CB)|22e0910003|LOT2_RECEPISSE_INS|0
 ---
 # 2. La radiation retirée : sa formalité part avec elle.
@@ -21,4 +21,4 @@ ids: I1102003
 valeur: Radiation › Supprimer la radiation = oui
 resultat: fait
 contient: radiation retirée
-controle: SELECT COUNT(*) FROM v2.RADIATION_TOTALE WHERE RDTTL_ID_INSCR = 1102003 => 0
+controle: SELECT COUNT(*) FROM (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Radiation') AS x WHERE IdSurete = 1102003 => 0
