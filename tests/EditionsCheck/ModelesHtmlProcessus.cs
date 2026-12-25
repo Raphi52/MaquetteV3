@@ -148,7 +148,7 @@ internal static partial class Programme
         // RIG v2 l'a fait avec la version Word du modele (MQTT_USE_DOCX) : la V3 aussi, et sa mise en page se compare (DocumentsWordLot2.cs).
         var date = await DateDocumentV2Async(v2, e2!.NumeroDocument!);
         // Hors tirage, un modele que l'application garde en .html (absent de ModelesWord.Repris, editions.md nomme son ecart) se compare mot a mot dans cette version, celle qu'elle imprime.
-        var docx = m.Souple && (ArgumentTirage is not null || ModelesWord.Repris.Contains(l.Modele)) && await EstVersionWordAsync(v2, e2.NumeroDocument!) ? await ModelesWord.DocumentAsync(v3, e, fluxV3, date, CancellationToken.None) : null;
+        var docx = m.Souple && (ArgumentTirage is not null || ModelesWord.Repris.Contains(l.Modele)) && await EstVersionWordAsync(v2, e2.NumeroDocument!) ? await ModelesWord.DocumentAsync(v3, e, fluxV3, date, CancellationToken.None, await MaquetteDuJourAsync(v2, l.Modele, e2.NumeroDocument!)) : null;
         var (octetsV3, extension) = docx is not null ? (docx, ".docx") : (MoteurModelesHtml.Fabriquer(m, fluxV3, await MoteurModelesHtml.ContexteAsync(v3, e, date, CancellationToken.None)).Octets, ".doc");
         var texteV2 = word.Lire(docV2, ".doc");
         var imagesV2 = word.Images;
