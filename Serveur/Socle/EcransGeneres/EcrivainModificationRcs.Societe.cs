@@ -465,6 +465,17 @@ internal sealed partial class EcrivainModificationRcs
         }
     }
 
+    /// <summary>L'objet social a change : les etablissements ouverts dont l'activite n'est plus celle de la societe perdent « activité identique » (ULT_9V_AC_IDEM.cls:32-35, fiche 10231).</summary>
+    private static async Task RelireActiviteIdentiqueAsync(GesteEnCours geste, int dossier, CancellationToken ct)
+    {
+        if (!(await EditionsV2.ColonnesAsync(geste, "rcs.Etablissement", ct)).Contains("EstActiviteIdentique")) return;
+        await geste.EcrireAsync($"""
+            UPDATE e SET EstActiviteIdentique = 0 FROM rcs.Etablissement AS e JOIN rcs.Activite AS sienne ON sienne.IdEtablissement = e.Id
+            JOIN rcs.Activite AS objet ON objet.IdDossier = e.IdDossier AND objet.Niveau = N'{EtablissementsRcs.Inscrit}'
+            WHERE e.IdDossier = @d AND e.EstSupprime = 0 AND e.EstActiviteIdentique = 1 AND sienne.ActiviteDeclaree <> objet.ActiviteDeclaree
+            """, ct, new SqlParameter("@d", dossier));
+    }
+
     /// <summary>Le rang suivant des etablissements ouverts du dossier (le principal 1, les secondaires 2, 3...).</summary>
     private static async Task<int> RangOuvertAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {

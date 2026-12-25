@@ -75,6 +75,12 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
                 : Results.NotFound(new { motif = $"Rien ne porte l'identifiant {id} dans la base du greffe {greffe}." }));
         }).RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
+        // Ce qui est inscrit au dossier d'une saisie, a choisir au lieu de le retaper (InscritsDuDossier.cs) : lecture seule.
+        routes.MapGet(RoutesEcransGeneres.Choix, async (string greffe, string procedure, string? demande, string? dossier, CatalogueGreffes c, LecteursEcrans lecteurs, CancellationToken ct) =>
+            lecteurs.ParProcedure.GetValueOrDefault(procedure) is IChoixEcran choix
+                ? await SurLaBase(c, greffe, ct, async cn => Results.Ok(await choix.LireChoixAsync(cn, demande?.Trim() ?? "", dossier?.Trim() ?? "", ct)))
+                : Results.NotFound(new { motif = $"La procédure {procedure} n'a pas de liste à choisir au dossier." })).RequireAuthorization(PolitiquesSocle.AgentAdmis);
+
         // Les editions d'une demande et le document produit d'une edition (lot 5 du plan-0b5d53ce, decision du chef : le tableau des editions
         // de RIG v2 et son document, ouvert comme Document.AffichageByIdDemandeEdition) : lecture seule.
         routes.MapGet(RoutesEcransGeneres.EditionsDemande, async (string greffe, int id, CatalogueGreffes c, CancellationToken ct) =>

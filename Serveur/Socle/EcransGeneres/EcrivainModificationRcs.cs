@@ -1129,7 +1129,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 numerosCasier.Add(numero);
                 await CasiersRcs.CreerAsync(geste, await CasiersRcs.DuDirigeantAsync(geste, idDirigeant, ct), new Dictionary<string, object?>
                 {
-                    ["IdAction"] = idAction, ["Ordre"] = (short)1, ["Sexe"] = d.Civilite.StartsWith("MR", StringComparison.Ordinal) || d.Civilite == "M." ? "M" : "F",
+                    ["IdAction"] = idAction, ["Ordre"] = (short)numerosCasier.Count, ["Sexe"] = d.Civilite.StartsWith("MR", StringComparison.Ordinal) || d.Civilite == "M." ? "M" : "F",
                     ["Patronyme"] = d.Nom, ["Prenoms"] = d.Prenoms, ["NomUsage"] = d.NomUsage ?? d.Nom,
                     ["DateNaissance"] = d.Naissance, ["LieuNaissance"] = d.Lieu,
                     ["DepartementNaissance"] = d.Departement, ["PaysNaissance"] = d.Pays, ["NomPere"] = d.Nom, ["Etat"] = "1",
@@ -1157,6 +1157,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         }
 
         // Les fonctions ajoutées (« C ») : la ligne de la personne recopiée, son DIRIGEANT_PP ou _PM aussi ; ni date d'entrée ni casier judiciaire (6982077, 7011120, 6986501).
+        var ajoutees = new List<(int Source, int Ligne)>();
         foreach (var c in cumuls)
         {
             var source = c.Dirigeant ?? (await DirigeantsAsync(geste, dossier.Id, c.Actuelle, c.Nom, ct)).FirstOrDefault(x => c.Prenoms.Length == 0 || string.Equals(x.Prenoms, c.Prenoms, StringComparison.OrdinalIgnoreCase));
@@ -1167,12 +1168,13 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             if (c.Piece is not null || await PorteUnePieceAsync(geste, identite, ct))
                 identite = await PersonnesRcs.ChangerAsync(geste, identite, new Dictionary<string, object?>
                 { ["TypePieceIdentite"] = c.Piece?.Type, ["DatePieceIdentite"] = c.Piece?.Date, ["NumeroPieceIdentite"] = c.Piece?.Numero }, ct, courante: c.Piece is null ? false : null);
-            await CopierAsync(geste, "rcs.Dirigeant", "Id", source.Id, new Dictionary<string, object?>
+            var ligneAjoutee = await CopierAsync(geste, "rcs.Dirigeant", "Id", source.Id, new Dictionary<string, object?>
             {
                 ["IdIdentite"] = identite, ["Fonction"] = c.Fonction, ["AncienneFonction"] = null, ["Ordre"] = suivant, ["DateEntree"] = null, ["EstSupprime"] = false, ["DateFin"] = null,
                 ["ModificationCfe"] = c.Interne ? "X" : "C", ["DateEffetModification"] = c.Effet, ["IdAction"] = idAction, ["NumeroInfogreffe"] = infogreffeC, ["CodeGreffe"] = await GreffeRecopieAsync(geste, source, ct),
                 ["EstDirection"] = false, ["EstOrganeCollegial"] = false, ["EstAssocie"] = false,
             }, ct);
+            ajoutees.Add((source.Id, ligneAjoutee));
             if (c.Fonction == FonctionLiquidateur) domicileLiquidateur ??= source.IdAdresse;
             if (c.Interne) continue;
             Phrase(c.Fonction, 0, await LigneDirigeantAsync(geste, source, part: false, c.Fonction, ct));
@@ -1261,6 +1263,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             var nouvelle = await AdresseAsync(geste, nd.Numero, nd.TypeVoie, nd.Voie, nd.Complement, nd.CodePostal, nd.Commune, ct, nd.Pays, nd.Avant);
             adresseDomicile ??= nouvelle;
             // Une personne à deux fonctions déménage une fois (6983450, 6943968).
+            // La fonction qu'il prend de plus dans la même modification est écrite à sa nouvelle adresse (6854446 : associé qui déménage et devient gérant).
+            foreach (var (_, ligneAjoutee) in ajoutees.Where(x => x.Source == quiDemenage.Id))
+                await geste.EcrireAsync("UPDATE rcs.Dirigeant SET IdAdresse = @adresse WHERE Id = @id", ct, new SqlParameter("@adresse", nouvelle), new SqlParameter("@id", ligneAjoutee));
             // Celui qui change aussi de fonction : sa nouvelle ligne prend l'adresse, et la mention ne dit que la nouvelle (6955424, 6900970 : ULT_CMPMNTOBS.cls:2113).
             int? copie = copies.TryGetValue(quiDemenage.Id, out var saCopie) ? saCopie : null;
             var ligneAdresse = await LigneAdresseAsync(geste, (renommes.GetValueOrDefault(quiDemenage.Id) ?? quiDemenage) with { IdAdresse = copie is null ? quiDemenage.IdAdresse : null }, nouvelle, ct);
@@ -1318,6 +1323,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
         await EcrireSocieteAsync(geste, dossier, idAction, societe, [.. textes.Select(t => t.Code)], effet!.Value, effetPersonnes ?? effet.Value, jour, demande.Inpi, ct);
         await EcrireEtablissementsAsync(geste, dossier, idAction, societe, effet.Value, demande.Inpi, ct);
+        if (societe.Objet.Length > 0) await RelireActiviteIdentiqueAsync(geste, dossier.Id, ct);
         nouveauSiege ??= societe.NouveauSiege;
         societe.Jeton("CAC", "[TEXTE_DIRIGEANT]", TexteDirigeants("CAC"));
 

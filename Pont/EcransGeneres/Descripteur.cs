@@ -109,6 +109,16 @@ public sealed record ChampEcran(string Libelle, TypeChamp Type = TypeChamp.Texte
     /// <summary>Les titres des colonnes d'une <see cref="TypeChamp.ListeEditable"/>, dans l'ordre ; vide sinon.</summary>
     public string[] Colonnes { get; init; } = [];
 
+    /// <summary>Ce qu'une ligne DEJA INSCRITE au dossier peut remplir dans cette <see cref="TypeChamp.ListeEditable"/> (lot 16 du plan-30d57fd7) : l'ecran montre les inscrits de chaque
+    /// source, l'agent dit ce qui arrive a chacun (web/src/ecrans/formes/InscritsDuDossier.tsx). Vide : une liste que l'agent remplit seul.</summary>
+    public GesteInscrit[] Inscrits { get; init; } = [];
+
+    /// <summary>La liste de codes de chaque colonne d'une <see cref="TypeChamp.ListeEditable"/>, par titre de colonne (ChoixEcran.Listes) : l'agent choisit un libelle, le code reste accepte.</summary>
+    public IReadOnlyDictionary<string, string> ListesColonnes { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>La liste de codes d'un champ de texte (ChoixEcran.Listes) ; null : un texte libre.</summary>
+    public string? ListeDeCodes { get; init; }
+
     /// <summary>Un champ que la fiche RIG v2 ne MONTRE que quand une case de SA section est cochee : le libelle de cette case ;
     /// null sinon. La case decochee, le champ disparait et se vide, comme dans la V2. PROC_GTABREF, un etat de PC : « Résolution du
     /// plan » sous « Ouverture », « Code clôture » sous « Résolution du plan » (OPE_AFFICHE_SQLBASE_PC_ETAT.cs:135-156).</summary>
@@ -173,6 +183,22 @@ public sealed record ChampEcran(string Libelle, TypeChamp Type = TypeChamp.Texte
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
         return sb.ToString();
     }
+}
+
+/// <summary>Ce qui peut arriver a une ligne inscrite au dossier : « Part », « Déménage »... Le choisir ajoute une ligne a la <see cref="TypeChamp.ListeEditable"/> qui le porte.</summary>
+/// <param name="Source">Les lignes qui peuvent le prendre : une cle de ChoixEcran.Inscrits.</param>
+/// <param name="Libelle">Ce que l'agent choisit.</param>
+/// <param name="Remplit">Par colonne, ce que la ligne y pose : une donnee de l'inscrit (« @nom »), ou une valeur telle quelle (« FETS »).</param>
+public sealed record GesteInscrit(string Source, string Libelle, IReadOnlyDictionary<string, string> Remplit)
+{
+    /// <summary>La case de l'etape que ce geste coche (« Adresse d'un dirigeant (DOMID) »), ou une donnee de l'inscrit qui la nomme (« @case ») ; null : aucune.</summary>
+    public string? Coche { get; init; }
+
+    /// <summary>La colonne ou plusieurs gestes de la meme ligne inscrite s'ajoutent (« ENSE+NOCOM ») ; null : une ligne par geste.</summary>
+    public string? Cumule { get; init; }
+
+    /// <summary>La donnee de l'inscrit (« principal »...) et la valeur qu'elle doit avoir pour que ce geste lui soit offert ; null : toujours.</summary>
+    public string[]? Si { get; init; }
 }
 
 /// <summary>Les champs qu'un libelle ne dit pas : declares d'apres la fiche (une case qu'elle dit cochee, une liste

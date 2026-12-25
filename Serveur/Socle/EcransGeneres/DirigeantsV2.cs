@@ -277,8 +277,8 @@ internal static class DirigeantsV2
     internal static async Task<int> AdresseAsync(GesteEnCours geste, string numero, string typeVoie, string voie, string complement, string codePostal,
                                                  string commune, CancellationToken ct, string pays = "FRA", string avant = "")
     {
-        // « 16 bis » : RIG v2 garde le numéro et son complément à part (ADRBS_NUM_VOIE, ADRBS_COMPLEMENT_NO).
-        var (chiffres, bis) = System.Text.RegularExpressions.Regex.Match(numero.Trim(), @"^(\d+)\s*([^\d\s].{0,6})$") is { Success: true } m ? (m.Groups[1].Value, m.Groups[2].Value.Trim()) : (numero.Trim(), "");
+        // « 16 bis » : RIG v2 garde le numéro et son complément à part (ADRBS_NUM_VOIE, ADRBS_COMPLEMENT_NO), toujours des lettres ; « 5-7 » et « 5/7 » restent un numéro (6987197).
+        var (chiffres, bis) = System.Text.RegularExpressions.Regex.Match(numero.Trim(), @"^(\d+)\s*(\p{L}{1,7})$") is { Success: true } m ? (m.Groups[1].Value, m.Groups[2].Value.Trim()) : (numero.Trim(), "");
         // « GRENOBLE CEDEX 1 » : la localité, et le cedex dans sa colonne (« . » : un cedex sans numéro).
         var cedex = "";
         if (System.Text.RegularExpressions.Regex.Match(commune.Trim(), @"^(.+?)\s+CEDEX(?:\s+(\S{1,5}))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } c) (commune, cedex) = (c.Groups[1].Value, c.Groups[2].Success ? c.Groups[2].Value : ".");

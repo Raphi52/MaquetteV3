@@ -25,6 +25,14 @@ public static class RoutesEcransGeneres
     /// procedure ne lit pas de fiche, ou rien ne porte cet identifiant.</summary>
     public const string Fiche = "/ecrans-generes/{greffe}/{procedure}/fiches/{id}";
 
+    /// <summary>GET : ce qui est inscrit au dossier d'une saisie et ses listes de codes (<see cref="ChoixEcran"/>). Parametres d'adresse facultatifs : « demande » (son numero) et « dossier »
+    /// (le numero de gestion). 404 : la procedure n'en a pas.</summary>
+    public const string Choix = "/ecrans-generes/{greffe}/{procedure}/choix";
+
+    /// <summary>L'adresse des choix de la procedure, pour la demande et le dossier saisis.</summary>
+    public static string ChoixPour(string greffe, string procedure, string? demande, string? dossier)
+        => $"{Remplir(Choix, greffe, procedure)}?demande={Uri.EscapeDataString(demande ?? "")}&dossier={Uri.EscapeDataString(dossier ?? "")}";
+
     /// <summary>POST <see cref="GesteEcran"/> : un geste, ecrit dans la base du greffe en une transaction
     /// (<see cref="ResultatGeste"/>). 200 fait ou sans ecrivain (Demonstration), 422 refuse par un controle de RIG v2
     /// (rien n'est ecrit).</summary>
