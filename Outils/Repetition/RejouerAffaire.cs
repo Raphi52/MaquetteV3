@@ -55,8 +55,9 @@ internal static partial class RejouerFormalite
             Saisir("Décision judiciaire", "Date prévue", Decalee(decision["DCJDC_DATE_PREVUE"], jour));
             Saisir("Décision judiciaire", "Juge", T(decision, "JUG_ABREGE"));
             Saisir("Décision judiciaire", "Ressort", T(decision, "DCJDC_RESSORT"));
-            // Le sens general, quand le type ne le donne pas : l'agent l'a choisi.
-            if ((await LireAsync(v2, "SELECT 1 AS n FROM dbo.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t AND R_TYPEDECISI_ACCEPTE IS NULL", ("@t", decision["DCJDC_TYPE_DECISION"]))).Count > 0) Saisir("Décision judiciaire", "Sens général", T(decision, "DCJDC_SENS_GENERAL"));
+            // Le sens general : hors injonction de payer et refere, RIG v2 ne le deduit pas du type, l'agent l'a choisi.
+            if (T(i, "INSTN_TYPE_INSTANCE") is not ("IP" or "RP") || (await LireAsync(v2, "SELECT 1 AS n FROM dbo.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t AND R_TYPEDECISI_ACCEPTE IS NULL", ("@t", decision["DCJDC_TYPE_DECISION"]))).Count > 0)
+                Saisir("Décision judiciaire", "Sens général", T(decision, "DCJDC_SENS_GENERAL"));
             var sienne = await LireAsync(v2, "SELECT DMNED_CODE_MAQUETTE AS m FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE'", ("@d", d["DMND_ID_DMND"]));
             Saisir("Décision judiciaire", "Édition de la décision", sienne.Count == 0 ? "Aucune" : T(sienne[0], "m").Contains("CODE_BARRE", StringComparison.Ordinal) ? "Code barre" : "Ordonnance");
             gestes.Add($"decision {T(decision, "DCJDC_TYPE_DECISION")}");

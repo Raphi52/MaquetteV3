@@ -216,7 +216,7 @@ internal static class EditionsEvenement
 
     /// <summary>
     /// CE QUE L'AGENT COCHE AU TABLEAU DES EDITIONS (lot 38 du plan-9ec7f16d) : chaque edition ne garde que ses destinataires choisis ; un destinataire choisi que le reglage ne cochait nulle part l'est sur
-    /// l'edition ordinaire (ni coffre, ni courriel, ni recommande) quand l'evenement n'en a qu'une : la demande de provision (PROVPC, reglee au debiteur) part ainsi a son avocat ou au liquidateur, 170 fois
+    /// le seul courrier que l'evenement adresse a quelqu'un : la demande de provision (PROVPC, reglee au debiteur) part ainsi a son avocat ou au liquidateur, 170 fois
     /// dans RIG_DEV depuis 2025. A plusieurs editions, laquelle ne se devine pas : le destinataire est nomme dans le message. Null : le reglage tel quel.
     /// </summary>
     private static (IReadOnlyList<EditionsEvenementV2.Edition> Editions, List<string> SansEdition) Choisir(IReadOnlyList<EditionsEvenementV2.Edition> calculees, IReadOnlyList<EditionsEvenementV2.Destinataire>? choisis)
@@ -227,6 +227,7 @@ internal static class EditionsEvenement
         static bool Meme(EditionsEvenementV2.Destinataire a, EditionsEvenementV2.Destinataire b) => a.EstDocumentInterne ? b.EstDocumentInterne : a.Code == b.Code && a.Valeur == b.Valeur;
         bool Coche(EditionsEvenementV2.Destinataire c) => editions.Any(e => e.Cible is { } cible ? Meme(cible, c) : e.Destinataires.Any(d => d.ParDefaut == "1" && Meme(d, c)));
         var ajoutes = choisis.Where(c => !Coche(c)).ToList();
+        var adressees = editions.Select(e => e.Cible is { EstDocumentInterne: false } || e.Destinataires.Any(d => d.ParDefaut == "1" && !d.EstDocumentInterne)).ToList();
         foreach (var e in editions)
         {
             var ecarte = EditionsEvenementV2.ImprimePoste(e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "")) ? EditionsEvenementV2.Destinataire.SansImprime : EditionsEvenementV2.Destinataire.ImprimeSeul;
@@ -236,14 +237,19 @@ internal static class EditionsEvenement
             if (e.Cible is { } cible && !Garde(cible)) e.Cible = new() { ParDefaut = "0", Code = Ecarte };
         }
         if (ajoutes.Count == 0) return (editions, []);
-        var ordinaires = editions.Where(e => e.Cible is null && !e.Coffre && !e.Courriels && e.Parametres.GetValueOrDefault("MODE_ENVOI", "") is "" or "LS").ToList();
-        // Un seul courrier, et il part en recommande : le destinataire s'y ajoute (6612791, la notification d'ouverture a l'avocat).
-        if (ordinaires.Count == 0 && editions.Where(e => !EditionsEvenementV2.ImprimePoste(e.Parametres.GetValueOrDefault("CODE_MAQUETTE", ""))).ToList() is { Count: > 0 } courriers
-            && courriers.DistinctBy(e => e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "")).Count() == 1 && courriers.Find(e => e.Cible is null) is { } seul) ordinaires = [seul];
-        if (ordinaires.Count != 1) return (editions, [.. ajoutes.Select(a => $"le destinataire « {(a.EstDocumentInterne ? "DI" : a.Code)} », qu'aucune édition de l'événement ne propose")]);
+        // Ou l'ajouter : le seul courrier que le reglage adresse a quelqu'un (la convocation, pas le placet au document interne), a defaut la seule edition ordinaire.
+        static string Maquette(EditionsEvenementV2.Edition e) => e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "");
+        static bool Annexe(EditionsEvenementV2.Edition e) => EditionsEvenementV2.ImprimePoste(Maquette(e)) || Maquette(e).EndsWith("CODE_BARRE", StringComparison.OrdinalIgnoreCase);
+        var ordinaires = editions.Where((e, k) => adressees[k] && !Annexe(e)).ToList();
+        if (ordinaires.DistinctBy(Maquette).Count() != 1) ordinaires = ordinaires.Where(e => e.Cible is null && !e.Coffre && !e.Courriels && e.Parametres.GetValueOrDefault("MODE_ENVOI", "") is "" or "LS").ToList();
+        if (ordinaires.Count == 0) ordinaires = editions.Where((e, k) => !adressees[k] && !Annexe(e) && e.Cible is null && !e.Coffre && !e.Courriels).ToList();
+        if (ordinaires.DistinctBy(Maquette).Count() != 1 && ajoutes.Count > 0) return (editions, [.. ajoutes.Select(a => $"le destinataire « {(a.EstDocumentInterne ? "DI" : a.Code)} », qu'aucune édition de l'événement ne propose")]);
+        var courrier = ordinaires.Find(e => !e.Coffre && !e.Courriels) ?? ordinaires[0];
+        var imprime = courrier.Parametres.GetValueOrDefault("MODE_ENVOI", "") is "LRAR" or "LR" ? editions.Find(e => EditionsEvenementV2.ImprimePoste(Maquette(e))) : null;
         foreach (var a in ajoutes)
-            if (ordinaires[0].Destinataires.FirstOrDefault(d => Meme(d, a)) is { } present) (present.ParDefaut, present.CoffreOuvert) = ("1", a.NomCoffre.Length > 0);
-            else { var copie = a.Copie(); (copie.ParDefaut, copie.CoffreOuvert) = ("1", a.NomCoffre.Length > 0); ordinaires[0].Destinataires.Insert(0, copie); }
+            foreach (var e in new[] { a.Volet == EditionsEvenementV2.Destinataire.ImprimeSeul ? null : courrier, a.Volet == EditionsEvenementV2.Destinataire.SansImprime ? null : imprime }.OfType<EditionsEvenementV2.Edition>())
+                if (e.Destinataires.FirstOrDefault(d => Meme(d, a)) is { } present) (present.ParDefaut, present.CoffreOuvert) = ("1", a.NomCoffre.Length > 0 && e.Parametres.GetValueOrDefault("MODE_ENVOI", "") is not ("LRAR" or "LR"));
+                else { var copie = a.Copie(); (copie.ParDefaut, copie.CoffreOuvert) = ("1", a.NomCoffre.Length > 0 && e.Parametres.GetValueOrDefault("MODE_ENVOI", "") is not ("LRAR" or "LR")); e.Destinataires.Insert(0, copie); }
         return (editions, []);
     }
 
