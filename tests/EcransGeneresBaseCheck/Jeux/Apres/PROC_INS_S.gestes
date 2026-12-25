@@ -1,0 +1,49 @@
+# Les gestes de EcrivainSurveillancesRecues (PROC_INS_S) : un lot decide ligne par ligne, puis valide. Refus : ../PROC_INS_S.gestes ; donnees : ../PROC_INS_S.sql.
+# La comparaison a RIG v2 sur de vrais lots : RigV3.Repetition rejouer-ins-s.
+# 1. Un privilege GENERAL : l'entreprise est deja surveillee a son siege (1101503), cette adresse l'emporte sur celle que l'agent avait (1101502).
+geste: Agir Enregistrer la décision
+ids: S1104101
+valeur: Décision › Décision = Acceptée
+valeur: Débiteur › Entreprise retenue = D1101301
+valeur: Débiteur › Adresse retenue = 1101502
+resultat: fait
+message: Surveillance 8101 acceptée. Il reste 3 surveillances à traiter dans le lot 90000001.
+controle: SELECT CONCAT(ISDEB_ETAT_TRAITEMENT, '|', ISDEB_TYPE_MOUVEMENT, '|', ISDEB_ID_RPRTR, '|', ISDEB_ID_ADRBS_CIBLE, '|', ISDEB_ID_TRSCOD) FROM v2.EDI_IS_DEBITEUR WHERE ISDEB_ID_ISDEB = 1104101 => V|02|1101301|1101503|1104601
+---
+# 2. Un privilege SPECIFIQUE se surveille a l'adresse retenue : un couple entreprise et adresse de plus.
+geste: Agir Enregistrer la décision
+ids: S1104102
+valeur: Décision › Décision = Acceptée
+valeur: Débiteur › Entreprise retenue = D1101301
+valeur: Débiteur › Adresse retenue = 1101502
+resultat: fait
+contient: Il reste 2 surveillances à traiter dans le lot 90000001.
+controle: SELECT CONCAT(d.ISDEB_ID_ADRBS_CIBLE, '|', IIF(t.DEB_TRSCOD_ID_TRSCOD = 1104601, 'ancien', 'neuf'), '|', t.DEB_TRSCOD_ID_ENTRP, '|', t.DEB_TRSCOD_ID_ADRBS) FROM v2.EDI_IS_DEBITEUR AS d JOIN v2.DEBITEUR_TRANSCOD_NUMDEB AS t ON t.DEB_TRSCOD_ID_TRSCOD = d.ISDEB_ID_TRSCOD WHERE d.ISDEB_ID_ISDEB = 1104102 => 1101502|neuf|1101301|1101502
+---
+# 3. Une NOUVELLE entreprise : creee comme non-inscrit, mouvement 03.
+geste: Agir Enregistrer la décision
+ids: S1104103
+valeur: Décision › Décision = Acceptée
+valeur: Débiteur › Nouvelle entreprise = oui
+valeur: Débiteur › Civilité = PM
+valeur: Débiteur › Dénomination = NOUVELLE DU BANC
+resultat: fait
+contient: nouvelle entreprise créée. Il reste 1 surveillance à traiter dans le lot 90000001.
+controle: SELECT CONCAT(d.ISDEB_TYPE_MOUVEMENT, '|', i.Denomination, '|', d.ISDEB_ID_ADRBS_CIBLE) FROM v2.EDI_IS_DEBITEUR AS d JOIN rcs.Identite AS i ON i.Id = d.ISDEB_ID_RPRTR WHERE d.ISDEB_ID_ISDEB = 1104103 => 03|NOUVELLE DU BANC|1101502
+---
+# 4. La derniere, rejetee avec son motif : le lot est « traité ».
+geste: Agir Enregistrer la décision
+ids: S1104104
+valeur: Décision › Décision = Rejetée
+valeur: Décision › Motif de rejet = 10 · Surveillance impossible car société radiée
+resultat: fait
+message: Surveillance 8104 rejetée. Le lot 90000001 est traité : il peut être validé dans RIG.
+controle: SELECT CONCAT(l.ISLOT_ETAT_TRAITEMENT, '|', d.ISDEB_ETAT_TRAITEMENT, '|', d.ISDEB_TYPE_MOUVEMENT, '|', ISNULL(d.ISDEB_ID_RPRTR, 0)) FROM v2.EDI_IS_DEBITEUR AS d JOIN v2.EDI_IS_LOT AS l ON l.ISLOT_ID_ISLOT = d.ISDEB_ID_ISLOT WHERE d.ISDEB_ID_ISDEB = 1104104 => T|N|10|0
+---
+# 5. Valider les deux lots traites et un lot deja valide : les deux premiers passent, le troisieme est rouge. Une demande INS_S validee par lot.
+geste: Agir Valider le lot dans RIG
+ids: L1104001,L1104002,L1104003
+resultat: fait
+message: Lots n° 90000001, 90000002 validés dans RIG.
+erreur: ligne L1104003 = Le lot 90000003 est déjà validé.
+controle: SELECT STRING_AGG(CONCAT(l.ISLOT_ETAT_TRAITEMENT, '|', d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM), ',') WITHIN GROUP (ORDER BY l.ISLOT_ID_ISLOT) FROM v2.EDI_IS_LOT AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.ISLOT_ID_DMND WHERE l.ISLOT_ID_ISLOT IN (1104001, 1104002) => V|INS_S|V|Validation du lot n° 90000001,V|INS_S|V|Validation du lot n° 90000002

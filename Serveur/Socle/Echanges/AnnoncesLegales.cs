@@ -326,7 +326,7 @@ public static class AnnoncesLegales
     private static int Pages(byte[] pdf)
     {
         try { using var doc = UglyToad.PdfPig.PdfDocument.Open(pdf); return doc.NumberOfPages; }
-        catch (Exception e) when (e is not OutOfMemoryException) { return -1; }
+        catch (Exception e) when (e is UglyToad.PdfPig.Core.PdfDocumentFormatException or UglyToad.PdfPig.Exceptions.PdfDocumentEncryptedException or InvalidOperationException or ArgumentException or FormatException or IndexOutOfRangeException or KeyNotFoundException or NotSupportedException or IOException) { return -1; }
     }
 }
 
