@@ -15,7 +15,7 @@ using RigV3.Serveur.Socle.Echanges;
 internal static partial class BancDemat
 {
     private static readonly string[] TablesArchivage = ["DEMAT_DCA", "DEMAT_DAS", "DEMAT_LIASSE_CFE", "DEMAT_CREFO_PJ", "TYPE_PJ_CREFO", "PASSAGE_CFE", "DEMANDE", "FORMALITE_ENDETTEMENT", "EDI_IM_INSCRIPTION",
-        "DEMANDE_EDITION"];
+        "DEMANDE_EDITION", "DEMAT_NOTIF", "DEMAT_NOTIF_FICHIERS", "DEMAT_NOTIF_CT", "DEMAT_NOTIF_CT_FICHIERS", "PASSAGE_CFE_GED_ANNEXES"];
 
     private static readonly DateTime LeArchivage = new(2026, 12, 25, 9, 0, 0);
 
@@ -53,6 +53,7 @@ internal static partial class BancDemat
             await PiecesArchivesAsync(cn, bg, pieces, ArchivageDepotsRecus.Actes, exiger);
             await PiecesArchivesAsync(cn, bg, pieces, ArchivageDepotsRecus.Liasses, exiger);
             await BordereauxArchivesAsync(cn, bg, pieces, exiger);
+            await NotificationsArchiveesAsync(cn, bg, pieces, exiger);
         }
         finally { if (Directory.Exists(pieces)) Directory.Delete(pieces, true); }
     }
@@ -269,6 +270,73 @@ internal static partial class BancDemat
         var avant = await Combien(cn, "v2.GED_RIG");
         erreurs = await Archiver(bg, nature, pieces);
         exiger(erreurs.Count == 0 && await Combien(cn, "v2.GED_RIG") == avant, $"{titre}, rejoués : aucun doublon ({avant} documents)");
+    }
+
+    /// <summary>Les notifications des autres greffes (GED_NOTIF) et leurs réponses (GED_NOTIF_CT) : 50 et 50 au hasard parmi celles que RIG v2 a archivées en 2026.</summary>
+    private static async Task NotificationsArchiveesAsync(string cn, SqlConnection bg, string pieces, Action<bool, string> exiger)
+    {
+        void Poser(string dossier, int id, string nom, int pages, int marque)
+            => File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(Path.Combine(pieces, Greffe, dossier, id.ToString("D10", CultureInfo.InvariantCulture))).FullName, nom), Blanc(pages, marque));
+        // Un passage repris ensuite à la main par un agent (PSSGC_IS_DEMAT = 0) ne dit plus ce que l'archivage a posé.
+        var notifs = await Lignes(sourceRegent, $"""
+            SELECT TOP (50) n.DMTNTF_ID_DMTNTF id, n.DMTNTF_ID_DMND demande, c.PSSGC_ID_PSSCF passage, c.PSSGC_VIDI_NB_PAGE_LIASSE bordereau, ISNULL(c.PSSGC_VIDI_NB_PAGE_PJ, 0) pj, c.PSSGC_IS_DEMAT demat,
+                CASE WHEN c.PSSGC_VIDI_GUID_PJ IS NULL THEN 0 ELSE 1 END g FROM dbo.DEMAT_NOTIF n JOIN dbo.PASSAGE_CFE c ON c.PSSGC_ID_PSSCF = n.DMTNTF_ID_PSSCF
+            WHERE n.DMTNTF_ARCHIVAGE_ETAT = '2' AND n.DMTNTF_DATE_ARCHIVAGE >= '20260101' AND c.PSSGC_IS_DEMAT = 1 ORDER BY HASHBYTES('MD5', CONCAT('{Graine}', n.DMTNTF_ID_DMTNTF))
+            """);
+        var ids = string.Join(",", notifs.Select(n => n["id"]));
+        await RegistreAsync(cn, string.Join(",", notifs.Select(n => n["demande"])), true);
+        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF", $"DMTNTF_ID_DMTNTF IN ({ids})", "v2.DEMAT_NOTIF");
+        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF_FICHIERS", $"DTNFIC_ID_DMTNTF IN ({ids})", "v2.DEMAT_NOTIF_FICHIERS");
+        // Comme à la réception par la V3 : ni état d'archivage ni passage.
+        await Jouer(cn, "UPDATE v2.DEMAT_NOTIF SET DMTNTF_ARCHIVAGE_ETAT = NULL, DMTNTF_DATE_ARCHIVAGE = NULL, DMTNTF_ID_PSSCF = NULL, DMTNTF_ETAT_TRAITEMENT = '1'; UPDATE v2.PASSAGE_CFE SET PSSGC_IS_DEMAT = NULL");
+        var fichiers = await Lignes(cn, "SELECT DTNFIC_ID_DMTNTF id, RTRIM(DTNFIC_NOM_FICHIER) nom, ROW_NUMBER() OVER (PARTITION BY DTNFIC_ID_DMTNTF ORDER BY DTNFIC_TYPE_DOCUMENT DESC, DTNFIC_ID_DTNFIC) rang, COUNT(*) OVER (PARTITION BY DTNFIC_ID_DMTNTF) nb FROM v2.DEMAT_NOTIF_FICHIERS");
+        foreach (var f in fichiers)
+        {
+            var (rang, nb) = (Convert.ToInt32(f["rang"]), Convert.ToInt32(f["nb"]));
+            Poser(NotificationsGreffes.Reception, (int)f["id"]!, (string)f["nom"]!, rang < nb ? 1 : Math.Max(1, Convert.ToInt32(notifs.First(n => Equals(n["id"], f["id"]))["pj"]) - nb + 1), rang);
+        }
+        await Jouer(cn, $"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'Q' WHERE DMND_ID_DMND = {notifs[0]["demande"]}");
+        var erreurs = await Archiver(bg, ArchivageDepotsRecus.Notifications, pieces);
+        exiger(erreurs.Count == 0 && await Combien(cn, "v2.DEMAT_NOTIF WHERE DMTNTF_ARCHIVAGE_ETAT IS NULL") == 1, $"notifications : celle dont la demande n'est pas validée attend ({string.Join(" | ", erreurs.Take(3))})");
+        await Jouer(cn, $"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = {notifs[0]["demande"]}");
+        erreurs = await Archiver(bg, ArchivageDepotsRecus.Notifications, pieces);
+        var v3 = (await Lignes(cn, """
+            SELECT n.DMTNTF_ID_DMTNTF id, c.PSSGC_ID_PSSCF passage, c.PSSGC_VIDI_NB_PAGE_LIASSE bordereau, ISNULL(c.PSSGC_VIDI_NB_PAGE_PJ, 0) pj, c.PSSGC_IS_DEMAT demat, CASE WHEN g.GDRG_ID_GED_RIG IS NULL THEN 0 ELSE 1 END g
+            FROM v2.DEMAT_NOTIF n JOIN v2.PASSAGE_CFE c ON c.PSSGC_ID_PSSCF = n.DMTNTF_ID_PSSCF LEFT JOIN v2.GED_RIG g ON g.GDRG_GUID_VIDIGED = TRY_CONVERT(uniqueidentifier, c.PSSGC_VIDI_GUID_PJ)
+            WHERE n.DMTNTF_ARCHIVAGE_ETAT = '2' AND n.DMTNTF_ETAT_TRAITEMENT = '2'
+            """)).ToDictionary(l => (int)l["id"]!);
+        static string Dit(Dictionary<string, object?>? l) => l is null ? "rien" : $"passage {l["passage"]}, bordereau {l["bordereau"]}, pièces {l["g"]}/{l["pj"]}, {l["demat"]}";
+        Ecarts("notifications reçues, les documents du passage", notifs.Count, [.. notifs.Where(n => Dit(n) != Dit(v3.GetValueOrDefault((int)n["id"]!))).Select(n => $"notification {n["id"]} : {Dit(n)} -> {Dit(v3.GetValueOrDefault((int)n["id"]!))}")], exiger);
+        var avant = await Combien(cn, "v2.GED_RIG");
+        exiger((await Archiver(bg, ArchivageDepotsRecus.Notifications, pieces)).Count == 0 && await Combien(cn, "v2.GED_RIG") == avant, $"notifications, rejouées : aucun doublon ({avant} documents)");
+
+        // L'annexe porte la date de l'archivage de sa réponse, à la minute près.
+        var reponses = await Lignes(sourceRegent, $"""
+            SELECT TOP (50) n.DMTCT_ID_DMTCT id, n.DMTCT_ID_PSSCF passage, (SELECT TOP (1) a.ACTRC_ID_ACTRC FROM dbo.ACTION_RCS a WHERE a.ACTRC_ID_PSSCF = n.DMTCT_ID_PSSCF ORDER BY 1) action, RTRIM(x.PSSDT_LIBELLE_PIECE) libelle,
+                x.PSSDT_VIDI_NB_PAGE pages, RTRIM(x.PSSDT_VIDI_EXTENTION) ext, x.PSSDT_IS_DEMAT demat FROM dbo.DEMAT_NOTIF_CT n
+            CROSS APPLY (SELECT TOP (1) * FROM dbo.PASSAGE_CFE_GED_ANNEXES p WHERE p.PSSDT_ID_PSSCF = n.DMTCT_ID_PSSCF ORDER BY ABS(DATEDIFF(second, p.PSSDT_VIDI_DATE_ARCHIVAGE, n.DMTCT_DATE_ARCHIVAGE))) x
+            WHERE n.DMTCT_ARCHIVAGE_ETAT = '2' AND n.DMTCT_DATE_ARCHIVAGE >= '20260101' ORDER BY HASHBYTES('MD5', CONCAT('{Graine}', n.DMTCT_ID_DMTCT))
+            """);
+        ids = string.Join(",", reponses.Select(n => n["id"]));
+        await RegistreAsync(cn, "0", true);
+        var actions = ModeleNeuf.DeV2("ACTION_RCS")!;
+        await VerserAsync(cn, actions.Cible, $"SELECT * FROM ({actions.SourceV2}) s WHERE s.Id IN ({string.Join(",", reponses.Select(x => x["action"]).Distinct())})");
+        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF_CT", $"DMTCT_ID_DMTCT IN ({ids})", "v2.DEMAT_NOTIF_CT");
+        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF_CT_FICHIERS", $"DTCTFIC_ID_DMTCT IN ({ids})", "v2.DEMAT_NOTIF_CT_FICHIERS");
+        await Jouer(cn, "UPDATE v2.DEMAT_NOTIF_CT SET DMTCT_ARCHIVAGE_ETAT = '1', DMTCT_DATE_ARCHIVAGE = NULL");
+        foreach (var f in await Lignes(cn, "SELECT DTCTFIC_ID_DMTCT id, RTRIM(DTCTFIC_NOM_FICHIER) nom, ROW_NUMBER() OVER (PARTITION BY DTCTFIC_ID_DMTCT ORDER BY DTCTFIC_TYPE_DOCUMENT, DTCTFIC_ID_DTCTFIC) rang, COUNT(*) OVER (PARTITION BY DTCTFIC_ID_DMTCT) nb FROM v2.DEMAT_NOTIF_CT_FICHIERS"))
+        {
+            var (rang, nb) = (Convert.ToInt32(f["rang"]), Convert.ToInt32(f["nb"]));
+            Poser(NotificationsReponses.PiecesRcs, (int)f["id"]!, (string)f["nom"]!, rang < nb ? 1 : Math.Max(1, Convert.ToInt32(reponses.First(n => Equals(n["id"], f["id"]))["pages"]) - nb + 1), rang);
+        }
+        erreurs = await Archiver(bg, ArchivageDepotsRecus.ReponsesNotifications, pieces);
+        exiger(erreurs.Count == 0, $"réponses aux notifications : {reponses.Count} rangées ({string.Join(" | ", erreurs.Take(3))})");
+        static string Annexe(Dictionary<string, object?> l) => $"{l["passage"]} « {l["libelle"]} » {l["pages"]} pages {l["ext"]} {l["demat"]}";
+        var restantes = (await Lignes(cn, "SELECT x.PSSDT_ID_PSSCF passage, RTRIM(x.PSSDT_LIBELLE_PIECE) libelle, x.PSSDT_VIDI_NB_PAGE pages, RTRIM(x.PSSDT_VIDI_EXTENTION) ext, x.PSSDT_IS_DEMAT demat FROM v2.PASSAGE_CFE_GED_ANNEXES x JOIN v2.GED_RIG g ON g.GDRG_GUID_VIDIGED = x.PSSDT_VIDI_GUID"))
+            .Select(Annexe).ToList();
+        Ecarts("réponses aux notifications, l'annexe du passage", reponses.Count, [.. reponses.Select(Annexe).Where(a => !restantes.Remove(a)).Select(a => $"{a} : pas dans la V3"), .. restantes.Select(a => $"{a} : V3 seulement")], exiger);
+        avant = await Combien(cn, "v2.PASSAGE_CFE_GED_ANNEXES");
+        exiger((await Archiver(bg, ArchivageDepotsRecus.ReponsesNotifications, pieces)).Count == 0 && await Combien(cn, "v2.PASSAGE_CFE_GED_ANNEXES") == avant, $"réponses, rejouées : aucun doublon ({avant} annexes)");
     }
 
     private static async Task BordereauxArchivesAsync(string cn, SqlConnection bg, string pieces, Action<bool, string> exiger)

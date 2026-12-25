@@ -22,6 +22,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 ///     commissaire), la présentation simplifiée, chacun sur SON acte déposé ; le document de synthèse sur le dépôt ;
 ///   - GED_DAS et les actes d'une liasse (Metier\ArchivageActe.cs, ArchivagePjsDas.cs) : une pièce par acte ; les pièces sans acte, réunies, sur le dépôt ;
 ///   - GED_FORMA, liasses (Metier\ArchivageLiasse.cs) : feuillet 1, feuillet 2 ou bénéficiaires, justificatifs, sur le passage au centre de formalités ;
+///   - GED_NOTIF (Metier\ArchivageNotif.cs) : une notification d'un autre greffe, sur le passage de la formalité qu'elle a ouverte : un bordereau « modification d'office » et les pièces reçues ;
+///   - GED_NOTIF_CT (Metier\ArchivageNotifCT.cs) : la réponse d'un greffe à une notification émise, en annexe du passage ;
 ///   - ARCHIVAGE_BDX_INS_M (Metier\ArchivageBordereauInscription.cs) : le bordereau d'une inscription reçue en masse, sur sa formalité.
 /// L'état du dépôt passe de « 1 » (à archiver) à « 2 » (archivé, daté), ou à « 6 » (erreur) : rien d'autre n'est alors écrit. Un dépôt archivé n'est plus dû : le rejouer ne fait rien.
 ///
@@ -38,8 +40,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// </summary>
 public static class ArchivageDepotsRecus
 {
-    public const string Dca = "GED_DCA", Actes = "GED_DAS", Liasses = "GED_FORMA", Bordereaux = "ARCHIVAGE_BDX_INS_M";
-    public static readonly string[] Natures = [Dca, Actes, Liasses, Bordereaux];
+    public const string Dca = "GED_DCA", Actes = "GED_DAS", Liasses = "GED_FORMA", Bordereaux = "ARCHIVAGE_BDX_INS_M", Notifications = "GED_NOTIF", ReponsesNotifications = "GED_NOTIF_CT";
+    public static readonly string[] Natures = [Dca, Actes, Liasses, Bordereaux, Notifications, ReponsesNotifications];
 
     static ArchivageDepotsRecus() => PdfSharp.Fonts.GlobalFontSettings.UseWindowsFontsUnderWindows = true;   // avant toute police (DocumentPdf.cs)
 
@@ -72,6 +74,13 @@ public static class ArchivageDepotsRecus
               AND EXISTS (SELECT 1 FROM v2.DEMAT_CREFO_PJ AS p WHERE p.DMCOPJ_ID_DMTLCF = x.DMTLCF_ID_DMTLCF AND p.DMCOPJ_SUPPRIME = 0)
             ORDER BY 1
             """,
+        // RIG v2 pose « 1 » et le passage à la validation de la demande (ULT_9GEDNOTIF). Ici la demande validée suffit : depuis 2024, les 2 547 notifications RCS de demandes « V » de RIG_DEV
+        // sont archivées, toutes sur le passage de l'inscription de leur demande ; aucune autre ne l'est.
+        Notifications => $"""
+            SELECT x.DMTNTF_ID_DMTNTF FROM v2.DEMAT_NOTIF AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.DMTNTF_ID_DMND AND d.DMND_ETAT_DEMANDE = 'V' JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
+            WHERE x.DMTNTF_TYPE_NOTIF = 'RCS' AND ISNULL(x.DMTNTF_ARCHIVAGE_ETAT, '{EtatAArchiver}') = '{EtatAArchiver}' AND ISNULL(x.DMTNTF_ID_PSSCF, a.IdPassageCfe) IS NOT NULL ORDER BY 1
+            """,
+        ReponsesNotifications => $"SELECT DMTCT_ID_DMTCT FROM v2.DEMAT_NOTIF_CT WHERE DMTCT_ARCHIVAGE_ETAT = '{EtatAArchiver}' AND DMTCT_ID_PSSCF IS NOT NULL ORDER BY 1",
         // Un bordereau que le moteur d'éditions n'a pas encore produit attend le passage suivant.
         Bordereaux => $"""
             SELECT f.FMEDT_ID_FMEDT FROM v2.FORMALITE_ENDETTEMENT AS f
@@ -97,6 +106,8 @@ public static class ArchivageDepotsRecus
         Dca => ("v2.DEMAT_DCA", "DMTDCA_ARCHIVAGE_ETAT", "DMTDCA_DATE_ARCHIVAGE", "DMTDCA_ID_DMTDCA"),
         Actes => ("v2.DEMAT_DAS", "DMTDAS_ARCHIVAGE_ETAT", "DMTDAS_DATE_ARCHIVAGE", "DMTDAS_ID_DMTDAS"),
         Liasses => ("v2.DEMAT_LIASSE_CFE", "DMTLCF_ARCHIVAGE_ETAT", "DMTLCF_DATE_ARCHIVAGE", "DMTLCF_ID_DMTLCF"),
+        Notifications => ("v2.DEMAT_NOTIF", "DMTNTF_ARCHIVAGE_ETAT", "DMTNTF_DATE_ARCHIVAGE", "DMTNTF_ID_DMTNTF"),
+        ReponsesNotifications => ("v2.DEMAT_NOTIF_CT", "DMTCT_ARCHIVAGE_ETAT", "DMTCT_DATE_ARCHIVAGE", "DMTCT_ID_DMTCT"),
         _ => ("v2.FORMALITE_ENDETTEMENT", "FMEDT_VIDI_ARCHIVAGE_ETAT", "FMEDT_VIDI_DATE_ARCHIVAGE", "FMEDT_ID_FMEDT"),
     };
 
@@ -114,6 +125,8 @@ public static class ArchivageDepotsRecus
                 Dca => Path.Combine(racine, greffe, Dix(id)),
                 Actes => Path.Combine(racine, greffe, DematActes.Code, Dix(id)),
                 Liasses => Path.Combine(racine, greffe, InpiFormalites.Code, Dix(id)),
+                Notifications => Path.Combine(racine, greffe, NotificationsGreffes.Reception, Dix(id)),
+                ReponsesNotifications => Path.Combine(racine, greffe, NotificationsReponses.PiecesRcs, Dix(id)),
                 _ => null,
             };
             await using (var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct))
@@ -123,7 +136,7 @@ public static class ArchivageDepotsRecus
                 try
                 {
                     // Un autre serveur vient peut-être de le ranger : l'état se relit sous verrou.
-                    await using (var r = await g.LireAsync($"SELECT 1 FROM {table} WITH (UPDLOCK, ROWLOCK) WHERE {cle} = @id AND {etat} = '{EtatAArchiver}'", ct, new SqlParameter("@id", id)))
+                    await using (var r = await g.LireAsync($"SELECT 1 FROM {table} WITH (UPDLOCK, ROWLOCK) WHERE {cle} = @id AND ISNULL({etat}, '{EtatAArchiver}') = '{EtatAArchiver}'", ct, new SqlParameter("@id", id)))
                         if (!await r.ReadAsync(ct)) continue;
                     var rangement = new Rangement(g, greffe, dossier ?? "");
                     switch (nature)
@@ -131,6 +144,8 @@ public static class ArchivageDepotsRecus
                         case Dca: await DcaAsync(rangement, id, ct); break;
                         case Actes: await ActesAsync(rangement, id, false, ct); break;
                         case Liasses: await LiasseAsync(rangement, id, ct); break;
+                        case Notifications: await NotificationAsync(rangement, id, ct); break;
+                        case ReponsesNotifications: await ReponseNotificationAsync(rangement, id, ct); break;
                         default: await BordereauAsync(rangement, id, ct); break;
                     }
                     await g.EcrireAsync($"UPDATE {table} SET {etat} = '{EtatArchive}', {date} = @le WHERE {cle} = @id", ct, new SqlParameter("@le", g.Maintenant), new SqlParameter("@id", id));
@@ -145,7 +160,7 @@ public static class ArchivageDepotsRecus
             if (erreur is not null)
             {
                 erreurs.Add($"{nature} {id} : {erreur}");
-                await using var cmd = new SqlCommand($"UPDATE {table} SET {etat} = '{EtatErreur}' WHERE {cle} = @id AND {etat} = '{EtatAArchiver}'", baseGreffe);
+                await using var cmd = new SqlCommand($"UPDATE {table} SET {etat} = '{EtatErreur}' WHERE {cle} = @id AND ISNULL({etat}, '{EtatAArchiver}') = '{EtatAArchiver}'", baseGreffe);
                 cmd.Parameters.AddWithValue("@id", id);
                 await cmd.ExecuteNonQueryAsync(ct);
             }
@@ -457,6 +472,96 @@ public static class ArchivageDepotsRecus
         await Ranger(beneficiaires, [.. pieces.Where(p => p.Categorie == "1-LIASSEBE")], "LIASSE", "Bénéficiaires effectifs", true);
         if (T(principal["PSSGC_VIDI_GUID_PJ"]).Length == 0)
             await Ranger(principal, [.. pieces.Where(p => p.Categorie == "3-JUSTIF")], "PJ", "Justificatifs", false);
+    }
+
+    // ===================================================================== LES NOTIFICATIONS DES AUTRES GREFFES (ArchivageNotif, ArchivageNotifCT)
+
+    private static async Task<List<byte[]>> FichiersNotifAsync(Rangement r, string sql, int id, CancellationToken ct)
+    {
+        var pdf = new List<byte[]>();
+        foreach (var f in await LignesAsync(r.Geste, sql, ct, new SqlParameter("@id", id)))
+        {
+            var nom = T(f["Nom"]);
+            if (!nom.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"Type de fichier non géré ({nom})");
+            pdf.Add(r.Lire(nom));
+        }
+        return pdf;
+    }
+
+    /// <summary>Le bordereau de la modification d'office sur PSSGC_*_LIASSE, les pièces reçues (courrier puis Kbis) sur PSSGC_*_PJ. Sans pièce, le bordereau seul.</summary>
+    private static async Task NotificationAsync(Rangement r, int id, CancellationToken ct)
+    {
+        var g = r.Geste;
+        var c = await LigneAsync(g, """
+            SELECT c.PSSGC_ID_PSSCF, c.PSSGC_NUM_LIAISON, c.PSSGC_TYPE_LIASSE_CFE, a.Id AS IdAction, a.IdDossier, a.DateArrivee, o.NumeroGestion, o.Siren, i.DateFormalite, i.NumeroChrono,
+                COALESCE(m.Denomination, CONCAT_WS(' ', RTRIM(p.Civilite), RTRIM(COALESCE(p.NomUsage, p.Patronyme)), RTRIM(p.Prenom))) AS Nom
+            FROM v2.DEMAT_NOTIF AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.DMTNTF_ID_DMND JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
+            JOIN v2.PASSAGE_CFE AS c ON c.PSSGC_ID_PSSCF = ISNULL(x.DMTNTF_ID_PSSCF, a.IdPassageCfe) JOIN rcs.Dossier AS o ON o.Id = a.IdDossier JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
+            OUTER APPLY (SELECT TOP (1) z.Denomination FROM rcs.InscritMoral AS z WHERE z.IdDossier = o.Id) AS m OUTER APPLY (SELECT TOP (1) z.* FROM rcs.InscritPhysique AS z WHERE z.IdDossier = o.Id) AS p
+            WHERE x.DMTNTF_ID_DMTNTF = @id
+            """, ct, new SqlParameter("@id", id)) ?? throw new InvalidDataException("Le passage de la formalité ouverte par la notification est introuvable.");
+        var dit = $"({T(c["NumeroGestion"])} / {T(c["PSSGC_NUM_LIAISON"])})";
+        if (T(c["PSSGC_NUM_LIAISON"]).Length == 0) throw new InvalidDataException($"Le numéro de liaison est vide {dit}.");
+        if (T(c["PSSGC_TYPE_LIASSE_CFE"]).Length == 0) throw new InvalidDataException($"Le type de liasse est vide {dit}.");
+        if (T(c["NumeroChrono"]).Length == 0) throw new InvalidDataException($"Le numéro chrono est vide {dit}.");
+        if (c["DateFormalite"] is not DateTime formalite) throw new InvalidDataException($"La date de la formalité est vide {dit}.");
+        var (passage, dossier) = ((int)c["PSSGC_ID_PSSCF"]!, c["IdDossier"] as int?);
+        var mentions = (await LignesAsync(g, "SELECT t.LibelleDeveloppe AS Texte FROM rcs.EvenementRegistre AS e JOIN rcs.TypeEvenementRegistre AS t ON t.Code = e.TypeEvenement WHERE e.IdAction = @a ORDER BY e.Ordre, e.Id",
+            ct, new SqlParameter("@a", c["IdAction"]))).Select(l => T(l["Texte"])).Where(t => t.Length > 0);
+        var bordereau = Garde("Modification d'office au registre du commerce et des sociétés",
+            [("Greffe", r.Greffe), ("N° de liaison", T(c["PSSGC_NUM_LIAISON"])), ("N° de chrono", T(c["NumeroChrono"])), ("Dossier", $"{T(c["Siren"])} — {T(c["NumeroGestion"])}"), ("Personne", T(c["Nom"])),
+             ("Formalité du", Jour(formalite)), ("En date du", c["DateArrivee"] is DateTime arrivee ? Jour(arrivee) : "???"), .. mentions.SelectMany((m, i) => Plier(m, 62).Select((l, j) => (i + j == 0 ? "Objet" : j == 0 ? "—" : " ", l)))]);
+
+        async Task Ranger(IReadOnlyList<byte[]> pdf, string suffixe, string libelle)
+        {
+            var piece = await r.RangerAsync(pdf, BaseFormalite, libelle, $"PASSAGE_CFE.PSSGC_VIDI_GUID_{suffixe}", passage, dossier, formalite, ct);
+            await g.EcrireAsync($"""
+                UPDATE v2.PASSAGE_CFE SET PSSGC_VIDI_GUID_{suffixe} = @guid, PSSGC_VIDI_TAILLE_{suffixe} = @taille, PSSGC_VIDI_NB_PAGE_{suffixe} = @pages, PSSGC_VIDI_DATE_ARCHIVAGE = @le, PSSGC_IS_DEMAT = 1
+                WHERE PSSGC_ID_PSSCF = @id
+                """, ct, new SqlParameter("@guid", piece.Guid), new SqlParameter("@taille", piece.Taille), new SqlParameter("@pages", piece.Pages), new SqlParameter("@le", g.Maintenant), new SqlParameter("@id", passage));
+        }
+
+        var recues = await FichiersNotifAsync(r, "SELECT DTNFIC_NOM_FICHIER AS Nom FROM v2.DEMAT_NOTIF_FICHIERS WHERE DTNFIC_ID_DMTNTF = @id ORDER BY DTNFIC_TYPE_DOCUMENT DESC, DTNFIC_ID_DTNFIC", id, ct);
+        await Ranger([bordereau], "LIASSE", "Bordereau de modification d'office");
+        if (recues.Count > 0) await Ranger(recues, "PJ", "Notification reçue");
+        // « 2 » : validée dans RIG, la réponse au greffe émetteur peut partir (ULT_9GEDNOTIF, NotificationsEmises.cs).
+        await g.EcrireAsync("UPDATE v2.DEMAT_NOTIF SET DMTNTF_ID_PSSCF = @p, DMTNTF_ETAT_TRAITEMENT = CASE DMTNTF_ETAT_TRAITEMENT WHEN '1' THEN '2' ELSE DMTNTF_ETAT_TRAITEMENT END, DMTNTF_DATE_TRAITEMENT_RIG = ISNULL(DMTNTF_DATE_TRAITEMENT_RIG, @le) WHERE DMTNTF_ID_DMTNTF = @id", ct,
+            new SqlParameter("@p", passage), new SqlParameter("@le", g.Maintenant), new SqlParameter("@id", id));
+    }
+
+    private static string Jour(DateTime d) => d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>Un texte coupé aux espaces, pour tenir dans la largeur de la page.</summary>
+    private static IEnumerable<string> Plier(string texte, int large)
+    {
+        var ligne = "";
+        foreach (var mot in texte.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (ligne.Length > 0 && ligne.Length + 1 + mot.Length > large) { yield return ligne; ligne = ""; }
+            ligne += (ligne.Length > 0 ? " " : "") + mot;
+        }
+        if (ligne.Length > 0) yield return ligne;
+    }
+
+    /// <summary>Les pièces de la réponse (courrier, facture, Kbis), réunies en une annexe du passage.</summary>
+    private static async Task ReponseNotificationAsync(Rangement r, int id, CancellationToken ct)
+    {
+        var g = r.Geste;
+        var c = await LigneAsync(g, """
+            SELECT TOP (1) x.DMTCT_ID_PSSCF, RTRIM(x.DMTCT_GREFFE_EMETTEUR) AS Emetteur, a.IdDossier FROM v2.DEMAT_NOTIF_CT AS x JOIN rcs.Action AS a ON a.IdPassageCfe = x.DMTCT_ID_PSSCF
+            WHERE x.DMTCT_ID_DMTCT = @id ORDER BY a.Id
+            """, ct, new SqlParameter("@id", id)) ?? throw new InvalidDataException("L'inscription de la notification d'origine est introuvable.");
+        var libelle = $"Pièce jointe ({T(c["Emetteur"])})";
+        var recues = await FichiersNotifAsync(r, "SELECT DTCTFIC_NOM_FICHIER AS Nom FROM v2.DEMAT_NOTIF_CT_FICHIERS WHERE DTCTFIC_ID_DMTCT = @id ORDER BY DTCTFIC_TYPE_DOCUMENT, DTCTFIC_ID_DTCTFIC", id, ct);
+        var annexe = await g.InsererAsync("v2.PASSAGE_CFE_GED_ANNEXES", "PSSDT_ID_PSSDT", new Dictionary<string, object?>
+        {
+            ["PSSDT_ID_PSSCF"] = c["DMTCT_ID_PSSCF"], ["PSSDT_IS_DEMAT"] = true, ["PSSDT_DATE_CREATION"] = g.Maintenant, ["PSSDT_NOM_UTILISATEUR_CREATION"] = g.Agent.CompteWindows,
+            ["PSSDT_LIBELLE_PIECE"] = libelle, ["PSSDT_DATE_PIECE"] = g.Maintenant, ["PSSDT_VIDI_DATE_ARCHIVAGE"] = g.Maintenant, ["PSSDT_VIDI_EXTENTION"] = ".pdf",
+        }, ct);
+        if (recues.Count == 0) return;
+        var piece = await r.RangerAsync(recues, BaseFormalite, libelle, "PASSAGE_CFE_GED_ANNEXES.PSSDT_VIDI_GUID", annexe, c["IdDossier"] as int?, g.Maintenant, ct);
+        await g.EcrireAsync("UPDATE v2.PASSAGE_CFE_GED_ANNEXES SET PSSDT_VIDI_GUID = @guid, PSSDT_VIDI_TAILLE_DOC = @taille, PSSDT_VIDI_NB_PAGE = @pages WHERE PSSDT_ID_PSSDT = @id", ct,
+            new SqlParameter("@guid", piece.Guid), new SqlParameter("@taille", piece.Taille), new SqlParameter("@pages", piece.Pages), new SqlParameter("@id", annexe));
     }
 
     // ===================================================================== LES BORDEREAUX D'INSCRIPTION (ArchivageBordereauInscription)

@@ -20,7 +20,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// </summary>
 public static class NotificationsReponses
 {
-    public const string Reception = "NOTIFICATIONS_REP", Rcs = "NOTIFICATIONS_REPRCS", Judiciaire = "NOTIFICATIONS_REPJUD";
+    public const string Reception = "NOTIFICATIONS_REP", Rcs = "NOTIFICATIONS_REPRCS", Judiciaire = "NOTIFICATIONS_REPJUD", PiecesRcs = "NOTIFICATIONS_CT";
 
     // eEtatTraitement de RIG v2 : la notification est validee (6) ou refusee (5) par l'autre greffe.
     internal const string Validee = "6", Refusee = "5";
@@ -156,7 +156,7 @@ public static class NotificationsReponses
             foreach (var piece in flux.Pieces)
                 await g.InsererAsync("v2.DEMAT_NOTIF_CT_FICHIERS", "DTCTFIC_ID_DTCTFIC", new Dictionary<string, object?>
                 { ["DTCTFIC_ID_DMTCT"] = id, ["DTCTFIC_NOM_FICHIER"] = piece.Nom, ["DTCTFIC_TYPE_DOCUMENT"] = piece.Reference }, ct);
-        await NotificationsGreffes.DeposerAsync(racine, flux, "NOTIFICATIONS_CT", id, crees, ct);
+        await NotificationsGreffes.DeposerAsync(racine, flux, PiecesRcs, id, crees, ct);
         var reference = new ParametresV2().Fixer("GreffeEmetteur", greffe).Fixer("NumGestion", gestion).Fixer("Statut", statut);
         if (rejet is not null) reference.Fixer("Rejet", rejet);
         if (!string.IsNullOrEmpty(deno)) reference.Fixer("Deno", deno);
