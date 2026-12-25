@@ -172,11 +172,20 @@ internal static partial class Programme
         var (octetsV3, extension) = docx is not null ? (docx, ".docx") : (MoteurModelesHtml.Fabriquer(m, fluxV3, await MoteurModelesHtml.ContexteAsync(v3, e, date, CancellationToken.None)).Octets, ".doc");
         await File.WriteAllBytesAsync(Path.Combine(dossier, $"{modele}-{id}-v2.doc"), docV2);
         await File.WriteAllBytesAsync(Path.Combine(dossier, $"{modele}-{id}-v3{extension}"), octetsV3);
-        var texteV2 = word.Lire(docV2, ".doc");
-        var images = word.Images;
-        var texteV3 = word.Lire(octetsV3, extension);
-        if (texteV2 is null || texteV3 is null) { Exiger(false, $"{cas} : Word lit les deux documents"); return; }
-        var (manquent, deTrop, mots) = Ecarts(texteV2.SelectMany(Mots), texteV3.SelectMany(Mots));
+        // Word, au milieu d'une longue série, compte parfois 2 ou 3 pages (« 1/2 », « 1/3 ») au même document, celui de RIG v2 compris (LOT2_ETAT_END_RSM
+        // 4450206, 25/12/2026 ; ouvert seul, 3 pages des deux côtés à chaque fois) : un écart se relit, trois lectures au plus. Un vrai écart y reste.
+        string[]? texteV2, texteV3;
+        int images, mots, lectures = 0;
+        List<string> manquent, deTrop;
+        do
+        {
+            texteV2 = word.Lire(docV2, ".doc");
+            images = word.Images;
+            texteV3 = word.Lire(octetsV3, extension);
+            if (texteV2 is null || texteV3 is null) { Exiger(false, $"{cas} : Word lit les deux documents"); return; }
+            (manquent, deTrop, mots) = Ecarts(texteV2.SelectMany(Mots), texteV3.SelectMany(Mots));
+        }
+        while ((manquent.Count + deTrop.Count > 0 || images != word.Images) && ++lectures < 3);
         Exiger(manquent.Count == 0 && deTrop.Count == 0 && images == word.Images,
             $"{cas} : document de la V3 = document de RIG v2 mot à mot ({mots} mots, {images} images)"
             + (manquent.Count + deTrop.Count == 0 ? "" : $" -- manquent {string.Join(", ", manquent.Take(12))} ; en trop {string.Join(", ", deTrop.Take(12))}")
