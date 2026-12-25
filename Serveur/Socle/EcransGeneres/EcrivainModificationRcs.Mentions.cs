@@ -60,7 +60,7 @@ internal sealed partial class EcrivainModificationRcs
             }
             var texte = NulSiVide(l[ColonneTexteMention]);
             var defaut = await EcrivainImmatriculation.TexteMentionAsync(geste, code, ct);
-            if (texte is not null && defaut is null) { Rouge($"« {code} » n'a pas de mention au registre : videz son texte."); continue; }
+            if (texte is not null && texte != Retiree && defaut is null) { Rouge($"« {code} » n'a pas de mention au registre : videz son texte."); continue; }
             if (!precise && texte is null && defaut?.Replace("[DATE_EFFET]", "", StringComparison.Ordinal).Contains('[') == true)
             {
                 Rouge($"la mention de « {code} » n'a pas de texte tout fait : saisissez-le (« {defaut.ReplaceLineEndings(" ")} »).");
@@ -167,6 +167,8 @@ internal sealed partial class EcrivainModificationRcs
         var avecTextes = await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeMention", "TexteParDefaut", ct);
         foreach (var (code, effet, saisi, diffusee) in evenements)
         {
+            // « - » : l'agent a retiré la mention de cet évènement (26 des 340 MACTM depuis le 01/09/2025, quand l'activité de l'établissement la dit déjà ; 6809296).
+            if (saisi == Retiree) continue;
             var texte = saisi ?? await EcrivainImmatriculation.TexteMentionAsync(geste, code, ct);
             if (texte is null && avecTextes) continue;
             texte = texte?.Replace("[DATE_EFFET]", effet.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), StringComparison.Ordinal);

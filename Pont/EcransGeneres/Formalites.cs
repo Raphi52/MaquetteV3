@@ -389,8 +389,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // Les évènements RCS de la modification (REVN, EVENEMENT_RCS) : leur date d'effet (EVNRC_DATE_EFFET) ; chaque évènement se coche dans
                 // sa section (Dirigeants, Nouveau siège, Capital, Adresse d'un dirigeant, Cessation d'activité, Dissolution, Dénomination), qui montre
                 // alors ses champs.
-                Marche("Évènements", "La date de la décision. Dites ensuite ce qui change, étape par étape. L'achat d'un fonds, la location-gérance et les fusions ne se valident pas encore dans la V3.", true,
-                    Champ.Date("Date d'effet").Requis()),
+                Marche("Évènements", "La date de la décision. Dites ensuite ce qui change, étape par étape. Seule une déclaration de bénéficiaires s'en passe. L'achat d'un fonds, la location-gérance et les fusions ne se valident pas encore dans la V3.", true,
+                    // Obligatoire, sauf pour une déclaration de bénéficiaires (EcrivainModificationRcs) : le refus la nomme.
+                    Champ.Date("Date d'effet")),
                 // 2RDIR_S1 « saisir un dirigeant d'une personne morale RCS » : le dirigeant qui part (DRGNT_MODIF_DIRIGEANT_CFE « P »), le nouveau (« N »),
                 // celui qui change de fonction (l'ancienne ligne « F », la nouvelle « Z » : le gérant qui devient liquidateur d'une dissolution).
                 Marche("Dirigeants", "Dites ce qui arrive à chaque personne inscrite, puis ajoutez celles qui arrivent.", false,
@@ -398,6 +399,8 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     // Les associés d'une société civile (évènement ASCI, D1 seulement) : mêmes grilles, fonction ASSO ; elles servent aux deux cases, donc
                     // toujours montrées (VisibleSi ne suit qu'une case) : remplies sans aucune des deux, elles refusent.
                     Champ.Case("Modification des associés (ASCI)"),
+                    // Les associés d'une société en nom collectif (évènement ASSO, B1 surtout), fonction ASNC.
+                    Champ.Case("Modification des associés en nom (ASSO)"),
                     // Les commissaires aux comptes (évènement CAC) : les mêmes grilles, fonctions CCT et CCS.
                     Champ.Case("Modification des commissaires aux comptes (CAC)"),
                     // MB1 6771682 de RIG_DEV : la dénomination au 17/04/2025, l'administrateur parti le 01/04/2025.
@@ -420,7 +423,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                         "Département de naissance", "Pays de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune", "Domicile — pays",
                         "Pièce d'identité", "Date de la pièce", "N° de la pièce", "Date d'entrée", "Rang", "Correction interne (oui)") with { CocheSelon = "Fonction", Ajouter = "Ajouter un dirigeant", ColonnesEnPlus = ["Pièce d'identité", "Date de la pièce", "N° de la pièce", "Date d'entrée", "Rang", "Correction interne (oui)"] },
                     Champ.ListeEditable("Nouveaux dirigeants personnes morales", "Fonction", "Dénomination", "Forme juridique", "SIREN", "Greffe", "Siège — voie",
-                        "Siège — code postal", "Siège — commune", "Siège — pays", "Date d'entrée", "Rang") with { CocheSelon = "Fonction", Ajouter = "Ajouter une société dirigeante", ColonnesEnPlus = ["Date d'entrée", "Rang"] },
+                        "Siège — code postal", "Siège — commune", "Siège — pays", "Date d'entrée", "Rang", "Correction interne (oui)") with { CocheSelon = "Fonction", Ajouter = "Ajouter une société dirigeante", ColonnesEnPlus = ["Date d'entrée", "Rang", "Correction interne (oui)"] },
                     Champ.ListeEditable("Représentants permanents", "Dirigeant personne morale n°", "Civilité", "Nom", "Prénoms", "Date de naissance",
                         "Lieu de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune") with { Ajouter = "Ajouter le représentant d'une société dirigeante" }),
                 // ETB_SIEGE et ETB_PCPEC : le nouveau siège (SPM) et l'établissement principal (EPM) à la même adresse ; l'ancien passe ASM et AEPM.
@@ -497,7 +500,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // ETB_PCPEC et 2RMOB_1 : un établissement se ferme et sa copie porte la modification.
                 Marche("Établissements", "Dites ce qui change pour chaque établissement, ou ajoutez celui qui ouvre. Un « - » retire une enseigne ou un nom commercial.", false,
                     Champ.ListeEditable("Établissements modifiés", "Évènements", "Établissement", "Activité", "Code NAF", "Nature de l'activité", "Enseigne", "Nom commercial", "Date de début", "NIC", "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune", "Avant la voie (lieu-dit, bâtiment)",
-                        "Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Origine du fonds", "Salariés (oui ou non)", "Même activité que la société (oui)") with { Inscrits = _gestesEtablissement, Ajouter = "Ajouter un établissement qui ouvre", LigneNeuve = new Dictionary<string, string> { ["Évènements"] = "OETSC" },
+                        "Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Origine du fonds", "Salariés (oui ou non)", "Même activité que la société (oui ou non)", "Devenir s'il ferme") with { Inscrits = _gestesEtablissement, Ajouter = "Ajouter un établissement qui ouvre", LigneNeuve = new Dictionary<string, string> { ["Évènements"] = "OETSC" },
                             ColonnesEnPlus = ["Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Avant la voie (lieu-dit, bâtiment)"] }),
                 // BEEFFECTIF, FORMALBE : les bénéficiaires effectifs (EcrivainModificationRcs.Beneficiaires.cs).
                 Marche("Bénéficiaires effectifs", "Dites ce qui change pour chaque bénéficiaire, ou ajoutez-en un. Sans date, celle de la modification.", false,

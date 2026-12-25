@@ -161,7 +161,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
     internal const string ChampDemande = "N° de la demande", ChampArrivee = "Date d'arrivée", ChampGestion = "Numéro de gestion",
                           ChampDste = "Modification des dirigeants (DSTE)", ChampTssep = "Transfert du siège (TSSEP)", ChampCapi = "Modification du capital (CAPI)",
-                          ChampNouveau = "Nouveau dirigeant", ChampAsci = "Modification des associés (ASCI)", ChampAutresNouveaux = "Nouveaux dirigeants", ChampEffetDirigeants = "Date d'effet, si elle diffère", ChampAutresDomiciles = "Dirigeants qui déménagent",
+                          ChampNouveau = "Nouveau dirigeant", ChampAsci = "Modification des associés (ASCI)", ChampAsso = "Modification des associés en nom (ASSO)", ChampAutresNouveaux = "Nouveaux dirigeants", ChampEffetDirigeants = "Date d'effet, si elle diffère", ChampAutresDomiciles = "Dirigeants qui déménagent",
                           ChampEffet = "Date d'effet", ChampPartants = "Dirigeants qui partent", ChampFonction = "Fonction", ChampCivilite = "Civilité",
                           ChampNom = "Nom", ChampPrenoms = "Prénoms", ChampNomUsage = "Nom d'usage", ChampNaissance = "Date de naissance",
                           ChampLieu = "Lieu de naissance", ChampDepartement = "Département de naissance", ChampPays = "Pays de naissance",
@@ -246,7 +246,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         .. new[] { ChampDemande, ChampArrivee }.Select(c => GesteEcran.Cle(EtapeDemande, c)),
         GesteEcran.Cle(EtapeDossier, ChampGestion),
         GesteEcran.Cle(EtapeEvenements, ChampEffet),
-        .. new[] { ChampDste, ChampAsci, ChampEffetDirigeants, ChampPartants, ChampChangements, ChampCumuls, ChampIdentites, ChampChangementsRepresentant, ChampNouveau, ChampAutresNouveaux, ChampNouveauxPm, ChampRepresentants }.Concat(ChampsNouveau).Select(c => GesteEcran.Cle(EtapeDirigeants, c)), GesteEcran.Cle(EtapeDirigeants, ChampCac), GesteEcran.Cle(EtapeActes, ChampSansDepot),
+        .. new[] { ChampDste, ChampAsci, ChampAsso, ChampEffetDirigeants, ChampPartants, ChampChangements, ChampCumuls, ChampIdentites, ChampChangementsRepresentant, ChampNouveau, ChampAutresNouveaux, ChampNouveauxPm, ChampRepresentants }.Concat(ChampsNouveau).Select(c => GesteEcran.Cle(EtapeDirigeants, c)), GesteEcran.Cle(EtapeDirigeants, ChampCac), GesteEcran.Cle(EtapeActes, ChampSansDepot),
         .. ChampsSociete.Select(c => GesteEcran.Cle(EtapeSociete, c)), GesteEcran.Cle(EtapeEtablissements, ChampEtablissements), GesteEcran.Cle(EtapeDissolution, ChampTupa),
         GesteEcran.Cle(EtapeDomicile, ChampOccultes), GesteEcran.Cle(EtapeDomicile, ChampRuedi),
         .. new[] { ChampNatureBe, ChampEffetBe, ChampNouveauxBe, ChampModifiesBe, ChampPartantsBe, ChampDetentions, ChampDivergences }.Select(c => GesteEcran.Cle(EtapeBeneficiaires, c)),
@@ -285,7 +285,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     private static readonly (string Code, string Etape, string Champ, string? Descriptif)[] Evenements =
     [
         ("CESM", EtapeCessation, ChampCesm, "Cessation d'activité de la société."), ("DISS", EtapeDissolution, ChampDiss, "Dissolution de la société."),
-        ("DSTE", EtapeDirigeants, ChampDste, DescriptifAdministration), ("ASCI", EtapeDirigeants, ChampAsci, null), ("CAC", EtapeDirigeants, ChampCac, DescriptifAdministration),
+        ("DSTE", EtapeDirigeants, ChampDste, DescriptifAdministration), ("ASCI", EtapeDirigeants, ChampAsci, null), ("ASSO", EtapeDirigeants, ChampAsso, DescriptifAdministration), ("CAC", EtapeDirigeants, ChampCac, DescriptifAdministration),
         ("DOMID", EtapeDomicile, ChampDomid, null), ("RUEDI", EtapeDomicile, ChampRuedi, null),
         ("TSSEP", EtapeSiege, ChampTssep, "Nouveau siège."), ("CAPI", EtapeCapital, ChampCapi, "Modification du capital."),
         ("DENO", EtapeDenomination, ChampDeno, "Modification de la dénomination."),
@@ -420,7 +420,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                                                       coches.Contains("CESM"), coches.Contains("DISS"));
         var deno = coches.Contains("DENO");
         // Les associés d'une société civile (ASCI) sont des dirigeants de fonction ASSO… : ils entrent, partent et changent dans les mêmes grilles.
-        var personnes = dste || coches.Contains("ASCI") || coches.Contains("CAC");
+        var personnes = dste || coches.Contains("ASCI") || coches.Contains("ASSO") || coches.Contains("CAC");
         foreach (var e in Evenements.Where(e => coches.Contains(e.Code)))
             if (await CompatibleAsync(geste, e.Code, dossier.TypeRcs, ct) is { } horsType) Rouge(e.Etape, e.Champ, char.ToUpperInvariant(horsType[0]) + horsType[1..]);
         string[] horsCases = [GesteEcran.Cle(EtapeAutres, ChampAutres), GesteEcran.Cle(EtapeEtablissements, ChampEtablissements), GesteEcran.Cle(EtapeDissolution, ChampTupa), GesteEcran.Cle(EtapeDomicile, ChampOccultes),
@@ -433,7 +433,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                                               "les cessions, donations et transmissions de parts (CPAR, DONA, DEVO, PART), les apports (APPO), les pertes (PERT) et leurs suites. La forme, l'objet, " +
                                               "le sigle, la durée et l'exercice se saisissent dans « Société », les activités, enseignes et adresses dans « Établissements », et " +
                                               "les bénéficiaires effectifs dans leur section. L'achat d'un fonds (DAAC, OETSA, AFDC), la location-gérance et les fusions (FUSI) ne se valident pas encore dans la V3.");
-        var effet = LireDate(EtapeEvenements, ChampEffet, true);
+        var effet = LireDate(EtapeEvenements, ChampEffet, false);
         if (effet > jour) Rouge(EtapeEvenements, ChampEffet, "La date d'effet doit être antérieure ou égale à la date du jour.");
         // Les dirigeants peuvent changer à une autre date que le reste (MB1 6771682 : dénomination du 17/04/2025, administrateur parti le 01/04/2025).
         var effetPersonnes = LireDate(EtapeDirigeants, ChampEffetDirigeants, false) ?? effet;
@@ -594,7 +594,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             // Une société dirigeante peut changer de siège sous le seul évènement des dirigeants (6990781, 6944744) : sa nouvelle adresse suffit.
             var demenageAussi = ChampsDomicile.Append(ChampAutresDomiciles).Any(c => S(EtapeDomicile, c).Length > 0);
             // Un évènement dont l'agent écrit lui-même la mention peut ne nommer personne ici (6946315 : le nouveau siège d'un associé personne morale).
-            var texteSaisi = ListeSaisie.Lire(S(EtapeAutres, ChampAutres), EtapeAutres, ChampAutres, []).Any(l => l[ColonneEvenement].ToUpperInvariant() is "DSTE" or "ASCI" or "CAC" && l[ColonneTexteMention].Length > 0);
+            var texteSaisi = ListeSaisie.Lire(S(EtapeAutres, ChampAutres), EtapeAutres, ChampAutres, []).Any(l => l[ColonneEvenement].ToUpperInvariant() is "DSTE" or "ASCI" or "ASSO" or "CAC" && l[ColonneTexteMention].Length > 0);
             // Les nouveaux dirigeants personnes morales (RDPM_1C) et leurs représentants permanents, une ligne de grille chacun (DirigeantsV2.cs).
             (nouveauxPm, saisisPm) = await LirePmAsync(geste, EtapeDirigeants, ChampNouveauxPm, S(EtapeDirigeants, ChampNouveauxPm), ChampRepresentants,
                 S(EtapeDirigeants, ChampRepresentants), jour, erreurs, ct);
@@ -643,6 +643,13 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         var beneficiaires = await LireBeneficiairesAsync(geste, dossier, arrivants, jour, erreurs, avertissements, ct);
         var observations = await EcrivainImmatriculation.LireObservationsAsync(geste, EtapeAutres, S(EtapeAutres, ChampObservations), erreurs, ct);
         var autres = await LireAutresAsync(geste, dossier, jour, [.. coches, .. societe.Evenements.Select(e => e.Code)], erreurs, ct);
+        // La date commune manque : seule une déclaration de bénéficiaires, avec ce qui l'accompagne, s'en passe.
+        var sansDateCommune = effet is null && S(EtapeEvenements, ChampEffet).Length == 0;
+        if (sansDateCommune)
+        {
+            if (beneficiaires is null || coches.Count > 0 || societe.Evenements.Count > 0 || !autres.All(a => AvecBeneficiaires.Contains(a.Code))) Rouge(EtapeEvenements, ChampEffet, Obligatoire($"{EtapeEvenements} › {ChampEffet}"));
+            effet = jour;
+        }
         var historiques = autres.Where(a => a.Historique is not null).DistinctBy(a => a.Code).ToDictionary(a => a.Code, a => a.Historique!.Value);
         var diffusions = autres.Where(a => a.Diffusee is not null).DistinctBy(a => a.Code).ToDictionary(a => a.Code, a => a.Diffusee);
         var precisions = autres.Where(a => a.Precise).ToDictionary(a => a.Code);
@@ -894,7 +901,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // 8. L'annonce BODACC (4RBOD) et le texte de chaque évènement, avant toute écriture.
         var codes = Evenements.Where(e => coches.Contains(e.Code)).ToList();
         var textes = new List<(string Code, string? Texte, bool ObjetDepot, DateTime Effet, string? Mention)>();
-        var evenements = codes.Select(e => (e.Code, e.Etape, e.Champ, Effet: (e.Code is "DSTE" or "ASCI" or "CAC" ? effetPersonnes : effet)!.Value, Mention: (string?)null))
+        var evenements = codes.Select(e => (e.Code, e.Etape, e.Champ, Effet: (e.Code is "DSTE" or "ASCI" or "ASSO" or "CAC" ? effetPersonnes : effet)!.Value, Mention: (string?)null))
             .Concat(societe.Evenements.Select(e => (e.Code, e.Etape, e.Champ, Effet: effet!.Value, Mention: (string?)null)))
             .Concat(autres.Where(a => !a.Precise).Select(a => (a.Code, Etape: EtapeAutres, Champ: ChampAutres, Effet: a.Effet ?? effet!.Value, Mention: a.Texte)))
             .Select(e => precisions.TryGetValue(e.Code, out var p) ? e with { Effet = p.Effet ?? e.Effet, Mention = p.Texte } : e).ToList();
@@ -902,7 +909,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         var enTete = beneficiaires is not null && evenements.All(e => AvecBeneficiaires.Contains(e.Code));
         if (enTete) evenements.Insert(0, (beneficiaires!.Code, EtapeBeneficiaires, ChampNouveauxBe, beneficiaires.Effet ?? effet!.Value, null));
         // Une déclaration de bénéficiaires sans date d'effet n'en invente pas (7020232 : « Bénéficiaire effectif », sans date).
-        bool SansDate(string code) => enTete && code == beneficiaires!.Code && beneficiaires.Effet is null;
+        // Les évènements qui l'accompagnent non plus, quand l'agent n'en donne aucune (29 demandes sur 139 depuis le 01/09/2025 ; 6959390).
+        bool SansDate(string code) => enTete && (code == beneficiaires!.Code ? beneficiaires.Effet is null : sansDateCommune && autres.All(a => a.Code != code || a.Effet is null));
         var objetsDuDepot = new HashSet<string>(StringComparer.Ordinal);
         // Le dépôt d'une déclaration en tête : elle le porte seule ou avec les statuts (128 sur 131) ; avec une cession, une donation seules, c'est elles (57 sur 73, toutes les récentes).
         var porteBe = enTete && (evenements.Count == 1 || evenements.Any(e => e.Code == "MSTA"));
@@ -1159,7 +1167,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         foreach (var pm in nouveauxPm)
         {
             var (ordre, infogreffe) = await RangsAsync();
-            await EcrirePmAsync(geste, pm, dossier.Id, idAction, ordre, infogreffe, "N", effetPersonnes!.Value, ct);
+            // Saisie en « correction interne », la ligne est « X » ; la mention la nomme quand même (19 arrivées sur 19 depuis le 01/09/2025 ; 6787201).
+            await EcrirePmAsync(geste, pm, dossier.Id, idAction, ordre, infogreffe, pm.Interne ? "X" : "N", effetPersonnes!.Value, ct);
             Phrase(pm.Fonction, 0, LigneDirigeantPm(await DeveloppeAsync(geste, "ref.FormeJuridique", pm.Forme, ct), pm.Denomination, part: false, await FonctionAsync(geste, pm.Fonction, ct) ?? pm.Fonction,
                 pm.Representant is { } rep ? await TexteRepresentantsAsync(geste, [], [rep], ct) : ""));
             if (Publiable(pm.Fonction, formeSociete)) administration.Add(PhraseNouveauPm(await FormeSimplifieeAsync(geste, pm.Forme, ct), pm.Denomination, await FonctionAsync(geste, pm.Fonction, ct) ?? pm.Fonction,
@@ -1246,6 +1255,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             if (S(EtapeSiege, ChampNatureSiege) is { Length: > 0 } natureSaisie) activiteSiege["NatureActivite"] = natureSaisie == Retiree ? null : natureSaisie;
             if (S(EtapeSiege, ChampNafSiege) is { Length: > 0 } nafSaisi) activiteSiege["CodeNaf"] = nafSaisi == Retiree ? null : nafSaisi.ToUpperInvariant();
             nouveauSiege = await AdresseAsync(geste, S(EtapeSiege, ChampNumeroVoie), S(EtapeSiege, ChampTypeVoie), voie, S(EtapeSiege, ChampComplement), codePostal, commune, ct, avant: S(EtapeSiege, ColonneAvantVoie));
+            var absorbe = nic.Length > 0 ? (await ActifsAsync(geste, dossier.Id, ct)).FirstOrDefault(e => e.Type is not ("SPM" or "EPM") && e.Nic == nic) : null;
             foreach (var ancien in new[] { siegeActuel, principalActuel }.OfType<Etablissement>())
             {
                 await FermerEtablissementAsync(geste, dossier.Id, ancien.Id, ancien.Type, idAction, "T", "F", ct);
@@ -1256,9 +1266,16 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 if (ancien.Type == "SPM") Domicilier(remplace, domiciliation);
                 else remplace["OrigineFonds"] = NulSiVide(S(EtapeSiege, ChampOrigineSiege).ToUpperInvariant()) ?? await OrigineFondsAsync(geste, ancien.Id, ct);
                 if (nic.Length > 0) remplace["Nic"] = nic;
+                // Le siège transféré là où la société a déjà un secondaire (son NIC) prend sa place : ce secondaire est supprimé, sa date de début et son activité restent (6764130).
+                if (absorbe is not null && ancien.Type != "SPM")
+                {
+                    foreach (var sienne in new[] { "DateDebut", "AvecSalarie", "SansSalarie" }) remplace[sienne] = await ValeurEtablissementAsync(geste, absorbe.Id, sienne, ct);
+                    remplace["EstDejaConnu"] = true;
+                }
                 await CopierEtablissementAsync(geste, ancien.Id, remplace, ancien.Type == "SPM" ? null : ancien.IdActivite,
                     await ActiviteRecopieeAsync(geste, ancien.IdActivite, demande.Inpi, dossier.Civile, true, activiteSiege, ct), ct);
             }
+            if (absorbe is not null) await FermerEtablissementAsync(geste, dossier.Id, absorbe.Id, absorbe.Type, idAction, "S", null, ct);
         }
 
         // CAPI : le capital de la société, modifié sur place (ou posé, si elle n'en avait pas déclaré).
@@ -1719,8 +1736,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         if (b.LettresRecommandees > 0) { yield return new("21-BEDIVLR", b.LettresRecommandees) { TraiterCodeTitre = false }; yield return new("21-1", b.LettresRecommandees); yield return new("806", b.LettresRecommandees); }
     }
 
-    /// <summary>La case que coche une modification de cette fonction : les associés d'une société civile (ASCI), les commissaires aux comptes (CAC), sinon les dirigeants (DSTE).</summary>
-    internal static string CasePour(string fonction, bool civile) => Commissaire(fonction) ? ChampCac : civile && fonction is "ASSO" or "ASCP" ? ChampAsci : ChampDste;
+    /// <summary>La case que coche une modification de cette fonction : les associés d'une société civile (ASCI), ceux d'une société en nom collectif (ASSO), les commissaires aux comptes (CAC), sinon les dirigeants (DSTE).</summary>
+    internal static string CasePour(string fonction, bool civile) => Commissaire(fonction) ? ChampCac : fonction == "ASNC" ? ChampAsso : civile && fonction is "ASSO" or "ASCP" ? ChampAsci : ChampDste;
 
     /// <summary>Les évènements de « Autres évènements », et ceux d'un établissement : ce que l'écran propose.</summary>
     internal static string[] CodesAutres => [.. SansDonnee, .. Automatiques, .. Evenements.Select(e => e.Code)];

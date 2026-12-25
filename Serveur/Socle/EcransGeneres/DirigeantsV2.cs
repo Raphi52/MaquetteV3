@@ -24,7 +24,7 @@ internal static class DirigeantsV2
     /// representant permanent, facultatif.</summary>
     internal sealed record DirigeantPm(string Fonction, string Denomination, string Forme, string? Siren, string Voie, string CodePostal, string Commune,
                                        Representant? Representant, int? Rang = null, string? Greffe = null, string Pays = "FRA",
-                                       DateTime? Entree = null);
+                                       DateTime? Entree = null, bool Interne = false);
 
     /// <summary>La date d'entrée, facultative, d'un dirigeant personne morale (rcs.Dirigeant.DateEntree) ; vide : la date d'effet commune.</summary>
     internal const string ColonneEntree = "Date d'entrée";
@@ -111,7 +111,7 @@ internal static class DirigeantsV2
             if (refusee) continue;
             rangs[l.Rang] = lus.Count;
             lus.Add(new DirigeantPm(l[ColonneFonction].ToUpperInvariant(), l[ColonneDenomination], l[ColonneForme].ToUpperInvariant(), siren.Length > 0 ? siren : null,
-                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang, l[ColonneGreffePm] is { Length: > 0 } greffe ? greffe : null, pays, entree));
+                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang, l[ColonneGreffePm] is { Length: > 0 } greffe ? greffe : null, pays, entree, l["Correction interne (oui)"].Equals("oui", StringComparison.OrdinalIgnoreCase)));
         }
         foreach (var l in ListeSaisie.Lire(texteRepresentants, etape, champRepresentants, erreurs))
         {
