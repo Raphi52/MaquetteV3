@@ -126,7 +126,7 @@ public static class EcritureRequisitions
         {
             ["AFFRE_DATE_CREATION"] = maintenant, ["AFFRE_ID_UTLST_CREATION"] = agentV2, ["AFFRE_LIBELLE"] = "REQUI",
         }, ct);
-        var (requi, refus) = await DemandeAsync(geste, affaire, "REQUI", "REQUI", agentV2, ct);
+        var (requi, refus) = await DemandeAsync(geste, affaire, "REQUI", "REQUI", ct);
         if (requi is null) return IssueGeste.Refuser($"{refus} La commande n'est pas enregistrée.");
         // La REQUI prend le dossier de sa première commande ; une décision ou un navire n'en a pas (:972-984).
         if (commandes[0] is { Decision: null, Navire: null }) await RattacherAsync(geste, requi.Value.Id, commandes[0].Cible, ct);
@@ -161,7 +161,7 @@ public static class EcritureRequisitions
         var decisions = commandes.Where(c => c.Decision is not null).ToList();
         if (decisions.Count > 0)
         {
-            var (ldec, refusLdec) = await LdecAsync(geste, decisions[0].Decision!, agentV2, ct);
+            var (ldec, refusLdec) = await LdecAsync(geste, decisions[0].Decision!, ct);
             if (ldec is null) return IssueGeste.Refuser($"{refusLdec} La commande n'est pas enregistrée.");
             documents.AddRange(await EcritureDocumentsRequi.SurLaLdecAsync(geste, sortie, ldec.Value.Id, ldec.Value.Numero, decisions, ct));
             await CloturerAsync(geste, ldec.Value.Id, null, ct);
@@ -169,7 +169,7 @@ public static class EcritureRequisitions
         }
         foreach (var c in commandes.Where(c => c.Decision is null))
         {
-            var (demande, refusLpluri) = await DemandeAsync(geste, affaire, GuichetCommandesWeb.NomLpluri(requi.Value.Numero, c.Cible.Nom), "LPLURI", agentV2, ct);
+            var (demande, refusLpluri) = await DemandeAsync(geste, affaire, GuichetCommandesWeb.NomLpluri(requi.Value.Numero, c.Cible.Nom), "LPLURI", ct);
             if (demande is null) return IssueGeste.Refuser($"{refusLpluri} La commande n'est pas enregistrée.");
             await RattacherAsync(geste, demande.Value.Id, c.Cible, ct);
             numeros.Add(demande.Value.Numero);
@@ -207,13 +207,13 @@ public static class EcritureRequisitions
             : (new(n, new(null, null, null, decision.Role, decision.Nom, "", "", null)) { Decision = decision, DjCopie = Nombre(geste, n, RoutesTerminerRequisitions.DjCopie), DjExpedition = Nombre(geste, n, RoutesTerminerRequisitions.DjExpedition) }, null);
     }
 
-    /// <summary>La demande LDEC, sur l'affaire de la décision et nommée d'elle (Demande.CreateDemande, :1530) ; son sequenceur « DECISION_JUD » porte l'instance.</summary>
-    private static async Task<((int Id, string Numero)? Demande, string? Refus)> LdecAsync(GesteEnCours geste, PiecesRequi.Decision d, int? agentV2, CancellationToken ct)
+    /// <summary>La demande LDEC, sur l'affaire de la décision et nommée d'elle (Demande.CreateDemande, :1530) ; ce qu'elle concerne est l'instance (RIG v2 l'ecrivait sous le code DECISION_JUD).</summary>
+    private static async Task<((int Id, string Numero)? Demande, string? Refus)> LdecAsync(GesteEnCours geste, PiecesRequi.Decision d, CancellationToken ct)
     {
         if (d.Affaire is not { } affaire) return (null, $"L'affaire {d.Role} n'a pas de dossier d'affaire.");
-        var (demande, refus) = await DemandeAsync(geste, affaire, d.Nom, "LDEC", agentV2, ct);
+        var (demande, refus) = await DemandeAsync(geste, affaire, d.Nom, "LDEC", ct);
         if (demande is not { } cree) return (null, refus);
-        await CreationV2.RattacherAsync(geste, new CreationV2.DemandeCreee(cree.Id, cree.Numero, affaire), d.Nom, d.Role, $"{d.Role} {d.Repertoire}".Trim(), "DECISION_JUD", d.Instance.ToString(CultureInfo.InvariantCulture), ct);
+        await CreationV2.RattacherAsync(geste, new CreationV2.DemandeCreee(cree.Id, cree.Numero, affaire), d.Nom, d.Role, $"{d.Role} {d.Repertoire}".Trim(), DemandesRcs.Instance, d.Instance.ToString(CultureInfo.InvariantCulture), ct);
         return (cree, null);
     }
 
@@ -233,29 +233,27 @@ public static class EcritureRequisitions
 
     /// <summary>Demande.CreateDemande (Demande.cs:476-524) : numéro DMD, qualifiée « Q », en cours, l'agent, sur l'affaire.</summary>
     private static async Task<((int Id, string Numero)? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, int affaire, string nom,
-        string codeProcessus, int? agentV2, CancellationToken ct)
+        string codeProcessus, CancellationToken ct)
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
         // Demande.CreateDemande : qualifiee « Q », en cours -- son arrivee et sa ligne ouverte avec elle (CreationV2.InsererDemandeAvecArriveeAsync).
         var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, codeProcessus, "Q", new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "Q", ["DMND_EN_COURS"] = true, ["DMND_ID_AFFRE"] = affaire,
-            ["DMND_NOM"] = nom, ["DMND_NUM_INDICATIF"] = "", ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_DATE_CREATION"] = geste.Maintenant,
-            ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche, ["DMND_ID_UTLST"] = agentV2,
+            ["NumeroDemande"] = numero, ["Etat"] = "Q", ["EstEnCours"] = true, ["IdAffaire"] = affaire,
+            ["Nom"] = nom, ["NumeroIndicatif"] = "", ["CodeFonction"] = codeProcessus, ["CreeLe"] = geste.Maintenant,
+            ["NomAgent"] = geste.Agent.NomAffiche,
         }, ct);
         if (id is null) return (null, refusArrivee);
         return ((id.Value, numero), null);
     }
 
     /// <summary>Le dossier (aucun pour un non-inscrit), l'entreprise et le numéro de gestion de la commande sur la demande (PROC_RECH_LET.cs:968-995).</summary>
-    private static Task<int> RattacherAsync(GesteEnCours geste, int demande, EcritureDocumentsRequi.Cible cible, CancellationToken ct)
-        => geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier, DMND_ID_AUTRE = @entreprise, DMND_NUM_INDICATIF = LEFT(@gestion, 14)
-            WHERE DMND_ID_DMND = @id
-            """, ct, new SqlParameter("@dossier", System.Data.SqlDbType.Int) { Value = (object?)cible.Dossier ?? DBNull.Value },
-            new SqlParameter("@entreprise", System.Data.SqlDbType.Int) { Value = (object?)cible.Entreprise ?? DBNull.Value },
-            new SqlParameter("@gestion", cible.Gestion), new SqlParameter("@id", demande));
+    private static async Task RattacherAsync(GesteEnCours geste, int demande, EcritureDocumentsRequi.Cible cible, CancellationToken ct)
+    {
+        await geste.EcrireAsync("UPDATE rcs.Demande SET NumeroIndicatif = LEFT(@gestion, 14) WHERE Id = @id", ct, new SqlParameter("@gestion", cible.Gestion), new SqlParameter("@id", demande));
+        await DemandesRcs.LierAsync(geste, demande, ct, ("IdDossier", cible.Dossier), ("IdEntreprise", cible.Entreprise));
+    }
 
     /// <summary>Demande.Cloturer (Demande.cs:766, :735-756) : validée « V », plus en cours ; <paramref name="nom"/> : le nouveau nom.</summary>
     private static async Task CloturerAsync(GesteEnCours geste, int demande, string? nom, CancellationToken ct)

@@ -988,7 +988,6 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             && await CompteAsync(geste, "SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = @a AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL AND ARTUT_ID_CLIEN IS NOT NULL", affaire, ct) > 0)
             return (null, NonReprisTexte($"La facture des articles tarifés de l'affaire du rôle {o.Role} (Facture.CreateFactureFromTarification et le report des encaissements en attente, RattacherEncaissementNonAffect, Facture.cs:154-233 : absent du socle de facturation, lot 22)", feminin: true));
         if (!await TableAsync(geste, "v2.FACTURE", ct)) return (null, null);
-        var dmnd = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
         var fac = await EditionsV2.ColonnesAsync(geste, "v2.FACTURE", ct);
         string? numero = null;
         int? client = null;
@@ -996,7 +995,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             SELECT TOP (1) d.NumeroDemande AS DMND_NUM_DEMANDE, {(fac.Contains("FACTU_ID_CLIEN") ? "f.FACTU_ID_CLIEN" : "CAST(NULL AS int)")} AS Client
             FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
             WHERE d.IdAffaire = @a AND ISNULL(d.Etat, '') <> 'X'
-            ORDER BY {(dmnd.Contains("DMND_DATE_VALIDATION") ? "d.ValideeLe DESC, " : "")}d.Id DESC
+            ORDER BY d.ValideeLe DESC, d.Id DESC
             """, ct, new SqlParameter("@a", affaire)))
             if (await r.ReadAsync(ct)) (numero, client) = (FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim(), r["Client"] is DBNull ? null : Convert.ToInt32(r["Client"], CultureInfo.InvariantCulture));
         if (numero is null) return (null, null);
@@ -1032,15 +1031,11 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     }
 
     /// <summary>La demande facturee reeditee prend le nom de la demande de l'instance et son drapeau facture (:2775-2777 :
-    /// demandeFacture.DMND_NOM = nomDemande, DMND_FACTURE = true, Sauve).</summary>
+    /// demandeFacture.Nom = nomDemande, facturee, Sauve).</summary>
     private static async Task EcrireFactureReediteeAsync(GesteEnCours geste, string numero, int idDemande, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        // Sur la table nommee : le socle n'admet que les ecritures dans v2.*, rec.* et commun.* (GesteEnCours.ExigerEcritureV2).
-        await geste.EcrireAsync($"""
-            UPDATE rcs.Demande SET Nom = (SELECT i.Nom FROM rcs.Demande AS i WHERE i.Id = @i){(colonnes.Contains("DMND_FACTURE") ? ", EstFacturee = 1" : "")}
-            WHERE NumeroDemande = @n
-            """, ct, new SqlParameter("@i", idDemande), new SqlParameter("@n", numero));
+        // Sur la table nommee : le socle n'admet que les ecritures dans une table nommee (GesteEnCours.ExigerEcritureV2).
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = (SELECT i.Nom FROM rcs.Demande AS i WHERE i.Id = @i), EstFacturee = 1 WHERE NumeroDemande = @n", ct, new SqlParameter("@i", idDemande), new SqlParameter("@n", numero));
     }
 
     /// <summary>

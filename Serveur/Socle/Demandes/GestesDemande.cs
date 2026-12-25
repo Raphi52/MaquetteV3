@@ -265,16 +265,14 @@ internal static class GestesDemande
         try { using var _ = JsonDocument.Parse(saisie.Length == 0 ? "{}" : saisie); }
         catch (JsonException) { return IssueDemande.Refus("La saisie à garder n'est pas lisible (JSON) : rien n'est interrompu."); }
 
-        await using (var cmd = new SqlCommand("""
+        await using (var cmd = new SqlCommand($"""
             MERGE tra.Interruption AS t
             USING (SELECT @id AS IdDemande) AS s ON t.IdDemande = s.IdDemande
             WHEN MATCHED THEN UPDATE SET NumeroDemande = @numero, Etape = @etape, Saisie = @saisie, Agent = @agent, InterrompueLe = @maintenant
             WHEN NOT MATCHED THEN INSERT (IdDemande, NumeroDemande, Etape, Saisie, Agent, InterrompueLe)
                                   VALUES (@id, @numero, @etape, @saisie, @agent, @maintenant);
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'I', DMND_EN_COURS = 0, DMND_DATE_MODIFICATION = @maintenant,
-                                  DMND_ID_DMND_INHIBITRICE = CASE WHEN DMND_INHIBEE = 1 THEN NULL ELSE DMND_ID_DMND_INHIBITRICE END,
-                                  DMND_INHIBEE = 0
-            WHERE DMND_ID_DMND = @id;
+            DELETE FROM rcs.LienDemande WHERE IdDemande = @id AND Nature = N'Bloquante' AND EXISTS (SELECT 1 FROM rcs.Demande WHERE Id = @id AND EstBloquee = 1);
+            UPDATE rcs.Demande SET Etat = N'I', EstEnCours = 0, ModifieeLe = @maintenant, EstBloquee = 0 WHERE Id = @id;
             """, cn, tx))
         {
             cmd.Parameters.AddWithValue("@id", d.Id);

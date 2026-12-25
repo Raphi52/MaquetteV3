@@ -305,15 +305,13 @@ public static class CommandesInfogreffe
         var etat = close ? "V" : CreationV2.EtatQualifiee;
         var valeurs = new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_NOM"] = FluxEntrants.Couper(FluxEntrants.Couper(nom, 255) + complement, 255), ["DMND_NUM_INDICATIF"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(indicatif, 14)),
-            ["DMND_ETAT_DEMANDE"] = etat, ["DMND_EN_COURS"] = !close, ["DMND_CODE_PROSS"] = Processus, ["DMND_ID_DSRCS"] = dossier,
-            ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche, ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_MODIFICATION"] = geste.Maintenant,
-            ["DMND_DATE_VALIDATION"] = close ? geste.Maintenant : null, ["DMND_FOCUS"] = false, ["DMND_ARRIVEE_SAISIE"] = false, ["DMND_EDITION"] = false,
-            ["DMND_INHIBEE"] = false, ["DMND_FACTURE"] = false,
+            ["NumeroDemande"] = numero, ["Nom"] = FluxEntrants.Couper(FluxEntrants.Couper(nom, 255) + complement, 255), ["NumeroIndicatif"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(indicatif, 14)),
+            ["Etat"] = etat, ["EstEnCours"] = !close, ["CodeFonction"] = Processus, ["IdDossier"] = dossier,
+            ["NomAgent"] = geste.Agent.NomAffiche, ["CreeLe"] = geste.Maintenant, ["ModifieeLe"] = geste.Maintenant,
+            ["ValideeLe"] = close ? geste.Maintenant : null, ["EstArriveeSaisie"] = false, ["EstEditee"] = false,
+            ["EstBloquee"] = false, ["EstFacturee"] = false,
         };
-        var presentes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, Processus, etat,
-            valeurs.Where(v => presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, Processus, etat, valeurs, ct);
         return id is { } cree ? (cree, numero) : throw new CommandeRefusee(refusArrivee!);
     }
 

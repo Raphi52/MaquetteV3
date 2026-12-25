@@ -394,7 +394,7 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
             // RIG v2 l'envoie a la date de l'evenement (BDCCR_DATE_ENVOI = dateEP, :562), passee ou non.
             await geste.EcrireAsync("UPDATE v2.BODACC SET BDCCR_DATE_ENVOI = @d WHERE BDCCR_ID_BDCRC = @b", ct,
                 new SqlParameter("@d", date.Date), new SqlParameter("@b", idBodacc));
-            await DossierAsync(geste, idDemande, "2C", idBodacc, ct);
+            await DossierAsync(geste, idDemande, DemandesRcs.AnnonceBodacc, idBodacc, ct);
             morceaux.Add("annonce BODACC");
         }
         if (prep.Jal is { } jal)
@@ -408,15 +408,15 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
                 ["PBLCT_GREFFE_EXTERIEUR"] = jal.GreffeExterieur, ["PBLCT_PUBLICITE_EXTERIEURE"] = jal.PubliciteExterieure,
                 ["PBLCT_ETAT_PUBLICITE"] = jal.Type.Length == 0 ? null : "1", ["PBLCT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             }.Where(v => colPub.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-            await DossierAsync(geste, idDemande, "2U", idPublicite, ct);
+            await DossierAsync(geste, idDemande, DemandesRcs.AnnonceJournal, idPublicite, ct);
             morceaux.Add($"publicité JAL {p.NomJal}");
         }
         return (surInstance.IdSurvenu, surPc.Id, string.Join(", ", morceaux));
     }
 
-    /// <summary>Un dossier de la demande : l'evenement (2V), l'annonce BODACC (2C), la publicite JAL (2U) qu'elle a crees (RIG_DEV, 7029549 et 7029530).</summary>
-    private static Task DossierAsync(GesteEnCours geste, int idDemande, string sequenceur, int id, CancellationToken ct)
-        => DemandesRcs.AjouterObjetAsync(geste, idDemande, sequenceur, id, ct);
+    /// <summary>Un objet de la demande : l'evenement, l'annonce BODACC, la publicite JAL qu'elle a crees (RIG_DEV, 7029549 et 7029530).</summary>
+    private static Task DossierAsync(GesteEnCours geste, int idDemande, string nature, int id, CancellationToken ct)
+        => DemandesRcs.AjouterObjetAsync(geste, idDemande, nature, id, ct);
 
     /// <summary>L'identifiant V2 de l'agent (soc.Compte.IdV2), celui que RIG v2 pose (Utilisateur.GetUtilisateurCourant, :579) ; null sans lui.</summary>
     private static async Task<int?> IdV2Async(GesteEnCours geste, CancellationToken ct)

@@ -525,9 +525,7 @@ internal static class EtapesMjudV2
         if (reprise.Evenement is { } evenement) await ReclamationRefusV2.ReceptionAsync(geste, evenement, reception, survenus: true, ct);
         var (demande, refus) = await DepotsRcsV2.ReprendreDemandeAsync(geste, reprise.Id, "V", ct);
         if (demande is null) return (null, refus);
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_DATE_VALIDATION"))
-            await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d AND ValideeLe IS NULL", ct,
-                new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", reprise.Id));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d AND ValideeLe IS NULL", ct, new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", reprise.Id));
         await CreationV2.LigneRapportAsync(geste, reprise.Id, "V", ct);
         return (new SauvegardeInstanceV2.DemandeValidee(demande.Id, demande.Numero, demande.IdAffaire == 0 ? null : demande.IdAffaire), null);
     }
@@ -713,9 +711,7 @@ internal static class EtapesMjudV2
             : $"{await SauvegardeInstanceV2.NomDesPartiesAsync(geste, i.Id, ct)} {t.Nom}";
         await CreationV2.RattacherAsync(geste, demande, nom.Trim(), i.Role, $"{i.Role} {rep}".Trim(), DemandesRcs.Instance,
             i.Id.ToString(CultureInfo.InvariantCulture), ct);
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_DATE_VALIDATION"))
-            await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d", ct,
-                new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d", ct, new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
         // L'instance chargee rattache la demande a SON affaire et lui cree une arrivee (OPE_INSTANCE.cs:254-262 : DMND_ID_AFFRE = INSTN_ID_AFFRE,
         // Arrivee.CreateArrivee hors creation d'affaire), acceptee ou refusee : RIG_DEV, D2114600652 (refusee) et D2208400667 (acceptee) sont sur
         // l'affaire de leur IP (4291740, 4510952), leur arrivee AUT datee du traitement (A2114600845, A2208700160). L'arrivee, la ligne du rapport

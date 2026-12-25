@@ -36,7 +36,7 @@ internal sealed partial class EcrivainCorrectionFormalite
         if (f.Cle(TDepot) is { } idDepot)
         {
             var champ = formalite ? SupprimerFormalite : SupprimerDepot;
-            if (f.Texte(TDemande, "DMND_CODE_PROSS") == "DCADEMAT") Refuser(champ, "Ce dépôt vient d'une demande dématérialisée (DCADEMAT) : sa suppression est interdite.");
+            if (f.Texte(TDemande, "CodeFonction") == "DCADEMAT") Refuser(champ, "Ce dépôt vient d'une demande dématérialisée (DCADEMAT) : sa suppression est interdite.");
             if (await ExisteAsync(geste, "rcs.ActeDepose", "EtatInpi", "IdDepot = @id AND ISNULL(EtatInpi, '0') NOT IN ('0', '1', '')", idDepot, ct))
                 Refuser(champ, "Des actes de ce dépôt sont en cours de transmission, ou déjà transmis à l'INPI : il ne se supprime pas.");
         }
@@ -79,7 +79,7 @@ internal sealed partial class EcrivainCorrectionFormalite
             if (f.Cle(TPassage) is { } passage) { await Delier("IdPassageCfe"); await Effacer(TPassage, "Id = @id", passage); }
             nom += $" - Suppression formalité {chrono} {(libererFormalite ? "avec" : "sans")} libération du numéro.";
             // Un numero envoye a l'INPI dans un lot ne se rend pas (ULT_SUPPINSC.cls) ; la V3 n'a plus ces lots, clos en 2023.
-            if (libererFormalite && chrono.Length > 0) await Rendre(f.Texte(TDemande, "DMND_NUM_INDICATIF") is var g && g.Contains("AC", StringComparison.Ordinal) ? "RC6" : g.Contains('I') ? "RC5" : "RC1", chrono, date);
+            if (libererFormalite && chrono.Length > 0) await Rendre(f.Texte(TDemande, "NumeroIndicatif") is var g && g.Contains("AC", StringComparison.Ordinal) ? "RC6" : g.Contains('I') ? "RC5" : "RC1", chrono, date);
         }
         if ((formalite || depot) && f.Cle(TDepot) is { } idDepot)
         {
@@ -102,7 +102,7 @@ internal sealed partial class EcrivainCorrectionFormalite
             if (libererDepot && SeriesDepot.TryGetValue(categorie, out var serie)) await Rendre(serie, numero, f.Valeur(TDepot, "DateDepot") as DateTime?);
         }
         if (!formalite) return nom;
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_ACTRC = NULL WHERE DMND_ID_ACTRC = @a", ct, new SqlParameter("@a", action));
+        await geste.EcrireAsync("DELETE FROM rcs.DemandeObjet WHERE IdAction = @a", ct, new SqlParameter("@a", action));
         await Effacer(TAction, "Id = @id", action);
         return nom;
     }

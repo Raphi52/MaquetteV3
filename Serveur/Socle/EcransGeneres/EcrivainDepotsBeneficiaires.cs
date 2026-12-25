@@ -214,7 +214,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         var (depot, refus) = await DepotsRcsV2.EcrireAsync(geste, new DepotsRcsV2.DepotSaisi(CodeProcessus, entite, arrivee, dateDepot, "N", "RDB",
             EnvoiInpi: false, Gratuit: code == "BEN", SaisieSimplifiee: true, code, DateEffet: null, TexteEvenement, acte, dateActe,
             DescriptionActe: $"{nomPiece} du {dateActe:dd/MM/yyyy}")
-        { DepotEnPlus = enPlus, IdDemandeExistante = demat?.Id, Focus = !entite.EstDossier }, ct);
+        { DepotEnPlus = enPlus, IdDemandeExistante = demat?.Id }, ct);
         if (depot is null) return Rouge(EtapeActes, ChampDateDepot, refus!);
 
         // La facture.
@@ -245,11 +245,11 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
             idClientFacture = facture.Facture.Client;
         }
 
-        // Les editions : la facture au client facture, le reste au client d'expedition (PROC_DASBEN.cs:1612 : DMND_ID_CLIENT_EXPEDITION).
+        // Les editions : la facture au client facture, le reste au client d'expedition (PROC_DASBEN.cs:1612).
         var clientFacture = await EditionsRcsV2.DestinataireAsync(geste, idClientFacture, null, ct);
         var expedition = facturation.Expedition?.Id is { } idExpedition && idExpedition != idClientFacture
             ? await EditionsRcsV2.DestinataireAsync(geste, idExpedition, null, ct) : clientFacture;
-        if (expedition is not null && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION", ct))
+        if (expedition is not null)
             await geste.EcrireAsync("UPDATE rcs.Demande SET IdClientExpedition = @c WHERE Id = @id", ct,
                 new SqlParameter("@c", expedition.IdClient), new SqlParameter("@id", depot.IdDemande));
         var editions = await EditionsRcsV2.EcrireAsync(geste, entite,
@@ -470,9 +470,9 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DAS", ct)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, x.DMTDAS_DATE_CREATION, d.DMND_ID_DSRCS, d.DMND_ID_AUTRE
-            FROM v2.DEMANDE AS d WITH (UPDLOCK) JOIN v2.DEMAT_DAS AS x ON x.DMTDAS_ID_DMND = d.DMND_ID_DMND
-            WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = 'DASBEN' AND d.DMND_ETAT_DEMANDE = 'Q'
+            SELECT TOP (1) d.Id, x.DMTDAS_DATE_CREATION, d.IdDossier, d.IdNonInscrit
+            FROM rcs.DemandeLiee AS d WITH (UPDLOCK) JOIN v2.DEMAT_DAS AS x ON x.DMTDAS_ID_DMND = d.Id
+            WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DASBEN' AND d.Etat = 'Q'
                   AND ISNULL(x.DMTDAS_ETAT_TRAITEMENT, '') <> '10' AND ISNULL(x.DMTDAS_CODE_EMETTEUR, '') NOT IN ('ARRIVEE', 'J0001')
             """, ct, new SqlParameter("@n", numero.Trim()));
         if (!await r.ReadAsync(ct)) return null;

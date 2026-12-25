@@ -819,7 +819,7 @@ internal static class FacturationV2
     /// <summary>
     /// OPE_FACTU_RCS._GetClientLastDemande (:179-233) : le client de la facture du dernier dépôt validé du même processus pour ce
     /// dossier, actif et autre que l'entreprise elle-même (FDDA 14250), et son client d'expédition, actif : celui de la demande
-    /// (DMND_ID_CLIENT_EXPEDITION), sinon le client de la PREMIÈRE ÉDITION de ce dépôt qui a un destinataire, s'il n'est pas le client de la
+    /// (IdClientExpedition), sinon le client de la PREMIÈRE ÉDITION de ce dépôt qui a un destinataire, s'il n'est pas le client de la
     /// facture (:205-217 : ses demandes d'édition, DEMANDE_EDITION -> INFO_DESTINATAIRE ; à défaut ses lignes d'édition d'un processus VB6,
     /// LIGNE_EDITION). Une demande dématérialisée (<paramref name="demat"/>) ne reprend pas ce client d'expédition (FT 15336, :216-219).
     /// </summary>
@@ -829,16 +829,14 @@ internal static class FacturationV2
         string codeProcessus, bool demat, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.FACTURE", ct)) return (null, null);
-        var avecExpedition = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION", ct);
         int idClient, idDemande;
         int? idExpedition;
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) f.FACTU_ID_CLIEN, {(avecExpedition ? "d.DMND_ID_CLIENT_EXPEDITION" : "CAST(NULL AS int)")}, d.DMND_ID_DMND
-            FROM v2.DEMANDE AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
-            WHERE d.{(entite.EstDossier ? "DMND_ID_DSRCS" : "DMND_ID_AUTRE")} = @e AND d.DMND_CODE_PROSS = @p AND d.DMND_ETAT_DEMANDE = 'V'
-                  AND f.FACTU_ID_CLIEN IS NOT NULL
-            ORDER BY d.DMND_ID_DMND DESC
-            """, ct, new SqlParameter("@e", entite.Id), new SqlParameter("@p", codeProcessus)))
+            SELECT TOP (1) f.FACTU_ID_CLIEN, d.IdClientExpedition, d.Id
+            FROM rcs.DemandeLiee AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
+            WHERE d.{(entite.EstDossier ? "IdDossier" : "IdNonInscrit")} = @e AND d.CodeFonction = @p AND d.Etat = 'V' AND f.FACTU_ID_CLIEN IS NOT NULL
+            ORDER BY d.Id DESC
+            """, ct, new SqlParameter("@e", (object?)(entite.EstDossier ? entite.Id : entite.IdDossier) ?? DBNull.Value), new SqlParameter("@p", codeProcessus)))
         {
             if (!await r.ReadAsync(ct)) return (null, null);
             idClient = r.GetInt32(0);
@@ -1465,7 +1463,7 @@ internal static class FacturationV2
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", enSommeil));
             reactive = (enSommeil, p.Client.Abrege);
         }
-        if (p.Expedition?.Id is { } expe && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION", ct))
+        if (p.Expedition?.Id is { } expe)
             await geste.EcrireAsync("UPDATE rcs.Demande SET IdClientExpedition = @c WHERE Id = @id", ct,
                 new SqlParameter("@c", expe), new SqlParameter("@id", d.IdDemande));
         if (p.Encaissement is not { } e) return (reactive, null, null);

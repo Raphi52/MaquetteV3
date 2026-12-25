@@ -302,8 +302,8 @@ public static partial class EcritureCommandesWeb
         foreach (var (validation, choix) in editions)
         {
             if (await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE SET DMND_ID_DMND_MERE=@mere
-                WHERE DMND_ID_DMND=@id AND DMND_ID_DMND_MERE IS NULL AND DMND_ETAT_DEMANDE='V' AND DMND_EN_COURS=0
+                INSERT INTO rcs.LienDemande (IdDemande, IdDemandeOrigine, Nature)
+                SELECT d.Id, @mere, N'Fille' FROM rcs.DemandeLiee AS d WITH (UPDLOCK) WHERE d.Id = @id AND d.IdDemandeMere IS NULL AND d.Etat = N'V' AND d.EstEnCours = 0
                 """, ct, new("@mere", mere.Id), new("@id", validation.Demande)) != 1)
                 return IssueGeste.Refuser("Le rattachement de la commande a changé.");
             if (await Editer(validation, choix, choix.Documents.FindAll(d => d.Maquette != MaquetteLettre)) is { } echec)

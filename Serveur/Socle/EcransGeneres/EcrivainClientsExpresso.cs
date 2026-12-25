@@ -805,7 +805,7 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
     private static readonly (string Table, string Colonne)[] Reprises =
     [
         ("v2.ARTICLE_UTILISE", "ARTUT_ID_CLIEN"), ("v2.ENCAISSEMENT_EMIS_RATES", "ENCER_ID_CLIENT"), ("v2.FACTURE", "FACTU_ID_CLIEN"),
-        ("v2.VENTILATION", "VENTI_ID_CLIEN"), ("v2.EXPRIMER", "X_EXPRM_ID_CLIEN"), ("v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION"),
+        ("v2.VENTILATION", "VENTI_ID_CLIEN"), ("v2.EXPRIMER", "X_EXPRM_ID_CLIEN"), ("rcs.Demande", "IdClientExpedition"),
         ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("v2.LETTRAGE", "LTTRG_ID_CLIEN"), ("v2.MANDATAIRE", "MNDTR_ID_CLIEN"), ("v2.AFFAIRE", "AFFRE_ID_CLIEN"),
     ];
 
@@ -1029,12 +1029,7 @@ internal sealed class EcrivainProvisionsClients : IEcrivainEcran
         await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = @agent WHERE AFFRE_ID_AFFRE = @id", ct,
             new SqlParameter("@libelle", $"VENTILATION du compte client : {idClient} ({client.Abrege})"), new SqlParameter("@agent", (object?)utilisateur ?? DBNull.Value),
             new SqlParameter("@id", demande.IdAffaire));
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        var valeurs = new List<(string Colonne, object Valeur)> { ("DMND_NOM", LecteurProvisionsClients.PrefixeDemande + idClient) };
-        foreach (var (colonne, valeur) in new (string, object)[] { ("DMND_FOCUS", 1), ("DMND_ETAT_PROSS", "1") })
-            if (colonnes.Contains(colonne)) valeurs.Add((colonne, valeur));
-        await geste.EcrireAsync($"UPDATE rcs.Demande SET {string.Join(", ", valeurs.Select(v => $"{v.Colonne} = @{v.Colonne}"))} WHERE DMND_ID_DMND = @id", ct,
-            [.. valeurs.Select(v => new SqlParameter("@" + v.Colonne, v.Valeur)), new SqlParameter("@id", demande.Id)]);
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = @nom WHERE Id = @id", ct, new SqlParameter("@nom", LecteurProvisionsClients.PrefixeDemande + idClient), new SqlParameter("@id", demande.Id));
         // :334 n'écrit que le client et la demande ; le reste vient des DEFAULT de RIG v2 (EXPRIMER.sql), absents de la base V3 : SQL 515
         // « Cannot insert the value NULL into column 'X_EXPRM_DESIGNATION' » sur la copie de dev, capture du 11/12/2026.
         await GuichetCommandesWeb.ExprimerAsync(geste, demande.Id, client.Id, ct);

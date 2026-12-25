@@ -2555,7 +2555,6 @@ internal sealed class EcrivainCorrectionErreur : IEcrivainEcran
         var erreurs = new List<ChampEnErreur>();
         var traces = new List<TraceGeste>();
         var faites = new List<string>();
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
         foreach (var numero in geste.Demande.Ids)
         {
             int? affaire = null;
@@ -2570,12 +2569,10 @@ internal sealed class EcrivainCorrectionErreur : IEcrivainEcran
             if (num is null) return IssueGeste.Refuser("Votre demande n'a pu aboutir : une erreur bloquante s'est produite. " + refusNumero);
             var valeurs = new Dictionary<string, object?>
             {
-                ["DMND_NUM_DEMANDE"] = num, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = "FACT", ["DMND_ID_AFFRE"] = affaire, ["DMND_DATE_CREATION"] = geste.Maintenant,
-                ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche, ["DMND_NOM"] = "Récupération facture sans demande", ["DMND_FACTURE"] = true,
-                ["DMND_FOCUS"] = 1, ["DMND_ETAT_PROCESSUS"] = 1,
+                ["NumeroDemande"] = num, ["Etat"] = "V", ["CodeFonction"] = "FACT", ["IdAffaire"] = affaire, ["CreeLe"] = geste.Maintenant,
+                ["EstEnCours"] = false, ["NomAgent"] = geste.Agent.NomAffiche, ["Nom"] = "Récupération facture sans demande", ["EstFacturee"] = true,
             };
-            var (idDemande, refus) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, "FACT", "V",
-                valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            var (idDemande, refus) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, "FACT", "V", valeurs, ct);
             if (idDemande is null) return IssueGeste.Refuser("Votre demande n'a pu aboutir : une incompatibilité a été détectée dans la base de donnée. " + refus);
             await geste.EcrireAsync("UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUM_DEMANDE = @d WHERE ARTUT_NUMERO_FACTURE = @n", ct, new SqlParameter("@d", num), new SqlParameter("@n", numero));
             await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = @d WHERE FACTU_NUMERO_FACTURE = @n", ct, new SqlParameter("@d", num), new SqlParameter("@n", numero));

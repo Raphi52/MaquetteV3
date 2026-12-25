@@ -206,8 +206,8 @@ internal static class SauvegardeInstanceV2
 
     /// <summary>
     /// Une demande validee <paramref name="codeProcessus"/> : numerotee (DMD), ecrite a l'etat V avec <paramref name="dossiers"/>
-    /// (sequenceur, valeur), puis <see cref="ValiderAsync"/>. L'auteur : le nom de l'agent dans DMND_NOM_UTILISATEUR. <paramref name="numeros"/>
-    /// vide : DMND_LES_NUMEROS nul, comme une demande creee sans numeros (Demande.CreateDemande(affaire, nom, indicatif, code), Demande.cs:546 ;
+    /// (la nature et l'identifiant de ce qu'elle concerne, rcs.DemandeObjet), puis <see cref="ValiderAsync"/>. L'auteur : le nom de l'agent (NomAgent). <paramref name="numeros"/>
+    /// vide : Numeros nul, comme une demande creee sans numeros (Demande.CreateDemande(affaire, nom, indicatif, code), Demande.cs:546 ;
     /// la demande RETOURLRAR, EcrivainRetoursLrar, lot 55 du plan-0b5d53ce).
     /// <paramref name="etat"/> (lot 42 du plan-0b5d53ce, 10/12/2026 : extension, « V » par defaut) : « N », la demande MJUD reclamee
     /// (ETP_RECLAM_REFUS, Processus.Reclamer) -- ecrite a cet etat, son arrivee, sa categorie et sa ligne du rapport closes a « N », sans
@@ -218,16 +218,16 @@ internal static class SauvegardeInstanceV2
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
+        var id = await DemandesRcs.CreerAsync(geste, new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = etat, ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_DATE_CREATION"] = geste.Maintenant,
-            ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
+            ["NumeroDemande"] = numero, ["Etat"] = etat, ["CodeFonction"] = codeProcessus, ["CreeLe"] = geste.Maintenant,
+            ["EstEnCours"] = false, ["NomAgent"] = geste.Agent.NomAffiche,
             // DEMANDE.Sauve retire les blancs du nom (RigBaseGreffe\GREFFE\DEMANDE.cs:655), DMND_NOM_LENGTH = 255.
-            ["DMND_NOM"] = nom?.Trim() is not { } n ? null : n.Length <= 255 ? n : n[..255],
-            ["DMND_NUM_INDICATIF"] = indicatif, ["DMND_LES_NUMEROS"] = numeros.Length == 0 ? null : numeros.Length <= 128 ? numeros : numeros[..128], ["DMND_ID_AFFRE"] = idAffaire,
+            ["Nom"] = nom?.Trim() is not { } n ? null : n.Length <= 255 ? n : n[..255],
+            ["NumeroIndicatif"] = indicatif, ["Numeros"] = numeros.Length == 0 ? null : numeros.Length <= 128 ? numeros : numeros[..128], ["IdAffaire"] = idAffaire,
         }, ct);
-        foreach (var (sequenceur, valeur) in dossiers)
-            await DemandesRcs.AjouterObjetAsync(geste, id, sequenceur, valeur, ct);
+        foreach (var (nature, valeur) in dossiers)
+            await DemandesRcs.AjouterObjetAsync(geste, id, nature, valeur, ct);
         var refusValidation = await ValiderAsync(geste, id, codeProcessus, ct, etat);
         return refusValidation is null ? (new DemandeValidee(id, numero, idAffaire), null) : (null, refusValidation);
     }
@@ -238,20 +238,7 @@ internal static class SauvegardeInstanceV2
     /// </summary>
     internal static async Task<string?> ValiderAsync(GesteEnCours geste, int idDemande, string codeProcessus, CancellationToken ct, string etat = "V")
     {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct);
         if (etat == "V") await CreationV2.DaterValidationAsync(geste, idDemande, ct);
-        // L'agent de la demande : Demande.Sauve pose l'utilisateur courant (DMND_ID_UTLST = UTLST_ID_UTLST, Demande\Demande.cs:605-607) ;
-        // dans la V3, son identifiant RIG v2 (soc.Compte.IdV2, la lecture de CreationV2.IdV2Async). Sans identifiant RIG v2, rien.
-        if (colonnes.Contains("DMND_ID_UTLST"))
-        {
-            int? idV2;
-            await using (var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
-                             new SqlParameter("@c", geste.Agent.CompteWindows)))
-                idV2 = await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
-            if (idV2 is { } agent)
-                await geste.EcrireAsync("UPDATE rcs.Demande SET IdCompte = @u WHERE Id = @d AND IdCompte IS NULL", ct,
-                    new SqlParameter("@u", agent), new SqlParameter("@d", idDemande));
-        }
         var (_, refus) = await CreationV2.EnregistrerDemandeAsync(geste, idDemande, codeProcessus, etat, ct);
         return refus;
     }

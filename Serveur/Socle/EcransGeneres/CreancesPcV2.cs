@@ -311,15 +311,14 @@ internal static class CreancesPcV2
     /// Ce que Demande.CreateDemandeSeule et CreateLigneRappGene ecrivent avec la demande d'une creance (Demande.cs:657-683 et :625-631 ;
     /// IntegrationCreances.cs:131-138) : sa CATEGORIE (Metier.CategorieId(« INTCREA ») -- dans la base V3 le type de demande rec.TypeDemande de
     /// reference INTCREA ; aucun, rien, comme RIG_DEV ou aucune CATEGORIE n'a cette reference) et sa LIGNE DU RAPPORT GENERAL (LigneRappGene.cs:53-74 :
-    /// la demande, l'agent, la date du jour, ligne 1, l'heure de debut, le poste), qui reste OUVERTE. Ni arrivee (DMND_ID_ARRV vide) ni verrou
+    /// la demande, l'agent, la date du jour, ligne 1, l'heure de debut, le poste), qui reste OUVERTE. Ni arrivee ni verrou
     /// d'affaire : mesure sur RIG_DEV le 03/12/2026 (demandes 7024785, 7024786 : sans arrivee, affaire sans agent, ligne sans heure de fin).
     /// C'est ce qui separe cette demande de CreationV2.EnregistrerDemandeAsync (lot 5, socle des demandes de la V3), qui pose l'arrivee
     /// et verrouille l'affaire ; les colonnes ecrites sont les siennes (EcritureDemandes.cs:77). Une table absente (banc) n'est pas ecrite.
     /// </summary>
     internal static async Task CategorieEtLigneAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_ID_CTGR")
-            && await EcransMain.DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
+        if (await EcransMain.DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
         {
             int? categorie;
             await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.TypeDemande WHERE Reference = 'INTCREA' ORDER BY Id", ct))

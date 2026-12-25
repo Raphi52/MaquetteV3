@@ -187,8 +187,8 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
         var (resteFormalite, resteDepot) = (supprimer ? "" : numeros.Formalite, supprimer || supprimerDepot ? "" : numeros.Depot);
         await geste.EcrireAsync($"""
             UPDATE rcs.Demande SET NumeroIndicatif = NULLIF(@gestion, ''), Numeros = NULLIF(@numeros, '') WHERE Id = @id;{DemandesRcs.Lier("IdDossier", "@dossier", "@id")}{DemandesRcs.Lier("IdAction", "@action", "@id")}
-            """, ct, new SqlParameter("@gestion", sets.GetValueOrDefault(TDemande)?.GetValueOrDefault("DMND_NUM_INDICATIF") as string ?? f.Texte(TDemande, "DMND_NUM_INDICATIF")),
-            new SqlParameter("@dossier", System.Data.SqlDbType.Int) { Value = f.Valeur(TAction, "IdDossier") ?? f.Valeur(TDemande, "DMND_ID_DSRCS") ?? DBNull.Value },
+            """, ct, new SqlParameter("@gestion", sets.GetValueOrDefault(TDemande)?.GetValueOrDefault("NumeroIndicatif") as string ?? f.Texte(TDemande, "NumeroIndicatif")),
+            new SqlParameter("@dossier", System.Data.SqlDbType.Int) { Value = f.Valeur(TAction, "IdDossier") ?? f.Valeur(TDemande, "IdDossier") ?? DBNull.Value },
             new SqlParameter("@action", System.Data.SqlDbType.Int) { Value = supprimer ? DBNull.Value : f.Cle(TAction)! }, new SqlParameter("@numeros", resteFormalite.Length + resteDepot.Length == 0 ? "" : $"{resteFormalite}-{resteDepot}"),
             new SqlParameter("@id", idTrace));
         if (!Coche(SectionEditions, SansKbis))
@@ -203,7 +203,7 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
         var quoi = numeros.Formalite.Length > 0 ? $"la formalité {numeros.Formalite}" : numeros.Depot.Length > 0 ? $"le dépôt {numeros.Depot}" : $"la formalité de la demande {f.Numero}";
         var message = supprimer ? $"{Majuscule(quoi)} est supprimée" : supprimerDepot ? $"Le dépôt {numeros.Depot} est supprimé" : apres.Count == 0 && suite.Length == 0 ? $"{Majuscule(quoi)} est enregistrée, sans changement" : $"{Majuscule(quoi)} est corrigée";
         return IssueGeste.Ecrit($"{message} dans la base du greffe, demande {trace} validée{(suites.Count == 0 ? "" : " ; " + string.Join(" ; ", suites))}.", [idTexte],
-            new TraceGeste("dossier", $"{quoi} ({(f.Designation.Length > 0 ? f.Designation : f.Texte(TDemande, "DMND_NOM"))})", idTexte, supprimer ? "a supprime" : "a modifie",
+            new TraceGeste("dossier", $"{quoi} ({(f.Designation.Length > 0 ? f.Designation : f.Texte(TDemande, "Nom"))})", idTexte, supprimer ? "a supprime" : "a modifie",
                 supprimer || supprimerDepot ? new { f.Tables, f.Evenements, f.Mentions, f.Parties } : avant, supprimer ? null : supprimerDepot ? new { Depot = "supprimé" } : new { Demande = trace, Suite = suite, Valeurs = apres }));
     }
 
@@ -212,7 +212,7 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
     /// <summary>Le nom de la demande XACTION (ULT_NOMDEMXACT.cs) : l'entreprise, precedee du libelle de l'evenement d'une fusion ou d'un apport ; sans entreprise, le nom de la demande corrigee.</summary>
     private static async Task<string> NomAsync(GesteEnCours geste, Lue f, List<LigneSaisie>? evenements, CancellationToken ct)
     {
-        var nom = f.Designation.Length > 0 ? f.Designation : f.Texte(TDemande, "DMND_NOM");
+        var nom = f.Designation.Length > 0 ? f.Designation : f.Texte(TDemande, "Nom");
         var codes = evenements?.Select(e => e.Valeurs["TypeEvenement"] as string) ?? f.Evenements.Select(e => (e["TypeEvenement"] as string)?.Trim());
         if (codes.FirstOrDefault(c => EvenementsNommes.Contains(c)) is not { } code) return nom;
         await using var r = await geste.LireAsync("SELECT LibelleEdition FROM rcs.TypeEvenementRegistre WHERE Code = @c", ct, new SqlParameter("@c", code));

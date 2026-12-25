@@ -116,7 +116,7 @@ public sealed class ReglesDemandes : IReglesImport
     [
         new("2J", "Instance", "IdInstance", "INSTANCE", "INSTN_ID_INSTN"), new("2P", "Procedure", "IdProcedure", "PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL"), new("2R", "Prevention", "IdPrevention", "PREVENTION", "PREVE_ID_PREVE"),
         new("2V", "Evenement", "IdEvenement", "EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR"), new("2W", "Decision", "IdDecision", "DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC"),
-        new("DECISION_JUD", "Decision", "IdDecision", "DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC"), new("2F", "Mesure", "IdMesure", "MESURE", "MSINS_ID_MSINS"), new("2D", "DepotProcedure", "IdDepotProcedure", "DEPOT_PC", "DPTPC_ID_DPTPC"),
+        new("DECISION_JUD", "Instance", "IdInstance", "INSTANCE", "INSTN_ID_INSTN"), new("2F", "Mesure", "IdMesure", "MESURE", "MSINS_ID_MSINS"), new("2D", "DepotProcedure", "IdDepotProcedure", "DEPOT_PC", "DPTPC_ID_DPTPC"),
         new("2C", "AnnonceBodacc", "IdAnnonceBodacc", "BODACC", "BDCCR_ID_BDCRC"), new("2U", "AnnonceJournal", "IdAnnonceJournal", "PUBLICITE", "PBLCT_ID_PBLCT"), new("2I", "Enrolement", "IdEnrolement", "DEMAT_RPJC_ENR", "RPJCE_ID_RPJCE"),
         new("3E", "InscriptionRecue", "IdInscriptionRecue", "EDI_IM_INSCRIPTION", "IMINS_ID_IMINS"),
         new("R", "Dossier", "IdDossier", DossierV2, "DSSRC_ID_DSRCS", "DMND_ID_DSRCS", SelonLaLigne: true), new("N", "NonInscrit", "IdDossier", NonInscritV2, "NINSC_ID_NINSC", "DMND_ID_AUTRE", SelonLaLigne: true),
@@ -143,8 +143,9 @@ public sealed class ReglesDemandes : IReglesImport
             Jointure = $"JOIN (SELECT vue.{Cle} AS Id, vue.DMND_ID_DSRCS, vue.DMND_ID_ACTRC, vue.DMND_ID_INSCR, vue.DMND_ID_AUTRE FROM dbo.{Demande} AS vue) AS sademande ON sademande.Id = DSSDM_ID_DMND",
             Ecartees =
             [
-                // L'autre code de la meme decision, et l'objet que la demande nomme deja dans sa colonne.
-                new($"{Code} = 'DECISION_JUD' AND EXISTS (SELECT 1 FROM dbo.{Dossier} AS dit WHERE dit.DSSDM_ID_DMND = {Dossier}.DSSDM_ID_DMND AND dit.{Code} = '2W')", "la meme demande dit deja sa decision (2W)"),
+                // DECISION_JUD dit l'INSTANCE de la decision envoyee (LDEC), malgre son nom : 306 valeurs sur 306 sont l'instance de l'affaire de la demande, aucune n'en est une decision (RIG_DEV, 25/12/2026).
+                new($"{Code} = 'DECISION_JUD' AND EXISTS (SELECT 1 FROM dbo.{Dossier} AS dit WHERE dit.DSSDM_ID_DMND = {Dossier}.DSSDM_ID_DMND AND dit.{Code} = '2J')", "la meme demande dit deja son instance (2J)"),
+                // L'objet que la demande nomme deja dans sa colonne.
                 new(string.Join(" OR ", Sequenceurs.Where(s => s.Redite is not null).Select(s => $"{Code} = '{s.Code}' AND {Entier} = {s.Redite}")), "la demande nomme deja cet objet dans sa colonne"),
                 new(string.Join(" OR ", Sequenceurs.Select(s => $"{Code} = '{s.Code}' AND NOT EXISTS (SELECT 1 FROM dbo.{s.TableV2} AS vis WHERE vis.{s.CleV2} = {Entier})")), Disparu),
                 new($"{Code} IN ('C', 'S', 'D', '8J')", "une collection, une selection, une surveillance ou un modele : listes de travail de RIG v2, archivees (modele-cible.tsv)"),

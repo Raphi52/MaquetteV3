@@ -248,14 +248,13 @@ public static class DematActes
             """, ct, new SqlParameter("@libelle", "DAS Demat " + das.T("companyName")), new SqlParameter("@a", cree.IdAffaire),
             new SqlParameter("@total", SqlDbType.Money) { Value = das.Montant is { } t ? t / 100m : DBNull.Value }, new SqlParameter("@agent", DematComptesAnnuels.AgentEdi));
         await g.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = NULLIF(@nom, ''), DMND_NUM_INDICATIF = @gestion, DMND_ID_DSRCS = @dossier, DMND_ARRIVEE_SAISIE = 1,
-               DMND_NUM_LIAISON = @liasse, DMND_EN_COURS = 0, DMND_ETAT_DEMANDE = 'Q',
-               DMND_ID_UTLST = (SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id),
-               DMND_NOM_UTILISATEUR = ISNULL((SELECT TOP (1) Nom FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id), @agent)
-            WHERE DMND_ID_DMND = @id
+            UPDATE rcs.Demande SET Nom = NULLIF(@nom, ''), NumeroIndicatif = @gestion, EstArriveeSaisie = 1, NumeroLiaison = @liasse, EstEnCours = 0, Etat = 'Q',
+               IdCompte = (SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id),
+               NomAgent = ISNULL((SELECT TOP (1) Nom FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id), @agent)
+            WHERE Id = @id
             """, ct, new SqlParameter("@nom", nom), new SqlParameter("@gestion", (object?)dossier?.NumeroGestion ?? DBNull.Value),
-            new SqlParameter("@dossier", (object?)dossier?.Id ?? DBNull.Value), new SqlParameter("@liasse", das.Liasse),
-            new SqlParameter("@agent", DematComptesAnnuels.AgentEdi), new SqlParameter("@id", cree.Id));
+            new SqlParameter("@liasse", das.Liasse), new SqlParameter("@agent", DematComptesAnnuels.AgentEdi), new SqlParameter("@id", cree.Id));
+        await DemandesRcs.LierAsync(g, cree.Id, ct, ("IdDossier", dossier?.Id));
         var id = await g.InsererAsync("v2.DEMAT_DAS", "DMTDAS_ID_DMTDAS", new Dictionary<string, object?>
         {
             ["DMTDAS_DATE_CREATION"] = g.Maintenant, ["DMTDAS_ETAT_TRAITEMENT"] = DematComptesAnnuels.EtatDematIntegre, ["DMTDAS_CODE_EMETTEUR"] = "J0001",

@@ -79,8 +79,8 @@ internal sealed partial class FluxInscriptions
         if (e.IdDemande is not { } idDemande || await x.DemandeAsync(idDemande) is not { } demande) return null;
         await x.PreparerAsync();
         // Sans inscription en base (refus, réclamation d'une demande pas encore validée), celle de la saisie interrompue.
-        var enBase = demande["DMND_ID_INSCR"] is int idInscription ? await x.InscriptionLigneAsync(idInscription) : null;
-        var contenu = enBase is not null ? await x.ContenuAsync(enBase) : demande.Vide("DMND_ID_INSCR") ? await x.ContenuSaisiAsync(demande) : null;
+        var enBase = demande["IdSurete"] is int idInscription ? await x.InscriptionLigneAsync(idInscription) : null;
+        var contenu = enBase is not null ? await x.ContenuAsync(enBase) : demande.Vide("IdSurete") ? await x.ContenuSaisiAsync(demande) : null;
         var inscription = contenu?.Inscription;
         var principale = await x.DemandePrincipaleAsync(demande);
         var (travail, fraicheur) = await DatesTravail.EnVigueurAsync(cn, null, "WINS", maintenant, ct);
@@ -269,13 +269,13 @@ internal sealed partial class FluxInscriptions
             """) ?? new([]);
     }
 
-    private Task<Ligne?> DemandeAsync(int id) => UneAsync("SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND = @p", id);
+    private Task<Ligne?> DemandeAsync(int id) => UneAsync("SELECT * FROM rcs.DemandeLiee WHERE Id = @p", id);
 
     /// <summary>Demande.DemandePrincipaleCINS (Demande.cs:241-247) : la demande mère si elle est une CINS, sinon la CINS de l'affaire modifiée en dernier.</summary>
     private async Task<Ligne?> DemandePrincipaleAsync(Ligne demande)
-        => demande["DMND_ID_DMND_MERE"] is int mere && await DemandeAsync(mere) is { } m && m.T("DMND_CODE_PROSS") == "CINS" ? m
-           : demande["DMND_ID_AFFRE"] is int affaire
-               ? await UneAsync("SELECT TOP (1) * FROM rcs.Demande WHERE IdAffaire = @p AND CodeFonction = 'CINS' ORDER BY ModifieeLe DESC, Id", affaire)
+        => demande["IdDemandeMere"] is int mere && await DemandeAsync(mere) is { } m && m.T("CodeFonction") == "CINS" ? m
+           : demande["IdAffaire"] is int affaire
+               ? await UneAsync("SELECT TOP (1) * FROM rcs.DemandeLiee WHERE IdAffaire = @p AND CodeFonction = 'CINS' ORDER BY ModifieeLe DESC, Id", affaire)
                : null;
 
     private Task<Ligne?> InscriptionLigneAsync(int id) => UneAsync("SELECT * FROM rcs.Surete WHERE Id = @p", id);
@@ -337,7 +337,7 @@ internal sealed partial class FluxInscriptions
     {
         var etape = Etape("enteteEditionRcs");
         var facture = await FactureAsync(demande) ?? (principale is null ? null : await FactureAsync(principale));
-        etape.Operation("demande").Ult("NumDemande", demande.T("DMND_NUM_DEMANDE")).Ult("NumParticulier", inscription?.T("NumeroInscription"))
+        etape.Operation("demande").Ult("NumDemande", demande.T("NumeroDemande")).Ult("NumParticulier", inscription?.T("NumeroInscription"))
             .Ult("NumFacture", facture?.T("FACTU_NUMERO_FACTURE"));
         Coordonnees(etape).Ult("MailRCS", _coordonnees.T("CourrielRcs"));
         AdresseGreffe(etape);
@@ -353,10 +353,10 @@ internal sealed partial class FluxInscriptions
         etape.Operation("Edition").Ult("ModeEnvoi", mode);
     }
 
-    private Task<Ligne?> FactureAsync(Ligne demande) => UneAsync("SELECT TOP (1) * FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p ORDER BY FACTU_NUMERO_FACTURE", demande.T("DMND_NUM_DEMANDE"));
+    private Task<Ligne?> FactureAsync(Ligne demande) => UneAsync("SELECT TOP (1) * FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p ORDER BY FACTU_NUMERO_FACTURE", demande.T("NumeroDemande"));
 
     /// <summary>Demande.factureByAffaire : la première facture de l'affaire.</summary>
-    private async Task<Ligne?> FactureAffaireAsync(Ligne demande) => demande["DMND_ID_AFFRE"] is int affaire
+    private async Task<Ligne?> FactureAffaireAsync(Ligne demande) => demande["IdAffaire"] is int affaire
         ? await UneAsync("""
             SELECT TOP (1) f.* FROM v2.FACTURE AS f JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.IdAffaire = @p
             ORDER BY f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE
@@ -396,7 +396,7 @@ internal sealed partial class FluxInscriptions
     {
         async Task<string> Agent(Ligne? d)
         {
-            if (d?["DMND_ID_UTLST"] is not int id || await UneAsync("SELECT TOP (1) Prenom, Nom, Abrege FROM soc.Compte WHERE IdV2 = @p", id) is not { } u) return "";
+            if (d?["IdCompte"] is not int id || await UneAsync("SELECT TOP (1) Prenom, Nom, Abrege FROM soc.Compte WHERE Id = @p", id) is not { } u) return "";
             return await GreffeEditions.ReglageAsync(_cn, "INITIALES_POUR_INTERLOCUTEUR", _ct) == "1" ? u.T("Abrege") : FluxEditionsRcs.PremieresMajuscules(u.T("Prenom")) + " " + u.T("Nom");
         }
         etape.Operation("interlocuteur").Ult("'Votre interlocuteur :'", "Votre interlocuteur :").Ult("interlocuteur", await Agent(demande)).Ult("interlocuteur inscription", await Agent(principale));
@@ -411,7 +411,7 @@ internal sealed partial class FluxInscriptions
         etape.Operation("plusieurs actes").Ult("'LibPieces'", inscription is null ? "" : actes > 1 ? "des pièces suivantes : " : "de la pièce suivante : ");
         await InscriptionOperationAsync(etape, inscription, fraicheur, true);
         etape.Operation("type inscription").Ult("text certificat mention", inscription is null ? "" : Reglage(inscription, "TextCertifMentionMarge"));
-        var (nature, preposition) = demande.T("DMND_CODE_PROSS") switch
+        var (nature, preposition) = demande.T("CodeFonction") switch
         {
             "CINS" or "CINSM" => ("Inscription", "d'inscription"),
             "MMA" => ("Modification", "de modification"),
@@ -423,7 +423,7 @@ internal sealed partial class FluxInscriptions
 
         // La saisie interrompue d'une demande mise en attente ou réclamée : le type et le débiteur y sont, l'inscription n'existe pas encore.
         var operation = etape.Operation("Informations interrompues");
-        if (demande.T("DMND_INTERROMPU") is not { Length: > 0 } interrompu) return;
+        if (demande.T("SaisieInterrompue") is not { Length: > 0 } interrompu) return;
         XElement saisie;
         try { saisie = XElement.Parse(interrompu); }
         catch (XmlException) { return; }
@@ -453,7 +453,7 @@ internal sealed partial class FluxInscriptions
         await ReferencesClientAsync(etape, demande);
         var facture = principale is null ? null : await FactureAsync(principale);
         var action = await ActionAsync(demande);
-        etape.Operation("nos références").Ult("'N° de demande :'", "N° de demande :").Ult("DMND_NUM_DEMANDE", demande.T("DMND_NUM_DEMANDE"))
+        etape.Operation("nos références").Ult("'N° de demande :'", "N° de demande :").Ult("DMND_NUM_DEMANDE", demande.T("NumeroDemande"))
             .Ult("'N° d'inscription :'", "N° d'inscription :").Ult("INEDT_NUM_INSCRIPTION", inscription?.T("NumeroInscription"))
             .Ult("INEDT_DATE_INSCRIPTION", inscription?.DOuVide("DateInscription"))
             .Ult("INEDT_TYPE_INSCRIPTION", inscription is null ? "" : (await TypeAsync(inscription.T("TypeSurete")))?.T("LibelleDeveloppe"))
@@ -462,7 +462,7 @@ internal sealed partial class FluxInscriptions
         await InterlocuteurAsync(etape, demande, principale);
     }
 
-    private async Task<Ligne?> ActionAsync(Ligne demande) => demande["DMND_ID_ACTRC"] is int id ? await UneAsync("SELECT DateArrivee FROM rcs.Action WHERE Id = @p", id) : null;
+    private async Task<Ligne?> ActionAsync(Ligne demande) => demande["IdAction"] is int id ? await UneAsync("SELECT DateArrivee FROM rcs.Action WHERE Id = @p", id) : null;
 
     /// <summary>TexteLettre.EtpTexteLettre, sans les demandes filles : la civilité du destinataire, l'objet, les pièces jointes (celles de la demande CINS principale).</summary>
     private async Task TexteLettreAsync(Ligne demande, Ligne? principale, Ligne? inscription)
@@ -473,8 +473,8 @@ internal sealed partial class FluxInscriptions
         var attention = "";
         if (principale is not null)
         {
-            attention = (await UneAsync("SELECT TOP (1) X_EXPRM_ALATTENTION FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @p", principale.N("DMND_ID_DMND")))?.T("X_EXPRM_ALATTENTION") ?? "";
-            var idClient = principale["DMND_ID_CLIENT_EXPEDITION"] ?? (await FactureAsync(principale))?["FACTU_ID_CLIEN"];
+            attention = (await UneAsync("SELECT TOP (1) X_EXPRM_ALATTENTION FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @p", principale.N("Id")))?.T("X_EXPRM_ALATTENTION") ?? "";
+            var idClient = principale["IdClientExpedition"] ?? (await FactureAsync(principale))?["FACTU_ID_CLIEN"];
             if (idClient is not null) client = await UneAsync("SELECT Civilite FROM rec.Client WHERE Id = @p", idClient);
         }
         var civilite = await ReferenceAsync("ref.Civilite", "Code", client?.T("Civilite") is { Length: > 0 } c && c != "PM" ? c : "ND");
@@ -482,7 +482,7 @@ internal sealed partial class FluxInscriptions
             .Ult("à l'attention de", attention);
 
         // ObjetEnvoi : le type de demande, « d' » devant une voyelle.
-        var categorie = demande["DMND_ID_CTGR"] is int idCategorie ? await UneAsync(FluxEditionsRcs.TypeDeDemande, idCategorie) : null;
+        var categorie = demande["IdTypeDemande"] is int idCategorie ? await UneAsync(FluxEditionsRcs.TypeDeDemande, idCategorie) : null;
         static string De(string s) => s.Length > 0 && "AEIOU".Contains(char.ToUpperInvariant(s[0]), StringComparison.Ordinal) ? "d'" : "de ";
         var (libelle, edition) = (categorie?.T("Libelle") ?? "", categorie?.T("LibelleEdition") ?? "");
         if (libelle.Length > 0) libelle = De(libelle) + char.ToLower(libelle[0], FluxModelesHtml.Fr) + libelle[1..];
@@ -500,7 +500,7 @@ internal sealed partial class FluxInscriptions
             WHERE de.DMNED_ID_DMND = @p AND (de.DMNED_IMPRESSION = 1 OR de.DMNED_ENVOI_PAR_MAIL = 1) AND ISNULL(de.DMNED_NATURE_EDITION, '') <> 'RECLAMATION'
               AND de.DMNED_ID_DMNED <> @edition AND ISNULL(de.DMNED_NUM_GROUPE, '') = @groupe AND ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, '') <> 'Document interne'
             ORDER BY de.DMNED_IMPRIMANTE, de.DMNED_NUM_ORDRE_GROUPE, de.DMNED_ID_DMNED
-            """, (principale ?? demande).N("DMND_ID_DMND"), ("@edition", _e.Id), ("@groupe", _e.Groupe)))
+            """, (principale ?? demande).N("Id"), ("@edition", _e.Id), ("@groupe", _e.Groupe)))
         {
             var modele = piece.T("Modele");
             etape.Operation("piece jointe").Ult("code modele doc", modele.Length == 0 ? "" : char.ToUpper(modele[0], FluxModelesHtml.Fr) + modele[1..])
@@ -517,11 +517,11 @@ internal sealed partial class FluxInscriptions
                     ORDER BY d.EVATDT_ID_EVATDT DESC) AS DateRejet
             FROM v2.EVENEMENT_ATTENDU AS e LEFT JOIN v2.TYPE_EVENEMENT AS t ON t.R_TYPEEVENEM_VALEUR = e.EVNAT_TYPE_EVENEMENT
             WHERE e.EVNAT_ID_DMND = @p AND ISNULL(e.EVNAT_TYPE_EVENEMENT, '') <> 'RETOURNER' ORDER BY e.EVNAT_ID_EVNAT
-            """, demande.N("DMND_ID_DMND")) is not { } evenement) return;
+            """, demande.N("Id")) is not { } evenement) return;
         var etape = Etape("éditer évènement attendu et motif");
         var utilisable = evenement.B("Utilisable");
         etape.Operation("EVENEMENT_ATTENDU").Ult("EVNAT_TYPE_EVENEMENT", utilisable ? evenement.T("LibelleType") : "").Ult("EVNAT_DATE_TRANSMIS", utilisable ? evenement.D("EVNAT_DATE_TRANSMIS") : "")
-            .Ult("DATE_REJET", evenement.DOuVide("DateRejet")).Ult("DMND_NUM_DEMANDE", demande.T("DMND_NUM_DEMANDE"));
+            .Ult("DATE_REJET", evenement.DOuVide("DateRejet")).Ult("DMND_NUM_DEMANDE", demande.T("NumeroDemande"));
         foreach (var motif in await LignesAsync("SELECT * FROM v2.MOTIF_EVENEMENT WHERE MTFEV_ID_EVNAT = @p AND ISNULL(MTFEV_ETAT_SURVENU, 0) = 0 ORDER BY MTFEV_ID_MTFEV", evenement.N("EVNAT_ID_EVNAT")))
         {
             var texte = motif.T("MTFEV_TEXTE_MOTIF");

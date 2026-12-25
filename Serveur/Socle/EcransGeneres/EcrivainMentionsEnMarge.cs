@@ -633,13 +633,9 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         // jour ; CreerDemandeAvecArriveeAsync la pose a la creation, dans le meme geste (CreationV2.cs:386), a l'etat « A » comme avant.
         var (creee, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, d.Processus, etat, ct);
         if (creee is null) return (null, refus);
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_ID_INSCR = @inscription, DMND_NUM_INDICATIF = LEFT(@numero, 14), DMND_EN_COURS = 0
-                   {(colonnes.Contains("DMND_ARRIVEE_SAISIE") ? ", DMND_ARRIVEE_SAISIE = 1" : "")}
-            WHERE DMND_ID_DMND = @id
-            """, ct, new SqlParameter("@nom", d.Nom), new SqlParameter("@inscription", d.IdInscription),
-            new SqlParameter("@numero", d.NumeroInscription), new SqlParameter("@id", creee.Id));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@numero, 14), EstEnCours = 0, EstArriveeSaisie = 1 WHERE Id = @id", ct,
+            new SqlParameter("@nom", d.Nom), new SqlParameter("@numero", d.NumeroInscription), new SqlParameter("@id", creee.Id));
+        await DemandesRcs.LierAsync(geste, creee.Id, ct, ("IdSurete", d.IdInscription));
         await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @l WHERE AFFRE_ID_AFFRE = @a AND NULLIF(AFFRE_LIBELLE, '') IS NULL", ct,
             new SqlParameter("@l", $"Affaire créée le {geste.Maintenant:dd-MM-yyyy}"), new SqlParameter("@a", creee.IdAffaire));
         return (d with { Id = creee.Id, Numero = creee.Numero, Etat = etat, LibelleEtat = "Arrivée" }, null);

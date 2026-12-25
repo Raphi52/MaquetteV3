@@ -181,14 +181,11 @@ internal static class CourriersRevenus
         var parametres = new List<(string, string)> { ("typeNPAI", action) };
         if (Parametres(c.TexteParametre).TryGetValue("LstIdExer", out var exercices) && exercices.Contains(',', StringComparison.Ordinal))
             parametres.Add(("LstIdExer", exercices));
-        var actionRcs = c.IdActionRcs is not null && await ColonneAsync(geste.Base, geste.Transaction, "rcs.DemandeLiee", "IdAction");
         // La date de validation : _newDemande.Cloturer("V") de RIG v2 la pose ; la demande creee par le socle (CreationV2.CreerDemandeAsync) ne
         // la porte pas, meme validee -- c'est elle que « Traitement NPAI déja effectué ... (date) » affiche ensuite.
-        await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier, DMND_TEXTE_PARAMETRE = @p, DMND_DATE_VALIDATION = @maintenant{(actionRcs ? ", DMND_ID_ACTRC = @action" : "")}
-            WHERE DMND_ID_DMND = @id
-            """, ct, new SqlParameter("@dossier", d.Id), new SqlParameter("@p", Ecrire(parametres)), new SqlParameter("@maintenant", geste.Maintenant),
-            new SqlParameter("@action", (object?)c.IdActionRcs ?? DBNull.Value), new SqlParameter("@id", npai.Id));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Parametre = @p, ValideeLe = @maintenant WHERE Id = @id", ct,
+            new SqlParameter("@p", Ecrire(parametres)), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", npai.Id));
+        await DemandesRcs.LierAsync(geste, npai.Id, ct, ("IdDossier", d.Id), ("IdAction", c.IdActionRcs));
         // notifierAncienneDemande (:2173-2181) : la demande flashee porte l'action et l'id de la demande NPAI.
         var notes = Parametres(c.TexteParametre).Select(p => (p.Key, p.Value)).Where(p => !string.Equals(p.Key, action, StringComparison.OrdinalIgnoreCase)).ToList();
         notes.Add((action, npai.Id.ToString(CultureInfo.InvariantCulture)));

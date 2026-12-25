@@ -1065,18 +1065,9 @@ internal static class GestesGestionCommerciale
         return deja;
     }
 
-    /// <summary>DMND_ETAT_PROSS « 1 », DMND_FOCUS et DMND_EDITION d'une demande d'avoir (Facture.cs:184-190), quand la base porte ces colonnes.</summary>
-    private static async Task DrapeauxDemandeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
-    {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        var sets = new List<string>();
-        if (colonnes.Contains("DMND_ETAT_PROSS")) sets.Add("DMND_ETAT_PROSS = '1'");
-        if (colonnes.Contains("DMND_FOCUS")) sets.Add("DMND_FOCUS = 1");
-        if (colonnes.Contains("DMND_EDITION")) sets.Add("DMND_EDITION = 1");
-        if (colonnes.Contains("DMND_DATE_MODIFICATION")) sets.Add("DMND_DATE_MODIFICATION = DMND_DATE_CREATION");
-        if (sets.Count > 0)
-            await geste.EcrireAsync($"UPDATE rcs.Demande SET {string.Join(", ", sets)} WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", idDemande));
-    }
+    /// <summary>Une demande d'avoir est éditée, et modifiée à sa création (Facture.cs:184-190).</summary>
+    private static Task<int> DrapeauxDemandeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+        => geste.EcrireAsync("UPDATE rcs.Demande SET EstEditee = 1, ModifieeLe = CreeLe WHERE Id = @d", ct, new SqlParameter("@d", idDemande));
 
     /// <summary>Les libellés qui rattachent un avoir ou une refacturation à sa facture (Facture.PREFIXE_AVOIR, Facture.cs:203 ; Refacturer :563).</summary>
     private static class Rattachement
@@ -1335,21 +1326,18 @@ internal static class GestesGestionCommerciale
     {
         var (numero, _) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return null;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
         var valeurs = new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = "FACT", ["DMND_DATE_CREATION"] = geste.Maintenant,
-            ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.AuteurV2, // « POSTE/login » (Demande.cs:608, lot 54)
-            ["DMND_NOM"] = nom.Length > 255 ? nom[..255] : nom, ["DMND_ID_AFFRE"] = affaire,
+            ["NumeroDemande"] = numero, ["Etat"] = "V", ["CodeFonction"] = "FACT", ["CreeLe"] = geste.Maintenant,
+            ["ValideeLe"] = geste.Maintenant, ["EstEnCours"] = false, ["NomAgent"] = geste.Agent.AuteurV2, // « POSTE/login » (Demande.cs:608, lot 54)
+            ["Nom"] = nom.Length > 255 ? nom[..255] : nom, ["IdAffaire"] = affaire, ["IdArrivee"] = arrivee,
         };
-        if (colonnes.Contains("DMND_ID_ARRV")) valeurs["DMND_ID_ARRV"] = arrivee;
-        if (colonnes.Contains("DMND_ID_UTLST") && await DemandeClotureeV2.UtilisateurV2Async(geste, ct) is { } utilisateur) valeurs["DMND_ID_UTLST"] = utilisateur;
-        if (colonnes.Contains("DMND_ID_CTGR") && await DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
+        if (await DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
         {
             await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.TypeDemande WHERE Reference = 'FACT' ORDER BY Id", ct);
-            if (await r.ReadAsync(ct)) valeurs["DMND_ID_CTGR"] = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+            if (await r.ReadAsync(ct)) valeurs["IdTypeDemande"] = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
         }
-        return (await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs, ct), numero);
+        return (await DemandesRcs.CreerAsync(geste, valeurs, ct), numero);
     }
 
     // ---- Nouvelle facture (MnuNewFact_Click FGG:4767-4793, nœud FACT : « c'est une NOUVELLE FACTURE dans l'affaire avec le client de la facture

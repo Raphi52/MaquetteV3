@@ -34,11 +34,6 @@ internal static class CreationV2
                 ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_IDEM_PRESENTATION"] = false, ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D",
                 ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "X",
             },
-            ["v2.DEMANDE"] = new Dictionary<string, object>
-            {
-                ["DMND_ARRIVEE_SAISIE"] = false, ["DMND_EDITION"] = false, ["DMND_EN_COURS"] = false, ["DMND_FACTURE"] = false,
-                ["DMND_FOCUS"] = false, ["DMND_INHIBEE"] = false,
-            },
             ["v2.PROCEDURE_COLLECTIVE"] = new Dictionary<string, object>
             {
                 ["PRCLL_ETAT_TRANSMISSION"] = "M", ["PRCLL_EXTERIEUR"] = false, ["PRCLL_FORFAIT_FACTURE"] = false,
@@ -108,10 +103,6 @@ internal static class CreationV2
             var presentes = await geste.ColonnesAsync(table, ct);
             foreach (var (colonne, valeur) in defauts)
                 if (presentes.Contains(colonne) && !completes.ContainsKey(colonne)) completes[colonne] = valeur;
-            // Une demande nee validee est datee (declencheur T_DEMANDE_VALIDATION_INS de RIG v2, DEMANDE.sql:219-234), que la base V3 n'a pas.
-            if (table == "v2.DEMANDE" && presentes.Contains("DMND_DATE_VALIDATION") && completes.GetValueOrDefault("DMND_ETAT_DEMANDE") is "V"
-                && completes.GetValueOrDefault("DMND_DATE_VALIDATION") is null or DBNull)
-                completes["DMND_DATE_VALIDATION"] = geste.Maintenant;
         }
         return await geste.InsererAsync(table, colonneId, completes, ct);
     }
@@ -119,18 +110,12 @@ internal static class CreationV2
     /// <summary>
     /// LA DATE D'UNE DEMANDE QUI VIENT DE PASSER A « V » : validation et modification, si elle n'en a pas encore (declencheur T_DEMANDE_VALIDATION de RIG v2,
     /// DEMANDE.sql:189-215, que la base V3 n'a pas). A appeler apres tout changement d'etat : une demande dans un autre etat n'est pas touchee, une demande deja
-    /// datee garde sa date. Une demande creee validee est datee par <see cref="InsererAsync"/>. Le banc EcransGeneresCheck (ValidationDatee.cs) refuse les oublis.
+    /// datee garde sa date. Une demande creee validee est datee par <see cref="DemandesRcs.CreerAsync"/>. Le banc EcransGeneresCheck (ValidationDatee.cs) refuse les oublis.
     /// Lot 37 du plan-9ec7f16d (24/12/2026) : 0 demande validee sans date sur 13 867 INTCREA dans RIG_DEV.
     /// </summary>
     internal static async Task DaterValidationAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
-    {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        if (!colonnes.Contains("DMND_DATE_VALIDATION")) return;
-        await geste.EcrireAsync($"""
-            UPDATE rcs.Demande SET ValideeLe = @m{(colonnes.Contains("DMND_DATE_MODIFICATION") ? ", ModifieeLe = @m" : "")}
-            WHERE Id = @d AND Etat = 'V' AND ValideeLe IS NULL
-            """, ct, new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", idDemande));
-    }
+        => await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m, ModifieeLe = @m WHERE Id = @d AND Etat = N'V' AND ValideeLe IS NULL", ct,
+            new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", idDemande));
 
     /// <summary>La valeur saisie (blancs retires) du champ <paramref name="libelle"/> de <paramref name="section"/> ; vide si absente.</summary>
     internal static string Saisi(GesteEnCours geste, string section, string libelle) => geste.Valeur(section, libelle)?.Trim() ?? "";
@@ -414,8 +399,8 @@ internal static class CreationV2
     /// L'affaire et la demande V2 d'un geste de creation, comme le moteur de RIG v2 : une affaire neuve (AFFRE_DATE_CREATION),
     /// une demande numerotee dans la serie DMD (Demande.cs:493 et :669, Numerotation.Generer(codeGreffe, "DMD", 0, 0, "")), au
     /// code du processus et a l'etat <paramref name="etat"/>, avec son nom et ses numeros (PROC_IPE.cs:304-307 ;
-    /// PROC_NPC.cs:150-154), et ses DOSSIER_DEMANDE (sequenceur, valeur) -- 2J = l'instance (VerrouDemandeV2). L'auteur : le nom
-    /// de l'agent dans DMND_NOM_UTILISATEUR (la colonne que le verrou de RIG v2 cite).
+    /// PROC_NPC.cs:150-154), et ce qu'elle concerne (rcs.DemandeObjet ; VerrouDemandeV2). L'auteur : le nom
+    /// de l'agent dans NomAgent (ce que le verrou cite).
     /// </summary>
     internal static async Task<(DemandeCreee? Demande, string? Refus)> CreerDemandeAsync(GesteEnCours geste, string codeProcessus, string etat,
         CancellationToken ct)
@@ -424,11 +409,11 @@ internal static class CreationV2
         if (numero is null) return (null, refus);
         var affaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
             new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
-        var id = await InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
+        var id = await DemandesRcs.CreerAsync(geste, new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = etat, ["DMND_CODE_PROSS"] = codeProcessus,
-            ["DMND_ID_AFFRE"] = affaire, ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_EN_COURS"] = false,
-            ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
+            ["NumeroDemande"] = numero, ["Etat"] = etat, ["CodeFonction"] = codeProcessus,
+            ["IdAffaire"] = affaire, ["CreeLe"] = geste.Maintenant, ["EstEnCours"] = false,
+            ["NomAgent"] = geste.Agent.NomAffiche,
         }, ct);
         return (new DemandeCreee(id, numero, affaire), null);
     }
@@ -461,26 +446,26 @@ internal static class CreationV2
 
     /// <summary>
     /// La meme chose pour une demande inseree directement, avec ses valeurs propres (ecrivains qui ne passent pas par CreerDemandeAsync) :
-    /// rend son id, ou le refus de la numerotation d'arrivee.
+    /// rend son id, ou le refus de la numerotation d'arrivee. <paramref name="valeurs"/> : les colonnes de rcs.DemandeLiee.
     /// </summary>
     internal static async Task<(int? Id, string? Refus)> InsererDemandeAvecArriveeAsync(GesteEnCours geste, string codeProcessus, string etat,
         IReadOnlyDictionary<string, object?> valeurs, CancellationToken ct)
     {
-        var id = await InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs, ct);
+        var id = await DemandesRcs.CreerAsync(geste, valeurs, ct);
         var (_, refusArrivee) = await EnregistrerDemandeAsync(geste, id, codeProcessus, EtatSortieDeCreation(etat), ct);
         return refusArrivee is null ? (id, null) : (null, refusArrivee);
     }
 
-    /// <summary>Le nom, le numero indicatif et les numeros de la demande (PROC_IPE.cs:304-307), et son lien au sequenceur.</summary>
+    /// <summary>Le nom, le numero indicatif et les numeros de la demande (PROC_IPE.cs:304-307), et l'objet qu'elle concerne (sa nature et son identifiant, rcs.DemandeObjet).</summary>
     internal static async Task RattacherAsync(GesteEnCours geste, DemandeCreee demande, string nom, string indicatif, string numeros,
-                                              string sequenceur, string valeur, CancellationToken ct)
+                                              string nature, string valeur, CancellationToken ct)
     {
         await geste.EcrireAsync("""
             UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@indicatif, 14), Numeros = LEFT(@numeros, 128)
             WHERE Id = @id
             """, ct, new SqlParameter("@nom", nom), new SqlParameter("@indicatif", indicatif), new SqlParameter("@numeros", numeros),
             new SqlParameter("@id", demande.Id));
-        await DemandesRcs.AjouterObjetAsync(geste, demande.Id, sequenceur, valeur, ct);
+        await DemandesRcs.AjouterObjetAsync(geste, demande.Id, nature, valeur, ct);
     }
 
     // fix-ok: ajouts au socle, pas un correctif a l'aveugle (lot 5, plan-0b5d53ce, 03/12/2026) -- cause mesuree : le controle a releve que
@@ -493,19 +478,19 @@ internal static class CreationV2
     /// par le lot 5 du plan-0b5d53ce (03/12/2026, manque commun a toutes les demandes de la V3) ; l'ecrivain l'appelle apres avoir cree sa
     /// demande (CreerDemandeAsync, RelancesRsurv.DemandeAsync...) :
     ///   - l'ARRIVEE (Arrivee.CreateArrivee, Demande\Arrivee.cs:28-42) : mode « AUT », date et heure du geste, numero de la serie ARRD du
-    ///     jour (Numerotation.Generer(greffe, « ARRD », annee, quantieme), la serie d'EcritureArrivee.cs), et son lien DMND_ID_ARRV ;
+    ///     jour (Numerotation.Generer(greffe, « ARRD », annee, quantieme), la serie d'EcritureArrivee.cs), et son lien rcs.Demande.IdArrivee ;
     ///   - la CATEGORIE (Metier.CategorieId, Divers\Metier.cs:116-140 : la CATEGORIE dont CTGR_REFERENCE est le code du processus) -- dans la
     ///     base V3, le type de demande rec.TypeDemande par sa Reference (REC-019, Recopie\FichesV3.cs:220), ECRIT SOUS SON NUMERO RIG v2 : celui
     ///     que rec.Correspondance de la base donne a ce type (CATEGORIE, comme TypesDemande.NumeroV2Async, Recopie\TypesDemande.cs:20-27 ; le DCA
     ///     175 de la V3 est la CATEGORIE 892 de RIG_DEV, le FACT 191 la 910). Une base sans aucune correspondance de CATEGORIE (nee dans la V3,
     ///     un banc) n'a pas d'autre numero que celui de la V3 : il est ecrit ; un type sans equivalent dans une base qui en a (cree dans la V3
     ///     seule, CA03) n'est pas ecrit -- son numero designerait une autre categorie de RIG v2. Aucun type : rien, comme RIG v2 ;
-    ///   - l'AGENT de la demande (MajUtilisateur, Demande.cs:605-619 : DMND_ID_UTLST = l'utilisateur RIG v2 de l'agent, soc.Compte.IdV2),
+    ///   - l'AGENT de la demande (MajUtilisateur, Demande.cs:605-619 : son compte, soc.Compte),
     ///     s'il n'y est pas deja ;
     ///   - la LIGNE DU RAPPORT GENERAL (LigneRappGene.CreateLigneRappGene, Demande\LigneRappGene.cs:53-74 : la demande, l'agent, la date du
     ///     jour, ligne 1, l'heure de debut, le poste), close aussitot (LigneRappGene.Cloturer, :82-92 : heure de fin, etat de sortie
     ///     <paramref name="etatSortie"/>) -- les colonnes d'EcritureDemandes.cs:77 ; l'agent : son identifiant RIG v2 (soc.Compte.IdV2) ; le
-    ///     poste (DMND_NOM_UTILISATEUR de RIG v2, « machine/session ») : « RIG v3/<compte Windows> », la V3 n'a pas de poste cote serveur ;
+    ///     poste (DEMANDE.DMND_NOM_UTILISATEUR de RIG v2, « machine/session ») : « RIG v3/<compte Windows> », la V3 n'a pas de poste cote serveur ;
     ///   - le VERROU DE L'AFFAIRE (VerrouillageAffaire, :499 ; Facture\Affaire.cs:235-257 : AFFRE_ID_UTLST_EN_COURS = l'agent) que Cloturer
     ///     leve dans le meme geste (DeverrouillageAffaire) : rien ne reste.
     /// <paramref name="etatSortie"/> null : la demande RESTE OUVERTE, comme celle d'« Envoyer vers XDCA » que RIG v2 ne cloture pas
@@ -518,13 +503,11 @@ internal static class CreationV2
         string? etatSortie, CancellationToken ct, int? arriveeReprise = null, string? categorieDe = null, string modeArrivee = "AUT")
     {
         var maintenant = geste.Maintenant;
-        var colDemande = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct);
         string? numeroArrivee = null;
         var colArrivee = await RelancesRsurv.ColonnesAsync(geste, "v2.ARRIVEE", ct);
         if (arriveeReprise is not null)
         {
-            if (colDemande.Contains("DMND_ID_ARRV"))
-                await geste.EcrireAsync("UPDATE rcs.Demande SET IdArrivee = @a WHERE Id = @d", ct, new SqlParameter("@a", arriveeReprise), new SqlParameter("@d", idDemande));
+            await geste.EcrireAsync("UPDATE rcs.Demande SET IdArrivee = @a WHERE Id = @d", ct, new SqlParameter("@a", arriveeReprise), new SqlParameter("@d", idDemande));
         }
         else if (colArrivee.Count > 0)
         {
@@ -538,11 +521,9 @@ internal static class CreationV2
             };
             var idArrivee = await geste.InsererAsync("v2.ARRIVEE", "ARRV_ID_ARRV",
                 arrivee.Where(v => colArrivee.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-            if (colDemande.Contains("DMND_ID_ARRV"))
-                await geste.EcrireAsync("UPDATE rcs.Demande SET IdArrivee = @a WHERE Id = @d", ct,
-                    new SqlParameter("@a", idArrivee), new SqlParameter("@d", idDemande));
+            await geste.EcrireAsync("UPDATE rcs.Demande SET IdArrivee = @a WHERE Id = @d", ct, new SqlParameter("@a", idArrivee), new SqlParameter("@d", idDemande));
         }
-        if (colDemande.Contains("DMND_ID_CTGR") && await DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
+        if (await DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
         {
             int? categorie;
             await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.TypeDemande WHERE Reference = @p ORDER BY Id", ct,
@@ -555,12 +536,10 @@ internal static class CreationV2
                     new SqlParameter("@c", numero), new SqlParameter("@d", idDemande));
         }
         var idV2 = await IdV2Async(geste, ct);
-        // fix-ok: lot 51 (reprise Opus du lot 18, plan-0b5d53ce, 15/12/2026) -- cause mesuree : l'agent de la demande (DMND_ID_UTLST) manquait ;
+        // fix-ok: lot 51 (reprise Opus du lot 18, plan-0b5d53ce, 15/12/2026) -- cause mesuree : l'agent de la demande (rcs.Demande.IdCompte) manquait ;
         // CreateDemande le pose (MajUtilisateur, Demande.cs:503 et :605-619). Copie de RIG_DEV du 04/12 : 1 demande a arrivee AUT sur 2 891
         // sans agent ; demandes AUT de la V3 depuis le 04/12 : 336 sur 375 sans agent. Une demande qui en porte deja un le garde.
-        if (idV2 is { } utilisateur && colDemande.Contains("DMND_ID_UTLST"))
-            await geste.EcrireAsync("UPDATE rcs.Demande SET IdCompte = @u WHERE Id = @d AND IdCompte IS NULL", ct,
-                new SqlParameter("@u", utilisateur), new SqlParameter("@d", idDemande));
+        await AgentDeLaDemandeAsync(geste, idDemande, ct);
         await EcrireLigneRapportAsync(geste, idDemande, idV2, 1, etatSortie, ct);
         // Le verrou de l'affaire d'une demande qui reste ouverte (VerrouillageAffaire, Affaire.cs:246).
         if (etatSortie is null && idV2 is { } agent && (await RelancesRsurv.ColonnesAsync(geste, "v2.AFFAIRE", ct)).Contains("AFFRE_ID_UTLST_EN_COURS"))
@@ -570,6 +549,11 @@ internal static class CreationV2
                 """, ct, new SqlParameter("@agent", agent), new SqlParameter("@d", idDemande));
         return (numeroArrivee, null);
     }
+
+    /// <summary>L'agent du geste devient celui de la demande (Demande.Sauve pose l'utilisateur courant, Demande\Demande.cs:605-607), si elle n'en a pas encore : son compte, soc.Compte.</summary>
+    internal static Task<int> AgentDeLaDemandeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+        => geste.EcrireAsync("UPDATE rcs.Demande SET IdCompte = (SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @c ORDER BY Id) WHERE Id = @d AND IdCompte IS NULL", ct,
+            new SqlParameter("@c", geste.Agent.CompteWindows), new SqlParameter("@d", idDemande));
 
     /// <summary>Le numero RIG v2 (CATEGORIE.CTGR_ID_CTGR) du type de demande V3 <paramref name="idType"/> : sa correspondance dans la base
     /// (rec.Correspondance, la plus recente) ; sans aucune correspondance de CATEGORIE dans la base, son identifiant V3 ; null pour un type

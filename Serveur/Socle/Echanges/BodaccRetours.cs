@@ -256,10 +256,10 @@ public static class RetoursBodacc
             if (numero is null) throw new InvalidOperationException(refus);
             var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, processus, "V", new Dictionary<string, object?>
             {
-                ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = processus, ["DMND_NOM"] = FluxEntrants.Couper(nom, 255), ["DMND_NUM_INDICATIF"] = Vide(indicatif),
-                ["DMND_ID_DSRCS"] = p?.NonInscrit is null ? p?.Dossier : null, ["DMND_ID_AUTRE"] = p?.NonInscrit, ["DMND_ID_ACTRC"] = p?.IdAction, ["DMND_ARRIVEE_SAISIE"] = true,
-                ["DMND_EN_COURS"] = false, ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_VALIDATION"] = geste.Maintenant,
-                ["DMND_ID_UTLST"] = agent?.IdV2, ["DMND_NOM_UTILISATEUR"] = agent?.Nom ?? DematComptesAnnuels.AgentEdi,
+                ["NumeroDemande"] = numero, ["Etat"] = "V", ["CodeFonction"] = processus, ["Nom"] = FluxEntrants.Couper(nom, 255), ["NumeroIndicatif"] = Vide(indicatif),
+                ["IdDossier"] = p?.NonInscrit is null ? p?.Dossier : null, ["IdNonInscrit"] = p?.NonInscrit, ["IdAction"] = p?.IdAction, ["EstArriveeSaisie"] = true,
+                ["EstEnCours"] = false, ["CreeLe"] = geste.Maintenant, ["ValideeLe"] = geste.Maintenant,
+                ["IdCompte"] = agent?.Id, ["NomAgent"] = agent?.Nom ?? DematComptesAnnuels.AgentEdi,
             }, ct);
             return id ?? throw new InvalidOperationException(refusArrivee);
         }

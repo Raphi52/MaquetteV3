@@ -188,11 +188,11 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
         {
             var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
             if (numero is null) return IssueGeste.Refuser(refus!);
-            var idDemande = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
+            var idDemande = await DemandesRcs.CreerAsync(geste, new Dictionary<string, object?>
             {
-                ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = "GCONV", ["DMND_DATE_CREATION"] = geste.Maintenant,
-                ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche, ["DMND_NOM"] = "GCONV instance " + l.Role,
-                ["DMND_NUM_INDICATIF"] = l.Role, ["DMND_LES_NUMEROS"] = l.Role, ["DMND_ID_DSRCS"] = l.IdDossier,
+                ["NumeroDemande"] = numero, ["Etat"] = "V", ["CodeFonction"] = "GCONV", ["CreeLe"] = geste.Maintenant,
+                ["EstEnCours"] = false, ["NomAgent"] = geste.Agent.NomAffiche, ["Nom"] = "GCONV instance " + l.Role,
+                ["NumeroIndicatif"] = l.Role, ["Numeros"] = l.Role, ["IdDossier"] = l.IdDossier,
             }, ct);
             if (await SauvegardeInstanceV2.ValiderAsync(geste, idDemande, "GCONV", ct) is { } refusValidation) return IssueGeste.Refuser(refusValidation);
 

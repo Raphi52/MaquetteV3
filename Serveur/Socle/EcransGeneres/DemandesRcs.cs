@@ -39,16 +39,24 @@ internal static class DemandesRcs
 
     /// <summary>
     /// Une demande neuve, avec ce qu'elle concerne : <paramref name="valeurs"/>, les colonnes de <c>rcs.DemandeLiee</c>. Une demande née validée est datée (RIG v2 le faisait par un déclencheur,
-    /// T_DEMANDE_VALIDATION_INS). Rend son identifiant.
+    /// T_DEMANDE_VALIDATION_INS) ; sans agent dit, elle est a celui du geste. Rend son identifiant.
     /// </summary>
     internal static async Task<int> CreerAsync(GesteEnCours geste, IReadOnlyDictionary<string, object?> valeurs, CancellationToken ct)
     {
         var propres = valeurs.Where(v => !Objets.ContainsKey(v.Key) && !Liens.ContainsKey(v.Key)).ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal);
         if (propres.GetValueOrDefault("Etat") is "V" && propres.GetValueOrDefault("ValideeLe") is null or DBNull) propres["ValideeLe"] = geste.Maintenant;
+        if (propres.GetValueOrDefault("IdCompte") is null or DBNull) propres["IdCompte"] = await CompteAsync(geste, ct);
         var id = await geste.InsererAsync("rcs.Demande", "Id", propres, ct);
         foreach (var (colonne, valeur) in valeurs)
             if (valeur is not (null or DBNull) && !propres.ContainsKey(colonne)) await LierAsync(geste, id, ct, (colonne, Convert.ToInt32(valeur, System.Globalization.CultureInfo.InvariantCulture)));
         return id;
+    }
+
+    /// <summary>Le compte de l'agent du geste (soc.Compte) ; null s'il n'en a pas dans ce greffe (un automate sans compte).</summary>
+    internal static async Task<int?> CompteAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @c ORDER BY Id", ct, new SqlParameter("@c", geste.Agent.CompteWindows));
+        return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }
 
     /// <summary>Ce que la demande concerne, ou la demande dont elle est née : chaque <paramref name="objets"/>, une colonne de <c>rcs.DemandeLiee</c> et sa valeur ; null retire le lien.</summary>

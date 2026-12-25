@@ -78,7 +78,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
     /// <summary>Ce qu'ActionRcs.Delete detache avant de supprimer l'action (ActionRcs.cs:800-834).</summary>
     private static readonly (string Table, string Colonne)[] Detachees =
     [
-        ("v2.DEMANDE", "DMND_ID_ACTRC"), ("rcs.EvenementRegistre", "IdAction"), ("rcs.Note", "IdAction"),
+        ("rcs.EvenementRegistre", "IdAction"), ("rcs.Note", "IdAction"),
         ("rcs.Diligence", "IdActionRcs"), ("rcs.Divergence", "IdAction"),
     ];
 
@@ -238,6 +238,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
             foreach (var (table, colonne) in Detachees)
                 if (await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct))
                     await geste.EcrireAsync($"UPDATE {table} SET {colonne} = NULL WHERE {colonne} = @a", ct, new SqlParameter("@a", idAction));
+            await geste.EcrireAsync("DELETE FROM rcs.DemandeObjet WHERE IdAction = @a", ct, new SqlParameter("@a", idAction)); // la demande reste, sans son action
             await geste.EcrireAsync("DELETE FROM rcs.Action WHERE Id = @a", ct, new SqlParameter("@a", idAction));
         }
         var idTexte = d.Id.ToString(CultureInfo.InvariantCulture);

@@ -886,15 +886,15 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         DemandeReprise lue;
         await using (var r = await geste.LireAsync(flux
             ? """
-              SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, d.DMND_ID_DSRCS, d.DMND_ID_AUTRE, x.DMTDAS_CODE_EMETTEUR, x.DMTDAS_DATE_CREATION
-              FROM v2.DEMANDE AS d WITH (UPDLOCK) LEFT JOIN v2.DEMAT_DAS AS x ON x.DMTDAS_ID_DMND = d.DMND_ID_DMND
-              WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = 'DAS'
-                    AND (d.DMND_ETAT_DEMANDE = 'N' OR d.DMND_ETAT_DEMANDE = 'Q' AND x.DMTDAS_ID_DMTDAS IS NOT NULL)
+              SELECT TOP (1) d.Id, d.NumeroDemande, d.Etat, d.IdDossier, d.IdNonInscrit, x.DMTDAS_CODE_EMETTEUR, x.DMTDAS_DATE_CREATION
+              FROM rcs.DemandeLiee AS d WITH (UPDLOCK) LEFT JOIN v2.DEMAT_DAS AS x ON x.DMTDAS_ID_DMND = d.Id
+              WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DAS'
+                    AND (d.Etat = 'N' OR d.Etat = 'Q' AND x.DMTDAS_ID_DMTDAS IS NOT NULL)
               ORDER BY x.DMTDAS_ID_DMTDAS DESC
               """
             : """
-              SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, d.DMND_ID_DSRCS, d.DMND_ID_AUTRE, CONVERT(varchar(20), NULL), CONVERT(datetime, NULL)
-              FROM v2.DEMANDE AS d WITH (UPDLOCK) WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = 'DAS' AND d.DMND_ETAT_DEMANDE = 'N'
+              SELECT TOP (1) d.Id, d.NumeroDemande, d.Etat, d.IdDossier, d.IdNonInscrit, CONVERT(varchar(20), NULL), CONVERT(datetime, NULL)
+              FROM rcs.DemandeLiee AS d WITH (UPDLOCK) WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DAS' AND d.Etat = 'N'
               """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) return null;

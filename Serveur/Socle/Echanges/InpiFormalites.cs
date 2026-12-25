@@ -348,14 +348,14 @@ public static class InpiFormalites
             UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE='EDI' WHERE ARRV_ID_ARRV=(SELECT IdArrivee FROM rcs.Demande WHERE Id=@id)
             """, ct, new SqlParameter("@id", demande.Id));
         await g.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM=@nom, DMND_NUM_INDICATIF=@gestion, DMND_ID_DSRCS=@dossier, DMND_ID_ACTRC=@action,
-               DMND_ARRIVEE_SAISIE=1, DMND_NUM_LIAISON=@liaison, DMND_EN_COURS=0, DMND_ETAT_DEMANDE=@etat,
-               DMND_ID_UTLST=(SELECT TOP(1) IdV2 FROM soc.Compte WHERE CompteWindows=@agent ORDER BY Id),
-               DMND_NOM_UTILISATEUR=ISNULL((SELECT TOP(1) Nom FROM soc.Compte WHERE CompteWindows=@agent ORDER BY Id),@agent)
-            WHERE DMND_ID_DMND=@id
+            UPDATE rcs.Demande SET Nom = @nom, NumeroIndicatif = @gestion, EstArriveeSaisie = 1, NumeroLiaison = @liaison, EstEnCours = 0, Etat = @etat,
+               IdCompte = (SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id),
+               NomAgent = ISNULL((SELECT TOP (1) Nom FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id), @agent)
+            WHERE Id = @id
             """, ct, new SqlParameter("@nom", nom), new SqlParameter("@gestion", (object?)q.NumeroGestion ?? DBNull.Value),
-            new SqlParameter("@dossier", (object?)q.DossierDeLaDemande ?? DBNull.Value), new SqlParameter("@action", action), new SqlParameter("@liaison", m.Liaison is ['H' or 'Q', ..] ? DBNull.Value : m.Liaison), new SqlParameter("@etat", q.EtatDemande),
+            new SqlParameter("@liaison", m.Liaison is ['H' or 'Q', ..] ? DBNull.Value : m.Liaison), new SqlParameter("@etat", q.EtatDemande),
             new SqlParameter("@agent", DematComptesAnnuels.AgentEdi), new SqlParameter("@id", demande.Id));
+        await DemandesRcs.LierAsync(g, demande.Id, ct, ("IdDossier", q.DossierDeLaDemande), ("IdAction", action));
         if (string.IsNullOrEmpty(m.Siren))
             await g.InsererAsync("v2.AVISIR", "AVSIR_ID_AVSIR", new Dictionary<string, object?>
             {

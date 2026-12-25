@@ -372,14 +372,14 @@ public static class DematComptesAnnuels
             UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = 'EDI' WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @d)
             """, ct, new SqlParameter("@d", cree.Id));
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = NULLIF(LEFT(@nom, 255), ''), DMND_NUM_INDICATIF = NULLIF(@gestion, ''), DMND_ID_DSRCS = @dossier,
-                   DMND_ARRIVEE_SAISIE = 1, DMND_NUM_LIAISON = @liasse, DMND_EN_COURS = 0, DMND_ETAT_DEMANDE = @etat,
-                   DMND_ID_UTLST = ISNULL(@agent, DMND_ID_UTLST), DMND_NOM_UTILISATEUR = ISNULL(@nomAgent, DMND_NOM_UTILISATEUR)
-            WHERE DMND_ID_DMND = @id
+            UPDATE rcs.Demande SET Nom = NULLIF(LEFT(@nom, 255), ''), NumeroIndicatif = NULLIF(@gestion, ''), EstArriveeSaisie = 1, NumeroLiaison = @liasse, EstEnCours = 0, Etat = @etat,
+                   IdCompte = ISNULL(@agent, IdCompte), NomAgent = ISNULL(@nomAgent, NomAgent)
+            WHERE Id = @id
             """, ct, new SqlParameter("@nom", (object?)nom ?? ""), new SqlParameter("@gestion", (object?)numGestion ?? ""),
-            new SqlParameter("@dossier", (object?)dossier?.Id ?? DBNull.Value), new SqlParameter("@liasse", (object?)dca.T("annualAccount/liasseNumber") ?? DBNull.Value),
-            new SqlParameter("@etat", CreationV2.EtatQualifiee), new SqlParameter("@agent", (object?)agent?.IdV2 ?? DBNull.Value),
+            new SqlParameter("@liasse", (object?)dca.T("annualAccount/liasseNumber") ?? DBNull.Value),
+            new SqlParameter("@etat", CreationV2.EtatQualifiee), new SqlParameter("@agent", SqlDbType.Int) { Value = (object?)agent?.Id ?? DBNull.Value },
             new SqlParameter("@nomAgent", (object?)agent?.Nom ?? DBNull.Value), new SqlParameter("@id", cree.Id));
+        await DemandesRcs.LierAsync(geste, cree.Id, ct, ("IdDossier", dossier?.Id));
 
         // La ligne DEMAT_DCA (_CreerInpiDematDca) : NOM_FICHIER « tmp » jusqu'au depot des pieces ; chaines coupees a leur colonne (TronqueChaines).
         var comptes = dca.E("annualAccount/content/comptesAnnuels")
@@ -498,13 +498,13 @@ public static class DematComptesAnnuels
         public void Valider() { if (avant is not null) Directory.Delete(avant, true); }
     }
 
-    internal sealed record AgentV2(int? IdV2, string Nom);
+    internal sealed record AgentV2(int Id, int? IdV2, string Nom);
 
     /// <summary>AMISERVICE dans les comptes de la base du greffe (soc.Compte repris de UTILISATEUR) ; null s'il n'y est pas (la V2 garde alors l'agent courant).</summary>
     internal static async Task<AgentV2?> AgentEdiAsync(GesteEnCours geste, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) IdV2, Nom FROM soc.Compte WHERE CompteWindows = @c ORDER BY Id", ct, new SqlParameter("@c", AgentEdi));
-        return await r.ReadAsync(ct) ? new AgentV2(r.IsDBNull(0) ? null : r.GetInt32(0), r.IsDBNull(1) ? AgentEdi : r.GetString(1)) : null;
+        await using var r = await geste.LireAsync("SELECT TOP (1) IdV2, Nom, Id FROM soc.Compte WHERE CompteWindows = @c ORDER BY Id", ct, new SqlParameter("@c", AgentEdi));
+        return await r.ReadAsync(ct) ? new AgentV2(r.GetInt32(2), r.IsDBNull(0) ? null : r.GetInt32(0), r.IsDBNull(1) ? AgentEdi : r.GetString(1)) : null;
     }
 
     // ------------------------------------------------------------------------------------------------ LES PIECES DU DEPOT

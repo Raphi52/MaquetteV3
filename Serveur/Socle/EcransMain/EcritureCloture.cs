@@ -721,9 +721,9 @@ public static class EcritureCloture
                 await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET HeureAppel = @h WHERE IdInstance = @i AND NumeroOrdre = 1", ct,
                     new SqlParameter("@h", ligne.HeureAppel), new SqlParameter("@i", instance));
             var convocation = await EvenementsProcedureV2.SurvenuAsync(geste, instance, codeEve, jour, avecFutur: true, ct);
-            foreach (var (sequenceur, valeur) in new[] { (DemandesRcs.Procedure, EditionsV2.Texte(pc.Id)),
+            foreach (var (nature, valeur) in new[] { (DemandesRcs.Procedure, EditionsV2.Texte(pc.Id)),
                                                          (DemandesRcs.Evenement, convocation.IdSurvenu.ToString(CultureInfo.InvariantCulture)) })
-                await DemandesRcs.AjouterObjetAsync(geste, idDemande, sequenceur, valeur, ct);
+                await DemandesRcs.AjouterObjetAsync(geste, idDemande, nature, valeur, ct);
             // « Remplaçement de l'Huissier dans les destinataires » (OPE_SELECT_PC.cs:1951-1984), en mode huissier. L'huissier de la PC, répertorié,
             // REMPLACE tous les « HUI » de sa liste (sa fiche ; DestinatairesEditionsLot2.cs:1244-1250 : RemoveAll par code puis ajout). Un huissier
             // NON répertorié ne remplace rien (OPE_SELECT_PC.cs:1955, « NON_REPERTORIE ») : la convocation va alors à CHAQUE « HUI » de la PC
@@ -1606,9 +1606,9 @@ public static class EcritureCloture
                                             DemandesRcs.Instance, c.Id.ToString(CultureInfo.InvariantCulture)), ct);
             if (refus is not null) return IssueGeste.Refuser($"{refus} Rien n'est enregistré.");
             var convocation = await EvenementsProcedureV2.SurvenuAsync(geste, c.Id, codeConvocation, c.DateEnrolement, avecFutur: true, ct);
-            foreach (var (sequenceur, valeur) in new[] { (DemandesRcs.Procedure, EditionsV2.Texte(c.IdPc)),
+            foreach (var (nature, valeur) in new[] { (DemandesRcs.Procedure, EditionsV2.Texte(c.IdPc)),
                                                          (DemandesRcs.Evenement, convocation.IdSurvenu.ToString(CultureInfo.InvariantCulture)) })
-                await DemandesRcs.AjouterObjetAsync(geste, idDemande, sequenceur, valeur, ct);
+                await DemandesRcs.AjouterObjetAsync(geste, idDemande, nature, valeur, ct);
             var bilan = await EditionsEvenement.CreerAsync(geste, idDemande, numero, convocation.IdSurvenu, ct);
             editions += bilan.Editions.Count;
             var (nombreRequetes, refusRequete) = await EcrireRequetesNumeriseesAsync(geste, c, idDemande, ct);

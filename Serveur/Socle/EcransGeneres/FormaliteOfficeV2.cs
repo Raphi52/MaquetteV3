@@ -315,8 +315,7 @@ internal static class FormaliteOfficeV2
     internal static async Task NumerosDeLaDemandeAsync(GesteEnCours geste, int idDemande, string chrono, CancellationToken ct, string? depot = null)
     {
         // La date de modification : le déclencheur T_DEMANDE_VALIDATION de RIG v2 la pose à chaque validation (GestesDemande.cs) ; la base V3 ne l'a pas.
-        var datee = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_DATE_MODIFICATION", ct);
-        await geste.EcrireAsync($"UPDATE rcs.Demande SET Numeros = LEFT(@n, 128){(datee ? ", ModifieeLe = @m" : "")} WHERE Id = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Numeros = LEFT(@n, 128), ModifieeLe = @m WHERE Id = @id", ct,
             new SqlParameter("@n", $"{chrono}-{depot}"), new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", idDemande));
     }
 

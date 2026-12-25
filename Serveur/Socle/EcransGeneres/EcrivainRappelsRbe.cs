@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - PAR DOSSIER : immatricule avant le 01/08/2017 (DATE_LIMITE_RAPPEL, :20 ; :136) -> « Rappel », parametre LOT1_LRNRBE_3_IMP ; sinon
 ///     « Relance 1 », LOT1_LRNRBE_1_IMP (:123-126). Une demande du processus (code SRBE, le seul de RIG_DEV) sur une affaire neuve
 ///     (Affaire.CreateAffaire, :146 : CreationV2.CreerDemandeAsync), nommee « &lt;type&gt; RBE &lt;designation&gt; », indicatif et numeros
-///     = le numero de gestion, le dossier et son sequenceur « R » (:147-155) ; validee a la sauvegarde (:43 ; ecrite validee, ici, dans
+///     = le numero de gestion, le dossier (:147-155) ; validee a la sauvegarde (:43 ; ecrite validee, ici, dans
 ///     la transaction du geste) ;
 ///   - sa demande d'edition (CreateDemandeEditionByParametreGeneration, :158-159 : EditionsV2.DemandeEditionAsync) -- entite DOSSIER_RCS,
 ///     le dossier en source, le numero de gestion en libelle source (:162), le lot Amitel si les rappels s'editent chez Amitel et que la
@@ -95,7 +95,7 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
             var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "SRBE", "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande SRBE creee ici n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
             if (demande is null) return IssueGeste.Refuser(refus!);
             var dossier = d.Id.ToString(CultureInfo.InvariantCulture);
-            await CreationV2.RattacherAsync(geste, demande, $"{typeLettre} RBE {d.Designation}", d.NumeroGestion, d.NumeroGestion, "R", dossier, ct);
+            await CreationV2.RattacherAsync(geste, demande, $"{typeLettre} RBE {d.Designation}", d.NumeroGestion, d.NumeroGestion, DemandesRcs.Dossier, dossier, ct);
             await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @maintenant WHERE Id = @id;" + DemandesRcs.Lier("IdDossier", "@dossier", "@id"), ct,
                 new SqlParameter("@dossier", d.Id), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
             int? edition = null;

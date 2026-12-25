@@ -2803,13 +2803,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         await EcrireTexteParametreAsync(geste, idDemande, TexteParametre(EditionsDemandees.Aucune, false, true, type, debiteurs), ct);
     }
 
-    /// <summary>DMND_TEXTE_PARAMETRE de la demande (le choix des éditions, <see cref="TexteParametre"/>), si la base a la colonne.</summary>
-    private static async Task EcrireTexteParametreAsync(GesteEnCours geste, int idDemande, string texte, CancellationToken ct)
-    {
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_TEXTE_PARAMETRE"))
-            await geste.EcrireAsync("UPDATE rcs.Demande SET Parametre = @t WHERE Id = @id", ct,
-                new SqlParameter("@t", System.Data.SqlDbType.NVarChar, -1) { Value = texte }, new SqlParameter("@id", idDemande));
-    }
+    /// <summary>Le paramètre de la demande : le choix des éditions, <see cref="TexteParametre"/>.</summary>
+    private static Task<int> EcrireTexteParametreAsync(GesteEnCours geste, int idDemande, string texte, CancellationToken ct)
+        => geste.EcrireAsync("UPDATE rcs.Demande SET Parametre = @t WHERE Id = @id", ct,
+            new SqlParameter("@t", System.Data.SqlDbType.NVarChar, -1) { Value = texte }, new SqlParameter("@id", idDemande));
 
     /// <summary>Le tribunal du greffe (ParametresInfoGreffe.NOM_TGI et ADRESSE_TGI, FT 17809) ; vides si la base ne les a pas (RIG v2 les pose tels quels).</summary>
     private static async Task<(string Nom, string Adresse)> TribunalAsync(GesteEnCours geste, CancellationToken ct)

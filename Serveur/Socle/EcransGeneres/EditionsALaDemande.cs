@@ -28,7 +28,7 @@ internal static class EditionsALaDemande
         public string? Indicatif { get; init; }
         public int? Action { get; init; }
         public int? Dossier { get; init; }
-        public int? Autre { get; init; }
+        public int? NonInscrit { get; init; }
         public string? Parametre { get; init; }
     }
 
@@ -49,15 +49,14 @@ internal static class EditionsALaDemande
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
         int? affaire = d.Affaire ? await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct) : null;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
         var valeurs = new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = d.Processus, ["DMND_NOM"] = d.Nom.Length > 255 ? d.Nom[..255] : d.Nom, ["DMND_NUM_INDICATIF"] = d.Indicatif,
-            ["DMND_ID_ACTRC"] = d.Action, ["DMND_ID_DSRCS"] = d.Dossier, ["DMND_ID_AUTRE"] = d.Autre, ["DMND_ID_AFFRE"] = affaire, ["DMND_TEXTE_PARAMETRE"] = d.Parametre,
-            ["DMND_ARRIVEE_SAISIE"] = !d.Affaire, ["DMND_FOCUS"] = d.Affaire, ["DMND_EN_COURS"] = false, ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_MODIFICATION"] = geste.Maintenant,
-            ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
+            ["NumeroDemande"] = numero, ["Etat"] = "V", ["CodeFonction"] = d.Processus, ["Nom"] = d.Nom.Length > 255 ? d.Nom[..255] : d.Nom, ["NumeroIndicatif"] = d.Indicatif,
+            ["IdAction"] = d.Action, ["IdDossier"] = d.Dossier, ["IdNonInscrit"] = d.NonInscrit, ["IdAffaire"] = affaire, ["Parametre"] = d.Parametre,
+            ["EstArriveeSaisie"] = !d.Affaire, ["EstEnCours"] = false, ["CreeLe"] = geste.Maintenant, ["ModifieeLe"] = geste.Maintenant,
+            ["ValideeLe"] = geste.Maintenant, ["NomAgent"] = geste.Agent.NomAffiche,
         };
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var id = await DemandesRcs.CreerAsync(geste, valeurs, ct);
         var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, d.Processus, "V", ct, modeArrivee: d.ModeArrivee);
         if (refusArrivee is not null) return (null, refusArrivee);
 

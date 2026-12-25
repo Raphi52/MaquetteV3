@@ -253,11 +253,9 @@ internal sealed partial class EcrivainCorrectionCasier : IEcrivainEcran
         if (demande is null) return IssueGeste.Refuser(refus ?? "Numérotation DMD : aucun numéro donné. Rien n'est enregistré.");
         var usage = V(EtapeIdentite, ChampUsage);
         var nom = $"{V(EtapeIdentite, ChampPatronyme)} {V(EtapeIdentite, ChampPrenoms)}" + (usage.Length > 0 ? $" {(sexe == "F" ? "née" : "né")} {usage}" : "");
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@numero, 14), DMND_ID_AUTRE = @casier, DMND_DATE_VALIDATION = @quand
-            WHERE DMND_ID_DMND = @id
-            """, ct, new SqlParameter("@nom", nom), new SqlParameter("@numero", numero), new SqlParameter("@casier", idCasier),
-            new SqlParameter("@quand", geste.Maintenant), new SqlParameter("@id", demande.Id));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@numero, 14), ValideeLe = @quand WHERE Id = @id", ct,
+            new SqlParameter("@nom", nom), new SqlParameter("@numero", numero), new SqlParameter("@quand", geste.Maintenant), new SqlParameter("@id", demande.Id));
+        await DemandesRcs.LierAsync(geste, demande.Id, ct, ("IdDemandeCasier", idCasier));
 
         var avant = Correspondances.ToDictionary(c => c.Colonne, c => Actuelle(c.Colonne));
         var changes = apres.Where(p => (p.Value is DateTime d ? FormeLigne.DateFiche(d) : Convert.ToString(p.Value, CultureInfo.InvariantCulture) ?? "")

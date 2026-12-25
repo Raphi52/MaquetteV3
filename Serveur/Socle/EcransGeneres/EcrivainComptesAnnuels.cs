@@ -1090,13 +1090,12 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         if (!auGuichet)
             return saisie.Length == 0 ? (null, null) : (null, "Ce dépôt a déjà sa demande, celle de son flux ou de sa réclamation : videz ce champ.");
         if (saisie.Equals(DemandeNeuve, StringComparison.OrdinalIgnoreCase)) return (null, null);
-        var arrivee = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ARRIVEE_SAISIE", ct) ? "ISNULL(d.EstArriveeSaisie, 0) = 1 OR " : "";
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) d.Id AS DMND_ID_DMND, RTRIM(d.NumeroDemande), d.CreeLe AS DMND_DATE_CREATION
             FROM rcs.DemandeLiee AS d WITH (UPDLOCK) LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction
             WHERE d.CodeFonction = 'DCA' AND d.Etat IN ('Q', 'I') AND a.IdDepot IS NULL
               AND {(saisie.Length > 0 ? "d.NumeroDemande = @n AND (d.IdDossier = @d OR d.IdDossier IS NULL)"
-                                      : $"d.IdDossier = @d AND ({arrivee}d.IdAction IS NOT NULL OR d.Etat = 'I')")}
+                                      : $"d.IdDossier = @d AND (d.EstArriveeSaisie = 1 OR d.IdAction IS NOT NULL OR d.Etat = 'I')")}
             ORDER BY d.Id
             """, ct, new SqlParameter("@d", idDossier), new SqlParameter("@n", saisie));
         if (!await r.ReadAsync(ct))

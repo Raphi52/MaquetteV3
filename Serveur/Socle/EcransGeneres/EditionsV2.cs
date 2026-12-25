@@ -55,7 +55,7 @@ internal static class EditionsV2
     }
 
     /// <summary>L'objet d'une demande (Instance / ProcedureCollective / Prevention.CreateDemande) : son affaire, son nom, son
-    /// indicatif, ses numeros, et le sequenceur qui le lie a la demande.</summary>
+    /// indicatif, ses numeros, et ce que la demande concerne : sa nature et son identifiant (rcs.DemandeObjet).</summary>
     internal sealed record ObjetDemande(int? IdAffaire, string Nom, string Indicatif, string Numeros, string Nature, string Valeur);
 
     /// <summary>Une demande V2 validee de <paramref name="codeProcessus"/> sur <paramref name="objet"/> ; son id et son numero, ou le refus
@@ -70,10 +70,10 @@ internal static class EditionsV2
         // etait inseree sans arrivee ni ligne du rapport ; InsererDemandeAvecArriveeAsync les pose dans le meme geste (Demande.cs:476-517).
         var (idCree, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, codeProcessus, "V", new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_ID_AFFRE"] = objet.IdAffaire,
-            ["DMND_NOM"] = Couper(objet.Nom, 255), ["DMND_NUM_INDICATIF"] = Couper(objet.Indicatif, 14), ["DMND_LES_NUMEROS"] = Couper(objet.Numeros, 128),
-            ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_EN_COURS"] = false,
-            ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
+            ["NumeroDemande"] = numero, ["Etat"] = "V", ["CodeFonction"] = codeProcessus, ["IdAffaire"] = objet.IdAffaire,
+            ["Nom"] = Couper(objet.Nom, 255), ["NumeroIndicatif"] = Couper(objet.Indicatif, 14), ["Numeros"] = Couper(objet.Numeros, 128),
+            ["CreeLe"] = geste.Maintenant, ["ValideeLe"] = geste.Maintenant, ["EstEnCours"] = false,
+            ["NomAgent"] = geste.Agent.NomAffiche,
         }, ct);
         if (idCree is not { } id) return (0, null, refusArrivee);
         await DemandesRcs.AjouterObjetAsync(geste, id, objet.Nature, objet.Valeur, ct);
@@ -81,8 +81,8 @@ internal static class EditionsV2
     }
 
     /// <summary>La demande DU PROCESSUS (Processus.demande de RIG v2 : sans dossier ni affaire, nommee par le processus), validee : la
-    /// demande mere des demandes par entite (DMND_ID_DMND_MERE, OPE_LISTE_ORDONNANCES.cs:3348-3349, :3390). Rend son id et son numero, ou
-    /// le refus de la numerotation DMD. Un <paramref name="nom"/> null laisse DMND_NOM vide, comme la demande que le moteur de RIG v2 cree a
+    /// demande mere des demandes par entite (OPE_LISTE_ORDONNANCES.cs:3348-3349, :3390). Rend son id et son numero, ou
+    /// le refus de la numerotation DMD. Un <paramref name="nom"/> null laisse le nom vide, comme la demande que le moteur de RIG v2 cree a
     /// l'ouverture d'un processus « avec demande » (Processus(param, true) : les demandes SURVBOD de RIG_DEV n'ont pas de nom, lu le
     /// 28/11/2026).</summary>
     internal static async Task<(int Id, string? Numero, string? Refus)> DemandeProcessusValideeAsync(GesteEnCours geste, string codeProcessus, string? nom,
@@ -93,24 +93,21 @@ internal static class EditionsV2
         // La demande du processus est une demande creee : son arrivee et sa ligne du rapport avec elle (lot 18 du plan-0b5d53ce).
         var (idCree, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, codeProcessus, "V", new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = codeProcessus,
-            ["DMND_NOM"] = nom is null ? null : nom.Length > 255 ? nom[..255] : nom,
-            ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_EN_COURS"] = false,
-            ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
+            ["NumeroDemande"] = numero, ["Etat"] = "V", ["CodeFonction"] = codeProcessus,
+            ["Nom"] = nom is null ? null : nom.Length > 255 ? nom[..255] : nom,
+            ["CreeLe"] = geste.Maintenant, ["ValideeLe"] = geste.Maintenant, ["EstEnCours"] = false,
+            ["NomAgent"] = geste.Agent.NomAffiche,
         }, ct);
         if (idCree is not { } id) return (0, null, refusArrivee);
         return (id, numero, null);
     }
 
-    /// <summary>Rattache la demande <paramref name="idDemande"/> a sa demande mere (DMND_ID_DMND_MERE) et lui ajoute les dossiers
-    /// <paramref name="dossiers"/> (sequenceur, valeur) -- ceux que RIG v2 lie apres coup (Instance.DossierDemandeAddSequenceurLie,
-    /// Instance.cs:4761-4767). Une base sans la colonne de la mere (un banc) garde la demande sans mere.</summary>
+    /// <summary>Rattache la demande <paramref name="idDemande"/> a sa demande mere (rcs.LienDemande) et lui ajoute ce qu'elle concerne d'autre,
+    /// <paramref name="dossiers"/> -- ce que RIG v2 lie apres coup (Instance.DossierDemandeAddSequenceurLie, Instance.cs:4761-4767).</summary>
     internal static async Task LierAsync(GesteEnCours geste, int idDemande, int? idMere, IEnumerable<(string Nature, string Valeur)> dossiers, CancellationToken ct)
     {
-        if (idMere is { } mere && (await ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_ID_DMND_MERE"))
-            await geste.EcrireAsync(DemandesRcs.Lier("IdDemandeMere", "@m", "@d"), ct, new SqlParameter("@m", mere), new SqlParameter("@d", idDemande));
-        foreach (var (sequenceur, valeur) in dossiers)
-            await DemandesRcs.AjouterObjetAsync(geste, idDemande, sequenceur, valeur, ct);
+        if (idMere is { } mere) await DemandesRcs.LierAsync(geste, idDemande, ct, ("IdDemandeMere", mere));
+        foreach (var (nature, valeur) in dossiers) await DemandesRcs.AjouterObjetAsync(geste, idDemande, nature, valeur, ct);
     }
 
     /// <summary>
