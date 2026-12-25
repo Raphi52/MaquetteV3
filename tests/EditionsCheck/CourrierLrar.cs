@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
@@ -33,6 +34,7 @@ internal static partial class Programme
 
     private static async Task CourrierLrarAsync(SqlConnection v3, SqlConnection v2)
     {
+        TaillesDImage();
         // Lire le mode effectif, pas seulement la présence d'un numéro : les copies
         // non imprimées peuvent porter le même numéro que l'envoi dans RIG_DEV.
         await using var preuves = new SqlCommand("""
@@ -113,6 +115,27 @@ internal static partial class Programme
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr fenetre);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr fenetre, IntPtr dc);
     [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern int GetDeviceCaps(IntPtr dc, int mesure);
+
+    /// <summary>L'image d'une zone de texte reprend la taille que son modèle déclare, quel que soit l'écran du passage ; une autre image et la zone gardent la leur.</summary>
+    private static void TaillesDImage()
+    {
+        static string Image(long l, long h) => $"<w:drawing><wp:extent cx=\"{l}\" cy=\"{h}\"/><pic:pic><a:ext cx=\"{l}\" cy=\"{h}\"/></pic:pic></w:drawing>";
+        static string Zone(string interieur) => $"<w:drawing><wp:extent cx=\"3138805\" cy=\"857250\"/><wps:wsp>{interieur}</wps:wsp></w:drawing>";
+        var html = Convert.ToBase64String(Encoding.Latin1.GetBytes("<html><img src=\"logo.gif\" width=329 height=90></html>"));
+        var fusion = Encoding.ASCII.GetBytes($"Content-Location: a\r\nContent-Type: text/html; charset=\"windows-1252\"\r\n\r\n{html}\r\n\r\n--fin--\r\n");
+        string Rendu(string xml)
+        {
+            using var flux = new MemoryStream();
+            using (var zip = new System.IO.Compression.ZipArchive(flux, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            using (var e = zip.CreateEntry("word/header3.xml").Open()) e.Write(Encoding.UTF8.GetBytes(xml));
+            using var rendu = new System.IO.Compression.ZipArchive(new MemoryStream(WordProtege.TaillesDeclarees(fusion, flux.ToArray())));
+            using var lecture = new StreamReader(rendu.GetEntry("word/header3.xml")!.Open());
+            return lecture.ReadToEnd();
+        }
+        Exiger(Rendu(Zone(Image(3138805, 857250))) == Zone(Image(3133725, 857250)), "LRAR : un logo élargi par un écran à 192 points par pouce reprend ses 329 × 90 pixels, sa zone de texte garde sa taille");
+        Exiger(Rendu(Zone(Image(3133725, 857250))) == Zone(Image(3133725, 857250)), "LRAR : le même logo, rendu à 96 points par pouce, ne change pas");
+        Exiger(Rendu(Image(3150000, 857250)) == Image(3150000, 857250), "LRAR : une image d'une autre taille n'est pas touchée");
+    }
 
     /// <summary>La finesse réelle de l'écran de la session : un processus qui ne la gère pas en lit toujours 96, le rapport des largeurs la rend.</summary>
     private static int PointsParPouce()
