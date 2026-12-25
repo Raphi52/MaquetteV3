@@ -24,7 +24,7 @@ public sealed record ReglagesKbis(string VersionSchema = "V2024.03", string Sche
 // POURQUOI PAS ComposeurExtraitKbis (EcransMain) : lui sert l'extrait IMPRIME. Il laisse de cote ce que la feuille ne dit pas (depots, bilans, historique, beneficiaires, SIRET, NAF, dirigeants
 // supprimes) et ne lit pas une adresse occultee. Celui-ci dit tout, dans l'ordre et sous la forme exacte que le schema controle. Ils partagent les noms de communes.
 //
-// CE QUI N'EST PAS REPRIS : la recherche de l'EUID chez Infogreffe (appel exterieur, RIG v2 depuis 07/2026, DossierRCS.ObtenirEuidSiegeFR). Celui du dossier est garde ; a defaut il est calcule, comme
+// L'EUID (RIG v2 depuis 07/2026, DossierRCS.ObtenirEuidSiegeFR) : celui du dossier est garde ; a defaut il est demande a Infogreffe quand le service est regle (InfogreffeEuid.cs), sinon calcule, comme
 // RIG v2 pour une societe neuve. Sur les 9 975 EUID gardes dans RIG_DEV (lus le 24/12/2026), 9 930 sont ceux du calcul ; les 45 autres sont ceux de societes deja connues d'un autre greffe.
 // Banc : tests\EchangesCheck\InfogreffeKbis.cs, face aux Kbis XML que RIG v2 garde dans KBIS_XML.
 // ============================================================
@@ -50,6 +50,9 @@ internal sealed partial class ComposeurKbisXml
 
     /// <summary>DBDateTime.ValeurNull : la date que RIG v2 ecrit quand le schema en veut une et que la base n'en a pas.</summary>
     private static readonly DateTime SansDate = new(1800, 1, 1);
+
+    /// <summary>L'EUID que ce greffe calcule ; null s'il ne se calcule pas (siege etranger ou inconnu, SIREN absent ou provisoire).</summary>
+    internal static string? EuidCalcule(DossierKbis tables, ListesKbis listes, string greffe, ReglagesKbis reglages) => new ComposeurKbisXml(tables, listes, greffe, reglages).Euid();
 
     public static XElement Composer(DossierKbis tables, ListesKbis listes, string greffe, ReglagesKbis reglages) => new ComposeurKbisXml(tables, listes, greffe, reglages).Dossier();
 
@@ -277,6 +280,7 @@ internal sealed partial class ComposeurKbisXml
     private string? Euid()
     {
         if (dossier.Plein("Euid") is { } garde) return garde;
+        if (t.EuidSuspendu) return null;
         if (dossier.T("Siren").Length == 0 || dossier.B("EstSirenProvisoire") || Siege() is not { } siege || Lieu(siege) is not { } lieu || l["Pays", lieu.T("Pays")]?.Code != "FRA") return null;
         var code = siege.Plein("Greffe") ?? l.CommuneParInsee(lieu.T("CodeInsee"))?.Plein("CodeGreffe") ?? greffe;
         return $"FR{l["Greffe", code]?.Infogreffe ?? code}.{dossier.T("Siren")}";

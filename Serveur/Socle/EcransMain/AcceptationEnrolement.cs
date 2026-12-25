@@ -38,7 +38,10 @@ internal static class AcceptationEnrolement
 
     private sealed class Refus(string motif) : Exception(motif);
 
-    private sealed record Partie(string Qualifiant, string Civilite, string Designation, string Siren, Dictionary<string, object?> Reste, XmlNode? Adresse);
+    internal sealed record Partie(string Qualifiant, string Civilite, string Designation, string Siren, Dictionary<string, object?> Reste, XmlNode? Adresse = null);
+
+    /// <summary>L'enrolement a accepter : sa ligne DEMAT_RPJC_ENR, sa demande et son affaire.</summary>
+    internal sealed record Recu(int Id, int IdDemande, string NumeroDemande, int IdAffaire, DateTime DemandeLe, string Reference, string EtatFlux);
 
     /// <summary>Accepte l'enrolement <paramref name="id"/> ; leve rien : un refus est rendu, la transaction du geste est alors annulee. <paramref name="lirePieces"/> : les pieces
     /// de l'avocat, dans la base commune (vide : la V3 ne les a pas recues).</summary>
@@ -72,6 +75,7 @@ internal static class AcceptationEnrolement
         }
         var doc = new XmlDocument { XmlResolver = null };
         doc.Load(new MemoryStream(flux));
+        if (EnrolementsSiteWeb.EstDuSite(doc)) return await EnrolementsSiteWeb.AccepterAsync(geste, new Recu(id, idDemande, numeroDemande, idAffaire, demandeLe, reference, etatFlux), doc, lirePieces, journal, ct);
         var racine = doc.SelectSingleNode("demandeEnrolement") ?? throw new Refus("Le flux de cet enrôlement n'est pas une demande d'enrôlement.");
 
         // Le code affaire et la nature : ceux que l'agent choisit, sinon ceux du flux ; la nature propre a un code affaire l'emporte (CboCodeAffaire_ChangementValeur, OPE_INSTANCE.cs:583-592).
@@ -110,25 +114,7 @@ internal static class AcceptationEnrolement
         if (instance is null) throw new Refus(refus ?? "Le numéro de rôle n'a pas pu être attribué.");
         await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_DELIVRANCE = @d, INSTN_DEMAT_ORIGINE = 'RPVA' WHERE INSTN_ID_INSTN = @i", ct,
             new SqlParameter("@d", (object?)delivrance ?? DBNull.Value), new SqlParameter("@i", instance.Id));
-        foreach (var cote in new[] { defendeurs, demandeurs })
-            for (var i = 0; i < cote.Count; i++)
-            {
-                var p = cote[i];
-                var reste = new Dictionary<string, object?>(p.Reste) { ["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant() };
-                if (i == 0)
-                {
-                    var noms = reste.Keys.Select((c, k) => (c, p: "@v" + k)).ToList();
-                    await geste.EcrireAsync($"UPDATE v2.PARTIE SET {string.Join(", ", noms.Select(n => $"{n.c} = {n.p}"))} WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = @q", ct,
-                        [new SqlParameter("@i", instance.Id), new SqlParameter("@q", p.Qualifiant), .. noms.Select(n => Parametre(n.p, reste[n.c]))]);
-                    continue;
-                }
-                foreach (var (c, v) in new (string, object?)[]
-                {
-                    ("PRT_ID_INSTN", instance.Id), ("PRT_NUM_ORDRE", (short)(i + 1)), ("PRT_CIVILITE", p.Civilite), ("PRT_DESIGNATION", p.Designation), ("PRT_NOM", p.Designation), ("PRT_SIREN", p.Siren.Length > 0 ? p.Siren : null),
-                    ("PRT_QUALIF_PARTIE", p.Qualifiant), ("PRT_EDITION_JUGEMENT", "D"), ("PRT_MANDATAIRE_EDITION_JUGEMENT", "D"), ("PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT", "D"),
-                }) reste[c] = v;
-                await InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", reste, ct);
-            }
+        foreach (var cote in new[] { defendeurs, demandeurs }) await EcrirePartiesAsync(geste, instance.Id, cote, ct);
         await InsererAsync(geste, "pcol.AppelAffaire", "Id", new Dictionary<string, object?>
         {
             ["IdInstance"] = instance.Id, ["NumeroOrdre"] = (short)1, ["IdAudience"] = audience.Id, ["TypeClassement"] = code.TypeInstance == Refere ? "REF" : "ANL", ["HeureAppel"] = audience.Convocation,
@@ -142,16 +128,7 @@ internal static class AcceptationEnrolement
                     ["NTPRC_ID_INSTN"] = instance.Id, ["NTPRC_NUM_ORDRE"] = (short)++ordre, ["NTPRC_TEXTE_NOTE"] = note, ["NTPRC_DIFFUSABLE"] = false,
                 }, ct);
 
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = 'A', RPJCE_ETAT = '2', RPJCE_DATE_TRAITEMENT_RIG = @le, RPJCE_ID_INSTN = @i WHERE RPJCE_ID_RPJCE = @id;
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_DATE_VALIDATION = @le, DMND_NUM_INDICATIF = LEFT(@role, 14), DMND_LES_NUMEROS = LEFT(@numeros, 128) WHERE DMND_ID_DMND = @d;
-            """, ct, Parametre("@le", geste.Maintenant), new SqlParameter("@i", instance.Id), new SqlParameter("@id", id), new SqlParameter("@role", instance.NumRole),
-            new SqlParameter("@numeros", $"{instance.NumRole} {instance.NumRepGeneral}".Trim()), new SqlParameter("@d", idDemande));
-        await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-        {
-            ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = VerrouDemandeV2.SequenceurInstance, ["DSSDM_VALEUR_SEQUENCEUR"] = instance.Id.ToString(CultureInfo.InvariantCulture),
-        }, ct);
-        await EcrireLigneRapportAsync(geste, idDemande, await IdV2Async(geste, ct), 1, "V", ct);
+        await CloreAsync(geste, id, idDemande, instance, AvocatsRpva.EtatTraite, ct);
         var (suite, traces) = await AvocatsAcceptation.EcrireAsync(geste, prevu, instance, new DemandeCreee(idDemande, numeroDemande, idAffaire), demandeLe.Date, demandeLe, pieces, journal, ct);
         return IssueGeste.Ecrit($"Enrôlement accepté : affaire {instance.NumRole}, « {instance.NomCourant} », audience du {audience.Date.ToString("dd/MM/yyyy", Francais)}. {suite}",
             [id.ToString(CultureInfo.InvariantCulture)],
@@ -159,7 +136,45 @@ internal static class AcceptationEnrolement
                 new { Etat = etatFlux, Traitement = "" }, new { Etat = "2", Traitement = "A", instance.NumRole, instance.NumRepGeneral, Code = codeAffaire, Demandeurs = demandeurs.Count, Defendeurs = defendeurs.Count }), .. traces]);
     }
 
-    private static SqlParameter Parametre(string nom, object? v) => v is DateTime ? new SqlParameter(nom, SqlDbType.DateTime) { Value = v } : new SqlParameter(nom, v ?? DBNull.Value);
+    /// <summary>Les parties d'un cote, dans leur ordre : la premiere est deja creee avec l'instance (CreerInstanceAsync), les autres s'ajoutent.</summary>
+    internal static async Task EcrirePartiesAsync(GesteEnCours geste, int idInstance, IReadOnlyList<Partie> cote, CancellationToken ct)
+    {
+        for (var i = 0; i < cote.Count; i++)
+        {
+            var p = cote[i];
+            var reste = new Dictionary<string, object?>(p.Reste) { ["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant() };
+            if (i == 0)
+            {
+                var noms = reste.Keys.Select((c, k) => (c, p: "@v" + k)).ToList();
+                await geste.EcrireAsync($"UPDATE v2.PARTIE SET {string.Join(", ", noms.Select(n => $"{n.c} = {n.p}"))} WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = @q", ct,
+                    [new SqlParameter("@i", idInstance), new SqlParameter("@q", p.Qualifiant), .. noms.Select(n => Parametre(n.p, reste[n.c]))]);
+                continue;
+            }
+            foreach (var (c, v) in new (string, object?)[]
+            {
+                ("PRT_ID_INSTN", idInstance), ("PRT_NUM_ORDRE", (short)(i + 1)), ("PRT_CIVILITE", p.Civilite), ("PRT_DESIGNATION", p.Designation), ("PRT_NOM", p.Designation), ("PRT_SIREN", p.Siren.Length > 0 ? p.Siren : null),
+                ("PRT_QUALIF_PARTIE", p.Qualifiant), ("PRT_EDITION_JUGEMENT", "D"), ("PRT_MANDATAIRE_EDITION_JUGEMENT", "D"), ("PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT", "D"),
+            }) reste[c] = v;
+            await InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", reste, ct);
+        }
+    }
+
+    /// <summary>L'enrolement accepte, a l'etat <paramref name="etatFlux"/> (« 2 », a renvoyer a la plateforme des avocats) ; sa demande validee, rattachee a l'affaire.</summary>
+    internal static async Task CloreAsync(GesteEnCours geste, int id, int idDemande, InstanceCreee instance, string etatFlux, CancellationToken ct)
+    {
+        await geste.EcrireAsync("""
+            UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = 'A', RPJCE_ETAT = @etat, RPJCE_DATE_TRAITEMENT_RIG = @le, RPJCE_ID_INSTN = @i WHERE RPJCE_ID_RPJCE = @id;
+            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_DATE_VALIDATION = @le, DMND_NUM_INDICATIF = LEFT(@role, 14), DMND_LES_NUMEROS = LEFT(@numeros, 128) WHERE DMND_ID_DMND = @d;
+            """, ct, Parametre("@le", geste.Maintenant), new SqlParameter("@etat", etatFlux), new SqlParameter("@i", instance.Id), new SqlParameter("@id", id), new SqlParameter("@role", instance.NumRole),
+            new SqlParameter("@numeros", $"{instance.NumRole} {instance.NumRepGeneral}".Trim()), new SqlParameter("@d", idDemande));
+        await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
+        {
+            ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = VerrouDemandeV2.SequenceurInstance, ["DSSDM_VALEUR_SEQUENCEUR"] = instance.Id.ToString(CultureInfo.InvariantCulture),
+        }, ct);
+        await EcrireLigneRapportAsync(geste, idDemande, await IdV2Async(geste, ct), 1, "V", ct);
+    }
+
+    internal static SqlParameter Parametre(string nom, object? v) => v is DateTime ? new SqlParameter(nom, SqlDbType.DateTime) { Value = v } : new SqlParameter(nom, v ?? DBNull.Value);
 
     /// <summary>Le texte d'un noeud ; null s'il manque ou s'il est vide, comme un DBString de RIG v2.</summary>
     private static string? Texte(XmlNode noeud, string chemin) => noeud.SelectSingleNode(chemin)?.InnerText is { Length: > 0 } t ? t : null;

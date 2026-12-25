@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 // L'article servi est marque dans la base du site (99 servi, 5 piece non numerisee, 2 erreur, 8 annule).
 //
 // 380 fichiers, 408 commandes du 29/01 au 17/02/2026 (EDI_GREFFE_2025) : 403 Kbis, 41 etats d'endettement. Banc : tests\EchangesCheck\Infogreffe.cs.
-// CE QUI N'EST PAS REPRIS : les dates d'impression et d'affranchissement que RIG v2 renvoie au site (UpdateDateAffranchissement) : elles naissent du depart reel du pli.
+// Les dates d'impression et d'affranchissement que RIG v2 renvoie au site (UpdateDateAffranchissement) : SiteWebListes.cs, DatesSiteWeb (lot 30).
 // ============================================================
 
 /// <summary>Le fichier COWE_DEMANDE_COMMANDE entier (cowe_demande_commande.cs) ; la lecture, elle, prend les commandes une a une (InfogreffeCommandes.cs).</summary>

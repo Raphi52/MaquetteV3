@@ -881,6 +881,35 @@ Serveur/Socle/Editions/RegistreDesPc.cs	DEMANDE_EDITION	1	lot 39	plan-9ec7f16d l
 Serveur/Socle/EcransGeneres/EcrivainAvisPrealable.cs	JOURNAL_ANNONCES	2	lot 39	plan-9ec7f16d lot 39
 Serveur/Socle/Editions/FluxCorrectionsInternes.cs	KBIS_XML	2	lot 39	plan-9ec7f16d lot 39
 Serveur/Socle/EcransGeneres/EcrivainRegistreDesPc.cs	PARAM_EDITIONS	2	lot 39	plan-9ec7f16d lot 39
+Serveur/Socle/Echanges/InseeListeAnnuelle.cs	AVISIR	1	lot 30 du plan-9ec7f16d	liste annuelle de l INSEE
+Serveur/Socle/EcransGeneres/LecteurFormalitesOffice.cs	AVISIR	1	lot 30 du plan-9ec7f16d	liste annuelle de l INSEE
+Serveur/Socle/Echanges/InseeRejetsLiasses.cs	CFE_LIASSE_XML	1	lot 30 du plan-9ec7f16d	liasses rejetées par l INSEE
+Serveur/Socle/Echanges/InseeRejetsLiasses.cs	CFE_LIASSE_XML_FILE	1	lot 30 du plan-9ec7f16d	liasses rejetées par l INSEE
+Serveur/Socle/Echanges/InseeRejetsLiasses.cs	PASSAGE_CFE_COR	1	lot 30 du plan-9ec7f16d	liasses rejetées par l INSEE
+Serveur/Socle/Echanges/InfogreffeAlertes.cs	DEMANDE	1	lot 30 du plan-9ec7f16d	courriels d alerte des commandes web
+Serveur/Socle/Echanges/SiteWebListes.cs	DEMANDE	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
+Serveur/Socle/Echanges/SiteWebEnrolements.cs	DOSSIER_DEMANDE	1	lot 30 du plan-9ec7f16d	enrolement par le site web
+Serveur/Socle/Echanges/SiteWebEnrolements.cs	CHEF_DEMANDE	1	lot 30 du plan-9ec7f16d	enrolement par le site web
+Serveur/Socle/Echanges/SiteWebEnrolements.cs	CODE_AFFAIRE	1	lot 30 du plan-9ec7f16d	enrolement par le site web
+Serveur/Socle/Echanges/SiteWebListes.cs	CODE_CLOTURE	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
+Serveur/Socle/Echanges/SiteWebListes.cs	CODE_SOLUTION	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
+Serveur/Socle/Echanges/SiteWebListes.cs	ETRE_JUGE_COMM	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
+Serveur/Socle/Echanges/SiteWebListes.cs	GERER_PC	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
+Serveur/Socle/Echanges/SiteWebEnrolements.cs	INSTANCE	1	lot 30 du plan-9ec7f16d	enrolement par le site web
+Serveur/Socle/Echanges/SiteWebListes.cs	JUGE	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
+Serveur/Socle/Echanges/SiteWebEnrolements.cs	MANDATAIRE	1	lot 30 du plan-9ec7f16d	enrolement par le site web
+Serveur/Socle/Echanges/SiteWebListes.cs	MANDATAIRE_PC	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
+Serveur/Socle/Echanges/SiteWebEnrolements.cs	NATURE_AFFAIRE	1	lot 30 du plan-9ec7f16d	enrolement par le site web
+Serveur/Socle/Echanges/SiteWebListes.cs	PROCEDURE_COLLECTIVE	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
+Serveur/Socle/Echanges/SiteWebListes.cs	DEMANDE_EDITION	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
+Serveur/Socle/Echanges/SiteWebEnrolements.cs	DEMAT_RPJC_ENR	1	lot 30 du plan-9ec7f16d	enrolement par le site web
+Serveur/Socle/Echanges/InfogreffeAlertes.cs	LIGNE_EDITION	1	lot 30 du plan-9ec7f16d	courriels d alerte des commandes web
+Serveur/Socle/Echanges/SiteWebListes.cs	LIGNE_EDITION	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
+Serveur/Socle/Echanges/SiteWebEnrolements.cs	PARAM_EDITIONS	1	lot 30 du plan-9ec7f16d	enrolement par le site web
+Serveur/Socle/Echanges/SiteWebEnrolements.cs	WEB_DEMANDE	1	lot 30 du plan-9ec7f16d	enrolement par le site web
+Serveur/Socle/Echanges/SiteWebEnrolements.cs	REPERTORIE	1	lot 30 du plan-9ec7f16d	enrolement par le site web
+Serveur/Socle/Echanges/SiteWebListes.cs	TYPE_PC	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	MANDATAIRE	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	PARTIE	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	PROCEDURE_COLLECTIVE	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/EcransGeneres/LecteurFormalitesOffice.cs	DEMANDE	1	lot 30 du plan-9ec7f16d	liste annuelle de l INSEE

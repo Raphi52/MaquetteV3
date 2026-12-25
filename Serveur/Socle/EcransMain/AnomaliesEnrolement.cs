@@ -82,6 +82,7 @@ public static class AnomaliesEnrolement
             // La V2 charge le XML avant de le lire (PROC_CJUD.cs:450), hors de tout try : la saisie ne s'ouvre pas.
             return $"Le XML de l'enrôlement est illisible ({e.Message}) : RIG v2 n'ouvre pas sa saisie (PROC_CJUD.cs:450).";
         }
+        if (Echanges.EnrolementsSiteWeb.EstDuSite(doc)) return await Echanges.EnrolementsSiteWeb.AnomaliesAsync(baseGreffe, doc, ct);
         var calcul = new Calcul(baseGreffe, ct);
         string? anomalies;
         try

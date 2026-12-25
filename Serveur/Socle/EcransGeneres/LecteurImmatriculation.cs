@@ -235,7 +235,7 @@ internal abstract class LecteurDemandesFormalite(string procedure, string[] code
 
     internal const string CritereDemande = "N° de la demande", CritereEntreprise = "Dénomination ou SIREN";
 
-    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => LireAsync(baseGreffe, new FiltresRecherche(), plafond, ct);
+    public virtual Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => LireAsync(baseGreffe, new FiltresRecherche(), plafond, ct);
 
     private Task<LignesLues> LireAsync(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*codes*/", string.Join(", ", codes.Select((_, i) => $"@code{i}")), StringComparison.Ordinal).Replace("/*filtres*/", f.Vide ? "" : f.EnSuite, StringComparison.Ordinal), Ligne, ct,
