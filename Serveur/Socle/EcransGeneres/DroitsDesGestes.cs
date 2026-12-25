@@ -51,6 +51,7 @@ public static class DroitsDesGestes
         ["PROC_CHM"] = new(["CHJCM"], @"RIG\DLL\Processus\PROC_CHM\PROC_CHJCM\PROC_CHJCM.Designer.cs:88"),
         ["PROC_CINS"] = new(["CINS"], @"RIG\DLL\Processus\Inscriptions\PROC_CINS\PROC_CINS.Designer.cs:112"),
         ["PROC_INS_M"] = new(["INS_M"], @"menu"),
+        ["PROC_INS_S"] = new(["INS_S"], @"menu"),
         ["PROC_RADINS"] = new(["RAD_INS"], @"RIG\DLL\Processus\Inscriptions\PROC_RADINS\PROC_RADINS.Designer.cs:119"),
         ["PROC_REN"] = new(["REN"], @"RIG\DLL\Processus\Inscriptions\PROC_REN\PROC_REN.Designer.cs:121"),
         ["PROC_XINS"] = new(["XINS"], @"RIG\DLL\Processus\Inscriptions\PROC_XINS\PROC_XINS.Designer.cs:95"),

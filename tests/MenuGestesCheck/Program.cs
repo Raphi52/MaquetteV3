@@ -376,6 +376,8 @@ sansFiche = [.. sansFiche, "PROC_REGR", "PROC_BODCP", "PROC_TRCJNRET"];
 // « Relances des surveillances » et « Injonctions des surveillances » (lot 10 du plan-9ec7f16d, 23/12/2026) : SURVEILLANCES\PROC_RSURV\PROC_RSURV.cs et PROC_ISURV\PROC_ISURV.cs de
 // RIG v2, menu V2 RSURV et ISURV ; leurs classes existent, sans fiche proc_*.md.
 sansFiche = [.. sansFiche, "PROC_RSURV", "PROC_ISURV"];
+// « Surveillances reçues » (INS_S, lot 6 du plan-30d57fd7) : processus VB6 du menu de RIG v2, RCS\Exe\Surveillance des inscriptions, sans fiche proc_ins_s.md ; 282 demandes depuis 2025 dans RIG_DEV.
+sansFiche = [.. sansFiche, "PROC_INS_S"];
 
 if (Directory.Exists(fiches))
 {

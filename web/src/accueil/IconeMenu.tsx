@@ -287,6 +287,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   // Endettement
   PROC_CINS: 'livre-ouvert',
   PROC_INS_M: 'liste-cochee',
+  PROC_INS_S: 'oeil',
   PROC_RADINS: 'feuille-barree',
   PROC_REN: 'calendrier-jours',
   PROC_XINS: 'crayon-ligne',

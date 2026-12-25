@@ -51,6 +51,7 @@ public static partial class TransmissionsInfogreffe
         new TypeFichierInfogreffe(CodeDecision, "DECIX", "GEID", "DECIXGEID", DestinataireGeide),
         new TypeFichierInfogreffe(CodeKbis, "DECDG", "CDGF", "DECDGCDGF", DestinataireKbis),
         new TypeFichierInfogreffe(CodeNonInscrits, "DECDG", "CDGF", "DECDGCDGF", DestinataireKbis),
+        new TypeFichierInfogreffe(CodeComptesClients, "DECDG", "CDGF", "DECDGCDGF", DestinataireKbis),
     }.ToDictionary(e => e.CodeEdi, StringComparer.Ordinal);
 
     /// <summary>Les accuses que le greffe renvoie : l'EDI du fichier recu, puis l'accuse (EDI_ENTRANT.EDIENT_CODE_EDI_SORTANT_AR).</summary>
@@ -132,7 +133,7 @@ public static partial class TransmissionsInfogreffe
     {
         await using var cmd = new SqlCommand(codeEdi switch
         {
-            CodeRcs => ActesAEnvoyer, CodeJudiciaire => PiecesAEnvoyer, CodeDecision => DecisionsAEnvoyer, CodeKbis => KbisAEnvoyer, CodeNonInscrits => NonInscritsAEnvoyer,
+            CodeRcs => ActesAEnvoyer, CodeJudiciaire => PiecesAEnvoyer, CodeDecision => DecisionsAEnvoyer, CodeKbis => KbisAEnvoyer, CodeNonInscrits => NonInscritsAEnvoyer, CodeComptesClients => ComptesAEnvoyer,
             _ => throw new ArgumentOutOfRangeException(nameof(codeEdi), codeEdi, "Cet échange n'extrait rien."),
         }, baseGreffe) { CommandTimeout = 300 };
         cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = maintenant });
@@ -166,7 +167,7 @@ public static partial class TransmissionsInfogreffe
             try
             {
                 if (await (EstUnKbis(codeEdi) ? ExtraireKbisAsync(baseGreffe, commune, greffe, codeEdi, id, kbis ?? new ReglagesKbis(), listes, horloge(), ct)
-                        : ExtraireUneAsync(baseGreffe, commune, greffe, codes, codeEdi, id, schemas, horloge(), ct)) is { } erreur) erreurs.Add($"{codeEdi} {id.ToString(C)} : {erreur}");
+                        : codeEdi == CodeComptesClients ? ExtraireCompteAsync(baseGreffe, commune, greffe, id, schemas, horloge(), ct) : ExtraireUneAsync(baseGreffe, commune, greffe, codes, codeEdi, id, schemas, horloge(), ct)) is { } erreur) erreurs.Add($"{codeEdi} {id.ToString(C)} : {erreur}");
                 else extraits++;
             }
             catch (Exception e) when (e is SqlException or InvalidOperationException or FormatException or ArgumentException)
@@ -417,9 +418,10 @@ public static partial class TransmissionsInfogreffe
             var flux = (await FluxSortants.AReunirAsync(commune, tx, codeEdi, [greffe], ct)).Take(Paquet(codeEdi)).ToList();
             if (flux.Count == 0) return fichiers;
             var le = horloge();
-            if (EstUnKbis(codeEdi))
+            if (EstUnKbis(codeEdi) || codeEdi == CodeComptesClients)
             {
-                fichiers.Add(await DeposerAsync(commune, tx, ouvrirCommune, greffe, codes, type, "zip", nom => ZipDesKbis(nom, codes, le, flux, schemas), flux, dossierSortie, le, ct));
+                fichiers.Add(await DeposerAsync(commune, tx, ouvrirCommune, greffe, codes, type, "zip",
+                    nom => codeEdi == CodeComptesClients ? ZipDesComptes(nom, codes, le, flux, schemas) : ZipDesKbis(nom, codes, le, flux, schemas), flux, dossierSortie, le, ct));
                 continue;
             }
             var octets = Enveloppe(type, codes, le, flux.Select(f => Lire(f.Flux)));
